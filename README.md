@@ -1,17 +1,19 @@
 # RosemiBot
-
-> Pet Project based on the great [Wosemi-sama](https://www.youtube.com/@Rosemi_Lovelock) Discord bot with random features.
-![Rosemi](https://img3.gelbooru.com/images/39/ed/39ed4bb52728a72e1454df967ca2babf.jpg)
+### Discord Bot Pet Project based on the great [Rosemi](https://www.youtube.com/@Rosemi_Lovelock)
+> ![Rosemi](https://img3.gelbooru.com/images/39/ed/39ed4bb52728a72e1454df967ca2babf.jpg)
 > Art by @hakakamiiii
 
-## Features
-
-* 👍 Discord bot in full Javascript
-* ⌚ Fully functional Music Commands
+## Features include (but are not limited to)...
+* 👍 Bot in full DiscordJS
+* 🎵 Fully functional Music Commands (with filters)
 * 🗣️ Uses NovelAI to emulate Rosemi as a chatbot
-* 🧸 Some random ass slash commands (booru scraping and image generation)
-* 🌹 Cutie Rosebud
+* ✏️ AI Image Generation
+* 🧸 Imageboard Scraper
+* 🎎 Auto Language Translator
+* 📹 Stream Notifier
 * 🫖 More features soon™️
+
+![rosemibot](https://github.com/Bredrumb/RosemiBot/assets/65227425/450e3259-517d-43de-9044-a892aad4fc85)
 
 ## Installation
 
@@ -42,4 +44,4 @@ Fill in the .env with your own tokens, and fill in the config.json variables wit
 ```
 
 ## Disclaimer
-##### This is not in anyway associated with Rosemi nor Nijisanji, the bot is just for fun and personal Discord server purposes. Come say hi to me on my [Twitter](https://twitter.com/holocineli).
+##### This is not in anyway associated with Rosemi nor Nijisanji, the bot is just for fun and personal Discord server purposes.
