@@ -1,7 +1,7 @@
 const NovelAI = require('@ibaraki-douji/novelai').default;
 const nai = new NovelAI();
 
-const memoryLimit = 70; // Number of messages retained
+const memoryLimit = 50; // Number of messages retained
 const fs = require('fs');
 //const consoleLog = require('../ready/consoleLog');
 
@@ -9,9 +9,18 @@ const fs = require('fs');
 module.exports = async (client, message) => {
     
     let active = true;
+    let gachaActive = false;
+
     if (!active) return;
 
+    if(message.content.startsWith("=refresh")){
+      message.reply("*My AI has been refreshed successfully!*");
+      return;
+    }
+
     let newCount = -1;
+    
+    if(gachaActive) {
     if(message.channel.id === process.env.GENERAL_ID && !message.author.bot) {
         const data = JSON.parse(fs.readFileSync('memory.json'));
         newCount = data.convoCount
@@ -19,8 +28,8 @@ module.exports = async (client, message) => {
         const newData = { convoCount: newCount+1 };
         const newJsonData = JSON.stringify(newData);
         fs.writeFileSync('memory.json', newJsonData);
-        
     }
+  }
     // /\bRosemi\b/i.test(message.content))
     try {
     if(((message.channel.id === process.env.GARDEN_ID || message.content.includes("ローゼミ")||/\bRosemi\b/i.test(message.content)) && message.channel.id !== process.env.COMMANDS_ID && !message.author.bot && !message.content.startsWith('!') && !message.content.startsWith(':')) || (newCount === 0 && message.channel.id === process.env.GENERAL_ID) ) {
@@ -61,6 +70,8 @@ module.exports = async (client, message) => {
         var user = message.author.username;
         if(!initialIsCapital(message.author.username)) user = capitalizeFirstLetter(message.author.username);
 
+        let context = `[Time: ${currentTime}. Channel: ${channelname}. You are a friendly chat assistant.]\n`;
+
         let injection = 
         `[You are a friendly chat assistant.]\n`+
         `[Respond to the conversation in this channel.]\n`+
@@ -74,6 +85,7 @@ module.exports = async (client, message) => {
         `Rosemi: We could play a word game. Everyone adds one word to a story.\n`+
         `${user}: How do we start?\n`+
         `Rosemi: Pick a theme together and take turns.\n`+
+        context+
         "***\n";
                        
                         let chatinput = injection;
@@ -83,7 +95,7 @@ module.exports = async (client, message) => {
         prevMessages.forEach((msg)=>{
             checkCount++;
 
-            if (msg.content.startsWith('!')|| msg.content.startsWith('<:')||msg.content.startsWith('`')||!msg.content) return;
+            if (msg.content.startsWith('!')|| msg.content.startsWith('<')||msg.content.startsWith('`')||!msg.content||msg.content.startsWith('*')||msg.content.startsWith('=')||msg.content.startsWith('#')) return;
             if (msg.author.id !== client.user.id && msg.author.bot) return;
 
             var usercontent = msg.content;
@@ -94,7 +106,7 @@ module.exports = async (client, message) => {
             if(!initialIsCapital(msg.author.username)) usernem = capitalizeFirstLetter(msg.author.username);
             chatinput += `${usernem}: ${usercontent}\n`
             //if(checkCount === 45) chatinput += injection;
-            if(checkCount===memoryLimit-5) chatinput+= `[Time: ${currentTime}. Channel: ${channelname}. You are a friendly chat assistant.]\n`
+            if (msg.content.startsWith("=refresh")) chatinput = injection;
 
         })
         chatinput += `Rosemi:`
@@ -175,14 +187,22 @@ module.exports = async (client, message) => {
                   }
             }
             const reply = await nai.stories.generate(options);
-            var firstreply = reply.split("\n");
+            var replies = reply.split("\n");
 
-            console.log("\n\n"+reply)
+            console.log("\n\nRosemi: "+reply)
 
             const genCH = client.channels.cache.get(process.env.GENERAL_ID)
             //message.reply(firstreply[0]);
             //genCH.send(firstreply[0]);
-            message.channel.send(firstreply[0]);
+            for (let i = 0; i < replies.length; i++) {
+              if (i===0) message.channel.send(replies[i]);
+              else if (replies[i].includes("Rosemi:")) {
+                message.channel.send(replies[i].slice(8));
+              }
+              else return;
+            }
+
+            //message.channel.send(firstreply[0]);
         });
     }    }catch(err){
         console.log(err)
