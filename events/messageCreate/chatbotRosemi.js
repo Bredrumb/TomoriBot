@@ -87,6 +87,7 @@ module.exports = async (client, message) => {
         `Rosemi: Pick a theme together and take turns.\n`+
         context+
         "***\n";
+        
                        
                         let chatinput = injection;
         
