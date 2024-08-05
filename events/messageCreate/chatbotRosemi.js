@@ -9,11 +9,11 @@ const fs = require('fs');
 module.exports = async (client, message) => {
     
     let active = true;
-    let gachaActive = false;
+    let gachaActive = true;
 
     if (!active) return;
 
-    if(message.content.startsWith("=refresh")){
+    if(message.content.startsWith("=refresh")||message.content.startsWith("=reset")){
       message.reply("*My AI has been refreshed successfully!*");
       return;
     }
@@ -30,9 +30,17 @@ module.exports = async (client, message) => {
         fs.writeFileSync('memory.json', newJsonData);
     }
   }
+  //let { channel, message_reference: reply } = message
+  //const repliedTo = await channel.messages.fetch(reply.id);
     // /\bRosemi\b/i.test(message.content))
+    let referenceMessage;
+    if (message.reference?.messageId) {
+      // The message is a reply to another message
+      referenceMessage = await message.channel.messages.cache.get(message.reference.messageId);
+    }
+
     try {
-    if(((message.channel.id === process.env.GARDEN_ID || message.content.includes("ローゼミ")||/\bRosemi\b/i.test(message.content)) && message.channel.id !== process.env.COMMANDS_ID && !message.author.bot && !message.content.startsWith('!') && !message.content.startsWith(':')) || (newCount === 0 && message.channel.id === process.env.GENERAL_ID) ) {
+    if(((referenceMessage?.author.bot || message.channel.id === process.env.GARDEN_ID || message.content.includes("ローゼミ")||message.content.includes("ロゼミ")||message.content.includes("ロセミ")||/\bRosemi\b/i.test(message.content)) && message.channel.id !== process.env.COMMANDS_ID && !message.author.bot && !message.content.startsWith('!') && !message.content.startsWith(':')) || (newCount === 0 && message.channel.id === process.env.GENERAL_ID) ) {
         
         
         await message.channel.sendTyping();
@@ -107,7 +115,7 @@ module.exports = async (client, message) => {
             if(!initialIsCapital(msg.author.username)) usernem = capitalizeFirstLetter(msg.author.username);
             chatinput += `${usernem}: ${usercontent}\n`
             //if(checkCount === 45) chatinput += injection;
-            if (msg.content.startsWith("=refresh")) chatinput = injection;
+            if (msg.content.startsWith("=refresh")||msg.content.startsWith("=reset")) chatinput = injection;
 
         })
         chatinput += `Rosemi:`
