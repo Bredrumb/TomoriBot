@@ -1,5 +1,5 @@
 // geminiBot.ts
-import { Client, Message } from "discord.js";
+import { Client, Message, TextChannel } from "discord.js";
 import { config } from "dotenv";
 import fs from "fs";
 import BotModel from "../../models/botSchema"; // Adjust import path if needed
@@ -10,6 +10,7 @@ import {
   HarmCategory,
 } from "@google/generative-ai";
 import { IBot, IUser } from "../../types"; // Adjust if you have a separate IBot interface file
+import { convertMentionsToNicknames } from "../../utils/mentionConverter";
 
 config(); // Ensure .env is loaded
 
@@ -34,6 +35,203 @@ const safetySettings = [
   },
 ];
 const googleModel = "gemini-1.5-pro-latest"; // Google model to use
+
+// Main exported function
+export default async function geminiBot(
+  client: Client,
+  message: Message
+): Promise<void> {
+  if (!(message.channel instanceof TextChannel)) return;
+  if (!message.channel.permissionsFor(client.user!)?.has("SendMessages"))
+    return;
+
+  try {
+    // Retrieve bot data from DB
+    // Note: Adjust how you identify the serverID if needed, for example: message.guild?.id
+    const botData: IBot | null = await BotModel.findOne({
+      serverID: message.guild?.id,
+    });
+    const userData: IUser | null = await UserModel.findOne({
+      userID: message.author?.id,
+      serverID: message.guild?.id,
+    });
+
+    // Safety check if no botData found; you may choose to create a default DB entry here
+    if (!botData || !userData) return;
+
+    // Gacha system, using counters[0]
+    let gachaActive = true;
+    let newCount = -1;
+
+    if (gachaActive && !message.author.bot) {
+      if (message.channel.id === process.env.GENERAL_ID) {
+        newCount = botData.counters[0] ?? 0; // read existing count
+        if (newCount === gachaTrigger) {
+          newCount = 0;
+        }
+        botData.counters[0] = newCount + 1;
+        await botData.save();
+      }
+    }
+
+    // Check if the message is a reply
+    let referenceMessage: Message | undefined;
+    if (message.reference?.messageId) {
+      referenceMessage = message.channel.messages.cache.get(
+        message.reference.messageId
+      );
+    }
+
+    // Build triggers condition from the DB triggers array
+    const triggersActive = botData.triggers.some((trigger) =>
+      message.content.toLowerCase().includes(trigger.toLowerCase())
+    );
+
+    // Condition to see if the newCount condition is met
+    const isGachaHit = (botData.counters[0] ?? 0) % gachaTrigger === 0;
+
+    // Combined condition to see if we fire the Bot's generation
+    if (
+      ((referenceMessage?.author.bot || triggersActive) &&
+        message.channel.id !== process.env.COMMANDS_ID &&
+        !message.author.bot &&
+        !message.content.startsWith("!") &&
+        !message.content.startsWith(":") &&
+        message.channel.isTextBased()) ||
+      (isGachaHit && message.channel.id === process.env.GENERAL_ID)
+    ) {
+      const genAI = new GoogleGenerativeAI(process.env.GEMINI_KEY as string);
+
+      const model = genAI.getGenerativeModel({
+        model: googleModel,
+        safetySettings,
+      });
+
+      await message.channel.sendTyping();
+
+      const currentTime = getCurrentTime();
+      const channelName = message.channel.name;
+      let user = message.author.username;
+      if (!initialIsCapital(user)) {
+        user = capitalizeFirstLetter(user);
+      }
+
+      // Prepare the context as in the original code
+      let context = `[Time: ${currentTime}. Channel: ${channelName}. You are a friendly chat assistant.]\n`;
+
+      const sysStart = `<|im_start|>system\n`;
+      const userStart = `<|im_start|>user\n`;
+      const botStart = `<|im_start|>assistant\n`;
+      const mlEnd = `<|im_end|>\n`;
+
+      // Build the injection
+      let injection = sysStart + context;
+
+      // 1) Add the DB's botDatabase
+      //    You might want to join them in a single string or handle them differently
+      if (botData.botDatabase && botData.botDatabase.length > 0) {
+        injection +=
+          botData.botDatabase.map((item) => `[${item}]`).join("\n") + "\n";
+      }
+
+      injection += mlEnd;
+
+      // 2) Add conversationExamples
+      //    We'll transform them into the same <|im_start|> user/assistant format if desired
+      if (
+        botData.conversationExamples &&
+        botData.conversationExamples.length > 0
+      ) {
+        botData.conversationExamples.forEach((example) => {
+          const userInput = example.input
+            .replace("{user}", userData.nickname)
+            .replace("{bot}", botData.botName);
+          const botOutput = example.output
+            .replace("{bot}", botData.botName)
+            .replace("{user}", userData.nickname);
+          injection +=
+            `${userStart}${userData.nickname}: ${userInput}\n${mlEnd}` +
+            `${botStart}${botData.botName}: ${botOutput}\n${mlEnd}`;
+        });
+      }
+
+      // 3) Then add recent conversation history
+      // Reverse fetch
+      const prevMessages = await message.channel.messages.fetch({
+        limit: memoryLimit,
+      });
+      const reversed = [...prevMessages.values()].reverse();
+      let chatInput = injection;
+
+      reversed.forEach((msg) => {
+        // Skip certain messages
+        if (
+          msg.content.startsWith("!") ||
+          msg.content.startsWith("<") ||
+          msg.content.startsWith("||") ||
+          msg.content.length <= 0
+        ) {
+          return;
+        }
+        // Skip other bots except ours
+        if (msg.author.id !== client.user?.id && msg.author.bot) return;
+
+        let userContent = msg.content;
+        if (!initialIsCapital(userContent)) {
+          userContent = capitalizeFirstLetter(userContent);
+        }
+        userContent = addPeriod(userContent);
+
+        let userName = msg.author.username;
+        if (!initialIsCapital(msg.author.username)) {
+          userName = capitalizeFirstLetter(msg.author.username);
+        }
+
+        // If the message is from our Bot
+        if (msg.author.id === client.user?.id) {
+          // Replace 'Rosemi' with botName automatically if needed in old logs
+          chatInput += `${botStart}${botData.botName}: ${msg.content}\n${mlEnd}`;
+        } else {
+          chatInput += `${userStart}${userData.nickname}: ${userContent}\n${mlEnd}`;
+        }
+
+        // Refresh or reset detection
+        if (
+          msg.content.startsWith("=refresh") ||
+          msg.content.startsWith("=reset")
+        ) {
+          chatInput = injection;
+        }
+      });
+
+      // Finally add the next assistant start
+      chatInput += `${botStart}${botData.botName}: `;
+
+      console.log(chatInput);
+
+      convertMentionsToNicknames(chatInput, message.guild?.id as string);
+      // Generate from Google
+      const reply = await model.generateContent([chatInput]);
+
+      console.log(`\n\n` + reply.response.text());
+
+      // Chunk and send
+      const chunkedMessage = chunkMessage(reply.response.text());
+      chunkedMessage.forEach((chunk) => {
+        if (chunk.length > 5) {
+          if (message.channel instanceof TextChannel) {
+            message.channel.send(trimBotName(trimML(chunk), botData.botName));
+          }
+        }
+      });
+    }
+  } catch (err) {
+    message.channel.send(
+      "||(｡>﹏<｡) Looks like Gemini blocked my generation response as it may have violated Google safety measures... have a flower instead! :rose:||"
+    );
+    console.log(err);
+  }
+}
 
 // Helper function #1: getCurrentTime
 function getCurrentTime(): string {
@@ -136,7 +334,7 @@ function getDayOfWeek(date: Date): string {
       ][dayOfWeek];
 }
 
-function trimMEND(text: string): string {
+function trimML(text: string): string {
   if (text.endsWith("<|im_end|>")) {
     return text.slice(0, -10);
   } else if (text.endsWith("<|im_end|>\n")) {
@@ -145,192 +343,9 @@ function trimMEND(text: string): string {
   return text;
 }
 
-function trimROSE(text: string, botName: string): string {
+function trimBotName(text: string, botName: string): string {
   if (text.startsWith(`${botName}:`)) {
     return text.slice(botName.length);
   }
   return text;
-}
-
-// Main exported function
-export default async function geminiBot(
-  client: Client,
-  message: Message
-): Promise<void> {
-  try {
-    // Retrieve bot data from DB
-    // Note: Adjust how you identify the serverID if needed, for example: message.guild?.id
-    const botData: IBot | null = await BotModel.findOne({
-      serverID: message.guild?.id,
-    });
-    const userData: IUser | null = await UserModel.findOne({
-      userID: message.author?.id,
-    });
-
-    // Safety check if no botData found; you may choose to create a default DB entry here
-    if (!botData || !userData) return;
-
-    // Gacha system, using counters[0]
-    let gachaActive = true;
-    let newCount = -1;
-
-    if (gachaActive && !message.author.bot) {
-      if (message.channel.id === process.env.GENERAL_ID) {
-        newCount = botData.counters[0] ?? 0; // read existing count
-        if (newCount === gachaTrigger) {
-          newCount = 0;
-        }
-        botData.counters[0] = newCount + 1;
-        await botData.save();
-      }
-    }
-
-    // Check if the message is a reply
-    let referenceMessage: Message | undefined;
-    if (message.reference?.messageId) {
-      referenceMessage = message.channel.messages.cache.get(
-        message.reference.messageId
-      );
-    }
-
-    // Build triggers condition from the DB triggers array
-    const triggersActive = botData.triggers.some((trigger) =>
-      message.content.toLowerCase().includes(trigger.toLowerCase())
-    );
-
-    // Condition to see if the newCount condition is met
-    const isGachaHit = (botData.counters[0] ?? 0) % gachaTrigger === 0;
-
-    // Combined condition to see if we fire the Bot's generation
-    if (
-      ((referenceMessage?.author.bot || triggersActive) &&
-        message.channel.id !== process.env.COMMANDS_ID &&
-        !message.author.bot &&
-        !message.content.startsWith("!") &&
-        !message.content.startsWith(":")) ||
-      (isGachaHit && message.channel.id === process.env.GENERAL_ID)
-    ) {
-      const genAI = new GoogleGenerativeAI(process.env.GEMINI_KEY as string);
-
-      const model = genAI.getGenerativeModel({
-        model: googleModel,
-        safetySettings,
-      });
-
-      await message.channel.sendTyping();
-
-      const currentTime = getCurrentTime();
-      const channelName = message.channel.name;
-      let user = message.author.username;
-      if (!initialIsCapital(user)) {
-        user = capitalizeFirstLetter(user);
-      }
-
-      // Prepare the context as in the original code
-      let context = `[Time: ${currentTime}. Channel: ${channelName}. You are a friendly chat assistant.]\n`;
-
-      const sysStart = `<|im_start|>system\n`;
-      const userStart = `<|im_start|>user\n`;
-      const botStart = `<|im_start|>assistant\n`;
-      const mlEnd = `<|im_end|>\n`;
-
-      // Build the injection
-      let injection = sysStart + context;
-
-      // 1) Add the DB's botDatabase
-      //    You might want to join them in a single string or handle them differently
-      if (botData.botDatabase && botData.botDatabase.length > 0) {
-        injection += botData.botDatabase.map(item => `[${item}]`).join("\n") + "\n";
-    }
-
-      injection += mlEnd;
-
-      // 2) Add conversationExamples
-      //    We'll transform them into the same <|im_start|> user/assistant format if desired
-      if (
-        botData.conversationExamples &&
-        botData.conversationExamples.length > 0
-      ) {
-        botData.conversationExamples.forEach((example) => {
-            const userInput = example.input.replace('{user}', userData.nickname);
-          const botOutput = example.output.replace('{bot}', botData.botName);
-          injection +=
-            `${userStart}${userData.nickname}: ${userInput}\n${mlEnd}` +
-            `${botStart}${botData.botName}: ${botOutput}\n${mlEnd}`;
-        });
-      }
-
-      // 3) Then add recent conversation history
-      // Reverse fetch
-      const prevMessages = await message.channel.messages.fetch({
-        limit: memoryLimit,
-      });
-      const reversed = [...prevMessages.values()].reverse();
-      let chatInput = injection;
-
-      reversed.forEach((msg) => {
-        // Skip certain messages
-        if (
-          msg.content.startsWith("!") ||
-          msg.content.startsWith("<") ||
-          msg.content.startsWith("||") ||
-          msg.content.length <= 0
-        ) {
-          return;
-        }
-        // Skip other bots except ours
-        if (msg.author.id !== client.user?.id && msg.author.bot) return;
-
-        let userContent = msg.content;
-        if (!initialIsCapital(userContent)) {
-          userContent = capitalizeFirstLetter(userContent);
-        }
-        userContent = addPeriod(userContent);
-
-        let userName = msg.author.username;
-        if (!initialIsCapital(msg.author.username)) {
-          userName = capitalizeFirstLetter(msg.author.username);
-        }
-
-        // If the message is from our Bot
-        if (msg.author.id === client.user?.id) {
-          // Replace 'Rosemi' with botName automatically if needed in old logs
-          chatInput += `${botStart}${botData.botName}: ${msg.content}\n${mlEnd}`;
-        } else {
-          chatInput += `${userStart}${userData.nickname}: ${userContent}\n${mlEnd}`;
-        }
-
-        // Refresh or reset detection
-        if (
-          msg.content.startsWith("=refresh") ||
-          msg.content.startsWith("=reset")
-        ) {
-          chatInput = injection;
-        }
-      });
-
-      // Finally add the next assistant start
-      chatInput += `${botStart}${botData.botName}: `;
-
-      console.log(chatInput);
-
-      // Generate from Google
-      const reply = await model.generateContent([chatInput]);
-
-      console.log(`\n\n` + reply.response.text());
-
-      // Chunk and send
-      const chunkedMessage = chunkMessage(reply.response.text());
-      chunkedMessage.forEach((chunk) => {
-        if (chunk.length > 5) {
-          message.channel.send(trimROSE(trimMEND(chunk), botData.botName));
-        }
-      });
-    }
-  } catch (err) {
-    message.channel.send(
-      "||(｡>﹏<｡) Looks like Gemini blocked my generation response as it may have violated Google safety measures... have a flower instead! :rose:||"
-    );
-    console.log(err);
-  }
 }
