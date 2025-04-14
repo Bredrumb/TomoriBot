@@ -1,10 +1,18 @@
-require("dotenv").config();
-const mongoose = require("mongoose");
-const botModel = require("../models/botSchema");
-const userModel = require("../models/userSchema");
-const shopModel = require("../models/shopSchema");
+import dotenv from "dotenv";
+import mongoose, { Document } from "mongoose";
+import BotModel from "../src/models/botSchema";
+import UserModel from "../src/models/userSchema";
+import ShopModel from "../src/models/shopSchema";
+import { IBot, IUser, IShop } from "../src/types/global";
 
-async function updateCollection(model, modelName) {
+dotenv.config();
+
+type DocumentType<T> = T & Document;
+
+async function updateCollection<T>(
+  model: mongoose.Model<DocumentType<T>>,
+  modelName: string
+) {
   try {
     // Find all documents
     const documents = await model.find({});
@@ -23,35 +31,35 @@ async function updateCollection(model, modelName) {
     }
 
     console.log(
-      `${modelName}: Updated ${updated}/${documents.length} documents`
+      `${modelName}: Updated ${updated}/${documents.length} documents`,
     );
     return { total: documents.length, updated };
   } catch (err) {
     console.error(`Error updating ${modelName}:`, err);
-    return { error: err.message };
+    return { error: (err as Error).message };
   }
 }
 
 async function updateDatabase() {
   try {
-    await mongoose.connect(process.env.MONGODB_SRV);
+    await mongoose.connect(process.env.MONGODB_SRV as string);
     console.log("::group::Database Update Summary");
 
     const results = await Promise.all([
-      updateCollection(botModel, "Bots"),
-      updateCollection(userModel, "Users"),
-      updateCollection(shopModel, "Shops"),
+      updateCollection<IBot>(BotModel as mongoose.Model<DocumentType<IBot>>, "Bots"),
+      updateCollection<IUser>(UserModel as mongoose.Model<DocumentType<IUser>>, "Users"),
+      updateCollection<IShop>(ShopModel as mongoose.Model<DocumentType<IShop>>, "Shops"),
     ]);
 
     let hasErrors = false;
     results.forEach((result, index) => {
       const collection = ["Bots", "Users", "Shops"][index];
-      if (result.error) {
+      if ('error' in result) {
         console.log(`::error::${collection}: ${result.error}`);
         hasErrors = true;
       } else {
         console.log(
-          `${collection}: ${result.updated} of ${result.total} documents updated`
+          `${collection}: ${result.updated} of ${result.total} documents updated`,
         );
       }
     });
@@ -63,9 +71,14 @@ async function updateDatabase() {
     }
   } catch (err) {
     console.error("::error::Database update failed:", err);
-    process.exit(1); // Will fail CI pipeline
+    process.exit(1);
   } finally {
-    await mongoose.disconnect();
+    try {
+      await mongoose.disconnect();
+    } catch {
+      // Ignore disconnect errors since the operation was successful
+      console.log("Note: Database operations completed successfully before disconnect");
+    }
   }
 }
 
@@ -74,26 +87,27 @@ if (require.main === module) {
   updateDatabase().then(() => process.exit(0));
 }
 
-module.exports = updateDatabase;
+export default updateDatabase;
 
 /*
 Usage:
-node scripts/dbUpdate.js
+bun run scripts/dbUpdate.ts
 or
 npm run db-update
 
 CI/CD Integration:
 Add the following script to your package.json file:
 "scripts": {
-  "db-update": "node scripts/dbUpdate.js"
+  "db-update": "bun run scripts/dbUpdate.ts"
 }
 Then, you can run the script using npm run db-update.
+
 name: Database Schema Update
 
 on:
   push:
     paths:
-      - 'models/*.js'
+      - 'models/*.ts'
     branches:
       - main
 
