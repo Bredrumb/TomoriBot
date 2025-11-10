@@ -525,7 +525,7 @@ Discord API Latency: \`{discord_response}ms\``,
 				metadata_embed_failed_description: `Failed to embed personality data in the image. Please try again.`,
 				// Success
 				success_title: `✨ {character_name} Generated Successfully!`,
-				success_description: `I've generated a persona for **{character_name}**!\n\n**Attribute Preview:**\n{attribute_preview}\n\n**Sample Dialogues:**\n{dialogue_preview}`,
+				success_description: `I've generated a persona for **{character_name}**!\n\n**Attributes Preview:**\n{attribute_preview}\n\n**Sample Dialogues:**\n{dialogue_preview}`,
 				success_next_steps_title: `📥 Next Steps`,
 				success_next_steps_description: `1. Download the attached PNG file\n2. Use \`/persona import\` with the PNG to import this character\n3. (Optional) Use \`/server avatar\` to change the avatar if desired`,
 				avatar_update_skipped_dm: `ℹ️ Note: Avatar and nickname updates are not available in Direct Messages. Personality was generated successfully.`,
