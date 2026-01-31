@@ -26,7 +26,15 @@ export const configureSubcommand = (
 ) =>
 	subcommand
 		.setName("respond")
-		.setDescription(localizer("en-US", "commands.bot.respond.description"));
+		.setDescription(localizer("en-US", "commands.bot.respond.description"))
+		.addStringOption((option) =>
+			option
+				.setName("prompt")
+				.setDescription(
+					localizer("en-US", "commands.bot.respond.prompt_description"),
+				)
+				.setRequired(false),
+		);
 
 /**
  * Execute the respond command - manually trigger Tomori to respond to the latest message
@@ -108,6 +116,8 @@ export async function execute(
 	let replyInteraction:
 		| ChatInputCommandInteraction
 		| import("discord.js").ModalSubmitInteraction = interaction;
+	const manualPromptRaw = interaction.options.getString("prompt", false);
+	const manualPrompt = manualPromptRaw?.trim();
 
 	// If alters exist, show selection modal
 	if (alterPersonas.length > 0 && mainPersona) {
@@ -230,6 +240,10 @@ export async function execute(
 			undefined, // reminderRecipientID
 			undefined, // reminderData
 			selectedPersona?.tomori_id, // selectedPersonaId
+			undefined, // isPersonaJob
+			undefined, // isUserImpersonation
+			undefined, // impersonatedUserId
+			manualPrompt || undefined, // manualSystemPrompt
 		);
 	} catch (error) {
 		log.error("Error in bot respond command:", error, {
