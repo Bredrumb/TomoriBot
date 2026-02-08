@@ -26,7 +26,7 @@ export const configureSubcommand = (
 	subcommand
 		.setName("selfreply")
 		.setDescription(
-			localizer("en-US", "commands.config.selfreply.limit.description"),
+			localizer("en-US", "commands.config.selfreply.description"),
 		)
 		.addIntegerOption((option) =>
 			option
@@ -34,7 +34,7 @@ export const configureSubcommand = (
 				.setDescription(
 					localizer(
 						"en-US",
-						"commands.config.selfreply.limit.limit_description",
+						"commands.config.selfreply.limit_description",
 					),
 				)
 				.setMinValue(MIN_LIMIT)
