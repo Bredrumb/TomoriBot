@@ -1,15 +1,13 @@
 import { OpenAICompatibleStreamAdapter } from "@/providers/openaiCompatible/openaiCompatibleStreamAdapter";
 import type { OpenAICompatibleStreamConfig } from "@/providers/openaiCompatible/openaiCompatibleTypes";
+import { ZAI_REASONING_MODELS } from "@/providers/zai/zaiShared";
 
 export interface ZaiStreamConfig extends OpenAICompatibleStreamConfig {
 	endpointUrl: string;
 }
 
-/** Models that support extended thinking / reasoning_content */
-const ZAI_REASONING_MODELS = ["glm-5", "glm-4.7"];
-
 /**
- * Stream adapter for Z.ai (Coding) API.
+ * Stream adapter for the Z.ai API.
  * Handles reasoning content preservation, tool_stream flag, and output prefill.
  */
 export class ZaiStreamAdapter extends OpenAICompatibleStreamAdapter {

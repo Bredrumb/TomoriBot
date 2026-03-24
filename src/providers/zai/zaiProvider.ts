@@ -20,6 +20,10 @@ import {
 } from "@/providers/openaiCompatible/openaiCompatibleErrorFormatter";
 import { callZaiStructuredJSON } from "@/providers/zai/zaiStructuredOutput";
 import { generateZaiNativeImage } from "@/providers/zai/zaiImageGeneration";
+import {
+	toZaiApiModelName,
+	ZAI_GENERAL_CHAT_COMPLETIONS_URL,
+} from "@/providers/zai/zaiShared";
 import type { TomoriState } from "@/types/db/schema";
 import type { StructuredContextItem } from "@/types/misc/context";
 import type {
@@ -53,9 +57,7 @@ import {
 } from "@/tools/toolRegistry";
 import { log } from "@/utils/misc/logger";
 
-const DEFAULT_ZAI_MODEL = "glm-4.7";
-const ZAI_CHAT_COMPLETIONS_URL =
-	"https://api.z.ai/api/coding/paas/v4/chat/completions";
+const DEFAULT_ZAI_MODEL = "zai/glm-4.7";
 
 export interface ZaiProviderConfig extends ProviderConfig {
 	endpointUrl: string;
@@ -64,9 +66,9 @@ export interface ZaiProviderConfig extends ProviderConfig {
 }
 
 /**
- * Z.ai (Coding) LLM Provider.
+ * Z.ai LLM Provider.
  * Provides chat, reasoning, structured output, and native image generation
- * via the Z.ai Coding API (OpenAI-compatible family).
+ * via the Z.ai general API (OpenAI-compatible family).
  */
 export class ZaiProvider
 	extends BaseLLMProvider
@@ -83,7 +85,7 @@ export class ZaiProvider
 	 */
 	async validateApiKey(apiKey: string): Promise<ApiKeyValidationResult> {
 		try {
-			const response = await fetch(ZAI_CHAT_COMPLETIONS_URL, {
+			const response = await fetch(ZAI_GENERAL_CHAT_COMPLETIONS_URL, {
 				method: "POST",
 				headers: {
 					Authorization: `Bearer ${apiKey}`,
@@ -265,11 +267,11 @@ export class ZaiProvider
 		apiKey: string,
 	): Promise<ZaiProviderConfig> {
 		const config: ZaiProviderConfig = {
-			model: tomoriState.llm.llm_codename,
+			model: toZaiApiModelName(tomoriState.llm.llm_codename),
 			apiKey,
 			temperature: tomoriState.config.llm_temperature,
 			maxOutputTokens: 4096,
-			endpointUrl: ZAI_CHAT_COMPLETIONS_URL,
+			endpointUrl: ZAI_GENERAL_CHAT_COMPLETIONS_URL,
 			seesImages: tomoriState.llm.sees_images,
 			seesVideos: tomoriState.llm.sees_videos,
 			...(tomoriState.config.llm_top_p < 1.0 && {

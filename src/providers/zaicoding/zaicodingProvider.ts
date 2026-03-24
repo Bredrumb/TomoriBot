@@ -1,0 +1,382 @@
+import type {
+	AnyThreadChannel,
+	BaseGuildTextChannel,
+	BaseGuildVoiceChannel,
+	Client,
+	CommandInteraction,
+	DMChannel,
+	Message,
+} from "discord.js";
+import { StreamOrchestrator } from "@/utils/discord/streamOrchestrator";
+import { zaicodingProviderInfo } from "@/providers/zaicoding/providerInfo";
+import {
+	ZaicodingStreamAdapter,
+	type ZaicodingStreamConfig,
+} from "@/providers/zaicoding/zaicodingStreamAdapter";
+import { getZaicodingToolAdapter } from "@/providers/zaicoding/zaicodingToolAdapter";
+import {
+	createOpenAICompatibleHttpError,
+	normalizeOpenAICompatibleProviderError,
+} from "@/providers/openaiCompatible/openaiCompatibleErrorFormatter";
+import { callZaiStructuredJSON } from "@/providers/zai/zaiStructuredOutput";
+import { generateZaiNativeImage } from "@/providers/zai/zaiImageGeneration";
+import {
+	ZAI_CODING_CHAT_COMPLETIONS_URL,
+	ZAI_CODING_IMAGES_GENERATIONS_URL,
+} from "@/providers/zai/zaiShared";
+import type { TomoriState } from "@/types/db/schema";
+import type { StructuredContextItem } from "@/types/misc/context";
+import type {
+	ProviderNativeImageGenerationRequest,
+	ProviderNativeImageGenerationResult,
+	ProviderStructuredJsonRequest,
+	StructuredOutputResult,
+	SupportsNativeImageGeneration,
+	SupportsStructuredOutput,
+} from "@/types/provider/featureInterfaces";
+import type { ZodType } from "zod";
+import type {
+	ApiKeyValidationResult,
+	FunctionCall,
+	FunctionResponseImageMetadata,
+	LLMProvider,
+	ProviderConfig,
+	ProviderInfo,
+	StreamResult,
+} from "@/types/provider/interfaces";
+import { BaseLLMProvider } from "@/types/provider/interfaces";
+import type {
+	ProviderError,
+	StreamContext,
+} from "@/types/stream/interfaces";
+import { DISCORD_STREAMING_CONSTANTS } from "@/types/stream/types";
+import type { StreamingContext } from "@/types/tool/interfaces";
+import {
+	type ToolStateForContext,
+	getAvailableToolsWithMCP,
+} from "@/tools/toolRegistry";
+import { log } from "@/utils/misc/logger";
+
+const DEFAULT_ZAI_CODING_MODEL = "glm-4.7";
+
+export interface ZaicodingProviderConfig extends ProviderConfig {
+	endpointUrl: string;
+	seesImages?: boolean;
+	seesVideos?: boolean;
+}
+
+/**
+ * Z.ai (Coding) LLM Provider.
+ * Provides chat, reasoning, structured output, and native image generation
+ * via the Z.ai Coding API.
+ */
+export class ZaicodingProvider
+	extends BaseLLMProvider
+	implements LLMProvider, SupportsStructuredOutput, SupportsNativeImageGeneration
+{
+	getInfo(): ProviderInfo {
+		return zaicodingProviderInfo;
+	}
+
+	async validateApiKey(apiKey: string): Promise<ApiKeyValidationResult> {
+		try {
+			const response = await fetch(ZAI_CODING_CHAT_COMPLETIONS_URL, {
+				method: "POST",
+				headers: {
+					Authorization: `Bearer ${apiKey}`,
+					"Content-Type": "application/json",
+				},
+				body: JSON.stringify({
+					model: "glm-4.7",
+					messages: [{ role: "user", content: "ping" }],
+					max_tokens: 1,
+					stream: false,
+				}),
+			});
+
+			if (!response.ok) {
+				throw createOpenAICompatibleHttpError(
+					response.status,
+					response.statusText,
+					await response.text(),
+				);
+			}
+
+			return { valid: true };
+		} catch (error) {
+			log.error("Z.ai Coding API key validation failed", error as Error);
+			return {
+				valid: false,
+				error: normalizeOpenAICompatibleProviderError(error, {
+					errorMessagePrefix: "Z.ai API error",
+				}),
+			};
+		}
+	}
+
+	formatErrorDescription(error: ProviderError, locale: string): string | null {
+		const adapter = new ZaicodingStreamAdapter();
+		return adapter.createErrorDescription(error, locale);
+	}
+
+	async callStructuredJSON<T>(
+		request: ProviderStructuredJsonRequest,
+		responseSchema: Record<string, unknown>,
+		zodSchema: ZodType<T>,
+	): Promise<StructuredOutputResult<T>> {
+		return await callZaiStructuredJSON(
+			{
+				...request,
+				endpointUrl: request.endpointUrl || ZAI_CODING_CHAT_COMPLETIONS_URL,
+			},
+			responseSchema,
+			zodSchema,
+		);
+	}
+
+	async generateNativeImage(
+		request: ProviderNativeImageGenerationRequest,
+	): Promise<ProviderNativeImageGenerationResult> {
+		return await generateZaiNativeImage({
+			...request,
+			endpointUrl: request.endpointUrl || ZAI_CODING_IMAGES_GENERATIONS_URL,
+		});
+	}
+
+	async getTools(
+		tomoriState: TomoriState,
+		streamingContext?: StreamingContext,
+	): Promise<Array<Record<string, unknown>>> {
+		if (!tomoriState.llm.has_tools) {
+			log.info(
+				"Z.ai Coding provider: Model does not support tools (seeded capability)",
+			);
+			return [];
+		}
+
+		try {
+			const toolStateForContext: ToolStateForContext = {
+				server_id: tomoriState.server_id.toString(),
+				llm: {
+					llm_codename: tomoriState.llm.llm_codename,
+					has_tools: tomoriState.llm.has_tools,
+					sees_images: tomoriState.llm.sees_images,
+					sees_videos: tomoriState.llm.sees_videos,
+					sees_youtube: tomoriState.llm.sees_youtube,
+					supports_structoutput: tomoriState.llm.supports_structoutput,
+				},
+				config: {
+					sticker_usage_enabled: tomoriState.config.sticker_usage_enabled,
+					web_search_enabled: tomoriState.config.web_search_enabled,
+					self_teaching_enabled: tomoriState.config.self_teaching_enabled,
+					pin_message_enabled: tomoriState.config.pin_message_enabled,
+					imagegen_enabled: tomoriState.config.imagegen_enabled,
+					nai_exclusive_imggen: tomoriState.config.nai_exclusive_imggen,
+				},
+			};
+
+			const {
+				builtInTools: availableBuiltInTools,
+				mcpFunctionNames,
+				totalCount,
+			} = await getAvailableToolsWithMCP("zaicoding", toolStateForContext);
+
+			let finalBuiltInTools = availableBuiltInTools;
+			if (streamingContext) {
+				const minimalContext = {
+					streamContext: streamingContext,
+					provider: "zaicoding" as const,
+					channel: {} as BaseGuildTextChannel,
+					client: {} as Client,
+					tomoriState,
+					locale: "en-US",
+				};
+
+				finalBuiltInTools = availableBuiltInTools.filter((tool) => {
+					const isContextAvailable =
+						"isAvailableForContext" in tool &&
+						typeof tool.isAvailableForContext === "function"
+							? tool.isAvailableForContext("zaicoding", minimalContext)
+							: true;
+
+					return isContextAvailable;
+				});
+
+				log.info(
+					`Applied Z.ai Coding streaming context filtering: ${availableBuiltInTools.length} -> ${finalBuiltInTools.length} built-in tools`,
+				);
+			}
+
+			const adapter = getZaicodingToolAdapter();
+			const allToolsConfig =
+				await adapter.getAllToolsInOpenAICompatibleFormat(
+					finalBuiltInTools,
+					tomoriState.server_id,
+					mcpFunctionNames,
+				);
+
+			log.info(
+				`Z.ai Coding provider tools loaded: ${finalBuiltInTools.length} built-in + ${mcpFunctionNames.length} MCP = ${totalCount} total tools`,
+			);
+
+			return allToolsConfig;
+		} catch (error) {
+			log.error(
+				`Failed to get tools for Z.ai Coding provider: ${tomoriState.llm.llm_codename}`,
+				error as Error,
+			);
+			return [];
+		}
+	}
+
+	async getDefaultModel(): Promise<string> {
+		return DEFAULT_ZAI_CODING_MODEL;
+	}
+
+	async createConfig(
+		tomoriState: TomoriState,
+		apiKey: string,
+	): Promise<ZaicodingProviderConfig> {
+		const config: ZaicodingProviderConfig = {
+			model: tomoriState.llm.llm_codename,
+			apiKey,
+			temperature: tomoriState.config.llm_temperature,
+			maxOutputTokens: 4096,
+			endpointUrl: ZAI_CODING_CHAT_COMPLETIONS_URL,
+			seesImages: tomoriState.llm.sees_images,
+			seesVideos: tomoriState.llm.sees_videos,
+			...(tomoriState.config.llm_top_p < 1.0 && {
+				topP: tomoriState.config.llm_top_p,
+			}),
+			...(tomoriState.config.llm_top_k > 0 && {
+				topK: tomoriState.config.llm_top_k,
+			}),
+			...(tomoriState.config.llm_frequency_penalty !== 0 && {
+				frequencyPenalty: tomoriState.config.llm_frequency_penalty,
+			}),
+			...(tomoriState.config.llm_presence_penalty !== 0 && {
+				presencePenalty: tomoriState.config.llm_presence_penalty,
+			}),
+			...(tomoriState.config.llm_min_p > 0 && {
+				minP: tomoriState.config.llm_min_p,
+			}),
+		};
+
+		if (tomoriState.llm.has_tools) {
+			config.tools = await this.getTools(tomoriState);
+		}
+
+		return config;
+	}
+
+	async streamToDiscord(
+		channel:
+			| BaseGuildTextChannel
+			| BaseGuildVoiceChannel
+			| DMChannel
+			| AnyThreadChannel,
+		client: Client,
+		tomoriState: TomoriState,
+		config: ProviderConfig,
+		contextItems: StructuredContextItem[],
+		currentTurnModelParts: Array<Record<string, unknown>>,
+		emojiStrings?: string[],
+		functionInteractionHistory?: Array<{
+			functionCall: FunctionCall;
+			functionResponse: Record<string, unknown>;
+			imageMetadata?: FunctionResponseImageMetadata;
+			preToolCallTextParts?: Array<Record<string, unknown>>;
+		}>,
+		initialInteraction?: CommandInteraction,
+		replyToMessage?: Message,
+		streamingContext?: StreamingContext,
+		userLocale?: string,
+		webhook?: import("discord.js").Webhook,
+		personaAvatarUrl?: string,
+		personaUsername?: string,
+		prefixStrippingName?: string,
+	): Promise<StreamResult> {
+		log.info(
+			`ZaicodingProvider: Starting streaming for server ${tomoriState.server_id}, model ${config.model}`,
+		);
+
+		try {
+			const zaiConfig = config as ZaicodingProviderConfig;
+			const streamConfig: ZaicodingStreamConfig = {
+				...zaiConfig,
+				maxMessageLength: DISCORD_STREAMING_CONSTANTS.MAX_SINGLE_MESSAGE_LENGTH,
+				flushBufferSize: DISCORD_STREAMING_CONSTANTS.FLUSH_BUFFER_SIZE_REGULAR,
+				flushBufferSizeCodeBlock:
+					DISCORD_STREAMING_CONSTANTS.FLUSH_BUFFER_SIZE_CODE_BLOCK,
+				inactivityTimeoutMs: DISCORD_STREAMING_CONSTANTS.INACTIVITY_TIMEOUT_MS,
+				baseTypeSpeedMsPerChar:
+					DISCORD_STREAMING_CONSTANTS.BASE_TYPE_SPEED_MS_PER_CHAR,
+				maxTypingTimeMs: DISCORD_STREAMING_CONSTANTS.MAX_TYPING_TIME_MS,
+				minVisibleTypingDurationMs:
+					DISCORD_STREAMING_CONSTANTS.MIN_VISIBLE_TYPING_DURATION_MS,
+				humanizerDegree: tomoriState.config.humanizer_degree,
+				emojiUsageEnabled: tomoriState.config.emoji_usage_enabled,
+				seesImages: tomoriState.llm.sees_images,
+				forceReason: streamingContext?.forceReason,
+				isManuallyTriggered: streamingContext?.isManuallyTriggered,
+			};
+
+			if (streamingContext && tomoriState.llm.has_tools) {
+				log.info(
+					"ZaicodingProvider: Reloading tools with streaming context for context-aware availability",
+				);
+				streamConfig.tools = await this.getTools(
+					tomoriState,
+					streamingContext,
+				);
+			}
+
+			const streamContext: StreamContext = {
+				channel,
+				client,
+				initialInteraction,
+				replyToMessage,
+				tomoriState,
+				contextItems,
+				currentTurnModelParts,
+				emojiStrings,
+				functionInteractionHistory,
+				provider: "zaicoding",
+				locale: userLocale ?? "en-US",
+				suppressUserErrors: streamingContext?.suppressUserErrors,
+				rotationKeyRetriesUsed: streamingContext?.rotationKeyRetriesUsed,
+				outputPrefill: streamingContext?.outputPrefill,
+				outputPrefillState: streamingContext?.outputPrefillState,
+				webhook,
+				personaAvatarUrl,
+				personaUsername,
+				prefixStrippingName,
+				forcedMentions: streamingContext?.forcedMentions,
+				abortSignal: streamingContext?.abortSignal,
+			};
+
+			const orchestrator = new StreamOrchestrator();
+			const adapter = new ZaicodingStreamAdapter();
+			const result = await orchestrator.streamToDiscord(
+				adapter,
+				streamConfig,
+				streamContext,
+			);
+
+			log.info(
+				`ZaicodingProvider: Streaming completed with status: ${result.status}`,
+			);
+			return result;
+		} catch (error) {
+			log.error(
+				`ZaicodingProvider streaming error for server ${tomoriState.server_id}, model ${config.model}, channel ${channel.id}`,
+				error as Error,
+			);
+
+			return {
+				status: "error",
+				data: error as Error,
+			};
+		}
+	}
+}
