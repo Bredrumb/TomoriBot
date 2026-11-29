@@ -74,6 +74,37 @@ describe("OpenRouter result-object transports", () => {
     }
   });
 
+  describe("summary generation errors sent with HTTP 200", () => {
+    const providerDetail = `Generation failed for ${apiKey}`;
+    const error = { code: 502, message: providerDetail, metadata: { error_type: "provider_unavailable" } };
+
+    it.each([
+      { location: "top-level error", body: { id: "gen-example", error } },
+      {
+        location: "choice error with partial text",
+        body: { choices: [{ finish_reason: "error", error, message: { content: "Partial summary" } }] },
+      },
+    ])("returns a scrubbed provider failure for a $location", async ({ body }) => {
+      const onUsage = mock(() => undefined);
+      answer(body);
+      const result = await generateConversationSummaryOpenrouter({
+        apiKey,
+        model: "example/text-model",
+        userPrompt: "Summarize",
+        onUsage,
+        deferFailureReport: true,
+      });
+
+      expect(result.summary).toBeUndefined();
+      expect(result.emptyResponse).toBeUndefined();
+      expect(result.error).toBeUndefined();
+      expect(result.cause).toBeInstanceOf(Error);
+      expect(result.cause).toMatchObject({ status: 502, responseBody: expect.stringContaining("[REDACTED]") });
+      expect(JSON.stringify(result.cause)).not.toContain(apiKey);
+      expect(usageOf(onUsage)).toEqual([{ inputTokens: 12, outputTokens: 3, costUsd: 0.002 }]);
+    });
+  });
+
   it("reports each response's charge to the caller", async () => {
     const onUsage = mock(() => undefined);
     answer({ choices: [] });
