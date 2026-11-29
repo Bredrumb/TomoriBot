@@ -426,17 +426,19 @@ class StatRepository implements IRepository<null> {
     }
 
     try {
-      await sql`
+      const result = await sql`
         INSERT INTO stat_counters
           (server_id, user_id, persona_lineage_id, metric, metric_key, bucket, count, first_at, last_at)
-        VALUES
-          (${args.serverId}, ${args.userId}, ${args.lineageId}, 'presence_seen', '', CURRENT_DATE, 1, NOW(), NOW())
+        SELECT ${args.serverId}, user_id, ${args.lineageId}, 'presence_seen', '', CURRENT_DATE, 1, NOW(), NOW()
+        FROM users
+        WHERE user_id = ${args.userId}
+        FOR KEY SHARE
         ON CONFLICT (server_id, user_id, persona_lineage_id, metric, metric_key, bucket)
         DO UPDATE SET
           count = stat_counters.count + 1,
           last_at = GREATEST(stat_counters.last_at, EXCLUDED.last_at)
       `;
-      return true;
+      return result.count > 0;
     } catch (error) {
       log.error(`StatRepository.recordPresenceSeen: failed for user ${args.userId}, lineage ${args.lineageId}`, error);
       return false;
