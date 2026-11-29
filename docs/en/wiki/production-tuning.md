@@ -113,8 +113,9 @@ safely below the 240-second gateway threshold.
 
 ### Pool Retiral Handling and Jitter
 
-Bun's database client can retire timed-out connections without draining active in-flight queries
-(`oven-sh/bun#30646`). To handle these transient disconnections gracefully:
+Bun 1.4.4 lets in-flight queries finish before retiring idle or expired connections. On earlier
+versions, either timer can interrupt an active query (`oven-sh/bun#30646`). The retry settings also
+handle transient connection closures:
 
 - `POSTGRES_TRANSIENT_RETRY_ATTEMPTS=3`: Queries wrapped in `withTransientDbRetry` are re-issued. A
   single retry was found insufficient in production because connection closures often occur in
