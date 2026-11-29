@@ -210,7 +210,7 @@ export async function reassembleWithPreset(
     uncensorDirective?: string;
     memoryInjectionItems?: StructuredContextItem[];
     memoryInjectionDepth?: number;
-    memoryRecall?: import("@/utils/text/context/memoryRecall").MemoryRecallOutcome;
+    memoryRecall?: import("@/utils/text/context/memoryRecall").MemoryRecallResult;
   },
   presetData: CachedPresetData,
   macroParams: PresetMacroParams,
@@ -222,7 +222,7 @@ export async function reassembleWithPreset(
   uncensorDirective?: string;
   memoryInjectionItems?: StructuredContextItem[];
   memoryInjectionDepth?: number;
-  memoryRecall?: import("@/utils/text/context/memoryRecall").MemoryRecallOutcome;
+  memoryRecall?: import("@/utils/text/context/memoryRecall").MemoryRecallResult;
 }> {
   const { nodes } = presetData;
 

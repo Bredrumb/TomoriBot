@@ -164,6 +164,8 @@ Se você não possui hardware para hospedar seus próprios modelos, o TomoriBot 
 
 Esses são os padrões a partir dos quais os modelos de imagem de um provedor começam. NovelAI executa seu próprio pipeline em vez desta tabela. Registrar um modelo de imagem por meio de `/providers` permite declarar os próprios modos desse modelo, que é como você habilita a pintura interna em um fluxo de trabalho ComfyUI ou em um modelo de provedor cujo API suporta edição mascarada. Um modelo que você nunca declara continua seguindo os padrões acima. Declare apenas o que o modelo suporta: TomoriBot oferece ferramentas apenas para os modos selecionados e os modos não suportados falharão no momento da geração.
 
+Para um modelo personalizado compatível com OpenAI que gera imagens por meio de `/chat/completions`, edite o modelo de imagem no respectivo endpoint em `/providers` ou `/personal providers`. Defina `Formato de Requisição de Imagem` como `Chat Completions`.
+
 ### Geração de Vídeo
 
 | Provedor | Texto para vídeo | Imagem para vídeo | Notas |

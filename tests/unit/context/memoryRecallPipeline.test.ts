@@ -180,10 +180,11 @@ afterEach(() => {
 async function persisted(buildParams = params()) {
   const built = await buildContext(buildParams);
   if (!built.memoryRecall) throw new Error("Missing recall outcome");
-  await persistMemoryRecall(built.memoryRecall);
+  const outcome = await built.memoryRecall.outcome;
+  await persistMemoryRecall(outcome);
   const samples = spies.sample.mock.calls.filter(([name]) => name === "memory_recall");
   expect(samples).toHaveLength(1);
-  return { built, fields: samples[0][1] };
+  return { built, outcome, fields: samples[0][1] };
 }
 
 describe("memory recall pipeline", () => {
@@ -195,7 +196,7 @@ describe("memory recall pipeline", () => {
     const recalled = built.contextItems.find((item) => item.metadataTag === ContextItemTag.KNOWLEDGE_RECALLED_MEMORIES);
     expect(text(recalled)).toContain(formatMemoryWithId(2, row(2, 14).content));
     expect(text(recalled)).not.toContain(formatMemoryWithId(1, row(1, 0).content));
-    expect(built.memoryRecall?.recalled.length).toBeLessThanOrEqual(3);
+    expect((await built.memoryRecall?.outcome)?.recalled.length).toBeLessThanOrEqual(3);
     expect(spies.score.mock.calls[0][2].serverMemoryIds).toEqual([1, 2, 3]);
     expect(spies.day).not.toHaveBeenCalled();
     expect(spies.upsert).not.toHaveBeenCalled();
@@ -243,7 +244,7 @@ describe("memory recall pipeline", () => {
       })),
     });
     const built = await buildContext(params());
-    expect(built.memoryRecall?.outcome).toBe("scored");
+    expect((await built.memoryRecall?.outcome)?.outcome).toBe("scored");
     expect(
       built.nativeContextItems?.some((item) => item.metadataTag === ContextItemTag.KNOWLEDGE_RECALLED_MEMORIES),
     ).toBe(true);
@@ -279,7 +280,7 @@ describe("memory recall pipeline", () => {
   it("counts every vector-backed candidate, fills raw missing content after assembly, and emits numeric aggregates without identities", async () => {
     spies.memories.mockResolvedValue([row(1, 0), row(2, 14), row(3, 22), row(5, 14)]);
     spies.missing.mockResolvedValue([{ kind: "server", id: 5, content: "{bot} keeps raw stored content" }]);
-    const { built, fields } = await persisted();
+    const { outcome, fields } = await persisted();
     expect(spies.day.mock.calls[0]).toEqual([
       { serverMemoryIds: [1, 2, 3], personalMemoryIds: [] },
       { serverMemoryIds: [1, 2, 3], personalMemoryIds: [] },
@@ -324,8 +325,8 @@ describe("memory recall pipeline", () => {
         "persistence_failed",
       ].sort(),
     );
-    expect(fields.dormant_tokens).toBe(built.memoryRecall?.dormantTokens ?? 0);
-    expect(fields.recalled_tokens).toBe(built.memoryRecall?.recalledTokens ?? 0);
+    expect(fields.dormant_tokens).toBe(outcome.dormantTokens);
+    expect(fields.recalled_tokens).toBe(outcome.recalledTokens);
     expect(Object.entries(fields).filter(([key, value]) => key !== "outcome" && typeof value !== "number")).toEqual([]);
     expect(spies.metric.mock.calls.filter(([name]) => name === "memory_recall")).toHaveLength(1);
   });
@@ -404,7 +405,7 @@ describe("memory recall pipeline", () => {
       expect(
         text(built.contextItems.find((item) => item.metadataTag === ContextItemTag.KNOWLEDGE_SERVER_MEMORIES)),
       ).toContain(formatMemoryWithId(2, row(2, 14).content));
-      expect(built.memoryRecall?.outcome).toBe(mode);
+      expect((await built.memoryRecall?.outcome)?.outcome).toBe(mode);
       expect(spies.embed).not.toHaveBeenCalled();
       expect(spies.day).not.toHaveBeenCalled();
     }
@@ -426,11 +427,11 @@ describe("memory recall pipeline", () => {
     process.on("unhandledRejection", handler);
     try {
       const startedAt = performance.now();
-      const { built, fields } = await persisted();
+      const { built, outcome, fields } = await persisted();
       expect(performance.now() - startedAt).toBeLessThan(MEMORY_RECALL_TIMEOUT_MS + 1000);
       expect(fields.outcome).toBe("timeout");
       expect(typeof fields.embedding_ms).toBe("number");
-      expect(built.memoryRecall?.recalled).toEqual([]);
+      expect(outcome.recalled).toEqual([]);
       expect(
         text(built.contextItems.find((item) => item.metadataTag === ContextItemTag.KNOWLEDGE_SERVER_MEMORIES)),
       ).not.toContain(formatMemoryWithId(2, row(2, 14).content));
@@ -447,11 +448,28 @@ describe("memory recall pipeline", () => {
     }
   });
 
+  it("returns assembly before scoring settles when no candidate is dormant, then scores for accounting", async () => {
+    spies.memories.mockResolvedValue([row(1, 0)]);
+    spies.score.mockResolvedValue([{ kind: "server", id: 1, similarity: 1 }]);
+    const pending = Promise.withResolvers<number[][]>();
+    spies.embed.mockImplementation(() => pending.promise);
+    const built = await buildContext(params());
+    expect(built.contextItems.some((item) => item.metadataTag === ContextItemTag.KNOWLEDGE_RECALLED_MEMORIES)).toBe(
+      false,
+    );
+    expect(built.memoryRecall?.embeddingResolved).toBe(true);
+    expect(spies.score).not.toHaveBeenCalled();
+    pending.resolve([[1, 0, 0]]);
+    const outcome = await built.memoryRecall?.outcome;
+    expect(outcome?.outcome).toBe("scored");
+    expect(outcome?.reinforced).toEqual([{ kind: "server", id: 1 }]);
+  });
+
   it("skips recall and persistence on provider failure and reports only warnings", async () => {
     spies.embed.mockRejectedValue(new Error("HTTP 429 quota refused"));
-    const { built, fields } = await persisted();
+    const { outcome, fields } = await persisted();
     expect(fields.outcome).toBe("provider_error");
-    expect(built.memoryRecall?.recalled).toEqual([]);
+    expect(outcome.recalled).toEqual([]);
     expect(spies.warn).toHaveBeenCalled();
     expect(
       spies.error.mock.calls.filter(([message]) => /embedding|memory recall|memory vectors/i.test(message)),
@@ -481,7 +499,7 @@ describe("memory recall pipeline", () => {
     if (!built.memoryRecall) throw new Error("Missing recall outcome");
     const error = new Error("fixture metric failure");
     spies.sample.mockRejectedValue(error);
-    await persistMemoryRecall(built.memoryRecall);
+    await persistMemoryRecall(await built.memoryRecall.outcome);
     expect(spies.warn.mock.calls.some(([, cause]) => cause === error)).toBe(true);
   });
 

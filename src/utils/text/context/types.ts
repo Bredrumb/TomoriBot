@@ -124,7 +124,7 @@ export interface BuildContextParams {
 }
 
 export type BuildContextResult = {
-  memoryRecall?: import("@/utils/text/context/memoryRecall").MemoryRecallOutcome;
+  memoryRecall?: import("@/utils/text/context/memoryRecall").MemoryRecallResult;
   nativeContextItems?: StructuredContextItem[];
   contextItems: StructuredContextItem[];
   tailDirectives: string[];

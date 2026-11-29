@@ -484,17 +484,19 @@ describe("runToolLoop — contract tests", () => {
     const context = makeContext();
     context.usageContext = { credentialProvider: "test-option", credentialScope: "personal" };
     context.memoryRecall = {
-      outcome: "provider_error",
       embeddingResolved: true,
-      totalMs: 0,
-      candidateCount: 1,
-      scored: [],
-      reinforced: [],
-      recalled: [],
-      missing: [],
-      queryTimings: { queryTokens: 1 },
-      dormantTokens: 1,
-      recalledTokens: 0,
+      outcome: Promise.resolve({
+        outcome: "provider_error",
+        totalMs: 0,
+        candidateCount: 1,
+        scored: [],
+        reinforced: [],
+        recalled: [],
+        missing: [],
+        queryTimings: { queryTokens: 1 },
+        dormantTokens: 1,
+        recalledTokens: 0,
+      }),
     };
     const result = await runToolLoop(makeParams(context, provider));
 

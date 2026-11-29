@@ -19,6 +19,7 @@ import {
   type GenerationModelChoice,
 } from "@/utils/provider/generationModels";
 import { getProviderDisplayName } from "@/utils/provider/providerInfoRegistry";
+import type { VoiceSourceMode } from "@/utils/speech/voiceSourceCapabilities";
 import { localizer } from "@/utils/text/localizer";
 
 // Discord rejects longer autocomplete lists, so the limit applies after searching the full catalog.
@@ -34,6 +35,31 @@ export function addGenerationModelOption(
   );
 }
 
+const MISSING_SPEECH_MODE_COPY: Record<VoiceSourceMode, Pick<StandardEmbedOptions, "titleKey" | "descriptionKey">> = {
+  clone: {
+    titleKey: "commands.generate.voice-message.incompatible_upload_title",
+    descriptionKey: "commands.generate.voice-message.incompatible_upload_description",
+  },
+  design: {
+    titleKey: "commands.generate.voice-message.incompatible_design_title",
+    descriptionKey: "commands.generate.voice-message.incompatible_design_description",
+  },
+};
+
+function missingSpeechMode(
+  choice: GenerationModelChoice,
+  interaction: AutocompleteInteraction | ChatInputCommandInteraction,
+): VoiceSourceMode | null {
+  if (interaction.options.getSubcommand() !== "voice-message") return null;
+  const clone = interaction.isAutocomplete()
+    ? Boolean(interaction.options.get("voice_sample"))
+    : Boolean(interaction.options.getAttachment("voice_sample"));
+  if (clone && !choice.speechModes?.includes("clone")) return "clone";
+  const design = Boolean(interaction.options.getString("voice_design")?.trim());
+  if (design && !choice.speechModes?.includes("design")) return "design";
+  return null;
+}
+
 function compatibleChoices(
   choices: GenerationModelChoice[],
   interaction: AutocompleteInteraction | ChatInputCommandInteraction,
@@ -45,17 +71,7 @@ function compatibleChoices(
   ) {
     return choices.filter((choice) => choice.kind !== "image-nai");
   }
-  if (interaction.options.getSubcommand() === "voice-message") {
-    const clone = interaction.isAutocomplete()
-      ? Boolean(interaction.options.get("voice_sample"))
-      : Boolean(interaction.options.getAttachment("voice_sample"));
-    const design = Boolean(interaction.options.getString("voice_design")?.trim());
-    return choices.filter(
-      (choice) =>
-        (!clone || choice.speechModes?.includes("clone")) && (!design || choice.speechModes?.includes("design")),
-    );
-  }
-  return choices;
+  return choices.filter((choice) => missingSpeechMode(choice, interaction) === null);
 }
 
 export function createGenerationModelAutocomplete(capability: GenerationModelCapability) {
@@ -148,9 +164,19 @@ export async function resolveGenerationModelOption(
 ): Promise<GenerationModelChoice | null | false> {
   const value = interaction.options.getString("model");
   if (value === null) return null;
-  const choices = compatibleChoices(await loadGenerationModelChoices(serverId, userId, capability), interaction);
-  const choice = choices.find((entry) => generationModelValue(entry) === value);
-  if (!choice) {
+  const choice = (await loadGenerationModelChoices(serverId, userId, capability)).find(
+    (entry) => generationModelValue(entry) === value,
+  );
+  const missingMode = choice ? missingSpeechMode(choice, interaction) : null;
+  if (missingMode) {
+    await replyInfoEmbed(interaction, locale, {
+      ...MISSING_SPEECH_MODE_COPY[missingMode],
+      color: ColorCode.ERROR,
+      flags: MessageFlags.Ephemeral,
+    });
+    return false;
+  }
+  if (!choice || compatibleChoices([choice], interaction).length === 0) {
     await replyGenerationModelUnavailable(interaction, locale);
     return false;
   }

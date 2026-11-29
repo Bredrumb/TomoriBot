@@ -1,8 +1,16 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, spyOn } from "bun:test";
-import type { ApplicationCommandOptionChoiceData, AutocompleteInteraction, Client } from "discord.js";
+import type {
+  ApplicationCommandOptionChoiceData,
+  AutocompleteInteraction,
+  ChatInputCommandInteraction,
+  Client,
+} from "discord.js";
 import * as states from "@/utils/cache/tomoriStateCache";
 import { userRepository } from "@/utils/db/repositories";
-import { createGenerationModelAutocomplete } from "@/utils/discord/autocomplete/generationModelAutocomplete";
+import {
+  createGenerationModelAutocomplete,
+  resolveGenerationModelOption,
+} from "@/utils/discord/autocomplete/generationModelAutocomplete";
 import * as models from "@/utils/provider/generationModels";
 import type { GenerationModelCapability } from "@/types/provider/generationModels";
 import { getProviderDisplayName } from "@/utils/provider/providerInfoRegistry";
@@ -119,6 +127,44 @@ describe("Generation model autocomplete", () => {
     expect(clone.map((entry) => entry.value)).toEqual([models.generationModelValue(choices[1])]);
     const design = await suggestions({ capability: "speech", subcommand: "voice-message", design: "Warm narrator" });
     expect(design.map((entry) => entry.value)).toEqual([models.generationModelValue(choices[0])]);
+  });
+
+  it("explains a picked speech model that lacks the requested voice mode instead of calling it unavailable", async () => {
+    choices = [
+      {
+        kind: "speech",
+        source: "server",
+        provider: "google",
+        modelId: 1,
+        name: "speech-design",
+        speechModes: ["design"],
+      },
+    ];
+    const resolve = async (model: string) => {
+      const { interaction, calls } = makeFakeInteraction();
+      Object.assign(interaction.options, {
+        getString: (name: string) => (name === "model" ? model : null),
+        getSubcommand: () => "voice-message",
+        getAttachment: (name: string) => (name === "voice_sample" ? { name: "sample.ogg" } : null),
+      });
+      Object.assign(interaction, { isAutocomplete: () => false });
+      const result = await resolveGenerationModelOption(
+        interaction as unknown as ChatInputCommandInteraction,
+        12,
+        34,
+        "en-US",
+        "speech",
+      );
+      return { result, serialized: JSON.stringify(calls) };
+    };
+    const picked = await resolve(models.generationModelValue(choices[0]));
+    expect(picked.result).toBe(false);
+    expect(picked.serialized).toContain(
+      localizedCopy("en-US", "commands.generate.voice-message.incompatible_upload_description"),
+    );
+    const typed = await resolve("server:speech:99:google");
+    expect(typed.result).toBe(false);
+    expect(typed.serialized).toContain(localizedCopy("en-US", "commands.generate.model_unavailable_description"));
   });
 
   it("answers within the autocomplete window when the catalog does not respond", async () => {
