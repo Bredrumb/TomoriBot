@@ -1,8 +1,8 @@
 import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
 import { config } from "dotenv";
+import { executeMigrationStatements } from "@/db/migrationRunner";
 import { sql } from "@/utils/db/client";
-import { splitSqlStatements } from "@/utils/db/sqlSplitter";
 import { log } from "@/utils/misc/logger";
 
 config();
@@ -64,15 +64,9 @@ async function getAppliedNames(): Promise<Set<string>> {
   return new Set(rows.map((r) => r.name));
 }
 
-// Statements run outside an explicit transaction to mirror the forward runner's applyMigration so up and down
-// behavior stay symmetric.
 async function rollbackOne(migration: MigrationFile): Promise<void> {
   const sqlText = await readFile(migration.downPath, "utf-8");
-  const statements = splitSqlStatements(sqlText);
-
-  for (const stmt of statements) {
-    await sql.unsafe(stmt);
-  }
+  await executeMigrationStatements(sql, sqlText);
 
   // Remove the tracking row so the forward runner re-applies this migration on
   // the next boot (the file is still on disk while you remain on the branch).

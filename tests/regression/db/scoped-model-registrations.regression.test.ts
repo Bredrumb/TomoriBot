@@ -3,7 +3,7 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { seedModelsFromCatalog } from "@/db/seed/catalog/modelSeed";
 import { llmModelRepo, llmProviderRepo } from "@/utils/db/repositories";
-import { splitSqlStatements } from "@/utils/db/sqlSplitter";
+import { executeMigrationStatements } from "@/db/migrationRunner";
 import { DB_TESTS_AVAILABLE, setupTestDb, testSql } from "./setup/testDb";
 
 const SERVER_A = "_scoped_registration_server_a";
@@ -13,7 +13,7 @@ const SHARED_PROVIDER = "wave4-shared";
 
 async function executeMigration(name: string): Promise<void> {
   const sqlText = await readFile(path.join(process.cwd(), "src", "db", "migrations", name), "utf8");
-  for (const statement of splitSqlStatements(sqlText)) await testSql.unsafe(statement);
+  await executeMigrationStatements(testSql, sqlText);
 }
 
 describe.skipIf(!DB_TESTS_AVAILABLE)("Scoped model registrations (Migration D)", () => {
