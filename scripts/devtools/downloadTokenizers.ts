@@ -76,9 +76,8 @@ async function downloadFile(
 
   fs.mkdirSync(path.dirname(destPath), { recursive: true });
 
-  // Bun 1.4.0 exits silently mid-stream when Bun.write consumes a Response after an earlier fetch to the same host.
   try {
-    await Bun.write(destPath, await response.arrayBuffer());
+    await Bun.write(destPath, response);
   } catch (err) {
     console.error(`  ✗ Download or write error for ${destPath}: ${err}`);
     return "error";
