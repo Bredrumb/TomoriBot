@@ -41,7 +41,7 @@ const RESOLVED_CUSTOM_EMOJI_RE = /<a?:([A-Za-z0-9_~]+):\d+>/g;
 const EMPTY_RESPONSE_RETRY_DELAY_MS = 1000;
 
 export async function runPostTurnEffects(context: ChatTurnContext, result: GenerationTurnResult): Promise<void> {
-  if (context.memoryRecall) void persistMemoryRecall(context.memoryRecall);
+  if (context.memoryRecall) void context.memoryRecall.outcome.then(persistMemoryRecall);
   // Empty-response retries rebuild context recursively, so release or commit the
   // claim before that retry tries to acquire it again.
   await recordReunionPresence(context.reunionPresence, result);

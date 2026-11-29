@@ -43,8 +43,9 @@ eviction; document search remains independent.
 3. Dormant winners render as a user-role `KNOWLEDGE_RECALLED_MEMORIES` block immediately before
    documents in the uncached tail. Native and preset layouts preserve that placement, so recall
    selection leaves the cached prefix stable. A later stage change affects the next build.
-4. `contextPipeline.ts` carries the recall outcome into `ChatTurnContext`. After generation,
-   `runPostTurnEffects` starts `persistMemoryRecall` without awaiting it. Only real chat turns
+4. `contextPipeline.ts` carries the recall result (embedding readiness and the pending outcome)
+   into `ChatTurnContext`. After generation, `runPostTurnEffects` chains `persistMemoryRecall`
+   onto that outcome without awaiting it. Only real chat turns
    persist: inspection, estimation, and image-only builds may score but discard the outcome.
 5. `MemoryDecayRepository.recordRecallDay` increments vector-backed, in-scope candidates that did
    not win at most once per UTC day. Winners reset to zero and record reinforcement that day;
@@ -55,6 +56,8 @@ eviction; document search remains independent.
    next turn can score the new vector. Edits clear vectors as described in the
    [update stage](/architecture/pipelines/memory/ltm/02-ltm-update-delete/).
 
+Assembly waits for scoring only when a candidate is dormant, because only a dormant winner adds a
+block. Otherwise the reply continues and scoring settles in the background for day accounting.
 Recall has a 1,500 ms scoring budget. A timeout or failure returns no recalled block and performs
 no day accounting or fill. Once an embedding model resolves, dormancy still applies if its query
 embedding fails. Failures warn and let the reply continue. Full scopes use the dormant-memory
