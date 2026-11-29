@@ -269,9 +269,9 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Server speech source selections", () => {
     const auto = await endpoint("Migration Auto", "auto");
     await setSpeechEndpointSelection(serverId, design.custom_endpoint_id ?? null);
     await setSpeechEndpointSelection(serverId, clone.custom_endpoint_id ?? null);
-    await executeTestSqlFile(decisionMigration);
-    await executeTestSqlFile(hostedDowngrade);
     try {
+      await executeTestSqlFile(decisionMigration);
+      await executeTestSqlFile(hostedDowngrade);
       await expect(executeTestSqlFile(downgrade)).rejects.toThrow();
       expect((await selections()).design?.custom_endpoint_id).toBe(design.custom_endpoint_id);
       await testSql`UPDATE persona_voice_configs SET voice_source_priority = 'design' WHERE persona_id = ${personaId}`;
@@ -296,6 +296,8 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Server speech source selections", () => {
       await executeTestSqlFile(migration);
       await executeTestSqlFile(hostedMigration);
       await executeTestSqlFile(designMigration);
+      await executeTestSqlFile("src/db/migrations/133_hosted_transcription_models.sql");
+      await executeTestSqlFile("src/db/migrations/139_api_key_activity.sql");
       await seedModelsFromCatalog(testSql);
     }
     expect((await selections()).design?.custom_endpoint_id).toBe(auto.custom_endpoint_id);
@@ -303,6 +305,12 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Server speech source selections", () => {
     expect((await loadActiveEndpoint(serverId, "transcription"))?.custom_endpoint_id).toBe(
       transcription.custom_endpoint_id,
     );
+    const [hostedTranscription] = await testSql`
+      INSERT INTO scoped_model_registrations (server_id, transcription_model_id)
+      SELECT ${serverId}, transcription_model_id FROM transcription_models WHERE provider = 'google' AND is_default
+      RETURNING transcription_model_id
+    `;
+    expect(hostedTranscription).toBeDefined();
     const [settings] = await testSql`
       SELECT voice_transcript_chat_mode, chatterbox_turbo_enabled, chatterbox_cfg_weight, chatterbox_exaggeration
       FROM server_speech_configs WHERE server_id = ${serverId}
