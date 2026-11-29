@@ -141,12 +141,26 @@ Enable the bridge once as root:
 systemctl enable --now tomoribot-pg-bridge
 ```
 
+The tunnel uses the `grafana-tunnel` account, not `ops`. The cloud-init sshd settings let that
+account forward only to `127.0.0.1:5433`, with no shell or TTY, so its passphrase-free key can run
+an unattended tunnel without granting host access. Create the account and install the
+workstation's dedicated public key as root. Keep `authorized_keys` root-owned so the account
+cannot change its own restrictions:
+
+```bash
+useradd --system --create-home --home-dir /var/lib/grafana-tunnel --shell /usr/sbin/nologin grafana-tunnel
+install -d -o root -g root -m 0755 /var/lib/grafana-tunnel/.ssh
+printf 'restrict,port-forwarding,permitopen="127.0.0.1:5433" %s\n' "<public key>" \
+  > /var/lib/grafana-tunnel/.ssh/authorized_keys
+```
+
 From the operator workstation, read the password and open the tunnel. UFW admits SSH only from
 the operator address, so update the cloud firewall and UFW rule when that address changes.
 
 ```bash
 ssh ops@<host> sudo cat /etc/tomoribot/grafana-password
-ssh -N -L 127.0.0.1:15432:127.0.0.1:5433 ops@<host>
+ssh -N -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 \
+  -L 127.0.0.1:15432:127.0.0.1:5433 grafana-tunnel@<host>
 ```
 
 Configure the Grafana PostgreSQL datasource with host `host.docker.internal:15432` when Grafana

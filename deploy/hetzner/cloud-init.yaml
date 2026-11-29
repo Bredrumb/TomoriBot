@@ -54,7 +54,7 @@ write_files:
       KbdInteractiveAuthentication no
       PubkeyAuthentication yes
       AuthenticationMethods publickey
-      AllowUsers ops
+      AllowUsers ops grafana-tunnel
       X11Forwarding no
       AllowAgentForwarding no
       AllowTcpForwarding local
@@ -62,6 +62,11 @@ write_files:
       LoginGraceTime 20
       ClientAliveInterval 300
       ClientAliveCountMax 2
+      Match User grafana-tunnel
+        PermitOpen 127.0.0.1:5433
+        AllowStreamLocalForwarding no
+        PermitTTY no
+        ForceCommand /usr/sbin/nologin
 
   - path: /etc/sysctl.d/90-tomoribot.conf
     owner: root:root
