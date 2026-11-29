@@ -74,7 +74,7 @@ export async function generateConversationSummaryAnthropic(
       .trim();
 
     if (!responseText) {
-      return { error: "Anthropic returned an empty response." };
+      return { error: "Anthropic returned an empty response.", emptyResponse: true };
     }
 
     return { summary: responseText };

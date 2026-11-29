@@ -127,7 +127,7 @@ export async function generateConversationSummaryOpenrouter(
           : "";
 
     if (!responseText || responseText.trim() === "") {
-      return { error: "OpenRouter returned an empty response." };
+      return { error: "OpenRouter returned an empty response.", emptyResponse: true };
     }
 
     return { summary: responseText.trim() };

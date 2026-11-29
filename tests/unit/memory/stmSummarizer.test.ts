@@ -233,6 +233,49 @@ describe("background STM summaries", () => {
     }
   });
 
+  it.each([
+    { status: 200, code: "empty_response", expected: true },
+    { status: 503, code: "503", expected: true },
+    { status: 429, code: "429", expected: true },
+    { status: 400, code: "400", expected: false },
+  ])("reports summary result $code with the provider severity policy", async ({ status, code, expected }) => {
+    const fetch = stubGlobalFetch(async () =>
+      Response.json(
+        status === 200
+          ? { choices: [{ message: { content: null } }] }
+          : { error: { message: `Upstream response ${apiKey}` } },
+        { status },
+      ),
+    );
+    const warn = spyOn(log, "warn").mockImplementation(() => {});
+    const error = spyOn(log, "error").mockResolvedValue(undefined);
+    const metric = spyOn(log, "metric").mockImplementation(() => {});
+    const write = spyOn(stm, "persistStmSummarization").mockResolvedValue(undefined);
+    try {
+      await startStmSummarizer(createRequest({ serverId }));
+      const records = (expected ? warn : error).mock.calls.filter(
+        (call) => call[2]?.errorType === "StmSummarizerProviderError",
+      );
+      expect(records).toHaveLength(1);
+      expect(records[0]?.[2]?.metadata).toMatchObject({ code });
+      expect(records[0]?.[0]).not.toContain(apiKey);
+      expect(
+        (expected ? error : warn).mock.calls.some((call) => call[2]?.errorType === "StmSummarizerProviderError"),
+      ).toBe(false);
+      expect(metric.mock.calls.some(([name, fields]) => name === "provider_failure" && fields?.code === code)).toBe(
+        expected,
+      );
+      expect(write).not.toHaveBeenCalled();
+      expect(serverEntry).toMatchObject({ summary: "Previous memory", turnsSinceRefresh: DEFAULT_STM_REFRESH_CADENCE });
+    } finally {
+      fetch.mockRestore();
+      warn.mockRestore();
+      error.mockRestore();
+      metric.mockRestore();
+      write.mockRestore();
+    }
+  });
+
   it("records estimated tokens even when a manual change discards the result", async () => {
     const started = Promise.withResolvers<void>();
     const response = Promise.withResolvers<CompactConversationResult>();

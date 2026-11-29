@@ -12,9 +12,15 @@ import {
 import { shortTermMemoryRepository } from "@/utils/db/repositories/ShortTermMemoryRepository";
 import { statRepository } from "@/utils/db/repositories/StatRepository";
 import { generateConversationSummaryForProvider } from "@/providers/utils/providerFeatureExecutors";
+import { classifyOpenAICompatibleStatus } from "@/providers/openaiCompatible/openaiCompatibleErrorFormatter";
 import { log } from "@/utils/misc/logger";
 import { resolveConversationCompactionCapability } from "@/utils/provider/providerCapabilityResolver";
-import { isCredentialRejection } from "@/utils/provider/providerErrorClassification";
+import {
+  formatProviderErrorCodeForDisplay,
+  isCredentialRejection,
+  isOperatorActionableProviderError,
+  providerContentRejectionSchema,
+} from "@/utils/provider/providerErrorClassification";
 import { redactProviderDetail, reportProviderFailure } from "@/utils/provider/providerErrorMetrics";
 import {
   createProviderUsageRecorder,
@@ -148,8 +154,8 @@ async function summarizeIfDue(request: StmSummarizerRequest): Promise<void> {
           }),
         activity,
       );
-      if (result.error || result.cause) {
-        await reportSummaryFailure(request, result.cause, result.error);
+      if (result.error || result.cause || result.emptyResponse) {
+        await reportSummaryFailure(request, result.cause, result.error, result.emptyResponse);
         return;
       }
       const text = typeof result.summary === "string" ? result.summary : "";
@@ -160,13 +166,20 @@ async function summarizeIfDue(request: StmSummarizerRequest): Promise<void> {
           outputTokens: charsToTokensText(text.length),
         });
       }
+      if (!text.trim()) {
+        await reportSummaryFailure(request, undefined, "Summary response was empty", true);
+        return;
+      }
       if (slugMap) {
         const parsed = parseStmCategories(text, slugMap, snapshot.categories);
         if (!parsed) throw new Error("Summary response contained no known category headings");
         content = { categories: parsed };
       } else {
         const summary = cleanSummaryValue(text);
-        if (!summary) throw new Error("Summary response was empty");
+        if (!summary) {
+          await reportSummaryFailure(request, undefined, "Summary response was empty", true);
+          return;
+        }
         content = { summary };
       }
     } catch (error) {
@@ -325,7 +338,12 @@ export function parseStmCategories(
   return Object.fromEntries(values);
 }
 
-async function reportSummaryFailure(request: StmSummarizerRequest, error: unknown, resultMessage?: string) {
+async function reportSummaryFailure(
+  request: StmSummarizerRequest,
+  error: unknown,
+  resultMessage?: string,
+  emptyResponse = false,
+) {
   const { answeringAttempt, internalServerId, channelId, personaId } = request;
   const {
     providerName,
@@ -337,37 +355,55 @@ async function reportSummaryFailure(request: StmSummarizerRequest, error: unknow
     error && typeof error === "object"
       ? (error as { status?: unknown; statusCode?: unknown; body?: unknown; responseBody?: unknown; code?: unknown })
       : undefined;
-  const status = upstream?.status ?? upstream?.statusCode;
+  const rawStatus = upstream?.status ?? upstream?.statusCode;
+  const status = typeof rawStatus === "number" && rawStatus > 0 ? rawStatus : null;
   const body = upstream?.responseBody ?? upstream?.body;
   const message = error instanceof Error ? error.message : typeof error === "string" ? error : undefined;
   const detail = [
-    typeof status === "number" ? `HTTP ${status}` : undefined,
-    resultMessage,
-    message,
-    typeof body === "string" ? body : undefined,
+    ...new Set([
+      status === null ? undefined : `HTTP ${status}`,
+      resultMessage,
+      message,
+      typeof body === "string" ? body : undefined,
+    ]),
   ]
     .filter(Boolean)
     .join("\n");
-  const code = upstream?.code ?? status ?? detail.match(/\b(401|402|403|429)\b/)?.[1];
-  const ownCredentialRefusal =
-    Boolean(apiKey) &&
-    !usageContext?.credentialProvider &&
-    (isCredentialRejection({ code }) ||
-      code === 402 ||
-      code === 429 ||
-      code === "402" ||
-      code === "429" ||
-      /\b(?:invalid (?:[^\s]+ )?api key|UNAUTHENTICATED|PERMISSION_DENIED|RESOURCE_EXHAUSTED|insufficient[_ ]quota|rate[_ ]limit(?:ed|_error)?|quota exceeded)\b/i.test(
-        detail,
-      ));
+  const classification = classifyOpenAICompatibleStatus(status, detail);
+  const code = formatProviderErrorCodeForDisplay(
+    typeof upstream?.code === "string" || typeof upstream?.code === "number" ? upstream.code : classification.code,
+  );
+  const credentialRefusal =
+    isCredentialRejection({ code }) ||
+    isCredentialRejection({ code: status }) ||
+    status === 402 ||
+    status === 429 ||
+    code === "402" ||
+    code === "429" ||
+    /\b(?:invalid (?:[^\s]+ )?api key|UNAUTHENTICATED|PERMISSION_DENIED|RESOURCE_EXHAUSTED|insufficient[_ ]quota|rate[_ ]limit(?:ed|_error)?|quota exceeded)\b/i.test(
+      detail,
+    );
+  const providerError = {
+    ...classification,
+    code,
+    message: detail,
+    originalError: error,
+  };
+  const expectedProviderFailure = credentialRefusal
+    ? Boolean(apiKey) && !usageContext?.credentialProvider
+    : providerContentRejectionSchema.safeParse(code).success || !isOperatorActionableProviderError(providerError);
   await reportProviderFailure({
     summary: "Background short-term memory provider request failed",
     errorType: "StmSummarizerProviderError",
     error,
-    expected: Boolean(findProviderRequestDeniedError(error, usageContext)) || ownCredentialRefusal,
+    expected:
+      emptyResponse ||
+      (error instanceof Error && error.name === "AbortError") ||
+      Boolean(findProviderRequestDeniedError(error, usageContext)) ||
+      expectedProviderFailure,
     detail: detail ? redactProviderDetail(detail, apiKey).slice(0, 2000) : undefined,
     serverId: internalServerId,
-    dimensions: { provider: providerName },
+    dimensions: { provider: providerName, code: emptyResponse ? "empty_response" : code },
     metadata: { channelId, personaId, model, credentialSource },
     redactValues: [apiKey],
   });

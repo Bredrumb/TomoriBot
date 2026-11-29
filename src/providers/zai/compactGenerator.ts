@@ -74,7 +74,7 @@ export async function generateConversationSummaryZai(
     const responseText = typeof content === "string" ? content.trim() : "";
 
     if (!responseText) {
-      return { error: "Z.ai returned an empty response." };
+      return { error: "Z.ai returned an empty response.", emptyResponse: true };
     }
 
     return { summary: responseText };

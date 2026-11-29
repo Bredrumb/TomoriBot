@@ -74,7 +74,7 @@ export async function generateConversationSummaryGoogle(
 
     const responseText = result.text;
     if (!responseText || responseText.trim() === "") {
-      return { error: "Empty response from Google" };
+      return { error: "Empty response from Google", emptyResponse: true };
     }
 
     return { summary: responseText.trim() };

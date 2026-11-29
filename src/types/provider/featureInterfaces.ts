@@ -156,6 +156,7 @@ export interface CompactConversationResult {
   summary?: string;
   error?: string;
   cause?: Error;
+  emptyResponse?: true;
 }
 
 export interface CompactRoleplayResult {
