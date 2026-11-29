@@ -394,7 +394,7 @@ export function isCollectorTimeoutError(error: unknown): boolean {
   return isInteractionCollectorError && (message.includes("reason: time") || message.includes("reason: idle"));
 }
 
-function createRawModalRestError(response: Response, responseBody: string): Error {
+function createRawModalRestError(response: Response, responseBody: string): Error & { code?: unknown; status: number } {
   let rawError: unknown;
   try {
     rawError = JSON.parse(responseBody);
@@ -443,6 +443,12 @@ export async function showRoutedRawModal(
   });
   if (!response.ok) {
     const errorText = await response.text();
+    const error = createRawModalRestError(response, errorText);
+    const timing = {
+      interactionAgeAtRequestMs: requestStartedAt - interaction.createdTimestamp,
+      requestDurationMs: Date.now() - requestStartedAt,
+    };
+    if (response.status === 404 && error.code === 10062) throw Object.assign(error, timing);
     log.error(
       `Failed to send raw modal via REST API: ${response.status} ${response.statusText} - ${errorText}`,
       undefined,
@@ -450,12 +456,11 @@ export async function showRoutedRawModal(
         metadata: {
           customId: data.custom_id,
           interactionId: interaction.id,
-          interactionAgeAtRequestMs: requestStartedAt - interaction.createdTimestamp,
-          requestDurationMs: Date.now() - requestStartedAt,
+          ...timing,
         },
       },
     );
-    throw createRawModalRestError(response, errorText);
+    throw error;
   }
   rawModalAcknowledged.set(interaction, true);
   log.info(`Marked interaction ${interaction.id} as raw-modal-acknowledged`);

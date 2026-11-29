@@ -111,7 +111,7 @@ export async function dispatchGlobalInteraction(
     }
     return true;
   } catch (error) {
-    await log.error("Global interaction route failed", error, {
+    const context = {
       errorType: "InteractionRouteError",
       metadata: {
         customId: interaction.customId,
@@ -122,7 +122,12 @@ export async function dispatchGlobalInteraction(
         deferred: interaction.deferred,
         replied: interaction.replied,
       },
-    });
+    };
+    if (typeof error === "object" && error !== null && "code" in error && error.code === 10062) {
+      log.warn("Global interaction token expired", error, context, { retain: true });
+      return true;
+    }
+    await log.error("Global interaction route failed", error, context);
 
     try {
       const locale = await resolveUserLocale(interaction);
