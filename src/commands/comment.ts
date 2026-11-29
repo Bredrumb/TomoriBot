@@ -4,6 +4,7 @@ import { localizer } from "@/utils/text/localizer";
 import { ColorCode } from "@/utils/misc/logger";
 import { replyInfoEmbed } from "@/utils/discord/ui/embeds";
 import { isGuildMessageCommandChannel } from "@/utils/discord/guildMessageChannel";
+import { classifySendFailure } from "@/utils/discord/stream/sendFailureCache";
 import type { UserRow } from "@/types/db/schema";
 
 export const configureCommand = (command: SlashCommandBuilder) => {
@@ -72,9 +73,17 @@ export async function execute(
     iconURL: memberAvatarUrl,
   });
 
-  await channel.send({
-    embeds: [embed],
-  });
+  try {
+    await channel.send({ embeds: [embed] });
+  } catch (error) {
+    if (!classifySendFailure(error)) throw error;
+    await replyInfoEmbed(interaction, locale, {
+      titleKey: "commands.comment.send_unavailable_title",
+      descriptionKey: "commands.comment.send_unavailable_description",
+      color: ColorCode.WARN,
+    });
+    return;
+  }
 
   await replyInfoEmbed(interaction, locale, {
     titleKey: "commands.comment.success_title",
