@@ -13,6 +13,7 @@ import {
 import {
   getGeminiFreeTierQuotaWindow,
   isAccountBalanceExhaustedError,
+  isContextLengthError,
   isCreditAffordabilityError,
   isNvidiaCredentialRejected,
   isOperatorActionableProviderError,
@@ -30,6 +31,19 @@ function providerError(message: string, code = "402"): ProviderError {
     originalError: new Error(message),
   };
 }
+
+it("classifies Google's input token ceiling as an expected context overflow", () => {
+  const message =
+    "The input token count exceeds the maximum number of tokens allowed (1048576); input token count is 1539163.";
+  const error = new GoogleStreamAdapter().handleProviderError(
+    Object.assign(new Error(JSON.stringify({ error: { code: 400, status: "INVALID_ARGUMENT", message } })), {
+      status: 400,
+    }),
+  );
+  expect(isContextLengthError(error)).toBe(true);
+  expect(isOperatorActionableProviderError(error)).toBe(false);
+  expect(isOperatorActionableProviderError(providerError("Invalid request field", "400"))).toBe(true);
+});
 
 describe("account balance exhaustion classification", () => {
   it("classifies a DeepSeek 402 as exhausted balance, not an affordability ceiling", () => {

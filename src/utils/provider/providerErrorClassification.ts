@@ -65,6 +65,7 @@ export function isProviderModelError(error: ProviderError): boolean {
 }
 
 const CONTEXT_LENGTH_ERROR_PATTERNS: RegExp[] = [
+  /\binput\s+token\s+count\s+exceeds\s+the\s+maximum\s+number\s+of\s+tokens\s+allowed\b/i,
   /\bmaximum\s+context\s+length\b/i,
   /\bcontext\s+length\s+(?:is|of|exceeded)\b/i,
   /\bcontext_length_exceeded\b/i,
