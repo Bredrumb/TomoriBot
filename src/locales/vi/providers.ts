@@ -1,6 +1,7 @@
 export default {
   genai: {
     tool_failure: {
+      image_chat_completions_required: `Model hình ảnh này yêu cầu định dạng yêu cầu Chat Completions.`,
       endpoint_blocked: `Máy chủ này không cho phép gửi yêu cầu đến địa chỉ của endpoint này.`,
       content_blocked: `Nhà cung cấp đã từ chối yêu cầu công cụ này qua bộ lọc nội dung.`,
       authentication: `Nhà cung cấp đã từ chối thông tin xác thực dùng cho yêu cầu công cụ này.`,
@@ -121,6 +122,8 @@ export default {
       check_provider_quota: `Kiểm tra hạn mức và trạng thái thanh toán của nhà cung cấp trước khi thử lại.`,
       wait_and_retry: `Vui lòng chờ vài phút trước khi thử lại.`,
       api_key_rotation: `Nếu máy chủ này có nhiều key, hãy chọn nhà cung cấp trong \`/providers\` để quản lý nhóm xoay vòng.`,
+      image_chat_completions: `Hãy nhờ người quản lý máy chủ mở \`/providers\`, chọn endpoint tùy chỉnh, chỉnh sửa model hình ảnh của endpoint đó và đặt \`Định dạng yêu cầu hình ảnh\` thành \`Chat Completions\`.`,
+      image_chat_completions_personal: `Mở \`/personal providers\`, chọn endpoint tùy chỉnh của bạn, chỉnh sửa model hình ảnh của endpoint đó và đặt \`Định dạng yêu cầu hình ảnh\` thành \`Chat Completions\`.`,
       model_fallback: `Thêm model dự phòng bằng \`/config\` > Models > Fallbacks & Randomizer để tăng độ ổn định.`,
       model_fallback_personal: `Thêm model dự phòng bằng \`/personal config\` để tăng độ ổn định.`,
       openrouter_free_models: `Đăng ký thêm model miễn phí từ [danh sách model OpenRouter miễn phí](https://openrouter.ai/models?max_price=0&output_modalities=text) bằng \`/providers\`.`,

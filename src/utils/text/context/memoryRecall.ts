@@ -32,7 +32,6 @@ export type MemoryRecallLabel =
 export type RecallCandidate = MemoryRef & { decayDays: number; line: string };
 export interface MemoryRecallOutcome {
   outcome: MemoryRecallLabel;
-  embeddingResolved: boolean;
   totalMs: number;
   candidateCount: number;
   scored: MemoryRef[];
@@ -43,6 +42,11 @@ export interface MemoryRecallOutcome {
   queryTimings: QueryRetrieval["timings"];
   dormantTokens: number;
   recalledTokens: number;
+}
+
+export interface MemoryRecallResult {
+  embeddingResolved: boolean;
+  outcome: Promise<MemoryRecallOutcome>;
 }
 
 export interface MemoryRecallCollector {
@@ -64,12 +68,82 @@ export function createMemoryRecall(
   retrieval: QueryRetrieval,
   signalDemand: (needed: boolean) => void,
 ): MemoryRecallCollector & {
-  finish(): Promise<{ outcome: MemoryRecallOutcome; item: StructuredContextItem | null }>;
+  finish(): Promise<{ result: MemoryRecallResult; item: StructuredContextItem | null }>;
 } {
   const startedAt = performance.now();
   const enabled = isMemoryDecayEnabled();
   const candidates = new Map<string, RecallCandidate>();
   const dormant = new Set<string>();
+  const score = async (
+    ready: Awaited<QueryRetrieval["prepared"]>,
+    outcome: MemoryRecallOutcome,
+  ): Promise<StructuredContextItem | null> => {
+    if (!ready.skip && !candidates.size) {
+      outcome.outcome = "no_candidates";
+      return null;
+    }
+    if (ready.skip || !ready.embedding) {
+      outcome.outcome =
+        ready.skip === "rag_unavailable" || ready.skip === "memory_critical"
+          ? ready.skip
+          : ready.skip === "error"
+            ? "provider_error"
+            : "no_model";
+      return null;
+    }
+    if (ready.documentSkip === "no_query" || ready.documentSkip === "query_too_short") {
+      outcome.outcome = "no_query";
+      return null;
+    }
+    const embedding = ready.embedding;
+    const ids = candidateIds([...candidates.values()]);
+    const scored = (async () => {
+      const vector = await retrieval.vector;
+      if (!vector) throw new Error("Query embedding unavailable");
+      const [winners, missing] = await Promise.all([
+        memoryDecayRepository.scoreCandidates(vector, embedding.model.model_family, ids),
+        memoryDecayRepository.findMissingVectors(ids, embedding.model.model_family),
+      ]);
+      return { winners, missing };
+    })();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const result = await Promise.race([
+      scored,
+      new Promise<null>((resolve) => {
+        timer = setTimeout(() => resolve(null), MEMORY_RECALL_TIMEOUT_MS);
+      }),
+    ]).finally(() => clearTimeout(timer));
+    if (!result) {
+      outcome.outcome = "timeout";
+      log.warn("Memory recall timed out");
+      return null;
+    }
+    const missingKeys = new Set(result.missing.map(memoryKey));
+    const winners = result.winners;
+    const recalled = winners
+      .map((memory) => candidates.get(memoryKey(memory)) as RecallCandidate)
+      .filter((memory) => dormant.has(memoryKey(memory)))
+      .sort((a, b) => a.kind.localeCompare(b.kind) || a.id - b.id);
+    let item: StructuredContextItem | null = null;
+    if (recalled.length) {
+      const text = `## Recalled Memories\n${recalled.map((memory) => memory.line).join("\n")}\n`;
+      item = {
+        role: "user",
+        metadataTag: ContextItemTag.KNOWLEDGE_RECALLED_MEMORIES,
+        parts: [{ type: "text", text }],
+      };
+      outcome.recalledTokens = charsToTokensText(text.length);
+    }
+    outcome.outcome = "scored";
+    outcome.embedding = embedding;
+    outcome.scored = [...candidates.values()]
+      .filter((memory) => !missingKeys.has(memoryKey(memory)))
+      .map(({ kind, id }) => ({ kind, id }));
+    outcome.reinforced = winners.map(({ kind, id }) => ({ kind, id }));
+    outcome.recalled = recalled.map(({ kind, id }) => ({ kind, id }));
+    outcome.missing = result.missing;
+    return item;
+  };
   return {
     async include(candidate) {
       if (!enabled) return true;
@@ -88,7 +162,6 @@ export function createMemoryRecall(
       signalDemand(candidates.size > 0);
       const outcome: MemoryRecallOutcome = {
         outcome: "disabled",
-        embeddingResolved: false,
         totalMs: 0,
         candidateCount: candidates.size,
         scored: [],
@@ -104,83 +177,22 @@ export function createMemoryRecall(
         ),
         recalledTokens: 0,
       };
-      let item: StructuredContextItem | null = null;
-      let timer: ReturnType<typeof setTimeout> | undefined;
-      try {
-        if (!enabled) return { outcome, item };
-        const ready = await retrieval.prepared;
-        outcome.embeddingResolved = Boolean(ready.embedding);
-        if (!ready.skip && !candidates.size) {
-          outcome.outcome = "no_candidates";
-          return { outcome, item };
-        }
-        if (ready.skip || !ready.embedding) {
-          outcome.outcome =
-            ready.skip === "rag_unavailable" || ready.skip === "memory_critical"
-              ? ready.skip
-              : ready.skip === "error"
-                ? "provider_error"
-                : "no_model";
-          return { outcome, item };
-        }
-        if (ready.documentSkip === "no_query" || ready.documentSkip === "query_too_short") {
-          outcome.outcome = "no_query";
-          return { outcome, item };
-        }
-        const embedding = ready.embedding;
-        const ids = candidateIds([...candidates.values()]);
-        const score = (async () => {
-          const vector = await retrieval.vector;
-          if (!vector) throw new Error("Query embedding unavailable");
-          const [winners, missing] = await Promise.all([
-            memoryDecayRepository.scoreCandidates(vector, embedding.model.model_family, ids),
-            memoryDecayRepository.findMissingVectors(ids, embedding.model.model_family),
-          ]);
-          return { winners, missing };
-        })();
-        const result = await Promise.race([
-          score,
-          new Promise<null>((resolve) => {
-            timer = setTimeout(() => resolve(null), MEMORY_RECALL_TIMEOUT_MS);
-          }),
-        ]);
-        if (!result) {
-          outcome.outcome = "timeout";
-          log.warn("Memory recall timed out");
-          return { outcome, item };
-        }
-        const missingKeys = new Set(result.missing.map(memoryKey));
-        const winners = result.winners;
-        const recalled = winners
-          .map((memory) => candidates.get(memoryKey(memory)) as RecallCandidate)
-          .filter((memory) => dormant.has(memoryKey(memory)))
-          .sort((a, b) => a.kind.localeCompare(b.kind) || a.id - b.id);
-        if (recalled.length) {
-          const text = `## Recalled Memories\n${recalled.map((memory) => memory.line).join("\n")}\n`;
-          item = {
-            role: "user",
-            metadataTag: ContextItemTag.KNOWLEDGE_RECALLED_MEMORIES,
-            parts: [{ type: "text", text }],
-          };
-          outcome.recalledTokens = charsToTokensText(text.length);
-        }
-        outcome.outcome = "scored";
-        outcome.embedding = embedding;
-        outcome.scored = [...candidates.values()]
-          .filter((memory) => !missingKeys.has(memoryKey(memory)))
-          .map(({ kind, id }) => ({ kind, id }));
-        outcome.reinforced = winners.map(({ kind, id }) => ({ kind, id }));
-        outcome.recalled = recalled.map(({ kind, id }) => ({ kind, id }));
-        outcome.missing = result.missing;
-        return { outcome, item };
-      } catch (error) {
-        outcome.outcome = "provider_error";
-        log.warn("Memory recall failed", error);
-        return { outcome, item };
-      } finally {
-        if (timer) clearTimeout(timer);
-        outcome.totalMs = performance.now() - startedAt;
-      }
+      const ready = enabled ? await retrieval.prepared : undefined;
+      const scoring = (ready ? score(ready, outcome) : Promise.resolve(null))
+        .catch((error: unknown) => {
+          outcome.outcome = "provider_error";
+          log.warn("Memory recall failed", error);
+          return null;
+        })
+        .finally(() => {
+          outcome.totalMs = performance.now() - startedAt;
+        });
+      // Only a dormant winner can add a block, so without one the reply continues while scoring settles for accounting.
+      const item = dormant.size ? await scoring : null;
+      return {
+        item,
+        result: { embeddingResolved: Boolean(ready?.embedding), outcome: scoring.then(() => outcome) },
+      };
     },
   };
 }

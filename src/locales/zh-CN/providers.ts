@@ -1,6 +1,7 @@
 export default {
   genai: {
     tool_failure: {
+      image_chat_completions_required: `此图像模型需要「聊天补全」请求格式。`,
       endpoint_blocked: `当前主机不允许向该端点的地址发送请求。`,
       content_blocked: `提供方的内容过滤器拒绝了此工具请求。`,
       authentication: `提供方拒绝了此工具请求所使用的凭据。`,
@@ -121,6 +122,8 @@ export default {
       check_provider_quota: `重试前请先检查提供方的配额与计费状态。`,
       wait_and_retry: `请等几分钟再试。`,
       api_key_rotation: `如果这个服务器有多把密钥，到 \`/providers\` 里选中这个提供方，就能管理它的轮换密钥池。`,
+      image_chat_completions: `请让服务器管理员打开 \`/providers\`，选中该自定义端点，编辑其图像模型，并将 \`图像请求格式\` 设为 \`聊天补全\`。`,
+      image_chat_completions_personal: `打开 \`/personal providers\`，选中你的自定义端点，编辑其图像模型，并将 \`图像请求格式\` 设为 \`聊天补全\`。`,
       model_fallback: `用 \`/config\` > 模型 > 备用模型与模型随机 添加备用模型，容错会更好。`,
       model_fallback_personal: `用 \`/personal config\` 添加备用模型，容错会更好。`,
       openrouter_free_models: `到 [OpenRouter 免费模型列表](https://openrouter.ai/models?max_price=0&output_modalities=text)里挑选更多免费模型，用 \`/providers\` 注册。`,

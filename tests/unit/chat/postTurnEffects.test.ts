@@ -1,4 +1,5 @@
 import * as memoryRecallPersistence from "@/utils/text/context/memoryRecall";
+import type { MemoryRecallOutcome } from "@/utils/text/context/memoryRecall";
 import { stubAllShardOwnership } from "../../helpers/shardOwnership";
 stubAllShardOwnership();
 import { afterEach, beforeAll, describe, expect, it, mock, spyOn } from "bun:test";
@@ -234,7 +235,7 @@ describe("post-turn memory persistence", () => {
     const pending = Promise.withResolvers<void>();
     const persist = spyOn(memoryRecallPersistence, "persistMemoryRecall").mockImplementation(() => pending.promise);
     const { context } = makeContext({ shouldSurfaceUserErrors: false });
-    context.memoryRecall = {
+    const outcome: MemoryRecallOutcome = {
       outcome: "disabled",
       totalMs: 0,
       candidateCount: 0,
@@ -243,13 +244,13 @@ describe("post-turn memory persistence", () => {
       recalled: [],
       missing: [],
       queryTimings: { queryTokens: 0 },
-      embeddingResolved: false,
       dormantTokens: 0,
       recalledTokens: 0,
     };
+    context.memoryRecall = { embeddingResolved: false, outcome: Promise.resolve(outcome) };
     try {
       await runPostTurnEffects(context, { status: "completed", streamResults: [], personaResponses: [] });
-      expect(persist).toHaveBeenCalledWith(context.memoryRecall);
+      expect(persist).toHaveBeenCalledWith(outcome);
     } finally {
       pending.resolve();
       persist.mockRestore();
