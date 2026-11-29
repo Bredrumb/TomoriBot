@@ -103,7 +103,7 @@ Há duas formas simples de rodar a TomoriBot no seu PC:
 ### Opção 1: Assistente de Configuração (Recomendado)
 
 1. **Pré-requisitos:**
-   - [Bun](https://bun.sh/) v1.3.2+ (v1.4.0+ recomendado)
+   - [Bun](https://bun.sh/) v1.4.5+
    - [PostgreSQL](https://www.postgresql.org/) ou [Docker](https://www.docker.com/) (o assistente de configuração usa uma instalação existente do PostgreSQL ou inicia uma no Docker para o banco de dados)
    - Um [token de bot do Discord](https://discord.com/developers/applications) com `Presence Intent`, `Server Members Intent` e `Message Content Intent` ativados
 2. **Execute o assistente de configuração:**

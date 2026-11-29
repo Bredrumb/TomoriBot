@@ -103,7 +103,7 @@ Hay dos formas sencillas de ejecutar TomoriBot en tu PC:
 ### Opción 1: Asistente de instalación (Recomendado)
 
 1. **Requisitos previos:**
-   - [Bun](https://bun.sh/) v1.3.2+ (se recomienda v1.4.0+)
+   - [Bun](https://bun.sh/) v1.4.5+
    - [PostgreSQL](https://www.postgresql.org/) o [Docker](https://www.docker.com/) (el asistente de instalación usa una instalación existente de PostgreSQL o inicia una en Docker para la base de datos)
    - Un [token de bot de Discord](https://discord.com/developers/applications) con `Presence Intent`, `Server Members Intent` y `Message Content Intent` habilitados
 2. **Ejecuta el asistente de instalación:**

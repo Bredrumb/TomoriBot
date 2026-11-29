@@ -103,7 +103,7 @@ PCでTomoriBotを実行する簡単な方法が2つあります：
 ### 方法1：セットアップウィザード（推奨）
 
 1. **事前準備：**
-   - [Bun](https://bun.sh/) v1.3.2以上（v1.4.0以上を推奨）
+   - [Bun](https://bun.sh/) v1.4.5以上
    - [PostgreSQL](https://www.postgresql.org/)または[Docker](https://www.docker.com/)（セットアップウィザードが既存のPostgreSQLを使用するか、データベース用にDockerで起動します）
    - `Presence Intent`、`Server Members Intent`、`Message Content Intent`が有効な[Discord Botトークン](https://discord.com/developers/applications)
 2. **セットアップウィザードの実行：**
