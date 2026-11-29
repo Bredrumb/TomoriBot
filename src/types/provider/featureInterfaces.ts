@@ -157,6 +157,7 @@ export interface CompactConversationResult {
   error?: string;
   cause?: Error;
   emptyResponse?: true;
+  diagnostics?: import("@/providers/utils/compactDiagnostics").CompactEmptyResponseDiagnostics;
 }
 
 export interface CompactRoleplayResult {

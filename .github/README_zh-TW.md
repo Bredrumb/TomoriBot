@@ -103,7 +103,7 @@ TomoriBot 是一套免費且開源的 Discord 個人 AI 助理與角色扮演系
 ### 選項1：安裝精靈（推薦）
 
 1. **事前準備：**
-   - [Bun](https://bun.sh/) v1.3.2+（建議v1.4.0+）
+   - [Bun](https://bun.sh/) v1.4.5+
    - [PostgreSQL](https://www.postgresql.org/)或[Docker](https://www.docker.com/)（安裝精靈會使用既有的PostgreSQL安裝或透過Docker啟動資料庫）
    - 已啟用`Presence Intent`、`Server Members Intent`與`Message Content Intent`的[Discord Bot Token](https://discord.com/developers/applications)
 2. **執行安裝精靈：**
