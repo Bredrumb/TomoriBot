@@ -1,4 +1,5 @@
 import type { StmCategoryRow } from "@/types/db/schema";
+import type { CompactEmptyResponseDiagnostics } from "@/providers/utils/compactDiagnostics";
 import type { GenerationTurnResult } from "@/utils/chat/types";
 import { stripInjectedContextAnnotations } from "@/utils/chat/contextAnnotations";
 import {
@@ -10,6 +11,7 @@ import {
   snapshotStmContent,
 } from "@/utils/cache/shortTermMemoryCache";
 import { shortTermMemoryRepository } from "@/utils/db/repositories/ShortTermMemoryRepository";
+import { metricSampleRepository } from "@/utils/db/repositories/MetricSampleRepository";
 import { statRepository } from "@/utils/db/repositories/StatRepository";
 import { generateConversationSummaryForProvider } from "@/providers/utils/providerFeatureExecutors";
 import { classifyOpenAICompatibleStatus } from "@/providers/openaiCompatible/openaiCompatibleErrorFormatter";
@@ -112,6 +114,7 @@ async function summarizeIfDue(request: StmSummarizerRequest): Promise<void> {
   ]);
   if (inFlight.has(key)) return;
   inFlight.add(key);
+  let outcome: "provider_failed" | "empty_response" | "discarded" | "write_failed" | "committed" | undefined;
   try {
     if (!(await resolveConversationCompactionCapability(providerName))) return;
     const categories = await shortTermMemoryRepository.getStmCategories(internalServerId);
@@ -134,6 +137,7 @@ async function summarizeIfDue(request: StmSummarizerRequest): Promise<void> {
     const reportUsage = createProviderUsageRecorder(usageContext, modelCodename);
     let hasMeasuredUsage = false;
     let content: Parameters<typeof persistStmSummarization>[2];
+    outcome = "provider_failed";
     try {
       const result = await withProviderUsageContext(
         usageContext,
@@ -155,7 +159,8 @@ async function summarizeIfDue(request: StmSummarizerRequest): Promise<void> {
         activity,
       );
       if (result.error || result.cause || result.emptyResponse) {
-        await reportSummaryFailure(request, result.cause, result.error, result.emptyResponse);
+        if (result.emptyResponse) outcome = "empty_response";
+        await reportSummaryFailure(request, result.cause, result.error, result.emptyResponse, result.diagnostics);
         return;
       }
       const text = typeof result.summary === "string" ? result.summary : "";
@@ -167,6 +172,7 @@ async function summarizeIfDue(request: StmSummarizerRequest): Promise<void> {
         });
       }
       if (!text.trim()) {
+        outcome = "empty_response";
         await reportSummaryFailure(request, undefined, "Summary response was empty", true);
         return;
       }
@@ -177,6 +183,7 @@ async function summarizeIfDue(request: StmSummarizerRequest): Promise<void> {
       } else {
         const summary = cleanSummaryValue(text);
         if (!summary) {
+          outcome = "empty_response";
           await reportSummaryFailure(request, undefined, "Summary response was empty", true);
           return;
         }
@@ -186,14 +193,21 @@ async function summarizeIfDue(request: StmSummarizerRequest): Promise<void> {
       await reportSummaryFailure(request, error);
       return;
     }
-    if (hasStmSnapshot(getScopeMemory(request), snapshot)) {
-      await persistStmSummarization(request, snapshot, content, newestHistoryTimestamp, {
-        serverId: internalServerId,
-        categories,
-      });
-    }
+    outcome = "discarded";
+    if (!hasStmSnapshot(getScopeMemory(request), snapshot)) return;
+    outcome = "write_failed";
+    const committed = await persistStmSummarization(request, snapshot, content, newestHistoryTimestamp, {
+      serverId: internalServerId,
+      categories,
+    });
+    outcome = committed ? "committed" : "discarded";
   } finally {
     inFlight.delete(key);
+    if (outcome) {
+      const fields = { provider: providerName, scopeKind: request.serverId ? "server" : "user", outcome };
+      log.metric("stm_summary_attempt", fields);
+      void metricSampleRepository.recordSample("stm_summary_attempt", fields);
+    }
   }
 }
 
@@ -343,6 +357,7 @@ async function reportSummaryFailure(
   error: unknown,
   resultMessage?: string,
   emptyResponse = false,
+  diagnostics?: CompactEmptyResponseDiagnostics,
 ) {
   const { answeringAttempt, internalServerId, channelId, personaId } = request;
   const {
@@ -404,7 +419,7 @@ async function reportSummaryFailure(
     detail: detail ? redactProviderDetail(detail, apiKey).slice(0, 2000) : undefined,
     serverId: internalServerId,
     dimensions: { provider: providerName, code: emptyResponse ? "empty_response" : classification.code },
-    metadata: { channelId, personaId, model, credentialSource },
+    metadata: { channelId, personaId, model, credentialSource, diagnostics },
     redactValues: [apiKey],
   });
 }

@@ -1,3 +1,4 @@
+import { readCompactEmptyResponseDiagnostics } from "@/providers/utils/compactDiagnostics";
 import { log } from "@/utils/misc/logger";
 import type {
   CompactConversationResult,
@@ -25,10 +26,11 @@ export async function generateConversationSummaryZai(
     }
     messages.push({ role: "user", content: request.userPrompt });
 
+    const maxOutputTokens = 4096;
     const body: Record<string, unknown> = {
       model: apiModel,
       messages,
-      max_tokens: 4096,
+      max_tokens: maxOutputTokens,
       stream: false,
     };
 
@@ -74,7 +76,11 @@ export async function generateConversationSummaryZai(
     const responseText = typeof content === "string" ? content.trim() : "";
 
     if (!responseText) {
-      return { error: "Z.ai returned an empty response.", emptyResponse: true };
+      return {
+        error: "Z.ai returned an empty response.",
+        emptyResponse: true,
+        diagnostics: readCompactEmptyResponseDiagnostics(result, maxOutputTokens, request.apiKey),
+      };
     }
 
     return { summary: responseText };

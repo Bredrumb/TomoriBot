@@ -1121,7 +1121,7 @@ export async function persistStmSummarization(
     serverId: number;
     categories: readonly { position: number; label: string; description: string }[];
   },
-): Promise<void> {
+): Promise<boolean> {
   const { serverId, userId, channelId, personaId } = scope;
   const key = JSON.stringify([serverId ?? userId, channelId, personaId]);
   return serializeStmCounterWrite(key, async () => {
@@ -1130,7 +1130,7 @@ export async function persistStmSummarization(
     const userEntry = cache.get(userKey);
     const isCurrent = () => cache.get(userKey) === userEntry && hasStmSnapshot(cache.get(liveKey), snapshot);
 
-    if (!userEntry) return;
+    if (!userEntry) return false;
 
     const written = await shortTermMemoryRepository.writeSummarization(
       scope,
@@ -1141,12 +1141,13 @@ export async function persistStmSummarization(
       isCurrent,
     );
 
-    if (!written || !isCurrent()) return;
+    if (!written || !isCurrent()) return written;
 
     for (const entry of new Set([snapshot.entry, userEntry])) {
       Object.assign(entry, content, { summarizedThrough, lastUpdated: Date.now() });
     }
     resetCachedStmCounter(snapshot.entry);
+    return true;
   });
 }
 

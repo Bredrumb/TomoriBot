@@ -1,3 +1,4 @@
+import { readCompactEmptyResponseDiagnostics } from "@/providers/utils/compactDiagnostics";
 import { log } from "@/utils/misc/logger";
 import type {
   CompactConversationResult,
@@ -20,9 +21,10 @@ export async function generateConversationSummaryAnthropic(
 
     const messages: Array<Record<string, unknown>> = [{ role: "user", content: request.userPrompt }];
 
+    const maxOutputTokens = 4096;
     const body: Record<string, unknown> = {
       model: request.model,
-      max_tokens: 4096,
+      max_tokens: maxOutputTokens,
       messages,
       stream: false,
       temperature: request.temperature ?? 0.7,
@@ -65,6 +67,9 @@ export async function generateConversationSummaryAnthropic(
 
     const result = (await response.json()) as {
       content?: Array<{ type: string; text?: string }>;
+      id?: unknown;
+      stop_reason?: unknown;
+      usage?: { input_tokens?: unknown; output_tokens?: unknown };
     };
 
     const textBlocks = result.content?.filter((b) => b.type === "text") ?? [];
@@ -74,7 +79,20 @@ export async function generateConversationSummaryAnthropic(
       .trim();
 
     if (!responseText) {
-      return { error: "Anthropic returned an empty response.", emptyResponse: true };
+      return {
+        error: "Anthropic returned an empty response.",
+        emptyResponse: true,
+        diagnostics: readCompactEmptyResponseDiagnostics(
+          {
+            id: result.id,
+            choices: result.content?.length ? [{}] : [],
+            stop_reason: result.stop_reason,
+            usage: { prompt_tokens: result.usage?.input_tokens, completion_tokens: result.usage?.output_tokens },
+          },
+          maxOutputTokens,
+          request.apiKey,
+        ),
+      };
     }
 
     return { summary: responseText };
