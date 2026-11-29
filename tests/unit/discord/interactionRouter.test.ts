@@ -31,10 +31,11 @@ describe("global interaction router predicate", () => {
 });
 
 describe("retired panel namespaces", () => {
-  it("distinguishes interaction age at dispatch from time spent in a failed route", async () => {
+  it("warns once and skips the reply when the interaction token has expired", async () => {
     let now = 11_000;
     const clock = spyOn(Date, "now").mockImplementation(() => now);
     const errors = spyOn(log, "error").mockResolvedValue(undefined);
+    const warnings = spyOn(log, "warn").mockImplementation(() => {});
     const dispatch = spyOn(InteractionRouteRegistry.prototype, "dispatchDetailed").mockImplementation(async () => {
       now += 2_000;
       throw Object.assign(new Error("Expired interaction"), { code: 10062 });
@@ -46,12 +47,16 @@ describe("retired panel namespaces", () => {
       expect(await dispatchGlobalInteraction({} as Client, interaction as unknown as GlobalRoutableInteraction)).toBe(
         true,
       );
-      expect(errors.mock.calls[0]?.[2]).toMatchObject({
+      expect(warnings).toHaveBeenCalledTimes(1);
+      expect(warnings.mock.calls[0]?.[2]).toMatchObject({
         metadata: { interactionAgeAtDispatchMs: 1_000, dispatchDurationMs: 2_000, deferred: false, replied: false },
       });
+      expect(errors).not.toHaveBeenCalled();
+      expect(reply).not.toHaveBeenCalled();
     } finally {
       clock.mockRestore();
       errors.mockRestore();
+      warnings.mockRestore();
       dispatch.mockRestore();
       locale.mockRestore();
       reply.mockRestore();

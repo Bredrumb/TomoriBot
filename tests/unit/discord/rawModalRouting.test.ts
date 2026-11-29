@@ -546,7 +546,7 @@ describe("routed raw modal gateway support", () => {
 describe("shutdown raw modal acknowledgement", () => {
   beforeAll(() => initializeLocalizer());
 
-  it("records modal preparation age separately from failed REST duration without logging the token", async () => {
+  it("preserves modal preparation and REST timing for the router when the token expires", async () => {
     const client = new Client({ intents: [] });
     const patchState = (globalThis as GlobalDiscordState).__webSocketPatched;
     const opener = Object.assign(createRouteInteraction(), {
@@ -564,11 +564,13 @@ describe("shutdown raw modal acknowledgement", () => {
     try {
       await expect(
         showRoutedRawModal(opener, { custom_id: "fixture-modal", title: "Fixture", components: [] }),
-      ).rejects.toMatchObject({ code: 10062, status: 404 });
-      expect(errors.mock.calls[0]?.[2]).toMatchObject({
-        metadata: { interactionAgeAtRequestMs: 1_000, requestDurationMs: 2_000 },
+      ).rejects.toMatchObject({
+        code: 10062,
+        status: 404,
+        interactionAgeAtRequestMs: 1_000,
+        requestDurationMs: 2_000,
       });
-      expect(JSON.stringify(errors.mock.calls)).not.toContain("PRIVATE_INTERACTION_TOKEN");
+      expect(errors).not.toHaveBeenCalled();
       expect(hasRawModalAcknowledgement(opener)).toBe(false);
     } finally {
       clock.mockRestore();
