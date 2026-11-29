@@ -54,6 +54,7 @@ import { statRepository } from "@/utils/db/repositories";
 import { resolveProviderFeatureImplementation } from "@/utils/provider/providerInfoRegistry";
 import { resolveNativeImageGenerationCapability } from "@/utils/provider/providerCapabilityResolver";
 import { generateCustomImageViaEndpoint } from "@/providers/custom/customEndpointDispatcher";
+import { CustomImageChatCompletionsRequiredError } from "@/utils/provider/customImageEndpointSupport";
 import { generateOpenRouterImage } from "@/providers/openrouter/openrouterImageGeneration";
 import { buildGeminiImagePromptParts } from "@/providers/utils/geminiImageParts";
 import { ZAI_CODING_IMAGES_GENERATIONS_URL, ZAI_GENERAL_IMAGES_GENERATIONS_URL } from "@/providers/zai/zaiShared";
@@ -1505,7 +1506,12 @@ export class GenerateImageTool extends BaseTool {
         summary: "Image generation failed",
         errorType: "ImageGenerationFailed",
         error,
-        expected: isBillingRefusal || isSafetyRefusal || isAuthenticationRefusal || classifySendFailure(error) !== null,
+        expected:
+          error instanceof CustomImageChatCompletionsRequiredError ||
+          isBillingRefusal ||
+          isSafetyRefusal ||
+          isAuthenticationRefusal ||
+          classifySendFailure(error) !== null,
         serverId: context.tomoriState.server_id,
         userId: context.internalUserId ?? null,
         dimensions: {

@@ -78,6 +78,7 @@ Global dispatch mechanics:
 - `src/utils/discord/interactions/router.ts` checks the registered route list.
 - Unmatched IDs return `false`, allowing invocation-scoped collectors to process the interaction instead.
 - Outdated route versions receive a localized stale-panel notice with instructions to re-invoke the command.
+- If Discord rejects an expired interaction token, the router logs a warning and ends the attempt.
 - Deferred panel branches call `beginPanelInteraction()` in `src/utils/discord/interactions/panelController.ts`. This helper calls `deferUpdate()` before authorization or state loading, preventing asynchronous database reads from exceeding Discord's acknowledgement deadline. Branches that open modals remain outside `beginPanelInteraction()` because `showModal()` must serve as the primary acknowledgement.
 
 ### Personal settings

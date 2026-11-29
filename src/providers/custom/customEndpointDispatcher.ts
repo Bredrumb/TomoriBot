@@ -9,7 +9,10 @@ import {
 import { buildCustomHeaders } from "@/providers/custom/customOpenAICompatibleUtils";
 import { fetchUserRemoteUrl } from "@/utils/security/userRemoteFetch";
 import { getEndpointRemotePolicy } from "@/utils/security/remoteUrlSecurity";
-import { readImageRequestFormat } from "@/utils/provider/customImageEndpointSupport";
+import {
+  CustomImageChatCompletionsRequiredError,
+  readImageRequestFormat,
+} from "@/utils/provider/customImageEndpointSupport";
 import {
   buildChatImageRequest,
   readChatImageResponse,
@@ -55,6 +58,9 @@ export async function generateCustomImageViaEndpoint(
 
   if (!response.ok) {
     const detail = await readProviderErrorBody(response, apiKey);
+    if (!viaChat && response.status === 400 && /\buse\s+\/?(?:v\d+\/)?chat\/completions\b/i.test(detail)) {
+      throw new CustomImageChatCompletionsRequiredError(response.status, detail);
+    }
     throw Object.assign(
       new Error(`Custom image generation failed: ${response.status} ${response.statusText}: ${detail}`),
       {

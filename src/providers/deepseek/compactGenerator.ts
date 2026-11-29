@@ -113,7 +113,7 @@ export async function generateConversationSummaryDeepseek(
     const responseText = typeof content === "string" ? content.trim() : "";
 
     if (!responseText) {
-      return { error: "DeepSeek returned an empty response." };
+      return { error: "DeepSeek returned an empty response.", emptyResponse: true };
     }
 
     return { summary: responseText };

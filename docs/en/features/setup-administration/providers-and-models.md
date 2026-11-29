@@ -176,6 +176,10 @@ cloud services. Not every feature is available on every provider.
 These are default capabilities. When registering an image model, declare the modes its API supports;
 unsupported modes fail at generation time. NovelAI uses its own image pipeline.
 
+For a custom OpenAI-compatible model that generates images through `/chat/completions`, edit the
+image model under its endpoint in `/providers` or `/personal providers`. Set `Image Request Format`
+to `Chat Completions`.
+
 ### Video Generation
 
 | Provider | Text-to-Video | Image-to-Video | Notes |
