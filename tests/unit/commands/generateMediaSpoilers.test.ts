@@ -21,6 +21,7 @@ import {
   videoGenerationModelSchema,
 } from "@/types/db/schema";
 import * as dispatcher from "@/providers/custom/customEndpointDispatcher";
+import { CustomImageChatCompletionsRequiredError } from "@/utils/provider/customImageEndpointSupport";
 import { llmModelRepo, personaRepository, statRepository } from "@/utils/db/repositories";
 import * as modals from "@/utils/discord/ui/modals";
 import * as textDisplayModal from "@/utils/discord/textDisplayModal";
@@ -253,6 +254,31 @@ describe("Media generation failures", () => {
     };
     expect(JSON.stringify(reply.embeds)).not.toContain("100.64.0.7");
     expect(JSON.stringify(reply.components)).toContain("error_full_detail");
+  });
+
+  it("offers the image request format setting when the model requires Chat Completions", async () => {
+    const warn = spyOn(log, "warn").mockImplementation(() => {});
+    const error = spyOn(log, "error").mockResolvedValue(undefined);
+    const tips: string[] = [];
+    spyOn(textDisplayModal, "attachTextDisplayModalCollector").mockImplementation((options) => {
+      tips.push(options.render("en-US").content);
+    });
+    spyOn(dispatcher, "generateCustomImageViaEndpoint").mockRejectedValue(
+      new CustomImageChatCompletionsRequiredError(400, "Provider-only detail"),
+    );
+    const { interaction } = makeFakeInteraction({
+      channel: {},
+      options: { getString: (name) => (name === "mode" ? "manual" : null), getBoolean: () => false },
+    });
+    await image({} as Client, interaction as unknown as ChatInputCommandInteraction, createUserRow(), "en-US");
+    const reply = modal.calls.findLast((call) => call.method === "editReply")?.args[0];
+    expect(JSON.stringify(reply)).toContain(
+      localizedCopy("en-US", "genai.tool_failure.image_chat_completions_required"),
+    );
+    expect(JSON.stringify(reply)).not.toContain("Provider-only detail");
+    expect(tips.some((tip) => tip.includes(localizedCopy("en-US", "genai.tips.image_chat_completions")))).toBe(true);
+    expect(warn.mock.calls.some((call) => call[2]?.errorType === "ImageGenerationFailed")).toBe(true);
+    expect(error.mock.calls.some((call) => call[2]?.errorType === "ImageGenerationFailed")).toBe(false);
   });
 
   it("classifies real custom image and video HTTP failures as warnings or operational errors", async () => {

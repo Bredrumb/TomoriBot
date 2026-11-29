@@ -13,6 +13,7 @@ import {
 import {
   getGeminiFreeTierQuotaWindow,
   isAccountBalanceExhaustedError,
+  isContextLengthError,
   isCreditAffordabilityError,
   isNvidiaCredentialRejected,
   isOperatorActionableProviderError,
@@ -30,6 +31,19 @@ function providerError(message: string, code = "402"): ProviderError {
     originalError: new Error(message),
   };
 }
+
+it("classifies Google's input token ceiling as an expected context overflow", () => {
+  const message =
+    "The input token count exceeds the maximum number of tokens allowed (1048576); input token count is 1539163.";
+  const error = new GoogleStreamAdapter().handleProviderError(
+    Object.assign(new Error(JSON.stringify({ error: { code: 400, status: "INVALID_ARGUMENT", message } })), {
+      status: 400,
+    }),
+  );
+  expect(isContextLengthError(error)).toBe(true);
+  expect(isOperatorActionableProviderError(error)).toBe(false);
+  expect(isOperatorActionableProviderError(providerError("Invalid request field", "400"))).toBe(true);
+});
 
 describe("account balance exhaustion classification", () => {
   it("classifies a DeepSeek 402 as exhausted balance, not an affordability ceiling", () => {
@@ -219,6 +233,16 @@ function googleError(code: number, status: string, message: string): ProviderErr
 }
 
 describe("operator-actionable provider errors", () => {
+  it("keeps a disconnected Cloudflare Tunnel out of error logs without suppressing unclassified 530s", () => {
+    const tunnelError = createOpenAICompatibleHttpError(
+      530,
+      "",
+      "<!doctype html><title>Cloudflare Tunnel error</title><span>1033</span>",
+    );
+    const error = makeOpenAICompatibleAdapter().handleProviderError(tunnelError);
+    expect(isOperatorActionableProviderError(error)).toBe(false);
+    expect(isOperatorActionableProviderError(providerError("HTTP 530: Unknown error", "530"))).toBe(true);
+  });
   it("escalates a request TomoriBot built wrong", () => {
     const error = googleError(
       400,

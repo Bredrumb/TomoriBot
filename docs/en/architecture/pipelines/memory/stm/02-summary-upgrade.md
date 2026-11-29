@@ -40,6 +40,10 @@ cannot start a summary or advance the cursor.
 A failed summary leaves the stored memory, cursor, and cadence intact. The next eligible reply
 retries from the last saved cursor. The summarizer posts nothing to Discord.
 
+The summarizer uses the chat provider incident classifier and emits a warning and metric for empty
+replies and expected provider failures such as overload or rejected user-owned keys. Unexpected
+failures still reach the operator error log.
+
 ## Source pointers
 
 - `src/utils/chat/postTurnEffects.ts`, `writeShortTermMemory`

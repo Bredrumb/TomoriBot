@@ -46,6 +46,10 @@ import { resolveNativeImageGenerationCapability } from "@/utils/provider/provide
 import { ZAI_CODING_IMAGES_GENERATIONS_URL, ZAI_GENERAL_IMAGES_GENERATIONS_URL } from "@/providers/zai/zaiShared";
 import { generateCustomImageViaEndpoint } from "@/providers/custom/customEndpointDispatcher";
 import {
+  CustomImageChatCompletionsRequiredError,
+  customImageChatCompletionsTipKey,
+} from "@/utils/provider/customImageEndpointSupport";
+import {
   CredentialUnavailableError,
   PersonalProviderRequiredError,
   getResolvedCapabilityModelId,
@@ -850,17 +854,21 @@ export async function execute(
     }).failure;
     const failureCode = failure?.code;
 
-    const isBillingRefusal = /\b(?:billing|payment|quota|balance|credits?|402|PERMISSION_DENIED)\b/i.test(errorMessage);
+    const requiresChatCompletions = error instanceof CustomImageChatCompletionsRequiredError;
+    const isBillingRefusal =
+      !requiresChatCompletions &&
+      /\b(?:billing|payment|quota|balance|credits?|402|PERMISSION_DENIED)\b/i.test(errorMessage);
     const isSafetyRefusal =
-      providerContentRejectionSchema.safeParse(failureCode).success ||
-      /\b(?:safety|blocked|RECITATION)\b/i.test(errorMessage);
+      !requiresChatCompletions &&
+      (providerContentRejectionSchema.safeParse(failureCode).success ||
+        /\b(?:safety|blocked|RECITATION)\b/i.test(errorMessage));
     const isAuthenticationRefusal = ["401", "403", "authentication"].includes(failureCode ?? "");
 
     await reportProviderFailure({
       summary: "Image generation failed",
       errorType: "ImageGenerationFailed",
       error,
-      expected: isBillingRefusal || isSafetyRefusal || isAuthenticationRefusal,
+      expected: requiresChatCompletions || isBillingRefusal || isSafetyRefusal || isAuthenticationRefusal,
       serverId: tomoriState.server_id,
       userId: userData.user_id ?? null,
       dimensions: {
@@ -875,6 +883,7 @@ export async function execute(
               : "none",
       },
       metadata: { credentialSource: imageCreds.source },
+      redactValues: [apiKey],
     });
 
     const replyTarget = modalSubmitInteraction ?? interaction;
@@ -911,12 +920,14 @@ export async function execute(
       return;
     }
 
-    const tipKeys = await recoveryTips(
-      isPersonalImage
-        ? ["genai.tips.disable_personal_text_override", "genai.tips.switch_model_provider_personal"]
-        : ["genai.tips.wait_and_retry"],
-      imageCreds.source,
-    );
+    const tipKeys = requiresChatCompletions
+      ? [customImageChatCompletionsTipKey(imageCreds.source)]
+      : await recoveryTips(
+          isPersonalImage
+            ? ["genai.tips.disable_personal_text_override", "genai.tips.switch_model_provider_personal"]
+            : ["genai.tips.wait_and_retry"],
+          imageCreds.source,
+        );
     await replyInfoEmbed(replyTarget, locale, {
       titleKey: "commands.generate.image.error_generation_failed_title",
       descriptionKey: "commands.generate.image.error_generation_failed_description",

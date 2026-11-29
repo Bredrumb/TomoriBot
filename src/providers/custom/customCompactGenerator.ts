@@ -65,6 +65,7 @@ export async function generateConversationSummaryCustom(
     if (!responseText) {
       return {
         error: "Custom endpoint returned an empty response.",
+        emptyResponse: true,
       };
     }
 

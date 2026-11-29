@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import { statRepository, userRepository } from "@/utils/db/repositories";
 import { parseInteractionRoute } from "@/utils/discord/interactions/routeRegistry";
 import { buildStatsDashboardButtonId, parseStatsDashboardRoute } from "@/utils/discord/statsDashboardCatalog";
@@ -12,6 +12,7 @@ import {
   TIMEFRAME_VALUES,
 } from "@/utils/stats/statsDashboard";
 import { initializeLocalizer } from "@/utils/text/localizer";
+import { log } from "@/utils/misc/logger";
 import { collectCaseFailures } from "../../helpers/localeCases";
 import { FIXTURE_IDS, cleanupFixtures, insertFixtures, type FixtureRefs } from "./setup/fixtures";
 import { DB_TESTS_AVAILABLE, setupTestDb, testSql } from "./setup/testDb";
@@ -454,6 +455,21 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("StatRepository — regression", () => {
     expect(statRepository.bufferedEntryCount).toBe(before);
     expect(await readCount("presence_seen", "", lineageA, refs.userId)).toBe(1);
     expect((await statRepository.getUserPersonaReunionInfo(refs.userId, lineageA))?.seenToday).toBe(true);
+  });
+
+  it("skips an in-flight presence write after its user has been erased", async () => {
+    const user = await userRepository.register("_rt_stat_erased_user", "Juno", "en");
+    if (!user?.user_id) throw new Error("Failed to register test user");
+    await testSql`DELETE FROM users WHERE user_id = ${user.user_id}`;
+    const error = spyOn(log, "error").mockResolvedValue(undefined);
+    try {
+      expect(
+        await statRepository.recordPresenceSeen({ serverId: refs.serverId, userId: user.user_id, lineageId: lineageA }),
+      ).toBe(false);
+      expect(error).not.toHaveBeenCalled();
+    } finally {
+      error.mockRestore();
+    }
   });
 
   it("getFavoritePersona ranks by message share and computes loyalty %", async () => {

@@ -1,6 +1,7 @@
 export default {
   genai: {
     tool_failure: {
+      image_chat_completions_required: `This image model requires the Chat Completions request format.`,
       endpoint_blocked: `This host does not allow requests to this endpoint's address.`,
       content_blocked: `The provider rejected this tool request through its content filter.`,
       authentication: `The provider rejected the credentials used for this tool request.`,
@@ -122,6 +123,8 @@ export default {
       check_provider_quota: `Check the provider's quota and billing status before retrying.`,
       wait_and_retry: `Please wait a few minutes before trying again.`,
       api_key_rotation: `If this server has multiple keys, select the provider in \`/providers\` to manage its rotation pool.`,
+      image_chat_completions: `Ask a server manager to open \`/providers\`, select the custom endpoint, edit its image model, and set \`Image Request Format\` to \`Chat Completions\`.`,
+      image_chat_completions_personal: `Open \`/personal providers\`, select your custom endpoint, edit its image model, and set \`Image Request Format\` to \`Chat Completions\`.`,
       model_fallback: `Add backup models with \`/config\` > Models > Fallbacks & Randomizer for better resilience.`,
       model_fallback_personal: `Add backup models with \`/personal config\` for better resilience.`,
       openrouter_free_models: `Register more free models from the [OpenRouter free model list](https://openrouter.ai/models?max_price=0&output_modalities=text) with \`/providers\`.`,
