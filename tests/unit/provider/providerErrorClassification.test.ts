@@ -219,6 +219,16 @@ function googleError(code: number, status: string, message: string): ProviderErr
 }
 
 describe("operator-actionable provider errors", () => {
+  it("keeps a disconnected Cloudflare Tunnel out of error logs without suppressing unclassified 530s", () => {
+    const tunnelError = createOpenAICompatibleHttpError(
+      530,
+      "",
+      "<!doctype html><title>Cloudflare Tunnel error</title><span>1033</span>",
+    );
+    const error = makeOpenAICompatibleAdapter().handleProviderError(tunnelError);
+    expect(isOperatorActionableProviderError(error)).toBe(false);
+    expect(isOperatorActionableProviderError(providerError("HTTP 530: Unknown error", "530"))).toBe(true);
+  });
   it("escalates a request TomoriBot built wrong", () => {
     const error = googleError(
       400,
