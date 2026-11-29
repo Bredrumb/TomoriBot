@@ -273,7 +273,7 @@ export interface ChatTurn {
 }
 
 export interface ChatTurnContext {
-  memoryRecall?: import("@/utils/text/context/memoryRecall").MemoryRecallOutcome;
+  memoryRecall?: import("@/utils/text/context/memoryRecall").MemoryRecallResult;
   usageContext?: ProviderUsageContext;
   responseReview?: import("@/utils/chat/responseReview").ResponseReviewState;
   // Map keyed by request identity so successful tool calls are preserved across key rotation and model fallback.

@@ -1,4 +1,4 @@
-import { createMemoryRecall, type MemoryRecallOutcome } from "@/utils/text/context/memoryRecall";
+import { createMemoryRecall, type MemoryRecallResult } from "@/utils/text/context/memoryRecall";
 import { startQueryRetrieval } from "@/utils/text/context/queryRetrieval";
 import { isMemoryDecayEnabled } from "@/utils/memory/memoryDecay";
 import { orderNativePromptBlocks, STM_TAIL_SLOT, type PromptLayoutItem } from "@/utils/text/context/promptLayout";
@@ -28,7 +28,7 @@ import type { BuildContextParams } from "./types";
 import { SPACER_TEMPLATE } from "./timeAwareness";
 
 export type NativeBuildContextResult = {
-  memoryRecall?: MemoryRecallOutcome;
+  memoryRecall?: MemoryRecallResult;
   contextItems: StructuredContextItem[];
   tailDirectives: string[];
   lowerPriorityTailDirectives: string[];
@@ -462,7 +462,7 @@ export async function buildContextNative(params: BuildContextParams): Promise<Na
 
   log.info(`Built ${contextItems.length} structured context items for guild ${guildId}.`);
   return {
-    memoryRecall: recall.outcome,
+    memoryRecall: recall.result,
     contextItems,
     tailDirectives,
     lowerPriorityTailDirectives,

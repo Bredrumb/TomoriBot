@@ -83,7 +83,7 @@ export function resolveRandomChoiceMacrosInBuildOutput(output: {
   uncensorDirective?: string;
   memoryInjectionItems?: StructuredContextItem[];
   memoryInjectionDepth?: number;
-  memoryRecall?: import("@/utils/text/context/memoryRecall").MemoryRecallOutcome;
+  memoryRecall?: import("@/utils/text/context/memoryRecall").MemoryRecallResult;
 }): {
   contextItems: StructuredContextItem[];
   tailDirectives: string[];
@@ -91,7 +91,7 @@ export function resolveRandomChoiceMacrosInBuildOutput(output: {
   uncensorDirective?: string;
   memoryInjectionItems?: StructuredContextItem[];
   memoryInjectionDepth?: number;
-  memoryRecall?: import("@/utils/text/context/memoryRecall").MemoryRecallOutcome;
+  memoryRecall?: import("@/utils/text/context/memoryRecall").MemoryRecallResult;
 } {
   return {
     memoryRecall: output.memoryRecall,
