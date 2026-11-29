@@ -222,8 +222,10 @@ export function isOperatorActionableProviderError(error: ProviderError): boolean
   ) {
     return false;
   }
-  return !collectProviderErrorMessages(error).some((message) =>
-    matchesAnyPattern(message, NON_INCIDENT_MESSAGE_PATTERNS),
+  return !collectProviderErrorMessages(error).some(
+    (message) =>
+      matchesAnyPattern(message, NON_INCIDENT_MESSAGE_PATTERNS) ||
+      (String(error.code) === "530" && /\bCloudflare\s+Tunnel\s+error\b/i.test(message) && /\b1033\b/.test(message)),
   );
 }
 
