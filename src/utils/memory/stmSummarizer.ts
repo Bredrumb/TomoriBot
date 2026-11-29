@@ -403,7 +403,7 @@ async function reportSummaryFailure(
       expectedProviderFailure,
     detail: detail ? redactProviderDetail(detail, apiKey).slice(0, 2000) : undefined,
     serverId: internalServerId,
-    dimensions: { provider: providerName, code: emptyResponse ? "empty_response" : code },
+    dimensions: { provider: providerName, code: emptyResponse ? "empty_response" : classification.code },
     metadata: { channelId, personaId, model, credentialSource },
     redactValues: [apiKey],
   });
