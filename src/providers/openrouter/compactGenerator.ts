@@ -1,4 +1,8 @@
+import { z } from "zod";
+import { classifyOpenAICompatibleStatus } from "@/providers/openaiCompatible/openaiCompatibleErrorFormatter";
 import { readCompactEmptyResponseDiagnostics } from "@/providers/utils/compactDiagnostics";
+import { isOperatorActionableProviderError } from "@/utils/provider/providerErrorClassification";
+import { redactProviderDetail, reportProviderFailure } from "@/utils/provider/providerErrorMetrics";
 import { ProviderRequestDeniedError } from "@/utils/provider/providerUsage";
 import { log } from "@/utils/misc/logger";
 import type {
@@ -23,6 +27,11 @@ type OpenrouterContentPart = { type: "text"; text: string } | { type: "image_url
 type OpenrouterMessage =
   | { role: "system"; content: string }
   | { role: "user"; content: string | OpenrouterContentPart[] };
+
+const completionErrorSchema = z.object({
+  code: z.number().int().min(400).max(599).optional().catch(undefined),
+  message: z.string().optional().catch(undefined),
+});
 
 function buildUserContent(userPrompt: string, images?: Array<{ url: string }>): string | OpenrouterContentPart[] {
   if (!images || images.length === 0) {
@@ -101,7 +110,10 @@ export async function generateConversationSummaryOpenrouter(
     }
 
     const result = (await response.json()) as {
+      error?: unknown;
       choices?: Array<{
+        error?: unknown;
+        finish_reason?: unknown;
         message?: { content?: unknown };
       }>;
       usage?: unknown;
@@ -109,8 +121,30 @@ export async function generateConversationSummaryOpenrouter(
     const usage = normalizeProviderUsage(result.usage);
     if (usage) request.onUsage?.(usage);
 
-    const message = result.choices?.[0]?.message;
-    const content = message?.content;
+    const choice = result.choices?.[0];
+    const completionError = result.error ?? choice?.error;
+    if (completionError != null || choice?.finish_reason === "error") {
+      const { data } = completionErrorSchema.safeParse(completionError);
+      const status = data?.code;
+      const detail = data?.message ? redactProviderDetail(data.message, request.apiKey).slice(0, 2000) : undefined;
+      const cause = Object.assign(new Error("OpenRouter summary generation failed"), { status, responseBody: detail });
+      if (!request.deferFailureReport) {
+        const message = detail ?? cause.message;
+        const classification = classifyOpenAICompatibleStatus(status ?? null, message);
+        await reportProviderFailure({
+          summary: cause.message,
+          errorType: "OpenrouterCompactHttpError",
+          error: cause,
+          expected: !isOperatorActionableProviderError({ ...classification, message }),
+          detail,
+          dimensions: { provider: "openrouter", operation: "compact-summary", code: classification.code },
+          redactValues: [request.apiKey],
+        });
+      }
+      return { cause };
+    }
+
+    const content = choice?.message?.content;
     const responseText =
       typeof content === "string"
         ? content
