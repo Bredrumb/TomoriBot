@@ -2,14 +2,14 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { addRotationKey, getRotationKeyCountForProvider } from "@/utils/security/keyRotation";
-import { splitSqlStatements } from "@/utils/db/sqlSplitter";
+import { executeMigrationStatements } from "@/db/migrationRunner";
 import { DB_TESTS_AVAILABLE, setupTestDb, testSql } from "./setup/testDb";
 
 const SERVER_DISC_ID = "_rotation_provider_scope_server";
 
 async function executeMigration(name: string): Promise<void> {
   const sqlText = await readFile(path.join(process.cwd(), "src", "db", "migrations", name), "utf8");
-  for (const statement of splitSqlStatements(sqlText)) await testSql.unsafe(statement);
+  await executeMigrationStatements(testSql, sqlText);
 }
 
 describe.skipIf(!DB_TESTS_AVAILABLE)("Provider-scoped key rotation (Migration C)", () => {
