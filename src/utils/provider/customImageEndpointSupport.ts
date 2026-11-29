@@ -5,6 +5,19 @@ export const IMAGE_REQUEST_FORMATS = ["images", "chat-completions"] as const;
 export const imageRequestFormatSchema = z.enum(IMAGE_REQUEST_FORMATS);
 export type ImageRequestFormat = z.infer<typeof imageRequestFormatSchema>;
 
+export class CustomImageChatCompletionsRequiredError extends Error {
+  constructor(
+    readonly status: number,
+    detail: string,
+  ) {
+    super(`Custom image generation failed: HTTP ${status}: ${detail}`);
+  }
+}
+
+export function customImageChatCompletionsTipKey(scope: "server" | "personal" | undefined): string {
+  return scope === "personal" ? "genai.tips.image_chat_completions_personal" : "genai.tips.image_chat_completions";
+}
+
 export function readImageRequestFormat(endpoint: Pick<CustomEndpointRow, "extra_config">): ImageRequestFormat {
   return imageRequestFormatSchema.default("images").parse(endpoint.extra_config.image_request_format);
 }

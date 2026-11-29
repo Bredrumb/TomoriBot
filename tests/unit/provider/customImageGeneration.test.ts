@@ -1,7 +1,9 @@
 import { describe, expect, it } from "bun:test";
 import { customEndpointSchema } from "@/types/db/schema";
 import { generateCustomImageViaEndpoint } from "@/providers/custom/customEndpointDispatcher";
+import { createProviderToolFailure } from "@/utils/provider/providerToolFailure";
 import { useEnvSandbox } from "../../helpers/env";
+import { localizedCopy } from "../../helpers/localeCases";
 
 describe("custom image generation", () => {
   useEnvSandbox(["RUN_ENV", "ALLOW_PRIVATE_NETWORK"]);
@@ -121,6 +123,28 @@ describe("custom image generation", () => {
       const error: unknown = await generate().catch((failure: unknown) => failure);
       expect(error).toMatchObject({ status: 401 });
       expect((error as Error).message).not.toContain(apiKey);
+
+      status = 400;
+      payload = { error: { message: `Model is a chat model. Use /v1/chat/completions. Rejected ${apiKey}` } };
+      const imagesEndpoint = { ...endpoint, extra_config: {} };
+      const mismatch = await generateCustomImageViaEndpoint({
+        endpoint: imagesEndpoint,
+        apiKey,
+        prompt: "Draw a circle",
+        aspectRatio: "1:1",
+      }).catch((failure: unknown) => failure);
+      const failure = createProviderToolFailure(mismatch, {
+        locale: "en-US",
+        provider: "custom",
+        credentialScope: "personal",
+      });
+      expect(failure.failure).toMatchObject({
+        code: "image_chat_completions_required",
+        suggestedActions: [localizedCopy("en-US", "genai.tips.image_chat_completions_personal")],
+      });
+      expect(JSON.stringify(failure)).not.toContain(apiKey);
+      const chatFailure = await generate().catch((failure: unknown) => failure);
+      expect(createProviderToolFailure(chatFailure, { locale: "en-US", provider: "custom" }).failure?.code).toBe("400");
     } finally {
       server.stop(true);
     }

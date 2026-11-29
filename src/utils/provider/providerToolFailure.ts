@@ -11,6 +11,10 @@ import {
   isProviderTimeoutMessage,
 } from "@/utils/provider/providerErrorClassification";
 import { CredentialUnavailableError } from "@/utils/provider/credentialResolver";
+import {
+  CustomImageChatCompletionsRequiredError,
+  customImageChatCompletionsTipKey,
+} from "@/utils/provider/customImageEndpointSupport";
 import { resolveProviderErrorPresentation } from "@/utils/provider/providerErrorPresentation";
 import { isPrivateNetworkRefusal } from "@/utils/security/userRemoteFetch";
 import { localizer } from "@/utils/text/localizer";
@@ -97,6 +101,18 @@ export interface ProviderToolFailureContext {
 }
 
 export function createProviderToolFailure(error: unknown, context: ProviderToolFailureContext): ToolResult {
+  if (error instanceof CustomImageChatCompletionsRequiredError) {
+    const reason = localizer(context.locale, "genai.tool_failure.image_chat_completions_required");
+    return {
+      success: false,
+      error: reason,
+      failure: {
+        code: "image_chat_completions_required",
+        reason,
+        suggestedActions: [localizer(context.locale, customImageChatCompletionsTipKey(context.credentialScope))],
+      },
+    };
+  }
   const fields = errorFields.safeParse(error);
   const nested = z.object({ error: errorFields }).safeParse(error);
   const parsed = nested.success ? nested.data.error : fields.success ? fields.data : undefined;
