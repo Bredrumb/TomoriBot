@@ -34,6 +34,7 @@ packages:
   - ufw
   - rclone
   - logrotate
+  - socat
   - postgresql-client-16
   - python3-yaml
   - systemd-zram-generator

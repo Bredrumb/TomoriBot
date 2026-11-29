@@ -103,8 +103,8 @@ bash verify-host.sh
 ```
 
 `bootstrap.sh` refuses existing credentials or database data. It generates a superuser password,
-the schema owner's `admin-secrets.json`, runtime `secrets.db.json`, and the backup role's pgpass
-file. It starts only PostgreSQL and SearXNG. Migration containers use the owner identity;
+the schema owner's `admin-secrets.json`, runtime `secrets.db.json`, the backup role's pgpass
+file, and the read-only Grafana login's `grafana-password`. It starts only PostgreSQL and SearXNG. Migration containers use the owner identity;
 the bot receives only the DML identity. PostgreSQL's superuser uses peer authentication.
 
 PostgreSQL preloads `pg_stat_statements` with utility statements untracked. Bootstrap creates the
@@ -125,6 +125,34 @@ Verify the key using `@google/genai` in a one-shot copy of the deployed image wi
 key mount. Its `models.list` request must succeed. Rotate keys from the operator workstation;
 recreate the bot after replacing a single-file bind mount, then disable the previous key only
 after a successful Vertex chat.
+
+## Grafana access
+
+PostgreSQL has no TCP listener, so the operator's Grafana reaches it through SSH. The
+`tomoribot-pg-bridge` unit relays `127.0.0.1:5433` on the host to the PostgreSQL socket. A
+bridged connection is a local socket connection, so it still needs a password. Grafana uses the
+`grafana` login, never `tomoribot_runtime` or the schema owner. That login has `CONNECT`, schema
+`USAGE`, current and future table `SELECT`, and `default_transaction_read_only=on`.
+`postgres/grants.sql` keeps those grants, and every migration reapplies it.
+
+Enable the bridge once as root:
+
+```bash
+systemctl enable --now tomoribot-pg-bridge
+```
+
+From the operator workstation, read the password and open the tunnel. UFW admits SSH only from
+the operator address, so update the cloud firewall and UFW rule when that address changes.
+
+```bash
+ssh ops@<host> sudo cat /etc/tomoribot/grafana-password
+ssh -N -L 127.0.0.1:15432:127.0.0.1:5433 ops@<host>
+```
+
+Configure the Grafana PostgreSQL datasource with host `host.docker.internal:15432` when Grafana
+runs in Docker Desktop (otherwise `localhost:15432`), database `tomoribot`, user `grafana`, and
+TLS disabled, because SSH encrypts the transport. Confirm a `stat_counters` query succeeds and an
+`INSERT` fails.
 
 ## Staging rehearsal
 
@@ -247,8 +275,11 @@ systemctl list-timers tomoribot-backup.timer
 Keep `ACTIVE_PROVIDER=azure` until cutover. Both deploy workflows require the `release` branch,
 including manual runs. Their deploy jobs share the `production-deploy` concurrency group.
 A production run requires its provider to match `ACTIVE_PROVIDER`. Manual Hetzner runs may instead select
-`hetzner-staging` while Azure remains active. Each active release push builds and deploys the
-commit; an existing GitHub Release is reused rather than published again.
+`hetzner-staging` while Azure remains active. A release push deploys only when Docker Hub has no
+`tomoribot:v<version>` tag for the `package.json` version, so merges without a version bump do
+not restart production. A manual run always deploys. A successful production deploy pushes that
+tag, so a failed deploy does not block the next push of the same version. An existing GitHub
+Release is reused rather than published again.
 
 Protect `release` and restrict the `production` and `hetzner-staging` GitHub environments to that
 branch. Give staging its own Discord application, safe database, callback hostname, tunnel,
@@ -258,7 +289,9 @@ its gateway stopped and must never be registered as an automated staging target.
 ### Prepare deployment access
 
 Run the host installer from the reviewed release checkout before registering a runner. It
-creates `tomori-ci`, installs the root deployment entry point, and grants that account only
+reserves host UID 999 as `tomori-postgres`, because the PostgreSQL container runs as that UID and
+any account holding it owns the database files and processes. It then creates `tomori-ci`,
+installs the root deployment entry point, and grants that account only
 passwordless execution of `/usr/local/lib/tomoribot/deploy-request.py` without arguments. Leave
 the account outside the Docker and sudo groups; it has no SSH login. SSH remains restricted
 to operator CIDRs, and the runner connects outbound to GitHub.

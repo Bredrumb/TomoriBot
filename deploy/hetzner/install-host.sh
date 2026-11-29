@@ -12,6 +12,12 @@ done
 install -d -m 0755 /usr/local/lib/tomoribot
 install -m 0755 deploy-request.py /usr/local/lib/tomoribot/deploy-request.py
 install -d -m 0700 /etc/tomoribot/deploy /var/lib/tomoribot-deploy
+if ! getent passwd 999 >/dev/null; then
+  useradd --system --uid 999 --gid nogroup --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin tomori-postgres
+fi
+[[ $(getent passwd 999 | cut -d: -f1) == tomori-postgres ]] || {
+  echo "Host UID 999 must belong to tomori-postgres, because the PostgreSQL container runs as that UID." >&2; exit 1;
+}
 if ! id tomori-ci >/dev/null 2>&1; then
   useradd --system --create-home --home-dir /var/lib/tomoribot-runner --shell /usr/sbin/nologin tomori-ci
 fi
