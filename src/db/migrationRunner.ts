@@ -93,17 +93,31 @@ export async function markAllMigrationsApplied(
   );
 }
 
+export async function executeMigrationStatements(client: SQL, sqlText: string): Promise<void> {
+  const statements = splitSqlStatements(sqlText);
+  const hasTransaction = statements.some((stmt) =>
+    /^(?:BEGIN|START\s+TRANSACTION)\b/i.test(stmt.replace(/--[^\n]*|\/\*[\s\S]*?\*\//g, "").trim()),
+  );
+  const connection = hasTransaction ? await client.reserve() : null;
+  try {
+    for (const stmt of statements) {
+      await (connection ?? client).unsafe(stmt);
+    }
+  } catch (error) {
+    if (connection) await connection`ROLLBACK`.catch(() => undefined);
+    throw error;
+  } finally {
+    connection?.release();
+  }
+}
+
 // Comment-only marker migrations such as 001_baseline intentionally yield zero statements, so recording them without
 // executing SQL is expected.
 async function applyMigration(client: SQL, migration: PendingMigration): Promise<void> {
   const sqlText = await readFile(migration.filePath, "utf-8");
-  const statements = splitSqlStatements(sqlText);
+  await executeMigrationStatements(client, sqlText);
 
   // Record schema_migrations only after every statement succeeds so a partial failure retries on the next boot.
-  for (const stmt of statements) {
-    await client.unsafe(stmt);
-  }
-
   await client`INSERT INTO schema_migrations (name) VALUES (${migration.name})`;
 }
 
