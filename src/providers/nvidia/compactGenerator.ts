@@ -120,7 +120,7 @@ export async function generateConversationSummaryNvidia(
           : "";
 
     if (!responseText) {
-      return { error: "NVIDIA returned an empty response." };
+      return { error: "NVIDIA returned an empty response.", emptyResponse: true };
     }
 
     return { summary: responseText };
