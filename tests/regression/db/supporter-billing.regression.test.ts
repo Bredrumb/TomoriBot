@@ -783,6 +783,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Supporter billing — gated DB schema", ()
       ),
     );
     try {
+      await initializeOpenRouterVideoModelCache();
       const failedDefaults = await activateSupporterDefaults({
         kind: "personal",
         userId: refs.userId,
