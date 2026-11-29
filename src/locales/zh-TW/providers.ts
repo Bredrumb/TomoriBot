@@ -1,6 +1,7 @@
 export default {
   genai: {
     tool_failure: {
+      image_chat_completions_required: `這個圖片模型需要使用 Chat Completions 請求格式。`,
       endpoint_blocked: `目前主機不允許向該端點的位址發送請求。`,
       content_blocked: `供應商的內容過濾機制拒絕了此工具請求。`,
       authentication: `供應商拒絕了此工具請求所使用的憑證。`,
@@ -121,6 +122,8 @@ export default {
       check_provider_quota: `重試前請先檢查供應商的配額與計費狀態。`,
       wait_and_retry: `請等幾分鐘後再試一次。`,
       api_key_rotation: `如果這個伺服器有多組金鑰，請到 \`/providers\` 選擇該供應商來管理它的輪替池。`,
+      image_chat_completions: `請伺服器管理員開啟 \`/providers\`，選擇該自訂端點，編輯它的圖片模型，並將 \`圖片請求格式\` 設為 \`Chat Completions\`。`,
+      image_chat_completions_personal: `開啟 \`/personal providers\`，選擇你的自訂端點，編輯它的圖片模型，並將 \`圖片請求格式\` 設為 \`Chat Completions\`。`,
       model_fallback: `用 \`/config\` > 模型 > 備援與隨機化新增備援模型，可以提高穩定度。`,
       model_fallback_personal: `用 \`/personal config\` 新增備援模型，可以提高穩定度。`,
       openrouter_free_models: `用 \`/providers\` 從 [OpenRouter 免費模型清單](https://openrouter.ai/models?max_price=0&output_modalities=text)註冊更多免費模型。`,

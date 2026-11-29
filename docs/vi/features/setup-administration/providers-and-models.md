@@ -159,6 +159,8 @@ Nếu bạn không có phần cứng để lưu trữ các model của riêng m�
 
 Đây là các giá trị mặc định mà model hình ảnh của nhà cung cấp bắt đầu từ đó. NovelAI chạy qua đường dẫn riêng của nó chứ không phải bảng này. Đăng ký model hình ảnh thông qua `/providers` cho phép bạn khai báo các chế độ riêng của model đó, đó là cách bạn kích hoạt tính năng inpainting trên quy trình công việc ComfyUI hoặc trên model nhà cung cấp có API hỗ trợ chỉnh sửa ẩn. Một model bạn không bao giờ khai báo sẽ tiếp tục tuân theo các giá trị mặc định ở trên. Chỉ khai báo những gì model hỗ trợ: TomoriBot chỉ cung cấp các công cụ cho các chế độ bạn chọn và các chế độ không được hỗ trợ sẽ không thành công tại thời điểm tạo.
 
+Đối với model tùy chỉnh tương thích OpenAI tạo hình ảnh qua `/chat/completions`, hãy chỉnh sửa model hình ảnh trong điểm cuối của nó tại `/providers` hoặc `/personal providers`. Đặt `Định dạng yêu cầu hình ảnh` thành `Chat Completions`.
+
 ### Tạo video
 
 | nhà cung cấp | Chuyển văn bản thành video | Chuyển hình ảnh thành video | Ghi chú |
