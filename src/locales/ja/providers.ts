@@ -1,6 +1,7 @@
 export default {
   genai: {
     tool_failure: {
+      image_chat_completions_required: `この画像モデルにはチャット補完リクエスト形式が必要です。`,
       endpoint_blocked: `このホストは、このエンドポイントのアドレスへのリクエストを許可していません。`,
       content_blocked: `プロバイダーのコンテンツフィルターにより、このツールリクエストが拒否されました。`,
       authentication: `このツールリクエストで使用された認証情報がプロバイダーによって拒否されました。`,
@@ -121,6 +122,8 @@ export default {
       check_provider_quota: `再試行する前に、プロバイダーのクォータと請求状況を確認してください。`,
       wait_and_retry: `数分お待ちいただいてから、もう一度お試しください。`,
       api_key_rotation: `このサーバーで複数のキーをお持ちの場合は、\`/providers\` を設定してキーを順番に使用できます。`,
+      image_chat_completions: `サーバー管理者に \`/providers\` を開いてカスタムエンドポイントを選択し、画像モデルを編集して \`画像リクエスト形式\` を \`チャット補完\` に設定してもらってください。`,
+      image_chat_completions_personal: `\`/personal providers\` を開き、カスタムエンドポイントを選択してその画像モデルを編集し、\`画像リクエスト形式\` を \`チャット補完\` に設定してください。`,
       model_fallback: `耐障害性を高めるには、\`/config\` > モデル > フォールバックとランダマイザー でバックアップモデルを追加してください。`,
       model_fallback_personal: `耐障害性を高めるには、\`/personal config\` でバックアップモデルを追加してください。`,
       openrouter_free_models: `[OpenRouterの無料モデル一覧](https://openrouter.ai/models?max_price=0&output_modalities=text)から \`/providers\` で無料モデルを追加できます。`,
