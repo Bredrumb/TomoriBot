@@ -1,3 +1,4 @@
+import { readCompactEmptyResponseDiagnostics } from "@/providers/utils/compactDiagnostics";
 import {
   buildCustomMessages,
   callCustomChatCompletions,
@@ -24,11 +25,12 @@ export async function generateConversationSummaryCustom(
       images: request.images,
     });
 
+    const maxOutputTokens = 4096;
     const body: Record<string, unknown> = {
       ...(request.model !== "other-model" ? { model: request.model } : {}),
       messages,
       temperature: request.temperature ?? 0.7,
-      max_tokens: 4096,
+      max_tokens: maxOutputTokens,
       stream: false,
     };
 
@@ -66,6 +68,7 @@ export async function generateConversationSummaryCustom(
       return {
         error: "Custom endpoint returned an empty response.",
         emptyResponse: true,
+        diagnostics: readCompactEmptyResponseDiagnostics(response.data, maxOutputTokens, request.apiKey),
       };
     }
 

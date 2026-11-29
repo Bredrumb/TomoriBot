@@ -1,3 +1,4 @@
+import { readCompactEmptyResponseDiagnostics } from "@/providers/utils/compactDiagnostics";
 import { ProviderRequestDeniedError } from "@/utils/provider/providerUsage";
 import { log } from "@/utils/misc/logger";
 import type {
@@ -57,11 +58,12 @@ export async function generateConversationSummaryOpenrouter(
       content: buildUserContent(request.userPrompt, request.images),
     });
 
+    const maxOutputTokens = 4096;
     const body: Record<string, unknown> = {
       ...(request.model !== "other-model" ? { model: request.model } : {}),
       messages,
       temperature: request.temperature ?? 0.7,
-      max_tokens: 4096,
+      max_tokens: maxOutputTokens,
       stream: false,
       plugins: [{ id: "response-healing" }],
     };
@@ -127,7 +129,11 @@ export async function generateConversationSummaryOpenrouter(
           : "";
 
     if (!responseText || responseText.trim() === "") {
-      return { error: "OpenRouter returned an empty response.", emptyResponse: true };
+      return {
+        error: "OpenRouter returned an empty response.",
+        emptyResponse: true,
+        diagnostics: readCompactEmptyResponseDiagnostics(result, maxOutputTokens, request.apiKey),
+      };
     }
 
     return { summary: responseText.trim() };

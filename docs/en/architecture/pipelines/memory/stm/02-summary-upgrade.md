@@ -44,6 +44,11 @@ The summarizer uses the chat provider incident classifier and emits a warning an
 replies and expected provider failures such as overload or rejected user-owned keys. Unexpected
 failures still reach the operator error log.
 
+Empty-response warnings include the provider's finish reason, choice presence, reported token counts,
+output limit, and a redacted request ID when available. The `stm_summary_attempt` metric records one
+outcome per finished attempt in host logs and `metric_samples`. Count rows with
+`fields->>'outcome' = 'committed'` against all rows for that metric to measure the commit rate.
+
 ## Source pointers
 
 - `src/utils/chat/postTurnEffects.ts`, `writeShortTermMemory`

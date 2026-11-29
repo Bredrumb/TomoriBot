@@ -5,6 +5,7 @@ import * as featureExecutors from "@/providers/utils/providerFeatureExecutors";
 import * as stm from "@/utils/cache/shortTermMemoryCache";
 import { shortTermMemoryRepository } from "@/utils/db/repositories/ShortTermMemoryRepository";
 import { statRepository } from "@/utils/db/repositories/StatRepository";
+import { metricSampleRepository } from "@/utils/db/repositories/MetricSampleRepository";
 import { DEFAULT_STM_REFRESH_CADENCE, parseStmCategories, startStmSummarizer } from "@/utils/memory/stmSummarizer";
 import { log } from "@/utils/misc/logger";
 import {
@@ -106,6 +107,7 @@ describe("background STM summaries", () => {
       spyOn(shortTermMemoryRepository, "getStmCategories").mockResolvedValue([category]),
       spyOn(stm, "getShortTermMemoryForServerChannel").mockReturnValue(serverEntry),
       spyOn(statRepository, "recordStat").mockImplementation(stats),
+      spyOn(metricSampleRepository, "recordSample").mockResolvedValue(undefined),
     );
   });
 
@@ -119,7 +121,7 @@ describe("background STM summaries", () => {
     const provider = spyOn(featureExecutors, "generateConversationSummaryForProvider").mockResolvedValue({
       summary: "Updated",
     });
-    const write = spyOn(stm, "persistStmSummarization").mockResolvedValue(undefined);
+    const write = spyOn(stm, "persistStmSummarization").mockResolvedValue(true);
     restores.push(
       spyOn(shortTermMemoryRepository, "getStmConfig").mockResolvedValue(
         serverStmConfigSchema.parse({ server_id: 1, summarizer_instructions_override: "Track plans." }),
@@ -158,7 +160,7 @@ describe("background STM summaries", () => {
       started.resolve();
       return response.promise;
     });
-    const write = spyOn(stm, "persistStmSummarization").mockResolvedValue(undefined);
+    const write = spyOn(stm, "persistStmSummarization").mockResolvedValue(true);
     try {
       const run = startStmSummarizer(request);
       expect(run).toBeDefined();
@@ -212,7 +214,7 @@ describe("background STM summaries", () => {
       error: `HTTP 429: echoed ${apiKey}`,
       cause: denied,
     });
-    const write = spyOn(stm, "persistStmSummarization").mockResolvedValue(undefined);
+    const write = spyOn(stm, "persistStmSummarization").mockResolvedValue(true);
     const warn = spyOn(log, "warn").mockImplementation(() => {});
     try {
       await startStmSummarizer(request);
@@ -242,7 +244,15 @@ describe("background STM summaries", () => {
     const fetch = stubGlobalFetch(async () =>
       Response.json(
         status === 200
-          ? { choices: [{ message: { content: null } }] }
+          ? {
+              id: `request-${apiKey}`,
+              choices: [{ finish_reason: "length", message: { content: null } }],
+              usage: {
+                prompt_tokens: -1,
+                completion_tokens: 4096,
+                completion_tokens_details: { reasoning_tokens: 4096 },
+              },
+            }
           : { error: { message: `Upstream response ${apiKey}` } },
         { status },
       ),
@@ -250,7 +260,7 @@ describe("background STM summaries", () => {
     const warn = spyOn(log, "warn").mockImplementation(() => {});
     const error = spyOn(log, "error").mockResolvedValue(undefined);
     const metric = spyOn(log, "metric").mockImplementation(() => {});
-    const write = spyOn(stm, "persistStmSummarization").mockResolvedValue(undefined);
+    const write = spyOn(stm, "persistStmSummarization").mockResolvedValue(true);
     try {
       await startStmSummarizer(createRequest({ serverId }));
       const records = (expected ? warn : error).mock.calls.filter(
@@ -258,6 +268,18 @@ describe("background STM summaries", () => {
       );
       expect(records).toHaveLength(1);
       expect(records[0]?.[2]?.metadata).toMatchObject({ code });
+      if (status === 200) {
+        const diagnostics = records[0]?.[2]?.metadata?.diagnostics;
+        expect(diagnostics).toMatchObject({
+          choicePresent: true,
+          finishReason: "length",
+          outputTokens: 4096,
+          reasoningTokens: 4096,
+          maxOutputTokens: 4096,
+          inputTokens: undefined,
+        });
+        expect(JSON.stringify(diagnostics)).not.toContain(apiKey);
+      }
       expect(records[0]?.[0]).not.toContain(apiKey);
       expect(
         (expected ? error : warn).mock.calls.some((call) => call[2]?.errorType === "StmSummarizerProviderError"),
@@ -266,6 +288,11 @@ describe("background STM summaries", () => {
         expected,
       );
       expect(write).not.toHaveBeenCalled();
+      expect(metricSampleRepository.recordSample).toHaveBeenCalledWith("stm_summary_attempt", {
+        provider: "openrouter",
+        scopeKind: "server",
+        outcome: status === 200 ? "empty_response" : "provider_failed",
+      });
       expect(serverEntry).toMatchObject({ summary: "Previous memory", turnsSinceRefresh: DEFAULT_STM_REFRESH_CADENCE });
     } finally {
       fetch.mockRestore();
@@ -276,6 +303,25 @@ describe("background STM summaries", () => {
     }
   });
 
+  it.each([true, false])("records a finished attempt with persistence result %s", async (committed) => {
+    const provider = spyOn(featureExecutors, "generateConversationSummaryForProvider").mockResolvedValue({
+      summary: "Updated memory",
+    });
+    const write = spyOn(stm, "persistStmSummarization").mockResolvedValue(committed);
+    try {
+      await startStmSummarizer(createRequest({ serverId }));
+      expect(metricSampleRepository.recordSample).toHaveBeenCalledTimes(1);
+      expect(metricSampleRepository.recordSample).toHaveBeenCalledWith("stm_summary_attempt", {
+        provider: "openrouter",
+        scopeKind: "server",
+        outcome: committed ? "committed" : "discarded",
+      });
+    } finally {
+      write.mockRestore();
+      provider.mockRestore();
+    }
+  });
+
   it("records estimated tokens even when a manual change discards the result", async () => {
     const started = Promise.withResolvers<void>();
     const response = Promise.withResolvers<CompactConversationResult>();
@@ -283,7 +329,7 @@ describe("background STM summaries", () => {
       started.resolve();
       return response.promise;
     });
-    const write = spyOn(stm, "persistStmSummarization").mockResolvedValue(undefined);
+    const write = spyOn(stm, "persistStmSummarization").mockResolvedValue(true);
     try {
       const answeringAttempt = {
         ...createRequest().answeringAttempt,
@@ -320,7 +366,7 @@ describe("background STM summaries", () => {
         return { summary: "Updated memory" };
       },
     );
-    const write = spyOn(stm, "persistStmSummarization").mockResolvedValue(undefined);
+    const write = spyOn(stm, "persistStmSummarization").mockResolvedValue(true);
     try {
       await startStmSummarizer(createRequest());
       expect(write).toHaveBeenCalled();
@@ -342,6 +388,7 @@ describe("background STM summaries", () => {
     const write = spyOn(stm, "persistStmSummarization").mockImplementation(
       async (_scope, _snapshot, content, cursor) => {
         Object.assign(serverEntry, content, { summarizedThrough: cursor, turnsSinceRefresh: 0 });
+        return true;
       },
     );
     try {
@@ -391,7 +438,7 @@ describe("background STM summaries", () => {
     const provider = spyOn(featureExecutors, "generateConversationSummaryForProvider").mockResolvedValue({
       summary: "Updated",
     });
-    const write = spyOn(stm, "persistStmSummarization").mockResolvedValue(undefined);
+    const write = spyOn(stm, "persistStmSummarization").mockResolvedValue(true);
     try {
       await startStmSummarizer(createRequest({ serverId, oldestQueuedMessageTimestamp: marker + 500 }));
       expect(write.mock.calls[0][3]).toBe(marker);
@@ -410,7 +457,7 @@ describe("background STM summaries", () => {
     const fetch = stubGlobalFetch(() => new Response(`quota ${apiKey}`, { status: 429 }));
     const warn = spyOn(log, "warn").mockImplementation(() => {});
     const error = spyOn(log, "error").mockImplementation(async () => {});
-    const write = spyOn(stm, "persistStmSummarization").mockResolvedValue(undefined);
+    const write = spyOn(stm, "persistStmSummarization").mockResolvedValue(true);
     try {
       await startStmSummarizer(createRequest({ serverId }));
       expect(error).not.toHaveBeenCalled();
@@ -432,7 +479,7 @@ describe("background STM summaries", () => {
     const provider = spyOn(featureExecutors, "generateConversationSummaryForProvider").mockResolvedValue({
       summary: "Updated",
     });
-    const write = spyOn(stm, "persistStmSummarization").mockResolvedValue(undefined);
+    const write = spyOn(stm, "persistStmSummarization").mockResolvedValue(true);
     try {
       const earlier = startStmSummarizer(
         createRequest({ serverId, ready: Promise.resolve(DEFAULT_STM_REFRESH_CADENCE - 1) }),
