@@ -14,7 +14,9 @@ TomoriBot organizes database schema across three SQL definitions, a numbered mig
 - **Baseline schema (`src/db/schema.sql`)**: core tables, explicit constraints, performance indexes, and stored functions.
 - **RAG schema (`src/db/schema_rag.sql`)**: document and memory vector tables (`documents`, `document_chunks`, `memory_embeddings`), loaded when the `pgvector` extension is available.
 - **Preset schema (`src/db/schema_stpreset.sql`)**: SillyTavern character card and preset integration tables.
-- **Migration runner (`src/db/migrationRunner.ts`)**: executes structural version upgrades from `src/db/migrations/`.
+- **Migration runner (`src/db/migrationRunner.ts`)**: executes structural version upgrades from
+  `src/db/migrations/`. Upgrades and rollbacks reserve a connection for files that open an explicit
+  transaction.
 - **Seed catalogs (`src/db/seed/catalog/`)**: code-defined catalogs for LLMs, diffusion models, video models, speech models, embeddings, persona presets, and system prompts.
 
 ### Startup initialization sequence

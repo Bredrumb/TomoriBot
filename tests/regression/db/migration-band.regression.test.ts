@@ -3,7 +3,7 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import type { TransactionSQL } from "bun";
-import { markAllMigrationsApplied, runMigrations } from "@/db/migrationRunner";
+import { executeMigrationStatements, markAllMigrationsApplied, runMigrations } from "@/db/migrationRunner";
 import { DB_TESTS_AVAILABLE, setupTestDb, testSql } from "./setup/testDb";
 
 const ROLLBACK = new Error("rollback");
@@ -113,5 +113,24 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("deployment migration band", () => {
       expect(await recordedSteps(tx)).toEqual(["899", "900", "901"]);
       expect(await recordedMigrations(tx)).toEqual([...BAND_MIGRATIONS]);
     });
+  });
+
+  it("rolls back a failed explicit migration transaction on its reserved connection", async () => {
+    await expect(
+      executeMigrationStatements(
+        testSql,
+        `
+      BEGIN;
+      CREATE TABLE migration_transaction_probe (id INTEGER);
+      INSERT INTO migration_transaction_probe (id) VALUES ('invalid');
+      COMMIT;
+    `,
+      ),
+    ).rejects.toMatchObject({ errno: "22P02" });
+
+    const [row] = await testSql<{ name: string | null }[]>`
+      SELECT to_regclass('public.migration_transaction_probe')::text AS name
+    `;
+    expect(row.name).toBeNull();
   });
 });
