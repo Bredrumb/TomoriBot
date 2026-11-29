@@ -296,10 +296,11 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Server speech source selections", () => {
     } finally {
       await executeTestSqlFile(migration);
       await executeTestSqlFile(hostedMigration);
-      await executeTestSqlFile(subscriptionMigration);
       await executeTestSqlFile(designMigration);
       await executeTestSqlFile("src/db/migrations/133_hosted_transcription_models.sql");
       await executeTestSqlFile("src/db/migrations/139_api_key_activity.sql");
+      await executeTestSqlFile(subscriptionMigration);
+      await executeTestSqlFile("src/db/migrations/903_subscription_credential_retention.sql");
       await seedModelsFromCatalog(testSql);
     }
     expect((await selections()).design?.custom_endpoint_id).toBe(auto.custom_endpoint_id);
