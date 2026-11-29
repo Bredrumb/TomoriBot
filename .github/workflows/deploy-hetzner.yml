@@ -23,11 +23,42 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  code-quality:
+  gate:
     if: >-
       github.ref == 'refs/heads/release' &&
       (vars.ACTIVE_PROVIDER == 'hetzner' ||
       (github.event_name == 'workflow_dispatch' && inputs.target == 'hetzner-staging'))
+    runs-on: ubuntu-24.04-arm
+    outputs:
+      deploy: ${{ steps.version.outputs.deploy }}
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+      - uses: docker/login-action@af1e73f918a031802d376d3c8bbc3fe56130a9b0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Deploy pushes only for a new package version
+        id: version
+        env:
+          REGISTRY_OWNER: ${{ secrets.DOCKERHUB_USERNAME }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          version=$(jq -r .version package.json)
+          [[ "$version" =~ ^[0-9]+(\.[0-9]+)*$ ]]
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if [[ "$EVENT_NAME" == workflow_dispatch ]] ||
+            ! docker manifest inspect "docker.io/$REGISTRY_OWNER/tomoribot:v$version" >/dev/null 2>&1; then
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "v$version is already deployed; bump the version or dispatch manually to deploy."
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  code-quality:
+    needs: gate
+    if: needs.gate.outputs.deploy == 'true'
     uses: ./.github/workflows/ci.yml
 
   build-image:
@@ -73,6 +104,8 @@ jobs:
     needs: security-gate
     runs-on: ubuntu-24.04-arm
     environment: ${{ inputs.target || 'production' }}
+    outputs:
+      app_image: ${{ steps.request.outputs.app_image }}
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
       - uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c
@@ -85,6 +118,7 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
       - name: Publish immutable images and encrypted deployment request
+        id: request
         env:
           REGISTRY_OWNER: ${{ secrets.DOCKERHUB_USERNAME }}
           TOMORI_SECRETS_JSON: ${{ secrets.TOMORI_SECRETS_JSON }}
@@ -119,6 +153,7 @@ jobs:
             --argjson recovery "$RECOVERY_POINT_OPT_IN" \
             '{sha: $sha, target: $target, app_image: $app, search_image: $search, recovery_point_opt_in: $recovery}' \
             > request/request.json
+          echo "app_image=$app@$app_digest" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: hetzner-request-${{ github.run_attempt }}
@@ -143,6 +178,22 @@ jobs:
           RUN_ATTEMPT: ${{ github.run_attempt }}
         run: |
           printf '%s %s\n' "$RUN_ID" "$RUN_ATTEMPT" | sudo -n /usr/local/lib/tomoribot/deploy-request.py
+
+  tag-version:
+    needs: [gate, publish, deploy]
+    if: inputs.target != 'hetzner-staging'
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: docker/setup-buildx-action@bb05f3f5519dd87d3ba754cc423b652a5edd6d2c
+      - uses: docker/login-action@af1e73f918a031802d376d3c8bbc3fe56130a9b0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Mark the version deployed
+        env:
+          APP_IMAGE: ${{ needs.publish.outputs.app_image }}
+          VERSION: ${{ needs.gate.outputs.version }}
+        run: docker buildx imagetools create --tag "${APP_IMAGE%@*}:v$VERSION" "$APP_IMAGE"
 
   publish-release:
     needs: deploy

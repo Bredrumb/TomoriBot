@@ -1,0 +1,25 @@
+[Unit]
+Description=TomoriBot PostgreSQL loopback bridge for the operator Grafana tunnel
+Requires=docker.service
+After=docker.service
+
+[Service]
+ExecStart=/usr/bin/socat TCP-LISTEN:5433,bind=127.0.0.1,reuseaddr,fork,max-children=8 UNIX-CONNECT:/var/lib/docker/volumes/tomoribot-pgsocket/_data/.s.PGSQL.5432
+Restart=on-failure
+RestartSec=5
+DynamicUser=yes
+# Docker keeps volume directories root-only, so the unprivileged user needs search permission to reach the socket.
+AmbientCapabilities=CAP_DAC_READ_SEARCH
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH
+NoNewPrivileges=yes
+RestrictAddressFamilies=AF_INET AF_UNIX
+PrivateDevices=yes
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+LockPersonality=yes
+MemoryMax=64M
+
+[Install]
+WantedBy=multi-user.target
