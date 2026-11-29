@@ -1,3 +1,4 @@
+import { readCompactEmptyResponseDiagnostics } from "@/providers/utils/compactDiagnostics";
 import {
   GoogleGenAI,
   type Content,
@@ -61,9 +62,10 @@ export async function generateConversationSummaryGoogle(
     const parts = await buildUserParts(prompt, request.images);
     const contents: Content = { role: "user", parts };
 
+    const maxOutputTokens = 4096;
     const generationConfig: GenerateContentConfig = omitGeminiSampling(request.model, {
       temperature: request.temperature ?? 0.7,
-      maxOutputTokens: 4096,
+      maxOutputTokens,
     });
 
     const result = await genAI.models.generateContent({
@@ -74,7 +76,24 @@ export async function generateConversationSummaryGoogle(
 
     const responseText = result.text;
     if (!responseText || responseText.trim() === "") {
-      return { error: "Empty response from Google", emptyResponse: true };
+      return {
+        error: "Empty response from Google",
+        emptyResponse: true,
+        diagnostics: readCompactEmptyResponseDiagnostics(
+          {
+            id: result.responseId,
+            choices: result.candidates?.map((candidate) => ({ finish_reason: candidate.finishReason })),
+            stop_reason: result.promptFeedback?.blockReason,
+            usage: {
+              prompt_tokens: result.usageMetadata?.promptTokenCount,
+              completion_tokens: result.usageMetadata?.candidatesTokenCount,
+              completion_tokens_details: { reasoning_tokens: result.usageMetadata?.thoughtsTokenCount },
+            },
+          },
+          maxOutputTokens,
+          request.apiKey,
+        ),
+      };
     }
 
     return { summary: responseText.trim() };

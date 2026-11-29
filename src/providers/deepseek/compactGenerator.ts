@@ -1,3 +1,4 @@
+import { readCompactEmptyResponseDiagnostics } from "@/providers/utils/compactDiagnostics";
 import { log } from "@/utils/misc/logger";
 import { toDeepseekApiModelName } from "@/providers/deepseek/deepseekShared";
 import type {
@@ -66,10 +67,11 @@ export async function generateConversationSummaryDeepseek(
     }
     messages.push({ role: "user", content: userContent });
 
+    const maxOutputTokens = 4096;
     const body: Record<string, unknown> = {
       model: toDeepseekApiModelName(request.model),
       messages,
-      max_tokens: 4096,
+      max_tokens: maxOutputTokens,
       stream: false,
       temperature: request.temperature ?? 0.7,
     };
@@ -113,7 +115,11 @@ export async function generateConversationSummaryDeepseek(
     const responseText = typeof content === "string" ? content.trim() : "";
 
     if (!responseText) {
-      return { error: "DeepSeek returned an empty response.", emptyResponse: true };
+      return {
+        error: "DeepSeek returned an empty response.",
+        emptyResponse: true,
+        diagnostics: readCompactEmptyResponseDiagnostics(result, maxOutputTokens, request.apiKey),
+      };
     }
 
     return { summary: responseText };

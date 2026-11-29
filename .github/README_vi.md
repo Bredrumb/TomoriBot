@@ -103,7 +103,7 @@ Có hai cách đơn giản để chạy TomoriBot trên máy tính của bạn:
 ### Lựa chọn 1: Trình hướng dẫn thiết lập (khuyên dùng)
 
 1. **Yêu cầu chuẩn bị:**
-   - [Bun](https://bun.sh/) v1.3.2+ (khuyến nghị v1.4.0+)
+   - [Bun](https://bun.sh/) v1.4.5+
    - [PostgreSQL](https://www.postgresql.org/) hoặc [Docker](https://www.docker.com/) (trình hướng dẫn thiết lập sẽ dùng bản PostgreSQL sẵn có hoặc khởi chạy một container trong Docker cho cơ sở dữ liệu)
    - Một [token bot Discord](https://discord.com/developers/applications) đã bật `Presence Intent`, `Server Members Intent` và `Message Content Intent`
 2. **Chạy trình hướng dẫn thiết lập:**

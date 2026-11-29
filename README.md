@@ -103,7 +103,7 @@ There are two easy ways to get TomoriBot running on your PC:
 ### Option 1: Setup Wizard (Recommended)
 
 1. **Prerequisites:**
-   - [Bun](https://bun.sh/) v1.3.2+ (v1.4.0+ recommended)
+   - [Bun](https://bun.sh/) v1.4.5+
    - [PostgreSQL](https://www.postgresql.org/) or [Docker](https://www.docker.com/) (the setup wizard uses an existing PostgreSQL install or starts one in Docker for the database)
    - A [Discord bot token](https://discord.com/developers/applications) with `Presence Intent`, `Server Members Intent`, and `Message Content Intent` enabled
 2. **Run the setup wizard:**

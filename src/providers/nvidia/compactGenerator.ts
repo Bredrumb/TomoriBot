@@ -1,3 +1,4 @@
+import { readCompactEmptyResponseDiagnostics } from "@/providers/utils/compactDiagnostics";
 import { log } from "@/utils/misc/logger";
 import type {
   CompactConversationResult,
@@ -59,11 +60,12 @@ export async function generateConversationSummaryNvidia(
     }
     messages.push({ role: "user", content: userContent });
 
+    const maxOutputTokens = 4096;
     const body: Record<string, unknown> = {
       model: request.model,
       messages,
       temperature: request.temperature ?? 0.7,
-      max_tokens: 4096,
+      max_tokens: maxOutputTokens,
       stream: false,
     };
 
@@ -120,7 +122,11 @@ export async function generateConversationSummaryNvidia(
           : "";
 
     if (!responseText) {
-      return { error: "NVIDIA returned an empty response.", emptyResponse: true };
+      return {
+        error: "NVIDIA returned an empty response.",
+        emptyResponse: true,
+        diagnostics: readCompactEmptyResponseDiagnostics(result, maxOutputTokens, request.apiKey),
+      };
     }
 
     return { summary: responseText };

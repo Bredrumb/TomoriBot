@@ -135,7 +135,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("STM summarizer storage", () => {
       await testSql`ALTER TABLE short_term_memories DROP CONSTRAINT rt_stm_reset_refusal`;
     }
 
-    await persistStmSummarization({ ...scope, personaId }, snapshot, { summary }, marker);
+    expect(await persistStmSummarization({ ...scope, personaId }, snapshot, { summary }, marker)).toBe(true);
     expect(previous).toMatchObject({ summary, summarizedThrough: marker, turnsSinceRefresh: 0, lastRefreshedTurn: 1 });
     expect(getShortTermMemoryForUserChannel(scope.userId, scope.channelId, personaId)).toMatchObject({
       summary,
@@ -184,10 +184,12 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("STM summarizer storage", () => {
       const snapshot = snapshotStmContent(entry);
       const changed = [{ position: 0, label: "Plans", description: "Open plans" }];
       expect(await shortTermMemoryRepository.upsertStmCategories(fixtures.serverId, changed)).toBe(true);
-      await persistStmSummarization(dm, snapshot, { summary: "Stale" }, 1700000000000, {
-        serverId: fixtures.serverId,
-        categories: original,
-      });
+      expect(
+        await persistStmSummarization(dm, snapshot, { summary: "Stale" }, 1700000000000, {
+          serverId: fixtures.serverId,
+          categories: original,
+        }),
+      ).toBe(false);
       expect(entry.summary).toBeUndefined();
       expect(entry.turnsSinceRefresh).toBe(1);
 
