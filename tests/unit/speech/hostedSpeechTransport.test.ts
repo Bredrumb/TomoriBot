@@ -68,6 +68,7 @@ describe("hosted speech transports", () => {
   it("treats a voice prompt safety refusal as expected while preserving malformed request incidents", async () => {
     for (const [message, kind, expected] of [
       ["Voice prompt was blocked by safety policies.", "content_blocked", true],
+      ["Generated voice prompt was flagged by safety policies.", "content_blocked", true],
       ["Invalid request field: voice_prompt", "invalid_request", false],
     ] as const) {
       stubFetch(async () =>
