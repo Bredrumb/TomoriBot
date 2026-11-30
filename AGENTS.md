@@ -196,7 +196,7 @@ and the doc is fixed in the same change. `docs/README.md` indexes every page.
 | Localize the docs site or READMEs | `docs/en/contributing/localization/docs-site.md` |
 | Add a persona preset | `docs/en/contributing/extending/persona-preset.md` |
 | Write or edit panel text | `docs/en/contributing/policies/panel-prose-and-layout.md` |
-| Inspect production | `docs/en/wiki/cloud/hetzner/migration.md` on `release` |
+| Inspect production | `docs/en/wiki/cloud/hetzner/operations.md` on `release` |
 
 ## Branch Layout
 

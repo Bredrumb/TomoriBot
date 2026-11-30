@@ -168,7 +168,7 @@ they document. A `main` checkout omits them so a self-hoster's clone carries onl
 without switching branches:
 
 ```bash
-git show release:docs/en/wiki/cloud/hetzner/migration.md
+git show release:docs/en/wiki/cloud/hetzner/operations.md
 ```
 
 ## Meet Tomori (order 6)
