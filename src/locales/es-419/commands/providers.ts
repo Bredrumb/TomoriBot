@@ -241,6 +241,7 @@ export default {
     model_added_detail: `{model} se guardó y activó como registro personalizado.`,
     model_save_failed: `No se pudo guardar el modelo`,
     model_invalid: `El catálogo del proveedor no reconoce ese modelo, o sus campos no son válidos.`,
+    model_credential: `Eso parece una clave de API, no un nombre de modelo. Coloca las claves en el campo de clave de API del proveedor e ingresa aquí un nombre de modelo como \`gemini-2.5-flash\`. Si esta clave se compartió en algún lugar, reemplázala por una nueva.`,
     model_unsupported: `Este tipo de proveedor no puede registrar esa capacidad.`,
     model_not_found: `El proveedor, la conexión o el modelo cambiaron. Vuelve a abrir la página del modelo e inténtalo de nuevo.`,
     model_already_available: `Ese modelo ya está disponible sin necesidad de un registro personalizado.`,

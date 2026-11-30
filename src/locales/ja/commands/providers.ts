@@ -236,6 +236,7 @@ export default {
     model_added_detail: `{model} を保存し、カスタム登録として有効化しました。`,
     model_save_failed: `モデルを保存できませんでした`,
     model_invalid: `プロバイダーカタログがそのモデルを認識できないか、フィールドが無効です。`,
+    model_credential: `それはモデル名ではなくAPIキーのようです。キーはプロバイダーのAPIキー欄に入力し、ここには\`gemini-2.5-flash\`のようなモデル名を入力してください。このキーをどこかに共有した場合は、新しいキーに置き換えてください。`,
     model_unsupported: `このプロバイダーの種類ではその機能を登録できません。`,
     model_not_found: `プロバイダー、接続、またはモデルが変更されました。モデルページを開き直してもう一度お試しください。`,
     model_already_available: `そのモデルはカスタム登録なしで既に利用可能です。`,
