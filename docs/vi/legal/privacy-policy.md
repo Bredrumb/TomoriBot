@@ -6,13 +6,13 @@ aiGenerated: false
 
 *Bản dịch này chỉ nhằm mục đích thuận tiện cho bạn tham khảo. Trong trường hợp có sự mâu thuẫn giữa bản dịch và bản tiếng Anh, bản tiếng Anh sẽ được ưu tiên áp dụng.*
 
-Cập nhật lần cuối: 2026-11-27
+Cập nhật lần cuối: 2026-11-30
 
 Chính sách này áp dụng cho TomoriBot chính thức được host trên Discord, gồm sử dụng cá nhân, trong Máy chủ và các yêu cầu được tài trợ. Nếu bạn self-hosting TomoriBot, bạn kiểm soát dữ liệu của mình; chính sách này không áp dụng cho bản sao đó.
 
 ## Tóm tắt về quyền riêng tư
 
-- TomoriBot đọc tin nhắn gần đây để trả lời và gửi ngữ cảnh liên quan đến nhà cung cấp AI đã chọn. Chúng tôi không lưu bản sao lịch sử chat, nhưng bộ nhớ ngắn hạn tùy chọn lưu các bản tóm tắt.
+- TomoriBot đọc tin nhắn gần đây để trả lời và gửi ngữ cảnh liên quan đến nhà cung cấp AI đã chọn. Chúng tôi không lưu các prompt được gửi để trả lời bằng văn bản hay lịch sử chat đi kèm trong đó, nhưng bộ nhớ ngắn hạn tùy chọn lưu các bản tóm tắt tạm thời.
 - Chúng tôi giữ các cài đặt, bộ nhớ và tệp mà bạn hoặc Máy chủ chọn lưu. Một số bộ nhớ máy chủ có thể mô tả thành viên không cung cấp thông tin đó.
 - Gói thành viên trả phí bổ sung liên kết tài khoản, tài trợ và bản ghi sử dụng để cung cấp quyền lợi và theo dõi hạn mức dùng chung. Chúng tôi không thu thập mật khẩu Patreon hay thông tin thẻ của bạn.
 - Bạn có thể xem hoặc xóa phần lớn dữ liệu đã lưu bằng lệnh. Bản ghi gói đăng ký cần yêu cầu riêng qua hỗ trợ. Xóa dữ liệu bot không hủy việc tính phí trên Patreon.
@@ -51,6 +51,8 @@ Chúng tôi giữ văn bản và thông tin tệp của tài liệu cơ sở ki�
 
 Bản ghi lỗi và hiệu suất giúp điều tra sự cố. Chúng có thể gồm ID Discord, tên lệnh và chi tiết lỗi, nhưng không gồm cuộc trò chuyện hay nội dung tin nhắn. Chúng tôi cũng giữ mã định danh tin nhắn để quản lý tin nhắn bot đã gửi.
 
+Khi bot tạo ảnh hoặc video, chúng tôi giữ lại prompt đã dùng cùng mã định danh của tin nhắn đó. Khi một persona gửi tin nhắn thoại mà bản chép lời không được đăng trong chat, chúng tôi cũng giữ lại lời mà persona đã nói theo cách tương tự. Điều này giúp các persona có thể đọc lại chúng trong những lần trả lời sau. Các dữ liệu này hết hạn sau 30 ngày.
+
 ### 2.6) Thành viên và sử dụng gói đăng ký
 
 Liên kết Patreon kết nối tài khoản Discord với tư cách thành viên Patreon của bạn. Chúng tôi nhận cấp gói, trạng thái thanh toán và ngày tính phí từ Patreon để xác định quyền lợi.
@@ -61,7 +63,7 @@ Bản ghi đăng nhập và cập nhật thành viên tạm thời giúp bảo v
 
 ## 3) Dữ liệu đọc nhưng không lưu
 
-TomoriBot tạm đọc tin nhắn gần đây, nội dung đa phương tiện liên quan, thông tin Máy chủ và kênh, cùng trạng thái hiện diện có sẵn để trả lời. Những dữ liệu này không được lưu thành lịch sử chat. Bản tóm tắt bộ nhớ ngắn hạn và tệp bạn chủ động lưu được xử lý như mô tả ở trên.
+TomoriBot tạm đọc tin nhắn gần đây, nội dung đa phương tiện liên quan, thông tin Máy chủ và kênh, cùng trạng thái hiện diện có sẵn để trả lời. Những dữ liệu này không được lưu thành lịch sử chat. Phần nội dung tin nhắn duy nhất mà chúng tôi giữ lại là prompt và lời thoại của nội dung đa phương tiện do bot tạo (Mục 2.5). Bản tóm tắt bộ nhớ ngắn hạn và tệp bạn chủ động lưu được xử lý như mô tả ở trên.
 
 ## 4) Bên nhận dữ liệu
 
@@ -79,7 +81,7 @@ Các dịch vụ này có thể xử lý dữ liệu ngoài quốc gia của b�
 |---|---|
 | Bản tóm tắt bộ nhớ ngắn hạn | Mặc định 90 ngày sau hoạt động gần nhất |
 | Nhật ký lỗi | 90 ngày |
-| Bản ghi hiệu suất và mã định danh tin nhắn bot | 30 ngày |
+| Bản ghi hiệu suất, mã định danh tin nhắn bot, cùng prompt và lời thoại của nội dung đa phương tiện đã tạo | 30 ngày |
 | Bản ghi Natural Nudges | 30 ngày; mục tiêu riêng của persona tối đa 90 ngày; gợi ý gần nhất của mỗi kênh được giữ lại, không kèm thành viên được tag hoặc chủ đề, cho đến khi một gợi ý mới hơn trong kênh đó thay thế |
 | Bản ghi cập nhật thành viên Patreon | Mặc định 30 ngày |
 | Bản ghi đăng nhập Patreon đã hoàn tất hoặc hết hạn | Mặc định đủ điều kiện xóa sau một giờ |
