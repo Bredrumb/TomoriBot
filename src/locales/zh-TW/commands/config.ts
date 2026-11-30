@@ -574,6 +574,8 @@ export default {
       stm_prompt_description: `改變 STM 提醒內容的進階設定。`,
       stm_prompt_auto_off_note: `我只在「STM 自動摘要」開啟時才會使用這個提示詞。`,
       edit_stm_prompt_button: `編輯 STM 提示詞`,
+      stm_summarizer_instructions_label: `摘要指示`,
+      stm_summarizer_instructions_description: `清空這個欄位即可還原我的預設指示。`,
       stm_categories_invalid_detail: `每個分類都必須是唯一且非空的「標籤：說明」。`,
       system_prompt_title: `[系統提示詞](https://docs.tomoribot.app/zh-TW/features/chatting-personality/behavior-tweaking/#system-prompt)`,
       system_prompt_description: `所有人物都遵循的指示。`,

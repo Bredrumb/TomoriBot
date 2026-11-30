@@ -6,13 +6,13 @@ aiGenerated: false
 
 Aviso de traducción: Esta traducción se proporciona para tu comodidad. La versión en inglés controla en caso de conflicto.
 
-Última actualización: 2026-11-27
+Última actualización: 2026-11-30
 
 Esta política cubre TomoriBot oficial alojada en Discord, incluido el uso personal, en servidores y las solicitudes patrocinadas. Si autoalojas TomoriBot, tú controlas tus datos; esta política no se aplica a tu copia.
 
 ## Resumen de privacidad
 
-- TomoriBot lee mensajes recientes para responder y envía el contexto relevante al proveedor de IA seleccionado. No guardamos una copia del historial del chat, pero la memoria a corto plazo opcional guarda resúmenes.
+- TomoriBot lee mensajes recientes para responder y envía el contexto relevante al proveedor de IA seleccionado. No guardamos los prompts enviados para respuestas de texto ni el historial de chat que incluyen, pero la memoria a corto plazo opcional guarda resúmenes temporales.
 - Conservamos la configuración, las memorias y los archivos que tú o tu servidor elijan guardar. Algunas memorias del servidor pueden describir a miembros que no aportaron esa información.
 - Las membresías de pago agregan vínculos de cuenta, patrocinios y registros de uso para proporcionar beneficios y controlar la asignación compartida. No recopilamos tu contraseña de Patreon ni datos de tarjetas.
 - Puedes consultar o eliminar la mayoría de los datos guardados mediante comandos. Los registros de suscripción requieren una solicitud separada a soporte. Eliminar datos del bot no cancela los cobros de Patreon.
@@ -51,6 +51,8 @@ Conservamos el texto y la información de los documentos de la base de conocimie
 
 Los registros de errores y rendimiento ayudan a investigar problemas. Pueden incluir IDs de Discord, nombres de comandos y detalles de errores, pero no conversaciones ni contenido de mensajes. También conservamos identificadores de mensajes para administrar los mensajes enviados por el bot.
 
+Cuando el bot genera una imagen o un video, conservamos el prompt que usó junto con el identificador de ese mensaje. Cuando una persona envía un mensaje de voz y la transcripción no se publica en el chat, conservamos de la misma forma las palabras que dijo. Esto es para que las personas puedan consultarlas en respuestas posteriores. Vencen después de 30 días.
+
 ### 2.6) Membresías y uso de suscripciones
 
 Vincular Patreon conecta tu cuenta de Discord con tu membresía de Patreon. Recibimos de Patreon tu nivel, estado de pago y fechas de cobro para determinar tus beneficios.
@@ -61,7 +63,7 @@ Los registros temporales de inicio de sesión y actualización de membresía ayu
 
 ## 3) Qué leemos sin guardar
 
-TomoriBot lee temporalmente mensajes recientes, medios relevantes, detalles del servidor y canal, e información de presencia disponible para responder. Esto no se guarda como historial de chat. Los resúmenes de memoria a corto plazo y los archivos que guardes deliberadamente se tratan como se explica arriba.
+TomoriBot lee temporalmente mensajes recientes, medios relevantes, detalles del servidor y canal, e información de presencia disponible para responder. Esto no se guarda como historial de chat. El único texto de mensajes que conservamos son los prompts y el texto de voz de los medios que genera el bot (sección 2.5). Los resúmenes de memoria a corto plazo y los archivos que guardes deliberadamente se tratan como se explica arriba.
 
 ## 4) Quién recibe tus datos
 
@@ -80,7 +82,7 @@ Estos servicios pueden procesar datos fuera de tu país y tienen sus propias pol
 | Claves de API de proveedores y servicios opcionales proporcionadas por el usuario, incluidas las de rotación | 90 días sin intentos de solicitudes autenticadas |
 | Resúmenes de memoria a corto plazo | 90 días después de la última actividad, de forma predeterminada |
 | Registros de errores | 90 días |
-| Registros de rendimiento e identificadores de mensajes del bot | 30 días |
+| Registros de rendimiento, identificadores de mensajes del bot, y prompts y texto de voz de medios generados | 30 días |
 | Registros de Natural Nudges | 30 días; el objetivo privado de la persona hasta 90 días; se conserva la última intervención de cada canal, sin el miembro mencionado ni el tema, hasta que una intervención más reciente en ese canal la reemplace |
 | Registros de actualización de membresía de Patreon | 30 días de forma predeterminada |
 | Registros de inicio de sesión de Patreon completados o vencidos | Pueden eliminarse después de una hora de forma predeterminada |
