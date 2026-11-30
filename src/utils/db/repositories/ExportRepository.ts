@@ -69,6 +69,8 @@ interface WorkspaceConfigProjectionRow {
   danbooru_enabled: boolean;
   conditioning_interactions_enabled: boolean;
   dice_rolling_enabled: boolean;
+  task_management_enabled: boolean;
+  cross_channel_messaging_enabled: boolean;
   manage_message_enabled: boolean;
   videogen_enabled: boolean;
   voice_message_enabled: boolean;
@@ -336,6 +338,8 @@ export class ExportRepository {
           COALESCE(scac.danbooru_enabled, true)                     AS danbooru_enabled,
           COALESCE(scac.conditioning_interactions_enabled, true) AS conditioning_interactions_enabled,
           COALESCE(scac.dice_rolling_enabled, true) AS dice_rolling_enabled,
+          COALESCE(scac.task_management_enabled, true) AS task_management_enabled,
+          COALESCE(scac.cross_channel_messaging_enabled, true) AS cross_channel_messaging_enabled,
           COALESCE(snec.tool_notice_hidden_keys, ARRAY[]::TEXT[])   AS tool_notice_hidden_keys,
           snec.tool_notice_verbosity                                AS tool_notice_verbosity,
           COALESCE(scc.self_debug_enabled, false)                   AS self_debug_enabled,
@@ -543,6 +547,8 @@ export class ExportRepository {
             danbooru_enabled: configData.danbooru_enabled,
             conditioning_interactions_enabled: configData.conditioning_interactions_enabled,
             dice_rolling_enabled: configData.dice_rolling_enabled,
+            task_management_enabled: configData.task_management_enabled,
+            cross_channel_messaging_enabled: configData.cross_channel_messaging_enabled,
             tool_notice_hidden_keys: configData.tool_notice_hidden_keys ?? [],
             tool_notice_verbosity: configData.tool_notice_verbosity ?? undefined,
             self_debug_enabled: configData.self_debug_enabled,
@@ -766,6 +772,8 @@ export class ExportRepository {
           COALESCE(scac.danbooru_enabled, true) AS danbooru_enabled,
           COALESCE(scac.conditioning_interactions_enabled, true) AS conditioning_interactions_enabled,
           COALESCE(scac.dice_rolling_enabled, true) AS dice_rolling_enabled,
+          COALESCE(scac.task_management_enabled, true) AS task_management_enabled,
+          COALESCE(scac.cross_channel_messaging_enabled, true) AS cross_channel_messaging_enabled,
           COALESCE(scac.manage_message_enabled, true) AS manage_message_enabled,
           COALESCE(scac.videogen_enabled, false) AS videogen_enabled,
           COALESCE(scac.voice_message_enabled, true) AS voice_message_enabled,
@@ -905,6 +913,8 @@ export class ExportRepository {
           danbooru_enabled: configData.danbooru_enabled,
           conditioning_interactions_enabled: configData.conditioning_interactions_enabled,
           dice_rolling_enabled: configData.dice_rolling_enabled,
+          task_management_enabled: configData.task_management_enabled,
+          cross_channel_messaging_enabled: configData.cross_channel_messaging_enabled,
           manage_message_enabled: configData.manage_message_enabled,
           videogen_enabled: configData.videogen_enabled,
           voice_message_enabled: configData.voice_message_enabled,

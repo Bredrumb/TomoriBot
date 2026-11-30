@@ -4,7 +4,7 @@ sidebar:
   order: 0
 ---
 
-Las herramientas dependen de que el proveedor activo y el modelo admitan llamadas a herramientas. Muchas están protegidas detrás de un indicador de función (`/config` > Permisos), un permiso de Discord, una capacidad del modelo o una clave de API opcional.
+Las herramientas dependen de que el proveedor activo y el modelo admitan llamadas a herramientas. Muchas están protegidas detrás de un indicador de función (`/config` > Plugins > Herramientas disponibles), un permiso de Discord, una capacidad del modelo o una clave de API opcional.
 
 :::tip
 Si una capacidad no parece estar disponible, pregúntale por qué. Puede informar los indicadores de función del servidor y si el modelo activo admite llamadas a herramientas, lo que generalmente indica la configuración que se debe ajustar.
@@ -15,9 +15,9 @@ Si una capacidad no parece estar disponible, pregúntale por qué. Puede informa
 | Revisar capacidades | `{capabilities_tool}` | - | Comprueba las capacidades actuales del chat, comandos o configuraciones antes de responder. |
 | Crear / actualizar memoria a largo plazo | `{memory_tool}` / `{memory_update_tool}` | `self_teaching_enabled` | Guarda o reemplaza un hecho estable del servidor o una preferencia de usuario. |
 | Actualizar memoria a corto plazo | `{short_term_memory_tool}` | - | Guarda memoria de trabajo temporal para el canal actual o el arco de la historia. |
-| Crear / actualizar tarea | `{task_tool}` / `{task_update_tool}` | - | Programa o edita recordatorios y tareas automáticas (consulta [Tareas programadas](/features/capabilities/scheduled-tasks/)). |
-| Mensaje multicanal | `{cross_channel_tool}` | - | Actúa en otro canal o hilo, con informe opcional. |
-| Crear hilo | `{create_thread_tool}` | `thread_creation_enabled` + permisos de hilo | Abre un hilo público y publica su mensaje inicial. |
+| Crear / actualizar tarea | `{task_tool}` / `{task_update_tool}` | `task_management_enabled` | Programa o edita recordatorios y tareas automáticas (consulta [Tareas programadas](/features/capabilities/scheduled-tasks/)). |
+| Mensaje multicanal | `{cross_channel_tool}` | `cross_channel_messaging_enabled` + el solicitante puede publicar allí | Actúa en otro canal o hilo, con informe opcional. |
+| Crear hilo | `{create_thread_tool}` | `thread_creation_enabled` + permisos de hilo (también los del solicitante, para otro canal) | Abre un hilo público y publica su mensaje inicial. |
 | Lanzar dados | - | `dice_rolling_enabled` | Lanza dados públicamente y usa el resultado obtenido en el juego de rol. |
 | Seleccionar sticker | `{sticker_tool}` | `sticker_usage_enabled` | Añade un sticker coincidente del servidor o una expresión personalizada a una respuesta. |
 | Administrar mensaje | `{manage_message_tool}` | `manage_message_enabled` | Fija, edita o elimina mensajes recientes (fijar necesita `Administrar mensajes`). |

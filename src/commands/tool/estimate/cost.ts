@@ -254,6 +254,8 @@ function estimateToolSchemaTokens(): number {
         thread_creation_enabled: true,
         conditioning_interactions_enabled: false,
         dice_rolling_enabled: true,
+        task_management_enabled: true,
+        cross_channel_messaging_enabled: true,
         danbooru_enabled: true,
       },
     };

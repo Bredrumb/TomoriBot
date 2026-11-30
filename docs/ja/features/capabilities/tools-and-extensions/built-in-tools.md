@@ -4,7 +4,7 @@ sidebar:
   order: 0
 ---
 
-ツールは、ツール呼び出しをサポートするアクティブなプロバイダーとモデルに依存します。多くは、機能フラグ (`/config` > 権限)、Discord権限、モデル機能、またはオプションのAPIキーの背後でゲートされています。
+ツールは、ツール呼び出しをサポートするアクティブなプロバイダーとモデルに依存します。多くは、機能フラグ (`/config` > プラグイン > 利用可能なツール)、Discord権限、モデル機能、またはオプションのAPIキーの背後でゲートされています。
 
 :::tip
 機能が利用できないと思われる場合は、彼女に理由を尋ねてください。サーバーの機能フラグと、アクティブなモデルがツール呼び出しをサポートしているかどうかを報告でき、通常は修正すべき設定の名前がわかります。
@@ -15,9 +15,9 @@ sidebar:
 | 機能を確認 | `{capabilities_tool}` | - | 応答する前に、現在のチャット機能、コマンド、または設定を確認します。 |
 | 長期記憶の作成/更新 | `{memory_tool}` / `{memory_update_tool}` | `self_teaching_enabled` | 安定したサーバー情報やユーザー設定を保存または置き換えます。 |
 | 短期記憶を更新 | `{short_term_memory_tool}` | - | 現在のチャンネルまたはストーリーの一時的な作業記憶を保存します。 |
-| タスクの作成/更新 | `{task_tool}` / `{task_update_tool}` | - | リマインダーやセルフタスクをスケジュールまたは編集します（[スケジュールされたタスク](/features/capabilities/scheduled-tasks/) を参照）。 |
-| クロスチャンネルメッセージ | `{cross_channel_tool}` | - | 必要に応じて報告を行いつつ、別のチャンネルやスレッドで活動します。 |
-| スレッドを作成 | `{create_thread_tool}` | `thread_creation_enabled` + スレッド権限 | 公開スレッドを開き、その開始メッセージを投稿します。 |
+| タスクの作成/更新 | `{task_tool}` / `{task_update_tool}` | `task_management_enabled` | リマインダーやセルフタスクをスケジュールまたは編集します（[スケジュールされたタスク](/features/capabilities/scheduled-tasks/) を参照）。 |
+| クロスチャンネルメッセージ | `{cross_channel_tool}` | `cross_channel_messaging_enabled` + 依頼者がそこに投稿できること | 必要に応じて報告を行いつつ、別のチャンネルやスレッドで活動します。 |
+| スレッドを作成 | `{create_thread_tool}` | `thread_creation_enabled` + スレッド権限（別チャンネルでは依頼者の権限も必要） | 公開スレッドを開き、その開始メッセージを投稿します。 |
 | ダイスを振る | - | `dice_rolling_enabled` | 公開でダイスを振り、返された結果をロールプレイで使用します。 |
 | スタンプを選択 | `{sticker_tool}` | `sticker_usage_enabled` | 一致するサーバースタンプやカスタム表現を返信に追加します。 |
 | メッセージの管理 | `{manage_message_tool}` | `manage_message_enabled` | 最近のメッセージをピン留め、編集、または削除します（ピン留めには「メッセージの管理」が必要です）。 |

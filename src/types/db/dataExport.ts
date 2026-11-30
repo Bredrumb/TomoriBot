@@ -218,6 +218,8 @@ const serverCapabilitiesConfigExportSchema = z.object({
   danbooru_enabled: z.boolean().optional(),
   conditioning_interactions_enabled: z.boolean().optional(),
   dice_rolling_enabled: z.boolean().optional(),
+  task_management_enabled: z.boolean().optional(),
+  cross_channel_messaging_enabled: z.boolean().optional(),
   manage_message_enabled: z.boolean().optional(),
   videogen_enabled: z.boolean().optional(),
   voice_message_enabled: z.boolean().optional(),

@@ -4,7 +4,7 @@ sidebar:
   order: 0
 ---
 
-Các công cụ phụ thuộc vào nhà cung cấp và model đang hoạt động có hỗ trợ gọi công cụ hay không. Nhiều công cụ được kiểm soát bởi cờ tính năng (`/config` > Quyền hạn), quyền Discord, tính năng của model hoặc API key tùy chọn.
+Các công cụ phụ thuộc vào nhà cung cấp và model đang hoạt động có hỗ trợ gọi công cụ hay không. Nhiều công cụ được kiểm soát bởi cờ tính năng (`/config` > Plugin > Công cụ khả dụng), quyền Discord, tính năng của model hoặc API key tùy chọn.
 
 :::tip
 Nếu một tính năng có vẻ không khả dụng, hãy hỏi mình lý do. Mình có thể báo cáo các cờ tính năng của máy chủ và liệu model đang hoạt động có hỗ trợ gọi công cụ hay không, qua đó thường chỉ ra cài đặt cần khắc phục.
@@ -15,9 +15,9 @@ Nếu một tính năng có vẻ không khả dụng, hãy hỏi mình lý do. M
 | Đánh giá tính năng | `{capabilities_tool}` | - | Kiểm tra khả năng trò chuyện, lệnh hoặc cài đặt hiện tại trước khi trả lời. |
 | Tạo / cập nhật bộ nhớ dài hạn | `{memory_tool}` / `{memory_update_tool}` | `self_teaching_enabled` | Lưu hoặc thay thế thông tin máy chủ ổn định hoặc tùy chọn của người dùng. |
 | Cập nhật bộ nhớ ngắn hạn | `{short_term_memory_tool}` | - | Lưu bộ nhớ làm việc tạm thời cho kênh hoặc mạch truyện hiện tại. |
-| Tạo / cập nhật tác vụ | `{task_tool}` / `{task_update_tool}` | - | Lên lịch hoặc chỉnh sửa lời nhắc và nhiệm vụ tự thực hiện (xem [Tác vụ đã lên lịch](/features/capabilities/scheduled-tasks/)). |
-| Tin nhắn đa kênh | `{cross_channel_tool}` | - | Hoạt động trong kênh hoặc chủ đề khác, kèm báo cáo lại tùy chọn. |
-| Tạo chủ đề | `{create_thread_tool}` | `thread_creation_enabled` + quyền chủ đề | Mở một chủ đề công khai và đăng tin nhắn khởi đầu. |
+| Tạo / cập nhật tác vụ | `{task_tool}` / `{task_update_tool}` | `task_management_enabled` | Lên lịch hoặc chỉnh sửa lời nhắc và nhiệm vụ tự thực hiện (xem [Tác vụ đã lên lịch](/features/capabilities/scheduled-tasks/)). |
+| Tin nhắn đa kênh | `{cross_channel_tool}` | `cross_channel_messaging_enabled` + người yêu cầu có thể đăng ở đó | Hoạt động trong kênh hoặc chủ đề khác, kèm báo cáo lại tùy chọn. |
+| Tạo chủ đề | `{create_thread_tool}` | `thread_creation_enabled` + quyền chủ đề (cả của người yêu cầu, với kênh khác) | Mở một chủ đề công khai và đăng tin nhắn khởi đầu. |
 | Đổ xúc xắc | - | `dice_rolling_enabled` | Đổ xúc xắc công khai và sử dụng kết quả trong roleplay. |
 | Chọn sticker | `{sticker_tool}` | `sticker_usage_enabled` | Thêm sticker máy chủ phù hợp hoặc biểu cảm tùy chỉnh vào câu trả lời. |
 | Quản lý tin nhắn | `{manage_message_tool}` | `manage_message_enabled` | Ghim, chỉnh sửa hoặc xóa các tin nhắn gần đây (ghim cần quyền Quản lý tin nhắn). |

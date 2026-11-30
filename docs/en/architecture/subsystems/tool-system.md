@@ -154,9 +154,13 @@ unresolved targets regardless of `stm_privacy_bypass`. Same-channel thread creat
 available. Private channels can dispatch work outward, including context in the task instruction.
 Cross-channel message history requires both the bot and the requesting member to have
 `Read Message History`; the requesting member is resolved from the invocation user rather than a
-borrowed message's author.
-Borrowed system turns have no verified requester, so cross-channel dispatch, peeking, and thread
-creation in another channel reject them instead of authorizing against the anchor message's member.
+borrowed message's author. Tools that post into another channel also check that member, so the bot's
+permissions cannot stand in for theirs: dispatch, report-back, and scheduled tasks need their
+`Send Messages` (or `Send Messages in Threads`) there, and thread creation needs their
+`Create Public Threads` and `Send Messages in Threads`. Scheduled tasks check once at creation and
+honor the cross-channel blocklist.
+Borrowed system turns have no verified requester, so cross-channel dispatch, peeking, scheduled tasks,
+and thread creation in another channel reject them instead of authorizing against the anchor message's member.
 They can create a thread in their current channel using the bot's permissions.
 
 ## Persona user blocking

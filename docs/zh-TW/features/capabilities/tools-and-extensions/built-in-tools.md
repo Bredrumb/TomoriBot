@@ -4,7 +4,7 @@ sidebar:
   order: 0
 ---
 
-工具取決於使用中支援工具呼叫的供應商與模型。許多工具受到功能旗標（`/config` > `權限`）、Discord 權限、模型功能或選用的 API 金鑰所限制。
+工具取決於使用中支援工具呼叫的供應商與模型。許多工具受到功能旗標（`/config` > `外掛` > `可用工具`）、Discord 權限、模型功能或選用的 API 金鑰所限制。
 
 :::tip
 如果某項功能似乎無法使用，請詢問她原因。她可以回報伺服器的功能旗標，以及目前使用的模型是否支援工具呼叫，通常能指出需要修正的設定名稱。
@@ -15,9 +15,9 @@ sidebar:
 | 審核功能 | `{capabilities_tool}` | - | 在回答之前檢查目前的聊天能力、指令或設定。 |
 | 建立/更新長期記憶 | `{memory_tool}` / `{memory_update_tool}` | `self_teaching_enabled` | 儲存或取代穩定的伺服器事實或使用者偏好。 |
 | 更新短期記憶 | `{short_term_memory_tool}` | - | 為目前頻道或故事線儲存臨時的工作記憶。 |
-| 建立/更新任務 | `{task_tool}` / `{task_update_tool}` | - | 排程或編輯提醒事項與自我任務（請參閱[排程任務](/features/capabilities/scheduled-tasks/)）。 |
-| 跨頻道訊息 | `{cross_channel_tool}` | - | 在另一個頻道或討論串中採取行動，並附帶選用的回報。 |
-| 建立討論串 | `{create_thread_tool}` | `thread_creation_enabled` + 討論串權限 | 開啟公開討論串並發布起始訊息。 |
+| 建立/更新任務 | `{task_tool}` / `{task_update_tool}` | `task_management_enabled` | 排程或編輯提醒事項與自我任務（請參閱[排程任務](/features/capabilities/scheduled-tasks/)）。 |
+| 跨頻道訊息 | `{cross_channel_tool}` | `cross_channel_messaging_enabled` + 提出請求的使用者可在該頻道發言 | 在另一個頻道或討論串中採取行動，並附帶選用的回報。 |
+| 建立討論串 | `{create_thread_tool}` | `thread_creation_enabled` + 討論串權限（若為其他頻道，提出請求的使用者也須具備） | 開啟公開討論串並發布起始訊息。 |
 | 擲骰子 | - | `dice_rolling_enabled` | 公開擲骰子並在角色扮演中使用傳回的結果。 |
 | 選取貼圖 | `{sticker_tool}` | `sticker_usage_enabled` | 在回覆中加入相符的伺服器貼圖或自訂表情。 |
 | 管理訊息 | `{manage_message_tool}` | `manage_message_enabled` | 釘選、編輯或刪除近期訊息（釘選需要「管理訊息」權限）。 |

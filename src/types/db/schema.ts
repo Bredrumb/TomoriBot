@@ -922,6 +922,8 @@ const serverCapabilitiesConfigSchema = z.object({
   thread_creation_enabled: z.boolean().default(true),
   conditioning_interactions_enabled: z.boolean().default(true),
   dice_rolling_enabled: z.boolean().default(true),
+  task_management_enabled: z.boolean().default(true),
+  cross_channel_messaging_enabled: z.boolean().default(true),
   imagegen_enabled: z.boolean().default(true),
   danbooru_enabled: z.boolean().default(true),
   videogen_enabled: z.boolean().default(false),
