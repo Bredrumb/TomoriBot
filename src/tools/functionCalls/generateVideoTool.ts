@@ -565,6 +565,7 @@ export class GenerateVideoTool extends BaseTool {
           lineageId: context.tomoriState.persona_lineage_id ?? 0,
           metric: "video_generated",
           metricKey: modelCodename,
+          credentialProvider: usageContext?.credentialProvider,
         });
       }
 

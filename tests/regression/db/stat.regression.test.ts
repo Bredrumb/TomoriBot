@@ -13,6 +13,7 @@ import {
 } from "@/utils/stats/statsDashboard";
 import { initializeLocalizer } from "@/utils/text/localizer";
 import { log } from "@/utils/misc/logger";
+import { metricSampleRepository } from "@/utils/db/repositories/MetricSampleRepository";
 import { collectCaseFailures } from "../../helpers/localeCases";
 import { FIXTURE_IDS, cleanupFixtures, insertFixtures, type FixtureRefs } from "./setup/fixtures";
 import { DB_TESTS_AVAILABLE, setupTestDb, testSql } from "./setup/testDb";
@@ -108,6 +109,31 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("StatRepository — regression", () => {
     });
     await statRepository.flush();
     expect(await readCount("message_sent", "", lineageA, refs.userId)).toBe(1);
+  });
+
+  it("mirrors a paid delta into a stat_credential sample without splitting the counter", async () => {
+    const sampleSpy = spyOn(metricSampleRepository, "recordSample").mockResolvedValue(undefined);
+    try {
+      const base = {
+        serverId: refs.serverId,
+        userId: refs.userId,
+        lineageId: lineageA,
+        metric: "image_generated",
+        metricKey: TEST_MODEL,
+      } as const;
+      statRepository.recordStat({ ...base, credentialProvider: "openrouter" });
+      statRepository.recordStat(base);
+      expect(sampleSpy.mock.calls).toEqual([
+        [
+          "stat_credential",
+          { metric: "image_generated", metric_key: TEST_MODEL, credential_provider: "openrouter", delta: 1 },
+        ],
+      ]);
+      await statRepository.flush();
+      expect(await readCount("image_generated", TEST_MODEL, lineageA, refs.userId)).toBe(2);
+    } finally {
+      sampleSpy.mockRestore();
+    }
   });
 
   it("leaves the bot account off the top-user leaderboard", async () => {

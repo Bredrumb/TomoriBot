@@ -124,6 +124,7 @@ async function recordUsageStats(context: ChatTurnContext, result: GenerationTurn
             metric: direction === "in" ? "reviewer_tokens_in" : "reviewer_tokens_out",
             metricKey: entry.model,
             delta,
+            credentialProvider: entry.credentialProvider,
           });
       }
       for (const [metric, delta] of [

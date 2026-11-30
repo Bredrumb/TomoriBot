@@ -774,6 +774,18 @@ describe("Active Nudge check", () => {
     expect(chatInputs).toEqual([]);
   });
 
+  it("tags a check sample with the credential provider that paid for the matcher", async () => {
+    match.mockResolvedValue({
+      choice: null,
+      reason: "none",
+      kind: "llm",
+      model: "fixture",
+      credentialProvider: "openrouter",
+    });
+    await runActiveNudgeCheck(check, options());
+    expect(samples.at(-1)).toMatchObject({ matcher_model: "fixture", credential_provider: "openrouter" });
+  });
+
   it("stops calling the checker once the day's check cap is spent, re-matches included", async () => {
     spies.push(recordFire());
     let topic = "none";

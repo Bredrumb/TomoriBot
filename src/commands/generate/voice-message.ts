@@ -904,6 +904,7 @@ export async function execute(
       lineageId: persona.persona_lineage_id ?? 0,
       metric: "audio_generated",
       metricKey: synthesisResult.backendKey,
+      credentialProvider: synthesisResult.attempts?.at(-1)?.managedProvider ?? undefined,
     });
   }
 

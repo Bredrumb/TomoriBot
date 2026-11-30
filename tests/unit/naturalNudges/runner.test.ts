@@ -338,6 +338,24 @@ describe("idle nudge channel context", () => {
     expect(sent).toHaveLength(0);
   });
 
+  it("tags a planner sample with the credential provider that paid for it", async () => {
+    const { attempt } = attemptWithHistory(async () => []);
+    spies.push(spyOn(naturalNudgeRepository, "recordFailure").mockResolvedValue(null));
+    plannerSpy.mockResolvedValue({
+      status: "failed",
+      reason: "malformed",
+      model: "fixture-planner",
+      usage: { inputTokens: 40, outputTokens: 2 },
+      credentialProvider: "openrouter",
+    });
+    await runIdleNudgeAttempt(attempt);
+    expect(samples.at(-1)).toMatchObject({
+      planner_model: "fixture-planner",
+      planner_tokens_in: 40,
+      credential_provider: "openrouter",
+    });
+  });
+
   it("makes no planner call or Discord post while dormant", async () => {
     const { attempt, sent } = attemptWithHistory(async () => []);
     spyOn(configCache, "readNaturalNudgeGate").mockResolvedValue(null);

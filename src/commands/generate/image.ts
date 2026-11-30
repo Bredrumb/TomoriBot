@@ -783,6 +783,7 @@ export async function execute(
         metric: "image_generated",
         // Keyed by model codename for per-model breakdown because this dimension cannot be reconstructed later.
         metricKey: modelCodename,
+        credentialProvider: imageCreds.usageContext?.credentialProvider,
       });
     }
 
