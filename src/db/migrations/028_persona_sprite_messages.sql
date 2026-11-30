@@ -1,8 +1,3 @@
--- Maps webhook-delivered sprite messages to the sprite label they rendered with.
--- Sprite messages display a clean persona name in Discord (no "(sprite)" suffix);
--- this table lets context rebuilding recover the decorated "Name (sprite):" label
--- for the model. Rows are immutable and pruned after a configurable retention.
-
 CREATE TABLE IF NOT EXISTS persona_sprite_messages (
   message_disc_id TEXT PRIMARY KEY,
   persona_id INT NOT NULL,
@@ -13,6 +8,5 @@ CREATE TABLE IF NOT EXISTS persona_sprite_messages (
   CHECK (char_length(btrim(sprite_name)) BETWEEN 1 AND 64)
 );
 
--- Retention pruning deletes by age.
 CREATE INDEX IF NOT EXISTS idx_persona_sprite_messages_created
   ON persona_sprite_messages(created_at);

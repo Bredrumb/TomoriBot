@@ -1,40 +1,27 @@
--- Repair legacy official persona copies that migration 020 could not relink.
---
--- Migration 020 depended on persona_lineage_id already matching an official
--- preset_lineage_id. Older /config setup rows used generated memory lineages,
--- so they stayed independent copies and did not receive live default-preset
--- updates. This pass recognizes known official seed fingerprints from the
--- historical copy shapes and marks only exact copied rows as preset pointers.
---
--- The repair intentionally preserves persona_lineage_id so existing memories
--- and conditioning history stay in their original scope.
+-- Lineage ids are 4 (Default), 716 (Bratty), 1770 (Gloomy), 3585 (Shy), and 50 (Nerine).
+-- persona_lineage_id is preserved so existing memories and conditioning history stay in scope.
 
 WITH legacy_fingerprints(attr_hash, attr_count, sample_count, trigger_count, preset_lineage_id, preset_language) AS (
   VALUES
-    -- Default Tomori, en-US
     ('e5047a1b9bd736a11ca72da117097835', 5, 15, 2, 4::BIGINT, 'en-US'),
     ('5b644dd6459b0fcce5fcf27e53af0367', 6, 15, 2, 4::BIGINT, 'en-US'),
     ('47522a84a51837dd046cfcbae985c833', 6, 15, 2, 4::BIGINT, 'en-US'),
     ('8c234ba67a4e73d682e64a19a78e020e', 6, 14, 4, 4::BIGINT, 'en-US'),
     ('6c71dce1b4044bed9bff5911f875fd7d', 6, 14, 4, 4::BIGINT, 'en-US'),
-    -- Default Tomori, ja
     ('167283344a29b86ba7cce10ab5db5c53', 5, 15, 4, 4::BIGINT, 'ja'),
     ('cb978af2f023020f14f7fbd130e36a95', 6, 15, 4, 4::BIGINT, 'ja'),
     ('76f4bcef447f73d1bca5133c1ac5f2cb', 6, 15, 4, 4::BIGINT, 'ja'),
     ('1f252d678ac2ff5b005b7f3ee3468095', 6, 14, 4, 4::BIGINT, 'ja'),
 
-    -- Bratty Tomori, en-US
     ('622029b000b16a2f15cc9b363e70b364', 5, 13, 2, 716::BIGINT, 'en-US'),
     ('3fde2f53fc9bcfe481bf41e1acae6afd', 6, 13, 2, 716::BIGINT, 'en-US'),
     ('ffc44c59fae23fad0ec7d7e0f863d421', 6, 13, 2, 716::BIGINT, 'en-US'),
     ('6b9a74c38432c577ec7c96b37b8550f1', 6, 12, 4, 716::BIGINT, 'en-US'),
     ('5c146f214d79d7307c1e51ea995120b9', 6, 12, 4, 716::BIGINT, 'en-US'),
-    -- Bratty Tomori, ja
     ('17bfa657b439605378ac2b902be00a5f', 5, 13, 4, 716::BIGINT, 'ja'),
     ('f3e2cc1aba434d9c3a85d384704bfc27', 6, 13, 4, 716::BIGINT, 'ja'),
     ('7d4560ddc58f361a325bf5e8f29f4e33', 6, 13, 4, 716::BIGINT, 'ja'),
 
-    -- Gloomy Tomori, en-US
     ('44b0b85cb8ed6540fd4fb1c1ce063655', 5, 11, 2, 1770::BIGINT, 'en-US'),
     ('d0c1a4a1d4bd940383805d159d0de0d0', 5, 11, 2, 1770::BIGINT, 'en-US'),
     ('8c89f772b454fecd4656ff652fd5b2dc', 6, 11, 2, 1770::BIGINT, 'en-US'),
@@ -43,12 +30,10 @@ WITH legacy_fingerprints(attr_hash, attr_count, sample_count, trigger_count, pre
     ('fbacb66af699d725482e537fdde14782', 6, 11, 2, 1770::BIGINT, 'en-US'),
     ('23047f891a0191eaeebf2105f779e00a', 6, 10, 4, 1770::BIGINT, 'en-US'),
     ('ffd4763341a9222a108c0b5d3bf992c6', 6, 10, 4, 1770::BIGINT, 'en-US'),
-    -- Gloomy Tomori, ja
     ('4a07b93e75063d3744e0497964ccd8d7', 5, 11, 4, 1770::BIGINT, 'ja'),
     ('15c1dce01c3636a01a38e97c26cb8a6c', 6, 11, 4, 1770::BIGINT, 'ja'),
     ('3ed1df074790da68a7072807ae20b4a6', 6, 11, 4, 1770::BIGINT, 'ja'),
 
-    -- Shy Tomori, en-US
     ('f0a53448cf6ebdda58b7faaabce195d2', 5, 11, 2, 3585::BIGINT, 'en-US'),
     ('d846cad74ca024a7b7a7f13ab3962608', 5, 11, 2, 3585::BIGINT, 'en-US'),
     ('47a7b823c4f5c5f529609925eec6e02c', 6, 11, 2, 3585::BIGINT, 'en-US'),
@@ -56,19 +41,16 @@ WITH legacy_fingerprints(attr_hash, attr_count, sample_count, trigger_count, pre
     ('54288ca82b9323139341655c77c82376', 6, 11, 2, 3585::BIGINT, 'en-US'),
     ('a82d7120be567364e262da7df39cb501', 6, 11, 2, 3585::BIGINT, 'en-US'),
     ('754bdbdfc2fc73b7fca62304a6564bb9', 6, 10, 4, 3585::BIGINT, 'en-US'),
-    -- Shy Tomori, ja
     ('b754144907e19e882b7216dcf6ae2701', 5, 11, 4, 3585::BIGINT, 'ja'),
     ('a699223d75f0d00adcfaacc4c3319fea', 6, 11, 4, 3585::BIGINT, 'ja'),
     ('e88c931eddc09e2fab114a82aa807137', 6, 11, 4, 3585::BIGINT, 'ja'),
 
-    -- Nerine / Professional/Loyal Tomori, en-US
     ('3f1f871a56a134ca97a74330cc614f70', 8, 15, 2, 50::BIGINT, 'en-US'),
     ('1ff2338a2019623b3f725ead51715f7e', 8, 15, 2, 50::BIGINT, 'en-US'),
     ('dc065477f5e44396021647a70ac88d70', 9, 15, 2, 50::BIGINT, 'en-US'),
     ('b89fd04e744ac6c6edaaf738526d69a2', 9, 15, 2, 50::BIGINT, 'en-US'),
     ('f7951b8e89f66ac8b8043a163c957462', 9, 15, 2, 50::BIGINT, 'en-US'),
     ('df16865e3e1738911e2288771c9f96c1', 9, 15, 2, 50::BIGINT, 'en-US'),
-    -- Nerine / Professional/Loyal Tomori, ja
     ('33ac693a4be18214e0e6797393635a5d', 8, 16, 4, 50::BIGINT, 'ja'),
     ('0597b9f54f3b1ffb305baafe4739614d', 8, 16, 4, 50::BIGINT, 'ja'),
     ('f9322deb1ddc70c02787df57831cb21e', 9, 16, 4, 50::BIGINT, 'ja'),

@@ -1,19 +1,4 @@
--- Migration 008: Drop legacy tomori_configs table
--- This table has been fully replaced by the 13 split server config tables.
--- All data has been backfilled by migration 007 and all application code
--- now routes through the split tables via ConfigRepository.
---
--- Pre-drop safety net: rescue contributor-added columns that landed on `main`
--- AFTER the refactor branch wrote migrations 002/007. These columns
--- (deliberate_tool_mode, deliberate_tool_context_turns, deliberate_tool_triggers,
--- channel_memory_enabled) were never copied to per-domain tables by 002/007 because
--- those migrations predate the columns. Without this guard, a pre-refactor main user
--- pulling the merged refactor would silently lose their settings.
---
--- Each block is wrapped in an information_schema check so refactor-only databases
--- (where tomori_configs never had these columns) skip the block cleanly.
-
--- 1. Rescue deliberate_tool_* columns into server_trigger_behavior_configs
+-- Copies columns that main added after 002 and 007 ran, so they are preserved before the drop.
 DO $$
 BEGIN
   IF EXISTS (
@@ -55,7 +40,6 @@ BEGIN
 END
 $$;
 
--- 2. Rescue channel_memory_enabled into server_memory_configs
 DO $$
 BEGIN
   IF EXISTS (
@@ -72,5 +56,4 @@ BEGIN
 END
 $$;
 
--- 3. Final drop
 DROP TABLE IF EXISTS tomori_configs;

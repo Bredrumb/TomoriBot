@@ -1,4 +1,3 @@
--- Restore the legacy single main-key pointer per server.
 
 BEGIN;
 

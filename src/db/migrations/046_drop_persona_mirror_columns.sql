@@ -1,6 +1,3 @@
--- Migration 046: Drop persona-scoped mirror columns from personas after the
--- split tables have been backfilled and runtime reads/writes have cut over.
-
 ALTER TABLE personas
   DROP COLUMN IF EXISTS context_note,
   DROP COLUMN IF EXISTS context_note_depth,

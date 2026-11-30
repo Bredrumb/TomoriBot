@@ -1,7 +1,4 @@
--- Add first-class persona attributes with public/private visibility metadata.
--- `personas.attribute_list` remains as a compatibility mirror for existing
--- import/export/status/generation paths.
-
+-- personas.attribute_list stays as a compatibility mirror for existing import, export, status, and generation paths.
 CREATE TABLE IF NOT EXISTS persona_attributes (
   attribute_id SERIAL PRIMARY KEY,
   persona_id INT NOT NULL,

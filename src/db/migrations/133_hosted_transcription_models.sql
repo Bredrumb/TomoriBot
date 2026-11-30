@@ -1,7 +1,4 @@
--- Migration 133: Hosted transcription models.
---
--- schema.sql creates the same table, columns, and triggers before migrations run, so on an upgraded
--- database every statement here finds its object already in place.
+-- schema.sql creates these objects before migrations run, so every statement here must stay idempotent.
 
 CREATE TABLE IF NOT EXISTS transcription_models (
   transcription_model_id SERIAL PRIMARY KEY,
@@ -86,8 +83,7 @@ BEGIN
   RETURN COALESCE(NEW, OLD);
 END;
 $$ LANGUAGE plpgsql;
--- BEFORE triggers fire in name order, so this must sort before validate_hosted_transcription_selection,
--- which would otherwise reject the keyless row before its selection is cleared.
+-- BEFORE triggers fire in name order, and this must run before validate_hosted_transcription_selection, which would reject the keyless row.
 DROP TRIGGER IF EXISTS clear_transcription_credentials ON user_saved_provider_configs;
 CREATE TRIGGER clear_transcription_credentials BEFORE UPDATE OF api_key ON user_saved_provider_configs
   FOR EACH ROW EXECUTE FUNCTION clear_transcription_credentials();

@@ -1,4 +1,4 @@
--- A panel endpoint label represents one URL across all of its capability connections.
+-- Each panel endpoint label maps to one URL across all of its capability connections.
 
 BEGIN;
 

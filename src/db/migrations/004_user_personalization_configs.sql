@@ -1,19 +1,9 @@
--- 004_user_personalization_configs.sql
---
--- Stage A (Expand): creates user_personalization_configs to extract user-scoped
--- personalization fields from the users table. Source columns remain in users;
--- Stage B (a future session after soak) drops them from users.
---
--- After Stage B, users will hold only pure identity columns:
---   user_disc_id, user_nickname, language_pref, privacy_level, registration_locale
-
 CREATE TABLE IF NOT EXISTS user_personalization_configs (
   user_id                          INT  PRIMARY KEY REFERENCES users(user_id) ON DELETE CASCADE,
   shortterm_cache_crossserver_opt_in BOOLEAN NOT NULL DEFAULT false,
   nai_char_tags                    TEXT[]  NOT NULL DEFAULT '{}',
   nai_char_ref_url                 TEXT,
   impersonation_prompt             TEXT,
-  -- personal_dtm: tri-state deliberate trigger mode ('off', 'follow', 'on')
   personal_dtm                     TEXT    NOT NULL DEFAULT 'follow',
   created_at                       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at                       TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -24,13 +14,7 @@ CREATE TRIGGER update_user_personalization_configs_timestamp
   BEFORE UPDATE ON user_personalization_configs
   FOR EACH ROW EXECUTE FUNCTION update_timestamp();
 
--- Backfill personalization fields from users. Migration 021 (decouple_image_tags)
--- renames nai_char_tags -> physical_appearance_tags. On a schema.sql-first legacy
--- boot this table was created by schema.sql in its post-021 shape, so we write
--- physical_appearance_tags; the source users.nai_char_tags column still exists at
--- this point (schema.sql only adds the new column, 021 drops the old one later).
--- Detecting the post-021 target avoids `column "nai_char_tags" of relation
--- "user_personalization_configs" does not exist` (42703).
+-- schema.sql can create this table first in its post-021 shape, so the backfill detects the renamed column.
 DO $img$
 BEGIN
   IF EXISTS (

@@ -1,9 +1,5 @@
--- Migration 110: Natural Nudges, personas that speak without being triggered.
---
--- Meters are derived from the fire log instead of stored: persona, category, and idle nudge fatigue,
--- daily caps, and the pending and unanswered rules are elapsed-time queries over
--- `natural_nudge_fires`, so no decay job writes anything. Heat and waking hours come from
--- `stat_counters`, which nudge turns never feed.
+-- Meters are elapsed-time queries over natural_nudge_fires, so no decay job writes them, and heat reads stat_counters,
+-- which nudge turns never feed.
 
 CREATE TABLE IF NOT EXISTS server_natural_nudge_configs (
   server_id                 INT      PRIMARY KEY REFERENCES servers(server_id) ON DELETE CASCADE,

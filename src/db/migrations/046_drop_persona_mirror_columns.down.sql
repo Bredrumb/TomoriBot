@@ -1,6 +1,3 @@
--- Rollback 046: restore persona-scoped mirror columns and backfill them from
--- the canonical split config tables so older code can read them again.
-
 ALTER TABLE personas ADD COLUMN IF NOT EXISTS context_note TEXT;
 ALTER TABLE personas ADD COLUMN IF NOT EXISTS context_note_depth INTEGER DEFAULT 0;
 ALTER TABLE personas ADD COLUMN IF NOT EXISTS speech_voice_sample_id INTEGER;

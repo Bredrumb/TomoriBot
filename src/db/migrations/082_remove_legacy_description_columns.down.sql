@@ -1,6 +1,3 @@
--- Down migration: 082_remove_legacy_description_columns
--- Restores the nullable ja_description and ja_preset_desc columns and backfills
--- from the descriptions JSONB map.
 
 SELECT add_column_if_not_exists('llms', 'ja_description', 'TEXT');
 SELECT add_column_if_not_exists('image_diffusion_models', 'ja_description', 'TEXT');

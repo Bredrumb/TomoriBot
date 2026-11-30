@@ -1,4 +1,3 @@
--- Restore the four OpenRouter-specific scoped-registration tables.
 
 BEGIN;
 

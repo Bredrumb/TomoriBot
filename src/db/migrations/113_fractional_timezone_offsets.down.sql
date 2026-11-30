@@ -1,6 +1,4 @@
--- Migration 113 down: Restore whole-hour timezone offsets.
---
--- Fractional offsets round to the nearest hour, so a UTC+5:30 user becomes UTC+6.
+-- Fractional offsets round to whole hours, so this rollback is lossy.
 
 ALTER TABLE user_personalization_configs
   DROP CONSTRAINT IF EXISTS user_personalization_configs_timezone_offset_check;

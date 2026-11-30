@@ -1,10 +1,5 @@
--- Migration 118: Natural Nudges per-persona availability.
---
--- A row limits one idle nudge (built-in key or `custom:<id>`) to the listed personas; no row means every
--- persona may use it. Persona IDs are a JSONB array rather than rows with a foreign key: a cascade would
--- empty a scope whose personas were all deleted, and an empty scope reads as open to everyone.
--- `persona_id` is never reused, so the bot filters stale IDs on read and the Studio marks such a scope as
--- blocked. JSONB rather than INT[] because Bun SQL fails to decode INT[] in some code paths.
+-- Persona IDs have no foreign key because a cascade would empty a scope (an empty scope reads as open to everyone), and
+-- they are JSONB because Bun SQL fails to decode INT[] in some code paths.
 
 CREATE TABLE IF NOT EXISTS server_natural_nudge_persona_scopes (
   server_id      INT   NOT NULL REFERENCES servers(server_id) ON DELETE CASCADE,

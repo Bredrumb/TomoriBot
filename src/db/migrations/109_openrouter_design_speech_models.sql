@@ -1,7 +1,4 @@
--- Migration 109: Allow OpenRouter speech models in the Design slot.
---
--- schema.sql applies the same block before the model seed runs, so on an upgraded database this
--- migration finds the named constraint already in place.
+-- schema.sql applies this constraint before the model seed, so upgraded databases already have it when this runs.
 
 DO $$
 DECLARE legacy_check RECORD;

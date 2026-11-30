@@ -1,5 +1,3 @@
--- Add copy-on-write persona preset pointers.
-
 SELECT add_column_if_not_exists('personas', 'is_pointer', 'BOOLEAN', 'false', 'NOT NULL');
 SELECT add_column_if_not_exists('personas', 'preset_lineage_id', 'BIGINT');
 SELECT add_column_if_not_exists('personas', 'preset_language', 'TEXT');
@@ -27,7 +25,6 @@ WITH candidate_matches AS (
   WHERE COALESCE(p.is_pointer, false) = false
     AND p.persona_lineage_id = pp.preset_lineage_id
     AND (
-      -- Exact attribute match
       COALESCE(
         (
           SELECT array_agg(pa.attribute_text ORDER BY pa.attribute_order)
@@ -36,11 +33,7 @@ WITH candidate_matches AS (
         ),
         COALESCE(p.attribute_list, ARRAY[]::TEXT[])
       ) = COALESCE(pp.preset_attribute_list, ARRAY[]::TEXT[])
-      -- OR: match after stripping the legacy description attribute.
-      -- The old bot prepended "{bot}'s Description: <desc>" (or bare <desc>) as an
-      -- extra attribute entry.  The new schema stores the description in
-      -- persona_preset_desc, so production copies carry one extra attribute that the
-      -- current preset_attribute_list does not include.
+      -- Production copies carry a legacy description attribute that the preset attribute list omits.
       OR (
         SELECT array_agg(pa.attribute_text ORDER BY pa.attribute_order)
         FROM persona_attributes pa
@@ -50,7 +43,6 @@ WITH candidate_matches AS (
       ) = COALESCE(pp.preset_attribute_list, ARRAY[]::TEXT[])
     )
     AND (
-      -- Exact public-flag match
       COALESCE(
         (
           SELECT array_agg(pa.is_public ORDER BY pa.attribute_order)
@@ -66,29 +58,13 @@ WITH candidate_matches AS (
         FROM generate_subscripts(COALESCE(pp.preset_attribute_list, ARRAY[]::TEXT[]), 1) AS attr_index
         ORDER BY attr_index
       )
-      -- OR persona predates the is_public concept: migration 019 backfills all existing
-      -- personas with is_public=false, so no attribute will ever be true on a legacy row.
-      -- Requiring an exact match against the preset's flags (which may have some true) would
-      -- incorrectly block every production persona from being identified as a pointer.
+      -- Legacy personas have no true public flags, so an exact match against the preset's flags would block them.
       OR NOT EXISTS (
         SELECT 1 FROM persona_attributes pa
         WHERE pa.persona_id = p.persona_id AND pa.is_public = true
       )
     )
-    -- Sample dialogues are intentionally not compared here. Dialogues are the most
-    -- frequently updated part of a preset (developer content changes, text renames
-    -- such as "Tomoris" → "personas"). Production personas hold the text from when
-    -- they were first created, so an exact match against the current seed would
-    -- block every legitimate pointer from being identified. The causal link is
-    -- established by persona_lineage_id = preset_lineage_id (stamped at creation);
-    -- attribute + prompt matching provides sufficient divergence detection.
-    --
-    -- Trigger words are intentionally not compared here. Triggers are server-context-
-    -- dependent: when multiple preset personas share a server (e.g. all four Tomori
-    -- sisters via /persona default), the shared "tomori" trigger can only be assigned
-    -- to one of them to avoid conflicts. Users also add localized triggers (e.g.
-    -- "アフェル"). The preset's trigger list is a template, not a fingerprint of an
-    -- unmodified copy, so requiring a match would incorrectly exclude legitimate pointers.
+    -- Dialogues and triggers are not compared: they are edited often or depend on the server, so matching them would reject real pointers.
     AND (
       pc.persona_prompt IS NOT DISTINCT FROM NULLIF(BTRIM(pp.persona_preset_desc), '')
       OR pc.persona_prompt IS NULL

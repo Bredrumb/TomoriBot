@@ -241,6 +241,7 @@ describe("buildLogStreams", () => {
       "sk-proj-1234567890abcdef1234567890",
       "sk-ant-api03-abcdef123456789012345",
       "AIzaSyA1234567890123456789012345678901",
+      "AQ.SyntheticTestKey0123456789abcdefghijklmnop_-",
       "nvapi-1234567890abcdef1234567890",
     ];
 

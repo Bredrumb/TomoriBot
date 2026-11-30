@@ -251,6 +251,7 @@ export default {
     model_added_detail: `{model} was saved and activated as a custom registration.`,
     model_save_failed: `Model could not be saved`,
     model_invalid: `The provider catalog does not recognize that model, or its fields are invalid.`,
+    model_credential: `That looks like an API key, not a model name. Put keys in the provider's API key field and enter a model name such as \`gemini-2.5-flash\` here. If this key was shared anywhere, replace it with a new one.`,
     model_unsupported: `This provider kind cannot register that capability.`,
     model_not_found: `The provider, connection, or model changed. Reopen the model page and try again.`,
     model_already_available: `That model is already available without a custom registration.`,

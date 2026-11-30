@@ -1,7 +1,3 @@
--- Applies hosted speech defaults to owners whose credentials predate migration 102, matching what
--- adding the provider now does. Owners with any speech target, registered speech endpoint, or
--- personal speech assignment keep their configuration untouched.
-
 WITH defaults AS (
   SELECT provider, speech_model_id, voice_mode FROM speech_models
   WHERE is_default AND NOT is_deprecated AND NOT is_scoped_registration
@@ -32,8 +28,7 @@ ON CONFLICT (server_id) DO UPDATE SET
   speech_design_model_id = EXCLUDED.speech_design_model_id,
   speech_clone_model_id = EXCLUDED.speech_clone_model_id;
 
--- Each row is updated once with both modes so the per-owner capability trigger never sees a
--- half-applied assignment.
+-- Each row is updated once with both modes so the per-owner capability trigger never sees a half-applied assignment.
 WITH defaults AS (
   SELECT provider, speech_model_id, voice_mode FROM speech_models
   WHERE is_default AND NOT is_deprecated AND NOT is_scoped_registration

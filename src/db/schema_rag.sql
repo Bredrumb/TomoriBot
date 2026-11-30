@@ -1,21 +1,16 @@
--- RAG (Document Memory) schema
--- This file is loaded only when pgvector is detected in the database (auto-detect on startup).
-
--- Make sure pgvector extension is enabled for embeddings
 CREATE EXTENSION IF NOT EXISTS vector;
 
--- Documents table for server knowledge base
 CREATE TABLE IF NOT EXISTS documents (
   document_id SERIAL PRIMARY KEY,
   server_id INT NOT NULL,
-  persona_id INT NULL, -- NULL = serverwide document, non-NULL = persona-scoped document
+  persona_id INT NULL, -- NULL means serverwide, a value means persona-scoped
   uploader_user_id INT NULL,
   document_name TEXT NOT NULL,
   file_name TEXT,
   mime_type TEXT,
   file_size_bytes INT,
   text_content TEXT NOT NULL,
-  channel_disc_ids TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[], -- Empty = retrievable in every channel
+  channel_disc_ids TEXT[] NOT NULL DEFAULT ARRAY[]::TEXT[], -- An empty array means every channel
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (server_id) REFERENCES servers(server_id) ON DELETE CASCADE,
@@ -23,19 +18,15 @@ CREATE TABLE IF NOT EXISTS documents (
   FOREIGN KEY (persona_id) REFERENCES personas(persona_id) ON DELETE CASCADE
 );
 
--- Add persona_id column for existing databases
 SELECT add_column_if_not_exists('documents', 'persona_id', 'INTEGER');
 
--- Channel scope for documents; migration 111 moves the legacy `#name` channel_tags aside
 SELECT add_column_if_not_exists('documents', 'channel_disc_ids', 'TEXT[]', 'ARRAY[]::TEXT[]', 'NOT NULL');
 
--- Normalize stale persona references to serverwide scope (existing pre-scope rows are already NULL)
 UPDATE documents
 SET persona_id = NULL
 WHERE persona_id IS NOT NULL
   AND persona_id NOT IN (SELECT persona_id FROM personas);
 
--- Add FK for documents.persona_id if missing
 DO $$
 BEGIN
     IF NOT EXISTS (
@@ -51,7 +42,6 @@ BEGIN
     END IF;
 END $$;
 
--- Drop old unique constraint that only allowed one name per server
 DO $$
 BEGIN
     IF EXISTS (
@@ -63,23 +53,19 @@ BEGIN
     END IF;
 END $$;
 
--- Scope-aware uniqueness: allow same document name across different personas,
--- but keep names unique within each scope (persona or serverwide).
+-- COALESCE maps serverwide documents to -1 so NULL persona_id still enforces uniqueness.
 CREATE UNIQUE INDEX IF NOT EXISTS idx_documents_scope_name_unique
 ON documents(server_id, COALESCE(persona_id, -1), document_name);
 CREATE INDEX IF NOT EXISTS idx_documents_server_persona ON documents(server_id, persona_id);
 
--- Create updated_at trigger for documents table
 DROP TRIGGER IF EXISTS update_documents_timestamp ON documents;
 CREATE TRIGGER update_documents_timestamp
 BEFORE UPDATE ON documents
 FOR EACH ROW
 EXECUTE FUNCTION update_timestamp();
 
--- Add source_type column to distinguish document origins (upload vs history extraction)
 SELECT add_column_if_not_exists('documents', 'source_type', 'TEXT NOT NULL DEFAULT ''upload''');
 
--- Document chunks table with embeddings
 CREATE TABLE IF NOT EXISTS document_chunks (
   document_chunk_id SERIAL PRIMARY KEY,
   document_id INT NOT NULL,
@@ -98,14 +84,11 @@ CREATE TABLE IF NOT EXISTS document_chunks (
 
 SELECT add_column_if_not_exists('document_chunks', 'heading_path', 'JSONB');
 
--- Create indexes for document chunks
 CREATE INDEX IF NOT EXISTS idx_document_chunks_document_id ON document_chunks(document_id);
 CREATE INDEX IF NOT EXISTS idx_document_chunks_server_family ON document_chunks(server_id, embedding_family);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_document_chunks_unique_idx ON document_chunks(document_id, chunk_index);
 
--- Full-text search support for hybrid document retrieval. This lives in the
--- optional RAG schema as well as its migration so a database that enables
--- pgvector after migration 037 was skipped still receives the complete schema.
+-- This block also lives in the migrations, so a database that enabled pgvector after migration 037 still receives it.
 SELECT add_column_if_not_exists('document_chunks', 'lex_text', 'TEXT');
 SELECT add_column_if_not_exists('document_chunks', 'tsv', 'TSVECTOR');
 UPDATE document_chunks

@@ -1,10 +1,7 @@
--- Rollback 083: restore the server-wide verbatim tool-calling opt-in.
-
 ALTER TABLE server_capabilities_configs
   ADD COLUMN IF NOT EXISTS verbatim_tool_calling_enabled BOOLEAN NOT NULL DEFAULT false;
 
--- A server gets the flag back when any of its endpoints had it, which is the closest single
--- server-wide value for a set of per-model choices.
+-- Mixed servers lose per-model precision, since the flag is restored server-wide when any endpoint had it.
 UPDATE server_capabilities_configs scc
 SET verbatim_tool_calling_enabled = true
 WHERE EXISTS (

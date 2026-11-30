@@ -1,5 +1,5 @@
-// Docker does not virtualize /proc/meminfo or /proc/pressure/*, so reading them from the container intentionally
-// captures host-level telemetry without a host agent.
+// Docker does not virtualize /proc/meminfo, /proc/loadavg, or /proc/pressure/*, so reading them from the container
+// intentionally captures host-level telemetry without a host agent.
 
 import { readFile } from "node:fs/promises";
 
@@ -70,7 +70,7 @@ function addMeminfoFields(fields: HostMemoryFields, text: string): void {
   }
 }
 
-function addPressureFields(fields: HostMemoryFields, resource: "mem" | "io", text: string): void {
+function addPressureFields(fields: HostMemoryFields, resource: "mem" | "io" | "cpu", text: string): void {
   const pressure = parsePressure(text);
   for (const kind of ["some", "full"] as const) {
     const windows = pressure[kind];
@@ -99,6 +99,12 @@ function addSwapDeviceFields(fields: HostMemoryFields, text: string): void {
       fields.swapfile_used_mb = round(usedKb / KB_PER_MB);
     }
   }
+}
+
+function addLoadAverageFields(fields: HostMemoryFields, text: string): void {
+  const [load1, load5] = text.trim().split(/\s+/).map(Number);
+  if (Number.isFinite(load1)) fields.load_1m = load1;
+  if (Number.isFinite(load5)) fields.load_5m = load5;
 }
 
 // Zram mm_stat sizes are needed because swapon reports only uncompressed size, hiding actual RAM usage and proximity
@@ -146,10 +152,12 @@ export async function collectHostMemorySnapshot(
   nowMs = Date.now(),
   read: HostFileReader = readText,
 ): Promise<HostMemoryFields | null> {
-  const [meminfo, memPressure, ioPressure, swaps, zram, vmstat] = await Promise.all([
+  const [meminfo, memPressure, ioPressure, cpuPressure, loadavg, swaps, zram, vmstat] = await Promise.all([
     read("/proc/meminfo"),
     read("/proc/pressure/memory"),
     read("/proc/pressure/io"),
+    read("/proc/pressure/cpu"),
+    read("/proc/loadavg"),
     read("/proc/swaps"),
     read("/sys/block/zram0/mm_stat"),
     read("/proc/vmstat"),
@@ -159,6 +167,8 @@ export async function collectHostMemorySnapshot(
   if (meminfo) addMeminfoFields(fields, meminfo);
   if (memPressure) addPressureFields(fields, "mem", memPressure);
   if (ioPressure) addPressureFields(fields, "io", ioPressure);
+  if (cpuPressure) addPressureFields(fields, "cpu", cpuPressure);
+  if (loadavg) addLoadAverageFields(fields, loadavg);
   if (swaps) addSwapDeviceFields(fields, swaps);
   if (zram) addZramFields(fields, zram);
   if (vmstat) addVmstatRateFields(fields, vmstat, nowMs);

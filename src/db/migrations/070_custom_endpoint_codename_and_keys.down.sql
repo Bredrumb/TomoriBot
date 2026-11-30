@@ -1,8 +1,5 @@
--- Restore legacy provider keys, synthetic codenames, and URL-sensitive coexistence indexes.
-
 BEGIN;
 
--- Restore URL-sensitive uniqueness used by the legacy schema.
 DROP INDEX IF EXISTS idx_custom_endpoint_connections_server_unique;
 DROP INDEX IF EXISTS idx_custom_endpoint_connections_user_unique;
 
@@ -14,7 +11,6 @@ CREATE UNIQUE INDEX idx_custom_endpoint_connections_user_unique
   ON custom_endpoint_connections(user_id, label, capability, api_style, endpoint_url)
   WHERE server_id IS NULL;
 
--- Restore saved provider configurations to their legacy provider keys.
 CREATE TEMP TABLE tmp_down_connection_keys ON COMMIT DROP AS
 SELECT
   cec.connection_id,
@@ -195,7 +191,7 @@ WHERE k.user_id IS NOT NULL
   AND uspc.user_id = k.user_id
   AND uspc.provider = k.current_provider_key;
 
--- Reverse stat_counters telemetry keys while retaining additive collisions.
+-- Colliding stat_counters rows are summed on reverse so telemetry totals survive.
 CREATE TEMP TABLE tmp_down_stat_key_map (
   metric TEXT NOT NULL,
   current_key TEXT NOT NULL,
@@ -309,7 +305,6 @@ FROM (
 ) combined
 GROUP BY server_id, user_id, persona_lineage_id, metric, target_metric_key, bucket;
 
--- Restore synthetic model catalog keys and codenames.
 UPDATE llms l
 SET
   llm_provider = CASE WHEN cec.server_id IS NOT NULL THEN 'custom:s' || cec.server_id || ':' || cec.label ELSE 'custom:u' || cec.user_id || ':' || cec.label END,

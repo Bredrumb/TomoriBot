@@ -1,8 +1,4 @@
--- 002_server_config_tables.down.sql
---
--- Stage A rollback: drops all 13 server_*_configs tables.
--- Safe at Stage A because tomori_configs still holds all data.
--- Run in reverse creation order to respect FK dependencies.
+-- Safe only while tomori_configs holds the source data, and tables must drop in reverse creation order for their FK references.
 
 DROP TABLE IF EXISTS server_memory_configs;
 DROP TABLE IF EXISTS server_byok_configs;
