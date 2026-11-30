@@ -602,6 +602,8 @@ export default {
       stm_prompt_description: `Configurações avançadas mudando o que os toques de STM dizem.`,
       stm_prompt_auto_off_note: `Eu só uso este prompt enquanto o Resumo Automático de STM estiver ativado.`,
       edit_stm_prompt_button: `Editar Prompt STM`,
+      stm_summarizer_instructions_label: `Instruções do resumidor`,
+      stm_summarizer_instructions_description: `Limpe este campo para restaurar minhas instruções padrão.`,
       stm_categories_invalid_detail: `Cada categoria deve usar uma entrada única Rótulo: Descrição.`,
       system_prompt_title: `[Prompt do Sistema](https://docs.tomoribot.app/pt-BR/features/chatting-personality/behavior-tweaking/#system-prompt)`,
       system_prompt_description: `Instruções que todas as personas seguem.`,

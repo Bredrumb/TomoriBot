@@ -19,6 +19,7 @@ Trang này bao gồm các điều khiển của người dùng trong Discord. Tr
 - Cài đặt cấu hình máy chủ
 - Khóa API của nhà cung cấp được mã hóa
 - Siêu dữ liệu biểu cảm, quy tắc truy cập persona và phương tiện biểu cảm đã tải lên
+- Prompt của ảnh và video được tạo, cùng nội dung lời nói của các tin nhắn thoại không được đăng bản chép lời trong chat (30 ngày)
 
 ### Không được lưu trữ
 
