@@ -1,9 +1,4 @@
--- Migration 084: Per-connection endpoint behavior settings.
---
--- A connection is one backend server, and some settings describe the server rather than any model
--- it hosts (the first is unloading a local text model while ComfyUI needs the GPU). The object CHECK
--- keeps a stringified value from landing as a JSONB scalar string, which the runtime would read as
--- "no behavior" without any error.
+-- The object CHECK rejects stringified values, which the runtime would silently read as no behavior.
 
 ALTER TABLE custom_endpoint_connections
   ADD COLUMN IF NOT EXISTS behavior JSONB NOT NULL DEFAULT '{}'::jsonb;

@@ -1,11 +1,5 @@
--- Down-migration 063: return forked official personas to an empty naming config.
---
--- Restores the pre-063 state written by migration 062. A row is only cleared when
--- it still matches its preset exactly, so naming habits edited since the up-migration
--- survive the rollback. That equality test cannot distinguish a fork this migration
--- filled in from one whose owner deliberately chose the same values as the preset;
--- both are cleared. Those are indistinguishable by storage alone, and clearing is
--- what restores the documented pre-063 shape.
+-- Rows are cleared only while they still match their preset, so later edits survive the rollback (a fork whose owner
+-- chose identical values is cleared too, which is intentionally lossy).
 
 UPDATE persona_naming_configs pnc
 SET

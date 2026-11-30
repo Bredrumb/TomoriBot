@@ -1,20 +1,4 @@
--- Migration 011: Drop deprecated columns from saved_provider_configs and
--- user_saved_provider_configs that accumulated during Phase 3 and Pass B.
---
--- saved_provider_configs columns dropped:
---   custom_endpoint_url, custom_model_name, custom_num_ctx  (Phase 3 — now in custom_endpoints)
---   fallback_llm_ids                                         (Phase 3 — superseded by fallback_model_refs)
---   channel_llm_overrides, persona_llm_overrides JSONB      (Pass B switch-snapshot baggage)
---
--- user_saved_provider_configs columns dropped:
---   custom_endpoint_url, custom_model_name, custom_num_ctx  (Phase 3 — now in custom_endpoints)
---   fallback_llm_ids                                         (Phase 3 — superseded by fallback_model_refs)
---
--- Pre-drop: backfill fallback_model_refs from fallback_llm_ids for any rows
--- where fallback_model_refs is still empty but fallback_llm_ids has entries.
--- This mirrors the seed.sql backfill block which ran on every startup during
--- the rollout period; running it here ensures correctness before the drop.
-
+-- Copies fallback_llm_ids into fallback_model_refs before the drop, so fallbacks that exist only in the legacy column survive.
 DO $$
 BEGIN
   IF EXISTS (
@@ -99,7 +83,6 @@ BEGIN
   END IF;
 END $$;
 
--- Drop deprecated columns from saved_provider_configs
 ALTER TABLE saved_provider_configs DROP COLUMN IF EXISTS custom_endpoint_url;
 ALTER TABLE saved_provider_configs DROP COLUMN IF EXISTS custom_model_name;
 ALTER TABLE saved_provider_configs DROP COLUMN IF EXISTS custom_num_ctx;
@@ -107,7 +90,6 @@ ALTER TABLE saved_provider_configs DROP COLUMN IF EXISTS fallback_llm_ids;
 ALTER TABLE saved_provider_configs DROP COLUMN IF EXISTS channel_llm_overrides;
 ALTER TABLE saved_provider_configs DROP COLUMN IF EXISTS persona_llm_overrides;
 
--- Drop deprecated columns from user_saved_provider_configs
 ALTER TABLE user_saved_provider_configs DROP COLUMN IF EXISTS custom_endpoint_url;
 ALTER TABLE user_saved_provider_configs DROP COLUMN IF EXISTS custom_model_name;
 ALTER TABLE user_saved_provider_configs DROP COLUMN IF EXISTS custom_num_ctx;

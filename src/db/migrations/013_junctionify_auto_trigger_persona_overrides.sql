@@ -1,13 +1,4 @@
--- Migration 013: Replace autoch_persona_overrides JSONB with a canonical junction table.
---
--- autoch_persona_overrides was a JSONB array of {channel_disc_id, tomori_id} entries on
--- server_auto_trigger_configs. The tomori_id field is a genuine FK — junction-ifying it
--- gains ON DELETE CASCADE when a persona is deleted (previously left dangling JSONB).
---
--- Backfill skips entries where the referenced persona no longer exists so that stale JSONB
--- from deleted personas does not block the migration.
-
--- 1. Create the junction table with FK cascades on both sides.
+-- Skips entries whose persona no longer exists, so stale JSONB from deleted personas cannot block the migration.
 CREATE TABLE IF NOT EXISTS server_auto_trigger_persona_overrides (
   server_id       INT NOT NULL,
   channel_disc_id TEXT NOT NULL,
@@ -18,8 +9,7 @@ CREATE TABLE IF NOT EXISTS server_auto_trigger_persona_overrides (
   FOREIGN KEY (persona_id) REFERENCES personas(persona_id)    ON DELETE CASCADE
 );
 
--- 2. Backfill from JSONB, skipping dangling persona references. Fresh schemas
--- created from the latest schema.sql no longer have the JSONB column.
+-- Fresh schemas lack autoch_persona_overrides, so the backfill is guarded for replay.
 DO $$
 BEGIN
   IF EXISTS (
@@ -51,7 +41,6 @@ BEGIN
       )
     ON CONFLICT (server_id, channel_disc_id) DO NOTHING;
 
-    -- 3. Drop the JSONB column now that data is canonical in the junction table.
     ALTER TABLE server_auto_trigger_configs DROP COLUMN IF EXISTS autoch_persona_overrides;
   END IF;
 END $$;

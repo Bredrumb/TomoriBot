@@ -353,6 +353,7 @@ function modelReceipt(
   }
   const keys: Record<Exclude<SaveProviderModelResult["status"], "success" | "provider-denied">, string> = {
     "invalid-model": "commands.providers.model_invalid",
+    "credential-in-model": "commands.providers.model_credential",
     "unsupported-capability": "commands.providers.model_unsupported",
     "not-found": "commands.providers.model_not_found",
     "already-available": "commands.providers.model_already_available",

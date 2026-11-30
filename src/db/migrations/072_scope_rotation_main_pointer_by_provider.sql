@@ -1,4 +1,3 @@
--- Make each provider rotation pool own its main-key pointer.
 
 BEGIN;
 

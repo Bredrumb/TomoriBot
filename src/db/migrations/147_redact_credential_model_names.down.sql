@@ -1,0 +1,1 @@
+-- No-op: restoring the removed credentials would re-expose secrets that were stored by mistake.

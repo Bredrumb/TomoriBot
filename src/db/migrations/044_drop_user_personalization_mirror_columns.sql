@@ -1,8 +1,3 @@
--- 044_drop_user_personalization_mirror_columns.sql
---
--- Contract phase for user_personalization_configs. The split table is now the
--- runtime source for these user-scoped personalization fields.
-
 ALTER TABLE users DROP COLUMN IF EXISTS shortterm_cache_crossserver_opt_in;
 ALTER TABLE users DROP COLUMN IF EXISTS physical_appearance_tags;
 ALTER TABLE users DROP COLUMN IF EXISTS nai_char_ref_url;

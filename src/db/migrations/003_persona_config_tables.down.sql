@@ -1,7 +1,4 @@
--- 003_persona_config_tables.down.sql
---
--- Stage A rollback: drops all 4 persona_*_configs tables.
--- Safe at Stage A because tomoris still holds all source data.
+-- Safe only while personas still holds the source data.
 
 DROP TABLE IF EXISTS persona_textgen_configs;
 DROP TABLE IF EXISTS persona_imagegen_configs;

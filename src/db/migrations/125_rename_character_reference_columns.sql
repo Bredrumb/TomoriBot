@@ -1,6 +1,3 @@
--- Migration 125: Rename nai_char_ref_url to char_ref_url
--- The stored character reference is a general image-generation reference, not a NovelAI-only one.
-
 DO $$
 DECLARE
   target_table TEXT;

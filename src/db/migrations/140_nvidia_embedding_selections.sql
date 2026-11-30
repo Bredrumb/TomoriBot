@@ -1,4 +1,4 @@
--- Stored vectors keep their original family until an explicit re-embedding pass rebuilds them.
+-- Stored vectors keep their original family until a re-embedding pass rebuilds them.
 DO $$
 DECLARE
   retired_model_id INTEGER;

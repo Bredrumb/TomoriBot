@@ -1,4 +1,3 @@
--- Drop the per-model image capability declarations, returning every model to its provider defaults.
 
 BEGIN;
 

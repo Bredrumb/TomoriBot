@@ -1,6 +1,3 @@
--- Migration 131 down: Drop the pending webhook users cleanup queue.
---
--- Rows the login step already merged and deleted are not recoverable here; their stat counters remain on
--- the bot account's row.
+-- Rows already merged at login are not recoverable, and their stat counters stay on the bot account's row.
 
 DROP TABLE IF EXISTS webhook_user_cleanup;

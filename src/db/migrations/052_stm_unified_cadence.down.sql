@@ -1,5 +1,4 @@
--- Down-migration 052: restore create_nudge_override, drop nudge_injection_depth,
--- revert refresh_cadence default to 1. (Existing per-row cadence values are left as-is.)
+-- Per-row refresh_cadence values are not reverted, so restoring the old default only affects new rows.
 
 ALTER TABLE server_stm_configs
   ADD COLUMN IF NOT EXISTS create_nudge_override TEXT;

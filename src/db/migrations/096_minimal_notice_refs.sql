@@ -1,9 +1,4 @@
--- Migration 096: references from Minimal tool notices to the memory or task they confirmed.
---
--- A Minimal notice posts only its title, so the model rebuilding context from Discord history could
--- not see what it had saved and saved it again. Each row lets context rebuilding join the notice
--- message to the live memory or task row and restore its body. Only the reference is stored, so a
--- deleted memory or a `/personal nuke` stops it resolving without any extra cleanup.
+-- Only the reference is stored, so deleting a memory or running /personal nuke stops it resolving without extra cleanup.
 
 CREATE TABLE IF NOT EXISTS minimal_notice_refs (
   message_disc_id TEXT PRIMARY KEY,

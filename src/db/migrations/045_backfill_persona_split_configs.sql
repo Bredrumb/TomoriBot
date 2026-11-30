@@ -1,8 +1,4 @@
--- Migration 045: Backfill persona-scoped split config tables from the live
--- personas mirror columns before cutting runtime reads over to the split tables.
---
--- The mirror value wins on conflict because these columns remained the runtime
--- source of truth until this migration.
+-- Mirror values win on conflict because the personas columns were the runtime source of truth until this migration.
 
 INSERT INTO persona_context_note_configs (persona_id, context_note, context_note_depth)
 SELECT

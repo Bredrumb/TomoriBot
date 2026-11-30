@@ -1,7 +1,4 @@
--- Migration 105: Carry response_tool_review_enabled into response_review_items and drop the flag.
---
--- The `tools` review item replaced this flag without carrying it over, so an enabled flag
--- becomes the item before the column is dropped.
+-- The `tools` review item replaced this flag without carrying it over, so enabled rows are copied before the column drops.
 
 DO $$
 BEGIN

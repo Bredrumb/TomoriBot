@@ -1,9 +1,13 @@
 import type { SQL } from "bun";
-import { existsSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { config } from "dotenv";
+import type { NovelAITokenizerFamily } from "@/utils/provider/localTokenizerRegistry";
+import { getTokenizerAssetDir } from "@/utils/provider/tokenizerAssetDir";
+import tokenizerManifest from "../../tokenizers/manifest.json";
 import { createScriptSqlClient } from "./lib/scriptSqlClient";
 import { usesModuleMocks } from "./lib/testIsolation";
 
@@ -26,6 +30,21 @@ const DATABASE_ENV_KEYS = [
   "POSTGRES_DB",
   "TEST_DB_READY",
 ] as const;
+
+const REQUIRED_TOKENIZER_FAMILIES = [
+  "novelai_nerdstash_v2",
+  "novelai_llama3",
+  "novelai_glm",
+] as const satisfies readonly NovelAITokenizerFamily[];
+
+function findUnusableTokenizerFamilies(assetDir = getTokenizerAssetDir()): string[] {
+  return REQUIRED_TOKENIZER_FAMILIES.filter((family) => {
+    const filePath = join(assetDir, family, "tokenizer.json");
+    if (!existsSync(filePath)) return true;
+    const actual = createHash("sha256").update(readFileSync(filePath)).digest("hex");
+    return actual !== tokenizerManifest.families[family].sha256["tokenizer.json"];
+  });
+}
 
 const runId = `test_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
 const tempDbName = `tomoribot_${runId}`;
@@ -306,6 +325,15 @@ async function main(): Promise<void> {
   const missingFiles = requestedFiles.filter((file) => !existsSync(file));
   if (missingFiles.length > 0) {
     console.error(`[test-runner] Focused test paths not found: ${missingFiles.join(", ")}`);
+    process.exit(1);
+  }
+  // NovelAI suites assert real token IDs, so a missing tokenizer would surface as many unrelated assertion failures.
+  const unusableFamilies = findUnusableTokenizerFamilies();
+  if (unusableFamilies.length > 0) {
+    console.error(
+      `[test-runner] Missing or outdated tokenizer files in ${getTokenizerAssetDir()}: ${unusableFamilies.join(", ")}\n` +
+        unusableFamilies.map((family) => `  bun run setup:tokenizers --family ${family}`).join("\n"),
+    );
     process.exit(1);
   }
 

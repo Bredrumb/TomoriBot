@@ -1,7 +1,4 @@
--- Migration 134 down: Restore the single humanizer degree.
---
--- A toggle set that matches no degree becomes the highest degree whose behaviors are all on, so a
--- custom combination loses every toggle above that degree.
+-- A toggle set matching no degree maps to the highest degree whose behaviors are all on, so custom combinations lose the toggles above it.
 
 DO $$
 BEGIN

@@ -1,4 +1,1 @@
--- 107_backfill_hosted_speech_defaults.down.sql
---
--- Data repair migration. No rollback is possible: backfilled speech defaults are indistinguishable
--- from selections made afterwards through the panels.
+-- No rollback: backfilled defaults cannot be told apart from selections made later through the panels.

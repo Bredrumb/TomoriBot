@@ -1,10 +1,4 @@
--- 007_backfill_missing_split_config_rows.sql
---
--- Backfills any missing rows in the 13 server split config tables (+ server_model_configs)
--- for servers that still exist in tomori_configs.
--- This protects servers created after migration 002 but before ServerRepository.setup() starts inserting split rows.
-
--- ── server_chat_configs ──────────────────────────────────────────────────────
+-- Covers servers created after 002 but before ServerRepository.setup() began inserting split rows.
 INSERT INTO server_chat_configs (
   server_id, humanizer_degree, message_fetch_limit, send_message_limit,
   match_limit, cascade_limit, timezone_offset, self_debug_enabled,
@@ -39,14 +33,12 @@ FROM tomori_configs tc
 WHERE tc.server_id IS NOT NULL
 ON CONFLICT (server_id) DO NOTHING;
 
--- ── server_notice_embeds_configs ─────────────────────────────────────────────
 INSERT INTO server_notice_embeds_configs (server_id, tool_notice_hidden_keys)
 SELECT tc.server_id, COALESCE(tc.tool_notice_hidden_keys, '{}')
 FROM tomori_configs tc
 WHERE tc.server_id IS NOT NULL
 ON CONFLICT (server_id) DO NOTHING;
 
--- ── server_member_permissions_configs ────────────────────────────────────────
 INSERT INTO server_member_permissions_configs (
   server_id, server_memteaching_enabled, attribute_memteaching_enabled,
   sampledialogue_memteaching_enabled, self_teaching_enabled, personal_memories_enabled,
@@ -65,7 +57,6 @@ FROM tomori_configs tc
 WHERE tc.server_id IS NOT NULL
 ON CONFLICT (server_id) DO NOTHING;
 
--- ── server_channel_scope_configs ─────────────────────────────────────────────
 INSERT INTO server_channel_scope_configs (
   server_id, rp_channel_ids, private_channel_ids, crosschannel_blocklist_ids,
   stm_privacy_bypass, thought_log_channel_disc_id
@@ -81,14 +72,12 @@ FROM tomori_configs tc
 WHERE tc.server_id IS NOT NULL
 ON CONFLICT (server_id) DO NOTHING;
 
--- ── server_welcome_configs ───────────────────────────────────────────────────
 INSERT INTO server_welcome_configs (server_id, welcome_channel_disc_id, welcome_prompt, welcome_persona_id)
 SELECT tc.server_id, tc.welcome_channel_disc_id, tc.welcome_prompt, tc.welcome_persona_id
 FROM tomori_configs tc
 WHERE tc.server_id IS NOT NULL
 ON CONFLICT (server_id) DO NOTHING;
 
--- ── server_trigger_behavior_configs ─────────────────────────────────────────
 INSERT INTO server_trigger_behavior_configs (
   server_id, always_reply_enabled, deliberate_trigger_mode, cooldown_type, cooldown_length
 )
@@ -102,7 +91,6 @@ FROM tomori_configs tc
 WHERE tc.server_id IS NOT NULL
 ON CONFLICT (server_id) DO NOTHING;
 
--- ── server_auto_trigger_configs ──────────────────────────────────────────────
 DO $$
 BEGIN
   IF EXISTS (
@@ -172,7 +160,6 @@ BEGIN
   END IF;
 END $$;
 
--- ── server_capabilities_configs ──────────────────────────────────────────────
 INSERT INTO server_capabilities_configs (
   server_id, emoji_usage_enabled, sticker_usage_enabled, web_search_enabled,
   manage_message_enabled, thread_creation_enabled, imagegen_enabled, videogen_enabled,
@@ -193,11 +180,7 @@ FROM tomori_configs tc
 WHERE tc.server_id IS NOT NULL
 ON CONFLICT (server_id) DO NOTHING;
 
--- ── server_novelai_imagegen_configs ──────────────────────────────────────────
--- Mirrors migration 002's NAI backfill. Writes the pre-021 nai_* columns or the
--- post-021 image_default_* columns depending on the table's current shape, so this
--- catch-up backfill is safe whether it runs on the incremental path or a
--- schema.sql-first legacy boot. See migration 002 for the full rationale.
+-- schema.sql can create this table first in its post-021 shape, so the backfill detects the renamed columns.
 DO $nai$
 BEGIN
   IF EXISTS (
@@ -249,7 +232,6 @@ BEGIN
   END IF;
 END $nai$;
 
--- ── server_nsfw_configs ──────────────────────────────────────────────────────
 INSERT INTO server_nsfw_configs (
   server_id, uncensor_injection_enabled, uncensor_unicode_space_enabled, uncensor_sanitize_enabled
 )
@@ -262,7 +244,6 @@ FROM tomori_configs tc
 WHERE tc.server_id IS NOT NULL
 ON CONFLICT (server_id) DO NOTHING;
 
--- ── server_speech_configs ────────────────────────────────────────────────────
 INSERT INTO server_speech_configs (
   server_id, voice_transcript_chat_mode, chatterbox_turbo_enabled,
   chatterbox_cfg_weight, chatterbox_exaggeration
@@ -277,21 +258,18 @@ FROM tomori_configs tc
 WHERE tc.server_id IS NOT NULL
 ON CONFLICT (server_id) DO NOTHING;
 
--- ── server_byok_configs ──────────────────────────────────────────────────────
 INSERT INTO server_byok_configs (server_id, user_byok_mode)
 SELECT tc.server_id, COALESCE(tc.user_byok_mode, false)
 FROM tomori_configs tc
 WHERE tc.server_id IS NOT NULL
 ON CONFLICT (server_id) DO NOTHING;
 
--- ── server_memory_configs ────────────────────────────────────────────────────
 INSERT INTO server_memory_configs (server_id, memory_tagging_enabled)
 SELECT tc.server_id, COALESCE(tc.memory_tagging_enabled, false)
 FROM tomori_configs tc
 WHERE tc.server_id IS NOT NULL
 ON CONFLICT (server_id) DO NOTHING;
 
--- ── server_model_configs ─────────────────────────────────────────────────────
 INSERT INTO server_model_configs (
   server_id,
   llm_id,

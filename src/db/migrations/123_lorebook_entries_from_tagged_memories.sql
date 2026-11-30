@@ -3,7 +3,7 @@ DECLARE
   memory RECORD;
   cleaned_keys TEXT[];
   new_entry_id INT;
-  -- Match JavaScript trim whitespace so migration and backup-import eligibility agree.
+  -- Matches JavaScript trim whitespace so migration and backup import agree on eligibility.
   trim_characters CONSTANT TEXT := U&'\0009\000A\000B\000C\000D\0020\00A0\1680\2000\2001\2002\2003\2004\2005\2006\2007\2008\2009\200A\2028\2029\202F\205F\3000\FEFF';
 BEGIN
   LOCK TABLE server_memories, persona_lorebook_entries, legacy_channel_scope_tags IN SHARE ROW EXCLUSIVE MODE;

@@ -1,8 +1,7 @@
 ALTER TABLE message_proxy_identities ADD COLUMN IF NOT EXISTS avatar_url TEXT;
 
--- Existing generated nicknames matched the service snapshot. Clear only those values so
--- subsequent changes follow the service; distinct local nicknames remain user choices.
--- A manually chosen nickname equal to that snapshot is indistinguishable and also clears.
+-- Only nicknames equal to the service snapshot are cleared so later service changes apply, and a manual nickname that
+-- matches it clears too because the two are indistinguishable.
 UPDATE user_personalization_configs upc
 SET user_nickname = NULL
 FROM users u

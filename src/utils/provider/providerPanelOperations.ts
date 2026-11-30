@@ -26,7 +26,7 @@ import {
   PERSONAL_PROVIDERS_ROUTE_NAMESPACE,
   type ProvidersRouteNamespace,
 } from "@/utils/discord/providersPanelCatalog";
-import { log } from "@/utils/misc/logger";
+import { containsCredential, log } from "@/utils/misc/logger";
 import type {
   EndpointProviderPanelEntry,
   ProviderPanelCapability,
@@ -225,7 +225,15 @@ export interface AddCustomEndpointConnectionDependencies {
 export type SaveProviderModelResult =
   | { status: "success"; entryId: string; codeName: string; removed?: boolean }
   | { status: "provider-denied"; denied: ProviderRequestDeniedError }
-  | { status: "invalid-model" | "unsupported-capability" | "not-found" | "already-available" | "write-failed" };
+  | {
+      status:
+        | "invalid-model"
+        | "credential-in-model"
+        | "unsupported-capability"
+        | "not-found"
+        | "already-available"
+        | "write-failed";
+    };
 
 export type SaveProviderModelInput = ProviderPanelOwner & {
   serverDiscId: string;
@@ -1852,6 +1860,7 @@ export async function saveProviderModel(input: SaveProviderModelInput): Promise<
   }
   const codeName = input.codeName.trim();
   if (!codeName || codeName.length > 200) return { status: "invalid-model" };
+  if (containsCredential(codeName)) return { status: "credential-in-model" };
   if (
     (input.capability === "text" || input.capability === "decision") &&
     input.numCtx !== null &&

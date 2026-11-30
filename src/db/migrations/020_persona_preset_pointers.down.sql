@@ -1,5 +1,3 @@
--- Rollback for 020_persona_preset_pointers.sql.
-
 DROP INDEX IF EXISTS idx_personas_pointer_preset;
 
 ALTER TABLE IF EXISTS personas

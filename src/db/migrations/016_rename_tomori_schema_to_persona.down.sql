@@ -1,14 +1,7 @@
--- Rollback for migration 016: restore internal tomori_* DB schema names.
---
--- This reverses the Phase 6 Step #16.8 DB rename. It intentionally restores
--- the old internal identifiers so application rollback can pair with schema
--- rollback coherently.
-
 DO $$
 DECLARE
   item RECORD;
 BEGIN
-  -- Table renames.
   FOR item IN
     SELECT * FROM (VALUES
       ('personas', 'tomoris'),
@@ -22,7 +15,6 @@ BEGIN
     END IF;
   END LOOP;
 
-  -- Column renames.
   FOR item IN
     SELECT * FROM (VALUES
       ('tomoris', 'persona_id', 'tomori_id'),
@@ -64,7 +56,6 @@ BEGIN
     END IF;
   END LOOP;
 
-  -- Constraint names.
   FOR item IN
     SELECT * FROM (VALUES
       ('tomoris', 'personas_pkey', 'tomoris_pkey'),
@@ -104,7 +95,6 @@ BEGIN
     END IF;
   END LOOP;
 
-  -- Index names.
   FOR item IN
     SELECT * FROM (VALUES
       ('idx_personas_server_is_alter', 'idx_tomoris_server_is_alter'),
@@ -122,7 +112,6 @@ BEGIN
     END IF;
   END LOOP;
 
-  -- Sequence names.
   FOR item IN
     SELECT * FROM (VALUES
       ('personas_persona_id_seq', 'tomoris_tomori_id_seq'),
@@ -136,7 +125,6 @@ BEGIN
     END IF;
   END LOOP;
 
-  -- Trigger name.
   IF to_regclass('public.tomoris') IS NOT NULL
     AND EXISTS (
       SELECT 1

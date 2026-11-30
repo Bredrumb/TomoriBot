@@ -3,6 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+  type CommentPolicyFinding,
   collectMarkdownDashFindings,
   DEFAULT_AUDIT_LIMITS,
   inspectAuditCorpusSources,
@@ -1122,6 +1123,60 @@ describe("hash-comment files", () => {
     expect(inspectCommentPolicySource(source, "scripts/test.sh").map(({ line, rule }) => ({ line, rule }))).toEqual([
       { line: 3, rule: "numbered-narration" },
       { line: 7, rule: "prose-dash" },
+    ]);
+  });
+});
+
+describe("sql-comment files", () => {
+  const lineRules = (findings: CommentPolicyFinding[]) =>
+    findings
+      .map(({ line, rule }) => ({ line, rule }))
+      .sort((left, right) => left.line - right.line || left.rule.localeCompare(right.rule));
+
+  it("scans line and plpgsql comments while skipping string literals", () => {
+    const source = [
+      "-- Migration 042: Example title",
+      "INSERT INTO t (a) VALUES ('-- 1. Not a comment'), (E'it\\'s -- still data');",
+      "-- 2. updated_at trigger for t",
+      "-- Step 1: Add the column",
+      "-- Backfill rows from the old table",
+      "-- legacy_col was dropped by migration 011",
+      "-- Add RP channel IDs (February 2026)",
+      "DO $$",
+      "BEGIN",
+      "  -- 2.5 seconds covers the measured lock window — so wait",
+      "END $$;",
+      "SELECT 1; -- trailing note — with dash",
+      "",
+    ].join("\n");
+
+    expect(
+      lineRules(inspectCommentPolicySource(source, "src/db/migrations/042_example.sql", { auditNarration: true })),
+    ).toEqual([
+      { line: 1, rule: "redundant-heading" },
+      { line: 3, rule: "numbered-narration" },
+      { line: 4, rule: "numbered-narration" },
+      { line: 5, rule: "obvious-narration" },
+      { line: 6, rule: "tombstone-comment" },
+      { line: 7, rule: "meta-date" },
+      { line: 10, rule: "prose-dash" },
+      { line: 12, rule: "prose-dash" },
+    ]);
+  });
+
+  it("separates retired-code markers and measurements from live descriptions", () => {
+    const source = [
+      "// DEPRECATED: kept for rows written by the old panel.",
+      "// Deprecated models stay hidden unless the scope opts in.",
+      "// 2. call the hook",
+      "// 2.5 seconds covers the measured reconnect window.",
+      "export const value = 1;",
+      "",
+    ].join("\n");
+
+    expect(lineRules(inspectCommentPolicySource(source, "src/example.ts", { auditNarration: true }))).toEqual([
+      { line: 1, rule: "tombstone-comment" },
+      { line: 3, rule: "numbered-narration" },
     ]);
   });
 });
