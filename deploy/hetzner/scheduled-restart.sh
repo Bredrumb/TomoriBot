@@ -61,9 +61,9 @@ footprint_mb() {
   echo $(( (anon + swap) / 1048576 ))
 }
 
-# The largest day of growth measured was about 660 MB from a cold start, so a container
-# skipped below this still sits well under its memory limit at the next run.
-RECYCLE_FOOTPRINT_MB=1200
+# A skipped container plus the largest measured day of growth (about 660 MB) stays under the
+# bot's 75% memory warning line (2304 MB of its 3072 MB limit) until the next run.
+RECYCLE_FOOTPRINT_MB=1600
 
 # A deploy recreates the container, which already resets the swap depth this exists to
 # bound. Restarting a young container spends an outage and buys nothing. The co-tenants
