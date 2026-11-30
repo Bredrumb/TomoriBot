@@ -77,8 +77,7 @@ Azure and Hetzner release gates scan the result with Trivy. To upgrade:
    ```
 2. Replace `searxng/searxng@sha256:<OLD>` with `searxng/searxng@sha256:<NEW>`
    in `servers/searxng/Dockerfile`. On `release`, the same digest also appears as
-   the unbuilt fallback in `deploy/azure/docker-compose.yml` (`SEARXNG_IMAGE`) and
-   the `searxng_image` default in `terraform/aws/variables.tf`.
+   the unbuilt fallback in `deploy/azure/docker-compose.yml` (`SEARXNG_IMAGE`).
 3. Smoke test locally with `docker compose --profile searxng up`, and check the
    SearXNG log for engines that fail to load after the upgrade.
 4. Open a PR. CI build + deploy will roll the new digest forward.
