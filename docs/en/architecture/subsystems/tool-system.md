@@ -98,7 +98,10 @@ their existing timing and reference details. Both modes store the provider and m
 `minimal_notice_refs`, including plain attachment fallback deliveries, so history assembly can
 restore the source as persona text after a model switch or restart. These snapshots share the
 notice table's 30-day retention. History preserves visible caption text and restores the stored
-source only when the content and footer lack a source line in any authored locale.
+source only when the content and footer lack a source line in any authored locale. The record also
+holds the full prompt the media was generated from. History adds it as a system hint whether or not
+the source line is visible, and leaves it out of completion text. The `/generate image`,
+`/generate video`, and `/novelai generate image` commands record their replies the same way.
 Custom endpoints report their configured model name when present;
 NovelAI inpainting reports the inpainting variant.
 

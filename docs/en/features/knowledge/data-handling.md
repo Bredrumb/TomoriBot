@@ -22,6 +22,7 @@ and restores are host-side operations; see [Maintenance & Backups](/self-hosting
 - Server configuration settings
 - Encrypted provider API keys
 - Expression metadata, persona access rules, and uploaded expression media
+- Prompts of generated images and videos, and the spoken text of voice messages whose transcript is not posted in chat (30 days)
 
 ### Not stored
 

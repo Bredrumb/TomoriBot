@@ -28,6 +28,7 @@ import {
 import { log, ColorCode } from "../../utils/misc/logger";
 import { localizer } from "../../utils/text/localizer";
 import { personaRepository, llmModelRepo, statRepository } from "@/utils/db/repositories";
+import { recordMinimalNoticeRef } from "@/utils/discord/minimalNoticeBodies";
 import { replyInfoEmbed, promptWithRawModal } from "../../utils/discord/interactionHelper";
 import { safeReply } from "@/utils/discord/safeReply";
 import type { UserRow } from "../../types/db/schema";
@@ -679,7 +680,7 @@ export async function execute(
       name: videoFilename,
     }).setSpoiler(interaction.options.getBoolean("nsfw") ?? false);
 
-    await modalSubmitInteraction.editReply({
+    const sentMessage = await modalSubmitInteraction.editReply({
       embeds: [
         new EmbedBuilder()
           .setTitle(localizedStatusTitle(locale, "commands.generate.video.success_title", ColorCode.SUCCESS))
@@ -693,6 +694,11 @@ export async function execute(
           .setColor(ColorCode.SUCCESS),
       ],
       files: [attachment],
+    });
+    await recordMinimalNoticeRef(sentMessage.id, {
+      kind: "generation",
+      source: { provider: executionProvider, model: videoCreds.customEndpoint?.model_name?.trim() || modelCodename },
+      prompt,
     });
 
     // Record canonical generation telemetry; quota tables enforce limits only.

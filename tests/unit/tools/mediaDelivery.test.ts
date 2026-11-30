@@ -254,6 +254,7 @@ const generatedSenders = [
         "SPOILER_generated.png",
         1200,
         { provider: "openrouter", model: "fixture/image-model" },
+        "a lighthouse at dusk",
         ["Mirri"],
         new AttachmentBuilder(Buffer.from("prompt"), { name: GENERATED_IMAGE_PROMPT_FILENAME }),
       ),
@@ -267,6 +268,7 @@ const generatedSenders = [
         "SPOILER_generated.png",
         1200,
         { provider: "novelai", model: "nai-diffusion-4-5-full" },
+        "1girl, lighthouse, dusk",
         new AttachmentBuilder(Buffer.from("prompt"), { name: GENERATED_IMAGE_PROMPT_FILENAME }),
       ),
   },
@@ -280,6 +282,7 @@ const generatedSenders = [
         1200,
         true,
         { provider: "openrouter", model: "fixture/video-model" },
+        "waves at dusk",
       ),
   },
 ];

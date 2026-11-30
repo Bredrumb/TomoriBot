@@ -23,6 +23,7 @@ export function processEmbedsFromMessage(args: {
   // causes duplicate tool runs.
   components?: readonly unknown[];
   minimalNoticeBody?: string;
+  generationPrompt?: string;
   content: string;
   completionContent?: string;
   imageAttachments: SimplifiedMessageForContext["imageAttachments"];
@@ -84,7 +85,10 @@ export function processEmbedsFromMessage(args: {
       text.split("\n").some((line) => matchesProtocolTemplateKey("tools.media.generation_source_line", line.trim())),
     );
     const caption = [footer, ...(hasVisibleSource ? [] : [args.minimalNoticeBody])].filter(Boolean).join("\n");
-    content = [content, caption].filter(Boolean).join("\n");
+    const promptHint = args.generationPrompt
+      ? `[System: This was generated from the following prompt.]\n${args.generationPrompt}`
+      : "";
+    content = [content, caption, promptHint].filter(Boolean).join("\n");
     completionSegments.push(caption);
   }
   if (notice?.title) {

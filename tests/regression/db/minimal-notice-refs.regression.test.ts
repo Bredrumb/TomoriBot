@@ -78,17 +78,33 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Minimal notice refs — regression", () =>
   it("preserves the delivered generation source when model selections change", async () => {
     const messageId = "_rt_minimal_generation";
     const source = { provider: "openrouter", model: "fixture/first-model" };
-    expect(await minimalNoticeRefRepository.record(messageId, { kind: "generation", source })).toBe(true);
+    const prompt = "a lighthouse at dusk, {user} waving from the shore";
+    expect(await minimalNoticeRefRepository.record(messageId, { kind: "generation", source, prompt })).toBe(true);
     expect(
       await minimalNoticeRefRepository.record(messageId, {
         kind: "generation",
         source: { provider: "novelai", model: "fixture/next-model" },
+        prompt: "a different prompt",
       }),
     ).toBe(true);
     const row = (await minimalNoticeRefRepository.resolveByMessageIds([messageId])).get(messageId);
     expect(row?.generation_source).toEqual(source);
+    expect(row?.generation_prompt).toBe(prompt);
     expect(row?.ref_id).toBeNull();
     if (!row) throw new Error("Missing generated media source");
     expect(formatMinimalNoticeBody(row)).toContain(source.model);
+  });
+
+  it("stores a voice message's spoken text without a provider or model", async () => {
+    const messageId = "_rt_minimal_voice";
+    const spokenText = "See you at the lighthouse tonight.";
+    expect(await minimalNoticeRefRepository.record(messageId, { kind: "voice", spokenText })).toBe(true);
+
+    const row = (await minimalNoticeRefRepository.resolveByMessageIds([messageId])).get(messageId);
+    expect(row?.ref_kind).toBe("voice");
+    expect(row?.generation_prompt).toBe(spokenText);
+    expect(row?.generation_source).toBeNull();
+    if (!row) throw new Error("Missing voice record");
+    expect(formatMinimalNoticeBody(row)).toBeNull();
   });
 });

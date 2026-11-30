@@ -36,6 +36,9 @@ function isBodylessMinimalNotice(components: readonly unknown[] | undefined): bo
 }
 
 export function formatMinimalNoticeBody(row: ResolvedMinimalNoticeRefRow): string | null {
+  if (row.ref_kind === "voice") {
+    return null;
+  }
   if (row.ref_kind === "generation") {
     return buildGeneratedMediaSourceLine("en-US", row.generation_source);
   }
@@ -45,9 +48,28 @@ export function formatMinimalNoticeBody(row: ResolvedMinimalNoticeRefRow): strin
   return row.memory_content === null ? null : formatMemoryWithId(row.ref_id, row.memory_content, row.memory_tags ?? []);
 }
 
+export interface MinimalNoticeBody {
+  text?: string;
+  generationPrompt?: string;
+  spokenText?: string;
+}
+
+function toMinimalNoticeBody(row: ResolvedMinimalNoticeRefRow): MinimalNoticeBody | null {
+  if (row.ref_kind === "voice") {
+    return { spokenText: row.generation_prompt };
+  }
+  const text = formatMinimalNoticeBody(row);
+  if (text === null) {
+    return null;
+  }
+  return row.ref_kind === "generation" && row.generation_prompt
+    ? { text, generationPrompt: row.generation_prompt }
+    : { text };
+}
+
 export async function resolveMinimalNoticeBodies(
   messages: Iterable<{ id: string; components?: readonly unknown[]; attachments?: { size: number } }>,
-): Promise<Map<string, string>> {
+): Promise<Map<string, MinimalNoticeBody>> {
   const candidateIds: string[] = [];
   for (const message of messages) {
     if (
@@ -59,15 +81,15 @@ export async function resolveMinimalNoticeBodies(
     }
   }
 
-  const bodies = new Map<string, string>();
+  const bodies = new Map<string, MinimalNoticeBody>();
   if (candidateIds.length === 0) {
     return bodies;
   }
 
   const rows = await minimalNoticeRefRepository.resolveByMessageIds(candidateIds);
   for (const [messageDiscId, row] of rows) {
-    const body = formatMinimalNoticeBody(row);
-    if (body !== null) {
+    const body = toMinimalNoticeBody(row);
+    if (body) {
       bodies.set(messageDiscId, body);
     }
   }
