@@ -165,6 +165,7 @@ export class GenerateVideoTool extends BaseTool {
     elapsedMs: number,
     spoiler: boolean,
     source: GeneratedMediaSource,
+    prompt: string,
   ): Promise<import("discord.js").Message> {
     const config = context.tomoriState.config;
     const visibleSource = isMinimalNotice(config, "video_generation") ? undefined : source;
@@ -184,7 +185,7 @@ export class GenerateVideoTool extends BaseTool {
         ...(visibleSource ? { content: buildGeneratedMediaSourceLine(context.locale, visibleSource) } : {}),
       }),
     );
-    await recordMinimalNoticeRef(message.id, { kind: "generation", source });
+    await recordMinimalNoticeRef(message.id, { kind: "generation", source, prompt });
     return message;
   }
 
@@ -553,6 +554,7 @@ export class GenerateVideoTool extends BaseTool {
         elapsedMs,
         spoiler,
         generationSource,
+        prompt,
       );
 
       log.success("Successfully generated and sent video to Discord");

@@ -114,7 +114,11 @@ it("returns the resolved generation provider and model independently of the chat
       const sourceCopy = localizedProse("en-US", "tools.media.generation_source_line");
       if (verbosity === "verbose") expect(JSON.stringify(payload?.components)).toMatch(sourceCopy);
       else expect(JSON.stringify(payload?.components)).not.toMatch(sourceCopy);
-      expect(record).toHaveBeenLastCalledWith("300000000000000003", { kind: "generation", source: result.data });
+      expect(record).toHaveBeenLastCalledWith("300000000000000003", {
+        kind: "generation",
+        source: result.data,
+        prompt: expect.stringContaining("landscape"),
+      });
     }
   }
 });

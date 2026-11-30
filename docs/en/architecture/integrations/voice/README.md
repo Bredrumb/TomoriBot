@@ -105,6 +105,12 @@ Both callers converge on shared synthesis and delivery modules:
 | `src/utils/speech/voiceMessageSynthesis.ts` | Dispatches synthesis and returns generated audio and its backend. |
 | `src/utils/discord/webhook/voiceMessageDelivery.ts` | Transmits native Discord voice message payloads. |
 
+After delivery, both callers either post the transcript caption (transcript chat mode) or store the
+spoken text as a `voice` record in `minimal_notice_refs`, never both, so history never carries the
+speech twice. Later turns read a stored record as speech whichever mode is active, the same way they
+read a transcribed user voice message, with no provider or model line. The in-memory TTS transcript
+cache is not read for context, because it cannot tell whether a caption was posted.
+
 ### Source resolution and endpoint capabilities
 
 `resolveVoiceSourceCapabilities` inspects a custom endpoint or hosted model to determine supported

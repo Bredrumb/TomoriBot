@@ -63,6 +63,7 @@ import { MEDIA_LIMITS } from "@/utils/security/rateLimiter";
 import { safeDownload } from "@/utils/security/safeDownload";
 import { executeAutoImageCommand } from "@/utils/image/autoImageCommand";
 import { prepareGeneratedImage } from "@/utils/image/generatedImageMetadata";
+import { recordMinimalNoticeRef } from "@/utils/discord/minimalNoticeBodies";
 import { buildImageGenerationInputAttachment } from "@/utils/image/imageGenerationInput";
 import { localizedStatusTitle } from "@/utils/discord/ui/statusTitle";
 import { createStandardEmbed } from "@/utils/discord/embedHelper";
@@ -822,9 +823,14 @@ export async function execute(
       successEmbed.setThumbnail(referenceImageUrl);
     }
 
-    await modalSubmitInteraction.editReply({
+    const sentMessage = await modalSubmitInteraction.editReply({
       embeds: [successEmbed],
       files: preparedImage.promptAttachment ? [attachment, preparedImage.promptAttachment] : [attachment],
+    });
+    await recordMinimalNoticeRef(sentMessage.id, {
+      kind: "generation",
+      source: { provider: executionProvider, model: imageCreds.customEndpoint?.model_name?.trim() || modelCodename },
+      prompt,
     });
 
     log.success(`Successfully generated and sent image (${generationTimeSeconds}s)`);

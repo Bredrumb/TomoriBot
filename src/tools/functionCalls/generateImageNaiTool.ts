@@ -244,6 +244,7 @@ export class GenerateImageNaiTool extends BaseTool {
     attachmentFilename: string,
     elapsedMs: number,
     source: GeneratedMediaSource,
+    prompt: string,
     promptAttachment?: AttachmentBuilder,
   ): Promise<import("discord.js").Message> {
     const config = context.tomoriState.config;
@@ -273,7 +274,7 @@ export class GenerateImageNaiTool extends BaseTool {
         ...(visibleSource ? { content: buildGeneratedMediaSourceLine(context.locale, visibleSource) } : {}),
       }),
     );
-    await recordMinimalNoticeRef(message.id, { kind: "generation", source });
+    await recordMinimalNoticeRef(message.id, { kind: "generation", source, prompt });
     return message;
   }
 
@@ -1158,6 +1159,7 @@ export class GenerateImageNaiTool extends BaseTool {
         attachmentFilename,
         Date.now() - startedAtMs,
         generationSource,
+        normalizedPrompt,
         preparedImage.promptAttachment,
       );
 

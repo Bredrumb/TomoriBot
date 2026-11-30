@@ -717,6 +717,7 @@ export class GenerateImageTool extends BaseTool {
     attachmentFilename: string,
     elapsedMs: number,
     source: GeneratedMediaSource,
+    prompt: string,
     referencedIdentities: string[] = [],
     promptAttachment?: AttachmentBuilder,
   ): Promise<import("discord.js").Message> {
@@ -747,7 +748,7 @@ export class GenerateImageTool extends BaseTool {
         ...(visibleSource ? { content: buildGeneratedMediaSourceLine(context.locale, visibleSource) } : {}),
       }),
     );
-    await recordMinimalNoticeRef(message.id, { kind: "generation", source });
+    await recordMinimalNoticeRef(message.id, { kind: "generation", source, prompt });
     return message;
   }
 
@@ -1432,6 +1433,7 @@ export class GenerateImageTool extends BaseTool {
         attachmentFilename,
         Date.now() - startedAtMs,
         generationSource,
+        effectivePrompt,
         referencedIdentityNames,
         preparedImage.promptAttachment,
       );
