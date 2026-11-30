@@ -1,0 +1,12 @@
+[Unit]
+Description=Check TomoriBot event-loop progress every minute
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=1min
+AccuracySec=10s
+# A missed run must not fire at boot: the boot itself produced a fresh container.
+Persistent=false
+
+[Install]
+WantedBy=timers.target

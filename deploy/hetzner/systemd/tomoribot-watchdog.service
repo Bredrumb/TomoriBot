@@ -1,0 +1,12 @@
+[Unit]
+Description=TomoriBot event-loop progress watchdog
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/tomoribot-progress-watchdog.sh
+# Sized for a starved host, not a healthy one. At 180s, three recycles in one outage were
+# killed after the searxng restart alone used the budget, so the bot itself was never
+# restarted. A long run cannot stack checks: systemd never starts a unit that is still running.
+TimeoutStartSec=600

@@ -5,8 +5,7 @@ sidebar:
   hidden: true
 ---
 
-The Hetzner deployment files prepare a single-host replacement for Azure. Azure remains the
-production host until the staging, restore, backup, and callback checks in the
-[migration runbook](./migration) pass.
+Production runs on a single Hetzner host. The [migration runbook](./migration) records the
+staging, restore, backup, and callback checks that moved production off Azure.
 
 The deployment source is `deploy/hetzner/` on `release`. Keep cloud deployment changes on that branch.

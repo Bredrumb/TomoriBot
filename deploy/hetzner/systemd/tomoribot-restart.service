@@ -1,0 +1,12 @@
+[Unit]
+Description=TomoriBot scheduled recycle of the container and its co-tenants
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/tomoribot-scheduled-restart.sh
+# Sized for a starved host, not a healthy one: the recycle runs exactly when the host is
+# failing, and there a single co-tenant restart has taken about two minutes. A kill here
+# mid-recycle leaves the unit failed even when dockerd completes the restart anyway.
+TimeoutStartSec=600

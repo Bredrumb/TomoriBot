@@ -184,7 +184,7 @@ describe("env-doctor matching and diagnostics", () => {
 
   it("refuses a dead verdict when a surface is unavailable or a dynamic read is unexplained", () => {
     const files = {
-      ".env.optional.example": "NU_UNREAD=1\nTOMORIBOT_PIDS_LIMIT=256\nXI_HARNESS=1\n",
+      ".env.optional.example": "NU_UNREAD=1\nCONTAINER_MEMORY_LIMIT_MB=256\nXI_HARNESS=1\n",
       "tests/setup.ts": "export const harness = process.env.XI_HARNESS;",
     };
     const unavailable = run(files, {
@@ -198,7 +198,7 @@ describe("env-doctor matching and diagnostics", () => {
     expect(variable(unavailable, "NU_UNREAD").classification.reasons).toContain(
       "release-only deployment files were unavailable",
     );
-    expect(variable(unavailable, "TOMORIBOT_PIDS_LIMIT").exception).toContain("release");
+    expect(variable(unavailable, "CONTAINER_MEMORY_LIMIT_MB").exception).toContain("release");
     expect(variable(unavailable, "XI_HARNESS").classification.candidate).not.toBe("dead");
 
     const dynamic = run({
@@ -211,7 +211,7 @@ describe("env-doctor matching and diagnostics", () => {
     const clean = run(files);
     expect(variable(clean, "NU_UNREAD").classification.candidate).toBe("dead");
     expect(clean.diagnostics.exceptionDrift).toContain(
-      "TOMORIBOT_PIDS_LIMIT is listed in RELEASE_ONLY_CONSUMERS but no release file reads it",
+      "CONTAINER_MEMORY_LIMIT_MB is listed in RELEASE_ONLY_CONSUMERS but no release file reads it",
     );
   });
 });
