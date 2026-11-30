@@ -237,6 +237,7 @@ export default {
     model_added_detail: `{model} đã được lưu và kích hoạt dưới dạng đăng ký tùy chỉnh.`,
     model_save_failed: `Không thể lưu model`,
     model_invalid: `Danh mục của nhà cung cấp không nhận diện model đó hoặc các trường không hợp lệ.`,
+    model_credential: `Nội dung đó trông giống API key, không phải tên model. Hãy điền khóa vào trường API key của nhà cung cấp và nhập tên model như \`gemini-2.5-flash\` vào đây. Nếu khóa này đã được chia sẻ ở đâu đó, hãy thay bằng một khóa mới.`,
     model_unsupported: `Loại nhà cung cấp này không thể đăng ký tính năng đó.`,
     model_not_found: `Nhà cung cấp, kết nối hoặc model đã thay đổi. Hãy mở lại trang model và thử lại.`,
     model_already_available: `Model đó vốn đã khả dụng mà không cần đăng ký tùy chỉnh.`,
