@@ -97,9 +97,10 @@ bun test ./scripts/checks/commentPolicy.test.ts
 ```
 
 `scripts/checks/checkCommentPolicy.ts` scans TypeScript (`src/`, `scripts/`, `tests/`, `apps/`),
-Markdown (`docs/`), and standalone `#` comments in Dockerfiles, YAML, shell, PowerShell, Python,
+Markdown (`docs/`), standalone `#` comments in Dockerfiles, YAML, shell, PowerShell, Python,
 and TOML files (`Dockerfile`, `docker-compose.yaml`, `bunfig.toml`, `docker/`, `servers/`,
-`.github/`). It runs deterministic rules that fail in any mode, and heuristic rules that warn.
+`.github/`), and `--` comments in SQL (`src/db/`, `docker/`), including comments inside `$$`
+bodies. It runs deterministic rules that fail in any mode, and heuristic rules that warn.
 `--staged` or `--base <ref>` also judges changed lines: `--base` covers everything since the merge
 base with `<ref>`, including uncommitted and untracked files, and `audit-comments` passes
 `--base HEAD`. On changed lines, `obvious-narration` becomes an error and the new-comment rules
@@ -112,10 +113,12 @@ runner.
 |---|---|---|
 | `prose-dash` | Error | Dashes in comments, `docs/` Markdown, and `src/locales/` string literals. Skips code, URLs, link targets, CLI flags, `-# `, and empty table cells |
 | `disallowed-jsdoc` | Error | JSDoc blocks except single-line Knip directives and license headers |
-| `numbered-narration` | Error | Step numbers on line comments |
+| `numbered-narration` | Error | Step numbers on line comments, including `Step 1:` and `Phase 2` prefixes |
 | `rule-scaffolding` | Error | `Rule N:` and `Rule #N` prefixes |
 | `obvious-narration` | Warning (error on changed lines) | Action-verb narration and section banners |
-| `redundant-heading` | Audit warning | A file header that repeats the file name, or a standalone label that repeats the next object key or a prefix shared by the next two keys |
+| `redundant-heading` | Audit warning | A file header that repeats the file name (including a SQL `Migration 042:` title), or a standalone label that repeats the next object key or a prefix shared by the next two keys |
+| `tombstone-comment` | Warning on changed lines and in audits | A note about removed code: "was here", "dropped by migration 011", or an uppercase `DEPRECATED` marker |
+| `meta-date` | Warning on changed lines and in audits | A parenthesized date recording when work happened, such as `(March 2026)` |
 | `orphaned-comment` | Error | Cleanup damage: a continuation with no opening line, a bare divider, an empty JSDoc block |
 | `duplicate-comment` | Audit warning | TypeScript blocks with the same text after normalizing markers, whitespace, and case. Floor: 12 words and 60 characters |
 | `long-comment-block` | Audit warning | A non-JSDoc block of 8 lines or more outside `tests/` |

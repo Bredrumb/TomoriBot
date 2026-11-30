@@ -1,8 +1,4 @@
--- Migration 069: Backfill ComfyUI model_name from display_name and drop custom_endpoints.display_name.
---
--- ComfyUI endpoints historically stored the checkpoint name in display_name while leaving model_name NULL.
--- Backfill model_name from display_name for ComfyUI rows via the joined custom_endpoint_connections table,
--- then drop the display_name column.
+-- ComfyUI rows stored the checkpoint name in display_name with model_name NULL, so it is copied over before the drop.
 
 DO $$
 BEGIN

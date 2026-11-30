@@ -1,17 +1,4 @@
--- 003_persona_config_tables.sql
---
--- Stage A (Expand): creates 4 command-aligned persona_*_configs tables and
--- backfills data from personas. Source columns remain in personas; Stage B
--- (a future session after soak) will migrate callers and drop the source columns.
---
--- Primary key: persona_id (FK → personas). #16.8 renames this to persona_id
--- across the entire schema as the final Phase 6 step; do not rename here.
---
--- elevenlabs_voice_* columns are included in persona_voice_configs for Stage A
--- because #14.2 (Pass C) finishes the migration to speech_voice_* columns.
--- Both the old and new column pairs travel together until Pass C ships.
-
--- ── persona_context_note_configs ─────────────────────────────────────────────
+-- The personas source columns stay populated until a later migration drops them, so backfills read from personas.
 
 CREATE TABLE IF NOT EXISTS persona_context_note_configs (
   persona_id          INT PRIMARY KEY REFERENCES personas(persona_id) ON DELETE CASCADE,
@@ -31,9 +18,7 @@ SELECT persona_id, context_note, COALESCE(context_note_depth, 0)
 FROM personas
 ON CONFLICT (persona_id) DO NOTHING;
 
--- ── persona_voice_configs ────────────────────────────────────────────────────
--- Kept in sync with personas voice columns for Stage A dual-write soak.
--- elevenlabs_voice_* columns remain until #14.2 Pass C drops them.
+-- elevenlabs_voice_* stay here until a later migration drops them alongside the personas columns.
 
 CREATE TABLE IF NOT EXISTS persona_voice_configs (
   persona_id                INT PRIMARY KEY REFERENCES personas(persona_id) ON DELETE CASCADE,
@@ -107,8 +92,6 @@ BEGIN
   END IF;
 END $$;
 
--- ── persona_imagegen_configs ─────────────────────────────────────────────────
-
 CREATE TABLE IF NOT EXISTS persona_imagegen_configs (
   persona_id      INT    PRIMARY KEY REFERENCES personas(persona_id) ON DELETE CASCADE,
   nai_tags       TEXT[] NOT NULL DEFAULT '{}',
@@ -122,13 +105,7 @@ CREATE TRIGGER update_persona_imagegen_configs_timestamp
   BEFORE UPDATE ON persona_imagegen_configs
   FOR EACH ROW EXECUTE FUNCTION update_timestamp();
 
--- Backfill image tags from personas. Migration 021 (decouple_image_tags) renames
--- this column nai_tags -> physical_appearance_tags. On a schema.sql-first legacy
--- boot the table was created by schema.sql in its post-021 shape, so we must write
--- physical_appearance_tags; the source personas.nai_tags column still exists
--- (schema.sql only adds physical_appearance_tags, it does not drop nai_tags — 021
--- does that later). Detecting the post-021 target avoids `column "nai_tags" of
--- relation "persona_imagegen_configs" does not exist` (42703).
+-- schema.sql can create this table first in its post-021 shape, so the backfill detects the renamed column.
 DO $img$
 BEGIN
   IF EXISTS (
@@ -149,8 +126,6 @@ BEGIN
     ON CONFLICT (persona_id) DO NOTHING;
   END IF;
 END $img$;
-
--- ── persona_textgen_configs ──────────────────────────────────────────────────
 
 CREATE TABLE IF NOT EXISTS persona_textgen_configs (
   persona_id       INT      PRIMARY KEY REFERENCES personas(persona_id) ON DELETE CASCADE,

@@ -1,8 +1,4 @@
--- 043_backfill_user_personalization_drift.sql
---
--- Re-run migration 004's user personalization backfill before cutting reads over
--- to user_personalization_configs. Existing split rows may have drifted because
--- runtime writes still targeted users; users is the live source of truth here.
+-- users is the live source of truth, so its values overwrite drifted split rows.
 
 DO $$
 BEGIN

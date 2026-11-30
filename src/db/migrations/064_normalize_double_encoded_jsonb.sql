@@ -1,15 +1,5 @@
--- Migration 064: repair JSONB columns holding a JSON string instead of an object.
---
--- `${JSON.stringify(value)}::jsonb` double-encodes under Bun's driver: the string is
--- bound as text and the cast then parses it into a JSONB *scalar string* whose content
--- is the JSON source. Reads masked it, since the Zod layer parses a string back into an
--- object, so the shape was only wrong at the SQL level: `->`, `->>`, containment, and
--- equality against an object literal all behave differently on a scalar string. The
--- affected writers now bind the object directly.
---
--- Only rows whose text begins with `{` are converted, matching what the affected
--- writers produced. Anything else is left untouched rather than risking a parse error
--- on a value this migration does not recognize.
+-- Bun's driver stores a JSON string bound through a ::jsonb cast as a string scalar, so only scalars starting with `{`
+-- are unwrapped and unrecognized values cannot fail the cast.
 
 UPDATE persona_naming_configs
 SET

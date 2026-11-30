@@ -1,17 +1,4 @@
--- Migration 061: stop freezing servers on a copy of the default system prompt.
---
--- Setup used to INSERT the DEFAULT_SYSTEM_PROMPT constant straight into
--- server_chat_configs.system_prompt. The runtime fallback
--- (`system_prompt?.trim() || DEFAULT_SYSTEM_PROMPT`) therefore never fired for a
--- server that had run setup, so editing the constant reached only servers that had
--- explicitly run `/config system-prompt remove`. Setup no longer seeds the column;
--- this clears the copies already stored so those servers resolve the default at
--- read time like everyone else.
---
--- The three literals below are every value the constant has ever held, recovered
--- from git history. Matching on exact equality is what makes this safe: a server
--- that customized its prompt differs from all three and is left untouched. Any
--- future edit to the constant needs no migration at all, which is the point.
+-- Only exact copies of past default prompts are cleared, so customized prompts stay untouched and the rest resolve the current default at read time.
 
 UPDATE server_chat_configs
 SET system_prompt = NULL

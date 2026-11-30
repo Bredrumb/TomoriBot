@@ -7,7 +7,7 @@ SELECT add_column_if_not_exists('personal_memories', 'decay_counted_on', 'DATE')
 SELECT add_column_if_not_exists('personal_memories', 'reinforced_on', 'DATE');
 SELECT add_column_if_not_exists('personal_memories', 'manually_written', 'BOOLEAN', 'false', 'NOT NULL');
 
--- The literals 100 and 7 match the default memory cap and MEMORY_DORMANT_DAYS.
+-- The literals 100 and 7 must stay in sync with the default memory cap and MEMORY_DORMANT_DAYS.
 WITH ranked AS (
   SELECT server_memory_id,
     row_number() OVER (PARTITION BY server_id, persona_lineage_id ORDER BY created_at DESC, server_memory_id DESC) AS rank

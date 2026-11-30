@@ -1,4 +1,4 @@
--- Dropping decay state and vectors loses reinforcement history but preserves memory content.
+-- Rolling back drops reinforcement history and vectors but keeps memory content.
 DO $$
 BEGIN
   IF to_regclass('public.memory_embeddings') IS NULL THEN

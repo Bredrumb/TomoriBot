@@ -10,6 +10,7 @@ import { buildCustomThinkingRequest } from "@/utils/provider/thinkingControl";
 import { acquireTextModelLease } from "@/utils/provider/textModelComfyUiHandoff";
 import { VerbatimToolCallParser, getVerbatimToolCallMaxBufferChars } from "@/utils/tools/verbatimToolCallParser";
 import { resolveToolsEnabled } from "@/utils/tools/toolUseGate";
+import { buildCustomProviderName, parseCustomProvider } from "@/utils/provider/customProviderUtils";
 
 const GEMMA_TOOL_PARSER_ENABLED = (process.env.CUSTOM_GEMMA_TOOL_PARSER_ENABLED ?? "true").toLowerCase() !== "false";
 
@@ -110,6 +111,11 @@ export class CustomStreamAdapter extends OpenAICompatibleStreamAdapter {
       releaseModel();
       this.verbatimParser = null;
     }
+  }
+
+  protected override providerErrorStatName(context?: StreamContext): string {
+    const parsed = parseCustomProvider(context?.tomoriState?.llm?.llm_provider ?? "");
+    return parsed ? buildCustomProviderName(parsed.connectionId) : super.providerErrorStatName(context);
   }
 
   // KoboldCPP leaves Gemma 4 thinking and tool tokens in raw delta.content when a tool call follows, so the thinking

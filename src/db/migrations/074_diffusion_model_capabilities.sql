@@ -1,7 +1,4 @@
--- Let a curated image model declare which request modes it supports.
---
--- The columns are nullable with no default on purpose: a NULL keeps the model following its provider's
--- built-in defaults, so an undeclared row is not frozen against a value copied at migration time.
+-- Columns are nullable with no default so a NULL follows the provider's built-in defaults instead of a value frozen at migration time.
 
 BEGIN;
 

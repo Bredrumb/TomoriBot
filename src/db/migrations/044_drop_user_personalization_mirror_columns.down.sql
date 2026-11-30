@@ -1,8 +1,3 @@
--- 044_drop_user_personalization_mirror_columns.down.sql
---
--- Recreate the former users-table mirror columns and backfill them from the
--- split table so older code can read the values again after rollback.
-
 ALTER TABLE users ADD COLUMN IF NOT EXISTS shortterm_cache_crossserver_opt_in BOOLEAN DEFAULT false;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS physical_appearance_tags TEXT[] DEFAULT ARRAY[]::TEXT[];
 ALTER TABLE users ADD COLUMN IF NOT EXISTS nai_char_ref_url TEXT;

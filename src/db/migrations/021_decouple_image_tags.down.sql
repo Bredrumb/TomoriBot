@@ -1,5 +1,3 @@
--- Rollback for 021_decouple_image_tags.sql.
-
 DO $$
 DECLARE
   item RECORD;

@@ -1,7 +1,3 @@
--- Migration 009: Rename serverwide_quotas to image_serverwide_quotas
--- Aligns image quota table naming with text_serverwide_quotas and video_serverwide_quotas.
--- The table stores server-wide image generation quota usage and period tracking.
-
 DO $$
 DECLARE
   legacy_count BIGINT;
@@ -27,8 +23,7 @@ BEGIN
   END IF;
 END $$;
 
--- Rename the updated_at trigger if it exists. Drop the new name too so fresh
--- schema installs can record this migration after schema.sql has created it.
+-- Fresh schemas already create the new trigger name, so it is dropped before recreation.
 DROP TRIGGER IF EXISTS update_serverwide_quotas_timestamp ON image_serverwide_quotas;
 DROP TRIGGER IF EXISTS update_image_serverwide_quotas_timestamp ON image_serverwide_quotas;
 CREATE TRIGGER update_image_serverwide_quotas_timestamp

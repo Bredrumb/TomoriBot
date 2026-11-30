@@ -1,5 +1,3 @@
--- Migration 069 rollback: Restore custom_endpoints.display_name column.
-
 ALTER TABLE custom_endpoints
   ADD COLUMN IF NOT EXISTS display_name TEXT;
 

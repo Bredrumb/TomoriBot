@@ -1,17 +1,5 @@
--- Migration 116: One personal text fallback chain per user.
---
--- The personal chain and its randomizer lived on each user_saved_provider_configs row, but only the
--- active text row's copy ever ran, so a personal chain could not mix providers. Both move to
--- user_personalization_configs, matching the server-wide chain on server_chat_configs.
---
--- The backfill keeps the text-owning row's values and drops the rest, because that is the only chain
--- that ran. The source row mirrors `getActivePersonalProviderForCapability(rows, "text") ??
--- getStoredPersonalProviderForCapability(rows, "text")`: an enabled row with a model, else an
--- assigned row, else any row with a model, each ordered by provider name. COLLATE "C" reproduces the
--- TypeScript `localeCompare` order because provider names are lowercase ASCII.
---
--- The old writer bound `JSON.stringify(refs)::jsonb`, which Bun stores as a scalar JSONB string (see
--- migration 064), so a string holding a JSON array is unwrapped rather than discarded.
+-- The source row must mirror getActivePersonalProviderForCapability then getStoredPersonalProviderForCapability, and
+-- COLLATE "C" matches localeCompare for ASCII provider names.
 
 ALTER TABLE user_personalization_configs
   ADD COLUMN IF NOT EXISTS fallback_model_refs JSONB NOT NULL DEFAULT '[]'::JSONB,
@@ -30,6 +18,7 @@ BEGIN
       INSERT INTO user_personalization_configs (user_id, fallback_model_refs, model_randomizer_enabled)
       SELECT DISTINCT ON (uspc.user_id)
         uspc.user_id,
+        -- Bun stored the legacy JSON.stringify(refs)::jsonb write as a string scalar, so it is unwrapped, not discarded.
         CASE jsonb_typeof(uspc.fallback_model_refs)
           WHEN 'array' THEN uspc.fallback_model_refs
           WHEN 'string' THEN

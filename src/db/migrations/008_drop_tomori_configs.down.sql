@@ -1,6 +1,4 @@
--- Migration 008 Rollback: Restore legacy tomori_configs table
--- Note: This is a structural restoration only. Data dropped in the 
--- forward migration cannot be recovered via schema downgrade.
+-- Structural restore only: data dropped by the forward migration cannot be recovered here.
 
 CREATE TABLE IF NOT EXISTS tomori_configs (
     tomori_config_id SERIAL PRIMARY KEY,

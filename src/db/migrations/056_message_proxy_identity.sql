@@ -1,5 +1,3 @@
--- Migration 056: service-neutral message-proxy identity and attribution storage.
-
 SELECT add_column_if_not_exists('users', 'message_proxy_service', 'TEXT');
 
 CREATE TABLE IF NOT EXISTS external_identities (

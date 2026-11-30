@@ -397,6 +397,25 @@ describe("provider panel mutations", () => {
     ).toEqual({ status: "invalid-model" });
   });
 
+  // Regression: API keys pasted into the model field were stored in plain text as model codenames.
+  it("rejects a credential-shaped model name before writing any row", async () => {
+    const upsert = spyOn(llmModelRepo, "upsertScopedLlm").mockResolvedValue(900 as never);
+    try {
+      for (const [entryId, codeName] of [
+        ["provider:google", "AQ.SyntheticTestKey0123456789abcdefghijklmnop_-"],
+        ["provider:google", "AIzaSyA1234567890123456789012345678901"],
+        ["endpoint:5", "sk-proj-1234567890abcdef1234567890"],
+      ]) {
+        expect(
+          await saveProviderModel({ serverDiscId: "guild", state: state(), entryId, capability: "text", codeName }),
+        ).toEqual({ status: "credential-in-model" });
+      }
+      expect(upsert).not.toHaveBeenCalled();
+    } finally {
+      upsert.mockRestore();
+    }
+  });
+
   // Regression: an OpenRouter codename saved under NovelAI wrote a model row, then every later
   // selection of it threw on the missing NovelAI profile.
   it("rejects a NovelAI text model with no NovelAI profile before writing any row", async () => {

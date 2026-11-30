@@ -1,6 +1,3 @@
--- Rollback for migration 116: returns the personal fallback chain and randomizer to the text-owning
--- user_saved_provider_configs row, chosen by the same order the up migration used.
-
 SELECT add_column_if_not_exists('user_saved_provider_configs', 'fallback_model_refs', 'JSONB', '''[]''::JSONB');
 SELECT add_column_if_not_exists('user_saved_provider_configs', 'model_randomizer_enabled', 'BOOLEAN', 'false', 'NOT NULL');
 

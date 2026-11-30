@@ -1,4 +1,4 @@
--- Better Time Awareness is opt-out: existing and new servers start enabled.
+-- Defaults to TRUE so every server starts opted in.
 SELECT add_column_if_not_exists(
   'server_capabilities_configs',
   'time_awareness_enabled',

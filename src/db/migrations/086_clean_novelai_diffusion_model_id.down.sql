@@ -1,3 +1,1 @@
--- Down-migration 086: no-op.
---
--- Re-associating NovelAI models with standard image diffusion_model_id is invalid and not recoverable.
+-- Intentionally a no-op: re-associating NovelAI models with diffusion_model_id is invalid and cannot be recovered.

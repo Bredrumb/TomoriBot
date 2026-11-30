@@ -1,17 +1,9 @@
--- Migration 095: assistant prefill capability and the server response prefill.
---
--- `supports_assistant_prefill` records whether a model continues a trailing assistant turn. It is
--- separate from `supports_prefix_completion`, which means the backend needs the `prefix: true`
--- marker; this flag means the backend accepts the trailing turn at all. Unlisted models stay false,
--- so the resolver never sends them a prefill. The backfill mirrors the seed catalog, which the
--- per-boot reseed keeps authoritative afterwards.
---
--- `response_prefill` is the server-wide prefill set beside the system prompt. NULL means unset.
-
+-- Distinct from supports_prefix_completion, which additionally needs the prefix marker.
 SELECT add_column_if_not_exists('llms', 'supports_assistant_prefill', 'BOOLEAN', 'false', 'NOT NULL');
 SELECT add_column_if_not_exists('custom_endpoints', 'supports_assistant_prefill', 'BOOLEAN', 'false', 'NOT NULL');
 SELECT add_column_if_not_exists('server_chat_configs', 'response_prefill', 'TEXT');
 
+-- Unlisted models stay false so no prefill is sent to them until the per-boot catalog reseed takes over.
 UPDATE llms
 SET supports_assistant_prefill = true, updated_at = CURRENT_TIMESTAMP
 WHERE supports_assistant_prefill = false
