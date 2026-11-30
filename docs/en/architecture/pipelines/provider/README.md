@@ -139,8 +139,9 @@ segments, retaining a cache field or cost only when every segment with usage rep
 `ProviderUsageReport` preserves these subsets through the same recorder as input, output, and cost.
 
 `recordUsageStats` emits one `turn_usage` sample to both the logger and `metricSampleRepository`.
-It labels the turn's provider and model, marks usage as measured or estimated, and includes input,
-output, cache subsets (`unknown` when absent), and reported cost when known across requests.
+It labels the turn's provider, model, and `credential_source` (whose key the last attempt used),
+marks usage as measured or estimated, and includes input, output, cache subsets (`unknown` when
+absent), and reported cost when known across requests.
 Response-review ledgers supply accounting when present; otherwise stream segments supply it.
 Ledger entries retain their measurement source, and a turn containing an estimated entry is labeled
 estimated even when other requests reported native usage.

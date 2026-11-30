@@ -156,14 +156,27 @@ export interface IdleNudgePlan {
 }
 
 export type PlannerOutcome =
-  | { status: "planned"; plan: IdleNudgePlan; usage: TokenUsage | null; model: string }
-  | { status: "declined"; reason: "planner" | "repeated_topic"; usage: TokenUsage | null; model: string }
+  | {
+      status: "planned";
+      plan: IdleNudgePlan;
+      usage: TokenUsage | null;
+      model: string;
+      credentialProvider?: string;
+    }
+  | {
+      status: "declined";
+      reason: "planner" | "repeated_topic";
+      usage: TokenUsage | null;
+      model: string;
+      credentialProvider?: string;
+    }
   | { status: "unavailable"; reason: "model_unavailable" | "credentials" | "denied" | "budget" }
   | {
       status: "failed";
       reason: "transport" | "malformed" | "refusal" | "timeout";
       model: string;
       usage: TokenUsage | null;
+      credentialProvider?: string;
     };
 
 function topicKey(topic: string): string {
@@ -315,6 +328,7 @@ export async function planIdleNudge(input: PlannerInput): Promise<PlannerOutcome
   const resolution = await resolveNudgeModel(input.persona, input.plannerModel, failureContext);
   if (resolution.kind === "unavailable") return { status: "unavailable", reason: resolution.reason };
   const { resolved } = resolution;
+  const credentialProvider = resolved.usageContext?.credentialProvider;
 
   const { model, endpointUrl, maxOutputTokens } = await resolveStructuredCallTarget(resolved);
   const systemPrompt = buildSystemPrompt(input);
@@ -355,7 +369,7 @@ export async function planIdleNudge(input: PlannerInput): Promise<PlannerOutcome
   if (!result.success && result.failure === "malformed" && result.malformed && !abortSignal.aborted) {
     result = (await ask(`${userPrompt}\n\n${formatStructuredRetryNote(result.malformed)}`, "none")) ?? result;
   }
-  if (abortSignal.aborted) return { status: "failed", reason: "timeout", model, usage };
+  if (abortSignal.aborted) return { status: "failed", reason: "timeout", model, usage, credentialProvider };
   if (!result.success && isNudgeCallDenied(resolved, result.cause)) {
     log.warn(`Natural Nudges planner refused by its provider option on ${model}`, undefined, failureContext);
     return { status: "unavailable", reason: "denied" };
@@ -363,19 +377,20 @@ export async function planIdleNudge(input: PlannerInput): Promise<PlannerOutcome
   if (!result.success) {
     log.warn(`Natural Nudges planner failed (${result.failure ?? "transport"}) on ${model}`, undefined, failureContext);
     const reason = result.failure === "malformed" || result.failure === "refusal" ? result.failure : "transport";
-    return { status: "failed", reason, model, usage };
+    return { status: "failed", reason, model, usage, credentialProvider };
   }
-  if (!result.data.proceed) return { status: "declined", reason: "planner", usage, model };
+  if (!result.data.proceed) return { status: "declined", reason: "planner", usage, model, credentialProvider };
   const data = result.data;
   const plannedTopic = topicKey(data.topic);
   if (input.recentTopics.some((topic) => topicKey(topic) === plannedTopic)) {
-    return { status: "declined", reason: "repeated_topic", usage, model };
+    return { status: "declined", reason: "repeated_topic", usage, model, credentialProvider };
   }
   const nudgeIndex = input.candidates.findIndex((candidate) => candidate.idleNudge.key === data.nudge);
   return {
     status: "planned",
     model,
     usage,
+    credentialProvider,
     plan: {
       nudgeIndex,
       channelIndex: result.data.channel - 1,

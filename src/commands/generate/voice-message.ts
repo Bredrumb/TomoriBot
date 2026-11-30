@@ -86,6 +86,7 @@ import {
   type ResolvedVoiceSource,
   type VoiceBackendKey,
 } from "@/utils/speech/voiceMessageSynthesis";
+import { recordMinimalNoticeRef } from "@/utils/discord/minimalNoticeBodies";
 import { filterPersonasForTrigger, isPersonaAllowedForTrigger } from "@/utils/persona/personaAccess";
 import { localizer } from "@/utils/text/localizer";
 import { ColorCode, log } from "@/utils/misc/logger";
@@ -888,10 +889,11 @@ export async function execute(
 
   const captionText = synthesisResult.cleanedCaptionText ?? "";
   if (captionText) {
-    // Cached so replaying the clip into context still reads as speech instead of an attachment.
     setCachedVoiceTranscript(sentMessageId, captionText, "tts");
     if (mainPersona.config.voice_transcript_chat_mode) {
       await postVoiceTranscriptCaption(target, captionText);
+    } else {
+      await recordMinimalNoticeRef(sentMessageId, { kind: "voice", spokenText: captionText });
     }
   }
 
@@ -904,6 +906,7 @@ export async function execute(
       lineageId: persona.persona_lineage_id ?? 0,
       metric: "audio_generated",
       metricKey: synthesisResult.backendKey,
+      credentialProvider: synthesisResult.attempts?.at(-1)?.managedProvider ?? undefined,
     });
   }
 

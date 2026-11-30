@@ -85,6 +85,7 @@ async function recordUsageStats(context: ChatTurnContext, result: GenerationTurn
   const fields: MetricFields = {
     provider: context.tomoriState.llm.llm_provider,
     model: context.tomoriState.llm.llm_codename,
+    credential_source: context.textCredentialSource,
     source:
       accountedUsage && !result.usageEntries?.some((entry) => entry.source === "estimated") ? "measured" : "estimated",
     input_tokens: turnUsage.inputTokens,
@@ -123,6 +124,7 @@ async function recordUsageStats(context: ChatTurnContext, result: GenerationTurn
             metric: direction === "in" ? "reviewer_tokens_in" : "reviewer_tokens_out",
             metricKey: entry.model,
             delta,
+            credentialProvider: entry.credentialProvider,
           });
       }
       for (const [metric, delta] of [

@@ -34,6 +34,7 @@ import {
 import { resolveVoiceSourceCandidates } from "@/utils/speech/voiceSourceResolution";
 import { resolveVoiceSourceCapabilities } from "@/utils/speech/voiceSourceCapabilities";
 import { synthesizeVoiceMessage, type ResolvedVoiceSource } from "@/utils/speech/voiceMessageSynthesis";
+import { recordMinimalNoticeRef } from "@/utils/discord/minimalNoticeBodies";
 import { statRepository } from "@/utils/db/repositories";
 import { log } from "@/utils/misc/logger";
 import { notifyProviderToolFailure } from "@/utils/provider/providerUsage";
@@ -354,10 +355,11 @@ export class GenerateVoiceMessageTool extends BaseTool {
       log.info(
         `[VoiceCache] SET tts (${synthesisResult.backendKey}) | msg=${sentMessageId} | chars=${captionText.length}`,
       );
-    }
-
-    if (sentMessageId && captionText && context.tomoriState.config.voice_transcript_chat_mode) {
-      await postVoiceTranscriptCaption(target, captionText);
+      if (context.tomoriState.config.voice_transcript_chat_mode) {
+        await postVoiceTranscriptCaption(target, captionText);
+      } else {
+        await recordMinimalNoticeRef(sentMessageId, { kind: "voice", spokenText: captionText });
+      }
     }
 
     // Keyed by TTS backend for engine breakdowns (total sums across keys) because tool_used lacks that dimension.
@@ -368,6 +370,7 @@ export class GenerateVoiceMessageTool extends BaseTool {
         lineageId: context.tomoriState.persona_lineage_id ?? 0,
         metric: "audio_generated",
         metricKey: synthesisResult.backendKey,
+        credentialProvider: synthesisResult.attempts?.at(-1)?.managedProvider ?? undefined,
       });
     }
 

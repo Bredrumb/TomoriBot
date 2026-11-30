@@ -23,6 +23,7 @@ export interface IdleNudgeSample {
   plannerModel?: string;
   plannerInputTokens?: number;
   plannerOutputTokens?: number;
+  plannerCredentialProvider?: string;
 }
 
 // Telemetry fields accept only fixed-set strings and numbers (never text, prose, or names), and `recordSample` never
@@ -45,6 +46,7 @@ export function recordIdleNudgeSample(sample: IdleNudgeSample): void {
   if (sample.plannerModel) fields.planner_model = sample.plannerModel;
   if (sample.plannerInputTokens !== undefined) fields.planner_tokens_in = sample.plannerInputTokens;
   if (sample.plannerOutputTokens !== undefined) fields.planner_tokens_out = sample.plannerOutputTokens;
+  if (sample.plannerCredentialProvider) fields.credential_provider = sample.plannerCredentialProvider;
   void metricSampleRepository.recordSample(NATURAL_NUDGE_IDLE_METRIC, fields);
 }
 
@@ -66,6 +68,7 @@ export interface ActiveNudgeSample {
   matcherOutputTokens?: number;
   rematchInputTokens?: number;
   rematchOutputTokens?: number;
+  matcherCredentialProvider?: string;
 }
 
 export function recordActiveNudgeSample(sample: ActiveNudgeSample): void {
@@ -86,5 +89,6 @@ export function recordActiveNudgeSample(sample: ActiveNudgeSample): void {
   if (sample.matcherOutputTokens !== undefined) fields.matcher_tokens_out = sample.matcherOutputTokens;
   if (sample.rematchInputTokens !== undefined) fields.rematch_tokens_in = sample.rematchInputTokens;
   if (sample.rematchOutputTokens !== undefined) fields.rematch_tokens_out = sample.rematchOutputTokens;
+  if (sample.matcherCredentialProvider) fields.credential_provider = sample.matcherCredentialProvider;
   void metricSampleRepository.recordSample(NATURAL_NUDGE_ACTIVE_METRIC, fields);
 }

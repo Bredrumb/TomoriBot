@@ -154,7 +154,7 @@ times. Token and model stats still record.
 - **Planner model** (`resolvePlannerModel` in `runtime/model.ts`): `llm_id` when pinned, else the
   server's chat model (`tomoriState.llm`, never a persona override). Either must pass
   `resolveServerStructuredModel`; a failed pin does not fall back. Without a usable model the
-  server stays idle and the plugin page says why. Telemetry records the model that planned.
+  server stays idle and the plugin page says why. Telemetry records the model that planned and its credential provider.
 
 Phase A also keeps a few values in memory, by the "what breaks on restart?" test: the in-flight
 lock (`runtime/inFlight.ts`, one nudge per server across both modes), the rolled lull, the
@@ -434,7 +434,7 @@ flowchart TD
   brief, agenda, or injected context, so it skips the same stats and memory writes as an idle nudge.
   Active Nudges have no pending or unanswered rules; generation failures count toward the shared cooldown.
 - **Telemetry.** One `natural_nudge_active` row per check: outcome, phase, reason, heat, matcher
-  kind and model, option count, the Decision margin over `none`, detour, matcher tokens, and whether
+  kind, model, and credential provider, option count, the Decision margin over `none`, detour, matcher tokens, and whether
   a second call ran with its own tokens.
 
 ## Idle Nudges as data

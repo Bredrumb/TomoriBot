@@ -1,5 +1,9 @@
 import { afterEach, beforeAll, describe, expect, mock, spyOn, test } from "bun:test";
+import { Collection, type Message } from "discord.js";
 import { processEmbedsFromMessage } from "@/utils/chat/contextEmbeds";
+import { appendDirectMediaFromMessage } from "@/utils/chat/contextMedia";
+import type { ResolvedMinimalNoticeRefRow } from "@/types/db/schema";
+import { clearVoiceTranscriptCache, setCachedVoiceTranscript } from "@/utils/audio/voiceTranscriptCache";
 import { minimalNoticeRefRepository } from "@/utils/db/repositories/MinimalNoticeRefRepository";
 import { buildGeneratedImageComponentsV2Payload } from "@/utils/discord/generatedImageMessage";
 import { buildGeneratedVideoComponentsV2Payload } from "@/utils/discord/generatedVideoMessage";
@@ -119,6 +123,7 @@ describe("generated media source captions", () => {
             ref_kind: "generation",
             ref_id: null,
             generation_source: source,
+            generation_prompt: null,
             memory_content: null,
             memory_tags: null,
             reminder_purpose: null,
@@ -134,7 +139,7 @@ describe("generated media source captions", () => {
       const result = processEmbedsFromMessage({
         embeds: [],
         components: payload.components,
-        minimalNoticeBody: bodies.get("generated"),
+        minimalNoticeBody: bodies.get("generated")?.text,
         content: "",
         imageAttachments: [],
         isTomoriAuthoredMessage: true,
@@ -168,5 +173,116 @@ describe("generated media source captions", () => {
       expect(result.content).toBe("");
       expect(result.completionContent).toBe("");
     }
+  });
+});
+
+describe("generated media prompts", () => {
+  const source = { provider: "openrouter", model: "fixture/model" };
+  const unusedColumns = { ref_id: null, memory_content: null, memory_tags: null, reminder_purpose: null } as const;
+
+  function stubStoredRow(row: ResolvedMinimalNoticeRefRow): void {
+    spyOn(minimalNoticeRefRepository, "resolveByMessageIds").mockResolvedValue(new Map([[row.message_disc_id, row]]));
+  }
+
+  test("restores the full prompt whether or not the source line is visible, outside completion text", async () => {
+    const prompt = `1girl, lighthouse, dusk, ${"detailed background, ".repeat(60)}`;
+    stubStoredRow({
+      ...unusedColumns,
+      message_disc_id: "generated",
+      ref_kind: "generation",
+      generation_source: source,
+      generation_prompt: prompt,
+    });
+    for (const payload of [
+      buildGeneratedImageComponentsV2Payload("image.png", 1000, "en-US"),
+      buildGeneratedImageComponentsV2Payload("image.png", 1000, "en-US", [], false, false, source),
+    ]) {
+      const bodies = await resolveMinimalNoticeBodies([
+        { id: "generated", components: payload.components, attachments: { size: 1 } },
+      ]);
+      const body = bodies.get("generated");
+      const result = processEmbedsFromMessage({
+        embeds: [],
+        components: payload.components,
+        minimalNoticeBody: body?.text,
+        generationPrompt: body?.generationPrompt,
+        content: "",
+        imageAttachments: [],
+        isTomoriAuthoredMessage: true,
+        selfDebugEnabled: false,
+        tomoriNickname: "Mirri",
+      });
+
+      expect(result.content).toContain(prompt);
+      expect(result.completionContent).not.toContain("lighthouse");
+    }
+  });
+
+  describe("persona voice messages", () => {
+    const spokenText = "See you at the lighthouse tonight.";
+    const message = {
+      id: "voice",
+      components: [],
+      attachments: new Collection([["audio", { contentType: "audio/ogg", name: "voice-message.ogg" }]]),
+    };
+
+    function readVoiceMessage(voiceTranscriptChatMode: boolean, storedSpokenText?: string) {
+      const hints: string[] = [];
+      const completions: string[] = [];
+      appendDirectMediaFromMessage({
+        message: message as unknown as Message,
+        imageAttachments: [],
+        videoAttachments: [],
+        documentAttachments: [],
+        voiceTranscriptChatMode,
+        spokenText: storedSpokenText,
+        appendTextHint: (hint) => hints.push(hint),
+        appendCompletionText: (text) => completions.push(text),
+      });
+      return { hints, completions };
+    }
+
+    afterEach(clearVoiceTranscriptCache);
+
+    test("reads stored speech once in either chat mode, with no source line", async () => {
+      stubStoredRow({
+        ...unusedColumns,
+        message_disc_id: "voice",
+        ref_kind: "voice",
+        generation_source: null,
+        generation_prompt: spokenText,
+      });
+      const body = (await resolveMinimalNoticeBodies([message])).get("voice");
+      const embedResult = processEmbedsFromMessage({
+        embeds: [],
+        components: [],
+        minimalNoticeBody: body?.text,
+        generationPrompt: body?.generationPrompt,
+        content: "",
+        imageAttachments: [],
+        isTomoriAuthoredMessage: true,
+        selfDebugEnabled: false,
+        tomoriNickname: "Mirri",
+      });
+
+      expect(embedResult.content).toBe("");
+      expect(embedResult.completionContent).toBe("");
+      for (const chatMode of [false, true]) {
+        const { hints, completions } = readVoiceMessage(chatMode, body?.spokenText);
+        expect(hints).toHaveLength(1);
+        expect(hints[0]).toContain(spokenText);
+        expect(completions).toEqual([spokenText]);
+      }
+    });
+
+    test("ignores the in-memory TTS transcript, which cannot tell whether a caption was posted", () => {
+      setCachedVoiceTranscript("voice", spokenText, "tts");
+
+      const { hints, completions } = readVoiceMessage(false);
+
+      expect(hints).toHaveLength(1);
+      expect(hints[0]).not.toContain(spokenText);
+      expect(completions).toEqual([]);
+    });
   });
 });

@@ -72,6 +72,7 @@ function makeContext(): ChatTurnContext {
     isDMChannel: false,
     isFromQueue: false,
     shouldApplyTextQuota: false,
+    textCredentialSource: "personal",
     simplifiedMessages: [],
     isStopResponse: false,
     reunionPresence: null,
@@ -145,6 +146,7 @@ describe("emoji stats count only what Discord accepted", () => {
     const fields = {
       provider: context.tomoriState.llm.llm_provider,
       model: context.tomoriState.llm.llm_codename,
+      credential_source: "personal",
       source: "measured",
       input_tokens: 2400,
       output_tokens: 60,
@@ -183,16 +185,22 @@ describe("emoji stats count only what Discord accepted", () => {
             source: "measured",
             model: "reviewer",
             usage: { inputTokens: 200, outputTokens: 20, cacheReadTokens: 80, cacheWriteTokens: 0, costUsd: 0.02 },
+            credentialProvider: "openrouter",
           },
         ],
       }),
     );
+    expect(recorded.filter(({ metric }) => metric.startsWith("reviewer_tokens_"))).toEqual([
+      expect.objectContaining({ metric: "reviewer_tokens_in", delta: 200, credentialProvider: "openrouter" }),
+      expect.objectContaining({ metric: "reviewer_tokens_out", delta: 20, credentialProvider: "openrouter" }),
+    ]);
     expect(metricSpy.mock.calls.filter(([name]) => name === "turn_usage")).toEqual([
       [
         "turn_usage",
         {
           provider: context.tomoriState.llm.llm_provider,
           model: context.tomoriState.llm.llm_codename,
+          credential_source: "personal",
           source: "measured",
           input_tokens: 300,
           output_tokens: 30,

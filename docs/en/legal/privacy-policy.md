@@ -4,13 +4,13 @@ description: How the official hosted TomoriBot instance collects, uses, and dele
 aiGenerated: false
 ---
 
-Last updated: 2026-11-27
+Last updated: 2026-11-30
 
 This policy covers the official hosted TomoriBot on Discord, including personal use, Server use, and sponsored requests. If you self-host TomoriBot, you control your own data; this policy does not govern your copy.
 
 ## Privacy at a glance
 
-- TomoriBot reads recent messages to answer and sends relevant context to the selected AI provider. We do not save a copy of your chat history, but optional short-term memory saves summaries.
+- TomoriBot reads recent messages to answer and sends relevant context to the selected AI provider. We do not save the prompts sent for text replies or the chat history they include, but optional short-term memory saves temporary summaries.
 - We keep the settings, memories, and files you or your Server choose to save. Some Server memories may describe members who did not provide them.
 - Paid memberships add account links, sponsorships, and usage records so we can provide benefits and track the shared allowance. We do not collect your Patreon password or card details.
 - You can review or delete most saved data through commands. Subscription records require a separate support request. Deleting bot data does not cancel Patreon billing.
@@ -49,6 +49,8 @@ We keep the text and file details of knowledge-base documents so the bot can sea
 
 Error and performance records help us troubleshoot problems. They can include Discord IDs, command names, and error details, but not conversations or message content. We also keep message identifiers to manage the bot's sent messages.
 
+When the bot generates an image or video, we keep the prompt it used with that message's identifier. When a persona sends a voice message and the transcript is not posted in the chat, we keep the words it spoke the same way. This is so personas can read these back in later replies. They expire after 30 days.
+
 ### 2.6) Memberships and subscription usage
 
 Linking Patreon connects your Discord account to your Patreon membership. We receive your tier, payment status, and billing dates from Patreon to determine your benefits.
@@ -59,7 +61,7 @@ Temporary sign-in and membership-update records help secure account linking and 
 
 ## 3) What we read without saving
 
-TomoriBot temporarily reads recent messages, relevant media, Server and channel details, and available presence information to answer. This is not saved as chat history. Short-term memory summaries and files you deliberately save are handled as described above.
+TomoriBot temporarily reads recent messages, relevant media, Server and channel details, and available presence information to answer. This is not saved as chat history. The only message text we keep is the prompts and voice text of media the bot generates (section 2.5). Short-term memory summaries and files you deliberately save are handled as described above.
 
 ## 4) Who receives your data
 
@@ -78,7 +80,7 @@ These services may process data outside your country and have their own privacy 
 | User-supplied provider and optional-service API keys, including rotation keys | 90 days without authenticated request attempts |
 | Short-term memory summaries | 90 days after last activity by default |
 | Error logs | 90 days |
-| Performance records and bot-message identifiers | 30 days |
+| Performance records, bot-message identifiers, and generated-media prompts and voice text | 30 days |
 | Natural Nudges records | 30 days; the persona's private goal up to 90 days; each channel's latest nudge is kept, without the pinged member or topic, until a newer nudge in that channel replaces it |
 | Patreon membership-update records | 30 days by default |
 | Completed or expired Patreon sign-in records | Eligible for deletion after one hour by default |

@@ -25,6 +25,7 @@ function resolvedRow(messageDiscId: string, content: string | null): ResolvedMin
     memory_tags: [],
     reminder_purpose: null,
     generation_source: null,
+    generation_prompt: null,
   };
 }
 
@@ -63,7 +64,7 @@ describe("Minimal notice bodies in context", () => {
     ]);
 
     expect(resolve).toHaveBeenCalledWith(["minimal"]);
-    const body = bodies.get("minimal");
+    const body = bodies.get("minimal")?.text;
     expect(body).toContain("ID:303");
     expect(body).toContain("{user} likes tea");
     if (!body) return;

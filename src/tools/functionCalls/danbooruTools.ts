@@ -31,7 +31,7 @@ import {
 } from "@/tools/restAPIs/danbooru/tagLookup";
 import { BaseTool, type ToolContext, type ToolParameterSchema, type ToolResult } from "@/types/tool/interfaces";
 import { buildDanbooruGalleryPayload, type DanbooruGalleryPayload } from "@/utils/discord/danbooruGalleryMessage";
-import { sendToolNoticeContainer } from "@/utils/discord/expandableEmbedNotice";
+import { sendLookupNoticeContainer } from "@/utils/discord/expandableEmbedNotice";
 import { sendToolProgressNotice } from "@/utils/discord/toolProgressNotice";
 import { DiscordDeliveryError } from "@/utils/discord/webhook/deliveryOutcome";
 import { sendToolPersonaPost } from "@/utils/discord/webhook/toolPersonaDelivery";
@@ -129,7 +129,7 @@ export function buildDanbooruTagCard(locale: string, lookup: TagLookupResult): s
 async function sendTagCard(context: ToolContext, lookup: TagLookupResult): Promise<void> {
   if (!context.channel) return;
   try {
-    await sendToolNoticeContainer(context, "danbooru_tags", {
+    await sendLookupNoticeContainer(context, "danbooru_tags", {
       titleKey: "tools.danbooru.tags_title",
       description: buildDanbooruTagCard(context.locale, lookup),
       color: ColorCode.INFO,

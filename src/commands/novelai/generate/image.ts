@@ -46,6 +46,7 @@ import { resolveNaiImageParams } from "@/utils/image/naiImageParams";
 import { resolveNaiDiffusionModel } from "@/utils/image/naiDiffusionModels";
 import { normalizeNaiReferenceImage } from "@/utils/image/imageProcessor";
 import { prepareGeneratedImage } from "@/utils/image/generatedImageMetadata";
+import { recordMinimalNoticeRef } from "@/utils/discord/minimalNoticeBodies";
 import { buildImageGenerationInputAttachment } from "@/utils/image/imageGenerationInput";
 import { MEDIA_LIMITS } from "@/utils/security/rateLimiter";
 import { safeDownload } from "@/utils/security/safeDownload";
@@ -581,9 +582,14 @@ export async function execute(
       successEmbed.setThumbnail(characterReference.url);
     }
 
-    await modalSubmitInteraction.editReply({
+    const sentMessage = await modalSubmitInteraction.editReply({
       embeds: [successEmbed],
       files: preparedImage.promptAttachment ? [attachment, preparedImage.promptAttachment] : [attachment],
+    });
+    await recordMinimalNoticeRef(sentMessage.id, {
+      kind: "generation",
+      source: { provider: "novelai", model: resolvedModel.codename },
+      prompt: effectivePrompt,
     });
   } catch (error) {
     if (error instanceof QuotaUnavailableError) {

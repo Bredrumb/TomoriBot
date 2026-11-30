@@ -5,6 +5,7 @@ import {
 } from "@/utils/provider/providerUsage";
 import { localizedCopy } from "../../helpers/localeCases";
 import { createSpeechCallerFixture } from "../../helpers/speechCallers";
+import * as voiceDelivery from "@/utils/discord/webhook/voiceMessageDelivery";
 import { getAvailableToolsWithMCP } from "@/tools/availability";
 import type { ChatInputCommandInteraction, Client } from "discord.js";
 import { execute as generateVoiceMessage } from "@/commands/generate/voice-message";
@@ -315,6 +316,72 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted speech synthesis lifecycle and fall
       await deleteStoredVoiceSample(storedPath);
       await testSql`UPDATE persona_voice_configs SET speech_voice_sample_id = NULL WHERE persona_id = ${refs.personaId}`;
       await testSql`DELETE FROM voice_samples WHERE sample_id = ${sample.sample_id}`;
+    }
+  });
+
+  it("either posts the transcript caption or stores the spoken text in both callers, never both", async () => {
+    let persona = createPersona({
+      persona_id: refs.personaId,
+      server_id: refs.serverId,
+      speech_voice_design_prompt: "Warm narration",
+      voice_source_priority: "design",
+    });
+    const callers = createSpeechCallerFixture(() => persona);
+    const caption = spyOn(voiceDelivery, "postVoiceTranscriptCaption").mockResolvedValue(undefined);
+    const runCommand = async () => {
+      const command = makeFakeInteraction({ guildId: FIXTURE_IDS.serverDiscId, channel: callers.channel });
+      Object.assign(command.interaction.options, { getAttachment: () => null });
+      await generateVoiceMessage(
+        {} as Client,
+        command.interaction as unknown as ChatInputCommandInteraction,
+        createUserRow({ user_id: refs.userId }),
+        "en-US",
+      );
+    };
+    const runTool = async () => {
+      const tool = new GenerateVoiceMessageTool();
+      const speechToolState: NonNullable<ToolAssemblyState["speechToolState"]> = { userId: refs.userId };
+      await getAvailableToolsWithMCP([tool], "google", {
+        server_id: String(refs.serverId),
+        speechToolState,
+        activePersonaHasElevenlabsVoice: false,
+        activePersonaVoiceDesignPrompt: persona.speech_voice_design_prompt,
+        activePersonaVoiceSourcePriority: "design",
+        llm: persona.llm,
+        config: persona.config,
+      });
+      const result = await tool.execute({ title: "test", script: "Hello" }, {
+        tomoriState: persona,
+        channel: callers.channel,
+        internalUserId: refs.userId,
+        streamContext: { speechToolState },
+        locale: "en-US",
+      } as unknown as ToolContext);
+      expect(result.success).toBe(true);
+    };
+    await testSql`DELETE FROM minimal_notice_refs WHERE message_disc_id LIKE 'synthetic-message-%'`;
+    try {
+      for (const chatMode of [true, false]) {
+        persona = { ...persona, config: { ...persona.config, voice_transcript_chat_mode: chatMode } };
+        for (const run of [runCommand, runTool]) {
+          const captionsBefore = caption.mock.calls.length;
+          const deliveredBefore = callers.delivered;
+          await run();
+
+          expect(callers.delivered).toBe(deliveredBefore + 1);
+          const [stored] = await testSql<Array<{ ref_kind: string; generation_prompt: string }>>`
+            SELECT ref_kind, generation_prompt FROM minimal_notice_refs
+            WHERE message_disc_id = ${`synthetic-message-${callers.delivered}`}
+          `;
+          expect(caption.mock.calls.length).toBe(captionsBefore + (chatMode ? 1 : 0));
+          if (chatMode) expect(stored).toBeUndefined();
+          else expect(stored).toEqual({ ref_kind: "voice", generation_prompt: "Hello" });
+        }
+      }
+    } finally {
+      caption.mockRestore();
+      callers.restore();
+      await testSql`DELETE FROM minimal_notice_refs WHERE message_disc_id LIKE 'synthetic-message-%'`;
     }
   });
 

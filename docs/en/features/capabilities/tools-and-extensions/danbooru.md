@@ -20,7 +20,9 @@ up tags before using her image-generation tool:
 Each lookup posts a **Danbooru Tag Lookup** card listing what was found, with the character's
 tags in a block you can paste into a manual `/generate image` prompt. The card stays visible at
 every notice verbosity, and later replies can reuse its tags without searching again. Hide it
-under `/config` > Behavior > Notices like any other notice.
+under `/config` > Behavior > Notices like any other notice. When the persona looks tags up on its
+own, such as during a Natural Nudge or a reminder, the card goes only to the thought log (if your
+server has one), so a later reply searches again when it needs those tags.
 
 ### Art Search and Post Reading
 <!-- anchor: art-search-and-post-reading -->
