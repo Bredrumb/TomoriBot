@@ -163,15 +163,15 @@ Supporting services that pipelines depend on.
 
 Production infrastructure on a single Hetzner host.
 
-- [`wiki/cloud/hetzner/`](./en/wiki/cloud/hetzner/README.md): the production host and the migration
-  runbook from Azure.
+- [`wiki/cloud/hetzner/`](./en/wiki/cloud/hetzner/README.md): the production host and its
+  operations guide.
 
 These pages live on the `release` branch under `docs/en/wiki/cloud/`, next to the `deploy/` tree
 they document. A `main` checkout omits them so a self-hoster's clone carries only the bot. Read one
 without switching branches:
 
 ```bash
-git show release:docs/en/wiki/cloud/hetzner/migration.md
+git show release:docs/en/wiki/cloud/hetzner/operations.md
 ```
 
 ## Meet Tomori (order 6)

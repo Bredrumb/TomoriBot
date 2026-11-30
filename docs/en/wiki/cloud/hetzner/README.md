@@ -5,7 +5,7 @@ sidebar:
   hidden: true
 ---
 
-Production runs on a single Hetzner host. The [migration runbook](./migration) records the
-staging, restore, backup, and callback checks that moved production off Azure.
+Production runs on a single Hetzner host. The [operations guide](./operations) covers host
+preparation, backups, automated releases, recovery, and moving to a replacement host.
 
 The deployment source is `deploy/hetzner/` on `release`. Keep cloud deployment changes on that branch.
