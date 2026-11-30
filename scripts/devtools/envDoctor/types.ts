@@ -1,12 +1,4 @@
-export type ScanLanguage =
-  | "typescript"
-  | "python"
-  | "shell"
-  | "powershell"
-  | "dockerfile"
-  | "compose"
-  | "terraform"
-  | "workflow";
+export type ScanLanguage = "typescript" | "python" | "shell" | "powershell" | "dockerfile" | "compose" | "workflow";
 
 // Only runtime, tooling, and infra roles keep a variable alive, so variables read solely in test or inactive code
 // remain removal candidates.
@@ -29,7 +21,6 @@ export type DeclarationLayer =
   | "compose-environment"
   | "dockerfile-env"
   | "dockerfile-arg"
-  | "terraform-env"
   | "workflow-env";
 
 export type Confidence = "high" | "medium" | "low";

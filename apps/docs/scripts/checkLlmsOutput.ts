@@ -6,8 +6,6 @@ import { DEFAULT_DOCS_LOCALE_ID, PUBLISHED_DOCS_LOCALES } from "../../../src/con
 const distRoot = fileURLToPath(new URL("../dist/", import.meta.url));
 const contentRoot = fileURLToPath(new URL("../src/content/docs/", import.meta.url));
 const forbiddenWikiTitles = [
-  "# Azure Production Data Inspection",
-  "# Azure Terraform State Recovery",
   "# Refactor Record",
   "# Threat Models",
   "# Wiki",

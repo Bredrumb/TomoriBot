@@ -161,14 +161,14 @@ Supporting services that pipelines depend on.
 
 ### Cloud
 
-Production infrastructure on cloud provider services (Azure, AWS, GCP).
+Production infrastructure on a single Hetzner host.
 
-These pages live on the `release` branch under `docs/en/wiki/cloud/`, next to the `terraform/` and
-`deploy/` trees they document. A `main` checkout omits them so a self-hoster's clone carries only
-the bot. Read one without switching branches:
+These pages live on the `release` branch under `docs/en/wiki/cloud/`, next to the `deploy/` tree
+they document. A `main` checkout omits them so a self-hoster's clone carries only the bot. Read one
+without switching branches:
 
 ```bash
-git show release:docs/en/wiki/cloud/azure/azure-production-deployment.md
+git show release:docs/en/wiki/cloud/hetzner/migration.md
 ```
 
 ## Meet Tomori (order 6)
