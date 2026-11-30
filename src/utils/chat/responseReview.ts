@@ -91,6 +91,7 @@ export interface TurnUsageEntry {
   model: string;
   source: "measured" | "estimated";
   usage: TokenUsage;
+  credentialProvider?: string;
 }
 
 export interface ResponseReviewState {
@@ -766,6 +767,7 @@ async function reviewCandidate(
                     model: model ?? "",
                     source: "measured",
                     usage: reported,
+                    credentialProvider: resolved.usageContext?.credentialProvider,
                   });
                   reportProviderUsage(resolved.usageContext, {
                     modelCodename: model ?? "",

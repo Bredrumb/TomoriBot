@@ -87,7 +87,7 @@ import { processEmbedsFromMessage } from "@/utils/chat/contextEmbeds";
 import { getCachedImpersonatedUserIdForWebhook } from "@/utils/chat/webhookIdentity";
 import { normalizeRenderModifierName, resolveRenderModifierSourcePersona } from "@/utils/discord/renderModifierParser";
 import { primePersonaSpriteMessageRecords } from "@/utils/cache/personaSpriteMessageCache";
-import { resolveMinimalNoticeBodies } from "@/utils/discord/minimalNoticeBodies";
+import { type MinimalNoticeBody, resolveMinimalNoticeBodies } from "@/utils/discord/minimalNoticeBodies";
 import { isSeededTurnAnchor } from "@/utils/discord/turnAnchor";
 import {
   AGENDA_NOTICE_AUTHOR_ID,
@@ -1248,7 +1248,7 @@ async function simplifyMessage(
   messageProxyIdentitiesByMessageId: Map<string, MessageProxyHistoryIdentity>,
   messageProxyUsers: Map<string, MessageProxyConversationUser>,
   blockedContextUserIds: Set<string>,
-  minimalNoticeBodies: ReadonlyMap<string, string>,
+  minimalNoticeBodies: ReadonlyMap<string, MinimalNoticeBody>,
   fetchedMessagesById: ReadonlyMap<string, Message | null>,
 ): Promise<{ message: SimplifiedMessageForContext; isDebug: boolean } | null> {
   const isJoin = msg.type === MessageType.UserJoin;
@@ -1423,10 +1423,12 @@ async function simplifyMessage(
   const preLocalImageCount = imageAttachments.length;
   const preLocalVideoCount = videoAttachments.length;
   let hasProcessedEmbed = false;
+  const minimalNoticeBody = minimalNoticeBodies.get(msg.id);
   const embedResult = processEmbedsFromMessage({
     embeds: msg.embeds,
     components: msg.components,
-    minimalNoticeBody: minimalNoticeBodies.get(msg.id),
+    minimalNoticeBody: minimalNoticeBody?.text,
+    generationPrompt: minimalNoticeBody?.generationPrompt,
     content,
     completionContent,
     imageAttachments,
@@ -1444,6 +1446,7 @@ async function simplifyMessage(
     videoAttachments,
     documentAttachments,
     voiceTranscriptChatMode: turn.persona.config.voice_transcript_chat_mode ?? true,
+    spokenText: minimalNoticeBody?.spokenText,
     appendTextHint: (hint) => {
       content = content ? `${content} ${hint}` : hint;
     },

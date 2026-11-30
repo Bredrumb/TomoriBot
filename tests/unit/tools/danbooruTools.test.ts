@@ -432,6 +432,22 @@ function contextIn(channel: unknown, persona = createPersona()): ToolContext {
   } as unknown as ToolContext;
 }
 
+describe("danbooru_search_tags card delivery", () => {
+  it.each([
+    ["posts the tag card in a requested turn", false, 1],
+    ["keeps the tag card out of an unrequested turn's channel", true, 0],
+  ] as const)("%s", async (_label, suppressProgressNotices, expectedPosts) => {
+    fetchSpy = stubDanbooru([]);
+    const sent: unknown[] = [];
+    const context = { ...contextIn(guildChannel(false, sent)), suppressProgressNotices };
+
+    const result = await new DanbooruSearchTagsTool().execute({ queries: ["ryza"] }, context);
+
+    expect(result.success).toBe(true);
+    expect(sent).toHaveLength(expectedPosts);
+  });
+});
+
 describe("Danbooru post references", () => {
   it.each([
     ["11218685", 11218685],

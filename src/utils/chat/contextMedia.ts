@@ -482,6 +482,7 @@ export function appendDirectMediaFromMessage(args: {
   videoAttachments: SimplifiedMessageForContext["videoAttachments"];
   documentAttachments: NonNullable<SimplifiedMessageForContext["documentAttachments"]>;
   voiceTranscriptChatMode: boolean;
+  spokenText?: string;
   appendTextHint: (hint: string) => void;
   appendCompletionText?: (text: string) => void;
 }): void {
@@ -495,14 +496,16 @@ export function appendDirectMediaFromMessage(args: {
   appendSupportedMediaFromMessage(args.message, args.imageAttachments, args.videoAttachments);
   appendComponentMediaFromMessage(args.message, args.imageAttachments, args.videoAttachments);
   appendDocumentAttachmentsFromMessage(args.message, args.documentAttachments);
-  if (args.voiceTranscriptChatMode) return;
   for (const attachment of args.message.attachments.values()) {
     if (!isAudioAttachment(attachment)) continue;
-    const cached = getCachedVoiceTranscript(args.message.id);
-    if (cached?.source === "user_stt") args.appendCompletionText?.(cached.transcript);
+    // Stored persona speech exists only when no caption was posted, so it is read whichever mode is now active.
+    const cached = args.voiceTranscriptChatMode ? null : getCachedVoiceTranscript(args.message.id);
+    const transcript = args.spokenText ?? (cached?.source === "user_stt" ? cached.transcript : undefined);
+    if (!transcript && args.voiceTranscriptChatMode) continue;
+    if (transcript) args.appendCompletionText?.(transcript);
     args.appendTextHint(
-      cached?.source === "user_stt"
-        ? `[System: This was sent as a voice message.]\n${cached.transcript}`
+      transcript
+        ? `[System: This was sent as a voice message.]\n${transcript}`
         : formatAudioAttachmentHint(attachment.name ?? "audio"),
     );
   }

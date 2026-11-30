@@ -598,7 +598,7 @@ export async function assemblePromptInspection(request: PromptInspectionRequest)
           formatTargetEmbedForContext(
             {
               title: cv2Notice.title,
-              description: cv2Notice.description ?? minimalNoticeBodies.get(message.id) ?? "",
+              description: cv2Notice.description ?? minimalNoticeBodies.get(message.id)?.text ?? "",
             },
             noticeCheck.type,
             botNickname,

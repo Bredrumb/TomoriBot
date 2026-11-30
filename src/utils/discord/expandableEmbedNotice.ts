@@ -303,11 +303,24 @@ async function routeHideableNotice(
     }
   }
 
-  const logLabel = `${isVisible ? "Minimal" : "Hidden"} ${noticeKey} notice`;
+  await mirrorNoticeToThoughtLog(
+    context,
+    hintedOptions,
+    deliver,
+    `${isVisible ? "Minimal" : "Hidden"} ${noticeKey} notice`,
+  );
+}
+
+async function mirrorNoticeToThoughtLog(
+  context: ToolContext,
+  options: StandardEmbedOptions,
+  deliver: NoticeDelivery,
+  logLabel: string,
+): Promise<void> {
   try {
     const target = await resolveHiddenNoticeTarget(context, logLabel);
     if (!target) return;
-    await deliver(target.channel, withThoughtLogSource(context, hintedOptions), target.webhookContext);
+    await deliver(target.channel, withThoughtLogSource(context, options), target.webhookContext);
   } catch (error) {
     log.warn(`${logLabel}: Failed to route to the thought log`, error as Error);
   }
@@ -368,12 +381,29 @@ export async function sendTaskEmbedWithExpand(
   );
 }
 
+function deliverNoticeContainer(locale: string): NoticeDelivery {
+  return (channel, options, webhookContext) => sendNoticeContainerMessage(channel, locale, options, webhookContext);
+}
+
 export function sendToolNoticeContainer(
   context: ToolContext,
   noticeKey: ToolNoticeKey,
   embedOptions: StandardEmbedOptions,
 ): Promise<void> {
-  return routeHideableNotice(context, noticeKey, embedOptions, (channel, options, webhookContext) =>
-    sendNoticeContainerMessage(channel, context.locale, options, webhookContext),
+  return routeHideableNotice(context, noticeKey, embedOptions, deliverNoticeContainer(context.locale));
+}
+
+export async function sendLookupNoticeContainer(
+  context: ToolContext,
+  noticeKey: ToolNoticeKey,
+  embedOptions: StandardEmbedOptions,
+): Promise<void> {
+  if (!context.suppressProgressNotices) return sendToolNoticeContainer(context, noticeKey, embedOptions);
+  if (!context.mirrorSuppressedProgressNotices) return;
+  await mirrorNoticeToThoughtLog(
+    context,
+    { ...embedOptions, configHint: true },
+    deliverNoticeContainer(context.locale),
+    `Suppressed ${noticeKey} notice`,
   );
 }

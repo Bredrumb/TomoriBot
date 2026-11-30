@@ -456,6 +456,7 @@ export async function runActiveNudgeCheck(
       margin: matched.margin,
       matcherInputTokens: matched.usage?.inputTokens,
       matcherOutputTokens: matched.usage?.outputTokens,
+      matcherCredentialProvider: matched.credentialProvider,
     });
     if (pausesActiveNudgeChecks(matched)) budget.pause(check.serverId, Date.now());
     // Not counted toward the failure stop, so a broken matcher cannot also stop the server's idle nudges.

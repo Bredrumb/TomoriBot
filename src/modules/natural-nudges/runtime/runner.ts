@@ -360,7 +360,11 @@ export async function runIdleNudgeAttempt(input: IdleNudgeAttempt): Promise<Atte
   if (!canRunScheduledWork(input.work)) return "aborted";
   const usage =
     "usage" in planned && planned.usage
-      ? { plannerInputTokens: planned.usage.inputTokens, plannerOutputTokens: planned.usage.outputTokens }
+      ? {
+          plannerInputTokens: planned.usage.inputTokens,
+          plannerOutputTokens: planned.usage.outputTokens,
+          plannerCredentialProvider: planned.credentialProvider,
+        }
       : {};
   const plannerModel = "model" in planned ? planned.model : undefined;
 

@@ -45,7 +45,7 @@ export async function buildConversationContext(
     if (notice) {
       messageContent = appendEmbedContent(messageContent, {
         title: notice.title,
-        description: notice.description ?? minimalNoticeBodies.get(msg.id) ?? null,
+        description: notice.description ?? minimalNoticeBodies.get(msg.id)?.text ?? null,
       });
     }
 
