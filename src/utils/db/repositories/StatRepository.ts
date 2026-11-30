@@ -4,6 +4,7 @@ import { REWARD_HEAT_MULTIPLIER } from "@/modules/natural-nudges/runtime/tuning"
 import type { StatMetric } from "@/constants/statMetrics";
 import { PERSONA_AGNOSTIC_METRICS } from "@/constants/statMetrics";
 import { sql, withTransientDbRetry } from "@/utils/db/client";
+import { metricSampleRepository } from "@/utils/db/repositories/MetricSampleRepository";
 import { ownedServersOnly } from "@/utils/db/repositories/shardFilter";
 import type { ShardTopology } from "@/utils/discord/shardOwnership";
 import { log } from "@/utils/misc/logger";
@@ -26,6 +27,7 @@ export interface RecordStatInput {
   // Empty string is the sentinel for scalar metrics so scalar and keyed counters share one PK structure.
   metricKey?: string;
   delta?: number;
+  credentialProvider?: string;
 }
 
 interface StatBufferEntry {
@@ -202,6 +204,15 @@ class StatRepository implements IRepository<null> {
     const metricKey = input.metricKey ?? "";
     const bucket = currentBucketDate();
     const now = new Date();
+
+    // Grafana subtracts these samples from stat_counters by day and key, so each must mirror a counted delta.
+    if (input.credentialProvider)
+      void metricSampleRepository.recordSample("stat_credential", {
+        metric,
+        metric_key: metricKey,
+        credential_provider: input.credentialProvider,
+        delta,
+      });
 
     const key = this.bufferKey({ serverId, userId, lineageId, metric, metricKey, bucket });
     const existing = this.buffer.get(key);

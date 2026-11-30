@@ -704,6 +704,7 @@ export async function execute(
         metric: "video_generated",
         // Key by model codename for a per-model generation breakdown at read time.
         metricKey: modelCodename,
+        credentialProvider: videoCreds.usageContext?.credentialProvider,
       });
     }
     log.success(`Video generated in ${elapsedSec}s via ${displayModelName}`);

@@ -368,6 +368,7 @@ export class GenerateVoiceMessageTool extends BaseTool {
         lineageId: context.tomoriState.persona_lineage_id ?? 0,
         metric: "audio_generated",
         metricKey: synthesisResult.backendKey,
+        credentialProvider: synthesisResult.attempts?.at(-1)?.managedProvider ?? undefined,
       });
     }
 

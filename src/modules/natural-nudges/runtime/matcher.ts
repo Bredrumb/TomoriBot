@@ -72,6 +72,7 @@ export interface MatcherResult {
   model: string;
   margin?: number;
   usage?: TokenUsage;
+  credentialProvider?: string;
   // Only LLM backends set this on HTTP 429, because the Decision path reports only a generic HTTP failure.
   rateLimited?: boolean;
 }
@@ -220,11 +221,14 @@ async function matchWithDecision(
       },
     ],
   });
-  return decisionOutcome(
-    result,
-    backend.model,
-    options.map((option) => option.id),
-  );
+  return {
+    ...decisionOutcome(
+      result,
+      backend.model,
+      options.map((option) => option.id),
+    ),
+    credentialProvider: backend.credentialProvider,
+  };
 }
 
 async function matchWithLlm(
@@ -279,7 +283,7 @@ async function matchWithLlm(
   if (result && !result.success && result.failure === "malformed" && result.malformed && !abortSignal.aborted) {
     result = await ask(`${userPrompt}\n\n${formatStructuredRetryNote(result.malformed)}`);
   }
-  const base = { kind: "llm" as const, model, usage };
+  const base = { kind: "llm" as const, model, usage, credentialProvider: resolved.usageContext?.credentialProvider };
   if (!result) return { ...base, choice: null, reason: "check_cap_reached" };
   if (result.success) {
     return result.data.topic === MATCHER_NONE_ID
