@@ -1,8 +1,5 @@
--- Migration 111 down: Restore the legacy `#name` channel scopes from legacy_channel_scope_tags.
---
--- Every copied scope is restored, including rows already resolved, because the previous code reads
--- only the names. channel_disc_ids stays in place: schema.sql and schema_rag.sql own that column.
--- Once a later release drops legacy_channel_scope_tags, the names are no longer recoverable here.
+-- Resolved rows are restored too, because the previous code reads only the names.
+-- channel_disc_ids stays in place because schema.sql and schema_rag.sql own that column.
 
 DO $$
 BEGIN

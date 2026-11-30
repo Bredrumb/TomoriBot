@@ -1,6 +1,3 @@
--- Move durable user settings to their personalization owner and add the
--- persona-relative naming model used by commands, tools, and context rendering.
-
 ALTER TABLE user_personalization_configs
   ADD COLUMN IF NOT EXISTS user_nickname TEXT,
   ADD COLUMN IF NOT EXISTS personal_deliberate_tool_mode TEXT NOT NULL DEFAULT 'follow',

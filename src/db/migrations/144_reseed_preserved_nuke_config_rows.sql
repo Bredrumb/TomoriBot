@@ -1,4 +1,4 @@
--- Recreates setup-seeded rows that a persona-preserving /nuke deleted, because config writers only UPDATE them.
+-- Config writers only UPDATE their rows, so a persona-preserving /nuke must leave these reseeded.
 INSERT INTO server_chat_configs (server_id)
 SELECT s.server_id FROM servers s
 WHERE EXISTS (SELECT 1 FROM personas p WHERE p.server_id = s.server_id AND p.is_alter = false)

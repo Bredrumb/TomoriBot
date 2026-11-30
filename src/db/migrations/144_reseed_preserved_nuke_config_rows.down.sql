@@ -1,4 +1,1 @@
--- No-op rollback.
---
--- The forward migration only inserts default rows that were missing. Reversing it would require knowing which
--- rows it created versus rows that setup, /reset config, or a later nuke created after it ran.
+-- No-op: the forward migration only inserts missing defaults, and later writers may have created the same rows.

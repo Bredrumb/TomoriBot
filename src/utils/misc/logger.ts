@@ -212,6 +212,8 @@ const CREDENTIAL_REDACTIONS: ReadonlyArray<readonly [RegExp, string]> = [
   ],
   [/\b(sk-(?:proj-|ant-|or-)?(?:live-)?[a-zA-Z0-9_-]{20,})\b/gi, REDACTED],
   [/\b(AIza[0-9A-Za-z\-_]{30,40})\b/g, REDACTED],
+  // Google AI Studio can issue Gemini keys starting with `AQ.` instead of `AIza`, so both shapes must stay redacted.
+  [/\bAQ\.[A-Za-z0-9_-]{30,}(?:\.[A-Za-z0-9_-]+)*/g, REDACTED],
   [/\b(nvapi-[a-zA-Z0-9_-]{20,})\b/gi, REDACTED],
   // discord.js request URLs carry the API version (`/api/v10/webhooks/<id>/<token>`), unlike pasted webhook URLs.
   [

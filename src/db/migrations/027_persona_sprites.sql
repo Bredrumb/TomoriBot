@@ -1,7 +1,3 @@
--- Persona sprite images for render-modifier delivery.
--- A sprite belongs to one persona and is selected by a normalized label key
--- parsed from generated prefixes like "Tomori (mad):".
-
 CREATE TABLE IF NOT EXISTS persona_sprites (
   sprite_id SERIAL PRIMARY KEY,
   persona_id INT NOT NULL,

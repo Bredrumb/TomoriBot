@@ -1,10 +1,3 @@
--- Migration 021: Decouple image tags from NovelAI naming.
---
--- Character/user image tags are now provider-neutral physical appearance tags.
--- Server default positive/negative tags are shared image-generation defaults;
--- NovelAI still consumes both, and standard image backends can consume the
--- positive prompt guidance plus any backend-supported negative prompt channel.
-
 DO $$
 DECLARE
   item RECORD;

@@ -1,9 +1,6 @@
--- Migration 070 moves custom endpoint identity to durable connection IDs and literal model names.
--- It also preserves coexistence, saved credentials, and telemetry while making labels unique.
-
 BEGIN;
 
--- Capture old provider keys before label suffixing or dropping them.
+-- Old provider keys are derived from the original labels, so they must be captured before suffixing.
 CREATE TEMP TABLE tmp_connection_keys ON COMMIT DROP AS
 SELECT
   cec.connection_id,
@@ -18,7 +15,6 @@ SELECT
   'custom:' || cec.connection_id AS new_provider_key
 FROM custom_endpoint_connections cec;
 
--- Suffix collision labels for distinct connections that share (owner, label, capability)
 DO $$
 DECLARE
   rec RECORD;
@@ -63,7 +59,6 @@ BEGIN
   END LOOP;
 END $$;
 
--- Replace URL-sensitive uniqueness with owner, label, and capability identity.
 DROP INDEX IF EXISTS idx_custom_endpoint_connections_server_unique;
 DROP INDEX IF EXISTS idx_custom_endpoint_connections_user_unique;
 
@@ -75,7 +70,6 @@ CREATE UNIQUE INDEX idx_custom_endpoint_connections_user_unique
   ON custom_endpoint_connections(user_id, label, capability)
   WHERE server_id IS NULL;
 
--- Clone and migrate saved provider configurations to connection-keyed providers.
 INSERT INTO saved_provider_configs (
   server_id,
   provider,
@@ -244,7 +238,6 @@ WHERE k.user_id IS NOT NULL
   AND uspc.user_id = k.user_id
   AND uspc.provider = k.old_provider_key;
 
--- Backfill stat_counters metric keys from old codenames to literal model names.
 CREATE TEMP TABLE tmp_stat_key_map (
   metric TEXT NOT NULL,
   old_key TEXT NOT NULL,
@@ -355,7 +348,6 @@ FROM (
 ) combined
 GROUP BY server_id, user_id, persona_lineage_id, metric, target_metric_key, bucket;
 
--- Rewrite model tables to literal model codenames and connection-keyed providers.
 UPDATE llms l
 SET
   llm_provider = 'custom:' || cec.connection_id,

@@ -1,6 +1,4 @@
--- Rollback 110: drop Natural Nudges.
---
--- Agendas and fire rows are runtime state; dropping them only forgets past nudges.
+-- Agendas and fire rows are runtime state, so dropping them only forgets past nudges.
 
 DROP TABLE IF EXISTS natural_nudge_agendas;
 DROP TABLE IF EXISTS natural_nudge_fires;

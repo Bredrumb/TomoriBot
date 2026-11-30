@@ -226,7 +226,11 @@ export abstract class BaseStreamAdapter implements StreamProvider {
   // Subclasses overriding this hook must call `super.onProviderError()` before yielding the error chunk because
   // `provider_error` is the only failure metric.
   protected onProviderError(_error: unknown, providerError: ProviderError, context?: StreamContext): void {
-    recordProviderErrorStat(this.adapterInfo.name, providerError, context);
+    recordProviderErrorStat(this.providerErrorStatName(context), providerError, context);
+  }
+
+  protected providerErrorStatName(_context?: StreamContext): string {
+    return this.adapterInfo.name;
   }
 
   getProviderInfo(): {

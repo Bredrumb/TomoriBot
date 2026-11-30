@@ -1,13 +1,3 @@
--- Shared, official preset sprites resolved live by pointer personas.
---
--- Unlike persona_sprites (keyed by persona_id, one set per server persona),
--- preset_sprites are keyed by the official preset identity
--- (preset_lineage_id, preset_language) and shared across every server whose
--- default persona still points at that preset. Images live once in shared
--- object storage (the `presets/` prefix) and are referenced by URL, so N servers
--- cost one copy. A pointer persona resolves these live; materialization copies
--- them into persona_sprites (reusing the shared URL, not duplicating bytes).
-
 CREATE TABLE IF NOT EXISTS preset_sprites (
   preset_sprite_id SERIAL PRIMARY KEY,
   preset_lineage_id BIGINT NOT NULL,

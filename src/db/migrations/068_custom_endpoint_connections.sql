@@ -1,10 +1,4 @@
--- Migration 068: Split custom endpoints into connection and model registration rows.
---
--- A logical connection is scoped by (owner, label, capability) with connection metadata
--- (api_style, endpoint_url, requires_auth). Model registrations under custom_endpoints
--- retain only model-specific fields and reference custom_endpoint_connections via connection_id.
--- Encrypted credentials and key_version remain canonical in saved_provider_configs and
--- user_saved_provider_configs.
+-- Encrypted credentials stay in the saved provider config tables, not on these rows.
 
 CREATE TABLE IF NOT EXISTS custom_endpoint_connections (
   connection_id SERIAL PRIMARY KEY,
@@ -40,9 +34,8 @@ CREATE TRIGGER update_custom_endpoint_connections_timestamp
 ALTER TABLE custom_endpoints
   ADD COLUMN IF NOT EXISTS connection_id INT REFERENCES custom_endpoint_connections(connection_id) ON DELETE CASCADE;
 
--- Backfill connections and link model rows only while legacy columns exist.
--- Distinct (api_style, endpoint_url) pairs preserve divergent connections as distinct IDs.
--- Disagreements on requires_auth use bool_or to preserve the stricter requirement.
+-- The guard skips reruns because this migration drops the legacy endpoint_url column.
+-- bool_or keeps the stricter requires_auth when duplicate legacy rows disagree.
 DO $$
 BEGIN
   IF EXISTS (

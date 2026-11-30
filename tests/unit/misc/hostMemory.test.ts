@@ -31,6 +31,12 @@ const SWAPS = `Filename\t\t\t\tType\t\tSize\t\tUsed\t\tPriority
 
 const ZRAM_MM_STAT = "742866944 194764825 200683520        0 336125952       72 13958232     2683   879616\n";
 
+const CPU_PRESSURE = `some avg10=12.40 avg60=8.15 avg300=3.02 total=902331847
+full avg10=0.00 avg60=0.00 avg300=0.00 total=0
+`;
+
+const LOADAVG = "2.31 1.87 1.42 3/612 48213\n";
+
 function vmstat(swapIn: number, swapOut: number, majorFaults: number): string {
   return `nr_free_pages 17201\npswpin ${swapIn}\npswpout ${swapOut}\npgmajfault ${majorFaults}\n`;
 }
@@ -43,6 +49,8 @@ const FULL_SOURCES: Record<string, string> = {
   "/proc/meminfo": MEMINFO,
   "/proc/pressure/memory": MEM_PRESSURE,
   "/proc/pressure/io": IO_PRESSURE,
+  "/proc/pressure/cpu": CPU_PRESSURE,
+  "/proc/loadavg": LOADAVG,
   "/proc/swaps": SWAPS,
   "/sys/block/zram0/mm_stat": ZRAM_MM_STAT,
   "/proc/vmstat": vmstat(192763062, 165879498, 201968715),
@@ -64,6 +72,9 @@ describe("collectHostMemorySnapshot", () => {
     expect(fields?.mem_full_avg60).toBe(2.66);
     expect(fields?.io_full_avg60).toBe(1.04);
     expect(fields?.io_some_avg10).toBe(4.23);
+    expect(fields?.cpu_some_avg60).toBe(8.15);
+    expect(fields?.load_1m).toBe(2.31);
+    expect(fields?.load_5m).toBe(1.87);
   });
 
   it("splits swap usage per device", async () => {

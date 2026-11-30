@@ -1,5 +1,3 @@
--- Migration 125 Rollback: Restore nai_char_ref_url
-
 DO $$
 DECLARE
   target_table TEXT;

@@ -24,13 +24,18 @@ const DASH_SCAN_PATTERN = /—|–| -- /g;
 const LOCALE_PATH_PATTERN = /(?:^|\/)src\/locales\//;
 const HASH_COMMENT_FILE_PATTERN = /(?:^|[\\/])(?:dockerfile|[^\\/]+\.dockerfile)$|\.(?:ya?ml|sh|ps1|py|toml)$/i;
 const DOCKERFILE_PATH_PATTERN = /(?:^|[\\/])(?:dockerfile|[^\\/]+\.dockerfile)$/i;
+const SQL_PATH_PATTERN = /\.sql$/i;
+const COMMENT_MARKER_PREFIX = { "#": /^#+/, "--": /^-{2,}/, "//": /^\/\/+/ } as const;
 const NUMBERED_PREFIX_PATTERNS = [
   String.raw`\d+[a-z]?(?:\.\d+[a-z]?)*(?:-\d+[a-z]?)*\.`,
   String.raw`\d+\.\d+[a-z]?`,
   String.raw`\d+[a-z]?(?:\.\d+[a-z]?)*(?:-\d+[a-z]?)*\)`,
 ];
-const NUMBERED_LINE_PATTERN = new RegExp(String.raw`^(?://|#)\s*(?:${NUMBERED_PREFIX_PATTERNS.join("|")})\s+(?=[A-Z])`);
-const RULE_HEAD_PATTERN = /^(?:\/\/|\*|#)\s*Rule\s*#?\d+(?:\s*(?:,|&|and)\s*#?\d+)*\s*[:,]?/;
+// Only a bare `2.` or `2)` may precede a lowercase word, because `2.5 seconds` is a measurement rather than a step.
+const NUMBERED_LINE_PATTERN = new RegExp(
+  String.raw`^(?://|#|--)\s*(?:(?:${NUMBERED_PREFIX_PATTERNS.join("|")})\s+(?=[A-Z])|\d+[a-z]?[.)]\s+(?=[a-z_\x60])|(?:Step|Phase|Stage|Pass)\s*#?\d+[a-z]?(?:\.\d+)*\s*[:.)])`,
+);
+const RULE_HEAD_PATTERN = /^(?:\/\/|\*|#|--)\s*Rule\s*#?\d+(?:\s*(?:,|&|and)\s*#?\d+)*\s*[:,]?/;
 const ACTION_HEADS = [
   "Abort",
   "Get",
@@ -79,14 +84,24 @@ const ACTION_HEADS = [
   "Throw",
   "Trim",
   "Wait",
+  "Backfill",
+  "Drop",
+  "Grant",
+  "Insert",
+  "Recreate",
+  "Rename",
+  "Restore",
+  "Revert",
+  "Seed",
 ];
-const ACTION_HEAD_PATTERN = new RegExp(String.raw`^(?://|#)\s*(?:${ACTION_HEADS.join("|")})\b`);
+const ACTION_HEAD_PATTERN = new RegExp(String.raw`^(?://|#|--)\s*(?:${ACTION_HEADS.join("|")})\b`);
 const REASON_SIGNALS = [
   "because",
   "cannot",
   "compatibility",
   "fallback",
   "invariant",
+  "means",
   "must",
   "otherwise",
   "prevents?",
@@ -106,7 +121,7 @@ const RATIONALE_PATTERN = new RegExp(
 // Units are contract information a caller cannot infer from a name or type.
 const UNIT_SIGNALS = ["bytes", "characters", "days", "hours", "milliseconds", "minutes", "seconds"];
 const REASON_PATTERN = new RegExp(String.raw`\b(?:${[...REASON_SIGNALS, ...UNIT_SIGNALS].join("|")})\b|[:(]`, "i");
-const SECTION_DIVIDER_PATTERN = /^(?:\/\/|#)\s*(?:[-=─]{3,}|[-=─]{2,}\s*[^-=─]+\s*[-=─]{2,})\s*$/;
+const SECTION_DIVIDER_PATTERN = /^(?:\/\/|#|--)\s*(?:[-=─]{3,}|[-=─]{2,}\s*[^-=─]+\s*[-=─]{2,})\s*$/;
 const PROPERTY_HEADING_PATTERN = /^[\p{L}\p{N}_]+(?:[ \t:_-]+[\p{L}\p{N}_]+)*:?$/u;
 const LICENSE_HEADER_PATTERN =
   /\bCopyright(?:\s+\(c\))?|\bSPDX-License-Identifier\s*:|\bLicensed under the\b|\bPermission is hereby granted\b/i;
@@ -115,6 +130,15 @@ const LICENSE_HEADER_PATTERN =
 const INLINE_SUPPRESSION_PATTERN =
   /biome-ignore|@ts-expect-error|@ts-ignore|eslint-disable|oxlint-disable|yaml-language-server:|shellcheck\s|noqa\b|type:\s*ignore|pyright:|pylint:|ruff:|hadolint\s|pragma:\s*no\s*cover|mypy:|fmt:|isort:/i;
 const TEST_PATH_PATTERN = /(?:^|\/)tests\//;
+const MONTH_NAMES = "January|February|March|April|May|June|July|August|September|October|November|December";
+// Only parenthesized stamps match, because a subject date such as a deprecation deadline is written into the sentence.
+const META_DATE_PATTERN = new RegExp(
+  String.raw`\((?:[^()]*?\s)?(?:${MONTH_NAMES})(?:\s+\d{1,2},?)?\s+20\d{2}\b[^()]*\)`,
+);
+const TOMBSTONE_PATTERN =
+  /\b(?:was|were)\s+here\b|\b(?:added|dropped|moved|removed|renamed|superseded)\b[^.]*?\bby\s+migration\s+\d+/i;
+// Case matters because the uppercase marker labels retired code, while "Deprecated models" describes live behavior.
+const DEPRECATED_MARKER_PATTERN = /^(?:\/\/|#|--)\s*DEPRECATED\b/;
 const NEW_COMMENT_MAX_LINES = 2;
 const EXPANDED_COMMENT_WORD_DELTA = 5;
 const STOPWORDS = new Set([
@@ -201,6 +225,8 @@ export function resolveAuditLimits(): CommentAuditLimits {
 export type CommentPolicyRule =
   | "duplicate-comment"
   | "expounded-comment"
+  | "meta-date"
+  | "tombstone-comment"
   | "long-comment-block"
   | "long-new-comment"
   | "orphaned-comment"
@@ -228,7 +254,13 @@ export interface CommentPolicyException {
   reason: string;
   rule: Exclude<
     CommentPolicyRule,
-    "expounded-comment" | "obvious-narration" | "redundant-heading" | "stale-exception" | "unexplained-comment"
+    | "expounded-comment"
+    | "meta-date"
+    | "obvious-narration"
+    | "redundant-heading"
+    | "stale-exception"
+    | "tombstone-comment"
+    | "unexplained-comment"
   >;
   text: string;
 }
@@ -327,9 +359,9 @@ export async function checkCommentPolicy(options: CommentPolicyOptions = {}): Pr
       ...options,
       baseSource: options.baseSources?.get(file),
     });
-    // Standalone servers, paired installers, and per-cloud workflows cannot import shared helpers, so cross-file
-    // duplicate checks stay on TypeScript.
-    if (options.auditNarration && !isHashCommentPath(file)) {
+    // Standalone servers, paired installers, per-cloud workflows, and frozen migrations cannot share helpers, so
+    // cross-file duplicate checks stay on TypeScript.
+    if (options.auditNarration && !isMarkerCommentPath(file)) {
       auditBlocks.blocks.push(...collectCommentBlocks(source, file));
     }
 
@@ -373,8 +405,8 @@ export function inspectCommentPolicySource(
   } = {},
 ): CommentPolicyFinding[] {
   const limits = options.auditLimits ?? DEFAULT_AUDIT_LIMITS;
-  if (isHashCommentPath(file)) {
-    const tokens = collectHashCommentTokens(source, file);
+  if (isMarkerCommentPath(file)) {
+    const tokens = collectMarkerCommentTokens(source, file);
     const commentLines: CommentLine[] = tokens.map((token) => ({
       file,
       kind: token.kind,
@@ -384,7 +416,8 @@ export function inspectCommentPolicySource(
     }));
     return [
       ...commentLines.flatMap((line) => inspectCommentLine(line, options)),
-      ...collectHashStructuralCommentFindings(tokens, file),
+      ...collectMarkerStructuralCommentFindings(tokens, file),
+      ...(options.auditNarration && isSqlPath(file) ? collectSqlFileHeadings(tokens, file) : []),
       ...(options.auditNarration ? collectLongCommentBlockFindings(source, file, limits) : []),
       ...collectNewCommentFindings(source, file, options.changedLines),
       ...collectExpoundedCommentFindings(source, options.baseSource, file, options.changedLines),
@@ -513,7 +546,7 @@ export function collectNewCommentFindings(
     text,
   });
 
-  const marker = isHashCommentPath(file) ? "#" : "//";
+  const marker = lineCommentMarker(file);
   for (const block of collectCommentBlocks(source, file)) {
     const changedCount = block.lineNumbers.filter((line) => changed.has(line)).length;
     if (changedCount === 0) continue;
@@ -554,12 +587,12 @@ function contentWords(normalized: string): Set<string> {
   return new Set(normalized.split(/[^a-z0-9_]+/).filter((word) => word.length >= 3 && !STOPWORDS.has(word)));
 }
 
-function blockAnchorLine(sourceLines: readonly string[], block: CommentBlock, isHash: boolean): string | undefined {
+function blockAnchorLine(sourceLines: readonly string[], block: CommentBlock, marker: string): string | undefined {
   const endLine = block.lineNumbers.at(-1) ?? block.startLine;
   for (let index = endLine; index < Math.min(sourceLines.length, endLine + 4); index += 1) {
     const trimmed = (sourceLines[index] ?? "").trim();
     if (!trimmed) continue;
-    if (isHash ? trimmed.startsWith("#") : trimmed.startsWith("//") || trimmed.startsWith("/*")) continue;
+    if (trimmed.startsWith(marker) || (marker === "//" && trimmed.startsWith("/*"))) continue;
     if (trimmed.length < 8 || /^(?:try|else|\}\s*else|finally|do)\b[\s{]*$/.test(trimmed)) return undefined;
     return trimmed;
   }
@@ -625,11 +658,10 @@ export function collectExpoundedCommentFindings(
     return [];
   }
 
-  const isHash = isHashCommentPath(file);
-  const marker = isHash ? "#" : "//";
+  const marker = lineCommentMarker(file);
   const baseLines = baseSource.split(/\r?\n/);
   const currentLines = source.split(/\r?\n/);
-  const baseAnchors = editedBase.map((block) => blockAnchorLine(baseLines, block, isHash));
+  const baseAnchors = editedBase.map((block) => blockAnchorLine(baseLines, block, marker));
   const usedBase = new Set<number>();
   const findings: CommentPolicyFinding[] = [];
 
@@ -642,7 +674,7 @@ export function collectExpoundedCommentFindings(
       if (exactIndex !== -1) usedBase.add(exactIndex);
       continue;
     }
-    const currentAnchor = blockAnchorLine(currentLines, current, isHash);
+    const currentAnchor = blockAnchorLine(currentLines, current, marker);
     const matchIndex = editedBase.findIndex(
       (base, index) => !usedBase.has(index) && sharesCommentOrigin(base, baseAnchors[index], current, currentAnchor),
     );
@@ -890,8 +922,30 @@ function inspectCommentLine(
     });
   }
 
+  const changed = options.changedLines?.get(comment.file)?.has(comment.line);
+  if ((options.auditNarration || changed) && META_DATE_PATTERN.test(comment.text)) {
+    findings.push({
+      file: comment.file,
+      line: comment.line,
+      message: "Remove the date of when this work happened; keep only dates that belong to the subject.",
+      rule: "meta-date",
+      severity: "warning",
+      text: comment.text.trim(),
+    });
+  }
+  if ((options.auditNarration || changed) && isTombstone(comment.text.trim())) {
+    findings.push({
+      file: comment.file,
+      line: comment.line,
+      message:
+        "This records code that no longer exists; remove it unless it guards a state real databases or callers can still be in.",
+      rule: "tombstone-comment",
+      severity: "warning",
+      text: comment.text.trim(),
+    });
+  }
+
   if (isNarrationCandidate(comment)) {
-    const changed = options.changedLines?.get(comment.file)?.has(comment.line);
     if (options.auditNarration || changed) {
       findings.push({
         file: comment.file,
@@ -989,6 +1043,10 @@ function collectRedundantHeadings(source: string, file: string): CommentPolicyFi
   };
   visit(sourceFile);
   return findings;
+}
+
+function isTombstone(text: string): boolean {
+  return TOMBSTONE_PATTERN.test(text) || DEPRECATED_MARKER_PATTERN.test(text);
 }
 
 function isNarrationCandidate(comment: CommentLine): boolean {
@@ -1146,8 +1204,12 @@ function collectInlineCommentKeys(source: string): Set<string> {
   return keys;
 }
 
-function collectHashStructuralCommentFindings(tokens: readonly CommentToken[], file: string): CommentPolicyFinding[] {
-  const lineSet = new Set(tokens.map((token) => token.line));
+function collectMarkerStructuralCommentFindings(tokens: readonly CommentToken[], file: string): CommentPolicyFinding[] {
+  const marker = escapeRegExp(lineCommentMarker(file));
+  const continuationPattern = new RegExp(String.raw`^${marker}[ \t]{2,}\S`);
+  const emptyPattern = new RegExp(String.raw`^${marker}\s*$`);
+  const standalone = tokens.filter((token) => token.standalone);
+  const lineSet = new Set(standalone.map((token) => token.line));
   const findings: CommentPolicyFinding[] = [];
   const record = (line: number, message: string, text: string): void => {
     findings.push({
@@ -1160,17 +1222,17 @@ function collectHashStructuralCommentFindings(tokens: readonly CommentToken[], f
     });
   };
 
-  for (const token of tokens) {
+  for (const token of standalone) {
     const previousIsComment = lineSet.has(token.line - 1);
     const nextIsComment = lineSet.has(token.line + 1);
-    if (/^#[ \t]{2,}\S/.test(token.text) && !previousIsComment) {
+    if (continuationPattern.test(token.text) && !previousIsComment) {
       record(
         token.line,
         "This looks like a continuation whose opening line was removed; restore, rewrite, or normalize the paragraph.",
         token.text,
       );
     }
-    if (/^#\s*$/.test(token.text) && !(previousIsComment && nextIsComment)) {
+    if (emptyPattern.test(token.text) && !(previousIsComment && nextIsComment)) {
       record(token.line, "Remove the empty comment left at the boundary of a deleted section banner.", token.text);
     }
   }
@@ -1266,6 +1328,82 @@ function matchShellHeredocDelimiter(line: string): string | null {
     }
   }
   return null;
+}
+
+// Dollar-quoted bodies are scanned as code because each one here is plpgsql or EXECUTE text, so a dollar-quoted data
+// literal holding `--` lines would need its own state.
+function collectSqlCommentTokens(source: string): CommentToken[] {
+  const tokens: CommentToken[] = [];
+  let quote: "'" | '"' | null = null;
+  let backslashEscapes = false;
+  let line = 1;
+  let lineHasCode = false;
+
+  for (let index = 0; index < source.length; index += 1) {
+    const ch = source[index];
+    if (ch === "\n") {
+      line += 1;
+      lineHasCode = false;
+      continue;
+    }
+    if (quote) {
+      if (backslashEscapes && ch === "\\") {
+        index += 1;
+        if (source[index] === "\n") line += 1;
+        continue;
+      }
+      if (ch === quote) {
+        if (source[index + 1] === quote) index += 1;
+        else quote = null;
+      }
+      continue;
+    }
+    if (ch === "-" && source[index + 1] === "-") {
+      const newline = source.indexOf("\n", index);
+      const end = newline === -1 ? source.length : newline;
+      tokens.push({
+        inline: lineHasCode,
+        kind: "line",
+        line,
+        standalone: !lineHasCode,
+        text: source.slice(index, end).trimEnd(),
+      });
+      index = end - 1;
+      continue;
+    }
+    if (ch === "'" || ch === '"') {
+      quote = ch;
+      backslashEscapes = ch === "'" && /[eE]/.test(source[index - 1] ?? "") && !/\w/.test(source[index - 2] ?? "");
+    }
+    if (!/\s/.test(ch ?? "")) lineHasCode = true;
+  }
+  return tokens;
+}
+
+function collectSqlFileHeadings(tokens: readonly CommentToken[], file: string): CommentPolicyFinding[] {
+  const first = tokens.find((token) => token.standalone);
+  if (!first || first.line > 3) return [];
+  const name = basename(file).replace(/\.sql$/i, "");
+  const number = /^(\d+)_/.exec(name)?.[1];
+  const stem = name.replace(/\.down$/i, "");
+  const namesMigration =
+    number !== undefined &&
+    new RegExp(String.raw`^--\s*(?:Migration|Rollback)\b[^:]*?\b0*${Number(number)}\b`, "i").test(first.text);
+  if (!first.text.includes(stem) && !namesMigration) return [];
+  return [
+    {
+      file,
+      line: first.line,
+      message: "This heading repeats the file name.",
+      rule: "redundant-heading",
+      severity: "warning",
+      text: first.text,
+    },
+  ];
+}
+
+function collectMarkerCommentTokens(source: string, file: string): CommentToken[] {
+  return isSqlPath(file) ? collectSqlCommentTokens(source) : collectHashCommentTokens(source, file);
 }
 
 // Standalone hash comments only: skipping non-run YAML block scalars, heredocs, here-strings,
@@ -1392,8 +1530,10 @@ function collectHashCommentTokens(source: string, file: string): CommentToken[] 
 // JSDoc blocks are excluded because the line-length rule would otherwise compete with dedicated JSDoc rules over the
 // same text.
 function collectCommentBlocks(source: string, file: string): CommentBlock[] {
-  const isHash = isHashCommentPath(file);
-  const standalone = (isHash ? collectHashCommentTokens(source, file) : collectCommentTokens(source, file))
+  const marker = lineCommentMarker(file);
+  const standalone = (
+    isMarkerCommentPath(file) ? collectMarkerCommentTokens(source, file) : collectCommentTokens(source, file)
+  )
     .filter((token) => token.kind === "line" && token.standalone)
     .sort((left, right) => left.line - right.line);
   const blocks: CommentBlock[] = [];
@@ -1418,7 +1558,7 @@ function collectCommentBlocks(source: string, file: string): CommentBlock[] {
     if (token.inline || INLINE_SUPPRESSION_PATTERN.test(token.text)) {
       continue;
     }
-    const content = (isHash ? token.text.replace(/^#+/, "") : token.text.replace(/^\/\/+/, "")).trim();
+    const content = token.text.replace(COMMENT_MARKER_PREFIX[marker], "").trim();
     if (current && token.line === current.endLine + 1) {
       current.endLine = token.line;
       if (content) {
@@ -1486,7 +1626,7 @@ async function discoverTypeScriptFiles(repoRoot: string, paths: string[]): Promi
       continue;
     }
     if (inputStat?.isDirectory()) {
-      const patterns = ["**/*.{ts,tsx,md,mdx,yml,yaml,sh,ps1,py,toml,Dockerfile}", "**/Dockerfile"];
+      const patterns = ["**/*.{ts,tsx,md,mdx,yml,yaml,sh,ps1,py,toml,sql,Dockerfile}", "**/Dockerfile"];
       for (const pattern of patterns) {
         const glob = new Bun.Glob(pattern);
         for await (const path of glob.scan({
@@ -1528,8 +1668,25 @@ function isHashCommentPath(path: string): boolean {
   return HASH_COMMENT_FILE_PATTERN.test(path);
 }
 
+function isSqlPath(path: string): boolean {
+  return SQL_PATH_PATTERN.test(path);
+}
+
+function isMarkerCommentPath(path: string): boolean {
+  return isHashCommentPath(path) || isSqlPath(path);
+}
+
+function lineCommentMarker(path: string): "#" | "--" | "//" {
+  if (isSqlPath(path)) return "--";
+  return isHashCommentPath(path) ? "#" : "//";
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 function isScannablePath(path: string): boolean {
-  return isTypeScriptPath(path) || isMarkdownPath(path) || isHashCommentPath(path);
+  return isTypeScriptPath(path) || isMarkdownPath(path) || isMarkerCommentPath(path);
 }
 
 function isExcludedPath(path: string): boolean {
@@ -1607,7 +1764,7 @@ async function collectChangedState(
     changed.set(file, lines);
   }
 
-  const baseCandidates = [...changed.keys()].filter((entry) => isTypeScriptPath(entry) || isHashCommentPath(entry));
+  const baseCandidates = [...changed.keys()].filter((entry) => isTypeScriptPath(entry) || isMarkerCommentPath(entry));
   const baseSources = baseRev ? await loadBaseSources(repoRoot, baseRev, baseCandidates) : new Map<string, string>();
 
   if (!mode.staged) {

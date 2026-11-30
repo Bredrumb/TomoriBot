@@ -110,7 +110,7 @@ import { localizer, getDefaultBotName } from "@/utils/text/localizer";
 import { UTC_OFFSET_MAX, UTC_OFFSET_MIN } from "@/constants/utcOffset";
 import { escapeDiscordMarkdown } from "@/utils/text/discordMarkdown";
 import { recordPanelActionStat } from "@/utils/stats/panelActionMetrics";
-import { log, ColorCode } from "@/utils/misc/logger";
+import { containsCredential, log, ColorCode } from "@/utils/misc/logger";
 import { replyInfoEmbed, replySummaryEmbed } from "@/utils/discord/interactionHelper";
 import { buildPanelReceiptMessage, replyPanelReceipt } from "@/utils/discord/ui/panel";
 
@@ -1804,12 +1804,17 @@ export const setupInteractionRoute: GlobalInteractionRoute = {
         const capabilitiesFieldId = buildSetupEndpointModelModalFieldId("capabilities", nonce);
 
         const modelCode = interaction.fields.getTextInputValue(modelCodeFieldId)?.trim();
-        if (!modelCode) {
+        if (!modelCode || containsCredential(modelCode)) {
           await repaintSetupWizard(interaction, draft, locale, nonce, {
             method: "editReply",
             receipt: customEndpointFailureReceipt(
               locale,
-              localizer(locale, "commands.setup.wizard.custom_endpoint_model_invalid"),
+              localizer(
+                locale,
+                modelCode
+                  ? "commands.providers.model_credential"
+                  : "commands.setup.wizard.custom_endpoint_model_invalid",
+              ),
             ),
           });
           return;

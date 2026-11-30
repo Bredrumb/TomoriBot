@@ -1,6 +1,3 @@
--- Rollback 085: drop the account-wide server model fallback preference.
---
--- WARNING: dropping this column discards every account's choice, and the next forward migration
--- run re-adds it as if no account had ever turned the fallback off.
+-- Dropping discards every account's choice, and re-adding the column defaults all accounts to fallback on.
 
 ALTER TABLE user_personalization_configs DROP COLUMN IF EXISTS personal_server_fallback_enabled;

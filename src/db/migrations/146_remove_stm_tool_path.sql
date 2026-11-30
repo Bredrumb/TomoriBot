@@ -16,7 +16,7 @@ BEGIN
   ALTER TABLE server_natural_nudge_custom_idle_nudges
     ENABLE TRIGGER update_server_natural_nudge_custom_idle_nudges_timestamp;
 
-  -- The authored columns arrive through schema reconciliation, so replaying numbered migrations alone can omit them.
+  -- Authored columns come from schema reconciliation, so replaying migrations alone may not have them.
   FOR store IN
     SELECT table_name, column_name, timestamp_trigger
     FROM (VALUES

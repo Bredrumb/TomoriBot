@@ -1,4 +1,3 @@
--- Remove the grouped-URL invariant without reversing collision-safe label splits.
 
 BEGIN;
 

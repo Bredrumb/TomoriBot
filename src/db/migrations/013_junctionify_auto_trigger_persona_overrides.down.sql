@@ -1,10 +1,6 @@
--- Rollback 013: Restore autoch_persona_overrides JSONB column from the junction table.
-
--- 1. Restore the JSONB column with a safe default.
 ALTER TABLE server_auto_trigger_configs
   ADD COLUMN IF NOT EXISTS autoch_persona_overrides JSONB NOT NULL DEFAULT '[]'::JSONB;
 
--- 2. Backfill from junction rows back into the JSONB column per server.
 UPDATE server_auto_trigger_configs satc
 SET autoch_persona_overrides = COALESCE(
   (
@@ -15,5 +11,4 @@ SET autoch_persona_overrides = COALESCE(
   '[]'::JSONB
 );
 
--- 3. Drop the junction table.
 DROP TABLE IF EXISTS server_auto_trigger_persona_overrides;

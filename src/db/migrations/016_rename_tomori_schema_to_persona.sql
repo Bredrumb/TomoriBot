@@ -1,14 +1,7 @@
--- Migration 016: Rename internal DB schema from tomori_* to persona_*.
---
--- This is the DB portion of Phase 6 Step #16.8. User-facing Tomori branding
--- remains unchanged; this migration only renames internal tables, columns,
--- constraints, triggers, sequences, and indexes.
-
 DO $$
 DECLARE
   item RECORD;
 BEGIN
-  -- Table renames.
   FOR item IN
     SELECT * FROM (VALUES
       ('tomoris', 'personas'),
@@ -22,7 +15,6 @@ BEGIN
     END IF;
   END LOOP;
 
-  -- Column renames.
   FOR item IN
     SELECT * FROM (VALUES
       ('personas', 'tomori_id', 'persona_id'),
@@ -64,8 +56,7 @@ BEGIN
     END IF;
   END LOOP;
 
-  -- Constraint renames. Renamed FK columns keep their constraints, but PostgreSQL
-  -- does not rename the constraint identifiers automatically.
+  -- PostgreSQL does not rename constraint identifiers when their columns are renamed.
   FOR item IN
     SELECT * FROM (VALUES
       ('personas', 'tomoris_pkey', 'personas_pkey'),
@@ -105,7 +96,6 @@ BEGIN
     END IF;
   END LOOP;
 
-  -- Index renames where old identifiers encoded tomoris/tomori_id.
   FOR item IN
     SELECT * FROM (VALUES
       ('idx_tomoris_server_is_alter', 'idx_personas_server_is_alter'),
@@ -123,7 +113,6 @@ BEGIN
     END IF;
   END LOOP;
 
-  -- Sequence renames for SERIAL columns.
   FOR item IN
     SELECT * FROM (VALUES
       ('tomoris_tomori_id_seq', 'personas_persona_id_seq'),
@@ -137,7 +126,6 @@ BEGIN
     END IF;
   END LOOP;
 
-  -- Trigger rename for persona identity rows.
   IF to_regclass('public.personas') IS NOT NULL
     AND EXISTS (
       SELECT 1

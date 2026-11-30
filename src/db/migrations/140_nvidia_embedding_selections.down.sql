@@ -1,1 +1,1 @@
--- Migrated selections cannot be distinguished from later choices, so rollback preserves the supported model.
+-- Migrated selections cannot be told apart from later choices, so rollback keeps the supported model.

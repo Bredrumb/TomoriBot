@@ -1,9 +1,4 @@
--- Migration 114: Natural Nudges Active Nudges.
---
--- Active Nudges join a live conversation that matches a persona's interests. The server settings ship on
--- by default, like idle nudges, because heat already keeps quiet servers out. The matcher asks a Decision
--- model one `choice` question, so decision models now declare that primitive; every Decision API style
--- the bot calls accepts it.
+-- Active nudges default to on because heat already keeps quiet servers out.
 
 SELECT add_column_if_not_exists('server_natural_nudge_configs', 'active_nudges_enabled', 'BOOLEAN', 'true', 'NOT NULL');
 SELECT add_column_if_not_exists(

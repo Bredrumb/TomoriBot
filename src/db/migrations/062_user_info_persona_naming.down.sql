@@ -1,5 +1,3 @@
--- Restore the former users-table ownership before removing persona-aware naming.
-
 ALTER TABLE users ADD COLUMN IF NOT EXISTS user_nickname TEXT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS personal_deliberate_tool_mode TEXT DEFAULT 'follow';
 ALTER TABLE users ADD COLUMN IF NOT EXISTS timezone_offset SMALLINT;

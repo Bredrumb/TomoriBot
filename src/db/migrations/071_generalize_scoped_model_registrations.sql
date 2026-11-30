@@ -1,4 +1,3 @@
--- Generalize owner-scoped model registrations across shared provider catalogs.
 
 BEGIN;
 

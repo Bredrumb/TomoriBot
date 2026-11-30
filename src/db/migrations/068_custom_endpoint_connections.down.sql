@@ -1,5 +1,3 @@
--- Migration 068 rollback: Revert custom endpoint connections and model split.
-
 ALTER TABLE custom_endpoints
   ADD COLUMN IF NOT EXISTS server_id INT NULL REFERENCES servers(server_id) ON DELETE CASCADE,
   ADD COLUMN IF NOT EXISTS user_id INT NULL REFERENCES users(user_id) ON DELETE CASCADE,

@@ -1,5 +1,3 @@
--- Rollback for 019_public_persona_attributes.sql.
-
 ALTER TABLE IF EXISTS persona_presets
   DROP COLUMN IF EXISTS preset_attribute_public_flags;
 
