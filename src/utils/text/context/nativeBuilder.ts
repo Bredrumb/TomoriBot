@@ -177,6 +177,8 @@ export async function buildContextNative(params: BuildContextParams): Promise<Na
               thread_creation_enabled: tomoriConfig.thread_creation_enabled,
               conditioning_interactions_enabled: tomoriConfig.conditioning_interactions_enabled,
               dice_rolling_enabled: tomoriConfig.dice_rolling_enabled,
+              task_management_enabled: tomoriConfig.task_management_enabled,
+              cross_channel_messaging_enabled: tomoriConfig.cross_channel_messaging_enabled,
               danbooru_enabled: tomoriConfig.danbooru_enabled,
             },
           }

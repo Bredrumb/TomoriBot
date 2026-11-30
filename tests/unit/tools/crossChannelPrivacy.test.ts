@@ -166,6 +166,86 @@ describe("cross-channel target authorization", () => {
     }
   });
 
+  it("requires the requester's send permission to post in the target but not to peek", async () => {
+    for (const mode of ["dispatch", "report_back", "peek"] as const) {
+      const f = fixture([message("public-history", "author")]);
+      f.context.userId = "read-only-member";
+      Object.assign(f.target, {
+        permissionsFor: (member: { id?: string }) =>
+          new PermissionsBitField(
+            member.id === "read-only-member"
+              ? PermissionFlagsBits.ViewChannel | PermissionFlagsBits.ReadMessageHistory
+              : PermissionsBitField.All,
+          ),
+      });
+      Object.assign(f.context.client.guilds, {
+        fetch: async () => ({ members: { me: { id: "bot" }, fetch: async (id: string) => ({ id }) } }),
+      });
+      const result = await new CrossChannelMessageTool().execute(
+        { target_channel: "garden", mode, ...(mode === "peek" ? {} : { task: "Post the event results." }) },
+        f.context,
+      );
+
+      expect(result.success).toBe(mode === "peek");
+      if (mode !== "peek") {
+        expect(result.data).toMatchObject({ status: "cross_channel_failed_invoker_no_send_permission" });
+      }
+      expect(f.target.send).not.toHaveBeenCalled();
+      expect(f.dispatch).not.toHaveBeenCalled();
+    }
+  });
+
+  it("refuses tasks and threads in another channel the requester cannot post in or the server blocks", async () => {
+    const names = spyOn(authoredText, "getKnownPersonaSpeakerNames").mockResolvedValue(new Set());
+    const schedule = spyOn(serverScheduleRepository, "addReminder");
+    const requester = spyOn(userRepository, "loadByDiscordId").mockResolvedValue(createUserRow());
+    restores.push(
+      () => names.mockRestore(),
+      () => schedule.mockRestore(),
+      () => requester.mockRestore(),
+    );
+    const f = fixture([message("public-history", "author")]);
+    f.context.userId = "read-only-member";
+    f.context.tomoriState.config.thread_creation_enabled = true;
+    Object.assign(f.target, {
+      permissionsFor: (member: { id?: string }) =>
+        new PermissionsBitField(
+          member.id === "read-only-member"
+            ? PermissionFlagsBits.ViewChannel | PermissionFlagsBits.ReadMessageHistory
+            : PermissionsBitField.All,
+        ),
+    });
+    Object.assign(f.context.client.guilds, {
+      fetch: async () => ({ members: { me: { id: "bot" }, fetch: async (id: string) => ({ id }) } }),
+    });
+    const createTask = () =>
+      new ManageTaskTool().execute(
+        {
+          target_channel: "garden",
+          action: "create",
+          reminder_purpose: "Post the event results.",
+          self_reminder: true,
+          minutes_from_now: 1,
+        },
+        f.context,
+      );
+
+    expect((await createTask()).data).toMatchObject({
+      status: "reminder_creation_failed_requester_no_send_permission",
+    });
+    const thread = await new CreateThreadTool().execute(
+      { channel_name: "garden", thread_name: "results", first_message: "Post the event results." },
+      f.context,
+    );
+    expect(thread.data).toMatchObject({ status: "create_thread_failed_invoker_no_thread_permission" });
+
+    f.context.userId = "invoker";
+    f.context.tomoriState.config.crosschannel_blocklist_ids = [f.target.id];
+    expect((await createTask()).data).toMatchObject({ status: "reminder_creation_failed_blocklisted_channel" });
+    expect(schedule).not.toHaveBeenCalled();
+    expect(f.target.send).not.toHaveBeenCalled();
+  });
+
   it("blocks private targets across tools even with STM sharing allowed, while allowing outward work", async () => {
     const names = spyOn(authoredText, "getKnownPersonaSpeakerNames").mockResolvedValue(new Set());
     const schedule = spyOn(serverScheduleRepository, "addReminder");

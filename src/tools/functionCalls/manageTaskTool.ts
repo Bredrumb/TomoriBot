@@ -151,6 +151,7 @@ const fullDefinition = buildTaskDefinition(["create", "update", "delete"]);
 export class ManageTaskTool extends BaseTool {
   name = "manage_task";
   category = "utility" as const;
+  requiresFeatureFlag = "task_management";
   description = fullDefinition.description;
   parameters = fullDefinition.parameters;
 

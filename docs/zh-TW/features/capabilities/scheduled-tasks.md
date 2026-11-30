@@ -45,6 +45,8 @@ on the 31st of every month, remind me to pay rent
 
 一個伺服器最多可以同時保留 100 個待處理的提醒與任務。達到上限時，TomoriBot 會通知你而不是繼續新增；使用 `/scheduled-task remove` 刪除舊的即可騰出空間。
 
+伺服器管理員可以在 `/config` > `外掛` > `可用工具` 中關閉 `排程任務`。關閉後，她就無法在聊天中建立、修改或刪除排程。現有的排程仍會繼續執行，而 `/scheduled-task edit` 與 `/scheduled-task remove` 也依然能正常使用。
+
 你建立的排程每次使用伺服器的 AI 模型執行時，都會消耗你在伺服器[額度](/features/setup-administration/server-moderation/#cost-control-quotas)中的一則文字回覆。當你的額度用完時，提醒仍會以沒有 AI 的純文字訊息傳送，任務則會改發送一則標註你的通知而不執行。下一次排程仍會維持原本的時間。
 
 如果管理員將你加入黑名單，你的排程會靜默暫停：重複排程會略過執行，並在解除黑名單後恢復；到期的單次排程則會直接捨棄。

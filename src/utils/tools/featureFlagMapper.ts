@@ -11,6 +11,8 @@ export function configToFeatureFlags(config: {
   thread_creation_enabled: boolean;
   conditioning_interactions_enabled: boolean;
   dice_rolling_enabled: boolean;
+  task_management_enabled: boolean;
+  cross_channel_messaging_enabled: boolean;
   danbooru_enabled: boolean;
 }): Record<string, boolean> {
   return {
@@ -26,6 +28,8 @@ export function configToFeatureFlags(config: {
     thread_creation: config.thread_creation_enabled,
     conditioning_interactions: config.conditioning_interactions_enabled,
     dice_rolling: config.dice_rolling_enabled,
+    task_management: config.task_management_enabled,
+    cross_channel_messaging: config.cross_channel_messaging_enabled,
     danbooru: config.danbooru_enabled,
   };
 }

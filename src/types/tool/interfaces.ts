@@ -263,6 +263,8 @@ export interface ToolAssemblyState {
     thread_creation_enabled: boolean;
     conditioning_interactions_enabled: boolean;
     dice_rolling_enabled: boolean;
+    task_management_enabled: boolean;
+    cross_channel_messaging_enabled: boolean;
     danbooru_enabled: boolean;
   };
 }
