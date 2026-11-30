@@ -27,7 +27,7 @@ The host has 1 GiB of zram and no disk swap. PostgreSQL uses 512 MiB shared buff
 `work_mem`, 128 MiB maintenance memory, and 64 MiB per autovacuum worker. Query memory can
 multiply across plan nodes and connections, so verify peaks during a restore and backup.
 
-Retain the existing daily recycle threshold of 1200 MiB while collecting the new host's memory
+Keep the daily recycle threshold at 1600 MiB while collecting the new host's memory
 history. The installer copies the watchdog and recycle scripts from `deploy/hetzner/`, and
 `bun run test-watchdog` exercises the watchdog. A new host gets the watchdog in observe-only mode
 (an existing `/etc/tomoribot/watchdog.conf` is kept), and both timers stay disabled.
