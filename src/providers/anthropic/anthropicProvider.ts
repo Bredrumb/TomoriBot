@@ -210,6 +210,8 @@ export class AnthropicProvider
           thread_creation_enabled: tomoriState.config.thread_creation_enabled,
           conditioning_interactions_enabled: tomoriState.config.conditioning_interactions_enabled,
           dice_rolling_enabled: tomoriState.config.dice_rolling_enabled,
+          task_management_enabled: tomoriState.config.task_management_enabled,
+          cross_channel_messaging_enabled: tomoriState.config.cross_channel_messaging_enabled,
           danbooru_enabled: tomoriState.config.danbooru_enabled,
         },
       };
@@ -414,6 +416,8 @@ export class AnthropicProvider
         thread_creation_enabled: false,
         conditioning_interactions_enabled: false,
         dice_rolling_enabled: false,
+        task_management_enabled: false,
+        cross_channel_messaging_enabled: false,
         danbooru_enabled: false,
       },
     };

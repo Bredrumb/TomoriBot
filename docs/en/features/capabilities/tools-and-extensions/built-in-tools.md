@@ -5,7 +5,7 @@ sidebar:
 ---
 
 Tools depend on the active provider and model supporting tool calling. Many are gated behind
-a feature flag (`/config` > Permissions), a Discord permission, a model capability, or an
+a feature flag (`/config` > Plugins > Available Tools), a Discord permission, a model capability, or an
 optional API key.
 
 :::tip
@@ -17,9 +17,9 @@ whether the active model supports tool calling, which usually names the setting 
 |---|---|---|---|
 | Review capabilities | `{capabilities_tool}` | - | Check current chat abilities, commands, or settings before answering. |
 | Manage long-term memory | `{memory_tool}` / `{memory_update_tool}` | `self_teaching_enabled` | Save, correct, or remove a server fact or personal memory. |
-| Manage task | `{task_tool}` / `{task_update_tool}` | - | Schedule, edit, or cancel reminders and self-tasks (see [Scheduled Tasks](/features/capabilities/scheduled-tasks/)). |
-| Cross-channel message | `{cross_channel_tool}` | - | Act in another channel or thread, with an optional report-back. |
-| Create thread | `{create_thread_tool}` | `thread_creation_enabled` + thread perms | Open a public thread and post its starter message. |
+| Manage task | `{task_tool}` / `{task_update_tool}` | `task_management_enabled` | Schedule, edit, or cancel reminders and self-tasks (see [Scheduled Tasks](/features/capabilities/scheduled-tasks/)). |
+| Cross-channel message | `{cross_channel_tool}` | `cross_channel_messaging_enabled` + requester can post there | Act in another channel or thread, with an optional report-back. |
+| Create thread | `{create_thread_tool}` | `thread_creation_enabled` + thread perms (the requester's too, for another channel) | Open a public thread and post its starter message. |
 | Roll dice | - | `dice_rolling_enabled` | Roll dice publicly and use the returned result in roleplay. |
 | Select sticker | `{sticker_tool}` | `sticker_usage_enabled` | Add a matching server sticker or custom expression to a reply. |
 | Manage message | `{manage_message_tool}` / `{message_interaction_tool}` | Varies by action | Reply to recent messages. React when emoji usage is enabled. Pin, edit, or delete when message management is enabled. Pinning needs `Manage Messages`. |

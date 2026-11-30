@@ -56,6 +56,8 @@ export async function refreshToolExecutionContext(context: ToolContext): Promise
           thread_creation_enabled: current.config.thread_creation_enabled,
           conditioning_interactions_enabled: current.config.conditioning_interactions_enabled,
           dice_rolling_enabled: current.config.dice_rolling_enabled,
+          task_management_enabled: current.config.task_management_enabled,
+          cross_channel_messaging_enabled: current.config.cross_channel_messaging_enabled,
           danbooru_enabled: current.config.danbooru_enabled,
         },
       },

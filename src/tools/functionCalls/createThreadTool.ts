@@ -404,6 +404,19 @@ export class CreateThreadTool extends BaseTool {
         },
       };
     }
+    if (
+      targetChannel.id !== context.channel.id &&
+      !invokerPerms?.has([PermissionFlagsBits.CreatePublicThreads, PermissionFlagsBits.SendMessagesInThreads])
+    ) {
+      return {
+        success: false,
+        error: `The requesting user does not have permission to create threads in channel \`${targetChannel.name}\`.`,
+        data: {
+          status: "create_thread_failed_invoker_no_thread_permission",
+          reason: "Invoker is missing CreatePublicThreads or SendMessagesInThreads on the target channel.",
+        },
+      };
+    }
 
     const spriteSelection = await resolveToolSpriteSelection(
       { sprite: spriteLabel?.modifier },

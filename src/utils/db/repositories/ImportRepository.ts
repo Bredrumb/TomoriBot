@@ -216,6 +216,8 @@ const WORKSPACE_SECTION_TABLES: Record<WorkspaceConfigSection, readonly SectionT
         "danbooru_enabled",
         "conditioning_interactions_enabled",
         "dice_rolling_enabled",
+        "task_management_enabled",
+        "cross_channel_messaging_enabled",
         "manage_message_enabled",
         "videogen_enabled",
         "voice_message_enabled",
@@ -1070,6 +1072,12 @@ class ImportRepository {
         }),
         ...(config.dice_rolling_enabled !== undefined && {
           dice_rolling_enabled: config.dice_rolling_enabled,
+        }),
+        ...(config.task_management_enabled !== undefined && {
+          task_management_enabled: config.task_management_enabled,
+        }),
+        ...(config.cross_channel_messaging_enabled !== undefined && {
+          cross_channel_messaging_enabled: config.cross_channel_messaging_enabled,
         }),
         ...(config.manage_message_enabled !== undefined && { manage_message_enabled: config.manage_message_enabled }),
         ...(config.videogen_enabled !== undefined && { videogen_enabled: config.videogen_enabled }),

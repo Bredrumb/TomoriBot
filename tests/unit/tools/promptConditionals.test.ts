@@ -67,6 +67,8 @@ const TOOL_STATE = {
     thread_creation_enabled: true,
     conditioning_interactions_enabled: false,
     dice_rolling_enabled: false,
+    task_management_enabled: true,
+    cross_channel_messaging_enabled: true,
     danbooru_enabled: true,
   },
 } satisfies ToolStateForContext;
@@ -421,6 +423,8 @@ describe("prompt macro resolver condition integration", () => {
         thread_creation_enabled: true,
         conditioning_interactions_enabled: false,
         dice_rolling_enabled: false,
+        task_management_enabled: true,
+        cross_channel_messaging_enabled: true,
         danbooru_enabled: true,
         imagegen_enabled: false,
         videogen_enabled: true,

@@ -55,6 +55,8 @@ export async function buildContext(params: BuildContextParams): Promise<BuildCon
                     thread_creation_enabled: params.tomoriConfig.thread_creation_enabled,
                     conditioning_interactions_enabled: params.tomoriConfig.conditioning_interactions_enabled,
                     dice_rolling_enabled: params.tomoriConfig.dice_rolling_enabled,
+                    task_management_enabled: params.tomoriConfig.task_management_enabled,
+                    cross_channel_messaging_enabled: params.tomoriConfig.cross_channel_messaging_enabled,
                     danbooru_enabled: params.tomoriConfig.danbooru_enabled,
                   },
                 }

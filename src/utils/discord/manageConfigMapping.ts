@@ -20,6 +20,8 @@ type CapabilitiesManageCapabilityColumn = Extract<
   | "thread_creation_enabled"
   | "conditioning_interactions_enabled"
   | "dice_rolling_enabled"
+  | "task_management_enabled"
+  | "cross_channel_messaging_enabled"
   | "imagegen_enabled"
   | "danbooru_enabled"
   | "videogen_enabled"
@@ -192,6 +194,24 @@ const CAPABILITIES_MANAGE_PERMISSION_DEFINITIONS: readonly CapabilitiesManagePer
     labelKey: "commands.capabilities.manage.dicerolling_option",
     descKey: "commands.capabilities.manage.dicerolling_desc",
     getState: (c) => c.dice_rolling_enabled ?? true,
+  },
+  {
+    value: "taskmanagement",
+    page: "available-tools",
+    table: "capabilities",
+    dbColumn: "task_management_enabled",
+    labelKey: "commands.capabilities.manage.taskmanagement_option",
+    descKey: "commands.capabilities.manage.taskmanagement_desc",
+    getState: (c) => c.task_management_enabled,
+  },
+  {
+    value: "crosschannelmessaging",
+    page: "available-tools",
+    table: "capabilities",
+    dbColumn: "cross_channel_messaging_enabled",
+    labelKey: "commands.capabilities.manage.crosschannelmessaging_option",
+    descKey: "commands.capabilities.manage.crosschannelmessaging_desc",
+    getState: (c) => c.cross_channel_messaging_enabled,
   },
   {
     value: "conditioninginteractions",

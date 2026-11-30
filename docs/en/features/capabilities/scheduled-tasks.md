@@ -66,6 +66,10 @@ created or ones that remind you, and members with `Manage Server` can delete any
 A server can hold up to 100 pending reminders and tasks at once. When it is full, TomoriBot
 tells you instead of adding another; remove old ones with `/scheduled-task remove` to make room.
 
+Server managers can turn off `Scheduled Tasks` under `/config` > `Plugins` > `Available Tools`.
+She then can't create, change, or delete schedules in chat. Existing schedules keep running, and
+`/scheduled-task edit` and `/scheduled-task remove` still work.
+
 Each time a schedule you created runs on the server's AI model, it uses one of your text replies
 from the server's [quota](/features/setup-administration/server-moderation/#cost-control-quotas).
 When your quota is used up, a reminder still arrives as a plain message without AI, and a task

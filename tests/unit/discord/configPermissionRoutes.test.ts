@@ -53,6 +53,8 @@ function makeState(overrides: Record<string, unknown> = {}): TomoriState {
       manage_message_enabled: true,
       thread_creation_enabled: true,
       dice_rolling_enabled: true,
+      task_management_enabled: true,
+      cross_channel_messaging_enabled: true,
       conditioning_interactions_enabled: true,
       imagegen_enabled: true,
       danbooru_enabled: true,
@@ -262,6 +264,8 @@ describe("permissions mapping and modal", () => {
       ["voicemessage", "capabilities", "voice_message_enabled"],
       ["userblocking", "capabilities", "user_blocking_enabled"],
       ["dicerolling", "capabilities", "dice_rolling_enabled"],
+      ["taskmanagement", "capabilities", "task_management_enabled"],
+      ["crosschannelmessaging", "capabilities", "cross_channel_messaging_enabled"],
       ["conditioninginteractions", "capabilities", "conditioning_interactions_enabled"],
       ["personalization", "memberPermissions", "personal_memories_enabled"],
       ["emojiusage", "capabilities", "emoji_usage_enabled"],
@@ -325,7 +329,7 @@ describe("permissions routes", () => {
       expect(harness.modals).toHaveLength(1);
       const modal = harness.modals[0] as { components: Array<{ component: { type: number; options: unknown[] } }> };
       expect(modal.components.map((component) => component.component.type)).toEqual([22, 22]);
-      expect(modal.components.reduce((count, component) => count + component.component.options.length, 0)).toBe(12);
+      expect(modal.components.reduce((count, component) => count + component.component.options.length, 0)).toBe(14);
     } finally {
       key.mockRestore();
     }
@@ -702,7 +706,7 @@ describe("Plugins and Channel Rules panels", () => {
     });
     const serialized = JSON.stringify(payload);
     const capabilityDots = (serialized.match(/🟢/gu)?.length ?? 0) + (serialized.match(/🔴/gu)?.length ?? 0);
-    expect(capabilityDots).toBe(13);
+    expect(capabilityDots).toBe(15);
     expect(serialized).toContain("perm-tool-use-set");
     expect(serialized.indexOf("Controls whether I may call tools at all.")).toBeLessThan(
       serialized.indexOf("perm-tool-use-set"),
@@ -723,7 +727,7 @@ describe("Plugins and Channel Rules panels", () => {
         permissionsView: buildPermissionsView(toolOffState, true),
       }),
     );
-    expect(toolOffSerialized.match(/~~/gu)?.length).toBe(26);
+    expect(toolOffSerialized.match(/~~/gu)?.length).toBe(30);
     const contextSerialized = JSON.stringify(
       buildConfigPanelPayload({
         locale: "en-US",
