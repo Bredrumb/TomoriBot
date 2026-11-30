@@ -156,25 +156,3 @@ export function scanWorkflow(file: SourceFile): ScanResult {
   });
   return result;
 }
-
-export function scanTerraform(file: SourceFile): ScanResult {
-  const result = emptyScanResult();
-  const lines = file.text.split(/\r?\n/);
-  lines.forEach((line, index) => {
-    const name = /^\s*name\s*=\s*"([A-Z][A-Z0-9_]*)"/.exec(line)?.[1];
-    if (!name || !isEnvName(name)) return;
-    const window = lines.slice(index + 1, index + 4).join("\n");
-    const value = /\bvalue\s*=\s*(.+)/.exec(window)?.[1]?.trim();
-    if (value === undefined && !/\b(valueFrom|value_source|secret)\b/.test(window)) return;
-    const literal = value === undefined ? null : /^"([^"$]*)"$/.exec(value);
-    result.declarations.push({
-      name,
-      file: file.path,
-      line: index + 1,
-      ...originOf(file),
-      layer: "terraform-env",
-      ...(literal ? { value: literal[1] } : {}),
-    });
-  });
-  return result;
-}

@@ -1,5 +1,5 @@
 import { parseExampleFile } from "./declarations";
-import { scanCompose, scanTerraform, scanWorkflow } from "./manifestScan";
+import { scanCompose, scanWorkflow } from "./manifestScan";
 import {
   KNOWN_NOTES,
   LIBRARY_CONSUMERS,
@@ -44,7 +44,6 @@ export function fileKindFor(path: string): FileKind | null {
   if (base === "Dockerfile" || base.endsWith(".Dockerfile") || base.startsWith("Dockerfile.")) return "dockerfile";
   if (/^\.github\/workflows\/[^/]+\.ya?ml$/.test(normalized)) return "workflow";
   if (/^(docker-)?compose[^/]*\.ya?ml$/.test(base) || /^deploy\/.+\.ya?ml$/.test(normalized)) return "compose";
-  if (base.endsWith(".tf")) return "terraform";
   if (/\.mdx?$/.test(base) && !/^docs\/(?!en\/)[^/]+\//.test(normalized)) return "docs";
   return null;
 }
@@ -75,7 +74,7 @@ function isLive(site: { role: string }): boolean {
 }
 
 function isReleasePath(path: string): boolean {
-  return path.startsWith("deploy/") || path.startsWith("terraform/");
+  return path.startsWith("deploy/");
 }
 
 // Normalized only for conflict comparison because Python servers spell boolean flag defaults as "0" where example
@@ -147,9 +146,6 @@ export function scanAll(files: SourceFile[]): {
       case "workflow":
         mergeInto(scan, scanWorkflow(file));
         break;
-      case "terraform":
-        mergeInto(scan, scanTerraform(file));
-        break;
       case "docs":
         docs.set(file.path, new Set(file.text.match(/(?<![A-Za-z0-9_])[A-Z][A-Z0-9_]{2,}(?![A-Za-z0-9_])/g) ?? []));
         break;
@@ -195,10 +191,9 @@ export function analyze(input: EnvDoctorInput): EnvDoctorReport {
     }
     universe.add(name);
   };
-  // Workflow and Terraform entries only enrich known names because step vars and sibling-container env entries are not
-  // bot-owned operator config.
+  // Workflow entries only enrich known names because step vars are not bot-owned operator config.
   for (const declaration of scan.declarations) {
-    if (declaration.layer !== "workflow-env" && declaration.layer !== "terraform-env") admit(declaration.name);
+    if (declaration.layer !== "workflow-env") admit(declaration.name);
   }
   for (const consumer of scan.consumers) {
     if (consumer.kind !== "literal-reference" && isLive(consumer) && consumer.language !== "workflow")
@@ -301,9 +296,7 @@ export function analyze(input: EnvDoctorInput): EnvDoctorReport {
     variable.dynamicMatches.length > 0;
 
   const declaredUnread = variables
-    .filter((variable) =>
-      variable.declarations.some((site) => site.layer !== "workflow-env" && site.layer !== "terraform-env"),
-    )
+    .filter((variable) => variable.declarations.some((site) => site.layer !== "workflow-env"))
     .filter((variable) => !hasRead(variable) && !variable.exception)
     .map((variable) => variable.name);
 

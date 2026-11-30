@@ -1,30 +1,20 @@
 #!/usr/bin/env bash
-# Extracts the host watchdog from terraform/azure/cloud-init.yaml on each run so tests cannot drift
-# from what ships; only config/state paths and curl/docker stubs are substituted.
+# Tests the shipped host watchdog with only its config and state paths and the curl and docker commands stubbed.
 set -u
 REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-CLOUD_INIT="$REPO_ROOT/terraform/azure/cloud-init.yaml"
+WATCHDOG="$REPO_ROOT/deploy/hetzner/progress-watchdog.sh"
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 mkdir -p "$WORK/bin"
 
-# Pull the block out of the YAML by path marker, then strip the six-space content indent.
-awk '
-  /^  - path: \/usr\/local\/sbin\/tomoribot-progress-watchdog\.sh$/ { found = 1; next }
-  found && /^    content: \|$/ { emit = 1; next }
-  emit && /^  - path: / { exit }
-  emit { sub(/^      /, ""); print }
-' "$CLOUD_INIT" > "$WORK/wd-src.sh"
-
-if [ ! -s "$WORK/wd-src.sh" ]; then
-  echo "could not extract the watchdog from $CLOUD_INIT" >&2
+if [ ! -s "$WATCHDOG" ]; then
+  echo "missing $WATCHDOG; run this on the release branch" >&2
   exit 1
 fi
-bash -n "$WORK/wd-src.sh" || { echo "extracted watchdog is not valid bash" >&2; exit 1; }
 
 CONF="$WORK/watchdog.conf"
 STATE="$WORK/state"
-sed -e "s#^CONF=/etc/tomoribot/watchdog.conf#CONF=$CONF#"     -e "s#^STATE=/run/tomoribot-watchdog.state#STATE=$STATE#"     "$WORK/wd-src.sh" > "$WORK/wd.sh"
+sed -e "s#^CONF=/etc/tomoribot/watchdog.conf#CONF=$CONF#"     -e "s#^STATE=/run/tomoribot-watchdog.state#STATE=$STATE#"     "$WATCHDOG" > "$WORK/wd.sh"
 chmod +x "$WORK/wd.sh"
 
 # curl stub: STALENESS unset means the probe fails; NOBODY=1 means a body without the field;
@@ -129,7 +119,7 @@ out=$(STALENESS=60000 runs 5)
 check "acted" "1" "$(echo "$out" | grep -c '^ACTING:')"
 check "two restarts" "2" "$(wc -l < "$RESTART_LOG" | tr -d ' ')"
 check "searxng first" "1" "$(head -1 "$RESTART_LOG" | grep -c ' 15 ')"
-check "bot second, 30s grace" "1" "$(tail -1 "$RESTART_LOG" | grep -c ' 30 ')"
+check "bot second, 40s grace" "1" "$(tail -1 "$RESTART_LOG" | grep -c ' 40 ')"
 
 echo "8. rate limit blocks a second recycle and says so loudly"
 reset

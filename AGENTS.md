@@ -200,12 +200,12 @@ and the doc is fixed in the same change. `docs/README.md` indexes every page.
 
 ## Branch Layout
 
-Cloud deployment lives on `release` only, so a `main` checkout has no `terraform/`, `deploy/`,
-`.github/release/`, or `docs/en/wiki/cloud/`. When a path referenced here or in `docs/` is missing,
+Cloud deployment lives on `release` only, so a `main` checkout has no `deploy/`, `.github/release/`,
+or `docs/en/wiki/cloud/`. When a path referenced here or in `docs/` is missing,
 check `release` before concluding it was deleted:
 
 ```bash
-git show release:terraform/azure/main.tf
+git show release:deploy/hetzner/deploy.sh
 ```
 
 Never merge `release` into `main`: that recreates a merge base containing the release-only paths,

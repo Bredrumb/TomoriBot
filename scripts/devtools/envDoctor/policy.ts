@@ -81,7 +81,7 @@ export function roleForPath(path: string, language: ScanLanguage): ConsumerRole 
   ) {
     return "test";
   }
-  if (["shell", "powershell", "dockerfile", "compose", "terraform"].includes(language)) {
+  if (["shell", "powershell", "dockerfile", "compose"].includes(language)) {
     return "infra";
   }
   if (language === "workflow" || normalized.startsWith("scripts/") || normalized.startsWith(".github/")) {
@@ -97,19 +97,13 @@ export function roleForPath(path: string, language: ScanLanguage): ConsumerRole 
 // must be listed here.
 export const REGISTERED_DYNAMIC_READS: { file: string; reason: string }[] = [];
 
-// This list applies only when neither checkout nor release ref has deploy/ or terraform/, because the doctor reads
-// them directly and flags drift when available.
+// This list applies only when neither checkout nor release ref has deploy/, because the doctor reads it directly and
+// flags drift when available.
 export const RELEASE_ONLY_CONSUMERS: Record<string, string> = {
-  CONTAINER_MEMORY_LIMIT_MB: "set by deploy/azure/docker-compose.yml on release",
-  SEARXNG_BLOCKING_THREADS: "interpolated by deploy/azure/docker-compose.yml on release",
-  SEARXNG_MEMORY_LIMIT_MB: "interpolated by deploy/azure/docker-compose.yml on release",
-  SEARXNG_PIDS_LIMIT: "interpolated by deploy/azure/docker-compose.yml on release",
-  SEARXNG_RSS_SAMPLE_INTERVAL: "interpolated by deploy/azure/docker-compose.yml on release",
-  SEARXNG_WORKER_MAX_RSS_MB: "interpolated by deploy/azure/docker-compose.yml on release",
-  TOMORIBOT_HEAP_SNAPSHOT_DIR: "interpolated by deploy/azure/docker-compose.yml on release",
-  TOMORIBOT_MEMORY_LIMIT_MB: "interpolated by deploy/azure/docker-compose.yml on release",
-  TOMORIBOT_MEMORY_SWAP_LIMIT_MB: "interpolated by deploy/azure/docker-compose.yml on release",
-  TOMORIBOT_PIDS_LIMIT: "interpolated by deploy/azure/docker-compose.yml on release",
+  CONTAINER_MEMORY_LIMIT_MB: "set by deploy/hetzner/docker-compose.yml on release",
+  SEARXNG_IMAGE: "interpolated by deploy/hetzner/docker-compose.yml on release",
+  TOMORI_PUBLIC_HOST: "interpolated by deploy/hetzner/docker-compose.yml on release",
+  TOMORIBOT_IMAGE: "interpolated by deploy/hetzner/docker-compose.yml on release",
 };
 
 export const LIBRARY_CONSUMERS: Record<string, string> = {
@@ -237,9 +231,7 @@ export function classifyConsumed(
   }
   const infraOnly =
     liveLanguages.size > 0 &&
-    [...liveLanguages].every((language) =>
-      ["shell", "powershell", "dockerfile", "compose", "terraform"].includes(language),
-    );
+    [...liveLanguages].every((language) => ["shell", "powershell", "dockerfile", "compose"].includes(language));
   if (infraOnly) {
     return {
       candidate: "deployment",
