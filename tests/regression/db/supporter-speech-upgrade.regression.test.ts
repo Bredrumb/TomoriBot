@@ -1,7 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
-import { readFile } from "node:fs/promises";
-import path from "node:path";
-import type { SQL, TransactionSQL } from "bun";
+import { SQL } from "bun";
 import { runMigrations } from "@/db/migrationRunner";
 import {
   initializeSupporterBillingSchema,
@@ -10,7 +8,7 @@ import {
   SupporterSponsorshipRepository,
 } from "@/modules/supporter-billing/db";
 import { MemberKeyRepository } from "@/modules/supporter-billing/db/repositories/memberKeys";
-import { splitSqlStatements } from "@/utils/db/sqlSplitter";
+import { initializeDatabase } from "@/utils/db/initializeDatabase";
 import { loadHostedSpeechSelection, setHostedSpeechSelection } from "@/utils/db/repositories/SpeechRepository";
 import { resolveSpeechTargets } from "@/utils/provider/speechEndpointResolver";
 import { encryptApiKey } from "@/utils/security/crypto";
@@ -18,7 +16,6 @@ import { useEnvSandbox } from "../../helpers/env";
 import { DB_TESTS_AVAILABLE, setupTestDb, testSql } from "./setup/testDb";
 import { LAUNCH_MIGRATION_NAMES } from "./supporterMigrationHistory";
 
-const MIGRATIONS_DIR = path.join(process.cwd(), "src/db/migrations");
 const BAND_MIGRATIONS = [
   "900_shared_oauth_states",
   "901_subscription_speech_selections",
@@ -26,7 +23,6 @@ const BAND_MIGRATIONS = [
   "903_subscription_credential_retention",
 ] as const;
 const TAG_PREFIX = "_rt_supporter_speech_";
-const ROLLBACK = new Error("rollback");
 
 interface SpeechScenario {
   serverId: number;
@@ -36,22 +32,6 @@ interface SpeechScenario {
   supporterConfigId: number;
   openrouterConfigId: number;
   personalConfigId: number;
-}
-
-async function inRolledBackTransaction(body: (tx: TransactionSQL) => Promise<void>): Promise<void> {
-  try {
-    await testSql.begin(async (tx) => {
-      await body(tx);
-      throw ROLLBACK;
-    });
-  } catch (error) {
-    if (error !== ROLLBACK) throw error;
-  }
-}
-
-async function applyMigration(client: SQL, name: string): Promise<void> {
-  const sqlText = await readFile(path.join(MIGRATIONS_DIR, name), "utf-8");
-  for (const statement of splitSqlStatements(sqlText)) await client.unsafe(statement);
 }
 
 async function insertScenario(client: SQL, tag: string): Promise<SpeechScenario> {
@@ -308,50 +288,59 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Subscription speech upgrade regressions", 
   });
 
   it("keeps billing-aware speech functions when pending migrations run after a recorded launch history", async () => {
-    await inRolledBackTransaction(async (tx) => {
-      for (const migration of BAND_MIGRATIONS) await applyMigration(tx, `${migration}.sql`);
+    const { database, hostname, port, username, password } = testSql.options;
+    const replayDatabase = `${database}_speech_upgrade`;
+    const replaySql = new SQL({ database: replayDatabase, hostname, port, username, password });
+    await testSql`CREATE DATABASE ${testSql(replayDatabase)}`;
+
+    try {
+      await initializeDatabase({ client: replaySql, includeRag: false });
       const history = [...LAUNCH_MIGRATION_NAMES];
-      await tx`DELETE FROM schema_migrations WHERE NOT (name = ANY(${tx.array(history, "text")}))`;
-      await tx`
+      await replaySql`DELETE FROM schema_migrations WHERE NOT (name = ANY(${replaySql.array(history, "text")}))`;
+      await replaySql`
         INSERT INTO schema_migrations (name)
-        SELECT unnest(${tx.array(history, "text")}) ON CONFLICT DO NOTHING
+        SELECT unnest(${replaySql.array(history, "text")}) ON CONFLICT DO NOTHING
       `;
-      await runMigrations(tx, MIGRATIONS_DIR);
+      await runMigrations(replaySql);
 
-      const scenario = await insertScenario(tx, "upgrade");
-      await tx`DELETE FROM saved_provider_configs WHERE saved_config_id = ${scenario.openrouterConfigId}`;
-      await tx`UPDATE server_model_configs SET subscription_capabilities = ARRAY['speech_clone']
+      const scenario = await insertScenario(replaySql, "upgrade");
+      await replaySql`DELETE FROM saved_provider_configs WHERE saved_config_id = ${scenario.openrouterConfigId}`;
+      await replaySql`UPDATE server_model_configs SET subscription_capabilities = ARRAY['speech_clone']
         WHERE server_id = ${scenario.serverId}`;
-      await tx`UPDATE server_speech_configs SET speech_clone_model_id = ${scenario.cloneModelId}
+      await replaySql`UPDATE server_speech_configs SET speech_clone_model_id = ${scenario.cloneModelId}
         WHERE server_id = ${scenario.serverId}`;
-      expect(await readSelection(tx, scenario.serverId)).toBe(scenario.cloneModelId);
-      expect(await readCapabilities(tx, scenario.serverId)).toContain("speech_clone");
+      expect(await readSelection(replaySql, scenario.serverId)).toBe(scenario.cloneModelId);
+      expect(await readCapabilities(replaySql, scenario.serverId)).toContain("speech_clone");
 
-      await tx`UPDATE user_saved_provider_configs
+      await replaySql`UPDATE user_saved_provider_configs
         SET speech_clone_model_id = ${scenario.cloneModelId},
           assigned_capabilities = ARRAY['speech_clone'], enabled_capabilities = ARRAY['speech_clone']
         WHERE user_saved_config_id = ${scenario.personalConfigId}`;
-      const [personal] = await tx<{ speech_clone_model_id: number | null; assigned_capabilities: string[] }[]>`
+      const [personal] = await replaySql<{ speech_clone_model_id: number | null; assigned_capabilities: string[] }[]>`
         SELECT speech_clone_model_id, assigned_capabilities FROM user_saved_provider_configs
         WHERE user_saved_config_id = ${scenario.personalConfigId}
       `;
       expect(personal.speech_clone_model_id).toBe(scenario.cloneModelId);
       expect(personal.assigned_capabilities).toContain("speech_clone");
 
-      await insertOpenRouterKey(tx, scenario.serverId, "upgrade");
-      await tx`UPDATE saved_provider_configs SET api_key = NULL
+      await insertOpenRouterKey(replaySql, scenario.serverId, "upgrade");
+      await replaySql`UPDATE saved_provider_configs SET api_key = NULL
         WHERE server_id = ${scenario.serverId} AND provider = 'openrouter'`;
-      expect(await readSelection(tx, scenario.serverId)).toBe(scenario.cloneModelId);
-      expect(await readCapabilities(tx, scenario.serverId)).toContain("speech_clone");
+      expect(await readSelection(replaySql, scenario.serverId)).toBe(scenario.cloneModelId);
+      expect(await readCapabilities(replaySql, scenario.serverId)).toContain("speech_clone");
 
-      await tx`DELETE FROM saved_provider_configs
+      await replaySql`DELETE FROM saved_provider_configs
         WHERE server_id = ${scenario.serverId} AND provider = 'openrouter'`;
-      expect(await readSelection(tx, scenario.serverId)).toBe(scenario.cloneModelId);
-      expect(await readCapabilities(tx, scenario.serverId)).toContain("speech_clone");
+      expect(await readSelection(replaySql, scenario.serverId)).toBe(scenario.cloneModelId);
+      expect(await readCapabilities(replaySql, scenario.serverId)).toContain("speech_clone");
 
-      await tx`DELETE FROM saved_provider_configs
+      await replaySql`DELETE FROM saved_provider_configs
         WHERE server_id = ${scenario.serverId} AND provider = 'supporter'`;
-      expect(await readSelection(tx, scenario.serverId)).toBeNull();
-    });
+      expect(await readSelection(replaySql, scenario.serverId)).toBeNull();
+    } finally {
+      await replaySql
+        .close({ timeout: 1 })
+        .finally(() => testSql`DROP DATABASE ${testSql(replayDatabase)} WITH (FORCE)`);
+    }
   });
 });
