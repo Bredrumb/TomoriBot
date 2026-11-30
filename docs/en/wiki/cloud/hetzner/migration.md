@@ -28,9 +28,9 @@ The host has 1 GiB of zram and no disk swap. PostgreSQL uses 512 MiB shared buff
 multiply across plan nodes and connections, so verify peaks during a restore and backup.
 
 Retain the existing daily recycle threshold of 1200 MiB while collecting the new host's memory
-history. The installer reads the watchdog and recycle scripts from `terraform/azure/cloud-init.yaml`,
-which the existing watchdog checks exercise. It installs the watchdog in observe-only mode and
-leaves both timers disabled. Do not replace the extraction with a second copy of those scripts.
+history. The installer copies the watchdog and recycle scripts from `deploy/hetzner/`, and
+`bun run test-watchdog` exercises the watchdog. A new host gets the watchdog in observe-only mode
+(an existing `/etc/tomoribot/watchdog.conf` is kept), and both timers stay disabled.
 
 ## Account and host preparation
 
@@ -49,8 +49,8 @@ resources on ARM64; CX33 and CPX32 provide them on AMD64. Images must match the 
 3. Run `sudo cloud-init status --wait`, inspect its output, and confirm SSH works in a second
    session before closing the first. Check `sudo ufw status verbose`, `swapon --show`, and
    `sudo sshd -T`. Password and root login must be disabled; only operator CIDRs may reach SSH.
-4. Transfer `deploy/hetzner/` and `terraform/azure/cloud-init.yaml` from the same reviewed `release`
-   checkout, preserving their directory layout. Run `sudo bash deploy/hetzner/install-host.sh`.
+4. Transfer `deploy/hetzner/` from a reviewed `release` checkout, preserving its directory layout.
+   Run `sudo bash deploy/hetzner/install-host.sh`.
 
 The installer writes files under `/etc/tomoribot` and installs backup and alert units. It does
 not start the bot, reverse proxy, or timers. Database credentials remain outside Git.
@@ -286,10 +286,9 @@ systemctl list-timers tomoribot-backup.timer
 
 ## Automated releases
 
-Keep `ACTIVE_PROVIDER=azure` until cutover. Both deploy workflows require the `release` branch,
-including manual runs. Their deploy jobs share the `production-deploy` concurrency group.
-A production run requires its provider to match `ACTIVE_PROVIDER`. Manual Hetzner runs may instead select
-`hetzner-staging` while Azure remains active. A release push deploys only when Docker Hub has no
+The deploy workflow requires the `release` branch, including manual runs, and its deploy job uses
+the `production-deploy` concurrency group. A production run requires `ACTIVE_PROVIDER=hetzner`.
+Manual runs may instead select `hetzner-staging`. A release push deploys only when Docker Hub has no
 `tomoribot:v<version>` tag for the `package.json` version, so merges without a version bump do
 not restart production. A manual run always deploys. A successful production deploy pushes that
 tag, so a failed deploy does not block the next push of the same version. An existing GitHub
@@ -449,55 +448,11 @@ Transfer secrets directly between hosts over the same verified channel without l
 Combine the Azure application bundle with `secrets.db.json`, giving local DB fields precedence.
 Preserve every `CRYPTO_SECRET` version. Do not run `bootstrap.sh` against the restored database.
 
-## Cutover and rollback
+## Production enablement
 
-Cutover requires observed single-process sharding on Azure, a passing staging rehearsal, two
-data rehearsals, verified off-site recovery, working HTTPS callbacks, and an operator who can
-disable the Azure deploy workflow. Recheck the memory budget with the final sharded image.
-
-1. Freeze releases, disable `deploy-azure.yml`, wait for all production deployment runs and host
-   deployment units to finish, and announce maintenance. Save the exact running
-   image digest and effective settings. Confirm sufficient disk space for dumps and restore work.
-2. Disable and stop Azure's watchdog and recycle timers and services, then stop the bot with at
-   least 40 seconds of grace and disable its Docker restart policy. Disable and stop Azure's
-   `cloudflared.service`. Create root-only `/etc/tomoribot/provider-fenced`; Azure's bootstrap,
-   migration, and deploy scripts refuse this marker. Fence `tomoribot_runtime` with `NOLOGIN`
-   and terminate its existing database sessions.
-3. Transfer the final secret bundle and local files, and take the final Azure dump. Keep the
-   encryption-key history intact. Restore and verify as rehearsed; row counts and migration names
-   must now match exactly because Azure writers are stopped and fenced.
-4. Install local files with UID/GID 1001, run `migrate.sh` using the same image digest, and verify
-   the restored credentials. Install the production tunnel token, then start only the Hetzner
-   bot and connector with `docker compose --profile gateway up -d tomoribot cloudflared`.
-5. Verify health for four shards, slash commands, Vertex, saved provider keys, SearXNG, persona
-   webhooks, local assets, Patreon linking/webhooks, MCP sign-in, and backup completion. Check
-   application errors, memory pressure, and restarts during the observation window.
-6. Enable backup and recycle timers after checks pass. Enable the progress watchdog in observe-only
-   mode; arm it after reviewing healthy operation across representative traffic. Keep Azure fenced
-   and its deploy workflow disabled throughout the agreed rollback window.
-
-After the cutover checks pass, write `azure-fenced` to the root-only file
-`/etc/tomoribot/deploy/production-enabled`, set `ACTIVE_PROVIDER=hetzner`, and enable routine
-Hetzner releases. The root entry point requires both settings. Changing the repository variable
-alone cannot start a freshly prepared production target. Never change provider selection while
-a deployment is running. Leave Azure's workflow disabled while its host and database role are fenced.
-
-Roll back before starting the new bot if restore, exact data checks, or credential audits fail.
-Roll back if gateway readiness does not recover within 15 minutes or a provider, database, or
-billing failure cannot be resolved within the maintenance window. Repeated OOMs or restarts
-also fail the cutover.
-
-To roll back, freeze releases, disable `deploy-hetzner.yml`, remove the target's
-`production-enabled` file, and wait for any deployment unit to finish. Stop Hetzner's timers,
-services, bot, and connector before starting Azure's
-`cloudflared.service`.
-Archive Hetzner data first if it accepted writes. Remove Azure's `provider-fenced` marker,
-unfence its runtime role, restore its Docker restart policy, and start the Azure
-bot and timers, verify health and callbacks, set `ACTIVE_PROVIDER=azure`, and re-enable its
-deployment workflow. Writes
-accepted only on Hetzner require reconciliation before resuming Azure to avoid losing user or
-billing changes. Define that reconciliation or explicitly accept the loss before rollback.
-
-After the rollback window, verify a final encrypted Azure archive before retiring Azure resources,
-its federation identity, or deployment credentials. Remove temporary migration firewall rules and
-transfer keys. Update the production-inspection pointer in `AGENTS.md` only when Hetzner is live.
+Production cut over from Azure, and the Azure resources are deleted, so no rollback target exists.
+A production deploy requires two settings. The repository variable must be
+`ACTIVE_PROVIDER=hetzner`, and the root-only file `/etc/tomoribot/deploy/production-enabled` must
+contain `azure-fenced`, the value `deploy-request.py` checks. Changing the repository variable
+alone cannot start a freshly prepared production target. Never change either setting while a
+deployment is running.

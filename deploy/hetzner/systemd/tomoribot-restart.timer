@@ -1,0 +1,17 @@
+[Unit]
+Description=Check TomoriBot daily and recycle it when its memory footprint warrants
+
+[Timer]
+# The script's footprint gate decides whether the bot actually restarts, so a daily check is
+# cheap. 00:00 sits in the low half of this deployment's flat active_hour histogram and aligns
+# each cycle with a UTC day. Derive the hour from your own traffic before reusing it. The
+# explicit UTC suffix keeps the schedule correct if the host timezone is ever changed away
+# from Etc/UTC.
+OnCalendar=*-*-* 00:00:00 UTC
+AccuracySec=1min
+# A missed run must not fire at boot: booting already produced a fresh container,
+# so catching up would restart a process that has nothing accumulated yet.
+Persistent=false
+
+[Install]
+WantedBy=timers.target

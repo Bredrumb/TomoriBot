@@ -5,7 +5,7 @@ import { fileKindFor } from "./analyze";
 import { parseLiveEnvKeys } from "./declarations";
 import type { EnvDoctorInput, SourceFile, UnavailableSurface } from "./types";
 
-const RELEASE_ONLY_ROOTS = ["deploy", "terraform"];
+const RELEASE_ONLY_ROOTS = ["deploy"];
 const RELEASE_REFS = ["origin/release", "release"];
 
 function git(root: string, args: string[]): string | null {
@@ -13,8 +13,8 @@ function git(root: string, args: string[]): string | null {
   return result.status === 0 ? result.stdout : null;
 }
 
-// File discovery uses git ls-files instead of a filesystem walk so gitignored local files such as Terraform state
-// never enter the scan.
+// File discovery uses git ls-files instead of a filesystem walk so gitignored local files such as `.env` never
+// enter the scan.
 export function loadCheckout(root: string, options: { includeRelease: boolean }): EnvDoctorInput {
   const unavailable: UnavailableSurface[] = [];
   const listing = git(root, ["ls-files", "--cached", "--others", "--exclude-standard"]);
@@ -56,13 +56,13 @@ export function loadCheckout(root: string, options: { includeRelease: boolean })
       releaseSource = label;
     } else {
       unavailable.push({
-        surface: "release deployment files (deploy/, terraform/)",
+        surface: "release deployment files (deploy/)",
         reason: "not checked out and no origin/release or release ref exists; RELEASE_ONLY_CONSUMERS is used instead",
       });
     }
   } else {
     unavailable.push({
-      surface: "release deployment files (deploy/, terraform/)",
+      surface: "release deployment files (deploy/)",
       reason: "skipped by --no-release; RELEASE_ONLY_CONSUMERS is used instead",
     });
   }

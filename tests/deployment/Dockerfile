@@ -3,6 +3,5 @@ RUN apk add --no-cache bash jq coreutils findutils util-linux gnupg sudo
 ENV PYTHONDONTWRITEBYTECODE=1
 WORKDIR /repo
 COPY deploy/hetzner/ deploy/hetzner/
-COPY deploy/azure/ deploy/azure/
 COPY tests/deployment/ tests/deployment/
 CMD ["python3", "-B", "-m", "unittest", "discover", "-s", "tests/deployment", "-v"]

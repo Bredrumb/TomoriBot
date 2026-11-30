@@ -23,13 +23,12 @@ jobs:
       # Checkout resolves a pull_request event to the merge result, so this inspects the tree main
       # would actually end up with. Asking git rather than diffing the change set closes every route
       # back in: a release merge, a hand-copied file, a rename, a revert. It asks git rather than the
-      # filesystem because the invariant is about tracked content, and a local terraform/ survives
-      # deletion as untracked provider cache.
+      # filesystem because the invariant is about tracked content.
       - name: Assert release-only paths are absent
         run: |
           set -euo pipefail
           violations=""
-          for path in terraform deploy .github/release docs/en/wiki/cloud; do
+          for path in deploy .github/release docs/en/wiki/cloud; do
             if [ -n "$(git ls-files -- "$path")" ]; then
               violations="${violations}${path}\n"
             fi

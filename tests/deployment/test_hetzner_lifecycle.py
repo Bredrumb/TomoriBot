@@ -1,5 +1,4 @@
 import json
-import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -99,21 +98,6 @@ class LifecycleTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout)
         self.assertEqual(state["active"], active)
         self.assertEqual(state["enabled"], enabled)
-
-    def test_azure_fence_blocks_every_privileged_entry_point(self):
-        (CONFIG / "provider-fenced").touch()
-        Path("/var/lib/waagent").mkdir(parents=True, exist_ok=True)
-        environment = os.environ | {key: "fixture" for key in (
-            "runtimeSecretsB64", "migrationSecretsB64", "vertexConfigB64", "composeConfigB64",
-            "dockerHubUsername", "dockerHubTokenB64", "searxngImage",
-        )} | {"initializeSchema": "false", "tomoribotImage": "example/app@sha256:" + "a" * 64}
-        for script in ("bootstrap-database.sh", "migrate-database.sh", "run-command-deploy.sh"):
-            with self.subTest(script=script):
-                Path("/tmp/fake-host.json").write_text(json.dumps({"commands": [], "mode": "success"}))
-                result = subprocess.run(["bash", str(ROOT / "deploy/azure" / script)], env=environment,
-                                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-                self.assertNotEqual(result.returncode, 0)
-                self.assertEqual(json.loads(Path("/tmp/fake-host.json").read_text())["commands"], [])
 
 
 if __name__ == "__main__":

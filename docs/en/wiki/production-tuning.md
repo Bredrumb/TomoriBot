@@ -40,29 +40,30 @@ contracts are in [sharding](/architecture/subsystems/sharding/).
 
 ## Container Sizing and Swap Dynamics
 
-Production Compose files apply cgroup resource constraints to limit container memory use. The Azure
-example, `deploy/azure/docker-compose.yml`, lives on `release` and is absent from `main`; read it
-with `git show release:deploy/azure/docker-compose.yml`.
+Production Compose files apply cgroup resource constraints to limit container memory use. The
+production file, `deploy/hetzner/docker-compose.yml`, lives on `release` and is absent from `main`;
+read it with `git show release:deploy/hetzner/docker-compose.yml`. It sets each limit as a literal
+Compose value, not through an environment variable.
 
 ### Memory and Swap Bounds
 
-- `TOMORIBOT_MEMORY_LIMIT_MB`: Hard memory limit assigned to the bot container cgroup.
-- `TOMORIBOT_MEMORY_SWAP_LIMIT_MB`: Combined memory plus swap ceiling.
+- `mem_limit`: Hard memory limit assigned to the bot container cgroup.
+- `memswap_limit`: Combined memory plus swap ceiling.
 
 If swap limit is omitted, Docker assigns double the memory limit by default. On a host backed by
 compressed swap devices (e.g. zram) or swapfiles, an unrestricted allowance can saturate system swap
-and prevent the cgroup from swapping further. Size `TOMORIBOT_MEMORY_SWAP_LIMIT_MB` above the host
+and prevent the cgroup from swapping further. Size `memswap_limit` above the host
 swap device capacity so unevicted memory overflows safely to disk.
 
 ### SearXNG Python Worker Footprint
 
-`SEARXNG_BLOCKING_THREADS` controls concurrent upstream engine queries in the SearXNG container.
+`GRANIAN_BLOCKING_THREADS` controls concurrent upstream engine queries in the SearXNG container.
 
 SearXNG uses a Python worker architecture where deallocated objects return to internal arenas
 instead of the host operating system. Peak concurrency establishes a resident memory floor that
 persists for the entire life of the container. On swap-backed hosts, this memory stays occupied in
 swap. Furthermore, RSS-based respawn guards fail to detect this degradation because swapped-out
-workers report an artificially low RSS. Keeping `SEARXNG_BLOCKING_THREADS=1` caps worker resident
+workers report an artificially low RSS. Keeping `GRANIAN_BLOCKING_THREADS` low caps worker resident
 memory on constrained hosts.
 
 ## In-Process Memory Guard
@@ -71,9 +72,8 @@ The bot runs an internal memory monitor to safeguard against memory exhaustion b
 cgroup kills the process.
 
 - `CONTAINER_MEMORY_LIMIT_MB`: The explicit memory ceiling against which internal warning and
-  critical percentage thresholds are calculated. On Azure, this is injected from
-  `TOMORIBOT_MEMORY_LIMIT_MB`. In custom deployments, set this manually to match the container
-  allocation.
+  critical percentage thresholds are calculated. Production Compose sets it to the bot's
+  `mem_limit`. In custom deployments, set this manually to match the container allocation.
 - `MEMORY_WARNING_THRESHOLD` (default: 0.75): Triggers proactive memory logging.
 - `MEMORY_CRITICAL_THRESHOLD` (default: 0.85): Enters emergency cooling mode, suspending heavy
   media tasks and initiating cache purging.
@@ -177,9 +177,9 @@ run at most once every 6 hours.
 
 ### On-Demand Heap Profiling
 
-Heap snapshots can contain master secrets, decrypted credentials, Discord and database tokens, and private conversation data. Leave `HEAP_SNAPSHOT_DIR` unset during routine operation. An unset value registers no `SIGUSR2` handler. Azure Compose also leaves `TOMORIBOT_HEAP_SNAPSHOT_DIR` empty by default.
+Heap snapshots can contain master secrets, decrypted credentials, Discord and database tokens, and private conversation data. Leave `HEAP_SNAPSHOT_DIR` unset during routine operation. An unset value registers no `SIGUSR2` handler. Production Compose does not set it.
 
-For an authorized diagnostic session, create `<private-diagnostics-directory>` outside general log shipping, owned by the bot user and accessible only to that user (directory `0700`, snapshot files `0600` on POSIX; a private ACL on Windows). In Azure Compose on `release`, verify the host source of the `/app/diagnostics` mount, then explicitly set `TOMORIBOT_HEAP_SNAPSHOT_DIR=/app/diagnostics` and recreate the container. The handler refuses a symlink, a non-directory, or a POSIX directory with other-user access or the wrong owner. It creates files exclusively with mode `0600`. Check Windows ACLs yourself before enabling it.
+For an authorized diagnostic session, create `<private-diagnostics-directory>` outside general log shipping, owned by the bot user and accessible only to that user (directory `0700`, snapshot files `0600` on POSIX; a private ACL on Windows). In production Compose on `release`, `/app/diagnostics` is mounted from `/var/lib/tomoribot/diagnostics`; verify that host directory, then add `HEAP_SNAPSHOT_DIR=/app/diagnostics` to the bot's environment and recreate the container. The handler refuses a symlink, a non-directory, or a POSIX directory with other-user access or the wrong owner. It creates files exclusively with mode `0600`. Check Windows ACLs yourself before enabling it.
 
 Send `SIGUSR2` only during the diagnostic session. Serialization needs roughly half the live heap as additional temporary memory, so capture during moderate memory use and restart afterward. Transfer a snapshot only through protected storage. Remove it from the host and any analysis copies when diagnosis finishes, unset the directory setting, and recreate or restart the process to remove the handler. There is no automatic snapshot retention policy.
 
