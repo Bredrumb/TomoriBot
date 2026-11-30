@@ -251,6 +251,7 @@ export default {
     model_added_detail: `{model} 已保存，并作为自定义注册启用。`,
     model_save_failed: `无法保存模型`,
     model_invalid: `提供方目录不识别那个模型，或它的字段无效。`,
+    model_credential: `这看起来像API密钥，而不是模型名称。请把密钥填在提供方的「API 密钥」字段，并在这里输入模型名称（例如\`gemini-2.5-flash\`）。如果这个密钥曾在任何地方分享过，请更换为新密钥。`,
     model_unsupported: `这种提供方类型不能注册那种能力。`,
     model_not_found: `提供方、连接或模型已变更。请重新打开模型页面再试。`,
     model_already_available: `那个模型无需自定义注册就已经可用。`,

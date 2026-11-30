@@ -251,6 +251,7 @@ export default {
     model_added_detail: `{model} 已儲存，並以自訂註冊的方式啟用。`,
     model_save_failed: `無法儲存模型`,
     model_invalid: `供應商目錄不認得那個模型，或它的欄位無效。`,
+    model_credential: `這看起來像是API金鑰，而不是模型名稱。請把金鑰填入供應商的「API 金鑰」欄位，並在這裡輸入模型名稱，例如\`gemini-2.5-flash\`。如果這組金鑰曾在任何地方分享過，請換成新的金鑰。`,
     model_unsupported: `這種供應商無法註冊那項功能。`,
     model_not_found: `供應商、連線或模型已變更。請重新開啟模型頁面再試一次。`,
     model_already_available: `那個模型不需要自訂註冊就已經可以使用。`,
