@@ -4,7 +4,7 @@ sidebar:
   order: 0
 ---
 
-工具取决于支持工具调用的活动提供方和模型。许多都受到功能开关（`/config` > `权限`）、Discord权限、模型能力或可选的API密钥的限制。
+工具取决于支持工具调用的活动提供方和模型。许多都受到功能开关（`/config` > `插件` > `可用工具`）、Discord权限、模型能力或可选的API密钥的限制。
 
 :::tip
 如果某个功能似乎不可用，请询问她原因。她可以报告服务器的功能开关以及活动模型是否支持工具调用，这通常能指出需要修改的设置项。
@@ -15,9 +15,9 @@ sidebar:
 | 审核能力 | `{capabilities_tool}` | - | 在回答之前检查当前的聊天能力、指令或设置。 |
 | 创建/更新长期记忆 | `{memory_tool}` / `{memory_update_tool}` | `self_teaching_enabled` | 保存或替换稳定的服务器事实或用户偏好。 |
 | 更新短期记忆 | `{short_term_memory_tool}` | - | 为当前频道或故事线保存临时工作记忆。 |
-| 创建/更新任务 | `{task_tool}` / `{task_update_tool}` | - | 安排或编辑提醒与自我任务（参见[计划任务](/features/capabilities/scheduled-tasks/)）。 |
-| 跨频道消息 | `{cross_channel_tool}` | - | 在另一个频道或子区中行动，并提供可选的报告。 |
-| 创建子区 | `{create_thread_tool}` | `thread_creation_enabled` + 子区权限 | 打开公共子区并发布其起始消息。 |
+| 创建/更新任务 | `{task_tool}` / `{task_update_tool}` | `task_management_enabled` | 安排或编辑提醒与自我任务（参见[计划任务](/features/capabilities/scheduled-tasks/)）。 |
+| 跨频道消息 | `{cross_channel_tool}` | `cross_channel_messaging_enabled` + 请求者可在该频道发言 | 在另一个频道或子区中行动，并提供可选的报告。 |
+| 创建子区 | `{create_thread_tool}` | `thread_creation_enabled` + 子区权限（在其他频道时请求者也需具备） | 打开公共子区并发布其起始消息。 |
 | 掷骰子 | - | `dice_rolling_enabled` | 公开掷骰子并将返回的结果用于角色扮演。 |
 | 选择贴纸 | `{sticker_tool}` | `sticker_usage_enabled` | 在回复中添加匹配的服务器贴纸或自定义表达。 |
 | 管理消息 | `{manage_message_tool}` | `manage_message_enabled` | 置顶、编辑或删除最近的消息（置顶需要`管理消息`）。 |

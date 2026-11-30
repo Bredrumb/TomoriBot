@@ -27,7 +27,7 @@ export default {
       selfteaching_desc: `Learn from server conversations`,
       personalization_desc: `Personal memories & nicknames`,
       userinfo_desc: `Allow personas to update structured user profiles`,
-      emojiusage_desc: `Use emojis in replies and add emoji reactions to messages.`,
+      emojiusage_desc: `Use emojis in replies and react to messages (reactions need Tool Use)`,
       stickerusage_desc: `Send sticker reactions`,
       websearch_desc: `Browse the web for information`,
       managemessage_desc: `Allow pinning any recent message and editing/deleting recent bot or character messages`,
