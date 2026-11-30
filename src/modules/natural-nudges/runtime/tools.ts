@@ -43,6 +43,8 @@ export async function loadAvailableToolNames(persona: TomoriState): Promise<Set<
       thread_creation_enabled: persona.config.thread_creation_enabled,
       conditioning_interactions_enabled: persona.config.conditioning_interactions_enabled,
       dice_rolling_enabled: persona.config.dice_rolling_enabled,
+      task_management_enabled: persona.config.task_management_enabled,
+      cross_channel_messaging_enabled: persona.config.cross_channel_messaging_enabled,
       danbooru_enabled: persona.config.danbooru_enabled,
     },
   };

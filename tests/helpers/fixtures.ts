@@ -57,6 +57,8 @@ const BASE_CONFIG: AssembledServerConfig = {
   thread_creation_enabled: true,
   conditioning_interactions_enabled: true,
   dice_rolling_enabled: true,
+  task_management_enabled: true,
+  cross_channel_messaging_enabled: true,
   imagegen_enabled: true,
   danbooru_enabled: true,
   videogen_enabled: false,

@@ -1,9 +1,4 @@
-import {
-  ApplicationCommandOptionType,
-  PermissionsBitField,
-  type ApplicationCommandData,
-  type GuildMember,
-} from "discord.js";
+import { ApplicationCommandOptionType, PermissionsBitField, type ApplicationCommandData } from "discord.js";
 import { ToolRegistry, type ToolStateForContext } from "@/tools/toolRegistry";
 import type { Tool } from "@/types/tool/interfaces";
 import { BaseTool, type ToolContext, type ToolParameterSchema, type ToolResult } from "@/types/tool/interfaces";
@@ -11,6 +6,7 @@ import { loadCommandData } from "@/utils/discord/commandLoader";
 import { log } from "@/utils/misc/logger";
 import { getLlmDisplayName } from "@/utils/provider/modelDisplay";
 import { getProviderDisplayName } from "@/utils/provider/providerInfoRegistry";
+import { resolveRequestingMember } from "@/utils/tools/requestingMember";
 import { getAvailableToolSelectors } from "@/utils/tools/toolActions";
 
 interface ToolSnapshot {
@@ -23,14 +19,6 @@ interface CommandOptionShape {
   name?: string;
   description?: string;
   options?: CommandOptionShape[];
-}
-
-async function resolveRequestingMember(context: ToolContext): Promise<GuildMember | null> {
-  // A borrowed turn has no human requester, so its anchor author (often a manager or the bot) grants nothing.
-  if (context.borrowsTriggerMessage || !context.userId || !context.guildId) return null;
-  if (context.message?.member?.id === context.userId) return context.message.member;
-  const guild = await context.client.guilds.fetch(context.guildId).catch(() => null);
-  return guild ? await guild.members.fetch(context.userId).catch(() => null) : null;
 }
 
 function buildToolAssemblyState(context: ToolContext): ToolStateForContext {
@@ -73,6 +61,8 @@ function buildToolAssemblyState(context: ToolContext): ToolStateForContext {
       thread_creation_enabled: config.thread_creation_enabled,
       conditioning_interactions_enabled: config.conditioning_interactions_enabled,
       dice_rolling_enabled: config.dice_rolling_enabled,
+      task_management_enabled: config.task_management_enabled,
+      cross_channel_messaging_enabled: config.cross_channel_messaging_enabled,
       danbooru_enabled: config.danbooru_enabled,
     },
   };
@@ -338,6 +328,8 @@ export class ReviewCapabilitiesTool extends BaseTool {
       ["thread creation", config.thread_creation_enabled],
       ["playful interactions", config.conditioning_interactions_enabled],
       ["dice rolling", config.dice_rolling_enabled],
+      ["task management", config.task_management_enabled],
+      ["cross-channel messaging", config.cross_channel_messaging_enabled],
       ["Danbooru search", config.danbooru_enabled],
     ].filter((entry): entry is [string, false] => entry[1] === false);
 
@@ -363,6 +355,8 @@ export class ReviewCapabilitiesTool extends BaseTool {
       `- Thread creation: ${config.thread_creation_enabled ? "enabled" : "disabled"}`,
       `- Playful interactions: ${config.conditioning_interactions_enabled ? "enabled" : "disabled"}`,
       `- Dice rolling: ${config.dice_rolling_enabled ? "enabled" : "disabled"}`,
+      `- Task management: ${config.task_management_enabled ? "enabled" : "disabled"}`,
+      `- Cross-channel messaging: ${config.cross_channel_messaging_enabled ? "enabled" : "disabled"}`,
       `- Danbooru search: ${config.danbooru_enabled ? "enabled" : "disabled"}`,
       "",
       "## Disabled Reasons",

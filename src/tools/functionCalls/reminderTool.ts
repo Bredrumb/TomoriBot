@@ -24,6 +24,52 @@ import { verifyMessageWebhook } from "@/utils/chat/webhookIdentity";
 import { resolveChannelTarget, resolveTriggererDiscordId, resolveUserTarget } from "@/utils/discord/targetResolver";
 import { MAX_REMINDERS_PER_SERVER, ReminderLimitError } from "@/utils/db/repositories/ServerScheduleRepository";
 import { getChannelPrivacyReason } from "@/utils/discord/channelPrivacy";
+import { resolveRequestingMember } from "@/utils/tools/requestingMember";
+import { type GuildTextBasedChannel, PermissionFlagsBits } from "discord.js";
+
+async function authorizeTaskChannelOverride(
+  channel: GuildTextBasedChannel,
+  context: ToolContext,
+): Promise<ToolResult | null> {
+  const blockedChannelIds = new Set(context.tomoriState.config.crosschannel_blocklist_ids ?? []);
+  if (blockedChannelIds.has(channel.id) || (channel.isThread() && blockedChannelIds.has(channel.parentId ?? ""))) {
+    return {
+      success: false,
+      error: `Scheduled tasks are blocked for \`#${channel.name}\` in this server.`,
+      data: {
+        status: "reminder_creation_failed_blocklisted_channel",
+        reason: "The target channel is in the server cross-channel blocklist.",
+      },
+    };
+  }
+
+  const requester = await resolveRequestingMember(context);
+  if (!requester) {
+    return {
+      success: false,
+      error: `I could not verify the requesting user's permission to send messages in \`#${channel.name}\`.`,
+      data: {
+        status: "reminder_creation_failed_requester_not_resolved",
+        reason: "The requesting guild member could not be resolved for the target channel permission check.",
+      },
+    };
+  }
+
+  const sendPermission = channel.isThread()
+    ? PermissionFlagsBits.SendMessagesInThreads
+    : PermissionFlagsBits.SendMessages;
+  if (!channel.permissionsFor(requester)?.has([PermissionFlagsBits.ViewChannel, sendPermission])) {
+    return {
+      success: false,
+      error: `The requesting user does not have permission to send messages in \`#${channel.name}\`.`,
+      data: {
+        status: "reminder_creation_failed_requester_no_send_permission",
+        reason: "The requesting member cannot view or send messages in the target channel.",
+      },
+    };
+  }
+  return null;
+}
 
 export async function createScheduledTask(args: Record<string, unknown>, context: ToolContext): Promise<ToolResult> {
   const reminderPurposeArg = args.reminder_purpose as string;
@@ -182,6 +228,10 @@ export async function createScheduledTask(args: Record<string, unknown>, context
         error: localizer(context.locale, "tools.execution.private_channel_target"),
         data: { status: "reminder_creation_failed_private_target" },
       };
+    }
+    if (channelResolution.channel.id !== channelId) {
+      const overrideFailure = await authorizeTaskChannelOverride(channelResolution.channel, context);
+      if (overrideFailure) return overrideFailure;
     }
     resolvedChannelId = channelResolution.channel.id;
     resolvedChannelLabel = channelResolution.displayLabel;

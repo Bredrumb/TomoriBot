@@ -3,6 +3,10 @@ export default {
     manage: {
       dicerolling_option: "Dice Rolling",
       dicerolling_desc: "Roll dice publicly for tabletop games and roleplay",
+      taskmanagement_option: `Scheduled Tasks`,
+      taskmanagement_desc: `Create and edit reminders and self-tasks. Existing tasks still run when off.`,
+      crosschannelmessaging_option: `Cross-Channel Messaging`,
+      crosschannelmessaging_desc: `Read or post in another channel when a member asks`,
       conditioninginteractions_option: `Playful Interactions`,
       conditioninginteractions_desc: `Express strong feelings with hugs, bites, bonks, and food`,
       description: `Configure which specific tools I can use on this server.`,

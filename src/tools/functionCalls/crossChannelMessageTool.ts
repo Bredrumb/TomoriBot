@@ -158,6 +158,7 @@ export class CrossChannelMessageTool extends BaseTool {
   description =
     "Do one task now in another channel in this server, or peek at its recent history. Use manage_task with create for later or recurring work.";
   category = "discord" as const;
+  requiresFeatureFlag = "cross_channel_messaging";
 
   parameters: ToolParameterSchema = {
     type: "object",
@@ -406,21 +407,20 @@ export class CrossChannelMessageTool extends BaseTool {
         };
       }
 
-      if (!isPeekOnly) {
-        const isThread =
-          "isThread" in targetChannel && typeof targetChannel.isThread === "function" && targetChannel.isThread();
-        const sendPermission = isThread ? PermissionFlagsBits.SendMessagesInThreads : PermissionFlagsBits.SendMessages;
+      const sendPermission = isThreadTarget
+        ? PermissionFlagsBits.SendMessagesInThreads
+        : PermissionFlagsBits.SendMessages;
+      const sendPermissionName = isThreadTarget ? "SendMessagesInThreads" : "SendMessages";
 
-        if (perms && !perms.has(sendPermission)) {
-          return {
-            success: false,
-            error: `I don't have permission to send messages in channel \`${targetChannel.name}\`.`,
-            data: {
-              status: "cross_channel_failed_no_send_permission",
-              reason: `Missing ${isThread ? "SendMessagesInThreads" : "SendMessages"} permission.`,
-            },
-          };
-        }
+      if (!isPeekOnly && perms && !perms.has(sendPermission)) {
+        return {
+          success: false,
+          error: `I don't have permission to send messages in channel \`${targetChannel.name}\`.`,
+          data: {
+            status: "cross_channel_failed_no_send_permission",
+            reason: `Missing ${sendPermissionName} permission.`,
+          },
+        };
       }
 
       const invokerPerms = targetChannel.permissionsFor(invokingMember);
@@ -431,6 +431,16 @@ export class CrossChannelMessageTool extends BaseTool {
           data: {
             status: "cross_channel_failed_invoker_no_view_permission",
             reason: "Invoker is missing ViewChannel permission on the target channel.",
+          },
+        };
+      }
+      if (!isPeekOnly && !invokerPerms.has(sendPermission)) {
+        return {
+          success: false,
+          error: `The requesting user does not have permission to send messages in channel \`${targetChannel.name}\`.`,
+          data: {
+            status: "cross_channel_failed_invoker_no_send_permission",
+            reason: `Invoker is missing ${sendPermissionName} permission on the target channel.`,
           },
         };
       }

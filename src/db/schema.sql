@@ -2644,6 +2644,8 @@ CREATE TABLE IF NOT EXISTS server_capabilities_configs (
   thread_creation_enabled BOOLEAN NOT NULL DEFAULT true,
   conditioning_interactions_enabled BOOLEAN NOT NULL DEFAULT true,
   dice_rolling_enabled BOOLEAN NOT NULL DEFAULT true,
+  task_management_enabled BOOLEAN NOT NULL DEFAULT true,
+  cross_channel_messaging_enabled BOOLEAN NOT NULL DEFAULT true,
   imagegen_enabled       BOOLEAN NOT NULL DEFAULT true,
   danbooru_enabled       BOOLEAN NOT NULL DEFAULT true,
   videogen_enabled       BOOLEAN NOT NULL DEFAULT false,
@@ -2662,6 +2664,8 @@ SELECT add_column_if_not_exists('server_capabilities_configs', 'danbooru_enabled
 SELECT add_column_if_not_exists('server_capabilities_configs', 'conditioning_interactions_enabled', 'BOOLEAN NOT NULL', 'true');
 ALTER TABLE server_capabilities_configs ALTER COLUMN conditioning_interactions_enabled SET DEFAULT true;
 SELECT add_column_if_not_exists('server_capabilities_configs', 'dice_rolling_enabled', 'BOOLEAN NOT NULL', 'true');
+SELECT add_column_if_not_exists('server_capabilities_configs', 'task_management_enabled', 'BOOLEAN NOT NULL', 'true');
+SELECT add_column_if_not_exists('server_capabilities_configs', 'cross_channel_messaging_enabled', 'BOOLEAN NOT NULL', 'true');
 ALTER TABLE server_capabilities_configs ALTER COLUMN dice_rolling_enabled SET DEFAULT true;
 ALTER TABLE server_capabilities_configs ALTER COLUMN short_term_memory_enabled SET DEFAULT false;
 

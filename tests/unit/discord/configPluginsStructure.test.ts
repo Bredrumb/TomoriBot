@@ -38,6 +38,8 @@ const EXPECTED_CAPABILITY_PAGE_BY_VALUE = {
   voicemessage: "available-tools",
   userblocking: "available-tools",
   dicerolling: "available-tools",
+  taskmanagement: "available-tools",
+  crosschannelmessaging: "available-tools",
   conditioninginteractions: "available-tools",
   timeawareness: "context-additions",
 } as const;
