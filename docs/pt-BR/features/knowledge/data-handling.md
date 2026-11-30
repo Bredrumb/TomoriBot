@@ -19,6 +19,7 @@ Esta página aborda os controles do usuário no Discord. Em instâncias auto-hos
 - Definições de configuração do servidor
 - Chaves API do provedor criptografadas
 - Metadados de expressão, regras de acesso de persona e mídia de expressão carregada
+- Prompts de imagens e vídeos gerados, e o texto falado de mensagens de voz cuja transcrição não é postada no chat (30 dias)
 
 ### Não armazenado
 

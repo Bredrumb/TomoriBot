@@ -599,6 +599,8 @@ export default {
       stm_prompt_description: `Cài đặt nâng cao thay đổi nội dung nhắc nhở STM.`,
       stm_prompt_auto_off_note: `Mình chỉ dùng prompt này khi Tự động tóm tắt STM đang bật.`,
       edit_stm_prompt_button: `Sửa prompt STM`,
+      stm_summarizer_instructions_label: `Hướng dẫn tóm tắt`,
+      stm_summarizer_instructions_description: `Xóa trống ô này để khôi phục hướng dẫn mặc định của mình.`,
       stm_categories_invalid_detail: `Mỗi danh mục phải là một mục Nhãn: Mô tả không trùng và không rỗng.`,
       system_prompt_title: `[Prompt hệ thống](https://docs.tomoribot.app/vi/features/chatting-personality/behavior-tweaking/#system-prompt)`,
       system_prompt_description: `Hướng dẫn mà tất cả persona đều tuân theo.`,

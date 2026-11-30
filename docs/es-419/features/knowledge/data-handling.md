@@ -19,6 +19,7 @@ Esta página cubre los controles de usuario en-Discord. En instancias autohosped
 - Ajustes de configuración del servidor
 - Claves de API de proveedores cifradas
 - Metadatos de expresión, reglas de acceso de personas y archivos multimedia de expresión subidos
+- Prompts de imágenes y videos generados, y el texto hablado de los mensajes de voz cuya transcripción no se publica en el chat (30 días)
 
 ### No almacenado
 

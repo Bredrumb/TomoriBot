@@ -573,6 +573,8 @@ export default {
       stm_prompt_description: `改变短期记忆提示内容的高级设置。`,
       stm_prompt_auto_off_note: `我只在「STM 自动总结」开启时使用这个提示词。`,
       edit_stm_prompt_button: `编辑 STM 提示词`,
+      stm_summarizer_instructions_label: `总结指令`,
+      stm_summarizer_instructions_description: `清空此栏即可恢复我的默认指令。`,
       stm_categories_invalid_detail: `每个分类都必须是唯一的、非空的「标签：描述」条目。`,
       system_prompt_title: `[系统提示词](https://docs.tomoribot.app/zh-CN/features/chatting-personality/behavior-tweaking/#system-prompt)`,
       system_prompt_description: `所有人物共同遵循的指令。`,

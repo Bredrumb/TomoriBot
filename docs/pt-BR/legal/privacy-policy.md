@@ -6,13 +6,13 @@ aiGenerated: false
 
 *Aviso: Esta é uma tradução fornecida por conveniência. Em caso de conflito, a versão em inglês prevalece.*
 
-Última atualização: 2026-11-27
+Última atualização: 2026-11-30
 
 Esta política se aplica ao TomoriBot oficial hospedado no Discord, incluindo uso pessoal, uso em Servidores e solicitações patrocinadas. Se você usar hospedagem própria, você controla seus dados; esta política não se aplica à sua cópia.
 
 ## Privacidade em resumo
 
-- O TomoriBot lê mensagens recentes para responder e envia o contexto relevante ao provedor de IA selecionado. Não salvamos uma cópia do histórico de chat, mas a memória de curto prazo opcional salva resumos.
+- O TomoriBot lê mensagens recentes para responder e envia o contexto relevante ao provedor de IA selecionado. Não salvamos os prompts enviados para respostas de texto nem o histórico de chat que eles incluem, mas a memória de curto prazo opcional salva resumos temporários.
 - Mantemos as configurações, memórias e arquivos que você ou seu Servidor escolhem salvar. Algumas memórias do Servidor podem descrever membros que não forneceram essas informações.
 - Assinaturas pagas acrescentam vínculos de conta, patrocínios e registros de uso para fornecer benefícios e acompanhar a franquia compartilhada. Não coletamos sua senha do Patreon nem dados de cartão.
 - Você pode consultar ou excluir a maioria dos dados salvos por comandos. Registros de assinatura exigem uma solicitação separada ao suporte. Excluir dados do bot não cancela a cobrança do Patreon.
@@ -51,6 +51,8 @@ Mantemos o texto e as informações dos arquivos da base de conhecimento para o 
 
 Registros de erros e desempenho ajudam a investigar problemas. Podem incluir IDs do Discord, nomes de comandos e detalhes de erros, mas não conversas nem conteúdo de mensagens. Também mantemos identificadores de mensagens para gerenciar as mensagens enviadas pelo bot.
 
+Quando o bot gera uma imagem ou um vídeo, mantemos o prompt usado junto ao identificador daquela mensagem. Quando uma persona envia uma mensagem de voz e a transcrição não é postada no chat, mantemos as palavras faladas da mesma forma. Isso serve para que as personas possam lê-los novamente em respostas posteriores. Eles expiram após 30 dias.
+
 ### 2.6) Associações e uso da assinatura
 
 Vincular o Patreon conecta sua conta do Discord à sua associação no Patreon. Recebemos do Patreon seu nível, status de pagamento e datas de cobrança para determinar seus benefícios.
@@ -61,7 +63,7 @@ Registros temporários de login e atualização de associação ajudam a protege
 
 ## 3) O que lemos sem salvar
 
-O TomoriBot lê temporariamente mensagens recentes, mídia relevante, informações do Servidor e canal e dados de presença disponíveis para responder. Isso não é salvo como histórico de chat. Resumos da memória de curto prazo e arquivos que você salva deliberadamente são tratados conforme explicado acima.
+O TomoriBot lê temporariamente mensagens recentes, mídia relevante, informações do Servidor e canal e dados de presença disponíveis para responder. Isso não é salvo como histórico de chat. O único texto de mensagem que mantemos são os prompts e o texto de voz de mídias que o bot gera (seção 2.5). Resumos da memória de curto prazo e arquivos que você salva deliberadamente são tratados conforme explicado acima.
 
 ## 4) Quem recebe seus dados
 
@@ -80,7 +82,7 @@ Esses serviços podem processar dados fora do seu país e têm suas próprias po
 | Chaves de API de provedores e serviços opcionais fornecidas pelo usuário, incluindo as de rotação | 90 dias sem tentativas de requisições autenticadas |
 | Resumos da memória de curto prazo | 90 dias após a última atividade, por padrão |
 | Registros de erros | 90 dias |
-| Registros de desempenho e identificadores de mensagens do bot | 30 dias |
+| Registros de desempenho, identificadores de mensagens do bot e prompts e texto de voz de mídia gerada | 30 dias |
 | Registros do Natural Nudges | 30 dias; o objetivo privado da persona por até 90 dias; o toque mais recente de cada canal é mantido, sem o membro mencionado nem o tópico, até que um toque mais novo naquele canal o substitua |
 | Registros de atualização de associação do Patreon | 30 dias, por padrão |
 | Registros de login do Patreon concluídos ou expirados | Elegíveis para exclusão após uma hora, por padrão |
