@@ -72,6 +72,7 @@ function makeContext(): ChatTurnContext {
     isDMChannel: false,
     isFromQueue: false,
     shouldApplyTextQuota: false,
+    textCredentialSource: "personal",
     simplifiedMessages: [],
     isStopResponse: false,
     reunionPresence: null,
@@ -145,6 +146,7 @@ describe("emoji stats count only what Discord accepted", () => {
     const fields = {
       provider: context.tomoriState.llm.llm_provider,
       model: context.tomoriState.llm.llm_codename,
+      credential_source: "personal",
       source: "measured",
       input_tokens: 2400,
       output_tokens: 60,
@@ -193,6 +195,7 @@ describe("emoji stats count only what Discord accepted", () => {
         {
           provider: context.tomoriState.llm.llm_provider,
           model: context.tomoriState.llm.llm_codename,
+          credential_source: "personal",
           source: "measured",
           input_tokens: 300,
           output_tokens: 30,
