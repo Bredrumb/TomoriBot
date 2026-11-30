@@ -1,7 +1,7 @@
 ---
-title: "Hetzner migration"
+title: "Hetzner operations"
 sidebar:
-  label: "Migration"
+  label: "Operations"
   hidden: true
 ---
 
@@ -10,8 +10,8 @@ gateway shards. PostgreSQL 16 accepts Unix-socket connections only. SearXNG and 
 an outbound network. A Cloudflare Tunnel connector carries the OAuth and Patreon routes, so the
 host accepts no inbound HTTP or HTTPS.
 
-These files need staging and data rehearsals before production use. Start preparation while
-Azure serves users. Choose the cutover window after every check below passes.
+This page covers preparing a host, running production on it, and moving production to a
+replacement host.
 
 ## Resource budget
 
@@ -27,15 +27,14 @@ The host has 1 GiB of zram and no disk swap. PostgreSQL uses 512 MiB shared buff
 `work_mem`, 128 MiB maintenance memory, and 64 MiB per autovacuum worker. Query memory can
 multiply across plan nodes and connections, so verify peaks during a restore and backup.
 
-Keep the daily recycle threshold at 1600 MiB while collecting the new host's memory
-history. The installer copies the watchdog and recycle scripts from `deploy/hetzner/`, and
+Keep the daily recycle threshold at 1600 MiB while collecting the host's memory history. The installer copies the watchdog and recycle scripts from `deploy/hetzner/`, and
 `bun run test-watchdog` exercises the watchdog. A new host gets the watchdog in observe-only mode
 (an existing `/etc/tomoribot/watchdog.conf` is kept), and both timers stay disabled.
 
 ## Account and host preparation
 
 Create the account and complete verification before ordering resources. [Cloud servers accrue
-charges while stopped; deleting a rehearsal server stops its server charges. Retained IPs,
+charges while stopped; deleting a server stops its server charges. Retained IPs,
 snapshots, and storage have separate charges](https://docs.hetzner.com/cloud/billing/faq/).
 Confirm the live price and availability in the console before ordering. CAX21 provides the target
 resources on ARM64; CX33 and CPX32 provide them on AMD64. Images must match the chosen architecture.
@@ -58,9 +57,9 @@ not start the bot, reverse proxy, or timers. Database credentials remain outside
 ## Build images for the host
 
 `deploy-hetzner.yml` builds the bot and SearXNG on GitHub-hosted ARM64 runners after the reusable
-`ci.yml` checks pass. Azure continues to build AMD64 images. Both providers use
-`release-security.yml` for Semgrep, Bun audit, TruffleHog, and Trivy, and `release-publish.yml`
-for GitHub Releases and Discord notifications. Hetzner scans both images before publishing.
+`ci.yml` checks pass. It uses `release-security.yml` for Semgrep, Bun audit, TruffleHog, and
+Trivy, and `release-publish.yml` for GitHub Releases and Discord notifications. It scans both
+images before publishing.
 
 For initial host preparation, the equivalent manual builds use the existing Dockerfiles and
 the same release commit. Prepare tokenizer assets as the workflow does, authenticate to your
@@ -68,19 +67,18 @@ registry, and replace the example repository names below:
 
 ```bash
 docker buildx build --platform linux/arm64 --push \
-  --tag registry.example.com/project/tomoribot:rehearsal .
+  --tag registry.example.com/project/tomoribot:manual .
 docker buildx build --platform linux/arm64 --push \
-  --tag registry.example.com/project/tomoribot-searxng:rehearsal servers/searxng
+  --tag registry.example.com/project/tomoribot-searxng:manual servers/searxng
 ```
 
 Record the pushed digest for each image and inspect its platform with
-`docker buildx imagetools inspect`. Put the immutable references in the host's `.env`; the
-existing Azure image digests identify AMD64 builds. The pinned Bun, PostgreSQL, cloudflared,
+`docker buildx imagetools inspect`. Put the immutable references in the host's `.env`. The pinned Bun, PostgreSQL, cloudflared,
 and SearXNG base images support ARM64. PostgreSQL builds on the host's native architecture.
 
 Verify native image conversion, font rendering, audio conversion, tokenizers, schema initialization,
 and search on the chosen architecture before production use. Local emulation can check compatibility;
-measure memory and latency on the real host during rehearsal.
+measure memory and latency on the real host.
 
 An ARM host can rescale within the ARM family. Moving to AMD64 requires a new host and a logical
 database restore, since Hetzner does not rescale across CPU architectures. Keep the same PostgreSQL
@@ -90,8 +88,8 @@ major version and verify extensions and encrypted data during that restore.
 
 Copy `.env.example` to `/etc/tomoribot/.env` with mode 0600. Set the two image references to
 immutable digests for the chosen host architecture, generate `SEARXNG_SECRET` with
-`openssl rand -hex 32`, and set `TOMORI_PUBLIC_HOST` to the callback hostname. Use the existing
-public hostname at production cutover so registered OAuth redirects remain valid.
+`openssl rand -hex 32`, and set `TOMORI_PUBLIC_HOST` to the callback hostname. A production host
+uses the registered public hostname so OAuth redirects stay valid.
 
 Authenticate to the image registry for the pull, then log out. As root:
 
@@ -119,7 +117,7 @@ Install the dedicated Vertex service-account key through
 `sudo /usr/local/sbin/tomoribot-install-vertex-key`, supplying JSON on stdin over SSH. The host
 must have only Vertex AI User and Service Usage Consumer access for that identity, plus any
 existing avatar-bucket access. Verify key-creation policy first. If keys are prohibited, stop
-and design workload federation before continuing. Keep the Azure identity available for rollback.
+and design workload federation before continuing.
 
 Verify the key using `@google/genai` in a one-shot copy of the deployed image with the read-only
 key mount. Its `models.list` request must succeed. Rotate keys from the operator workstation;
@@ -168,13 +166,13 @@ runs in Docker Desktop (otherwise `localhost:15432`), database `tomoribot`, user
 TLS disabled, because SSH encrypts the transport. Confirm a `stat_counters` query succeeds and an
 `INSERT` fails.
 
-## Staging rehearsal
+## Staging host
 
 Use a separate Discord application in a test guild, with the empty database or a copy of that
 application's development database. Build a staging
 runtime bundle containing the staging Discord token, local runtime database fields, and the
 required encryption/provider keys. Exclude production billing, Top.gg, Matrix, and other
-outbound integrations. Never start a bot against restored production data during rehearsal:
+outbound integrations. Never start a staging bot against restored production data:
 stored reminders and persona webhooks can reach real channels even with a staging bot token.
 
 Install that bundle as `/etc/tomoribot/secrets.json`, root:1001, mode 0640. Keep its public
@@ -198,7 +196,7 @@ bundle enables billing, and reapplies the runtime grants. Automated releases per
 
 ## HTTPS callbacks
 
-Public routes reach the bot through a Cloudflare Tunnel, as on Azure. The connector dials out,
+Public routes reach the bot through a Cloudflare Tunnel. The connector dials out,
 so the host firewall admits no HTTP or HTTPS. Create a staging tunnel with its own hostname and
 give its published route the production route's path regex and the service
 `http://127.0.0.1:8081`. The connector uses host networking, so staging and production routes
@@ -221,13 +219,13 @@ the OAuth and Patreon paths; the bot accepts only each path's registered method,
 request, including public health probes, returns 404. The watchdog still reaches health on host
 loopback.
 
-Before cutover, test Patreon linking and webhook signature validation with test credentials,
-and test MCP sign-in. Preserve the production callback hostname and verify that the effective
-`TOMORI_PUBLIC_BASE_URL` in the transferred bundle agrees with it. Moving the hostname between
-tunnels or connectors takes effect at Cloudflare's edge, so it needs no DNS TTL planning. Never
-run connectors for the production hostname on both hosts at once, because Cloudflare splits
-requests across every active connector. Do not run production
-billing on both hosts during this check.
+Before moving production to a new host, test Patreon linking and webhook signature validation
+with test credentials, and test MCP sign-in. Preserve the production callback hostname and verify
+that the effective `TOMORI_PUBLIC_BASE_URL` in the transferred bundle agrees with it. Moving the
+hostname between tunnels or connectors takes effect at Cloudflare's edge, so it needs no DNS TTL
+planning. Never run connectors for the production hostname on two hosts at once, because
+Cloudflare splits requests across every active connector. Do not run production billing on two
+hosts at once either.
 
 ## Off-site backups
 
@@ -266,7 +264,7 @@ and audits its credentials. The GPG private key never enters the VM.
 
 Database dumps and live files are captured separately. A changed-file archive result also keeps
 older backups and fails the unit. A quiesced file copy is required when exact agreement between
-database references and files is needed, including the final migration copy.
+database references and files is needed, including the final copy when moving to a new host.
 
 The normal recovery window is approximately one hour plus dump/upload time; a failed or missed
 backup extends it. Check timer success and off-site archive freshness during operations.
@@ -400,8 +398,8 @@ bun run lint
 ```
 
 The isolated checks simulate host commands and failures. They do not establish live Discord,
-GitHub artifact access, systemd behavior, or off-site storage connectivity. Rehearse the published
-workflow with safe staging data before production activation.
+GitHub artifact access, systemd behavior, or off-site storage connectivity. Run the published
+workflow against a staging host before relying on changed host scripts in production.
 
 ### Failed release recovery
 
@@ -424,35 +422,34 @@ reapply runtime grants, verify credential decryption and local files, then verif
 health and callbacks before restoring timers. Clear `recovery-required` only after resolving
 the failure and confirming the host is ready for the next release.
 
-## Production data rehearsal
+## Moving to a new host
 
-Use verified TLS and PostgreSQL 16 clients for the Azure dump. Temporarily admit only the
-Hetzner IPv4 address through Azure PostgreSQL's firewall, and remove that rule when finished.
-Keep PostgreSQL ports closed on the Hetzner host.
+A move across CPU architectures, or any host replacement, needs a logical database restore.
+Prepare the new host through the staging steps first, then stop and remove its staging bot. Keep
+PostgreSQL ports closed on both hosts and keep the new host's gateway stopped throughout.
 
-1. Stop the staging bot. Dump Azure with `pg_dump --format=custom --compress=6 --no-password
-   --exclude-schema=cron` over `sslmode=verify-full` and a trusted CA bundle.
-2. On Hetzner, recreate the target database as `tomoriadmin`, create `vector` and `pgcrypto` as
-   superuser, and remove extension/comment entries from the dump's TOC. Restore as `tomoriadmin`
-   with `--no-owner --no-acl --exit-on-error --single-transaction`.
+1. Stop the source gateway for the final copy so the data stops changing. Dump the source with
+   `pg_dump --format=custom --compress=6 --no-password` using the same PostgreSQL major version.
+2. On the new host, recreate the target database as `tomoriadmin`, create `vector` and `pgcrypto`
+   as superuser, and remove extension/comment entries from the dump's TOC. Restore as
+   `tomoriadmin` with `--no-owner --no-acl --exit-on-error --single-transaction`.
 3. Reapply `postgres/grants.sql`, run `vacuumdb --analyze-only --jobs 2`, compare migration names,
-   and run `postgres/rowcounts.sql` on both sides. Live Azure can change during rehearsal, so
-   investigate differences rather than requiring changing tables to match exactly.
+   and run `postgres/rowcounts.sql` on both sides.
 4. Audit encrypted credentials with the production encryption keys and the local runtime DB
-   credentials, in a one-shot container with no network. Keep the restored gateway stopped.
-5. Time the dump, restore, statistics, and checks. Repeat with the final image near cutover.
+   credentials, in a one-shot container with no network.
+5. Time the dump, restore, statistics, and checks on a practice run before the real move.
 
-Back up and verify the local files too. Transfer them over authenticated SSH with host-key
-verification; Azure's supported command path is VM Run Command, since inbound SSH is disabled.
+Copy the local files with a quiesced copy over authenticated SSH with host-key verification.
 Transfer secrets directly between hosts over the same verified channel without logging them.
-Combine the Azure application bundle with `secrets.db.json`, giving local DB fields precedence.
+Combine the source application bundle with `secrets.db.json`, giving local DB fields precedence.
 Preserve every `CRYPTO_SECRET` version. Do not run `bootstrap.sh` against the restored database.
+Then move the callback hostname as described under HTTPS callbacks.
 
 ## Production enablement
 
-Production cut over from Azure, and the Azure resources are deleted, so no rollback target exists.
 A production deploy requires two settings. The repository variable must be
 `ACTIVE_PROVIDER=hetzner`, and the root-only file `/etc/tomoribot/deploy/production-enabled` must
-contain `azure-fenced`, the value `deploy-request.py` checks. Changing the repository variable
+contain `azure-fenced`, the value `deploy-request.py` checks (a historical name; renaming it
+means changing the host file and the installed `deploy-request.py` together). Changing the repository variable
 alone cannot start a freshly prepared production target. Never change either setting while a
 deployment is running.
