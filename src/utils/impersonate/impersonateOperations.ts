@@ -516,7 +516,6 @@ export async function executeUserImpersonation(
       message: latestMessage,
       isFromQueue: false,
       isManuallyTriggered: true,
-      isStopResponse: false,
       isPersonaJob: false,
       isUserImpersonation: true,
       impersonatedUserId,

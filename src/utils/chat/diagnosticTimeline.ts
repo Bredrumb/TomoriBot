@@ -23,7 +23,7 @@ type ChatSendOrigin =
   | "model_fallback"
   | "key_retry"
   | "tool_continuation";
-export type ChatInvocationSource = "message" | "queue" | "persona_job" | "retry" | "manual" | "stop";
+export type ChatInvocationSource = "message" | "queue" | "persona_job" | "retry" | "manual";
 
 type DiagnosticEvent =
   | {
@@ -35,6 +35,7 @@ type DiagnosticEvent =
   | { kind: "turns_planned"; count: number }
   | { kind: "context_built"; historyFetchMs: number; replyFetches: number; participantMs: number; nativeMs: number }
   | { kind: "typing_started" }
+  | { kind: "typing_deferred" }
   | { kind: "provider_first_chunk" }
   | { kind: "persona_jobs_queued"; count: number }
   | { kind: "turn_started"; ordinal: number; total: number }
@@ -150,13 +151,11 @@ export function sourceOf(incoming: ChatIncoming): DiagnosticEvent & { kind: "inv
       ? "retry"
       : incoming.isPersonaJob
         ? "persona_job"
-        : incoming.isStopResponse
-          ? "stop"
-          : incoming.isFromQueue
-            ? "queue"
-            : incoming.isManuallyTriggered
-              ? "manual"
-              : "message";
+        : incoming.isFromQueue
+          ? "queue"
+          : incoming.isManuallyTriggered
+            ? "manual"
+            : "message";
   return { kind: "invocation_started", source, retryCount: incoming.retryCount };
 }
 

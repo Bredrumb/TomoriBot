@@ -1,14 +1,8 @@
 import { MessageFlags, type SlashCommandBuilder } from "discord.js";
 import type { ChatInputCommandInteraction, Client } from "discord.js";
-import {
-  clearChannelProcessingQueue,
-  forceKillChannelStream,
-  getChannelActiveToolName,
-  isChannelProcessingLocked,
-} from "@/utils/chat/channelQueue";
+import { killChannelProcessing } from "@/utils/chat/channelQueue";
 import type { UserRow } from "@/types/db/schema";
 import { replyInfoEmbed } from "@/utils/discord/interactionHelper";
-import { StreamOrchestrator } from "@/utils/discord/streamOrchestrator";
 import { ColorCode, log } from "@/utils/misc/logger";
 import { localizer } from "@/utils/text/localizer";
 import { MEDIA_GENERATION_TOOL_NAMES } from "@/utils/tools/deliberateToolMode";
@@ -37,8 +31,7 @@ export async function execute(
   }
 
   const channelId = interaction.channel.id;
-  const hasActiveStream = isChannelProcessingLocked(channelId);
-  const clearedQueueCount = clearChannelProcessingQueue(channelId);
+  const { hasActiveStream, clearedQueueCount, activeToolName } = killChannelProcessing(channelId, interaction.user.id);
 
   if (!hasActiveStream && clearedQueueCount === 0) {
     await replyInfoEmbed(
@@ -54,14 +47,7 @@ export async function execute(
     return;
   }
 
-  // Read before the kill: ending the tool race clears the active tool name.
-  const activeToolName = hasActiveStream ? getChannelActiveToolName(channelId) : undefined;
   const killedMediaGeneration = activeToolName !== undefined && MEDIA_GENERATION_TOOL_NAMES.has(activeToolName);
-
-  if (hasActiveStream) {
-    StreamOrchestrator.requestStop(channelId, interaction.user.id);
-    forceKillChannelStream(channelId);
-  }
 
   log.info(
     `Stop/clear requested via /kill by user ${interaction.user.id} in channel ${channelId}. Active stream: ${hasActiveStream}. Active tool: ${activeToolName ?? "none"}. Cleared ${clearedQueueCount} queued message(s).`,

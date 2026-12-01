@@ -291,7 +291,6 @@ export class ReminderProcessor {
         isFromQueue: false,
         isManuallyTriggered: true,
         forceReason: false,
-        isStopResponse: false,
         reminderRecipientID: reminder.user_discord_id,
         reminderData: {
           reminder_purpose: reminder.reminder_purpose,

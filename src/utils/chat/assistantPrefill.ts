@@ -41,13 +41,7 @@ interface PrefillCapabilityState {
 export function selectTurnPrefillText(
   incoming: Pick<
     ChatIncoming,
-    | "manualPrefill"
-    | "isUserImpersonation"
-    | "reasoningQuery"
-    | "reminderRecipientID"
-    | "reminderData"
-    | "sceneTurn"
-    | "isStopResponse"
+    "manualPrefill" | "isUserImpersonation" | "reasoningQuery" | "reminderRecipientID" | "reminderData" | "sceneTurn"
   >,
   serverPrefill: string | null | undefined,
 ): { text: string; source: PrefillSource } | null {
@@ -61,8 +55,7 @@ export function selectTurnPrefillText(
     incoming.reasoningQuery ||
     incoming.reminderRecipientID ||
     incoming.reminderData ||
-    incoming.sceneTurn ||
-    incoming.isStopResponse
+    incoming.sceneTurn
   ) {
     return null;
   }

@@ -74,7 +74,6 @@ function makeContext(): ChatTurnContext {
     shouldApplyTextQuota: false,
     textCredentialSource: "personal",
     simplifiedMessages: [],
-    isStopResponse: false,
     reunionPresence: null,
   } as unknown as ChatTurnContext;
 }

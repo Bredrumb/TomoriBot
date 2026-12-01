@@ -74,7 +74,6 @@ function makeArmedContext(options?: {
     shouldSurfaceUserErrors: true,
     isUserImpersonation: false,
     simplifiedMessages: [],
-    isStopResponse: false,
     isDMChannel: false,
     reunionPresence: null,
     shouldApplyTextQuota: true,

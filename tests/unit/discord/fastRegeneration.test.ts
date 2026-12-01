@@ -659,7 +659,7 @@ describe("Fast regeneration", () => {
     const queued = { message };
     const callback = mock(async () => {});
     const processQueuedMessage = mock(async () => {});
-    const options = { handleStopResponse: async () => {}, processQueuedMessage };
+    const options = { processQueuedMessage };
     try {
       entry.isLocked = true;
       entry.messageQueue.push(queued);

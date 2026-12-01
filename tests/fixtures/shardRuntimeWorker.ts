@@ -132,7 +132,7 @@ process.on("message", (input: unknown) => {
         send("turn_done");
         return true;
       },
-      { handleStopResponse: async () => {}, processQueuedMessage: async () => {} },
+      { processQueuedMessage: async () => {} },
     );
     send("guarded", { accepted: accepted ? 1 : 0 });
   })().catch((error: unknown) => {

@@ -1,3 +1,7 @@
+[install]
+# Seven days, because hijacked npm releases are usually unpublished within that window.
+minimumReleaseAge = 604800
+
 [test]
 # Scopes bare `bun test` to the same tree `bun run test` scans. Without this, Bun
 # walks the whole repo and picks up two files that must not run by default: the

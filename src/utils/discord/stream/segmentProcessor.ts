@@ -49,6 +49,7 @@ import {
   resolveChannelGroupBreakIdentity,
 } from "@/utils/discord/stream/channelDeliveryContinuity";
 import { isUserImpersonationStreamContext } from "@/utils/discord/stream/uiUpdater";
+import { hasExternalStopRequest } from "@/utils/discord/stream/stopRequests";
 
 type StreamSegmentProcessorDependencies = {
   delivery: StreamMessageDelivery;
@@ -64,6 +65,13 @@ const RENDER_MODIFIER_DIAGNOSTIC_HEAD_CHARS = 80;
 function joinFlushedSegments(held: string, next: string, opensLine: boolean): string {
   const separator = held && !/\s$/u.test(held) && !/^\s/u.test(next) ? (opensLine ? "\n" : " ") : "";
   return held + separator + next;
+}
+
+async function canHoldTextAfterTyping(context: StreamContext): Promise<boolean> {
+  const stopped = () => context.abortSignal?.aborted || hasExternalStopRequest(context.channel.id);
+  if (stopped()) return false;
+  await context.onVisibleText?.();
+  return !stopped();
 }
 
 export class StreamSegmentProcessor {
@@ -280,6 +288,7 @@ export class StreamSegmentProcessor {
       !state.activeRenderModifier?.isNeutralAppearance &&
       (boundary === "newline" || segmentToSend.includes("\n"));
     if (context.holdResponseText) {
+      if (!(await canHoldTextAfterTyping(context))) return;
       const held = state.pendingResponseText ?? "";
       const next = (deliveryOptions?.accumulatedTextPrefix ?? "") + segmentToSend;
       // The buffer consumes the newline or space it flushed at, and replay posts each segment as its
@@ -580,8 +589,11 @@ export class StreamSegmentProcessor {
     state: StreamState,
   ): Promise<void> {
     if (context.holdResponseText) {
-      state.pendingResponseText = (state.pendingResponseText ?? "") + (state.pendingOrphanPunctuation ?? "");
-      state.pendingOrphanPunctuation = undefined;
+      if (state.pendingOrphanPunctuation) {
+        if (!(await canHoldTextAfterTyping(context))) return;
+        state.pendingResponseText = (state.pendingResponseText ?? "") + state.pendingOrphanPunctuation;
+        state.pendingOrphanPunctuation = undefined;
+      }
       return;
     }
     const deliveryOptions =

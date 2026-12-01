@@ -22,7 +22,7 @@ flowchart TD
   load -->|"Audio attachment present?"| stt["STT transcription & inline content mutation"]
   stt --> gate["evaluateAdmissionQueueAndTriggerGate()"]
   load --> gate
-  gate -->|"Channel locked: natural stop phrasing?"| stop["requestNaturalStopForLockedTurn() → ignore"]
+  gate -->|"Stop phrase from the active turn's speaker?"| stop["cancelNaturalStopTurn() → ignore"]
   gate -->|"Channel locked: eligible same-user follow-up?"| follow["queueFollowUpForLockedTurn() → queued"]
   gate -->|"Channel locked: eligible trigger & quota?"| busy["enqueueBusyChannelMessage() → queued"]
   gate -->|"Channel free & trigger matches"| run["RunnableChatAdmission { disposition: run }"]
@@ -85,11 +85,21 @@ name and avatar. Otherwise, it stores the text in `voiceTranscriptCache`. In bot
 `evaluateAdmissionQueueAndTriggerGate()` in `src/utils/chat/admissionQueue.ts` evaluates whether the channel
 is currently busy:
 
+- **Stop phrase from the active turn's speaker**: a message that is only a stop phrase, such as
+  `stop`, `wait...`, or `もういいよ`, does what `/kill` does to the channel. It posts nothing unless it
+  killed a media generation, which gets the same billing notice that `/kill` shows.
+  The phrase may start or end with one persona trigger word or a mention of the bot, as in
+  `tomori, stop`.
+  `cancelNaturalStopTurn()` aborts the turn, clears the queue, and admission returns `"ignore"`.
+  Admission records the turn's abort signal when the message arrives and cancels only that turn, so a
+  stop that finishes admission after its turn ended does not touch the next one. Webhook authors cannot
+  stop a turn, because a Matrix bridge webhook shares one author ID across all of its users.
 - **Channel is locked**:
-  - If the message matches natural stop phrasing, it requests a natural stop via
-    `requestNaturalStopForLockedTurn()` and returns `"ignore"`.
   - If the message is an eligible conversational follow-up from the same user, it enqueues the message
     via `queueFollowUpForLockedTurn()`, signals an interrupt to active streaming, and returns `"queued"`.
+    A correction that contains a stop word, such as `wait, I meant tomorrow`, takes this path. A bare
+    stop phrase that did not stop the turn is never a follow-up, but it can still queue below when it
+    matches a trigger.
   - If the message matches a trigger and passes rate limits and cooldowns, it enqueues the message via
     `enqueueBusyChannelMessage()` for FIFO replay and returns `"queued"`.
 - **Channel is free**: verifies access rules, advances `updateAutochatCounter()` for qualifying messages in
@@ -112,7 +122,7 @@ is currently busy:
 
 ## Source pointers
 
-- `src/utils/chat/admission.ts`: `evaluateChatAdmission()` and channel scope resolution.
+- `src/utils/chat/admission.ts`: `evaluateChatAdmission()`, channel scope resolution, and the stop phrase list.
 - `src/utils/chat/admissionQueue.ts`: `evaluateAdmissionQueueAndTriggerGate()` and busy-channel decision tree.
 - `src/utils/discord/stream/sendFailureCache.ts`: refusal tracking preventing wasted generation turns.
-- `src/utils/chat/triggerProcessor.ts`: trigger matching and stop phrasing checks.
+- `src/utils/chat/triggerProcessor.ts`: trigger matching.

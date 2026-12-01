@@ -98,7 +98,7 @@ describe("chat turn latency", () => {
           }) as ChatAdmission,
       ),
       spyOn(channelQueue, "runWithChannelLock").mockImplementation(async (admitted, callback) => {
-        return await callback({ admission: admitted } as Parameters<typeof callback>[0], async () => {});
+        return await callback({ admission: admitted } as Parameters<typeof callback>[0]);
       }),
       spyOn(planner, "planChatTurns").mockImplementation(async (lockedTurn) => ({
         lockedTurn,
@@ -226,7 +226,6 @@ describe("chat turn latency", () => {
     expect(sourceOf({ retryCount: 1, isPersonaJob: true, isFromQueue: true } as ChatIncoming).source).toBe("retry");
     for (const [flag, source] of [
       ["isPersonaJob", "persona_job"],
-      ["isStopResponse", "stop"],
       ["isFromQueue", "queue"],
       ["isManuallyTriggered", "manual"],
     ] as const) {

@@ -44,7 +44,6 @@ export type QueuedMessageDiscardReason =
   | "queued_processing_failed"
   | "stale_lock_release"
   | "superseded_follow_up"
-  | "self_reply_work_cleared"
   | "scene_interrupted";
 
 export type ChatGenerationResultHandler = (
@@ -106,7 +105,6 @@ export interface TomoriChatInput {
   forceReason?: boolean;
   reasoningQuery?: string;
   llmOverrideCodename?: string;
-  isStopResponse?: boolean;
   retryCount?: number;
   skipLock?: boolean;
   reminderRecipientID?: string;
@@ -152,7 +150,6 @@ export interface ChatIncoming {
   forceReason?: boolean;
   reasoningQuery?: string;
   llmOverrideCodename?: string;
-  isStopResponse?: boolean;
   retryCount: number;
   skipLock: boolean;
   reminderRecipientID?: string;
@@ -292,7 +289,6 @@ export interface ChatTurnContext {
   triggererUserId: number | undefined;
   isDMChannel: boolean;
   isFromQueue: boolean;
-  isStopResponse: boolean;
   isPersonaJob: boolean;
   isSelfMessage: boolean;
   isUserImpersonation: boolean;

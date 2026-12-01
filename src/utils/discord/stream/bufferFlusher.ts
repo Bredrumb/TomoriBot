@@ -26,6 +26,8 @@ type StreamBufferFlusherDependencies = {
   segmentProcessor: StreamSegmentProcessor;
 };
 
+const PLAIN_PROSE_PATTERN = /^\p{L}[\p{L}\p{M}\p{N}\p{Zs}\t'’.,!?…、。！？-]+$/u;
+
 export class StreamBufferFlusher {
   public constructor(private readonly deps: StreamBufferFlusherDependencies) {}
 
@@ -153,6 +155,27 @@ export class StreamBufferFlusher {
         context,
         state,
       );
+    }
+
+    if (
+      context.onVisibleText &&
+      !context.abortSignal?.aborted &&
+      !state.isInsideThinkBlock &&
+      !state.isInsideDetailsBlock &&
+      !state.isInsideCodeBlock &&
+      !state.hasSemanticMarkers &&
+      !this.deps.hasStopRequest(context.channel.id) &&
+      (!state.prefillTarget || state.prefillMatched === state.prefillTarget.length)
+    ) {
+      const text = state.buffer.trim();
+      const prefix = text.toLowerCase();
+      if (
+        PLAIN_PROSE_PATTERN.test(text) &&
+        ![textConfig.botName, ...textConfig.botNameAliases].some((name) => name.toLowerCase().startsWith(prefix)) &&
+        !Array.from(textConfig.registeredSpeakerNamesLower).some((name) => name.startsWith(prefix))
+      ) {
+        await context.onVisibleText();
+      }
     }
   }
 

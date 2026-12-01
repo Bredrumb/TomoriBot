@@ -90,8 +90,9 @@ rejection can accompany HTTP 200.
 
 ## Stream completion
 
-When the generator finishes normally, `completeStreamAfterProviderEnd()` invokes `flushFinalBuffer()`,
-clears internal stop requests, and constructs the completed `StreamResult`.
+When the generator finishes normally, `completeStreamAfterProviderEnd()` checks for user stops and
+follow-ups before and after `flushFinalBuffer()`. Normal completion clears internal stop requests.
+A user stop during the final typing wait ends the turn without an empty-response retry.
 
 The outer `streamToDiscord()` wrapper inspects the completed result. If `wasEmptyStreamResponse()`
 detects that no visible text and no tool call were delivered, it returns `{ status: "empty_response" }`

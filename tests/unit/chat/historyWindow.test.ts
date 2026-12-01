@@ -86,7 +86,6 @@ function createHistoryFixture(count = 80, channelType: ChannelType.GuildText | C
       channelId: CHANNEL_ID,
       lockEntry: entry,
       completedMessageId: entry.currentMessageId ?? "80",
-      handleStopResponse: async () => {},
       processQueuedMessage,
     });
   return { channel, cache, rest, fetch, entry, message, acquire, release, client };
@@ -434,7 +433,7 @@ describe("busy channel history window", () => {
             expect((await readChannelHistory(fixture.channel, 80, true)).at(-1)?.id).toBe(queued.id);
             expect(fixture.fetch).toHaveBeenCalledTimes(1);
           },
-          { handleStopResponse: async () => {}, processQueuedMessage: async () => {} },
+          { processQueuedMessage: async () => {} },
         );
         expect(fixture.entry.historyWindow).toBeUndefined();
         finished.resolve();

@@ -187,7 +187,9 @@ describe("model drift", () => {
     }
     const body = report(candidates, [], { absent: [], unsupportedMedia: [] }, new Date(), covered);
     expect(body).toContain(covered[0]);
-    source.nvidia.models = source.openrouter.models;
+    source.nvidia.models = Object.fromEntries(
+      models.map((model) => [model.id, { ...model, limit: { context: 128000 } }]),
+    );
     const nvidiaLookup: CatalogLookup = (table) => lookup(table).map((row) => ({ ...row, provider: "nvidia" }));
     expect(
       findCandidates(source, [], nvidiaLookup).candidates.some(
@@ -332,6 +334,32 @@ describe("model drift", () => {
     expect(draftedRow(google.codename)).toContain("\n        seesVideos: true,");
     expect(draftedRow(zai.codename)).toContain("// seesImages: true,");
     expect(draftedRow(zai.codename)).toContain("// isUncensored: true,");
+    expect(draftedRow(zai.codename)).toContain("contextWindow: 1000000,");
+    expect(draftedRow(zai.codename)).toContain("maxOutputTokens: 131072,");
+  });
+
+  it("holds incomplete chat models until the source publishes valid limits and prices", async () => {
+    const source = await Bun.file(fixture).json();
+    const model = source.zai.models["glm-5.2"];
+    const limits = model.limit;
+    const prices = model.cost;
+    const findZaiRows = () => {
+      const { candidates, incompleteChat } = findCandidates(source, [], frozenCatalog);
+      return {
+        drafted: candidates.filter((row) => row.model.id === model.id && ["zai", "zaicoding"].includes(row.provider)),
+        incompleteChat: incompleteChat.filter((item) => item.includes(model.id)),
+      };
+    };
+
+    model.limit = { context: limits.context, output: 0 };
+    model.cost = undefined;
+    expect(findZaiRows().drafted).toEqual([]);
+    expect(findZaiRows().incompleteChat).toHaveLength(4);
+
+    model.limit = limits;
+    model.cost = prices;
+    expect(findZaiRows().drafted.map((row) => row.provider)).toEqual(["zai", "zaicoding"]);
+    expect(findZaiRows().incompleteChat).toEqual([]);
   });
 
   it("inserts in the selected section without changing adjacent catalog text", async () => {

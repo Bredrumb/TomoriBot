@@ -291,7 +291,6 @@ export async function offerFastRegeneration(context: ChatTurnContext, result: Ge
     incoming.textQuotaSource === "user" &&
     !incoming.isPersonaJob &&
     !incoming.isUserImpersonation &&
-    !incoming.isStopResponse &&
     !incoming.naturalNudge &&
     !incoming.sceneTurn &&
     !incoming.reminderRecipientID &&
