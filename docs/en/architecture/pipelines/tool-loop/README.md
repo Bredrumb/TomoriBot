@@ -90,10 +90,9 @@ The loop terminates through one of four pathways:
      - Tools in `TOOLS_SUPPRESS_FOLLOWUP_AFTER_PRETOOL_TEXT` end the turn if no follow-up is required.
      - Other tools and providers continue normally.
    - **Empty response resolution (`isSettledAfterTool`):**
-     When the provider returns an empty response after visible text or an expression was delivered,
-     `isSettledAfterTool` checks whether the preceding tool required follow-up. If the tool completed
-     its task and required no follow-up, the turn settles cleanly as `completed` rather than failing
-     with `empty_response`.
+     After visible text or direct tool output, an empty response can complete the turn if the
+     preceding tool requires no follow-up. If an earlier provider attempt still owes a tool
+     answer, a reaction or sticker alone leaves the turn eligible for an empty-response retry.
 
 4. **Guard ceilings:**
    Reaching `MAX_FUNCTION_CALL_ITERATIONS` terminates the turn with `timeout`. Reaching

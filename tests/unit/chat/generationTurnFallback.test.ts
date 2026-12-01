@@ -43,6 +43,7 @@ const queuedDeliveries: Array<Array<{ messageId: string; channelId: string; webh
   [];
 const toolLoopCalls: Array<{
   model: string;
+  previousAttemptNeedsToolFollowUp: boolean | undefined;
   outputPrefill: string | undefined;
   suppressUserErrors: boolean | undefined;
   retryStreamInterruption: boolean | undefined;
@@ -338,6 +339,7 @@ async function runToolLoopMock(params: ToolLoopParams): Promise<GenerationTurnRe
     params.context.streamingContext.deferredTimeoutNotice = undefined;
     toolLoopCalls.push({
       model: params.tomoriState.llm.llm_codename,
+      previousAttemptNeedsToolFollowUp: params.previousAttemptNeedsToolFollowUp,
       outputPrefill: params.context.streamingContext.outputPrefill,
       suppressUserErrors: params.context.streamingContext.suppressUserErrors,
       retryStreamInterruption: params.context.streamingContext.retryStreamInterruption,
@@ -1910,6 +1912,63 @@ describe("runGenerationTurn fallback behavior", () => {
         modelCodename: "primary-model",
         providerConfig: { model: "primary-model" },
       });
+    }
+  });
+
+  it("settles a fallback after a failed attempt's visible tool output only when no follow-up is owed", async () => {
+    const { ToolRegistry } = await import("@/tools/toolRegistry");
+    const followUp = spyOn(ToolRegistry, "requiresFollowUp").mockImplementation(async (name) => name === "web_search");
+    try {
+      for (const [primary, fallbackTool, status] of [
+        ["reaction", undefined, "completed"],
+        ["reaction", "reaction", "completed"],
+        ["reaction", "search", "empty_response"],
+        ["search", undefined, "empty_response"],
+        ["search", "reaction", "empty_response"],
+        ["answered_search", undefined, "completed"],
+      ] as const) {
+        toolLoopCalls.length = 0;
+        const context = makeContext(makeLlm(1, "primary-model"), makeLlm(2, "fallback-model"));
+        const answer = primary === "answered_search" ? "Rain is forecast this afternoon." : "";
+        const timeout = partialFailure("timeout", answer);
+        const reaction = {
+          name: "manage_message",
+          args: { action: "react", message_id: context.message.id, content: "👍" },
+        };
+        const search = { name: "web_search", args: { query: "weather" } };
+        const primaryStreams: StreamResult[] = [{ status: "function_call", data: reaction }];
+        if (primary !== "reaction") {
+          primaryStreams.push({ status: "function_call", data: search });
+        }
+        const fallbackCall = fallbackTool ? { reaction, search }[fallbackTool] : undefined;
+        queuedResults.push(
+          {
+            ...timeout,
+            streamResults: [...primaryStreams, ...timeout.streamResults],
+            personaResponses: answer ? timeout.personaResponses : [],
+            toolResponseDelivered: true,
+          },
+          {
+            status: "empty_response",
+            streamResults: [
+              ...(fallbackCall ? [{ status: "function_call" as const, data: fallbackCall }] : []),
+              { status: "empty_response" },
+            ],
+            personaResponses: [],
+          },
+        );
+
+        const { runGenerationTurn } = await import("@/utils/chat/generationTurn");
+        const result = await runGenerationTurn(context, collectingSink());
+
+        expect(toolLoopCalls).toHaveLength(2);
+        expect(toolLoopCalls[1]?.previousAttemptNeedsToolFollowUp).toBe(primary === "search");
+        expect(result.status).toBe(status);
+        expect(result.toolResponseDelivered).toBe(true);
+        expect(result.personaResponses.map((response) => response.text)).toEqual(answer ? [answer] : []);
+      }
+    } finally {
+      followUp.mockRestore();
     }
   });
 

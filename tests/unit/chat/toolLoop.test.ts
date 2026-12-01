@@ -1056,6 +1056,38 @@ describe("runToolLoop — contract tests", () => {
     expect(failures).toEqual([]);
   });
 
+  it.each([
+    { label: "reaction only", previousAttemptNeedsToolFollowUp: false, text: undefined, status: "completed" },
+    { label: "answer pending", previousAttemptNeedsToolFollowUp: true, text: undefined, status: "empty_response" },
+    {
+      label: "answer posted",
+      previousAttemptNeedsToolFollowUp: true,
+      text: "Rain is forecast this afternoon.",
+      status: "completed",
+    },
+  ])("settles a fallback reaction when $label", async (testCase) => {
+    const { runToolLoop } = await import("@/utils/chat/toolLoop");
+    const { provider } = makeProvider([
+      makeFunctionCallResult(
+        "manage_message",
+        { action: "react", message_id: "123456789012345678", content: "👍" },
+        testCase.text,
+      ),
+      { status: "empty_response" },
+    ]);
+    toolExecuteQueue.push({ success: true, responseDelivered: true });
+    const params = {
+      ...makeParams(makeContext(), provider),
+      previousAttemptNeedsToolFollowUp: testCase.previousAttemptNeedsToolFollowUp,
+    };
+
+    const result = await runToolLoop(params);
+
+    expect(result.status).toBe(testCase.status);
+    expect(result.toolResponseDelivered).toBe(true);
+    expect(result.personaResponses.map((response) => response.text)).toEqual(testCase.text ? [testCase.text] : []);
+  });
+
   it("an exhausted NovelAI continuation surfaces a provider error without tool execution", async () => {
     const { runToolLoop } = await import("@/utils/chat/toolLoop");
     const { provider } = makeProvider([{ status: "error", data: { code: "continuation_exhausted" } }], "novelai");

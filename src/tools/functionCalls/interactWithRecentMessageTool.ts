@@ -294,6 +294,7 @@ export class RecentMessageInteraction {
         await targetMessage.react(resolvedEmoji);
         return {
           success: true,
+          responseDelivered: true,
           message: "Reaction added successfully.",
           data: {
             status: "message_reacted_successfully",
@@ -305,6 +306,7 @@ export class RecentMessageInteraction {
               context.tomoriState.persona_nickname,
             ),
             preview: buildMessagePreview(targetMessage),
+            note: "The reaction is visible now. Write a reply only if you have more to say; otherwise end without text.",
           },
         };
       } catch (error) {

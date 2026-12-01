@@ -78,6 +78,7 @@ export interface ToolLoopParams {
   provider: LLMProvider;
   providerConfig: ProviderConfig;
   tomoriState: ChatTurnContext["tomoriState"];
+  previousAttemptNeedsToolFollowUp?: boolean;
 }
 
 export function providerIsApiFamily(
@@ -310,7 +311,7 @@ export async function runToolLoop(params: ToolLoopParams): Promise<GenerationTur
         // add (avoiding a duplicate reply).
         const deliveredText = streamResults.findLast((result) => result.accumulatedText?.trim())?.accumulatedText;
         if (
-          (deliveredText || toolResponseDelivered) &&
+          (deliveredText || (toolResponseDelivered && !params.previousAttemptNeedsToolFollowUp)) &&
           (await isSettledAfterTool(params, streamResult, lastToolName))
         ) {
           resetChannelFollowUpCount(params.context.channel.id);
@@ -1446,6 +1447,7 @@ export interface DeliveredTurnOutput {
   text: string;
   details: string;
   streamResults: StreamResult[];
+  toolResponseDelivered: boolean;
 }
 
 function joinDeliveredText(streamResults: StreamResult[]): string {
@@ -1474,7 +1476,8 @@ export function prependDeliveredOutput(
   context: ChatTurnContext,
   carried: DeliveredTurnOutput,
 ): GenerationTurnResult {
-  if (!carried.text) return result;
+  const delivered = carried.toolResponseDelivered ? { ...result, toolResponseDelivered: true } : result;
+  if (!carried.text) return delivered;
   const [current, ...otherResponses] = result.personaResponses;
   const currentText = current?.text ?? "";
   const separatorAt = currentText.indexOf(SCENE_METADATA_SEPARATOR);
@@ -1486,7 +1489,7 @@ export function prependDeliveredOutput(
     mergeDetails(carried.details, details),
   );
   return {
-    ...result,
+    ...delivered,
     streamResults: [...carried.streamResults, ...result.streamResults],
     personaResponses: [...buildPersonaResponses(context, text), ...otherResponses],
   };
