@@ -56,7 +56,7 @@ cloudflared --version
 
 ## 2.建立通道
 
-在你的Cloudflare網域下選擇一個主機名稱，例如`engine.example.com`。整篇指南中請將它替換為你自己的主機名稱。
+請在你的Cloudflare網域下為每個引擎選擇一個主機名稱，例如`engine.example.com`。本指南的範例每個引擎各使用一個主機名稱，請替換為你自己的主機名稱。
 
 ```sh
 cloudflared tunnel login
@@ -76,7 +76,55 @@ cloudflared tunnel create home-engine
 | Linux | `~/.cloudflared` | `/home/LOCAL_ACCOUNT/.cloudflared/TUNNEL_UUID.json` |
 | macOS | `~/.cloudflared` | `/Users/LOCAL_ACCOUNT/.cloudared/TUNNEL_UUID.json` |
 
-貼上這份CLIProxyAPI範例。替換UUID、絕對JSON路徑與主機名稱。請保留憑證路徑周圍的單引號，讓Windows反斜線維持字面意義。
+選擇你的引擎所對應的分頁，並貼上完整的`config.yml`。替換UUID、絕對憑證路徑與主機名稱。請保留憑證路徑周圍的單引號，讓Windows反斜線維持字面意義。每條路徑規則只公開TomoriBot的API路由；不符合的路徑會回傳404。
+
+<Tabs>
+<TabItem label="文字引擎">
+
+```yaml title="config.yml"
+tunnel: TUNNEL_UUID
+credentials-file: 'ABSOLUTE_PATH_TO_TUNNEL_JSON'
+ingress:
+  - hostname: text.example.com
+    path: ^/v1/(models|chat/completions)$
+    service: http://127.0.0.1:8000
+  - service: http_status:404
+```
+
+請填入實際連接埠：ChatMock預設為8000，KoboldCPP預設為5001。此設定檔也支援其他OpenAI相容文字引擎。它排除了管理API與卸載模型操作。
+
+</TabItem>
+<TabItem label="ComfyUI">
+
+```yaml title="config.yml"
+tunnel: TUNNEL_UUID
+credentials-file: 'ABSOLUTE_PATH_TO_TUNNEL_JSON'
+ingress:
+  - hostname: comfy.example.com
+    path: ^/(system_stats|view|queue|history/[A-Za-z0-9_-]+|prompt|upload/image|interrupt|free|api/jobs/[A-Za-z0-9_-]+/cancel)$
+    service: http://127.0.0.1:8188
+  - service: http_status:404
+```
+
+TomoriBot會輪詢工作紀錄，因此不需要WebSocket路由或瀏覽器介面。
+
+</TabItem>
+<TabItem label="TTS伺服器">
+
+```yaml title="config.yml"
+tunnel: TUNNEL_UUID
+credentials-file: 'ABSOLUTE_PATH_TO_TUNNEL_JSON'
+ingress:
+  - hostname: tts.example.com
+    path: ^/(health|synthesize)$
+    service: http://127.0.0.1:8015
+  - service: http_status:404
+```
+
+請將8015替換為你的[TTS包裝器連接埠](/self-hosting/local-endpoints/text-to-speech/#network-access)。此設定檔涵蓋語音複製與語音設計，而非OpenAI語音或轉錄API。
+
+</TabItem>
+<TabItem label="CLIProxyAPI">
 
 ```yaml title="config.yml"
 tunnel: TUNNEL_UUID
@@ -88,42 +136,12 @@ ingress:
   - service: http_status:404
 ```
 
-若是其他引擎，請使用對應的分頁只替換`path`與`service`。路徑規則只公開TomoriBot的API路由；不符合的路徑會回傳404。
-
-<Tabs>
-<TabItem label="文字引擎">
-
-```yaml
-    path: ^/v1/(models|chat/completions)$
-    service: http://127.0.0.1:8317
-```
-
-請填入實際連接埠：CLIProxyAPI預設為8317，ChatMock為8000，KoboldCPP為5001。此設定檔也支援其他OpenAI相容文字引擎。它排除了管理API與卸載模型操作。
-
-</TabItem>
-<TabItem label="ComfyUI">
-
-```yaml
-    path: ^/(system_stats|view|queue|history/[A-Za-z0-9_-]+|prompt|upload/image|interrupt|free|api/jobs/[A-Za-z0-9_-]+/cancel)$
-    service: http://127.0.0.1:8188
-```
-
-TomoriBot會輪詢工作紀錄，因此不需要WebSocket路由或瀏覽器介面。
-
-</TabItem>
-<TabItem label="TTS伺服器">
-
-```yaml
-    path: ^/(health|synthesize)$
-    service: http://127.0.0.1:8015
-```
-
-請將8015替換為你的[TTS包裝器連接埠](/self-hosting/local-endpoints/text-to-speech/#network-access)。此設定檔涵蓋語音複製與語音設計，而非OpenAI語音或轉錄API。
+CLIProxyAPI預設為8317。
 
 </TabItem>
 </Tabs>
 
-若要公開多個引擎，請在最後的404規則之前為每個引擎新增主機名稱規則。為每個引擎指定各自的主機名稱與回環連接埠。單一通道即可服務所有引擎。
+若要透過同一個通道公開多個引擎，請將每個分頁中的主機名稱規則複製到同一份`config.yml`，並放在末尾404規則之前。為每個引擎指定各自的主機名稱與回環連接埠。
 
 ## 4.啟動通道
 
@@ -149,9 +167,10 @@ cloudflared tunnel --config ./config.yml run home-engine
 
 | 引擎 | API相容性 | 端點URL |
 |---|---|---|
-| CLIProxyAPI、ChatMock、KoboldCPP、其他文字引擎 | `OpenAI 相容` | `https://engine.example.com/v1` |
-| ComfyUI | `ComfyUI` | `https://engine.example.com` |
-| 本機TTS包裝器 | `tts-clone` | `https://engine.example.com` |
+| CLIProxyAPI | `OpenAI 相容` | `https://engine.example.com/v1` |
+| ChatMock、KoboldCPP、其他文字引擎 | `OpenAI 相容` | `https://text.example.com/v1` |
+| ComfyUI | `ComfyUI` | `https://comfy.example.com` |
+| 本機TTS包裝器 | `tts-clone` | `https://tts.example.com` |
 
 如果引擎有強制驗證，請將引擎的用戶端金鑰作為驗證權杖填入；否則請留空。CLIProxyAPI使用`access.api-keys`底下的金鑰。KoboldCPP的文字API使用其設定的密碼。僅在TomoriBot中輸入任意權杖並不會在引擎端啟用驗證。
 
