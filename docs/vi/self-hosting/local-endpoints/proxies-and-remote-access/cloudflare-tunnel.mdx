@@ -56,7 +56,7 @@ cloudflared --version
 
 ## 2. Tạo tunnel
 
-Chọn một hostname dưới tên miền Cloudflare của bạn, chẳng hạn `engine.example.com`. Hãy thay thế nó bằng hostname của chính bạn xuyên suốt hướng dẫn này.
+Chọn một hostname dưới tên miền Cloudflare của bạn cho mỗi engine, chẳng hạn `engine.example.com`. Các ví dụ trong hướng dẫn này dùng một hostname cho mỗi engine; hãy thay bằng hostname của riêng bạn.
 
 ```sh
 cloudflared tunnel login
@@ -76,7 +76,55 @@ Tạo tệp `config.yml` trong thư mục `.cloudflared` của bạn:
 | Linux | `~/.cloudflared` | `/home/LOCAL_ACCOUNT/.cloudflared/TUNNEL_UUID.json` |
 | macOS | `~/.cloudflared` | `/Users/LOCAL_ACCOUNT/.cloudflared/TUNNEL_UUID.json` |
 
-Dán ví dụ này cho CLIProxyAPI. Thay thế UUID, đường dẫn JSON tuyệt đối và hostname. Giữ dấu nháy đơn bao quanh đường dẫn chứng chỉ để dấu gạch chéo ngược của Windows được giữ nguyên nghĩa đen.
+Chọn tab của engine bạn và dán toàn bộ `config.yml`. Thay thế UUID, đường dẫn tuyệt đối tới tệp chứng chỉ và hostname. Giữ dấu nháy đơn bao quanh đường dẫn chứng chỉ để dấu gạch chéo ngược của Windows được giữ nguyên nghĩa đen. Mỗi quy tắc đường dẫn chỉ mở các route API của TomoriBot; các đường dẫn không khớp sẽ trả về 404.
+
+<Tabs>
+<TabItem label="Engine văn bản">
+
+```yaml title="config.yml"
+tunnel: TUNNEL_UUID
+credentials-file: 'ABSOLUTE_PATH_TO_TUNNEL_JSON'
+ingress:
+  - hostname: text.example.com
+    path: ^/v1/(models|chat/completions)$
+    service: http://127.0.0.1:8000
+  - service: http_status:404
+```
+
+Sử dụng đúng cổng thực tế của bạn: ChatMock mặc định là 8000 và KoboldCPP là 5001. Cấu hình này cũng hỗ trợ các engine văn bản tương thích OpenAI khác. Nó loại trừ các API quản lý và thao tác gỡ mô hình.
+
+</TabItem>
+<TabItem label="ComfyUI">
+
+```yaml title="config.yml"
+tunnel: TUNNEL_UUID
+credentials-file: 'ABSOLUTE_PATH_TO_TUNNEL_JSON'
+ingress:
+  - hostname: comfy.example.com
+    path: ^/(system_stats|view|queue|history/[A-Za-z0-9_-]+|prompt|upload/image|interrupt|free|api/jobs/[A-Za-z0-9_-]+/cancel)$
+    service: http://127.0.0.1:8188
+  - service: http_status:404
+```
+
+TomoriBot thăm dò lịch sử tác vụ nên không cần route WebSocket hay giao diện trình duyệt.
+
+</TabItem>
+<TabItem label="Máy chủ TTS">
+
+```yaml title="config.yml"
+tunnel: TUNNEL_UUID
+credentials-file: 'ABSOLUTE_PATH_TO_TUNNEL_JSON'
+ingress:
+  - hostname: tts.example.com
+    path: ^/(health|synthesize)$
+    service: http://127.0.0.1:8015
+  - service: http_status:404
+```
+
+Thay 8015 bằng [cổng wrapper TTS](/self-hosting/local-endpoints/text-to-speech/#network-access) của bạn. Cấu hình này phục vụ nhân bản giọng nói và Voice Design, thay vì các API giọng nói hay phiên âm của OpenAI.
+
+</TabItem>
+<TabItem label="CLIProxyAPI">
 
 ```yaml title="config.yml"
 tunnel: TUNNEL_UUID
@@ -88,42 +136,12 @@ ingress:
   - service: http_status:404
 ```
 
-Đối với engine khác, chỉ thay `path` và `service` theo tab tương ứng. Quy tắc đường dẫn chỉ mở các route API của TomoriBot; các đường dẫn không khớp sẽ trả về 404.
-
-<Tabs>
-<TabItem label="Engine văn bản">
-
-```yaml
-    path: ^/v1/(models|chat/completions)$
-    service: http://127.0.0.1:8317
-```
-
-Sử dụng đúng cổng thực tế của bạn: CLIProxyAPI mặc định là 8317, ChatMock là 8000 và KoboldCPP là 5001. Cấu hình này cũng hỗ trợ các engine văn bản tương thích OpenAI khác. Nó loại trừ các API quản lý và thao tác gỡ mô hình.
-
-</TabItem>
-<TabItem label="ComfyUI">
-
-```yaml
-    path: ^/(system_stats|view|queue|history/[A-Za-z0-9_-]+|prompt|upload/image|interrupt|free|api/jobs/[A-Za-z0-9_-]+/cancel)$
-    service: http://127.0.0.1:8188
-```
-
-TomoriBot thăm dò lịch sử tác vụ nên không cần route WebSocket hay giao diện trình duyệt.
-
-</TabItem>
-<TabItem label="Máy chủ TTS">
-
-```yaml
-    path: ^/(health|synthesize)$
-    service: http://127.0.0.1:8015
-```
-
-Thay 8015 bằng [cổng wrapper TTS](/self-hosting/local-endpoints/text-to-speech/#network-access) của bạn. Cấu hình này phục vụ nhân bản giọng nói và Voice Design, thay vì các API giọng nói hay phiên âm của OpenAI.
+CLIProxyAPI mặc định là cổng 8317.
 
 </TabItem>
 </Tabs>
 
-Để mở nhiều engine cùng lúc, hãy thêm một quy tắc hostname cho mỗi engine trước quy tắc 404 cuối cùng. Cấp cho mỗi engine hostname và cổng loopback riêng. Một tunnel có thể phục vụ tất cả chúng.
+Để mở nhiều engine qua cùng một tunnel, hãy sao chép quy tắc hostname của từng tab vào một tệp `config.yml` duy nhất, đặt phía trên quy tắc 404 cuối cùng. Cấp cho mỗi engine hostname và cổng loopback riêng.
 
 ## 4. Khởi động tunnel
 
@@ -149,9 +167,10 @@ Mở `/providers` để chia sẻ kết nối trong máy chủ đó, hoặc `/pe
 
 | Engine | Độ tương thích API | URL endpoint |
 |---|---|---|
-| CLIProxyAPI, ChatMock, KoboldCPP, các engine văn bản khác | `Tương thích OpenAI` | `https://engine.example.com/v1` |
-| ComfyUI | `ComfyUI` | `https://engine.example.com` |
-| Các wrapper TTS cục bộ | `tts-clone` | `https://engine.example.com` |
+| CLIProxyAPI | `Tương thích OpenAI` | `https://engine.example.com/v1` |
+| ChatMock, KoboldCPP, các engine văn bản khác | `Tương thích OpenAI` | `https://text.example.com/v1` |
+| ComfyUI | `ComfyUI` | `https://comfy.example.com` |
+| Các wrapper TTS cục bộ | `tts-clone` | `https://tts.example.com` |
 
 Dùng client key của engine làm token xác thực nếu engine yêu cầu khóa; ngược lại hãy để trống trường đó. CLIProxyAPI dùng khóa nằm dưới `access.api-keys`. API văn bản của KoboldCPP dùng mật khẩu đã cấu hình của nó. Một token tùy ý chỉ nhập trong TomoriBot sẽ không bật tính năng xác thực trên engine.
 
