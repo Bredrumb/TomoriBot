@@ -427,6 +427,19 @@ describe("participant hydration", () => {
     });
   });
 
+  it("names an unsaved-nickname user from their Discord account when no member exists", async () => {
+    const fallbackUser = {
+      id: USER_ID,
+      globalName: "Alice Global",
+      username: "alice_username",
+    } as User;
+    const fixture = createFixture({ member: null, fallbackUser, userRow: createUserRow({ user_nickname: null }) });
+
+    const result = await hydrateParticipantProfiles(fixture.params, fixture.dependencies);
+
+    expect(result.profiles[0]?.displayName).toBe("Alice Global");
+  });
+
   it("follows the live Discord display name while the saved nickname is unset", async () => {
     const fixture = createFixture({ userRow: createUserRow({ user_nickname: null }) });
 
