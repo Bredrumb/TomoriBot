@@ -10,6 +10,7 @@ import {
 import type { CustomEndpointRow } from "@/types/db/schema";
 import type { ElevenLabsTtsErrorKind } from "@/utils/audio/elevenLabsTts";
 import { synthesizeSpeechViaElevenLabsAdapter } from "@/providers/custom/styles/elevenLabsAdapter";
+import { synthesizeSpeechViaOpenAICompatibleTts } from "@/providers/custom/styles/ttsOpenAICompatibleAdapter";
 import {
   synthesizeSpeechViaTtsClone,
   synthesizeSpeechViaTtsCloneBuffer,
@@ -60,7 +61,8 @@ export type VoiceBackendKey =
   | "tts-voice-design"
   | "openrouter-speech"
   | "google-speech"
-  | "vertex-speech";
+  | "vertex-speech"
+  | "openai-compatible-tts";
 
 type VoiceSynthesisErrorKind = TtsCloneErrorKind | ElevenLabsTtsErrorKind | HostedSpeechErrorKind;
 
@@ -70,6 +72,7 @@ export type ResolvedVoiceSource =
   | { kind: "design"; designPrompt: string; personaId?: number }
   | { kind: "clone"; voiceSampleId: number }
   | { kind: "clone-buffer"; refAudio: Buffer; refText: string | null }
+  | { kind: "server-voice"; voiceName: string }
   | { kind: "elevenlabs"; voiceId: string };
 
 export interface VoiceMessageSynthesisResult {
@@ -243,6 +246,33 @@ async function synthesizeLocalVoiceMessage(
       errorKind: result.errorKind,
       details: result.details || "Failed to generate voice message via local TTS server.",
       backendKey: "tts-clone",
+    };
+  }
+
+  if (source.kind === "server-voice") {
+    if (!endpoint) {
+      return failure(
+        "openai-compatible-tts",
+        "No OpenAI-compatible speech endpoint is configured for this server. A server manager can add one with /providers.",
+      );
+    }
+
+    const result = await synthesizeSpeechViaOpenAICompatibleTts({
+      endpoint,
+      endpointApiKey,
+      voiceName: source.voiceName,
+      script,
+      ...(abortSignal ? { abortSignal } : {}),
+    });
+    return {
+      success: result.success,
+      audioBuffer: result.audioBuffer,
+      contentType: result.contentType,
+      extension: result.extension,
+      cleanedCaptionText: result.cleanedCaptionText,
+      errorKind: result.errorKind,
+      details: result.details || "Failed to generate voice message via OpenAI-compatible TTS server.",
+      backendKey: "openai-compatible-tts",
     };
   }
 

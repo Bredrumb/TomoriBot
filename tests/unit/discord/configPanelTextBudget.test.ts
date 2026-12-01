@@ -1635,7 +1635,7 @@ describe("voices page text and component budgeting", () => {
     const validation = validateComponentsV2MessageLimits(payload);
     expect(validation.valid, `Violations: ${JSON.stringify(validation.violations)}`).toBe(true);
     expect(getPayloadTextTotal(payload)).toBeLessThanOrEqual(DISCORD_MESSAGE_TEXT_DISPLAY_TOTAL_MAX);
-    expect(countRenderedComponents(payload)).toBeLessThanOrEqual(29);
+    expect(countRenderedComponents(payload)).toBeLessThanOrEqual(30);
   };
 
   const expectForEveryLocaleAndReceipt = (check: (locale: string, receipt: boolean) => void): void => {
@@ -1737,18 +1737,18 @@ describe("voices page text and component budgeting", () => {
       );
     }));
 
-  it("observes the 27-component receipt and deep-page ceiling from the rendered payload", () => {
+  it("observes the 30-component receipt and deep-page ceiling from the rendered payload", () => {
     const payload = buildVoicePayload("en-US", true, VOICE_SAMPLES.slice(24, 48), VOICE_SAMPLES.length, 24);
     expectValidVoicePayload(payload);
 
     const observedCount = countRenderedComponents(payload);
-    expect(observedCount).toBe(27);
+    expect(observedCount).toBe(30);
 
     const payloadWithOverGenerousReserve = {
       ...payload,
       components: [...payload.components, { type: ComponentType.TextDisplay, content: "Reserve" }],
     };
-    expect(countRenderedComponents(payloadWithOverGenerousReserve)).toBeGreaterThan(27);
+    expect(countRenderedComponents(payloadWithOverGenerousReserve)).toBeGreaterThan(30);
   });
 });
 

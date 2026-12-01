@@ -99,6 +99,9 @@ export async function buildCustomMessages(params: {
   return messages;
 }
 
+// Match fetch_url's default maxTimeoutMs so a stalled upstream cannot hold the channel queue indefinitely.
+const CUSTOM_REQUEST_TIMEOUT_MS = 120000;
+
 export async function callCustomChatCompletions(params: {
   endpointUrl?: string;
   apiKey: string;
@@ -125,6 +128,8 @@ export async function callCustomChatCompletions(params: {
     logSanitizedOpenAICompatibleRequest(params.logLabel, params.messagesForLog);
   }
 
+  const requestController = new AbortController();
+  const requestTimer = setTimeout(() => requestController.abort(), CUSTOM_REQUEST_TIMEOUT_MS);
   try {
     const response = await fetchUserRemoteUrl(
       normalizeCustomApiUrl(params.endpointUrl),
@@ -132,7 +137,9 @@ export async function callCustomChatCompletions(params: {
         method: "POST",
         headers: buildCustomHeaders(params.apiKey),
         body: JSON.stringify(params.body),
-        signal: params.abortSignal,
+        signal: params.abortSignal
+          ? AbortSignal.any([requestController.signal, params.abortSignal])
+          : requestController.signal,
       },
       getEndpointRemotePolicy(),
     );
@@ -158,16 +165,22 @@ export async function callCustomChatCompletions(params: {
       )) as CustomChatCompletionResponse,
     };
   } catch (error) {
+    const timedOut = error instanceof Error && error.name === "AbortError" && !params.abortSignal?.aborted;
+    const errorBody = params.privateOutput
+      ? "Request failed"
+      : timedOut
+        ? `Custom endpoint did not respond within ${CUSTOM_REQUEST_TIMEOUT_MS}ms.`
+        : redactProviderDetail(error instanceof Error ? error.message : String(error), params.apiKey);
     return {
       success: false,
       error: {
         status: 0,
-        statusText: "Request failed",
-        errorBody: params.privateOutput
-          ? "Request failed"
-          : redactProviderDetail(error instanceof Error ? error.message : String(error), params.apiKey),
+        statusText: timedOut ? "Request timed out" : "Request failed",
+        errorBody,
       },
     };
+  } finally {
+    clearTimeout(requestTimer);
   }
 }
 

@@ -2718,7 +2718,11 @@ CREATE TABLE IF NOT EXISTS server_speech_configs (
   server_id                  INT     PRIMARY KEY REFERENCES servers(server_id) ON DELETE CASCADE,
   speech_design_endpoint_id INT REFERENCES custom_endpoints(custom_endpoint_id) ON DELETE SET NULL,
   speech_clone_endpoint_id INT REFERENCES custom_endpoints(custom_endpoint_id) ON DELETE SET NULL,
+  voice_llm_id INT REFERENCES llms(llm_id) ON DELETE SET NULL,
+  voice_stt_connection_id INT REFERENCES custom_endpoint_connections(connection_id) ON DELETE SET NULL,
+  voice_tts_connection_id INT REFERENCES custom_endpoint_connections(connection_id) ON DELETE SET NULL,
   voice_transcript_chat_mode BOOLEAN NOT NULL DEFAULT true,
+  voice_reply_speaker_turns  INT     NOT NULL DEFAULT 6,
   chatterbox_turbo_enabled   BOOLEAN NOT NULL DEFAULT true,
   chatterbox_cfg_weight      REAL    NOT NULL DEFAULT 0.5,
   chatterbox_exaggeration    REAL    NOT NULL DEFAULT 0.5,
@@ -2728,6 +2732,11 @@ CREATE TABLE IF NOT EXISTS server_speech_configs (
 
 SELECT add_column_if_not_exists('server_speech_configs', 'speech_design_endpoint_id', 'INT REFERENCES custom_endpoints(custom_endpoint_id) ON DELETE SET NULL');
 SELECT add_column_if_not_exists('server_speech_configs', 'speech_clone_endpoint_id', 'INT REFERENCES custom_endpoints(custom_endpoint_id) ON DELETE SET NULL');
+
+SELECT add_column_if_not_exists('server_speech_configs', 'voice_llm_id', 'INT REFERENCES llms(llm_id) ON DELETE SET NULL');
+SELECT add_column_if_not_exists('server_speech_configs', 'voice_stt_connection_id', 'INT REFERENCES custom_endpoint_connections(connection_id) ON DELETE SET NULL');
+SELECT add_column_if_not_exists('server_speech_configs', 'voice_tts_connection_id', 'INT REFERENCES custom_endpoint_connections(connection_id) ON DELETE SET NULL');
+SELECT add_column_if_not_exists('server_speech_configs', 'voice_reply_speaker_turns', 'INT', '6');
 
 DROP TRIGGER IF EXISTS update_server_speech_configs_timestamp ON server_speech_configs;
 CREATE TRIGGER update_server_speech_configs_timestamp

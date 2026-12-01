@@ -67,6 +67,7 @@
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1011.0",
     "@aws-sdk/client-secrets-manager": "^3.1011.0",
+    "@discordjs/voice": "^0.19.2",
     "@google-cloud/storage": "^7.19.0",
     "@google/genai": "^1.44.0",
     "@modelcontextprotocol/sdk": "^1.31.0",
@@ -85,6 +86,7 @@
     "matrix-appservice-bridge": "^11.2.0",
     "music-metadata": "^11.16.1",
     "nai-js-tokenizer": "1.1.0",
+    "opusscript": "^0.1.1",
     "pdf-parse": "1.1.4",
     "pino": "^10.3.1",
     "profane-words": "^2.1.0",

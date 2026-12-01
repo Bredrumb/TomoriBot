@@ -241,6 +241,7 @@ Persistence is described in
 - `tool`
 - `troubleshoot`
 - `update`
+- `voice`
 
 ## Contributor guides
 

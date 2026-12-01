@@ -61,7 +61,8 @@ Channel locks coordinate three forms of turn interruption:
    If the active turn is executing a tool (`isInToolCallChain`), the message is enqueued as the latest follow-up
    without interrupting the stream, protecting tool completion.
    Both paths preserve the active persona when replaying the follow-up. An incoming impersonation
-   target takes precedence over the active turn's impersonation identity; ordinary follow-ups retain it.
+   target takes precedence over the active turn's impersonation identity; ordinary follow-ups retain it,
+   including the reply identity, so a spoken turn's follow-up keeps answering as the persona.
 2. **Natural stops**: `requestNaturalStopForLockedTurn()` captures the message and registers
    `StreamOrchestrator.requestStop()`. Active streaming halts gracefully and saves the stop context.
 3. **Hard cancellation via `/kill`**: `forceKillChannelStream()` in `src/commands/kill.ts` immediately aborts

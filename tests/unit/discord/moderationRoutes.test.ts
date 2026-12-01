@@ -2343,7 +2343,7 @@ describe("moderation interaction routes", () => {
   });
 
   describe("whitelist-channel-add-submit route execution", () => {
-    it("validates channel type is GuildText, invokes upsert, and renders success receipt", async () => {
+    it("validates the channel can be whitelisted, invokes upsert, and renders success receipt", async () => {
       let deferred = false;
       const editReplies: unknown[] = [];
       const mockModal = {
@@ -2434,7 +2434,7 @@ describe("moderation interaction routes", () => {
       expect(serialized).toContain("Updated whitelist settings for #bot-lounge.");
     });
 
-    it("rejects non-text channel types with error receipt", async () => {
+    it("rejects a channel that cannot be whitelisted with error receipt", async () => {
       const editReplies: unknown[] = [];
       const mockModal = {
         id: "modal-1",
@@ -2459,7 +2459,7 @@ describe("moderation interaction routes", () => {
         resolveScope: async () => createScopeData(),
         takeChannelSelectValues: () => ["111222333444555666"],
         takeCooldownTypeSelectValue: () => undefined,
-        resolveChannel: async (_i, id) => ({ id, name: "general-voice", type: ChannelType.GuildVoice }),
+        resolveChannel: async (_i, id) => ({ id, name: "announcements", type: ChannelType.GuildNews }),
         resolveWhitelistChannelAdd: async () => null,
       });
 
@@ -2471,14 +2471,10 @@ describe("moderation interaction routes", () => {
 
       expect(editReplies).toHaveLength(1);
       const serialized = JSON.stringify(editReplies[0]);
-      expect(serialized).toContain(
-        serializedPanelProse(
-          "> The selected channel could not be found, is not a text channel, or is no longer in this server.",
-        ),
-      );
+      expect(serialized).toMatch(localizedProse("en-US", "commands.moderation.whitelist_channel_add_invalid_channel"));
     });
 
-    it("rejects the whole batch when any selected channel is not a text channel", async () => {
+    it("rejects the whole batch when any selected channel cannot be whitelisted", async () => {
       const editReplies: unknown[] = [];
       let upsertCalled = 0;
       const mockModal = {
@@ -2507,7 +2503,7 @@ describe("moderation interaction routes", () => {
         resolveChannel: async (_i, id) => ({
           id,
           name: "lounge",
-          type: id === "111222333444555777" ? ChannelType.GuildVoice : ChannelType.GuildText,
+          type: id === "111222333444555777" ? ChannelType.GuildNews : ChannelType.GuildText,
         }),
         operations: {
           ...moderationOperations,
@@ -2526,6 +2522,72 @@ describe("moderation interaction routes", () => {
 
       expect(upsertCalled).toBe(0);
       expect(JSON.stringify(editReplies[0])).toMatch(
+        localizedProse("en-US", "commands.moderation.whitelist_channel_add_invalid_channel"),
+      );
+    });
+
+    it("whitelists voice and stage channels, which host voice chat replies", async () => {
+      const upsertChannelIds: string[] = [];
+      const editReplies: unknown[] = [];
+      const mockModal = {
+        id: "modal-1",
+        isButton: () => false,
+        isStringSelectMenu: () => false,
+        isModalSubmit: () => true,
+        customId: "moderation:v2:whitelist-channel-add-submit:en-US:testnonce789",
+        guildId: "guild-1",
+        memberPermissions: {
+          has: () => true,
+        },
+        deferUpdate: async () => {},
+        editReply: async (payload: unknown) => {
+          editReplies.push(payload);
+        },
+        fields: {
+          getTextInputValue: () => "",
+        },
+      } as unknown as ModalSubmitInteraction;
+
+      const route = createModerationInteractionRoute({
+        resolveScope: async () => createScopeData(),
+        takeChannelSelectValues: () => ["111222333444555666", "111222333444555777"],
+        takeCooldownTypeSelectValue: () => undefined,
+        resolveChannel: async (_i, id) => ({
+          id,
+          name: "voice-lounge",
+          type: id === "111222333444555777" ? ChannelType.GuildStageVoice : ChannelType.GuildVoice,
+        }),
+        resolveWhitelistChannelAdd: async () => ({
+          guildId: "guild-1",
+          serverId: 1,
+          readStatus: "fresh",
+          config: { cooldown_type: null, cooldown_length: null },
+        }),
+        operations: {
+          ...moderationOperations,
+          upsertWhitelistChannels: async (args) => {
+            upsertChannelIds.push(...args.channelIds);
+            return {
+              status: "success",
+              written: args.channelIds.map((channelId) => ({
+                channelId,
+                cooldownType: null,
+                cooldownLength: null,
+              })),
+              unchangedChannelIds: [],
+            };
+          },
+        },
+      });
+
+      await route.execute({} as Client, mockModal, {
+        namespace: "moderation",
+        version: "v2",
+        segments: ["whitelist-channel-add-submit", "en-US", "testnonce789"],
+      });
+
+      expect(upsertChannelIds).toEqual(["111222333444555666", "111222333444555777"]);
+      expect(JSON.stringify(editReplies[0])).not.toMatch(
         localizedProse("en-US", "commands.moderation.whitelist_channel_add_invalid_channel"),
       );
     });
@@ -2889,7 +2951,7 @@ describe("moderation interaction routes", () => {
       expect(serialized).not.toContain("whitelist-channel-remove-confirm");
     });
 
-    it("renders changed-state receipt and does not show confirmation when channel type is not GuildText on prompt", async () => {
+    it("renders changed-state receipt and does not show confirmation when the channel cannot be whitelisted on prompt", async () => {
       const editReplies: unknown[] = [];
       const mockInteraction = {
         isButton: () => true,
@@ -2925,7 +2987,7 @@ describe("moderation interaction routes", () => {
             personaNames: new Map(),
           },
         }),
-        resolveChannel: async (_i, id) => ({ id, name: "voice-chat", type: ChannelType.GuildVoice }),
+        resolveChannel: async (_i, id) => ({ id, name: "announcements", type: ChannelType.GuildNews }),
       });
 
       await route.execute({} as Client, mockInteraction, {
@@ -3131,7 +3193,7 @@ describe("moderation interaction routes", () => {
       expect(serialized).toContain(localizedCopy("en-US", "commands.moderation.whitelist_changed_receipt"));
     });
 
-    it("renders changed-state receipt and does not call remove operation when resolved channel is not GuildText immediately before confirm", async () => {
+    it("renders changed-state receipt and does not call remove operation when the resolved channel cannot be whitelisted immediately before confirm", async () => {
       let removeCalled = 0;
       const editReplies: unknown[] = [];
       const mockInteraction = {
@@ -3168,7 +3230,7 @@ describe("moderation interaction routes", () => {
             personaNames: new Map(),
           },
         }),
-        resolveChannel: async (_i, id) => ({ id, name: "stage-channel", type: ChannelType.GuildStageVoice }),
+        resolveChannel: async (_i, id) => ({ id, name: "forum-channel", type: ChannelType.GuildForum }),
         operations: {
           ...moderationOperations,
           updateMemberPermissions: async () => ({ status: "success", changes: [], patch: {} }),
@@ -3390,11 +3452,7 @@ describe("moderation interaction routes", () => {
       expect(upsertCalled).toBe(0);
       expect(editReplies).toHaveLength(1);
       const serialized = JSON.stringify(editReplies[0]);
-      expect(serialized).toContain(
-        serializedPanelProse(
-          "> The selected channel could not be found, is not a text channel, or is no longer in this server.",
-        ),
-      );
+      expect(serialized).toMatch(localizedProse("en-US", "commands.moderation.whitelist_channel_add_invalid_channel"));
     });
   });
 });

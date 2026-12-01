@@ -1,6 +1,7 @@
 import { applyPromptLayoutInserts } from "@/utils/text/context/promptLayout";
 import { mapWithConcurrency } from "@/utils/async/bounded";
 import { isHistoryWindowMessageDeleted, readChannelHistory, selectAnchoredHistory } from "@/utils/chat/historyWindow";
+import { isIdentityImpersonation } from "@/utils/chat/impersonationIdentity";
 import { verifyMessageWebhook, isManagedWebhookMessage } from "@/utils/chat/webhookIdentity";
 import { isReplyControlMessage } from "@/utils/discord/replyControlMessage";
 import type { Message } from "discord.js";
@@ -38,6 +39,7 @@ import {
 } from "@/utils/tools/deliberateToolMode";
 import { getEmojiPenaltyDirective } from "@/utils/text/emojiPenalty";
 import { buildContext, convertMentions, type SimplifiedMessageForContext } from "@/utils/text/contextBuilder";
+import { sliceToRecentSpeakerTurns } from "@/utils/text/context/dialogueHistory";
 import { selectTurnPrefillText, type TurnPrefill } from "@/utils/chat/assistantPrefill";
 import type { MessageProxyConversationUser } from "@/utils/text/context/types";
 import { getCachedChannelPrompt } from "@/utils/cache/channelPromptCache";
@@ -123,6 +125,7 @@ import {
   recordChatTurnConfiguration,
   recordChatTurnFetch,
   recordChatTurnFlags,
+  recordChatTurnHistory,
 } from "@/utils/chat/turnLatency";
 
 const participantRequestScopes = new WeakMap<LockedChatTurn, ParticipantRequestScope>();
@@ -289,9 +292,21 @@ async function resolvePromptPersona(
   return { ...effectivePersona, llm: { ...llm, has_tools: hasTools } };
 }
 
+const DEFAULT_SPOKEN_REPLY_SPEAKER_TURNS = 6;
+const MAX_SPOKEN_REPLY_SPEAKER_TURNS = 24;
+
+// Clamped because the column can also be edited with SQL.
+function spokenReplySpeakerTurns(value: number | undefined): number {
+  if (typeof value !== "number" || !Number.isFinite(value)) return DEFAULT_SPOKEN_REPLY_SPEAKER_TURNS;
+  return Math.min(Math.max(Math.trunc(value), 1), MAX_SPOKEN_REPLY_SPEAKER_TURNS);
+}
+
 export async function buildChatTurnContext(turn: ChatTurn): Promise<ChatTurnContext> {
   recordChatTurnConfiguration(turn.persona.llm.llm_provider, turn.persona.config);
   const incoming = turn.lockedTurn.admission.incoming;
+  // Attribution-only impersonation (spoken turns) keeps the speaker's user row and history naming, while every
+  // identity-bearing branch below treats the turn as a plain persona reply because the bot answers as itself.
+  const identityImpersonation = isIdentityImpersonation(incoming);
   const { client, message } = incoming;
   const channel = message.channel;
   const messageIdMap = new MessageIdMap();
@@ -321,7 +336,7 @@ export async function buildChatTurnContext(turn: ChatTurn): Promise<ChatTurnCont
     Object.assign(streamingContext, incoming.manualStreamingContextOverrides);
   }
   streamingContext.suppressUserErrors = !turn.shouldSurfaceUserErrors || streamingContext.suppressUserErrors === true;
-  streamingContext.deliveryMode = incoming.isUserImpersonation ? "user_impersonation" : "persona";
+  streamingContext.deliveryMode = identityImpersonation ? "user_impersonation" : "persona";
   streamingContext.deliveryReceipts = [];
 
   // Allocate reply notice state for all queued turns (not just alters) because main personas switch to webhooks
@@ -336,14 +351,24 @@ export async function buildChatTurnContext(turn: ChatTurn): Promise<ChatTurnCont
     streamingContext.disableRecentMessageReplyTool = true;
   }
 
-  const assets = await measureChatTurnStage("assets_ms", () => loadPersonaAssets(turn));
-  const history = await measureChatTurnStage("history_build_ms", () => buildSimplifiedHistory(turn, messageIdMap));
+  const assets = await measureChatTurnStage("assets_ms", () =>
+    loadPersonaAssets(turn, streamingContext.replyWillBeSpoken === true),
+  );
+  const history = await measureChatTurnStage("history_build_ms", () =>
+    buildSimplifiedHistory(
+      turn,
+      messageIdMap,
+      streamingContext.replyWillBeSpoken ? streamingContext.spokenHistory : undefined,
+    ),
+  );
 
   let impersonatedUserNickname: string | undefined;
   let impersonatedUserPrompt: string | undefined;
   if (incoming.isUserImpersonation && incoming.impersonatedUserId) {
     const impersonatedUserRow = await getCachedUserRow(incoming.impersonatedUserId);
-    impersonatedUserPrompt = impersonatedUserRow?.impersonation_prompt ?? undefined;
+    impersonatedUserPrompt = incoming.replyAsPersona
+      ? undefined
+      : (impersonatedUserRow?.impersonation_prompt ?? undefined);
     const identity = await resolveImpersonatedIdentity(
       client,
       turn.guild,
@@ -558,7 +583,7 @@ export async function buildChatTurnContext(turn: ChatTurn): Promise<ChatTurnCont
         resolveReunionNote({
           turn,
           effectivePersona,
-          isUserImpersonation: incoming.isUserImpersonation,
+          isUserImpersonation: identityImpersonation,
           // A chain turn carries the originator's clock but answers a persona, so it must not greet or clock them.
           isPersonaSpeaker: turn.isSelfMessage || (incoming.sceneTurn?.turnIndex ?? 0) > 0,
           proxiedIdentityName: proxiedIdentity.name,
@@ -566,12 +591,17 @@ export async function buildChatTurnContext(turn: ChatTurn): Promise<ChatTurnCont
         }),
       );
 
+  const replyWillBeSpoken = streamingContext.replyWillBeSpoken === true;
+  const promptMessageHistory = replyWillBeSpoken
+    ? sliceToRecentSpeakerTurns(history.simplifiedMessages, spokenReplySpeakerTurns(streamingContext.replySpeakerTurns))
+    : history.simplifiedMessages;
+
   const contextBuild = await measureChatTurnStage("native_ms", () =>
     buildContext({
       guildId: turn.serverDiscId,
       serverName: turn.serverName,
       serverDescription: turn.serverDescription,
-      simplifiedMessageHistory: history.simplifiedMessages,
+      simplifiedMessageHistory: promptMessageHistory,
       preparedParticipantContext,
       personaUserBlocks: history.activeUserBlocks,
       channelDesc: turn.channelDescription,
@@ -599,7 +629,8 @@ export async function buildChatTurnContext(turn: ChatTurn): Promise<ChatTurnCont
       preloadedEmojis: assets.loadedEmojis,
       preloadedStickers: assets.loadedStickers,
       preloadedCustomExpressions: assets.loadedCustomExpressions,
-      isUserImpersonation: incoming.isUserImpersonation,
+      isUserImpersonation: identityImpersonation,
+      replyWillBeSpoken,
       impersonatedUserId: incoming.impersonatedUserId,
       shortTermMemoryUserId: incoming.naturalNudge?.targetUserDiscId,
       impersonatedUserNickname,
@@ -613,7 +644,7 @@ export async function buildChatTurnContext(turn: ChatTurn): Promise<ChatTurnCont
   // Mirror buildPersonaSpriteContextItem gating so queued-reply directives offer sprite openings only when the
   // sprite prompt was injected.
   const allowSpriteLabel =
-    !incoming.isUserImpersonation &&
+    !identityImpersonation &&
     typeof effectivePersona.persona_id === "number" &&
     (await getCachedPersonaSprites(effectivePersona.persona_id).catch(() => [])).length > 0;
 
@@ -719,6 +750,7 @@ export async function buildChatTurnContext(turn: ChatTurn): Promise<ChatTurnCont
     isSelfMessage: turn.isSelfMessage,
     isUserImpersonation: incoming.isUserImpersonation,
     impersonatedUserId: incoming.impersonatedUserId,
+    replyAsPersona: incoming.replyAsPersona,
     allPersonas: turn.allPersonas,
     reunionPresence,
     currentPersona: effectivePersona,
@@ -776,7 +808,10 @@ async function resolveForcedMentions(turn: ChatTurn): Promise<ForcedMention[] | 
   return mentions;
 }
 
-async function loadPersonaAssets(turn: ChatTurn): Promise<{
+async function loadPersonaAssets(
+  turn: ChatTurn,
+  replyWillBeSpoken: boolean,
+): Promise<{
   emojiStrings: string[];
   loadedEmojis: ServerEmojiRow[] | null;
   loadedStickers: ServerStickerRow[] | null;
@@ -798,6 +833,15 @@ async function loadPersonaAssets(turn: ChatTurn): Promise<{
   const isRpChannel =
     turn.persona.config.rp_channel_ids.includes(turn.lockedTurn.channelId) ||
     (rpParentId !== null && turn.persona.config.rp_channel_ids.includes(rpParentId));
+  if (replyWillBeSpoken) {
+    return {
+      emojiStrings: [],
+      loadedEmojis: null,
+      loadedStickers: null,
+      loadedCustomExpressions: null,
+      isRpChannel,
+    };
+  }
   const { emojis, stickers, customs } = await loadEmojiStickerCache(
     turn.persona.server_id,
     guild,
@@ -823,6 +867,7 @@ async function loadPersonaAssets(turn: ChatTurn): Promise<{
 async function buildSimplifiedHistory(
   turn: ChatTurn,
   messageIdMap: MessageIdMap,
+  spokenHistory?: readonly SimplifiedMessageForContext[],
 ): Promise<{
   simplifiedMessages: SimplifiedMessageForContext[];
   fetchedHistoryOldestTimestamp: number | undefined;
@@ -836,6 +881,43 @@ async function buildSimplifiedHistory(
   activeUserBlocks: PersonaUserBlockRow[];
 }> {
   const { channel, incoming, message: trigger } = turn.lockedTurn.admission;
+  if (spokenHistory !== undefined) {
+    const activeUserBlocks = await loadActivePersonaUserBlocks(turn);
+    const blockedIds = new Set(
+      activeUserBlocks.filter((block) => block.block_type === "block").map((block) => block.user_disc_id),
+    );
+    const userIds = [
+      ...new Set(spokenHistory.filter((entry) => entry.authorType === "user").map((entry) => entry.authorId)),
+    ];
+    const blacklistedIds = turn.isDMChannel
+      ? new Set<string>()
+      : await resolveBlacklistedAuthorIds(turn.serverDiscId, userIds);
+    const privacy = new Map(
+      await Promise.all(userIds.map(async (id) => [id, await getCachedPrivacyLevel(id)] as const)),
+    );
+    const simplifiedMessages = spokenHistory.filter(
+      (entry) =>
+        entry.authorType === "persona" ||
+        (!blockedIds.has(entry.authorId) &&
+          !blacklistedIds.has(entry.authorId) &&
+          privacy.get(entry.authorId) !== PrivacyLevel.FULL),
+    );
+    recordChatTurnHistory("reused");
+    return {
+      simplifiedMessages,
+      fetchedHistoryOldestTimestamp: undefined,
+      oldestQueuedMessageTimestamp: undefined,
+      userIds: new Set(
+        simplifiedMessages.filter((entry) => entry.authorType === "user").map((entry) => entry.authorId),
+      ),
+      matrixUsers: new Map(),
+      syntheticUsers: new Map(),
+      messageProxyUsers: new Map(),
+      rawMessages: [],
+      reactedMessages: [],
+      activeUserBlocks,
+    };
+  }
   const fetchLimit = normalizeMessageFetchLimit(turn.persona.config.message_fetch_limit);
   let messages =
     "messages" in channel
@@ -1675,9 +1757,11 @@ function appendTailDirectives(args: {
   const contextItems = [...args.contextItems];
   const lowerPriority = [...args.lowerPriorityTailDirectives];
   const tail = [...args.tailDirectives];
+  // replyAsPersona keeps the persona's identity, so its emoji habits still apply.
+  const identityImpersonation = isIdentityImpersonation(incoming);
   const emojiPenalty = getEmojiPenaltyDirective(
     contextItems,
-    incoming.isUserImpersonation ? null : args.turn.persona.persona_nickname,
+    identityImpersonation ? null : args.turn.persona.persona_nickname,
   );
   if (emojiPenalty) lowerPriority.push(emojiPenalty);
   if (incoming.isStopResponse) tail.push("The user has requested you to stop your current generation.");
@@ -1690,7 +1774,7 @@ function appendTailDirectives(args: {
   if (
     incoming.isManuallyTriggered &&
     !incoming.sceneTurn &&
-    !incoming.isUserImpersonation &&
+    !identityImpersonation &&
     !incoming.reasoningQuery &&
     !incoming.reminderRecipientID &&
     !incoming.reminderData?.self_reminder &&

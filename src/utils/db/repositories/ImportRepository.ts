@@ -284,6 +284,10 @@ const WORKSPACE_SECTION_TABLES: Record<WorkspaceConfigSection, readonly SectionT
         "speech_design_model_id",
         "speech_clone_model_id",
         "transcription_model_id",
+        "voice_llm_id",
+        "voice_stt_connection_id",
+        "voice_tts_connection_id",
+        "voice_reply_speaker_turns",
         "voice_transcript_chat_mode",
         "chatterbox_turbo_enabled",
         "chatterbox_cfg_weight",
@@ -1139,6 +1143,10 @@ class ImportRepository {
         config.speech_design_model_id !== undefined ||
         config.speech_clone_model_id !== undefined ||
         config.transcription_model_id !== undefined ||
+        config.voice_llm_id !== undefined ||
+        config.voice_stt_connection_id !== undefined ||
+        config.voice_tts_connection_id !== undefined ||
+        config.voice_reply_speaker_turns !== undefined ||
         config.voice_transcript_chat_mode !== undefined ||
         config.chatterbox_turbo_enabled !== undefined ||
         config.chatterbox_cfg_weight !== undefined ||
@@ -1158,6 +1166,16 @@ class ImportRepository {
               }),
               ...(config.transcription_model_id !== undefined && {
                 transcription_model_id: config.transcription_model_id,
+              }),
+              ...(config.voice_llm_id !== undefined && { voice_llm_id: config.voice_llm_id }),
+              ...(config.voice_stt_connection_id !== undefined && {
+                voice_stt_connection_id: config.voice_stt_connection_id,
+              }),
+              ...(config.voice_tts_connection_id !== undefined && {
+                voice_tts_connection_id: config.voice_tts_connection_id,
+              }),
+              ...(config.voice_reply_speaker_turns !== undefined && {
+                voice_reply_speaker_turns: config.voice_reply_speaker_turns,
               }),
               ...(config.voice_transcript_chat_mode !== undefined && {
                 voice_transcript_chat_mode: config.voice_transcript_chat_mode,

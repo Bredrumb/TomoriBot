@@ -1,6 +1,7 @@
 import { withProviderUsageContext } from "@/utils/provider/providerUsage";
 import { storedCredentialUsageContext, type StoredCredentialActivity } from "@/utils/security/apiKeyRetention";
 import { createResponseReviewState } from "@/utils/chat/responseReview";
+import { isIdentityImpersonation } from "@/utils/chat/impersonationIdentity";
 import type { FallbackEntry, LlmRow, TomoriState } from "@/types/db/schema";
 import { ContextItemTag, type StructuredContextItem } from "@/types/misc/context";
 import type { LLMProvider, ProviderConfig, StreamResult } from "@/types/provider/interfaces";
@@ -99,7 +100,7 @@ export async function runGenerationTurn(
     if (responseTarget) {
       context.responseTarget = responseTarget;
     }
-    context.streamingContext.deliveryMode = context.isUserImpersonation ? "user_impersonation" : "persona";
+    context.streamingContext.deliveryMode = isIdentityImpersonation(context) ? "user_impersonation" : "persona";
     context.streamingContext.deliveryReceipts ??= [];
 
     return await runGenerationAttempts(context, responseSink);
@@ -434,7 +435,7 @@ async function resolveServerRouteExtension(
 }
 
 async function buildPlannedRouteAttempts(context: ChatTurnContext): Promise<GenerationAttempt[]> {
-  const disableAllTools = !!context.streamingContext.disableAllTools;
+  const constraints = resolveTurnConstraints(context.streamingContext);
   const primaryState = await resolveTomoriStateForRoute(context, "planned");
   const personalUserId = context.textCredentialSource === "personal" ? (context.personalRoutingUserId ?? null) : null;
   const fallbackEntries = resolveFallbackEntries(primaryState);
@@ -452,7 +453,7 @@ async function buildPlannedRouteAttempts(context: ChatTurnContext): Promise<Gene
         primaryState,
         entry,
         index,
-        disableAllTools,
+        constraints,
         personalUserId,
         context.textCredentialSource,
       );
@@ -475,7 +476,7 @@ async function buildPlannedRouteAttempts(context: ChatTurnContext): Promise<Gene
 }
 
 async function buildServerRouteAttempts(context: ChatTurnContext, startIndex: number): Promise<GenerationAttempt[]> {
-  const disableAllTools = !!context.streamingContext.disableAllTools;
+  const constraints = resolveTurnConstraints(context.streamingContext);
   if (!(await admitServerRoute(context))) {
     return [];
   }
@@ -488,7 +489,7 @@ async function buildServerRouteAttempts(context: ChatTurnContext, startIndex: nu
   for (const entry of serverPool) {
     const fallbackIndex = startIndex + attempts.length;
     try {
-      const attempt = await createFallbackAttempt(serverState, entry, fallbackIndex, disableAllTools, null, "server");
+      const attempt = await createFallbackAttempt(serverState, entry, fallbackIndex, constraints, null, "server");
       if (attempt) {
         attempts.push(attempt);
       }
@@ -583,13 +584,41 @@ async function admitServerRouteTextQuota(context: ChatTurnContext): Promise<bool
   return true;
 }
 
-// Must run before provider.createConfig : providers eagerly attach the full tool
-// list and the streaming path won't strip them if has_tools flips later.
-function applyDeliberateToolKillSwitch(state: TomoriState, disableAllTools: boolean): TomoriState {
-  if (disableAllTools && state.llm.has_tools) {
-    return { ...state, llm: { ...state.llm, has_tools: false } };
+// Listeners cannot perceive media, and the default reply budget can hold a voice session for a minute.
+const SPOKEN_REPLY_MAX_OUTPUT_TOKENS = 400;
+
+export interface TurnConstraints {
+  disableAllTools: boolean;
+  replyWillBeSpoken: boolean;
+}
+
+export function resolveTurnConstraints(streamingContext: StreamingContext): TurnConstraints {
+  return {
+    disableAllTools: streamingContext.disableAllTools === true,
+    replyWillBeSpoken: streamingContext.replyWillBeSpoken === true,
+  };
+}
+
+// Apply constraints before provider.createConfig because providers eagerly attach tools that streaming will not strip.
+export function applyTurnConstraints(state: TomoriState, constraints: TurnConstraints): TomoriState {
+  let llm = state.llm;
+  if (constraints.disableAllTools && llm.has_tools) {
+    llm = { ...llm, has_tools: false };
   }
-  return state;
+  let maxOutputTokens = state.config.llm_max_output_tokens;
+  if (constraints.replyWillBeSpoken) {
+    if (llm.sees_images || llm.sees_videos) {
+      llm = { ...llm, sees_images: false, sees_videos: false };
+    }
+    maxOutputTokens =
+      typeof maxOutputTokens === "number" && maxOutputTokens > 0
+        ? Math.min(maxOutputTokens, SPOKEN_REPLY_MAX_OUTPUT_TOKENS)
+        : SPOKEN_REPLY_MAX_OUTPUT_TOKENS;
+  }
+  if (llm === state.llm && maxOutputTokens === state.config.llm_max_output_tokens) {
+    return state;
+  }
+  return { ...state, llm, config: { ...state.config, llm_max_output_tokens: maxOutputTokens } };
 }
 
 function getRetryExcludedKeyIds(excludedKeyIds: Set<number>, rotationKeyId: number | null): number[] {
@@ -728,6 +757,7 @@ async function resolveTomoriStateForRoute(context: ChatTurnContext, route: "plan
     isUserImpersonation: context.isUserImpersonation,
     hasSceneModelSelection: Boolean(incoming.sceneTurn?.modelSelection),
     llmOverrideCodename: incoming.llmOverrideCodename,
+    llmOverrideProvider: incoming.llmOverrideProvider,
   });
   let state: TomoriState = { ...base, llm: overriddenLlm };
 
@@ -742,7 +772,7 @@ async function createFallbackAttempt(
   primaryState: TomoriState,
   entry: FallbackEntry,
   fallbackIndex: number,
-  disableAllTools: boolean,
+  constraints: TurnConstraints,
   personalUserId: number | null,
   credentialSource: TextCredentialSource,
 ): Promise<GenerationAttempt | null> {
@@ -797,8 +827,8 @@ async function createFallbackAttempt(
       `fallback ${fallbackIndex}: ${entry.endpoint.label}`,
       state,
       credentialSource,
+      constraints,
       "custom",
-      disableAllTools,
     );
   }
 
@@ -817,8 +847,7 @@ async function createFallbackAttempt(
     `fallback ${fallbackIndex}: ${entry.model.llm_codename}`,
     state,
     credentialSource,
-    undefined,
-    disableAllTools,
+    constraints,
   );
 }
 
@@ -826,10 +855,10 @@ async function createAttempt(
   label: string,
   tomoriState: TomoriState,
   credentialSource: TextCredentialSource,
+  constraints: TurnConstraints,
   forcedProviderName?: string,
-  disableAllTools = false,
 ): Promise<GenerationAttempt> {
-  const effectiveState = applyDeliberateToolKillSwitch(tomoriState, disableAllTools);
+  const effectiveState = applyTurnConstraints(tomoriState, constraints);
 
   const provider = forcedProviderName
     ? await ProviderFactory.getProviderByName(forcedProviderName)

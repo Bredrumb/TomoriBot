@@ -1,0 +1,37 @@
+export default {
+  voice: {
+    description: `Join a voice channel and talk with me by voice (experimental).`,
+    join: {
+      description: `Join your voice channel and start listening for speech`,
+      guild_only_title: `Server Only`,
+      guild_only_description: `Voice chat only works inside a server.`,
+      not_in_voice_title: `Not in a Voice Channel`,
+      not_in_voice_description: `Join a voice channel first, then run this command again.`,
+      needs_text_channel_title: `Use a Text Channel`,
+      needs_text_channel_description: `Run this command in the text channel where you want my replies to appear.`,
+      failed_title: `Voice Connection Failed`,
+      failed_description: `I could not connect to the voice channel. Check that I have permission to Connect and Speak there, and see the bot logs for details.`,
+      success_title: `Listening`,
+      success_description: `Speak in the voice channel and I will answer here. Use /voice leave when you are done.`,
+      field_channel: `Voice channel`,
+      field_answers_in: `Answers in`,
+    },
+    say: {
+      description: `Type a voice chat turn without using your microphone`,
+      text_description: `What you want to say in the active voice chat`,
+      unavailable_title: `Join the Active Voice Chat`,
+      unavailable_description: `You must be in my active voice channel. Use /voice join there first if needed.`,
+      empty_title: `Empty Message`,
+      empty_description: `Type something other than spaces.`,
+      success_title: `Voice Turn Submitted`,
+      success_description: `Your text will be posted as your transcript and answered aloud. While I am busy, only the newest waiting turn is kept. Channel rules still apply.`,
+    },
+    leave: {
+      description: `Leave this server's voice channel`,
+      success_title: `Voice Connection Closed`,
+      success_description: `I left the voice channel.`,
+      not_connected_title: `Not Connected`,
+      not_connected_description: `I am not connected to a voice channel in this server.`,
+    },
+  },
+};

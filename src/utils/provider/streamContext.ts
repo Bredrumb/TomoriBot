@@ -52,6 +52,7 @@ export function buildStreamContext(params: BuildStreamContextParams): StreamCont
     textCredentialSource: streamingContext?.textCredentialSource,
     usageContext: streamingContext?.usageContext,
     suppressTextOutput: streamingContext?.suppressTextOutput,
+    spokenTextTap: streamingContext?.spokenTextTap,
     holdResponseText: streamingContext?.holdResponseText,
     pendingResponseLimit: streamingContext?.pendingResponseLimit,
     rotationKeyRetriesUsed: streamingContext?.rotationKeyRetriesUsed,

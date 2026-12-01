@@ -80,6 +80,77 @@ A message that also contains text can proceed using that text. Failure notices r
 invocation and exclude missing-endpoint or missing-key failures. `evaluateAudioTranscriptionAdmission()`
 owns this decision, while `src/utils/audio/audioAttachmentTranscription.ts` owns downloading and backend dispatch.
 
+## Voice channel conversation
+
+`/voice join` connects to a voice channel and runs one chat turn per utterance: `src/utils/voice/`
+decodes inbound Opus, ends the utterance, transcribes it, asks the text model, synthesizes the reply,
+and plays it. Each stage names its own target in `server_speech_configs`: `voice_llm_id` for the text
+model, `voice_stt_connection_id` for transcription, and `voice_tts_connection_id` for synthesis. An
+empty stage inherits the ordinary chat routing or the default speech endpoint.
+
+`/voice say text:...` submits a typed transcript through the same turn queue, bypassing STT.
+The caller must be in the bot's active voice channel. Captions, admission checks, model routing,
+and spoken replies follow the microphone path. While busy, the queue keeps only the newest waiting
+turn, whether typed or spoken.
+
+After transcription, `voiceTurnCaption.ts` creates a local trigger and starts posting the caption
+without waiting for Discord. Admission, generation, and speech use the local trigger, so a slow or
+failed caption does not delay or cancel the reply. The caption can appear after speech starts.
+Local triggers are not cached as Discord messages and cannot be queued-reply targets; their IDs stay
+stable through retries and session history.
+
+Blacklisted speakers are rejected before transcription or caption posting. Passive microphone turns
+also check full privacy before sending audio to a transcription endpoint; `/voice say` remains an
+explicit manual invocation.
+
+Each voice session retains up to 48 transcript and delivered persona-reply messages in memory.
+The current transcript is added once before generation; empty-response retries reuse the same
+snapshot. `spokenHistory` in the streaming context bypasses Discord history retrieval, webhook
+verification, and historical attachment processing. Context building still filters private,
+blacklisted, and persona-blocked users. Captions remain visible in Discord, but text-channel messages
+do not enter this history. Leaving, rejoining, or restarting clears it; history is not persisted.
+
+A spoken turn sets `replyWillBeSpoken` on the streaming context, and `applyTurnConstraints` derives the
+constraints of a reply nobody will read on screen: image and video capability comes off for that turn
+and output is capped at `SPOKEN_REPLY_MAX_OUTPUT_TOKENS`. The endpoint row keeps `sees_images` and
+`has_tools`, so the same model still takes images and tools in text chat. Tools are already off for a
+spoken turn through the user-impersonation contract that attributes the transcript to the speaker.
+That contract sets `isUserImpersonation` for attribution and `replyAsPersona` for the reply: the
+transcript caption and history naming belong to the speaker, while prompts and delivery answer as the
+persona. Every path that re-runs a turn, such as the empty-response retry, a queued follow-up, or a
+cross-channel boomerang, carries both flags, because dropping the second one makes the re-run post
+under the speaker's name.
+
+### Prompt and latency budget
+
+A listener hears a sentence, not a page, so a spoken turn sends a deliberately smaller prompt and
+starts speaking before the model stops writing.
+
+| Trim | Where | Effect |
+|---|---|---|
+| Dialogue history | `sliceToRecentSpeakerTurns` in `src/utils/text/context/dialogueHistory.ts`, applied in `buildChatTurnContext` | Keeps the last `voice_reply_speaker_turns` speaker turns from the session snapshot, including the current transcript. Session history is independent of persistent short-term memory. |
+| Sample dialogues | `replyWillBeSpoken` in both context builders | Fewer few-shot turns, and they would teach the model to write rather than speak. |
+| Persona sprite roster | `replyWillBeSpoken` in `src/utils/text/context/nativeBuilder.ts` | A spoken reply cannot attach a sprite. |
+| Server emoji and sticker rosters | `loadPersonaAssets` in `src/utils/chat/contextPipeline.ts` and `replyWillBeSpoken` in `src/utils/text/context/nativeBuilder.ts` | Skips loading emoji, sticker, and custom-expression assets and omits their rosters. |
+| Semantic memory recall | `createMemoryRecall(retrieval, demand, { disabled: true })` | Skips the embedding request as well as the recalled-memory block. |
+
+History trimming clamps depth-anchored context notes into the shortened window, so a note pinned to
+an older turn still lands instead of silently vanishing. The window also decides what stays
+cacheable: below `TAIL_SLOT_SPEAKER_TURNS` it keeps all dialogue out of the cacheable prefix, which is
+byte-identical for a whole voice conversation, while a longer window slides one turn per reply and
+each spoken turn pays a fresh prefix until the provider catches up. The default of six turns chooses
+context over that stable prefix. A smaller prefix is also easier for a provider to refuse to cache,
+because a prefix only counts once it reaches the provider's own minimum size.
+
+Synthesis is pipelined against generation: `spokenTextTap` on the streaming context receives each
+delivered text chunk, `src/utils/voice/spokenReplyPlayback.ts` cuts it into clauses (the first clause
+also breaks on commas, colons, semicolons, and dashes), synthesizes one clause at a time, and feeds
+Opus frames into playback as they arrive. Audio therefore starts after the first clause rather than
+after the whole reply, and a clause whose synthesis fails is skipped while the rest of the reply
+still plays. Text is cleaned for speech as it is queued: code blocks, links, mentions, custom emoji,
+and markdown punctuation are dropped. `MAX_TTS_SCRIPT_CHARS` still bounds how much of a long reply
+is spoken, and the turn log reports `first-audio`, clause count, and whether the cap truncated it.
+
 ## Outbound synthesis (TTS)
 
 Outbound synthesis is driven by two pathways:
@@ -338,6 +409,9 @@ the shared turn state, so response review and model fallback cannot generate ano
 
 - `src/utils/chat/admission.ts`: Audio attachment detection and transcription dispatch during
   turn admission.
+- `src/utils/voice/voiceTurnRunner.ts`: Voice channel turn runner: transcribe, answer, synthesize, play.
+- `src/utils/voice/spokenReplyPlayback.ts`: Clause splitting, speech cleanup, and streamed synthesis for a spoken reply.
+- `src/utils/chat/generationTurn.ts`: Per-attempt turn constraints, including the spoken-reply ceiling.
 - `src/utils/speech/voiceSourceCapabilities.ts`: Speech endpoint capability resolution.
 - `src/utils/speech/voiceSourceResolution.ts`: Candidate voice source discovery and prioritization.
 - `src/utils/speech/voiceMessageSynthesis.ts`: Multi-backend synthesis dispatcher and attempt metadata.

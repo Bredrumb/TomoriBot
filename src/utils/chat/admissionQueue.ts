@@ -148,6 +148,16 @@ async function evaluateLockedChannelAdmission(
     ...(incoming.manualStreamingContextOverrides?.disableCrossChannelMessage
       ? { disableCrossChannelMessage: true }
       : {}),
+    ...(incoming.manualStreamingContextOverrides?.replyWillBeSpoken ? { replyWillBeSpoken: true } : {}),
+    ...(incoming.manualStreamingContextOverrides?.replySpeakerTurns
+      ? { replySpeakerTurns: incoming.manualStreamingContextOverrides.replySpeakerTurns }
+      : {}),
+    ...(incoming.manualStreamingContextOverrides?.spokenHistory !== undefined
+      ? { spokenHistory: incoming.manualStreamingContextOverrides.spokenHistory }
+      : {}),
+    ...(incoming.manualStreamingContextOverrides?.spokenTextTap
+      ? { spokenTextTap: incoming.manualStreamingContextOverrides.spokenTextTap }
+      : {}),
     disableRecentMessageReplyTool: true,
   };
   // Skip follow-up queuing when targeting another persona, requiring activePersonaId so turn state is established.
@@ -167,6 +177,7 @@ async function evaluateLockedChannelAdmission(
       message,
       isUserImpersonation: incoming.isUserImpersonation,
       impersonatedUserId: incoming.impersonatedUserId,
+      replyAsPersona: incoming.replyAsPersona,
       verifiedProxySenderDiscId: args.messageProxyRecord?.originalSuppressed
         ? args.messageProxyRecord.senderDiscId
         : undefined,
@@ -281,11 +292,13 @@ async function evaluateLockedChannelAdmission(
       forceReason: incoming.forceReason,
       reasoningQuery: incoming.reasoningQuery,
       llmOverrideCodename: incoming.llmOverrideCodename,
+      llmOverrideProvider: incoming.llmOverrideProvider,
       selectedPersonaId: incoming.selectedPersonaId,
       triggeredPersonaIds: incoming.triggeredPersonaIds,
       isPersonaJob: incoming.isPersonaJob,
       isUserImpersonation: incoming.isUserImpersonation || undefined,
       impersonatedUserId: incoming.impersonatedUserId,
+      replyAsPersona: incoming.replyAsPersona,
       textQuotaSource: incoming.textQuotaSource,
       textQuotaTriggerKey,
       textQuotaUserDiscId,
@@ -314,6 +327,16 @@ async function evaluateLockedChannelAdmission(
               ? { disableRecentMessageReplyTool: true }
               : {}),
             ...(incoming.manualStreamingContextOverrides.disableReminderTool ? { disableReminderTool: true } : {}),
+            ...(incoming.manualStreamingContextOverrides.replyWillBeSpoken ? { replyWillBeSpoken: true } : {}),
+            ...(incoming.manualStreamingContextOverrides.replySpeakerTurns
+              ? { replySpeakerTurns: incoming.manualStreamingContextOverrides.replySpeakerTurns }
+              : {}),
+            ...(incoming.manualStreamingContextOverrides.spokenHistory !== undefined
+              ? { spokenHistory: incoming.manualStreamingContextOverrides.spokenHistory }
+              : {}),
+            ...(incoming.manualStreamingContextOverrides.spokenTextTap
+              ? { spokenTextTap: incoming.manualStreamingContextOverrides.spokenTextTap }
+              : {}),
             ...(incoming.manualStreamingContextOverrides.disableConditioningInteraction
               ? { disableConditioningInteraction: true }
               : {}),

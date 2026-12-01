@@ -120,9 +120,17 @@ const API_STYLE_KEYS: Record<EndpointApiStyle, { label: string; description: str
     label: "commands.providers.api_styles.tts-clone",
     description: "commands.providers.api_style_descriptions.tts-clone",
   },
+  "openai-compatible-tts": {
+    label: "commands.providers.api_styles.openai-compatible-tts",
+    description: "commands.providers.api_style_descriptions.openai-compatible-tts",
+  },
   "openai-compatible-transcription": {
     label: "commands.providers.api_styles.openai-compatible-transcription",
     description: "commands.providers.api_style_descriptions.openai-compatible-transcription",
+  },
+  "parakeet-transcription": {
+    label: "commands.providers.api_styles.parakeet-transcription",
+    description: "commands.providers.api_style_descriptions.parakeet-transcription",
   },
   "system-one": {
     label: "commands.providers.api_styles.system-one",
@@ -359,8 +367,8 @@ export const ENDPOINT_API_STYLES: Readonly<Record<CustomEndpointCapability, read
   embedding: ["openai-compatible", "ollama-native"],
   image: ["openai-compatible", "comfyui"],
   video: ["openai-compatible", "comfyui"],
-  speech: ["tts-clone"],
-  transcription: ["openai-compatible-transcription"],
+  speech: ["tts-clone", "openai-compatible-tts"],
+  transcription: ["openai-compatible-transcription", "parakeet-transcription"],
   decision: ["system-one", "openai-decisions"],
 };
 

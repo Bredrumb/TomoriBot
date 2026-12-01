@@ -3,9 +3,15 @@ import { resolveVoiceSourceCapabilities, type VoiceSourceTarget } from "@/utils/
 
 export { resolveVoiceSourceCapabilities } from "@/utils/speech/voiceSourceCapabilities";
 
-export type VoiceSourceId = "upload" | "typed-design" | "persona-sample" | "persona-design" | "elevenlabs";
+export type VoiceSourceId =
+  | "upload"
+  | "typed-design"
+  | "persona-sample"
+  | "persona-design"
+  | "server-voice"
+  | "elevenlabs";
 
-type VoiceSourceShape = "clone" | "design" | "elevenlabs";
+type VoiceSourceShape = "clone" | "design" | "server-voice" | "elevenlabs";
 
 // Discord select and radio option limit per field, so labels and descriptions exceeding 100 chars are rejected.
 export const VOICE_SOURCE_OPTION_TEXT_LIMIT = 100;
@@ -74,6 +80,23 @@ export function resolveVoiceSourceCandidates(input: VoiceSourceResolutionInput):
     stored.push({ id: "persona-design", shape: "design", designPrompt: personaDesignPrompt });
   }
 
+  // Gate named voices on style because the same column carries an ElevenLabs voice id on other endpoints.
+  const serverVoiceName = persona.speech_voice_id?.trim() ?? "";
+  if (
+    serverVoiceName &&
+    targets.clone &&
+    "api_style" in targets.clone &&
+    targets.clone.api_style === "openai-compatible-tts"
+  ) {
+    candidates.push({
+      id: "server-voice",
+      shape: "server-voice",
+      voiceId: serverVoiceName,
+      displayText: serverVoiceName,
+    });
+  }
+
+  // ElevenLabs accepts neither clone nor design shape, so only the stored voice id can be used.
   const elevenLabsVoiceId = persona.speech_voice_id?.trim() ?? "";
   if (
     elevenLabsVoiceId &&

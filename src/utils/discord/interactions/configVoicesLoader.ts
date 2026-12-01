@@ -1,7 +1,11 @@
 import type { TomoriState, VoiceSampleRow } from "@/types/db/schema";
 import { configRepository } from "@/utils/db/repositories";
 import { loadVoiceSamples } from "@/utils/db/repositories/SpeechRepository";
-import { CONFIG_VOICE_SAMPLE_PAGE_SIZE, type ConfigVoicesView } from "@/utils/discord/ui/configVoicesPanel";
+import {
+  CONFIG_VOICE_SAMPLE_PAGE_SIZE,
+  CONFIG_VOICE_REPLY_SPEAKER_TURNS_DEFAULT,
+  type ConfigVoicesView,
+} from "@/utils/discord/ui/configVoicesPanel";
 
 export interface ConfigVoicesLoaderDependencies {
   loadSpeechConfig: (serverId: number) => ReturnType<typeof configRepository.getSpeechConfig>;
@@ -31,6 +35,7 @@ export async function loadConfigVoicesView(
   ]);
   const start = normalizeVoiceSampleStart(requestedStart, allSamples.length);
   return {
+    replySpeakerTurns: speechConfig?.voice_reply_speaker_turns ?? CONFIG_VOICE_REPLY_SPEAKER_TURNS_DEFAULT,
     turboEnabled: speechConfig?.chatterbox_turbo_enabled ?? state.config.chatterbox_turbo_enabled ?? true,
     cfgWeight: speechConfig?.chatterbox_cfg_weight ?? state.config.chatterbox_cfg_weight ?? 0.5,
     exaggeration: speechConfig?.chatterbox_exaggeration ?? state.config.chatterbox_exaggeration ?? 0.5,

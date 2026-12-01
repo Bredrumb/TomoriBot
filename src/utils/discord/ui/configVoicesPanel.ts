@@ -31,6 +31,8 @@ import {
 
 export const CONFIG_VOICE_SAMPLE_PAGE_SIZE = DISCORD_SELECT_OPTIONS_MAX - 1;
 export const CONFIG_VOICE_SAMPLE_ADD_VALUE = "action:add-sample";
+export const CONFIG_VOICE_REPLY_SPEAKER_TURNS = [3, 6, 12, 24] as const;
+export const CONFIG_VOICE_REPLY_SPEAKER_TURNS_DEFAULT = 6;
 
 export interface ConfigVoiceSamplePreview {
   sampleId: number;
@@ -41,6 +43,7 @@ export interface ConfigVoiceSamplePreview {
 }
 
 export interface ConfigVoicesView {
+  replySpeakerTurns?: number;
   turboEnabled: boolean;
   cfgWeight: number;
   exaggeration: number;
@@ -336,6 +339,29 @@ ${
       },
     ],
   } satisfies ActionRowData<ButtonComponentData>);
+
+  components.push(
+    {
+      type: ComponentType.TextDisplay,
+      content: localizer(locale, "commands.config.panel.voices.page.reply_speaker_turns_description"),
+    },
+    {
+      type: ComponentType.ActionRow,
+      components: [
+        {
+          type: ComponentType.StringSelect,
+          customId: buildConfigRouteId({ action: "voice-reply-speaker-turns-select", locale }),
+          placeholder: localizer(locale, "commands.config.panel.voices.page.reply_speaker_turns_placeholder"),
+          options: CONFIG_VOICE_REPLY_SPEAKER_TURNS.map((turns) => ({
+            label: localizer(locale, "commands.config.panel.voices.page.reply_speaker_turns_option", { turns }),
+            value: String(turns),
+            default: turns === (view.replySpeakerTurns ?? CONFIG_VOICE_REPLY_SPEAKER_TURNS_DEFAULT),
+          })),
+          disabled: writesDisabled,
+        },
+      ],
+    } satisfies ActionRowData<StringSelectMenuComponentData>,
+  );
 
   return components;
 }

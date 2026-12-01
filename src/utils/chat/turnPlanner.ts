@@ -348,6 +348,7 @@ export async function planChatTurns(lockedTurn: LockedChatTurn): Promise<ChatTur
       followUpEligible: personasToRespond[0]?.persona_id !== undefined,
       isUserImpersonation: incoming.isUserImpersonation,
       impersonatedUserId: incoming.impersonatedUserId,
+      replyAsPersona: incoming.replyAsPersona,
     });
   }
 
@@ -384,6 +385,7 @@ export async function planChatTurns(lockedTurn: LockedChatTurn): Promise<ChatTur
         forceReason: incoming.forceReason,
         reasoningQuery: incoming.reasoningQuery,
         llmOverrideCodename: incoming.llmOverrideCodename,
+        llmOverrideProvider: incoming.llmOverrideProvider,
         textQuotaSource: incoming.textQuotaSource,
         textQuotaUserDiscId: incoming.textQuotaUserDiscId ?? cooldownUserDiscId,
         shouldSurfaceUserErrors,
@@ -412,6 +414,7 @@ export async function planChatTurns(lockedTurn: LockedChatTurn): Promise<ChatTur
       forceReason: incoming.forceReason,
       reasoningQuery: incoming.reasoningQuery,
       llmOverrideCodename: incoming.llmOverrideCodename,
+      llmOverrideProvider: incoming.llmOverrideProvider,
       textQuotaSource: incoming.textQuotaSource,
       textQuotaTriggerKey: textQuota.triggerKey,
       textQuotaUserDiscId: incoming.textQuotaUserDiscId ?? cooldownUserDiscId,

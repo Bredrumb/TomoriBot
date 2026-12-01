@@ -216,7 +216,7 @@ function isValidLocalizationKey(key: string): boolean {
 
   const falsePositives = [
     /^https?:\/\//i,
-    /^(?:[a-z0-9-]+\.)+(?:com|org|net|io|dev)(?:\/|$)/i,
+    /^(?:[a-z0-9-]+\.)+(?:com|org|net|io|dev|internal)(?:\/|$)/i,
     /\.(js|ts|json|css|html|md|txt|yml|yaml)$/i,
     /^\d+\.\d+/,
     /^node:|^@\w+/,

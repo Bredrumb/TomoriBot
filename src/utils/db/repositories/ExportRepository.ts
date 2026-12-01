@@ -91,6 +91,10 @@ interface WorkspaceConfigProjectionRow {
   speech_design_model_id: number | null;
   speech_clone_model_id: number | null;
   transcription_model_id: number | null;
+  voice_llm_id: number | null;
+  voice_stt_connection_id: number | null;
+  voice_tts_connection_id: number | null;
+  voice_reply_speaker_turns: number;
   voice_transcript_chat_mode: boolean;
   chatterbox_turbo_enabled: boolean;
   chatterbox_cfg_weight: number;
@@ -385,6 +389,10 @@ export class ExportRepository {
           ssc.speech_design_model_id AS speech_design_model_id,
           ssc.speech_clone_model_id AS speech_clone_model_id,
           ssc.transcription_model_id AS transcription_model_id,
+          ssc.voice_llm_id AS voice_llm_id,
+          ssc.voice_stt_connection_id AS voice_stt_connection_id,
+          ssc.voice_tts_connection_id AS voice_tts_connection_id,
+          COALESCE(ssc.voice_reply_speaker_turns, 6) AS voice_reply_speaker_turns,
           COALESCE(ssc.voice_transcript_chat_mode, true)            AS voice_transcript_chat_mode,
           COALESCE(ssc.chatterbox_turbo_enabled, true)              AS chatterbox_turbo_enabled,
           COALESCE(ssc.chatterbox_cfg_weight, 0.5)                  AS chatterbox_cfg_weight,
@@ -594,6 +602,10 @@ export class ExportRepository {
             speech_design_model_id: configData.speech_design_model_id,
             speech_clone_model_id: configData.speech_clone_model_id,
             transcription_model_id: configData.transcription_model_id,
+            voice_llm_id: configData.voice_llm_id,
+            voice_stt_connection_id: configData.voice_stt_connection_id,
+            voice_tts_connection_id: configData.voice_tts_connection_id,
+            voice_reply_speaker_turns: configData.voice_reply_speaker_turns,
             voice_transcript_chat_mode: configData.voice_transcript_chat_mode,
             chatterbox_turbo_enabled: configData.chatterbox_turbo_enabled,
             chatterbox_cfg_weight: configData.chatterbox_cfg_weight,
@@ -794,6 +806,10 @@ export class ExportRepository {
           ssc.speech_design_model_id AS speech_design_model_id,
           ssc.speech_clone_model_id AS speech_clone_model_id,
           ssc.transcription_model_id AS transcription_model_id,
+          ssc.voice_llm_id AS voice_llm_id,
+          ssc.voice_stt_connection_id AS voice_stt_connection_id,
+          ssc.voice_tts_connection_id AS voice_tts_connection_id,
+          COALESCE(ssc.voice_reply_speaker_turns, 6) AS voice_reply_speaker_turns,
           COALESCE(ssc.voice_transcript_chat_mode, true) AS voice_transcript_chat_mode,
           COALESCE(ssc.chatterbox_turbo_enabled, true) AS chatterbox_turbo_enabled,
           COALESCE(ssc.chatterbox_cfg_weight, 0.5) AS chatterbox_cfg_weight,
@@ -971,6 +987,10 @@ export class ExportRepository {
           speech_design_model_id: configData.speech_design_model_id,
           speech_clone_model_id: configData.speech_clone_model_id,
           transcription_model_id: configData.transcription_model_id,
+          voice_llm_id: configData.voice_llm_id,
+          voice_stt_connection_id: configData.voice_stt_connection_id,
+          voice_tts_connection_id: configData.voice_tts_connection_id,
+          voice_reply_speaker_turns: configData.voice_reply_speaker_turns,
           voice_transcript_chat_mode: configData.voice_transcript_chat_mode,
           chatterbox_turbo_enabled: configData.chatterbox_turbo_enabled,
           chatterbox_cfg_weight: configData.chatterbox_cfg_weight,

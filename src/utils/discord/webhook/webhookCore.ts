@@ -1,5 +1,13 @@
 import { createHash } from "node:crypto";
-import type { AnyThreadChannel, BaseGuildTextChannel, TextChannel, Webhook, Message, Guild } from "discord.js";
+import type {
+  AnyThreadChannel,
+  BaseGuildTextChannel,
+  Guild,
+  Message,
+  TextChannel,
+  VoiceBasedChannel,
+  Webhook,
+} from "discord.js";
 import type { TomoriState } from "@/types/db/schema";
 import { DiscordDeliveryError } from "@/utils/discord/webhook/deliveryOutcome";
 import { getShardTopology } from "@/utils/discord/shardOwnership";
@@ -88,7 +96,7 @@ const managedWebhookSlots = new Map<
   string,
   {
     webhook: Webhook;
-    channel: TextChannel | BaseGuildTextChannel;
+    channel: TextChannel | BaseGuildTextChannel | VoiceBasedChannel;
     kind: ManagedWebhookKind;
     avatarFingerprint: string | null;
     discordAvatarHash: string | null;
@@ -361,7 +369,7 @@ async function resolveNonProductionPersonaAvatarReference(persona: TomoriState, 
 }
 
 async function persistSharedChannelWebhook(
-  channel: TextChannel | BaseGuildTextChannel,
+  channel: TextChannel | BaseGuildTextChannel | VoiceBasedChannel,
   webhook: Webhook,
 ): Promise<boolean> {
   if (persistedManagedWebhookIds.has(webhook.id)) {
@@ -391,7 +399,7 @@ async function persistSharedChannelWebhook(
 }
 
 async function restoreStoredManagedWebhook(
-  channel: TextChannel | BaseGuildTextChannel,
+  channel: TextChannel | BaseGuildTextChannel | VoiceBasedChannel,
   storedRow: ManagedDiscordWebhookRow,
   assertOwned: () => void,
 ): Promise<Webhook | null> {
@@ -544,13 +552,15 @@ export async function resolveAuthoringWebhook(
   return parent ? await resolveManagedWebhookForChannel(parent, webhookId) : null;
 }
 
-export async function getOrCreateWebhook(channel: TextChannel | BaseGuildTextChannel): Promise<WebhookCreateResult> {
+type WebhookHostChannel = TextChannel | BaseGuildTextChannel | VoiceBasedChannel;
+
+export async function getOrCreateWebhook(channel: WebhookHostChannel): Promise<WebhookCreateResult> {
   const assertOwned = captureDiscordOwnership(channel.guildId);
   return await withWebhookMutationLock(channel.id, () => getOrCreateWebhookInternal(channel, assertOwned), "lifecycle");
 }
 
 async function getOrCreateWebhookInternal(
-  channel: TextChannel | BaseGuildTextChannel,
+  channel: WebhookHostChannel,
   assertOwned: () => void,
 ): Promise<WebhookCreateResult> {
   assertOwned();
@@ -1165,7 +1175,7 @@ export async function resolvePersonaWebhookIdentity(
 }
 
 export async function sendUserTranscriptViaWebhook(
-  channel: BaseGuildTextChannel | AnyThreadChannel,
+  channel: BaseGuildTextChannel | AnyThreadChannel | VoiceBasedChannel,
   displayName: string,
   avatarUrl: string,
   transcript: string,
@@ -1174,13 +1184,9 @@ export async function sendUserTranscriptViaWebhook(
   const assertOwned = captureDiscordOwnership(channel.guildId);
   // Threads cannot own webhooks, so use the parent channel for creation/lookup
   const isThread = channel.isThread();
-  const webhookTargetChannel = isThread ? (channel.parent as BaseGuildTextChannel | null) : channel;
+  const webhookTargetChannel = isThread ? (channel.parent as BaseGuildTextChannel | VoiceBasedChannel | null) : channel;
 
-  if (
-    !webhookTargetChannel ||
-    !("fetchWebhooks" in webhookTargetChannel) ||
-    !("createWebhook" in webhookTargetChannel)
-  ) {
+  if (!webhookTargetChannel || !(webhookTargetChannel.isTextBased() || webhookTargetChannel.isVoiceBased())) {
     log.warn(`[Webhook Manager] Channel ${channel.id} does not support webhooks for transcript posting`);
     return null;
   }

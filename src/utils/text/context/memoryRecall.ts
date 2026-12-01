@@ -67,11 +67,12 @@ function candidateIds(memories: MemoryRef[]): MemoryCandidateIds {
 export function createMemoryRecall(
   retrieval: QueryRetrieval,
   signalDemand: (needed: boolean) => void,
+  options?: { disabled?: boolean },
 ): MemoryRecallCollector & {
   finish(): Promise<{ result: MemoryRecallResult; item: StructuredContextItem | null }>;
 } {
   const startedAt = performance.now();
-  const enabled = isMemoryDecayEnabled();
+  const enabled = !options?.disabled && isMemoryDecayEnabled();
   const candidates = new Map<string, RecallCandidate>();
   const dormant = new Set<string>();
   const score = async (

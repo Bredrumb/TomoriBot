@@ -24,6 +24,7 @@ export function queueAdditionalPersonaTurns(args: {
   forceReason?: boolean;
   reasoningQuery?: string;
   llmOverrideCodename?: string;
+  llmOverrideProvider?: string;
   textQuotaSource: TextQuotaSource;
   textQuotaTriggerKey: string;
   textQuotaUserDiscId: string;
@@ -66,6 +67,7 @@ export function queueAdditionalPersonaTurns(args: {
       forceReason: args.forceReason,
       reasoningQuery: args.reasoningQuery,
       llmOverrideCodename: args.llmOverrideCodename,
+      llmOverrideProvider: args.llmOverrideProvider,
       textQuotaSource: args.textQuotaSource,
       textQuotaTriggerKey: args.textQuotaTriggerKey,
       textQuotaUserDiscId: args.textQuotaUserDiscId,

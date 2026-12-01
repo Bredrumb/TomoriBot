@@ -8,8 +8,11 @@ import type { VoiceSourceMode } from "@/utils/speech/voiceSourceCapabilities";
 import { createHash } from "node:crypto";
 import type { CustomEndpointRow } from "@/types/db/schema";
 import {
+  loadActiveEndpoint,
+  loadEndpointCredentials,
   loadHostedSpeechSelection,
   loadHostedTranscriptionSelections,
+  loadSpeechRoutingPolicy,
   type HostedSpeechSelection,
   type HostedTranscriptionSelection,
 } from "@/utils/db/repositories/SpeechRepository";
@@ -21,13 +24,8 @@ import type { GenerationModelSelection } from "@/types/provider/generationModels
 import { llmModelRepo, llmProviderRepo } from "@/utils/db/repositories";
 import { GenerationModelUnavailableError, validateGenerationModelSelection } from "@/utils/provider/generationModels";
 import { supportsSpeechMode } from "@/utils/speech/voiceSourceCapabilities";
-import {
-  loadActiveEndpoint,
-  loadEndpointCredentials,
-  loadSpeechRoutingPolicy,
-} from "@/utils/db/repositories/SpeechRepository";
 
-interface SpeechEndpointResult {
+export interface SpeechEndpointResult {
   usageContext?: ProviderUsageContext;
   endpoint: CustomEndpointRow;
   // Sentinel empty string when requires_auth is false, since local endpoints with no auth require no key.
@@ -85,13 +83,13 @@ export function speechTargetLabel(target: SpeechTargetResult | null | undefined)
   return target?.kind === "hosted-model" ? target.model.codename : (target?.endpoint.label ?? "ElevenLabs");
 }
 
-async function resolveActiveEndpointByCapability(
+export async function resolveActiveEndpointByCapability(
   serverId: number,
-  capability: VoiceSourceMode | "transcription",
+  capability: "speech" | "transcription" | VoiceSourceMode,
+  connectionId?: number,
 ): Promise<SpeechEndpointResult | null> {
   try {
-    const endpoint = await loadActiveEndpoint(serverId, capability);
-
+    const endpoint = await loadActiveEndpoint(serverId, capability, connectionId);
     if (!endpoint?.connection_id) {
       return null;
     }
@@ -295,4 +293,13 @@ async function resolveHostedSpeechTarget(
   }
   if (!apiKey) throw new GenerationModelUnavailableError();
   return { ...hosted, kind: "hosted-model", endpoint: null, apiKey, usageContext };
+}
+
+// Reject stale or foreign selections so a turn cannot use another server's endpoint.
+export async function resolveSpeechEndpointById(
+  serverId: number,
+  capability: "speech" | "transcription",
+  connectionId: number,
+): Promise<SpeechEndpointResult | null> {
+  return resolveActiveEndpointByCapability(serverId, capability, connectionId);
 }

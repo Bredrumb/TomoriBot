@@ -43,6 +43,7 @@ export async function resolveRouteTextModel(params: {
   isUserImpersonation: boolean;
   hasSceneModelSelection: boolean;
   llmOverrideCodename?: string;
+  llmOverrideProvider?: string;
 }): Promise<{ base: TomoriState; llm: LlmRow }> {
   if (params.hasSceneModelSelection) return { base: params.state, llm: params.state.llm };
   if (params.route === "server" || params.textCredentialSource !== "personal") {
@@ -53,19 +54,25 @@ export async function resolveRouteTextModel(params: {
         params.channel,
         params.isUserImpersonation,
         params.llmOverrideCodename,
+        params.llmOverrideProvider,
       ),
     };
   }
   const base = (await applyPersonalProviderSelectionsToTomoriState(params.state, params.personalRoutingUserId))
     .tomoriState;
   if (!params.llmOverrideCodename) return { base, llm: base.llm };
+  const provider = params.llmOverrideProvider ?? base.llm.llm_provider;
   return {
     base,
-    llm: (await llmModelRepo.loadByProviderAndCodename(base.llm.llm_provider, params.llmOverrideCodename)) ?? {
-      ...base.llm,
-      llm_codename: params.llmOverrideCodename,
-    },
+    llm:
+      (await llmModelRepo.loadByProviderAndCodename(provider, params.llmOverrideCodename)) ??
+      applyOverride(base.llm, params.llmOverrideCodename, params.llmOverrideProvider),
   };
+}
+
+// A codename alone preserves the current provider's endpoint so model selection does not change the connection.
+function applyOverride(model: LlmRow, codename: string, provider?: string): LlmRow {
+  return { ...model, llm_codename: codename, ...(provider ? { llm_provider: provider } : {}) };
 }
 
 export async function resolveServerTextModel(
@@ -73,16 +80,16 @@ export async function resolveServerTextModel(
   channel: Message["channel"],
   isUserImpersonation: boolean,
   overrideCodename?: string,
+  overrideProvider?: string,
 ): Promise<LlmRow> {
   const channelModel = isUserImpersonation
     ? null
     : await getCachedChannelLlm(state.server_id, channel.id, channel.isThread() ? channel.parentId : null);
   const model = isUserImpersonation ? state.llm : (state.persona_llm ?? channelModel ?? state.llm);
-  if (!overrideCodename || overrideCodename === model.llm_codename) return model;
+  const provider = overrideProvider ?? model.llm_provider;
+  if (!overrideCodename || (overrideCodename === model.llm_codename && provider === model.llm_provider)) return model;
   return (
-    (await llmModelRepo.loadByProviderAndCodename(model.llm_provider, overrideCodename)) ?? {
-      ...model,
-      llm_codename: overrideCodename,
-    }
+    (await llmModelRepo.loadByProviderAndCodename(provider, overrideCodename)) ??
+    applyOverride(model, overrideCodename, overrideProvider)
   );
 }

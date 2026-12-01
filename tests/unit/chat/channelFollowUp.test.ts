@@ -78,4 +78,48 @@ describe("follow-up identity", () => {
       });
     }
   }
+
+  it("inherits replyAsPersona so a spoken turn's follow-up still answers as the persona", () => {
+    const lockEntry = getOrCreateChannelLockEntry(CHANNEL_ID, "follow-up-guild");
+    acquireChannelLockForTurn(lockEntry, {
+      messageId: "voice-transcript",
+      userDiscId: USER_ID,
+      isPersonaJob: false,
+      isCommandTriggered: false,
+    });
+    setActiveChannelTurnState(lockEntry, {
+      activePersonaId: 1,
+      triggeredPersonaIds: [1],
+      followUpEligible: true,
+      isUserImpersonation: true,
+      impersonatedUserId: "voice-speaker",
+      replyAsPersona: true,
+    });
+    const message = {
+      id: "spoken-follow-up",
+      guildId: "follow-up-guild",
+      channelId: CHANNEL_ID,
+      author: { id: USER_ID, bot: false },
+      webhookId: null,
+    } as unknown as Message;
+
+    expect(
+      queueFollowUpForLockedTurn({
+        lockEntry,
+        channelId: CHANNEL_ID,
+        userDiscId: USER_ID,
+        message,
+        textQuotaSource: "user",
+        textQuotaTriggerKey: message.id,
+        textQuotaUserDiscId: USER_ID,
+        manualStreamingContextOverrides: undefined,
+        isNaturalStopMessage: false,
+      }),
+    ).toBe(true);
+    expect(lockEntry.messageQueue[0]).toMatchObject({
+      isUserImpersonation: true,
+      impersonatedUserId: "voice-speaker",
+      replyAsPersona: true,
+    });
+  });
 });

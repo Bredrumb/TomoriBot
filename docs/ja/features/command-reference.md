@@ -11,7 +11,7 @@ sidebar:
 
 TomoriBotに現在登録されているすべてのスラッシュコマンドです。Discordへの登録に使われるものと同じコマンド定義と日本語の説明文から生成しています（未翻訳の説明は英語で表示されます）。
 
-トップレベルのコマンドグループ：**44**。実行できるスラッシュコマンド：**91**。
+トップレベルのコマンドグループ：**45**。実行できるスラッシュコマンド：**94**。
 
 ## `/booru`
 
@@ -411,3 +411,13 @@ TomoriBotの最新リリース情報を表示
 | コマンド | 概要 |
 |---|---|
 | `/update` | TomoriBotの最新リリース情報を表示 |
+
+## `/voice`
+
+Join a voice channel and talk with me by voice (experimental).
+
+| コマンド | 概要 |
+|---|---|
+| `/voice join` | Join your voice channel and start listening for speech |
+| `/voice leave` | Leave this server's voice channel |
+| `/voice say` | Type a voice chat turn without using your microphone |

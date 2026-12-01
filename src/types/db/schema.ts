@@ -437,7 +437,9 @@ export const customEndpointApiStyleSchema = z.enum([
   "elevenlabs",
   "elevenlabs-transcription",
   "tts-clone",
+  "openai-compatible-tts",
   "openai-compatible-transcription",
+  "parakeet-transcription",
   "system-one",
   "openai-decisions",
 ]);
@@ -960,9 +962,14 @@ const serverSpeechConfigSchema = z.object({
   transcription_model_id: z.number().int().nullable().default(null),
   server_id: z.number().int(),
   voice_transcript_chat_mode: z.boolean().default(true),
+  voice_reply_speaker_turns: z.number().int().optional(),
   chatterbox_turbo_enabled: z.boolean().default(true),
   chatterbox_cfg_weight: z.number().default(0.5),
   chatterbox_exaggeration: z.number().default(0.5),
+  // Null selections inherit the server's active model for each stage.
+  voice_llm_id: z.number().int().nullable().optional(),
+  voice_stt_connection_id: z.number().int().nullable().optional(),
+  voice_tts_connection_id: z.number().int().nullable().optional(),
   created_at: z.date().optional(),
   updated_at: z.date().optional(),
 });

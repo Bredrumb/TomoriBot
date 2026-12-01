@@ -105,6 +105,10 @@ export type ServerSpeechConfigsRow = {
   speech_design_model_id: number | null;
   speech_clone_model_id: number | null;
   transcription_model_id: number | null;
+  voice_llm_id?: number | null;
+  voice_stt_connection_id?: number | null;
+  voice_tts_connection_id?: number | null;
+  voice_reply_speaker_turns?: number;
   voice_transcript_chat_mode: boolean;
   chatterbox_turbo_enabled: boolean;
   chatterbox_cfg_weight: number;
@@ -982,7 +986,9 @@ export class ConfigRepository implements IRepository<ConfigExportShape> {
   private async sqlLoadSpeechConfigs(serverId: number): Promise<ServerSpeechConfigsRow | null> {
     try {
       const [row] = await sql`
-        SELECT speech_design_endpoint_id, speech_clone_endpoint_id, speech_design_model_id, speech_clone_model_id, transcription_model_id, voice_transcript_chat_mode, chatterbox_turbo_enabled,
+        SELECT speech_design_endpoint_id, speech_clone_endpoint_id, speech_design_model_id, speech_clone_model_id, transcription_model_id,
+               voice_llm_id, voice_stt_connection_id, voice_tts_connection_id, voice_reply_speaker_turns,
+               voice_transcript_chat_mode, chatterbox_turbo_enabled,
                chatterbox_cfg_weight, chatterbox_exaggeration
         FROM server_speech_configs
         WHERE server_id = ${serverId}
@@ -1092,10 +1098,12 @@ export class ConfigRepository implements IRepository<ConfigExportShape> {
     await sql`
       INSERT INTO server_speech_configs (
         server_id, speech_design_endpoint_id, speech_clone_endpoint_id, speech_design_model_id, speech_clone_model_id, transcription_model_id, voice_transcript_chat_mode, chatterbox_turbo_enabled,
-        chatterbox_cfg_weight, chatterbox_exaggeration
+        chatterbox_cfg_weight, chatterbox_exaggeration,
+        voice_llm_id, voice_stt_connection_id, voice_tts_connection_id, voice_reply_speaker_turns
       ) VALUES (
         ${serverId}, ${row.speech_design_endpoint_id}, ${row.speech_clone_endpoint_id}, ${row.speech_design_model_id}, ${row.speech_clone_model_id}, ${row.transcription_model_id ?? null}, ${row.voice_transcript_chat_mode}, ${row.chatterbox_turbo_enabled},
-        ${row.chatterbox_cfg_weight}, ${row.chatterbox_exaggeration}
+        ${row.chatterbox_cfg_weight}, ${row.chatterbox_exaggeration},
+        ${row.voice_llm_id ?? null}, ${row.voice_stt_connection_id ?? null}, ${row.voice_tts_connection_id ?? null}, ${row.voice_reply_speaker_turns ?? 6}
       )
       ON CONFLICT (server_id) DO UPDATE SET
         speech_design_endpoint_id = EXCLUDED.speech_design_endpoint_id,
@@ -1103,6 +1111,10 @@ export class ConfigRepository implements IRepository<ConfigExportShape> {
         speech_design_model_id = EXCLUDED.speech_design_model_id,
         speech_clone_model_id = EXCLUDED.speech_clone_model_id,
         transcription_model_id = EXCLUDED.transcription_model_id,
+        voice_llm_id = EXCLUDED.voice_llm_id,
+        voice_stt_connection_id = EXCLUDED.voice_stt_connection_id,
+        voice_tts_connection_id = EXCLUDED.voice_tts_connection_id,
+        voice_reply_speaker_turns = EXCLUDED.voice_reply_speaker_turns,
         voice_transcript_chat_mode = EXCLUDED.voice_transcript_chat_mode,
         chatterbox_turbo_enabled   = EXCLUDED.chatterbox_turbo_enabled,
         chatterbox_cfg_weight      = EXCLUDED.chatterbox_cfg_weight,

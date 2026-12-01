@@ -1,7 +1,7 @@
 import type { ConditioningActionKey } from "@/utils/conditioning/conditioning";
 import type { GenerationModelSelection } from "@/types/provider/generationModels";
 import type { ProviderUsageContext } from "@/utils/provider/providerUsage";
-import type { BaseGuildTextChannel, Client, Guild, GuildMember, Message, Webhook } from "discord.js";
+import type { BaseGuildTextChannel, Client, Guild, GuildMember, Message, VoiceBasedChannel, Webhook } from "discord.js";
 import type { ForcedMention } from "@/types/discord/mentions";
 import type { ConditioningType, ServerEmojiRow, ServerStickerRow, TomoriState, UserRow } from "@/types/db/schema";
 import type { RequestSnapshot, StructuredContextItem } from "@/types/misc/context";
@@ -104,6 +104,7 @@ export interface TomoriChatInput {
   forceReason?: boolean;
   reasoningQuery?: string;
   llmOverrideCodename?: string;
+  llmOverrideProvider?: string;
   isStopResponse?: boolean;
   retryCount?: number;
   skipLock?: boolean;
@@ -114,6 +115,9 @@ export interface TomoriChatInput {
   isPersonaJob?: boolean;
   isUserImpersonation?: boolean;
   impersonatedUserId?: string;
+  // Attribution-only impersonation: the turn keeps the speaker's user row and history naming while the persona writes
+  // and posts the reply without their `impersonation_prompt`, as spoken voice-channel turns do.
+  replyAsPersona?: boolean;
   textQuotaSource?: TextQuotaSource;
   textQuotaTriggerKey?: string;
   textQuotaUserDiscId?: string;
@@ -150,6 +154,7 @@ export interface ChatIncoming {
   forceReason?: boolean;
   reasoningQuery?: string;
   llmOverrideCodename?: string;
+  llmOverrideProvider?: string;
   isStopResponse?: boolean;
   retryCount: number;
   skipLock: boolean;
@@ -160,6 +165,7 @@ export interface ChatIncoming {
   isPersonaJob: boolean;
   isUserImpersonation: boolean;
   impersonatedUserId?: string;
+  replyAsPersona?: boolean;
   textQuotaSource: TextQuotaSource;
   textQuotaTriggerKey?: string;
   textQuotaUserDiscId?: string;
@@ -294,6 +300,7 @@ export interface ChatTurnContext {
   isSelfMessage: boolean;
   isUserImpersonation: boolean;
   impersonatedUserId?: string;
+  replyAsPersona?: boolean;
   allPersonas: TomoriState[];
   reunionPresence: ReunionPresenceScope | null;
   currentPersona: TomoriState;
@@ -341,7 +348,7 @@ export interface ChatResponseTarget {
   personaUsername?: string;
   personaAvatarUrl?: string;
   prefixStrippingName?: string;
-  webhookTargetChannel?: BaseGuildTextChannel;
+  webhookTargetChannel?: BaseGuildTextChannel | VoiceBasedChannel;
 }
 
 export interface ChatResponseSink {
