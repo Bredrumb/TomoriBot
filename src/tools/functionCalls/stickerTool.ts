@@ -6,6 +6,7 @@ import { log } from "@/utils/misc/logger";
 
 export class StickerTool extends BaseTool {
   name = "select_sticker_for_response";
+  readonly suppressTyping = true;
   description =
     "Post one server sticker as a separate message at this point in your reply. Match the intended emotion or reaction. You can keep writing afterward. Sent stickers are final.";
   category = "discord" as const;

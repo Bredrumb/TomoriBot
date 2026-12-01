@@ -82,6 +82,9 @@ export function getStopReason(stopRequest: StreamStopRequest | undefined): Strea
 }
 
 export function requestStop(channelId: string, requesterId?: string, stopContext?: StreamStopContext): boolean {
+  if (requesterId && INTERNAL_STOP_REQUESTER_IDS.has(requesterId) && hasExternalStopRequest(channelId)) {
+    return false;
+  }
   const stopReason = getStopReasonFromRequesterId(requesterId);
   log.info(
     `Stop request received for channel ${channelId} (reason: ${stopReason}, requester: ${requesterId || "system"})`,
@@ -102,6 +105,11 @@ export function requestStop(channelId: string, requesterId?: string, stopContext
 
 export function hasStopRequest(channelId: string): boolean {
   return activeStopRequests.has(channelId);
+}
+
+export function hasExternalStopRequest(channelId: string): boolean {
+  const request = activeStopRequests.get(channelId);
+  return request !== undefined && !INTERNAL_STOP_REQUESTER_IDS.has(request.requesterId);
 }
 
 export function peekStopRequest(channelId: string): StreamStopRequest | undefined {

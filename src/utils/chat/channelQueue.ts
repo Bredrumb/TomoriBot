@@ -1,4 +1,4 @@
-import type { Client, Message } from "discord.js";
+import { Routes, type Client, type Message } from "discord.js";
 import { isDraining } from "@/utils/misc/shutdownState";
 import { getShardTopology } from "@/utils/discord/shardOwnership";
 import { getOwnerWorkSignal, hasShardLeaseOwnership } from "@/utils/cluster/shardLeases";
@@ -27,9 +27,11 @@ import type {
 import { parseIntegerEnvFlag } from "@/utils/misc/envFlags";
 import { getMessageProxyMessageRecord } from "@/utils/messageProxy/proxyExpectation";
 import type { ChannelHistoryWindow } from "@/utils/chat/historyWindow";
+import { recordChatDiagnostic } from "@/utils/chat/diagnosticTimeline";
 
 export const CHANNEL_LOCK_TIMEOUT_MS = parseIntegerEnvFlag(process.env.CHANNEL_LOCK_TIMEOUT_MS, 180000, 10000);
 const DISCORD_TYPING_KEEPALIVE_INTERVAL_MS = 8000;
+const DISCORD_TYPING_REQUEST_TIMEOUT_MS = 1000;
 const MAX_FOLLOW_UP_INTERRUPTS = Number.parseInt(process.env.MAX_FOLLOW_UP_INTERRUPTS || "3", 10);
 const SELF_REPLY_SUPPRESSION_TTL_MS = 5000;
 
@@ -97,7 +99,11 @@ export interface ChannelLockEntry {
   isInToolCallChain?: boolean;
   activeToolName?: string;
   isCommandTriggered?: boolean;
+  typingRequested: boolean;
+  typingChannel?: Message["channel"];
+  typingStart?: Promise<void>;
   typingKeepaliveTimer: NodeJS.Timeout | null;
+  handleStopResponse?: (originalStopMessage: Message, client: Client) => Promise<void>;
   followUpCount: number;
   messageQueue: QueuedMessage[];
   activeStreamKill?: ((reason: Error) => void) | null;
@@ -125,7 +131,7 @@ export function hasPendingChannelWork(entry: ChannelLockEntry): boolean {
 
 export async function runWithChannelLock<T>(
   admission: RunnableChatAdmission,
-  callback: (lockedTurn: LockedChatTurn, startTyping: () => Promise<void>) => Promise<T>,
+  callback: (lockedTurn: LockedChatTurn) => Promise<T>,
   options: {
     handleStopResponse: (originalStopMessage: Message, client: Client) => Promise<void>;
     processQueuedMessage: (queuedMessage: QueuedMessage) => Promise<void>;
@@ -145,20 +151,16 @@ export async function runWithChannelLock<T>(
   }
   const skipLock = admission.incoming.skipLock;
 
-  // Retry/internal re-entries (skipLock) reuse the outer turn's lock and typing keepalive : no new typing start
   if (skipLock) {
     const lockEntry = channelLocks.get(channelId);
     if (!lockEntry?.activeTurnAbortController || lockEntry.activeTurnAbortController.signal.aborted) return;
-    return await callback(
-      {
-        admission,
-        channelId,
-        lockedAt: lockEntry?.lockedAt ?? Date.now(),
-        queueDepth: lockEntry?.messageQueue.length ?? 0,
-        skipLock: true,
-      },
-      () => Promise.resolve(),
-    );
+    return await callback({
+      admission,
+      channelId,
+      lockedAt: lockEntry.lockedAt,
+      queueDepth: lockEntry.messageQueue.length,
+      skipLock: true,
+    });
   }
 
   const serverDiscId = admission.serverDiscId ?? channelId;
@@ -181,6 +183,8 @@ export async function runWithChannelLock<T>(
     naturalNudge: admission.incoming.naturalNudge ? (admission.incoming.sceneTurn ? "scene" : "single") : undefined,
     suppressSelfReply: admission.incoming.suppressSelfReply,
   });
+  lockEntry.typingChannel = admission.message.channel;
+  lockEntry.handleStopResponse = options.handleStopResponse;
   // The quiet window only bridges to the next nudge turn; any other turn's persona output is real.
   if (!admission.incoming.naturalNudge) nudgeOutputQuietUntil.delete(channelId);
   if (!admission.incoming.suppressSelfReply) suppressedTurnQuietUntil.delete(channelId);
@@ -195,25 +199,24 @@ export async function runWithChannelLock<T>(
 
   try {
     if (turnController?.signal.aborted) return;
-    return await callback(
-      {
-        admission,
-        channelId,
-        lockedAt: lockEntry.lockedAt,
-        queueDepth: lockEntry.messageQueue.length,
-        skipLock: false,
-      },
-      () => startDiscordTypingKeepalive(admission.message.channel, lockEntry, admission.message.id),
-    );
+    return await callback({
+      admission,
+      channelId,
+      lockedAt: lockEntry.lockedAt,
+      queueDepth: lockEntry.messageQueue.length,
+      skipLock: false,
+    });
   } finally {
     ownerSignal?.removeEventListener("abort", abortOwnerTurn);
-    releaseChannelLockAndReplayQueue({
-      channelId,
-      lockEntry,
-      completedMessageId: admission.message.id,
-      handleStopResponse: options.handleStopResponse,
-      processQueuedMessage: options.processQueuedMessage,
-    });
+    if (lockEntry.activeTurnAbortController === turnController) {
+      releaseChannelLockAndReplayQueue({
+        channelId,
+        lockEntry,
+        completedMessageId: admission.message.id,
+        handleStopResponse: options.handleStopResponse,
+        processQueuedMessage: options.processQueuedMessage,
+      });
+    }
   }
 }
 
@@ -235,6 +238,7 @@ export function getOrCreateChannelLockEntry(channelId: string, serverDiscId: str
     serverDiscId,
     userDiscId: undefined,
     currentIsPersonaJob: false,
+    typingRequested: false,
     typingKeepaliveTimer: null,
     followUpCount: 0,
     messageQueue: [],
@@ -286,11 +290,13 @@ export function releaseStaleChannelLockIfExpired(channelId: string, lockEntry: C
   log.warn(
     `Channel ${channelId} lock is stale (locked since ${new Date(lockEntry.lockedAt).toISOString()}, last progress ${new Date(lockEntry.lastProgressAt ?? lockEntry.lockedAt).toISOString()}, for message ${lockEntry.currentMessageId}). Forcibly releasing. Previous queue length: ${lockEntry.messageQueue.length}`,
   );
+  finishChannelStopRequest(channelId, lockEntry.handleStopResponse);
+  lockEntry.handleStopResponse = undefined;
   lockEntry.activeTurnAbortController?.abort();
   lockEntry.activeTurnAbortController = null;
   lockEntry.activeStreamKill?.(new Error("SDK_CALL_TIMEOUT: stale lock forcibly released"));
   lockEntry.activeStreamKill = null;
-  stopDiscordTypingKeepalive(channelId, lockEntry, "stale_lock_release");
+  resetChannelTyping(channelId, lockEntry, "stale_lock_release");
   lockEntry.historyWindow = undefined;
   lockEntry.pendingHistoryReplay = undefined;
   lockEntry.isLocked = false;
@@ -310,6 +316,7 @@ export function releaseStaleChannelLockIfExpired(channelId: string, lockEntry: C
   lockEntry.isCommandTriggered = false;
   discardQueuedMessages(lockEntry.messageQueue, "stale_lock_release");
   lockEntry.messageQueue = [];
+  for (const notify of channelTurnWaiters) notify();
   return true;
 }
 
@@ -349,6 +356,8 @@ export function acquireChannelLockForTurn(
   lockEntry.isCommandTriggered = args.isCommandTriggered;
   lockEntry.activeTurnAbortController?.abort();
   lockEntry.activeTurnAbortController = new AbortController();
+  lockEntry.typingRequested = false;
+  lockEntry.typingStart = undefined;
 }
 
 export function setActiveChannelTurnState(
@@ -708,31 +717,15 @@ export function releaseChannelLockAndReplayQueue(args: {
   args.lockEntry.activeStreamKill = null;
   args.lockEntry.activeTurnAbortController?.abort();
   args.lockEntry.activeTurnAbortController = null;
-  stopDiscordTypingKeepalive(args.channelId, args.lockEntry, "lock_released");
+  args.lockEntry.handleStopResponse = undefined;
+  resetChannelTyping(args.channelId, args.lockEntry, "lock_released");
   log.info(`Channel ${args.channelId} lock released for message ${args.completedMessageId}.`);
 
   for (const notify of channelTurnWaiters) notify();
-  const stopContext = StreamOrchestrator.getAndClearStopContext(args.channelId);
+  finishChannelStopRequest(args.channelId, args.handleStopResponse);
   if (isDraining() || !hasShardLeaseOwnership()) {
-    StreamOrchestrator.clearStopRequest(args.channelId);
     clearChannelProcessingQueue(args.channelId);
     return;
-  }
-  if (stopContext) {
-    log.info(`Found stop context for channel ${args.channelId}. Triggering stop response after lock release.`);
-
-    setImmediate(async () => {
-      if (isDraining() || !ownsMessage(stopContext.originalStopMessage)) return;
-      try {
-        await args.handleStopResponse(stopContext.originalStopMessage, stopContext.client);
-      } catch (error) {
-        log.error("Failed to generate stop response after lock release:", error);
-      }
-    });
-  } else {
-    // A stop request without a stopContext belongs to the turn that just ended; one left behind by
-    // an exit path that skipped its stop check would abort the next turn at its pre-stream check.
-    StreamOrchestrator.clearStopRequest(args.channelId);
   }
 
   const nextMessageData = args.lockEntry.messageQueue.shift();
@@ -775,14 +768,45 @@ export function suppressNextSelfReply(channelId: string, ttlMs = SELF_REPLY_SUPP
   selfReplySuppressionUntil.set(channelId, Date.now() + ttlMs);
 }
 
-async function refreshDiscordTypingIndicator(channel: Message["channel"], reason: string): Promise<void> {
-  if (!("sendTyping" in channel) || typeof channel.sendTyping !== "function") {
+function finishChannelStopRequest(channelId: string, handleStopResponse: ChannelLockEntry["handleStopResponse"]): void {
+  const stopContext = StreamOrchestrator.getAndClearStopContext(channelId);
+  if (!stopContext) {
+    StreamOrchestrator.clearStopRequest(channelId);
     return;
   }
+  if (!handleStopResponse || isDraining() || !hasShardLeaseOwnership()) return;
+  log.info(`Found stop context for channel ${channelId}. Triggering stop response after lock release.`);
 
-  await channel.sendTyping().catch((error: unknown) => {
-    log.warn(`Discord typing refresh failed for channel ${channel.id} (${reason})`, error);
+  setImmediate(async () => {
+    if (isDraining() || !ownsMessage(stopContext.originalStopMessage)) return;
+    try {
+      await handleStopResponse(stopContext.originalStopMessage, stopContext.client);
+    } catch (error) {
+      log.error("Failed to generate stop response after lock release:", error);
+    }
   });
+}
+
+async function refreshDiscordTypingIndicator(
+  channel: Message["channel"],
+  reason: string,
+  turnSignal: AbortSignal,
+): Promise<boolean> {
+  if (!("sendTyping" in channel) || typeof channel.sendTyping !== "function" || turnSignal.aborted) return false;
+  const signal = AbortSignal.any([turnSignal, AbortSignal.timeout(DISCORD_TYPING_REQUEST_TIMEOUT_MS)]);
+  // Discord's REST client can stay in a rate-limit wait after the request signal aborts.
+  const cancelled = Promise.withResolvers<false>();
+  const onAbort = () => cancelled.resolve(false);
+  signal.addEventListener("abort", onAbort, { once: true });
+  try {
+    const request = channel.client.rest.post(Routes.channelTyping(channel.id), { signal });
+    return await Promise.race([request.then(() => !signal.aborted), cancelled.promise]);
+  } catch (error) {
+    if (!signal.aborted) log.warn(`Discord typing refresh failed for channel ${channel.id} (${reason})`, error);
+    return false;
+  } finally {
+    signal.removeEventListener("abort", onAbort);
+  }
 }
 
 export function stopDiscordTypingKeepalive(channelId: string, lockEntry: ChannelLockEntry, reason: string): void {
@@ -795,21 +819,55 @@ export function stopDiscordTypingKeepalive(channelId: string, lockEntry: Channel
   log.info(`Discord typing keepalive stopped for channel ${channelId} (${reason}).`);
 }
 
+function resetChannelTyping(channelId: string, lockEntry: ChannelLockEntry, reason: string): void {
+  stopDiscordTypingKeepalive(channelId, lockEntry, reason);
+  lockEntry.typingRequested = false;
+  lockEntry.typingStart = undefined;
+  lockEntry.typingChannel = undefined;
+}
+
+export async function requestChannelTyping(
+  channelId: string,
+  reason: "eager" | "text" | "tool",
+  turnSignal: AbortSignal | undefined,
+): Promise<void> {
+  const entry = channelLocks.get(channelId);
+  if (
+    !entry?.isLocked ||
+    !entry.typingChannel ||
+    !entry.currentMessageId ||
+    !turnSignal ||
+    turnSignal.aborted ||
+    entry.activeTurnAbortController?.signal !== turnSignal ||
+    !hasShardLeaseOwnership()
+  ) {
+    return;
+  }
+  if (!entry.typingRequested) {
+    entry.typingRequested = true;
+    entry.typingStart = startDiscordTypingKeepalive(entry.typingChannel, entry, entry.currentMessageId, reason);
+  }
+  await entry.typingStart;
+}
+
 export async function startDiscordTypingKeepalive(
   channel: Message["channel"],
   lockEntry: ChannelLockEntry,
   messageId: string,
+  reason = "eager",
 ): Promise<void> {
-  stopDiscordTypingKeepalive(channel.id, lockEntry, "restart");
   const controller = lockEntry.activeTurnAbortController;
+  if (!controller) return;
   const ownsTurn = () =>
     lockEntry.isLocked &&
     lockEntry.currentMessageId === messageId &&
     lockEntry.activeTurnAbortController === controller &&
     hasShardLeaseOwnership() &&
-    !controller?.signal.aborted;
+    !controller.signal.aborted;
   if (!ownsTurn()) return;
-  await refreshDiscordTypingIndicator(channel, "lock_scope_start");
+  stopDiscordTypingKeepalive(channel.id, lockEntry, "restart");
+  if (!(await refreshDiscordTypingIndicator(channel, `lock_scope_${reason}`, controller.signal))) return;
+  recordChatDiagnostic({ kind: "typing_started" });
   if (!ownsTurn()) {
     return;
   }
@@ -821,7 +879,7 @@ export async function startDiscordTypingKeepalive(
       return;
     }
 
-    void refreshDiscordTypingIndicator(channel, "lock_scope_keepalive");
+    void refreshDiscordTypingIndicator(channel, "lock_scope_keepalive", controller.signal);
   }, DISCORD_TYPING_KEEPALIVE_INTERVAL_MS);
   lockEntry.typingKeepaliveTimer = timer;
 

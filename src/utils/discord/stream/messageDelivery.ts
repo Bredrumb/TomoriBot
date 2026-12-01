@@ -209,6 +209,7 @@ export class StreamMessageDelivery {
     if (!segment.trim()) return;
 
     if (textConfig.visibleDeliveryMode === VisibleDeliveryMode.AGGREGATED_PHASE && !options?.identityOverride) {
+      await context.onVisibleText?.();
       this.queueAggregatedSegment(segment, boundary, state);
       return;
     }
@@ -270,6 +271,7 @@ export class StreamMessageDelivery {
     context: StreamContext,
     state: StreamState,
   ): Promise<Message | null> {
+    await context.onVisibleText?.();
     return await this.deps.uiUpdater.sendSinglePayload(payload, textForState, context, state);
   }
 

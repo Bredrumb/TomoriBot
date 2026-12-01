@@ -29,6 +29,7 @@ import {
   deleteStopRequest,
   getAndClearStopContext,
   getStopReason,
+  hasExternalStopRequest,
   hasStopRequest,
   INTERNAL_STOP_REQUESTER_IDS,
   isFollowUpRequest,
@@ -206,6 +207,7 @@ export class StreamOrchestrator implements IStreamOrchestrator {
 
       return await this.completeStreamAfterProviderEnd(
         state,
+        config,
         textConfig,
         typingConfig,
         context,
@@ -474,13 +476,22 @@ export class StreamOrchestrator implements IStreamOrchestrator {
 
   private async completeStreamAfterProviderEnd(
     state: StreamState,
+    config: StreamConfig,
     textConfig: TextProcessingConfig,
     typingConfig: TypingSimulationConfig,
     context: StreamContext,
     metrics: StreamMetrics,
     terminalDoneMetadata: Record<string, unknown> | undefined,
   ): Promise<StreamResult & { messageSentCount?: number }> {
+    if (hasExternalStopRequest(context.channel.id)) {
+      const stopped = await this.tryResolveLoopStop(state, config, context, textConfig, metrics);
+      if (stopped) return stopped;
+    }
     await this.bufferFlusher.flushFinalBuffer(state, textConfig, typingConfig, context);
+    if (hasExternalStopRequest(context.channel.id)) {
+      const stopped = await this.tryResolveLoopStop(state, config, context, textConfig, metrics);
+      if (stopped) return stopped;
+    }
     // Clear internal stop IDs tripped by flushFinalBuffer so they cannot abort the next stream while preserving
     // user stops with stopContext.
     if (INTERNAL_STOP_REQUESTER_IDS.has(peekStopRequest(context.channel.id)?.requesterId ?? "")) {
