@@ -3,7 +3,6 @@ import { createLlmRow, createPersona } from "../../helpers/fixtures";
 import * as memberCredentials from "@/modules/supporter-billing/runtime/managedProvider";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, mock, spyOn } from "bun:test";
 import { stubGlobalFetch } from "../../helpers/fetchStub";
-import type { Client, Message } from "discord.js";
 import type { LlmRow, TomoriState } from "@/types/db/schema";
 import type { ProviderConfig, StreamResult } from "@/types/provider/interfaces";
 import type { ChatResponseSink, ChatTurnContext, GenerationTurnResult } from "@/utils/chat/types";
@@ -67,7 +66,7 @@ const cooldownAdmissions: Array<{ serverDiscId: string; cooldownUserDiscId: stri
   [];
 let cooldownAdmissionResult = true;
 const timeoutNotices: Array<{ providerName: string; sawStreamProgress: boolean }> = [];
-const testStopRequests = new Map<string, { type: "stop" | "follow_up"; stopContext?: TestStopContext }>();
+const testStopRequests = new Map<string, { type: "stop" | "follow_up" }>();
 const modelCatalog = new Map<string, LlmRow>();
 let channelModel: LlmRow | null = null;
 const fundingRequests: Array<Parameters<typeof realSupporterRuntime.resolveSupporterFunding>[0]> = [];
@@ -80,11 +79,6 @@ let rotationEnabled = false;
 const rotationSelections: string[] = [];
 const rotationChecks: string[] = [];
 let fetchStub: ReturnType<typeof stubGlobalFetch>;
-
-type TestStopContext = {
-  originalStopMessage: Message;
-  client: Client;
-};
 
 const scopedMock = createScopedModuleMocker(mock, {
   "@/utils/db/repositories/ApiKeyRetentionRepository": retention,
@@ -250,9 +244,9 @@ scopedMock.module("@/utils/chat/admissionGuards", () => ({
 scopedMock.module("@/utils/discord/streamOrchestrator", () => ({
   ...realStreamOrchestrator,
   StreamOrchestrator: overrideMembers(realStreamOrchestrator.StreamOrchestrator, {
-    requestStop(channelId: string, requesterId?: string, stopContext?: TestStopContext): boolean {
+    requestStop(channelId: string, requesterId?: string): boolean {
       void requesterId;
-      testStopRequests.set(channelId, { type: "stop", stopContext });
+      testStopRequests.set(channelId, { type: "stop" });
       return true;
     },
 
@@ -267,19 +261,7 @@ scopedMock.module("@/utils/discord/streamOrchestrator", () => ({
     },
 
     clearStopRequest(channelId: string): void {
-      const request = testStopRequests.get(channelId);
-      if (!request?.stopContext) {
-        testStopRequests.delete(channelId);
-      }
-    },
-
-    getAndClearStopContext(channelId: string): TestStopContext | null {
-      const request = testStopRequests.get(channelId);
-      if (!request?.stopContext) {
-        return null;
-      }
       testStopRequests.delete(channelId);
-      return request.stopContext;
     },
   }),
 }));
@@ -639,7 +621,6 @@ function makeContext(primaryModel: LlmRow, fallbackModel: LlmRow): ChatTurnConte
     isFromQueue: true,
     isPersonaJob: false,
     isSelfMessage: false,
-    isStopResponse: false,
     isUserImpersonation: false,
     loadedEmojis: null,
     loadedStickers: null,
@@ -880,7 +861,6 @@ describe("runGenerationTurn fallback behavior", () => {
 
     const { StreamOrchestrator } = await import("@/utils/discord/streamOrchestrator");
     StreamOrchestrator.clearStopRequest("channel_1");
-    StreamOrchestrator.getAndClearStopContext("channel_1");
   });
 
   it("reports an unavailable personal subscription once when the server route is withheld", async () => {
