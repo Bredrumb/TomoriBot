@@ -76,20 +76,35 @@ describe("buildQueuedReplyDirective", () => {
 
 describe("answersQueuedTriggerMessage", () => {
   test("a queued user message is answered", () => {
-    expect(answersQueuedTriggerMessage({ isFromQueue: true, textQuotaSource: "user" })).toBe(true);
+    expect(
+      answersQueuedTriggerMessage({ message: makeQueuedMessage("Hello"), isFromQueue: true, textQuotaSource: "user" }),
+    ).toBe(true);
   });
 
   test("a queued system trigger does not answer its anchor message", () => {
-    expect(answersQueuedTriggerMessage({ isFromQueue: true, textQuotaSource: "system" })).toBe(false);
+    expect(
+      answersQueuedTriggerMessage({
+        message: makeQueuedMessage("Hello"),
+        isFromQueue: true,
+        textQuotaSource: "system",
+      }),
+    ).toBe(false);
   });
 
   test("a queued stop response still answers the stop message", () => {
-    expect(answersQueuedTriggerMessage({ isFromQueue: true, isStopResponse: true, textQuotaSource: "system" })).toBe(
-      true,
-    );
+    expect(
+      answersQueuedTriggerMessage({
+        message: makeQueuedMessage("Stop"),
+        isFromQueue: true,
+        isStopResponse: true,
+        textQuotaSource: "system",
+      }),
+    ).toBe(true);
   });
 
   test("an unqueued turn is never a queued reply", () => {
-    expect(answersQueuedTriggerMessage({ isFromQueue: false, textQuotaSource: "user" })).toBe(false);
+    expect(
+      answersQueuedTriggerMessage({ message: makeQueuedMessage("Hello"), isFromQueue: false, textQuotaSource: "user" }),
+    ).toBe(false);
   });
 });

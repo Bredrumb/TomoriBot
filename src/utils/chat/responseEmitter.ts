@@ -1,6 +1,14 @@
 import type { SendableChannel } from "@/utils/discord/resolveSendableChannel";
+import { isIdentityImpersonation } from "@/utils/chat/impersonationIdentity";
 import type { PersonaPostContext } from "@/utils/discord/webhook/personaPost";
-import type { AnyThreadChannel, BaseGuildTextChannel, Client, Message, TextChannel } from "discord.js";
+import type {
+  AnyThreadChannel,
+  BaseGuildTextChannel,
+  Client,
+  Message,
+  TextChannel,
+  VoiceBasedChannel,
+} from "discord.js";
 import { ChannelType } from "discord.js";
 import type { WebhookCreateErrorReason } from "@/utils/discord/webhook/fallback";
 import { getOrCreateWebhook, resolvePersonaWebhookIdentity } from "@/utils/discord/webhookManager";
@@ -20,7 +28,7 @@ export function buildChatPersonaPostContext(context: ChatTurnContext): PersonaPo
     channel: context.channel as SendableChannel,
     persona: context.currentPersona,
     deliveryMode:
-      context.streamingContext.deliveryMode ?? (context.isUserImpersonation ? "user_impersonation" : "persona"),
+      context.streamingContext.deliveryMode ?? (isIdentityImpersonation(context) ? "user_impersonation" : "persona"),
     webhook: target?.webhook,
     impersonatedIdentity: target
       ? {
@@ -107,6 +115,7 @@ export function createChatResponseSink(context: ChatTurnContext): ChatResponseSi
           followUpEligible: context.currentPersona.persona_id !== undefined,
           isUserImpersonation: context.isUserImpersonation,
           impersonatedUserId: context.impersonatedUserId,
+          replyAsPersona: context.replyAsPersona,
         });
         setChannelToolCallChainActive(lockEntry, false);
       }
@@ -141,19 +150,21 @@ async function resolveResponseTarget(context: ChatTurnContext): Promise<ChatResp
   }
 
   const webhookTargetChannel = channel.isThread() && channel.parent ? channel.parent : channel;
-  if (!("fetchWebhooks" in webhookTargetChannel) || !("createWebhook" in webhookTargetChannel)) {
+  if (!webhookTargetChannel.isTextBased() && !webhookTargetChannel.isVoiceBased()) {
     return undefined;
   }
 
-  if (context.isUserImpersonation && context.impersonatedUserId) {
+  if (isIdentityImpersonation(context) && context.impersonatedUserId) {
     return await createUserImpersonationTarget(context, webhookTargetChannel as TextChannel);
   }
 
-  if (!currentPersona.is_alter) {
+  // A voice channel's text chat has no native message-authoring path, so even the main persona
+  // answers there through the shared webhook.
+  if (!currentPersona.is_alter && !channel.isVoiceBased()) {
     return undefined;
   }
 
-  const webhookResult = await getOrCreateWebhook(webhookTargetChannel as BaseGuildTextChannel);
+  const webhookResult = await getOrCreateWebhook(webhookTargetChannel as BaseGuildTextChannel | VoiceBasedChannel);
   if (!webhookResult.webhook) {
     if (webhookResult.errorReason && context.shouldSurfaceUserErrors) {
       await sendWebhookErrorEmbed(
@@ -171,7 +182,7 @@ async function resolveResponseTarget(context: ChatTurnContext): Promise<ChatResp
     deliveryMode: "persona",
     personaUsername: identity.username ?? currentPersona.persona_nickname,
     personaAvatarUrl: identity.avatarDataUri ?? identity.avatarUrl,
-    webhookTargetChannel: webhookTargetChannel as BaseGuildTextChannel,
+    webhookTargetChannel: webhookTargetChannel as BaseGuildTextChannel | VoiceBasedChannel,
   };
 }
 
@@ -199,6 +210,7 @@ async function createUserImpersonationTarget(
 }
 
 function supportsWebhookDelivery(channel: ChatTurnContext["channel"]): boolean {
+  if (channel.isVoiceBased()) return true;
   return (
     channel.type === ChannelType.GuildText ||
     channel.type === ChannelType.PublicThread ||

@@ -161,6 +161,9 @@ export interface StreamContext {
   pendingResponseLimit?: import("@/types/stream/pendingResponse").PendingResponseLimit;
   suppressTextOutput?: boolean;
 
+  // Fed each delivered text chunk as it arrives, so a spoken reply plays its first clause before the turn finishes.
+  spokenTextTap?: (chunk: string) => void;
+
   abortSignal?: AbortSignal;
 
   // Empty-response retry count for this turn so the opening-label leak guard retries until budget runs out.

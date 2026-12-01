@@ -16,6 +16,7 @@ import type {
 } from "discord.js";
 import type { FunctionResponseImageMetadata } from "../provider/interfaces";
 import type { MessageIdMap } from "@/utils/text/messageIdMap";
+import type { SimplifiedMessageForContext } from "@/utils/text/context/types";
 
 export type ToolParameterType = "string" | "number" | "boolean" | "array" | "object";
 
@@ -101,6 +102,11 @@ export interface StreamingContext {
   // The generation turn retries an interrupted stream on the same key when set, so its error stays unsurfaced.
   retryStreamInterruption?: boolean;
   disableAllTools?: boolean;
+  // The reply is played through a voice channel, so the turn drops media nobody can perceive and caps its output.
+  replyWillBeSpoken?: boolean;
+  replySpeakerTurns?: number;
+  spokenHistory?: readonly SimplifiedMessageForContext[];
+  spokenTextTap?: (chunk: string) => void;
   deliberateToolAllowedNames?: string[];
   disableReminderTool?: boolean;
   disableTaskCreation?: boolean;
@@ -180,6 +186,7 @@ export interface ToolContext {
   activePersonaId?: number;
   isUserImpersonation?: boolean;
   impersonatedUserId?: string;
+  replyAsPersona?: boolean;
   suppressProgressNotices?: boolean;
   mirrorSuppressedProgressNotices?: boolean;
   suppressFailureNotices?: boolean;

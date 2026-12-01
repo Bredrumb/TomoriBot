@@ -29,6 +29,7 @@ export interface PendingBoomerang {
   personaId?: number;
   isUserImpersonation?: boolean;
   impersonatedUserId?: string;
+  replyAsPersona?: boolean;
   manualTriggerInvoker?: ManualTriggerInvoker;
   borrowsTriggerMessage: boolean;
   // Ordered newest first, so callers formatting the boomerang prompt know the chronological direction.
@@ -548,6 +549,7 @@ export class CrossChannelMessageTool extends BaseTool {
     const sourcePersonaId = context.activePersonaId ?? context.tomoriState.persona_id ?? undefined;
     const isSourceUserImpersonation = context.isUserImpersonation === true;
     const sourceImpersonatedUserId = context.impersonatedUserId;
+    const sourceReplyAsPersona = context.replyAsPersona === true;
     const borrowsTriggerMessage = context.borrowsTriggerMessage === true;
     const manualTriggerInvoker =
       !borrowsTriggerMessage && context.userId
@@ -572,6 +574,7 @@ export class CrossChannelMessageTool extends BaseTool {
         isPersonaJob: false,
         isUserImpersonation: isSourceUserImpersonation,
         impersonatedUserId: sourceImpersonatedUserId,
+        replyAsPersona: sourceReplyAsPersona,
         textQuotaSource: "system",
         injectedContextItems: [taskInjection],
         manualTriggerInvoker,
@@ -613,6 +616,7 @@ export class CrossChannelMessageTool extends BaseTool {
           personaId: sourcePersonaId,
           isUserImpersonation: isSourceUserImpersonation,
           impersonatedUserId: sourceImpersonatedUserId,
+          replyAsPersona: sourceReplyAsPersona,
           manualTriggerInvoker,
           borrowsTriggerMessage,
           targetChannelMessages: targetMessages,
@@ -663,6 +667,7 @@ export class CrossChannelMessageTool extends BaseTool {
           personaId: sourcePersonaId,
           isUserImpersonation: isSourceUserImpersonation,
           impersonatedUserId: sourceImpersonatedUserId,
+          replyAsPersona: sourceReplyAsPersona,
           manualTriggerInvoker,
           borrowsTriggerMessage,
           targetChannelMessages: [],

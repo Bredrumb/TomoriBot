@@ -30,6 +30,7 @@ describe("config voices route catalog & codecs", () => {
   });
 
   const testRoutes: ConfigPanelRoute[] = [
+    { action: "voice-reply-speaker-turns-select", locale: "en-US" },
     { action: "tts-parameters-open", locale: "en-US" },
     { action: "tts-parameters-submit", locale: "en-US", nonce: "nonce-12345" },
     { action: "voice-sample-select", locale: "en-US", start: 0 },

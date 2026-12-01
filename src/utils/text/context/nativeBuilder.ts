@@ -70,6 +70,7 @@ export async function buildContextNative(params: BuildContextParams): Promise<Na
     preloadedStickers,
     preloadedCustomExpressions,
     isUserImpersonation = false,
+    replyWillBeSpoken = false,
     impersonatedUserId,
     shortTermMemoryUserId,
     impersonatedUserNickname,
@@ -139,7 +140,7 @@ export async function buildContextNative(params: BuildContextParams): Promise<Na
       demand: memoryDemand.promise,
     },
   );
-  const memoryRecall = createMemoryRecall(retrieval, memoryDemand.resolve);
+  const memoryRecall = createMemoryRecall(retrieval, memoryDemand.resolve, { disabled: replyWillBeSpoken });
   const documentItemPromise = buildServerDocumentContextItem({
     retrieval,
     tomoriState,
@@ -258,52 +259,58 @@ export async function buildContextNative(params: BuildContextParams): Promise<Na
     if (serverMemoryItem) contextItems.push(serverMemoryItem);
   }
 
-  await appendOptionalItem(
-    contextItems,
-    buildServerEmojiContextItem({
-      client,
-      guildId,
-      serverName,
-      botName,
-      isDMChannel,
-      isUserImpersonation,
-      tomoriConfig,
-      tomoriState,
-      preloadedEmojis,
-      snapshot,
-      convertMentions,
-    }),
-  );
-  await appendOptionalItem(
-    contextItems,
-    buildServerStickerContextItem({
-      client,
-      guildId,
-      serverName,
-      botName,
-      isDMChannel,
-      isUserImpersonation,
-      tomoriConfig,
-      tomoriState,
-      preloadedStickers,
-      preloadedCustomExpressions,
-      toolPromptMacroResolver,
-      convertMentions,
-    }),
-  );
-  await appendOptionalItem(
-    contextItems,
-    buildPersonaSpriteContextItem({
-      client,
-      guildId,
-      tomoriState,
-      tomoriConfig,
-      botName,
-      isUserImpersonation,
-      snapshot,
-      convertMentions,
-    }),
-  );
+  // A spoken reply cannot attach an emoji or a sticker, so neither roster is offered to the turn.
+  if (!replyWillBeSpoken) {
+    await appendOptionalItem(
+      contextItems,
+      buildServerEmojiContextItem({
+        client,
+        guildId,
+        serverName,
+        botName,
+        isDMChannel,
+        isUserImpersonation,
+        tomoriConfig,
+        tomoriState,
+        preloadedEmojis,
+        snapshot,
+        convertMentions,
+      }),
+    );
+    await appendOptionalItem(
+      contextItems,
+      buildServerStickerContextItem({
+        client,
+        guildId,
+        serverName,
+        botName,
+        isDMChannel,
+        isUserImpersonation,
+        tomoriConfig,
+        tomoriState,
+        preloadedStickers,
+        preloadedCustomExpressions,
+        toolPromptMacroResolver,
+        convertMentions,
+      }),
+    );
+  }
+  // A listener never sees the sprite roster, and offering it spends tokens on a choice that cannot be made.
+  if (!replyWillBeSpoken) {
+    await appendOptionalItem(
+      contextItems,
+      buildPersonaSpriteContextItem({
+        client,
+        guildId,
+        tomoriState,
+        tomoriConfig,
+        botName,
+        isUserImpersonation,
+        snapshot,
+        convertMentions,
+      }),
+    );
+  }
   contextItems.push(
     ...(await buildParticipantContextItems({
       memoryRecall,
@@ -405,19 +412,21 @@ export async function buildContextNative(params: BuildContextParams): Promise<Na
     isUserImpersonation,
     convertMentions,
   });
-  contextItems.push(
-    ...(await buildSampleDialogueContextItems({
-      client,
-      guildId,
-      triggererName,
-      botName,
-      tomoriState,
-      tomoriConfig,
-      isUserImpersonation,
-      uncensorInputOptions,
-      convertMentions,
-    })),
-  );
+  if (!replyWillBeSpoken) {
+    contextItems.push(
+      ...(await buildSampleDialogueContextItems({
+        client,
+        guildId,
+        triggererName,
+        botName,
+        tomoriState,
+        tomoriConfig,
+        isUserImpersonation,
+        uncensorInputOptions,
+        convertMentions,
+      })),
+    );
+  }
 
   await appendDialogueHistoryContext({
     contextItems,

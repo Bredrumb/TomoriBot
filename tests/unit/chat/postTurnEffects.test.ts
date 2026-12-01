@@ -314,6 +314,29 @@ describe("empty-response post-turn handling", () => {
     }
   });
 
+  it("keeps the persona reply identity when retrying a spoken turn", async () => {
+    const { context } = makeContext({ shouldSurfaceUserErrors: false, isUserImpersonation: true });
+    const incoming = context.turn.lockedTurn.admission.incoming;
+    incoming.retryCount = 0;
+    incoming.impersonatedUserId = "voice-speaker";
+    incoming.replyAsPersona = true;
+    context.impersonatedUserId = "voice-speaker";
+    context.replyAsPersona = true;
+    const retries: Array<{ isUserImpersonation?: boolean; impersonatedUserId?: string; replyAsPersona?: boolean }> = [];
+    const dispatch = spyOn(chat, "tomoriChat").mockImplementation(async (input) => {
+      retries.push(input);
+      return "run";
+    });
+    try {
+      await runPostTurnEffects(context, emptyResponseResult);
+      expect(retries).toMatchObject([
+        { isUserImpersonation: true, impersonatedUserId: "voice-speaker", replyAsPersona: true },
+      ]);
+    } finally {
+      dispatch.mockRestore();
+    }
+  });
+
   it("surfaces the localized terminal warning with recovery tips for a deliberate turn", async () => {
     const { context, send } = makeContext({ shouldSurfaceUserErrors: true });
 

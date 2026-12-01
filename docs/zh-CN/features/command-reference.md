@@ -11,7 +11,7 @@ sidebar:
 
 TomoriBot 当前注册的全部斜杠指令，由与 Discord 注册所用的同一批指令构建器和简体中文描述生成（尚未翻译的描述以英文显示）。
 
-顶层指令组：**44**。可执行的斜杠指令：**91**。
+顶层指令组：**45**。可执行的斜杠指令：**94**。
 
 ## `/booru`
 
@@ -411,3 +411,13 @@ TomoriBot 当前注册的全部斜杠指令，由与 Discord 注册所用的同�
 | 指令 | 摘要 |
 |---|---|
 | `/update` | 查看 TomoriBot 最新的版本更新说明 |
+
+## `/voice`
+
+Join a voice channel and talk with me by voice (experimental).
+
+| 指令 | 摘要 |
+|---|---|
+| `/voice join` | Join your voice channel and start listening for speech |
+| `/voice leave` | Leave this server's voice channel |
+| `/voice say` | Type a voice chat turn without using your microphone |

@@ -368,7 +368,9 @@ const CUSTOM_ENDPOINT_CAPABILITIES_BY_API_STYLE = {
   "ollama-native": ["text", "embedding"],
   comfyui: ["image", "video"],
   "tts-clone": ["speech"],
+  "openai-compatible-tts": ["speech"],
   "openai-compatible-transcription": ["transcription"],
+  "parakeet-transcription": ["transcription"],
   "system-one": ["decision"],
   "openai-decisions": ["decision"],
 } as const satisfies Partial<Record<CustomEndpointApiStyle, readonly CustomEndpointCapability[]>>;

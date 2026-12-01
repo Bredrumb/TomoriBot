@@ -15,6 +15,7 @@ import {
   computeVoiceSampleFingerprint,
   decodeVoiceSampleOptionValue,
   CONFIG_VOICE_SAMPLE_PAGE_SIZE,
+  CONFIG_VOICE_REPLY_SPEAKER_TURNS,
   voiceSampleAttachmentName,
   type ConfigVoiceSamplePreview,
   type ConfigVoicesView,
@@ -56,6 +57,7 @@ const SPEECH_PARAMETER_LABEL_KEYS: Record<SpeechParameterField, string> = {
 
 const CONFIG_VOICES_ROUTE_ACTIONS = new Set<ConfigPanelRoute["action"]>([
   ...CONFIG_VOICES_MODAL_SUBMIT_ACTIONS,
+  "voice-reply-speaker-turns-select",
   "voice-sample-select",
   "voice-sample-page",
   "voice-sample-remove-view",
@@ -528,6 +530,42 @@ export async function handleConfigVoicesRoutes(context: ConfigVoicesRouteContext
   const { interaction, route, scope, dependencies, preflight } = context;
   if (!CONFIG_VOICES_ROUTE_ACTIONS.has(route.action)) return false;
   if (CONFIG_VOICES_MODAL_SUBMIT_ACTIONS.has(route.action) && !interaction.isModalSubmit()) return true;
+
+  if (route.action === "voice-reply-speaker-turns-select") {
+    if (!interaction.isStringSelectMenu()) throw new Error("Expected speaker turns select");
+    const selected = interaction.values;
+    const turns = CONFIG_VOICE_REPLY_SPEAKER_TURNS.find((value) => String(value) === selected[0]);
+    let receipt = genericUpdateFailedReceipt(route.locale);
+    if (selected.length === 1 && turns !== undefined) {
+      try {
+        const updated = await dependencies.updateSpeechConfig(scopeServerId(scope), {
+          voice_reply_speaker_turns: turns,
+        });
+        if (updated) {
+          dependencies.invalidateSpeechConfigCache(scope.serverDiscId);
+          receipt = {
+            tone: "success",
+            heading: localizer(route.locale, "commands.config.panel.voices.page.reply_speaker_turns_saved"),
+            detail: localizer(route.locale, "commands.config.panel.voices.page.reply_speaker_turns_option", { turns }),
+          };
+        }
+      } catch (error) {
+        await log.error("Config voice reply speaker turns update failed", error, {
+          metadata: { serverId: scopeServerId(scope) },
+        });
+      }
+    }
+    await repaint(interaction, {
+      locale: route.locale,
+      scope,
+      category: "models",
+      page: "voices",
+      selectedPersonaId: null,
+      dependencies,
+      receipt,
+    });
+    return true;
+  }
 
   if (route.action === "voice-sample-add-submit" && (!preflight || preflight.status !== "valid")) {
     await repaint(interaction, {

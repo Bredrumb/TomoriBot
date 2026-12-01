@@ -11,7 +11,7 @@ sidebar:
 
 TomoriBot 目前註冊的每一個斜線指令，都是從 Discord 註冊時使用的同一批指令建構器與繁體中文說明產生的（尚未翻譯的說明會以英文顯示）。
 
-頂層指令群組：**44**。可執行的斜線指令：**91**。
+頂層指令群組：**45**。可執行的斜線指令：**94**。
 
 ## `/booru`
 
@@ -411,3 +411,13 @@ TomoriBot 目前註冊的每一個斜線指令，都是從 Discord 註冊時使�
 | 指令 | 摘要 |
 |---|---|
 | `/update` | 查看最新的 TomoriBot 版本資訊 |
+
+## `/voice`
+
+Join a voice channel and talk with me by voice (experimental).
+
+| 指令 | 摘要 |
+|---|---|
+| `/voice join` | Join your voice channel and start listening for speech |
+| `/voice leave` | Leave this server's voice channel |
+| `/voice say` | Type a voice chat turn without using your microphone |

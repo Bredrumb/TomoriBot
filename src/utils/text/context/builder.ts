@@ -75,8 +75,8 @@ export async function buildContext(params: BuildContextParams): Promise<BuildCon
             tomoriNickname: params.tomoriNickname,
             tomoriAttributes: params.tomoriAttributes,
             personaPrompt: params.personaPrompt,
-            sampleDialoguesIn: tomoriStateForPreset?.sample_dialogues_in ?? [],
-            sampleDialoguesOut: tomoriStateForPreset?.sample_dialogues_out ?? [],
+            sampleDialoguesIn: params.replyWillBeSpoken ? [] : (tomoriStateForPreset?.sample_dialogues_in ?? []),
+            sampleDialoguesOut: params.replyWillBeSpoken ? [] : (tomoriStateForPreset?.sample_dialogues_out ?? []),
             lastUserMessage,
             // Effective randomizer and fallback models require the resolved request model in BuildContextParams.
             model: tomoriStateForPreset?.llm?.llm_codename ?? "",

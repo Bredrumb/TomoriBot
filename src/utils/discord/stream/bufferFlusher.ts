@@ -56,6 +56,8 @@ export class StreamBufferFlusher {
       return;
     }
 
+    // The speech filter needs every boundary, including hidden-block closers and their visible suffixes.
+    context.spokenTextTap?.(normalizedTextContent);
     if (state.isInsideThinkBlock) {
       state.thinkBlockBuffer += normalizedTextContent;
     } else if (state.isInsideDetailsBlock) {

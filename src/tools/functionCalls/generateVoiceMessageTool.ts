@@ -241,9 +241,11 @@ export class GenerateVoiceMessageTool extends BaseTool {
     const source: ResolvedVoiceSource =
       candidate.shape === "design"
         ? { kind: "design", designPrompt: candidate.designPrompt ?? "", personaId: persona.persona_id }
-        : candidate.id === "persona-sample"
-          ? { kind: "clone", voiceSampleId: candidate.sampleId ?? 0 }
-          : { kind: "elevenlabs", voiceId: candidate.voiceId ?? "" };
+        : candidate.shape === "server-voice"
+          ? { kind: "server-voice", voiceName: candidate.voiceId ?? "" }
+          : candidate.id === "persona-sample"
+            ? { kind: "clone", voiceSampleId: candidate.sampleId ?? 0 }
+            : { kind: "elevenlabs", voiceId: candidate.voiceId ?? "" };
     const elevenLabsApiKey = source.kind === "elevenlabs" ? speechEndpoint?.apiKey || legacyKey : "";
     const endpointApiKey = speechEndpoint?.apiKey ?? "";
     if ((context.streamContext?.voiceMessagesSynthesized ?? 0) >= MAX_VOICE_MESSAGES_PER_TURN) {

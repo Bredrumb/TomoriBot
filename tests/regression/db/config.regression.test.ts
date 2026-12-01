@@ -174,6 +174,69 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Config — regression", () => {
     expect(row.crosschannel_blocklist_ids).toEqual(["_rt_blocked_1"]);
   });
 
+  it("round-trips voice stage selections and speaker windows through backups and both public exports", async () => {
+    const [llm] = await testSql`SELECT llm_id FROM llms WHERE NOT is_deprecated ORDER BY llm_id LIMIT 1`;
+    const [stt] = await testSql`
+      INSERT INTO custom_endpoint_connections (server_id, label, capability, api_style, endpoint_url)
+      VALUES (${refs.serverId}, '_rt_voice_stt', 'transcription', 'openai-compatible-transcription', 'http://127.0.0.1:9')
+      RETURNING connection_id
+    `;
+    const [tts] = await testSql`
+      INSERT INTO custom_endpoint_connections (server_id, label, capability, api_style, endpoint_url)
+      VALUES (${refs.serverId}, '_rt_voice_tts', 'speech', 'openai-compatible-tts', 'http://127.0.0.1:9')
+      RETURNING connection_id
+    `;
+    const selection = {
+      voice_llm_id: llm.llm_id as number,
+      voice_stt_connection_id: stt.connection_id as number,
+      voice_tts_connection_id: tts.connection_id as number,
+      voice_reply_speaker_turns: 12,
+    };
+    const cleared = {
+      voice_llm_id: null,
+      voice_stt_connection_id: null,
+      voice_tts_connection_id: null,
+      voice_reply_speaker_turns: 6,
+    };
+    try {
+      expect(await configRepository.updateSpeechConfig(refs.serverId, selection)).toBe(true);
+      const backup = await configRepository.toExportShape(refs.serverId);
+      expect(backup?.speech).toMatchObject(selection);
+      if (!backup?.speech) throw new Error("Expected configuration backup");
+      expect(await configRepository.updateSpeechConfig(refs.serverId, cleared)).toBe(true);
+      expect(await configRepository.fromExportShape(refs.serverId, backup)).toBe(true);
+      expect(await configRepository.getSpeechConfig(refs.serverId)).toMatchObject(selection);
+
+      const portable = await exportRepository.exportWorkspaceConfig(FIXTURE_IDS.serverDiscId);
+      if (!portable.success || portable.data?.type !== "workspace_config")
+        throw new Error("Expected configuration export");
+      expect(portable.data.data.speech).toMatchObject(selection);
+      expect(await configRepository.updateSpeechConfig(refs.serverId, cleared)).toBe(true);
+      expect(
+        (await importRepository.importWorkspaceConfig(FIXTURE_IDS.serverDiscId, portable.data, ["speech"])).success,
+      ).toBe(true);
+      expect(await configRepository.getSpeechConfig(refs.serverId)).toMatchObject(selection);
+
+      const full = await exportRepository.exportServerData(FIXTURE_IDS.serverDiscId, refs.personaId);
+      if (!full.success || full.data?.type !== "server") throw new Error("Expected full server export");
+      expect(full.data.data.config).toMatchObject(selection);
+      expect(await configRepository.updateSpeechConfig(refs.serverId, cleared)).toBe(true);
+      expect((await importRepository.importServerData(FIXTURE_IDS.serverDiscId, full.data.data)).success).toBe(true);
+      expect(await configRepository.getSpeechConfig(refs.serverId)).toMatchObject(selection);
+
+      const olderSpeech = { ...backup.speech };
+      delete olderSpeech.voice_llm_id;
+      delete olderSpeech.voice_stt_connection_id;
+      delete olderSpeech.voice_tts_connection_id;
+      delete olderSpeech.voice_reply_speaker_turns;
+      expect(await configRepository.fromExportShape(refs.serverId, { ...backup, speech: olderSpeech })).toBe(true);
+      expect(await configRepository.getSpeechConfig(refs.serverId)).toMatchObject(cleared);
+    } finally {
+      await configRepository.updateSpeechConfig(refs.serverId, cleared);
+      await testSql`DELETE FROM custom_endpoint_connections WHERE connection_id IN (${stt.connection_id}, ${tts.connection_id})`;
+    }
+  });
+
   it("split config updates persist TEXT[] and JSONB array fields with explicit casts", async () => {
     const [chatUpdated, modelUpdated, naiUpdated] = await Promise.all([
       configRepository.updateChatConfig(refs.serverId, {

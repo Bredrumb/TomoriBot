@@ -3,6 +3,7 @@ import type { CustomEndpointRow } from "@/types/db/schema";
 import type { TtsCloneResult } from "@/providers/custom/styles/ttsCloningAdapter";
 import * as realElevenLabsAdapter from "@/providers/custom/styles/elevenLabsAdapter";
 import * as realTtsCloningAdapter from "@/providers/custom/styles/ttsCloningAdapter";
+import * as realTtsOpenAIAdapter from "@/providers/custom/styles/ttsOpenAICompatibleAdapter";
 import * as realTtsVoiceDesignAdapter from "@/providers/custom/styles/ttsVoiceDesignAdapter";
 import { createScopedModuleMocker } from "../../helpers/mockSurface";
 import { resolveVoiceSourceCapabilities } from "@/utils/speech/voiceSourceCapabilities";
@@ -43,9 +44,15 @@ const elevenLabsMock = mock(async (request: { voiceSettings?: Record<string, unk
   elevenLabsSettings.push(request.voiceSettings);
   return { success: true, audioBuffer: Buffer.from("audio"), contentType: "audio/mpeg", extension: "mp3" };
 });
+const openAiTtsMock = mock(async (request: Record<string, unknown>) => {
+  backendCalls.push("openai-compatible-tts");
+  cloneRequests.push(request);
+  return OK_RESULT;
+});
 
 const scopedMock = createScopedModuleMocker(mock, {
   "@/providers/custom/styles/ttsCloningAdapter": realTtsCloningAdapter,
+  "@/providers/custom/styles/ttsOpenAICompatibleAdapter": realTtsOpenAIAdapter,
   "@/providers/custom/styles/ttsVoiceDesignAdapter": realTtsVoiceDesignAdapter,
   "@/providers/custom/styles/elevenLabsAdapter": realElevenLabsAdapter,
 });
@@ -66,6 +73,11 @@ scopedMock.module("@/providers/custom/styles/ttsVoiceDesignAdapter", () => ({
 scopedMock.module("@/providers/custom/styles/elevenLabsAdapter", () => ({
   ...realElevenLabsAdapter,
   synthesizeSpeechViaElevenLabsAdapter: elevenLabsMock,
+}));
+
+scopedMock.module("@/providers/custom/styles/ttsOpenAICompatibleAdapter", () => ({
+  ...realTtsOpenAIAdapter,
+  synthesizeSpeechViaOpenAICompatibleTts: openAiTtsMock,
 }));
 
 function makeEndpoint(options: {
@@ -312,5 +324,27 @@ describe("design-shape capability", () => {
         cloneInstructionsAvailable: false,
       });
     }
+  });
+});
+
+describe("server-voice dispatch", () => {
+  const SERVER_VOICE_SOURCE: ResolvedVoiceSource = { kind: "server-voice", voiceName: "tomori" };
+
+  it("routes a server voice name to the OpenAI-compatible adapter", async () => {
+    const { calls, result } = await dispatch(makeEndpoint({ apiStyle: "openai-compatible-tts" }), SERVER_VOICE_SOURCE);
+
+    expect(calls).toEqual(["openai-compatible-tts"]);
+    expect(result.success).toBe(true);
+    expect(result.backendKey).toBe("openai-compatible-tts");
+    expect(cloneRequests[0]).toMatchObject({ voiceName: "tomori" });
+  });
+
+  it("refuses without an endpoint, without reaching a backend", async () => {
+    const { calls, result } = await dispatch(null, SERVER_VOICE_SOURCE);
+
+    expect(calls).toEqual([]);
+    expect(result.success).toBe(false);
+    expect(result.backendKey).toBe("openai-compatible-tts");
+    expect(result.details).toContain("No OpenAI-compatible speech endpoint");
   });
 });

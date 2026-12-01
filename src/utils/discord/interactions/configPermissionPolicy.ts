@@ -690,6 +690,7 @@ export const MODELS_PAGE_BY_ROUTE: Partial<Record<ConfigPanelRoute["action"], Co
   "image-tags-default-submit": "image",
   "nai-parameters-open": "image",
   "nai-parameters-submit": "image",
+  "voice-reply-speaker-turns-select": "voices",
   "tts-parameters-open": "voices",
   "tts-parameters-submit": "voices",
   "voice-sample-select": "voices",

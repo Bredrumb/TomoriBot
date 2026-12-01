@@ -108,6 +108,51 @@ const chatConfig = workspaceConfigExportDataSchema.shape.chat.parse({
 const capabilitiesConfig = workspaceConfigExportDataSchema.shape.capabilities.parse({});
 
 describe("section config imports", () => {
+  it("writes parsed voice stage selections and speaker turns in the speech section", async () => {
+    const speech = workspaceConfigExportDataSchema.shape.speech.parse({
+      voice_llm_id: 12,
+      voice_stt_connection_id: 34,
+      voice_tts_connection_id: null,
+      voice_reply_speaker_turns: 24,
+    });
+    const result = await importRepository.importWorkspaceConfig("guild-7", { speech }, ["speech"]);
+    expect(result.success).toBe(true);
+    const write = writeLog.find((entry) => entry.query.includes("UPDATE server_speech_configs"));
+    expect(write).toBeDefined();
+    if (!speech) throw new Error("Expected parsed speech section");
+    for (const [key, value] of Object.entries(speech)) {
+      expect(write?.query).toContain(`${key} =`);
+      expect(write?.values).toContain(value);
+    }
+    expect(workspaceInvalidations).toEqual(["guild-7"]);
+  });
+
+  it("keeps voice defaults untouched when an older speech section omits them", async () => {
+    const speech = workspaceConfigExportDataSchema.shape.speech.parse({ chatterbox_cfg_weight: 0.7 });
+    expect((await importRepository.importWorkspaceConfig("guild-7", { speech }, ["speech"])).success).toBe(true);
+    const write = writeLog.find((entry) => entry.query.includes("UPDATE server_speech_configs"));
+    expect(write).toBeDefined();
+    for (const key of [
+      "voice_llm_id",
+      "voice_stt_connection_id",
+      "voice_tts_connection_id",
+      "voice_reply_speaker_turns",
+    ]) {
+      expect(write?.query).not.toContain(key);
+    }
+  });
+
+  it("rejects invalid voice stage identifiers and speaker windows during parsing", () => {
+    for (const speech of [
+      { voice_llm_id: -1 },
+      { voice_stt_connection_id: "3" },
+      { voice_tts_connection_id: 1.5 },
+      { voice_reply_speaker_turns: 0 },
+    ]) {
+      expect(workspaceConfigExportDataSchema.safeParse({ speech }).success).toBe(false);
+    }
+  });
+
   it("does not open a write transaction for an absent section", async () => {
     const result = await importRepository.importWorkspaceConfig("guild-7", { capabilities: capabilitiesConfig }, [
       "chat",

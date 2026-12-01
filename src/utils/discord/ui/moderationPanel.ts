@@ -1062,7 +1062,7 @@ export function buildWhitelistChannelAddModal(
         component: {
           type: 8,
           custom_id: buildWhitelistChannelAddModalFieldId(nonce, "channel"),
-          channel_types: [ChannelType.GuildText],
+          channel_types: [ChannelType.GuildText, ChannelType.GuildVoice, ChannelType.GuildStageVoice],
           min_values: 1,
           max_values: DISCORD_SELECT_VALUES_MAX,
           required: true,

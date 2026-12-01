@@ -107,6 +107,9 @@ export interface BuildContextParams {
   preloadedStickers?: ServerStickerRow[] | null;
   preloadedCustomExpressions?: CustomExpressionRow[] | null;
   isUserImpersonation?: boolean;
+  // The reply is going to be heard, not read: only the turn being answered is rendered, and the
+  // reference blocks a listener cannot perceive are left out.
+  replyWillBeSpoken?: boolean;
   impersonatedUserId?: string;
   shortTermMemoryUserId?: string;
   impersonatedUserNickname?: string;

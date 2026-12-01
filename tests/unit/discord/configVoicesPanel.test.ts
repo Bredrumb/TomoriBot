@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "bun:test";
-import { initializeLocalizer } from "@/utils/text/localizer";
+import { hasLocaleKey, initializeLocalizer } from "@/utils/text/localizer";
 import {
   ButtonStyle,
   ComponentType,
@@ -26,7 +26,7 @@ import {
 import { buildPanelContainer } from "@/utils/discord/ui/panel";
 import { validateComponentsV2MessageLimits } from "@/utils/discord/ui/componentsV2Limits";
 import { getDiscordTextLength } from "@/utils/text/discordTextLimits";
-import { localizedCopy } from "../../helpers/localeCases";
+import { expectForEveryLocale, localizedCopy } from "../../helpers/localeCases";
 
 function makeSample(index: number, overrides: Partial<VoiceSampleRow> = {}): VoiceSampleRow {
   return {
@@ -52,6 +52,50 @@ function buttonCustomId(button: ButtonComponentData): string {
 
 describe("configVoicesPanel", () => {
   beforeAll(async () => initializeLocalizer());
+  it("renders localized voice reply choices with the effective window selected and disables stale writes", () => {
+    expectForEveryLocale((locale) => {
+      for (const turns of [undefined, 3, 6, 12, 24]) {
+        for (const readStatus of ["fresh", "stale"] as const) {
+          const components = buildConfigVoicesBody({
+            locale,
+            readStatus,
+            view: {
+              turboEnabled: true,
+              cfgWeight: 0.5,
+              exaggeration: 0.5,
+              replySpeakerTurns: turns,
+              samples: [],
+              totalSampleCount: 0,
+              start: 0,
+              selectedIndex: null,
+            },
+          });
+          const row = components.at(-1) as ActionRowData<StringSelectMenuComponentData>;
+          const select = row.components[0];
+          expect(parseConfigPanelRoute(requireRoute(select.customId ?? ""))?.action).toBe(
+            "voice-reply-speaker-turns-select",
+          );
+          expect(select.options.map((option) => option.value)).toEqual(["3", "6", "12", "24"]);
+          expect(select.options.filter((option) => option.default).map((option) => option.value)).toEqual([
+            String(turns ?? 6),
+          ]);
+          for (const option of select.options) {
+            expect(option.label).toBe(
+              localizedCopy(
+                hasLocaleKey(locale, "commands.config.panel.voices.page.reply_speaker_turns_option") ? locale : "en-US",
+                "commands.config.panel.voices.page.reply_speaker_turns_option",
+                { turns: option.value },
+              ),
+            );
+          }
+          expect(select.disabled).toBe(readStatus !== "fresh");
+          const payload = { components: [buildPanelContainer(components)], flags: MessageFlags.IsComponentsV2 };
+          expect(validateComponentsV2MessageLimits(payload).valid).toBe(true);
+        }
+      }
+    });
+  });
+
   it("renders non-empty body with all components in exact order through buildConfigModelsBody", () => {
     const samples = Array.from({ length: CONFIG_VOICE_SAMPLE_PAGE_SIZE }, (_, i) => makeSample(i));
     const view: ConfigVoicesView = {
@@ -71,7 +115,7 @@ describe("configVoicesPanel", () => {
       voicesView: view,
     });
 
-    expect(components.length).toBe(8);
+    expect(components.length).toBe(10);
 
     expect(components[0].type).toBe(ComponentType.TextDisplay);
     const headingText = (components[0] as TextDisplayComponentData).content;

@@ -143,6 +143,13 @@ const ELEVENLABS_ENDPOINT = {
   extra_config: {},
 } as unknown as CustomEndpointRow;
 
+const OPENAI_TTS_ENDPOINT = {
+  label: "VoxCPM",
+  api_style: "openai-compatible-tts",
+  endpoint_url: "https://tts.example.test",
+  extra_config: {},
+} as unknown as CustomEndpointRow;
+
 interface PersonaVoiceFields {
   speech_voice_sample_id?: number | null;
   speech_voice_design_prompt?: string | null;
@@ -372,6 +379,14 @@ describe("GenerateVoiceMessageTool source ladder", () => {
 
     expect(error).toBeNull();
     expect(source).toEqual({ kind: "elevenlabs", voiceId: "voice-abc" });
+  });
+
+  it("routes the persona voice name to the server-voice shape on an OpenAI-compatible TTS endpoint", async () => {
+    // Dispatching a server-registered voice name to ElevenLabs would use the wrong provider and credential.
+    const { source, error } = await runTool({ ...SAMPLE, ...ELEVENLABS_VOICE }, OPENAI_TTS_ENDPOINT);
+
+    expect(error).toBeNull();
+    expect(source).toEqual({ kind: "server-voice", voiceName: "voice-abc" });
   });
 
   it("prefers the sample over the ElevenLabs voice on a clone endpoint", async () => {

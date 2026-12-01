@@ -117,16 +117,18 @@ const SOURCE_LABEL_KEYS: Record<VoiceSourceId, string> = {
   "typed-design": "commands.generate.voice-message.modal.source_typed_design_label",
   "persona-sample": "commands.generate.voice-message.modal.source_persona_sample_label",
   "persona-design": "commands.generate.voice-message.modal.source_persona_design_label",
+  "server-voice": "commands.generate.voice-message.modal.source_server_voice_label",
   elevenlabs: "commands.generate.voice-message.modal.source_elevenlabs_label",
 };
 
 function formatSourceDescription(locale: string, candidate: VoiceSourceCandidate): string {
-  const modePrefix = localizer(
-    locale,
+  const modeKey =
     candidate.shape === "design"
       ? "commands.generate.voice-message.modal.mode_design"
-      : "commands.generate.voice-message.modal.mode_clone",
-  );
+      : candidate.shape === "server-voice"
+        ? "commands.generate.voice-message.modal.mode_server_voice"
+        : "commands.generate.voice-message.modal.mode_clone";
+  const modePrefix = localizer(locale, modeKey);
   const body =
     candidate.shape === "design"
       ? (candidate.designPrompt ?? "")
@@ -135,7 +137,9 @@ function formatSourceDescription(locale: string, candidate: VoiceSourceCandidate
           locale,
           candidate.shape === "elevenlabs"
             ? "commands.generate.voice-message.source_elevenlabs"
-            : "commands.generate.voice-message.modal.source_sample_fallback",
+            : candidate.shape === "server-voice"
+              ? "commands.generate.voice-message.source_server_voice"
+              : "commands.generate.voice-message.modal.source_sample_fallback",
         ));
   return formatVoiceSourceOptionDescription(modePrefix, body);
 }

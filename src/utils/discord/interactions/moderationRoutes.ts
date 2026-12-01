@@ -12,6 +12,12 @@ import type { CooldownType } from "@/types/db/schema";
 import type { PanelReceipt } from "@/types/discord/panel";
 import type { GlobalInteractionRoute, GlobalRoutableInteraction } from "@/utils/discord/interactions/routeRegistry";
 import { storeChecklistSnapshot, takeChecklistSnapshot } from "@/utils/discord/interactions/checklistSnapshotStore";
+
+const WHITELISTABLE_CHANNEL_TYPES: readonly ChannelType[] = [
+  ChannelType.GuildText,
+  ChannelType.GuildVoice,
+  ChannelType.GuildStageVoice,
+];
 import {
   beginPanelInteraction,
   deliverGuardedPanel,
@@ -1212,7 +1218,7 @@ export function createModerationInteractionRoute(
         const targetChannels = await Promise.all(
           rawChannelIds.map((channelId) => dependencies.resolveChannel(modal, channelId)),
         );
-        if (targetChannels.some((channel) => !channel || channel.type !== ChannelType.GuildText)) {
+        if (targetChannels.some((channel) => !channel || !WHITELISTABLE_CHANNEL_TYPES.includes(channel.type))) {
           await repaint(interaction, route.locale, "whitelist", "channels", 0, scope, {
             tone: "error",
             heading: localizer(route.locale, "commands.moderation.whitelist_channel_add_failed"),
@@ -1358,7 +1364,7 @@ export function createModerationInteractionRoute(
         const ids: string[] = [];
         for (const channelId of candidateIds) {
           const channel = await dependencies.resolveChannel(interaction, channelId);
-          if (channel?.type === ChannelType.GuildText) ids.push(channelId);
+          if (channel && WHITELISTABLE_CHANNEL_TYPES.includes(channel.type)) ids.push(channelId);
         }
         let failed = false;
         let successCount = 0;
@@ -1449,7 +1455,7 @@ export function createModerationInteractionRoute(
         }
 
         const resolvedChannel = await dependencies.resolveChannel(interaction, route.channelId);
-        if (!resolvedChannel || resolvedChannel.type !== ChannelType.GuildText) {
+        if (!resolvedChannel || !WHITELISTABLE_CHANNEL_TYPES.includes(resolvedChannel.type)) {
           await repaint(
             interaction,
             route.locale,
@@ -1532,7 +1538,7 @@ export function createModerationInteractionRoute(
         }
 
         const resolvedChannel = await dependencies.resolveChannel(interaction, route.channelId);
-        if (!resolvedChannel || resolvedChannel.type !== ChannelType.GuildText) {
+        if (!resolvedChannel || !WHITELISTABLE_CHANNEL_TYPES.includes(resolvedChannel.type)) {
           await repaint(
             interaction,
             route.locale,

@@ -509,7 +509,8 @@ export async function deleteSpeechVoiceBinding(bindingId: number): Promise<void>
 
 export async function loadActiveEndpoint(
   serverId: number,
-  capability: "transcription" | VoiceSourceMode,
+  capability: "speech" | "transcription" | VoiceSourceMode,
+  connectionId?: number,
 ): Promise<CustomEndpointRow | null> {
   try {
     const rows = await sql`
@@ -544,9 +545,15 @@ export async function loadActiveEndpoint(
         AND cec.capability = ${capability === "transcription" ? "transcription" : "speech"}
         AND cec.user_id IS NULL
         AND (
-          (${capability} = 'transcription' AND ce.is_default = true)
-          OR (${capability} = 'design' AND ce.custom_endpoint_id = ssc.speech_design_endpoint_id)
-          OR (${capability} = 'clone' AND ce.custom_endpoint_id = ssc.speech_clone_endpoint_id)
+          (${connectionId ?? null}::int IS NOT NULL AND ce.connection_id = ${connectionId ?? null}::int)
+          OR (
+            ${connectionId ?? null}::int IS NULL
+            AND (
+              (${capability} IN ('transcription', 'speech') AND ce.is_default = true)
+              OR (${capability} = 'design' AND ce.custom_endpoint_id = ssc.speech_design_endpoint_id)
+              OR (${capability} = 'clone' AND ce.custom_endpoint_id = ssc.speech_clone_endpoint_id)
+            )
+          )
         )
       ORDER BY ce.updated_at DESC, ce.custom_endpoint_id DESC
       LIMIT 1

@@ -2,6 +2,7 @@ import type { Message } from "discord.js";
 import type { MessageIdMap } from "@/utils/text/messageIdMap";
 import type { ChatIncoming } from "@/utils/chat/types";
 import { stripBridgePrefix } from "@/utils/bridges";
+import { isLocalTurnAnchor } from "@/utils/discord/turnAnchor";
 
 const QUEUED_REPLY_DIRECTIVE_MAX_CONTENT_LENGTH = 280;
 const SUPPORTED_VIDEO_MIME_TYPES = [
@@ -83,8 +84,9 @@ function buildQueuedReplyAttachmentSummary(message: Message): string | null {
 // Scene and non-stop system turns stay excluded because they anchor on shared or arbitrary latest messages, which
 // would reply to the wrong author.
 export function answersQueuedTriggerMessage(
-  incoming: Pick<ChatIncoming, "isFromQueue" | "isStopResponse" | "sceneTurn" | "textQuotaSource">,
+  incoming: Pick<ChatIncoming, "isFromQueue" | "isStopResponse" | "sceneTurn" | "textQuotaSource" | "message">,
 ): boolean {
+  if (isLocalTurnAnchor(incoming.message)) return false;
   if (!incoming.isFromQueue || incoming.sceneTurn) return false;
   return incoming.isStopResponse === true || incoming.textQuotaSource !== "system";
 }
