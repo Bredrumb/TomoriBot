@@ -166,6 +166,7 @@ export interface StreamContext {
   emptyResponseRetryCount?: number;
 
   onStreamProgress?: () => void;
+  onVisibleText?: () => Promise<void>;
 
   messageIdMap?: MessageIdMap;
 

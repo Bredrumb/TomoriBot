@@ -49,7 +49,7 @@ export function openWelcomeHandoff(
 // Must run only once the turn is certain to execute or queue because taking the greeting cancels the standalone
 // welcome; false means abort this turn.
 export function applyWelcomeHandoff(incoming: ChatIncoming, userDiscId: string): boolean {
-  if (incoming.isManuallyTriggered || incoming.isPersonaJob || incoming.isStopResponse) return true;
+  if (incoming.isManuallyTriggered || incoming.isPersonaJob) return true;
 
   const { message } = incoming;
   const pending = pendingWelcomes.get(handoffKey(message.channelId, userDiscId));

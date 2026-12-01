@@ -101,7 +101,6 @@ function makeContext(options: {
       textCredentialSource: options.textCredentialSource ?? "server",
       shouldApplyTextQuota: false,
       simplifiedMessages: [],
-      isStopResponse: false,
       isDMChannel: false,
       reunionPresence: null,
       streamingContext: {},

@@ -31,7 +31,8 @@ cancellation:
    budget allows hosted provider queues to hold requests during high load before emitting initial tokens.
    The provider adapter invokes `streamingContext.onStreamProgress` on each chunk delivery. This callback
    re-arms the timeout using the idle budget (`STREAM_SDK_CALL_TIMEOUT_MS`, default 120 s) and touches
-   the channel lock via `touchChannelLock`.
+   the channel lock via `touchChannelLock`. The first visible text also re-arms the watchdog before
+   and after the bounded wait for deferred Discord typing.
 
 3. **Watchdog and kill integration:**
    The stream runs under `runUnderWatchdog`, exempting the channel lock from stale expiration while

@@ -175,6 +175,7 @@ export class ManageMessageTool extends BaseTool {
   category = "discord" as const;
   description = fullDefinition.description;
   parameters = fullDefinition.parameters;
+  readonly suppressTyping = [...MESSAGE_MANAGEMENT_ACTIONS, "react"] as const;
   private interaction = new RecentMessageInteraction();
 
   withActions(actions: string[]): this {

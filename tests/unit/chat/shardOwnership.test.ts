@@ -125,7 +125,7 @@ async function fixture(ids = "0") {
   return { client, guild, channel, foreignChannel, dm, admission, advance, coordinator, loss };
 }
 
-const options = { handleStopResponse: async () => {}, processQueuedMessage: async () => {} };
+const options = { processQueuedMessage: async () => {} };
 
 describe("live shard ownership", () => {
   it("rejects foreign guilds and admits DMs only on shard zero", async () => {

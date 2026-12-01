@@ -91,6 +91,25 @@ describe("manage_message reply delivery identity", () => {
     expect(result.data).toMatchObject({ status: "tool_action_unavailable", action: "react" });
   });
 
+  it("counts a successful reaction as delivered output so a reaction-only turn is not retried as empty", async () => {
+    const react = mock(async () => undefined);
+    const target = { ...mainBotMessage, react } as unknown as Message;
+    const context = makeContext(MAIN.persona_id);
+    (context.channel as unknown as { messages: unknown }).messages = {
+      fetch: async () => new Collection<string, Message>([[target.id, target]]),
+    };
+
+    const result = await new ManageMessageTool().execute(
+      { action: "react", message_id: target.id, content: "👍" },
+      context,
+    );
+
+    expect(result.success).toBe(true);
+    expect(result.responseDelivered).toBe(true);
+    expect(result.endTurn).toBeUndefined();
+    expect(react).toHaveBeenCalledTimes(1);
+  });
+
   let personas: ReturnType<typeof spyOn<typeof tomoriStateCache, "getCachedAllPersonas">>;
   let managed: ReturnType<typeof spyOn<typeof serverRepository, "loadManagedWebhookByChannelAndWebhookId">>;
   const tracked: Array<{ mockRestore(): void }> = [];

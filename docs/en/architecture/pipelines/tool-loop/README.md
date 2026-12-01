@@ -78,9 +78,9 @@ The loop terminates through one of four pathways:
    details are packaged into the final result.
 
 2. **Cancellation or interruption:**
-   A `/kill` command yields `stopped_by_user`. If a stop response was requested, the stop message is
-   queued at the front of the channel queue. If a new user message arrives while streaming, the stream
-   yields `follow_up_interrupt` so the turn can yield to the incoming message.
+   A `/kill` command or a stop phrase from the turn's speaker yields `stopped_by_user`. If a new user
+   message arrives while streaming, the stream yields `follow_up_interrupt` so the turn can yield to the
+   incoming message.
 
 3. **Tool-driven completion:**
    - **Explicit end turn:** If a tool result sets `endTurn: true`, the turn finishes immediately with
@@ -90,10 +90,9 @@ The loop terminates through one of four pathways:
      - Tools in `TOOLS_SUPPRESS_FOLLOWUP_AFTER_PRETOOL_TEXT` end the turn if no follow-up is required.
      - Other tools and providers continue normally.
    - **Empty response resolution (`isSettledAfterTool`):**
-     When the provider returns an empty response after visible text or an expression was delivered,
-     `isSettledAfterTool` checks whether the preceding tool required follow-up. If the tool completed
-     its task and required no follow-up, the turn settles cleanly as `completed` rather than failing
-     with `empty_response`.
+     After visible text or direct tool output, an empty response can complete the turn if the
+     preceding tool requires no follow-up. If an earlier provider attempt still owes a tool
+     answer, a reaction or sticker alone leaves the turn eligible for an empty-response retry.
 
 4. **Guard ceilings:**
    Reaching `MAX_FUNCTION_CALL_ITERATIONS` terminates the turn with `timeout`. Reaching

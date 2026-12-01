@@ -360,6 +360,7 @@ interface HydratedDiscordUserBase {
   profile: Omit<HydratedParticipantProfile, "fields">;
   userRow: UserRow;
   member: GuildMember | null;
+  liveDisplayName: string;
   policy: ParticipantExposurePolicy;
   blacklisted: boolean;
   personalizationEnabled: boolean;
@@ -534,6 +535,7 @@ async function hydrateDiscordUserBase(
     },
     userRow,
     member,
+    liveDisplayName: member?.displayName ?? globalName ?? username ?? discordId,
     policy,
     blacklisted,
     personalizationEnabled,
@@ -550,8 +552,6 @@ function applyPersonaRelativeNaming(
   if (base.messageProxy) return base;
   if (params.activePersonaScope.isUserImpersonation && base.profile.key.kind === "discord_user") return base;
   const canUsePersonalizedNaming = base.personalizationEnabled && !base.blacklisted;
-  const liveDisplayName =
-    base.member?.displayName ?? base.member?.user.globalName ?? base.member?.user.username ?? base.userRow.user_disc_id;
   const naming = resolveEffectiveUserNaming({
     global: {
       userNickname: canUsePersonalizedNaming ? base.userRow.user_nickname : null,
@@ -559,7 +559,7 @@ function applyPersonaRelativeNaming(
       suffixOverride: canUsePersonalizedNaming ? (base.userRow.suffix_override ?? null) : null,
       addressingStyle: canUsePersonalizedNaming ? (base.userRow.addressing_style ?? null) : null,
     },
-    liveDisplayName,
+    liveDisplayName: base.liveDisplayName,
     persona: canUsePersonalizedNaming ? params.tomoriState?.naming_config : undefined,
     preference: canUsePersonalizedNaming ? preference : null,
   });

@@ -238,12 +238,6 @@ async function buildHistoryNamingProjection(params: {
   return { userLabels, personaMentionLabels };
 }
 
-// Stop responses answer their trigger natively but carry a dedicated stop tail directive, so the generic reply
-// directive must be suppressed here.
-function isQueuedReplyTurn(incoming: LockedChatTurn["admission"]["incoming"]): boolean {
-  return answersQueuedTriggerMessage(incoming) && !incoming.isStopResponse;
-}
-
 // Speaker-facing context uses the synthetic proxy identity instead of the host account, because resolveReunionNote
 // clocks each member's timeline on it.
 function resolveProxiedIdentity(message: Message): { name: string | null; userDiscId: string | null } {
@@ -334,7 +328,7 @@ export async function buildChatTurnContext(turn: ChatTurn): Promise<ChatTurnCont
 
   // Disable recent-message reply tool on queued replies so a second delivery route cannot overwrite the active
   // persona's streamed text or mix persona identities.
-  if (isQueuedReplyTurn(incoming)) {
+  if (answersQueuedTriggerMessage(incoming)) {
     streamingContext.disableRecentMessageReplyTool = true;
   }
 
@@ -716,7 +710,6 @@ export async function buildChatTurnContext(turn: ChatTurn): Promise<ChatTurnCont
     triggererUserId: turn.userRow.user_id,
     isDMChannel: turn.isDMChannel,
     isFromQueue: incoming.isFromQueue,
-    isStopResponse: !!incoming.isStopResponse,
     isPersonaJob: incoming.isPersonaJob,
     isSelfMessage: turn.isSelfMessage,
     isUserImpersonation: incoming.isUserImpersonation,
@@ -1683,7 +1676,6 @@ function appendTailDirectives(args: {
     incoming.isUserImpersonation ? null : args.turn.persona.persona_nickname,
   );
   if (emojiPenalty) lowerPriority.push(emojiPenalty);
-  if (incoming.isStopResponse) tail.push("The user has requested you to stop your current generation.");
   if (incoming.reasoningQuery)
     tail.push(`The user has activated reasoning mode with the following query: "${incoming.reasoningQuery}".`);
   if (incoming.manualSystemPrompt?.trim()) tail.push(normalizeTailDirective(incoming.manualSystemPrompt));
@@ -1738,7 +1730,7 @@ function appendTailDirectives(args: {
     }
   }
 
-  const queuedDirective = isQueuedReplyTurn(incoming)
+  const queuedDirective = answersQueuedTriggerMessage(incoming)
     ? buildQueuedReplyDirective(
         args.turn.lockedTurn.admission.message,
         queuedReplyTargetName,

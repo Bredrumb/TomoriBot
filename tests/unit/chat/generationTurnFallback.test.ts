@@ -7,7 +7,7 @@ import { buildPersonaSpriteContextItem } from "@/utils/text/context/personaSprit
 import { clearPersonaSpriteCache, setPersonaSpriteCache } from "@/utils/cache/personaSpriteCacheStore";
 import type { ToolParameterSchema } from "@/types/tool/interfaces";
 import { stubGlobalFetch } from "../../helpers/fetchStub";
-import type { Client, Message } from "discord.js";
+import { REST } from "discord.js";
 import type { LlmRow, TomoriState } from "@/types/db/schema";
 import { ContextItemTag } from "@/types/misc/context";
 import type { ProviderConfig, StreamResult } from "@/types/provider/interfaces";
@@ -36,13 +36,18 @@ import { VERBATIM_TOOL_CALLING_NUDGE } from "@/utils/tools/verbatimToolCalling";
 import { computeSafeInputBudget } from "@/utils/text/contextTruncator";
 import { sumTurnUsage } from "@/utils/text/tokenEstimate";
 import { STREAM_INTERRUPTED_CODE } from "@/utils/provider/providerErrorClassification";
+import { runChatStream } from "../../helpers/chatStream";
+import { stubAllShardOwnership } from "../../helpers/shardOwnership";
 
-const queuedResults: GenerationTurnResult[] = [];
+stubAllShardOwnership();
+
+const queuedResults: Array<GenerationTurnResult | ((params: ToolLoopParams) => Promise<GenerationTurnResult>)> = [];
 // Parallel to queuedResults: delivered-message refs each attempt pushes into the sink before returning.
 const queuedDeliveries: Array<Array<{ messageId: string; channelId: string; webhookId: string | null }> | undefined> =
   [];
 const toolLoopCalls: Array<{
   model: string;
+  previousAttemptNeedsToolFollowUp: boolean | undefined;
   outputPrefill: string | undefined;
   suppressUserErrors: boolean | undefined;
   retryStreamInterruption: boolean | undefined;
@@ -73,17 +78,12 @@ const cooldownAdmissions: Array<{ serverDiscId: string; cooldownUserDiscId: stri
   [];
 let cooldownAdmissionResult = true;
 const timeoutNotices: Array<{ providerName: string; sawStreamProgress: boolean }> = [];
-const testStopRequests = new Map<string, { type: "stop" | "follow_up"; stopContext?: TestStopContext }>();
+const testStopRequests = new Map<string, { type: "stop" | "follow_up" }>();
 let personalOverlayState: TomoriState | null = null;
 let rotationEnabled = false;
 const rotationSelections: string[] = [];
 const rotationChecks: string[] = [];
 let fetchStub: ReturnType<typeof stubGlobalFetch>;
-
-type TestStopContext = {
-  originalStopMessage: Message;
-  client: Client;
-};
 
 const scopedMock = createScopedModuleMocker(mock, {
   "@/utils/db/repositories/ApiKeyRetentionRepository": retention,
@@ -206,9 +206,9 @@ scopedMock.module("@/utils/chat/admissionGuards", () => ({
 scopedMock.module("@/utils/discord/streamOrchestrator", () => ({
   ...realStreamOrchestrator,
   StreamOrchestrator: overrideMembers(realStreamOrchestrator.StreamOrchestrator, {
-    requestStop(channelId: string, requesterId?: string, stopContext?: TestStopContext): boolean {
+    requestStop(channelId: string, requesterId?: string): boolean {
       void requesterId;
-      testStopRequests.set(channelId, { type: "stop", stopContext });
+      testStopRequests.set(channelId, { type: "stop" });
       return true;
     },
 
@@ -223,19 +223,7 @@ scopedMock.module("@/utils/discord/streamOrchestrator", () => ({
     },
 
     clearStopRequest(channelId: string): void {
-      const request = testStopRequests.get(channelId);
-      if (!request?.stopContext) {
-        testStopRequests.delete(channelId);
-      }
-    },
-
-    getAndClearStopContext(channelId: string): TestStopContext | null {
-      const request = testStopRequests.get(channelId);
-      if (!request?.stopContext) {
-        return null;
-      }
       testStopRequests.delete(channelId);
-      return request.stopContext;
     },
   }),
 }));
@@ -338,6 +326,7 @@ async function runToolLoopMock(params: ToolLoopParams): Promise<GenerationTurnRe
     params.context.streamingContext.deferredTimeoutNotice = undefined;
     toolLoopCalls.push({
       model: params.tomoriState.llm.llm_codename,
+      previousAttemptNeedsToolFollowUp: params.previousAttemptNeedsToolFollowUp,
       outputPrefill: params.context.streamingContext.outputPrefill,
       suppressUserErrors: params.context.streamingContext.suppressUserErrors,
       retryStreamInterruption: params.context.streamingContext.retryStreamInterruption,
@@ -353,7 +342,8 @@ async function runToolLoopMock(params: ToolLoopParams): Promise<GenerationTurnRe
       }
       params.context.streamingContext.deliveredMessageRefs.push(...deliveries);
     }
-    const next = queuedResults.shift();
+    const queued = queuedResults.shift();
+    const next = typeof queued === "function" ? await queued(params) : queued;
     if ((next?.streamResults[0]?.data as { deliveryStatus?: string } | undefined)?.deliveryStatus === "unconfirmed") {
       params.context.streamingContext.deliveryState ??= { unconfirmed: false };
       params.context.streamingContext.deliveryState.unconfirmed = true;
@@ -589,7 +579,6 @@ function makeContext(primaryModel: LlmRow, fallbackModel: LlmRow): ChatTurnConte
     isFromQueue: true,
     isPersonaJob: false,
     isSelfMessage: false,
-    isStopResponse: false,
     isUserImpersonation: false,
     loadedEmojis: null,
     loadedStickers: null,
@@ -803,7 +792,6 @@ describe("runGenerationTurn fallback behavior", () => {
 
     const { StreamOrchestrator } = await import("@/utils/discord/streamOrchestrator");
     StreamOrchestrator.clearStopRequest("channel_1");
-    StreamOrchestrator.getAndClearStopContext("channel_1");
   });
 
   it.each([
@@ -1887,6 +1875,39 @@ describe("runGenerationTurn fallback behavior", () => {
     expect(result.personaResponses[0]?.text).toBe("First half.\nsecond half.");
   });
 
+  it.each(["model fallback", "key rotation"] as const)("can start deferred typing after %s", async (retry) => {
+    rotationEnabled = retry === "key rotation";
+    const context = makeContext(makeLlm(1, "primary-model"), makeLlm(2, "fallback-model"));
+    context.shouldSurfaceUserErrors = false;
+    const events: string[] = [];
+    Object.assign(context.channel, {
+      client: { rest: new REST() },
+      send: async () => {
+        events.push("post");
+        return { id: "sent_1", channelId: context.channel.id, webhookId: null, author: { id: "bot_1" } };
+      },
+    });
+    context.streamingContext.requestTyping = async (reason) => {
+      if (!events.includes("typing")) events.push(reason === "text" ? "typing" : reason);
+    };
+    queuedResults.push(personalRouteFailure(), async (params) => {
+      expect(events).toEqual([]);
+      const text = "I have an answer.";
+      const stream = await runChatStream(params.context, [{ type: "text", content: text }]);
+      expect(stream).toMatchObject({ status: "completed" });
+      return { ...successfulReply(text), streamResults: [stream] };
+    });
+
+    const { runGenerationTurn } = await import("@/utils/chat/generationTurn");
+    const result = await runGenerationTurn(context, collectingSink());
+
+    expect(result).toMatchObject({ status: "completed" });
+    expect(events).toEqual(["typing", "post"]);
+    expect(toolLoopCalls.map(({ model, apiKey }) => (rotationEnabled ? apiKey : model))).toEqual(
+      rotationEnabled ? ["server-pool-41", "server-pool-42"] : ["primary-model", "fallback-model"],
+    );
+  });
+
   it("completes with the posted text when the continuation has nothing to add", async () => {
     for (const [data, status] of [
       [undefined, "completed"],
@@ -1910,6 +1931,63 @@ describe("runGenerationTurn fallback behavior", () => {
         modelCodename: "primary-model",
         providerConfig: { model: "primary-model" },
       });
+    }
+  });
+
+  it("settles a fallback after a failed attempt's visible tool output only when no follow-up is owed", async () => {
+    const { ToolRegistry } = await import("@/tools/toolRegistry");
+    const followUp = spyOn(ToolRegistry, "requiresFollowUp").mockImplementation(async (name) => name === "web_search");
+    try {
+      for (const [primary, fallbackTool, status] of [
+        ["reaction", undefined, "completed"],
+        ["reaction", "reaction", "completed"],
+        ["reaction", "search", "empty_response"],
+        ["search", undefined, "empty_response"],
+        ["search", "reaction", "empty_response"],
+        ["answered_search", undefined, "completed"],
+      ] as const) {
+        toolLoopCalls.length = 0;
+        const context = makeContext(makeLlm(1, "primary-model"), makeLlm(2, "fallback-model"));
+        const answer = primary === "answered_search" ? "Rain is forecast this afternoon." : "";
+        const timeout = partialFailure("timeout", answer);
+        const reaction = {
+          name: "manage_message",
+          args: { action: "react", message_id: context.message.id, content: "👍" },
+        };
+        const search = { name: "web_search", args: { query: "weather" } };
+        const primaryStreams: StreamResult[] = [{ status: "function_call", data: reaction }];
+        if (primary !== "reaction") {
+          primaryStreams.push({ status: "function_call", data: search });
+        }
+        const fallbackCall = fallbackTool ? { reaction, search }[fallbackTool] : undefined;
+        queuedResults.push(
+          {
+            ...timeout,
+            streamResults: [...primaryStreams, ...timeout.streamResults],
+            personaResponses: answer ? timeout.personaResponses : [],
+            toolResponseDelivered: true,
+          },
+          {
+            status: "empty_response",
+            streamResults: [
+              ...(fallbackCall ? [{ status: "function_call" as const, data: fallbackCall }] : []),
+              { status: "empty_response" },
+            ],
+            personaResponses: [],
+          },
+        );
+
+        const { runGenerationTurn } = await import("@/utils/chat/generationTurn");
+        const result = await runGenerationTurn(context, collectingSink());
+
+        expect(toolLoopCalls).toHaveLength(2);
+        expect(toolLoopCalls[1]?.previousAttemptNeedsToolFollowUp).toBe(primary === "search");
+        expect(result.status).toBe(status);
+        expect(result.toolResponseDelivered).toBe(true);
+        expect(result.personaResponses.map((response) => response.text)).toEqual(answer ? [answer] : []);
+      }
+    } finally {
+      followUp.mockRestore();
     }
   });
 
@@ -1948,7 +2026,7 @@ describe("runGenerationTurn fallback behavior", () => {
     expect(result.fallbackNotice).toBeUndefined();
   });
 
-  it("does not post fallback notice when fallback is stopped by a natural stop", async () => {
+  it("does not post fallback notice when the user stops the fallback", async () => {
     const primaryModel = makeLlm(1, "primary-model");
     const fallbackModel = makeLlm(2, "fallback-model");
     const context = makeContext(primaryModel, fallbackModel);
@@ -2086,55 +2164,6 @@ describe("runGenerationTurn fallback behavior", () => {
     expect(finalizedResults).toEqual([fallbackSuccess]);
     expect(result.fallbackNotice).toBeUndefined();
     expect(StreamOrchestrator.hasStopRequest(context.channel.id)).toBe(false);
-  });
-
-  it("suppresses completed fallback notice while preserving a pending stop response context", async () => {
-    const primaryModel = makeLlm(1, "primary-model");
-    const fallbackModel = makeLlm(2, "fallback-model");
-    const context = makeContext(primaryModel, fallbackModel);
-    const finalizedResults: GenerationTurnResult[] = [];
-    const sink: ChatResponseSink = {
-      emitStreamResult: async () => undefined,
-      emitError: async () => undefined,
-      finalize: async (result) => {
-        finalizedResults.push(result);
-      },
-    };
-
-    const fallbackSuccess: GenerationTurnResult = {
-      status: "completed",
-      streamResults: [{ status: "completed", accumulatedText: "ok" }],
-      personaResponses: [
-        {
-          personaName: "Tomori",
-          text: "ok",
-          personaId: 10,
-          personaLineageId: 100,
-        },
-      ],
-    };
-    queuedResults.push(
-      {
-        status: "error",
-        streamResults: [{ status: "error", data: { type: "rate_limit", code: "429", message: "rate limited" } }],
-        personaResponses: [],
-      },
-      fallbackSuccess,
-    );
-
-    const { StreamOrchestrator } = await import("@/utils/discord/streamOrchestrator");
-    StreamOrchestrator.requestStop(context.channel.id, context.userDiscId, {
-      originalStopMessage: context.message as unknown as Message,
-      client: context.client as unknown as Client,
-    });
-
-    const { runGenerationTurn } = await import("@/utils/chat/generationTurn");
-    const result = await runGenerationTurn(context, sink);
-
-    expect(result).toBe(fallbackSuccess);
-    expect(finalizedResults).toEqual([fallbackSuccess]);
-    expect(result.fallbackNotice).toBeUndefined();
-    expect(StreamOrchestrator.getAndClearStopContext(context.channel.id)).not.toBeNull();
   });
 
   // Prompt scaffolding targets the primary model, so each fallback attempt must adapt verbatim schemas and nudges

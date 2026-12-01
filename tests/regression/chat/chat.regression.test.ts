@@ -603,7 +603,6 @@ describe("chat regression harness", () => {
       channelId,
       lockEntry,
       completedMessageId: "lock_lifecycle_msg",
-      handleStopResponse: async () => {},
       processQueuedMessage: async () => {},
     });
 
@@ -648,7 +647,6 @@ describe("chat regression harness", () => {
       channelId,
       lockEntry,
       completedMessageId: activeMessage.id,
-      handleStopResponse: async () => {},
       processQueuedMessage: async (queued) => {
         processedMessageIds.push(queued.message.id);
       },
@@ -725,8 +723,6 @@ describe("chat regression harness", () => {
       earlyAllPersonas: [tomoriState],
       userDiscId: activeMessage.author.id,
       cooldownUserDiscId: activeMessage.author.id,
-      isActiveNaturalStopMessage: false,
-      isNaturalStopMessage: false,
       referencedMessage: null,
     });
 
@@ -744,7 +740,6 @@ describe("chat regression harness", () => {
       channelId,
       lockEntry,
       completedMessageId: activeMessage.id,
-      handleStopResponse: async () => {},
       processQueuedMessage: async (queued) => {
         if (queued.isUserImpersonation && queued.impersonatedUserId) {
           replayedTargets.push(queued.impersonatedUserId);
@@ -817,8 +812,6 @@ describe("chat regression harness", () => {
       earlyAllPersonas: [tomoriState],
       userDiscId: activeMessage.author.id,
       cooldownUserDiscId: activeMessage.author.id,
-      isActiveNaturalStopMessage: false,
-      isNaturalStopMessage: false,
       referencedMessage: null,
     });
 
@@ -915,8 +908,6 @@ describe("chat regression harness", () => {
       earlyAllPersonas: [tomoriState],
       userDiscId: message.author.id,
       cooldownUserDiscId: message.author.id,
-      isActiveNaturalStopMessage: false,
-      isNaturalStopMessage: false,
       referencedMessage: null,
     });
 
@@ -1117,7 +1108,6 @@ describe("chat regression harness", () => {
       channelId,
       lockEntry,
       completedMessageId: "stale_stop_msg",
-      handleStopResponse: async () => {},
       processQueuedMessage: async () => {},
     });
 
@@ -1187,8 +1177,6 @@ describe("chat regression harness", () => {
       earlyAllPersonas: [earlyTomoriState],
       userDiscId: message.author.id,
       cooldownUserDiscId: message.author.id,
-      isActiveNaturalStopMessage: false,
-      isNaturalStopMessage: false,
       referencedMessage: null,
     });
 
@@ -1292,8 +1280,6 @@ describe("chat regression harness", () => {
         earlyAllPersonas: [earlyTomoriState],
         userDiscId: prefixCommand.author.id,
         cooldownUserDiscId: prefixCommand.author.id,
-        isActiveNaturalStopMessage: false,
-        isNaturalStopMessage: false,
         referencedMessage: null,
       });
 
@@ -1316,8 +1302,6 @@ describe("chat regression harness", () => {
         earlyAllPersonas: [earlyTomoriState],
         userDiscId: firstMessage.author.id,
         cooldownUserDiscId: firstMessage.author.id,
-        isActiveNaturalStopMessage: false,
-        isNaturalStopMessage: false,
         referencedMessage: null,
       });
 
@@ -1341,8 +1325,6 @@ describe("chat regression harness", () => {
         earlyAllPersonas: [earlyTomoriState],
         userDiscId: secondMessage.author.id,
         cooldownUserDiscId: secondMessage.author.id,
-        isActiveNaturalStopMessage: false,
-        isNaturalStopMessage: false,
         referencedMessage: null,
       });
 
@@ -1457,8 +1439,6 @@ describe("chat regression harness", () => {
       earlyAllPersonas: personas,
       userDiscId: original.author.id,
       cooldownUserDiscId: original.author.id,
-      isActiveNaturalStopMessage: false,
-      isNaturalStopMessage: false,
       referencedMessage: tomoriReply,
       messageProxyRecord,
     });
@@ -1566,8 +1546,6 @@ describe("chat regression harness", () => {
       earlyAllPersonas: [earlyTomoriState],
       userDiscId: original.author.id,
       cooldownUserDiscId: original.author.id,
-      isActiveNaturalStopMessage: false,
-      isNaturalStopMessage: false,
       referencedMessage: null,
       messageProxyRecord: await confirmProxyRepost({ original, repost, hostDiscId: original.author.id }),
     });
@@ -1638,8 +1616,6 @@ describe("chat regression harness", () => {
       earlyAllPersonas: [earlyTomoriState],
       userDiscId: original.author.id,
       cooldownUserDiscId: original.author.id,
-      isActiveNaturalStopMessage: false,
-      isNaturalStopMessage: false,
       referencedMessage: null,
       messageProxyRecord: await confirmProxyRepost({ original, repost, hostDiscId: original.author.id }),
     });
@@ -1735,8 +1711,6 @@ describe("chat regression harness", () => {
         earlyAllPersonas: [tomoriState],
         userDiscId: args.userDiscId,
         cooldownUserDiscId: args.userDiscId,
-        isActiveNaturalStopMessage: false,
-        isNaturalStopMessage: false,
         referencedMessage: null,
         messageProxyRecord: args.messageProxyRecord,
       });
@@ -1769,7 +1743,6 @@ describe("chat regression harness", () => {
         channelId,
         lockEntry,
         completedMessageId: "active_host_turn",
-        handleStopResponse: async () => {},
         processQueuedMessage: async (queued) => {
           replayed.push(queued.message);
         },

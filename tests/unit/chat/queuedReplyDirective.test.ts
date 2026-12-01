@@ -83,12 +83,6 @@ describe("answersQueuedTriggerMessage", () => {
     expect(answersQueuedTriggerMessage({ isFromQueue: true, textQuotaSource: "system" })).toBe(false);
   });
 
-  test("a queued stop response still answers the stop message", () => {
-    expect(answersQueuedTriggerMessage({ isFromQueue: true, isStopResponse: true, textQuotaSource: "system" })).toBe(
-      true,
-    );
-  });
-
   test("an unqueued turn is never a queued reply", () => {
     expect(answersQueuedTriggerMessage({ isFromQueue: false, textQuotaSource: "user" })).toBe(false);
   });

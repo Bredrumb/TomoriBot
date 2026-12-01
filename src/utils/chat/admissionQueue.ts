@@ -10,12 +10,12 @@ import {
   isSelfTriggerMessage,
 } from "@/utils/chat/triggerProcessor";
 import {
+  cancelNaturalStopTurn,
   enqueueBusyChannelMessage,
   getOrCreateChannelLockEntry,
   hasPendingChannelWork,
   queueFollowUpForLockedTurn,
   releaseStaleChannelLockIfExpired,
-  requestNaturalStopForLockedTurn,
 } from "@/utils/chat/channelQueue";
 import {
   canAdvanceAutochatCounter,
@@ -31,6 +31,8 @@ import { shouldSurfaceChatUserErrors } from "@/utils/chat/errorVisibility";
 import { StreamOrchestrator } from "@/utils/discord/streamOrchestrator";
 import type { ChatIncoming, NonRunnableChatAdmission } from "@/utils/chat/types";
 import type { MessageProxyMessageRecord } from "@/utils/messageProxy/proxyExpectation";
+import { normalizeTriggerWord } from "@/utils/text/triggerWords";
+import { MEDIA_GENERATION_TOOL_NAMES } from "@/utils/tools/deliberateToolMode";
 
 type RateLimitedChannel = Parameters<typeof enforceGlobalRateLimit>[0]["channel"];
 type SendableChannel = Parameters<typeof sendStandardEmbed>[0];
@@ -50,8 +52,7 @@ type AdmissionQueueAndTriggerArgs = {
   earlyAllPersonas: TomoriState[];
   userDiscId: string;
   cooldownUserDiscId: string;
-  isActiveNaturalStopMessage: boolean;
-  isNaturalStopMessage: boolean;
+  speakerTurnSignal?: AbortSignal;
   messageProxyRecord?: MessageProxyMessageRecord | null;
   referencedMessage: Message | null;
 };
@@ -66,7 +67,6 @@ export async function evaluateAdmissionQueueAndTriggerGate(
     messageProxyRecord &&
     !messageProxyRecord.originalSuppressed &&
     !incoming.isManuallyTriggered &&
-    !incoming.isStopResponse &&
     !incoming.isPersonaJob &&
     !incoming.reminderRecipientID &&
     !incoming.reminderData?.self_reminder
@@ -79,7 +79,18 @@ export async function evaluateAdmissionQueueAndTriggerGate(
     };
   }
 
-  const lockDisposition = await evaluateLockedChannelAdmission(args);
+  const isStopPhrase = isNaturalStopMessage(
+    incoming.message.content,
+    collectStopAddressTerms(args.earlyAllPersonas, incoming.client.user?.id),
+  );
+  if (isStopPhrase && args.speakerTurnSignal) {
+    const activeToolName = cancelNaturalStopTurn(incoming.message, args.speakerTurnSignal)?.activeToolName;
+    // A stop phrase is otherwise silent, but a killed media generation can still be billed by its provider.
+    if (activeToolName && MEDIA_GENERATION_TOOL_NAMES.has(activeToolName)) await sendMediaKillNotice(args);
+    return { incoming, disposition: "ignore", locale: "en-US", reason: "locked_natural_stop_requested" };
+  }
+
+  const lockDisposition = await evaluateLockedChannelAdmission(args, isStopPhrase);
   if (lockDisposition) {
     return lockDisposition;
   }
@@ -87,8 +98,79 @@ export async function evaluateAdmissionQueueAndTriggerGate(
   return await evaluatePreLockReplyGate(args);
 }
 
+const NATURAL_STOP_PHRASES = new Set([
+  "wait",
+  "stop",
+  "enough",
+  "chill",
+  "halt",
+  "pause",
+  "quit",
+  "okay stop",
+  "okay enough",
+  "that's enough",
+  "alright stop",
+  "please stop",
+  "nevermind",
+  "never mind",
+  "cut it out",
+  "tone it down",
+  "knock it off",
+  "やめて",
+  "ストップ",
+  "もういい",
+  "もういいよ",
+  "もう十分",
+  "もうやめて",
+  "待って",
+  "ちょっと待って",
+]);
+
+function normalizeStopText(text: string): string {
+  return text
+    .replace(/[\u2018\u2019]/gu, "'")
+    .replace(/\s+/gu, " ")
+    .replace(/^[\s,、，:：]+|[\s,、，:：.!?…。！？]+$/gu, "")
+    .toLowerCase();
+}
+
+function collectStopAddressTerms(allPersonas: readonly TomoriState[], botUserId: string | undefined): string[] {
+  const terms = allPersonas.flatMap((persona) =>
+    (persona.trigger_words ?? []).map((word) => normalizeTriggerWord(word)),
+  );
+  if (botUserId) terms.push(`<@${botUserId}>`, `<@!${botUserId}>`);
+  return terms.filter((term) => term.length > 0);
+}
+
+function isNaturalStopMessage(content: string, addressTerms: readonly string[]): boolean {
+  const text = normalizeStopText(content);
+  if (NATURAL_STOP_PHRASES.has(text)) return true;
+  return addressTerms.some(
+    (term) =>
+      (text.startsWith(term) && NATURAL_STOP_PHRASES.has(normalizeStopText(text.slice(term.length)))) ||
+      (text.endsWith(term) && NATURAL_STOP_PHRASES.has(normalizeStopText(text.slice(0, -term.length)))),
+  );
+}
+
+async function sendMediaKillNotice(args: AdmissionQueueAndTriggerArgs): Promise<void> {
+  const userRow = await getCachedUserRow(args.userDiscId);
+  await sendStandardEmbed(
+    args.incoming.message.channel as SendableChannel,
+    userRow?.language_pref ?? args.channelScope.guild?.preferredLocale ?? "en-US",
+    {
+      titleKey: "commands.kill.success_title",
+      descriptionKey: "commands.kill.success_description",
+      color: ColorCode.SUCCESS,
+      footerKey: "commands.kill.media_generation_billing_footer",
+    },
+  ).catch((error) =>
+    log.warn(`Failed to send the media kill notice in channel ${args.incoming.message.channelId}`, error),
+  );
+}
+
 async function evaluateLockedChannelAdmission(
   args: AdmissionQueueAndTriggerArgs,
+  isStopPhrase: boolean,
 ): Promise<NonRunnableChatAdmission | null> {
   const { incoming, channelScope, earlyTomoriState, earlyAllPersonas, userDiscId, cooldownUserDiscId } = args;
   const { client, message } = incoming;
@@ -131,17 +213,6 @@ async function evaluateLockedChannelAdmission(
     return ignored("locked_stop_requested");
   }
 
-  if (args.isActiveNaturalStopMessage) {
-    await requestNaturalStopForLockedTurn({
-      channelId,
-      serverDiscId: channelScope.serverDiscId,
-      lockEntry,
-      message,
-      client,
-    });
-    return ignored("locked_natural_stop_requested");
-  }
-
   const textQuotaTriggerKey = incoming.textQuotaTriggerKey ?? message.id;
   const textQuotaUserDiscId = incoming.textQuotaUserDiscId ?? cooldownUserDiscId;
   const followUpOverrides = {
@@ -156,10 +227,10 @@ async function evaluateLockedChannelAdmission(
     hasExplicitCrossPersonaTrigger(triggerMessage, earlyAllPersonas, lockEntry.activePersonaId, args.referencedMessage);
 
   if (
-    !incoming.isStopResponse &&
     !incoming.isPersonaJob &&
     !incoming.isManuallyTriggered &&
     !hasCrossPersonaTrigger &&
+    !isStopPhrase &&
     queueFollowUpForLockedTurn({
       lockEntry,
       channelId,
@@ -174,7 +245,6 @@ async function evaluateLockedChannelAdmission(
       textQuotaTriggerKey,
       textQuotaUserDiscId,
       manualStreamingContextOverrides: followUpOverrides,
-      isNaturalStopMessage: args.isNaturalStopMessage,
       shouldSurfaceUserErrors: true,
       onGenerationResult: incoming.onGenerationResult,
       onQueueDiscard: incoming.onQueueDiscard,
@@ -231,7 +301,7 @@ async function evaluateLockedChannelAdmission(
     return ignored("locked_non_trigger");
   }
 
-  if (!incoming.isStopResponse && !incoming.isPersonaJob) {
+  if (!incoming.isPersonaJob) {
     const rateLimitAllowed = await enforceGlobalRateLimit({
       userDiscId,
       serverDiscId: channelScope.serverDiscId,
@@ -246,7 +316,7 @@ async function evaluateLockedChannelAdmission(
     }
   }
 
-  if (!incoming.isStopResponse && !message.author.bot && !message.webhookId) {
+  if (!message.author.bot && !message.webhookId) {
     const tempUserRow = await getCachedUserRow(userDiscId);
     const cooldownLocale = tempUserRow?.language_pref ?? channelScope.guild?.preferredLocale ?? "en-US";
     const rejectedByCooldown = await rejectOnMessageTriggerCooldown({
@@ -336,7 +406,6 @@ async function evaluatePreLockReplyGate(args: AdmissionQueueAndTriggerArgs): Pro
   const triggerMessage = args.messageProxyRecord?.originalMessage ?? message;
   if (
     incoming.isManuallyTriggered ||
-    incoming.isStopResponse ||
     incoming.isFromQueue ||
     incoming.reminderRecipientID ||
     incoming.reminderData?.self_reminder ||
@@ -479,7 +548,6 @@ async function evaluateEarlyAccessState(args: {
   }
 
   const accessState = await evaluateChatAccess({
-    isStopResponse: !!args.incoming.isStopResponse,
     isDMChannel: args.channelScope.isDMChannel,
     isManuallyTriggered: args.incoming.isManuallyTriggered,
     isSelfMessage: args.isSelfMessage,

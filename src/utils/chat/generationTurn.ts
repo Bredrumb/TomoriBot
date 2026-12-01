@@ -80,6 +80,7 @@ import {
   runToolLoop,
   sendStreamTimeoutNotice,
 } from "@/utils/chat/toolLoop";
+import { requiresFollowUp } from "@/tools/toolRegistry";
 import {
   VERBATIM_TOOL_CALLING_CONTEXT_DEPTH,
   VERBATIM_TOOL_CALLING_NUDGE,
@@ -154,7 +155,8 @@ async function runGenerationAttempts(
 
     // Initialized once per turn so expression delivery sees text any attempt of this turn posted.
     context.streamingContext.deliveredMessageRefs ??= [];
-    const carried: DeliveredTurnOutput = { text: "", details: "", streamResults: [] };
+    const carried: DeliveredTurnOutput = { text: "", details: "", streamResults: [], toolResponseDelivered: false };
+    let carriedToolFollowUp = false;
     let supersededResult: GenerationTurnResult | undefined;
     let deliveringAttempt: GenerationTurnResult["answeringAttempt"];
     // Starting index of the server fallback route (null until used) so the receipt knows when to offer personal
@@ -223,6 +225,14 @@ async function runGenerationAttempts(
         context.streamingContext.retryStreamInterruption =
           !streamInterruptionRetried && keyAttemptCount < MAX_KEY_ATTEMPTS;
 
+        if (supersededResult) {
+          carried.toolResponseDelivered ||= supersededResult.toolResponseDelivered === true;
+          carriedToolFollowUp = await needsToolFollowUp(
+            supersededResult.streamResults,
+            carriedToolFollowUp,
+            attempt.tomoriState.server_id,
+          );
+        }
         if (context.responseReview) {
           context.responseReview.pending = [];
         } else if (supersededResult) {
@@ -264,6 +274,7 @@ async function runGenerationAttempts(
                 provider: attempt.provider,
                 providerConfig: attempt.providerConfig,
                 tomoriState: attempt.tomoriState,
+                previousAttemptNeedsToolFollowUp: carriedToolFollowUp,
               }),
             attempt.activity,
           ),
@@ -281,7 +292,12 @@ async function runGenerationAttempts(
           };
         }
         supersededResult = result;
-        if (carried.text && result.status === "empty_response" && !isRetryableEmptyResponse(result)) {
+        if (
+          (carried.text || carried.toolResponseDelivered) &&
+          result.status === "empty_response" &&
+          !isRetryableEmptyResponse(result) &&
+          !(await needsToolFollowUp(result.streamResults, carriedToolFollowUp, attempt.tomoriState.server_id))
+        ) {
           result = { ...result, status: "completed" };
         }
 
@@ -715,9 +731,9 @@ async function admitServerRoute(context: ChatTurnContext): Promise<boolean> {
 
 async function admitServerRouteCooldown(context: ChatTurnContext): Promise<boolean> {
   const incoming = context.turn.lockedTurn.admission.incoming;
-  // The exemptions planning applies: a stop response, a persona job that shares its group's
-  // admission, and the bot's own message (same predicate that produced `turn.isSelfMessage`).
-  if (incoming.isStopResponse || incoming.isPersonaJob || context.isSelfMessage) {
+  // The exemptions planning applies: a persona job that shares its group's admission, and the bot's own message
+  // (same predicate that produced `turn.isSelfMessage`).
+  if (incoming.isPersonaJob || context.isSelfMessage) {
     return true;
   }
 
@@ -807,6 +823,21 @@ function isRetryableEmptyResponse(result: GenerationTurnResult): boolean {
   const streamResult = result.streamResults.at(-1);
   const data = streamResult?.data as { finishReason?: unknown; emptyResponseReason?: unknown } | undefined;
   return data?.finishReason === "length" || data?.emptyResponseReason === "speaker_guard";
+}
+
+async function needsToolFollowUp(
+  streams: readonly StreamResult[],
+  previousAttemptNeedsFollowUp: boolean,
+  serverId: number,
+): Promise<boolean> {
+  for (const stream of streams.toReversed()) {
+    if (stream.status === "function_call") {
+      const call = stream.data as { name?: unknown } | undefined;
+      if (typeof call?.name === "string" && (await requiresFollowUp(call.name.trim(), serverId))) return true;
+    }
+    if (stream.accumulatedText?.trim()) return false;
+  }
+  return previousAttemptNeedsFollowUp;
 }
 
 async function emitStreamErrors(responseSink: ChatResponseSink, streamResults: StreamResult[]): Promise<void> {

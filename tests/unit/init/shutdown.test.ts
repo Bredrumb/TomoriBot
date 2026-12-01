@@ -117,7 +117,6 @@ describe("bounded shutdown", () => {
       channelId: "shutdown-channel",
       lockEntry: entry,
       completedMessageId: "active",
-      handleStopResponse: async () => {},
       processQueuedMessage: async () => {},
     });
     await done;

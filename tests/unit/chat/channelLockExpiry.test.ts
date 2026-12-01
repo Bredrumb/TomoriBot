@@ -16,6 +16,7 @@ function heldLock(ageMs: number): ChannelLockEntry {
     isLocked: true,
     lockedAt: Date.now() - ageMs,
     serverDiscId: "server",
+    typingRequested: false,
     typingKeepaliveTimer: null,
     followUpCount: 0,
     messageQueue: [],

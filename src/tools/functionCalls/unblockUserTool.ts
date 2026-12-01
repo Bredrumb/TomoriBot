@@ -8,6 +8,7 @@ import {
 
 export class UnblockUserTool extends BaseTool {
   name = "unblock_user";
+  readonly suppressTyping = true;
   description =
     "Remove the active persona's mute or block. The user can trigger it again and future live messages are visible.";
   category = "discord" as const;

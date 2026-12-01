@@ -354,7 +354,7 @@ const PRICING_PENDING_CODENAMES = new Set<string>();
 
 // Unpriced rows surface "pricing unavailable" in /tool estimate cost, and is_free does not exempt metered-provider
 // rows because cost reads use their paid rates.
-function collectMeteredPriceViolations(rows: LlmInput[]): string[] {
+export function collectMeteredPriceViolations(rows: LlmInput[]): string[] {
   const errors: string[] = [];
   for (const row of rows) {
     if (!METERED_FIRST_PARTY_PROVIDERS.has(row.provider)) continue;

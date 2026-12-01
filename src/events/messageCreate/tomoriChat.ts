@@ -3,8 +3,10 @@ import { evaluateChatAdmission, handleChatDisposition, normalizeChatInvocation }
 import {
   clearChannelProcessingQueue,
   clearQueuedNudgeWork,
+  getChannelTurnAbortSignal,
   isChannelProcessingLocked,
   type QueuedMessage,
+  requestChannelTyping,
   runWithChannelLock,
   suppressNextSelfReply,
 } from "@/utils/chat/channelQueue";
@@ -21,7 +23,7 @@ import type { ChatAdmissionDisposition, ChatIncoming, TomoriChatInput } from "@/
 import { installUserImpersonationCompletion } from "@/utils/chat/userImpersonationCompletion";
 import { enrichErrorContext, runWithErrorContext } from "@/utils/misc/errorContextStore";
 import { isDeliveredTurnResult, runPostTurnEffects, shouldRetryEmptyResponse } from "@/utils/chat/postTurnEffects";
-import { createChatResponseSink, handleStopResponse } from "@/utils/chat/responseEmitter";
+import { createChatResponseSink } from "@/utils/chat/responseEmitter";
 import { shouldBotReply } from "@/utils/chat/replyDecision";
 import { releaseTextQuotaForTrigger } from "@/utils/chat/textQuotaState";
 import {
@@ -32,13 +34,7 @@ import {
 import { isReplyControlMessage } from "@/utils/discord/replyControlMessage";
 import { planChatTurns } from "@/utils/chat/turnPlanner";
 
-export {
-  clearChannelProcessingQueue,
-  handleStopResponse,
-  isChannelProcessingLocked,
-  shouldBotReply,
-  suppressNextSelfReply,
-};
+export { clearChannelProcessingQueue, isChannelProcessingLocked, shouldBotReply, suppressNextSelfReply };
 
 // Only event registration belongs in this directory because the shallow event dispatcher auto-registers every file
 // here as a messageCreate handler.
@@ -107,7 +103,8 @@ async function runAdmittedChatTurn(
 
   const replyControls = await runWithChannelLock(
     admission,
-    async (lockedTurn, startTyping) => {
+    async (lockedTurn) => {
+      const turnSignal = getChannelTurnAbortSignal(lockedTurn.channelId);
       const planStartedAt = performance.now();
       const turnPlan = await planChatTurns(lockedTurn);
       const planMs = performance.now() - planStartedAt;
@@ -128,15 +125,21 @@ async function runAdmittedChatTurn(
               }
             }
             await runWithChatTurnLatency(latencyInvocation, admissionMs, planMs, async () => {
+              const deferTyping = incoming.shouldSurfaceUserErrors === false;
               const typingPromise =
-                turn === turnPlan.turns[0]
-                  ? startTyping().then(() => recordChatDiagnostic({ kind: "typing_started" }))
-                  : Promise.resolve();
+                !deferTyping && turn === turnPlan.turns[0]
+                  ? requestChannelTyping(lockedTurn.channelId, "eager", turnSignal)
+                  : undefined;
               recordChatDiagnostic({ kind: "turn_started", ordinal: turn.personaIndex + 1, total: turn.totalPersonas });
+              if (deferTyping) recordChatDiagnostic({ kind: "typing_deferred" });
               const [context] = await Promise.all([
                 measureChatTurnStage("context_ms", () => buildChatTurnContext(turn)),
                 typingPromise,
               ]);
+              if (deferTyping) {
+                context.streamingContext.requestTyping = (reason) =>
+                  requestChannelTyping(lockedTurn.channelId, reason, turnSignal);
+              }
               const responseSink = createChatResponseSink(context);
               const result = await runWithChatDiagnosticStage({ turn: turn.personaIndex + 1 }, () =>
                 runGenerationTurn(context, responseSink),
@@ -188,7 +191,6 @@ async function runAdmittedChatTurn(
       return { publication: offerLatestReplyControls?.() };
     },
     {
-      handleStopResponse,
       processQueuedMessage: (queued: QueuedMessage) =>
         tomoriChat({
           client: incoming.client,
@@ -198,7 +200,6 @@ async function runAdmittedChatTurn(
           forceReason: queued.forceReason,
           reasoningQuery: queued.reasoningQuery,
           llmOverrideCodename: queued.llmOverrideCodename,
-          isStopResponse: queued.isStopResponse,
           reminderRecipientID: queued.reminderRecipientID,
           reminderData: queued.reminderData,
           selectedPersonaId: queued.selectedPersonaId,

@@ -56,7 +56,7 @@ cloudflared --version
 
 ## 2. Create a tunnel
 
-Choose a hostname under your Cloudflare domain, such as `engine.example.com`. Replace it throughout this guide with your own hostname.
+Choose a hostname under your Cloudflare domain for each engine, such as `engine.example.com`. The examples in this guide use one hostname per engine; replace them with your own.
 
 ```sh
 cloudflared tunnel login
@@ -76,7 +76,55 @@ Create `config.yml` in your `.cloudflared` folder:
 | Linux | `~/.cloudflared` | `/home/LOCAL_ACCOUNT/.cloudflared/TUNNEL_UUID.json` |
 | macOS | `~/.cloudflared` | `/Users/LOCAL_ACCOUNT/.cloudflared/TUNNEL_UUID.json` |
 
-Paste this example for CLIProxyAPI. Replace the UUID, absolute JSON path, and hostname. Keep single quotes around the credential path so Windows backslashes remain literal.
+Choose your engine's tab and paste its complete `config.yml`. Replace the UUID, the absolute credential path, and the hostname. Keep single quotes around the credential path so Windows backslashes remain literal. Each path rule exposes only TomoriBot's API routes; unmatched paths return 404.
+
+<Tabs>
+<TabItem label="Text engines">
+
+```yaml title="config.yml"
+tunnel: TUNNEL_UUID
+credentials-file: 'ABSOLUTE_PATH_TO_TUNNEL_JSON'
+ingress:
+  - hostname: text.example.com
+    path: ^/v1/(models|chat/completions)$
+    service: http://127.0.0.1:8000
+  - service: http_status:404
+```
+
+Use your engine's port: ChatMock defaults to 8000 and KoboldCPP to 5001. This profile also supports other OpenAI-compatible text engines. It excludes management APIs and model-unload operations.
+
+</TabItem>
+<TabItem label="ComfyUI">
+
+```yaml title="config.yml"
+tunnel: TUNNEL_UUID
+credentials-file: 'ABSOLUTE_PATH_TO_TUNNEL_JSON'
+ingress:
+  - hostname: comfy.example.com
+    path: ^/(system_stats|view|queue|history/[A-Za-z0-9_-]+|prompt|upload/image|interrupt|free|api/jobs/[A-Za-z0-9_-]+/cancel)$
+    service: http://127.0.0.1:8188
+  - service: http_status:404
+```
+
+TomoriBot polls job history, so it needs no WebSocket route or browser UI.
+
+</TabItem>
+<TabItem label="TTS servers">
+
+```yaml title="config.yml"
+tunnel: TUNNEL_UUID
+credentials-file: 'ABSOLUTE_PATH_TO_TUNNEL_JSON'
+ingress:
+  - hostname: tts.example.com
+    path: ^/(health|synthesize)$
+    service: http://127.0.0.1:8015
+  - service: http_status:404
+```
+
+Replace 8015 with your [TTS wrapper's port](/self-hosting/local-endpoints/text-to-speech/#network-access). This profile covers voice cloning and Voice Design, rather than OpenAI speech or transcription APIs.
+
+</TabItem>
+<TabItem label="CLIProxyAPI">
 
 ```yaml title="config.yml"
 tunnel: TUNNEL_UUID
@@ -88,42 +136,12 @@ ingress:
   - service: http_status:404
 ```
 
-For another engine, replace only `path` and `service` using the matching tab. The path rule exposes TomoriBot's API routes; unmatched paths return 404.
-
-<Tabs>
-<TabItem label="Text engines">
-
-```yaml
-    path: ^/v1/(models|chat/completions)$
-    service: http://127.0.0.1:8317
-```
-
-Use your actual port: CLIProxyAPI defaults to 8317, ChatMock to 8000, and KoboldCPP to 5001. This profile also supports other OpenAI-compatible text engines. It excludes management APIs and model-unload operations.
-
-</TabItem>
-<TabItem label="ComfyUI">
-
-```yaml
-    path: ^/(system_stats|view|queue|history/[A-Za-z0-9_-]+|prompt|upload/image|interrupt|free|api/jobs/[A-Za-z0-9_-]+/cancel)$
-    service: http://127.0.0.1:8188
-```
-
-TomoriBot polls job history, so it needs no WebSocket route or browser UI.
-
-</TabItem>
-<TabItem label="TTS servers">
-
-```yaml
-    path: ^/(health|synthesize)$
-    service: http://127.0.0.1:8015
-```
-
-Replace 8015 with your [TTS wrapper's port](/self-hosting/local-endpoints/text-to-speech/#network-access). This profile covers voice cloning and Voice Design, rather than OpenAI speech or transcription APIs.
+CLIProxyAPI defaults to port 8317.
 
 </TabItem>
 </Tabs>
 
-To expose several engines, add a hostname rule for each before the final 404 rule. Give each its own hostname and loopback port. One tunnel can serve them all.
+To expose several engines from one tunnel, copy each tab's hostname rule above the final 404 rule into a single `config.yml`. Give each engine its own hostname and loopback port.
 
 ## 4. Start the tunnel
 
@@ -149,9 +167,10 @@ Open `/providers` to share the connection in that server, or `/personal provider
 
 | Engine | API compatibility | Endpoint URL |
 |---|---|---|
-| CLIProxyAPI, ChatMock, KoboldCPP, other text engines | `OpenAI-Compatible` | `https://engine.example.com/v1` |
-| ComfyUI | `ComfyUI` | `https://engine.example.com` |
-| Local TTS wrappers | `tts-clone` | `https://engine.example.com` |
+| CLIProxyAPI | `OpenAI-Compatible` | `https://engine.example.com/v1` |
+| ChatMock, KoboldCPP, other text engines | `OpenAI-Compatible` | `https://text.example.com/v1` |
+| ComfyUI | `ComfyUI` | `https://comfy.example.com` |
+| Local TTS wrappers | `tts-clone` | `https://tts.example.com` |
 
 Use your engine's client key as the auth token if it enforces one; otherwise leave the field blank. CLIProxyAPI uses the key under `access.api-keys`. KoboldCPP's text API uses its configured password. An arbitrary token entered only in TomoriBot does not enable authentication on the engine.
 

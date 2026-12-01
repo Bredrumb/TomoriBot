@@ -608,7 +608,6 @@ async function speak(
     isFromQueue: false,
     isManuallyTriggered: true,
     forceReason: false,
-    isStopResponse: false,
     selectedPersonaId: speaker.persona_id,
     isPersonaJob: false,
     isUserImpersonation: false,

@@ -23,8 +23,8 @@ import { getCachedImpersonatedUserIdForWebhook } from "@/utils/chat/webhookIdent
 import { escapeRegExp, isUnspacedScriptText, wrapWithWordBoundary } from "@/utils/text/processors/regexUtils";
 import {
   interruptNudgeScene,
+  getActiveNaturalStopTurnSignal,
   getChannelTurnAbortSignal,
-  isActiveNaturalStopTurn,
   isNudgeOutputActive,
   isSuppressedTurnOutputActive,
   selfReplySuppressionUntil,
@@ -77,7 +77,6 @@ export function normalizeChatInvocation(input: TomoriChatInput): ChatIncoming {
     forceReason: input.forceReason,
     reasoningQuery: input.reasoningQuery,
     llmOverrideCodename: input.llmOverrideCodename,
-    isStopResponse: input.isStopResponse,
     retryCount: input.retryCount ?? 0,
     skipLock: input.skipLock ?? false,
     reminderRecipientID: input.reminderRecipientID,
@@ -153,12 +152,11 @@ export async function evaluateChatAdmission(incoming: ChatIncoming): Promise<Cha
   const isLikelySelfMessage =
     !isMatrixRelay && !isMessageProxy && (isFromClientUser || isManagedWebhookMessage(message));
   const isRealUserMessage = isRealUserLikeMessage(message);
-  const isActiveNaturalStopMessage =
-    !incoming.isStopResponse &&
-    !incoming.isManuallyTriggered &&
-    isRealUserMessage &&
-    isNaturalStopMessage(message.content) &&
-    isActiveNaturalStopTurn(channel.id, message.author.id);
+  // Webhook authors cannot stop a turn because a Matrix bridge webhook shares one author ID across its users.
+  const speakerTurnSignal =
+    !incoming.isManuallyTriggered && !incoming.isFromQueue && !incoming.skipLock && !isBotAuthor && !isWebhookMessage
+      ? getActiveNaturalStopTurnSignal(channel.id, message.author.id)
+      : undefined;
 
   const ignored = (reason: string): NonRunnableChatAdmission => ({
     incoming,
@@ -221,7 +219,7 @@ export async function evaluateChatAdmission(incoming: ChatIncoming): Promise<Cha
     }
   }
 
-  if (isRealUserMessage && !isActiveNaturalStopMessage && !incoming.isPersonaJob) {
+  if (isRealUserMessage && !incoming.isPersonaJob) {
     updateSelfReplyChainState(channel.id, false);
     // Before every gate below, so a member the trigger checks would ignore still ends the scene.
     if (!incoming.isManuallyTriggered && !incoming.isFromQueue) {
@@ -247,10 +245,6 @@ export async function evaluateChatAdmission(incoming: ChatIncoming): Promise<Cha
 
   if (isLikelySelfMessage && !incoming.isManuallyTriggered) {
     incoming.isPersonaJob = true;
-  }
-
-  if (incoming.isStopResponse) {
-    log.info(`Processing stop response for message ${message.id} using original message as passport`);
   }
 
   if (message.content === "$whoami" && "send" in channel) {
@@ -315,7 +309,6 @@ export async function evaluateChatAdmission(incoming: ChatIncoming): Promise<Cha
   // and can echo the transcript through a webhook before the trigger gate ever runs.
   if (
     !channelScope.isDMChannel &&
-    !incoming.isStopResponse &&
     !incoming.borrowsTriggerMessage &&
     (await getCachedBlacklistStatus(channelScope.serverDiscId, userDiscId))
   ) {
@@ -371,8 +364,7 @@ export async function evaluateChatAdmission(incoming: ChatIncoming): Promise<Cha
     earlyAllPersonas,
     userDiscId,
     cooldownUserDiscId,
-    isActiveNaturalStopMessage,
-    isNaturalStopMessage: isNaturalStopMessage(message.content),
+    speakerTurnSignal,
     messageProxyRecord,
     referencedMessage,
   });
@@ -508,7 +500,6 @@ export async function evaluateMessageProxyOriginalSpeedbump(args: {
   if (
     incoming.isFromQueue ||
     incoming.isManuallyTriggered ||
-    incoming.isStopResponse ||
     incoming.reminderRecipientID ||
     incoming.reminderData?.self_reminder ||
     incoming.isPersonaJob ||
@@ -699,47 +690,6 @@ export async function handleChatDisposition(admission: NonRunnableChatAdmission)
 
   log.info(`Chat admission ended with ${admission.disposition}: ${admission.reason}`);
 }
-
-function isNaturalStopMessage(content: string): boolean {
-  if (!content?.trim()) return false;
-  return NATURAL_STOP_PATTERNS.some((pattern) => pattern.test(content.toLowerCase()));
-}
-
-function createNaturalStopPatterns(): RegExp[] {
-  const basicStops = ["wait", "stop", "enough", "chill", "halt", "pause", "quit"];
-  const politeStops = ["okay\\s+(stop|enough)", "that's\\s+(enough|good|fine)", "alright\\s+stop", "please\\s+stop"];
-  const dismissive = ["nevermind", "never\\s*mind", "cut\\s+it\\s+out", "tone\\s+it\\s+down", "knock\\s+it\\s+off"];
-  const japanese = [
-    "やめて",
-    "ストップ",
-    "もういい",
-    "十分",
-    "もう十分",
-    "いいよ",
-    "もうやめて",
-    "待って",
-    "ちょっと待って",
-  ];
-
-  // Only English stops take word boundaries, because Japanese lacks spaces and boundaries reject natural
-  // continuations (such as 「もういい」 inside 「もういいよ」).
-  const patterns: RegExp[] = [];
-  for (const stop of basicStops) {
-    patterns.push(new RegExp(wrapWithWordBoundary(stop), "iu"));
-  }
-  for (const polite of politeStops) {
-    patterns.push(new RegExp(polite, "i"));
-  }
-  for (const dismiss of dismissive) {
-    patterns.push(new RegExp(wrapWithWordBoundary(dismiss), "iu"));
-  }
-  for (const jp of japanese) {
-    patterns.push(new RegExp(jp, "i"));
-  }
-  return patterns;
-}
-
-const NATURAL_STOP_PATTERNS = createNaturalStopPatterns();
 
 export async function resolveAdmissionChannelScope(
   incoming: ChatIncoming,

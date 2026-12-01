@@ -66,6 +66,7 @@ let clearStopRequestCalls = 0;
 let standardEmbedCalls: StandardEmbedOptions[] = [];
 let hiddenToolNotices: string[] = [];
 let activeStreamKill: ((reason: Error) => void) | null = null;
+let turnAbortSignal: AbortSignal | undefined;
 let onStopCheck: (() => void) | null = null;
 
 // Module mocks: all must appear before the first lazy import of toolLoop.ts
@@ -122,7 +123,6 @@ scopedMock.module("@/utils/discord/streamOrchestrator", () => ({
       clearStopRequestCalls += 1;
       hasStopRequest = false;
     },
-    getAndClearStopContext: (_channelId: string) => null,
   }),
 }));
 
@@ -149,10 +149,9 @@ scopedMock.module("@/utils/chat/channelQueue", () => ({
     activeStreamKill = kill;
   },
   setChannelToolCallChainActive: () => undefined,
-  getChannelTurnAbortSignal: () => undefined,
+  getChannelTurnAbortSignal: () => turnAbortSignal,
   incrementChannelFollowUpCount: () => undefined,
   resetChannelFollowUpCount: () => undefined,
-  queueStopResponseAtFront: () => undefined,
 }));
 
 // Spread realContextAnnotations so unstubbed exports like formatInlineSystemContent still work in later files.
@@ -238,7 +237,6 @@ function makeContext(): ChatTurnContext {
     shouldSurfaceUserErrors: false,
     isDMChannel: false,
     isFromQueue: true,
-    isStopResponse: false,
     isPersonaJob: false,
     isSelfMessage: false,
     isUserImpersonation: false,
@@ -465,6 +463,7 @@ describe("runToolLoop — contract tests", () => {
     hiddenToolNotices = [];
     onStopCheck = null;
     activeStreamKill = null;
+    turnAbortSignal = undefined;
   });
 
   it("executes tool with correct args and delivers result to next provider call", async () => {
@@ -1056,6 +1055,38 @@ describe("runToolLoop — contract tests", () => {
     expect(failures).toEqual([]);
   });
 
+  it.each([
+    { label: "reaction only", previousAttemptNeedsToolFollowUp: false, text: undefined, status: "completed" },
+    { label: "answer pending", previousAttemptNeedsToolFollowUp: true, text: undefined, status: "empty_response" },
+    {
+      label: "answer posted",
+      previousAttemptNeedsToolFollowUp: true,
+      text: "Rain is forecast this afternoon.",
+      status: "completed",
+    },
+  ])("settles a fallback reaction when $label", async (testCase) => {
+    const { runToolLoop } = await import("@/utils/chat/toolLoop");
+    const { provider } = makeProvider([
+      makeFunctionCallResult(
+        "manage_message",
+        { action: "react", message_id: "123456789012345678", content: "👍" },
+        testCase.text,
+      ),
+      { status: "empty_response" },
+    ]);
+    toolExecuteQueue.push({ success: true, responseDelivered: true });
+    const params = {
+      ...makeParams(makeContext(), provider),
+      previousAttemptNeedsToolFollowUp: testCase.previousAttemptNeedsToolFollowUp,
+    };
+
+    const result = await runToolLoop(params);
+
+    expect(result.status).toBe(testCase.status);
+    expect(result.toolResponseDelivered).toBe(true);
+    expect(result.personaResponses.map((response) => response.text)).toEqual(testCase.text ? [testCase.text] : []);
+  });
+
   it("an exhausted NovelAI continuation surfaces a provider error without tool execution", async () => {
     const { runToolLoop } = await import("@/utils/chat/toolLoop");
     const { provider } = makeProvider([{ status: "error", data: { code: "continuation_exhausted" } }], "novelai");
@@ -1314,6 +1345,40 @@ describe("runToolLoop — contract tests", () => {
 
       expect(result.status).toBe("stopped_by_user");
       expect(result.streamResults[0]?.answeredBeforeStop).toBe(progressed ? true : undefined);
+    }
+  });
+
+  // Regression: the stream can consume the /kill stop entry first, which turned a kill into a timeout notice.
+  it("tells a /kill whose stop request was already consumed apart from a genuine stream timeout", async () => {
+    const { runToolLoop } = await import("@/utils/chat/toolLoop");
+    for (const killed of [true, false]) {
+      standardEmbedCalls = [];
+      const turn = new AbortController();
+      turnAbortSignal = turn.signal;
+      const context = makeContext();
+      const { provider } = makeProvider([]);
+      Object.assign(provider, {
+        streamToDiscord: () =>
+          new Promise<StreamResult>((resolve) => {
+            context.streamingContext.abortSignal?.addEventListener(
+              "abort",
+              () => setTimeout(() => resolve({ status: "error" }), 0),
+              { once: true },
+            );
+            queueMicrotask(() => {
+              if (killed) turn.abort();
+              activeStreamKill?.(new Error("SDK_CALL_TIMEOUT: stream fixture cancelled"));
+            });
+          }),
+      });
+
+      const result = await runToolLoop(makeParams(context, provider));
+
+      expect({ killed, status: result.status, notices: standardEmbedCalls.length }).toEqual({
+        killed,
+        status: killed ? "stopped_by_user" : "timeout",
+        notices: killed ? 0 : 1,
+      });
     }
   });
 
