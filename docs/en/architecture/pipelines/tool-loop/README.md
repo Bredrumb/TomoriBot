@@ -78,9 +78,9 @@ The loop terminates through one of four pathways:
    details are packaged into the final result.
 
 2. **Cancellation or interruption:**
-   A `/kill` command yields `stopped_by_user`. If a stop response was requested, the stop message is
-   queued at the front of the channel queue. If a new user message arrives while streaming, the stream
-   yields `follow_up_interrupt` so the turn can yield to the incoming message.
+   A `/kill` command or a stop phrase from the turn's speaker yields `stopped_by_user`. If a new user
+   message arrives while streaming, the stream yields `follow_up_interrupt` so the turn can yield to the
+   incoming message.
 
 3. **Tool-driven completion:**
    - **Explicit end turn:** If a tool result sets `endTurn: true`, the turn finishes immediately with

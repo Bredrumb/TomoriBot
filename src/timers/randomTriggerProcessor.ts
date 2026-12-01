@@ -189,7 +189,6 @@ export class RandomTriggerProcessor {
         isFromQueue: false,
         isManuallyTriggered: true,
         forceReason: false,
-        isStopResponse: false,
         selectedPersonaId: chosenPersona.persona_id,
         isPersonaJob: false,
         isUserImpersonation: false,

@@ -1,4 +1,4 @@
-import { Routes, type Client, type Message } from "discord.js";
+import { Routes, type Message } from "discord.js";
 import { isDraining } from "@/utils/misc/shutdownState";
 import { getShardTopology } from "@/utils/discord/shardOwnership";
 import { getOwnerWorkSignal, hasShardLeaseOwnership } from "@/utils/cluster/shardLeases";
@@ -6,7 +6,6 @@ import type { ForcedMention } from "@/types/discord/mentions";
 import type { TomoriState } from "@/types/db/schema";
 import type { StructuredContextItem } from "@/types/misc/context";
 import type { StreamingContext } from "@/types/tool/interfaces";
-import { getCachedAllPersonas } from "@/utils/cache/tomoriStateCache";
 import { StreamOrchestrator } from "@/utils/discord/streamOrchestrator";
 import { log } from "@/utils/misc/logger";
 import { isSelfTriggerMessage } from "@/utils/chat/triggerProcessor";
@@ -41,7 +40,6 @@ export type QueuedMessage = {
   forceReason?: boolean;
   reasoningQuery?: string;
   llmOverrideCodename?: string;
-  isStopResponse?: boolean;
   // Stored separately from message.author.id because verified proxy reposts are authored by the proxy service
   // webhook.
   followUpUserDiscId?: string;
@@ -103,7 +101,6 @@ export interface ChannelLockEntry {
   typingChannel?: Message["channel"];
   typingStart?: Promise<void>;
   typingKeepaliveTimer: NodeJS.Timeout | null;
-  handleStopResponse?: (originalStopMessage: Message, client: Client) => Promise<void>;
   followUpCount: number;
   messageQueue: QueuedMessage[];
   activeStreamKill?: ((reason: Error) => void) | null;
@@ -133,7 +130,6 @@ export async function runWithChannelLock<T>(
   admission: RunnableChatAdmission,
   callback: (lockedTurn: LockedChatTurn) => Promise<T>,
   options: {
-    handleStopResponse: (originalStopMessage: Message, client: Client) => Promise<void>;
     processQueuedMessage: (queuedMessage: QueuedMessage) => Promise<void>;
   },
 ): Promise<T | undefined> {
@@ -184,7 +180,6 @@ export async function runWithChannelLock<T>(
     suppressSelfReply: admission.incoming.suppressSelfReply,
   });
   lockEntry.typingChannel = admission.message.channel;
-  lockEntry.handleStopResponse = options.handleStopResponse;
   // The quiet window only bridges to the next nudge turn; any other turn's persona output is real.
   if (!admission.incoming.naturalNudge) nudgeOutputQuietUntil.delete(channelId);
   if (!admission.incoming.suppressSelfReply) suppressedTurnQuietUntil.delete(channelId);
@@ -213,16 +208,16 @@ export async function runWithChannelLock<T>(
         channelId,
         lockEntry,
         completedMessageId: admission.message.id,
-        handleStopResponse: options.handleStopResponse,
         processQueuedMessage: options.processQueuedMessage,
       });
     }
   }
 }
 
-export function isActiveNaturalStopTurn(channelId: string, userDiscId: string): boolean {
+export function getActiveNaturalStopTurnSignal(channelId: string, userDiscId: string): AbortSignal | undefined {
   const lockEntry = channelLocks.get(channelId);
-  return Boolean(lockEntry?.isLocked && !isChannelLockExpired(lockEntry) && lockEntry.userDiscId === userDiscId);
+  if (!lockEntry?.isLocked || isChannelLockExpired(lockEntry) || lockEntry.userDiscId !== userDiscId) return undefined;
+  return lockEntry.activeTurnAbortController?.signal;
 }
 
 export function getOrCreateChannelLockEntry(channelId: string, serverDiscId: string): ChannelLockEntry {
@@ -290,8 +285,7 @@ export function releaseStaleChannelLockIfExpired(channelId: string, lockEntry: C
   log.warn(
     `Channel ${channelId} lock is stale (locked since ${new Date(lockEntry.lockedAt).toISOString()}, last progress ${new Date(lockEntry.lastProgressAt ?? lockEntry.lockedAt).toISOString()}, for message ${lockEntry.currentMessageId}). Forcibly releasing. Previous queue length: ${lockEntry.messageQueue.length}`,
   );
-  finishChannelStopRequest(channelId, lockEntry.handleStopResponse);
-  lockEntry.handleStopResponse = undefined;
+  StreamOrchestrator.clearStopRequest(channelId);
   lockEntry.activeTurnAbortController?.abort();
   lockEntry.activeTurnAbortController = null;
   lockEntry.activeStreamKill?.(new Error("SDK_CALL_TIMEOUT: stale lock forcibly released"));
@@ -426,7 +420,7 @@ export function queuePersonaJobsAtFront(args: {
   borrowsTriggerMessage?: boolean;
   manualSystemPrompt?: string;
 }): void {
-  if (isDraining() || !ownsMessage(args.message)) return;
+  if (isDraining() || !ownsMessage(args.message) || args.lockEntry.activeTurnAbortController?.signal.aborted) return;
   for (let i = args.personaJobs.length - 1; i >= 0; i--) {
     const queuedPersona = args.personaJobs[i];
     args.lockEntry.messageQueue.unshift({
@@ -481,7 +475,7 @@ export function queueScenePersonaJobsAtFront(args: {
   naturalNudge?: NaturalNudgeTurn;
   borrowsTriggerMessage?: boolean;
 }): void {
-  if (isDraining() || !ownsMessage(args.message)) return;
+  if (isDraining() || !ownsMessage(args.message) || args.lockEntry.activeTurnAbortController?.signal.aborted) return;
   for (let i = args.sceneJobs.length - 1; i >= 0; i--) {
     const queuedSceneJob = args.sceneJobs[i];
     args.lockEntry.messageQueue.unshift({
@@ -515,71 +509,6 @@ export function queueScenePersonaJobsAtFront(args: {
   );
 }
 
-export function queueStopResponseAtFront(args: {
-  channelId: string;
-  message: Message;
-  llmOverrideCodename?: string;
-  selectedPersonaId?: number;
-  textQuotaTriggerKey: string;
-  shouldSurfaceUserErrors?: boolean;
-}): void {
-  if (isDraining() || !ownsMessage(args.message)) return;
-  const lockEntry = channelLocks.get(args.channelId);
-  if (!lockEntry) {
-    return;
-  }
-
-  lockEntry.messageQueue.unshift({
-    message: args.message,
-    isManuallyTriggered: true,
-    forceReason: false,
-    llmOverrideCodename: args.llmOverrideCodename,
-    isStopResponse: true,
-    selectedPersonaId: args.selectedPersonaId,
-    textQuotaSource: "system",
-    textQuotaTriggerKey: args.textQuotaTriggerKey,
-    shouldSurfaceUserErrors: args.shouldSurfaceUserErrors,
-  });
-
-  log.info(
-    `Stop response queued after stream completion for channel ${args.channelId}. Queue size: ${lockEntry.messageQueue.length}`,
-  );
-}
-
-export async function requestNaturalStopForLockedTurn(args: {
-  channelId: string;
-  serverDiscId: string;
-  lockEntry: ChannelLockEntry;
-  message: Message;
-  client: Client;
-}): Promise<void> {
-  if (isDraining() || !ownsMessage(args.message)) return;
-  const signal = args.lockEntry.activeTurnAbortController?.signal;
-  let clearedPersonaJobCount = 0;
-  let clearedSelfTriggerCount = 0;
-
-  try {
-    const allPersonas = await getCachedAllPersonas(args.serverDiscId);
-    ({ clearedPersonaJobCount, clearedSelfTriggerCount } = clearQueuedSelfReplyWork(args.channelId, allPersonas));
-  } catch (error) {
-    log.warn(`Failed to clear queued self-reply work for natural stop in channel ${args.channelId}`, error);
-  }
-
-  log.info(
-    `Stop message detected in channel ${args.channelId} while processing message ${args.lockEntry.currentMessageId}. ` +
-      `Signaling graceful stop after clearing queued self-reply work ` +
-      `(personaJobs=${clearedPersonaJobCount}, selfTriggers=${clearedSelfTriggerCount}).`,
-  );
-
-  if (signal?.aborted || isDraining() || !ownsMessage(args.message)) return;
-  StreamOrchestrator.requestStop(args.channelId, args.message.author.id, {
-    originalStopMessage: args.message,
-    client: args.client,
-  });
-
-  log.info(`Stop signal sent for channel ${args.channelId}. Stop response will be generated after stream completes.`);
-}
-
 // verifiedProxySenderDiscId must come only from an attested proxy repost whose original never ran, so unrelated
 // webhooks cannot interrupt or spoof the user.
 export function queueFollowUpForLockedTurn(args: {
@@ -594,7 +523,6 @@ export function queueFollowUpForLockedTurn(args: {
   textQuotaTriggerKey: string;
   textQuotaUserDiscId: string;
   manualStreamingContextOverrides: QueuedMessage["manualStreamingContextOverrides"];
-  isNaturalStopMessage: boolean;
   shouldSurfaceUserErrors?: boolean;
   onGenerationResult?: ChatGenerationResultHandler;
   onQueueDiscard?: QueuedMessageDiscardHandler;
@@ -619,7 +547,6 @@ export function queueFollowUpForLockedTurn(args: {
     args.lockEntry.followUpEligible !== true ||
     args.lockEntry.isCommandTriggered ||
     args.lockEntry.userDiscId !== args.userDiscId ||
-    args.isNaturalStopMessage ||
     args.lockEntry.followUpCount >= MAX_FOLLOW_UP_INTERRUPTS
   ) {
     return false;
@@ -687,7 +614,6 @@ export function releaseChannelLockAndReplayQueue(args: {
   channelId: string;
   lockEntry: ChannelLockEntry;
   completedMessageId: string;
-  handleStopResponse: (originalStopMessage: Message, client: Client) => Promise<void>;
   processQueuedMessage: (queuedMessage: QueuedMessage) => Promise<void>;
 }): void {
   args.lockEntry.isLocked = false;
@@ -717,12 +643,11 @@ export function releaseChannelLockAndReplayQueue(args: {
   args.lockEntry.activeStreamKill = null;
   args.lockEntry.activeTurnAbortController?.abort();
   args.lockEntry.activeTurnAbortController = null;
-  args.lockEntry.handleStopResponse = undefined;
   resetChannelTyping(args.channelId, args.lockEntry, "lock_released");
   log.info(`Channel ${args.channelId} lock released for message ${args.completedMessageId}.`);
 
   for (const notify of channelTurnWaiters) notify();
-  finishChannelStopRequest(args.channelId, args.handleStopResponse);
+  StreamOrchestrator.clearStopRequest(args.channelId);
   if (isDraining() || !hasShardLeaseOwnership()) {
     clearChannelProcessingQueue(args.channelId);
     return;
@@ -766,25 +691,6 @@ export function releaseChannelLockAndReplayQueue(args: {
 
 export function suppressNextSelfReply(channelId: string, ttlMs = SELF_REPLY_SUPPRESSION_TTL_MS): void {
   selfReplySuppressionUntil.set(channelId, Date.now() + ttlMs);
-}
-
-function finishChannelStopRequest(channelId: string, handleStopResponse: ChannelLockEntry["handleStopResponse"]): void {
-  const stopContext = StreamOrchestrator.getAndClearStopContext(channelId);
-  if (!stopContext) {
-    StreamOrchestrator.clearStopRequest(channelId);
-    return;
-  }
-  if (!handleStopResponse || isDraining() || !hasShardLeaseOwnership()) return;
-  log.info(`Found stop context for channel ${channelId}. Triggering stop response after lock release.`);
-
-  setImmediate(async () => {
-    if (isDraining() || !ownsMessage(stopContext.originalStopMessage)) return;
-    try {
-      await handleStopResponse(stopContext.originalStopMessage, stopContext.client);
-    } catch (error) {
-      log.error("Failed to generate stop response after lock release:", error);
-    }
-  });
 }
 
 async function refreshDiscordTypingIndicator(
@@ -921,6 +827,45 @@ export function forceKillChannelStream(channelId: string): boolean {
   return killed;
 }
 
+export function killChannelProcessing(
+  channelId: string,
+  requesterId: string,
+): { hasActiveStream: boolean; clearedQueueCount: number; activeToolName?: string } {
+  const hasActiveStream = isChannelProcessingLocked(channelId);
+  // Read before the kill: ending the tool race clears the active tool name.
+  const activeToolName = hasActiveStream ? getChannelActiveToolName(channelId) : undefined;
+  const clearedQueueCount = clearChannelProcessingQueue(channelId);
+  if (hasActiveStream) {
+    StreamOrchestrator.requestStop(channelId, requesterId);
+    forceKillChannelStream(channelId);
+  }
+  return { hasActiveStream, clearedQueueCount, activeToolName };
+}
+
+// Admission awaits between capturing the turn signal and this call, so a turn that ended meanwhile must not let the
+// stop phrase kill its successor.
+export function cancelNaturalStopTurn(
+  message: Message,
+  turnSignal: AbortSignal,
+): ReturnType<typeof killChannelProcessing> | undefined {
+  const channelId = message.channelId;
+  if (
+    isDraining() ||
+    !ownsMessage(message) ||
+    !isChannelProcessingLocked(channelId) ||
+    getChannelTurnAbortSignal(channelId) !== turnSignal
+  ) {
+    log.info(`Natural stop ${message.id} in channel ${channelId} no longer targets an owned active turn; consumed.`);
+    return undefined;
+  }
+
+  const killed = killChannelProcessing(channelId, message.author.id);
+  log.info(
+    `Natural stop ${message.id} by user ${message.author.id} killed the active turn in channel ${channelId}. Active tool: ${killed.activeToolName ?? "none"}. Cleared ${killed.clearedQueueCount} queued message(s).`,
+  );
+  return killed;
+}
+
 export function clearChannelProcessingQueue(channelId: string): number {
   suppressedTurnQuietUntil.delete(channelId);
   const lockEntry = channelLocks.get(channelId);
@@ -945,8 +890,7 @@ function enqueueLatestFollowUp(lockEntry: ChannelLockEntry, userDiscId: string, 
   const previousLength = lockEntry.messageQueue.length;
   const removedMessages: QueuedMessage[] = [];
   lockEntry.messageQueue = lockEntry.messageQueue.filter((queuedMessage) => {
-    const shouldRemove =
-      queuedMessage.followUpUserDiscId === userDiscId && !queuedMessage.isPersonaJob && !queuedMessage.isStopResponse;
+    const shouldRemove = queuedMessage.followUpUserDiscId === userDiscId && !queuedMessage.isPersonaJob;
     if (shouldRemove) {
       removedMessages.push(queuedMessage);
       return false;
@@ -990,53 +934,6 @@ export function oldestMessageAwaitingOwnTurn(
   const included = new Set(excludeMessagesAwaitingOwnTurn(messages, channelId, triggerMessageId, allPersonas));
   const excluded = messages.filter((message) => !included.has(message));
   return excluded.length > 0 ? Math.min(...excluded.map((message) => message.createdTimestamp)) : undefined;
-}
-
-function clearQueuedSelfReplyWork(
-  channelId: string,
-  allPersonas: TomoriState[],
-): { clearedPersonaJobCount: number; clearedSelfTriggerCount: number } {
-  const lockEntry = channelLocks.get(channelId);
-  if (!lockEntry || lockEntry.messageQueue.length === 0) {
-    return {
-      clearedPersonaJobCount: 0,
-      clearedSelfTriggerCount: 0,
-    };
-  }
-
-  let clearedPersonaJobCount = 0;
-  let clearedSelfTriggerCount = 0;
-  const removedMessages: QueuedMessage[] = [];
-
-  lockEntry.messageQueue = lockEntry.messageQueue.filter((queuedMsg) => {
-    if (queuedMsg.isPersonaJob) {
-      clearedPersonaJobCount++;
-      removedMessages.push(queuedMsg);
-      return false;
-    }
-
-    if (!queuedMsg.isManuallyTriggered && isSelfTriggerMessage(queuedMsg.message, allPersonas)) {
-      clearedSelfTriggerCount++;
-      removedMessages.push(queuedMsg);
-      return false;
-    }
-
-    return true;
-  });
-
-  const clearedTotal = clearedPersonaJobCount + clearedSelfTriggerCount;
-  if (clearedTotal > 0) {
-    log.info(
-      `Cleared ${clearedTotal} queued self-reply item(s) for channel ${channelId} ` +
-        `(personaJobs=${clearedPersonaJobCount}, selfTriggers=${clearedSelfTriggerCount}).`,
-    );
-    discardQueuedMessages(removedMessages, "self_reply_work_cleared");
-  }
-
-  return {
-    clearedPersonaJobCount,
-    clearedSelfTriggerCount,
-  };
 }
 
 export function clearQueuedNudgeWork(channelId: string): QueuedMessage[] {

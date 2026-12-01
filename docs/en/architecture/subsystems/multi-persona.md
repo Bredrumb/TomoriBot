@@ -79,7 +79,7 @@ To prevent uncontrolled cascades, `server_chat_configs.cascade_limit` (default 3
 
 - **First trigger free**: The initial persona activation in a trigger session does not consume the cascade budget.
 - **Shared counter**: All subsequent automatic triggers in the session (multi-persona co-matches or persona-to-persona chain mentions) increment a channel-scoped counter.
-- **Bypass**: Slash commands (`isManuallyTriggered = true`) and stop responses bypass the cascade counter.
+- **Bypass**: Slash commands (`isManuallyTriggered = true`) bypass the cascade counter.
 - **Session reset**: The counter resets when a real user sends a message or after 30 minutes of inactivity (`SELF_REPLY_CHAIN_TTL_MS`).
 - **Streaming interrupts**: If an incoming message carries an explicit trigger for a different persona while a stream is active, it bypasses follow-up mode and queues as a separate turn.
 

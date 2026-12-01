@@ -23,7 +23,7 @@ type ChatSendOrigin =
   | "model_fallback"
   | "key_retry"
   | "tool_continuation";
-export type ChatInvocationSource = "message" | "queue" | "persona_job" | "retry" | "manual" | "stop";
+export type ChatInvocationSource = "message" | "queue" | "persona_job" | "retry" | "manual";
 
 type DiagnosticEvent =
   | {
@@ -151,13 +151,11 @@ export function sourceOf(incoming: ChatIncoming): DiagnosticEvent & { kind: "inv
       ? "retry"
       : incoming.isPersonaJob
         ? "persona_job"
-        : incoming.isStopResponse
-          ? "stop"
-          : incoming.isFromQueue
-            ? "queue"
-            : incoming.isManuallyTriggered
-              ? "manual"
-              : "message";
+        : incoming.isFromQueue
+          ? "queue"
+          : incoming.isManuallyTriggered
+            ? "manual"
+            : "message";
   return { kind: "invocation_started", source, retryCount: incoming.retryCount };
 }
 

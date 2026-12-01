@@ -34,7 +34,6 @@ describe("selectTurnPrefillText", () => {
       { isUserImpersonation: true },
       { isUserImpersonation: false, reasoningQuery: "why?" },
       { isUserImpersonation: false, reminderRecipientID: "42" },
-      { isUserImpersonation: false, isStopResponse: true },
     ];
     for (const incoming of skipped) {
       expect(selectTurnPrefillText(incoming, "Server")).toBeNull();

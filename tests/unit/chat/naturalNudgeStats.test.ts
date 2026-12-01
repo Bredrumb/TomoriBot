@@ -62,7 +62,6 @@ function makeContext(isNaturalNudge: boolean, threadParentId?: string): ChatTurn
     isPersonaJob: false,
     shouldApplyTextQuota: false,
     simplifiedMessages: [],
-    isStopResponse: false,
     reunionPresence: null,
     textQuotaTriggerKey: "nudge:7:message_1",
     expressionDelivery: { delivered: null },

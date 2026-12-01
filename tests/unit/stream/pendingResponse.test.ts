@@ -1,4 +1,4 @@
-import { Collection, REST, type Client, type GuildMember, type Message, type TextChannel } from "discord.js";
+import { Collection, REST, type Client, type GuildMember, type TextChannel } from "discord.js";
 import { afterEach, describe, expect, it, mock } from "bun:test";
 import { humanizerSettingsFromDegree } from "@/constants/humanizer";
 import type { ProcessedChunk, StreamConfig, StreamContext, StreamProvider } from "@/types/stream/interfaces";
@@ -243,7 +243,7 @@ describe("pending stream presentation", () => {
     expect(send).not.toHaveBeenCalled();
   });
 
-  it("skips typing when a natural stop arrives during held-text mention resolution", async () => {
+  it("skips typing when a user stop arrives during held-text mention resolution", async () => {
     const { context, provider, send } = fixture([{ type: "text", content: "Hello @Juno." }]);
     const lookupStarted = Promise.withResolvers<void>();
     const members = Promise.withResolvers<Collection<string, GuildMember>>();
@@ -259,7 +259,6 @@ describe("pending stream presentation", () => {
     context.channel = Object.assign(channel, { client: context.client, send });
     const requestTyping = mock(async () => {});
     context.onVisibleText = requestTyping;
-    const stopMessage = { id: "1750000000000000095", channel, author: { id: "1750000000000000096" } } as Message;
     const stream = new StreamOrchestrator().streamToDiscord(provider, config, context);
     try {
       await Promise.race([
@@ -268,17 +267,13 @@ describe("pending stream presentation", () => {
           throw new Error("Stream finished before member lookup");
         }),
       ]);
-      StreamOrchestrator.requestStop(channel.id, stopMessage.author.id, {
-        originalStopMessage: stopMessage,
-        client: context.client,
-      });
+      StreamOrchestrator.requestStop(channel.id, "1750000000000000096");
     } finally {
       members.resolve(new Collection());
       await stream;
     }
 
     const result = await stream;
-    expect(StreamOrchestrator.getAndClearStopContext(channel.id)?.originalStopMessage).toBe(stopMessage);
     expect(result.status).toBe("stopped_by_user");
     expect(result.pendingResponse).toBeUndefined();
     expect(requestTyping).not.toHaveBeenCalled();

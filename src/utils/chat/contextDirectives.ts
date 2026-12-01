@@ -80,13 +80,12 @@ function buildQueuedReplyAttachmentSummary(message: Message): string | null {
   return parts.length > 0 ? parts.join(", ") : null;
 }
 
-// Scene and non-stop system turns stay excluded because they anchor on shared or arbitrary latest messages, which
-// would reply to the wrong author.
+// Scene and system turns stay excluded because they anchor on shared or arbitrary latest messages, which would reply
+// to the wrong author.
 export function answersQueuedTriggerMessage(
-  incoming: Pick<ChatIncoming, "isFromQueue" | "isStopResponse" | "sceneTurn" | "textQuotaSource">,
+  incoming: Pick<ChatIncoming, "isFromQueue" | "sceneTurn" | "textQuotaSource">,
 ): boolean {
-  if (!incoming.isFromQueue || incoming.sceneTurn) return false;
-  return incoming.isStopResponse === true || incoming.textQuotaSource !== "system";
+  return incoming.isFromQueue && !incoming.sceneTurn && incoming.textQuotaSource !== "system";
 }
 
 export function buildQueuedReplyDirective(

@@ -1,5 +1,4 @@
 import { findProviderRequestDeniedError } from "@/utils/provider/providerUsage";
-import type { Client, Message } from "discord.js";
 import type { StreamResult } from "@/types/provider/interfaces";
 import type {
   StreamOrchestrator as IStreamOrchestrator,
@@ -27,7 +26,6 @@ import {
   cleanupOldStopRequests,
   clearStopRequest,
   deleteStopRequest,
-  getAndClearStopContext,
   getStopReason,
   hasExternalStopRequest,
   hasStopRequest,
@@ -37,7 +35,6 @@ import {
   peekStopRequest,
   requestFollowUp,
   requestStop,
-  type StreamStopContext,
 } from "@/utils/discord/stream/stopRequests";
 import { isUserImpersonationStreamContext, StreamUiUpdater } from "@/utils/discord/stream/uiUpdater";
 import { createStreamTextProcessingConfig } from "@/utils/discord/stream/textConfig";
@@ -72,8 +69,8 @@ export class StreamOrchestrator implements IStreamOrchestrator {
 
   private readonly errorUi = new StreamErrorUi();
 
-  public static requestStop(channelId: string, requesterId?: string, stopContext?: StreamStopContext): boolean {
-    return requestStop(channelId, requesterId, stopContext);
+  public static requestStop(channelId: string, requesterId?: string): boolean {
+    return requestStop(channelId, requesterId);
   }
 
   public static hasStopRequest(channelId: string): boolean {
@@ -82,10 +79,6 @@ export class StreamOrchestrator implements IStreamOrchestrator {
 
   public static clearStopRequest(channelId: string): void {
     clearStopRequest(channelId);
-  }
-
-  public static getAndClearStopContext(channelId: string): { originalStopMessage: Message; client: Client } | null {
-    return getAndClearStopContext(channelId);
   }
 
   public static requestFollowUp(channelId: string, requesterId: string): boolean {
@@ -298,12 +291,11 @@ export class StreamOrchestrator implements IStreamOrchestrator {
     // issue a rejected send that re-registers a sticky stop.
     const shouldSkipBufferFlush =
       context.holdResponseText ||
-      ((stopRequest?.requesterId === "flush_limit" ||
-        stopRequest?.requesterId === "speaker_guard" ||
-        stopRequest?.requesterId === "channel_deleted" ||
-        stopRequest?.requesterId === "missing_access" ||
-        stopRequest?.requesterId === "send_message_limit") &&
-        !stopRequest?.stopContext);
+      stopRequest?.requesterId === "flush_limit" ||
+      stopRequest?.requesterId === "speaker_guard" ||
+      stopRequest?.requesterId === "channel_deleted" ||
+      stopRequest?.requesterId === "missing_access" ||
+      stopRequest?.requesterId === "send_message_limit";
 
     clearStopRequest(context.channel.id);
     if ((state.buffer.length > 0 || this.delivery.hasPendingAggregatedText(state)) && !shouldSkipBufferFlush) {
@@ -492,8 +484,7 @@ export class StreamOrchestrator implements IStreamOrchestrator {
       const stopped = await this.tryResolveLoopStop(state, config, context, textConfig, metrics);
       if (stopped) return stopped;
     }
-    // Clear internal stop IDs tripped by flushFinalBuffer so they cannot abort the next stream while preserving
-    // user stops with stopContext.
+    // Clear internal stop IDs tripped by flushFinalBuffer so they cannot abort the next stream.
     if (INTERNAL_STOP_REQUESTER_IDS.has(peekStopRequest(context.channel.id)?.requesterId ?? "")) {
       clearStopRequest(context.channel.id);
     }
@@ -552,8 +543,7 @@ export class StreamOrchestrator implements IStreamOrchestrator {
         }
         // The reviewed prefix remains deliverable when replay reaches the same foreign-speaker boundary.
         const replayStop = peekStopRequest(context.channel.id);
-        if (replayStop?.requesterId === "speaker_guard" && !replayStop.stopContext)
-          clearStopRequest(context.channel.id);
+        if (replayStop?.requesterId === "speaker_guard") clearStopRequest(context.channel.id);
         if (!abortSignal?.aborted && !hasStopRequest(context.channel.id)) {
           await this.segmentProcessor.flushHeldOrphanPunctuation(
             "final",

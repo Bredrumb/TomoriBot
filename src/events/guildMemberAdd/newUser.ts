@@ -371,7 +371,6 @@ async function sendWelcome(params: {
       isFromQueue: false,
       isManuallyTriggered: true,
       forceReason: false,
-      isStopResponse: false,
       selectedPersonaId: personaId,
       isPersonaJob: false,
       isUserImpersonation: false,

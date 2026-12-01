@@ -226,15 +226,11 @@ describe("internal stop requests do not outlive their stream", () => {
     expect(hasStopRequest(CHANNEL_ID)).toBe(false);
   });
 
-  it("preserves a user stop that is still waiting to produce its follow-up response", () => {
+  it("keeps a pending user stop when an internal stop is raised", () => {
     deleteStopRequest(CHANNEL_ID);
-    requestStop(CHANNEL_ID, "user_123", {
-      originalStopMessage: {} as never,
-      client: {} as never,
-    });
+    requestStop(CHANNEL_ID, "user_123");
 
     expect(requestStop(CHANNEL_ID, "pending_response_limit")).toBe(false);
-    clearStopRequest(CHANNEL_ID);
 
     expect(peekStopRequest(CHANNEL_ID)?.requesterId).toBe("user_123");
     deleteStopRequest(CHANNEL_ID);

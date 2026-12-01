@@ -238,7 +238,7 @@ export async function enforceServerTriggerCooldownForAdmission(params: {
 // Intentionally ignores credential route, because a turn planned on personal credentials only hits server text quota
 // when it falls back to server.
 export function shouldApplyServerTextQuota(incoming: ChatIncoming, isDMChannel: boolean | undefined): boolean {
-  if (isDMChannel || incoming.isStopResponse) return false;
+  if (isDMChannel) return false;
   if (incoming.reminderData) return incoming.reminderData.created_by_user_id != null;
   return incoming.textQuotaSource === "user";
 }
@@ -344,7 +344,6 @@ export async function checkTextQuotaForAdmission(params: {
 }
 
 export async function evaluateChatAccess(params: {
-  isStopResponse: boolean;
   isDMChannel: boolean;
   isManuallyTriggered?: boolean;
   isSelfMessage: boolean;
@@ -359,16 +358,6 @@ export async function evaluateChatAccess(params: {
   userId?: number | null;
   allPersonas: TomoriState[];
 }): Promise<ChatAccessState> {
-  if (params.isStopResponse) {
-    return {
-      whitelistStatus: null,
-      personalSpotlightStatus: null,
-      allowedPersonaIds: null,
-      blockedPersonaIds: new Set(),
-      rejectedByWhitelist: false,
-    };
-  }
-
   const whitelistStatus = await getCachedWhitelistStatus(
     params.guildDiscId || params.fallbackUserDiscId,
     params.message.channelId,
@@ -417,13 +406,12 @@ export async function evaluateChatAccess(params: {
 
 async function resolveBlockedPersonaIdsForTrigger(params: {
   isDMChannel: boolean;
-  isStopResponse: boolean;
   guildDiscId: string;
   serverId: number;
   fallbackUserDiscId: string;
   allPersonas: TomoriState[];
 }): Promise<Set<number>> {
-  if (params.isDMChannel || params.isStopResponse) {
+  if (params.isDMChannel) {
     return new Set();
   }
 

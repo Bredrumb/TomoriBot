@@ -226,7 +226,6 @@ describe("chat turn latency", () => {
     expect(sourceOf({ retryCount: 1, isPersonaJob: true, isFromQueue: true } as ChatIncoming).source).toBe("retry");
     for (const [flag, source] of [
       ["isPersonaJob", "persona_job"],
-      ["isStopResponse", "stop"],
       ["isFromQueue", "queue"],
       ["isManuallyTriggered", "manual"],
     ] as const) {

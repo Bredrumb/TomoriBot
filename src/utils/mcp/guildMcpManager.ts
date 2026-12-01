@@ -31,7 +31,7 @@ interface GuildMcpRoute {
   connection: GuildMCPConnection;
 }
 
-export interface GuildMcpRouting {
+interface GuildMcpRouting {
   routes: Map<string, GuildMcpRoute>;
   replaced: Set<string>;
 }
