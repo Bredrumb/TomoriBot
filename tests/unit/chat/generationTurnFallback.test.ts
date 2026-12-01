@@ -7,7 +7,7 @@ import { buildPersonaSpriteContextItem } from "@/utils/text/context/personaSprit
 import { clearPersonaSpriteCache, setPersonaSpriteCache } from "@/utils/cache/personaSpriteCacheStore";
 import type { ToolParameterSchema } from "@/types/tool/interfaces";
 import { stubGlobalFetch } from "../../helpers/fetchStub";
-import type { Client, Message } from "discord.js";
+import { REST, type Client, type Message } from "discord.js";
 import type { LlmRow, TomoriState } from "@/types/db/schema";
 import { ContextItemTag } from "@/types/misc/context";
 import type { ProviderConfig, StreamResult } from "@/types/provider/interfaces";
@@ -36,8 +36,12 @@ import { VERBATIM_TOOL_CALLING_NUDGE } from "@/utils/tools/verbatimToolCalling";
 import { computeSafeInputBudget } from "@/utils/text/contextTruncator";
 import { sumTurnUsage } from "@/utils/text/tokenEstimate";
 import { STREAM_INTERRUPTED_CODE } from "@/utils/provider/providerErrorClassification";
+import { runChatStream } from "../../helpers/chatStream";
+import { stubAllShardOwnership } from "../../helpers/shardOwnership";
 
-const queuedResults: GenerationTurnResult[] = [];
+stubAllShardOwnership();
+
+const queuedResults: Array<GenerationTurnResult | ((params: ToolLoopParams) => Promise<GenerationTurnResult>)> = [];
 // Parallel to queuedResults: delivered-message refs each attempt pushes into the sink before returning.
 const queuedDeliveries: Array<Array<{ messageId: string; channelId: string; webhookId: string | null }> | undefined> =
   [];
@@ -355,7 +359,8 @@ async function runToolLoopMock(params: ToolLoopParams): Promise<GenerationTurnRe
       }
       params.context.streamingContext.deliveredMessageRefs.push(...deliveries);
     }
-    const next = queuedResults.shift();
+    const queued = queuedResults.shift();
+    const next = typeof queued === "function" ? await queued(params) : queued;
     if ((next?.streamResults[0]?.data as { deliveryStatus?: string } | undefined)?.deliveryStatus === "unconfirmed") {
       params.context.streamingContext.deliveryState ??= { unconfirmed: false };
       params.context.streamingContext.deliveryState.unconfirmed = true;
@@ -1887,6 +1892,39 @@ describe("runGenerationTurn fallback behavior", () => {
     expect(context.streamingContext.outputPrefill).toBe("Tomori: First half.");
     expect(sink.emittedErrors).toHaveLength(0);
     expect(result.personaResponses[0]?.text).toBe("First half.\nsecond half.");
+  });
+
+  it.each(["model fallback", "key rotation"] as const)("can start deferred typing after %s", async (retry) => {
+    rotationEnabled = retry === "key rotation";
+    const context = makeContext(makeLlm(1, "primary-model"), makeLlm(2, "fallback-model"));
+    context.shouldSurfaceUserErrors = false;
+    const events: string[] = [];
+    Object.assign(context.channel, {
+      client: { rest: new REST() },
+      send: async () => {
+        events.push("post");
+        return { id: "sent_1", channelId: context.channel.id, webhookId: null, author: { id: "bot_1" } };
+      },
+    });
+    context.streamingContext.requestTyping = async (reason) => {
+      if (!events.includes("typing")) events.push(reason === "text" ? "typing" : reason);
+    };
+    queuedResults.push(personalRouteFailure(), async (params) => {
+      expect(events).toEqual([]);
+      const text = "I have an answer.";
+      const stream = await runChatStream(params.context, [{ type: "text", content: text }]);
+      expect(stream).toMatchObject({ status: "completed" });
+      return { ...successfulReply(text), streamResults: [stream] };
+    });
+
+    const { runGenerationTurn } = await import("@/utils/chat/generationTurn");
+    const result = await runGenerationTurn(context, collectingSink());
+
+    expect(result).toMatchObject({ status: "completed" });
+    expect(events).toEqual(["typing", "post"]);
+    expect(toolLoopCalls.map(({ model, apiKey }) => (rotationEnabled ? apiKey : model))).toEqual(
+      rotationEnabled ? ["server-pool-41", "server-pool-42"] : ["primary-model", "fallback-model"],
+    );
   });
 
   it("completes with the posted text when the continuation has nothing to add", async () => {

@@ -74,11 +74,13 @@ turns, context message counts, attempt model labels, tool iterations, and Discor
 raw message content, prompts, user IDs, and raw channel IDs. The in-memory trace store retains at most 5,000
 traces for one hour.
 
-The timeline also records `typing_started` after the initial typing request completes,
-`context_built` after context assembly (history REST duration, reply fetch count, participant
-preparation duration, and native build duration), and `provider_first_chunk` on the first stream
-progress callback for each provider call. The progress callback runs when a chunk reaches the
-stream consumer, before chunk processing, and also refreshes the existing stream watchdog.
+The timeline records `typing_deferred` when a spontaneous turn skips eager typing and
+`typing_started` when the initial typing request succeeds. A spontaneous turn may finish without
+requesting typing. It also records `context_built` after context assembly (history REST duration,
+reply fetch count, participant preparation duration, and native build duration), and
+`provider_first_chunk` on the first stream progress callback for each provider call. The callback
+runs when a chunk reaches the stream consumer, before chunk processing, and refreshes the stream
+watchdog.
 
 ## Turn latency metric
 

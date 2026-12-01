@@ -24,6 +24,11 @@ export function getActionSelectorNames(): Iterable<string> {
   return ACTION_SELECTORS.keys();
 }
 
+export function toolSuppressesTyping(tool: Tool | undefined, args: Record<string, unknown>): boolean {
+  const suppression = tool?.suppressTyping;
+  return suppression === true || (typeof args.action === "string" && suppression?.includes(args.action) === true);
+}
+
 type ToolActionStreamContext = Pick<
   StreamingContext,
   "disableAllTools" | "disableReminderTool" | "disableTaskCreation" | "disableRecentMessageReplyTool"

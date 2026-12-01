@@ -133,6 +133,7 @@ export interface StreamingContext {
   emptyResponseRetryCount?: number;
   // Adapters invoke this on visible or provider-side stream progress, so outer watchdogs can refresh their timers.
   onStreamProgress?: () => void;
+  requestTyping?: (reason: "text" | "tool") => Promise<void>;
   // Listed tools end the turn on success without hardcoding a mode, so hidden agent turns stop the streaming loop
   // after their target tool finishes.
   endTurnAfterTools?: string[];
@@ -297,6 +298,7 @@ export interface Tool {
   requiresPermissions?: string[];
   requiresFeatureFlag?: string;
   requiresFollowUp?: boolean;
+  suppressTyping?: true | readonly string[];
 }
 
 export abstract class BaseTool implements Tool {
@@ -305,6 +307,7 @@ export abstract class BaseTool implements Tool {
   abstract category: ToolCategory;
   abstract parameters: ToolParameterSchema;
   requiredModelCapabilities?: ToolModelCapabilityRequirements;
+  declare suppressTyping?: Tool["suppressTyping"];
 
   isAvailableFor(_provider: string): boolean {
     return true;

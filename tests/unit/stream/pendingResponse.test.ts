@@ -1,10 +1,10 @@
-import { REST } from "discord.js";
+import { Collection, REST, type Client, type GuildMember, type Message, type TextChannel } from "discord.js";
 import { afterEach, describe, expect, it, mock } from "bun:test";
-import type { Client, TextChannel } from "discord.js";
 import { humanizerSettingsFromDegree } from "@/constants/humanizer";
 import type { ProcessedChunk, StreamConfig, StreamContext, StreamProvider } from "@/types/stream/interfaces";
 import { StreamOrchestrator } from "@/utils/discord/streamOrchestrator";
 import { createPersona } from "../../helpers/fixtures";
+import { createGuildTextChannel } from "../../helpers/discordChannels";
 
 const config: StreamConfig = {
   model: "fixture",
@@ -240,6 +240,48 @@ describe("pending stream presentation", () => {
     expect(result.status).toBe("stopped_by_user");
     expect(result.pendingResponse).toBeUndefined();
     expect(result.usage).toEqual({ inputTokens: 12, outputTokens: 2 });
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("skips typing when a natural stop arrives during held-text mention resolution", async () => {
+    const { context, provider, send } = fixture([{ type: "text", content: "Hello @Juno." }]);
+    const lookupStarted = Promise.withResolvers<void>();
+    const members = Promise.withResolvers<Collection<string, GuildMember>>();
+    const channel = createGuildTextChannel(context.channel.id);
+    Object.assign(channel.guild, {
+      members: {
+        search: async () => {
+          lookupStarted.resolve();
+          return members.promise;
+        },
+      },
+    });
+    context.channel = Object.assign(channel, { client: context.client, send });
+    const requestTyping = mock(async () => {});
+    context.onVisibleText = requestTyping;
+    const stopMessage = { id: "1750000000000000095", channel, author: { id: "1750000000000000096" } } as Message;
+    const stream = new StreamOrchestrator().streamToDiscord(provider, config, context);
+    try {
+      await Promise.race([
+        lookupStarted.promise,
+        stream.then(() => {
+          throw new Error("Stream finished before member lookup");
+        }),
+      ]);
+      StreamOrchestrator.requestStop(channel.id, stopMessage.author.id, {
+        originalStopMessage: stopMessage,
+        client: context.client,
+      });
+    } finally {
+      members.resolve(new Collection());
+      await stream;
+    }
+
+    const result = await stream;
+    expect(StreamOrchestrator.getAndClearStopContext(channel.id)?.originalStopMessage).toBe(stopMessage);
+    expect(result.status).toBe("stopped_by_user");
+    expect(result.pendingResponse).toBeUndefined();
+    expect(requestTyping).not.toHaveBeenCalled();
     expect(send).not.toHaveBeenCalled();
   });
 

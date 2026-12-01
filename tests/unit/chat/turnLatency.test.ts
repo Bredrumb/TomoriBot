@@ -98,7 +98,7 @@ describe("chat turn latency", () => {
           }) as ChatAdmission,
       ),
       spyOn(channelQueue, "runWithChannelLock").mockImplementation(async (admitted, callback) => {
-        return await callback({ admission: admitted } as Parameters<typeof callback>[0], async () => {});
+        return await callback({ admission: admitted } as Parameters<typeof callback>[0]);
       }),
       spyOn(planner, "planChatTurns").mockImplementation(async (lockedTurn) => ({
         lockedTurn,

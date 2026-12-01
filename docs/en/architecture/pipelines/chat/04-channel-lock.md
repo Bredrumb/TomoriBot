@@ -17,17 +17,22 @@ flowchart TD
   entry["runWithChannelLock(admission, callback)"] -->|"skipLock === true"| reuse["invoke callback(reuseOuterLock)"]
   entry -->|"skipLock !== true"| stale["releaseStaleChannelLockIfExpired()"]
   stale --> acquire["acquireChannelLockForTurn()<br/>sets isLocked, initializes AbortController"]
-  acquire --> cb["callback(lockedTurn, startTyping)<br/>startDiscordTypingKeepalive() (8s cadence)"]
+  acquire --> cb["callback(lockedTurn)<br/>requestChannelTyping() can start keepalive (8s cadence)"]
   cb --> release["finally: releaseChannelLockAndReplayQueue()<br/>stops typing, aborts turn controller"]
   release -->|"stopContext present"| stop["setImmediate(handleStopResponse)"]
   release -->|"messageQueue has items"| replay["setImmediate(processQueuedMessage)"]
 ```
 
-The first turn starts typing alongside context building and waits for both before generation, so
-the initial typing indicator cannot arrive after the reply. `typing_started` records completion of
-the initial request. After that request settles, the keepalive starts only if the same abort
-controller still owns the lock; queued personas can share a trigger message ID across different
-lock acquisitions. A late interval callback clears only its own timer.
+Deliberate turns start typing alongside context building and wait for both before generation.
+Spontaneous turns have `shouldSurfaceUserErrors` set to `false` by the planner. They wait for the
+first reply text or a tool dispatch that calls for typing. Plain prose can start typing while
+the stream buffers it. Markup and possible prefill echoes wait for segment cleanup, including
+on turns that hold text for review.
+Reactions and other tools marked to skip typing can finish without an indicator. Text delivery and
+tool dispatch wait for the initial typing request. After one second, the lock cancels the request
+and the reply proceeds. Cancelling the turn also cancels the request. The keepalive starts only
+after a successful request from the current lock owner. A late interval callback clears only its
+own timer.
 
 The lock entry also owns a bounded history window for the busy stretch: the active turn and its
 queued replays. Later personas and queued user or persona turns can reuse it. Release preserves the
@@ -39,15 +44,17 @@ gateway change signals. A new trigger from an idle channel always starts with a 
 
 When an admitted turn arrives:
 
-- **Re-entrant turns**: calls passing `skipLock=true` (such as empty-response retries) reuse the existing
-  lock entry and its active typing keepalive without acquiring a new lock or resetting timers.
+- **Re-entrant turns** share the lock's typing request. An empty-response retry passing
+  `skipLock=true` can start typing if the outer turn left it deferred.
 - **Lock acquisition**: `acquireChannelLockForTurn()` sets `isLocked = true`, records `lockedAt` and
   `lastProgressAt`, and creates a fresh `AbortController` (`activeTurnAbortController`). The signal is
   available to executing tools via `ToolContext.abortSignal`.
 - **Stale lock recovery**: `releaseStaleChannelLockIfExpired()` checks whether `lastProgressAt` is older
   than `CHANNEL_LOCK_TIMEOUT_MS` (180s). If expired, it aborts the active turn controller, fires the
-  stream kill handle, clears queued messages, and resets the lock. Active operations using `runUnderWatchdog`
-  (such as streaming chunks and tool calls) suppress stale-lock recovery because they enforce their own timeouts.
+  stream kill handle, clears queued messages, and resets the lock. It consumes the expired turn's stop
+  request and schedules any natural-stop response before the next acquisition. Active operations
+  using `runUnderWatchdog` (such as streaming chunks and tool calls) suppress stale-lock recovery
+  because they enforce their own timeouts.
 
 Retry and Continue check live Discord history under the channel lock before claiming the
 [reply controls row](/architecture/subsystems/reply-controls/).

@@ -12,6 +12,7 @@ import {
 
 export class BlockUserTool extends BaseTool {
   name = "block_user";
+  readonly suppressTyping = true;
   description = "Temporarily mute or block a user for the active persona. Stored memories stay intact.";
   category = "discord" as const;
   requiresFeatureFlag = "user_blocking";

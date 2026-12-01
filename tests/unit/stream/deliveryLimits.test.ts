@@ -233,9 +233,10 @@ describe("internal stop requests do not outlive their stream", () => {
       client: {} as never,
     });
 
+    expect(requestStop(CHANNEL_ID, "pending_response_limit")).toBe(false);
     clearStopRequest(CHANNEL_ID);
 
-    expect(hasStopRequest(CHANNEL_ID)).toBe(true);
+    expect(peekStopRequest(CHANNEL_ID)?.requesterId).toBe("user_123");
     deleteStopRequest(CHANNEL_ID);
   });
 });

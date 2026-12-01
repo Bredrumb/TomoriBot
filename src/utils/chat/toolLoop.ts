@@ -55,7 +55,7 @@ import type { ChatTurnContext, GenerationTurnResult, ToolHistoryEntry } from "@/
 import { DISCORD_STREAMING_CONSTANTS } from "@/types/stream/types";
 import { neutralizeFenceRuns } from "@/utils/text/discordTextLimits";
 import { redactToolParametersForStorage } from "@/utils/tools/toolParameterRedaction";
-import { getActionSelector } from "@/utils/tools/toolActions";
+import { getActionSelector, toolSuppressesTyping } from "@/utils/tools/toolActions";
 
 export const MAX_FUNCTION_CALL_ITERATIONS = 100;
 const SOFT_WARN_ITERATION_THRESHOLD = 20;
@@ -984,6 +984,19 @@ async function executeToolCall(
     }
   }
   if (review && responseReviewCancelled(params.context)) return cancelReviewedCall();
+
+  const requestTyping = params.context.streamingContext.requestTyping;
+  if (
+    requestTyping &&
+    !isBlockedByDeliberateAllowlist &&
+    !toolSuppressesTyping(ToolRegistry.getTool(functionName), executionArgs)
+  ) {
+    await requestTyping("tool");
+    if (review && responseReviewCancelled(params.context)) return cancelReviewedCall();
+    if (turnAbortSignal?.aborted || shouldAbortToolCallForStopRequest(params.context.channel.id)) {
+      return { kind: "abort", status: "stopped_by_user" };
+    }
+  }
 
   const startedAt = Date.now();
 

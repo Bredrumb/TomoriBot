@@ -35,6 +35,7 @@ type DiagnosticEvent =
   | { kind: "turns_planned"; count: number }
   | { kind: "context_built"; historyFetchMs: number; replyFetches: number; participantMs: number; nativeMs: number }
   | { kind: "typing_started" }
+  | { kind: "typing_deferred" }
   | { kind: "provider_first_chunk" }
   | { kind: "persona_jobs_queued"; count: number }
   | { kind: "turn_started"; ordinal: number; total: number }
