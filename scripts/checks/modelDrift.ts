@@ -7,6 +7,8 @@ import {
   MODEL_DRIFT_TODO,
   REQUIRED_ALTERNATION_PROVIDERS,
   REQUIRED_PREFIX_PROVIDERS,
+  collectMeteredPriceViolations,
+  collectTokenLimitViolations,
 } from "@/db/seed/catalog/modelSeed";
 import type { DecisionInput, ImageInput, LlmInput, VideoInput } from "@/db/seed/catalog/types";
 
@@ -20,7 +22,7 @@ export interface SourceModel {
   release_date?: string;
   modalities?: { input?: string[]; output?: string[] };
   cost?: { input?: number; output?: number };
-  limit?: { input: number };
+  limit?: { input?: number; context?: number; output?: number };
 }
 type SourceCatalog = Record<string, { models: Record<string, SourceModel>; rejected?: string[] }>;
 export interface Candidate {
@@ -253,11 +255,7 @@ function isSeenEntries(value: unknown): value is SeenEntry[] {
   );
 }
 
-export function findCandidates(
-  source: SourceCatalog,
-  seen: SeenEntry[],
-  catalog: CatalogLookup = catalogRows,
-): { candidates: Candidate[]; free: Candidate[]; covered: string[] } {
+export function findCandidates(source: SourceCatalog, seen: SeenEntry[], catalog: CatalogLookup = catalogRows) {
   const seenKeys = new Set(seen.map(seenKey));
   const candidates: Candidate[] = [];
   const free: Candidate[] = [];
@@ -290,7 +288,35 @@ export function findCandidates(
     const candidate: Candidate = { provider: "openrouter", table: "decisionSections", model, codename: model.id };
     if (!seenKeys.has(seenKey(candidate))) candidates.push(candidate);
   }
-  return { candidates, free, covered };
+  const incompleteChat: string[] = [];
+  const drafts = candidates.filter((candidate) => {
+    if (candidate.table !== "llmSections") return true;
+    const row = {
+      provider: candidate.provider,
+      codename: candidate.codename,
+      desc: MODEL_DRIFT_TODO,
+      ...chatDraftMetadata(candidate),
+    };
+    const violations = [...collectTokenLimitViolations([row]), ...collectMeteredPriceViolations([row])];
+    incompleteChat.push(...violations);
+    return violations.length === 0;
+  });
+  return { candidates: drafts, free, covered, incompleteChat };
+}
+
+function chatDraftMetadata({ provider, model }: Candidate) {
+  const row: Pick<LlmInput, "contextWindow" | "maxOutputTokens" | "inputPricePerMillion" | "outputPricePerMillion"> =
+    {};
+  if (provider !== "openrouter") {
+    const { context, output } = model.limit ?? {};
+    if (typeof context === "number" && Number.isSafeInteger(context) && context > 0) row.contextWindow = context;
+    if (typeof output === "number" && Number.isSafeInteger(output) && output > 0) row.maxOutputTokens = output;
+  }
+  if (provider !== "openrouter" || !FLOATING_ALIAS.test(model.id)) {
+    if (typeof model.cost?.input === "number") row.inputPricePerMillion = model.cost.input;
+    if (typeof model.cost?.output === "number") row.outputPricePerMillion = model.cost.output;
+  }
+  return row;
 }
 
 function renderRow(candidate: Candidate): string {
@@ -306,12 +332,9 @@ function renderRow(candidate: Candidate): string {
     if (model.structured_output) row.supportsStructoutput = true;
     if (REQUIRED_ALTERNATION_PROVIDERS.has(provider)) row.strictRoleAlternation = true;
     if (REQUIRED_PREFIX_PROVIDERS.has(provider)) row.supportsPrefixCompletion = true;
-    if (provider !== "openrouter" || !FLOATING_ALIAS.test(model.id)) {
-      if (typeof model.cost?.input === "number") row.inputPricePerMillion = model.cost.input;
-      if (typeof model.cost?.output === "number") row.outputPricePerMillion = model.cost.output;
-    }
+    Object.assign(row, chatDraftMetadata(candidate));
   } else if (table === "decisionSections") {
-    if (!model.limit) throw new Error(`Missing decision input limit: ${codename}`);
+    if (model.limit?.input === undefined) throw new Error(`Missing decision input limit: ${codename}`);
     row.inputTokenLimit = model.limit.input;
     if (model.modalities?.input?.includes("image")) row.seesImages = true;
     row.inputPricePerMillion = model.cost?.input;
@@ -416,6 +439,7 @@ export function sourceAdvisories(source: SourceCatalog): {
   absent: string[];
   unsupportedMedia: string[];
   rejectedDecisions?: string[];
+  incompleteChat?: string[];
 } {
   const absent: string[] = [];
   for (const table of ["llmSections", "imageSections", "videoSections", "decisionSections"] as const) {
@@ -518,7 +542,7 @@ export function report(
     "",
     "## Review",
     "",
-    "1. Verify each row against the provider. Fixed OpenRouter chat models carry a drafted fallback price; chat aliases have none. Decision rows carry discovered input limits and prices, including aliases. Keep a Decision row only if it adds a distinct use case or replaces an existing choice. Decline overlapping drafts by deleting their rows and keeping their seen entries.",
+    "1. Verify limits, prices, and capabilities against the provider. Keep a Decision row only if it adds a distinct use case or replaces an existing choice.",
     `2. Replace each \`${MODEL_DRIFT_TODO}\` English description, then tick its box below. Avoid "latest" in descriptions, and fix older rows a new model makes stale. Translations are optional and fall back to English.`,
     "3. Commented flags had no source evidence. Uncomment one only after verifying it, and delete the rest. `isFree` and `isUncensored` never have source metadata.",
     "4. Moving `isDefault` or `isSmartest` to a newer row is fine with a stated reason. Each provider keeps exactly one of each.",
@@ -565,6 +589,11 @@ export function report(
       "A model missing from models.dev or the OpenRouter Decision catalog is not evidence of retirement.",
     ),
     ...collapsible(
+      "Chat models missing required metadata",
+      advisories.incompleteChat ?? [],
+      "The workflow retries these models on later runs. Add a row by hand if you can verify the missing fields with the provider.",
+    ),
+    ...collapsible(
       "Decision models needing valid metadata",
       advisories.rejectedDecisions ?? [],
       "These OpenRouter entries failed runtime discovery validation (text/decisions modalities, documented input limit, or finite nonnegative prices). They stay eligible for discovery once their metadata is corrected.",
@@ -605,7 +634,8 @@ async function main(): Promise<void> {
   const seenRaw: unknown = await Bun.file(SEEN_URL).json();
   if (!isSeenEntries(seenRaw)) throw new Error("Invalid model drift seen file");
   const seen = seenRaw;
-  const { candidates, free, covered } = findCandidates(raw, seen);
+  const { candidates, free, covered, incompleteChat } = findCandidates(raw, seen);
+  for (const violation of incompleteChat) console.warn(violation);
   for (const id of raw["openrouter-decisions"]?.rejected ?? []) console.warn(`Decision metadata rejected: ${id}`);
   for (const candidate of candidates) console.log(`${candidate.provider}\t${candidate.table}\t${candidate.codename}`);
   for (const item of covered) console.log(item);
@@ -618,7 +648,10 @@ async function main(): Promise<void> {
     );
   }
   if (reportIndex !== -1)
-    await writeFile(args[reportIndex + 1], report(candidates, free, sourceAdvisories(raw), new Date(), covered));
+    await writeFile(
+      args[reportIndex + 1],
+      report(candidates, free, { ...sourceAdvisories(raw), incompleteChat }, new Date(), covered),
+    );
   if (!write && !baseline) return;
   const offeredAt = new Date().toISOString().slice(0, 10);
   const additions = [...candidates, ...free].map((candidate) => ({

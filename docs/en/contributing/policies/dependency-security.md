@@ -44,6 +44,17 @@ Both lists match the advisory ID exactly as reported. Many npm advisories have n
 GHSA ID is the one to use: `bun audit --json` shows the `url`, and a missing CVE appears as a
 `cvss.score` of `0` with a null `vectorString`.
 
+## Release-age cooldown
+
+`minimumReleaseAge` in `bunfig.toml` makes `bun install`, `bun add`, and `bun update` skip any version
+published in the last seven days. The audits above only catch reported advisories, and the cooldown
+covers the gap before a hijacked release is reported and unpublished. It applies only when Bun
+resolves a version, so frozen installs in CI and the Docker build accept whatever `bun.lock` records.
+
+An override to a fix younger than seven days fails with `blocked by minimum-release-age`. Resolve it
+once with `bun install --minimum-release-age=0` and review the `bun.lock` diff; later installs keep
+the locked version.
+
 ## Active exceptions
 
 ### Docs math dependencies
@@ -94,7 +105,7 @@ and the Windows CUDA torch wheels do not depend on it (the Linux ones depend on 
 community build that packages Triton for Windows; keep its minor version on the Triton release the
 pinned torch expects (torch 2.10 uses Triton 3.6) and move both together.
 
-The following individual Dependabot alerts accept risk within the current server interface:
+The following advisories accept risk within the current server interface:
 
 - **`GHSA-rrmf-rvhw-rf47` / `CVE-2025-3000`, torch**: retain the coordinated Torch/Torchaudio 2.10
   backend pins. The [reported crash](https://github.com/pytorch/pytorch/issues/149623) requires
@@ -110,8 +121,7 @@ The following individual Dependabot alerts accept risk within the current server
   callers gain control over model assets. See the
   [upstream report](https://github.com/huggingface/accelerate/issues/4067).
 
-Record these dismissals on the individual GitHub alerts with the reasons above. Bun audit ignore
-lists and Trivy exceptions do not suppress Python Dependabot alerts.
+No automated gate scans these Python packages, so check their advisories whenever `uv.lock` changes.
 
 ## Adding an exception
 
