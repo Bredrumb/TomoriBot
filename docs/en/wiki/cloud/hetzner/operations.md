@@ -310,7 +310,8 @@ Release is reused rather than published again.
 
 Protect `release` and restrict the `production` and `hetzner-staging` GitHub environments to that
 branch. Require an operator's approval on `production`, so a change that reaches `release` cannot
-deploy until someone approves the run. Give staging its own Discord application, safe database, callback hostname, tunnel,
+deploy until someone approves the run. Restrict updates to `release` to the operator, because any
+workflow committed there can use the self-hosted runner. Give staging its own Discord application, safe database, callback hostname, tunnel,
 deployment encryption key, and environment secrets. A restored production database must keep
 its gateway stopped and must never be registered as an automated staging target.
 
@@ -319,8 +320,8 @@ its gateway stopped and must never be registered as an automated staging target.
 Run the host installer from the reviewed release checkout before registering a runner. It
 reserves host UID 999 as `tomori-postgres`, because the PostgreSQL container runs as that UID and
 any account holding it owns the database files and processes. It then creates `tomori-ci`,
-installs the root deployment entry point, and grants that account only
-passwordless execution of `/usr/local/lib/tomoribot/deploy-request.py` without arguments. Leave
+installs the root deployment entry point, and grants that account only passwordless execution of
+`/usr/local/lib/tomoribot/deploy-request.py` without arguments and of one fixed alert. Leave
 the account outside the Docker and sudo groups; it has no SSH login. SSH remains restricted
 to operator CIDRs, and the runner connects outbound to GitHub.
 
@@ -332,6 +333,13 @@ deployment. The root entry point independently requires a current `release` run 
 and an artifact whose downloaded SHA256 matches GitHub's artifact digest. It also checks the
 target, commit, and allowed image repositories. A different workflow or fork cannot supply
 commands, migration scripts, or an image repository to the root process.
+
+Approving a pull request's workflow run would otherwise let its code run as `tomori-ci` on the
+host. The runner therefore runs `runner-job-started.sh` before every job and refuses any job except
+`deploy` from `deploy-hetzner.yml` on `release`, triggered by a push or a manual run. A pull
+request's run carries its own `refs/pull/...` ref, so editing that workflow in a pull request does
+not pass. Each refusal is logged under `tomoribot-runner-hook` and sends the "runner refused a job"
+alert.
 
 1. Copy `deployment.example.json` to `/etc/tomoribot/deploy/config.json`, mode 0600. Set the
    repository, exact Docker Hub repository names, and `target` (`hetzner-staging` or `production`).
@@ -369,6 +377,10 @@ commands, migration scripts, or an image repository to the root process.
    Limit the runner service to 512 MiB with a systemd `MemoryMax` setting; build work stays on
    hosted runners. Confirm the account cannot read `/etc/tomoribot`, application data, backups,
    or the Docker socket, and cannot run other sudo commands. Keep the runner updated.
+7. Run `install-host.sh` again after installing the runner service. It adds a systemd drop-in that
+   sets `ACTIONS_RUNNER_HOOK_JOB_STARTED` to the pre-job check, kept in root-owned files the runner
+   account cannot change. Restart the runner service while no job is running so it loads the
+   setting.
 
 Application updates give `secrets.db.json` precedence over the incoming database settings.
 They retain all host-local `CRYPTO_SECRET` fields, including the current-version selector,

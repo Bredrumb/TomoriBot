@@ -11,6 +11,13 @@ for script in bootstrap migrate verify-host deploy; do
 done
 install -d -m 0755 /usr/local/lib/tomoribot
 install -m 0755 deploy-request.py /usr/local/lib/tomoribot/deploy-request.py
+install -m 0755 runner-job-started.sh /usr/local/lib/tomoribot/runner-job-started.sh
+for runner_unit in /etc/systemd/system/actions.runner.*.service; do
+  [[ -e $runner_unit ]] || continue
+  install -d -m 0755 "$runner_unit.d"
+  printf '[Service]\nEnvironment=ACTIONS_RUNNER_HOOK_JOB_STARTED=/usr/local/lib/tomoribot/runner-job-started.sh\n' \
+    > "$runner_unit.d/job-started-hook.conf"
+done
 install -d -m 0700 /etc/tomoribot/deploy /var/lib/tomoribot-deploy
 if ! getent passwd 999 >/dev/null; then
   useradd --system --uid 999 --gid nogroup --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin tomori-postgres
