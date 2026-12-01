@@ -52,7 +52,10 @@ resources on ARM64; CX33 and CPX32 provide them on AMD64. Images must match the 
    Run `sudo bash deploy/hetzner/install-host.sh`.
 
 The installer writes files under `/etc/tomoribot` and installs backup and alert units. It does
-not start the bot, reverse proxy, or timers. Database credentials remain outside Git.
+not start the bot, reverse proxy, or timers. Database credentials remain outside Git. It also adds
+a PAM session hook to `sshd` and `login` that emails every login, except `grafana-tunnel`
+reconnects, through the alert settings described under [Off-site backups](#off-site-backups). The
+hook is optional, so missing settings or an unreachable email API never block a login.
 
 ## Build images for the host
 
@@ -251,8 +254,21 @@ GPG_RECIPIENT=REPLACE_WITH_THE_FULL_PUBLIC_KEY_FINGERPRINT
 ```
 
 The backup directory also needs `storagebox_ed25519` and `storagebox_known_hosts`; the bootstrap
-already created `pgpass`. Store an operator-channel webhook URL in the root-only curl config
-`/etc/tomoribot/alert-webhook.curl`. Do not put credentials in shell arguments or command history.
+already created `pgpass`. Failure and login alerts are emailed through the
+[Resend API](https://resend.com/docs/api-reference/emails/send-email). Create a sending-only API
+key and store it with the sender and operator addresses in root-only
+`/etc/tomoribot/alert-email.env`:
+
+```bash
+RESEND_API_KEY=re_REPLACE_WITH_A_SENDING_ONLY_KEY
+ALERT_FROM='TomoriBot host <alerts@example.com>'
+ALERT_TO=operator@example.com
+```
+
+Until a sending domain is verified, Resend accepts only `onboarding@resend.dev` as the sender and
+delivers only to the account owner's address. Confirm delivery with
+`sudo /usr/local/sbin/tomoribot-alert "Test alert" "Delivery check."`. Do not put credentials in
+shell arguments or command history.
 
 At minute 30 of each UTC hour, the backup unit audits encrypted credentials, dumps PostgreSQL,
 and encrypts the database, local files, and runtime secret bundle together. It uploads an archive
@@ -293,7 +309,8 @@ tag, so a failed deploy does not block the next push of the same version. An exi
 Release is reused rather than published again.
 
 Protect `release` and restrict the `production` and `hetzner-staging` GitHub environments to that
-branch. Give staging its own Discord application, safe database, callback hostname, tunnel,
+branch. Require an operator's approval on `production`, so a change that reaches `release` cannot
+deploy until someone approves the run. Give staging its own Discord application, safe database, callback hostname, tunnel,
 deployment encryption key, and environment secrets. A restored production database must keep
 its gateway stopped and must never be registered as an automated staging target.
 

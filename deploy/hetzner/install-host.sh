@@ -25,6 +25,11 @@ install -m 0440 runner.sudoers /etc/sudoers.d/tomoribot-runner
 visudo -cf /etc/sudoers.d/tomoribot-runner
 install -m 0755 backup.sh /usr/local/bin/tomoribot-backup.sh
 install -m 0755 alert.sh /usr/local/sbin/tomoribot-alert
+install -m 0755 login-alert.sh /usr/local/sbin/tomoribot-login-alert
+login_hook="session optional pam_exec.so quiet /usr/local/sbin/tomoribot-login-alert"
+for service in sshd login; do
+  grep -qxF "$login_hook" "/etc/pam.d/$service" || printf '%s\n' "$login_hook" >> "/etc/pam.d/$service"
+done
 install -m 0755 install-vertex-key.sh /usr/local/sbin/tomoribot-install-vertex-key
 install -m 0755 install-tunnel-token.sh /usr/local/sbin/tomoribot-install-tunnel-token
 install -m 0644 systemd/* /etc/systemd/system/
