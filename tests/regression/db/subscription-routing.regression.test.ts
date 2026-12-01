@@ -407,7 +407,6 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("subscription capability ownership", () => 
         contextItems: [],
         streamingContext: {},
         reunionPresence: null,
-        isStopResponse: false,
       } as unknown as ChatTurnContext;
       const result: GenerationTurnResult = {
         status: "completed",

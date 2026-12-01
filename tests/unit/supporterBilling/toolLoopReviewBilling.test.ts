@@ -102,7 +102,6 @@ scopedMock.module("@/utils/discord/streamOrchestrator", () => ({
       _clearStopRequestCalls += 1;
       hasStopRequest = false;
     },
-    getAndClearStopContext: (_channelId: string) => null,
   }),
 }));
 
@@ -128,7 +127,6 @@ scopedMock.module("@/utils/chat/channelQueue", () => ({
   getChannelTurnAbortSignal: () => undefined,
   incrementChannelFollowUpCount: () => undefined,
   resetChannelFollowUpCount: () => undefined,
-  queueStopResponseAtFront: () => undefined,
 }));
 
 scopedMock.module("@/utils/chat/contextAnnotations", () => ({
@@ -202,7 +200,6 @@ function makeContext(): ChatTurnContext {
     shouldSurfaceUserErrors: false,
     isDMChannel: false,
     isFromQueue: true,
-    isStopResponse: false,
     isPersonaJob: false,
     isSelfMessage: false,
     isUserImpersonation: false,
