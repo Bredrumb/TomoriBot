@@ -1104,5 +1104,33 @@
     "codename": "liquid/d1.2",
     "releaseDate": null,
     "offeredAt": "2026-11-23"
+  },
+  {
+    "provider": "zai",
+    "table": "llmSections",
+    "codename": "zai/glm-5.3-flashx-legal",
+    "releaseDate": "2026-11-02",
+    "offeredAt": "2026-11-30"
+  },
+  {
+    "provider": "zaicoding",
+    "table": "llmSections",
+    "codename": "glm-5.3-flashx-legal",
+    "releaseDate": "2026-11-02",
+    "offeredAt": "2026-11-30"
+  },
+  {
+    "provider": "openrouter",
+    "table": "llmSections",
+    "codename": "xiaomi/mimo-v2.6-flash-mopd",
+    "releaseDate": "2026-09-27",
+    "offeredAt": "2026-11-30"
+  },
+  {
+    "provider": "openrouter",
+    "table": "decisionSections",
+    "codename": "antdigital/lingdt-decision-fast-1.0:free",
+    "releaseDate": null,
+    "offeredAt": "2026-11-30"
   }
 ]
