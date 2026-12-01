@@ -101,8 +101,7 @@ export function shouldSurfaceChatUserErrors(args: {
   if (
     args.incoming.manualTriggerInvoker ||
     args.incoming.reminderRecipientID ||
-    args.incoming.reminderData?.self_reminder ||
-    args.incoming.isStopResponse
+    args.incoming.reminderData?.self_reminder
   ) {
     return true;
   }

@@ -57,11 +57,10 @@ flowchart TD
 
 - **Per-channel serialization**: `runWithChannelLock` permits exactly one active turn sequence per channel at a time.
 - **Queueing and interruption**: messages arriving while a channel is busy are either enqueued for FIFO replay
-  after lock release, converted to a follow-up interrupt if eligible, converted to a natural stop request,
-  or ignored.
+  after lock release, converted to a follow-up interrupt if eligible, or ignored. A stop phrase from the
+  active turn's speaker kills that turn and clears the queue, as `/kill` does.
 - **Re-entrant invocations**:
   - Empty-response retries bypass the channel lock using `skipLock=true` to reuse the existing turn lock.
-  - Natural stop responses execute through `handleStopResponse` via `setImmediate` after outer lock release.
   - Cross-channel boomerang turns execute with `suppressSelfReply: true` via `setImmediate` after lock release.
 
 ## Troubleshooting files

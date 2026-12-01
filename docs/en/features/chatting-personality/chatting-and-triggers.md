@@ -45,6 +45,18 @@ again. An accepted Retry or Continue, a newer persona reply, or `/refresh` retir
   the row can open the details and the row stays visible. The button can appear even when Retry and
   Continue are off.
 
+### Stopping a reply
+
+While she is answering you, send a message that is only a stop phrase, such as `stop`, `wait`,
+`that's enough`, or `もういいよ`. You can add her name or mention her, as in `Tomori, stop`. She
+stops without replying and drops the replies waiting in the channel, the same as `/kill`. If she was
+making an image, video, or voice clip, she posts the same billing notice that `/kill` shows. Only the
+member she is answering can stop her this way.
+
+A longer message, such as `wait, I meant tomorrow`, does not stop her. She treats it as part of the
+conversation and answers with it in mind. Messages relayed through Matrix or a proxy bot such as
+PluralKit cannot stop a reply, so use `/kill` instead.
+
 ### Managing Trigger Words
 <!-- anchor: managing-trigger-words -->
 

@@ -225,7 +225,6 @@ export async function execute(
               isFromQueue: false,
               isManuallyTriggered: true,
               forceReason: false,
-              isStopResponse: false,
               selectedPersonaId: resolvedPersona.persona_id,
               isPersonaJob: false,
               isUserImpersonation: false,

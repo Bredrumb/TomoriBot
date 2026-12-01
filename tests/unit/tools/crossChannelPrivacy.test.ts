@@ -629,7 +629,6 @@ describe("cross-channel request attribution", () => {
           shouldSurfaceUserErrors: false,
           shouldApplyTextQuota: false,
           isDMChannel: false,
-          isStopResponse: false,
           isUserImpersonation: false,
           reunionPresence: null,
           streamingContext: {},

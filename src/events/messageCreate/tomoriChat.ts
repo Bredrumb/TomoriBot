@@ -23,7 +23,7 @@ import type { ChatAdmissionDisposition, ChatIncoming, TomoriChatInput } from "@/
 import { installUserImpersonationCompletion } from "@/utils/chat/userImpersonationCompletion";
 import { enrichErrorContext, runWithErrorContext } from "@/utils/misc/errorContextStore";
 import { isDeliveredTurnResult, runPostTurnEffects, shouldRetryEmptyResponse } from "@/utils/chat/postTurnEffects";
-import { createChatResponseSink, handleStopResponse } from "@/utils/chat/responseEmitter";
+import { createChatResponseSink } from "@/utils/chat/responseEmitter";
 import { shouldBotReply } from "@/utils/chat/replyDecision";
 import { releaseTextQuotaForTrigger } from "@/utils/chat/textQuotaState";
 import {
@@ -34,13 +34,7 @@ import {
 import { isReplyControlMessage } from "@/utils/discord/replyControlMessage";
 import { planChatTurns } from "@/utils/chat/turnPlanner";
 
-export {
-  clearChannelProcessingQueue,
-  handleStopResponse,
-  isChannelProcessingLocked,
-  shouldBotReply,
-  suppressNextSelfReply,
-};
+export { clearChannelProcessingQueue, isChannelProcessingLocked, shouldBotReply, suppressNextSelfReply };
 
 // Only event registration belongs in this directory because the shallow event dispatcher auto-registers every file
 // here as a messageCreate handler.
@@ -197,7 +191,6 @@ async function runAdmittedChatTurn(
       return { publication: offerLatestReplyControls?.() };
     },
     {
-      handleStopResponse,
       processQueuedMessage: (queued: QueuedMessage) =>
         tomoriChat({
           client: incoming.client,
@@ -207,7 +200,6 @@ async function runAdmittedChatTurn(
           forceReason: queued.forceReason,
           reasoningQuery: queued.reasoningQuery,
           llmOverrideCodename: queued.llmOverrideCodename,
-          isStopResponse: queued.isStopResponse,
           reminderRecipientID: queued.reminderRecipientID,
           reminderData: queued.reminderData,
           selectedPersonaId: queued.selectedPersonaId,

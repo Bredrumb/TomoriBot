@@ -542,9 +542,9 @@ async function admitServerRoute(context: ChatTurnContext): Promise<boolean> {
 
 async function admitServerRouteCooldown(context: ChatTurnContext): Promise<boolean> {
   const incoming = context.turn.lockedTurn.admission.incoming;
-  // The exemptions planning applies: a stop response, a persona job that shares its group's
-  // admission, and the bot's own message (same predicate that produced `turn.isSelfMessage`).
-  if (incoming.isStopResponse || incoming.isPersonaJob || context.isSelfMessage) {
+  // The exemptions planning applies: a persona job that shares its group's admission, and the bot's own message
+  // (same predicate that produced `turn.isSelfMessage`).
+  if (incoming.isPersonaJob || context.isSelfMessage) {
     return true;
   }
 

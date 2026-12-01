@@ -162,7 +162,6 @@ describe("welcome replies", () => {
           channelId: CHANNEL_ID,
           lockEntry,
           completedMessageId: greeting.id,
-          handleStopResponse: async () => {},
           processQueuedMessage: async (queued) => {
             try {
               expect(queued.message).toBe(thanks);

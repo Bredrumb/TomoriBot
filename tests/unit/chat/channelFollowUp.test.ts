@@ -63,7 +63,6 @@ describe("follow-up identity", () => {
             textQuotaTriggerKey: message.id,
             textQuotaUserDiscId: USER_ID,
             manualStreamingContextOverrides: undefined,
-            isNaturalStopMessage: false,
           }),
         ).toBe(true);
         expect(lockEntry.messageQueue[0]).toMatchObject({

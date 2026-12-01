@@ -18,8 +18,7 @@ flowchart TD
   entry -->|"skipLock !== true"| stale["releaseStaleChannelLockIfExpired()"]
   stale --> acquire["acquireChannelLockForTurn()<br/>sets isLocked, initializes AbortController"]
   acquire --> cb["callback(lockedTurn)<br/>requestChannelTyping() can start keepalive (8s cadence)"]
-  cb --> release["finally: releaseChannelLockAndReplayQueue()<br/>stops typing, aborts turn controller"]
-  release -->|"stopContext present"| stop["setImmediate(handleStopResponse)"]
+  cb --> release["finally: releaseChannelLockAndReplayQueue()<br/>stops typing, aborts turn controller, clears stop request"]
   release -->|"messageQueue has items"| replay["setImmediate(processQueuedMessage)"]
 ```
 
@@ -51,8 +50,8 @@ When an admitted turn arrives:
   available to executing tools via `ToolContext.abortSignal`.
 - **Stale lock recovery**: `releaseStaleChannelLockIfExpired()` checks whether `lastProgressAt` is older
   than `CHANNEL_LOCK_TIMEOUT_MS` (180s). If expired, it aborts the active turn controller, fires the
-  stream kill handle, clears queued messages, and resets the lock. It consumes the expired turn's stop
-  request and schedules any natural-stop response before the next acquisition. Active operations
+  stream kill handle, clears queued messages, and resets the lock. It clears the expired turn's stop
+  request before the next acquisition. Active operations
   using `runUnderWatchdog` (such as streaming chunks and tool calls) suppress stale-lock recovery
   because they enforce their own timeouts.
 
@@ -61,7 +60,7 @@ Retry and Continue check live Discord history under the channel lock before clai
 
 ### Interruption and cancellation ownership
 
-Channel locks coordinate three forms of turn interruption:
+Channel locks coordinate two forms of turn interruption:
 
 1. **Follow-up interrupts**: `queueFollowUpForLockedTurn()` allows an inbound message from the same user to
    interrupt an active stream via `StreamOrchestrator.requestFollowUp()`, up to `MAX_FOLLOW_UP_INTERRUPTS` (3).
@@ -69,12 +68,15 @@ Channel locks coordinate three forms of turn interruption:
    without interrupting the stream, protecting tool completion.
    Both paths preserve the active persona when replaying the follow-up. An incoming impersonation
    target takes precedence over the active turn's impersonation identity; ordinary follow-ups retain it.
-2. **Natural stops**: `requestNaturalStopForLockedTurn()` captures the message and registers
-   `StreamOrchestrator.requestStop()`. Active streaming halts gracefully and saves the stop context.
-3. **Hard cancellation via `/kill`**: `forceKillChannelStream()` in `src/commands/kill.ts` immediately aborts
-   `activeTurnAbortController` and invokes `activeStreamKill()`, rejecting the streaming race with an error.
-   The `/kill` command also clears pending turns using `clearChannelProcessingQueue()`. Tools that generate
-   media check `abortSignal.aborted` before sending to avoid posting discarded media.
+2. **Hard cancellation**: `killChannelProcessing()` serves both `/kill` and a
+   [stop phrase](/architecture/pipelines/chat/02-evaluate-admission/#admission-queue-and-trigger-gating)
+   from the active turn's speaker. It clears pending turns with `clearChannelProcessingQueue()`,
+   registers a user stop with `StreamOrchestrator.requestStop()`, and calls `forceKillChannelStream()`.
+   That aborts `activeTurnAbortController` and calls `activeStreamKill()`, which rejects the streaming
+   race with an error. The stream can clear the stop request before the tool loop handles that
+   rejection, so the tool loop reads the aborted turn signal to report `stopped_by_user`. A stopped turn
+   gets no retry, fallback, or timeout notice. Tools that generate media check `abortSignal.aborted`
+   before sending to avoid posting discarded media.
 
 ### Release and queue replay
 
@@ -82,17 +84,14 @@ When the turn completes or throws, `releaseChannelLockAndReplayQueue()` executes
 
 1. Resets lock metadata, clears `activeStreamKill`, and aborts `activeTurnAbortController`.
 2. Stops the Discord typing keepalive timer.
-3. Checks `StreamOrchestrator.getAndClearStopContext()`. If a natural stop occurred, it schedules
-   `handleStopResponse()` via `setImmediate`.
+3. Clears the channel's stop request, which would otherwise abort the next turn at its pre-stream check.
 4. Pops the next message from the FIFO `messageQueue` and schedules `processQueuedMessage()` via `setImmediate`.
-   The stop callback is scheduled first, but the callbacks are not awaited in sequence. Scheduling
-   order alone does not guarantee that the stop confirmation finishes before queue replay.
 
 ## Shard ownership and shutdown
 
 The mutex and its live Discord messages and callbacks stay in the guild's
 [shard owner process](/architecture/subsystems/sharding/). Admission, queue replay, persona queues,
-stop responses, and follow-up requests require configured ownership and safe live leases. DMs map
+stop phrases, and follow-up requests require configured ownership and safe live leases. DMs map
 to shard 0. Re-entry must still belong to the active outer turn.
 
 Lease uncertainty aborts turns and clears pending replay. Captured owner signals stay aborted after
@@ -108,13 +107,14 @@ follow the drain; the Discord client remains connected until those phases finish
 
 - **Single active turn per channel**: serializing turns prevents race conditions across message sends,
   webhook delivery, and conversational context ordering.
-- **Asynchronous queue unrolling**: invoking queued replays and stop responses through `setImmediate` prevents
+- **Asynchronous queue unrolling**: invoking queued replays through `setImmediate` prevents
   call stack growth under heavy traffic.
 - **Tool progress protection**: suppressing stream interrupts while `isInToolCallChain` is true ensures external
   tool effects finish cleanly before the user's follow-up message processes.
 
 ## Source pointers
 
-- `src/utils/chat/channelQueue.ts`: `runWithChannelLock()`, queue storage, typing keepalive, and release logic.
-- `src/commands/kill.ts`: `/kill` command driving stream termination and queue flushing.
+- `src/utils/chat/channelQueue.ts`: `runWithChannelLock()`, queue storage, typing keepalive, release logic,
+  and `killChannelProcessing()`.
+- `src/commands/kill.ts`: `/kill` command reply and media billing footer.
 - `src/utils/discord/streamOrchestrator.ts`: stop and follow-up request state management.

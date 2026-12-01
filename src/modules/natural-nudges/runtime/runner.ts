@@ -457,7 +457,6 @@ export async function runIdleNudgeAttempt(input: IdleNudgeAttempt): Promise<Atte
     isFromQueue: false,
     isManuallyTriggered: true,
     forceReason: false,
-    isStopResponse: false,
     selectedPersonaId: personaId,
     triggeredPersonaIds: scene?.sequence.map((speaker) => speaker.personaId),
     isPersonaJob: false,

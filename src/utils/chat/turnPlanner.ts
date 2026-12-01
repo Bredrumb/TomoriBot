@@ -175,7 +175,6 @@ export async function planChatTurns(lockedTurn: LockedChatTurn): Promise<ChatTur
   const channelIds = resolveChannelScope(message);
   const isAutochatOverride = isAutochatOverrideChannel(tomoriState.config, channelIds.effectiveChannelId);
   const accessState = await evaluateChatAccess({
-    isStopResponse: !!incoming.isStopResponse,
     isDMChannel,
     isManuallyTriggered: incoming.isManuallyTriggered,
     isSelfMessage,
@@ -202,7 +201,6 @@ export async function planChatTurns(lockedTurn: LockedChatTurn): Promise<ChatTur
   if (
     !incoming.autochatCounterSnapshot &&
     !incoming.isManuallyTriggered &&
-    !incoming.isStopResponse &&
     !incoming.isPersonaJob &&
     !isSystemInitiatedTurn &&
     canAdvanceAutochatCounter({
@@ -400,7 +398,6 @@ export async function planChatTurns(lockedTurn: LockedChatTurn): Promise<ChatTur
     !incoming.isManuallyTriggered &&
     !incoming.reminderRecipientID &&
     !incoming.reminderData?.self_reminder &&
-    !incoming.isStopResponse &&
     personasToRespond.length > 1 &&
     lockEntry
   ) {
@@ -824,11 +821,6 @@ function selectPersonasForTurn(args: {
       ? [selectedPersona]
       : [];
   }
-  if (incoming.isStopResponse) {
-    const mainTurn = args.mainPersona ? [args.mainPersona] : [];
-    return mainTurn;
-  }
-
   const config = args.tomoriState.config;
   const message = args.lockedTurn.admission.message;
   const isAutochatEligible = isAutochatQualifyingMessage(message, args.isSelfMessage);
@@ -926,7 +918,7 @@ async function enforceTurnGuards(
   const userDiscId = admission.userDiscId ?? userRow.user_disc_id;
   const isSelfMessage = isSelfTriggerMessage(message, admission.allPersonas ?? personasToRespond);
 
-  if (!incoming.skipLock && !incoming.isStopResponse && !incoming.isPersonaJob) {
+  if (!incoming.skipLock && !incoming.isPersonaJob) {
     const rateLimitAllowed = await enforceGlobalRateLimit({
       userDiscId,
       serverDiscId,
@@ -941,7 +933,7 @@ async function enforceTurnGuards(
     if (!rateLimitAllowed) return false;
   }
 
-  if (!incoming.isStopResponse && !incoming.isPersonaJob && !isSelfMessage && textCredentialSource !== "personal") {
+  if (!incoming.isPersonaJob && !isSelfMessage && textCredentialSource !== "personal") {
     const cooldownAllowed = await enforceServerTriggerCooldownForAdmission({
       serverDiscId,
       cooldownUserDiscId: admission.cooldownUserDiscId ?? userDiscId,
@@ -962,8 +954,7 @@ async function enforceTurnGuards(
   if (
     (isSelfMessage || (incoming.isPersonaJob && !incoming.sceneTurn)) &&
     !incoming.reminderRecipientID &&
-    !incoming.reminderData?.self_reminder &&
-    !incoming.isStopResponse
+    !incoming.reminderData?.self_reminder
   ) {
     if (triggerState.triggerCount >= cascadeLimit + 1) {
       log.info(`Cascade trigger limit reached for message ${message.id} in channel ${channel.id}.`);

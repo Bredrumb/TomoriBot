@@ -30,6 +30,7 @@ import {
   type ChannelLockEntry,
   channelLocks,
   forceKillChannelStream,
+  killChannelProcessing,
   releaseStaleChannelLockIfExpired,
   startDiscordTypingKeepalive,
   stopDiscordTypingKeepalive,
@@ -448,8 +449,7 @@ describe("Discord typing keepalive", () => {
     const chat = tomoriChat(input);
     try {
       const requestSignal = await Promise.race([started.promise, chat.then(() => undefined)]);
-      StreamOrchestrator.requestStop(CHANNEL_ID, input.message.author.id);
-      expect(forceKillChannelStream(CHANNEL_ID)).toBe(true);
+      expect(killChannelProcessing(CHANNEL_ID, input.message.author.id).hasActiveStream).toBe(true);
       expect(requestSignal?.aborted).toBe(true);
       expect(await Promise.race([chat, Bun.sleep(500)])).toBe("run");
       expect(channelLocks.get(CHANNEL_ID)?.isLocked).toBe(false);
@@ -491,7 +491,7 @@ describe("Discord typing keepalive", () => {
   it.each([
     ["a draft limit", true, `\`\`\`text\n${"a".repeat(2200)}\n\`\`\``],
     ["the final flush", false, "**The kettle is on.**"],
-  ] as const)("preserves a natural stop during the typing wait before %s", async (_label, hold, content) => {
+  ] as const)("honors a user stop during the typing wait before %s", async (_label, hold, content) => {
     const typing = Promise.withResolvers<void>();
     const started = Promise.withResolvers<void>();
     const streamed = Promise.withResolvers<StreamResult>();
@@ -499,10 +499,7 @@ describe("Discord typing keepalive", () => {
       started.resolve();
       return typing.promise;
     }, false);
-    const stopMessage = { ...input.message, id: "1750000000000000095" } as Message;
-    const handleStopResponse = spyOn(emitter, "handleStopResponse").mockResolvedValue(undefined);
     spies.push(
-      handleStopResponse,
       spyOn(generation, "runGenerationTurn").mockImplementation(async (context) => {
         context.streamingContext.holdResponseText = hold;
         context.tomoriState.config.send_message_limit = 1;
@@ -515,10 +512,7 @@ describe("Discord typing keepalive", () => {
     try {
       await Promise.race([started.promise, chat]);
       expect(StreamOrchestrator.hasStopRequest(CHANNEL_ID)).toBe(false);
-      StreamOrchestrator.requestStop(CHANNEL_ID, stopMessage.author.id, {
-        originalStopMessage: stopMessage,
-        client: input.client,
-      });
+      StreamOrchestrator.requestStop(CHANNEL_ID, input.message.author.id);
     } finally {
       typing.resolve();
       await chat;
@@ -528,19 +522,13 @@ describe("Discord typing keepalive", () => {
     expect(result.stopReason).toBe("user_request");
     expect(result.pendingResponse).toBeUndefined();
     expect(input.send).not.toHaveBeenCalled();
-    await new Promise<void>((resolve) => setImmediate(resolve));
-    expect(handleStopResponse).toHaveBeenCalledTimes(1);
-    expect(handleStopResponse).toHaveBeenCalledWith(stopMessage, input.client);
   });
 
-  it("consumes an expired turn's natural stop before a new turn starts", async () => {
+  it("clears an expired turn's stop request before a new turn starts", async () => {
     const started = Promise.withResolvers<void>();
     const finish = Promise.withResolvers<void>();
     const input = chatInput(async () => {}, false);
-    const stopMessage = { ...input.message, id: "1750000000000000095" } as Message;
-    const handleStopResponse = spyOn(emitter, "handleStopResponse").mockResolvedValue(undefined);
     spies.push(
-      handleStopResponse,
       spyOn(generation, "runGenerationTurn").mockImplementationOnce(async () => {
         started.resolve();
         await finish.promise;
@@ -552,10 +540,7 @@ describe("Discord typing keepalive", () => {
       await Promise.race([started.promise, expired]);
       const entry = channelLocks.get(CHANNEL_ID);
       if (!entry) throw new Error("Missing channel lock");
-      StreamOrchestrator.requestStop(CHANNEL_ID, stopMessage.author.id, {
-        originalStopMessage: stopMessage,
-        client: input.client,
-      });
+      StreamOrchestrator.requestStop(CHANNEL_ID, input.message.author.id);
       entry.lastProgressAt = Date.now() - CHANNEL_LOCK_TIMEOUT_MS - 1000;
       expect(releaseStaleChannelLockIfExpired(CHANNEL_ID, entry)).toBe(true);
       expect(StreamOrchestrator.hasStopRequest(CHANNEL_ID)).toBe(false);
@@ -564,9 +549,6 @@ describe("Discord typing keepalive", () => {
       finish.resolve();
       await expired;
     }
-    await new Promise<void>((resolve) => setImmediate(resolve));
-    expect(handleStopResponse).toHaveBeenCalledTimes(1);
-    expect(handleStopResponse).toHaveBeenCalledWith(stopMessage, input.client);
   });
 
   it.each([

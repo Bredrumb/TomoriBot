@@ -7,7 +7,7 @@ import { buildPersonaSpriteContextItem } from "@/utils/text/context/personaSprit
 import { clearPersonaSpriteCache, setPersonaSpriteCache } from "@/utils/cache/personaSpriteCacheStore";
 import type { ToolParameterSchema } from "@/types/tool/interfaces";
 import { stubGlobalFetch } from "../../helpers/fetchStub";
-import { REST, type Client, type Message } from "discord.js";
+import { REST } from "discord.js";
 import type { LlmRow, TomoriState } from "@/types/db/schema";
 import { ContextItemTag } from "@/types/misc/context";
 import type { ProviderConfig, StreamResult } from "@/types/provider/interfaces";
@@ -78,17 +78,12 @@ const cooldownAdmissions: Array<{ serverDiscId: string; cooldownUserDiscId: stri
   [];
 let cooldownAdmissionResult = true;
 const timeoutNotices: Array<{ providerName: string; sawStreamProgress: boolean }> = [];
-const testStopRequests = new Map<string, { type: "stop" | "follow_up"; stopContext?: TestStopContext }>();
+const testStopRequests = new Map<string, { type: "stop" | "follow_up" }>();
 let personalOverlayState: TomoriState | null = null;
 let rotationEnabled = false;
 const rotationSelections: string[] = [];
 const rotationChecks: string[] = [];
 let fetchStub: ReturnType<typeof stubGlobalFetch>;
-
-type TestStopContext = {
-  originalStopMessage: Message;
-  client: Client;
-};
 
 const scopedMock = createScopedModuleMocker(mock, {
   "@/utils/db/repositories/ApiKeyRetentionRepository": retention,
@@ -211,9 +206,9 @@ scopedMock.module("@/utils/chat/admissionGuards", () => ({
 scopedMock.module("@/utils/discord/streamOrchestrator", () => ({
   ...realStreamOrchestrator,
   StreamOrchestrator: overrideMembers(realStreamOrchestrator.StreamOrchestrator, {
-    requestStop(channelId: string, requesterId?: string, stopContext?: TestStopContext): boolean {
+    requestStop(channelId: string, requesterId?: string): boolean {
       void requesterId;
-      testStopRequests.set(channelId, { type: "stop", stopContext });
+      testStopRequests.set(channelId, { type: "stop" });
       return true;
     },
 
@@ -228,19 +223,7 @@ scopedMock.module("@/utils/discord/streamOrchestrator", () => ({
     },
 
     clearStopRequest(channelId: string): void {
-      const request = testStopRequests.get(channelId);
-      if (!request?.stopContext) {
-        testStopRequests.delete(channelId);
-      }
-    },
-
-    getAndClearStopContext(channelId: string): TestStopContext | null {
-      const request = testStopRequests.get(channelId);
-      if (!request?.stopContext) {
-        return null;
-      }
       testStopRequests.delete(channelId);
-      return request.stopContext;
     },
   }),
 }));
@@ -596,7 +579,6 @@ function makeContext(primaryModel: LlmRow, fallbackModel: LlmRow): ChatTurnConte
     isFromQueue: true,
     isPersonaJob: false,
     isSelfMessage: false,
-    isStopResponse: false,
     isUserImpersonation: false,
     loadedEmojis: null,
     loadedStickers: null,
@@ -810,7 +792,6 @@ describe("runGenerationTurn fallback behavior", () => {
 
     const { StreamOrchestrator } = await import("@/utils/discord/streamOrchestrator");
     StreamOrchestrator.clearStopRequest("channel_1");
-    StreamOrchestrator.getAndClearStopContext("channel_1");
   });
 
   it.each([
@@ -2045,7 +2026,7 @@ describe("runGenerationTurn fallback behavior", () => {
     expect(result.fallbackNotice).toBeUndefined();
   });
 
-  it("does not post fallback notice when fallback is stopped by a natural stop", async () => {
+  it("does not post fallback notice when the user stops the fallback", async () => {
     const primaryModel = makeLlm(1, "primary-model");
     const fallbackModel = makeLlm(2, "fallback-model");
     const context = makeContext(primaryModel, fallbackModel);
@@ -2183,55 +2164,6 @@ describe("runGenerationTurn fallback behavior", () => {
     expect(finalizedResults).toEqual([fallbackSuccess]);
     expect(result.fallbackNotice).toBeUndefined();
     expect(StreamOrchestrator.hasStopRequest(context.channel.id)).toBe(false);
-  });
-
-  it("suppresses completed fallback notice while preserving a pending stop response context", async () => {
-    const primaryModel = makeLlm(1, "primary-model");
-    const fallbackModel = makeLlm(2, "fallback-model");
-    const context = makeContext(primaryModel, fallbackModel);
-    const finalizedResults: GenerationTurnResult[] = [];
-    const sink: ChatResponseSink = {
-      emitStreamResult: async () => undefined,
-      emitError: async () => undefined,
-      finalize: async (result) => {
-        finalizedResults.push(result);
-      },
-    };
-
-    const fallbackSuccess: GenerationTurnResult = {
-      status: "completed",
-      streamResults: [{ status: "completed", accumulatedText: "ok" }],
-      personaResponses: [
-        {
-          personaName: "Tomori",
-          text: "ok",
-          personaId: 10,
-          personaLineageId: 100,
-        },
-      ],
-    };
-    queuedResults.push(
-      {
-        status: "error",
-        streamResults: [{ status: "error", data: { type: "rate_limit", code: "429", message: "rate limited" } }],
-        personaResponses: [],
-      },
-      fallbackSuccess,
-    );
-
-    const { StreamOrchestrator } = await import("@/utils/discord/streamOrchestrator");
-    StreamOrchestrator.requestStop(context.channel.id, context.userDiscId, {
-      originalStopMessage: context.message as unknown as Message,
-      client: context.client as unknown as Client,
-    });
-
-    const { runGenerationTurn } = await import("@/utils/chat/generationTurn");
-    const result = await runGenerationTurn(context, sink);
-
-    expect(result).toBe(fallbackSuccess);
-    expect(finalizedResults).toEqual([fallbackSuccess]);
-    expect(result.fallbackNotice).toBeUndefined();
-    expect(StreamOrchestrator.getAndClearStopContext(context.channel.id)).not.toBeNull();
   });
 
   // Prompt scaffolding targets the primary model, so each fallback attempt must adapt verbatim schemas and nudges

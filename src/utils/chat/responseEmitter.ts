@@ -1,6 +1,6 @@
 import type { SendableChannel } from "@/utils/discord/resolveSendableChannel";
 import type { PersonaPostContext } from "@/utils/discord/webhook/personaPost";
-import type { AnyThreadChannel, BaseGuildTextChannel, Client, Message, TextChannel } from "discord.js";
+import type { AnyThreadChannel, BaseGuildTextChannel, TextChannel } from "discord.js";
 import { ChannelType } from "discord.js";
 import type { WebhookCreateErrorReason } from "@/utils/discord/webhook/fallback";
 import { getOrCreateWebhook, resolvePersonaWebhookIdentity } from "@/utils/discord/webhookManager";
@@ -269,25 +269,4 @@ async function emitGenerationError(context: ChatTurnContext, error: unknown): Pr
     // failure loop.
     log.warn(`Failed to send the generation error embed for message ${context.message.id}`, embedError);
   });
-}
-
-export async function handleStopResponse(originalStopMessage: Message, client: Client): Promise<void> {
-  try {
-    log.info(
-      `Generating stop response for message ${originalStopMessage.id} in channel ${originalStopMessage.channel.id}`,
-    );
-
-    const { tomoriChat } = await import("@/events/messageCreate/tomoriChat");
-    await tomoriChat({
-      client,
-      message: originalStopMessage,
-      isFromQueue: true,
-      isManuallyTriggered: true,
-      forceReason: false,
-      isStopResponse: true,
-      shouldSurfaceUserErrors: true,
-    });
-  } catch (error) {
-    log.error("Failed to handle stop response:", error);
-  }
 }

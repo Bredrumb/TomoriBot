@@ -30,7 +30,6 @@ import {
   channelLocks,
   getChannelTurnAbortSignal,
   incrementChannelFollowUpCount,
-  queueStopResponseAtFront,
   resetChannelFollowUpCount,
   setChannelActiveToolName,
   setChannelStreamKill,
@@ -151,7 +150,7 @@ export async function runToolLoop(params: ToolLoopParams): Promise<GenerationTur
       review.pending = [];
       const followUp = StreamOrchestrator.isFollowUpRequest(params.context.channel.id);
       if (followUp) incrementChannelFollowUpCount(params.context.channel.id);
-      queueStopResponseIfPresent(params.context);
+      StreamOrchestrator.clearStopRequest(params.context.channel.id);
       return buildResult(
         followUp ? "follow_up_interrupt" : "stopped_by_user",
         params.context,
@@ -194,7 +193,7 @@ export async function runToolLoop(params: ToolLoopParams): Promise<GenerationTur
       const followUp = StreamOrchestrator.isFollowUpRequest(params.context.channel.id);
       deliveryStatus = followUp ? "follow_up_interrupt" : "stopped_by_user";
       if (followUp) incrementChannelFollowUpCount(params.context.channel.id);
-      queueStopResponseIfPresent(params.context);
+      StreamOrchestrator.clearStopRequest(params.context.channel.id);
     } else if (cutByLengthLimit && replayStopReason !== "flush_limit") {
       // A replay that reaches the flush cap already posted this notice through ordinary delivery.
       await emitHeldResponseLimitNotice(params.context);
@@ -336,7 +335,7 @@ export async function runToolLoop(params: ToolLoopParams): Promise<GenerationTur
         );
       }
       case "stopped_by_user":
-        queueStopResponseIfPresent(params.context);
+        StreamOrchestrator.clearStopRequest(params.context.channel.id);
         resetChannelFollowUpCount(params.context.channel.id);
         // Text already delivered before the stop still has to reach short-term memory, or Tomori
         // forgets what it just said in the channel whenever a turn is cut short.
@@ -396,7 +395,7 @@ export async function runToolLoop(params: ToolLoopParams): Promise<GenerationTur
           if (toolOutcome.status === "stopped_by_user") {
             // A /kill that exits here was never consumed by the stream's own stop check, and an
             // unconsumed request aborts the channel's next turn at its pre-stream check.
-            queueStopResponseIfPresent(params.context);
+            StreamOrchestrator.clearStopRequest(params.context.channel.id);
             resetChannelFollowUpCount(params.context.channel.id);
           }
           return buildResult(
@@ -545,6 +544,7 @@ async function streamOnce(
   earlierToolNames: string[],
 ): Promise<StreamResult> {
   const channelId = params.context.channel.id;
+  const turnSignal = getChannelTurnAbortSignal(channelId);
   const abortController = new AbortController();
   params.context.streamingContext.abortSignal = abortController.signal;
   // A notice held by an earlier attempt describes that attempt, not this one.
@@ -656,7 +656,8 @@ async function streamOnce(
     return result.status === "stopped_by_user" && sawStreamProgress ? { ...result, answeredBeforeStop: true } : result;
   } catch (error) {
     if (error instanceof Error && error.message.startsWith("SDK_CALL_TIMEOUT:")) {
-      if (StreamOrchestrator.hasStopRequest(channelId)) {
+      // The stream can consume a /kill stop entry before this catch runs, so the turn signal is the durable record.
+      if (turnSignal?.aborted || StreamOrchestrator.hasStopRequest(channelId)) {
         const settled = await settleAbandonedStream(streamPromise);
         return {
           status: "stopped_by_user",
@@ -1385,23 +1386,6 @@ async function emitHeldResponseLimitNotice(context: ChatTurnContext): Promise<vo
       "Failed to send held response limit notice",
       embedError instanceof Error ? embedError : new Error(String(embedError)),
     );
-  });
-}
-
-function queueStopResponseIfPresent(context: ChatTurnContext): void {
-  const stopContext = StreamOrchestrator.getAndClearStopContext(context.channel.id);
-  if (!stopContext) {
-    StreamOrchestrator.clearStopRequest(context.channel.id);
-    return;
-  }
-
-  queueStopResponseAtFront({
-    channelId: context.channel.id,
-    message: stopContext.originalStopMessage,
-    llmOverrideCodename: context.turn.lockedTurn.admission.incoming.llmOverrideCodename,
-    selectedPersonaId: context.currentPersona.persona_id ?? undefined,
-    textQuotaTriggerKey: context.textQuotaTriggerKey,
-    shouldSurfaceUserErrors: true,
   });
 }
 

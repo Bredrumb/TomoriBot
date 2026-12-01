@@ -430,7 +430,6 @@ async function maybeScheduleEmptyResponseRetry(context: ChatTurnContext, result:
     forceReason: incoming.forceReason,
     reasoningQuery: incoming.reasoningQuery,
     llmOverrideCodename: incoming.llmOverrideCodename,
-    isStopResponse: incoming.isStopResponse,
     retryCount: incoming.retryCount + 1,
     skipLock: true,
     reminderRecipientID: incoming.reminderRecipientID,
@@ -520,8 +519,7 @@ function updateSelfReplyBookkeeping(context: ChatTurnContext, result: Generation
     (!incoming.isManuallyTriggered || incoming.isPersonaJob) &&
     !incoming.sceneTurn &&
     !incoming.reminderRecipientID &&
-    !incoming.reminderData?.self_reminder &&
-    !incoming.isStopResponse
+    !incoming.reminderData?.self_reminder
   ) {
     const triggerState = getSelfReplyChainState(context.channel.id);
     triggerState.triggerCount += 1;
@@ -591,7 +589,6 @@ function writeShortTermMemory(context: ChatTurnContext, result: GenerationTurnRe
   if (
     context.turn.lockedTurn.admission.incoming.naturalNudge ||
     context.turn.lockedTurn.admission.incoming.conditioningInteraction?.actorType === "persona" ||
-    context.isStopResponse ||
     context.simplifiedMessages.length === 0 ||
     context.turn.requestSnapshot.triggererPrivacyLevel === PrivacyLevel.FULL ||
     result.personaResponses.length === 0
@@ -785,7 +782,6 @@ function scheduleBoomerangFollowUp(context: ChatTurnContext): void {
         isFromQueue: false,
         isManuallyTriggered: true,
         forceReason: false,
-        isStopResponse: false,
         selectedPersonaId: boomerang.personaId,
         isPersonaJob: false,
         isUserImpersonation: boomerang.isUserImpersonation === true,
