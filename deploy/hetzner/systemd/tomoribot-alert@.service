@@ -3,4 +3,4 @@ Description=Alert operators that %i failed
 
 [Service]
 Type=oneshot
-ExecStart=/usr/local/sbin/tomoribot-alert %i
+ExecStart=/usr/local/sbin/tomoribot-alert "%i failed" "Run journalctl -u %i on the host."
