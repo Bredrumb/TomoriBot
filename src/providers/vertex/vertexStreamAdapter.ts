@@ -30,7 +30,7 @@ import {
   buildGifUrlPlaceholder,
   buildInlineGifPlaceholder,
 } from "@/providers/utils/gifContextPlaceholders";
-import { generateGeminiStreamWithImageFallback } from "@/providers/utils/geminiImageFallback";
+import { generateGeminiStreamWithMediaFallback } from "@/providers/utils/geminiMediaFallback";
 import { buildGeminiToolMediaParts } from "@/providers/utils/geminiToolMediaParts";
 import { isSystemInstructionContextItem, relocateAssistantMediaContextItems } from "@/providers/utils/strictChatCompat";
 import { buildProviderStopStrings } from "../utils/stopStrings";
@@ -272,7 +272,7 @@ export class VertexStreamAdapter extends BaseStreamAdapter {
     if (!context.holdResponseText) this.logSanitizedRequest(requestConfig, finalContents);
 
     try {
-      const stream = await generateGeminiStreamWithImageFallback(
+      const stream = await generateGeminiStreamWithMediaFallback(
         genAI,
         { model: config.model, contents: finalContents, config: requestConfig },
         { adapterName: "VertexStreamAdapter", provider: this.providerName, channelId: context.channel.id },
