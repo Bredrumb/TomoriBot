@@ -91,6 +91,26 @@ describe("planner transcript budgets", () => {
       blacklist.mockRestore();
     }
   });
+
+  it("keeps transcript text well-formed when an emoji crosses the message limit", async () => {
+    const privacy = spyOn(userCache, "getCachedPrivacyLevel").mockResolvedValue(PrivacyLevel.MINIMAL);
+    const blacklist = spyOn(userCache, "getCachedBlacklistStatus").mockResolvedValue(false);
+    try {
+      const prefix = "x".repeat(299);
+      const messages = [message(`${prefix}😀 trailing text`), message(`${prefix.slice(1)}😀 trailing text`)];
+      const expected = [prefix, `${prefix.slice(1)}😀`];
+      const matcher = await buildMatcherEvidence(messages, "guild");
+      const planner = await buildPlannerTranscript(messages, "guild", now);
+
+      expect(matcher.isWellFormed()).toBe(true);
+      expect(planner.isWellFormed()).toBe(true);
+      expect(matcher.split("\n").map((line) => line.split(": ")[1])).toEqual(expected);
+      expect(planner.split("\n").map((line) => line.split(": ")[1])).toEqual(expected);
+    } finally {
+      privacy.mockRestore();
+      blacklist.mockRestore();
+    }
+  });
 });
 
 describe("boundary clipping", () => {
