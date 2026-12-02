@@ -1,8 +1,12 @@
 import { stubAllShardOwnership } from "../../helpers/shardOwnership";
 stubAllShardOwnership();
 import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from "bun:test";
-import { Collection, type BaseGuildTextChannel, type Webhook } from "discord.js";
+import { ChannelType, Collection, DiscordAPIError, type BaseGuildTextChannel, type Webhook } from "discord.js";
+import { createChatResponseSink } from "@/utils/chat/responseEmitter";
+import type { ChatTurnContext } from "@/utils/chat/types";
 import { serverRepository } from "@/utils/db/repositories/ServerRepository";
+import { log } from "@/utils/misc/logger";
+import { createPersona } from "../../helpers/fixtures";
 import {
   clearWebhookCache,
   getCachedManagedWebhookForChannel,
@@ -60,6 +64,33 @@ describe("managed webhook creation persistence", () => {
     expect(getWebhookCacheSizes().webhookFailure).toBe(0);
     expect((await getOrCreateWebhook(channel)).webhook).toBe(webhook);
     expect(list).toHaveBeenCalledTimes(2);
+  });
+
+  it("skips the webhook warning when Discord no longer knows the channel", async () => {
+    const { channel } = makeChannel(true);
+    const send = mock(async () => {
+      throw new Error("Cannot send to a deleted channel");
+    });
+    Object.assign(channel, { type: ChannelType.GuildText, isThread: () => false, send });
+    spyOn(channel, "fetchWebhooks").mockRejectedValue(
+      new DiscordAPIError({ code: 10003, message: "Unknown Channel" }, 10003, 404, "GET", "/", {}),
+    );
+    const errors = spyOn(log, "error").mockResolvedValue(undefined);
+    const context = {
+      channel,
+      guild: { id: channel.guildId },
+      currentPersona: createPersona({ is_alter: true }),
+      shouldSurfaceUserErrors: true,
+      locale: "en-US",
+      turn: { lockedTurn: { channelId: channel.id } },
+    } as unknown as ChatTurnContext;
+
+    await expect(createChatResponseSink(context).prepare?.(context)).resolves.toBeUndefined();
+    expect(await getOrCreateWebhook(channel)).toEqual({ webhook: null, errorReason: "channel_gone" });
+    expect(channel.fetchWebhooks).toHaveBeenCalledTimes(1);
+    expect(channel.createWebhook).not.toHaveBeenCalled();
+    expect(send).not.toHaveBeenCalled();
+    expect(errors).not.toHaveBeenCalled();
   });
 
   it("publishes a new primary only after credential persistence succeeds", async () => {

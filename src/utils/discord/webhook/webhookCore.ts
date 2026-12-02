@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import type { AnyThreadChannel, BaseGuildTextChannel, TextChannel, Webhook, Message, Guild } from "discord.js";
 import type { TomoriState } from "@/types/db/schema";
+import { classifySendFailure } from "@/utils/discord/stream/sendFailureCache";
 import { DiscordDeliveryError } from "@/utils/discord/webhook/deliveryOutcome";
 import { getShardTopology } from "@/utils/discord/shardOwnership";
 import { getOwnerWorkSignal, hasShardLeaseOwnership } from "@/utils/cluster/shardLeases";
@@ -64,7 +65,7 @@ export function captureDiscordOwnership(serverDiscId: string | null | undefined,
   };
 }
 
-export type WebhookCreateErrorReason = "missing_permissions" | "max_webhooks" | "unknown";
+export type WebhookCreateErrorReason = "missing_permissions" | "max_webhooks" | "channel_gone" | "unknown";
 
 export type WebhookCreateResult = {
   webhook: Webhook | null;
@@ -119,6 +120,7 @@ function getPersonaWebhookName(personaId: number): string {
 }
 
 function getWebhookErrorReason(error: unknown): WebhookCreateErrorReason {
+  if (classifySendFailure(error) === "channel_gone") return "channel_gone";
   const code = (error as { code?: number | string })?.code;
 
   if (code === 50013 || code === "50013") {
@@ -671,6 +673,13 @@ async function getOrCreateWebhookInternal(
       reason: errorReason,
       expiresAt: Date.now() + WEBHOOK_FAILURE_RETRY_MS,
     });
+
+    if (errorReason === "channel_gone") {
+      log.warn("[Webhook Manager] Discord reported an unknown webhook channel", undefined, {
+        metadata: { channelId: channel.id, code: 10003 },
+      });
+      return { webhook: null, errorReason };
+    }
 
     // A missing permission is a server configuration state rather than a bot fault: it stays true
     // until an admin acts, so recording it at error level buries genuine failures underneath it.
