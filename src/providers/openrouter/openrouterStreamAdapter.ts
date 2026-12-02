@@ -2419,7 +2419,7 @@ export class OpenrouterStreamAdapter extends BaseStreamAdapter {
                     return { pendingBotImageParts, contentParts };
                   }
 
-                  const optimized = await fetchAndOptimizeImage(part.uri, part.mimeType);
+                  const optimized = await fetchAndOptimizeImage(part.uri);
                   base64ImageData = optimized.data;
                   finalMimeType = optimized.mimeType;
 
@@ -2438,7 +2438,7 @@ export class OpenrouterStreamAdapter extends BaseStreamAdapter {
                 const fallback = (part as { fallbackUri?: string }).fallbackUri;
                 if (fallback && fallback !== part.uri) {
                   try {
-                    const optimized = await fetchAndOptimizeImage(fallback, part.mimeType);
+                    const optimized = await fetchAndOptimizeImage(fallback);
                     imageTargetParts.push({
                       type: "image_url",
                       image_url: { url: `data:${optimized.mimeType};base64,${optimized.data}` },

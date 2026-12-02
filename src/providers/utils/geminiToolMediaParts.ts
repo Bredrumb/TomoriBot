@@ -29,7 +29,7 @@ export async function buildGeminiToolMediaParts({
 
       for (const imageInfo of imageUrls) {
         try {
-          const optimized = await fetchAndOptimizeImage(imageInfo.url, imageInfo.mimeType || "image/jpeg");
+          const optimized = await fetchAndOptimizeImage(imageInfo.url);
 
           parts.push({
             inlineData: {

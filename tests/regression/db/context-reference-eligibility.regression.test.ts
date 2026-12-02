@@ -10,6 +10,10 @@ const FOREIGN_MEMORY_USER = "_rt_ctxref_foreign_mem";
 const GLOBAL_MEMORY_USER = "_rt_ctxref_global_mem";
 const LOCAL_TASK_USER = "_rt_ctxref_local_task";
 const FOREIGN_TASK_USER = "_rt_ctxref_foreign_task";
+const LOCAL_ACTIVE_USER = "_rt_ctxref_local_active";
+const FOREIGN_ACTIVE_USER = "_rt_ctxref_foreign_active";
+const ZERO_COUNT_USER = "_rt_ctxref_zero_count";
+const NICKNAME_USER = "_rt_ctxref_nickname";
 
 const ALL_TEST_USERS = [
   LOCAL_MEMORY_USER,
@@ -17,6 +21,10 @@ const ALL_TEST_USERS = [
   GLOBAL_MEMORY_USER,
   LOCAL_TASK_USER,
   FOREIGN_TASK_USER,
+  LOCAL_ACTIVE_USER,
+  FOREIGN_ACTIVE_USER,
+  ZERO_COUNT_USER,
+  NICKNAME_USER,
 ] as const;
 
 describe.skipIf(!DB_TESTS_AVAILABLE)("Context reference eligibility — server scoping regression", () => {
@@ -77,6 +85,22 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Context reference eligibility — server s
       `;
     }
 
+    for (const [discId, serverId, metric, count] of [
+      [LOCAL_ACTIVE_USER, refs.serverId, "message_sent", 3],
+      [FOREIGN_ACTIVE_USER, foreignServerId, "message_sent", 3],
+      [ZERO_COUNT_USER, refs.serverId, "command_used", 0],
+    ] as const) {
+      await testSql`
+        INSERT INTO stat_counters (server_id, user_id, metric, bucket, count)
+        VALUES (${serverId}, ${userIds.get(discId)}, ${metric}, CURRENT_DATE, ${count})
+      `;
+    }
+    await testSql`
+      UPDATE user_personalization_configs
+      SET user_nickname = '_Rt  Zephyrine'
+      WHERE user_id = ${userIds.get(NICKNAME_USER)}
+    `;
+
     for (const [discId, serverId] of [
       [LOCAL_TASK_USER, refs.serverId],
       [FOREIGN_TASK_USER, foreignServerId],
@@ -120,6 +144,23 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Context reference eligibility — server s
 
   it("ignores a pending reminder that belongs to another server", async () => {
     expect((await evidenceFor(FOREIGN_TASK_USER)).hasPendingTasks).toBe(false);
+  });
+
+  it("admits users outside the candidate list only through this server's activity or a nickname in the history", async () => {
+    const candidates = await userRepository.loadContextReferenceCandidates({
+      serverDiscId: FIXTURE_IDS.serverDiscId,
+      candidateDiscordIds: [LOCAL_MEMORY_USER],
+      normalizedHistoryText: "Did _RT zephyrine reply?",
+    });
+    const admitted = new Map(
+      candidates
+        .filter((candidate) => (ALL_TEST_USERS as readonly string[]).includes(candidate.userRow.user_disc_id))
+        .map((candidate) => [candidate.userRow.user_disc_id, candidate.evidence]),
+    );
+
+    expect([...admitted.keys()].sort()).toEqual([LOCAL_ACTIVE_USER, LOCAL_MEMORY_USER, NICKNAME_USER].sort());
+    expect(admitted.get(LOCAL_ACTIVE_USER)?.hasServerActivity).toBe(true);
+    expect(admitted.get(NICKNAME_USER)?.hasServerActivity).toBe(false);
   });
 
   it("reports no server activity for users that only hold out-of-server state", async () => {
