@@ -156,10 +156,12 @@ it.each(imageAssemblers)("$name keeps payload order with four concurrent image d
     (_, index) => `https://media.discordapp.net/attachments/1/${index}/image.png`,
   );
   const fallbackUrl = "https://cdn.discordapp.com/attachments/1/1/image.png";
+  const pngPayload = (index: number) =>
+    Buffer.concat([Buffer.from("89504e470d0a1a0a", "hex"), Buffer.from(`image-${index}`)]);
   const resultFor = (imageUrl: string): downloads.SafeDownloadResult => {
     if (fallback && imageUrl === imageUrls[1]) return { success: false, error: "network_error" };
     const index = imageUrl === fallbackUrl ? 1 : imageUrls.indexOf(imageUrl);
-    return { success: true, buffer: Buffer.from(`image-${index}`), contentType: "image/png" };
+    return { success: true, buffer: pngPayload(index), contentType: "image/png" };
   };
   const imagePart = (index: number): StructuredContextItem["parts"][number] => ({
     type: "image",
@@ -183,7 +185,7 @@ it.each(imageAssemblers)("$name keeps payload order with four concurrent image d
   const download = spyOn(downloads, "safeDownload").mockImplementation(async (imageUrl) => resultFor(imageUrl));
   try {
     const baseline = JSON.stringify(await build(items));
-    const payloadData = imageUrls.map((_, index) => Buffer.from(`image-${index}`).toString("base64"));
+    const payloadData = imageUrls.map((_, index) => pngPayload(index).toString("base64"));
     let lastOffset = -1;
     for (const value of [
       "before",
