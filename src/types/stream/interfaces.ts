@@ -103,6 +103,7 @@ export interface StreamContext {
     chunksReceived: number;
     elapsedMs: number;
     imageFallbackRemoved?: number;
+    youtubeFallbackRemoved?: number;
   };
   deliveryMode?: PersonaDeliveryMode;
   deliveryReceipts?: PersonaDeliveryReceipt[];
