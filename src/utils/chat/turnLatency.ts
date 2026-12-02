@@ -46,8 +46,6 @@ interface ChatTurnLatencyFields {
   participant_member_fetches: number;
   participant_member_misses: number;
   participant_nickname_misses: number;
-  participant_nickname_substring_fetches: number;
-  participant_nickname_substring_references: number;
   participant_fetched_references: number;
   participant_proxy_reads: number;
   participant_discovery: "unmeasured" | "fresh" | "reused";
@@ -129,8 +127,6 @@ export async function runWithChatTurnLatency<T>(
       participant_member_fetches: 0,
       participant_member_misses: 0,
       participant_nickname_misses: 0,
-      participant_nickname_substring_fetches: 0,
-      participant_nickname_substring_references: 0,
       participant_fetched_references: 0,
       participant_proxy_reads: 0,
       participant_discovery: "unmeasured",
@@ -207,8 +203,6 @@ export function recordChatTurnParticipantLookup(kind: "candidate" | "member_cach
 export interface ChatTurnParticipantMemberOutcomes {
   misses: number;
   nicknameMisses: number;
-  nicknameSubstringFetches: number;
-  nicknameSubstringReferences: number;
   fetchedReferences: number;
 }
 
@@ -217,8 +211,6 @@ export function recordChatTurnParticipantMemberOutcomes(outcomes: ChatTurnPartic
   if (!active?.participantActive) return;
   active.fields.participant_member_misses += outcomes.misses;
   active.fields.participant_nickname_misses += outcomes.nicknameMisses;
-  active.fields.participant_nickname_substring_fetches += outcomes.nicknameSubstringFetches;
-  active.fields.participant_nickname_substring_references += outcomes.nicknameSubstringReferences;
   active.fields.participant_fetched_references += outcomes.fetchedReferences;
 }
 
