@@ -17,11 +17,19 @@ aiGenerated: true
 
 机器人加入后，它会在Matrix中发布确认信息，但你必须使用`/matrix link`完成来自Discord的链接。要稍后断开桥接通道，请运行`/matrix unlink`。
 
+:::tip
+每个Matrix房间只能连接一个Discord频道。要桥接多个频道，请为每个频道创建独立房间并各运行一次`/matrix link`。
+:::
+
 ## 从Matrix这一侧使用
 
 - 房间连接后即可正常聊天。矩阵消息中继到Discord通道。
 - TomoriBot回复Matrix房间。
 - 支持的矩阵文本命令为`/kill`和`/refresh`。
+
+:::tip
+`/refresh`清除频道的短期记忆，`/kill`停止当前回复并清空排队的消息。需要重新开始对话时使用`/refresh`，回复卡住时使用`/kill`。
+:::
 
 ## 目前的限制
 

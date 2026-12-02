@@ -41,7 +41,7 @@ Mọi nguồn thẻ đều có thể được chỉnh sửa tại chỗ bằng m
 ## Tra cứu thẻ
 <!-- anchor: tag-lookup -->
 
-Khi bật **Tìm kiếm Danbooru** (`/config` > Plugin > Công cụ khả dụng), mình có thể tra cứu chính xác thẻ và trang phục của nhân vật trước khi vẽ, để yêu cầu như "OC của tôi mặc trang phục của Ryza" sẽ vẽ trang phục của Ryza cho OC của bạn. Xem [Tra cứu thẻ Danbooru](/features/capabilities/tools-and-extensions/#danbooru-tag-lookup).
+Khi bật **Tìm kiếm Danbooru** (`/config` > Plugin > Công cụ khả dụng), mình có thể tra cứu chính xác thẻ và trang phục của nhân vật trước khi vẽ, để yêu cầu như "OC của tôi mặc trang phục của Ryza" sẽ vẽ trang phục của Ryza cho OC của bạn. Xem [Tra cứu thẻ Danbooru](/features/capabilities/tools-and-extensions/danbooru/).
 
 Mình sẽ tra cứu thẻ đáng tin cậy hơn với preset chỉ dẫn hệ thống `Default + Image Generation Expert` (`/config` > Hành vi > Hành vi chung), preset này cũng hướng dẫn mình cách sắp xếp các thẻ anime và khi nào nên viết bằng văn xuôi. `/generate image` ở chế độ Auto cũng có thể tra cứu thẻ.
 

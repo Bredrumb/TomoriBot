@@ -27,7 +27,8 @@ Các cài đặt bị lược bỏ vẫn được lưu trong `/config` > `Hành 
 | Nội dung hoặc cài đặt | Cách NovelAI xử lý |
 |---|---|
 | Thuộc tính persona, đoạn hội thoại mẫu, cuộc trò chuyện và bộ nhớ | Được giữ lại, bao gồm cả bộ nhớ cá nhân và bộ nhớ ngắn hạn hiển thị. Các bộ lọc quyền riêng tư và thẻ bộ nhớ vẫn được áp dụng. |
-| Prompt hệ thống, persona và kênh; ghi chú ngữ cảnh; quy tắc humanizer; điều hòa hành vi; chỉ dẫn SillyTavern | Bị lược bỏ. Xialong sử dụng prompt hệ thống của NovelAI; GLM, Kayra và Erato không có khối hệ thống. |
+| Lorebook | Giữ nội dung các mục. Lore luôn bật đi cùng thông tin cố định; lore được kích hoạt nằm trên bốn lượt người nói cuối. |
+| Prompt hệ thống, persona và kênh; ghi chú ngữ cảnh; quy tắc humanizer; điều hòa hành vi; chỉ dẫn SillyTavern | Bị lược bỏ. Xialong sử dụng prompt hệ thống của NovelAI. |
 | Trạng thái, thông tin thời gian/kênh/máy chủ, tài liệu và danh sách emoji/sticker/sprite | Bị lược bỏ. |
 | Lời nhắc công cụ bộ nhớ | Bị lược bỏ, bao gồm cả các lời nhắc được tạo trước tùy chỉnh cá nhân hoặc dự phòng. |
 | Siêu dữ liệu ATTG và số sao chất lượng | ATTG là viết tắt của Tác giả (Author), Tiêu đề (Title), Thẻ (Tags) và Thể loại (Genre). Xialong đặt siêu dữ liệu lên đầu thông tin cố định và mặc định 4 sao. Erato dùng số sao đã cấu hình; Kayra bỏ qua số sao. |
@@ -40,22 +41,22 @@ Nhãn người nói bên ngoài đã biết và các dòng đứng một mình d
 ## Cắt tỉa ngữ cảnh
 <!-- anchor: context-trimming -->
 
-Bộ nhớ sử dụng tối đa 20% cửa sổ ngữ cảnh, trong đó các mục cũ hơn sẽ bị xóa trước. Nếu prompt vẫn không vừa, TomoriBot sẽ cắt tỉa theo thứ tự sau:
+Bộ nhớ và lore dùng chung tối đa 20% cửa sổ ngữ cảnh. Bộ nhớ cũ hơn bị loại trước; các mục không có ngày dùng thứ tự nguồn. Lore luôn bật cũng có thể bị cắt tỉa. Nếu prompt vẫn không vừa, TomoriBot sẽ cắt tỉa theo thứ tự sau:
 
 | Thứ tự | Nội dung bị xóa | Nội dung được bảo vệ |
 |---|---|---|
 | 1 | Các đoạn hội thoại mẫu thừa | Một lượt trao đổi mẫu khả dụng |
-| 2 | Bộ nhớ, các mục cũ hơn trước | Không có mức tối thiểu |
+| 2 | Bộ nhớ và lore | Không có mức tối thiểu |
 | 3 | Lịch sử cuộc trò chuyện cũ | Tối đa hai lượt trao đổi gần đây |
 
-Thuộc tính persona, siêu dữ liệu ATTG và lượt hiện tại cũng được bảo vệ. Quá trình tạo sẽ thất bại nếu ngữ cảnh được bảo vệ không thể vừa vặn. Việc cắt tỉa không làm thay đổi các bộ nhớ và tin nhắn đã lưu.
+Thuộc tính persona, siêu dữ liệu ATTG và lượt hiện tại cũng được bảo vệ. Quá trình tạo sẽ thất bại nếu ngữ cảnh được bảo vệ không thể vừa vặn. Việc cắt tỉa không làm thay đổi bộ nhớ, lore và tin nhắn đã lưu.
 
 `/tool prompt snapshot` hiển thị prompt cuối cùng, số lượng token, giới hạn câu trả lời và báo cáo cắt tỉa.
 
 ## Trau chuốt văn bản và gửi tới Discord
 <!-- anchor: text-polishing-and-discord-delivery -->
 
-Việc trau chuốt chỉ thay đổi bản sao của lịch sử, bộ nhớ và đoạn hội thoại mẫu gửi tới cả bốn model NovelAI trước khi đếm token. Văn bản đã lưu và các nhà cung cấp khác không bị thay đổi; ngữ pháp không bị viết lại.
+Việc trau chuốt chỉ thay đổi bản sao của lịch sử, bộ nhớ, lore và đoạn hội thoại mẫu gửi tới cả bốn model NovelAI trước khi đếm token. Văn bản đã lưu và các nhà cung cấp khác không bị thay đổi; ngữ pháp không bị viết lại.
 
 - **Văn bản được viết hoa đúng cách**: các từ đầu câu và đầu dòng bằng chữ cái Latinh được viết hoa; tên persona đã biết sử dụng kiểu viết hoa/thường đã cấu hình.
 - **Các dòng văn xuôi nhận dấu câu**: dấu chấm cuối dòng bị thiếu sẽ được thêm vào trong khi dấu câu hiện có, ngắt dòng và dòng trống vẫn được giữ nguyên.

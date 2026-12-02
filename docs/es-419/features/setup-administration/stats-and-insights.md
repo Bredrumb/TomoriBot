@@ -2,7 +2,6 @@
 title: "Estadísticas e información"
 sidebar:
   order: 4
-aiGenerated: true
 ---
 
 TomoriBot rastrea las métricas de interacción para que pueda inspeccionar las tendencias de actividad, modelar el uso de tokens, personas populares y llamadas de herramientas, o generar tarjetas de resumen infográficas que se puedan compartir.
@@ -32,6 +31,10 @@ Ejecuta uno de los comandos `/stats generate` para generar una tarjeta de imagen
 - **`/stats generate personal`** (Resumen Personal): resume tu actividad personal y tus personas favoritas.
 - **`/stats generate persona`** (Afinidad de Persona): elige una persona de la lista para destacar sus estadísticas y los principales compañeros de conversación en este servidor.
 - **`/stats generate server`** (Clasificación del Servidor): muestra la actividad de todo el servidor y la clasificación de los miembros.
+
+:::tip
+Las tarjetas usan datos de `Desde el principio` salvo que elijas un periodo. Elige `Último año` para un resumen anual o configura el alcance de una tarjeta personal en `Todos los servidores` para incluir todos los servidores donde usas TomoriBot.
+:::
 
 Los usuarios con su nivel de privacidad establecido en `Completo` en `/personal config` no pueden generar tarjetas de estadísticas personales.
 

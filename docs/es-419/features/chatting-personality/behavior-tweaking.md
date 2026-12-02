@@ -11,7 +11,7 @@ Puedes ajustar lo que TomoriBot puede hacer y cómo genera respuestas en `/confi
 
 `/config` > `Plugins` controla las herramientas, las adiciones de contexto y la revisión de respuestas opcional:
 
-- **`Herramientas disponibles`**: generación de imágenes, `Uso de Stickers`, creación de hilos, administración de mensajes, bloqueo de usuarios, autoaprendizaje, mensajes de voz y más. Cada palanca activa la herramienta correspondiente (consulte [Herramientas y extensiones](/es-419/features/capabilities/tools-and-extensions/)), por lo que desactivar el `Uso de Herramientas` las desactiva todas a la vez.
+- **`Herramientas disponibles`**: generación de imágenes, `Uso de Stickers`, creación de hilos, administración de mensajes, bloqueo de usuarios, autoaprendizaje, mensajes de voz y más. Cada palanca activa la herramienta correspondiente (consulte [Herramientas y extensiones](/features/capabilities/tools-and-extensions/built-in-tools/)), por lo que desactivar el `Uso de Herramientas` las desactiva todas a la vez.
 - **`Adiciones de contexto`**: personalización, emojis en las respuestas y reconocimiento del tiempo. Estos agregan información a su mensaje, por lo que continúan funcionando cuando el `Uso de Herramientas` está desactivado.
 
 El resumen automático de memoria a corto plazo se activa en `/config` > `Comportamiento` > `Memoria avanzada`. Cuando una capacidad está desactivada, no puede realizar esa acción independientemente de las solicitudes del usuario.
