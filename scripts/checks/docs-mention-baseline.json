@@ -28,14 +28,6 @@
     {
       "path": "server dtm",
       "reason": "Stale documentation path with no decided replacement; owed a fix in the docs-accuracy burn-down."
-    },
-    {
-      "path": "server thought-logs",
-      "reason": "Stale documentation path with no decided replacement; owed a fix in the docs-accuracy burn-down."
-    },
-    {
-      "path": "server trigger add",
-      "reason": "Stale documentation path with no decided replacement; owed a fix in the docs-accuracy burn-down."
     }
   ]
 }
