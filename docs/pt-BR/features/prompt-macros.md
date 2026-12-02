@@ -71,36 +71,36 @@ Para saber o que cada ferramenta faz e quais configurações a ativam, consulte
 
 ### Macros de ferramentas integradas
 
-| Macro | Nome da função para condições `tool:` | Exemplo de instrução permanente |
-| --- | --- | --- |
-| `{capabilities_tool}` | `review_capabilities` | `Use {capabilities_tool} to check what you can do here before promising a feature such as stickers or voice messages.` |
-| `{memory_tool}` | `create_long_term_memory` | `Save lasting member preferences, such as favorite party games, with {memory_tool} so you can use them in future chats.` |
-| `{memory_update_tool}` | `update_long_term_memory` | `Use {memory_update_tool} to revise the existing memory when a member corrects a saved preference or a moderator changes a recurring event.` |
-| `{short_term_memory_tool}` | `update_short_term_memory` | `At roleplay scene breaks, use {short_term_memory_tool} to record where the party stopped, what clues they found, and what they plan to do next.` |
-| `{task_tool}` | `create_task` | `Schedule game-night and poll reminders with {task_tool} when members request them. Confirm the scheduled time afterward.` |
-| `{task_update_tool}` | `update_task` | `Use {task_update_tool} to reschedule the existing reminder when a member changes its time or repeat schedule.` |
-| `{cross_channel_tool}` | `cross_channel_message` | `When asked to publish event results, post them in #announcements with {cross_channel_tool} and report back here.` |
-| `{create_thread_tool}` | `create_thread` | `When members explicitly ask for a spoiler discussion thread, use {create_thread_tool} and open with a question about the episode.` |
-| `{sticker_tool}` | `select_sticker_for_response` | `Celebrate raid clears with {sticker_tool} when the server has a sticker that fits the moment.` |
-| `{manage_message_tool}`, `{pin_tool}` | `manage_message` | `Pin guides and event recaps with {manage_message_tool} when a moderator asks.` |
-| `{message_interaction_tool}` | `interact_with_recent_message` | `Use {message_interaction_tool} to react with 🎉 to new tournament result announcements.` |
-| `{conditioning_interaction_tool}` | `interact_with_target` | `Use {conditioning_interaction_tool} for requested victory hugs after major wins.` |
-| `{profile_picture_tool}` | `peek_profile_picture` | `When members ask for avatar feedback, inspect the avatar with {profile_picture_tool} before commenting on the design.` |
-| `{document_tool}` | `read_file` | `Use {document_tool} to read attached rules PDFs before answering questions about scoring or eligibility.` |
-| `{message_metadata_tool}`, `{timestamp_refresh_tool}` | `reveal_message_metadata` | `Use {message_metadata_tool} when members ask for the exact send time or reactions on a recent poll or announcement.` |
-| `{gif_tool}` | `process_gif` | `Use {gif_tool} to inspect an attached reaction GIF when its motion matters to the conversation.` Disponível apenas em desenvolvimento. |
-| `{youtube_tool}` | `process_youtube_video` | `Use {youtube_tool} when members ask about a specific move shown in a linked YouTube guide.` |
-| `{image_analysis_tool}` | `analyze_image` | `When helping with an error screenshot, read the visible error with {image_analysis_tool} before suggesting a fix.` |
-| `{image_generation_tool}` | `generate_image` | `For requested event banners, use {image_generation_tool} and leave room for the event title.` |
-| `{anime_image_generation_tool}` | `generate_image_nai` | `Use {anime_image_generation_tool} for requested anime-style roleplay art. Keep the characters' established outfits.` |
-| `{tag_search_tool}` | `danbooru_search_tags` | `Resolve character nicknames and alternate spellings with {tag_search_tool} before searching for fan art.` |
-| `{booru_post_search_tool}` | `danbooru_search_posts` | `When members ask to browse existing anime fan art, post a small selection with {booru_post_search_tool}.` |
-| `{voice_message_tool}` | `generate_voice_message` | `Send quest briefings and dramatic recaps with {voice_message_tool} when players ask to hear them aloud.` |
-| `{block_user_tool}` | `block_user` | `Use {block_user_tool} to apply a persona mute when a moderator asks to stop a member from triggering you for a set time.` |
-| `{unblock_user_tool}` | `unblock_user` | `Use {unblock_user_tool} to lift a persona mute early when a moderator asks.` |
-| `{user_info_tool}` | `update_user_info` | `Save a member's requested nickname or honorific for this persona with {user_info_tool}.` |
+Um hífen na coluna de expansão indica que a macro insere o nome da condição.
 
-`{pin_tool}` e `{timestamp_refresh_tool}` são aliases de compatibilidade.
+| Macro | Nome para condições `tool:` | Expande para | Exemplo de instrução permanente |
+| --- | --- | --- | --- |
+| `{capabilities_tool}` | `review_capabilities` | - | `Use {capabilities_tool} to check what you can do here before promising a feature such as stickers or voice messages.` |
+| `{memory_tool}` | `create_long_term_memory` | `manage_long_term_memory` com `create` | `Save lasting member preferences, such as favorite party games, with {memory_tool} so you can use them in future chats.` |
+| `{memory_update_tool}` | `update_long_term_memory` | `manage_long_term_memory` com `update` | `Use {memory_update_tool} to revise the existing memory when a member corrects a saved preference or a moderator changes a recurring event.` |
+| `{task_tool}` | `create_task` | `manage_task` com `create` | `Schedule game-night and poll reminders with {task_tool} when members request them. Confirm the scheduled time afterward.` |
+| `{task_update_tool}` | `update_task` | `manage_task` com `update` ou `delete` | `Use {task_update_tool} to reschedule the existing reminder when a member changes its time or repeat schedule.` |
+| `{cross_channel_tool}` | `cross_channel_message` | - | `When asked to publish event results, post them in #announcements with {cross_channel_tool} and report back here.` |
+| `{create_thread_tool}` | `create_thread` | - | `When members explicitly ask for a spoiler discussion thread, use {create_thread_tool} and open with a question about the episode.` |
+| `{sticker_tool}` | `select_sticker_for_response` | - | `Celebrate raid clears with {sticker_tool} when the server has a sticker that fits the moment.` |
+| `{manage_message_tool}`, `{pin_tool}` | `manage_message` | - | `Pin guides and event recaps with {manage_message_tool} when a moderator asks.` |
+| `{message_interaction_tool}` | `interact_with_recent_message` | `manage_message` | `Use {message_interaction_tool} to react with 🎉 to new tournament result announcements.` |
+| `{conditioning_interaction_tool}` | `interact_with_target` | - | `Use {conditioning_interaction_tool} for requested victory hugs after major wins.` |
+| `{profile_picture_tool}` | `peek_profile_picture` | - | `When members ask for avatar feedback, inspect the avatar with {profile_picture_tool} before commenting on the design.` |
+| `{document_tool}` | `read_file` | - | `Use {document_tool} to read attached rules PDFs before answering questions about scoring or eligibility.` |
+| `{message_metadata_tool}`, `{timestamp_refresh_tool}` | `reveal_message_metadata` | - | `Use {message_metadata_tool} when members ask for the exact send time or reactions on a recent poll or announcement.` |
+| `{gif_tool}` | `process_gif` | - | `Use {gif_tool} to inspect an attached reaction GIF when its motion matters to the conversation.` Disponível apenas em desenvolvimento. |
+| `{youtube_tool}` | `process_youtube_video` | - | `Use {youtube_tool} when members ask about a specific move shown in a linked YouTube guide.` |
+| `{image_analysis_tool}` | `analyze_image` | - | `When helping with an error screenshot, read the visible error with {image_analysis_tool} before suggesting a fix.` |
+| `{image_generation_tool}` | `generate_image` | - | `For requested event banners, use {image_generation_tool} and leave room for the event title.` |
+| `{anime_image_generation_tool}` | `generate_image_nai` | - | `Use {anime_image_generation_tool} for requested anime-style roleplay art. Keep the characters' established outfits.` |
+| `{tag_search_tool}` | `danbooru_search_tags` | - | `Resolve character nicknames and alternate spellings with {tag_search_tool} before searching for fan art.` |
+| `{booru_post_search_tool}` | `danbooru_search_posts` | - | `When members ask to browse existing anime fan art, post a small selection with {booru_post_search_tool}.` |
+| `{voice_message_tool}` | `generate_voice_message` | - | `Send quest briefings and dramatic recaps with {voice_message_tool} when players ask to hear them aloud.` |
+| `{block_user_tool}` | `block_user` | - | `Use {block_user_tool} to apply a persona mute when a moderator asks to stop a member from triggering you for a set time.` |
+| `{unblock_user_tool}` | `unblock_user` | - | `Use {unblock_user_tool} to lift a persona mute early when a moderator asks.` |
+| `{user_info_tool}` | `update_user_info` | - | `Save a member's requested nickname or honorific for this persona with {user_info_tool}.` |
+`{pin_tool}` e `{timestamp_refresh_tool}` são aliases de compatibilidade. Use a macro em instruções permanentes para que elas recebam o nome atual da ferramenta.
 
 ### Macros de pesquisa e URL
 
@@ -127,7 +127,7 @@ Tell the user when you cannot save a long-term memory.
 
 | Condição | Quando seu ramo aparece |
 | --- | --- |
-| `{{if tool:<function_name>}}` | A ferramenta exata está disponível para o provedor e modelo. |
+| `{{if tool:<function_name>}}` | A ferramenta ou seu grupo de ações salvo está disponível para o provedor e modelo. |
 | `{{if capability:<name>}}` | A capacidade nomeada está ativada. |
 | `{{if tool_family:url_fetch}}` | O leitor de URL integrado ou uma substituição MCP do servidor está disponível. |
 
@@ -141,7 +141,7 @@ Os nomes de capacidades suportados são `tool_use`, `self_teaching`, `personal_m
 `tool_use` é falso quando o modelo ativo não consegue chamar ferramentas.
 
 As condições de ferramentas verificam as ferramentas disponíveis quando o prompt é montado, incluindo restrições
-do `Modo de Ferramenta Deliberada`. As permissões do Discord são verificadas quando a ferramenta é executada. Nomes de capacidades
+do `Modo de Ferramenta Deliberada`. Condições salvas como `tool:create_long_term_memory` verificam a ação correspondente da ferramenta combinada. Use `tool:interact_with_recent_message` para verificar respostas ou reações e `tool:manage_message` para verificar fixação, edição ou exclusão. As permissões do Discord são verificadas quando a ferramenta é executada. Nomes de capacidades
 desconhecidos são avaliados como falsos e produzem um aviso. A TomoriBot omite blocos malformados e deixa
 as tags condicionais como escritas se o aninhamento exceder o limite.
 

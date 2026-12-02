@@ -40,7 +40,7 @@ Cada fuente de etiqueta se puede editar en su lugar con un modal precargado:
 ## Búsqueda de etiquetas
 <!-- anchor: tag-lookup -->
 
-Con **Búsqueda en Danbooru** activada (`/config` > Plugins > Herramientas disponibles), ella puede buscar la etiqueta exacta y el atuendo de un personaje antes de dibujar, para que "mi OC con el atuendo de Ryza" vista a tu OC con la ropa de Ryza. Consulta [Búsqueda de etiquetas de Danbooru](/features/capabilities/tools-and-extensions/#danbooru-tag-lookup).
+Con **Búsqueda en Danbooru** activada (`/config` > Plugins > Herramientas disponibles), ella puede buscar la etiqueta exacta y el atuendo de un personaje antes de dibujar, para que "mi OC con el atuendo de Ryza" vista a tu OC con la ropa de Ryza. Consulta [Búsqueda de etiquetas de Danbooru](/features/capabilities/tools-and-extensions/danbooru/).
 
 Ella busca etiquetas con mayor precisión con el preajuste de instrucción del sistema `Default + Image Generation Expert` (`/config` > Comportamiento > Comportamiento general), que también le indica cómo ordenar las etiquetas de anime y cuándo redactar en prosa. `/generate image` en modo Auto también puede buscar etiquetas.
 

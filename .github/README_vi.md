@@ -63,7 +63,7 @@ TomoriBot là một trợ lý AI cá nhân và hệ thống nhập vai mã ngu�
 
 
 ![Screenshots 1](../assets/img/scs/1-agentic.png)
-<h3 align="center"><a href="https://docs.tomoribot.app/vi/features/capabilities/tools-and-extensions/">Trò chuyện với AI dạng tác tử (Agentic AI)</a></h3>
+<h3 align="center"><a href="https://docs.tomoribot.app/vi/features/capabilities/tools-and-extensions/built-in-tools/">Trò chuyện với AI dạng tác tử (Agentic AI)</a></h3>
 <p align="center">TomoriBot sở hữu nhiều công cụ cho phép bot vượt xa việc trò chuyện thông thường: tìm kiếm trên web, thiết lập tác vụ/lời nhắc định kỳ, tận dụng emote/sticker của máy chủ, tạo nội dung đa phương tiện và bộ nhớ bền vững giúp bot ghi nhớ ngữ cảnh xuyên suốt các kênh và máy chủ.</p>
 
 <br />

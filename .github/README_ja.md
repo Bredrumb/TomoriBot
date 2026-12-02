@@ -63,7 +63,7 @@ TomoriBotは、SillyTavernとDiscordの廃止されたClydeにインスパイア
 
 
 ![Screenshots 1](../assets/img/scs/ja/1-agentic.png)
-<h3 align="center"><a href="https://docs.tomoribot.app/ja/features/capabilities/tools-and-extensions/">エージェント型AI駆動の会話</a></h3>
+<h3 align="center"><a href="https://docs.tomoribot.app/ja/features/capabilities/tools-and-extensions/built-in-tools/">エージェント型AI駆動の会話</a></h3>
 <p align="center">TomoriBotはチャットするだけにとどまらない多彩なツールを備えています。Web検索、繰り返しタスク/リマインダーの設定、サーバーの絵文字/スタンプの活用、画像/動画/音声生成、そしてチャンネルやサーバーをまたいでコンテキストを記憶できる永続的な記憶機能が使えます。</p>
 
 <br />

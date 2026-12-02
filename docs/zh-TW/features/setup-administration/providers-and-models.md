@@ -164,7 +164,7 @@ OpenCode Go (`https://opencode.ai/zen/go/v1`) 和OpenCode Zen (`https://opencode
 
 這些是供應商的圖像模型的起始預設值。NovelAI通過它自己的管道而不是這個表來運行。透過`/providers`註冊圖像模型，你可以聲明該模型自己的模式，這就是你在ComfyUI工作流程或API支援屏蔽編輯的供應商模型上啟用修復的方式。你從未聲明的模型將繼續遵循上述預設值。僅聲明模型支援的內容：TomoriBot僅為你選擇的模式提供工具，不支援的模式將在生成時失敗。
 
-若自訂 OpenAI 相容模型透過 `/chat/completions` 生成圖片，請在 `/providers` 或 `/personal providers` 的該端點底下編輯圖片模型。將 `圖片請求格式` 設為 `Chat Completions`。
+若自訂 OpenAI 相容模型透過 `/chat/completions` 生成圖片，請在 `/providers` 或 `/personal providers` 的該端點底下編輯圖片模型。將 `圖片請求格式` 設為 `Chat Completions`。Images API 格式會將選擇的比例轉換為像素尺寸，例如正方形圖片會使用 `1024x1024`。端點可能會限制接受的尺寸。
 
 ### 影片生成
 
@@ -185,4 +185,4 @@ OpenCode Go (`https://opencode.ai/zen/go/v1`) 和OpenCode Zen (`https://opencode
 | OpenRouter Seed Audio | 語音設計 | 否 |
 | OpenRouter 轉錄模型 | 否 | ✅ |
 
-本機語音引擎包含在[自架](/zh-TW/self-hosting/) 中。內建的網路搜尋和URL讀取，請參閱[工具和擴充功能](/zh-TW/features/capabilities/tools-and-extensions/#web-search--url-reading)。
+本機語音引擎包含在[自架](/zh-TW/self-hosting/) 中。內建的網路搜尋和URL讀取，請參閱[工具和擴充功能](/features/capabilities/tools-and-extensions/web-search/)。

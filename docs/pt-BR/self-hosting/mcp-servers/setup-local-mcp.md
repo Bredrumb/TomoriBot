@@ -7,7 +7,7 @@ sidebar:
 
 Conecte TomoriBot a servidores Model Context Protocol ([MCP](https://modelcontextprotocol.io/)) em execução em sua máquina local ou rede privada para fornecer ferramentas locais personalizadas.
 
-Para servidores HTTPS remotos, consulte [Ferramentas e extensões](/pt-BR/features/capabilities/tools-and-extensions/#mcp-servers). Os endpoints MCP locais exigem uma instância auto-hospedada:
+Para servidores HTTPS remotos, consulte [Ferramentas e extensões](/features/capabilities/tools-and-extensions/mcp-servers/). Os endpoints MCP locais exigem uma instância auto-hospedada:
 
 :::caution[Self-hosting only]
 Os servidores locais MCP são suportados apenas em instâncias auto-hospedadas. O bot hospedado público requer HTTPS e bloqueia endereços locais/privados para segurança, portanto, não pode acessar um servidor em `localhost` ou sua LAN.
@@ -43,4 +43,4 @@ Abra a página Config e escolha `Remover` na linha do servidor. A confirmação 
 Até mesmo um servidor local que você mesmo executa pode se comportar mal se seu código não for confiável. Um servidor MCP malicioso pode injetar imediatamente o modelo, exfiltrar dados passados para suas ferramentas ou retornar resultados prejudiciais que o TomoriBot irá retransmitir. Revise o que um servidor MCP faz antes de conectá-lo.
 :::
 
-Para o fluxo MCP online e detalhes completos de segurança, consulte [Ferramentas e Extensões](/pt-BR/features/capabilities/tools-and-extensions/#mcp-servers).
+Para o fluxo MCP online e detalhes completos de segurança, consulte [Ferramentas e Extensões](/features/capabilities/tools-and-extensions/mcp-servers/).

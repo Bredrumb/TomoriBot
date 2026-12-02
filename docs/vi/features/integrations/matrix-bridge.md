@@ -17,11 +17,19 @@ Kết nối phòng Ma trận với kênh Discord để mọi người có thể 
 
 Sau khi bot tham gia, nó sẽ đăng xác nhận trong Ma trận, nhưng bạn phải hoàn thành liên kết từ Discord bằng `/matrix link`. Để ngắt kết nối kênh cầu nối sau này, hãy chạy `/matrix unlink`.
 
+:::tip
+Mỗi phòng Matrix có thể liên kết với một kênh Discord. Để kết nối nhiều kênh, hãy tạo một phòng riêng cho mỗi kênh và chạy `/matrix link` cho từng kênh.
+:::
+
 ## Sử dụng từ Matrix
 
 - Trò chuyện bình thường khi phòng được liên kết. Tin nhắn ma trận chuyển tiếp vào kênh Discord.
 - TomoriBot trả lời lại phòng Ma trận.
 - Các lệnh văn bản Ma trận được hỗ trợ là `/kill` và `/refresh`.
+
+:::tip
+`/refresh` xóa bộ nhớ ngắn hạn của kênh; `/kill` dừng phản hồi hiện tại và xóa các tin nhắn đang chờ. Dùng `/refresh` để bắt đầu cuộc trò chuyện mới hoặc `/kill` khi phản hồi bị kẹt.
+:::
 
 ## Các giới hạn hiện tại
 

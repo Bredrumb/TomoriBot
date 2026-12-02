@@ -40,7 +40,7 @@ Cada fonte de tag pode ser editada no local com um modal pré-preenchido:
 ## Busca de Tags
 <!-- anchor: tag-lookup -->
 
-Com a **Busca no Danbooru** ativada (`/config` > Plugins > Ferramentas Disponíveis), ela pode consultar a tag exata e o traje de um personagem antes de desenhar, para que "minha OC com o traje da Ryza" vista a roupa da Ryza na sua OC. Consulte [Busca de Tags no Danbooru](/features/capabilities/tools-and-extensions/#danbooru-tag-lookup).
+Com a **Busca no Danbooru** ativada (`/config` > Plugins > Ferramentas Disponíveis), ela pode consultar a tag exata e o traje de um personagem antes de desenhar, para que "minha OC com o traje da Ryza" vista a roupa da Ryza na sua OC. Consulte [Busca de Tags no Danbooru](/features/capabilities/tools-and-extensions/danbooru/).
 
 Ela busca tags de forma mais confiável com a predefinição de prompt do sistema `Default + Image Generation Expert` (`/config` > Comportamento > Comportamento Geral), que também a orienta sobre como ordenar as tags de anime e quando escrever em prosa. O `/generate image` no modo Auto também pode buscar tags.
 

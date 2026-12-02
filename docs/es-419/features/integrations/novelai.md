@@ -27,7 +27,8 @@ Las configuraciones omitidas se mantienen guardadas en `/config` > `Comportamien
 | Contenido o configuración | Manejo de NovelAI |
 |---|---|
 | Atributos de la persona, diálogos de ejemplo, conversación y memorias | Se conservan, incluidas las memorias personales y a corto plazo visibles. Los filtros de privacidad y de etiquetas de memoria siguen aplicándose. |
-| Prompts del sistema, de persona y de canal; notas de contexto; reglas del humanizador; condicionamiento; instrucciones de SillyTavern | Omitidos. Xialong utiliza el prompt del sistema de NovelAI; GLM, Kayra y Erato no tienen bloque del sistema. |
+| Libros de lore | Se conservan como contenido de entradas. El lore siempre activo permanece con la información persistente; el lore activado se sitúa encima de los últimos cuatro turnos de diálogo. |
+| Prompts del sistema, de persona y de canal; notas de contexto; reglas del humanizador; condicionamiento; instrucciones de SillyTavern | Omitidos. Xialong utiliza el prompt del sistema de NovelAI. |
 | Estado, información de hora/canal/servidor, documentos e inventarios de emojis/stickers/sprites | Omitidos. |
 | Avisos de herramientas de memoria | Omitidos, incluidos los avisos generados antes de un ajuste personal o un modelo de respaldo. |
 | Metadatos de ATTG y estrellas de calidad | ATTG significa Autor, Título, Etiquetas y Género. Xialong coloca los metadatos primero en su información persistente y utiliza 4 estrellas de forma predeterminada. Erato utiliza las estrellas configuradas; Kayra omite las estrellas. |
@@ -40,22 +41,22 @@ Las etiquetas de interlocutores externos conocidos y las líneas aisladas de `--
 ## Recorte de contexto
 <!-- anchor: context-trimming -->
 
-Las memorias utilizan hasta el 20% de la ventana de contexto, eliminando primero las entradas más antiguas. Si el prompt aún no cabe, TomoriBot lo recorta en este orden:
+Las memorias y el lore comparten hasta el 20% de la ventana de contexto. Las memorias más antiguas se eliminan primero; las entradas sin fecha siguen el orden de su fuente. El lore siempre activo también puede recortarse. Si el prompt aún no cabe, TomoriBot lo recorta en este orden:
 
 | Orden | Contenido eliminado | Contenido protegido |
 |---|---|---|
 | 1 | Diálogos de ejemplo adicionales | Un intercambio de ejemplo disponible |
-| 2 | Memorias, las entradas más antiguas primero | Sin mínimo |
+| 2 | Memorias y lore | Sin mínimo |
 | 3 | Historial de conversación antiguo | Hasta dos intercambios de historial recientes |
 
-Los atributos de la persona, los metadatos de ATTG y el turno actual también permanecen protegidos. La generación falla si el contexto protegido no puede caber. El recorte deja las memorias y los mensajes guardados sin cambios.
+Los atributos de la persona, los metadatos de ATTG y el turno actual también permanecen protegidos. La generación falla si el contexto protegido no puede caber. El recorte deja las memorias, el lore y los mensajes guardados sin cambios.
 
 `/tool prompt snapshot` muestra el prompt final, los recuentos de tokens, el límite de respuesta y el informe de recorte.
 
 ## Pulido de texto y entrega en Discord
 <!-- anchor: text-polishing-and-discord-delivery -->
 
-El pulido cambia únicamente la copia del historial, las memorias y los diálogos de ejemplo enviados a los cuatro modelos de NovelAI, antes del conteo de tokens. El texto guardado y los demás proveedores no cambian; la gramática no se reescribe.
+El pulido cambia únicamente la copia del historial, las memorias, el lore y los diálogos de ejemplo enviados a los cuatro modelos de NovelAI, antes del conteo de tokens. El texto guardado y los demás proveedores no cambian; la gramática no se reescribe.
 
 - **El texto se escribe con mayúsculas correctamente**: los inicios de oraciones y líneas en alfabeto latino se ponen en mayúscula; los nombres de personas conocidos usan sus mayúsculas y minúsculas configuradas.
 - **Las líneas de prosa reciben puntuación**: se añaden puntos finales ausentes mientras la puntuación existente, los saltos de línea y las líneas en blanco se mantienen.

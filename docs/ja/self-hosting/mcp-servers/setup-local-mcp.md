@@ -7,7 +7,7 @@ sidebar:
 
 ローカルマシンまたはプライベートネットワーク上で実行されているTomoriBotサーバーをModel Context Protocol ([MCP](https://modelcontextprotocol.io/)) に接続して、カスタムローカルツールを提供します。
 
-リモートHTTPSサーバーについては、[ツールと拡張機能](/ja/features/capabilities/tools-and-extensions/#mcp-servers) を参照してください。ローカルMCPエンドポイントにはセルフホスト型インスタンスが必要です。
+リモートHTTPSサーバーについては、[ツールと拡張機能](/features/capabilities/tools-and-extensions/mcp-servers/) を参照してください。ローカルMCPエンドポイントにはセルフホスト型インスタンスが必要です。
 
 :::caution[Self-hosting only]
 ローカルMCPサーバーは、セルフホスト型インスタンスでのみサポートされます。パブリックホスト型ボットはHTTPSを必要とし、セキュリティのためにローカル/プライベートアドレスをブロックするため、`localhost`またはLAN上のサーバーに到達できません。
@@ -43,4 +43,4 @@ http://localhost:3000/sse
 自分で実行しているローカルサーバーでも、コードが信頼できない場合は誤動作する可能性があります。悪意のあるMCPサーバーは、モデルをプロンプト挿入したり、そのツールに渡されたデータを抽出したり、TomoriBotが中継する有害な結果を返したりする可能性があります。配線する前に、MCPサーバーの動作を確認してください。
 :::
 
-オンラインMCPフローと完全なセキュリティの詳細については、[ツールと拡張機能](/ja/features/capabilities/tools-and-extensions/#mcp-servers) を参照してください。
+オンラインMCPフローと完全なセキュリティの詳細については、[ツールと拡張機能](/features/capabilities/tools-and-extensions/mcp-servers/) を参照してください。

@@ -2,7 +2,6 @@
 title: "Thống kê và thông tin chuyên sâu"
 sidebar:
   order: 4
-aiGenerated: true
 ---
 
 TomoriBot theo dõi số liệu tương tác để bạn có thể kiểm tra xu hướng hoạt động, mức sử dụng mã thông báo model, các tính cách phổ biến và lệnh gọi công cụ hoặc hiển thị thẻ tóm tắt đồ họa thông tin có thể chia sẻ.
@@ -32,6 +31,10 @@ Chạy một trong các lệnh `/stats generate` để hiển thị thẻ hình 
 - **`/stats generate personal`** (Tổng kết cá nhân): tóm tắt hoạt động cá nhân và các persona yêu thích của bạn.
 - **`/stats generate persona`** (Độ thân thiết persona): chọn một persona từ danh sách để làm nổi bật số liệu thống kê và các đối tác trò chuyện hàng đầu trên máy chủ này.
 - **`/stats generate server`** (Bảng xếp hạng máy chủ): hiển thị hoạt động trên toàn máy chủ và xếp hạng thành viên.
+
+:::tip
+Thẻ dùng dữ liệu `Toàn thời gian` trừ khi bạn chọn một khoảng thời gian. Chọn `Năm qua` để xem tổng kết năm, hoặc đặt phạm vi thẻ cá nhân thành `Tất cả máy chủ` để bao gồm mọi máy chủ bạn dùng TomoriBot.
+:::
 
 Người dùng có mức độ riêng tư được đặt thành `Đầy đủ` trong `/personal config` không thể tạo thẻ thống kê cá nhân.
 
