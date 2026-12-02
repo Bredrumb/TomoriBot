@@ -25,6 +25,24 @@ import { z } from "zod";
 type GenerateCustomImageEndpointParams = Parameters<typeof generateComfyUiImageViaEndpoint>[0];
 type GenerateCustomVideoEndpointParams = Parameters<typeof generateComfyUiVideoViaEndpoint>[0];
 
+const IMAGE_SHORT_EDGE_PIXELS = 1024;
+const IMAGE_MAX_EDGE_PIXELS = 2048;
+const IMAGE_SIZE_ALIGNMENT = 16;
+
+function formatImageSize(aspectRatio: string): string {
+  const ratio = /^(\d+):(\d+)$/.exec(aspectRatio.trim());
+  if (!ratio) return "auto";
+  const width = Number(ratio[1]);
+  const height = Number(ratio[2]);
+  if (!Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width < 1 || height < 1) return "auto";
+  const scale = Math.min(
+    IMAGE_SHORT_EDGE_PIXELS / Math.min(width, height),
+    IMAGE_MAX_EDGE_PIXELS / Math.max(width, height),
+  );
+  const align = (edge: number) => Math.max(1, Math.round((edge * scale) / IMAGE_SIZE_ALIGNMENT)) * IMAGE_SIZE_ALIGNMENT;
+  return `${align(width)}x${align(height)}`;
+}
+
 export async function generateCustomImageViaEndpoint(
   params: GenerateCustomImageEndpointParams,
 ): Promise<ProviderNativeImageGenerationResult> {
@@ -46,7 +64,7 @@ export async function generateCustomImageViaEndpoint(
           : {
               model: endpoint.model_name,
               prompt,
-              size: aspectRatio,
+              size: formatImageSize(aspectRatio),
               ...(referenceImages?.length ? { reference_images: referenceImages } : {}),
             }),
         ...(negativePrompt ? { negative_prompt: negativePrompt, negativePrompt } : {}),

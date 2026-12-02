@@ -89,6 +89,34 @@ it("sends extra-high effort through OpenRouter's reasoning field", async () => {
   }
 });
 
+it("retries without stop when an OpenRouter backend rejects stopSequences", async () => {
+  const bodies: Array<Record<string, unknown>> = [];
+  const fetchStub = stubGlobalFetch((_input, init) => {
+    bodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+    return bodies.length === 1
+      ? Response.json(
+          { error: { message: "This model doesn't support the stopSequences field. Remove stopSequences" } },
+          { status: 400 },
+        )
+      : makeSseResponse([{ choices: [{ delta: { content: "Recovered" } }] }, "[DONE]"]);
+  });
+  try {
+    const adapter = new OpenrouterStreamAdapter();
+    const context = makeStreamContext();
+    context.tomoriState = createPersona({ config: { llm_stop_strings: ["[end]"] } });
+    const results = [];
+    for await (const chunk of adapter.startStream(makeStreamConfig(), context)) {
+      results.push(adapter.processChunk(chunk));
+    }
+    const { stop, ...expectedRetry } = bodies[0] ?? {};
+    expect(stop).toContain("[end]");
+    expect(bodies.slice(1)).toEqual([expectedRetry]);
+    expect(results).toContainEqual(expect.objectContaining({ type: "text", content: "Recovered" }));
+  } finally {
+    fetchStub.mockRestore();
+  }
+});
+
 it("serializes each sent body once for OpenRouter and NVIDIA, including failures and retries", async () => {
   const { NvidiaStreamAdapter } = await import("@/providers/nvidia/nvidiaStreamAdapter");
   for (const Adapter of [OpenrouterStreamAdapter, NvidiaStreamAdapter]) {

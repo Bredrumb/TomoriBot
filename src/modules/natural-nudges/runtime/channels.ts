@@ -125,17 +125,20 @@ export function escapeDataText(text: string): string {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
+function sliceAtCodePointBoundary(text: string, end: number): string {
+  if (text.length <= end) return text;
+  const last = text.charCodeAt(end - 1);
+  return text.slice(0, last >= 0xd800 && last <= 0xdbff ? end - 1 : end);
+}
+
 export function clipAtBoundary(text: string, limit: number): string {
   if (text.length <= limit) return text;
   if (limit <= 0) return "";
-  let end = Math.floor(limit);
-  const last = text.charCodeAt(end - 1);
-  if (last >= 0xd800 && last <= 0xdbff) end--;
-  const prefix = text.slice(0, end);
+  const prefix = sliceAtCodePointBoundary(text, Math.floor(limit));
   let sentenceEnd = 0;
   for (const match of text.matchAll(/[.!?](?= )|[。！？]|\n/g)) {
     const boundary = match.index + match[0].length;
-    if (boundary > end) break;
+    if (boundary > prefix.length) break;
     if (boundary > limit / 2) sentenceEnd = boundary;
   }
   if (sentenceEnd > 0) return prefix.slice(0, sentenceEnd).trimEnd();
@@ -165,7 +168,7 @@ async function readableEntries(messages: readonly Message[], guildId: string): P
       if ((await getCachedPrivacyLevel(message.author.id)) === PrivacyLevel.FULL) continue;
       if (await getCachedBlacklistStatus(guildId, message.author.id)) continue;
     }
-    const content = message.content.trim().replace(/\s+/g, " ").slice(0, TRANSCRIPT_MESSAGE_MAX_CHARS);
+    const content = sliceAtCodePointBoundary(message.content.trim().replace(/\s+/g, " "), TRANSCRIPT_MESSAGE_MAX_CHARS);
     const attachments = message.attachments.size > 0 ? ` [${message.attachments.size} attachment(s)]` : "";
     if (!content && !attachments) continue;
     const author = message.member?.displayName ?? message.author.displayName ?? message.author.username;

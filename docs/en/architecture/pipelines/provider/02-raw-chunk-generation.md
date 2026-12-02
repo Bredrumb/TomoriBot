@@ -52,11 +52,10 @@ retries. Additional targeted parameter retries are capped. Recovery applies only
 stream: the next request starts with its normal payload because backend capabilities can change
 between requests.
 
-The Google and Vertex adapters share one narrower retry outside this ladder
-(`src/providers/utils/geminiImageFallback.ts`). When Gemini answers HTTP 400 "Unable to process input
-image", the adapter resends the request once with every image part replaced by a text notice, because
-Gemini does not say which image failed. One undecodable image in channel history
-would otherwise fail every turn until it leaves the context window.
+The Google and Vertex adapters share one media retry outside this ladder
+(`src/providers/utils/geminiMediaFallback.ts`). When Gemini says an image could not be decoded or a
+YouTube video has no supported format, the adapter replaces parts of the rejected kind with a text
+notice and resends once. Gemini does not identify which attachment failed.
 
 Fields needed to preserve the reply contract must remain mandatory. Dropping a field that changes
 tool-call or reasoning replay requirements can produce a successful response that breaks the next
