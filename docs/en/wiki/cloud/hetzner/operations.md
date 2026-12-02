@@ -401,7 +401,8 @@ rerun `install-host.sh` from the reviewed checkout; CI cannot replace host scrip
 The transaction pulls and checks the ARM64 image digests before downtime. It saves the previous
 environment, runtime bundle, and active/enabled timer lists under
 `/var/lib/tomoribot-deploy/recovery/`. It disables the watchdog, recycle, and backup timers,
-waits for watchdog/recycle services to stop, and refuses to overlap an existing backup. It
+waits for watchdog/recycle services to stop, and waits up to five minutes for a running backup to
+finish before refusing to overlap it. It
 disables gateway restart policies and stops the connector and bot with 40 seconds of grace.
 
 A fresh off-site backup must finish successfully, including its download comparison and local
