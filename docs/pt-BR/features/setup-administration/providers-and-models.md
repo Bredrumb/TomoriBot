@@ -159,7 +159,7 @@ Se você não possui hardware para hospedar seus próprios modelos, o TomoriBot 
 
 Esses são os padrões a partir dos quais os modelos de imagem de um provedor começam. NovelAI executa seu próprio pipeline em vez desta tabela. Registrar um modelo de imagem por meio de `/providers` permite declarar os próprios modos desse modelo, que é como você habilita a pintura interna em um fluxo de trabalho ComfyUI ou em um modelo de provedor cujo API suporta edição mascarada. Um modelo que você nunca declara continua seguindo os padrões acima. Declare apenas o que o modelo suporta: TomoriBot oferece ferramentas apenas para os modos selecionados e os modos não suportados falharão no momento da geração.
 
-Para um modelo personalizado compatível com OpenAI que gera imagens por meio de `/chat/completions`, edite o modelo de imagem no respectivo endpoint em `/providers` ou `/personal providers`. Defina `Formato de Requisição de Imagem` como `Chat Completions`.
+Para um modelo personalizado compatível com OpenAI que gera imagens por meio de `/chat/completions`, edite o modelo de imagem no respectivo endpoint em `/providers` ou `/personal providers`. Defina `Formato de Requisição de Imagem` como `Chat Completions`. O formato da Images API converte a proporção selecionada em dimensões em pixels, como `1024x1024` para imagens quadradas. O endpoint pode limitar os tamanhos aceitos.
 
 ### Geração de Vídeo
 
@@ -180,4 +180,4 @@ Para um modelo personalizado compatível com OpenAI que gera imagens por meio de
 | OpenRouter Seed Audio | Design de voz | Não |
 | Modelos de transcrição do OpenRouter | Não | ✅ |
 
-Os mecanismos de voz locais são cobertos por [Auto-hospedagem](/pt-BR/self-hosting/). Para pesquisa na web integrada e leitura de URL, consulte [Ferramentas e extensões](/pt-BR/features/capabilities/tools-and-extensions/#web-search--url-reading).
+Os mecanismos de voz locais são cobertos por [Auto-hospedagem](/pt-BR/self-hosting/). Para pesquisa na web integrada e leitura de URL, consulte [Ferramentas e extensões](/features/capabilities/tools-and-extensions/web-search/).

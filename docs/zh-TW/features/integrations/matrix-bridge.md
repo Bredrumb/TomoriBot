@@ -17,11 +17,19 @@ aiGenerated: true
 
 機器人加入後，它會在Matrix中發布確認訊息，但你必須使用`/matrix link`完成來自Discord的連結。若要稍後斷開橋接通道，請執行`/matrix unlink`。
 
+:::tip
+每個Matrix房間可連結一個Discord頻道。若要橋接多個頻道，請為每個頻道建立獨立房間，並各執行一次`/matrix link`。
+:::
+
 ## 從Matrix使用它
 
 - 房間連接後即可正常聊天。矩陣訊息中繼到Discord頻道。
 - TomoriBot回覆Matrix房間。
 - 支援的矩陣文字指令為`/kill`和`/refresh`。
+
+:::tip
+`/refresh`會清除頻道的短期記憶，`/kill`會停止目前的回覆並清除等待中的訊息。想開始新的對話時使用`/refresh`，回覆卡住時使用`/kill`。
+:::
 
 ## 目前的限制
 

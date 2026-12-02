@@ -11,7 +11,7 @@ Você pode ajustar o que a TomoriBot pode fazer e como ela gera respostas em `/c
 
 `/config` > `Plugins` controla ferramentas, adições de contexto e revisão opcional de respostas:
 
-- **`Ferramentas Disponíveis`**: geração de imagens, uso de figurinhas, criação de tópicos, gerenciamento de mensagens, bloqueio de usuários, autoaprendizagem, mensagens de voz e muito mais. Cada alternância controla a ferramenta correspondente (consulte [Ferramentas e extensões](/pt-BR/features/capabilities/tools-and-extensions/)), portanto, desativar o `Uso de Ferramenta` desativa todas elas de uma vez.
+- **`Ferramentas Disponíveis`**: geração de imagens, uso de figurinhas, criação de tópicos, gerenciamento de mensagens, bloqueio de usuários, autoaprendizagem, mensagens de voz e muito mais. Cada alternância controla a ferramenta correspondente (consulte [Ferramentas e extensões](/features/capabilities/tools-and-extensions/built-in-tools/)), portanto, desativar o `Uso de Ferramenta` desativa todas elas de uma vez.
 - **`Adições de Contexto`**: personalização, emojis nas respostas e reconhecimento de tempo. Eles adicionam informações ao prompt dela, para que continuem funcionando quando o `Uso de Ferramenta` estiver desativado.
 
 O resumo automático da memória de curto prazo é alternado em `/config` > `Comportamento` > `Memória Avançada`. Quando um recurso está desativado, ela não pode executar essa ação, independentemente das solicitações do usuário.

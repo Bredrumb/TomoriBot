@@ -40,7 +40,7 @@ TomoriBot 可以根据描述生成图像，或编辑参考图像。在聊天中�
 ## 标签查询
 <!-- anchor: tag-lookup -->
 
-开启 **Danbooru 搜索** 后（`/config` > `插件` > `可用工具`），她可以在作画前查询角色的准确标签与服装，比如「我的 OC 穿着莱莎的衣服」就能让你的 OC 穿上莱莎的服装。参见 [Danbooru 标签查询](/features/capabilities/tools-and-extensions/#danbooru-tag-lookup)。
+开启 **Danbooru 搜索** 后（`/config` > `插件` > `可用工具`），她可以在作画前查询角色的准确标签与服装，比如「我的 OC 穿着莱莎的衣服」就能让你的 OC 穿上莱莎的服装。参见 [Danbooru 标签查询](/features/capabilities/tools-and-extensions/danbooru/)。
 
 使用 `Default + Image Generation Expert` 系统提示词预设集（`/config` > `行为` > `常规行为`）时，她查询标签会更加稳定，该预设集还会指导她如何排列动漫标签以及何时改用自然语言描述。在 Auto 模式下运行 `/generate image` 同样支持查询标签。
 

@@ -38,7 +38,7 @@ TomoriBotは、説明から画像を生成したり、参照画像を編集し�
 ## タグ検索
 <!-- anchor: tag-lookup -->
 
-**Danbooru検索** を有効にすると（`/config` > `プラグイン` > `利用可能なツール`）、作画前にキャラクターの正確なタグや衣装を調べることができます。「ライザの衣装を着た私のOC」と頼めば、あなたのOCにライザの衣装を着せられます。[Danbooruタグ検索](/features/capabilities/tools-and-extensions/#danbooru-tag-lookup) を参照してください。
+**Danbooru検索** を有効にすると（`/config` > `プラグイン` > `利用可能なツール`）、作画前にキャラクターの正確なタグや衣装を調べることができます。「ライザの衣装を着た私のOC」と頼めば、あなたのOCにライザの衣装を着せられます。[Danbooruタグ検索](/features/capabilities/tools-and-extensions/danbooru/) を参照してください。
 
 彼女はシステムプロンプトのプリセット `Default + Image Generation Expert`（`/config` > `動作` > `一般的な動作`）を使用すると、より確実にタグを検索できます。このプリセットはアニメタグの順序付けや、いつ文章で指示すべきかも彼女に伝えます。Autoモードの `/generate image` もタグを検索できます。
 

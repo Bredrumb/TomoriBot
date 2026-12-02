@@ -1,26 +1,47 @@
 ---
 title: "消息代理支持"
-description: "选择支持的 Discord 消息代理服务，让 TomoriBot 安全跟踪已验证的 Webhook 重发消息。"
+description: "通过PluralKit或PluralBuddy代理消息，让每位副人格或系统成员拥有自己的身份和个人记忆。"
 sidebar:
   order: 3
 ---
 
-消息代理支持让 TomoriBot 能够跟踪外部 Discord bot 通过 Webhook 删除并重新发送的消息。
+TomoriBot支持[PluralKit](https://pluralkit.me/)和[PluralBuddy](https://pluralbuddy.app/)的代理消息。启用后，她会直接回复代理的Webhook消息，并将每位系统成员或副人格视为独立的人，各自拥有名字、资料和个人记忆。
 
-## 选择服务
+## 如何启用
 
-运行 `/personal message-proxy service:pluralkit` 或 `/personal message-proxy service:pluralbuddy`。选择 `service:none`（显示为「关闭」）以停用代理处理。这是发送原始消息的 Discord 账号的个人设置，并跟随该账号跨服务器生效。
+在发送消息的Discord账号上运行`/personal message-proxy`并选择服务：
 
-在 TomoriBot 看到某位副人格的第一条验证消息后，可以使用 `/personal config identity:` 编辑其资料，并使用 `/personal memories identity:` 编辑其记忆。即使代理处理处于关闭状态，自动补全也会包含来自这两个服务的已存储身份。账号界面、隐私与模型设置仍保留在宿主账号上。在 TomoriBot 中设置的昵称会一直保留到被清除为止；否则服务的显示名称会在收到验证消息时刷新。
+- `/personal message-proxy service:pluralkit`
+- `/personal message-proxy service:pluralbuddy`
+- `/personal message-proxy service:none`关闭功能
 
-## 安全检查的意义
+设置跟随账号跨服务器生效，无需每位系统成员分别启用。如果不使用代理bot，请设为`none`，以免普通消息延迟。
 
-Tomori 绝不会从 Webhook 的名称或头像推断身份。所选的服务必须验证重发 ID、宿主账号以及稳定的副人格 ID。PluralKit 还能识别确切的原始消息，因此 TomoriBot 可以转移其触发判定与回复目标。PluralBuddy 不提供该原始 ID。TomoriBot 会采用尽力而为的方式，匹配来自同一宿主与频道的近期消息。如果重发消息在原始等待时间结束后才到达，或者有多个原始消息重叠，重发消息可能会被忽略或引起第二次回复。验证失败或发生冲突时绝不会创建身份。
+:::tip
+设为`none`不会删除TomoriBot已保存的副人格。仍可通过`/personal config identity:`和`/personal memories identity:`访问其资料和记忆，之后可重新启用服务。
+:::
 
-这就是为什么目前没有将 Tupperbox 作为选项提供的原因。其公开文档虽描述了代理机制，但并未提供 TomoriBot 可以安全使用的公开权威消息证明 API。
+TomoriBot至少回复过某位副人格一次后，可以使用`identity`选项自定义其资料和记忆：
 
-## 短暂的消息延迟
+- `/personal config identity:`设置昵称、代词或外貌。
+- `/personal memories identity:`查看或编辑个人记忆。
 
-选择服务后，Tomori 在处理来自你账号的每条普通服务器消息前会稍作等待。这为服务留出了删除并重新发送的时间。未被代理的消息在等待后继续处理。PluralKit 重发消息会继承原始触发判定与回复目标。PluralBuddy 则使用已验证的重发内容与尽力而为的近期消息匹配。
+隐私等级、API密钥、配额和冷却等账号级设置仍属于主Discord账号，并同时适用于所有副人格。
 
-自部署用户可以通过 `MESSAGE_PROXY_WAIT_MS` 调整此机制。服务传输设置保持独立，例如 PluralKit 的 API 超时与可选令牌。PluralBuddy 消息查询需要在部署中配置 OAuth 应用凭据：`PLURALBUDDY_CLIENT_ID` 与 `PLURALBUDDY_CLIENT_SECRET`。单个用户无需提供令牌。当前的适配器仅查询 `pluralbuddy.app`；不支持自部署的 PluralBuddy 实例。
+## PluralKit与PluralBuddy
+
+### PluralKit
+<!-- anchor: pluralkit -->
+
+无需额外设置。TomoriBot首次遇到成员时，会自动将其公开的PluralKit简介导入为初始记忆，并将公开代词导入资料。公开的系统描述也会包含在上下文中。
+
+:::tip
+首次验证成员后，TomoriBot不会重新读取其PluralKit简介。之后修改简介时，请使用`/personal memories identity:`更新保存的记忆。
+:::
+
+### PluralBuddy
+<!-- anchor: pluralbuddy -->
+
+副人格必须使用PluralBuddy的`webhook`或`both`代理模式，无法检测仅昵称模式。自部署用户需要先完成一次[PluralBuddy OAuth设置](/self-hosting/pluralbuddy-oauth/)，成员才能选择PluralBuddy。
+
+（Tupperbox不受支持，因为它没有提供验证API供TomoriBot确认Webhook消息的发送者。有关验证和消息关联的技术细节，请参阅[消息代理架构](/architecture/integrations/message-proxy/)和[PluralKit适配器架构](/architecture/integrations/pluralkit/)。）
