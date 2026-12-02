@@ -53,8 +53,6 @@ const fields = [
   "participant_member_fetches",
   "participant_member_misses",
   "participant_nickname_misses",
-  "participant_nickname_substring_fetches",
-  "participant_nickname_substring_references",
   "participant_fetched_references",
   "participant_proxy_reads",
   "participant_discovery",

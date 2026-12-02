@@ -290,6 +290,7 @@ async function discoverParticipants(
   const countedMemberDirectory: ParticipantMemberDirectory | null = memberDirectory
     ? {
         cachedMemberIds: () => [...cachedMemberIds],
+        isKnownNonMember: (discordId) => memberDirectory.isKnownNonMember(discordId),
         resolveMember: async (discordId) => {
           if (cachedMemberIds.has(discordId)) {
             externalCalls.memberCacheHits += 1;
