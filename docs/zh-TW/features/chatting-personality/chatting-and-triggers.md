@@ -28,6 +28,12 @@ TomoriBot被召喚時會回應。本頁介紹了她的觸發方式、如何透�
 - `→`會請同一個人格在新訊息中繼續接寫。
 - `備援使用情形`會顯示作答的模型與先前嘗試失敗的原因。任何看得到按鈕列的人都能開啟詳細資訊，且按鈕列會保持顯示。即使停用重試與繼續，這個按鈕依然可能出現。
 
+### 停止回覆
+
+她回覆你時，傳送只包含停止詞的訊息，例如 `stop`、`wait`、`that's enough` 或 `もういいよ`。你也可以加上她的名字或標註她，例如 `Tomori, stop`。她會停止回覆且不再發送訊息，並清除頻道中等待的回覆，與 `/kill` 相同。若她正在生成圖片、影片或語音片段，她會顯示與 `/kill` 相同的計費通知。只有她正在回覆的成員可以這樣停止她。
+
+較長的訊息，例如 `wait, I meant tomorrow`，不會停止回覆。她會將其視為對話的一部分並據此回答。透過 Matrix 或 PluralKit 等代理 bot 轉發的訊息無法停止回覆，請改用 `/kill`。
+
 ### 管理觸發詞
 <!-- anchor: managing-trigger-words -->
 
@@ -95,5 +101,5 @@ TomoriBot被召喚時會回應。本頁介紹了她的觸發方式、如何透�
 在`/help`中，選擇`行為`，然後選擇`明確觸發模式`，作為Discord摘要。
 
 :::note
-故意觸發模式（本頁）控制她何時回覆。有意工具模式控制在轉彎時會向模型呈現哪些工具。兩者皆簡寫為Discord中的「DTM」；請參閱[工具與擴充](/zh-TW/features/capabilities/tools-and-extensions/#deliberate-tool-mode)。
+故意觸發模式（本頁）控制她何時回覆。有意工具模式控制在轉彎時會向模型呈現哪些工具。兩者皆簡寫為Discord中的「DTM」；請參閱[工具與擴充](/features/capabilities/tools-and-extensions/deliberate-tool-mode/)。
 :::

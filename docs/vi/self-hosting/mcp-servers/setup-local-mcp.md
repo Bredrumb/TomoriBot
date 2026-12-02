@@ -7,7 +7,7 @@ sidebar:
 
 Kết nối các máy chủ TomoriBot với Model Context Protocol ([MCP](https://modelcontextprotocol.io/)) chạy trên máy cục bộ hoặc mạng riêng của bạn để cung cấp các công cụ cục bộ tùy chỉnh.
 
-Đối với máy chủ HTTPS từ xa, hãy xem [Công cụ & tiện ích mở rộng](/vi/features/capabilities/tools-and-extensions/#mcp-servers). Điểm cuối MCP cục bộ yêu cầu phiên bản self-hosting:
+Đối với máy chủ HTTPS từ xa, hãy xem [Công cụ & tiện ích mở rộng](/features/capabilities/tools-and-extensions/mcp-servers/). Điểm cuối MCP cục bộ yêu cầu phiên bản self-hosting:
 
 :::caution[Self-hosting only]
 Máy chủ MCP cục bộ chỉ được hỗ trợ trên các phiên bản self-hosting. Bot được lưu trữ công khai yêu cầu HTTPS và chặn các địa chỉ cục bộ/riêng tư để bảo mật, do đó, nó không thể truy cập máy chủ trên `localhost` hoặc mạng LAN của bạn.
@@ -43,4 +43,4 @@ Mở trang Cấu hình và chọn `Xóa` trên hàng của máy chủ. Xác nh�
 Ngay cả máy chủ cục bộ do bạn tự chạy cũng có thể hoạt động sai nếu mã của nó không đáng tin cậy. Máy chủ MCP độc hại có thể chèn lời nhắc vào model, lọc dữ liệu được truyền đến các công cụ của nó hoặc trả về kết quả có hại mà TomoriBot sẽ chuyển tiếp. Xem lại hoạt động của máy chủ MCP trước khi kết nối nó.
 :::
 
-Để biết quy trình MCP trực tuyến và chi tiết bảo mật đầy đủ, hãy xem [Công cụ & tiện ích mở rộng](/vi/features/capabilities/tools-and-extensions/#mcp-servers).
+Để biết quy trình MCP trực tuyến và chi tiết bảo mật đầy đủ, hãy xem [Công cụ & tiện ích mở rộng](/features/capabilities/tools-and-extensions/mcp-servers/).

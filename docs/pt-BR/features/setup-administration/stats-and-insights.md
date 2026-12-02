@@ -2,7 +2,6 @@
 title: "Estatísticas & Insights"
 sidebar:
   order: 4
-aiGenerated: true
 ---
 
 TomoriBot rastreia métricas de interação para que você possa inspecionar tendências de atividades, modelar uso de tokens, personas populares e chamadas de ferramentas ou renderizar cartões de resumo de infográficos compartilháveis.
@@ -32,6 +31,10 @@ Execute um dos comandos `/stats generate` para renderizar um cartão de imagem d
 - **`/stats generate personal`** (Retrospectiva Pessoal): resume sua atividade pessoal e suas personas favoritas.
 - **`/stats generate persona`** (Afinidade da Persona): escolha uma persona da lista para destacar suas estatísticas e os principais parceiros de conversa neste servidor.
 - **`/stats generate server`** (Tabela de Classificação do Servidor): exibe a atividade de todo o servidor e a classificação dos membros.
+
+:::tip
+Os cartões usam dados de `Desde o Início` a menos que você escolha um período. Escolha `Último Ano` para uma retrospectiva anual ou defina o escopo de um cartão pessoal como `Todos os Servidores` para incluir todos os servidores onde você usa a TomoriBot.
+:::
 
 Os usuários com nível de privacidade definido como `Completo` em `/personal config` não podem gerar cartões de estatísticas pessoais.
 

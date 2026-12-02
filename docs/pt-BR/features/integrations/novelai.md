@@ -37,7 +37,8 @@ Configurações omitidas permanecem salvas em `/config` > `Comportamento` > `Com
 | Conteúdo ou configuração | Tratamento no NovelAI |
 |---|---|
 | Atributos de persona, diálogos de exemplo, conversa e memórias | Mantidos, incluindo memórias pessoais visíveis e de curto prazo. Filtros de privacidade e tags de memória continuam sendo aplicados. |
-| Prompts do sistema, de persona e de canal; notas de contexto; regras do humanizador; condicionamento; instruções do SillyTavern | Omitidos. O Xialong usa o prompt do sistema do NovelAI; GLM, Kayra e Erato não têm bloco de sistema. |
+| Lorebooks | Mantidos como conteúdo das entradas. O lore sempre ativo fica junto das informações persistentes; o lore ativado fica acima dos últimos quatro turnos de fala. |
+| Prompts do sistema, de persona e de canal; notas de contexto; regras do humanizador; condicionamento; instruções do SillyTavern | Omitidos. O Xialong usa o prompt do sistema do NovelAI. |
 | Status, informações de hora/canal/servidor, documentos e inventários de emojis/figurinhas/sprites | Omitidos. |
 | Avisos de ferramentas de memória | Omitidos, incluindo avisos gerados antes de uma substituição pessoal ou fallback. |
 | Metadados ATTG e estrelas de qualidade | ATTG significa Autor, Título, Tags e Gênero. O Xialong coloca metadatos primeiro em suas informações persistentes e tem como padrão 4 estrelas. O Erato usa as estrelas configuradas; o Kayra omite estrelas. |
@@ -52,24 +53,23 @@ continuam permitidos. A proteção local preserva o código; paradas literais da
 ## Corte de contexto
 <!-- anchor: context-trimming -->
 
-As memórias usam até 20% da janela de contexto, com as entradas mais antigas removidas primeiro. Se o prompt ainda
-não couber, o TomoriBot o corta nesta ordem:
+Memórias e lore compartilham até 20% da janela de contexto. As memórias mais antigas são removidas primeiro; entradas sem data usam a ordem de origem. O lore sempre ativo também pode ser cortado. Se o prompt ainda não couber, o TomoriBot o corta nesta ordem:
 
 | Ordem | Conteúdo removido | Conteúdo protegido |
 |---|---|---|
 | 1 | Diálogos de exemplo extras | Uma troca de exemplo disponível |
-| 2 | Memórias, entradas mais antigas primeiro | Sem mínimo |
+| 2 | Memórias e lore | Sem mínimo |
 | 3 | Histórico de conversa antigo | Até duas trocas recentes do histórico |
 
 Atributos de persona, metadados ATTG e o turno atual também permanecem protegidos. A geração falha se o
-contexto protegido não puder ser acomodado. O corte deixa as memórias e mensagens salvas inalteradas.
+contexto protegido não puder ser acomodado. O corte deixa as memórias, o lore e as mensagens salvas inalterados.
 
 `/tool prompt snapshot` exibe o prompt final, contagens de tokens, limite de resposta e relatório de corte.
 
 ## Polimento de texto e entrega no Discord
 <!-- anchor: text-polishing-and-discord-delivery -->
 
-O polimento altera apenas a cópia do histórico, memórias e diálogos de exemplo enviados aos quatro modelos do
+O polimento altera apenas a cópia do histórico, memórias, lore e diálogos de exemplo enviados aos quatro modelos do
 NovelAI, antes da contagem de tokens. O texto salvo e outros provedores não são alterados; a gramática não é reescrita.
 
 - **O texto é colocado em maiúsculas corretamente**: inícios de frases e linhas em caracteres latinos são colocados

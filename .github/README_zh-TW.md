@@ -63,7 +63,7 @@ TomoriBot 是一套免費且開源的 Discord 個人 AI 助理與角色扮演系
 
 
 ![Screenshots 1](../assets/img/scs/1-agentic.png)
-<h3 align="center"><a href="https://docs.tomoribot.app/zh-TW/features/capabilities/tools-and-extensions/">AI 代理驅動的對話</a></h3>
+<h3 align="center"><a href="https://docs.tomoribot.app/zh-TW/features/capabilities/tools-and-extensions/built-in-tools/">AI 代理驅動的對話</a></h3>
 <p align="center">TomoriBot 內建非常多工具，讓她不只是聊天：支援搜尋網頁、設定重複任務與提醒、使用伺服器的表情符號與貼圖、媒體生成，並透過持久化記憶記住跨頻道、跨伺服器的脈絡。</p>
 
 <br />

@@ -10,7 +10,11 @@ TomoriBot đọc các tin nhắn gần đây trong kênh đang hoạt động. B
 - **Ngữ cảnh kênh:** Củng cố chủ đề hoặc tình huống đang diễn ra trong kênh hiện tại.
 - **Ngữ cảnh giữa các kênh:** Nhắc lại các cuộc trò chuyện gần đây từ các kênh khác và giữa các máy chủ khi tính năng gợi nhớ giữa các máy chủ được bật.
 
-Bot chỉ nhớ các cuộc trò chuyện mà bot đã tham gia. Bot cập nhật bản tóm tắt của kênh khi trả lời và không vào bất kỳ thời điểm nào khác, vì vậy một kênh bận rộn mà không ai nói chuyện với bot sẽ không để lại bộ nhớ nào. Bộ nhớ ngắn hạn của mỗi kênh sẽ hết hạn sau 24 giờ theo mặc định. Nếu bạn từ chối tham gia trong `/personal config`, tin nhắn của bạn sẽ bị loại trừ khỏi bộ nhớ ngắn hạn.
+TomoriBot giữ bộ nhớ ngắn hạn cho các cuộc trò chuyện có bot tham gia. Theo mặc định, thiết lập máy chủ bật tóm tắt tự động sau mỗi 10 phản hồi. Bản tóm tắt chạy ngầm bằng một yêu cầu riêng tới cùng model, nên phản hồi không phải chờ. Yêu cầu bổ sung được tính phí vào cùng API key với phản hồi, kể cả key cá nhân nếu bạn dùng key đó.
+
+Tóm tắt tự động hoạt động khi Tool Use tắt và với model không thể gọi công cụ. Nhà cung cấp phải hỗ trợ tóm tắt cuộc trò chuyện. NovelAI vẫn có thể gợi nhớ bộ nhớ ngắn hạn và dùng các bản tóm tắt bạn chỉnh sửa thủ công.
+
+Bộ nhớ ngắn hạn hết hạn sau một thời gian không hoạt động. Nếu bạn từ chối tham gia trong `/personal config`, tin nhắn của bạn sẽ bị loại khỏi bộ nhớ ngắn hạn.
 
 Bộ nhớ ngắn hạn mới và bộ nhớ mang nội dung từ các kênh khác nằm ngay phía trên bốn lượt người nói mới nhất. Bộ nhớ cũ hơn từ kênh này sẽ ở phía trên cuộc trò chuyện theo cài đặt mặc định. Một độ sâu nông hơn được cấu hình có thể giữ nội dung ở gần tin nhắn mới nhất hơn. Xem [Bên trong prompt](/features/knowledge/inside-the-prompt/) để biết toàn bộ bố cục.
 
@@ -27,7 +31,7 @@ Các kênh giới hạn quyền xem qua quyền Discord sẽ tự động là ri
 <!-- anchor: managing-short-term-memory -->
 
 Bạn có thể xem hoặc chỉnh sửa bản tóm tắt của kênh hiện tại trong `/config` > `Persona` > `Memories`.
-Quản lý máy chủ có thể điều chỉnh các tham số hoặc tắt bộ nhớ ngắn hạn trong `/config` > `Hành vi` > `Bộ nhớ nâng cao`, đồng thời xem lại hoặc xóa các bản tóm tắt kênh đang hoạt động trong `/memories` > `Ngắn hạn`.
+Quản lý máy chủ có thể thay đổi tần suất cập nhật, đặt chỉ dẫn riêng cho công cụ tóm tắt hoặc tắt tóm tắt tự động trong `/config` > `Hành vi` > `Bộ nhớ nâng cao`. Họ có thể xem lại hoặc xóa các bản tóm tắt kênh đang hoạt động trong `/memories` > `Ngắn hạn`.
 `/refresh` xóa bộ nhớ của kênh hiện tại.
 
 Dùng `{@userId}` trong bản tóm tắt hoặc danh mục để chèn biệt danh theo persona hiện tại của người đó khi TomoriBot gợi nhớ lại. Xem [Macro prompt](/features/prompt-macros/#refer-to-a-specific-discord-user).

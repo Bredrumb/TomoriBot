@@ -2,12 +2,13 @@
 title: "Comandos con restricción de edad"
 sidebar:
   order: 3
-aiGenerated: true
 ---
 
 TomoriBot mantiene su categoría de comandos exclusivos para adultos `/nsfw` detrás de la
 barrera de edad integrada de Discord, oculta hasta que decides activarla. Esta página explica
 cómo acceder a ella y dónde funciona.
+
+TomoriBot no añade un filtro de contenido al chat, las imágenes ni los videos generados. Lo que un modelo puede generar depende del proveedor y del modelo. La generación de imágenes y video también depende de los ajustes de capacidad del servidor; no está limitada por la categoría `/nsfw`. Otras funciones pueden tener sus propias restricciones, como la [búsqueda de Danbooru](/features/capabilities/tools-and-extensions/danbooru/).
 
 ## Activar comandos con restricción de edad
 
@@ -17,16 +18,15 @@ cómo acceder a ella y dónde funciona.
 
 Si un comando está restringido y el canal no está marcado como restringido por edad, Discord no mostrará ni permitirá ejecutar el comando.
 
+:::tip
+`/nsfw` está limitado a administradores de forma predeterminada y también contiene las rutas de personas NSFW. `/nsfw persona default` enumera los preajustes NSFW y `/nsfw persona import` acepta una persona marcada como NSFW; los comandos `/persona` normales los ocultan o rechazan.
+:::
+
 ## Qué está controlado
 
 - **Ajustes de contenido NSFW**: `/nsfw jailbreaks` activa o desactiva soluciones alternativas
-  para filtros de contenido *del lado del proveedor* demasiado estrictos (TomoriBot en sí no
-  añade barandillas de seguridad propias). Consulta
+  para filtros de contenido del proveedor demasiado estrictos. Consulta
   [Ajuste del comportamiento](/es-419/features/chatting-personality/behavior-tweaking/#salida-sin-censura).
-
-La generación de imágenes y video se controla por separado mediante su proveedor configurado y
-los ajustes de capacidad del servidor; no están controladas por la categoría de comandos
-`/nsfw`.
 
 El contenido con restricción de edad es solo para usuarios adultos: úsalo con responsabilidad y
 sigue las [Normas de la comunidad](https://discord.com/guidelines) de Discord. En `/help`, elige

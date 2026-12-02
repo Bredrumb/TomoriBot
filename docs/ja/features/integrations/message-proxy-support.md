@@ -1,26 +1,47 @@
 ---
 title: "メッセージプロキシ対応"
-description: "対応するDiscordメッセージプロキシサービスを選び、検証済みのWebhook再投稿をTomoriBotが安全に追跡できるようにします。"
+description: "PluralKitまたはPluralBuddyのプロキシメッセージをTomoriBotで使用し、各オルタやシステムメンバーに固有のアイデンティティと個人の記憶を持たせます。"
 sidebar:
   order: 3
 ---
 
-メッセージプロキシ対応は、外部のDiscord Botが元のメッセージを削除し、Webhook経由で再投稿する仕組みにTomoriBotを対応させる機能です。
+TomoriBotは[PluralKit](https://pluralkit.me/)と[PluralBuddy](https://pluralbuddy.app/)のプロキシメッセージに対応しています。有効にすると、プロキシされたWebhookメッセージに直接返信し、各システムメンバーやオルタをそれぞれ名前、プロフィール、個人の記憶を持つ別の人として扱います。
 
-## サービスを選ぶ
+## 有効にする
 
-`/personal message-proxy service:pluralkit` または `/personal message-proxy service:pluralbuddy` を実行します。プロキシ処理を無効にするには `service:none`（「なし」と表示）を選択します。この設定は元のメッセージを送るDiscordアカウントの個人設定で、サーバーをまたいで適用されます。
+`/personal message-proxy`を実行し、サービスを選択します。
 
-TomoriBotがオルタの最初の検証済みメッセージを検出した後は、`/personal config identity:` でそのプロフィールを、`/personal memories identity:` でその記憶を編集できます。オートコンプリートには、プロキシ処理が無効の場合でも両サービスで保存されたアイデンティティが表示されます。アカウントのインターフェース、プライバシー、モデルの設定はホストアカウントに残ります。TomoriBotで設定したニックネームは消去されるまで維持され、それ以外の場合は検証済みメッセージのたびにサービスの表示名へ更新されます。
+- `/personal message-proxy service:pluralkit`
+- `/personal message-proxy service:pluralbuddy`
+- `/personal message-proxy service:none`で無効化
 
-## 安全性のための検証
+メッセージを送信するDiscordアカウントで実行してください。設定はサーバーをまたいで適用されるため、システムメンバーごとの設定は不要です。プロキシBotを使用しない場合、通常のメッセージが遅れないよう`none`のままにしてください。
 
-TomoriはWebhookの名前やアバターからアイデンティティを割り当てることは決してありません。選択したサービスが再投稿ID、ホストアカウント、および安定したオルタIDを検証する必要があります。PluralKitは元のメッセージも正確に特定するため、TomoriBotはそのトリガー判定と返信先を引き継ぐことができます。PluralBuddyはその元のIDを提供しません。TomoriBotは同じホストとチャンネルの最近のメッセージをベストエフォートで照合します。再投稿が元の待機時間を超えて届いた場合や複数の元メッセージが重なった場合は、無視されるか2回目の返信が発生することがあります。検証に失敗した場合や競合した場合は、アイデンティティが作成されることはありません。
+:::tip
+サービスを`none`にしても、TomoriBotに保存済みのオルタは削除されません。プロフィールと記憶は`/personal config identity:`と`/personal memories identity:`から引き続き利用でき、後でサービスを再び有効にしても失われません。
+:::
 
-その理由から、Tupperboxは現在選択肢として提供されていません。公開ドキュメントにはプロキシ機能の説明がありますが、TomoriBotが安全に利用できる公開の権威あるメッセージ証明APIは記載されていません。
+TomoriBotがオルタに一度返信すると、`identity`オプションでプロフィールや記憶を設定できます。
 
-## メッセージの短い待ち時間
+- `/personal config identity:`でオルタのニックネーム、代名詞、外見を設定
+- `/personal memories identity:`でオルタの個人の記憶を表示または編集
 
-サービスを選択すると、Tomoriはアカウントから送られた通常のサーバーメッセージを処理する前に少し待ちます。この間にサービスが削除と再投稿を行えます。プロキシされなかったメッセージは待機後に続行されます。PluralKitの再投稿は元のトリガー判定と返信先を引き継ぎます。PluralBuddyは検証された再投稿内容とベストエフォートの最近メッセージ照合を使用します。
+プライバシーレベル、APIキー、割り当て、クールダウンなどのアカウント全体の設定はメインのDiscordアカウントに残り、すべてのオルタに適用されます。
 
-セルフホスト環境では `MESSAGE_PROXY_WAIT_MS` でこの仕組みを調整できます。PluralKit APIのタイムアウトや任意トークンなど、サービス固有の通信設定は別に管理されます。PluralBuddyのメッセージ照合には、デプロイのOAuthアプリ認証情報（`PLURALBUDDY_CLIENT_ID` および `PLURALBUDDY_CLIENT_SECRET`）が必要です。個々のユーザーがトークンを提供する必要はありません。現在のアダプターは `pluralbuddy.app` のみを照会し、セルフホストされたPluralBuddyインスタンスはサポートされていません。
+## PluralKitとPluralBuddy
+
+### PluralKit
+<!-- anchor: pluralkit -->
+
+追加設定なしで動作します。TomoriBotが初めてメンバーに出会うと、公開されたPluralKitの自己紹介を最初の記憶として、公開された代名詞をプロフィールに自動的に取り込みます。公開されたシステムの説明もコンテキストに含まれます。
+
+:::tip
+TomoriBotはメンバーを初めて検証した後、PluralKitの自己紹介を再読込しません。後で自己紹介を編集した場合は、`/personal memories identity:`で保存された記憶を更新してください。
+:::
+
+### PluralBuddy
+<!-- anchor: pluralbuddy -->
+
+オルタはPluralBuddyの`webhook`または`both`プロキシモードを使用する必要があります（ニックネームのみのモードは検出されません）。セルフホストの場合、ユーザーがPluralBuddyを選択する前に[PluralBuddy OAuthのセットアップ](/self-hosting/pluralbuddy-oauth/)を一度完了する必要があります。
+
+*（Tupperboxは、Webhookメッセージの送信者をTomoriBotが確認するための検証APIを提供していないため、対応していません。検証とメッセージの照合については[メッセージプロキシのアーキテクチャ](/architecture/integrations/message-proxy/)と[PluralKitアダプターのアーキテクチャ](/architecture/integrations/pluralkit/)を参照してください。）*

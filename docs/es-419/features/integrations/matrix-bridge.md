@@ -17,11 +17,19 @@ Para conocer la arquitectura de implementación y alojamiento del servicio de ap
 
 Después de que el bot se une, publica una confirmación en Matrix, pero debes completar el enlace desde Discord usando `/matrix link`. Para desconectar un canal puenteado más adelante, ejecute `/matrix unlink`.
 
+:::tip
+Cada sala de Matrix puede vincularse a un canal de Discord. Para conectar varios canales, crea una sala separada para cada uno y ejecuta `/matrix link` una vez por canal.
+:::
+
 ## Usarlo desde Matrix
 
 - Charle normalmente una vez que la sala esté vinculada. Los mensajes de matriz se transmiten al canal Discord.
 - TomoriBot responde en la sala Matrix.
 - Los comandos de texto Matrix admitidos son `/kill` y `/refresh`.
+
+:::tip
+`/refresh` borra la memoria a corto plazo del canal, y `/kill` detiene la respuesta actual y borra los mensajes en espera. Usa `/refresh` para iniciar una conversación nueva o `/kill` si una respuesta se atasca.
+:::
 
 ## Limitaciones actuales
 

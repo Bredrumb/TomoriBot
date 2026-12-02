@@ -159,7 +159,7 @@ OpenCode Go (`https://opencode.ai/zen/go/v1`) とOpenCode Zen (`https://opencode
 
 これらは、プロバイダーのイメージモデルの開始時のデフォルトです。NovelAIは、このテーブルではなく独自のパイプラインを通じて実行されます。`/providers`を通じてイメージモデルを登録すると、そのモデル独自のモードを宣言できます。これにより、ComfyUIワークフローまたはAPIがマスクされた編集をサポートするプロバイダー モデルで修復を有効にすることができます。宣言していないモデルは、上記のデフォルトに従い続けます。モデルがサポートするもののみを宣言します。TomoriBotは、選択したモード用のツールのみを提供し、サポートされていないモードは生成時に失敗します。
 
-`/chat/completions`経由で画像を生成するカスタムOpenAI互換モデルの場合は、`/providers`または`/personal providers`でそのエンドポイントの画像モデルを編集し、`画像リクエスト形式`を`チャット補完`に設定してください。
+`/chat/completions`経由で画像を生成するカスタムOpenAI互換モデルの場合は、`/providers`または`/personal providers`でそのエンドポイントの画像モデルを編集し、`画像リクエスト形式`を`チャット補完`に設定してください。Images API形式では、選択した縦横比がピクセル単位のサイズに変換されます。例えば、正方形の画像は`1024x1024`になります。エンドポイントによっては、受け付けるサイズが制限される場合があります。
 
 ### 動画生成
 
@@ -180,4 +180,4 @@ OpenCode Go (`https://opencode.ai/zen/go/v1`) とOpenCode Zen (`https://opencode
 | OpenRouter Seed Audio | ボイスデザイン | いいえ |
 | OpenRouter文字起こしモデル | いいえ | ✅ |
 
-ローカル音声エンジンは、[セルフホスティング](/ja/self-hosting/) でカバーされています。組み込みのWeb検索とURL読み取りについては、[ツールと拡張機能](/ja/features/capabilities/tools-and-extensions/#web-search--url-reading) を参照してください。
+ローカル音声エンジンは、[セルフホスティング](/ja/self-hosting/) でカバーされています。組み込みのWeb検索とURL読み取りについては、[ツールと拡張機能](/features/capabilities/tools-and-extensions/web-search/) を参照してください。

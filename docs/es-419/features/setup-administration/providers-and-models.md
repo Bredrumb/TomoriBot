@@ -159,7 +159,7 @@ Si no tiene el hardware para alojar sus propios modelos, TomoriBot admite una am
 
 Estos son los valores predeterminados desde los que parten los modelos de imágenes de un proveedor. NovelAI se ejecuta a través de su propia canalización en lugar de esta tabla. Registrar un modelo de imagen a través de `/providers` le permite declarar los modos propios de ese modelo, que es la forma en que habilita la pintura en un flujo de trabajo ComfyUI o en un modelo de proveedor cuyo API admite la edición enmascarada. Un modelo que nunca declaras sigue los valores predeterminados anteriores. Declare solo lo que admite el modelo: TomoriBot ofrece herramientas solo para los modos que seleccione y los modos no admitidos fallarán en el momento de la generación.
 
-Para un modelo personalizado compatible con OpenAI que genera imágenes a través de `/chat/completions`, edita el modelo de imagen bajo su punto final en `/providers` o `/personal providers`. Establece `Formato de solicitud de imagen` en `Chat Completions`.
+Para un modelo personalizado compatible con OpenAI que genera imágenes a través de `/chat/completions`, edita el modelo de imagen bajo su punto final en `/providers` o `/personal providers`. Establece `Formato de solicitud de imagen` en `Chat Completions`. El formato Images API convierte la proporción seleccionada en dimensiones en píxeles, como `1024x1024` para imágenes cuadradas. El punto final puede limitar los tamaños que acepta.
 
 ### Generación de video
 
