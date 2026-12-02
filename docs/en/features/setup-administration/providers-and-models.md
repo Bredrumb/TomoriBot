@@ -163,7 +163,8 @@ unsupported modes fail at generation time. NovelAI uses its own image pipeline.
 
 For a custom OpenAI-compatible model that generates images through `/chat/completions`, edit the
 image model under its endpoint in `/providers` or `/personal providers`. Set `Image Request Format`
-to `Chat Completions`.
+to `Chat Completions`. The Images API format converts the selected ratio to pixel dimensions,
+such as `1024x1024` for square images. The endpoint may limit which sizes it accepts.
 
 ### Video Generation
 
