@@ -113,10 +113,18 @@ trap 'exit 1' TERM INT HUP
 echo preparing >"$state/recovery-required"
 systemctl disable --now tomoribot-watchdog.timer tomoribot-restart.timer tomoribot-backup.timer
 systemctl stop tomoribot-watchdog.service tomoribot-restart.service
-case $(systemctl show -p ActiveState --value tomoribot-backup.service) in
-  inactive | failed) ;;
-  *) echo "An off-site backup is already running; retry after it completes." >&2; exit 1 ;;
-esac
+# An hourly backup takes about 90 seconds, so five minutes absorbs an overlap without holding a deploy indefinitely.
+readonly backup_wait_seconds=300
+for ((waited = 0; ; waited += 5)); do
+  case $(systemctl show -p ActiveState --value tomoribot-backup.service) in
+    inactive | failed) break ;;
+  esac
+  ((waited < backup_wait_seconds)) || {
+    echo "An off-site backup is still running after ${backup_wait_seconds} seconds; retry after it completes." >&2
+    exit 1
+  }
+  sleep 5
+done
 stop_gateway
 phase=stopped
 systemctl start tomoribot-backup.service

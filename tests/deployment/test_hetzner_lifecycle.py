@@ -79,6 +79,17 @@ class LifecycleTests(unittest.TestCase):
                 self.assertNotIn("NEW_SETTING", json.loads((CONFIG / "secrets.json").read_text()))
                 self.assertFalse((STATE / "recovery-required").exists())
 
+    def test_deployment_waits_for_running_backup_before_stopping_gateway(self):
+        result, state = self.run_deployment("backup-finishes")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertTrue(state["migrated"])
+        commands = state["commands"]
+        wait = commands.index(["sleep", "5"])
+        stop = next(index for index, command in enumerate(commands) if command[0] == "docker" and "stop" in command)
+        backup = commands.index(["systemctl", "start", "tomoribot-backup.service"])
+        self.assertLess(wait, stop)
+        self.assertLess(stop, backup)
+
     def test_migration_audit_or_shard_failure_leaves_gateway_fenced(self):
         for mode in ("migration-failure", "audit-failure", "missing-shard", "tunnel-failure"):
             with self.subTest(mode=mode):

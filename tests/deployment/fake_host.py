@@ -40,7 +40,12 @@ if command == "systemctl":
     elif action == "start":
         state["active"].extend(units)
     elif action == "show":
-        output = ("activating" if mode == "backup-running" else "inactive") if "ActiveState" in args else "success"
+        if "ActiveState" in args:
+            slept = any(entry[0] == "sleep" for entry in state["commands"])
+            running = mode == "backup-running" or (mode == "backup-finishes" and not slept)
+            output = "activating" if running else "inactive"
+        else:
+            output = "success"
 elif command == "docker":
     if args[0] == "inspect":
         template = args[2]
