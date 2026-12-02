@@ -57,7 +57,7 @@ async function buildAnthropicMessages(request: ProviderStructuredJsonRequest): P
       request.abortSignal?.throwIfAborted();
       let failureStage: StructuredImageFailureDiagnostics["failureStage"] = "image-download";
       try {
-        const optimized = await fetchAndOptimizeImage(image.url, image.mimeType);
+        const optimized = await fetchAndOptimizeImage(image.url);
         request.abortSignal?.throwIfAborted();
         failureStage = "image-decode";
         const metadata = await sharp(Buffer.from(optimized.data, "base64")).metadata();

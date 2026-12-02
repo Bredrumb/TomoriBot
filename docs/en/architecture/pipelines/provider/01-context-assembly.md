@@ -20,7 +20,9 @@ Context assembly handles five responsibilities:
 1. **Context item translation:** `StreamContext.contextItems` (`StructuredContextItem[]`) are
    partitioned into system instructions and dialogue turns. Google adapters convert items into
    Gemini `Content[]` structures, while OpenAI-compatible adapters format standard message objects.
-2. **Media processing:** Images are fetched and optimized via `fetchAndOptimizeImage()`. Animated
+2. **Media processing:** Images are fetched and optimized via `fetchAndOptimizeImage()`, which drops
+   any payload whose bytes are not PNG, JPEG, GIF, WebP, AVIF, or HEIF. Embed image URLs can serve
+   video or HTML, and providers reject a request containing one. Animated
    GIFs are converted to keyframes or replaced with a text placeholder when running under production
    to avoid memory pressure. Google's adapters fetch and inline videos only when their size stays
    under `VIDEO_CONTEXT_MAX_INLINE_MB`; OpenRouter passes supported remote URLs or data URLs.

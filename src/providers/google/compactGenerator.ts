@@ -30,7 +30,7 @@ async function buildUserParts(userPrompt: string, images?: Array<{ url: string; 
 
   for (const image of images) {
     try {
-      const optimized = await fetchAndOptimizeImage(image.url, image.mimeType || "image/png");
+      const optimized = await fetchAndOptimizeImage(image.url);
       parts.push({
         inlineData: {
           data: optimized.data,
