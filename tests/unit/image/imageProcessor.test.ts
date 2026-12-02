@@ -30,7 +30,7 @@ function ftypHeader(majorBrand: string, compatibleBrands: string[]): Buffer {
   return header;
 }
 
-function stubDownloads(buffer = png) {
+function stubDownloads(buffer: Buffer = png) {
   const download = spyOn(downloads, "safeDownload").mockResolvedValue({
     success: true,
     buffer,
