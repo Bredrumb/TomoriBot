@@ -3,17 +3,19 @@
 **Family:** Noto Sans JP (covers Latin + Japanese kana/kanji).
 **License:** SIL Open Font License 1.1 (OFL) — redistribution/bundling permitted.
 Full text: https://openfontlicense.org/  •  Source: https://fonts.google.com/noto/specimen/Noto+Sans+JP
-**Used by:** the `/stats generate` infographic renderer (satori + @resvg/resvg-js), loaded as
-Buffers at runtime and passed to both the layout (satori) and the rasterizer (resvg) so rendering
-is independent of host fonts (the prod Alpine image installs none).
+**Used by:** `src/utils/image/bundledFonts.ts`, which serves the `/stats generate` infographic
+renderer (satori + @resvg/resvg-js) and the markdown table renderer. Satori receives the fonts as
+Buffers and resvg loads them by path, so rendering is independent of host fonts (the prod Alpine
+image installs none).
 
 ## Loaded fonts (the active pair)
 
 - `NotoSansJP-Regular.ttf` — static instance, weight 400.
 - `NotoSansJP-Bold.ttf` — static instance, weight 700.
 
-These are the files the renderer loads. Register each as its own weight with satori; pass both
-buffers to @resvg/resvg-js (`font.fontBuffers`, `loadSystemFonts: false`).
+These are the files the renderers load. Register each as its own weight with satori. Pass both
+paths to @resvg/resvg-js (`font.fontFiles`, `loadSystemFonts: false`): its undocumented
+`font.fontBuffers` option draws the same wrong face for every buffer in v2.6.2.
 
 ## Why static instances, not the variable font
 

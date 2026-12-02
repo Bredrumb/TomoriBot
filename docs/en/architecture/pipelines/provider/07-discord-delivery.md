@@ -126,6 +126,8 @@ Tables detected in stage 06 bypass `chunkMessage()`. They are rasterized to PNG 
 - Clicking the button replies ephemerally with the table's cached source markdown.
 - Source text is read on demand from `markdownTableCache` rather than held in event closures.
 - The button disables after `SHOW_MARKDOWN_BUTTON_TIMEOUT_MS` (2 hours), matching the cache TTL.
+- Rasterization uses the bundled `Noto Sans JP` fonts through `rasterizeSvgWithBundledFonts()`,
+  because the production image has no system fonts and would render every glyph as tofu.
 - Table atomicity in stage 05 guarantees the block arrives intact; see
   [stage 05 table atomicity](/architecture/pipelines/provider/05-buffer-management/#markdown-table-atomicity).
 

@@ -1,4 +1,4 @@
-import sharp from "sharp";
+import { BUNDLED_FONT_NAME, rasterizeSvgWithBundledFonts } from "@/utils/image/bundledFonts";
 import type { ParsedMarkdownTable, MarkdownTableAlignment } from "@/utils/text/markdownTable";
 import { log } from "@/utils/misc/logger";
 
@@ -18,7 +18,6 @@ const ALT_ROW_BG = "#11151d";
 const BORDER_COLOR = "#2a3140";
 const HEADER_TEXT = "#f5f7fb";
 const BODY_TEXT = "#d6dbe6";
-const FONT_FAMILY = "Consolas, Menlo, 'Liberation Mono', monospace";
 const CHAR_WIDTH_FACTOR = 0.61;
 
 function escapeXml(text: string): string {
@@ -203,7 +202,7 @@ export async function renderMarkdownTableToPng(table: ParsedMarkdownTable): Prom
       .join("");
 
     texts.push(
-      `<text x="${textX}" y="${y + CELL_PADDING_Y}" font-family="${FONT_FAMILY}" font-size="${HEADER_FONT_SIZE}" font-weight="700" fill="${HEADER_TEXT}" text-anchor="${anchor}" dominant-baseline="hanging">${tspans}</text>`,
+      `<text x="${textX}" y="${y + CELL_PADDING_Y}" font-family="${BUNDLED_FONT_NAME}" font-size="${HEADER_FONT_SIZE}" font-weight="700" fill="${HEADER_TEXT}" text-anchor="${anchor}" dominant-baseline="hanging">${tspans}</text>`,
     );
 
     x += cellWidth;
@@ -232,7 +231,7 @@ export async function renderMarkdownTableToPng(table: ParsedMarkdownTable): Prom
         .join("");
 
       texts.push(
-        `<text x="${textX}" y="${y + CELL_PADDING_Y}" font-family="${FONT_FAMILY}" font-size="${BODY_FONT_SIZE}" fill="${BODY_TEXT}" text-anchor="${anchor}" dominant-baseline="hanging">${tspans}</text>`,
+        `<text x="${textX}" y="${y + CELL_PADDING_Y}" font-family="${BUNDLED_FONT_NAME}" font-size="${BODY_FONT_SIZE}" fill="${BODY_TEXT}" text-anchor="${anchor}" dominant-baseline="hanging">${tspans}</text>`,
       );
 
       x += cellWidth;
@@ -249,5 +248,5 @@ export async function renderMarkdownTableToPng(table: ParsedMarkdownTable): Prom
     </svg>
   `;
 
-  return await sharp(Buffer.from(svg)).png().toBuffer();
+  return rasterizeSvgWithBundledFonts(svg);
 }
