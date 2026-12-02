@@ -112,7 +112,7 @@
     "express>qs": "6.17.1",
     "jws": "^3.2.2",
     "lodash": "^4.18.1",
-    "minimatch": ">=11.0.1",
+    "minimatch": ">=11.0.7",
     "morgan": ">=1.12.1",
     "qs": "6.17.1",
     "hono": ">=4.13.16",
@@ -149,7 +149,7 @@
     "postcss-selector-parser": "^6.1.3",
     "esbuild": ">=0.28.1",
     "request": "npm:@cypress/request@^3.0.0",
-    "ws": ">=8.20.1",
+    "ws": ">=8.23.0",
     "zod": ">=4.6.6 <5"
   },
   "patchedDependencies": {
