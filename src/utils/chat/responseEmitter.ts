@@ -57,7 +57,7 @@ async function sendWebhookErrorEmbed(
   locale: string,
   reason: WebhookCreateErrorReason,
 ): Promise<void> {
-  if (!shouldSendWebhookError(channel.id)) {
+  if (reason === "channel_gone" || !shouldSendWebhookError(channel.id)) {
     return;
   }
 

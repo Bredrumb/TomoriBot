@@ -160,6 +160,79 @@ it("retries without images once when Gemini cannot process an input image", asyn
   }
 });
 
+it("retries a rejected YouTube video while preserving images and the rest of the turn", async () => {
+  const requests: Array<{ contents: Array<{ parts: Array<Record<string, unknown>> }> }> = [];
+  globalThis.fetch = (async (_input: string | URL | Request, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body)) as (typeof requests)[number];
+    requests.push(body);
+    if (body.contents.some((turn) => turn.parts.some((part) => part.fileData))) {
+      return Response.json(
+        {
+          error: {
+            code: 400,
+            status: "INVALID_ARGUMENT",
+            message: "The YouTube video cannot be processed: no supported video format is available for it.",
+          },
+        },
+        { status: 400 },
+      );
+    }
+    const chunk = { candidates: [{ content: { role: "model", parts: [{ text: "hello" }] }, finishReason: "STOP" }] };
+    return new Response(`data: ${JSON.stringify(chunk)}\r\n\r\n`, {
+      headers: { "content-type": "text/event-stream" },
+    });
+  }) as typeof fetch;
+  const image = { mimeType: "image/png", data: "QUJD" };
+  const videoUrl = "https://www.youtube.com/watch?v=abcdefghijk";
+  const context = {
+    channel: { id: "channel-1" },
+    client: {},
+    tomoriState: createPersona({
+      llm: createLlmRow({
+        llm_provider: "google",
+        llm_codename: "gemini-3.5-flash-lite",
+        sees_images: true,
+        sees_videos: true,
+        sees_youtube: true,
+      }),
+    }),
+    contextItems: [
+      {
+        role: "user",
+        parts: [
+          { type: "text", text: "look" },
+          { type: "image", inlineData: image },
+          { type: "video", uri: videoUrl, mimeType: "video/mp4", isYouTubeLink: true, enhancedContext: true },
+        ],
+      },
+    ],
+    currentTurnModelParts: [],
+    provider: "google",
+    locale: "en-US",
+    holdResponseText: true,
+  } as unknown as StreamContext;
+  const adapter = new GoogleStreamAdapter();
+  const chunks = [];
+  for await (const chunk of adapter.startStream(
+    { model: "gemini-3.5-flash-lite", apiKey: "key" } as StreamConfig,
+    context,
+  )) {
+    chunks.push(adapter.processChunk(chunk));
+  }
+
+  expect(requests).toHaveLength(2);
+  expect(requests[0].contents[0].parts).toContainEqual({
+    fileData: { fileUri: videoUrl, mimeType: "video/mp4" },
+  });
+  expect(requests[1].contents[0].parts).toEqual([
+    { text: "look" },
+    { inlineData: image },
+    { text: expect.stringContaining("YouTube") },
+  ]);
+  expect(context.requestDiagnostics).toMatchObject({ youtubeFallbackRemoved: 1, lastTurn: { fileDataParts: 0 } });
+  expect(chunks).toContainEqual(expect.objectContaining({ type: "text", content: "hello" }));
+});
+
 function makeGoogleChunk(data: Record<string, unknown>): RawStreamChunk {
   return { data, provider: "google", metadata: { timestamp: Date.now() } };
 }

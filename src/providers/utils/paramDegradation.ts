@@ -31,6 +31,7 @@ const REJECTABLE_PARAM_TOKENS = [
 const QUOTED_ONLY_PARAM_TOKENS: ReadonlySet<string> = new Set(["options"]);
 
 function errorNamesParam(errorMessage: string, param: string): boolean {
+  if (param === "stop") return /\b(?:stop|stopSequences)\b/i.test(errorMessage);
   const pattern = QUOTED_ONLY_PARAM_TOKENS.has(param) ? `['"\`]${param}['"\`]` : `\\b${param}\\b`;
   return new RegExp(pattern, "i").test(errorMessage);
 }
