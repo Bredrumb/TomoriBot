@@ -59,8 +59,6 @@ export default {
       cancel_description: `O comando foi cancelado.`,
       timeout_title: `⏰ Tempo Limite do Comando Esgotado`,
       timeout_description: `Você não respondeu a tempo. Por favor, tente novamente.`,
-      selector_opened_title: `Seletor Aberto`,
-      selector_opened_description: `O formulário de seleção está aberto. Envie-o para continuar ou descarte-o para cancelar.`,
     },
     text_preview: {
       truncated_footer: `Mostrando os primeiros {shown} de {total} caracteres.`,
@@ -80,15 +78,6 @@ export default {
       select_page_description: `Escolha uma página para visualizar de {totalItems} itens em {totalPages} páginas:`,
       select_persona_title: `Selecionar Persona`,
       select_persona_page_description: `Escolha uma página para visualizar de {totalItems} personas em {totalPages} páginas:`,
-      persona_no_attributes: `Nenhum atributo configurado ainda.`,
-      persona_select_button: `Selecionar`,
-    },
-    persona_workflow: {
-      loading_title: `Preparando Sua Seleção`,
-      loading_description: `Carregando as opções disponíveis...`,
-      modal_ready_title: `Pronto para Continuar`,
-      modal_ready_description: `Abra o formulário para continuar com sua seleção.`,
-      open_modal_button: `Abrir Formulário`,
     },
     errors: {
       outdated_panel: `Este painel está desatualizado. Execute {command} novamente.`,

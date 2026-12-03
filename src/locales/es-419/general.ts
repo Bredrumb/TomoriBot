@@ -59,8 +59,6 @@ export default {
       cancel_description: `El comando ha sido cancelado.`,
       timeout_title: `⏰ Tiempo de espera del comando agotado`,
       timeout_description: `No respondiste a tiempo. Por favor, inténtalo de nuevo.`,
-      selector_opened_title: `Selector abierto`,
-      selector_opened_description: `El formulario de selección está abierto. Envíalo para continuar o descártalo para cancelar.`,
     },
     text_preview: {
       truncated_footer: `Mostrando los primeros {shown} de {total} caracteres.`,
@@ -80,15 +78,6 @@ export default {
       select_page_description: `Elige una página para ver entre {totalItems} elementos en {totalPages} páginas:`,
       select_persona_title: `Seleccionar persona`,
       select_persona_page_description: `Elige una página para ver entre {totalItems} personas en {totalPages} páginas:`,
-      persona_no_attributes: `Aún no hay atributos configurados.`,
-      persona_select_button: `Seleccionar`,
-    },
-    persona_workflow: {
-      loading_title: `Preparando tu selección`,
-      loading_description: `Cargando las opciones disponibles...`,
-      modal_ready_title: `Listo para continuar`,
-      modal_ready_description: `Abre el formulario para continuar con tu selección.`,
-      open_modal_button: `Abrir formulario`,
     },
     errors: {
       outdated_panel: `Este panel está desactualizado. Ejecuta {command} de nuevo.`,

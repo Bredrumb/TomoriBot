@@ -62,7 +62,6 @@ Mình có các tính năng tích hợp sẵn để giúp giảm chi phí từ ng
       turn: {
         description: `Xóa lượt trò chuyện gần nhất của persona khỏi kênh.`,
         regenerate_description: `Nếu đúng, kích hoạt lại persona sau khi xóa.`,
-        select_persona_description: `Nếu đúng, chọn lượt của persona nào để xóa.`,
         no_permission_title: `Không có quyền`,
         no_permission_description: `Lệnh này yêu cầu quyền Quản lý máy chủ hoặc phải được dùng trong kênh RP được chỉ định.`,
         already_running_title: `Đang thực hiện xóa`,

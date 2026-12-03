@@ -2,7 +2,6 @@ import { describe, expect, it } from "bun:test";
 import { AttachmentBuilder, type ChatInputCommandInteraction, type InteractionEditReplyOptions } from "discord.js";
 import type { TomoriState } from "@/types/db/schema";
 import {
-  resolveAlterPersonaAvatarAsset,
   resolvePersonaPanelAvatar,
   resolvePersonaPanelAvatarReference,
   withPersonaPanelAvatar,
@@ -25,15 +24,6 @@ function makeAlter(): TomoriState {
 }
 
 describe("persona panel avatars", () => {
-  it("resolves a local alter avatar as a reusable buffer asset", async () => {
-    const asset = await resolveAlterPersonaAvatarAsset(makeAlter(), localDependencies);
-
-    expect(asset?.type).toBe("buffer");
-    if (asset?.type === "buffer") {
-      expect(asset.buffer.toString()).toBe("avatar");
-    }
-  });
-
   it("attaches a local alter avatar and returns its attachment URL", async () => {
     const avatar = await resolvePersonaPanelAvatar({} as ChatInputCommandInteraction, makeAlter(), localDependencies);
 

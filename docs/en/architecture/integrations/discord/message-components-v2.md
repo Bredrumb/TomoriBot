@@ -37,7 +37,7 @@ The producer manifest in `tests/unit/discord/componentsV2ProducerManifest.test.t
 
 TomoriBot separates interaction lifetime into two patterns:
 
-- **Bounded anchor workflows:** Used by ephemeral persona wizards such as `runPersonaPickerWorkflow(...)` in `src/utils/discord/ui/personaWorkflow.ts`. The workflow maintains a single ephemeral message using `AnchorMessageController`. Operations (`replace`, `edit`, `disableControls`, `delete`) verify that they target the original anchor message ID. `replace()` clears stale file attachments (such as persona avatar previews) unless explicitly retained. Option sets exceeding 25 choices transition the anchor to localized range buttons (`1-25`, `26-50`) instead of opening an invalid modal.
+- **Command-session helpers:** Shared collectors in `src/utils/discord/ui/interactionCore.ts` (`promptWithConfirmation`, `replyPaginatedChoices`, `promptWithPaginatedModal`) hold one ephemeral message for a single command run and stop at their timeout. When a modal's string select exceeds 25 options, `promptWithPaginatedModal` first shows page buttons (ranges such as `1-25` and `26-50` in the Components V2 style), so Discord never receives an invalid modal.
 - **Persistent panels:** Used by configuration, moderation, help, and status dashboards (`src/utils/discord/interactions/`). Panels use versioned custom IDs (`config:v2:*`, `moderation:v1:*`, `help:v2:*`, `status:v1:*`). They do not keep in-memory collectors alive. Route handlers own authorization and reload the state relevant to each action before repainting. Outdated version routes resolve to a localized message directing the user to reopen the panel.
 
 Identity-sensitive collection controls, such as personal spotlight and endpoint selectors, bind their
@@ -71,7 +71,6 @@ Tool outputs for generated images (`buildGeneratedImageComponentsV2Payload` in `
 - `src/utils/discord/ui/componentsV2Limits.ts`: Limit constants and `validateComponentsV2MessageLimits`.
 - `src/utils/text/discordTextLimits.ts`: Unicode codepoint length calculation and safe truncation.
 - `src/utils/discord/ui/interactionCore.ts`: `deliverGuardedPanel`, `buildNoticeContainer`, and `componentsV2Reply` tracking.
-- `src/utils/discord/ui/personaWorkflow.ts`: `runPersonaPickerWorkflow` and `AnchorMessageController`.
 - `src/utils/discord/generatedImageMessage.ts`: Image Media Gallery card builder.
 - `src/utils/discord/generatedVideoMessage.ts`: Video Media Gallery card builder.
 - `src/utils/image/imageExtractor.ts`: Component media extraction for vision and image tools.
