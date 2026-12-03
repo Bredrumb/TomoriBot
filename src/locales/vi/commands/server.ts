@@ -38,7 +38,7 @@ export default {
       servermemories_option: `Bộ nhớ máy chủ`,
       promptsnapshot_option: `Ảnh chụp nhanh prompt`,
       personaexport_option: `Xuất persona`,
-      personaexport_desc: `Xuất công khai thẻ và gói persona kèm mẫu giọng tùy chọn`,
+      personaexport_desc: `Xuất công khai thẻ và gói persona kèm mẫu giọng`,
       servermemories_desc: `Xem bộ nhớ máy chủ của mình, thêm mới, và chỉnh sửa hoặc xóa của chính mình`,
       promptsnapshot_desc: `Xem toàn bộ prompt từ /context và /tool prompt snapshot`,
       select_placeholder: `Chọn việc thành viên có thể làm với mình`,

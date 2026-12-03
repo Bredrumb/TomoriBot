@@ -23,7 +23,7 @@ export default {
     member_access_promptsnapshot_enabled: `🟢 成员可以从 \`/context\` 与提示词快照中查看完整提示词。`,
     member_access_promptsnapshot_disabled: `🔴 成员不能查看完整提示词或创建提示词快照。`,
     edit_permissions: `编辑权限`,
-    member_access_personaexport_enabled: `成员可以公开导出人格卡片与压缩包（包含角色参考与可选语音样本）。`,
+    member_access_personaexport_enabled: `成员可以公开导出人格卡片与压缩包（包含角色参考与语音样本）。`,
     member_access_personaexport_disabled: `只有拥有管理服务器权限的成员才能导出人格卡片或压缩包。`,
     model_access_title: `服务器模型访问`,
     model_access_description: `控制服务器成员可以使用哪些模型。`,

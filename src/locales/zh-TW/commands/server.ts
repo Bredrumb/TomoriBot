@@ -40,7 +40,7 @@ export default {
       personaexport_option: `人格匯出`,
       servermemories_desc: `查看自己的伺服器記憶、新增記憶，並編輯或移除自己的記憶`,
       promptsnapshot_desc: `從 /context 與 /tool prompt snapshot 檢視完整提示詞`,
-      personaexport_desc: `公開匯出人格卡片與組合包（含選用的語音樣本）`,
+      personaexport_desc: `公開匯出人格卡片與組合包（含語音樣本）`,
       select_placeholder: `選擇成員可以對我做的事`,
       select_embed_title: `伺服器成員權限`,
       select_embed_description: `選擇非管理員成員可以做的事。勾選代表允許。`,

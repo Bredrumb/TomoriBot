@@ -24,7 +24,7 @@ export default {
     member_access_promptsnapshot_enabled: `🟢 Thành viên có thể xem toàn bộ prompt từ \`/context\` và snapshot prompt.`,
     member_access_promptsnapshot_disabled: `🔴 Thành viên không thể xem toàn bộ prompt hoặc tạo snapshot prompt.`,
     edit_permissions: `Sửa quyền hạn`,
-    member_access_personaexport_enabled: `Thành viên có thể xuất công khai thẻ và gói persona kèm ảnh tham chiếu nhân vật và mẫu giọng tùy chọn.`,
+    member_access_personaexport_enabled: `Thành viên có thể xuất công khai thẻ và gói persona kèm ảnh tham chiếu nhân vật và mẫu giọng.`,
     member_access_personaexport_disabled: `Chỉ thành viên có quyền Quản lý máy chủ mới có thể xuất thẻ hoặc gói persona.`,
     model_access_title: `Quyền truy cập model máy chủ`,
     model_access_description: `Kiểm soát những model mà thành viên máy chủ được phép dùng.`,

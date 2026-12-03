@@ -84,10 +84,9 @@ export default {
       tomoribot_option: `Thẻ TomoriBot`,
       json_option: `JSON thuần`,
       sillytavern_option: `PNG tương thích SillyTavern`,
-      bundle_option: `Gói TomoriBot (ZIP: sprite, ảnh tham chiếu, giọng nói tùy chọn)`,
-      include_voice_description: `Chỉ cho gói: công khai kèm mẫu giọng được gán và bản chép lời (mặc định: không)`,
-      success_description_bundle: `Persona **{nickname}** đã được xuất kèm avatar, sprite, ảnh tham chiếu nhân vật và cài đặt persona. Âm thanh mẫu giọng và bản chép lời chỉ được đính kèm khi có yêu cầu và đã được gán. Khôi phục tệp ZIP này bằng \`/persona import\`.`,
-      bundle_too_large_description: `Gói đã tối ưu có dung lượng {size} MiB; bản xuất này cho phép {limit} MiB. Hãy thử bỏ âm thanh giọng nói hoặc giảm kích thước ảnh nguồn. Bạn cũng có thể xuất thẻ PNG và dùng Xuất sprite riêng. Không có tài nguyên nào bị bỏ sót.`,
+      bundle_option: `Gói TomoriBot (ZIP: sprite, ảnh tham chiếu, giọng nói)`,
+      success_description_bundle: `Persona **{nickname}** đã được xuất kèm avatar, sprite, ảnh tham chiếu nhân vật, cài đặt persona và mẫu giọng đã được gán cùng bản chép lời (nếu có). Khôi phục tệp ZIP này bằng \`/persona import\`.`,
+      bundle_too_large_description: `Gói đã tối ưu có dung lượng {size} MiB; bản xuất này cho phép {limit} MiB. Hãy thử rút ngắn mẫu giọng hoặc giảm kích thước ảnh nguồn. Bạn cũng có thể xuất thẻ PNG và dùng Xuất sprite riêng. Không có tài nguyên nào bị bỏ sót.`,
       bundle_failed_description: `Không thể tạo gói hoàn chỉnh vì không tải hoặc xử lý được một tài nguyên. Không có gói thiếu phần nào được xuất. Hãy kiểm tra ảnh và mẫu giọng của persona rồi thử lại.`,
       success_title: `🟢 Xuất persona thành công`,
       success_description: `Persona hiện tại **{nickname}** đã được xuất! Hãy chia sẻ tệp PNG này với người khác để lan tỏa cấu hình persona này.

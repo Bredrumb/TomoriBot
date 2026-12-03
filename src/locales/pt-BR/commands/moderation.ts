@@ -23,7 +23,7 @@ export default {
     member_access_promptsnapshot_enabled: `🟢 Membros podem ver prompts completos a partir de \`/context\` e snapshots de prompt.`,
     member_access_promptsnapshot_disabled: `🔴 Membros não podem ver prompts completos ou criar snapshots de prompt.`,
     edit_permissions: `Editar Permissões`,
-    member_access_personaexport_enabled: `Membros podem exportar publicamente cartões de persona e pacotes com referências de personagem e amostras de voz opcionais.`,
+    member_access_personaexport_enabled: `Membros podem exportar publicamente cartões de persona e pacotes com referências de personagem e amostras de voz.`,
     member_access_personaexport_disabled: `Apenas membros com Gerenciar Servidor podem exportar cartões de persona ou pacotes.`,
     model_access_title: `Acesso a modelos do servidor`,
     model_access_description: `Controla quais modelos os membros podem usar.`,

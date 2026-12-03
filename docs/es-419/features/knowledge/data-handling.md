@@ -65,14 +65,14 @@ en `/moderation` > `Acceso de miembros` > `Editar permisos`. Esto aplica a todos
 privadas; las exportaciones exitosas siempre se publican públicamente. `Exportar Sprites` está disponible para los
 administradores del servidor desde `/config`. El ajuste del servidor no afecta a las exportaciones en mensajes directos.
 
-Elige `Paquete de TomoriBot` para obtener un ZIP con el avatar, sprites, referencia de personaje y ajustes de persona.
-Establece `include_voice:true` para incluir también el audio de referencia de voz asignado y su transcripción; estos
-se comparten públicamente con el ZIP. Se excluyen los ID de voz del proveedor y las credenciales. Importa el ZIP
+Elige `Paquete de TomoriBot` para obtener un ZIP con el avatar, sprites, referencia de personaje, ajustes de persona,
+y el audio de referencia de voz asignado con su transcripción. Todo esto se comparte públicamente con el ZIP, así que
+los miembros que pueden exportar personas también pueden publicar el audio de voz. Se excluyen los ID de voz del proveedor y las credenciales. Importa el ZIP
 con `/persona import` para restaurar la persona y su multimedia empaquetada en una sola carga.
 
 Las exportaciones de paquetes optimizan las copias de las imágenes y pueden reducir su resolución para ajustarse al límite por imagen;
 los originales guardados permanecen sin cambios. Si un paquete supera el límite de tamaño de carga o importación, se rechaza
-sin omitir recursos. Si eso ocurre, excluye el audio de voz o usa una tarjeta PNG y `Exportar Sprites` por
+sin omitir recursos. Si eso ocurre, asigna una muestra de voz más corta o usa una tarjeta PNG y `Exportar Sprites` por
 separado. Conserva el ZIP si la importación informa un fallo al restaurar la multimedia: es posible que los ajustes de la
 persona ya se hayan guardado, y si se importó un alter debes eliminarlo antes de reintentar.
 
