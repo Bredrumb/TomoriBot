@@ -80,6 +80,7 @@ import * as avatarHelper from "@/utils/image/avatarHelper";
 import * as emojiLazySync from "@/utils/cache/emojiLazySync";
 import * as stickerLazySync from "@/utils/cache/stickerLazySync";
 import * as panelActionMetrics from "@/utils/stats/panelActionMetrics";
+import * as providerActivation from "@/utils/provider/providerActivation";
 import { createRouteInteraction } from "../../helpers/routeInteraction";
 import { localizedCopy, localizedProse } from "../../helpers/localeCases";
 import { collectTextDisplays } from "../../helpers/panelLimits";
@@ -2903,15 +2904,23 @@ describe("setupWizardFinish", () => {
       spyOn(panelActionMetrics, "recordPanelActionStat").mockResolvedValue(undefined),
       spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 204 })),
     ];
+    const speechDefaultsSpy = spyOn(providerActivation, "activateProviderSpeechDefaults").mockResolvedValue(true);
+    const transcriptionDefaultSpy = spyOn(providerActivation, "activateProviderTranscriptionDefault").mockResolvedValue(
+      true,
+    );
 
     return {
       setupSpy,
+      speechDefaultsSpy,
+      transcriptionDefaultSpy,
       invalidateSpy: spies[7],
       loadStateSpy: spies[2],
       panelActionSpy: spies[12],
       fetchSpy: spies[13],
       restore: () => {
         for (const spy of spies) spy.mockRestore();
+        speechDefaultsSpy.mockRestore();
+        transcriptionDefaultSpy.mockRestore();
       },
     };
   }
@@ -2962,6 +2971,53 @@ describe("setupWizardFinish", () => {
       // Consumed, so nothing can replay the transaction through this nonce.
       expect(readSetupDraft(COMMIT_NONCE, "actor-1", "guild-1", "guild").status).toBe("missing");
       expect(receipt).not.toContain(localizer("en-US", "commands.setup.channel_access_warning_field"));
+    } finally {
+      stubs.restore();
+    }
+  });
+
+  it("applies the catalog provider's voice defaults to the new workspace", async () => {
+    const stubs = stubCommitDependencies();
+
+    try {
+      storeSetupDraft(
+        COMMIT_NONCE,
+        makeCompleteDraft({
+          providerAccess: {
+            mode: "catalog",
+            provider: "openrouter",
+            encryptedApiKey: Buffer.from("encrypted-key"),
+            keyVersion: 1,
+          },
+        }),
+      );
+      const customId = buildSetupFinishRouteId({ locale: "en-US", nonce: COMMIT_NONCE });
+      await dispatchGlobalInteraction({} as Client, makeMockInteraction({ customId, guild: COMMIT_GUILD }));
+
+      const scope = { kind: "server", ownerId: 42 };
+      expect(stubs.speechDefaultsSpy).toHaveBeenCalledWith(scope, "openrouter");
+      expect(stubs.transcriptionDefaultSpy).toHaveBeenCalledWith(scope, "openrouter");
+    } finally {
+      stubs.restore();
+    }
+  });
+
+  it("still delivers the setup receipt when the voice defaults cannot be applied", async () => {
+    const stubs = stubCommitDependencies();
+    stubs.speechDefaultsSpy.mockResolvedValue(false);
+    stubs.transcriptionDefaultSpy.mockRejectedValue(new Error("catalogue unavailable"));
+
+    try {
+      storeSetupDraft(COMMIT_NONCE, makeCompleteDraft());
+      const customId = buildSetupFinishRouteId({ locale: "en-US", nonce: COMMIT_NONCE });
+      const interaction = makeMockInteraction({ customId, guild: COMMIT_GUILD });
+      await dispatchGlobalInteraction({} as Client, interaction);
+
+      expect(interaction.editReplyCalls.length).toBe(1);
+      expect(JSON.stringify(interaction.editReplyCalls[0])).toContain(
+        localizedCopy("en-US", "commands.setup.wizard.receipt_title"),
+      );
+      expect(stubs.panelActionSpy).toHaveBeenCalledTimes(1);
     } finally {
       stubs.restore();
     }

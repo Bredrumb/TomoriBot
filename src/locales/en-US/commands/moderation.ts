@@ -24,7 +24,7 @@ export default {
     member_access_promptsnapshot_enabled: `🟢 Members can view full prompts from \`/context\` and prompt snapshots.`,
     member_access_promptsnapshot_disabled: `🔴 Members cannot view full prompts or create prompt snapshots.`,
     edit_permissions: `Edit Permissions`,
-    member_access_personaexport_enabled: `Members can publicly export persona cards and bundles with character references and optional voice samples.`,
+    member_access_personaexport_enabled: `Members can publicly export persona cards and bundles with character references and voice samples.`,
     member_access_personaexport_disabled: `Only members with Manage Server can export persona cards or bundles.`,
     model_access_title: `Server model access`,
     model_access_description: `Controls which models server members may use.`,

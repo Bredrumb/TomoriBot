@@ -58,8 +58,8 @@ A server holds either a hosted model in `server_speech_configs.transcription_mod
 transcription endpoint. The `/config` > Models STT slot lists both as providers, with endpoint
 connections as `custom:<id>`, like the TTS slots. Selecting one clears the other in the same write
 path, and `- No Model` clears both. Adding a Google,
-Vertex, or OpenRouter key fills an empty transcription slot with that provider's catalogue default,
-for the server and for a personal key alike; it never replaces an existing target. OpenRouter
+Vertex, or OpenRouter key, in `/setup` or the providers panel, fills an empty transcription slot with
+that provider's catalogue default, for the server and for a personal key alike; it never replaces an existing target. OpenRouter
 registration accepts any codename its live `output_modalities=transcription` catalogue lists, while
 Google and Vertex accept only seeded rows.
 
@@ -142,10 +142,10 @@ resolution inherits the server target for that mode. Personal local endpoints ar
 
 The catalogue keeps one default per provider and voice mode: Flash TTS for Google and Vertex Design,
 Seed Audio 1.0 for OpenRouter Design, and paid Fish S2.1 Pro for OpenRouter Clone. Flash-Lite and free
-Fish require explicit selection. Adding a provider applies its default for each mode, using matching
-saved credentials. Google and Vertex replace the Design slot. OpenRouter's Design default is additive:
-it fills Design only when the owner has no Design target, so adding or re-keying OpenRouter never
-replaces a Gemini or Vertex design. Each mode is written in its own transaction, so a Design failure
+Fish require explicit selection. Adding a provider, including the one chosen in `/setup`, applies its
+default for each mode, using matching saved credentials. Google and Vertex replace the Design slot.
+OpenRouter's Design default is additive: it fills Design only when the owner has no Design target, so
+adding or re-keying OpenRouter never replaces a Gemini or Vertex design. Each mode is written in its own transaction, so a Design failure
 after a successful Clone leaves Clone set; retrying is idempotent. Schema upgrades preserve existing
 targets, so an existing OpenRouter owner's empty Design slot stays empty until they select Seed or
 add the OpenRouter key again, which reruns the defaults and fills it.
