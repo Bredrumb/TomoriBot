@@ -38,7 +38,7 @@ export default {
       servermemories_option: `Server Memories`,
       promptsnapshot_option: `Prompt Snapshots`,
       personaexport_option: `Persona Exports`,
-      personaexport_desc: `Publicly export persona cards and bundles with optional voice samples`,
+      personaexport_desc: `Publicly export persona cards and bundles with voice samples`,
       servermemories_desc: `View your own server memories, add new ones, and edit or remove your own`,
       promptsnapshot_desc: `View full prompts from /context and /tool prompt snapshot`,
       select_placeholder: `Select what members can do with me`,

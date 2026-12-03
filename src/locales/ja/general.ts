@@ -59,8 +59,6 @@ export default {
       cancel_description: `コマンドはキャンセルされました。`,
       timeout_title: `⏰ コマンドがタイムアウトしました`,
       timeout_description: `時間内に応答しませんでした。もう一度お試しください。`,
-      selector_opened_title: `フォームを開きました`,
-      selector_opened_description: `入力フォームを開いています。送信すると続行し、閉じるとキャンセルされます。`,
     },
     text_preview: {
       truncated_footer: `全 {total} 文字のうち、最初の {shown} 文字を表示しています。`,
@@ -80,15 +78,6 @@ export default {
       select_page_description: `{totalItems}項目から{totalPages}ページ中の表示するページを選択してください：`,
       select_persona_title: `ペルソナを選択`,
       select_persona_page_description: `{totalItems}人のペルソナから{totalPages}ページ中の表示するページを選択してください：`,
-      persona_no_attributes: `属性はまだ設定されていません。`,
-      persona_select_button: `選択`,
-    },
-    persona_workflow: {
-      loading_title: `選択内容を準備しています`,
-      loading_description: `利用可能なオプションを読み込んでいます...`,
-      modal_ready_title: `続行できます`,
-      modal_ready_description: `フォームを開いて、選択内容の設定を続けてください。`,
-      open_modal_button: `フォームを開く`,
     },
     errors: {
       outdated_panel: `このパネルは古くなっています。{command} をもう一度実行してください。`,

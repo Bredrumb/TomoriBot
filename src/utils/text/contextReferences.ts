@@ -68,36 +68,26 @@ function addRejection(
 }
 
 function summarizeMemberOutcomes(params: {
-  historyText: string;
   resolvedMembers: readonly { userRow: UserRow; member: ReferenceMemberIdentity | null }[];
   nicknameOnlyIds: ReadonlySet<string>;
   cachedMemberIds: ReadonlySet<string>;
   referencedIds: ReadonlySet<string>;
 }): ChatTurnParticipantMemberOutcomes {
-  const outcomes: ChatTurnParticipantMemberOutcomes = {
-    misses: 0,
-    nicknameMisses: 0,
-    nicknameSubstringFetches: 0,
-    nicknameSubstringReferences: 0,
-    fetchedReferences: 0,
-  };
+  const outcomes: ChatTurnParticipantMemberOutcomes = { misses: 0, nicknameMisses: 0, fetchedReferences: 0 };
   for (const { userRow, member } of params.resolvedMembers) {
     const discordId = userRow.user_disc_id;
-    const nicknameOnly = params.nicknameOnlyIds.has(discordId);
-    const referenced = params.referencedIds.has(discordId);
     if (!member) {
       outcomes.misses += 1;
-      if (nicknameOnly) outcomes.nicknameMisses += 1;
+      if (params.nicknameOnlyIds.has(discordId)) outcomes.nicknameMisses += 1;
     }
-    if (referenced && !params.cachedMemberIds.has(discordId)) outcomes.fetchedReferences += 1;
-    if (!nicknameOnly) continue;
-    // The candidate SQL admits nicknames by bare substring, so this counts rows admitted on a nickname the alias matcher rejects.
-    const savedNickname = normalizeParticipantAlias(userRow.user_nickname ?? "");
-    if (savedNickname && containsStandaloneAlias(params.historyText, savedNickname)) continue;
-    outcomes.nicknameSubstringFetches += 1;
-    if (referenced) outcomes.nicknameSubstringReferences += 1;
+    if (params.referencedIds.has(discordId) && !params.cachedMemberIds.has(discordId)) outcomes.fetchedReferences += 1;
   }
   return outcomes;
+}
+
+function hasStandaloneSavedNickname(historyText: string, userRow: UserRow): boolean {
+  const savedNickname = normalizeParticipantAlias(userRow.user_nickname ?? "");
+  return savedNickname !== "" && containsStandaloneAlias(historyText, savedNickname);
 }
 
 export function buildPublicPersonaProfiles(
@@ -211,9 +201,16 @@ export async function resolveContextReferences(params: {
       .map(({ userRow }) => userRow.user_disc_id),
   );
 
+  // The candidate SQL admits saved nicknames by bare substring, so a nickname-only row the alias matcher would
+  // reject skips its member REST fetch.
+  const resolvableRows = uniqueEligibleRows.filter(
+    (row) =>
+      !memberDirectory.isKnownNonMember(row.user_disc_id) &&
+      (!nicknameOnlyIds.has(row.user_disc_id) || hasStandaloneSavedNickname(historyText, row)),
+  );
   const resolvedMembers = await measureChatTurnStage("participant_members_ms", () =>
     Promise.all(
-      uniqueEligibleRows.map(async (userRow) => ({
+      resolvableRows.map(async (userRow) => ({
         userRow,
         member: await memberDirectory.resolveMember(userRow.user_disc_id),
       })),
@@ -292,7 +289,6 @@ export async function resolveContextReferences(params: {
   );
   recordChatTurnParticipantMemberOutcomes(
     summarizeMemberOutcomes({
-      historyText,
       resolvedMembers,
       nicknameOnlyIds,
       cachedMemberIds,

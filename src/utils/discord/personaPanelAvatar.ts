@@ -17,8 +17,6 @@ export interface PersonaPanelAvatarData {
   files: AttachmentBuilder[];
 }
 
-export type PersonaAvatarAsset = { type: "url"; url: string } | { type: "buffer"; buffer: Buffer };
-
 export interface PersonaPanelAvatarDependencies {
   resolvePublicAvatarUrl(reference?: string | null): string | null;
   isLocalAvatarPath(reference?: string | null): boolean;
@@ -47,24 +45,6 @@ export async function resolvePersonaPanelAvatarReference(
         files: [new AttachmentBuilder(buffer, { name: attachmentName })],
       }
     : { url: null, files: [] };
-}
-
-export async function resolveAlterPersonaAvatarAsset(
-  persona: TomoriState,
-  dependencies: PersonaPanelAvatarDependencies = defaultDependencies,
-): Promise<PersonaAvatarAsset | null> {
-  const publicUrl = dependencies.resolvePublicAvatarUrl(persona.webhook_avatar_url);
-  if (publicUrl) {
-    return { type: "url", url: publicUrl };
-  }
-
-  const avatarReference = persona.webhook_avatar_url;
-  if (!avatarReference || !dependencies.isLocalAvatarPath(avatarReference)) {
-    return null;
-  }
-
-  const buffer = await dependencies.loadStoredAvatarBuffer(avatarReference);
-  return buffer ? { type: "buffer", buffer } : null;
 }
 
 // Main personas prefer the bot's guild avatar before webhook_avatar_url because they speak through the bot account.

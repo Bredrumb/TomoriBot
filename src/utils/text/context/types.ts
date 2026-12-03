@@ -44,6 +44,7 @@ export type SimplifiedMessageForContext = {
     mimeType: string | null;
     filename: string;
     isEmoji?: boolean;
+    stickerName?: string;
     sourceMessageId?: string;
   }>;
   videoAttachments: Array<{

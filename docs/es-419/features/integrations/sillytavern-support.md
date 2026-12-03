@@ -37,7 +37,7 @@ a SillyTavern. La tarjeta incluye el avatar, la personalidad, los diálogos de e
 y el lorebook de la persona. No tiene saludo inicial; agrega uno en SillyTavern antes de iniciar un chat.
 
 Se excluyen los ajustes específicos de TomoriBot, como activaciones, intervenciones, ajustes de voz y límites de canal del lorebook.
-Elige `Tarjeta de TomoriBot` o `JSON sin procesar` para conservar los ajustes de persona de TomoriBot. `Paquete de TomoriBot` también incluye sprites y multimedia de referencia de personaje, además del audio de referencia de voz cuando se solicita. Este ZIP es un formato de TomoriBot; usa el `PNG compatible con SillyTavern` para SillyTavern.
+Elige `Tarjeta de TomoriBot` o `JSON sin procesar` para conservar los ajustes de persona de TomoriBot. `Paquete de TomoriBot` también incluye sprites y multimedia de referencia de personaje, además de cualquier audio de referencia de voz asignado. Este ZIP es un formato de TomoriBot; usa el `PNG compatible con SillyTavern` para SillyTavern.
 
 ## Preajustes de prompt
 <!-- anchor: prompt-presets -->

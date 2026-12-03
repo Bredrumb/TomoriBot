@@ -58,8 +58,8 @@ A server holds either a hosted model in `server_speech_configs.transcription_mod
 transcription endpoint. The `/config` > Models STT slot lists both as providers, with endpoint
 connections as `custom:<id>`, like the TTS slots. Selecting one clears the other in the same write
 path, and `- No Model` clears both. Adding a Google,
-Vertex, or OpenRouter key fills an empty transcription slot with that provider's catalogue default,
-for the server and for a personal key alike; it never replaces an existing target. OpenRouter
+Vertex, or OpenRouter key, in `/setup` or the providers panel, fills an empty transcription slot with
+that provider's catalogue default, for the server and for a personal key alike; it never replaces an existing target. OpenRouter
 registration accepts any codename its live `output_modalities=transcription` catalogue lists, while
 Google and Vertex accept only seeded rows.
 
@@ -147,10 +147,10 @@ including when sponsorship is revoked while its modal is open.
 
 The catalogue keeps one default per provider and voice mode: Flash TTS for Google and Vertex Design,
 Seed Audio 1.0 for OpenRouter Design, and paid Fish S2.1 Pro for OpenRouter Clone. Flash-Lite and free
-Fish require explicit selection. Adding a provider applies its default for each mode, using matching
-saved credentials. Google and Vertex replace the Design slot. OpenRouter's Design default is additive:
-it fills Design only when the owner has no Design target, so adding or re-keying OpenRouter never
-replaces a Gemini or Vertex design. Each mode is written in its own transaction, so a Design failure
+Fish require explicit selection. Adding a provider, including the one chosen in `/setup`, applies its
+default for each mode, using matching saved credentials. Google and Vertex replace the Design slot.
+OpenRouter's Design default is additive: it fills Design only when the owner has no Design target, so
+adding or re-keying OpenRouter never replaces a Gemini or Vertex design. Each mode is written in its own transaction, so a Design failure
 after a successful Clone leaves Clone set; retrying is idempotent. Schema upgrades preserve existing
 targets, so an existing OpenRouter owner's empty Design slot stays empty until they select Seed or
 add the OpenRouter key again, which reruns the defaults and fills it.
@@ -236,7 +236,8 @@ without trimming. These limits do not establish a monetary cap.
 OpenRouter Clone requests inline reference bytes and MP3 output. Seed interprets `input` instead of
 reading it aloud and ignores `instructions`, so an OpenRouter Design request sends one composed prompt,
 `Speaker (<description>) says, <direction>: "<script>"`, with inner double quotes turned into single
-quotes. `openrouterSpeechModels.ts` records each admitted model's request shape, Seed's
+quotes. `openrouterSpeechModels.ts` records each admitted model's request shape, Fish's bracket-tag
+script markup (other hosted models take plain scripts), Seed's
 2,048-character prompt ceiling (shared by the description, direction, and script), and a
 1,100-character script ceiling measured against OpenRouter's 120-second audio cap, which it enforces
 with a 400 before generating. Either overflow fails before any request as `script_too_long`, which shows a dedicated notice and does not start server
@@ -259,8 +260,9 @@ synthesis do not start fallback. Delivery runs after synthesis and cannot initia
 
 Results retain provider, model, credential scope, and operation usage for every attempt, including a
 failed personal attempt before server fallback. Creation and synthesis usage remain separate.
-OpenRouter indexes a speech generation's cost several seconds after the audio arrives, so validated
-audio returns at once while a background lookup polls the generation ID with backoff. The spend hold
+OpenRouter can take from a few seconds to over half a minute to index a speech generation's cost, so
+validated audio returns at once while a background lookup polls the generation ID with backoff for up
+to about two minutes. The spend hold
 stays reserved until that lookup reports the cost and records usage. A lookup that never settles logs
 a retained warning and leaves the cost unknown. The dispatcher reports synthesis success
 independently of Discord delivery. The command and tool own delivery and `audio_generated` metrics for their connected

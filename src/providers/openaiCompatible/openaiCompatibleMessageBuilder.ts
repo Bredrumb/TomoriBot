@@ -323,7 +323,7 @@ async function convertImagePartToOpenAIContentPart(
   }
 
   try {
-    const optimized = await fetchAndOptimizeImage(part.uri, part.mimeType);
+    const optimized = await fetchAndOptimizeImage(part.uri);
     return {
       type: "image_url",
       image_url: {
@@ -334,7 +334,7 @@ async function convertImagePartToOpenAIContentPart(
     const fallback = (part as { fallbackUri?: string }).fallbackUri;
     if (fallback && fallback !== part.uri) {
       try {
-        const optimized = await fetchAndOptimizeImage(fallback, part.mimeType);
+        const optimized = await fetchAndOptimizeImage(fallback);
         log.info(`OpenAICompatible: Image loaded via fallback CDN`);
         return {
           type: "image_url",

@@ -59,8 +59,6 @@ export default {
       cancel_description: `The command has been cancelled.`,
       timeout_title: `⏰ Command Timed Out`,
       timeout_description: `You didn't respond in time. Please try again.`,
-      selector_opened_title: `Selector Opened`,
-      selector_opened_description: `The selection form is open. Submit it to continue, or dismiss it to cancel.`,
     },
     text_preview: {
       truncated_footer: `Showing the first {shown} of {total} characters.`,
@@ -80,15 +78,6 @@ export default {
       select_page_description: `Choose a page to view from {totalItems} items across {totalPages} pages:`,
       select_persona_title: `Select Persona`,
       select_persona_page_description: `Choose a page to view from {totalItems} personas across {totalPages} pages:`,
-      persona_no_attributes: `No attributes configured yet.`,
-      persona_select_button: `Select`,
-    },
-    persona_workflow: {
-      loading_title: `Preparing Your Selection`,
-      loading_description: `Loading the available options...`,
-      modal_ready_title: `Ready to Continue`,
-      modal_ready_description: `Open the form to continue with your selection.`,
-      open_modal_button: `Open Form`,
     },
     errors: {
       outdated_panel: `This panel is outdated. Run {command} again.`,

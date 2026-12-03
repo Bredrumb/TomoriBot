@@ -36,7 +36,7 @@ Palette extraction occurs in the gatherer via `src/utils/stats/cardColor.ts` (`e
 
 Card rasterization in `src/utils/stats/cardRenderer.ts` coordinates satori and `@resvg/resvg-js`:
 
-- **Font buffer caching:** Static font buffers (`Noto Sans JP` Regular and Bold) are loaded once at module initialization using `readFileSync` and cached in memory across the process lifetime. This avoids repeated 5.5 MB per-weight disk reads and eliminates host fontconfig dependencies in Alpine production containers.
+- **Bundled fonts:** `src/utils/image/bundledFonts.ts` owns the static `Noto Sans JP` Regular and Bold files. Satori receives them as buffers cached for the process lifetime, and resvg loads them by path with system fonts disabled, so the fontless Alpine production image renders no tofu.
 - **SVG gradient limitation:** Satori cannot parse CSS `conic-gradient()`. The `Donut` chart primitive generates an SVG arc string directly and embeds it as a base64 `data:image/svg+xml;base64,...` image URI, which resvg rasterizes.
 - **Height coordination:** The command caller and card renderer share the same `getXxxCardHeight(data)` calculator so canvas boundaries match rendered content.
 
@@ -55,7 +55,8 @@ The gatherers read daily `tokens_in` and `tokens_out` metrics from `stat_counter
 ## Source pointers
 
 - `src/commands/stats/generate/`: One subcommand per card, including the privacy gate and persona validation.
-- `src/utils/stats/cardRenderer.ts`: Font loading, satori SVG generation, and resvg PNG rasterization.
+- `src/utils/stats/cardRenderer.ts`: Satori SVG generation and PNG rasterization.
+- `src/utils/image/bundledFonts.ts`: Bundled font loading and resvg rasterization shared with the markdown table renderer.
 - `src/utils/stats/statsInfographic.tsx`: Pure JSX component trees, layout geometry, and theme constants.
 - `src/utils/stats/personalCardGatherer.ts`, `personaCardGatherer.ts`, `serverCardGatherer.ts`: Scoped metric gatherers.
 - `src/utils/db/repositories/StatRepository.ts`: Metric aggregation queries and pricing joins.

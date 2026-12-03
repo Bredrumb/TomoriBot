@@ -84,10 +84,9 @@ export default {
       tomoribot_option: `TomoriBot Card`,
       json_option: `Raw JSON`,
       sillytavern_option: `SillyTavern-compatible PNG`,
-      bundle_option: `TomoriBot Bundle (ZIP: sprites, character reference, optional voice)`,
-      include_voice_description: `Bundle only: publicly include the assigned voice sample and transcript (default: no)`,
-      success_description_bundle: `Persona **{nickname}** has been exported with its avatar, sprites, character reference, and persona settings. Voice sample audio and its transcript are included only when requested and assigned. Restore this ZIP with \`/persona import\`.`,
-      bundle_too_large_description: `The optimized bundle is {size} MiB; this export allows {limit} MiB. Try excluding voice audio or reducing source image sizes. You can also export a PNG card and use Export Sprites separately. No assets were omitted.`,
+      bundle_option: `TomoriBot Bundle (ZIP: sprites, character reference, voice)`,
+      success_description_bundle: `Persona **{nickname}** has been exported with its avatar, sprites, character reference, persona settings, and any assigned voice sample with its transcript. Restore this ZIP with \`/persona import\`.`,
+      bundle_too_large_description: `The optimized bundle is {size} MiB; this export allows {limit} MiB. Try reducing the voice sample length or source image sizes. You can also export a PNG card and use Export Sprites separately. No assets were omitted.`,
       bundle_failed_description: `The complete bundle could not be created because an asset could not be loaded or processed. No partial bundle was exported. Check the persona's images and voice sample, then retry.`,
       success_title: `Persona Exported Successfully`,
       success_description: `Current persona **{nickname}** has been exported! Share this PNG file with others to spread this personality configuration.

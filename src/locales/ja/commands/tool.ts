@@ -62,7 +62,6 @@ export default {
       turn: {
         description: `チャンネルから最後のペルソナのターンを削除します。`,
         regenerate_description: `trueの場合、削除後にペルソナを再トリガーします。`,
-        select_persona_description: `trueの場合、削除するペルソナのターンを選択できます。`,
         no_permission_title: `権限が不足しています`,
         no_permission_description: `このコマンドにはサーバー管理権限が必要か、指定されたRPチャンネルで使用する必要があります。`,
         already_running_title: `削除中です`,

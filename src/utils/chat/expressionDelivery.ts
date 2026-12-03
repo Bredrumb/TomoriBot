@@ -13,7 +13,11 @@ import type { ChatTurnContext } from "@/utils/chat/types";
 import { statRepository } from "@/utils/db/repositories";
 import { serverRepository } from "@/utils/db/repositories/ServerRepository";
 import { isStickerUnusableError, markStickerRejected } from "@/utils/discord/stickerAvailability";
-import { customExpressionIsEligible, nativeStickerIsEligible } from "@/utils/discord/stickerCandidates";
+import {
+  customExpressionIsEligible,
+  expressionAttachmentName,
+  nativeStickerIsEligible,
+} from "@/utils/discord/stickerCandidates";
 import {
   recordPersonaDelivery,
   resolvePersonaPostAuthor,
@@ -198,7 +202,7 @@ async function prepareExpression(
         log.warn("Stored expression exceeds its validated delivery size", { serverId, metadata: { expressionId: id } });
         return null;
       }
-      payload.files = [new AttachmentBuilder(buffer, { name: `expression-${id}.${row.extension}` })];
+      payload.files = [new AttachmentBuilder(buffer, { name: expressionAttachmentName(id, row.extension) })];
     }
     // Storage reads can outlive an edit or whitelist change, so the row is rechecked after them.
     const current = await serverRepository.loadCustomExpression(serverId, id);

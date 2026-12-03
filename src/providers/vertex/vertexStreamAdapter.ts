@@ -959,7 +959,7 @@ export class VertexStreamAdapter extends BaseStreamAdapter {
                   });
                 }
               } else {
-                const optimized = await fetchAndOptimizeImage(part.uri, part.mimeType);
+                const optimized = await fetchAndOptimizeImage(part.uri);
                 geminiParts.push({
                   inlineData: {
                     mimeType: optimized.mimeType,
@@ -971,7 +971,7 @@ export class VertexStreamAdapter extends BaseStreamAdapter {
               const fallback = (part as { fallbackUri?: string }).fallbackUri;
               if (fallback && fallback !== part.uri) {
                 try {
-                  const optimized = await fetchAndOptimizeImage(fallback, part.mimeType);
+                  const optimized = await fetchAndOptimizeImage(fallback);
                   geminiParts.push({ inlineData: { mimeType: optimized.mimeType, data: optimized.data } });
                   log.info(`VertexStreamAdapter: Image loaded via fallback CDN`);
                 } catch (fallbackErr) {

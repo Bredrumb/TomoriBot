@@ -22,7 +22,7 @@ export async function callGoogleStructuredJSON<T>(
     if (request.images) {
       for (const image of request.images) {
         try {
-          const optimized = await fetchAndOptimizeImage(image.url, "image/png");
+          const optimized = await fetchAndOptimizeImage(image.url);
           parts.push({
             inlineData: { data: optimized.data, mimeType: optimized.mimeType },
           });

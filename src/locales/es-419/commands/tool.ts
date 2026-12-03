@@ -62,7 +62,6 @@ Tengo funciones integradas para ayudar a reducir los costos de abusadores o spam
       turn: {
         description: `Elimina el turno de la última persona del canal.`,
         regenerate_description: `Si es verdadero, vuelve a activar la persona después de eliminar.`,
-        select_persona_description: `Si es verdadero, elige qué turno de persona eliminar.`,
         no_permission_title: `Permiso denegado`,
         no_permission_description: `Este comando requiere el permiso de Gestionar servidor o debe usarse en un canal de RP designado.`,
         already_running_title: `Ya se está eliminando`,

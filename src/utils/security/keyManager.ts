@@ -1,7 +1,7 @@
 import { log } from "@/utils/misc/logger";
 
-// Minimum length of generated master keys (such as openssl rand -base64 32); since pgcrypto uses no KDF, this only
-// flags keys too short to be generated.
+// Length of a generated master key (such as openssl rand -base64 32), because pgcrypto's S2K is too fast to
+// strengthen a short or guessable passphrase.
 export const MIN_GENERATED_KEY_LENGTH = 32;
 
 export function isGeneratedLengthKey(key: string): boolean {

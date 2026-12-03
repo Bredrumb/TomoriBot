@@ -84,10 +84,9 @@ export default {
       tomoribot_option: `Cartão TomoriBot`,
       json_option: `JSON Bruto`,
       sillytavern_option: `PNG compatível com SillyTavern`,
-      bundle_option: `Pacote TomoriBot (ZIP: sprites, referência de personagem, voz opcional)`,
-      include_voice_description: `Apenas pacote: incluir publicamente a amostra de voz atribuída e a transcrição (padrão: não)`,
-      success_description_bundle: `A persona **{nickname}** foi exportada com seu avatar, sprites, referência de personagem e configurações da persona. O áudio da amostra de voz e sua transcrição são incluídos apenas quando solicitados e atribuídos. Restaure este ZIP com \`/persona import\`.`,
-      bundle_too_large_description: `O pacote otimizado tem {size} MiB; esta exportação permite {limit} MiB. Tente excluir o áudio de voz ou reduzir o tamanho das imagens de origem. Você também pode exportar um cartão PNG e usar Exportar Sprites separadamente. Nenhum recurso foi omitido.`,
+      bundle_option: `Pacote TomoriBot (ZIP: sprites, referência de personagem, voz)`,
+      success_description_bundle: `A persona **{nickname}** foi exportada com seu avatar, sprites, referência de personagem, configurações da persona e qualquer amostra de voz atribuída com sua transcrição. Restaure este ZIP com \`/persona import\`.`,
+      bundle_too_large_description: `O pacote otimizado tem {size} MiB; esta exportação permite {limit} MiB. Tente reduzir a duração da amostra de voz ou o tamanho das imagens de origem. Você também pode exportar um cartão PNG e usar Exportar Sprites separadamente. Nenhum recurso foi omitido.`,
       bundle_failed_description: `O pacote completo não pôde ser criado porque um recurso não pôde ser carregado ou processado. Nenhum pacote parcial foi exportado. Verifique as imagens e a amostra de voz da persona e tente novamente.`,
       success_title: `🟢 Persona Exportada com Sucesso`,
       success_description: `A persona atual **{nickname}** foi exportada! Compartilhe este arquivo PNG com outros para espalhar esta configuração de personalidade.

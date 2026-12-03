@@ -62,7 +62,6 @@ export default {
       turn: {
         description: `從頻道刪除人格的最後一輪發言。`,
         regenerate_description: `若為是，刪除後重新觸發該人格。`,
-        select_persona_description: `若為是，選擇要刪除哪個人格的發言。`,
         no_permission_title: `權限不足`,
         no_permission_description: `這個指令需要管理伺服器權限，或必須在指定的 RP 頻道使用。`,
         already_running_title: `正在刪除`,

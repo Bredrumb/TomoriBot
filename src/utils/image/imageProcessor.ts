@@ -21,15 +21,12 @@ export interface OptimizedImage {
   mimeType: string;
 }
 
-interface FetchedImage {
-  data: string;
-  mimeType?: string;
-  contentType?: string;
-}
+const HEIC_BRANDS = new Set(["heic", "heix", "heim", "heis", "hevc", "hevx", "hevm", "hevs"]);
+const HEIF_BRANDS = new Set(["mif1", "mif2", "msf1"]);
 
 const IMAGE_CACHE_MAX_BYTES = 64 * 1024 * 1024;
-const imageCache = new Map<string, FetchedImage>();
-const inFlightImages = new Map<string, Promise<FetchedImage>>();
+const imageCache = new Map<string, OptimizedImage>();
+const inFlightImages = new Map<string, Promise<OptimizedImage>>();
 let imageCacheBytes = 0;
 
 function getImageCacheKey(url: string): string | undefined {
@@ -61,7 +58,7 @@ export function getImageCacheSize(): number {
   return imageCache.size;
 }
 
-function storeImage(key: string, image: FetchedImage): void {
+function storeImage(key: string, image: OptimizedImage): void {
   const bytes = Buffer.byteLength(image.data);
   if (bytes > IMAGE_CACHE_MAX_BYTES) return;
   while (imageCacheBytes + bytes > IMAGE_CACHE_MAX_BYTES) {
@@ -74,7 +71,7 @@ function storeImage(key: string, image: FetchedImage): void {
   imageCacheBytes += bytes;
 }
 
-async function fetchCachedImage(url: string): Promise<FetchedImage> {
+async function fetchCachedImage(url: string): Promise<OptimizedImage> {
   const key = getImageCacheKey(url);
   if (!key) return fetchImage(url);
   const cached = imageCache.get(key) ?? inFlightImages.get(key);
@@ -115,31 +112,31 @@ function detectImageMimeType(buffer: Buffer): string | undefined {
   ) {
     return "image/webp";
   }
-  if (buffer.length >= 16 && buffer.subarray(4, 8).toString("ascii") === "ftyp") {
-    const brands = buffer.subarray(8, Math.min(buffer.length, 32)).toString("ascii");
-    if (brands.includes("avif") || brands.includes("avis")) {
-      return "image/avif";
-    }
-  }
+  const brands = readFtypBrands(buffer);
+  if (brands.some((brand) => brand === "avif" || brand === "avis")) return "image/avif";
+  if (brands.some((brand) => HEIC_BRANDS.has(brand))) return "image/heic";
+  if (brands.some((brand) => HEIF_BRANDS.has(brand))) return "image/heif";
   return undefined;
 }
 
-function normalizeMimeType(mimeType: string | undefined): string | undefined {
-  const normalized = mimeType?.split(";", 1)[0]?.trim().toLowerCase();
-  return normalized || undefined;
+// MP4 shares the ISO base media container, so HEIF is identified by brand rather than by the ftyp box alone.
+function readFtypBrands(buffer: Buffer): string[] {
+  if (buffer.length < 16 || buffer.subarray(4, 8).toString("ascii") !== "ftyp") return [];
+  const boxEnd = Math.min(buffer.readUInt32BE(0), buffer.length);
+  const brands = [buffer.subarray(8, 12).toString("ascii")];
+  for (let offset = 16; offset + 4 <= boxEnd; offset += 4) {
+    brands.push(buffer.subarray(offset, offset + 4).toString("ascii"));
+  }
+  return brands;
 }
 
 // Byte-size and header-only metadata checks gate JPEG downscaling so large images do not time out provider streams
 // while small ones avoid decoding.
-export async function fetchAndOptimizeImage(url: string, sourceMimeType?: string): Promise<OptimizedImage> {
-  const image = await fetchCachedImage(url);
-  return {
-    data: image.data,
-    mimeType: image.mimeType ?? normalizeMimeType(sourceMimeType) ?? image.contentType ?? "image/jpeg",
-  };
+export async function fetchAndOptimizeImage(url: string): Promise<OptimizedImage> {
+  return fetchCachedImage(url);
 }
 
-async function fetchImage(url: string): Promise<FetchedImage> {
+async function fetchImage(url: string): Promise<OptimizedImage> {
   const downloadStartedAt = performance.now();
   const downloadResult = await safeDownload(url, {
     maxSizeMB: MEDIA_LIMITS.MAX_MEDIA_SIZE_MB,
@@ -154,12 +151,26 @@ async function fetchImage(url: string): Promise<FetchedImage> {
 
   const buffer = downloadResult.buffer;
   const rawSize = buffer.byteLength;
-  // Prefer payload signatures over filenames or headers because Discord can mislabel formats providers decode strictly.
-  const finalMimeType = detectImageMimeType(buffer);
-  const contentType = normalizeMimeType(downloadResult.contentType);
+  // Embed image URLs can serve video or HTML, and one such part makes Gemini reject every image in the request.
+  const mimeType = detectImageMimeType(buffer);
+  if (!mimeType) {
+    log.warn(
+      "Discarding downloaded media without an image signature",
+      undefined,
+      {
+        metadata: {
+          contentType: downloadResult.contentType,
+          bytes: rawSize,
+          head: buffer.subarray(0, 12).toString("hex"),
+        },
+      },
+      { retain: true },
+    );
+    throw new Error("Image fetch failed: payload is not a supported image format");
+  }
 
   if (rawSize <= IMAGE_CONTEXT_MAX_BYTES) {
-    return { data: buffer.toString("base64"), mimeType: finalMimeType, contentType };
+    return { data: buffer.toString("base64"), mimeType };
   }
 
   try {
@@ -169,7 +180,7 @@ async function fetchImage(url: string): Promise<FetchedImage> {
     const longestSide = Math.max(width, height);
 
     if (longestSide <= IMAGE_CONTEXT_MAX_DIMENSION) {
-      return { data: buffer.toString("base64"), mimeType: finalMimeType, contentType };
+      return { data: buffer.toString("base64"), mimeType };
     }
 
     const optimizedBuffer = await sharp(buffer)
@@ -190,7 +201,7 @@ async function fetchImage(url: string): Promise<FetchedImage> {
     log.warn(
       `Image optimization failed, sending raw (${(rawSize / 1024 / 1024).toFixed(1)} MB): ${sharpError instanceof Error ? sharpError.message : String(sharpError)}`,
     );
-    return { data: buffer.toString("base64"), mimeType: finalMimeType, contentType };
+    return { data: buffer.toString("base64"), mimeType };
   }
 }
 

@@ -12,6 +12,18 @@ export interface StickerCandidate {
   selection: StickerSelection;
 }
 
+const EXPRESSION_ATTACHMENT_NAME =
+  /^expression-([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.[a-z0-9]+$/;
+
+// Dialogue history recognizes a delivered custom expression by this filename, so delivery and recognition share it.
+export function expressionAttachmentName(expressionId: string, extension: string): string {
+  return `expression-${expressionId}.${extension}`;
+}
+
+export function expressionIdFromAttachmentName(filename: string): string | null {
+  return EXPRESSION_ATTACHMENT_NAME.exec(filename)?.[1] ?? null;
+}
+
 export function customExpressionIsEligible(row: CustomExpressionRow, personaId: number): boolean {
   return !row.restricted || row.persona_ids.includes(personaId);
 }

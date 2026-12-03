@@ -59,8 +59,6 @@ export default {
       cancel_description: `Lệnh đã được hủy.`,
       timeout_title: `⏰ Lệnh đã hết thời gian`,
       timeout_description: `Bạn đã không phản hồi kịp thời. Vui lòng thử lại.`,
-      selector_opened_title: `Đã mở bảng chọn`,
-      selector_opened_description: `Biểu mẫu lựa chọn đang mở. Hãy gửi biểu mẫu để tiếp tục hoặc đóng lại để hủy.`,
     },
     text_preview: {
       truncated_footer: `Hiển thị {shown} trên tổng số {total} ký tự đầu tiên.`,
@@ -80,15 +78,6 @@ export default {
       select_page_description: `Chọn một trang để xem từ {totalItems} mục trên {totalPages} trang:`,
       select_persona_title: `Chọn persona`,
       select_persona_page_description: `Chọn một trang để xem từ {totalItems} persona trên {totalPages} trang:`,
-      persona_no_attributes: `Chưa có thuộc tính nào được định cấu hình.`,
-      persona_select_button: `Chọn`,
-    },
-    persona_workflow: {
-      loading_title: `Đang chuẩn bị lựa chọn`,
-      loading_description: `Đang tải các tùy chọn khả dụng...`,
-      modal_ready_title: `Sẵn sàng tiếp tục`,
-      modal_ready_description: `Mở biểu mẫu để tiếp tục lựa chọn của bạn.`,
-      open_modal_button: `Mở biểu mẫu`,
     },
     errors: {
       outdated_panel: `Bảng điều khiển này đã cũ. Hãy chạy lại {command}.`,

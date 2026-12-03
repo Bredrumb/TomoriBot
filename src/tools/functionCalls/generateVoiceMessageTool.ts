@@ -26,6 +26,7 @@ import {
   type VoiceDeliveryTarget,
 } from "@/utils/discord/webhook/voiceMessageDelivery";
 import {
+  hostedSpeechScriptMarkup,
   resolveSpeechTargets,
   speechTargetSource,
   speechTargetFingerprint,
@@ -151,7 +152,7 @@ export class GenerateVoiceMessageTool extends BaseTool {
     const activeSpeechEndpoint = candidate.shape === "design" ? targets.design : targets.clone;
     const scriptMarkup =
       activeSpeechEndpoint?.kind === "hosted-model"
-        ? "plain"
+        ? hostedSpeechScriptMarkup(activeSpeechEndpoint)
         : ((activeSpeechEndpoint?.endpoint?.extra_config.script_markup as string | undefined) ?? "bracket-tags");
     const voiceDesign = candidate.shape === "design";
     const cloneInstructionsAvailable = resolveVoiceSourceCapabilities(

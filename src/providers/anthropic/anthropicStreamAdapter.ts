@@ -728,7 +728,7 @@ export class AnthropicStreamAdapter extends BaseStreamAdapter {
                     return { contentBlocks, pendingBotImageBlocks };
                   }
                 } else {
-                  const optimized = await fetchAndOptimizeImage(part.uri, part.mimeType);
+                  const optimized = await fetchAndOptimizeImage(part.uri);
                   base64Data = optimized.data;
                   finalMimeType = optimized.mimeType;
                 }
@@ -842,7 +842,7 @@ export class AnthropicStreamAdapter extends BaseStreamAdapter {
           for (const img of interaction.imageMetadata.imageUrls) {
             try {
               const sourceUrl = img.originalUrl || img.url;
-              const optimized = await fetchAndOptimizeImage(sourceUrl, img.mimeType || "image/png");
+              const optimized = await fetchAndOptimizeImage(sourceUrl);
 
               userContentBlocks.push({
                 type: "image",
