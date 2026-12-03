@@ -78,6 +78,7 @@ import {
   appendDocumentAttachmentsFromMessage,
   appendComponentMediaFromMessage,
   appendStickersFromMessage,
+  takeWebhookStickerLink,
   appendSupportedMediaFromMessage,
   appendYouTubeVideosFromContent,
   buildForwardContext,
@@ -1446,6 +1447,11 @@ async function simplifyMessage(
   });
 
   appendStickersFromMessage(msg, imageAttachments);
+  const postedStickerLink = authorType === "persona" ? takeWebhookStickerLink(msg, imageAttachments) : null;
+  if (postedStickerLink) {
+    content = content.replace(postedStickerLink, "").trim();
+    completionContent = completionContent.replace(postedStickerLink, "").trim();
+  }
   const emojiAttachments = extractEmojiImageAttachments(msg.content);
   if (emojiAttachments.length > 0) {
     imageAttachments.push(...emojiAttachments);
