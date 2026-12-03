@@ -28,7 +28,6 @@ export async function exportPersonaBundle(input: {
   persona: TomoriState;
   preset: PresetExport;
   avatar: Buffer;
-  includeVoice: boolean;
 }): Promise<Buffer> {
   const personaId = input.persona.persona_id;
   if (!personaId || memoryGuard.checkMemory().status === "critical") throw new Error("Bundle export is unavailable");
@@ -45,7 +44,7 @@ export async function exportPersonaBundle(input: {
     characterReference = Buffer.from(base64, "base64");
   }
   let voice: PersonaBundleVoice | null = null;
-  if (input.includeVoice && input.persona.speech_voice_sample_id) {
+  if (input.persona.speech_voice_sample_id) {
     const sample = await loadVoiceSampleById(input.persona.speech_voice_sample_id);
     if (!sample || sample.server_id !== input.persona.server_id) throw new Error("Bundle voice sample is unavailable");
     const buffer = await loadStoredVoiceSampleBuffer(sample.file_path);
