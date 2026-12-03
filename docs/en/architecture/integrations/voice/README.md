@@ -231,7 +231,8 @@ without trimming. These limits do not establish a monetary cap.
 OpenRouter Clone requests inline reference bytes and MP3 output. Seed interprets `input` instead of
 reading it aloud and ignores `instructions`, so an OpenRouter Design request sends one composed prompt,
 `Speaker (<description>) says, <direction>: "<script>"`, with inner double quotes turned into single
-quotes. `openrouterSpeechModels.ts` records each admitted model's request shape, Seed's
+quotes. `openrouterSpeechModels.ts` records each admitted model's request shape, Fish's bracket-tag
+script markup (other hosted models take plain scripts), Seed's
 2,048-character prompt ceiling (shared by the description, direction, and script), and a
 1,100-character script ceiling measured against OpenRouter's 120-second audio cap, which it enforces
 with a 400 before generating. Either overflow fails before any request as `script_too_long`, which shows a dedicated notice and does not start server

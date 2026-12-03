@@ -7,6 +7,7 @@ import { findProviderOption } from "@/utils/provider/providerOptionRegistry";
 import type { VoiceSourceMode } from "@/utils/speech/voiceSourceCapabilities";
 import { createHash } from "node:crypto";
 import type { CustomEndpointRow } from "@/types/db/schema";
+import { findOpenRouterSpeechModel } from "@/providers/openrouter/openrouterSpeechModels";
 import {
   loadHostedSpeechSelection,
   loadHostedTranscriptionSelections,
@@ -45,6 +46,13 @@ export type SpeechTargetResult =
 
 export function speechTargetSource(target: SpeechTargetResult | null | undefined) {
   return target?.kind === "hosted-model" ? target.model : (target?.endpoint ?? null);
+}
+
+export function hostedSpeechScriptMarkup(
+  target: Extract<SpeechTargetResult, { kind: "hosted-model" }>,
+): "plain" | "bracket-tags" {
+  const spec = target.model.provider === "openrouter" ? findOpenRouterSpeechModel(target.model.codename) : null;
+  return spec?.shape === "clone" ? spec.scriptMarkup : "plain";
 }
 
 export function speechTargetFingerprint(target: SpeechTargetResult | null | undefined): string {
