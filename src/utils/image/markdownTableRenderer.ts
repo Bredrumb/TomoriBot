@@ -18,6 +18,8 @@ const ALT_ROW_BG = "#11151d";
 const BORDER_COLOR = "#2a3140";
 const HEADER_TEXT = "#f5f7fb";
 const BODY_TEXT = "#d6dbe6";
+// Bun.stringWidth counts an East Asian wide glyph as two 0.61 em units, which still covers the widest measured bold
+// header CJK glyph (1.07 body em).
 const CHAR_WIDTH_FACTOR = 0.61;
 
 function escapeXml(text: string): string {
@@ -29,17 +31,27 @@ function escapeXml(text: string): string {
     .replaceAll("'", "&apos;");
 }
 
-function wrapLongToken(token: string, maxChars: number): string[] {
-  if (token.length <= maxChars) return [token];
-
+function wrapLongToken(token: string, maxWidth: number): string[] {
   const parts: string[] = [];
-  for (let index = 0; index < token.length; index += maxChars) {
-    parts.push(token.slice(index, index + maxChars));
+  let current = "";
+  let currentWidth = 0;
+
+  for (const char of token) {
+    const charWidth = Bun.stringWidth(char);
+    if (current && currentWidth + charWidth > maxWidth) {
+      parts.push(current);
+      current = "";
+      currentWidth = 0;
+    }
+    current += char;
+    currentWidth += charWidth;
   }
+
+  if (current) parts.push(current);
   return parts;
 }
 
-function wrapText(text: string, maxChars: number): string[] {
+function wrapText(text: string, maxWidth: number): string[] {
   const normalized = text.replace(/\r/g, "");
   const logicalLines = normalized.split("\n");
   const wrapped: string[] = [];
@@ -55,23 +67,23 @@ function wrapText(text: string, maxChars: number): string[] {
 
     for (const token of tokens) {
       if (token.trim().length === 0) {
-        if (currentLine && currentLine.length < maxChars) {
+        if (currentLine && Bun.stringWidth(currentLine) < maxWidth) {
           currentLine += token;
         }
         continue;
       }
 
-      if (token.length > maxChars) {
+      if (Bun.stringWidth(token) > maxWidth) {
         if (currentLine.trim()) {
           wrapped.push(currentLine.trimEnd());
           currentLine = "";
         }
-        wrapped.push(...wrapLongToken(token, maxChars));
+        wrapped.push(...wrapLongToken(token, maxWidth));
         continue;
       }
 
       const candidate = currentLine ? `${currentLine}${token}` : token;
-      if (candidate.length <= maxChars) {
+      if (Bun.stringWidth(candidate) <= maxWidth) {
         currentLine = candidate;
       } else {
         if (currentLine.trim()) {
@@ -89,27 +101,27 @@ function wrapText(text: string, maxChars: number): string[] {
   return wrapped.length > 0 ? wrapped : [""];
 }
 
-function calculateColumnCharBudgets(table: ParsedMarkdownTable, availableContentWidth: number): number[] {
-  const charWidth = BODY_FONT_SIZE * CHAR_WIDTH_FACTOR;
-  const availableChars = Math.max(table.columnCount * 8, Math.floor(availableContentWidth / charWidth));
+function calculateColumnWidthBudgets(table: ParsedMarkdownTable, availableContentWidth: number): number[] {
+  const unitWidth = BODY_FONT_SIZE * CHAR_WIDTH_FACTOR;
+  const availableUnits = Math.max(table.columnCount * 8, Math.floor(availableContentWidth / unitWidth));
 
-  const naturalChars = table.header.map((header, index) => {
-    let maxChars = header.length;
+  const naturalWidths = table.header.map((header, index) => {
+    let maxWidth = Bun.stringWidth(header);
     for (const row of table.rows) {
-      maxChars = Math.max(maxChars, row[index]?.length ?? 0);
+      maxWidth = Math.max(maxWidth, Bun.stringWidth(row[index] ?? ""));
     }
-    return Math.max(6, Math.min(maxChars, 48));
+    return Math.max(6, Math.min(maxWidth, 48));
   });
 
-  const minChars = table.header.map((header) => Math.max(6, Math.min(14, Math.max(header.length, 6))));
-  const budgets = [...naturalChars];
+  const minWidths = table.header.map((header) => Math.max(6, Math.min(14, Bun.stringWidth(header))));
+  const budgets = [...naturalWidths];
 
-  while (budgets.reduce((sum, value) => sum + value, 0) > availableChars) {
+  while (budgets.reduce((sum, value) => sum + value, 0) > availableUnits) {
     let candidateIndex = -1;
     let candidateWidth = -1;
 
     for (let index = 0; index < budgets.length; index++) {
-      if (budgets[index] <= minChars[index]) continue;
+      if (budgets[index] <= minWidths[index]) continue;
       if (budgets[index] > candidateWidth) {
         candidateIndex = index;
         candidateWidth = budgets[index];
@@ -148,22 +160,32 @@ function getTextX(cellX: number, cellWidth: number, alignment: MarkdownTableAlig
   }
 }
 
-export async function renderMarkdownTableToPng(table: ParsedMarkdownTable): Promise<Buffer | null> {
-  const maxWidth = MARKDOWN_TABLE_RENDER_MAX_WIDTH;
-  const maxHeight = MARKDOWN_TABLE_RENDER_MAX_HEIGHT;
+interface MarkdownTableLayout {
+  columnContentWidths: number[];
+  wrappedHeader: string[][];
+  wrappedRows: string[][][];
+}
 
+export function layoutMarkdownTable(table: ParsedMarkdownTable): MarkdownTableLayout {
   const usableWidth = Math.max(
     table.columnCount * (CELL_PADDING_X * 2 + BODY_FONT_SIZE * 8),
-    maxWidth - OUTER_PADDING * 2 - BORDER_WIDTH * table.columnCount,
+    MARKDOWN_TABLE_RENDER_MAX_WIDTH - OUTER_PADDING * 2 - BORDER_WIDTH * table.columnCount,
   );
-  const columnCharBudgets = calculateColumnCharBudgets(table, usableWidth - CELL_PADDING_X * 2 * table.columnCount);
-  const columnContentWidths = columnCharBudgets.map((budget) =>
-    Math.max(BODY_FONT_SIZE * 6, budget * BODY_FONT_SIZE * CHAR_WIDTH_FACTOR),
-  );
-  const columnWidths = columnContentWidths.map((width) => Math.ceil(width + CELL_PADDING_X * 2));
+  const columnWidthBudgets = calculateColumnWidthBudgets(table, usableWidth - CELL_PADDING_X * 2 * table.columnCount);
 
-  const wrappedHeader = table.header.map((cell, index) => wrapText(cell, columnCharBudgets[index]));
-  const wrappedRows = table.rows.map((row) => row.map((cell, index) => wrapText(cell, columnCharBudgets[index])));
+  return {
+    columnContentWidths: columnWidthBudgets.map((budget) =>
+      Math.max(BODY_FONT_SIZE * 6, budget * BODY_FONT_SIZE * CHAR_WIDTH_FACTOR),
+    ),
+    wrappedHeader: table.header.map((cell, index) => wrapText(cell, columnWidthBudgets[index])),
+    wrappedRows: table.rows.map((row) => row.map((cell, index) => wrapText(cell, columnWidthBudgets[index]))),
+  };
+}
+
+export async function renderMarkdownTableToPng(table: ParsedMarkdownTable): Promise<Buffer | null> {
+  const maxHeight = MARKDOWN_TABLE_RENDER_MAX_HEIGHT;
+  const { columnContentWidths, wrappedHeader, wrappedRows } = layoutMarkdownTable(table);
+  const columnWidths = columnContentWidths.map((width) => Math.ceil(width + CELL_PADDING_X * 2));
 
   const headerHeight =
     Math.max(...wrappedHeader.map((lines) => Math.max(lines.length, 1))) * LINE_HEIGHT + CELL_PADDING_Y * 2;
