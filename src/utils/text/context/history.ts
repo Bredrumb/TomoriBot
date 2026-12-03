@@ -5,7 +5,9 @@ import {
   type MediaDescriptor,
   type StructuredContextItem,
 } from "@/types/misc/context";
+import type { CustomExpressionRow } from "@/types/db/schema";
 import type { SimplifiedMessageForContext } from "./types";
+import { expressionIdFromAttachmentName } from "@/utils/discord/stickerCandidates";
 import { log } from "@/utils/misc/logger";
 import { fetchParticipantMember, type ParticipantRequestScope } from "@/utils/text/participants/preparation";
 
@@ -48,6 +50,27 @@ export function buildMediaAttributionText(msg: SimplifiedMessageForContext, auth
 
 function isStickerImageAttachment(attachment: SimplifiedMessageForContext["imageAttachments"][number]): boolean {
   return attachment.proxyUrl.includes("/stickers/") || attachment.url.includes("/stickers/");
+}
+
+export function collectStickerNames(
+  msg: SimplifiedMessageForContext,
+  customExpressions: readonly CustomExpressionRow[],
+): string[] {
+  const names = msg.imageAttachments.flatMap((attachment) => (attachment.stickerName ? [attachment.stickerName] : []));
+  const words = msg.content?.split(/\s+/u) ?? [];
+  const expressionIds = new Set(
+    [...msg.imageAttachments, ...msg.videoAttachments].flatMap(
+      (attachment) => expressionIdFromAttachmentName(attachment.filename) ?? [],
+    ),
+  );
+  for (const expression of customExpressions) {
+    const wasSent =
+      expression.delivery_kind === "link"
+        ? expression.original_link !== null && words.includes(expression.original_link)
+        : expressionIds.has(expression.custom_expression_id);
+    if (wasSent) names.push(expression.name);
+  }
+  return names;
 }
 
 export function isCountedRenderedImageAttachment(
