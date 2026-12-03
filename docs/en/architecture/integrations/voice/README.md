@@ -254,8 +254,9 @@ synthesis do not start fallback. Delivery runs after synthesis and cannot initia
 
 Results retain provider, model, credential scope, and operation usage for every attempt, including a
 failed personal attempt before server fallback. Creation and synthesis usage remain separate.
-OpenRouter indexes a speech generation's cost several seconds after the audio arrives, so validated
-audio returns at once while a background lookup polls the generation ID with backoff. The spend hold
+OpenRouter can take from a few seconds to over half a minute to index a speech generation's cost, so
+validated audio returns at once while a background lookup polls the generation ID with backoff for up
+to about two minutes. The spend hold
 stays reserved until that lookup reports the cost and records usage. A lookup that never settles logs
 a retained warning and leaves the cost unknown. The dispatcher reports synthesis success
 independently of Discord delivery. The command and tool own delivery and `audio_generated` metrics for their connected
