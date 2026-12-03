@@ -29,7 +29,7 @@ describe("OpenRouter speech model table", () => {
       promptCharacters: 2_048,
       scriptCharacters: 1_100,
     });
-    expect(findOpenRouterSpeechModel("FISH-AUDIO/S2.1-PRO")).toEqual({ shape: "clone" });
+    expect(findOpenRouterSpeechModel("FISH-AUDIO/S2.1-PRO")).toEqual({ shape: "clone", scriptMarkup: "bracket-tags" });
     expect(findOpenRouterSpeechModel("fish-audio/s2-pro")).toBeNull();
   });
 });

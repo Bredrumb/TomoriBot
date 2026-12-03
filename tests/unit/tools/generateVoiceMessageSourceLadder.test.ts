@@ -17,7 +17,7 @@ import * as realVoiceMessageSynthesis from "@/utils/speech/voiceMessageSynthesis
 import * as realVoiceMessageDelivery from "@/utils/discord/webhook/voiceMessageDelivery";
 import * as realVoiceMessageMetadata from "@/utils/audio/voiceMessageMetadata";
 import { createScopedModuleMocker } from "../../helpers/mockSurface";
-import { GenerateVoiceMessageTool } from "@/tools/functionCalls/generateVoiceMessageTool";
+import { GenerateVoiceMessageTool, VOICE_TOOL_VARIANTS } from "@/tools/functionCalls/generateVoiceMessageTool";
 import { DiscordDeliveryError } from "@/utils/discord/webhook/deliveryOutcome";
 
 beforeAll(initializeLocalizer);
@@ -322,7 +322,10 @@ describe("GenerateVoiceMessageTool source ladder", () => {
       hostedTargets = { design: hostedTarget("design"), clone: hostedTarget("clone") };
       resolvedOwners.length = 0;
       synthesisRequests.length = 0;
-      expect(await tool.assembleForContext({ provider: "google", state })).not.toBeNull();
+      const assembled = await tool.assembleForContext({ provider: "google", state });
+      expect(assembled?.parameters.properties.script?.description).toBe(
+        VOICE_TOOL_VARIANTS[mode === "design" ? "voice-design" : "bracket-tags"].scriptDescription,
+      );
       const context = {
         ...makeContext(mode === "design" ? DESIGN_PROMPT : SAMPLE),
         internalUserId: 1,
