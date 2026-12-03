@@ -161,7 +161,8 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Encrypted credential recovery", () => {
     expect(ENCRYPTED_COLUMNS.map((target) => `${target.table}.${target.column}`).sort()).toEqual(
       columns.map((column) => `${column.table_name}.${column.column_name}`).sort(),
     );
-    expect((await run("auditKeyVersions")).code).toBe(0);
+    const initialAudit = await run("auditKeyVersions");
+    expect(initialAudit.code, initialAudit.stderr).toBe(0);
     expect((await run("rotateAllKeys", ["--dry-run"])).code).toBe(0);
     expect((await run("rotateAllKeys", ["--dry-run"], { CRYPTO_SECRET_CURRENT: "2" })).code).toBe(0);
     const originals: { target: EncryptedColumn; row: EncryptedRow }[] = [];
