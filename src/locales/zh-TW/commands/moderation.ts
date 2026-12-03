@@ -23,7 +23,7 @@ export default {
     member_access_promptsnapshot_enabled: `🟢 成員可以從 \`/context\` 與提示詞快照中檢視完整提示詞。`,
     member_access_promptsnapshot_disabled: `🔴 成員無法檢視完整提示詞或建立提示詞快照。`,
     edit_permissions: `編輯權限`,
-    member_access_personaexport_enabled: `成員可以公開匯出人格卡片與組合包，並可包含角色參考與選用的語音樣本。`,
+    member_access_personaexport_enabled: `成員可以公開匯出人格卡片與組合包，並包含角色參考與語音樣本。`,
     member_access_personaexport_disabled: `只有具備「管理伺服器」權限的成員才能匯出人格卡片或組合包。`,
     model_access_title: `伺服器模型存取`,
     model_access_description: `控制伺服器成員可以使用哪些模型。`,

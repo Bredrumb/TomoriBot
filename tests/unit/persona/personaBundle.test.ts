@@ -160,7 +160,7 @@ describe("persona bundles", () => {
     }
   });
 
-  it("includes assigned voice audio only when requested and refuses missing sprite assets", async () => {
+  it("includes the assigned voice audio and refuses unavailable voice or sprite assets", async () => {
     const image = await png();
     const list = spyOn(personaSpriteRepository, "listForPersona").mockResolvedValue([]);
     const sample = spyOn(speechRepository, "loadVoiceSampleById").mockResolvedValue({
@@ -179,12 +179,10 @@ describe("persona bundles", () => {
       () => audio.mockRestore(),
       () => loadImage.mockRestore(),
     );
-    const input = { persona: { ...persona, speech_voice_sample_id: 11 }, preset, avatar: image };
-    expect((await readPersonaBundle(await exportPersonaBundle({ ...input, includeVoice: false }))).voice).toBeNull();
+    expect((await readPersonaBundle(await exportPersonaBundle({ persona, preset, avatar: image }))).voice).toBeNull();
     expect(sample).not.toHaveBeenCalled();
-    expect((await readPersonaBundle(await exportPersonaBundle({ ...input, includeVoice: true }))).voice?.ref_text).toBe(
-      "Hello",
-    );
+    const input = { persona: { ...persona, speech_voice_sample_id: 11 }, preset, avatar: image };
+    expect((await readPersonaBundle(await exportPersonaBundle(input))).voice?.ref_text).toBe("Hello");
     sample.mockResolvedValue({
       sample_id: 11,
       server_id: persona.server_id + 1,
@@ -192,9 +190,9 @@ describe("persona bundles", () => {
       file_path: "voice.wav",
       duration_ms: 1000,
     });
-    await expect(exportPersonaBundle({ ...input, includeVoice: true })).rejects.toThrow();
+    await expect(exportPersonaBundle(input)).rejects.toThrow();
     list.mockResolvedValue([sprite]);
-    await expect(exportPersonaBundle({ ...input, includeVoice: false })).rejects.toThrow();
+    await expect(exportPersonaBundle(input)).rejects.toThrow();
   });
 
   it("cleans staged assets on a failed transaction and retires previous assets only after success", async () => {

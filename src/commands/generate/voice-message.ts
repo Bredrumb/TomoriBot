@@ -49,6 +49,7 @@ import { ELEVENLABS_SERVICE_NAME } from "@/utils/audio/elevenLabsAccount";
 import { isChatterboxEndpoint } from "@/providers/custom/styles/ttsCloningAdapter";
 import type { CustomEndpointRow } from "@/types/db/schema";
 import {
+  hostedSpeechScriptMarkup,
   resolveSpeechTargets,
   speechTargetSource,
   speechTargetFingerprint,
@@ -584,7 +585,10 @@ export async function execute(
     modalComponents = buildVoiceMessageModalComponents({
       locale,
       candidates,
-      scriptMarkup: effectiveEndpoint?.extra_config.script_markup as string | undefined,
+      scriptMarkup:
+        speechEndpoint?.kind === "hosted-model"
+          ? hostedSpeechScriptMarkup(speechEndpoint)
+          : (effectiveEndpoint?.extra_config.script_markup as string | undefined),
       // Requires a design-shaped candidate rather than a design-capable endpoint, because an auto endpoint with only
       // clone candidates would render Delivery Direction only for the dispatcher to drop it.
       designShapeAvailable: anyDesignShape,

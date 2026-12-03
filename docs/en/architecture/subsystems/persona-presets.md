@@ -89,9 +89,9 @@ The first local edit to prompt text, attributes, sprites, or naming forks the po
   in guilds. Entry points, component actions, and modal submissions check the current actor before
   loading workspace data. DM owners retain access to their own workspace.
 - **Media bundles**: `/persona export output_format:bundle` creates a ZIP with native persona data,
-  avatar, sprites and their usage metadata, and the character reference image. `include_voice:true`
-  also includes the assigned reference sample and transcript; provider voice IDs and credentials
-  stay excluded. `/persona import` and `/nsfw persona import` accept the ZIP for main and alter personas.
+  avatar, sprites and their usage metadata, the character reference image, and the assigned voice
+  reference sample and transcript; provider voice IDs and credentials stay excluded. `/persona import`
+  and `/nsfw persona import` accept the ZIP for main and alter personas.
   Bundle imports explicitly bypass official-preset pointer matching and restore independent copies,
   preserving preset provenance, naming settings, and the selected memory-lineage behavior.
   Export optimizes image copies without changing stored originals: it tries lossless PNG encoding,

@@ -69,16 +69,17 @@ private; successful exports are always posted publicly. `Export Sprites` is avai
 managers through `/config`.
 The server setting does not affect exports in DMs.
 
-Choose `TomoriBot Bundle` for a ZIP with the avatar, sprites, character reference, and persona settings.
-Set `include_voice:true` to include the assigned voice reference audio and transcript too; these
-are shared publicly with the ZIP. Provider voice IDs and credentials are excluded. Import the ZIP
-with `/persona import` to restore the persona and its bundled media in one upload.
+Choose `TomoriBot Bundle` for a ZIP with the avatar, sprites, character reference, persona settings,
+and the assigned voice reference audio and transcript. All of these are shared publicly with the ZIP,
+so members who can export personas can also post the voice sample. Provider voice IDs and credentials
+are excluded. Import the ZIP with `/persona import` to restore the persona and its bundled media in one
+upload.
 
 Bundle exports optimize image copies and may reduce their resolution to fit the per-image budget;
 stored originals stay unchanged. A bundle that exceeds the upload or import size limit is refused
-without dropping assets. If that happens, exclude voice audio or use a PNG card and `Export Sprites`
-separately. Keep the ZIP if import reports a media restoration failure: the persona settings may
-already be saved, and an imported alter must be removed before retrying.
+without dropping assets. If that happens, assign a shorter voice sample or use a PNG card and
+`Export Sprites` separately. Keep the ZIP if import reports a media restoration failure: the persona
+settings may already be saved, and an imported alter must be removed before retrying.
 
 Uploaded expression media is stored on the server host and is outside these JSON exports.
 Self-hosters must back up database storage and media assets together; see

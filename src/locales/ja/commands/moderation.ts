@@ -24,7 +24,7 @@ export default {
     member_access_promptsnapshot_enabled: `🟢 メンバーは \`/context\` とプロンプトスナップショットからプロンプト全文を閲覧できます。`,
     member_access_promptsnapshot_disabled: `🔴 メンバーはプロンプト全文の閲覧やプロンプトスナップショットの作成ができません。`,
     edit_permissions: `権限を編集`,
-    member_access_personaexport_enabled: `メンバーはキャラクターリファレンスや任意の音声サンプルを含むペルソナカードおよびバンドルを公開エクスポートできます。`,
+    member_access_personaexport_enabled: `メンバーはキャラクターリファレンスや音声サンプルを含むペルソナカードおよびバンドルを公開エクスポートできます。`,
     member_access_personaexport_disabled: `「サーバー管理」権限を持つメンバーのみがペルソナカードまたはバンドルをエクスポートできます。`,
     model_access_title: `サーバーのモデルアクセス`,
     model_access_description: `サーバーメンバーが使用できるモデルを制御します。`,

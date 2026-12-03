@@ -21,7 +21,16 @@ afterEach(() => {
   for (const spy of spies.splice(0).reverse()) spy.mockRestore();
 });
 
-function stubDownloads(buffer = png) {
+function ftypHeader(majorBrand: string, compatibleBrands: string[]): Buffer {
+  const size = 16 + compatibleBrands.length * 4;
+  const header = Buffer.alloc(size);
+  header.writeUInt32BE(size, 0);
+  header.write(`ftyp${majorBrand}`, 4, "ascii");
+  header.write(compatibleBrands.join(""), 16, "ascii");
+  return header;
+}
+
+function stubDownloads(buffer: Buffer = png) {
   const download = spyOn(downloads, "safeDownload").mockResolvedValue({
     success: true,
     buffer,
@@ -39,9 +48,9 @@ describe("recent context image cache", () => {
   ])("shares signed variants on %s and preserves payload bytes", async (host) => {
     const { download, validate } = stubDownloads();
     const firstUrl = url.replace("cdn.discordapp.com", host);
-    const first = await fetchAndOptimizeImage(`${firstUrl}?ex=111&is=222&hm=aaa&width=512`, "image/webp");
+    const first = await fetchAndOptimizeImage(`${firstUrl}?ex=111&is=222&hm=aaa&width=512`);
     const secondUrl = `${firstUrl}?ex=333&is=444&hm=bbb&width=512`;
-    const second = await fetchAndOptimizeImage(secondUrl, "image/jpeg");
+    const second = await fetchAndOptimizeImage(secondUrl);
     expect(first).toEqual({ data: png.toString("base64"), mimeType: "image/png" });
     expect(second).toEqual(first);
     expect(download).toHaveBeenCalledTimes(1);
@@ -108,13 +117,23 @@ describe("recent context image cache", () => {
     expect(getImageCacheSize()).toBe(0);
   });
 
-  it("applies each caller's MIME hint when the bytes have no known signature", async () => {
-    const buffer = Buffer.from("unrecognized image payload");
-    const { download } = stubDownloads(buffer);
-    expect((await fetchAndOptimizeImage(url, "IMAGE/WEBP; charset=binary")).mimeType).toBe("image/webp");
-    expect((await fetchAndOptimizeImage(url, "image/avif")).mimeType).toBe("image/avif");
-    expect((await fetchAndOptimizeImage(url)).mimeType).toBe("image/jpeg");
-    expect(download).toHaveBeenCalledTimes(1);
+  it.each([
+    ["an MP4 served for an embed image", ftypHeader("isom", ["isom", "iso2", "avc1", "mp41"])],
+    ["an HTML page served for an embed image", Buffer.from("<!DOCTYPE html><html><head>")],
+  ])("rejects %s without caching it", async (_label, buffer) => {
+    stubDownloads(buffer);
+    spies.push(spyOn(log, "warn").mockImplementation(() => {}));
+    await expect(fetchAndOptimizeImage(url)).rejects.toBeInstanceOf(Error);
+    expect(getImageCacheSize()).toBe(0);
+  });
+
+  it.each([
+    ["image/heic", ftypHeader("heic", ["mif1", "heic"])],
+    ["image/heif", ftypHeader("mif1", ["mif1", "miaf"])],
+    ["image/avif", ftypHeader("avif", ["mif1", "avif"])],
+  ])("passes %s through by its ftyp brand", async (mimeType, buffer) => {
+    stubDownloads(buffer);
+    expect(await fetchAndOptimizeImage(url)).toEqual({ data: buffer.toString("base64"), mimeType });
   });
 
   it("evicts oldest insertions by base64 bytes without refreshing their order on a hit", async () => {
@@ -161,10 +180,10 @@ describe("recent context image cache", () => {
       .png({ compressionLevel: 0 })
       .toBuffer();
     const { download } = stubDownloads(largePng);
-    const first = await fetchAndOptimizeImage(url, "image/png");
+    const first = await fetchAndOptimizeImage(url);
     expect(first.mimeType).toBe("image/jpeg");
     expect((await sharp(Buffer.from(first.data, "base64")).metadata()).width).toBe(2048);
-    expect(await fetchAndOptimizeImage(url, "image/png")).toEqual(first);
+    expect(await fetchAndOptimizeImage(url)).toEqual(first);
     expect(download).toHaveBeenCalledTimes(1);
   });
 

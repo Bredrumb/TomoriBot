@@ -40,7 +40,7 @@ TomoriBot可以從 [SillyTavern](https://github.com/SillyTavern/SillyTavern) 匯
 
 使用 `/persona export` 並將 `output_format` 設為 `相容於SillyTavern的PNG`，即可將人格匯出並帶入SillyTavern。這張卡片包含頭像、人格屬性、範例對話、人格提示詞與人格世界書。卡片不含開場白；開始聊天前請先在SillyTavern中新增一則。
 
-TomoriBot專屬設定（例如觸發詞、搭話、語音設定與世界書頻道限制）不會包含在內。若要保留TomoriBot人格設定，請選擇 `TomoriBot卡片` 或 `原始JSON`。`TomoriBot組合包` 還會攜帶立繪與角色參考媒體，並在要求時包含語音參考音訊。這個 ZIP 屬於 TomoriBot 格式；若要匯入 SillyTavern，請使用相容於SillyTavern的PNG。
+TomoriBot專屬設定（例如觸發詞、搭話、語音設定與世界書頻道限制）不會包含在內。若要保留TomoriBot人格設定，請選擇 `TomoriBot卡片` 或 `原始JSON`。`TomoriBot組合包` 還會攜帶立繪與角色參考媒體，以及已指定的語音參考音訊。這個 ZIP 屬於 TomoriBot 格式；若要匯入 SillyTavern，請使用相容於SillyTavern的PNG。
 
 ## 提示詞預設集
 <!-- anchor: prompt-presets -->

@@ -155,18 +155,9 @@ Used for managing collections of configuration settings (such as `/moderation` w
 - Database writes must invalidate associated caches in the same execution path upon transaction success.
 
 ### Pattern 4: Pagination helpers (no pre-defer)
+<!-- anchor: pattern-4-pagination-helpers -->
 
 Pagination helpers (`replyPaginatedChoices()` and `promptWithPaginatedModal()`) send their controls and own the initial acknowledgement. Pre-deferral conflicts with that ownership.
-
-### Pattern 4A: Anchor message workflow
-<!-- anchor: pattern-4a-anchor-message-workflow-persona-picker -->
-
-The anchor message workflow in `src/utils/discord/ui/personaWorkflow.ts` powers multi-step persona pickers and complex configuration transactions.
-
-- **Single message invariant:** One command invocation owns exactly one ephemeral Components V2 message (`selection.message.anchorMessageId`). That message is edited in place through every phase: selection, range pagination, modal launching, progress indicators, and terminal receipts.
-- **Rationale:** Discord emits no event when a user dismisses a modal. Leaving a picker message active while opening a modal would leave dead interactive buttons if dismissed. Rendering all phases onto one anchor message and collapsing controls when a modal opens prevents stranded components.
-- **First-acknowledgement contract:** Each phase operation owns its first acknowledgement. Calling raw interaction methods before a phase operation, or calling two first-acknowledgement operations on the same interaction, throws `PersonaWorkflowUpdateError` with code `already-acknowledged`.
-- **Anchor message controller:** The controller exposes typed operations: `replace()`, `edit()`, `fetchMessage()`, `disableControls()`, and `delete()`. Payloads require `MessageFlags.IsComponentsV2` and `components`; legacy `content` and `embeds` fields are forbidden.
 
 ### Timing quick reference
 
@@ -176,7 +167,6 @@ The anchor message workflow in `src/utils/discord/ui/personaWorkflow.ts` powers 
 | Async DB or API operations | Yes | `interaction.deferReply(...)`, then helper reply |
 | Modal prompt | No (before modal) | `promptWithRawModal(...)`, defer on submit if heavy |
 | Pagination helper | No (before helper) | `replyPaginatedChoices(...)` / `promptWithPaginatedModal(...)` |
-| Persona workflow | No | `runPersonaPickerWorkflow(...)`; phase operation owns acknowledgement |
 
 ## Response Drafting panel
 
@@ -256,5 +246,4 @@ Procedures for adding commands and authoring UI panels belong to dedicated contr
 - `src/events/interactionCreate/handleCommands.ts`: interaction routing, cooldowns, and error context attribution.
 - `src/utils/discord/interactions/router.ts`: persistent interaction routing and custom ID dispatch.
 - `src/utils/discord/interactions/panelController.ts`: panel interaction acknowledgement timing and guarded delivery.
-- `src/utils/discord/ui/personaWorkflow.ts`: anchor message lifecycle and phase operations.
 - `src/utils/discord/ui/interactionCore.ts`: guarded panel delivery and panel failure metrics.

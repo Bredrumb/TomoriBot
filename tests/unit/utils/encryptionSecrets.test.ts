@@ -35,6 +35,7 @@ afterEach(() => {
 
 describe("Encryption secret initialization", () => {
   it("loads arbitrary development versions, legacy V1, and explicit selection", async () => {
+    for (const name of Object.keys(process.env)) if (name.startsWith("CRYPTO_SECRET")) delete process.env[name];
     Object.assign(process.env, secrets, {
       RUN_ENV: "development",
       CRYPTO_SECRET: "synthetic_legacy",

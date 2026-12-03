@@ -40,7 +40,7 @@ export default {
       personaexport_option: `Exportações de Persona`,
       servermemories_desc: `Ver suas próprias memórias do servidor, adicionar novas e editar ou remover as suas`,
       promptsnapshot_desc: `Ver prompts completos em /context e /tool prompt snapshot`,
-      personaexport_desc: `Exportar publicamente cartões de persona e pacotes com amostras de voz opcionais`,
+      personaexport_desc: `Exportar publicamente cartões de persona e pacotes com amostras de voz`,
       select_placeholder: `Selecione o que os membros podem fazer comigo`,
       select_embed_title: `Permissões de Membros do Servidor`,
       select_embed_description: `Selecione o que membros não administradores podem fazer. Marcado = permitido.`,

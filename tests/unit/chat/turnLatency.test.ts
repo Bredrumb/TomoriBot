@@ -53,8 +53,6 @@ const fields = [
   "participant_member_fetches",
   "participant_member_misses",
   "participant_nickname_misses",
-  "participant_nickname_substring_fetches",
-  "participant_nickname_substring_references",
   "participant_fetched_references",
   "participant_proxy_reads",
   "participant_discovery",
@@ -238,7 +236,7 @@ describe("chat turn latency", () => {
     const metric = spyOn(log, "metric").mockImplementation(() => {});
     const download = spyOn(downloads, "safeDownload").mockResolvedValue({
       success: true,
-      buffer: Buffer.from("image"),
+      buffer: Buffer.from("89504e470d0a1a0a", "hex"),
     });
     spies.push(metric, download);
     await runWithChatTurnLatency(createChatLatencyInvocation(Date.now(), "message"), 1, 2, async () => {

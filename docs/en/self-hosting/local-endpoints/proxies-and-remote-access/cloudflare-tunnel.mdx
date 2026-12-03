@@ -11,6 +11,10 @@ Give your local engine a public HTTPS URL that you can save in TomoriBot. Run th
 
 Cloudflare Tunnel is [available on the Free plan](https://developers.cloudflare.com/tunnel/). You need a domain active on Cloudflare; domain registration and your engine's upstream service may have separate costs.
 
+:::caution[Don't save a quick tunnel address]
+`cloudflared tunnel --url` gives a temporary `trycloudflare.com` address that Cloudflare [intends for testing](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/trycloudflare/). The address changes each time you start a new quick tunnel, and quick tunnels can't stream text replies. Use the named tunnel below instead.
+:::
+
 ## 1. Install cloudflared
 
 Start your engine using its setup guide and keep it bound to `127.0.0.1`. Install `cloudflared` on that same computer:

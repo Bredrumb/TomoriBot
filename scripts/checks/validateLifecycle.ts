@@ -1,5 +1,6 @@
 import type { SQL } from "bun";
 import { config } from "dotenv";
+import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { initializeDatabase } from "@/utils/db/initializeDatabase";
@@ -101,7 +102,8 @@ const seedChecks: SeedCheck[] = [
   { table: "nai_presets", minimumRows: 1 },
 ];
 
-const lifecycleCryptoSecret = process.env.CRYPTO_SECRET || "validation_crypto_secret";
+// Generated per run because an interrupted run leaves its .env on disk, so the real master key must stay out of it.
+const lifecycleCryptoSecret = randomBytes(32).toString("base64");
 
 // Distinctive plaintext so a restore returning seed defaults or a re-encrypted blob cannot match.
 const sentinelApiKey = "sk-lifecycle-sentinel-0123456789";
@@ -474,20 +476,11 @@ async function assertNoPublicTablesRemain(client: SQL): Promise<void> {
   }
 }
 
-function writeValidationEnv(databaseUrl: string, baseUrl: URL): void {
-  const postgresUser = decodeURIComponent(baseUrl.username || "postgres");
-  const postgresPassword = decodeURIComponent(baseUrl.password || "");
-  const postgresHost = baseUrl.hostname || "localhost";
-  const postgresPort = baseUrl.port || "5432";
+// Database credentials stay out of this file because buildCommandEnv already passes them to every child.
+function writeValidationEnv(): void {
   writeFileSync(
     envFilePath,
     [
-      `DATABASE_URL=${databaseUrl}`,
-      `POSTGRES_HOST=${postgresHost}`,
-      `POSTGRES_PORT=${postgresPort}`,
-      `POSTGRES_USER=${postgresUser}`,
-      `POSTGRES_PASSWORD=${postgresPassword}`,
-      `POSTGRES_DB=${tempDatabaseName}`,
       `CRYPTO_SECRET=${lifecycleCryptoSecret}`,
       // Provide a dummy token for CI runs without .env because maintenance scripts load the full secret schema.
       "DISCORD_TOKEN=lifecycle_validation_placeholder_token",
@@ -606,7 +599,7 @@ async function main(): Promise<void> {
     section("Creating Disposable Database");
     console.log(`Database: ${tempDatabaseName}`);
     await createValidationDatabase(adminSql);
-    writeValidationEnv(validationUrl, baseUrl);
+    writeValidationEnv();
 
     section("Validating Fresh Initialization");
     appSql = createScriptSqlClient(validationUrl);

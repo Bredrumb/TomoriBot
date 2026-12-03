@@ -56,7 +56,7 @@ async function buildCustomUserContent(
 
   for (const image of images) {
     try {
-      const optimized = await fetchAndOptimizeImage(image.url, image.mimeType);
+      const optimized = await fetchAndOptimizeImage(image.url);
       contentParts.push({
         type: "image_url",
         image_url: {

@@ -84,10 +84,9 @@ export default {
       tomoribot_option: `TomoriBotカード`,
       json_option: `生のJSON`,
       sillytavern_option: `SillyTavern互換PNG`,
-      bundle_option: `TomoriBotバンドル（ZIP：スプライト、キャラクターリファレンス、任意で音声）`,
-      include_voice_description: `バンドルのみ：割り当てられた音声サンプルと文字起こしを公開で含める（デフォルト：いいえ）`,
-      success_description_bundle: `ペルソナ **{nickname}** がアバター、スプライト、キャラクターリファレンス、ペルソナ設定とともにエクスポートされました。音声サンプルの音声と文字起こしは、指定され、かつ割り当てられている場合にのみ含まれます。このZIPは \`/persona import\` で復元できます。`,
-      bundle_too_large_description: `最適化されたバンドルのサイズは{size} MiBですが、このエクスポートの上限は{limit} MiBです。音声データを除外するか、元の画像サイズを小さくしてみてください。PNGカードをエクスポートして「スプライトをエクスポート」を別途使用することもできます。アセットは省略されませんでした。`,
+      bundle_option: `TomoriBotバンドル（ZIP：スプライト、キャラクターリファレンス、音声）`,
+      success_description_bundle: `ペルソナ **{nickname}** がアバター、スプライト、キャラクターリファレンス、ペルソナ設定とともにエクスポートされました。割り当てられている音声サンプルがある場合は、その文字起こしとともに含まれています。このZIPは \`/persona import\` で復元できます。`,
+      bundle_too_large_description: `最適化されたバンドルのサイズは{size} MiBですが、このエクスポートの上限は{limit} MiBです。音声サンプルの長さや元の画像サイズを小さくしてみてください。PNGカードをエクスポートして「スプライトをエクスポート」を別途使用することもできます。アセットは省略されませんでした。`,
       bundle_failed_description: `アセットを読み込めないか処理できなかったため、完全なバンドルを作成できませんでした。不完全なバンドルはエクスポートされていません。ペルソナの画像と音声サンプルを確認してから再試行してください。`,
       success_title: `🟢 ペルソナのエクスポートに成功しました`,
       success_description: `ペルソナ **{nickname}** がエクスポートされました！このPNGファイルを他の人と共有して、人格設定を広めましょう。

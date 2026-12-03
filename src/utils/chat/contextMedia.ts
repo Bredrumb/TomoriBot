@@ -347,10 +347,33 @@ export function appendStickersFromMessage(
   for (const sticker of message.stickers.values()) {
     const image = stickerImage(sticker.client.rest, sticker);
     if (!image) continue;
-    imageAttachments.push({ ...image, proxyUrl: image.url });
+    imageAttachments.push({ ...image, proxyUrl: image.url, stickerName: sticker.name });
     stickerCount++;
   }
   return stickerCount;
+}
+
+// Webhooks cannot attach native stickers, so expression delivery posts a persona's webhook sticker as this bare link.
+const WEBHOOK_STICKER_LINK =
+  /^https:\/\/(?:cdn\.discordapp\.com|media\.discordapp\.net)\/stickers\/(\d{17,20})\.(png|gif)(?:\?\S*)?$/;
+
+export function takeWebhookStickerLink(
+  message: Pick<Message, "content" | "guild">,
+  imageAttachments: SimplifiedMessageForContext["imageAttachments"],
+): string | null {
+  const link = message.content.trim();
+  const match = WEBHOOK_STICKER_LINK.exec(link);
+  if (!match) return null;
+  const [, stickerId, extension] = match;
+  const stickerName = message.guild?.stickers.cache.get(stickerId)?.name;
+  imageAttachments.push({
+    url: link,
+    proxyUrl: link,
+    mimeType: `image/${extension}`,
+    filename: `${stickerName ?? stickerId}.${extension}`,
+    ...(stickerName && { stickerName }),
+  });
+  return link;
 }
 
 type ForwardedMessageSnapshot = {

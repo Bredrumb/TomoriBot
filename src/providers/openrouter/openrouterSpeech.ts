@@ -16,8 +16,9 @@ import {
   type SpeechOperation,
 } from "@/utils/speech/hostedSpeech";
 
-// Live Seed and Fish generations returned 404 from the generation endpoint until 4-8 s after the audio response.
-const COST_LOOKUP_DELAYS_MS = [4_000, 2_000, 2_000, 4_000, 8_000, 16_000] as const;
+// Live clips usually reached the generation endpoint within 4-8 s, but some Fish clips needed over 36 s,
+// so the lookup keeps polling for about two minutes.
+const COST_LOOKUP_DELAYS_MS = [4_000, 2_000, 2_000, 4_000, 8_000, 16_000, 32_000, 64_000] as const;
 const generationCostSchema = z.object({
   data: z.object({ total_cost: z.number().finite().nonnegative().nullable().optional() }),
 });

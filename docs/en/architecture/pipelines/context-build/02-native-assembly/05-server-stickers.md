@@ -7,7 +7,7 @@ The server sticker contributor emits available native and custom server stickers
 
 ## Flow and ownership
 
-The contributor `buildServerStickerContextItem` in `src/utils/text/context/serverAssets.ts` emits a `system`-role item tagged `KNOWLEDGE_SERVER_STICKERS`:
+The contributor `buildServerStickerContext` in `src/utils/text/context/serverAssets.ts` emits a `system`-role item tagged `KNOWLEDGE_SERVER_STICKERS`, and returns the server's custom expressions so [dialogue history](/architecture/pipelines/context-build/02-native-assembly/11-dialogue-history/) can name expressions a message carries:
 
 1. **Eligibility**: Returns `null` if sticker usage is disabled (`sticker_usage_enabled === false`), the turn is a DM or user impersonation, or persona state is missing.
 2. **Candidate projection**: Loads sticker metadata and custom expressions (using preloaded collections or querying `ServerRepository`). `projectStickerCandidates` in `src/utils/discord/stickerCandidates.ts` filters sendable native guild stickers and custom stickers assigned to the persona ID.
@@ -24,7 +24,7 @@ The output passes through `convertMentions` before emission.
 
 ## Source pointers
 
-- `src/utils/text/context/serverAssets.ts`: `buildServerStickerContextItem`.
+- `src/utils/text/context/serverAssets.ts`: `buildServerStickerContext`.
 - `src/utils/discord/stickerCandidates.ts`: `projectStickerCandidates`.
 - `src/utils/db/repositories/ServerRepository.ts`: `loadStickersByInternalId` and `loadCustomExpressions`.
 - [04: Server Emojis](/architecture/pipelines/context-build/02-native-assembly/04-server-emojis/): companion asset contributor.

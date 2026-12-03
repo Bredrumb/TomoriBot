@@ -62,7 +62,9 @@ I have built-in features to help reduce costs from abusers or spammers in your s
       turn: {
         description: `Delete the last persona's turn from the channel.`,
         regenerate_description: `If true, re-trigger the persona after deletion.`,
-        select_persona_description: `If true, choose which persona's turn to delete.`,
+        persona_description: `Persona whose last turn to delete. Defaults to whichever persona spoke last.`,
+        persona_not_found_title: `Persona Not Found`,
+        persona_not_found_description: `That persona doesn't exist on this server. Pick one from the list.`,
         no_permission_title: `Permission Denied`,
         no_permission_description: `This command requires Manage Server permission or must be used in a designated RP channel.`,
         already_running_title: `Already Deleting`,

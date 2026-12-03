@@ -56,7 +56,6 @@ Eu tenho recursos integrados para ajudar a reduzir custos de abusadores ou spamm
       turn: {
         description: `Excluir o turno da última persona do canal.`,
         regenerate_description: `Se verdadeiro, acione a persona novamente após a exclusão.`,
-        select_persona_description: `Se verdadeiro, escolha o turno de qual persona excluir.`,
         no_permission_title: `Permissão Negada`,
         no_permission_description: `Este comando requer a permissão Gerenciar Servidor ou deve ser usado em um canal de RP designado.`,
         already_running_title: `Já Excluindo`,

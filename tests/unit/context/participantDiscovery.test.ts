@@ -5,7 +5,10 @@ import {
   isEligibleContextReferenceUserV1,
   type ContextReferenceCandidate,
 } from "@/utils/db/repositories/UserRepository";
-import { createDiscordParticipantMemberDirectory } from "@/utils/text/participants/candidateSources";
+import {
+  createDiscordParticipantMemberDirectory,
+  forgetParticipantMemberMiss,
+} from "@/utils/text/participants/candidateSources";
 import {
   buildParticipantDiscoveryPlan,
   discoverHistoricalSyntheticCandidates,
@@ -269,6 +272,44 @@ describe("participant candidate sources", () => {
     expect(fullFetches).toBe(0);
   });
 
+  it("stops re-fetching users Discord reports as unknown members until they rejoin", async () => {
+    const guildId = "member-miss-guild";
+    const fetchCalls = new Map<string, number>();
+    const guild = {
+      members: {
+        cache: new Map(),
+        fetch: async (discordId: string) => {
+          fetchCalls.set(discordId, (fetchCalls.get(discordId) ?? 0) + 1);
+          throw discordId === "departed" ? { code: 10007 } : { code: 0, status: 503 };
+        },
+      },
+    };
+    const client = { guilds: { cache: new Map([[guildId, guild]]) } } as unknown as Client;
+    const resolveTurn = () =>
+      resolveContextReferences({
+        client,
+        guildId,
+        simplifiedMessageHistory: [message("Departed and Flaky were here.", "visible")],
+        personas: [],
+        existingParticipantIds: new Set(),
+        candidateSource: {
+          loadCandidates: async () => [
+            { userRow: userRow("departed", "Departed"), evidence: ELIGIBLE_EVIDENCE },
+            { userRow: userRow("flaky", "Flaky"), evidence: ELIGIBLE_EVIDENCE },
+          ],
+        },
+        messageProxyIdentitySource: { loadIdentities: async () => [] },
+      });
+
+    await resolveTurn();
+    await resolveTurn();
+    expect(Object.fromEntries(fetchCalls)).toEqual({ departed: 1, flaky: 2 });
+
+    forgetParticipantMemberMiss(guildId, "departed");
+    await resolveTurn();
+    expect(Object.fromEntries(fetchCalls)).toEqual({ departed: 2, flaky: 3 });
+  });
+
   it("returns aggregate rejection reasons while deduplicating membership verification", async () => {
     const candidates: ContextReferenceCandidate[] = [
       { userRow: userRow("100", "Alice"), evidence: ELIGIBLE_EVIDENCE },
@@ -306,6 +347,7 @@ describe("participant candidate sources", () => {
       },
       memberDirectory: {
         cachedMemberIds: () => ["100", "200", "300", "400", "500", "600", "700"],
+        isKnownNonMember: () => false,
         resolveMember: async (discordId) => {
           memberLookups.set(discordId, (memberLookups.get(discordId) ?? 0) + 1);
           return members.get(discordId) ?? null;
