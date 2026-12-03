@@ -24,7 +24,7 @@ export default {
     member_access_promptsnapshot_enabled: `🟢 Los miembros pueden ver prompts completos desde \`/context\` y crear capturas de prompt.`,
     member_access_promptsnapshot_disabled: `🔴 Los miembros no pueden ver prompts completos ni crear capturas de prompt.`,
     edit_permissions: `Editar permisos`,
-    member_access_personaexport_enabled: `Los miembros pueden exportar públicamente tarjetas y paquetes de persona con referencias de personaje y muestras de voz opcionales.`,
+    member_access_personaexport_enabled: `Los miembros pueden exportar públicamente tarjetas y paquetes de persona con referencias de personaje y muestras de voz.`,
     member_access_personaexport_disabled: `Solo los miembros con Administrar servidor pueden exportar tarjetas o paquetes de persona.`,
     model_access_title: `Acceso a modelos del servidor`,
     model_access_description: `Controla qué modelos pueden usar los miembros del servidor.`,

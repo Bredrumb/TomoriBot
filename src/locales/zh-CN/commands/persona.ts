@@ -84,10 +84,9 @@ export default {
       tomoribot_option: `TomoriBot 卡片`,
       json_option: `原始 JSON`,
       sillytavern_option: `兼容 SillyTavern 的 PNG`,
-      bundle_option: `TomoriBot 压缩包（ZIP：立绘、角色参考、可选语音）`,
-      include_voice_description: `仅限压缩包：公开包含已指定的语音样本与转写文本（默认：否）`,
-      success_description_bundle: `人格 **{nickname}** 已导出，包含头像、立绘、角色参考以及人格设置。只有在请求并已指定语音时，才会包含语音样本音频和转写文本。使用 \`/persona import\` 即可恢复这个 ZIP 压缩包。`,
-      bundle_too_large_description: `优化后的压缩包大小为 {size} MiB，这次导出上限为 {limit} MiB。请尝试排除语音音频，或减小源图像尺寸。你也可以导出 PNG 卡片，再单独使用「导出立绘」。本次未省略任何素材。`,
+      bundle_option: `TomoriBot 压缩包（ZIP：立绘、角色参考、语音）`,
+      success_description_bundle: `人格 **{nickname}** 已导出，包含头像、立绘、角色参考、人格设置，以及已指定的语音样本和转写文本。使用 \`/persona import\` 即可恢复这个 ZIP 压缩包。`,
+      bundle_too_large_description: `优化后的压缩包大小为 {size} MiB，这次导出上限为 {limit} MiB。请尝试缩短语音样本的长度，或减小源图像尺寸。你也可以导出 PNG 卡片，再单独使用「导出立绘」。本次未省略任何素材。`,
       bundle_failed_description: `由于某个素材无法加载或处理，无法创建完整压缩包。本次未导出不完整的压缩包。请检查该人格的图像和语音样本后重试。`,
       success_title: `🟢 人格导出成功`,
       success_description: `当前人格 **{nickname}** 已导出！把这张 PNG 文件分享给别人，就能传播这份人格配置。

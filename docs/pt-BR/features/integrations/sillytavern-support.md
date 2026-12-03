@@ -47,8 +47,8 @@ e lorebook da persona. Ele não possui saudação inicial; adicione uma no Silly
 
 Configurações específicas da TomoriBot, como gatilhos, toques, configurações de voz e limites de canal do lorebook,
 são excluídas. Escolha `Cartão TomoriBot` ou `JSON Bruto` para preservar as configurações de persona da TomoriBot.
-`Pacote TomoriBot` também inclui sprites e mídia de referência de personagem, além de áudio de referência de voz
-quando solicitado. Este ZIP é um formato da TomoriBot; use o PNG compatível com SillyTavern para o SillyTavern.
+`Pacote TomoriBot` também inclui sprites e mídia de referência de personagem, além de qualquer áudio de referência de voz
+atribuído. Este ZIP é um formato da TomoriBot; use o PNG compatível com SillyTavern para o SillyTavern.
 
 ## Predefinições de Prompt
 <!-- anchor: prompt-presets -->

@@ -39,7 +39,7 @@ TomoriBotは、[SillyTavern](https://github.com/SillyTavern/SillyTavern)から�
 
 ペルソナをSillyTavernに持ち込むには、`output_format` を `SillyTavern互換PNG` に設定して `/persona export` を使用します。カードにはアバター、性格、サンプル対話、ペルソナプロンプト、ペルソナのロアブックが含まれます。冒頭の挨拶は含まれないため、チャットを始める前にSillyTavern側で追加してください。
 
-トリガー、ナッジ、音声設定、ロアブックのチャンネル制限など、TomoriBot固有の設定は除外されます。TomoriBotのペルソナ設定を保持するには、`TomoriBotカード` または `生のJSON` を選択してください。`TomoriBotバンドル` にはスプライトやキャラクターリファレンスのメディアに加え、指定した場合は音声リファレンス音声も含まれます。このZIPはTomoriBot独自の形式であるため、SillyTavernにはSillyTavern互換PNGをご利用ください。
+トリガー、ナッジ、音声設定、ロアブックのチャンネル制限など、TomoriBot固有の設定は除外されます。TomoriBotのペルソナ設定を保持するには、`TomoriBotカード` または `生のJSON` を選択してください。`TomoriBotバンドル` にはスプライトやキャラクターリファレンスのメディアに加え、割り当てられている音声リファレンス音声も含まれます。このZIPはTomoriBot独自の形式であるため、SillyTavernにはSillyTavern互換PNGをご利用ください。
 
 ## プロンプトプリセット
 <!-- anchor: prompt-presets -->

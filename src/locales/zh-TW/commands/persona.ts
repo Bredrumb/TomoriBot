@@ -84,10 +84,9 @@ export default {
       tomoribot_option: `TomoriBot卡片`,
       json_option: `原始JSON`,
       sillytavern_option: `相容於SillyTavern的PNG`,
-      bundle_option: `TomoriBot組合包（ZIP：立繪、角色參考、選用語音）`,
-      include_voice_description: `僅限組合包：公開包含指定的語音樣本與逐字稿（預設：否）`,
-      success_description_bundle: `人格 **{nickname}** 已與其頭像、立繪、角色參考及人格設定一起匯出。只有當你要求且人格已指定語音時，才會包含語音樣本音訊與其逐字稿。可使用 \`/persona import\` 還原這個 ZIP 檔。`,
-      bundle_too_large_description: `最佳化後的組合包大小為 {size} MiB，這次匯出的上限為 {limit} MiB。請嘗試排除語音音訊或縮小來源圖片尺寸。你也可以匯出 PNG 卡片並另外使用「匯出立繪」。沒有略過任何資產。`,
+      bundle_option: `TomoriBot組合包（ZIP：立繪、角色參考、語音）`,
+      success_description_bundle: `人格 **{nickname}** 已與其頭像、立繪、角色參考及人格設定一起匯出。若人格已指定語音，也會包含語音樣本與其逐字稿。可使用 \`/persona import\` 還原這個 ZIP 檔。`,
+      bundle_too_large_description: `最佳化後的組合包大小為 {size} MiB，這次匯出的上限為 {limit} MiB。請嘗試縮短語音樣本長度或縮小來源圖片尺寸。你也可以匯出 PNG 卡片並另外使用「匯出立繪」。沒有略過任何資產。`,
       bundle_failed_description: `無法建立完整組合包，因為有資產無法載入或處理。沒有匯出部分組合包。請檢查人格的圖片與語音樣本後再試一次。`,
       success_title: `🟢 人格匯出成功`,
       success_description: `目前的人格 **{nickname}** 已經匯出！把這個 PNG 檔分享給別人，就能傳播這套人格設定。

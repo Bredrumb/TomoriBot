@@ -40,7 +40,7 @@ export default {
       personaexport_option: `人格导出`,
       servermemories_desc: `查看自己的服务器记忆、添加新记忆，以及编辑或删除自己的记忆`,
       promptsnapshot_desc: `从 /context 和 /tool prompt snapshot 查看完整提示词`,
-      personaexport_desc: `公开导出人格卡片与压缩包（含可选语音样本）`,
+      personaexport_desc: `公开导出人格卡片与压缩包（含语音样本）`,
       select_placeholder: `选择成员可以对我做什么`,
       select_embed_title: `服务器成员权限`,
       select_embed_description: `选择非管理员成员可以做的事。勾选表示允许。`,

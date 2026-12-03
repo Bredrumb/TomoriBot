@@ -54,8 +54,8 @@ and persona lorebook. It has no opening greeting; add one in SillyTavern before 
 
 TomoriBot-specific settings, such as triggers, nudges, voice settings, and lorebook channel limits,
 are excluded. Choose `TomoriBot Card` or `Raw JSON` to preserve TomoriBot persona settings.
-`TomoriBot Bundle` also carries sprites and character reference media, plus voice reference audio
-when requested. This ZIP is a TomoriBot format; use the SillyTavern-compatible PNG for SillyTavern.
+`TomoriBot Bundle` also carries sprites and character reference media, plus any assigned voice
+reference audio. This ZIP is a TomoriBot format; use the SillyTavern-compatible PNG for SillyTavern.
 
 ## Prompt Presets
 <!-- anchor: prompt-presets -->

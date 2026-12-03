@@ -67,14 +67,14 @@ trong `/moderation` > `Quyền thành viên` > `Sửa quyền hạn`. Quy tắc 
 riêng tư; bản xuất thành công luôn được đăng công khai. `Xuất sprite` khả dụng cho người quản lý máy chủ
 thông qua `/config`. Cài đặt máy chủ không ảnh hưởng đến việc xuất trong DM.
 
-Hãy chọn `Gói TomoriBot` để nhận tệp ZIP gồm avatar, sprite, ảnh tham chiếu nhân vật và cài đặt persona.
-Đặt `include_voice:true` để kèm theo cả âm thanh giọng tham chiếu được gán và bản chép lời; các tệp này
-được chia sẻ công khai trong tệp ZIP. ID giọng của nhà cung cấp và thông tin xác thực được loại trừ. Nhập tệp ZIP
-bằng `/persona import` để khôi phục persona và phương tiện đi kèm trong một lần tải lên.
+Hãy chọn `Gói TomoriBot` để nhận tệp ZIP gồm avatar, sprite, ảnh tham chiếu nhân vật, cài đặt persona, cùng âm
+thanh giọng tham chiếu đã được gán và bản chép lời. Mọi thứ này đều được chia sẻ công khai cùng tệp ZIP, nên thành
+viên có thể xuất persona cũng có thể đăng mẫu giọng. ID giọng của nhà cung cấp và thông tin xác thực bị loại trừ.
+Nhập tệp ZIP bằng `/persona import` để khôi phục persona và phương tiện đi kèm trong một lần tải lên.
 
 Bản xuất dạng gói tối ưu hóa bản sao hình ảnh và có thể giảm độ phân giải để vừa với giới hạn từng ảnh;
 ảnh gốc được lưu trữ vẫn giữ nguyên. Gói vượt quá giới hạn dung lượng tải lên hoặc nhập sẽ bị từ chối
-mà không bỏ bớt tài nguyên. Nếu điều đó xảy ra, hãy bỏ âm thanh giọng nói hoặc dùng thẻ PNG và `Xuất sprite`
+mà không bỏ bớt tài nguyên. Nếu điều đó xảy ra, hãy gán một mẫu giọng ngắn hơn hoặc dùng thẻ PNG và `Xuất sprite`
 riêng. Hãy giữ lại tệp ZIP nếu quá trình nhập báo lỗi khôi phục phương tiện: cài đặt persona có thể
 đã được lưu, và alter vừa nhập phải được xóa trước khi thử lại.
 
