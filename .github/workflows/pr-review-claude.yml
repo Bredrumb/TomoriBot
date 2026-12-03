@@ -133,14 +133,12 @@ jobs:
                Timing Rules)
             3b. Command-pattern selection — docs/en/architecture/subsystems/command-system.md is the canonical catalog of
                interaction patterns (Pattern 1 simple, 2 defer-first, 3 modal, 3A bulk checkbox groups,
-               3B persistent checklist, 3C modal→review→modal, 4/4A pagination + persona-picker loop,
+               3B persistent checklist, 3C modal→review→modal, 4 pagination helpers,
                5 manual timing), each mapped to a proven use case in this codebase. When a command's flow
                matches a documented situation, it should use that established pattern and its named helper
                — e.g. batch keep/remove of existing entries should use Pattern 3A checkbox groups
                (promptWithRawModal + pre-checked options, minValues 0), not a one-at-a-time select or a
-               hand-rolled loop; a persona-button transaction flow should use Pattern 4A with
-               replyPaginatedPersonaChoicesV2 + preserveSelectedInteraction and a pre-loop
-               avatarSessionCache. Flag new/edited commands that reinvent a flow, or use an older/less-fit
+               hand-rolled loop. Flag new/edited commands that reinvent a flow, or use an older/less-fit
                pattern, when a newer documented pattern is the better match — and flag command code that
                ignores the pattern's stated rules (e.g. cache invalidation only after successful writes,
                surfacing durable server settings in /tool status). Consult the doc before assuming a

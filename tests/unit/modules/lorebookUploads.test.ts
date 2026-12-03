@@ -140,7 +140,7 @@ describe("lorebook uploads", () => {
   });
 
   it("splits long world info content without truncating it", () => {
-    const content = "x".repeat(LOREBOOK_CONTENT_MAX) + "tail";
+    const content = `${"x".repeat(LOREBOOK_CONTENT_MAX)}tail`;
     const conversion = convertWorldInfoFile({ entries: { "0": { key: ["long"], content, comment: "Long" } } });
     expect(conversion?.entries).toHaveLength(2);
     expect(conversion?.entries[0].content).toHaveLength(LOREBOOK_CONTENT_MAX);
