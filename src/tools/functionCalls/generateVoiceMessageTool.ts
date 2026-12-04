@@ -31,8 +31,9 @@ import {
   speechTargetSource,
   speechTargetFingerprint,
   speechTargetLabel,
+  type SpeechTargetResult,
 } from "@/utils/provider/speechEndpointResolver";
-import { resolveVoiceSourceCandidates } from "@/utils/speech/voiceSourceResolution";
+import { resolveVoiceSourceCandidates, type VoiceSourceCandidate } from "@/utils/speech/voiceSourceResolution";
 import { resolveVoiceSourceCapabilities } from "@/utils/speech/voiceSourceCapabilities";
 import { synthesizeVoiceMessage, type ResolvedVoiceSource } from "@/utils/speech/voiceMessageSynthesis";
 import { recordMinimalNoticeRef } from "@/utils/discord/minimalNoticeBodies";
@@ -75,6 +76,18 @@ export const VOICE_TOOL_VARIANTS = {
 >;
 
 export type VoiceScriptMarkup = keyof typeof VOICE_TOOL_VARIANTS;
+
+// Display labels stay out because tool assembly never sees the persona's stored voice name.
+function voiceSelectionSnapshot(target: SpeechTargetResult | null, candidate: VoiceSourceCandidate): string {
+  return JSON.stringify([
+    speechTargetFingerprint(target),
+    candidate.id,
+    candidate.shape,
+    candidate.sampleId,
+    candidate.designPrompt,
+    candidate.voiceId,
+  ]);
+}
 
 export function buildVoiceMessageToolVariant(
   tool: Tool,
@@ -165,10 +178,7 @@ export class GenerateVoiceMessageTool extends BaseTool {
         : "bracket-tags";
 
     if (context.state.speechToolState) {
-      context.state.speechToolState.selection = JSON.stringify([
-        speechTargetFingerprint(activeSpeechEndpoint),
-        candidate,
-      ]);
+      context.state.speechToolState.selection = voiceSelectionSnapshot(activeSpeechEndpoint, candidate);
     }
     return buildVoiceMessageToolVariant(this, variant, {
       voiceInstructionsAvailable: voiceDesign || cloneInstructionsAvailable,
@@ -232,7 +242,7 @@ export class GenerateVoiceMessageTool extends BaseTool {
     }
     const speechEndpoint = candidate.shape === "design" ? targets.design : targets.clone;
     const snapshot = context.streamContext?.speechToolState?.selection;
-    if (snapshot && snapshot !== JSON.stringify([speechTargetFingerprint(speechEndpoint), candidate])) {
+    if (snapshot && snapshot !== voiceSelectionSnapshot(speechEndpoint, candidate)) {
       return {
         success: false,
         error: localizer(context.locale, "tools.generate_voice_message.stale"),
