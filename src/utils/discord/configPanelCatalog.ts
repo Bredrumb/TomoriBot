@@ -442,6 +442,7 @@ export type ConfigPanelRoute =
   | { action: "voice-design-open"; locale: string; personaId: number }
   | { action: "voice-design-submit"; locale: string; personaId: number; nonce: string }
   | { action: "voice-design-remove"; locale: string; personaId: number }
+  | { action: "voice-sample-assign-submit"; locale: string; personaId: number; nonce: string }
   | { action: "avatar-open"; locale: string; personaId: number }
   | { action: "avatar-submit"; locale: string; personaId: number; nonce: string }
   | { action: "rename-open"; locale: string; personaId: number }
@@ -1016,6 +1017,7 @@ export const CONFIG_ROUTE_CODECS: ConfigRouteCodecs = {
   "voice-design-open": { wireToken: "voice-design-open", fields: [personaIdField] },
   "voice-design-submit": { wireToken: "voice-design-sub", fields: [personaIdField, nonceField] },
   "voice-design-remove": { wireToken: "voice-design-rem", fields: [personaIdField] },
+  "voice-sample-assign-submit": { wireToken: "voice-sample-assign", fields: [personaIdField, nonceField] },
   "avatar-open": { wireToken: "avatar-open", fields: [personaIdField] },
   "avatar-submit": { wireToken: "avatar-submit", fields: [personaIdField, nonceField] },
   "rename-open": { wireToken: "rename-open", fields: [personaIdField] },

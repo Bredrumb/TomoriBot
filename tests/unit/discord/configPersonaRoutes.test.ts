@@ -431,6 +431,10 @@ const WIRE_CONTRACT_V2: ReadonlyArray<readonly [string, ConfigPanelRoute]> = [
     { action: "voice-design-submit", locale: "en-US", personaId: 55, nonce: "nonce1234567" },
   ],
   ["config:v2:voice-design-rem:en-US:55", { action: "voice-design-remove", locale: "en-US", personaId: 55 }],
+  [
+    "config:v2:voice-sample-assign:en-US:55:nonce1234567",
+    { action: "voice-sample-assign-submit", locale: "en-US", personaId: 55, nonce: "nonce1234567" },
+  ],
   ["config:v2:server-memory:en-US:55", { action: "server-memory-open", locale: "en-US", personaId: 55 }],
   ["config:v2:personal-memory:en-US:55", { action: "personal-memory-open", locale: "en-US", personaId: 55 }],
   ["config:v2:stm-edit-open:en-US:55", { action: "stm-edit-open", locale: "en-US", personaId: 55 }],

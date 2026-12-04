@@ -14,19 +14,23 @@ import {
   type ConfigRouteDependencies,
   type ConfigScope,
 } from "@/utils/discord/interactions/configRouteContext";
-import type { ConfigPersonaVoiceRemoteView } from "@/utils/discord/ui/configVoicePanel";
+import {
+  personaVoicePageSize,
+  type ConfigPersonaVoiceRemoteView,
+  type PersonaVoiceList,
+} from "@/utils/discord/ui/configVoicePanel";
+import { CONFIG_VOICE_SAMPLE_ADD_VALUE } from "@/utils/discord/ui/configVoicesPanel";
+import { buildConfigVoiceSampleAddModal } from "@/utils/discord/ui/configModals";
+import { voiceSampleReceipt, type ConfigVoicesSubmitPreflight } from "@/utils/discord/interactions/configVoicesRoutes";
+import { log } from "@/utils/misc/logger";
 import { buildConfigRouteId, type ConfigPanelRoute } from "@/utils/discord/configPanelCatalog";
 import type { GlobalRoutableInteraction } from "@/utils/discord/interactions/routeRegistry";
 import { buildTextPreview } from "@/utils/text/textPreview";
 import { localizer } from "@/utils/text/localizer";
 import { safeSelectOptionText } from "@/utils/discord/ui/modals";
-import { DISCORD_SELECT_OPTIONS_MAX } from "@/utils/discord/ui/componentsV2Limits";
 import { replyPanelReceipt } from "@/utils/discord/ui/panel";
 
 const VOICE_DESIGN_PROMPT_FIELD = "voice_design_prompt";
-const VOICE_PAGE_SIZE = DISCORD_SELECT_OPTIONS_MAX;
-
-export const CONFIG_PERSONA_VOICE_MODAL_OPEN_ACTIONS = new Set<ConfigPanelRoute["action"]>(["voice-design-open"]);
 
 const CONFIG_PERSONA_VOICE_ACTIONS = new Set<ConfigPanelRoute["action"]>([
   "voice-priority-design",
@@ -38,6 +42,7 @@ const CONFIG_PERSONA_VOICE_ACTIONS = new Set<ConfigPanelRoute["action"]>([
   "voice-design-open",
   "voice-design-submit",
   "voice-design-remove",
+  "voice-sample-assign-submit",
 ]);
 
 export interface ConfigPersonaVoiceRouteContext {
@@ -45,6 +50,7 @@ export interface ConfigPersonaVoiceRouteContext {
   route: ConfigPanelRoute;
   scope: ConfigScope;
   dependencies: ConfigRouteDependencies;
+  preflight?: ConfigVoicesSubmitPreflight;
 }
 
 type ActiveVoiceMode =
@@ -193,9 +199,14 @@ function parseVoiceSelection(
   return null;
 }
 
-function isValidVoicePageStart(start: number, catalogLength: number, hasSelection: boolean): boolean {
+function isValidVoicePageStart(
+  start: number,
+  catalogLength: number,
+  list: PersonaVoiceList,
+  hasSelection: boolean,
+): boolean {
   if (!Number.isSafeInteger(start) || start < 0) return false;
-  const pageSize = VOICE_PAGE_SIZE - Number(hasSelection);
+  const pageSize = personaVoicePageSize(list, hasSelection);
   const pageCount = Math.max(1, Math.ceil(catalogLength / pageSize));
   const lastPageStart = (pageCount - 1) * pageSize;
   return start <= lastPageStart && start % pageSize === 0;
@@ -244,8 +255,10 @@ export async function handleConfigPersonaVoiceModalOpen(
   route: ConfigPanelRoute,
   dependencies: ConfigRouteDependencies,
   actor: ConfigActor,
+  submittedValue: string | null,
 ): Promise<boolean> {
-  if (!CONFIG_PERSONA_VOICE_MODAL_OPEN_ACTIONS.has(route.action)) return false;
+  const opensSampleUpload = route.action === "voice-select" && submittedValue === CONFIG_VOICE_SAMPLE_ADD_VALUE;
+  if (route.action !== "voice-design-open" && !opensSampleUpload) return false;
   if (!isConfigRouteAuthorized(route, actor)) {
     await replyPanelReceipt(interaction, deniedReceipt(route.locale));
     return true;
@@ -269,12 +282,14 @@ export async function handleConfigPersonaVoiceModalOpen(
 
   await dependencies.showModal(
     interaction,
-    buildVoiceDesignModal(
-      route.locale,
-      persona.persona_id as number,
-      dependencies.createNonce(),
-      persona.speech_voice_design_prompt,
-    ),
+    opensSampleUpload
+      ? buildConfigVoiceSampleAddModal(route.locale, dependencies.createNonce(), persona.persona_id as number)
+      : buildVoiceDesignModal(
+          route.locale,
+          persona.persona_id as number,
+          dependencies.createNonce(),
+          persona.speech_voice_design_prompt,
+        ),
   );
   return true;
 }
@@ -598,8 +613,110 @@ async function handleVoiceDesignRemove(context: ConfigPersonaVoiceRouteContext):
   });
 }
 
+async function handleVoiceSampleAssignSubmit(context: ConfigPersonaVoiceRouteContext): Promise<void> {
+  const locale = context.route.locale;
+  const before = await freshPersona(context);
+  if (!before) {
+    await repaintVoice(context, context.scope, null, { receipt: staleReceipt(locale) });
+    return;
+  }
+  if (!isConfigRouteAuthorized(context.route, before.scope.actor)) {
+    await repaintVoice(context, before.scope, before.persona.persona_id ?? null, { receipt: deniedReceipt(locale) });
+    return;
+  }
+  const writeFailed = receipt(
+    locale,
+    "error",
+    "commands.config.panel.write_failed_heading",
+    "commands.config.panel.write_failed_detail",
+  );
+  if (context.preflight?.status !== "valid") {
+    await repaintVoice(context, before.scope, before.persona.persona_id ?? null, { receipt: writeFailed });
+    return;
+  }
+
+  const { upload, sampleName, refText } = context.preflight;
+  let result: Awaited<ReturnType<ConfigRouteDependencies["addVoiceSample"]>>;
+  try {
+    result = await context.dependencies.addVoiceSample(
+      { serverId: before.persona.server_id, upload, sampleName, refText },
+      context.dependencies.voiceSampleAddDependencies,
+    );
+  } catch (error) {
+    await log.error("Config persona voice sample add failed", error, {
+      errorType: "InteractionRouteError",
+      metadata: { serverId: before.persona.server_id, personaId: before.persona.persona_id },
+    });
+    await repaintVoice(context, before.scope, before.persona.persona_id ?? null, { receipt: writeFailed });
+    return;
+  }
+  if (result.status !== "success") {
+    await repaintVoice(context, before.scope, before.persona.persona_id ?? null, {
+      receipt: voiceSampleReceipt(locale, result, sampleName),
+    });
+    return;
+  }
+
+  const unassigned = receipt(
+    locale,
+    "warning",
+    "commands.config.panel.voices.add.success_title",
+    "commands.config.panel.voice_assign.sample_added_unassigned_description",
+    { name: sampleName },
+  );
+  // Uploads can take many seconds, so the write rereads the row to keep voice edits made meanwhile.
+  const current = await freshPersona(context);
+  if (!current) {
+    const latestScope = (await context.dependencies.resolveScope(context.interaction, true)) ?? before.scope;
+    await repaintVoice(context, latestScope, null, { receipt: unassigned });
+    return;
+  }
+  // The voice name labels the active source, so an ElevenLabs switch during the upload must skip this write.
+  if ((await resolveActiveVoiceMode(current.persona, context.dependencies)).apiStyle === "elevenlabs") {
+    await repaintVoice(context, current.scope, current.persona.persona_id ?? null, { receipt: unassigned });
+    return;
+  }
+  const updated = await context.dependencies.setPersonaVoiceConfig(current.persona.persona_id as number, {
+    speech_voice_sample_id: result.sampleId,
+    speech_voice_name: sampleName,
+    speech_voice_id: current.persona.speech_voice_id ?? null,
+    speech_voice_design_prompt: current.persona.speech_voice_design_prompt ?? null,
+    voice_source_priority: current.persona.voice_source_priority,
+  });
+  if (!updated) {
+    await repaintVoice(context, current.scope, current.persona.persona_id ?? null, { receipt: unassigned });
+    return;
+  }
+
+  context.dependencies.invalidatePersonaVoiceCache(current.scope.serverDiscId);
+  const refreshedScope = (await context.dependencies.resolveScope(context.interaction, true)) ?? current.scope;
+  await repaintVoice(context, refreshedScope, current.persona.persona_id ?? null, {
+    receipt: receipt(
+      locale,
+      "success",
+      "commands.config.panel.voice_assign.success_title",
+      "commands.config.panel.voice_assign.sample_added_description",
+      {
+        persona: current.persona.persona_nickname,
+        name: sampleName,
+        ref_text_hint: localizer(
+          locale,
+          result.refText
+            ? "commands.config.panel.voices.add.ref_text_provided"
+            : "commands.config.panel.voices.add.ref_text_missing",
+        ),
+      },
+    ),
+  });
+}
+
 export async function handleConfigPersonaVoiceRoutes(context: ConfigPersonaVoiceRouteContext): Promise<boolean> {
   if (!CONFIG_PERSONA_VOICE_ACTIONS.has(context.route.action)) return false;
+
+  if (context.route.action === "voice-sample-assign-submit") {
+    await handleVoiceSampleAssignSubmit(context);
+    return true;
+  }
 
   if (context.route.action === "voice-design-submit") {
     await handleVoiceDesignSubmit(context);
@@ -679,7 +796,14 @@ export async function handleConfigPersonaVoiceRoutes(context: ConfigPersonaVoice
         });
         return true;
       }
-      if (!isValidVoicePageStart(context.route.start, remote.voices.length, Boolean(persona.speech_voice_id?.trim()))) {
+      if (
+        !isValidVoicePageStart(
+          context.route.start,
+          remote.voices.length,
+          "remote",
+          Boolean(persona.speech_voice_id?.trim()),
+        )
+      ) {
         await repaintVoice(context, scope, persona.persona_id ?? null, {
           remoteView: remote.view,
           receipt: staleReceipt(context.route.locale),
@@ -698,7 +822,9 @@ export async function handleConfigPersonaVoiceRoutes(context: ConfigPersonaVoice
       return true;
     }
     const samples = await context.dependencies.loadVoiceSamples(persona.server_id);
-    if (!isValidVoicePageStart(context.route.start, samples.length, persona.speech_voice_sample_id != null)) {
+    if (
+      !isValidVoicePageStart(context.route.start, samples.length, "samples", persona.speech_voice_sample_id != null)
+    ) {
       await repaintVoice(context, scope, persona.persona_id ?? null, {
         personaVoicePageStart: 0,
         receipt: staleReceipt(context.route.locale),

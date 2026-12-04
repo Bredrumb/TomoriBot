@@ -207,7 +207,7 @@ export default {
       voice_page_cancel_button: `Close Voice List`,
       voice_page_design_preview_title: `Voice Design`,
       voice_page_clear_provider_button: `Clear Provider Voice`,
-      voice_page_reference_notice: `Add more voice references in /config > Models > {page}.`,
+      voice_page_reference_notice: `Upload a new voice reference from this list, or manage the library in /config > Models > {page}.`,
       voice_page_provider_notice: `Showing only voices provided by ElevenLabs.`,
       voice_page_no_usable_source: `No saved voice matches this server's TTS models. Save a description for Voice Design or choose a compatible reference for Voice Clone. You can change models in {models}.`,
       voice_priority_question: `Should I use my described voice or my voice reference?`,
@@ -1299,6 +1299,10 @@ export default {
         success_description: `**{persona}** will now use **{voice}** for voice messages.`,
         cleared_title: `Persona Voice Cleared`,
         cleared_description: `Removed the speech voice from **{persona}**.`,
+        sample_added_description: `**{persona}** will now use the new voice sample **{name}** for voice messages.
+
+Reference text: {ref_text_hint}`,
+        sample_added_unassigned_description: `Added **{name}** to the voice sample library, but couldn't assign it to this persona.`,
       },
       voice_design: {
         modal_title: `Voice Description`,

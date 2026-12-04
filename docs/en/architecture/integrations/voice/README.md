@@ -178,7 +178,11 @@ The workspace exposes this page to server managers and the DM owner; non-manager
 The description preview uses the same fenced preview as other persona text editors. Saving or clearing
 a description preserves the reference sample, ElevenLabs voice ID, and priority. Only the Clone target
 chooses between the reference library and ElevenLabs catalogue, including when no Clone target is
-selected. The quote below the selector identifies its contents and points to reference management.
+selected. The reference selector's **+ Add Sample** option opens the same upload modal as `/config` >
+Models, bound to the persona. A successful upload is then assigned from a persona row read after the
+upload, so voice edits made during it survive. If the persona was removed, ElevenLabs became the Clone
+target, or the write fails, the sample stays in the library unassigned.
+The quote below the selector points to reference management.
 Clear actions name and remove only their own source, even if the provider changes before the click.
 The priority effect names the effective source and target and explains why a secondary source is used.
 Missing or incompatible targets produce a quote notice linking to `/config` > Models while authoring stays
