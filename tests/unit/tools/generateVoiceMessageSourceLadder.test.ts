@@ -353,6 +353,38 @@ describe("GenerateVoiceMessageTool source ladder", () => {
     }
     hostedTargets = null;
   });
+
+  it("accepts an assembled ElevenLabs selection when the persona stores the voice name", async () => {
+    const tool = new GenerateVoiceMessageTool();
+    const persona = createPersona(ELEVENLABS_VOICE);
+    const speechToolState: NonNullable<ToolAssemblyState["speechToolState"]> = { userId: 1 };
+    activeEndpoint = ELEVENLABS_ENDPOINT;
+    hostedTargets = null;
+    dispatchedSources.length = 0;
+    await tool.assembleForContext({
+      provider: "google",
+      state: {
+        server_id: "1",
+        speechToolState,
+        activePersonaHasElevenlabsVoice: true,
+        activePersonaVoiceDesignPrompt: null,
+        activePersonaVoiceSampleId: null,
+        activePersonaVoiceId: ELEVENLABS_VOICE.speech_voice_id,
+        activePersonaVoiceSourcePriority: "design",
+        llm: persona.llm,
+        config: persona.config,
+      },
+    });
+    const result = await tool.execute({ title: "test", script: "Hello" }, {
+      ...makeContext({ ...ELEVENLABS_VOICE, speech_voice_name: "Millie" }),
+      internalUserId: 1,
+      streamContext: { speechToolState },
+    } as ToolContext);
+
+    expect(result.error).toBeUndefined();
+    expect(dispatchedSources).toEqual([{ kind: "elevenlabs", voiceId: "voice-abc" }]);
+  });
+
   it("uses an ElevenLabs voice when the persona has one and no endpoint is registered", async () => {
     // The legacy opt_api_keys deployment: no speech endpoint at all.
     const { source, error } = await runTool(ELEVENLABS_VOICE, null);
