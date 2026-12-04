@@ -58,7 +58,7 @@ Trong `/help`, chọn `Tính năng`, sau đó là `Giọng nói` để xem hư�
 
 ### Các engine clone giọng nói cục bộ (self-hosted)
 
-Trên các phiên bản self-hosting, bạn có thể chạy máy chủ sao chép giọng nói cục bộ. Quy trình làm việc: khởi động máy chủ, đăng ký kết nối và model của nó trong `/providers`, chọn nó trong `/providers`, tải lên mẫu tham chiếu trong `/config` > `Model` > TTS Parameters & Voices, sau đó gán nó trong `/config` > `Persona` > Voice. Mọi định dạng âm thanh đều được chấp nhận (tự động chuyển đổi sang WAV đơn âm); Các clip dài 10 đến 20 giây không có nhạc nền là hiệu quả nhất.
+Trên các phiên bản self-hosting, bạn có thể chạy máy chủ sao chép giọng nói cục bộ. Quy trình làm việc: khởi động máy chủ, đăng ký kết nối và model của nó trong `/providers`, chọn nó trong `/providers`, rồi chọn **+ Thêm mẫu giọng** trong danh sách giọng dưới `/config` > `Persona` > `Giọng nói` để tải lên mẫu tham chiếu và gán cho persona đó trong một bước, hoặc quản lý toàn bộ thư viện dưới `/config` > `Model` > `Tham số & Giọng đọc TTS`. Mọi định dạng âm thanh đều được chấp nhận (tự động chuyển đổi sang WAV đơn âm); các clip dài 10 đến 20 giây không có nhạc nền là hiệu quả nhất.
 
 Mỗi động cơ có hướng dẫn thiết lập riêng:
 

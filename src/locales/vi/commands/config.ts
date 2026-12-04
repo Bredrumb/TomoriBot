@@ -236,7 +236,7 @@ export default {
       voice_page_edit_design_button: `Sửa mô tả giọng đọc`,
       voice_page_clear_design_button: `Xóa mô tả giọng đọc`,
       voice_page_clear_provider_button: `Bỏ giọng nhà cung cấp`,
-      voice_page_reference_notice: `Thêm giọng tham chiếu trong /config > Models > {page}.`,
+      voice_page_reference_notice: `Tải lên giọng tham chiếu mới từ danh sách này, hoặc quản lý thư viện trong /config > Model > {page}.`,
       voice_page_provider_notice: `Chỉ hiển thị các giọng do ElevenLabs cung cấp.`,
       voice_page_no_usable_source: `Không có giọng đã lưu nào khớp với model TTS của máy chủ này. Hãy lưu mô tả cho Thiết kế giọng đọc hoặc chọn mẫu tham chiếu tương thích cho Sao chép giọng đọc. Bạn có thể đổi model trong {models}.`,
       voice_page_no_model_notice: `Máy chủ này chưa cấu hình model TTS nào. Hãy chọn một model trong {models}. Model giọng nói cá nhân vẫn có thể phục vụ chủ sở hữu của chúng.`,
@@ -1328,6 +1328,10 @@ export default {
         success_description: `**{persona}** bây giờ sẽ dùng **{voice}** cho tin nhắn thoại.`,
         cleared_title: `Đã xóa giọng persona`,
         cleared_description: `Đã xóa giọng đọc khỏi **{persona}**.`,
+        sample_added_description: `**{persona}** bây giờ sẽ dùng mẫu giọng mới **{name}** cho tin nhắn thoại.
+
+Văn bản tham chiếu: {ref_text_hint}`,
+        sample_added_unassigned_description: `Đã thêm **{name}** vào thư viện mẫu giọng, nhưng không thể gán cho persona này.`,
       },
       voice_design: {
         modal_title: `Mô tả giọng đọc`,

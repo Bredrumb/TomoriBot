@@ -211,7 +211,7 @@ export default {
       voice_page_edit_design_button: `编辑声音描述`,
       voice_page_clear_design_button: `移除声音描述`,
       voice_page_clear_provider_button: `清除提供方语音`,
-      voice_page_reference_notice: `可以在 /config > 模型 > {page} 添加更多声音参考。`,
+      voice_page_reference_notice: `从这个列表上传新的声音参考，或在 /config > 模型 > {page} 管理语音样本库。`,
       voice_page_provider_notice: `只显示 ElevenLabs 提供的声音。`,
       voice_page_no_usable_source: `没有已保存的声音匹配这个服务器的 TTS 模型。请为语音设计保存一段描述，或为声音克隆选择兼容的参考。你可以在 {models} 更换模型。`,
       voice_page_no_model_notice: `这个服务器没有配置 TTS 模型。请在 {models} 选择一个。个人语音模型仍然可以为其所有者服务。`,
@@ -1295,6 +1295,8 @@ export default {
         success_description: `**{persona}** 现在会用 **{voice}** 发送语音消息。`,
         cleared_title: `人格语音已清除`,
         cleared_description: `已移除 **{persona}** 的语音。`,
+        sample_added_description: `**{persona}** 现在会用新的语音样本 **{name}** 发送语音消息。\n\n参考文本：{ref_text_hint}`,
+        sample_added_unassigned_description: `已把 **{name}** 添加到语音样本库，但无法将其指定给这个人格。`,
       },
       voice_design: {
         modal_title: `输入声音描述`,

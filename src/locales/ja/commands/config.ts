@@ -308,6 +308,10 @@ export default {
         success_description: `**{persona}** は今後、ボイスメッセージで **{voice}** を使用します。`,
         cleared_title: `ペルソナの音声を解除しました`,
         cleared_description: `**{persona}** の音声設定を削除しました。`,
+        sample_added_description: `**{persona}** は今後、ボイスメッセージで新しい音声サンプル **{name}** を使用します。
+
+参照テキスト：{ref_text_hint}`,
+        sample_added_unassigned_description: `**{name}** を音声サンプルライブラリに追加しましたが、このペルソナには割り当てられませんでした。`,
       },
       voice_design: {
         modal_title: `声の説明を入力`,
@@ -425,7 +429,7 @@ Exaggeration: **{exaggeration}**`,
       voice_page_edit_design_button: `声の説明を編集`,
       voice_page_clear_design_button: `声の説明を削除`,
       voice_page_clear_provider_button: `プロバイダーの音声を解除`,
-      voice_page_reference_notice: `声の参照は /config > モデル > {page} で追加できます。`,
+      voice_page_reference_notice: `このリストから新しい声の参照をアップロードするか、/config > モデル > {page} でライブラリを管理できます。`,
       voice_page_provider_notice: `ElevenLabsが提供する音声のみを表示しています。`,
       voice_page_no_usable_source: `このサーバーのTTSモデルに合う保存済みの声がありません。ボイスデザイン用に声の説明を保存するか、ボイスクローンに対応する参照を選んでください。モデルは{models}で変更できます。`,
       voice_page_no_model_notice: `このサーバーにはTTSモデルが設定されていません。{models}で選択してください。個人の音声モデルは、その所有者には引き続き使えます。`,

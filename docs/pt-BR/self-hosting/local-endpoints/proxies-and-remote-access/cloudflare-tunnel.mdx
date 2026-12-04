@@ -11,6 +11,10 @@ Dê ao seu motor local uma URL HTTPS pública que você possa salvar no TomoriBo
 
 O Cloudflare Tunnel está [disponível no plano gratuito](https://developers.cloudflare.com/tunnel/). Você precisa de um domínio ativo no Cloudflare; o registro de domínio e o serviço upstream do seu motor podem ter custos separados.
 
+:::caution[Não salve um endereço de túnel rápido]
+`cloudflared tunnel --url` gera um endereço temporário `trycloudflare.com` que o Cloudflare [destina a testes](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/trycloudflare/). O endereço muda cada vez que você inicia um novo túnel rápido, e túneis rápidos não conseguem enviar respostas de texto em stream. Em vez disso, use o túnel nomeado abaixo.
+:::
+
 ## 1. Instale o cloudflared
 
 Inicie seu motor seguindo o guia de configuração dele e mantenha-o vinculado a `127.0.0.1`. Instale o `cloudflared` nesse mesmo computador:

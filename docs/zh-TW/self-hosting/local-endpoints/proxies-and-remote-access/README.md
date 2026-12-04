@@ -15,7 +15,18 @@ sidebar:
 3. [Cloudflare Tunnel](/self-hosting/local-endpoints/proxies-and-remote-access/cloudflare-tunnel/)：為分開架設的bot提供本機引擎的HTTPS網址。
 4. [選用：Access與Caddy](/self-hosting/local-endpoints/proxies-and-remote-access/cloudflare-access-and-caddy/)：新增獨立的驗證檢查與更嚴格的API路由。
 
-如果你需要代理，請先從代理指南開始。只有在bot運行於另一台電腦時，才需要依照Cloudflare指南設定。
+如果你需要代理，請先從代理指南開始。只有在bot運行於另一台電腦時，才需要設定遠端存取。
+
+## 選擇遠端存取方式
+<!-- anchor: remote-access-methods -->
+
+| 方式 | 住家 IP | 連接埠轉發 | 與 TomoriBot 搭配使用 |
+|---|---|---|---|
+| Cloudflare 具名通道 | 隱藏 | 不需要 | 建議：[Cloudflare Tunnel 指南](/self-hosting/local-endpoints/proxies-and-remote-access/cloudflare-tunnel/) |
+| Cloudflare 快速通道（`trycloudflare.com`） | 隱藏 | 不需要 | 僅供測試：網址會變更且串流回覆會失敗 |
+| 反向代理（Caddy、nginx） | 公開 | 需要 | 可用，但此處不提供指南 |
+
+反向代理需要搭配受信任憑證（例如 Let's Encrypt）的 HTTPS，且網域必須指向你的公開 IP。TomoriBot 會拒絕純 HTTP、自簽憑證與純 IP 位址。任何看到該 URL 的人都能查到你的住家 IP（如果你透過 `/providers` 註冊，伺服器管理員也看得到），因此請改用 `/personal providers`。請只轉發反向代理的連接埠、讓引擎維持繫結於 `127.0.0.1`，並只允許搭配金鑰存取 [TomoriBot 使用的路由](/self-hosting/local-endpoints/proxies-and-remote-access/cloudflare-tunnel/#configure-the-tunnel)。
 
 ## 帳號風險
 <!-- anchor: account-risk -->
