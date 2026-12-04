@@ -1,6 +1,6 @@
 import { currentProviderUsageContext } from "@/utils/provider/providerUsage";
 import { beforeAll, describe, expect, it, spyOn } from "bun:test";
-import type { Client } from "discord.js";
+import type { APIAttachment, Client } from "discord.js";
 import type { TomoriState } from "@/types/db/schema";
 import { personaRepository } from "@/utils/db/repositories";
 import { buildConfigPersonaVoiceRemoteView } from "@/utils/discord/interactions/configPersonaVoiceRoutes";
@@ -8,8 +8,10 @@ import { createConfigInteractionRoute } from "@/utils/discord/interactions/confi
 import type { ConfigRouteDependencies, ConfigScope } from "@/utils/discord/interactions/configRouteContext";
 import { InteractionRouteRegistry } from "@/utils/discord/interactions/routeRegistry";
 import { buildConfigRouteId } from "@/utils/discord/configPanelCatalog";
+import { CONFIG_VOICE_SAMPLE_ADD_VALUE } from "@/utils/discord/ui/configVoicesPanel";
 import { initializeLocalizer } from "@/utils/text/localizer";
 import { createPersona, type PersonaFixtureOverrides } from "../../helpers/fixtures";
+import { localizedCopy } from "../../helpers/localeCases";
 import { createRouteInteraction, type RouteInteraction } from "../../helpers/routeInteraction";
 
 beforeAll(async () => initializeLocalizer());
@@ -634,6 +636,123 @@ describe("Persona > Voice routes", () => {
     );
     expect(pageHarness.renderedPersonaIds).toEqual([]);
     expect(pageHarness.events).not.toContain("endpoint");
+  });
+
+  const assignSubmitId = buildConfigRouteId({
+    action: "voice-sample-assign-submit",
+    locale: "en-US",
+    personaId: 55,
+    nonce: "nonce1234567",
+  });
+  const uploadFields = {
+    voice_sample_name_nonce1234567: "Fresh take",
+    voice_sample_ref_text_nonce1234567: "Hello there",
+  };
+
+  function withUpload(
+    harness: ReturnType<typeof makeHarness>,
+    addResult: Awaited<ReturnType<ConfigRouteDependencies["addVoiceSample"]>>,
+    duringUpload: () => void = () => undefined,
+  ): void {
+    harness.dependencies.takeFileUpload = () =>
+      ({
+        id: "attachment-1",
+        filename: "reference.wav",
+        content_type: "audio/wav",
+        size: 128,
+        url: "https://cdn.example/reference.wav",
+        proxy_url: "https://cdn.example/reference.wav",
+      }) as APIAttachment;
+    harness.dependencies.addVoiceSample = async (input) => {
+      harness.events.push(`add:${input.serverId}:${input.sampleName}`);
+      duringUpload();
+      return addResult;
+    };
+  }
+
+  it("opens the persona-bound upload modal as the acknowledgement from the reference dropdown", async () => {
+    const harness = makeHarness({ apiStyle: "tts-clone" });
+    const interaction = await harness.dispatch(
+      buildConfigRouteId({ action: "voice-select", locale: "en-US", personaId: 55 }),
+      "select",
+      [CONFIG_VOICE_SAMPLE_ADD_VALUE],
+    );
+
+    expect(interaction.deferred).toBe(false);
+    expect(interaction.replied).toBe(false);
+    expect((harness.modals[0] as { custom_id: string }).custom_id).toBe(assignSubmitId);
+    expect(harness.writes).toEqual([]);
+  });
+
+  it("assigns an uploaded sample from the row read after the upload", async () => {
+    const harness = makeHarness({
+      apiStyle: "tts-clone",
+      persona: makePersona({ speech_voice_design_prompt: "Old prompt", voice_source_priority: "design" }),
+    });
+    withUpload(
+      harness,
+      { status: "success", sampleId: 202, durationSecs: 4, durationMs: 4000, refText: "Hello there" },
+      () =>
+        harness.refreshedPersona(
+          makePersona({
+            speech_voice_id: "provider-id",
+            speech_voice_design_prompt: "Edited during upload",
+            voice_source_priority: "clone",
+          }),
+        ),
+    );
+    await harness.dispatch(assignSubmitId, "modal", [], uploadFields);
+
+    expect(harness.acknowledgedAtWrite).toEqual([true]);
+    expect(harness.writes).toEqual([
+      {
+        personaId: 55,
+        voice: {
+          speech_voice_sample_id: 202,
+          speech_voice_name: "Fresh take",
+          speech_voice_id: "provider-id",
+          speech_voice_design_prompt: "Edited during upload",
+          voice_source_priority: "clone",
+        },
+      },
+    ]);
+    expect(harness.events.indexOf("add:9:Fresh take")).toBeLessThan(harness.events.indexOf("write"));
+    expect(harness.events.indexOf("write")).toBeLessThan(harness.events.indexOf("invalidate"));
+  });
+
+  it("keeps an uploaded sample unassigned when the persona or Clone target changes during the upload", async () => {
+    for (const interruption of ["persona-removed", "elevenlabs"] as const) {
+      const harness = makeHarness({
+        apiStyle: "tts-clone",
+        endpointResponses: interruption === "elevenlabs" ? [{ apiStyle: "elevenlabs" }] : undefined,
+      });
+      withUpload(
+        harness,
+        { status: "success", sampleId: 202, durationSecs: 4, durationMs: 4000, refText: null },
+        interruption === "persona-removed" ? () => harness.refreshedPersona(null) : undefined,
+      );
+      const interaction = await harness.dispatch(assignSubmitId, "modal", [], uploadFields);
+
+      expect(harness.events).toContain("add:9:Fresh take");
+      expect(harness.writes).toEqual([]);
+      expect(harness.invalidations).toEqual([]);
+      expect(JSON.stringify(interaction.edits)).toContain(
+        localizedCopy("en-US", "commands.config.panel.voices.add.success_title"),
+      );
+    }
+  });
+
+  it("leaves the persona unchanged when the upload is rejected", async () => {
+    const harness = makeHarness({ apiStyle: "tts-clone" });
+    withUpload(harness, { status: "too-long", limitSecs: 130 });
+    const interaction = await harness.dispatch(assignSubmitId, "modal", [], uploadFields);
+
+    expect(harness.events).toContain("add:9:Fresh take");
+    expect(harness.writes).toEqual([]);
+    expect(harness.invalidations).toEqual([]);
+    expect(JSON.stringify(interaction.edits)).toContain(
+      localizedCopy("en-US", "commands.config.panel.voices.add.duration_error_title"),
+    );
   });
 
   it("keeps remote option values bounded to fingerprints", () => {

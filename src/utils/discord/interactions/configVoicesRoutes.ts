@@ -71,7 +71,7 @@ const CHATTERBOX_PARAMETER_MAX = 2;
 
 type VoicesReceipt = PanelReceipt;
 
-function voiceSampleReceipt(
+export function voiceSampleReceipt(
   locale: string,
   result: Awaited<ReturnType<ConfigRouteDependencies["addVoiceSample"]>>,
   sampleName: string,
@@ -270,7 +270,12 @@ export function prepareConfigVoicesSubmit(
   route: ConfigPanelRoute,
   dependencies: ConfigRouteDependencies,
 ): ConfigVoicesSubmitPreflight | null {
-  if (route.action !== "voice-sample-add-submit" || !interaction.isModalSubmit()) return null;
+  if (
+    (route.action !== "voice-sample-add-submit" && route.action !== "voice-sample-assign-submit") ||
+    !interaction.isModalSubmit()
+  ) {
+    return null;
+  }
 
   const modal = interaction as ModalSubmitInteraction;
   const fileFieldId = buildConfigModalFieldId(CONFIG_VOICE_SAMPLE_FILE_FIELD, route.nonce);

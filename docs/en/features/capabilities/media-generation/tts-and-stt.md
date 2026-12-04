@@ -42,7 +42,9 @@ voice to each persona. Its free plan supports premade voices and has usage limit
 
 For local voice cloning and voice design, see the
 [Text-to-Speech guides](/self-hosting/local-endpoints/text-to-speech/). Local cloning requires a
-reference sample, which you can upload under `/config` > `Models` > `TTS Parameters & Voices`.
+reference sample. Choose **+ Add Sample** in the voice list under `/config` > `Persona` > `Voice` to
+upload one and give it to that persona in one step, or manage the whole library under `/config` >
+`Models` > `TTS Parameters & Voices`.
 
 ## Speech-to-text
 <!-- anchor: speech-to-text -->

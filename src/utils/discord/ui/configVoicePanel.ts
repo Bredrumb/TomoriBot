@@ -24,10 +24,15 @@ import { resolveRangeSelection } from "@/utils/discord/interactions/panelControl
 import { DISCORD_SELECT_OPTIONS_MAX } from "@/utils/discord/ui/componentsV2Limits";
 import { safeSelectOptionText } from "@/utils/discord/ui/modals";
 import { statusNote } from "@/utils/discord/ui/statusTitle";
+import { CONFIG_VOICE_SAMPLE_ADD_VALUE } from "@/utils/discord/ui/configVoicesPanel";
 import { localizer } from "@/utils/text/localizer";
 import { renderFencedPreview } from "@/utils/text/textPreview";
 
-const CONFIG_PERSONA_VOICE_PAGE_SIZE = DISCORD_SELECT_OPTIONS_MAX;
+export type PersonaVoiceList = "samples" | "remote";
+
+export function personaVoicePageSize(list: PersonaVoiceList, hasSelection: boolean): number {
+  return DISCORD_SELECT_OPTIONS_MAX - Number(list === "samples") - Number(hasSelection);
+}
 
 // Remote voice options expose only bounded labels and fingerprints so raw external provider IDs never become
 // component values.
@@ -111,11 +116,9 @@ function currentVoiceLabel(input: ConfigVoicePanelInput, view: ConfigPersonaVoic
 }
 
 function voicePageSize(input: ConfigVoicePanelInput): number {
-  const hasSelection =
-    input.view?.capability.apiStyle === "elevenlabs"
-      ? Boolean(input.selectedPersona?.speech_voice_id?.trim())
-      : input.selectedPersona?.speech_voice_sample_id != null;
-  return CONFIG_PERSONA_VOICE_PAGE_SIZE - Number(hasSelection);
+  return input.view?.capability.apiStyle === "elevenlabs"
+    ? personaVoicePageSize("remote", Boolean(input.selectedPersona?.speech_voice_id?.trim()))
+    : personaVoicePageSize("samples", input.selectedPersona?.speech_voice_sample_id != null);
 }
 
 function resolveSamplePage(
@@ -154,13 +157,18 @@ function buildVoicePagination(
 }
 
 function buildSampleSelector(input: ConfigVoicePanelInput, view: ConfigPersonaVoiceView): ComponentInContainerData {
-  const personaId = selectedPersonaId(input) ?? 0;
+  const personaId = selectedPersonaId(input);
   const samples = view.samples;
   const start = resolveSamplePage(input, samples.length, input.samplePageStart);
-  const options: SelectMenuComponentOptionData[] =
-    input.selectedPersona?.speech_voice_sample_id != null
-      ? [{ label: localizer(input.locale, "commands.config.panel.none_label"), value: "none:reference" }]
-      : [];
+  const options: SelectMenuComponentOptionData[] = [
+    {
+      label: localizer(input.locale, "commands.config.panel.voices.page.add_button"),
+      value: CONFIG_VOICE_SAMPLE_ADD_VALUE,
+    },
+  ];
+  if (input.selectedPersona?.speech_voice_sample_id != null) {
+    options.push({ label: localizer(input.locale, "commands.config.panel.none_label"), value: "none:reference" });
+  }
   const visibleSamples = resolveRangeSelection(samples, start / voicePageSize(input), {
     reservedOptions: options.length,
   }).visibleItems;
@@ -177,30 +185,18 @@ function buildSampleSelector(input: ConfigVoicePanelInput, view: ConfigPersonaVo
     })),
   );
 
-  if (options.length === 0) {
-    options.push({
-      label: safeSelectOptionText(localizer(input.locale, "commands.config.panel.voice_page_no_samples_option"), 100),
-      value: "none",
-      description: undefined,
-      default: false,
-    });
-  }
-
   return {
     type: ComponentType.ActionRow,
     components: [
       {
         type: ComponentType.StringSelect,
-        customId: buildVoiceRoute(input, { action: "voice-select", personaId }),
+        customId: buildVoiceRoute(input, { action: "voice-select", personaId: personaId ?? 0 }),
         placeholder: safeSelectOptionText(
           localizer(input.locale, "commands.config.panel.voice_page_sample_placeholder"),
           150,
         ),
         options,
-        disabled:
-          input.readStatus !== "fresh" ||
-          !input.actor.isManager ||
-          (samples.length === 0 && input.selectedPersona?.speech_voice_sample_id == null),
+        disabled: input.readStatus !== "fresh" || !input.actor.isManager || personaId === null,
       },
     ],
   } satisfies ActionRowData<StringSelectMenuComponentData>;

@@ -128,9 +128,17 @@ function modalDescription(locale: string, key: string): string {
   return safeSelectOptionText(localizer(locale, key), MODAL_DESCRIPTION_MAX_LENGTH);
 }
 
-export function buildConfigVoiceSampleAddModal(locale: string, nonce: string): RawModalPayload {
+export function buildConfigVoiceSampleAddModal(
+  locale: string,
+  nonce: string,
+  assignPersonaId?: number,
+): RawModalPayload {
   return {
-    custom_id: buildConfigRouteId({ action: "voice-sample-add-submit", locale, nonce }),
+    custom_id: buildConfigRouteId(
+      assignPersonaId === undefined
+        ? { action: "voice-sample-add-submit", locale, nonce }
+        : { action: "voice-sample-assign-submit", locale, personaId: assignPersonaId, nonce },
+    ),
     title: modalTitle(locale, "commands.config.panel.voices.add.modal_title"),
     components: [
       {

@@ -1847,8 +1847,9 @@ describe("Persona Voice page text and component budgeting", () => {
                   expect(voiceSelector).toBeDefined();
                   const options = voiceSelector?.options as unknown[];
                   expect(options).toHaveLength(25);
-                  expect((options[0] as Record<string, unknown>).value).toBe("none:reference");
-                  expect((options.at(-1) as Record<string, unknown>).value).toBe("23");
+                  expect((options[0] as Record<string, unknown>).value).toBe(CONFIG_VOICE_SAMPLE_ADD_VALUE);
+                  expect((options[1] as Record<string, unknown>).value).toBe("none:reference");
+                  expect((options.at(-1) as Record<string, unknown>).value).toBe("22");
                 },
               );
             }
@@ -1916,6 +1917,12 @@ describe("Persona Voice page text and component budgeting", () => {
       }
     }
     expect(coveredPositions).toEqual(new Set(VOICE_SAMPLES.map((_sample, index) => index)));
+  });
+
+  it("disables the reference selector when no persona is selected", () => {
+    const payload = buildVoicePayload("en-US", false, { selectedPersonaId: null, personaVoiceView: undefined });
+    const selector = getStringSelectMenus(payload).find((menu) => String(menu.customId).includes("voice-select"));
+    expect(selector?.disabled).toBe(true);
   });
 
   it("renders a disabled endpoint control without leaking a stored unsupported prompt", () => {

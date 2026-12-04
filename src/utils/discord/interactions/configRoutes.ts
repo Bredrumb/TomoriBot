@@ -105,7 +105,6 @@ import { loadConfigVoicesView } from "@/utils/discord/interactions/configVoicesL
 import { loadConfigPersonaVoiceView } from "@/utils/discord/interactions/configPersonaVoiceLoader";
 import { CONFIG_VOICE_SAMPLE_ADD_VALUE } from "@/utils/discord/ui/configVoicesPanel";
 import {
-  CONFIG_PERSONA_VOICE_MODAL_OPEN_ACTIONS,
   buildConfigPersonaVoiceRemoteView,
   handleConfigPersonaVoiceModalOpen,
   handleConfigPersonaVoiceRoutes,
@@ -3417,6 +3416,7 @@ export function createConfigInteractionRoute(overrides: Partial<ConfigRouteDepen
         route.action === "sprite-import-submit" ||
         route.action === "mcp-add-submit" ||
         route.action === "voice-design-submit" ||
+        route.action === "voice-sample-assign-submit" ||
         CONFIG_MODEL_MODAL_SUBMIT_ACTIONS.has(route.action) ||
         CONFIG_BEHAVIOR_MODAL_SUBMIT_ACTIONS.has(route.action) ||
         CONFIG_BEHAVIOR_D10_MODAL_SUBMIT_ACTIONS.has(route.action) ||
@@ -3450,7 +3450,7 @@ export function createConfigInteractionRoute(overrides: Partial<ConfigRouteDepen
       // The actor comes from the interaction rather than the workspace, so a forged custom ID is
       // rejected before any repository read.
       let voiceSubmitPreflight: ConfigVoicesSubmitPreflight | undefined;
-      if (route.action === "voice-sample-add-submit") {
+      if (route.action === "voice-sample-add-submit" || route.action === "voice-sample-assign-submit") {
         voiceSubmitPreflight = prepareConfigVoicesSubmit(interaction, route, dependencies) ?? undefined;
         if (!voiceSubmitPreflight || voiceSubmitPreflight.status !== "valid") {
           await interaction.reply(
@@ -3526,10 +3526,7 @@ export function createConfigInteractionRoute(overrides: Partial<ConfigRouteDepen
         return;
       }
 
-      if (CONFIG_PERSONA_VOICE_MODAL_OPEN_ACTIONS.has(route.action)) {
-        await handleConfigPersonaVoiceModalOpen(interaction, route, dependencies, actor);
-        return;
-      }
+      if (await handleConfigPersonaVoiceModalOpen(interaction, route, dependencies, actor, submittedValue)) return;
 
       if (await handleConfigMcpModalOpen(interaction, route, dependencies, actor)) return;
 
@@ -3602,6 +3599,7 @@ export function createConfigInteractionRoute(overrides: Partial<ConfigRouteDepen
           route,
           scope,
           dependencies,
+          preflight: voiceSubmitPreflight,
         })
       ) {
         return;

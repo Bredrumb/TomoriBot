@@ -335,6 +335,7 @@ export const PERSONA_VOICE_PAGE_BY_ROUTE: Partial<Record<ConfigPanelRoute["actio
   "voice-design-open": "voice",
   "voice-design-submit": "voice",
   "voice-design-remove": "voice",
+  "voice-sample-assign-submit": "voice",
 };
 
 export const BEHAVIOR_GENERAL_ACTION_BY_ROUTE: Partial<
