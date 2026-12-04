@@ -48,37 +48,19 @@ export function isManagedWebhookMessage(message: Message): boolean {
 
 const USER_IMPERSONATION_WEBHOOK_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 
-type CachedWebhookRelayKind = "user_impersonation";
+// A user_action post (a command embed sent as its invoker) credits the member in history, but a reply to it must not
+// trigger any turn.
+export type CachedWebhookRelayKind = "user_impersonation" | "user_action";
 
 type CachedWebhookRelay = {
-  userId: string;
   kind: CachedWebhookRelayKind;
+  userId: string;
   guildId: string;
   channelId: string;
   cachedAt: number;
 };
 
 const webhookRelayCache = new Map<string, CachedWebhookRelay>();
-
-function cacheWebhookRelay(
-  webhookId: string,
-  userId: string,
-  kind: CachedWebhookRelayKind,
-  guildId: string,
-  channelId: string,
-): void {
-  if (!webhookId || !userId) {
-    return;
-  }
-
-  webhookRelayCache.set(webhookId, {
-    userId,
-    kind,
-    guildId,
-    channelId,
-    cachedAt: Date.now(),
-  });
-}
 
 // Temporary impersonation webhooks are deleted and never persisted, so this cache tracks provenance with guild and
 // channel binding to block foreign reuse.
@@ -87,8 +69,19 @@ export function cacheUserImpersonationWebhook(
   userId: string,
   guildId: string,
   channelId: string,
+  kind: CachedWebhookRelayKind,
 ): void {
-  cacheWebhookRelay(webhookId, userId, "user_impersonation", guildId, channelId);
+  if (!webhookId || !userId) {
+    return;
+  }
+
+  webhookRelayCache.set(webhookId, {
+    kind,
+    userId,
+    guildId,
+    channelId,
+    cachedAt: Date.now(),
+  });
 }
 
 export function clearWebhookIdentityCache(): void {
@@ -119,31 +112,7 @@ function getCachedWebhookRelay(webhookId: string | null | undefined): CachedWebh
 }
 
 export function getCachedImpersonatedUserIdForWebhook(webhookId: string | null | undefined): string | null {
-  const cachedRelay = getCachedWebhookRelay(webhookId);
-  if (!cachedRelay || cachedRelay.kind !== "user_impersonation") {
-    return null;
-  }
-
-  return cachedRelay.userId;
-}
-
-function normalizeIdentityName(value?: string | null): string {
-  return value?.trim().toLowerCase() ?? "";
-}
-
-function normalizeAvatarUrlForMatch(value?: string | null): string | null {
-  if (!value) {
-    return null;
-  }
-
-  try {
-    const parsed = new URL(value);
-    parsed.search = "";
-    return parsed.toString();
-  } catch {
-    const trimmed = value.split("?")[0]?.trim();
-    return trimmed || null;
-  }
+  return getCachedWebhookRelay(webhookId)?.userId ?? null;
 }
 
 function resolvePersonaByWebhookName(
@@ -179,55 +148,6 @@ export function resolvePersonaForMessage(
   }
 
   return resolvePersonaByWebhookName(message.author.username, personaByNickname);
-}
-
-function resolveImpersonatedUserIdByWebhookIdentity(
-  guild: Guild | null | undefined,
-  webhookDisplayName: string,
-  webhookAvatarUrl?: string | null,
-): string | null {
-  if (!guild) {
-    return null;
-  }
-
-  const normalizedWebhookName = normalizeIdentityName(webhookDisplayName);
-  if (!normalizedWebhookName) {
-    return null;
-  }
-
-  const matchingMembers = Array.from(guild.members.cache.values()).filter((member) => {
-    if (member.user.bot) return false;
-
-    const candidateNames = [member.displayName, member.user.displayName, member.user.globalName, member.user.username]
-      .map((name) => normalizeIdentityName(name))
-      .filter((name) => name.length > 0);
-
-    return candidateNames.includes(normalizedWebhookName);
-  });
-
-  if (matchingMembers.length === 1) {
-    return matchingMembers[0].id;
-  }
-
-  if (matchingMembers.length === 0) {
-    return null;
-  }
-
-  const normalizedWebhookAvatar = normalizeAvatarUrlForMatch(webhookAvatarUrl);
-  if (!normalizedWebhookAvatar) {
-    return null;
-  }
-
-  const avatarMatches = matchingMembers.filter((member) => {
-    const memberAvatarUrl = member.displayAvatarURL({
-      size: 1024,
-      extension: "png",
-      forceStatic: true,
-    });
-    return normalizeAvatarUrlForMatch(memberAvatarUrl) === normalizedWebhookAvatar;
-  });
-
-  return avatarMatches.length === 1 ? avatarMatches[0].id : null;
 }
 
 export async function resolveImpersonatedIdentity(
@@ -274,6 +194,7 @@ export async function createUserImpersonationWebhook(
   webhookTargetChannel: TextChannel | BaseGuildTextChannel,
   userId: string,
   reason: string,
+  kind: CachedWebhookRelayKind,
 ): Promise<{ webhook: Webhook; displayName: string; avatarUrl?: string }> {
   const identity = await resolveImpersonatedIdentity(client, webhookTargetChannel.guild, userId, undefined);
   // A whitespace-only display name is truthy, so it would reach Discord as the webhook name.
@@ -284,52 +205,30 @@ export async function createUserImpersonationWebhook(
     reason,
   });
 
-  cacheUserImpersonationWebhook(webhook.id, userId, webhookTargetChannel.guildId, webhookTargetChannel.id);
+  cacheUserImpersonationWebhook(webhook.id, userId, webhookTargetChannel.guildId, webhookTargetChannel.id, kind);
   return { webhook, displayName, avatarUrl: identity.avatarUrl };
 }
 
 export function resolveReferencedWebhookTarget(
   referenceMessage: Message,
   personaByNickname: Map<string, TomoriState>,
-  guild: Guild | null | undefined,
 ): { replyPersona: TomoriState | null; impersonatedUserId: string | null } {
   if (!isManagedWebhookMessage(referenceMessage)) {
     return { replyPersona: null, impersonatedUserId: null };
   }
 
   const cachedRelay = getCachedWebhookRelay(referenceMessage.webhookId);
-  const rawWebhookName = referenceMessage.author.username;
-  const matchedPersona = resolvePersonaByWebhookName(rawWebhookName, personaByNickname);
+  if (cachedRelay?.kind === "user_action") {
+    return { replyPersona: null, impersonatedUserId: null };
+  }
+
+  const matchedPersona = resolvePersonaByWebhookName(referenceMessage.author.username, personaByNickname);
   if (matchedPersona) {
     return { replyPersona: matchedPersona, impersonatedUserId: null };
   }
 
-  if (cachedRelay?.kind === "user_impersonation") {
-    return {
-      replyPersona: null,
-      impersonatedUserId: cachedRelay.userId,
-    };
-  }
-
-  if (!rawWebhookName || extractBridgeUserId(rawWebhookName)) {
-    return { replyPersona: null, impersonatedUserId: null };
-  }
-
-  if (!cachedRelay) {
-    return { replyPersona: null, impersonatedUserId: null };
-  }
-
-  const webhookName = stripBridgePrefix(rawWebhookName);
-  const webhookAvatarUrl = referenceMessage.author.displayAvatarURL({
-    size: 1024,
-    extension: "png",
-    forceStatic: true,
-  });
-
-  const impersonatedUserId = resolveImpersonatedUserIdByWebhookIdentity(guild, webhookName, webhookAvatarUrl);
-
   return {
     replyPersona: null,
-    impersonatedUserId,
+    impersonatedUserId: cachedRelay?.kind === "user_impersonation" ? cachedRelay.userId : null,
   };
 }
