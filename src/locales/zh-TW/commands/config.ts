@@ -212,7 +212,7 @@ export default {
       voice_page_edit_design_button: `編輯語音描述`,
       voice_page_clear_design_button: `移除語音描述`,
       voice_page_clear_provider_button: `清除供應商語音`,
-      voice_page_reference_notice: `可在 /config > 模型 > {page} 新增更多語音參考。`,
+      voice_page_reference_notice: `從此清單上傳新的語音參考，或在 /config > 模型 > {page} 管理語音庫。`,
       voice_page_provider_notice: `只顯示 ElevenLabs 提供的語音。`,
       voice_page_no_usable_source: `沒有已儲存的語音符合這個伺服器的 TTS 模型。請為語音設計儲存一段描述，或為語音複製選擇相容的參考。你可以在 {models} 變更模型。`,
       voice_page_no_model_notice: `這個伺服器沒有設定 TTS 模型。請在 {models} 選擇一個。個人語音模型仍可供其擁有者使用。`,
@@ -1296,6 +1296,10 @@ export default {
         success_description: `**{persona}** 的語音訊息現在會使用 **{voice}**。`,
         cleared_title: `人格語音已清除`,
         cleared_description: `已移除 **{persona}** 的語音。`,
+        sample_added_description: `**{persona}** 的語音訊息現在會使用新的語音樣本 **{name}**。
+
+參考文字：{ref_text_hint}`,
+        sample_added_unassigned_description: `已將 **{name}** 新增至語音樣本庫，但無法將其指派給這個人格。`,
       },
       voice_design: {
         modal_title: `輸入語音描述`,

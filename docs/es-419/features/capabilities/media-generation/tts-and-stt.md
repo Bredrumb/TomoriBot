@@ -58,7 +58,7 @@ En `/help`, elija `Funciones` y luego `Voz` para ver el tutorial interactivo en 
 
 ### Motores locales de clonación de voz (con autoalojamiento)
 
-En instancias autohospedadas, puede ejecutar un servidor de clonación de voz local. El flujo de trabajo: inicie el servidor, registre su conexión y modelo en `/providers`, selecciónelo en `/providers`, cargue una muestra de referencia en `/config` > `Modelos` > TTS Parameters & Voices, luego asígnela en `/config` > `Persona` > Voice. Se acepta cualquier formato de audio (convertido automáticamente a mono WAV); Los clips de 10 a 20 segundos sin música de fondo funcionan mejor.
+En instancias autohospedadas, puedes ejecutar un servidor de clonación de voz local. Para ver la clonación de voz y el diseño de voz locales, consulta las [guías de texto a voz](/self-hosting/local-endpoints/text-to-speech/). La clonación local requiere una muestra de referencia. Elige **+ Añadir muestra** en la lista de voces en `/config` > `Persona` > `Voz` para subir una y asignársela a esa persona en un solo paso, o gestiona toda la biblioteca en `/config` > `Modelos` > `Parámetros y voces TTS`. Se acepta cualquier formato de audio (convertido automáticamente a mono WAV); los clips de 10 a 20 segundos sin música de fondo funcionan mejor.
 
 Cada motor tiene su propia guía de configuración:
 

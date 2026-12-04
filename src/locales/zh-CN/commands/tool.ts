@@ -62,6 +62,9 @@ export default {
       turn: {
         description: `从频道里删除人格最近的一轮回复。`,
         regenerate_description: `如果为 true，删除后重新触发人格。`,
+        persona_description: `要删除最近一轮回复的人格。默认选择最后发言的人格。`,
+        persona_not_found_title: `未找到人格`,
+        persona_not_found_description: `该人格不在这个服务器上。请从列表里选择一个。`,
         no_permission_title: `权限不足`,
         no_permission_description: `这条指令需要管理服务器权限，或必须在指定的角色扮演频道里使用。`,
         already_running_title: `正在删除`,

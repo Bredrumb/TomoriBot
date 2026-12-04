@@ -15,7 +15,18 @@ Kết nối TomoriBot thông qua proxy API cục bộ, hoặc kết nối an to�
 3. [Cloudflare Tunnel](/self-hosting/local-endpoints/proxies-and-remote-access/cloudflare-tunnel/): cấp cho engine cục bộ một URL HTTPS cho bot được lưu trữ riêng.
 4. [Tùy chọn: Access và Caddy](/self-hosting/local-endpoints/proxies-and-remote-access/cloudflare-access-and-caddy/): thêm một bước kiểm tra xác thực riêng và định tuyến API chặt chẽ hơn.
 
-Hãy bắt đầu với hướng dẫn proxy nếu bạn cần. Chỉ làm theo hướng dẫn Cloudflare khi bot chạy trên một máy khác.
+Hãy bắt đầu với hướng dẫn proxy nếu bạn cần. Chỉ thiết lập truy cập từ xa khi bot chạy trên một máy khác.
+
+## Chọn phương thức truy cập từ xa
+<!-- anchor: remote-access-methods -->
+
+| Phương thức | IP tại nhà | Mở port | Dùng với TomoriBot |
+|---|---|---|---|
+| Cloudflare named tunnel | Được ẩn | Không cần | Khuyên dùng: [Hướng dẫn Cloudflare Tunnel](/self-hosting/local-endpoints/proxies-and-remote-access/cloudflare-tunnel/) |
+| Cloudflare quick tunnel (`trycloudflare.com`) | Được ẩn | Không cần | Chỉ dùng để thử nghiệm: địa chỉ sẽ thay đổi và phản hồi dạng stream bị lỗi |
+| Reverse proxy (Caddy, nginx) | Công khai | Cần | Hoạt động, nhưng không có hướng dẫn ở đây |
+
+Reverse proxy cần HTTPS với chứng chỉ đáng tin cậy, chẳng hạn như Let's Encrypt, trên một tên miền trỏ về IP công khai của bạn. TomoriBot từ chối HTTP thuần, chứng chỉ tự ký và địa chỉ IP trần. Bất kỳ ai thấy URL đều có thể tìm ra IP tại nhà của bạn, bao gồm cả người quản lý máy chủ nếu bạn đăng ký qua `/providers`, vì vậy hãy dùng `/personal providers`. Chỉ chuyển tiếp cổng của proxy, giữ engine trên `127.0.0.1` và chỉ cho phép các [route mà TomoriBot sử dụng](/self-hosting/local-endpoints/proxies-and-remote-access/cloudflare-tunnel/#configure-the-tunnel) kèm theo một khóa.
 
 ## Rủi ro tài khoản
 <!-- anchor: account-risk -->

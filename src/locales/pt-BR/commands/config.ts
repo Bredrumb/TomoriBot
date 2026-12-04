@@ -236,7 +236,7 @@ export default {
       voice_page_edit_design_button: `Editar Descrição de Voz`,
       voice_page_clear_design_button: `Remover Descrição de Voz`,
       voice_page_clear_provider_button: `Limpar Voz do Provedor`,
-      voice_page_reference_notice: `Adicione mais referências de voz em /config > Modelos > {page}.`,
+      voice_page_reference_notice: `Envie uma nova referência de voz a partir desta lista, ou gerencie a biblioteca em /config > Modelos > {page}.`,
       voice_page_provider_notice: `Mostrando apenas vozes fornecidas pela ElevenLabs.`,
       voice_page_no_usable_source: `Nenhuma voz salva corresponde aos modelos TTS deste servidor. Salve uma descrição para Design de Voz ou escolha uma referência compatível para Clone de Voz. Você pode trocar os modelos em {models}.`,
       voice_page_no_model_notice: `Nenhum modelo TTS está configurado para este servidor. Selecione um em {models}. Modelos de fala pessoais ainda podem atender seus donos.`,
@@ -1333,6 +1333,10 @@ export default {
         success_description: `**{persona}** agora usará **{voice}** para mensagens de voz.`,
         cleared_title: `Voz da Persona Removida`,
         cleared_description: `A voz de fala de **{persona}** foi removida.`,
+        sample_added_description: `**{persona}** agora usará a nova amostra de voz **{name}** para mensagens de voz.
+
+Texto de referência: {ref_text_hint}`,
+        sample_added_unassigned_description: `**{name}** adicionada à biblioteca de amostras de voz, mas não foi possível atribuí-la a esta persona.`,
       },
       voice_design: {
         modal_title: `Descrição de Voz`,
