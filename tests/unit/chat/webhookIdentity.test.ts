@@ -75,7 +75,7 @@ describe("verified managed webhook identity", () => {
     const message = webhookMessage("Mirri (Juno)");
     await verifyMessageWebhook(message);
     expect(resolvePersonaForMessage(message, personas, "fixture-bot")).toBe(alter);
-    expect(resolveReferencedWebhookTarget(message, names, null).replyPersona).toBe(alter);
+    expect(resolveReferencedWebhookTarget(message, names).replyPersona).toBe(alter);
     expect(isSelfTriggerMessage(message, personas)).toBe(true);
   });
 
@@ -84,7 +84,7 @@ describe("verified managed webhook identity", () => {
       const message = webhookMessage(username, "foreign-hook");
       await verifyMessageWebhook(message);
       expect(resolvePersonaForMessage(message, personas, "fixture-bot")).toBeNull();
-      expect(resolveReferencedWebhookTarget(message, names, null).replyPersona).toBeNull();
+      expect(resolveReferencedWebhookTarget(message, names).replyPersona).toBeNull();
       expect(isSelfTriggerMessage(message, personas)).toBe(false);
       expect(isMatrixRelayMessage(message)).toBe(false);
     }
@@ -100,20 +100,26 @@ describe("verified managed webhook identity", () => {
     expect(isMatrixRelayMessage(matrix)).toBe(true);
     expect(resolvePersonaForMessage(matrix, personas, "fixture-bot")).toBeNull();
     // Temporary impersonation webhooks are never persisted, so the managed-webhook lookup returns null.
-    cacheUserImpersonationWebhook("temp-hook", "fixture-user", "fixture-guild", "fixture-channel");
+    cacheUserImpersonationWebhook(
+      "temp-hook",
+      "fixture-user",
+      "fixture-guild",
+      "fixture-channel",
+      "user_impersonation",
+    );
     const impersonated = webhookMessage("Juno", "temp-hook");
     expect(await verifyMessageWebhook(impersonated)).toBe(true);
-    expect(resolveReferencedWebhookTarget(impersonated, names, null).impersonatedUserId).toBe("fixture-user");
+    expect(resolveReferencedWebhookTarget(impersonated, names).impersonatedUserId).toBe("fixture-user");
     const wrongChannel = {
       ...webhookMessage("Juno", "temp-hook"),
       channelId: "other-channel",
       channel: { id: "other-channel", isThread: () => false },
     } as unknown as Message;
     expect(await verifyMessageWebhook(wrongChannel)).toBe(false);
-    expect(resolveReferencedWebhookTarget(wrongChannel, names, null).impersonatedUserId).toBeNull();
+    expect(resolveReferencedWebhookTarget(wrongChannel, names).impersonatedUserId).toBeNull();
     const foreignGuild = { ...webhookMessage("Mirri"), guildId: "another-guild" } as Message;
     expect(await verifyMessageWebhook(foreignGuild)).toBe(false);
-    expect(resolveReferencedWebhookTarget(foreignGuild, names, null).impersonatedUserId).toBeNull();
+    expect(resolveReferencedWebhookTarget(foreignGuild, names).impersonatedUserId).toBeNull();
     const threaded = {
       ...webhookMessage("Mirri"),
       channel: { isThread: () => true, parentId: "fixture-parent" },
