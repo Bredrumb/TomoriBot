@@ -75,8 +75,6 @@ export default {
     change_failed: `無法變更供應商`,
     add_provider_modal_title: `新增供應商`,
     provider_label: `供應商`,
-    provider_description: `選擇生成供應商、ElevenLabs 或 Brave Search。`,
-    provider_description_personal: `為你的個人帳號選擇生成供應商或 ElevenLabs。`,
     provider_elevenlabs: `ElevenLabs`,
     provider_elevenlabs_description: `語音與轉錄預設端點`,
     provider_brave: `Brave Search`,

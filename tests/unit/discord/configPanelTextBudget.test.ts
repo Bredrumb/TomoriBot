@@ -455,6 +455,7 @@ function makeVoicesView(samples: readonly VoiceSampleRow[], totalSampleCount: nu
     totalSampleCount,
     start,
     selectedIndex: start < totalSampleCount ? start : null,
+    canImportElevenLabs: true,
     ...(selectedSample?.sample_id !== undefined
       ? {
           preview: {

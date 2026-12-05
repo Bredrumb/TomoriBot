@@ -78,8 +78,6 @@ export default {
     change_failed: `Alteração de provedor indisponível`,
     add_provider_modal_title: `Adicionar Novo Provedor`,
     provider_label: `Provedor`,
-    provider_description: `Escolha um provedor de geração, ElevenLabs ou Brave Search.`,
-    provider_description_personal: `Escolha um provedor de geração ou ElevenLabs para sua conta pessoal.`,
     provider_elevenlabs: `ElevenLabs`,
     provider_elevenlabs_description: `Endpoint predefinido de fala e transcrição`,
     provider_brave: `Brave Search`,

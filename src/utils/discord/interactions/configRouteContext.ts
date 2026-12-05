@@ -72,7 +72,11 @@ import type { ConfigVoicesLoaderDependencies } from "@/utils/discord/interaction
 import type { ConfigPersonaVoiceView } from "@/utils/discord/interactions/configPersonaVoiceLoader";
 import type { ConfigPersonaVoiceRemoteView } from "@/utils/discord/ui/configVoicePanel";
 import type { ElevenLabsVoiceCatalogResult } from "@/utils/audio/elevenLabsVoiceCatalog";
-import type { ElevenLabsSpeechTarget, SpeechTargetResult } from "@/utils/provider/speechEndpointResolver";
+import {
+  isElevenLabsTarget,
+  type ElevenLabsSpeechTarget,
+  type SpeechTargetResult,
+} from "@/utils/provider/speechEndpointResolver";
 import type { GlobalRoutableInteraction } from "@/utils/discord/interactions/routeRegistry";
 import { type PersonaPanelAvatarData, withPersonaPanelAvatar } from "@/utils/discord/personaPanelAvatar";
 import type { PersonaPanelCharacterReferenceData } from "@/utils/discord/personaPanelCharacterReference";
@@ -609,11 +613,18 @@ export async function repaint(
         );
       } else if (page === "image") {
         imageGenerationView = dependencies.loadImageGenerationView(state, locale);
-      } else if (page === "voices" && !voicesView) {
-        voicesView = await dependencies.loadVoicesView(state, options.voiceSamplePageStart ?? 0);
-        if (options.selectedVoiceSampleIndex !== undefined) {
-          voicesView = { ...voicesView, selectedIndex: options.selectedVoiceSampleIndex };
-        }
+      } else if (page === "voices") {
+        const [view, cloneTarget] = await Promise.all([
+          voicesView ?? dependencies.loadVoicesView(state, options.voiceSamplePageStart ?? 0),
+          scope.readStatus === "fresh" ? dependencies.resolveActiveSpeechEndpoint(state.server_id, "clone") : null,
+        ]);
+        voicesView = {
+          ...view,
+          ...(!voicesView && options.selectedVoiceSampleIndex !== undefined
+            ? { selectedIndex: options.selectedVoiceSampleIndex }
+            : {}),
+          canImportElevenLabs: isElevenLabsTarget(cloneTarget),
+        };
       }
     }
   }

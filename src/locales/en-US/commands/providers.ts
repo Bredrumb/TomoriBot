@@ -76,8 +76,6 @@ export default {
     change_failed: `Provider change unavailable`,
     add_provider_modal_title: `Add New Provider`,
     provider_label: `Provider`,
-    provider_description: `Choose a generation provider, ElevenLabs, or Brave Search.`,
-    provider_description_personal: `Choose a generation provider or ElevenLabs for your personal account.`,
     provider_elevenlabs: `ElevenLabs`,
     provider_elevenlabs_description: `Speech and transcription models`,
     provider_brave: `Brave Search`,

@@ -51,6 +51,7 @@ export interface ConfigVoicesView {
   start: number;
   selectedIndex: number | null;
   preview?: ConfigVoiceSamplePreview;
+  canImportElevenLabs?: boolean;
   importChooser?: {
     choices: { name: string; fingerprint: string }[];
     start: number;
@@ -210,7 +211,7 @@ ${
     return components;
   }
 
-  if (view.importChooser) {
+  if (view.canImportElevenLabs && view.importChooser) {
     const { choices, start, total } = view.importChooser;
     components.push(
       {
@@ -382,30 +383,30 @@ ${
   const removeFp = selectedSample ? computeVoiceSampleFingerprint(selectedSample) : "00000000";
   const removeIndex = isSelected ? (view.selectedIndex as number) : 0;
 
-  components.push({
-    type: ComponentType.ActionRow,
-    components: [
-      {
-        type: ComponentType.Button,
-        style: ButtonStyle.Danger,
-        customId: buildConfigRouteId({
-          action: "voice-sample-remove-view",
-          locale,
-          index: removeIndex,
-          fp: removeFp,
-        }),
-        label: localizer(locale, "commands.config.panel.voices.page.remove_button"),
-        disabled: writesDisabled || !isSelected,
-      },
-      {
-        type: ComponentType.Button,
-        style: ButtonStyle.Secondary,
-        customId: buildConfigRouteId({ action: "voice-sample-import-page", locale, start: 0 }),
-        label: localizer(locale, "commands.config.panel.voices.page.import_button"),
-        disabled: writesDisabled,
-      },
-    ],
-  } satisfies ActionRowData<ButtonComponentData>);
+  const sampleActions: ButtonComponentData[] = [
+    {
+      type: ComponentType.Button,
+      style: ButtonStyle.Danger,
+      customId: buildConfigRouteId({
+        action: "voice-sample-remove-view",
+        locale,
+        index: removeIndex,
+        fp: removeFp,
+      }),
+      label: localizer(locale, "commands.config.panel.voices.page.remove_button"),
+      disabled: writesDisabled || !isSelected,
+    },
+  ];
+  if (view.canImportElevenLabs) {
+    sampleActions.push({
+      type: ComponentType.Button,
+      style: ButtonStyle.Secondary,
+      customId: buildConfigRouteId({ action: "voice-sample-import-page", locale, start: 0 }),
+      label: localizer(locale, "commands.config.panel.voices.page.import_button"),
+      disabled: writesDisabled,
+    });
+  }
+  components.push({ type: ComponentType.ActionRow, components: sampleActions });
 
   return components;
 }

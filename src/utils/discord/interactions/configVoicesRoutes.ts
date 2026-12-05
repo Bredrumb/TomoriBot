@@ -1,4 +1,5 @@
 import { withProviderUsageContext } from "@/utils/provider/providerUsage";
+import { isElevenLabsTarget, speechTargetFingerprint } from "@/utils/provider/speechEndpointResolver";
 import { MessageFlags, type ModalSubmitInteraction, type StringSelectMenuInteraction } from "discord.js";
 import type { VoiceSampleRow } from "@/types/db/schema";
 import type { PanelReceipt } from "@/types/discord/panel";
@@ -403,7 +404,8 @@ async function handleVoiceImportRoute(
   const { interaction, scope, dependencies } = context;
   const locale = route.locale;
   const serverId = scopeServerId(scope);
-  const target = await dependencies.resolveRegisteredElevenLabsTarget(serverId);
+  const cloneTarget = await dependencies.resolveActiveSpeechEndpoint(serverId, "clone");
+  const target = isElevenLabsTarget(cloneTarget) ? cloneTarget : null;
   const choices = target
     ? await withProviderUsageContext(target.usageContext, () => dependencies.loadElevenLabsImportChoices(target))
     : null;
@@ -415,7 +417,7 @@ async function handleVoiceImportRoute(
       detail: localizer(
         locale,
         !target
-          ? "commands.config.panel.voices.page.import_key_missing"
+          ? "commands.config.panel.voices.page.import_model_unavailable"
           : choices
             ? "commands.config.panel.voices.page.import_empty"
             : "commands.config.panel.voice_assign.elevenlabs_voice_fetch_failed_description",
@@ -461,9 +463,17 @@ async function handleVoiceImportRoute(
     await repaintVoices(interaction, route, scope, dependencies, loaded.view, staleReceipt(locale));
     return true;
   }
+  const currentTarget = await dependencies.resolveActiveSpeechEndpoint(serverId, "clone");
+  if (
+    !isElevenLabsTarget(currentTarget) ||
+    speechTargetFingerprint(currentTarget) !== speechTargetFingerprint(target)
+  ) {
+    await repaintVoices(interaction, route, current, dependencies, loaded.view, staleReceipt(locale));
+    return true;
+  }
   const sampleName = choice.name || localizer(locale, "commands.config.panel.voice_page_named_voice");
-  const result = await withProviderUsageContext(target.usageContext, () =>
-    dependencies.importElevenLabsVoice(target, choice, sampleName),
+  const result = await withProviderUsageContext(currentTarget.usageContext, () =>
+    dependencies.importElevenLabsVoice(currentTarget, choice, sampleName),
   );
   const updated = result.status === "success" ? await loadFreshVoicesPage(current, dependencies, 0, null) : loaded;
   await repaintVoices(

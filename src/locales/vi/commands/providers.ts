@@ -77,8 +77,6 @@ export default {
     change_failed: `Không thể thay đổi nhà cung cấp`,
     add_provider_modal_title: `Thêm nhà cung cấp mới`,
     provider_label: `Nhà cung cấp`,
-    provider_description: `Chọn nhà cung cấp tạo nội dung, ElevenLabs hoặc Brave Search.`,
-    provider_description_personal: `Chọn nhà cung cấp tạo nội dung hoặc ElevenLabs cho tài khoản cá nhân.`,
     provider_elevenlabs: `ElevenLabs`,
     provider_elevenlabs_description: `Endpoint preset giọng nói và chép lời`,
     provider_brave: `Brave Search`,
