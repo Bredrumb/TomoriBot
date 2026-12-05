@@ -435,6 +435,7 @@ export type ConfigPanelRoute =
   | { action: "persona-select"; locale: string; personaId: number; page?: ConfigPage }
   | { action: "persona-page"; locale: string; personaId: number; start: number; page?: ConfigPage }
   | { action: "voice-select"; locale: string; personaId: number }
+  | { action: "voice-provider-page"; locale: string; personaId: number; start: number }
   | { action: "voice-page"; locale: string; personaId: number; start: number }
   | { action: "voice-chooser-cancel"; locale: string; personaId: number }
   | { action: "voice-priority-design" | "voice-priority-clone"; locale: string; personaId: number }
@@ -1009,6 +1010,7 @@ export const CONFIG_ROUTE_CODECS: ConfigRouteCodecs = {
   "persona-select": { wireToken: "persona-select", fields: [personaIdField, optionalPersonaPageField] },
   "persona-page": { wireToken: "persona-page", fields: [personaIdField, startField, optionalPersonaPageField] },
   "voice-select": { wireToken: "voice-select", fields: [personaIdField] },
+  "voice-provider-page": { wireToken: "voice-provider-page", fields: [personaIdField, startField] },
   "voice-page": { wireToken: "voice-page", fields: [personaIdField, startField] },
   "voice-chooser-cancel": { wireToken: "voice-choose-cancel", fields: [personaIdField] },
   "voice-priority-design": { wireToken: "voice-priority-design", fields: [personaIdField] },

@@ -47,6 +47,23 @@ export type SpeechTargetResult =
       usageContext?: ProviderUsageContext;
     });
 
+export interface SpeechTargets {
+  design: SpeechTargetResult | null;
+  clone: SpeechTargetResult | null;
+  elevenLabs?: Extract<SpeechTargetResult, { kind: "custom-endpoint" }>;
+  denials?: Partial<Record<VoiceSourceMode, ProviderRequestDeniedError>>;
+}
+
+export function speechTargetForSource(
+  targets: SpeechTargets,
+  shape: "clone" | "design" | "elevenlabs" | undefined,
+): SpeechTargetResult | null {
+  if (shape === "elevenlabs") {
+    return targets.elevenLabs ?? (targets.clone?.endpoint?.api_style === "elevenlabs" ? targets.clone : null);
+  }
+  return shape ? targets[shape] : null;
+}
+
 export function speechTargetSource(target: SpeechTargetResult | null | undefined) {
   return target?.kind === "hosted-model" ? target.model : (target?.endpoint ?? null);
 }
@@ -163,6 +180,21 @@ export type TranscriptionTarget =
       usageContext?: ProviderUsageContext;
     });
 
+export async function resolveRegisteredElevenLabsTarget(
+  owner: OpenRouterModelScope,
+): Promise<Extract<SpeechTargetResult, { kind: "custom-endpoint" }> | null> {
+  const endpoints =
+    owner.kind === "personal"
+      ? await llmProviderRepo.loadCustomEndpointsForUser(owner.ownerId)
+      : await llmProviderRepo.loadCustomEndpointsForServer(owner.ownerId);
+  for (const endpoint of endpoints) {
+    if (endpoint.api_style !== "elevenlabs") continue;
+    const resolved = await decryptEndpoint(endpoint, owner);
+    if (resolved?.apiKey) return { ...resolved, kind: "custom-endpoint" };
+  }
+  return null;
+}
+
 async function decryptTranscriptionSelection(
   selection: HostedTranscriptionSelection | null,
 ): Promise<TranscriptionTarget | null> {
@@ -210,11 +242,8 @@ export async function resolveSpeechTargets(
   serverId: number,
   userId?: number,
   modelSelection?: GenerationModelSelection | null,
-): Promise<{
-  design: SpeechTargetResult | null;
-  clone: SpeechTargetResult | null;
-  denials?: Partial<Record<VoiceSourceMode, ProviderRequestDeniedError>>;
-}> {
+  hasElevenLabsVoice = false,
+): Promise<SpeechTargets> {
   if (modelSelection) {
     if (modelSelection.kind !== "speech" && modelSelection.kind !== "speech-endpoint")
       throw new GenerationModelUnavailableError();
@@ -290,7 +319,20 @@ export async function resolveSpeechTargets(
     return endpoint ? { ...endpoint, kind: "custom-endpoint" } : null;
   }
   const [design, clone] = await Promise.all([resolve("design"), resolve("clone")]);
-  return { design, clone, ...(Object.keys(denials).length > 0 ? { denials } : {}) };
+  const cloneElevenLabs = clone?.kind === "custom-endpoint" && clone.endpoint.api_style === "elevenlabs" ? clone : null;
+  const elevenLabs = hasElevenLabsVoice
+    ? ((cloneElevenLabs?.owner.kind === "personal" ? cloneElevenLabs : null) ??
+      (userId === undefined ? null : await resolveRegisteredElevenLabsTarget({ kind: "personal", ownerId: userId })) ??
+      (serverAllowed
+        ? (cloneElevenLabs ?? (await resolveRegisteredElevenLabsTarget({ kind: "server", ownerId: serverId })))
+        : null))
+    : null;
+  return {
+    design,
+    clone,
+    ...(elevenLabs ? { elevenLabs } : {}),
+    ...(Object.keys(denials).length > 0 ? { denials } : {}),
+  };
 }
 
 async function resolveHostedSpeechTarget(

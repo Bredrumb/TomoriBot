@@ -226,7 +226,12 @@ export async function getAvailableToolsWithMCP(
 
     const serverIdNumber = stateForContext.server_id ? Number.parseInt(stateForContext.server_id, 10) : undefined;
     if (serverIdNumber) {
-      const targets = await resolveSpeechTargets(serverIdNumber, stateForContext.speechToolState?.userId);
+      const targets = await resolveSpeechTargets(
+        serverIdNumber,
+        stateForContext.speechToolState?.userId,
+        null,
+        Boolean(stateForContext.activePersonaVoiceId),
+      );
       const hasElevenLabsOptKey =
         !targets.clone &&
         (!stateForContext.speechToolState?.userId ||
@@ -235,6 +240,7 @@ export async function getAvailableToolsWithMCP(
       const hasSpeechProvider =
         resolveVoiceSourceCandidates({
           targets: { design: speechTargetSource(targets.design), clone: speechTargetSource(targets.clone) },
+          elevenLabsAvailable: Boolean(targets.elevenLabs),
           legacyElevenLabsAvailable: !targets.clone && hasElevenLabsOptKey,
           persona: {
             speech_voice_sample_id: stateForContext.activePersonaVoiceSampleId,

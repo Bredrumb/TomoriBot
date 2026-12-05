@@ -29,6 +29,8 @@ import {
   hostedSpeechScriptMarkup,
   resolveSpeechTargets,
   speechTargetSource,
+  speechTargetForSource,
+  type SpeechTargets,
   speechTargetFingerprint,
   speechTargetLabel,
   type SpeechTargetResult,
@@ -144,11 +146,17 @@ export class GenerateVoiceMessageTool extends BaseTool {
 
   async assembleForContext(context: ToolAssemblyContext): Promise<Tool | null> {
     const serverId = Number.parseInt(context.state.server_id, 10);
-    const targets = Number.isInteger(serverId)
-      ? await resolveSpeechTargets(serverId, context.state.speechToolState?.userId)
+    const targets: SpeechTargets = Number.isInteger(serverId)
+      ? await resolveSpeechTargets(
+          serverId,
+          context.state.speechToolState?.userId,
+          null,
+          Boolean(context.state.activePersonaVoiceId),
+        )
       : { design: null, clone: null };
     const candidate = resolveVoiceSourceCandidates({
       targets: { design: speechTargetSource(targets.design), clone: speechTargetSource(targets.clone) },
+      elevenLabsAvailable: Boolean(targets.elevenLabs),
       legacyElevenLabsAvailable:
         !targets.clone &&
         (!context.state.speechToolState?.userId ||
@@ -162,7 +170,7 @@ export class GenerateVoiceMessageTool extends BaseTool {
       },
     })[0];
     if (!candidate) return null;
-    const activeSpeechEndpoint = candidate.shape === "design" ? targets.design : targets.clone;
+    const activeSpeechEndpoint = speechTargetForSource(targets, candidate.shape);
     const scriptMarkup =
       activeSpeechEndpoint?.kind === "hosted-model"
         ? hostedSpeechScriptMarkup(activeSpeechEndpoint)
@@ -218,7 +226,6 @@ export class GenerateVoiceMessageTool extends BaseTool {
     const userId = context.internalUserId ?? context.streamContext?.triggererUserId;
     const spriteSelection = await resolveToolSpriteSelection(args, context, context.tomoriState.persona_id);
     if (!spriteSelection.success) return spriteSelection;
-    const targets = await resolveSpeechTargets(context.tomoriState.server_id, userId);
     const scopeId = context.guildId ?? ("recipientId" in context.channel ? context.channel.recipientId : undefined);
     const persona = scopeId
       ? (await personaRepository.loadAllForServer(scopeId)).find(
@@ -227,6 +234,12 @@ export class GenerateVoiceMessageTool extends BaseTool {
       : context.tomoriState;
     if (!persona)
       return { success: false, error: localizer(context.locale, "tools.generate_voice_message.persona_missing") };
+    const targets = await resolveSpeechTargets(
+      context.tomoriState.server_id,
+      userId,
+      null,
+      Boolean(persona.speech_voice_id),
+    );
     const legacyKey =
       !targets.clone &&
       (!userId || (await loadSpeechRoutingPolicy(context.tomoriState.server_id, userId)).serverAllowed)
@@ -234,13 +247,14 @@ export class GenerateVoiceMessageTool extends BaseTool {
         : "";
     const candidate = resolveVoiceSourceCandidates({
       targets: { design: speechTargetSource(targets.design), clone: speechTargetSource(targets.clone) },
+      elevenLabsAvailable: Boolean(targets.elevenLabs),
       legacyElevenLabsAvailable: Boolean(legacyKey),
       persona,
     })[0];
     if (!candidate) {
       return { success: false, error: "No configured persona voice matches the server's speech selections." };
     }
-    const speechEndpoint = candidate.shape === "design" ? targets.design : targets.clone;
+    const speechEndpoint = speechTargetForSource(targets, candidate.shape);
     const snapshot = context.streamContext?.speechToolState?.selection;
     if (snapshot && snapshot !== voiceSelectionSnapshot(speechEndpoint, candidate)) {
       return {

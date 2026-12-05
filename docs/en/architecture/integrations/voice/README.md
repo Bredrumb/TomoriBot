@@ -186,9 +186,10 @@ The quote below the selector points to reference management.
 Clear actions name and remove only their own source, even if the provider changes before the click.
 The priority effect names the effective source and target and explains why a secondary source is used.
 Missing or incompatible targets produce a quote notice linking to `/config` > Models while authoring stays
-available. Generation retains the legacy optional ElevenLabs credential path; the persona selector shows an
-ElevenLabs catalogue only when ElevenLabs is the active Clone target. A saved ElevenLabs ID has a separate
-clear action beside the reference library when another Clone target or no Clone target is selected.
+available. The persona picker offers the ElevenLabs catalogue whenever the server has a registered
+key. A saved ElevenLabs voice ID can use a personal or server key even when another model fills
+Clone. With another Clone model selected, the available sample and design sources rank above the
+ElevenLabs voice.
 Saved descriptions, preset imports, and hosted synthesis share the 1,000-character description limit.
 
 ### Stored voice bindings

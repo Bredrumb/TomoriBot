@@ -95,6 +95,23 @@ describe("resolveVoiceSourceCapabilities", () => {
 });
 
 describe("resolveVoiceSourceCandidates", () => {
+  it("ranks standalone ElevenLabs voices after compatible samples and descriptions", () => {
+    const persona = {
+      speech_voice_id: "voice-id",
+      speech_voice_sample_id: 7,
+      speech_voice_design_prompt: "Warm narration",
+      voice_source_priority: "clone" as const,
+    };
+    const design = makeEndpoint("tts-clone", "voice-design");
+    const clone = makeEndpoint("tts-clone");
+    expect(
+      ids(resolveVoiceSourceCandidates({ targets: { design, clone }, persona, elevenLabsAvailable: true })),
+    ).toEqual(["persona-sample", "persona-design", "elevenlabs"]);
+    expect(
+      ids(resolveVoiceSourceCandidates({ targets: { design, clone: makeEndpoint("elevenlabs") }, persona }))[0],
+    ).toBe("elevenlabs");
+  });
+
   it("resolves saved priority across hosted pairs and a shared Auto target as inputs or selections disappear", () => {
     const hosted = {
       design: speechModelSchema.parse({

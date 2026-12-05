@@ -52,6 +52,7 @@ import {
   hostedSpeechScriptMarkup,
   resolveSpeechTargets,
   speechTargetSource,
+  speechTargetForSource,
   speechTargetFingerprint,
   speechTargetLabel,
   type SpeechTargetResult,
@@ -429,15 +430,19 @@ export async function execute(
     "speech",
   );
   if (modelSelection === false) return;
-  const targets = await resolveSpeechTargets(mainPersona.server_id, userData.user_id, modelSelection);
+  const targets = await resolveSpeechTargets(
+    mainPersona.server_id,
+    userData.user_id,
+    modelSelection,
+    Boolean(persona.speech_voice_id),
+  );
   let elevenLabsApiKey =
-    targets.clone?.endpoint?.api_style === "elevenlabs"
-      ? targets.clone.apiKey
-      : !modelSelection &&
-          !targets.clone &&
-          (!userData.user_id || (await loadSpeechRoutingPolicy(mainPersona.server_id, userData.user_id)).serverAllowed)
-        ? ((await getOptApiKey(mainPersona.server_id, ELEVENLABS_SERVICE_NAME)) ?? "")
-        : "";
+    speechTargetForSource(targets, "elevenlabs")?.apiKey ??
+    (!modelSelection &&
+    !targets.clone &&
+    (!userData.user_id || (await loadSpeechRoutingPolicy(mainPersona.server_id, userData.user_id)).serverAllowed)
+      ? ((await getOptApiKey(mainPersona.server_id, ELEVENLABS_SERVICE_NAME)) ?? "")
+      : "");
 
   const uploadAttachment = interaction.options.getAttachment("voice_sample");
   if (uploadAttachment) {
@@ -471,6 +476,7 @@ export async function execute(
   const personaSampleName = await resolvePersonaSampleName(persona);
   const candidateInput = {
     targets: { design: speechTargetSource(targets.design), clone: speechTargetSource(targets.clone) },
+    elevenLabsAvailable: Boolean(targets.elevenLabs),
     legacyElevenLabsAvailable: !targets.clone && Boolean(elevenLabsApiKey),
     persona,
     personaSampleName,
@@ -542,9 +548,8 @@ export async function execute(
   }
 
   const defaultSource = selectDefaultVoiceSource(candidates);
-  const defaultEndpoint = defaultSource?.shape === "design" ? targets.design?.endpoint : targets.clone?.endpoint;
-  let effectiveEndpoint = defaultEndpoint ?? null;
-  let speechEndpoint = defaultSource?.shape === "design" ? targets.design : targets.clone;
+  let speechEndpoint = speechTargetForSource(targets, defaultSource?.shape);
+  let effectiveEndpoint = speechEndpoint?.endpoint ?? null;
 
   // Keyed off the resolved candidate rather than the endpoint because a legacy ElevenLabs persona can lack a speech
   // endpoint while still falling back to its ElevenLabs voice ID.
@@ -642,37 +647,42 @@ export async function execute(
   }
 
   const selectedSourceId = modalResult.values?.[VOICE_MESSAGE_SOURCE_INPUT_ID] ?? defaultSource?.id;
+  const freshPersona = (await personaRepository.loadAllForServer(serverDiscId)).find(
+    (entry) => entry.persona_id === persona.persona_id,
+  );
   let freshTargets: Awaited<ReturnType<typeof resolveSpeechTargets>>;
   try {
-    freshTargets = await resolveSpeechTargets(mainPersona.server_id, userData.user_id, modelSelection);
+    freshTargets = await resolveSpeechTargets(
+      mainPersona.server_id,
+      userData.user_id,
+      modelSelection,
+      Boolean(freshPersona?.speech_voice_id),
+    );
   } catch (error) {
     if (!(error instanceof GenerationModelUnavailableError)) throw error;
     await replyGenerationModelUnavailable(modalInteraction, locale);
     return;
   }
-  const freshPersona = (await personaRepository.loadAllForServer(serverDiscId)).find(
-    (entry) => entry.persona_id === persona.persona_id,
-  );
   elevenLabsApiKey =
-    freshTargets.clone?.endpoint?.api_style === "elevenlabs"
-      ? freshTargets.clone.apiKey
-      : !modelSelection &&
-          !freshTargets.clone &&
-          (!userData.user_id || (await loadSpeechRoutingPolicy(mainPersona.server_id, userData.user_id)).serverAllowed)
-        ? ((await getOptApiKey(mainPersona.server_id, ELEVENLABS_SERVICE_NAME)) ?? "")
-        : "";
+    speechTargetForSource(freshTargets, "elevenlabs")?.apiKey ??
+    (!modelSelection &&
+    !freshTargets.clone &&
+    (!userData.user_id || (await loadSpeechRoutingPolicy(mainPersona.server_id, userData.user_id)).serverAllowed)
+      ? ((await getOptApiKey(mainPersona.server_id, ELEVENLABS_SERVICE_NAME)) ?? "")
+      : "");
   const freshCandidates = freshPersona
     ? resolveVoiceSourceCandidates({
         ...candidateInput,
         targets: { design: speechTargetSource(freshTargets.design), clone: speechTargetSource(freshTargets.clone) },
+        elevenLabsAvailable: Boolean(freshTargets.elevenLabs),
         legacyElevenLabsAvailable: !freshTargets.clone && Boolean(elevenLabsApiKey),
         persona: freshPersona,
       })
     : [];
   const selectedSource = freshCandidates.find((candidate) => candidate.id === selectedSourceId);
-  speechEndpoint = selectedSource?.shape === "design" ? freshTargets.design : freshTargets.clone;
+  speechEndpoint = speechTargetForSource(freshTargets, selectedSource?.shape);
   effectiveEndpoint = speechEndpoint?.endpoint ?? null;
-  const originalTarget = selectedSource?.shape === "design" ? targets.design : targets.clone;
+  const originalTarget = speechTargetForSource(targets, selectedSource?.shape);
   const originalSource = candidates.find((candidate) => candidate.id === selectedSourceId);
   const freshDenial = freshTargets.denials?.[originalSource?.shape === "design" ? "design" : "clone"];
   if (!selectedSource && freshDenial) {

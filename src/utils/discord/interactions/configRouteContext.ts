@@ -247,6 +247,7 @@ export interface ConfigRouteDependencies {
   ): Promise<ConfigPersonaMemoryView>;
   loadPersonaVoiceView(state: TomoriState, locale: string): Promise<ConfigPersonaVoiceView>;
   resolveActiveSpeechEndpoint(serverId: number, mode: "design" | "clone"): Promise<SpeechTargetResult | null>;
+  resolveRegisteredElevenLabsTarget(serverId: number): Promise<SpeechTargetResult | null>;
   fetchElevenLabsVoiceCatalog(apiKey: string): Promise<ElevenLabsVoiceCatalogResult>;
   setPersonaVoiceConfig(
     personaId: number,
