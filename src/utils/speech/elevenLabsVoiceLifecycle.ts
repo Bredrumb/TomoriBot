@@ -7,7 +7,6 @@ import * as speechRepo from "@/utils/db/repositories/SpeechRepository";
 import { log } from "@/utils/misc/logger";
 import type { SpeechTargetResult } from "@/utils/provider/speechEndpointResolver";
 import { decryptApiKey } from "@/utils/security/crypto";
-import { withStoredCredentialUsage } from "@/utils/security/apiKeyRetention";
 import { HOSTED_SPEECH_LIMITS } from "@/utils/speech/hostedSpeech";
 import { loadStoredVoiceSampleBuffer } from "@/utils/storage/voiceSampleStorage";
 
@@ -20,9 +19,10 @@ export async function cleanupElevenLabsVoiceBindings(
   for (const binding of pending) {
     try {
       if (binding.deleteOnRetire) {
-        if (!binding.apiKey || signal.aborted) continue;
+        if (!binding.apiKey) continue;
+        signal.throwIfAborted();
         const key = await decryptApiKey(binding.apiKey, binding.keyVersion);
-        await withStoredCredentialUsage(binding.apiKey, key, () => deleteElevenLabsVoice(key, binding.voiceId, signal));
+        await deleteElevenLabsVoice(key, binding.voiceId, signal);
       }
       await speechRepo.deleteSpeechVoiceBinding(binding.id, db);
     } catch (error) {
@@ -42,6 +42,9 @@ export async function cleanupElevenLabsCredentialBeforeChange(
   db: SQL = sql,
 ): Promise<void> {
   try {
+    if (db !== sql && owner.kind === "personal") {
+      await db`SELECT 1 FROM users WHERE user_id = ${owner.ownerId} FOR UPDATE`;
+    }
     const credential = await speechRepo.loadSpeechCredentialForCleanup(owner, provider, db, db !== sql);
     if (!credential || (nextCiphertext && credential.apiKey.equals(nextCiphertext))) return;
     await speechRepo.retireSpeechCredentialBindings(credential.credentialId, owner.kind, db);

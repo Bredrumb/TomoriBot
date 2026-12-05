@@ -200,7 +200,9 @@ A unique index retains one active identity during concurrent creation.
 ElevenLabs clones are keyed by sample, credential, and credential revision. The credential lock
 serializes first use across shards, so concurrent requests reuse the same clone. Deleting the sample
 retires its bindings. Credential replacement and connection removal attempt cleanup with the old key
-before its bindings can be lost.
+before its bindings can be lost. The voice library imports only owned Instant Voice Clones and
+publishes the normalized sample and its binding together. The binding reuses the original ID on
+the importing credential. Retirement removes that binding without deleting the account's voice.
 
 Prompt edits and credential ciphertext replacement mark bindings for deletion. Changing source
 priority preserves them. Persona deletion retains the remote voice ID as a pending deletion with no

@@ -44,8 +44,9 @@ export function elevenLabsErrorCode(detail: string): string | undefined {
     const payload = JSON.parse(detail.slice(detail.indexOf(": ") + 2)) as {
       detail?: { code?: unknown; status?: unknown };
     } | null;
-    const code = payload?.detail?.code ?? payload?.detail?.status;
-    return typeof code === "string" ? code : undefined;
+    const code = payload?.detail?.code;
+    const status = payload?.detail?.status;
+    return typeof code === "string" ? code : typeof status === "string" ? status : undefined;
   } catch {
     return undefined;
   }
