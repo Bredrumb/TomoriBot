@@ -45,9 +45,10 @@ selected target and the initiating member's access identity. The queued turn rec
 context item that names the actor, the selected target, the action, and the reason, with the delivered
 message ID in metadata. `/reward` and `/punish` use the same event builder and take the message they
 posted as the trigger, so a later message or embed cannot redirect the reaction. That message comes
-from a single-use webhook named after the member and registered to them, so history, reply targeting,
-and block checks credit it to that member. Where the bot cannot manage webhooks in the channel, or the
-webhook send fails, the command posts the embed as its own interaction reply instead. The receiving turn uses the
+from a single-use webhook named after the member and registered to them, so history and block checks
+credit it to that member. A reply to that message triggers no turn. Where the bot cannot manage
+webhooks in the channel, or the webhook send fails, the command posts the embed as its own
+interaction reply instead. The receiving turn uses the
 delivered embed's history text when present and replaces that history entry with one recent `user`
 item formatted as `[System: <gesture> <tool hint>]`. The trigger stays separate from adjacent notices
 during history merging. If the message is outside the fetched history, the injected event supplies

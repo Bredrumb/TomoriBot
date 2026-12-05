@@ -183,7 +183,6 @@ const voiceEndpointEntry: ProviderPanelEntry = {
   displayName: "voicebox",
   savedAt: null,
   connectionIds: [88, 89],
-  isPreset: false,
   connectionDetails: [
     {
       connectionId: 88,
@@ -359,8 +358,6 @@ describe("providers routes", () => {
           connectionId: 73,
           label: "ep",
           endpointUrl: "https://example.com",
-          apiStyles: ["openai-compatible"],
-          isPreset: false,
         },
         "nonce1234567",
       ).custom_id,
@@ -414,7 +411,6 @@ describe("providers routes", () => {
             displayName: "EP",
             savedAt: null,
             connectionIds: [73],
-            isPreset: false,
             connectionDetails: [
               {
                 connectionId: 73,
@@ -666,7 +662,6 @@ describe("providers routes", () => {
                 vramHandoff: null,
               },
             ],
-            isPreset: false,
             capabilities: [],
           },
         ],
@@ -1066,7 +1061,6 @@ describe("providers routes", () => {
                   vramHandoff: null,
                 },
               ],
-              isPreset: false,
               capabilities: [
                 {
                   capability: "image" as const,
@@ -1140,7 +1134,6 @@ describe("providers routes", () => {
               displayName: "juno",
               savedAt: null,
               connectionIds: [73],
-              isPreset: false,
               connectionDetails: [
                 {
                   connectionId: 73,
@@ -1245,7 +1238,6 @@ describe("providers routes", () => {
                   vramHandoff: null,
                 },
               ],
-              isPreset: false,
               capabilities: [],
             },
           ],
@@ -1428,7 +1420,6 @@ describe("providers routes", () => {
                   vramHandoff: null,
                 },
               ],
-              isPreset: false,
               capabilities: [{ capability: "text" as const, availability: "available" as const, models: [] }],
             },
           ],
@@ -1496,7 +1487,6 @@ describe("providers routes", () => {
                   vramHandoff: null,
                 },
               ],
-              isPreset: false,
               capabilities: [
                 {
                   capability: "speech" as const,
@@ -1533,7 +1523,6 @@ describe("providers routes", () => {
       codeName: "chatterbox-v1",
       speech: {
         settings: { voiceMode: "auto", scriptMarkup: "emoji", supportsInstruct: true },
-        allowVoiceMode: true,
       },
     });
   });
@@ -1589,7 +1578,6 @@ describe("providers routes", () => {
                   vramHandoff: null,
                 },
               ],
-              isPreset: false,
               capabilities: [
                 {
                   capability: "speech" as const,
@@ -1670,7 +1658,6 @@ describe("providers routes", () => {
                   vramHandoff: null,
                 },
               ],
-              isPreset: false,
               capabilities: [
                 { capability: "text" as const, availability: "available" as const, models: [] },
                 { capability: "speech" as const, availability: "unavailable" as const, models: [] },
@@ -2192,7 +2179,6 @@ describe("Decision registration routes", () => {
     displayName: "Fixture Decisions",
     savedAt: null,
     connectionIds: [73],
-    isPreset: false,
     connectionDetails: [
       {
         connectionId: 73,

@@ -57,7 +57,6 @@ interface CuratedProviderPanelEntry extends ProviderPanelEntryBase {
 export interface EndpointProviderPanelEntry extends ProviderPanelEntryBase {
   kind: "endpoint";
   connectionIds: number[];
-  isPreset: boolean;
   connectionDetails: Array<{
     connectionId: number;
     endpointUrl: string;

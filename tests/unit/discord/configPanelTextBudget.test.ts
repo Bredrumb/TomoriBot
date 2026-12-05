@@ -455,6 +455,7 @@ function makeVoicesView(samples: readonly VoiceSampleRow[], totalSampleCount: nu
     totalSampleCount,
     start,
     selectedIndex: start < totalSampleCount ? start : null,
+    canImportElevenLabs: true,
     ...(selectedSample?.sample_id !== undefined
       ? {
           preview: {
@@ -1737,18 +1738,18 @@ describe("voices page text and component budgeting", () => {
       );
     }));
 
-  it("observes the 27-component receipt and deep-page ceiling from the rendered payload", () => {
+  it("observes the 28-component receipt and deep-page ceiling from the rendered payload", () => {
     const payload = buildVoicePayload("en-US", true, VOICE_SAMPLES.slice(24, 48), VOICE_SAMPLES.length, 24);
     expectValidVoicePayload(payload);
 
     const observedCount = countRenderedComponents(payload);
-    expect(observedCount).toBe(27);
+    expect(observedCount).toBe(28);
 
     const payloadWithOverGenerousReserve = {
       ...payload,
       components: [...payload.components, { type: ComponentType.TextDisplay, content: "Reserve" }],
     };
-    expect(countRenderedComponents(payloadWithOverGenerousReserve)).toBeGreaterThan(27);
+    expect(countRenderedComponents(payloadWithOverGenerousReserve)).toBeGreaterThan(28);
   });
 });
 
@@ -1765,6 +1766,11 @@ describe("Persona Voice page text and component budgeting", () => {
       ref_text,
       duration_ms,
     })),
+  });
+
+  const elevenLabsVoiceView = (): ConfigPersonaVoiceView => ({
+    ...makePersonaVoiceView("tts-clone"),
+    elevenLabsAvailable: true,
   });
 
   const buildVoicePayload = (
@@ -1847,8 +1853,9 @@ describe("Persona Voice page text and component budgeting", () => {
                   expect(voiceSelector).toBeDefined();
                   const options = voiceSelector?.options as unknown[];
                   expect(options).toHaveLength(25);
-                  expect((options[0] as Record<string, unknown>).value).toBe("none:reference");
-                  expect((options.at(-1) as Record<string, unknown>).value).toBe("23");
+                  expect((options[0] as Record<string, unknown>).value).toBe(CONFIG_VOICE_SAMPLE_ADD_VALUE);
+                  expect((options[1] as Record<string, unknown>).value).toBe("none:reference");
+                  expect((options.at(-1) as Record<string, unknown>).value).toBe("22");
                 },
               );
             }
@@ -1918,6 +1925,12 @@ describe("Persona Voice page text and component budgeting", () => {
     expect(coveredPositions).toEqual(new Set(VOICE_SAMPLES.map((_sample, index) => index)));
   });
 
+  it("disables the reference selector when no persona is selected", () => {
+    const payload = buildVoicePayload("en-US", false, { selectedPersonaId: null, personaVoiceView: undefined });
+    const selector = getStringSelectMenus(payload).find((menu) => String(menu.customId).includes("voice-select"));
+    expect(selector?.disabled).toBe(true);
+  });
+
   it("renders a disabled endpoint control without leaking a stored unsupported prompt", () => {
     const missing = buildVoicePayload("en-US", false, {
       personaVoiceView: makePersonaVoiceView(null),
@@ -1980,7 +1993,7 @@ describe("Persona Voice page text and component budgeting", () => {
     for (const personaVoiceView of [
       makePersonaVoiceView(null),
       makePersonaVoiceView("tts-clone", VOICE_SAMPLES, false),
-      makePersonaVoiceView("elevenlabs"),
+      elevenLabsVoiceView(),
     ]) {
       const payload = buildVoicePayload("en-US", false, { personaVoiceView });
       const finalTextDisplay = getTextDisplays(payload).at(-1);
@@ -2073,7 +2086,7 @@ describe("Persona Voice page text and component budgeting", () => {
                   ),
                   selectedPersonaAvatarUrl: avatarPresent ? "https://cdn.example/avatar.png" : null,
                   personaVoiceView: {
-                    ...makePersonaVoiceView("elevenlabs"),
+                    ...elevenLabsVoiceView(),
                     effectiveSource,
                     effectiveTarget: "ElevenLabs",
                   },
@@ -2083,7 +2096,7 @@ describe("Persona Voice page text and component budgeting", () => {
                 assertValid(payload, 35 + (receipt ? 2 : 0) + (avatarPresent ? 2 : 0));
                 const pageRow = (payload.components as unknown[])
                   .flatMap((container) => ((container as { components?: unknown[] }).components ?? []) as unknown[])
-                  .find((component) => JSON.stringify(component).includes(":voice-page:")) as
+                  .find((component) => JSON.stringify(component).includes(":voice-provider-page:")) as
                   | ActionRowData<ButtonComponentData>
                   | undefined;
                 expect(pageRow?.components.at(-1)).toMatchObject({
@@ -2101,7 +2114,7 @@ describe("Persona Voice page text and component budgeting", () => {
                 expect(
                   options.slice(1).every((option) => /^voice:\d+:[A-Za-z0-9_-]+$/.test(String(option.value))),
                 ).toBe(true);
-                expect(JSON.stringify(payload)).toContain(":voice-page:");
+                expect(JSON.stringify(payload)).toContain(":voice-provider-page:");
                 expect(JSON.stringify(payload)).not.toContain("external-voice-id-48");
                 expect(JSON.stringify(payload)).toContain("stored but hidden by provider mode");
               },
@@ -2113,7 +2126,7 @@ describe("Persona Voice page text and component budgeting", () => {
     cases.expectNoFailures();
 
     const onePage = buildVoicePayload("en-US", false, {
-      personaVoiceView: makePersonaVoiceView("elevenlabs"),
+      personaVoiceView: elevenLabsVoiceView(),
       personaVoiceRemoteView: { voices: remoteView.voices?.slice(0, 25), catalogFingerprint: "short-catalog" },
     });
     expect(
@@ -2123,7 +2136,7 @@ describe("Persona Voice page text and component budgeting", () => {
     const coveredPositions = new Set<number>();
     for (const pageStart of [0, 25, 50]) {
       const pagePayload = buildVoicePayload("en-US", false, {
-        personaVoiceView: makePersonaVoiceView("elevenlabs"),
+        personaVoiceView: elevenLabsVoiceView(),
         personaVoiceRemoteView: { ...remoteView, pageStart: undefined },
         personaVoicePageStart: pageStart,
       });

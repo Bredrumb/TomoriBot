@@ -5,8 +5,8 @@ sidebar:
 ---
 
 TomoriBot can send voice replies with text-to-speech (TTS) and understand audio messages through
-speech-to-text (STT). Choose speech providers in `/providers` or configure your own Google or
-OpenRouter speech models in `/personal providers`.
+speech-to-text (STT). Choose speech providers in `/providers` or configure your own Google,
+OpenRouter, or ElevenLabs speech models in `/personal providers`.
 
 ## Text-to-speech
 <!-- anchor: text-to-speech -->
@@ -32,28 +32,49 @@ without changing the persona's saved voice.
 
 ### Providers and models
 
-Google supports voice design, while OpenRouter offers voice design and cloning models. Configure
-models under `/config` > `Models` > `Switch Models`, or choose personal models under
-`/personal config`. Personal model failures may use the server's model if server fallback is enabled.
+Google supports voice design, OpenRouter offers voice design and cloning models, and ElevenLabs
+offers cloning models. Configure models under `/config` > `Models` > `Switch Models`, or choose
+personal models under `/personal config`. Personal model failures may use the server's model if server fallback is enabled.
 An explicitly selected one-off model does not fall back to another model.
 
 ElevenLabs offers cloud voices and transcription. Add its key through `/providers` and assign a
-voice to each persona. Its free plan supports premade voices and has usage limits.
+voice to each persona. Adding the key selects `eleven_v4` for Voice Clone. You can switch to
+`eleven_v4_turbo` (faster, half the credits per character), `eleven_v3`, or
+`eleven_multilingual_v2` (for voices tuned before v3). The v3 and v4 models act out bracket cues
+such as `[whispers]`; `eleven_multilingual_v2` removes them before speaking. You can also add a key
+in `/personal providers` and choose ElevenLabs models in `/personal config`. A persona voice from
+another account uses the server key if server fallback is enabled. When you switch to another Clone model, personas can
+still use their ElevenLabs voice if the selected models cannot speak their sample or description.
+Remove the ElevenLabs key in `/providers` to stop those requests on the server account.
+
+ElevenLabs can also speak a persona's saved voice sample. Assign the sample from the voice library
+and select ElevenLabs for Clone. The first request creates a voice in the account whose key is in
+use. This needs Instant Voice Cloning and a free voice slot. Personas that share a sample reuse
+the same clone on that account. The account owner can download the clip from ElevenLabs.
+
+To bring an existing Instant Voice Clone into TomoriBot, select an ElevenLabs model for Voice Clone
+in `/config` > `Models` > `Switch Models`. Then open `TTS Parameters & Voices` and select
+`Import from ElevenLabs`. The workspace's ElevenLabs account must own the clone. The import joins
+its uploaded clips into one library sample.
+Assign that sample to a persona to use it with another Clone model.
 
 For local voice cloning and voice design, see the
 [Text-to-Speech guides](/self-hosting/local-endpoints/text-to-speech/). Local cloning requires a
-reference sample, which you can upload under `/config` > `Models` > `TTS Parameters & Voices`.
+reference sample. Choose **+ Add Sample** in the voice list under `/config` > `Persona` > `Voice` to
+upload one and give it to that persona in one step, or manage the whole library under `/config` >
+`Models` > `TTS Parameters & Voices`.
 
 ## Speech-to-text
 <!-- anchor: speech-to-text -->
 
 A transcription model turns audio attachments into text TomoriBot can use in conversation. Choose it
 separately from TTS under `/config` > `Models` > `Switch Models` by picking a provider, then a model.
-Choose `- No Model` to stop transcription on the server's key. Google, Vertex AI, and OpenRouter
-offer hosted transcription models, and adding one of their keys picks its default model when nothing
+Choose `- No Model` to stop transcription on the server's key. Google, Vertex AI, OpenRouter, and
+ElevenLabs offer hosted transcription models, and adding one of their keys picks its default model when nothing
 else transcribes yet. OpenRouter lists many transcription models; register any of them by its model
-ID in `/providers`. Adding ElevenLabs also registers a transcription endpoint. For local options, see
-the [Speech-to-Text guides](/self-hosting/local-endpoints/speech-to-text/).
+ID in `/providers`. ElevenLabs offers `scribe_v3` (the default) and the older `scribe_v2`. Custom
+transcription endpoints are server-only. For local options, see the
+[Speech-to-Text guides](/self-hosting/local-endpoints/speech-to-text/).
 
 You can also pick a personal transcription model under `/personal config`. Your own voice messages
 then use your key first and fall back to the server's model if server fallback is enabled. Hosted

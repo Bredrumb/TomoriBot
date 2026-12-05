@@ -45,6 +45,7 @@ import {
   buildProviderModelModalFieldId,
   buildEditProviderModal,
   buildEditProviderModalFieldId,
+  providerAcceptsRotationKeys,
   buildEditEndpointModal,
   buildEditEndpointModalFieldId,
   offeredChatCompatFlags,
@@ -480,15 +481,7 @@ function speechModalDefaults(
 ): Pick<ProviderModelModalDefaults, "speech"> {
   if (capability !== "speech" || !section.apiStyle) return {};
 
-  // Only a `tts-clone` server implements the clone/VoiceDesign/Auto split; `isVoiceDesignEndpoint`
-  // requires that api style, so offering it for the ElevenLabs preset would store a dead value.
-  const apiStyle = section.apiStyle ?? "tts-clone";
-  return {
-    speech: {
-      settings: editing?.speechSettings ?? getDefaultSpeechEndpointSettings(apiStyle),
-      allowVoiceMode: apiStyle === "tts-clone",
-    },
-  };
+  return { speech: { settings: editing?.speechSettings ?? getDefaultSpeechEndpointSettings() } };
 }
 
 function endpointEditContext(scope: LoadedProviderPanelScope, connectionId: number): EditEndpointModalContext | null {
@@ -500,17 +493,15 @@ function endpointEditContext(scope: LoadedProviderPanelScope, connectionId: numb
     connectionId: entry.connectionIds[0] ?? connectionId,
     label: entry.displayName,
     endpointUrl: entry.connectionDetails[0]?.endpointUrl ?? "",
-    apiStyles: [...new Set(entry.connectionDetails.map((detail) => detail.apiStyle))],
-    isPreset: entry.isPreset,
     vramHandoffEnabled: endpointVramHandoffState(entry),
   };
 }
 
-// Sentinel `undefined` (distinct from `false`) is returned for presets or groups without text connections, so the
-// edit modal omits the VRAM handoff option.
+// Sentinel `undefined` (distinct from `false`) is returned for groups without text connections, so the edit modal
+// omits the VRAM handoff option.
 function endpointVramHandoffState(entry: EndpointProviderPanelEntry): boolean | undefined {
   const textDetails = entry.connectionDetails.filter((detail) => detail.capability === "text");
-  if (entry.isPreset || textDetails.length === 0) return undefined;
+  if (textDetails.length === 0) return undefined;
   return textDetails.some((detail) => detail.vramHandoff !== null);
 }
 
@@ -1128,7 +1119,7 @@ export function createProvidersInteractionRoute(
               provider: route.provider,
               apiKey: modal.fields.getTextInputValue(buildEditProviderModalFieldId("api-key", route.nonce)),
               rotationKey:
-                route.provider === "brave" || !configuration.allowRotation
+                !configuration.allowRotation || !providerAcceptsRotationKeys(route.provider)
                   ? ""
                   : modal.fields.getTextInputValue(buildEditProviderModalFieldId("rotation-key", route.nonce)),
               deleteRotationKeys: deleteRotation,
@@ -1173,12 +1164,8 @@ export function createProvidersInteractionRoute(
               serverDiscId: interaction.guildId ?? interaction.user.id,
               ...scope,
               entryId,
-              label: entry.isPreset
-                ? entry.displayName
-                : modal.fields.getTextInputValue(buildEditEndpointModalFieldId("label", route.nonce)),
-              endpointUrl: entry.isPreset
-                ? ""
-                : modal.fields.getTextInputValue(buildEditEndpointModalFieldId("url", route.nonce)),
+              label: modal.fields.getTextInputValue(buildEditEndpointModalFieldId("label", route.nonce)),
+              endpointUrl: modal.fields.getTextInputValue(buildEditEndpointModalFieldId("url", route.nonce)),
               authToken: modal.fields.getTextInputValue(buildEditEndpointModalFieldId("auth-token", route.nonce)),
               // Re-derived from the entry rather than the submission: a group that gained or lost its
               // text connection since the modal opened must not have its stored value rewritten.

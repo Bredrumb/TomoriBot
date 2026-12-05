@@ -1,19 +1,20 @@
 import { describe, expect, it, mock } from "bun:test";
-import type { CustomEndpointRow } from "@/types/db/schema";
+import { speechModelSchema, type CustomEndpointRow } from "@/types/db/schema";
 import type { TtsCloneResult } from "@/providers/custom/styles/ttsCloningAdapter";
-import * as realElevenLabsAdapter from "@/providers/custom/styles/elevenLabsAdapter";
+import * as realElevenLabsTts from "@/utils/audio/elevenLabsTts";
 import * as realTtsCloningAdapter from "@/providers/custom/styles/ttsCloningAdapter";
 import * as realTtsVoiceDesignAdapter from "@/providers/custom/styles/ttsVoiceDesignAdapter";
 import { createScopedModuleMocker } from "../../helpers/mockSurface";
 import { resolveVoiceSourceCapabilities } from "@/utils/speech/voiceSourceCapabilities";
 import { synthesizeVoiceMessage, type ResolvedVoiceSource } from "@/utils/speech/voiceMessageSynthesis";
+import type { ElevenLabsSpeechTarget } from "@/utils/provider/speechEndpointResolver";
 
 type VoiceMode = "clone" | "voice-design" | "auto";
 
 const backendCalls: string[] = [];
 const cloneRequests: Array<Record<string, unknown>> = [];
 const designRequests: Array<Record<string, unknown>> = [];
-const elevenLabsSettings: Array<Record<string, unknown> | undefined> = [];
+const elevenLabsRequests: Array<{ modelId: string; voiceSettings?: Record<string, unknown> }> = [];
 
 const OK_RESULT: TtsCloneResult = {
   success: true,
@@ -38,16 +39,16 @@ const designMock = mock(async (request: Record<string, unknown>) => {
   designRequests.push(request);
   return OK_RESULT;
 });
-const elevenLabsMock = mock(async (request: { voiceSettings?: Record<string, unknown> }) => {
+const elevenLabsMock = mock(async (request: { modelId: string; voiceSettings?: Record<string, unknown> }) => {
   backendCalls.push("elevenlabs");
-  elevenLabsSettings.push(request.voiceSettings);
+  elevenLabsRequests.push(request);
   return { success: true, audioBuffer: Buffer.from("audio"), contentType: "audio/mpeg", extension: "mp3" };
 });
 
 const scopedMock = createScopedModuleMocker(mock, {
   "@/providers/custom/styles/ttsCloningAdapter": realTtsCloningAdapter,
   "@/providers/custom/styles/ttsVoiceDesignAdapter": realTtsVoiceDesignAdapter,
-  "@/providers/custom/styles/elevenLabsAdapter": realElevenLabsAdapter,
+  "@/utils/audio/elevenLabsTts": realElevenLabsTts,
 });
 
 // Overrides stay plain own properties on ESM namespace factories so createScopedModuleMocker can restore real
@@ -63,9 +64,9 @@ scopedMock.module("@/providers/custom/styles/ttsVoiceDesignAdapter", () => ({
   synthesizeSpeechViaTtsVoiceDesign: designMock,
 }));
 
-scopedMock.module("@/providers/custom/styles/elevenLabsAdapter", () => ({
-  ...realElevenLabsAdapter,
-  synthesizeSpeechViaElevenLabsAdapter: elevenLabsMock,
+scopedMock.module("@/utils/audio/elevenLabsTts", () => ({
+  ...realElevenLabsTts,
+  synthesizeSpeechWithElevenLabs: elevenLabsMock,
 }));
 
 function makeEndpoint(options: {
@@ -86,11 +87,23 @@ function makeEndpoint(options: {
   } as unknown as CustomEndpointRow;
 }
 
+function elevenLabsTarget(codename = "eleven_v4"): ElevenLabsSpeechTarget {
+  return {
+    kind: "hosted-model",
+    endpoint: null,
+    apiKey: "elevenlabs-key",
+    model: speechModelSchema.parse({ speech_model_id: 9, provider: "elevenlabs", codename, voice_mode: "clone" }),
+    owner: { kind: "server", ownerId: 1 },
+    credentialId: 3,
+    credentialRevision: 1,
+    credentialProvider: "elevenlabs",
+  } as ElevenLabsSpeechTarget;
+}
+
 async function dispatch(
-  endpoint: CustomEndpointRow | null,
+  endpoint: CustomEndpointRow | ElevenLabsSpeechTarget | null,
   source: ResolvedVoiceSource,
   overrides: {
-    elevenLabsApiKey?: string;
     voiceInstructions?: string;
     elevenLabsVoiceSettings?: Record<string, unknown>;
   } = {},
@@ -98,12 +111,13 @@ async function dispatch(
   backendCalls.length = 0;
   cloneRequests.length = 0;
   designRequests.length = 0;
-  elevenLabsSettings.length = 0;
+  elevenLabsRequests.length = 0;
 
+  const hosted = endpoint && "kind" in endpoint ? endpoint : null;
   const result = await synthesizeVoiceMessage({
-    endpoint,
+    ...(hosted ? { target: hosted } : {}),
+    endpoint: hosted ? null : (endpoint as CustomEndpointRow | null),
     endpointApiKey: "endpoint-key",
-    elevenLabsApiKey: overrides.elevenLabsApiKey ?? "elevenlabs-key",
     source,
     script: "Good morning",
     ...(overrides.voiceInstructions ? { voiceInstructions: overrides.voiceInstructions } : {}),
@@ -130,7 +144,6 @@ describe("synthesizeVoiceMessage design sources", () => {
         target: { kind: "custom-endpoint", endpoint, apiKey: "endpoint-key", owner: { kind: "server", ownerId: 1 } },
         endpoint,
         endpointApiKey: "endpoint-key",
-        elevenLabsApiKey: "",
         script: "Hello",
         source: DESIGN_SOURCE,
       });
@@ -181,11 +194,11 @@ describe("synthesizeVoiceMessage design sources", () => {
   });
 
   it("refuses a design source on ElevenLabs without reaching a backend", async () => {
-    const { calls, result } = await dispatch(makeEndpoint({ apiStyle: "elevenlabs" }), DESIGN_SOURCE);
+    const { calls, result } = await dispatch(elevenLabsTarget(), DESIGN_SOURCE);
 
     expect(calls).toEqual([]);
     expect(result.success).toBe(false);
-    expect(result.details).toContain("does not support instruct-based voice design");
+    expect(result.errorKind).toBe("invalid_request");
   });
 
   it("refuses a design source when no endpoint is active", async () => {
@@ -249,8 +262,8 @@ describe("synthesizeVoiceMessage clone sources", () => {
     expect(result.backendKey).toBe("tts-clone");
   });
 
-  it("refuses a clone source on ElevenLabs without reaching a backend", async () => {
-    const { calls, result } = await dispatch(makeEndpoint({ apiStyle: "elevenlabs" }), CLONE_SOURCE);
+  it("refuses an ad-hoc upload on ElevenLabs without reaching a backend", async () => {
+    const { calls, result } = await dispatch(elevenLabsTarget(), CLONE_BUFFER_SOURCE);
 
     expect(calls).toEqual([]);
     expect(result.success).toBe(false);
@@ -265,33 +278,31 @@ describe("synthesizeVoiceMessage clone sources", () => {
 });
 
 describe("synthesizeVoiceMessage ElevenLabs sources", () => {
-  it("reaches the ElevenLabs adapter", async () => {
-    const { calls, result } = await dispatch(makeEndpoint({ apiStyle: "elevenlabs" }), ELEVENLABS_SOURCE);
+  it("speaks with the selected ElevenLabs model", async () => {
+    for (const codename of ["eleven_v4", "eleven_v4_turbo", "eleven_multilingual_v2"]) {
+      const { calls, result } = await dispatch(elevenLabsTarget(codename), ELEVENLABS_SOURCE);
 
-    expect(calls).toEqual(["elevenlabs"]);
-    expect(result.backendKey).toBe("elevenlabs");
+      expect(calls).toEqual(["elevenlabs"]);
+      expect(elevenLabsRequests[0]?.modelId).toBe(codename);
+      expect(result.backendKey).toBe("elevenlabs");
+    }
   });
 
-  it("refuses without an API key, without reaching a backend", async () => {
-    const { calls, result } = await dispatch(makeEndpoint({ apiStyle: "elevenlabs" }), ELEVENLABS_SOURCE, {
-      elevenLabsApiKey: "",
-    });
+  it("refuses without an ElevenLabs credential, without reaching a backend", async () => {
+    const { calls, result } = await dispatch(null, ELEVENLABS_SOURCE);
 
     expect(calls).toEqual([]);
     expect(result.success).toBe(false);
     expect(result.backendKey).toBe("elevenlabs");
-    expect(result.details).toContain("No speech API key");
   });
 
   it("forwards per-invocation voice settings, and omits them when absent", async () => {
-    await dispatch(makeEndpoint({ apiStyle: "elevenlabs" }), ELEVENLABS_SOURCE, {
-      elevenLabsVoiceSettings: { stability: 0.3 },
-    });
-    expect(elevenLabsSettings).toEqual([{ stability: 0.3 }]);
+    await dispatch(elevenLabsTarget(), ELEVENLABS_SOURCE, { elevenLabsVoiceSettings: { stability: 0.3 } });
+    expect(elevenLabsRequests.map((request) => request.voiceSettings)).toEqual([{ stability: 0.3 }]);
 
-    await dispatch(makeEndpoint({ apiStyle: "elevenlabs" }), ELEVENLABS_SOURCE);
+    await dispatch(elevenLabsTarget(), ELEVENLABS_SOURCE);
     // Absent, not `{}`: the request body has to stay byte-identical to the provider defaults.
-    expect(elevenLabsSettings).toEqual([undefined]);
+    expect(elevenLabsRequests.map((request) => request.voiceSettings)).toEqual([undefined]);
   });
 });
 

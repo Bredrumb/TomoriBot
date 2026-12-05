@@ -52,7 +52,7 @@ function buttonCustomId(button: ButtonComponentData): string {
 
 describe("configVoicesPanel", () => {
   beforeAll(async () => initializeLocalizer());
-  it("renders non-empty body with all components in exact order through buildConfigModelsBody", () => {
+  it("renders a populated voice library with ElevenLabs import available", () => {
     const samples = Array.from({ length: CONFIG_VOICE_SAMPLE_PAGE_SIZE }, (_, i) => makeSample(i));
     const view: ConfigVoicesView = {
       turboEnabled: false,
@@ -62,6 +62,7 @@ describe("configVoicesPanel", () => {
       totalSampleCount: CONFIG_VOICE_SAMPLE_PAGE_SIZE * 2,
       start: 0,
       selectedIndex: 0,
+      canImportElevenLabs: true,
     };
 
     const components = buildConfigModelsBody({
@@ -113,7 +114,7 @@ describe("configVoicesPanel", () => {
 
     expect(components[7].type).toBe(ComponentType.ActionRow);
     const actionRow = components[7] as ActionRowData<ButtonComponentData>;
-    expect(actionRow.components.length).toBe(1);
+    expect(actionRow.components.length).toBe(2);
     const removeRoute = parseConfigPanelRoute(requireRoute(buttonCustomId(actionRow.components[0])));
     expect(removeRoute?.action).toBe("voice-sample-remove-view");
     expect(actionRow.components[0].disabled).toBe(false);

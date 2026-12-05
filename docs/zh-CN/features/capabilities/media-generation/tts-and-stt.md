@@ -6,7 +6,7 @@ sidebar:
 
 TomoriBot可以在Discord中说和听：通过文本转语音 (TTS) 发送语音回复，并通过语音转文本 (STT) 将音频消息转录到对话上下文中。
 
-在 `/providers` 中选择语音提供方，或用 `/personal providers` 使用你自己的 Google 或 OpenRouter 语音模型。你也可以在自己的硬件上运行本地语音模型。
+在 `/providers` 中选择语音提供方，或用 `/personal providers` 使用你自己的 Google、OpenRouter 或 ElevenLabs 语音模型。你也可以在自己的硬件上运行本地语音模型。
 
 ## 文本转语音
 <!-- anchor: text-to-speech -->
@@ -34,29 +34,19 @@ OpenRouter 按音频秒数对 Seed 计费，折合每分钟费用约为 Fish 的
 
 个人语音生成失败遵循服务器模型备用设置及服务器权限。成功备用会体现在指令回执中。提供方可能会对失败或取消的请求计费；台词和音频长度限制并不代表费用上限。
 
-### ElevenLabs（云端，最省事）
+### ElevenLabs
 
-1. 从 [ElevenLabs](https://elevenlabs.io/app/settings/api-keys) 获取API密钥。
-2. 运行`/providers`，选择`添加新提供方`，选择`ElevenLabs`，然后粘贴密钥。这个流程：
-   - 注册ElevenLabs语音端点和转录端点，
-   - 激活两个端点，
-   - （可选）立即将声音分配给一个人格。
-3. 在`/config` > `人格` > 语音中将语音分配给其他人格。在[ElevenLabs语音库](https://elevenlabs.io/app/voice-library)中浏览语音，你也可以在其中克隆自己的语音。
+ElevenLabs 提供云端声音、声音克隆模型和语音识别。在 `/providers` 中添加密钥并为人格分配声音，系统会将 `eleven_v4` 选为声音克隆模型。你也可以切换到 `eleven_v4_turbo`（速度更快，每个字符消耗一半额度）、`eleven_v3` 或 `eleven_multilingual_v2`（适用于 v3 之前调好的声音）。v3 和 v4 模型会演绎 `[whispers]` 这样的方括号提示；`eleven_multilingual_v2` 会在朗读前移除这些提示。
 
-在`/providers`中选择ElevenLabs，然后每当需要更新密钥时选择`编辑端点`。
+你也可以在 `/personal providers` 中添加密钥，并在 `/personal config` 中选择 ElevenLabs 模型。开启服务器备用后，来自其他账号的人格声音会使用服务器密钥。切换到其他声音克隆模型后，若所选模型无法使用人格的样本或描述，人格仍可使用其 ElevenLabs 声音。在 `/providers` 中移除 ElevenLabs 密钥可停止使用服务器账号发送这些请求。
 
-笔记：
+ElevenLabs 也可以使用人格保存的语音样本。先从语音库分配样本，再为声音克隆选择 ElevenLabs。首次请求会在所用密钥对应的账号中创建声音，需要即时语音克隆功能和空余声音槽位。共享样本的人格会复用该账号上的同一个克隆声音。账号所有者可以从 ElevenLabs 下载音频。
 
-- 在免费计划中，只有预制声音有效。浏览[预制语音列表](https://elevenlabs-sdk.mintlify.app/voices/premade-voices)。
-- 当她生成语音消息时，字符数就会被计算在内。免费套餐有每月限制，因此请监控你的ElevenLabs仪表板。
-- 语音回复需要`/config` > `权限`中的`voice_message_enabled`，并且活动人格必须分配有语音。
-- 更改`/config` > `人格` > 语音需要服务器中的“管理服务器”权限，并且在DM中仍可供所有者使用。
-
-在`/help`中，选择`功能`，然后选择`语音`，以进行Discord中的交互式演练。
+要导入现有的即时语音克隆，先在 `/config` > `模型` > `切换模型` 中为声音克隆选择 ElevenLabs 模型，再打开 `TTS 参数与语音` 并选择 `从 ElevenLabs 导入`。工作区的 ElevenLabs 账号必须拥有该克隆声音。导入时会将其上传的音频合并为一个语音库样本。将样本分配给人格后，就可以用于其他声音克隆模型。
 
 ### 本地语音克隆引擎（自部署）
 
-在自部署实例上，你可以运行本地语音克隆服务器。工作流程：启动服务器，在`/providers`中注册其连接和型号，在`/providers`中选择它，在`/config` > `模型` > TTS参数和语音中上传参考样本，然后在`/config` > `人格` >语音中分配它。接受任何音频格式（自动转换为单声道WAV）； 没有背景音乐的10到20秒剪辑效果最佳。
+在自部署实例上，你可以运行本地语音克隆服务器。工作流程：启动服务器，在 `/providers` 中注册其连接和模型，在 `/providers` 中选择它。本地克隆需要参考样本：在 `/config` > `人格` > `语音` 的语音列表中选择 **+ 添加样本**，即可一步上传并分配给该人格；也可以在 `/config` > `模型` > `TTS 参数与语音` 中管理整个样本库。接受任何音频格式（自动转换为单声道 WAV）；没有背景音乐的 10 到 20 秒剪辑效果最佳。
 
 每个引擎都有自己的设置指南：
 
@@ -70,7 +60,7 @@ OpenRouter 按音频秒数对 Seed 计费，折合每分钟费用约为 Fish 的
 ## 语音转文字
 <!-- anchor: speech-to-text -->
 
-转写模型将音频附件转换为 TomoriBot 可以在对话中使用的文本。在 `/config` > `模型` > `切换模型` 中先选提供方、再选模型，将其与 TTS 分开配置。选择 `- 无模型` 可以停止使用服务器密钥进行转写。Google、Vertex AI 和 OpenRouter 提供托管的转写模型，在还没有其他转写模型时，添加它们的密钥会自动选择默认模型。OpenRouter 列出了许多转写模型；可在 `/providers` 中通过模型 ID 注册任意模型。添加 ElevenLabs 也会同时注册转写端点。本地选项请参阅[语音识别指南](/self-hosting/local-endpoints/speech-to-text/)。
+转写模型将音频附件转换为 TomoriBot 可以在对话中使用的文本。在 `/config` > `模型` > `切换模型` 中先选提供方、再选模型，将其与 TTS 分开配置。选择 `- 无模型` 可以停止使用服务器密钥进行转写。Google、Vertex AI、OpenRouter 和 ElevenLabs 提供托管的转写模型，在还没有其他转写模型时，添加它们的密钥会自动选择默认模型。OpenRouter 列出了许多转写模型；可在 `/providers` 中通过模型 ID 注册任意模型。ElevenLabs 提供默认的 `scribe_v3` 和较早的 `scribe_v2`。自定义语音识别端点仅供服务器使用。本地选项请参阅[语音识别指南](/self-hosting/local-endpoints/speech-to-text/)。
 
 你也可以在 `/personal config` 下选择个人转写模型。开启服务器备用后，你自己的语音消息会优先使用你自己的密钥，失败时退回服务器的模型。托管转写会由提供方按转写的每条语音消息计费。
 

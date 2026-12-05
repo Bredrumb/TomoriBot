@@ -1,3 +1,6 @@
+import type { SQL } from "bun";
+import { cleanupElevenLabsVoiceBindings } from "@/utils/speech/elevenLabsVoiceLifecycle";
+import { DEFAULT_TTS_MODEL_ID, ELEVENLABS_SERVICE_NAME } from "@/utils/audio/elevenLabsShared";
 import type { CustomEndpointRow, VoiceSampleRow, SpeechModelRow, TranscriptionModelRow } from "@/types/db/schema";
 import {
   speechModelSchema,
@@ -78,6 +81,45 @@ export async function loadHostedSpeechSelection(
   return {
     model: speechModelSchema.parse(row),
     owner: { kind: "server", ownerId: serverId },
+    credentialId: row.credential_id,
+    credentialRevision: row.credential_revision,
+    credentialProvider: row.credential_provider,
+    apiKey: row.api_key,
+    keyVersion: row.key_version,
+  };
+}
+
+export async function loadElevenLabsSpeechSelection(
+  owner: OpenRouterModelScope,
+): Promise<HostedSpeechSelection | null> {
+  const [row] =
+    owner.kind === "personal"
+      ? await sql`
+          SELECT m.*, c.provider AS credential_provider, c.user_saved_config_id AS credential_id, c.credential_revision,
+            c.api_key, c.key_version
+          FROM user_saved_provider_configs c JOIN speech_models m ON m.provider = c.provider
+            AND (m.speech_model_id = c.speech_clone_model_id OR m.codename = ${DEFAULT_TTS_MODEL_ID})
+          WHERE c.user_id = ${owner.ownerId} AND c.provider = ${ELEVENLABS_SERVICE_NAME} AND NOT m.is_deprecated
+            AND EXISTS (
+              SELECT 1 FROM user_saved_provider_configs e
+              WHERE e.user_id = c.user_id AND 'speech_clone' = ANY(e.enabled_capabilities)
+            )
+          ORDER BY m.speech_model_id = c.speech_clone_model_id DESC NULLS LAST LIMIT 1
+        `
+      : await sql`
+          SELECT m.*, c.provider AS credential_provider, c.saved_config_id AS credential_id, c.credential_revision,
+            c.api_key, c.key_version
+          FROM saved_provider_configs c
+          LEFT JOIN server_speech_configs s ON s.server_id = c.server_id
+          JOIN speech_models m ON m.provider = c.provider
+            AND (m.speech_model_id = s.speech_clone_model_id OR m.codename = ${DEFAULT_TTS_MODEL_ID})
+          WHERE c.server_id = ${owner.ownerId} AND c.provider = ${ELEVENLABS_SERVICE_NAME} AND NOT m.is_deprecated
+          ORDER BY m.speech_model_id = s.speech_clone_model_id DESC NULLS LAST LIMIT 1
+        `;
+  if (!row?.api_key) return null;
+  return {
+    model: speechModelSchema.parse(row),
+    owner,
     credentialId: row.credential_id,
     credentialRevision: row.credential_revision,
     credentialProvider: row.credential_provider,
@@ -469,14 +511,139 @@ export async function savePendingSpeechVoiceDeletion(
   return speechVoiceBindingSchema.parse(row);
 }
 
+interface ElevenLabsSampleIdentity {
+  owner: OpenRouterModelScope;
+  credentialId: number;
+  credentialRevision: number;
+  serverId: number;
+  sampleId: number;
+}
+
+export async function getOrCreateElevenLabsSampleBinding(
+  identity: ElevenLabsSampleIdentity,
+  create: (sample: VoiceSampleRow, tx: SQL) => Promise<{ voiceId: string; requiresVerification: boolean }>,
+): Promise<{ binding: SpeechVoiceBindingRow; requiresVerification: boolean }> {
+  const { owner, credentialId, credentialRevision, serverId, sampleId } = identity;
+  const serverKey = owner.kind === "server" ? credentialId : null;
+  const personalKey = owner.kind === "personal" ? credentialId : null;
+  return sql.begin(async (tx) => {
+    // The credential lock serializes clone creation across shards and excludes credential removal until the binding is saved.
+    const [credential] =
+      owner.kind === "server"
+        ? await tx`SELECT 1 FROM saved_provider_configs WHERE saved_config_id = ${credentialId}
+            AND server_id = ${owner.ownerId} AND credential_revision = ${credentialRevision} AND api_key IS NOT NULL FOR UPDATE`
+        : await tx`SELECT 1 FROM user_saved_provider_configs WHERE user_saved_config_id = ${credentialId}
+            AND user_id = ${owner.ownerId} AND credential_revision = ${credentialRevision} AND api_key IS NOT NULL FOR UPDATE`;
+    if (!credential) throw new SpeechBindingChangedError("Speech credential changed");
+    const [sample] = await tx`
+      SELECT * FROM voice_samples WHERE sample_id = ${sampleId} AND server_id = ${serverId} AND file_path <> '' FOR SHARE
+    `;
+    if (!sample) throw new SpeechBindingChangedError("Voice sample changed");
+    const [existing] = await tx`
+      SELECT * FROM speech_voice_bindings WHERE sample_id = ${sampleId}
+        AND saved_config_id IS NOT DISTINCT FROM ${serverKey}
+        AND user_saved_config_id IS NOT DISTINCT FROM ${personalKey}
+        AND credential_revision = ${credentialRevision}
+        AND transport = 'elevenlabs' AND NOT pending_delete
+    `;
+    if (existing) return { binding: speechVoiceBindingSchema.parse(existing), requiresVerification: false };
+    const { voiceId, requiresVerification } = await create(voiceSampleSchema.parse(sample), tx);
+    const binding = await insertElevenLabsBinding(tx, identity, voiceId, true);
+    return { binding, requiresVerification };
+  });
+}
+
+async function insertElevenLabsBinding(
+  db: SQL,
+  { owner, credentialId, credentialRevision, sampleId }: ElevenLabsSampleIdentity,
+  voiceId: string,
+  deleteOnRetire: boolean,
+): Promise<SpeechVoiceBindingRow> {
+  const [row] = await db`
+    INSERT INTO speech_voice_bindings (
+      sample_id, saved_config_id, user_saved_config_id, credential_revision, transport, prompt_hash, voice_id, delete_on_retire
+    ) VALUES (
+      ${sampleId}, ${owner.kind === "server" ? credentialId : null}, ${owner.kind === "personal" ? credentialId : null},
+      ${credentialRevision}, 'elevenlabs', 'sample', ${voiceId}, ${deleteOnRetire}
+    ) RETURNING *
+  `;
+  return speechVoiceBindingSchema.parse(row);
+}
+
+export async function publishImportedElevenLabsSample(
+  identity: ElevenLabsSampleIdentity,
+  filePath: string,
+  voiceId: string,
+): Promise<number> {
+  const { owner, credentialId, credentialRevision, sampleId, serverId } = identity;
+  if (owner.kind !== "server" || owner.ownerId !== serverId)
+    throw new SpeechBindingChangedError("Invalid import owner");
+  return sql.begin(async (tx) => {
+    const [credential] = await tx`
+      SELECT 1 FROM saved_provider_configs WHERE saved_config_id = ${credentialId}
+        AND server_id = ${serverId} AND credential_revision = ${credentialRevision} AND api_key IS NOT NULL FOR UPDATE
+    `;
+    if (!credential) throw new SpeechBindingChangedError("Speech credential changed");
+    const [existing] = await tx<{ sample_id: number; speech_voice_binding_id: number }[]>`
+      SELECT sample_id, speech_voice_binding_id FROM speech_voice_bindings
+      WHERE saved_config_id = ${credentialId} AND credential_revision = ${credentialRevision}
+        AND transport = 'elevenlabs' AND NOT pending_delete AND voice_id = ${voiceId}
+      ORDER BY speech_voice_binding_id LIMIT 1
+    `;
+    if (existing) {
+      await tx`UPDATE speech_voice_bindings SET delete_on_retire = false
+        WHERE speech_voice_binding_id = ${existing.speech_voice_binding_id} AND delete_on_retire`;
+      return existing.sample_id;
+    }
+    const updated = await tx`
+      UPDATE voice_samples SET file_path = ${filePath}
+      WHERE sample_id = ${sampleId} AND server_id = ${serverId} AND file_path = ''
+    `;
+    if (updated.count !== 1) throw new SpeechBindingChangedError("Voice sample changed");
+    await insertElevenLabsBinding(tx, identity, voiceId, false);
+    return sampleId;
+  });
+}
+
+type ElevenLabsCleanupFilter = { bindingIds: number[] } | { owner: OpenRouterModelScope; credentialId: number };
+
+export async function loadRetiredElevenLabsBindings(filter: ElevenLabsCleanupFilter, db: SQL) {
+  const byIds = "bindingIds" in filter;
+  const rows = await db<
+    Array<{
+      id: number;
+      voiceId: string;
+      deleteOnRetire: boolean;
+      apiKey: Buffer | null;
+      keyVersion: number;
+      serverId: number | null;
+      userId: number | null;
+    }>
+  >`
+    SELECT b.speech_voice_binding_id AS id, b.voice_id AS "voiceId", b.delete_on_retire AS "deleteOnRetire",
+      COALESCE(c.api_key, u.api_key) AS "apiKey", COALESCE(c.key_version, u.key_version) AS "keyVersion",
+      c.server_id AS "serverId", u.user_id AS "userId"
+    FROM speech_voice_bindings b
+    LEFT JOIN saved_provider_configs c ON c.saved_config_id = b.saved_config_id AND c.credential_revision = b.credential_revision
+    LEFT JOIN user_saved_provider_configs u ON u.user_saved_config_id = b.user_saved_config_id AND u.credential_revision = b.credential_revision
+    WHERE b.transport = 'elevenlabs' AND b.pending_delete
+      AND (${byIds} AND b.speech_voice_binding_id = ANY(${db.array(byIds ? filter.bindingIds : [], "int4")})
+        OR ${!byIds && filter.owner.kind === "server"} AND b.saved_config_id = ${byIds ? null : filter.credentialId}
+        OR ${!byIds && filter.owner.kind === "personal"} AND b.user_saved_config_id = ${byIds ? null : filter.credentialId})
+  `;
+  return rows;
+}
+
 export async function loadSpeechCredentialForCleanup(
   scope: OpenRouterModelScope,
   provider: string,
+  db: SQL = sql,
+  lock = false,
 ): Promise<{ credentialId: number; credentialRevision: number; apiKey: Buffer; keyVersion: number } | null> {
   const [row] =
     scope.kind === "server"
-      ? await sql`SELECT saved_config_id AS id, credential_revision, api_key, key_version FROM saved_provider_configs WHERE server_id = ${scope.ownerId} AND provider = ${provider}`
-      : await sql`SELECT user_saved_config_id AS id, credential_revision, api_key, key_version FROM user_saved_provider_configs WHERE user_id = ${scope.ownerId} AND provider = ${provider}`;
+      ? await db`SELECT saved_config_id AS id, credential_revision, api_key, key_version FROM saved_provider_configs WHERE server_id = ${scope.ownerId} AND provider = ${provider} ${lock ? db`FOR UPDATE` : db``}`
+      : await db`SELECT user_saved_config_id AS id, credential_revision, api_key, key_version FROM user_saved_provider_configs WHERE user_id = ${scope.ownerId} AND provider = ${provider} ${lock ? db`FOR UPDATE` : db``}`;
   return row?.api_key
     ? {
         credentialId: row.id,
@@ -490,8 +657,9 @@ export async function loadSpeechCredentialForCleanup(
 export async function retireSpeechCredentialBindings(
   credentialId: number,
   scope: OpenRouterModelScope["kind"],
+  db: SQL = sql,
 ): Promise<void> {
-  await sql`UPDATE speech_voice_bindings SET pending_delete = true WHERE (${scope} = 'server' AND saved_config_id = ${credentialId}) OR (${scope} = 'personal' AND user_saved_config_id = ${credentialId})`;
+  await db`UPDATE speech_voice_bindings SET pending_delete = true WHERE (${scope} = 'server' AND saved_config_id = ${credentialId}) OR (${scope} = 'personal' AND user_saved_config_id = ${credentialId})`;
 }
 
 export async function loadPersonaSpeechCredentialOwners(
@@ -530,8 +698,8 @@ export async function loadPendingSpeechVoiceDeletions(
   return speechVoiceBindingSchema.array().parse(rows);
 }
 
-export async function deleteSpeechVoiceBinding(bindingId: number): Promise<void> {
-  await sql`DELETE FROM speech_voice_bindings WHERE speech_voice_binding_id = ${bindingId}`;
+export async function deleteSpeechVoiceBinding(bindingId: number, db: SQL = sql): Promise<void> {
+  await db`DELETE FROM speech_voice_bindings WHERE speech_voice_binding_id = ${bindingId}`;
 }
 
 export async function loadActiveEndpoint(
@@ -671,8 +839,8 @@ export async function loadVoiceSamples(serverId: number): Promise<VoiceSampleRow
     const rows = await sql`
       SELECT sample_id, name, file_path, ref_text, duration_ms, created_at
       FROM voice_samples
-      WHERE server_id = ${serverId}
-      ORDER BY name
+      WHERE server_id = ${serverId} AND file_path <> ''
+      ORDER BY name, sample_id
     `;
     return rows as VoiceSampleRow[];
   } catch (error) {
@@ -721,7 +889,18 @@ export async function updateVoiceSamplePath(sampleId: number, filePath: string):
 }
 
 export async function deleteVoiceSample(sampleId: number): Promise<void> {
-  await sql`DELETE FROM voice_samples WHERE sample_id = ${sampleId}`;
+  const bindingIds = await sql.begin(async (tx) => {
+    await tx`SELECT 1 FROM voice_samples WHERE sample_id = ${sampleId} FOR UPDATE`;
+    const bindings = await tx<{ speech_voice_binding_id: number }[]>`
+      SELECT speech_voice_binding_id FROM speech_voice_bindings WHERE sample_id = ${sampleId}
+    `;
+    await tx`DELETE FROM voice_samples WHERE sample_id = ${sampleId}`;
+    return bindings.map((binding) => binding.speech_voice_binding_id);
+  });
+  if (bindingIds.length)
+    await cleanupElevenLabsVoiceBindings({ bindingIds }).catch((error: unknown) =>
+      log.error("ElevenLabs sample cleanup failed", error, { metadata: { sampleId } }),
+    );
 }
 
 export async function countPersonaVoiceSampleRefs(serverId: number, sampleId: number): Promise<number> {

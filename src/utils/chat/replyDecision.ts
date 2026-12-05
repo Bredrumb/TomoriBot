@@ -104,7 +104,7 @@ export function shouldBotReply(
       isReplyToPersona = true;
       replyPersonaTarget = mainPersona ?? null;
     } else if (referenceMessage.webhookId && !isMessageProxyMessage(referenceMessage)) {
-      const webhookReplyTarget = resolveReferencedWebhookTarget(referenceMessage, personaByNickname, message.guild);
+      const webhookReplyTarget = resolveReferencedWebhookTarget(referenceMessage, personaByNickname);
       if (webhookReplyTarget.replyPersona) {
         isReplyToPersona = true;
         replyPersonaTarget = webhookReplyTarget.replyPersona;

@@ -3,7 +3,7 @@ import { parseBuffer } from "music-metadata";
 import { deleteVoiceSample, insertVoiceSample, updateVoiceSamplePath } from "@/utils/db/repositories/SpeechRepository";
 import { log } from "@/utils/misc/logger";
 import { safeDownload, type SafeDownloadResult } from "@/utils/security/safeDownload";
-import { storeVoiceSample } from "@/utils/storage/voiceSampleStorage";
+import { deleteStoredVoiceSample, storeVoiceSample } from "@/utils/storage/voiceSampleStorage";
 
 export const SPEECH_SAMPLE_MAX_MB = Math.max(1, Number.parseInt(process.env.SPEECH_SAMPLE_MAX_MB ?? "10", 10) || 10);
 
@@ -13,6 +13,10 @@ export const SPEECH_SAMPLE_MAX_DURATION_SECS = (() => {
   const parsed = Number.parseInt(process.env.SPEECH_SAMPLE_MAX_DURATION_SECS ?? "", 10);
   return Number.isFinite(parsed) && parsed > 0 ? parsed : 130;
 })();
+
+const VOICE_SAMPLE_RATE_HZ = 22050;
+const VOICE_SAMPLE_BYTES_PER_SECOND = VOICE_SAMPLE_RATE_HZ * 2;
+const WAV_HEADER_BYTES = 44;
 
 const ACCEPTED_MIME_TYPES = new Set([
   "audio/wav",
@@ -58,7 +62,7 @@ export function normalizeVoiceSampleToWav(
 ): Promise<Buffer> {
   return convertAudioWithFfmpeg(
     inputBuffer,
-    { args: ["-ar", "22050", "-ac", "1", "-f", "wav"], extension: "wav" },
+    { args: ["-ar", String(VOICE_SAMPLE_RATE_HZ), "-ac", "1", "-c:a", "pcm_s16le", "-f", "wav"], extension: "wav" },
     { signal, maxBytes },
   );
 }
@@ -79,7 +83,12 @@ const defaultDependencies: VoiceSampleAddDependencies = {
     const metadata = await parseBuffer(buffer, { mimeType: mimeType ?? undefined });
     return metadata.format.duration ?? 0;
   },
-  normalizeToWav: normalizeVoiceSampleToWav,
+  normalizeToWav: (buffer) =>
+    normalizeVoiceSampleToWav(
+      buffer,
+      undefined,
+      Math.ceil(SPEECH_SAMPLE_MAX_DURATION_SECS * VOICE_SAMPLE_BYTES_PER_SECOND) + 64 * 1024,
+    ),
   insertVoiceSample,
   storeVoiceSample,
   updateVoiceSamplePath,
@@ -134,29 +143,88 @@ export async function addVoiceSample(
     return { status: "download-failed" };
   }
 
-  const rawBuffer = downloadResult.buffer;
+  return addVoiceSampleAudio(
+    {
+      serverId: input.serverId,
+      sampleName: input.sampleName,
+      refText: input.refText,
+      clips: [{ buffer: downloadResult.buffer, contentType: input.upload.contentType }],
+    },
+    undefined,
+    deps,
+  );
+}
+
+function mergeVoiceSampleClips(wavs: Buffer[]): Buffer {
+  const audio = wavs.map((wav) => {
+    for (let offset = 12; offset + 8 <= wav.length; ) {
+      const size = wav.readUInt32LE(offset + 4);
+      const end = offset + 8 + size;
+      if (end > wav.length) break;
+      if (wav.toString("ascii", offset, offset + 4) === "data" && size > 0 && size % 2 === 0) {
+        return wav.subarray(offset + 8, end);
+      }
+      offset = end + (size % 2);
+    }
+    throw new Error("Normalized WAV is missing audio");
+  });
+  const bytes = audio.reduce((sum, clip) => sum + clip.length, 0);
+  const header = Buffer.alloc(WAV_HEADER_BYTES);
+  header.write("RIFF", 0);
+  header.writeUInt32LE(bytes + 36, 4);
+  header.write("WAVEfmt ", 8);
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20);
+  header.writeUInt16LE(1, 22);
+  header.writeUInt32LE(VOICE_SAMPLE_RATE_HZ, 24);
+  header.writeUInt32LE(VOICE_SAMPLE_BYTES_PER_SECOND, 28);
+  header.writeUInt16LE(2, 32);
+  header.writeUInt16LE(16, 34);
+  header.write("data", 36);
+  header.writeUInt32LE(bytes, 40);
+  return Buffer.concat([header, ...audio]);
+}
+
+export async function addVoiceSampleAudio(
+  input: Omit<VoiceSampleAddInput, "upload"> & {
+    clips: { buffer: Buffer; contentType: string | null | undefined }[];
+  },
+  publish?: (sampleId: number, filePath: string) => Promise<number>,
+  deps: VoiceSampleAddDependencies = defaultDependencies,
+): Promise<VoiceSampleAddResult> {
+  if (!input.clips.length) return { status: "invalid-format" };
+  if (input.clips.reduce((bytes, clip) => bytes + clip.buffer.length, 0) > SPEECH_SAMPLE_MAX_MB * 1024 * 1024) {
+    return { status: "too-large" };
+  }
+  const wavs: Buffer[] = [];
   let durationSecs = 0;
-  try {
-    durationSecs = await deps.parseDuration(rawBuffer, input.upload.contentType);
-  } catch {
-    log.warn("[VoiceAdd] music-metadata failed to parse duration; accepting without validation");
+  for (const clip of input.clips) {
+    try {
+      durationSecs += await deps.parseDuration(clip.buffer, clip.contentType);
+    } catch {
+      log.warn("[VoiceAdd] music-metadata failed to parse duration");
+    }
+    if (durationSecs > SPEECH_SAMPLE_MAX_DURATION_SECS) {
+      return { status: "too-long", limitSecs: SPEECH_SAMPLE_MAX_DURATION_SECS };
+    }
+    try {
+      const wav = await deps.normalizeToWav(clip.buffer);
+      if (wav.subarray(0, 4).toString("ascii") !== "RIFF") return { status: "normalization-failed" };
+      wavs.push(wav);
+    } catch (error) {
+      log.warn("[VoiceAdd] WAV normalization failed", error);
+      return { status: "normalization-failed" };
+    }
   }
-
-  if (durationSecs > 0 && durationSecs > SPEECH_SAMPLE_MAX_DURATION_SECS) {
-    return { status: "too-long", limitSecs: SPEECH_SAMPLE_MAX_DURATION_SECS };
-  }
-
   let wavBuffer: Buffer;
   try {
-    wavBuffer = await deps.normalizeToWav(rawBuffer);
-  } catch (error) {
-    log.warn("[VoiceAdd] WAV normalization failed", error);
+    wavBuffer = wavs.length === 1 ? wavs[0] : mergeVoiceSampleClips(wavs);
+    if (wavs.length > 1) durationSecs = (wavBuffer.length - WAV_HEADER_BYTES) / VOICE_SAMPLE_BYTES_PER_SECOND;
+  } catch {
     return { status: "normalization-failed" };
   }
-
-  if (wavBuffer.length < 4 || wavBuffer.subarray(0, 4).toString("ascii") !== "RIFF") {
-    log.warn("[VoiceAdd] Post-normalization buffer is not a valid WAV file (missing RIFF header)");
-    return { status: "normalization-failed" };
+  if (durationSecs > SPEECH_SAMPLE_MAX_DURATION_SECS) {
+    return { status: "too-long", limitSecs: SPEECH_SAMPLE_MAX_DURATION_SECS };
   }
 
   const durationMs = Math.round(durationSecs * 1000);
@@ -186,6 +254,27 @@ export async function addVoiceSample(
     return { status: "write-failed" };
   }
 
-  await deps.updateVoiceSamplePath(sampleId, storedReference);
-  return { status: "success", sampleId, durationSecs, durationMs, refText: input.refText };
+  let publishedId: number | null = null;
+  try {
+    if (publish) {
+      publishedId = await publish(sampleId, storedReference);
+    } else {
+      await deps.updateVoiceSamplePath(sampleId, storedReference);
+      publishedId = sampleId;
+    }
+  } catch (error) {
+    log.error("Voice sample publication failed", error, { metadata: { sampleId } });
+  }
+  if (publishedId !== sampleId) {
+    await Promise.allSettled([deps.deleteVoiceSample(sampleId), deleteStoredVoiceSample(storedReference)]).then(
+      (results) => {
+        for (const result of results) {
+          if (result.status === "rejected") log.warn("Voice sample publication cleanup failed", result.reason);
+        }
+      },
+    );
+  }
+  return publishedId === null
+    ? { status: "write-failed" }
+    : { status: "success", sampleId: publishedId, durationSecs, durationMs, refText: input.refText };
 }

@@ -205,7 +205,6 @@ export default {
     field_st_preset_nodes: `ST 预设集节点`,
     field_st_preset_nodes_value: `已启用 {enabled}/{total}`,
     optional_api_service_brave: `Brave Search`,
-    optional_api_service_elevenlabs: `ElevenLabs`,
     mcp_server_type_custom: `自定义`,
     mcp_server_type_web_search: `网页搜索`,
     mcp_server_type_url_fetcher: `URL 抓取`,

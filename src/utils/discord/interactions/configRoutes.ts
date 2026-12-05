@@ -1,4 +1,3 @@
-import { withProviderUsageContext } from "@/utils/provider/providerUsage";
 import { handleDraftModalOpen, handleDraftRoutes } from "@/utils/discord/interactions/responseDraftingRoutes";
 import { naturalNudgePanelDependencies } from "@/modules/natural-nudges/discord/operations";
 import { sameNaturalNudgeInterests } from "@/modules/natural-nudges/db/types";
@@ -105,8 +104,6 @@ import { loadConfigVoicesView } from "@/utils/discord/interactions/configVoicesL
 import { loadConfigPersonaVoiceView } from "@/utils/discord/interactions/configPersonaVoiceLoader";
 import { CONFIG_VOICE_SAMPLE_ADD_VALUE } from "@/utils/discord/ui/configVoicesPanel";
 import {
-  CONFIG_PERSONA_VOICE_MODAL_OPEN_ACTIONS,
-  buildConfigPersonaVoiceRemoteView,
   handleConfigPersonaVoiceModalOpen,
   handleConfigPersonaVoiceRoutes,
 } from "@/utils/discord/interactions/configPersonaVoiceRoutes";
@@ -192,9 +189,10 @@ import { resolveSelectedPersona as resolvePersonaOption } from "@/utils/persona/
 import { createNonce } from "@/utils/discord/panelRouteTokens";
 import { resolvePersonaPanelAvatar, resolvePersonaPanelAvatarReference } from "@/utils/discord/personaPanelAvatar";
 import { resolvePersonaPanelCharacterReference } from "@/utils/discord/personaPanelCharacterReference";
+import { importElevenLabsVoice, loadElevenLabsImportChoices } from "@/utils/speech/elevenLabsVoiceImport";
 import { fetchElevenLabsVoiceCatalog } from "@/utils/audio/elevenLabsVoiceCatalog";
 import { isSharedPresetAssetReference } from "@/utils/storage/avatarStorage";
-import { resolveSpeechTargets } from "@/utils/provider/speechEndpointResolver";
+import { resolveRegisteredElevenLabsTarget, resolveSpeechTargets } from "@/utils/provider/speechEndpointResolver";
 import {
   buildConfigModalFieldId,
   buildConditioningCheckboxGroupId,
@@ -539,24 +537,11 @@ const defaultDependencies: ConfigRouteDependencies = {
   getPersonaAvatarReferenceData: resolvePersonaPanelAvatarReference,
   getPersonaCharacterReferenceData: resolvePersonaPanelCharacterReference,
   loadPersonaMemoryView: loadConfigPersonaMemoryView,
-  loadPersonaVoiceView: async (state, locale) => {
-    const view = await loadConfigPersonaVoiceView(state);
-    if (view.capability.apiStyle !== "elevenlabs") return view;
-    const target = (await resolveSpeechTargets(state.server_id)).clone;
-    const key = target?.endpoint?.api_style === "elevenlabs" ? target.apiKey : null;
-    if (!key) return view;
-    const result = await withProviderUsageContext(target?.usageContext, () => fetchElevenLabsVoiceCatalog(key));
-    if (!result.success || !result.voices?.length) return view;
-    return {
-      ...view,
-      remoteChooser: buildConfigPersonaVoiceRemoteView(
-        locale,
-        [...result.voices].sort((left, right) => left.name.localeCompare(right.name, "en")),
-        0,
-        state.speech_voice_id,
-      ),
-    };
-  },
+  loadPersonaVoiceView: (state) => loadConfigPersonaVoiceView(state),
+  importElevenLabsVoice,
+  loadElevenLabsImportChoices,
+  resolveRegisteredElevenLabsTarget: (serverId) =>
+    resolveRegisteredElevenLabsTarget({ kind: "server", ownerId: serverId }),
   resolveActiveSpeechEndpoint: async (serverId, mode) => (await resolveSpeechTargets(serverId))[mode],
   fetchElevenLabsVoiceCatalog,
   setPersonaVoiceConfig: (personaId, voice) => personaRepository.setVoiceConfig(personaId, voice),
@@ -3382,6 +3367,7 @@ export function createConfigInteractionRoute(overrides: Partial<ConfigRouteDepen
         route.action === "channels-overrides-text-model-range-select" ||
         route.action === "sprite-select" ||
         route.action === "voice-sample-select" ||
+        route.action === "voice-sample-import-select" ||
         CONFIG_MODEL_SELECT_ACTIONS.has(route.action) ||
         CONFIG_CHANNEL_SELECT_ACTIONS.has(route.action) ||
         CONFIG_BEHAVIOR_SELECT_ACTIONS.has(route.action) ||
@@ -3417,6 +3403,7 @@ export function createConfigInteractionRoute(overrides: Partial<ConfigRouteDepen
         route.action === "sprite-import-submit" ||
         route.action === "mcp-add-submit" ||
         route.action === "voice-design-submit" ||
+        route.action === "voice-sample-assign-submit" ||
         CONFIG_MODEL_MODAL_SUBMIT_ACTIONS.has(route.action) ||
         CONFIG_BEHAVIOR_MODAL_SUBMIT_ACTIONS.has(route.action) ||
         CONFIG_BEHAVIOR_D10_MODAL_SUBMIT_ACTIONS.has(route.action) ||
@@ -3450,7 +3437,7 @@ export function createConfigInteractionRoute(overrides: Partial<ConfigRouteDepen
       // The actor comes from the interaction rather than the workspace, so a forged custom ID is
       // rejected before any repository read.
       let voiceSubmitPreflight: ConfigVoicesSubmitPreflight | undefined;
-      if (route.action === "voice-sample-add-submit") {
+      if (route.action === "voice-sample-add-submit" || route.action === "voice-sample-assign-submit") {
         voiceSubmitPreflight = prepareConfigVoicesSubmit(interaction, route, dependencies) ?? undefined;
         if (!voiceSubmitPreflight || voiceSubmitPreflight.status !== "valid") {
           await interaction.reply(
@@ -3526,10 +3513,7 @@ export function createConfigInteractionRoute(overrides: Partial<ConfigRouteDepen
         return;
       }
 
-      if (CONFIG_PERSONA_VOICE_MODAL_OPEN_ACTIONS.has(route.action)) {
-        await handleConfigPersonaVoiceModalOpen(interaction, route, dependencies, actor);
-        return;
-      }
+      if (await handleConfigPersonaVoiceModalOpen(interaction, route, dependencies, actor, submittedValue)) return;
 
       if (await handleConfigMcpModalOpen(interaction, route, dependencies, actor)) return;
 
@@ -3602,6 +3586,7 @@ export function createConfigInteractionRoute(overrides: Partial<ConfigRouteDepen
           route,
           scope,
           dependencies,
+          preflight: voiceSubmitPreflight,
         })
       ) {
         return;

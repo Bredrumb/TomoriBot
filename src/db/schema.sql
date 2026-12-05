@@ -2265,7 +2265,7 @@ CREATE TRIGGER update_custom_endpoints_timestamp
 
 CREATE TABLE IF NOT EXISTS speech_models (
   speech_model_id SERIAL PRIMARY KEY,
-  provider TEXT NOT NULL CHECK (provider IN ('google', 'openrouter', 'vertex')),
+  provider TEXT NOT NULL CHECK (provider IN ('google', 'openrouter', 'vertex', 'elevenlabs')),
   codename TEXT NOT NULL,
   voice_mode TEXT NOT NULL CHECK (voice_mode IN ('design', 'clone', 'auto')),
   descriptions JSONB,
@@ -2276,32 +2276,40 @@ CREATE TABLE IF NOT EXISTS speech_models (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   UNIQUE (provider, codename),
   CONSTRAINT speech_models_provider_mode CHECK (
-    (provider = 'openrouter' AND voice_mode IN ('design', 'clone')) OR (provider IN ('google', 'vertex') AND voice_mode = 'design')
+    (provider = 'openrouter' AND voice_mode IN ('design', 'clone')) OR (provider = 'elevenlabs' AND voice_mode = 'clone')
+      OR (provider IN ('google', 'vertex') AND voice_mode = 'design')
   )
 );
 
--- The model seed runs before migration 102, so the older provider/mode check must be dropped here or OpenRouter design rows fail to seed.
+-- The model seed runs before numbered migrations, so provider checks without ElevenLabs must be replaced here or its catalogue rows fail to seed.
 DO $$
 DECLARE legacy_check RECORD;
 BEGIN
   FOR legacy_check IN SELECT conname FROM pg_constraint
-    WHERE conrelid = 'speech_models'::regclass AND contype = 'c' AND conname <> 'speech_models_provider_mode'
-      AND pg_get_constraintdef(oid) LIKE '%provider%' AND pg_get_constraintdef(oid) LIKE '%voice_mode%'
+    WHERE conrelid = 'speech_models'::regclass AND contype = 'c'
+      AND pg_get_constraintdef(oid) LIKE '%provider%' AND pg_get_constraintdef(oid) NOT LIKE '%elevenlabs%'
   LOOP
     EXECUTE format('ALTER TABLE speech_models DROP CONSTRAINT %I', legacy_check.conname);
   END LOOP;
   IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint WHERE conrelid = 'speech_models'::regclass AND conname = 'speech_models_provider_check'
+  ) THEN
+    ALTER TABLE speech_models ADD CONSTRAINT speech_models_provider_check
+      CHECK (provider IN ('google', 'openrouter', 'vertex', 'elevenlabs'));
+  END IF;
+  IF NOT EXISTS (
     SELECT 1 FROM pg_constraint WHERE conrelid = 'speech_models'::regclass AND conname = 'speech_models_provider_mode'
   ) THEN
     ALTER TABLE speech_models ADD CONSTRAINT speech_models_provider_mode CHECK (
-      (provider = 'openrouter' AND voice_mode IN ('design', 'clone')) OR (provider IN ('google', 'vertex') AND voice_mode = 'design')
+      (provider = 'openrouter' AND voice_mode IN ('design', 'clone')) OR (provider = 'elevenlabs' AND voice_mode = 'clone')
+        OR (provider IN ('google', 'vertex') AND voice_mode = 'design')
     );
   END IF;
 END $$;
 
 CREATE TABLE IF NOT EXISTS transcription_models (
   transcription_model_id SERIAL PRIMARY KEY,
-  provider TEXT NOT NULL CHECK (provider IN ('google', 'openrouter', 'vertex')),
+  provider TEXT NOT NULL CHECK (provider IN ('google', 'openrouter', 'vertex', 'elevenlabs')),
   codename TEXT NOT NULL,
   descriptions JSONB,
   is_default BOOLEAN NOT NULL DEFAULT false,
@@ -2311,6 +2319,24 @@ CREATE TABLE IF NOT EXISTS transcription_models (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   UNIQUE (provider, codename)
 );
+
+DO $$
+DECLARE legacy_check RECORD;
+BEGIN
+  FOR legacy_check IN SELECT conname FROM pg_constraint
+    WHERE conrelid = 'transcription_models'::regclass AND contype = 'c'
+      AND pg_get_constraintdef(oid) LIKE '%provider%' AND pg_get_constraintdef(oid) NOT LIKE '%elevenlabs%'
+  LOOP
+    EXECUTE format('ALTER TABLE transcription_models DROP CONSTRAINT %I', legacy_check.conname);
+  END LOOP;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'transcription_models'::regclass AND conname = 'transcription_models_provider_check'
+  ) THEN
+    ALTER TABLE transcription_models ADD CONSTRAINT transcription_models_provider_check
+      CHECK (provider IN ('google', 'openrouter', 'vertex', 'elevenlabs'));
+  END IF;
+END $$;
 
 CREATE TABLE IF NOT EXISTS scoped_model_registrations (
   scoped_model_registration_id SERIAL PRIMARY KEY,
@@ -3428,9 +3454,8 @@ BEGIN
     AND (TG_OP = 'INSERT' OR NEW.speech_clone_endpoint_id IS DISTINCT FROM OLD.speech_clone_endpoint_id) AND NOT EXISTS (
     SELECT 1 FROM custom_endpoints ce JOIN custom_endpoint_connections cec USING (connection_id)
     WHERE ce.custom_endpoint_id = NEW.speech_clone_endpoint_id AND cec.server_id = NEW.server_id
-      AND cec.user_id IS NULL AND cec.capability = 'speech'
-      AND (cec.api_style = 'elevenlabs' OR (cec.api_style = 'tts-clone'
-        AND COALESCE(ce.extra_config->>'voice_mode', 'clone') NOT IN ('voice-design')))
+      AND cec.user_id IS NULL AND cec.capability = 'speech' AND cec.api_style = 'tts-clone'
+      AND COALESCE(ce.extra_config->>'voice_mode', 'clone') NOT IN ('voice-design')
   ) THEN RAISE EXCEPTION 'Invalid server Voice Clone selection'; END IF;
   RETURN NEW;
 END;
@@ -3460,9 +3485,8 @@ BEGIN
     speech_clone_endpoint_id = CASE WHEN EXISTS (
       SELECT 1 FROM custom_endpoints ce JOIN custom_endpoint_connections cec USING (connection_id)
       WHERE ce.custom_endpoint_id = ssc.speech_clone_endpoint_id AND cec.server_id = ssc.server_id
-        AND cec.user_id IS NULL AND cec.capability = 'speech'
-        AND (cec.api_style = 'elevenlabs' OR (cec.api_style = 'tts-clone'
-          AND COALESCE(ce.extra_config->>'voice_mode', 'clone') <> 'voice-design'))
+        AND cec.user_id IS NULL AND cec.capability = 'speech' AND cec.api_style = 'tts-clone'
+        AND COALESCE(ce.extra_config->>'voice_mode', 'clone') <> 'voice-design'
     ) THEN speech_clone_endpoint_id END
   WHERE speech_design_endpoint_id IN (
     SELECT custom_endpoint_id FROM custom_endpoints WHERE connection_id = NEW.connection_id
@@ -3568,7 +3592,9 @@ CREATE TABLE IF NOT EXISTS speech_voice_bindings (
   saved_config_id INT REFERENCES saved_provider_configs(saved_config_id) ON DELETE CASCADE,
   user_saved_config_id INT REFERENCES user_saved_provider_configs(user_saved_config_id) ON DELETE CASCADE,
   credential_revision INT NOT NULL,
-  transport TEXT NOT NULL CHECK (transport IN ('google', 'vertex')),
+  transport TEXT NOT NULL,
+  sample_id INT REFERENCES voice_samples(sample_id) ON DELETE SET NULL,
+  delete_on_retire BOOLEAN NOT NULL DEFAULT true,
   project TEXT NOT NULL DEFAULT '',
   location TEXT NOT NULL DEFAULT '',
   prompt_hash TEXT NOT NULL,
@@ -3582,6 +3608,21 @@ CREATE TABLE IF NOT EXISTS speech_voice_bindings (
 CREATE UNIQUE INDEX IF NOT EXISTS idx_speech_voice_bindings_identity
   ON speech_voice_bindings(persona_id, COALESCE(saved_config_id, 0), COALESCE(user_saved_config_id, 0), credential_revision, transport, project, location, prompt_hash)
   WHERE NOT pending_delete AND persona_id IS NOT NULL;
+
+SELECT add_column_if_not_exists('speech_voice_bindings', 'sample_id', 'INT REFERENCES voice_samples(sample_id) ON DELETE SET NULL');
+SELECT add_column_if_not_exists('speech_voice_bindings', 'delete_on_retire', 'BOOLEAN NOT NULL', 'true');
+
+ALTER TABLE speech_voice_bindings DROP CONSTRAINT IF EXISTS speech_voice_bindings_transport_check;
+ALTER TABLE speech_voice_bindings ADD CONSTRAINT speech_voice_bindings_transport_check
+  CHECK (transport IN ('google', 'vertex', 'elevenlabs'));
+ALTER TABLE speech_voice_bindings DROP CONSTRAINT IF EXISTS speech_voice_bindings_source_check;
+ALTER TABLE speech_voice_bindings ADD CONSTRAINT speech_voice_bindings_source_check CHECK (
+  (transport = 'elevenlabs' AND persona_id IS NULL AND (sample_id IS NOT NULL OR pending_delete))
+  OR (transport <> 'elevenlabs' AND sample_id IS NULL AND delete_on_retire)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_speech_voice_binding_sample
+  ON speech_voice_bindings(sample_id, COALESCE(saved_config_id, 0), COALESCE(user_saved_config_id, 0), credential_revision)
+  WHERE transport = 'elevenlabs' AND NOT pending_delete;
 
 CREATE OR REPLACE FUNCTION revise_speech_credentials() RETURNS TRIGGER AS $$
 BEGIN
@@ -3658,6 +3699,22 @@ CREATE TRIGGER clear_hosted_speech_registration AFTER DELETE ON scoped_model_reg
 
 CREATE OR REPLACE FUNCTION validate_speech_voice_binding() RETURNS TRIGGER AS $$
 BEGIN
+  IF NEW.transport = 'elevenlabs' THEN
+    IF NEW.sample_id IS NULL THEN NEW.pending_delete = true; END IF;
+    IF NOT NEW.pending_delete AND NOT (
+      EXISTS (
+        SELECT 1 FROM saved_provider_configs c
+        JOIN voice_samples sample ON sample.sample_id = NEW.sample_id AND sample.server_id = c.server_id
+        WHERE c.saved_config_id = NEW.saved_config_id AND c.provider = NEW.transport
+          AND c.credential_revision = NEW.credential_revision AND c.api_key IS NOT NULL
+      ) OR EXISTS (
+        SELECT 1 FROM user_saved_provider_configs c
+        WHERE c.user_saved_config_id = NEW.user_saved_config_id AND c.provider = NEW.transport
+          AND c.credential_revision = NEW.credential_revision AND c.api_key IS NOT NULL
+      )
+    ) THEN RAISE EXCEPTION 'Invalid ElevenLabs voice credential owner or revision'; END IF;
+    RETURN NEW;
+  END IF;
   IF NEW.persona_id IS NULL THEN NEW.pending_delete = true; END IF;
   IF NOT NEW.pending_delete AND NOT (
     EXISTS (

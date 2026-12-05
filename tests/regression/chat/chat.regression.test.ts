@@ -1449,7 +1449,6 @@ describe("chat regression harness", () => {
       client,
       message,
       referencedMessage: tomoriReply,
-      guild: message.guild,
       allPersonas: personas,
       tomoriState: earlyTomoriState,
       isDMChannel: false,

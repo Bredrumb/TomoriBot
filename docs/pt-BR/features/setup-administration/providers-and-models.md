@@ -107,7 +107,7 @@ Registros e credenciais de provedores permanecem fora das exportações e import
 Endpoints personalizados permitem registrar serviços auto-hospedados ou apoiados por proxy (Ollama, LM Studio, LiteLLM, vLLM, ComfyUI, TTS/STT local) como pacotes de provedores rotulados.
 
 - **Escopo do servidor**: abra `/providers` para registrar e editar os endpoints do servidor.
-- **Escopo pessoal**: abra `/personal providers` para catálogos de modelos pessoais (consulte [Personalização](/pt-BR/features/knowledge/personalization/#your-own-providers)). Os pontos finais de fala pessoal não são selecionados em `/personal config`.
+- **Escopo pessoal**: abra `/personal providers` para catálogos de modelos pessoais (consulte [Personalização](/pt-BR/features/knowledge/personalization/#your-own-providers)). Endpoints personalizados de fala e transcrição estão disponíveis apenas no servidor.
 
 Um rótulo é o nome do menu voltado para o usuário e agrupa recursos em um pacote quando eles compartilham um URL de terminal. Nunca é enviado para o serviço remoto. Os recursos atendidos por URLs diferentes precisam de rótulos distintos.
 
@@ -178,7 +178,7 @@ Para um modelo personalizado compatível com OpenAI que gera imagens por meio de
 
 | Provedor | Conversão de texto para fala | Fala para texto |
 |---|---|---|
-| ElevenLabs | ✅ | ✅ |
+| ElevenLabs | Clone de voz (`eleven_v4`, `eleven_v4_turbo`, `eleven_v3`, `eleven_multilingual_v2`) | ✅ (`scribe_v3`, `scribe_v2`) |
 | Google Gemini | Design de voz | ✅ |
 | Vertex AI (padrão, global) | Design de voz | ✅ |
 | OpenRouter Fish | Clone de voz | Não |

@@ -32,7 +32,7 @@ sidebar:
 | Danbooru 标签查询 | `{tag_search_tool}` | `danbooru_enabled` | 将角色名称、昵称和猜测的标签转换为准确的 Danbooru 标签（参见[Danbooru 标签查询](/features/capabilities/tools-and-extensions/danbooru/)）。 |
 | Danbooru 插画搜索 | `{booru_post_search_tool}` | `danbooru_enabled` | 发送最多 4 张符合 1 到 2 个标签的现有 Danbooru 图像（参见[插画搜索与投稿读取](/features/capabilities/tools-and-extensions/danbooru/#art-search-and-post-reading)）。 |
 | Danbooru 投稿读取 | - | `danbooru_enabled` | 通过 ID 或链接读取单个 Danbooru 投稿的分组标签。 |
-| 生成语音消息 | `{voice_message_tool}` | ElevenLabs 密钥 + 人格语音 + `voice_message_enabled` | 发送 Discord 语音回复。 |
+| 生成语音消息 | `{voice_message_tool}` | 语音模型 + 人格语音 + `voice_message_enabled` | 发送 Discord 语音回复。 |
 
 ### 条件提示词区块
 <!-- anchor: conditional-prompt-blocks -->

@@ -11,6 +11,10 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 
 Cloudflare Tunnelは[Freeプランで利用可能](https://developers.cloudflare.com/tunnel/)です。Cloudflare上で有効なドメインが必要であり、ドメイン登録やエンジンのアップストリームサービスには別途費用がかかる場合があります。
 
+:::caution[クイックトンネルのアドレスは保存しないでください]
+`cloudflared tunnel --url` は、Cloudflareが[テスト用途として提供](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/trycloudflare/)している一時的な `trycloudflare.com` アドレスを発行します。新しいクイックトンネルを起動するたびにアドレスが変わり、クイックトンネルではテキスト応答をストリーミングできません。代わりに以下の名前付きトンネルを使用してください。
+:::
+
 ## 1. cloudflaredをインストールする
 
 セットアップガイドに従ってエンジンを起動し、`127.0.0.1` にバインドした状態を維持します。同じコンピューターに `cloudflared` をインストールします：

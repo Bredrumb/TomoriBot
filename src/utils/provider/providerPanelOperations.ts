@@ -7,7 +7,8 @@ import {
 import { getNovelAIModelAccessError } from "@/providers/novelai/modelAccess";
 import { isNovelAITextModel } from "@/providers/novelai/modelProfiles";
 import { VERTEX_CONFIG_ERROR_CODE, VERTEX_OWNER_NOT_ALLOWED_CODE } from "@/providers/vertex/vertexClient";
-import { supportsSpeechMode } from "@/utils/speech/voiceSourceCapabilities";
+import { resolveVoiceSourceCapabilities, supportsSpeechMode } from "@/utils/speech/voiceSourceCapabilities";
+import { speechModelScriptMarkup } from "@/utils/provider/speechEndpointResolver";
 import type {
   CustomEndpointConnectionRow,
   CustomEndpointApiStyle,
@@ -175,7 +176,6 @@ export type AddServerProviderInput = ProviderPanelOwner & {
 export interface AddServerProviderDependencies {
   validateElevenLabs(key: string): ReturnType<typeof validateElevenLabsApiKey>;
   validateBrave(key: string): Promise<boolean>;
-  registerEndpoint: typeof registerCustomEndpoint;
   storeOptionalKey(serverId: number, serviceName: string, apiKey: string): Promise<boolean>;
   getProvider(name: string): ReturnType<typeof ProviderFactory.getProviderByName>;
   encrypt(key: string): ReturnType<typeof encryptApiKey>;
@@ -330,7 +330,6 @@ const defaultAddDependencies: AddServerProviderDependencies = {
   validateElevenLabs: (key) => validateElevenLabsApiKey(key),
   validateBrave: async (key) =>
     (await braveWebSearch({ q: "test" }, { apiKey: key, timeout: braveValidationTimeoutMs })).success,
-  registerEndpoint: registerCustomEndpoint,
   storeOptionalKey: storeOptApiKey,
   getProvider: (name) => ProviderFactory.getProviderByName(name),
   encrypt: (key) => encryptApiKey(key),
@@ -556,8 +555,8 @@ async function buildCuratedCapabilities(
       ],
       speechSettings: {
         voiceMode: row.voice_mode === "design" ? "voice-design" : row.voice_mode,
-        scriptMarkup: "plain",
-        supportsInstruct: true,
+        scriptMarkup: speechModelScriptMarkup(row),
+        supportsInstruct: row.voice_mode !== "clone" || resolveVoiceSourceCapabilities(row).cloneInstructionsAvailable,
       },
     })),
     decision: decisionRows.map((row) => ({
@@ -633,10 +632,12 @@ async function buildCuratedCapabilities(
     }),
   };
 
+  const speechOnly = !getStaticProviderInfo(catalogProvider);
   return CAPABILITIES.map((capability) => {
     if (
       (capability === "speech" && speechRows.length === 0) ||
       (capability === "transcription" && transcriptionRows.length === 0) ||
+      (speechOnly && capability !== "speech" && capability !== "transcription") ||
       (capability === "decision" &&
         (context.scope.kind === "personal" || !getStaticProviderInfo(catalogProvider)?.featureSupport.decisions)) ||
       (option && !providerOptionOffersPanelCapability(option, capability))
@@ -772,11 +773,6 @@ function buildEndpointEntries(
       displayName: sortedConnections[0]?.label ?? `Endpoint ${representativeId}`,
       savedAt: newestDate(sortedConnections.map((connection) => connection.updated_at ?? connection.created_at)),
       connectionIds,
-      isPreset:
-        sortedConnections[0]?.label === ELEVENLABS_SERVICE_NAME &&
-        sortedConnections.every(
-          (connection) => connection.api_style === "elevenlabs" || connection.api_style === "elevenlabs-transcription",
-        ),
       connectionDetails: sortedConnections.map((connection) => ({
         connectionId: connection.connection_id,
         endpointUrl: connection.endpoint_url,
@@ -1030,45 +1026,60 @@ async function addElevenLabsProvider(
     return { status: "validation-failed" };
   }
 
-  const scope = {
-    kind: "server" as const,
-    ownerId: input.state.server_id,
+  const serverId = input.state.server_id;
+  const existingConfig = await dependencies.loadSavedConfig(serverId, ELEVENLABS_SERVICE_NAME);
+  const encryption = await dependencies.encrypt(input.apiKey);
+  const savedConfig = await dependencies.buildSavedConfig({
+    serverId,
+    provider: ELEVENLABS_SERVICE_NAME,
+    apiKey: encryption.encrypted,
+    keyVersion: encryption.version,
     baseConfig: input.state?.config,
-    serverDiscId: input.serverDiscId,
-  };
-  const [speech, transcription] = await Promise.all([
-    dependencies.registerEndpoint({
-      scope,
-      label: ELEVENLABS_SERVICE_NAME,
-      capability: "speech",
-      apiStyle: "elevenlabs",
-      endpointUrl: "https://api.elevenlabs.io",
-      modelName: null,
-      authToken: input.apiKey,
-      extraConfig: { script_markup: "bracket-tags", supports_instruct: false },
-    }),
-    dependencies.registerEndpoint({
-      scope,
-      label: ELEVENLABS_SERVICE_NAME,
-      capability: "transcription",
-      apiStyle: "elevenlabs-transcription",
-      endpointUrl: "https://api.elevenlabs.io",
-      modelName: null,
-      authToken: input.apiKey,
-      extraConfig: {},
-    }),
-  ]);
-  const connectionIds = [speech?.customEndpoint.connection_id, transcription?.customEndpoint.connection_id].filter(
-    (value): value is number => typeof value === "number",
-  );
-  if (connectionIds.length !== 2) return { status: "write-failed" };
+    existingConfig,
+  });
+  if (!(await dependencies.upsertSavedConfig(serverId, savedConfig))) return { status: "write-failed" };
+  const scope = { kind: "server" as const, ownerId: serverId };
+  // Replacing a live key keeps the owner's Clone choice, so only a missing or expired key takes the default.
+  if (
+    (!existingConfig?.api_key && !(await dependencies.activateSpeechDefaults(scope, ELEVENLABS_SERVICE_NAME))) ||
+    !(await dependencies.activateTranscriptionDefault(scope, ELEVENLABS_SERVICE_NAME))
+  ) {
+    return { status: "write-failed" };
+  }
 
   await dependencies.refresh(input.serverDiscId);
   return {
     status: "success",
-    entryId: `endpoint:${Math.min(...connectionIds)}`,
-    displayName: ELEVENLABS_SERVICE_NAME,
-    updated: false,
+    entryId: `provider:${ELEVENLABS_SERVICE_NAME}`,
+    displayName: getProviderDisplayName(ELEVENLABS_SERVICE_NAME),
+    updated: existingConfig !== null,
+  };
+}
+
+async function addPersonalElevenLabsProvider(userId: number, apiKey: string): Promise<AddServerProviderResult> {
+  if (!(await validateElevenLabsApiKey(apiKey)).success) return { status: "validation-failed" };
+  const existingConfig = await llmProviderRepo.loadUserSavedProviderConfig(userId, ELEVENLABS_SERVICE_NAME);
+  const encryption = await encryptApiKey(apiKey);
+  const savedConfig = await buildUserSavedProviderConfigFromExistingOrDefaults({
+    userId,
+    provider: ELEVENLABS_SERVICE_NAME,
+    apiKey: encryption.encrypted,
+    keyVersion: encryption.version,
+    existingConfig,
+  });
+  if (!(await llmProviderRepo.upsertUserSavedProviderConfig(userId, savedConfig))) return { status: "write-failed" };
+  const scope = { kind: "personal" as const, ownerId: userId };
+  if (
+    (!existingConfig?.api_key && !(await activateProviderSpeechDefaults(scope, ELEVENLABS_SERVICE_NAME))) ||
+    !(await activateProviderTranscriptionDefault(scope, ELEVENLABS_SERVICE_NAME))
+  ) {
+    return { status: "write-failed" };
+  }
+  return {
+    status: "success",
+    entryId: `provider:${ELEVENLABS_SERVICE_NAME}`,
+    displayName: getProviderDisplayName(ELEVENLABS_SERVICE_NAME),
+    updated: existingConfig !== null,
   };
 }
 
@@ -1157,43 +1168,7 @@ async function addPersonalProvider(
   const apiKey = input.apiKey.trim();
   if (apiKey.length < 10) return { status: "invalid-key" };
   if (provider === "brave") return { status: "unsupported-provider" };
-  if (provider === "elevenlabs") {
-    if (!(await validateElevenLabsApiKey(apiKey)).success) return { status: "validation-failed" };
-    const scope = { kind: "personal" as const, ownerId: userId, baseConfig: input.state?.config };
-    const [speech, transcription] = await Promise.all([
-      registerCustomEndpoint({
-        scope,
-        label: ELEVENLABS_SERVICE_NAME,
-        capability: "speech",
-        apiStyle: "elevenlabs",
-        endpointUrl: "https://api.elevenlabs.io",
-        modelName: null,
-        authToken: apiKey,
-        extraConfig: { script_markup: "bracket-tags", supports_instruct: false },
-      }),
-      registerCustomEndpoint({
-        scope,
-        label: ELEVENLABS_SERVICE_NAME,
-        capability: "transcription",
-        apiStyle: "elevenlabs-transcription",
-        endpointUrl: "https://api.elevenlabs.io",
-        modelName: null,
-        authToken: apiKey,
-        extraConfig: {},
-      }),
-    ]);
-    const connectionIds = [speech?.customEndpoint.connection_id, transcription?.customEndpoint.connection_id].filter(
-      (value): value is number => typeof value === "number",
-    );
-    return connectionIds.length === 2
-      ? {
-          status: "success",
-          entryId: `endpoint:${Math.min(...connectionIds)}`,
-          displayName: ELEVENLABS_SERVICE_NAME,
-          updated: false,
-        }
-      : { status: "write-failed" };
-  }
+  if (provider === ELEVENLABS_SERVICE_NAME) return await addPersonalElevenLabsProvider(userId, apiKey);
   if (!getStaticProviderInfo(provider) || provider === "custom") return { status: "unsupported-provider" };
   let instance: Awaited<ReturnType<typeof ProviderFactory.getProviderByName>>;
   try {
@@ -1763,7 +1738,6 @@ async function registerEndpointModel(input: SaveProviderModelInput): Promise<Sav
   const speechSettings =
     input.capability === "speech"
       ? speechEndpointSettingsFromSubmittedValues(
-          connection.api_style,
           input.speechVoiceMode,
           input.speechScriptMarkup,
           input.speechInstructValues,
@@ -1901,6 +1875,9 @@ async function rejectProviderCredential(
   apiKey: string,
   ownerDiscordId: string,
 ): Promise<Exclude<KeyRejectionStatus, "no-balance"> | null> {
+  if (provider === ELEVENLABS_SERVICE_NAME) {
+    return (await validateElevenLabsApiKey(apiKey)).success ? null : "validation-failed";
+  }
   try {
     const instance = await ProviderFactory.getProviderByName(provider);
     const validation = await instance.validateApiKey(apiKey, ownerDiscordId);
@@ -1962,6 +1939,9 @@ async function editServerProvider(input: EditProviderInput): Promise<EditProvide
   if (!existing || parseCustomProvider(provider)) return { status: "not-found" };
   if ((apiKey && apiKey.length < 10) || (rotationKey && rotationKey.length < 10)) {
     return { status: "invalid-key" };
+  }
+  if ((rotationKey || input.deleteRotationKeys) && !getStaticProviderInfo(provider)) {
+    return { status: "invalid-combination" };
   }
   if (rotationKey && input.deleteRotationKeys) return { status: "invalid-combination" };
   if (!apiKey && !rotationKey && !input.deleteRotationKeys) return { status: "unchanged", entryId };
@@ -2025,17 +2005,11 @@ async function editServerEndpoint(input: EditEndpointInput): Promise<EditEndpoin
   const representative = read.connections.find((connection) => connection.connection_id === representativeId);
   if (!representative) return { status: "not-found" };
   const group = read.connections.filter((connection) => connection.label === representative.label);
-  const isPreset =
-    representative.label === ELEVENLABS_SERVICE_NAME &&
-    group.every(
-      (connection) => connection.api_style === "elevenlabs" || connection.api_style === "elevenlabs-transcription",
-    );
-  const requestedLabel = normalizeCustomEndpointLabel(input.label || representative.label);
-  if (!isPreset && !isValidCustomEndpointLabel(requestedLabel)) return { status: "invalid-label" };
+  const nextLabel = normalizeCustomEndpointLabel(input.label || representative.label);
+  if (!isValidCustomEndpointLabel(nextLabel)) return { status: "invalid-label" };
   const endpointUrl = normalizeCustomEndpointUrlForStorage(representative.api_style, input.endpointUrl);
   const authToken = input.authToken.trim();
-  const nextLabel = isPreset ? representative.label : requestedLabel;
-  const changesUrl = !isPreset && endpointUrl && group.some((connection) => connection.endpoint_url !== endpointUrl);
+  const changesUrl = endpointUrl && group.some((connection) => connection.endpoint_url !== endpointUrl);
   const changesLabel = nextLabel !== representative.label;
   const textConnections = group.filter((connection) => connection.capability === "text");
   const handoffEnabled = textConnections.some((connection) => connection.behavior?.vram_handoff);
@@ -2115,7 +2089,7 @@ async function editServerEndpoint(input: EditEndpointInput): Promise<EditEndpoin
 }
 
 export type ActivateWorkspaceEndpointResult =
-  | { status: "success"; identity: string; sourceChanged: boolean }
+  | { status: "success"; identity: string }
   | { status: "already-active"; identity: string }
   | { status: "not-found" }
   | { status: "write-failed" };
@@ -2142,8 +2116,7 @@ const defaultActivateEndpointDependencies: ActivateWorkspaceEndpointDependencies
   refresh: (discordId) => invalidateTomoriStateCache(discordId),
 };
 
-// Server-scoped loadEndpoints prevents foreign endpoint writes, and sourceChanged flags api_style shifts because
-// stored voices break.
+// Server-scoped loadEndpoints prevents foreign endpoint writes.
 async function activateWorkspaceEndpoint(
   input: ActivateWorkspaceEndpointInput,
   dependencies: ActivateWorkspaceEndpointDependencies = defaultActivateEndpointDependencies,
@@ -2158,21 +2131,13 @@ async function activateWorkspaceEndpoint(
     return { status: "not-found" };
 
   const identity = `${target.label} (${target.capability})`;
-  const previousId =
-    input.mode === "design"
-      ? input.state.config.speech_design_endpoint_id
-      : input.state.config.speech_clone_endpoint_id;
-  const previous =
-    endpoints.find((endpoint) =>
-      input.capability === "speech" ? endpoint.custom_endpoint_id === previousId : endpoint.is_default,
-    ) ?? null;
   const selectedInEveryMode =
     input.capability === "speech"
       ? (!supportsSpeechMode(target, "design") ||
           input.state.config.speech_design_endpoint_id === target.custom_endpoint_id) &&
         (!supportsSpeechMode(target, "clone") ||
           input.state.config.speech_clone_endpoint_id === target.custom_endpoint_id)
-      : previous?.custom_endpoint_id === target.custom_endpoint_id;
+      : endpoints.find((endpoint) => endpoint.is_default)?.custom_endpoint_id === target.custom_endpoint_id;
   if (selectedInEveryMode) return { status: "already-active", identity };
 
   const updated = await dependencies.setActive({
@@ -2184,7 +2149,7 @@ async function activateWorkspaceEndpoint(
   if (!updated) return { status: "write-failed" };
 
   await dependencies.refresh(input.serverDiscId);
-  return { status: "success", identity, sourceChanged: previous !== null && previous.api_style !== target.api_style };
+  return { status: "success", identity };
 }
 
 async function removeServerProviderEntry(input: RemoveProviderEntryInput): Promise<RemoveProviderEntryResult> {

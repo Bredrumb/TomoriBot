@@ -41,7 +41,16 @@ function endpoint(apiStyle: CustomEndpointApiStyle, extraConfig: Record<string, 
   };
 }
 
-function resolverDependencies(activeEndpoint: CustomEndpointRow | null): ConfigPersonaVoiceResolverDependencies {
+const ELEVENLABS_MODEL = speechModelSchema.parse({
+  speech_model_id: 9,
+  provider: "elevenlabs",
+  codename: "eleven_v4",
+  voice_mode: "clone",
+});
+
+function resolverDependencies(
+  activeEndpoint: CustomEndpointRow | typeof ELEVENLABS_MODEL | null,
+): ConfigPersonaVoiceResolverDependencies {
   return {
     loadActiveEndpoint: async () => activeEndpoint,
   };
@@ -66,10 +75,10 @@ describe("Persona > Voice speech capability loading", () => {
     expect(unsupported).toEqual({ apiStyle: "tts-clone", assignable: true, supportsVoiceDesign: true });
   });
 
-  it("reports an ElevenLabs endpoint as assignable without loading credentials", async () => {
-    const result = await resolveActiveSpeechCapability(42, resolverDependencies(endpoint("elevenlabs")));
+  it("reports a custom endpoint as assignable without exposing its connection", async () => {
+    const result = await resolveActiveSpeechCapability(42, resolverDependencies(endpoint("tts-clone")));
 
-    expect(result).toEqual({ apiStyle: "elevenlabs", assignable: true, supportsVoiceDesign: true });
+    expect(result).toEqual({ apiStyle: "tts-clone", assignable: true, supportsVoiceDesign: true });
     expect(result).not.toHaveProperty("endpoint_url");
     expect(result).not.toHaveProperty("connection_id");
     expect(result).not.toHaveProperty("apiKey");
@@ -173,13 +182,13 @@ describe("Persona > Voice speech capability loading", () => {
     expect(sampleLoadCalls).toBe(1);
 
     const elevenLabsView = await loadConfigPersonaVoiceView(state(), {
-      ...resolverDependencies(endpoint("elevenlabs")),
+      ...resolverDependencies(ELEVENLABS_MODEL),
       loadVoiceSamples: async () => {
         sampleLoadCalls += 1;
         return [sample];
       },
     });
-    expect(elevenLabsView.samples).toEqual([]);
-    expect(sampleLoadCalls).toBe(1);
+    expect(elevenLabsView.samples).toEqual(cloneView.samples);
+    expect(sampleLoadCalls).toBe(2);
   });
 });

@@ -246,6 +246,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Scoped model registrations (Migration D)",
     `;
 
     try {
+      await executeMigration("151_elevenlabs_provider.down.sql");
       await executeMigration("102_hosted_speech_models.down.sql");
       await executeMigration("071_generalize_scoped_model_registrations.down.sql");
       const [legacy] = await testSql<[{ count: string }]>`
@@ -268,6 +269,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Scoped model registrations (Migration D)",
       await executeMigration("109_openrouter_design_speech_models.sql");
       await executeMigration("133_hosted_transcription_models.sql");
       await executeMigration("139_api_key_activity.sql");
+      await executeMigration("151_elevenlabs_provider.sql");
       await executeMigration("901_subscription_speech_selections.sql");
       await executeMigration("903_subscription_credential_retention.sql");
       await seedModelsFromCatalog(testSql);

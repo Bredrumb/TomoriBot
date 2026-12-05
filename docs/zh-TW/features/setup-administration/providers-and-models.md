@@ -82,7 +82,7 @@ Brave Search與你的AI供應商分開，並透過圖像、影片和新聞結果
 
 模型清單會標示各供應商的預設模型，並以美元顯示價格。文字與判定模型顯示每 100 萬輸入與輸出 token 的價格。OpenRouter 的影像、影片與語音模型則會顯示 OpenRouter 計費的單位：每張圖片或每 100 萬圖片 token、以 TomoriBot 預設解析度計算的每秒影片，以及每 100 萬字元或每秒音訊。自行註冊的影像模型不會顯示價格。未列出價格的模型可能是未計量，或是未記錄在 TomoriBot 的目錄中，依賴該模型前請先查看供應商的定價頁面。
 
-前六個槽選擇模型目錄記錄。TTS和STT插槽改為選擇伺服器範圍的端點，啟動選定的端點而不是編寫模型列。在`/providers`中註冊並編輯這些端點。`/personal config`保留6個個人模型路由插槽，不包含個人TTS/STT端點選擇器。
+在 `/providers` 管理模型與自訂端點，並在 `/config` 選擇伺服器模型。你也可以在 `/personal config` 選擇個人語音模型；自訂語音與轉錄端點僅限伺服器使用。
 
 你也可以管理`/providers`中的自動故障轉移和負載平衡的備份金鑰。
 
@@ -107,7 +107,7 @@ OpenRouter 是受支援的原生提供商。儲存其金鑰，開啟其模型下
 自訂端點可讓你將自架或代理支援的服務（Ollama、LM Studio、LiteLLM、vLLM、ComfyUI、本機TTS/STT）註冊為標記的供應商捆綁包。
 
 - **伺服器範圍**：開啟`/providers`註冊和編輯伺服器端點。
-- **個人範圍**：開啟`/personal providers`以取得個人模型目錄（請參閱[個人化](/zh-TW/features/knowledge/personalization/#your-own-providers)）。個人語音端點不是從`/personal config`中選擇的。
+- **個人範圍**：開啟`/personal providers`以取得個人模型目錄（請參閱[個人化](/zh-TW/features/knowledge/personalization/#your-own-providers)）。自訂語音與轉錄端點僅限伺服器使用。
 
 標籤是面向使用者的選單名稱，當它們共用一個端點URL時，會將功能分組到一個捆綁包中。它永遠不會發送到遠端服務。從不同URL提供的功能需要不同的標籤。
 
@@ -178,7 +178,7 @@ OpenCode Go (`https://opencode.ai/zen/go/v1`) 和OpenCode Zen (`https://opencode
 
 | 供應商 | 文字轉語音 | 語音轉文字 |
 |---|---|---|
-| ElevenLabs | ✅ | ✅ |
+| ElevenLabs | 語音複製（`eleven_v4`、`eleven_v4_turbo`、`eleven_v3`、`eleven_multilingual_v2`） | ✅（`scribe_v3`、`scribe_v2`） |
 | Google Gemini | 語音設計 | ✅ |
 | Vertex AI（標準、全域） | 語音設計 | ✅ |
 | OpenRouter Fish | 語音複製 | 否 |

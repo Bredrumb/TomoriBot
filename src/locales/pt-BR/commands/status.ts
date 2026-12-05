@@ -205,7 +205,6 @@ export default {
     field_st_preset_nodes: `Nós de Predefinição ST`,
     field_st_preset_nodes_value: `{enabled}/{total} ativados`,
     optional_api_service_brave: `Pesquisa Brave`,
-    optional_api_service_elevenlabs: `ElevenLabs`,
     mcp_server_type_custom: `Personalizado`,
     mcp_server_type_web_search: `Pesquisa na Web`,
     mcp_server_type_url_fetcher: `Buscador de URL`,

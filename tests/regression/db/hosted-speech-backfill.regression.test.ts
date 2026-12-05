@@ -76,16 +76,16 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted speech default backfill", () => {
     for (const provider of ["vertex", "google", "openrouter"]) await saveServerKey(both, provider);
     await saveServerKey(vertexOnly, "vertex");
     await saveServerKey(custom, "google");
-    const elevenLabs = await llmProviderRepo.upsertCustomEndpoint({
+    const localSpeech = await llmProviderRepo.upsertCustomEndpoint({
       serverId: custom,
-      label: "ElevenLabs",
+      label: "Voicebox",
       capability: "speech",
-      apiStyle: "elevenlabs",
-      endpointUrl: "https://api.elevenlabs.io",
+      apiStyle: "tts-clone",
+      endpointUrl: "http://tts.local:8000",
       requiresAuth: false,
       extraConfig: {},
     });
-    expect(elevenLabs?.custom_endpoint_id).toBeGreaterThan(0);
+    expect(localSpeech?.custom_endpoint_id).toBeGreaterThan(0);
 
     const user = users._rt_speech_backfill_user ?? 0;
     const owned = users._rt_speech_backfill_owned ?? 0;

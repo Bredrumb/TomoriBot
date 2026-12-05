@@ -32,7 +32,7 @@ sidebar:
 | Danbooruタグ検索 | `{tag_search_tool}` | `danbooru_enabled` | キャラクター名、ニックネーム、タグの推測を正確なDanbooruタグに変換します（[Danbooruタグ検索](/features/capabilities/tools-and-extensions/danbooru/) を参照）。 |
 | Danbooruイラスト検索 | `{booru_post_search_tool}` | `danbooru_enabled` | 1つまたは2つのタグで既存のDanbooru画像を最大4枚投稿します（[イラスト検索と投稿の読み込み](/features/capabilities/tools-and-extensions/danbooru/#art-search-and-post-reading) を参照）。 |
 | Danbooru投稿の読み込み | - | `danbooru_enabled` | IDまたはリンクから1つのDanbooru投稿のグループ化されたタグを読み込みます。 |
-| 音声メッセージを生成 | `{voice_message_tool}` | ElevenLabsキー + ペルソナボイス + `voice_message_enabled` | Discordで音声返信を送信します。 |
+| 音声メッセージを生成 | `{voice_message_tool}` | 音声モデル + ペルソナボイス + `voice_message_enabled` | Discordで音声返信を送信します。 |
 
 ### 条件付きプロンプトブロック
 <!-- anchor: conditional-prompt-blocks -->

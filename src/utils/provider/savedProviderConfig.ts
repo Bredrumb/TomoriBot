@@ -314,7 +314,7 @@ function savedProviderSelectionServesCapability(
   if (!isCustomProvider(provider)) {
     switch (capability) {
       case "text":
-        return true;
+        return getStaticProviderInfo(provider) !== null;
       case "embedding":
         return supportsEmbeddingCapability(provider);
       case "image":
