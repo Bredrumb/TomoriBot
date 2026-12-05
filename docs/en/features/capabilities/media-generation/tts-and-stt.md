@@ -49,6 +49,11 @@ and select ElevenLabs for Clone. The first request creates a voice in the accoun
 use. This needs Instant Voice Cloning and a free voice slot. Personas that share a sample reuse
 the same clone on that account. The account owner can download the clip from ElevenLabs.
 
+To bring an existing Instant Voice Clone into TomoriBot, open `/config` > Models >
+`TTS Parameters & Voices` and select `Import from ElevenLabs`. The server key must have access to
+the account that owns the clone. The import joins its uploaded clips into one library sample.
+Assign that sample to a persona to use it with another Clone model.
+
 For local voice cloning and voice design, see the
 [Text-to-Speech guides](/self-hosting/local-endpoints/text-to-speech/). Local cloning requires a
 reference sample. Choose **+ Add Sample** in the voice list under `/config` > `Persona` > `Voice` to

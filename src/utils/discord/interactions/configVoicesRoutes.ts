@@ -1,3 +1,4 @@
+import { withProviderUsageContext } from "@/utils/provider/providerUsage";
 import { MessageFlags, type ModalSubmitInteraction, type StringSelectMenuInteraction } from "discord.js";
 import type { VoiceSampleRow } from "@/types/db/schema";
 import type { PanelReceipt } from "@/types/discord/panel";
@@ -15,6 +16,7 @@ import {
   computeVoiceSampleFingerprint,
   decodeVoiceSampleOptionValue,
   CONFIG_VOICE_SAMPLE_PAGE_SIZE,
+  CONFIG_VOICE_IMPORT_PAGE_SIZE,
   voiceSampleAttachmentName,
   type ConfigVoiceSamplePreview,
   type ConfigVoicesView,
@@ -56,6 +58,8 @@ const SPEECH_PARAMETER_LABEL_KEYS: Record<SpeechParameterField, string> = {
 
 const CONFIG_VOICES_ROUTE_ACTIONS = new Set<ConfigPanelRoute["action"]>([
   ...CONFIG_VOICES_MODAL_SUBMIT_ACTIONS,
+  "voice-sample-import-page",
+  "voice-sample-import-select",
   "voice-sample-select",
   "voice-sample-page",
   "voice-sample-remove-view",
@@ -392,6 +396,88 @@ export interface ConfigVoicesRouteContext {
   preflight?: ConfigVoicesSubmitPreflight;
 }
 
+async function handleVoiceImportRoute(
+  context: ConfigVoicesRouteContext,
+  route: Extract<ConfigPanelRoute, { action: "voice-sample-import-page" | "voice-sample-import-select" }>,
+): Promise<boolean> {
+  const { interaction, scope, dependencies } = context;
+  const locale = route.locale;
+  const serverId = scopeServerId(scope);
+  const target = await dependencies.resolveRegisteredElevenLabsTarget(serverId);
+  const choices =
+    target?.kind === "custom-endpoint"
+      ? await withProviderUsageContext(target.usageContext, () => dependencies.loadElevenLabsImportChoices(target))
+      : null;
+  const loaded = await loadFreshVoicesPage(scope, dependencies, 0, null);
+  if (!target || target.kind !== "custom-endpoint" || !choices?.length) {
+    await repaintVoices(interaction, route, scope, dependencies, loaded.view, {
+      tone: "warning",
+      heading: localizer(locale, "commands.config.panel.voices.page.import_unavailable"),
+      detail: localizer(
+        locale,
+        !target
+          ? "commands.config.panel.voices.page.import_key_missing"
+          : choices
+            ? "commands.config.panel.voices.page.import_empty"
+            : "commands.config.panel.voice_assign.elevenlabs_voice_fetch_failed_description",
+      ),
+    });
+    return true;
+  }
+
+  const { start } = route;
+  if (start < 0 || start % CONFIG_VOICE_IMPORT_PAGE_SIZE !== 0 || start >= choices.length) {
+    await repaintVoices(interaction, route, scope, dependencies, loaded.view, staleReceipt(locale));
+    return true;
+  }
+  if (route.action === "voice-sample-import-page") {
+    loaded.view.importChooser = {
+      choices: choices
+        .slice(start, start + CONFIG_VOICE_IMPORT_PAGE_SIZE)
+        .map(({ name, fingerprint }) => ({ name, fingerprint })),
+      start,
+      total: choices.length,
+    };
+    await repaintVoices(interaction, route, scope, dependencies, loaded.view);
+    return true;
+  }
+
+  const value = interaction.isStringSelectMenu() ? interaction.values[0] : undefined;
+  const selected = value ? decodeVoiceSampleOptionValue(value) : null;
+  const choice =
+    selected && selected.index >= start && selected.index < start + CONFIG_VOICE_IMPORT_PAGE_SIZE
+      ? choices[selected.index]
+      : undefined;
+  if (!choice || choice.fingerprint !== selected?.fp) {
+    await repaintVoices(interaction, route, scope, dependencies, loaded.view, staleReceipt(locale));
+    return true;
+  }
+  const current = await dependencies.resolveScope(interaction, true);
+  if (
+    !current ||
+    current.readStatus !== "fresh" ||
+    scopeServerId(current) !== serverId ||
+    !isConfigRouteAuthorized(route, current.actor)
+  ) {
+    await repaintVoices(interaction, route, scope, dependencies, loaded.view, staleReceipt(locale));
+    return true;
+  }
+  const sampleName = choice.name || localizer(locale, "commands.config.panel.voice_page_named_voice");
+  const result = await withProviderUsageContext(target.usageContext, () =>
+    dependencies.importElevenLabsVoice(target, choice, sampleName),
+  );
+  const updated = result.status === "success" ? await loadFreshVoicesPage(current, dependencies, 0, null) : loaded;
+  await repaintVoices(
+    interaction,
+    route,
+    current,
+    dependencies,
+    updated.view,
+    voiceSampleReceipt(locale, result, sampleName),
+  );
+  return true;
+}
+
 async function handleVoiceLibraryRoutes(context: ConfigVoicesRouteContext): Promise<boolean> {
   const { interaction, route, scope, dependencies } = context;
   const serverId = scopeServerId(scope);
@@ -533,6 +619,10 @@ export async function handleConfigVoicesRoutes(context: ConfigVoicesRouteContext
   const { interaction, route, scope, dependencies, preflight } = context;
   if (!CONFIG_VOICES_ROUTE_ACTIONS.has(route.action)) return false;
   if (CONFIG_VOICES_MODAL_SUBMIT_ACTIONS.has(route.action) && !interaction.isModalSubmit()) return true;
+
+  if (route.action === "voice-sample-import-page" || route.action === "voice-sample-import-select") {
+    return handleVoiceImportRoute(context, route);
+  }
 
   if (route.action === "voice-sample-add-submit" && (!preflight || preflight.status !== "valid")) {
     await repaint(interaction, {

@@ -188,7 +188,8 @@ independently of encryption `key_version`. Prompt or credential changes retire b
 deletion. Bindings are operational state and are excluded from configuration and persona-card exports.
 Persona descriptions and source priority remain portable; an imported persona establishes its own
 remote identity on its next Design synthesis. Pending deletion rows retain IDs for cleanup with the
-matching credential revision, including after the persona is removed.
+matching credential revision, including after the persona is removed. Imported ElevenLabs bindings
+set `delete_on_retire` to false so cleanup keeps the original voice in the provider account.
 
 ### User identity, privacy, and personalization
 

@@ -1737,18 +1737,18 @@ describe("voices page text and component budgeting", () => {
       );
     }));
 
-  it("observes the 27-component receipt and deep-page ceiling from the rendered payload", () => {
+  it("observes the 28-component receipt and deep-page ceiling from the rendered payload", () => {
     const payload = buildVoicePayload("en-US", true, VOICE_SAMPLES.slice(24, 48), VOICE_SAMPLES.length, 24);
     expectValidVoicePayload(payload);
 
     const observedCount = countRenderedComponents(payload);
-    expect(observedCount).toBe(27);
+    expect(observedCount).toBe(28);
 
     const payloadWithOverGenerousReserve = {
       ...payload,
       components: [...payload.components, { type: ComponentType.TextDisplay, content: "Reserve" }],
     };
-    expect(countRenderedComponents(payloadWithOverGenerousReserve)).toBeGreaterThan(27);
+    expect(countRenderedComponents(payloadWithOverGenerousReserve)).toBeGreaterThan(28);
   });
 });
 
@@ -2090,7 +2090,7 @@ describe("Persona Voice page text and component budgeting", () => {
                 assertValid(payload, 35 + (receipt ? 2 : 0) + (avatarPresent ? 2 : 0));
                 const pageRow = (payload.components as unknown[])
                   .flatMap((container) => ((container as { components?: unknown[] }).components ?? []) as unknown[])
-                  .find((component) => JSON.stringify(component).includes(":voice-page:")) as
+                  .find((component) => JSON.stringify(component).includes(":voice-provider-page:")) as
                   | ActionRowData<ButtonComponentData>
                   | undefined;
                 expect(pageRow?.components.at(-1)).toMatchObject({
@@ -2108,7 +2108,7 @@ describe("Persona Voice page text and component budgeting", () => {
                 expect(
                   options.slice(1).every((option) => /^voice:\d+:[A-Za-z0-9_-]+$/.test(String(option.value))),
                 ).toBe(true);
-                expect(JSON.stringify(payload)).toContain(":voice-page:");
+                expect(JSON.stringify(payload)).toContain(":voice-provider-page:");
                 expect(JSON.stringify(payload)).not.toContain("external-voice-id-48");
                 expect(JSON.stringify(payload)).toContain("stored but hidden by provider mode");
               },

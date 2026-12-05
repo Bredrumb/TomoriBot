@@ -189,6 +189,7 @@ import { resolveSelectedPersona as resolvePersonaOption } from "@/utils/persona/
 import { createNonce } from "@/utils/discord/panelRouteTokens";
 import { resolvePersonaPanelAvatar, resolvePersonaPanelAvatarReference } from "@/utils/discord/personaPanelAvatar";
 import { resolvePersonaPanelCharacterReference } from "@/utils/discord/personaPanelCharacterReference";
+import { importElevenLabsVoice, loadElevenLabsImportChoices } from "@/utils/speech/elevenLabsVoiceImport";
 import { fetchElevenLabsVoiceCatalog } from "@/utils/audio/elevenLabsVoiceCatalog";
 import { isSharedPresetAssetReference } from "@/utils/storage/avatarStorage";
 import { resolveRegisteredElevenLabsTarget, resolveSpeechTargets } from "@/utils/provider/speechEndpointResolver";
@@ -537,6 +538,8 @@ const defaultDependencies: ConfigRouteDependencies = {
   getPersonaCharacterReferenceData: resolvePersonaPanelCharacterReference,
   loadPersonaMemoryView: loadConfigPersonaMemoryView,
   loadPersonaVoiceView: (state) => loadConfigPersonaVoiceView(state),
+  importElevenLabsVoice,
+  loadElevenLabsImportChoices,
   resolveRegisteredElevenLabsTarget: (serverId) =>
     resolveRegisteredElevenLabsTarget({ kind: "server", ownerId: serverId }),
   resolveActiveSpeechEndpoint: async (serverId, mode) => (await resolveSpeechTargets(serverId))[mode],
@@ -3364,6 +3367,7 @@ export function createConfigInteractionRoute(overrides: Partial<ConfigRouteDepen
         route.action === "channels-overrides-text-model-range-select" ||
         route.action === "sprite-select" ||
         route.action === "voice-sample-select" ||
+        route.action === "voice-sample-import-select" ||
         CONFIG_MODEL_SELECT_ACTIONS.has(route.action) ||
         CONFIG_CHANNEL_SELECT_ACTIONS.has(route.action) ||
         CONFIG_BEHAVIOR_SELECT_ACTIONS.has(route.action) ||

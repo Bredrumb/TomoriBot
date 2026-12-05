@@ -1,3 +1,4 @@
+import { importElevenLabsVoice, loadElevenLabsImportChoices } from "@/utils/speech/elevenLabsVoiceImport";
 import { stubGlobalFetch } from "../../helpers/fetchStub";
 import { registerCustomEndpoint } from "@/utils/provider/customEndpointService";
 import { personalConfigOperations } from "@/utils/discord/interactions/personalConfigOperations";
@@ -24,6 +25,7 @@ import { llmModelRepo, llmProviderRepo, personaRepository } from "@/utils/db/rep
 import {
   loadPendingSpeechVoiceDeletions,
   deleteVoiceSample,
+  loadVoiceSampleById,
   loadSpeechCredentialForCleanup,
   savePendingSpeechVoiceDeletion,
   setHostedSpeechSelection,
@@ -887,13 +889,20 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted speech synthesis lifecycle and fall
     if (!file) throw new Error("Missing sample file");
     await testSql`UPDATE voice_samples SET file_path = ${file} WHERE sample_id = ${sample.sample_id}`;
     const cloneRequests: Array<{ key: string | null; voice?: string }> = [];
+    let cloneFailure: { status: number; code: string } | null = null;
+    let requiresVerification = false;
     const mocked = stubGlobalFetch((input, init) => {
       const key = new Headers(init?.headers).get("xi-api-key");
       const url = String(input);
       if (url.endsWith("/voices/add")) {
         expect(init?.body).toBeInstanceOf(FormData);
+        if (cloneFailure)
+          return Response.json({ detail: { status: cloneFailure.code } }, { status: cloneFailure.status });
         cloneRequests.push({ key });
-        return Response.json({ voice_id: `created_${cloneRequests.length}`, requires_verification: false });
+        return Response.json({
+          voice_id: `created_${cloneRequests.length}`,
+          requires_verification: requiresVerification,
+        });
       }
       if (init?.method === "DELETE") {
         cloneRequests.push({ key, voice: url.split("/").at(-1) });
@@ -915,8 +924,19 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted speech synthesis lifecycle and fall
           ...(personal ? { routing: routing() } : {}),
         });
       };
+      for (const [status, code, expected] of [
+        [402, "subscription_required", "elevenlabs_clone_plan_required"],
+        [400, "voice_limit_reached", "elevenlabs_voice_slots_full"],
+      ] as const) {
+        cloneFailure = { status, code };
+        expect((await request(false)).errorKind).toBe(expected);
+      }
+      cloneFailure = null;
+      requiresVerification = true;
+      expect((await request(false)).errorKind).toBe("elevenlabs_verification_required");
+      requiresVerification = false;
       expect(
-        (await Promise.all([request(false), request(false), request(true)])).every((result) => result.success),
+        (await Promise.all([request(false), request(true), request(true)])).every((result) => result.success),
       ).toBe(true);
       expect(
         cloneRequests
@@ -948,6 +968,109 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted speech synthesis lifecycle and fall
       await deleteVoiceSample(sample.sample_id);
       await llmProviderRepo.deleteServerCustomEndpointConnectionGroup(refs.serverId, [serverEndpoint.connection_id]);
       await deleteStoredVoiceSample(file);
+      mocked.mockRestore();
+    }
+  });
+
+  it("imports owned Instant Voice Clones and reuses their original IDs without deleting them", async () => {
+    const serverEndpoint = await useElevenLabsServerFallback();
+    const target = (await resolveSpeechTargets(refs.serverId)).clone;
+    if (target?.kind !== "custom-endpoint") throw new Error("Missing server ElevenLabs endpoint");
+    const voice = { voice_id: "owned_clone", category: "cloned", is_owner: true, name: "Harbor" };
+    const samples = ["first_sample", "second_sample"].map((sample_id) => ({
+      sample_id,
+      mime_type: "audio/wav",
+      size_bytes: wav.length,
+    }));
+    const audioRequests: string[] = [];
+    const providerDeletes: string[] = [];
+    const voiced: string[] = [];
+    let isOwner = false;
+    const mocked = stubGlobalFetch((input, init) => {
+      const url = new URL(String(input));
+      if (init?.method === "DELETE") {
+        providerDeletes.push(url.pathname);
+        return new Response(null, { status: 204 });
+      }
+      if (url.pathname === "/v2/voices") {
+        return Response.json({
+          has_more: !url.searchParams.has("next_page_token"),
+          next_page_token: "next",
+          voices: url.searchParams.has("next_page_token")
+            ? [voice]
+            : [
+                { ...voice, voice_id: "unowned_clone", is_owner: false },
+                { ...voice, voice_id: "premade_voice", category: "premade" },
+                { ...voice, voice_id: "professional_voice", category: "professional" },
+                { ...voice, voice_id: "generated_voice", category: "generated" },
+              ],
+        });
+      }
+      if (url.pathname === "/v1/voices/owned_clone") {
+        return Response.json({ ...voice, is_owner: isOwner, samples });
+      }
+      if (url.pathname.endsWith("/audio")) {
+        audioRequests.push(url.pathname);
+        return new Response(new Uint8Array(wav), { headers: { "Content-Type": "audio/wav" } });
+      }
+      if (url.pathname.startsWith("/v1/text-to-speech/")) {
+        voiced.push(url.pathname);
+        return new Response(new Uint8Array(wav), { headers: { "Content-Type": "audio/wav" } });
+      }
+      throw new Error("Unexpected provider call during import");
+    });
+    const storedFiles = new Set<string>();
+    const importedIds = new Set<number>();
+    try {
+      const choices = await loadElevenLabsImportChoices(target);
+      expect(choices?.map((choice) => choice.voiceId)).toEqual([voice.voice_id]);
+      const choice = choices?.[0];
+      if (!choice) throw new Error("Missing owned clone");
+      expect((await importElevenLabsVoice(target, choice, choice.name)).status).toBe("invalid-format");
+      expect(audioRequests).toEqual([]);
+      isOwner = true;
+
+      const importSample = async () => {
+        const result = await importElevenLabsVoice(target, choice, choice.name);
+        if (result.status !== "success") throw new Error(`Import failed: ${result.status}`);
+        const sample = await loadVoiceSampleById(result.sampleId);
+        if (!sample) throw new Error("Imported sample disappeared");
+        importedIds.add(result.sampleId);
+        storedFiles.add(sample.file_path);
+        return result;
+      };
+
+      const imported = await importSample();
+      expect(audioRequests).toEqual(
+        samples.map(({ sample_id }) => `/v1/voices/owned_clone/samples/${sample_id}/audio`),
+      );
+      expect(imported.durationMs).toBeGreaterThan(0);
+      expect((await importSample()).sampleId).toBe(imported.sampleId);
+      expect(
+        await testSql<
+          { delete_on_retire: boolean }[]
+        >`SELECT delete_on_retire FROM speech_voice_bindings WHERE sample_id = ${imported.sampleId}`,
+      ).toEqual([{ delete_on_retire: false }]);
+      const synthesized = await synthesizeVoiceMessage({
+        target,
+        endpoint: target.endpoint,
+        endpointApiKey: target.apiKey,
+        elevenLabsApiKey: target.apiKey,
+        source: { kind: "clone", voiceSampleId: imported.sampleId },
+        script: "Hello",
+      });
+      expect(synthesized.success).toBe(true);
+      expect(voiced).toEqual(["/v1/text-to-speech/owned_clone"]);
+      await deleteVoiceSample(imported.sampleId);
+      expect(providerDeletes).toEqual([]);
+      await importSample();
+      expect(
+        await llmProviderRepo.deleteServerCustomEndpointConnectionGroup(refs.serverId, [serverEndpoint.connection_id]),
+      ).toBe(true);
+      expect(providerDeletes).toEqual([]);
+    } finally {
+      for (const id of importedIds) await deleteVoiceSample(id);
+      for (const file of storedFiles) await deleteStoredVoiceSample(file);
       mocked.mockRestore();
     }
   });

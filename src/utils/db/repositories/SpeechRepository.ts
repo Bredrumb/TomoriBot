@@ -512,7 +512,6 @@ interface ElevenLabsSampleIdentity {
 export async function getOrCreateElevenLabsSampleBinding(
   identity: ElevenLabsSampleIdentity,
   create: (sample: VoiceSampleRow, tx: SQL) => Promise<{ voiceId: string; requiresVerification: boolean }>,
-  deleteOnRetire = true,
 ): Promise<{ binding: SpeechVoiceBindingRow; requiresVerification: boolean }> {
   const { owner, credentialId, credentialRevision, serverId, sampleId } = identity;
   const serverKey = owner.kind === "server" ? credentialId : null;
@@ -539,14 +538,60 @@ export async function getOrCreateElevenLabsSampleBinding(
     `;
     if (existing) return { binding: speechVoiceBindingSchema.parse(existing), requiresVerification: false };
     const { voiceId, requiresVerification } = await create(voiceSampleSchema.parse(sample), tx);
-    const [row] = await tx`
-      INSERT INTO speech_voice_bindings (
-        sample_id, saved_config_id, user_saved_config_id, credential_revision, transport, prompt_hash, voice_id, delete_on_retire
-      ) VALUES (
-        ${sampleId}, ${serverKey}, ${personalKey}, ${credentialRevision}, 'elevenlabs', 'sample', ${voiceId}, ${deleteOnRetire}
-      ) RETURNING *
+    const binding = await insertElevenLabsBinding(tx, identity, voiceId, true);
+    return { binding, requiresVerification };
+  });
+}
+
+async function insertElevenLabsBinding(
+  db: SQL,
+  { owner, credentialId, credentialRevision, sampleId }: ElevenLabsSampleIdentity,
+  voiceId: string,
+  deleteOnRetire: boolean,
+): Promise<SpeechVoiceBindingRow> {
+  const [row] = await db`
+    INSERT INTO speech_voice_bindings (
+      sample_id, saved_config_id, user_saved_config_id, credential_revision, transport, prompt_hash, voice_id, delete_on_retire
+    ) VALUES (
+      ${sampleId}, ${owner.kind === "server" ? credentialId : null}, ${owner.kind === "personal" ? credentialId : null},
+      ${credentialRevision}, 'elevenlabs', 'sample', ${voiceId}, ${deleteOnRetire}
+    ) RETURNING *
+  `;
+  return speechVoiceBindingSchema.parse(row);
+}
+
+export async function publishImportedElevenLabsSample(
+  identity: ElevenLabsSampleIdentity,
+  filePath: string,
+  voiceId: string,
+): Promise<number> {
+  const { owner, credentialId, credentialRevision, sampleId, serverId } = identity;
+  if (owner.kind !== "server" || owner.ownerId !== serverId)
+    throw new SpeechBindingChangedError("Invalid import owner");
+  return sql.begin(async (tx) => {
+    const [credential] = await tx`
+      SELECT 1 FROM saved_provider_configs WHERE saved_config_id = ${credentialId}
+        AND server_id = ${serverId} AND credential_revision = ${credentialRevision} AND api_key IS NOT NULL FOR UPDATE
     `;
-    return { binding: speechVoiceBindingSchema.parse(row), requiresVerification };
+    if (!credential) throw new SpeechBindingChangedError("Speech credential changed");
+    const [existing] = await tx<{ sample_id: number; speech_voice_binding_id: number }[]>`
+      SELECT sample_id, speech_voice_binding_id FROM speech_voice_bindings
+      WHERE saved_config_id = ${credentialId} AND credential_revision = ${credentialRevision}
+        AND transport = 'elevenlabs' AND NOT pending_delete AND voice_id = ${voiceId}
+      ORDER BY speech_voice_binding_id LIMIT 1
+    `;
+    if (existing) {
+      await tx`UPDATE speech_voice_bindings SET delete_on_retire = false
+        WHERE speech_voice_binding_id = ${existing.speech_voice_binding_id} AND delete_on_retire`;
+      return existing.sample_id;
+    }
+    const updated = await tx`
+      UPDATE voice_samples SET file_path = ${filePath}
+      WHERE sample_id = ${sampleId} AND server_id = ${serverId} AND file_path = ''
+    `;
+    if (updated.count !== 1) throw new SpeechBindingChangedError("Voice sample changed");
+    await insertElevenLabsBinding(tx, identity, voiceId, false);
+    return sampleId;
   });
 }
 
@@ -784,8 +829,8 @@ export async function loadVoiceSamples(serverId: number): Promise<VoiceSampleRow
     const rows = await sql`
       SELECT sample_id, name, file_path, ref_text, duration_ms, created_at
       FROM voice_samples
-      WHERE server_id = ${serverId}
-      ORDER BY name
+      WHERE server_id = ${serverId} AND file_path <> ''
+      ORDER BY name, sample_id
     `;
     return rows as VoiceSampleRow[];
   } catch (error) {

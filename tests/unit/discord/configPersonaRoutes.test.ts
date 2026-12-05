@@ -1080,6 +1080,13 @@ const WIRE_CONTRACT_V2: ReadonlyArray<readonly [string, ConfigPanelRoute]> = [
     "config:v2:tts-params-sub:en-US:nonce1234567",
     { action: "tts-parameters-submit", locale: "en-US", nonce: "nonce1234567" },
   ],
+  ["config:v2:voice-provider-open:en-US:55", { action: "voice-provider-open", locale: "en-US", personaId: 55 }],
+  [
+    "config:v2:voice-provider-page:en-US:55:25",
+    { action: "voice-provider-page", locale: "en-US", personaId: 55, start: 25 },
+  ],
+  ["config:v2:vsample-import-page:en-US:25", { action: "voice-sample-import-page", locale: "en-US", start: 25 }],
+  ["config:v2:vsample-import-sel:en-US:25", { action: "voice-sample-import-select", locale: "en-US", start: 25 }],
   ["config:v2:vsample-select:en-US:25", { action: "voice-sample-select", locale: "en-US", start: 25 }],
   ["config:v2:vsample-page:en-US:0", { action: "voice-sample-page", locale: "en-US", start: 0 }],
   ["config:v2:vsample-add-open:en-US", { action: "voice-sample-add-open", locale: "en-US" }],

@@ -29,6 +29,7 @@ import {
   CV2_TEXT_PREVIEW_BUDGET,
 } from "@/utils/text/textPreview";
 
+export const CONFIG_VOICE_IMPORT_PAGE_SIZE = DISCORD_SELECT_OPTIONS_MAX;
 export const CONFIG_VOICE_SAMPLE_PAGE_SIZE = DISCORD_SELECT_OPTIONS_MAX - 1;
 export const CONFIG_VOICE_SAMPLE_ADD_VALUE = "action:add-sample";
 
@@ -50,6 +51,11 @@ export interface ConfigVoicesView {
   start: number;
   selectedIndex: number | null;
   preview?: ConfigVoiceSamplePreview;
+  importChooser?: {
+    choices: { name: string; fingerprint: string }[];
+    start: number;
+    total: number;
+  };
   removeConfirm?: { index: number; fp: string; refCount: number; nonce?: string };
 }
 
@@ -204,6 +210,63 @@ ${
     return components;
   }
 
+  if (view.importChooser) {
+    const { choices, start, total } = view.importChooser;
+    components.push(
+      {
+        type: ComponentType.TextDisplay,
+        content: `**${localizer(locale, "commands.config.panel.voices.page.import_button")}**`,
+      },
+      {
+        type: ComponentType.ActionRow,
+        components: [
+          {
+            type: ComponentType.StringSelect,
+            customId: buildConfigRouteId({ action: "voice-sample-import-select", locale, start }),
+            placeholder: localizer(locale, "commands.config.panel.voices.page.import_select"),
+            disabled: writesDisabled,
+            options: choices.map((choice, index) => ({
+              label: safeSelectOptionText(
+                choice.name || localizer(locale, "commands.config.panel.voice_page_named_voice"),
+                100,
+              ),
+              value: encodeVoiceSampleOptionValue(start + index, choice.fingerprint),
+            })),
+          },
+        ],
+      },
+    );
+    const pagination = buildPaginationRow({
+      locale,
+      rangeIndex: start / CONFIG_VOICE_IMPORT_PAGE_SIZE,
+      rangeCount: Math.ceil(total / CONFIG_VOICE_IMPORT_PAGE_SIZE),
+      namespace: CONFIG_ROUTE_NAMESPACE,
+      version: CONFIG_ROUTE_VERSION,
+      buildSegments: {
+        page: (page) =>
+          buildConfigRouteSegments({
+            action: "voice-sample-import-page",
+            locale,
+            start: page * CONFIG_VOICE_IMPORT_PAGE_SIZE,
+          }),
+      },
+      disabled: writesDisabled,
+    });
+    if (pagination) components.push(pagination);
+    components.push({
+      type: ComponentType.ActionRow,
+      components: [
+        {
+          type: ComponentType.Button,
+          style: ButtonStyle.Secondary,
+          customId: buildConfigRouteId({ action: "voice-sample-page", locale, start: 0 }),
+          label: localizer(locale, "commands.config.panel.voices.page.cancel_remove_button"),
+        },
+      ],
+    });
+    return components;
+  }
+
   const selected = resolveSelectedVoiceSample(view);
   let libraryBody: string;
   if (view.samples.length === 0) {
@@ -333,6 +396,13 @@ ${
         }),
         label: localizer(locale, "commands.config.panel.voices.page.remove_button"),
         disabled: writesDisabled || !isSelected,
+      },
+      {
+        type: ComponentType.Button,
+        style: ButtonStyle.Secondary,
+        customId: buildConfigRouteId({ action: "voice-sample-import-page", locale, start: 0 }),
+        label: localizer(locale, "commands.config.panel.voices.page.import_button"),
+        disabled: writesDisabled,
       },
     ],
   } satisfies ActionRowData<ButtonComponentData>);

@@ -213,7 +213,7 @@ async function synthesizeLocalVoiceMessage(
     }
 
     // Check capability rather than api_style because voice-design-only tts-clone endpoints reject clone requests.
-    if (!capabilities.acceptsCloneShape) {
+    if (!capabilities.acceptsCloneShape || endpoint.api_style === "elevenlabs") {
       return failure(
         "tts-clone",
         "No speech clone endpoint is configured for this server. A server manager can add one with /providers.",
@@ -558,6 +558,14 @@ async function synthesizeHostedVoiceMessage(
   }
 }
 
+function speechTargetAcceptsSource(target: SpeechTargetResult, source: ResolvedVoiceSource["kind"]): boolean {
+  const style = target.endpoint?.api_style;
+  if (source === "elevenlabs") return style === "elevenlabs";
+  if (source === "clone-buffer" && style === "elevenlabs") return false;
+  const capabilities = resolveVoiceSourceCapabilities(target.kind === "hosted-model" ? target.model : target.endpoint);
+  return source === "design" ? capabilities.acceptsDesignShape : capabilities.acceptsCloneShape;
+}
+
 export async function synthesizeVoiceMessage(
   request: VoiceMessageSynthesisRequest,
 ): Promise<VoiceMessageSynthesisResult> {
@@ -585,17 +593,7 @@ export async function synthesizeVoiceMessage(
       operations: [],
     };
     attempts.push(attempt);
-    const capabilities = resolveVoiceSourceCapabilities(
-      target.kind === "hosted-model" ? target.model : target.endpoint,
-    );
-    if (
-      current.source.kind === "design"
-        ? !capabilities.acceptsDesignShape
-        : current.source.kind === "elevenlabs"
-          ? target.endpoint?.api_style !== "elevenlabs"
-          : !capabilities.acceptsCloneShape ||
-            (current.source.kind === "clone-buffer" && target.endpoint?.api_style === "elevenlabs")
-    ) {
+    if (!speechTargetAcceptsSource(target, current.source.kind)) {
       attempt.errorKind = "invalid_request";
       return {
         success: false,
@@ -688,16 +686,7 @@ export async function synthesizeVoiceMessage(
           : { kind: "clone", voiceSampleId: candidate.sampleId ?? 0 };
   }
   const target = speechTargetForSource(targets, source.kind === "clone-buffer" ? "clone" : source.kind);
-  if (!target) return result;
-  const capabilities = resolveVoiceSourceCapabilities(target.kind === "hosted-model" ? target.model : target.endpoint);
-  if (
-    source.kind === "design"
-      ? !capabilities.acceptsDesignShape
-      : source.kind === "elevenlabs"
-        ? target.endpoint?.api_style !== "elevenlabs"
-        : !capabilities.acceptsCloneShape
-  )
-    return result;
+  if (!target || !speechTargetAcceptsSource(target, source.kind)) return result;
   const fallback = await run({ ...request, target, source });
   return {
     ...fallback,

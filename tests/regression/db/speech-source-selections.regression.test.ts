@@ -271,6 +271,8 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Server speech source selections", () => {
     await setSpeechEndpointSelection(serverId, clone.custom_endpoint_id ?? null);
     try {
       await executeTestSqlFile(decisionMigration);
+      await executeTestSqlFile("src/db/migrations/152_elevenlabs_sample_bindings.down.sql");
+      await executeTestSqlFile("src/db/migrations/151_personal_elevenlabs.down.sql");
       await executeTestSqlFile(hostedDowngrade);
       await expect(executeTestSqlFile(downgrade)).rejects.toThrow();
       expect((await selections()).design?.custom_endpoint_id).toBe(design.custom_endpoint_id);
@@ -298,6 +300,8 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Server speech source selections", () => {
       await executeTestSqlFile(designMigration);
       await executeTestSqlFile("src/db/migrations/133_hosted_transcription_models.sql");
       await executeTestSqlFile("src/db/migrations/139_api_key_activity.sql");
+      await executeTestSqlFile("src/db/migrations/151_personal_elevenlabs.sql");
+      await executeTestSqlFile("src/db/migrations/152_elevenlabs_sample_bindings.sql");
       await seedModelsFromCatalog(testSql);
     }
     expect((await selections()).design?.custom_endpoint_id).toBe(auto.custom_endpoint_id);
