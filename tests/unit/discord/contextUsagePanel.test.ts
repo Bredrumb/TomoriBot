@@ -31,6 +31,7 @@ describe("buildContextUsagePayload legend", () => {
       modelName: "gemini-2.5-pro",
       channelId: "123456789012345678",
       channelName: "general",
+      isRpChannel: false,
       presetName: null,
       capturedAt: new Date(0).toISOString(),
       // 1 item of 4 chars (1 token) in a 1,000,000 token window creates a sub-cell segment represented by a circle
@@ -77,6 +78,7 @@ describe("buildContextUsagePayload legend", () => {
       modelName: "gemini-2.5-pro",
       channelId: "123456789012345678",
       channelName: "general",
+      isRpChannel: false,
       presetName: null,
       capturedAt: new Date(0).toISOString(),
       contextItems: [
@@ -132,6 +134,7 @@ it("shows definition costs and actual cuts on the panel and keeps cut history ou
     modelName: persona.llm.llm_codename,
     channelId: "123456789012345678",
     channelName: "general",
+    isRpChannel: false,
     presetName: null,
     capturedAt: new Date(0).toISOString(),
     contextItems: truncated,
@@ -251,6 +254,7 @@ it("warns when tool schemas put a text prompt that fit over the input budget", (
     modelName: persona.llm.llm_codename,
     channelId: "123456789012345678",
     channelName: "general",
+    isRpChannel: false,
     presetName: null,
     capturedAt: new Date(0).toISOString(),
     contextItems: truncated,

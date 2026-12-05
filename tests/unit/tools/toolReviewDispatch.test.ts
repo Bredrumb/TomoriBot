@@ -7,6 +7,7 @@ import type { GuildMcpServerRow } from "@/types/db/schema";
 import type { GuildMCPConnection } from "@/types/tool/mcpTypes";
 import { getGuildMcpManager } from "@/utils/mcp/guildMcpManager";
 import { MessageIdMap } from "@/utils/text/messageIdMap";
+import { createGuildTextChannel } from "../../helpers/discordChannels";
 import { createPersona } from "../../helpers/fixtures";
 import { stubLogMembers } from "../../helpers/mockSurface";
 import { ManageMessageTool } from "@/tools/functionCalls/manageMessageTool";
@@ -46,7 +47,7 @@ describe("reviewed requests at real dispatch owners", () => {
     effects = [];
     ToolRegistry.clearRegistry();
     context = {
-      channel: { id: "fixture-channel" } as ToolContext["channel"],
+      channel: createGuildTextChannel("fixture-channel"),
       client: {} as ToolContext["client"],
       tomoriState: createPersona(),
       locale: "en-US",
