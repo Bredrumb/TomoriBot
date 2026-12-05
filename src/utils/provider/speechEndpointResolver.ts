@@ -32,6 +32,7 @@ import {
 
 interface SpeechEndpointResult {
   owner: OpenRouterModelScope;
+  credential?: { id: number; revision: number };
   usageContext?: ProviderUsageContext;
   endpoint: CustomEndpointRow;
   // Sentinel empty string when requires_auth is false, since local endpoints with no auth require no key.
@@ -101,6 +102,7 @@ export function speechTargetFingerprint(target: SpeechTargetResult | null | unde
               target.endpoint.api_style,
               target.endpoint.endpoint_url,
               target.endpoint.extra_config,
+              target.credential,
               target.owner,
               target.apiKey,
             ],
@@ -149,7 +151,13 @@ async function decryptEndpoint(
       return null;
     }
 
-    return { endpoint, owner, apiKey, usageContext: await storedCredentialUsageContext(configRow.api_key, apiKey) };
+    return {
+      endpoint,
+      owner,
+      apiKey,
+      credential: { id: configRow.id, revision: configRow.credential_revision },
+      usageContext: await storedCredentialUsageContext(configRow.api_key, apiKey),
+    };
   } catch (error) {
     log.warn("[SpeechResolver] Error resolving speech endpoint", error, { metadata: { owner } });
     return null;
@@ -268,6 +276,10 @@ export async function resolveSpeechTargets(
         endpoint,
         apiKey,
         owner: { kind: "server", ownerId: serverId },
+        credential:
+          saved && "saved_config_id" in saved && saved.saved_config_id !== undefined
+            ? { id: saved.saved_config_id, revision: saved.credential_revision }
+            : undefined,
         usageContext: saved?.api_key && apiKey ? await storedCredentialUsageContext(saved.api_key, apiKey) : undefined,
       };
     } else {

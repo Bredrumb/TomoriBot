@@ -122,7 +122,8 @@ request formats:
 
 Endpoints using the `tts-clone` API style declare a `voice_mode` of `clone`, `voice-design`, or
 `auto`. An `auto` endpoint accepts both clone and design request shapes on a single endpoint URL.
-ElevenLabs endpoints accept neither shape, relying strictly on stored voice identifiers.
+ElevenLabs speaks a saved voice ID or creates a clone from a stored sample. The one-off upload
+option requires a model that accepts the audio with each request.
 
 Server speech routing stores an independent Design target and Clone target in `server_speech_configs`.
 Each mode selects either a custom endpoint or a hosted `speech_models` row; database validation
@@ -136,9 +137,9 @@ credential owner. Explicit and default hosted targets share credential acquisiti
 decrypt their saved snapshot, while a registered provider option resolves its selected scope and
 model through `selection.resolveCredentials`. The saved credential provider stays separate from the
 catalog provider, so a managed target can have a null stored key. Custom endpoint keys remain
-connection-bound. Personal `speech_design` and `speech_clone` assignments override their server
-slots independently when enabled. Disabling one mode preserves its saved model and owner, while
-resolution inherits the server target for that mode. Personal slots accept hosted models and ElevenLabs. Local endpoints require server registration.
+connection-bound. Personal assignments override their server slots independently when enabled.
+Disabling one mode preserves its selection and inherits the server target for that mode. Clone and
+Transcription accept personal ElevenLabs keys. Local endpoints require server registration.
 
 The catalogue keeps one default per provider and voice mode: Flash TTS for Google and Vertex Design,
 Seed Audio 1.0 for OpenRouter Design, and paid Fish S2.1 Pro for OpenRouter Clone. Flash-Lite and free
@@ -176,12 +177,9 @@ to the selected target. Neither caller retries synthesis through the other slot 
 Persona > Voice keeps both source sections and priority controls available without an active target.
 The workspace exposes this page to server managers and the DM owner; non-manager guild views omit it.
 The description preview uses the same fenced preview as other persona text editors. Saving or clearing
-a description preserves the reference sample, ElevenLabs voice ID, and priority. Only the Clone target
-chooses between the reference library and ElevenLabs catalogue, including when no Clone target is
-selected. The reference selector's **+ Add Sample** option opens the same upload modal as `/config` >
+a description preserves the reference sample, ElevenLabs voice ID, and priority. The reference selector's **+ Add Sample** option opens the same upload modal as `/config` >
 Models, bound to the persona. A successful upload is then assigned from a persona row read after the
-upload, so voice edits made during it survive. If the persona was removed, ElevenLabs became the Clone
-target, or the write fails, the sample stays in the library unassigned.
+upload, so voice edits made during it survive. If the persona was removed or the write fails, the sample stays in the library unassigned.
 The quote below the selector points to reference management.
 Clear actions name and remove only their own source, even if the provider changes before the click.
 The priority effect names the effective source and target and explains why a secondary source is used.
@@ -198,6 +196,11 @@ Saved descriptions, preset imports, and hosted synthesis share the 1,000-charact
 Binding identity includes the persona, credential snapshot and revision, transport, prompt hash, and
 Cloud project/location. The synthesis model is excluded, so Flash and Flash-Lite can share a binding.
 A unique index retains one active identity during concurrent creation.
+
+ElevenLabs clones are keyed by sample, credential, and credential revision. The credential lock
+serializes first use across shards, so concurrent requests reuse the same clone. Deleting the sample
+retires its bindings. Credential replacement and connection removal attempt cleanup with the old key
+before its bindings can be lost.
 
 Prompt edits and credential ciphertext replacement mark bindings for deletion. Changing source
 priority preserves them. Persona deletion retains the remote voice ID as a pending deletion with no

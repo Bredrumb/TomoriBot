@@ -39,12 +39,31 @@ function isExpectedElevenLabsFailure({ errorKind, statusCode, providerDetail }: 
   return EXPECTED_ELEVENLABS_STATUSES.has(statusCode) || ELEVENLABS_AUTH_ERROR_BODY.test(providerDetail ?? "");
 }
 
+export function elevenLabsErrorCode(detail: string): string | undefined {
+  try {
+    const payload = JSON.parse(detail.slice(detail.indexOf(": ") + 2)) as {
+      detail?: { code?: unknown; status?: unknown };
+    } | null;
+    const code = payload?.detail?.code ?? payload?.detail?.status;
+    return typeof code === "string" ? code : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export function elevenLabsFailureDetail(failure: ElevenLabsFailure): string | undefined {
   return failure.providerDetail ?? (failure.errorKind === "request_failed" ? failure.details : undefined);
 }
 
 export async function reportElevenLabsFailure(
-  operation: "voice-synthesis" | "transcription" | "voice-catalog" | "key-validation",
+  operation:
+    | "voice-synthesis"
+    | "transcription"
+    | "voice-catalog"
+    | "key-validation"
+    | "voice-create"
+    | "voice-delete"
+    | "voice-import",
   failure: ElevenLabsFailure,
   context: { serverId?: number | null; userId?: number | null; cancelled?: boolean } = {},
 ): Promise<void> {

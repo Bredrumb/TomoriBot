@@ -48,9 +48,10 @@ export function resolveVoiceSourceCandidates(input: VoiceSourceResolutionInput):
   const { acceptsCloneShape } = resolveVoiceSourceCapabilities(targets.clone);
   const { acceptsDesignShape } = resolveVoiceSourceCapabilities(targets.design);
   const candidates: VoiceSourceCandidate[] = [];
+  const elevenLabsClone = targets.clone && "api_style" in targets.clone && targets.clone.api_style === "elevenlabs";
 
   const uploadFilename = input.uploadFilename?.trim() ?? "";
-  if (uploadFilename && acceptsCloneShape) {
+  if (uploadFilename && acceptsCloneShape && !elevenLabsClone) {
     candidates.push({ id: "upload", shape: "clone", displayText: uploadFilename });
   }
 
@@ -76,7 +77,6 @@ export function resolveVoiceSourceCandidates(input: VoiceSourceResolutionInput):
   }
 
   const elevenLabsVoiceId = persona.speech_voice_id?.trim() ?? "";
-  const elevenLabsClone = targets.clone && "api_style" in targets.clone && targets.clone.api_style === "elevenlabs";
   const elevenLabsVoice: VoiceSourceCandidate | null = elevenLabsVoiceId
     ? {
         id: "elevenlabs",

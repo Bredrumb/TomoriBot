@@ -23,6 +23,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, spyOn
 import { llmModelRepo, llmProviderRepo, personaRepository } from "@/utils/db/repositories";
 import {
   loadPendingSpeechVoiceDeletions,
+  deleteVoiceSample,
   loadSpeechCredentialForCleanup,
   savePendingSpeechVoiceDeletion,
   setHostedSpeechSelection,
@@ -864,6 +865,90 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted speech synthesis lifecycle and fall
       expect(targets.elevenLabs?.endpoint.api_style).toBe("elevenlabs");
     } finally {
       callers.restore();
+    }
+  });
+
+  it("shares ElevenLabs clones by sample and credential and retires them with the sample or key", async () => {
+    const serverEndpoint = await useElevenLabsServerFallback();
+    const personalEndpoint = await registerCustomEndpoint({
+      scope: personalScope(),
+      label: "Personal ElevenLabs",
+      capability: "speech",
+      apiStyle: "elevenlabs",
+      endpointUrl: "https://api.elevenlabs.io",
+      authToken: "synthetic-personal-ivc",
+    });
+    if (!personalEndpoint) throw new Error("Missing personal credential");
+    const [sample] = await testSql`
+      INSERT INTO voice_samples (server_id, name, file_path, duration_ms)
+      VALUES (${refs.serverId}, 'Synthetic sample', '', 200) RETURNING sample_id
+    `;
+    const file = await storeVoiceSample({ serverId: refs.serverId, sampleId: sample.sample_id, buffer: wav });
+    if (!file) throw new Error("Missing sample file");
+    await testSql`UPDATE voice_samples SET file_path = ${file} WHERE sample_id = ${sample.sample_id}`;
+    const cloneRequests: Array<{ key: string | null; voice?: string }> = [];
+    const mocked = stubGlobalFetch((input, init) => {
+      const key = new Headers(init?.headers).get("xi-api-key");
+      const url = String(input);
+      if (url.endsWith("/voices/add")) {
+        expect(init?.body).toBeInstanceOf(FormData);
+        cloneRequests.push({ key });
+        return Response.json({ voice_id: `created_${cloneRequests.length}`, requires_verification: false });
+      }
+      if (init?.method === "DELETE") {
+        cloneRequests.push({ key, voice: url.split("/").at(-1) });
+        return new Response(null, { status: 204 });
+      }
+      return new Response(new Uint8Array(wav), { headers: { "Content-Type": "audio/wav" } });
+    });
+    try {
+      const request = async (personal: boolean) => {
+        const target = (await resolveSpeechTargets(refs.serverId, personal ? refs.userId : undefined)).clone;
+        if (!target) throw new Error("Missing clone target");
+        return synthesizeVoiceMessage({
+          target,
+          endpoint: target.endpoint,
+          endpointApiKey: target.apiKey,
+          elevenLabsApiKey: target.apiKey,
+          source: { kind: "clone", voiceSampleId: sample.sample_id },
+          script: "Hello",
+          ...(personal ? { routing: routing() } : {}),
+        });
+      };
+      expect(
+        (await Promise.all([request(false), request(false), request(true)])).every((result) => result.success),
+      ).toBe(true);
+      expect(
+        cloneRequests
+          .filter(({ voice }) => !voice)
+          .map(({ key }) => key)
+          .sort(),
+      ).toEqual(["synthetic-personal-ivc", "synthetic-server-google"]);
+      const rows =
+        await testSql`SELECT persona_id, sample_id, delete_on_retire FROM speech_voice_bindings WHERE transport = 'elevenlabs'`;
+      expect(rows).toEqual(
+        Array.from({ length: 2 }, () => ({
+          persona_id: null,
+          sample_id: sample.sample_id,
+          delete_on_retire: true,
+        })),
+      );
+      expect(
+        await llmProviderRepo.deleteUserCustomEndpointConnectionGroup(refs.userId, [
+          personalEndpoint.customEndpoint.connection_id,
+        ]),
+      ).toBe(true);
+      await deleteVoiceSample(sample.sample_id);
+      expect(cloneRequests.filter(({ voice }) => voice).map(({ key }) => key)).toEqual([
+        "synthetic-personal-ivc",
+        "synthetic-server-google",
+      ]);
+      expect(await testSql`SELECT 1 FROM speech_voice_bindings WHERE transport = 'elevenlabs'`).toHaveLength(0);
+    } finally {
+      await deleteVoiceSample(sample.sample_id);
+      await llmProviderRepo.deleteServerCustomEndpointConnectionGroup(refs.serverId, [serverEndpoint.connection_id]);
+      await deleteStoredVoiceSample(file);
+      mocked.mockRestore();
     }
   });
 

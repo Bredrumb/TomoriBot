@@ -55,17 +55,13 @@ export interface ConfigPersonaVoiceRemoteView {
   pageStart?: number;
 }
 
-export type ConfigPersonaVoiceRenderView = ConfigPersonaVoiceView & {
-  remoteChooser?: ConfigPersonaVoiceRemoteView;
-};
-
 export interface ConfigVoicePanelInput {
   locale: string;
   actor: ConfigActor;
   readStatus: PanelReadStatus;
   selectedPersona: TomoriState | null;
   selectedPersonaAvatarUrl?: string | null;
-  view?: ConfigPersonaVoiceRenderView;
+  view?: ConfigPersonaVoiceView;
   remoteView?: ConfigPersonaVoiceRemoteView;
   samplePageStart?: number;
   remotePageStart?: number;
@@ -92,11 +88,7 @@ function currentVoiceLabel(input: ConfigVoicePanelInput, view: ConfigPersonaVoic
   const persona = input.selectedPersona;
   if (!persona) return localizer(input.locale, "commands.config.panel.voice_page_unassigned");
 
-  if (
-    view.capability.apiStyle !== "elevenlabs" &&
-    persona.speech_voice_sample_id !== null &&
-    persona.speech_voice_sample_id !== undefined
-  ) {
+  if (!input.remoteView && persona.speech_voice_sample_id !== null && persona.speech_voice_sample_id !== undefined) {
     const sample = view.samples.find((candidate) => candidate.sample_id === persona.speech_voice_sample_id);
     return localizer(input.locale, "commands.config.panel.voice_page_sample_value", {
       name: sample?.name ?? localizer(input.locale, "commands.config.panel.voice_page_unknown_sample"),
@@ -106,9 +98,7 @@ function currentVoiceLabel(input: ConfigVoicePanelInput, view: ConfigPersonaVoic
   if (persona.speech_voice_id) {
     return localizer(input.locale, "commands.config.panel.voice_page_provider_value", {
       name:
-        input.remoteView?.selectedVoiceLabel ??
-        input.view?.remoteChooser?.selectedVoiceLabel ??
-        localizer(input.locale, "commands.config.panel.voice_page_named_voice"),
+        input.remoteView?.selectedVoiceLabel ?? localizer(input.locale, "commands.config.panel.voice_page_named_voice"),
     });
   }
 
@@ -116,7 +106,7 @@ function currentVoiceLabel(input: ConfigVoicePanelInput, view: ConfigPersonaVoic
 }
 
 function voicePageSize(input: ConfigVoicePanelInput): number {
-  return input.remoteView || input.view?.capability.apiStyle === "elevenlabs"
+  return input.remoteView
     ? personaVoicePageSize("remote", Boolean(input.selectedPersona?.speech_voice_id?.trim()))
     : personaVoicePageSize("samples", input.selectedPersona?.speech_voice_sample_id != null);
 }
@@ -147,8 +137,7 @@ function buildVoicePagination(
     buildSegments: {
       page: (page) =>
         buildConfigRouteSegments({
-          action:
-            input.remoteView && input.view?.capability.apiStyle !== "elevenlabs" ? "voice-provider-page" : "voice-page",
+          action: input.remoteView ? "voice-provider-page" : "voice-page",
           locale: input.locale,
           personaId: selectedPersonaId(input) ?? 0,
           start: page * voicePageSize(input),
@@ -223,7 +212,7 @@ function buildVoiceActionRow(
       style: ButtonStyle.Secondary,
       customId: options.cancelChooser
         ? buildConfigRouteId({ locale: input.locale, action: "voice-chooser-cancel", personaId })
-        : buildVoiceRoute(input, { action: "voice-select", personaId }),
+        : buildConfigRouteId({ locale: input.locale, action: "voice-provider-open", personaId }),
       label: localizer(
         input.locale,
         options.cancelChooser
@@ -260,7 +249,7 @@ function buildVoiceActionRow(
 
   if (!options.includeDesign) {
     const clearActions: Array<"voice-provider-clear"> = [];
-    if (input.view?.capability.apiStyle !== "elevenlabs" && input.selectedPersona?.speech_voice_id?.trim()) {
+    if (!input.remoteView && input.selectedPersona?.speech_voice_id?.trim()) {
       clearActions.push("voice-provider-clear");
     }
     for (const action of clearActions) {
@@ -368,7 +357,7 @@ function pushListControls(
 }
 
 export function buildConfigVoiceBody(input: ConfigVoicePanelInput): ComponentInContainerData[] {
-  const view: ConfigPersonaVoiceRenderView = input.view ?? {
+  const view: ConfigPersonaVoiceView = input.view ?? {
     capability: { apiStyle: null, assignable: false, supportsVoiceDesign: false },
     samples: [],
   };
@@ -436,25 +425,15 @@ export function buildConfigVoiceBody(input: ConfigVoicePanelInput): ComponentInC
     type: ComponentType.TextDisplay,
     content: `**${localizer(input.locale, "commands.config.panel.voice_priority_clone")}**\n> ${currentVoiceLabel(input, view)}`,
   });
-  if (input.remoteView || view.capability.apiStyle === "elevenlabs") {
-    const remoteView = input.remoteView ?? view.remoteChooser;
-    let pagination: ActionRowData<ButtonComponentData> | null = null;
-    if (remoteView) {
-      const visibleView = applyRemotePageStart(remoteView, input.remotePageStart);
-      components.push(buildRemoteChooser(input, visibleView));
-      pagination = buildVoicePagination(
-        input,
-        remoteCatalogOptions(visibleView).length,
-        resolveSamplePage(input, remoteCatalogOptions(visibleView).length, visibleView.pageStart),
-      );
-    }
+  if (input.remoteView) {
+    const visibleView = applyRemotePageStart(input.remoteView, input.remotePageStart);
+    const voiceCount = remoteCatalogOptions(visibleView).length;
+    components.push(buildRemoteChooser(input, visibleView));
     pushListControls(
       components,
-      pagination,
+      buildVoicePagination(input, voiceCount, resolveSamplePage(input, voiceCount, visibleView.pageStart)),
       `> ${localizer(input.locale, "commands.config.panel.voice_page_provider_notice")}`,
-      personaId === null
-        ? null
-        : buildVoiceActionRow(input, personaId, { chooseProvider: !remoteView, cancelChooser: Boolean(remoteView) }),
+      personaId === null ? null : buildVoiceActionRow(input, personaId, { cancelChooser: true }),
     );
   } else {
     components.push(buildSampleSelector(input, view));
@@ -468,7 +447,11 @@ export function buildConfigVoiceBody(input: ConfigVoicePanelInput): ComponentInC
       `> ${localizer(input.locale, "commands.config.panel.voice_page_reference_notice", {
         page: localizer(input.locale, "commands.config.panel.page_models_voices"),
       })}`,
-      personaId === null ? null : buildVoiceActionRow(input, personaId, { chooseProvider: view.elevenLabsAvailable }),
+      personaId === null
+        ? null
+        : buildVoiceActionRow(input, personaId, {
+            chooseProvider: view.elevenLabsAvailable || view.capability.apiStyle === "elevenlabs",
+          }),
     );
   }
   if (!view.effectiveSource) {

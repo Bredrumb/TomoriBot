@@ -179,7 +179,7 @@ describe("Persona > Voice speech capability loading", () => {
         return [sample];
       },
     });
-    expect(elevenLabsView.samples).toEqual([]);
-    expect(sampleLoadCalls).toBe(1);
+    expect(elevenLabsView.samples).toEqual(cloneView.samples);
+    expect(sampleLoadCalls).toBe(2);
   });
 });

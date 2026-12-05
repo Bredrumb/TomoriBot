@@ -1,5 +1,6 @@
 import {
   ELEVENLABS_API_BASE_URL,
+  elevenLabsErrorCode,
   getElevenLabsTtsConfig,
   readElevenLabsErrorDetail,
   sanitizeElevenLabsTaggedScript,
@@ -11,7 +12,8 @@ export type ElevenLabsTtsErrorKind =
   | "timeout"
   | "request_failed"
   | "invalid_response"
-  | "voice_not_found";
+  | "voice_not_found"
+  | "elevenlabs_verification_required";
 
 export interface ElevenLabsTtsRequest {
   apiKey: string;
@@ -103,6 +105,7 @@ export async function synthesizeSpeechWithElevenLabs(request: ElevenLabsTtsReque
       `${ELEVENLABS_API_BASE_URL}/v1/text-to-speech/${encodeURIComponent(request.voiceId)}?output_format=${encodeURIComponent(config.outputFormat)}`,
       {
         method: "POST",
+        redirect: "error",
         headers: {
           Accept: outputMetadata.contentType,
           "Content-Type": "application/json",
@@ -119,11 +122,17 @@ export async function synthesizeSpeechWithElevenLabs(request: ElevenLabsTtsReque
 
     if (!response.ok) {
       const providerDetail = await readElevenLabsErrorDetail(response, request.apiKey);
+      const code = elevenLabsErrorCode(providerDetail);
       // Details reach the command reply and the voice tool's result to the model, so ElevenLabs'
       // own message travels only in providerDetail.
       return {
         success: false,
-        errorKind: /"status"\s*:\s*"voice_not_found"/.test(providerDetail) ? "voice_not_found" : "request_failed",
+        errorKind:
+          code === "voice_not_found"
+            ? "voice_not_found"
+            : code === "voice_not_verified" || code === "voice_requires_verification"
+              ? "elevenlabs_verification_required"
+              : "request_failed",
         statusCode: response.status,
         details: `HTTP ${response.status}`,
         providerDetail,

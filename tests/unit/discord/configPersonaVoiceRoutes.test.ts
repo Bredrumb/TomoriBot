@@ -117,6 +117,7 @@ function makeHarness(options: HarnessOptions = {}) {
         response?.supportsInstruct ?? options.supportsInstruct,
       );
     },
+    resolveRegisteredElevenLabsTarget: async () => null,
     fetchElevenLabsVoiceCatalog: async (apiKey) => {
       events.push(`fetch:${apiKey}`);
       acknowledgedAtFetch.push(Boolean(activeInteraction?.deferred || activeInteraction?.replied));
@@ -301,7 +302,7 @@ describe("Persona > Voice routes", () => {
 
     expect(harness.acknowledgedAtFetch).toEqual([true]);
     expect(harness.acknowledgedAtWrite).toEqual([true]);
-    expect(harness.events.filter((event) => event === "endpoint")).toHaveLength(3);
+    expect(harness.events.filter((event) => event === "endpoint")).toHaveLength(2);
     expect(harness.writes[0]).toEqual({
       personaId: 55,
       voice: {
@@ -528,7 +529,7 @@ describe("Persona > Voice routes", () => {
     const harness = makeHarness({
       apiStyle: "elevenlabs",
       voices: [voice],
-      endpointResponses: [{ apiStyle: "elevenlabs" }, { apiStyle: "elevenlabs" }, { apiStyle: "tts-clone" }],
+      endpointResponses: [{ apiStyle: "elevenlabs" }, { apiStyle: "tts-clone" }],
     });
     await harness.dispatch(buildConfigRouteId({ action: "voice-select", locale: "en-US", personaId: 55 }), "select", [
       `voice:0:${fingerprint}`,
@@ -720,26 +721,18 @@ describe("Persona > Voice routes", () => {
     expect(harness.events.indexOf("write")).toBeLessThan(harness.events.indexOf("invalidate"));
   });
 
-  it("keeps an uploaded sample unassigned when the persona or Clone target changes during the upload", async () => {
-    for (const interruption of ["persona-removed", "elevenlabs"] as const) {
-      const harness = makeHarness({
-        apiStyle: "tts-clone",
-        endpointResponses: interruption === "elevenlabs" ? [{ apiStyle: "elevenlabs" }] : undefined,
-      });
-      withUpload(
-        harness,
-        { status: "success", sampleId: 202, durationSecs: 4, durationMs: 4000, refText: null },
-        interruption === "persona-removed" ? () => harness.refreshedPersona(null) : undefined,
-      );
-      const interaction = await harness.dispatch(assignSubmitId, "modal", [], uploadFields);
-
-      expect(harness.events).toContain("add:9:Fresh take");
-      expect(harness.writes).toEqual([]);
-      expect(harness.invalidations).toEqual([]);
-      expect(JSON.stringify(interaction.edits)).toContain(
-        localizedCopy("en-US", "commands.config.panel.voices.add.success_title"),
-      );
-    }
+  it("keeps an uploaded sample unassigned when the persona disappears during upload", async () => {
+    const harness = makeHarness({ apiStyle: "tts-clone" });
+    withUpload(harness, { status: "success", sampleId: 202, durationSecs: 4, durationMs: 4000, refText: null }, () =>
+      harness.refreshedPersona(null),
+    );
+    const interaction = await harness.dispatch(assignSubmitId, "modal", [], uploadFields);
+    expect(harness.events).toContain("add:9:Fresh take");
+    expect(harness.writes).toEqual([]);
+    expect(harness.invalidations).toEqual([]);
+    expect(JSON.stringify(interaction.edits)).toContain(
+      localizedCopy("en-US", "commands.config.panel.voices.add.success_title"),
+    );
   });
 
   it("leaves the persona unchanged when the upload is rejected", async () => {

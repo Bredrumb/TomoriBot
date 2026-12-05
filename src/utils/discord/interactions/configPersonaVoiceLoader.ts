@@ -124,10 +124,6 @@ export async function loadConfigPersonaVoiceView(
   const preferredTarget = priority === "design" ? design : clone;
   const hasTargets = Boolean(design || clone || elevenLabsAvailable);
   const preferredUnavailableReason = preferredTarget ? ("input" as const) : ("target" as const);
-  if (capability.apiStyle === "elevenlabs") {
-    return { capability, samples: [], effectiveSource, effectiveTarget, hasTargets, preferredUnavailableReason };
-  }
-
   try {
     const samples = await deps.loadVoiceSamples(state.server_id);
     return {

@@ -1,3 +1,4 @@
+import type { ConfigPersonaVoiceView } from "@/utils/discord/interactions/configPersonaVoiceLoader";
 import {
   CONDITIONING_ACTION_LOCALE_KEYS,
   CONDITIONING_MARKER_LOCALE_KEYS,
@@ -129,11 +130,7 @@ import { getCapabilitiesManagePermissionDefinitions } from "@/utils/discord/mana
 import { buildDocsUrl, DOCS_PATHS } from "@/utils/discord/docsLinks";
 import { getProviderDisplayName, providerUsesApiFamily } from "@/utils/provider/providerInfoRegistry";
 import { commandRegistry } from "@/utils/discord/commandRegistry";
-import {
-  buildConfigVoiceBody,
-  type ConfigPersonaVoiceRemoteView,
-  type ConfigPersonaVoiceRenderView,
-} from "@/utils/discord/ui/configVoicePanel";
+import { buildConfigVoiceBody, type ConfigPersonaVoiceRemoteView } from "@/utils/discord/ui/configVoicePanel";
 import { buildMcpsPanelComponents, type McpsPanelPage } from "@/utils/discord/ui/mcpsPanel";
 import { buildStPresetsPanelComponents, type StPresetsPanelRenderInput } from "@/utils/discord/ui/stPresetsPanel";
 import type { NaturalNudgesPanelState } from "@/modules/natural-nudges/discord/operations";
@@ -276,7 +273,7 @@ export interface ConfigPanelRenderInput {
   personaSprites?: PersonaSpriteRow[];
   spritePageStart?: number;
   selectedSpriteIndex?: number;
-  personaVoiceView?: ConfigPersonaVoiceRenderView;
+  personaVoiceView?: ConfigPersonaVoiceView;
   personaVoiceRemoteView?: ConfigPersonaVoiceRemoteView;
   personaVoicePageStart?: number;
   responseDraftingView?: ResponseDraftingView;

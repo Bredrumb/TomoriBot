@@ -1,4 +1,3 @@
-import { withProviderUsageContext } from "@/utils/provider/providerUsage";
 import { handleDraftModalOpen, handleDraftRoutes } from "@/utils/discord/interactions/responseDraftingRoutes";
 import { naturalNudgePanelDependencies } from "@/modules/natural-nudges/discord/operations";
 import { sameNaturalNudgeInterests } from "@/modules/natural-nudges/db/types";
@@ -105,7 +104,6 @@ import { loadConfigVoicesView } from "@/utils/discord/interactions/configVoicesL
 import { loadConfigPersonaVoiceView } from "@/utils/discord/interactions/configPersonaVoiceLoader";
 import { CONFIG_VOICE_SAMPLE_ADD_VALUE } from "@/utils/discord/ui/configVoicesPanel";
 import {
-  buildConfigPersonaVoiceRemoteView,
   handleConfigPersonaVoiceModalOpen,
   handleConfigPersonaVoiceRoutes,
 } from "@/utils/discord/interactions/configPersonaVoiceRoutes";
@@ -538,24 +536,7 @@ const defaultDependencies: ConfigRouteDependencies = {
   getPersonaAvatarReferenceData: resolvePersonaPanelAvatarReference,
   getPersonaCharacterReferenceData: resolvePersonaPanelCharacterReference,
   loadPersonaMemoryView: loadConfigPersonaMemoryView,
-  loadPersonaVoiceView: async (state, locale) => {
-    const view = await loadConfigPersonaVoiceView(state);
-    if (view.capability.apiStyle !== "elevenlabs") return view;
-    const target = (await resolveSpeechTargets(state.server_id)).clone;
-    const key = target?.endpoint?.api_style === "elevenlabs" ? target.apiKey : null;
-    if (!key) return view;
-    const result = await withProviderUsageContext(target?.usageContext, () => fetchElevenLabsVoiceCatalog(key));
-    if (!result.success || !result.voices?.length) return view;
-    return {
-      ...view,
-      remoteChooser: buildConfigPersonaVoiceRemoteView(
-        locale,
-        [...result.voices].sort((left, right) => left.name.localeCompare(right.name, "en")),
-        0,
-        state.speech_voice_id,
-      ),
-    };
-  },
+  loadPersonaVoiceView: (state) => loadConfigPersonaVoiceView(state),
   resolveRegisteredElevenLabsTarget: (serverId) =>
     resolveRegisteredElevenLabsTarget({ kind: "server", ownerId: serverId }),
   resolveActiveSpeechEndpoint: async (serverId, mode) => (await resolveSpeechTargets(serverId))[mode],

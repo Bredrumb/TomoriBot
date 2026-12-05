@@ -1,3 +1,5 @@
+import { ElevenLabsCloneError, type ElevenLabsCloneErrorKind } from "@/utils/audio/elevenLabsVoiceClone";
+import { resolveElevenLabsSampleVoice } from "@/utils/speech/elevenLabsVoiceLifecycle";
 import { withProviderUsageContext } from "@/utils/provider/providerUsage";
 import { getOptApiKeyCredentials } from "@/utils/security/crypto";
 import { findProviderOption } from "@/utils/provider/providerOptionRegistry";
@@ -28,6 +30,7 @@ import {
   type SpeechOperation,
 } from "@/utils/speech/hostedSpeech";
 import {
+  deleteSpeechVoiceBinding,
   loadSpeechRoutingPolicy,
   loadVoiceSampleById,
   SpeechBindingChangedError,
@@ -63,7 +66,11 @@ export type VoiceBackendKey =
   | "google-speech"
   | "vertex-speech";
 
-type VoiceSynthesisErrorKind = TtsCloneErrorKind | ElevenLabsTtsErrorKind | HostedSpeechErrorKind;
+type VoiceSynthesisErrorKind =
+  | TtsCloneErrorKind
+  | ElevenLabsTtsErrorKind
+  | ElevenLabsCloneErrorKind
+  | HostedSpeechErrorKind;
 
 // Clone sources carry either a sample ID or raw audio because ad-hoc `/generate voice-message` uploads have no
 // `voice_samples` row.
@@ -159,7 +166,7 @@ function failure(
 async function synthesizeLocalVoiceMessage(
   request: VoiceMessageSynthesisRequest,
 ): Promise<VoiceMessageSynthesisResult> {
-  const { endpoint, endpointApiKey, elevenLabsApiKey, source, script, chatterbox, abortSignal } = request;
+  const { endpoint, endpointApiKey, source, script, chatterbox, abortSignal } = request;
   // Single source of truth for which request shapes the endpoint takes, shared with the modal's
   // source table so the two can never disagree about what an `auto` endpoint accepts.
   const capabilities = resolveVoiceSourceCapabilities(endpoint);
@@ -247,6 +254,14 @@ async function synthesizeLocalVoiceMessage(
     };
   }
 
+  return synthesizeElevenLabsMessage(request, source.voiceId);
+}
+
+async function synthesizeElevenLabsMessage(
+  request: VoiceMessageSynthesisRequest,
+  voiceId: string,
+): Promise<VoiceMessageSynthesisResult> {
+  const { elevenLabsApiKey, script, abortSignal } = request;
   if (!elevenLabsApiKey) {
     return failure(
       "elevenlabs",
@@ -256,7 +271,7 @@ async function synthesizeLocalVoiceMessage(
 
   const result = await synthesizeSpeechViaElevenLabsAdapter({
     apiKey: elevenLabsApiKey,
-    voiceId: source.voiceId,
+    voiceId,
     script,
     ...(request.elevenLabsVoiceSettings ? { voiceSettings: request.elevenLabsVoiceSettings } : {}),
     ...(abortSignal ? { abortSignal } : {}),
@@ -277,13 +292,39 @@ async function synthesizeLocalVoiceMessage(
     extension: result.extension,
     cleanedCaptionText: result.cleanedCaptionText,
     errorKind:
-      result.errorKind === "voice_not_found" && request.target?.owner.kind !== "personal"
+      result.errorKind === "voice_not_found" &&
+      request.source.kind === "elevenlabs" &&
+      request.target?.owner.kind !== "personal"
         ? "request_failed"
         : result.errorKind,
     details: result.details || "Failed to generate the ElevenLabs voice message.",
     providerDetail: result.success ? undefined : elevenLabsFailureDetail(result),
     backendKey: "elevenlabs",
   };
+}
+
+async function synthesizeElevenLabsSample(
+  request: VoiceMessageSynthesisRequest,
+  target: Extract<SpeechTargetResult, { kind: "custom-endpoint" }>,
+  sampleId: number,
+): Promise<VoiceMessageSynthesisResult> {
+  const serverId = request.routing?.serverId ?? (target.owner.kind === "server" ? target.owner.ownerId : null);
+  if (serverId === null) return { success: false, backendKey: "elevenlabs", errorKind: "invalid_request" };
+  try {
+    const binding = await resolveElevenLabsSampleVoice(target, serverId, sampleId, request.abortSignal);
+    const result = await synthesizeElevenLabsMessage({ ...request, elevenLabsApiKey: target.apiKey }, binding.voice_id);
+    if (result.errorKind !== "voice_not_found") return result;
+    await deleteSpeechVoiceBinding(binding.speech_voice_binding_id);
+    return { ...result, errorKind: "request_failed" };
+  } catch (error) {
+    if (!(error instanceof SpeechBindingChangedError) && !(error instanceof ElevenLabsCloneError)) throw error;
+    return {
+      success: false,
+      backendKey: "elevenlabs",
+      errorKind: error instanceof ElevenLabsCloneError ? error.errorKind : "invalid_request",
+      providerDetail: error instanceof ElevenLabsCloneError ? error.providerDetail : undefined,
+    };
+  }
 }
 
 // A module-level closure keeps the request's reference audio unreachable while settlement runs after delivery.
@@ -552,7 +593,8 @@ export async function synthesizeVoiceMessage(
         ? !capabilities.acceptsDesignShape
         : current.source.kind === "elevenlabs"
           ? target.endpoint?.api_style !== "elevenlabs"
-          : !capabilities.acceptsCloneShape
+          : !capabilities.acceptsCloneShape ||
+            (current.source.kind === "clone-buffer" && target.endpoint?.api_style === "elevenlabs")
     ) {
       attempt.errorKind = "invalid_request";
       return {
@@ -571,12 +613,15 @@ export async function synthesizeVoiceMessage(
       target.kind === "hosted-model"
         ? await synthesizeHostedVoiceMessage(current, target, attempt)
         : await withProviderUsageContext(target.usageContext, () =>
-            synthesizeLocalVoiceMessage({
-              ...current,
-              endpoint: target.endpoint,
-              endpointApiKey: target.apiKey,
-              elevenLabsApiKey: target.endpoint.api_style === "elevenlabs" ? target.apiKey : current.elevenLabsApiKey,
-            }),
+            target.endpoint.api_style === "elevenlabs" && current.source.kind === "clone"
+              ? synthesizeElevenLabsSample(current, target, current.source.voiceSampleId)
+              : synthesizeLocalVoiceMessage({
+                  ...current,
+                  endpoint: target.endpoint,
+                  endpointApiKey: target.apiKey,
+                  elevenLabsApiKey:
+                    target.endpoint.api_style === "elevenlabs" ? target.apiKey : current.elevenLabsApiKey,
+                }),
           );
     attempt.synthesisSuccess =
       result.success ||
@@ -610,6 +655,9 @@ export async function synthesizeVoiceMessage(
       "malformed_response",
       "request_failed",
       "voice_not_found",
+      "elevenlabs_clone_plan_required",
+      "elevenlabs_voice_slots_full",
+      "elevenlabs_verification_required",
     ].includes(result.errorKind)
   )
     return result;

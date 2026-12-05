@@ -182,7 +182,8 @@ deprecated. On `user_saved_provider_configs` the clearing trigger must sort befo
 trigger, because PostgreSQL fires `BEFORE` triggers in name order.
 
 `speech_voice_bindings` stores remote voice IDs by persona, credential snapshot, revision, transport,
-prompt hash, and Cloud project/location. Credential revisions advance when stored ciphertext changes,
+prompt hash, and Cloud project/location for Gemini. ElevenLabs stores the sample ID in place of the
+persona and prompt identity. Credential revisions advance when stored ciphertext changes,
 independently of encryption `key_version`. Prompt or credential changes retire bindings to pending
 deletion. Bindings are operational state and are excluded from configuration and persona-card exports.
 Persona descriptions and source priority remain portable; an imported persona establishes its own
