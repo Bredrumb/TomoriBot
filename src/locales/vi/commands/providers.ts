@@ -78,7 +78,7 @@ export default {
     add_provider_modal_title: `Thêm nhà cung cấp mới`,
     provider_label: `Nhà cung cấp`,
     provider_elevenlabs: `ElevenLabs`,
-    provider_elevenlabs_description: `Endpoint preset giọng nói và chép lời`,
+    provider_elevenlabs_description: `Model giọng nói và phiên âm`,
     provider_brave: `Brave Search`,
     provider_brave_description: `Nhà cung cấp tìm kiếm web và hình ảnh tùy chọn`,
     api_key_label: `API key`,

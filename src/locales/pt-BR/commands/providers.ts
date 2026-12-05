@@ -79,7 +79,7 @@ export default {
     add_provider_modal_title: `Adicionar Novo Provedor`,
     provider_label: `Provedor`,
     provider_elevenlabs: `ElevenLabs`,
-    provider_elevenlabs_description: `Endpoint predefinido de fala e transcrição`,
+    provider_elevenlabs_description: `Modelos de fala e transcrição`,
     provider_brave: `Brave Search`,
     provider_brave_description: `Provedor opcional de pesquisa na web e imagens`,
     api_key_label: `Chave de API`,

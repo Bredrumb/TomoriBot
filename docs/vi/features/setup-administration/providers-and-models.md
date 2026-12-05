@@ -113,7 +113,7 @@ Nhãn là tên menu giao diện người dùng và nhóm các khả năng trong 
 3. Chọn điểm cuối mới và sử dụng model thả xuống của nó để đăng ký mã và khả năng chính xác của model. Việc thêm một model sẽ kích hoạt nó cho khả năng đó.
 4. Sử dụng cùng một danh sách thả xuống để đính kèm nhiều model hơn hoặc chỉnh sửa các đăng ký hiện có. Các model văn bản khai báo các khả năng của chính chúng ở dạng đó và các model hình ảnh khai báo các chế độ yêu cầu mà chúng hỗ trợ.
 
-Đối với TTS và STT, hãy đăng ký điểm cuối và các model của nó trong `/providers`, sau đó chọn và kích hoạt điểm cuối trong `/config` > `Model` > `Chuyển đổi model`. Các khe giọng nói đó chọn điểm cuối thay vì mục nhập danh mục model.
+Đối với TTS và STT, hãy đăng ký điểm cuối và các model của nó trong `/providers`, sau đó chọn và kích hoạt điểm cuối trong `/config` > `Model` > `Chuyển đổi model`. Endpoint giọng nói và phiên âm tùy chỉnh chỉ dành cho máy chủ.
 
 Khả năng tương thích của API xác định đường dẫn yêu cầu và tải trọng mà dịch vụ triển khai, do đó, nó cũng xác định khe cắm khả năng nào mà kết nối chuẩn bị. Việc đăng ký model chính xác cho các vị trí đó là một bước riêng biệt vì giao thức không thể được suy ra một cách đáng tin cậy chỉ từ URL điểm cuối.
 
@@ -173,7 +173,7 @@ Nếu bạn không có phần cứng để lưu trữ các model của riêng m�
 
 | Nhà cung cấp | Chuyển văn bản thành giọng nói | Chuyển giọng nói thành văn bản |
 |---|---|---|
-| ElevenLabs | ✅ | ✅ |
+| ElevenLabs | Voice Clone (`eleven_v4`, `eleven_v4_turbo`, `eleven_v3`, `eleven_multilingual_v2`) | ✅ (`scribe_v3`, `scribe_v2`) |
 | Google Gemini | Thiết kế giọng đọc | ✅ |
 | Vertex AI (tiêu chuẩn, toàn cầu) | Thiết kế giọng đọc | ✅ |
 | OpenRouter Fish | Sao chép giọng đọc | Không |

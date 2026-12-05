@@ -6,7 +6,7 @@ sidebar:
 
 TomoriBot có thể nói và nghe trong Discord: gửi câu trả lời bằng giọng nói bằng tính năng chuyển văn bản thành giọng nói (TTS) và chuyển âm tin nhắn sang ngữ cảnh hội thoại bằng tính năng chuyển lời nói thành văn bản (STT).
 
-Chọn các nhà cung cấp giọng nói trong `/providers`, hoặc dùng `/personal providers` cho các model giọng nói Google hoặc OpenRouter của riêng bạn. Bạn cũng có thể chạy các model giọng nói cục bộ trên phần cứng của riêng mình.
+Chọn các nhà cung cấp giọng nói trong `/providers`, hoặc dùng `/personal providers` cho các model giọng nói Google, OpenRouter hoặc ElevenLabs của riêng bạn. Bạn cũng có thể chạy các model giọng nói cục bộ trên phần cứng của riêng mình.
 
 ## Text-to-Speech
 <!-- anchor: text-to-speech -->
@@ -36,25 +36,15 @@ OpenRouter tính phí Seed theo số giây âm thanh, với chi phí mỗi phút
 
 Các lỗi giọng nói cá nhân tuân theo cài đặt "Dự phòng bằng model máy chủ" và quyền hạn máy chủ. Lần chuyển dự phòng thành công sẽ xuất hiện trong biên nhận lệnh. Các nhà cung cấp có thể tính phí cho các tác vụ thất bại hoặc bị hủy; giới hạn kịch bản và âm thanh không đóng vai trò như mức trần chi tiêu.
 
-### ElevenLabs (đám mây, dễ nhất)
+### ElevenLabs
 
-1. Nhận khóa API từ [ElevenLabs](https://elevenlabs.io/app/settings/api-keys).
-2. Chạy `/providers`, chọn `Thêm nhà cung cấp mới`, chọn `ElevenLabs` và dán khóa. Dòng chảy này:
-   - đăng ký điểm cuối giọng nói và điểm cuối phiên âm ElevenLabs,
-   - kích hoạt cả hai điểm cuối,
-   - tùy ý gán giọng nói cho một persona ngay lập tức.
-3. Gán giọng nói cho các persona bổ sung trong `/config` > `Persona` > Voice. Duyệt qua các giọng nói trong [Thư viện giọng nói ElevenLabs](https://elevenlabs.io/app/voice-library), nơi bạn cũng có thể sao chép giọng nói của chính mình.
+ElevenLabs cung cấp model sao chép giọng và phiên âm. Thêm khóa trong `/providers` sẽ chọn `eleven_v4` cho Sao chép giọng đọc. Bạn có thể chuyển sang `eleven_v4_turbo` (nhanh hơn, dùng một nửa số credit mỗi ký tự), `eleven_v3` hoặc `eleven_multilingual_v2` (cho giọng được tinh chỉnh trước v3). Các model v3 và v4 thể hiện chỉ dẫn trong ngoặc như `[whispers]`; `eleven_multilingual_v2` xóa chúng trước khi đọc.
 
-Chọn ElevenLabs trong `/providers`, sau đó chọn `Sửa endpoint` bất cứ khi nào bạn cần cập nhật khóa.
+Bạn cũng có thể thêm khóa trong `/personal providers` và chọn model ElevenLabs trong `/personal config`. Giọng persona thuộc tài khoản khác dùng khóa máy chủ nếu bật dự phòng máy chủ. Khi chuyển sang model sao chép khác, persona vẫn có thể dùng giọng ElevenLabs nếu các model đã chọn không đọc được mẫu hoặc mô tả của persona. Xóa khóa ElevenLabs trong `/providers` để dừng các yêu cầu đó trên tài khoản máy chủ.
 
-Ghi chú:
+ElevenLabs cũng có thể đọc mẫu giọng đã lưu của persona. Gán mẫu từ thư viện giọng và chọn ElevenLabs cho Sao chép giọng đọc. Yêu cầu đầu tiên tạo một giọng trên tài khoản có khóa đang được dùng. Việc này cần Instant Voice Cloning và một vị trí giọng trống. Các persona dùng chung mẫu sẽ dùng lại cùng giọng sao chép trên tài khoản đó. Chủ tài khoản có thể tải clip từ ElevenLabs.
 
-- Trên gói miễn phí, chỉ có giọng nói được tạo sẵn mới hoạt động. Duyệt qua [danh sách giọng nói được tạo sẵn](https://elevenlabs-sdk.mintlify.app/voices/premade-voices).
-- Các ký tự được tính khi cô tạo tin nhắn thoại. Bậc miễn phí có giới hạn hàng tháng, vì vậy hãy theo dõi bảng điều khiển ElevenLabs của bạn.
-- Trả lời bằng giọng nói yêu cầu `voice_message_enabled` trong `/config` > `Quyền hạn` và persona hoạt động phải được chỉ định giọng nói.
-- Việc thay đổi `/config` > `Persona` > Giọng nói yêu cầu quyền Quản lý máy chủ trong máy chủ và vẫn khả dụng đối với chủ sở hữu trong DM.
-
-Trong `/help`, chọn `Tính năng`, sau đó là `Giọng nói` để xem hướng dẫn tương tác trong Discord.
+Để nhập một Instant Voice Clone có sẵn, chọn model ElevenLabs cho Sao chép giọng đọc trong `/config` > `Model` > `Chuyển đổi model`. Sau đó mở `Tham số & Giọng đọc TTS` và chọn `Nhập từ ElevenLabs`. Tài khoản ElevenLabs của máy chủ phải sở hữu giọng đó. Các clip đã tải lên được ghép thành một mẫu thư viện. Gán mẫu cho persona để dùng với model sao chép khác.
 
 ### Các engine clone giọng nói cục bộ (self-hosted)
 
@@ -72,7 +62,7 @@ Xem [Bảng so sánh chuyển văn bản sang giọng nói](/vi/self-hosting/loc
 ## Speech-to-Text
 <!-- anchor: speech-to-text -->
 
-Model phiên âm biến tệp đính kèm âm thanh thành văn bản mà TomoriBot có thể sử dụng trong cuộc trò chuyện. Hãy chọn model này riêng biệt với TTS trong `/config` > `Model` > `Chuyển đổi model` bằng cách chọn một nhà cung cấp, sau đó chọn một model. Chọn `- Không có model` để dừng phiên âm bằng khóa của máy chủ. Google, Vertex AI và OpenRouter cung cấp các model phiên âm hosted, và việc thêm một trong các khóa của họ sẽ chọn model mặc định khi chưa có model nào khác phiên âm. OpenRouter liệt kê nhiều model phiên âm; hãy đăng ký bất kỳ model nào theo ID model của nó trong `/providers`. Thêm ElevenLabs cũng đăng ký một điểm cuối phiên âm. Đối với các tùy chọn cục bộ, hãy xem [Speech-to-Text guides](/self-hosting/local-endpoints/speech-to-text/).
+Model phiên âm biến tệp đính kèm âm thanh thành văn bản mà TomoriBot có thể sử dụng trong cuộc trò chuyện. Hãy chọn model này riêng biệt với TTS trong `/config` > `Model` > `Chuyển đổi model` bằng cách chọn một nhà cung cấp, sau đó chọn một model. Chọn `- Không có model` để dừng phiên âm bằng khóa của máy chủ. Google, Vertex AI, OpenRouter và ElevenLabs cung cấp các model phiên âm hosted, và việc thêm một trong các khóa của họ sẽ chọn model mặc định khi chưa có model nào khác phiên âm. OpenRouter liệt kê nhiều model phiên âm; hãy đăng ký bất kỳ model nào theo ID model của nó trong `/providers`. ElevenLabs cung cấp `scribe_v3` (mặc định) và `scribe_v2` cũ hơn. Endpoint phiên âm tùy chỉnh chỉ dành cho máy chủ. Đối với các tùy chọn cục bộ, hãy xem [Speech-to-Text guides](/self-hosting/local-endpoints/speech-to-text/).
 
 Bạn cũng có thể chọn model phiên âm cá nhân trong `/personal config`. Khi đó tin nhắn thoại của riêng bạn sẽ dùng khóa của bạn trước và chuyển sang model của máy chủ nếu tính năng dự phòng máy chủ được bật. Phiên âm hosted được tính phí bởi nhà cung cấp cho mỗi tin nhắn thoại mà nó phiên âm.
 

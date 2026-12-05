@@ -76,7 +76,7 @@ export default {
     add_provider_modal_title: `添加新提供方`,
     provider_label: `提供方`,
     provider_elevenlabs: `ElevenLabs`,
-    provider_elevenlabs_description: `语音合成与语音识别的预设集端点`,
+    provider_elevenlabs_description: `语音合成与语音识别模型`,
     provider_brave: `Brave Search`,
     provider_brave_description: `可选的网络和图像搜索提供方`,
     api_key_label: `API 密钥`,
