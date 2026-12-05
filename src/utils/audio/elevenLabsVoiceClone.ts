@@ -53,7 +53,10 @@ export async function createElevenLabsVoice(
     const kind =
       code === "voice_limit_reached" || code === "voice_slots_limit_reached" || code === "max_voices_reached"
         ? "elevenlabs_voice_slots_full"
-        : response.status === 402 || code === "subscription_required" || code === "can_not_use_instant_voice_cloning"
+        : response.status === 402 ||
+            code === "subscription_required" ||
+            code === "paid_plan_required" ||
+            code === "can_not_use_instant_voice_cloning"
           ? "elevenlabs_clone_plan_required"
           : "request_failed";
     throw new ElevenLabsCloneError(kind, response.status, detail);
