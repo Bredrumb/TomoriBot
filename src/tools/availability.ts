@@ -36,6 +36,8 @@ export async function refreshToolExecutionContext(context: ToolContext): Promise
     if (!current || current.server_id !== context.tomoriState.server_id) {
       return null;
     }
+    // The chat pipeline zeroes expression switches for roleplay channels, so the live guild values must not undo it.
+    const expressionsAllowed = !isRoleplayToolChannel(context);
     // Keep persona and personal-provider state, but re-read guild switches after cache invalidation.
     context = {
       ...context,
@@ -43,8 +45,8 @@ export async function refreshToolExecutionContext(context: ToolContext): Promise
         ...context.tomoriState,
         config: {
           ...context.tomoriState.config,
-          emoji_usage_enabled: current.config.emoji_usage_enabled,
-          sticker_usage_enabled: current.config.sticker_usage_enabled,
+          emoji_usage_enabled: expressionsAllowed && current.config.emoji_usage_enabled,
+          sticker_usage_enabled: expressionsAllowed && current.config.sticker_usage_enabled,
           web_search_enabled: current.config.web_search_enabled,
           self_teaching_enabled: current.config.self_teaching_enabled,
           manage_message_enabled: current.config.manage_message_enabled,
@@ -64,6 +66,14 @@ export async function refreshToolExecutionContext(context: ToolContext): Promise
     };
   }
   return context;
+}
+
+export function isRoleplayToolChannel(context: ToolContext): boolean {
+  const roleplayChannelIds = context.tomoriState.config.rp_channel_ids;
+  const parentId = context.channel.isThread() ? context.channel.parentId : null;
+  return (
+    roleplayChannelIds.includes(context.channel.id) || (parentId !== null && roleplayChannelIds.includes(parentId))
+  );
 }
 
 // Shared policy for declaration and dispatch because bot permissions do not authorize the invoking user.

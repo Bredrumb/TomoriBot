@@ -82,37 +82,40 @@ export async function deliverPromptSnapshot(delivery: PromptSnapshotDelivery): P
   const attachment = new AttachmentBuilder(Buffer.from(fileContent, "utf-8"), { name: fileName });
   const formatLabel = format === "json" ? "JSON" : "Text";
 
-  const descriptionParts: string[] = [];
-  descriptionParts.push(
-    localizer(locale, "commands.tool.prompt.snapshot.file_description", {
-      persona_name: selectedPersona.persona_nickname,
-      format: formatLabel,
-    }),
-  );
-  descriptionParts.push(localizer(locale, "commands.tool.prompt.snapshot.file_scope_note"));
+  const notes = [localizer(locale, "commands.tool.prompt.snapshot.file_scope_note")];
   if (format === "text") {
-    descriptionParts.push(localizer(locale, "commands.tool.prompt.snapshot.file_txt_headers_note"));
-    if (delivery.includeRerunHints) {
-      descriptionParts.push(localizer(locale, "commands.tool.prompt.snapshot.file_hint_try_json"));
-    }
-  } else {
-    if (delivery.includeRerunHints) {
-      descriptionParts.push(localizer(locale, "commands.tool.prompt.snapshot.file_hint_try_text"));
-    }
-    if (toolsData) {
-      descriptionParts.push(
-        statusNote("warning", localizer(locale, "commands.tool.prompt.snapshot.file_tools_filtering_note")),
-      );
-    }
+    notes.push(localizer(locale, "commands.tool.prompt.snapshot.file_txt_headers_note"));
+  } else if (toolsData) {
+    notes.push(localizer(locale, "commands.tool.prompt.snapshot.file_tools_filtering_note"));
   }
+  if (inspection.isRpChannel) {
+    notes.push(statusNote("warning", localizer(locale, "commands.tool.prompt.snapshot.file_roleplay_channel_note")));
+  }
+  const sections = [
+    [
+      localizer(locale, "commands.tool.prompt.snapshot.file_description", {
+        persona_name: selectedPersona.persona_nickname,
+        format: formatLabel,
+      }),
+      ...notes.map((note) => `- ${note}`),
+    ].join("\n"),
+  ];
   const trimmingSummary = buildPromptTrimmingSummary(locale, inspection);
-  if (trimmingSummary) descriptionParts.push(trimmingSummary);
-  descriptionParts.push(statusNote("error", localizer(locale, "commands.tool.prompt.snapshot.file_privacy_warning")));
+  if (trimmingSummary) sections.push(trimmingSummary);
+  sections.push(statusNote("error", localizer(locale, "commands.tool.prompt.snapshot.file_privacy_warning")));
+  let body = sections.join("\n\n");
+  if (delivery.includeRerunHints) {
+    const hintKey =
+      format === "text"
+        ? "commands.tool.prompt.snapshot.file_hint_try_json"
+        : "commands.tool.prompt.snapshot.file_hint_try_text";
+    body += `\n-# ${localizer(locale, hintKey)}`;
+  }
 
   await delivery.editReply({
     components: buildSnapshotCard(
       localizer(locale, "commands.tool.prompt.snapshot.file_title"),
-      descriptionParts.join("\n\n"),
+      body,
       fileName,
       "info",
     ),
