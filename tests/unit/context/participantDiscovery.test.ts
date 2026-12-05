@@ -1,5 +1,5 @@
-import { describe, expect, it } from "bun:test";
-import type { Client } from "discord.js";
+import { describe, expect, it, spyOn } from "bun:test";
+import { Status, type Client } from "discord.js";
 import { PrivacyLevel, type TomoriState, type UserRow } from "@/types/db/schema";
 import {
   isEligibleContextReferenceUserV1,
@@ -21,6 +21,7 @@ import { buildDiscordUserAliases } from "@/utils/text/participants/aliases";
 import { createDiscordUserKey, serializeParticipantKey } from "@/utils/text/participants/identity";
 import { resolveContextReferences } from "@/utils/text/contextReferences";
 import type { SimplifiedMessageForContext } from "@/utils/text/context/types";
+import { log } from "@/utils/misc/logger";
 
 const ELIGIBLE_EVIDENCE = {
   hasServerActivity: true,
@@ -234,8 +235,10 @@ describe("participant discovery plan", () => {
 });
 
 describe("participant candidate sources", () => {
-  it("uses cached members before one targeted uncached fetch and never fetches the full member list", async () => {
-    let targetedFetches = 0;
+  it("resolves uncached members through gateway batches of 100 without REST or a full member-list fetch", async () => {
+    const guildId = "member-batch-guild";
+    const gatewayBatches: string[][] = [];
+    let restFetches = 0;
     let fullFetches = 0;
     const cachedMember = {
       id: "100",
@@ -249,38 +252,57 @@ describe("participant candidate sources", () => {
       nickname: null,
       user: { bot: false, globalName: "Uncached", username: "uncached" },
     };
+    const absentIds = Array.from({ length: 149 }, (_, index) => `absent-${index}`);
     const guild = {
+      shard: { status: Status.Ready },
       members: {
         cache: new Map([["100", cachedMember]]),
-        fetch: async (discordId?: string) => {
-          if (!discordId) {
+        fetch: async (target?: string | { user: string[] }) => {
+          if (target === undefined) {
             fullFetches += 1;
             return null;
           }
-          targetedFetches += 1;
-          return discordId === "200" ? uncachedMember : null;
+          if (typeof target === "string") {
+            restFetches += 1;
+            return null;
+          }
+          gatewayBatches.push(target.user);
+          return new Map(target.user.filter((id) => id === "200").map((id) => [id, uncachedMember] as const));
         },
       },
     };
-    const client = { guilds: { cache: new Map([["guild", guild]]) } } as unknown as Client;
-    const directory = createDiscordParticipantMemberDirectory(client, "guild");
+    const client = { guilds: { cache: new Map([[guildId, guild]]) } } as unknown as Client;
+    const directory = createDiscordParticipantMemberDirectory(client, guildId);
+
+    const resolved = await directory?.resolveMembers(["100", "200", ...absentIds]);
 
     expect(directory?.cachedMemberIds()).toEqual(["100"]);
-    expect(await directory?.resolveMember("100")).toMatchObject({ discordId: "100", displayName: "Cached" });
-    expect(await directory?.resolveMember("200")).toMatchObject({ discordId: "200", displayName: "Uncached" });
-    expect(targetedFetches).toBe(1);
+    expect(resolved?.get("100")).toMatchObject({ discordId: "100", displayName: "Cached" });
+    expect(resolved?.get("200")).toMatchObject({ discordId: "200", displayName: "Uncached" });
+    expect(absentIds.filter((id) => resolved?.get(id) !== null)).toEqual([]);
+    expect(gatewayBatches.map((batch) => batch.length)).toEqual([100, 50]);
+    expect(restFetches).toBe(0);
     expect(fullFetches).toBe(0);
+    expect(directory?.isKnownNonMember("absent-0")).toBe(true);
+    expect(directory?.isKnownNonMember("200")).toBe(false);
   });
 
-  it("stops re-fetching users Discord reports as unknown members until they rejoin", async () => {
+  it("stops re-fetching users a gateway lookup reports absent until they rejoin", async () => {
     const guildId = "member-miss-guild";
-    const fetchCalls = new Map<string, number>();
+    const lookups = new Map<string, number>();
+    const presentMember = {
+      id: "present",
+      displayName: "Present",
+      nickname: null,
+      user: { bot: false, globalName: null, username: "present" },
+    };
     const guild = {
+      shard: { status: Status.Ready },
       members: {
         cache: new Map(),
-        fetch: async (discordId: string) => {
-          fetchCalls.set(discordId, (fetchCalls.get(discordId) ?? 0) + 1);
-          throw discordId === "departed" ? { code: 10007 } : { code: 0, status: 503 };
+        fetch: async ({ user }: { user: string[] }) => {
+          for (const id of user) lookups.set(id, (lookups.get(id) ?? 0) + 1);
+          return new Map(user.filter((id) => id === "present").map((id) => [id, presentMember] as const));
         },
       },
     };
@@ -289,13 +311,13 @@ describe("participant candidate sources", () => {
       resolveContextReferences({
         client,
         guildId,
-        simplifiedMessageHistory: [message("Departed and Flaky were here.", "visible")],
+        simplifiedMessageHistory: [message("Departed and Present were here.", "visible")],
         personas: [],
         existingParticipantIds: new Set(),
         candidateSource: {
           loadCandidates: async () => [
             { userRow: userRow("departed", "Departed"), evidence: ELIGIBLE_EVIDENCE },
-            { userRow: userRow("flaky", "Flaky"), evidence: ELIGIBLE_EVIDENCE },
+            { userRow: userRow("present", "Present"), evidence: ELIGIBLE_EVIDENCE },
           ],
         },
         messageProxyIdentitySource: { loadIdentities: async () => [] },
@@ -303,11 +325,99 @@ describe("participant candidate sources", () => {
 
     await resolveTurn();
     await resolveTurn();
-    expect(Object.fromEntries(fetchCalls)).toEqual({ departed: 1, flaky: 2 });
+    expect(Object.fromEntries(lookups)).toEqual({ departed: 1, present: 2 });
 
     forgetParticipantMemberMiss(guildId, "departed");
     await resolveTurn();
-    expect(Object.fromEntries(fetchCalls)).toEqual({ departed: 2, flaky: 3 });
+    expect(Object.fromEntries(lookups)).toEqual({ departed: 2, present: 3 });
+  });
+
+  it("falls back to REST when a gateway lookup fails and remembers only Unknown Member answers", async () => {
+    const guildId = "member-fallback-guild";
+    const restCalls = new Map<string, number>();
+    const guild = {
+      shard: { status: Status.Ready },
+      members: {
+        cache: new Map(),
+        fetch: async (target: string | { user: string[] }) => {
+          if (typeof target !== "string") throw new Error("GuildMembersTimeout");
+          restCalls.set(target, (restCalls.get(target) ?? 0) + 1);
+          throw target === "departed" ? { code: 10007 } : { code: 0, status: 503 };
+        },
+      },
+    };
+    const client = { guilds: { cache: new Map([[guildId, guild]]) } } as unknown as Client;
+    const directory = createDiscordParticipantMemberDirectory(client, guildId);
+    const warn = spyOn(log, "warn").mockImplementation(() => {});
+    try {
+      expect(await directory?.resolveMembers(["departed", "flaky"])).toEqual(
+        new Map([
+          ["departed", null],
+          ["flaky", null],
+        ]),
+      );
+      expect(Object.fromEntries(restCalls)).toEqual({ departed: 1, flaky: 1 });
+      expect(directory?.isKnownNonMember("departed")).toBe(true);
+      expect(directory?.isKnownNonMember("flaky")).toBe(false);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it("uses REST without a gateway request while the shard is resuming", async () => {
+    const guildId = "member-resume-guild";
+    const requests: (string | string[])[] = [];
+    const member = {
+      id: "200",
+      displayName: "Resumed",
+      nickname: null,
+      user: { bot: false, globalName: null, username: "resumed" },
+    };
+    const guild = {
+      shard: { status: Status.Resuming },
+      members: {
+        cache: new Map(),
+        fetch: async (target: string | { user: string[] }) => {
+          requests.push(typeof target === "string" ? target : target.user);
+          return member;
+        },
+      },
+    };
+    const client = { guilds: { cache: new Map([[guildId, guild]]) } } as unknown as Client;
+    const directory = createDiscordParticipantMemberDirectory(client, guildId);
+
+    const resolved = await directory?.resolveMembers(["200"]);
+
+    expect(resolved?.get("200")).toMatchObject({ discordId: "200", displayName: "Resumed" });
+    expect(requests).toEqual(["200"]);
+  });
+
+  it("keeps members cached at lookup start when the member sweep evicts them mid-batch", async () => {
+    const guildId = "member-sweep-guild";
+    const cachedMember = {
+      id: "100",
+      displayName: "Cached",
+      nickname: null,
+      user: { bot: false, globalName: null, username: "cached" },
+    };
+    const cache = new Map([["100", cachedMember]]);
+    const guild = {
+      shard: { status: Status.Ready },
+      members: {
+        cache,
+        fetch: async () => {
+          cache.clear();
+          return new Map();
+        },
+      },
+    };
+    const client = { guilds: { cache: new Map([[guildId, guild]]) } } as unknown as Client;
+    const directory = createDiscordParticipantMemberDirectory(client, guildId);
+
+    const resolved = await directory?.resolveMembers(["100", "200"]);
+
+    expect(resolved?.get("100")).toMatchObject({ discordId: "100", displayName: "Cached" });
+    expect(resolved?.get("200")).toBeNull();
   });
 
   it("returns aggregate rejection reasons while deduplicating membership verification", async () => {
@@ -348,9 +458,9 @@ describe("participant candidate sources", () => {
       memberDirectory: {
         cachedMemberIds: () => ["100", "200", "300", "400", "500", "600", "700"],
         isKnownNonMember: () => false,
-        resolveMember: async (discordId) => {
-          memberLookups.set(discordId, (memberLookups.get(discordId) ?? 0) + 1);
-          return members.get(discordId) ?? null;
+        resolveMembers: async (discordIds) => {
+          for (const discordId of discordIds) memberLookups.set(discordId, (memberLookups.get(discordId) ?? 0) + 1);
+          return new Map(discordIds.map((discordId) => [discordId, members.get(discordId) ?? null]));
         },
       },
     });

@@ -191,7 +191,7 @@ export async function resolveContextReferences(params: {
       return eligible;
     })
     .map((candidate) => candidate.userRow);
-  // Filter out proxy user rows here so synthetic IDs never trigger doomed guild.members.fetch() REST calls.
+  // Filter out proxy user rows here so synthetic IDs never trigger doomed member lookups.
   const uniqueEligibleRows = [...new Map(eligibleRows.map((row) => [row.user_disc_id, row])).values()].filter(
     (row) => !isMessageProxyIdentityUserId(row.user_disc_id),
   );
@@ -202,20 +202,19 @@ export async function resolveContextReferences(params: {
   );
 
   // The candidate SQL admits saved nicknames by bare substring, so a nickname-only row the alias matcher would
-  // reject skips its member REST fetch.
+  // reject skips its member lookup.
   const resolvableRows = uniqueEligibleRows.filter(
     (row) =>
       !memberDirectory.isKnownNonMember(row.user_disc_id) &&
       (!nicknameOnlyIds.has(row.user_disc_id) || hasStandaloneSavedNickname(historyText, row)),
   );
-  const resolvedMembers = await measureChatTurnStage("participant_members_ms", () =>
-    Promise.all(
-      resolvableRows.map(async (userRow) => ({
-        userRow,
-        member: await memberDirectory.resolveMember(userRow.user_disc_id),
-      })),
-    ),
+  const membersById = await measureChatTurnStage("participant_members_ms", () =>
+    memberDirectory.resolveMembers(resolvableRows.map((row) => row.user_disc_id)),
   );
+  const resolvedMembers = resolvableRows.map((userRow) => ({
+    userRow,
+    member: membersById.get(userRow.user_disc_id) ?? null,
+  }));
   const eligibleMembers = resolvedMembers.flatMap(({ userRow, member }) => {
     if (!member) {
       addRejection(rejections, "non_member");

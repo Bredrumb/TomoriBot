@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import type { Client } from "discord.js";
+import { Status, type Client } from "discord.js";
 import {
   PrivacyLevel,
   type AssembledServerConfig,
@@ -308,9 +308,11 @@ describe("context reference discovery", () => {
       ["300", makeMember("300", true)],
     ]);
     const guild = {
+      shard: { status: Status.Ready },
       members: {
         cache: cachedMembers,
-        fetch: async (id: string) => (id === "100" ? makeMember("100") : null),
+        fetch: async ({ user }: { user: string[] }) =>
+          new Map(user.filter((id) => id === "100").map((id) => [id, makeMember(id)])),
       },
     };
     const client = {
