@@ -845,15 +845,14 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted speech synthesis lifecycle and fall
     if (!file) throw new Error("Missing sample file");
     await testSql`UPDATE voice_samples SET file_path = ${file} WHERE sample_id = ${sample.sample_id}`;
     const cloneRequests: Array<{ key: string | null; voice?: string }> = [];
-    let cloneFailure: { status: number; code: string } | null = null;
+    let cloneFailure: { status: number; detail: Record<string, string> } | null = null;
     let requiresVerification = false;
     const mocked = stubGlobalFetch((input, init) => {
       const key = new Headers(init?.headers).get("xi-api-key");
       const url = String(input);
       if (url.endsWith("/voices/add")) {
         expect(init?.body).toBeInstanceOf(FormData);
-        if (cloneFailure)
-          return Response.json({ detail: { status: cloneFailure.code } }, { status: cloneFailure.status });
+        if (cloneFailure) return Response.json({ detail: cloneFailure.detail }, { status: cloneFailure.status });
         cloneRequests.push({ key });
         return Response.json({
           voice_id: `created_${cloneRequests.length}`,
@@ -879,11 +878,16 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted speech synthesis lifecycle and fall
           ...(personal ? { routing: routing() } : {}),
         });
       };
-      for (const [status, code, expected] of [
-        [402, "subscription_required", "elevenlabs_clone_plan_required"],
-        [400, "voice_limit_reached", "elevenlabs_voice_slots_full"],
+      for (const [status, detail, expected] of [
+        [402, { status: "subscription_required" }, "elevenlabs_clone_plan_required"],
+        [
+          400,
+          { type: "payment_required", code: "paid_plan_required", status: "can_not_use_instant_voice_cloning" },
+          "elevenlabs_clone_plan_required",
+        ],
+        [400, { status: "voice_limit_reached" }, "elevenlabs_voice_slots_full"],
       ] as const) {
-        cloneFailure = { status, code };
+        cloneFailure = { status, detail };
         expect((await request(false)).errorKind).toBe(expected);
       }
       cloneFailure = null;
