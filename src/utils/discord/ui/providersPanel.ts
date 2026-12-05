@@ -303,15 +303,6 @@ export function buildAddProviderModal(
       {
         type: 18,
         label: safeSelectOptionText(localizer(locale, "commands.providers.provider_label"), 45),
-        description: safeSelectOptionText(
-          localizer(
-            locale,
-            includeBrave
-              ? "commands.providers.provider_description"
-              : "commands.providers.provider_description_personal",
-          ),
-          100,
-        ),
         component: {
           type: 3,
           custom_id: buildAddProviderModalFieldId("provider", nonce),

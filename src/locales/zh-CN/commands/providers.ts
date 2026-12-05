@@ -75,8 +75,6 @@ export default {
     change_failed: `提供方变更不可用`,
     add_provider_modal_title: `添加新提供方`,
     provider_label: `提供方`,
-    provider_description: `选择生成提供方、ElevenLabs 或 Brave Search。`,
-    provider_description_personal: `为你的个人账号选择生成提供方或 ElevenLabs。`,
     provider_elevenlabs: `ElevenLabs`,
     provider_elevenlabs_description: `语音合成与语音识别的预设集端点`,
     provider_brave: `Brave Search`,

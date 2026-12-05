@@ -76,8 +76,6 @@ export default {
     change_failed: `プロバイダーの変更は利用できません`,
     add_provider_modal_title: `新しいプロバイダーを追加`,
     provider_label: `プロバイダー`,
-    provider_description: `生成プロバイダー、ElevenLabs、またはBrave Searchから選択してください。`,
-    provider_description_personal: `個人アカウント用の生成プロバイダーまたはElevenLabsを選択してください。`,
     provider_elevenlabs: `ElevenLabs`,
     provider_elevenlabs_description: `音声・文字起こしのプリセットエンドポイント`,
     provider_brave: `Brave Search`,

@@ -122,6 +122,24 @@ describe("providers panel rendering", () => {
     expect(modal.components).toHaveLength(2);
   });
 
+  it("lists ElevenLabs as a provider choice without a separate field description", () => {
+    expectForEveryLocale((locale) => {
+      for (const personal of [false, true]) {
+        const modal = personal
+          ? buildAddProviderModal(locale, "abcdefgh", PERSONAL_PROVIDERS_ROUTE_NAMESPACE, false)
+          : buildAddProviderModal(locale, "abcdefgh");
+        const providerField = modal.components.find((field) => field.component?.custom_id === "provider_abcdefgh");
+        expect(providerField).toBeDefined();
+        expect(providerField?.description).toBeUndefined();
+        expect(providerField?.component?.options).toContainEqual({
+          label: localizedCopy(locale, "commands.providers.provider_elevenlabs"),
+          value: "elevenlabs",
+          description: localizedCopy(locale, "commands.providers.provider_elevenlabs_description"),
+        });
+      }
+    });
+  });
+
   it("uses personal routes without exposing Brave or rotation controls", () => {
     const addModal = buildAddProviderModal("en-US", "abcdefgh", PERSONAL_PROVIDERS_ROUTE_NAMESPACE, false);
     const editModal = buildEditProviderModal(
