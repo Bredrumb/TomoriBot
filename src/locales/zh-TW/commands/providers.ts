@@ -76,7 +76,7 @@ export default {
     add_provider_modal_title: `新增供應商`,
     provider_label: `供應商`,
     provider_elevenlabs: `ElevenLabs`,
-    provider_elevenlabs_description: `語音與轉錄預設端點`,
+    provider_elevenlabs_description: `語音與轉錄模型`,
     provider_brave: `Brave Search`,
     provider_brave_description: `選用的網頁與圖片搜尋供應商`,
     api_key_label: `API 金鑰`,

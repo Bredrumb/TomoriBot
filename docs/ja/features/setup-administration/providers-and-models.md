@@ -102,7 +102,7 @@ OpenRouterはサポートされているネイティブプロバイダーです�
 カスタムエンドポイントを使用すると、セルフホステッドサービスまたはプロキシバックドサービス (Ollama、LM Studio、LiteLLM、vLLM、ComfyUI、ローカルTTS/STT) をラベル付きプロバイダー バンドルとして登録できます。
 
 - **サーバー スコープ**: サーバーエンドポイントの登録と編集のために`/providers`を開きます。
-- **個人のスコープ**: 個人モデルカタログの`/personal providers`を開きます ([パーソナライゼーション](/ja/features/knowledge/personalization/#your-own-providers) を参照)。個人の音声エンドポイントは`/personal config`から選択されません。
+- **個人のスコープ**: 個人モデルカタログの`/personal providers`を開きます ([パーソナライゼーション](/ja/features/knowledge/personalization/#your-own-providers) を参照)。カスタム音声と文字起こしのエンドポイントはサーバー専用です。
 
 ラベルはユーザー向けのメニュー名であり、1つのエンドポイントURLを共有する場合、機能を1つのバンドルの下にグループ化します。リモートサービスには決して送信されません。異なるURLから提供される機能には、個別のラベルが必要です。
 
@@ -173,7 +173,7 @@ OpenCode Go (`https://opencode.ai/zen/go/v1`) とOpenCode Zen (`https://opencode
 
 | プロバイダー | テキスト読み上げ | 音声認識 |
 |---|---|---|
-| ElevenLabs | ✅ | ✅ |
+| ElevenLabs | ボイスクローン（`eleven_v4`、`eleven_v4_turbo`、`eleven_v3`、`eleven_multilingual_v2`） | ✅（`scribe_v3`、`scribe_v2`） |
 | Google Gemini | ボイスデザイン | ✅ |
 | Vertex AI（標準、グローバル） | ボイスデザイン | ✅ |
 | OpenRouter Fish | ボイスクローン | いいえ |

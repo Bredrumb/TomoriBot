@@ -77,7 +77,7 @@ export default {
     add_provider_modal_title: `新しいプロバイダーを追加`,
     provider_label: `プロバイダー`,
     provider_elevenlabs: `ElevenLabs`,
-    provider_elevenlabs_description: `音声・文字起こしのプリセットエンドポイント`,
+    provider_elevenlabs_description: `音声と文字起こしのモデル`,
     provider_brave: `Brave Search`,
     provider_brave_description: `任意のWeb・画像検索プロバイダー`,
     api_key_label: `APIキー`,

@@ -32,7 +32,7 @@ Nếu một tính năng có vẻ không khả dụng, hãy hỏi mình lý do. M
 | Tra cứu thẻ Danbooru | `{tag_search_tool}` | `danbooru_enabled` | Chuyển tên nhân vật, biệt danh và thẻ đoán thành thẻ Danbooru chính xác (xem [Tra cứu thẻ Danbooru](/features/capabilities/tools-and-extensions/danbooru/)). |
 | Tìm kiếm tranh Danbooru | `{booru_post_search_tool}` | `danbooru_enabled` | Đăng tối đa 4 ảnh Danbooru có sẵn cho 1 hoặc 2 thẻ (xem [Tìm kiếm tranh và đọc bài đăng](/features/capabilities/tools-and-extensions/danbooru/#art-search-and-post-reading)). |
 | Đọc bài đăng Danbooru | - | `danbooru_enabled` | Đọc các thẻ đã nhóm của một bài đăng Danbooru từ ID hoặc liên kết. |
-| Tạo tin nhắn thoại | `{voice_message_tool}` | ElevenLabs key + giọng persona + `voice_message_enabled` | Gửi câu trả lời bằng giọng nói trên Discord. |
+| Tạo tin nhắn thoại | `{voice_message_tool}` | Model giọng nói + giọng persona + `voice_message_enabled` | Gửi câu trả lời bằng giọng nói trên Discord. |
 
 ### Khối prompt có điều kiện
 <!-- anchor: conditional-prompt-blocks -->

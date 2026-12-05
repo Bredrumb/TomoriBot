@@ -63,7 +63,7 @@ Khi bật tính năng dùng sticker trong `/config` > `Plugin`, bot gửi tối 
 ## Kênh nhập vai
 <!-- anchor: roleplay-channels -->
 
-Các kênh nhập vai sẽ loại bỏ các thông báo về biểu tượng cảm xúc và sticker tùy chỉnh trong phản hồi của cô ấy. Thành viên cũng có thể sử dụng `/tool delete turn` trong các kênh nhập vai để xóa lượt mới nhất của cô ấy mà không cần có quyền Quản lý Máy chủ.
+Trong kênh nhập vai, cô ấy không dùng emoji máy chủ, sticker hay biểu cảm tùy chỉnh. Thành viên cũng có thể sử dụng `/tool delete turn` trong các kênh nhập vai để xóa lượt mới nhất của cô ấy mà không cần có quyền Quản lý Máy chủ.
 
 Định cấu hình các kênh nhập vai trong `/config` > `Kênh` > Quy tắc kênh.
 

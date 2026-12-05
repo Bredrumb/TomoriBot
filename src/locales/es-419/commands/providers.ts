@@ -82,7 +82,7 @@ export default {
     add_provider_modal_title: `Agregar nuevo proveedor`,
     provider_label: `Proveedor`,
     provider_elevenlabs: `ElevenLabs`,
-    provider_elevenlabs_description: `Punto de conexión preajustado de voz y transcripción`,
+    provider_elevenlabs_description: `Modelos de voz y transcripción`,
     provider_brave: `Brave Search`,
     provider_brave_description: `Proveedor opcional de búsqueda web y de imágenes`,
     api_key_label: `Clave de API`,
