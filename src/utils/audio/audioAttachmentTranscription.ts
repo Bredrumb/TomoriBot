@@ -76,7 +76,7 @@ async function transcribeWithEndpoint(
   target: Extract<TranscriptionTarget, { kind: "custom-endpoint" }>,
   attachment: Attachment,
   audio: Buffer,
-  serverId: number,
+  context: { serverId: number; userId?: number },
 ): Promise<AttemptResult> {
   const apiStyle = target.endpoint.api_style;
   if ((apiStyle === "elevenlabs-transcription" || target.endpoint.requires_auth) && !target.apiKey) {
@@ -95,7 +95,7 @@ async function transcribeWithEndpoint(
   if (!result.success) {
     // An unreachable user-run OpenAI-compatible endpoint is an expected refusal, so only hosted ElevenLabs is reported.
     if (apiStyle !== "openai-compatible-transcription") {
-      await reportElevenLabsFailure("transcription", result, { serverId });
+      await reportElevenLabsFailure("transcription", result, context);
     }
     return { status: "failed", reason: "stt_failed", details: result.details };
   }
@@ -218,7 +218,7 @@ export async function transcribeMessageAudioAttachment(
   for (const target of targets) {
     const attempt = await withProviderUsageContext(target.usageContext, async () =>
       target.kind === "custom-endpoint"
-        ? await transcribeWithEndpoint(target, attachment, audio, serverId)
+        ? await transcribeWithEndpoint(target, attachment, audio, { serverId, userId })
         : await transcribeWithHostedModel(target, mp3, { serverId, userId }),
     );
     if (attempt.status === "success") return { ...base, transcriptText: attempt.transcriptText };

@@ -845,7 +845,10 @@ export async function execute(
           }
         : {
             titleKey: "commands.generate.voice-message.synthesis_failed_title",
-            descriptionKey: "commands.generate.voice-message.synthesis_failed_description",
+            descriptionKey:
+              synthesisResult.errorKind === "voice_not_found"
+                ? "commands.generate.voice-message.elevenlabs_voice_not_found"
+                : "commands.generate.voice-message.synthesis_failed_description",
             descriptionVars: { error: synthesisResult.details ?? "unknown error" },
             color: ColorCode.ERROR,
             tipKeys: await recoveryTips(

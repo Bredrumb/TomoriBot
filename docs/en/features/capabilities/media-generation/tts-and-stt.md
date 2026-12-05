@@ -38,7 +38,9 @@ models under `/config` > `Models` > `Switch Models`, or choose personal models u
 An explicitly selected one-off model does not fall back to another model.
 
 ElevenLabs offers cloud voices and transcription. Add its key through `/providers` and assign a
-voice to each persona. Its free plan supports premade voices and has usage limits.
+voice to each persona. You can also add a key in `/personal providers` and select ElevenLabs for
+Voice Clone and Transcription in `/personal config`. A persona voice from another account uses the
+server key if server fallback is enabled. The free plan supports premade voices and has usage limits.
 
 For local voice cloning and voice design, see the
 [Text-to-Speech guides](/self-hosting/local-endpoints/text-to-speech/). Local cloning requires a

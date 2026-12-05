@@ -275,7 +275,10 @@ async function synthesizeLocalVoiceMessage(
     contentType: result.contentType,
     extension: result.extension,
     cleanedCaptionText: result.cleanedCaptionText,
-    errorKind: result.errorKind,
+    errorKind:
+      result.errorKind === "voice_not_found" && request.target?.owner.kind !== "personal"
+        ? "request_failed"
+        : result.errorKind,
     details: result.details || "Failed to generate the ElevenLabs voice message.",
     providerDetail: result.success ? undefined : elevenLabsFailureDetail(result),
     backendKey: "elevenlabs",
@@ -598,9 +601,15 @@ export async function synthesizeVoiceMessage(
     !policy?.fallbackEnabled ||
     !policy.serverAllowed ||
     !result.errorKind ||
-    !["authentication", "quota", "timeout", "provider_error", "malformed_response", "request_failed"].includes(
-      result.errorKind,
-    )
+    ![
+      "authentication",
+      "quota",
+      "timeout",
+      "provider_error",
+      "malformed_response",
+      "request_failed",
+      "voice_not_found",
+    ].includes(result.errorKind)
   )
     return result;
   policy = await loadSpeechRoutingPolicy(request.routing.serverId, request.routing.userId);

@@ -205,6 +205,7 @@ export default {
       webhook_error_description: `I could not create a webhook to speak as that persona. Error: {error}`,
       stale_title: `Voice settings changed`,
       stale_description: `The selected voice or speech target changed while this form was open. Run the command again.`,
+      elevenlabs_voice_not_found: `This persona uses a voice from another ElevenLabs account. Enable server fallback or use a key with access to the voice.`,
       synthesis_failed_title: `Voice Generation Failed`,
       synthesis_failed_description: `The speech endpoint did not return audio. Error: {error}`,
       script_too_long_title: `Script Too Long`,

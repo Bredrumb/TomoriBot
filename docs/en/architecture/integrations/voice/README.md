@@ -13,7 +13,7 @@ Discord voice messages for persona replies.
 ## Architecture and endpoints
 
 Inbound transcription uses one target per server, either a hosted `transcription_models` row or a
-default custom endpoint, plus an optional personal model per sender. Outbound configuration stores an
+default custom endpoint, plus an optional personal hosted model or ElevenLabs endpoint per sender. Outbound configuration stores an
 independent Voice Design target and Voice Clone target, each a custom endpoint or hosted model:
 
 - `transcription`: powers inbound audio transcription.
@@ -49,7 +49,7 @@ When a Discord message includes an audio attachment, turn admission in `src/util
 initiates transcription via `transcribeMessageAudioAttachment`:
 
 `resolveTranscriptionTargets` in `speechEndpointResolver.ts` lists the targets to try. The sender's
-enabled personal model comes first. The server's hosted model, or else its default endpoint, follows
+enabled personal hosted model or ElevenLabs endpoint comes first. The server's hosted model, or else its default endpoint, follows
 unless BYOK mode forbids server keys or the sender disabled `personal_server_fallback_enabled`. Only a
 failed attempt moves to the next target; an empty transcript is final. Provider options do not offer
 transcription, so hosted targets always use a saved key.
@@ -138,7 +138,7 @@ model through `selection.resolveCredentials`. The saved credential provider stay
 catalog provider, so a managed target can have a null stored key. Custom endpoint keys remain
 connection-bound. Personal `speech_design` and `speech_clone` assignments override their server
 slots independently when enabled. Disabling one mode preserves its saved model and owner, while
-resolution inherits the server target for that mode. Personal local endpoints are unsupported.
+resolution inherits the server target for that mode. Personal slots accept hosted models and ElevenLabs. Local endpoints require server registration.
 
 The catalogue keeps one default per provider and voice mode: Flash TTS for Google and Vertex Design,
 Seed Audio 1.0 for OpenRouter Design, and paid Fish S2.1 Pro for OpenRouter Clone. Flash-Lite and free

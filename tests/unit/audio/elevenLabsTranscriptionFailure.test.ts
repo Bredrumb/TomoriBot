@@ -22,20 +22,23 @@ function audioMessage(): Message {
 
 describe("ElevenLabs transcription failure reporting", () => {
   const spies: Array<{ mockRestore(): void }> = [];
+  let resolver: ReturnType<typeof spyOn<typeof speechEndpointResolver, "resolveTranscriptionTargets">>;
   let errorSpy: ReturnType<typeof spyOn<typeof log, "error">>;
   let status = 200;
   let detail: Record<string, string>;
 
   beforeEach(() => {
     detail = { status: "synthetic_outage", message: `rejected ${API_KEY}` };
+    resolver = spyOn(speechEndpointResolver, "resolveTranscriptionTargets").mockResolvedValue([
+      {
+        kind: "custom-endpoint",
+        owner: { kind: "personal", ownerId: 11 },
+        endpoint: { api_style: "elevenlabs-transcription", requires_auth: true } as CustomEndpointRow,
+        apiKey: API_KEY,
+      },
+    ]);
     spies.push(
-      spyOn(speechEndpointResolver, "resolveTranscriptionTargets").mockResolvedValue([
-        {
-          kind: "custom-endpoint",
-          endpoint: { api_style: "elevenlabs-transcription", requires_auth: true } as CustomEndpointRow,
-          apiKey: API_KEY,
-        },
-      ]),
+      resolver,
       spyOn(safeDownloadModule, "safeDownload").mockResolvedValue({ success: true, buffer: Buffer.from("ogg") }),
       spyOn(log, "warn").mockImplementation(() => undefined),
       stubGlobalFetch(() => Response.json({ detail }, { status })),
@@ -59,6 +62,24 @@ describe("ElevenLabs transcription failure reporting", () => {
       await transcribeMessageAudioAttachment(audioMessage(), SERVER_ID);
       expect(errorSpy).toHaveBeenCalledTimes(errorLogs);
     }
+  });
+
+  it("tries the server after personal failure only when the resolver includes it", async () => {
+    const [personal] = await resolver(SERVER_ID, 11);
+    if (!personal) throw new Error("Missing personal transcription fixture");
+    const server = { ...personal, owner: { kind: "server" as const, ownerId: SERVER_ID }, apiKey: "test-server-key" };
+    const fallbackFetch = stubGlobalFetch((_input, init) =>
+      new Headers(init?.headers).get("xi-api-key") === API_KEY
+        ? Response.json({ detail }, { status: 503 })
+        : Response.json({ text: "Server transcript" }),
+    );
+    spies.push(fallbackFetch);
+    for (const enabled of [false, true]) {
+      resolver.mockResolvedValue(enabled ? [personal, server] : [personal]);
+      const result = await transcribeMessageAudioAttachment(audioMessage(), SERVER_ID, 11);
+      expect(result.transcriptText).toBe(enabled ? "Server transcript" : null);
+    }
+    expect(errorSpy.mock.calls.at(-1)?.[2]?.userId).toBe(11);
   });
 
   it("logs a provider outage with its body and keeps a rejected key out of error logs", async () => {

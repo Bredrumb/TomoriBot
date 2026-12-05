@@ -3542,6 +3542,12 @@ BEGIN
               AND r.user_id = NEW.user_id AND r.server_id IS NULL))
       ) THEN RAISE EXCEPTION 'Invalid personal hosted speech selection'; END IF;
     END LOOP;
+    IF NEW.assigned_capabilities @> ARRAY['speech_clone'] AND NEW.speech_clone_model_id IS NULL AND NOT EXISTS (
+      SELECT 1 FROM custom_endpoint_connections conn JOIN custom_endpoints ce USING (connection_id)
+      WHERE NEW.provider = 'custom:' || conn.connection_id AND conn.user_id = NEW.user_id
+        AND conn.server_id IS NULL AND conn.capability = 'speech' AND conn.api_style = 'elevenlabs'
+        AND NEW.api_key IS NOT NULL
+    ) THEN RAISE EXCEPTION 'Invalid personal speech_clone endpoint selection'; END IF;
     IF (NEW.enabled_capabilities @> ARRAY['speech_design'] AND NOT NEW.assigned_capabilities @> ARRAY['speech_design'])
       OR (NEW.enabled_capabilities @> ARRAY['speech_clone'] AND NOT NEW.assigned_capabilities @> ARRAY['speech_clone'])
     THEN RAISE EXCEPTION 'Enabled personal speech capabilities require ownership'; END IF;
@@ -3742,6 +3748,12 @@ BEGIN
           SELECT 1 FROM scoped_model_registrations r WHERE r.transcription_model_id = m.transcription_model_id
             AND r.user_id = NEW.user_id AND r.server_id IS NULL))
     ) THEN RAISE EXCEPTION 'Invalid personal hosted transcription selection'; END IF;
+    IF NEW.assigned_capabilities @> ARRAY['transcription'] AND NEW.transcription_model_id IS NULL AND NOT EXISTS (
+      SELECT 1 FROM custom_endpoint_connections conn JOIN custom_endpoints ce USING (connection_id)
+      WHERE NEW.provider = 'custom:' || conn.connection_id AND conn.user_id = NEW.user_id
+        AND conn.server_id IS NULL AND conn.capability = 'transcription' AND conn.api_style = 'elevenlabs-transcription'
+        AND NEW.api_key IS NOT NULL
+    ) THEN RAISE EXCEPTION 'Invalid personal transcription endpoint selection'; END IF;
     IF NEW.enabled_capabilities @> ARRAY['transcription'] AND NOT NEW.assigned_capabilities @> ARRAY['transcription']
     THEN RAISE EXCEPTION 'Enabled personal transcription requires ownership'; END IF;
     IF NEW.assigned_capabilities @> ARRAY['transcription'] THEN
