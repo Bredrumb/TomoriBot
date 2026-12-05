@@ -479,7 +479,10 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Custom Endpoint connection and model split
         key_version = EXCLUDED.key_version
     `;
 
-    const credentials = await SpeechRepository.loadEndpointCredentials(serverId, providerKey);
+    const credentials = await SpeechRepository.loadEndpointCredentials(
+      { kind: "server", ownerId: serverId },
+      providerKey,
+    );
     expect(credentials).not.toBeNull();
     expect(credentials?.key_version).toBe(encrypted.version);
     expect(credentials ? Buffer.compare(credentials.api_key, encrypted.encrypted) : -1).toBe(0);

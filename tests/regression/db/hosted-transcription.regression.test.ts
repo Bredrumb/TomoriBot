@@ -1,6 +1,10 @@
+import { registerCustomEndpoint } from "@/utils/provider/customEndpointService";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
 import { llmModelRepo, llmProviderRepo } from "@/utils/db/repositories";
-import { setHostedTranscriptionSelection } from "@/utils/db/repositories/SpeechRepository";
+import {
+  setHostedTranscriptionSelection,
+  setPersonalElevenLabsSelection,
+} from "@/utils/db/repositories/SpeechRepository";
 import { resolveTranscriptionTargets } from "@/utils/provider/speechEndpointResolver";
 import { activateProviderTranscriptionDefault } from "@/utils/provider/providerActivation";
 import { encryptApiKey } from "@/utils/security/crypto";
@@ -172,6 +176,33 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted transcription persistence", () => {
       WHERE server_id = ${refs.serverId} AND transcription_model_id = ${scoped.transcription_model_id}
     `;
     expect(await serverSelection()).toBeNull();
+  });
+
+  it("preserves a selected personal transcription model on ElevenLabs registration and switches ownership", async () => {
+    expect(await setHostedTranscriptionSelection(server(), googleId)).toBe(true);
+    expect(await setHostedTranscriptionSelection(personal(), openRouterId)).toBe(true);
+    const endpoint = await registerCustomEndpoint({
+      scope: personal(),
+      label: "ElevenLabs STT",
+      capability: "transcription",
+      apiStyle: "elevenlabs-transcription",
+      endpointUrl: "https://api.elevenlabs.io",
+      authToken: "synthetic-personal-stt-key",
+    });
+    if (!endpoint) throw new Error("Missing ElevenLabs endpoint");
+    const targets = () => resolveTranscriptionTargets(refs.serverId, refs.userId);
+    expect((await targets())[0]).toMatchObject({ kind: "hosted-model", owner: personal() });
+    expect(await setPersonalElevenLabsSelection(refs.userId, endpoint.provider, "transcription")).toBe(true);
+    expect((await targets()).map(({ kind, owner }) => [kind, owner.kind])).toEqual([
+      ["custom-endpoint", "personal"],
+      ["hosted-model", "server"],
+    ]);
+    await testSql`INSERT INTO user_personalization_configs (user_id, personal_server_fallback_enabled) VALUES (${refs.userId}, false)`;
+    expect((await targets()).map(({ owner }) => owner.kind)).toEqual(["personal"]);
+    expect(await setHostedTranscriptionSelection(personal(), googleId)).toBe(true);
+    expect((await targets())[0]).toMatchObject({ kind: "hosted-model", owner: personal() });
+    expect(await setHostedTranscriptionSelection(personal(), null)).toBe(true);
+    expect((await targets())[0]?.owner.kind).toBe("server");
   });
 
   it("orders the sender's personal model before the server's and honors routing policy", async () => {

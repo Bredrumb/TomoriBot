@@ -6,6 +6,8 @@ import {
 import { findProviderOption } from "@/utils/provider/providerOptionRegistry";
 import type { VoiceSourceMode } from "@/utils/speech/voiceSourceCapabilities";
 import { createHash } from "node:crypto";
+import type { OpenRouterModelScope } from "@/utils/db/repositories/LlmModelRepository";
+import { getActivePersonalProviderForCapability } from "@/utils/provider/personalProviderHelpers";
 import type { CustomEndpointRow } from "@/types/db/schema";
 import { findOpenRouterSpeechModel } from "@/providers/openrouter/openrouterSpeechModels";
 import {
@@ -29,6 +31,7 @@ import {
 } from "@/utils/db/repositories/SpeechRepository";
 
 interface SpeechEndpointResult {
+  owner: OpenRouterModelScope;
   usageContext?: ProviderUsageContext;
   endpoint: CustomEndpointRow;
   // Sentinel empty string when requires_auth is false, since local endpoints with no auth require no key.
@@ -36,7 +39,7 @@ interface SpeechEndpointResult {
 }
 
 export type SpeechTargetResult =
-  | (SpeechEndpointResult & { kind: "custom-endpoint"; owner: { kind: "server"; ownerId: number } })
+  | (SpeechEndpointResult & { kind: "custom-endpoint" })
   | (Omit<HostedSpeechSelection, "apiKey" | "keyVersion"> & {
       kind: "hosted-model";
       endpoint: null;
@@ -97,24 +100,23 @@ async function resolveActiveEndpointByCapability(
   serverId: number,
   capability: VoiceSourceMode | "transcription",
 ): Promise<SpeechEndpointResult | null> {
+  const endpoint = await loadActiveEndpoint(serverId, capability);
+  return endpoint ? decryptEndpoint(endpoint, { kind: "server", ownerId: serverId }) : null;
+}
+
+async function decryptEndpoint(
+  endpoint: CustomEndpointRow,
+  owner: OpenRouterModelScope,
+): Promise<SpeechEndpointResult | null> {
   try {
-    const endpoint = await loadActiveEndpoint(serverId, capability);
-
-    if (!endpoint?.connection_id) {
-      return null;
-    }
-
-    if (!endpoint.requires_auth) {
-      return { endpoint, apiKey: "" };
-    }
+    if (!endpoint.connection_id) return null;
+    if (!endpoint.requires_auth) return { endpoint, owner, apiKey: "" };
 
     const providerName = buildCustomProviderName(endpoint.connection_id);
-    const configRow = await loadEndpointCredentials(serverId, providerName);
+    const configRow = await loadEndpointCredentials(owner, providerName);
 
     if (!configRow?.api_key) {
-      log.warn(
-        `[SpeechResolver] No credentials found for ${capability} endpoint "${endpoint.label}" on server ${serverId}`,
-      );
+      log.warn(`[SpeechResolver] No credentials found for endpoint "${endpoint.label}"`, { metadata: { owner } });
       return null;
     }
 
@@ -122,7 +124,7 @@ async function resolveActiveEndpointByCapability(
     try {
       apiKey = await decryptApiKey(configRow.api_key, configRow.key_version);
     } catch {
-      log.warn(`[SpeechResolver] Failed to decrypt credentials for ${capability} endpoint on server ${serverId}`);
+      log.warn("[SpeechResolver] Failed to decrypt endpoint credentials", { metadata: { owner } });
       return null;
     }
 
@@ -130,18 +132,27 @@ async function resolveActiveEndpointByCapability(
       return null;
     }
 
-    return { endpoint, apiKey, usageContext: await storedCredentialUsageContext(configRow.api_key, apiKey) };
+    return { endpoint, owner, apiKey, usageContext: await storedCredentialUsageContext(configRow.api_key, apiKey) };
   } catch (error) {
-    log.warn(`[SpeechResolver] Error resolving ${capability} endpoint for server ${serverId}`, error);
+    log.warn("[SpeechResolver] Error resolving speech endpoint", error, { metadata: { owner } });
     return null;
   }
 }
 
-async function resolveActiveSpeechEndpoint(
-  serverId: number,
-  mode: VoiceSourceMode,
-): Promise<SpeechEndpointResult | null> {
-  return resolveActiveEndpointByCapability(serverId, mode);
+async function resolvePersonalEndpoint(
+  userId: number,
+  capability: "speech_clone" | "transcription",
+): Promise<(SpeechEndpointResult & { kind: "custom-endpoint" }) | null> {
+  const rows = await llmProviderRepo.loadUserSavedProviderConfigs(userId);
+  const selected = getActivePersonalProviderForCapability(rows, capability);
+  if (!selected?.api_key || !selected.provider.startsWith("custom:")) return null;
+  const style = capability === "speech_clone" ? "elevenlabs" : "elevenlabs-transcription";
+  const endpoint = (await llmProviderRepo.loadCustomEndpointsForUser(userId)).find(
+    (entry) => entry.api_style === style && `custom:${entry.connection_id}` === selected.provider,
+  );
+  if (!endpoint) return null;
+  const resolved = await decryptEndpoint(endpoint, { kind: "personal", ownerId: userId });
+  return resolved?.apiKey ? { ...resolved, kind: "custom-endpoint" } : null;
 }
 
 export type TranscriptionTarget =
@@ -182,7 +193,9 @@ export async function resolveTranscriptionTargets(serverId: number, userId?: num
     loadHostedTranscriptionSelections(serverId, userId),
     userId === undefined ? null : loadSpeechRoutingPolicy(serverId, userId),
   ]);
-  const personal = await decryptTranscriptionSelection(selections.personal);
+  const personal =
+    (await decryptTranscriptionSelection(selections.personal)) ??
+    (userId === undefined ? null : await resolvePersonalEndpoint(userId, "transcription"));
   if (policy && !policy.serverAllowed) return personal ? [personal] : [];
   if (personal && policy && !policy.fallbackEnabled) return [personal];
   const server =
@@ -253,6 +266,10 @@ export async function resolveSpeechTargets(
   const serverAllowed = userId === undefined || (await loadSpeechRoutingPolicy(serverId, userId)).serverAllowed;
   const denials: Partial<Record<VoiceSourceMode, ProviderRequestDeniedError>> = {};
   async function resolve(mode: VoiceSourceMode): Promise<SpeechTargetResult | null> {
+    if (mode === "clone" && userId !== undefined) {
+      const personal = await resolvePersonalEndpoint(userId, "speech_clone");
+      if (personal) return personal;
+    }
     const hosted = await loadHostedSpeechSelection(serverId, mode, userId);
     if (hosted) {
       if (hosted.owner.kind === "server" && !serverAllowed) return null;
@@ -269,8 +286,8 @@ export async function resolveSpeechTargets(
       }
     }
     if (!serverAllowed) return null;
-    const endpoint = await resolveActiveSpeechEndpoint(serverId, mode);
-    return endpoint ? { ...endpoint, kind: "custom-endpoint", owner: { kind: "server", ownerId: serverId } } : null;
+    const endpoint = await resolveActiveEndpointByCapability(serverId, mode);
+    return endpoint ? { ...endpoint, kind: "custom-endpoint" } : null;
   }
   const [design, clone] = await Promise.all([resolve("design"), resolve("clone")]);
   return { design, clone, ...(Object.keys(denials).length > 0 ? { denials } : {}) };

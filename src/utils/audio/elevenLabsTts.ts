@@ -10,7 +10,8 @@ export type ElevenLabsTtsErrorKind =
   | "invalid_request"
   | "timeout"
   | "request_failed"
-  | "invalid_response";
+  | "invalid_response"
+  | "voice_not_found";
 
 export interface ElevenLabsTtsRequest {
   apiKey: string;
@@ -116,17 +117,16 @@ export async function synthesizeSpeechWithElevenLabs(request: ElevenLabsTtsReque
       },
     );
 
-    clearTimeout(timeoutId);
-
     if (!response.ok) {
+      const providerDetail = await readElevenLabsErrorDetail(response, request.apiKey);
       // Details reach the command reply and the voice tool's result to the model, so ElevenLabs'
       // own message travels only in providerDetail.
       return {
         success: false,
-        errorKind: "request_failed",
+        errorKind: /"status"\s*:\s*"voice_not_found"/.test(providerDetail) ? "voice_not_found" : "request_failed",
         statusCode: response.status,
         details: `HTTP ${response.status}`,
-        providerDetail: await readElevenLabsErrorDetail(response, request.apiKey),
+        providerDetail,
       };
     }
 
@@ -150,7 +150,6 @@ export async function synthesizeSpeechWithElevenLabs(request: ElevenLabsTtsReque
       voiceId: request.voiceId,
     };
   } catch (error) {
-    clearTimeout(timeoutId);
     if (error instanceof Error && error.name === "AbortError" && !request.abortSignal?.aborted) {
       return {
         success: false,
@@ -164,5 +163,7 @@ export async function synthesizeSpeechWithElevenLabs(request: ElevenLabsTtsReque
       errorKind: "request_failed",
       details: error instanceof Error ? error.message : String(error),
     };
+  } finally {
+    clearTimeout(timeoutId);
   }
 }

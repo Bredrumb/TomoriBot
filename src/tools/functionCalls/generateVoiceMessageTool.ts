@@ -299,6 +299,12 @@ export class GenerateVoiceMessageTool extends BaseTool {
 
     if (!synthesisResult.success || !synthesisResult.audioBuffer) {
       if (synthesisResult.requestDenied) return notifyProviderToolFailure(context, synthesisResult.requestDenied);
+      if (synthesisResult.errorKind === "voice_not_found") {
+        return {
+          success: false,
+          error: localizer(context.locale, "commands.generate.voice-message.elevenlabs_voice_not_found"),
+        };
+      }
       const attempt = synthesisResult.attempts?.at(-1);
       return {
         ...createProviderToolFailure(

@@ -1,3 +1,6 @@
+import { stubGlobalFetch } from "../../helpers/fetchStub";
+import { registerCustomEndpoint } from "@/utils/provider/customEndpointService";
+import { personalConfigOperations } from "@/utils/discord/interactions/personalConfigOperations";
 import {
   currentProviderUsageContext,
   withProviderUsageContext,
@@ -731,6 +734,99 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted speech synthesis lifecycle and fall
     expect(await setSpeechEndpointSelection(refs.serverId, endpoint.custom_endpoint_id)).toBe(true);
     return { ...endpoint, custom_endpoint_id: endpoint.custom_endpoint_id };
   }
+
+  it("keeps the personal ElevenLabs snapshot and falls back only when enabled", async () => {
+    await useElevenLabsServerFallback();
+    await setHostedSpeechSelection(personalScope(), null, "design");
+    const personalKey = "synthetic-personal-elevenlabs";
+    const registered = await registerCustomEndpoint({
+      scope: personalScope(),
+      label: "Personal ElevenLabs",
+      capability: "speech",
+      apiStyle: "elevenlabs",
+      endpointUrl: "https://api.elevenlabs.io",
+      authToken: personalKey,
+    });
+    if (!registered?.customEndpoint.custom_endpoint_id || !registered.customEndpoint.connection_id)
+      throw new Error("Missing personal ElevenLabs endpoint");
+    const getClone = async () => (await resolveSpeechTargets(refs.serverId, refs.userId)).clone;
+    expect((await getClone())?.owner).toEqual(personalScope());
+    const persona = createPersona({
+      persona_id: refs.personaId,
+      server_id: refs.serverId,
+      speech_voice_id: "preset_synthetic",
+      config: { voice_message_enabled: true },
+    });
+    const callers = createSpeechCallerFixture(() => persona);
+    const tool = new GenerateVoiceMessageTool();
+    const speechToolState: NonNullable<ToolAssemblyState["speechToolState"]> = { userId: refs.userId };
+    const context = {
+      tomoriState: persona,
+      channel: callers.channel,
+      internalUserId: refs.userId,
+      streamContext: { speechToolState },
+      locale: "en-US",
+    } as unknown as ToolContext;
+    const rejection = stubGlobalFetch((input, init) => {
+      const key = new Headers(init?.headers).get("xi-api-key");
+      expect(String(input)).toContain("/text-to-speech/");
+      return key === personalKey
+        ? Response.json({ detail: { status: "voice_not_found" } }, { status: 404 })
+        : new Response(new Uint8Array(wav), { headers: { "Content-Type": "audio/wav" } });
+    });
+    try {
+      const available = await getAvailableToolsWithMCP([tool], "google", {
+        server_id: String(refs.serverId),
+        speechToolState,
+        activePersonaHasElevenlabsVoice: true,
+        activePersonaVoiceId: persona.speech_voice_id,
+        llm: persona.llm,
+        config: persona.config,
+      });
+      expect(available.builtInTools.map((entry) => entry.name)).toContain("generate_voice_message");
+      const result = await tool.execute({ title: "Test", script: "Hello" }, context);
+      expect(result.success).toBe(true);
+      expect(result.data).toMatchObject({ attempts: [{ owner: personalScope() }, { owner: serverScope() }] });
+      await testSql`UPDATE user_personalization_configs SET personal_server_fallback_enabled = false WHERE user_id = ${refs.userId}`;
+      const denied = await tool.execute({ title: "Test", script: "Hello" }, {
+        ...context,
+        streamContext: { speechToolState },
+      } as ToolContext);
+      expect(denied.error).toBe(localizedCopy("en-US", "commands.generate.voice-message.elevenlabs_voice_not_found"));
+      expect(callers.delivered).toBe(1);
+      const hosted = (await llmModelRepo.loadAvailableSpeechModels("openrouter", personalScope())).find(
+        (model) => model.voice_mode === "clone" && model.is_default,
+      );
+      if (!hosted) throw new Error("Missing hosted clone target");
+      expect(await setHostedSpeechSelection(personalScope(), hosted.speech_model_id, "clone")).toBe(true);
+      expect((await getClone())?.kind).toBe("hosted-model");
+      expect(
+        await personalConfigOperations.setCapabilityModel({
+          userId: refs.userId,
+          userDiscId: FIXTURE_IDS.userDiscId,
+          capability: "speech_clone",
+          provider: registered.provider,
+          modelId: registered.customEndpoint.custom_endpoint_id,
+        }),
+      ).toEqual({ status: "success" });
+      expect((await getClone())?.kind).toBe("custom-endpoint");
+      expect(
+        await personalConfigOperations.setCapabilityEnabled({
+          userId: refs.userId,
+          userDiscId: FIXTURE_IDS.userDiscId,
+          capability: "speech_clone",
+          enabled: false,
+        }),
+      ).toEqual({ status: "success" });
+      expect((await getClone())?.owner).toEqual(serverScope());
+    } finally {
+      rejection.mockRestore();
+      callers.restore();
+      await llmProviderRepo.deleteUserCustomEndpointConnectionGroup(refs.userId, [
+        registered.customEndpoint.connection_id,
+      ]);
+    }
+  });
 
   it("logs an ElevenLabs outage with its body and keeps its rate limit out of error logs", async () => {
     await useElevenLabsServerFallback();
