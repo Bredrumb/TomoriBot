@@ -14,6 +14,7 @@ export interface ElevenLabsVoiceCatalogEntry {
   description: string | null;
   previewUrl: string | null;
   labels: Record<string, string>;
+  isLibraryVoice: boolean;
 }
 
 export interface ElevenLabsVoiceCatalogResult {
@@ -121,6 +122,8 @@ async function requestElevenLabsVoiceCatalog(
             description,
             previewUrl,
             labels,
+            // Free plans cannot use Voice Library voices through the API, so unowned non-premade voices need a paid plan.
+            isLibraryVoice: voiceRecord.is_owner === false && category !== "premade",
           },
         ];
       })

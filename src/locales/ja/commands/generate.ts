@@ -206,6 +206,7 @@ export default {
       stale_description: `このフォームを開いている間に、選択した声または音声の出力先が変更されました。もう一度コマンドを実行してください。`,
       elevenlabs_voice_not_found: `このペルソナは別のElevenLabsアカウントの声を使っています。サーバーフォールバックを有効にするか、その声にアクセスできるキーを使用してください。`,
       elevenlabs_clone_plan_required: `このサンプルにはInstant Voice Cloningが必要です。対応するElevenLabsプランを使うか、別のCloneモデルを選択してください。`,
+      elevenlabs_voice_plan_required: `ElevenLabsアカウントのプランでは、API経由でこの声を使用できません。ElevenLabsプランをアップグレードするか、ElevenLabsのデフォルトの声から選択してください。`,
       elevenlabs_voice_slots_full: `ElevenLabsアカウントの声の枠が上限に達しました。ElevenLabsで枠を空けるか、別のCloneモデルを選択してください。`,
       elevenlabs_verification_required: `ElevenLabsでこのクローンの認証が必要です。声を使う前にElevenLabsで認証を完了してください。`,
       synthesis_failed_title: `🔴 音声の生成に失敗しました`,

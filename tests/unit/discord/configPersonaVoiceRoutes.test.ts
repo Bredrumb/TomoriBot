@@ -2,6 +2,7 @@ import { currentProviderUsageContext } from "@/utils/provider/providerUsage";
 import { beforeAll, describe, expect, it, spyOn } from "bun:test";
 import type { APIAttachment, Client } from "discord.js";
 import type { TomoriState } from "@/types/db/schema";
+import { fetchElevenLabsVoiceCatalog, type ElevenLabsVoiceCatalogEntry } from "@/utils/audio/elevenLabsVoiceCatalog";
 import { personaRepository } from "@/utils/db/repositories";
 import { buildConfigPersonaVoiceRemoteView } from "@/utils/discord/interactions/configPersonaVoiceRoutes";
 import { createConfigInteractionRoute } from "@/utils/discord/interactions/configRoutes";
@@ -10,6 +11,7 @@ import { InteractionRouteRegistry } from "@/utils/discord/interactions/routeRegi
 import { buildConfigRouteId } from "@/utils/discord/configPanelCatalog";
 import { CONFIG_VOICE_SAMPLE_ADD_VALUE } from "@/utils/discord/ui/configVoicesPanel";
 import { initializeLocalizer } from "@/utils/text/localizer";
+import { stubGlobalFetch } from "../../helpers/fetchStub";
 import { createPersona, type PersonaFixtureOverrides } from "../../helpers/fixtures";
 import { localizedCopy } from "../../helpers/localeCases";
 import { createRouteInteraction, type RouteInteraction } from "../../helpers/routeInteraction";
@@ -55,14 +57,7 @@ interface HarnessOptions {
   noEndpoint?: boolean;
   useRepositoryVoiceWriter?: boolean;
   endpointResponses?: Array<{ cloneTarget: CloneTarget; supportsInstruct?: boolean }>;
-  voices?: Array<{
-    voiceId: string;
-    name: string;
-    category: string | null;
-    description: string | null;
-    previewUrl: string | null;
-    labels: Record<string, string>;
-  }>;
+  voices?: ElevenLabsVoiceCatalogEntry[];
 }
 
 function makeHarness(options: HarnessOptions = {}) {
@@ -86,6 +81,7 @@ function makeHarness(options: HarnessOptions = {}) {
       description: null,
       previewUrl: null,
       labels: {},
+      isLibraryVoice: false,
     },
   ];
 
@@ -304,6 +300,7 @@ describe("Persona > Voice routes", () => {
       description: null,
       previewUrl: null,
       labels: {},
+      isLibraryVoice: false,
     };
     const fingerprint = buildConfigPersonaVoiceRemoteView("en-US", [voice]).voices?.[0]?.fingerprint;
     const harness = makeHarness({ cloneTarget: "elevenlabs", voices: [voice] });
@@ -387,6 +384,7 @@ describe("Persona > Voice routes", () => {
       description: null,
       previewUrl: null,
       labels: {},
+      isLibraryVoice: false,
     };
     const fingerprint = buildConfigPersonaVoiceRemoteView("en-US", [voice]).voices?.[0]?.fingerprint;
     const harness = makeHarness({
@@ -535,6 +533,7 @@ describe("Persona > Voice routes", () => {
       description: null,
       previewUrl: null,
       labels: {},
+      isLibraryVoice: false,
     };
     const fingerprint = buildConfigPersonaVoiceRemoteView("en-US", [voice]).voices?.[0]?.fingerprint;
     const harness = makeHarness({
@@ -768,6 +767,7 @@ describe("Persona > Voice routes", () => {
         description: null,
         previewUrl: null,
         labels: {},
+        isLibraryVoice: false,
       },
     ]);
     expect(view.voices?.[0]).toMatchObject({ label: "Harbor", fingerprint: expect.any(String) });
@@ -781,9 +781,33 @@ describe("Persona > Voice routes", () => {
         description: null,
         previewUrl: null,
         labels: {},
+        isLibraryVoice: false,
       },
     ]);
     expect(unnamed.voices?.[0]?.label).toBeTruthy();
     expect(JSON.stringify(unnamed)).not.toContain("provider-secret-id");
+  });
+
+  it("marks Voice Library voices the account does not own as needing a paid plan", async () => {
+    const fetchSpy = stubGlobalFetch(() =>
+      Response.json({
+        voices: [
+          { voice_id: "library", name: "Library", category: "professional", is_owner: false },
+          { voice_id: "default", name: "Default", category: "premade", is_owner: false },
+          { voice_id: "designed", name: "Designed", category: "generated", is_owner: true },
+        ],
+      }),
+    );
+    try {
+      const catalog = await fetchElevenLabsVoiceCatalog("synthetic-elevenlabs-key");
+      const view = buildConfigPersonaVoiceRemoteView("en-US", catalog.voices ?? []);
+      expect(view.voices?.map((voice) => [voice.label, voice.description])).toEqual([
+        ["Default", undefined],
+        ["Designed", undefined],
+        ["Library", localizedCopy("en-US", "commands.config.panel.voice_page_paid_voice_description")],
+      ]);
+    } finally {
+      fetchSpy.mockRestore();
+    }
   });
 });

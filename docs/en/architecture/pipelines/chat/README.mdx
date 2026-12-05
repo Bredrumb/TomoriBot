@@ -113,7 +113,7 @@ overlap and must not be added to reconstruct total latency.
 | `participant_composition_ms` | Discovery-plan composition for the current persona, including request-cache reuse. |
 | `participant_candidate_reads` | Candidate-source read attempts. |
 | `participant_member_cache_hits` | Member lookups present in the discovery's initial member-cache snapshot. |
-| `participant_member_fetches` | Member lookups absent from that snapshot; a concurrent cache fill can still avoid REST. |
+| `participant_member_fetches` | Member lookups absent from that snapshot, fetched over the gateway in batches of 100 (REST per user if the shard is not ready or a batch fails); a concurrent cache fill can still avoid the fetch. |
 | `participant_member_misses` | Member lookups that returned no member, such as a user who left the guild or never joined it. |
 | `participant_nickname_misses` | Misses on candidates admitted only by the saved-nickname branch: absent from the candidate ID list and without server activity. |
 | `participant_fetched_references` | Referenced users whose member was absent from the initial cache snapshot. |
