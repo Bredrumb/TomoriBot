@@ -6,6 +6,7 @@ import type { OpenRouterModelScope } from "@/utils/db/repositories/LlmModelRepos
 import * as speechRepo from "@/utils/db/repositories/SpeechRepository";
 import { log } from "@/utils/misc/logger";
 import type { ElevenLabsSpeechTarget } from "@/utils/provider/speechEndpointResolver";
+import { withStoredCredentialRequestsInTransaction } from "@/utils/security/apiKeyRetention";
 import { decryptApiKey } from "@/utils/security/crypto";
 import { HOSTED_SPEECH_LIMITS } from "@/utils/speech/hostedSpeech";
 import { loadStoredVoiceSampleBuffer } from "@/utils/storage/voiceSampleStorage";
@@ -72,14 +73,16 @@ export async function resolveElevenLabsSampleVoice(
         serverId,
         sampleId,
       },
-      async (sample, tx) => {
-        await cleanupElevenLabsVoiceBindings({ owner: target.owner, credentialId: target.credentialId }, tx);
-        const audio = await loadStoredVoiceSampleBuffer(sample.file_path, signal);
-        if (!audio) throw new speechRepo.SpeechBindingChangedError("Voice sample audio is missing");
-        const created = await createElevenLabsVoice(target.apiKey, sample.name, audio, signal);
-        createdVoiceId = created.voiceId;
-        return created;
-      },
+      // The fetch hook would record this key on another connection and wait forever on this transaction's credential lock.
+      (sample, tx) =>
+        withStoredCredentialRequestsInTransaction(target.apiKey, tx, async () => {
+          await cleanupElevenLabsVoiceBindings({ owner: target.owner, credentialId: target.credentialId }, tx);
+          const audio = await loadStoredVoiceSampleBuffer(sample.file_path, signal);
+          if (!audio) throw new speechRepo.SpeechBindingChangedError("Voice sample audio is missing");
+          const created = await createElevenLabsVoice(target.apiKey, sample.name, audio, signal);
+          createdVoiceId = created.voiceId;
+          return created;
+        }),
     );
     if (requiresVerification) {
       throw new ElevenLabsCloneError("elevenlabs_verification_required");
