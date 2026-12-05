@@ -52,7 +52,6 @@ describe("participant context preparation", () => {
     const requestScope = createParticipantRequestScope();
     const started = Promise.withResolvers<void>();
     const release = Promise.withResolvers<void>();
-    let memberCalls = 0;
     const candidates = [PARTICIPANT_FIXTURE_IDS.human, PARTICIPANT_FIXTURE_IDS.referencedHuman].map((id) => {
       const row = fixture.users.get(id);
       if (!row) throw new Error("Participant user fixture is missing");
@@ -78,19 +77,27 @@ describe("participant context preparation", () => {
       memberDirectory: {
         cachedMemberIds: () => [candidates[0].user_disc_id],
         isKnownNonMember: () => false,
-        resolveMember: async (discordId: string) => {
-          if (++memberCalls === candidates.length) started.resolve();
+        resolveMembers: async (discordIds: readonly string[]) => {
+          started.resolve();
           await release.promise;
-          const member = fixture.memberCache.get(discordId);
-          if (!member) return null;
-          return {
-            discordId,
-            bot: member.user.bot,
-            displayName: member.displayName,
-            nickname: member.nickname,
-            globalName: member.user.globalName,
-            username: member.user.username,
-          };
+          return new Map(
+            discordIds.map((discordId) => {
+              const member = fixture.memberCache.get(discordId);
+              return [
+                discordId,
+                member
+                  ? {
+                      discordId,
+                      bot: member.user.bot,
+                      displayName: member.displayName,
+                      nickname: member.nickname,
+                      globalName: member.user.globalName,
+                      username: member.user.username,
+                    }
+                  : null,
+              ];
+            }),
+          );
         },
       },
       messageProxyIdentitySource: {
@@ -253,9 +260,9 @@ describe("participant context preparation", () => {
             memberDirectory: {
               cachedMemberIds: () => [ids.cached],
               isKnownNonMember: () => false,
-              resolveMember: async (discordId: string) => {
-                resolveCalls.push(discordId);
-                return members.get(discordId) ?? null;
+              resolveMembers: async (discordIds: readonly string[]) => {
+                resolveCalls.push(...discordIds);
+                return new Map(discordIds.map((discordId) => [discordId, members.get(discordId) ?? null]));
               },
             },
             messageProxyIdentitySource: { loadIdentities: async () => [] },
