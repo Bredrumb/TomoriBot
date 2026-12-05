@@ -1072,7 +1072,6 @@ export default {
       image_generation_missing_model: `图像生成还没有配置可用的模型。`,
       video_generation_disabled_direction: "视频生成已关闭。 请在插件 > 可用工具 里启用。",
       video_generation_missing_model: `视频生成还没有配置可用的模型。`,
-      endpoint_source_changed_direction: `**{endpoint}** 已启用。语音来源变了，如有需要请重新指定语音。`,
       speech_capability_disabled_direction: "语音消息已关闭。 请在插件 > 可用工具 里启用。",
       speech_capability_missing_endpoint: `语音消息已启用，但没有配置生效中的语音端点。`,
       manage_providers_hint: `用 \`/providers\` 添加更多模型选项。`,

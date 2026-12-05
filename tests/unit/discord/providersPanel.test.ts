@@ -316,7 +316,6 @@ describe("providers panel rendering", () => {
       displayName: "juno",
       savedAt: null,
       connectionIds: [41],
-      isPreset: false,
       connectionDetails: [
         {
           connectionId: 41,
@@ -888,7 +887,6 @@ describe("providers panel rendering", () => {
     const modal = buildProviderModelModal("en-US", "endpoint", "73", "speech", null, "abcdefgh", {
       speech: {
         settings: { voiceMode: "auto", scriptMarkup: "emoji", supportsInstruct: true },
-        allowVoiceMode: true,
       },
     });
     const json = JSON.stringify(modal);
@@ -908,21 +906,6 @@ describe("providers panel rendering", () => {
     expect(json).toContain(localizedCopy("en-US", "commands.providers.voice_mode_descriptions.auto"));
     expect(json).toContain(localizedCopy("en-US", "commands.providers.script_markup_descriptions.plain"));
     expect(json).toContain("/config");
-  });
-
-  it("omits the clone-only controls for a preset endpoint that has no voice-mode split", () => {
-    const modal = buildProviderModelModal("en-US", "endpoint", "51", "speech", null, "abcdefgh", {
-      speech: {
-        settings: { voiceMode: "clone", scriptMarkup: "bracket-tags", supportsInstruct: false },
-        allowVoiceMode: false,
-      },
-    });
-    const json = JSON.stringify(modal);
-
-    expect(modal.components).toHaveLength(2);
-    expect(json).not.toContain("voice-mode_abcdefgh");
-    expect(json).not.toContain("supports-instruct_abcdefgh");
-    expect(json).toContain("script-markup_abcdefgh");
   });
 
   it("renders no speech controls when nothing resolved stored settings", () => {
@@ -1005,8 +988,6 @@ describe("providers panel rendering", () => {
         connectionId: 41,
         label: "juno",
         endpointUrl: "https://models.example.com/v1",
-        apiStyles: ["openai-compatible"],
-        isPreset: false,
       },
       "abcdefgh",
     );
@@ -1021,27 +1002,11 @@ describe("providers panel rendering", () => {
     expect(json).not.toContain("stored-secret");
   });
 
-  it("renders preset endpoint connection metadata as read-only", () => {
-    const modal = buildEditEndpointModal(
-      "en-US",
-      {
-        connectionId: 51,
-        label: "elevenlabs",
-        endpointUrl: "https://api.elevenlabs.io",
-        apiStyles: ["elevenlabs", "elevenlabs-transcription"],
-        isPreset: true,
-      },
-      "abcdefgh",
-    );
-    const json = JSON.stringify(modal);
+  it("offers only the API key field when editing ElevenLabs", () => {
+    const modal = buildEditProviderModal("en-US", "elevenlabs", 0, "abcdefgh");
 
-    expect(modal.components).toHaveLength(2);
-    expect(modal.components[0]?.type).toBe(ComponentType.TextDisplay);
-    expect(json).toContain("https://api.elevenlabs.io");
-    expect(json).toContain("elevenlabs-transcription");
-    expect(json).not.toContain("edit-label_abcdefgh");
-    expect(json).not.toContain("edit-url_abcdefgh");
-    expect(json).toContain("edit-auth-token_abcdefgh");
+    expect(modal.components).toHaveLength(1);
+    expect(JSON.stringify(modal)).not.toContain("rotation-key");
   });
 
   it("names the durable target and impact before enabling provider removal", () => {

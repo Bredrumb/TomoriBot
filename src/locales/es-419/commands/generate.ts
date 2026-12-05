@@ -185,8 +185,6 @@ export default {
       cooldown_active: `Los administradores de este servidor configuraron un enfriamiento. Espera **{seconds}** segundos antes de volver a usar \`/generate voice-message\`. Este enfriamiento se comparte con los disparadores de mensajes y otros comandos manuales.`,
       channel_not_whitelisted: `Este servidor tiene restricciones de lista blanca activas. \`/generate voice-message\` solo puede usarse en canales incluidos en la lista blanca por miembros con roles incluidos en la lista blanca, y solo con personas permitidas en este canal.`,
       persona_access_blocked: `Tus permisos actuales de lista blanca y tu configuración personal de protagonismo no permiten que esa persona hable en este canal, así que este mensaje de voz no se generó.`,
-      no_api_key_title: `🔴 Sin clave de API de voz`,
-      no_api_key_description: `El punto de conexión de voz de ElevenLabs activo no tiene credenciales guardadas para este servidor. Un administrador del servidor puede agregarlas con \`/providers\`.`,
       upload_invalid_format_title: `🔴 Formato de audio no compatible`,
       upload_invalid_format_description: `Adjunta un clip de audio como WAV, MP3, OGG, FLAC, M4A o AAC.`,
       upload_too_large_title: `🔴 Muestra de voz demasiado grande`,

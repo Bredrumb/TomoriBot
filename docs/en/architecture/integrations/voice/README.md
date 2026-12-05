@@ -13,17 +13,17 @@ Discord voice messages for persona replies.
 ## Architecture and endpoints
 
 Inbound transcription uses one target per server, either a hosted `transcription_models` row or a
-default custom endpoint, plus an optional personal hosted model or ElevenLabs endpoint per sender. Outbound configuration stores an
+default custom endpoint, plus an optional personal model per sender. Outbound configuration stores an
 independent Voice Design target and Voice Clone target, each a custom endpoint or hosted model:
 
 - `transcription`: powers inbound audio transcription.
 - `speech`: powers outbound voice message synthesis.
 
-Custom endpoints support local engines (such as `tts-clone` and `openai-compatible-transcription`)
-and ElevenLabs. Hosted synthesis adapters support OpenRouter Fish cloning, OpenRouter Seed Audio
+Custom endpoints support local engines (such as `tts-clone` and `openai-compatible-transcription`).
+Hosted synthesis adapters support OpenRouter Fish cloning, ElevenLabs cloning, OpenRouter Seed Audio
 Voice Design, direct Gemini Voice Design, and standard Vertex Voice Design with a `global` location.
-Hosted transcription adapters support OpenRouter `/audio/transcriptions`, the Gemini Interactions
-API, and Vertex `generateContent` with a `global` location. Vertex Express has no admitted voice
+Hosted transcription adapters support OpenRouter `/audio/transcriptions`, ElevenLabs Scribe, the
+Gemini Interactions API, and Vertex `generateContent` with a `global` location. Vertex Express has no admitted voice
 lifecycle transport.
 
 ```mermaid
@@ -49,7 +49,7 @@ When a Discord message includes an audio attachment, turn admission in `src/util
 initiates transcription via `transcribeMessageAudioAttachment`:
 
 `resolveTranscriptionTargets` in `speechEndpointResolver.ts` lists the targets to try. The sender's
-enabled personal hosted model or ElevenLabs endpoint comes first. The server's hosted model, or else its default endpoint, follows
+enabled personal model comes first. The server's hosted model, or else its default endpoint, follows
 unless BYOK mode forbids server keys or the sender disabled `personal_server_fallback_enabled`. Only a
 failed attempt moves to the next target; an empty transcript is final. Provider options do not offer
 transcription, so hosted targets always use a saved key.
@@ -122,14 +122,15 @@ request formats:
 
 Endpoints using the `tts-clone` API style declare a `voice_mode` of `clone`, `voice-design`, or
 `auto`. An `auto` endpoint accepts both clone and design request shapes on a single endpoint URL.
-ElevenLabs speaks a saved voice ID or creates a clone from a stored sample. The one-off upload
-option requires a model that accepts the audio with each request.
+ElevenLabs models speak a saved voice ID or create a clone from a stored sample. The one-off upload
+option requires a model that accepts the audio with each request. ElevenLabs has no unspoken
+direction field, so its models offer no clone instructions.
 
 Server speech routing stores an independent Design target and Clone target in `server_speech_configs`.
 Each mode selects either a custom endpoint or a hosted `speech_models` row; database validation
 rejects selecting both. Design accepts local `voice-design` or `auto` endpoints, registered Gemini
 Design models, and admitted OpenRouter Design models. Clone accepts local `clone` or `auto` endpoints,
-ElevenLabs, and admitted Fish models. Hosted rows are never `auto`, so a hosted selection fills one slot.
+ElevenLabs models, and admitted Fish models. Hosted rows are never `auto`, so a hosted selection fills one slot.
 Transcription continues to use `is_default`.
 
 `speechEndpointResolver.ts` returns a discriminated hosted-model or custom-endpoint target with its
@@ -137,12 +138,16 @@ credential owner. Explicit and default hosted targets share credential acquisiti
 decrypt their saved snapshot, while a registered provider option resolves its selected scope and
 model through `selection.resolveCredentials`. The saved credential provider stays separate from the
 catalog provider, so a managed target can have a null stored key. Custom endpoint keys remain
-connection-bound. Personal assignments override their server slots independently when enabled.
-Disabling one mode preserves its selection and inherits the server target for that mode. Clone and
-Transcription accept personal ElevenLabs keys. Local endpoints require server registration.
+connection-bound. Personal `speech_design` and `speech_clone` assignments override their server
+slots independently when enabled. Disabling one mode preserves its saved model and owner, while
+resolution inherits the server target for that mode. Personal local endpoints are unsupported.
 
 The catalogue keeps one default per provider and voice mode: Flash TTS for Google and Vertex Design,
-Seed Audio 1.0 for OpenRouter Design, and paid Fish S2.1 Pro for OpenRouter Clone. Flash-Lite and free
+Seed Audio 1.0 for OpenRouter Design, paid Fish S2.1 Pro for OpenRouter Clone, and `eleven_v4` for
+ElevenLabs Clone. `speechModelScriptMarkup` in `speechEndpointResolver.ts` tells the script prompt
+whether a hosted model performs bracket cues; ElevenLabs strips them before `eleven_multilingual_v2`
+speaks. Replacing a live ElevenLabs key keeps the Clone choice, while re-adding an expired key selects
+`eleven_v4` again. Flash-Lite and free
 Fish require explicit selection. Adding a provider, including the one chosen in `/setup`, applies its
 default for each mode, using matching saved credentials. Google and Vertex replace the Design slot.
 OpenRouter's Design default is additive: it fills Design only when the owner has no Design target, so
@@ -185,9 +190,10 @@ Clear actions name and remove only their own source, even if the provider change
 The priority effect names the effective source and target and explains why a secondary source is used.
 Missing or incompatible targets produce a quote notice linking to `/config` > Models while authoring stays
 available. The persona picker offers the ElevenLabs catalogue whenever the server has a registered
-key. A saved ElevenLabs voice ID can use a personal or server key even when another model fills
-Clone. With another Clone model selected, the available sample and design sources rank above the
-ElevenLabs voice.
+key. A saved ElevenLabs voice ID can use a personal key while personal Clone is enabled, or the server
+key, even when another model fills Clone; it then speaks with that credential's stored ElevenLabs Clone model, or `eleven_v4`. With
+another Clone model selected, the available sample and design sources rank above the ElevenLabs
+voice.
 Saved descriptions, preset imports, and hosted synthesis share the 1,000-character description limit.
 
 ### Stored voice bindings
@@ -199,7 +205,7 @@ A unique index retains one active identity during concurrent creation.
 
 ElevenLabs clones are keyed by sample, credential, and credential revision. The credential lock
 serializes first use across shards, so concurrent requests reuse the same clone. Deleting the sample
-retires its bindings. Credential replacement and connection removal attempt cleanup with the old key
+retires its bindings. Credential replacement and provider removal attempt cleanup with the old key
 before its bindings can be lost. The voice library imports only owned Instant Voice Clones and
 publishes the normalized sample and its binding together. The binding reuses the original ID on
 the importing credential. Retirement removes that binding without deleting the account's voice.

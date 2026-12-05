@@ -269,7 +269,6 @@ export default {
     endpoint_behavior_unload_comfyui: `Descarregar o modelo durante tarefas do ComfyUI`,
     endpoint_behavior_unload_comfyui_description: `Libera memória da GPU para o ComfyUI. Funciona com KoboldCpp (--admin) e Ollama.`,
     endpoint_behavior_unsupported: `Descarregar o modelo requer KoboldCpp (iniciado com --admin e --admindir) ou Ollama nesta URL, e nenhum respondeu. Nada foi salvo.`,
-    preset_endpoint_read_only: `**Campos de conexão são apenas leitura para esta predefinição.**\nRótulo: \`{label}\`\nURL: \`{url}\`\nFormatos de API: {formats}`,
     endpoint_edit_saved: `Endpoint atualizado`,
     endpoint_edit_saved_detail: `{label} e suas conexões agrupadas de capacidade estão prontos.`,
     endpoint_edit_unchanged: `Nenhuma alteração no endpoint`,

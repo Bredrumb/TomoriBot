@@ -58,6 +58,7 @@ import {
 import {
   getAllProviderChoices,
   getProviderAddChoiceDescriptionKey,
+  getStaticProviderInfo,
   providerUsesApiFamily,
 } from "@/utils/provider/providerInfoRegistry";
 import { providerRequiresAlternation, providerRequiresPrefixCompletion } from "@/providers/utils/strictChatCompat";
@@ -101,9 +102,7 @@ const CREDENTIAL_FIELD_KEYS: Record<
   },
 };
 
-type EndpointApiStyle = Exclude<CustomEndpointApiStyle, "elevenlabs" | "elevenlabs-transcription">;
-
-const API_STYLE_KEYS: Record<EndpointApiStyle, { label: string; description: string }> = {
+const API_STYLE_KEYS: Record<CustomEndpointApiStyle, { label: string; description: string }> = {
   "openai-compatible": {
     label: "commands.providers.api_styles.openai-compatible",
     description: "commands.providers.api_style_descriptions.openai-compatible",
@@ -354,7 +353,7 @@ export function buildAddProviderModal(
   };
 }
 
-export const ENDPOINT_API_STYLES: Readonly<Record<CustomEndpointCapability, readonly EndpointApiStyle[]>> = {
+export const ENDPOINT_API_STYLES: Readonly<Record<CustomEndpointCapability, readonly CustomEndpointApiStyle[]>> = {
   text: ["openai-compatible", "ollama-native"],
   embedding: ["openai-compatible", "ollama-native"],
   image: ["openai-compatible", "comfyui"],
@@ -438,6 +437,10 @@ export function buildAddEndpointModal(
 
 export type EditProviderModalField = "api-key" | "rotation-key" | "delete-rotation";
 
+export function providerAcceptsRotationKeys(provider: string): boolean {
+  return provider !== "brave" && getStaticProviderInfo(provider) !== null;
+}
+
 export function buildEditProviderModalFieldId(field: EditProviderModalField, nonce: string): string {
   return `${field}_${nonce}`;
 }
@@ -473,7 +476,7 @@ export function buildEditProviderModal(
     }),
     title: safeSelectOptionText(localizer(locale, "commands.providers.edit_provider_modal_title"), 45),
     components:
-      provider === "brave" || !allowRotation
+      !allowRotation || !providerAcceptsRotationKeys(provider)
         ? [credentialField("api-key")]
         : [
             credentialField("api-key"),
@@ -503,8 +506,6 @@ export interface EditEndpointModalContext {
   connectionId: number;
   label: string;
   endpointUrl: string;
-  apiStyles: string[];
-  isPreset: boolean;
   // Undefined signals that the group has no text connection, since VRAM handoff only affects text connections and the
   // control is hidden otherwise.
   vramHandoffEnabled?: boolean;
@@ -524,47 +525,36 @@ export function buildEditEndpointModal(
   nonce: string,
   routeNamespace: ProvidersRouteNamespace = PROVIDERS_ROUTE_NAMESPACE,
 ): { custom_id: string; title: string; components: RawDiscordComponent[] } {
-  const components: RawDiscordComponent[] = context.isPreset
-    ? [
-        {
-          type: 10,
-          content: localizer(locale, "commands.providers.preset_endpoint_read_only", {
-            label: context.label,
-            url: context.endpointUrl,
-            formats: context.apiStyles.join(", "),
-          }),
-        },
-      ]
-    : [
-        {
-          type: 18,
-          label: safeSelectOptionText(localizer(locale, "commands.providers.endpoint_label_label"), 45),
-          description: safeSelectOptionText(localizer(locale, "commands.providers.endpoint_label_description"), 100),
-          component: {
-            type: 4,
-            custom_id: buildEditEndpointModalFieldId("label", nonce),
-            style: TextInputStyle.Short,
-            value: context.label,
-            min_length: 1,
-            max_length: 40,
-            required: true,
-          },
-        },
-        {
-          type: 18,
-          label: safeSelectOptionText(localizer(locale, "commands.providers.endpoint_url_label"), 45),
-          description: safeSelectOptionText(localizer(locale, "commands.providers.edit_endpoint_url_description"), 100),
-          component: {
-            type: 4,
-            custom_id: buildEditEndpointModalFieldId("url", nonce),
-            style: TextInputStyle.Short,
-            value: context.endpointUrl,
-            placeholder: safeSelectOptionText(localizer(locale, "commands.providers.endpoint_url_placeholder"), 100),
-            max_length: 500,
-            required: true,
-          },
-        },
-      ];
+  const components: RawDiscordComponent[] = [
+    {
+      type: 18,
+      label: safeSelectOptionText(localizer(locale, "commands.providers.endpoint_label_label"), 45),
+      description: safeSelectOptionText(localizer(locale, "commands.providers.endpoint_label_description"), 100),
+      component: {
+        type: 4,
+        custom_id: buildEditEndpointModalFieldId("label", nonce),
+        style: TextInputStyle.Short,
+        value: context.label,
+        min_length: 1,
+        max_length: 40,
+        required: true,
+      },
+    },
+    {
+      type: 18,
+      label: safeSelectOptionText(localizer(locale, "commands.providers.endpoint_url_label"), 45),
+      description: safeSelectOptionText(localizer(locale, "commands.providers.edit_endpoint_url_description"), 100),
+      component: {
+        type: 4,
+        custom_id: buildEditEndpointModalFieldId("url", nonce),
+        style: TextInputStyle.Short,
+        value: context.endpointUrl,
+        placeholder: safeSelectOptionText(localizer(locale, "commands.providers.endpoint_url_placeholder"), 100),
+        max_length: 500,
+        required: true,
+      },
+    },
+  ];
   components.push({
     type: 18,
     label: safeSelectOptionText(localizer(locale, "commands.providers.edit_auth_token_label"), 45),
@@ -578,7 +568,7 @@ export function buildEditEndpointModal(
       required: false,
     },
   });
-  if (!context.isPreset && context.vramHandoffEnabled !== undefined) {
+  if (context.vramHandoffEnabled !== undefined) {
     components.push({
       type: 18,
       label: safeSelectOptionText(localizer(locale, "commands.providers.endpoint_behavior_label"), 45),
@@ -676,7 +666,7 @@ export interface ProviderModelModalDefaults {
   text?: ProviderPanelModel["textSettings"];
   decision?: ProviderPanelModel["decisionSettings"];
   image?: { supports: ImageEndpointSupports; allowInpaint: boolean; requestFormat?: ImageRequestFormat };
-  speech?: { settings: SpeechEndpointSettings; allowVoiceMode: boolean };
+  speech?: { settings: SpeechEndpointSettings };
 }
 
 export interface ModelSelectionValue {
@@ -846,27 +836,24 @@ export function buildProviderModelModal(
       },
     });
   }
-  // ElevenLabs has no clone/design body shapes, so its preset exposes script markup without a voice-mode selector.
   if (capability === "speech" && defaults?.speech) {
     const speech = defaults.speech;
-    if (speech.allowVoiceMode) {
-      components.push({
-        type: 18,
-        label: safeSelectOptionText(localizer(locale, "commands.providers.model_voice_mode_label"), 45),
-        description: safeSelectOptionText(localizer(locale, "commands.providers.model_voice_mode_description"), 100),
-        component: {
-          type: 21,
-          custom_id: buildProviderModelModalFieldId("voice-mode", nonce),
-          required: true,
-          options: SPEECH_VOICE_MODES.map((mode) => ({
-            value: mode,
-            label: safeSelectOptionText(localizer(locale, VOICE_MODE_KEYS[mode].label), 100),
-            description: safeSelectOptionText(localizer(locale, VOICE_MODE_KEYS[mode].description), 100),
-            default: mode === speech.settings.voiceMode,
-          })),
-        },
-      });
-    }
+    components.push({
+      type: 18,
+      label: safeSelectOptionText(localizer(locale, "commands.providers.model_voice_mode_label"), 45),
+      description: safeSelectOptionText(localizer(locale, "commands.providers.model_voice_mode_description"), 100),
+      component: {
+        type: 21,
+        custom_id: buildProviderModelModalFieldId("voice-mode", nonce),
+        required: true,
+        options: SPEECH_VOICE_MODES.map((mode) => ({
+          value: mode,
+          label: safeSelectOptionText(localizer(locale, VOICE_MODE_KEYS[mode].label), 100),
+          description: safeSelectOptionText(localizer(locale, VOICE_MODE_KEYS[mode].description), 100),
+          default: mode === speech.settings.voiceMode,
+        })),
+      },
+    });
     components.push({
       type: 18,
       label: safeSelectOptionText(localizer(locale, "commands.providers.model_script_markup_label"), 45),
@@ -883,34 +870,32 @@ export function buildProviderModelModal(
         })),
       },
     });
-    if (speech.allowVoiceMode) {
-      components.push({
-        type: 18,
-        label: safeSelectOptionText(localizer(locale, "commands.providers.model_supports_instruct_label"), 45),
-        description: safeSelectOptionText(
-          localizer(locale, "commands.providers.model_supports_instruct_description"),
-          100,
-        ),
-        component: {
-          type: 22,
-          custom_id: buildProviderModelModalFieldId("supports-instruct", nonce),
-          min_values: 0,
-          max_values: 1,
-          required: false,
-          options: [
-            {
-              value: "supports-instruct",
-              label: safeSelectOptionText(localizer(locale, "commands.providers.model_supports_instruct_option"), 100),
-              description: safeSelectOptionText(
-                localizer(locale, "commands.providers.model_supports_instruct_option_description"),
-                100,
-              ),
-              default: speech.settings.supportsInstruct,
-            },
-          ],
-        },
-      });
-    }
+    components.push({
+      type: 18,
+      label: safeSelectOptionText(localizer(locale, "commands.providers.model_supports_instruct_label"), 45),
+      description: safeSelectOptionText(
+        localizer(locale, "commands.providers.model_supports_instruct_description"),
+        100,
+      ),
+      component: {
+        type: 22,
+        custom_id: buildProviderModelModalFieldId("supports-instruct", nonce),
+        min_values: 0,
+        max_values: 1,
+        required: false,
+        options: [
+          {
+            value: "supports-instruct",
+            label: safeSelectOptionText(localizer(locale, "commands.providers.model_supports_instruct_option"), 100),
+            description: safeSelectOptionText(
+              localizer(locale, "commands.providers.model_supports_instruct_option_description"),
+              100,
+            ),
+            default: speech.settings.supportsInstruct,
+          },
+        ],
+      },
+    });
   }
   if (
     entryKind === "endpoint" &&

@@ -120,7 +120,8 @@ ComfyUI, and local speech servers. Register a server endpoint in `/providers` or
 in `/personal providers`.
 
 Choose the API compatibility supported by your service, then register its exact model and supported
-capabilities. A connection can group models that share one endpoint URL. ElevenLabs keys also work in `/personal providers`. Local speech and transcription endpoints require server registration.
+capabilities. A connection can group models that share one endpoint URL. Custom speech and
+transcription endpoints are server-only.
 
 For setup instructions, see [Local LLM](/self-hosting/local-endpoints/setup-local-llm/),
 [ComfyUI](/self-hosting/local-endpoints/setup-comfyui/), and
@@ -177,7 +178,7 @@ such as `1024x1024` for square images. The endpoint may limit which sizes it acc
 
 | Provider | Text-to-Speech | Speech-to-Text |
 |---|---|---|
-| ElevenLabs | ✅ | ✅ |
+| ElevenLabs | Voice Clone (`eleven_v4`, `eleven_v4_turbo`, `eleven_v3`, `eleven_multilingual_v2`) | ✅ (`scribe_v3`, `scribe_v2`) |
 | Google Gemini | Voice Design | ✅ |
 | Vertex AI (standard, global) | Voice Design | ✅ |
 | OpenRouter Fish | Voice Clone | No |

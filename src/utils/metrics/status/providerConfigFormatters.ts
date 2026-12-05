@@ -7,8 +7,6 @@ function getOptionalApiServiceDisplayName(serviceName: string, locale: string): 
   switch (serviceName) {
     case "brave-search":
       return localizer(locale, "commands.status.optional_api_service_brave");
-    case "elevenlabs":
-      return localizer(locale, "commands.status.optional_api_service_elevenlabs");
     default:
       return getProviderDisplayName(serviceName);
   }

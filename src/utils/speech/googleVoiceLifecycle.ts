@@ -1,4 +1,4 @@
-import { isCustomProvider } from "@/utils/provider/customProviderUtils";
+import { ELEVENLABS_SERVICE_NAME } from "@/utils/audio/elevenLabsShared";
 import { cleanupElevenLabsCredentialBeforeChange } from "@/utils/speech/elevenLabsVoiceLifecycle";
 import { createHash } from "node:crypto";
 import {
@@ -86,7 +86,8 @@ export async function cleanupSpeechCredentialBeforeChange(
   provider: string,
   nextCiphertext?: Buffer | null,
 ): Promise<void> {
-  if (isCustomProvider(provider)) return cleanupElevenLabsCredentialBeforeChange(owner, provider, nextCiphertext);
+  if (provider === ELEVENLABS_SERVICE_NAME)
+    return cleanupElevenLabsCredentialBeforeChange(owner, provider, nextCiphertext);
   if (provider !== "google" && provider !== "vertex") return;
   try {
     const credential = await speechRepo.loadSpeechCredentialForCleanup(owner, provider);

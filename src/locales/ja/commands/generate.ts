@@ -185,8 +185,6 @@ export default {
       cooldown_active: `このサーバーの管理者がクールダウンを設定しています。\`/generate voice-message\` を再度使用するまで、あと **{seconds}** 秒お待ちください。このクールダウンはメッセージトリガーや他の手動コマンドと共有されています。`,
       channel_not_whitelisted: `このサーバーではホワイトリスト制限が有効です。\`/generate voice-message\` はホワイトリスト登録チャンネル内で、かつホワイトリスト登録ロールを持つメンバーのみ使用でき、このチャンネルで許可されたペルソナだけを使えます。`,
       persona_access_blocked: `現在のホワイトリスト権限と個人スポットライト設定では、そのペルソナはこのチャンネルで発話できないため、ボイスメッセージは生成されませんでした。`,
-      no_api_key_title: `🔴 音声APIキーがありません`,
-      no_api_key_description: `有効な ElevenLabs 音声エンドポイントに、このサーバーの認証情報が保存されていません。サーバー管理者が \`/providers\` から追加できます。`,
       upload_invalid_format_title: `🔴 対応していない音声形式です`,
       upload_invalid_format_description: `WAV、MP3、OGG、FLAC、M4A、AAC などの音声ファイルを添付してください。`,
       upload_too_large_title: `🔴 音声サンプルが大きすぎます`,

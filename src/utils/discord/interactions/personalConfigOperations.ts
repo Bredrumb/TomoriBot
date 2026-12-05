@@ -24,7 +24,6 @@ import {
 import { loadAvailableModelsForCapability } from "@/utils/discord/interactions/personalConfigLoaders";
 import { parseAndValidateImageTags } from "@/utils/image/tagHelpers";
 import { log } from "@/utils/misc/logger";
-import { setPersonalElevenLabsSelection } from "@/utils/db/repositories/SpeechRepository";
 import { isCustomProvider, parseCustomProvider } from "@/utils/provider/customProviderUtils";
 import { findProviderOption } from "@/utils/provider/providerOptionRegistry";
 import { findProviderRequestDeniedError, type ProviderRequestDeniedError } from "@/utils/provider/providerUsage";
@@ -386,11 +385,6 @@ export const personalConfigOperations: PersonalConfigOperations = {
       }
     }
 
-    if (isCustomProvider(provider) && (capability === "speech_clone" || capability === "transcription")) {
-      return (await setPersonalElevenLabsSelection(userId, targetRow.provider, capability))
-        ? { status: "success" }
-        : { status: "write-failed" };
-    }
     if (capability === "transcription") {
       const selected = availableModels.find((model) => model.id === modelId);
       if (

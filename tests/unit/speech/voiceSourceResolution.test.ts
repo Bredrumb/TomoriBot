@@ -26,6 +26,13 @@ function makeEndpoint(
   } as unknown as CustomEndpointRow;
 }
 
+const ELEVENLABS_MODEL = speechModelSchema.parse({
+  speech_model_id: 9,
+  provider: "elevenlabs",
+  codename: "eleven_v4",
+  voice_mode: "clone",
+});
+
 const PERSONA_WITH_BOTH: VoiceSourcePersona = {
   speech_voice_sample_id: 12,
   speech_voice_design_prompt: "Warm, wholesome and very dark-toned",
@@ -86,7 +93,7 @@ describe("resolveVoiceSourceCapabilities", () => {
   });
 
   it("accepts stored clone samples on ElevenLabs without direction", () => {
-    expect(resolveVoiceSourceCapabilities(makeEndpoint("elevenlabs"))).toEqual({
+    expect(resolveVoiceSourceCapabilities(ELEVENLABS_MODEL)).toEqual({
       acceptsCloneShape: true,
       acceptsDesignShape: false,
       cloneInstructionsAvailable: false,
@@ -107,9 +114,9 @@ describe("resolveVoiceSourceCandidates", () => {
     expect(
       ids(resolveVoiceSourceCandidates({ targets: { design, clone }, persona, elevenLabsAvailable: true })),
     ).toEqual(["persona-sample", "persona-design", "elevenlabs"]);
-    expect(
-      ids(resolveVoiceSourceCandidates({ targets: { design, clone: makeEndpoint("elevenlabs") }, persona }))[0],
-    ).toBe("elevenlabs");
+    expect(ids(resolveVoiceSourceCandidates({ targets: { design, clone: ELEVENLABS_MODEL }, persona }))[0]).toBe(
+      "elevenlabs",
+    );
   });
 
   it("resolves saved priority across hosted pairs and a shared Auto target as inputs or selections disappear", () => {
@@ -208,7 +215,7 @@ describe("resolveVoiceSourceCandidates", () => {
 
   it("ignores both user-supplied options on ElevenLabs", () => {
     const candidates = resolveVoiceSourceCandidates({
-      targets: { design: makeEndpoint("elevenlabs"), clone: makeEndpoint("elevenlabs") },
+      targets: { design: ELEVENLABS_MODEL, clone: ELEVENLABS_MODEL },
       persona: PERSONA_WITH_ELEVENLABS_VOICE,
       uploadFilename: "mesu.wav",
       typedDesignPrompt: "Very happy and kind",

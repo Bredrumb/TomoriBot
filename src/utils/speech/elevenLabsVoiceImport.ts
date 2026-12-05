@@ -8,7 +8,7 @@ import {
 } from "@/utils/audio/elevenLabsShared";
 import { ElevenLabsCloneError } from "@/utils/audio/elevenLabsVoiceClone";
 import { publishImportedElevenLabsSample } from "@/utils/db/repositories/SpeechRepository";
-import { speechTargetFingerprint, type SpeechTargetResult } from "@/utils/provider/speechEndpointResolver";
+import { speechTargetFingerprint, type ElevenLabsSpeechTarget } from "@/utils/provider/speechEndpointResolver";
 import { readBoundedResponse, ResponseSizeError } from "@/utils/security/boundedResponse";
 import {
   addVoiceSampleAudio,
@@ -16,8 +16,6 @@ import {
   validateVoiceSampleUpload,
   type VoiceSampleAddResult,
 } from "@/utils/speech/voiceSampleAddOperation";
-
-type ElevenLabsTarget = Extract<SpeechTargetResult, { kind: "custom-endpoint" }>;
 
 const opaqueId = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/);
 const voiceIdentity = z.object({
@@ -85,7 +83,7 @@ function ownedClone(voice: z.infer<typeof voiceIdentity>): boolean {
   return voice.category === "cloned" && voice.is_owner === true;
 }
 
-function reportImportFailure(target: ElevenLabsTarget, error: unknown): Promise<void> {
+function reportImportFailure(target: ElevenLabsSpeechTarget, error: unknown): Promise<void> {
   return reportElevenLabsFailure(
     "voice-import",
     error instanceof ElevenLabsCloneError ? error : { errorKind: "request_failed" },
@@ -93,8 +91,10 @@ function reportImportFailure(target: ElevenLabsTarget, error: unknown): Promise<
   );
 }
 
-export async function loadElevenLabsImportChoices(target: ElevenLabsTarget): Promise<ElevenLabsImportChoice[] | null> {
-  if (target.owner.kind !== "server" || !target.credential || !target.apiKey) return null;
+export async function loadElevenLabsImportChoices(
+  target: ElevenLabsSpeechTarget,
+): Promise<ElevenLabsImportChoice[] | null> {
+  if (target.owner.kind !== "server" || !target.apiKey) return null;
   const signal = AbortSignal.timeout(getElevenLabsTtsConfig().timeoutMs);
   const choices = new Map<string, ElevenLabsImportChoice>();
   const query = new URLSearchParams({
@@ -137,12 +137,12 @@ export async function loadElevenLabsImportChoices(target: ElevenLabsTarget): Pro
 }
 
 export async function importElevenLabsVoice(
-  target: ElevenLabsTarget,
+  target: ElevenLabsSpeechTarget,
   choice: ElevenLabsImportChoice,
   sampleName: string,
 ): Promise<VoiceSampleAddResult> {
-  if (target.owner.kind !== "server" || !target.credential || !target.apiKey) return { status: "write-failed" };
-  const { owner, credential } = target;
+  if (target.owner.kind !== "server" || !target.apiKey) return { status: "write-failed" };
+  const { owner, credentialId, credentialRevision } = target;
   const signal = AbortSignal.timeout(getElevenLabsTtsConfig().timeoutMs);
   const voicePath = `/v1/voices/${encodeURIComponent(choice.voiceId)}`;
   const clips: { buffer: Buffer; contentType: string | null | undefined }[] = [];
@@ -184,8 +184,8 @@ export async function importElevenLabsVoice(
       {
         owner,
         serverId: owner.ownerId,
-        credentialId: credential.id,
-        credentialRevision: credential.revision,
+        credentialId,
+        credentialRevision,
         sampleId,
       },
       filePath,

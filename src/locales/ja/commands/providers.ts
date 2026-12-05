@@ -267,7 +267,6 @@ export default {
     endpoint_behavior_unload_comfyui: `ComfyUIのジョブ中はモデルをアンロード`,
     endpoint_behavior_unload_comfyui_description: `ComfyUIのためにGPUメモリを解放します。KoboldCpp（--admin）とOllamaに対応。`,
     endpoint_behavior_unsupported: `アンロードには、このURLでKoboldCpp（--adminと--admindirで起動）またはOllamaが必要ですが、どちらも応答しませんでした。何も保存されていません。`,
-    preset_endpoint_read_only: `**このプリセットでは接続フィールドは読み取り専用です。**\nラベル: \`{label}\`\nURL: \`{url}\`\nAPI形式: {formats}`,
     endpoint_edit_saved: `エンドポイントを更新しました`,
     endpoint_edit_saved_detail: `{label} とグループ化された機能接続の準備が整いました。`,
     endpoint_edit_unchanged: `エンドポイントに変更はありません`,

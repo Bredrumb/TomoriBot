@@ -2265,7 +2265,7 @@ CREATE TRIGGER update_custom_endpoints_timestamp
 
 CREATE TABLE IF NOT EXISTS speech_models (
   speech_model_id SERIAL PRIMARY KEY,
-  provider TEXT NOT NULL CHECK (provider IN ('google', 'openrouter', 'vertex')),
+  provider TEXT NOT NULL CHECK (provider IN ('google', 'openrouter', 'vertex', 'elevenlabs')),
   codename TEXT NOT NULL,
   voice_mode TEXT NOT NULL CHECK (voice_mode IN ('design', 'clone', 'auto')),
   descriptions JSONB,
@@ -2276,32 +2276,40 @@ CREATE TABLE IF NOT EXISTS speech_models (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   UNIQUE (provider, codename),
   CONSTRAINT speech_models_provider_mode CHECK (
-    (provider = 'openrouter' AND voice_mode IN ('design', 'clone')) OR (provider IN ('google', 'vertex') AND voice_mode = 'design')
+    (provider = 'openrouter' AND voice_mode IN ('design', 'clone')) OR (provider = 'elevenlabs' AND voice_mode = 'clone')
+      OR (provider IN ('google', 'vertex') AND voice_mode = 'design')
   )
 );
 
--- The model seed runs before migration 102, so the older provider/mode check must be dropped here or OpenRouter design rows fail to seed.
+-- The model seed runs before numbered migrations, so provider checks without ElevenLabs must be replaced here or its catalogue rows fail to seed.
 DO $$
 DECLARE legacy_check RECORD;
 BEGIN
   FOR legacy_check IN SELECT conname FROM pg_constraint
-    WHERE conrelid = 'speech_models'::regclass AND contype = 'c' AND conname <> 'speech_models_provider_mode'
-      AND pg_get_constraintdef(oid) LIKE '%provider%' AND pg_get_constraintdef(oid) LIKE '%voice_mode%'
+    WHERE conrelid = 'speech_models'::regclass AND contype = 'c'
+      AND pg_get_constraintdef(oid) LIKE '%provider%' AND pg_get_constraintdef(oid) NOT LIKE '%elevenlabs%'
   LOOP
     EXECUTE format('ALTER TABLE speech_models DROP CONSTRAINT %I', legacy_check.conname);
   END LOOP;
   IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint WHERE conrelid = 'speech_models'::regclass AND conname = 'speech_models_provider_check'
+  ) THEN
+    ALTER TABLE speech_models ADD CONSTRAINT speech_models_provider_check
+      CHECK (provider IN ('google', 'openrouter', 'vertex', 'elevenlabs'));
+  END IF;
+  IF NOT EXISTS (
     SELECT 1 FROM pg_constraint WHERE conrelid = 'speech_models'::regclass AND conname = 'speech_models_provider_mode'
   ) THEN
     ALTER TABLE speech_models ADD CONSTRAINT speech_models_provider_mode CHECK (
-      (provider = 'openrouter' AND voice_mode IN ('design', 'clone')) OR (provider IN ('google', 'vertex') AND voice_mode = 'design')
+      (provider = 'openrouter' AND voice_mode IN ('design', 'clone')) OR (provider = 'elevenlabs' AND voice_mode = 'clone')
+        OR (provider IN ('google', 'vertex') AND voice_mode = 'design')
     );
   END IF;
 END $$;
 
 CREATE TABLE IF NOT EXISTS transcription_models (
   transcription_model_id SERIAL PRIMARY KEY,
-  provider TEXT NOT NULL CHECK (provider IN ('google', 'openrouter', 'vertex')),
+  provider TEXT NOT NULL CHECK (provider IN ('google', 'openrouter', 'vertex', 'elevenlabs')),
   codename TEXT NOT NULL,
   descriptions JSONB,
   is_default BOOLEAN NOT NULL DEFAULT false,
@@ -2311,6 +2319,24 @@ CREATE TABLE IF NOT EXISTS transcription_models (
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   UNIQUE (provider, codename)
 );
+
+DO $$
+DECLARE legacy_check RECORD;
+BEGIN
+  FOR legacy_check IN SELECT conname FROM pg_constraint
+    WHERE conrelid = 'transcription_models'::regclass AND contype = 'c'
+      AND pg_get_constraintdef(oid) LIKE '%provider%' AND pg_get_constraintdef(oid) NOT LIKE '%elevenlabs%'
+  LOOP
+    EXECUTE format('ALTER TABLE transcription_models DROP CONSTRAINT %I', legacy_check.conname);
+  END LOOP;
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid = 'transcription_models'::regclass AND conname = 'transcription_models_provider_check'
+  ) THEN
+    ALTER TABLE transcription_models ADD CONSTRAINT transcription_models_provider_check
+      CHECK (provider IN ('google', 'openrouter', 'vertex', 'elevenlabs'));
+  END IF;
+END $$;
 
 CREATE TABLE IF NOT EXISTS scoped_model_registrations (
   scoped_model_registration_id SERIAL PRIMARY KEY,
@@ -3428,9 +3454,8 @@ BEGIN
     AND (TG_OP = 'INSERT' OR NEW.speech_clone_endpoint_id IS DISTINCT FROM OLD.speech_clone_endpoint_id) AND NOT EXISTS (
     SELECT 1 FROM custom_endpoints ce JOIN custom_endpoint_connections cec USING (connection_id)
     WHERE ce.custom_endpoint_id = NEW.speech_clone_endpoint_id AND cec.server_id = NEW.server_id
-      AND cec.user_id IS NULL AND cec.capability = 'speech'
-      AND (cec.api_style = 'elevenlabs' OR (cec.api_style = 'tts-clone'
-        AND COALESCE(ce.extra_config->>'voice_mode', 'clone') NOT IN ('voice-design')))
+      AND cec.user_id IS NULL AND cec.capability = 'speech' AND cec.api_style = 'tts-clone'
+      AND COALESCE(ce.extra_config->>'voice_mode', 'clone') NOT IN ('voice-design')
   ) THEN RAISE EXCEPTION 'Invalid server Voice Clone selection'; END IF;
   RETURN NEW;
 END;
@@ -3460,9 +3485,8 @@ BEGIN
     speech_clone_endpoint_id = CASE WHEN EXISTS (
       SELECT 1 FROM custom_endpoints ce JOIN custom_endpoint_connections cec USING (connection_id)
       WHERE ce.custom_endpoint_id = ssc.speech_clone_endpoint_id AND cec.server_id = ssc.server_id
-        AND cec.user_id IS NULL AND cec.capability = 'speech'
-        AND (cec.api_style = 'elevenlabs' OR (cec.api_style = 'tts-clone'
-          AND COALESCE(ce.extra_config->>'voice_mode', 'clone') <> 'voice-design'))
+        AND cec.user_id IS NULL AND cec.capability = 'speech' AND cec.api_style = 'tts-clone'
+        AND COALESCE(ce.extra_config->>'voice_mode', 'clone') <> 'voice-design'
     ) THEN speech_clone_endpoint_id END
   WHERE speech_design_endpoint_id IN (
     SELECT custom_endpoint_id FROM custom_endpoints WHERE connection_id = NEW.connection_id
@@ -3542,12 +3566,6 @@ BEGIN
               AND r.user_id = NEW.user_id AND r.server_id IS NULL))
       ) THEN RAISE EXCEPTION 'Invalid personal hosted speech selection'; END IF;
     END LOOP;
-    IF NEW.assigned_capabilities @> ARRAY['speech_clone'] AND NEW.speech_clone_model_id IS NULL AND NOT EXISTS (
-      SELECT 1 FROM custom_endpoint_connections conn JOIN custom_endpoints ce USING (connection_id)
-      WHERE NEW.provider = 'custom:' || conn.connection_id AND conn.user_id = NEW.user_id
-        AND conn.server_id IS NULL AND conn.capability = 'speech' AND conn.api_style = 'elevenlabs'
-        AND NEW.api_key IS NOT NULL
-    ) THEN RAISE EXCEPTION 'Invalid personal speech_clone endpoint selection'; END IF;
     IF (NEW.enabled_capabilities @> ARRAY['speech_design'] AND NOT NEW.assigned_capabilities @> ARRAY['speech_design'])
       OR (NEW.enabled_capabilities @> ARRAY['speech_clone'] AND NOT NEW.assigned_capabilities @> ARRAY['speech_clone'])
     THEN RAISE EXCEPTION 'Enabled personal speech capabilities require ownership'; END IF;
@@ -3686,17 +3704,13 @@ BEGIN
     IF NOT NEW.pending_delete AND NOT (
       EXISTS (
         SELECT 1 FROM saved_provider_configs c
-        JOIN custom_endpoint_connections conn ON c.provider = 'custom:' || conn.connection_id
-          AND conn.server_id = c.server_id AND conn.user_id IS NULL
         JOIN voice_samples sample ON sample.sample_id = NEW.sample_id AND sample.server_id = c.server_id
-        WHERE c.saved_config_id = NEW.saved_config_id AND c.credential_revision = NEW.credential_revision
-          AND c.api_key IS NOT NULL AND conn.api_style = 'elevenlabs' AND conn.capability = 'speech'
+        WHERE c.saved_config_id = NEW.saved_config_id AND c.provider = NEW.transport
+          AND c.credential_revision = NEW.credential_revision AND c.api_key IS NOT NULL
       ) OR EXISTS (
         SELECT 1 FROM user_saved_provider_configs c
-        JOIN custom_endpoint_connections conn ON c.provider = 'custom:' || conn.connection_id
-          AND conn.user_id = c.user_id AND conn.server_id IS NULL
-        WHERE c.user_saved_config_id = NEW.user_saved_config_id AND c.credential_revision = NEW.credential_revision
-          AND c.api_key IS NOT NULL AND conn.api_style = 'elevenlabs' AND conn.capability = 'speech'
+        WHERE c.user_saved_config_id = NEW.user_saved_config_id AND c.provider = NEW.transport
+          AND c.credential_revision = NEW.credential_revision AND c.api_key IS NOT NULL
       )
     ) THEN RAISE EXCEPTION 'Invalid ElevenLabs voice credential owner or revision'; END IF;
     RETURN NEW;
@@ -3785,12 +3799,6 @@ BEGIN
           SELECT 1 FROM scoped_model_registrations r WHERE r.transcription_model_id = m.transcription_model_id
             AND r.user_id = NEW.user_id AND r.server_id IS NULL))
     ) THEN RAISE EXCEPTION 'Invalid personal hosted transcription selection'; END IF;
-    IF NEW.assigned_capabilities @> ARRAY['transcription'] AND NEW.transcription_model_id IS NULL AND NOT EXISTS (
-      SELECT 1 FROM custom_endpoint_connections conn JOIN custom_endpoints ce USING (connection_id)
-      WHERE NEW.provider = 'custom:' || conn.connection_id AND conn.user_id = NEW.user_id
-        AND conn.server_id IS NULL AND conn.capability = 'transcription' AND conn.api_style = 'elevenlabs-transcription'
-        AND NEW.api_key IS NOT NULL
-    ) THEN RAISE EXCEPTION 'Invalid personal transcription endpoint selection'; END IF;
     IF NEW.enabled_capabilities @> ARRAY['transcription'] AND NOT NEW.assigned_capabilities @> ARRAY['transcription']
     THEN RAISE EXCEPTION 'Enabled personal transcription requires ownership'; END IF;
     IF NEW.assigned_capabilities @> ARRAY['transcription'] THEN

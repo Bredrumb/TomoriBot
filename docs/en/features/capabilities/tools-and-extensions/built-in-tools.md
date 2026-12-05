@@ -33,7 +33,7 @@ whether the active model supports tool calling, which usually names the setting 
 | Danbooru tag lookup | `{tag_search_tool}` | `danbooru_enabled` | Turn character names, nicknames, and tag guesses into exact Danbooru tags (see [Danbooru Tag Lookup](/features/capabilities/tools-and-extensions/danbooru/)). |
 | Danbooru art search | `{booru_post_search_tool}` | `danbooru_enabled` | Post up to 4 existing Danbooru images for 1 or 2 tags (see [Art Search and Post Reading](/features/capabilities/tools-and-extensions/danbooru/#art-search-and-post-reading)). |
 | Danbooru post read | - | `danbooru_enabled` | Read the grouped tags of one Danbooru post from its ID or link. |
-| Generate voice message | `{voice_message_tool}` | ElevenLabs key + persona voice + `voice_message_enabled` | Send a spoken Discord voice reply. |
+| Generate voice message | `{voice_message_tool}` | Speech model + persona voice + `voice_message_enabled` | Send a spoken Discord voice reply. |
 
 ### Conditional prompt blocks
 <!-- anchor: conditional-prompt-blocks -->

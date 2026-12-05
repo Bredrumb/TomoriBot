@@ -72,7 +72,7 @@ import type { ConfigVoicesLoaderDependencies } from "@/utils/discord/interaction
 import type { ConfigPersonaVoiceView } from "@/utils/discord/interactions/configPersonaVoiceLoader";
 import type { ConfigPersonaVoiceRemoteView } from "@/utils/discord/ui/configVoicePanel";
 import type { ElevenLabsVoiceCatalogResult } from "@/utils/audio/elevenLabsVoiceCatalog";
-import type { SpeechTargetResult } from "@/utils/provider/speechEndpointResolver";
+import type { ElevenLabsSpeechTarget, SpeechTargetResult } from "@/utils/provider/speechEndpointResolver";
 import type { GlobalRoutableInteraction } from "@/utils/discord/interactions/routeRegistry";
 import { type PersonaPanelAvatarData, withPersonaPanelAvatar } from "@/utils/discord/personaPanelAvatar";
 import type { PersonaPanelCharacterReferenceData } from "@/utils/discord/personaPanelCharacterReference";
@@ -249,7 +249,7 @@ export interface ConfigRouteDependencies {
   resolveActiveSpeechEndpoint(serverId: number, mode: "design" | "clone"): Promise<SpeechTargetResult | null>;
   loadElevenLabsImportChoices: typeof import("@/utils/speech/elevenLabsVoiceImport").loadElevenLabsImportChoices;
   importElevenLabsVoice: typeof import("@/utils/speech/elevenLabsVoiceImport").importElevenLabsVoice;
-  resolveRegisteredElevenLabsTarget(serverId: number): Promise<SpeechTargetResult | null>;
+  resolveRegisteredElevenLabsTarget(serverId: number): Promise<ElevenLabsSpeechTarget | null>;
   fetchElevenLabsVoiceCatalog(apiKey: string): Promise<ElevenLabsVoiceCatalogResult>;
   setPersonaVoiceConfig(
     personaId: number,

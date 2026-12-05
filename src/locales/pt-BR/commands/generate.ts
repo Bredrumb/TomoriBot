@@ -185,8 +185,6 @@ export default {
       cooldown_active: `Os administradores deste servidor configuraram um tempo de recarga. Aguarde **{seconds}** segundos antes de usar \`/generate voice-message\` novamente. Este tempo de recarga é compartilhado com os gatilhos e outros comandos manuais.`,
       channel_not_whitelisted: `Este servidor tem restrições ativas. \`/generate voice-message\` só pode ser usado em canais permitidos por membros com cargos permitidos, e apenas com personas permitidas neste canal.`,
       persona_access_blocked: `Suas permissões e configurações de substituição pessoal não permitem que essa persona fale neste canal, então esta mensagem de voz não foi gerada.`,
-      no_api_key_title: `🔴 Sem Chave de API de Voz`,
-      no_api_key_description: `O endpoint de voz da ElevenLabs ativo não tem credenciais salvas para este servidor. Um administrador pode adicionar com \`/providers\`.`,
       upload_invalid_format_title: `🔴 Formato de Áudio Não Suportado`,
       upload_invalid_format_description: `Anexe um clipe de áudio como WAV, MP3, OGG, FLAC, M4A ou AAC.`,
       upload_too_large_title: `🔴 Amostra de Voz Muito Grande`,

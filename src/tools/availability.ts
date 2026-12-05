@@ -1,4 +1,3 @@
-import { loadSpeechRoutingPolicy } from "@/utils/db/repositories/SpeechRepository";
 import { resolveVoiceSourceCandidates } from "@/utils/speech/voiceSourceResolution";
 import { type BaseGuildTextChannel, ChannelType, type Client } from "discord.js";
 import type { TomoriState } from "@/types/db/schema";
@@ -10,12 +9,10 @@ import type {
   ToolContext,
 } from "@/types/tool/interfaces";
 import { assembleToolsForContext, createToolVariant } from "@/tools/assembly";
-import { ELEVENLABS_SERVICE_NAME } from "@/utils/audio/elevenLabsAccount";
 import { sql, withTransientDbRetry } from "@/utils/db/client";
 import { getGuildMcpManager } from "@/utils/mcp/guildMcpManager";
 import { log } from "@/utils/misc/logger";
 import { resolveSpeechTargets, speechTargetSource } from "@/utils/provider/speechEndpointResolver";
-import { hasOptApiKey } from "@/utils/security/crypto";
 import { getCachedTomoriState } from "@/utils/cache/tomoriStateCache";
 import { configToFeatureFlags } from "@/utils/tools/featureFlagMapper";
 import { applyToolActionAvailability } from "@/utils/tools/toolActions";
@@ -242,16 +239,10 @@ export async function getAvailableToolsWithMCP(
         null,
         Boolean(stateForContext.activePersonaVoiceId),
       );
-      const hasElevenLabsOptKey =
-        !targets.clone &&
-        (!stateForContext.speechToolState?.userId ||
-          (await loadSpeechRoutingPolicy(serverIdNumber, stateForContext.speechToolState.userId)).serverAllowed) &&
-        (await hasOptApiKey(serverIdNumber, ELEVENLABS_SERVICE_NAME));
       const hasSpeechProvider =
         resolveVoiceSourceCandidates({
           targets: { design: speechTargetSource(targets.design), clone: speechTargetSource(targets.clone) },
           elevenLabsAvailable: Boolean(targets.elevenLabs),
-          legacyElevenLabsAvailable: !targets.clone && hasElevenLabsOptKey,
           persona: {
             speech_voice_sample_id: stateForContext.activePersonaVoiceSampleId,
             speech_voice_id: stateForContext.activePersonaVoiceId,

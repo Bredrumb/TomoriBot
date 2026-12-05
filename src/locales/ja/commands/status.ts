@@ -205,7 +205,6 @@ export default {
     field_st_preset_nodes: `STプリセットノード`,
     field_st_preset_nodes_value: `{enabled}/{total}件有効`,
     optional_api_service_brave: `Brave Search`,
-    optional_api_service_elevenlabs: `ElevenLabs`,
     mcp_server_type_custom: `カスタム`,
     mcp_server_type_web_search: `ウェブ検索`,
     mcp_server_type_url_fetcher: `URL取得`,

@@ -21,7 +21,7 @@ import {
 } from "discord.js";
 import { parseBuffer } from "music-metadata";
 import { personaRepository, statRepository } from "@/utils/db/repositories";
-import { loadVoiceSamples, loadSpeechRoutingPolicy } from "@/utils/db/repositories/SpeechRepository";
+import { loadVoiceSamples } from "@/utils/db/repositories/SpeechRepository";
 import { cooldownRepository } from "@/utils/db/repositories/CooldownRepository";
 import { getCachedPersonalSpotlightStatus } from "@/utils/cache/personalSpotlightCache";
 import { getCachedWhitelistStatus } from "@/utils/cache/channelWhitelistCache";
@@ -46,11 +46,10 @@ import {
 } from "@/utils/discord/webhook/voiceMessageDelivery";
 import { setCachedVoiceTranscript } from "@/utils/audio/voiceTranscriptCache";
 import { generateVoiceMessageMetadata } from "@/utils/audio/voiceMessageMetadata";
-import { ELEVENLABS_SERVICE_NAME } from "@/utils/audio/elevenLabsAccount";
 import { isChatterboxEndpoint } from "@/providers/custom/styles/ttsCloningAdapter";
-import type { CustomEndpointRow } from "@/types/db/schema";
 import {
   hostedSpeechScriptMarkup,
+  isElevenLabsTarget,
   resolveSpeechTargets,
   speechTargetSource,
   speechTargetForSource,
@@ -58,7 +57,6 @@ import {
   speechTargetLabel,
   type SpeechTargetResult,
 } from "@/utils/provider/speechEndpointResolver";
-import { getOptApiKey } from "@/utils/security/crypto";
 import { safeDownload } from "@/utils/security/safeDownload";
 import {
   normalizeVoiceSampleToWav,
@@ -209,12 +207,12 @@ function describeBackend(locale: string, backendKey: VoiceBackendKey): string {
 // Chatterbox delivery control is gated on the endpoint label sniff rather than shown everywhere because rendering a
 // no-op control looks broken.
 function resolveExpressivenessBackend(input: {
-  endpoint: CustomEndpointRow | null;
+  target: SpeechTargetResult | null;
   usesElevenLabs: boolean;
   cloneShapeSelected: boolean;
 }): ExpressivenessBackend | null {
-  if (input.usesElevenLabs || input.endpoint?.api_style === "elevenlabs") return "elevenlabs";
-  if (input.cloneShapeSelected && isChatterboxEndpoint(input.endpoint)) return "chatterbox";
+  if (input.usesElevenLabs || isElevenLabsTarget(input.target)) return "elevenlabs";
+  if (input.cloneShapeSelected && isChatterboxEndpoint(input.target?.endpoint ?? null)) return "chatterbox";
   return null;
 }
 
@@ -437,14 +435,6 @@ export async function execute(
     modelSelection,
     Boolean(persona.speech_voice_id),
   );
-  let elevenLabsApiKey =
-    speechTargetForSource(targets, "elevenlabs")?.apiKey ??
-    (!modelSelection &&
-    !targets.clone &&
-    (!userData.user_id || (await loadSpeechRoutingPolicy(mainPersona.server_id, userData.user_id)).serverAllowed)
-      ? ((await getOptApiKey(mainPersona.server_id, ELEVENLABS_SERVICE_NAME)) ?? "")
-      : "");
-
   const uploadAttachment = interaction.options.getAttachment("voice_sample");
   if (uploadAttachment) {
     // Metadata-only validation: MIME and byte size, no network, so the 3-second pre-modal
@@ -478,7 +468,6 @@ export async function execute(
   const candidateInput = {
     targets: { design: speechTargetSource(targets.design), clone: speechTargetSource(targets.clone) },
     elevenLabsAvailable: Boolean(targets.elevenLabs),
-    legacyElevenLabsAvailable: !targets.clone && Boolean(elevenLabsApiKey),
     persona,
     personaSampleName,
     uploadFilename: uploadAttachment?.name ?? null,
@@ -502,15 +491,14 @@ export async function execute(
   }
   if (
     uploadAttachment &&
-    (targets.clone?.endpoint?.api_style === "elevenlabs" ||
+    (isElevenLabsTarget(targets.clone) ||
       !resolveVoiceSourceCapabilities(speechTargetSource(targets.clone)).acceptsCloneShape)
   ) {
     await replyInfoEmbed(interaction, locale, {
       titleKey: "commands.generate.voice-message.incompatible_upload_title",
-      descriptionKey:
-        targets.clone?.endpoint?.api_style === "elevenlabs"
-          ? "commands.generate.voice-message.elevenlabs_sample_upload_description"
-          : "commands.generate.voice-message.incompatible_upload_description",
+      descriptionKey: isElevenLabsTarget(targets.clone)
+        ? "commands.generate.voice-message.elevenlabs_sample_upload_description"
+        : "commands.generate.voice-message.incompatible_upload_description",
       color: ColorCode.ERROR,
       flags: MessageFlags.Ephemeral,
     });
@@ -559,36 +547,12 @@ export async function execute(
   let speechEndpoint = speechTargetForSource(targets, defaultSource?.shape);
   let effectiveEndpoint = speechEndpoint?.endpoint ?? null;
 
-  // Keyed off the resolved candidate rather than the endpoint because a legacy ElevenLabs persona can lack a speech
-  // endpoint while still falling back to its ElevenLabs voice ID.
-  if (defaultSource?.id === "elevenlabs" && !elevenLabsApiKey) {
-    log.warn(`[/generate voice-message] ElevenLabs API key missing for voice message generation`, undefined, {
-      userId: userData.user_id,
-      serverId: mainPersona.server_id,
-      personaId: persona.persona_id,
-      metadata: {
-        command: "generate voice-message",
-        personaId: persona.persona_id,
-        source: defaultSource.id,
-      },
-    });
-    if (!interaction.replied && !interaction.deferred) await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-    await replyInfoEmbed(interaction, locale, {
-      titleKey: "commands.generate.voice-message.no_api_key_title",
-      descriptionKey: "commands.generate.voice-message.no_api_key_description",
-      tipKeys: await recoveryTips("server"),
-      color: ColorCode.ERROR,
-      flags: MessageFlags.Ephemeral,
-    });
-    return;
-  }
-
   const anyDesignShape = candidates.some((candidate) => candidate.shape === "design");
   const cloneInstructionsAvailable = resolveVoiceSourceCapabilities(
     speechTargetSource(targets.clone),
   ).cloneInstructionsAvailable;
   const expressiveness = resolveExpressivenessBackend({
-    endpoint: targets.clone?.endpoint ?? null,
+    target: targets.clone,
     usesElevenLabs: candidates.some((candidate) => candidate.shape === "elevenlabs"),
     cloneShapeSelected: candidates.some((candidate) => candidate.shape === "clone"),
   });
@@ -671,19 +635,11 @@ export async function execute(
     await replyGenerationModelUnavailable(modalInteraction, locale);
     return;
   }
-  elevenLabsApiKey =
-    speechTargetForSource(freshTargets, "elevenlabs")?.apiKey ??
-    (!modelSelection &&
-    !freshTargets.clone &&
-    (!userData.user_id || (await loadSpeechRoutingPolicy(mainPersona.server_id, userData.user_id)).serverAllowed)
-      ? ((await getOptApiKey(mainPersona.server_id, ELEVENLABS_SERVICE_NAME)) ?? "")
-      : "");
   const freshCandidates = freshPersona
     ? resolveVoiceSourceCandidates({
         ...candidateInput,
         targets: { design: speechTargetSource(freshTargets.design), clone: speechTargetSource(freshTargets.clone) },
         elevenLabsAvailable: Boolean(freshTargets.elevenLabs),
-        legacyElevenLabsAvailable: !freshTargets.clone && Boolean(elevenLabsApiKey),
         persona: freshPersona,
       })
     : [];
@@ -729,7 +685,7 @@ export async function execute(
   const referenceTranscript = modalResult.values?.[VOICE_MESSAGE_TRANSCRIPT_INPUT_ID]?.trim() || null;
   const expressivenessValue = modalResult.values?.[VOICE_MESSAGE_EXPRESSIVENESS_INPUT_ID];
   const selectedExpressiveness = resolveExpressivenessBackend({
-    endpoint: effectiveEndpoint,
+    target: speechEndpoint,
     usesElevenLabs: selectedSource.shape === "elevenlabs",
     cloneShapeSelected: selectedSource.shape === "clone",
   });
@@ -832,7 +788,6 @@ export async function execute(
       : {}),
     endpoint: effectiveEndpoint,
     endpointApiKey: speechEndpoint?.apiKey ?? "",
-    elevenLabsApiKey,
     source: voiceSource,
     script,
     voiceInstructions,

@@ -2,7 +2,6 @@ import { createProviderToolFailure } from "@/utils/provider/providerToolFailure"
 import { buildToolPersonaPostContext } from "@/utils/discord/webhook/toolPersonaDelivery";
 import { localizer } from "@/utils/text/localizer";
 import { HOSTED_SPEECH_LIMITS } from "@/utils/speech/hostedSpeech";
-import { loadSpeechRoutingPolicy } from "@/utils/db/repositories/SpeechRepository";
 import { personaRepository } from "@/utils/db/repositories";
 import { DiscordDeliveryError } from "@/utils/discord/webhook/deliveryOutcome";
 import { mediaDeliveryFailure } from "@/utils/discord/webhook/toolMediaDelivery";
@@ -16,10 +15,8 @@ import {
 } from "@/types/tool/interfaces";
 import { createToolVariant } from "@/tools/assembly";
 import { resolveToolSpriteSelection } from "@/tools/spriteSelection";
-import { ELEVENLABS_SERVICE_NAME } from "@/utils/audio/elevenLabsAccount";
 import { setCachedVoiceTranscript } from "@/utils/audio/voiceTranscriptCache";
 import { generateVoiceMessageMetadata } from "@/utils/audio/voiceMessageMetadata";
-import { getOptApiKey, hasOptApiKey } from "@/utils/security/crypto";
 import {
   deliverVoiceMessage,
   postVoiceTranscriptCaption,
@@ -46,8 +43,7 @@ import { notifyProviderToolFailure } from "@/utils/provider/providerUsage";
 // One per reply because text quota counts replies while each synthesis is billed on its own.
 const MAX_VOICE_MESSAGES_PER_TURN = 1;
 
-// Keys match the speech endpoint's script_markup setting so the tool registry can proxy variants, defaulting to
-// "bracket-tags" for ElevenLabs or unset endpoints.
+// Keys match the speech target's script markup so the tool registry can proxy variants.
 export const VOICE_TOOL_VARIANTS = {
   "bracket-tags": {
     toolDescription:
@@ -157,11 +153,6 @@ export class GenerateVoiceMessageTool extends BaseTool {
     const candidate = resolveVoiceSourceCandidates({
       targets: { design: speechTargetSource(targets.design), clone: speechTargetSource(targets.clone) },
       elevenLabsAvailable: Boolean(targets.elevenLabs),
-      legacyElevenLabsAvailable:
-        !targets.clone &&
-        (!context.state.speechToolState?.userId ||
-          (await loadSpeechRoutingPolicy(serverId, context.state.speechToolState.userId)).serverAllowed) &&
-        (await hasOptApiKey(serverId, ELEVENLABS_SERVICE_NAME)),
       persona: {
         speech_voice_sample_id: context.state.activePersonaVoiceSampleId,
         speech_voice_id: context.state.activePersonaVoiceId,
@@ -174,7 +165,7 @@ export class GenerateVoiceMessageTool extends BaseTool {
     const scriptMarkup =
       activeSpeechEndpoint?.kind === "hosted-model"
         ? hostedSpeechScriptMarkup(activeSpeechEndpoint)
-        : ((activeSpeechEndpoint?.endpoint?.extra_config.script_markup as string | undefined) ?? "bracket-tags");
+        : ((activeSpeechEndpoint?.endpoint?.extra_config.script_markup as string | undefined) ?? "plain");
     const voiceDesign = candidate.shape === "design";
     const cloneInstructionsAvailable = resolveVoiceSourceCapabilities(
       speechTargetSource(activeSpeechEndpoint),
@@ -183,7 +174,7 @@ export class GenerateVoiceMessageTool extends BaseTool {
       ? "voice-design"
       : scriptMarkup in VOICE_TOOL_VARIANTS
         ? (scriptMarkup as VoiceScriptMarkup)
-        : "bracket-tags";
+        : "plain";
 
     if (context.state.speechToolState) {
       context.state.speechToolState.selection = voiceSelectionSnapshot(activeSpeechEndpoint, candidate);
@@ -240,15 +231,9 @@ export class GenerateVoiceMessageTool extends BaseTool {
       null,
       Boolean(persona.speech_voice_id),
     );
-    const legacyKey =
-      !targets.clone &&
-      (!userId || (await loadSpeechRoutingPolicy(context.tomoriState.server_id, userId)).serverAllowed)
-        ? ((await getOptApiKey(context.tomoriState.server_id, ELEVENLABS_SERVICE_NAME)) ?? "")
-        : "";
     const candidate = resolveVoiceSourceCandidates({
       targets: { design: speechTargetSource(targets.design), clone: speechTargetSource(targets.clone) },
       elevenLabsAvailable: Boolean(targets.elevenLabs),
-      legacyElevenLabsAvailable: Boolean(legacyKey),
       persona,
     })[0];
     if (!candidate) {
@@ -269,7 +254,6 @@ export class GenerateVoiceMessageTool extends BaseTool {
         : candidate.id === "persona-sample"
           ? { kind: "clone", voiceSampleId: candidate.sampleId ?? 0 }
           : { kind: "elevenlabs", voiceId: candidate.voiceId ?? "" };
-    const elevenLabsApiKey = source.kind === "elevenlabs" ? speechEndpoint?.apiKey || legacyKey : "";
     const endpointApiKey = speechEndpoint?.apiKey ?? "";
     if ((context.streamContext?.voiceMessagesSynthesized ?? 0) >= MAX_VOICE_MESSAGES_PER_TURN) {
       return { success: false, error: localizer(context.locale, "tools.generate_voice_message.turn_limit") };
@@ -290,7 +274,6 @@ export class GenerateVoiceMessageTool extends BaseTool {
         : {}),
       endpoint: activeEndpoint,
       endpointApiKey,
-      elevenLabsApiKey,
       source,
       script,
       voiceInstructions,

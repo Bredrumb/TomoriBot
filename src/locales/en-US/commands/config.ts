@@ -1074,7 +1074,6 @@ export default {
       image_generation_missing_model: `No usable model is configured for Image generation.`,
       video_generation_disabled_direction: "Video generation is disabled. Enable it under Plugins > Available Tools.",
       video_generation_missing_model: `No usable model is configured for Video generation.`,
-      endpoint_source_changed_direction: `**{endpoint}** is now active. The speech source changed, so reassign voices if needed.`,
       speech_capability_disabled_direction:
         "Speech messages are disabled. Enable them under Plugins > Available Tools.",
       speech_capability_missing_endpoint: `Speech messages are enabled, but no TTS model is selected.`,

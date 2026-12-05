@@ -38,8 +38,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Decision model persistence", () => {
     await executeTestSqlFile("src/db/migrations/102_hosted_speech_models.sql");
     await executeTestSqlFile("src/db/migrations/133_hosted_transcription_models.sql");
     await executeTestSqlFile("src/db/migrations/139_api_key_activity.sql");
-    await executeTestSqlFile("src/db/migrations/151_personal_elevenlabs.sql");
-    await executeTestSqlFile("src/db/migrations/152_elevenlabs_sample_bindings.sql");
+    await executeTestSqlFile("src/db/migrations/151_elevenlabs_provider.sql");
   });
 
   async function runDecisionRollback(): Promise<void> {
