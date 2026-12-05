@@ -206,6 +206,7 @@ export default {
       stale_description: `這個表單開啟期間，選取的語音或語音目標已變更。請重新執行指令。`,
       elevenlabs_voice_not_found: `這個人格使用另一個 ElevenLabs 帳號的語音。請開啟伺服器備援，或使用能存取該語音的金鑰。`,
       elevenlabs_clone_plan_required: `此樣本需要 Instant Voice Cloning。請使用包含此功能的 ElevenLabs 方案，或選擇其他語音複製模型。`,
+      elevenlabs_voice_plan_required: `ElevenLabs 帳號的方案無法透過 API 使用這個語音。請升級 ElevenLabs 方案，或選擇一個 ElevenLabs 預設語音。`,
       elevenlabs_voice_slots_full: `ElevenLabs 帳號的語音欄位已滿。請在 ElevenLabs 釋出欄位，或選擇其他語音複製模型。`,
       elevenlabs_verification_required: `ElevenLabs 要求驗證這個複製語音。使用前請先在 ElevenLabs 完成驗證。`,
       synthesis_failed_title: `🔴 語音生成失敗`,

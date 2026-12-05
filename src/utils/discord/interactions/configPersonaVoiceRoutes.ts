@@ -174,6 +174,9 @@ export function buildConfigPersonaVoiceRemoteView(
   return {
     voices: voices.map((voice) => ({
       label: localizedRemoteVoiceLabel(locale, voice),
+      description: voice.isLibraryVoice
+        ? localizer(locale, "commands.config.panel.voice_page_paid_voice_description")
+        : undefined,
       fingerprint: catalogEntryFingerprint(voice),
       selected: voice.voiceId === selectedVoiceId,
     })),

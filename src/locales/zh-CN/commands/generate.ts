@@ -206,6 +206,7 @@ export default {
       stale_description: `这个表单打开期间，所选的声音或语音目标发生了变化。请重新运行命令。`,
       elevenlabs_voice_not_found: `该人格使用另一个 ElevenLabs 账号的声音。请启用服务器备用或使用有权访问该声音的密钥。`,
       elevenlabs_clone_plan_required: `此样本需要即时语音克隆。请使用包含该功能的 ElevenLabs 套餐或选择其他声音克隆模型。`,
+      elevenlabs_voice_plan_required: `ElevenLabs 账号的套餐无法通过 API 使用此声音。请升级 ElevenLabs 套餐，或选择一个 ElevenLabs 默认声音。`,
       elevenlabs_voice_slots_full: `ElevenLabs 账号的声音槽位已满。请在 ElevenLabs 中释放槽位或选择其他声音克隆模型。`,
       elevenlabs_verification_required: `ElevenLabs 要求验证此克隆声音。请先在 ElevenLabs 中完成验证。`,
       synthesis_failed_title: `🔴 语音生成失败`,

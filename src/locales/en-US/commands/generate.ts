@@ -206,6 +206,7 @@ export default {
       stale_description: `The selected voice or speech target changed while this form was open. Run the command again.`,
       elevenlabs_voice_not_found: `This persona uses a voice from another ElevenLabs account. Enable server fallback or use a key with access to the voice.`,
       elevenlabs_clone_plan_required: `This sample needs Instant Voice Cloning. Use an ElevenLabs plan that includes it or select another Clone model.`,
+      elevenlabs_voice_plan_required: `The ElevenLabs account's plan cannot use this voice through the API. Upgrade the ElevenLabs plan or choose one of ElevenLabs' default voices.`,
       elevenlabs_voice_slots_full: `The ElevenLabs account has reached its voice slot limit. Free a slot in ElevenLabs or select another Clone model.`,
       elevenlabs_verification_required: `ElevenLabs requires verification for this clone. Complete verification in ElevenLabs before using the voice.`,
       synthesis_failed_title: `Voice Generation Failed`,

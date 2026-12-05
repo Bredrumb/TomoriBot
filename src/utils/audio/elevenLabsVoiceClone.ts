@@ -85,6 +85,7 @@ export async function deleteElevenLabsVoice(apiKey: string, voiceId: string, sig
 const ELEVENLABS_VOICE_ERROR_KEYS = {
   voice_not_found: "commands.generate.voice-message.elevenlabs_voice_not_found",
   elevenlabs_clone_plan_required: "commands.generate.voice-message.elevenlabs_clone_plan_required",
+  elevenlabs_voice_plan_required: "commands.generate.voice-message.elevenlabs_voice_plan_required",
   elevenlabs_voice_slots_full: "commands.generate.voice-message.elevenlabs_voice_slots_full",
   elevenlabs_verification_required: "commands.generate.voice-message.elevenlabs_verification_required",
 } as const;

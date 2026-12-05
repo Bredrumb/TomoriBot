@@ -206,6 +206,7 @@ export default {
       stale_description: `Giọng đọc hoặc đích giọng nói đã chọn thay đổi trong lúc biểu mẫu này đang mở. Hãy chạy lại lệnh.`,
       elevenlabs_voice_not_found: `Persona này dùng giọng từ tài khoản ElevenLabs khác. Hãy bật dự phòng máy chủ hoặc dùng khóa có quyền truy cập giọng đó.`,
       elevenlabs_clone_plan_required: `Mẫu này cần Instant Voice Cloning. Hãy dùng gói ElevenLabs có tính năng này hoặc chọn model sao chép khác.`,
+      elevenlabs_voice_plan_required: `Gói của tài khoản ElevenLabs không thể dùng giọng này qua API. Hãy nâng cấp gói ElevenLabs hoặc chọn một trong các giọng mặc định của ElevenLabs.`,
       elevenlabs_voice_slots_full: `Tài khoản ElevenLabs đã hết chỗ cho giọng. Hãy giải phóng một chỗ trên ElevenLabs hoặc chọn model sao chép khác.`,
       elevenlabs_verification_required: `ElevenLabs yêu cầu xác minh giọng sao chép này. Hãy hoàn tất xác minh trên ElevenLabs trước khi dùng.`,
       synthesis_failed_title: `🔴 Tạo giọng đọc thất bại`,
