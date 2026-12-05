@@ -82,7 +82,7 @@ En `/config` > `Modelos` > Modelos de conmutador, puede asignar modelos y puntos
 
 La lista de modelos señala el modelo predeterminado de cada proveedor y muestra los precios en dólares estadounidenses. Los modelos de Texto y de Decisión muestran el precio por cada millón de tokens de entrada y salida. Los modelos de imagen, video y voz de OpenRouter muestran la unidad que factura OpenRouter: por imagen o por millón de tokens de imagen, por segundo de video en la resolución predeterminada de TomoriBot, y por millón de caracteres o por segundo de audio. Los modelos de imagen que registres tú mismo no muestran ningún precio. Un modelo sin precio indicado no tiene medición de uso o no tiene precio en el catálogo de TomoriBot, así que consulta la página de precios de tu proveedor antes de depender de él.
 
-Los primeros seis espacios eligen registros del catálogo de modelos. En su lugar, las ranuras TTS y STT eligen puntos finales con ámbito de servidor, activando el punto final seleccionado en lugar de escribir una columna de modelo. Registre y edite esos puntos finales en `/providers`. `/personal config` conserva seis ranuras de enrutamiento de modelos personales y no incluye selectores de puntos finales personales TTS/STT.
+Las ranuras de voz seleccionan modelos alojados o puntos de conexión personalizados del servidor. En `/personal config` también puedes elegir modelos de voz y transcripción personales.
 
 También puede administrar claves de respaldo para conmutación por error automática y equilibrio de carga en `/providers`.
 
@@ -117,6 +117,8 @@ Para agregar un punto final personalizado:
 2. Selecciona la compatibilidad API y guarde la conexión. Guardar prepara las capacidades soportadas por ese protocolo sin registrar ningún modelo.
 3. Selecciona el nuevo punto final y use su menú desplegable de modelo para registrar una capacidad y un código de modelo exactos. Agregar un modelo lo activa para esa capacidad.
 4. Utilice el mismo menú desplegable para adjuntar más modelos o editar registros existentes. Los modelos de texto declaran sus propias capacidades en esa forma y los modelos de imágenes declaran qué modos de solicitud admiten.
+
+Los puntos de conexión personalizados de voz y transcripción solo están disponibles para el servidor.
 
 Para TTS y STT, registre el terminal y sus modelos en `/providers`, luego elija y active el terminal en `/config` > `Modelos` > Switch Models. Esas ranuras de voz seleccionan un punto final en lugar de una entrada de catálogo de modelo.
 
@@ -178,7 +180,7 @@ Para un modelo personalizado compatible con OpenAI que genera imágenes a travé
 
 | Proveedor | Texto a voz | Voz a texto |
 |---|---|---|
-| ElevenLabs | ✅ | ✅ |
+| ElevenLabs | Clon de voz (`eleven_v4`, `eleven_v4_turbo`, `eleven_v3`, `eleven_multilingual_v2`) | ✅ (`scribe_v3`, `scribe_v2`) |
 | Google Gemini | Diseño de voz | ✅ |
 | Vertex AI (estándar, global) | Diseño de voz | ✅ |
 | OpenRouter Fish | Clon de voz | No |

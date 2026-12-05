@@ -117,6 +117,7 @@ describe("Declared Components V2 producer smoke fixtures", () => {
           modelName: "gemini-2.5-pro",
           channelId: "123456789012345678",
           channelName: "general",
+          isRpChannel: false,
           presetName: null,
           capturedAt: new Date(0).toISOString(),
           contextItems: segmentTags.map((metadataTag) => ({

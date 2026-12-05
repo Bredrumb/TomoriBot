@@ -1,6 +1,5 @@
 import { createSpeechCallerFixture } from "../../helpers/speechCallers";
 import { makeFakeInteraction } from "../../helpers/fakeInteraction";
-import type { CustomEndpointRow } from "@/types/db/schema";
 import type { ChatInputCommandInteraction, Client } from "discord.js";
 import { execute as generateVoiceMessage } from "@/commands/generate/voice-message";
 import { GenerateVoiceMessageTool } from "@/tools/functionCalls/generateVoiceMessageTool";
@@ -168,23 +167,11 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted speech synthesis lifecycle and fall
       extraConfig: { voice_mode: "auto" },
     });
     if (!endpoint?.custom_endpoint_id) throw new Error("Missing custom target");
-    const preset = await llmProviderRepo.upsertCustomEndpoint({
-      serverId: refs.serverId,
-      label: "Synthetic ElevenLabs",
-      capability: "speech",
-      apiStyle: "elevenlabs",
-      endpointUrl: "https://api.elevenlabs.io",
-      requiresAuth: true,
-    });
-    if (!preset?.custom_endpoint_id || !preset.connection_id) throw new Error("Missing preset target");
-    const saved = await llmProviderRepo.loadSavedProviderConfig(refs.serverId, "google");
-    if (!saved) throw new Error("Missing credential fixture");
-    await llmProviderRepo.upsertSavedProviderConfig(refs.serverId, {
-      ...saved,
-      provider: `custom:${preset.connection_id}`,
-      api_key: key.encrypted,
-      key_version: key.version,
-    });
+    await testSql`INSERT INTO saved_provider_configs (server_id, provider, api_key, key_version) VALUES (${refs.serverId}, 'elevenlabs', ${key.encrypted}, ${key.version}) ON CONFLICT (server_id, provider) DO UPDATE SET api_key = EXCLUDED.api_key, key_version = EXCLUDED.key_version`;
+    const elevenLabs = (await llmModelRepo.loadAvailableSpeechModels("elevenlabs", serverScope())).find(
+      (model) => model.is_default,
+    );
+    if (!elevenLabs) throw new Error("Missing ElevenLabs speech model");
     await initializeSupporterBillingSchema(testSql);
     for (const personal of [false, true]) {
       const identity = await new SupporterIdentityRepository(testSql).upsertIdentity({
@@ -255,15 +242,17 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted speech synthesis lifecycle and fall
     const { channel, modal } = callers;
     try {
       process.env.TOMORI_SUPPORTER_BILLING_ENABLED = "true";
-      const previousTargets: CustomEndpointRow[] = [endpoint, preset];
-      for (const previous of previousTargets) {
+      for (const previous of ["custom-endpoint", "hosted-model"] as const) {
         for (const personal of [false, true]) {
           await testSql`UPDATE user_saved_provider_configs SET enabled_capabilities = '{}', assigned_capabilities = '{}' WHERE user_id = ${refs.userId}`;
           expect(await setSpeechEndpointSelection(refs.serverId, endpoint.custom_endpoint_id)).toBe(true);
-          if (previous === preset)
-            expect(await setSpeechEndpointSelection(refs.serverId, preset.custom_endpoint_id)).toBe(true);
-          expect((await resolveSpeechTargets(refs.serverId, refs.userId)).clone?.endpoint?.custom_endpoint_id).toBe(
-            previous.custom_endpoint_id,
+          if (previous === "hosted-model")
+            expect(await setHostedSpeechSelection(serverScope(), elevenLabs.speech_model_id, "clone")).toBe(true);
+          const { clone } = await resolveSpeechTargets(refs.serverId, refs.userId);
+          expect(clone).toMatchObject(
+            previous === "hosted-model"
+              ? { kind: previous, model: { speech_model_id: elevenLabs.speech_model_id } }
+              : { kind: previous, endpoint: { custom_endpoint_id: endpoint.custom_endpoint_id } },
           );
           const scope = personal ? personalScope() : serverScope();
           expect(await activateProviderSpeechDefaults(scope, "google")).toBe(true);
@@ -381,7 +370,6 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted speech synthesis lifecycle and fall
         target,
         endpoint: null,
         endpointApiKey: "",
-        elevenLabsApiKey: "",
         script: "Hello",
         source: { kind: "clone-buffer", refAudio: wav, refText: null },
       });

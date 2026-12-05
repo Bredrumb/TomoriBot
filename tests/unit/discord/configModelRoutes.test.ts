@@ -1237,7 +1237,6 @@ describe("config models capability writes", () => {
     const activation = spyOn(providerPanelOperations, "activateWorkspaceEndpoint").mockResolvedValue({
       status: "success",
       identity: "whisper-local (transcription)",
-      sourceChanged: false,
     });
     const catalogue = spyOn(transcriptionCatalogue, "validateOpenRouterTranscriptionModel").mockResolvedValue(true);
     const selection = spyOn(speechRepository, "setHostedTranscriptionSelection").mockResolvedValue(true);
@@ -1300,10 +1299,10 @@ describe("config models capability writes", () => {
         connection_id: 12,
         server_id: 9,
         capability: "speech",
-        api_style: "elevenlabs",
-        label: "ElevenLabs",
+        api_style: "tts-clone",
+        label: "Juno Clone",
         model_name: null,
-        extra_config: {},
+        extra_config: { voice_mode: "clone" },
       },
       {
         custom_endpoint_id: 32,
@@ -1325,8 +1324,7 @@ describe("config models capability writes", () => {
     );
     const activation = spyOn(providerPanelOperations, "activateWorkspaceEndpoint").mockResolvedValue({
       status: "success",
-      identity: "ElevenLabs (speech)",
-      sourceChanged: true,
+      identity: "Juno Clone (speech)",
     });
     try {
       expect(await loadConfigModelProviders(9, "tts-clone")).toEqual(["openrouter", "custom:12"]);
@@ -1339,7 +1337,7 @@ describe("config models capability writes", () => {
         provider: "custom:12",
         modelId: 31,
       });
-      expect(result).toMatchObject({ status: "success", sourceChanged: true });
+      expect(result).toMatchObject({ status: "success" });
       expect(activation).toHaveBeenCalledWith(
         expect.objectContaining({ capability: "speech", mode: "clone", customEndpointId: 31 }),
       );

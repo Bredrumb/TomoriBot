@@ -1,6 +1,6 @@
 {
   "name": "tomoribot",
-  "version": "0.8.1.99",
+  "version": "0.8.1.991",
   "description": "Customizable AI Assistant Discord Bot",
   "main": "./src/index.ts",
   "type": "module",
@@ -106,6 +106,7 @@
   "overrides": {
     "micromark-extension-math>katex": "^0.18.2",
     "rehype-katex>katex": "^0.18.2",
+    "mermaid>dompurify": "^3.5.0",
     "body-parser": ">=2.4.0",
     "body-parser>qs": "6.17.1",
     "express-rate-limit": "^8.6.1",

@@ -19,11 +19,11 @@ independent Voice Design target and Voice Clone target, each a custom endpoint o
 - `transcription`: powers inbound audio transcription.
 - `speech`: powers outbound voice message synthesis.
 
-Custom endpoints support local engines (such as `tts-clone` and `openai-compatible-transcription`)
-and ElevenLabs. Hosted synthesis adapters support OpenRouter Fish cloning, OpenRouter Seed Audio
+Custom endpoints support local engines (such as `tts-clone` and `openai-compatible-transcription`).
+Hosted synthesis adapters support OpenRouter Fish cloning, ElevenLabs cloning, OpenRouter Seed Audio
 Voice Design, direct Gemini Voice Design, and standard Vertex Voice Design with a `global` location.
-Hosted transcription adapters support OpenRouter `/audio/transcriptions`, the Gemini Interactions
-API, and Vertex `generateContent` with a `global` location. Vertex Express has no admitted voice
+Hosted transcription adapters support OpenRouter `/audio/transcriptions`, ElevenLabs Scribe, the
+Gemini Interactions API, and Vertex `generateContent` with a `global` location. Vertex Express has no admitted voice
 lifecycle transport.
 
 ```mermaid
@@ -122,13 +122,15 @@ request formats:
 
 Endpoints using the `tts-clone` API style declare a `voice_mode` of `clone`, `voice-design`, or
 `auto`. An `auto` endpoint accepts both clone and design request shapes on a single endpoint URL.
-ElevenLabs endpoints accept neither shape, relying strictly on stored voice identifiers.
+ElevenLabs models speak a saved voice ID or create a clone from a stored sample. The one-off upload
+option requires a model that accepts the audio with each request. ElevenLabs has no unspoken
+direction field, so its models offer no clone instructions.
 
 Server speech routing stores an independent Design target and Clone target in `server_speech_configs`.
 Each mode selects either a custom endpoint or a hosted `speech_models` row; database validation
 rejects selecting both. Design accepts local `voice-design` or `auto` endpoints, registered Gemini
 Design models, and admitted OpenRouter Design models. Clone accepts local `clone` or `auto` endpoints,
-ElevenLabs, and admitted Fish models. Hosted rows are never `auto`, so a hosted selection fills one slot.
+ElevenLabs models, and admitted Fish models. Hosted rows are never `auto`, so a hosted selection fills one slot.
 Transcription continues to use `is_default`.
 
 `speechEndpointResolver.ts` returns a discriminated hosted-model or custom-endpoint target with its
@@ -146,7 +148,11 @@ the voice command presents the funding denial when it prevents the requested sou
 including when sponsorship is revoked while its modal is open.
 
 The catalogue keeps one default per provider and voice mode: Flash TTS for Google and Vertex Design,
-Seed Audio 1.0 for OpenRouter Design, and paid Fish S2.1 Pro for OpenRouter Clone. Flash-Lite and free
+Seed Audio 1.0 for OpenRouter Design, paid Fish S2.1 Pro for OpenRouter Clone, and `eleven_v4` for
+ElevenLabs Clone. `speechModelScriptMarkup` in `speechEndpointResolver.ts` tells the script prompt
+whether a hosted model performs bracket cues; ElevenLabs strips them before `eleven_multilingual_v2`
+speaks. Replacing a live ElevenLabs key keeps the Clone choice, while re-adding an expired key selects
+`eleven_v4` again. Flash-Lite and free
 Fish require explicit selection. Adding a provider, including the one chosen in `/setup`, applies its
 default for each mode, using matching saved credentials. Google and Vertex replace the Design slot.
 OpenRouter's Design default is additive: it fills Design only when the owner has no Design target, so
@@ -181,15 +187,18 @@ to the selected target. Neither caller retries synthesis through the other slot 
 Persona > Voice keeps both source sections and priority controls available without an active target.
 The workspace exposes this page to server managers and the DM owner; non-manager guild views omit it.
 The description preview uses the same fenced preview as other persona text editors. Saving or clearing
-a description preserves the reference sample, ElevenLabs voice ID, and priority. Only the Clone target
-chooses between the reference library and ElevenLabs catalogue, including when no Clone target is
-selected. The quote below the selector identifies its contents and points to reference management.
+a description preserves the reference sample, ElevenLabs voice ID, and priority. The reference selector's **+ Add Sample** option opens the same upload modal as `/config` >
+Models, bound to the persona. A successful upload is then assigned from a persona row read after the
+upload, so voice edits made during it survive. If the persona was removed or the write fails, the sample stays in the library unassigned.
+The quote below the selector points to reference management.
 Clear actions name and remove only their own source, even if the provider changes before the click.
 The priority effect names the effective source and target and explains why a secondary source is used.
 Missing or incompatible targets produce a quote notice linking to `/config` > Models while authoring stays
-available. Generation retains the legacy optional ElevenLabs credential path; the persona selector shows an
-ElevenLabs catalogue only when ElevenLabs is the active Clone target. A saved ElevenLabs ID has a separate
-clear action beside the reference library when another Clone target or no Clone target is selected.
+available. The persona picker offers the ElevenLabs catalogue whenever the server has a registered
+key. A saved ElevenLabs voice ID can use a personal key while personal Clone is enabled, or the server
+key, even when another model fills Clone; it then speaks with that credential's stored ElevenLabs Clone model, or `eleven_v4`. With
+another Clone model selected, the available sample and design sources rank above the ElevenLabs
+voice.
 Saved descriptions, preset imports, and hosted synthesis share the 1,000-character description limit.
 
 ### Stored voice bindings
@@ -198,6 +207,13 @@ Saved descriptions, preset imports, and hosted synthesis share the 1,000-charact
 Binding identity includes the persona, credential snapshot and revision, transport, prompt hash, and
 Cloud project/location. The synthesis model is excluded, so Flash and Flash-Lite can share a binding.
 A unique index retains one active identity during concurrent creation.
+
+ElevenLabs clones are keyed by sample, credential, and credential revision. The credential lock
+serializes first use across shards, so concurrent requests reuse the same clone. Deleting the sample
+retires its bindings. Credential replacement and provider removal attempt cleanup with the old key
+before its bindings can be lost. The voice library imports only owned Instant Voice Clones and
+publishes the normalized sample and its binding together. The binding reuses the original ID on
+the importing credential. Retirement removes that binding without deleting the account's voice.
 
 Prompt edits and credential ciphertext replacement mark bindings for deletion. Changing source
 priority preserves them. Persona deletion retains the remote voice ID as a pending deletion with no

@@ -1,3 +1,5 @@
+import { ELEVENLABS_SERVICE_NAME } from "@/utils/audio/elevenLabsShared";
+import { cleanupElevenLabsCredentialBeforeChange } from "@/utils/speech/elevenLabsVoiceLifecycle";
 import { createHash } from "node:crypto";
 import {
   createGoogleSpeechTransport,
@@ -62,7 +64,7 @@ export async function cleanupPendingGoogleVoices(
   const signal = AbortSignal.timeout(HOSTED_SPEECH_LIMITS.cleanupTimeoutMs);
   const bindings = await speechRepo.loadPendingSpeechVoiceDeletions(credentialId, owner.kind);
   for (const binding of bindings) {
-    if (binding.credential_revision !== credentialRevision) continue;
+    if (binding.transport === "elevenlabs" || binding.credential_revision !== credentialRevision) continue;
     try {
       const transport = createGoogleSpeechTransport(binding.transport, apiKey);
       if (transport.project !== binding.project || transport.location !== binding.location) continue;
@@ -84,6 +86,8 @@ export async function cleanupSpeechCredentialBeforeChange(
   provider: string,
   nextCiphertext?: Buffer | null,
 ): Promise<void> {
+  if (provider === ELEVENLABS_SERVICE_NAME)
+    return cleanupElevenLabsCredentialBeforeChange(owner, provider, nextCiphertext);
   if (provider !== "google" && provider !== "vertex") return;
   try {
     const credential = await speechRepo.loadSpeechCredentialForCleanup(owner, provider);

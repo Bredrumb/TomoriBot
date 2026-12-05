@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "bun:test";
-import type { CustomEndpointRow } from "@/types/db/schema";
+import { speechModelSchema, type CustomEndpointRow } from "@/types/db/schema";
 import { isModalRadioGroupField } from "@/types/discord/modal";
 import { initializeLocalizer } from "@/utils/text/localizer";
 import {
@@ -261,7 +261,15 @@ describe("buildVoiceMessageModalComponents radio options", () => {
 
   it("labels a persona's ElevenLabs voice as a clone source named after the voice", () => {
     const candidates = resolveVoiceSourceCandidates({
-      targets: { design: VOICE_DESIGN_ONLY, clone: makeEndpoint({ apiStyle: "elevenlabs" }) },
+      targets: {
+        design: VOICE_DESIGN_ONLY,
+        clone: speechModelSchema.parse({
+          speech_model_id: 9,
+          provider: "elevenlabs",
+          codename: "eleven_v4",
+          voice_mode: "clone",
+        }),
+      },
       persona: {
         speech_voice_design_prompt: "Warm and bright",
         speech_voice_id: "provider-voice",

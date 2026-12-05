@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import { createHash } from "node:crypto";
 import {
   API_KEY_OWNERS,
@@ -10,6 +10,9 @@ import { llmProviderRepo } from "@/utils/db/repositories/LlmProviderRepository";
 import { personaRepository } from "@/utils/db/repositories/PersonaRepository";
 import { createCredentialActivityFetch } from "@/utils/provider/providerRequestHook";
 import { withProviderUsageContext, type ProviderUsageContext } from "@/utils/provider/providerUsage";
+import { resolveRegisteredElevenLabsTarget } from "@/utils/provider/speechEndpointResolver";
+import { resolveElevenLabsSampleVoice } from "@/utils/speech/elevenLabsVoiceLifecycle";
+import * as voiceSampleStorage from "@/utils/storage/voiceSampleStorage";
 import { keyManager } from "@/utils/security/keyManager";
 import { rotateEncryptedRow } from "@/utils/security/encryptedColumns";
 import { cache } from "@/utils/cache/tomoriStateCacheStore";
@@ -421,6 +424,42 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("stored API key retention", () => {
       await testSql`SELECT api_key, credential_last_attempt_at FROM saved_provider_configs WHERE saved_config_id = ${saved.saved_config_id}`;
     expect(stored.api_key.equals(replacementCiphertext)).toBe(true);
     expect(stored.credential_last_attempt_at).toBeNull();
+  });
+
+  it("records a sample clone's key use on the transaction that holds the credential lock", async () => {
+    const ciphertext = await encrypt();
+    const [saved] = await testSql`
+      INSERT INTO saved_provider_configs (server_id, provider, api_key, key_version)
+      VALUES (${fixture.serverId}, 'elevenlabs', ${ciphertext}, 1)
+      RETURNING saved_config_id
+    `;
+    const [sample] = await testSql`
+      INSERT INTO voice_samples (server_id, name, file_path) VALUES (${fixture.serverId}, 'Juno', 'juno.wav')
+      RETURNING sample_id
+    `;
+    const elevenLabs = createCredentialActivityFetch(
+      Object.assign(async () => Response.json({ voice_id: "synthetic_clone", requires_verification: false }), {
+        preconnect: fetch.preconnect,
+      }) as typeof fetch,
+    );
+    const transport = spyOn(globalThis, "fetch").mockImplementation(elevenLabs);
+    const audio = spyOn(voiceSampleStorage, "loadStoredVoiceSampleBuffer").mockResolvedValue(Buffer.from("sample"));
+    try {
+      const target = await resolveRegisteredElevenLabsTarget({ kind: "server", ownerId: fixture.serverId });
+      if (!target) throw new Error("ElevenLabs target fixture missing");
+      const binding = await withProviderUsageContext(target.usageContext, () =>
+        resolveElevenLabsSampleVoice(target, fixture.serverId, sample.sample_id),
+      );
+      expect(binding.voice_id).toBe("synthetic_clone");
+      const [stored] = await testSql`
+        SELECT credential_last_attempt_at FROM saved_provider_configs WHERE saved_config_id = ${saved.saved_config_id}
+      `;
+      expect(stored.credential_last_attempt_at).toBeInstanceOf(Date);
+    } finally {
+      transport.mockRestore();
+      audio.mockRestore();
+      await testSql`DELETE FROM voice_samples WHERE sample_id = ${sample.sample_id}`;
+    }
   });
 
   it("refuses transport on activity-write failure and invalidates caches only after successful cleanup", async () => {

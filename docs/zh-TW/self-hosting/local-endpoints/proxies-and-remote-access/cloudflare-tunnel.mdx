@@ -11,6 +11,10 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 
 Cloudflare Tunnel可在[免費方案使用](https://developers.cloudflare.com/tunnel/)。你需要一個已在Cloudflare上啟用的網域；網域註冊與你引擎的上游服務可能會另有費用。
 
+:::caution[請勿儲存快速通道網址]
+`cloudflared tunnel --url` 會提供暫時的 `trycloudflare.com` 網址，Cloudflare 將其[定位為測試用途](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/trycloudflare/)。每次啟動新的快速通道時網址都會變更，且快速通道無法串流文字回覆。請改用下方的具名通道。
+:::
+
 ## 1.安裝cloudflared
 
 依照你的引擎設定指南啟動它，並讓它維持繫結於`127.0.0.1`。在同一台電腦上安裝`cloudflared`：

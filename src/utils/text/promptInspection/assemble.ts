@@ -389,6 +389,7 @@ export interface PromptInspection {
   modelName: string;
   channelId: string;
   channelName: string;
+  isRpChannel: boolean;
   presetName: string | null;
   capturedAt: string;
   contextItems: StructuredContextItem[];
@@ -879,6 +880,7 @@ export async function assemblePromptInspection(request: PromptInspectionRequest)
     modelName: answeringState.llm.llm_codename,
     channelId: textChannel.id,
     channelName,
+    isRpChannel,
     presetName: presetData?.preset.preset_name ?? null,
     capturedAt: new Date().toISOString(),
     contextItems: novelaiRequest?.contextItems ?? truncation?.truncated ?? resolvedContextItems,

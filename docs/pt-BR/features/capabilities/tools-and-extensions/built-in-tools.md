@@ -32,7 +32,7 @@ Se um recurso parecer indisponível, pergunte a ela o motivo. Ela pode relatar o
 | Busca de tags no Danbooru | `{tag_search_tool}` | `danbooru_enabled` | Converte nomes de personagens, apelidos e palpites em tags exatas do Danbooru (consulte [Busca de tags no Danbooru](/features/capabilities/tools-and-extensions/danbooru/)). |
 | Busca de arte no Danbooru | `{booru_post_search_tool}` | `danbooru_enabled` | Envia até 4 imagens existentes do Danbooru para 1 ou 2 tags (consulte [Busca de arte e leitura de postagens](/features/capabilities/tools-and-extensions/danbooru/#art-search-and-post-reading)). |
 | Leitura de postagens no Danbooru | - | `danbooru_enabled` | Lê as tags agrupadas de uma postagem do Danbooru a partir de seu ID ou link. |
-| Gerar mensagem de voz | `{voice_message_tool}` | chave ElevenLabs + voz da persona + `voice_message_enabled` | Envia uma resposta de voz falada no Discord. |
+| Gerar mensagem de voz | `{voice_message_tool}` | modelo de fala + voz da persona + `voice_message_enabled` | Envia uma resposta de voz falada no Discord. |
 
 ### Blocos de prompt condicionais
 <!-- anchor: conditional-prompt-blocks -->

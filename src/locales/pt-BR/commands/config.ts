@@ -236,7 +236,7 @@ export default {
       voice_page_edit_design_button: `Editar Descrição de Voz`,
       voice_page_clear_design_button: `Remover Descrição de Voz`,
       voice_page_clear_provider_button: `Limpar Voz do Provedor`,
-      voice_page_reference_notice: `Adicione mais referências de voz em /config > Modelos > {page}.`,
+      voice_page_reference_notice: `Envie uma nova referência de voz a partir desta lista, ou gerencie a biblioteca em /config > Modelos > {page}.`,
       voice_page_provider_notice: `Mostrando apenas vozes fornecidas pela ElevenLabs.`,
       voice_page_no_usable_source: `Nenhuma voz salva corresponde aos modelos TTS deste servidor. Salve uma descrição para Design de Voz ou escolha uma referência compatível para Clone de Voz. Você pode trocar os modelos em {models}.`,
       voice_page_no_model_notice: `Nenhum modelo TTS está configurado para este servidor. Selecione um em {models}. Modelos de fala pessoais ainda podem atender seus donos.`,
@@ -1107,7 +1107,6 @@ export default {
       video_generation_disabled_direction:
         "A geração de vídeo está desativada. Ative-a em Plugins > Ferramentas Disponíveis.",
       video_generation_missing_model: `Nenhum modelo utilizável está configurado para geração de Vídeo.`,
-      endpoint_source_changed_direction: `**{endpoint}** agora está ativo. A fonte da fala mudou, então reatribua as vozes, se necessário.`,
       speech_capability_disabled_direction:
         "As mensagens de fala estão desativadas. Ative-as em Plugins > Ferramentas Disponíveis.",
       speech_capability_missing_endpoint: `Mensagens de fala ativadas, mas nenhum endpoint de Fala ativo configurado.`,
@@ -1333,6 +1332,10 @@ export default {
         success_description: `**{persona}** agora usará **{voice}** para mensagens de voz.`,
         cleared_title: `Voz da Persona Removida`,
         cleared_description: `A voz de fala de **{persona}** foi removida.`,
+        sample_added_description: `**{persona}** agora usará a nova amostra de voz **{name}** para mensagens de voz.
+
+Texto de referência: {ref_text_hint}`,
+        sample_added_unassigned_description: `**{name}** adicionada à biblioteca de amostras de voz, mas não foi possível atribuí-la a esta persona.`,
       },
       voice_design: {
         modal_title: `Descrição de Voz`,
@@ -1413,6 +1416,11 @@ Exagero: **{exaggeration}**`,
           audio_preview_unavailable: `Pré-visualização de áudio indisponível.`,
           sample_select_placeholder: `Selecione uma amostra de voz ou adicione uma…`,
           add_button: `+ Adicionar Amostra`,
+          import_button: `Importar do ElevenLabs`,
+          import_select: `Escolha um clone instantâneo de voz`,
+          import_unavailable: `Importação do ElevenLabs indisponível`,
+          import_empty: `Esta conta do ElevenLabs não possui clones instantâneos de voz para importar.`,
+          import_model_unavailable: `Selecione um modelo ElevenLabs para clonagem de voz para importar vozes da conta ElevenLabs do espaço de trabalho.`,
           remove_button: `Remover Amostra`,
           confirm_title: `Remover Amostra de Voz?`,
           confirm_description: `Remover **{name}** e limpá-la de {refs} persona(s)?`,

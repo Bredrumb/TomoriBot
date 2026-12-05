@@ -11,6 +11,10 @@ Cấp cho engine cục bộ của bạn một URL HTTPS công khai để lưu tr
 
 Cloudflare Tunnel [có sẵn trên gói Miễn phí](https://developers.cloudflare.com/tunnel/). Bạn cần một tên miền đang hoạt động trên Cloudflare; việc đăng ký tên miền và dịch vụ thượng nguồn của engine có thể phát sinh chi phí riêng.
 
+:::caution[Đừng lưu địa chỉ quick tunnel]
+`cloudflared tunnel --url` cấp một địa chỉ `trycloudflare.com` tạm thời mà Cloudflare [dành cho mục đích thử nghiệm](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/trycloudflare/). Địa chỉ này thay đổi mỗi lần bạn khởi chạy một quick tunnel mới, và quick tunnel không thể stream phản hồi văn bản. Thay vào đó, hãy dùng named tunnel bên dưới.
+:::
+
 ## 1. Cài đặt cloudflared
 
 Khởi động engine theo hướng dẫn thiết lập của nó và giữ nó liên kết với `127.0.0.1`. Cài đặt `cloudflared` trên chính máy tính đó:

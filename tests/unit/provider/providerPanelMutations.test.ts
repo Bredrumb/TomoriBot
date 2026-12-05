@@ -1,7 +1,9 @@
 import * as retention from "@/utils/db/repositories/ApiKeyRetentionRepository";
 import { createLlmRow, createPersona } from "../../helpers/fixtures";
 import * as dbClient from "@/utils/db/client";
-import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from "bun:test";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, mock, spyOn } from "bun:test";
+import { initializeLocalizer } from "@/utils/text/localizer";
+import { localizedCopy } from "../../helpers/localeCases";
 import type {
   LlmRow,
   SavedProviderConfigUpsert,
@@ -36,17 +38,6 @@ function dependencies(calls: string[]): AddServerProviderDependencies {
   return {
     validateElevenLabs: async () => ({ success: true }),
     validateBrave: async () => true,
-    registerEndpoint: async (input) => {
-      calls.push(`register:${input.capability}`);
-      return {
-        provider: `custom:${input.capability === "speech" ? 42 : 41}`,
-        customEndpoint: {
-          connection_id: input.capability === "speech" ? 42 : 41,
-          custom_endpoint_id: input.capability === "speech" ? 52 : 51,
-        },
-        modelId: null,
-      } as never;
-    },
     storeOptionalKey: async () => {
       calls.push("store-optional");
       return true;
@@ -89,6 +80,8 @@ function dependencies(calls: string[]): AddServerProviderDependencies {
   };
 }
 
+beforeAll(initializeLocalizer);
+
 describe("provider panel mutations", () => {
   it("validates, saves, and auto-activates a curated provider", async () => {
     const calls: string[] = [];
@@ -107,20 +100,55 @@ describe("provider panel mutations", () => {
     expect(calls).toEqual(["validate-curated", "encrypt", "build-config", "upsert", "activate-text"]);
   });
 
-  it("registers both ElevenLabs capabilities and returns their stable panel entry", async () => {
-    const calls: string[] = [];
-    const result = await addServerProvider(
-      { serverDiscId: "guild", actorDiscId: "actor", state: state(), provider: "elevenlabs", apiKey: "valid-api-key" },
-      dependencies(calls),
-    );
+  it("saves ElevenLabs as a speech-only provider and keeps the Clone choice only when replacing a live key", async () => {
+    const speechOnly = (calls: string[], existing: SavedProviderConfigUpsert | null) => ({
+      ...dependencies(calls),
+      loadSavedConfig: async () => existing as never,
+      activateSpeechDefaults: async (_scope: unknown, provider: string) => {
+        calls.push(`speech-defaults:${provider}`);
+        return true;
+      },
+      activateTranscriptionDefault: async (_scope: unknown, provider: string) => {
+        calls.push(`transcription-default:${provider}`);
+        return true;
+      },
+    });
+    const input = {
+      serverDiscId: "guild",
+      actorDiscId: "actor",
+      state: state(),
+      provider: "elevenlabs",
+      apiKey: "valid-api-key",
+    };
 
-    expect(result).toEqual({
+    const added: string[] = [];
+    expect(await addServerProvider(input, speechOnly(added, null))).toEqual({
       status: "success",
-      entryId: "endpoint:41",
-      displayName: "elevenlabs",
+      entryId: "provider:elevenlabs",
+      displayName: localizedCopy("en-US", "commands.providers.provider_elevenlabs"),
       updated: false,
     });
-    expect(calls).toEqual(["register:speech", "register:transcription", "refresh"]);
+    expect(added).toEqual([
+      "encrypt",
+      "build-config",
+      "upsert",
+      "speech-defaults:elevenlabs",
+      "transcription-default:elevenlabs",
+      "refresh",
+    ]);
+
+    const rekeyed: string[] = [];
+    const live = { server_id: 7, provider: "elevenlabs", api_key: Buffer.from("live") } as SavedProviderConfigUpsert;
+    expect(await addServerProvider(input, speechOnly(rekeyed, live))).toMatchObject({
+      status: "success",
+      updated: true,
+    });
+    expect(rekeyed).toEqual(["encrypt", "build-config", "upsert", "transcription-default:elevenlabs", "refresh"]);
+
+    const readded: string[] = [];
+    const expired = { server_id: 7, provider: "elevenlabs", api_key: null } as SavedProviderConfigUpsert;
+    expect(await addServerProvider(input, speechOnly(readded, expired))).toMatchObject({ status: "success" });
+    expect(readded).toContain("speech-defaults:elevenlabs");
   });
 
   it("validates and stores Brave without creating a model", async () => {

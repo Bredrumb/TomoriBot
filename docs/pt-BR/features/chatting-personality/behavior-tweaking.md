@@ -56,6 +56,8 @@ Cada servidor pode ter até 20 expressões personalizadas por padrão, compartil
 
 Todas as personas podem usar uma nova expressão personalizada. Para limitar o acesso a personas específicas, selecione a expressão e use `Adicionar Persona`. Remover a última persona da lista libera o acesso para todas novamente.
 
+Ela não usa emojis, figurinhas ou expressões personalizadas do servidor em canais de roleplay. Para permitir seu uso em um canal, remova-o de `Canais de Roleplay` em `/config` > `Canais` > `Regras de Canal`.
+
 ### Como ela usa as expressões
 
 Com o uso de figurinhas ativado em `/config` > `Plugins`, ela envia no máximo uma expressão por resposta, em uma mensagem própria antes, durante ou depois do texto. Ela não as usa em [canais de roleplay](#roleplay-channels). `/expressions manage` mostra quantas vezes as personas usaram cada expressão.

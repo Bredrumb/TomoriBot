@@ -40,6 +40,8 @@ Las expresiones permiten que tus personas reaccionen con más que palabras. Pued
 
 Los miembros con `Administrar servidor` abren `/expressions manage` para explorar todo en tres pestañas: `Emojis`, `Stickers` y `Personalizadas`.
 
+No usa emojis, stickers ni expresiones personalizadas del servidor en canales de juego de rol. Para permitirlos en un canal, quítalo de Canales de juego de rol en `/config` > `Canales` > Reglas del canal.
+
 ### Emojis y stickers de tu servidor
 
 Ejecuta `/expressions initialize` y observará cada emoji y sticker para aprender cuándo encaja. Los que se añadan después se mostrarán como no inicializados en `/expressions manage` hasta que lo vuelvas a ejecutar. Para corregirla, selecciona uno y elige `Editar` para cambiar su descripción y emoción, o `Borrar información` para eliminarlos.

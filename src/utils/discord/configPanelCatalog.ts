@@ -435,6 +435,8 @@ export type ConfigPanelRoute =
   | { action: "persona-select"; locale: string; personaId: number; page?: ConfigPage }
   | { action: "persona-page"; locale: string; personaId: number; start: number; page?: ConfigPage }
   | { action: "voice-select"; locale: string; personaId: number }
+  | { action: "voice-provider-open"; locale: string; personaId: number }
+  | { action: "voice-provider-page"; locale: string; personaId: number; start: number }
   | { action: "voice-page"; locale: string; personaId: number; start: number }
   | { action: "voice-chooser-cancel"; locale: string; personaId: number }
   | { action: "voice-priority-design" | "voice-priority-clone"; locale: string; personaId: number }
@@ -442,6 +444,7 @@ export type ConfigPanelRoute =
   | { action: "voice-design-open"; locale: string; personaId: number }
   | { action: "voice-design-submit"; locale: string; personaId: number; nonce: string }
   | { action: "voice-design-remove"; locale: string; personaId: number }
+  | { action: "voice-sample-assign-submit"; locale: string; personaId: number; nonce: string }
   | { action: "avatar-open"; locale: string; personaId: number }
   | { action: "avatar-submit"; locale: string; personaId: number; nonce: string }
   | { action: "rename-open"; locale: string; personaId: number }
@@ -553,6 +556,8 @@ export type ConfigPanelRoute =
   | { action: "nai-parameters-submit"; locale: string; nonce: string }
   | { action: "tts-parameters-open"; locale: string }
   | { action: "tts-parameters-submit"; locale: string; nonce: string }
+  | { action: "voice-sample-import-page"; locale: string; start: number }
+  | { action: "voice-sample-import-select"; locale: string; start: number }
   | { action: "voice-sample-select"; locale: string; start: number }
   | { action: "voice-sample-page"; locale: string; start: number }
   | { action: "voice-sample-add-open"; locale: string }
@@ -1008,6 +1013,8 @@ export const CONFIG_ROUTE_CODECS: ConfigRouteCodecs = {
   "persona-select": { wireToken: "persona-select", fields: [personaIdField, optionalPersonaPageField] },
   "persona-page": { wireToken: "persona-page", fields: [personaIdField, startField, optionalPersonaPageField] },
   "voice-select": { wireToken: "voice-select", fields: [personaIdField] },
+  "voice-provider-open": { wireToken: "voice-provider-open", fields: [personaIdField] },
+  "voice-provider-page": { wireToken: "voice-provider-page", fields: [personaIdField, startField] },
   "voice-page": { wireToken: "voice-page", fields: [personaIdField, startField] },
   "voice-chooser-cancel": { wireToken: "voice-choose-cancel", fields: [personaIdField] },
   "voice-priority-design": { wireToken: "voice-priority-design", fields: [personaIdField] },
@@ -1016,6 +1023,7 @@ export const CONFIG_ROUTE_CODECS: ConfigRouteCodecs = {
   "voice-design-open": { wireToken: "voice-design-open", fields: [personaIdField] },
   "voice-design-submit": { wireToken: "voice-design-sub", fields: [personaIdField, nonceField] },
   "voice-design-remove": { wireToken: "voice-design-rem", fields: [personaIdField] },
+  "voice-sample-assign-submit": { wireToken: "voice-sample-assign", fields: [personaIdField, nonceField] },
   "avatar-open": { wireToken: "avatar-open", fields: [personaIdField] },
   "avatar-submit": { wireToken: "avatar-submit", fields: [personaIdField, nonceField] },
   "rename-open": { wireToken: "rename-open", fields: [personaIdField] },
@@ -1138,6 +1146,8 @@ export const CONFIG_ROUTE_CODECS: ConfigRouteCodecs = {
   "nai-parameters-submit": { wireToken: "nai-params-sub", fields: [nonceField] },
   "tts-parameters-open": { wireToken: "tts-params-open", fields: [] },
   "tts-parameters-submit": { wireToken: "tts-params-sub", fields: [nonceField] },
+  "voice-sample-import-page": { wireToken: "vsample-import-page", fields: [startField] },
+  "voice-sample-import-select": { wireToken: "vsample-import-sel", fields: [startField] },
   "voice-sample-select": { wireToken: "vsample-select", fields: [startField] },
   "voice-sample-page": { wireToken: "vsample-page", fields: [startField] },
   "voice-sample-add-open": { wireToken: "vsample-add-open", fields: [] },

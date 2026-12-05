@@ -1,4 +1,3 @@
-import { loadSpeechRoutingPolicy } from "@/utils/db/repositories/SpeechRepository";
 import { resolveVoiceSourceCandidates } from "@/utils/speech/voiceSourceResolution";
 import { type BaseGuildTextChannel, ChannelType, type Client } from "discord.js";
 import type { TomoriState } from "@/types/db/schema";
@@ -10,12 +9,10 @@ import type {
   ToolContext,
 } from "@/types/tool/interfaces";
 import { assembleToolsForContext, createToolVariant } from "@/tools/assembly";
-import { ELEVENLABS_SERVICE_NAME } from "@/utils/audio/elevenLabsAccount";
 import { sql, withTransientDbRetry } from "@/utils/db/client";
 import { getGuildMcpManager } from "@/utils/mcp/guildMcpManager";
 import { log } from "@/utils/misc/logger";
 import { resolveSpeechTargets, speechTargetSource } from "@/utils/provider/speechEndpointResolver";
-import { hasOptApiKey } from "@/utils/security/crypto";
 import { getCachedTomoriState } from "@/utils/cache/tomoriStateCache";
 import { configToFeatureFlags } from "@/utils/tools/featureFlagMapper";
 import { applyToolActionAvailability } from "@/utils/tools/toolActions";
@@ -36,6 +33,8 @@ export async function refreshToolExecutionContext(context: ToolContext): Promise
     if (!current || current.server_id !== context.tomoriState.server_id) {
       return null;
     }
+    // The chat pipeline zeroes expression switches for roleplay channels, so the live guild values must not undo it.
+    const expressionsAllowed = !isRoleplayToolChannel(context);
     // Keep persona and personal-provider state, but re-read guild switches after cache invalidation.
     context = {
       ...context,
@@ -43,8 +42,8 @@ export async function refreshToolExecutionContext(context: ToolContext): Promise
         ...context.tomoriState,
         config: {
           ...context.tomoriState.config,
-          emoji_usage_enabled: current.config.emoji_usage_enabled,
-          sticker_usage_enabled: current.config.sticker_usage_enabled,
+          emoji_usage_enabled: expressionsAllowed && current.config.emoji_usage_enabled,
+          sticker_usage_enabled: expressionsAllowed && current.config.sticker_usage_enabled,
           web_search_enabled: current.config.web_search_enabled,
           self_teaching_enabled: current.config.self_teaching_enabled,
           manage_message_enabled: current.config.manage_message_enabled,
@@ -64,6 +63,14 @@ export async function refreshToolExecutionContext(context: ToolContext): Promise
     };
   }
   return context;
+}
+
+export function isRoleplayToolChannel(context: ToolContext): boolean {
+  const roleplayChannelIds = context.tomoriState.config.rp_channel_ids;
+  const parentId = context.channel.isThread() ? context.channel.parentId : null;
+  return (
+    roleplayChannelIds.includes(context.channel.id) || (parentId !== null && roleplayChannelIds.includes(parentId))
+  );
 }
 
 // Shared policy for declaration and dispatch because bot permissions do not authorize the invoking user.
@@ -226,16 +233,16 @@ export async function getAvailableToolsWithMCP(
 
     const serverIdNumber = stateForContext.server_id ? Number.parseInt(stateForContext.server_id, 10) : undefined;
     if (serverIdNumber) {
-      const targets = await resolveSpeechTargets(serverIdNumber, stateForContext.speechToolState?.userId);
-      const hasElevenLabsOptKey =
-        !targets.clone &&
-        (!stateForContext.speechToolState?.userId ||
-          (await loadSpeechRoutingPolicy(serverIdNumber, stateForContext.speechToolState.userId)).serverAllowed) &&
-        (await hasOptApiKey(serverIdNumber, ELEVENLABS_SERVICE_NAME));
+      const targets = await resolveSpeechTargets(
+        serverIdNumber,
+        stateForContext.speechToolState?.userId,
+        null,
+        Boolean(stateForContext.activePersonaVoiceId),
+      );
       const hasSpeechProvider =
         resolveVoiceSourceCandidates({
           targets: { design: speechTargetSource(targets.design), clone: speechTargetSource(targets.clone) },
-          legacyElevenLabsAvailable: !targets.clone && hasElevenLabsOptKey,
+          elevenLabsAvailable: Boolean(targets.elevenLabs),
           persona: {
             speech_voice_sample_id: stateForContext.activePersonaVoiceSampleId,
             speech_voice_id: stateForContext.activePersonaVoiceId,

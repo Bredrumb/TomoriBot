@@ -774,6 +774,7 @@ describe("isConfigRouteAuthorized", () => {
       { action: "voice-design-open", locale: "en-US", personaId: 5 },
       { action: "voice-design-submit", locale: "en-US", personaId: 5, nonce: "nonce1234567" },
       { action: "voice-design-remove", locale: "en-US", personaId: 5 },
+      { action: "voice-sample-assign-submit", locale: "en-US", personaId: 5, nonce: "nonce1234567" },
     ];
 
     for (const route of routes) {

@@ -328,6 +328,8 @@ const PERSONA_SPRITES_ACTION_BY_ROUTE: Partial<Record<ConfigPanelRoute["action"]
 export const PERSONA_VOICE_PAGE_BY_ROUTE: Partial<Record<ConfigPanelRoute["action"], ConfigPage>> = {
   "voice-select": "voice",
   "voice-page": "voice",
+  "voice-provider-open": "voice",
+  "voice-provider-page": "voice",
   "voice-chooser-cancel": "voice",
   "voice-priority-design": "voice",
   "voice-priority-clone": "voice",
@@ -335,6 +337,7 @@ export const PERSONA_VOICE_PAGE_BY_ROUTE: Partial<Record<ConfigPanelRoute["actio
   "voice-design-open": "voice",
   "voice-design-submit": "voice",
   "voice-design-remove": "voice",
+  "voice-sample-assign-submit": "voice",
 };
 
 export const BEHAVIOR_GENERAL_ACTION_BY_ROUTE: Partial<
@@ -692,6 +695,8 @@ export const MODELS_PAGE_BY_ROUTE: Partial<Record<ConfigPanelRoute["action"], Co
   "nai-parameters-submit": "image",
   "tts-parameters-open": "voices",
   "tts-parameters-submit": "voices",
+  "voice-sample-import-page": "voices",
+  "voice-sample-import-select": "voices",
   "voice-sample-select": "voices",
   "voice-sample-page": "voices",
   "voice-sample-add-open": "voices",

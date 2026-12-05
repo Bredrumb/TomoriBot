@@ -1,6 +1,11 @@
 import { createHash } from "node:crypto";
+import type { SQL } from "bun";
 import type { ProviderUsageContext } from "@/utils/provider/providerUsage";
-import { currentStoredCredentialActivity, withProviderUsageContext } from "@/utils/provider/providerUsage";
+import {
+  currentProviderUsageContext,
+  currentStoredCredentialActivity,
+  withProviderUsageContext,
+} from "@/utils/provider/providerUsage";
 import type { CredentialActivityReference } from "@/utils/db/repositories/ApiKeyRetentionRepository";
 
 export interface StoredCredentialActivity {
@@ -26,11 +31,33 @@ export async function withStoredCredentialUsage<T>(
   return await withProviderUsageContext(await storedCredentialUsageContext(ciphertext, apiKey), execute);
 }
 
-export async function recordStoredCredentialRequest(apiKey: string): Promise<void> {
+function storedCredentialActivityFor(apiKey: string): StoredCredentialActivity | undefined {
   const activity = currentStoredCredentialActivity();
-  if (!activity || activity.requestKeyDigest !== createHash("sha256").update(apiKey).digest("hex")) return;
+  return activity?.requestKeyDigest === createHash("sha256").update(apiKey).digest("hex") ? activity : undefined;
+}
+
+export async function recordStoredCredentialRequest(apiKey: string): Promise<void> {
+  const activity = storedCredentialActivityFor(apiKey);
+  if (!activity) return;
   const { recordCredentialRequestAttempt } = await import("@/utils/db/repositories/ApiKeyRetentionRepository");
   await recordCredentialRequestAttempt(activity.references);
+}
+
+export async function withStoredCredentialRequestsInTransaction<T>(
+  apiKey: string,
+  tx: SQL,
+  execute: () => Promise<T>,
+): Promise<T> {
+  const activity = storedCredentialActivityFor(apiKey);
+  if (!activity) return await execute();
+  const { recordCredentialRequestAttemptInTransaction } = await import(
+    "@/utils/db/repositories/ApiKeyRetentionRepository"
+  );
+  await recordCredentialRequestAttemptInTransaction(activity.references, tx);
+  return await withProviderUsageContext(
+    { ...currentProviderUsageContext(), storedCredentialActivity: undefined },
+    execute,
+  );
 }
 
 export function readApiKeyInactivityDays(value = process.env.API_KEY_INACTIVITY_DAYS): number | null {

@@ -42,7 +42,13 @@ function impersonationWebhookMessage(): Message {
 describe("user impersonation naming", () => {
   beforeEach(() => {
     clearWebhookIdentityCache();
-    cacheUserImpersonationWebhook("temp-hook", IMPERSONATED_USER_ID, "fixture-guild", "fixture-channel");
+    cacheUserImpersonationWebhook(
+      "temp-hook",
+      IMPERSONATED_USER_ID,
+      "fixture-guild",
+      "fixture-channel",
+      "user_impersonation",
+    );
     spyOn(serverRepository, "loadManagedWebhookByChannelAndWebhookId").mockResolvedValue(null);
     spyOn(userCache, "getCachedBlacklistStatus").mockResolvedValue(false);
     spyOn(userCache, "getCachedUserRow").mockImplementation(async (id: string) =>

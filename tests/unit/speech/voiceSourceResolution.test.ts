@@ -26,6 +26,13 @@ function makeEndpoint(
   } as unknown as CustomEndpointRow;
 }
 
+const ELEVENLABS_MODEL = speechModelSchema.parse({
+  speech_model_id: 9,
+  provider: "elevenlabs",
+  codename: "eleven_v4",
+  voice_mode: "clone",
+});
+
 const PERSONA_WITH_BOTH: VoiceSourcePersona = {
   speech_voice_sample_id: 12,
   speech_voice_design_prompt: "Warm, wholesome and very dark-toned",
@@ -85,9 +92,9 @@ describe("resolveVoiceSourceCapabilities", () => {
     });
   });
 
-  it("gives ElevenLabs neither shape", () => {
-    expect(resolveVoiceSourceCapabilities(makeEndpoint("elevenlabs"))).toEqual({
-      acceptsCloneShape: false,
+  it("accepts stored clone samples on ElevenLabs without direction", () => {
+    expect(resolveVoiceSourceCapabilities(ELEVENLABS_MODEL)).toEqual({
+      acceptsCloneShape: true,
       acceptsDesignShape: false,
       cloneInstructionsAvailable: false,
     });
@@ -95,6 +102,23 @@ describe("resolveVoiceSourceCapabilities", () => {
 });
 
 describe("resolveVoiceSourceCandidates", () => {
+  it("ranks standalone ElevenLabs voices after compatible samples and descriptions", () => {
+    const persona = {
+      speech_voice_id: "voice-id",
+      speech_voice_sample_id: 7,
+      speech_voice_design_prompt: "Warm narration",
+      voice_source_priority: "clone" as const,
+    };
+    const design = makeEndpoint("tts-clone", "voice-design");
+    const clone = makeEndpoint("tts-clone");
+    expect(
+      ids(resolveVoiceSourceCandidates({ targets: { design, clone }, persona, elevenLabsAvailable: true })),
+    ).toEqual(["persona-sample", "persona-design", "elevenlabs"]);
+    expect(ids(resolveVoiceSourceCandidates({ targets: { design, clone: ELEVENLABS_MODEL }, persona }))[0]).toBe(
+      "elevenlabs",
+    );
+  });
+
   it("resolves saved priority across hosted pairs and a shared Auto target as inputs or selections disappear", () => {
     const hosted = {
       design: speechModelSchema.parse({
@@ -191,7 +215,7 @@ describe("resolveVoiceSourceCandidates", () => {
 
   it("ignores both user-supplied options on ElevenLabs", () => {
     const candidates = resolveVoiceSourceCandidates({
-      targets: { design: makeEndpoint("elevenlabs"), clone: makeEndpoint("elevenlabs") },
+      targets: { design: ELEVENLABS_MODEL, clone: ELEVENLABS_MODEL },
       persona: PERSONA_WITH_ELEVENLABS_VOICE,
       uploadFilename: "mesu.wav",
       typedDesignPrompt: "Very happy and kind",

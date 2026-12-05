@@ -458,7 +458,6 @@ export async function validateDirectChatTrigger(params: {
   client: Client;
   message: Message;
   referencedMessage: Message | null;
-  guild: Guild | null;
   allPersonas: TomoriState[];
   tomoriState: TomoriState | null | undefined;
   isDMChannel: boolean;
@@ -484,7 +483,7 @@ export async function validateDirectChatTrigger(params: {
     if (isDirectReplyToBot(params.message, referenceMessage)) {
       isReplyToBot = true;
     } else if (referenceMessage.webhookId && !isMessageProxyMessage(referenceMessage)) {
-      const webhookReplyTarget = resolveReferencedWebhookTarget(referenceMessage, personaByNickname, params.guild);
+      const webhookReplyTarget = resolveReferencedWebhookTarget(referenceMessage, personaByNickname);
 
       if (webhookReplyTarget.replyPersona) {
         replyPersona = webhookReplyTarget.replyPersona;

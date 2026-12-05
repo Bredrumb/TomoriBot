@@ -1,5 +1,7 @@
 import {
   ELEVENLABS_API_BASE_URL,
+  elevenLabsErrorCode,
+  elevenLabsScriptMarkup,
   getElevenLabsTtsConfig,
   readElevenLabsErrorDetail,
   sanitizeElevenLabsTaggedScript,
@@ -10,13 +12,15 @@ export type ElevenLabsTtsErrorKind =
   | "invalid_request"
   | "timeout"
   | "request_failed"
-  | "invalid_response";
+  | "invalid_response"
+  | "voice_not_found"
+  | "elevenlabs_verification_required";
 
 export interface ElevenLabsTtsRequest {
   apiKey: string;
   voiceId: string;
   script: string;
-  modelId?: string;
+  modelId: string;
   voiceSettings?: Record<string, unknown>;
   abortSignal?: AbortSignal;
 }
@@ -84,6 +88,7 @@ export async function synthesizeSpeechWithElevenLabs(request: ElevenLabsTtsReque
     request.script,
     config.maxChars,
     config.stripUnsupportedTags,
+    elevenLabsScriptMarkup(request.modelId),
   );
   if (!rawScript || !captionText) {
     return {
@@ -102,6 +107,7 @@ export async function synthesizeSpeechWithElevenLabs(request: ElevenLabsTtsReque
       `${ELEVENLABS_API_BASE_URL}/v1/text-to-speech/${encodeURIComponent(request.voiceId)}?output_format=${encodeURIComponent(config.outputFormat)}`,
       {
         method: "POST",
+        redirect: "error",
         headers: {
           Accept: outputMetadata.contentType,
           "Content-Type": "application/json",
@@ -109,24 +115,29 @@ export async function synthesizeSpeechWithElevenLabs(request: ElevenLabsTtsReque
         },
         body: JSON.stringify({
           text: rawScript,
-          model_id: request.modelId ?? config.modelId,
+          model_id: request.modelId,
           ...(request.voiceSettings ? { voice_settings: request.voiceSettings } : {}),
         }),
         signal: request.abortSignal ? AbortSignal.any([controller.signal, request.abortSignal]) : controller.signal,
       },
     );
 
-    clearTimeout(timeoutId);
-
     if (!response.ok) {
+      const providerDetail = await readElevenLabsErrorDetail(response, request.apiKey);
+      const code = elevenLabsErrorCode(providerDetail);
       // Details reach the command reply and the voice tool's result to the model, so ElevenLabs'
       // own message travels only in providerDetail.
       return {
         success: false,
-        errorKind: "request_failed",
+        errorKind:
+          code === "voice_not_found"
+            ? "voice_not_found"
+            : code === "voice_not_verified" || code === "voice_requires_verification"
+              ? "elevenlabs_verification_required"
+              : "request_failed",
         statusCode: response.status,
         details: `HTTP ${response.status}`,
-        providerDetail: await readElevenLabsErrorDetail(response, request.apiKey),
+        providerDetail,
       };
     }
 
@@ -146,11 +157,10 @@ export async function synthesizeSpeechWithElevenLabs(request: ElevenLabsTtsReque
       contentType: response.headers.get("content-type") ?? outputMetadata.contentType,
       extension: outputMetadata.extension,
       cleanedCaptionText: captionText,
-      modelUsed: request.modelId ?? config.modelId,
+      modelUsed: request.modelId,
       voiceId: request.voiceId,
     };
   } catch (error) {
-    clearTimeout(timeoutId);
     if (error instanceof Error && error.name === "AbortError" && !request.abortSignal?.aborted) {
       return {
         success: false,
@@ -164,5 +174,7 @@ export async function synthesizeSpeechWithElevenLabs(request: ElevenLabsTtsReque
       errorKind: "request_failed",
       details: error instanceof Error ? error.message : String(error),
     };
+  } finally {
+    clearTimeout(timeoutId);
   }
 }

@@ -104,7 +104,7 @@ OpenRouter 是受支持的原生提供商。保存其密钥，打开其模型下
 ## 自定义端点
 <!-- anchor: custom-endpoints -->
 
-自定义端点允许你将自部署或代理支持的服务（Ollama、LM Studio、LiteLLM、vLLM、ComfyUI、本地TTS/STT）注册为标记的提供商捆绑包。
+自定义端点允许你将自部署或代理支持的服务（Ollama、LM Studio、LiteLLM、vLLM、ComfyUI、本地TTS/STT）注册为标记的提供商捆绑包。自定义语音合成和语音识别端点仅供服务器使用。
 
 - **服务器范围**：打开`/providers`注册和编辑服务器端点。
 - **个人范围**：打开`/personal providers`获取个人模型目录（参见[个性化](/zh-CN/features/knowledge/personalization/#your-own-providers)）。个人语音端点不是从`/personal config`中选择的。
@@ -178,7 +178,7 @@ OpenCode Go (`https://opencode.ai/zen/go/v1`) 和OpenCode Zen (`https://opencode
 
 | 提供方 | 文本转语音 | 语音识别 |
 |---|---|---|
-| ElevenLabs | ✅ | ✅ |
+| ElevenLabs | 声音克隆（`eleven_v4`、`eleven_v4_turbo`、`eleven_v3`、`eleven_multilingual_v2`） | ✅（`scribe_v3`、`scribe_v2`） |
 | Google Gemini | 语音设计 | ✅ |
 | Vertex AI（标准、全局） | 语音设计 | ✅ |
 | OpenRouter Fish | 声音克隆 | 否 |

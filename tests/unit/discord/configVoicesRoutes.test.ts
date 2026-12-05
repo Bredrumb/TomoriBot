@@ -1,3 +1,5 @@
+import { speechModelSchema } from "@/types/db/schema";
+import type { HostedSpeechTarget } from "@/utils/provider/speechEndpointResolver";
 import { beforeAll, describe, expect, it, spyOn } from "bun:test";
 import type { APIAttachment, Client } from "discord.js";
 import type { ServerSpeechConfigRow, TomoriState, VoiceSampleRow } from "@/types/db/schema";
@@ -29,6 +31,7 @@ import {
   createRouteInteraction,
   type RouteInteraction,
 } from "../../helpers/routeInteraction";
+import { localizedProse } from "../../helpers/localeCases";
 
 beforeAll(async () => initializeLocalizer());
 
@@ -165,6 +168,7 @@ function makeHarness(options: HarnessOptions = {}): Harness {
 
   const dependencies: Partial<ConfigRouteDependencies> = {
     resolveScope: async () => scope(),
+    resolveActiveSpeechEndpoint: async () => null,
     getPersonaAvatarData: async () => ({ url: null, files: [] }),
     createNonce: () => "nonce1234567",
     showModal: async (_interaction, payload) => {
@@ -305,6 +309,109 @@ function ttsModalFields(values: { cfgWeight?: string; exaggeration?: string } = 
 }
 
 describe("config voice sample routes", () => {
+  it("acknowledges the ElevenLabs chooser before loading it and rejects stale or unauthorized imports", async () => {
+    const choice = { voiceId: "owned_clone_id", name: "Harbor", fingerprint: "fp123456" };
+    for (const manager of [true, false]) {
+      const harness = makeHarness({ isManager: manager, samples: [] });
+      const loadCalls: boolean[] = [];
+      const elevenLabsClone: HostedSpeechTarget = {
+        kind: "hosted-model",
+        endpoint: null,
+        owner: { kind: "server", ownerId: 9 },
+        apiKey: "synthetic-server-key",
+        credentialId: 1,
+        credentialRevision: 1,
+        credentialProvider: "elevenlabs",
+        model: speechModelSchema.parse({
+          speech_model_id: 9,
+          provider: "elevenlabs",
+          codename: "eleven_v4",
+          voice_mode: "clone",
+        }),
+      };
+      let activeClone: HostedSpeechTarget | null = elevenLabsClone;
+      harness.dependencies.resolveActiveSpeechEndpoint = async (_serverId, mode) => {
+        expect(mode).toBe("clone");
+        return activeClone;
+      };
+      harness.dependencies.loadElevenLabsImportChoices = async () => {
+        loadCalls.push(currentInteraction?.deferred === true);
+        return [choice];
+      };
+      harness.dependencies.importElevenLabsVoice = async (_target, selected, name) => {
+        expect(selected).toEqual(choice);
+        expect(name).toBe(choice.name);
+        harness.operationCalls.push("import");
+        return { status: "success", sampleId: 1, durationMs: 1000, durationSecs: 1, refText: null };
+      };
+      const importButtonId = buildConfigRouteId({ action: "voice-sample-import-page", locale: "en-US", start: 0 });
+      const openImport = () =>
+        dispatch(harness, makeInteraction({ customId: importButtonId, kind: "button", harness, isManager: manager }));
+      const openLibrary = () =>
+        dispatch(
+          harness,
+          makeInteraction({
+            customId: buildConfigRouteId({ action: "voice-sample-page", locale: "en-US", start: 0 }),
+            kind: "button",
+            harness,
+            isManager: manager,
+          }),
+        );
+      if (manager) {
+        await openLibrary();
+        expect(JSON.stringify(harness.edits.at(-1))).toContain(importButtonId);
+      }
+      await openImport();
+      if (manager) {
+        const payload = JSON.stringify(harness.edits);
+        expect(payload).toContain(encodeVoiceSampleOptionValue(0, choice.fingerprint));
+        expect(payload).not.toContain(choice.voiceId);
+      }
+      const select = async (fingerprint: string) =>
+        dispatch(
+          harness,
+          makeInteraction({
+            customId: buildConfigRouteId({ action: "voice-sample-import-select", locale: "en-US", start: 0 }),
+            kind: "select",
+            harness,
+            isManager: manager,
+            values: [encodeVoiceSampleOptionValue(0, fingerprint)],
+          }),
+        );
+      await select("stale123");
+      expect(harness.operationCalls).toEqual([]);
+      await select(choice.fingerprint);
+      expect(harness.operationCalls).toEqual(manager ? ["import"] : []);
+      expect(loadCalls).toEqual(manager ? [true, true, true] : []);
+
+      if (manager) {
+        activeClone = {
+          ...elevenLabsClone,
+          credentialId: 2,
+          credentialProvider: "openrouter",
+          model: speechModelSchema.parse({
+            speech_model_id: 10,
+            provider: "openrouter",
+            codename: "fish-audio/s2.1-pro",
+            voice_mode: "clone",
+          }),
+        };
+        await openLibrary();
+        expect(JSON.stringify(harness.edits.at(-1))).not.toContain(importButtonId);
+        activeClone = null;
+        await openLibrary();
+        expect(JSON.stringify(harness.edits.at(-1))).not.toContain(importButtonId);
+        await openImport();
+        expect(JSON.stringify(harness.edits.at(-1))).toMatch(
+          localizedProse("en-US", "commands.config.panel.voices.page.import_model_unavailable"),
+        );
+        await select(choice.fingerprint);
+        expect(loadCalls).toEqual([true, true, true]);
+        expect(harness.operationCalls).toEqual(["import"]);
+      }
+    }
+  });
+
   it("loads speech settings and a clamped page from the full library", async () => {
     const state = makeState();
     const samples = Array.from({ length: CONFIG_VOICE_SAMPLE_PAGE_SIZE * 2 + 1 }, (_, index) => makeSample(index));

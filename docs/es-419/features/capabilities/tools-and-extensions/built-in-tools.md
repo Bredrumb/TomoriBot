@@ -32,7 +32,7 @@ Si una capacidad no parece estar disponible, pregúntale por qué. Puede informa
 | Búsqueda de etiquetas Danbooru | `{tag_search_tool}` | `danbooru_enabled` | Convierte nombres de personajes, apodos y conjeturas de etiquetas en etiquetas exactas de Danbooru (consulta [Búsqueda de etiquetas Danbooru](/features/capabilities/tools-and-extensions/danbooru/)). |
 | Búsqueda de arte Danbooru | `{booru_post_search_tool}` | `danbooru_enabled` | Publica hasta 4 imágenes existentes de Danbooru para 1 o 2 etiquetas (consulta [Búsqueda de arte y lectura de publicaciones](/features/capabilities/tools-and-extensions/danbooru/#art-search-and-post-reading)). |
 | Lectura de publicaciones Danbooru | - | `danbooru_enabled` | Lee las etiquetas agrupadas de una publicación de Danbooru a partir de su ID o enlace. |
-| Generar mensaje de voz | `{voice_message_tool}` | clave de ElevenLabs + voz de persona + `voice_message_enabled` | Envía una respuesta de voz hablada en Discord. |
+| Generar mensaje de voz | `{voice_message_tool}` | modelo de voz + voz de persona + `voice_message_enabled` | Envía una respuesta de voz hablada en Discord. |
 
 ### Bloques de prompt condicionales
 <!-- anchor: conditional-prompt-blocks -->

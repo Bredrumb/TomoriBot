@@ -24,10 +24,9 @@ import {
   buildConfigPermissionsManageModal,
 } from "@/utils/discord/ui/configBehaviorModals";
 import { buildConfigModalFieldId } from "@/utils/discord/ui/configModals";
-import { configRepository } from "@/utils/db/repositories";
+import { configRepository, llmProviderRepo } from "@/utils/db/repositories";
 import { invalidateTomoriStateCache } from "@/utils/cache/tomoriStateCache";
 import { ELEVENLABS_SERVICE_NAME } from "@/utils/audio/elevenLabsAccount";
-import { hasOptApiKey } from "@/utils/security/crypto";
 import { localizer } from "@/utils/text/localizer";
 import { replyPanelReceipt } from "@/utils/discord/ui/panel";
 
@@ -73,8 +72,14 @@ type ConfigPermissionManageRoute = Extract<
   { action: "permissions-manage-open" | "permissions-manage-submit" }
 >;
 
+async function hasElevenLabsCredential(serverId: number): Promise<boolean> {
+  // A failed read hides the voice toggle, because throwing would fail the repaint after another setting's write.
+  const saved = await llmProviderRepo.loadSavedProviderConfig(serverId, ELEVENLABS_SERVICE_NAME).catch(() => null);
+  return Boolean(saved?.api_key);
+}
+
 export async function loadConfigPermissionsView(state: TomoriState): Promise<ConfigPermissionsView> {
-  const includeElevenLabs = await hasOptApiKey(state.server_id, ELEVENLABS_SERVICE_NAME);
+  const includeElevenLabs = await hasElevenLabsCredential(state.server_id);
   const definitions = getCapabilitiesManagePermissionDefinitions({ includeElevenLabs });
   const definitionStates = Object.fromEntries(
     definitions.map((definition) => [definition.value, definition.getState(state.config)]),
@@ -168,7 +173,7 @@ async function runPermissionWrite(
   if (route.action !== "permissions-manage-submit") return null;
 
   const submitted = modal(interaction);
-  const authoritativeIncludeElevenLabs = await hasOptApiKey(state.server_id, ELEVENLABS_SERVICE_NAME);
+  const authoritativeIncludeElevenLabs = await hasElevenLabsCredential(state.server_id);
   if (authoritativeIncludeElevenLabs !== route.includeElevenLabs) {
     return { receipt: staleReceipt(route.locale) };
   }

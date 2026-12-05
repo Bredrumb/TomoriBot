@@ -186,6 +186,7 @@ async function createUserImpersonationTarget(
     webhookTargetChannel,
     context.impersonatedUserId,
     "TomoriBot user impersonation",
+    "user_impersonation",
   );
   return {
     webhook,

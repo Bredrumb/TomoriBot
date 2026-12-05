@@ -12,7 +12,7 @@ export interface ElevenLabsSttRequest {
   audioBuffer: Buffer;
   filename: string;
   mimeType?: string | null;
-  modelId?: string;
+  modelId: string;
 }
 
 export interface ElevenLabsSttResult {
@@ -49,7 +49,7 @@ export async function transcribeWithElevenLabs(request: ElevenLabsSttRequest): P
       }),
       request.filename,
     );
-    formData.append("model_id", request.modelId ?? config.modelId);
+    formData.append("model_id", request.modelId);
 
     const response = await fetch(`${ELEVENLABS_API_BASE_URL}/v1/speech-to-text`, {
       method: "POST",
@@ -108,8 +108,7 @@ export async function transcribeWithElevenLabs(request: ElevenLabsSttRequest): P
     return {
       success: true,
       transcriptText,
-      modelUsed:
-        typeof responseJson?.model_id === "string" ? responseJson.model_id : (request.modelId ?? config.modelId),
+      modelUsed: typeof responseJson?.model_id === "string" ? responseJson.model_id : request.modelId,
       detectedLanguage:
         typeof responseJson?.language_code === "string"
           ? responseJson.language_code
