@@ -1,4 +1,5 @@
-import { customEndpointSchema } from "@/types/db/schema";
+import { speechModelSchema } from "@/types/db/schema";
+import type { ElevenLabsSpeechTarget } from "@/utils/provider/speechEndpointResolver";
 import { beforeAll, describe, expect, it, spyOn } from "bun:test";
 import type { APIAttachment, Client } from "discord.js";
 import type { ServerSpeechConfigRow, TomoriState, VoiceSampleRow } from "@/types/db/schema";
@@ -311,22 +312,22 @@ describe("config voice sample routes", () => {
     for (const manager of [true, false]) {
       const harness = makeHarness({ isManager: manager, samples: [] });
       const loadCalls: boolean[] = [];
-      harness.dependencies.resolveRegisteredElevenLabsTarget = async () => ({
-        kind: "custom-endpoint",
-        owner: { kind: "server", ownerId: 9 },
-        apiKey: "synthetic-server-key",
-        credential: { id: 1, revision: 1 },
-        endpoint: customEndpointSchema.parse({
-          connection_id: 1,
-          custom_endpoint_id: 1,
-          server_id: 9,
-          label: "elevenlabs",
-          capability: "speech",
-          api_style: "elevenlabs",
-          endpoint_url: "https://api.elevenlabs.io",
-          requires_auth: true,
-        }),
-      });
+      harness.dependencies.resolveRegisteredElevenLabsTarget = async () =>
+        ({
+          kind: "hosted-model",
+          endpoint: null,
+          owner: { kind: "server", ownerId: 9 },
+          apiKey: "synthetic-server-key",
+          credentialId: 1,
+          credentialRevision: 1,
+          credentialProvider: "elevenlabs",
+          model: speechModelSchema.parse({
+            speech_model_id: 9,
+            provider: "elevenlabs",
+            codename: "eleven_v4",
+            voice_mode: "clone",
+          }),
+        }) as ElevenLabsSpeechTarget;
       harness.dependencies.loadElevenLabsImportChoices = async () => {
         loadCalls.push(currentInteraction?.deferred === true);
         return [choice];

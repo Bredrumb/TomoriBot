@@ -205,7 +205,6 @@ export default {
     field_st_preset_nodes: `ST 預設集節點`,
     field_st_preset_nodes_value: `已啟用 {enabled}/{total}`,
     optional_api_service_brave: `Brave Search`,
-    optional_api_service_elevenlabs: `ElevenLabs`,
     mcp_server_type_custom: `自訂`,
     mcp_server_type_web_search: `網頁搜尋`,
     mcp_server_type_url_fetcher: `URL 擷取器`,

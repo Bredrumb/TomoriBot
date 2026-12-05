@@ -1,5 +1,6 @@
 import type { SQL } from "bun";
 import { cleanupElevenLabsVoiceBindings } from "@/utils/speech/elevenLabsVoiceLifecycle";
+import { DEFAULT_TTS_MODEL_ID, ELEVENLABS_SERVICE_NAME } from "@/utils/audio/elevenLabsShared";
 import type { CustomEndpointRow, VoiceSampleRow, SpeechModelRow, TranscriptionModelRow } from "@/types/db/schema";
 import {
   speechModelSchema,
@@ -18,8 +19,6 @@ import type {} from "./IRepository";
 import { createHash } from "node:crypto";
 
 export type EndpointCredentialRow = {
-  id: number;
-  credential_revision: number;
   api_key: Buffer;
   key_version: number;
 };
@@ -73,6 +72,45 @@ export async function loadHostedSpeechSelection(
   return {
     model: speechModelSchema.parse(row),
     owner: { kind: "server", ownerId: serverId },
+    credentialId: row.credential_id,
+    credentialRevision: row.credential_revision,
+    credentialProvider: row.credential_provider,
+    apiKey: row.api_key,
+    keyVersion: row.key_version,
+  };
+}
+
+export async function loadElevenLabsSpeechSelection(
+  owner: OpenRouterModelScope,
+): Promise<HostedSpeechSelection | null> {
+  const [row] =
+    owner.kind === "personal"
+      ? await sql`
+          SELECT m.*, c.provider AS credential_provider, c.user_saved_config_id AS credential_id, c.credential_revision,
+            c.api_key, c.key_version
+          FROM user_saved_provider_configs c JOIN speech_models m ON m.provider = c.provider
+            AND (m.speech_model_id = c.speech_clone_model_id OR m.codename = ${DEFAULT_TTS_MODEL_ID})
+          WHERE c.user_id = ${owner.ownerId} AND c.provider = ${ELEVENLABS_SERVICE_NAME} AND NOT m.is_deprecated
+            AND EXISTS (
+              SELECT 1 FROM user_saved_provider_configs e
+              WHERE e.user_id = c.user_id AND 'speech_clone' = ANY(e.enabled_capabilities)
+            )
+          ORDER BY m.speech_model_id = c.speech_clone_model_id DESC NULLS LAST LIMIT 1
+        `
+      : await sql`
+          SELECT m.*, c.provider AS credential_provider, c.saved_config_id AS credential_id, c.credential_revision,
+            c.api_key, c.key_version
+          FROM saved_provider_configs c
+          LEFT JOIN server_speech_configs s ON s.server_id = c.server_id
+          JOIN speech_models m ON m.provider = c.provider
+            AND (m.speech_model_id = s.speech_clone_model_id OR m.codename = ${DEFAULT_TTS_MODEL_ID})
+          WHERE c.server_id = ${owner.ownerId} AND c.provider = ${ELEVENLABS_SERVICE_NAME} AND NOT m.is_deprecated
+          ORDER BY m.speech_model_id = s.speech_clone_model_id DESC NULLS LAST LIMIT 1
+        `;
+  if (!row?.api_key) return null;
+  return {
+    model: speechModelSchema.parse(row),
+    owner,
     credentialId: row.credential_id,
     credentialRevision: row.credential_revision,
     credentialProvider: row.credential_provider,
@@ -325,61 +363,6 @@ export async function setHostedTranscriptionSelection(
   }
 }
 
-export async function setPersonalElevenLabsSelection(
-  userId: number,
-  provider: string,
-  capability: "speech_clone" | "transcription",
-  onlyIfUnassigned = false,
-): Promise<boolean> {
-  try {
-    const discordId = await sql.begin(async (tx) => {
-      const [user] = await tx`SELECT user_disc_id FROM users WHERE user_id = ${userId} FOR UPDATE`;
-      if (!user) throw new Error("Personal speech owner missing");
-      const [credential] = await tx`
-        SELECT c.user_saved_config_id
-        FROM user_saved_provider_configs c
-        JOIN custom_endpoint_connections conn ON c.provider = 'custom:' || conn.connection_id
-        WHERE c.user_id = ${userId} AND c.provider = ${provider} AND c.api_key IS NOT NULL
-          AND conn.user_id = c.user_id AND conn.server_id IS NULL
-          AND conn.capability = ${capability === "speech_clone" ? "speech" : "transcription"}
-          AND conn.api_style = ${capability === "speech_clone" ? "elevenlabs" : "elevenlabs-transcription"}
-          AND EXISTS (SELECT 1 FROM custom_endpoints WHERE connection_id = conn.connection_id)
-        FOR UPDATE OF c
-      `;
-      if (!credential) throw new Error("Matching ElevenLabs credentials missing");
-      if (onlyIfUnassigned) {
-        const [existing] = await tx`
-          SELECT 1 FROM user_saved_provider_configs
-          WHERE user_id = ${userId} AND ${capability} = ANY(assigned_capabilities)
-        `;
-        if (existing) return null;
-      }
-      await tx`
-        UPDATE user_saved_provider_configs SET
-          speech_clone_model_id = CASE WHEN ${capability} = 'speech_clone' THEN NULL ELSE speech_clone_model_id END,
-          transcription_model_id = CASE WHEN ${capability} = 'transcription' THEN NULL ELSE transcription_model_id END,
-          assigned_capabilities = array_remove(assigned_capabilities, ${capability}),
-          enabled_capabilities = array_remove(enabled_capabilities, ${capability})
-        WHERE user_id = ${userId} AND ${capability} = ANY(assigned_capabilities)
-      `;
-      await tx`
-        UPDATE user_saved_provider_configs SET
-          speech_clone_model_id = CASE WHEN ${capability} = 'speech_clone' THEN NULL ELSE speech_clone_model_id END,
-          transcription_model_id = CASE WHEN ${capability} = 'transcription' THEN NULL ELSE transcription_model_id END,
-          assigned_capabilities = array_append(assigned_capabilities, ${capability}),
-          enabled_capabilities = array_append(enabled_capabilities, ${capability})
-        WHERE user_saved_config_id = ${credential.user_saved_config_id}
-      `;
-      return user.user_disc_id as string;
-    });
-    if (discordId) invalidateTomoriStateCache(discordId);
-    return true;
-  } catch (error) {
-    log.error("SpeechRepository.setPersonalElevenLabsSelection failed", error, { metadata: { userId, capability } });
-    return false;
-  }
-}
-
 export async function hasTranscriptionSelection(scope: OpenRouterModelScope): Promise<boolean> {
   const rows =
     scope.kind === "server"
@@ -392,7 +375,7 @@ export async function hasTranscriptionSelection(scope: OpenRouterModelScope): Pr
         `
       : await sql`
           SELECT 1 FROM user_saved_provider_configs WHERE user_id = ${scope.ownerId}
-            AND 'transcription' = ANY(assigned_capabilities)
+            AND transcription_model_id IS NOT NULL AND 'transcription' = ANY(assigned_capabilities)
         `;
   return rows.length > 0;
 }
@@ -802,24 +785,20 @@ export async function setSpeechEndpointSelection(
 }
 
 export async function loadEndpointCredentials(
-  owner: OpenRouterModelScope,
+  serverId: number,
   providerName: string,
 ): Promise<EndpointCredentialRow | null> {
   try {
-    const [row] =
-      owner.kind === "personal"
-        ? await sql`
-          SELECT user_saved_config_id AS id, credential_revision, api_key, key_version FROM user_saved_provider_configs
-          WHERE user_id = ${owner.ownerId} AND provider = ${providerName}
-        `
-        : await sql`
-          SELECT saved_config_id AS id, credential_revision, api_key, key_version FROM saved_provider_configs
-          WHERE server_id = ${owner.ownerId} AND provider = ${providerName}
-        `;
+    const [row] = await sql`
+      SELECT api_key, key_version FROM saved_provider_configs
+      WHERE server_id = ${serverId}
+        AND provider = ${providerName}
+      LIMIT 1
+    `;
     if (!row?.api_key) return null;
-    return row as EndpointCredentialRow;
+    return { api_key: row.api_key as Buffer, key_version: (row.key_version as number) ?? 1 };
   } catch (error) {
-    log.error("SpeechRepository.loadEndpointCredentials failed", error, { metadata: { owner } });
+    log.error(`SpeechRepository.loadEndpointCredentials: failed for server ${serverId}`, error);
     return null;
   }
 }

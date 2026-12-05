@@ -185,8 +185,6 @@ export default {
       cooldown_active: `這個伺服器的管理員設定了冷卻時間。請等待 **{seconds}** 秒後，再使用 \`/generate voice-message\`。這個冷卻與訊息觸發及其他手動指令共用。`,
       channel_not_whitelisted: `這個伺服器啟用了白名單限制。\`/generate voice-message\` 只能在白名單頻道、由具備白名單身分組的成員使用，而且只能用於這個頻道允許的人格。`,
       persona_access_blocked: `你目前的白名單權限與個人聚光燈設定，不允許該人格在這個頻道發言，因此這則語音訊息沒有生成。`,
-      no_api_key_title: `🔴 沒有語音 API 金鑰`,
-      no_api_key_description: `使用中的 ElevenLabs 語音端點沒有這個伺服器的已儲存憑證。伺服器管理員可以用 \`/providers\` 新增。`,
       upload_invalid_format_title: `🔴 不支援的音訊格式`,
       upload_invalid_format_description: `請附上 WAV、MP3、OGG、FLAC、M4A 或 AAC 等音訊片段。`,
       upload_too_large_title: `🔴 語音樣本太大`,

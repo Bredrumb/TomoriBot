@@ -100,7 +100,6 @@ function endpointEntry(
     displayName,
     savedAt: null,
     connectionIds: [id],
-    isPreset: false,
     connectionDetails: [
       {
         connectionId: id,
@@ -378,7 +377,6 @@ describe("Decision registration controls", () => {
         ...endpoint,
         kind: "endpoint",
         connectionIds: [1],
-        isPreset: false,
         connectionDetails: [
           {
             connectionId: 1,

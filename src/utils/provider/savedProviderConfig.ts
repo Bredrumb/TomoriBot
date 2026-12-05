@@ -314,7 +314,7 @@ function savedProviderSelectionServesCapability(
   if (!isCustomProvider(provider)) {
     switch (capability) {
       case "text":
-        return true;
+        return getStaticProviderInfo(provider) !== null;
       case "embedding":
         return supportsEmbeddingCapability(provider);
       case "image":
@@ -356,6 +356,8 @@ async function filterSavedProvidersByCapability<
   );
   const availableConfigs = savedConfigs.filter((_config, index) => available[index]);
   if (capability === "speech_design" || capability === "speech_clone") {
+    // Speech is a hosted-model capability only: custom speech endpoints are activated per server,
+    // and a provider qualifies only while its key can reach a usable model for the mode.
     const mode = capability === "speech_design" ? "design" : "clone";
     const servesMode = await Promise.all(
       availableConfigs.map(
@@ -415,17 +417,7 @@ export async function loadUserSavedProvidersForCapability(
   capability: SavedProviderCapability,
 ): Promise<UserSavedProviderConfigRow[]> {
   const savedConfigs = await llmProviderRepo.loadUserSavedProviderConfigs(userId);
-  const hosted = await filterSavedProvidersByCapability(savedConfigs, capability, {
-    kind: "personal",
-    ownerId: userId,
-  });
-  if (capability !== "speech_clone" && capability !== "transcription") return hosted;
-  const endpoints = await llmProviderRepo.loadCustomEndpointsForUser(userId);
-  const style = capability === "speech_clone" ? "elevenlabs" : "elevenlabs-transcription";
-  const endpointProviders = new Set(
-    endpoints.filter((endpoint) => endpoint.api_style === style).map((endpoint) => `custom:${endpoint.connection_id}`),
-  );
-  return [...hosted, ...savedConfigs.filter((config) => config.api_key && endpointProviders.has(config.provider))];
+  return await filterSavedProvidersByCapability(savedConfigs, capability, { kind: "personal", ownerId: userId });
 }
 
 // Moves api_key with the overridden model and clears it when savedConfig is absent, preventing the base key from

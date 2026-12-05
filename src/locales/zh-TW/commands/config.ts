@@ -1073,7 +1073,6 @@ export default {
       image_generation_missing_model: `圖片生成沒有設定可用的模型。`,
       video_generation_disabled_direction: "影片生成已停用。 請在外掛 > 可用工具底下啟用。",
       video_generation_missing_model: `影片生成沒有設定可用的模型。`,
-      endpoint_source_changed_direction: `**{endpoint}** 現在是使用中端點。語音來源已變更，需要的話請重新指派語音。`,
       speech_capability_disabled_direction: "語音訊息已停用。 請在外掛 > 可用工具底下啟用。",
       speech_capability_missing_endpoint: `語音訊息已啟用，但沒有設定使用中的語音端點。`,
       manage_providers_hint: `使用 \`/providers\` 加入更多模型選擇。`,

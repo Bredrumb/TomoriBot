@@ -268,7 +268,7 @@ export async function loadConfigModelChoices(
 }
 
 type ConfigModelSetResult =
-  | { status: "success"; modelName: string; reembedded: boolean; sourceChanged?: boolean }
+  | { status: "success"; modelName: string; reembedded: boolean }
   | { status: "already-selected"; modelName: string }
   | { status: "openrouter-moved" }
   | { status: "provider-denied"; denied: ProviderRequestDeniedError }
@@ -488,7 +488,7 @@ async function setServerTranscriptionTarget(
       customEndpointId: choice.id,
     });
     if (result.status === "success") {
-      return { status: "success", modelName: choice.name, reembedded: false, sourceChanged: result.sourceChanged };
+      return { status: "success", modelName: choice.name, reembedded: false };
     }
     return result.status === "already-active" ? { status: "already-selected", modelName: choice.name } : result;
   }
@@ -529,7 +529,7 @@ async function setServerSpeechTarget(
       customEndpointId: choice.id,
     });
     if (result.status === "success") {
-      return { status: "success", modelName: choice.name, reembedded: false, sourceChanged: result.sourceChanged };
+      return { status: "success", modelName: choice.name, reembedded: false };
     }
     return result.status === "already-active" ? { status: "already-selected", modelName: choice.name } : result;
   }

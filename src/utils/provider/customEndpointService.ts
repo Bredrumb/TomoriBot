@@ -1,4 +1,3 @@
-import { setPersonalElevenLabsSelection } from "@/utils/db/repositories/SpeechRepository";
 import type {
   CustomEndpointApiStyle,
   CustomEndpointCapability,
@@ -377,12 +376,6 @@ async function activatePersonalCustomEndpointForCapability(params: {
   modelId: number | null;
   seesImages: boolean;
 }): Promise<boolean> {
-  if (params.endpoint.api_style === "elevenlabs") {
-    return await setPersonalElevenLabsSelection(params.userId, params.provider, "speech_clone");
-  }
-  if (params.endpoint.api_style === "elevenlabs-transcription") {
-    return await setPersonalElevenLabsSelection(params.userId, params.provider, "transcription", true);
-  }
   const capability = toPersonalModelCapability(params.capability);
   if (!capability) {
     return true;
@@ -676,18 +669,16 @@ export async function registerCustomEndpoint(
       return null;
     }
 
-    const defaulted =
-      (!serverScope && (input.apiStyle === "elevenlabs" || input.apiStyle === "elevenlabs-transcription")) ||
-      (await llmProviderRepo.setDefaultCustomEndpoint(
-        {
-          serverId: input.scope.kind === "server" ? input.scope.ownerId : null,
-          userId: input.scope.kind === "personal" ? input.scope.ownerId : null,
-          capability: input.capability,
-          customEndpointId: activationEndpointId,
-          clearScope: input.capability === "speech" || input.capability === "transcription" ? "capability" : "label",
-        },
-        serverScope ? { serverDiscId: serverScope.serverDiscId } : {},
-      ));
+    const defaulted = await llmProviderRepo.setDefaultCustomEndpoint(
+      {
+        serverId: input.scope.kind === "server" ? input.scope.ownerId : null,
+        userId: input.scope.kind === "personal" ? input.scope.ownerId : null,
+        capability: input.capability,
+        customEndpointId: activationEndpointId,
+        clearScope: input.capability === "speech" || input.capability === "transcription" ? "capability" : "label",
+      },
+      serverScope ? { serverDiscId: serverScope.serverDiscId } : {},
+    );
 
     if (!defaulted) {
       return null;

@@ -1767,6 +1767,11 @@ describe("Persona Voice page text and component budgeting", () => {
     })),
   });
 
+  const elevenLabsVoiceView = (): ConfigPersonaVoiceView => ({
+    ...makePersonaVoiceView("tts-clone"),
+    elevenLabsAvailable: true,
+  });
+
   const buildVoicePayload = (
     locale: string,
     receipt: boolean,
@@ -1987,7 +1992,7 @@ describe("Persona Voice page text and component budgeting", () => {
     for (const personaVoiceView of [
       makePersonaVoiceView(null),
       makePersonaVoiceView("tts-clone", VOICE_SAMPLES, false),
-      makePersonaVoiceView("elevenlabs"),
+      elevenLabsVoiceView(),
     ]) {
       const payload = buildVoicePayload("en-US", false, { personaVoiceView });
       const finalTextDisplay = getTextDisplays(payload).at(-1);
@@ -2080,7 +2085,7 @@ describe("Persona Voice page text and component budgeting", () => {
                   ),
                   selectedPersonaAvatarUrl: avatarPresent ? "https://cdn.example/avatar.png" : null,
                   personaVoiceView: {
-                    ...makePersonaVoiceView("elevenlabs"),
+                    ...elevenLabsVoiceView(),
                     effectiveSource,
                     effectiveTarget: "ElevenLabs",
                   },
@@ -2120,7 +2125,7 @@ describe("Persona Voice page text and component budgeting", () => {
     cases.expectNoFailures();
 
     const onePage = buildVoicePayload("en-US", false, {
-      personaVoiceView: makePersonaVoiceView("elevenlabs"),
+      personaVoiceView: elevenLabsVoiceView(),
       personaVoiceRemoteView: { voices: remoteView.voices?.slice(0, 25), catalogFingerprint: "short-catalog" },
     });
     expect(
@@ -2130,7 +2135,7 @@ describe("Persona Voice page text and component budgeting", () => {
     const coveredPositions = new Set<number>();
     for (const pageStart of [0, 25, 50]) {
       const pagePayload = buildVoicePayload("en-US", false, {
-        personaVoiceView: makePersonaVoiceView("elevenlabs"),
+        personaVoiceView: elevenLabsVoiceView(),
         personaVoiceRemoteView: { ...remoteView, pageStart: undefined },
         personaVoicePageStart: pageStart,
       });

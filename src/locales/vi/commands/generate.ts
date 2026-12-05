@@ -185,8 +185,6 @@ export default {
       cooldown_active: `Quản trị viên máy chủ đã thiết lập cooldown. Vui lòng đợi **{seconds}** giây trước khi dùng lại \`/generate voice-message\`. Cooldown này dùng chung với từ kích hoạt tin nhắn và các lệnh thủ công khác.`,
       channel_not_whitelisted: `Máy chủ này đang bật giới hạn whitelist. \`/generate voice-message\` chỉ có thể dùng trong các kênh thuộc whitelist bởi thành viên có vai trò trong whitelist, và chỉ với các persona được phép trong kênh này.`,
       persona_access_blocked: `Quyền whitelist hiện tại và cài đặt spotlight cá nhân của bạn không cho phép persona đó lên tiếng trong kênh này, vì vậy tin nhắn thoại chưa được tạo.`,
-      no_api_key_title: `🔴 Thiếu API key giọng nói`,
-      no_api_key_description: `Endpoint giọng nói ElevenLabs đang hoạt động không có thông tin xác thực đã lưu cho máy chủ này. Quản trị viên máy chủ có thể thêm bằng \`/providers\`.`,
       upload_invalid_format_title: `🔴 Định dạng âm thanh không hỗ trợ`,
       upload_invalid_format_description: `Hãy đính kèm đoạn âm thanh như WAV, MP3, OGG, FLAC, M4A hoặc AAC.`,
       upload_too_large_title: `🔴 Mẫu giọng nói quá lớn`,

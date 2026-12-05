@@ -457,13 +457,6 @@ export async function handlePersonalConfigModalOpen(
         else if (route.capability === "speech_clone") currentModelId = currentConfig.speech_clone_model_id ?? null;
         else if (route.capability === "transcription") currentModelId = currentConfig.transcription_model_id ?? null;
       }
-      if (
-        currentConfig?.assigned_capabilities.includes(route.capability) &&
-        (route.capability === "speech_clone" || route.capability === "transcription") &&
-        provider.startsWith("custom:")
-      ) {
-        currentModelId = availableModels[0]?.id ?? null;
-      }
       const nonce = dependencies.createNonce();
       await dependencies.showModelSelectModal(
         interaction,

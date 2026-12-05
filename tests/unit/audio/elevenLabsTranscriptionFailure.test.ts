@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import { Collection, type Attachment, type Message } from "discord.js";
-import type { CustomEndpointRow } from "@/types/db/schema";
+import { transcriptionModelSchema } from "@/types/db/schema";
 import { transcribeMessageAudioAttachment } from "@/utils/audio/audioAttachmentTranscription";
 import { log } from "@/utils/misc/logger";
 import * as speechEndpointResolver from "@/utils/provider/speechEndpointResolver";
@@ -9,6 +9,10 @@ import { stubGlobalFetch } from "../../helpers/fetchStub";
 
 const SERVER_ID = 7;
 const API_KEY = "synthetic-elevenlabs-transcription-key";
+
+function scribe(codename: string) {
+  return transcriptionModelSchema.parse({ transcription_model_id: 5, provider: "elevenlabs", codename });
+}
 
 function audioMessage(): Message {
   const attachment = {
@@ -31,9 +35,12 @@ describe("ElevenLabs transcription failure reporting", () => {
     detail = { status: "synthetic_outage", message: `rejected ${API_KEY}` };
     resolver = spyOn(speechEndpointResolver, "resolveTranscriptionTargets").mockResolvedValue([
       {
-        kind: "custom-endpoint",
+        kind: "hosted-model",
+        model: scribe("scribe_v3"),
         owner: { kind: "personal", ownerId: 11 },
-        endpoint: { api_style: "elevenlabs-transcription", requires_auth: true } as CustomEndpointRow,
+        credentialId: 3,
+        credentialRevision: 1,
+        credentialProvider: "elevenlabs",
         apiKey: API_KEY,
       },
     ]);
@@ -49,6 +56,24 @@ describe("ElevenLabs transcription failure reporting", () => {
 
   afterEach(() => {
     for (const spy of spies.splice(0)) spy.mockRestore();
+  });
+
+  it("sends the selected Scribe model", async () => {
+    for (const codename of ["scribe_v3", "scribe_v2"]) {
+      const [target] = await resolver(SERVER_ID);
+      if (!target || target.kind !== "hosted-model") throw new Error("Missing hosted transcription fixture");
+      resolver.mockResolvedValue([{ ...target, model: scribe(codename) }]);
+      const sentModels: Array<FormDataEntryValue | null> = [];
+      spies.push(
+        stubGlobalFetch((_input, init) => {
+          sentModels.push((init?.body as FormData).get("model_id"));
+          return Response.json({ text: "Transcript", model_id: codename });
+        }),
+      );
+      const result = await transcribeMessageAudioAttachment(audioMessage(), SERVER_ID);
+      expect(result.transcriptText).toBe("Transcript");
+      expect(sentModels).toEqual([codename]);
+    }
   });
 
   it("keeps a key ID pasted as the key out of error logs although ElevenLabs answers it with a 400", async () => {

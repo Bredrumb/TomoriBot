@@ -4,7 +4,6 @@ import type {
   UserSavedProviderConfigRow,
   UserSavedProviderConfigUpsert,
 } from "@/types/db/schema";
-import { isCustomProvider } from "@/utils/provider/customProviderUtils";
 import { configRepository, llmModelRepo, llmProviderRepo } from "@/utils/db/repositories";
 import {
   getNovelAIProfile,
@@ -40,15 +39,9 @@ export function hasConfiguredPersonalModel(
     case "speech_design":
       return row.speech_design_model_id != null;
     case "speech_clone":
-      return (
-        row.speech_clone_model_id != null ||
-        (isCustomProvider(row.provider) && row.assigned_capabilities.includes(capability))
-      );
+      return row.speech_clone_model_id != null;
     case "transcription":
-      return (
-        row.transcription_model_id != null ||
-        (isCustomProvider(row.provider) && row.assigned_capabilities.includes(capability))
-      );
+      return row.transcription_model_id != null;
   }
 }
 

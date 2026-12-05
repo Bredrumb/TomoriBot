@@ -175,17 +175,6 @@ async function loadPersonalCatalogModels(
   locale: string,
 ): Promise<ModelSelectChoice[]> {
   try {
-    const connection = parseCustomProvider(provider);
-    if (connection && (capability === "speech_clone" || capability === "transcription")) {
-      const style = capability === "speech_clone" ? "elevenlabs" : "elevenlabs-transcription";
-      return (await llmProviderRepo.loadCustomEndpointsForUser(userId)).flatMap((endpoint) =>
-        endpoint.connection_id === connection.connectionId &&
-        endpoint.api_style === style &&
-        endpoint.custom_endpoint_id
-          ? [{ id: endpoint.custom_endpoint_id, name: endpoint.label, isDefault: true }]
-          : [],
-      );
-    }
     if (capability === "transcription") {
       const models = await llmModelRepo.loadAvailableTranscriptionModels(provider, {
         kind: "personal",
@@ -399,9 +388,6 @@ export async function loadPersonalModelDisplayInfo(
     if (!row) return null;
     let modelName: string | null = null;
     try {
-      if (parseCustomProvider(row.provider) && (cap === "speech_clone" || cap === "transcription")) {
-        return (await loadPersonalCatalogModels(userId, row.provider, cap, locale))[0]?.name ?? null;
-      }
       if (cap === "speech_design" || cap === "speech_clone") {
         const id = cap === "speech_design" ? row.speech_design_model_id : row.speech_clone_model_id;
         const models = await llmModelRepo.loadAvailableSpeechModels(

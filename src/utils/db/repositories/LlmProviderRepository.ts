@@ -45,11 +45,8 @@ import { DatabaseUnavailableError } from "@/types/errors";
 import { sql, withTransientDbRetry } from "@/utils/db/client";
 import { buildIntegerParameterList } from "@/utils/db/parameterBinding";
 import { log } from "@/utils/misc/logger";
-import {
-  buildCustomProviderName,
-  isCustomProvider,
-  rememberCustomProviderLabel,
-} from "@/utils/provider/customProviderUtils";
+import { buildCustomProviderName, rememberCustomProviderLabel } from "@/utils/provider/customProviderUtils";
+import { ELEVENLABS_SERVICE_NAME } from "@/utils/audio/elevenLabsShared";
 import type { OpenRouterModelScope } from "./LlmModelRepository";
 import type { IRepository } from "./IRepository";
 
@@ -88,7 +85,7 @@ async function writeProviderCredential<T>(
   apiKey: Buffer | null,
   write: (db: SQL) => Promise<T>,
 ): Promise<T> {
-  if (isCustomProvider(provider)) {
+  if (provider === ELEVENLABS_SERVICE_NAME) {
     return sql.begin(async (tx) => {
       await cleanupElevenLabsCredentialBeforeChange(owner, provider, apiKey, tx);
       return write(tx);
@@ -1472,8 +1469,8 @@ class LlmProviderRepository implements IRepository<LlmProviderExportShape> {
         }
       }
       return await sql.begin(async (tx) => {
-        const owned = await tx<Array<{ connection_id: number; api_style: string }>>`
-          SELECT connection_id, api_style
+        const owned = await tx<Array<{ connection_id: number }>>`
+          SELECT connection_id
           FROM custom_endpoint_connections
           WHERE server_id = ${params.serverId}
             AND user_id IS NULL
@@ -1494,18 +1491,7 @@ class LlmProviderRepository implements IRepository<LlmProviderExportShape> {
         await applyVramHandoffChange(tx, params.vramHandoff);
 
         if (params.encryptedApiKey) {
-          for (const connection of owned) {
-            const provider = `custom:${connection.connection_id}`;
-            const credential = credentials.get(provider);
-            if (!credential) throw new Error("Endpoint credential missing during group edit");
-            if (connection.api_style === "elevenlabs") {
-              await cleanupElevenLabsCredentialBeforeChange(
-                { kind: "server", ownerId: params.serverId },
-                provider,
-                credential.api_key,
-                tx,
-              );
-            }
+          for (const [provider, credential] of credentials) {
             const updated = await tx`
               UPDATE saved_provider_configs SET api_key = ${credential.api_key}, key_version = ${credential.key_version}, updated_at = CURRENT_TIMESTAMP
               WHERE server_id = ${params.serverId} AND provider = ${provider}
@@ -1550,8 +1536,8 @@ class LlmProviderRepository implements IRepository<LlmProviderExportShape> {
         }
       }
       return await sql.begin(async (tx) => {
-        const owned = await tx<Array<{ connection_id: number; api_style: string }>>`
-          SELECT connection_id, api_style
+        const owned = await tx<Array<{ connection_id: number }>>`
+          SELECT connection_id
           FROM custom_endpoint_connections
           WHERE user_id = ${params.userId}
             AND server_id IS NULL
@@ -1572,18 +1558,7 @@ class LlmProviderRepository implements IRepository<LlmProviderExportShape> {
         await applyVramHandoffChange(tx, params.vramHandoff);
 
         if (params.encryptedApiKey) {
-          for (const connection of owned) {
-            const provider = `custom:${connection.connection_id}`;
-            const credential = credentials.get(provider);
-            if (!credential) throw new Error("Endpoint credential missing during group edit");
-            if (connection.api_style === "elevenlabs") {
-              await cleanupElevenLabsCredentialBeforeChange(
-                { kind: "personal", ownerId: params.userId },
-                provider,
-                credential.api_key,
-                tx,
-              );
-            }
+          for (const [provider, credential] of credentials) {
             const updated = await tx`
               UPDATE user_saved_provider_configs SET api_key = ${credential.api_key}, key_version = ${credential.key_version}, updated_at = CURRENT_TIMESTAMP
               WHERE user_id = ${params.userId} AND provider = ${provider}
@@ -1726,8 +1701,8 @@ class LlmProviderRepository implements IRepository<LlmProviderExportShape> {
     if (uniqueIds.length === 0) return false;
     try {
       const deleted = await sql.begin(async (tx) => {
-        const owned = await tx<Array<{ connection_id: number; api_style: string }>>`
-          SELECT connection_id, api_style
+        const owned = await tx<Array<{ connection_id: number }>>`
+          SELECT connection_id
           FROM custom_endpoint_connections
           WHERE server_id = ${serverId}
             AND user_id IS NULL
@@ -1735,17 +1710,6 @@ class LlmProviderRepository implements IRepository<LlmProviderExportShape> {
           FOR UPDATE
         `;
         if (owned.length !== uniqueIds.length) return false;
-
-        for (const connection of owned) {
-          if (connection.api_style === "elevenlabs") {
-            await cleanupElevenLabsCredentialBeforeChange(
-              { kind: "server", ownerId: serverId },
-              `custom:${connection.connection_id}`,
-              undefined,
-              tx,
-            );
-          }
-        }
 
         const providerKeys = uniqueIds.map((connectionId) => `custom:${connectionId}`);
         await tx`
@@ -1777,8 +1741,8 @@ class LlmProviderRepository implements IRepository<LlmProviderExportShape> {
     if (uniqueIds.length === 0) return false;
     try {
       return await sql.begin(async (tx) => {
-        const owned = await tx<Array<{ connection_id: number; api_style: string }>>`
-          SELECT connection_id, api_style
+        const owned = await tx<Array<{ connection_id: number }>>`
+          SELECT connection_id
           FROM custom_endpoint_connections
           WHERE user_id = ${userId}
             AND server_id IS NULL
@@ -1786,17 +1750,6 @@ class LlmProviderRepository implements IRepository<LlmProviderExportShape> {
           FOR UPDATE
         `;
         if (owned.length !== uniqueIds.length) return false;
-
-        for (const connection of owned) {
-          if (connection.api_style === "elevenlabs") {
-            await cleanupElevenLabsCredentialBeforeChange(
-              { kind: "personal", ownerId: userId },
-              `custom:${connection.connection_id}`,
-              undefined,
-              tx,
-            );
-          }
-        }
 
         const providerKeys = uniqueIds.map((connectionId) => `custom:${connectionId}`);
         await tx`

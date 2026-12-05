@@ -1,4 +1,8 @@
-import { speechTargetFingerprint, type SpeechTargetResult } from "@/utils/provider/speechEndpointResolver";
+import {
+  isElevenLabsTarget,
+  speechTargetFingerprint,
+  type SpeechTargetResult,
+} from "@/utils/provider/speechEndpointResolver";
 import { withProviderUsageContext } from "@/utils/provider/providerUsage";
 import { createHash } from "node:crypto";
 import { MAX_VOICE_DESIGN_PROMPT_LENGTH } from "@/constants/speech";
@@ -89,7 +93,7 @@ async function resolveVoiceCatalogTarget(
   dependencies: ConfigRouteDependencies,
 ): Promise<SpeechTargetResult | null> {
   const active = await dependencies.resolveActiveSpeechEndpoint(persona.server_id, "clone");
-  if (active?.endpoint?.api_style === "elevenlabs" && active.apiKey) return active;
+  if (isElevenLabsTarget(active) && active.apiKey) return active;
   return dependencies.resolveRegisteredElevenLabsTarget(persona.server_id);
 }
 

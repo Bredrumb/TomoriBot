@@ -185,8 +185,6 @@ export default {
       cooldown_active: `本服务器的管理员设置了冷却。请等 **{seconds}** 秒再使用 \`/generate voice-message\`。这个冷却与消息触发和其他手动指令共用。`,
       channel_not_whitelisted: `这个服务器启用了白名单限制。\`/generate voice-message\` 只能在白名单频道里由拥有白名单身份组的成员使用，并且只能使用该频道允许的人格。`,
       persona_access_blocked: `你当前的白名单权限和个人聚光灯设置不允许那个人格在此频道发言，所以这条语音消息没有生成。`,
-      no_api_key_title: `🔴 没有语音 API 密钥`,
-      no_api_key_description: `启用的 ElevenLabs 语音端点在这个服务器没有保存凭据。服务器管理员可以用 \`/providers\` 添加。`,
       upload_invalid_format_title: `🔴 不支持的音频格式`,
       upload_invalid_format_description: `请附上音频片段，例如 WAV、MP3、OGG、FLAC、M4A 或 AAC。`,
       upload_too_large_title: `🔴 语音样本太大`,

@@ -1,4 +1,4 @@
-import type { CustomEndpointApiStyle, CustomEndpointRow } from "@/types/db/schema";
+import type { CustomEndpointRow } from "@/types/db/schema";
 
 export const SPEECH_VOICE_MODES = ["clone", "voice-design", "auto"] as const;
 export const SPEECH_SCRIPT_MARKUPS = ["plain", "bracket-tags", "emoji"] as const;
@@ -12,16 +12,15 @@ export interface SpeechEndpointSettings {
   supportsInstruct: boolean;
 }
 
-// ElevenLabs renders bracket tags as delivery direction, whereas local tts-clone servers speak them aloud, so
-// tts-clone defaults to plain markup.
-function defaultsForApiStyle(apiStyle: CustomEndpointApiStyle): SpeechEndpointSettings {
-  return apiStyle === "tts-clone"
-    ? { voiceMode: "clone", scriptMarkup: "plain", supportsInstruct: false }
-    : { voiceMode: "clone", scriptMarkup: "bracket-tags", supportsInstruct: false };
-}
+// Local tts-clone servers speak bracket tags aloud, so endpoints default to plain markup.
+const DEFAULT_SPEECH_ENDPOINT_SETTINGS: SpeechEndpointSettings = {
+  voiceMode: "clone",
+  scriptMarkup: "plain",
+  supportsInstruct: false,
+};
 
-export function getDefaultSpeechEndpointSettings(apiStyle: CustomEndpointApiStyle): SpeechEndpointSettings {
-  return { ...defaultsForApiStyle(apiStyle) };
+export function getDefaultSpeechEndpointSettings(): SpeechEndpointSettings {
+  return { ...DEFAULT_SPEECH_ENDPOINT_SETTINGS };
 }
 
 function readVoiceMode(value: unknown, fallback: SpeechVoiceMode): SpeechVoiceMode {
@@ -34,16 +33,13 @@ function readScriptMarkup(value: unknown, fallback: SpeechScriptMarkup): SpeechS
   return SPEECH_SCRIPT_MARKUPS.find((markup) => markup === candidate) ?? fallback;
 }
 
-export function readSpeechEndpointSettings(
-  endpoint: Pick<CustomEndpointRow, "api_style" | "extra_config">,
-): SpeechEndpointSettings {
-  const defaults = defaultsForApiStyle(endpoint.api_style);
+export function readSpeechEndpointSettings(endpoint: Pick<CustomEndpointRow, "extra_config">): SpeechEndpointSettings {
   const extraConfig = endpoint.extra_config as Record<string, unknown>;
-  const voiceMode = readVoiceMode(extraConfig.voice_mode, defaults.voiceMode);
+  const voiceMode = readVoiceMode(extraConfig.voice_mode, DEFAULT_SPEECH_ENDPOINT_SETTINGS.voiceMode);
 
   return {
     voiceMode,
-    scriptMarkup: readScriptMarkup(extraConfig.script_markup, defaults.scriptMarkup),
+    scriptMarkup: readScriptMarkup(extraConfig.script_markup, DEFAULT_SPEECH_ENDPOINT_SETTINGS.scriptMarkup),
     supportsInstruct: deriveSupportsInstruct(voiceMode, extraConfig.supports_instruct === true),
   };
 }
@@ -55,18 +51,15 @@ function deriveSupportsInstruct(voiceMode: SpeechVoiceMode, explicitlySelected: 
 }
 
 export function speechEndpointSettingsFromSubmittedValues(
-  apiStyle: CustomEndpointApiStyle,
   submittedVoiceMode: string | undefined,
   submittedScriptMarkup: string | undefined,
   submittedInstructValues: string[] | undefined,
 ): SpeechEndpointSettings {
-  const defaults = defaultsForApiStyle(apiStyle);
-  const voiceMode =
-    apiStyle === "tts-clone" ? readVoiceMode(submittedVoiceMode, defaults.voiceMode) : defaults.voiceMode;
+  const voiceMode = readVoiceMode(submittedVoiceMode, DEFAULT_SPEECH_ENDPOINT_SETTINGS.voiceMode);
 
   return {
     voiceMode,
-    scriptMarkup: readScriptMarkup(submittedScriptMarkup, defaults.scriptMarkup),
+    scriptMarkup: readScriptMarkup(submittedScriptMarkup, DEFAULT_SPEECH_ENDPOINT_SETTINGS.scriptMarkup),
     supportsInstruct: deriveSupportsInstruct(
       voiceMode,
       submittedInstructValues?.includes("supports-instruct") ?? false,

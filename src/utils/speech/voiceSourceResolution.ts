@@ -31,7 +31,6 @@ export interface VoiceSourcePersona {
 export interface VoiceSourceResolutionInput {
   targets: { design: VoiceSourceTarget | null; clone: VoiceSourceTarget | null };
   elevenLabsAvailable?: boolean;
-  legacyElevenLabsAvailable?: boolean;
   persona: VoiceSourcePersona;
   personaSampleName?: string | null;
   uploadFilename?: string | null;
@@ -48,7 +47,8 @@ export function resolveVoiceSourceCandidates(input: VoiceSourceResolutionInput):
   const { acceptsCloneShape } = resolveVoiceSourceCapabilities(targets.clone);
   const { acceptsDesignShape } = resolveVoiceSourceCapabilities(targets.design);
   const candidates: VoiceSourceCandidate[] = [];
-  const elevenLabsClone = targets.clone && "api_style" in targets.clone && targets.clone.api_style === "elevenlabs";
+  const elevenLabsClone =
+    targets.clone && "speech_model_id" in targets.clone && targets.clone.provider === "elevenlabs";
 
   const uploadFilename = input.uploadFilename?.trim() ?? "";
   if (uploadFilename && acceptsCloneShape && !elevenLabsClone) {
@@ -93,13 +93,7 @@ export function resolveVoiceSourceCandidates(input: VoiceSourceResolutionInput):
   );
   if (elevenLabsClone && elevenLabsVoice) candidates.push(elevenLabsVoice);
   candidates.push(...stored);
-  if (
-    !elevenLabsClone &&
-    elevenLabsVoice &&
-    (input.elevenLabsAvailable || (!targets.clone && input.legacyElevenLabsAvailable))
-  ) {
-    candidates.push(elevenLabsVoice);
-  }
+  if (!elevenLabsClone && elevenLabsVoice && input.elevenLabsAvailable) candidates.push(elevenLabsVoice);
 
   return candidates;
 }

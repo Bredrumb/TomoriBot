@@ -110,9 +110,9 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Custom Endpoint connection and model split
       userId: null,
       label: "srv-tts",
       capability: "speech",
-      apiStyle: "elevenlabs",
-      endpointUrl: "https://api.elevenlabs.io",
-      requiresAuth: true,
+      apiStyle: "tts-clone",
+      endpointUrl: "http://tts.local:8000",
+      requiresAuth: false,
       isDefault: true,
     });
     expect(speechEp).not.toBeNull();
@@ -124,7 +124,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Custom Endpoint connection and model split
     expect(activeSpeech?.custom_endpoint_id).toBe(speechEp?.custom_endpoint_id);
     expect(activeSpeech?.connection_id).toBe(speechEp?.connection_id);
     expect(activeSpeech?.capability).toBe("speech");
-    expect(activeSpeech?.api_style).toBe("elevenlabs");
+    expect(activeSpeech?.api_style).toBe("tts-clone");
   });
 
   it("shares a single connection across sibling models under the same connection identity", async () => {
@@ -479,10 +479,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Custom Endpoint connection and model split
         key_version = EXCLUDED.key_version
     `;
 
-    const credentials = await SpeechRepository.loadEndpointCredentials(
-      { kind: "server", ownerId: serverId },
-      providerKey,
-    );
+    const credentials = await SpeechRepository.loadEndpointCredentials(serverId, providerKey);
     expect(credentials).not.toBeNull();
     expect(credentials?.key_version).toBe(encrypted.version);
     expect(credentials ? Buffer.compare(credentials.api_key, encrypted.encrypted) : -1).toBe(0);
@@ -510,8 +507,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Custom Endpoint connection and model split
     ];
 
     try {
-      await executeTestSqlFile("src/db/migrations/152_elevenlabs_sample_bindings.down.sql");
-      await executeTestSqlFile("src/db/migrations/151_personal_elevenlabs.down.sql");
+      await executeTestSqlFile("src/db/migrations/151_elevenlabs_provider.down.sql");
       await executeTestSqlFile(path.join(process.cwd(), "src/db/migrations/102_hosted_speech_models.down.sql"));
       await executeTestSqlFile(path.join(process.cwd(), "src/db/migrations/101_speech_source_selections.down.sql"));
       await executeTestSqlFile(downPath);
@@ -562,8 +558,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Custom Endpoint connection and model split
       await executeTestSqlFile(path.join(process.cwd(), "src/db/migrations/109_openrouter_design_speech_models.sql"));
       await executeTestSqlFile(path.join(process.cwd(), "src/db/migrations/133_hosted_transcription_models.sql"));
       await executeTestSqlFile(path.join(process.cwd(), "src/db/migrations/139_api_key_activity.sql"));
-      await executeTestSqlFile("src/db/migrations/151_personal_elevenlabs.sql");
-      await executeTestSqlFile("src/db/migrations/152_elevenlabs_sample_bindings.sql");
+      await executeTestSqlFile("src/db/migrations/151_elevenlabs_provider.sql");
       await seedModelsFromCatalog(testSql);
       await testSql`DROP INDEX IF EXISTS idx_custom_endpoint_connections_server_unique`;
       await testSql`DROP INDEX IF EXISTS idx_custom_endpoint_connections_user_unique`;

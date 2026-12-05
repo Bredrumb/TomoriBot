@@ -268,7 +268,6 @@ export default {
     endpoint_behavior_unload_comfyui: `Gỡ mô hình khi ComfyUI đang chạy tác vụ`,
     endpoint_behavior_unload_comfyui_description: `Giải phóng bộ nhớ GPU cho ComfyUI. Hoạt động với KoboldCpp (--admin) và Ollama.`,
     endpoint_behavior_unsupported: `Việc gỡ mô hình cần KoboldCpp (khởi động với --admin và --admindir) hoặc Ollama tại URL này, nhưng không có cái nào phản hồi. Chưa có gì được lưu.`,
-    preset_endpoint_read_only: `**Các trường kết nối chỉ đọc đối với preset này.**\nNhãn: \`{label}\`\nURL: \`{url}\`\nĐịnh dạng API: {formats}`,
     endpoint_edit_saved: `Đã cập nhật endpoint`,
     endpoint_edit_saved_detail: `{label} cùng các kết nối tính năng theo nhóm đã sẵn sàng.`,
     endpoint_edit_unchanged: `Không có thay đổi về endpoint`,

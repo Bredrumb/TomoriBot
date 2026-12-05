@@ -1,6 +1,7 @@
 import {
   ELEVENLABS_API_BASE_URL,
   elevenLabsErrorCode,
+  elevenLabsScriptMarkup,
   getElevenLabsTtsConfig,
   readElevenLabsErrorDetail,
   sanitizeElevenLabsTaggedScript,
@@ -19,7 +20,7 @@ export interface ElevenLabsTtsRequest {
   apiKey: string;
   voiceId: string;
   script: string;
-  modelId?: string;
+  modelId: string;
   voiceSettings?: Record<string, unknown>;
   abortSignal?: AbortSignal;
 }
@@ -87,6 +88,7 @@ export async function synthesizeSpeechWithElevenLabs(request: ElevenLabsTtsReque
     request.script,
     config.maxChars,
     config.stripUnsupportedTags,
+    elevenLabsScriptMarkup(request.modelId),
   );
   if (!rawScript || !captionText) {
     return {
@@ -113,7 +115,7 @@ export async function synthesizeSpeechWithElevenLabs(request: ElevenLabsTtsReque
         },
         body: JSON.stringify({
           text: rawScript,
-          model_id: request.modelId ?? config.modelId,
+          model_id: request.modelId,
           ...(request.voiceSettings ? { voice_settings: request.voiceSettings } : {}),
         }),
         signal: request.abortSignal ? AbortSignal.any([controller.signal, request.abortSignal]) : controller.signal,
@@ -155,7 +157,7 @@ export async function synthesizeSpeechWithElevenLabs(request: ElevenLabsTtsReque
       contentType: response.headers.get("content-type") ?? outputMetadata.contentType,
       extension: outputMetadata.extension,
       cleanedCaptionText: captionText,
-      modelUsed: request.modelId ?? config.modelId,
+      modelUsed: request.modelId,
       voiceId: request.voiceId,
     };
   } catch (error) {

@@ -333,7 +333,7 @@ export type DiffusionModelRow = z.infer<typeof diffusionModelSchema>;
 
 export const speechModelSchema = z.object({
   speech_model_id: z.number().int(),
-  provider: z.enum(["google", "openrouter", "vertex"]),
+  provider: z.enum(["google", "openrouter", "vertex", "elevenlabs"]),
   codename: z.string().min(1),
   voice_mode: z.enum(["design", "clone", "auto"]),
   descriptions: z.record(z.string(), z.string()).nullable().default(null),
@@ -345,7 +345,7 @@ export type SpeechModelRow = z.infer<typeof speechModelSchema>;
 
 export const transcriptionModelSchema = z.object({
   transcription_model_id: z.number().int(),
-  provider: z.enum(["google", "openrouter", "vertex"]),
+  provider: z.enum(["google", "openrouter", "vertex", "elevenlabs"]),
   codename: z.string().min(1),
   descriptions: z.record(z.string(), z.string()).nullable().default(null),
   is_default: z.boolean().default(false),
@@ -436,8 +436,6 @@ export const customEndpointApiStyleSchema = z.enum([
   "openai-compatible",
   "comfyui",
   "ollama-native",
-  "elevenlabs",
-  "elevenlabs-transcription",
   "tts-clone",
   "openai-compatible-transcription",
   "system-one",

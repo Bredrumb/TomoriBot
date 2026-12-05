@@ -5,7 +5,7 @@ import { sql } from "@/utils/db/client";
 import type { OpenRouterModelScope } from "@/utils/db/repositories/LlmModelRepository";
 import * as speechRepo from "@/utils/db/repositories/SpeechRepository";
 import { log } from "@/utils/misc/logger";
-import type { SpeechTargetResult } from "@/utils/provider/speechEndpointResolver";
+import type { ElevenLabsSpeechTarget } from "@/utils/provider/speechEndpointResolver";
 import { decryptApiKey } from "@/utils/security/crypto";
 import { HOSTED_SPEECH_LIMITS } from "@/utils/speech/hostedSpeech";
 import { loadStoredVoiceSampleBuffer } from "@/utils/storage/voiceSampleStorage";
@@ -55,13 +55,11 @@ export async function cleanupElevenLabsCredentialBeforeChange(
 }
 
 export async function resolveElevenLabsSampleVoice(
-  target: Extract<SpeechTargetResult, { kind: "custom-endpoint" }>,
+  target: ElevenLabsSpeechTarget,
   serverId: number,
   sampleId: number,
   signal?: AbortSignal,
 ) {
-  const credential = target.credential;
-  if (!credential) throw new speechRepo.SpeechBindingChangedError("Missing ElevenLabs credential");
   const context = { serverId, userId: target.owner.kind === "personal" ? target.owner.ownerId : undefined };
   let createdVoiceId: string | undefined;
   try {
@@ -69,13 +67,13 @@ export async function resolveElevenLabsSampleVoice(
     const { binding, requiresVerification } = await speechRepo.getOrCreateElevenLabsSampleBinding(
       {
         owner: target.owner,
-        credentialId: credential.id,
-        credentialRevision: credential.revision,
+        credentialId: target.credentialId,
+        credentialRevision: target.credentialRevision,
         serverId,
         sampleId,
       },
       async (sample, tx) => {
-        await cleanupElevenLabsVoiceBindings({ owner: target.owner, credentialId: credential.id }, tx);
+        await cleanupElevenLabsVoiceBindings({ owner: target.owner, credentialId: target.credentialId }, tx);
         const audio = await loadStoredVoiceSampleBuffer(sample.file_path, signal);
         if (!audio) throw new speechRepo.SpeechBindingChangedError("Voice sample audio is missing");
         const created = await createElevenLabsVoice(target.apiKey, sample.name, audio, signal);

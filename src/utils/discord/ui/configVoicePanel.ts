@@ -450,7 +450,7 @@ export function buildConfigVoiceBody(input: ConfigVoicePanelInput): ComponentInC
       personaId === null
         ? null
         : buildVoiceActionRow(input, personaId, {
-            chooseProvider: view.elevenLabsAvailable || view.capability.apiStyle === "elevenlabs",
+            chooseProvider: view.elevenLabsAvailable,
           }),
     );
   }

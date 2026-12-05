@@ -29,11 +29,8 @@ export function resolveVoiceSourceCapabilities(
     return {
       acceptsCloneShape: endpoint.voice_mode !== "design",
       acceptsDesignShape: endpoint.voice_mode !== "clone",
-      cloneInstructionsAvailable: endpoint.voice_mode !== "design",
+      cloneInstructionsAvailable: endpoint.voice_mode !== "design" && endpoint.provider !== "elevenlabs",
     };
-  }
-  if (endpoint?.api_style === "elevenlabs") {
-    return { acceptsCloneShape: true, acceptsDesignShape: false, cloneInstructionsAvailable: false };
   }
   if (endpoint?.api_style !== "tts-clone") {
     return { acceptsCloneShape: false, acceptsDesignShape: false, cloneInstructionsAvailable: false };

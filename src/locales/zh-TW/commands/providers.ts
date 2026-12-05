@@ -266,7 +266,6 @@ export default {
     endpoint_behavior_unload_comfyui: `ComfyUI 工作期間卸載模型`,
     endpoint_behavior_unload_comfyui_description: `為 ComfyUI 釋放 GPU 記憶體。支援 KoboldCpp（--admin）與 Ollama。`,
     endpoint_behavior_unsupported: `卸載模型需要此 URL 上執行 KoboldCpp（以 --admin 與 --admindir 啟動）或 Ollama，但兩者皆未回應。未儲存任何內容。`,
-    preset_endpoint_read_only: `**這個預設集的連線欄位是唯讀的。**\n標籤：\`{label}\`\nURL：\`{url}\`\nAPI 格式：{formats}`,
     endpoint_edit_saved: `已更新端點`,
     endpoint_edit_saved_detail: `{label} 與它分組的功能連線已就緒。`,
     endpoint_edit_unchanged: `端點沒有變更`,

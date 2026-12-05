@@ -2,8 +2,7 @@ import { beforeAll, describe, expect, it, spyOn } from "bun:test";
 import type { Client } from "discord.js";
 import type { TomoriState } from "@/types/db/schema";
 import * as tomoriStateCache from "@/utils/cache/tomoriStateCache";
-import * as crypto from "@/utils/security/crypto";
-import { configRepository } from "@/utils/db/repositories";
+import { configRepository, llmProviderRepo } from "@/utils/db/repositories";
 import {
   buildCapabilitiesManageConfigWritePlan,
   getCapabilitiesManagePermissionDefinitions,
@@ -316,7 +315,7 @@ describe("permissions mapping and modal", () => {
 
 describe("permissions routes", () => {
   it("opens the manage modal without pre-deferring and filters Voice Message", async () => {
-    const key = spyOn(crypto, "hasOptApiKey").mockResolvedValue(false);
+    const key = spyOn(llmProviderRepo, "loadSavedProviderConfig").mockResolvedValue(null);
     try {
       const harness = makeHarness({ includeElevenLabs: false });
       const interaction = makeInteraction(
@@ -395,7 +394,9 @@ describe("permissions routes", () => {
     const invalidate = spyOn(tomoriStateCache, "invalidateTomoriStateCache").mockImplementation(() => {
       events.push("invalidate");
     });
-    const key = spyOn(crypto, "hasOptApiKey").mockResolvedValue(true);
+    const key = spyOn(llmProviderRepo, "loadSavedProviderConfig").mockResolvedValue({
+      api_key: Buffer.from("synthetic-key"),
+    } as never);
     try {
       const state = makeState();
       const selectedValues = allDefinitionValues().filter((value) => value !== "selfteaching" && value !== "userinfo");
@@ -446,7 +447,9 @@ describe("permissions routes", () => {
     const invalidate = spyOn(tomoriStateCache, "invalidateTomoriStateCache").mockImplementation(() => {
       events.push("invalidate");
     });
-    const key = spyOn(crypto, "hasOptApiKey").mockResolvedValue(true);
+    const key = spyOn(llmProviderRepo, "loadSavedProviderConfig").mockResolvedValue({
+      api_key: Buffer.from("synthetic-key"),
+    } as never);
     try {
       const selectedValues = getCapabilitiesManagePermissionDefinitions({ page: "context-additions" })
         .map((definition) => definition.value)
@@ -493,7 +496,9 @@ describe("permissions routes", () => {
   it("does not write or invalidate when the manage selection preserves every state", async () => {
     const update = spyOn(configRepository, "updateCapabilitiesAndMemberPermissionsConfig").mockResolvedValue(true);
     const invalidate = spyOn(tomoriStateCache, "invalidateTomoriStateCache").mockImplementation(() => undefined);
-    const key = spyOn(crypto, "hasOptApiKey").mockResolvedValue(true);
+    const key = spyOn(llmProviderRepo, "loadSavedProviderConfig").mockResolvedValue({
+      api_key: Buffer.from("synthetic-key"),
+    } as never);
     try {
       const harness = makeHarness({
         state: makeState(),
@@ -527,7 +532,9 @@ describe("permissions routes", () => {
 
   it("treats an empty selection as valid while a missing group is stale", async () => {
     const update = spyOn(configRepository, "updateCapabilitiesAndMemberPermissionsConfig").mockResolvedValue(true);
-    const key = spyOn(crypto, "hasOptApiKey").mockResolvedValue(true);
+    const key = spyOn(llmProviderRepo, "loadSavedProviderConfig").mockResolvedValue({
+      api_key: Buffer.from("synthetic-key"),
+    } as never);
     try {
       const emptyHarness = makeHarness({
         checkboxValues: checkboxValuesFor("nonce1234567", true, []),
@@ -572,7 +579,7 @@ describe("permissions routes", () => {
 
   it("rejects presented-set drift before writing", async () => {
     const update = spyOn(configRepository, "updateCapabilitiesAndMemberPermissionsConfig").mockResolvedValue(true);
-    const key = spyOn(crypto, "hasOptApiKey").mockResolvedValue(false);
+    const key = spyOn(llmProviderRepo, "loadSavedProviderConfig").mockResolvedValue(null);
     try {
       const harness = makeHarness({
         includeElevenLabs: true,
@@ -616,7 +623,9 @@ describe("permissions routes", () => {
     const invalidate = spyOn(tomoriStateCache, "invalidateTomoriStateCache").mockImplementation(() => {
       events.push("invalidate");
     });
-    const key = spyOn(crypto, "hasOptApiKey").mockResolvedValue(true);
+    const key = spyOn(llmProviderRepo, "loadSavedProviderConfig").mockResolvedValue({
+      api_key: Buffer.from("synthetic-key"),
+    } as never);
     try {
       const manager = makeHarness({ state: makeState({ stm_privacy_bypass: false }) });
       privacyInteraction = makeInteraction(

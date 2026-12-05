@@ -404,12 +404,11 @@ async function handleVoiceImportRoute(
   const locale = route.locale;
   const serverId = scopeServerId(scope);
   const target = await dependencies.resolveRegisteredElevenLabsTarget(serverId);
-  const choices =
-    target?.kind === "custom-endpoint"
-      ? await withProviderUsageContext(target.usageContext, () => dependencies.loadElevenLabsImportChoices(target))
-      : null;
+  const choices = target
+    ? await withProviderUsageContext(target.usageContext, () => dependencies.loadElevenLabsImportChoices(target))
+    : null;
   const loaded = await loadFreshVoicesPage(scope, dependencies, 0, null);
-  if (!target || target.kind !== "custom-endpoint" || !choices?.length) {
+  if (!target || !choices?.length) {
     await repaintVoices(interaction, route, scope, dependencies, loaded.view, {
       tone: "warning",
       heading: localizer(locale, "commands.config.panel.voices.page.import_unavailable"),

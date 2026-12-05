@@ -24,26 +24,37 @@ function makePersona(overrides: PersonaFixtureOverrides = {}): TomoriState {
   return createPersona({ persona_id: 55, server_id: 9, ...overrides });
 }
 
-function makeEndpoint(apiStyle: "tts-clone" | "elevenlabs", supportsInstruct = false) {
+type CloneTarget = "custom" | "elevenlabs";
+
+function makeEndpoint(cloneTarget: CloneTarget, supportsInstruct = false) {
+  if (cloneTarget === "elevenlabs") {
+    return {
+      kind: "hosted-model",
+      endpoint: null,
+      model: { speech_model_id: 9, provider: "elevenlabs", codename: "eleven_v4", voice_mode: "clone" },
+      apiKey: "test-key",
+      usageContext: { credentialProvider: "voice-catalog-credential" },
+    } as never;
+  }
   return {
+    kind: "custom-endpoint",
     endpoint: {
-      api_style: apiStyle,
+      api_style: "tts-clone",
       extra_config: { supports_instruct: supportsInstruct },
     },
     apiKey: "test-key",
-    usageContext: { credentialProvider: "voice-catalog-credential" },
   } as never;
 }
 
 interface HarnessOptions {
   persona?: TomoriState;
-  apiStyle?: "tts-clone" | "elevenlabs";
+  cloneTarget?: CloneTarget;
   supportsInstruct?: boolean;
   isManager?: boolean;
   writeResult?: boolean;
   noEndpoint?: boolean;
   useRepositoryVoiceWriter?: boolean;
-  endpointResponses?: Array<{ apiStyle: "tts-clone" | "elevenlabs"; supportsInstruct?: boolean }>;
+  endpointResponses?: Array<{ cloneTarget: CloneTarget; supportsInstruct?: boolean }>;
   voices?: Array<{
     voiceId: string;
     name: string;
@@ -99,12 +110,12 @@ function makeHarness(options: HarnessOptions = {}) {
     },
     loadPersonaVoiceView: async (_state) => ({
       capability: {
-        apiStyle: options.apiStyle ?? "tts-clone",
+        apiStyle: "tts-clone",
         assignable: true,
         supportsVoiceDesign: options.supportsInstruct === true,
       },
       samples:
-        options.apiStyle === "elevenlabs"
+        options.cloneTarget === "elevenlabs"
           ? []
           : [{ sample_id: 101, name: "Harbor sample", ref_text: null, duration_ms: 3000 }],
     }),
@@ -113,7 +124,7 @@ function makeHarness(options: HarnessOptions = {}) {
       if (options.noEndpoint) return null;
       const response = options.endpointResponses?.[endpointCall++];
       return makeEndpoint(
-        response?.apiStyle ?? options.apiStyle ?? "tts-clone",
+        response?.cloneTarget ?? options.cloneTarget ?? "custom",
         response?.supportsInstruct ?? options.supportsInstruct,
       );
     },
@@ -256,7 +267,7 @@ describe("Persona > Voice routes", () => {
 
   it("acknowledges before loading a clone sample and writes all four voice columns", async () => {
     const harness = makeHarness({
-      apiStyle: "tts-clone",
+      cloneTarget: "custom",
       persona: makePersona({
         speech_voice_id: "provider-id",
         speech_voice_design_prompt: "Existing prompt",
@@ -295,7 +306,7 @@ describe("Persona > Voice routes", () => {
       labels: {},
     };
     const fingerprint = buildConfigPersonaVoiceRemoteView("en-US", [voice]).voices?.[0]?.fingerprint;
-    const harness = makeHarness({ apiStyle: "elevenlabs", voices: [voice] });
+    const harness = makeHarness({ cloneTarget: "elevenlabs", voices: [voice] });
     await harness.dispatch(buildConfigRouteId({ action: "voice-select", locale: "en-US", personaId: 55 }), "select", [
       `voice:0:${fingerprint}`,
     ]);
@@ -317,7 +328,7 @@ describe("Persona > Voice routes", () => {
 
   it("preserves the clone clear ladder and all four columns", async () => {
     const harness = makeHarness({
-      apiStyle: "tts-clone",
+      cloneTarget: "custom",
       persona: makePersona({
         speech_voice_sample_id: 101,
         speech_voice_id: "stranded-provider-id",
@@ -343,7 +354,7 @@ describe("Persona > Voice routes", () => {
 
   it("preserves the ElevenLabs clear ladder and all four columns", async () => {
     const harness = makeHarness({
-      apiStyle: "elevenlabs",
+      cloneTarget: "elevenlabs",
       persona: makePersona({
         speech_voice_sample_id: 101,
         speech_voice_id: "provider-id",
@@ -379,7 +390,7 @@ describe("Persona > Voice routes", () => {
     };
     const fingerprint = buildConfigPersonaVoiceRemoteView("en-US", [voice]).voices?.[0]?.fingerprint;
     const harness = makeHarness({
-      apiStyle: "elevenlabs",
+      cloneTarget: "elevenlabs",
       voices: [voice],
       persona: makePersona({ speech_voice_sample_id: 101, speech_voice_name: "Harbor sample" }),
     });
@@ -398,7 +409,7 @@ describe("Persona > Voice routes", () => {
       ["none:provider", { speech_voice_sample_id: 101, speech_voice_id: null }],
     ] as const) {
       const harness = makeHarness({
-        apiStyle: value === "none:provider" ? "elevenlabs" : "tts-clone",
+        cloneTarget: value === "none:provider" ? "elevenlabs" : "custom",
         persona: makePersona({
           speech_voice_sample_id: 101,
           speech_voice_id: "provider-id",
@@ -480,7 +491,7 @@ describe("Persona > Voice routes", () => {
 
   it("preserves the design-removal ladder and all four columns", async () => {
     const harness = makeHarness({
-      apiStyle: "tts-clone",
+      cloneTarget: "custom",
       supportsInstruct: true,
       persona: makePersona({
         speech_voice_sample_id: 101,
@@ -507,7 +518,7 @@ describe("Persona > Voice routes", () => {
   });
 
   it("does not invalidate the voice cache after a failed write", async () => {
-    const harness = makeHarness({ apiStyle: "tts-clone", writeResult: false });
+    const harness = makeHarness({ cloneTarget: "custom", writeResult: false });
     await harness.dispatch(buildConfigRouteId({ action: "voice-select", locale: "en-US", personaId: 55 }), "select", [
       "0",
     ]);
@@ -527,9 +538,9 @@ describe("Persona > Voice routes", () => {
     };
     const fingerprint = buildConfigPersonaVoiceRemoteView("en-US", [voice]).voices?.[0]?.fingerprint;
     const harness = makeHarness({
-      apiStyle: "elevenlabs",
+      cloneTarget: "elevenlabs",
       voices: [voice],
-      endpointResponses: [{ apiStyle: "elevenlabs" }, { apiStyle: "tts-clone" }],
+      endpointResponses: [{ cloneTarget: "elevenlabs" }, { cloneTarget: "custom" }],
     });
     await harness.dispatch(buildConfigRouteId({ action: "voice-select", locale: "en-US", personaId: 55 }), "select", [
       `voice:0:${fingerprint}`,
@@ -540,7 +551,7 @@ describe("Persona > Voice routes", () => {
   });
 
   it("refuses a stale remote fingerprint without exposing the provider ID", async () => {
-    const harness = makeHarness({ apiStyle: "elevenlabs" });
+    const harness = makeHarness({ cloneTarget: "elevenlabs" });
     const interaction = await harness.dispatch(
       buildConfigRouteId({ action: "voice-select", locale: "en-US", personaId: 55 }),
       "select",
@@ -553,7 +564,7 @@ describe("Persona > Voice routes", () => {
   });
 
   it("opens VoiceDesign as the acknowledgement with a text input component", async () => {
-    const harness = makeHarness({ apiStyle: "tts-clone", supportsInstruct: true });
+    const harness = makeHarness({ cloneTarget: "custom", supportsInstruct: true });
     const interaction = await harness.dispatch(
       buildConfigRouteId({ action: "voice-design-open", locale: "en-US", personaId: 55 }),
       "button",
@@ -571,7 +582,7 @@ describe("Persona > Voice routes", () => {
   });
 
   it("does not write for a guild member through the registered route seam", async () => {
-    const harness = makeHarness({ apiStyle: "tts-clone", isManager: false, useRepositoryVoiceWriter: true });
+    const harness = makeHarness({ cloneTarget: "custom", isManager: false, useRepositoryVoiceWriter: true });
     const repositoryWrite = spyOn(personaRepository, "setVoiceConfig").mockResolvedValue(true);
     try {
       await harness.dispatch(buildConfigRouteId({ action: "voice-select", locale: "en-US", personaId: 55 }), "select", [
@@ -592,7 +603,7 @@ describe("Persona > Voice routes", () => {
       speech_voice_name: "Old",
       speech_voice_design_prompt: "Old prompt",
     });
-    const harness = makeHarness({ apiStyle: "tts-clone", supportsInstruct: true, persona: current });
+    const harness = makeHarness({ cloneTarget: "custom", supportsInstruct: true, persona: current });
     const refreshed = makePersona({
       persona_id: 55,
       speech_voice_sample_id: 22,
@@ -621,7 +632,7 @@ describe("Persona > Voice routes", () => {
   });
 
   it("does not retarget a removed persona on chooser cancel or page", async () => {
-    const cancelHarness = makeHarness({ apiStyle: "tts-clone" });
+    const cancelHarness = makeHarness({ cloneTarget: "custom" });
     cancelHarness.refreshedPersona(null);
     await cancelHarness.dispatch(
       buildConfigRouteId({ action: "voice-chooser-cancel", locale: "en-US", personaId: 55 }),
@@ -629,7 +640,7 @@ describe("Persona > Voice routes", () => {
     );
     expect(cancelHarness.renderedPersonaIds).toEqual([]);
 
-    const pageHarness = makeHarness({ apiStyle: "elevenlabs" });
+    const pageHarness = makeHarness({ cloneTarget: "elevenlabs" });
     pageHarness.refreshedPersona(null);
     await pageHarness.dispatch(
       buildConfigRouteId({ action: "voice-page", locale: "en-US", personaId: 55, start: 0 }),
@@ -672,7 +683,7 @@ describe("Persona > Voice routes", () => {
   }
 
   it("opens the persona-bound upload modal as the acknowledgement from the reference dropdown", async () => {
-    const harness = makeHarness({ apiStyle: "tts-clone" });
+    const harness = makeHarness({ cloneTarget: "custom" });
     const interaction = await harness.dispatch(
       buildConfigRouteId({ action: "voice-select", locale: "en-US", personaId: 55 }),
       "select",
@@ -687,7 +698,7 @@ describe("Persona > Voice routes", () => {
 
   it("assigns an uploaded sample from the row read after the upload", async () => {
     const harness = makeHarness({
-      apiStyle: "tts-clone",
+      cloneTarget: "custom",
       persona: makePersona({ speech_voice_design_prompt: "Old prompt", voice_source_priority: "design" }),
     });
     withUpload(
@@ -722,7 +733,7 @@ describe("Persona > Voice routes", () => {
   });
 
   it("keeps an uploaded sample unassigned when the persona disappears during upload", async () => {
-    const harness = makeHarness({ apiStyle: "tts-clone" });
+    const harness = makeHarness({ cloneTarget: "custom" });
     withUpload(harness, { status: "success", sampleId: 202, durationSecs: 4, durationMs: 4000, refText: null }, () =>
       harness.refreshedPersona(null),
     );
@@ -736,7 +747,7 @@ describe("Persona > Voice routes", () => {
   });
 
   it("leaves the persona unchanged when the upload is rejected", async () => {
-    const harness = makeHarness({ apiStyle: "tts-clone" });
+    const harness = makeHarness({ cloneTarget: "custom" });
     withUpload(harness, { status: "too-long", limitSecs: 130 });
     const interaction = await harness.dispatch(assignSubmitId, "modal", [], uploadFields);
 

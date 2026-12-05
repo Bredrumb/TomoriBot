@@ -1104,7 +1104,6 @@ export default {
       video_generation_disabled_direction:
         "Tính năng tạo video đã bị tắt. Bật tính năng này trong Plugin > Công cụ khả dụng.",
       video_generation_missing_model: `Chưa có model khả dụng nào được cấu hình cho việc tạo video.`,
-      endpoint_source_changed_direction: `**{endpoint}** hiện đang hoạt động. Nguồn giọng đã đổi, hãy gán lại nếu cần.`,
       speech_capability_disabled_direction: "Tin nhắn thoại đã bị tắt. Bật trong Plugin > Công cụ khả dụng.",
       speech_capability_missing_endpoint: `Tin nhắn thoại đã bật, nhưng chưa có endpoint Giọng nói hoạt động.`,
       manage_providers_hint: `Dùng \`/providers\` để thêm lựa chọn model.`,

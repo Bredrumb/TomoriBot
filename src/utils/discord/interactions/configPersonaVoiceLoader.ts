@@ -102,7 +102,8 @@ export async function loadConfigPersonaVoiceView(
     deps.loadActiveEndpoint(state.server_id, "clone"),
   ]);
   const elevenLabsAvailable =
-    capability.apiStyle === "elevenlabs" || (await deps.hasRegisteredElevenLabs?.(state.server_id)) === true;
+    (clone !== null && "speech_model_id" in clone && clone.provider === "elevenlabs") ||
+    (await deps.hasRegisteredElevenLabs?.(state.server_id)) === true;
   const source = resolveVoiceSourceCandidates({
     elevenLabsAvailable,
     targets: { design, clone },

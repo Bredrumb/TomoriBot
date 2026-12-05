@@ -1,13 +1,11 @@
-import { personalConfigOperations } from "@/utils/discord/interactions/personalConfigOperations";
-import { registerCustomEndpoint } from "@/utils/provider/customEndpointService";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
 import { llmModelRepo, llmProviderRepo } from "@/utils/db/repositories";
 import { setHostedTranscriptionSelection } from "@/utils/db/repositories/SpeechRepository";
 import { resolveTranscriptionTargets } from "@/utils/provider/speechEndpointResolver";
 import { activateProviderTranscriptionDefault } from "@/utils/provider/providerActivation";
 import { encryptApiKey } from "@/utils/security/crypto";
-import { DB_TESTS_AVAILABLE, executeTestSqlFile, setupTestDb, testSql } from "./setup/testDb";
-import { insertFixtures, cleanupFixtures, FIXTURE_IDS, type FixtureRefs } from "./setup/fixtures";
+import { DB_TESTS_AVAILABLE, setupTestDb, testSql } from "./setup/testDb";
+import { insertFixtures, cleanupFixtures, type FixtureRefs } from "./setup/fixtures";
 
 describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted transcription persistence", () => {
   let refs: FixtureRefs;
@@ -174,85 +172,6 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted transcription persistence", () => {
       WHERE server_id = ${refs.serverId} AND transcription_model_id = ${scoped.transcription_model_id}
     `;
     expect(await serverSelection()).toBeNull();
-  });
-
-  it("preserves a selected personal transcription model on ElevenLabs registration and switches ownership", async () => {
-    expect(await setHostedTranscriptionSelection(server(), googleId)).toBe(true);
-    expect(await setHostedTranscriptionSelection(personal(), openRouterId)).toBe(true);
-    const endpoint = await registerCustomEndpoint({
-      scope: personal(),
-      label: "ElevenLabs STT",
-      capability: "transcription",
-      apiStyle: "elevenlabs-transcription",
-      endpointUrl: "https://api.elevenlabs.io",
-      authToken: "synthetic-personal-stt-key",
-    });
-    if (!endpoint?.customEndpoint.custom_endpoint_id) throw new Error("Missing ElevenLabs endpoint");
-    const targets = () => resolveTranscriptionTargets(refs.serverId, refs.userId);
-    expect((await targets())[0]).toMatchObject({ kind: "hosted-model", owner: personal() });
-    expect(
-      await personalConfigOperations.setCapabilityModel({
-        userId: refs.userId,
-        userDiscId: FIXTURE_IDS.userDiscId,
-        capability: "transcription",
-        provider: endpoint.provider,
-        modelId: endpoint.customEndpoint.custom_endpoint_id,
-      }),
-    ).toEqual({ status: "success" });
-    expect((await targets()).map(({ kind, owner }) => [kind, owner.kind])).toEqual([
-      ["custom-endpoint", "personal"],
-      ["hosted-model", "server"],
-    ]);
-    await testSql`INSERT INTO user_personalization_configs (user_id, personal_server_fallback_enabled) VALUES (${refs.userId}, false)`;
-    expect((await targets()).map(({ owner }) => owner.kind)).toEqual(["personal"]);
-    expect(await setHostedTranscriptionSelection(personal(), googleId)).toBe(true);
-    expect((await targets())[0]).toMatchObject({ kind: "hosted-model", owner: personal() });
-    expect(
-      await personalConfigOperations.setCapabilityEnabled({
-        userId: refs.userId,
-        userDiscId: FIXTURE_IDS.userDiscId,
-        capability: "transcription",
-        enabled: false,
-      }),
-    ).toEqual({ status: "success" });
-    expect((await targets())[0]?.owner.kind).toBe("server");
-  });
-
-  it("backfills personal ElevenLabs registrations on empty slots only", async () => {
-    const speech = await registerCustomEndpoint({
-      scope: personal(),
-      label: "ElevenLabs",
-      capability: "speech",
-      apiStyle: "elevenlabs",
-      endpointUrl: "https://api.elevenlabs.io",
-      authToken: "synthetic-ivc-key",
-    });
-    const transcription = await registerCustomEndpoint({
-      scope: personal(),
-      label: "ElevenLabs",
-      capability: "transcription",
-      apiStyle: "elevenlabs-transcription",
-      endpointUrl: "https://api.elevenlabs.io",
-      authToken: "synthetic-stt-key",
-    });
-    if (!speech || !transcription) throw new Error("Missing ElevenLabs registration");
-    await testSql`UPDATE user_saved_provider_configs SET assigned_capabilities = '{}', enabled_capabilities = '{}'
-      WHERE user_id = ${refs.userId} AND provider IN (${speech.provider}, ${transcription.provider})`;
-    const migrate = () => executeTestSqlFile("src/db/migrations/151_personal_elevenlabs.sql");
-    await setHostedTranscriptionSelection(personal(), googleId);
-    await migrate();
-    expect(
-      (await llmProviderRepo.loadUserSavedProviderConfig(refs.userId, speech.provider))?.assigned_capabilities,
-    ).toContain("speech_clone");
-    expect(
-      (await llmProviderRepo.loadUserSavedProviderConfig(refs.userId, transcription.provider))?.assigned_capabilities,
-    ).toEqual([]);
-    await setHostedTranscriptionSelection(personal(), null);
-    await migrate();
-    expect((await resolveTranscriptionTargets(refs.serverId, refs.userId))[0]).toMatchObject({
-      kind: "custom-endpoint",
-      owner: personal(),
-    });
   });
 
   it("orders the sender's personal model before the server's and honors routing policy", async () => {

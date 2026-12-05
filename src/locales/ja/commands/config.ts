@@ -1248,7 +1248,6 @@ Exaggeration: **{exaggeration}**`,
       video_generation_disabled_direction:
         "動画生成は無効になっています。プラグイン > 利用可能なツール で有効にしてください。",
       video_generation_missing_model: `動画生成に使用できるモデルが設定されていません。`,
-      endpoint_source_changed_direction: `**{endpoint}**が有効になりました。音声ソースが変更されたため、必要に応じて音声を再割り当てしてください。`,
       speech_capability_disabled_direction:
         "音声メッセージは無効になっています。プラグイン > 利用可能なツール で有効にしてください。",
       speech_capability_missing_endpoint: `音声メッセージは有効ですが、アクティブな音声エンドポイントが設定されていません。`,

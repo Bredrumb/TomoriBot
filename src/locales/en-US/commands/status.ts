@@ -205,7 +205,6 @@ export default {
     field_st_preset_nodes: `ST Preset Nodes`,
     field_st_preset_nodes_value: `{enabled}/{total} enabled`,
     optional_api_service_brave: `Brave Search`,
-    optional_api_service_elevenlabs: `ElevenLabs`,
     mcp_server_type_custom: `Custom`,
     mcp_server_type_web_search: `Web Search`,
     mcp_server_type_url_fetcher: `URL Fetcher`,

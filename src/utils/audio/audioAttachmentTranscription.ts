@@ -9,7 +9,7 @@ import {
   reportElevenLabsFailure,
 } from "@/utils/audio/elevenLabsShared";
 import { convertAudioToTranscriptionMp3 } from "@/utils/audio/ffmpegConvert";
-import { transcribeViaElevenLabsAdapter } from "@/providers/custom/styles/transcriptionElevenLabsAdapter";
+import { transcribeWithElevenLabs } from "@/utils/audio/elevenLabsStt";
 import { transcribeViaOpenAIAdapter } from "@/providers/custom/styles/transcriptionOpenAIAdapter";
 import { createGoogleSpeechTransport } from "@/providers/google/googleSpeech";
 import { transcribeOpenRouterAudio } from "@/providers/openrouter/openrouterTranscription";
@@ -76,27 +76,37 @@ async function transcribeWithEndpoint(
   target: Extract<TranscriptionTarget, { kind: "custom-endpoint" }>,
   attachment: Attachment,
   audio: Buffer,
-  context: { serverId: number; userId?: number },
 ): Promise<AttemptResult> {
-  const apiStyle = target.endpoint.api_style;
-  if ((apiStyle === "elevenlabs-transcription" || target.endpoint.requires_auth) && !target.apiKey) {
+  if (target.endpoint.requires_auth && !target.apiKey) {
     return { status: "failed", reason: "missing_api_key" };
   }
-  const request = {
+  const result = await transcribeViaOpenAIAdapter({
     apiKey: target.apiKey,
     audioBuffer: audio,
     filename: attachment.name ?? "audio",
     mimeType: attachment.contentType ?? undefined,
-  };
-  const result =
-    apiStyle === "openai-compatible-transcription"
-      ? await transcribeViaOpenAIAdapter({ ...request, endpoint: target.endpoint })
-      : await transcribeViaElevenLabsAdapter(request);
+    endpoint: target.endpoint,
+  });
+  // An unreachable user-run endpoint is an expected refusal, so its failure is not reported as a provider failure.
+  if (!result.success) return { status: "failed", reason: "stt_failed", details: result.details };
+  return result.transcriptText ? { status: "success", transcriptText: result.transcriptText } : { status: "empty" };
+}
+
+async function transcribeWithElevenLabsModel(
+  target: Extract<TranscriptionTarget, { kind: "hosted-model" }>,
+  attachment: Attachment,
+  audio: Buffer,
+  context: { serverId: number; userId?: number },
+): Promise<AttemptResult> {
+  const result = await transcribeWithElevenLabs({
+    apiKey: target.apiKey,
+    audioBuffer: audio,
+    filename: attachment.name ?? "audio",
+    mimeType: attachment.contentType ?? undefined,
+    modelId: target.model.codename,
+  });
   if (!result.success) {
-    // An unreachable user-run OpenAI-compatible endpoint is an expected refusal, so only hosted ElevenLabs is reported.
-    if (apiStyle !== "openai-compatible-transcription") {
-      await reportElevenLabsFailure("transcription", result, context);
-    }
+    await reportElevenLabsFailure("transcription", result, context);
     return { status: "failed", reason: "stt_failed", details: result.details };
   }
   return result.transcriptText ? { status: "success", transcriptText: result.transcriptText } : { status: "empty" };
@@ -111,6 +121,7 @@ async function transcribeWithHostedModel(
   const operations: SpeechOperation[] = [];
   const startedAt = Date.now();
   try {
+    if (target.model.provider === "elevenlabs") throw new HostedSpeechError("invalid_request");
     const audio = await mp3();
     const text =
       target.model.provider === "openrouter"
@@ -218,8 +229,10 @@ export async function transcribeMessageAudioAttachment(
   for (const target of targets) {
     const attempt = await withProviderUsageContext(target.usageContext, async () =>
       target.kind === "custom-endpoint"
-        ? await transcribeWithEndpoint(target, attachment, audio, { serverId, userId })
-        : await transcribeWithHostedModel(target, mp3, { serverId, userId }),
+        ? await transcribeWithEndpoint(target, attachment, audio)
+        : target.model.provider === "elevenlabs"
+          ? await transcribeWithElevenLabsModel(target, attachment, audio, { serverId, userId })
+          : await transcribeWithHostedModel(target, mp3, { serverId, userId }),
     );
     if (attempt.status === "success") return { ...base, transcriptText: attempt.transcriptText };
     if (attempt.status === "empty") return { ...base, transcriptText: null, failureReason: "empty_transcript" };

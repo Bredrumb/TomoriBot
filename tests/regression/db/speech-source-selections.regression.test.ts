@@ -215,15 +215,6 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Server speech source selections", () => {
       await endpoint("Backfill Clone", "clone"),
       await endpoint("Backfill Design", "voice-design"),
       await endpoint("Backfill Auto", "auto"),
-      await llmProviderRepo.upsertCustomEndpoint({
-        serverId,
-        label: "Backfill ElevenLabs",
-        capability: "speech",
-        apiStyle: "elevenlabs",
-        endpointUrl: "https://api.elevenlabs.io",
-        requiresAuth: true,
-        isDefault: false,
-      }),
     ];
     const inactive = await endpoint("Inactive Auto", "auto");
     for (const [index, selected] of candidates.entries()) {
@@ -239,7 +230,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Server speech source selections", () => {
         index === 1 || index === 2 ? selected.custom_endpoint_id : null,
       );
       expect(targets.clone?.custom_endpoint_id ?? null).toBe(
-        index === 0 || index === 2 || index === 3 ? selected.custom_endpoint_id : null,
+        index === 0 || index === 2 ? selected.custom_endpoint_id : null,
       );
       expect(targets.design?.custom_endpoint_id).not.toBe(inactive.custom_endpoint_id);
       expect(targets.clone?.custom_endpoint_id).not.toBe(inactive.custom_endpoint_id);
@@ -271,8 +262,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Server speech source selections", () => {
     await setSpeechEndpointSelection(serverId, clone.custom_endpoint_id ?? null);
     try {
       await executeTestSqlFile(decisionMigration);
-      await executeTestSqlFile("src/db/migrations/152_elevenlabs_sample_bindings.down.sql");
-      await executeTestSqlFile("src/db/migrations/151_personal_elevenlabs.down.sql");
+      await executeTestSqlFile("src/db/migrations/151_elevenlabs_provider.down.sql");
       await executeTestSqlFile(hostedDowngrade);
       await expect(executeTestSqlFile(downgrade)).rejects.toThrow();
       expect((await selections()).design?.custom_endpoint_id).toBe(design.custom_endpoint_id);
@@ -300,8 +290,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Server speech source selections", () => {
       await executeTestSqlFile(designMigration);
       await executeTestSqlFile("src/db/migrations/133_hosted_transcription_models.sql");
       await executeTestSqlFile("src/db/migrations/139_api_key_activity.sql");
-      await executeTestSqlFile("src/db/migrations/151_personal_elevenlabs.sql");
-      await executeTestSqlFile("src/db/migrations/152_elevenlabs_sample_bindings.sql");
+      await executeTestSqlFile("src/db/migrations/151_elevenlabs_provider.sql");
       await seedModelsFromCatalog(testSql);
     }
     expect((await selections()).design?.custom_endpoint_id).toBe(auto.custom_endpoint_id);

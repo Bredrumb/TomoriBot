@@ -1107,7 +1107,6 @@ export default {
       video_generation_disabled_direction:
         "A geração de vídeo está desativada. Ative-a em Plugins > Ferramentas Disponíveis.",
       video_generation_missing_model: `Nenhum modelo utilizável está configurado para geração de Vídeo.`,
-      endpoint_source_changed_direction: `**{endpoint}** agora está ativo. A fonte da fala mudou, então reatribua as vozes, se necessário.`,
       speech_capability_disabled_direction:
         "As mensagens de fala estão desativadas. Ative-as em Plugins > Ferramentas Disponíveis.",
       speech_capability_missing_endpoint: `Mensagens de fala ativadas, mas nenhum endpoint de Fala ativo configurado.`,
