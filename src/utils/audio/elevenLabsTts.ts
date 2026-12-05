@@ -14,6 +14,7 @@ export type ElevenLabsTtsErrorKind =
   | "request_failed"
   | "invalid_response"
   | "voice_not_found"
+  | "elevenlabs_voice_plan_required"
   | "elevenlabs_verification_required";
 
 export interface ElevenLabsTtsRequest {
@@ -132,9 +133,11 @@ export async function synthesizeSpeechWithElevenLabs(request: ElevenLabsTtsReque
         errorKind:
           code === "voice_not_found"
             ? "voice_not_found"
-            : code === "voice_not_verified" || code === "voice_requires_verification"
-              ? "elevenlabs_verification_required"
-              : "request_failed",
+            : code === "paid_plan_required"
+              ? "elevenlabs_voice_plan_required"
+              : code === "voice_not_verified" || code === "voice_requires_verification"
+                ? "elevenlabs_verification_required"
+                : "request_failed",
         statusCode: response.status,
         details: `HTTP ${response.status}`,
         providerDetail,

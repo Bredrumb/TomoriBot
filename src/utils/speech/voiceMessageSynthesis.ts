@@ -644,6 +644,7 @@ export async function synthesizeVoiceMessage(
       "request_failed",
       "voice_not_found",
       "elevenlabs_clone_plan_required",
+      "elevenlabs_voice_plan_required",
       "elevenlabs_voice_slots_full",
       "elevenlabs_verification_required",
     ].includes(result.errorKind)
