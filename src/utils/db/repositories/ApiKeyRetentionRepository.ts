@@ -53,22 +53,29 @@ export async function recordCredentialRequestAttempt(
   references: readonly CredentialActivityReference[],
   client: SQL = sql,
 ): Promise<void> {
+  await client.begin((tx) => recordCredentialRequestAttemptInTransaction(references, tx));
+}
+
+export async function recordCredentialRequestAttemptInTransaction(
+  references: readonly CredentialActivityReference[],
+  tx: SQL,
+): Promise<void> {
   if (references.length === 0) throw new Error("Stored credential is no longer available");
-  await client.begin(async (tx) => {
-    // Request telemetry must not make configuration panels report a settings edit.
-    await tx`SELECT set_config('tomori.credential_activity_update', 'true', true)`;
-    for (const reference of references) {
-      const owner = API_KEY_OWNERS.find((entry) => entry.table === reference.table);
-      if (!owner) throw new Error("Unknown credential owner");
-      const updated = await tx`
-        UPDATE ${tx(owner.table)} SET credential_last_attempt_at = clock_timestamp()
-        WHERE ${tx(owner.id)} = ${reference.id}
-          AND ${tx(activityGenerationColumn(owner.table))}::text = ${reference.epoch} AND api_key IS NOT NULL
-        RETURNING ${tx(owner.id)}
-      `;
-      if (updated.length !== 1) throw new Error("Stored credential changed before dispatch");
-    }
-  });
+  // Request telemetry must not make configuration panels report a settings edit.
+  await tx`SELECT set_config('tomori.credential_activity_update', 'true', true)`;
+  for (const reference of references) {
+    const owner = API_KEY_OWNERS.find((entry) => entry.table === reference.table);
+    if (!owner) throw new Error("Unknown credential owner");
+    const updated = await tx`
+      UPDATE ${tx(owner.table)} SET credential_last_attempt_at = clock_timestamp()
+      WHERE ${tx(owner.id)} = ${reference.id}
+        AND ${tx(activityGenerationColumn(owner.table))}::text = ${reference.epoch} AND api_key IS NOT NULL
+      RETURNING ${tx(owner.id)}
+    `;
+    if (updated.length !== 1) throw new Error("Stored credential changed before dispatch");
+  }
+  // The flag lasts until the transaction ends, so a caller's later updates would otherwise keep their old timestamps.
+  await tx`SELECT set_config('tomori.credential_activity_update', '', true)`;
 }
 
 const CLEANUP_BATCH_SIZE = 20;
