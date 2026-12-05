@@ -206,6 +206,7 @@ export default {
       stale_description: `La voz o el destino de voz seleccionado cambió mientras este formulario estaba abierto. Ejecuta el comando de nuevo.`,
       elevenlabs_voice_not_found: `Esta persona usa una voz de otra cuenta de ElevenLabs. Activa el respaldo del servidor o usa una clave con acceso a la voz.`,
       elevenlabs_clone_plan_required: `Esta muestra necesita clonación instantánea de voz. Usa un plan de ElevenLabs que la incluya o selecciona otro modelo de clonación.`,
+      elevenlabs_voice_plan_required: `El plan de la cuenta de ElevenLabs no puede usar esta voz a través de la API. Mejora el plan de ElevenLabs o elige una de las voces predeterminadas de ElevenLabs.`,
       elevenlabs_voice_slots_full: `La cuenta de ElevenLabs alcanzó su límite de voces. Libera un espacio en ElevenLabs o selecciona otro modelo de clonación.`,
       elevenlabs_verification_required: `ElevenLabs requiere verificación para este clon. Completa la verificación en ElevenLabs antes de usar la voz.`,
       synthesis_failed_title: `🔴 Falló la generación de voz`,

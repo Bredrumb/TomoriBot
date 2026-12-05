@@ -291,15 +291,17 @@ async function discoverParticipants(
     ? {
         cachedMemberIds: () => [...cachedMemberIds],
         isKnownNonMember: (discordId) => memberDirectory.isKnownNonMember(discordId),
-        resolveMember: async (discordId) => {
-          if (cachedMemberIds.has(discordId)) {
-            externalCalls.memberCacheHits += 1;
-            recordChatTurnParticipantLookup("member_cache");
-          } else {
-            externalCalls.memberFetches += 1;
-            recordChatTurnParticipantLookup("member_fetch");
+        resolveMembers: (discordIds) => {
+          for (const discordId of discordIds) {
+            if (cachedMemberIds.has(discordId)) {
+              externalCalls.memberCacheHits += 1;
+              recordChatTurnParticipantLookup("member_cache");
+            } else {
+              externalCalls.memberFetches += 1;
+              recordChatTurnParticipantLookup("member_fetch");
+            }
           }
-          return memberDirectory.resolveMember(discordId);
+          return memberDirectory.resolveMembers(discordIds);
         },
       }
     : null;

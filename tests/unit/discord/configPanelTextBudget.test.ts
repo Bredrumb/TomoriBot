@@ -1944,6 +1944,33 @@ describe("Persona Voice page text and component budgeting", () => {
     expect(JSON.stringify(missing)).toContain("voice-design-open");
   });
 
+  it("shows both the reference sample and the ElevenLabs voice when a persona stores both", () => {
+    const sample = VOICE_SAMPLES[0];
+    if (!sample) throw new Error("Missing voice sample fixture");
+    const persona = makePersona({
+      persona_id: 55,
+      speech_voice_id: "elevenlabs-voice-id",
+      speech_voice_sample_id: sample.sample_id,
+    });
+    const body = JSON.stringify(
+      buildConfigVoiceBody({
+        locale: "en-US",
+        actor: GUILD_MANAGER,
+        readStatus: "fresh",
+        selectedPersona: persona,
+        view: makePersonaVoiceView("tts-clone", VOICE_SAMPLES, true),
+      }),
+    );
+    expect(body).toContain(
+      localizedCopy("en-US", "commands.config.panel.voice_page_sample_value", { name: sample.name }),
+    );
+    expect(body).toContain(
+      localizedCopy("en-US", "commands.config.panel.voice_page_provider_value", {
+        name: localizedCopy("en-US", "commands.config.panel.voice_page_named_voice"),
+      }),
+    );
+  });
+
   it("keeps legacy provider IDs clearable beside the sample library with normal write restrictions", () => {
     const cases = collectCaseFailures();
     for (const locale of RUNTIME_LOCALES) {
