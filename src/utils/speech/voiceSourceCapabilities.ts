@@ -6,9 +6,7 @@ export type VoiceSourceMode = "design" | "clone";
 
 export function supportsSpeechMode(endpoint: VoiceSourceTarget, mode: VoiceSourceMode): boolean {
   const capabilities = resolveVoiceSourceCapabilities(endpoint);
-  return mode === "design"
-    ? capabilities.acceptsDesignShape
-    : capabilities.acceptsCloneShape || ("api_style" in endpoint && endpoint.api_style === "elevenlabs");
+  return mode === "design" ? capabilities.acceptsDesignShape : capabilities.acceptsCloneShape;
 }
 
 export interface VoiceSourceCapabilities {
@@ -33,6 +31,9 @@ export function resolveVoiceSourceCapabilities(
       acceptsDesignShape: endpoint.voice_mode !== "clone",
       cloneInstructionsAvailable: endpoint.voice_mode !== "design",
     };
+  }
+  if (endpoint?.api_style === "elevenlabs") {
+    return { acceptsCloneShape: true, acceptsDesignShape: false, cloneInstructionsAvailable: false };
   }
   if (endpoint?.api_style !== "tts-clone") {
     return { acceptsCloneShape: false, acceptsDesignShape: false, cloneInstructionsAvailable: false };

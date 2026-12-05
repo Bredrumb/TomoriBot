@@ -44,6 +44,11 @@ server key if server fallback is enabled. When you switch to another Clone model
 still use their ElevenLabs voice if the selected models cannot speak their sample or description.
 Remove the ElevenLabs key in `/providers` to stop those requests on the server account.
 
+ElevenLabs can also speak a persona's saved voice sample. Assign the sample from the voice library
+and select ElevenLabs for Clone. The first request creates a voice in the account whose key is in
+use. This needs Instant Voice Cloning and a free voice slot. Personas that share a sample reuse
+the same clone on that account. The account owner can download the clip from ElevenLabs.
+
 For local voice cloning and voice design, see the
 [Text-to-Speech guides](/self-hosting/local-endpoints/text-to-speech/). Local cloning requires a
 reference sample. Choose **+ Add Sample** in the voice list under `/config` > `Persona` > `Voice` to

@@ -85,9 +85,9 @@ describe("resolveVoiceSourceCapabilities", () => {
     });
   });
 
-  it("gives ElevenLabs neither shape", () => {
+  it("accepts stored clone samples on ElevenLabs without direction", () => {
     expect(resolveVoiceSourceCapabilities(makeEndpoint("elevenlabs"))).toEqual({
-      acceptsCloneShape: false,
+      acceptsCloneShape: true,
       acceptsDesignShape: false,
       cloneInstructionsAvailable: false,
     });

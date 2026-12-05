@@ -1,3 +1,8 @@
+import {
+  elevenLabsVoiceErrorKey,
+  isElevenLabsVoiceFailure,
+  type ElevenLabsVoiceFailure,
+} from "@/utils/audio/elevenLabsVoiceClone";
 import { z } from "zod";
 import type { ProviderError } from "@/types/stream/interfaces";
 import type { ToolFailure, ToolResult } from "@/types/tool/interfaces";
@@ -96,11 +101,14 @@ export interface ProviderToolFailureContext {
   locale: string;
   provider: string;
   credentialScope?: "server" | "personal";
-  kind?: FailureKind;
+  kind?: FailureKind | ElevenLabsVoiceFailure;
   code?: string;
 }
 
 export function createProviderToolFailure(error: unknown, context: ProviderToolFailureContext): ToolResult {
+  if (isElevenLabsVoiceFailure(context.kind)) {
+    return { success: false, error: localizer(context.locale, elevenLabsVoiceErrorKey(context.kind)) };
+  }
   if (error instanceof CustomImageChatCompletionsRequiredError) {
     const reason = localizer(context.locale, "genai.tool_failure.image_chat_completions_required");
     return {

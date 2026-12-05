@@ -1,3 +1,4 @@
+import { elevenLabsVoiceErrorKey, isElevenLabsVoiceFailure } from "@/utils/audio/elevenLabsVoiceClone";
 import {
   addGenerationModelOption,
   createGenerationModelAutocomplete,
@@ -499,10 +500,17 @@ export async function execute(
     });
     return;
   }
-  if (uploadAttachment && !resolveVoiceSourceCapabilities(speechTargetSource(targets.clone)).acceptsCloneShape) {
+  if (
+    uploadAttachment &&
+    (targets.clone?.endpoint?.api_style === "elevenlabs" ||
+      !resolveVoiceSourceCapabilities(speechTargetSource(targets.clone)).acceptsCloneShape)
+  ) {
     await replyInfoEmbed(interaction, locale, {
       titleKey: "commands.generate.voice-message.incompatible_upload_title",
-      descriptionKey: "commands.generate.voice-message.incompatible_upload_description",
+      descriptionKey:
+        targets.clone?.endpoint?.api_style === "elevenlabs"
+          ? "commands.generate.voice-message.elevenlabs_sample_upload_description"
+          : "commands.generate.voice-message.incompatible_upload_description",
       color: ColorCode.ERROR,
       flags: MessageFlags.Ephemeral,
     });
@@ -855,10 +863,9 @@ export async function execute(
           }
         : {
             titleKey: "commands.generate.voice-message.synthesis_failed_title",
-            descriptionKey:
-              synthesisResult.errorKind === "voice_not_found"
-                ? "commands.generate.voice-message.elevenlabs_voice_not_found"
-                : "commands.generate.voice-message.synthesis_failed_description",
+            descriptionKey: isElevenLabsVoiceFailure(synthesisResult.errorKind)
+              ? elevenLabsVoiceErrorKey(synthesisResult.errorKind)
+              : "commands.generate.voice-message.synthesis_failed_description",
             descriptionVars: { error: synthesisResult.details ?? "unknown error" },
             color: ColorCode.ERROR,
             tipKeys: await recoveryTips(

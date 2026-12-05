@@ -3574,7 +3574,9 @@ CREATE TABLE IF NOT EXISTS speech_voice_bindings (
   saved_config_id INT REFERENCES saved_provider_configs(saved_config_id) ON DELETE CASCADE,
   user_saved_config_id INT REFERENCES user_saved_provider_configs(user_saved_config_id) ON DELETE CASCADE,
   credential_revision INT NOT NULL,
-  transport TEXT NOT NULL CHECK (transport IN ('google', 'vertex')),
+  transport TEXT NOT NULL,
+  sample_id INT REFERENCES voice_samples(sample_id) ON DELETE SET NULL,
+  delete_on_retire BOOLEAN NOT NULL DEFAULT true,
   project TEXT NOT NULL DEFAULT '',
   location TEXT NOT NULL DEFAULT '',
   prompt_hash TEXT NOT NULL,
@@ -3588,6 +3590,21 @@ CREATE TABLE IF NOT EXISTS speech_voice_bindings (
 CREATE UNIQUE INDEX IF NOT EXISTS idx_speech_voice_bindings_identity
   ON speech_voice_bindings(persona_id, COALESCE(saved_config_id, 0), COALESCE(user_saved_config_id, 0), credential_revision, transport, project, location, prompt_hash)
   WHERE NOT pending_delete AND persona_id IS NOT NULL;
+
+SELECT add_column_if_not_exists('speech_voice_bindings', 'sample_id', 'INT REFERENCES voice_samples(sample_id) ON DELETE SET NULL');
+SELECT add_column_if_not_exists('speech_voice_bindings', 'delete_on_retire', 'BOOLEAN NOT NULL', 'true');
+
+ALTER TABLE speech_voice_bindings DROP CONSTRAINT IF EXISTS speech_voice_bindings_transport_check;
+ALTER TABLE speech_voice_bindings ADD CONSTRAINT speech_voice_bindings_transport_check
+  CHECK (transport IN ('google', 'vertex', 'elevenlabs'));
+ALTER TABLE speech_voice_bindings DROP CONSTRAINT IF EXISTS speech_voice_bindings_source_check;
+ALTER TABLE speech_voice_bindings ADD CONSTRAINT speech_voice_bindings_source_check CHECK (
+  (transport = 'elevenlabs' AND persona_id IS NULL AND (sample_id IS NOT NULL OR pending_delete))
+  OR (transport <> 'elevenlabs' AND sample_id IS NULL AND delete_on_retire)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_speech_voice_binding_sample
+  ON speech_voice_bindings(sample_id, COALESCE(saved_config_id, 0), COALESCE(user_saved_config_id, 0), credential_revision)
+  WHERE transport = 'elevenlabs' AND NOT pending_delete;
 
 CREATE OR REPLACE FUNCTION revise_speech_credentials() RETURNS TRIGGER AS $$
 BEGIN
@@ -3664,6 +3681,26 @@ CREATE TRIGGER clear_hosted_speech_registration AFTER DELETE ON scoped_model_reg
 
 CREATE OR REPLACE FUNCTION validate_speech_voice_binding() RETURNS TRIGGER AS $$
 BEGIN
+  IF NEW.transport = 'elevenlabs' THEN
+    IF NEW.sample_id IS NULL THEN NEW.pending_delete = true; END IF;
+    IF NOT NEW.pending_delete AND NOT (
+      EXISTS (
+        SELECT 1 FROM saved_provider_configs c
+        JOIN custom_endpoint_connections conn ON c.provider = 'custom:' || conn.connection_id
+          AND conn.server_id = c.server_id AND conn.user_id IS NULL
+        JOIN voice_samples sample ON sample.sample_id = NEW.sample_id AND sample.server_id = c.server_id
+        WHERE c.saved_config_id = NEW.saved_config_id AND c.credential_revision = NEW.credential_revision
+          AND c.api_key IS NOT NULL AND conn.api_style = 'elevenlabs' AND conn.capability = 'speech'
+      ) OR EXISTS (
+        SELECT 1 FROM user_saved_provider_configs c
+        JOIN custom_endpoint_connections conn ON c.provider = 'custom:' || conn.connection_id
+          AND conn.user_id = c.user_id AND conn.server_id IS NULL
+        WHERE c.user_saved_config_id = NEW.user_saved_config_id AND c.credential_revision = NEW.credential_revision
+          AND c.api_key IS NOT NULL AND conn.api_style = 'elevenlabs' AND conn.capability = 'speech'
+      )
+    ) THEN RAISE EXCEPTION 'Invalid ElevenLabs voice credential owner or revision'; END IF;
+    RETURN NEW;
+  END IF;
   IF NEW.persona_id IS NULL THEN NEW.pending_delete = true; END IF;
   IF NOT NEW.pending_delete AND NOT (
     EXISTS (

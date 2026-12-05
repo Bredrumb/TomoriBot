@@ -328,6 +328,7 @@ const PERSONA_SPRITES_ACTION_BY_ROUTE: Partial<Record<ConfigPanelRoute["action"]
 export const PERSONA_VOICE_PAGE_BY_ROUTE: Partial<Record<ConfigPanelRoute["action"], ConfigPage>> = {
   "voice-select": "voice",
   "voice-page": "voice",
+  "voice-provider-open": "voice",
   "voice-provider-page": "voice",
   "voice-chooser-cancel": "voice",
   "voice-priority-design": "voice",

@@ -1,4 +1,5 @@
-import { withProviderUsageContext, type ProviderUsageContext } from "@/utils/provider/providerUsage";
+import { speechTargetFingerprint, type SpeechTargetResult } from "@/utils/provider/speechEndpointResolver";
+import { withProviderUsageContext } from "@/utils/provider/providerUsage";
 import { createHash } from "node:crypto";
 import { MAX_VOICE_DESIGN_PROMPT_LENGTH } from "@/constants/speech";
 import { TextInputStyle, type ModalSubmitInteraction } from "discord.js";
@@ -37,6 +38,7 @@ const CONFIG_PERSONA_VOICE_ACTIONS = new Set<ConfigPanelRoute["action"]>([
   "voice-priority-clone",
   "voice-select",
   "voice-page",
+  "voice-provider-open",
   "voice-provider-page",
   "voice-chooser-cancel",
   "voice-provider-clear",
@@ -53,10 +55,6 @@ export interface ConfigPersonaVoiceRouteContext {
   dependencies: ConfigRouteDependencies;
   preflight?: ConfigVoicesSubmitPreflight;
 }
-
-type ActiveVoiceMode =
-  | { apiStyle: "tts-clone" }
-  | { apiStyle: "elevenlabs"; apiKey: string; usageContext?: ProviderUsageContext };
 
 function receipt(
   locale: string,
@@ -86,14 +84,13 @@ async function freshPersona(
   return persona ? { scope, persona } : null;
 }
 
-async function resolveActiveVoiceMode(
+async function resolveVoiceCatalogTarget(
   persona: TomoriState,
   dependencies: ConfigRouteDependencies,
-): Promise<ActiveVoiceMode> {
-  const endpoint = await dependencies.resolveActiveSpeechEndpoint(persona.server_id, "clone");
-  return endpoint?.endpoint?.api_style === "elevenlabs" && endpoint.apiKey.trim()
-    ? { apiStyle: "elevenlabs", apiKey: endpoint.apiKey, usageContext: endpoint.usageContext }
-    : { apiStyle: "tts-clone" };
+): Promise<SpeechTargetResult | null> {
+  const active = await dependencies.resolveActiveSpeechEndpoint(persona.server_id, "clone");
+  if (active?.endpoint?.api_style === "elevenlabs" && active.apiKey) return active;
+  return dependencies.resolveRegisteredElevenLabsTarget(persona.server_id);
 }
 
 function buildVoiceDesignModal(
@@ -217,17 +214,19 @@ async function loadRemoteCatalog(
   persona: TomoriState,
   dependencies: ConfigRouteDependencies,
   locale: string,
-): Promise<{ voices: ElevenLabsVoiceCatalogEntry[]; view: ConfigPersonaVoiceRemoteView } | null> {
-  const mode = await resolveActiveVoiceMode(persona, dependencies);
-  const credential =
-    mode.apiStyle === "elevenlabs" ? mode : await dependencies.resolveRegisteredElevenLabsTarget(persona.server_id);
+): Promise<{ voices: ElevenLabsVoiceCatalogEntry[]; view: ConfigPersonaVoiceRemoteView; fingerprint: string } | null> {
+  const credential = await resolveVoiceCatalogTarget(persona, dependencies);
   if (!credential?.apiKey) return null;
   const result = await withProviderUsageContext(credential.usageContext, () =>
     dependencies.fetchElevenLabsVoiceCatalog(credential.apiKey),
   );
   if (!result.success || !result.voices?.length) return null;
   const voices = [...result.voices].sort((left, right) => left.name.localeCompare(right.name, "en"));
-  return { voices, view: buildConfigPersonaVoiceRemoteView(locale, voices, 0, persona.speech_voice_id) };
+  return {
+    voices,
+    view: buildConfigPersonaVoiceRemoteView(locale, voices, 0, persona.speech_voice_id),
+    fingerprint: speechTargetFingerprint(credential),
+  };
 }
 
 async function repaintVoice(
@@ -319,22 +318,11 @@ async function handleVoiceSelection(
   }
   const scope = current.scope;
   const persona = current.persona;
-  const mode = await resolveActiveVoiceMode(persona, context.dependencies);
-
   const parsed = parseVoiceSelection(submittedValue);
-  if (mode.apiStyle === "tts-clone" && parsed?.kind !== "remote") {
+  if (parsed?.kind === "sample") {
     const samples = await context.dependencies.loadVoiceSamples(persona.server_id);
-    if (!parsed) {
-      await repaintVoice(context, scope, persona.persona_id ?? null, { receipt: staleReceipt(context.route.locale) });
-      return;
-    }
     const sample = samples[parsed.index];
     if (!sample || sample.sample_id === undefined) {
-      await repaintVoice(context, scope, persona.persona_id ?? null, { receipt: staleReceipt(context.route.locale) });
-      return;
-    }
-    const writeMode = await resolveActiveVoiceMode(persona, context.dependencies);
-    if (writeMode.apiStyle !== "tts-clone") {
       await repaintVoice(context, scope, persona.persona_id ?? null, { receipt: staleReceipt(context.route.locale) });
       return;
     }
@@ -370,6 +358,10 @@ async function handleVoiceSelection(
     return;
   }
 
+  if (!parsed) {
+    await repaintVoice(context, scope, persona.persona_id ?? null, { receipt: staleReceipt(context.route.locale) });
+    return;
+  }
   const remote = await loadRemoteCatalog(persona, context.dependencies, context.route.locale);
   if (!remote) {
     await repaintVoice(context, scope, persona.persona_id ?? null, {
@@ -383,18 +375,6 @@ async function handleVoiceSelection(
     return;
   }
 
-  if (!parsed) {
-    await repaintVoice(context, scope, persona.persona_id ?? null, { remoteView: remote.view });
-    return;
-  }
-  if (parsed.kind !== "remote") {
-    await repaintVoice(context, scope, persona.persona_id ?? null, {
-      remoteView: remote.view,
-      receipt: staleReceipt(context.route.locale),
-    });
-    return;
-  }
-
   const chosenVoice = remote.voices[parsed.index];
   if (!chosenVoice || catalogEntryFingerprint(chosenVoice) !== parsed.fingerprint) {
     await repaintVoice(context, scope, persona.persona_id ?? null, {
@@ -404,11 +384,8 @@ async function handleVoiceSelection(
     return;
   }
 
-  const writeMode = await resolveActiveVoiceMode(persona, context.dependencies);
-  if (
-    writeMode.apiStyle !== "elevenlabs" &&
-    !(await context.dependencies.resolveRegisteredElevenLabsTarget(persona.server_id))
-  ) {
+  const target = await resolveVoiceCatalogTarget(persona, context.dependencies);
+  if (speechTargetFingerprint(target) !== remote.fingerprint) {
     await repaintVoice(context, scope, persona.persona_id ?? null, {
       remoteView: remote.view,
       receipt: staleReceipt(context.route.locale),
@@ -676,11 +653,6 @@ async function handleVoiceSampleAssignSubmit(context: ConfigPersonaVoiceRouteCon
     await repaintVoice(context, latestScope, null, { receipt: unassigned });
     return;
   }
-  // The voice name labels the active source, so an ElevenLabs switch during the upload must skip this write.
-  if ((await resolveActiveVoiceMode(current.persona, context.dependencies)).apiStyle === "elevenlabs") {
-    await repaintVoice(context, current.scope, current.persona.persona_id ?? null, { receipt: unassigned });
-    return;
-  }
   const updated = await context.dependencies.setPersonaVoiceConfig(current.persona.persona_id as number, {
     speech_voice_sample_id: result.sampleId,
     speech_voice_name: sampleName,
@@ -786,46 +758,39 @@ export async function handleConfigPersonaVoiceRoutes(context: ConfigPersonaVoice
     return true;
   }
 
-  if (context.route.action === "voice-page" || context.route.action === "voice-provider-page") {
-    const mode = await resolveActiveVoiceMode(persona, context.dependencies);
-    if (context.route.action === "voice-provider-page" || mode.apiStyle === "elevenlabs") {
-      const remote = await loadRemoteCatalog(persona, context.dependencies, context.route.locale);
-      if (!remote) {
-        await repaintVoice(context, scope, persona.persona_id ?? null, {
-          receipt: receipt(
-            context.route.locale,
-            "error",
-            "commands.config.panel.voice_assign.elevenlabs_voice_fetch_failed_title",
-            "commands.config.panel.voice_assign.elevenlabs_voice_fetch_failed_description",
-          ),
-        });
-        return true;
-      }
-      if (
-        !isValidVoicePageStart(
-          context.route.start,
-          remote.voices.length,
-          "remote",
-          Boolean(persona.speech_voice_id?.trim()),
-        )
-      ) {
-        await repaintVoice(context, scope, persona.persona_id ?? null, {
-          remoteView: remote.view,
-          receipt: staleReceipt(context.route.locale),
-        });
-        return true;
-      }
+  if (context.route.action === "voice-provider-page") {
+    const remote = await loadRemoteCatalog(persona, context.dependencies, context.route.locale);
+    if (!remote) {
       await repaintVoice(context, scope, persona.persona_id ?? null, {
-        remoteView: { ...remote.view, pageStart: context.route.start },
+        receipt: receipt(
+          context.route.locale,
+          "error",
+          "commands.config.panel.voice_assign.elevenlabs_voice_fetch_failed_title",
+          "commands.config.panel.voice_assign.elevenlabs_voice_fetch_failed_description",
+        ),
       });
       return true;
     }
-    if (mode.apiStyle !== "tts-clone") {
+    if (
+      !isValidVoicePageStart(
+        context.route.start,
+        remote.voices.length,
+        "remote",
+        Boolean(persona.speech_voice_id?.trim()),
+      )
+    ) {
       await repaintVoice(context, scope, persona.persona_id ?? null, {
+        remoteView: remote.view,
         receipt: staleReceipt(context.route.locale),
       });
       return true;
     }
+    await repaintVoice(context, scope, persona.persona_id ?? null, {
+      remoteView: { ...remote.view, pageStart: context.route.start },
+    });
+    return true;
+  }
+  if (context.route.action === "voice-page") {
     const samples = await context.dependencies.loadVoiceSamples(persona.server_id);
     if (
       !isValidVoicePageStart(context.route.start, samples.length, "samples", persona.speech_voice_sample_id != null)
@@ -850,27 +815,24 @@ export async function handleConfigPersonaVoiceRoutes(context: ConfigPersonaVoice
     await handleVoiceClear(context, submittedValue === "none:provider");
     return true;
   }
-  if (context.route.action === "voice-select" && !submittedValue) {
-    const mode = await resolveActiveVoiceMode(persona, context.dependencies);
-    if (
-      mode.apiStyle === "elevenlabs" ||
-      (await context.dependencies.resolveRegisteredElevenLabsTarget(persona.server_id))
-    ) {
-      const remote = await loadRemoteCatalog(persona, context.dependencies, context.route.locale);
-      if (remote) {
-        await repaintVoice(context, scope, persona.persona_id ?? null, { remoteView: remote.view });
-        return true;
-      }
-      await repaintVoice(context, scope, persona.persona_id ?? null, {
-        receipt: receipt(
-          context.route.locale,
-          "error",
-          "commands.config.panel.voice_assign.elevenlabs_voice_fetch_failed_title",
-          "commands.config.panel.voice_assign.elevenlabs_voice_fetch_failed_description",
-        ),
-      });
-      return true;
-    }
+  if (context.route.action === "voice-provider-open" || (context.route.action === "voice-select" && !submittedValue)) {
+    const remote = await loadRemoteCatalog(persona, context.dependencies, context.route.locale);
+    await repaintVoice(
+      context,
+      scope,
+      persona.persona_id ?? null,
+      remote
+        ? { remoteView: remote.view }
+        : {
+            receipt: receipt(
+              context.route.locale,
+              "error",
+              "commands.config.panel.voice_assign.elevenlabs_voice_fetch_failed_title",
+              "commands.config.panel.voice_assign.elevenlabs_voice_fetch_failed_description",
+            ),
+          },
+    );
+    return true;
   }
 
   await handleVoiceSelection(context, scope, submittedValue);

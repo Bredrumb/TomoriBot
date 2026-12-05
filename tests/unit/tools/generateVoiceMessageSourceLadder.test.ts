@@ -507,7 +507,6 @@ describe("GenerateVoiceMessageTool refusals", () => {
       [{}, makeEndpoint("clone")],
       [DESIGN_PROMPT, makeEndpoint("clone")],
       [SAMPLE, makeEndpoint("voice-design")],
-      [SAMPLE, ELEVENLABS_ENDPOINT],
       [SAMPLE, null],
     ] as const) {
       const { source, error } = await runTool(fields, endpoint);
