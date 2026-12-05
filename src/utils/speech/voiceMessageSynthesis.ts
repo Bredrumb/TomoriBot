@@ -35,6 +35,7 @@ import {
 import {
   resolveSpeechTargets,
   speechTargetLabel,
+  speechTargetForSource,
   type SpeechTargetResult,
 } from "@/utils/provider/speechEndpointResolver";
 import { loadStoredVoiceSampleBuffer } from "@/utils/storage/voiceSampleStorage";
@@ -614,7 +615,12 @@ export async function synthesizeVoiceMessage(
     return result;
   policy = await loadSpeechRoutingPolicy(request.routing.serverId, request.routing.userId);
   if (!policy.serverAllowed || !policy.fallbackEnabled) return result;
-  const targets = await resolveSpeechTargets(request.routing.serverId);
+  const targets = await resolveSpeechTargets(
+    request.routing.serverId,
+    undefined,
+    null,
+    Boolean(request.routing.persona.speech_voice_id),
+  );
   let source = request.source;
   if (!request.routing.sourceIsExplicit) {
     const [candidate] = resolveVoiceSourceCandidates({
@@ -622,6 +628,7 @@ export async function synthesizeVoiceMessage(
         design: targets.design?.kind === "hosted-model" ? targets.design.model : (targets.design?.endpoint ?? null),
         clone: targets.clone?.kind === "hosted-model" ? targets.clone.model : (targets.clone?.endpoint ?? null),
       },
+      elevenLabsAvailable: Boolean(targets.elevenLabs),
       persona: request.routing.persona,
     });
     if (!candidate) return result;
@@ -632,7 +639,7 @@ export async function synthesizeVoiceMessage(
           ? { kind: "elevenlabs", voiceId: candidate.voiceId ?? "" }
           : { kind: "clone", voiceSampleId: candidate.sampleId ?? 0 };
   }
-  const target = source.kind === "design" ? targets.design : targets.clone;
+  const target = speechTargetForSource(targets, source.kind === "clone-buffer" ? "clone" : source.kind);
   if (!target) return result;
   const capabilities = resolveVoiceSourceCapabilities(target.kind === "hosted-model" ? target.model : target.endpoint);
   if (

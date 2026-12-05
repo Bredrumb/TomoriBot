@@ -90,6 +90,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted speech synthesis lifecycle and fall
     await testSql`UPDATE persona_voice_configs SET speech_voice_design_prompt = 'Warm narration', speech_voice_id = 'preset_synthetic', voice_source_priority = 'design' WHERE persona_id = ${refs.personaId}`;
     await testSql`UPDATE server_byok_configs SET user_byok_mode = false WHERE server_id = ${refs.serverId}`;
     await testSql`INSERT INTO user_personalization_configs (user_id, personal_server_fallback_enabled) VALUES (${refs.userId}, true) ON CONFLICT (user_id) DO UPDATE SET personal_server_fallback_enabled = true`;
+    await setHostedSpeechSelection(serverScope(), null, "clone");
     await setHostedSpeechSelection(serverScope(), googleId);
     await setHostedSpeechSelection(personalScope(), googleId);
     fetchSpy = spyOn(globalThis, "fetch").mockImplementation(
@@ -828,6 +829,44 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted speech synthesis lifecycle and fall
     }
   });
 
+  it("synthesizes account voices with a registered ElevenLabs key when another backend fills Clone", async () => {
+    await useElevenLabsServerFallback();
+    const local = await llmProviderRepo.upsertCustomEndpoint({
+      serverId: refs.serverId,
+      label: "Local Clone",
+      capability: "speech",
+      apiStyle: "tts-clone",
+      endpointUrl: "http://127.0.0.1:9000",
+      requiresAuth: false,
+    });
+    if (!local?.custom_endpoint_id) throw new Error("Missing local endpoint");
+    expect(await setSpeechEndpointSelection(refs.serverId, local.custom_endpoint_id)).toBe(true);
+    const persona = createPersona({
+      persona_id: refs.personaId,
+      server_id: refs.serverId,
+      speech_voice_id: "preset_synthetic",
+      config: { voice_message_enabled: true },
+    });
+    const callers = createSpeechCallerFixture(() => persona);
+    try {
+      const command = makeFakeInteraction({ guildId: FIXTURE_IDS.serverDiscId, channel: callers.channel });
+      Object.assign(command.interaction.options, { getAttachment: () => null });
+      await generateVoiceMessage(
+        {} as Client,
+        command.interaction as unknown as ChatInputCommandInteraction,
+        createUserRow({ user_id: refs.userId }),
+        "en-US",
+      );
+      expect(callers.delivered).toBe(1);
+      expect(syntheses()[0]?.url).toContain("/text-to-speech/preset_synthetic");
+      const targets = await resolveSpeechTargets(refs.serverId, undefined, null, true);
+      expect(targets.clone?.endpoint?.custom_endpoint_id).toBe(local.custom_endpoint_id);
+      expect(targets.elevenLabs?.endpoint.api_style).toBe("elevenlabs");
+    } finally {
+      callers.restore();
+    }
+  });
+
   it("logs an ElevenLabs outage with its body and keeps its rate limit out of error logs", async () => {
     await useElevenLabsServerFallback();
     upstreamError = "synthetic elevenlabs outage";
@@ -954,6 +993,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted speech synthesis lifecycle and fall
     const explicit = await synthesizeVoiceMessage({ ...(await request(true, true)), routing: routing(true) });
     expect(explicit.success).toBe(false);
     expect(syntheses()).toHaveLength(1);
+    await setHostedSpeechSelection(serverScope(), null, "clone");
     await setHostedSpeechSelection(serverScope(), googleId);
     requests.length = 0;
     synthesisStatuses = [429];

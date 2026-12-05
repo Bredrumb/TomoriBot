@@ -103,7 +103,7 @@ function currentVoiceLabel(input: ConfigVoicePanelInput, view: ConfigPersonaVoic
     });
   }
 
-  if (view.capability.apiStyle === "elevenlabs" && persona.speech_voice_id) {
+  if (persona.speech_voice_id) {
     return localizer(input.locale, "commands.config.panel.voice_page_provider_value", {
       name:
         input.remoteView?.selectedVoiceLabel ??
@@ -116,7 +116,7 @@ function currentVoiceLabel(input: ConfigVoicePanelInput, view: ConfigPersonaVoic
 }
 
 function voicePageSize(input: ConfigVoicePanelInput): number {
-  return input.view?.capability.apiStyle === "elevenlabs"
+  return input.remoteView || input.view?.capability.apiStyle === "elevenlabs"
     ? personaVoicePageSize("remote", Boolean(input.selectedPersona?.speech_voice_id?.trim()))
     : personaVoicePageSize("samples", input.selectedPersona?.speech_voice_sample_id != null);
 }
@@ -147,7 +147,8 @@ function buildVoicePagination(
     buildSegments: {
       page: (page) =>
         buildConfigRouteSegments({
-          action: "voice-page",
+          action:
+            input.remoteView && input.view?.capability.apiStyle !== "elevenlabs" ? "voice-provider-page" : "voice-page",
           locale: input.locale,
           personaId: selectedPersonaId(input) ?? 0,
           start: page * voicePageSize(input),
@@ -435,7 +436,7 @@ export function buildConfigVoiceBody(input: ConfigVoicePanelInput): ComponentInC
     type: ComponentType.TextDisplay,
     content: `**${localizer(input.locale, "commands.config.panel.voice_priority_clone")}**\n> ${currentVoiceLabel(input, view)}`,
   });
-  if (view.capability.apiStyle === "elevenlabs") {
+  if (input.remoteView || view.capability.apiStyle === "elevenlabs") {
     const remoteView = input.remoteView ?? view.remoteChooser;
     let pagination: ActionRowData<ButtonComponentData> | null = null;
     if (remoteView) {
@@ -467,7 +468,7 @@ export function buildConfigVoiceBody(input: ConfigVoicePanelInput): ComponentInC
       `> ${localizer(input.locale, "commands.config.panel.voice_page_reference_notice", {
         page: localizer(input.locale, "commands.config.panel.page_models_voices"),
       })}`,
-      personaId === null ? null : buildVoiceActionRow(input, personaId),
+      personaId === null ? null : buildVoiceActionRow(input, personaId, { chooseProvider: view.elevenLabsAvailable }),
     );
   }
   if (!view.effectiveSource) {

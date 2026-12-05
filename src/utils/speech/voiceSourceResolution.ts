@@ -30,6 +30,7 @@ export interface VoiceSourcePersona {
 
 export interface VoiceSourceResolutionInput {
   targets: { design: VoiceSourceTarget | null; clone: VoiceSourceTarget | null };
+  elevenLabsAvailable?: boolean;
   legacyElevenLabsAvailable?: boolean;
   persona: VoiceSourcePersona;
   personaSampleName?: string | null;
@@ -75,25 +76,30 @@ export function resolveVoiceSourceCandidates(input: VoiceSourceResolutionInput):
   }
 
   const elevenLabsVoiceId = persona.speech_voice_id?.trim() ?? "";
-  if (
-    elevenLabsVoiceId &&
-    ((targets.clone && "api_style" in targets.clone && targets.clone.api_style === "elevenlabs") ||
-      (!targets.clone && input.legacyElevenLabsAvailable))
-  ) {
-    stored.push({
-      id: "elevenlabs",
-      shape: "elevenlabs",
-      voiceId: elevenLabsVoiceId,
-      displayText: persona.speech_voice_name?.trim() || undefined,
-    });
-  }
+  const elevenLabsClone = targets.clone && "api_style" in targets.clone && targets.clone.api_style === "elevenlabs";
+  const elevenLabsVoice: VoiceSourceCandidate | null = elevenLabsVoiceId
+    ? {
+        id: "elevenlabs",
+        shape: "elevenlabs",
+        voiceId: elevenLabsVoiceId,
+        displayText: persona.speech_voice_name?.trim() || undefined,
+      }
+    : null;
   const priority = persona.voice_source_priority ?? "design";
   stored.sort(
     (left, right) =>
       Number((left.shape === "design" ? "design" : "clone") !== priority) -
       Number((right.shape === "design" ? "design" : "clone") !== priority),
   );
+  if (elevenLabsClone && elevenLabsVoice) candidates.push(elevenLabsVoice);
   candidates.push(...stored);
+  if (
+    !elevenLabsClone &&
+    elevenLabsVoice &&
+    (input.elevenLabsAvailable || (!targets.clone && input.legacyElevenLabsAvailable))
+  ) {
+    candidates.push(elevenLabsVoice);
+  }
 
   return candidates;
 }

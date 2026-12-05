@@ -193,7 +193,7 @@ import { resolvePersonaPanelAvatar, resolvePersonaPanelAvatarReference } from "@
 import { resolvePersonaPanelCharacterReference } from "@/utils/discord/personaPanelCharacterReference";
 import { fetchElevenLabsVoiceCatalog } from "@/utils/audio/elevenLabsVoiceCatalog";
 import { isSharedPresetAssetReference } from "@/utils/storage/avatarStorage";
-import { resolveSpeechTargets } from "@/utils/provider/speechEndpointResolver";
+import { resolveRegisteredElevenLabsTarget, resolveSpeechTargets } from "@/utils/provider/speechEndpointResolver";
 import {
   buildConfigModalFieldId,
   buildConditioningCheckboxGroupId,
@@ -556,6 +556,8 @@ const defaultDependencies: ConfigRouteDependencies = {
       ),
     };
   },
+  resolveRegisteredElevenLabsTarget: (serverId) =>
+    resolveRegisteredElevenLabsTarget({ kind: "server", ownerId: serverId }),
   resolveActiveSpeechEndpoint: async (serverId, mode) => (await resolveSpeechTargets(serverId))[mode],
   fetchElevenLabsVoiceCatalog,
   setPersonaVoiceConfig: (personaId, voice) => personaRepository.setVoiceConfig(personaId, voice),
