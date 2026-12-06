@@ -17,20 +17,21 @@ import { ColorCode, log } from "@/utils/misc/logger";
 import { localizer } from "@/utils/text/localizer";
 
 const MODAL_TITLE_LIMIT = 45;
-const TEXT_DISPLAY_LIMIT = 4_000;
-const MODAL_COMPONENT_LIMIT = 5;
+export const TEXT_DISPLAY_LIMIT = 4_000;
+export const MODAL_COMPONENT_LIMIT = 5;
 
 interface TextDisplayModalOptions {
   customId: string;
   title: string;
-  content: string;
+  // Each section starts its own display, so a section that fits one display is never split.
+  content: string | readonly string[];
 }
 
 interface TextDisplayModalCollectorOptions {
   message: Message;
   customId: string;
   // Anyone in the channel may press, so the modal is rendered per click in the presser's language.
-  render: (locale: string) => Pick<TextDisplayModalOptions, "title" | "content">;
+  render: (locale: string) => { title: string; content: string };
   timeoutMs: number;
   onExpire?: () => Promise<void>;
   logLabel: string;
@@ -44,8 +45,10 @@ interface TextDisplayModalButtonSpec {
 
 export function buildTextDisplayModal({ customId, title, content }: TextDisplayModalOptions): ModalBuilder {
   const chunks: string[] = [];
-  for (let offset = 0; offset < content.length; offset += TEXT_DISPLAY_LIMIT) {
-    chunks.push(content.slice(offset, offset + TEXT_DISPLAY_LIMIT));
+  for (const section of typeof content === "string" ? [content] : content) {
+    for (let offset = 0; offset < section.length; offset += TEXT_DISPLAY_LIMIT) {
+      chunks.push(section.slice(offset, offset + TEXT_DISPLAY_LIMIT));
+    }
   }
 
   if (chunks.length === 0) {

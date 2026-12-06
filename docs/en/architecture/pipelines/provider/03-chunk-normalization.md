@@ -80,7 +80,9 @@ encoding that pattern redaction misses, and self-debug reads those notices back 
 chat error embed instead offers a **Show Full Error** button that opens the redacted snippet in a
 modal, which reaches only the viewer and never enters channel history. Only someone who could replace
 the failing key may open it: a `Manage Server` member (or the DM's user) for server credentials, and
-only the triggering user for a personal key. Error
+only the triggering user for a personal key. The **Fallback Used** modal adds each failed attempt's
+snippet under the same rule, judged per attempt because one turn can fail on a personal key before
+the server's model answers. Error
 codes appear only when `formatProviderErrorCodeForDisplay()` recognizes an HTTP status or single-case
 enum word; anything else shows as `unknown`. The orchestrator reports each failed stream attempt
 once through `reportStreamProviderFailure()`, before deciding whether to show it, so normal chat,

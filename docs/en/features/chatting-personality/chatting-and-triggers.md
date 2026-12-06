@@ -42,8 +42,9 @@ again. An accepted Retry or Continue, a newer persona reply, or `/refresh` retir
   needs `Manage Messages` to delete replies sent under its own account.
 - `→` asks the same persona to continue in a new message.
 - `Fallback Used` shows which model answered and why earlier attempts failed. Anyone who can see
-  the row can open the details and the row stays visible. The button can appear even when Retry and
-  Continue are off.
+  the row can open the details and the row stays visible. Members with `Manage Server` also see the
+  full error from each server model that failed, and only you see the full error from your personal
+  provider. The button can appear even when Retry and Continue are off.
 
 ### Stopping a reply
 
