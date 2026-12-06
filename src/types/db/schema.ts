@@ -959,7 +959,7 @@ const serverSpeechConfigSchema = z.object({
   speech_clone_model_id: z.number().int().nullable().default(null),
   transcription_model_id: z.number().int().nullable().default(null),
   server_id: z.number().int(),
-  voice_transcript_chat_mode: z.boolean().default(true),
+  voice_transcript_chat_mode: z.boolean().default(false),
   chatterbox_turbo_enabled: z.boolean().default(true),
   chatterbox_cfg_weight: z.number().default(0.5),
   chatterbox_exaggeration: z.number().default(0.5),

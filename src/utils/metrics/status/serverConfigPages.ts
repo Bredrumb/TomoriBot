@@ -335,7 +335,7 @@ export async function buildServerConfigPages(
       },
       {
         nameKey: "commands.status.field_voice_transcript_mode",
-        value: formatBooleanLocalized(config.voice_transcript_chat_mode ?? true, locale),
+        value: formatBooleanLocalized(config.voice_transcript_chat_mode ?? false, locale),
         inline: true,
       },
     ],

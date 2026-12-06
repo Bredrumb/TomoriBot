@@ -14,8 +14,8 @@ Transcribe voice messages and audio attachments locally so TomoriBot can underst
 TomoriBot treats speech-to-text as the `transcription` custom endpoint capability. Audio attachments are transcribed in the background and added to conversation context when an active transcription endpoint exists.
 
 Visible transcript posting is separate. `/config` > Behavior > Notice Behavior > `Speech Transcripts`
-controls whether transcripts appear in chat. Turning it off keeps incoming transcripts in conversation
-context. The notice visibility controls affect failure notices separately.
+controls whether transcripts appear in chat. When off (the default), incoming transcripts still reach
+conversation context. The notice visibility controls affect failure notices separately.
 
 ## Available engines
 

@@ -2744,7 +2744,7 @@ CREATE TABLE IF NOT EXISTS server_speech_configs (
   server_id                  INT     PRIMARY KEY REFERENCES servers(server_id) ON DELETE CASCADE,
   speech_design_endpoint_id INT REFERENCES custom_endpoints(custom_endpoint_id) ON DELETE SET NULL,
   speech_clone_endpoint_id INT REFERENCES custom_endpoints(custom_endpoint_id) ON DELETE SET NULL,
-  voice_transcript_chat_mode BOOLEAN NOT NULL DEFAULT true,
+  voice_transcript_chat_mode BOOLEAN NOT NULL DEFAULT false,
   chatterbox_turbo_enabled   BOOLEAN NOT NULL DEFAULT true,
   chatterbox_cfg_weight      REAL    NOT NULL DEFAULT 0.5,
   chatterbox_exaggeration    REAL    NOT NULL DEFAULT 0.5,
@@ -2754,6 +2754,7 @@ CREATE TABLE IF NOT EXISTS server_speech_configs (
 
 SELECT add_column_if_not_exists('server_speech_configs', 'speech_design_endpoint_id', 'INT REFERENCES custom_endpoints(custom_endpoint_id) ON DELETE SET NULL');
 SELECT add_column_if_not_exists('server_speech_configs', 'speech_clone_endpoint_id', 'INT REFERENCES custom_endpoints(custom_endpoint_id) ON DELETE SET NULL');
+ALTER TABLE server_speech_configs ALTER COLUMN voice_transcript_chat_mode SET DEFAULT false;
 
 DROP TRIGGER IF EXISTS update_server_speech_configs_timestamp ON server_speech_configs;
 CREATE TRIGGER update_server_speech_configs_timestamp

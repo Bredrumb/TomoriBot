@@ -562,7 +562,7 @@ async function evaluateAudioTranscriptionAdmission(args: {
 
   markAudioTranscriptionHandled(message);
   if (transcriptionResult.transcriptText) {
-    const isChatMode = earlyTomoriState.config?.voice_transcript_chat_mode ?? true;
+    const isChatMode = earlyTomoriState.config?.voice_transcript_chat_mode ?? false;
     const supportsTranscriptWebhook =
       message.channel instanceof BaseGuildTextChannel ||
       message.channel.type === ChannelType.PublicThread ||

@@ -73,7 +73,7 @@ returned `usage.cost`.
 Successful transcripts replace the effective input with the original text plus a voice-message
 annotation. In transcript chat mode, supported
 guild channels receive a user-identity webhook transcript; otherwise admission caches it as `user_stt`.
-This mode is controlled by `voice_transcript_chat_mode`, rather than the server notice toggle.
+This mode is controlled by `voice_transcript_chat_mode` (`false` by default), rather than the server notice toggle.
 
 If transcription fails, an audio-only turn is ignored, including when no endpoint is configured.
 A message that also contains text can proceed using that text. Failure notices require an eligible

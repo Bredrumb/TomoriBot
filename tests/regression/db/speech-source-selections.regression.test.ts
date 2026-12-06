@@ -249,7 +249,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Server speech source selections", () => {
     });
     if (!transcription?.custom_endpoint_id) throw new Error("Missing transcription fixture");
     const speechSettings = {
-      voice_transcript_chat_mode: false,
+      voice_transcript_chat_mode: true,
       chatterbox_turbo_enabled: false,
       chatterbox_cfg_weight: 0.25,
       chatterbox_exaggeration: 0.75,

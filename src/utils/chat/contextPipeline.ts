@@ -1436,7 +1436,7 @@ async function simplifyMessage(
     imageAttachments,
     videoAttachments,
     documentAttachments,
-    voiceTranscriptChatMode: turn.persona.config.voice_transcript_chat_mode ?? true,
+    voiceTranscriptChatMode: turn.persona.config.voice_transcript_chat_mode ?? false,
     spokenText: minimalNoticeBody?.spokenText,
     appendTextHint: (hint) => {
       content = content ? `${content} ${hint}` : hint;
