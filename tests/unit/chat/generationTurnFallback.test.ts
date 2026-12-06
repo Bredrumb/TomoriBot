@@ -36,6 +36,11 @@ import { VERBATIM_TOOL_CALLING_NUDGE } from "@/utils/tools/verbatimToolCalling";
 import { computeSafeInputBudget } from "@/utils/text/contextTruncator";
 import { sumTurnUsage } from "@/utils/text/tokenEstimate";
 import { STREAM_INTERRUPTED_CODE } from "@/utils/provider/providerErrorClassification";
+import {
+  ProviderRequestDeniedError,
+  type ProviderUsageContext,
+  registerProviderRequestDenialTranslator,
+} from "@/utils/provider/providerUsage";
 import { runChatStream } from "../../helpers/chatStream";
 import { stubAllShardOwnership } from "../../helpers/shardOwnership";
 
@@ -757,6 +762,52 @@ describe("runGenerationTurn fallback behavior", () => {
     expect(cooldownAdmissions).toHaveLength(1);
   });
 
+  const queueRotationKeys = (count: number) =>
+    rotationKeyQueue.push(
+      ...Array.from({ length: count }, (_, index) => ({
+        apiKey: `rotation-key-${index + 1}`,
+        rotationKeyId: index + 1,
+        isMainKey: false,
+      })),
+    );
+
+  it("surfaces the last allowed key's error when more rotation keys remain than attempts", async () => {
+    const context = makeContext(makeLlm(1, "primary-model"), makeLlm(2, "unused"));
+    context.tomoriState.fallback_chain = [];
+    queueRotationKeys(5);
+    queuedResults.push(personalRouteFailure(), personalRouteFailure(), personalRouteFailure());
+
+    const { runGenerationTurn } = await import("@/utils/chat/generationTurn");
+    const result = await runGenerationTurn(context, collectingSink());
+
+    expect(result.status).toBe("error");
+    expect(toolLoopCalls.map((call) => call.suppressUserErrors)).toEqual([true, true, false]);
+  });
+
+  it("redacts a rotated model's full error with the key that produced it", async () => {
+    const context = makeContext(makeLlm(1, "primary-model"), makeLlm(2, "fallback-model"));
+    queueRotationKeys(6);
+    const echoKey = async (params: ToolLoopParams): Promise<GenerationTurnResult> => ({
+      status: "error",
+      streamResults: [
+        {
+          status: "error",
+          data: { type: "auth", code: "401", message: `upstream rejected ${params.providerConfig.apiKey}` },
+        },
+      ],
+      personaResponses: [],
+    });
+    queuedResults.push(echoKey, echoKey, echoKey, successfulReply());
+
+    const { runGenerationTurn } = await import("@/utils/chat/generationTurn");
+    const result = await runGenerationTurn(context, collectingSink());
+
+    const primaryKeys = toolLoopCalls.filter((call) => call.model === "primary-model").map((call) => call.apiKey);
+    expect(primaryKeys).toHaveLength(3);
+    expect(result.fallbackNotice?.failures[0]?.fullError?.detail).toStartWith("upstream rejected");
+    expect(result.fallbackNotice?.failures[0]?.fullError?.detail).not.toContain(primaryKeys.at(-1));
+  });
+
   beforeEach(async () => {
     rotationKeyQueue.length = 0;
     subscriptionLimits.clear();
@@ -1285,6 +1336,42 @@ describe("runGenerationTurn fallback behavior", () => {
     expect(personal?.fullError?.access.canOpen(click("admin", true))).toBe(false);
     expect(server?.fullError?.access.canOpen(click("admin", true))).toBe(true);
     expect(server?.fullError?.access.canOpen(click("user_1", false))).toBe(false);
+  });
+
+  it("withholds a full error only for a denial scoped to the failed attempt's usage context", async () => {
+    const attemptUsage: ProviderUsageContext = {};
+    const render = () => ({ titleKey: "genai.generic_error_title", description: "denied" });
+    const unregister = registerProviderRequestDenialTranslator((error, usage) =>
+      usage === attemptUsage && (error as { code?: string }).code === "402"
+        ? new ProviderRequestDeniedError(usage, render)
+        : null,
+    );
+    try {
+      for (const { data, keepsFullError } of [
+        { data: { type: "credit_limit", code: "402", message: "operator credits exhausted" }, keepsFullError: false },
+        {
+          data: {
+            type: "api_error",
+            code: "500",
+            message: "upstream failed",
+            originalError: new ProviderRequestDeniedError({}, render),
+          },
+          keepsFullError: true,
+        },
+      ]) {
+        const context = makeContext(makeLlm(1, "primary-model"), makeLlm(2, "fallback-model"));
+        context.streamingContext.usageContext = attemptUsage;
+        queuedResults.push({ status: "error", streamResults: [{ status: "error", data }], personaResponses: [] });
+        queuedResults.push(successfulReply());
+
+        const { runGenerationTurn } = await import("@/utils/chat/generationTurn");
+        const result = await runGenerationTurn(context, collectingSink());
+
+        expect(result.fallbackNotice?.failures[0]?.fullError !== undefined).toBe(keepsFullError);
+      }
+    } finally {
+      unregister();
+    }
   });
 
   it("keeps a successful personal text turn on its own route", async () => {

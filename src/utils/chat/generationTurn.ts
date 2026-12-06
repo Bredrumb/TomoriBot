@@ -180,7 +180,9 @@ async function runGenerationAttempts(
         }
 
         const retryExcludedKeyIds = getRetryExcludedKeyIds(excludedKeyIds, rotationKeyId);
+        // Rotation stops at the last allowed attempt so its error is not withheld for a retry that never runs.
         const hasFallbackKey =
+          keyAttemptCount < MAX_KEY_ATTEMPTS &&
           attempt.credentialSource === "server" &&
           (await hasAvailableRotationKey(attempt.tomoriState, retryExcludedKeyIds));
         setStreamUserErrorSuppression(context, hasFallbackKey || hasPendingModelFallback);
@@ -381,9 +383,7 @@ async function runGenerationAttempts(
         return finalResult;
       }
 
-      failures.push(
-        describeFailedAttempt(attempt, result.streamResults.at(-1), context.streamingContext.triggererDiscId),
-      );
+      failures.push(describeFailedAttempt(attempt, result.streamResults.at(-1), context.streamingContext));
     }
 
     const skipped: GenerationTurnResult = {
@@ -946,7 +946,7 @@ function extractErrorCode(streamResult: StreamResult | undefined): string {
 function describeFailedAttempt(
   attempt: GenerationAttempt,
   streamResult: StreamResult | undefined,
-  triggererDiscId: string | undefined,
+  { triggererDiscId, usageContext }: Pick<StreamingContext, "triggererDiscId" | "usageContext">,
 ): FallbackNoticeAttempt {
   const modelCodename = attempt.tomoriState.llm.llm_codename;
   const data = streamResult?.data;
@@ -955,7 +955,7 @@ function describeFailedAttempt(
   }
   const error = data as ProviderError;
   const errorDetail = `${formatProviderErrorCodeForDisplay(error.type)} (${formatProviderErrorCodeForDisplay(error.code)})`;
-  const detail = findProviderRequestDeniedError(error) ? null : getProviderErrorDetail(error);
+  const detail = findProviderRequestDeniedError(error, usageContext) ? null : getProviderErrorDetail(error);
   if (!detail) return { modelCodename, errorDetail };
   return {
     modelCodename,

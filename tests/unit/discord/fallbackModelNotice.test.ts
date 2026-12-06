@@ -9,7 +9,8 @@ import {
   renderFallbackDetails,
   resolveFallbackSlot,
 } from "@/utils/discord/fallbackModelNotice";
-import { MODAL_COMPONENT_LIMIT, TEXT_DISPLAY_LIMIT } from "@/utils/discord/textDisplayModal";
+import { TEXT_DISPLAY_LIMIT } from "@/utils/discord/textDisplayModal";
+import { getDiscordTextLength } from "@/utils/text/discordTextLimits";
 import { initializeLocalizer } from "@/utils/text/localizer";
 
 beforeAll(initializeLocalizer);
@@ -76,35 +77,46 @@ describe("fallback receipt slot", () => {
 });
 
 describe("fallback details modal", () => {
+  const OVERSIZED = `HTTP 400: ${JSON.stringify({ error: { message: "x".repeat(20_000) } })}`;
+  const fenceCount = (text: string) => text.split("```").length - 1;
+
   it("adds each failed model's full error only for viewers its credential owner rule admits", () => {
     const details = notice([
       failure("personal-model", "personal-upstream-body", "owner"),
       failure("server-model", "server-upstream-body", "admin"),
     ]);
 
-    const owner = renderFallbackDetails("en-US", details, viewer("owner")).content.join("\n");
+    const owner = renderFallbackDetails("en-US", details, viewer("owner")).content;
     const bystander = renderFallbackDetails("en-US", details, viewer("bystander")).content;
 
     expect(owner).toContain("personal-upstream-body");
     expect(owner).not.toContain("server-upstream-body");
-    expect(bystander).toHaveLength(1);
-    expect(bystander[0]).not.toContain("upstream-body");
-    expect(bystander[0]).not.toContain("```");
+    expect(bystander).not.toContain("upstream-body");
+    expect(fenceCount(bystander)).toBe(0);
   });
 
-  it("fits every visible full error in the worst case without splitting a code fence across displays", () => {
-    const oversized = `HTTP 400: ${JSON.stringify({ error: { message: "x".repeat(20_000) } })}`;
+  it("keeps the whole modal within Discord's shared text display total in the worst case", () => {
     const failures = Array.from({ length: WORST_CASE_FAILURES }, (_, index) =>
-      failure(`model-${index + 1}`, oversized, "owner"),
+      failure(`model-${index + 1}`, OVERSIZED, "owner"),
     );
 
     const { content } = renderFallbackDetails("en-US", notice(failures), viewer("owner"));
 
-    expect(content.length).toBeLessThanOrEqual(MODAL_COMPONENT_LIMIT);
-    for (const section of content) {
-      expect(section.length).toBeLessThanOrEqual(TEXT_DISPLAY_LIMIT);
-      expect(section.split("```").length % 2).toBe(1);
-    }
-    expect(content.join("\n").split("```json").length - 1).toBe(WORST_CASE_FAILURES);
+    expect(getDiscordTextLength(content)).toBeLessThanOrEqual(TEXT_DISPLAY_LIMIT);
+    expect(content.split("```json").length - 1).toBe(WORST_CASE_FAILURES);
+    expect(fenceCount(content) % 2).toBe(0);
+  });
+
+  it("gives a short error all it needs and the leftover budget to a long one", () => {
+    const shortDetail = "HTTP 429: rate limited, retry in 20s";
+    const { content } = renderFallbackDetails(
+      "en-US",
+      notice([failure("short-model", shortDetail, "owner"), failure("long-model", OVERSIZED, "owner")]),
+      viewer("owner"),
+    );
+
+    expect(content).toContain(shortDetail);
+    expect(getDiscordTextLength(content)).toBeLessThanOrEqual(TEXT_DISPLAY_LIMIT);
+    expect(getDiscordTextLength(content.slice(content.indexOf("```json")))).toBeGreaterThan(TEXT_DISPLAY_LIMIT / 2);
   });
 });
