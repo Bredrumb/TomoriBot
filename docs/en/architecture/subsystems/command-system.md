@@ -135,6 +135,8 @@ messages use a follow-up; webhook delivery keeps an ephemeral confirmation.
 
 Discord requires interaction acknowledgement within approximately three seconds of generation (`interaction.createdTimestamp`). An acknowledgement taking longer than 1.5 seconds emits a rate-limited latency warning (`INTERACTION_ACK_WARN_MS`). After acknowledgement, the bot has up to 15 minutes to complete work.
 
+When Discord returns `Unknown interaction`, command dispatch stops and records a warning. The expired token cannot carry an error reply.
+
 Routed interaction failures record the interaction's age at dispatch and the dispatch duration. Raw
 modal REST failures record its age before the request and the request duration, so logs distinguish
 late arrival from handler work and Discord request latency.

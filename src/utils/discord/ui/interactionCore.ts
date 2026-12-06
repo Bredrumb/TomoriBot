@@ -42,6 +42,7 @@ import type {
 } from "@/types/discord/rawApiTypes";
 import type { PanelReceipt } from "@/types/discord/panel";
 import { getLastDbError } from "@/utils/cache/tomoriStateCache";
+import { isUnknownInteractionError } from "@/utils/discord/safeReply";
 import {
   clampRawModalText,
   ComponentsV2LimitError,
@@ -445,7 +446,7 @@ export async function showRoutedRawModal(
       interactionAgeAtRequestMs: requestStartedAt - interaction.createdTimestamp,
       requestDurationMs: Date.now() - requestStartedAt,
     };
-    if (response.status === 404 && error.code === 10062) throw Object.assign(error, timing);
+    if (isUnknownInteractionError(error)) throw Object.assign(error, timing);
     log.error(
       `Failed to send raw modal via REST API: ${response.status} ${response.statusText} - ${errorText}`,
       undefined,
@@ -1023,6 +1024,15 @@ export async function replyInfoEmbed(
       attachModalCollectors(await interaction.fetchReply());
     }
   } catch (error) {
+    if (isUnknownInteractionError(error)) {
+      log.warn(
+        "Info embed interaction expired",
+        error,
+        { metadata: { interactionId: interaction.id } },
+        { retain: true },
+      );
+      return;
+    }
     log.warn("Failed to show info embed via primary method:", error);
 
     try {
@@ -2648,7 +2658,16 @@ export async function promptWithRawModal(
       return isCollectorTimeoutError(error) ? { outcome: "timeout" } : { outcome: "error", error };
     }
   } catch (error) {
-    log.error("Failed to show raw modal:", error);
+    if (isUnknownInteractionError(error)) {
+      log.warn(
+        "Raw modal interaction expired",
+        error,
+        { metadata: { interactionId: interaction.id } },
+        { retain: true },
+      );
+    } else {
+      log.error("Failed to show raw modal:", error);
+    }
     return { outcome: "error", error };
   }
 }
