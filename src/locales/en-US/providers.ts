@@ -39,6 +39,7 @@ export default {
     fallback_used_details_description: `Fallback slot {slot} answered with \`{success_model}\` after these earlier failures:
 {failure_list}`,
     fallback_used_failure_line: `{index}. {model} errored with {error_detail}`,
+    fallback_used_full_error_heading: `{index}. Full error from {model}`,
     fallback_used_details_button: `Fallback Used`,
     fallback_used_personal_opt_out_footer: `Stop the server's model from covering your personal provider's failures in \`/personal config\` > Models > Fallbacks`,
     markdown_table: {

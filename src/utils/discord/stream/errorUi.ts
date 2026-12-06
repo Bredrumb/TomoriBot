@@ -1,9 +1,10 @@
 import { resolveProviderErrorPresentation } from "@/utils/provider/providerErrorPresentation";
 import { findProviderRequestDeniedError, getProviderRequestFailureCopy } from "@/utils/provider/providerUsage";
 import { MessageFlags, PermissionFlagsBits, type ButtonInteraction, type EmbedBuilder } from "discord.js";
-import type { RestrictedDetailModal } from "@/types/discord/embed";
+import type { RestrictedDetailModal, TextDisplayModalAccess } from "@/types/discord/embed";
 import type { ProviderError, StreamProvider, StreamContext } from "@/types/stream/interfaces";
 import { createStandardEmbed, sendStandardEmbed } from "@/utils/discord/embedHelper";
+import { TEXT_DISPLAY_LIMIT } from "@/utils/discord/textDisplayModal";
 import { ColorCode, log, redactLogString } from "@/utils/misc/logger";
 import { getProviderDisplayName } from "@/utils/provider/providerInfoRegistry";
 import { getProviderErrorDetail, isProviderModelError } from "@/utils/provider/providerErrorClassification";
@@ -196,15 +197,13 @@ export class StreamErrorUi {
   }
 }
 
-// Sized below Discord's 4000-char TextDisplay limit to leave room for the code fence so the fence never splits across
-// displays.
-const ERROR_DETAIL_MODAL_CHARS = 3_900;
 // Caps adapter prefixes at 500 chars because anything longer is upstream text that would crowd out the formatted
 // error body.
 const ERROR_DETAIL_PREFIX_CHARS = 500;
 // Inserted between backticks so untrusted provider error text cannot close the modal's code fence early.
 const ZERO_WIDTH_SPACE = String.fromCharCode(0x200b);
 const CODE_FENCE = "```";
+const ELLIPSIS = "...";
 const NESTED_JSON_DEPTH = 4;
 
 // Raw provider errors stay inside a gated modal because modals never enter channel history or self-debug, limiting
@@ -213,21 +212,21 @@ export function buildRestrictedErrorDetail(
   detail: string,
   context: Pick<StreamContext, "textCredentialSource" | "triggererDiscId">,
 ): RestrictedDetailModal {
+  return { content: formatProviderErrorDetail(detail), access: resolveErrorDetailAccess(context) };
+}
+
+export function resolveErrorDetailAccess(
+  context: Pick<StreamContext, "textCredentialSource" | "triggererDiscId">,
+): TextDisplayModalAccess {
   // A personal route ran on the triggerer's own key and endpoint, which server managers do not own.
   if (context.textCredentialSource === "personal") {
     const ownerDiscId = context.triggererDiscId;
     return {
-      content: formatProviderErrorDetail(detail),
-      access: {
-        canOpen: (interaction) => ownerDiscId !== undefined && interaction.user.id === ownerDiscId,
-        deniedKey: "genai.error_detail.personal_only",
-      },
+      canOpen: (interaction) => ownerDiscId !== undefined && interaction.user.id === ownerDiscId,
+      deniedKey: "genai.error_detail.personal_only",
     };
   }
-  return {
-    content: formatProviderErrorDetail(detail),
-    access: { canOpen: canManageServerCredentials, deniedKey: "genai.error_detail.manage_server_only" },
-  };
+  return { canOpen: canManageServerCredentials, deniedKey: "genai.error_detail.manage_server_only" };
 }
 
 // Non-guild interactions are allowed because only the DM's own user can press the button outside a guild.
@@ -238,7 +237,7 @@ function canManageServerCredentials(interaction: ButtonInteraction): boolean {
 
 // Nested JSON (such as Google's error.message) is unwrapped before redacting so pretty-printing cannot unescape a
 // credential that escaped redaction.
-export function formatProviderErrorDetail(detail: string): string {
+export function formatProviderErrorDetail(detail: string, maxChars = TEXT_DISPLAY_LIMIT): string {
   const jsonStart = detail.indexOf("{");
   const parsed = jsonStart === -1 ? undefined : tryParseJson(detail.slice(jsonStart));
   const prefix =
@@ -246,17 +245,16 @@ export function formatProviderErrorDetail(detail: string): string {
       ? ""
       : boundText(redactLogString(detail.slice(0, jsonStart).trim()), ERROR_DETAIL_PREFIX_CHARS);
   const body = parsed === undefined ? detail : JSON.stringify(unwrapNestedJson(parsed, 0), null, 2);
-  const language = parsed === undefined ? "" : "json";
+  const opening = `${prefix ? `${prefix}\n` : ""}${CODE_FENCE}${parsed === undefined ? "" : "json"}\n`;
+  const closing = `\n${CODE_FENCE}`;
   const escaped = redactLogString(body).replace(/`(?=`)/g, `\`${ZERO_WIDTH_SPACE}`);
-  const fenced = boundText(escaped, ERROR_DETAIL_MODAL_CHARS - prefix.length);
-  const block = [`${CODE_FENCE}${language}`, fenced, CODE_FENCE].join("\n");
-  return prefix ? `${prefix}\n${block}` : block;
+  return `${opening}${boundText(escaped, maxChars - opening.length - closing.length)}${closing}`;
 }
 
 // Callers must redact before calling boundText, because truncating mid-secret leaves a fragment that redaction
 // patterns cannot match.
 function boundText(text: string, maxChars: number): string {
-  return text.length > maxChars ? `${text.slice(0, maxChars)}...` : text;
+  return text.length > maxChars ? `${text.slice(0, maxChars - ELLIPSIS.length)}${ELLIPSIS}` : text;
 }
 
 function tryParseJson(text: string): unknown {

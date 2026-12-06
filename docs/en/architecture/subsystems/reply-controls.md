@@ -39,7 +39,8 @@ who can use it, and how it acknowledges the interaction.
 | `Fallback Used` | The generation result includes visible fallback details | Anyone who can see the row, including in DMs | Open the modal in the presser's locale or reply privately if stale |
 
 Reply privately when the press fails the authorization check. Opening fallback details leaves the
-row visible. Use secondary buttons with text labels so their color follows the Discord theme.
+row visible. The fallback modal adds a failed model's full provider error only for a presser who
+could open that error's **Show Full Error** button. Use secondary buttons with text labels so their color follows the Discord theme.
 Arrows indicate actions that change the conversation. See the arrow codepoints in the [panel layout policy](/contributing/policies/panel-prose-and-layout/#selects).
 
 `src/utils/discord/fastRegeneration.ts` owns the row and its lifetime.

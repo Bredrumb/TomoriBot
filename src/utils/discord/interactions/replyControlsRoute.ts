@@ -33,7 +33,7 @@ export const replyControlsInteractionRoute: GlobalInteractionRoute = {
         await interaction.showModal(
           buildTextDisplayModal({
             customId: "fallback_details_modal",
-            ...renderFallbackDetails(presserLocale, notice),
+            ...renderFallbackDetails(presserLocale, notice, interaction),
           }),
         );
       } else {
