@@ -81,4 +81,6 @@ then use your key first and fall back to the server's model if server fallback i
 transcription is billed by the provider for every voice message it transcribes.
 
 Transcripts are off by default, and the text still reaches the conversation context. Enable
-`Speech Transcripts` under `/config` > `Behavior` > `Notice Behavior` to post them in chat.
+`Speech Transcripts` under `/config` > `Behavior` > `Notice Behavior` to post them in chat. While
+they are off, TomoriBot remembers each transcript for two hours, so a voice message still in recent
+chat after that, or after a restart, is transcribed and billed again.

@@ -110,12 +110,12 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted transcription persistence", () => {
 
   it("turns server transcription off when clearing a default endpoint", async () => {
     await insertTranscriptionEndpoint(true);
-    expect((await resolveTranscriptionTargets(refs.serverId)).map((target) => target.kind)).toEqual([
+    expect((await resolveTranscriptionTargets(refs.serverId, null)).map((target) => target.kind)).toEqual([
       "custom-endpoint",
     ]);
     expect(await setHostedTranscriptionSelection(server(), null)).toBe(true);
     expect(await serverSelection()).toBeNull();
-    expect(await resolveTranscriptionTargets(refs.serverId)).toEqual([]);
+    expect(await resolveTranscriptionTargets(refs.serverId, null)).toEqual([]);
   });
 
   it("fills only an empty slot when a provider is added", async () => {
@@ -182,7 +182,9 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted transcription persistence", () => {
         target.kind === "hosted-model" ? target.owner.kind : target.kind,
       );
     expect(await owners()).toEqual(["personal", "server"]);
-    expect((await resolveTranscriptionTargets(refs.serverId)).map((target) => target.kind)).toEqual(["hosted-model"]);
+    expect((await resolveTranscriptionTargets(refs.serverId, null)).map((target) => target.kind)).toEqual([
+      "hosted-model",
+    ]);
 
     await testSql`
       INSERT INTO user_personalization_configs (user_id, personal_server_fallback_enabled)
@@ -197,6 +199,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted transcription persistence", () => {
       ON CONFLICT (server_id) DO UPDATE SET user_byok_mode = true
     `;
     expect(await owners()).toEqual(["personal"]);
+    expect(await resolveTranscriptionTargets(refs.serverId, null)).toEqual([]);
     await testSql`
       UPDATE user_saved_provider_configs SET enabled_capabilities = array_remove(enabled_capabilities, 'transcription')
       WHERE user_id = ${refs.userId}

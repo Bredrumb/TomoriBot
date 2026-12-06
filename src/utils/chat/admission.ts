@@ -7,6 +7,7 @@ import { getCachedBlacklistStatus, getCachedPrivacyLevel, getCachedUserRow } fro
 import { getCachedAllPersonas } from "@/utils/cache/tomoriStateCache";
 import { setCachedVoiceTranscript } from "@/utils/audio/voiceTranscriptCache";
 import { transcribeMessageAudioAttachment } from "@/utils/audio/audioAttachmentTranscription";
+import { formatVoiceMessageTranscript } from "@/utils/chat/contextMedia";
 import { extractBridgeUserId } from "@/utils/bridges";
 import { createStandardEmbed, sendStandardEmbed } from "@/utils/discord/embedHelper";
 import { extractTextDisplayContent } from "@/utils/discord/componentNoticeReader";
@@ -554,7 +555,7 @@ async function evaluateAudioTranscriptionAdmission(args: {
   const transcriptionResult = await transcribeMessageAudioAttachment(
     message,
     earlyTomoriState.server_id,
-    sender?.user_id ?? undefined,
+    sender?.user_id ?? null,
   );
   if (!transcriptionResult.hasAudio) {
     return null;
@@ -590,10 +591,8 @@ async function evaluateAudioTranscriptionAdmission(args: {
     }
 
     const existingText = message.content.trim();
-    const voiceContent = existingText
-      ? `${existingText}\n[System: This was sent as a voice message.]\n${transcriptionResult.transcriptText}`
-      : `[System: This was sent as a voice message.]\n${transcriptionResult.transcriptText}`;
-    applyEffectiveMessageContent(message, voiceContent);
+    const voiceTranscript = formatVoiceMessageTranscript(transcriptionResult.transcriptText);
+    applyEffectiveMessageContent(message, existingText ? `${existingText}\n${voiceTranscript}` : voiceTranscript);
     return null;
   }
 

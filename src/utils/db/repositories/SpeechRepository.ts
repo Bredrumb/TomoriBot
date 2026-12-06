@@ -646,7 +646,7 @@ export async function loadPersonaSpeechCredentialOwners(
 
 export async function loadSpeechRoutingPolicy(
   serverId: number,
-  userId: number,
+  userId: number | null,
 ): Promise<{ serverAllowed: boolean; fallbackEnabled: boolean }> {
   const [row] = await sql`
     SELECT NOT COALESCE(c.user_byok_mode, false) AS server_allowed, COALESCE(u.personal_server_fallback_enabled, true) AS fallback_enabled

@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, describe, expect, mock, spyOn, test } from "bun:test";
 import { Collection, type Message } from "discord.js";
 import { processEmbedsFromMessage } from "@/utils/chat/contextEmbeds";
-import { appendDirectMediaFromMessage } from "@/utils/chat/contextMedia";
+import { appendDirectMediaFromMessage, formatVoiceMessageTranscript } from "@/utils/chat/contextMedia";
 import type { ResolvedMinimalNoticeRefRow } from "@/types/db/schema";
 import { clearVoiceTranscriptCache, setCachedVoiceTranscript } from "@/utils/audio/voiceTranscriptCache";
 import { minimalNoticeRefRepository } from "@/utils/db/repositories/MinimalNoticeRefRepository";
@@ -222,6 +222,7 @@ describe("generated media prompts", () => {
     const spokenText = "See you at the lighthouse tonight.";
     const message = {
       id: "voice",
+      content: "",
       components: [],
       attachments: new Collection([["audio", { contentType: "audio/ogg", name: "voice-message.ogg" }]]),
     };
@@ -283,6 +284,38 @@ describe("generated media prompts", () => {
       expect(hints).toHaveLength(1);
       expect(hints[0]).not.toContain(spokenText);
       expect(completions).toEqual([]);
+    });
+  });
+
+  describe("user voice messages", () => {
+    const transcript = "Meet me by the pier.";
+
+    afterEach(clearVoiceTranscriptCache);
+
+    test("adds a cached transcript once, even when admission already wrote it into a reused message", () => {
+      setCachedVoiceTranscript("user-voice", transcript, "user_stt");
+      for (const content of ["", formatVoiceMessageTranscript(transcript)]) {
+        const hints: string[] = [];
+        const completions: string[] = [];
+        appendDirectMediaFromMessage({
+          message: {
+            id: "user-voice",
+            content,
+            components: [],
+            attachments: new Collection([["audio", { contentType: "audio/ogg", name: "voice-message.ogg" }]]),
+          } as unknown as Message,
+          imageAttachments: [],
+          videoAttachments: [],
+          documentAttachments: [],
+          voiceTranscriptChatMode: false,
+          appendTextHint: (hint) => hints.push(hint),
+          appendCompletionText: (text) => completions.push(text),
+        });
+
+        const occurrences = (parts: string[]) => parts.join("\n").split(transcript).length - 1;
+        expect(occurrences([content, ...hints])).toBe(1);
+        expect(occurrences([content, ...completions])).toBe(1);
+      }
     });
   });
 });
