@@ -166,6 +166,10 @@ image model under its endpoint in `/providers` or `/personal providers`. Set `Im
 to `Chat Completions`. The Images API format converts the selected ratio to pixel dimensions,
 such as `1024x1024` for square images. The endpoint may limit which sizes it accepts.
 
+With `Reference image` turned on, the Images API format sends reference images to `/images/edits`
+as JSON, the way OpenAI does. A server that accepts reference images only as file uploads cannot
+use reference images with this format.
+
 ### Video Generation
 
 | Provider | Text-to-Video | Image-to-Video | Notes |

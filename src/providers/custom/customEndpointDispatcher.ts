@@ -28,6 +28,8 @@ type GenerateCustomVideoEndpointParams = Parameters<typeof generateComfyUiVideoV
 const IMAGE_SHORT_EDGE_PIXELS = 1024;
 const IMAGE_MAX_EDGE_PIXELS = 2048;
 const IMAGE_SIZE_ALIGNMENT = 16;
+// Capped because OpenAI documents at most 16 images per /images/edits request, while IMAGE_REFERENCE_MAX_COUNT is unbounded.
+const IMAGE_EDIT_MAX_REFERENCES = 16;
 
 function formatImageSize(aspectRatio: string): string {
   const ratio = /^(\d+):(\d+)$/.exec(aspectRatio.trim());
@@ -53,8 +55,10 @@ export async function generateCustomImageViaEndpoint(
   }
 
   const viaChat = readImageRequestFormat(endpoint) === "chat-completions";
+  const editImages = viaChat ? [] : (referenceImages ?? []).slice(0, IMAGE_EDIT_MAX_REFERENCES);
+  const path = viaChat ? "chat/completions" : editImages.length ? "images/edits" : "images/generations";
   const response = await fetchUserRemoteUrl(
-    `${endpoint.endpoint_url.replace(/\/+$/, "")}/${viaChat ? "chat/completions" : "images/generations"}`,
+    `${endpoint.endpoint_url.replace(/\/+$/, "")}/${path}`,
     {
       method: "POST",
       headers: buildCustomHeaders(apiKey),
@@ -65,7 +69,11 @@ export async function generateCustomImageViaEndpoint(
               model: endpoint.model_name,
               prompt,
               size: formatImageSize(aspectRatio),
-              ...(referenceImages?.length ? { reference_images: referenceImages } : {}),
+              // Servers that accept only the older multipart image[] upload reject this JSON body, so add multipart
+              // once a server a user registers needs it.
+              ...(editImages.length
+                ? { images: editImages.map((image) => ({ image_url: `data:${image.mimeType};base64,${image.data}` })) }
+                : {}),
             }),
         ...(negativePrompt ? { negative_prompt: negativePrompt, negativePrompt } : {}),
       }),
@@ -114,7 +122,6 @@ export async function generateCustomVideoViaEndpoint(
     durationSeconds,
     fps,
     resolution,
-    referenceImages,
     generateAudio,
     audioPrompt,
     loop,
@@ -141,7 +148,6 @@ export async function generateCustomVideoViaEndpoint(
         generate_audio: generateAudio,
         audio_prompt: audioPrompt,
         loop: loop === true,
-        ...(referenceImages?.length ? { reference_images: referenceImages } : {}),
       }),
       signal: abortSignal,
     },
