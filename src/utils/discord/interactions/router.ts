@@ -28,6 +28,7 @@ import { modelOverrideInteractionRoute } from "@/utils/discord/interactions/mode
 import { transferInteractionRoute } from "@/utils/discord/interactions/transferRoutes";
 import { InteractionRouteRegistry, type GlobalRoutableInteraction } from "@/utils/discord/interactions/routeRegistry";
 import { resolveUserLocale } from "@/utils/discord/interactionLocale";
+import { isUnknownInteractionError } from "@/utils/discord/safeReply";
 import { replyPanelReceipt } from "@/utils/discord/ui/panel";
 import { log } from "@/utils/misc/logger";
 import { localizer } from "@/utils/text/localizer";
@@ -123,7 +124,7 @@ export async function dispatchGlobalInteraction(
         replied: interaction.replied,
       },
     };
-    if (typeof error === "object" && error !== null && "code" in error && error.code === 10062) {
+    if (isUnknownInteractionError(error)) {
       log.warn("Global interaction token expired", error, context, { retain: true });
       return true;
     }
