@@ -208,7 +208,7 @@ export default {
       "chat-completions": `Chat Completions`,
     },
     image_request_format_descriptions: {
-      images: `Envie prompts para /images/generations.`,
+      images: `Envie prompts para /images/generations e imagens de referência para /images/edits.`,
       "chat-completions": `Envie requisições de imagem como mensagens de chat para /chat/completions.`,
     },
     model_image_supports_description: `Declare apenas recursos de imagem que este modelo e endpoint de fato suportam.`,

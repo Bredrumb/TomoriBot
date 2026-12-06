@@ -20,6 +20,7 @@ import {
   savedProviderConfigSchema,
   videoGenerationModelSchema,
 } from "@/types/db/schema";
+import * as comfyUi from "@/providers/custom/customComfyUiEndpoint";
 import * as dispatcher from "@/providers/custom/customEndpointDispatcher";
 import { CustomImageChatCompletionsRequiredError } from "@/utils/provider/customImageEndpointSupport";
 import { llmModelRepo, personaRepository, statRepository } from "@/utils/db/repositories";
@@ -127,7 +128,7 @@ beforeEach(() => {
     imageData: png.toString("base64"),
     mimeType: "image/png",
   }));
-  spyOn(dispatcher, "generateCustomVideoViaEndpoint").mockImplementation(async () => ({
+  spyOn(comfyUi, "generateComfyUiVideoViaEndpoint").mockImplementation(async () => ({
     videoData: Buffer.from("fixture video"),
     mimeType: "video/mp4",
     filename: "generated.mp4",
@@ -165,7 +166,7 @@ describe("Generation command spoilers", () => {
     }
     for (const method of [
       dispatcher.generateCustomImageViaEndpoint,
-      dispatcher.generateCustomVideoViaEndpoint,
+      comfyUi.generateComfyUiVideoViaEndpoint,
       naiGeneration.generateNovelAiImage,
     ]) {
       for (const [request] of (method as ReturnType<typeof spyOn>).mock.calls) {
@@ -281,49 +282,41 @@ describe("Media generation failures", () => {
     expect(error.mock.calls.some((call) => call[2]?.errorType === "ImageGenerationFailed")).toBe(false);
   });
 
-  it("classifies real custom image and video HTTP failures as warnings or operational errors", async () => {
+  it("classifies real custom image HTTP failures as warnings or operational errors", async () => {
     const errorLog = spyOn(log, "error").mockResolvedValue(undefined);
     const warnLog = spyOn(log, "warn").mockImplementation(() => {});
     const baseCredentials = await credentials.resolveCapabilityCredentials(1, "image-standard");
-    spyOn(credentials, "resolveCapabilityCredentials").mockImplementation(async (_server, capability) => ({
+    spyOn(credentials, "resolveCapabilityCredentials").mockResolvedValue({
       ...baseCredentials,
-      modelId: capability === "video" ? 2 : 1,
       customEndpoint: customEndpointSchema.parse({
         ...endpoint,
-        capability: capability === "video" ? "video" : "image",
         api_style: "openai-compatible",
         endpoint_url: `https://${STUB_PUBLIC_HOST}/v1`,
       }),
-    }));
+    });
     spyOn(dispatcher, "generateCustomImageViaEndpoint").mockRestore();
-    spyOn(dispatcher, "generateCustomVideoViaEndpoint").mockRestore();
     let responseStatus = 401;
     const fetch = stubGlobalFetch(
       async () => new Response("UPSTREAM_AUTH", { status: responseStatus, statusText: "Fixture status" }),
     );
-    for (const [command, errorType] of [
-      [image, "ImageGenerationFailed"],
-      [video, "VideoGenerationFailed"],
-    ] as const) {
-      for (const status of [401, 403, 422]) {
-        responseStatus = status;
-        errorLog.mockClear();
-        warnLog.mockClear();
-        fetch.mockClear();
-        modal = makeFakeInteraction();
-        const { interaction } = makeFakeInteraction({
-          channel: {},
-          options: { getString: (name) => (name === "mode" ? "manual" : null), getBoolean: () => false },
-        });
-        await command({} as Client, interaction as unknown as ChatInputCommandInteraction, createUserRow(), "en-US");
-        expect(fetch).toHaveBeenCalledTimes(1);
-        expect(errorLog.mock.calls.filter((call) => call[2]?.errorType === errorType).length).toBe(
-          status === 422 ? 1 : 0,
-        );
-        const warnings = warnLog.mock.calls.filter((call) => call[2]?.errorType === errorType);
-        expect(warnings.length).toBe(status === 422 ? 0 : 1);
-        if (status !== 422) expect(warnings[0]?.[1]).toMatchObject({ status });
-      }
+    for (const status of [401, 403, 422]) {
+      responseStatus = status;
+      errorLog.mockClear();
+      warnLog.mockClear();
+      fetch.mockClear();
+      modal = makeFakeInteraction();
+      const { interaction } = makeFakeInteraction({
+        channel: {},
+        options: { getString: (name) => (name === "mode" ? "manual" : null), getBoolean: () => false },
+      });
+      await image({} as Client, interaction as unknown as ChatInputCommandInteraction, createUserRow(), "en-US");
+      expect(fetch).toHaveBeenCalledTimes(1);
+      expect(errorLog.mock.calls.filter((call) => call[2]?.errorType === "ImageGenerationFailed").length).toBe(
+        status === 422 ? 1 : 0,
+      );
+      const warnings = warnLog.mock.calls.filter((call) => call[2]?.errorType === "ImageGenerationFailed");
+      expect(warnings.length).toBe(status === 422 ? 0 : 1);
+      if (status !== 422) expect(warnings[0]?.[1]).toMatchObject({ status });
     }
   });
 
@@ -370,9 +363,17 @@ describe("Media generation failures", () => {
   it("keeps quota and safety refusals out of error_logs while still logging other failures", async () => {
     const errorLog = spyOn(log, "error").mockResolvedValue(undefined);
     const warnLog = spyOn(log, "warn").mockImplementation(() => undefined);
-    for (const [command, endpoint, summary] of [
-      [image, "generateCustomImageViaEndpoint", "Image generation failed"],
-      [video, "generateCustomVideoViaEndpoint", "Video generation command failed"],
+    for (const [command, failGeneration, summary] of [
+      [
+        image,
+        (error: Error) => spyOn(dispatcher, "generateCustomImageViaEndpoint").mockRejectedValue(error),
+        "Image generation failed",
+      ],
+      [
+        video,
+        (error: Error) => spyOn(comfyUi, "generateComfyUiVideoViaEndpoint").mockRejectedValue(error),
+        "Video generation command failed",
+      ],
     ] as const) {
       for (const [message, expected] of [
         ["RESOURCE_EXHAUSTED: You exceeded your current quota", true],
@@ -382,7 +383,7 @@ describe("Media generation failures", () => {
         errorLog.mockClear();
         warnLog.mockClear();
         modal = makeFakeInteraction();
-        spyOn(dispatcher, endpoint).mockRejectedValue(new Error(message));
+        failGeneration(new Error(message));
         const { interaction } = makeFakeInteraction({
           channel: {},
           options: { getString: (name) => (name === "mode" ? "manual" : null), getBoolean: () => null },

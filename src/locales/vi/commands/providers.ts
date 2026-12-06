@@ -206,7 +206,7 @@ export default {
       "chat-completions": `Chat Completions`,
     },
     image_request_format_descriptions: {
-      images: `Gửi prompt tới /images/generations.`,
+      images: `Gửi prompt tới /images/generations và hình ảnh tham chiếu tới /images/edits.`,
       "chat-completions": `Gửi yêu cầu tạo ảnh dưới dạng tin nhắn chat tới /chat/completions.`,
     },
     model_image_supports_label: `Tính năng hình ảnh`,

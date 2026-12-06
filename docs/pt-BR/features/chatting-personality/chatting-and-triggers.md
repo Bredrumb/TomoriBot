@@ -26,7 +26,7 @@ Os gerentes de servidor podem ativar Tentar Novamente e Continuar em `/config` >
 
 - `↻` refaz a resposta inteira, excluindo-a e pedindo para a mesma persona responder novamente. O bot precisa de `Gerenciar mensagens` para excluir respostas enviadas pela própria conta.
 - `→` pede para a mesma persona continuar em uma nova mensagem.
-- `Secundário Usado` mostra qual modelo respondeu e por que as tentativas anteriores falharam. Qualquer pessoa que consiga ver a linha pode abrir os detalhes, e a linha permanece visível. O botão pode aparecer mesmo quando Tentar Novamente e Continuar estão desativados.
+- `Secundário Usado` mostra qual modelo respondeu e por que as tentativas anteriores falharam. Qualquer pessoa que consiga ver a linha pode abrir os detalhes, e a linha permanece visível. Membros com `Gerenciar Servidor` também veem o erro completo de cada modelo do servidor que falhou, e somente você vê o erro completo do seu provedor pessoal. O botão pode aparecer mesmo quando Tentar Novamente e Continuar estão desativados.
 
 ### Interrompendo uma resposta
 

@@ -39,6 +39,7 @@ export default {
     fallback_used_details_description: `Dự phòng {slot} phản hồi bằng \`{success_model}\` sau các lỗi:
 {failure_list}`,
     fallback_used_failure_line: `{index}. {model} gặp lỗi {error_detail}`,
+    fallback_used_full_error_heading: `{index}. Lỗi đầy đủ từ {model}`,
     fallback_used_details_button: `Đã dùng dự phòng`,
     fallback_used_personal_opt_out_footer: `Ngừng để model của máy chủ trả lời thay khi nhà cung cấp cá nhân của bạn gặp lỗi trong \`/personal config\` > Model > Model dự phòng`,
     markdown_table: {

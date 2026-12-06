@@ -13,7 +13,7 @@ Transcreva mensagens de voz e anexos de áudio localmente para que TomoriBot pos
 
 TomoriBot trata a fala para texto como o recurso de endpoint personalizado `transcription`. Os anexos de áudio são transcritos em segundo plano e adicionados ao contexto da conversa quando existe um ponto final de transcrição ativo.
 
-A postagem da transcrição visível é separada. `/config` > Mecanismo > Avisos controla apenas se as transcrições das mensagens de voz são postadas no chat; ele não ativa ou desativa o plano de fundo STT.
+A postagem visível de transcrições é separada. `/config` > Comportamento > Comportamento de Avisos > `Transcrições de Fala` controla se as transcrições aparecem no chat. Quando está desativado (o padrão), as transcrições recebidas ainda chegam ao contexto da conversa. Os controles de visibilidade de avisos afetam os avisos de falha separadamente.
 
 ## Motores disponíveis
 

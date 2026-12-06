@@ -39,6 +39,7 @@ export default {
     fallback_used_details_description: `El espacio de respaldo {slot} respondió con \`{success_model}\` después de estas fallas anteriores:
 {failure_list}`,
     fallback_used_failure_line: `{index}. {model} falló con {error_detail}`,
+    fallback_used_full_error_heading: `{index}. Error completo de {model}`,
     fallback_used_details_button: `Respaldo utilizado`,
     fallback_used_personal_opt_out_footer: `Evita que el modelo del servidor cubra las fallas de tu proveedor personal en \`/personal config\` > Modelos > Alternativas`,
     markdown_table: {

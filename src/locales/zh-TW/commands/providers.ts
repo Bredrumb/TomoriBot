@@ -205,7 +205,7 @@ export default {
       "chat-completions": `Chat Completions`,
     },
     image_request_format_descriptions: {
-      images: `將提示詞傳送到/images/generations。`,
+      images: `將提示詞傳送到/images/generations，並將參考圖片傳送到/images/edits。`,
       "chat-completions": `將圖片請求作為聊天訊息傳送到/chat/completions。`,
     },
     model_image_supports_description: `請只宣告這個模型與端點真正支援的圖片功能。`,

@@ -1,0 +1,1 @@
+-- No-op: the deleted connections and credential snapshots cannot be restored, and no code serves OpenAI-compatible video anymore.

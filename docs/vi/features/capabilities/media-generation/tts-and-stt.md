@@ -66,4 +66,4 @@ Model phiên âm biến tệp đính kèm âm thanh thành văn bản mà Tomori
 
 Bạn cũng có thể chọn model phiên âm cá nhân trong `/personal config`. Khi đó tin nhắn thoại của riêng bạn sẽ dùng khóa của bạn trước và chuyển sang model của máy chủ nếu tính năng dự phòng máy chủ được bật. Phiên âm hosted được tính phí bởi nhà cung cấp cho mỗi tin nhắn thoại mà nó phiên âm.
 
-Bạn có thể ẩn bản chép lời hiển thị trong `/config` > `Hành vi` > `Thông báo` > `Bản chép lời nói`. Văn bản vẫn sẽ được đưa vào ngữ cảnh cuộc trò chuyện.
+Bản chép lời mặc định bị tắt, và văn bản vẫn được đưa vào ngữ cảnh cuộc trò chuyện. Hãy bật `Bản chép lời nói` trong `/config` > `Hành vi` > `Hành vi thông báo` để đăng bản chép lời trong cuộc trò chuyện. Khi tính năng này tắt, TomoriBot nhớ mỗi bản chép lời trong hai giờ, vì vậy tin nhắn thoại vẫn còn trong cuộc trò chuyện gần đây sau thời gian đó, hoặc sau khi khởi động lại, sẽ được phiên âm và tính phí lại.

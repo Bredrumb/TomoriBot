@@ -41,7 +41,7 @@ import {
 import { QuotaUnavailableError } from "../../utils/quota/quotaErrors";
 import type { QuotaReservation } from "../../utils/db/repositories/QuotaRepository";
 import { resolveProviderFeatureImplementation } from "@/utils/provider/providerInfoRegistry";
-import { generateCustomVideoViaEndpoint } from "@/providers/custom/customEndpointDispatcher";
+import { generateComfyUiVideoViaEndpoint } from "@/providers/custom/customComfyUiEndpoint";
 import {
   CredentialUnavailableError,
   PersonalProviderRequiredError,
@@ -569,7 +569,7 @@ export async function execute(
     if (videoCreds.customEndpoint) {
       const endpoint = videoCreds.customEndpoint;
       const result = await withProviderUsageContext(videoCreds.usageContext, () =>
-        generateCustomVideoViaEndpoint({
+        generateComfyUiVideoViaEndpoint({
           endpoint,
           apiKey,
           prompt,

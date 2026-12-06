@@ -1,12 +1,17 @@
+import type { ButtonInteraction } from "discord.js";
+import type { TextDisplayModalAccess } from "@/types/discord/embed";
 import type { LlmRow } from "@/types/db/schema";
 import type { ToolContext } from "@/types/tool/interfaces";
 import { truncateForEmbedDescription } from "@/utils/discord/embedHelper";
+import { formatProviderErrorDetail } from "@/utils/discord/stream/errorUi";
+import { TEXT_DISPLAY_LIMIT } from "@/utils/discord/textDisplayModal";
 import { NOTICE_CONFIG_HINT_KEY } from "@/constants/toolNotices";
 import { localizer } from "@/utils/text/localizer";
 
 export interface FallbackNoticeAttempt {
   modelCodename: string;
   errorDetail: string;
+  fullError?: { detail: string; access: TextDisplayModalAccess };
 }
 
 export interface FallbackNotice {
@@ -19,6 +24,9 @@ export interface FallbackNotice {
 // Characters reserved for the description text wrapping the failure list (slot/model prefix line),
 // so the joined list plus that prefix stays within Discord's embed description limit.
 const FAILURE_LIST_DESCRIPTION_RESERVE = 256;
+const BLOCK_SEPARATOR = "\n\n";
+// A provider error cut below this many characters is too short to diagnose, so its room goes to the others instead.
+const MIN_FULL_ERROR_CHARS = 200;
 
 function buildFailureList(locale: string, failures: FallbackNoticeAttempt[]): string {
   const failureList = failures
@@ -66,12 +74,67 @@ export function describeFallbackDetails(locale: string, notice: FallbackNotice):
   });
 }
 
-export function renderFallbackDetails(locale: string, notice: FallbackNotice): { title: string; content: string } {
-  const optOutFooter = notice.offerPersonalFallbackOptOut
-    ? `\n-# ${localizer(locale, "genai.fallback_used_personal_opt_out_footer")}`
-    : "";
+export function renderFallbackDetails(
+  locale: string,
+  notice: FallbackNotice,
+  viewer: ButtonInteraction,
+): { title: string; content: string } {
+  const summary = describeFallbackDetails(locale, notice);
+  const footer = [
+    localizer(locale, NOTICE_CONFIG_HINT_KEY),
+    ...(notice.offerPersonalFallbackOptOut ? [localizer(locale, "genai.fallback_used_personal_opt_out_footer")] : []),
+  ]
+    .map((line) => `-# ${line}`)
+    .join("\n");
+  const visible = notice.failures.flatMap((failure, index) =>
+    failure.fullError?.access.canOpen(viewer)
+      ? [
+          {
+            heading: localizer(locale, "genai.fallback_used_full_error_heading", {
+              index: index + 1,
+              model: `\`${failure.modelCodename}\``,
+            }),
+            detail: failure.fullError.detail,
+          },
+        ]
+      : [],
+  );
+  const budget = TEXT_DISPLAY_LIMIT - summary.length - footer.length - BLOCK_SEPARATOR.length;
   return {
     title: localizer(locale, "genai.fallback_used_title"),
-    content: `${describeFallbackDetails(locale, notice)}\n\n-# ${localizer(locale, NOTICE_CONFIG_HINT_KEY)}${optOutFooter}`,
+    content: [summary, ...buildFullErrorBlocks(visible, budget), footer].join(BLOCK_SEPARATOR),
   };
+}
+
+// Short errors take only what they need so the rest of the shared modal budget goes to the longer ones.
+function buildFullErrorBlocks(errors: Array<{ heading: string; detail: string }>, budget: number): string[] {
+  const sized = errors.map(({ heading, detail }) => {
+    const full = formatProviderErrorDetail(detail);
+    const overhead = BLOCK_SEPARATOR.length + heading.length + 1;
+    const need = overhead + full.length;
+    return {
+      heading,
+      detail,
+      full,
+      overhead,
+      need,
+      floor: Math.min(need, overhead + MIN_FULL_ERROR_CHARS),
+      allocation: 0,
+    };
+  });
+  for (let shown = sized.length; shown > 0; shown--) {
+    const candidates = sized.slice(0, shown);
+    let remaining = budget;
+    for (const [position, error] of candidates.toSorted((a, b) => a.need - b.need).entries()) {
+      error.allocation = Math.min(error.need, Math.floor(remaining / (shown - position)));
+      remaining -= error.allocation;
+    }
+    if (candidates.every((error) => error.allocation >= error.floor)) {
+      return candidates.map(
+        ({ heading, detail, full, overhead, need, allocation }) =>
+          `${heading}\n${allocation >= need ? full : formatProviderErrorDetail(detail, allocation - overhead)}`,
+      );
+    }
+  }
+  return [];
 }

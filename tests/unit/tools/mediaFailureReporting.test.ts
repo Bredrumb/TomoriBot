@@ -53,13 +53,13 @@ it("counts unresolved avatar targets as expected failures and preserves unexpect
   }
 });
 
-it("classifies real custom image and video HTTP failures without hiding malformed-request incidents", async () => {
-  spyOn(credentials, "resolveCapabilityCredentials").mockImplementation(async (_server, capability) => ({
+it("classifies real custom image HTTP failures without hiding malformed-request incidents", async () => {
+  spyOn(credentials, "resolveCapabilityCredentials").mockResolvedValue({
     provider: "custom:1",
     source: "personal",
     apiKey: "fixture-key",
     keyVersion: 1,
-    modelId: capability === "video" ? 2 : 1,
+    modelId: 1,
     savedConfig: userSavedProviderConfigSchema.parse({
       user_id: 1,
       provider: "custom:1",
@@ -75,18 +75,15 @@ it("classifies real custom image and video HTTP failures without hiding malforme
       custom_endpoint_id: 1,
       server_id: null,
       user_id: 1,
-      capability: capability === "video" ? "video" : "image",
+      capability: "image",
       api_style: "openai-compatible",
       label: "Fixture",
       endpoint_url: `https://${STUB_PUBLIC_HOST}/v1`,
       requires_auth: false,
     }),
-  }));
+  });
   spyOn(llmModelRepo, "loadDiffusionModelById").mockResolvedValue(
     diffusionModelSchema.parse({ diffusion_model_id: 1, provider: "custom:1", codename: "fixture/model" }),
-  );
-  spyOn(llmModelRepo, "loadVideoGenerationModelById").mockResolvedValue(
-    videoGenerationModelSchema.parse({ video_model_id: 2, provider: "custom:1", codename: "fixture/video" }),
   );
   const errors = spyOn(log, "error").mockResolvedValue(undefined);
   const warnings = spyOn(log, "warn").mockImplementation(() => {});
@@ -94,20 +91,18 @@ it("classifies real custom image and video HTTP failures without hiding malforme
   const fetch = stubGlobalFetch(
     async () => new Response("UPSTREAM_FAILURE", { status: responseStatus, statusText: "Fixture status" }),
   );
-  for (const tool of [new GenerateImageTool(), new GenerateVideoTool()]) {
-    for (const status of [401, 403, 422]) {
-      responseStatus = status;
-      errors.mockClear();
-      warnings.mockClear();
-      fetch.mockClear();
-      const result = await tool.execute({ prompt: "fixture prompt" }, context);
-      expect(result.success).toBe(false);
-      expect(fetch).toHaveBeenCalledTimes(1);
-      expect(result.failure?.code).toBe(String(status));
-      expect(errors.mock.calls.length).toBe(status === 422 ? 1 : 0);
-      expect(warnings.mock.calls.length).toBe(status === 422 ? 0 : 1);
-      expect(result.error).not.toContain("UPSTREAM_FAILURE");
-    }
+  for (const status of [401, 403, 422]) {
+    responseStatus = status;
+    errors.mockClear();
+    warnings.mockClear();
+    fetch.mockClear();
+    const result = await new GenerateImageTool().execute({ prompt: "fixture prompt" }, context);
+    expect(result.success).toBe(false);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(result.failure?.code).toBe(String(status));
+    expect(errors.mock.calls.length).toBe(status === 422 ? 1 : 0);
+    expect(warnings.mock.calls.length).toBe(status === 422 ? 0 : 1);
+    expect(result.error).not.toContain("UPSTREAM_FAILURE");
   }
 });
 

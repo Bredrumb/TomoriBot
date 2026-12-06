@@ -19,7 +19,7 @@ describe("custom image generation", () => {
       async fetch(request) {
         const path = new URL(request.url).pathname;
         calls.push({ path, authorization: request.headers.get("authorization"), body: await request.json() });
-        if (path.endsWith("images/generations") && !/^\d+x\d+$/.test(String(calls.at(-1)?.body.size))) {
+        if (/images\/(?:generations|edits)$/.test(path) && !/^\d+x\d+$/.test(String(calls.at(-1)?.body.size))) {
           return Response.json({ error: { code: "BAD_REQUEST" } }, { status: 400 });
         }
         return Response.json(
@@ -41,11 +41,13 @@ describe("custom image generation", () => {
     });
     process.env.ALLOW_PRIVATE_NETWORK = `127.0.0.1:${server.port}`;
     try {
-      for (const [format, aspectRatio] of [
-        [undefined, "1:1"],
+      const reference = { mimeType: "image/png", data: "REVG" };
+      const cases: Array<[format: string | undefined, aspectRatio: string, references?: Array<typeof reference>]> = [
+        [undefined, "1:1", Array.from({ length: 17 }, () => reference)],
         [undefined, "3:2"],
-        ["chat-completions", "3:2"],
-      ] as const) {
+        ["chat-completions", "3:2", [reference]],
+      ];
+      for (const [format, aspectRatio, referenceImages] of cases) {
         const endpoint = customEndpointSchema.parse({
           connection_id: 1,
           server_id: 7,
@@ -61,12 +63,12 @@ describe("custom image generation", () => {
           apiKey: "fixture-client-key",
           prompt: "Draw a circle",
           aspectRatio,
-          referenceImages: [{ mimeType: "image/png", data: "REVG" }],
+          referenceImages,
         });
         expect(result).toMatchObject({ imageData: "QUJD", mimeType: format ? "image/jpeg" : "image/png" });
       }
       expect(calls.map((call) => call.path)).toEqual([
-        "/v1/images/generations",
+        "/v1/images/edits",
         "/v1/images/generations",
         "/v1/chat/completions",
       ]);
@@ -75,8 +77,11 @@ describe("custom image generation", () => {
         model: "arbitrary-image-model",
         prompt: "Draw a circle",
         size: "1024x1024",
+        images: Array.from({ length: 16 }, () => ({ image_url: "data:image/png;base64,REVG" })),
       });
       expect(calls[1]?.body.size).toBe("1536x1024");
+      expect(calls[1]?.body).not.toHaveProperty("images");
+      for (const call of calls) expect(call.body).not.toHaveProperty("reference_images");
       expect(calls[2]?.body).toMatchObject({
         model: "arbitrary-image-model",
         stream: false,
@@ -92,7 +97,6 @@ describe("custom image generation", () => {
           },
         ],
       });
-      expect(calls[2]?.body).not.toHaveProperty("reference_images");
     } finally {
       server.stop(true);
     }

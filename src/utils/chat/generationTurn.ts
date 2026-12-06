@@ -1,4 +1,4 @@
-import { withProviderUsageContext } from "@/utils/provider/providerUsage";
+import { findProviderRequestDeniedError, withProviderUsageContext } from "@/utils/provider/providerUsage";
 import { storedCredentialUsageContext, type StoredCredentialActivity } from "@/utils/security/apiKeyRetention";
 import { createResponseReviewState } from "@/utils/chat/responseReview";
 import type { FallbackEntry, LlmRow, TomoriState } from "@/types/db/schema";
@@ -22,7 +22,13 @@ import { isNoticeEmbedVisible, routeHiddenToolNotice } from "@/utils/discord/too
 import { ColorCode, log } from "@/utils/misc/logger";
 import { buildCustomProviderName } from "@/utils/provider/customProviderUtils";
 import { getProviderForTomori, ProviderFactory } from "@/utils/provider/providerFactory";
-import { formatProviderErrorCodeForDisplay, isStreamInterruption } from "@/utils/provider/providerErrorClassification";
+import {
+  formatProviderErrorCodeForDisplay,
+  getProviderErrorDetail,
+  isStreamInterruption,
+} from "@/utils/provider/providerErrorClassification";
+import { redactProviderDetail } from "@/utils/provider/providerErrorMetrics";
+import { resolveErrorDetailAccess } from "@/utils/discord/stream/errorUi";
 import { applyProviderContextTruncation } from "@/utils/provider/contextBudget";
 import { withSavedProviderConfig } from "@/utils/provider/savedProviderConfig";
 import { decryptApiKey } from "@/utils/security/crypto";
@@ -212,7 +218,9 @@ async function runGenerationAttempts(
         }
 
         const retryExcludedKeyIds = getRetryExcludedKeyIds(excludedKeyIds, rotationKeyId);
+        // Rotation stops at the last allowed attempt so its error is not withheld for a retry that never runs.
         const hasFallbackKey =
+          keyAttemptCount < MAX_KEY_ATTEMPTS &&
           attempt.credentialSource === "server" &&
           (await hasAvailableRotationKey(attempt.tomoriState, retryExcludedKeyIds));
         setStreamUserErrorSuppression(
@@ -443,12 +451,14 @@ async function runGenerationAttempts(
         return finalResult;
       }
 
-      failures.push({
-        modelCodename: attempt.tomoriState.llm.llm_codename,
-        errorDetail: denied
-          ? getSupporterRequestFailureCopy(denied, context.locale, true).description
-          : extractErrorDetail(result.streamResults.at(-1)),
-      });
+      failures.push(
+        denied
+          ? {
+              modelCodename: attempt.tomoriState.llm.llm_codename,
+              errorDetail: getSupporterRequestFailureCopy(denied, context.locale, true).description,
+            }
+          : describeFailedAttempt(attempt, result.streamResults.at(-1), context.streamingContext),
+      );
     }
 
     const skipped: GenerationTurnResult = {
@@ -1213,14 +1223,29 @@ function extractErrorCode(streamResult: StreamResult | undefined): string {
   return String(record.code ?? record.type ?? record.message ?? streamResult?.status ?? "unknown");
 }
 
-// Fallback details carry only classified codes because upstream error text can echo request headers.
-function extractErrorDetail(streamResult: StreamResult | undefined): string {
+// Upstream text can echo request headers, so only the gated full error carries it.
+function describeFailedAttempt(
+  attempt: GenerationAttempt,
+  streamResult: StreamResult | undefined,
+  { triggererDiscId, usageContext }: Pick<StreamingContext, "triggererDiscId" | "usageContext">,
+): FallbackNoticeAttempt {
+  const modelCodename = attempt.tomoriState.llm.llm_codename;
   const data = streamResult?.data;
-  if (data && typeof data === "object" && !(data instanceof Error) && "type" in data) {
-    const error = data as ProviderError;
-    return `${formatProviderErrorCodeForDisplay(error.type)} (${formatProviderErrorCodeForDisplay(error.code)})`;
+  if (!data || typeof data !== "object" || data instanceof Error || !("type" in data)) {
+    return { modelCodename, errorDetail: streamResult?.status ?? "unknown" };
   }
-  return streamResult?.status ?? "unknown";
+  const error = data as ProviderError;
+  const errorDetail = `${formatProviderErrorCodeForDisplay(error.type)} (${formatProviderErrorCodeForDisplay(error.code)})`;
+  const detail = findProviderRequestDeniedError(error, usageContext) ? null : getProviderErrorDetail(error);
+  if (!detail) return { modelCodename, errorDetail };
+  return {
+    modelCodename,
+    errorDetail,
+    fullError: {
+      detail: redactProviderDetail(detail, attempt.providerConfig.apiKey),
+      access: resolveErrorDetailAccess({ textCredentialSource: attempt.credentialSource, triggererDiscId }),
+    },
+  };
 }
 
 async function prepareProviderContextItems(args: {
