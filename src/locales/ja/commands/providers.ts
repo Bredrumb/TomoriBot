@@ -190,7 +190,7 @@ export default {
       "chat-completions": `チャット補完`,
     },
     image_request_format_descriptions: {
-      images: `プロンプトを /images/generations に送信します。`,
+      images: `プロンプトを /images/generations に、参照画像を /images/edits に送信します。`,
       "chat-completions": `画像リクエストをチャットメッセージとして /chat/completions に送信します。`,
     },
     model_image_supports_description: `このモデルとエンドポイントが実際に対応する画像機能のみを選択してください。`,

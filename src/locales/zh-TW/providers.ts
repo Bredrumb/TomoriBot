@@ -39,6 +39,7 @@ export default {
     fallback_used_details_description: `備援順位 {slot} 由 \`{success_model}\` 回應，先前的失敗如下：
 {failure_list}`,
     fallback_used_failure_line: `{index}. {model} 發生錯誤：{error_detail}`,
+    fallback_used_full_error_heading: `{index}. 來自 {model} 的完整錯誤`,
     fallback_used_details_button: `備援使用情形`,
     fallback_used_personal_opt_out_footer: `用 \`/personal config\` > 模型 > 備援停止讓伺服器模型代為處理你個人供應商的失敗`,
     markdown_table: {

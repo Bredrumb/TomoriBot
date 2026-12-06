@@ -39,6 +39,7 @@ export default {
     fallback_used_details_description: `次のモデルが先に失敗したため、フォールバック枠 {slot} の \`{success_model}\` で応答しました:
 {failure_list}`,
     fallback_used_failure_line: `{index}. {model} は {error_detail} で失敗しました`,
+    fallback_used_full_error_heading: `{index}. {model} からのエラー全文`,
     fallback_used_details_button: `フォールバック使用`,
     fallback_used_personal_opt_out_footer: `\`/personal config\` > モデル > フォールバック で、サーバーモデルが個人のプロバイダーの失敗を補うのを止められます`,
     markdown_table: {
