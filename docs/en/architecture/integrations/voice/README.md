@@ -50,7 +50,8 @@ initiates transcription via `transcribeMessageAudioAttachment`:
 
 `resolveTranscriptionTargets` in `speechEndpointResolver.ts` lists the targets to try. The sender's
 enabled personal model comes first. The server's hosted model, or else its default endpoint, follows
-unless BYOK mode forbids server keys or the sender disabled `personal_server_fallback_enabled`. Only a
+unless BYOK mode forbids server keys or the sender disabled `personal_server_fallback_enabled`. BYOK
+mode also covers unregistered senders, who have no personal model and so get no target. Only a
 failed attempt moves to the next target; an empty transcript is final. Provider options do not offer
 transcription, so hosted targets always use a saved key.
 
@@ -74,6 +75,11 @@ Successful transcripts replace the effective input with the original text plus a
 annotation. In transcript chat mode, supported
 guild channels receive a user-identity webhook transcript; otherwise admission caches it as `user_stt`.
 This mode is controlled by `voice_transcript_chat_mode` (`false` by default), rather than the server notice toggle.
+
+With transcript chat mode off, context assembly also transcribes history audio that has no cached
+outcome, routed by its author and skipping full-privacy authors. An empty or failed attempt is cached
+too, so later turns do not resubmit it. The cache lives in memory for 120 minutes, so after a restart
+or expiry, audio still in the history window is transcribed and billed again.
 
 If transcription fails, an audio-only turn is ignored, including when no endpoint is configured.
 A message that also contains text can proceed using that text. Failure notices require an eligible

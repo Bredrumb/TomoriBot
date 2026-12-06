@@ -298,6 +298,13 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Server configuration reset: regression", (
       expect(row.llm_temperature).toBeCloseTo(1.0, 5);
     });
 
+    it("turns speech transcripts back off", async () => {
+      const [row] = await testSql<Array<{ voice_transcript_chat_mode: boolean }>>`
+        SELECT voice_transcript_chat_mode FROM server_speech_configs WHERE server_id = ${targetServerId}
+      `;
+      expect(row.voice_transcript_chat_mode).toBe(false);
+    });
+
     it("clears authored prompts, notes and tag lists", async () => {
       const [chat] = await testSql<Array<{ system_prompt: string | null; context_note: string | null }>>`
         SELECT system_prompt, context_note FROM server_chat_configs WHERE server_id = ${targetServerId}

@@ -60,7 +60,7 @@ describe("ElevenLabs transcription failure reporting", () => {
 
   it("sends the selected Scribe model", async () => {
     for (const codename of ["scribe_v3", "scribe_v2"]) {
-      const [target] = await resolver(SERVER_ID);
+      const [target] = await resolver(SERVER_ID, null);
       if (!target || target.kind !== "hosted-model") throw new Error("Missing hosted transcription fixture");
       resolver.mockResolvedValue([{ ...target, model: scribe(codename) }]);
       const sentModels: Array<FormDataEntryValue | null> = [];
@@ -70,7 +70,7 @@ describe("ElevenLabs transcription failure reporting", () => {
           return Response.json({ text: "Transcript", model_id: codename });
         }),
       );
-      const result = await transcribeMessageAudioAttachment(audioMessage(), SERVER_ID);
+      const result = await transcribeMessageAudioAttachment(audioMessage(), SERVER_ID, null);
       expect(result.transcriptText).toBe("Transcript");
       expect(sentModels).toEqual([codename]);
     }
@@ -84,7 +84,7 @@ describe("ElevenLabs transcription failure reporting", () => {
       status = 400;
       detail = { type, code: "invalid_api_key", message: "API key ID used as API key" };
       errorSpy.mockClear();
-      await transcribeMessageAudioAttachment(audioMessage(), SERVER_ID);
+      await transcribeMessageAudioAttachment(audioMessage(), SERVER_ID, null);
       expect(errorSpy).toHaveBeenCalledTimes(errorLogs);
     }
   });
@@ -111,7 +111,7 @@ describe("ElevenLabs transcription failure reporting", () => {
     for (const nextStatus of [500, 401]) {
       status = nextStatus;
       errorSpy.mockClear();
-      const result = await transcribeMessageAudioAttachment(audioMessage(), SERVER_ID);
+      const result = await transcribeMessageAudioAttachment(audioMessage(), SERVER_ID, null);
       expect(result.failureReason).toBe("stt_failed");
       expect(errorSpy).toHaveBeenCalledTimes(nextStatus === 500 ? 1 : 0);
       if (nextStatus !== 500) continue;

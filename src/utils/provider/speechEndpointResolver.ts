@@ -214,19 +214,36 @@ async function decryptTranscriptionSelection(
   }
 }
 
-export async function resolveTranscriptionTargets(serverId: number, userId?: number): Promise<TranscriptionTarget[]> {
-  const [selections, policy] = await Promise.all([
-    loadHostedTranscriptionSelections(serverId, userId),
-    userId === undefined ? null : loadSpeechRoutingPolicy(serverId, userId),
-  ]);
-  const personal = await decryptTranscriptionSelection(selections.personal);
-  if (policy && !policy.serverAllowed) return personal ? [personal] : [];
-  if (personal && policy && !policy.fallbackEnabled) return [personal];
-  const server =
-    (await decryptTranscriptionSelection(selections.server)) ??
+async function resolveServerTranscriptionTarget(
+  serverId: number,
+  selection: HostedTranscriptionSelection | null,
+): Promise<TranscriptionTarget | null> {
+  return (
+    (await decryptTranscriptionSelection(selection)) ??
     (await resolveActiveEndpointByCapability(serverId, "transcription").then((endpoint) =>
       endpoint ? { ...endpoint, kind: "custom-endpoint" as const } : null,
-    ));
+    ))
+  );
+}
+
+export async function resolveConfiguredServerTranscriptionTarget(
+  serverId: number,
+): Promise<TranscriptionTarget | null> {
+  return resolveServerTranscriptionTarget(serverId, (await loadHostedTranscriptionSelections(serverId)).server);
+}
+
+export async function resolveTranscriptionTargets(
+  serverId: number,
+  senderUserId: number | null,
+): Promise<TranscriptionTarget[]> {
+  const [selections, policy] = await Promise.all([
+    loadHostedTranscriptionSelections(serverId, senderUserId ?? undefined),
+    loadSpeechRoutingPolicy(serverId, senderUserId),
+  ]);
+  const personal = await decryptTranscriptionSelection(selections.personal);
+  if (!policy.serverAllowed) return personal ? [personal] : [];
+  if (personal && !policy.fallbackEnabled) return [personal];
+  const server = await resolveServerTranscriptionTarget(serverId, selections.server);
   return [personal, server].filter((target): target is TranscriptionTarget => target !== null);
 }
 
