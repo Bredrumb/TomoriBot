@@ -30,6 +30,7 @@ import * as realKeyRotation from "@/utils/security/keyRotation";
 import * as realToolRegistry from "@/tools/toolRegistry";
 import { createScopedModuleMocker, overrideMembers, stubLogMembers } from "../../helpers/mockSurface";
 import { OpenrouterStreamAdapter, type OpenrouterStreamConfig } from "@/providers/openrouter/openrouterStreamAdapter";
+import { ProviderRequestDeniedError, registerProviderRequestDenialTranslator } from "@/utils/provider/providerUsage";
 import { humanizerSettingsFromDegree } from "@/constants/humanizer";
 import type { StreamContext } from "@/types/stream/interfaces";
 
@@ -1054,6 +1055,49 @@ describe("runGenerationTurn fallback behavior", () => {
     expect((await runGenerationTurn(context, collectingSink())).status).toBe("completed");
     expect(toolLoopCalls.map((call) => call.model)).toEqual([primary.llm_codename, sharedFallback.llm_codename]);
     expect(subscriptionNotices).toEqual([]);
+  });
+
+  it("withholds a full error only for a denial scoped to the failed attempt's usage context", async () => {
+    const render = () => ({ titleKey: "genai.generic_error_title", description: "denied" });
+    const unregister = registerProviderRequestDenialTranslator((error, usage) =>
+      usage === toolLoopCalls[0]?.usageContext && (error as { code?: string }).code === "402"
+        ? new ProviderRequestDeniedError(usage, render)
+        : null,
+    );
+    try {
+      const { runGenerationTurn } = await import("@/utils/chat/generationTurn");
+      for (const { data, keepsFullError } of [
+        { data: { type: "credit_limit", code: "402", message: "operator credits exhausted" }, keepsFullError: false },
+        {
+          data: {
+            type: "api_error",
+            code: "500",
+            message: "upstream failed",
+            originalError: new ProviderRequestDeniedError({}, render),
+          },
+          keepsFullError: true,
+        },
+      ]) {
+        setSupporterEnv();
+        toolLoopCalls.length = 0;
+        const primary = makeOpenRouterLlm(101, "openrouter/allowed-primary");
+        modelCatalog.set("openrouter:openrouter/allowed-primary", primary);
+        const context = makeContext(primary, makeLlm(102, "byok-fallback"));
+        context.textCredentialSource = "supporter";
+        context.supporterFunding = makeSupporterFunding();
+        queuedResults.push(
+          { status: "error", streamResults: [{ status: "error", data }], personaResponses: [] },
+          successfulReply(),
+        );
+
+        const result = await runGenerationTurn(context, collectingSink());
+
+        expect(toolLoopCalls[0]?.usageContext).toBeDefined();
+        expect(result.fallbackNotice?.failures[0]?.fullError !== undefined).toBe(keepsFullError);
+      }
+    } finally {
+      unregister();
+    }
   });
 
   it("treats operator capacity as distinct from exhaustion and still tries a cheaper funded fallback", async () => {
