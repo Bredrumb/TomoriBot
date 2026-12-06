@@ -17,21 +17,26 @@ export function getDiscordTextLength(text: string): number {
   return [...text].length;
 }
 
-export function truncateDiscordText(text: string, maxLength: number, suffix = "..."): string {
+export function truncateDiscordText(
+  text: string,
+  maxLength: number,
+  suffix = "...",
+  measure: (value: string) => number = getDiscordTextLength,
+): string {
   if (maxLength <= 0) return "";
-  const totalLength = getDiscordTextLength(text);
+  const totalLength = measure(text);
   if (totalLength <= maxLength) {
     return text;
   }
 
-  const suffixLength = getDiscordTextLength(suffix);
+  const suffixLength = measure(suffix);
   const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
   if (maxLength <= suffixLength) {
     let result = "";
     let count = 0;
     for (const { segment } of segmenter.segment(text)) {
-      const segLen = getDiscordTextLength(segment);
+      const segLen = measure(segment);
       if (count + segLen > maxLength) break;
       result += segment;
       count += segLen;
@@ -43,7 +48,7 @@ export function truncateDiscordText(text: string, maxLength: number, suffix = ".
   let result = "";
   let count = 0;
   for (const { segment } of segmenter.segment(text)) {
-    const segLen = getDiscordTextLength(segment);
+    const segLen = measure(segment);
     if (count + segLen > available) break;
     result += segment;
     count += segLen;
