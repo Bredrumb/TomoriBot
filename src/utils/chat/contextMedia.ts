@@ -339,6 +339,10 @@ function formatAudioAttachmentHint(filename: string): string {
   return `[System: An audio file named \`${filename}\` was sent here but was not transcribed.]`;
 }
 
+export function formatVoiceMessageTranscript(transcript: string): string {
+  return `[System: This was sent as a voice message.]\n${transcript}`;
+}
+
 export function appendStickersFromMessage(
   message: Pick<Message, "stickers">,
   imageAttachments: SimplifiedMessageForContext["imageAttachments"],
@@ -525,12 +529,13 @@ export function appendDirectMediaFromMessage(args: {
     const cached = args.voiceTranscriptChatMode ? null : getCachedVoiceTranscript(args.message.id);
     const transcript = args.spokenText ?? (cached?.source === "user_stt" ? cached.transcript : undefined);
     if (!transcript && args.voiceTranscriptChatMode) continue;
+    const hint = transcript
+      ? formatVoiceMessageTranscript(transcript)
+      : formatAudioAttachmentHint(attachment.name ?? "audio");
+    // Admission writes this hint into the cached Message's content, which reused history returns without a REST patch.
+    if (transcript && args.message.content.endsWith(hint)) continue;
     if (transcript) args.appendCompletionText?.(transcript);
-    args.appendTextHint(
-      transcript
-        ? `[System: This was sent as a voice message.]\n${transcript}`
-        : formatAudioAttachmentHint(attachment.name ?? "audio"),
-    );
+    args.appendTextHint(hint);
   }
 }
 

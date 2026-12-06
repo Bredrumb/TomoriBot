@@ -46,7 +46,11 @@ import { MessageIdMap } from "@/utils/text/messageIdMap";
 import { stripBridgePrefix, extractBridgeUserId, isMatrixBridgeWebhookUsername, isBridgeUserId } from "@/utils/bridges";
 import { checkTargetEmbed } from "@/utils/discord/embedClassifier";
 import { extractTextDisplayContent } from "@/utils/discord/componentNoticeReader";
-import { getCachedVoiceTranscript, setCachedVoiceTranscript } from "@/utils/audio/voiceTranscriptCache";
+import {
+  hasCachedVoiceTranscriptOutcome,
+  setCachedVoiceTranscript,
+  setVoiceTranscriptUnavailable,
+} from "@/utils/audio/voiceTranscriptCache";
 import { isAudioAttachment, transcribeMessageAudioAttachment } from "@/utils/audio/audioAttachmentTranscription";
 import { resolveImpersonatedIdentity } from "@/utils/chat/webhookIdentity";
 import {
@@ -817,6 +821,24 @@ async function loadPersonaAssets(turn: ChatTurn): Promise<{
   };
 }
 
+async function warmHistoryVoiceTranscripts(messages: readonly Message[], serverId: number): Promise<void> {
+  for (const msg of messages) {
+    if (msg.author.bot || msg.webhookId || hasCachedVoiceTranscriptOutcome(msg.id)) continue;
+    if (![...msg.attachments.values()].some(isAudioAttachment)) continue;
+    // Full-privacy authors are skipped here because the context loop drops them only after this upload would run.
+    if ((await getCachedPrivacyLevel(msg.author.id)) === PrivacyLevel.FULL) continue;
+    const author = await getCachedUserRow(msg.author.id);
+    const result = await transcribeMessageAudioAttachment(msg, serverId, author?.user_id ?? null);
+    if (!result.transcriptText) {
+      // Without this marker every later turn re-downloads and re-bills the attachment, waiting up to the STT timeout.
+      setVoiceTranscriptUnavailable(msg.id);
+      continue;
+    }
+    setCachedVoiceTranscript(msg.id, result.transcriptText, "user_stt");
+    log.info(`[VoiceCache] SET user_stt (history) | msg=${msg.id} | chars=${result.transcriptText.length}`);
+  }
+}
+
 async function buildSimplifiedHistory(
   turn: ChatTurn,
   messageIdMap: MessageIdMap,
@@ -947,17 +969,7 @@ async function buildSimplifiedHistory(
   // Warm historical STT transcripts before simplifyMessage() when chat mode is off so context lookups stay
   // synchronous.
   if (!(turn.persona.config.voice_transcript_chat_mode ?? false)) {
-    for (const msg of visibleRawMessages) {
-      if (msg.author.bot || msg.webhookId) continue;
-      if (getCachedVoiceTranscript(msg.id)) continue;
-      const hasAudio = [...msg.attachments.values()].some(isAudioAttachment);
-      if (!hasAudio) continue;
-      const result = await transcribeMessageAudioAttachment(msg, turn.persona.server_id);
-      if (result.transcriptText) {
-        setCachedVoiceTranscript(msg.id, result.transcriptText, "user_stt");
-        log.info(`[VoiceCache] SET user_stt (history) | msg=${msg.id} | chars=${result.transcriptText.length}`);
-      }
-    }
+    await warmHistoryVoiceTranscripts(visibleRawMessages, turn.persona.server_id);
   }
 
   // Prime the sprite message cache with one batched query so per-message
@@ -1439,7 +1451,7 @@ async function simplifyMessage(
     imageAttachments,
     videoAttachments,
     documentAttachments,
-    voiceTranscriptChatMode: turn.persona.config.voice_transcript_chat_mode ?? true,
+    voiceTranscriptChatMode: turn.persona.config.voice_transcript_chat_mode ?? false,
     spokenText: minimalNoticeBody?.spokenText,
     appendTextHint: (hint) => {
       content = content ? `${content} ${hint}` : hint;

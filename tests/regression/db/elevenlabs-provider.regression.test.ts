@@ -256,7 +256,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("ElevenLabs provider", () => {
     }
     for (const codename of ["scribe_v2", "scribe_v3"]) {
       expect(await setHostedTranscriptionSelection(scope, transcriptionModels[codename] ?? 0)).toBe(true);
-      const [target] = await resolveTranscriptionTargets(serverId);
+      const [target] = await resolveTranscriptionTargets(serverId, null);
       expect(target?.kind === "hosted-model" ? target.model.codename : null).toBe(codename);
     }
 

@@ -182,7 +182,7 @@ async function transcribeWithHostedModel(
 export async function transcribeMessageAudioAttachment(
   message: Message,
   serverId: number,
-  userId?: number,
+  senderUserId: number | null,
 ): Promise<AudioAttachmentTranscriptionResult> {
   const attachment = getFirstAudioAttachment(message);
   if (!attachment) {
@@ -199,7 +199,7 @@ export async function transcribeMessageAudioAttachment(
     mimeType: attachment.contentType ?? null,
   };
 
-  const targets = await resolveTranscriptionTargets(serverId, userId);
+  const targets = await resolveTranscriptionTargets(serverId, senderUserId);
   if (targets.length === 0) {
     return { ...base, transcriptText: null, failureReason: "no_endpoint" };
   }
@@ -225,14 +225,15 @@ export async function transcribeMessageAudioAttachment(
     return converted;
   };
 
+  const context = { serverId, userId: senderUserId ?? undefined };
   let failure: Extract<AttemptResult, { status: "failed" }> = { status: "failed", reason: "stt_failed" };
   for (const target of targets) {
     const attempt = await withProviderUsageContext(target.usageContext, async () =>
       target.kind === "custom-endpoint"
         ? await transcribeWithEndpoint(target, attachment, audio)
         : target.model.provider === "elevenlabs"
-          ? await transcribeWithElevenLabsModel(target, attachment, audio, { serverId, userId })
-          : await transcribeWithHostedModel(target, mp3, { serverId, userId }),
+          ? await transcribeWithElevenLabsModel(target, attachment, audio, context)
+          : await transcribeWithHostedModel(target, mp3, context),
     );
     if (attempt.status === "success") return { ...base, transcriptText: attempt.transcriptText };
     if (attempt.status === "empty") return { ...base, transcriptText: null, failureReason: "empty_transcript" };
