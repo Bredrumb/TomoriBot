@@ -85,7 +85,7 @@ async function dirtyEverySingleton(serverId: number): Promise<void> {
   await testSql`
     INSERT INTO server_speech_configs (server_id) VALUES (${serverId})
     ON CONFLICT (server_id) DO UPDATE SET
-      voice_transcript_chat_mode = false, chatterbox_turbo_enabled = false,
+      voice_transcript_chat_mode = true, chatterbox_turbo_enabled = false,
       chatterbox_cfg_weight = 0.9, chatterbox_exaggeration = 0.8
   `;
   await testSql`

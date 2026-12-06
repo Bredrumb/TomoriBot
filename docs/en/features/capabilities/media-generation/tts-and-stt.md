@@ -80,5 +80,5 @@ You can also pick a personal transcription model under `/personal config`. Your 
 then use your key first and fall back to the server's model if server fallback is enabled. Hosted
 transcription is billed by the provider for every voice message it transcribes.
 
-You can hide visible transcripts under `/config` > `Behavior` > `Notice Behavior` >
-`Speech Transcripts`. The text still reaches the conversation context.
+Transcripts are off by default, and the text still reaches the conversation context. Enable
+`Speech Transcripts` under `/config` > `Behavior` > `Notice Behavior` to post them in chat.

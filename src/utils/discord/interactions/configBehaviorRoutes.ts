@@ -1081,7 +1081,7 @@ function fallbackD10View(state: TomoriState) {
     notices: {
       hiddenNoticeKeys: (state.config.tool_notice_hidden_keys ?? []).filter(isToolNoticeKey),
       verbosity: state.config.tool_notice_verbosity,
-      speechTranscriptsEnabled: state.config.voice_transcript_chat_mode ?? true,
+      speechTranscriptsEnabled: state.config.voice_transcript_chat_mode ?? false,
     },
     memory: {
       memoryTaggingEnabled: state.config.memory_tagging_enabled ?? false,
@@ -1401,7 +1401,7 @@ async function runD10Write(
         ? (state.config.deliberate_tool_mode ?? false)
         : route.action === "behavior-self-debug-set"
           ? (state.config.self_debug_enabled ?? false)
-          : (state.config.voice_transcript_chat_mode ?? true);
+          : (state.config.voice_transcript_chat_mode ?? false);
     if (current === route.enabled)
       return {
         receipt: receipt(
