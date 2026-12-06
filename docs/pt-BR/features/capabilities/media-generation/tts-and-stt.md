@@ -64,4 +64,8 @@ Um modelo de transcrição transforma anexos de áudio em texto que a TomoriBot 
 
 Você também pode escolher um modelo de transcrição pessoal em `/personal config`. Suas próprias mensagens de voz usarão sua chave primeiro e recorrerão ao modelo do servidor se o fallback do servidor estiver ativado. A transcrição hospedada é cobrada pelo provedor para cada mensagem de voz que transcreve.
 
-Você pode ocultar transcrições visíveis em `/config` > `Comportamento` > `Comportamento de Avisos` > `Transcrições de Fala`. O texto ainda chega ao contexto da conversa.
+As transcrições ficam desativadas por padrão, e o texto ainda chega ao contexto da conversa. Ative
+`Transcrições de Fala` em `/config` > `Comportamento` > `Comportamento de Avisos` para postá-las
+no chat. Enquanto estiverem desativadas, a TomoriBot lembra cada transcrição por duas horas, então
+uma mensagem de voz que ainda esteja no chat recente depois disso, ou após uma reinicialização, é
+transcrita e cobrada novamente.

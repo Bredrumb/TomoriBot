@@ -161,6 +161,8 @@ OpenCode Go (`https://opencode.ai/zen/go/v1`) 和OpenCode Zen (`https://opencode
 
 若自訂 OpenAI 相容模型透過 `/chat/completions` 生成圖片，請在 `/providers` 或 `/personal providers` 的該端點底下編輯圖片模型。將 `圖片請求格式` 設為 `Chat Completions`。Images API 格式會將選擇的比例轉換為像素尺寸，例如正方形圖片會使用 `1024x1024`。端點可能會限制接受的尺寸。
 
+開啟`參考圖片`後，Images API 格式會像 OpenAI 一樣以 JSON 將參考圖片傳送到 `/images/edits`。若伺服器僅接受以檔案上傳方式提供參考圖片，便無法搭配此格式使用參考圖片。
+
 ### 影片生成
 
 | 供應商 | 文字轉視頻 | 影像轉視頻 | 筆記 |

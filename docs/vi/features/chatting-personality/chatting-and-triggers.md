@@ -26,7 +26,7 @@ Người quản lý máy chủ có thể bật thử lại và tiếp tục tron
 
 - `↻` thử lại toàn bộ phản hồi bằng cách xóa nó đi và yêu cầu chính persona đó trả lời lại. Bot cần quyền `Quản lý tin nhắn` để xóa các phản hồi được gửi bằng tài khoản của chính bot.
 - `→` yêu cầu chính persona đó tiếp tục trong một tin nhắn mới.
-- `Đã dùng dự phòng` hiển thị model nào đã trả lời và lý do các lần thử trước đó thất bại. Bất kỳ ai nhìn thấy hàng nút đều có thể mở xem chi tiết và hàng nút vẫn hiển thị. Nút này vẫn có thể xuất hiện ngay cả khi thử lại và tiếp tục đang tắt.
+- `Đã dùng dự phòng` hiển thị model nào đã trả lời và lý do các lần thử trước đó thất bại. Bất kỳ ai nhìn thấy hàng nút đều có thể mở xem chi tiết và hàng nút vẫn hiển thị. Thành viên có quyền `Quản lý máy chủ` cũng xem được lỗi đầy đủ từ từng model máy chủ đã thất bại, và chỉ bạn mới xem được lỗi đầy đủ từ nhà cung cấp cá nhân của bạn. Nút này vẫn có thể xuất hiện ngay cả khi thử lại và tiếp tục đang tắt.
 
 ### Dừng phản hồi
 
