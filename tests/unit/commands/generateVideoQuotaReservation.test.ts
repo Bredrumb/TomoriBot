@@ -2,7 +2,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, mock, spyOn } f
 import type { ChatInputCommandInteraction, Client, ModalSubmitInteraction } from "discord.js";
 import { execute as videoCommand } from "@/commands/generate/video";
 import { customEndpointSchema, savedProviderConfigSchema, videoGenerationModelSchema } from "@/types/db/schema";
-import * as dispatcher from "@/providers/custom/customEndpointDispatcher";
+import * as comfyUi from "@/providers/custom/customComfyUiEndpoint";
 import { llmModelRepo, personaRepository, statRepository } from "@/utils/db/repositories";
 import * as modals from "@/utils/discord/ui/modals";
 import * as textDisplayModal from "@/utils/discord/textDisplayModal";
@@ -104,7 +104,7 @@ beforeEach(() => {
   spyOn(videoQuota, "releaseVideoQuota").mockImplementation(async (serverId, userDiscId, claimed) => {
     release.calls.push({ serverId, userDiscId, reservation: claimed });
   });
-  spyOn(dispatcher, "generateCustomVideoViaEndpoint").mockImplementation(async () => {
+  spyOn(comfyUi, "generateComfyUiVideoViaEndpoint").mockImplementation(async () => {
     providerCalls++;
     if (providerError) throw providerError;
     return {
