@@ -205,7 +205,7 @@ export default {
       "chat-completions": `聊天补全`,
     },
     image_request_format_descriptions: {
-      images: `将提示词发送至/images/generations。`,
+      images: `将提示词发送至/images/generations，并将参考图像发送至/images/edits。`,
       "chat-completions": `将图像请求作为聊天消息发送至/chat/completions。`,
     },
     model_image_supports_description: `只勾选这个模型和端点确实支持的图像功能。`,

@@ -166,6 +166,8 @@ Nếu bạn không có phần cứng để lưu trữ các model của riêng m�
 
 Đối với model tùy chỉnh tương thích OpenAI tạo hình ảnh qua `/chat/completions`, hãy chỉnh sửa model hình ảnh trong điểm cuối của nó tại `/providers` hoặc `/personal providers`. Đặt `Định dạng yêu cầu hình ảnh` thành `Chat Completions`. Định dạng Images API chuyển tỷ lệ đã chọn thành kích thước pixel, chẳng hạn `1024x1024` cho hình vuông. Endpoint có thể giới hạn các kích thước được chấp nhận.
 
+Khi bật `Hình ảnh tham chiếu`, định dạng Images API gửi hình ảnh tham chiếu tới `/images/edits` dưới dạng JSON, theo cách của OpenAI. Máy chủ chỉ chấp nhận hình ảnh tham chiếu dưới dạng tệp tải lên không thể dùng hình ảnh tham chiếu với định dạng này.
+
 ### Tạo video
 
 | nhà cung cấp | Chuyển văn bản thành video | Chuyển hình ảnh thành video | Ghi chú |

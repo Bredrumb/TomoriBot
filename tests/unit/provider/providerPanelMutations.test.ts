@@ -219,7 +219,6 @@ describe("provider panel mutations", () => {
       ["text", 73],
       ["embedding", 74],
       ["image", 75],
-      ["video", 76],
     ]);
     const endpointDependencies: AddCustomEndpointConnectionDependencies = {
       validateReachability: async () => {
@@ -278,9 +277,6 @@ describe("provider panel mutations", () => {
       "upsert-config",
       "connection:image",
       "config:custom:75",
-      "upsert-config",
-      "connection:video",
-      "config:custom:76",
       "upsert-config",
       "refresh",
     ]);

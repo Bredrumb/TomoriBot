@@ -168,6 +168,8 @@ Estos son los valores predeterminados desde los que parten los modelos de imáge
 
 Para un modelo personalizado compatible con OpenAI que genera imágenes a través de `/chat/completions`, edita el modelo de imagen bajo su punto final en `/providers` o `/personal providers`. Establece `Formato de solicitud de imagen` en `Chat Completions`. El formato Images API convierte la proporción seleccionada en dimensiones en píxeles, como `1024x1024` para imágenes cuadradas. El punto final puede limitar los tamaños que acepta.
 
+Con `Imagen de referencia` activada, el formato API de imágenes envía las imágenes de referencia a `/images/edits` como JSON, al igual que OpenAI. Un servidor que solo acepta imágenes de referencia como archivos subidos no puede usar imágenes de referencia con este formato.
+
 ### Generación de video
 
 | Proveedora | Texto a vídeo | Imagen a vídeo | Notas |

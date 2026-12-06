@@ -26,7 +26,7 @@ Los administradores de servidores pueden habilitar Reintentar y Continuar en `/c
 
 - `↻` reintenta toda la respuesta eliminándola y pidiéndole a la misma persona que responda de nuevo. El bot necesita `Gestionar mensajes` para eliminar respuestas enviadas desde su propia cuenta.
 - `→` le pide a la misma persona que continúe en un mensaje nuevo.
-- `Respaldo utilizado` muestra qué modelo respondió y por qué fallaron los intentos anteriores. Cualquiera que pueda ver la fila puede abrir los detalles y la fila permanece visible. El botón puede aparecer incluso cuando Reintentar y Continuar están desactivados.
+- `Respaldo utilizado` muestra qué modelo respondió y por qué fallaron los intentos anteriores. Cualquiera que pueda ver la fila puede abrir los detalles y la fila permanece visible. Los miembros con `Administrar servidor` también ven el error completo de cada modelo del servidor que falló, y solo tú ves el error completo de tu proveedor personal. El botón puede aparecer incluso cuando Reintentar y Continuar están desactivados.
 
 ### Detener una respuesta
 

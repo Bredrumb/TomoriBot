@@ -363,7 +363,7 @@ const defaultAddEndpointDependencies: AddCustomEndpointConnectionDependencies = 
 };
 
 const CUSTOM_ENDPOINT_CAPABILITIES_BY_API_STYLE = {
-  "openai-compatible": ["text", "embedding", "image", "video"],
+  "openai-compatible": ["text", "embedding", "image"],
   "ollama-native": ["text", "embedding"],
   comfyui: ["image", "video"],
   "tts-clone": ["speech"],

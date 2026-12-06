@@ -3,6 +3,7 @@ import type { ButtonInteraction, Client, TextChannel } from "discord.js";
 import type { TomoriState } from "@/types/db/schema";
 import type { StreamContext } from "@/types/stream/interfaces";
 import { buildRestrictedErrorDetail, formatProviderErrorDetail } from "@/utils/discord/stream/errorUi";
+import { buildTextDisplayModal } from "@/utils/discord/textDisplayModal";
 
 const GOOGLE_THINKING_ERROR = `Google API error (400): ${JSON.stringify({
   error: {
@@ -24,6 +25,7 @@ const GOOGLE_THINKING_ERROR = `Google API error (400): ${JSON.stringify({
 
 const FAKE_GOOGLE_KEY = `AIza${"x".repeat(35)}`;
 const TEXT_DISPLAY_LIMIT = 4_000;
+const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
 
 function fencedBody(content: string): string {
   const match = /```(?:json)?\n([\s\S]*)\n```$/.exec(content);
@@ -76,6 +78,27 @@ describe("formatProviderErrorDetail", () => {
       expect(content.length).toBeLessThanOrEqual(TEXT_DISPLAY_LIMIT);
       expect(fencedBody(content)).not.toContain("```");
     }
+  });
+
+  it("fits a long prefix and astral characters into a budget smaller than the prefix cap", () => {
+    const detail = `${"p".repeat(601)} ${JSON.stringify({ error: "😀".repeat(5_000) })}`;
+    for (const budget of [300, 1_000]) {
+      const content = formatProviderErrorDetail(detail, budget);
+
+      expect(content.length).toBeLessThanOrEqual(budget);
+      expect(fencedBody(content)).not.toMatch(LONE_SURROGATE);
+    }
+  });
+
+  it("sends an astral-heavy full error as one valid text display", () => {
+    const content = buildRestrictedErrorDetail(
+      `pp ${JSON.stringify({ error: "😀".repeat(5_000) })}`,
+      makeContext("server"),
+    ).content;
+    const { components } = buildTextDisplayModal({ customId: "detail", title: "Detail", content }).toJSON();
+
+    expect(components).toHaveLength(1);
+    expect((components[0] as { content: string }).content).not.toMatch(LONE_SURROGATE);
   });
 });
 
