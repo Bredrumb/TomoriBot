@@ -283,6 +283,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Subscription speech upgrade regressions", 
         model: { speech_model_id: scenario.cloneModelId },
       });
     } finally {
+      await testSql`DELETE FROM supporter_member_keys WHERE patreon_member_id = ${`${TAG_PREFIX}billing-member`}`;
       await testSql`DELETE FROM supporter_identities WHERE patreon_campaign_id = ${billingCampaign}`;
     }
   });
