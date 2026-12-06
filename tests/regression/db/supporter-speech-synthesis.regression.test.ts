@@ -400,6 +400,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted speech synthesis lifecycle and fall
       }
     } finally {
       callers.restore();
+      await testSql`DELETE FROM supporter_member_keys WHERE patreon_member_id LIKE 'synthetic-voice-member-%'`;
       await testSql`DELETE FROM supporter_identities WHERE patreon_campaign_id = 'synthetic-voice-campaign'`;
       await llmProviderRepo.deleteUserSavedProviderConfig(refs.userId, "supporter");
       await llmProviderRepo.deleteSavedProviderConfig(refs.serverId, "supporter");
@@ -506,6 +507,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted speech synthesis lifecycle and fall
       expect((await resolveSpeechTargets(refs.serverId)).clone).toBeNull();
       process.env.TOMORI_SUPPORTER_CONFIG_JSON = validConfig;
     } finally {
+      await testSql`DELETE FROM supporter_member_keys WHERE patreon_member_id = 'synthetic-speech-refusal-member'`;
       await testSql`DELETE FROM supporter_identities WHERE patreon_campaign_id = 'synthetic-speech-refusal-campaign'`;
       await testSql`DELETE FROM saved_provider_configs WHERE server_id = ${refs.serverId} AND provider = 'supporter'`;
       await setHostedSpeechSelection(serverScope(), null, "clone");
