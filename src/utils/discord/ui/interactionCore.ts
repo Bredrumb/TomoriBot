@@ -677,7 +677,8 @@ export async function promptWithConfirmation(
       message = (await interaction.fetchReply()) as Message;
     }
   } catch (error) {
-    log.error("Failed to edit reply in promptWithConfirmation:", error);
+    if (!interaction.deferred && !interaction.replied) throw error;
+    log.error("Failed to deliver confirmation prompt:", error);
     try {
       message = (await interaction.followUp({
         embeds: [embed],
