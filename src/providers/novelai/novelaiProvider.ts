@@ -32,6 +32,8 @@ import { llmModelRepo } from "@/utils/db/repositories";
 import { validateNovelAIApiKey } from "./novelaiService";
 import { novelaiProviderInfo } from "./providerInfo";
 import { getActiveTemperature } from "@/utils/provider/samplingControl";
+import { isOperatorActionableProviderError } from "@/utils/provider/providerErrorClassification";
+import { reportProviderFailure } from "@/utils/provider/providerErrorMetrics";
 
 async function getDefaultNovelAIModel(): Promise<string> {
   const providerName = "novelai";
@@ -80,15 +82,10 @@ export class NovelaiProvider extends BaseLLMProvider implements LLMProvider {
   }
 
   async validateApiKey(apiKey: string): Promise<ApiKeyValidationResult> {
-    if (!apiKey || apiKey.trim().length < 10) {
-      log.warn("NovelAI API key is too short or empty");
-      const novelaiAdapter = new NovelaiStreamAdapter();
-      const error = new Error("API key is too short or empty");
-      const providerError = novelaiAdapter.handleProviderError(error);
-      return { valid: false, error: providerError };
-    }
-
     try {
+      if (apiKey.length < 10 || /[^\x21-\x7e]/.test(apiKey)) {
+        throw Object.assign(new Error("Invalid API key format"), { statusCode: 400 });
+      }
       log.info("Validating NovelAI API key...");
       await validateNovelAIApiKey(apiKey);
 
@@ -98,20 +95,18 @@ export class NovelaiProvider extends BaseLLMProvider implements LLMProvider {
       const novelaiAdapter = new NovelaiStreamAdapter();
       const providerError = novelaiAdapter.handleProviderError(error);
 
-      const isUserError = providerError.type === "api_error";
-
-      if (!isUserError) {
-        await log.error("API key validation failed", error, {
-          errorType: "APIKeyValidationError",
-          metadata: {
-            provider: "novelai",
-            errorCode: providerError.code,
-            errorType: providerError.type,
-          },
-        });
-      } else {
-        log.warn(`NovelAI API key validation failed (user input error): ${providerError.message}`);
-      }
+      await reportProviderFailure({
+        summary: "NovelAI API key validation failed",
+        errorType: "APIKeyValidationError",
+        error,
+        expected: !isOperatorActionableProviderError(providerError),
+        dimensions: {
+          provider: "novelai",
+          errorCode: providerError.code ?? "unknown",
+          errorType: providerError.type,
+        },
+        redactValues: [apiKey],
+      });
       return { valid: false, error: providerError };
     }
   }
