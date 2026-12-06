@@ -17,7 +17,8 @@ import { ColorCode, log } from "@/utils/misc/logger";
 import { localizer } from "@/utils/text/localizer";
 
 const MODAL_TITLE_LIMIT = 45;
-// Splitting content across displays gains no room, because Discord caps the codepoint total of all of a modal's text.
+// Budgets use UTF-16 units because discord.js checks each display in them, and they never undercount Discord's
+// modal-wide codepoint cap.
 export const TEXT_DISPLAY_LIMIT = 4_000;
 const MODAL_COMPONENT_LIMIT = 5;
 

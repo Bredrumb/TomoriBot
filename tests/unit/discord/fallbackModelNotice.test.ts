@@ -9,15 +9,18 @@ import {
   renderFallbackDetails,
   resolveFallbackSlot,
 } from "@/utils/discord/fallbackModelNotice";
-import { TEXT_DISPLAY_LIMIT } from "@/utils/discord/textDisplayModal";
+import { buildTextDisplayModal, TEXT_DISPLAY_LIMIT } from "@/utils/discord/textDisplayModal";
 import { getDiscordTextLength } from "@/utils/text/discordTextLimits";
 import { initializeLocalizer } from "@/utils/text/localizer";
+import { collectCaseFailures, localizedCopy, RUNTIME_LOCALES } from "../../helpers/localeCases";
 
 beforeAll(initializeLocalizer);
 
 // A personal route and the server route each try a lead plus every fallback slot, and the model that answers is not a
 // failure.
 const WORST_CASE_FAILURES = 2 * (1 + CONFIG_FALLBACK_SLOT_COUNT) - 1;
+// Matches the codename cap /providers and /personal providers enforce when a model is added.
+const MAX_MODEL_CODENAME_CHARS = 200;
 
 function viewer(userId: string): ButtonInteraction {
   return { user: { id: userId } } as unknown as ButtonInteraction;
@@ -78,7 +81,17 @@ describe("fallback receipt slot", () => {
 
 describe("fallback details modal", () => {
   const OVERSIZED = `HTTP 400: ${JSON.stringify({ error: { message: "x".repeat(20_000) } })}`;
+  // The odd prefix length matters because it makes a raw 4,000-unit slice cut an emoji between its surrogate halves.
+  const ASTRAL = `pp ${JSON.stringify({ error: "😀".repeat(5_000) })}`;
+  const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
   const fenceCount = (text: string) => text.split("```").length - 1;
+  const modelName = (length: number, index: number) => `${"m".repeat(length - 3)}${String(index + 1).padStart(3, "0")}`;
+
+  function sentText({ title, content }: { title: string; content: string }): string {
+    const { components } = buildTextDisplayModal({ customId: "fallback_details_modal", title, content }).toJSON();
+    expect(components).toHaveLength(1);
+    return (components[0] as { content: string }).content;
+  }
 
   it("adds each failed model's full error only for viewers its credential owner rule admits", () => {
     const details = notice([
@@ -95,28 +108,59 @@ describe("fallback details modal", () => {
     expect(fenceCount(bystander)).toBe(0);
   });
 
-  it("keeps the whole modal within Discord's shared text display total in the worst case", () => {
+  it("sends one valid text display within Discord's modal total for every locale, name length, and failure count", () => {
+    const cases = collectCaseFailures();
+    for (const locale of RUNTIME_LOCALES) {
+      for (const [kind, detail] of Object.entries({ plain: OVERSIZED, astral: ASTRAL })) {
+        for (const nameLength of [12, MAX_MODEL_CODENAME_CHARS]) {
+          for (const count of [1, 2, 5, WORST_CASE_FAILURES]) {
+            for (const presser of ["owner", "bystander"]) {
+              cases.check(`${locale} ${kind} name=${nameLength} failures=${count} ${presser}`, () => {
+                const failures = Array.from({ length: count }, (_, index) =>
+                  failure(modelName(nameLength, index), detail, "owner"),
+                );
+                const sent = sentText(renderFallbackDetails(locale, notice(failures), viewer(presser)));
+
+                expect(getDiscordTextLength(sent)).toBeLessThanOrEqual(TEXT_DISPLAY_LIMIT);
+                expect(fenceCount(sent) % 2).toBe(0);
+                expect(sent).not.toMatch(LONE_SURROGATE);
+                expect(fenceCount(sent) > 0).toBe(presser === "owner");
+              });
+            }
+          }
+        }
+      }
+    }
+    cases.expectNoFailures();
+  });
+
+  it("keeps the earliest full errors when the latest ones no longer fit", () => {
     const failures = Array.from({ length: WORST_CASE_FAILURES }, (_, index) =>
-      failure(`model-${index + 1}`, OVERSIZED, "owner"),
+      failure(modelName(MAX_MODEL_CODENAME_CHARS, index), OVERSIZED, "owner"),
     );
+    const heading = (index: number) =>
+      localizedCopy("en-US", "genai.fallback_used_full_error_heading", {
+        index: index + 1,
+        model: `\`${modelName(MAX_MODEL_CODENAME_CHARS, index)}\``,
+      });
 
-    const { content } = renderFallbackDetails("en-US", notice(failures), viewer("owner"));
+    const sent = sentText(renderFallbackDetails("en-US", notice(failures), viewer("owner")));
 
-    expect(getDiscordTextLength(content)).toBeLessThanOrEqual(TEXT_DISPLAY_LIMIT);
-    expect(content.split("```json").length - 1).toBe(WORST_CASE_FAILURES);
-    expect(fenceCount(content) % 2).toBe(0);
+    expect(sent).toContain(heading(0));
+    expect(sent).not.toContain(heading(WORST_CASE_FAILURES - 1));
   });
 
   it("gives a short error all it needs and the leftover budget to a long one", () => {
     const shortDetail = "HTTP 429: rate limited, retry in 20s";
-    const { content } = renderFallbackDetails(
-      "en-US",
-      notice([failure("short-model", shortDetail, "owner"), failure("long-model", OVERSIZED, "owner")]),
-      viewer("owner"),
+    const sent = sentText(
+      renderFallbackDetails(
+        "en-US",
+        notice([failure("short-model", shortDetail, "owner"), failure("long-model", OVERSIZED, "owner")]),
+        viewer("owner"),
+      ),
     );
 
-    expect(content).toContain(shortDetail);
-    expect(getDiscordTextLength(content)).toBeLessThanOrEqual(TEXT_DISPLAY_LIMIT);
-    expect(getDiscordTextLength(content.slice(content.indexOf("```json")))).toBeGreaterThan(TEXT_DISPLAY_LIMIT / 2);
+    expect(sent).toContain(shortDetail);
+    expect(sent.slice(sent.indexOf("```json")).length).toBeGreaterThan(TEXT_DISPLAY_LIMIT / 2);
   });
 });

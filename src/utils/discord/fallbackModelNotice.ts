@@ -6,7 +6,6 @@ import { truncateForEmbedDescription } from "@/utils/discord/embedHelper";
 import { formatProviderErrorDetail } from "@/utils/discord/stream/errorUi";
 import { TEXT_DISPLAY_LIMIT } from "@/utils/discord/textDisplayModal";
 import { NOTICE_CONFIG_HINT_KEY } from "@/constants/toolNotices";
-import { getDiscordTextLength } from "@/utils/text/discordTextLimits";
 import { localizer } from "@/utils/text/localizer";
 
 export interface FallbackNoticeAttempt {
@@ -26,6 +25,8 @@ export interface FallbackNotice {
 // so the joined list plus that prefix stays within Discord's embed description limit.
 const FAILURE_LIST_DESCRIPTION_RESERVE = 256;
 const BLOCK_SEPARATOR = "\n\n";
+// A provider error cut below this many characters is too short to diagnose, so its room goes to the others instead.
+const MIN_FULL_ERROR_CHARS = 200;
 
 function buildFailureList(locale: string, failures: FallbackNoticeAttempt[]): string {
   const failureList = failures
@@ -98,11 +99,7 @@ export function renderFallbackDetails(
         ]
       : [],
   );
-  const budget =
-    TEXT_DISPLAY_LIMIT -
-    getDiscordTextLength(summary) -
-    getDiscordTextLength(footer) -
-    (visible.length + 1) * BLOCK_SEPARATOR.length;
+  const budget = TEXT_DISPLAY_LIMIT - summary.length - footer.length - BLOCK_SEPARATOR.length;
   return {
     title: localizer(locale, "genai.fallback_used_title"),
     content: [summary, ...buildFullErrorBlocks(visible, budget), footer].join(BLOCK_SEPARATOR),
@@ -112,18 +109,32 @@ export function renderFallbackDetails(
 // Short errors take only what they need so the rest of the shared modal budget goes to the longer ones.
 function buildFullErrorBlocks(errors: Array<{ heading: string; detail: string }>, budget: number): string[] {
   const sized = errors.map(({ heading, detail }) => {
-    const overhead = getDiscordTextLength(heading) + 1;
-    const need = overhead + getDiscordTextLength(formatProviderErrorDetail(detail));
-    return { heading, detail, overhead, need, allocation: 0 };
+    const full = formatProviderErrorDetail(detail);
+    const overhead = BLOCK_SEPARATOR.length + heading.length + 1;
+    const need = overhead + full.length;
+    return {
+      heading,
+      detail,
+      full,
+      overhead,
+      need,
+      floor: Math.min(need, overhead + MIN_FULL_ERROR_CHARS),
+      allocation: 0,
+    };
   });
-  let remaining = budget;
-  const byNeed = sized.toSorted((a, b) => a.need - b.need);
-  for (const [position, error] of byNeed.entries()) {
-    error.allocation = Math.min(error.need, Math.floor(remaining / (byNeed.length - position)));
-    remaining -= error.allocation;
+  for (let shown = sized.length; shown > 0; shown--) {
+    const candidates = sized.slice(0, shown);
+    let remaining = budget;
+    for (const [position, error] of candidates.toSorted((a, b) => a.need - b.need).entries()) {
+      error.allocation = Math.min(error.need, Math.floor(remaining / (shown - position)));
+      remaining -= error.allocation;
+    }
+    if (candidates.every((error) => error.allocation >= error.floor)) {
+      return candidates.map(
+        ({ heading, detail, full, overhead, need, allocation }) =>
+          `${heading}\n${allocation >= need ? full : formatProviderErrorDetail(detail, allocation - overhead)}`,
+      );
+    }
   }
-  return sized.map(
-    ({ heading, detail, overhead, allocation }) =>
-      `${heading}\n${formatProviderErrorDetail(detail, allocation - overhead)}`,
-  );
+  return [];
 }

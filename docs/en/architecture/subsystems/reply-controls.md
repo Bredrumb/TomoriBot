@@ -40,7 +40,9 @@ who can use it, and how it acknowledges the interaction.
 
 Reply privately when the press fails the authorization check. Opening fallback details leaves the
 row visible. The fallback modal adds a failed model's full provider error only for a presser who
-could open that error's **Show Full Error** button. Use secondary buttons with text labels so their color follows the Discord theme.
+could open that error's **Show Full Error** button. All of the modal's text shares Discord's
+4,000-character limit, so the latest full errors are left out when they would be too short to read.
+The summary still lists every failure. Use secondary buttons with text labels so their color follows the Discord theme.
 Arrows indicate actions that change the conversation. See the arrow codepoints in the [panel layout policy](/contributing/policies/panel-prose-and-layout/#selects).
 
 `src/utils/discord/fastRegeneration.ts` owns the row and its lifetime.

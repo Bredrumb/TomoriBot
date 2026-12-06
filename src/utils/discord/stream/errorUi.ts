@@ -5,7 +5,7 @@ import type { RestrictedDetailModal, TextDisplayModalAccess } from "@/types/disc
 import type { ProviderError, StreamProvider, StreamContext } from "@/types/stream/interfaces";
 import { createStandardEmbed, sendStandardEmbed } from "@/utils/discord/embedHelper";
 import { TEXT_DISPLAY_LIMIT } from "@/utils/discord/textDisplayModal";
-import { getDiscordTextLength, truncateDiscordText } from "@/utils/text/discordTextLimits";
+import { truncateDiscordText } from "@/utils/text/discordTextLimits";
 import { ColorCode, log, redactLogString } from "@/utils/misc/logger";
 import { getProviderDisplayName } from "@/utils/provider/providerInfoRegistry";
 import { getProviderErrorDetail, isProviderModelError } from "@/utils/provider/providerErrorClassification";
@@ -244,7 +244,7 @@ export function formatProviderErrorDetail(detail: string, maxChars = TEXT_DISPLA
   const prefix =
     parsed === undefined
       ? ""
-      : truncateDiscordText(
+      : truncateToUnits(
           redactLogString(detail.slice(0, jsonStart).trim()),
           Math.min(ERROR_DETAIL_PREFIX_CHARS, Math.floor(maxChars / 4)),
         );
@@ -252,8 +252,11 @@ export function formatProviderErrorDetail(detail: string, maxChars = TEXT_DISPLA
   const opening = `${prefix ? `${prefix}\n` : ""}${CODE_FENCE}${parsed === undefined ? "" : "json"}\n`;
   const closing = `\n${CODE_FENCE}`;
   const escaped = redactLogString(body).replace(/`(?=`)/g, `\`${ZERO_WIDTH_SPACE}`);
-  const bodyBudget = maxChars - getDiscordTextLength(opening) - getDiscordTextLength(closing);
-  return `${opening}${truncateDiscordText(escaped, bodyBudget)}${closing}`;
+  return `${opening}${truncateToUnits(escaped, maxChars - opening.length - closing.length)}${closing}`;
+}
+
+function truncateToUnits(text: string, maxUnits: number): string {
+  return truncateDiscordText(text, maxUnits, "...", (value) => value.length);
 }
 
 function tryParseJson(text: string): unknown {
