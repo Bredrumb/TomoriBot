@@ -5,6 +5,7 @@ import type { RestrictedDetailModal, TextDisplayModalAccess } from "@/types/disc
 import type { ProviderError, StreamProvider, StreamContext } from "@/types/stream/interfaces";
 import { createStandardEmbed, sendStandardEmbed } from "@/utils/discord/embedHelper";
 import { TEXT_DISPLAY_LIMIT } from "@/utils/discord/textDisplayModal";
+import { getDiscordTextLength, truncateDiscordText } from "@/utils/text/discordTextLimits";
 import { ColorCode, log, redactLogString } from "@/utils/misc/logger";
 import { getProviderDisplayName } from "@/utils/provider/providerInfoRegistry";
 import { getProviderErrorDetail, isProviderModelError } from "@/utils/provider/providerErrorClassification";
@@ -203,7 +204,6 @@ const ERROR_DETAIL_PREFIX_CHARS = 500;
 // Inserted between backticks so untrusted provider error text cannot close the modal's code fence early.
 const ZERO_WIDTH_SPACE = String.fromCharCode(0x200b);
 const CODE_FENCE = "```";
-const ELLIPSIS = "...";
 const NESTED_JSON_DEPTH = 4;
 
 // Raw provider errors stay inside a gated modal because modals never enter channel history or self-debug, limiting
@@ -240,21 +240,20 @@ function canManageServerCredentials(interaction: ButtonInteraction): boolean {
 export function formatProviderErrorDetail(detail: string, maxChars = TEXT_DISPLAY_LIMIT): string {
   const jsonStart = detail.indexOf("{");
   const parsed = jsonStart === -1 ? undefined : tryParseJson(detail.slice(jsonStart));
+  // Redaction runs before truncation because a cut mid-secret leaves a fragment that redaction patterns cannot match.
   const prefix =
     parsed === undefined
       ? ""
-      : boundText(redactLogString(detail.slice(0, jsonStart).trim()), ERROR_DETAIL_PREFIX_CHARS);
+      : truncateDiscordText(
+          redactLogString(detail.slice(0, jsonStart).trim()),
+          Math.min(ERROR_DETAIL_PREFIX_CHARS, Math.floor(maxChars / 4)),
+        );
   const body = parsed === undefined ? detail : JSON.stringify(unwrapNestedJson(parsed, 0), null, 2);
   const opening = `${prefix ? `${prefix}\n` : ""}${CODE_FENCE}${parsed === undefined ? "" : "json"}\n`;
   const closing = `\n${CODE_FENCE}`;
   const escaped = redactLogString(body).replace(/`(?=`)/g, `\`${ZERO_WIDTH_SPACE}`);
-  return `${opening}${boundText(escaped, maxChars - opening.length - closing.length)}${closing}`;
-}
-
-// Callers must redact before calling boundText, because truncating mid-secret leaves a fragment that redaction
-// patterns cannot match.
-function boundText(text: string, maxChars: number): string {
-  return text.length > maxChars ? `${text.slice(0, maxChars - ELLIPSIS.length)}${ELLIPSIS}` : text;
+  const bodyBudget = maxChars - getDiscordTextLength(opening) - getDiscordTextLength(closing);
+  return `${opening}${truncateDiscordText(escaped, bodyBudget)}${closing}`;
 }
 
 function tryParseJson(text: string): unknown {
