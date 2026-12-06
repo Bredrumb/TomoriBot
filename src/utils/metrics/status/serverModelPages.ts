@@ -6,7 +6,10 @@ import { getDiffusionModelById } from "@/utils/image/naiDiffusionModels";
 import { getQuotaConfig } from "@/utils/quota/imageQuotaManager";
 import { getTextQuotaConfig } from "@/utils/quota/textQuotaManager";
 import { getVideoQuotaConfig } from "@/utils/quota/videoQuotaManager";
-import { resolveSpeechTargets, resolveTranscriptionTargets } from "@/utils/provider/speechEndpointResolver";
+import {
+  resolveConfiguredServerTranscriptionTarget,
+  resolveSpeechTargets,
+} from "@/utils/provider/speechEndpointResolver";
 import { formatLlmDisplayLabel } from "@/utils/provider/modelDisplay";
 import { resolveCustomEndpointForProvider } from "@/utils/provider/customEndpointService";
 import { getProviderDisplayName } from "@/utils/provider/providerInfoRegistry";
@@ -55,7 +58,7 @@ export async function buildServerModelPages(
     config.video_model_id ? loadVideoModelById(config.video_model_id) : Promise.resolve(null),
     config.nai_diffusion_model_id ? getDiffusionModelById(config.nai_diffusion_model_id) : Promise.resolve(null),
     resolveSpeechTargets(tomoriState.server_id),
-    resolveTranscriptionTargets(tomoriState.server_id).then((targets) => targets[0] ?? null),
+    resolveConfiguredServerTranscriptionTarget(tomoriState.server_id),
     tomoriState.vision_llm
       ? resolveCustomEndpointForProvider(
           tomoriState.vision_llm.llm_provider.toLowerCase(),

@@ -79,7 +79,7 @@ const BASE_CONFIG: AssembledServerConfig = {
   speech_design_model_id: null,
   speech_clone_model_id: null,
   transcription_model_id: null,
-  voice_transcript_chat_mode: true,
+  voice_transcript_chat_mode: false,
   chatterbox_turbo_enabled: true,
   chatterbox_cfg_weight: 0.5,
   chatterbox_exaggeration: 0.5,

@@ -9,7 +9,11 @@ import {
 import { execute, type ResetConfigDependencies } from "@/commands/reset/config";
 import type { UserRow } from "@/types/db/schema";
 import { commandRegistry } from "@/utils/discord/commandRegistry";
-import { ColorCode } from "@/utils/misc/logger";
+import { promptWithConfirmation } from "@/utils/discord/ui/confirmation";
+import { ColorCode, log } from "@/utils/misc/logger";
+import { initializeLocalizer } from "@/utils/text/localizer";
+import { makeFakeInteraction } from "../../../helpers/fakeInteraction";
+import { createUserRow } from "../../../helpers/fixtures";
 
 const SERVER_ID = 42;
 const GUILD_DISC_ID = "123456789012345678";
@@ -176,6 +180,50 @@ describe("/reset config handler", () => {
     expect(calls.loadServerIdByDiscId).toEqual([GUILD_DISC_ID]);
     expect(calls.resetServerConfiguration).toHaveLength(0);
     expect(calls.replyInfoEmbed).toHaveLength(0);
+  });
+
+  it("reports a failed initial confirmation without sending a follow-up or resetting", async () => {
+    await initializeLocalizer();
+    const unavailable = Object.assign(new Error(), { status: 503 });
+    const { interaction, calls: discordCalls } = makeFakeInteraction({
+      reply: async () => {
+        throw unavailable;
+      },
+    });
+    const errorSpy = spyOn(log, "error").mockResolvedValue(undefined);
+    activeSpies.push(errorSpy);
+    const { deps, calls } = createMockDeps();
+    deps.promptWithConfirmation = promptWithConfirmation;
+
+    await execute({} as Client, interaction as unknown as ChatInputCommandInteraction, createUserRow(), LOCALE, deps);
+
+    expect(discordCalls.map(({ method }) => method)).not.toContain("followUp");
+    expect(calls.resetServerConfiguration).toHaveLength(0);
+    expect(calls.replyInfoEmbed[0]).toMatchObject({ titleKey: "general.errors.unknown_error_title" });
+    expect(errorSpy.mock.calls.some(([, error]) => error === unavailable)).toBe(true);
+  });
+
+  it("keeps a deferred reset confirmable when the edit fails and the follow-up succeeds", async () => {
+    await initializeLocalizer();
+    activeSpies.push(spyOn(log, "error").mockResolvedValue(undefined));
+    const { interaction } = makeFakeInteraction({
+      deferred: true,
+      editReply: async () => {
+        throw new Error();
+      },
+    });
+    const followUp = mock(async () => ({
+      awaitMessageComponent: async () => ({ customId: `reset_config_confirm_${interaction.id}` }),
+    }));
+    const command = Object.assign(interaction, { followUp }) as unknown as ChatInputCommandInteraction;
+    const { deps, calls } = createMockDeps();
+    deps.promptWithConfirmation = promptWithConfirmation;
+
+    await execute({} as Client, command, createUserRow(), LOCALE, deps);
+
+    expect(followUp).toHaveBeenCalledTimes(1);
+    expect(calls.resetServerConfiguration).toHaveLength(1);
+    expect(calls.replyInfoEmbed[0]).toMatchObject({ titleKey: "commands.reset.config.success_title" });
   });
 
   it("handles missing server record gracefully before confirmation without prompting or resetting", async () => {

@@ -83,7 +83,7 @@ describe("Hosted transcription", () => {
     );
     respond = () => Response.json({ text: "  hello   there ", usage: { seconds: 2, cost: 0.0001 } });
 
-    const result = await transcribeMessageAudioAttachment(audioMessage(), SERVER_ID);
+    const result = await transcribeMessageAudioAttachment(audioMessage(), SERVER_ID, null);
 
     expect(result.transcriptText).toBe("hello there");
     expect(requests).toHaveLength(1);

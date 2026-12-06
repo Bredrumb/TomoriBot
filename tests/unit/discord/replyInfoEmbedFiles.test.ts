@@ -1,7 +1,9 @@
-import { beforeAll, describe, expect, it } from "bun:test";
-import { AttachmentBuilder, type ModalSubmitInteraction } from "discord.js";
+import { beforeAll, describe, expect, it, spyOn } from "bun:test";
+import { AttachmentBuilder, RESTJSONErrorCodes, type ModalSubmitInteraction } from "discord.js";
 import { replyInfoEmbed } from "@/utils/discord/ui/interactionCore";
+import { log } from "@/utils/misc/logger";
 import { initializeLocalizer } from "@/utils/text/localizer";
+import { makeFakeInteraction } from "../../helpers/fakeInteraction";
 
 describe("replyInfoEmbed attachments", () => {
   beforeAll(async () => {
@@ -33,4 +35,24 @@ describe("replyInfoEmbed attachments", () => {
 
     expect(payload).toMatchObject({ files: [file] });
   });
+});
+
+it("stops error embed delivery when Discord rejects the interaction token", async () => {
+  const expired = Object.assign(new Error(), { code: RESTJSONErrorCodes.UnknownInteraction });
+  const { interaction, calls } = makeFakeInteraction({
+    reply: async () => {
+      throw expired;
+    },
+  });
+  const errorSpy = spyOn(log, "error").mockResolvedValue(undefined);
+  try {
+    await replyInfoEmbed(interaction as unknown as ModalSubmitInteraction, "en-US", {
+      titleKey: "general.errors.unknown_error_title",
+      descriptionKey: "general.errors.unknown_error_description",
+    });
+    expect(calls.map(({ method }) => method)).not.toContain("webhook.send");
+    expect(errorSpy).not.toHaveBeenCalled();
+  } finally {
+    errorSpy.mockRestore();
+  }
 });

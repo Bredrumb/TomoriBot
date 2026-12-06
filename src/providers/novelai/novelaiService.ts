@@ -2,7 +2,11 @@ import { z } from "zod";
 import { getNovelAIProfile } from "@/providers/novelai/modelProfiles";
 import { mergeStopStrings } from "@/providers/utils/stopStrings";
 import { log, redactLogString } from "@/utils/misc/logger";
-import { reportProviderFailure } from "@/utils/provider/providerErrorMetrics";
+import {
+  readProviderErrorBody,
+  redactProviderDetail,
+  reportProviderFailure,
+} from "@/utils/provider/providerErrorMetrics";
 
 const NOVELAI_API_BASE_URL = "https://text.novelai.net";
 const REQUEST_TIMEOUT = Number.parseInt(process.env.NOVELAI_REQUEST_TIMEOUT_MS || "60000", 10);
@@ -455,7 +459,7 @@ export async function* novelaiGenerateStream(
 
 // Key validation probes GET /user/information because it works across subscribed, trial, and Anlas-only accounts
 // without triggering a generation.
-export async function validateNovelAIApiKey(apiKey: string): Promise<boolean> {
+export async function validateNovelAIApiKey(apiKey: string): Promise<void> {
   log.info("Validating NovelAI API key");
 
   const controller = new AbortController();
@@ -470,37 +474,25 @@ export async function validateNovelAIApiKey(apiKey: string): Promise<boolean> {
       signal: controller.signal,
     });
 
-    clearTimeout(timeoutId);
-
     if (response.ok) {
       log.success("NovelAI API key is valid");
-      return true;
+      return;
     }
 
-    // Include the response body in the error because NovelaiStreamAdapter matches body text such as trial recaptcha
-    // 400s.
-    const errorText = redactLogString(
-      (await response.text().catch(() => "Unknown error")).replaceAll(apiKey, "[REDACTED]"),
-    );
-    const error: Error & { statusCode?: number } = new Error(
-      `API request failed: ${response.statusText}${errorText ? ` - ${errorText}` : ""}`,
-    );
-    error.statusCode = response.status;
-
-    log.warn(`NovelAI API key validation failed with status ${response.status}: ${errorText}`);
-    throw error;
+    const errorText = await readProviderErrorBody(response, apiKey);
+    throw Object.assign(new Error(`API request failed: ${response.statusText}${errorText ? ` - ${errorText}` : ""}`), {
+      statusCode: response.status,
+    });
   } catch (err) {
-    clearTimeout(timeoutId);
-
     if (err instanceof Error && "statusCode" in err) {
       throw err;
     }
-
-    const error: Error & { statusCode?: number } = new Error(
-      err instanceof Error ? err.message : "Validation request failed",
-    );
-    error.statusCode = 408;
-    throw error;
+    if (controller.signal.aborted) {
+      throw Object.assign(new Error("NovelAI API key validation timed out"), { statusCode: 408 });
+    }
+    throw new Error(redactProviderDetail(err instanceof Error ? err.message : "Validation request failed", apiKey));
+  } finally {
+    clearTimeout(timeoutId);
   }
 }
 
