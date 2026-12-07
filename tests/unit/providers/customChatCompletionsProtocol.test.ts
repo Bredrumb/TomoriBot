@@ -73,10 +73,14 @@ function sse(events: unknown[]): Response {
   );
 }
 
-async function collect(endpointUrl: string, streamContext: StreamContext): Promise<ProcessedChunk[]> {
+async function collect(
+  endpointUrl: string,
+  streamContext: StreamContext,
+  overrides?: Partial<CustomStreamConfig>,
+): Promise<ProcessedChunk[]> {
   const adapter = new CustomStreamAdapter();
   const chunks: ProcessedChunk[] = [];
-  for await (const chunk of adapter.startStream(config(endpointUrl), streamContext))
+  for await (const chunk of adapter.startStream({ ...config(endpointUrl), ...overrides }, streamContext))
     chunks.push(adapter.processChunk(chunk));
   return chunks;
 }
@@ -127,6 +131,48 @@ describe("custom Chat Completions proxy protocol", () => {
       streamContext.tomoriState.config.thinking_level = "xhigh";
       await collect(`http://127.0.0.1:${server.port}/v1`, streamContext);
       expect(bodies[0]?.reasoning_effort).toBe("xhigh");
+    } finally {
+      server.stop(true);
+    }
+  });
+
+  it("replaces images with a notice when the endpoint reports a text-only model", async () => {
+    process.env.RUN_ENV = "development";
+    process.env.ALLOW_PRIVATE_NETWORK = "true";
+    const bodies: Record<string, unknown>[] = [];
+    const server = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      async fetch(request) {
+        const body = (await request.json()) as Record<string, unknown>;
+        bodies.push(body);
+        if (JSON.stringify(body.messages).includes('"type":"image_url"'))
+          return Response.json(
+            {
+              error: {
+                message: "This model accepts text only. Remove the images, or pick a model that accepts images.",
+              },
+            },
+            { status: 400 },
+          );
+        return sse([{ choices: [{ delta: { content: "Ready." }, finish_reason: "stop" }] }]);
+      },
+    });
+    try {
+      const streamContext = context();
+      const userParts = streamContext.contextItems[1].parts;
+      userParts.push({
+        type: "image",
+        uri: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jG5kAAAAASUVORK5CYII=",
+        mimeType: "image/png",
+      });
+      const chunks = await collect(`http://127.0.0.1:${server.port}/v1`, streamContext, { seesImages: true });
+      expect(bodies).toHaveLength(2);
+      expect(JSON.stringify(bodies[0].messages)).toContain('"type":"image_url"');
+      expect(JSON.stringify(bodies[1].messages)).toContain("Check the fixture.");
+      expect(JSON.stringify(bodies[1].messages)).not.toContain('"type":"image_url"');
+      expect(bodies[1].tools).toEqual(bodies[0].tools);
+      expect(chunks.some((chunk) => chunk.type === "text" && chunk.content)).toBe(true);
     } finally {
       server.stop(true);
     }
