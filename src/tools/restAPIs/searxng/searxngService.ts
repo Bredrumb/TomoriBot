@@ -140,7 +140,7 @@ async function makeSearxngRequest(
 
     if (!response.ok) {
       const errorText = await response.text().catch(() => "Unknown error");
-      log.error(`${SERVICE_NAME} request failed with status ${response.status}: ${errorText}`);
+      log.warn(`${SERVICE_NAME} request failed with status ${response.status}: ${errorText}`);
       return {
         success: false,
         error: `SearXNG request failed: ${response.statusText}`,
@@ -153,10 +153,10 @@ async function makeSearxngRequest(
     return { success: true, data, statusCode: response.status };
   } catch (error) {
     if (error instanceof Error && error.name === "AbortError") {
-      log.error(`${SERVICE_NAME} request timed out after ${timeoutMs}ms`);
+      log.warn(`${SERVICE_NAME} request timed out after ${timeoutMs}ms`);
       return { success: false, error: "Request timed out", statusCode: 408 };
     }
-    log.error(`${SERVICE_NAME} request error:`, error as Error);
+    log.warn(`${SERVICE_NAME} request error:`, error as Error);
     return {
       success: false,
       error: error instanceof Error ? error.message : "Unknown error",
