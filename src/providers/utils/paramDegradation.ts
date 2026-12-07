@@ -329,6 +329,7 @@ export function isMultimodalRejectionError(message: string): boolean {
     return true;
   }
   return (
+    /\bmodel accepts text only\b/i.test(message) ||
     /does not support image/i.test(message) ||
     /image (?:input|content)s? (?:is|are) not supported/i.test(message) ||
     /vision is not (?:enabled|supported)/i.test(message)
