@@ -62,6 +62,7 @@ export type HostedSpeechErrorKind =
   | "content_blocked"
   | "invalid_request"
   | "script_too_long"
+  | "output_too_large"
   | "authentication"
   | "quota"
   | "provider_error"
@@ -238,15 +239,12 @@ function validateMp3Frames(buffer: Buffer): void {
 }
 
 export function decodeSpeechAudio(data: string, maxBytes: number): Buffer {
-  if (
-    !data ||
-    data.length > Math.ceil(maxBytes / 3) * 4 ||
-    data.length % 4 !== 0 ||
-    !/^[A-Za-z0-9+/]+={0,2}$/.test(data)
-  ) {
+  if (data.length > Math.ceil(maxBytes / 3) * 4) throw new HostedSpeechError("output_too_large");
+  if (!data || data.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(data)) {
     throw new HostedSpeechError("malformed_response");
   }
   const buffer = Buffer.from(data, "base64");
-  if (buffer.length > maxBytes || buffer.toString("base64") !== data) throw new HostedSpeechError("malformed_response");
+  if (buffer.length > maxBytes) throw new HostedSpeechError("output_too_large");
+  if (buffer.toString("base64") !== data) throw new HostedSpeechError("malformed_response");
   return buffer;
 }

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, spyOn } from "bun:test";
-import { isSearxngAvailable } from "@/tools/restAPIs/searxng/searxngService";
+import { isSearxngAvailable, searxngSearch } from "@/tools/restAPIs/searxng/searxngService";
 import { log } from "@/utils/misc/logger";
 import { useEnvSandbox } from "../../helpers/env";
 
@@ -57,5 +57,18 @@ describe("SearXNG availability transition logging", () => {
 
     expect(await isSearxngAvailable(true)).toBe(false);
     expect(errorTypes.length).toBe(before);
+  });
+
+  it("returns a refused search to the fallback chain without filing a separate incident", async () => {
+    const before = errorTypes.length;
+    const refused = Object.assign(new Error("Connection refused"), { code: "ECONNREFUSED" });
+    const fetch = spyOn(globalThis, "fetch").mockRejectedValueOnce(refused);
+    try {
+      const result = await searxngSearch("fixture", "general", { baseUrl: "http://searxng:8080" });
+      expect(result).toMatchObject({ success: false, error: refused.message });
+      expect(errorTypes.length).toBe(before);
+    } finally {
+      fetch.mockRestore();
+    }
   });
 });

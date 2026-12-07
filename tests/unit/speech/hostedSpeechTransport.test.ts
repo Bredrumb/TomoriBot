@@ -348,7 +348,7 @@ describe("hosted speech transports", () => {
     }
   });
 
-  it("rejects malformed, empty, truncated, oversized, refused, and non-audio Gemini responses", async () => {
+  it("rejects malformed, empty, truncated, refused, and non-audio Gemini responses", async () => {
     const transport = createGoogleSpeechTransport("google", "synthetic");
     const cases = [
       googleAudio(""),
@@ -365,10 +365,22 @@ describe("hosted speech transports", () => {
       ).rejects.toThrow();
       fetchSpy?.mockRestore();
     }
+  });
+
+  it("distinguishes Gemini response and decoded audio size limits", async () => {
+    const transport = createGoogleSpeechTransport("google", "synthetic");
+    const operations: SpeechOperation[] = [];
+    stubFetch(async () => Response.json(googleAudio(createSpeechWav(2).toString("base64"))));
+    await expect(
+      transport.synthesize("voice_test", "Hello", undefined, "gemini-3.8-flash-tts", signal(), 20, operations),
+    ).rejects.toMatchObject({ kind: "output_too_large", providerStatus: 200 });
+    expect(operations[0]).toMatchObject({ operation: "synthesize", status: 200, success: false });
+
+    fetchSpy?.mockRestore();
     stubFetch(async () => Response.json(googleAudio()));
     await expect(
-      transport.synthesize("voice_test", "Hello", undefined, "gemini-3.8-flash-tts", signal(), 20, []),
-    ).rejects.toThrow();
+      transport.synthesize("voice_test", "Hello", undefined, "gemini-3.8-flash-tts", signal(), wav.length - 1, []),
+    ).rejects.toMatchObject({ kind: "output_too_large" });
   });
 
   it("distinguishes confirmed missing voices from missing models and preserves failure usage", async () => {
