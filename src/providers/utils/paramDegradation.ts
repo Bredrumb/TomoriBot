@@ -216,7 +216,12 @@ export interface DegradationRetryPlanInput extends DegradableErrorInput {
   body: Record<string, unknown>;
   classifyOptions?: Omit<ClassifyDegradableErrorOptions, "statusCode" | "message">;
   prepareAttempts: () => void;
-  queueTargetedAttempt: (attemptIndex: number, body: Record<string, unknown>, errorMessage: string) => boolean;
+  queueTargetedAttempt: (
+    attemptIndex: number,
+    body: Record<string, unknown>,
+    errorMessage: string,
+    statusCode: number | null,
+  ) => boolean;
   queueImageStripAttempt: (attemptIndex: number, body: Record<string, unknown>, errorMessage: string) => boolean;
 }
 
@@ -227,7 +232,7 @@ export interface DegradationRetryPlan {
 // Queue callbacks run before the remaining-attempt check because queueing appends to attempts, allowing even the
 // final rung's failure to extend the ladder.
 export function planDegradationRetry(input: DegradationRetryPlanInput): DegradationRetryPlan | null {
-  const queuedTargeted = input.queueTargetedAttempt(input.attemptIndex, input.body, input.message);
+  const queuedTargeted = input.queueTargetedAttempt(input.attemptIndex, input.body, input.message, input.statusCode);
   const queuedImageStrip = input.queueImageStripAttempt(input.attemptIndex, input.body, input.message);
   const kind = classifyDegradableError({
     statusCode: input.statusCode,

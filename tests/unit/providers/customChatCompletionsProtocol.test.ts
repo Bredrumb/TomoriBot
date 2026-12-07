@@ -178,6 +178,43 @@ describe("custom Chat Completions proxy protocol", () => {
     }
   });
 
+  it("keeps tools on a retry when the endpoint requires reasoning to be disabled", async () => {
+    process.env.RUN_ENV = "development";
+    process.env.ALLOW_PRIVATE_NETWORK = "true";
+    const bodies: Record<string, unknown>[] = [];
+    const server = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      async fetch(request) {
+        const body = (await request.json()) as Record<string, unknown>;
+        bodies.push(body);
+        if (body.reasoning_effort !== "none") {
+          return Response.json(
+            {
+              error: {
+                message:
+                  "Function tools with reasoning_effort are not supported in /v1/chat/completions. Set reasoning_effort to 'none'.",
+              },
+            },
+            { status: 400 },
+          );
+        }
+        return sse([{ choices: [{ delta: { content: "Ready." }, finish_reason: "stop" }] }]);
+      },
+    });
+    try {
+      const streamContext = context();
+      streamContext.tomoriState.config.thinking_level = "xhigh";
+      const chunks = await collect(`http://127.0.0.1:${server.port}/v1`, streamContext);
+      expect(bodies).toHaveLength(2);
+      expect(bodies[0]).toMatchObject({ reasoning_effort: "xhigh", tools: expect.any(Array) });
+      expect(bodies[1]).toEqual({ ...bodies[0], reasoning_effort: "none" });
+      expect(chunks.some((chunk) => chunk.type === "text" && chunk.content)).toBe(true);
+    } finally {
+      server.stop(true);
+    }
+  });
+
   it("authenticates discovery, preserves system turns, and continues a fragmented tool call", async () => {
     process.env.RUN_ENV = "development";
     process.env.ALLOW_PRIVATE_NETWORK = "true";
