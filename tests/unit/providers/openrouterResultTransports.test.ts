@@ -1,10 +1,11 @@
-import { afterEach, describe, expect, it, mock } from "bun:test";
+import { afterEach, describe, expect, it, mock, spyOn } from "bun:test";
 import { z } from "zod";
 import { generateConversationSummaryOpenrouter } from "@/providers/openrouter/compactGenerator";
 import { OpenRouterLimitError } from "@/providers/openrouter/openrouterLimit";
 import { callOpenrouterStructuredJSON } from "@/providers/openrouter/openrouterStructuredOutput";
 import { generatePresetFromPromptOpenrouter } from "@/providers/openrouter/presetGenerator";
 import { extractHistoryWindowForProvider } from "@/providers/utils/providerFeatureExecutors";
+import { log } from "@/utils/misc/logger";
 import type { TokenUsage } from "@/utils/text/tokenEstimate";
 import { stubGlobalFetch } from "../../helpers/fetchStub";
 
@@ -34,6 +35,46 @@ const usageOf = (onUsage: ReturnType<typeof mock>) => onUsage.mock.calls.map((ca
 const apiKey = "synthetic-api-key";
 
 describe("OpenRouter result-object transports", () => {
+  it("reports an in-flight preset budget refusal without exposing the request credential", async () => {
+    const error = spyOn(log, "error").mockResolvedValue(undefined);
+    const warn = spyOn(log, "warn").mockImplementation(() => undefined);
+    const metric = spyOn(log, "metric").mockImplementation(() => undefined);
+    fetchStub = stubGlobalFetch(() =>
+      Response.json(
+        {
+          error: {
+            code: 402,
+            message: `In-flight budget exceeded for ${apiKey}`,
+            metadata: { limit_source: "openrouter_in_flight_budget" },
+          },
+        },
+        { status: 402, headers: { "Retry-After": "2" } },
+      ),
+    );
+    try {
+      const result = await generatePresetFromPromptOpenrouter(
+        apiKey,
+        { characterName: "Mirri", characterDescription: "Fixture", speechExamples: "Hello" },
+        "en-US",
+        { model: "example/text-model" },
+      );
+      expect(result.cause).toMatchObject({ limitSource: "openrouter_in_flight_budget", retryAfterMs: 2_000 });
+      expect(metric).toHaveBeenCalledWith(
+        "provider_failure",
+        expect.objectContaining({ errorType: "OpenrouterPresetHttpError", status: 402 }),
+      );
+      expect(
+        warn.mock.calls.find(([, , context]) => context?.errorType === "OpenrouterPresetHttpError")?.[0],
+      ).toContain("[REDACTED]");
+      expect(JSON.stringify(warn.mock.calls)).not.toContain(apiKey);
+      expect(error).not.toHaveBeenCalled();
+    } finally {
+      metric.mockRestore();
+      warn.mockRestore();
+      error.mockRestore();
+    }
+  });
+
   it("keeps the key limit on preset, summary, structured, and history failures", async () => {
     for (const status of [402, 403] as const) {
       rejectWithKeyLimit(status);
