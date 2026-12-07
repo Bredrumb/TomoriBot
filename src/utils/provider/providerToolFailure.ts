@@ -38,6 +38,7 @@ const TOOL_FAILURE_REASON_KEYS = {
   missing_sample: "genai.tool_failure.missing_sample",
   sample_read_failed: "genai.tool_failure.sample_read_failed",
   script_too_long: "genai.tool_failure.script_too_long",
+  output_too_large: "genai.tool_failure.output_too_large",
   cancelled: "genai.tool_failure.cancelled",
   model_error: "genai.tool_failure.model_error",
   not_configured: "genai.tool_failure.not_configured",
@@ -66,6 +67,7 @@ type FailureKind =
   | "malformed_response"
   | "missing_voice"
   | "script_too_long"
+  | "output_too_large"
   | "cancelled"
   | "provider_error"
   | "request_failed"
@@ -223,7 +225,7 @@ export function createProviderToolFailure(error: unknown, context: ProviderToolF
     ["missing_voice", "missing_sample", "sample_read_failed", "model_error", "not_configured"].includes(reasonKey)
   )
     tipKeys = ["genai.tips.check_tool_configuration"];
-  else if (kind === "script_too_long") tipKeys = ["genai.tips.shorten_message"];
+  else if (kind === "script_too_long" || kind === "output_too_large") tipKeys = ["genai.tips.shorten_message"];
   else if (["malformed_response", "provider_error"].includes(reasonKey)) tipKeys = ["genai.tips.wait_and_retry"];
   const failure: ToolFailure = {
     code: formatProviderErrorCodeForDisplay(code),

@@ -213,6 +213,7 @@ export default {
       synthesis_failed_description: `The speech endpoint did not return audio. Error: {error}`,
       script_too_long_title: `Script Too Long`,
       script_too_long_description: `This voice shares its prompt between the persona's description and the spoken script. Shorten this message's script and try again.`,
+      output_too_large_description: `The voice model's response exceeded the size limit. Shorten the script or try a different voice model.`,
       delivery_failed_title: `Delivery Failed`,
       delivery_failed_description: `Voice message delivery was not confirmed. Check the channel before generating again to avoid posting a duplicate.`,
       success_title: `Voice Message Sent`,

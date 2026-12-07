@@ -263,8 +263,9 @@ fallback. Seed keeps no remote voice, so it samples the voice again for every me
 an endpoint with `supports_voice_cloning`, while Design checks presence only because no endpoint flag
 describes text-prompted design. Gemini and Vertex requests keep the voice description, spoken text, and
 direction separate and validate WAV output. Response reads are bounded
-before JSON/base64 allocation; audio validation rejects empty, malformed, truncated, wrong-MIME, and
-oversized output. Hosted credentials use fixed provider origins with redirects disabled. Cancellation
+before JSON/base64 allocation. Audio validation rejects empty, malformed, truncated, wrong-MIME, and
+oversized output. Gemini and Vertex synthesis report size-limit failures separately from malformed audio.
+Hosted credentials use fixed provider origins with redirects disabled. Cancellation
 reaches creation, synthesis, response reads, reference downloads, and conversion. It cannot undo
 provider work already accepted.
 

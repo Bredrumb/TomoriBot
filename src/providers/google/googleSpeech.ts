@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { createVertexClient, parseVertexCompositeKey } from "@/providers/vertex/vertexClient";
+import { ResponseSizeError } from "@/utils/security/boundedResponse";
 import {
   checkSpeechStatus,
   checkSpeechRejection,
@@ -110,6 +111,9 @@ export function createGoogleSpeechTransport(provider: "google" | "vertex", apiKe
       json = await readSpeechJson(response, signal, maxBytes);
     } catch (error) {
       checkSpeechStatus(response);
+      if (operation === "synthesize" && error instanceof ResponseSizeError) {
+        throw new HostedSpeechError("output_too_large", response.status, undefined, { cause: error });
+      }
       throw error;
     }
     const usage = z
