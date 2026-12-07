@@ -1132,5 +1132,89 @@
     "codename": "antdigital/lingdt-decision-fast-1.0:free",
     "releaseDate": null,
     "offeredAt": "2026-11-30"
+  },
+  {
+    "provider": "zai",
+    "table": "llmSections",
+    "codename": "zai/glm-5.4",
+    "releaseDate": "2026-11-23",
+    "offeredAt": "2026-12-07"
+  },
+  {
+    "provider": "zaicoding",
+    "table": "llmSections",
+    "codename": "glm-5.4",
+    "releaseDate": "2026-11-23",
+    "offeredAt": "2026-12-07"
+  },
+  {
+    "provider": "openrouter",
+    "table": "llmSections",
+    "codename": "qwen/qwen4-35b-a3b",
+    "releaseDate": "2026-12-04",
+    "offeredAt": "2026-12-07"
+  },
+  {
+    "provider": "openrouter",
+    "table": "llmSections",
+    "codename": "~google/gemini-hydrogen-latest",
+    "releaseDate": "2026-11-30",
+    "offeredAt": "2026-12-07"
+  },
+  {
+    "provider": "openrouter",
+    "table": "llmSections",
+    "codename": "~google/gemini-neon-latest",
+    "releaseDate": "2026-11-30",
+    "offeredAt": "2026-12-07"
+  },
+  {
+    "provider": "openrouter",
+    "table": "llmSections",
+    "codename": "~google/gemini-carbon-latest",
+    "releaseDate": "2026-11-30",
+    "offeredAt": "2026-12-07"
+  },
+  {
+    "provider": "openrouter",
+    "table": "llmSections",
+    "codename": "~deepseek/deepseek-flash-latest:tee",
+    "releaseDate": "2026-09-14",
+    "offeredAt": "2026-12-07"
+  },
+  {
+    "provider": "openrouter",
+    "table": "llmSections",
+    "codename": "~moonshotai/kimi-pro-latest",
+    "releaseDate": "2026-11-30",
+    "offeredAt": "2026-12-07"
+  },
+  {
+    "provider": "openrouter",
+    "table": "llmSections",
+    "codename": "~z-ai/glm-flash-latest:tee",
+    "releaseDate": "2026-08-27",
+    "offeredAt": "2026-12-07"
+  },
+  {
+    "provider": "openrouter",
+    "table": "decisionSections",
+    "codename": "liquid/d1.3-ultra",
+    "releaseDate": null,
+    "offeredAt": "2026-12-07"
+  },
+  {
+    "provider": "openrouter",
+    "table": "decisionSections",
+    "codename": "~perplexity/pplx-decider-flash-latest:free",
+    "releaseDate": null,
+    "offeredAt": "2026-12-07"
+  },
+  {
+    "provider": "openrouter",
+    "table": "decisionSections",
+    "codename": "~perplexity/pplx-decider-latest:free",
+    "releaseDate": null,
+    "offeredAt": "2026-12-07"
   }
 ]
