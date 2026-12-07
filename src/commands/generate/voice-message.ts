@@ -818,9 +818,12 @@ export async function execute(
           }
         : {
             titleKey: "commands.generate.voice-message.synthesis_failed_title",
-            descriptionKey: isElevenLabsVoiceFailure(synthesisResult.errorKind)
-              ? elevenLabsVoiceErrorKey(synthesisResult.errorKind)
-              : "commands.generate.voice-message.synthesis_failed_description",
+            descriptionKey:
+              synthesisResult.errorKind === "output_too_large"
+                ? "commands.generate.voice-message.output_too_large_description"
+                : isElevenLabsVoiceFailure(synthesisResult.errorKind)
+                  ? elevenLabsVoiceErrorKey(synthesisResult.errorKind)
+                  : "commands.generate.voice-message.synthesis_failed_description",
             descriptionVars: { error: synthesisResult.details ?? "unknown error" },
             color: ColorCode.ERROR,
             tipKeys: await recoveryTips(
