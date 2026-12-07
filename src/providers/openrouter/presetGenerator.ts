@@ -8,6 +8,9 @@ import { getOpenRouterSupportedParameters } from "@/utils/cache/openrouterCapabi
 import { buildOpenRouterAttributionHeaders } from "@/utils/provider/openrouterAttribution";
 import { resolvePresetGenerationMaxOutputTokens } from "@/utils/provider/maxOutputTokens";
 import { fetchWithProviderRequest } from "@/utils/provider/providerRequestHook";
+import { readProviderErrorBody, reportProviderFailure } from "@/utils/provider/providerErrorMetrics";
+import { isOperatorActionableProviderError } from "@/utils/provider/providerErrorClassification";
+import { classifyOpenAICompatibleStatus } from "@/providers/openaiCompatible/openaiCompatibleErrorFormatter";
 import { getOpenrouterToolAdapter } from "./openrouterToolAdapter";
 import { buildOpenrouterProviderRouting } from "./providerRouting";
 import {
@@ -150,19 +153,23 @@ export async function generatePresetFromPromptOpenrouter(
     });
 
     if (!response.ok) {
-      const errorBody = await response.text();
-      log.error("OpenRouter preset generation request failed", new Error(errorBody), {
+      const errorBody = await readProviderErrorBody(response, apiKey);
+      const cause = readOpenRouterLimitError(response.status, response.headers, errorBody) ?? undefined;
+      const detail = `HTTP ${response.status}: ${errorBody}`;
+      const classification = classifyOpenAICompatibleStatus(response.status, detail);
+      await reportProviderFailure({
+        summary: "OpenRouter preset generation request failed",
         errorType: "OpenrouterPresetHttpError",
-        metadata: {
-          model: options.model,
-          status: response.status,
-          errorBody,
-        },
+        error: cause,
+        expected: !isOperatorActionableProviderError({ ...classification, message: detail }),
+        detail,
+        dimensions: { provider: "openrouter", operation: "preset-generation", status: response.status },
+        metadata: { model: options.model, limitSource: cause?.limitSource },
       });
       return {
         error: `OpenRouter request failed (HTTP ${response.status}).`,
         errorType: "CONNECTION",
-        cause: readOpenRouterLimitError(response.status, response.headers, errorBody) ?? undefined,
+        cause,
       };
     }
 
