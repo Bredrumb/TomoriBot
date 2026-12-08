@@ -13,7 +13,10 @@ import {
 } from "@/modules/supporter-billing/db/repositories";
 import { handlePatreonWebhookRawBody } from "@/modules/supporter-billing/patreon/webhook";
 import { computePatreonWebhookSignature } from "@/modules/supporter-billing/patreon/webhookVerifier";
-import { refreshPatreonEntitlementForIdentity } from "@/modules/supporter-billing/patreon/reconcile";
+import {
+  refreshPatreonEntitlementForIdentity,
+  verifyPatreonLinkWithCreator,
+} from "@/modules/supporter-billing/patreon/reconcile";
 import {
   persistEligiblePatreonSupporter,
   persistPatreonMemberState,
@@ -298,6 +301,67 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Supporter member-key lifecycle", () => {
     await change(value, provider);
     expect(provider.created).toHaveLength(1);
     expect(key.limit).toBe(10);
+  });
+
+  it("funds a pending first charge once after its matching paid subscription event is verified", async () => {
+    const value = snapshot("confirmed_pending");
+    const member = {
+      type: "member",
+      id: value.patreonMemberId,
+      attributes: {
+        patron_status: "active_patron",
+        last_charge_status: "Pending",
+        last_charge_date: value.periodStart.toISOString(),
+        next_charge_date: renewal.toISOString(),
+        pledge_relationship_start: value.periodStart.toISOString(),
+        will_pay_amount_cents: 700,
+      },
+      relationships: {
+        campaign: { data: { type: "campaign", id: value.patreonCampaignId } },
+        user: { data: { type: "user", id: value.patreonUserId } },
+        currently_entitled_tiers: { data: [{ type: "tier", id: value.patreonTierId }] },
+        pledge_history: { data: [{ type: "pledge-event", id: "receipt" }] },
+      },
+    };
+    const provider = new Provider();
+    const verify = (payment: string) =>
+      verifyPatreonLinkWithCreator({
+        config,
+        env: {},
+        now,
+        fallbackHours: 24,
+        discordUserId: value.discordUserId,
+        userId: value.patreonUserId,
+        fetchCampaignMembers: async () => [{ data: member }],
+        fetchMember: async () => ({
+          data: member,
+          included: [
+            {
+              type: "pledge-event",
+              id: "receipt",
+              attributes: {
+                type: "subscription",
+                tier_id: value.patreonTierId,
+                amount_cents: 700,
+                date: new Date(value.periodStart.getTime() + 1000).toISOString(),
+                payment_status: payment,
+              },
+            },
+          ],
+        }),
+      });
+    expect((await verify("Pending")).eligible).toBe(false);
+    const result = await verify("Paid");
+    if (!result.eligible) throw new Error("Verified receipt was rejected");
+    const linked = await link(result.snapshot, provider);
+    const key = await remote(value, provider);
+    expect(await repository.loadCredential(linked.identity.supporter_identity_id, now)).toBe(key.key);
+    expect(key.limit).toBe(10);
+    key.usage = 3;
+    await link(result.snapshot, provider);
+    await change(value, provider);
+    expect(provider.created).toHaveLength(1);
+    expect(key).toMatchObject({ limit: 10, usage: 3, disabled: false });
   });
 
   it("backfills existing keys conservatively and preserves the applied limit on repeated schema initialization", async () => {

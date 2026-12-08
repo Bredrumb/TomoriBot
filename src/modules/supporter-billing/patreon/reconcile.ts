@@ -12,6 +12,7 @@ import {
 import {
   mapPatreonMemberPayloadToSupporterState,
   type PatreonMemberStateSnapshot,
+  type PatreonMembershipMappingResult,
 } from "@/modules/supporter-billing/patreon/mapping";
 import {
   type PersistPatreonMemberStateOptions,
@@ -47,6 +48,7 @@ export interface RunPatreonReconcileOptions {
   now?: Date;
   repositories?: PatreonReconcileRepositories;
   fetchCampaignMembers?: () => Promise<unknown[]>;
+  fetchMember?: (memberId: string) => Promise<unknown | null>;
   persistMemberState?: (options: PersistPatreonMemberStateOptions) => Promise<PersistPatreonMemberStateResult>;
 }
 
@@ -55,7 +57,7 @@ export interface RefreshPatreonEntitlementForIdentityOptions {
   identity: SupporterIdentityRow;
   env?: EnvRecord;
   now?: Date;
-  fetchMember?: () => Promise<unknown | null>;
+  fetchMember?: (memberId: string) => Promise<unknown | null>;
   source?: "reconcile" | "webhook";
   persistMemberState?: (options: PersistPatreonMemberStateOptions) => Promise<PersistPatreonMemberStateResult>;
 }
@@ -286,10 +288,18 @@ async function loadCampaignMemberPayloads(params: {
   )();
 }
 
+const campaignMemberOwnerSchema = z.object({
+  id: z.string().min(1),
+  type: z.literal("member"),
+  relationships: z.object({
+    campaign: z.object({ data: z.object({ id: z.string().min(1), type: z.literal("campaign") }) }),
+    user: z.object({ data: z.object({ id: z.string().min(1), type: z.literal("user") }) }),
+  }),
+});
+const memberOwnerResponseSchema = z.object({ data: campaignMemberOwnerSchema });
+
 const authoritativeMemberSchema = z.object({
-  data: z.object({
-    id: z.string().min(1),
-    type: z.literal("member"),
+  data: campaignMemberOwnerSchema.extend({
     attributes: z.object({
       patron_status: z.enum(["active_patron", "former_patron", "declined_patron"]).nullable(),
       last_charge_status: z.string().min(1).nullable(),
@@ -298,9 +308,7 @@ const authoritativeMemberSchema = z.object({
       pledge_relationship_start: z.iso.datetime({ offset: true }).nullable(),
       will_pay_amount_cents: z.number().int().nonnegative().nullable(),
     }),
-    relationships: z.object({
-      campaign: z.object({ data: z.object({ id: z.string().min(1), type: z.literal("campaign") }) }),
-      user: z.object({ data: z.object({ id: z.string().min(1), type: z.literal("user") }) }),
+    relationships: campaignMemberOwnerSchema.shape.relationships.extend({
       currently_entitled_tiers: z.object({
         data: z.array(z.object({ id: z.string().min(1), type: z.literal("tier") })),
       }),
@@ -319,6 +327,8 @@ export async function fetchPatreonMemberPayload(options: {
   const fetchImpl = options.fetchImpl ?? fetch;
   let token = options.accessToken ?? (await getPatreonCreatorAccessToken({ ...options, env }));
   const url = buildMemberUrl(`members/${encodeURIComponent(options.memberId)}`);
+  url.searchParams.set("fields[pledge-event]", "date,type,payment_status,tier_id,amount_cents");
+  url.searchParams.set("include", "campaign,user,currently_entitled_tiers,pledge_history");
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const response = await fetchImpl(url.toString(), {
       redirect: "manual",
@@ -341,41 +351,104 @@ export async function fetchPatreonMemberPayload(options: {
   throw new PatreonApiError("Patreon member fetch failed");
 }
 
+async function readCurrentMember(options: {
+  config: SupporterBillingConfig;
+  env: EnvRecord;
+  now: Date;
+  fallbackHours: number;
+  userId: string;
+  memberId: string;
+  fetchMember?: (memberId: string) => Promise<unknown | null>;
+}): Promise<PatreonMemberStateSnapshot | null> {
+  const payload = options.fetchMember
+    ? await options.fetchMember(options.memberId)
+    : await fetchPatreonMemberPayload(options);
+  if (payload === null) return null;
+  if (!authoritativeMemberSchema.safeParse(payload).success)
+    throw new PatreonApiError("Patreon member response was invalid");
+  const mapped = mapPatreonMemberPayloadToSupporterState({ ...options, memberResponse: payload });
+  if (
+    !mapped.valid ||
+    mapped.snapshot.patreonUserId !== options.userId ||
+    mapped.snapshot.patreonMemberId !== options.memberId
+  ) {
+    throw new PatreonApiError("Patreon member response did not match the requested membership");
+  }
+  return mapped.snapshot;
+}
+
+export async function verifyPatreonLinkWithCreator(options: {
+  config: SupporterBillingConfig;
+  env: EnvRecord;
+  discordUserId: string;
+  userId: string;
+  memberId?: string;
+  now: Date;
+  fallbackHours: number;
+  fetchCampaignMembers?: () => Promise<unknown[]>;
+  fetchMember?: (memberId: string) => Promise<unknown | null>;
+}): Promise<PatreonMembershipMappingResult> {
+  let memberId = options.memberId;
+  if (!memberId) {
+    const members = await loadCampaignMemberPayloads(options);
+    const matches = members.flatMap((member) => {
+      const parsed = memberOwnerResponseSchema.safeParse(member);
+      if (!parsed.success) throw new PatreonApiError("Invalid Patreon campaign member");
+      const { id, relationships } = parsed.data.data;
+      return relationships.campaign.data.id === options.config.patreon.campaignId &&
+        relationships.user.data.id === options.userId
+        ? [id]
+        : [];
+    });
+    if (matches.length !== 1) return { eligible: false, reason: "unlinked_membership" };
+    memberId = matches[0];
+  }
+
+  const snapshot = await readCurrentMember({ ...options, memberId });
+  if (!snapshot) return { eligible: false, reason: "unlinked_membership" };
+  const { tierKey, patreonTierId, periodStart, periodEnd, periodDateSource } = snapshot;
+  if (snapshot.inactiveReason === "unconfigured_tier") return { eligible: false, reason: "unconfigured_tier" };
+  if (
+    !snapshot.isActive ||
+    !snapshot.lastSuccessfulChargeAt ||
+    !tierKey ||
+    !patreonTierId ||
+    !periodStart ||
+    !periodEnd ||
+    periodDateSource !== "patreon"
+  ) {
+    return { eligible: false, reason: "inactive" };
+  }
+  return {
+    eligible: true,
+    snapshot: {
+      ...snapshot,
+      discordUserId: options.discordUserId,
+      tierKey,
+      patreonTierId,
+      periodStart,
+      periodEnd,
+      periodDateSource,
+    },
+  };
+}
+
 export async function refreshPatreonEntitlementForIdentity(
   options: RefreshPatreonEntitlementForIdentityOptions,
 ): Promise<PatreonIdentityRefreshResult> {
   const env = options.env ?? process.env;
   const now = options.now ?? new Date();
-  const payload = await (
-    options.fetchMember ??
-    (() =>
-      fetchPatreonMemberPayload({
-        config: options.config,
-        memberId: options.identity.patreon_member_id,
-        env,
-      }))
-  )();
-  let snapshot: PatreonMemberStateSnapshot;
-  if (payload === null) {
-    snapshot = makeMissingMemberInactiveSnapshot(options.identity);
-  } else {
-    if (!authoritativeMemberSchema.safeParse(payload).success)
-      throw new PatreonApiError("Patreon member response was invalid");
-    const mapped = mapPatreonMemberPayloadToSupporterState({
-      config: options.config,
-      memberResponse: payload,
-      now,
-      fallbackHours: getPatreonUsagePeriodFallbackHours(env),
-    });
-    if (
-      !mapped.valid ||
-      mapped.snapshot.patreonMemberId !== options.identity.patreon_member_id ||
-      mapped.snapshot.patreonUserId !== options.identity.patreon_user_id ||
-      mapped.snapshot.patreonCampaignId !== options.identity.patreon_campaign_id
-    )
-      throw new PatreonApiError("Patreon member response did not match linked membership");
-    snapshot = mapped.snapshot;
-  }
+  if (options.identity.patreon_campaign_id !== options.config.patreon.campaignId)
+    throw new PatreonApiError("Linked membership belongs to a different campaign");
+  const member = await readCurrentMember({
+    ...options,
+    env,
+    now,
+    fallbackHours: getPatreonUsagePeriodFallbackHours(env),
+    userId: options.identity.patreon_user_id,
+    memberId: options.identity.patreon_member_id,
+  });
+  const snapshot = member ?? makeMissingMemberInactiveSnapshot(options.identity);
   const persistResult = await (options.persistMemberState ?? persistPatreonMemberState)({
     config: options.config,
     identity: options.identity,
@@ -384,7 +457,7 @@ export async function refreshPatreonEntitlementForIdentity(
     verifiedAt: now,
     env,
   });
-  return { fetchedMembers: payload === null ? 0 : 1, matchedMember: payload !== null, snapshot, persistResult };
+  return { fetchedMembers: member === null ? 0 : 1, matchedMember: member !== null, snapshot, persistResult };
 }
 
 export async function runPatreonEntitlementReconcile(
@@ -415,12 +488,23 @@ export async function runPatreonEntitlementReconcile(
   };
 
   for (const identity of identities) {
-    const memberState =
+    let memberState =
       indexedStates.byMemberId.get(identity.patreon_member_id) ??
       indexedStates.byUserId.get(identity.patreon_user_id) ??
       makeMissingMemberInactiveSnapshot(identity);
 
     try {
+      if (memberState.inactiveReason === "pending_charge") {
+        const current = await readCurrentMember({
+          ...options,
+          env,
+          now,
+          fallbackHours: getPatreonUsagePeriodFallbackHours(env),
+          userId: identity.patreon_user_id,
+          memberId: memberState.patreonMemberId,
+        });
+        memberState = current ?? makeMissingMemberInactiveSnapshot(identity);
+      }
       const persisted = await (options.persistMemberState ?? persistPatreonMemberState)({
         config: options.config,
         identity,
