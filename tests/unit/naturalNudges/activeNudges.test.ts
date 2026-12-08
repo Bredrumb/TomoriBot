@@ -27,6 +27,7 @@ import {
 } from "@/modules/natural-nudges/runtime/tuning";
 import * as tomoriStateCache from "@/utils/cache/tomoriStateCache";
 import type { TomoriChatInput } from "@/utils/chat/types";
+import * as webhookIdentity from "@/utils/chat/webhookIdentity";
 import { statRepository } from "@/utils/db/repositories";
 import { metricSampleRepository } from "@/utils/db/repositories/MetricSampleRepository";
 import { personaRepository } from "@/utils/db/repositories/PersonaRepository";
@@ -631,6 +632,23 @@ describe("Active Nudge check", () => {
       expect(match).toHaveBeenCalledTimes(1);
     }
     expect(chatInputs).toEqual([]);
+  });
+
+  it("keeps a pending Active Nudge when a managed webhook relays a Matrix member's message", async () => {
+    const webhookId = "1300000000000000004";
+    const relay = Object.assign(fakeMessage(channel, { id: webhookId, bot: true }), {
+      webhookId,
+      author: { id: webhookId, bot: true, username: "[Matrix|@mirri:example.org] Mirri" },
+    });
+    spies.push(spyOn(webhookIdentity, "verifyMessageWebhook").mockResolvedValue(true), recordFire());
+
+    expect(
+      await runActiveNudgeCheck(
+        check,
+        options(() => observeActiveNudgeMessage(client, relay)),
+      ),
+    ).toBe("fired");
+    expect(chatInputs).toHaveLength(1);
   });
 
   it("re-matches a filled window and speaks when the same interest wins again", async () => {

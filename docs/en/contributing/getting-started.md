@@ -91,8 +91,8 @@ Quick checks: `/ping`, `/status`, and mentioning the bot in chat. If commands do
 | `bun run vl` | Every gate, one verdict each (see [Development Tasks](/contributing/development-tasks/)) |
 | `bun run check-locales`, `bun run check-limits` | Locale keys and Discord limits |
 | `bun run check-runtime-imports` | Runtime dependencies load, and `bun.lock` keeps compatible transitive versions. Fatal in `vl` and CI |
-| `bun run check-media-size` | Fails on tracked media over 1 MiB in `src/db/seed/catalog/personas/**` and `assets/img/**`, and on any tracked file over 3 MiB unless `LARGE_FILE_ALLOWLIST` in `scripts/lib/media.ts` names it |
-| `bun run compress-media` | Fixes those files: lossless re-encode first, then a downscale to 768 px on the long edge if still too big. `--dry-run` previews; a path substring targets one file |
+| `bun run check-media-size` | Fails on tracked media over 1 MiB in `src/db/seed/catalog/personas/**`, `assets/img/**`, `apps/docs/public/**` and `apps/landing/public/**`, and on any tracked file over 3 MiB unless `LARGE_FILE_ALLOWLIST` in `scripts/lib/media.ts` names it |
+| `bun run compress-media` | Fixes persona and `assets/img/` files (not docs or landing media): lossless re-encode first, then a downscale to 768 px on the long edge if still too big. `--dry-run` previews; a path substring targets one file |
 | `bun run nuke-db`, `bun run backup` | Reset or back up the local database |
 | `bun run purge-commands` | Remove registered slash commands |
 

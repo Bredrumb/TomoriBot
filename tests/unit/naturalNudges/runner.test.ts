@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, setSystemTime, spyOn } from "bun:test";
 import { Collection, type Client, type GuildTextBasedChannel, type Message } from "discord.js";
 import * as tomoriChatModule from "@/events/messageCreate/tomoriChat";
+import * as webhookIdentity from "@/utils/chat/webhookIdentity";
 import { naturalNudgeRepository } from "@/modules/natural-nudges/db/repositories";
 import {
   defaultServerNaturalNudgeConfig,
@@ -608,6 +609,24 @@ describe("idle nudge channel context", () => {
 });
 
 describe("idle nudge anchor", () => {
+  it("aborts an idle nudge when the final history read ends in a persona webhook post", async () => {
+    const reply = {
+      ...messageWithId(NEWER_ID),
+      author: { id: "1300000000000000010", username: "Mirri", bot: true },
+      webhookId: "1300000000000000010",
+    } as Message;
+    const { attempt, sent } = attemptWithHistory(async () => [reply]);
+    const fire = spyOn(naturalNudgeRepository, "recordIdleNudgeFire").mockResolvedValue(true);
+    spies.push(spyOn(webhookIdentity, "verifyMessageWebhook").mockResolvedValue(true), fire);
+
+    expect(await runIdleNudgeAttempt(attempt)).toBe("aborted");
+    expect(plannerSpy).toHaveBeenCalledTimes(1);
+    expect(samples.at(-1)).toMatchObject({ reason: "persona_spoke", phase: "c" });
+    expect(chatInputs).toEqual([]);
+    expect(sent).toEqual([]);
+    expect(fire).not.toHaveBeenCalled();
+  });
+
   it("borrows the newest surviving message when the recorded newest one was deleted", async () => {
     const { attempt, sent } = attemptWithHistory(async () => [messageWithId(OLDER_ID)]);
     await runIdleNudgeAttempt(attempt);
