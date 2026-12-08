@@ -112,7 +112,6 @@ export default {
       file_description: `ペルソナデータを含むPNG、JSON、CHARX、またはTomoriBot ZIPバンドル`,
       invalid_bundle_description: `このZIPは有効なTomoriBotペルソナバンドルではないか、無効なメディアが含まれているか、バンドルの展開後サイズ上限を超えています。/persona export で作成されたZIPを使用してください。ペルソナデータは変更されていません。`,
       bundle_assets_failed_description: `ペルソナ設定はインポートされましたが、バンドルされたメディアを復元できませんでした。インポートは不完全です。ZIPを保管して再試行してください。オルタペルソナの場合は、再試行する前に新しくインポートされたオルタを削除してください。`,
-      bundle_assets_restored_description: `バンドルされたスプライトとキャラクターリファレンスを復元しました（音声データが含まれている場合はそれも復元しました）。音声プロバイダーと認証情報は変更されていません。`,
       type_description: `メインペルソナまたはオルタペルソナとしてインポート`,
       triggers_description: `任意の追加トリガー（カンマ区切り: "," または "、"）`,
       memories_description: `このペルソナの記憶（ユーザー・サーバー）を引き継ぎますか？`,
@@ -121,11 +120,6 @@ export default {
       type_choice_main: `メインペルソナ（現在の人格を置き換え）`,
       type_choice_alter: `オルタペルソナ`,
       success_title: `🟢 ペルソナのインポートに成功しました`,
-      success_description: `ペルソナ **{nickname}** が正常にインポートされました！
-属性: {attribute_count}
-サンプル対話: {dialogue_count}
-トリガーワード: {trigger_word_count}`,
-      success_confirmation: `メインペルソナ **{nickname}** が正常にインポートされました！詳細なインポート情報がチャンネルに投稿されました。`,
       post_missing_permission: `ペルソナはインポートされましたが、確認メッセージを投稿できませんでした。管理者にこのチャンネルの {permission} 権限を付与してもらってください。`,
       nickname_update_success: `サーバーニックネームが更新されました。`,
       nickname_update_failed: `🟡 サーバーニックネームを更新できませんでした。Discordのレート制限が原因である可能性があります。手動で変更してください。`,
@@ -134,13 +128,6 @@ export default {
       avatar_update_rate_limited: `🟡 Discordのレート制限によりサーバーアバターは更新されませんでした。手動で変更してください。`,
       avatar_update_failed: `🟡 サーバーアバターを更新できませんでした。Discordのレート制限が原因である可能性があります。手動で変更してください。`,
       alter_success_title: `🟢 オルタペルソナのインポートに成功しました`,
-      lorebook_count: `インポートされたロアブックエントリ: {count}`,
-      alter_success_description: `オルタペルソナ **{nickname}** が正常にインポートされました！
-固有トリガーワード: {trigger_count}
-トリガー: {triggers}
-
-これらのトリガーがメッセージに含まれると、このペルソナが応答します。`,
-      alter_success_confirmation: `オルタペルソナ **{nickname}** が {trigger_count} 個の固有トリガーワードで正常にインポートされました！詳細なインポート情報がチャンネルに投稿されました。`,
       alter_avatar_fallback_main: `🟡 このインポートにはアバター画像が含まれていなかったため、このオルタはフォールバックとして **{nickname}** の現在のメインペルソナアバターを使用します。変更したい場合は \`/config\` > ペルソナ > アイデンティティと性格 を使用できます。`,
       alter_dm_not_allowed_title: `🔴 DMではオルタペルソナは許可されていません`,
       alter_dm_not_allowed_description: `オルタペルソナはサーバーでのみインポートできます。ダイレクトメッセージではインポートできません。サーバーでこのコマンドを実行してください。`,
