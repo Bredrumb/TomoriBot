@@ -37,6 +37,15 @@ export const RELEASE_PREFIX = ".github/release/";
 
 export const DEFAULT_RELEASE_WEBP_QUALITY = 90;
 
+// Every committed version stays in each clone until history is rewritten, and vendored binaries and wheel caches
+// exceeded this ceiling when they slipped in.
+export const REPO_FILE_LIMIT_BYTES = 3 * 1024 * 1024;
+
+export const LARGE_FILE_ALLOWLIST = new Set([
+  "assets/fonts/NotoSansJP-Regular.ttf",
+  "assets/fonts/NotoSansJP-Bold.ttf",
+]);
+
 export function formatBytes(bytes: number): string {
   if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
   if (bytes >= 1024) return `${(bytes / 1024).toFixed(0)} KB`;
@@ -87,6 +96,13 @@ export function listInScopeMedia(): MediaFile[] {
     .filter((path) => !seen.has(path) && seen.add(path))
     .filter((path) => existsSync(path))
     .map((path) => ({ path, size: statSync(path).size, isPersona: path.startsWith(PERSONA_PREFIX) }));
+}
+
+export function listOversizedTrackedFiles(): MediaFile[] {
+  return listTrackedFiles()
+    .filter((path) => !LARGE_FILE_ALLOWLIST.has(path) && existsSync(path))
+    .map((path) => ({ path, size: statSync(path).size, isPersona: path.startsWith(PERSONA_PREFIX) }))
+    .filter((file) => file.size > REPO_FILE_LIMIT_BYTES);
 }
 
 export type CompressStrategy = "lossless-fit" | "release-card";

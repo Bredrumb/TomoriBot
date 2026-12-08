@@ -19,13 +19,14 @@ paths to @resvg/resvg-js (`font.fontFiles`, `loadSystemFonts: false`): its undoc
 
 ## Why static instances, not the variable font
 
-`NotoSansJP-VF.ttf` (the original variable font) is **kept for provenance** but is **NOT loaded** —
-satori's bundled `@shuding/opentype.js` fork **crashes parsing the VF's `fvar` table**
-(`TypeError: undefined is not an object (evaluating 'names[p.parseUShort()]')`), so it cannot be
-used at all. This is the documented variable-font trap, hit during the Phase 3 chunk-1 render spike.
+Satori's bundled `@shuding/opentype.js` fork **crashes parsing the variable font's `fvar` table**
+(`TypeError: undefined is not an object (evaluating 'names[p.parseUShort()]')`), so the variable font
+cannot be loaded at all. It is not bundled, because nothing loads it and it would add 9 MB to every
+clone.
 
-The two static instances were pinned out of the VF with `fonttools` (no external download needed,
-so the OFL family is unchanged):
+The two static instances were pinned out of the variable font with `fonttools`, so the OFL family is
+unchanged. To regenerate them, download `NotoSansJP-VF.ttf` from the source above into this folder,
+run the commands below, and delete the variable font afterwards:
 
 ```
 python -m fontTools.varLib.instancer assets/fonts/NotoSansJP-VF.ttf wght=400 -o assets/fonts/NotoSansJP-Regular.ttf

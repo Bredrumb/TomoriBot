@@ -841,7 +841,6 @@ function selectPersonasForTurn(args: {
     args.allPersonas,
     args.allowedPersonaIds,
     args.isSelfMessage,
-    isDtmActive,
   );
   const isAutoMsgHit =
     !isPersonalAutoTriggerActive &&

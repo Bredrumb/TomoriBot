@@ -84,5 +84,6 @@ If a persona's name comes up often in normal conversation, plain trigger words c
 
 - `@{trigger}` (the trigger word prefixed with `@`), `@TomoriBot` mentions, [replies that trigger her](#how-to-trigger-her), and `/respond` still work.
 - Plain trigger words without `@` are ignored.
+- A newly welcomed member can answer in the welcome channel without tagging the persona when the welcoming persona sent the previous message.
 
 Server managers toggle the server default in `/config` > `Behavior` > `Trigger Behavior`, and individual members can override it for their own messages in `/personal config` (`off`, `follow`, or `on`).
