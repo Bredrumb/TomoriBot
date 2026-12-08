@@ -260,6 +260,8 @@ El modelo seleccionado requiere permitir datos para el entrenamiento del modelo 
       unknown_default_message: `Ocurrió un error inesperado`,
     },
     self_teach: {
+      voice_memories_title: "{persona_nickname} guardó memorias de la llamada",
+      voice_memories_attachment: "Consulta el archivo adjunto para ver las memorias guardadas de esta llamada.",
       memory_forgotten_description: `Olvidó una memoria en reposo para hacer espacio:
 \`\`\`
 {forgotten_content}

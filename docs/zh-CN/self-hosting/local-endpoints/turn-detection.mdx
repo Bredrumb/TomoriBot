@@ -1,0 +1,20 @@
+---
+title: "本地语音轮次检测"
+sidebar:
+  order: 6
+aiGenerated: true
+---
+
+本地轮次检测器会听取句子语调等线索。转写结果无法明确判断时，它帮助Tomori决定回复还是给你更多时间。
+
+## 运行轮次检测器
+
+按照[Windows或Linux安装指南](https://github.com/Bredrumb/TomoriBot/tree/main/servers/turn)启动服务器。默认使用VoxTurn，需要兼容的NVIDIA GPU。仅有CPU或用于商业用途时请选择Smart Turn。
+
+当`http://127.0.0.1:8023/health`返回200后，在TomoriBot环境中设置以下变量并重启。
+
+```dotenv
+VOICE_TURN_DETECTOR_BASE_URL=http://127.0.0.1:8023
+```
+
+如果bot运行在容器或另一台主机上，请使用bot可访问的地址。端点无需身份验证即可接收实时语音，请将其保留在私有网络中。不设置URL时，通话使用Tomori通常的轮次判断规则。

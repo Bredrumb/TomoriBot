@@ -21,7 +21,9 @@ TomoriBot 将语音视为自定义端点功能。本地引擎作为 HTTP 服务�
     description="支持克隆与 VoiceDesign 模式的多语言本地 TTS。" />
   <LinkCard title="MOSS-TTS" href="/self-hosting/local-endpoints/text-to-speech/moss/"
     description="试验性自动端点：4B 多语言语音克隆，或通过文本描述的英语/中文语音设计。" />
-  <LinkCard title="IrodoriTTS" href="/self-hosting/local-endpoints/text-to-speech/irodoritts/"
+  <LinkCard title="Irodori v5 Small" href="/self-hosting/local-endpoints/text-to-speech/irodori5/"
+    description="日语语音克隆和语音设计，支持行内表达提示和作用域标签。" />
+  <LinkCard title="IrodoriTTS v4.1" href="/self-hosting/local-endpoints/text-to-speech/irodoritts/"
     description="专注于日语的语音克隆与 VoiceDesign，支持 Unicode 表情标记进行情绪控制。" />
   <LinkCard title="Fish Audio S2 Pro" href="/self-hosting/local-endpoints/text-to-speech/fishs2/"
     description="支持细粒度方括号表达控制的高质量多语言语音克隆。默认为官方 BF16 权重，并为较小显存 GPU 提供可选的 INT8 检查点。" />
@@ -49,7 +51,7 @@ TomoriBot 将语音视为自定义端点功能。本地引擎作为 HTTP 服务�
 
 对于运行在Docker中或受信任局域网内的非生产环境bot，请设置`TOMORI_TTS_HOST=0.0.0.0`，并使用宿主机的地址注册端点，例如`http://host.docker.internal:8015`。请通过宿主机防火墙限制该端口的访问范围，并配置TomoriBot的`ALLOW_PRIVATE_NETWORK`以允许该主机和端口。
 
-每个服务器读取其专属的端口变量（`CHATTERBOX_PORT`、`QWEN3TTS_PORT`、`IRODORI_TTS_PORT`、`FISH_S2_PORT`、`VOXCPM2_PORT`、`COSYVOICE3_PORT`、`MOSS_TTS_PORT`），因此可以在一个 `.env` 中同时运行多个服务器。`bun run launch` 会将 `.env` 传递给其启动的服务器；手动启动的服务器仅读取其当前的 shell 环境变量。
+每个服务器读取其专属的端口变量（`CHATTERBOX_PORT`、`QWEN3TTS_PORT`、`IRODORI_TTS_PORT`、`IRODORI5_PORT`、`FISH_S2_PORT`、`VOXCPM2_PORT`、`COSYVOICE3_PORT`、`MOSS_TTS_PORT`），因此可以在一个 `.env` 中同时运行多个服务器。`bun run launch` 会将 `.env` 传递给其启动的服务器；手动启动的服务器仅读取其当前的 shell 环境变量。
 
 这些服务器均没有身份验证：任何能直接访问或通过隧道访问它们的人都可以占用你的GPU进行语音合成。在未做身份验证直接共享之前，请先查看隧道指南中的[已知风险](/self-hosting/local-endpoints/proxies-and-remote-access/cloudflare-tunnel/#known-risks)。如果你需要单独的身份验证检查，[Access与Caddy](/self-hosting/local-endpoints/proxies-and-remote-access/cloudflare-access-and-caddy/)是可选方案。请仅在受信任的网络上绑定到回环地址以外的网络接口。
 
@@ -61,4 +63,6 @@ TomoriBot 支持最长 130 秒的样本，并会自动将其转换为单声道 W
 
 对于支持语音设计的引擎，在人格 > 语音下保存自然语言语音描述。一个人格可以同时拥有描述和语音样本；语音源优先级决定优先尝试哪种可用源。支持的模式和脚本标记请参见具体引擎的指南。
 
-在 `/config` > 权限下启用语音消息，然后直接请求人格发送语音消息，或使用 `/generate voice-message` 进行体验。
+在`/config` > `插件` > `可用工具`中启用`语音消息和语音聊天`。使用`/generate voice-message`测试保存的声音。通话时，请为主人格保存兼容的声音，并按[语音聊天设置](/features/capabilities/media-generation/tts-and-stt/#talk-in-a-voice-channel)操作。
+
+请查阅引擎指南，确认流式播放和表达提示的支持情况。如果语音预热失败，请检查包装服务器是否就绪、bot能否访问其URL，以及所分配的参考音频是否带有引擎要求的参考文本。返回完整音频文件的声音也可以用于通话。

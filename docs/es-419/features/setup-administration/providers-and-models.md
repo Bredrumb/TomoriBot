@@ -104,7 +104,7 @@ Los puntos finales personalizados le permiten registrar servicios autohospedados
 - **Alcance del servidor**: abra `/providers` para registrar y editar los puntos finales del servidor.
 - **Ámbito personal**: abra `/personal providers` para catálogos de modelos personales (consulte [Personalización](/es-419/features/knowledge/personalization/#your-own-providers)). Los puntos finales de voz personal no se seleccionan de `/personal config`.
 
-Una etiqueta es el nombre del menú de cara al usuario y las capacidades de los grupos en un paquete cuando comparten una URL de punto final. Nunca se envía al servicio remoto. Las capacidades ofrecidas desde diferentes URL necesitan etiquetas distintas.
+Elige una etiqueta que reconozcas en los menús y los informes de voz. Por ejemplo, llama `whisperx` a un servidor WhisperX, elige la transcripción compatible con OpenAI y registra el modelo que ofrece, como `large-v3-turbo`. Una etiqueta es el nombre del menú de cara al usuario y las capacidades de los grupos en un paquete cuando comparten una URL de punto final. Nunca se envía al servicio remoto. Las capacidades ofrecidas desde diferentes URL necesitan etiquetas distintas.
 
 Para agregar un punto final personalizado:
 

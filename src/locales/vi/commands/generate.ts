@@ -183,6 +183,7 @@ export default {
       channel_only_description: `Tin nhắn thoại được gửi dưới tên và avatar của persona, vốn cần có webhook. Tin nhắn trực tiếp không có webhook, vì vậy hãy chạy lệnh này trong kênh văn bản hoặc diễn đàn của máy chủ.`,
       disabled_title: `🔴 Tin nhắn thoại đã tắt`,
       disabled_description: `Tin nhắn thoại đã bị tắt trên máy chủ này. Thành viên có quyền \`Quản lý Máy chủ\` có thể bật lại bằng \`/config\` > Plugin > Công cụ khả dụng.`,
+      output_too_large_description: `Phản hồi của model giọng nói vượt quá giới hạn kích thước. Hãy rút ngắn kịch bản hoặc thử model giọng nói khác.`,
       cooldown_active: `Quản trị viên máy chủ đã thiết lập cooldown. Vui lòng đợi **{seconds}** giây trước khi dùng lại \`/generate voice-message\`. Cooldown này dùng chung với từ kích hoạt tin nhắn và các lệnh thủ công khác.`,
       channel_not_whitelisted: `Máy chủ này đang bật giới hạn whitelist. \`/generate voice-message\` chỉ có thể dùng trong các kênh thuộc whitelist bởi thành viên có vai trò trong whitelist, và chỉ với các persona được phép trong kênh này.`,
       persona_access_blocked: `Quyền whitelist hiện tại và cài đặt spotlight cá nhân của bạn không cho phép persona đó lên tiếng trong kênh này, vì vậy tin nhắn thoại chưa được tạo.`,
@@ -233,6 +234,7 @@ export default {
       modal: {
         title: `Tin nhắn thoại`,
         script_label: `Tin nhắn thoại`,
+        script_placeholder_irodori_v5: `[soft laugh] おはよう。<whisper>まだ寝てる？</whisper>`,
         script_description: `Lời thoại đọc to chính xác; thẻ định dạng là gợi ý biểu cảm, không đọc thành tiếng`,
         script_placeholder_bracket_tags: `[vui vẻ] Chào buổi sáng! [cười] Bạn ngủ ngon không?`,
         script_placeholder_emoji: `Chào buổi sáng! 😊 Bạn ngủ ngon không?`,

@@ -255,6 +255,8 @@ export default {
       unknown_default_message: `發生未預期的錯誤`,
     },
     self_teach: {
+      voice_memories_title: "{persona_nickname}儲存了通話中的記憶",
+      voice_memories_attachment: "請查看附件，了解這次通話儲存的記憶。",
       memory_forgotten_description: `已遺忘一則休眠記憶以騰出空間：
 \`\`\`
 {forgotten_content}

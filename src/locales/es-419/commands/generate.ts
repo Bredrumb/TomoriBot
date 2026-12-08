@@ -213,6 +213,7 @@ export default {
       synthesis_failed_description: `El punto de conexión de voz no devolvió audio. Error: {error}`,
       script_too_long_title: `Guion demasiado largo`,
       script_too_long_description: `Esta voz comparte su prompt entre la descripción de la persona y el guion hablado. Acorta el guion de este mensaje e inténtalo de nuevo.`,
+      output_too_large_description: `La respuesta del modelo de voz superó el límite de tamaño. Acorta el guion o prueba otro modelo de voz.`,
       delivery_failed_title: `🔴 Falló la entrega`,
       delivery_failed_description: `El audio se generó, pero Discord rechazó el mensaje de voz. Inténtalo de nuevo.`,
       success_title: `🟢 Mensaje de voz enviado`,
@@ -233,6 +234,7 @@ export default {
       modal: {
         title: `Mensaje de voz`,
         script_label: `Mensaje de voz`,
+        script_placeholder_irodori_v5: `[soft laugh] おはよう。<whisper>まだ寝てる？</whisper>`,
         script_description: `Las palabras exactas que se hablarán; el marcado se interpreta como interpretación, no como habla`,
         script_placeholder_bracket_tags: `[feliz] ¡Buenos días! [ríe] ¿Dormiste bien?`,
         script_placeholder_emoji: `¡Buenos días! 😊 ¿Dormiste bien?`,

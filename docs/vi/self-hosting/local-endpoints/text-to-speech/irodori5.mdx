@@ -1,0 +1,38 @@
+---
+title: "Irodori v5 Small"
+---
+
+Irodori v5 Small tổng hợp giọng tiếng Nhật từ clip tham chiếu đã lưu hoặc mô tả giọng bằng văn bản. Chỉ dẫn phong cách riêng điều khiển cách persona đọc một tin nhắn. [Thông tin model và mẫu âm thanh](https://huggingface.co/Aratako/Irodori-TTS-v5-Small)
+
+## Cài đặt và khởi động máy chủ
+
+Từ thư mục gốc TomoriBot, cài bằng [uv](https://docs.astral.sh/uv/) và Python 3.12. Với NVIDIA CUDA 12.8, chạy:
+
+```sh
+uv sync --project servers/tts/irodori5 --python 3.12 --locked --extra cu128
+uv run --project servers/tts/irodori5 --no-sync python servers/tts/irodori5/server.py
+```
+
+Dùng `--extra cpu` để cài cho CPU. Lần đầu khởi động sẽ tải model và codec. Kiểm tra tên model đã tải tại `http://127.0.0.1:8019/health`. Để chạy máy chủ đã cài cùng bot, dùng `bun run launch --irodori5`. Máy chủ v4.1 có bản cài đặt và cổng riêng.
+
+Trên GPU NVIDIA, đặt `IRODORI5_CUDA_GRAPHS=1` trong môi trường máy chủ trước khi khởi động để giảm thời gian tổng hợp. Graph replay dùng thêm bộ nhớ GPU. Kiểm tra `/health` báo `"cuda_graphs": true`. Giá trị mặc định là `0`.
+
+## Đăng ký model
+
+Với bot phát triển trên cùng máy, thêm `127.0.0.1:8019` vào danh sách `ALLOW_PRIVATE_NETWORK` rồi khởi động lại bot.
+
+Trong `/providers`, thêm endpoint giọng nói với API tương thích `tts-clone` và URL gốc `http://127.0.0.1:8019`. Thêm model vào endpoint, đặt `Chế độ nguồn giọng đọc` thành `Tự động` và `Kiểu định dạng kịch bản` thành `Thẻ Irodori v5`. Trong `/config` > `Model` > `Chuyển đổi model`, chọn model cho Sao chép giọng đọc, Thiết kế giọng đọc hoặc cả hai. Trong `Persona` > `Giọng nói`, chọn clip tham chiếu hoặc lưu mô tả giọng.
+
+## Chỉ dẫn một câu
+
+Thử kịch bản sau trong `/generate voice-message`:
+
+```text
+[soft laugh] おはよう。<whisper>まだ寝てる？</whisper>
+```
+
+Viết chỉ dẫn ngắn bằng tiếng Anh trong ngoặc vuông. Bọc đoạn văn bằng cặp thẻ `whisper`, `emphasis`, `soft`, `fast`, `slow`, `stress` hoặc `forceful` để điều khiển cách đọc. Để chỉ dẫn toàn bộ tin nhắn, dùng trường chỉ dẫn cách đọc. Khi chọn model này, cả công cụ tạo giọng và trò chuyện thoại đều nhận chỉ dẫn thẻ. Bản chép lời bỏ các chỉ dẫn này.
+
+Trò chuyện thoại nhận một tệp WAV hoàn chỉnh cho mỗi mệnh đề. Máy chủ giữ giọng đã mã hóa của 32 clip tham chiếu dùng gần nhất trong bộ nhớ. Yêu cầu đầu tiên cho clip sau khi khởi động lại sẽ mã hóa lại clip.
+
+Mỗi lần tạo dài tối đa 60 giây. Để nối dài bản ghi cùng bản chép lời của nó, dùng [giao diện nối dài upstream](https://github.com/Aratako/Irodori-TTS#quick-start).

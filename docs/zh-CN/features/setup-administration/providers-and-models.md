@@ -104,7 +104,7 @@ OpenRouter 是受支持的原生提供商。保存其密钥，打开其模型下
 - **服务器范围**：打开`/providers`注册和编辑服务器端点。
 - **个人范围**：打开`/personal providers`获取个人模型目录（参见[个性化](/zh-CN/features/knowledge/personalization/#your-own-providers)）。个人语音端点不是从`/personal config`中选择的。
 
-标签是面向用户的菜单名称，当它们共享一个端点URL时，会将功能分组到一个捆绑包中。它永远不会发送到远程服务。从不同URL提供的功能需要不同的标签。
+为端点设置一个便于在模型菜单和语音报告中识别的标签。相关注册可使用相同标签分组；共享端点URL的模型可以归入同一连接。例如，将WhisperX服务器标记为`whisperx`，选择OpenAI兼容转写，再输入它提供的模型，例如`large-v3-turbo`。
 
 添加自定义端点：
 

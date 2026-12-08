@@ -21,7 +21,9 @@ TomoriBotは音声をカスタムエンドポイント機能として扱いま�
     description="クローンモードとVoiceDesignモードを備えた多言語ローカルTTS。" />
   <LinkCard title="MOSS-TTS" href="/self-hosting/local-endpoints/text-to-speech/moss/"
     description="トライアル自動エンドポイント：4B多言語音声クローンまたはテキストで指定された英語/中国語の音声デザイン。" />
-  <LinkCard title="IrodoriTTS" href="/self-hosting/local-endpoints/text-to-speech/irodoritts/"
+  <LinkCard title="Irodori v5 Small" href="/self-hosting/local-endpoints/text-to-speech/irodori5/"
+    description="発話指示と範囲指定タグに対応する日本語の音声クローンとボイスデザイン。" />
+  <LinkCard title="IrodoriTTS v4.1" href="/self-hosting/local-endpoints/text-to-speech/irodoritts/"
     description="感情制御のためのUnicode絵文字マークアップを備えた、日本語に特化した音声クローンおよびVoiceDesign。" />
   <LinkCard title="Fish Audio S2 Pro" href="/self-hosting/local-endpoints/text-to-speech/fishs2/"
     description="きめ細やかなブラケット表現制御を備えた高品質の多言語音声クローン。公式のBF16ウェイトがデフォルトで、小規模GPU向けのオプションのINT8チェックポイントもあります。" />
@@ -49,7 +51,7 @@ TTSローカルサーバーはすべてデフォルトで `127.0.0.1` にバイ�
 
 Docker内または信頼できるLAN上の非本番ボットの場合は、`TOMORI_TTS_HOST=0.0.0.0` を設定し、ホストのアドレス（例：`http://host.docker.internal:8015`）を登録してください。ホストファイアウォールでポートを制限し、TomoriBotの `ALLOW_PRIVATE_NETWORK` でそのホストとポートを許可するよう設定してください。
 
-各サーバーは独自のポート変数（`CHATTERBOX_PORT`、`QWEN3TTS_PORT`、`IRODORI_TTS_PORT`、`FISH_S2_PORT`、`VOXCPM2_PORT`、`COSYVOICE3_PORT`、`MOSS_TTS_PORT`）を読み込むため、1つの `.env` で複数のサーバーを同時に実行できます。`bun run launch` は起動するサーバーに `.env` を渡しますが、手動で起動したサーバーはシェルの環境変数のみを読み込みます。
+各サーバーは独自のポート変数（`CHATTERBOX_PORT`、`QWEN3TTS_PORT`、`IRODORI_TTS_PORT`、`IRODORI5_PORT`、`FISH_S2_PORT`、`VOXCPM2_PORT`、`COSYVOICE3_PORT`、`MOSS_TTS_PORT`）を読み込むため、1つの `.env` で複数のサーバーを同時に実行できます。`bun run launch` は起動するサーバーに `.env` を渡しますが、手動で起動したサーバーはシェルの環境変数のみを読み込みます。
 
 サーバーには認証がありません。直接またはトンネル経由で到達できる人は誰でもGPUで合成を実行できます。認証なしの共有を受け入れる前に、トンネルガイドの[既知のリスク](/self-hosting/local-endpoints/proxies-and-remote-access/cloudflare-tunnel/#known-risks)を確認してください。個別の認証チェックを追加したい場合は、[AccessとCaddy](/self-hosting/local-endpoints/proxies-and-remote-access/cloudflare-access-and-caddy/) がオプションで利用できます。ループバック以外へのバインドは信頼できるネットワーク内に限定してください。
 
@@ -61,4 +63,6 @@ TomoriBotは最大130秒までのサンプルを受け入れ、モノラルWAV�
 
 音声デザインをサポートするエンジンの場合、ペルソナ > 音声 で音声の説明を保存します。ペルソナは説明とサンプルの両方を持つことができます。音声ソースの優先度によって、どちらの使用可能なソースを最初に試すかが選択されます。サポートされているモードとスクリプトマークアップについては、各エンジンのガイドを参照してください。
 
-`/config` > 権限 で音声メッセージを有効にし、ペルソナに送信を依頼するか、`/generate voice-message` を使用して試してみてください。
+`/config` > `プラグイン` > `利用可能なツール`で`ボイスメッセージとボイスチャット`を有効にします。`/generate voice-message`で保存した音声を試せます。通話にはメインペルソナに互換性のある音声を保存し、[ボイスチャットの設定](/features/capabilities/media-generation/tts-and-stt/#talk-in-a-voice-channel)に従ってください。
+
+ストリーミングと発話指示の対応状況は各エンジンのガイドを確認してください。ウォームアップに失敗した場合は、ラッパーの準備、ボットからURLへの接続、参照に必要な文字起こしがあるかを確認します。完成した音声ファイルを返す音声も通話に使えます。

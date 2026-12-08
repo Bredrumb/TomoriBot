@@ -9,11 +9,7 @@ aiGenerated: true
 
 import { CardGrid, LinkCard } from "@astrojs/starlight/components";
 
-在本地轉錄語音訊息和音訊附件，以便TomoriBot可以理解聊天中的語音，而無需將錄音傳送到第三方雲端API。
-
-TomoriBot將語音轉文字視為`transcription`自訂端點功能。當活動轉錄端點存在時，音訊附件會在背景轉錄並添加到對話上下文中。
-
-是否在聊天中張貼可見的逐字稿為獨立設定。`/config` > 行為 > 通知行為 > `語音逐字稿`控制逐字稿是否顯示於聊天中。關閉時（預設值），傳入的逐字稿仍會進入對話脈絡。通知顯示控制項則另外影響失敗通知。
+使用本機語音轉文字引擎轉錄音訊附件及麥克風輸入。
 
 ## 可用發動機
 
@@ -33,10 +29,10 @@ TomoriBot將語音轉文字視為`transcription`自訂端點功能。當活動�
 3. 選擇已儲存的端點並使用其模型下拉清單新增伺服器報告的模型代碼。
 4. 開啟`/config` > `模型` > 切換型號選擇並啟動已註冊的端點。
 
+轉錄模型的選擇獨立於`TTS（語音設計）`及`TTS（語音複製）`。請選擇支援你所說語言的模型。端點若設定語言提示，TomoriBot會隨音訊一併傳送；支援情況請查看引擎指南。
+
 ## 轉錄流程
 
-當轉錄端點處於活動狀態時，TomoriBot在後台讀取支援的音訊附件並將轉錄新增至聊天上下文。不需要人格分配。
-
-只有當你也希望這些記錄在聊天中可見時，才使用`/config` > 引擎 > 通知。
+先以音訊附件測試端點，再依[語音聊天設定](/zh-TW/features/capabilities/media-generation/tts-and-stt/#talk-in-a-voice-channel)使用麥克風。若`/voice join`報告轉錄錯誤，請確認伺服器已就緒且bot可連到註冊的網址。Docker或獨立主機上的bot請參閱[本機端點網路存取](/zh-TW/self-hosting/local-endpoints/proxies-and-remote-access/)。
 
 ElevenLabs 使用者可在 `/providers` 中選擇 `新增供應商` 和 `ElevenLabs`。若尚未設定其他轉錄模型，其金鑰會選擇 `scribe_v3`。

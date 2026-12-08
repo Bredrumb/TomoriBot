@@ -260,6 +260,8 @@ export default {
       unknown_default_message: `予期しないエラーが発生しました`,
     },
     self_teach: {
+      voice_memories_title: "{persona_nickname}が通話から記憶を保存しました",
+      voice_memories_attachment: "この通話から保存された記憶は添付ファイルをご覧ください。",
       memory_forgotten_description: `空きを作るため、休眠中の記憶を忘れました:
 \`\`\`
 {forgotten_content}

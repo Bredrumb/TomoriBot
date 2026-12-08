@@ -127,6 +127,8 @@ OpenCode Go (`https://opencode.ai/zen/go/v1`) và OpenCode Zen (`https://opencod
 - [Thiết lập: ComfyUI](/vi/self-hosting/local-endpoints/setup-comfyui/): tạo hình ảnh và video cục bộ.
 - [Thiết lập: ChatMock](/vi/self-hosting/local-endpoints/proxies-and-remote-access/setup-chatmock/): Tài khoản ChatGPT hoặc Codex CLI.
 
+Đặt nhãn endpoint dễ nhận biết trong menu và báo cáo cuộc gọi thoại. Ví dụ, đặt nhãn máy chủ WhisperX là `whisperx`, chọn phiên âm tương thích OpenAI và nhập model máy chủ cung cấp, chẳng hạn `large-v3-turbo`. Một kết nối có thể nhóm các model dùng chung URL endpoint. Endpoint giọng nói và phiên âm tùy chỉnh chỉ dành cho máy chủ.
+
 ## Các nhà cung cấp được hỗ trợ
 <!-- anchor: supported-providers -->
 

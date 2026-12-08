@@ -180,3 +180,5 @@ VOXCPM2_PREFETCH=0 bash servers/tts/voxcpm2/install-voxcpm2.sh
 | `TOMORI_TTS_HOST` | `127.0.0.1` | 本機伺服器繫結位址；請參閱[網路存取](/self-hosting/local-endpoints/text-to-speech/#network-access) |
 
 參考音訊必須為解碼後不超過10MB的非空WAV容器，包裝器會在寫入暫存檔前進行檢查。
+
+伺服器在記憶體中保留最近使用的32個複製提示。語音通話的問候會為之後使用同一片段及複製模式的句子準備參考資料。編輯參考逐字稿會準備新的Ultimate Cloning提示；重新啟動伺服器會清除快取。

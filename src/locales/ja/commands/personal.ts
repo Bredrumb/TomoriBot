@@ -471,6 +471,7 @@ export default {
       appearance_cleared_heading: `外見タグをクリアしました`,
       appearance_cleared_detail: `物理的な外見タグがクリアされました。`,
       privacy_updated_heading: `プライバシーレベルを更新しました`,
+      privacy_voice_call: `プライバシーレベルを変更する前に、私と同じボイスチャンネルから退出してください。`,
       privacy_updated_detail: `プライバシーレベルが {level} に変更されました。`,
       crossserver_enabled_heading: `サーバー間短期記憶を有効にしました`,
       crossserver_enabled_detail: `サーバー間での短期記憶の共有が有効になりました。`,

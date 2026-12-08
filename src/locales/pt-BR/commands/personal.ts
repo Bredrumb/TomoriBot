@@ -479,6 +479,7 @@ O TomoriBot o tratará como um novo usuário a partir de sua próxima mensagem.`
       appearance_cleared_heading: `Tags de Aparência Limpas`,
       appearance_cleared_detail: `Suas tags de aparência física foram limpas.`,
       privacy_updated_heading: `Nível de Privacidade Atualizado`,
+      privacy_voice_call: `Saia do canal de voz que você compartilha comigo antes de mudar seu nível de privacidade.`,
       privacy_updated_detail: `Seu nível de privacidade foi alterado para {level}.`,
       crossserver_enabled_heading: `STM Entre Servidores Ativado`,
       crossserver_enabled_detail: `O compartilhamento de memória de curto prazo entre servidores agora está ativado.`,

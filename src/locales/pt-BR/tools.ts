@@ -1,5 +1,23 @@
 export default {
   tools: {
+    interact_with_channel: {
+      channel_not_found: "Não encontrei um canal com esse nome. Como ele se chama?",
+      similar_channels: "Alguns canais têm nomes parecidos. Qual deles você quis dizer?",
+      similar_choices: "Alguns canais têm nomes parecidos. Encontrei {channels}. Qual deles você quis dizer?",
+      speaker_no_permission: "Você não tem acesso para ler as mensagens desse canal.",
+      bot_no_permission: "Não tenho acesso para ler as mensagens desse canal.",
+      private_to_call: "Só posso ler esse canal se todas as pessoas na chamada tiverem acesso.",
+      nothing_recent: "Não encontrei publicações recentes que eu possa ler.",
+      no_cached_channel: "Não sei onde você publicou pela última vez. Em qual canal devo procurar?",
+      blocked_channel: "Esse canal está bloqueado para solicitações entre canais.",
+      history_unavailable: "Não consegui obter as publicações recentes agora.",
+      unavailable: "A interação com canais está indisponível nesta chamada.",
+      send_unavailable: "Só posso publicar em um canal público onde você e eu possamos enviar mensagens.",
+      already_attempted:
+        "Já houve uma tentativa de publicação em um canal para esta solicitação. Confira o resultado antes de pedir novamente.",
+      send_unconfirmed: "O Discord não confirmou a entrega. Confira o canal antes de enviar novamente.",
+      send_failed: "Não consegui publicar a mensagem.",
+    },
     media: {
       generation_source_line: "Provedor: {provider} · Modelo: {model}",
       delivery_failed: "O Discord não entregou a mídia. Nenhuma entrega bem-sucedida foi registrada.",
