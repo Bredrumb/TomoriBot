@@ -9,7 +9,7 @@ import { getMemoryLimits } from "@/utils/misc/memoryLimits";
 import { log } from "@/utils/misc/logger";
 import { resolvePersonaAvatarPublicUrl, uploadPersonaAvatarToStorage } from "@/utils/storage/avatarStorage";
 import { getAllBaseTriggerWords } from "@/utils/text/localizer";
-import { selectUnclaimedTriggerWords } from "@/utils/text/triggerWords";
+import { normalizeTriggerWord, selectUnclaimedTriggerWords } from "@/utils/text/triggerWords";
 import type { PresetImportMode, PresetExportData } from "@/types/preset/presetExport";
 import { EMPTY_PERSONA_NAMING_CONFIG } from "@/types/personaNaming";
 import { naturalNudgeRepository } from "@/modules/natural-nudges/db/repositories";
@@ -34,8 +34,9 @@ export type ImportAlterPresetResult =
       ok: true;
       personaId: number;
       nickname: string;
-      displayedTriggers: string[];
-      uniqueTriggerCount: number;
+      triggers: string[];
+      skippedTriggers: string[];
+      reusedLineage: boolean;
       usedMainAvatarFallback: boolean;
       hasNoTriggers: boolean;
       mainPersonaNickname: string;
@@ -99,11 +100,15 @@ export async function importAlterPreset(params: ImportAlterPresetParams): Promis
   // Persist only unclaimed triggers so custom and pointer alter imports match loader ownership at read time.
   const importTriggers = presetData.trigger_words ?? [];
   const uniqueTriggers = selectUnclaimedTriggerWords(importTriggers, claimedTriggerWords, { lowercase: false });
+  const keptTriggerKeys = new Set(uniqueTriggers.map((trigger) => normalizeTriggerWord(trigger)));
+  const skippedTriggers = importTriggers.filter((trigger) => {
+    const key = normalizeTriggerWord(trigger);
+    return key.length > 0 && !keptTriggerKeys.has(key);
+  });
   const matchingOfficialPreset =
     importMode === "bundle" ? null : await presetRepository.findMatchingOfficialPresetForImport(presetData);
   const createdAsPointer = matchingOfficialPreset !== null;
-  const displayedTriggers = uniqueTriggers;
-  const hasNoTriggers = displayedTriggers.length === 0;
+  const hasNoTriggers = uniqueTriggers.length === 0;
 
   // Alters copy structural config from the main persona, so it must exist.
   const mainPersona = allPersonas.find((persona) => !persona.is_alter);
@@ -259,8 +264,9 @@ export async function importAlterPreset(params: ImportAlterPresetParams): Promis
     ok: true,
     personaId: newTomoriId,
     nickname: presetData.tomori_nickname,
-    displayedTriggers,
-    uniqueTriggerCount: uniqueTriggers.length,
+    triggers: uniqueTriggers,
+    skippedTriggers,
+    reusedLineage: identityMode === "preserve" && (createdAsPointer || importedLineageId !== null),
     usedMainAvatarFallback,
     hasNoTriggers,
     mainPersonaNickname: mainPersona.persona_nickname,

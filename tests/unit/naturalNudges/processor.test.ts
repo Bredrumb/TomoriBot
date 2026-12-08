@@ -23,7 +23,9 @@ import {
   DAY_MS,
   IDLE_NUDGE_DAILY_PLANNER_CAPS,
   MAX_PLANNER_NUDGES,
+  MAX_SCANNED_CHANNELS,
   NATURAL_NUDGE_FAILURE_COOLDOWN_MS,
+  PLANNER_HISTORY_MESSAGES,
   PLANNER_RECENT_TOPICS,
 } from "@/modules/natural-nudges/runtime/tuning";
 import * as leases from "@/utils/cluster/shardLeases";
@@ -38,7 +40,9 @@ import { createGuildTextChannel } from "../../helpers/discordChannels";
 const SERVER_ID = 7;
 const PERSONA_ID = 5;
 const PARTNER_ID = 6;
+const CLIENT_USER_ID = "1300000000000000009";
 const CHANNEL_IDS = ["1300000000000000001", "1300000000000000002"];
+const fetchRecentMessages = channelsModule.fetchRecentMessages;
 const spies: Array<{ mockRestore: () => void }> = [];
 
 afterEach(() => {
@@ -78,7 +82,7 @@ function fixture(category: NaturalNudgeCategory = "start_topic") {
       },
     ]),
   );
-  const channels = CHANNEL_IDS.map((id) => ({
+  const channels: channelsModule.NudgeChannel[] = CHANNEL_IDS.map((id) => ({
     channel: Object.assign(createGuildTextChannel(id, { guildId: "fixture-guild" }), {
       name: "art-gallery",
       topic: "Artwork welcome.",
@@ -97,6 +101,7 @@ function fixture(category: NaturalNudgeCategory = "start_topic") {
       }) as Message,
   );
   const client = {
+    user: { id: CLIENT_USER_ID },
     isReady: () => true,
     guilds: { cache: new Collection([["fixture-guild", {}]]) },
     channels: { cache: new Collection() },
@@ -110,8 +115,8 @@ function fixture(category: NaturalNudgeCategory = "start_topic") {
     activity: null,
   };
   const drawTarget = spyOn(targetsModule, "drawPingUserTarget").mockResolvedValue(target);
-  const readMessages = spyOn(channelsModule, "fetchRecentMessages").mockImplementation(async (channel) =>
-    channel.id === CHANNEL_IDS[0] ? messages : [],
+  const readMessages = spyOn(channelsModule, "fetchRecentMessages").mockImplementation(async (channel, limit) =>
+    channel.id === CHANNEL_IDS[0] ? messages.slice(-limit) : [],
   );
   const tools = spyOn(toolsModule, "loadChannelAvailableToolNames").mockResolvedValue(new Set(["generate_image"]));
   const customs = spyOn(naturalNudgeRepository, "listCustomIdleNudges").mockResolvedValue([]);
@@ -706,6 +711,131 @@ describe("server nudge tuning", () => {
     await processor.processDueIdleNudges();
     expect(run).toHaveBeenCalledTimes(1);
     expect(run.mock.calls[0][0].plannerChannels.map((channel) => channel.channel.id)).toEqual([CHANNEL_IDS[1]]);
+  });
+
+  it("offers a quiet channel after a member replies and skips one where a persona spoke last", async () => {
+    const { processor, run, readMessages } = fixture();
+    const personaReply = {
+      id: "1300000000000000013",
+      author: { id: CLIENT_USER_ID, bot: true },
+      webhookId: null,
+      system: false,
+      createdTimestamp: Date.now() - 3 * 60 * 60 * 1000,
+    } as Message;
+    const memberReply = {
+      ...personaReply,
+      id: "1300000000000000014",
+      author: { id: "1300000000000000015", bot: false },
+      createdTimestamp: personaReply.createdTimestamp + 1000,
+    } as Message;
+    const earlierPersonaReply = { ...personaReply, id: "1300000000000000012" } as Message;
+    readMessages.mockImplementation(async (channel, limit) =>
+      channel.id === CHANNEL_IDS[0] ? [personaReply] : [earlierPersonaReply, memberReply].slice(-limit),
+    );
+
+    await processor.processDueIdleNudges();
+
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(run.mock.calls[0][0].plannerChannels.map((channel) => channel.channel.id)).toEqual([CHANNEL_IDS[1]]);
+  });
+
+  it.each([
+    1,
+    MAX_SCANNED_CHANNELS,
+  ])("reaches an eligible persona past %i persona-ended channels", async (blockedCount) => {
+    const now = new Date();
+    setSystemTime(now);
+    const { processor, run, readMessages, channels, config } = fixture();
+    const eligible = channels[1];
+    const blocked = Array.from({ length: blockedCount }, (_, index) => ({
+      channel: createGuildTextChannel(String(1300000000000000100n + BigInt(index)), { guildId: "fixture-guild" }),
+      quietSinceMs: null,
+    }));
+    channels.splice(0, channels.length, eligible, ...blocked);
+    config.channel_disc_ids = channels.map(({ channel }) => channel.id);
+    spyOn(configCache, "readNaturalNudgeGate").mockResolvedValue({
+      serverId: SERVER_ID,
+      config,
+      channelIds: new Set(config.channel_disc_ids),
+      heat: 50,
+    });
+    const whitelist = await whitelistRepository.checkChannelWhitelist("fixture-guild", eligible.channel.id);
+    spyOn(whitelistRepository, "checkChannelWhitelist").mockImplementation(async (_serverId, id) => ({
+      ...whitelist,
+      hasActiveWhitelist: true,
+      hasActivePersonaWhitelist: true,
+      restrictedPersonaIds: [PERSONA_ID, PARTNER_ID],
+      whitelistedPersonaIds: [id === eligible.channel.id ? PARTNER_ID : PERSONA_ID],
+    }));
+    readMessages.mockImplementation(async (channel) => [
+      {
+        id: String(BigInt(channel.id) + 1000n),
+        author: {
+          id: channel.id === eligible.channel.id ? "1300000000000000015" : CLIENT_USER_ID,
+          bot: channel.id !== eligible.channel.id,
+        },
+        webhookId: null,
+        system: false,
+        createdTimestamp: Date.now() - 3 * 60 * 60 * 1000,
+        content: "An earlier art discussion.",
+      } as Message,
+    ]);
+
+    await processor.processDueIdleNudges();
+    if (blockedCount === MAX_SCANNED_CHANNELS) {
+      expect(readMessages).toHaveBeenCalledTimes(MAX_SCANNED_CHANNELS);
+      expect(modelModule.resolvePlannerModel).not.toHaveBeenCalled();
+      expect(run).not.toHaveBeenCalled();
+      setSystemTime(new Date(now.getTime() + 60_000));
+      await processor.processDueIdleNudges();
+    }
+
+    expect(run).toHaveBeenCalledTimes(1);
+    const [attempt] = run.mock.calls[0];
+    expect(attempt.persona.persona_id).toBe(PARTNER_ID);
+    expect(attempt.plannerChannels.map(({ channel }) => channel.id)).toEqual([eligible.channel.id]);
+    expect(readMessages).toHaveBeenCalledTimes(blockedCount + 1);
+    expect(readMessages.mock.calls.every(([, limit]) => limit === PLANNER_HISTORY_MESSAGES)).toBe(true);
+  });
+
+  it("skips the planner when Discord cannot supply channel history", async () => {
+    const { processor, run, readMessages, channels } = fixture();
+    readMessages.mockImplementation(fetchRecentMessages);
+    for (const { channel } of channels) {
+      Object.assign(channel, {
+        messages: {
+          fetch: async () => {
+            throw new Error("Discord history unavailable");
+          },
+        },
+      });
+    }
+
+    await processor.processDueIdleNudges();
+
+    expect(run).not.toHaveBeenCalled();
+    expect(modelModule.resolvePlannerModel).not.toHaveBeenCalled();
+    expect(metricSampleRepository.recordSample).toHaveBeenCalledWith(
+      "natural_nudge_idle",
+      expect.objectContaining({ reason: "history_unavailable" }),
+    );
+  });
+
+  it.each(["shutdown", "ownership loss"])("stops scanning when %s interrupts a history read", async (stop) => {
+    const { processor, readMessages, run } = fixture();
+    const controller = new AbortController();
+    let ownsServer = true;
+    readMessages.mockImplementationOnce(async () => {
+      if (stop === "shutdown") controller.abort();
+      else ownsServer = false;
+      return [];
+    });
+
+    await processor.processDueIdleNudges({ signal: controller.signal, hasOwnership: () => ownsServer });
+
+    expect(readMessages).toHaveBeenCalledTimes(1);
+    expect(modelModule.resolvePlannerModel).not.toHaveBeenCalled();
+    expect(run).not.toHaveBeenCalled();
   });
 
   it("re-reads a channel's replies after its idle nudge only until one is found", async () => {

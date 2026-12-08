@@ -245,8 +245,7 @@ export function shouldBotReply(
       isPersonaAllowed(mainPersona)) ||
     isScopedAlwaysReplyHit ||
     isPersonalAutoTriggerHit ||
-    resolveWelcomeReplyPersona(message, tomoriState, allPersonas, allowedPersonaIds, isSelfMessage, isDtmActive) !==
-      undefined;
+    resolveWelcomeReplyPersona(message, tomoriState, allPersonas, allowedPersonaIds, isSelfMessage) !== undefined;
 
   const isMatrixReplyToPersona = isMatrixRelayMessage && pendingMatrixReplyChannels.delete(message.channelId);
   const effectiveTriggersActive = isDtmActive ? triggersActiveDeliberate : triggersActive;

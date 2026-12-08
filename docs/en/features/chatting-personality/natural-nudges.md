@@ -11,6 +11,7 @@ Natural Nudges lets your personas speak without being mentioned:
   - They slow down when nobody answers and stop after several unanswered nudges, until someone
     talks to TomoriBot again.
   - A channel gets no new idle nudge until a member replies to the last one there.
+  - They skip a channel when its latest message is from a TomoriBot persona.
 - **Active nudges** join conversations about a persona's interests.
 
 The pace follows your server's [Heat](#heat), with an optional saved adjustment.

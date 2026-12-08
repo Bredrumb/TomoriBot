@@ -3,6 +3,7 @@ import {
   ChannelType,
   Collection,
   PermissionFlagsBits,
+  PermissionsBitField,
   type Client,
   type GuildTextBasedChannel,
   type Message,
@@ -138,25 +139,25 @@ describe("boundary clipping", () => {
 });
 
 describe("resolveAllowedChannels", () => {
-  it("excludes readable channels without send permission and admits them after permission changes", async () => {
-    let canSend = false;
-    const checked: bigint[] = [];
+  it("requires permission to view, read, and send before admitting an idle channel", async () => {
+    const permissions = new PermissionsBitField([
+      PermissionFlagsBits.ViewChannel,
+      PermissionFlagsBits.ReadMessageHistory,
+    ]);
     const channel = {
       id: DELETED_CHANNEL,
       type: ChannelType.GuildText,
       guild: { members: { me: { id: "bot" } } },
-      permissionsFor: () => ({
-        has: (permission: bigint) => {
-          checked.push(permission);
-          return canSend;
-        },
-      }),
+      permissionsFor: () => permissions,
     };
     const client = clientWithFetch(async () => channel);
     expect(await resolveAllowedChannels(client, [channel.id])).toEqual([]);
-    canSend = true;
+    permissions.add(PermissionFlagsBits.SendMessages).remove(PermissionFlagsBits.ReadMessageHistory);
+    expect(await resolveAllowedChannels(client, [channel.id])).toEqual([]);
+    permissions.add(PermissionFlagsBits.ReadMessageHistory).remove(PermissionFlagsBits.ViewChannel);
+    expect(await resolveAllowedChannels(client, [channel.id])).toEqual([]);
+    permissions.add(PermissionFlagsBits.ViewChannel);
     expect((await resolveAllowedChannels(client, [channel.id])).map((entry) => entry.channel.id)).toEqual([channel.id]);
-    expect(checked).toEqual([PermissionFlagsBits.SendMessages, PermissionFlagsBits.SendMessages]);
     channel.guild.members.me = null as never;
     expect(await resolveAllowedChannels(client, [channel.id])).toEqual([]);
   });
