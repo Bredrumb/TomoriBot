@@ -18,6 +18,7 @@ import {
 import { validateAndFallbackPanelPayload } from "@/utils/discord/ui/interactionCore";
 import { ColorCode, log } from "@/utils/misc/logger";
 import { importAlterPreset } from "@/utils/persona/importAlterPreset";
+import { formatPersonaImportSummary } from "@/utils/persona/importSummary";
 import { localizer } from "@/utils/text/localizer";
 import type { PresetExportData } from "@/types/preset/presetExport";
 import { localizedStatusTitle } from "@/utils/discord/ui/statusTitle";
@@ -202,13 +203,13 @@ export function attachImportNowCollector(params: ImportNowCollectorParams): void
             .setColor(followUpColor)
             .setTitle(localizedStatusTitle(locale, "commands.persona.import.alter_success_title", followUpColor))
             .setDescription(
-              localizer(locale, "commands.persona.import.alter_success_confirmation", {
+              formatPersonaImportSummary(locale, {
                 nickname: result.nickname,
-                trigger_count: result.uniqueTriggerCount,
-              }) +
-                (presetData.lorebook_entries !== undefined
-                  ? `\n\n${localizer(locale, "commands.persona.import.lorebook_count", { count: presetData.lorebook_entries.length })}`
-                  : ""),
+                personaType: "alter",
+                triggers: result.triggers,
+                skippedTriggers: result.skippedTriggers,
+                lorebookEntryCount: presetData.lorebook_entries?.length,
+              }),
             ),
         ],
         flags: MessageFlags.Ephemeral,

@@ -6,6 +6,7 @@ import {
   buildMatcherEvidence,
   fetchRecentMessages,
   isHumanMessage,
+  isPersonaMessage,
   resolveEffectiveChannelIds,
 } from "@/modules/natural-nudges/runtime/channels";
 import { isNaturalNudgeServerActive, readNaturalNudgeGate } from "@/modules/natural-nudges/runtime/configCache";
@@ -53,11 +54,7 @@ import { isChannelProcessingLocked, tomoriChat } from "@/events/messageCreate/to
 import { getCachedAllPersonas } from "@/utils/cache/tomoriStateCache";
 import { isDeliveredTurnResult } from "@/utils/chat/postTurnEffects";
 import type { GenerationTurnResult } from "@/utils/chat/types";
-import {
-  getCachedImpersonatedUserIdForWebhook,
-  resolvePersonaForMessage,
-  verifyMessageWebhook,
-} from "@/utils/chat/webhookIdentity";
+import { resolvePersonaForMessage, verifyMessageWebhook } from "@/utils/chat/webhookIdentity";
 import { statRepository } from "@/utils/db/repositories";
 import { personaRepository } from "@/utils/db/repositories/PersonaRepository";
 import { whitelistRepository } from "@/utils/db/repositories/WhitelistRepository";
@@ -142,11 +139,6 @@ const counter = new ActiveNudgeCounter();
 const checkBudget = new ActiveNudgeCheckBudget();
 const watches = new Map<string, ChannelWatch>();
 
-async function isPersonaMessage(client: Client, message: Message): Promise<boolean> {
-  if (!message.webhookId) return message.author.id === client.user?.id;
-  return (await verifyMessageWebhook(message)) && !getCachedImpersonatedUserIdForWebhook(message.webhookId);
-}
-
 export interface ActiveNudgeCheck {
   client: Client;
   channel: GuildTextBasedChannel;
@@ -165,7 +157,7 @@ export async function observeActiveNudgeMessage(client: Client, message: Message
   if (!isHumanMessage(message)) {
     // Only a channel already counting or watched has anything to reset, so other bot traffic costs nothing.
     if (!counter.isTracking(listedChannelId) && !watches.has(channelId)) return;
-    if (!(await isPersonaMessage(client, message))) return;
+    if (!(await isPersonaMessage(message, client.user?.id))) return;
     counter.reset(listedChannelId, Date.now());
     const watch = watches.get(channelId);
     if (watch) watch.personaSpoke = true;
@@ -241,11 +233,12 @@ export function buildMatcherOptions(
   };
 }
 
-function spokeInWindow(
+async function spokeInWindow(
   window: readonly Message[],
   personas: readonly TomoriState[],
   clientUserId: string | undefined,
-): Set<number> {
+): Promise<Set<number>> {
+  await Promise.all(window.filter((message) => message.webhookId).map((message) => verifyMessageWebhook(message)));
   const spoke = new Set<number>();
   for (const message of window) {
     const personaId = resolvePersonaForMessage(message, personas, clientUserId)?.persona_id;
@@ -430,7 +423,8 @@ export async function runActiveNudgeCheck(
     if (typeof settings === "string") return finish("aborted", "a", settings);
     const { speakers, configs } = await loadSpeakers(check, personas);
     const window = await fetchRecentMessages(check.channel, ACTIVE_NUDGE_WINDOW_MESSAGES);
-    const spoke = spokeInWindow(window, personas, check.client.user?.id);
+    if (!window) return finish("aborted", "a", "no_evidence");
+    const spoke = await spokeInWindow(window, personas, check.client.user?.id);
     const { options: matcherOptions, owners } = buildMatcherOptions(
       speakers.filter((persona) => !spoke.has(persona.persona_id)),
       configs,
@@ -544,9 +538,10 @@ async function recheckBeforeSend(
   if (watch.humans < ACTIVE_NUDGE_STALE_HUMAN_MESSAGES) return { reason: null };
 
   const window = await fetchRecentMessages(check.channel, ACTIVE_NUDGE_WINDOW_MESSAGES);
+  if (!window) return { reason: "window_gone" };
   const evidence = await buildMatcherEvidence(window, check.guildId);
   if (!evidence) return { reason: "window_gone" };
-  if (spokeInWindow(window, personas, check.client.user?.id).has(speaker.persona_id))
+  if ((await spokeInWindow(window, personas, check.client.user?.id)).has(speaker.persona_id))
     return { reason: "persona_spoke" };
   let requested = false;
   const rematched = await matchActiveNudge({

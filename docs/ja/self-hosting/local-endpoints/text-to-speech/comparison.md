@@ -25,14 +25,14 @@ sidebar:
 
 | エンジン | Windowsネイティブ<sup>(1)</sup><br/>（RTX 4070 Ti SUPER） | Linux / WSL2 | macOS<br/>（Apple Silicon） | 音声サンプル |
 |---|---|---|---|---|
-| [Fish Audio S2 Pro](/self-hosting/local-endpoints/text-to-speech/fishs2/) | 約8〜10分<sup>(2)</sup><br/>*(~65× RTF)* | 未計測 | 未計測 | <audio controls preload="none" src="/audio/tts/fish-s2-pro.wav"></audio> |
-| [Chatterbox（Turbo、デフォルト）](/self-hosting/local-endpoints/text-to-speech/chatterbox/) | 約5.0秒 *(8.7秒のクリップ)*<br/>0.57× RTF | 未計測 | 未計測 | <audio controls preload="none" src="/audio/tts/chatterbox-turbo.wav"></audio> |
-| [Chatterbox（Nano）](/self-hosting/local-endpoints/text-to-speech/chatterbox/) | 約3.0秒 *(8.0秒のクリップ)*<br/>0.38× RTF | 未計測 | 未計測 | <audio controls preload="none" src="/audio/tts/chatterbox-nano.wav"></audio> |
-| [Chatterbox（Standard）](/self-hosting/local-endpoints/text-to-speech/chatterbox/) | 約6.0秒 *(7.8秒のクリップ)*<br/>0.77× RTF | 未計測 | 未計測 | <audio controls preload="none" src="/audio/tts/chatterbox.wav"></audio> |
-| [MOSS-TTS](/self-hosting/local-endpoints/text-to-speech/moss/) | 約12.0秒 *(8.8秒のクリップ)*<br/>1.36× RTF | 未計測 | 未計測 | <audio controls preload="none" src="/audio/tts/moss-tts.wav"></audio> |
-| [CosyVoice 3](/self-hosting/local-endpoints/text-to-speech/cosyvoice3/) | 約6.0秒 *(13.9秒のクリップ)*<br/>0.43× RTF | 未計測 | 未計測 | <audio controls preload="none" src="/audio/tts/cosy-voice-3.wav"></audio> |
-| [VoxCPM2](/self-hosting/local-endpoints/text-to-speech/voxcpm2/) | 約8.0秒 *(7.4秒のクリップ)*<br/>1.09× RTF | 未計測 | 未計測 | <audio controls preload="none" src="/audio/tts/voxcpm2.wav"></audio> |
-| [Qwen3-TTS](/self-hosting/local-endpoints/text-to-speech/qwen3tts/) | 約10.0秒 *(9.2秒のクリップ)*<br/>1.09× RTF | 未計測 | 未計測 | <audio controls preload="none" src="/audio/tts/qwen3-tts.wav"></audio> |
+| [Fish Audio S2 Pro](/self-hosting/local-endpoints/text-to-speech/fishs2/) | 約8〜10分<sup>(2)</sup><br/>*(~65× RTF)* | 未計測 | 未計測 | <audio controls preload="none" src="/audio/tts/fish-s2-pro.mp3"></audio> |
+| [Chatterbox（Turbo、デフォルト）](/self-hosting/local-endpoints/text-to-speech/chatterbox/) | 約5.0秒 *(8.7秒のクリップ)*<br/>0.57× RTF | 未計測 | 未計測 | <audio controls preload="none" src="/audio/tts/chatterbox-turbo.mp3"></audio> |
+| [Chatterbox（Nano）](/self-hosting/local-endpoints/text-to-speech/chatterbox/) | 約3.0秒 *(8.0秒のクリップ)*<br/>0.38× RTF | 未計測 | 未計測 | <audio controls preload="none" src="/audio/tts/chatterbox-nano.mp3"></audio> |
+| [Chatterbox（Standard）](/self-hosting/local-endpoints/text-to-speech/chatterbox/) | 約6.0秒 *(7.8秒のクリップ)*<br/>0.77× RTF | 未計測 | 未計測 | <audio controls preload="none" src="/audio/tts/chatterbox.mp3"></audio> |
+| [MOSS-TTS](/self-hosting/local-endpoints/text-to-speech/moss/) | 約12.0秒 *(8.8秒のクリップ)*<br/>1.36× RTF | 未計測 | 未計測 | <audio controls preload="none" src="/audio/tts/moss-tts.mp3"></audio> |
+| [CosyVoice 3](/self-hosting/local-endpoints/text-to-speech/cosyvoice3/) | 約6.0秒 *(13.9秒のクリップ)*<br/>0.43× RTF | 未計測 | 未計測 | <audio controls preload="none" src="/audio/tts/cosy-voice-3.mp3"></audio> |
+| [VoxCPM2](/self-hosting/local-endpoints/text-to-speech/voxcpm2/) | 約8.0秒 *(7.4秒のクリップ)*<br/>1.09× RTF | 未計測 | 未計測 | <audio controls preload="none" src="/audio/tts/voxcpm2.mp3"></audio> |
+| [Qwen3-TTS](/self-hosting/local-endpoints/text-to-speech/qwen3tts/) | 約10.0秒 *(9.2秒のクリップ)*<br/>1.09× RTF | 未計測 | 未計測 | <audio controls preload="none" src="/audio/tts/qwen3-tts.mp3"></audio> |
 
 - <sup>(1)</sup> **テスト環境**：NVIDIA GeForce RTX 4070 Ti SUPER（16 GB GDDR6X、Ada Lovelace）を搭載したWindows 11（ネイティブ実行）で、26.6秒・24 kHzモノラルの参照音声サンプルと、それに対応する逐語的な文字起こしを使用。
 - <sup>(2)</sup> **Fish Audio S2 Pro**：Windowsでの実行は、トークンごとに76層の評価にわたるCUDAカーネル起動の遅延により、未コンパイルのeagerモードで実行されます（~65× RTF）。このディスパッチストールを回避するため、OpenAI Tritonコンパイラ融合（`torch.compile`）を備えたLinuxまたはWSL2での実行を推奨します。
@@ -49,7 +49,7 @@ sidebar:
 
 | エンジン | Windowsネイティブ<sup>(1)</sup><br/>（RTX 4070 Ti SUPER） | Linux / WSL2 | macOS<br/>（Apple Silicon） | 音声サンプル |
 |---|---|---|---|---|
-| [IrodoriTTS](/self-hosting/local-endpoints/text-to-speech/irodoritts/) | 約4.0秒 *(8.5秒のクリップ)*<br/>0.47× RTF | 未計測 | 未計測 | <audio controls preload="none" src="/audio/tts/irodori.wav"></audio> |
+| [IrodoriTTS](/self-hosting/local-endpoints/text-to-speech/irodoritts/) | 約4.0秒 *(8.5秒のクリップ)*<br/>0.47× RTF | 未計測 | 未計測 | <audio controls preload="none" src="/audio/tts/irodori.mp3"></audio> |
 
 - <sup>(1)</sup> 同じRTX 4070 Ti SUPER搭載Windows 11のテスト環境で計測。
 

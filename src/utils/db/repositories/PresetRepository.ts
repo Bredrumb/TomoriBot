@@ -1080,7 +1080,6 @@ class PresetRepository {
             nickname: validatedImportData.tomori_nickname,
             attributeCount: validatedImportData.attribute_list.length,
             dialogueCount: validatedImportData.sample_dialogues_in.length,
-            triggerWordCount: validatedImportData.trigger_words.length,
           },
           mainPersonaIsPointer: !validatedImportData.speech_voice_design_prompt,
         };
@@ -1228,7 +1227,6 @@ class PresetRepository {
           nickname: validatedImportData.tomori_nickname,
           attributeCount: validatedImportData.attribute_list.length,
           dialogueCount: validatedImportData.sample_dialogues_in.length,
-          triggerWordCount: validatedImportData.trigger_words.length,
         },
         mainPersonaIsPointer: false,
       };

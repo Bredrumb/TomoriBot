@@ -6,7 +6,7 @@ import { MessageFlags, EmbedBuilder, AttachmentBuilder } from "discord.js";
 import { localizer } from "../../utils/text/localizer";
 import { log, ColorCode } from "../../utils/misc/logger";
 import { replyInfoEmbed } from "../../utils/discord/interactionHelper";
-import type { PersonaSpriteRow, UserRow } from "../../types/db/schema";
+import type { PersonaSpriteRow, TomoriState, UserRow } from "../../types/db/schema";
 import type { StandardEmbedOptions } from "@/types/discord/embed";
 import { memoryGuard, IMPORT_LIMITS, reserveImportQuota } from "../../utils/security/rateLimiter";
 import { invalidateTomoriStateCache } from "../../utils/cache/tomoriStateCache";
@@ -14,7 +14,8 @@ import { presetRepository } from "@/utils/db/repositories/PresetRepository";
 import type { PresetExportData } from "../../types/preset/presetExport";
 import { extractMetadataFromPNG, extractSillyTavernMetadataFromPNG } from "../../utils/image/pngMetadata";
 import { validatePNGBuffer } from "../../utils/image/avatarHelper";
-import { personaRepository } from "@/utils/db/repositories";
+import { personaRepository, serverMemoryRepository } from "@/utils/db/repositories";
+import { formatPersonaImportSummary, type ImportedMemories } from "@/utils/persona/importSummary";
 import { buildExportFilename } from "@/utils/discord/attachmentFilename";
 import { safeDownload } from "@/utils/security/safeDownload";
 import { dedupeTriggerWords, parseTriggerWordListInput } from "@/utils/text/triggerWords";
@@ -302,6 +303,16 @@ function localizeError(locale: string, errorString: string): string {
   }
 
   return localizer(locale, key);
+}
+
+async function summarizeImportedMemories(
+  reusedLineage: boolean,
+  persona: TomoriState | undefined,
+): Promise<ImportedMemories | undefined> {
+  if (!reusedLineage) return { mode: "fresh" };
+  if (!persona) return undefined;
+  const serverCounts = await serverMemoryRepository.memoryCountsByLineage(persona.server_id);
+  return { mode: "kept", serverCount: serverCounts.get(persona.persona_lineage_id) ?? 0 };
 }
 
 async function persistImportedMainAvatar(serverDiscId: string, avatarImageBuffer: Buffer): Promise<void> {
@@ -827,12 +838,14 @@ export async function importPersona(
         }
       }
 
+      const importedMain = (await personaRepository.loadAllForServer(serverDiscId)).find(
+        (persona) => !persona.is_alter,
+      );
       if (resolvedImport.bundle) {
-        const target = (await personaRepository.loadAllForServer(serverDiscId)).find((persona) => !persona.is_alter);
         if (
-          !target ||
+          !importedMain ||
           !(await restorePersonaBundleAssets({
-            persona: target,
+            persona: importedMain,
             serverDiscId,
             bundle: resolvedImport.bundle,
             previousSprites: spritesBeforeImport,
@@ -910,21 +923,17 @@ export async function importPersona(
       }
 
       const descriptionLines = [
-        localizer(locale, "commands.persona.import.success_description", {
+        formatPersonaImportSummary(locale, {
           nickname: itemsImported.nickname,
-          attribute_count: itemsImported.attributeCount,
-          dialogue_count: itemsImported.dialogueCount,
-          trigger_word_count: itemsImported.triggerWordCount,
+          personaType: "main",
+          triggers: presetData.trigger_words,
+          attributeCount: itemsImported.attributeCount,
+          dialogueCount: itemsImported.dialogueCount,
+          bundle: resolvedImport.bundle,
+          lorebookEntryCount: presetData.lorebook_entries?.length,
+          memories: await summarizeImportedMemories(identityMode === "preserve", importedMain),
         }),
       ];
-      if (resolvedImport.bundle)
-        descriptionLines.push(localizer(locale, "commands.persona.import.bundle_assets_restored_description"));
-
-      if (presetData.lorebook_entries !== undefined) {
-        descriptionLines.push(
-          localizer(locale, "commands.persona.import.lorebook_count", { count: presetData.lorebook_entries.length }),
-        );
-      }
       if (failedSpriteStorageDeletes > 0) {
         descriptionLines.push(
           localizer(locale, "commands.persona.import.sprite_storage_cleanup_partial_description", {
@@ -1022,7 +1031,7 @@ export async function importPersona(
               descriptionVars: { permission: missingPostPermission },
             }
           : {
-              descriptionKey: "commands.persona.import.success_confirmation",
+              descriptionKey: "commands.persona.import.imported_confirmation",
               descriptionVars: { nickname: itemsImported.nickname },
             }),
         color: confirmationColor,
@@ -1082,13 +1091,13 @@ export async function importPersona(
         return;
       }
 
+      const importedAlter = (await personaRepository.loadAllForServer(serverDiscId)).find(
+        (persona) => persona.persona_id === alterResult.personaId,
+      );
       if (resolvedImport.bundle) {
-        const target = (await personaRepository.loadAllForServer(serverDiscId)).find(
-          (persona) => persona.persona_id === alterResult.personaId,
-        );
         if (
-          !target ||
-          !(await restorePersonaBundleAssets({ persona: target, serverDiscId, bundle: resolvedImport.bundle }))
+          !importedAlter ||
+          !(await restorePersonaBundleAssets({ persona: importedAlter, serverDiscId, bundle: resolvedImport.bundle }))
         ) {
           await replyInfoEmbed(interaction, locale, {
             titleKey: "commands.persona.import.failed_title",
@@ -1102,21 +1111,18 @@ export async function importPersona(
       const alterEmbedColor =
         alterResult.hasNoTriggers || alterResult.usedMainAvatarFallback ? ColorCode.WARN : ColorCode.SUCCESS;
       const alterDescriptionParts = [
-        localizer(locale, "commands.persona.import.alter_success_description", {
+        formatPersonaImportSummary(locale, {
           nickname: alterResult.nickname,
-          trigger_count: alterResult.displayedTriggers.length,
-          triggers: alterResult.displayedTriggers.length > 0 ? alterResult.displayedTriggers.join(", ") : "N/A",
+          personaType: "alter",
+          triggers: alterResult.triggers,
+          skippedTriggers: alterResult.skippedTriggers,
+          attributeCount: presetData.attribute_list.length,
+          dialogueCount: presetData.sample_dialogues_in.length,
+          bundle: resolvedImport.bundle,
+          lorebookEntryCount: presetData.lorebook_entries?.length,
+          memories: await summarizeImportedMemories(alterResult.reusedLineage, importedAlter),
         }),
       ];
-      if (resolvedImport.bundle)
-        alterDescriptionParts.push(
-          `\n\n${localizer(locale, "commands.persona.import.bundle_assets_restored_description")}`,
-        );
-      if (presetData.lorebook_entries !== undefined) {
-        alterDescriptionParts.push(
-          `\n\n${localizer(locale, "commands.persona.import.lorebook_count", { count: presetData.lorebook_entries.length })}`,
-        );
-      }
       if (alterResult.usedMainAvatarFallback) {
         alterDescriptionParts.push(
           `\n\n${localizer(locale, "commands.persona.import.alter_avatar_fallback_main", {
@@ -1170,8 +1176,8 @@ export async function importPersona(
               descriptionVars: { permission: missingAlterPostPermission },
             }
           : {
-              descriptionKey: "commands.persona.import.alter_success_confirmation",
-              descriptionVars: { nickname: alterResult.nickname, trigger_count: alterResult.uniqueTriggerCount },
+              descriptionKey: "commands.persona.import.imported_confirmation",
+              descriptionVars: { nickname: alterResult.nickname },
             }),
         color: alterEmbedColor,
       });

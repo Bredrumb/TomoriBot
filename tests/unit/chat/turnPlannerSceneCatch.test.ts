@@ -154,10 +154,17 @@ describe("a member replying to their welcome", () => {
     expect(await planImplicitReply("juno, where should I start?", { welcome: true })).toEqual([
       JUNO.persona_id as number,
     ]);
+    expect(await planImplicitReply("@juno, where should I start?", { welcome: true, personalDtm: "on" })).toEqual([
+      JUNO.persona_id as number,
+    ]);
   });
 
-  it("respects deliberate triggers and persona access", async () => {
-    expect(await planImplicitReply("Thanks!", { welcome: true, personalDtm: "on" })).toEqual([]);
-    expect(await planImplicitReply("Thanks!", { welcome: true, allowedPersonaIds: new Set([5, 7]) })).toEqual([]);
+  it("allows the welcome follow-up in personal deliberate trigger mode and respects persona access", async () => {
+    expect(await planImplicitReply("Thanks!", { welcome: true, personalDtm: "on" })).toEqual([
+      BAU.persona_id as number,
+    ]);
+    expect(
+      await planImplicitReply("Thanks!", { welcome: true, personalDtm: "on", allowedPersonaIds: new Set([5, 7]) }),
+    ).toEqual([]);
   });
 });
