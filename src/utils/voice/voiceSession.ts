@@ -91,6 +91,7 @@ export interface VoiceSession {
   connection: VoiceConnection;
   player: AudioPlayer;
   endpointer: TurnEndpointer;
+  live?: { speakerId: string; packet(frame: Buffer): void; say(text: string): Promise<boolean> };
   onTurn?: (turn: VoiceTurn) => Promise<void>;
   onSilence?: () => void;
   onMemberJoin?: (userId: string) => void;
@@ -318,6 +319,10 @@ export function startVoiceSession(params: {
     },
     changed: (id) => {
       if (voiceChannel.guild.voiceStates.cache.get(id)?.channelId !== session.room.channelId) return;
+      if (session.live) {
+        stopVoiceSession(guildId, session);
+        return;
+      }
       session.room.members.delete(id);
       void admitRoomMember(session, voiceChannel.guild, id);
     },
@@ -342,6 +347,10 @@ export function startVoiceSession(params: {
       } else if (previous.status !== VoiceConnectionStatus.Ready) {
         resetVoiceSilenceClock(session);
       }
+      return;
+    }
+    if (previous.status === VoiceConnectionStatus.Ready && session.live) {
+      stopVoiceSession(guildId, session);
       return;
     }
     if (previous.status === VoiceConnectionStatus.Ready) resetRoomWork(session);
@@ -515,6 +524,10 @@ export async function restoreVoiceRoomMembers(client: Client, guild: Guild): Pro
   const session = getVoiceSession(guild.id);
   if (!session || session.client !== client || !session.room.activated) return;
   const room = session.room;
+  if (session.live) {
+    stopVoiceSession(guild.id, session);
+    return;
+  }
   const channel = guild.channels.cache.get(room.channelId);
   if (guild.members.me?.voice.channelId !== room.channelId || channel?.type !== ChannelType.GuildVoice) {
     stopVoiceSession(guild.id, session);
@@ -566,7 +579,7 @@ async function activateVoiceRoom(
       (canListen && !canListen())
     )
       return false;
-    if (room.diagnosticsEnabled)
+    if (room.diagnosticsEnabled && !session.live)
       room.diagnostics ??= new VoiceRoomDiagnostics(
         channel,
         locale,
@@ -595,6 +608,17 @@ async function activateVoiceRoom(
 export async function handleVoiceSessionState(client: Client, previous: VoiceState, next: VoiceState): Promise<void> {
   const session = sessions.get(next.guild.id);
   if (!session || session.client !== client) return;
+  if (session.live) {
+    const speaker = next.id === session.live.speakerId;
+    const bot = next.id === client.user?.id;
+    if (
+      ((speaker || bot) && (next.channelId !== session.room.channelId || next.serverMute || next.deaf)) ||
+      (!speaker && !bot && next.channelId === session.room.channelId && next.member?.user.bot !== true)
+    ) {
+      stopVoiceSession(session.guildId, session);
+      return;
+    }
+  }
   if (next.id !== client.user?.id) {
     if (previous.channelId === session.room.channelId && next.channelId !== previous.channelId) {
       session.room.members.delete(next.id);
@@ -845,7 +869,7 @@ function resetRoomWork(session: VoiceSession): void {
   for (const stream of session.connection.receiver.subscriptions.values()) stream.destroy();
 }
 
-function stopVoicePlayback(session: VoiceSession): void {
+export function stopVoicePlayback(session: VoiceSession): void {
   // The voice transport retains a prepared packet when the player stops, so overwrite it with silence.
   if (session.player.stop(true)) session.connection.prepareAudioPacket(OPUS_SILENCE_FRAME);
 }
@@ -855,7 +879,7 @@ function attachReceiveWiring(session: VoiceSession): void {
   const { speaking } = session.connection.receiver;
   speaking.on("start", (id: string) => subscribeVoiceSpeaker(session, id));
   speaking.on("end", (id: string) => {
-    if (canReceiveSpeaker(session, id)) session.endpointer.onSpeakingEnd(id);
+    if (!session.live && canReceiveSpeaker(session, id)) session.endpointer.onSpeakingEnd(id);
   });
 }
 
@@ -874,7 +898,9 @@ function subscribeVoiceSpeaker(session: VoiceSession, id: string): void {
   if (!canReceiveSpeaker(session, id) || receiver.subscriptions.has(id)) return;
   const stream = receiver.subscribe(id);
   stream.on("data", (frame: Buffer) => {
-    if (!stream.destroyed && canReceiveSpeaker(session, id)) session.endpointer.onPacket(id, frame);
+    if (stream.destroyed || !canReceiveSpeaker(session, id)) return;
+    if (!session.live) session.endpointer.onPacket(id, frame);
+    else if (id === session.live.speakerId) session.live.packet(frame);
   });
   stream.on("error", (error: Error) =>
     log.warn(`Voice receive stream error in guild ${session.guildId} user ${id}`, error),

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { CooldownType, PrivacyLevel, type UserRow } from "@/types/db/schema";
 import { getCachedBlacklistStatus } from "@/utils/cache/userCache";
 import { evaluateChatAccess } from "@/utils/chat/admissionGuards";
-import { probeVoiceTextRoute, type WarmedVoiceTextRoute } from "@/utils/chat/generationTurn";
+import { probeVoiceTextRoute, type VoiceGreetingContext, type WarmedVoiceTextRoute } from "@/utils/chat/generationTurn";
 import { isAutochatOverrideChannel } from "@/utils/chat/triggerProcessor";
 import { cooldownRepository } from "@/utils/db/repositories/CooldownRepository";
 import { loadSpeechRoutingPolicy } from "@/utils/db/repositories/SpeechRepository";
@@ -28,10 +28,8 @@ import {
   encodeWavMono,
   voicePcmAudibleRange,
   type VoicePcmAudibleRange,
-  VOICE_FRAME_BYTES,
 } from "@/utils/voice/audio";
 import { prepareSpokenLine } from "@/utils/voice/spokenReplyPlayback";
-import { DISCORD_FRAME_MS } from "@/utils/voice/turnEndpointer";
 import { recordVoiceTranscriptionModel, type RecordVoiceModel } from "@/utils/voice/voiceDiagnostics";
 import { getVoiceRoomIssues, voiceRoomHumanIds } from "@/utils/voice/voiceRoom";
 import { resolveVoiceServerText, resolveVoiceTurnRoutes } from "@/utils/voice/voiceTurnRouting";
@@ -39,8 +37,6 @@ import { resolveVoiceServerText, resolveVoiceTurnRoutes } from "@/utils/voice/vo
 const TEXT_WARMUP_MS = 30_000;
 const STT_WARMUP_MS = 25_000;
 const SPEECH_WARMUP_MS = 60_000;
-const VOICE_GREETING_MAX_CHARS = 120;
-const VOICE_GREETING_MAX_FRAMES = 5_000 / DISCORD_FRAME_MS;
 const FISH_HEALTH_TIMEOUT_MS = 2_000;
 const FISH_HEALTH_MAX_BYTES = 4_096;
 const WARMUP_WAV = encodeWavMono(new Int16Array(16_000), 16_000);
@@ -75,18 +71,18 @@ export async function checkVoiceJoinPrivacy(room: VoiceChannel, callerId: string
   return { levels } as const;
 }
 
-export async function checkVoiceJoin(
+export async function checkVoiceJoinAccess(
   room: VoiceChannel,
   caller: GuildMember,
   user: UserRow,
   interactionId: string,
   diagnostics: boolean,
-  signal: AbortSignal,
+  live: boolean,
 ) {
   const sendBlock = resolveBotSendBlock(room, room.guild.members.me);
   if (sendBlock && "until" in sendBlock) return { issues: [], sendBlock };
   const main = (await personaRepository.loadAllForServer(room.guild.id)).find((persona) => !persona.is_alter);
-  const transcripts = main?.config.voice_transcript_chat_mode ?? false;
+  const transcripts = !live && (main?.config.voice_transcript_chat_mode ?? false);
   const issues: string[] = [...getVoiceRoomIssues(room, caller, transcripts, diagnostics)];
   if (await getCachedBlacklistStatus(room.guild.id, caller.id)) issues.push("room_restricted");
   if (!main?.persona_id) return { issues: [...issues, "persona_missing"] };
@@ -95,26 +91,62 @@ export async function checkVoiceJoin(
 
   const userId = user.user_id ?? null;
   const isAutochatOverride = isAutochatOverrideChannel(main.config, room.id);
-  const [access, routes] = await Promise.all([
-    evaluateChatAccess({
-      isDMChannel: false,
-      isManuallyTriggered: true,
-      isSelfMessage: false,
-      isAutochatOverride,
-      guildDiscId: room.guild.id,
-      fallbackUserDiscId: caller.id,
-      message: { id: interactionId, channelId: room.id },
-      memberRoleDiscIds: caller.roles.cache.map((role) => role.id),
-      effectiveChannelId: room.id,
-      serverId: main.server_id,
-      userId,
-      allPersonas: [main],
-    }),
-    resolveVoiceTurnRoutes({ persona, channel: room, userId, needsTranscription: true, forJoin: true }),
-  ]);
+  const access = await evaluateChatAccess({
+    isDMChannel: false,
+    isManuallyTriggered: true,
+    isSelfMessage: false,
+    isAutochatOverride,
+    guildDiscId: room.guild.id,
+    fallbackUserDiscId: caller.id,
+    message: { id: interactionId, channelId: room.id },
+    memberRoleDiscIds: caller.roles.cache.map((role) => role.id),
+    effectiveChannelId: room.id,
+    serverId: main.server_id,
+    userId,
+    allPersonas: [main],
+  });
   if (main.config.thought_log_channel_disc_id === room.id || access.rejectedByWhitelist) issues.push("room_restricted");
   if (access.allowedPersonaIds && !access.allowedPersonaIds.has(persona.persona_id)) issues.push("persona_restricted");
 
+  const serverRouteOnCooldown = async () =>
+    !isAutochatOverride &&
+    (
+      await cooldownRepository.checkMessageTriggerCooldownWithWhitelist(
+        room.guild.id,
+        caller.id,
+        room.id,
+        main.config.cooldown_type ?? CooldownType.OFF,
+        caller,
+      )
+    ).isOnCooldown;
+  return { issues, context: { persona, userId, serverRouteOnCooldown, transcripts } };
+}
+
+export async function checkVoiceJoin(
+  room: VoiceChannel,
+  caller: GuildMember,
+  user: UserRow,
+  interactionId: string,
+  diagnostics: boolean,
+  signal: AbortSignal,
+) {
+  const { issues, context, sendBlock } = await checkVoiceJoinAccess(
+    room,
+    caller,
+    user,
+    interactionId,
+    diagnostics,
+    false,
+  );
+  if (!context) return { issues, sendBlock };
+  const { persona, userId, serverRouteOnCooldown, transcripts } = context;
+  const routes = await resolveVoiceTurnRoutes({
+    persona,
+    channel: room,
+    userId,
+    needsTranscription: true,
+    forJoin: true,
+  });
   const { text, speech, transcription } = routes;
   if (!text.invocation) {
     issues.push(
@@ -129,7 +161,7 @@ export async function checkVoiceJoin(
     if (speech.failureReason === "missing_api_key") issues.push("speech_key");
     if (
       speech.failureReason === "no_voice" ||
-      !(main.speech_voice_sample_id || main.speech_voice_design_prompt?.trim() || main.speech_voice_id?.trim())
+      !(persona.speech_voice_sample_id || persona.speech_voice_design_prompt?.trim() || persona.speech_voice_id?.trim())
     ) {
       issues.push("speech_voice");
     }
@@ -165,17 +197,6 @@ export async function checkVoiceJoin(
     issues.push("speech_reference_transcript");
   }
 
-  const serverRouteOnCooldown = async () =>
-    !isAutochatOverride &&
-    (
-      await cooldownRepository.checkMessageTriggerCooldownWithWhitelist(
-        room.guild.id,
-        caller.id,
-        room.id,
-        main.config.cooldown_type ?? CooldownType.OFF,
-        caller,
-      )
-    ).isOnCooldown;
   if (text.credentials?.source === "server" && (await serverRouteOnCooldown())) issues.push("caller_cooldown");
   if (!text.invocation || !transcription || transcription.failureReason || speech.failureReason) return { issues };
   return {
@@ -289,14 +310,13 @@ export async function warmVoiceJoin(
   signal: AbortSignal,
   canRequest: () => Promise<boolean>,
   transcriptionProbe: TranscriptionProbe,
-  greetingLocale?: string,
+  greetingContext?: VoiceGreetingContext,
   recordModel?: RecordVoiceModel,
 ): Promise<{ issue: string } | { text: WarmedVoiceTextRoute; greeting?: VoiceGreeting }> {
   const { persona, text, transcription, speech, userId } = ready;
   const serverId = persona.server_id;
   const endpoint = speech.target?.endpoint ?? null;
   const japaneseSpeech = Boolean(endpoint && isIrodoriTtsEndpoint(endpoint));
-  const locale = greetingLocale && (japaneseSpeech ? "ja" : greetingLocale);
   const textTarget = `${text.state.llm.llm_provider}:${text.state.llm.llm_codename} (${text.credentials.source})`;
   const textRoute = { serverId, targets: [textTarget] };
   let warmedText: WarmedVoiceTextRoute | undefined;
@@ -310,7 +330,7 @@ export async function warmVoiceJoin(
         userId,
         signal: stageSignal,
         canRequest,
-        greetingLocale: locale,
+        greetingContext: greetingContext && japaneseSpeech ? { ...greetingContext, locale: "ja" } : greetingContext,
         onModelAttempt: recordModel && ((provider, model) => recordModel("text", provider, model)),
       });
     let result = await probe(text);
@@ -367,12 +387,7 @@ export async function warmVoiceJoin(
     persona.persona_nickname,
     ...collectPersonaNameAliases(persona, persona.persona_nickname),
   ]);
-  const greeting =
-    spokenGreeting.length <= VOICE_GREETING_MAX_CHARS &&
-    /\p{L}/u.test(spokenGreeting) &&
-    !/[<>[\]{}]/u.test(spokenGreeting)
-      ? spokenGreeting
-      : undefined;
+  const greeting = /\p{L}/u.test(spokenGreeting) && !/[<>[\]{}]/u.test(spokenGreeting) ? spokenGreeting : undefined;
   let greetingFrames: Buffer[] | undefined = greeting ? [] : undefined;
   let greetingAudible: VoicePcmAudibleRange | undefined;
   const speechRoute = { serverId, targets: [warmupTargetLabel(speech.target)] };
@@ -386,7 +401,6 @@ export async function warmVoiceJoin(
       onModelAttempt: recordModel && ((provider, model) => recordModel("tts", provider, model)),
       abortSignal: stageSignal,
       consumeAudio: createVoiceAudioConsumer(async (frame, _signal, audible) => {
-        if (greetingFrames?.length === VOICE_GREETING_MAX_FRAMES) greetingFrames = undefined;
         if (!greetingFrames) return;
         if (audible) {
           greetingAudible ??= { start: greetingFrames.length, end: 0 };
@@ -423,10 +437,7 @@ export async function warmVoiceJoin(
         if (!pcm.length) throw new Error("Empty synthesis");
         if (greeting) {
           greetingAudible = voicePcmAudibleRange(pcm);
-          greetingFrames =
-            greetingAudible && pcm.byteLength <= VOICE_GREETING_MAX_FRAMES * VOICE_FRAME_BYTES
-              ? encodeVoicePcmToOpusFrames(pcm)
-              : undefined;
+          greetingFrames = greetingAudible ? encodeVoicePcmToOpusFrames(pcm) : undefined;
         }
       } catch {
         throw new VoiceWarmupRefusal("speech_warm_failed");

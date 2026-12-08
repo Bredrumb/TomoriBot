@@ -2,6 +2,7 @@ import {
   ChannelType,
   MessageFlags,
   Events,
+  GatewayIntentBits,
   type ChatInputCommandInteraction,
   type Client,
   type SlashCommandSubcommandBuilder,
@@ -13,7 +14,8 @@ import { createStandardEmbed } from "@/utils/discord/embedHelper";
 import { botSendBlockNotice, resolveBotSendBlock, type BotSendBlock } from "@/utils/discord/botSendBlock";
 import { getCachedMainPersona } from "@/utils/cache/tomoriStateCache";
 import { ColorCode, log } from "@/utils/misc/logger";
-import type { UserRow } from "@/types/db/schema";
+import { PrivacyLevel, type UserRow } from "@/types/db/schema";
+import { formatPresenceActivity } from "@/utils/text/context/history";
 import { localizer, resolveSupportedLocale } from "@/utils/text/localizer";
 import {
   canControlVoiceSession,
@@ -34,6 +36,7 @@ import {
   voiceJoinSelection,
   warmVoiceJoin,
 } from "@/utils/voice/voiceJoinReadiness";
+import { joinGeminiLiveRoom } from "@/utils/voice/liveVoiceRoom";
 import { getVoiceRoomIssues } from "@/utils/voice/voiceRoom";
 import type { RecordVoiceModel, VoiceJoinTiming } from "@/utils/voice/voiceDiagnostics";
 
@@ -48,6 +51,7 @@ export const configureSubcommand = (subcommand: SlashCommandSubcommandBuilder) =
         .setRequired(true)
         .addChoices(
           { name: localizer("en-US", "commands.voice.join.default_option"), value: "default" },
+          { name: localizer("en-US", "commands.voice.join.live_option"), value: "live" },
           { name: localizer("en-US", "commands.voice.join.minimal_option"), value: "minimal" },
         ),
     )
@@ -102,7 +106,8 @@ export async function execute(
   if (active !== getVoiceSession(guild.id) || origin !== active?.room) return warn("setup_changed");
   const selectedChannelId = interaction.options.getChannel("channel")?.id;
   const diagnostics = interaction.options.getBoolean("diagnostics") ?? origin?.diagnosticsEnabled ?? false;
-  const minimal = interaction.options.getString("mode", true) === "minimal";
+  const mode = interaction.options.getString("mode", true);
+  const minimal = mode === "minimal";
   const attempt = startVoiceJoinAttempt(guild.id, interaction.user.id, selectedChannelId ?? requestedChannelId);
   if (!attempt) return warn("already_starting");
 
@@ -124,6 +129,7 @@ export async function execute(
       if (!isVoiceRoomReady(active)) return await warn("already_starting");
       if (active.channelId === room.id) return await warn("already_listening");
       if (!canControlVoiceSession(active, member)) return await warn("move_forbidden");
+      if (active.live || mode === "live") return await warn("live_move");
     }
 
     const client = interaction.client;
@@ -146,6 +152,25 @@ export async function execute(
       const check = () => checkVoiceJoin(room, member, userData, interaction.id, diagnostics, preflightSignal);
       const privacy = await checkVoiceJoinPrivacy(room, member.id);
       if (privacy.issue) return await warn(privacy.issue);
+      if (mode === "live") {
+        const result = await joinGeminiLiveRoom(
+          room,
+          member,
+          userData,
+          interaction.id,
+          locale,
+          attemptSignal,
+          canStart,
+          diagnostics ? startedAt : undefined,
+        );
+        if (result.length) return await warn(...result);
+        await replyInfoEmbed(interaction, locale, {
+          titleKey: "commands.voice.join.success_title",
+          descriptionKey: "commands.voice.join.leave_hint",
+          color: ColorCode.SUCCESS,
+        });
+        return;
+      }
       const initial = await check();
       if (!stillInRoom()) return await warn("room_changed");
       if (initial.sendBlock) return await warnSendBlocked(initial.sendBlock);
@@ -179,6 +204,16 @@ export async function execute(
       const transcriptionProbe = { batchOnlyRoutes: new Set<string>(), socketOpenMs: 0 };
       const models: VoiceJoinTiming["models"] = [];
       const recordModel: RecordVoiceModel | undefined = diagnostics ? (...model) => void models.push(model) : undefined;
+      const presence =
+        !active &&
+        privacy.levels.get(member.id) === PrivacyLevel.MINIMAL &&
+        client.options.intents.has(GatewayIntentBits.GuildPresences)
+          ? member.presence
+          : null;
+      const inviterActivity =
+        presence && presence.status !== "offline" && presence.status !== "invisible"
+          ? presence.activities.map(formatPresenceActivity).filter(Boolean).join("; ").slice(0, 512)
+          : undefined;
       const warmup = await warmVoiceJoin(
         ready,
         room,
@@ -186,7 +221,7 @@ export async function execute(
         preflightSignal,
         canWarm,
         transcriptionProbe,
-        active ? undefined : resolveSupportedLocale(locale),
+        active ? undefined : { locale: resolveSupportedLocale(locale), inviterActivity },
         recordModel,
       );
       const warmupMs = performance.now() - warmupStartedAt;
@@ -254,7 +289,9 @@ export async function execute(
         ) {
           return await warn(member.voice.channelId === callerRoomId ? "failed_description" : "room_changed");
         }
-        playGreeting(warmup.greeting, ready.persona);
+        if (!inviterActivity || session.room.members.get(member.id) === PrivacyLevel.MINIMAL) {
+          playGreeting(warmup.greeting, ready.persona);
+        }
       }
 
       const settings = [

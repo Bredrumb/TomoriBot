@@ -502,28 +502,32 @@ export class VoiceRoomDiagnostics {
     );
     if (this.modelsOmitted) report.push(`- ${localizer(locale, "commands.voice.diagnostics.models_omitted")}`);
 
-    try {
-      await sendChannelMessageOnce(
-        channel,
-        {
-          files: [{ attachment: Buffer.from(`${report.join("\n")}\n`), name: "voice-latency.md" }],
-          allowedMentions: { parse: [] },
-        },
-        () => {
-          const bot = channel.guild.members.me;
-          if (
-            !bot ||
-            !channel.permissionsFor(bot).has(PermissionFlagsBits.AttachFiles) ||
-            resolveBotSendBlock(channel, bot)
-          ) {
-            throw new Error("Voice channel cannot receive a diagnostics attachment");
-          }
-        },
-      );
-    } catch (error) {
-      log.warn("Voice diagnostics report could not be posted", error, {
-        metadata: { guildId: channel.guildId, channelId: channel.id },
-      });
-    }
+    await postVoiceLatencyReport(channel, report);
+  }
+}
+
+export async function postVoiceLatencyReport(channel: VoiceChannel, report: string[]) {
+  try {
+    await sendChannelMessageOnce(
+      channel,
+      {
+        files: [{ attachment: Buffer.from(`${report.join("\n")}\n`), name: "voice-latency.md" }],
+        allowedMentions: { parse: [] },
+      },
+      () => {
+        const bot = channel.guild.members.me;
+        if (
+          !bot ||
+          !channel.permissionsFor(bot).has(PermissionFlagsBits.AttachFiles) ||
+          resolveBotSendBlock(channel, bot)
+        ) {
+          throw new Error("Voice channel cannot receive a diagnostics attachment");
+        }
+      },
+    );
+  } catch (error) {
+    log.warn("Voice diagnostics report could not be posted", error, {
+      metadata: { guildId: channel.guildId, channelId: channel.id },
+    });
   }
 }

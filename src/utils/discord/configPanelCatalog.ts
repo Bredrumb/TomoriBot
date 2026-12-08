@@ -441,6 +441,8 @@ export type ConfigPanelRoute =
   | { action: "voice-chooser-cancel"; locale: string; personaId: number }
   | { action: "voice-priority-design" | "voice-priority-clone"; locale: string; personaId: number }
   | { action: "voice-provider-clear"; locale: string; personaId: number }
+  | { action: "voice-live-open"; locale: string; personaId: number }
+  | { action: "voice-live-submit"; locale: string; personaId: number; nonce: string }
   | { action: "voice-name-open"; locale: string; personaId: number }
   | { action: "voice-name-submit"; locale: string; personaId: number; nonce: string }
   | { action: "voice-design-open"; locale: string; personaId: number }
@@ -1023,6 +1025,8 @@ export const CONFIG_ROUTE_CODECS: ConfigRouteCodecs = {
   "voice-priority-design": { wireToken: "voice-priority-design", fields: [personaIdField] },
   "voice-priority-clone": { wireToken: "voice-priority-clone", fields: [personaIdField] },
   "voice-provider-clear": { wireToken: "voice-provider-clear", fields: [personaIdField] },
+  "voice-live-open": { wireToken: "voice-live-open", fields: [personaIdField] },
+  "voice-live-submit": { wireToken: "voice-live-sub", fields: [personaIdField, nonceField] },
   "voice-name-open": { wireToken: "voice-name-open", fields: [personaIdField] },
   "voice-name-submit": { wireToken: "voice-name-sub", fields: [personaIdField, nonceField] },
   "voice-design-open": { wireToken: "voice-design-open", fields: [personaIdField] },

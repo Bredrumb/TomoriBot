@@ -237,6 +237,13 @@ function buildVoiceActionRow(
       {
         type: ComponentType.Button,
         style: ButtonStyle.Secondary,
+        customId: buildConfigRouteId({ locale: input.locale, action: "voice-live-open", personaId }),
+        label: localizer(input.locale, "commands.config.panel.live_voice_title"),
+        disabled,
+      },
+      {
+        type: ComponentType.Button,
+        style: ButtonStyle.Secondary,
         customId: buildVoiceRoute(input, { action: "voice-design-open", personaId }),
         label: localizer(
           input.locale,
@@ -386,14 +393,13 @@ export function buildConfigVoiceBody(input: ConfigVoicePanelInput): ComponentInC
     type: ComponentType.TextDisplay,
     content: `### ${localizer(input.locale, "commands.config.panel.page_persona_voice")}\n${localizer(input.locale, "commands.config.panel.voice_page_description")}`,
   };
+  if (personaId !== null) {
+    heading.content += `\n\n**${localizer(input.locale, "commands.config.panel.voice_priority_title")}**\n${localizer(input.locale, "commands.config.panel.voice_priority_question")}`;
+  }
   components.push(buildOptionalThumbnailSection(heading, input.selectedPersonaAvatarUrl));
 
   if (personaId !== null) {
     const priority = input.selectedPersona?.voice_source_priority ?? "design";
-    components.push({
-      type: ComponentType.TextDisplay,
-      content: `**${localizer(input.locale, "commands.config.panel.voice_priority_title")}**\n${localizer(input.locale, "commands.config.panel.voice_priority_question")}`,
-    });
     components.push(
       buildStateControlRow(
         (["design", "clone"] as const).map((mode) => ({

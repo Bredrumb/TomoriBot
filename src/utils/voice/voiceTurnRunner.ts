@@ -1,15 +1,14 @@
-import { ChannelType, SnowflakeUtil } from "discord.js";
+import { SnowflakeUtil } from "discord.js";
 import { AudioPlayerStatus } from "@discordjs/voice";
 import { CooldownType, PrivacyLevel, type TomoriState } from "@/types/db/schema";
+import { prepareVoiceAdmission } from "@/utils/voice/voiceAdmission";
 import { voiceHistoryPrivacy } from "@/utils/voice/voicePrivacyGuard";
-import { getCachedBlacklistStatus, getCachedUserRow } from "@/utils/cache/userCache";
-import { getCachedMainPersona } from "@/utils/cache/tomoriStateCache";
+import { getCachedBlacklistStatus } from "@/utils/cache/userCache";
 import { transcribeAudioBuffer } from "@/utils/audio/audioAttachmentTranscription";
 import { TranscriptionStreams, type StreamFinal, type TranscriptionProbe } from "@/utils/audio/transcriptionStream";
 import {
   checkTextQuotaForAdmission,
   enforceGlobalRateLimit,
-  evaluateChatAccess,
   rejectOnMessageTriggerCooldown,
 } from "@/utils/chat/admissionGuards";
 import {
@@ -18,8 +17,6 @@ import {
   textQuotaTriggerStates,
 } from "@/utils/chat/textQuotaState";
 import type { GenerationTurnResult } from "@/utils/chat/types";
-import { isAutochatOverrideChannel } from "@/utils/chat/triggerProcessor";
-import { resolveBotSendBlock } from "@/utils/discord/botSendBlock";
 import { createLocalTurnAnchor } from "@/utils/discord/turnAnchor";
 import { createStandardEmbed } from "@/utils/discord/embedHelper";
 import { collectPersonaNameAliases } from "@/utils/discord/stream/textConfig";
@@ -33,7 +30,12 @@ import {
   isElevenLabsVoiceFailure,
   type ElevenLabsVoiceFailure,
 } from "@/utils/audio/elevenLabsVoiceClone";
-import { resolveSpokenExpression, spokenCaptionText, spokenExpressionPrompt } from "@/utils/speech/spokenExpression";
+import {
+  createSpokenNameLabelFilter,
+  resolveSpokenExpression,
+  spokenCaptionText,
+  spokenExpressionPrompt,
+} from "@/utils/speech/spokenExpression";
 import { ContextItemTag } from "@/types/misc/context";
 import { systemContextItem } from "@/utils/text/context/systemContextItem";
 import { resolveVoiceTurnRoutes, VOICE_TOOL_NAMES } from "./voiceTurnRouting";
@@ -45,9 +47,7 @@ import {
 } from "@/utils/voice/spokenReplyPlayback";
 import { buildReminderData, type VoiceReminderRequest } from "@/utils/voice/voiceReminders";
 import { postVoiceTurnCaption } from "@/utils/voice/voiceTurnCaption";
-import { getVoiceRoomIssues } from "@/utils/voice/voiceRoom";
 import type { VoiceGreeting } from "@/utils/voice/voiceJoinReadiness";
-import { isPersonaAllowedForTrigger } from "@/utils/persona/personaAccess";
 import { findProviderRequestDeniedError } from "@/utils/provider/providerUsage";
 import { speechProviderDisplaySource, type TranscriptionTarget } from "@/utils/provider/speechEndpointResolver";
 import type { SimplifiedMessageForContext } from "@/utils/text/context/types";
@@ -139,11 +139,6 @@ type QueuedReminder = {
 };
 type ReminderTurn = TurnState & QueuedReminder & { kind: "reminder"; durationMs: 0 };
 type ReplyTurn = MicrophoneTurn | TypedTurn | NudgeTurn | ReminderTurn;
-type VoiceAdmission =
-  | Pick<TypedTurn, "kind" | "userId" | "signal" | "textSource">
-  | Pick<MicrophoneTurn, "kind" | "userId" | "signal">
-  | Pick<NudgeTurn, "kind" | "reason" | "userId" | "signal">
-  | Pick<ReminderTurn, "kind" | "userId" | "signal" | "request">;
 type VoiceInput = NonNullable<Awaited<ReturnType<typeof prepareVoiceInput>>>;
 type OpenStream = ReturnType<TranscriptionStreams["begin"]>;
 type StreamAttempt = StreamFinal | null | undefined;
@@ -1290,126 +1285,6 @@ async function transcribeVoiceSegment(
   }
   return result;
 }
-async function prepareVoiceAdmission(session: VoiceSession, turn: VoiceAdmission, sequence: number) {
-  const textSource = turn.kind === "typed" ? turn.textSource : undefined;
-  const reminder = turn.kind === "reminder" ? turn.request.reminder : undefined;
-  const signal = turn.signal;
-  const room = session.room;
-  const tag = `guild=${session.guildId} turn=${sequence} user=${turn.userId}`;
-  const guild = session.client.guilds.cache.get(session.guildId);
-  if (!guild) return;
-  if (
-    typeof room.members.get(turn.userId) !== "number" ||
-    (await getCachedBlacklistStatus(session.guildId, turn.userId))
-  )
-    return;
-
-  if (signal.aborted) return;
-  const cachedSpeaker = guild.members.cache.get(turn.userId);
-  const speaker =
-    cachedSpeaker && !cachedSpeaker.partial ? cachedSpeaker : await guild.members.fetch(turn.userId).catch(() => null);
-  if (!speaker || speaker.user.bot) return;
-  const voiceChannel = speaker.voice.channel;
-  if (voiceChannel?.type !== ChannelType.GuildVoice) return;
-  const isInCurrentRoom = () =>
-    !signal.aborted &&
-    session.room === room &&
-    isVoiceRoomReady(session) &&
-    typeof room.members.get(turn.userId) === "number" &&
-    voiceChannel.id === session.channelId &&
-    voiceChannel.id === speaker.voice.channel?.id &&
-    (!reminder || !speaker.voice.deaf) &&
-    (!(textSource || (turn.kind === "nudge" && turn.reason === "arrival")) ||
-      isVoiceCallParticipant(session, turn.userId));
-  if (!isInCurrentRoom()) return;
-
-  const mainPersona = await getCachedMainPersona(session.guildId);
-  const personaId = mainPersona?.persona_id;
-  if (!mainPersona || !personaId) {
-    log.warn(`Voice turn dropped, no main persona | ${tag}`);
-    return;
-  }
-
-  if (
-    !mainPersona.config.voice_message_enabled ||
-    mainPersona.config.thought_log_channel_disc_id === voiceChannel.id ||
-    (reminder && personaId !== reminder.persona_id) ||
-    (textSource && personaId !== textSource.personaId)
-  ) {
-    return;
-  }
-  const user = await getCachedUserRow(turn.userId);
-  const userId = user?.user_id ?? null;
-  const locale = user?.language_pref ?? guild.preferredLocale ?? "en-US";
-  let transcripts = room.transcriptsEnabledAtStart && (mainPersona.config.voice_transcript_chat_mode ?? false);
-  const isCurrentSpeaker = () =>
-    isInCurrentRoom() &&
-    getVoiceRoomIssues(voiceChannel, reminder ? null : speaker, false).length === 0 &&
-    !resolveBotSendBlock(voiceChannel, guild.members.me);
-  const isAutochatOverride = isAutochatOverrideChannel(mainPersona.config, voiceChannel.id);
-  const canTrigger = async (): Promise<boolean> => {
-    if (!isCurrentSpeaker()) return false;
-    const latest = await getCachedMainPersona(session.guildId);
-    if (
-      latest?.persona_id !== personaId ||
-      !latest.config.voice_message_enabled ||
-      latest.config.thought_log_channel_disc_id === voiceChannel.id
-    ) {
-      return false;
-    }
-    const roles = speaker.roles.cache;
-    const access = await evaluateChatAccess({
-      isDMChannel: false,
-      isManuallyTriggered: true,
-      isSelfMessage: false,
-      isAutochatOverride: isAutochatOverrideChannel(latest.config, voiceChannel.id),
-      guildDiscId: session.guildId,
-      fallbackUserDiscId: turn.userId,
-      message: { id: tag, channelId: voiceChannel.id },
-      memberRoleDiscIds: Array.from(roles.keys()),
-      effectiveChannelId: voiceChannel.id,
-      serverId: mainPersona.server_id,
-      userId,
-      allPersonas: [latest],
-    });
-    return (
-      !access.rejectedByWhitelist &&
-      isPersonaAllowedForTrigger(access.whitelistStatus, access.personalSpotlightStatus, personaId) &&
-      (!access.allowedPersonaIds || access.allowedPersonaIds.has(personaId)) &&
-      isCurrentSpeaker() &&
-      speaker.roles.cache.equals(roles)
-    );
-  };
-  const canPublish = async (access?: Promise<boolean>): Promise<boolean> => {
-    if (!transcripts || !isCurrentSpeaker()) return false;
-    const current = await getCachedMainPersona(session.guildId);
-    transcripts =
-      transcripts &&
-      current?.persona_id === personaId &&
-      current.config.voice_message_enabled &&
-      (current.config.voice_transcript_chat_mode ?? false);
-    if (!transcripts || !(await (access ?? canTrigger()))) return false;
-    transcripts &&= getVoiceRoomIssues(voiceChannel, reminder ? null : speaker, true).length === 0;
-    return transcripts;
-  };
-  if (!(await canTrigger())) return;
-  return {
-    guild,
-    tag,
-    reminder,
-    speaker,
-    userId,
-    locale,
-    mainPersona,
-    personaId,
-    voiceChannel,
-    isAutochatOverride,
-    isCurrentSpeaker,
-    canTrigger,
-    canPublish,
-  };
-}
-
 async function prepareVoiceInput(
   session: VoiceSession,
   turn: ReplyTurn,
@@ -1620,6 +1495,10 @@ async function processVoiceReply(
   if (!text.invocation || speech.failureReason) return;
   const canTrigger = async () => !signal.aborted && (await context.canTrigger()) && !signal.aborted;
   const expression = resolveSpokenExpression(speech);
+  const speakerNames = [
+    mainPersona.persona_nickname,
+    ...collectPersonaNameAliases(mainPersona, mainPersona.persona_nickname),
+  ];
   const inputs = prepared.flatMap(({ turn, context }) => {
     if (turn.kind === "nudge" || turn.kind === "reminder") return [];
     const transcript =
@@ -1666,7 +1545,18 @@ async function processVoiceReply(
   });
   callHistory.push(...updates.values());
   const historyById = new Map(callHistory.map((entry) => [entry === last?.utterance ? trigger.id : entry.id, entry]));
-  const promptHistory = callHistory.filter((entry) => entry.id !== last?.utterance.id);
+  const filterHistoryLabels = createSpokenNameLabelFilter(speakerNames, expression.irodoriV5);
+  const promptHistory = callHistory.flatMap((entry) => {
+    if (entry.id === last?.utterance.id) return [];
+    if (entry.authorType !== "persona" || !entry.content || !/[:：]/u.test(entry.content)) return [entry];
+    const filter =
+      entry.authorName === mainPersona.persona_nickname
+        ? filterHistoryLabels
+        : createSpokenNameLabelFilter([entry.authorName], expression.irodoriV5);
+    const content = filter(entry.content, true);
+    if (!content.trim()) return [];
+    return [content === entry.content ? entry : { ...entry, content }];
+  });
   if (last) promptHistory.push({ ...last.utterance, id: trigger.id });
   const publishText = await canPublish();
   const standaloneWelcome = turn.kind === "nudge" && turn.reason === "arrival";
@@ -1748,7 +1638,7 @@ async function processVoiceReply(
     },
     MAX_TTS_SCRIPT_CHARS,
     playbackSignal,
-    [mainPersona.persona_nickname, ...collectPersonaNameAliases(mainPersona, mainPersona.persona_nickname)],
+    speakerNames,
     expression,
   );
   active.playback = playback;
@@ -2044,9 +1934,10 @@ async function processVoiceReply(
                   turn.waitClipPlayed
                 )
                   return;
-                const frames = session.clips.nextWait(cue, clipLanguage);
-                if (frames)
-                  waitClipQueued = playback.queueLeadIn(frames, () => {
+                const clip = session.clips.nextWait(cue, clipLanguage);
+                if (clip)
+                  waitClipQueued = playback.queueLeadIn(clip.frames, () => {
+                    clip.onStart();
                     turn.waitClipPlayed = true;
                     if (timing) {
                       timing.waitClipsPlayed = 1;

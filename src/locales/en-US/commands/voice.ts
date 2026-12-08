@@ -12,6 +12,19 @@ export default {
       already_listening: `I'm already listening in this voice channel.`,
       mode_description: `Choose how Tomori replies during the call`,
       default_option: `Default (slower but has access to web search, etc.)`,
+      live_option: "Live (Gemini, one speaker)",
+      live_solo: "Join a voice channel by yourself to start a Gemini Live call. The call ends if another person joins.",
+      live_move: "Use /voice leave before moving or switching a Gemini Live call.",
+      live_key: "Enable Google for personal text generation, or register a server Google key and allow server billing.",
+      live_quota:
+        "The paying Google project reached its Live quota. Check the project's usage and retry when quota is available.",
+      live_access:
+        "Check that the Google key can use Gemini 4 Live and that the persona's Live preset is available to that project.",
+      live_failed:
+        "Check that the Google key has access to Gemini 4 Live, that the project has Live quota, and that the persona's preset is available.",
+      live_notice_personal:
+        "Gemini Live is listening using your personal Google key. Use /voice leave to end the call.",
+      live_notice_server: "Gemini Live is listening using the server's Google key. Use /voice leave to end the call.",
       minimal_option: `Minimal (faster but no tools)`,
       channel_description: `Voice channel to move the active call to`,
       diagnostics_description: `Post a voice latency report when the bot leaves the room`,
@@ -67,6 +80,32 @@ export default {
     diagnostics: {
       join_notice: `Latency diagnostics are on. I'll post a timing report in the chat for {room} when I leave the room.`,
       title: `Voice latency report`,
+      live: {
+        title: "Gemini Live latency report",
+        setup:
+          "Model `{model}`. Join took {ready} ms. Checks before connecting took {preflight} ms, opening the Google socket took {socket} ms, and Gemini setup took {setup} ms. Final access checks took {recheck} ms, Discord connection and room checks took {discord} ms, and posting the listening notice took {notice} ms.",
+        go_away: "Gemini sent a disconnect notice at {at} ms with {remaining} ms left on the connection.",
+        clock:
+          "Event times are milliseconds since the join command started. The bot measures Gemini events when they arrive and Discord playback when it sends a reply packet. A dash marks an unavailable measurement. Replies without a clear matching input have no input ID.",
+        summary: "| Latency | Samples | Median (ms) | P95 (ms) |",
+        hold: "Last microphone packet to activity end sent",
+        response: "Committed input to first Gemini audio",
+        playback: "First Gemini audio to first Discord packet sent",
+        microphone: "Last microphone packet to first Discord packet sent",
+        typed: "Typed input received by Live to first Discord packet sent",
+        retention:
+          "Observed {inputs} inputs, {replies} model turns and {usage} usage updates. Each table keeps its latest {limit} rows.",
+        inputs:
+          "| Input | Source | Start (ms) | Admission delay (ms) | First upload delay (ms) | PCM uploads | Uploaded audio (ms) | End hold (ms) | Commit (ms) |",
+        replies:
+          "| Reply | Input | First Gemini audio (ms) | Commit to audio (ms) | Audio to Discord (ms) | Input end to Discord (ms) | Generation complete (ms) | Turn complete (ms) | Interrupted (ms) | Waiting for input (ms) | Interaction status |",
+        audio:
+          "| Reply | Gemini audio chunks | Received audio (ms) | Longest chunk gap (ms) | Peak playback queue (ms) | Audio sent to Discord (ms) | Local barge-in stop (ms) | Stop to Gemini interruption (ms) | Discord UDP RTT (ms) | Discord WebSocket RTT (ms) |",
+        usage_note:
+          "Each row shows the token counts Gemini supplied in one usage update. Updates can include conversation history. Adding the rows can count the same tokens more than once.",
+        usage:
+          "| Update (ms) | Prompt | Response | Cached | Thinking | Total | Prompt audio | Prompt text | Response audio | Response text |",
+      },
       highlights_heading: "Key timings",
       highlights_header: "| Metric | Average (ms) | P95 (ms) | Samples |",
       models_heading: "Models used",

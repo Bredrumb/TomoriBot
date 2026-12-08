@@ -164,6 +164,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Persona — regression", () => {
   it("loadTomoriState and loadAllPersonasForServer read persona config from split tables", async () => {
     try {
       await personaRepository.setContextNote(refs.personaId, "_rt_note_from_setter", 4);
+      expect(await personaRepository.setLiveVoiceName(refs.personaId, "Kore")).toBe(true);
       await personaRepository.setVoiceConfig(refs.personaId, {
         speech_voice_sample_id: null,
         speech_voice_id: "_rt_voice_from_setter",
@@ -227,6 +228,12 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Persona — regression", () => {
       const personas = await personaRepository.loadAllForServer(FIXTURE_IDS.serverDiscId);
       const loaded = personas.find((persona) => persona.persona_id === refs.personaId);
       expect(loaded?.context_note).toBe("_rt_note_from_split");
+      expect(loaded?.gemini_live_voice_name).toBe("Kore");
+      expect(state?.gemini_live_voice_name).toBe("Kore");
+      expect(await personaRepository.setLiveVoiceName(refs.personaId, null)).toBe(true);
+      const cleared = await personaRepository.loadState(FIXTURE_IDS.serverDiscId);
+      expect(cleared?.gemini_live_voice_name).toBeNull();
+      expect(cleared?.speech_voice_id).toBe(loaded?.speech_voice_id);
       expect(loaded?.speech_voice_id).toBe("_rt_voice_from_split");
       expect(loaded?.physical_appearance_tags).toEqual(["_rt_tag_from_split"]);
       expect(loaded?.nai_attg_author).toBe("_rt_author_from_split");

@@ -2882,12 +2882,14 @@ CREATE TABLE IF NOT EXISTS persona_voice_configs (
   speech_voice_sample_id    INT REFERENCES voice_samples(sample_id) ON DELETE SET NULL,
   speech_voice_id           TEXT,
   speech_voice_name         TEXT,
+  gemini_live_voice_name    TEXT,
   speech_voice_design_prompt TEXT,
   voice_source_priority TEXT NOT NULL DEFAULT 'design' CHECK (voice_source_priority IN ('design', 'clone')),
   created_at                TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at                TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+SELECT add_column_if_not_exists('persona_voice_configs', 'gemini_live_voice_name', 'TEXT', NULL);
 SELECT add_column_if_not_exists('persona_voice_configs', 'voice_source_priority', 'TEXT NOT NULL CHECK (voice_source_priority IN (''design'', ''clone''))', '''design''');
 
 DROP TRIGGER IF EXISTS update_persona_voice_configs_timestamp ON persona_voice_configs;

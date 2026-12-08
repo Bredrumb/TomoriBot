@@ -4,6 +4,8 @@ import {
   type SpeechTargetResult,
 } from "@/utils/provider/speechEndpointResolver";
 import { withProviderUsageContext } from "@/utils/provider/providerUsage";
+import { findLivePreset, resolveLiveCredential } from "@/providers/google/geminiLive";
+import { personaRepository } from "@/utils/db/repositories/PersonaRepository";
 import { createHash } from "node:crypto";
 import { MAX_VOICE_DESIGN_PROMPT_LENGTH } from "@/constants/speech";
 import { TextInputStyle, type ModalSubmitInteraction } from "discord.js";
@@ -49,6 +51,7 @@ const CONFIG_PERSONA_VOICE_ACTIONS = new Set<ConfigPanelRoute["action"]>([
   "voice-chooser-cancel",
   "voice-provider-clear",
   "voice-name-submit",
+  "voice-live-submit",
   "voice-design-open",
   "voice-design-submit",
   "voice-design-remove",
@@ -297,7 +300,13 @@ export async function handleConfigPersonaVoiceModalOpen(
   submittedValue: string | null,
 ): Promise<boolean> {
   const opensSampleUpload = route.action === "voice-select" && submittedValue === CONFIG_VOICE_SAMPLE_ADD_VALUE;
-  if (route.action !== "voice-design-open" && route.action !== "voice-name-open" && !opensSampleUpload) return false;
+  if (
+    route.action !== "voice-design-open" &&
+    route.action !== "voice-live-open" &&
+    route.action !== "voice-name-open" &&
+    !opensSampleUpload
+  )
+    return false;
   if (!isConfigRouteAuthorized(route, actor)) {
     await replyPanelReceipt(interaction, deniedReceipt(route.locale));
     return true;
@@ -319,6 +328,35 @@ export async function handleConfigPersonaVoiceModalOpen(
     return true;
   }
 
+  if (route.action === "voice-live-open") {
+    const nonce = dependencies.createNonce();
+    await dependencies.showModal(interaction, {
+      custom_id: buildConfigRouteId({
+        action: "voice-live-submit",
+        locale: route.locale,
+        personaId: route.personaId,
+        nonce,
+      }),
+      title: localizer(route.locale, "commands.config.panel.live_voice_title"),
+      components: [
+        { type: 10, content: localizer(route.locale, "commands.config.panel.live_voice_browser") },
+        {
+          type: 18,
+          label: localizer(route.locale, "commands.config.panel.live_voice_label"),
+          description: localizer(route.locale, "commands.config.panel.live_voice_help"),
+          component: {
+            type: 4,
+            style: TextInputStyle.Short,
+            custom_id: buildConfigModalFieldId(VOICE_NAME_FIELD, nonce),
+            max_length: VOICE_NAME_MAX_LENGTH,
+            required: false,
+            value: persona.gemini_live_voice_name ?? undefined,
+          },
+        },
+      ],
+    });
+    return true;
+  }
   if (route.action === "voice-name-open") {
     await dependencies.showModal(
       interaction,
@@ -770,6 +808,53 @@ export async function handleConfigPersonaVoiceRoutes(context: ConfigPersonaVoice
   const scope = current.scope;
   const persona = current.persona;
 
+  if (context.route.action === "voice-live-submit") {
+    const { locale, nonce, personaId } = context.route;
+    const name = (context.interaction as ModalSubmitInteraction).fields
+      .getTextInputValue(buildConfigModalFieldId(VOICE_NAME_FIELD, nonce))
+      .trim();
+    const credential =
+      name && name.length <= VOICE_NAME_MAX_LENGTH
+        ? await resolveLiveCredential(persona.server_id, scope.userId)
+        : null;
+    const preset = name && credential ? await findLivePreset(credential, name) : null;
+    if (name && !preset) {
+      await repaintVoice(context, scope, personaId, {
+        receipt: receipt(
+          locale,
+          "warning",
+          "commands.config.panel.live_voice_title",
+          "commands.config.panel.live_voice_invalid",
+        ),
+      });
+      return true;
+    }
+    const latest = await freshPersona(context);
+    if (
+      !latest ||
+      !isConfigRouteAuthorized(context.route, latest.scope.actor) ||
+      !(await personaRepository.setLiveVoiceName(personaId, preset))
+    ) {
+      await repaintVoice(context, scope, personaId, { receipt: staleReceipt(locale) });
+      return true;
+    }
+    context.dependencies.invalidatePersonaVoiceCache(scope.serverDiscId);
+    await repaintVoice(
+      context,
+      (await context.dependencies.resolveScope(context.interaction, true)) ?? scope,
+      personaId,
+      {
+        receipt: receipt(
+          locale,
+          "success",
+          "commands.config.panel.live_voice_title",
+          preset ? "commands.config.panel.live_voice_saved" : "commands.config.panel.live_voice_default",
+          { name: preset ?? "" },
+        ),
+      },
+    );
+    return true;
+  }
   if (context.route.action === "voice-name-submit") {
     const modal = context.interaction as ModalSubmitInteraction;
     const voiceName = modal.fields

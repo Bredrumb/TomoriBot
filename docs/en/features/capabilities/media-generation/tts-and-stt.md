@@ -11,7 +11,31 @@ into words the persona can use to answer.
 ## Talk in a voice channel
 <!-- anchor: talk-in-a-voice-channel -->
 
+### Talk one-on-one with Gemini Live
+
+Join a voice channel by yourself and choose `Live` in `/voice join`. Gemini hears your microphone
+and answers aloud as the main persona. The bot needs `Voice Message and Voice Chat` enabled and
+permission to view, join, speak and send messages in the room. Wait for the listening notice before
+speaking. You can interrupt a reply or type with `/voice say`.
+
+Enable Google as your personal text provider to use your own Gemini Developer API key. A server
+Google key can pay when the server and your personal settings allow it. The paying project needs
+access to Gemini 4 Live. To choose a preset for a persona, open `/config > Persona > Voice > Live voice`.
+Leave the name blank to use Google's default.
+
+Live keeps the conversation on the connection. Tools, captions and saved call memories are off.
+Use `/voice leave` to finish. The call also ends if you leave, another person joins or the bot moves.
+
+For a timing report, give the bot `Attach Files` in the voice channel and start with
+`/voice join mode:Live diagnostics:True`. When the call ends, look for `voice-latency.md` in the
+room's chat. Compare the delay after your last microphone packet, the wait for Gemini's first
+audio, and the time until the bot sends the first reply packet to Discord. The report also shows
+audio buffering, interruptions and the token counts Gemini returns. Only a listening client can
+measure when the first word reaches your speakers.
+
 ### Set up the server
+
+Default and Minimal calls use separate models for transcription, replies and speech.
 
 1. In `/providers`, add the credentials or endpoints you want to use. In `/config` > `Models` >
    `Switch Models`, select a reply model, a `Speech to Text` model that understands your language,
@@ -32,11 +56,15 @@ server keys are allowed, personal failures can fall back according to your perso
 
 ### Start, move, or end a call
 
-Join a regular server voice channel and choose a `mode` in `/voice join`. You can run the command
+Join a regular server voice channel and choose `Default` or `Minimal` in `/voice join`. You can run the command
 in another channel. Its setup reply is private and lists anything you need to fix. Stay in the voice channel
 while TomoriBot checks and warms the reply, transcription, and speech models. Hosted warm-up can
 use provider quota or credit. The private reply tells you when TomoriBot is ready and whether
 the call uses transcripts, minimal mode, or latency diagnostics.
+
+If you invite TomoriBot into your voice channel with `Minimal` privacy, her opening greeting
+can mention a Discord activity you share, such as your current Spotify track. She checks it once
+when you start the call.
 
 Once TomoriBot is ready, you can talk without a wake word or type with `/voice say` while in the
 call. While TomoriBot is busy, the newest eligible `/voice say` request waits. Channel rules and
@@ -110,7 +138,7 @@ In Default mode, a tool-capable model can use enabled tools such as web search. 
 tools and server document searches. Both modes use the recent call conversation and leave Discord
 profiles, pending reminder lists and saved short-term memory out of spoken replies. When you speak
 or trigger a spoken reply from text, only your eligible personal memories are used. The persona's
-sample dialogues guide the opening greeting and prepared voice lines. Live replies use the call history
+sample dialogues guide the opening greeting and prepared voice lines. Spoken replies use the call history
 without those examples. Voice chat leaves saved rewards and punishments out of its prompts.
 
 In both modes, the greeting and spoken replies request thinking off. Models that require thinking

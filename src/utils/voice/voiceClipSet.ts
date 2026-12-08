@@ -100,7 +100,8 @@ const CLIP_KINDS = {
 
 type ClipKind = keyof typeof CLIP_KINDS;
 type ClipLanguage = keyof typeof BACKCHANNEL_TIMING;
-type ClipLine = { kind: ClipKind; language: ClipLanguage; text: string; toolName?: WaitToolName };
+type ClipLine = { kind: ClipKind; language: ClipLanguage; text: string; wording: string; toolName?: WaitToolName };
+type PreparedClip = { frames: Buffer[]; wording: string };
 
 export interface VoiceClipWarmup {
   persona: TomoriState;
@@ -127,7 +128,7 @@ function clipList(kind: ClipKind, language: ClipLanguage, toolName?: WaitToolNam
         .toLowerCase();
       if (seen.has(wording)) continue;
       seen.add(wording);
-      accepted.push({ kind, language, text, toolName });
+      accepted.push({ kind, language, text, wording, toolName });
       if (accepted.length === maxEntries) break;
     }
     return accepted;
@@ -247,8 +248,8 @@ async function resolveWaitTools(persona: TomoriState, hasTools: boolean): Promis
 
 export class VoiceClipSet {
   private readonly controller = new AbortController();
-  private readonly clips = new Map<ClipKind | WaitToolName, Map<ClipLanguage, Buffer[][]>>();
-  private readonly lastWait = new Map<ClipLanguage, Buffer[]>();
+  private readonly clips = new Map<ClipKind | WaitToolName, Map<ClipLanguage, PreparedClip[]>>();
+  private readonly heardWaitLines: Record<ClipLanguage, Set<string>> = { en: new Set(), ja: new Set() };
   readonly preparation = { requests: 0, kept: 0 };
 
   private async write({ text, persona, userId, callerDiscId }: VoiceClipWarmup, minimal: boolean): Promise<ClipLine[]> {
@@ -381,9 +382,9 @@ export class VoiceClipSet {
           const frames = encodeVoiceClip(line.kind, await decodeAudioToVoicePcm(result.audioBuffer, signal));
           if (!frames.length || signal.aborted) continue;
           const slot = line.toolName ?? line.kind;
-          const languages = this.clips.get(slot) ?? new Map<ClipLanguage, Buffer[][]>();
+          const languages = this.clips.get(slot) ?? new Map<ClipLanguage, PreparedClip[]>();
           const clips = languages.get(line.language) ?? [];
-          clips.push(frames);
+          clips.push({ frames, wording: line.wording });
           languages.set(line.language, clips);
           this.clips.set(slot, languages);
           this.preparation.kept++;
@@ -417,27 +418,35 @@ export class VoiceClipSet {
 
   next(kind: "backchannel" | "interruption" | "farewell", language: ClipLanguage): Buffer[] | undefined {
     const clips = this.clips.get(kind)?.get(language);
-    const frames = clips?.shift();
-    if (frames) clips?.push(frames);
-    return frames;
+    const clip = clips?.shift();
+    if (clip) clips?.push(clip);
+    return clip?.frames;
   }
 
-  nextWait(cue: WaitToolName, language: ClipLanguage): Buffer[] | undefined {
+  nextWait(cue: WaitToolName, language: ClipLanguage) {
     const clips = [
       ...(this.clips.get(cue)?.get(language) ?? []),
       ...(this.clips.get("generic_wait")?.get(language) ?? []),
     ];
-    if (!clips.length) return;
-    const previous = this.lastWait.get(language);
-    const variants = clips.length > 1 ? clips.filter((clip) => clip !== previous) : clips;
-    const selected = variants[Math.floor(Math.random() * variants.length)];
-    this.lastWait.set(language, selected);
-    return selected;
+    const heard = this.heardWaitLines[language];
+    const history = [...heard];
+    const eligible = clips.filter(({ wording }) => wording !== history.at(-1));
+    if (!eligible.length) return;
+    const oldest = Math.min(...eligible.map(({ wording }) => history.indexOf(wording)));
+    const choices = eligible.filter(({ wording }) => history.indexOf(wording) === oldest);
+    const selected = choices[Math.floor(Math.random() * choices.length)];
+    return {
+      frames: selected.frames,
+      onStart: () => {
+        heard.delete(selected.wording);
+        heard.add(selected.wording);
+      },
+    };
   }
 
   clear(): void {
     this.controller.abort();
     this.clips.clear();
-    this.lastWait.clear();
+    for (const heard of Object.values(this.heardWaitLines)) heard.clear();
   }
 }

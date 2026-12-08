@@ -48,7 +48,7 @@ export async function execute(
     !session ||
     room !== session.room ||
     !isVoiceRoomReady(session) ||
-    !session.onTurn ||
+    (!session.onTurn && !session.live) ||
     !member.voice.channelId ||
     member.voice.channelId !== session.channelId
   ) {
@@ -70,7 +70,16 @@ export async function execute(
     return;
   }
 
-  await session.onTurn({ userId: interaction.user.id, transcript, durationMs: 0 });
+  if (session.live) {
+    if (interaction.user.id !== session.live.speakerId || !(await session.live.say(transcript))) {
+      await replyInfoEmbed(interaction, locale, {
+        titleKey: "commands.voice.say.unavailable_title",
+        descriptionKey: "commands.voice.say.unavailable_description",
+        color: ColorCode.WARN,
+      });
+      return;
+    }
+  } else await session.onTurn?.({ userId: interaction.user.id, transcript, durationMs: 0 });
   await replyInfoEmbed(interaction, locale, {
     titleKey: "commands.voice.say.success_title",
     descriptionKey: "commands.voice.say.submitted_description",

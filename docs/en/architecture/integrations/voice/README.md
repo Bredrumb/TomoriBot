@@ -7,7 +7,7 @@ aiGenerated: true
 ---
 
 TomoriBot uses shared speech-to-text (STT) and text-to-speech (TTS) dispatchers for live voice
-calls, audio attachments, and native Discord voice messages. Live calls use the main persona
+calls, audio attachments, and native Discord voice messages. Default and Minimal calls use the main persona
 and feed captured speech through normal chat generation before playing audio in the room.
 
 ## Architecture and endpoints
@@ -86,14 +86,38 @@ A message that also contains text can proceed using that text. Failure notices r
 invocation and exclude missing-endpoint or missing-key failures. `evaluateAudioTranscriptionAdmission()`
 owns this decision, while `src/utils/audio/audioAttachmentTranscription.ts` owns downloading and backend dispatch.
 
+## Gemini Live calls
+
+`/voice join mode:live` opens a Gemini Developer API session for the main persona and one speaker.
+Gemini handles the conversation and returns audio directly. An enabled personal Google text key
+takes priority. The server key is eligible when both the server and the caller allow server billing.
+The caller sees which key pays in the listening notice before microphone audio leaves the room.
+Each utterance and `/voice say` checks speaker access and the payer. Server-funded turns use the
+server's chat cooldown and text quota.
+
+The model receives the persona's name, prompt and attributes. The conversation stays on the socket
+for the call. Live omits tools, captions and post-call memory extraction.
+Managers can choose a Google preset in `/config > Persona > Voice > Live voice`. A blank field
+uses the default on the next call. Another human joining, the speaker leaving, a room move or a
+lost connection ends the call. Use `/voice join` again to start a fresh conversation.
+
+With `diagnostics:true`, Live times microphone admission, PCM uploads, the silence hold, incoming
+Gemini audio and successful Discord packet dispatch on the bot's clock. The report keeps separate
+input and model turns because a Live server message carries no input ID. Overlapping turns can
+lack a latency match. Usage updates keep the token counts Gemini supplied, including audio and
+text breakdowns when available. The room posts the report on teardown after a successful join.
+
 ## Voice channel conversation
 
 The command dispatcher acknowledges `/voice join` privately before command loading and database
-checks. The join handler validates the caller, main persona, room permissions and eligible routes
+checks. For Default and Minimal calls, the join handler validates the caller, main persona, room permissions and eligible routes
 before warm-up. The bot rechecks the shared `Voice Message and Voice Chat` permission before each
 probe, which uses normal provider accounting. On a fresh join, the text probe uses the persona's
-sample dialogues to write a short greeting for the room. The prompt identifies the member
-who ran the command by their server display name. The speech probe synthesizes that line when
+sample dialogues to write a greeting for the room. The prompt identifies the member
+who ran the command by their server display name. When the inviter is in the room with Minimal
+privacy, the greeting can mention their visible Discord activity, including a Spotify track or
+custom status. The bot reads cached activity during warm-up if it has the Guild Presences intent.
+Later spoken turns do not refresh it. The speech probe synthesizes that line when
 usable and keeps the audio. The bot rechecks room access and route selections before connecting.
 Once Discord confirms the room and the voice connection is ready, the bot accepts input and plays
 any buffered greeting. The greeting opens the call history under the persona's name. If someone
@@ -205,9 +229,10 @@ trigger playback while STT runs if a previous segment in the turn established it
 and Japanese use different minimum speech lengths, delays, and spacing. A clip must start within
 one second of the last packet. New speech stops the clip and follows the normal turn continuation
 path. A released reply takes precedence. Before reply audio starts, the runner can play one wait
-line per turn. It picks at random from the current action's clips and the shared generic clips in
-the speaker's language, avoiding the previous clip when another is available. Reminders get a wait
-line only if the save is still pending after 750 ms. Hanging up can play the farewell. The wait
+line per turn. It draws from the current action's clips and the shared generic clips in the
+speaker's language. It picks an unheard phrase at random, then reuses the least recently heard
+phrase that fits the action. If the only option repeats the last wait line, the bot stays quiet.
+Reminders get a wait line only if the save is still pending after 750 ms. Hanging up can play the farewell. The wait
 line follows the reply's overlap rules, and the reply plays after it. Cached clips stay out of
 history and captions.
 
@@ -359,10 +384,13 @@ diagnostics count attempts, refusal statuses, and media attached.
 ### Spoken reply playback
 
 The text-generation prompt places the spoken reply instructions before the last two speaker turns.
-The instructions list the bracket tags or emoji the selected voice supports. Call history retains
-those cues with the words that played, so the persona can see its delivery choices on later turns.
-Captions show the spoken words. The speech filter removes opening persona labels, hidden reasoning,
-code, URLs, and citation markers. Written replies can retain links and citations.
+The instructions describe the delivery cues supported by the selected voice. Irodori v5 accepts
+bracketed cues and paired tags. Playback closes and reopens active tags at clause boundaries.
+Call history stores the words heard on v5 and retains supported emoji or fixed bracket cues on other engines.
+Captions show the spoken words. Playback strips the persona's speaker labels at the start of each
+line, including after a delivery cue. The next prompt uses the same rule before adding the speaker's
+name to each persona reply. The speech filter also removes hidden reasoning, code, URLs, and citation
+markers. Written replies can retain links and citations.
 
 The first stable phrase goes to synthesis while the model continues writing. Local PCM and
 streamed MP3 can reach the Discord player before the provider finishes a phrase. Complete-file
@@ -662,7 +690,8 @@ the shared turn state, so response review and model fallback cannot generate ano
 
 - `src/utils/chat/admission.ts`: Audio attachment detection and transcription dispatch during
   turn admission.
-- `src/utils/voice/voiceTurnRunner.ts` runs admitted voice turns.
+- `src/utils/voice/voiceAdmission.ts` checks speaker and room access for Default, Minimal and Gemini Live turns.
+- `src/utils/voice/voiceTurnRunner.ts` runs Default and Minimal turns.
 - `src/utils/voice/voiceTurnRouting.ts` resolves a speaker's models, credentials and compatible voice
   without sending a provider request.
 - `src/utils/voice/spokenReplyPlayback.ts`: Clause splitting, speech cleanup, and streamed synthesis for a spoken reply.
