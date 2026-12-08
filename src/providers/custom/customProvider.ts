@@ -234,7 +234,7 @@ export class CustomProvider
         mcpFunctionNames: availableMcpFunctionNames,
         mcpToolFamilies,
         totalCount,
-      } = await getAvailableToolsWithMCP("custom", toolStateForContext);
+      } = await getAvailableToolsWithMCP("custom", toolStateForContext, streamingContext);
 
       let finalBuiltInTools = applyStreamContextAvailability({
         providerLabel: "Custom provider",
@@ -383,7 +383,11 @@ export class CustomProvider
     });
   }
 
-  async createConfig(tomoriState: TomoriState, apiKey: string): Promise<CustomProviderConfig> {
+  async createConfig(
+    tomoriState: TomoriState,
+    apiKey: string,
+    streamingContext?: StreamingContext,
+  ): Promise<CustomProviderConfig> {
     const {
       endpointUrl,
       modelNameHint: endpointModelNameHint,
@@ -429,7 +433,7 @@ export class CustomProvider
     };
 
     if (resolveToolsEnabled(tomoriState, tomoriState.llm.has_tools)) {
-      config.tools = await this.getTools(tomoriState);
+      config.tools = await this.getTools(tomoriState, streamingContext);
     }
 
     return config;

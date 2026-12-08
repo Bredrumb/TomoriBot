@@ -98,9 +98,10 @@ export function createChatResponseSink(context: ChatTurnContext): ChatResponseSi
 
   return {
     async prepare() {
-      target = await resolveResponseTarget(context);
+      const spokenTurn = context.streamingContext.spokenTurn;
+      if (!spokenTurn?.waitForCommit) target = await resolveResponseTarget(context);
       context.responseTarget = target;
-      if (context.streamingContext.replyWillBeSpoken && !target) {
+      if (spokenTurn && !spokenTurn.waitForCommit && !target) {
         context.streamingContext.suppressTextOutput = true;
       }
       const lockEntry = channelLocks.get(context.turn.lockedTurn.channelId);

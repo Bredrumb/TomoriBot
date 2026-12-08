@@ -8,6 +8,7 @@ type PromptVolatility = "static" | "slow" | "turn" | "clock";
 
 type PromptAnchor =
   | { kind: "block" | "history" | "before-latest-pair" | "append" }
+  | { kind: "before-recent-speaker-turns"; depth: number }
   | { kind: "simplified-message"; depth: number | "configured" }
   | { kind: "tailSlot" };
 
@@ -126,6 +127,14 @@ export const PROMPT_LAYOUT: readonly PromptLayoutEntry[] = [
     presetFlush: "dialogue",
   },
   {
+    tag: ContextItemTag.KNOWLEDGE_TOOL_RESULTS,
+    zone: "reference",
+    volatility: "slow",
+    anchor: { kind: "block" },
+    presetFlush: "dialogue",
+    novelai: "history",
+  },
+  {
     tag: ContextItemTag.KNOWLEDGE_USERS_IN_CONVERSATION,
     zone: "reference",
     volatility: "slow",
@@ -190,6 +199,13 @@ export const PROMPT_LAYOUT: readonly PromptLayoutEntry[] = [
     zone: "history",
     volatility: "clock",
     anchor: { kind: "simplified-message", depth: TIME_AWARENESS_NOTE_DEPTH },
+  },
+  {
+    tag: ContextItemTag.SPOKEN_REPLY_INSTRUCTION,
+    zone: "tail",
+    volatility: "turn",
+    anchor: { kind: "before-recent-speaker-turns", depth: 2 },
+    novelai: "history",
   },
   { tag: ContextItemTag.SYSTEM_INSTRUCTION_BLOCK, zone: "tail", volatility: "turn", anchor: { kind: "append" } },
   { tag: "lower_priority_tail", zone: "tail", volatility: "turn", anchor: { kind: "before-latest-pair" } },
@@ -278,7 +294,9 @@ export interface PromptLayoutInsert {
 export function getPromptLayoutInsert(item: StructuredContextItem): PromptLayoutInsert | undefined {
   const applied = (item as PromptLayoutItem)[APPLIED_LAYOUT_INSERT];
   if (applied) return { ...applied, items: [item] };
-  if (isPromptTailSlotItem(item)) return { tag: item.metadataTag as ContextItemTag, items: [item] };
+  const anchor = layoutEntry(item)?.anchor.kind;
+  if (anchor === "tailSlot" || anchor === "before-recent-speaker-turns")
+    return { tag: item.metadataTag as ContextItemTag, items: [item] };
   return undefined;
 }
 
@@ -316,7 +334,11 @@ export function applyPromptLayoutInserts(
           if (entry.role && item.role !== entry.role) continue;
           (item as PromptLayoutItem)[APPLIED_LAYOUT_INSERT] = { tag: insert.tag, depth: insert.depth };
           if (entry.anchor.kind === "before-latest-pair") insertBeforeLatestDialoguePair(items, item);
-          else if (entry.anchor.kind === "tailSlot") {
+          else if (entry.anchor.kind === "before-recent-speaker-turns") {
+            const starts = speakerTurnStartIndexes(items);
+            const index = starts[Math.max(0, starts.length - entry.anchor.depth)] ?? items.length;
+            items.splice(index, 0, item);
+          } else if (entry.anchor.kind === "tailSlot") {
             const tailIndex = slotItem ? items.indexOf(slotItem) : items.length;
             if (insert.tag === "stm_content") {
               const fresh = (item as PromptLayoutItem)[STM_TAIL_SLOT];

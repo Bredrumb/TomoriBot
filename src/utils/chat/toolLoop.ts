@@ -1,3 +1,5 @@
+import { applySpokenMediaConstraints } from "@/utils/chat/contextMedia";
+import { resolveToolsEnabled } from "@/utils/tools/toolUseGate";
 import { buildFailedToolResponse } from "@/utils/tools/toolResult";
 import { buildChatPersonaPostContext } from "@/utils/chat/responseEmitter";
 import { expandDeliberateToolAllowedNames, isToolAllowedByDeliberateMode } from "@/utils/tools/deliberateToolMode";
@@ -77,6 +79,7 @@ export interface ToolLoopParams {
   provider: LLMProvider;
   providerConfig: ProviderConfig;
   tomoriState: ChatTurnContext["tomoriState"];
+  spokenMediaModel?: ChatTurnContext["tomoriState"]["llm"];
   previousAttemptNeedsToolFollowUp?: boolean;
 }
 
@@ -622,6 +625,10 @@ async function streamOnce(
     params.tomoriState.persona_id,
   );
   recordFirstChunk = recordChatProviderDispatch(params.tomoriState.llm.llm_provider);
+  params.context.streamingContext.spokenTurn?.onModelAttempt?.(
+    params.tomoriState.llm.llm_provider,
+    params.providerConfig.model,
+  );
   // Hold `streamPromise` so timeout recovery can await its settle; Promise.race still observes any rejection.
   const streamPromise = params.provider.streamToDiscord(
     params.context.channel as Parameters<LLMProvider["streamToDiscord"]>[0],
@@ -643,7 +650,13 @@ async function streamOnce(
   );
 
   const cancelled = Promise.withResolvers<StreamResult>();
-  const onVoiceCancel = () => cancelled.resolve({ status: "stopped_by_user" });
+  const onVoiceCancel = () => {
+    // The abort race can finish before the provider returns the prefix that already reached playback.
+    const accumulatedText = params.context.streamingContext.spokenTurn?.replyStarted()
+      ? accumulatedModelParts.map(({ text }) => (typeof text === "string" ? text : "")).join("")
+      : undefined;
+    cancelled.resolve({ status: "stopped_by_user", accumulatedText });
+  };
   voiceSignal?.addEventListener("abort", onVoiceCancel, { once: true });
   if (voiceSignal?.aborted) onVoiceCancel();
   try {
@@ -807,12 +820,18 @@ async function executeToolCall(
         : ("stopped_by_user" as const),
     };
   };
-  if (params.context.responseReview && responseReviewCancelled(params.context)) return cancelReviewedCall();
-  if (shouldAbortToolCallForStopRequest(params.context.channel.id)) {
+  const { spokenTurn } = params.context.streamingContext;
+  const voiceSignal = spokenTurn ? params.context.streamingContext.abortSignal : undefined;
+  const channelSignal = getChannelTurnAbortSignal(params.context.channel.id);
+  const turnAbortSignal =
+    voiceSignal && channelSignal ? AbortSignal.any([voiceSignal, channelSignal]) : (voiceSignal ?? channelSignal);
+  if (spokenTurn && !(await (spokenTurn.waitForCommit?.() ?? true))) {
     return { kind: "abort", status: "stopped_by_user" };
   }
-
-  const turnAbortSignal = getChannelTurnAbortSignal(params.context.channel.id);
+  if (params.context.responseReview && responseReviewCancelled(params.context)) return cancelReviewedCall();
+  if (turnAbortSignal?.aborted || shouldAbortToolCallForStopRequest(params.context.channel.id)) {
+    return { kind: "abort", status: "stopped_by_user" };
+  }
   const toolContext: ToolContext = {
     memoryEmbeddingResolved: params.context.memoryRecall?.embeddingResolved,
     channel: params.context.channel as ToolContext["channel"],
@@ -842,12 +861,18 @@ async function executeToolCall(
     messageIdMap: params.context.messageIdMap,
     showKillHint: iteration >= SOFT_WARN_ITERATION_THRESHOLD,
     abortSignal: turnAbortSignal,
-    isExecutionCancelled: params.context.responseReview ? () => responseReviewCancelled(params.context) : undefined,
+    isExecutionCancelled:
+      spokenTurn || params.context.responseReview
+        ? () =>
+            turnAbortSignal?.aborted === true ||
+            (params.context.responseReview !== undefined && responseReviewCancelled(params.context))
+        : undefined,
   };
 
   const families: Record<string, string> = {};
   const requestedNames = params.context.streamingContext.deliberateToolAllowedNames;
   if (
+    !spokenTurn &&
     params.context.deliberateToolModeActive &&
     requestedNames?.some((name) => name === "fetch_url" || name === "web_search") &&
     params.tomoriState.server_id
@@ -860,8 +885,12 @@ async function executeToolCall(
     }
   }
   const allowedNames = expandDeliberateToolAllowedNames(requestedNames, families);
-  const isBlockedByDeliberateAllowlist =
-    params.context.deliberateToolModeActive && !isToolAllowedByDeliberateMode(functionName, allowedNames);
+  const isBlockedByDeliberateAllowlist = spokenTurn
+    ? params.context.streamingContext.disableAllTools === true ||
+      !resolveToolsEnabled(params.tomoriState, params.tomoriState.llm.has_tools) ||
+      !allowedNames?.length ||
+      !isToolAllowedByDeliberateMode(functionName, allowedNames)
+    : params.context.deliberateToolModeActive && !isToolAllowedByDeliberateMode(functionName, allowedNames);
 
   // Never dispatch truncated args because partial subsets on state-replacing tools silently drop omitted keys.
   if (functionCall.argumentsTruncated) {
@@ -1011,6 +1040,7 @@ async function executeToolCall(
     }
   }
 
+  if (spokenTurn && turnAbortSignal?.aborted) return { kind: "abort", status: "stopped_by_user" };
   const startedAt = Date.now();
 
   const killPromise: Promise<ToolResult> | null = turnAbortSignal
@@ -1030,7 +1060,9 @@ async function executeToolCall(
   const executedResult: ToolResult = isBlockedByDeliberateAllowlist
     ? {
         success: false,
-        error: `Tool "${functionName}" was not exposed for this deliberate tool mode turn.`,
+        error: spokenTurn
+          ? `Tool "${functionName}" is unavailable for this voice turn.`
+          : `Tool "${functionName}" was not exposed for this deliberate tool mode turn.`,
         data: {
           status: "blocked_by_deliberate_tool_mode",
           functionName,
@@ -1039,8 +1071,14 @@ async function executeToolCall(
       }
     : await runUnderWatchdog(params.context.channel.id, () => {
         setChannelActiveToolName(params.context.channel.id, functionName);
+        let finishTool: (() => void) | undefined;
+        const execution = spokenTurn
+          ? ToolRegistry.executeTool(functionName, executionArgs, toolContext, () => {
+              finishTool = spokenTurn.onToolStart(functionName, executionArgs.mode);
+            })
+          : ToolRegistry.executeTool(functionName, executionArgs, toolContext);
         return Promise.race([
-          ToolRegistry.executeTool(functionName, executionArgs, toolContext),
+          execution,
           new Promise<ToolResult>((resolve) =>
             setTimeout(
               () =>
@@ -1052,13 +1090,19 @@ async function executeToolCall(
             ),
           ),
           ...(killPromise ? [killPromise] : []),
-        ]).finally(() => setChannelActiveToolName(params.context.channel.id, undefined));
+        ]).finally(() => {
+          setChannelActiveToolName(params.context.channel.id, undefined);
+          finishTool?.();
+        });
       });
 
+  if (executedResult.success && executedResult.lookupText && !turnAbortSignal?.aborted) {
+    params.context.recordLookup?.(functionName, executedResult.lookupText);
+  }
   if (review && responseReviewCancelled(params.context)) return cancelReviewedCall();
 
   // If /kill fired, exit the turn immediately; don't feed the failed result back to the model.
-  if (shouldAbortToolCallForStopRequest(params.context.channel.id)) {
+  if (turnAbortSignal?.aborted || shouldAbortToolCallForStopRequest(params.context.channel.id)) {
     return { kind: "abort", status: "stopped_by_user" };
   }
 
@@ -1302,7 +1346,30 @@ async function handleEnhancedContextRestart(params: ToolLoopParams, data: unknow
 
   const enhancedContextItem = resolveEnhancedContextItem(record, type);
   if (enhancedContextItem && typeof enhancedContextItem === "object") {
-    params.context.contextItems.push(enhancedContextItem as ChatTurnContext["contextItems"][number]);
+    let item = enhancedContextItem as ChatTurnContext["contextItems"][number];
+    const spokenTurn = params.context.streamingContext.spokenTurn;
+    if (type === "context_restart_channel_look" && spokenTurn) {
+      const llm = applySpokenMediaConstraints(params.spokenMediaModel ?? params.tomoriState.llm, [
+        ...params.context.contextItems,
+        item,
+      ]);
+      params.tomoriState = { ...params.tomoriState, llm };
+      params.context.tomoriState = params.tomoriState;
+      item = {
+        ...item,
+        parts: item.parts.filter((part) => {
+          if (part.type === "image") return llm.sees_images;
+          if (part.type === "video") return part.isYouTubeLink ? llm.sees_youtube : llm.sees_videos;
+          return true;
+        }),
+      };
+      spokenTurn.recordChannelLook?.({
+        status: "complete",
+        images: item.parts.filter((part) => part.type === "image").length,
+        videos: item.parts.filter((part) => part.type === "video").length,
+      });
+    }
+    params.context.contextItems.push(item);
   }
   if (type.includes("youtube")) params.context.streamingContext.disableYouTubeProcessing = true;
   if (type.includes("image")) params.context.streamingContext.disableProfilePictureProcessing = true;
@@ -1335,7 +1402,8 @@ async function isSettledAfterTool(
   if (!lastToolName) return false;
   const data = emptyResult.data as { finishReason?: unknown; emptyResponseReason?: unknown } | undefined;
   if (data?.finishReason === "length" || data?.emptyResponseReason) return false;
-  return !(await ToolRegistry.requiresFollowUp(lastToolName, params.tomoriState.server_id));
+  const serverId = params.context.streamingContext.spokenTurn ? undefined : params.tomoriState.server_id;
+  return !(await ToolRegistry.requiresFollowUp(lastToolName, serverId));
 }
 
 function shouldAbortToolCallForStopRequest(channelId: string): boolean {

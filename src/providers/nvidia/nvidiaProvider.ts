@@ -342,7 +342,7 @@ export class NvidiaProvider
         mcpFunctionNames: availableMcpFunctionNames,
         mcpToolFamilies,
         totalCount,
-      } = await getAvailableToolsWithMCP("nvidia", toolStateForContext);
+      } = await getAvailableToolsWithMCP("nvidia", toolStateForContext, streamingContext);
 
       let finalBuiltInTools = applyStreamContextAvailability({
         providerLabel: "NVIDIA provider",
@@ -383,7 +383,11 @@ export class NvidiaProvider
     return await getDefaultNvidiaModel();
   }
 
-  async createConfig(tomoriState: TomoriState, apiKey: string): Promise<NvidiaProviderConfig> {
+  async createConfig(
+    tomoriState: TomoriState,
+    apiKey: string,
+    streamingContext?: StreamingContext,
+  ): Promise<NvidiaProviderConfig> {
     const samplingParams = buildActiveSamplingParams(tomoriState.config);
     if (NVIDIA_MIN_P_UNSUPPORTED_MODELS.has(tomoriState.llm.llm_codename)) {
       delete samplingParams.minP;
@@ -407,7 +411,7 @@ export class NvidiaProvider
     }
 
     if (resolveToolsEnabled(tomoriState, tomoriState.llm.has_tools)) {
-      config.tools = await this.getTools(tomoriState);
+      config.tools = await this.getTools(tomoriState, streamingContext);
     }
 
     return config;

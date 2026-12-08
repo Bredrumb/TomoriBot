@@ -4,9 +4,22 @@ import {
   findTrailingReasoningTagPrefix,
 } from "@/providers/utils/reasoningTags";
 import { log } from "@/utils/misc/logger";
-import { isSpokenExpressionPrefix, isSpokenExpressionTag, spokenCaptionText } from "@/utils/speech/spokenExpression";
+import {
+  isSpokenExpressionPrefix,
+  parseSpokenExpressionTags,
+  spokenCaptionText,
+  spokenHistoryText,
+  type SpokenExpression,
+} from "@/utils/speech/spokenExpression";
 import { HOSTED_SPEECH_LIMITS } from "@/utils/speech/hostedSpeech";
-import { decodeAudioToVoicePcm, encodeVoicePcmToOpusFrames } from "@/utils/voice/audio";
+import { createOpeningNameLabelFilter } from "@/utils/text/processors/llmOutputProcessor";
+import {
+  decodeAudioToVoicePcm,
+  encodeVoicePcmToOpusFrames,
+  voicePcmAudibleRange,
+  type VoicePcmAudibleRange,
+} from "@/utils/voice/audio";
+import { OPUS_SILENCE_FRAME } from "@/utils/voice/turnEndpointer";
 
 const CLAUSE_MIN_CHARS = 48;
 const CLAUSE_MAX_CHARS = 400;
@@ -14,17 +27,92 @@ const SENTENCE_END = ".!?…";
 const CJK_SENTENCE_END = "。！？";
 const TRAILING_PUNCTUATION = `${SENTENCE_END}${CJK_SENTENCE_END}」』”’`;
 const MAX_QUEUED_FRAMES = 50;
+const MID_WORD_RESUME_MS = 400;
+const CLAUSE_SKIP_FRACTION = 0.7;
+const OPUS_FRAMES_PER_SECOND = 50;
+const ENGLISH_CHARACTERS_PER_SECOND = 9;
+const JAPANESE_CHARACTERS_PER_SECOND = 5;
+const JAPANESE_CHARACTER = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u;
+const GRAPHEMES = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+const WORDS = new Intl.Segmenter("en", { granularity: "word" });
 
-type EmitFrame = (frame: Buffer, signal: AbortSignal) => Promise<void>;
+type EmitFrame = (frame: Buffer, signal: AbortSignal, audible: boolean) => Promise<void>;
+
+interface BufferedClauseAudio {
+  frames: Buffer[];
+  audible: VoicePcmAudibleRange | undefined;
+}
+
+interface PlaybackClause {
+  script: string;
+  caption: string;
+  frames: Buffer[];
+  emitted: number;
+  played: number;
+  total?: number;
+  audible?: VoicePcmAudibleRange;
+  skipped: boolean;
+}
 
 export interface SpokenReplyPlayback extends AsyncIterable<Buffer> {
   push(chunk: string, final?: boolean): string;
   end(): void;
+  queueLeadIn(frames: readonly Buffer[], onStart: () => void): boolean;
+  deferFirstPacket(packet: Buffer): boolean;
+  readPacket(read: () => Buffer | null): Buffer | null;
+  packetDispatched(sent: boolean): void;
+  resume(pauseMs: number): void;
   readonly speechChars: number;
   readonly spokenText: string;
+  readonly heardText: string;
+  readonly completedCurrentClause: string | undefined;
   readonly clauses: number;
   readonly truncated: boolean;
   readonly firstPacketAt: number | undefined;
+  readonly firstReplyPacketAt: number | undefined;
+}
+
+function heardClause(
+  { script, caption, played, total, emitted, audible }: PlaybackClause,
+  expression: SpokenExpression,
+): string {
+  if (!played || !caption) return "";
+  if (played === total) return spokenHistoryText(script, expression);
+  if (!audible) return "";
+  const heard = heardCaptionPrefix(caption, played, audible, total === undefined ? emitted : undefined);
+  return spokenHistoryText(script, expression, heard === caption ? undefined : heard);
+}
+
+export function heardCaptionPrefix(
+  caption: string,
+  played: number,
+  audible: VoicePcmAudibleRange,
+  streamingFrames?: number,
+): string {
+  if (played <= audible.start) return "";
+  if (streamingFrames === undefined && played >= audible.end) return caption;
+  const characters = Array.from(GRAPHEMES.segment(caption), ({ segment }) => segment);
+  const japanese = JAPANESE_CHARACTER.test(caption);
+  const charactersPerSecond = japanese ? JAPANESE_CHARACTERS_PER_SECOND : ENGLISH_CHARACTERS_PER_SECOND;
+  // Streams without a final frame count use an estimated duration until providers expose audio timing.
+  const denominator =
+    streamingFrames !== undefined
+      ? Math.max(
+          streamingFrames - audible.start + 1,
+          (characters.length / charactersPerSecond) * OPUS_FRAMES_PER_SECOND,
+        )
+      : audible.end - audible.start;
+  const end = characters
+    .slice(0, Math.floor((characters.length * (played - audible.start)) / denominator))
+    .join("").length;
+  let boundary = 0;
+  for (const word of WORDS.segment(caption)) {
+    if (word.index >= end) break;
+    if (JAPANESE_CHARACTER.test(word.segment)) boundary = Math.min(end, word.index + word.segment.length);
+    else if (word.index + word.segment.length <= end) boundary = word.index + word.segment.length;
+    else break;
+  }
+  return caption.slice(0, boundary).trimEnd();
 }
 
 export function takeClause(text: string, first: boolean): { clause: string; rest: string } | null {
@@ -33,7 +121,7 @@ export function takeClause(text: string, first: boolean): { clause: string; rest
     const char = text[index];
     if (char === "[") {
       const tagEnd = text.indexOf("]", index + 1);
-      if (tagEnd > index && isSpokenExpressionTag(text.slice(index + 1, tagEnd))) {
+      if (tagEnd > index && parseSpokenExpressionTags(text.slice(index + 1, tagEnd))) {
         if (tagEnd >= CLAUSE_MAX_CHARS && index > 0) return { clause: text.slice(0, index), rest: text.slice(index) };
         index = tagEnd;
         continue;
@@ -127,6 +215,9 @@ function createPublicSpeechFilter() {
   };
 }
 
+const CITATION_LABEL = /^(?:\^[^\s\]]+|\d+(?:\s*[,;–-]\s*\d+)*)$/u;
+const URL_PREFIXES = ["http://", "https://", "www."];
+
 function createSpeechMarkupFilter(onDirection: (direction: string) => void) {
   let pending = "";
   let previousChar = " ";
@@ -139,6 +230,13 @@ function createSpeechMarkupFilter(onDirection: (direction: string) => void) {
     let index = 0;
     while (index < input.length) {
       const char = input[index];
+      if (char === "【" || char === "\uE200") {
+        const end = input.indexOf(char === "【" ? "】" : "\uE201", index + 1);
+        if (end === -1) break;
+        visible += " ";
+        index = end + 1;
+        continue;
+      }
       if (char === "[") {
         const remainder = input.slice(index);
         const link = /^\[([^[\]\n]*)\]\(/.exec(remainder);
@@ -150,7 +248,7 @@ function createSpeechMarkupFilter(onDirection: (direction: string) => void) {
             if (input[end] === ")") parentheses--;
           }
           if (parentheses > 0 && !final) break;
-          visible += createSpeechMarkupFilter(() => {})(link[1], true);
+          visible += CITATION_LABEL.test(link[1]) ? " " : createSpeechMarkupFilter(() => {})(link[1], true);
           index = end;
           continue;
         }
@@ -161,8 +259,21 @@ function createSpeechMarkupFilter(onDirection: (direction: string) => void) {
           if (direction) {
             if (!visible.trim()) onDirection(direction[1].trim().slice(0, HOSTED_SPEECH_LIMITS.directionCharacters));
             visible += " ";
+          } else if (CITATION_LABEL.test(bracket[1])) {
+            visible += " ";
           } else {
-            visible += bracket[0];
+            const tags = parseSpokenExpressionTags(bracket[1]);
+            const suffix = remainder.slice(bracket[0].length);
+            if (!tags && suffix.startsWith("[")) {
+              const reference = /^\[[^[\]\r\n]*\]/.exec(suffix);
+              if (reference) {
+                visible += createSpeechMarkupFilter(() => {})(bracket[1], true);
+                index += bracket[0].length + reference[0].length;
+                continue;
+              }
+              if (!final && /^\[[^[\]\r\n]*$/.test(suffix)) break;
+            }
+            visible += tags && tags.length > 1 ? tags.map((tag) => `[${tag}]`).join(" ") : bracket[0];
           }
           index += bracket[0].length;
           continue;
@@ -187,20 +298,16 @@ function createSpeechMarkupFilter(onDirection: (direction: string) => void) {
           continue;
         }
       }
-      if (char === "h" || char === "H") {
+      if (/[hw]/i.test(char)) {
         const remainder = input.slice(index);
-        const url = /^https?:\/\/[^\s。！？<>]*/i.exec(remainder)?.[0];
+        const url = /^(?:https?:\/\/|www\.)[^\s。！？<>]*/i.exec(remainder)?.[0];
         if (url) {
           if (url.length === remainder.length && !final) break;
           visible += " ";
           index += url.length;
           continue;
         }
-        if (
-          !final &&
-          remainder.length < 8 &&
-          ["http://", "https://"].some((prefix) => prefix.startsWith(remainder.toLowerCase()))
-        )
+        if (!final && remainder.length < 8 && URL_PREFIXES.some((prefix) => prefix.startsWith(remainder.toLowerCase())))
           break;
       }
       if (char === ":" && /\s/.test(index === 0 ? previousChar : input[index - 1])) {
@@ -232,32 +339,54 @@ function prepareSpeechText(text: string): string {
     .trim();
 }
 
+function createSpokenTextFilter(speakerNames: string[], onDirection: (direction: string) => void) {
+  const filterPublicText = createPublicSpeechFilter();
+  const filterMarkup = createSpeechMarkupFilter(onDirection);
+  const filterSpeakerName = createOpeningNameLabelFilter(speakerNames);
+  return (chunk: string, final: boolean) =>
+    filterSpeakerName(filterMarkup(filterPublicText(chunk, final), final), final);
+}
+
+export function prepareSpokenLine(text: string, speakerNames: string[]): string {
+  return prepareSpeechText(spokenCaptionText(createSpokenTextFilter(speakerNames, () => {})(text, true)));
+}
+
 export function createSpokenReplyPlayback(
   synthesizeClause: (
     clause: string,
     emitFrame: EmitFrame,
     signal: AbortSignal,
     direction?: string,
-  ) => Promise<Buffer[] | null | undefined>,
+  ) => Promise<BufferedClauseAudio | null | undefined>,
   maxSpeechChars: number,
   abortSignal?: AbortSignal,
+  speakerNames: string[] = [],
+  expression: SpokenExpression = {},
 ): SpokenReplyPlayback {
   const stop = new AbortController();
   const signal = abortSignal ? AbortSignal.any([abortSignal, stop.signal]) : stop.signal;
   const clauseQueue: { text: string; direction?: string }[] = [];
   const frameQueue: Buffer[] = [];
-  const spokenClauses: string[] = [];
+  const deferredReplyFrames: Buffer[] = [];
+  let waitClip: (PlaybackClause & { onStart: () => void }) | undefined;
+  let waitPending = false;
+  const spokenClauses: PlaybackClause[] = [];
+  const tags = new WeakMap<Buffer, { clause: PlaybackClause; index: number }>();
+  let prepared: { clause: PlaybackClause; index: number } | undefined;
+  let current: PlaybackClause | undefined;
+  let synthesizing: PlaybackClause | undefined;
+  let pendingResume: PlaybackClause | undefined;
+  let replay: { clause: PlaybackClause; next: number } | undefined;
   let pending = "";
-  const filterPublicText = createPublicSpeechFilter();
   let deliveryDirection: string | undefined;
-  const filterMarkup = createSpeechMarkupFilter((direction) => {
+  const filterSpokenText = createSpokenTextFilter(speakerNames, (direction) => {
     if (!speechChars && !deliveryDirection && !pending.trim()) deliveryDirection = direction;
   });
   let inputClosed = false;
   let synthesisDone = false;
   let speechChars = 0;
-  let clauseCount = 0;
   let firstPacketAt: number | undefined;
+  let firstReplyPacketAt: number | undefined;
   let truncated = false;
   let wakeProducer: () => void = () => {};
   let wakeConsumer: () => void = () => {};
@@ -275,6 +404,24 @@ export function createSpokenReplyPlayback(
     capacityWake();
   };
   signal.addEventListener("abort", notify, { once: true });
+
+  const resolveResume = () => {
+    const clause = pendingResume;
+    if (!clause) return;
+    if (clause === synthesizing && clause.total === undefined && clause.played > clause.emitted * CLAUSE_SKIP_FRACTION)
+      return;
+    pendingResume = undefined;
+    replay = undefined;
+    if (clause.played === clause.total) {
+      clause.frames.length = 0;
+    } else if (clause.total && clause.played / clause.total > CLAUSE_SKIP_FRACTION) {
+      clause.skipped = true;
+      if (clause === waitClip) waitPending = false;
+      clause.frames.length = 0;
+    } else {
+      replay = { clause, next: 0 };
+    }
+  };
 
   const queueClause = (raw: string): void => {
     const speech = prepareSpeechText(raw);
@@ -310,33 +457,53 @@ export function createSpokenReplyPlayback(
           });
           continue;
         }
-        let started = false;
-        const emit: EmitFrame = async (frame, emitSignal) => {
+        const audio: PlaybackClause = {
+          script: clause.text,
+          caption: spokenCaptionText(clause.text).replace(/\s+/g, " ").trim(),
+          frames: [],
+          emitted: 0,
+          played: 0,
+          skipped: false,
+        };
+        synthesizing = audio;
+        const emit: EmitFrame = async (frame, emitSignal, audible) => {
           emitSignal.addEventListener("abort", notify, { once: true });
           try {
-            while (frameQueue.length >= MAX_QUEUED_FRAMES && !emitSignal.aborted) {
+            while (frameQueue.length >= MAX_QUEUED_FRAMES && pendingResume !== audio && !emitSignal.aborted) {
               await new Promise<void>((resolve) => {
                 wakeCapacity = resolve;
               });
             }
             emitSignal.throwIfAborted();
-            if (!started) clauseCount++;
-            started = true;
-            firstPacketAt ??= performance.now();
-            frameQueue.push(frame);
+            if (!audio.emitted) spokenClauses.push(audio);
+            const packet = frame.subarray();
+            if (audible) {
+              audio.audible ??= { start: audio.emitted, end: audio.emitted + 1 };
+              audio.audible.end = audio.emitted + 1;
+            }
+            tags.set(packet, { clause: audio, index: audio.emitted++ });
+            audio.frames.push(packet);
+            frameQueue.push(packet);
+            if (pendingResume === audio) resolveResume();
             notify();
           } finally {
             emitSignal.removeEventListener("abort", notify);
           }
         };
         try {
-          const frames = await synthesizeClause(clause.text, emit, signal, clause.direction);
-          for (const frame of frames ?? []) await emit(frame, signal);
-          if (started && frames !== null && !signal.aborted) {
-            spokenClauses.push(spokenCaptionText(clause.text).replace(/\s+/g, " ").trim());
+          const result = await synthesizeClause(clause.text, emit, signal, clause.direction);
+          if (result) {
+            audio.total = result.frames.length;
+            audio.audible = result.audible;
+            for (const frame of result.frames) await emit(frame, signal, false);
           }
+          if (result !== null && !signal.aborted) audio.total = audio.emitted;
         } catch (error) {
           if (!signal.aborted) log.warn("[VoicePlayback] Could not play synthesized audio", error);
+        } finally {
+          synthesizing = undefined;
+          if (pendingResume === audio) resolveResume();
+          if (audio.played === audio.total && replay?.clause !== audio) audio.frames.length = 0;
         }
       }
     } finally {
@@ -347,7 +514,7 @@ export function createSpokenReplyPlayback(
 
   const push = (chunk: string, final = false): string => {
     if (inputClosed || signal.aborted) return "";
-    const visible = filterMarkup(filterPublicText(chunk, final), final);
+    const visible = filterSpokenText(chunk, final);
     pending += visible;
     for (;;) {
       const cut = takeClause(pending, speechChars === 0);
@@ -369,20 +536,109 @@ export function createSpokenReplyPlayback(
       inputClosed = true;
       notify();
     },
+    queueLeadIn(frames, onStart) {
+      if (signal.aborted || firstReplyPacketAt !== undefined || waitClip || !frames.length) return false;
+      const packets = frames.map((frame) => frame.subarray());
+      const clip = {
+        script: "",
+        caption: "",
+        frames: packets,
+        emitted: packets.length,
+        total: packets.length,
+        played: 0,
+        skipped: false,
+        onStart,
+      };
+      waitClip = clip;
+      waitPending = true;
+      for (const [index, packet] of packets.entries()) tags.set(packet, { clause: clip, index });
+      frameQueue.unshift(...packets);
+      notify();
+      return true;
+    },
+    deferFirstPacket(packet) {
+      return waitPending && tags.get(packet)?.clause !== waitClip;
+    },
+    readPacket(read) {
+      if (pendingResume) {
+        prepared = undefined;
+        return OPUS_SILENCE_FRAME;
+      }
+      if (replay) {
+        const packet = replay.clause.frames[replay.next++];
+        if (replay.next === replay.clause.played) replay = undefined;
+        prepared = tags.get(packet);
+        return packet;
+      }
+      let packet = (waitPending ? undefined : deferredReplyFrames.shift()) ?? read();
+      // Discord can already have reply packets buffered when a tool requests a wait clip.
+      while (packet) {
+        const tag = tags.get(packet);
+        if (!tag?.clause.skipped) {
+          if (!waitPending || tag?.clause === waitClip) break;
+          if (tag) deferredReplyFrames.push(packet);
+        }
+        packet = read();
+      }
+      prepared = packet ? tags.get(packet) : undefined;
+      return packet;
+    },
+    packetDispatched(sent) {
+      const packet = prepared;
+      prepared = undefined;
+      if (!packet) return;
+      const { clause, index } = packet;
+      if (clause === waitClip && index + 1 === waitClip.total) waitPending = false;
+      if (!sent) return;
+      firstPacketAt ??= performance.now();
+      if (clause === waitClip) {
+        if (!clause.played) waitClip.onStart();
+      } else {
+        firstReplyPacketAt ??= performance.now();
+      }
+      if (current && current !== clause) current.frames.length = 0;
+      current = clause;
+      clause.played = Math.max(clause.played, index + 1);
+      if (clause.played === clause.total && replay?.clause !== clause) clause.frames.length = 0;
+    },
+    resume(pauseMs) {
+      if (pauseMs < MID_WORD_RESUME_MS || !current || current.skipped || (current === waitClip && !waitPending)) return;
+      pendingResume = current;
+      resolveResume();
+      notify();
+    },
     get speechChars() {
       return speechChars;
     },
     get spokenText() {
-      return spokenClauses.join(" ");
+      return spokenClauses
+        .filter((clause) => clause.skipped || clause.played === clause.total)
+        .map((clause) => heardClause(clause, expression))
+        .filter(Boolean)
+        .join(" ");
+    },
+    get heardText() {
+      return spokenClauses
+        .map((clause) => heardClause(clause, expression))
+        .filter(Boolean)
+        .join(" ");
+    },
+    get completedCurrentClause() {
+      const clause = spokenClauses.findLast(({ audible, played }) => audible && played > audible.start);
+      if (clause?.total === undefined || !clause.audible || clause.played < clause.audible.end) return undefined;
+      return clause.caption;
     },
     get clauses() {
-      return clauseCount;
+      return spokenClauses.length;
     },
     get truncated() {
       return truncated;
     },
     get firstPacketAt() {
       return firstPacketAt;
+    },
+    get firstReplyPacketAt() {
+      return firstReplyPacketAt;
     },
     async *[Symbol.asyncIterator]() {
       try {
@@ -408,7 +664,7 @@ export function createSpokenReplyPlayback(
 }
 
 export function createClauseSynthesizer(synthesize: (text: string, signal?: AbortSignal) => Promise<Buffer | null>) {
-  return async (clause: string, signal?: AbortSignal): Promise<Buffer[] | null> => {
+  return async (clause: string, signal?: AbortSignal): Promise<BufferedClauseAudio | null> => {
     const audio = await synthesize(clause, signal);
     if (!audio) return null;
     const pcm = await decodeAudioToVoicePcm(audio, signal).catch((error: unknown) => {
@@ -416,6 +672,6 @@ export function createClauseSynthesizer(synthesize: (text: string, signal?: Abor
       return null;
     });
     if (!pcm) return null;
-    return encodeVoicePcmToOpusFrames(pcm);
+    return { frames: encodeVoicePcmToOpusFrames(pcm), audible: voicePcmAudibleRange(pcm) };
   };
 }

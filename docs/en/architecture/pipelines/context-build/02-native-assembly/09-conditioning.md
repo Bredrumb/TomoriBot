@@ -10,7 +10,7 @@ The conditioning contributor injects feedback memories detailing behaviors the p
 The contributor `buildConditioningContextItem` in `src/utils/text/context/templates.ts` formats reinforcement feedback for the persona:
 
 1. **Eligibility**:
-   - In `nativeBuilder.ts`, the stage is skipped during user impersonation, when `serverId` is missing, when `persona_lineage_id < 0`, or when neither reward nor punish conditioning is enabled on the persona.
+   - Voice warm-up, live voice replies, and user impersonation skip conditioning. Other turns require a server ID, a nonnegative persona lineage ID, and at least one enabled conditioning type.
 2. **Database retrieval**:
    - Queries `conditioningMemoryRepository.loadGroupsForPersona(serverId, personaLineageId, type)` for `"reward"` and `"punish"` feedback.
    - Filters out entries with blank reason text.

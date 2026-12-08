@@ -1,6 +1,7 @@
 import { describe, expect, it, mock } from "bun:test";
 import type { TomoriState, UserRow } from "@/types/db/schema";
 import type { ChatTurn, GenerationTurnResult } from "@/utils/chat/types";
+import { createSpokenTurn } from "../../helpers/fixtures";
 import {
   recordReunionPresence,
   ReunionClaimRegistry,
@@ -171,6 +172,32 @@ describe("ReunionClaimRegistry", () => {
     const first = await firstPromise;
     expect(first.presence?.mode).toBe("claimed");
     await recordReunionPresence(first.presence, emptyResult, store);
+  });
+
+  it("counts an interrupted voice reply once its audible prefix is known", async () => {
+    const heard = Promise.withResolvers<string | null>();
+    const spokenTurn = createSpokenTurn({ replyHeard: heard.promise, replyStarted: () => true });
+    const args = { ...makeResolveArgs(34), spokenTurn };
+    const read = mock(async () => ({ lastPreviousDayAt: null, seenToday: false }));
+    const write = mock(async () => true);
+    const { store } = makePresenceStore({ getUserPersonaReunionInfo: read, recordPresenceSeen: write });
+    const first = await resolveReunionNote(args, store);
+    await recordReunionPresence(first.presence, { status: "skipped", streamResults: [], personaResponses: [] }, store);
+    expect(write).not.toHaveBeenCalled();
+
+    heard.resolve("Welcome");
+    await Bun.sleep(0);
+    const next = await resolveReunionNote(
+      {
+        ...args,
+        spokenTurn: createSpokenTurn({ reunionSpeakers: spokenTurn.reunionSpeakers }),
+      },
+      store,
+    );
+    expect(next.presence?.mode).toBe("record");
+    expect(next.note).toBeNull();
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(write).toHaveBeenCalledTimes(1);
   });
 
   it("consumes the reunion after a tool directly delivers the persona response", async () => {

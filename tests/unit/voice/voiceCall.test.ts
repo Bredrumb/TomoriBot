@@ -1,4 +1,5 @@
 import { afterEach, beforeAll, expect, mock, spyOn, test } from "bun:test";
+import type { ProviderStructuredJsonRequest, SupportsStructuredOutput } from "@/types/provider/featureInterfaces";
 import { EventEmitter, once } from "node:events";
 import {
   AudioPlayerStatus,
@@ -12,47 +13,117 @@ import {
   ChannelType,
   Client,
   Collection,
+  DMChannel,
+  Events,
+  Message,
+  MessageType,
+  TextChannel,
   MessageFlags,
   PermissionFlagsBits,
   SnowflakeUtil,
+  SlashCommandSubcommandBuilder,
+  Status,
   type VoiceChannel,
   type VoiceState,
   type VoiceBasedChannel,
   type Guild,
+  type GuildMember,
+  OverwriteType,
+  PermissionsBitField,
   type MessageCreateOptions,
   type Webhook,
   type ChatInputCommandInteraction,
 } from "discord.js";
+import { sendFetchProgressNotice } from "@/tools/fetchUrl/fetchProgressNotice";
+import { FetchUrlTool } from "@/tools/fetchUrl/fetchUrlTool";
+import { WebSearchTool } from "@/tools/webSearch/webSearchTool";
+import { ReminderProcessor } from "@/timers/reminderProcessor";
+import { startScheduledWorkLanes, waitForScheduledWorkLanes } from "@/timers/scheduledWorkLanes";
+import * as personaPosts from "@/utils/discord/webhook/personaPost";
+import { InteractWithChannelTool } from "@/tools/functionCalls/interactWithChannelTool";
+import { HangUpTool } from "@/tools/functionCalls/hangUpTool";
+import { ManageTaskTool } from "@/tools/functionCalls/manageTaskTool";
+import { ManageMessageTool } from "@/tools/functionCalls/manageMessageTool";
+import { ToolRegistry } from "@/tools/toolRegistry";
+import { getAvailableToolsWithMCP } from "@/tools/availability";
+import { GoogleProvider } from "@/providers/google/googleProvider";
+import { getGuildMcpManager } from "@/utils/mcp/guildMcpManager";
+import * as toolNoticeEmbeds from "@/utils/discord/embedHelper";
 import { humanizerSettingsFromDegree } from "@/constants/humanizer";
 import { execute as say } from "@/commands/voice/say";
 import { execute as leave } from "@/commands/voice/leave";
 import handleCommands from "@/events/interactionCreate/handleCommands";
+import restoreVoiceRoomMembers from "@/events/guildAvailable/00_voiceSession";
 import handleVoiceState from "@/events/voiceStateUpdate/voiceSession";
-import { execute as join } from "@/commands/voice/join";
+import { configureSubcommand as configureJoin, execute as join } from "@/commands/voice/join";
 import {
   customEndpointSchema,
+  embeddingModelSchema,
+  personalMemorySchema,
+  reminderSchema,
+  type ReminderRow,
+  serverMemorySchema,
   PrivacyLevel,
   savedProviderConfigSchema,
+  serverStmConfigSchema,
   speechModelSchema,
   transcriptionModelSchema,
+  userSavedProviderConfigSchema,
 } from "@/types/db/schema";
 import * as chat from "@/events/messageCreate/tomoriChat";
 import * as access from "@/utils/chat/admissionGuards";
+import * as generation from "@/utils/chat/generationTurn";
+import * as channelPromptCache from "@/utils/cache/channelPromptCache";
+import * as planner from "@/utils/chat/turnPlanner";
+import { isChannelProcessingLocked } from "@/utils/chat/channelQueue";
+import * as mentionHelper from "@/utils/discord/mentionHelper";
+import { createLocalTurnAnchor, isLocalTurnAnchor } from "@/utils/discord/turnAnchor";
+import { ContextItemTag, type StructuredContextItem } from "@/types/misc/context";
 import * as keyRotation from "@/utils/security/keyRotation";
 import * as crypto from "@/utils/security/crypto";
 import * as credentials from "@/utils/provider/credentialResolver";
 import * as speechRepo from "@/utils/db/repositories/SpeechRepository";
+import * as toolIntent from "@/utils/tools/deliberateToolMode";
+import { voiceNamingPreferences } from "@/utils/cache/voiceContextRows";
+import * as dbClient from "@/utils/db/client";
+import { lorebookRepository } from "@/modules/lorebooks/db/repositories";
 import * as remote from "@/utils/security/userRemoteFetch";
 import * as textProvider from "@/utils/provider/providerFactory";
+import * as providerUsage from "@/utils/provider/providerUsage";
+import * as providerCapabilities from "@/utils/provider/providerCapabilityResolver";
+import * as providerErrors from "@/utils/provider/providerErrorMetrics";
+import * as voiceMemories from "@/utils/voice/voiceMemoryExtraction";
+import * as reunionPresence from "@/utils/chat/reunionPresence";
+import { statRepository } from "@/utils/db/repositories/StatRepository";
 import * as textQuota from "@/utils/quota/textQuotaManager";
 import * as credentialActivity from "@/utils/db/repositories/ApiKeyRetentionRepository";
 import { cooldownRepository } from "@/utils/db/repositories/CooldownRepository";
-import { llmModelRepo, serverRepository, userNamingRepository, userRepository } from "@/utils/db/repositories";
+import {
+  llmModelRepo,
+  llmProviderRepo,
+  personalMemoryRepository,
+  personaUserBlockRepository,
+  ragRepository,
+  serverMemoryRepository,
+  serverScheduleRepository,
+  serverRepository,
+  userNamingRepository,
+  userRepository,
+} from "@/utils/db/repositories";
+import * as ragAvailability from "@/utils/db/ragAvailability";
 import { setChannelLlmCache } from "@/utils/cache/channelLlmCache";
 import * as whitelistCache from "@/utils/cache/channelWhitelistCache";
+import { memoryGuard } from "@/utils/security/rateLimiter";
+import { personalConfigOperations } from "@/utils/discord/interactions/personalConfigOperations";
+import { resolveVoiceTurnRoutes } from "@/utils/voice/voiceTurnRouting";
+import { voicePrivacyChanged } from "@/utils/voice/voicePrivacyGuard";
 import * as userCache from "@/utils/cache/userCache";
+import * as stm from "@/utils/cache/shortTermMemoryCache";
+import * as stmSummarizer from "@/utils/memory/stmSummarizer";
 import { configRepository } from "@/utils/db/repositories/ConfigRepository";
+import { conditioningMemoryRepository } from "@/utils/db/repositories/ConditioningMemoryRepository";
 import { personaRepository } from "@/utils/db/repositories/PersonaRepository";
+import { shortTermMemoryRepository } from "@/utils/db/repositories/ShortTermMemoryRepository";
 import { hasLocaleKey, initializeLocalizer, localizer } from "@/utils/text/localizer";
 import {
   createVoiceAudioConsumer,
@@ -67,11 +138,15 @@ import {
   stopVoiceSession,
   type VoiceSession,
 } from "@/utils/voice/voiceSession";
+import { VOICE_REMINDER_DELIVERY_TIMEOUT_MS } from "@/utils/voice/voiceReminders";
+import { rememberCustomProviderLabel } from "@/utils/provider/customProviderUtils";
+import { VoiceRoomDiagnostics } from "@/utils/voice/voiceDiagnostics";
 import { createSpokenReplyPlayback } from "@/utils/voice/spokenReplyPlayback";
 import { synthesizeVoiceMessage } from "@/utils/speech/voiceMessageSynthesis";
 import * as voiceSynthesis from "@/utils/speech/voiceMessageSynthesis";
 import type { ResolvedVoiceSource } from "@/utils/speech/voiceMessageSynthesis";
 import type { ProcessedChunk, StreamProvider } from "@/types/stream/interfaces";
+import type { SpokenTurn } from "@/types/tool/interfaces";
 import { createDefaultStreamState } from "@/types/stream/types";
 import { buildStreamContext } from "@/utils/provider/streamContext";
 import { StreamOrchestrator } from "@/utils/discord/streamOrchestrator";
@@ -83,8 +158,10 @@ import * as webhookManager from "@/utils/discord/webhookManager";
 import * as singleAttemptMessage from "@/utils/discord/webhook/singleAttemptMessage";
 import * as webhooks from "@/utils/discord/webhook/webhookCore";
 import { makeFakeInteraction } from "../../helpers/fakeInteraction";
+import { useEnvSandbox } from "../../helpers/env";
 import { stubGlobalFetch } from "../../helpers/fetchStub";
 import { expectForEveryLocale, localizedCopy, localizedProse } from "../../helpers/localeCases";
+import { createGuildTextChannel } from "../../helpers/discordChannels";
 import { createLlmRow, createPersona, createUserRow } from "../../helpers/fixtures";
 import { createSpeechMp3, createSpeechWav } from "../../helpers/speechAudio";
 
@@ -92,6 +169,7 @@ const guildId = "111111111111111111";
 const roomId = "222222222222222222";
 const NativeWebSocket = globalThis.WebSocket;
 
+useEnvSandbox(["VOICE_TURN_DETECTOR_BASE_URL"]);
 beforeAll(initializeLocalizer);
 
 class FakeTranscriptionSocket extends EventTarget {
@@ -138,6 +216,8 @@ class FakeTranscriptionSocket extends EventTarget {
   }
 }
 
+type VoiceJoinMode = "default" | "minimal";
+
 async function voiceJoinFixture(
   options: {
     persona?: ReturnType<typeof createPersona>;
@@ -145,10 +225,12 @@ async function voiceJoinFixture(
     withRoutes?: boolean;
     captionsAllowed?: boolean;
     roomType?: ChannelType.GuildVoice | ChannelType.GuildStageVoice;
-    noticeFails?: boolean;
     diagnostics?: boolean;
+    mode?: VoiceJoinMode;
     realtimeStt?: true | "manual-setup";
     guildId?: string;
+    clipOutput?: (request: ProviderStructuredJsonRequest) => unknown;
+    structuredMemoryModel?: boolean;
   } = {},
 ) {
   const sockets: FakeTranscriptionSocket[] = [];
@@ -171,6 +253,7 @@ async function voiceJoinFixture(
   const userId = "444444444444444444";
   spyOn(client.rest, "get").mockResolvedValue({ id: userId, username: "Juno", discriminator: "0", avatar: null });
   let currentRoom: VoiceChannel | null;
+  let deafened = false;
   let botRoom: VoiceBasedChannel | null = null;
   let stateChanged: Promise<void>;
   client.on("voiceStateUpdate", (previous, next) => {
@@ -195,6 +278,9 @@ async function voiceJoinFixture(
       return guild;
     },
     voice: {
+      get deaf() {
+        return deafened;
+      },
       get channel() {
         return currentRoom;
       },
@@ -203,30 +289,35 @@ async function voiceJoinFixture(
       },
     },
   };
+  const confirmBotRoom = (channelId: string) => {
+    const connection = getVoiceConnection(testGuildId);
+    const channel = guild.channels.cache.get(channelId) as VoiceBasedChannel | undefined;
+    if (!connection || connection.state.status === VoiceConnectionStatus.Destroyed || !channel) return;
+    if (connection.state.status !== VoiceConnectionStatus.Ready) {
+      connection.state = {
+        ...connection.state,
+        status: VoiceConnectionStatus.Ready,
+        networking: Object.assign(new EventEmitter(), {
+          state: {},
+          destroy() {},
+          prepareAudioPacket() {},
+          dispatchAudio() {
+            return true;
+          },
+          setSpeaking() {},
+        }),
+      } as unknown as VoiceConnectionReadyState;
+    }
+    const previous = botRoom;
+    botRoom = channel;
+    order.push("gateway-confirmed");
+    void event(botId, previous, botRoom);
+  };
   const sendPayload = mock((payload: { d: { channel_id: string | null } }) => {
-    if (payload.d.channel_id) {
+    const channelId = payload.d.channel_id;
+    if (channelId) {
       order.push("connect");
-      queueMicrotask(() => {
-        const connection = getVoiceConnection(testGuildId);
-        const channel = guild.channels.cache.get(payload.d.channel_id) as VoiceBasedChannel | undefined;
-        if (!connection || connection.state.status === VoiceConnectionStatus.Destroyed || !channel) return;
-        if (connection.state.status !== VoiceConnectionStatus.Ready) {
-          connection.state = {
-            ...connection.state,
-            status: VoiceConnectionStatus.Ready,
-            networking: Object.assign(new EventEmitter(), {
-              state: {},
-              destroy() {},
-              prepareAudioPacket() {},
-              dispatchAudio() {},
-              setSpeaking() {},
-            }),
-          } as unknown as VoiceConnectionReadyState;
-        }
-        const previous = botRoom;
-        botRoom = channel;
-        void event(botId, previous, botRoom);
-      });
+      queueMicrotask(() => confirmBotRoom(channelId));
     }
     return true;
   });
@@ -243,9 +334,10 @@ async function voiceJoinFixture(
   const guild = {
     id: testGuildId,
     preferredLocale: "en-US",
+    roles: { everyone: { id: testGuildId } },
     voiceAdapterCreator: () => ({ sendPayload, destroy() {} }),
     voiceStates: { cache: new Collection([[userId, speaker.voice]]) },
-    channels: { cache: new Collection() },
+    channels: { cache: new Collection(), fetchActiveThreads: async () => ({ threads: new Collection() }) },
     members: {
       me: bot,
       cache: speakers,
@@ -256,11 +348,7 @@ async function voiceJoinFixture(
       resolve: (id: string) => speakers.get(id) ?? null,
     },
   };
-  const send = mock(async (_body: MessageCreateOptions) => {
-    order.push("notice");
-    if (options.noticeFails) throw new Error("Cannot send to room");
-    return { delete: mock() };
-  });
+  const send = mock(async (_body: MessageCreateOptions) => ({ delete: mock() }));
   const deniedPermissions = new Set<bigint>();
   const room = {
     client,
@@ -289,6 +377,7 @@ async function voiceJoinFixture(
     isTextBased: () => true,
     isSendable: () => true,
     messages: { cache: new Collection() },
+    permissionOverwrites: { cache: new Collection() },
     fetchWebhooks: mock(),
     createWebhook: mock(),
   } as unknown as VoiceChannel;
@@ -328,7 +417,11 @@ async function voiceJoinFixture(
     return originalEdit(...args);
   };
 
-  const model = createLlmRow({ llm_id: 14, llm_codename: "fixture-warmup-model" });
+  const model = createLlmRow({
+    llm_id: 14,
+    llm_codename: "fixture-warmup-model",
+    supports_structoutput: options.structuredMemoryModel ?? false,
+  });
   const persona =
     options.persona ??
     createPersona({
@@ -337,7 +430,13 @@ async function voiceJoinFixture(
       ...(options.transcripts !== undefined ? { config: { voice_transcript_chat_mode: options.transcripts } } : {}),
     });
   spyOn(personaRepository, "loadAllForServer").mockResolvedValue([persona]);
+  spyOn(getGuildMcpManager(), "getGuildMCPRouting").mockResolvedValue({ routes: new Map(), replaced: new Set() });
   spyOn(userCache, "getCachedBlacklistStatus").mockResolvedValue(false);
+  spyOn(userRepository, "getPrivacyLevel").mockImplementation((id) => userCache.getCachedPrivacyLevel(id));
+  spyOn(userRepository, "getPrivacyLevels").mockImplementation(
+    async (ids) =>
+      new Map(await Promise.all(ids.map(async (id) => [id, await userCache.getCachedPrivacyLevel(id)] as const))),
+  );
   const roomAccess = spyOn(whitelistCache, "getCachedWhitelistStatus").mockResolvedValue({
     hasActiveWhitelist: false,
     hasActiveChannelWhitelist: false,
@@ -349,13 +448,15 @@ async function voiceJoinFixture(
     hasChannelCooldownOverride: false,
   });
   spyOn(userCache, "getCachedPrivacyLevel").mockResolvedValue(PrivacyLevel.MINIMAL);
-  spyOn(access, "evaluateChatAccess").mockResolvedValue({
+  spyOn(access, "evaluateChatAccess").mockImplementation(async (input) => ({
     rejectedByWhitelist: false,
     whitelistStatus: null,
     personalSpotlightStatus: null,
-    allowedPersonaIds: null,
+    allowedPersonaIds: (await userCache.getCachedBlacklistStatus(input.guildDiscId, input.fallbackUserDiscId))
+      ? new Set<number>()
+      : null,
     blockedPersonaIds: new Set(),
-  });
+  }));
   spyOn(configRepository, "getSpeechConfig").mockResolvedValue(null);
   setChannelLlmCache(persona.server_id, room.id, null);
   setChannelLlmCache(persona.server_id, destination.id, null);
@@ -377,6 +478,7 @@ async function voiceJoinFixture(
       provider: model.llm_provider,
       api_key: Buffer.from("fixture-key"),
       llm_id: model.llm_id,
+      thinking_level: persona.config.thinking_level,
       diffusion_model_id: null,
       embedding_model_id: null,
       nai_diffusion_model_id: null,
@@ -392,7 +494,7 @@ async function voiceJoinFixture(
     return customEndpointSchema.parse({
       connection_id: transcription ? 1 : 2,
       server_id: persona.server_id,
-      label: capability,
+      label: transcription ? "whisperx" : "local-voice",
       capability: transcription ? "transcription" : "speech",
       api_style: transcription ? "openai-compatible-transcription" : "tts-clone",
       endpoint_url: transcription ? "https://1.1.1.1:4801" : "https://1.1.1.1:4802",
@@ -406,7 +508,12 @@ async function voiceJoinFixture(
     return { status: "completed" };
   });
   type FixtureProvider = Awaited<ReturnType<typeof textProvider.getProviderForTomori>>;
-  const provider: Pick<FixtureProvider, "createConfig" | "streamToDiscord" | "getInfo"> = {
+  const clipRequest = mock(async (request: ProviderStructuredJsonRequest, _responseSchema: Record<string, unknown>) => {
+    order.push("clips");
+    return options.clipOutput?.(request);
+  });
+  const provider: Pick<FixtureProvider, "createConfig" | "streamToDiscord" | "getInfo"> &
+    Partial<SupportsStructuredOutput> = {
     getInfo: () => ({ name: "google" }) as ReturnType<FixtureProvider["getInfo"]>,
     createConfig: async (state, apiKey) => ({
       model: state.llm.llm_codename,
@@ -415,6 +522,14 @@ async function voiceJoinFixture(
       maxOutputTokens: state.config.llm_max_output_tokens ?? undefined,
     }),
     streamToDiscord: stream,
+    callStructuredJSON: options.clipOutput
+      ? async (request, responseSchema, schema) => {
+          const parsed = schema.safeParse(await clipRequest(request, responseSchema));
+          return parsed.success
+            ? { success: true, data: parsed.data }
+            : { success: false, error: "Malformed clip JSON", failure: "malformed" };
+        }
+      : undefined,
   };
   spyOn(textProvider, "getProviderForTomori").mockResolvedValue(provider as FixtureProvider);
   const transport = spyOn(remote, "fetchUserRemoteUrl").mockImplementation(async (input) => {
@@ -423,16 +538,25 @@ async function voiceJoinFixture(
       return Response.json({ text: "" });
     }
     order.push("speech");
-    return new Response(new Uint8Array(encodeWavMono(new Int16Array(3200), 16000)), {
+    const wav =
+      options.clipOutput && order.includes("gateway-confirmed")
+        ? createSpeechWav()
+        : encodeWavMono(new Int16Array(3200), 16000);
+    return new Response(new Uint8Array(wav), {
       headers: { "Content-Type": "audio/wav" },
     });
   });
+  const joinOptions = {
+    getChannel: () => null,
+    getBoolean: () => options.diagnostics ?? null,
+    getString: () => options.mode ?? "default",
+  };
   const run = () =>
     join(
       client,
       Object.assign(interaction, {
         client,
-        options: { getChannel: () => null, getBoolean: () => options.diagnostics ?? null },
+        options: joinOptions,
       }) as unknown as ChatInputCommandInteraction,
       createUserRow(),
       "en-US",
@@ -456,8 +580,7 @@ async function voiceJoinFixture(
         options: {
           getSubcommandGroup: () => null,
           getSubcommand: () => "join",
-          getChannel: () => null,
-          getBoolean: () => options.diagnostics ?? null,
+          ...joinOptions,
         },
       }) as unknown as ChatInputCommandInteraction,
     );
@@ -468,7 +591,12 @@ async function voiceJoinFixture(
     return event(speaker.id, previous, next);
   };
   return {
+    clipRequest,
     client,
+    persona,
+    setDeaf: (deaf: boolean) => {
+      deafened = deaf;
+    },
     room,
     destination,
     sendDestination,
@@ -500,13 +628,30 @@ async function voiceJoinFixture(
         user: await client.users.fetch(id),
         displayName: username,
         permissions: { has: (flag: bigint) => !!options?.moderator && flag === PermissionFlagsBits.ManageGuild },
-        voice: options?.room ? { channel: options.room, channelId: options.room.id } : speaker.voice,
+        voice: {
+          channel: options?.room ?? currentRoom,
+          channelId: (options?.room ?? currentRoom)?.id ?? null,
+          deaf: false,
+        },
       };
       speakers.set(id, member);
       guild.voiceStates.cache.set(id, member.voice);
+      await event(id, null, member.voice.channel);
       return member;
     },
-    async control(command: typeof join | typeof leave, member = speaker, target?: VoiceChannel, diagnostics?: boolean) {
+    async moveSpeaker(member: typeof speaker, next: VoiceChannel | null) {
+      const previous = member.voice.channel;
+      const voice = { channel: next, channelId: next?.id ?? null, deaf: false };
+      Object.assign(member, { voice });
+      guild.voiceStates.cache.set(member.id, voice);
+      await event(member.id, previous, next);
+    },
+    async control(
+      command: typeof join | typeof leave,
+      member = speaker,
+      target?: VoiceChannel,
+      settings: { diagnostics?: boolean; mode?: VoiceJoinMode } = {},
+    ) {
       const { interaction: invocation, calls: receipts } = makeFakeInteraction({
         guildId: testGuildId,
         guild,
@@ -524,7 +669,11 @@ async function voiceJoinFixture(
         client,
         Object.assign(invocation, {
           client,
-          options: { getChannel: () => target ?? null, getBoolean: () => diagnostics ?? null },
+          options: {
+            getChannel: () => target ?? null,
+            getBoolean: () => settings.diagnostics ?? null,
+            getString: () => settings.mode ?? "default",
+          },
         }) as unknown as ChatInputCommandInteraction,
         createUserRow({ user_disc_id: member.id }),
         "en-US",
@@ -555,6 +704,7 @@ async function voiceJoinFixture(
       return receipts;
     },
     sendPayload,
+    confirmBotRoom,
     speaker,
     send,
     stream,
@@ -636,6 +786,7 @@ function voiceSegmentAudio(frameCount = 20) {
     durationMs: frameCount * 20,
     firstPacketAt: lastPacketAt - (frameCount - 1) * 20,
     lastPacketAt,
+    lastSpeechPacketAt: lastPacketAt,
     trailingSilenceFrames: 0,
   };
 }
@@ -658,32 +809,84 @@ async function waitForStt(predicate: () => boolean) {
   expect(predicate()).toBe(true);
 }
 
-test("streaming waits for the speech minimum and speaker privacy before sending audio", async () => {
+test("streaming waits for the speech minimum and reuses room privacy and the cached main persona", async () => {
+  process.env.VOICE_TURN_DETECTOR_BASE_URL = "http://127.0.0.1:8023";
   const { session, speaker, sockets, transport, control } = await joinFromTextChannel({ realtimeStt: "manual-setup" });
+  const detector = stubGlobalFetch(() => Response.json({ probability: 0.5 }));
   expect(sockets).toHaveLength(1);
   expect(sockets[0].closed).toBe(true);
   expect(sockets[0].messages.map(({ type }) => type)).toEqual(["session.update"]);
   transport.mockClear();
   spyOn(userCache, "getCachedUserRow").mockResolvedValue(createUserRow());
+  const privacy = spyOn(userCache, "getCachedPrivacyLevel").mockClear();
+  const personas = spyOn(personaRepository, "loadAllForServer").mockClear();
   microphoneTurn(session, speaker.id, 7);
-  const privacy = spyOn(userCache, "getCachedPrivacyLevel").mockResolvedValue(PrivacyLevel.FULL);
-  microphoneTurn(session, speaker.id);
   await Bun.sleep(0);
-  expect(privacy).toHaveBeenCalledWith(speaker.id);
   expect(sockets).toHaveLength(1);
   expect(transport).not.toHaveBeenCalled();
+  expect(detector).not.toHaveBeenCalled();
 
-  privacy.mockResolvedValue(PrivacyLevel.MINIMAL);
   emitMicrophonePackets(session, speaker.id, voiceSegmentAudio(8).frames);
   await waitForStt(() => sockets[1]?.messages.some(({ type }) => type === "session.update") ?? false);
   expect(sockets[1].messages.map(({ type }) => type)).toEqual(["session.update"]);
   sockets[1].confirmSetup();
   await waitForStt(() => !!sockets[1]?.messages.some(({ type }) => type === "input_audio_buffer.append"));
   expect(sockets[1].messages.map(({ type }) => type)).toEqual(["session.update", "input_audio_buffer.append"]);
+  expect(privacy).not.toHaveBeenCalled();
+  expect(personas).not.toHaveBeenCalled();
   expect(transport).not.toHaveBeenCalled();
+  expect(detector).not.toHaveBeenCalled();
+  session.connection.receiver.speaking.emit("end", speaker.id);
+  await waitForStt(() => detector.mock.calls.length > 0);
   await control(leave);
   expect(getVoiceSession(session.guildId)).toBeUndefined();
   expect(sockets[1].closed).toBe(true);
+});
+
+test.each([
+  "blacklist",
+  "whitelist",
+] as const)("an open transcription stream stops when speaker %s changes", async (policy) => {
+  process.env.VOICE_TURN_DETECTOR_BASE_URL = "http://127.0.0.1:8023";
+  const { session, speaker, sockets, transport } = await joinFromTextChannel({ realtimeStt: true });
+  const detector = stubGlobalFetch(() => Response.json({ probability: 0.5 }));
+  spyOn(userCache, "getCachedUserRow").mockResolvedValue(createUserRow());
+  const blacklist = spyOn(userCache, "getCachedBlacklistStatus");
+  const guard = spyOn(access, "evaluateChatAccess");
+  const setWhitelist = (allowed: boolean) =>
+    guard.mockResolvedValue({
+      rejectedByWhitelist: !allowed,
+      whitelistStatus: null,
+      personalSpotlightStatus: null,
+      allowedPersonaIds: null,
+      blockedPersonaIds: new Set(),
+    });
+  const segment = spyOn(session, "onSegment");
+  const { frames } = voiceSegmentAudio();
+  transport.mockClear();
+  emitMicrophonePackets(session, speaker.id, frames.slice(0, 8));
+  await waitForStt(() => !!sockets[1]?.messages.some(({ type }) => type === "input_audio_buffer.append"));
+  const messages = [...sockets[1].messages];
+
+  if (policy === "blacklist") blacklist.mockResolvedValue(true);
+  if (policy === "whitelist") setWhitelist(false);
+  emitMicrophonePackets(session, speaker.id, frames.slice(8));
+  await waitForStt(() => sockets[1].closed);
+  expect(sockets[1].messages).toEqual(messages);
+
+  blacklist.mockResolvedValue(false);
+  setWhitelist(true);
+  session.connection.receiver.speaking.emit("end", speaker.id);
+  const revoked = segment.mock.results[0]?.value;
+  const eligibleFrames = 12;
+  microphoneTurn(session, speaker.id, eligibleFrames);
+  await revoked;
+  expect(transport).not.toHaveBeenCalled();
+  await waitForStt(() => detector.mock.calls.length > 0);
+  const bodies = detector.mock.calls.map(([, init]) => init?.body);
+  expect(bodies).toHaveLength(1);
+  expect(bodies[0]).toBeInstanceOf(Uint8Array);
+  expect((bodies[0] as Uint8Array).byteLength).toBe(eligibleFrames * 20 * 16 * 2);
 });
 
 test("a stream close and a final timeout fall back with complete audio and disable the route", async () => {
@@ -728,7 +931,7 @@ test("the caller's realtime segments retain capture order when finals arrive out
   transport.mockClear();
   const admitted = Promise.withResolvers<string>();
   spyOn(chat, "tomoriChat").mockImplementation(async (input) => {
-    if (await input.manualStreamingContextOverrides?.admitSpokenTurn?.()) admitted.resolve(input.message.content);
+    if (await input.manualStreamingContextOverrides?.spokenTurn?.admit()) admitted.resolve(input.message.content);
     return "run";
   });
   microphoneTurn(session, speaker.id);
@@ -744,14 +947,14 @@ test("the caller's realtime segments retain capture order when finals arrive out
   expect(transport).not.toHaveBeenCalled();
 });
 
-function turnHoldClock() {
+function turnHoldClock(...delays: number[]) {
   let now = 2000;
   const schedule = globalThis.setTimeout;
   const cancel = globalThis.clearTimeout;
   const holds = new Map<ReturnType<typeof setTimeout>, { deadline: number; run: () => void }>();
   spyOn(performance, "now").mockImplementation(() => now);
   const setTimer = <Args extends unknown[]>(callback: (...args: Args) => void, ms?: number, ...args: Args) => {
-    if (!ms || ![600, 700, 2000, 10000].includes(ms)) return schedule(callback, ms, ...args);
+    if (!ms || ![600, 700, 2500, 10000, ...delays].includes(ms)) return schedule(callback, ms, ...args);
     const timer = schedule(callback, 2 ** 31 - 1, ...args);
     holds.set(timer, { deadline: now + ms, run: () => callback(...args) });
     return timer;
@@ -775,71 +978,2652 @@ function turnHoldClock() {
   };
 }
 
-test("a thinking pause joins transcripts and a complete question commits when its STT returns", async () => {
-  const { session, speaker, transport } = await joinFromTextChannel({ transcripts: true });
+const MINUTE_MS = 60_000;
+const FIRST_CHECK_UP_DELAY_MS = 10_000;
+const SECOND_CHECK_UP_DELAY_MS = 30_000;
+const EXPECTED_CHECK_UP_DELAYS_MS = [
+  FIRST_CHECK_UP_DELAY_MS,
+  SECOND_CHECK_UP_DELAY_MS,
+  ...[1, 3, 5, 10, 20, 40].map((minutes) => minutes * MINUTE_MS),
+];
+
+async function voiceReminderFixture(selfTask = false) {
+  const clock = turnHoldClock(...EXPECTED_CHECK_UP_DELAYS_MS, VOICE_REMINDER_DELIVERY_TIMEOUT_MS);
+  const fixture = await joinFromTextChannel();
+  const { client, persona, room, session, speaker, stream, transport } = fixture;
+  const speakerRow = createUserRow({ user_disc_id: speaker.id });
+  spyOn(userCache, "getCachedUserRow").mockResolvedValue(speakerRow);
+  spyOn(userRepository, "loadByDiscordId").mockResolvedValue(speakerRow);
+  spyOn(userNamingRepository, "loadPreferences").mockResolvedValue(new Map());
+  spyOn(personaBlocks, "getCachedActiveBlocksForPersona").mockResolvedValue([]);
+  spyOn(keyRotation, "selectApiKey").mockResolvedValue({ apiKey: "fixture-key", rotationKeyId: null, isMainKey: true });
+  spyOn(keyRotation, "hasAvailableRotationKey").mockResolvedValue(false);
+  spyOn(shortTermMemoryRepository, "getStmConfig").mockResolvedValue(null);
+  spyOn(stm, "preWarmStmEntry").mockResolvedValue(undefined);
+  spyOn(stm, "storeShortTermMemory").mockResolvedValue(undefined);
+  const deleted = spyOn(serverScheduleRepository, "deleteReminderById").mockResolvedValue(true);
+  const settled = spyOn(serverScheduleRepository, "settleSpokenReminder").mockResolvedValue(true);
+  const finished = spyOn(serverScheduleRepository, "finishSpokenReminderCheckUp").mockResolvedValue(undefined);
+  const mentioned = spyOn(mentionHelper, "ensureDiscordUserMention").mockResolvedValue(undefined);
+  const textAnchor = createLocalTurnAnchor(room, speaker.user, "See you later.");
+  Object.assign(room.messages, { fetch: async () => new Collection([[textAnchor.id, textAnchor]]) });
+  spyOn(client.channels, "fetch").mockResolvedValue(room);
+  const created = Promise.withResolvers<ReminderRow>();
+  const add = spyOn(serverScheduleRepository, "addReminder").mockImplementation(async (input) =>
+    reminderSchema.parse({
+      ...input,
+      reminder_id: 42,
+      server_disc_id: session.guildId,
+      created_by_user_disc_id: speaker.id,
+      created_at: new Date(),
+      updated_at: new Date(),
+    }),
+  );
+  const task = new ManageTaskTool();
+  const runChat = chat.tomoriChat;
+  const calls = spyOn(chat, "tomoriChat").mockImplementation(async (input) => {
+    const spoken = input.manualStreamingContextOverrides?.spokenTurn;
+    if (input.reminderData) {
+      if (spoken) return runChat(input);
+      await input.onGenerationResult?.({ status: "completed", streamResults: [], personaResponses: [] });
+    } else if (spoken && (await spoken.admit()) && add.mock.calls.length === 0) {
+      const context = {
+        channel: room,
+        client,
+        guildId: session.guildId,
+        userId: speaker.id,
+        message: input.message,
+        tomoriState: persona,
+        locale: "en-US",
+        provider: "google",
+        streamContext: { disableYouTubeProcessing: true, spokenTurn: spoken },
+      };
+      const reminderArgs = { reminder_purpose: "Study for tomorrow.", minutes_from_now: 20, self_reminder: selfTask };
+      const invalid = await task.execute({ ...reminderArgs, target_user: "Bau" }, context);
+      expect(invalid.success).toBe(false);
+      const result = await task.execute(reminderArgs, context);
+      expect(result.success).toBe(true);
+      const row = await add.mock.results[0]?.value;
+      if (!row) throw new Error("Expected persisted reminder");
+      created.resolve(reminderSchema.parse(row));
+    }
+    return "run";
+  });
+  transport
+    .mockClear()
+    .mockImplementation(
+      async () => new Response(new Uint8Array(createSpeechWav()), { headers: { "Content-Type": "audio/wav" } }),
+    );
+  stream.mockClear().mockImplementation(async (...[, , , , , modelParts, , , , , context]) => {
+    const content = selfTask ? "Here is a joke." : "Juno, time to study.";
+    modelParts.push({ text: content });
+    context?.spokenTurn?.textTap(content, true);
+    return { status: "completed", accumulatedText: content };
+  });
+  await fixture.say(speaker.user, "Remind me to study in 20 minutes.");
+  const reminder = await created.promise;
+  await waitForVoiceTurn(session);
+  calls.mockClear();
+  const spoken = () =>
+    calls.mock.calls
+      .map(([input]) => input)
+      .filter((input) => input.reminderData && input.manualStreamingContextOverrides?.spokenTurn);
+  const text = () =>
+    calls.mock.calls
+      .map(([input]) => input)
+      .filter((input) => input.reminderData && !input.manualStreamingContextOverrides?.spokenTurn);
+  return {
+    ...fixture,
+    clock,
+    reminder,
+    processor: new ReminderProcessor(client),
+    deleted,
+    settled,
+    finished,
+    mentioned,
+    spoken,
+    text,
+    calls,
+  };
+}
+
+test("a voice reminder settles after playback and checks up at increasing intervals", async () => {
+  const fixture = await voiceReminderFixture();
+  const { clock, processor, reminder, speaker, session, stream, settled, mentioned, spoken, text } = fixture;
+  expect(reminder.channel_disc_id).toBe(session.channelId);
+  expect(reminder.user_discord_id).toBe(speaker.id);
+  const synthesisStarted = Promise.withResolvers<void>();
+  const synthesis = Promise.withResolvers<Response>();
+  fixture.transport.mockImplementationOnce(async () => {
+    synthesisStarted.resolve();
+    return synthesis.promise;
+  });
+  const delivery = processor.executeReminder(reminder);
+  await synthesisStarted.promise;
+  expect(settled).not.toHaveBeenCalled();
+  clock.advance(10_000);
+  synthesis.resolve(new Response(new Uint8Array(createSpeechWav()), { headers: { "Content-Type": "audio/wav" } }));
+  await delivery;
+  await waitForVoiceTurn(session);
+
+  expect(settled).toHaveBeenCalledWith(reminder.reminder_id, reminder.reminder_time, null, expect.any(String));
+  expect(mentioned).not.toHaveBeenCalled();
+  expect(text()).toHaveLength(0);
+  expect(spoken()[0]).toMatchObject({
+    textQuotaSource: "system",
+    textQuotaUserDiscId: speaker.id,
+    reminderRecipientID: speaker.id,
+    reminderData: { reminder_purpose: reminder.reminder_purpose },
+  });
+  const prompt = JSON.stringify(stream.mock.calls[0]?.[4]);
+  expect(prompt).toContain(speaker.displayName);
+  expect(prompt).toContain(reminder.reminder_purpose);
+  expect(session.history.at(-1)?.authorType).toBe("persona");
+
+  let elapsed = 0;
+  for (const [index, delay] of EXPECTED_CHECK_UP_DELAYS_MS.entries()) {
+    elapsed += delay;
+    clock.advance(delay - 1);
+    await Bun.sleep(0);
+    expect(spoken()).toHaveLength(index + 1);
+    clock.advance(1);
+    await waitForStt(() => spoken().length === index + 2);
+    await waitForVoiceTurn(session);
+    expect(spoken().at(-1)?.reminderData).toMatchObject({
+      reminder_lateness: null,
+      voice_check_up: {
+        earlierAttempts: index + 1,
+        unansweredForMs: elapsed,
+        sinceRecipientTurnMs: expect.any(Number),
+      },
+    });
+    const followUp = stream.mock.calls
+      .at(-1)?.[4]
+      ?.flatMap((item) => item.parts)
+      .find((part) => part.type === "text" && part.text.includes(reminder.reminder_purpose));
+    expect(followUp?.type === "text" && followUp.text).toContain(String(elapsed / 1_000));
+  }
+  clock.advance(40 * MINUTE_MS);
+  await Bun.sleep(0);
+  expect(spoken()).toHaveLength(1 + EXPECTED_CHECK_UP_DELAYS_MS.length);
+  expect(settled).toHaveBeenCalledTimes(1);
+  expect(text()).toHaveLength(0);
+}, 10_000);
+
+test.each([
+  "left",
+  "deafened",
+  "text origin",
+  "ended",
+] as const)("a due reminder reaches the original text channel when the call route is %s", async (reason) => {
+  const fixture = await voiceReminderFixture();
+  const { processor, reminder, room, speaker, spoken, text, mentioned, deleted } = fixture;
+  if (reason === "left") await fixture.moveRoom(null);
+  if (reason === "deafened") fixture.setDeaf(true);
+  if (reason === "ended") await fixture.control(leave);
+  const occurrence = reason === "text origin" ? { ...reminder, reminder_id: 43 } : reminder;
+
+  await processor.executeReminder(occurrence);
+  expect(spoken()).toHaveLength(0);
+  expect(text().map((input) => input.message.channelId)).toEqual([room.id]);
+  expect(mentioned).toHaveBeenCalledWith(expect.objectContaining({ channel: room, targetUserId: speaker.id }));
+  expect(deleted).toHaveBeenCalledWith(occurrence.reminder_id);
+});
+
+test("a quota refusal skips one check-up and keeps the later attempts", async () => {
+  const fixture = await voiceReminderFixture();
+  const { clock, processor, quota, reminder, session, spoken, stream, text } = fixture;
+  await processor.executeReminder(reminder);
+  await waitForVoiceTurn(session);
+
+  quota.mockResolvedValueOnce({ allowed: false, reservation: null, reason: "user_quota_exceeded" });
+  clock.advance(FIRST_CHECK_UP_DELAY_MS);
+  await waitForStt(() => spoken().length === 2);
+  await waitForVoiceTurn(session);
+  expect(stream).toHaveBeenCalledTimes(1);
+  expect(text()).toHaveLength(0);
+
+  clock.advance(SECOND_CHECK_UP_DELAY_MS);
+  await waitForStt(() => spoken().length === 3);
+  await waitForVoiceTurn(session);
+  expect(stream).toHaveBeenCalledTimes(2);
+  expect(spoken().at(-1)?.reminderData?.voice_check_up).toMatchObject({
+    earlierAttempts: 1,
+    unansweredForMs: FIRST_CHECK_UP_DELAY_MS + SECOND_CHECK_UP_DELAY_MS,
+  });
+  expect(text()).toHaveLength(0);
+  await fixture.say(fixture.speaker.user, "Thanks.");
+  await waitForVoiceTurn(session);
+});
+
+test("a new occurrence replaces the prior check-up series for the same reminder", async () => {
+  const fixture = await voiceReminderFixture();
+  const { clock, processor, reminder, session, spoken, text, settled, finished } = fixture;
+  const repeating = { ...reminder, repetition_interval_minutes: 1 };
+  await processor.executeReminder(repeating);
+  await waitForVoiceTurn(session);
+  const nextTime = settled.mock.calls[0]?.[2]?.time;
+  if (!nextTime) throw new Error("Expected a new occurrence");
+  clock.advance(FIRST_CHECK_UP_DELAY_MS);
+  await waitForStt(() => spoken().length === 2);
+  await waitForVoiceTurn(session);
+  clock.advance(SECOND_CHECK_UP_DELAY_MS);
+  await waitForStt(() => spoken().length === 3);
+  await waitForVoiceTurn(session);
+  clock.advance(MINUTE_MS - FIRST_CHECK_UP_DELAY_MS - SECOND_CHECK_UP_DELAY_MS);
+  await processor.executeReminder({ ...repeating, reminder_time: nextTime });
+  await waitForVoiceTurn(session);
+  expect(finished).toHaveBeenCalledWith(reminder.reminder_id, reminder.reminder_time, expect.any(String), false);
+
+  clock.advance(FIRST_CHECK_UP_DELAY_MS);
+  await waitForStt(() => spoken().length === 5);
+  await waitForVoiceTurn(session);
+  clock.advance(SECOND_CHECK_UP_DELAY_MS);
+  await waitForStt(() => spoken().length >= 6);
+  await waitForVoiceTurn(session);
+  expect(spoken()).toHaveLength(6);
+  expect(text()).toHaveLength(0);
+  await fixture.say(fixture.speaker.user, "Thanks.");
+  await waitForVoiceTurn(session);
+});
+
+test("a counted recipient reply stops check-ups and another speaker's reply leaves them pending", async () => {
+  const fixture = await voiceReminderFixture();
+  const { clock, processor, reminder, session, speaker, spoken, text } = fixture;
+  const other = await fixture.addSpeaker("444444444444444442", "Bau");
+  await processor.executeReminder(reminder);
+  await waitForVoiceTurn(session);
+  await fixture.say(other.user, "Okay.");
+  await waitForVoiceTurn(session);
+
+  clock.advance(FIRST_CHECK_UP_DELAY_MS);
+  await waitForStt(() => spoken().length === 2);
+  await waitForVoiceTurn(session);
+  await fixture.say(speaker.user, "Thanks.");
+  await waitForVoiceTurn(session);
+  clock.advance(40 * MINUTE_MS);
+  await fixture.control(leave);
+  await Bun.sleep(0);
+  expect(spoken()).toHaveLength(2);
+  expect(text()).toHaveLength(0);
+});
+
+test.each([
+  "recipient leaves",
+  "call ends",
+] as const)("a pending series survives a move and queues a text reminder when the %s", async (reason) => {
+  const fixture = await voiceReminderFixture();
+  const { clock, processor, reminder, session, spoken, text, settled, finished } = fixture;
+  await processor.executeReminder(reminder);
+  await waitForVoiceTurn(session);
+  await fixture.moveBot(fixture.destination);
+  await fixture.moveRoom(fixture.destination);
+  clock.advance(FIRST_CHECK_UP_DELAY_MS);
+  await waitForStt(() => spoken().length === 2);
+  expect(spoken().at(-1)?.message.channelId).toBe(fixture.destination.id);
+  await waitForVoiceTurn(session);
+
+  if (reason === "recipient leaves") await fixture.moveRoom(null);
+  else await fixture.control(leave);
+  await waitForStt(() => finished.mock.calls.length === 1);
+  stopVoiceSession(session.guildId);
+  clock.advance(40 * MINUTE_MS);
+  await Bun.sleep(0);
+  expect(spoken()).toHaveLength(2);
+  expect(text()).toHaveLength(0);
+  expect(finished).toHaveBeenCalledWith(reminder.reminder_id, reminder.reminder_time, expect.any(String), true);
+  expect(finished).toHaveBeenCalledTimes(1);
+  expect(settled).toHaveBeenCalledTimes(1);
+});
+
+test("a due self-task speaks to an occupied room and starts no check-ups", async () => {
+  const fixture = await voiceReminderFixture(true);
+  const { clock, processor, reminder, room, session, spoken, text, deleted } = fixture;
+  await fixture.addSpeaker("444444444444444442", "Bau", { room });
+  await fixture.moveRoom(null);
+  await processor.executeReminder(reminder);
+  await waitForVoiceTurn(session);
+
+  expect(spoken()).toHaveLength(1);
+  expect(spoken()[0]?.reminderData?.self_reminder).toBe(true);
+  expect(deleted).toHaveBeenCalledWith(reminder.reminder_id);
+  clock.advance(40 * MINUTE_MS);
+  stopVoiceSession(session.guildId);
+  await Bun.sleep(0);
+  expect(spoken()).toHaveLength(1);
+  expect(text()).toHaveLength(0);
+});
+
+test("a due self-task reaches text when every human is deafened", async () => {
+  const fixture = await voiceReminderFixture(true);
+  fixture.setDeaf(true);
+  await fixture.processor.executeReminder(fixture.reminder);
+  expect(fixture.spoken()).toHaveLength(0);
+  expect(fixture.text().map((input) => input.message.channelId)).toEqual([fixture.room.id]);
+  expect(fixture.deleted).toHaveBeenCalledWith(fixture.reminder.reminder_id);
+});
+
+test("a blocked spoken turn releases the server reminder lane at its deadline", async () => {
+  const fixture = await voiceReminderFixture();
+  const { clock, processor, reminder, session, spoken, text, stream, deleted } = fixture;
+  const start = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  stream.mockImplementation(async (...[, , , , , , , , , , context]) => {
+    start.resolve();
+    await release.promise;
+    context?.spokenTurn?.textTap("Late reminder.", true);
+    return { status: "completed" };
+  });
+  const next = mock(async () => {});
+  const work = { signal: new AbortController().signal, hasOwnership: () => true };
+  startScheduledWorkLanes(
+    [
+      { serverId: reminder.server_id, dueAt: 0, run: () => processor.executeReminder(reminder, work) },
+      { serverId: reminder.server_id, dueAt: 1, run: next },
+    ],
+    work,
+    () => {},
+  );
+  try {
+    await start.promise;
+    clock.advance(VOICE_REMINDER_DELIVERY_TIMEOUT_MS - 1);
+    await Bun.sleep(0);
+    expect(next).not.toHaveBeenCalled();
+    expect(text()).toHaveLength(0);
+    clock.advance(1);
+    await waitForScheduledWorkLanes();
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(text()).toHaveLength(1);
+    expect(spoken()[0]?.manualStreamingContextOverrides?.abortSignal?.aborted).toBe(true);
+    expect(deleted).toHaveBeenCalledWith(reminder.reminder_id);
+  } finally {
+    release.resolve();
+    await waitForVoiceTurn(session);
+  }
+  expect(session.history.some((entry) => entry.authorType === "persona")).toBe(false);
+});
+
+const CHECK_IN_HOUR_MS = 60 * 60_000;
+
+test("a silent occupied room hears a check-in, remembers it, and gets another an hour after playback", async () => {
+  const clock = turnHoldClock(CHECK_IN_HOUR_MS);
+  const { session, speaker, room, stream, transport, quota } = await joinFromTextChannel({ transcripts: true });
+  const runChat = chat.tomoriChat;
+  const chatTurns = spyOn(chat, "tomoriChat").mockImplementation(runChat);
+  spyOn(userCache, "getCachedUserRow").mockResolvedValue(createUserRow({ user_disc_id: speaker.id }));
+  spyOn(userNamingRepository, "loadPreferences").mockResolvedValue(new Map());
+  spyOn(personaBlocks, "getCachedActiveBlocksForPersona").mockResolvedValue([]);
+  spyOn(keyRotation, "selectApiKey").mockResolvedValue({ apiKey: "fixture-key", rotationKeyId: null, isMainKey: true });
+  spyOn(keyRotation, "hasAvailableRotationKey").mockResolvedValue(false);
+  spyOn(shortTermMemoryRepository, "getStmConfig").mockResolvedValue(null);
+  spyOn(shortTermMemoryRepository, "getStmCategories").mockResolvedValue([]);
+  spyOn(stm, "preWarmStmEntry").mockResolvedValue(undefined);
+  const store = spyOn(stm, "storeShortTermMemory").mockResolvedValue(undefined);
+  spyOn(stm, "incrementStmTurnCounter").mockResolvedValue(1);
+  spyOn(stmSummarizer, "startStmSummarizer").mockReturnValue(undefined);
+  spyOn(webhookManager, "getOrCreateWebhook").mockResolvedValue({
+    webhook: { id: "666666666666666666", guildId, channelId: room.id } as Webhook,
+  });
+  const speakerCaption = spyOn(webhooks, "sendUserTranscriptViaWebhook").mockResolvedValue(null);
+  const cooldown = spyOn(cooldownRepository, "checkMessageTriggerCooldownWithWhitelist").mockClear();
+  const reply = "Still with me, everyone?";
+  const speech = Promise.withResolvers<Response>();
+  transport.mockClear().mockImplementationOnce(() => speech.promise);
+  quota.mockClear();
+  stream.mockClear().mockImplementation(async (...[, , , , , modelParts, , , , , context]) => {
+    expect(context?.suppressTextOutput).toBe(false);
+    expect(await context?.spokenTurn?.canPublishText()).toBe(true);
+    modelParts.push({ text: reply });
+    context?.spokenTurn?.textTap(reply, true);
+    return { status: "completed", accumulatedText: reply };
+  });
+
+  clock.advance(CHECK_IN_HOUR_MS - 1);
+  expect(chatTurns).not.toHaveBeenCalled();
+  clock.advance(1);
+  await waitForStt(() => transport.mock.calls.length === 1);
+  const turn = chatTurns.mock.calls[0]?.[0];
+  if (!turn) throw new Error("Expected a check-in turn");
+  expect(isLocalTurnAnchor(turn.message)).toBe(true);
+  expect(turn.message.content).toBe("");
+  expect(turn.message.author.id).toBe(speaker.id);
+  const instructions = turn.injectedContextItems?.filter(
+    (item) => item.metadataTag === ContextItemTag.DIALOGUE_HISTORY,
+  );
+  expect(instructions).toHaveLength(1);
+  expect(instructions?.[0].parts).toEqual([{ type: "text", text: expect.stringMatching(/^\[System: .*Mirri.*\]$/u) }]);
+  expect(turn.manualStreamingContextOverrides?.spokenTurn?.history).toEqual([]);
+  expect(quota).toHaveBeenCalledTimes(1);
+  expect(cooldown).not.toHaveBeenCalled();
+  expect(session.history).toEqual([]);
+  expect(speakerCaption).not.toHaveBeenCalled();
+  expect(store).not.toHaveBeenCalled();
+
+  clock.advance(300_000);
+  speech.resolve(new Response(new Uint8Array(createSpeechWav()), { headers: { "content-type": "audio/wav" } }));
+  expect(await turn.manualStreamingContextOverrides?.spokenTurn?.replyHeard).toBe(reply);
+  await waitForVoiceTurn(session);
+  await waitForStt(() => store.mock.calls.length > 0);
+  expect(session.history.map(({ authorType, content }) => ({ authorType, content }))).toEqual([
+    { authorType: "persona", content: reply },
+  ]);
+  expect(store.mock.calls[0]?.slice(0, 2)).toEqual([null, room.id]);
+  expect(store.mock.calls[0]?.[2]).toEqual([expect.objectContaining({ role: "model", content: reply })]);
+  expect(speakerCaption).not.toHaveBeenCalled();
+  expect(transport.mock.calls.every(([url]) => String(url).endsWith("/synthesize"))).toBe(true);
+
+  clock.advance(CHECK_IN_HOUR_MS - 1);
+  expect(chatTurns).toHaveBeenCalledTimes(1);
+  clock.advance(1);
+  await waitForVoiceTurn(session);
+  expect(chatTurns).toHaveBeenCalledTimes(2);
+  expect(session.history.map(({ authorType }) => authorType)).toEqual(["persona", "persona"]);
+  expect(getVoiceSession(session.guildId)).toBe(session);
+});
+
+test.each([
+  { transcript: "Is everybody ready?", resets: true, transcribed: true },
+  { transcript: "[laughter]", resets: true, transcribed: true },
+  { transcript: "", resets: false, transcribed: true },
+  { transcript: "ご視聴ありがとうございました。", resets: false, transcribed: true },
+  { transcript: "Is everybody ready?", resets: false, transcribed: false },
+])("voice silence uses usable transcripts (%p)", async ({ transcript, resets, transcribed }) => {
+  const clock = turnHoldClock(CHECK_IN_HOUR_MS);
+  const fixture = await joinFromTextChannel();
+  const { session, speaker, transport } = fixture;
+  const other = await fixture.addSpeaker("444444444444444445", "Bau");
+  spyOn(userCache, "getCachedUserRow").mockResolvedValue(createUserRow());
+  spyOn(userCache, "getCachedBlacklistStatus").mockImplementation(
+    async (_guild, id) => !transcribed && id === other.id,
+  );
+  transport.mockClear().mockImplementation(async () => Response.json({ text: transcript }));
+  const generate = spyOn(chat, "tomoriChat").mockResolvedValue("run");
+  const checkIns = () =>
+    generate.mock.calls
+      .map(([input]) => input)
+      .filter((input) => input.manualStreamingContextOverrides?.spokenTurn?.unprompted);
+
+  clock.advance(CHECK_IN_HOUR_MS - 60_000);
+  await session.onSegment?.({ userId: other.id, ...voiceSegmentAudio() });
+  await waitForVoiceTurn(session);
+  expect(transport.mock.calls.length > 0).toBe(transcribed);
+
+  clock.advance(60_000);
+  await waitForVoiceTurn(session);
+  if (resets) {
+    expect(checkIns()).toHaveLength(0);
+    clock.advance(CHECK_IN_HOUR_MS - 60_000);
+    await waitForVoiceTurn(session);
+  }
+  expect(checkIns().map((input) => input.message.author.id)).toEqual([resets ? other.id : speaker.id]);
+});
+
+test("silence expiring during transcription still checks in if the segment is empty", async () => {
+  const clock = turnHoldClock(CHECK_IN_HOUR_MS);
+  const { session, speaker, transport } = await joinFromTextChannel();
+  spyOn(userCache, "getCachedUserRow").mockResolvedValue(createUserRow());
+  const transcript = Promise.withResolvers<Response>();
+  transport.mockClear().mockImplementationOnce(() => transcript.promise);
+  const generate = spyOn(chat, "tomoriChat").mockResolvedValue("run");
+
+  clock.advance(CHECK_IN_HOUR_MS - 1);
+  const transcribing = session.onSegment?.({ userId: speaker.id, ...voiceSegmentAudio() });
+  try {
+    await waitForStt(() => transport.mock.calls.length > 0);
+    clock.advance(1);
+    await waitForVoiceTurn(session);
+    expect(generate.mock.calls.map(([turn]) => turn.message.content)).toEqual([""]);
+  } finally {
+    transcript.resolve(Response.json({ text: "" }));
+    await transcribing;
+  }
+});
+
+test("a check-in uses a remaining eligible member after the last speaker leaves", async () => {
+  const clock = turnHoldClock(CHECK_IN_HOUR_MS);
+  const fixture = await joinFromTextChannel();
+  const { session, speaker, room, destination, transport } = fixture;
+  const other = await fixture.addSpeaker("444444444444444445", "Bau", { room });
+  spyOn(userCache, "getCachedUserRow").mockResolvedValue(createUserRow());
+  transport.mockResolvedValueOnce(Response.json({ text: "Are we all ready?" }));
+  const generate = spyOn(chat, "tomoriChat").mockResolvedValue("run");
+  await session.onSegment?.({ userId: speaker.id, ...voiceSegmentAudio() });
+  await waitForVoiceTurn(session);
+  await fixture.moveRoom(destination);
+  const blacklisted = spyOn(userCache, "getCachedBlacklistStatus").mockResolvedValue(true);
+
+  clock.advance(CHECK_IN_HOUR_MS);
+  await waitForVoiceTurn(session);
+  expect(generate.mock.calls.map(([turn]) => turn.message.author.id)).toEqual([speaker.id]);
+  blacklisted.mockResolvedValue(false);
+  clock.advance(CHECK_IN_HOUR_MS);
+  await waitForVoiceTurn(session);
+  expect(generate.mock.calls.map(([turn]) => turn.message.author.id)).toEqual([speaker.id, other.id]);
+});
+
+test("a late transcript does not change which speaker spoke most recently", async () => {
+  const clock = turnHoldClock(CHECK_IN_HOUR_MS);
+  const fixture = await joinFromTextChannel();
+  const { session, speaker, transport } = fixture;
+  const other = await fixture.addSpeaker("444444444444444445", "Bau");
+  spyOn(userCache, "getCachedUserRow").mockResolvedValue(createUserRow());
+  const earlier = Promise.withResolvers<Response>();
+  transport
+    .mockClear()
+    .mockImplementationOnce(() => earlier.promise)
+    .mockImplementationOnce(async () => Response.json({ text: "Are we ready?" }));
+  const generate = spyOn(chat, "tomoriChat").mockResolvedValue("run");
+  const first = session.onSegment?.({ userId: speaker.id, ...voiceSegmentAudio() });
+  try {
+    await waitForStt(() => transport.mock.calls.length > 0);
+    clock.advance(100);
+    await session.onSegment?.({ userId: other.id, ...voiceSegmentAudio() });
+  } finally {
+    earlier.resolve(Response.json({ text: "Shall we go?" }));
+    await first;
+  }
+  await waitForVoiceTurn(session);
+  clock.advance(CHECK_IN_HOUR_MS);
+  await waitForVoiceTurn(session);
+  expect(generate.mock.calls.at(-1)?.[0].message).toMatchObject({ content: "", author: { id: other.id } });
+});
+
+test.each([
+  "Speak",
+  "whitelist",
+] as const)("typed input refused by %s leaves pending work and silence unchanged", async (policy) => {
+  const clock = turnHoldClock(CHECK_IN_HOUR_MS);
+  const fixture = await joinFromTextChannel();
+  const { session, speaker, deniedPermissions } = fixture;
+  spyOn(userCache, "getCachedUserRow").mockResolvedValue(createUserRow());
+  const first = Promise.withResolvers<void>();
+  const generate = spyOn(chat, "tomoriChat")
+    .mockImplementationOnce(async () => {
+      await first.promise;
+      return "run";
+    })
+    .mockResolvedValue("run");
+  const guard = spyOn(access, "evaluateChatAccess");
+  let whitelistRevoked = false;
+  guard.mockImplementation(async () => ({
+    rejectedByWhitelist: whitelistRevoked,
+    whitelistStatus: null,
+    personalSpotlightStatus: null,
+    allowedPersonaIds: null,
+    blockedPersonaIds: new Set(),
+  }));
+
+  try {
+    await fixture.say(speaker.user, "First question");
+    await waitForStt(() => generate.mock.calls.length > 0);
+    clock.advance(MINUTE_MS);
+    await fixture.say(speaker.user, "Waiting question");
+    clock.advance(MINUTE_MS);
+    if (policy === "Speak") deniedPermissions.add(PermissionFlagsBits.Speak);
+    else whitelistRevoked = true;
+    await fixture.say(speaker.user, "Refused question");
+    expect(session.pendingTurn?.transcript).toBe("Waiting question");
+  } finally {
+    deniedPermissions.delete(PermissionFlagsBits.Speak);
+    whitelistRevoked = false;
+    first.resolve();
+  }
+  await waitForVoiceTurn(session);
+  clock.advance(CHECK_IN_HOUR_MS - MINUTE_MS);
+  await waitForVoiceTurn(session);
+  expect(generate.mock.calls.map(([turn]) => turn.message.content)).toEqual(["First question", "Waiting question", ""]);
+});
+
+test("typed voice input and a room move each start a new silence interval", async () => {
+  const clock = turnHoldClock(CHECK_IN_HOUR_MS);
+  const fixture = await joinFromTextChannel();
+  const { session, destination, speaker } = fixture;
+  spyOn(userCache, "getCachedUserRow").mockResolvedValue(createUserRow());
+  const generate = spyOn(chat, "tomoriChat").mockResolvedValue("run");
+  clock.advance(CHECK_IN_HOUR_MS - 60_000);
+  await fixture.say(speaker.user, "I am still here.");
+  await waitForVoiceTurn(session);
+  expect(generate.mock.calls.map(([turn]) => turn.message.content)).toEqual(["I am still here."]);
+
+  clock.advance(60_000);
+  expect(generate).toHaveBeenCalledTimes(1);
+  clock.advance(CHECK_IN_HOUR_MS - 120_000);
+  await fixture.moveBot(destination);
+  await fixture.moveRoom(destination);
+  clock.advance(60_000);
+  expect(generate).toHaveBeenCalledTimes(1);
+  clock.advance(CHECK_IN_HOUR_MS - 60_000);
+  await waitForVoiceTurn(session);
+  expect(generate.mock.calls.map(([turn]) => [turn.message.channelId, turn.message.content])).toEqual([
+    [roomId, "I am still here."],
+    [destination.id, ""],
+  ]);
+});
+
+test.each([
+  "silence",
+  "arrival",
+] as const)("speech before %s playback cancels the nudge and gets its own reply", async (reason) => {
+  const clock = turnHoldClock(CHECK_IN_HOUR_MS, 1000);
+  const fixture = await joinFromTextChannel({ transcripts: true });
+  const { session, transport } = fixture;
+  const speaker = reason === "arrival" ? await fixture.addSpeaker("444444444444444445", "Neri") : fixture.speaker;
+  spyOn(userCache, "getCachedUserRow").mockResolvedValue(createUserRow());
+  const speakerCaption = spyOn(webhooks, "sendUserTranscriptViaWebhook").mockResolvedValue(null);
+  const speech = Promise.withResolvers<Response>();
+  const checkInAudio = Promise.withResolvers<void>();
+  const liveSpeech = Promise.withResolvers<SpokenTurn>();
+  const utterance = "Did you hear me?";
+  transport.mockClear().mockImplementation(async (url, init) => {
+    if (String(url).endsWith("/transcriptions")) return Response.json({ text: utterance });
+    if (String(init?.body).includes("Still with me?")) {
+      checkInAudio.resolve();
+      return speech.promise;
+    }
+    return new Response(new Uint8Array(createSpeechWav()), { headers: { "content-type": "audio/wav" } });
+  });
+  const generate = spyOn(chat, "tomoriChat").mockImplementation(async (input) => {
+    const spoken = input.manualStreamingContextOverrides?.spokenTurn;
+    if (!spoken || !(await spoken.admit())) throw new Error("Expected a spoken turn");
+    if (spoken.unprompted) spoken.textTap("Still with me?", true);
+    else {
+      liveSpeech.resolve(spoken);
+      spoken.textTap("Yes, I heard you.", true);
+    }
+    return "run";
+  });
+
+  try {
+    clock.advance(reason === "arrival" ? 1000 : CHECK_IN_HOUR_MS);
+    await checkInAudio.promise;
+    expect(session.history).toEqual([]);
+    microphoneTurn(session, speaker.id);
+    const checkIn = generate.mock.calls[0]?.[0].manualStreamingContextOverrides;
+    expect(await checkIn?.spokenTurn?.replyHeard).toBeNull();
+    expect(checkIn?.abortSignal?.aborted).toBe(true);
+    expect(await (await liveSpeech.promise).replyHeard).toBe("Yes, I heard you.");
+    if (reason === "arrival")
+      expect(JSON.stringify(generate.mock.calls.at(-1)?.[0].injectedContextItems)).toContain(speaker.displayName);
+    expect(session.history.map(({ content }) => content)).toEqual([utterance, "Yes, I heard you."]);
+    expect(speakerCaption.mock.calls.map((call) => call[3])).toEqual([utterance]);
+  } finally {
+    speech.resolve(new Response(new Uint8Array(createSpeechWav()), { headers: { "content-type": "audio/wav" } }));
+  }
+});
+
+test("a quiet call welcomes eligible arrivals together with no speaker caption or invented speech", async () => {
+  const clock = turnHoldClock(1000);
+  const f = await joinFromTextChannel({ mode: "minimal", transcripts: true });
+  const caption = spyOn(webhooks, "sendUserTranscriptViaWebhook").mockResolvedValue(null);
+  const reply = "Welcome, Bau and Neri!";
+  const generate = spyOn(chat, "tomoriChat").mockImplementation(async (input) => {
+    const spoken = input.manualStreamingContextOverrides?.spokenTurn;
+    if (await spoken?.admit()) spoken?.textTap(reply, true);
+    return "run";
+  });
+  const first = await f.addSpeaker("444444444444444445", "Bau");
+  const second = await f.addSpeaker("444444444444444446", "Neri");
+  const left = await f.addSpeaker("444444444444444447", "Pip");
+  await f.moveSpeaker(left, null);
+  const blocked = await f.addSpeaker("444444444444444448", "Tavi");
+  spyOn(userCache, "getCachedBlacklistStatus").mockImplementation(async (_, id) => id === blocked.id);
+  expect(generate).not.toHaveBeenCalled();
+  clock.advance(1000);
+  await waitForVoiceTurn(f.session);
+  expect(generate).toHaveBeenCalledTimes(1);
+  const input = generate.mock.calls[0][0];
+  const prompt = JSON.stringify(input.injectedContextItems);
+  for (const member of [first, second]) expect(prompt).toContain(member.displayName);
+  for (const member of [left, blocked]) expect(prompt).not.toContain(member.displayName);
+  expect(input.message.content).toBe("");
+  expect(input.manualStreamingContextOverrides?.spokenTurn).toMatchObject({ unprompted: true, toolNames: [] });
+  expect(caption).not.toHaveBeenCalled();
+  expect(f.session.history.map(({ authorType, content }) => [authorType, content])).toEqual([["persona", reply]]);
+});
+
+test("an arrival during a reply waits for the next human turn and is welcomed once", async () => {
+  const clock = turnHoldClock(1000);
+  const f = await joinFromTextChannel();
+  const active = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  const generate = spyOn(chat, "tomoriChat").mockImplementation(async (input) => {
+    if (input.message.content === "One") {
+      active.resolve();
+      await release.promise;
+    }
+    return "run";
+  });
+  await f.say(f.speaker.user, "One");
+  await active.promise;
+  try {
+    const visitor = await f.addSpeaker("444444444444444445", "Neri");
+    await f.say(visitor.user, "Two");
+    clock.advance(1000);
+    expect(generate).toHaveBeenCalledTimes(1);
+    expect(generate.mock.calls[0][0].manualStreamingContextOverrides?.abortSignal?.aborted).toBe(false);
+  } finally {
+    release.resolve();
+  }
+  await waitForVoiceTurn(f.session);
+  await f.say(f.speaker.user, "Three");
+  await waitForVoiceTurn(f.session);
+  const turns = generate.mock.calls.map(([input]) => [
+    input.message.content,
+    JSON.stringify(input.injectedContextItems).includes("Neri"),
+  ]);
+  expect(turns).toEqual([
+    ["One", false],
+    ["Two", true],
+    ["Three", false],
+  ]);
+});
+
+test("a refused check-in restarts the clock without a notice or queued reply", async () => {
+  const clock = turnHoldClock(CHECK_IN_HOUR_MS);
+  const { session, speaker, quota, send, stream } = await joinFromTextChannel();
+  spyOn(userCache, "getCachedUserRow").mockResolvedValue(createUserRow({ user_disc_id: speaker.id }));
+  quota.mockClear().mockResolvedValue({ allowed: false, reservation: null, reason: "user_quota_exceeded" });
+  send.mockClear();
+  stream.mockClear();
+  const runChat = chat.tomoriChat;
+  const dispositions: Awaited<ReturnType<typeof runChat>>[] = [];
+  spyOn(chat, "tomoriChat").mockImplementation(async (input) => {
+    const disposition = await runChat(input);
+    dispositions.push(disposition);
+    return disposition;
+  });
+
+  clock.advance(CHECK_IN_HOUR_MS);
+  await waitForVoiceTurn(session);
+  expect(quota).toHaveBeenCalledTimes(1);
+  expect(send).not.toHaveBeenCalled();
+  expect(stream).not.toHaveBeenCalled();
+  expect(dispositions).toEqual(["run"]);
+  clock.advance(CHECK_IN_HOUR_MS - 1);
+  expect(quota).toHaveBeenCalledTimes(1);
+  clock.advance(1);
+  await waitForVoiceTurn(session);
+  expect(quota).toHaveBeenCalledTimes(2);
+  expect(dispositions).toEqual(["run", "run"]);
+});
+
+test("a busy voice channel drops an expired check-in instead of replaying it after the lock", async () => {
+  const clock = turnHoldClock(CHECK_IN_HOUR_MS);
+  const { client, room, speaker, session, quota, stream } = await joinFromTextChannel();
+  spyOn(userCache, "getCachedUserRow").mockResolvedValue(createUserRow({ user_disc_id: speaker.id }));
+  quota.mockClear();
+  stream.mockClear();
+  const locked = Promise.withResolvers<void>();
+  const unlock = Promise.withResolvers<void>();
+  const plan = spyOn(planner, "planChatTurns").mockImplementationOnce(async (lockedTurn) => {
+    locked.resolve();
+    await unlock.promise;
+    return { lockedTurn, turns: [] };
+  });
+  const chatTurn = chat.tomoriChat({
+    client,
+    message: createLocalTurnAnchor(room, speaker.user, "What time is it?"),
+    isFromQueue: false,
+    isManuallyTriggered: true,
+  });
+  try {
+    await Promise.race([locked.promise, chatTurn]);
+    expect(isChannelProcessingLocked(room.id)).toBe(true);
+    clock.advance(CHECK_IN_HOUR_MS);
+    await waitForVoiceTurn(session);
+    expect(quota).not.toHaveBeenCalled();
+  } finally {
+    unlock.resolve();
+    await chatTurn;
+  }
+  expect(plan).toHaveBeenCalledTimes(1);
+  expect(stream).not.toHaveBeenCalled();
+});
+
+test.each([
+  {
+    enabled: true,
+    hasTools: true,
+    deliberate: false,
+    utterance: "Can you look up the match?",
+    expected: ["fetch_url", "hang_up", "interact_with_channel", "manage_task", "web_search"],
+  },
+  {
+    enabled: false,
+    hasTools: true,
+    deliberate: false,
+    utterance: "Can you look up the match?",
+    expected: ["hang_up", "interact_with_channel", "manage_task"],
+  },
+  {
+    enabled: false,
+    crossChannel: false,
+    hasTools: true,
+    deliberate: false,
+    utterance: "Can you look at general?",
+    expected: ["hang_up", "manage_task"],
+  },
+  { enabled: true, hasTools: false, deliberate: false, utterance: "Can you look up the match?", expected: [] },
+  { enabled: true, hasTools: true, deliberate: true, utterance: "通話を切って", expected: ["hang_up"] },
+  {
+    enabled: true,
+    hasTools: true,
+    deliberate: true,
+    utterance: "Can you search the web for the match?",
+    expected: ["fetch_url", "web_search"],
+  },
+  {
+    enabled: true,
+    hasTools: true,
+    deliberate: true,
+    utterance: "Remind me to study in 20 minutes.",
+    expected: ["manage_task"],
+  },
+  {
+    enabled: true,
+    hasTools: true,
+    deliberate: true,
+    utterance: "In 10 minutes, tell us a joke.",
+    expected: ["manage_task"],
+  },
+  { enabled: true, hasTools: true, deliberate: true, utterance: "Cancel the reminder.", expected: [] },
+  { enabled: true, hasTools: true, deliberate: true, utterance: "Roll a die.", expected: [] },
+])("a spoken provider request scopes its tool declarations ($enabled, $hasTools, $deliberate, $utterance)", async ({
+  enabled,
+  crossChannel = true,
+  hasTools,
+  deliberate,
+  utterance,
+  expected,
+}) => {
+  const llm = createLlmRow({ llm_id: 14, llm_codename: "fixture-warmup-model", has_tools: hasTools });
+  const persona = createPersona({
+    llm,
+    persona_llm: llm,
+    speech_voice_design_prompt: "A gentle voice",
+    config: {
+      web_search_enabled: enabled,
+      deliberate_tool_mode: deliberate,
+      manage_message_enabled: true,
+      cross_channel_messaging_enabled: crossChannel,
+    },
+  });
+  const fixture = await joinFromTextChannel({ persona });
+  spyOn(dbClient, "sql").mockImplementation((async () => []) as unknown as typeof dbClient.sql);
+  spyOn(keyRotation, "selectApiKey").mockResolvedValue({ apiKey: "fixture-key", rotationKeyId: null, isMainKey: true });
+  spyOn(userCache, "getCachedUserRow").mockResolvedValue(createUserRow({ user_disc_id: fixture.speaker.id }));
+  spyOn(personaBlocks, "getCachedActiveBlocksForPersona").mockResolvedValue([]);
+  spyOn(userNamingRepository, "loadPreferences").mockResolvedValue(new Map());
+  spyOn(userRepository, "getBlacklistedMemberIds").mockResolvedValue([]);
+  const tools = [
+    new FetchUrlTool(),
+    new WebSearchTool(),
+    new ManageMessageTool(),
+    new ManageTaskTool(),
+    new InteractWithChannelTool(),
+    new HangUpTool(),
+  ];
+  spyOn(ToolRegistry, "getAvailableToolsWithMCP").mockImplementation((provider, state, streamingContext) =>
+    getAvailableToolsWithMCP(tools, provider, state, streamingContext),
+  );
+  spyOn(textProvider, "getProviderForTomori").mockResolvedValue(new GoogleProvider());
+  const generate = spyOn(StreamOrchestrator.prototype, "streamToDiscord").mockResolvedValue({
+    status: "completed",
+    accumulatedText: "They won.",
+  });
+  const routing = spyOn(getGuildMcpManager(), "getGuildMCPRouting");
+  routing.mockClear();
+  await fixture.say(fixture.speaker.user, utterance);
+  await waitForVoiceTurn(fixture.session);
+
+  expect(generate).toHaveBeenCalledTimes(1);
+  const declarations = (generate.mock.calls[0]?.[1].tools ?? []).flatMap(
+    (entry) =>
+      (entry as { functionDeclarations?: { name: string; parameters?: { properties?: object } }[] })
+        .functionDeclarations ?? [],
+  );
+  expect(declarations.map(({ name }) => name).sort()).toEqual([...expected]);
+  const task = declarations.find(({ name }) => name === "manage_task");
+  if (task) {
+    expect(Object.keys(task.parameters?.properties ?? {}).sort()).toEqual([
+      "minutes_from_now",
+      "reminder_purpose",
+      "reminder_time",
+      "self_reminder",
+    ]);
+  }
+  expect(routing.mock.calls.every(([, includeRoutes]) => includeRoutes === false)).toBe(true);
+});
+
+async function textInCallFixture({
+  privateRoom = false,
+  transcripts = true,
+  canSendFromText = true,
+  mode = "minimal",
+  seesMedia = true,
+  diagnostics = false,
+  deliberateTools = false,
+  clipOutput,
+}: {
+  privateRoom?: boolean;
+  transcripts?: boolean;
+  canSendFromText?: boolean;
+  mode?: VoiceJoinMode;
+  seesMedia?: boolean;
+  diagnostics?: boolean;
+  deliberateTools?: boolean;
+  clipOutput?: (request: ProviderStructuredJsonRequest) => unknown;
+} = {}) {
+  const llm = createLlmRow({
+    llm_id: 14,
+    llm_codename: "fixture-warmup-model",
+    sees_images: seesMedia,
+    sees_videos: seesMedia,
+  });
+  const persona = createPersona({
+    llm,
+    persona_llm: llm,
+    persona_nickname: "Mirri",
+    trigger_words: ["Mirri"],
+    speech_voice_design_prompt: "A gentle voice",
+    config: {
+      voice_transcript_chat_mode: transcripts,
+      deliberate_tool_mode: deliberateTools,
+      short_term_memory_enabled: false,
+      sticker_usage_enabled: false,
+      emoji_usage_enabled: false,
+      private_channel_ids: privateRoom ? [roomId] : [],
+    },
+  });
+  const alter = createPersona({
+    ...persona,
+    persona_id: 2,
+    is_alter: true,
+    persona_nickname: "Bau",
+    trigger_words: ["Bau"],
+  });
+  const fixture = await joinFromTextChannel({ persona, mode, diagnostics, clipOutput });
+  const { session, client, room, speaker, stream, transport } = fixture;
+  const second = await fixture.addSpeaker("444444444444444445", "Neri");
+  const outside = await fixture.addSpeaker("444444444444444446", "Pip", { room: fixture.destination });
+  spyOn(personaRepository, "loadAllForServer").mockResolvedValue([persona, alter]);
+  clearTomoriStateCache();
+  spyOn(dbClient, "sql").mockImplementation((async () => []) as unknown as typeof dbClient.sql);
+  spyOn(keyRotation, "selectApiKey").mockResolvedValue({ apiKey: "fixture-key", rotationKeyId: null, isMainKey: true });
+  spyOn(keyRotation, "hasAvailableRotationKey").mockResolvedValue(false);
+  spyOn(userCache, "getCachedUserRow").mockImplementation(async (id) => createUserRow({ user_disc_id: id }));
+  spyOn(userNamingRepository, "loadPreferences").mockResolvedValue(new Map());
+  spyOn(personaBlocks, "getCachedActiveBlocksForPersona").mockResolvedValue([]);
+  spyOn(userRepository, "getBlacklistedMemberIds").mockResolvedValue([]);
+  spyOn(shortTermMemoryRepository, "getStmConfig").mockResolvedValue(null);
+  spyOn(shortTermMemoryRepository, "getStmCategories").mockResolvedValue([]);
+  spyOn(cooldownRepository, "setMessageTriggerCooldownWithWhitelist").mockResolvedValue(undefined);
+  spyOn(statRepository, "getUserPersonaReunionInfo").mockResolvedValue(null);
+  const caption = spyOn(webhooks, "sendUserTranscriptViaWebhook").mockResolvedValue(null);
+  const packets = spyOn(session.connection, "prepareAudioPacket");
+  const hasSpeechPackets = () => packets.mock.calls.some(([frame]) => !frame.equals(Buffer.from([0xf8, 0xff, 0xfe])));
+  transport.mockClear();
+  stream.mockClear();
+
+  const general: TextChannel = Object.assign(Object.create(TextChannel.prototype), {
+    id: fixture.channel.id,
+    type: ChannelType.GuildText,
+    guild: room.guild,
+    name: "general",
+    permissionsFor: () => ({ has: () => canSendFromText }),
+    permissionOverwrites: { cache: new Collection() },
+    messages: {
+      cache: new Collection<string, Message>(),
+      fetch: async ({ before, limit }: { before?: string; limit: number }) =>
+        new Collection(
+          [...general.messages.cache]
+            .filter(([id]) => !before || BigInt(id) < BigInt(before))
+            .reverse()
+            .slice(0, limit),
+        ),
+    },
+    sendTyping: mock(async () => {}),
+    send: mock(async (_payload: MessageCreateOptions) => ({})),
+  });
+  client.channels.cache.set(general.id, general);
+  room.guild.channels.cache.set(general.id, general);
+  setChannelLlmCache(persona.server_id, general.id, null);
+  const dm: DMChannel = Object.assign(Object.create(DMChannel.prototype), {
+    client,
+    id: "555555555555556667",
+    type: ChannelType.DM,
+    recipientId: speaker.id,
+    messages: { cache: new Collection<string, Message>(), fetch: async () => dm.messages.cache },
+    send: mock(),
+  });
+  client.channels.cache.set(dm.id, dm);
+  const deliver = mock(async (_channelId: string) => {});
+  let replyByVoice = true;
+  let allowVoiceGeneration: Promise<void> | undefined;
+  stream.mockImplementation(
+    async (channel, _client, _state, _config, _items, _parts, _emoji, _functions, _interaction, _reply, overrides) => {
+      if (overrides?.spokenTurn) {
+        if (allowVoiceGeneration) await allowVoiceGeneration;
+        if (replyByVoice) {
+          overrides.spokenTurn.textTap("That cat looks very cozy.", true);
+          return { status: "completed", accumulatedText: "That cat looks very cozy." };
+        }
+        return { status: "completed", accumulatedText: "" };
+      }
+      await deliver(channel.id);
+      return { status: "completed", accumulatedText: "That cat looks very cozy." };
+    },
+  );
+
+  let nextId = BigInt(SnowflakeUtil.generate().toString());
+  function text({
+    channel = general,
+    author = speaker.user,
+    content = "Mirri, look at this cat",
+    reference,
+    media = [],
+    mention = false,
+  }: {
+    channel?: TextChannel | VoiceChannel | DMChannel;
+    author?: typeof speaker.user;
+    content?: string;
+    reference?: Message;
+    media?: { id: string; filename: string; content_type: string; url: string }[];
+    mention?: boolean;
+  } = {}) {
+    const message: Message = Reflect.construct(Message, [
+      client,
+      {
+        id: String(nextId++),
+        channel_id: channel.id,
+        guild_id: "guild" in channel ? room.guild.id : undefined,
+        type: reference ? MessageType.Reply : MessageType.Default,
+        content,
+        author: author.toJSON(),
+        attachments: media.map((entry) => ({ ...entry, proxy_url: entry.url, size: 1024 })),
+        embeds: [],
+        components: [],
+        mentions: mention ? [{ id: client.user?.id, username: "Mirri", bot: true }] : [],
+        mention_roles: [],
+        mention_everyone: false,
+        ...(reference && { message_reference: { message_id: reference.id, channel_id: reference.channelId } }),
+      },
+    ]);
+    if (channel.type === ChannelType.DM) {
+      channel.messages.cache.set(message.id, message);
+    } else if (message.inGuild()) {
+      channel.messages.cache.set(message.id, message);
+    }
+    const react = spyOn(message, "react");
+    return { message, react, run: () => chat.tomoriChat({ client, message, isFromQueue: false }) };
+  }
+  return {
+    ...fixture,
+    alter,
+    second,
+    outside,
+    general,
+    dm,
+    caption,
+    hasSpeechPackets,
+    deliver,
+    text,
+    withoutSpeech: () => {
+      replyByVoice = false;
+    },
+    holdVoice: (until: Promise<void>) => {
+      allowVoiceGeneration = until;
+    },
+    promptText: () =>
+      stream.mock.calls
+        .flatMap(([, , , , items]) =>
+          items.flatMap((item) => item.parts.flatMap((part) => (part.type === "text" ? [part.text] : []))),
+        )
+        .join("\n"),
+  };
+}
+
+test.each(["default", "minimal"] as const)("reunion lookups follow heard replies per speaker in %s", async (mode) => {
+  const fixture = await textInCallFixture({ mode, transcripts: false });
+  const { session, speaker, second, transport } = fixture;
+  spyOn(userCache, "getCachedUserRow").mockImplementation(async (id) =>
+    createUserRow({ user_disc_id: id, user_id: id === second.id ? 2 : 1 }),
+  );
+  const seen = new Set<number>();
+  const read = spyOn(statRepository, "getUserPersonaReunionInfo").mockImplementation(async (userId) => ({
+    seenToday: seen.has(userId),
+    lastPreviousDayAt: null,
+  }));
+  const write = spyOn(statRepository, "recordPresenceSeen").mockImplementation(async ({ userId }) => {
+    seen.add(userId);
+    return true;
+  });
+  const resolveReunion = reunionPresence.resolveReunionNote;
+  spyOn(reunionPresence, "resolveReunionNote").mockImplementation((args) =>
+    resolveReunion(args, { isTrackingEnabled: true, getUserPersonaReunionInfo: read, recordPresenceSeen: write }),
+  );
+  transport.mockImplementation(async (input) =>
+    String(input).endsWith("/transcriptions")
+      ? Response.json({ text: "" })
+      : new Response(new Uint8Array(createSpeechWav()), { headers: { "content-type": "audio/wav" } }),
+  );
+  const speak = async (user: typeof speaker.user) => {
+    await fixture.say(user, "Are you there?");
+    await waitForVoiceTurn(session);
+  };
+
+  session.onSilence?.();
+  await waitForVoiceTurn(session);
+  expect(read).not.toHaveBeenCalled();
+  expect(write).not.toHaveBeenCalled();
+
+  transport.mockResolvedValueOnce(new Response(null, { status: 503 }));
+  await speak(speaker.user);
+  expect(read).toHaveBeenCalledTimes(1);
+  expect(write).not.toHaveBeenCalled();
+  await speak(speaker.user);
+  await speak(second.user);
+  await fixture.moveBot(fixture.destination);
+  await fixture.moveRoom(fixture.destination);
+  await speak(speaker.user);
+  expect(read.mock.calls.map(([userId]) => userId)).toEqual([1, 1, 2]);
+  expect(write.mock.calls.map(([{ userId }]) => userId)).toEqual([1, 2, 1]);
+
+  await fixture.control(leave);
+  const joined = await fixture.control(join, speaker, fixture.destination, { mode });
+  const fresh = getVoiceSession(guildId);
+  if (!fresh) throw new Error(`Expected a fresh call: ${JSON.stringify(joined)}`);
+  await fixture.say(speaker.user, "Hello again.");
+  await waitForVoiceTurn(fresh);
+  expect(read.mock.calls.map(([userId]) => userId)).toEqual([1, 1, 2, 1]);
+});
+
+const pointedImage = {
+  id: "555555555555556661",
+  filename: "cat.jpg",
+  content_type: "image/jpeg",
+  url: "https://cdn.discordapp.com/attachments/555555555555555555/555555555555556661/cat.jpg",
+};
+const pointedVideo = {
+  id: "555555555555556662",
+  filename: "cat.mp4",
+  content_type: "video/mp4",
+  url: "https://cdn.discordapp.com/attachments/555555555555555555/555555555555556662/cat.mp4",
+};
+const pointedGif = {
+  id: "555555555555556663",
+  filename: "cat.gif",
+  content_type: "image/gif",
+  url: "https://cdn.discordapp.com/attachments/555555555555555555/555555555555556663/cat.gif",
+};
+
+test.each(["cached", "spoken", "unavailable"] as const)("persona hangup with farewell source %s", async (source) => {
+  const diagnostics = source === "spoken";
+  const f = await textInCallFixture({
+    mode: "default",
+    transcripts: false,
+    deliberateTools: true,
+    diagnostics,
+    clipOutput:
+      source === "unavailable"
+        ? undefined
+        : () => ({
+            en: [],
+            ja: [],
+            farewell: { en: ["See you."], ja: [] },
+            generic_wait: { en: ["Gimme a sec."], ja: [] },
+          }),
+  });
+  if (source !== "unavailable") await waitForStt(() => f.session.clips.preparation.kept === 2);
+  const cached = f.session.clips.next("farewell", "en");
+  const nextClip = spyOn(f.session.clips, "next");
+  const waitClip = spyOn(f.session.clips, "nextWait");
+  let prepared: Buffer | undefined;
+  const sent: Buffer[] = [];
+  const silence = Buffer.from([0xf8, 0xff, 0xfe]);
+  spyOn(f.session.connection, "prepareAudioPacket").mockImplementation((packet) => {
+    prepared = packet;
+    return packet;
+  });
+  spyOn(f.session.connection, "dispatchAudio").mockImplementation(() => {
+    if (prepared && !prepared.equals(silence) && getVoiceSession(f.session.guildId) === f.session) sent.push(prepared);
+    prepared = undefined;
+    return true;
+  });
+  const tool = new HangUpTool();
+  const getTool = ToolRegistry.getTool.bind(ToolRegistry);
+  spyOn(ToolRegistry, "getTool").mockImplementation((name) => (name === tool.name ? tool : getTool(name)));
+  f.stream.mockImplementationOnce(async (...args) => {
+    if (source === "spoken") args[10]?.spokenTurn?.textTap("Goodbye.", true);
+    return { status: "function_call", data: { name: tool.name, args: {} } };
+  });
+  await f.text({ mention: true, content: "Mirri, please hang up." }).run();
+  expect(getVoiceSession(f.session.guildId)).toBeUndefined();
+  expect(waitClip).not.toHaveBeenCalled();
+  if (source === "cached") {
+    if (!cached?.length) throw new Error("Expected a cached farewell");
+    expect(sent).toEqual(cached);
+  } else if (source === "spoken") {
+    expect(sent.length).toBeGreaterThan(0);
+    expect(nextClip).not.toHaveBeenCalledWith("farewell", "en");
+  } else expect(sent).toEqual([]);
+  expect(f.deliver).not.toHaveBeenCalled();
+  expect(f.stream).toHaveBeenCalledTimes(1);
+  expect(f.send.mock.calls.flatMap(([payload]) => payload.files ?? [])).toHaveLength(diagnostics ? 1 : 0);
+});
+
+test("a voice channel send survives a silent text handoff without posting twice", async () => {
+  const f = await textInCallFixture({ mode: "default", transcripts: false, deliberateTools: true });
+  const waitClip = spyOn(f.session.clips, "nextWait");
+  Object.assign(f.general, { permissionOverwrites: { cache: new Collection() } });
+  const request = f.text({ mention: true, content: "Mirri, send a message to general saying hi" });
+  const tool = new InteractWithChannelTool();
+  const getTool = ToolRegistry.getTool.bind(ToolRegistry);
+  spyOn(ToolRegistry, "getTool").mockImplementation((name) => (name === tool.name ? tool : getTool(name)));
+  const send = spyOn(personaPosts, "sendPersonaPost").mockResolvedValue({
+    status: "sent",
+    message: request.message,
+    receipt: {
+      messageId: request.message.id,
+      channelId: f.general.id,
+      route: "bot",
+      webhookId: null,
+      identity: {},
+      speaker: null,
+    },
+  });
+  f.withoutSpeech();
+  f.stream.mockResolvedValueOnce({
+    status: "function_call",
+    data: { name: tool.name, args: { mode: "send", channel: "general", message: "hi" } },
+  });
+  await request.run();
+  expect(waitClip.mock.calls).toEqual([["channel_send", "en"]]);
+  expect(
+    send.mock.calls.filter(([ctx, payload]) => ctx.channel.id === f.general.id && payload.content === "hi"),
+  ).toHaveLength(1);
+  expect(f.stream.mock.calls.some((call) => !call[10]?.spokenTurn && call[10]?.disableCrossChannelMessage)).toBe(true);
+});
+
+test("the next voice turn can use search findings after the answer stops before playback", async () => {
+  const f = await textInCallFixture({ mode: "default", transcripts: false, deliberateTools: true });
+  const marker = "amber-lantern-742";
+  const search = new WebSearchTool();
+  const execute = spyOn(search, "execute").mockResolvedValue({
+    success: true,
+    data: { summary: marker },
+    lookupText: marker,
+  });
+  const getTool = ToolRegistry.getTool.bind(ToolRegistry);
+  spyOn(ToolRegistry, "getTool").mockImplementation((name) => (name === search.name ? search : getTool(name)));
+  f.stream
+    .mockResolvedValueOnce({ status: "function_call", data: { name: search.name, args: { query: "harbor lights" } } })
+    .mockResolvedValueOnce({ status: "stopped_by_user" });
+  await f.say(f.speaker.user, "Search the web for harbor lights");
+  await waitForVoiceTurn(f.session);
+  expect(execute).toHaveBeenCalledTimes(1);
+  expect(f.hasSpeechPackets()).toBe(false);
+  f.withoutSpeech();
+  for (let followup = 1; followup <= 6; followup++) {
+    f.stream.mockClear();
+    await f.say(f.speaker.user, `What was result number ${followup}?`);
+    await waitForVoiceTurn(f.session);
+    const request = f.stream.mock.calls[0];
+    expect(request).toBeDefined();
+    const items = request[4];
+    const pinned = items.findIndex((item) => item.metadataTag === ContextItemTag.KNOWLEDGE_TOOL_RESULTS);
+    if (followup <= 5) {
+      expect(pinned).toBeGreaterThanOrEqual(0);
+      expect(pinned).toBeLessThan(items.findIndex((item) => item.metadataTag === ContextItemTag.DIALOGUE_HISTORY));
+      expect(JSON.stringify(items[pinned])).toContain(marker);
+    } else {
+      expect(pinned).toBe(-1);
+    }
+    expect(request[7] ?? []).toHaveLength(0);
+  }
+  expect(execute).toHaveBeenCalledTimes(1);
+  expect(JSON.stringify(f.session.history)).not.toContain(marker);
+});
+
+test.each([
+  "public",
+  "private",
+  "late listener",
+  "permission revoked",
+] as const)("a channel look restarts the spoken turn with media (%s)", async (mode) => {
+  const f = await textInCallFixture({
+    mode: "default",
+    diagnostics: true,
+    deliberateTools: true,
+    clipOutput: () => ({ en: [], ja: [], generic_wait: { en: ["Gimme a sec."], ja: ["ちょっと待って"] } }),
+  });
+  const { client, general, room, speaker, stream, session, send } = f;
+  Object.assign(room.guild, { available: true, shard: { status: Status.Ready }, shardId: 0 });
+  await waitForStt(() => session.clips.preparation.kept > 0);
+  const waitClip = spyOn(session.clips, "nextWait");
+  if (mode === "permission revoked") waitClip.mockReturnValue(undefined);
+  const store = spyOn(stm, "storeShortTermMemory").mockResolvedValue(undefined);
+  spyOn(stm, "incrementStmTurnCounter").mockResolvedValue(1);
+  const tool = new InteractWithChannelTool();
+  const getTool = ToolRegistry.getTool.bind(ToolRegistry);
+  spyOn(ToolRegistry, "getTool").mockImplementation((name) => (name === tool.name ? tool : getTool(name)));
+  spyOn(personaUserBlockRepository, "loadActiveBlocksForPersona").mockResolvedValue([]);
+  spyOn(userCache, "getCachedBlacklistStatus").mockResolvedValue(false);
+  spyOn(userCache, "getCachedPrivacyLevel").mockResolvedValue(PrivacyLevel.MINIMAL);
+
+  const denied = new Set<string>();
+  if (mode === "private" || mode === "late listener") {
+    denied.add(room.guild.id);
+    for (const [id, state] of room.guild.voiceStates.cache) {
+      room.guild.voiceStates.cache.set(id, { ...state, member: room.guild.members.cache.get(id) } as VoiceState);
+    }
+  }
+  Object.assign(general, {
+    permissionsFor: (member: { id: string }) => ({ has: () => !denied.has(member.id) }),
+    permissionOverwrites: { cache: new Collection() },
+  });
+  const content = "I posted this photo and video.";
+  f.text({ content, media: [pointedImage, pointedVideo] });
+  const spokenReply = "That's a very cozy cat.";
+  stream
+    .mockResolvedValueOnce({
+      status: "function_call",
+      data: {
+        name: tool.name,
+        args: mode === "public" ? { mode: "read", channel: "general" } : { channel: "general" },
+      },
+    })
+    .mockImplementationOnce(
+      async (_ch, _client, _state, _config, _items, _parts, _emoji, _functions, _interaction, _reply, overrides) => {
+        if (mode === "late listener") {
+          denied.add(f.outside.id);
+          const state = room.guild.voiceStates.cache.get(f.outside.id);
+          room.guild.voiceStates.cache.set(f.outside.id, {
+            ...state,
+            member: room.guild.members.cache.get(f.outside.id),
+            channelId: room.id,
+          } as VoiceState);
+        }
+        if (mode === "permission revoked") {
+          expect(await overrides?.spokenTurn?.canPublishText()).toBe(true);
+          overrides?.spokenTurn?.textTap("Here is what I found in the garden. ");
+          await waitForStt(f.hasSpeechPackets);
+          denied.add(f.second.id);
+          const permissionOverwrites = createGuildTextChannel(general.id, {
+            guildId,
+            memberViewDenied: true,
+          }).permissionOverwrites;
+          client.emit(Events.Raw, {
+            t: "CHANNEL_UPDATE",
+            d: {
+              id: general.id,
+              guild_id: guildId,
+              type: ChannelType.GuildText,
+              permission_overwrites: [
+                { id: f.second.id, type: 1, allow: "0", deny: PermissionFlagsBits.ViewChannel.toString() },
+              ],
+            },
+            op: 0,
+            s: 1,
+          });
+          Object.assign(general, { permissionOverwrites });
+          expect(overrides?.spokenTurn?.textTap(spokenReply, true)).toBe("");
+          expect(await overrides?.spokenTurn?.canPublishText()).toBe(false);
+        } else {
+          overrides?.spokenTurn?.textTap(spokenReply, true);
+        }
+        return { status: "completed", accumulatedText: spokenReply };
+      },
+    );
+
+  await f.say(speaker.user, "Can you look at general?");
+  await waitForVoiceTurn(session);
+
+  expect(stream.mock.calls[0]?.[10]?.deliberateToolAllowedNames).toContain(tool.name);
+  expect(waitClip).toHaveBeenCalledWith("channel_read", "en");
+  expect(stream.mock.calls[0]?.[2].llm).toMatchObject({ sees_images: false, sees_videos: false });
+  expect(stream.mock.calls[1]?.[2].llm).toMatchObject({ sees_images: true, sees_videos: true });
+  const followUp = stream.mock.calls[1]?.[4].flatMap((item) => item.parts);
+  expect(followUp).toContainEqual(expect.objectContaining({ type: "image", uri: pointedImage.url }));
+  expect(followUp).toContainEqual(expect.objectContaining({ type: "video", uri: pointedVideo.url }));
+  expect(JSON.stringify(followUp)).toContain(content);
+  expect(session.history.find((entry) => entry.authorType === "persona")?.content).toBe(
+    mode === "public" ? spokenReply : undefined,
+  );
+  expect(await stream.mock.calls[1]?.[10]?.spokenTurn?.replyHeard).toBe(mode === "public" ? spokenReply : null);
+  if (mode !== "public") expect(store).not.toHaveBeenCalled();
+
+  await session.room.diagnostics?.postReport();
+  const report = send.mock.calls.flatMap(([payload]) => payload.files ?? []).at(-1);
+  const markdown = (report as { attachment?: Buffer } | undefined)?.attachment?.toString();
+  expect(markdown).toContain(
+    localizedCopy("en-US", "commands.voice.diagnostics.channel_looks", { looks: 1, images: 1, videos: 1 }),
+  );
+  expect(markdown).not.toContain(content);
+});
+
+test.each([
+  "general",
+  "room",
+] as const)("a ping in %s plays in the call and leaves its message untouched", async (channel) => {
+  const fixture = await textInCallFixture({ canSendFromText: channel === "room" });
+  const { stream, hasSpeechPackets, deliver, caption, text, room, send } = fixture;
+  const source = text({
+    channel: fixture[channel],
+    content: "Look at this cat",
+    mention: true,
+    media: [pointedImage, pointedVideo],
+  });
+  expect(await source.run()).toBe("ignore");
+  expect(stream.mock.calls.map(([target]) => target.id)).toEqual([room.id]);
+  expect(hasSpeechPackets()).toBe(true);
+  expect(deliver).not.toHaveBeenCalled();
+  expect(source.react).not.toHaveBeenCalled();
+  expect(caption).not.toHaveBeenCalled();
+  expect(send.mock.calls.filter(([payload]) => Boolean(payload.content))).toHaveLength(1);
+  const parts = stream.mock.calls[0]?.[4].flatMap((item) => item.parts);
+  expect(parts).toContainEqual(expect.objectContaining({ type: "image", uri: pointedImage.url }));
+  expect(parts).toContainEqual(expect.objectContaining({ type: "video", uri: pointedVideo.url }));
+  const place = channel === "room" ? room.name : fixture.general.name;
+  expect(fixture.promptText()).toContain(`#${place}`);
+  expect(fixture.promptText()).toContain(fixture.speaker.displayName);
+});
+
+test.each([
+  "deafened",
+  "outside",
+  "alter",
+  "autochat",
+  "dm",
+] as const)("%s input follows normal text chat", async (mode) => {
+  const fixture = await textInCallFixture();
+  const { speaker, outside, persona, alter, text, general, dm, stream, hasSpeechPackets, deliver } = fixture;
+  if (mode === "deafened") fixture.setDeaf(true);
+  if (mode === "autochat") persona.config.always_reply_enabled = true;
+  if (mode === "dm") {
+    spyOn(personaRepository, "loadAllForServer").mockResolvedValue([persona]);
+    clearTomoriStateCache();
+  }
+  const channel = mode === "dm" ? dm : general;
+  const source = text({
+    channel,
+    author: mode === "outside" ? outside.user : speaker.user,
+    content: mode === "alter" ? "Bau, look at this cat" : mode === "autochat" ? "Look at the cat" : undefined,
+  });
+  const call = await source.run();
+  expect(call).toBe("run");
+  expect(deliver.mock.calls).toEqual([[channel.id]]);
+  expect(hasSpeechPackets()).toBe(false);
+  expect(stream.mock.calls[0]?.[2].persona_id).toBe(mode === "alter" ? alter.persona_id : persona.persona_id);
+});
+
+test.each([
+  "visible",
+  "full",
+  "blacklisted",
+  "blind-model",
+] as const)("a spoken reply keeps the normal media and author limits (%s)", async (mode) => {
+  const fixture = await textInCallFixture({ seesMedia: mode !== "blind-model" });
+  const { text, outside, stream, room } = fixture;
+  if (mode === "full") {
+    spyOn(userCache, "getCachedPrivacyLevel").mockImplementation(async (id) =>
+      id === outside.id ? PrivacyLevel.FULL : PrivacyLevel.MINIMAL,
+    );
+  }
+  if (mode === "blacklisted") {
+    spyOn(userCache, "getCachedBlacklistStatus").mockImplementation(async (_server, id) => id === outside.id);
+  }
+  const referenced = text({
+    author: outside.user,
+    content: "The cat likes the wool blanket",
+    media: [pointedGif],
+  }).message;
+  const source = text({ reference: referenced, media: [pointedImage] });
+  await source.run();
+  expect(stream.mock.calls.map(([channel]) => channel.id)).toEqual([room.id]);
+  const parts = stream.mock.calls[0]?.[4].flatMap((item) => item.parts) ?? [];
+  const urls = parts.flatMap((part) => (part.type === "image" ? [part.uri] : []));
+  expect(urls.includes(pointedGif.url)).toBe(mode === "visible");
+  expect(urls.includes(pointedImage.url)).toBe(mode !== "blind-model");
+  expect(fixture.promptText().includes("wool blanket")).toBe(mode !== "full" && mode !== "blacklisted");
+});
+
+test.each(["quota", "no_speech"] as const)("a voice turn with %s falls back to one text response", async (reason) => {
+  const fixture = await textInCallFixture({ diagnostics: true });
+  const { room, text, general, stream, quota, hasSpeechPackets, deliver, caption, send } = fixture;
+  if (reason === "quota") {
+    quota.mockResolvedValueOnce({ allowed: false, reason: "user_quota_exceeded", reservation: null });
+  } else {
+    fixture.withoutSpeech();
+  }
+  const source = text();
+  expect(await source.run()).toBe("run");
+  expect(stream.mock.calls.map(([target]) => target.id)).toEqual(
+    reason === "quota" ? [general.id] : [room.id, general.id],
+  );
+  expect(deliver.mock.calls).toEqual([[general.id]]);
+  expect(hasSpeechPackets()).toBe(false);
+  expect(caption).not.toHaveBeenCalled();
+  expect(send).not.toHaveBeenCalled();
+  await fixture.control(leave);
+  const file = send.mock.calls.flatMap(([payload]) => payload.files ?? [])[0];
+  if (
+    !file ||
+    typeof file !== "object" ||
+    file instanceof Attachment ||
+    !("attachment" in file) ||
+    !Buffer.isBuffer(file.attachment)
+  ) {
+    throw new Error("Expected an in-memory diagnostics report");
+  }
+  expect(file.attachment.toString()).toContain(
+    localizedCopy("en-US", "commands.voice.diagnostics.text_handoff_fallbacks", {
+      reasons: `${localizedCopy("en-US", `commands.voice.diagnostics.text_handoff_reason.${reason}`)} (1)`,
+    }),
+  );
+});
+
+test("a silent text-to-voice reply confirms a task the voice turn already scheduled", async () => {
+  const fixture = await textInCallFixture({ mode: "default" });
+  const { general, hasSpeechPackets, persona, room, stream, text } = fixture;
+  persona.config.task_management_enabled = true;
+  const task = new ManageTaskTool();
+  const getTool = ToolRegistry.getTool.bind(ToolRegistry);
+  spyOn(ToolRegistry, "getTool").mockImplementation((name) => (name === task.name ? task : getTool(name)));
+  spyOn(userRepository, "loadByDiscordId").mockResolvedValue(createUserRow({ user_disc_id: fixture.speaker.id }));
+  const add = spyOn(serverScheduleRepository, "addReminder").mockImplementation(async (input) =>
+    reminderSchema.parse({ ...input, reminder_id: 42 }),
+  );
+  const args = { reminder_purpose: "Water the fern.", minutes_from_now: 20 };
+  stream
+    .mockResolvedValueOnce({ status: "function_call", data: { name: task.name, args } })
+    .mockResolvedValueOnce({ status: "completed", accumulatedText: "" })
+    .mockResolvedValueOnce({ status: "function_call", data: { name: task.name, args: { ...args, action: "create" } } });
+
+  expect(await text({ content: "Mirri, remind me to water the fern in twenty minutes." }).run()).toBe("run");
+  expect(stream.mock.calls.slice(0, 3).map(([channel]) => channel.id)).toEqual([room.id, room.id, general.id]);
+  expect(stream.mock.calls[2]?.[10]?.disableTaskCreation).toBe(true);
+  expect(JSON.stringify(stream.mock.calls[2]?.[4])).toContain("Water the fern.");
+  expect(add).toHaveBeenCalledTimes(1);
+  expect(hasSpeechPackets()).toBe(false);
+});
+
+test("replacing the waiting text message releases only that message to text chat", async () => {
+  const fixture = await textInCallFixture();
+  const { general, room, session, text, stream, deliver } = fixture;
+  const held = Promise.withResolvers<void>();
+  fixture.holdVoice(held.promise);
+  const speaking = text({ content: "Mirri, look at a blue cat" }).run();
+  const displaced = text({ content: "Mirri, look at a green cat" });
+  const newest = text({ content: "Mirri, look at an orange cat" });
+  await waitForStt(() => stream.mock.calls.length > 0);
+  try {
+    const waiting = displaced.run();
+    await waitForStt(() => session.pendingTurn?.textSource?.message.id === displaced.message.id);
+    const inVoice = newest.run();
+    expect(await waiting).toBe("run");
+    expect(deliver.mock.calls).toEqual([[general.id]]);
+    held.resolve();
+    expect(await speaking).toBe("ignore");
+    expect(await inVoice).toBe("ignore");
+    expect(stream.mock.calls.map(([target]) => target.id)).toEqual([room.id, general.id, room.id]);
+  } finally {
+    held.resolve();
+  }
+});
+
+test.each([
+  "public",
+  "manual",
+  "member overwrite",
+] as const)("text prompts describe the current call with privacy=%s", async (privacy) => {
+  const fixture = await textInCallFixture({ privateRoom: privacy === "manual" });
+  const { outside, text, speaker, second, room } = fixture;
+  if (privacy === "member overwrite") {
+    const permissionOverwrites = createGuildTextChannel(room.id, {
+      guildId,
+      memberViewDenied: true,
+    }).permissionOverwrites;
+    Object.assign(room, { permissionOverwrites });
+  }
+  await text({ author: outside.user }).run();
+  const serverInfo = fixture
+    .promptText()
+    .split("\n")
+    .find((line) => line.includes("is currently in the Discord server"));
+  expect(serverInfo).toContain("in a voice call");
+  for (const detail of [`#${room.name}`, speaker.displayName, second.displayName]) {
+    expect(serverInfo?.includes(detail)).toBe(privacy === "public");
+  }
+});
+
+test.each([
+  "visible",
+  "restricted",
+  "unavailable",
+  "minimal",
+] as const)("a reply in text gives the voice persona its source conversation (%s)", async (mode) => {
+  const f = await textInCallFixture({ transcripts: false, mode: mode === "minimal" ? "minimal" : "default" });
+  const { general, room, text, second, outside } = f;
+  Object.assign(room.guild, { available: true, shard: { status: Status.Ready }, shardId: 0 });
+  const categoryId = "555555555555556669";
+  Object.assign(general, { parentId: categoryId });
+  Object.assign(room.guild.channels, {
+    resolve: (id: string) =>
+      id === categoryId ? { id, name: "Workshop", type: ChannelType.GuildCategory } : room.guild.channels.cache.get(id),
+  });
+  const fetch = spyOn(general.messages, "fetch");
+  if (mode === "restricted") {
+    Object.assign(general, {
+      permissionOverwrites: {
+        cache: new Collection([
+          [
+            second.id,
+            { type: OverwriteType.Member, deny: new PermissionsBitField(PermissionFlagsBits.ReadMessageHistory) },
+          ],
+        ]),
+      },
+      permissionsFor: (member: GuildMember) => ({
+        has: (flag: bigint) => member.id !== second.id || flag !== PermissionFlagsBits.ReadMessageHistory,
+      }),
+    });
+  }
+  if (mode === "unavailable") fetch.mockRejectedValue(new Error("Channel history unavailable"));
+  spyOn(userCache, "getCachedPrivacyLevel").mockImplementation(async (id) =>
+    id === outside.id ? PrivacyLevel.FULL : PrivacyLevel.MINIMAL,
+  );
+  const first = text({ author: second.user, content: "The test phrase was amber lantern." }).message;
+  const next = text({ content: "Then we tried a whisper." }).message;
+  const hidden = text({ author: outside.user, content: "Hidden calibration notes." }).message;
+  const botId = f.client.user?.id;
+  if (!botId) throw new Error("Expected the bot identity");
+  const bot = await f.addSpeaker(botId, "Mirri", { bot: true });
+  for (const [id, state] of room.guild.voiceStates.cache) {
+    room.guild.voiceStates.cache.set(id, { ...state, member: room.guild.members.cache.get(id) } as VoiceState);
+  }
+  const target = text({ author: bot.user, content: "Did the whisper work?" }).message;
+  const reply = text({ reference: target, content: "Yes, the delivery was fine.", mention: true });
+  const later = text({ content: "Something typed after the reply." }).message;
+  expect(await reply.run()).toBe("ignore");
+  expect(f.hasSpeechPackets()).toBe(true);
+  const prompt = f.promptText();
+  expect(prompt).toContain("#general");
+  expect(prompt).toContain(`#${room.name}`);
+  if (mode === "visible") {
+    expect(prompt).toContain("Workshop");
+    expect(prompt).toContain(first.content);
+    expect(prompt.indexOf(next.content)).toBeGreaterThan(prompt.indexOf(first.content));
+    expect(prompt.indexOf(target.content)).toBeGreaterThan(prompt.indexOf(next.content));
+    expect(prompt.split(target.content)).toHaveLength(2);
+    expect(JSON.stringify(f.session.history)).not.toContain(first.content);
+  } else {
+    expect(prompt).not.toContain(first.content);
+    expect(prompt).not.toContain(next.content);
+    if (mode === "restricted" || mode === "minimal") expect(fetch).not.toHaveBeenCalled();
+  }
+  expect(prompt).toContain(target.content);
+  expect(prompt).not.toContain(hidden.content);
+  expect(prompt).not.toContain(later.content);
+  expect(prompt).toContain(reply.message.content);
+});
+
+test("a text reply to the main persona plays with transcripts off", async () => {
+  const fixture = await textInCallFixture({ transcripts: false });
+  const botId = fixture.client.user?.id;
+  if (!botId) throw new Error("Expected the bot identity");
+  const bot = await fixture.addSpeaker(botId, "Mirri", { bot: true });
+  const referenced = fixture.text({ author: bot.user, content: "Did you meet the cat?" }).message;
+  const source = fixture.text({ reference: referenced, content: "Yes, I did.", mention: true });
+  expect(await source.run()).toBe("ignore");
+  expect(fixture.hasSpeechPackets()).toBe(true);
+  expect(fixture.caption).not.toHaveBeenCalled();
+  expect(fixture.send).not.toHaveBeenCalled();
+});
+
+test("a message addressed to both personas gets the main persona aloud and the other persona in text", async () => {
+  const fixture = await textInCallFixture();
+  const { general, room, text, stream, persona, alter, deliver } = fixture;
+  expect(await text({ content: "Mirri and Bau, look at the cat." }).run()).toBe("run");
+  expect(stream.mock.calls.map(([channel, , state]) => [channel.id, state.persona_id])).toEqual([
+    [room.id, persona.persona_id],
+    [general.id, alter.persona_id],
+  ]);
+  expect(deliver.mock.calls).toEqual([[general.id]]);
+});
+
+test("voice join requires a choice between Default and Minimal", () => {
+  const { options } = configureJoin(new SlashCommandSubcommandBuilder()).toJSON();
+  expect(options?.[0]).toMatchObject({
+    name: "mode",
+    required: true,
+    choices: [
+      { name: localizedCopy("en-US", "commands.voice.join.default_option"), value: "default" },
+      { name: localizedCopy("en-US", "commands.voice.join.minimal_option"), value: "minimal" },
+    ],
+  });
+  expect(options?.some((option) => option.name === "minimal")).toBe(false);
+});
+
+test("route preparation shares the speaker policy and picks up a policy change on the next turn", async () => {
+  const { room, persona } = await voiceJoinFixture();
+  if (!persona.persona_id) throw new Error("Missing fixture persona");
+  const options = {
+    persona: { ...persona, persona_id: persona.persona_id },
+    channel: room,
+    userId: 1,
+    needsTranscription: true,
+  };
+  const policy = spyOn(speechRepo, "loadSpeechRoutingPolicy");
+  const allowed = await resolveVoiceTurnRoutes(options);
+  expect(policy.mock.calls).toEqual([[persona.server_id, options.userId]]);
+  expect(allowed.transcription?.targets.length).toBeGreaterThan(0);
+  expect(allowed.speech.failureReason).toBeUndefined();
+  policy.mockResolvedValue({ serverAllowed: false, fallbackEnabled: false });
+  const denied = await resolveVoiceTurnRoutes(options);
+  expect(policy).toHaveBeenCalledTimes(2);
+  expect(denied.transcription?.targets).toEqual([]);
+  expect(denied.speech.failureReason).toBeDefined();
+  expect(configRepository.getSpeechConfig).not.toHaveBeenCalled();
+});
+
+test.each(["default", "minimal"] as const)("spoken requests and the join reply respect %s mode", async (mode) => {
+  const minimal = mode === "minimal";
+  const sampleIn = "How does the harbor look?";
+  const sampleOut = "The lanterns are dancing on the tide.";
+  const conditioning = spyOn(conditioningMemoryRepository, "loadGroupsForPersona").mockResolvedValue([]);
+  const llm = createLlmRow({
+    llm_id: 14,
+    llm_codename: minimal ? "gemini-3-flash-preview" : "gemini-2.5-flash",
+    has_tools: true,
+  });
+  const persona = createPersona({
+    llm,
+    persona_llm: llm,
+    sample_dialogues_in: [sampleIn],
+    sample_dialogues_out: [sampleOut],
+    speech_voice_design_prompt: "A gentle voice",
+    config: { web_search_enabled: true, thinking_level: "high" },
+  });
+  const fixture = await joinFromTextChannel({
+    persona,
+    mode,
+    diagnostics: true,
+    clipOutput: () => ({ en: ["mm"], ja: [] }),
+  });
+  const { clipRequest, room, send, session, speaker } = fixture;
+  await waitForStt(() => session.clips.preparation.kept > 0);
+  const promptText = (items: StructuredContextItem[]) =>
+    items.flatMap((item) => item.parts.flatMap((part) => (part.type === "text" ? [part.text] : []))).join("\n");
+  const greeting = promptText(fixture.stream.mock.calls[0][4]);
+  expect(fixture.stream.mock.calls[0][2].config.thinking_level).toBe("none");
+  expect(greeting).toContain(sampleIn);
+  expect(greeting).toContain(sampleOut);
+  expect(clipRequest.mock.calls[0][0].userPrompt).toContain(sampleOut);
+  const schema = clipRequest.mock.calls[0]?.[1];
+  expect(schema).toHaveProperty("properties.en");
+  expect(schema).toHaveProperty("properties.ja");
+  if (minimal) {
+    expect(schema).not.toHaveProperty("properties.wait");
+    expect(schema).not.toHaveProperty("properties.farewell");
+  } else {
+    for (const language of ["en", "ja"]) {
+      expect(schema).toHaveProperty(`properties.farewell.properties.${language}.maxItems`, 1);
+    }
+    expect(schema).toHaveProperty("properties.wait.properties.web_search");
+    expect(schema).toHaveProperty("properties.wait.properties.channel_read");
+    expect(schema).toHaveProperty("properties.wait.properties.channel_send");
+    expect(schema).toHaveProperty("properties.wait.properties.manage_task");
+  }
+  const notice = localizedCopy("en-US", "commands.voice.join.minimal_notice");
+  expect(JSON.stringify(fixture.calls.at(-1)).includes(notice)).toBe(minimal);
+
+  const namingReads: number[] = [];
+  const sql = spyOn(dbClient, "sql").mockImplementation((async (query: TemplateStringsArray, ids: number[]) => {
+    if (query.join("").includes("FROM user_persona_naming_preferences")) namingReads.push(...ids);
+    return [];
+  }) as unknown as typeof dbClient.sql);
+  Object.assign(sql, { array: (values: unknown[]) => values });
+  spyOn(keyRotation, "selectApiKey").mockResolvedValue({ apiKey: "fixture-key", rotationKeyId: null, isMainKey: true });
+  const other = await fixture.addSpeaker("444444444444444445", "Bau");
+  spyOn(userCache, "getCachedUserRow").mockImplementation(async (id) =>
+    createUserRow({ user_disc_id: id, user_id: id === speaker.id ? 1 : 2 }),
+  );
+  spyOn(personaBlocks, "getCachedActiveBlocksForPersona").mockResolvedValue([]);
+  voiceNamingPreferences.invalidateMany([1, 2]);
+  const intentScans = [
+    spyOn(toolIntent, "getDeliberateToolIntentResult"),
+    spyOn(toolIntent, "getAttachmentDeliberateToolIntentResult"),
+    spyOn(toolIntent, "getFollowUpToolIntentResult"),
+    spyOn(toolIntent, "getRecentTriggeredToolIntentResult"),
+  ];
+  spyOn(userRepository, "getBlacklistedMemberIds").mockResolvedValue([]);
+  spyOn(ragAvailability, "isRagAvailable").mockReturnValue(true);
+  spyOn(memoryGuard, "getStatus").mockReturnValue("safe");
+  spyOn(userCache, "getCachedPrivacyLevel").mockResolvedValue(PrivacyLevel.MINIMAL);
+  spyOn(userCache, "getCachedBlacklistStatus").mockResolvedValue(false);
+  const memory = personalMemorySchema.parse({
+    user_id: 1,
+    persona_lineage_id: persona.persona_lineage_id,
+    content: "Keeps a blue notebook.",
+  });
+  const otherMemory = { ...memory, user_id: 2, content: "Plays the cello." };
+  const personalMemories = spyOn(personalMemoryRepository, "loadForUserLineage").mockImplementation(async (id) =>
+    id === memory.user_id ? [memory] : [otherMemory],
+  );
+  const candidates = spyOn(userRepository, "loadContextReferenceCandidates").mockResolvedValue([]);
+  const reminders = spyOn(serverScheduleRepository, "getPendingRemindersForUser").mockResolvedValue([]);
+  const hasDocuments = spyOn(serverMemoryRepository, "hasDocumentInScope").mockResolvedValue(true);
+  spyOn(llmModelRepo, "loadEmbeddingModelById").mockResolvedValue(
+    embeddingModelSchema.parse({
+      embedding_model_id: 14,
+      provider: "google",
+      codename: "fixture-embedding",
+      model_family: "fixture",
+    }),
+  );
+  const google = new GoogleProvider();
+  const embed = spyOn(google, "generateEmbeddings").mockResolvedValue([[1, 0]]);
+  spyOn(providerCapabilities, "resolveEmbeddingsCapability").mockResolvedValue(google);
+  const retrieve = spyOn(ragRepository, "retrieveRelevantChunks").mockResolvedValue([
+    {
+      document_id: 3,
+      document_name: "Fixture Handbook",
+      chunk_index: 0,
+      content: "The match starts at noon.",
+      similarity: 0.9,
+    },
+  ]);
+  spyOn(shortTermMemoryRepository, "getStmConfig").mockResolvedValue(null);
+  spyOn(shortTermMemoryRepository, "getStmCategories").mockResolvedValue([]);
+  spyOn(stm, "preWarmServerStmEntries").mockResolvedValue(undefined);
+  const readMemory = spyOn(stm, "getShortTermMemoryForServerChannel").mockReturnValue({
+    serverId: guildId,
+    channelId: room.id,
+    messages: [],
+    summary: "Juno wanted to follow the match.",
+    lastUpdated: Date.now(),
+  });
+  const tools = [
+    new FetchUrlTool(),
+    new WebSearchTool(),
+    new ManageTaskTool(),
+    new InteractWithChannelTool(),
+    new HangUpTool(),
+  ];
+  spyOn(ToolRegistry, "getAvailableToolsWithMCP").mockImplementation((provider, state, streamingContext) =>
+    getAvailableToolsWithMCP(tools, provider, state, streamingContext),
+  );
+  spyOn(textProvider, "getProviderForTomori").mockResolvedValue(google);
+  const generate = spyOn(StreamOrchestrator.prototype, "streamToDiscord").mockResolvedValue({
+    status: "completed",
+    accumulatedText: "The match starts at noon.",
+  });
+
+  await fixture.say(speaker.user, "Can you look up when the match starts?");
+  await waitForVoiceTurn(session);
+  expect(generate).toHaveBeenCalledTimes(1);
+  const [, config, prompt] = generate.mock.calls[0];
+  expect(config).toHaveProperty("thinkingConfig", minimal ? { thinkingLevel: "MINIMAL" } : { thinkingBudget: 0 });
+  expect(persona.config.thinking_level).toBe("high");
+  if (minimal) expect(config.tools ?? []).toEqual([]);
+  else {
+    expect(config.tools).toEqual([
+      expect.objectContaining({
+        functionDeclarations: expect.arrayContaining(tools.map(({ name }) => expect.objectContaining({ name }))),
+      }),
+    ]);
+  }
+  for (const operation of [readMemory, candidates, reminders, conditioning]) expect(operation).not.toHaveBeenCalled();
+  for (const operation of [hasDocuments, embed, retrieve, ...intentScans]) {
+    if (minimal) expect(operation).not.toHaveBeenCalled();
+    else expect(operation).toHaveBeenCalled();
+  }
+  const tags = prompt.contextItems.map((item) => item.metadataTag);
+  const voiceInstruction = prompt.contextItems.find(
+    (item) => item.metadataTag === ContextItemTag.SPOKEN_REPLY_INSTRUCTION,
+  );
+  expect(voiceInstruction?.parts).toEqual([{ type: "text", text: expect.stringMatching(/^\[System: .*\]$/u) }]);
+  expect(tags.includes(ContextItemTag.KNOWLEDGE_SERVER_DOCUMENTS)).toBe(!minimal);
+  expect(tags).not.toContain(ContextItemTag.KNOWLEDGE_SHORT_TERM_MEMORY);
+  expect(tags).not.toContain(ContextItemTag.KNOWLEDGE_USER_STATUS);
+  expect(tags).toContain(ContextItemTag.KNOWLEDGE_CURRENT_CONTEXT);
+  expect(promptText(prompt.contextItems)).toContain(memory.content);
+  expect(promptText(prompt.contextItems)).not.toContain(sampleIn);
+  expect(promptText(prompt.contextItems)).not.toContain(sampleOut);
+  personalMemories.mockClear();
+  await fixture.say(other.user, "What instrument do I play?");
+  await waitForVoiceTurn(session);
+  expect(personalMemories.mock.calls.map(([userId]) => userId)).toEqual([otherMemory.user_id]);
+  const nextPrompt = promptText(generate.mock.calls[1][2].contextItems);
+  expect(nextPrompt).toContain("Can you look up when the match starts?");
+  expect(nextPrompt).toContain(otherMemory.content);
+  expect(nextPrompt).not.toContain(memory.content);
+  personalMemories.mockClear();
+  await fixture.moveRoom(null);
+  spyOn(userCache, "getCachedPrivacyLevel").mockResolvedValue(PrivacyLevel.PARTIAL);
+  await fixture.moveRoom(room);
+  await fixture.say(speaker.user, "What do you remember?");
+  await waitForVoiceTurn(session);
+  expect(generate).toHaveBeenCalledTimes(3);
+  expect(namingReads).toEqual([1, 2]);
+  expect(personalMemories).not.toHaveBeenCalled();
+  expect(promptText(generate.mock.calls[2][2].contextItems)).not.toContain(otherMemory.content);
+
+  await fixture.control(leave);
+  const file = send.mock.calls.flatMap(([payload]) => payload.files ?? [])[0];
+  if (!file || typeof file !== "object" || file instanceof Attachment || !("attachment" in file)) {
+    throw new Error("Expected a Markdown attachment");
+  }
+  const { attachment } = file;
+  if (!Buffer.isBuffer(attachment)) throw new Error("Expected in-memory Markdown");
+  const markdown = attachment.toString("utf8");
+  expect(markdown).toContain(
+    localizedCopy(
+      "en-US",
+      minimal ? "commands.voice.diagnostics.minimal_on" : "commands.voice.diagnostics.minimal_off",
+    ),
+  );
+});
+
+test.each([
+  "logs",
+  "none",
+  "room",
+] as const)("a fetch notice follows transcript permissions with destination %s", async (destination) => {
+  const roomPosts = destination === "room";
+  const logsId = "222222222222222223";
+  const persona = createPersona({
+    persona_llm: createLlmRow({ llm_id: 14, llm_codename: "fixture-warmup-model" }),
+    speech_voice_design_prompt: "A gentle voice",
+    config: {
+      voice_transcript_chat_mode: roomPosts,
+      thought_log_channel_disc_id: destination === "logs" ? logsId : null,
+      tool_notice_verbosity: "verbose",
+    },
+  });
+  const fixture = await joinFromTextChannel({ persona });
+  const logs = { ...fixture.destination, id: logsId, type: ChannelType.GuildText } as unknown as VoiceChannel;
+  spyOn(fixture.client.channels, "fetch").mockResolvedValue(logs);
+  spyOn(userCache, "getCachedUserRow").mockResolvedValue(createUserRow({ user_disc_id: fixture.speaker.id }));
+  spyOn(webhooks, "sendUserTranscriptViaWebhook").mockResolvedValue(null);
+  const notice = spyOn(toolNoticeEmbeds, "sendStandardEmbed").mockResolvedValue(undefined);
+  const generated = spyOn(chat, "tomoriChat").mockImplementation(async ({ manualStreamingContextOverrides }) => {
+    if (!manualStreamingContextOverrides) throw new Error("Expected voice context");
+    await sendFetchProgressNotice(
+      {
+        channel: fixture.room,
+        client: fixture.client,
+        tomoriState: persona,
+        locale: "en-US",
+        provider: "google",
+        suppressProgressNotices: true,
+        streamContext: { disableYouTubeProcessing: false, ...manualStreamingContextOverrides },
+      },
+      "https://example.test/match",
+      "FetchUrlTool",
+    );
+    return "run";
+  });
+  await fixture.say(fixture.speaker.user, "Can you read the match report?");
+  await waitForVoiceTurn(fixture.session);
+  expect(generated).toHaveBeenCalledTimes(1);
+  expect(notice.mock.calls.map(([channel]) => channel.id)).toEqual(
+    destination === "none" ? [] : [destination === "logs" ? logsId : fixture.room.id],
+  );
+});
+
+test.each([
+  "wait",
+  "reply already playing",
+  "no clip for the language",
+] as const)("tool-start wait audio in a committed turn with %s", async (scenario) => {
+  const { session, clipRequest, speaker, ...fixture } = await joinFromTextChannel({
+    clipOutput: () => ({
+      en: [],
+      ja: [],
+      wait: {
+        web_search: { en: ["Let me look that up."], ja: [] },
+        fetch_url: { en: ["Let me read it."], ja: [] },
+      },
+    }),
+  });
+  await waitForStt(() => session.clips.preparation.kept === 2);
+  expect(clipRequest).toHaveBeenCalledTimes(1);
+  const selected = spyOn(session.clips, "nextWait");
+  const dispatched: Buffer[] = [];
+  let staged: Buffer | undefined;
+  const silence = Buffer.from([0xf8, 0xff, 0xfe]);
+  spyOn(session.connection, "prepareAudioPacket").mockImplementation((packet) => {
+    staged = packet;
+    return packet;
+  });
+  spyOn(session.connection, "dispatchAudio").mockImplementation(() => {
+    if (!staged) return false;
+    if (!staged.equals(silence)) dispatched.push(staged);
+    staged = undefined;
+    return true;
+  });
+
+  const toolFrames: Buffer[][] = [];
+  const generate = spyOn(chat, "tomoriChat").mockImplementation(async ({ manualStreamingContextOverrides }) => {
+    const spoken = manualStreamingContextOverrides?.spokenTurn;
+    if (!spoken || !(await spoken.admit())) throw new Error("Expected a committed voice turn");
+    if (scenario === "reply already playing") {
+      spoken.textTap("I am looking now.", true);
+      await waitForStt(() => dispatched.length > 0);
+    }
+    spoken.onToolStart("web_search")?.();
+    spoken.onToolStart("fetch_url")?.();
+    for (const result of selected.mock.results) {
+      if (Array.isArray(result.value)) toolFrames.push(result.value);
+    }
+    spoken.textTap("The match is over.", true);
+    return "run";
+  });
+
+  spyOn(userCache, "getCachedUserRow").mockResolvedValue(createUserRow({ user_disc_id: speaker.id }));
+  await fixture.say(
+    speaker.user,
+    scenario === "no clip for the language" ? "試合はどうなった？" : "Can you check the match?",
+  );
+  await waitForVoiceTurn(session);
+  expect(generate).toHaveBeenCalledTimes(1);
+  if (scenario === "wait") {
+    expect(selected.mock.calls).toEqual([["web_search", "en"]]);
+    const clip = toolFrames[0] ?? [];
+    expect(clip.length).toBeGreaterThan(0);
+    expect(dispatched.slice(0, clip.length)).toEqual(clip);
+    expect(dispatched.length).toBeGreaterThan(clip.length);
+  } else {
+    expect(selected.mock.calls).toEqual(
+      scenario === "reply already playing"
+        ? []
+        : [
+            ["web_search", "ja"],
+            ["fetch_url", "ja"],
+          ],
+    );
+    expect(toolFrames).toEqual([]);
+    expect(dispatched.length).toBeGreaterThan(0);
+  }
+  expect(session.history.at(-1)?.content).toBe(
+    scenario === "reply already playing" ? "I am looking now. The match is over." : "The match is over.",
+  );
+});
+
+test.each(["fast", "slow"] as const)("a %s reminder save in a voice turn", async (speed) => {
+  const { session, speaker, say } = await joinFromTextChannel({
+    clipOutput: () => ({ en: [], ja: [], generic_wait: { en: ["One sec."], ja: [] } }),
+  });
+  await waitForStt(() => session.clips.preparation.kept > 0);
+  const clock = turnHoldClock(750);
+  const selected = spyOn(session.clips, "nextWait");
+  const packets = spyOn(session.connection, "prepareAudioPacket");
+  let earlySelections: number | undefined;
+  spyOn(chat, "tomoriChat").mockImplementation(async ({ manualStreamingContextOverrides }) => {
+    const spoken = manualStreamingContextOverrides?.spokenTurn;
+    if (!spoken || !(await spoken.admit())) throw new Error("Expected a committed voice turn");
+    const finish = spoken.onToolStart("manage_task");
+    clock.advance(749);
+    earlySelections = selected.mock.calls.length;
+    if (speed === "fast") spoken.recordReminder?.(1);
+    clock.advance(1);
+    if (speed === "slow") {
+      const frames = selected.mock.results[0]?.value;
+      if (!Array.isArray(frames) || !Buffer.isBuffer(frames[0])) throw new Error("Expected a reminder wait clip");
+      await waitForStt(() => packets.mock.calls.some(([frame]) => frame.equals(frames[0])));
+      spoken.recordReminder?.(1);
+    }
+    finish?.();
+    spoken.textTap("Your reminder is set.", true);
+    return "run";
+  });
+  spyOn(userCache, "getCachedUserRow").mockResolvedValue(createUserRow({ user_disc_id: speaker.id }));
+  await say(speaker.user, "Remind me to check the oven in a minute.");
+  await waitForVoiceTurn(session);
+  expect(earlySelections).toBe(0);
+  expect(selected.mock.calls).toEqual(speed === "slow" ? [["manage_task", "en"]] : []);
+  expect(session.history.at(-1)?.content).toBe("Your reminder is set.");
+});
+
+test("voice clips are prepared after joining, survive room moves, and are rebuilt on rejoin", async () => {
+  const response = Promise.withResolvers<unknown>();
+  const fixture = await joinFromTextChannel({ clipOutput: () => response.promise });
+  const { session, clipRequest, order, destination, quota } = fixture;
+  await waitForStt(() => clipRequest.mock.calls.length > 0);
+  expect(order.indexOf("clips")).toBeGreaterThan(order.indexOf("gateway-confirmed"));
+  expect(clipRequest.mock.calls[0][0]).toMatchObject({ apiKey: "fixture-key", privateOutput: true });
+  expect(quota).toHaveBeenCalledTimes(2);
+  expect(session.clips.next("backchannel", "en")).toBeUndefined();
+  await fixture.moveBot(destination);
+  await fixture.moveRoom(destination);
+  response.resolve({ en: ["mm"], ja: [] });
+  await waitForStt(() => session.clips.preparation.kept === 1);
+  expect(clipRequest).toHaveBeenCalledTimes(1);
+  expect(session.clips.next("backchannel", "en")?.length).toBeGreaterThan(0);
+  expect(session.clips.next("backchannel", "ja")).toBeUndefined();
+  await fixture.control(leave);
+  expect(session.clips.next("backchannel", "en")).toBeUndefined();
+  expect(clipRequest.mock.calls[0][0].abortSignal?.aborted).toBe(true);
+
+  await fixture.moveBot(null);
+  await fixture.moveRoom(fixture.room);
+  clipRequest.mockResolvedValueOnce({ en: ["uh-huh", "oh"], ja: [] });
+  fixture.transport.mockClear();
+  await fixture.control(join);
+  const rejoined = getVoiceSession(guildId);
+  if (!rejoined) throw new Error("Expected a new voice session");
+  await waitForStt(() => rejoined.clips.preparation.kept === 2);
+  expect(clipRequest).toHaveBeenCalledTimes(2);
+  const spoken = fixture.transport.mock.calls.flatMap(([url, init]) =>
+    String(url).endsWith("/transcriptions") ? [] : [JSON.parse(String(init?.body)).text],
+  );
+  expect(spoken.slice(-2)).toEqual(["uh-huh", "oh"]);
+});
+
+test("tool waits can draw from both pools and avoid repeating a generic clip across tools", async () => {
+  const { session } = await joinFromTextChannel({
+    clipOutput: () => ({
+      en: [],
+      ja: [],
+      generic_wait: { en: ["Gimme a sec.", "Hold on."], ja: [] },
+      wait: { manage_task: { en: ["Setting that now.", "Adding a reminder."], ja: [] } },
+    }),
+  });
+  await waitForStt(() => session.clips.preparation.kept === 4);
+  const random = spyOn(Math, "random").mockReturnValue(0);
+  const reminder = session.clips.nextWait("manage_task", "en");
+  const nextReminder = session.clips.nextWait("manage_task", "en");
+  const generic = session.clips.nextWait("channel_read", "en");
+  const nextGeneric = session.clips.nextWait("channel_send", "en");
+  const selections = [reminder, nextReminder, generic, nextGeneric];
+  expect(selections.every((frames) => frames?.length)).toBe(true);
+  expect(new Set(selections).size).toBe(selections.length);
+  random.mockReturnValue(0.99);
+  expect(session.clips.nextWait("manage_task", "en")).toBe(generic);
+});
+
+test.each(["personal", "server"] as const)("clip usage follows the successful warm-up owner (%s)", async (owner) => {
+  const fixture = await voiceJoinFixture({
+    clipOutput: (request) => {
+      request.onUsage?.({ inputTokens: 100, outputTokens: 10, costUsd: 0.01 });
+      return { en: [], ja: [] };
+    },
+  });
+  const usage = spyOn(providerUsage, "reportProviderUsage");
+  const server = await credentials.resolveCapabilityCredentials(1, "text");
+  const personal = userSavedProviderConfigSchema.parse({
+    ...server.savedConfig,
+    user_id: 1,
+    api_key: Buffer.from("personal-fixture-key"),
+    enabled_capabilities: ["text"],
+  });
+  spyOn(llmProviderRepo, "loadUserSavedProviderConfigs").mockResolvedValue([personal]);
+  spyOn(llmProviderRepo, "loadPersonalFallbackSettings").mockResolvedValue({
+    fallback_model_refs: [],
+    model_randomizer_enabled: false,
+  });
+  fixture.textCredentials.mockResolvedValue({ ...server, usageContext: { credentialScope: "server" } });
+  spyOn(credentials, "resolvePersonalCapabilityCredentials").mockResolvedValue({
+    ...server,
+    savedConfig: personal,
+    apiKey: "personal-fixture-key",
+    source: "personal",
+    usageContext: { credentialScope: "personal" },
+  });
+  if (owner === "server") fixture.stream.mockResolvedValueOnce({ status: "empty_response" });
+
+  await fixture.run();
+  await waitForStt(() => usage.mock.calls.length > 0);
+  const request = fixture.clipRequest.mock.calls[0]?.[0];
+  const successfulProbe = fixture.stream.mock.calls.at(-1)?.[3];
+  expect(request).toMatchObject({ model: successfulProbe?.model, apiKey: successfulProbe?.apiKey });
+  expect(usage).toHaveBeenCalledWith({ credentialScope: owner }, expect.objectContaining({ costUsd: 0.01 }));
+  expect(fixture.quota).toHaveBeenCalledTimes(owner === "server" ? 2 : 0);
+});
+
+test.each([
+  "{invalid JSON",
+  { en: [], ja: [] },
+])("a malformed or empty clip reply leaves the call quiet (%p)", async (output) => {
+  const fixture = await joinFromTextChannel({ clipOutput: () => output });
+  await waitForStt(() => fixture.clipRequest.mock.calls.length > 0);
+  await Bun.sleep(0);
+  expect(fixture.order.filter((event) => event === "speech")).toHaveLength(1);
+  expect(fixture.session.clips.next("backchannel", "en")).toBeUndefined();
+  expect(fixture.session.clips.next("backchannel", "ja")).toBeUndefined();
+});
+
+test.each([
+  {
+    en: ["mm"],
+    ja: [],
+    minimum: 200,
+    delay: 300,
+    hold: "I was thinking, um",
+    resume: "We could try, um",
+    end: "Would tomorrow work?",
+  },
+  {
+    en: [],
+    ja: ["うん"],
+    minimum: 150,
+    delay: 200,
+    hold: "ちょっと待って",
+    resume: "考えていて、",
+    end: "明日はどう？",
+  },
+])("listener clips respect the speech minimum, pause delay, and spacing ($delay ms)", async (example) => {
+  const fixture = await joinFromTextChannel({
+    transcripts: true,
+    clipOutput: () => ({ en: example.en, ja: example.ja }),
+  });
+  const { session, speaker, transport } = fixture;
+  await waitForStt(() => session.clips.preparation.kept === 1);
+  spyOn(userCache, "getCachedUserRow").mockResolvedValue(createUserRow());
+  const captions = spyOn(webhooks, "sendUserTranscriptViaWebhook").mockResolvedValue(null);
+  const clock = turnHoldClock(example.delay);
+  let dispatches = 0;
+  let staged = false;
+  const silence = Buffer.from([0xf8, 0xff, 0xfe]);
+  spyOn(session.connection, "prepareAudioPacket").mockImplementation((packet) => {
+    staged = !packet.equals(silence);
+    return packet;
+  });
+  spyOn(session.connection, "dispatchAudio").mockImplementation(() => {
+    if (staged) dispatches++;
+    staged = false;
+    return true;
+  });
+  const admitted = Promise.withResolvers<string>();
+  const generate = spyOn(chat, "tomoriChat").mockImplementation(async (input) => {
+    if (await input.manualStreamingContextOverrides?.spokenTurn?.admit()) admitted.resolve(input.message.content);
+    return "run";
+  });
+  const initial = example.en.length ? "I wonder, um" : "考えていて、";
+  const texts = [initial, example.hold, example.resume, example.end];
+  transport.mockImplementation(async () => Response.json({ text: texts.shift() }));
+  await session.onSegment?.({ userId: speaker.id, ...voiceSegmentAudio(example.minimum - 1) });
+  clock.advance(example.delay);
+  expect(session.player.state.status).toBe(AudioPlayerStatus.Idle);
+  await session.onSegment?.({ userId: speaker.id, ...voiceSegmentAudio() });
+  clock.advance(example.delay - 1);
+  expect(session.player.state.status).toBe(AudioPlayerStatus.Idle);
+  clock.advance(1);
+  await waitForStt(() => dispatches > 0);
+  expect(session.history).toEqual([]);
+  expect(captions).not.toHaveBeenCalled();
+
+  microphoneTurn(session, speaker.id);
+  const sentBeforeResume = dispatches;
+  await waitForStt(() => generate.mock.calls.some(([input]) => input.message.content.endsWith(example.resume)));
+  clock.advance(example.delay);
+  await Bun.sleep(40);
+  expect(dispatches).toBe(sentBeforeResume);
+
+  await session.onSegment?.({ userId: speaker.id, ...voiceSegmentAudio() });
+  expect(await admitted.promise).toBe([initial, example.hold, example.resume, example.end].join(" "));
+  await waitForVoiceTurn(session);
+  expect(session.history.map(({ content }) => content)).toEqual([
+    [initial, example.hold, example.resume, example.end].join(" "),
+  ]);
+  expect(captions.mock.calls.map((call) => call[3])).toEqual([initial, example.hold, example.resume, example.end]);
+});
+
+test("an early incomplete score uses the previous segment's script while the transcript is pending", async () => {
+  process.env.VOICE_TURN_DETECTOR_BASE_URL = "http://127.0.0.1:8023";
+  const { session, speaker, transport } = await joinFromTextChannel({ clipOutput: () => ({ en: ["mm"], ja: [] }) });
+  await waitForStt(() => session.clips.preparation.kept === 1);
+  spyOn(userCache, "getCachedUserRow").mockResolvedValue(createUserRow());
+  const clock = turnHoldClock(300);
+  const model = stubGlobalFetch(() => Response.json({ probability: 0.1 }));
+  spyOn(chat, "tomoriChat").mockResolvedValue("run");
+  const final = Promise.withResolvers<Response>();
+  transport
+    .mockImplementationOnce(async () => Response.json({ text: "I was thinking, um" }))
+    .mockImplementationOnce(() => final.promise);
+  await session.onSegment?.({ userId: speaker.id, ...voiceSegmentAudio() });
+  const pending = session.onSegment?.({ userId: speaker.id, ...voiceSegmentAudio(180) });
+  await waitForStt(() => model.mock.calls.length === 2);
+  await Bun.sleep(0);
+  expect(session.player.state.status).toBe(AudioPlayerStatus.Idle);
+  clock.advance(300);
+  await waitForStt(() => session.player.state.status === AudioPlayerStatus.Playing);
+  final.resolve(Response.json({ text: "Did you see it?" }));
+  await pending;
+});
+
+test.each(["transcript", "dispatch"] as const)("listener feedback skips a late %s", async (late) => {
+  const fixture = await joinFromTextChannel({ diagnostics: true, clipOutput: () => ({ en: ["mm"], ja: [] }) });
+  const { session, speaker, transport, send } = fixture;
+  await waitForStt(() => session.clips.preparation.kept === 1);
+  spyOn(userCache, "getCachedUserRow").mockResolvedValue(createUserRow());
+  spyOn(chat, "tomoriChat").mockResolvedValue("run");
+  const clock = turnHoldClock(300, 999);
+  let stagedClip = false;
+  let stagedAudio = false;
+  let dispatched = 0;
+  spyOn(session.connection, "prepareAudioPacket").mockImplementation((packet) => {
+    stagedAudio = !packet.equals(Buffer.from([0xf8, 0xff, 0xfe]));
+    if (stagedAudio && !stagedClip) {
+      stagedClip = true;
+      clock.advance(701);
+    }
+    return packet;
+  });
+  spyOn(session.connection, "dispatchAudio").mockImplementation(() => {
+    if (stagedAudio) dispatched++;
+    stagedAudio = false;
+    return true;
+  });
+  const transcript = Promise.withResolvers<Response>();
+  transport.mockImplementation(() => transcript.promise);
+  const waiting = session.onSegment?.({ userId: speaker.id, ...voiceSegmentAudio(200) });
+  if (late === "transcript") clock.advance(1_001);
+  transcript.resolve(Response.json({ text: "I'm thinking, um" }));
+  await waiting;
+  if (late === "dispatch") {
+    clock.advance(300);
+    await waitForStt(() => stagedClip && session.player.state.status === AudioPlayerStatus.Idle);
+  }
+  expect(dispatched).toBe(0);
+  expect(session.player.state.status).toBe(AudioPlayerStatus.Idle);
+  await fixture.control(leave);
+  const report = send.mock.calls.flatMap(([message]) => message.files ?? []).at(-1);
+  expect(report).toMatchObject({ name: "voice-latency.md" });
+  if (!report || typeof report !== "object" || report instanceof Attachment || !("attachment" in report)) {
+    throw new Error("Expected diagnostics file");
+  }
+  expect(report.attachment.toString()).toContain(
+    localizedCopy("en-US", "commands.voice.diagnostics.backchannel_summary", {
+      requests: 1,
+      kept: 1,
+      played: 0,
+      late: 1,
+    }),
+  );
+});
+
+test("a continuation discards the early reply and its quota reservation", async () => {
+  const { session, speaker, transport, quota, send } = await joinFromTextChannel({
+    transcripts: true,
+    diagnostics: true,
+  });
   spyOn(userCache, "getCachedUserRow").mockResolvedValue(createUserRow());
   const clock = turnHoldClock();
-  const first = Promise.withResolvers<void>();
-  const second = Promise.withResolvers<void>();
+  const firstReply = Promise.withResolvers<void>();
+  const secondStt = Promise.withResolvers<void>();
   const finalTranscript = Promise.withResolvers<Response>();
   const answered = Promise.withResolvers<string>();
   const captions = spyOn(webhooks, "sendUserTranscriptViaWebhook").mockResolvedValue(null);
+  const reservation = { quotaDate: "2026-01-01", userCounted: true, serverwidePeriodStart: null };
+  quota.mockResolvedValueOnce({ allowed: true, reservation });
+  const releaseQuota = spyOn(textQuota, "releaseTextQuota").mockResolvedValue(undefined);
   const stt = transport
     .mockClear()
+    .mockResolvedValueOnce(Response.json({ text: "I found it." }))
     .mockImplementationOnce(async () => {
-      first.resolve();
-      return Response.json({ text: "I was thinking about, um." });
-    })
-    .mockImplementationOnce(async () => {
-      second.resolve();
+      secondStt.resolve();
       return finalTranscript.promise;
     });
-  const generate = spyOn(chat, "tomoriChat").mockImplementation(async (input) => {
-    if (await input.manualStreamingContextOverrides?.admitSpokenTurn?.()) answered.resolve(input.message.content);
-    return "run";
-  });
+  const discardedText = "A reply nobody should hear.";
+  const generated = spyOn(chat, "tomoriChat")
+    .mockImplementationOnce(async ({ manualStreamingContextOverrides: overrides }) => {
+      const spoken = overrides?.spokenTurn;
+      if (!spoken) throw new Error("Expected a spoken turn");
+      spoken.textTap(discardedText, true);
+      firstReply.resolve();
+      expect(await spoken.canPublishText()).toBe(false);
+      return "run";
+    })
+    .mockImplementationOnce(async (input) => {
+      if (await input.manualStreamingContextOverrides?.spokenTurn?.admit()) answered.resolve(input.message.content);
+      return "run";
+    });
 
   microphoneTurn(session, speaker.id);
-  await first.promise;
-  await Bun.sleep(0);
-  clock.advance(1000);
-  await Bun.sleep(0);
-  expect(generate).not.toHaveBeenCalled();
+  await firstReply.promise;
+  clock.advance(300);
+  expect(session.history).toHaveLength(0);
+  expect(captions).not.toHaveBeenCalled();
+  expect(releaseQuota).not.toHaveBeenCalled();
   microphoneTurn(session, speaker.id);
-  await second.promise;
-  expect(generate).not.toHaveBeenCalled();
-  finalTranscript.resolve(Response.json({ text: "What's it for?" }));
-  await Bun.sleep(0);
-  expect(generate).toHaveBeenCalledTimes(1);
-  expect(await answered.promise).toBe("I was thinking about, um. What's it for?");
-  await waitForVoiceTurn(session);
+  await secondStt.promise;
   expect(stt).toHaveBeenCalledTimes(2);
-  expect(generate).toHaveBeenCalledTimes(1);
-  expect(session.history.map(({ content }) => content)).toEqual(["I was thinking about, um. What's it for?"]);
-  expect(captions.mock.calls.map((call) => call[3])).toEqual(["I was thinking about, um.", "What's it for?"]);
+  expect(releaseQuota).toHaveBeenCalledWith(1, speaker.id, reservation);
+  expect(generated.mock.calls[0]?.[0].manualStreamingContextOverrides?.abortSignal?.aborted).toBe(true);
+  expect(await generated.mock.calls[0]?.[0].manualStreamingContextOverrides?.spokenTurn?.replyHeard).toBeNull();
+  expect(session.history).toHaveLength(0);
+  expect(captions).not.toHaveBeenCalled();
+  finalTranscript.resolve(Response.json({ text: "What's it for?" }));
+  expect(await answered.promise).toBe("I found it. What's it for?");
+  await waitForVoiceTurn(session);
+  expect(generated).toHaveBeenCalledTimes(2);
+  expect(session.history.map(({ content }) => content)).toEqual(["I found it. What's it for?"]);
+  expect(captions.mock.calls.map((call) => call[3])).toEqual(["I found it.", "What's it for?"]);
+  expect(stt.mock.calls.every(([url]) => String(url).endsWith("/transcriptions"))).toBe(true);
+  await session.room.diagnostics?.postReport();
+  const report = send.mock.calls.flatMap(([payload]) => payload.files ?? []).at(-1);
+  if (
+    typeof report !== "object" ||
+    !report ||
+    report instanceof Attachment ||
+    !("attachment" in report) ||
+    !Buffer.isBuffer(report.attachment)
+  ) {
+    throw new Error("Expected the latency report");
+  }
+  expect(report.attachment.toString("utf8")).toContain(
+    localizedCopy("en-US", "commands.voice.diagnostics.speculative_summary", {
+      hold: localizedCopy("en-US", "commands.voice.diagnostics.hold_neutral"),
+      started: 1,
+      discarded: 1,
+    }),
+  );
+  expect(report.attachment.toString("utf8")).not.toContain(discardedText);
 });
 
-test("a neutral hold runs from the last packet while STT starts at segment end", async () => {
-  const { session, speaker, transport } = await joinFromTextChannel();
+test("a neutral turn generates during the hold and plays the same reply at commit", async () => {
+  const { session, speaker, transport, send } = await joinFromTextChannel({ diagnostics: true });
   const clock = turnHoldClock();
   spyOn(userCache, "getCachedUserRow").mockResolvedValue(createUserRow());
   const stt = transport.mockClear().mockResolvedValueOnce(Response.json({ text: "I found it." }));
-  const admitted = Promise.withResolvers<void>();
+  const generated = Promise.withResolvers<void>();
+  const reply = "You can read it now.";
   const generate = spyOn(chat, "tomoriChat").mockImplementation(async (input) => {
-    if (await input.manualStreamingContextOverrides?.admitSpokenTurn?.()) admitted.resolve();
+    clock.advance(50);
+    input.manualStreamingContextOverrides?.spokenTurn?.textTap(reply, true);
+    generated.resolve();
+    await input.manualStreamingContextOverrides?.spokenTurn?.waitForCommit?.();
     return "run";
   });
+  const played = once(session.player, AudioPlayerStatus.Idle);
   const audio = voiceSegmentAudio();
   clock.advance(100);
   await session.onSegment?.({ userId: speaker.id, ...audio });
-  expect(stt).toHaveBeenCalledTimes(1);
-  clock.advance(599);
+  await generated.promise;
+  clock.advance(549);
   await Bun.sleep(0);
-  expect(generate).not.toHaveBeenCalled();
+  expect(stt).toHaveBeenCalledTimes(1);
+  expect(generate).toHaveBeenCalledTimes(1);
+  expect(session.history).toHaveLength(0);
+  expect(session.player.state.status).toBe(AudioPlayerStatus.Idle);
   clock.advance(1);
-  await admitted.promise;
+  await played;
   await waitForVoiceTurn(session);
-  expect(session.history.map(({ content }) => content)).toEqual(["I found it."]);
+  expect(generate).toHaveBeenCalledTimes(1);
+  expect(session.history.map(({ content }) => content)).toEqual(["I found it.", reply]);
+  await session.room.diagnostics?.postReport();
+  const report = send.mock.calls.flatMap(([payload]) => payload.files ?? []).at(-1);
+  if (
+    typeof report !== "object" ||
+    !report ||
+    report instanceof Attachment ||
+    !("attachment" in report) ||
+    !Buffer.isBuffer(report.attachment)
+  ) {
+    throw new Error("Expected the latency report");
+  }
+  const row = report.attachment
+    .toString("utf8")
+    .split("\n")
+    .find((line) => /^\| 1 \|/.test(line));
+  const header = report.attachment
+    .toString("utf8")
+    .split("\n")
+    .find((line) => line.includes(localizedCopy("en-US", "commands.voice.diagnostics.speculative_saved_column")));
+  const column = header
+    ?.split("|")
+    .findIndex((cell) => cell.trim() === localizedCopy("en-US", "commands.voice.diagnostics.speculative_saved_column"));
+  expect(row?.split("|")[column ?? -1]?.trim()).toBe("50");
+});
+
+test("another speaker can commit while the first speaker is still holding their turn", async () => {
+  const fixture = await joinFromTextChannel();
+  const { session, speaker, transport } = fixture;
+  const other = await fixture.addSpeaker("444444444444444445", "Bau");
+  const clock = turnHoldClock();
+  spyOn(userCache, "getCachedUserRow").mockResolvedValue(createUserRow());
+  transport
+    .mockClear()
+    .mockResolvedValueOnce(Response.json({ text: "Hold on." }))
+    .mockResolvedValueOnce(Response.json({ text: "Where did you find it?" }));
+  const waiting = Promise.withResolvers<void>();
+  const answered = Promise.withResolvers<void>();
+  const generate = spyOn(chat, "tomoriChat").mockImplementation(async (input) => {
+    const spoken = input.manualStreamingContextOverrides?.spokenTurn;
+    if (!spoken) throw new Error("Expected a spoken turn");
+    if (input.message.author.id === speaker.id) waiting.resolve();
+    if ((await spoken.admit()) && input.message.author.id === other.id) answered.resolve();
+    return "run";
+  });
+
+  microphoneTurn(session, speaker.id);
+  await waiting.promise;
+  microphoneTurn(session, other.id);
+  await answered.promise;
+  expect(generate.mock.calls[0]?.[0].manualStreamingContextOverrides?.abortSignal?.aborted).toBe(true);
+  expect(session.history.map(({ authorId }) => authorId)).toEqual([other.id]);
+  clock.advance(10_000);
+  await waitForVoiceTurn(session);
+  expect(session.history.map(({ authorId }) => authorId)).toEqual([other.id, speaker.id]);
+});
+
+test.each([
+  "model first",
+  "transcript first",
+  "complete cue",
+] as const)("the turn detector runs alongside transcription (%s)", async (order) => {
+  process.env.VOICE_TURN_DETECTOR_BASE_URL = "http://127.0.0.1:8023";
+  const { session, speaker, transport } = await joinFromTextChannel();
+  spyOn(userCache, "getCachedUserRow").mockResolvedValue(createUserRow());
+  const clock = turnHoldClock();
+  const modelStarted = Promise.withResolvers<void>();
+  const modelResponse = Promise.withResolvers<Response>();
+  const sttStarted = Promise.withResolvers<void>();
+  const sttResponse = Promise.withResolvers<Response>();
+  const generate = spyOn(chat, "tomoriChat").mockResolvedValue("run");
+  stubGlobalFetch(() => {
+    modelStarted.resolve();
+    return modelResponse.promise;
+  });
+  transport.mockClear().mockImplementation(() => {
+    sttStarted.resolve();
+    return sttResponse.promise;
+  });
+
+  const audio = voiceSegmentAudio();
+  clock.advance(100);
+  const transcribing = session.onSegment?.({ userId: speaker.id, ...audio });
+  await Promise.all([modelStarted.promise, sttStarted.promise]);
+  if (order === "model first") {
+    modelResponse.resolve(Response.json({ probability: 1 }));
+    await Bun.sleep(0);
+    expect(generate).not.toHaveBeenCalled();
+  }
+  sttResponse.resolve(Response.json({ text: order === "complete cue" ? "Did you see it?" : "I found it." }));
+  await transcribing;
+  await waitForStt(() => generate.mock.calls.length > 0);
+  if (order === "transcript first") expect(session.history).toHaveLength(0);
+  modelResponse.resolve(Response.json({ probability: order === "complete cue" ? 0 : 1 }));
+  await waitForStt(() => generate.mock.calls.length > 0);
+  await waitForVoiceTurn(session);
+  expect(generate).toHaveBeenCalledTimes(1);
+});
+
+test("successive batch transcriptions start independently and join in speech order", async () => {
+  const { session, speaker, transport } = await joinFromTextChannel();
+  spyOn(userCache, "getCachedUserRow").mockResolvedValue(createUserRow());
+  const first = Promise.withResolvers<Response>();
+  const segment = spyOn(session, "onSegment");
+  const generate = spyOn(chat, "tomoriChat").mockResolvedValue("run");
+  transport
+    .mockClear()
+    .mockImplementationOnce(() => first.promise)
+    .mockResolvedValueOnce(Response.json({ text: "Are we ready?" }));
+
+  try {
+    microphoneTurn(session, speaker.id);
+    await waitForStt(() => transport.mock.calls.length === 1);
+    microphoneTurn(session, speaker.id);
+    await waitForStt(() => transport.mock.calls.length === 2);
+    expect(generate).not.toHaveBeenCalled();
+  } finally {
+    first.resolve(Response.json({ text: "I found the map." }));
+    await Promise.all(segment.mock.results.map(({ value }) => value));
+  }
+  await waitForVoiceTurn(session);
+  expect(generate.mock.calls.map(([turn]) => turn.message.content)).toEqual(["I found the map. Are we ready?"]);
+});
+
+test("a caption waiting behind an earlier send respects the current whitelist", async () => {
+  const { session, speaker, transport } = await joinFromTextChannel({ transcripts: true });
+  turnHoldClock();
+  spyOn(userCache, "getCachedUserRow").mockResolvedValue(createUserRow());
+  let revoked = false;
+  spyOn(access, "evaluateChatAccess").mockImplementation(async () => ({
+    rejectedByWhitelist: revoked,
+    whitelistStatus: null,
+    personalSpotlightStatus: null,
+    allowedPersonaIds: null,
+    blockedPersonaIds: new Set(),
+  }));
+  spyOn(chat, "tomoriChat").mockImplementation(async ({ manualStreamingContextOverrides }) => {
+    await manualStreamingContextOverrides?.spokenTurn?.admit();
+    return "run";
+  });
+  const release = Promise.withResolvers<void>();
+  const firstPosted = Promise.withResolvers<void>();
+  const secondChecked = Promise.withResolvers<void>();
+  const firstCaption = "I found the map.";
+  const posted: string[] = [];
+  spyOn(webhooks, "sendUserTranscriptViaWebhook").mockImplementation(
+    async (_room, _name, _avatar, content, _signal, canPublish) => {
+      if (await canPublish?.()) posted.push(content);
+      if (content === firstCaption) {
+        firstPosted.resolve();
+        await release.promise;
+      } else {
+        secondChecked.resolve();
+      }
+      return null;
+    },
+  );
+  transport
+    .mockClear()
+    .mockResolvedValueOnce(Response.json({ text: firstCaption }))
+    .mockResolvedValueOnce(Response.json({ text: "Are we ready?" }));
+
+  try {
+    await session.onSegment?.({ userId: speaker.id, ...voiceSegmentAudio() });
+    await session.onSegment?.({ userId: speaker.id, ...voiceSegmentAudio() });
+    await firstPosted.promise;
+    revoked = true;
+  } finally {
+    release.resolve();
+  }
+  await secondChecked.promise;
+  expect(posted).toEqual([firstCaption]);
 });
 
 test.each([false, true])("speech restarts an unheard reply with one answer (another speaker=%p)", async (another) => {
@@ -859,15 +3643,15 @@ test.each([false, true])("speech restarts an unheard reply with one answer (anot
     .mockImplementationOnce(async () => Response.json({ text: "Which entrance?" }));
   const generate = spyOn(chat, "tomoriChat").mockImplementation(async (input) => {
     const context = input.manualStreamingContextOverrides;
-    if (!context?.abortSignal || !(await context.admitSpokenTurn?.())) throw new Error("Expected voice admission");
+    if (!context?.abortSignal || !(await context.spokenTurn?.admit())) throw new Error("Expected voice admission");
     if (++questions === 1) {
       const finished = Promise.withResolvers<void>();
       context.abortSignal.addEventListener("abort", () => finished.resolve(), { once: true });
       started.resolve(context.abortSignal);
       await finished.promise;
     } else {
-      admitted.resolve(context.spokenHistory?.map(({ content }) => content) ?? []);
-      context.spokenTextTap?.("Use the east entrance.", true);
+      admitted.resolve(context.spokenTurn?.history.map(({ content }) => content) ?? []);
+      context.spokenTurn?.textTap("Use the east entrance.", true);
     }
     return "run";
   });
@@ -887,12 +3671,317 @@ test.each([false, true])("speech restarts an unheard reply with one answer (anot
   expect(caption.mock.calls.map((call) => call[3])).toEqual(["What's the address?", "Which entrance?"]);
 });
 
+test("the third consecutive cut-in by one speaker plays a cached reaction before the answer", async () => {
+  const { session, speaker, addSpeaker, say, transport } = await joinFromTextChannel({
+    mode: "minimal",
+    clipOutput: () => ({ en: [], ja: [], interruption: { en: [], ja: ["ちょっと待ってね"] } }),
+  });
+  await waitForStt(() => session.clips.preparation.kept === 1);
+  const other = await addSpeaker("444444444444444445", "Bau");
+  const reaction = session.clips.next("interruption", "ja");
+  if (!reaction?.length) throw new Error("Expected Japanese interruption audio");
+  const nextClip = spyOn(session.clips, "next");
+  spyOn(userCache, "getCachedUserRow").mockResolvedValue(createUserRow());
+  transport.mockImplementation(async (input) =>
+    String(input).endsWith("/transcriptions")
+      ? Response.json({ text: "それからどうなった？", language: "ja" })
+      : new Response(new Uint8Array(createSpeechWav(0.8)), { headers: { "content-type": "audio/wav" } }),
+  );
+  const packets = spyOn(session.connection, "prepareAudioPacket");
+  const reply = "The path follows the river.";
+  const generate = spyOn(chat, "tomoriChat").mockImplementation(async ({ manualStreamingContextOverrides }) => {
+    const spoken = manualStreamingContextOverrides?.spokenTurn;
+    if (spoken && (await spoken.admit())) spoken.textTap(reply, true);
+    return "run";
+  });
+  await say(speaker.user, "Tell me a story.");
+  let replyNumber = 1;
+  for (const participant of [speaker, speaker, other, other, other]) {
+    await waitForStt(() => generate.mock.calls.length === replyNumber);
+    packets.mockClear();
+    await waitForStt(
+      () => packets.mock.calls.filter(([packet]) => !packet.equals(Buffer.from([0xf8, 0xff, 0xfe]))).length >= 3,
+    );
+    expect(nextClip.mock.calls).toEqual([]);
+    packets.mockClear();
+    microphoneTurn(session, participant.id);
+    replyNumber++;
+  }
+  await waitForStt(() => generate.mock.calls.length === replyNumber);
+  await waitForVoiceTurn(session);
+  expect(nextClip.mock.calls).toEqual([["interruption", "ja"]]);
+  const first = packets.mock.calls.findIndex(([frame]) => frame.equals(reaction[0]));
+  expect(first).toBeGreaterThanOrEqual(0);
+  expect(packets.mock.calls.slice(first, first + reaction.length).map(([frame]) => frame)).toEqual(reaction);
+  expect(session.history.at(-1)?.content).toBe(reply);
+});
+
+test.each([
+  { cutIn: "Yeah, yeaaah!", long: true, same: true, typed: true },
+  { cutIn: "うんうん", long: true },
+  { cutIn: "ううん", newTurn: true },
+  { cutIn: "wait", long: true, same: true, newTurn: true },
+  { cutIn: "Hold on", newTurn: true, wait: true },
+  { cutIn: "Really? Since when?", newTurn: true },
+  { cutIn: "Yeah, but wait.", long: true, same: true, continueTurn: true },
+  { cutIn: "Open the door?", same: true, afterGrace: true, newTurn: true },
+  { cutIn: "It's for tonight?", same: true, fromTyped: true, continueTurn: true },
+  { cutIn: "yeah", question: true, answerQuestion: true, newTurn: true },
+  { cutIn: "Yeah.", question: true },
+  { cutIn: "[laughter].", long: true, same: true, laugh: true },
+])("handles $cutIn during a spoken reply", async (scenario) => {
+  const fixture = await joinFromTextChannel({ transcripts: true });
+  const { session, speaker, transport } = fixture;
+  const next = scenario.same ? speaker : await fixture.addSpeaker("444444444444444445", "Bau");
+  const clock = turnHoldClock();
+  spyOn(userCache, "getCachedUserRow").mockResolvedValue(createUserRow());
+  const caption = spyOn(webhooks, "sendUserTranscriptViaWebhook").mockResolvedValue(null);
+  const initial = "Where is the cabin?";
+  const opening = scenario.question ? "Want to hear the rest?" : "We found the cabin.";
+  const middle = "The bright lanterns clearly marked the winding path through the forest.";
+  const ending = "The key was under the door.";
+  const finalTranscript = Promise.withResolvers<Response>();
+  let transcripts = scenario.fromTyped ? 1 : 0;
+  transport.mockImplementation(async (input, init) => {
+    if (String(input).endsWith("/transcriptions")) {
+      switch (++transcripts) {
+        case 1:
+          return Response.json({ text: initial });
+        case 2:
+          return finalTranscript.promise;
+        default:
+          return Response.json({ text: "Can we go there?" });
+      }
+    }
+    const script = (JSON.parse(String(init?.body)) as { text: string }).text;
+    return new Response(new Uint8Array(createSpeechWav(script === middle ? 1.4 : 0.2)), {
+      headers: { "content-type": "audio/wav" },
+    });
+  });
+  let staged = false;
+  let dispatched = 0;
+  spyOn(session.connection, "prepareAudioPacket").mockImplementation((packet) => {
+    staged = !packet.equals(Buffer.from([0xf8, 0xff, 0xfe]));
+    return packet;
+  });
+  spyOn(session.connection, "dispatchAudio").mockImplementation(() => {
+    if (staged) dispatched++;
+    staged = false;
+    return true;
+  });
+  const interrupts = scenario.newTurn || scenario.continueTurn;
+  const first = Promise.withResolvers<AbortSignal>();
+  const generate = spyOn(chat, "tomoriChat").mockImplementation(async (input) => {
+    const context = input.manualStreamingContextOverrides;
+    if (!context?.abortSignal || !(await context.spokenTurn?.admit())) throw new Error("Expected voice admission");
+    if (input.message.content === initial) {
+      first.resolve(context.abortSignal);
+      context.spokenTurn?.textTap("Mir");
+      context.spokenTurn?.textTap(
+        scenario.answerQuestion ? `ri: ${opening}` : `ri: ${opening} ${middle} ${ending}`,
+        !scenario.answerQuestion,
+      );
+      if (interrupts) {
+        const finished = Promise.withResolvers<void>();
+        context.abortSignal.addEventListener("abort", () => finished.resolve(), { once: true });
+        await finished.promise;
+      }
+    }
+    return "run";
+  });
+  if (scenario.fromTyped) await fixture.say(speaker.user, initial);
+  else microphoneTurn(session, speaker.id);
+  const signal = await first.promise;
+  await waitForStt(() => dispatched >= (scenario.answerQuestion ? 10 : 31));
+  if (scenario.afterGrace) clock.advance(1_000);
+  const historyId = session.history[0]?.id;
+  const frames = voiceSegmentAudio(scenario.long ? 30 : 12).frames;
+  emitMicrophonePackets(session, next.id, frames.slice(0, -1));
+  if (scenario.long) {
+    const before = dispatched;
+    await waitForStt(() => dispatched > before);
+    expect(session.player.state.status).toBe(AudioPlayerStatus.Playing);
+  }
+  emitMicrophonePackets(session, next.id, frames.slice(-1));
+  if (scenario.long) await waitForStt(() => session.player.state.status === AudioPlayerStatus.Paused);
+  else expect(session.player.state.status).toBe(AudioPlayerStatus.Playing);
+  session.connection.receiver.speaking.emit("end", next.id);
+  await waitForStt(() => transcripts === 2);
+  expect(session.pendingTurn).toBeNull();
+  expect(signal.aborted).toBe(false);
+  if (scenario.typed) {
+    await fixture.say(speaker.user, "Can you repeat the directions?");
+    expect(session.pendingTurn?.transcript).toBe("Can you repeat the directions?");
+    expect(generate).toHaveBeenCalledTimes(1);
+  }
+  finalTranscript.resolve(Response.json({ text: scenario.cutIn }));
+
+  if (interrupts) {
+    await waitForStt(() => signal.aborted);
+    if (scenario.wait) {
+      clock.advance(9_999);
+      expect(generate).toHaveBeenCalledTimes(2);
+      expect(session.history.find((entry) => entry.content === scenario.cutIn)).toBeUndefined();
+      clock.advance(1);
+    } else if (!scenario.question) {
+      clock.advance(700);
+    }
+    await waitForStt(() => generate.mock.calls.length === 2);
+    await waitForVoiceTurn(session);
+    const response = generate.mock.calls[1]?.[0];
+    const expected = scenario.continueTurn ? `${initial} ${scenario.cutIn}` : scenario.cutIn;
+    expect(response?.message.content).toBe(expected);
+    const history = session.history.filter(({ authorType }) => authorType === "user");
+    expect(history.map(({ content }) => content)).toEqual(scenario.continueTurn ? [expected] : [initial, expected]);
+    expect(history[0]?.id).toBe(historyId);
+    const interrupted = session.history.find(({ authorType }) => authorType === "persona")?.content;
+    if (!interrupted) throw new Error("Expected interrupted reply in call history");
+    expect(await generate.mock.calls[0]?.[0].manualStreamingContextOverrides?.spokenTurn?.replyHeard).toBe(interrupted);
+    const [heard, marker] = interrupted.split("\n");
+    if (scenario.answerQuestion) expect(heard).toBe(opening);
+    else expect(heard).toStartWith(`${opening} The bright`);
+    expect(heard).not.toContain("through the forest");
+    expect(heard).not.toContain(ending);
+    expect(marker).toMatch(/^\[System: .+\]$/);
+    const promptHistory = response?.manualStreamingContextOverrides?.spokenTurn?.history;
+    expect(promptHistory?.find(({ authorType }) => authorType === "persona")?.content).toBe(interrupted);
+    const notes = response?.injectedContextItems?.flatMap(({ parts }) => parts);
+    expect(notes?.some((part) => part.type === "text" && part.text.includes(heard))).toBe(false);
+    expect(caption.mock.calls.map(([, , , transcript]) => transcript)).toEqual([initial, scenario.cutIn]);
+    if (scenario.continueTurn) {
+      await fixture.say(speaker.user, "Which path should we take?");
+      await waitForVoiceTurn(session);
+      const next = generate.mock.calls.at(-1)?.[0].manualStreamingContextOverrides?.spokenTurn;
+      if (!next) throw new Error("Expected a follow-up voice turn");
+      const history = await next.selectStmHistory([...next.history]);
+      expect(history?.map(({ content }) => content)).toContain(initial);
+      expect(history?.map(({ content }) => content)).not.toContain(expected);
+    }
+  } else {
+    if (scenario.long) await waitForStt(() => session.player.state.status === AudioPlayerStatus.Playing);
+    await waitForVoiceTurn(session);
+    expect(signal.aborted).toBe(false);
+    expect(session.history.map(({ content }) => content)).toEqual([
+      initial,
+      `${opening} ${middle} ${ending}`,
+      ...(scenario.typed ? ["Can you repeat the directions?"] : []),
+    ]);
+    if (scenario.laugh) {
+      microphoneTurn(session, next.id);
+      await waitForStt(() => generate.mock.calls.length === 2);
+      expect(generate.mock.calls[1]?.[0].message.content).toBe("[laugh] Can we go there?");
+    }
+  }
+}, 10_000);
+
+test.each([
+  "interruption",
+  "move",
+  "speaker departure",
+  "leave",
+] as const)("an active call stores the heard reply on %s during generation", async (end) => {
+  const persona = createPersona({
+    persona_llm: createLlmRow({ llm_id: 14, llm_codename: "fixture-warmup-model" }),
+    speech_voice_design_prompt: "A gentle voice",
+    config: { voice_transcript_chat_mode: true, short_term_memory_enabled: true },
+  });
+  const { session, speaker, room, stream, transport, moveBot, destination, moveRoom } = await joinFromTextChannel({
+    persona,
+  });
+  const extraction = spyOn(voiceMemories, "extractVoiceCallMemories").mockResolvedValue(undefined);
+  const clock = turnHoldClock();
+  spyOn(userCache, "getCachedUserRow").mockResolvedValue(createUserRow({ user_disc_id: speaker.id }));
+  spyOn(userNamingRepository, "loadPreferences").mockResolvedValue(new Map());
+  spyOn(userRepository, "getBlacklistedMemberIds").mockResolvedValue([]);
+  spyOn(personaBlocks, "getCachedActiveBlocksForPersona").mockResolvedValue([]);
+  spyOn(keyRotation, "selectApiKey").mockResolvedValue({ apiKey: "fixture-key", rotationKeyId: null, isMainKey: true });
+  spyOn(keyRotation, "hasAvailableRotationKey").mockResolvedValue(false);
+  spyOn(cooldownRepository, "setMessageTriggerCooldownWithWhitelist").mockResolvedValue(undefined);
+  spyOn(shortTermMemoryRepository, "getStmConfig").mockResolvedValue(null);
+  spyOn(shortTermMemoryRepository, "getStmCategories").mockResolvedValue([]);
+  spyOn(stm, "preWarmServerStmEntries").mockResolvedValue(undefined);
+  spyOn(stm, "preWarmStmEntry").mockResolvedValue(undefined);
+  const store = spyOn(stm, "storeShortTermMemory").mockResolvedValue(undefined);
+  const increment = spyOn(stm, "incrementStmTurnCounter").mockResolvedValue(20);
+  const summarize = spyOn(stmSummarizer, "startStmSummarizer").mockReturnValue(undefined);
+  const caption = spyOn(webhooks, "sendUserTranscriptViaWebhook").mockResolvedValue(null);
+  const utterance = "Where is the cabin?";
+  const cutIn = "Can we stop here?";
+  const opening = "We found the cabin.";
+  const generated = `${opening} The trail continues past the bridge.`;
+  transport.mockClear().mockImplementation(async (url, init) => {
+    if (String(url).endsWith("/transcriptions")) return Response.json({ text: cutIn });
+    const text = (JSON.parse(String(init?.body)) as { text: string }).text;
+    const samples = new Int16Array(text === opening ? 8_000 : 32_000).fill(1_000);
+    return new Response(new Uint8Array(encodeWavMono(samples, 16_000)), {
+      headers: { "content-type": "audio/wav" },
+    });
+  });
+  const running = Promise.withResolvers<SpokenTurn>();
+  const finish = Promise.withResolvers<void>();
+  stream.mockClear().mockImplementationOnce(async (...[, , , , , modelParts, , , , , context]) => {
+    const spoken = context?.spokenTurn;
+    if (!spoken) throw new Error("Expected a spoken turn");
+    expect(context.suppressTextOutput).toBe(false);
+    modelParts.push({ text: generated });
+    spoken.textTap(generated, true);
+    running.resolve(spoken);
+    await finish.promise;
+    return { status: "completed", accumulatedText: generated };
+  });
+  let prepared = false;
+  let dispatched = 0;
+  spyOn(session.connection, "prepareAudioPacket").mockImplementation((packet) => {
+    prepared = !packet.equals(Buffer.from([0xf8, 0xff, 0xfe]));
+    return packet;
+  });
+  spyOn(session.connection, "dispatchAudio").mockImplementation(() => {
+    if (prepared) dispatched++;
+    prepared = false;
+    return true;
+  });
+
+  try {
+    transport.mockResolvedValueOnce(Response.json({ text: utterance }));
+    await session.onSegment?.({ userId: speaker.id, ...voiceSegmentAudio() });
+    await waitForStt(() => stream.mock.calls.length > 0);
+    const spoken = await running.promise;
+    await waitForStt(() => dispatched >= 26);
+    clock.advance(1_000);
+    if (end === "interruption") microphoneTurn(session, speaker.id);
+    if (end === "move") await moveBot(destination);
+    if (end === "speaker departure") await moveRoom(null);
+    if (end === "leave") stopVoiceSession(guildId, session);
+    await waitForVoiceTurn(session);
+    const heard = await spoken.replyHeard;
+    if (!heard) throw new Error("Expected the dispatched prefix");
+    expect(heard).toContain(opening);
+    expect(heard.split("\n")).toHaveLength(2);
+    expect(heard).not.toContain(generated);
+    const transcript = end === "leave" ? extraction.mock.calls[0]?.[2] : session.memoryTranscript.take();
+    expect(transcript?.find(({ kind }) => kind === "persona")?.content).toBe(heard);
+    if (end !== "leave")
+      expect(session.history.find(({ authorType }) => authorType === "persona")?.content).toBe(heard);
+    expect(caption).toHaveBeenCalled();
+    await waitForStt(() => store.mock.calls.length > 0);
+    expect(store).toHaveBeenCalledTimes(1);
+    expect(store.mock.calls[0]?.[1]).toBe(room.id);
+    expect(store.mock.calls[0]?.[2].map(({ content }) => content)).toEqual([utterance, heard]);
+    expect(increment.mock.calls).toEqual([[room.id, guildId, null, persona.persona_id]]);
+    expect(summarize).toHaveBeenCalledWith(
+      expect.objectContaining({ spoken: true, replies: [expect.objectContaining({ content: heard })] }),
+    );
+  } finally {
+    finish.resolve();
+  }
+}, 10_000);
+
 test("a short blip skips STT and a tags-only laugh reaches the next turn as a speech cue", async () => {
   const { session, speaker, transport } = await joinFromTextChannel();
   spyOn(userCache, "getCachedUserRow").mockResolvedValue(createUserRow());
   turnHoldClock();
   const generate = spyOn(chat, "tomoriChat").mockImplementation(async (input) => {
-    await input.manualStreamingContextOverrides?.admitSpokenTurn?.();
+    await input.manualStreamingContextOverrides?.spokenTurn?.admit();
     return "run";
   });
   transport
@@ -911,6 +4000,258 @@ test("a short blip skips STT and a tags-only laugh reaches the next turn as a sp
   expect(transport).toHaveBeenCalledTimes(2);
   expect(generate).toHaveBeenCalledTimes(1);
   expect(session.history.map(({ content }) => content)).toEqual(["[laugh] そうですか？"]);
+});
+
+async function voiceMemoryFixture(
+  options: {
+    logs?: boolean;
+    privateRoom?: boolean;
+    autoSave?: boolean;
+    personalMemories?: boolean;
+    structured?: boolean;
+    output?: unknown;
+  } = {},
+) {
+  const logId = "555555555555555557";
+  const persona = createPersona({
+    speech_voice_design_prompt: "A gentle voice",
+    config: {
+      self_teaching_enabled: options.autoSave ?? true,
+      personal_memories_enabled: options.personalMemories ?? true,
+      thought_log_channel_disc_id: options.logs ? logId : null,
+      private_channel_ids: options.privateRoom ? [roomId] : [],
+    },
+  });
+  const fixture = await joinFromTextChannel({ persona, structuredMemoryModel: options.structured ?? true });
+  const { session, speaker, room, client, transport } = fixture;
+  const sendLog = mock(async (_payload: MessageCreateOptions) => ({}));
+  if (options.logs) {
+    client.channels.cache.set(logId, {
+      ...room,
+      id: logId,
+      type: ChannelType.GuildText,
+      send: sendLog,
+    } as unknown as VoiceChannel);
+  }
+  const profile = (id: string) => createUserRow({ user_id: id === speaker.id ? 7 : 8, user_disc_id: id });
+  spyOn(userCache, "getCachedUserRow").mockImplementation(async (id) => profile(id));
+  spyOn(userCache, "getCachedBlacklistStatusOrThrow").mockResolvedValue(false);
+  spyOn(userRepository, "loadByDiscordId").mockImplementation(async (id) => profile(id));
+  const privacy = spyOn(userRepository, "getPrivacyLevel").mockResolvedValue(PrivacyLevel.MINIMAL);
+  spyOn(personaBlocks, "getCachedActiveBlocksForUser").mockResolvedValue([]);
+  spyOn(chat, "tomoriChat").mockImplementation(async (input) => {
+    await input.manualStreamingContextOverrides?.spokenTurn?.admit();
+    return "run";
+  });
+  const existing = "{user} keeps bees.";
+  const memory = "{user} starts a new job on Monday.";
+  const shared = "The server holds game nights on Fridays.";
+  spyOn(personalMemoryRepository, "loadForUserLineage").mockResolvedValue([
+    personalMemorySchema.parse({ user_id: 7, persona_lineage_id: persona.persona_lineage_id, content: existing }),
+  ]);
+  spyOn(serverMemoryRepository, "loadServerMemoriesScoped").mockResolvedValue([
+    serverMemorySchema.parse({
+      server_id: persona.server_id,
+      persona_lineage_id: persona.persona_lineage_id,
+      content: shared,
+      user_id: 7,
+    }),
+  ]);
+  const savePersonal = spyOn(personalMemoryRepository, "addWithEviction").mockImplementation(
+    async (id, lineage, content) => ({
+      status: "saved",
+      evicted: null,
+      memory: personalMemorySchema.parse({ user_id: id, persona_lineage_id: lineage, content }),
+    }),
+  );
+  const saveServer = spyOn(serverMemoryRepository, "addWithEviction").mockResolvedValue({
+    status: "refused",
+    currentCount: 100,
+    limit: 100,
+  });
+  spyOn(statRepository, "recordStat").mockImplementation(() => {});
+  const reportUsage = spyOn(providerUsage, "createProviderUsageRecorder").mockReturnValue(mock());
+  const failure = spyOn(providerErrors, "reportProviderFailure").mockResolvedValue(undefined);
+  const request = mock(
+    async (_input: ProviderStructuredJsonRequest) =>
+      options.output ?? {
+        memories: [
+          { scope: "personal", speaker: "speaker_1", memory: existing },
+          { scope: "server", speaker: "speaker_1", memory: shared },
+          { scope: "personal", speaker: "speaker_1", memory },
+          { scope: "personal", speaker: "speaker_1", memory },
+          { scope: "server", speaker: "speaker_1", memory: "The server meets on Sundays." },
+          { scope: "personal", speaker: "unknown", memory: "A fact about an unknown person." },
+        ],
+      },
+  );
+  const callStructuredJSON: SupportsStructuredOutput["callStructuredJSON"] = async <T>(
+    input: ProviderStructuredJsonRequest,
+  ) => {
+    input.onUsage?.({ inputTokens: 100, outputTokens: 18 });
+    return { success: true, data: (await request(input)) as T };
+  };
+  spyOn(providerCapabilities, "resolveStructuredOutputCapability").mockResolvedValue({
+    callStructuredJSON,
+  } as NonNullable<Awaited<ReturnType<typeof providerCapabilities.resolveStructuredOutputCapability>>>);
+
+  let background: Promise<void> | undefined;
+  const extract = voiceMemories.extractVoiceCallMemories;
+  const extraction = spyOn(voiceMemories, "extractVoiceCallMemories").mockImplementation(
+    (...args) => (background = extract(...args)),
+  );
+  const clock = turnHoldClock(300_000);
+  const speak = async (text = "I start my new job on Monday!", id = speaker.id) => {
+    transport.mockResolvedValueOnce(Response.json({ text }));
+    await session.onSegment?.({ userId: id, ...voiceSegmentAudio(8) });
+    clock.advance(2_000);
+    await waitForVoiceTurn(session);
+  };
+  const finish = async () => {
+    expect(background).toBeDefined();
+    await background;
+  };
+  return {
+    ...fixture,
+    speak,
+    clock,
+    finish,
+    request,
+    extraction,
+    savePersonal,
+    saveServer,
+    sendLog,
+    memory,
+    existing,
+    shared,
+    privacy,
+    failure,
+    reportUsage,
+  };
+}
+
+test.each([
+  "leave",
+  "empty room",
+] as const)("post-call memory runs once after %s and uses only the logs channel", async (end) => {
+  const fixture = await voiceMemoryFixture({ logs: true });
+  await fixture.speak();
+  expect(fixture.request).not.toHaveBeenCalled();
+  if (end === "leave") await fixture.control(leave);
+  else {
+    await fixture.moveRoom(null);
+    fixture.clock.advance(300_000);
+  }
+  await fixture.finish();
+
+  expect(stopVoiceSession(guildId, fixture.session)).toBe(false);
+  expect(fixture.extraction).toHaveBeenCalledTimes(1);
+  expect(fixture.request).toHaveBeenCalledTimes(1);
+  const request = fixture.request.mock.calls[0]?.[0];
+  expect(request).toMatchObject({ apiKey: "fixture-key", model: "fixture-warmup-model", privateOutput: true });
+  expect(request?.userPrompt).toContain(fixture.existing);
+  expect(request?.userPrompt).toContain(fixture.shared);
+  expect(fixture.reportUsage).toHaveBeenCalledWith(undefined, "fixture-warmup-model");
+  expect(statRepository.recordStat).toHaveBeenCalledWith(
+    expect.objectContaining({ userId: 7, metric: "tokens_out", delta: 18 }),
+  );
+  expect(fixture.savePersonal).toHaveBeenCalledTimes(1);
+  expect(fixture.savePersonal).toHaveBeenCalledWith(7, expect.any(Number), fixture.memory, false);
+  expect(fixture.saveServer).toHaveBeenCalledTimes(1);
+  expect(fixture.sendLog).toHaveBeenCalledTimes(1);
+  expect(noticeText(fixture.sendLog.mock.calls[0]?.[0])).toContain("Juno starts a new job on Monday.");
+  expect(fixture.send).not.toHaveBeenCalled();
+});
+
+test("a move keeps the transcript, but a private source room prevents the logs notice", async () => {
+  const fixture = await voiceMemoryFixture({ logs: true, privateRoom: true });
+  await fixture.speak("I start work on Monday!");
+  await fixture.moveBot(fixture.destination);
+  await fixture.moveRoom(fixture.destination);
+  await fixture.speak("I take the train to work!");
+  expect(fixture.extraction).not.toHaveBeenCalled();
+  await fixture.control(leave);
+  await fixture.finish();
+
+  expect(fixture.request).toHaveBeenCalledTimes(1);
+  const prompt = fixture.request.mock.calls[0]?.[0].userPrompt;
+  expect(prompt).toContain("I start work on Monday!");
+  expect(prompt).toContain("I take the train to work!");
+  expect(fixture.savePersonal).toHaveBeenCalledTimes(1);
+  expect(fixture.sendLog).not.toHaveBeenCalled();
+  expect(fixture.send).not.toHaveBeenCalled();
+  expect(fixture.sendDestination).not.toHaveBeenCalled();
+});
+
+test.each([
+  ["no microphone speech", {}],
+  ["automatic saving is off", { autoSave: false }],
+  ["the model lacks structured output", { structured: false }],
+] as const)("post-call memory skips the provider when %s", async (reason, options) => {
+  const fixture = await voiceMemoryFixture(options);
+  if (reason === "no microphone speech") {
+    await fixture.say(fixture.speaker.user, "Can you remember my job?");
+    await waitForVoiceTurn(fixture.session);
+  } else await fixture.speak();
+  await fixture.control(leave);
+  await fixture.finish();
+  expect(fixture.request).not.toHaveBeenCalled();
+});
+
+test.each([
+  PrivacyLevel.PARTIAL,
+  PrivacyLevel.FULL,
+])("privacy level %s keeps the speaker out of the request and saves", async (level) => {
+  const fixture = await voiceMemoryFixture();
+  const second = await fixture.addSpeaker("444444444444444445", "Bau");
+  fixture.privacy.mockImplementation(async (id) => (id === second.id ? level : PrivacyLevel.MINIMAL));
+  await fixture.speak("I start work on Monday!");
+  await fixture.speak("I live on a sailboat!", second.id);
+  await fixture.control(leave);
+  await fixture.finish();
+
+  expect(fixture.request).toHaveBeenCalledTimes(1);
+  const prompt = fixture.request.mock.calls[0]?.[0].userPrompt;
+  expect(prompt).toContain("I start work on Monday!");
+  expect(prompt).not.toContain("I live on a sailboat!");
+  expect(prompt).not.toContain("speaker_2");
+  expect(personalMemoryRepository.loadForUserLineage).not.toHaveBeenCalledWith(8, expect.any(Number));
+  expect(fixture.savePersonal).toHaveBeenCalledTimes(1);
+  expect(fixture.savePersonal.mock.calls[0]?.[0]).toBe(7);
+  expect(fixture.sendLog).not.toHaveBeenCalled();
+  expect(fixture.send).not.toHaveBeenCalled();
+});
+
+test("an invalid post-call result is reported and saves nothing", async () => {
+  const fixture = await voiceMemoryFixture({
+    logs: true,
+    output: {
+      memories: [
+        { scope: "personal", speaker: "speaker_1", memory: "{user} starts work on Monday." },
+        { scope: "global", speaker: "speaker_1", memory: "Invalid scope." },
+      ],
+    },
+  });
+  await fixture.speak();
+  await fixture.control(leave);
+  await fixture.finish();
+  expect(fixture.failure).toHaveBeenCalledWith(
+    expect.objectContaining({ dimensions: { provider: "google", failure: "malformed" } }),
+  );
+  expect(fixture.savePersonal).not.toHaveBeenCalled();
+  expect(fixture.saveServer).not.toHaveBeenCalled();
+  expect(fixture.sendLog).not.toHaveBeenCalled();
+});
+
+test("the personal memory setting prevents post-call personal reads and writes", async () => {
+  const fixture = await voiceMemoryFixture({ personalMemories: false });
+  await fixture.speak();
+  await fixture.control(leave);
+  await fixture.finish();
+  expect(fixture.request).toHaveBeenCalledTimes(1);
+  expect(personalMemoryRepository.loadForUserLineage).not.toHaveBeenCalled();
+  expect(fixture.savePersonal).not.toHaveBeenCalled();
+  expect(fixture.saveServer).toHaveBeenCalledTimes(1);
 });
 
 test("a silent member keeps the call open and returning resets the empty-room countdown", async () => {
@@ -975,7 +4316,7 @@ test("only participants and moderators can control an active call, and failed mo
   expect(getVoiceSession(guildId)).toBe(session);
   expect(session.channelId).toBe(destination.id);
   expect(isVoiceRoomReady(session)).toBe(true);
-  expect(sendDestination).toHaveBeenCalledTimes(1);
+  expect(sendDestination).not.toHaveBeenCalled();
 
   const moderator = await fixture.addSpeaker("444444444444444446", "Mirri", { room: fixture.room, moderator: true });
   await control(join, moderator);
@@ -986,66 +4327,88 @@ test("only participants and moderators can control an active call, and failed mo
   expect(getVoiceSession(guildId)).toBeUndefined();
 });
 
-test.each([
-  "destination notice",
-  "gateway request",
-])("a slash move that fails at the %s restores the call after a fresh origin notice", async (failure) => {
-  const fixture = await joinFromTextChannel({ diagnostics: true });
-  const { session, room, destination, speaker, send, sendDestination, sendPayload } = fixture;
+test("a slash move uses the selected mode in the destination room", async () => {
+  const fixture = await joinFromTextChannel({ mode: "minimal" });
+  const { session, speaker, room, destination } = fixture;
+  const notice = localizedCopy("en-US", "commands.voice.join.minimal_notice");
+
+  const keptMinimal = await fixture.control(join, speaker, destination, { mode: "minimal" });
+  expect(session.channelId).toBe(destination.id);
+  expect(session.room.minimal).toBe(true);
+  expect(JSON.stringify(keptMinimal.at(-1))).toContain(notice);
+  await fixture.moveRoom(destination);
+
+  const switchedToDefault = await fixture.control(join, speaker, room, { mode: "default" });
+  expect(session.channelId).toBe(room.id);
+  expect(session.room.minimal).toBe(false);
+  expect(JSON.stringify(switchedToDefault.at(-1))).not.toContain(notice);
+  await fixture.moveRoom(room);
+
+  const switchedToMinimal = await fixture.control(join, speaker, destination, { mode: "minimal" });
+  expect(session.channelId).toBe(destination.id);
+  expect(session.room.minimal).toBe(true);
+  expect(JSON.stringify(switchedToMinimal.at(-1))).toContain(notice);
+});
+
+test("a slash move that fails at the gateway restores the call after the origin reconnects", async () => {
+  const fixture = await joinFromTextChannel({ diagnostics: true, mode: "minimal" });
+  const { session, persona, room, destination, speaker, send, sendPayload } = fixture;
   spyOn(userCache, "getCachedUserRow").mockResolvedValue(createUserRow());
   const generate = spyOn(chat, "tomoriChat").mockImplementation(async (input) => {
-    await input.manualStreamingContextOverrides?.admitSpokenTurn?.();
+    await input.manualStreamingContextOverrides?.spokenTurn?.admit();
     return "run";
   });
-  spyOn(webhooks, "sendUserTranscriptViaWebhook").mockResolvedValue(null);
+  const caption = spyOn(webhooks, "sendUserTranscriptViaWebhook").mockResolvedValue(null);
   await fixture.say(speaker.user, "One question before the move");
   await waitForVoiceTurn(session);
   const history = [...session.history];
   expect(history[0]?.content).toBe("One question before the move");
   const diagnostics = session.room.diagnostics;
   expect(diagnostics).toBeDefined();
-  const publishing = Promise.withResolvers<void>();
-  const finishNotice = Promise.withResolvers<{ delete: ReturnType<typeof mock<() => Promise<void>>> }>();
-  send.mockImplementationOnce(async () => {
-    publishing.resolve();
-    return finishNotice.promise;
-  });
-  if (failure === "destination notice") sendDestination.mockRejectedValueOnce(new Error("Destination notice refused"));
-  else sendPayload.mockImplementationOnce(() => false);
+  spyOn(personaRepository, "loadAllForServer").mockResolvedValue([
+    { ...persona, config: { ...persona.config, voice_transcript_chat_mode: true } },
+  ]);
+  invalidateTomoriStateCache(guildId);
+  const restoring = Promise.withResolvers<void>();
+  sendPayload
+    .mockImplementationOnce(() => false)
+    .mockImplementationOnce(() => {
+      restoring.resolve();
+      return true;
+    });
   sendPayload.mockClear();
-  const moving = fixture.control(join, speaker, destination, false);
+  const moving = fixture.control(join, speaker, destination, { diagnostics: false, mode: "default" });
   try {
-    expect(await Promise.race([publishing.promise.then(() => true), Bun.sleep(3000).then(() => false)])).toBe(true);
+    expect(await Promise.race([restoring.promise.then(() => true), Bun.sleep(3000).then(() => false)])).toBe(true);
     expect(isVoiceRoomReady(session)).toBe(false);
-    await fixture.say(speaker.user, "A question before redisclosure");
+    await fixture.say(speaker.user, "A question before reconnecting");
     expect(generate).toHaveBeenCalledTimes(1);
     expect(send.mock.calls.some(([payload]) => !!payload.files)).toBe(false);
-    finishNotice.resolve({ delete: mock(async () => {}) });
+    fixture.confirmBotRoom(room.id);
     const receipts = await moving;
     expect(JSON.stringify(receipts)).toContain(localizedCopy("en-US", "commands.voice.join.move_restored"));
     expect(sendPayload.mock.calls.map(([payload]) => payload.d.channel_id)).toEqual([destination.id, room.id]);
-    expect(noticeText(send.mock.calls.at(-1)?.[0])).toContain(
-      localizedCopy("en-US", "commands.voice.diagnostics.listening_notice"),
-    );
+    expect(send).not.toHaveBeenCalled();
     expect(getVoiceSession(guildId)).toBe(session);
     expect(isVoiceRoomReady(session)).toBe(true);
     expect(session.channelId).toBe(room.id);
     expect(session.history).toEqual(history);
     expect(session.room.diagnostics).toBe(diagnostics);
+    expect(session.room.minimal).toBe(true);
 
-    await fixture.say(speaker.user, "Another question after redisclosure");
+    await fixture.say(speaker.user, "Another question after reconnecting");
     await waitForVoiceTurn(session);
-    expect(session.history.at(-1)?.content).toBe("Another question after redisclosure");
+    expect(session.history.at(-1)?.content).toBe("Another question after reconnecting");
+    expect(caption).not.toHaveBeenCalled();
   } finally {
-    finishNotice.resolve({ delete: mock(async () => {}) });
+    fixture.confirmBotRoom(room.id);
   }
 });
 
-test("a slash move closes the session if the origin notice is also refused", async () => {
+test("a slash move closes the session if the gateway also refuses the return to the origin", async () => {
   const fixture = await joinFromTextChannel();
-  const { session, sendDestination, send, destination, speaker } = fixture;
-  sendDestination.mockRejectedValueOnce(new Error("Destination notice refused"));
-  send.mockRejectedValueOnce(new Error("Origin notice refused"));
+  const { session, sendPayload, destination, speaker } = fixture;
+  sendPayload.mockImplementationOnce(() => false).mockImplementationOnce(() => false);
   const receipts = await fixture.control(join, speaker, destination);
   expect(getVoiceSession(guildId)).toBeUndefined();
   expect(isVoiceRoomReady(session)).toBe(false);
@@ -1074,25 +4437,23 @@ test("leave cancels a pending cold join and its late warm-up cannot close a repl
   finishProbe.resolve({ status: "completed" });
   await joining;
   expect(getVoiceSession(guildId)).toBe(replacement);
-  expect(fixture.send).toHaveBeenCalledTimes(1);
+  expect(fixture.send).not.toHaveBeenCalled();
 });
 
 test.each([
   "permissions",
   "policy",
-  "notice",
   "stage",
 ] as const)("a Discord move closes the old call when the destination fails %s", async (reason) => {
   const fixture = await joinFromTextChannel();
   const destroy = spyOn(fixture.session.connection, "destroy");
-  if (reason === "permissions") fixture.deniedPermissions.add(PermissionFlagsBits.SendMessages);
+  if (reason === "permissions") fixture.deniedPermissions.add(PermissionFlagsBits.Speak);
   if (reason === "policy") {
     fixture.roomAccess.mockResolvedValueOnce({
       ...(await fixture.roomAccess(guildId, fixture.destination.id)),
       isTriggerAllowed: false,
     });
   }
-  if (reason === "notice") fixture.sendDestination.mockRejectedValueOnce(new Error("Notice refused"));
   const destination =
     reason === "stage"
       ? ({ ...fixture.destination, type: ChannelType.GuildStageVoice } as unknown as VoiceBasedChannel)
@@ -1101,32 +4462,31 @@ test.each([
   expect(getVoiceSession(guildId)).toBeUndefined();
   expect(fixture.session.history).toEqual([]);
   expect(destroy).toHaveBeenCalledTimes(1);
-  expect(fixture.send).toHaveBeenCalledTimes(1);
-  if (reason === "notice") expect(fixture.sendDestination).toHaveBeenCalledTimes(1);
-  else expect(fixture.sendDestination).not.toHaveBeenCalled();
+  expect(fixture.send).not.toHaveBeenCalled();
+  expect(fixture.sendDestination).not.toHaveBeenCalled();
 });
 
-test("a delayed notice from a superseded move is removed without closing the newer room", async () => {
+test("a delayed eligibility check for a superseded move leaves the newer room active", async () => {
   const fixture = await joinFromTextChannel();
   const { session, destination, room } = fixture;
-  const sending = Promise.withResolvers<void>();
-  const pending = Promise.withResolvers<{ delete: ReturnType<typeof mock<() => Promise<void>>> }>();
-  const remove = mock(async () => {});
-  fixture.sendDestination.mockImplementationOnce(async () => {
-    sending.resolve();
+  const checking = Promise.withResolvers<void>();
+  const access = await fixture.roomAccess(guildId, destination.id);
+  const pending = Promise.withResolvers<typeof access>();
+  fixture.roomAccess.mockImplementationOnce(async () => {
+    checking.resolve();
     return pending.promise;
   });
   const earlierMove = fixture.moveBot(destination);
-  await sending.promise;
+  await checking.promise;
   expect(isVoiceRoomReady(session)).toBe(false);
   await fixture.moveBot(room);
   expect(isVoiceRoomReady(session)).toBe(true);
-  pending.resolve({ delete: remove });
+  pending.resolve(access);
   await earlierMove;
-  expect(remove).toHaveBeenCalledTimes(1);
   expect(getVoiceSession(guildId)).toBe(session);
   expect(session.channelId).toBe(room.id);
-  expect(fixture.send).toHaveBeenCalledTimes(2);
+  expect(fixture.send).not.toHaveBeenCalled();
+  expect(fixture.sendDestination).not.toHaveBeenCalled();
 });
 
 test("a voice reconnect keeps the empty-room countdown and a gateway kick only ends its guild's call", async () => {
@@ -1150,7 +4510,7 @@ test("a voice reconnect keeps the empty-room countdown and a gateway kick only e
   expect(isVoiceRoomReady(first.session)).toBe(false);
   connection.state = state;
   expect(isVoiceRoomReady(first.session)).toBe(true);
-  expect(first.send).toHaveBeenCalledTimes(1);
+  expect(first.send).not.toHaveBeenCalled();
   expect(clock.nextExpiry()).toBe(300_000);
   await first.moveBot(null);
   expect(getVoiceSession(guildId)).toBeUndefined();
@@ -1164,7 +4524,7 @@ test("a native move aborts delayed transcription and drops the superseded waitin
   spyOn(userCache, "getCachedUserRow").mockResolvedValue(createUserRow());
   const caption = spyOn(webhooks, "sendUserTranscriptViaWebhook").mockResolvedValue(null);
   const generation = spyOn(chat, "tomoriChat").mockImplementation(async (input) => {
-    await input.manualStreamingContextOverrides?.admitSpokenTurn?.();
+    await input.manualStreamingContextOverrides?.spokenTurn?.admit();
     return "run";
   });
   const sttStarted = Promise.withResolvers<AbortSignal>();
@@ -1197,26 +4557,19 @@ test("a native move aborts delayed transcription and drops the superseded waitin
 test("ineligible microphone turns cannot displace the newest eligible waiting turn", async () => {
   const fixture = await joinFromTextChannel({ transcripts: true });
   const { session, speaker, transport } = fixture;
-  const privateSpeaker = await fixture.addSpeaker("444444444444444445", "Bau");
+  const outsideSpeaker = await fixture.addSpeaker("444444444444444445", "Bau", { room: fixture.destination });
   const blockedSpeaker = await fixture.addSpeaker("444444444444444446", "Tavi");
   const delayedSpeaker = await fixture.addSpeaker("444444444444444447", "Neri");
   const firstReply = Promise.withResolvers<void>();
   const active = Promise.withResolvers<void>();
-  const latePrivacy = Promise.withResolvers<PrivacyLevel>();
+  const lateBlock = Promise.withResolvers<boolean>();
   spyOn(userCache, "getCachedUserRow").mockResolvedValue(createUserRow());
-  spyOn(userCache, "getCachedBlacklistStatus").mockImplementation(
-    async (id, userId) => id === guildId && userId === blockedSpeaker.id,
-  );
-  spyOn(userCache, "getCachedPrivacyLevel").mockImplementation(async (userId) =>
-    userId === privateSpeaker.id
-      ? PrivacyLevel.FULL
-      : userId === delayedSpeaker.id
-        ? latePrivacy.promise
-        : PrivacyLevel.MINIMAL,
+  spyOn(userCache, "getCachedBlacklistStatus").mockImplementation(async (_guild, id) =>
+    id === delayedSpeaker.id ? lateBlock.promise : id === blockedSpeaker.id,
   );
   const caption = spyOn(webhooks, "sendUserTranscriptViaWebhook").mockResolvedValue(null);
   const generation = spyOn(chat, "tomoriChat").mockImplementation(async (input) => {
-    await input.manualStreamingContextOverrides?.admitSpokenTurn?.();
+    await input.manualStreamingContextOverrides?.spokenTurn?.admit();
     active.resolve();
     await firstReply.promise;
     return "run";
@@ -1228,14 +4581,14 @@ test("ineligible microphone turns cannot displace the newest eligible waiting tu
     const audio = voiceSegmentAudio();
     const late = session.onSegment?.({ userId: delayedSpeaker.id, ...audio });
     await fixture.say(speaker.user, "Waiting question");
-    await session.onSegment?.({ userId: privateSpeaker.id, ...audio });
+    await session.onSegment?.({ userId: outsideSpeaker.id, ...audio });
     await session.onSegment?.({ userId: blockedSpeaker.id, ...audio });
-    latePrivacy.resolve(PrivacyLevel.FULL);
+    lateBlock.resolve(true);
     await late;
     expect(session.pendingTurn).toMatchObject({ userId: speaker.id, transcript: "Waiting question" });
   } finally {
     firstReply.resolve();
-    latePrivacy.resolve(PrivacyLevel.FULL);
+    lateBlock.resolve(true);
   }
   await waitForVoiceTurn(session);
   const turns = ["First question", "Waiting question"];
@@ -1245,6 +4598,7 @@ test("ineligible microphone turns cannot displace the newest eligible waiting tu
 });
 
 test("diagnostics attach one timing-only report to each voice room after it closes", async () => {
+  process.env.VOICE_TURN_DETECTOR_BASE_URL = "http://127.0.0.1:8023";
   const persona = createPersona({
     persona_llm: createLlmRow({ llm_id: 14, llm_codename: "fixture-warmup-model" }),
     speech_voice_design_prompt: "A gentle voice",
@@ -1256,12 +4610,13 @@ test("diagnostics attach one timing-only report to each voice room after it clos
   const typed = "Private typed words";
   const reply = "Private spoken reply.";
   const streamedPcm = Int16Array.from({ length: 4000 }, (_, index) => 6000 * Math.sin(index / 12));
+  stubGlobalFetch(() => Response.json({ probability: 0.75, model: "fixture-turn-model" }));
   spyOn(userCache, "getCachedUserRow").mockResolvedValue(createUserRow());
   const caption = spyOn(webhooks, "sendUserTranscriptViaWebhook");
   spyOn(chat, "tomoriChat").mockImplementation(async (input) => {
     const ctx = input.manualStreamingContextOverrides;
-    expect(await ctx?.admitSpokenTurn?.()).toBe(true);
-    ctx?.spokenTextTap?.(reply, true);
+    expect(await ctx?.spokenTurn?.admit()).toBe(true);
+    ctx?.spokenTurn?.textTap(reply, true);
     return "run";
   });
   transport.mockImplementation(async (input) => {
@@ -1274,22 +4629,25 @@ test("diagnostics attach one timing-only report to each voice room after it clos
     });
   });
 
-  const notice = localizedCopy("en-US", "commands.voice.diagnostics.listening_notice");
-  expect(noticeText(send.mock.calls[0]?.[0])).toContain(notice);
+  expect(JSON.stringify(fixture.calls.at(-1))).toContain(
+    localizedCopy("en-US", "commands.voice.diagnostics.join_notice", { room: `<#${room.id}>` }),
+  );
   const micPlayed = once(session.player, AudioPlayerStatus.Idle);
   microphoneTurn(session, speaker.id);
   await micPlayed;
   await waitForVoiceTurn(session);
-  expect(send).toHaveBeenCalledTimes(1);
+  expect(send).not.toHaveBeenCalled();
 
   await fixture.moveBot(destination);
   await fixture.moveRoom(destination);
-  expect(noticeText(sendDestination.mock.calls[0]?.[0])).toContain(notice);
+  expect(sendDestination).not.toHaveBeenCalled();
   const typedPlayed = once(session.player, AudioPlayerStatus.Idle);
   await fixture.say(speaker.user, typed);
   await typedPlayed;
   await waitForVoiceTurn(session);
-  expect(sendDestination).toHaveBeenCalledTimes(1);
+  session.room.diagnostics?.recordReminder("fallback", "recipient_left");
+  session.room.diagnostics?.recordChannelLook({ status: "private_to_call" });
+  expect(sendDestination).not.toHaveBeenCalled();
   await fixture.control(leave);
   expect(getVoiceSession(guildId)).toBeUndefined();
   expect(caption).not.toHaveBeenCalled();
@@ -1309,6 +4667,30 @@ test("diagnostics attach one timing-only report to each voice room after it clos
     if (!Buffer.isBuffer(attachment)) throw new Error("Expected in-memory Markdown");
     expect(name).toBe("voice-latency.md");
     const markdown = attachment.toString("utf8");
+    const highlightsHeading = `## ${localizedCopy("en-US", "commands.voice.diagnostics.highlights_heading")}`;
+    const modelHeading = `## ${localizedCopy("en-US", "commands.voice.diagnostics.models_heading")}`;
+    const performanceHeading = `## ${localizedCopy("en-US", "commands.voice.diagnostics.performance_heading")}`;
+    const notesHeading = `## ${localizedCopy("en-US", "commands.voice.diagnostics.notes_heading")}`;
+    const highlightsStart = markdown.indexOf(highlightsHeading);
+    const modelStart = markdown.indexOf(modelHeading);
+    const performanceStart = markdown.indexOf(performanceHeading);
+    const notesStart = markdown.indexOf(notesHeading);
+    expect(highlightsStart).toBeGreaterThan(0);
+    expect(modelStart).toBeGreaterThan(highlightsStart);
+    expect(performanceStart).toBeGreaterThan(modelStart);
+    expect(notesStart).toBeGreaterThan(performanceStart);
+    const primary = kind === "microphone" ? "mic_to_packet" : "typed_to_packet";
+    expect(markdown.slice(highlightsStart, modelStart)).toContain(
+      `| **${localizedCopy("en-US", `commands.voice.diagnostics.metric.${primary}`)}** |`,
+    );
+    const modelTable = markdown.slice(modelStart, performanceStart).replaceAll("\\", "");
+    expect(markdown.slice(notesStart)).toContain(
+      `- ${localizedCopy("en-US", "commands.voice.diagnostics.timing_origin")}`,
+    );
+    expect(markdown.slice(0, notesStart)).not.toContain(
+      localizedCopy("en-US", "commands.voice.diagnostics.timing_origin"),
+    );
+    expect(modelTable).toContain("| local-voice | - |");
     const rows = markdown.split("\n").filter((line) => /^\| \d+ \|/.test(line));
     expect(rows).toHaveLength(1);
     const [, input, ...cells] = rows[0]
@@ -1317,18 +4699,36 @@ test("diagnostics attach one timing-only report to each voice room after it clos
       .map((cell) => cell.trim());
     expect(input).toBe(localizedCopy("en-US", `commands.voice.diagnostics.${kind}`));
     const offsets = cells.slice(0, 10);
-    const [hold, joins, restarts] = cells.slice(10);
+    const [hold, joins, restarts, saved] = cells.slice(10);
     if (kind === "typed") {
-      expect([hold, joins, restarts]).toEqual(["-", "-", "-"]);
+      expect([hold, joins, restarts, saved]).toEqual(["-", "-", "-", "-"]);
+      for (const [summary, label] of [
+        ["reminder_fallbacks", "reminder_reason.recipient_left"],
+        ["channel_look_refusals", "channel_look_reason.private_to_call"],
+      ]) {
+        expect(markdown).toContain(
+          localizedCopy("en-US", `commands.voice.diagnostics.${summary}`, {
+            reasons: `${localizedCopy("en-US", `commands.voice.diagnostics.${label}`)} (1)`,
+          }),
+        );
+      }
     } else {
-      expect(hold).toBe(localizedCopy("en-US", "commands.voice.diagnostics.hold_neutral"));
-      expect([joins, restarts]).toEqual(["0", "0"]);
+      expect(modelTable).toContain("fixture-warmup-model");
+      expect(modelTable).toContain("| whisperx | fixture-whisper |");
+      expect(modelTable).toContain("fixture-turn-model");
+      expect(hold).toBe(localizedCopy("en-US", "commands.voice.diagnostics.hold_complete"));
+      expect(markdown).toContain(localizedCopy("en-US", "commands.voice.diagnostics.segment_table_header_with_model"));
+      expect(markdown).toContain(
+        localizedCopy("en-US", "commands.voice.diagnostics.turn_model_summary", { complete: 1, incomplete: 0 }),
+      );
+      expect([joins, restarts, saved]).toEqual(["0", "0", "0"]);
       const attempts = markdown.split("\n").find((line) => line.startsWith("| - | 0 |"));
       expect(attempts).toMatch(
         localizedProse("en-US", "commands.voice.diagnostics.stt_batch", {
-          provider: "openai-compatible-transcription",
+          provider: "whisperx",
         }),
       );
+      expect(attempts).toMatch(/\| \d+ \|$/);
     }
     const [queued, started, sttRequest, sttReady] = offsets;
     if (kind === "typed") expect([sttRequest, sttReady]).toEqual(["-", "-"]);
@@ -1352,6 +4752,91 @@ test("diagnostics attach one timing-only report to each voice room after it clos
   }
 });
 
+test("the diagnostics summary reports observed averages, percentiles and throughput", async () => {
+  const { room, send } = await voiceJoinFixture();
+  const diagnostics = new VoiceRoomDiagnostics(room, "en-US", 0, false);
+  diagnostics.recordModel("tts", "custom", "fixture|voice\nmodel");
+  diagnostics.recordModel("tts", "custom", "fixture|voice\nmodel");
+  rememberCustomProviderLabel("custom:14001", "kobold");
+  diagnostics.recordModel("text", "custom:14001", "gemaa4");
+  diagnostics.recordModel("tts", "openrouter", "fish-audio/s2.1-pro");
+  for (const [input, delay] of [
+    ["mic", 20],
+    ["typed", 40],
+    ["typed", 90],
+  ] as const) {
+    diagnostics.record({
+      input,
+      inputAt: 0,
+      queuedAt: 0,
+      startedAt: 0,
+      replyStartedAt: 0,
+      firstReplyTextAt: delay,
+      replyDoneAt: 100,
+      ttsStartedAt: 100,
+      firstTtsAudioAt: 150,
+      firstPacketAt: delay + 300,
+      outputTokens: 10,
+      ttsCharacters: 12,
+      ttsSynthesisMs: 200,
+      voiceUdpPing: 15,
+    });
+  }
+  diagnostics.recordSegment({
+    audioMs: 1_000,
+    trailingSilenceFrames: 0,
+    stt: [{ provider: "custom", route: "batch", elapsedMs: 200 }],
+  });
+  await diagnostics.postReport();
+  const file = send.mock.calls[0]?.[0].files?.[0];
+  if (
+    typeof file !== "object" ||
+    !file ||
+    file instanceof Attachment ||
+    !("attachment" in file) ||
+    !Buffer.isBuffer(file.attachment)
+  ) {
+    throw new Error("Expected a Markdown attachment");
+  }
+  const lines = file.attachment.toString("utf8").split("\n");
+  const highlights = lines.slice(
+    0,
+    lines.indexOf(`## ${localizedCopy("en-US", "commands.voice.diagnostics.models_heading")}`),
+  );
+  expect(highlights).toContain(localizedCopy("en-US", "commands.voice.diagnostics.highlights_header"));
+  const microphone = localizedCopy("en-US", "commands.voice.diagnostics.metric.mic_to_packet");
+  const typed = localizedCopy("en-US", "commands.voice.diagnostics.metric.typed_to_packet");
+  const ttft = localizedCopy("en-US", "commands.voice.diagnostics.metric.llm_first_text");
+  const tts = localizedCopy("en-US", "commands.voice.diagnostics.metric.tts_first_audio");
+  expect(highlights).toContain(`| **${microphone}** | 320 | 320 | 1 |`);
+  expect(highlights).toContain(`| ${typed} | 365 | 390 | 2 |`);
+  expect(highlights).toContain(`| ${ttft} | 50 | 90 | 3 |`);
+  expect(highlights).toContain(`| ${tts} | 50 | 50 | 3 |`);
+  expect(lines).toContain(localizedCopy("en-US", "commands.voice.diagnostics.performance_header"));
+  for (const [metric, unit, cells] of [
+    ["llm_first_text", "ms", "50 | 40 | 90 | 3"],
+    ["llm_rate", "tokens_per_second", "100 | 100 | 100 | 3"],
+    ["tts_rate", "characters_per_second", "60 | 60 | 60 | 3"],
+    ["stt_rate", "audio_seconds_per_second", "5 | 5 | 5 | 1"],
+    ["voice_udp", "ms", "15 | 15 | 15 | 3"],
+  ]) {
+    const label = localizedCopy("en-US", `commands.voice.diagnostics.metric.${metric}`);
+    const unitLabel = localizedCopy("en-US", `commands.voice.diagnostics.metric_unit.${unit}`);
+    expect(lines).toContain(`| ${label} | ${unitLabel} | ${cells} |`);
+  }
+  expect(
+    lines.some((line) => line.includes(localizedCopy("en-US", "commands.voice.diagnostics.metric.voice_ws"))),
+  ).toBe(false);
+  expect(lines).toContain(
+    `| ${localizedCopy("en-US", "commands.voice.diagnostics.model_stage.text")} | kobold | gemaa4 |`,
+  );
+  expect(lines.map((line) => line.replaceAll("\\", ""))).toContain(
+    `| ${localizedCopy("en-US", "commands.voice.diagnostics.model_stage.tts")} | OpenRouter | fish-audio/s2.1-pro |`,
+  );
+  expect(lines.filter((line) => line.includes("fixture\\|voice model"))).toHaveLength(1);
+  expect(lines.filter(Boolean).every((line) => /^(#|\||\s*- )/.test(line))).toBe(true);
+});
+
 test("diagnostics require Attach Files before warm-up while an ordinary join can still proceed", async () => {
   const fixture = await voiceJoinFixture({ diagnostics: true });
   fixture.deniedPermissions.add(PermissionFlagsBits.AttachFiles);
@@ -1368,19 +4853,16 @@ test("diagnostics require Attach Files before warm-up while an ordinary join can
   const session = getVoiceSession(guildId);
   expect(session && isVoiceRoomReady(session)).toBe(true);
   await fixture.control(leave);
-  expect(fixture.send).toHaveBeenCalledTimes(1);
-  expect(fixture.send.mock.calls[0]?.[0].files).toBeUndefined();
+  expect(fixture.send).not.toHaveBeenCalled();
 });
 
-test("the listening notice requires Embed Links before warm-up", async () => {
+test("a voice call can join without Embed Links in the voice channel", async () => {
   const fixture = await voiceJoinFixture();
   fixture.deniedPermissions.add(PermissionFlagsBits.EmbedLinks);
   await fixture.run();
-  expect(JSON.stringify(fixture.calls)).toContain(localizedCopy("en-US", "commands.voice.join.bot_chat_permissions"));
-  expect(fixture.transport).not.toHaveBeenCalled();
-  expect(fixture.stream).not.toHaveBeenCalled();
+  const session = getVoiceSession(guildId);
+  expect(session && isVoiceRoomReady(session)).toBe(true);
   expect(fixture.send).not.toHaveBeenCalled();
-  expect(getVoiceSession(guildId)).toBeUndefined();
 });
 
 test("a native move cancels a streaming TTS body and queued clauses before the new room can speak", async () => {
@@ -1419,8 +4901,8 @@ test("a native move cancels a streaming TTS body and queued clauses before the n
     );
   });
   const generation = spyOn(chat, "tomoriChat").mockImplementation(async (input) => {
-    expect(await input.manualStreamingContextOverrides?.admitSpokenTurn?.()).toBe(true);
-    input.manualStreamingContextOverrides?.spokenTextTap?.("First phrase. A pending second clause.", true);
+    expect(await input.manualStreamingContextOverrides?.spokenTurn?.admit()).toBe(true);
+    input.manualStreamingContextOverrides?.spokenTurn?.textTap("First phrase. A pending second clause.", true);
     return "run";
   });
   try {
@@ -1441,7 +4923,7 @@ test("a native move cancels a streaming TTS body and queued clauses before the n
     expect(transport).toHaveBeenCalledTimes(1);
     expect(generation).toHaveBeenCalledTimes(1);
     expect(session.player.state.status).toBe(AudioPlayerStatus.Idle);
-    expect(fixture.sendDestination).toHaveBeenCalledTimes(1);
+    expect(fixture.sendDestination).not.toHaveBeenCalled();
   } finally {
     stopVoiceSession(guildId, session);
   }
@@ -1456,7 +4938,6 @@ test.each([
   const { session, speaker, transport } = fixture;
   spyOn(userCache, "getCachedUserRow").mockResolvedValue(createUserRow());
   const blacklist = spyOn(userCache, "getCachedBlacklistStatus");
-  const privacy = spyOn(userCache, "getCachedPrivacyLevel");
   spyOn(webhooks, "sendUserTranscriptViaWebhook").mockResolvedValue(null);
   const firstPacket = Promise.withResolvers<void>();
   spyOn(session.connection, "prepareAudioPacket").mockImplementation((packet) => {
@@ -1472,18 +4953,20 @@ test.each([
   const first = "The harbor was quiet.";
   const second = "The captain brought a lantern.";
   spyOn(chat, "tomoriChat").mockImplementation(async ({ manualStreamingContextOverrides: spoken }) => {
-    if (!spoken || !(await spoken.admitSpokenTurn?.())) throw new Error("Expected to admit the original speaker");
-    spoken.spokenTextTap?.(first);
+    if (!spoken || !(await spoken.spokenTurn?.admit())) throw new Error("Expected to admit the original speaker");
+    spoken.spokenTurn?.textTap(first);
     await firstPacket.promise;
     if (policy === "blacklist") blacklist.mockResolvedValue(true);
-    else if (policy === "privacy") privacy.mockResolvedValue(PrivacyLevel.FULL);
-    else {
+    else if (policy === "privacy") {
+      spyOn(userCache, "getCachedPrivacyLevel").mockResolvedValue(PrivacyLevel.FULL);
+      await fixture.addSpeaker("444444444444444445", "Neri");
+    } else {
       spyOn(personaRepository, "loadAllForServer").mockResolvedValue([
         createPersona({ config: { voice_message_enabled: false } }),
       ]);
       invalidateTomoriStateCache(guildId);
     }
-    spoken.spokenTextTap?.(` ${second}`, true);
+    spoken.spokenTurn?.textTap(` ${second}`, true);
     return "run";
   });
 
@@ -1491,10 +4974,128 @@ test.each([
   expect(await Promise.race([firstPacket.promise.then(() => true), Bun.sleep(3000).then(() => false)])).toBe(true);
   await waitForVoiceTurn(session);
   expect(syntheses).toEqual([first]);
-  expect(session.history.at(-1)?.content).toBe(first);
+  if (policy === "privacy") expect(getVoiceSession(guildId)).toBeUndefined();
+  else expect(session.history.at(-1)?.content).toBe(first);
 });
 
-test("cold join defers privately, completes all probes, and posts its notice in the actual voice room", async () => {
+test.each([
+  "default",
+  "minimal",
+] as const)("Full privacy prevents connection and ends a live %s call on entry", async (mode) => {
+  const f = await voiceJoinFixture({ mode });
+  const visitor = await f.addSpeaker("444444444444444445", "Neri", { room: f.room });
+  let level = PrivacyLevel.FULL;
+  const privacy = spyOn(userCache, "getCachedPrivacyLevel").mockImplementation(async (id) =>
+    id === visitor.id ? level : PrivacyLevel.MINIMAL,
+  );
+  await f.run();
+  expect(JSON.stringify(f.calls)).toContain(localizedCopy("en-US", "commands.voice.join.room_privacy"));
+  expect(f.sendPayload).not.toHaveBeenCalled();
+  expect(f.transport).not.toHaveBeenCalled();
+
+  level = PrivacyLevel.PARTIAL;
+  await f.run();
+  const session = getVoiceSession(guildId);
+  expect(session?.room.members.get(visitor.id)).toBe(PrivacyLevel.PARTIAL);
+  const write = spyOn(userRepository, "setPrivacyLevel").mockResolvedValue(createUserRow());
+  const edit = () =>
+    personalConfigOperations.setPrivacyLevel({ userId: 1, userDiscId: visitor.id, level: PrivacyLevel.FULL });
+  expect((await edit()).status).toBe("voice-call");
+  expect(write).not.toHaveBeenCalled();
+  await f.moveSpeaker(visitor, f.destination);
+  expect((await edit()).status).toBe("success");
+  level = PrivacyLevel.FULL;
+  const rejectedMove = await f.control(join, f.speaker, f.destination);
+  expect(JSON.stringify(rejectedMove)).toContain(localizedCopy("en-US", "commands.voice.join.room_privacy"));
+  expect(getVoiceSession(guildId)).toBe(session);
+  privacy.mockClear();
+  await f.moveSpeaker(visitor, f.room);
+  expect(privacy.mock.calls).toEqual([[visitor.id]]);
+  expect(getVoiceSession(guildId)).toBeUndefined();
+});
+
+test("a pending privacy check admits no audio and a result from an earlier visit cannot end the call", async () => {
+  const f = await joinFromTextChannel({ realtimeStt: true });
+  const visitor = await f.addSpeaker("444444444444444445", "Neri", { room: f.destination });
+  const lookup = Promise.withResolvers<PrivacyLevel>();
+  const privacy = spyOn(userCache, "getCachedPrivacyLevel").mockReturnValueOnce(lookup.promise);
+  const firstVisit = f.moveSpeaker(visitor, f.room);
+  f.session.connection.receiver.speaking.emit("start", visitor.id);
+  expect(f.session.connection.receiver.subscriptions.has(visitor.id)).toBe(false);
+  await f.moveSpeaker(visitor, f.destination);
+  privacy.mockResolvedValue(PrivacyLevel.PARTIAL);
+  await f.moveSpeaker(visitor, f.room);
+  lookup.resolve(PrivacyLevel.FULL);
+  await firstVisit;
+  expect(getVoiceSession(guildId)).toBe(f.session);
+  expect(f.session.room.members.get(visitor.id)).toBe(PrivacyLevel.PARTIAL);
+  spyOn(userRepository, "getPrivacyLevel").mockResolvedValue(PrivacyLevel.FULL);
+  voicePrivacyChanged(visitor.id);
+  await waitForStt(() => !getVoiceSession(guildId));
+});
+
+test("an admitted entrant can continue a phrase that started while their privacy check was pending", async () => {
+  const f = await joinFromTextChannel();
+  const visitor = await f.addSpeaker("444444444444444445", "Neri", { room: f.destination });
+  const lookup = Promise.withResolvers<PrivacyLevel>();
+  spyOn(userRepository, "getPrivacyLevel").mockReturnValueOnce(lookup.promise);
+  const arrival = f.moveSpeaker(visitor, f.room);
+  const { receiver } = f.session.connection;
+  receiver.speaking.onPacket(visitor.id);
+  expect(receiver.subscriptions.has(visitor.id)).toBe(false);
+  lookup.resolve(PrivacyLevel.PARTIAL);
+  await arrival;
+  expect(receiver.subscriptions.has(visitor.id)).toBe(true);
+});
+
+test("a failed lookup on entry holds the visitor's audio without disconnecting the call", async () => {
+  const f = await joinFromTextChannel();
+  spyOn(userRepository, "getPrivacyLevel").mockRejectedValueOnce(new Error("unavailable"));
+  const visitor = await f.addSpeaker("444444444444444445", "Neri");
+  f.session.connection.receiver.speaking.emit("start", visitor.id);
+  expect(getVoiceSession(guildId)).toBe(f.session);
+  expect(f.session.connection.receiver.subscriptions.has(visitor.id)).toBe(false);
+});
+
+test("a Full privacy arrival during warm-up prevents the gateway connection", async () => {
+  const f = await voiceJoinFixture();
+  const id = "444444444444444445";
+  f.stream.mockImplementationOnce(async () => {
+    await f.addSpeaker(id, "Neri");
+    spyOn(userCache, "getCachedPrivacyLevel").mockImplementation(async (user) =>
+      user === id ? PrivacyLevel.FULL : PrivacyLevel.MINIMAL,
+    );
+    return { status: "completed" };
+  });
+  await f.run();
+  expect(JSON.stringify(f.calls)).toContain(localizedCopy("en-US", "commands.voice.join.room_privacy"));
+  expect(f.sendPayload).not.toHaveBeenCalled();
+});
+
+test("a restored guild screens the new Discord voice snapshot before resuming", async () => {
+  const f = await joinFromTextChannel();
+  const visitor = await f.addSpeaker("444444444444444445", "Neri", { room: f.destination });
+  const cached = f.room.guild.voiceStates.cache.get(visitor.id);
+  if (!cached) throw new Error("Missing visitor voice state");
+  Object.assign(cached, { channelId: f.room.id });
+  spyOn(userCache, "getCachedPrivacyLevel").mockImplementation(async (id) =>
+    id === visitor.id ? PrivacyLevel.FULL : PrivacyLevel.MINIMAL,
+  );
+  await restoreVoiceRoomMembers(f.client, f.room.guild);
+  expect(getVoiceSession(guildId)).toBeUndefined();
+});
+
+test("a native bot move screens silent destination occupants before accepting audio", async () => {
+  const f = await joinFromTextChannel();
+  const visitor = await f.addSpeaker("444444444444444445", "Neri", { room: f.destination });
+  spyOn(userCache, "getCachedPrivacyLevel").mockImplementation(async (id) =>
+    id === visitor.id ? PrivacyLevel.FULL : PrivacyLevel.MINIMAL,
+  );
+  await f.moveBot(f.destination);
+  expect(getVoiceSession(guildId)).toBeUndefined();
+});
+
+test("cold join defers privately, completes all probes, and confirms readiness in the same reply", async () => {
   const fixture = await voiceJoinFixture();
   await fixture.dispatchJoin();
   expect(fixture.calls[0]).toEqual({ method: "deferReply", args: [{ flags: MessageFlags.Ephemeral }] });
@@ -1507,15 +5108,135 @@ test("cold join defers privately, completes all probes, and posts its notice in 
     "stt",
     "speech",
     "connect",
-    "notice",
+    "gateway-confirmed",
   ]);
   expect(fixture.order.indexOf("edit")).toBeLessThan(fixture.order.indexOf("text"));
-  expect(fixture.stream.mock.calls[0]?.[3].maxOutputTokens).toBeLessThanOrEqual(32);
-  expect(fixture.stream.mock.calls[0]?.[10]).toMatchObject({ discardProviderOutput: true, disableAllTools: true });
-  expect(noticeText(fixture.send.mock.calls[0]?.[0])).toBe(
-    localizedCopy("en-US", "commands.voice.join.listening_hidden"),
+  expect(fixture.stream.mock.calls[0][3].maxOutputTokens).toBeUndefined();
+  expect(fixture.stream.mock.calls[0]?.[10]).toMatchObject({
+    providerProbe: { onText: expect.any(Function) },
+    disableAllTools: true,
+  });
+  expect(fixture.calls.at(-1)?.method).toBe("editReply");
+  expect(JSON.stringify(fixture.calls.at(-1))).toContain(
+    localizedCopy("en-US", "commands.voice.join.success_description", { room: `<#${fixture.room.id}>` }),
   );
+  expect(JSON.stringify(fixture.calls.at(-1))).toContain(localizedCopy("en-US", "commands.voice.join.leave_hint"));
+  expect(fixture.send).not.toHaveBeenCalled();
+  expect(fixture.channel.send).not.toHaveBeenCalled();
   expect(getVoiceSession(guildId)?.history).toEqual([]);
+});
+
+test.each([
+  "complete",
+  "interrupted",
+  "undispatched",
+  "denied",
+] as const)("a cold join carries the audible greeting into the first conversation turn (%s)", async (mode) => {
+  const trait = "Mirri speaks like a lighthouse keeper.";
+  const personaPrompt = "Mirri calls the people in her crew lantern keepers.";
+  const serverPrompt = "Use nautical language in this server.";
+  const channelPrompt = "Keep greetings brief in the lounge.";
+  const persona = createPersona({
+    persona_llm: createLlmRow({ llm_id: 14, llm_codename: "fixture-warmup-model" }),
+    attribute_list: [trait],
+    persona_prompt: personaPrompt,
+    config: { system_prompt: serverPrompt, llm_max_output_tokens: 2048 },
+    speech_voice_design_prompt: "A gentle voice",
+  });
+  const fixture = await voiceJoinFixture({ persona });
+  spyOn(channelPromptCache, "getCachedChannelPrompt").mockResolvedValue({ mode: "append", prompt: channelPrompt });
+  fixture.speaker.displayName = 'Captain "Juniper"';
+  const greeting = "Ahoy, lantern keepers!";
+  fixture.stream.mockImplementationOnce(async (...[, , , , context, , , , , , overrides]) => {
+    const prompt = context
+      .flatMap(({ parts }) => parts)
+      .map((part) => (part.type === "text" ? part.text : ""))
+      .join("\n");
+    expect(prompt).toContain(trait);
+    expect(prompt).toContain(personaPrompt);
+    expect(prompt).toContain(serverPrompt);
+    expect(prompt).toContain(channelPrompt);
+    const instruction = context.at(-1)?.parts.at(-1);
+    expect(instruction?.type === "text" && instruction.text).toContain(JSON.stringify(fixture.speaker.displayName));
+    expect(overrides?.disableAllTools).toBe(true);
+    overrides?.providerProbe?.onText?.("Mirri: Ahoy, ");
+    overrides?.providerProbe?.onText?.("lantern keepers!");
+    return { status: "completed" };
+  });
+  const probes: string[] = [];
+  fixture.transport.mockImplementation(async (input, init) => {
+    if (String(input).endsWith("/transcriptions")) return Response.json({ text: "" });
+    probes.push((JSON.parse(String(init?.body)) as { text: string }).text);
+    return new Response(new Uint8Array(createSpeechWav(0.8)), { headers: { "content-type": "audio/wav" } });
+  });
+  const connecting = Promise.withResolvers<void>();
+  const speechPackets: Buffer[] = [];
+  fixture.sendPayload.mockImplementationOnce(() => {
+    connecting.resolve();
+    return true;
+  });
+
+  const joining = fixture.run();
+  try {
+    await Promise.race([
+      connecting.promise,
+      joining.then(() => {
+        throw new Error("Join ended before requesting a connection");
+      }),
+    ]);
+    const connection = getVoiceConnection(guildId);
+    if (!connection) throw new Error("Expected a voice connection");
+    spyOn(connection, "prepareAudioPacket").mockImplementation((packet) => {
+      if (!packet.equals(Buffer.from([0xf8, 0xff, 0xfe]))) speechPackets.push(packet);
+      return packet;
+    });
+    spyOn(connection, "dispatchAudio").mockImplementation(() => mode !== "undispatched");
+    expect(probes).toEqual([greeting]);
+    expect(speechPackets).toHaveLength(0);
+    if (mode === "denied") fixture.deniedPermissions.add(PermissionFlagsBits.Speak);
+  } finally {
+    fixture.confirmBotRoom(fixture.room.id);
+  }
+  await joining;
+  expect(fixture.stream.mock.calls[0][3].maxOutputTokens).toBe(2048);
+  if (mode === "denied") {
+    expect(getVoiceSession(guildId)).toBeUndefined();
+    expect(speechPackets).toHaveLength(0);
+    expect(JSON.stringify(fixture.calls.at(-1))).toContain(
+      localizedCopy("en-US", "commands.voice.join.failed_description"),
+    );
+    return;
+  }
+  const session = getVoiceSession(guildId);
+  if (!session) throw new Error("Expected the joined session");
+  await waitForStt(() => speechPackets.length >= 14);
+  if (mode !== "interrupted") await waitForStt(() => session.player.state.status === AudioPlayerStatus.Idle);
+  spyOn(userCache, "getCachedUserRow").mockResolvedValue(createUserRow({ user_disc_id: fixture.speaker.id }));
+  const chatTurn = spyOn(chat, "tomoriChat").mockImplementation(async (input) => {
+    await input.manualStreamingContextOverrides?.spokenTurn?.admit();
+    return "run";
+  });
+  const question = "What did you just call us?";
+  await fixture.say(fixture.speaker.user, question);
+  await waitForVoiceTurn(session);
+  const history = chatTurn.mock.calls[0]?.[0].manualStreamingContextOverrides?.spokenTurn?.history;
+  expect(history?.at(-1)?.content).toBe(question);
+  if (mode === "undispatched") {
+    expect(history?.some((entry) => entry.authorType === "persona")).toBe(false);
+  } else {
+    expect(history?.[0]).toMatchObject({
+      authorType: "persona",
+      authorPersonaId: persona.persona_id,
+      authorName: persona.persona_nickname,
+    });
+    expect(history?.filter((entry) => entry.authorType === "persona")).toHaveLength(1);
+    expect(history?.[0]?.content).toBe(session.history[0].content);
+    if (mode === "complete") expect(history?.[0]?.content).toBe(greeting);
+    else {
+      expect(history?.[0]?.content).toContain("Ahoy");
+      expect(history?.[0]?.content).not.toContain("keepers");
+    }
+  }
 });
 
 test("missing settings and caption permissions are listed together with no provider requests", async () => {
@@ -1560,7 +5281,8 @@ test.each([false, true])("rechecks credential changes after warming (key rotated
     expect(fixture.sendPayload).not.toHaveBeenCalled();
     expect(JSON.stringify(fixture.calls)).toContain(localizedCopy("en-US", "commands.voice.join.setup_changed"));
   } else {
-    expect(fixture.send).toHaveBeenCalledTimes(1);
+    const session = getVoiceSession(guildId);
+    expect(session && isVoiceRoomReady(session)).toBe(true);
   }
 });
 
@@ -1597,7 +5319,7 @@ test("a failed private progress edit prevents warm-up", async () => {
   expect(fixture.sendPayload).not.toHaveBeenCalled();
 });
 
-test.each(["before warm-up", "during text warm-up"])("a known notice block stops spending %s", async (when) => {
+test.each(["before warm-up", "during text warm-up"])("a known send block stops spending %s", async (when) => {
   const fixture = await voiceJoinFixture();
   const refuse = () => noteSendFailure(fixture.room.id, "missing_permissions");
   if (when === "before warm-up") refuse();
@@ -1622,19 +5344,26 @@ test.each(["before warm-up", "during text warm-up"])("a known notice block stops
   }
 });
 
-test("the listening notice reports hidden transcripts by default without webhook permission and visible when enabled", async () => {
-  const hidden = await voiceJoinFixture({ captionsAllowed: false });
-  await hidden.run();
-  expect(noticeText(hidden.send.mock.calls[0]?.[0])).toBe(
-    localizedCopy("en-US", "commands.voice.join.listening_hidden"),
+test.each([
+  undefined,
+  true,
+])("the private join reply offers the current transcript toggle (%p)", async (transcripts) => {
+  const fixture = await voiceJoinFixture({ transcripts, captionsAllowed: Boolean(transcripts) });
+  await fixture.run();
+  const settings = [
+    "/config",
+    localizedCopy("en-US", "commands.config.panel.category_behavior"),
+    localizedCopy("en-US", "commands.config.panel.page_behavior_notices"),
+    localizedCopy("en-US", "commands.config.panel.speech_transcripts_title"),
+  ].join(" > ");
+  const reply = JSON.stringify(fixture.calls.at(-1));
+  expect(reply).toContain(
+    localizedCopy("en-US", transcripts ? "commands.voice.join.transcripts_on" : "commands.voice.join.transcripts_off", {
+      settings,
+    }),
   );
-  await stopVoiceSession(guildId);
-
-  const visible = await voiceJoinFixture({ transcripts: true });
-  await visible.run();
-  expect(noticeText(visible.send.mock.calls[0]?.[0])).toBe(
-    localizedCopy("en-US", "commands.voice.join.listening_visible"),
-  );
+  expect(fixture.send).not.toHaveBeenCalled();
+  expect(fixture.channel.send).not.toHaveBeenCalled();
 });
 
 test("failed synthesis leaves the room untouched and the warning private", async () => {
@@ -1672,14 +5401,14 @@ test("an ElevenLabs clone refusal during a call names the plan requirement in th
   spyOn(userCache, "getCachedUserRow").mockResolvedValue(createUserRow());
   spyOn(chat, "tomoriChat").mockImplementation(async (input) => {
     const ctx = input.manualStreamingContextOverrides;
-    expect(await ctx?.admitSpokenTurn?.()).toBe(true);
-    ctx?.spokenTextTap?.("A reply that cannot be spoken.", true);
+    expect(await ctx?.spokenTurn?.admit()).toBe(true);
+    ctx?.spokenTurn?.textTap("A reply that cannot be spoken.", true);
     return "run";
   });
   spyOn(voiceSynthesis, "synthesizeVoiceMessage").mockResolvedValue(cloneRefusal);
   await say(speaker.user, "Say something");
   await waitForVoiceTurn(session);
-  expect(send).toHaveBeenCalledTimes(2);
+  expect(send).toHaveBeenCalledTimes(1);
   expect(JSON.stringify(send.mock.calls.at(-1)?.[0].embeds)).toContain(cloneRefusalCopy());
 });
 
@@ -1721,7 +5450,7 @@ test("a local Fish clone with no reference transcript is rejected before paid wa
   );
 });
 
-test("an expired text warm-up aborts the request before transcription, connection, or notice", async () => {
+test("an expired text warm-up aborts the request before transcription or connection", async () => {
   const fixture = await voiceJoinFixture();
   const deadline = new AbortController();
   const nativeTimeout = AbortSignal.timeout.bind(AbortSignal);
@@ -1796,16 +5525,11 @@ test("a failed repeat join preserves the existing session and spends no provider
   expect(send).not.toHaveBeenCalled();
 });
 
-test("a refused room notice closes the new session and reports the error privately", async () => {
-  const fixture = await voiceJoinFixture({ noticeFails: true });
-  await fixture.run();
-  expect(fixture.send).toHaveBeenCalledTimes(1);
-  expect(getVoiceSession(guildId)).toBeUndefined();
-  expect(JSON.stringify(fixture.calls)).toContain(localizedCopy("en-US", "commands.voice.join.notice_failed"));
-});
-
-test("joining from another channel receives speech and captions the utterance in the connected VC", async () => {
-  const { session, room, sendPayload, speaker } = await joinFromTextChannel({ transcripts: true });
+test.each(["commit", "continue"] as const)("queued spoken text waits for the hold (%s)", async (outcome) => {
+  const { session, room, sendPayload, speaker, client, quota } = await joinFromTextChannel({ transcripts: true });
+  const reservation = { quotaDate: "2026-01-01", userCounted: true, serverwidePeriodStart: null };
+  quota.mockResolvedValueOnce({ allowed: true, reservation });
+  const releaseQuota = spyOn(textQuota, "releaseTextQuota").mockResolvedValue(undefined);
   expect(sendPayload).toHaveBeenCalledWith(
     expect.objectContaining({
       d: expect.objectContaining({ channel_id: room.id, self_deaf: false }),
@@ -1815,6 +5539,7 @@ test("joining from another channel receives speech and captions the utterance in
   spyOn(userCache, "getCachedUserRow").mockResolvedValue(user);
   spyOn(userCache, "getCachedBlacklistStatus").mockResolvedValue(false);
   spyOn(userCache, "getCachedPrivacyLevel").mockResolvedValue(PrivacyLevel.MINIMAL);
+  clearTomoriStateCache();
   const personaModel = createLlmRow({ llm_id: 14, llm_codename: "fixture-persona-model" });
   const persona = createPersona({
     persona_llm: personaModel,
@@ -1868,12 +5593,14 @@ test("joining from another channel receives speech and captions the utterance in
       extra_config: extraConfig,
     });
   const stt = endpoint(1, "transcription", { model: "fixture-whisper", language: "ja" });
-  const design = endpoint(2, "speech", { voice_mode: "voice-design" });
+  const design = endpoint(2, "speech", { voice_mode: "voice-design", script_markup: "emoji" });
   const clone = endpoint(3, "speech", { voice_mode: "clone" });
   spyOn(speechRepo, "loadActiveEndpoint").mockImplementation(async (_server, capability) =>
     capability === "transcription" ? stt : capability === "design" ? design : clone,
   );
-  const transcript = "Coffee in the lounge";
+  const clock = turnHoldClock();
+  const transcript = "Coffee in the lounge.";
+  const renderedReply = Promise.withResolvers<void>();
   const providerRequest = spyOn(remote, "fetchUserRemoteUrl").mockImplementation(async (input) => {
     if (String(input).endsWith("/transcriptions")) return Response.json({ text: transcript });
     return new Response(new Uint8Array(encodeWavMono(new Int16Array(3200), 16000)), {
@@ -1882,31 +5609,108 @@ test("joining from another channel receives speech and captions the utterance in
   });
   providerRequest.mockClear();
   const caption = spyOn(webhooks, "sendUserTranscriptViaWebhook").mockResolvedValue(null);
+  const sql = spyOn(dbClient, "sql").mockImplementation((async () => []) as unknown as typeof dbClient.sql);
+  Object.assign(sql, {
+    array: (values: unknown[]) => values,
+    begin: (transaction: (tx: typeof dbClient.sql) => Promise<unknown>) => transaction(dbClient.sql),
+  });
+  spyOn(lorebookRepository, "loadEnabledForScope").mockResolvedValue([]);
+  spyOn(stm, "preWarmStmEntry").mockResolvedValue(undefined);
+  const store = spyOn(stm, "storeShortTermMemory").mockResolvedValue(undefined);
+  const increment = spyOn(stm, "incrementStmTurnCounter").mockResolvedValue(1);
   const reply = "Meet me in the lounge.";
+  const voicedReply = `🤭 ${reply}`;
+  const runChat = chat.tomoriChat;
+  const activeStarted = Promise.withResolvers<void>();
+  const releaseActive = Promise.withResolvers<void>();
+  const queued = Promise.withResolvers<SpokenTurn | undefined>();
+  spyOn(planner, "planChatTurns").mockImplementationOnce(async (lockedTurn) => {
+    activeStarted.resolve();
+    await releaseActive.promise;
+    return { lockedTurn, turns: [] };
+  });
+  const active = runChat({
+    client,
+    message: createLocalTurnAnchor(room, speaker.user, "An earlier turn"),
+    isFromQueue: false,
+    isManuallyTriggered: true,
+  });
   const generate = spyOn(chat, "tomoriChat").mockImplementation(async (input) => {
-    setImmediate(async () => {
-      expect(await input.manualStreamingContextOverrides?.admitSpokenTurn?.()).toBe(true);
-      const tap = input.manualStreamingContextOverrides?.spokenTextTap;
-      const captionText = [tap?.("[deli"), tap?.(`very: softly] ${reply}`), tap?.("", true)].join("").trim();
-      expect(captionText).toBe(reply);
-      void input.onGenerationResult?.({
-        status: "completed",
-        personaResponses: [{ text: captionText, personaName: "Mirri", personaId: persona.persona_id }],
-        streamResults: [],
-      });
-    });
-    return "queued";
+    const disposition = await runChat(input);
+    if (!input.isFromQueue) {
+      if (disposition === "queued") queued.resolve(input.manualStreamingContextOverrides?.spokenTurn);
+      else queued.reject(new Error("Spoken turn did not enter the channel queue"));
+    }
+    return disposition;
+  });
+  const generateReply = spyOn(generation, "runGenerationTurn").mockImplementation(async (context) => {
+    const original = await queued.promise;
+    const replayed = context.streamingContext.spokenTurn;
+    expect(context.turn.lockedTurn.admission.incoming.isFromQueue).toBe(true);
+    expect(replayed).toBe(original);
+    if (!original || !replayed) throw new Error("Expected a spoken turn in generation");
+    expect(replayed.waitForCommit).toBe(original.waitForCommit);
+    expect(replayed.admit).toBe(original.admit);
+    expect(replayed.canPublishText).toBe(original.canPublishText);
+    expect(replayed.textTap).toBe(original.textTap);
+    const instructions = context.contextItems.find(
+      (item) => item.metadataTag === ContextItemTag.SPOKEN_REPLY_INSTRUCTION,
+    );
+    const instructionText = instructions?.parts.flatMap((part) => (part.type === "text" ? [part.text] : [])).join(" ");
+    expect(instructionText).toContain("🤭");
+    expect(instructionText).not.toContain("[delivery:");
+    const { textTap } = replayed;
+    const captionText = [textTap("[deli"), textTap(`very: softly] ${voicedReply}`), textTap("", true)].join("").trim();
+    expect(captionText).toBe(reply);
+    renderedReply.resolve();
+    return {
+      status: "completed",
+      personaResponses: [{ text: captionText, personaName: "Mirri", personaId: persona.persona_id }],
+      streamResults: [],
+    };
   });
   const played = once(session.player, AudioPlayerStatus.Idle);
   const userId = speaker.user.id;
   const receiver = session.connection.receiver;
-  receiver.speaking.emit("start", userId);
-  const stream = receiver.subscriptions.get(userId);
-  if (!stream) throw new Error("Missing speaker subscription");
-  for (const frame of encodeVoicePcmToOpusFrames(new Int16Array(960 * 2 * 20))) stream.push(frame);
+  try {
+    await Promise.race([activeStarted.promise, active]);
+    expect(isChannelProcessingLocked(room.id)).toBe(true);
+    receiver.speaking.emit("start", userId);
+    const stream = receiver.subscriptions.get(userId);
+    if (!stream) throw new Error("Missing speaker subscription");
+    for (const frame of encodeVoicePcmToOpusFrames(new Int16Array(960 * 2 * 20))) stream.push(frame);
+    await Bun.sleep(0);
+    receiver.speaking.emit("end", userId);
+    expect(await queued.promise).toBeDefined();
+    expect(generateReply).not.toHaveBeenCalled();
+    expect(caption).not.toHaveBeenCalled();
+  } finally {
+    releaseActive.resolve();
+    await active;
+  }
+  await renderedReply.promise;
   await Bun.sleep(0);
-  receiver.speaking.emit("end", userId);
+  expect(caption).not.toHaveBeenCalled();
+  expect(session.history).toHaveLength(0);
+  expect(providerRequest).toHaveBeenCalledTimes(1);
+  expect(isChannelProcessingLocked(room.id)).toBe(true);
+  expect(releaseQuota).not.toHaveBeenCalled();
+  if (outcome === "continue") {
+    emitMicrophonePackets(session, userId, voiceSegmentAudio().frames);
+    await waitForStt(() => !isChannelProcessingLocked(room.id));
+    expect(releaseQuota).toHaveBeenCalledWith(persona.server_id, userId, reservation);
+    expect(caption).not.toHaveBeenCalled();
+    expect(session.history).toHaveLength(0);
+    expect(providerRequest).toHaveBeenCalledTimes(1);
+    expect(await (await queued.promise)?.replyHeard).toBeNull();
+    expect(store).not.toHaveBeenCalled();
+    expect(increment).not.toHaveBeenCalled();
+    return;
+  }
+  clock.advance(700);
   await played;
+  expect(generateReply).toHaveBeenCalledTimes(1);
+  expect(releaseQuota).not.toHaveBeenCalled();
   expect(policy).toHaveBeenCalledWith(persona.server_id, user.user_id);
   expect(textCredentials).toHaveBeenCalledWith(persona.server_id, "text", {
     userId: user.user_id,
@@ -1932,11 +5736,29 @@ test("joining from another channel receives speech and captions the utterance in
   });
   expect(speechRequest?.[0]).toBe(`${design.endpoint_url}/synthesize`);
   expect(JSON.parse(String(speechRequest?.[1]?.body))).toEqual({
-    text: reply,
+    text: voicedReply,
     instruct: `${persona.speech_voice_design_prompt}\n\nFor this message only: softly`,
   });
   await waitForVoiceTurn(session);
-  expect(session.history.at(-1)?.content).toBe(reply);
+  expect(session.history.at(-1)?.content).toBe(voicedReply);
+  expect(await (await queued.promise)?.replyHeard).toBe(voicedReply);
+});
+
+test("a thrown spoken turn settles the heard reply with no playback", async () => {
+  const fixture = await joinFromTextChannel();
+  spyOn(userCache, "getCachedUserRow").mockResolvedValue(createUserRow({ user_disc_id: fixture.speaker.id }));
+  const started = Promise.withResolvers<SpokenTurn>();
+  spyOn(chat, "tomoriChat").mockImplementation(async (input) => {
+    const spoken = input.manualStreamingContextOverrides?.spokenTurn;
+    if (!spoken) throw new Error("Expected spoken turn");
+    started.resolve(spoken);
+    throw new Error("Fixture turn failed before playback");
+  });
+
+  await fixture.say(fixture.speaker.user, "Tell me about the moon.");
+  const spoken = await started.promise;
+  expect(await spoken.replyHeard).toBeNull();
+  expect(fixture.session.history.filter(({ authorType }) => authorType === "persona")).toEqual([]);
 });
 
 test.each([
@@ -1971,7 +5793,7 @@ test.each([
   expect(caption).not.toHaveBeenCalled();
   expect(transport).not.toHaveBeenCalled();
   expect(stream).not.toHaveBeenCalled();
-  expect(send).toHaveBeenCalledTimes(1);
+  expect(send).not.toHaveBeenCalled();
   expect(session.history).toEqual([]);
 });
 
@@ -1980,11 +5802,11 @@ test.each([true, false])("voice turns use only the call chat with transcripts=%p
     persona_nickname: "Mirri",
     persona_llm: createLlmRow({ llm_id: 14, llm_codename: "fixture-warmup-model" }),
     speech_voice_design_prompt: "A gentle voice",
-    config: { voice_transcript_chat_mode: transcripts },
+    config: { voice_transcript_chat_mode: transcripts, short_term_memory_enabled: false },
   });
   const fixture = await joinFromTextChannel({ persona, captionsAllowed: transcripts }, true);
   const { session, speaker, stream, transport, send, room, channel } = fixture;
-  const second = await fixture.addSpeaker("444444444444444445", "Bau");
+  const second = await fixture.addSpeaker("444444444444444445", "Bau", { room: fixture.destination });
   spyOn(cooldownRepository, "setMessageTriggerCooldownWithWhitelist").mockResolvedValue(undefined);
   spyOn(keyRotation, "selectApiKey").mockResolvedValue({ apiKey: "fixture-key", rotationKeyId: null, isMainKey: true });
   spyOn(keyRotation, "hasAvailableRotationKey").mockResolvedValue(false);
@@ -1998,10 +5820,24 @@ test.each([true, false])("voice turns use only the call chat with transcripts=%p
     [second.id, secondUser],
   ]);
   spyOn(userCache, "getCachedUserRow").mockImplementation(async (id) => users.get(id) ?? null);
-  spyOn(userCache, "getCachedBlacklistStatus").mockResolvedValue(false);
-  spyOn(userCache, "getCachedPrivacyLevel").mockImplementation(async (id) =>
-    id === second.id ? PrivacyLevel.FULL : PrivacyLevel.MINIMAL,
+  let firstSpeakerBlocked = false;
+  spyOn(userCache, "getCachedBlacklistStatus").mockImplementation(
+    async (_guild, id) => id === speaker.id && firstSpeakerBlocked,
   );
+  const existingSummary = "Juno chose the riverside path.";
+  spyOn(shortTermMemoryRepository, "getStmConfig").mockResolvedValue(
+    serverStmConfigSchema.parse({ server_id: persona.server_id, content_injection_depth: 30 }),
+  );
+  spyOn(shortTermMemoryRepository, "getStmCategories").mockResolvedValue([]);
+  spyOn(stm, "preWarmServerStmEntries").mockResolvedValue(undefined);
+  spyOn(stm, "preWarmStmEntry").mockResolvedValue(undefined);
+  spyOn(stm, "getShortTermMemoryForServerChannel").mockImplementation((serverId, channelId, personaId) =>
+    serverId === guildId && channelId === room.id && personaId === persona.persona_id
+      ? { serverId, channelId, messages: [], summary: existingSummary, lastUpdated: Date.now() - 7_200_000 }
+      : undefined,
+  );
+  const store = spyOn(stm, "storeShortTermMemory").mockResolvedValue(undefined);
+  const increment = spyOn(stm, "incrementStmTurnCounter").mockResolvedValue(1);
   const speechPolicy = spyOn(speechRepo, "loadSpeechRoutingPolicy");
   speechPolicy.mockClear();
   const caption = spyOn(webhooks, "sendUserTranscriptViaWebhook").mockImplementation(
@@ -2084,8 +5920,9 @@ test.each([true, false])("voice turns use only the call chat with transcripts=%p
     });
   }
   let replyUnavailable = false;
+  let revokeDuringSynthesis = false;
   let holdText = false;
-  const lateText = Promise.withResolvers<AbortSignal | undefined>();
+  const lateText = Promise.withResolvers<{ signal?: AbortSignal; replyHeard?: Promise<string | null> }>();
   const releaseLateText = Promise.withResolvers<void>();
   const lateResult = Promise.withResolvers<void>();
   transport.mockClear();
@@ -2096,6 +5933,7 @@ test.each([true, false])("voice turns use only the call chat with transcripts=%p
       return transcribe();
     }
     const request = JSON.parse(String(init?.body)) as { text: string };
+    if (revokeDuringSynthesis) firstSpeakerBlocked = true;
     synthesis.push(request.text);
     firstSynthesis.resolve();
     return new Response(new Uint8Array(createSpeechWav()), { headers: { "Content-Type": "audio/wav" } });
@@ -2119,7 +5957,13 @@ test.each([true, false])("voice turns use only the call chat with transcripts=%p
       personaUsername,
       prefixStrippingName,
     ) => {
-      expect(streamingContext?.disableAllTools).toBe(true);
+      expect(streamingContext?.deliberateToolAllowedNames).toEqual([
+        "web_search",
+        "fetch_url",
+        "manage_task",
+        "interact_with_channel",
+        "hang_up",
+      ]);
       prompts.push(JSON.stringify(contextItems));
       const first = prompts.length === 1;
       const delayed = holdText;
@@ -2127,7 +5971,10 @@ test.each([true, false])("voice turns use only the call chat with transcripts=%p
         async *startStream() {
           const raw = (chunk: ProcessedChunk) => ({ provider: "fixture", data: chunk });
           if (delayed) {
-            lateText.resolve(streamingContext?.abortSignal);
+            lateText.resolve({
+              signal: streamingContext?.abortSignal,
+              replyHeard: streamingContext?.spokenTurn?.replyHeard,
+            });
             await releaseLateText.promise;
             yield raw({ type: "text", content: "Obsolete answer from a previous room." });
             yield raw({ type: "done" });
@@ -2215,13 +6062,14 @@ test.each([true, false])("voice turns use only the call chat with transcripts=%p
     await fixture.moveBot(fixture.destination);
     await fixture.moveRoom(fixture.destination);
     expect(getVoiceSession(guildId)).toBe(session);
-    expect(fixture.sendDestination).toHaveBeenCalledTimes(1);
+    expect(fixture.sendDestination).not.toHaveBeenCalled();
     const receipts = await fixture.say(second.user, followUp);
     expect(receipts[0]).toEqual({ method: "deferReply", args: [{ flags: MessageFlags.Ephemeral }] });
     await waitForVoiceTurn(session);
 
     expect(transcribe).toHaveBeenCalledTimes(1);
     expect(packetRooms).toEqual(new Set([room.id, fixture.destination.id]));
+    expect(prompts[0]).not.toContain(existingSummary);
     expect(prompts[0]).toContain(utterance);
     expect(prompts[1]).toContain(utterance);
     expect(prompts[1]).toContain(opening);
@@ -2234,6 +6082,14 @@ test.each([true, false])("voice turns use only the call chat with transcripts=%p
       ["Mirri", `${opening} ${ending}`],
       [second.displayName, followUp],
       ["Mirri", "It was the amber lantern."],
+    ]);
+    expect(store).toHaveBeenCalledTimes(2);
+    expect(store.mock.calls[1]?.[1]).toBe(fixture.destination.id);
+    expect(store.mock.calls[0]?.[1]).toBe(room.id);
+    expect(store.mock.calls[0]?.[2].map(({ content }) => content)).toEqual([utterance, `${opening} ${ending}`]);
+    expect(increment.mock.calls).toEqual([
+      [room.id, guildId, null, persona.persona_id],
+      [fixture.destination.id, guildId, null, persona.persona_id],
     ]);
     if (transcripts) {
       expect(caption.mock.calls.map(([room, name, , content]) => [room.id, name, content])).toEqual([
@@ -2256,7 +6112,7 @@ test.each([true, false])("voice turns use only the call chat with transcripts=%p
       expect(results[0]?.firstMessageId).toBeUndefined();
       expect(results[0]?.accumulatedText?.trim()).toContain(ending);
     }
-    expect(send).toHaveBeenCalledTimes(1);
+    expect(send).not.toHaveBeenCalled();
     expect(channel.send).not.toHaveBeenCalled();
 
     if (transcripts) {
@@ -2266,12 +6122,12 @@ test.each([true, false])("voice turns use only the call chat with transcripts=%p
       expect(caption).toHaveBeenCalledTimes(2);
       expect(prompts).toHaveLength(2);
       expect(session.history).toHaveLength(4);
-      expect(send).toHaveBeenCalledTimes(1);
+      expect(send).not.toHaveBeenCalled();
     } else {
       transcribe.mockResolvedValueOnce(Response.json({ text: "" }));
       await session.onSegment?.({ userId: speaker.id, ...audio });
       await waitForVoiceTurn(session);
-      expect(send).toHaveBeenCalledTimes(1);
+      expect(send).not.toHaveBeenCalled();
       expect(prompts).toHaveLength(2);
       expect(session.history).toHaveLength(4);
 
@@ -2294,22 +6150,48 @@ test.each([true, false])("voice turns use only the call chat with transcripts=%p
       expect(caption).not.toHaveBeenCalled();
       expect(lookup).not.toHaveBeenCalled();
       expect(synthesis).toHaveLength(3);
+      replyUnavailable = false;
+      const unheardInput = "Please read the shipping label.";
+      transport.mockResolvedValueOnce(new Response(null, { status: 503 }));
+      await fixture.say(speaker.user, unheardInput);
+      await waitForVoiceTurn(session);
+      expect(store).toHaveBeenCalledTimes(2);
+      const privateInput = "This reply was interrupted by a moderation change.";
+      revokeDuringSynthesis = true;
+      await fixture.say(speaker.user, privateInput);
+      await waitForVoiceTurn(session);
+      expect(firstSpeakerBlocked).toBe(true);
+      expect(store).toHaveBeenCalledTimes(2);
+      revokeDuringSynthesis = false;
+      firstSpeakerBlocked = false;
+      const audibleInput = "Which lantern should I bring?";
+      await fixture.say(speaker.user, audibleInput);
+      await waitForVoiceTurn(session);
+      const saved = store.mock.calls.at(-1)?.[2].map(({ content }) => content);
+      expect(saved).toContain(audibleInput);
+      expect(saved).not.toContain(unheardInput);
+      expect(saved).not.toContain(privateInput);
+      expect(saved).toContain(followUp);
     }
 
     replyUnavailable = false;
     holdText = true;
+    const writesBeforeLeave = store.mock.calls.length;
     const deliveredBefore = delivered.mock.calls.length;
     const synthesisBefore = synthesis.length;
     await fixture.say(speaker.user, "Hold this reply until I leave.");
-    const signal = await lateText.promise;
+    const { signal, replyHeard } = await lateText.promise;
     expect(signal?.aborted).toBe(false);
     await fixture.control(leave);
     expect(signal?.aborted).toBe(true);
     expect(session.history).toEqual([]);
     releaseLateText.resolve();
     await lateResult.promise;
+    expect(await replyHeard).toBeNull();
     expect(delivered.mock.calls).toHaveLength(deliveredBefore);
     expect(synthesis).toHaveLength(synthesisBefore);
+    expect(store).toHaveBeenCalledTimes(writesBeforeLeave);
+    expect(increment).toHaveBeenCalledTimes(writesBeforeLeave);
 
     holdText = false;
     stream.mockImplementationOnce(async () => ({ status: "completed" }));
@@ -2341,15 +6223,91 @@ test("the player delivers each Opus packet through a gap between synthesized cla
   expect(packets).toEqual(frames);
 });
 
+test("a tool wait clip takes precedence over a staged reply packet", async () => {
+  const { session } = await joinFromTextChannel();
+  const audio = (period: number) =>
+    encodeVoicePcmToOpusFrames(
+      Int16Array.from({ length: 960 * 2 * 6 }, (_, index) => Math.round(8000 * Math.sin(index / period))),
+    );
+  const replyFrames = audio(40);
+  const waitFrames = audio(30);
+  const playback = createSpokenReplyPlayback(
+    async () => ({ frames: replyFrames, audible: { start: 0, end: replyFrames.length } }),
+    2000,
+  );
+  const started = mock(() => {});
+  const dispatched: Buffer[] = [];
+  const silence = Buffer.from([0xf8, 0xff, 0xfe]);
+  let staged: Buffer | undefined;
+  let scheduled = false;
+  spyOn(session.connection, "prepareAudioPacket").mockImplementation((packet) => {
+    staged = packet;
+    if (!scheduled && packet.equals(replyFrames[0])) {
+      scheduled = true;
+      queueMicrotask(() => {
+        expect(playback.queueLeadIn(waitFrames, started)).toBe(true);
+        playback.end();
+      });
+    }
+    return packet;
+  });
+  spyOn(session.connection, "dispatchAudio").mockImplementation(() => {
+    if (!staged) return false;
+    if (!staged.equals(silence)) dispatched.push(staged);
+    staged = undefined;
+    return true;
+  });
+  playback.push("They won the match.", true);
+  await playVoiceAudioFrames(session, playback, undefined, { playback, canStart: () => true });
+  expect(started).toHaveBeenCalledTimes(1);
+  expect(dispatched).toEqual([...waitFrames, ...replyFrames]);
+  expect(playback.spokenText).toBe("They won the match.");
+});
+
+test("speech that starts after the first Opus packet is staged can still hold it", async () => {
+  const { session } = await joinFromTextChannel();
+  const pcm = Int16Array.from({ length: 960 * 2 * 8 }, (_, i) => Math.round(8000 * Math.sin(i / 40)));
+  const frames = encodeVoicePcmToOpusFrames(pcm);
+  const playback = createSpokenReplyPlayback(async () => ({ frames, audible: { start: 0, end: frames.length } }), 2000);
+  playback.push("First take the map.", true);
+  playback.end();
+  let staged: Buffer | undefined;
+  let waiting = false;
+  let sawFirstPacket = false;
+  const dispatched: Buffer[] = [];
+  spyOn(session.connection, "prepareAudioPacket").mockImplementation((packet) => {
+    if (!packet.equals(Buffer.from([0xf8, 0xff, 0xfe])) && !sawFirstPacket) {
+      sawFirstPacket = true;
+      waiting = true;
+    }
+    staged = packet;
+    return packet;
+  });
+  spyOn(session.connection, "dispatchAudio").mockImplementation(() => {
+    if (!staged) return false;
+    if (!staged.equals(Buffer.from([0xf8, 0xff, 0xfe]))) dispatched.push(staged);
+    staged = undefined;
+    return true;
+  });
+  const playing = playVoiceAudioFrames(session, playback, undefined, { playback, canStart: () => !waiting });
+  await waitForStt(() => waiting);
+  await Bun.sleep(65);
+  expect(dispatched).toEqual([]);
+  expect(playback.firstPacketAt).toBeUndefined();
+  waiting = false;
+  await playing;
+  expect(dispatched).toEqual(frames);
+});
+
 test.each([
-  "after a hidden notice",
+  "after starting with transcripts off",
   "during transcription",
   "before Discord posts",
 ])("live transcript changes protect both sides of the call %s", async (when) => {
-  const disclosed = when !== "after a hidden notice";
+  const enabledAtStart = when !== "after starting with transcripts off";
   const persona = createPersona({
     speech_voice_design_prompt: "A gentle voice",
-    config: { voice_transcript_chat_mode: disclosed },
+    config: { voice_transcript_chat_mode: enabledAtStart },
   });
   const fixture = await joinFromTextChannel({ persona });
   const { session, room, speaker, client, transport } = fixture;
@@ -2359,7 +6317,7 @@ test.each([
     ]);
     invalidateTomoriStateCache(guildId);
   };
-  if (!disclosed) setTranscripts(true);
+  if (!enabledAtStart) setTranscripts(true);
   const reply = "Meet me in the lounge.";
   const synthesis = mock(
     () => new Response(new Uint8Array(createSpeechWav()), { headers: { "Content-Type": "audio/wav" } }),
@@ -2393,7 +6351,7 @@ test.each([
   );
   const generated = Promise.withResolvers<void>();
   spyOn(chat, "tomoriChat").mockImplementation(async ({ manualStreamingContextOverrides: spoken }) => {
-    if (!spoken || !(await spoken.admitSpokenTurn?.())) throw new Error("Expected to admit the voice turn");
+    if (!spoken || !(await spoken.spokenTurn?.admit())) throw new Error("Expected to admit the voice turn");
     const context = buildStreamContext({
       provider: "fixture",
       channel: room,
@@ -2412,7 +6370,7 @@ test.each([
       requestStop: () => true,
       notifyStreamProgress: () => undefined,
     });
-    spoken.spokenTextTap?.(reply, true);
+    spoken.spokenTurn?.textTap(reply, true);
     await updater.sendSinglePayload({ content: reply }, reply, context, createDefaultStreamState());
     generated.resolve();
     return "run";
@@ -2549,7 +6507,7 @@ test.each([
       2000,
       controller.signal,
     );
-    const playing = playVoiceAudioFrames(session, playback, controller.signal);
+    const playing = playVoiceAudioFrames(session, playback, controller.signal, { playback });
     const writing = (async () => {
       playback.push(`[delivery: quietly] ${mode === "clone" ? "[whisper] " : ""}${opening}`);
       await textEnd.promise;

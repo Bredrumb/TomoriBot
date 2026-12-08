@@ -536,7 +536,7 @@ function updateContentForKey(
 }
 
 export async function storeShortTermMemory(
-  userId: string,
+  userId: string | null,
   channelId: string,
   messages: Array<{
     role: "user" | "model";
@@ -550,8 +550,9 @@ export async function storeShortTermMemory(
   personaId?: number | null,
   personaLineageId?: number | null,
 ): Promise<void> {
+  const serverDiscId = serverId === "DM" ? null : serverId;
   try {
-    if (!userId || !channelId || !serverId) {
+    if (!(userId ?? serverDiscId) || !channelId || !serverId) {
       log.warn(
         `[shortTermMemoryCache] Invalid parameters for storeShortTermMemory - userId=${!!userId}, channelId=${!!channelId}, serverId=${!!serverId}`,
       );
@@ -561,16 +562,18 @@ export async function storeShortTermMemory(
     const limitedMessages = messages.slice(-MAX_MESSAGES_PER_CHANNEL);
     const resolvedPersonaId = personaId ?? null;
     const resolvedLineageId = personaLineageId ?? null;
-    storeMemoryEntry(
-      getUserCacheKey(userId, channelId, personaId),
-      channelId,
-      limitedMessages,
-      serverId,
-      serverName,
-      channelName,
-      personaId,
-      personaLineageId,
-    );
+    if (userId) {
+      storeMemoryEntry(
+        getUserCacheKey(userId, channelId, personaId),
+        channelId,
+        limitedMessages,
+        serverId,
+        serverName,
+        channelName,
+        personaId,
+        personaLineageId,
+      );
+    }
 
     if (serverId !== "DM") {
       storeMemoryEntry(
@@ -585,11 +588,11 @@ export async function storeShortTermMemory(
       );
     }
 
-    const serverDiscId = serverId !== "DM" ? serverId : null;
     await Promise.all([
-      ensureStmRow("user", serverDiscId, userId, channelId, resolvedPersonaId, resolvedLineageId).catch((err) =>
-        log.warn("[shortTermMemoryCache] Failed to persist user STM row", { error: err }),
-      ),
+      userId &&
+        ensureStmRow("user", serverDiscId, userId, channelId, resolvedPersonaId, resolvedLineageId).catch((err) =>
+          log.warn("[shortTermMemoryCache] Failed to persist user STM row", { error: err }),
+        ),
       serverDiscId &&
         ensureStmRow("server", serverDiscId, null, channelId, resolvedPersonaId, resolvedLineageId).catch((err) =>
           log.warn("[shortTermMemoryCache] Failed to persist server STM row", { error: err }),

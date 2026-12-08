@@ -212,7 +212,7 @@ export class ZaicodingProvider
         mcpFunctionNames: availableMcpFunctionNames,
         mcpToolFamilies,
         totalCount,
-      } = await getAvailableToolsWithMCP("zaicoding", toolStateForContext);
+      } = await getAvailableToolsWithMCP("zaicoding", toolStateForContext, streamingContext);
 
       let finalBuiltInTools = applyStreamContextAvailability({
         providerLabel: "Z.ai Coding provider",
@@ -253,7 +253,11 @@ export class ZaicodingProvider
     return DEFAULT_ZAI_CODING_MODEL;
   }
 
-  async createConfig(tomoriState: TomoriState, apiKey: string): Promise<ZaicodingProviderConfig> {
+  async createConfig(
+    tomoriState: TomoriState,
+    apiKey: string,
+    streamingContext?: StreamingContext,
+  ): Promise<ZaicodingProviderConfig> {
     const samplingParams = buildActiveSamplingParams(tomoriState.config);
     const config: ZaicodingProviderConfig = {
       model: tomoriState.llm.llm_codename,
@@ -273,7 +277,7 @@ export class ZaicodingProvider
     }
 
     if (resolveToolsEnabled(tomoriState, tomoriState.llm.has_tools)) {
-      config.tools = await this.getTools(tomoriState);
+      config.tools = await this.getTools(tomoriState, streamingContext);
     }
 
     return config;

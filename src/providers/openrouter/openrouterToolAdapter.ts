@@ -147,7 +147,7 @@ export class OpenrouterToolAdapter implements MCPCapableToolAdapter {
         log.info(`Converted ${builtInTools.length} built-in tools to OpenAI format`);
       }
 
-      if (serverId && allowedMCPFunctions) {
+      if (serverId && allowedMCPFunctions?.length) {
         try {
           const guildMcpManager = getGuildMcpManager();
           const guildTools = await guildMcpManager.getGuildMCPTools(serverId);

@@ -320,6 +320,7 @@ it("preserves serialized prefixes across volatile updates and appended exchanges
       visibleUserIds: [...new Set(messages.map((message) => message.authorId))],
     });
     const result = await buildContext({
+      lookupResults: "web_search: harbor {{random::red::green}}",
       guildId: IDS.guild,
       serverName: "Workshop",
       serverDescription: null,
@@ -364,10 +365,25 @@ it("preserves serialized prefixes across volatile updates and appended exchanges
     ];
     for (const path of ["native", "preset"]) {
       preset = path === "preset";
+      const beforeSlide = await build(anchored[11], 0);
+      const afterSlide = await build(anchored[12], 1);
+      const marker = "{{random::red::green}}";
+      for (const serialize of Object.values(serializers)) {
+        const left = JSON.stringify(await serialize(beforeSlide));
+        const right = JSON.stringify(await serialize(afterSlide));
+        const end = left.indexOf(marker) + marker.length;
+        expect(end).toBeGreaterThanOrEqual(marker.length);
+        expect(right.slice(0, end)).toBe(left.slice(0, end));
+      }
       for (const scenario of cases) {
         const first = await build(scenario.first, 0);
         const changed = await build(scenario.first, 1);
         const appended = await build(scenario.next, 1);
+        const fixed = first.findIndex((item) => item.metadataTag === ContextItemTag.KNOWLEDGE_TOOL_RESULTS);
+        expect(fixed).toBeGreaterThanOrEqual(0);
+        expect(fixed).toBeLessThan(first.findIndex((item) => item.metadataTag === ContextItemTag.DIALOGUE_HISTORY));
+        expect(appended[fixed]).toEqual(first[fixed]);
+        expect(textFor(first, ContextItemTag.KNOWLEDGE_TOOL_RESULTS)).toContain("{{random::red::green}}");
         for (const tag of [
           ContextItemTag.KNOWLEDGE_USER_STATUS,
           ContextItemTag.KNOWLEDGE_CURRENT_CONTEXT,

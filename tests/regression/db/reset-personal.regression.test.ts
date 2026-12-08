@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import { userNamingRepository } from "@/utils/db/repositories/UserNamingRepository";
 import { resetRepository } from "@/utils/db/repositories/ResetRepository";
 import { FIXTURE_IDS, cleanupFixtures, insertFixtures } from "./setup/fixtures";
 import { DB_TESTS_AVAILABLE, setupTestDb, testSql } from "./setup/testDb";
@@ -167,9 +168,13 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Atomic personal configuration reset: regre
         VALUES (${targetUserId}, ${personaLineageId}, '_rt_surviving_personal_memory', NOW(), NOW())
       `;
 
+      const voiceNames = () =>
+        userNamingRepository.loadPreferences([{ userId: targetUserId, personaLineageId }], "voice");
+      expect((await voiceNames()).size).toBe(1);
       const result = await resetRepository.resetPersonalConfiguration(targetUserId);
 
       expect(result).not.toBeNull();
+      expect((await voiceNames()).size).toBe(0);
       expect(result?.userDiscId).toBe(targetUserDiscId);
       expect(result?.affectedServerIds.sort()).toEqual([serverIdA, serverIdB].sort());
 

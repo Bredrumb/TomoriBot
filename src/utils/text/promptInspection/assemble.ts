@@ -5,6 +5,8 @@ import { NovelAIPreparationError } from "@/providers/novelai/preparationError";
 import { prepareNovelAIRequest, type PreparedNovelAIRequest } from "@/providers/novelai/promptFitting";
 import { verifyMessageWebhook } from "@/utils/chat/webhookIdentity";
 import type { Client, Guild, Message, TextBasedChannel, User } from "discord.js";
+import { peekTextLookupResults } from "@/utils/chat/recentLookupResults";
+import { getCachedActiveBlocksForPersona } from "@/utils/cache/personaUserBlockCache";
 import { PrivacyLevel, type TomoriState, type UserRow } from "@/types/db/schema";
 import { ContextItemTag, type StructuredContextItem } from "@/types/misc/context";
 import type { MCPCapableToolAdapter } from "@/types/tool/interfaces";
@@ -736,7 +738,25 @@ export async function assemblePromptInspection(request: PromptInspectionRequest)
     preference: canUsePersonalizedNaming ? snapshotNamingPreference : null,
   });
 
+  const lookups = peekTextLookupResults(textChannel.id);
+  const personaId = answeringState.persona_id;
+  const lookupResults =
+    lookups &&
+    personaId != null &&
+    answeringState.config.web_search_enabled &&
+    userData.privacy_level !== PrivacyLevel.FULL
+      ? await lookups.forPrompt(personaId, undefined, {
+          guildId: guild.id,
+          blocks: await getCachedActiveBlocksForPersona(answeringState.server_id, personaId),
+          textHistory: {
+            channel: textChannel,
+            messages: messagesArray,
+            resetMessageId: allMessagesArray[markerIndex]?.id,
+          },
+        })
+      : undefined;
   const contextBuild = await buildContext({
+    lookupResults,
     guildId: guild.id,
     serverName: guild.name,
     serverDescription: guild.description || null,

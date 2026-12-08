@@ -123,7 +123,7 @@ async def health(request: Request) -> dict[str, str]:
 
 
 @app.post("/v1/turn")
-async def turn(request: Request) -> dict[str, float]:
+async def turn(request: Request) -> dict[str, float | str]:
   content_type = request.headers.get("content-type", "").split(";", 1)[0].strip().lower()
   if content_type != PCM_CONTENT_TYPE:
     raise HTTPException(400, f"Expected {PCM_CONTENT_TYPE}.")
@@ -139,7 +139,7 @@ async def turn(request: Request) -> dict[str, float]:
   probability = await asyncio.get_running_loop().run_in_executor(
     request.state.executor, score_pcm, request.state.predict, audio
   )
-  return {"probability": probability}
+  return {"probability": probability, "model": request.state.model_name}
 
 
 if __name__ == "__main__":

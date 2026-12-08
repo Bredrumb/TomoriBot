@@ -261,6 +261,8 @@ The selected model requires allowing data for paid model training, but your Open
       unknown_default_message: `An unexpected error occurred`,
     },
     self_teach: {
+      voice_memories_title: "{persona_nickname} saved memories from the call",
+      voice_memories_attachment: "See the attachment for the memories saved from this call.",
       memory_forgotten_description: `Forgot a dormant memory to make room:
 \`\`\`
 {forgotten_content}

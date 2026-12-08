@@ -612,6 +612,7 @@ export type ProvidersPanelPage =
 export type ProviderModelModalField =
   | "decision-action"
   | "code-name"
+  | "transcription-language"
   | "num-ctx"
   | "flags"
   | "compat"
@@ -666,6 +667,7 @@ export interface ProviderModelModalDefaults {
   decision?: ProviderPanelModel["decisionSettings"];
   image?: { supports: ImageEndpointSupports; allowInpaint: boolean; requestFormat?: ImageRequestFormat };
   speech?: { settings: SpeechEndpointSettings };
+  transcriptionLanguage?: string;
 }
 
 export interface ModelSelectionValue {
@@ -726,23 +728,59 @@ export function buildProviderModelModal(
   defaults?: ProviderModelModalDefaults,
   routeNamespace: ProvidersRouteNamespace = PROVIDERS_ROUTE_NAMESPACE,
 ): { custom_id: string; title: string; components: RawDiscordComponent[] } {
+  const optionalModel =
+    entryKind === "endpoint" && (capability === "speech" || defaults?.apiStyle === "parakeet-transcription");
   const components: RawDiscordComponent[] = [
     {
       type: 18,
       label: safeSelectOptionText(localizer(locale, "commands.providers.model_code_label"), 45),
-      description: safeSelectOptionText(localizer(locale, "commands.providers.model_code_description"), 100),
+      description: safeSelectOptionText(
+        localizer(
+          locale,
+          optionalModel
+            ? "commands.providers.optional_model_code_description"
+            : "commands.providers.model_code_description",
+        ),
+        100,
+      ),
       component: {
         type: 4,
         custom_id: buildProviderModelModalFieldId("code-name", nonce),
         style: TextInputStyle.Short,
         placeholder: safeSelectOptionText(localizer(locale, CAPABILITY_KEYS[capability].placeholder), 100),
-        min_length: 1,
+        min_length: optionalModel ? 0 : 1,
         max_length: 200,
-        required: true,
+        required: !optionalModel,
         value: defaults?.codeName,
       },
     },
   ];
+  if (
+    entryKind === "endpoint" &&
+    capability === "transcription" &&
+    defaults?.apiStyle === "openai-compatible-transcription"
+  ) {
+    components.push({
+      type: 18,
+      label: safeSelectOptionText(localizer(locale, "commands.providers.model_transcription_language_label"), 45),
+      description: safeSelectOptionText(
+        localizer(locale, "commands.providers.model_transcription_language_description"),
+        100,
+      ),
+      component: {
+        type: 4,
+        custom_id: buildProviderModelModalFieldId("transcription-language", nonce),
+        style: TextInputStyle.Short,
+        placeholder: safeSelectOptionText(
+          localizer(locale, "commands.providers.model_transcription_language_placeholder"),
+          100,
+        ),
+        max_length: 2,
+        required: false,
+        value: defaults.transcriptionLanguage,
+      },
+    });
+  }
   if ((capability === "text" || capability === "decision") && entryKind === "endpoint") {
     components.push({
       type: 18,

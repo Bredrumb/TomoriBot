@@ -90,20 +90,56 @@ owns this decision, while `src/utils/audio/audioAttachmentTranscription.ts` owns
 
 The command dispatcher acknowledges `/voice join` privately before command loading and database
 checks. The join handler validates the caller, main persona, room permissions and eligible routes
-before warm-up. The bot rechecks the shared `Voice Message and Voice Chat` permission before
-each probe, which uses normal provider accounting. It discards the outputs and rechecks room
-access and route selections before connecting. A call accepts input only after the listening notice reaches
-the voice channel's own chat.
+before warm-up. The bot rechecks the shared `Voice Message and Voice Chat` permission before each
+probe, which uses normal provider accounting. On a fresh join, the text probe uses the persona's
+sample dialogues to write a short greeting for the room. The prompt identifies the member
+who ran the command by their server display name. The speech probe synthesizes that line when
+usable and keeps the audio. The bot rechecks room access and route selections before connecting.
+Once Discord confirms the room and the voice connection is ready, the bot accepts input and plays
+any buffered greeting. The greeting opens the call history under the persona's name. If someone
+cuts it short, the bot estimates how much was heard from the audible frames sent to Discord.
+An interruption before the first word leaves the history empty. Moves and repeat joins skip the greeting.
+
+Before warm-up and again before connecting, the bot checks the privacy levels of the caller and
+everyone in the destination in one database read. Full privacy prevents the join. During a call,
+Discord voice-state events add and remove listeners. A new listener's microphone stays closed
+until their privacy check finishes. A Full result for someone still in the room ends the session.
+Partial allows speech and excludes that participant's personal memories from spoken prompts.
+In a quiet room, the runner waits one second after a new arrival before requesting a spoken
+welcome. People who arrive together can share one greeting. During a conversation, the next human
+reply can include the welcome. Only eligible members who can hear the call are named. A standalone
+welcome uses an eligible newcomer's text and speech routes and the usual interruption rules.
+The join event adds no user dialogue or caption.
+If Discord restores an unavailable guild, the bot rebuilds the room roster from the new voice states.
+Turns reuse the room's privacy decisions and the cached main persona. History from speakers who
+have left uses their current privacy settings.
+
+Changing a privacy level requires leaving the call first. On split-shard deployments the settings
+write asks the other live shard owners about membership. A concurrent privacy write invalidates
+the affected listener's admission.
 
 The guild's shard owner holds the session and its active room. Slash moves check whether the
 caller participates in the current call or has moderator permissions there. For native moves,
 Discord authorizes the actor and the gateway supplies the destination. The session suspends
-intake during either kind of move. An eligible destination receives its own listening notice
-before intake resumes. If eligibility or notice delivery fails after a native move, the session
-ends. A setup or warm-up failure before a slash move leaves the active call in place. If the
-destination fails after warm-up, the bot attempts to return to the original room and posts a
-fresh listening notice before accepting input there. The restored call keeps its history and
-diagnostics.
+intake during either kind of move and resumes after the destination passes its checks. An
+ineligible native move or a Discord disconnect ends the call. A setup or warm-up failure before
+a slash move leaves the active call in place. If the destination fails after warm-up, the bot
+attempts to return to the original room. The restored call keeps its history and diagnostics.
+
+Chat admission offers an explicit trigger for the main persona to the active voice session when the
+sender is in its room and can hear it. It does this before taking the source channel's generation
+lock, including when the source is the voice channel's own chat. The latest waiting typed turn uses
+the call's pending slot. A spoken reply or a successful hangup handles the message in the call.
+Otherwise, admission continues through the normal text path. The room's transcript setting governs
+the written reply, and the speaker's original message takes the place of a speaker caption.
+
+A turn from text uses the call history and the source message's media, including media from its
+reply target when the target's author passes privacy and blacklist checks. Media keeps the normal
+model and history limits in minimal mode too. The spoken prompt names the source channel and the
+voice room. In Default mode it quotes text from up to ten posts before the trigger when the bot,
+sender and call audience can read the history. Minimal skips that history fetch. The excerpt follows channel blocklist, author privacy, and refresh
+rules and stays out of call history. In other channels, the main persona's text prompt records the ongoing call and
+omits the room and participants when the room is private.
 
 The receiver collects Opus per speaker and holds the first 150 ms of speech while the runner checks
 admission. The minimum excludes Discord's silence packets. Shorter segments are discarded locally.
@@ -112,9 +148,10 @@ audio leaves the bot. Discord's speaking-end event closes a segment, and continu
 120 seconds.
 
 Streaming routes wait for the provider to confirm session setup, then send PCM in 100 ms chunks and
-commit at segment end. One Opus decoder keeps its state across chunks. The runner checks access at
-commit and again before using a final transcript. Join probes the realtime setup alongside the batch
-warm-up. If a custom endpoint refuses setup, the call uses batch for that endpoint.
+commit at segment end. One Opus decoder keeps its state across chunks. The runner checks access
+before sending each chunk, at commit, and before using a final transcript. Access loss closes the
+stream and discards the segment. Join probes the realtime setup alongside the batch warm-up. If a
+custom endpoint refuses setup, the call uses batch for that endpoint.
 
 The runner keeps the whole segment for batch on the same target if the socket fails or a final
 misses the one-second deadline after commit. Two failures keep that route on batch for the call.
@@ -125,60 +162,228 @@ Custom realtime URLs use the same remote endpoint policy as batch. The bot conne
 returned by validation and preserves the original Host and TLS server name. Upgrade redirects
 fail. Provider credentials travel in headers, and failure details are redacted before logging.
 
-The runner joins a speaker's segment transcripts while it waits for the turn to end. A complete
-cue commits as soon as STT returns. Neutral endings wait 700 ms in English and 600 ms in Japanese.
-Incomplete phrases wait two seconds, and a request to wait allows up to ten seconds. The hold
-runs from the last packet and speech from the same speaker extends the turn. Laughs and sighs
-can accompany a speaker's next words in the prompt. A segment with only sounds does not request
-a reply.
+Batch requests can run concurrently for consecutive segments. The runner joins the transcripts in
+speech order while it waits for the turn to end. A complete cue commits once the transcripts are
+ready. Neutral endings wait 700 ms in English and 600 ms in Japanese. Incomplete phrases, including
+ones that end in fillers such as `ummm` or `えーっと`, wait 2.5 seconds. A request to wait allows up
+to ten seconds. The hold runs from the last packet and speech from the same speaker extends the turn.
+Laughs and sighs can accompany a speaker's next words in the prompt. A segment with only sounds
+does not request a reply.
 
-New speech can cancel a reply before its first audio packet reaches the player. The next reply
-uses the extended turn or includes both speakers' turns. Admission updates the original history
-entry and posts only new segment captions. `/voice say` bypasses STT and the hold. While a reply
-plays, the queue keeps the newest eligible waiting input.
+With `VOICE_TURN_DETECTOR_BASE_URL` set, the runner sends admitted microphone audio to the
+[turn detection server](/self-hosting/local-endpoints/turn-detection/) alongside STT. At each
+segment end it sends up to eight seconds of 16 kHz mono PCM16. It ends the clip at the last speech
+frame and fills gaps between segments using packet arrival times. If the runner detects access
+loss during a segment, it leaves that audio out of the current and later detector requests. The
+request has 200 ms from segment end to return a valid score.
+
+The runner treats scores above 0.5 as complete and scores at or below 0.5 as incomplete. The
+score sets the hold for a neutral transcript. If it disagrees with a complete or incomplete
+transcript cue, the runner uses the neutral hold. Requests to wait keep their hold. The runner
+uses text cues alone when the detector is disabled, fails, or has yet to answer when the hold
+expires.
+
+Text generation starts when the transcript arrives, including during an unfinished phrase or a
+request to wait. The hold releases speech synthesis, written replies, speaker captions, call
+history, text quota settlement, and tool execution. New speech from the same speaker before commit
+cancels the attempt and releases its text quota reservation. The next transcript starts a reply
+to the joined segments. A hosted provider may charge for work done before cancellation.
+
+Once the first room of a new call is ready, the call requests fresh English and Japanese clip
+catalogs from the persona's warmed text route. It asks for up to three listening sounds and three
+reactions to repeated interruptions per language. The persona's traits and sample dialogue guide
+the wording and whether they stay silent. In Default mode the same request asks for one farewell
+per language when the model supports tools. For enabled web search, page reading, Discord channel
+reading and posting, and reminder creation, it asks for up to two wait lines per action and up to
+three generic wait lines shared across those actions.
+The request runs in the background and follows the warm-up's text quota rules. The selected
+speech route synthesizes the clips. After trimming silence, the call keeps listening sounds up to
+400 ms and spoken lines up to 1,500 ms. Moves keep the cache. Leaving clears it.
+
+The runner can play a clip in an incomplete or asked-to-wait pause. An early incomplete score can
+trigger playback while STT runs if a previous segment in the turn established its script. English
+and Japanese use different minimum speech lengths, delays, and spacing. A clip must start within
+one second of the last packet. New speech stops the clip and follows the normal turn continuation
+path. A released reply takes precedence. Before reply audio starts, the runner can play one wait
+line per turn. It picks at random from the current action's clips and the shared generic clips in
+the speaker's language, avoiding the previous clip when another is available. Reminders get a wait
+line only if the save is still pending after 750 ms. Hanging up can play the farewell. The wait
+line follows the reply's overlap rules, and the reply plays after it. Cached clips stay out of
+history and captions.
+
+When the same speaker cuts off three successive audible replies with new content, the bot can play
+the reaction in the speaker's language before answering their latest turn. Listening sounds, stop
+requests, and answers to a question the bot finished asking do not count. A completed reply or a
+different speaker cutting in breaks the streak.
+
+New speech can also cancel a committed reply before its first audio packet goes to Discord. The
+next reply uses the extended turn or includes both speakers' turns. Commit updates the original
+history entry and posts only new segment captions. Microphone input during playback can interrupt the reply
+and opens a turn with the usual hold. `/voice say` bypasses STT and the hold. While a reply plays,
+the newest `/voice say` input that passes room and trigger access checks waits in the pending slot.
 
 The session starts a five-minute disconnect timer when it begins listening in a room with no human
 members or when the last human leaves. A human joining cancels the timer. A room move starts a new
 occupancy check, and a brief voice reconnect preserves the current timer.
 
+A separate one-hour timer restarts after usable speech, including a laugh or sigh, after an admitted
+`/voice say`, and when persona playback ends. The runner uses the transcript it already has, so
+background voices can reset the timer. At expiry, the persona checks in with the room using the last
+eligible speaker or another eligible member. The turn uses text quota and skips microphone cooldown.
+If admission fails, the timer restarts. New speech cancels the check-in before its first audio packet.
+The local trigger supplies no user dialogue or caption, and the heard reply goes into the channel's
+short-term memory.
+
 `voiceTurnRouting.ts` uses the ordinary server and personal provider rules, including BYOK,
-fallback, and the main persona's model selection. Saved voice-channel overrides apply to the
-server route for their stage. The runner checks the current speaker again before external work.
+fallback, and the main persona's model selection. The cached persona configuration supplies
+the server's voice overrides and speaker window. Transcription and synthesis share one speaker
+policy read during route preparation. Dispatch checks permission to spend on the chosen route.
+The runner checks the current speaker again before external work.
+Each greeting and spoken reply sets the request's thinking level to `none` after selecting
+the provider configuration. Fallback models use the same override. The provider adapter
+maps it to the [lowest supported effort](/architecture/subsystems/thinking-level/).
 A room change, disconnect or speaker departure invalidates affected work. Turn cancellation
-follows the request through transcription, chat generation, caption sends, and playback.
+follows the request through transcription, chat generation, caption sends, and playback. Custom
+endpoints identified as KoboldCpp through `/api/extra/version` get a unique generation key.
+Cancellation also sends that key to `/api/extra/abort`, which targets the cancelled request on a
+shared server. [KoboldCpp streaming documentation](https://koboldcpp.net/docs/api/streaming/#stopping-a-generation)
 
 The runner presents the speaker's input to chat as an impersonated turn with a persona reply.
 Retries carry both attribution flags so the prompt and reply belong to the persona. The voice
-channel chat receives speaker captions and written replies only if the listening notice disclosed
-transcripts and the current setting and room permissions allow them. A room disclosed as private
-needs a fresh listening notice to begin posting transcripts. Playback runs independently of
-caption delivery. The room can also receive service warnings.
+channel chat receives speaker captions and written replies only if transcripts were enabled when
+the room became active and current settings, room permissions, and trigger access allow them.
+Playback runs independently of caption delivery. The room can also receive service warnings.
 
 The session holds recent conversation in memory independently of captions. The spoken prompt
 uses the configured speaker-turn window (six by default) and retains the persona's instructions.
-It skips tools, attachment and expression rosters, sample dialogues, and semantic memory recall.
+Live replies skip attachment and expression rosters, sample dialogues, and semantic memory recall.
+Neither warm-up nor live replies load reward or punishment conditioning. Voice
+turns offer the built-in web search and URL fetch tools when the server and model allow them.
+If an interruption cuts off the answer, the persona can still use the [lookup excerpt](/architecture/pipelines/tool-loop/#iteration-state)
+for five more triggers in that room. Each contributing speaker must still be eligible to appear
+in the conversation. Turns handed off from a text message and lookups made after a channel read
+are excluded from excerpt collection.
+Deliberate tool mode checks intent against the transcript. Tool progress notices follow the same
+room disclosure checks as written replies. If the room cannot receive the notice, the configured
+thought log may receive it under its usual channel privacy rules.
 Eligible moves preserve the call history. Leave, disconnect, and process restart end the session.
 
+Each speaker's first eligible turn checks for a reunion with the main persona. Once the speaker
+hears part of a reply, later turns in the same call skip the lookup, including after a room move.
+Heard replies still update the speaker's last interaction. A fresh call checks again.
+
+In standard mode with a tool-capable model, warm-up prepares one short goodbye per language.
+When the persona calls `hang_up`, the runner lets any spoken reply finish. If the reply produced
+no audio, it plays the cached goodbye in the speaker's language when available. After playback
+finishes, the runner records diagnostics and ends the call through the same teardown as `/voice leave`.
+
+`interact_with_channel` uses the Cross-Channel Messaging setting. It tries the text resolver first and
+matches a spoken name against visible text channels and active threads on a miss. When the speaker
+leaves out the name on a read, it uses their latest post in the Discord message cache. A send
+requires a named public channel or active public thread where the speaker and bot can post.
+The persona sends the requested text with mentions disabled, even when call transcripts are off.
+
+For reads, the bot and speaker
+need access to read the target. A `View Channel` denial for either a role or an individual member
+makes the target private for voice lookup, so every listener needs access. The same rule keeps a
+restricted voice room's name and participants out of text prompts elsewhere in the server.
+A private reply stays in the call. Playback stops if someone without access joins the room during
+a private reply, if a listener loses access, or if a public lookup's source becomes private.
+Private thread lookups require an active thread and a live connection to Discord's thread membership
+updates. Captions and shared call memory omit private replies.
+
+The tool reads up to 10 posts, skips hidden authors, and attaches up to four images and one video
+from the newest visible posts. An enhanced-context restart restores the selected model's media
+capabilities for the result.
+
+Voice turns can create one-time reminders and self-tasks with `manage_task`. The session tracks
+the new IDs. The guild owner's reminder lane waits up to 30 seconds for a due reminder to play in
+the same call, then uses the original channel's text chat if playback fails or nobody eligible
+can hear the task. A heard reminder settles its occurrence and records the pending check-ups
+in the same database write. Follow-up prompts use elapsed time from the first spoken reminder.
+An admitted turn by the recipient cancels the check-ups. A room
+move carries them forward. If the recipient leaves, the call ends, or the shard owner changes,
+the scheduler sends one plain reminder with a ping in the original channel. The persisted
+check-up keeps the same Discord message nonce through a send retry.
+
+When a text trigger falls back after silent playback, the text turn receives any task
+confirmations already written by the voice turn. Task creation stays disabled on that fallback.
+
+Spoken prompts in both modes use recent call history and skip saved short-term memory.
+Both use the names recorded with the dialogue. Only the current speaker’s eligible personal memories
+enter the prompt. For a turn triggered by text, the author counts as the speaker. Greetings,
+check-ins and spoken reminders skip personal memory reads. Voice caches personal memories and naming
+preferences by speaker and persona lineage, and lorebook entries by server and lineage. Edits evict
+affected entries across shards. Disabling personalization skips the speaker's naming lookup.
+Each turn applies its own channel and keyword filters. Voice skips guild participant searches,
+profiles and pending reminder lists. Default can search server documents. Minimal
+skips document embeddings and tools. Spoken turns with an empty tool list also skip trigger matching.
+`/voice join`
+requires a mode both when starting and when moving a call. Moves made through Discord's voice
+member list keep the current mode. The runner passes the mode with each spoken turn, including
+speculative attempts. Both modes include the persona prompt, server memories and matching lorebooks.
+
+After playback, the bot saves eligible heard replies even with minimal mode on or
+`Speech Transcripts` off. A turn with no audible reply stays out of later STM snapshots and summaries.
+Spoken replies use twice the refresh interval of typed chat and share
+the same channel counter.
+
+The session also keeps a bounded transcript of admitted speech and heard replies across room
+moves. At teardown, one background structured request uses the voice text route and its credential
+owner to extract long-term memories when automatic saving is enabled. The extractor excludes
+Partial and Full privacy speakers, shares the text tool's save path, and confirms saves only when
+the logs channel can receive a notice from every contributing room.
+
+The bot logs the persona's spoken replies at info level even when captions and latency diagnostics
+are off. For interrupted replies, it logs the estimated words heard and the interruption marker.
+
 Opt-in latency diagnostics hold timing samples in the active room, independently of call history
-and `Speech Transcripts`. The listening notice discloses collection. Closing the room detaches
+and `Speech Transcripts`. The private join reply discloses collection. Closing the room detaches
 the samples and posts one Markdown attachment to that room if the bot can still send there.
-The report records completed turns and microphone segments. It includes segment gaps, counts of
-trailing silence packets, STT routes and batch fallbacks, commit-to-final times, total socket open
-time, hold classes, and continuations.
+The report states whether minimal mode was on and records completed turns and microphone segments.
+Its model table records reply, transcription, synthesis, and turn detection models observed in the
+room, including warm-up and fallbacks. Model rows and per-segment timings show the saved label
+for custom endpoints and the provider name for hosted models. Both OpenAI-compatible transcription adapters
+use the registered model code and honor `extra_config.model` on older registrations.
+The performance summary reports latency and throughput from the retained samples. Discord voice pings measure round trips between the bot and Discord.
+It includes segment gaps, counts of trailing silence packets, STT routes and batch fallbacks,
+commit-to-final times, total socket open time, hold classes, and continuations. When the turn
+detector responds, the report includes its response times and the number of neutral turns it
+moved to complete or incomplete. The report counts
+started and discarded text attempts by their hold class at start. When text is ready before commit,
+the saved time is the interval from request to first reply text. Listener feedback adds call-wide
+clip requests and kept clips, plus room counts for clips played and skipped as late. Turn rows also
+record tool call counts, time spent executing tools, and wait clips played or skipped. Channel look
+diagnostics count attempts, refusal statuses, and media attached.
 
 ### Spoken reply playback
 
-The same text-generation prompt describes delivery cues the selected voice supports. A streamed
-filter keeps supported tags or emoji in the synthesis request, or moves a leading direction to the
-adapter's direction field. Captions and call history omit technical cues. Hidden reasoning and
-code stay out of speech.
+The text-generation prompt places the spoken reply instructions before the last two speaker turns.
+The instructions list the bracket tags or emoji the selected voice supports. Call history retains
+those cues with the words that played, so the persona can see its delivery choices on later turns.
+Captions show the spoken words. The speech filter removes opening persona labels, hidden reasoning,
+code, URLs, and citation markers. Written replies can retain links and citations.
 
 The first stable phrase goes to synthesis while the model continues writing. Local PCM and
 streamed MP3 can reach the Discord player before the provider finishes a phrase. Complete-file
 voices convert after each phrase arrives. FFmpeg normalizes the samples and the Opus encoder
 supplies complete 20 ms packets through a bounded queue. Playback waits through gaps between
-phrases and pads the last packet. The turn log records when the first packet is queued. Measuring
-the first audible word requires a listener in Discord.
+phrases and pads the last packet. The turn log records the first packet the player sends to Discord.
+
+Playback continues at speech onset and pauses after 600 ms of continuous overlap from one speaker.
+Playback resumes if the transcript contains only a sound, hesitation, or acknowledgement such as
+`yeah, yeah` or `うんうん`. An acknowledgement counts as an answer when it starts after a completed
+question and before the next clause becomes audible. A stop phrase or other words cancel playback
+and generation. In the first second of playback, content from the speaker who prompted the reply
+extends their original turn. A stop phrase starts a new turn.
+
+A pause under 400 ms resumes from the paused frame. A longer pause replays the clause from its
+start or moves on when more than 70% played. For an unfinished stream, playback waits until
+enough frames arrive to establish the fraction or the clause ends. The player tracks each clause's
+dispatched Opus packets. On interruption, move, or disconnect, the runner saves the completed clauses
+and estimates how much of the current clause played. It excludes leading and trailing silence once
+synthesis finishes. An open stream uses an estimated duration. The next reply reads the saved text
+and interruption marker from call history.
 
 ## Outbound synthesis (TTS)
 

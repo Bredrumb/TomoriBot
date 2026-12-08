@@ -108,7 +108,7 @@ export class AnthropicToolAdapter implements MCPCapableToolAdapter {
         log.info(`Anthropic adapter: Converted ${builtInTools.length} built-in tools`);
       }
 
-      if (serverId && allowedMCPFunctions) {
+      if (serverId && allowedMCPFunctions?.length) {
         try {
           const guildMcpManager = getGuildMcpManager();
           const guildTools = await guildMcpManager.getGuildMCPTools(serverId);

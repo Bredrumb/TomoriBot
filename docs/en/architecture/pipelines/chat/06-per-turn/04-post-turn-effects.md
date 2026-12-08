@@ -27,7 +27,8 @@ flowchart TD
 ### Side effect sequence
 
 1. **Reunion presence**: `recordReunionPresence()` commits or releases the direct-triggerer presence
-   claim before any retry can rebuild context.
+   claim before an empty response retry rebuilds context. Voice replies record presence when
+   playback delivers speech. An interruption before the first word leaves the reunion available.
 2. **Empty-response retry**: if `result.status === "empty_response"` and `retryCount < MAX_EMPTY_RESPONSE_RETRIES` (2):
    - Waits `EMPTY_RESPONSE_RETRY_DELAY_MS` (1000ms).
    - If caused by a speaker guard trigger or foreign speaker label leak, it prepends a speaker-guard directive
@@ -47,7 +48,9 @@ flowchart TD
    and advances the scope's cadence counter. A turn that ends in an error or timeout can contribute
    delivered text. An eligible reply can also schedule a
    [background summary](/architecture/pipelines/memory/stm/02-summary-upgrade/) using the finishing
-   attempt's credentials. The post-turn stage does not await that request.
+   attempt's credentials. For spoken turns, the write waits for the voice runner to confirm what
+   played. The write runs in the background and includes committed replies interrupted during
+   generation when the room heard audio.
 6. **Thought log emission**: if a thought-log channel is configured in a guild text channel, `emitThoughtLog()`
    sends reasoning and duration details via `sendThoughtLogEmbed()`. When personal BYOK or the model randomizer
    was used, the embed names the user's provider or the model that answered, and a turn without reasoning
@@ -88,13 +91,15 @@ cannot authorize delivery. Missing usage stays unknown; discarded draft length s
 Reviewer counters are a subset of total tokens, so cost attribution does not bill them twice. DMs
 retain their exclusion from persistent guild telemetry. Off keeps ordinary usage accounting.
 
-Only Discord-accepted presentation populates `personaResponses` for memory and reply quotas.
+For reviewed text turns, Discord-accepted presentation populates `personaResponses` for memory
+and reply quotas.
 Superseded drafts and held narration consume neither. Expression receipts and tool telemetry still
 describe their actual effects independently of prose review.
 
 ## Source pointers
 
 - `src/utils/chat/postTurnEffects.ts`: `runPostTurnEffects()` and side effect helpers.
+- `src/utils/voice/voiceTurnRunner.ts`: heard reply handoff after playback.
 - `src/utils/cache/shortTermMemoryCache.ts`: short-term memory caching and cadence tracking.
 - `src/utils/quota/textQuotaManager.ts`: text quota reservation and release.
 - `src/utils/chat/textQuotaState.ts`: per-trigger reservation state and release helper.

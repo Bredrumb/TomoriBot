@@ -1,3 +1,4 @@
+import type { StreamingContext } from "@/types/tool/interfaces";
 import { log } from "../utils/misc/logger";
 import type {
   Tool,
@@ -131,8 +132,9 @@ class ToolRegistryImpl implements ToolRegistryInterface {
   async getAvailableToolsWithMCP(
     provider: string,
     stateForContext: ToolStateForContext,
+    streamingContext?: Pick<StreamingContext, "spokenTurn">,
   ): Promise<AvailableToolsWithMCP> {
-    return getAvailableToolsWithMCPFromRegistry(this.tools.values(), provider, stateForContext);
+    return getAvailableToolsWithMCPFromRegistry(this.tools.values(), provider, stateForContext, streamingContext);
   }
 
   getAllTools(): Tool[] {
@@ -158,7 +160,12 @@ class ToolRegistryImpl implements ToolRegistryInterface {
     return tool?.requiresFollowUp ?? false;
   }
 
-  async executeTool(toolName: string, args: Record<string, unknown>, context: ToolContext): Promise<ToolResult> {
+  async executeTool(
+    toolName: string,
+    args: Record<string, unknown>,
+    context: ToolContext,
+    onStart?: () => void,
+  ): Promise<ToolResult> {
     const startTime = Date.now();
     const resolvedToolName = resolveBuiltInToolAlias(toolName);
     const unavailable = (): ToolResult => ({
@@ -177,7 +184,7 @@ class ToolRegistryImpl implements ToolRegistryInterface {
     if (serverId) {
       try {
         const guildMcpManager = getGuildMcpManager();
-        const routing = await guildMcpManager.getGuildMCPRouting(serverId);
+        const routing = await guildMcpManager.getGuildMCPRouting(serverId, !context.streamContext?.spokenTurn);
         const current = await refreshToolExecutionContext(context);
         if (!current) return unavailable();
         context = current;
@@ -240,7 +247,7 @@ class ToolRegistryImpl implements ToolRegistryInterface {
       }
     }
 
-    return this.executeBuiltInTool(resolvedToolName, resolvedArgs, context, startTime);
+    return this.executeBuiltInTool(resolvedToolName, resolvedArgs, context, startTime, onStart);
   }
 
   // Aliases and opaque targets must be resolved before reviewing effects, so effect checks see the canonical tool
@@ -257,6 +264,7 @@ class ToolRegistryImpl implements ToolRegistryInterface {
     args: Record<string, unknown>,
     context: ToolContext,
     startTime: number,
+    onStart?: () => void,
   ): Promise<ToolResult> {
     if (context.isExecutionCancelled?.()) return { success: false };
     const tool = this.getTool(toolName);
@@ -295,6 +303,7 @@ class ToolRegistryImpl implements ToolRegistryInterface {
       if (context.isExecutionCancelled?.()) return { success: false };
       log.info(`Executing built-in tool: ${toolName} (${tool.category}) for provider ${context.provider}`);
 
+      onStart?.();
       const result = await tool.execute(args, context);
       const executionTime = Date.now() - startTime;
 
@@ -445,6 +454,7 @@ export async function requiresFollowUp(functionName: string, serverId?: number):
 export async function getAvailableToolsWithMCP(
   provider: string,
   stateForContext: ToolStateForContext,
+  streamingContext?: Pick<StreamingContext, "spokenTurn">,
 ): Promise<AvailableToolsWithMCP> {
-  return ToolRegistry.getAvailableToolsWithMCP(provider, stateForContext);
+  return ToolRegistry.getAvailableToolsWithMCP(provider, stateForContext, streamingContext);
 }

@@ -122,7 +122,7 @@ class GuildMcpManager {
 
   // Tool names alone never grant reserved-tool ownership because only a unique registration matching the family's
   // server_type may replace it.
-  async getGuildMCPRouting(serverId: number): Promise<GuildMcpRouting> {
+  async getGuildMCPRouting(serverId: number, includeRoutes = true): Promise<GuildMcpRouting> {
     const read = await getGuildMcpConfigReadResult(serverId);
     if (read.status !== "fresh") throw new Error("Current MCP registrations unavailable");
     // A prose linter only reviews drafts; author routing would let the model call it (or a sibling
@@ -130,12 +130,13 @@ class GuildMcpManager {
     const configs = read.configs.filter(
       (config) => config.server_id === serverId && config.is_enabled && config.server_type !== "prose_linter",
     );
-    const reserved = ToolRegistry.getReservedToolNames();
     const replaced = new Set(
       configs
         .map((config) => config.server_type)
         .filter((type): type is string => type === "url_fetcher" || type === "web_search"),
     );
+    if (!includeRoutes) return { replaced, routes: new Map() };
+    const reserved = ToolRegistry.getReservedToolNames();
     const candidates = new Map<string, GuildMcpRoute[]>();
     for (const config of configs) {
       if (

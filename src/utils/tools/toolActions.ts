@@ -31,7 +31,7 @@ export function toolSuppressesTyping(tool: Tool | undefined, args: Record<string
 
 type ToolActionStreamContext = Pick<
   StreamingContext,
-  "disableAllTools" | "disableReminderTool" | "disableTaskCreation" | "disableRecentMessageReplyTool"
+  "disableAllTools" | "disableReminderTool" | "disableTaskCreation" | "disableRecentMessageReplyTool" | "spokenTurn"
 > & { deliberateToolAllowedNames?: readonly string[] | null };
 
 function getAvailableToolActions(
@@ -43,18 +43,22 @@ function getAvailableToolActions(
   if (tool.name === "manage_task" && streamContext?.disableReminderTool) return [];
   if (tool.name === "manage_long_term_memory" && !config.self_teaching_enabled) return [];
 
+  const actions =
+    tool.name === "manage_task" && streamContext?.spokenTurn
+      ? CREATE_ACTIONS
+      : (tool.parameters.properties.action?.enum ?? []);
   const selectors = streamContext?.deliberateToolAllowedNames;
   const eligibleActions = selectors?.length
     ? new Set(
         selectors.flatMap((selector) => {
           const group = getActionSelector(selector);
           if (group) return group.name === tool.name ? group.actions : [];
-          return selector === tool.name ? (tool.parameters.properties.action?.enum ?? []) : [];
+          return selector === tool.name ? actions : [];
         }),
       )
     : undefined;
 
-  return (tool.parameters.properties.action?.enum ?? []).filter((action) => {
+  return actions.filter((action) => {
     if (eligibleActions && !eligibleActions.has(action)) return false;
     if (tool.name === "manage_task" && action === "create") return !streamContext?.disableTaskCreation;
     if (tool.name !== "manage_message") return true;
@@ -72,12 +76,14 @@ export function applyToolActionAvailability(
   if (!tool.withActions) return tool;
   const actions = getAvailableToolActions(tool, config, streamContext);
   if (actions.length === 0) return null;
+  if (tool.name === "manage_task" && streamContext?.spokenTurn) return tool.withActions(actions, true);
   return actions.length === tool.parameters.properties.action?.enum?.length ? tool : tool.withActions(actions);
 }
 
 export function getAvailableToolSelectors(tool: Tool): string[] {
   if (!tool.withActions) return [tool.name];
-  const actions = tool.parameters.properties.action?.enum ?? [];
+  const actions: readonly string[] =
+    tool.parameters.properties.action?.enum ?? (tool.name === "manage_task" ? CREATE_ACTIONS : []);
   return [
     ...(getActionSelector(tool.name) ? [] : [tool.name]),
     ...[...ACTION_SELECTORS].flatMap(([selector, group]) =>

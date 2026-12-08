@@ -40,6 +40,7 @@ export function buildImageSearchTextFallback(input: {
   return {
     success: true,
     message: input.message,
+    lookupText: input.formattedResults,
     data: {
       results: input.formattedResults,
       imagesFiltered: input.filteredCount,

@@ -48,6 +48,7 @@ function createRequest(overrides: Partial<Parameters<typeof startStmSummarizer>[
     channelId,
     personaId: 1,
     enabled: true,
+    spoken: false,
     internalServerId: statScope.serverId,
     triggererUserId: statScope.userId,
     lineageId: statScope.lineageId,
@@ -114,6 +115,23 @@ describe("background STM summaries", () => {
   afterEach(() => {
     stm.invalidateShortTermMemory(userId, channelId, 1);
     for (const spy of restores.splice(0)) spy.mockRestore();
+  });
+
+  it.each([
+    { spoken: true, incremented: 10, cached: 20, due: false },
+    { spoken: true, incremented: 20, cached: 10, due: false },
+    { spoken: true, incremented: 20, cached: 20, due: true },
+    { spoken: false, incremented: 10, cached: 10, due: true },
+  ])("uses the turn's cadence with both counts: %j", async ({ spoken, incremented, cached, due }) => {
+    serverEntry.turnsSinceRefresh = cached;
+    const summarize = spyOn(featureExecutors, "generateConversationSummaryForProvider").mockResolvedValue({
+      summary: "Updated",
+    });
+    restores.push(summarize, spyOn(stm, "persistStmSummarization").mockResolvedValue(true));
+
+    await startStmSummarizer(createRequest({ serverId, spoken, ready: Promise.resolve(incremented) }));
+
+    expect(summarize).toHaveBeenCalledTimes(due ? 1 : 0);
   });
 
   it("uses the fetched boundary for gaps and retains neutral voice with an override", async () => {

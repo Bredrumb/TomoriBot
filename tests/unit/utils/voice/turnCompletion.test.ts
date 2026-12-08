@@ -1,15 +1,24 @@
 import { expect, spyOn, test } from "bun:test";
 import { transcribeWithElevenLabs } from "@/utils/audio/elevenLabsStt";
 import { encodeWavMono } from "@/utils/voice/audio";
-import { classifyTurnCompletion, readSegmentTranscript, renderTranscriptParts } from "@/utils/voice/turnCompletion";
+import {
+  classifyTurnCompletion,
+  classifyVoiceOverlap,
+  readSegmentTranscript,
+  renderTranscriptParts,
+} from "@/utils/voice/turnCompletion";
 
 test("classifies English and Japanese cues with their packet-relative holds", () => {
   const failures: string[] = [];
   const cases = [
-    { text: "I was thinking about, um.", holdClass: "incomplete", holdMs: 2000 },
-    { text: "and", holdClass: "incomplete", holdMs: 2000 },
-    { text: "Well.", lastSegment: "Well.", joined: "My idea. Well.", holdClass: "incomplete", holdMs: 2000 },
-    { text: "I wanted to…", holdClass: "incomplete", holdMs: 2000 },
+    { text: "I was thinking about, um.", holdClass: "incomplete", holdMs: 2500 },
+    { text: "I was thinking, ummmm.", holdClass: "incomplete", holdMs: 2500 },
+    { text: "Uhhhhh.", holdClass: "incomplete", holdMs: 2500 },
+    { text: "I was thinking, hmmmm.", holdClass: "incomplete", holdMs: 2500 },
+    { text: "It was a plum.", holdClass: "neutral", holdMs: 700 },
+    { text: "and", holdClass: "incomplete", holdMs: 2500 },
+    { text: "Well.", lastSegment: "Well.", joined: "My idea. Well.", holdClass: "incomplete", holdMs: 2500 },
+    { text: "I wanted to…", holdClass: "incomplete", holdMs: 2500 },
     { text: "What's it for?", holdClass: "complete", holdMs: 0 },
     { text: "I went to the store.", holdClass: "neutral", holdMs: 700 },
     { text: "so", holdClass: "neutral", holdMs: 700 },
@@ -19,13 +28,23 @@ test("classifies English and Japanese cues with their packet-relative holds", ()
     { text: "yes I can", holdClass: "neutral", holdMs: 700 },
     { text: "come in", holdClass: "neutral", holdMs: 700 },
     { text: "hold on,", holdClass: "wait", holdMs: 10000 },
+    { text: "Give me a sec.", holdClass: "wait", holdMs: 10000 },
     { text: "Got it.", lastReply: "Can you take a look?", holdClass: "complete", holdMs: 0 },
     { text: "Got it.", lastReply: "I found it.", holdClass: "neutral", holdMs: 700 },
-    { text: "昨日、えっと。", holdClass: "incomplete", holdMs: 2000 },
-    { text: "あのね", holdClass: "incomplete", holdMs: 2000 },
-    { text: "それでさ", holdClass: "incomplete", holdMs: 2000 },
+    { text: "昨日、えっと。", holdClass: "incomplete", holdMs: 2500 },
+    { text: "昨日、えーーっと。", holdClass: "incomplete", holdMs: 2500 },
+    { text: "昨日、う〜〜ん。", holdClass: "incomplete", holdMs: 2500 },
+    { text: "昨日、あのぉ。", holdClass: "incomplete", holdMs: 2500 },
+    { text: "あのね", holdClass: "incomplete", holdMs: 2500 },
+    { text: "それでさ", holdClass: "incomplete", holdMs: 2500 },
     { text: "昨日ね", holdClass: "neutral", holdMs: 600 },
     { text: "教えて", holdClass: "neutral", holdMs: 600 },
+    { text: "この本を読んで。", holdClass: "neutral", holdMs: 600 },
+    { text: "ちょっと泳いで。", holdClass: "neutral", holdMs: 600 },
+    { text: "先に進んでね", holdClass: "neutral", holdMs: 600 },
+    { text: "電車で", holdClass: "incomplete", holdMs: 2500 },
+    { text: "みかんで", holdClass: "incomplete", holdMs: 2500 },
+    { text: "お願いで", holdClass: "incomplete", holdMs: 2500 },
     { text: "明日雨だって", holdClass: "neutral", holdMs: 600 },
     { text: "質問があるけど", holdClass: "neutral", holdMs: 600 },
     { text: "雨なので", holdClass: "neutral", holdMs: 600 },
@@ -36,7 +55,7 @@ test("classifies English and Japanese cues with their packet-relative holds", ()
     { text: "うん", lastReply: "そうなんですか？", holdClass: "complete", holdMs: 0 },
     { text: "うん", holdClass: "neutral", holdMs: 600 },
     { text: "OK", lang: "jpn", holdClass: "neutral", holdMs: 600 },
-    { text: "和食 um.", lastSegment: "um.", holdClass: "incomplete", holdMs: 2000 },
+    { text: "和食 um.", lastSegment: "um.", holdClass: "incomplete", holdMs: 2500 },
   ];
   for (const { text, joined, lastSegment, lang, lastReply, holdClass, holdMs } of cases) {
     const actual = classifyTurnCompletion(joined ?? text, lastSegment ?? text, lang, lastReply);
@@ -45,6 +64,41 @@ test("classifies English and Japanese cues with their packet-relative holds", ()
     }
   }
   expect(failures).toEqual([]);
+});
+
+test.each([
+  ["Ummmm.", "We went to the park.", "backchannel"],
+  ["Yeah, yeaaahhh.", "We went to the park.", "backchannel"],
+  ["Uh-huh, uh-huh.", "We went to the park.", "backchannel"],
+  ["Yeah, but wait.", "We went to the park.", "content"],
+  ["Yeah.", "Want to keep going?", "answer"],
+  ["Uh-uh.", "Want to keep going?", "stop"],
+  ["えーっと。", "昨日は公園に行ったよ。", "backchannel"],
+  ["う〜〜ん。", "昨日は公園に行ったよ。", "backchannel"],
+  ["うん、うん、うん。", "昨日は公園に行ったよ。", "backchannel"],
+  ["うん、それで？", "昨日は公園に行ったよ。", "content"],
+  ["うん。", "続きも聞きたい？", "answer"],
+  ["ううん。", "続きも聞きたい？", "stop"],
+] as const)("classifies overlapping %p after %p as %p", (input, lastClause, classification) => {
+  expect(classifyVoiceOverlap(input, lastClause)).toBe(classification);
+});
+
+test.each([
+  ["I found it.", 0.51, "complete", 0, "complete"],
+  ["I found it.", 0.5, "incomplete", 2500, "incomplete"],
+  ["I found it.", 0, "incomplete", 2500, "incomplete"],
+  ["What's it for?", 0.5, "neutral", 700, undefined],
+  ["I found it, but", 1, "neutral", 700, undefined],
+  ["明日雨ですか？", 0, "neutral", 600, undefined],
+  ["What's it for?", 1, "complete", 0, undefined],
+  ["I found it, but", 0, "incomplete", 2500, undefined],
+  ["Hang on", 1, "wait", 10000, undefined],
+] as const)("combines the transcript %p with score %p", (text, probability, holdClass, holdMs, modelDecision) => {
+  expect(classifyTurnCompletion(text, text, undefined, undefined, probability)).toEqual({
+    holdClass,
+    holdMs,
+    modelDecision,
+  });
 });
 
 test("uses Scribe types, strips other stage directions, and filters only short hallucinations", () => {

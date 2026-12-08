@@ -13,7 +13,7 @@ export async function postVoiceTurnCaption(
     return await sendUserTranscriptViaWebhook(
       channel,
       speaker.displayName,
-      speaker.user.displayAvatarURL({ size: 64, extension: "png" }),
+      speaker.displayAvatarURL({ size: 64, extension: "png" }),
       trigger.content,
       signal,
       canPublish,

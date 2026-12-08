@@ -1,7 +1,7 @@
 import type { Message } from "discord.js";
 import type { TomoriState } from "@/types/db/schema";
-import { configRepository, llmModelRepo } from "@/utils/db/repositories";
-import { loadVoiceSampleById } from "@/utils/db/repositories/SpeechRepository";
+import { llmModelRepo } from "@/utils/db/repositories";
+import { loadSpeechRoutingPolicy, loadVoiceSampleById } from "@/utils/db/repositories/SpeechRepository";
 import { CredentialUnavailableError, PersonalProviderRequiredError } from "@/utils/provider/credentialResolver";
 import { GenerationModelUnavailableError } from "@/utils/provider/generationModels";
 import { isCustomProvider } from "@/utils/provider/customProviderUtils";
@@ -10,6 +10,8 @@ import { resolveTextCredentialState, resolveTextRouteCredentials } from "@/utils
 import { resolveStoredVoiceSource } from "@/utils/speech/voiceSourceResolution";
 import { findProviderRequestDeniedError } from "@/utils/provider/providerUsage";
 import { applyPersonalProviderSelectionsToTomoriState } from "@/utils/provider/personalProviderRuntime";
+
+export const VOICE_TOOL_NAMES = ["web_search", "fetch_url", "manage_task", "interact_with_channel", "hang_up"] as const;
 
 async function resolveVoiceText(
   persona: TomoriState,
@@ -65,7 +67,8 @@ async function resolveVoiceText(
 async function resolveReplyVoice(
   persona: TomoriState & { persona_id: number },
   userId: number | null,
-  serverConnectionId?: number,
+  serverConnectionId: number | undefined,
+  policy: ReturnType<typeof loadSpeechRoutingPolicy>,
 ) {
   const serverId = persona.server_id;
   const targets = await resolveSpeechTargets(
@@ -74,6 +77,7 @@ async function resolveReplyVoice(
     undefined,
     Boolean(persona.speech_voice_id?.trim()),
     serverConnectionId,
+    policy,
   );
   const voice = resolveStoredVoiceSource(targets, persona);
   if (!voice) return { failureReason: targets.failureReason ?? "no_voice" } as const;
@@ -103,20 +107,21 @@ export async function resolveVoiceTurnRoutes(params: {
   forJoin?: boolean;
 }) {
   const { persona, channel, userId, needsTranscription } = params;
-  const config = await configRepository.getSpeechConfig(persona.server_id);
+  const { config } = persona;
+  const policy = loadSpeechRoutingPolicy(persona.server_id, userId);
   const [text, transcription, speech] = await Promise.all([
-    resolveVoiceText(persona, channel, userId, config?.voice_llm_id, params.forJoin ?? false),
+    resolveVoiceText(persona, channel, userId, config.voice_llm_id, params.forJoin ?? false),
     needsTranscription
-      ? resolveTranscriptionRoute(persona.server_id, userId, config?.voice_stt_connection_id ?? undefined)
+      ? resolveTranscriptionRoute(persona.server_id, userId, config.voice_stt_connection_id ?? undefined, policy)
       : null,
-    resolveReplyVoice(persona, userId, config?.voice_tts_connection_id ?? undefined),
+    resolveReplyVoice(persona, userId, config.voice_tts_connection_id ?? undefined, policy),
   ]);
   return {
     text,
     transcription,
     speech,
-    textOverrideId: config?.voice_llm_id ?? undefined,
-    replySpeakerTurns: config?.voice_reply_speaker_turns,
+    textOverrideId: config.voice_llm_id ?? undefined,
+    speakerTurns: config.voice_reply_speaker_turns,
   };
 }
 

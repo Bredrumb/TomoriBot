@@ -9,6 +9,7 @@ import {
 } from "discord.js";
 import { log, ColorCode } from "../utils/misc/logger";
 import { serverScheduleRepository } from "@/utils/db/repositories";
+import { clusterHolderId } from "@/utils/cluster/shardLeases";
 import type { ShardTopology } from "@/utils/discord/shardOwnership";
 import {
   assertScheduledWorkActive,
@@ -18,12 +19,13 @@ import {
 } from "@/timers/scheduledWorkContext";
 
 import type { ReminderRow } from "../types/db/schema";
-import { calculateLateness } from "@/utils/text/processors/timeUtils";
+import { buildReminderData, tryVoiceReminder } from "@/utils/voice/voiceReminders";
 import { tomoriChat } from "../events/messageCreate/tomoriChat";
 import { createStandardEmbed, truncateForEmbedDescription } from "../utils/discord/embedHelper";
 import { getCachedAllPersonas } from "../utils/cache/tomoriStateCache";
 import { getCachedBlacklistStatus, getCachedUserRow } from "../utils/cache/userCache";
 import { ensureDiscordUserMention, sendPersonaMention } from "../utils/discord/mentionHelper";
+import { sendChannelMessageOnce } from "@/utils/discord/webhook/singleAttemptMessage";
 import { seedTurnAnchor } from "@/utils/discord/turnAnchor";
 import { isMissingChannelAccessError } from "@/utils/discord/resolveSendableChannel";
 import { isBridgeUserId } from "../utils/bridges";
@@ -138,6 +140,7 @@ export class ReminderProcessor {
   constructor(
     client: Client,
     private readonly topology?: ShardTopology,
+    private readonly ownerId = clusterHolderId,
   ) {
     this.client = client;
   }
@@ -145,7 +148,7 @@ export class ReminderProcessor {
   public async loadDueReminders(work?: ScheduledWorkContext): Promise<ReminderRow[]> {
     if (!canRunScheduledWork(work)) return [];
     try {
-      const dueReminders = (await serverScheduleRepository.getDueReminders(this.topology)) ?? [];
+      const dueReminders = (await serverScheduleRepository.getDueReminders(this.topology, this.ownerId)) ?? [];
       if (dueReminders.length > 0) log.info(`Processing ${dueReminders.length} due reminder(s)`);
       return dueReminders;
     } catch (error) {
@@ -169,6 +172,10 @@ export class ReminderProcessor {
   }
 
   private async executeReminderInContext(reminder: ReminderRow, work?: ScheduledWorkContext): Promise<void> {
+    if (reminder.voice_check_up_id !== undefined) {
+      await this.executeVoiceCheckUp(reminder, reminder.voice_check_up_id, work);
+      return;
+    }
     try {
       assertScheduledWorkActive(work);
       if (reminder.reminder_id && this.activeReminderIds.has(reminder.reminder_id)) {
@@ -194,154 +201,59 @@ export class ReminderProcessor {
         }
       }
 
-      const creatorDiscId = reminder.created_by_user_disc_id ?? undefined;
-      if (
-        creatorDiscId &&
-        reminder.server_disc_id &&
-        !reminder.server_is_dm_channel &&
-        (await getCachedBlacklistStatus(reminder.server_disc_id, creatorDiscId))
-      ) {
+      if (await this.isCreatorBlacklisted(reminder)) {
         assertScheduledWorkActive(work);
         log.info(`Reminder ${reminder.reminder_id} skipped because its creator is blacklisted in this server.`);
         await this.skipOccurrenceSilently(reminder);
         return;
       }
+      assertScheduledWorkActive(work);
 
       log.info(
         `Executing reminder ${reminder.reminder_id} for user ${reminder.user_nickname} (${reminder.user_discord_id})`,
       );
 
-      let channel: Channel | null;
+      const quotaKey = `reminder:${reminder.reminder_id}:${reminder.reminder_time.getTime()}`;
+      const spokenSettled = Promise.withResolvers<boolean>();
+      const reminderId = reminder.reminder_id;
       try {
-        channel = await this.client.channels.fetch(reminder.channel_disc_id);
-      } catch (error) {
-        const missingAccess = isMissingChannelAccessError(error);
-        if (!missingAccess && (!(error instanceof DiscordAPIError) || error.code !== RESTJSONErrorCodes.UnknownChannel))
-          throw error;
-        assertScheduledWorkActive(work);
-        await this.handleReminderExecutionFailure(
+        const heard = await tryVoiceReminder(
           reminder,
-          missingAccess ? "Discord denied access to the reminder channel" : "Discord reported an unknown channel",
-          work,
-          false,
+          quotaKey,
+          async (fallback) => {
+            if (reminderId !== undefined && (await spokenSettled.promise)) {
+              await serverScheduleRepository.finishSpokenReminderCheckUp(
+                reminderId,
+                reminder.reminder_time,
+                this.ownerId,
+                fallback,
+              );
+            }
+          },
+          work?.signal,
         );
-        return;
-      }
-      assertScheduledWorkActive(work);
-
-      if (!channel) {
-        log.error(`Channel ${reminder.channel_disc_id} not found for reminder ${reminder.reminder_id}`);
-        await this.handleReminderExecutionFailure(reminder, `Channel not found: ${reminder.channel_disc_id}`, work);
-        return;
-      }
-
-      if (!channel.isTextBased()) {
-        log.error(`Channel ${reminder.channel_disc_id} is not text-based for reminder ${reminder.reminder_id}`);
-        await this.handleReminderExecutionFailure(reminder, "Channel is not text-based", work);
-        return;
-      }
-
-      let lastMessage: Message | undefined;
-      try {
-        const messages = await channel.messages.fetch({ limit: 1 });
-        lastMessage = messages.first();
-      } catch (fetchError) {
-        assertScheduledWorkActive(work);
-        log.error(
-          `Failed to fetch last message from channel ${reminder.channel_disc_id} for reminder ${reminder.reminder_id}:`,
-          fetchError,
-        );
-      }
-      assertScheduledWorkActive(work);
-
-      if (!lastMessage && channel.isSendable()) {
-        lastMessage =
-          (await seedTurnAnchor(channel, `reminder ${reminder.reminder_id}`, () => canRunScheduledWork(work))) ??
-          undefined;
-      }
-      assertScheduledWorkActive(work);
-
-      if (!lastMessage) {
-        log.warn(
-          `No messages found in channel ${reminder.channel_disc_id} for reminder ${reminder.reminder_id}, sending error embed instead`,
-        );
-        await this.handleReminderExecutionFailure(reminder, "No messages found in channel for context", work);
-        return;
+        if (heard) {
+          if (reminderId === undefined || reminder.self_reminder) {
+            await this.settleDeliveredOccurrence(reminder, work);
+          } else {
+            const repetition = getReminderRepetition(reminder);
+            const next = repetition ? getNextRecurringOccurrence(reminder, repetition, true) : null;
+            spokenSettled.resolve(
+              await serverScheduleRepository.settleSpokenReminder(
+                reminderId,
+                reminder.reminder_time,
+                next,
+                this.ownerId,
+              ),
+            );
+          }
+          return;
+        }
+      } finally {
+        spokenSettled.resolve(false);
       }
 
-      const currentTime = new Date();
-      const lateness = calculateLateness(reminder.reminder_time, currentTime);
-
-      log.info(`About to call tomoriChat for reminder ${reminder.reminder_id}:`);
-      log.info(`- Last message author: ${lastMessage.author.username} (bot: ${lastMessage.author.bot})`);
-      log.info(`- Last message ID: ${lastMessage.id}`);
-      log.info(`- Reminder recipient ID: ${reminder.user_discord_id}`);
-      log.info(`- Reminder purpose: "${reminder.reminder_purpose}"`);
-      log.info(`- Lateness: ${lateness || "none"}`);
-
-      const reminderStartTime = Date.now();
-      const isSelfReminder = reminder.self_reminder === true;
-      const textQuotaTriggerKey = `reminder:${reminder.reminder_id}:${reminder.reminder_time.getTime()}`;
-      this.markReminderDeliveryActive(reminder);
-      const deliveryTracker = this.createReminderDeliveryTracker({
-        reminder,
-        channel,
-        afterMessageId: lastMessage.id,
-        reminderStartTime,
-        isSelfReminder,
-        textQuotaTriggerKey,
-        work,
-      });
-
-      const disposition = await tomoriChat({
-        client: this.client,
-        message: lastMessage,
-        isFromQueue: false,
-        isManuallyTriggered: true,
-        forceReason: false,
-        reminderRecipientID: reminder.user_discord_id,
-        reminderData: {
-          reminder_purpose: reminder.reminder_purpose,
-          reminder_lateness: lateness,
-          self_reminder: isSelfReminder,
-          created_by_user_id: reminder.created_by_user_id,
-        },
-        borrowsTriggerMessage: true,
-        suppressSelfReply: true,
-        selectedPersonaId: reminder.persona_id ?? undefined,
-        isPersonaJob: false,
-        isUserImpersonation: false,
-        textQuotaSource: "system",
-        textQuotaUserDiscId: creatorDiscId,
-        textQuotaTriggerKey,
-        shouldSurfaceUserErrors: false,
-        systemTriggerIdentity:
-          reminder.server_is_dm_channel && reminder.server_disc_id
-            ? {
-                serverDiscId: reminder.server_disc_id,
-                userDiscId: reminder.server_disc_id,
-              }
-            : undefined,
-        manualStreamingContextOverrides: isSelfReminder ? undefined : { disableReminderTool: true },
-        onGenerationResult: deliveryTracker.handleGenerationResult,
-        onQueueDiscard: deliveryTracker.handleQueueDiscard,
-      });
-
-      log.info(`tomoriChat call completed for reminder ${reminder.reminder_id} (disposition: ${disposition})`);
-
-      // Defer rejected calls instead of deleting the row so transient ignored or blocked states never consume a
-      // reminder.
-      if (disposition !== "run" && disposition !== "queued") {
-        log.warn(`Reminder ${reminder.reminder_id} not executed (disposition: ${disposition}); deferring for retry.`);
-        await deliveryTracker.deferRetry(`admission_${disposition}`);
-        return;
-      }
-
-      if (disposition === "run" && !deliveryTracker.isSettled()) {
-        await deliveryTracker.deferRetry("no_generation_result");
-      } else if (disposition === "queued") {
-        log.info(`Reminder ${reminder.reminder_id} queued; DB row remains pending until queued delivery completes.`);
-      }
+      await this.deliverReminderInText(reminder, quotaKey, work);
     } catch (error) {
       if (!canRunScheduledWork(work)) {
         this.releaseReminderDelivery(reminder);
@@ -354,6 +266,170 @@ export class ReminderProcessor {
         work,
       );
       this.releaseReminderDelivery(reminder);
+    }
+  }
+
+  private async isCreatorBlacklisted(reminder: ReminderRow): Promise<boolean> {
+    return Boolean(
+      reminder.created_by_user_disc_id &&
+        reminder.server_disc_id &&
+        !reminder.server_is_dm_channel &&
+        (await getCachedBlacklistStatus(reminder.server_disc_id, reminder.created_by_user_disc_id)),
+    );
+  }
+
+  private async executeVoiceCheckUp(reminder: ReminderRow, id: string, work?: ScheduledWorkContext): Promise<void> {
+    try {
+      assertScheduledWorkActive(work);
+      const attempt = await serverScheduleRepository.claimVoiceReminderCheckUp(
+        id,
+        this.ownerId,
+        REMINDER_DELIVERY_RETRY_DELAY_MS,
+      );
+      if (attempt === undefined) return;
+      assertScheduledWorkActive(work);
+      const discard = attempt > REMINDER_DELIVERY_MAX_RETRIES || (await this.isCreatorBlacklisted(reminder));
+      if (discard || (await this.sendFallbackReminderEmbed(reminder, undefined, work, "generation", `vrc:${id}`))) {
+        // A confirmed Discord delivery can clear its claim after ownership loss because a successor would repeat it.
+        await serverScheduleRepository.completeVoiceReminderCheckUp(id, attempt);
+      }
+    } catch (error) {
+      if (canRunScheduledWork(work)) log.warn(`Error delivering voice reminder check-up ${id}`, error);
+    }
+  }
+
+  private async deliverReminderInText(
+    reminder: ReminderRow,
+    textQuotaTriggerKey: string,
+    work?: ScheduledWorkContext,
+  ): Promise<void> {
+    assertScheduledWorkActive(work);
+    const creatorDiscId = reminder.created_by_user_disc_id ?? undefined;
+    const fail = async (reason: string, attemptFallback = true) => {
+      await this.handleReminderExecutionFailure(reminder, reason, work, attemptFallback);
+    };
+    let channel: Channel | null;
+    try {
+      channel = await this.client.channels.fetch(reminder.channel_disc_id);
+    } catch (error) {
+      const missingAccess = isMissingChannelAccessError(error);
+      if (!missingAccess && (!(error instanceof DiscordAPIError) || error.code !== RESTJSONErrorCodes.UnknownChannel))
+        throw error;
+      assertScheduledWorkActive(work);
+      await fail(
+        missingAccess ? "Discord denied access to the reminder channel" : "Discord reported an unknown channel",
+        false,
+      );
+      return;
+    }
+    assertScheduledWorkActive(work);
+
+    if (!channel) {
+      log.error(`Channel ${reminder.channel_disc_id} not found for reminder ${reminder.reminder_id}`);
+      await fail(`Channel not found: ${reminder.channel_disc_id}`);
+      return;
+    }
+
+    if (!channel.isTextBased()) {
+      log.error(`Channel ${reminder.channel_disc_id} is not text-based for reminder ${reminder.reminder_id}`);
+      await fail("Channel is not text-based");
+      return;
+    }
+
+    let lastMessage: Message | undefined;
+    try {
+      const messages = await channel.messages.fetch({ limit: 1 });
+      lastMessage = messages.first();
+    } catch (fetchError) {
+      assertScheduledWorkActive(work);
+      log.error(
+        `Failed to fetch last message from channel ${reminder.channel_disc_id} for reminder ${reminder.reminder_id}:`,
+        fetchError,
+      );
+    }
+    assertScheduledWorkActive(work);
+
+    if (!lastMessage && channel.isSendable()) {
+      lastMessage =
+        (await seedTurnAnchor(channel, `reminder ${reminder.reminder_id}`, () => canRunScheduledWork(work))) ??
+        undefined;
+    }
+    assertScheduledWorkActive(work);
+
+    if (!lastMessage) {
+      log.warn(
+        `No messages found in channel ${reminder.channel_disc_id} for reminder ${reminder.reminder_id}, sending error embed instead`,
+      );
+      await fail("No messages found in channel for context");
+      return;
+    }
+
+    const reminderData = buildReminderData(reminder);
+    const lateness = reminderData.reminder_lateness;
+
+    log.info(`About to call tomoriChat for reminder ${reminder.reminder_id}:`);
+    log.info(`- Last message author: ${lastMessage.author.username} (bot: ${lastMessage.author.bot})`);
+    log.info(`- Last message ID: ${lastMessage.id}`);
+    log.info(`- Reminder recipient ID: ${reminder.user_discord_id}`);
+    log.info(`- Reminder purpose: "${reminder.reminder_purpose}"`);
+    log.info(`- Lateness: ${lateness || "none"}`);
+
+    const reminderStartTime = Date.now();
+    const isSelfReminder = reminder.self_reminder === true;
+    this.markReminderDeliveryActive(reminder);
+    const deliveryTracker = this.createReminderDeliveryTracker({
+      reminder,
+      channel,
+      afterMessageId: lastMessage.id,
+      reminderStartTime,
+      isSelfReminder,
+      textQuotaTriggerKey,
+      work,
+    });
+
+    const disposition = await tomoriChat({
+      client: this.client,
+      message: lastMessage,
+      isFromQueue: false,
+      isManuallyTriggered: true,
+      forceReason: false,
+      reminderRecipientID: reminder.user_discord_id,
+      reminderData,
+      borrowsTriggerMessage: true,
+      suppressSelfReply: true,
+      selectedPersonaId: reminder.persona_id ?? undefined,
+      isPersonaJob: false,
+      isUserImpersonation: false,
+      textQuotaSource: "system",
+      textQuotaUserDiscId: creatorDiscId,
+      textQuotaTriggerKey,
+      shouldSurfaceUserErrors: false,
+      systemTriggerIdentity:
+        reminder.server_is_dm_channel && reminder.server_disc_id
+          ? {
+              serverDiscId: reminder.server_disc_id,
+              userDiscId: reminder.server_disc_id,
+            }
+          : undefined,
+      manualStreamingContextOverrides: isSelfReminder ? undefined : { disableReminderTool: true },
+      onGenerationResult: deliveryTracker.handleGenerationResult,
+      onQueueDiscard: deliveryTracker.handleQueueDiscard,
+    });
+
+    log.info(`tomoriChat call completed for reminder ${reminder.reminder_id} (disposition: ${disposition})`);
+
+    // Defer rejected calls instead of deleting the row so transient ignored or blocked states never consume a
+    // reminder.
+    if (disposition !== "run" && disposition !== "queued") {
+      log.warn(`Reminder ${reminder.reminder_id} not executed (disposition: ${disposition}).`);
+      await deliveryTracker.deferRetry(`admission_${disposition}`);
+      return;
+    }
+
+    if (disposition === "run" && !deliveryTracker.isSettled()) {
+      await deliveryTracker.deferRetry("no_generation_result");
+    } else if (disposition === "queued") {
+      log.info(`Reminder ${reminder.reminder_id} queued; DB row remains pending until queued delivery completes.`);
     }
   }
 
@@ -459,10 +535,12 @@ export class ReminderProcessor {
       if (canRunScheduledWork(work) || !canSettleScheduledWork(work)) throw error;
       log.warn(`Reminder ${reminder.reminder_id}: mention check interrupted during drain`, error);
     }
+    await this.settleDeliveredOccurrence(reminder, work);
+  }
+
+  private async settleDeliveredOccurrence(reminder: ReminderRow, work?: ScheduledWorkContext): Promise<void> {
     if (!canSettleScheduledWork(work)) return;
-
     const repetition = getReminderRepetition(reminder);
-
     const nextOccurrence = repetition ? getNextRecurringOccurrence(reminder, repetition, true) : null;
     if (nextOccurrence && reminder.reminder_id) {
       const rescheduled = await serverScheduleRepository.rescheduleReminder(reminder.reminder_id, nextOccurrence);
@@ -693,9 +771,10 @@ export class ReminderProcessor {
 
   private async sendFallbackReminderEmbed(
     reminder: ReminderRow,
-    footerKey: string,
+    footerKey: string | undefined,
     work?: ScheduledWorkContext,
     cause: FallbackCause = "generation",
+    nonce?: string,
   ): Promise<boolean> {
     try {
       assertScheduledWorkActive(work);
@@ -736,7 +815,7 @@ export class ReminderProcessor {
           ? undefined
           : reminder.user_discord_id;
 
-      await (channel as TextChannel).send({
+      const payload = {
         ...(mentionUserId ? { content: `<@${mentionUserId}>` } : {}),
         embeds: [embed],
         ...(mentionUserId
@@ -744,11 +823,19 @@ export class ReminderProcessor {
               allowedMentions: {
                 users: [mentionUserId],
                 roles: [],
-                parse: [],
+                parse: [] as const,
               },
             }
           : {}),
-      });
+      };
+      if (nonce) {
+        if (channel.isDMBased() || !channel.isSendable()) return false;
+        await sendChannelMessageOnce(channel, { ...payload, nonce, enforceNonce: true }, () =>
+          assertScheduledWorkActive(work),
+        );
+      } else {
+        await (channel as TextChannel).send(payload);
+      }
       return true;
     } catch (fallbackError) {
       assertScheduledWorkActive(work);

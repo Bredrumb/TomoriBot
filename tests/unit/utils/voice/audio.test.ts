@@ -24,7 +24,7 @@ describe("voice audio helpers", () => {
   it("converts a five-second synthesized WAV to Opus with audio in the partial final frame", async () => {
     const durationSeconds = 5.01;
     const synthesizeClause = createClauseSynthesizer(async () => createSpeechWav(durationSeconds));
-    const frames = (await synthesizeClause("Bring the map.")) ?? [];
+    const frames = (await synthesizeClause("Bring the map."))?.frames ?? [];
     expect(frames.length).toBe(Math.ceil(durationSeconds * 50));
     const decoded = decodeOpusFramesToMonoPcm(frames);
     expect(decoded.length).toBe(frames.length * 960);
@@ -44,6 +44,40 @@ describe("voice audio helpers", () => {
     for await (const frame of playback) frames.push(frame);
     expect(playback.clauses).toBe(1);
     expect(frames.length).toBe(durationSeconds * 50);
+  });
+
+  it.each([
+    "buffered",
+    "streamed",
+  ])("keeps the final word when %s speech is cut off during trailing silence", async (route) => {
+    const sampleRate = 24_000;
+    const pcm = new Int16Array(sampleRate * 0.6);
+    const voice = createSpeechWav(0.16).subarray(44);
+    pcm.set(new Int16Array(voice.buffer, voice.byteOffset, voice.length / 2), sampleRate * 0.1);
+    const synthesize = createClauseSynthesizer(async () => encodeWavMono(pcm, sampleRate));
+    const playback = createSpokenReplyPlayback(async (clause, emit, signal) => {
+      if (route === "buffered") return synthesize(clause, signal);
+      const bytes = new Uint8Array(pcm.buffer);
+      await createVoiceAudioConsumer(emit)(new Response(bytes), { codec: "pcm16", sampleRate }, bytes.length, signal);
+    }, 2000);
+    const reply = "Most people find the attic eerie.";
+    playback.push(reply, true);
+    playback.end();
+
+    const queued: Buffer[] = [];
+    for await (const packet of playback) queued.push(packet);
+    const read = () => queued.shift() ?? null;
+    for (let frame = 0; frame < 4; frame++) {
+      playback.readPacket(read);
+      playback.packetDispatched(true);
+    }
+    expect(playback.heardText).toBe("");
+    for (let frame = 4; frame < 17; frame++) {
+      playback.readPacket(read);
+      playback.packetDispatched(true);
+    }
+    expect(queued.length).toBeGreaterThan(0);
+    expect(playback.heardText).toBe(reply);
   });
 
   it("decodes split PCM samples while the stream is open and preserves the last partial Opus frame", async () => {

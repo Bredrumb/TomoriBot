@@ -68,6 +68,37 @@ export interface DeliveredStreamMessage {
   webhookId: string | null;
 }
 
+export interface SpokenTurn {
+  reunionSpeakers: Set<string>;
+  lookups?: {
+    results: import("@/utils/chat/recentLookupResults").RecentLookupResults;
+    sources: readonly import("@/utils/chat/recentLookupResults").LookupSource[];
+    canRecord: () => boolean;
+  };
+  minimal: boolean;
+  toolNames: readonly string[];
+  onToolStart: (toolName: string, mode?: unknown) => (() => void) | undefined;
+  onModelAttempt?: (provider: string, model: string) => void;
+  speakerTurns?: number;
+  history: readonly SimplifiedMessageForContext[];
+  selectStmHistory: (messages: SimplifiedMessageForContext[]) => Promise<SimplifiedMessageForContext[] | null>;
+  textSource?: import("@/utils/voice/voiceSession").VoiceTextSource;
+  replyHeard: Promise<string | null>;
+  requestHangUp?: () => boolean;
+  channelPost?: { delivery?: Promise<import("@/utils/discord/webhook/personaPost").PersonaPostOutcome["status"]> };
+  canSendChannelMessage?: () => boolean;
+  registerChannelLookAudience?: (allowsListeners: () => boolean, privateReply: boolean) => void;
+  recordChannelLook?: (outcome: import("@/utils/voice/voiceDiagnostics").ChannelLookOutcome) => void;
+  recordReminder?: (id: number) => void;
+  textTap: (chunk: string, final?: boolean) => string;
+  canPublishText: () => Promise<boolean>;
+  replyStarted: () => boolean;
+  admit: () => Promise<boolean>;
+  waitForCommit?: () => Promise<boolean>;
+  continuing?: boolean;
+  unprompted?: boolean;
+}
+
 export interface StreamingContext {
   personaSprites?: StructuredContextItem["personaSprites"];
   deliveryMode?: import("@/utils/discord/webhook/personaPost").PersonaDeliveryMode;
@@ -103,14 +134,7 @@ export interface StreamingContext {
   retryStreamInterruption?: boolean;
   disableAllTools?: boolean;
   // The reply is played through a voice channel, so the turn drops media nobody can perceive and caps its output.
-  replyWillBeSpoken?: boolean;
-  replySpeakerTurns?: number;
-  spokenHistory?: readonly SimplifiedMessageForContext[];
-  spokenTextTap?: (chunk: string, final?: boolean) => string;
-  canPublishSpokenText?: () => Promise<boolean>;
-  spokenReplyStarted?: () => boolean;
-  admitSpokenTurn?: () => Promise<boolean>;
-  continuingSpokenTurn?: boolean;
+  spokenTurn?: SpokenTurn;
   deliberateToolAllowedNames?: string[];
   disableReminderTool?: boolean;
   disableTaskCreation?: boolean;
@@ -134,7 +158,7 @@ export interface StreamingContext {
   holdResponseText?: boolean;
   pendingResponseLimit?: import("@/types/stream/pendingResponse").PendingResponseLimit;
   suppressTextOutput?: boolean;
-  discardProviderOutput?: boolean;
+  providerProbe?: { onText?: (chunk: string) => void };
   // Provider adapters forward this signal to the underlying HTTP request so an SDK call timeout aborts the in-flight
   // stream.
   abortSignal?: AbortSignal;
@@ -221,6 +245,7 @@ export interface ToolFailure {
 
 export interface ToolResult {
   success: boolean;
+  lookupText?: string;
   failure?: ToolFailure;
   // Sent by the tool loop before building history so the sticker renders to Discord without ever being exposed to the
   // model.
@@ -291,6 +316,7 @@ export interface Tool {
   description: string;
   category: ToolCategory;
   supportsSpriteSelection?: boolean;
+  voiceOnly?: boolean;
 
   parameters: ToolParameterSchema;
 
@@ -303,7 +329,7 @@ export interface Tool {
   isAvailableForContext?(provider: string, context: ToolContext): boolean;
 
   assembleForContext?(context: ToolAssemblyContext): Tool | null | Promise<Tool | null>;
-  withActions?(actions: string[]): Tool;
+  withActions?(actions: string[], spoken?: boolean): Tool;
 
   requiredModelCapabilities?: ToolModelCapabilityRequirements;
   requiresPermissions?: string[];

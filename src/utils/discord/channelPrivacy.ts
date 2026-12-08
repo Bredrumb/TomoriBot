@@ -5,6 +5,7 @@ export type ChannelPrivacyReason = "manual" | "private_thread" | "restricted" | 
 export function getChannelPrivacyReason(
   channel: Channel | null | undefined,
   privateChannelIds: readonly string[] = [],
+  options?: { includeMemberDenials: boolean; requireHistory?: boolean },
 ): ChannelPrivacyReason | null {
   if (!channel) return "unknown";
   if (privateChannelIds.includes(channel.id)) return "manual";
@@ -14,10 +15,15 @@ export function getChannelPrivacyReason(
   const audience = channel.isThread() ? channel.parent : channel;
   if (!audience || !("permissionOverwrites" in audience)) return "unknown";
   if (privateChannelIds.includes(audience.id)) return "manual";
+  const permissions = options?.requireHistory
+    ? PermissionFlagsBits.ViewChannel | PermissionFlagsBits.ReadMessageHistory
+    : PermissionFlagsBits.ViewChannel;
   if (
-    !audience.permissionsFor(audience.guild.roles.everyone)?.has(PermissionFlagsBits.ViewChannel) ||
+    !audience.permissionsFor(audience.guild.roles.everyone)?.has(permissions) ||
     audience.permissionOverwrites.cache.some(
-      (overwrite) => overwrite.type === OverwriteType.Role && overwrite.deny.has(PermissionFlagsBits.ViewChannel),
+      (overwrite) =>
+        (overwrite.type === OverwriteType.Role || options?.includeMemberDenials === true) &&
+        overwrite.deny.any(permissions),
     )
   ) {
     return "restricted";

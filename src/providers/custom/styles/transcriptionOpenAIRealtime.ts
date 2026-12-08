@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { CustomEndpointRow } from "@/types/db/schema";
 import type { StreamEvent, TranscriptionProtocol } from "@/utils/audio/transcriptionStream";
+import { getOpenAITranscriptionModel } from "@/utils/provider/customProviderUtils";
 import { getEndpointRemotePolicy, validateRemoteUrl } from "@/utils/security/remoteUrlSecurity";
 import { createPinnedFetchRequest } from "@/utils/security/userRemoteFetch";
 
@@ -43,7 +44,7 @@ function read(message: Record<string, unknown>): StreamEvent | undefined {
 }
 
 export function createOpenAIRealtimeProtocol(endpoint: CustomEndpointRow, apiKey: string): TranscriptionProtocol {
-  const model = (endpoint.extra_config.model as string | undefined) ?? "whisper-1";
+  const model = getOpenAITranscriptionModel(endpoint);
   const language = endpoint.extra_config.language as string | undefined;
   return {
     sampleRate: 24_000,

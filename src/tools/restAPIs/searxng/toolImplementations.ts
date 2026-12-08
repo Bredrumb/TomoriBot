@@ -59,25 +59,30 @@ async function searxngTextLikeSearch(
 
   const enhanced = addFetchCapabilityReminder(formatted);
 
-  return createToolResult(true, `SearXNG ${category} search completed`, {
-    source: "http",
-    functionName: `searxng_${category}_search`,
-    serverName: "http-searxng",
-    rawResult: {
-      functionResponse: {
-        name: `searxng_${category}_search`,
-        response: {
-          content: [{ type: "text", text: enhanced.enhancedMessage }],
-          isError: false,
+  return {
+    success: true,
+    message: `SearXNG ${category} search completed`,
+    lookupText: formatted,
+    data: {
+      source: "http",
+      functionName: `searxng_${category}_search`,
+      serverName: "http-searxng",
+      rawResult: {
+        functionResponse: {
+          name: `searxng_${category}_search`,
+          response: {
+            content: [{ type: "text", text: enhanced.enhancedMessage }],
+            isError: false,
+          },
         },
       },
+      executionTime: Date.now() - startTime,
+      urlsFound: enhanced.urlsFound,
+      fetchCapabilityReminder: true,
+      agentInstructions: enhanced.fetchReminder,
+      status: "completed",
     },
-    executionTime: Date.now() - startTime,
-    urlsFound: enhanced.urlsFound,
-    fetchCapabilityReminder: true,
-    agentInstructions: enhanced.fetchReminder,
-    status: "completed",
-  });
+  };
 }
 
 export async function searxng_category_search(
@@ -199,10 +204,16 @@ export async function searxng_image_search(args: Record<string, unknown>, contex
     }
 
     if (!context?.channel) {
-      return createToolResult(true, "SearXNG image search completed (text fallback)", {
-        results: formatSearxngResults(result.data, "images"),
-        status: "completed",
-      });
+      const formatted = formatSearxngResults(result.data, "images");
+      return {
+        success: true,
+        message: "SearXNG image search completed (text fallback)",
+        lookupText: formatted,
+        data: {
+          results: formatted,
+          status: "completed",
+        },
+      };
     }
 
     type ValidationResult = { url: string; valid: boolean; reason?: string; compressedBuffer?: Buffer };

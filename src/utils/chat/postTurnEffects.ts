@@ -52,9 +52,10 @@ export async function runPostTurnEffects(context: ChatTurnContext, result: Gener
   await maybeScheduleEmptyResponseRetry(context, result);
   await settleTextQuota(context, result);
   updateSelfReplyBookkeeping(context, result);
-  if (!context.streamingContext.replyWillBeSpoken) {
-    queueNaturalNudgeReplies(context, result);
-    writeShortTermMemory(context, result);
+  const spokenTurn = context.streamingContext.spokenTurn;
+  if (!spokenTurn) queueNaturalNudgeReplies(context, result);
+  void writeShortTermMemory(context, result);
+  if (!spokenTurn) {
     await emitThoughtLog(context, result);
     scheduleBoomerangFollowUp(context);
   }
@@ -165,7 +166,10 @@ async function recordUsageStats(context: ChatTurnContext, result: GenerationTurn
     });
     // Generated nudges and persona reactions must not sustain their own heat or learned waking hours.
     const incoming = context.turn.lockedTurn.admission.incoming;
-    const recordsEngagement = !incoming.naturalNudge && incoming.conditioningInteraction?.actorType !== "persona";
+    const recordsEngagement =
+      !incoming.naturalNudge &&
+      !context.streamingContext.spokenTurn?.unprompted &&
+      incoming.conditioningInteraction?.actorType !== "persona";
     if (recordsEngagement) {
       statRepository.recordStat({
         serverId,
@@ -473,7 +477,8 @@ export function shouldRetryEmptyResponse(incoming: ChatIncoming, result: Generat
   return (
     result.status === "empty_response" &&
     incoming.retryCount < MAX_EMPTY_RESPONSE_RETRIES &&
-    !incoming.manualStreamingContextOverrides?.spokenReplyStarted?.()
+    !incoming.manualStreamingContextOverrides?.spokenTurn?.textSource &&
+    !incoming.manualStreamingContextOverrides?.spokenTurn?.replyStarted()
   );
 }
 
@@ -593,20 +598,29 @@ function queueNaturalNudgeReplies(context: ChatTurnContext, result: GenerationTu
 
 const pendingStmWrites = new Map<string, Promise<void>>();
 
-function writeShortTermMemory(context: ChatTurnContext, result: GenerationTurnResult): void {
+export async function writeShortTermMemory(context: ChatTurnContext, result: GenerationTurnResult): Promise<void> {
+  const { spokenTurn } = context.streamingContext;
   // Generated nudges and persona reactions cannot establish a human relationship for Ping User.
   if (
     context.turn.lockedTurn.admission.incoming.naturalNudge ||
     context.turn.lockedTurn.admission.incoming.conditioningInteraction?.actorType === "persona" ||
-    context.simplifiedMessages.length === 0 ||
-    context.turn.requestSnapshot.triggererPrivacyLevel === PrivacyLevel.FULL ||
+    (!spokenTurn?.unprompted &&
+      (context.simplifiedMessages.length === 0 ||
+        context.turn.requestSnapshot.triggererPrivacyLevel === PrivacyLevel.FULL)) ||
     result.personaResponses.length === 0
   ) {
     return;
   }
 
   try {
-    const messagesToStore = context.simplifiedMessages
+    const heard = spokenTurn ? await spokenTurn.replyHeard : undefined;
+    if (heard === null) return;
+
+    const history = spokenTurn
+      ? await spokenTurn.selectStmHistory(context.simplifiedMessages)
+      : context.simplifiedMessages;
+    if (!history) return;
+    const messagesToStore = history
       .filter((message) => message.authorType === "user" || message.authorType === "persona")
       .map((message) => ({
         ...cleanStmMessage(message),
@@ -618,9 +632,10 @@ function writeShortTermMemory(context: ChatTurnContext, result: GenerationTurnRe
     const replyMessageId =
       context.streamingContext.deliveryReceipts?.at(-1)?.messageId ?? result.firstDeliveredMessageId;
     const replyTime = replyMessageId ? SnowflakeUtil.timestampFrom(replyMessageId) : Date.now();
-    const replies = result.personaResponses.map((response) => ({
+    const responses = spokenTurn ? result.personaResponses.slice(0, 1) : result.personaResponses;
+    const replies = responses.map((response) => ({
       role: "model" as const,
-      content: cleanStmText(response.text),
+      content: cleanStmText(heard ?? response.text),
       timestamp: replyTime,
       speakerName: response.personaName,
     }));
@@ -631,12 +646,10 @@ function writeShortTermMemory(context: ChatTurnContext, result: GenerationTurnRe
     const stmEnabled = context.tomoriState.config.short_term_memory_enabled;
 
     const personaIds = [
-      ...new Set(
-        result.personaResponses.map((response) => response.personaId).filter((id): id is number => id !== undefined),
-      ),
+      ...new Set(responses.map((response) => response.personaId).filter((id): id is number => id !== undefined)),
     ];
     for (const personaId of personaIds.length > 0 ? personaIds : [null]) {
-      const response = result.personaResponses.find((entry) => entry.personaId === personaId);
+      const response = responses.find((entry) => entry.personaId === personaId);
       const scopeKey = JSON.stringify([
         serverId ? "server" : "user",
         serverId ?? context.userDiscId,
@@ -653,7 +666,7 @@ function writeShortTermMemory(context: ChatTurnContext, result: GenerationTurnRe
           personaId,
         );
         const stored = storeShortTermMemory(
-          context.userDiscId,
+          spokenTurn?.unprompted ? null : context.userDiscId,
           context.channel.id,
           messagesToStore,
           context.isDMChannel ? "DM" : context.serverDiscId,
@@ -681,8 +694,9 @@ function writeShortTermMemory(context: ChatTurnContext, result: GenerationTurnRe
             triggererUserId: context.triggererUserId,
             lineageId: context.currentPersona.persona_lineage_id ?? context.tomoriState.persona_lineage_id ?? 0,
             enabled: stmEnabled,
+            spoken: spokenTurn !== undefined,
             answeringAttempt,
-            history: context.simplifiedMessages,
+            history,
             fetchedHistoryOldestTimestamp: context.fetchedHistoryOldestTimestamp,
             oldestQueuedMessageTimestamp: context.oldestQueuedMessageTimestamp,
             replies,

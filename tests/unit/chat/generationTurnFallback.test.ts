@@ -42,6 +42,7 @@ import {
   registerProviderRequestDenialTranslator,
 } from "@/utils/provider/providerUsage";
 import { runChatStream } from "../../helpers/chatStream";
+import { createSpokenTurn } from "../../helpers/fixtures";
 import { stubAllShardOwnership } from "../../helpers/shardOwnership";
 
 stubAllShardOwnership();
@@ -721,22 +722,31 @@ async function runWithFixedRandom(leadFraction: number, run: () => Promise<void>
 }
 
 describe("runGenerationTurn fallback behavior", () => {
-  it("generates a spoken reply with the main persona's model and keeps ordinary text model inheritance", async () => {
+  it.each([
+    false,
+    true,
+  ])("uses the main persona model and applies effort across fallback attempts (spoken=%s)", async (spoken) => {
     const server = makeLlm(1, "server-default");
     const persona = makeLlm(2, "main-persona-model");
-    for (const spoken of [false, true]) {
-      toolLoopCalls.length = 0;
-      const context = makeContext(server, server);
+    const fallback = makeLlm(3, "fallback");
+    const config = spyOn(fakeProvider, "createConfig");
+    try {
+      const context = makeContext(server, fallback);
       context.currentPersona.persona_llm = persona;
-      context.currentPersona.fallback_chain = [];
+      context.currentPersona.config.thinking_level = "high";
       context.isUserImpersonation = spoken;
       context.replyAsPersona = spoken || undefined;
-      context.streamingContext.replyWillBeSpoken = spoken;
+      context.streamingContext.spokenTurn = spoken ? createSpokenTurn() : undefined;
       context.streamingContext.disableAllTools = spoken;
-      queuedResults.push(successfulReply());
+      queuedResults.push(personalRouteFailure(), successfulReply());
       const { runGenerationTurn } = await import("@/utils/chat/generationTurn");
       await runGenerationTurn(context, collectingSink());
-      expect(toolLoopCalls[0]?.model).toBe(persona.llm_codename);
+      expect(toolLoopCalls.map((call) => call.model)).toEqual([persona.llm_codename, fallback.llm_codename]);
+      const expected = spoken ? "none" : "high";
+      expect(config.mock.calls.map(([state]) => state.config.thinking_level)).toEqual([expected, expected]);
+      expect(context.currentPersona.config.thinking_level).toBe("high");
+    } finally {
+      config.mockRestore();
     }
   });
   afterEach(() => fetchStub.mockRestore());

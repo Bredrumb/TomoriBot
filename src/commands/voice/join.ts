@@ -14,27 +14,43 @@ import { botSendBlockNotice, resolveBotSendBlock, type BotSendBlock } from "@/ut
 import { getCachedMainPersona } from "@/utils/cache/tomoriStateCache";
 import { ColorCode, log } from "@/utils/misc/logger";
 import type { UserRow } from "@/types/db/schema";
-import { localizer } from "@/utils/text/localizer";
+import { localizer, resolveSupportedLocale } from "@/utils/text/localizer";
 import {
   canControlVoiceSession,
   canOperateVoice,
-  discloseVoiceRoom,
   finishVoiceJoinAttempt,
   getVoiceOwnerSignal,
   getVoiceSession,
   isVoiceRoomReady,
   moveVoiceSession,
+  openVoiceRoom,
   startVoiceJoinAttempt,
   startVoiceSession,
 } from "@/utils/voice/voiceSession";
 import { applyVoiceTranscriptionProbe, attachVoiceTurnRunner } from "@/utils/voice/voiceTurnRunner";
-import { checkVoiceJoin, voiceJoinSelection, warmVoiceJoin } from "@/utils/voice/voiceJoinReadiness";
+import {
+  checkVoiceJoin,
+  checkVoiceJoinPrivacy,
+  voiceJoinSelection,
+  warmVoiceJoin,
+} from "@/utils/voice/voiceJoinReadiness";
 import { getVoiceRoomIssues } from "@/utils/voice/voiceRoom";
+import type { RecordVoiceModel, VoiceJoinTiming } from "@/utils/voice/voiceDiagnostics";
 
 export const configureSubcommand = (subcommand: SlashCommandSubcommandBuilder) =>
   subcommand
     .setName("join")
     .setDescription(localizer("en-US", "commands.voice.join.description"))
+    .addStringOption((option) =>
+      option
+        .setName("mode")
+        .setDescription(localizer("en-US", "commands.voice.join.mode_description"))
+        .setRequired(true)
+        .addChoices(
+          { name: localizer("en-US", "commands.voice.join.default_option"), value: "default" },
+          { name: localizer("en-US", "commands.voice.join.minimal_option"), value: "minimal" },
+        ),
+    )
     .addChannelOption((option) =>
       option
         .setName("channel")
@@ -76,7 +92,7 @@ export async function execute(
       ],
     });
   };
-  const warnNoticeBlocked = async (block: BotSendBlock) => {
+  const warnSendBlocked = async (block: BotSendBlock) => {
     await interaction.editReply({
       embeds: [createStandardEmbed(locale, { ...botSendBlockNotice(block), color: ColorCode.WARN })],
     });
@@ -86,6 +102,7 @@ export async function execute(
   if (active !== getVoiceSession(guild.id) || origin !== active?.room) return warn("setup_changed");
   const selectedChannelId = interaction.options.getChannel("channel")?.id;
   const diagnostics = interaction.options.getBoolean("diagnostics") ?? origin?.diagnosticsEnabled ?? false;
+  const minimal = interaction.options.getString("mode", true) === "minimal";
   const attempt = startVoiceJoinAttempt(guild.id, interaction.user.id, selectedChannelId ?? requestedChannelId);
   if (!attempt) return warn("already_starting");
 
@@ -127,9 +144,11 @@ export async function execute(
         getVoiceSession(guild.id) === active &&
         (!active || (isVoiceRoomReady(active) && canControlVoiceSession(active, member)));
       const check = () => checkVoiceJoin(room, member, userData, interaction.id, diagnostics, preflightSignal);
+      const privacy = await checkVoiceJoinPrivacy(room, member.id);
+      if (privacy.issue) return await warn(privacy.issue);
       const initial = await check();
       if (!stillInRoom()) return await warn("room_changed");
-      if (initial.noticeBlock) return await warnNoticeBlocked(initial.noticeBlock);
+      if (initial.sendBlock) return await warnSendBlocked(initial.sendBlock);
       if (!initial.ready) return await warn(...initial.issues);
       if (!canStart()) return await warn("setup_changed");
 
@@ -151,57 +170,112 @@ export async function execute(
         log.warn("Voice join progress acknowledgement failed", error, { metadata: { guildId: guild.id } });
         return;
       }
-      const noticeBlock = () => resolveBotSendBlock(room, guild.members.me);
+      const sendBlock = () => resolveBotSendBlock(room, guild.members.me);
       const canWarmRoom = () =>
-        canStart() && getVoiceRoomIssues(room, member, ready.transcripts, diagnostics).length === 0 && !noticeBlock();
+        canStart() && getVoiceRoomIssues(room, member, ready.transcripts, diagnostics).length === 0 && !sendBlock();
       const voiceEnabled = async () => (await getCachedMainPersona(guild.id))?.config.voice_message_enabled === true;
       const canWarm = async () => canWarmRoom() && (await voiceEnabled()) && canWarmRoom();
       const warmupStartedAt = performance.now();
       const transcriptionProbe = { batchOnlyRoutes: new Set<string>(), socketOpenMs: 0 };
-      const warmupIssue = await warmVoiceJoin(ready, room, member, preflightSignal, canWarm, transcriptionProbe);
+      const models: VoiceJoinTiming["models"] = [];
+      const recordModel: RecordVoiceModel | undefined = diagnostics ? (...model) => void models.push(model) : undefined;
+      const warmup = await warmVoiceJoin(
+        ready,
+        room,
+        member,
+        preflightSignal,
+        canWarm,
+        transcriptionProbe,
+        active ? undefined : resolveSupportedLocale(locale),
+        recordModel,
+      );
       const warmupMs = performance.now() - warmupStartedAt;
       if (!stillInRoom()) return await warn("room_changed");
-      const block = noticeBlock();
-      if (block) return await warnNoticeBlocked(block);
+      const block = sendBlock();
+      if (block) return await warnSendBlocked(block);
       if (!(await voiceEnabled())) return await warn("permission_disabled");
       if (!canWarmRoom()) return await warn("setup_changed");
-      if (warmupIssue) return await warn(warmupIssue);
+      if ("issue" in warmup) return await warn(warmup.issue);
       const latest = await check();
       if (!stillInRoom()) return await warn("room_changed");
-      if (latest.noticeBlock) return await warnNoticeBlocked(latest.noticeBlock);
+      if (latest.sendBlock) return await warnSendBlocked(latest.sendBlock);
       if (!latest.ready) return await warn(...latest.issues);
       if (!Bun.deepEquals(selection, voiceJoinSelection(latest.ready)) || !canWarmRoom()) {
         return await warn("setup_changed");
       }
 
+      const destination = await checkVoiceJoinPrivacy(room, member.id);
+      if (destination.issue) return await warn(destination.issue);
+      if (!canWarmRoom()) return await warn("setup_changed");
       const connectingAt = performance.now();
       const { transcripts } = latest.ready;
-      const disclosure = {
+      const roomSetup = {
         attemptSignal,
         canListen: () => stillInRoom() && getVoiceRoomIssues(room, member, transcripts, diagnostics).length === 0,
         joinTiming: diagnostics
-          ? { startedAt, warmupMs, connectingAt, sttSocketOpenMs: transcriptionProbe.socketOpenMs }
+          ? { startedAt, warmupMs, connectingAt, sttSocketOpenMs: transcriptionProbe.socketOpenMs, models }
           : undefined,
       };
       if (active) {
-        const moved = await moveVoiceSession(active, room, transcripts, locale, diagnostics, disclosure);
+        const moved = await moveVoiceSession(
+          active,
+          room,
+          transcripts,
+          locale,
+          { diagnostics, minimal, members: destination.levels },
+          roomSetup,
+        );
         if (moved === "restored") return await warn("move_restored");
         if (moved === "failed")
           return await warn(member.voice.channelId === callerRoomId ? "move_failed" : "room_changed");
         applyVoiceTranscriptionProbe(active, transcriptionProbe);
       } else {
-        const session = startVoiceSession({ client, voiceChannel: room, signal: attemptSignal, diagnostics });
-        attachVoiceTurnRunner(session);
+        const session = startVoiceSession({
+          client,
+          voiceChannel: room,
+          signal: attemptSignal,
+          diagnostics,
+          minimal,
+          members: destination.levels,
+        });
+        const playGreeting = attachVoiceTurnRunner(session);
         applyVoiceTranscriptionProbe(session, transcriptionProbe);
-        if (!(await discloseVoiceRoom(session, room, transcripts, locale, disclosure))) {
-          return await warn(member.voice.channelId === callerRoomId ? "notice_failed" : "room_changed");
+        if (
+          !(await openVoiceRoom(session, room, transcripts, locale, {
+            ...roomSetup,
+            clips: {
+              persona: latest.ready.persona,
+              text: warmup.text,
+              speech: latest.ready.speech,
+              userId: latest.ready.userId,
+              callerDiscId: member.id,
+            },
+          }))
+        ) {
+          return await warn(member.voice.channelId === callerRoomId ? "failed_description" : "room_changed");
         }
+        playGreeting(warmup.greeting, ready.persona);
       }
 
+      const settings = [
+        "/config",
+        localizer(locale, "commands.config.panel.category_behavior"),
+        localizer(locale, "commands.config.panel.page_behavior_notices"),
+        localizer(locale, "commands.config.panel.speech_transcripts_title"),
+      ].join(" > ");
+      const joined = localizer(locale, "commands.voice.join.success_description", { room: `<#${room.id}>` });
+      const details = [
+        `${joined} ${localizer(locale, "commands.voice.join.leave_hint")}`,
+        localizer(locale, transcripts ? "commands.voice.join.transcripts_on" : "commands.voice.join.transcripts_off", {
+          settings,
+        }),
+      ];
+      if (minimal) details.push(localizer(locale, "commands.voice.join.minimal_notice"));
+      if (diagnostics)
+        details.push(localizer(locale, "commands.voice.diagnostics.join_notice", { room: `<#${room.id}>` }));
       await replyInfoEmbed(interaction, locale, {
         titleKey: "commands.voice.join.success_title",
-        descriptionKey: "commands.voice.join.success_description",
-        descriptionVars: { room: `<#${room.id}>` },
+        description: details.join("\n\n"),
         color: ColorCode.SUCCESS,
       });
     } finally {

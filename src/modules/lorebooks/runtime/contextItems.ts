@@ -12,6 +12,7 @@ export async function buildLorebookContextItems(params: {
   channelId: string;
   parentChannelId?: string | null;
   channelScopeEnabled: boolean;
+  forVoice?: boolean;
   client: Client;
   guildId: string;
   botName: string;
@@ -22,7 +23,7 @@ export async function buildLorebookContextItems(params: {
   if (!serverId) return [];
 
   const lineageId = params.tomoriState?.persona_lineage_id ?? null;
-  const entries = await lorebookRepository.loadEnabledForScope(serverId, lineageId);
+  const entries = await lorebookRepository.loadEnabledForScope(serverId, lineageId, params.forVoice);
   const activationOptions = {
     serverId,
     lineageId,

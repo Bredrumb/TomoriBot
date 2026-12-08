@@ -158,7 +158,7 @@ export class GoogleToolAdapter implements MCPCapableToolAdapter {
         log.info(`Converted ${builtInTools.length} built-in tools to Google format`);
       }
 
-      if (serverId && allowedMCPFunctions) {
+      if (serverId && allowedMCPFunctions?.length) {
         try {
           const guildMcpManager = getGuildMcpManager();
           const guildTools = await guildMcpManager.getGuildMCPTools(serverId);

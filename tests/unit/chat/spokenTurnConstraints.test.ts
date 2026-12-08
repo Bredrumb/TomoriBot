@@ -2,8 +2,8 @@ import { describe, expect, it } from "bun:test";
 import { applyTurnConstraints } from "@/utils/chat/generationTurn";
 import { createLlmRow, createPersona } from "../../helpers/fixtures";
 
-const SPOKEN = { disableAllTools: false, replyWillBeSpoken: true };
-const UNSPOKEN = { disableAllTools: false, replyWillBeSpoken: false };
+const SPOKEN = { disableAllTools: false, spokenOutput: "reply" } as const;
+const UNSPOKEN = { disableAllTools: false };
 
 function makeVisionTurn(maxOutputTokens: number | null) {
   return createPersona({
@@ -37,10 +37,7 @@ describe("applyTurnConstraints", () => {
   });
 
   it("still clears tools when only the tool constraint applies", () => {
-    const constrained = applyTurnConstraints(makeVisionTurn(null), {
-      disableAllTools: true,
-      replyWillBeSpoken: false,
-    });
+    const constrained = applyTurnConstraints(makeVisionTurn(null), { disableAllTools: true });
 
     expect(constrained.llm.has_tools).toBeFalse();
     expect(constrained.llm.sees_images).toBeTrue();

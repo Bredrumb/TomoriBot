@@ -197,7 +197,7 @@ export class ZaiProvider
         mcpFunctionNames: availableMcpFunctionNames,
         mcpToolFamilies,
         totalCount,
-      } = await getAvailableToolsWithMCP("zai", toolStateForContext);
+      } = await getAvailableToolsWithMCP("zai", toolStateForContext, streamingContext);
 
       let finalBuiltInTools = applyStreamContextAvailability({
         providerLabel: "Z.ai provider",
@@ -238,7 +238,11 @@ export class ZaiProvider
     return DEFAULT_ZAI_MODEL;
   }
 
-  async createConfig(tomoriState: TomoriState, apiKey: string): Promise<ZaiProviderConfig> {
+  async createConfig(
+    tomoriState: TomoriState,
+    apiKey: string,
+    streamingContext?: StreamingContext,
+  ): Promise<ZaiProviderConfig> {
     const samplingParams = buildActiveSamplingParams(tomoriState.config);
     const config: ZaiProviderConfig = {
       model: toZaiApiModelName(tomoriState.llm.llm_codename),
@@ -258,7 +262,7 @@ export class ZaiProvider
     }
 
     if (resolveToolsEnabled(tomoriState, tomoriState.llm.has_tools)) {
-      config.tools = await this.getTools(tomoriState);
+      config.tools = await this.getTools(tomoriState, streamingContext);
     }
 
     return config;

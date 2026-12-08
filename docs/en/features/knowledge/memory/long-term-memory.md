@@ -31,9 +31,13 @@ identities. The host Discord account controls privacy and authorization. See
 
 ## Saving memories
 
-You can save memories yourself, or TomoriBot can decide to save them during a conversation. When she
-saves one, she posts an embed confirming what she learned. Without that confirmation, the information
-remains in the conversation history rather than long-term memory.
+You can save memories yourself, or TomoriBot can decide to save them during a text conversation.
+When she saves one during text chat, she posts an embed confirming what she learned.
+
+After a voice call ends, TomoriBot looks for lasting facts and preferences people stated during
+the call. She treats casual questions, lookup results, and one-off reminders as conversation context.
+The same privacy rules and limits apply. She confirms saves only in the logs channel if one is set
+and the call's rooms allow it.
 
 If you want her to save something, ask her to remember it or add it yourself. Server managers can
 disable automatic saving under `/config` > `Permissions`.

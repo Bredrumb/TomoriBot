@@ -203,7 +203,7 @@ export class StreamBufferFlusher {
           ? "contains semantic markers"
           : "regular";
 
-      if (!context.holdResponseText)
+      if (!context.holdResponseText && !context.spokenTextTap)
         log.info(`Stream Seg: Flushing final buffer content (${blockStatus}): "${state.buffer}"`);
 
       if (state.isInsideCodeBlock) {

@@ -19,7 +19,7 @@ import {
   buildDeepSeekThinkingRequest,
   buildGoogleThinkingConfig,
   buildOpenRouterReasoningRequest,
-  buildZaiThinkingRequest,
+  applyZaiThinkingRequest,
   getNovelAiThinkingDirective,
   serializeGoogleThinkingConfig,
 } from "@/utils/provider/thinkingControl";
@@ -33,6 +33,7 @@ type TagLabel = {
 
 const TAG_LABELS: Readonly<Record<ContextItemTag, TagLabel>> = {
   [ContextItemTag.SYSTEM_INSTRUCTION_BLOCK]: { title: "System Instruction Block", hint: "system-managed" },
+  [ContextItemTag.SPOKEN_REPLY_INSTRUCTION]: { title: "Spoken Reply Instruction", hint: "system-managed" },
   [ContextItemTag.SYSTEM_PERSONALITY]: {
     title: "Persona Attributes",
     hint: "/config > Persona > Identity & Personality",
@@ -65,6 +66,7 @@ const TAG_LABELS: Readonly<Record<ContextItemTag, TagLabel>> = {
     ],
   },
   [ContextItemTag.KNOWLEDGE_SHORT_TERM_MEMORY]: { title: "Short-Term Memory", hint: "/memories" },
+  [ContextItemTag.KNOWLEDGE_TOOL_RESULTS]: { title: "Recent Tool Results", hint: "system-managed" },
   [ContextItemTag.DIALOGUE_SAMPLE]: { title: "Sample Dialogue", hint: "/config > Persona > Identity & Personality" },
   [ContextItemTag.DIALOGUE_HISTORY]: { title: "Conversation History", hint: "system-managed" },
   [ContextItemTag.CONTEXT_NOTE_INJECTION]: {
@@ -419,7 +421,7 @@ export function buildRequestConfig(
 
   const requestConfigMutators: Record<string, () => void> = {
     openrouter: () => {
-      const reasoningRequest = buildOpenRouterReasoningRequest(config.thinking_level);
+      const reasoningRequest = buildOpenRouterReasoningRequest(modelName, config.thinking_level);
       if (reasoningRequest.reasoning) out.reasoning = reasoningRequest.reasoning;
     },
     deepseek: () => {
@@ -433,26 +435,8 @@ export function buildRequestConfig(
         delete out.presence_penalty;
       }
     },
-    zai: () => {
-      const thinkingRequest = buildZaiThinkingRequest(config.thinking_level);
-      if (thinkingRequest.thinking) out.thinking = thinkingRequest.thinking;
-      if (thinkingRequest.omitSampling) {
-        delete out.temperature;
-        delete out.top_p;
-        delete out.frequency_penalty;
-        delete out.presence_penalty;
-      }
-    },
-    zaicoding: () => {
-      const thinkingRequest = buildZaiThinkingRequest(config.thinking_level);
-      if (thinkingRequest.thinking) out.thinking = thinkingRequest.thinking;
-      if (thinkingRequest.omitSampling) {
-        delete out.temperature;
-        delete out.top_p;
-        delete out.frequency_penalty;
-        delete out.presence_penalty;
-      }
-    },
+    zai: () => applyZaiThinkingRequest(out, modelName, config.thinking_level),
+    zaicoding: () => applyZaiThinkingRequest(out, modelName, config.thinking_level),
     custom: () => {
       const customThinking = buildCustomThinkingRequest(config.custom_endpoint_url, config.thinking_level);
       if (customThinking.reasoning_effort) {

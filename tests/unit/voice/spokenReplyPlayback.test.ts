@@ -1,12 +1,20 @@
 import { describe, expect, it } from "bun:test";
 import { createSpokenReplyPlayback, takeClause } from "@/utils/voice/spokenReplyPlayback";
 import { customEndpointSchema } from "@/types/db/schema";
-import { formatSpokenScript, resolveSpokenExpression } from "@/utils/speech/spokenExpression";
+import { formatSpokenScript, resolveSpokenExpression, spokenExpressionPrompt } from "@/utils/speech/spokenExpression";
 
 const MAX_CHARS = 2000;
 
 function framesFor(clause: string): Buffer[] {
   return [Buffer.from(`f:${clause}`), Buffer.from(`g:${clause}`)];
+}
+
+function bufferedAudio(frames: Buffer[]) {
+  return { frames, audible: { start: 0, end: frames.length } };
+}
+
+function audioFor(clause: string) {
+  return bufferedAudio(framesFor(clause));
 }
 
 async function collect(playback: AsyncIterable<Buffer>): Promise<string[]> {
@@ -62,7 +70,7 @@ describe("spoken reply playback", () => {
       ["Listen:", "You can take the lantern with you when you leave."],
     ],
   ])("speaks completed clauses as their punctuation arrives (%j)", async (chunks, clauses) => {
-    const playback = createSpokenReplyPlayback(async (clause) => framesFor(clause), MAX_CHARS);
+    const playback = createSpokenReplyPlayback(async (clause) => audioFor(clause), MAX_CHARS);
     const iterator = playback[Symbol.asyncIterator]();
     const expected = clauses.flatMap(framesFor).map((frame) => frame.toString());
     for (let i = 0; i < chunks.length; i += 2) {
@@ -75,9 +83,25 @@ describe("spoken reply playback", () => {
     expect((await iterator.next()).done).toBe(true);
   });
 
+  it.each([
+    [["Mir", "ri:", " Jun", "o: ", "Take the lantern."], "Take the lantern."],
+    [["**Mirri:", "** ", "Take the lantern."], "Take the lantern."],
+    [["Mirri", " brought the lantern."], "Mirri brought the lantern."],
+  ] as const)("keeps opening speaker labels out of captions and synthesis (%j)", async (chunks, reply) => {
+    const playback = createSpokenReplyPlayback(async (clause) => audioFor(clause), MAX_CHARS, undefined, [
+      "Mirri",
+      "Juno",
+    ]);
+    const visible = chunks.map((chunk) => playback.push(chunk)).join("") + playback.push("", true);
+    playback.end();
+
+    expect(visible.trim()).toBe(reply);
+    expect(await collect(playback)).toEqual(framesFor(reply).map((frame) => frame.toString()));
+  });
+
   it("plays available frames after generation ends while later synthesis is pending", async () => {
-    const first = Promise.withResolvers<Buffer[]>();
-    const later = Promise.withResolvers<Buffer[]>();
+    const first = Promise.withResolvers<ReturnType<typeof audioFor>>();
+    const later = Promise.withResolvers<ReturnType<typeof audioFor>>();
     const laterStarted = Promise.withResolvers<void>();
     const opening = "Hold on a second,";
     const ending = "I am packing the lantern and bringing the map home.";
@@ -90,7 +114,7 @@ describe("spoken reply playback", () => {
     const firstFrame = iterator.next();
     playback.push(`${opening} ${ending}`);
     playback.end();
-    first.resolve(framesFor(opening));
+    first.resolve(audioFor(opening));
 
     try {
       await laterStarted.promise;
@@ -98,14 +122,14 @@ describe("spoken reply playback", () => {
       expect(available?.value?.toString()).toBe(`f:${opening}`);
       expect((await iterator.next()).value?.toString()).toBe(`g:${opening}`);
     } finally {
-      later.resolve(framesFor(ending));
+      later.resolve(audioFor(ending));
     }
     expect(await collect({ [Symbol.asyncIterator]: () => iterator })).toEqual([`f:${ending}`, `g:${ending}`]);
     expect(playback.clauses).toBe(2);
   });
 
   it("keeps Markdown punctuation and contents out of the speech stream across chunks", async () => {
-    const playback = createSpokenReplyPlayback(async (clause) => framesFor(clause), MAX_CHARS);
+    const playback = createSpokenReplyPlayback(async (clause) => audioFor(clause), MAX_CHARS);
     const chunks = [
       "## Read [the **guide**](https://exa",
       "mple.test/(pri",
@@ -128,12 +152,13 @@ describe("spoken reply playback", () => {
   });
 
   it.each([
-    ["Chatterbox", "bracket-tags", true, "[chuckle] Take the map."],
-    ["Chatterbox", "bracket-tags", false, "Take the map."],
-    ["Chatterbox", "plain", true, "Take the map."],
-    ["Irodori", "emoji", false, "👩🏽‍🚀 Take the map."],
-    ["Voice", "plain", false, "Take the map."],
-  ] as const)("sends the supported cues for %s (%s, fast=%s) and captions the words", async (label, scriptMarkup, turboEnabled, expected) => {
+    ["Chatterbox", "bracket-tags", "clone", true, "[laugh] Take the map."],
+    ["Chatterbox", "bracket-tags", "clone", false, "Take the map."],
+    ["Chatterbox", "plain", "clone", true, "Take the map."],
+    ["Irodori", "emoji", "clone", false, "👩🏽‍🚀 Take the map."],
+    ["Voice", "plain", "clone", false, "Take the map."],
+    ["Voice", "bracket-tags", "voice-design", false, "[laugh] Take the map."],
+  ] as const)("sends and remembers the supported cues for %s (%s, %s, fast=%s)", async (label, scriptMarkup, voiceMode, turboEnabled, expected) => {
     const endpoint = customEndpointSchema.parse({
       connection_id: 1,
       server_id: 1,
@@ -142,28 +167,89 @@ describe("spoken reply playback", () => {
       api_style: "tts-clone",
       endpoint_url: "http://localhost:8010",
       requires_auth: false,
-      extra_config: { script_markup: scriptMarkup, voice_mode: "clone" },
+      extra_config: { script_markup: scriptMarkup, voice_mode: voiceMode },
     });
     const expression = resolveSpokenExpression({
-      source: { kind: "clone", voiceSampleId: 1 },
+      source:
+        voiceMode === "clone"
+          ? { kind: "clone", voiceSampleId: 1 }
+          : { kind: "design", designPrompt: "A gentle voice" },
       target: { endpoint, kind: "custom-endpoint", owner: { kind: "server", ownerId: 1 }, apiKey: "" },
       chatterbox: { turboEnabled, cfgWeight: 0.5, exaggeration: 0.5 },
     });
     const playback = createSpokenReplyPlayback(
-      async (clause) => [Buffer.from(formatSpokenScript(clause, expression))],
+      async (clause) => bufferedAudio([Buffer.from(formatSpokenScript(clause, expression))]),
       MAX_CHARS,
+      undefined,
+      [],
+      expression,
     );
-    const line = "[chuckle] 👩🏽‍🚀 Take the [map].";
+    const line = "[laugh] 👩🏽‍🚀 Take the [map].";
     let caption = "";
     for (let i = 0; i < line.length; i++) caption += playback.push(line[i]);
     caption += playback.push("", true);
     playback.end();
     expect(caption.trim()).toBe("Take the [map].");
-    expect(await collect(playback)).toEqual([expected]);
+    const iterator = playback[Symbol.asyncIterator]();
+    const packet = (await iterator.next()).value ?? null;
+    expect(playback.readPacket(() => packet)?.toString()).toBe(expected);
+    playback.packetDispatched(true);
+    expect((await iterator.next()).done).toBe(true);
+    expect(playback.spokenText).toBe(expected.replace("map", "[map]"));
+    const prompt = spokenExpressionPrompt(expression);
+    expect(prompt.includes("[laugh]")).toBe(expected.startsWith("[laugh]"));
+    expect(prompt.includes("🤭")).toBe(expected.startsWith("👩🏽‍🚀"));
+    expect(prompt).not.toContain("[delivery:");
+  });
+
+  it("removes URLs and citation markers that arrive across speech chunks", async () => {
+    const playback = createSpokenReplyPlayback(async (clause) => audioFor(clause), MAX_CHARS);
+    const reply =
+      "The [match report](https://example.test/match) says they won [1, 2][^3]【4†source】\uE200cite\uE201.";
+    for (const character of reply) playback.push(character);
+    playback.push(" Sources include www.example.test and <https://example.test>.");
+    playback.end();
+    const speech = (await collect(playback)).filter((frame) => frame.startsWith("f:")).join(" ");
+    expect(speech).toContain("The match report says they won");
+    expect(speech).not.toMatch(/example|https|www|[0-9[\]【\uE200]|source】|cite/u);
+  });
+
+  it.each([
+    [new Set(["sigh", "calm"]), "[sigh] [calm] Take the lantern."],
+    [new Set(["sigh"]), "[sigh] Take the lantern."],
+    [undefined, "Take the lantern."],
+  ] as const)("handles comma-separated cues across chunks with supported tags %j", async (tags, expected) => {
+    const expression = { tags };
+    const playback = createSpokenReplyPlayback(
+      async (clause) => bufferedAudio([Buffer.from(formatSpokenScript(clause, expression))]),
+      MAX_CHARS,
+      undefined,
+      [],
+      expression,
+    );
+    const line = "[Sigh, calm] Take the lantern.";
+    const chunks = ["[Si", "gh,", " calm", "] Take the lantern.", " [sigh, ca"];
+    const caption = chunks.map((chunk) => playback.push(chunk)).join("") + playback.push("", true);
+    playback.end();
+
+    expect(formatSpokenScript(line, expression)).toBe(expected);
+    expect(caption.trim()).toBe("Take the lantern.");
+    const iterator = playback[Symbol.asyncIterator]();
+    const packet = (await iterator.next()).value ?? null;
+    expect(playback.readPacket(() => packet)?.toString()).toBe(expected);
+    playback.packetDispatched(true);
+    expect((await iterator.next()).done).toBe(true);
+    expect(playback.spokenText).toBe(expected);
+  });
+
+  it("keeps bracketed prose when any item is not a delivery cue", () => {
+    expect(formatSpokenScript("Bring [the map, the lantern].", { tags: new Set(["sigh", "calm"]) })).toBe(
+      "Bring the map, the lantern.",
+    );
   });
 
   it("makes the first frame available before the reply finishes", async () => {
-    const playback = createSpokenReplyPlayback(async (clause) => framesFor(clause), MAX_CHARS);
+    const playback = createSpokenReplyPlayback(async (clause) => audioFor(clause), MAX_CHARS);
     playback.push("Hold on a second, I am packing the lantern right now. ");
     playback.push("The map is on the table and the keys are by the door.");
 
@@ -210,7 +296,7 @@ describe("spoken reply playback", () => {
       const spoken: string[] = [];
       const playback = createSpokenReplyPlayback(async (clause) => {
         spoken.push(clause);
-        return framesFor(clause);
+        return audioFor(clause);
       }, MAX_CHARS);
       for (const chunk of chunks) playback.push(chunk);
       playback.end();
@@ -225,7 +311,7 @@ describe("spoken reply playback", () => {
       const spoken: string[] = [];
       const playback = createSpokenReplyPlayback(async (clause) => {
         spoken.push(clause);
-        return framesFor(clause);
+        return audioFor(clause);
       }, MAX_CHARS);
       playback.push(`The lantern is ready, ${opener}${"PRIVATE. ".repeat(70)}`);
       const iterator = playback[Symbol.asyncIterator]();
@@ -239,7 +325,7 @@ describe("spoken reply playback", () => {
 
   it("skips a clause whose synthesis fails and keeps speaking the rest", async () => {
     const playback = createSpokenReplyPlayback(
-      async (clause) => (clause.startsWith("Second") ? null : framesFor(clause)),
+      async (clause) => (clause.startsWith("Second") ? null : audioFor(clause)),
       MAX_CHARS,
     );
     playback.push("First of all the harbor lights are already burning bright. ");
@@ -255,7 +341,7 @@ describe("spoken reply playback", () => {
   });
 
   it("caps the reply at the speech budget", async () => {
-    const playback = createSpokenReplyPlayback(async (clause) => framesFor(clause), 30);
+    const playback = createSpokenReplyPlayback(async (clause) => audioFor(clause), 30);
     playback.push("One two three four five six seven eight nine ten. ");
     playback.push("Nothing past the cap should ever reach the voice.");
     playback.end();
@@ -266,22 +352,118 @@ describe("spoken reply playback", () => {
     expect(spoken.join("|")).not.toContain("Nothing past the cap");
   });
 
-  it("counts playback onset without remembering an interrupted clause", async () => {
+  it("keeps a failed clause out of completed reply history", async () => {
     const playback = createSpokenReplyPlayback(async (_clause, emit, signal) => {
-      await emit(Buffer.from("partial audio"), signal);
+      await emit(Buffer.from("partial audio"), signal, true);
       return null;
     }, MAX_CHARS);
     playback.push("This clause ends with juniper.", true);
     playback.end();
 
-    expect(await collect(playback)).toEqual(["partial audio"]);
+    const queued: Buffer[] = [];
+    for await (const packet of playback) queued.push(packet);
     expect(playback.clauses).toBe(1);
+    expect(playback.firstPacketAt).toBeUndefined();
+    expect(playback.readPacket(() => queued.shift() ?? null)?.toString()).toBe("partial audio");
+    playback.packetDispatched(true);
     expect(playback.firstPacketAt).toBeDefined();
     expect(playback.spokenText).toBe("");
   });
 
+  it.each([
+    { pauseMs: 399, played: 4, next: "first:4" },
+    { pauseMs: 400, played: 4, next: "first:0" },
+    { pauseMs: 400, played: 7, next: "first:0" },
+    { pauseMs: 400, played: 8, next: "next:0" },
+  ])("selects the next frame after a $pauseMs ms pause at frame $played", async ({ pauseMs, played, next }) => {
+    const playback = createSpokenReplyPlayback(async (clause) => {
+      const name = clause.startsWith("First") ? "first" : "next";
+      return bufferedAudio(Array.from({ length: 10 }, (_, index) => Buffer.from(`${name}:${index}`)));
+    }, MAX_CHARS);
+    playback.push("First take the map. Then take the lantern.", true);
+    playback.end();
+    const queued: Buffer[] = [];
+    for await (const packet of playback) queued.push(packet);
+    const read = () => queued.shift() ?? null;
+    for (let index = 0; index < played; index++) {
+      expect(playback.readPacket(read)?.toString()).toBe(`first:${index}`);
+      playback.packetDispatched(true);
+    }
+    playback.resume(pauseMs);
+    expect(playback.readPacket(read)?.toString()).toBe(next);
+    playback.packetDispatched(true);
+    if (next === "first:0") {
+      for (let index = 1; index <= played; index++) {
+        expect(playback.readPacket(read)?.toString()).toBe(`first:${index}`);
+        playback.packetDispatched(true);
+      }
+    }
+    if (next === "next:0") {
+      expect(playback.spokenText).toBe("First take the");
+    }
+  });
+
+  it.each([
+    ["[laugh] Bring the [sigh] lantern tonight.", "[laugh] Bring the"],
+    ["🤭明日はここで👂会いましょう。", "🤭明日はここで"],
+  ])("remembers only dispatched packets in a partial clause for %s", async (clause, prefix) => {
+    const playback = createSpokenReplyPlayback(
+      async (text) => bufferedAudio(Array.from({ length: text.endsWith("?") ? 2 : 10 }, () => Buffer.from(text))),
+      MAX_CHARS,
+      undefined,
+      [],
+      { tags: new Set(["laugh", "sigh"]), emoji: true },
+    );
+    const opening = "Did you hear?";
+    playback.push(`${opening} ${clause}`, true);
+    playback.end();
+    const queued: Buffer[] = [];
+    for await (const packet of playback) queued.push(packet);
+    const read = () => queued.shift() ?? null;
+    for (let index = 0; index < 2; index++) {
+      playback.readPacket(read);
+      playback.packetDispatched(true);
+    }
+    expect(playback.completedCurrentClause).toBe(opening);
+    for (let index = 2; index < 7; index++) {
+      playback.readPacket(read);
+      playback.packetDispatched(true);
+    }
+    playback.readPacket(read);
+    expect(playback.completedCurrentClause).toBeUndefined();
+    expect(playback.heardText).toBe(`${opening} ${prefix}`);
+  });
+
+  it.each([10, 12])("resolves a long pause while the final length of a %i-frame stream is unknown", async (total) => {
+    const finish = Promise.withResolvers<void>();
+    const playback = createSpokenReplyPlayback(async (clause, emit, signal) => {
+      if (clause.startsWith("Next")) return bufferedAudio([Buffer.from("next")]);
+      for (let i = 0; i < total; i++) {
+        if (i === 8) await finish.promise;
+        await emit(Buffer.from([i]), signal, true);
+      }
+    }, MAX_CHARS);
+    playback.push("First bring the lantern. Next take the map.", true);
+    playback.end();
+    const iterator = playback[Symbol.asyncIterator]();
+    for (let i = 0; i < 8; i++) {
+      const { value } = await iterator.next();
+      playback.readPacket(() => value);
+      playback.packetDispatched(true);
+    }
+    playback.resume(400);
+    const paused = playback.readPacket(() => null);
+    finish.resolve();
+    expect(paused).toEqual(Buffer.from([0xf8, 0xff, 0xfe]));
+    const rest: Buffer[] = [];
+    for await (const frame of { [Symbol.asyncIterator]: () => iterator }) rest.push(frame);
+    expect(playback.readPacket(() => rest.shift() ?? null)).toEqual(
+      total === 10 ? Buffer.from("next") : Buffer.from([0]),
+    );
+  });
+
   it("finishes a turn that produced no text at all", async () => {
-    const playback = createSpokenReplyPlayback(async (clause) => framesFor(clause), MAX_CHARS);
+    const playback = createSpokenReplyPlayback(async (clause) => audioFor(clause), MAX_CHARS);
     playback.end();
     expect(await collect(playback)).toEqual([]);
   });

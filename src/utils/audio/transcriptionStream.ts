@@ -310,9 +310,11 @@ export async function probeTranscriptionStream(
   context: StreamContext,
   signal: AbortSignal,
   probe: TranscriptionProbe,
+  onAttempt?: () => void,
 ): Promise<void> {
   const protocol = protocolFor(target);
   if (!protocol || signal.aborted) return;
+  onAttempt?.();
   const onOpen = () => {
     const openedAt = performance.now();
     return () => {
@@ -347,7 +349,7 @@ export class TranscriptionStreams {
     context: StreamContext,
     signal: AbortSignal,
     canSend: () => Promise<boolean>,
-    onOpen?: () => () => void,
+    diagnostics?: { onAttempt: () => void; onOpen: () => () => void },
   ): Promise<{ segment: StreamSegment; sampleRate: TranscriptionProtocol["sampleRate"] } | null | undefined> {
     const protocol = protocolFor(target);
     if (!protocol || signal.aborted || this.batchOnlyRoutes.has(routeKey(target))) return;
@@ -358,6 +360,7 @@ export class TranscriptionStreams {
       entry.session.close();
     }
     if (!entry || entry.session.closed) {
+      diagnostics?.onAttempt();
       const session = new TranscriptionSession(
         protocol,
         signal,
@@ -367,7 +370,7 @@ export class TranscriptionStreams {
           if (count >= STREAM_FAILURE_LIMIT) this.disable(key);
           reportFailure(target, context, failure);
         },
-        onOpen,
+        diagnostics?.onOpen,
       );
       entry = { target, session };
       this.speakers.set(speaker, entry);

@@ -5,6 +5,9 @@ aiGenerated: true
 
 The short-term memory contributor retrieves recent conversation summaries and category blocks from the current channel and other eligible channels. Models can read same-channel memory without tool support.
 
+Voice calls use recent call history and skip this contributor in both modes. Eligible heard turns
+still contribute to the voice channel's short-term memory for later text chat.
+
 ## Flow and ownership
 
 The contributor `buildShortTermMemoryContext` in `src/utils/text/context/memories.ts` coordinates memory retrieval and prompt construction:
@@ -39,6 +42,7 @@ so presets cannot pull fresh STM into an early marker.
 ## Source pointers
 
 - `src/utils/text/context/memories.ts`: `buildShortTermMemoryContext` and freshness calculations.
+- `src/utils/text/context/nativeBuilder.ts`: STM reads for text turns.
 - `src/utils/cache/shortTermMemoryCache.ts`: in-process short-term memory cache.
 - `src/utils/db/repositories/ShortTermMemoryRepository.ts`: durable database persistence.
 - `src/utils/chat/contextPipeline.ts`: `appendTailDirectives` positional dialogue splicing.

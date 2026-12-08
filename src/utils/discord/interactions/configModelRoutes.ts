@@ -78,6 +78,7 @@ import { NAI_IMAGE_NOISE_SCHEDULES, NAI_IMAGE_SAMPLERS } from "@/utils/image/nai
 import { formatImageTagsForConfirmation } from "@/utils/image/tagHelpers";
 import { safeDownload } from "@/utils/security/safeDownload";
 import { log } from "@/utils/misc/logger";
+import { formatCustomModelDisplay } from "@/utils/provider/customProviderUtils";
 import { getProviderDisplayName } from "@/utils/provider/providerInfoRegistry";
 import { getProviderOptionFallbackRefOwner } from "@/utils/provider/providerOptionRegistry";
 import { localizer } from "@/utils/text/localizer";
@@ -513,7 +514,7 @@ export async function handleConfigModelModalOpen(
     if (entry) {
       return entry.kind === "llm"
         ? `${entry.model.llm_codename} (${getProviderDisplayName((refs[index] && getProviderOptionFallbackRefOwner(refs[index])) ?? entry.model.llm_provider, locale)})`
-        : `${entry.endpoint.label}:${entry.endpoint.model_name ?? entry.endpoint.label}`;
+        : formatCustomModelDisplay(entry.endpoint);
     }
     return refs[index] ? `${localizer(locale, "general.unknown")} (#${refs[index].id})` : noneLabel;
   });

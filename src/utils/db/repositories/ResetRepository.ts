@@ -2,6 +2,7 @@
 // migrations.
 
 import type { SQL } from "bun";
+import { voiceNamingPreferences } from "@/utils/cache/voiceContextRows";
 import { sql } from "@/utils/db/client";
 
 // Identity columns stay untouched and updated_at is excluded from DEFAULT because reset sets it to the current time
@@ -572,10 +573,8 @@ class ResetRepository {
     });
   }
 
-  // Deliberately omits cache invalidation: callers use the returned user Discord ID and spotlight server IDs to
-  // invalidate caches after commit.
   async resetPersonalConfiguration(userId: number): Promise<PersonalResetResult | null> {
-    return await sql.begin(async (tx: SQL) => {
+    const result = await sql.begin(async (tx: SQL) => {
       const [user] = await tx<Array<{ user_disc_id: string }>>`
         UPDATE users
         SET
@@ -624,6 +623,8 @@ class ResetRepository {
         affectedServerIds,
       };
     });
+    if (result) voiceNamingPreferences.invalidate(userId);
+    return result;
   }
 }
 

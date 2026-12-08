@@ -1,8 +1,13 @@
-import { describe, expect, it, mock } from "bun:test";
+import { voicePersonalMemoryRows } from "@/utils/cache/voiceContextRows";
+import { personalMemoryRepository } from "@/utils/db/repositories/PersonalMemoryRepository";
+import { PrivacyLevel, type PersonalMemoryRow } from "@/types/db/schema";
+import { describe, expect, it, mock, spyOn } from "bun:test";
 import type { Client } from "discord.js";
 import * as realPersonaSprites from "@/utils/text/context/personaSprites";
 import * as realRag from "@/utils/text/context/rag";
 import * as realServerAssets from "@/utils/text/context/serverAssets";
+import * as presetCache from "@/utils/cache/stPresetCache";
+import { conditioningMemoryRepository } from "@/utils/db/repositories/ConditioningMemoryRepository";
 import { ContextItemTag, type StructuredContextItem } from "@/types/misc/context";
 import { createScopedModuleMocker } from "../../helpers/mockSurface";
 import {
@@ -13,8 +18,8 @@ import {
 import { createMemoryRecall } from "@/utils/text/context/memoryRecall";
 import type { QueryRetrieval } from "@/utils/text/context/queryRetrieval";
 import type { PreparedParticipantContext } from "@/utils/text/participants/preparation";
-import type { SimplifiedMessageForContext } from "@/utils/text/context/types";
-import { createLlmRow, createPersona } from "../../helpers/fixtures";
+import type { BuildContextParams, SimplifiedMessageForContext, SpokenOutput } from "@/utils/text/context/types";
+import { createLlmRow, createPersona, createUserRow, createSpokenTurn } from "../../helpers/fixtures";
 
 const SERVER_ID = 1;
 const SERVER_DISC_ID = "111111111111111111";
@@ -63,6 +68,7 @@ scopedMock.module("@/utils/text/context/serverAssets", () => ({
 }));
 
 const { buildContextNative } = await import("@/utils/text/context/nativeBuilder");
+const { buildContext } = await import("@/utils/text/context/builder");
 
 const fakeClient = {
   guilds: { cache: new Map() },
@@ -125,23 +131,21 @@ function historyText(items: StructuredContextItem[]): string {
     .join("\n");
 }
 
-async function build(spoken: boolean): Promise<StructuredContextItem[]> {
+function contextParams(spokenOutput?: SpokenOutput): BuildContextParams {
   const persona = createPersona({
     server_id: SERVER_ID,
     persona_nickname: "Mirri",
-    reward_conditioning_enabled: false,
-    punish_conditioning_enabled: false,
     llm: createLlmRow({ has_tools: false }),
     sample_dialogues_in: ["Alice: Hello there."],
     sample_dialogues_out: ["Mirri: Hello, Alice."],
     config: { personal_memories_enabled: false, short_term_memory_enabled: false },
   });
-  const result = await buildContextNative({
+  return {
     guildId: SERVER_DISC_ID,
     serverName: "Test Server",
     serverDescription: null,
-    simplifiedMessageHistory: conversation(),
-    preparedParticipantContext,
+    simplifiedMessageHistory: spokenOutput === "warmup" ? [] : conversation(),
+    preparedParticipantContext: spokenOutput ? null : preparedParticipantContext,
     channelDesc: null,
     channelName: "voice-lounge",
     channelId: CHANNEL_ID,
@@ -153,10 +157,9 @@ async function build(spoken: boolean): Promise<StructuredContextItem[]> {
     tomoriAttributes: [],
     tomoriConfig: persona.config,
     personaPrompt: "You answer out loud.",
-    replyWillBeSpoken: spoken,
+    spokenOutput,
     snapshot: { tomoriState: persona },
-  });
-  return result.contextItems;
+  };
 }
 
 describe("spoken reply history window", () => {
@@ -177,14 +180,55 @@ describe("spoken reply history window", () => {
 });
 
 describe("spoken reply context", () => {
+  it("skips the stand-in speaker's memories on an unprompted turn even when they spoke recently", async () => {
+    using memories = spyOn(personalMemoryRepository, "loadForUserLineage").mockResolvedValue([]);
+    const params = contextParams("reply");
+    params.tomoriConfig.personal_memories_enabled = true;
+    params.snapshot = {
+      ...params.snapshot,
+      triggererUserRow: createUserRow({ user_disc_id: SPEAKER_ID }),
+      triggererPrivacyLevel: PrivacyLevel.MINIMAL,
+      isTriggererBlacklisted: false,
+    };
+    params.toolStreamContext = { disableYouTubeProcessing: true, spokenTurn: createSpokenTurn({ unprompted: true }) };
+    const result = await buildContextNative(params);
+    expect(historyText(result.contextItems)).toContain("Bring the lantern too.");
+    expect(memories).not.toHaveBeenCalled();
+  });
+
+  it("coalesces concurrent reads, caches empty results and retries failed speaker memory reads", async () => {
+    const pending = Promise.withResolvers<PersonalMemoryRow[]>();
+    const load = mock(async (): Promise<PersonalMemoryRow[]> => []);
+    load.mockImplementationOnce(() => pending.promise);
+    const read = () => voicePersonalMemoryRows.read(17, 100, load);
+    try {
+      const first = read();
+      const second = read();
+      expect(load).toHaveBeenCalledTimes(1);
+      pending.reject(new Error("database disconnected"));
+      expect((await Promise.allSettled([first, second])).map(({ status }) => status)).toEqual(["rejected", "rejected"]);
+      expect(await read()).toEqual([]);
+      expect(await read()).toEqual([]);
+      expect(load).toHaveBeenCalledTimes(2);
+    } finally {
+      voicePersonalMemoryRows.invalidate(17);
+    }
+  });
+
   it("leaves sample dialogues, the sprite roster, and server asset rosters out of a spoken reply", async () => {
-    const spoken = tags(await build(true));
+    using groups = spyOn(conditioningMemoryRepository, "loadGroupsForPersona").mockResolvedValue([]);
+    const spoken = tags((await buildContextNative(contextParams("reply"))).contextItems);
     expect(spoken).not.toContain(ContextItemTag.DIALOGUE_SAMPLE);
     expect(spoken).not.toContain(ContextItemTag.KNOWLEDGE_PERSONA_SPRITES);
     expect(spoken).not.toContain(ContextItemTag.KNOWLEDGE_SERVER_EMOJIS);
     expect(spoken).not.toContain(ContextItemTag.KNOWLEDGE_SERVER_STICKERS);
 
-    const read = tags(await build(false));
+    const greeting = tags((await buildContextNative(contextParams("warmup"))).contextItems);
+    expect(greeting).toContain(ContextItemTag.DIALOGUE_SAMPLE);
+    expect(groups).not.toHaveBeenCalled();
+
+    const read = tags((await buildContextNative(contextParams())).contextItems);
+    expect(groups.mock.calls.map((call) => call[2]).sort()).toEqual(["punish", "reward"]);
     expect(read).toContain(ContextItemTag.DIALOGUE_SAMPLE);
     expect(read).toContain(ContextItemTag.KNOWLEDGE_PERSONA_SPRITES);
     expect(read).toContain(ContextItemTag.KNOWLEDGE_SERVER_EMOJIS);
@@ -192,9 +236,43 @@ describe("spoken reply context", () => {
   });
 
   it("keeps the persona prompt that a spoken reply still answers through", async () => {
-    const items = await build(true);
+    const { contextItems: items } = await buildContextNative(contextParams("reply"));
     const personaPrompt = items.find((item) => item.metadataTag === ContextItemTag.SYSTEM_PERSONA_PROMPT)?.parts;
     expect(personaPrompt).toContainEqual({ type: "text", text: "You answer out loud." });
+  });
+
+  it("expands the preset sample dialogue macro only during voice warm-up", async () => {
+    using preset = spyOn(presetCache, "getCachedActivePreset");
+    preset.mockResolvedValue({
+      preset: { preset_id: 1, server_id: SERVER_ID, preset_name: "Speech", raw_json: {}, is_active: true },
+      nodes: [
+        {
+          preset_id: 1,
+          identifier: "style",
+          name: "Style",
+          role: "system",
+          content: "Style: {{mesExamples}}",
+          is_marker: false,
+          is_enabled: true,
+          is_comment: false,
+          node_order: 0,
+          injection_position: 0,
+          injection_depth: 0,
+          injection_order: 100,
+        },
+      ],
+    });
+    for (const phase of ["warmup", "reply"] as const) {
+      const { contextItems } = await buildContext(contextParams(phase));
+      const style = contextItems
+        .flatMap((item) => item.parts)
+        .find((part) => part.type === "text" && part.text.startsWith("Style:"));
+      expect(style?.type).toBe("text");
+      if (style?.type === "text") {
+        expect(style.text.includes("Alice: Hello there.")).toBe(phase === "warmup");
+        expect(style.text.includes("Mirri: Hello, Alice.")).toBe(phase === "warmup");
+      }
+    }
   });
 });
 

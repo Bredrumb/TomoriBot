@@ -14,7 +14,6 @@ export default {
       scope_set_persona_success: `El modelo para **{persona}** se configuró en **{model}**`,
     },
     fallback: {
-      custom_provider_label: `Personalizado`,
       no_models_description: `No hay modelos disponibles para el proveedor seleccionado.`,
     },
     override: {

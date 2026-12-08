@@ -22,8 +22,14 @@ import { runGenerationTurn } from "@/utils/chat/generationTurn";
 import type { ChatAdmissionDisposition, ChatIncoming, TomoriChatInput } from "@/utils/chat/types";
 import { installUserImpersonationCompletion } from "@/utils/chat/userImpersonationCompletion";
 import { enrichErrorContext, runWithErrorContext } from "@/utils/misc/errorContextStore";
-import { isDeliveredTurnResult, runPostTurnEffects, shouldRetryEmptyResponse } from "@/utils/chat/postTurnEffects";
+import {
+  isDeliveredTurnResult,
+  runPostTurnEffects,
+  shouldRetryEmptyResponse,
+  writeShortTermMemory,
+} from "@/utils/chat/postTurnEffects";
 import { createChatResponseSink } from "@/utils/chat/responseEmitter";
+import { recordReunionPresence } from "@/utils/chat/reunionPresence";
 import { shouldBotReply } from "@/utils/chat/replyDecision";
 import { releaseTextQuotaForTrigger } from "@/utils/chat/textQuotaState";
 import {
@@ -33,6 +39,8 @@ import {
 } from "@/utils/discord/fastRegeneration";
 import { isReplyControlMessage } from "@/utils/discord/replyControlMessage";
 import { planChatTurns } from "@/utils/chat/turnPlanner";
+import { clearTextLookupResults } from "@/utils/chat/recentLookupResults";
+import { isRefreshMarkerEmbed } from "@/utils/discord/embedDetection";
 
 export { clearChannelProcessingQueue, isChannelProcessingLocked, shouldBotReply, suppressNextSelfReply };
 
@@ -50,6 +58,15 @@ export async function tomoriChat(input: TomoriChatInput): Promise<ChatAdmissionD
   );
   const userImpersonationCompletion = installUserImpersonationCompletion(incoming);
 
+  const runTurn = async () => {
+    try {
+      return await runAdmittedChatTurn(incoming, latencyInvocation);
+    } finally {
+      if (incoming.manualStreamingContextOverrides?.abortSignal?.aborted) {
+        await releaseTextQuotaForTrigger(incoming.textQuotaTriggerKey ?? incoming.message.id);
+      }
+    }
+  };
   const disposition = await runWithErrorContext(
     {
       source: "chat",
@@ -57,7 +74,10 @@ export async function tomoriChat(input: TomoriChatInput): Promise<ChatAdmissionD
       serverDiscId: incoming.message.guildId,
       channelDiscId: incoming.message.channelId,
     },
-    () => runWithChatDiagnostic(incoming, () => runAdmittedChatTurn(incoming, latencyInvocation)),
+    () =>
+      incoming.manualStreamingContextOverrides?.spokenTurn?.waitForCommit
+        ? runTurn()
+        : runWithChatDiagnostic(incoming, runTurn),
   );
 
   // Wait for impersonation completion so non-throwing error/timeout dispositions and queued turns remain attached to
@@ -121,8 +141,8 @@ async function runAdmittedChatTurn(
       if (turnPlan.turns.length > 0) {
         try {
           for (const turn of turnPlan.turns) {
-            const admitSpokenTurn = incoming.manualStreamingContextOverrides?.admitSpokenTurn;
-            if (admitSpokenTurn && !(await admitSpokenTurn())) {
+            const spokenTurn = incoming.manualStreamingContextOverrides?.spokenTurn;
+            if (spokenTurn && !spokenTurn.waitForCommit && !(await spokenTurn.admit())) {
               await releaseTextQuotaForTrigger(turn.textQuotaTriggerKey);
               continue;
             }
@@ -146,8 +166,19 @@ async function runAdmittedChatTurn(
                 measureChatTurnStage("context_ms", () => buildChatTurnContext(turn)),
                 typingPromise,
               ]);
-              if (voiceSignal?.aborted) return;
-              if (deferTyping) {
+              const releaseTurnClaims = async () => {
+                await recordReunionPresence(context.reunionPresence, {
+                  status: "skipped",
+                  streamResults: [],
+                  personaResponses: [],
+                });
+                await releaseTextQuotaForTrigger(turn.textQuotaTriggerKey);
+              };
+              if (voiceSignal?.aborted) {
+                await releaseTurnClaims();
+                return;
+              }
+              if (deferTyping && !spokenTurn?.waitForCommit) {
                 context.streamingContext.requestTyping = async (reason) => {
                   if (!voiceSignal?.aborted) await requestChannelTyping(lockedTurn.channelId, reason, turnSignal);
                 };
@@ -156,7 +187,12 @@ async function runAdmittedChatTurn(
               const result = await runWithChatDiagnosticStage({ turn: turn.personaIndex + 1 }, () =>
                 runGenerationTurn(context, responseSink),
               );
-              if (voiceSignal?.aborted) return;
+              const committed = await (spokenTurn?.waitForCommit?.() ?? true);
+              if (!committed || voiceSignal?.aborted) {
+                if (committed && spokenTurn) void writeShortTermMemory(context, result);
+                await releaseTurnClaims();
+                return;
+              }
               recordChatDiagnostic({
                 kind: "turn_finished",
                 status: result.status,
@@ -218,6 +254,7 @@ async function runAdmittedChatTurn(
           reminderData: queued.reminderData,
           selectedPersonaId: queued.selectedPersonaId,
           triggeredPersonaIds: queued.triggeredPersonaIds,
+          personaAnsweredInVoiceId: queued.personaAnsweredInVoiceId,
           isPersonaJob: queued.isPersonaJob,
           isUserImpersonation: queued.isUserImpersonation,
           impersonatedUserId: queued.impersonatedUserId,
@@ -251,6 +288,7 @@ async function runAdmittedChatTurn(
 }
 
 export default async function messageCreateHandler(client: Client, message: Message): Promise<void> {
+  if (message.embeds.some(isRefreshMarkerEmbed)) clearTextLookupResults(message.channelId);
   if (isReplyControlMessage(message, client.user?.id)) return;
   observeReplyControlMessage(message);
   // Discord's ChannelPinnedMessage carries a context messageReference rather than a conversational reply, so skip it

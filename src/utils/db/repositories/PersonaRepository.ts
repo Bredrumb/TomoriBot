@@ -1855,6 +1855,8 @@ class PersonaRepository implements IRepository<PersonaExportShape> {
         -- 7. server_speech_configs
         sspeech.speech_design_endpoint_id, sspeech.speech_clone_endpoint_id,
         sspeech.speech_design_model_id, sspeech.speech_clone_model_id, sspeech.transcription_model_id,
+        sspeech.voice_llm_id, sspeech.voice_stt_connection_id, sspeech.voice_tts_connection_id,
+        COALESCE(sspeech.voice_reply_speaker_turns, 6) AS voice_reply_speaker_turns,
         sspeech.voice_transcript_chat_mode, sspeech.chatterbox_turbo_enabled,
         sspeech.chatterbox_cfg_weight, sspeech.chatterbox_exaggeration,
         -- 8. server_auto_trigger_configs (persona overrides aggregated from junction table)
@@ -1970,6 +1972,8 @@ class PersonaRepository implements IRepository<PersonaExportShape> {
         -- 7. server_speech_configs
         sspeech.speech_design_endpoint_id, sspeech.speech_clone_endpoint_id,
         sspeech.speech_design_model_id, sspeech.speech_clone_model_id, sspeech.transcription_model_id,
+        sspeech.voice_llm_id, sspeech.voice_stt_connection_id, sspeech.voice_tts_connection_id,
+        COALESCE(sspeech.voice_reply_speaker_turns, 6) AS voice_reply_speaker_turns,
         sspeech.voice_transcript_chat_mode, sspeech.chatterbox_turbo_enabled,
         sspeech.chatterbox_cfg_weight, sspeech.chatterbox_exaggeration,
         -- 8. server_auto_trigger_configs (persona overrides aggregated from junction table)

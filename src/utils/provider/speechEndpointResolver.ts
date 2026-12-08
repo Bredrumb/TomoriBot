@@ -119,6 +119,10 @@ export function speechTargetFingerprint(target: SpeechTargetResult | null | unde
     .digest("hex");
 }
 
+export function speechProviderDisplaySource(target: SpeechTargetResult | TranscriptionTarget) {
+  return target.kind === "hosted-model" ? target.model.provider : { label: target.endpoint.label };
+}
+
 export function speechTargetLabel(target: SpeechTargetResult | null | undefined): string {
   return target?.kind === "hosted-model" ? target.model.codename : (target?.endpoint.label ?? "ElevenLabs");
 }
@@ -225,10 +229,11 @@ export async function resolveTranscriptionRoute(
   serverId: number,
   userId: number | null,
   serverConnectionId?: number,
+  sharedPolicy?: ReturnType<typeof loadSpeechRoutingPolicy>,
 ): Promise<{ targets: TranscriptionTarget[]; failureReason?: "no_endpoint" | "missing_api_key" }> {
   const [selections, policy] = await Promise.all([
     loadHostedTranscriptionSelections(serverId, userId ?? undefined),
-    loadSpeechRoutingPolicy(serverId, userId),
+    sharedPolicy ?? loadSpeechRoutingPolicy(serverId, userId),
   ]);
   const personal = await decryptTranscriptionSelection(selections.personal);
   if (!policy.serverAllowed || (selections.personal && !policy.fallbackEnabled)) {
@@ -255,6 +260,7 @@ export async function resolveSpeechTargets(
   modelSelection?: GenerationModelSelection | null,
   hasElevenLabsVoice = false,
   serverConnectionId?: number,
+  sharedPolicy?: ReturnType<typeof loadSpeechRoutingPolicy>,
 ): Promise<SpeechTargets & { failureReason?: "no_endpoint" | "missing_api_key" }> {
   if (modelSelection) {
     if (modelSelection.kind !== "speech" && modelSelection.kind !== "speech-endpoint")
@@ -304,7 +310,7 @@ export async function resolveSpeechTargets(
       clone: source && supportsSpeechMode(source, "clone") ? target : null,
     };
   }
-  const policy = userId === undefined ? null : await loadSpeechRoutingPolicy(serverId, userId);
+  const policy = await (sharedPolicy ?? (userId === undefined ? null : loadSpeechRoutingPolicy(serverId, userId)));
   const modes = ["design", "clone"] as const;
   const [designSelection, cloneSelection] = await Promise.all(
     modes.map((mode) => loadHostedSpeechSelection(serverId, mode, userId ?? undefined)),

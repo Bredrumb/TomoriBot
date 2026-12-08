@@ -54,10 +54,7 @@ export function rememberCustomProviderLabel(provider: string, label: string | nu
 export function getCustomProviderDisplayName(provider: string, label?: string | null): string {
   const parsed = parseCustomProvider(provider);
   const resolvedLabel = label?.trim() || (parsed ? customProviderLabels.get(parsed.connectionId) : null);
-  if (resolvedLabel) {
-    return `Custom Endpoint: ${resolvedLabel}`;
-  }
-  return "Custom Endpoint";
+  return resolvedLabel || "Custom Endpoint";
 }
 
 export function buildSyntheticCustomModelCodename(label: string, modelName?: string | null): string {
@@ -65,8 +62,24 @@ export function buildSyntheticCustomModelCodename(label: string, modelName?: str
   return trimmed && trimmed.length > 0 ? trimmed : normalizeCustomEndpointLabel(label);
 }
 
-export function formatCustomModelDisplay(endpoint: Pick<CustomEndpointRow, "label" | "model_name">): string {
+export function getOpenAITranscriptionModel(endpoint: Pick<CustomEndpointRow, "extra_config" | "model_name">): string {
+  const model = endpoint.extra_config.model;
+  return typeof model === "string" && model.trim() ? model : endpoint.model_name?.trim() || "whisper-1";
+}
+
+export function customEndpointModelName(
+  endpoint: Pick<CustomEndpointRow, "api_style" | "extra_config" | "model_name">,
+): string | null {
+  return endpoint.api_style === "openai-compatible-transcription"
+    ? getOpenAITranscriptionModel(endpoint)
+    : endpoint.model_name?.trim() || null;
+}
+
+export function formatCustomModelDisplay(
+  endpoint: Pick<CustomEndpointRow, "api_style" | "extra_config" | "label" | "model_name">,
+): string {
   const label = normalizeCustomEndpointLabel(endpoint.label);
-  const modelName = endpoint.model_name?.trim() || label;
+  const modelName = customEndpointModelName(endpoint);
+  if (!modelName || modelName === label) return label;
   return `${modelName} (${label})`;
 }

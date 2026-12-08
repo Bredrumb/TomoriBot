@@ -200,6 +200,9 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Config — regression", () => {
     };
     try {
       expect(await configRepository.updateSpeechConfig(refs.serverId, selection)).toBe(true);
+      expect((await personaRepository.loadState(FIXTURE_IDS.serverDiscId))?.config).toMatchObject(selection);
+      const personas = await personaRepository.loadAllForServer(FIXTURE_IDS.serverDiscId);
+      expect(personas.find(({ persona_id }) => persona_id === refs.personaId)?.config).toMatchObject(selection);
       const backup = await configRepository.toExportShape(FIXTURE_IDS.serverDiscId);
       expect(backup?.speech).toMatchObject(selection);
       if (!backup?.speech) throw new Error("Expected configuration backup");

@@ -176,6 +176,7 @@ const PERSONA_TAGS = new Set([
   ContextItemTag.SYSTEM_PERSONALITY,
   ContextItemTag.SYSTEM_PERSONA_PROMPT,
   ContextItemTag.SYSTEM_INSTRUCTION_BLOCK,
+  ContextItemTag.SPOKEN_REPLY_INSTRUCTION,
   ContextItemTag.SYSTEM_HUMANIZER_RULES,
   ContextItemTag.SYSTEM_CHANNEL_PROMPT,
 ]);
@@ -293,7 +294,8 @@ export function buildReviewerPacket(
     (item) =>
       item.metadataTag === ContextItemTag.SYSTEM_PERSONALITY ||
       item.metadataTag === ContextItemTag.SYSTEM_PERSONA_PROMPT ||
-      item.metadataTag === ContextItemTag.SYSTEM_INSTRUCTION_BLOCK,
+      item.metadataTag === ContextItemTag.SYSTEM_INSTRUCTION_BLOCK ||
+      item.metadataTag === ContextItemTag.SPOKEN_REPLY_INSTRUCTION,
   );
   if (!trigger) return "trigger_missing" satisfies ReviewerPacketGap;
   if (state.reviewItems.includes("persona") && !persona.length) return "persona_missing" satisfies ReviewerPacketGap;

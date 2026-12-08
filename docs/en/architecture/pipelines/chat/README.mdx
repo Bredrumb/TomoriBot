@@ -119,7 +119,7 @@ overlap and must not be added to reconstruct total latency.
 | `participant_fetched_references` | Referenced users whose member was absent from the initial cache snapshot. |
 | `participant_proxy_reads` | Proxy-identity source read attempts. |
 | `naming_ms` | The history naming projection. |
-| `reunion_ms` | Reunion note resolution; `-1` when a borrowed trigger skips it. |
+| `reunion_ms` | Reunion note resolution. Borrowed triggers and unprompted voice turns skip it and report `-1`. |
 | `native_ms` | Sum of `buildContext` durations, including native assembly, participant hydration, RAG, and any preset reassembly. |
 | `reaction_fetches` | Calls to `reaction.users.fetch` during metadata reveal; ordinary turns use cached reaction counts and record zero. |
 | `reply_fetches` | Reply target REST calls in `withReplyContext`, after history-window and message-cache misses, including failed calls. |

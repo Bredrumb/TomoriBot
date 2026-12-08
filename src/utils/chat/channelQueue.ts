@@ -46,6 +46,7 @@ export type QueuedMessage = {
   followUpUserDiscId?: string;
   selectedPersonaId?: number;
   triggeredPersonaIds?: number[];
+  personaAnsweredInVoiceId?: number;
   isPersonaJob?: boolean;
   isUserImpersonation?: boolean;
   impersonatedUserId?: string;
@@ -67,15 +68,9 @@ export type QueuedMessage = {
     | "disableCrossChannelMessage"
     | "disableRecentMessageReplyTool"
     | "disableReminderTool"
+    | "disableTaskCreation"
     | "disableConditioningInteraction"
-    | "replyWillBeSpoken"
-    | "replySpeakerTurns"
-    | "spokenHistory"
-    | "spokenTextTap"
-    | "canPublishSpokenText"
-    | "spokenReplyStarted"
-    | "admitSpokenTurn"
-    | "continuingSpokenTurn"
+    | "spokenTurn"
     | "abortSignal"
     | "suppressTextOutput"
   >;
@@ -177,7 +172,12 @@ export async function runWithChannelLock<T>(
 
   const serverDiscId = admission.serverDiscId ?? channelId;
   const lockEntry = getOrCreateChannelLockEntry(channelId, serverDiscId);
-  if (admission.incoming.fastRegeneration && hasPendingChannelWork(lockEntry)) return;
+  if (
+    (admission.incoming.fastRegeneration ||
+      admission.incoming.manualStreamingContextOverrides?.spokenTurn?.unprompted) &&
+    hasPendingChannelWork(lockEntry)
+  )
+    return;
   releaseStaleChannelLockIfExpired(channelId, lockEntry);
 
   const userDiscId = admission.userDiscId ?? admission.message.author.id;

@@ -61,7 +61,9 @@ Claude models listed in the profile table in `thinkingControl.ts` map to adaptiv
 Maps directly to OpenRouter's reasoning effort parameter:
 
 - `auto`: Omits `reasoning`.
-- `none`: `reasoning: { effort: "none" }`.
+- `none` requests reasoning off. For models with mandatory reasoning, TomoriBot reads the lowest
+  supported effort from the cached [OpenRouter model catalog](https://openrouter.ai/docs/guides/overview/models).
+  It omits the field when the catalog lists no adjustable effort for a mandatory model or no reasoning control.
 - `low` / `medium` / `high` / `xhigh`: `reasoning: { effort }`; `minimal` uses low.
 
 OpenRouter accepts `xhigh` in its [unified reasoning interface](https://openrouter.ai/docs/guides/best-practices/reasoning-tokens). Its routed model and provider determine the available reasoning controls.
@@ -79,14 +81,17 @@ OpenRouter accepts `xhigh` in its [unified reasoning interface](https://openrout
 Maps to Z.ai's thinking flag:
 
 - `auto`: Omits `thinking`.
-- `none`: `thinking: { type: "disabled" }`.
+- `none` disables thinking on models that allow it. GLM-5.3, its Flash and FlashX variants,
+  and GLM-5.4 require thinking and receive `reasoning_effort: "low"`. [Z.ai model guide](https://docs.z.ai/guides/llm/glm-5.3)
 - `minimal` / `low` / `medium` / `high` / `xhigh`: `thinking: { type: "enabled" }`; these levels do not select distinct budgets.
 - Temperature and penalty parameters are omitted when thinking is active.
 
 ### Custom endpoints
 
 - `auto` omits thinking controls.
-- **Ollama**: A hostname containing `ollama` or port `11434` selects the boolean `think` field. `none` sends `false`; every other explicit level sends `true`.
+- **Ollama** receives `reasoning_effort: "none"` on its OpenAI-compatible endpoint. Ollama translates
+  this to low effort for GPT-OSS. Other explicit levels send `think: true` on a hostname containing
+  `ollama` or port `11434`. [Ollama OpenAI compatibility](https://docs.ollama.com/api/openai-compatibility)
 - **Other OpenAI-compatible endpoints**, including CLIProxyAPI: Receive `reasoning_effort` for explicit levels. `minimal` maps to `low`; `none`, `low`, `medium`, `high`, and `xhigh` pass through. The endpoint must support the requested value; TomoriBot does not infer its upstream model's effort capabilities.
 
 The streaming and structured-output custom transports use the same helper. CLIProxyAPI model-name overrides such as `(medium)` take precedence over the body field, so use an unmodified model ID when TomoriBot should control effort.

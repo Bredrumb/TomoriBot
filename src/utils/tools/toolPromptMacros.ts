@@ -269,7 +269,7 @@ async function loadToolPromptMacroAvailability(
       builtInTools,
       mcpFunctionNames,
       mcpToolFamilies = {},
-    } = await getAvailableToolsWithMCP(provider, stateForContext);
+    } = await getAvailableToolsWithMCP(provider, stateForContext, context?.streamContext);
     const guildToolNames = {
       webSearch: mcpFunctionNames.filter((name) => mcpToolFamilies[name] === "web_search"),
       urlFetcher: mcpFunctionNames.filter((name) => mcpToolFamilies[name] === "url_fetcher"),

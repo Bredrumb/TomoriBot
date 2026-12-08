@@ -27,7 +27,7 @@ describe("/voice say", () => {
     const onTurn = mock(() => {});
     spyOn(voiceSessions, "getVoiceSession").mockReturnValue({
       channelId: "voice-channel",
-      room: { disclosed: true },
+      room: { activated: true },
       connection: { state: { status: VoiceConnectionStatus.Ready } },
       destroyed: false,
       onTurn,
@@ -60,7 +60,7 @@ describe("/voice say", () => {
           ? undefined
           : ({
               channelId: "voice-channel",
-              room: { disclosed: true },
+              room: { activated: true },
               connection: { state: { status: VoiceConnectionStatus.Ready } },
               destroyed: scenario.destroyed,
               onTurn,

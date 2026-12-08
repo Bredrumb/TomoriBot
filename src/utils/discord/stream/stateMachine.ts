@@ -95,7 +95,7 @@ export class StreamOrchestrator implements IStreamOrchestrator {
   }
 
   async streamToDiscord(provider: StreamProvider, config: StreamConfig, context: StreamContext): Promise<StreamResult> {
-    if (context.discardProviderOutput) return this.probeProvider(provider, config, context);
+    if (context.providerProbe) return this.probeProvider(provider, config, context);
     log.section("Universal Stream Orchestrator Started");
     log.info(
       `Starting stream to channel ${context.channel.id} (server: ${"guild" in context.channel ? context.channel.guild.id : "DM"}) using provider: ${provider.getProviderInfo().name}`,
@@ -141,6 +141,7 @@ export class StreamOrchestrator implements IStreamOrchestrator {
           streamError = chunk.error;
           throw streamError;
         }
+        if (chunk.type === "text" && chunk.content) context.providerProbe?.onText?.(chunk.content);
         if (chunk.type === "text" || chunk.type === "done") answered = true;
       }
       return { status: answered ? "completed" : "empty_response", usage };

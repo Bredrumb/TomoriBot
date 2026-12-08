@@ -1,5 +1,13 @@
 import { describe, expect, it, spyOn } from "bun:test";
-import { Client, Collection, type VoiceChannel, type GuildMember, type Message, type Webhook } from "discord.js";
+import {
+  Client,
+  Collection,
+  type GuildMember,
+  type ImageURLOptions,
+  type Message,
+  type VoiceChannel,
+  type Webhook,
+} from "discord.js";
 import { answersQueuedTriggerMessage } from "@/utils/chat/contextDirectives";
 import { createLocalTurnAnchor, isLocalTurnAnchor } from "@/utils/discord/turnAnchor";
 import * as webhookCore from "@/utils/discord/webhook/webhookCore";
@@ -8,7 +16,7 @@ import * as singleAttempt from "@/utils/discord/webhook/singleAttemptMessage";
 import { log } from "@/utils/misc/logger";
 import { postVoiceTurnCaption } from "@/utils/voice/voiceTurnCaption";
 
-async function fixture() {
+async function fixture(guildAvatar?: string) {
   const client = new Client({ intents: [] });
   const get = spyOn(client.rest, "get").mockResolvedValue({
     id: "400000000000000001",
@@ -29,13 +37,19 @@ async function fixture() {
     isThread: () => false,
   } as unknown as VoiceChannel;
   client.channels.cache.set(channel.id, channel);
-  const speaker = { user, displayName: "Juno" } as GuildMember;
+  const speaker = {
+    user,
+    displayName: "Juno",
+    displayAvatarURL: (options?: ImageURLOptions) => guildAvatar ?? user.displayAvatarURL(options),
+  } as GuildMember;
   return { client, channel, speaker };
 }
 
 describe("voice turn caption", () => {
   it("sends long quotes in order with the same speaker and stops after room cancellation", async () => {
-    const { client, channel, speaker } = await fixture();
+    const guildAvatar =
+      "https://cdn.discordapp.com/guilds/111111111111111111/users/400000000000000001/avatars/0123456789abcdef0123456789abcdef.png?size=64";
+    const { client, channel, speaker } = await fixture(guildAvatar);
     const webhook = { id: "666666666666666666" } as Webhook;
     const lookup = spyOn(webhookManager, "getOrCreateWebhook").mockResolvedValue({ webhook });
     const dispatch = spyOn(webhookCore, "dispatchWebhookWithIdentity").mockImplementation(
@@ -54,6 +68,7 @@ describe("voice turn caption", () => {
         expect(send.mock.calls.length).toBeGreaterThan(1);
         const reconstructed = send.mock.calls.map(([selected, payload]) => {
           expect(selected.identity.username).toBe(speaker.displayName);
+          expect(selected.identity.avatarUrl).toBe(guildAvatar);
           expect(payload.allowedMentions).toEqual({ parse: [] });
           expect(payload.content).toMatch(/^> /);
           expect(payload.content?.length).toBeLessThanOrEqual(2000);
@@ -100,6 +115,7 @@ describe("voice turn caption", () => {
       expect(isLocalTurnAnchor(trigger)).toBe(true);
       expect(channel.messages.cache.has(trigger.id)).toBe(false);
       expect(send).toHaveBeenCalledTimes(1);
+      expect(send.mock.calls[0]?.[2]).toBe(speaker.user.displayAvatarURL({ size: 64, extension: "png" }));
       let captionReady = false;
       void caption.then(() => {
         captionReady = true;

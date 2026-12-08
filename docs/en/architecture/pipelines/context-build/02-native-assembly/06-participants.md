@@ -3,7 +3,7 @@ title: "02.6: Participants"
 aiGenerated: true
 ---
 
-The participant contributor keeps profiles and personal memories above history while emitting presence and the clock separately for the tail slot.
+Text replies include participant profiles and personal memories above history, with presence and the clock closer to the end of the prompt. Voice replies use the room, server time and eligible personal memories of the person who triggered the reply. They skip participant discovery and profile hydration.
 
 ## Preparation and hydration flow
 

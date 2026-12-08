@@ -114,6 +114,11 @@ Run `/providers`, choose `Add New Custom Endpoint`, and use the transcription AP
 
 After saving the connection, select it and use its model dropdown to add the exact value of `WHISPERX_MODEL` (`large-v3` by default, or the full repo ID such as `kotoba-tech/kotoba-whisper-v2.0-faster`) as a Transcription model.
 
+Set `Language Hint` to a code the model supports, such as `ja` for Japanese or `en` for English.
+Leave it blank for automatic detection. Both batch and streaming use the same hint. To switch
+between fixed languages, create a named connection for each hint using the same endpoint URL and
+model.
+
 Open `/config` > Models > Switch Models to activate the registered endpoint. The server offers
 batch and streaming transcription through the same OpenAI-compatible registration. Streaming sends
 audio during speech and skips the file upload, temporary file, and FFmpeg decode at the end of the

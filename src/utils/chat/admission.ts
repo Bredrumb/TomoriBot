@@ -31,7 +31,7 @@ import {
   selfReplySuppressionUntil,
 } from "@/utils/chat/channelQueue";
 import { cleanupTextQuotaTriggerStates } from "@/utils/chat/textQuotaState";
-import { evaluateAdmissionQueueAndTriggerGate } from "@/utils/chat/admissionQueue";
+import { evaluateAdmissionQueueAndTriggerGate, mightTriggerVoicePersona } from "@/utils/chat/admissionQueue";
 import { applyWelcomeHandoff } from "@/utils/chat/welcomeHandoff";
 import { inheritWelcomeReplyFromOriginal, observeWelcomeReply } from "@/utils/chat/welcomeReply";
 import {
@@ -60,6 +60,7 @@ import { persistMessageProxyAttestationIdentity } from "@/utils/messageProxy/per
 import { messageProxyInstanceRepository } from "@/utils/db/repositories/MessageProxyInstanceRepository";
 import { isMessageProxyInstanceBotPresent } from "@/utils/messageProxy/guildPresence";
 import type { Message } from "discord.js";
+import { getVoiceSession, isVoiceCallParticipant } from "@/utils/voice/voiceSession";
 import { verifyMessageWebhook, isManagedWebhookMessage } from "@/utils/chat/webhookIdentity";
 
 function resolveAdmissionNoticeLocale(incoming: ChatIncoming, languagePreference?: string): string {
@@ -85,6 +86,7 @@ export function normalizeChatInvocation(input: TomoriChatInput): ChatIncoming {
     reminderData: input.reminderData,
     selectedPersonaId: input.selectedPersonaId,
     triggeredPersonaIds: input.triggeredPersonaIds,
+    personaAnsweredInVoiceId: input.personaAnsweredInVoiceId,
     isPersonaJob: input.isPersonaJob ?? false,
     isUserImpersonation: input.isUserImpersonation ?? false,
     impersonatedUserId: input.impersonatedUserId,
@@ -318,11 +320,27 @@ export async function evaluateChatAdmission(incoming: ChatIncoming): Promise<Cha
     return blocked("server_blacklisted_user");
   }
 
-  if (!channelScope.isDMChannel && "permissionsFor" in channel) {
+  const session =
+    !channelScope.isDMChannel &&
+    !incoming.isFromQueue &&
+    !incoming.isManuallyTriggered &&
+    !incoming.isPersonaJob &&
+    !incoming.naturalNudge &&
+    !incoming.borrowsTriggerMessage &&
+    !incoming.reminderRecipientID &&
+    !incoming.reminderData?.self_reminder &&
+    (!isBotAuthor || isMessageProxy)
+      ? getVoiceSession(channelScope.serverDiscId)
+      : undefined;
+  const maySpeak = session?.onTurn && isVoiceCallParticipant(session, userDiscId);
+  const checkTextSendBlock = () => {
+    if (channelScope.isDMChannel || !("permissionsFor" in channel)) return null;
     const sendBlock = resolveBotSendBlock(channel, channel.guild.members.me);
-    if (sendBlock) {
-      return blocked(sendBlock.reason);
-    }
+    return sendBlock ? blocked(sendBlock.reason) : null;
+  };
+  if (!maySpeak) {
+    const sendBlock = checkTextSendBlock();
+    if (sendBlock) return sendBlock;
   }
 
   const messageProxyOriginalDisposition = await evaluateMessageProxyOriginalSpeedbump({
@@ -337,7 +355,16 @@ export async function evaluateChatAdmission(incoming: ChatIncoming): Promise<Cha
 
   const { earlyTomoriState, earlyAllPersonas } = await loadEarlyTomoriState(channelScope.serverDiscId, channel.id);
 
-  const referencedMessage = await getReferencedMessage();
+  let referencedMessage = await getReferencedMessage();
+  if (
+    !referencedMessage &&
+    maySpeak &&
+    message.reference?.channelId &&
+    message.reference.channelId !== message.channelId
+  ) {
+    referencedMessage = await message.fetchReference().catch(() => null);
+    if (referencedMessage) await verifyMessageWebhook(referencedMessage);
+  }
   const botReplyBlockReason = await shouldBlockReplyToOtherBot({
     incoming,
     earlyAllPersonas,
@@ -349,18 +376,17 @@ export async function evaluateChatAdmission(incoming: ChatIncoming): Promise<Cha
     return ignored(botReplyBlockReason);
   }
 
-  const audioDisposition = await evaluateAudioTranscriptionAdmission({
-    incoming,
-    earlyTomoriState,
-    isWebhookMessage,
-    isBotAuthor,
-    userDiscId,
-  });
-  if (audioDisposition) {
-    return audioDisposition;
-  }
+  const evaluateTextInput = async () =>
+    (maySpeak ? checkTextSendBlock() : null) ??
+    (await evaluateAudioTranscriptionAdmission({
+      incoming,
+      earlyTomoriState,
+      isWebhookMessage,
+      isBotAuthor,
+      userDiscId,
+    }));
 
-  const queueDisposition = await evaluateAdmissionQueueAndTriggerGate({
+  const queueArgs = {
     incoming,
     channelScope,
     earlyTomoriState,
@@ -370,6 +396,16 @@ export async function evaluateChatAdmission(incoming: ChatIncoming): Promise<Cha
     speakerTurnSignal,
     messageProxyRecord,
     referencedMessage,
+  };
+  const voiceSession = maySpeak && mightTriggerVoicePersona(queueArgs) ? session : undefined;
+  if (!voiceSession) {
+    const textDisposition = await evaluateTextInput();
+    if (textDisposition) return textDisposition;
+  }
+  const queueDisposition = await evaluateAdmissionQueueAndTriggerGate({
+    ...queueArgs,
+    voiceSession,
+    beforeTextFallback: voiceSession ? evaluateTextInput : undefined,
   });
   if (queueDisposition) {
     return queueDisposition;

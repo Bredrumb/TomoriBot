@@ -14,7 +14,6 @@ export default {
       scope_set_persona_success: `**{persona}** のモデルを **{model}** に設定しました`,
     },
     fallback: {
-      custom_provider_label: `カスタム`,
       no_models_description: `選択したプロバイダーで利用可能なモデルがありません。`,
     },
     override: {

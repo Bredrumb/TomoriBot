@@ -1,3 +1,6 @@
+import { createPersona } from "../../helpers/fixtures";
+import { customEndpointModelName } from "@/utils/provider/customProviderUtils";
+import { saveProviderModel } from "@/utils/provider/providerPanelOperations";
 import { resetRepository } from "@/utils/db/repositories/ResetRepository";
 import path from "node:path";
 import { seedModelsFromCatalog } from "@/db/seed/catalog/modelSeed";
@@ -306,6 +309,46 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Server speech source selections", () => {
       );
       expect(targets.design?.custom_endpoint_id).not.toBe(inactive.custom_endpoint_id);
       expect(targets.clone?.custom_endpoint_id).not.toBe(inactive.custom_endpoint_id);
+    }
+  });
+
+  it("saves and edits the model independently of the connection label through the provider panel", async () => {
+    const state = createPersona({ server_id: serverId, persona_id: personaId });
+    for (const [capability, apiStyle, label] of [
+      ["transcription", "openai-compatible-transcription", "whisperx"],
+      ["speech", "openai-compatible-tts", "local-voice"],
+    ] as const) {
+      const original = await llmProviderRepo.upsertCustomEndpoint({
+        serverId,
+        capability,
+        apiStyle,
+        label,
+        endpointUrl: "http://127.0.0.1:9002",
+        requiresAuth: false,
+        extraConfig:
+          capability === "transcription" ? { model: "legacy-model", language: "ja" } : { voice_mode: "clone" },
+      });
+      if (!original?.custom_endpoint_id) throw new Error("Missing endpoint fixture");
+      expect(customEndpointModelName(original)).toBe(capability === "transcription" ? "legacy-model" : null);
+      const input = {
+        state,
+        serverDiscId,
+        capability,
+        entryId: `endpoint:${original.connection_id}`,
+        editingModelId: original.custom_endpoint_id,
+      };
+      const codeName = capability === "transcription" ? "large-v3-turbo" : "voice-model";
+      expect(await saveProviderModel({ ...input, codeName })).toMatchObject({ status: "success", codeName });
+      const [edited] = await llmProviderRepo.loadCustomEndpointsByIds([original.custom_endpoint_id]);
+      expect(edited.label).toBe(label);
+      expect(customEndpointModelName(edited)).toBe(codeName);
+      if (capability === "transcription") {
+        expect(edited.extra_config.language).toBe("ja");
+      } else {
+        expect(await saveProviderModel({ ...input, codeName: "" })).toMatchObject({ status: "success" });
+        const [cleared] = await llmProviderRepo.loadCustomEndpointsByIds([original.custom_endpoint_id]);
+        expect(customEndpointModelName(cleared)).toBeNull();
+      }
     }
   });
 

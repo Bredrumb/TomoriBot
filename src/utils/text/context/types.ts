@@ -70,12 +70,16 @@ export type PublicPersonaProfile = {
   imageAppearanceTags: string[];
 };
 
+export type SpokenOutput = "reply" | "warmup";
+
 export interface BuildContextParams {
+  lookupResults?: string;
+  spokenTextContext?: StructuredContextItem;
   guildId: string;
   serverName: string;
   serverDescription: string | null;
   simplifiedMessageHistory: SimplifiedMessageForContext[];
-  preparedParticipantContext: PreparedParticipantContext;
+  preparedParticipantContext: PreparedParticipantContext | null;
   channelDesc: string | null;
   channelName: string;
   channelId: string;
@@ -108,9 +112,7 @@ export interface BuildContextParams {
   preloadedStickers?: ServerStickerRow[] | null;
   preloadedCustomExpressions?: CustomExpressionRow[] | null;
   isUserImpersonation?: boolean;
-  // The reply is going to be heard, not read: only the turn being answered is rendered, and the
-  // reference blocks a listener cannot perceive are left out.
-  replyWillBeSpoken?: boolean;
+  spokenOutput?: SpokenOutput;
   impersonatedUserId?: string;
   shortTermMemoryUserId?: string;
   impersonatedUserNickname?: string;

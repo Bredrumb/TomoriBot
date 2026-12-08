@@ -51,6 +51,8 @@ const RELATIVE_TIME_PATTERN =
   /\b(?:in|for|after)\s+(?:about\s+|around\s+|like\s+|another\s+|a\s+)?\d+\s*(?:seconds?|secs?|minutes?|mins?|hours?|hrs?|days?|weeks?|months?)\b/i;
 const SCHEDULE_TIME_PATTERN =
   /\b(?:tomorrow|tonight|today|later|next\s+(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|week|month)|at\s+\d{1,2}(?::\d{2})?\s*(?:am|pm)?|from\s+now)\b/i;
+const SPOKEN_TASK_REQUEST_PATTERN =
+  /^(?:in|after)\s+(?:about\s+)?\d+\s*(?:seconds?|secs?|minutes?|mins?|hours?|hrs?|days?)\b[, ]+\s*(?:please\s+)?(?:tell|say|ask|read|sing|give|share|play|announce|post|send|show)\b/i;
 const REMINDER_DIRECT_REQUEST_PATTERN =
   /\b(?:remind|ping|notify|poke|nudge)\s+(?:me|us|them|him|her|[A-Za-z0-9_@{}.-]+)\b/i;
 const REMINDER_WAKE_REQUEST_PATTERN =
@@ -143,6 +145,22 @@ const CROSS_CHANNEL_INTENT_PATTERNS: RegExp[] = [
   /\b(?:go|hop|peek|check|read|look)\b.{0,100}\b(?:another|other|different|specific|target|that|the)\s+(?:channel|thread)\b/i,
   /\b(?:peek|check|read|look)\b.{0,100}(?:<#\d+>|#[^\s]+|`[^`]+`)\b/iu,
   /\b(?:boomerang|report\s+back)\b.{0,120}\b(?:channel|thread|<#\d+>|#[^\s]+|`[^`]+`)\b/iu,
+];
+
+const SPOKEN_CHANNEL_INTENT_PATTERNS = [
+  /\b(?:send|post|write)\s+(?:a\s+)?(?:message|greeting)\s+(?:to|in)\s+\S/iu,
+  /(?:チャンネル|スレッド).{0,60}(?:送って|投稿して|書いて)/u,
+  /\b(?:look|peek|check|read|summari[sz]e|what(?:'s| is)\s+in)\b.{0,100}(?:\b(?:channel|thread)\b|<#\d+>|#[^\s]+|`[^`]+`)/iu,
+  /\b(?:read|look\s+at|check|summari[sz]e)\s+(?:(?:the|my)\s+)?(?:(?:latest|recent|last)\s+)?(?:posts?|messages?)\s+(?:in|from)\s+\S/iu,
+  /\b(?:look\s+at|check|read|show\s+me)\b.{0,40}\b(?:where\s+i\s+(?:last\s+)?posted|what\s+i\s+(?:just\s+|last\s+)?posted|my\s+(?:latest|last)\s+post)\b/i,
+  /(?:チャンネル|スレッド).{0,40}(?:見て|読んで|確認して|まとめて|何がある)/u,
+  /(?:最後|さっき|今)(?:に)?(?:投稿した|書いた).{0,30}(?:見て|読んで|確認して)/u,
+];
+const SPOKEN_CHANNEL_NAME_PATTERNS = [
+  /\b(?:look\s+at|check|read)\s+(.{1,100}?)(?:,\s*|\s+and\s+)(?:and\s+)?(?:see|tell|check)\b/iu,
+  /\b(?:post|say|write|send)\b.{0,100}\b(?:in|to)\s+(.{1,100}?)(?:,\s*|\s+(?:saying|that\s+says)\b|\s*[.!?]*$)/iu,
+  /\b(?:look\s+at|peek\s+(?:at|in)|check|read)\s+(?:the\s+)?(.{1,100}?)(?:,?\s+please)?\s*[.!?]*$/iu,
+  /^(?:ねえ[、,\s]*)?(.{1,100}?)(?:の(?:(?:最新|最近)の?)?(?:投稿|メッセージ))?を?(?:見て|読んで|確認して)(?:くれる|ください|ほしい)?[。！？?]*$/u,
 ];
 
 const MESSAGE_METADATA_INTENT_PATTERNS: RegExp[] = [
@@ -525,6 +543,8 @@ function getCustomDeliberateToolIntentResult(
 export function getDeliberateToolIntentResult(
   content: string | null | undefined,
   customTriggers?: DeliberateToolTriggerMap | null,
+  spoken = false,
+  isSpokenChannelName?: (name: string) => boolean,
 ): DeliberateToolIntentResult {
   const text = content?.trim() ?? "";
 
@@ -550,7 +570,7 @@ export function getDeliberateToolIntentResult(
     addToolMatches(allowedToolNames, matches, ["roll_dice"], "dice roll request", "built-in");
   }
 
-  if (hasReminderCreationIntent(text)) {
+  if (hasReminderCreationIntent(text) || (spoken && SPOKEN_TASK_REQUEST_PATTERN.test(text))) {
     addToolMatches(allowedToolNames, matches, ["create_task"], "reminder/timer request", "built-in");
   }
 
@@ -674,7 +694,39 @@ export function getDeliberateToolIntentResult(
   }
 
   if (CROSS_CHANNEL_INTENT_PATTERNS.some((pattern) => pattern.test(text))) {
-    addToolMatches(allowedToolNames, matches, ["cross_channel_message"], "cross-channel request", "built-in");
+    addToolMatches(
+      allowedToolNames,
+      matches,
+      spoken ? ["interact_with_channel"] : ["cross_channel_message"],
+      "cross-channel request",
+      "built-in",
+    );
+  }
+
+  if (spoken) {
+    if (
+      /\b(?:hang\s+up|(?:leave|end|disconnect\s+from)\s+(?:the|this|our)\s+(?:call|voice\s+(?:call|channel)))\b/iu.test(
+        text,
+      ) ||
+      /(?:通話|電話)(?:を?(?:切って|終了して)|から抜けて)/u.test(text)
+    ) {
+      addToolMatches(allowedToolNames, matches, ["hang_up"], "end voice call request", "built-in");
+    }
+    for (const match of [...customResult.matches, ...localePackResult.matches]) {
+      if (match.toolName === "cross_channel_message") {
+        addToolMatches(allowedToolNames, matches, ["interact_with_channel"], match.trigger, match.source);
+      }
+    }
+    if (
+      SPOKEN_CHANNEL_INTENT_PATTERNS.some((pattern) => pattern.test(text)) ||
+      (isSpokenChannelName &&
+        SPOKEN_CHANNEL_NAME_PATTERNS.some((pattern) => {
+          const name = text.match(pattern)?.[1];
+          return name !== undefined && isSpokenChannelName(name);
+        }))
+    ) {
+      addToolMatches(allowedToolNames, matches, ["interact_with_channel"], "channel interaction request", "built-in");
+    }
   }
 
   if (/\b(create|make|start|open)\b.*\b(thread)\b/i.test(text)) {

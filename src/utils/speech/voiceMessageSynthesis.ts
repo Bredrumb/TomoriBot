@@ -1,6 +1,7 @@
 import { ElevenLabsCloneError, type ElevenLabsCloneErrorKind } from "@/utils/audio/elevenLabsVoiceClone";
 import { resolveElevenLabsSampleVoice } from "@/utils/speech/elevenLabsVoiceLifecycle";
 import { withProviderUsageContext } from "@/utils/provider/providerUsage";
+import type { ProviderDisplaySource } from "@/utils/provider/providerInfoRegistry";
 import { findProviderOption } from "@/utils/provider/providerOptionRegistry";
 import {
   findProviderRequestDeniedError,
@@ -38,6 +39,7 @@ import {
   isElevenLabsTarget,
   resolveSpeechTargets,
   speechTargetLabel,
+  speechProviderDisplaySource,
   speechTargetForSource,
   type ElevenLabsSpeechTarget,
   type HostedSpeechTarget,
@@ -144,6 +146,7 @@ export interface VoiceMessageSynthesisRequest {
   elevenLabsVoiceSettings?: Record<string, unknown>;
   abortSignal?: AbortSignal;
   consumeAudio?: SpeechAudioConsumer;
+  onModelAttempt?: (provider: ProviderDisplaySource, model: string) => void;
   spokenReply?: boolean;
 }
 
@@ -651,6 +654,7 @@ export async function synthesizeVoiceMessage(
       };
     }
     const source = current.source;
+    current.onModelAttempt?.(speechProviderDisplaySource(target), attempt.model);
     const result = isElevenLabsTarget(target)
       ? await withProviderUsageContext(target.usageContext, () =>
           source.kind === "clone"

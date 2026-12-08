@@ -227,7 +227,8 @@ async function transcribeThroughTargets(
     serverId: number;
     userId?: number;
     mayAttempt?: () => boolean | Promise<boolean>;
-    onAttemptTiming?: (provider: string, elapsedMs: number) => void;
+    onAttempt?: (target: TranscriptionTarget) => void;
+    onAttemptTiming?: (target: TranscriptionTarget, elapsedMs: number) => void;
     abortSignal?: AbortSignal;
   },
 ): Promise<AttemptResult> {
@@ -244,6 +245,7 @@ async function transcribeThroughTargets(
   for (const target of targets) {
     if (context.abortSignal?.aborted || (context.mayAttempt && !(await context.mayAttempt()))) break;
     if (context.abortSignal?.aborted) break;
+    context.onAttempt?.(target);
     const startedAt = performance.now();
     const attempt = await withProviderUsageContext(target.usageContext, async () =>
       target.kind === "custom-endpoint"
@@ -252,10 +254,7 @@ async function transcribeThroughTargets(
           ? await transcribeWithElevenLabsModel(target, source, audio, context)
           : await transcribeWithHostedModel(target, mp3, context),
     );
-    context.onAttemptTiming?.(
-      target.kind === "custom-endpoint" ? target.endpoint.api_style : target.model.provider,
-      performance.now() - startedAt,
-    );
+    context.onAttemptTiming?.(target, performance.now() - startedAt);
     if (attempt.status !== "failed") return attempt;
     failure = attempt;
   }
@@ -326,7 +325,8 @@ export async function transcribeAudioBuffer(params: {
   userId?: number;
   targets: TranscriptionTarget[];
   mayAttempt?: () => boolean | Promise<boolean>;
-  onAttemptTiming?: (provider: string, elapsedMs: number) => void;
+  onAttempt?: (target: TranscriptionTarget) => void;
+  onAttemptTiming?: (target: TranscriptionTarget, elapsedMs: number) => void;
   abortSignal?: AbortSignal;
 }): Promise<AudioBufferTranscriptionResult> {
   if (params.targets.length === 0) return { transcriptText: null, failureReason: "no_endpoint" };

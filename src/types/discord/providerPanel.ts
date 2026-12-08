@@ -8,6 +8,7 @@ export type ProviderPanelCapability = CustomEndpointCapability;
 export interface ProviderPanelModel {
   id: number;
   codeName: string;
+  usesEndpointDefaultModel?: boolean;
   isWorkspaceActive: boolean;
   isWorkspaceFallback: boolean;
   isProviderFallback: boolean;
@@ -27,6 +28,7 @@ export interface ProviderPanelModel {
   imageRequestFormat?: ImageRequestFormat;
   speechSettings?: SpeechEndpointSettings;
   speechActiveModes?: ("design" | "clone")[];
+  transcriptionLanguage?: string;
 }
 
 export interface ProviderPanelCapabilitySection {

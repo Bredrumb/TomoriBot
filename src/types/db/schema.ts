@@ -1471,6 +1471,7 @@ export interface ErrorContext {
 
 export const reminderSchema = z.object({
   reminder_id: z.number().optional(),
+  voice_check_up_id: z.string().optional(),
   server_id: z.number(),
   server_disc_id: z.string().optional(),
   server_is_dm_channel: z.boolean().optional(),

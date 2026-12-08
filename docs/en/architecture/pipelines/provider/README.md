@@ -15,6 +15,12 @@ The pipeline starts from the tool loop stage [`streamOnce`](/architecture/pipeli
 via `LLMProvider.streamToDiscord()`. That facade constructs a provider-specific `StreamAdapter` and
 a `StreamConfig`, then delegates to `StreamOrchestrator.streamToDiscord()`.
 
+For custom endpoints, the saved connection label is the name shown in menus and reports.
+A label can group several capabilities. Use the connection ID to select the registration, the
+API style to select the adapter, and the requested model name to identify the model within it.
+For example, a connection labeled "whisperx" can use the OpenAI-compatible transcription
+adapter to request "large-v3-turbo".
+
 ## Optional Decision capability
 
 `SupportsDecisions` extends the optional capability map and resolver. `OpenrouterProvider` and

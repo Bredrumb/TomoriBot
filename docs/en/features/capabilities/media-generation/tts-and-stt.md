@@ -22,9 +22,8 @@ into words the persona can use to answer.
    its normal reply model settings, including any persona override.
 3. In `/config` > `Plugins` > `Available Tools`, check `Voice Message and Voice Chat`. The
    same setting allows voice messages and calls.
-4. Give the bot `View Channel`, `Connect`, `Speak`, `Send Messages`, and `Embed Links` in the
-   voice channel.
-   If you want written transcripts, give it `Manage Webhooks` there too.
+4. Give the bot `View Channel`, `Connect`, `Speak`, and `Send Messages` in the voice channel.
+   For written transcripts, also give it `Manage Webhooks` there.
 
 Members can add supported personal providers in `/personal providers` and select models under
 `/personal config` > `Models`. TomoriBot checks the models and keys available to each speaker.
@@ -33,48 +32,107 @@ server keys are allowed, personal failures can fall back according to your perso
 
 ### Start, move, or end a call
 
-Join a regular server voice channel and run `/voice join`. You can run the command in another
-channel. Its setup reply is private and lists anything you need to fix. Stay in the voice channel
+Join a regular server voice channel and choose a `mode` in `/voice join`. You can run the command
+in another channel. Its setup reply is private and lists anything you need to fix. Stay in the voice channel
 while TomoriBot checks and warms the reply, transcription, and speech models. Hosted warm-up can
-use provider quota or credit. TomoriBot posts a listening notice in the voice channel's chat when
-it is ready.
+use provider quota or credit. The private reply tells you when TomoriBot is ready and whether
+the call uses transcripts, minimal mode, or latency diagnostics.
 
-Speak after the notice. You can talk without a wake word or type with `/voice say` while in the
-call. Take turns if several people are speaking. While TomoriBot is busy, only the newest waiting
-turn is kept. Channel rules and server blocks apply. Full privacy skips microphone input, and
-`/voice say` follows the usual rules for explicit requests.
+Once TomoriBot is ready, you can talk without a wake word or type with `/voice say` while in the
+call. While TomoriBot is busy, the newest eligible `/voice say` request waits. Channel rules and
+server blocks apply.
+
+When someone joins a quiet call, the persona greets them by name. If you speak first or join
+during a conversation, she can welcome you as part of her next reply. You can interrupt a
+spoken greeting the same way you interrupt any reply.
+
+If anyone in the room uses `Full` privacy, TomoriBot declines the call. If someone with `Full`
+privacy joins an active call, TomoriBot leaves. People with `Partial` privacy can participate.
+Leave the voice channel before changing your privacy level in `/personal config`.
 
 `Speech Transcripts` is off by default under `/config` > `Behavior` > `Notice Behavior`.
-The listening notice says whether the voice channel's chat will show speaker captions and
-written replies. Turning the setting off stops new captions and written replies during the
-call. If the notice said the call would stay out of chat, start a new call or move it to another
-voice channel for a fresh notice before transcripts can appear. The persona still answers
-aloud using recent conversation, six speaker turns by default. Server managers can change
-that window in `/config` > `Models` > `TTS Parameters & Voices`.
+Turning the setting off stops new captions and written replies during the call. If the room
+started with transcripts off, start a new call or move to another voice channel after turning them
+on. The persona answers aloud using recent conversation, six speaker turns by default. Server
+managers can change that window in `/config` > `Models` > `TTS Parameters & Voices`.
 
-Use `/voice leave` to end the call or `/voice join channel:…` to move it from the current room.
+While you can hear the call, mention the main persona, reply to her, or use her trigger words in
+any server text channel or thread. She answers aloud and can see images, videos, and GIFs in your
+message and the message you replied to if her reply model supports them. She knows where you
+typed. In Default mode she can also use recent posts from that channel when everyone in the call
+can read them.
+With `Speech Transcripts` on, her answer appears in the voice channel's chat unless it uses
+restricted channel history.
+If the answer cannot play, she replies in the original channel. People outside the call can still
+chat with her by text. She can tell them she is in a call, and keeps private rooms and their
+participants unnamed.
+
+Ask the persona to look something up during a call when the server allows web search and the reply
+model supports tools. The persona can search the web and read pages, and may say a short line while it
+looks something up. Links and citations can appear in written replies. Search and page-reading
+notices go to the voice channel's chat when it shows transcripts. Otherwise they go to the logs
+channel if one is set and the room's privacy settings allow it.
+
+With Cross-Channel Messaging on, you can say “I just posted a cat picture in general.”
+The persona may say a short wait line, then read up to 10 recent posts and react to their pictures
+or videos if her model supports them. If you leave out the channel name, she can use your latest
+post that Discord still has cached. If several names sound alike, she'll ask which one you meant.
+She reads a private channel only when everyone in the call can read it and keeps her reply out of
+written captions and call memory. To look up an archived private thread, reopen it first.
+
+You can also say "Send a message to general saying hi." The persona can post in a public channel
+or active public thread where you can both send messages. This works with transcripts off.
+Say "general" for a name like ┣-️💬general.
+
+Ask for a [reminder or task](/features/capabilities/scheduled-tasks/) during a call. The persona
+speaks it when it's due if the same call is still running and you can hear it. If you don't
+answer a reminder, she checks back after 10 seconds. Speak or use `/voice say` to stop the check-ups.
+If you leave before she hears back, the reminder goes to the original voice channel's chat.
+
+TomoriBot can save heard replies to the voice channel's short-term memory even when `Speech Transcripts` is off.
+
+After a call ends, TomoriBot may save [long-term memories](/features/knowledge/memory/long-term-memory/)
+when the server allows automatic saving. Any confirmation goes to the logs channel, if one is set
+and the rooms' privacy settings allow it.
+
+Use `/voice leave` to end the call. To move it, choose the destination `channel` and a `mode` in `/voice join`.
+With voice tools enabled, you can also ask the persona to hang up.
 Current participants can use these controls. Moderators with `Move Members` in the current room
 or `Manage Server` can use them from outside the call. An eligible move carries recent
-conversation into the new room and posts a listening notice there. The same room checks apply
-when a moderator moves the bot using Discord's voice controls. Earlier captions stay in the room
-where they were posted. A new call after leaving or restarting starts with fresh call history.
-If a slash move fails, TomoriBot tries to return to the original room. Wait for its new listening
-notice before speaking again.
+conversation into the new room. The same room checks apply when a moderator moves the bot using
+Discord's voice controls. Disconnecting the bot through Discord ends the call. Earlier captions
+stay in the room where they were posted. A new call after leaving or restarting starts with fresh
+call history.
+If a slash move fails, TomoriBot tries to return to the original room. The private reply reports
+whether it could return.
 
-TomoriBot stays as long as someone is in the voice channel, even if everyone is silent or muted.
-It leaves after five minutes with only bots in the channel.
+In Default mode, a tool-capable model can use enabled tools such as web search. Minimal mode skips
+tools and server document searches. Both modes use the recent call conversation and leave Discord
+profiles, pending reminder lists and saved short-term memory out of spoken replies. When you speak
+or trigger a spoken reply from text, only your eligible personal memories are used. The persona's
+sample dialogues guide the opening greeting and prepared voice lines. Live replies use the call history
+without those examples. Voice chat leaves saved rewards and punishments out of its prompts.
+
+In both modes, the greeting and spoken replies request thinking off. Models that require thinking
+use their lowest available effort. Typed chat still uses your saved thinking level.
+
+TomoriBot leaves automatically after five minutes with only bots in the channel. Silent or muted people still count as participants.
+After an hour without conversation, the persona checks whether anyone is still there and checks
+again each hour if no one answers. Check-ins count toward text quota when they use the server's
+key. They appear in the voice channel's chat when `Speech Transcripts` is on.
 
 Use `/voice join diagnostics:true` to get a latency report. Give the bot `Attach Files` in the
-voice channel. When the bot moves or leaves, it posts one Markdown file in the room it just
-left, with up to 100 recent turns. The file contains timing data and omits conversation text and
-speaker names. Diagnostics are off for each new call unless you enable them. Moves carry the
-setting unless you choose a different value with `/voice join`.
+voice channel. When the bot moves or leaves, it posts one Markdown file in the room it just left,
+with up to 100 recent turns. Start with the time from the last microphone packet to the first
+reply packet the bot sent. For the first audible word, measure from a listening Discord client.
+The report also lists the models used, throughput, and whether minimal mode was on. It omits
+conversation text and speaker names. Diagnostics are off for each new call unless you enable
+them. Moves carry the setting unless you choose a different value with `/voice join`.
 
 ### Fix a call that will not start or answer
 
 - **Join lists missing settings.** Follow the private warning. Check for a free place in the
-  channel and make sure neither you nor the bot is server-muted. If sending the room notice
-  fails, check the bot's `Send Messages` and `Embed Links` permissions in that room.
+  channel and make sure neither you nor the bot is server-muted.
 - **A model fails or times out during warm-up.** Check the selected model, provider key, and
   remaining quota or credit. For a reference voice, check the engine's sample and transcript
   requirements. Start local services, wait until they are ready, and try again. A failed setup or

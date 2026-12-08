@@ -172,6 +172,29 @@ async function readJson(response: Response): Promise<Record<string, unknown> | n
   return payload !== null && typeof payload === "object" ? (payload as Record<string, unknown>) : null;
 }
 
+async function probeBackend(endpointUrl: string, pathname: string, apiKey: string, abortSignal?: AbortSignal) {
+  try {
+    const timeout = AbortSignal.timeout(BACKEND_PROBE_TIMEOUT_MS);
+    return await readJson(
+      await fetchUserRemoteUrl(
+        replaceEndpointPath(endpointUrl, pathname),
+        {
+          headers: buildCustomHeaders(apiKey),
+          signal: abortSignal ? AbortSignal.any([abortSignal, timeout]) : timeout,
+        },
+        getEndpointRemotePolicy(),
+      ),
+    );
+  } catch {
+    return null;
+  }
+}
+
+export async function isKoboldCppEndpoint(endpointUrl: string, apiKey: string, signal?: AbortSignal): Promise<boolean> {
+  const version = await probeBackend(endpointUrl, "/api/extra/version", apiKey, signal);
+  return version?.result === "KoboldCpp";
+}
+
 // Unrecognized servers yield null because generic OpenAI-compatible APIs share no standard unload or reload endpoint.
 export async function detectVramHandoffBackend(params: {
   apiStyle: CustomEndpointApiStyle;
@@ -179,28 +202,31 @@ export async function detectVramHandoffBackend(params: {
   apiKey?: string | null;
 }): Promise<VramHandoffBackend | null> {
   if (params.apiStyle === "ollama-native") return "ollama";
-  const headers = buildCustomHeaders(params.apiKey ?? "");
-  const probe = async (pathname: string): Promise<Record<string, unknown> | null> => {
-    try {
-      return await readJson(
-        await fetchUserRemoteUrl(
-          replaceEndpointPath(params.endpointUrl, pathname),
-          {
-            headers,
-            signal: AbortSignal.timeout(BACKEND_PROBE_TIMEOUT_MS),
-          },
-          getEndpointRemotePolicy(),
-        ),
-      );
-    } catch {
-      return null;
-    }
-  };
+  const apiKey = params.apiKey ?? "";
   // KoboldCpp is probed first because its reply names itself; Ollama's only carries a version.
-  const kobold = await probe("/api/extra/version");
-  if (kobold?.result === "KoboldCpp") return "koboldcpp";
-  const ollama = await probe("/api/version");
+  if (await isKoboldCppEndpoint(params.endpointUrl, apiKey)) return "koboldcpp";
+  const ollama = await probeBackend(params.endpointUrl, "/api/version", apiKey);
   return typeof ollama?.version === "string" ? "ollama" : null;
+}
+
+export async function abortKoboldCppGeneration(endpointUrl: string, apiKey: string, genkey: string): Promise<void> {
+  try {
+    const response = await fetchUserRemoteUrl(
+      replaceEndpointPath(endpointUrl, "/api/extra/abort"),
+      {
+        method: "POST",
+        headers: buildCustomHeaders(apiKey),
+        body: JSON.stringify({ genkey }),
+        redirect: "error",
+        signal: AbortSignal.timeout(BACKEND_PROBE_TIMEOUT_MS),
+      },
+      getEndpointRemotePolicy(),
+    );
+    await response.body?.cancel();
+    if (!response.ok) log.warn("KoboldCpp refused the generation abort", { metadata: { status: response.status } });
+  } catch {
+    log.warn("Could not send the KoboldCpp generation abort");
+  }
 }
 
 async function waitForKoboldCppLlmState(endpointUrl: string, expectedLoaded: boolean, timeoutMs: number) {

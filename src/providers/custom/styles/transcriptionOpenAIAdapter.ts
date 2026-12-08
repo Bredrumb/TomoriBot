@@ -1,3 +1,4 @@
+import { getOpenAITranscriptionModel } from "@/utils/provider/customProviderUtils";
 import type { CustomEndpointRow } from "@/types/db/schema";
 import { fetchUserRemoteUrl } from "@/utils/security/userRemoteFetch";
 import { readBoundedResponse } from "@/utils/security/boundedResponse";
@@ -35,7 +36,7 @@ export async function transcribeViaOpenAIAdapter(
 ): Promise<OpenAITranscriptionResult> {
   const { endpoint, apiKey, audioBuffer, filename, mimeType } = request;
 
-  const modelName = (endpoint.extra_config.model as string | undefined) ?? "whisper-1";
+  const modelName = getOpenAITranscriptionModel(endpoint);
   const languageHint = (endpoint.extra_config.language as string | undefined) ?? null;
   const baseUrl = endpoint.endpoint_url.replace(/\/+$/, "");
   // Legacy endpoints or custom paths can omit /v1 while new ones include it, so only prepend /v1 when absent.

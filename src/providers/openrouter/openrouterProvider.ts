@@ -488,7 +488,7 @@ export class OpenrouterProvider
         mcpFunctionNames: availableMcpFunctionNames,
         mcpToolFamilies,
         totalCount,
-      } = await getAvailableToolsWithMCP("openrouter", toolStateForContext);
+      } = await getAvailableToolsWithMCP("openrouter", toolStateForContext, streamingContext);
 
       let finalBuiltInTools = applyStreamContextAvailability({
         providerLabel: "OpenRouter provider",
@@ -529,7 +529,11 @@ export class OpenrouterProvider
     return await getDefaultOpenrouterModel();
   }
 
-  async createConfig(tomoriState: TomoriState, apiKey: string): Promise<OpenrouterProviderConfig> {
+  async createConfig(
+    tomoriState: TomoriState,
+    apiKey: string,
+    streamingContext?: StreamingContext,
+  ): Promise<OpenrouterProviderConfig> {
     let effectiveHasTools = tomoriState.llm.has_tools;
     let effectiveSeesImages = tomoriState.llm.sees_images;
     let effectiveSeesVideos = tomoriState.llm.sees_videos;
@@ -656,7 +660,8 @@ export class OpenrouterProvider
     }
 
     // Re-apply resolveToolsEnabled after catalog overrides because effectiveHasTools can re-enable disabled tools.
-    if (resolveToolsEnabled(tomoriState, effectiveHasTools)) config.tools = await this.getTools(tomoriState);
+    if (resolveToolsEnabled(tomoriState, effectiveHasTools))
+      config.tools = await this.getTools(tomoriState, streamingContext);
 
     return config;
   }

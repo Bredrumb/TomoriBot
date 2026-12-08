@@ -1,10 +1,16 @@
 import type { Guild, Message } from "discord.js";
 import type { TomoriState } from "@/types/db/schema";
 import { CooldownType } from "@/types/db/schema";
+import { ContextItemTag } from "@/types/misc/context";
 import { getCachedUserRow } from "@/utils/cache/userCache";
 import { sendStandardEmbed } from "@/utils/discord/embedHelper";
+import { extractTextDisplayContent } from "@/utils/discord/componentNoticeReader";
+import { isManagedWebhookMessage } from "@/utils/chat/webhookIdentity";
 import { ColorCode, log } from "@/utils/misc/logger";
 import {
+  determineMatchingPersonas,
+  doesMessageMatchTrigger,
+  isDirectReplyToBot,
   hasExplicitCrossPersonaTrigger,
   isAutochatOverrideChannel,
   isSelfTriggerMessage,
@@ -23,6 +29,7 @@ import {
   evaluateChatAccess,
   rejectOnMessageTriggerCooldown,
   updateAutochatCounter,
+  validateDirectChatTrigger,
   type ChatAccessState,
 } from "@/utils/chat/admissionGuards";
 import { shouldBotReply } from "@/utils/chat/replyDecision";
@@ -33,6 +40,8 @@ import type { ChatIncoming, NonRunnableChatAdmission } from "@/utils/chat/types"
 import type { MessageProxyMessageRecord } from "@/utils/messageProxy/proxyExpectation";
 import { normalizeTriggerWord } from "@/utils/text/triggerWords";
 import { MEDIA_GENERATION_TOOL_NAMES } from "@/utils/tools/deliberateToolMode";
+import { getMatchLimit } from "@/utils/chat/personaQueue";
+import { isVoiceCallParticipant, type VoiceSession, type VoiceTextSource } from "@/utils/voice/voiceSession";
 
 type RateLimitedChannel = Parameters<typeof enforceGlobalRateLimit>[0]["channel"];
 type SendableChannel = Parameters<typeof sendStandardEmbed>[0];
@@ -55,7 +64,23 @@ type AdmissionQueueAndTriggerArgs = {
   speakerTurnSignal?: AbortSignal;
   messageProxyRecord?: MessageProxyMessageRecord | null;
   referencedMessage: Message | null;
+  voiceSession?: VoiceSession;
+  beforeTextFallback?: () => Promise<NonRunnableChatAdmission | null>;
 };
+
+export function mightTriggerVoicePersona(args: AdmissionQueueAndTriggerArgs): boolean {
+  const main = args.earlyAllPersonas.find((persona) => !persona.is_alter);
+  const message = args.messageProxyRecord?.originalMessage ?? args.incoming.message;
+  const reference = args.referencedMessage;
+  return Boolean(
+    main &&
+      !message.content.startsWith("!") &&
+      ((message.client.user && message.mentions.users.has(message.client.user.id)) ||
+        isDirectReplyToBot(message, reference) ||
+        (reference && isManagedWebhookMessage(reference)) ||
+        main.trigger_words?.some((word) => doesMessageMatchTrigger(message, word))),
+  );
+}
 
 export async function evaluateAdmissionQueueAndTriggerGate(
   args: AdmissionQueueAndTriggerArgs,
@@ -88,6 +113,14 @@ export async function evaluateAdmissionQueueAndTriggerGate(
     // A stop phrase is otherwise silent, but a killed media generation can still be billed by its provider.
     if (activeToolName && MEDIA_GENERATION_TOOL_NAMES.has(activeToolName)) await sendMediaKillNotice(args);
     return { incoming, disposition: "ignore", locale: "en-US", reason: "locked_natural_stop_requested" };
+  }
+
+  if (args.voiceSession) {
+    const disposition = await evaluatePreLockReplyGate(args, args.voiceSession);
+    if (disposition) return disposition;
+    const textFallback = await args.beforeTextFallback?.();
+    if (textFallback) return textFallback;
+    return await evaluateLockedChannelAdmission(args, isStopPhrase);
   }
 
   const lockDisposition = await evaluateLockedChannelAdmission(args, isStopPhrase);
@@ -189,6 +222,9 @@ async function evaluateLockedChannelAdmission(
 
   const channelId = message.channel.id;
   const lockEntry = getOrCreateChannelLockEntry(channelId, channelScope.serverDiscId);
+  if (incoming.manualStreamingContextOverrides?.spokenTurn?.unprompted && hasPendingChannelWork(lockEntry)) {
+    return { incoming, disposition: "ignore", locale: "en-US", reason: "locked_unprompted_spoken_turn" };
+  }
   if (incoming.fastRegeneration && hasPendingChannelWork(lockEntry)) {
     return { incoming, disposition: "ignore", locale: "en-US", reason: "locked_fast_regeneration" };
   }
@@ -219,16 +255,6 @@ async function evaluateLockedChannelAdmission(
     ...(incoming.manualStreamingContextOverrides?.disableCrossChannelMessage
       ? { disableCrossChannelMessage: true }
       : {}),
-    ...(incoming.manualStreamingContextOverrides?.replyWillBeSpoken ? { replyWillBeSpoken: true } : {}),
-    ...(incoming.manualStreamingContextOverrides?.replySpeakerTurns
-      ? { replySpeakerTurns: incoming.manualStreamingContextOverrides.replySpeakerTurns }
-      : {}),
-    ...(incoming.manualStreamingContextOverrides?.spokenHistory !== undefined
-      ? { spokenHistory: incoming.manualStreamingContextOverrides.spokenHistory }
-      : {}),
-    ...(incoming.manualStreamingContextOverrides?.spokenTextTap
-      ? { spokenTextTap: incoming.manualStreamingContextOverrides.spokenTextTap }
-      : {}),
     disableRecentMessageReplyTool: true,
   };
   // Skip follow-up queuing when targeting another persona, requiring activePersonaId so turn state is established.
@@ -239,6 +265,8 @@ async function evaluateLockedChannelAdmission(
   if (
     !incoming.isPersonaJob &&
     !incoming.isManuallyTriggered &&
+    incoming.personaAnsweredInVoiceId === undefined &&
+    !incoming.manualStreamingContextOverrides?.disableTaskCreation &&
     !hasCrossPersonaTrigger &&
     !isStopPhrase &&
     queueFollowUpForLockedTurn({
@@ -327,8 +355,8 @@ async function evaluateLockedChannelAdmission(
     }
   }
 
-  const spoken = incoming.manualStreamingContextOverrides;
-  if (!message.author.bot && !message.webhookId && !(spoken?.replyWillBeSpoken && spoken.continuingSpokenTurn)) {
+  const spokenTurn = incoming.manualStreamingContextOverrides?.spokenTurn;
+  if (!message.author.bot && !message.webhookId && !spokenTurn?.continuing) {
     const tempUserRow = await getCachedUserRow(userDiscId);
     const cooldownLocale = tempUserRow?.language_pref ?? channelScope.guild?.preferredLocale ?? "en-US";
     const rejectedByCooldown = await rejectOnMessageTriggerCooldown({
@@ -366,6 +394,7 @@ async function evaluateLockedChannelAdmission(
       llmOverrideProvider: incoming.llmOverrideProvider,
       selectedPersonaId: incoming.selectedPersonaId,
       triggeredPersonaIds: incoming.triggeredPersonaIds,
+      personaAnsweredInVoiceId: incoming.personaAnsweredInVoiceId,
       isPersonaJob: incoming.isPersonaJob,
       isUserImpersonation: incoming.isUserImpersonation || undefined,
       impersonatedUserId: incoming.impersonatedUserId,
@@ -398,29 +427,11 @@ async function evaluateLockedChannelAdmission(
               ? { disableRecentMessageReplyTool: true }
               : {}),
             ...(incoming.manualStreamingContextOverrides.disableReminderTool ? { disableReminderTool: true } : {}),
-            ...(incoming.manualStreamingContextOverrides.replyWillBeSpoken ? { replyWillBeSpoken: true } : {}),
-            ...(incoming.manualStreamingContextOverrides.replySpeakerTurns
-              ? { replySpeakerTurns: incoming.manualStreamingContextOverrides.replySpeakerTurns }
-              : {}),
-            ...(incoming.manualStreamingContextOverrides.spokenHistory !== undefined
-              ? { spokenHistory: incoming.manualStreamingContextOverrides.spokenHistory }
-              : {}),
-            ...(incoming.manualStreamingContextOverrides.spokenTextTap
-              ? { spokenTextTap: incoming.manualStreamingContextOverrides.spokenTextTap }
-              : {}),
-            ...(incoming.manualStreamingContextOverrides.canPublishSpokenText
-              ? { canPublishSpokenText: incoming.manualStreamingContextOverrides.canPublishSpokenText }
-              : {}),
-            ...(incoming.manualStreamingContextOverrides.spokenReplyStarted
-              ? { spokenReplyStarted: incoming.manualStreamingContextOverrides.spokenReplyStarted }
-              : {}),
+            ...(incoming.manualStreamingContextOverrides.disableTaskCreation ? { disableTaskCreation: true } : {}),
+            ...(spokenTurn ? { spokenTurn } : {}),
             ...(incoming.manualStreamingContextOverrides.abortSignal
               ? { abortSignal: incoming.manualStreamingContextOverrides.abortSignal }
               : {}),
-            ...(incoming.manualStreamingContextOverrides.admitSpokenTurn
-              ? { admitSpokenTurn: incoming.manualStreamingContextOverrides.admitSpokenTurn }
-              : {}),
-            ...(incoming.manualStreamingContextOverrides.continuingSpokenTurn ? { continuingSpokenTurn: true } : {}),
             ...(incoming.manualStreamingContextOverrides.suppressTextOutput ? { suppressTextOutput: true } : {}),
             ...(incoming.manualStreamingContextOverrides.disableConditioningInteraction
               ? { disableConditioningInteraction: true }
@@ -438,7 +449,10 @@ async function evaluateLockedChannelAdmission(
   };
 }
 
-async function evaluatePreLockReplyGate(args: AdmissionQueueAndTriggerArgs): Promise<NonRunnableChatAdmission | null> {
+async function evaluatePreLockReplyGate(
+  args: AdmissionQueueAndTriggerArgs,
+  session?: VoiceSession,
+): Promise<NonRunnableChatAdmission | null> {
   const { incoming, channelScope, earlyTomoriState, earlyAllPersonas, userDiscId } = args;
   const message = incoming.message;
   const triggerMessage = args.messageProxyRecord?.originalMessage ?? message;
@@ -504,6 +518,11 @@ async function evaluatePreLockReplyGate(args: AdmissionQueueAndTriggerArgs): Pro
     }
   }
 
+  if (session) {
+    const spokenDisposition = await handOffExplicitVoiceTrigger(args, session, accessState, stateForReplyCheck);
+    if (spokenDisposition) return spokenDisposition;
+  }
+
   if (
     shouldBotReply(triggerMessage, stateForReplyCheck, earlyAllPersonas, {
       personalAutoTriggerPersonaId: accessState.personalSpotlightStatus?.autoTriggerPersonaId ?? null,
@@ -522,6 +541,154 @@ async function evaluatePreLockReplyGate(args: AdmissionQueueAndTriggerArgs): Pro
     locale: "en-US",
     reason: "non_trigger_pre_lock",
   };
+}
+
+async function handOffExplicitVoiceTrigger(
+  args: AdmissionQueueAndTriggerArgs,
+  session: VoiceSession,
+  access: ChatAccessState,
+  state: TomoriState,
+): Promise<NonRunnableChatAdmission | null> {
+  const { incoming, userDiscId, referencedMessage, earlyAllPersonas } = args;
+  const { message, client } = incoming;
+  const trigger = args.messageProxyRecord?.originalMessage ?? message;
+  if (!message.inGuild() || !isVoiceCallParticipant(session, userDiscId)) return null;
+  const { isReplyToBot, replyPersona, isBotMentioned, isUserImpersonation } = await validateDirectChatTrigger({
+    client,
+    message: trigger,
+    referencedMessage,
+    allPersonas: earlyAllPersonas,
+    tomoriState: state,
+    isDMChannel: false,
+    userDiscId,
+    serverDiscId: session.guildId,
+    locale: message.guild?.preferredLocale ?? "en-US",
+  });
+  if (isUserImpersonation) return null;
+
+  const matched = determineMatchingPersonas(
+    trigger,
+    earlyAllPersonas,
+    client,
+    referencedMessage,
+    isReplyToBot,
+    replyPersona,
+    isBotMentioned,
+    false,
+    false,
+    null,
+    null,
+    access.personalDtm === "on" || (access.personalDtm === "follow" && state.config.deliberate_trigger_mode),
+    access.allowedPersonaIds,
+  ).slice(0, getMatchLimit(state));
+  const personaId = matched.find((persona) => !persona.is_alter)?.persona_id;
+  if (!personaId || !session.onTurn) return null;
+  const handled = (reason: string): NonRunnableChatAdmission => ({
+    incoming,
+    disposition: "ignore",
+    locale: "en-US",
+    reason,
+  });
+  if (!applyWelcomeHandoff(incoming, userDiscId)) return handled("answered_by_welcome");
+
+  const otherPersonaIds = new Set(
+    earlyAllPersonas.flatMap((persona) => {
+      const id = persona.persona_id;
+      return id && id !== personaId && (!access.allowedPersonaIds || access.allowedPersonaIds.has(id)) ? [id] : [];
+    }),
+  );
+  const hasOtherTextReplies =
+    matched.length > 1 ||
+    (otherPersonaIds.size > 0 &&
+      shouldBotReply(trigger, state, earlyAllPersonas, {
+        personalAutoTriggerPersonaId: access.personalSpotlightStatus?.autoTriggerPersonaId ?? null,
+        allowedPersonaIds: otherPersonaIds,
+        personalDtm: access.personalDtm,
+        referencedMessage,
+      }));
+
+  const diagnostics = session.room.diagnostics;
+  const textSource: VoiceTextSource = {
+    message,
+    channelName: message.channel.name,
+    referencedMessage,
+    personaId,
+    hasOtherTextReplies,
+    injectedContextItems: incoming.injectedContextItems,
+    taskCreations: [],
+    outcome: Promise.withResolvers(),
+  };
+  diagnostics?.trackTextHandoff(textSource.outcome.promise);
+  const transcript =
+    message.content ||
+    (args.messageProxyRecord?.serviceId === "pluralbuddy" ? extractTextDisplayContent(message.components) : "");
+  await session.onTurn({ userId: userDiscId, transcript, durationMs: 0, textSource }).catch((error) => {
+    log.warn("Could not queue a text message for voice playback", error);
+    textSource.outcome.resolve("refused");
+  });
+  const outcome = await textSource.outcome.promise;
+  if (outcome !== "handled") {
+    const delivery = await textSource.channelPost?.delivery;
+    if (delivery === "sent" || delivery === "unconfirmed") {
+      incoming.manualStreamingContextOverrides = {
+        ...incoming.manualStreamingContextOverrides,
+        disableCrossChannelMessage: true,
+      };
+      incoming.injectedContextItems = [
+        ...(incoming.injectedContextItems ?? []),
+        {
+          role: "user",
+          metadataTag: ContextItemTag.SYSTEM_INSTRUCTION_BLOCK,
+          parts: [
+            {
+              type: "text",
+              text:
+                delivery === "sent"
+                  ? "The voice turn already posted the requested channel message. Confirm delivery."
+                  : "Discord did not confirm delivery of the requested channel message. Report the uncertainty and do not resend.",
+            },
+          ],
+        },
+      ];
+    }
+    const results = await Promise.allSettled(textSource.taskCreations);
+    const tasks = results.flatMap((result) =>
+      result.status === "fulfilled" && result.value
+        ? [
+            {
+              id: result.value.reminder_id,
+              purpose: result.value.reminder_purpose,
+              time: result.value.reminder_time.toISOString(),
+              self_task: result.value.self_reminder === true,
+            },
+          ]
+        : [],
+    );
+    if (tasks.length) {
+      incoming.manualStreamingContextOverrides = {
+        ...incoming.manualStreamingContextOverrides,
+        disableTaskCreation: true,
+      };
+      incoming.injectedContextItems = [
+        ...(incoming.injectedContextItems ?? []),
+        {
+          role: "user",
+          metadataTag: ContextItemTag.SYSTEM_INSTRUCTION_BLOCK,
+          parts: [
+            {
+              type: "text",
+              text: `[System: The voice turn already scheduled these tasks. Confirm the completed scheduling in your reply. The task data is ${JSON.stringify(tasks)}.]`,
+            },
+          ],
+        },
+      ];
+    }
+    return null;
+  }
+
+  if (!hasOtherTextReplies) return handled("answered_in_voice");
+  incoming.personaAnsweredInVoiceId = personaId;
+  return null;
 }
 
 // Sending this notice prevents a silent channel drop that admins misread as a Discord permission failure when slash

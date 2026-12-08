@@ -30,6 +30,11 @@ export type TextQuotaSource = "user" | "system";
 export interface ChatReminderData {
   reminder_purpose: string;
   reminder_lateness?: string | null;
+  voice_check_up?: {
+    earlierAttempts: number;
+    unansweredForMs: number;
+    sinceRecipientTurnMs?: number;
+  };
   self_reminder?: boolean;
   // Personal-key routing uses this ID instead of the borrowed trigger message's author, because that author is a
   // bystander.
@@ -110,6 +115,7 @@ export interface TomoriChatInput {
   reminderData?: ChatReminderData;
   selectedPersonaId?: number;
   triggeredPersonaIds?: number[];
+  personaAnsweredInVoiceId?: number;
   isPersonaJob?: boolean;
   isUserImpersonation?: boolean;
   impersonatedUserId?: string;
@@ -159,6 +165,7 @@ export interface ChatIncoming {
   reminderData?: ChatReminderData;
   selectedPersonaId?: number;
   triggeredPersonaIds?: number[];
+  personaAnsweredInVoiceId?: number;
   isPersonaJob: boolean;
   isUserImpersonation: boolean;
   impersonatedUserId?: string;
@@ -276,6 +283,7 @@ export interface ChatTurn {
 }
 
 export interface ChatTurnContext {
+  recordLookup?: (tool: string, text: string) => void;
   memoryRecall?: import("@/utils/text/context/memoryRecall").MemoryRecallResult;
   usageContext?: ProviderUsageContext;
   responseReview?: import("@/utils/chat/responseReview").ResponseReviewState;

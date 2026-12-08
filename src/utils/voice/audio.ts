@@ -17,8 +17,33 @@ const VOICE_FRAME_SAMPLES = VOICE_SAMPLE_RATE / 50;
 const STT_SAMPLE_RATE = 16_000;
 const VOICE_DECODE_TIMEOUT_MS = 30_000;
 const VOICE_PCM_ARGS = ["-vn", "-f", "s16le", "-ac", String(VOICE_CHANNELS), "-ar", String(VOICE_SAMPLE_RATE)];
-const VOICE_FRAME_BYTES = VOICE_FRAME_SAMPLES * VOICE_CHANNELS * 2;
+export const VOICE_FRAME_BYTES = VOICE_FRAME_SAMPLES * VOICE_CHANNELS * 2;
 const MAX_DECODED_VOICE_BYTES = VOICE_FRAME_BYTES * 50 * 240;
+const SILENT_FRAME_PEAK = 64;
+
+export interface VoicePcmAudibleRange {
+  start: number;
+  end: number;
+}
+
+function isAudiblePcmFrame(frame: Buffer): boolean {
+  for (let offset = 0; offset < frame.length; offset += 2) {
+    if (Math.abs(frame.readInt16LE(offset)) > SILENT_FRAME_PEAK) return true;
+  }
+  return false;
+}
+
+export function voicePcmAudibleRange(pcm: Int16Array): VoicePcmAudibleRange | undefined {
+  const bytes = Buffer.from(pcm.buffer, pcm.byteOffset, pcm.byteLength);
+  const isAudible = (frame: number) =>
+    isAudiblePcmFrame(bytes.subarray(frame * VOICE_FRAME_BYTES, (frame + 1) * VOICE_FRAME_BYTES));
+  let start = 0;
+  let end = Math.ceil(bytes.length / VOICE_FRAME_BYTES);
+  while (start < end && !isAudible(start)) start++;
+  if (start === end) return;
+  while (!isAudible(end - 1)) end--;
+  return { start, end };
+}
 
 export function decodeOpusFramesToMonoPcm(frames: Buffer[]): Int16Array {
   if (frames.length === 0) return new Int16Array(0);
@@ -196,7 +221,7 @@ async function* voiceAudioInput(
 }
 
 export function createVoiceAudioConsumer(
-  emit: (frame: Buffer, signal: AbortSignal) => Promise<void>,
+  emit: (frame: Buffer, signal: AbortSignal, audible: boolean) => Promise<void>,
   onFirstAudio?: () => void,
 ): SpeechAudioConsumer {
   return async (response, format, maxBytes, signal) => {
@@ -215,7 +240,8 @@ export function createVoiceAudioConsumer(
     });
     const write = pipeline(input, child.stdin, { signal: decodeSignal });
     const encoder = new OpusScript(VOICE_SAMPLE_RATE, VOICE_CHANNELS, OpusScript.Application.VOIP);
-    const emitPcm = (pcm: Buffer) => emit(Buffer.from(encoder.encode(pcm, VOICE_FRAME_SAMPLES)), decodeSignal);
+    const emitPcm = (pcm: Buffer) =>
+      emit(Buffer.from(encoder.encode(pcm, VOICE_FRAME_SAMPLES)), decodeSignal, isAudiblePcmFrame(pcm));
     const read = (async () => {
       let pending = Buffer.alloc(0);
       let total = 0;

@@ -53,7 +53,7 @@ describe("buffer flusher speech delivery", () => {
       const spoken: string[] = [];
       const playback = createSpokenReplyPlayback(async (clause) => {
         spoken.push(clause);
-        return [Buffer.from(clause)];
+        return { frames: [Buffer.from(clause)], audible: { start: 0, end: 1 } };
       }, 2000);
       const context = {
         channel: { id: "speech_fixture" },

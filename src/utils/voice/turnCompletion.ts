@@ -1,24 +1,109 @@
 import type { AudioBufferTranscriptionResult } from "@/utils/audio/audioAttachmentTranscription";
 
 export type TurnHoldClass = "complete" | "neutral" | "incomplete" | "wait";
+export type TurnModelDecision = "complete" | "incomplete";
 
-const TURN_HOLD_MS = { complete: 0, neutral: 700, incomplete: 2_000, wait: 10_000 };
+const TURN_MODEL_COMPLETE_CUTOFF = 0.5;
+const TURN_HOLD_MS = { complete: 0, neutral: 700, incomplete: 2_500, wait: 10_000 };
 const JAPANESE_NEUTRAL_HOLD_MS = 600;
 const JAPANESE_SCRIPT = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u;
 const QUESTION_END = /[?？][”’"'」』）)\]]*$/u;
 const FINAL_PUNCTUATION = /[.。!！]+[”’"'」』）)\]]*$/u;
-const ENGLISH_WAIT = /(?:^|\b)(?:hold on|hang on|let me think|give me a second)$/u;
+const ENGLISH_WAIT = /\b(?:hold on|hang on|let me think|give me a sec(?:ond)?)$/u;
 const ENGLISH_INCOMPLETE =
-  /\b(?:and|but|or|because|if|when|while|although|which|the|a|an|my|your|our|their|to|of|with|for|um|uh|er|erm|i mean|you know|kind of)$/u;
-const ENGLISH_FILLER = /^(?:um|uh|hmm|well)$/u;
+  /\b(?:and|but|or|because|if|when|while|although|which|the|a|an|my|your|our|their|to|of|with|for|i mean|you know|kind of)$/u;
+const ENGLISH_HESITATION = /\b(?:u+m+|u+h+m*|e+r+m*|h+m{2,}|m{2,})$/u;
+const ENGLISH_STRETCHED_ACK = /^(?:ye+a+h+|ye+s+|m+h+m+)$/u;
 const ENGLISH_SHORT_ANSWER = /^(?:yes|no|yeah|yep|nope|sure|okay|thanks|got it)$/u;
 const JAPANESE_WAIT = /(?:ちょっと待って|待って|ちょっと考えさせて)$/u;
 const JAPANESE_COMPLETE =
   /(?:か|かな|っけ|です|ます|でした|ました|ません|ませんでした|だよ|だね|よね|ですね|ますね|ですよ|じゃん|でしょ|でしょう|んだ|んです)$/u;
 const JAPANESE_NEUTRAL = /(?:けど|けれど|けれども|から|し|ので|のに|まあ|って)$/u;
-const JAPANESE_INCOMPLETE =
-  /(?:えっと|えーと|えー|あの|あのー|その|なんか|うーん|というか|っていうか|[はがをにへでとも])[ねさ]?$/u;
+const JAPANESE_WORDS = new Intl.Segmenter("ja", { granularity: "word" });
+const JAPANESE_HESITATION =
+  /(?:え[ー〜～]*っ?と[ー〜～]*|え[ー〜～]+|あの[ー〜～ぉ]*|う[ー〜～]+ん+[ー〜～]*|ん[ー〜～]+)[ねさ]?$/u;
+const JAPANESE_INCOMPLETE = /(?:その|なんか|というか|っていうか|[はがをにへでとも])[ねさ]?$/u;
+const JAPANESE_REPEATED_ACK = /^(?:うん|はい|そう)+$/u;
 const JAPANESE_SHORT_ANSWER = /^(?:はい|いいえ|うん|ううん|そう|ちがう)$/u;
+const ENGLISH_BACKCHANNELS = new Set([
+  "yeah",
+  "yep",
+  "yes",
+  "yup",
+  "uh huh",
+  "mhm",
+  "mm hmm",
+  "mm",
+  "hmm",
+  "okay",
+  "ok",
+  "right",
+  "sure",
+  "i see",
+  "got it",
+  "gotcha",
+  "oh",
+  "ah",
+  "wow",
+  "nice",
+  "cool",
+  "true",
+  "exactly",
+  "totally",
+  "makes sense",
+  "haha",
+]);
+const JAPANESE_BACKCHANNELS = new Set([
+  "うん",
+  "はい",
+  "ええ",
+  "ああ",
+  "あー",
+  "おー",
+  "へえ",
+  "へー",
+  "ほう",
+  "ふーん",
+  "そう",
+  "そっか",
+  "そうだね",
+  "そうですね",
+  "そうなんだ",
+  "そうなんですね",
+  "なるほど",
+  "たしかに",
+  "ほんと",
+  "まじ",
+  "いいね",
+  "すごい",
+  "わかる",
+  "わかります",
+]);
+const ENGLISH_STOPS = new Set([
+  "no",
+  "nope",
+  "nah",
+  "uh uh",
+  "wait",
+  "stop",
+  "hold on",
+  "hang on",
+  "actually",
+  "excuse me",
+]);
+const JAPANESE_STOPS = new Set([
+  "ううん",
+  "いや",
+  "いやいや",
+  "違う",
+  "ちがう",
+  "待って",
+  "まって",
+  "ちょっと待って",
+  "ストップ",
+  "やめて",
+  "あのさ",
+]);
 const SOUND_TAG = /\(([^()\r\n]+)\)|（([^（）\r\n]+)）|\[([^[\]\r\n]+)\]|［([^［］\r\n]+)］/gu;
 const LAUGHTER = /^(?:あはは|ははは|ふふ|えへへ|haha)$/u;
 // Longer segments can contain genuine farewells, so the filter applies only to short clips.
@@ -29,6 +114,39 @@ type SegmentTranscript = Pick<AudioBufferTranscriptionResult, "transcriptText" |
 
 type Sound = "laugh" | "sigh";
 export type TranscriptPart = string | { sound: Sound };
+
+export function voiceTurnScript(transcript: string): "en" | "ja" {
+  return JAPANESE_SCRIPT.test(transcript) ? "ja" : "en";
+}
+
+export function classifyTurnModel(probability: number): TurnModelDecision {
+  return probability > TURN_MODEL_COMPLETE_CUTOFF ? "complete" : "incomplete";
+}
+
+export function classifyVoiceOverlap(
+  transcript: string,
+  completedClause: string | undefined,
+): "backchannel" | "stop" | "answer" | "content" {
+  const japanese = voiceTurnScript(transcript) === "ja";
+  const text = japanese
+    ? transcript.replace(/[〜～]/gu, "ー").replace(/[\p{P}\s]/gu, "")
+    : transcript.toLowerCase().replace(/\p{P}/gu, " ").replace(/\s+/gu, " ").trim();
+  if ((japanese ? JAPANESE_STOPS : ENGLISH_STOPS).has(text)) return "stop";
+  if (QUESTION_END.test(completedClause ?? "")) return "answer";
+  const backchannel = japanese
+    ? JAPANESE_BACKCHANNELS.has(text) || JAPANESE_REPEATED_ACK.test(text) || JAPANESE_HESITATION.exec(text)?.index === 0
+    : ENGLISH_BACKCHANNELS.has(text) ||
+      text
+        .replace(/\buh huh\b/gu, "mhm")
+        .split(" ")
+        .every(
+          (word) =>
+            ENGLISH_BACKCHANNELS.has(word) ||
+            ENGLISH_STRETCHED_ACK.test(word) ||
+            ENGLISH_HESITATION.exec(word)?.index === 0,
+        );
+  return backchannel ? "backchannel" : "content";
+}
 
 function soundPart(text: string): { sound: Sound } | undefined {
   const name = text
@@ -94,18 +212,30 @@ export function renderTranscriptParts(parts: readonly TranscriptPart[], tags: Re
     .trim();
 }
 
+function endsWithVoicedTeForm(text: string): boolean {
+  const ending = text.replace(/[ねさ]$/u, "");
+  if (!/[んい]で$/u.test(ending)) return false;
+  const words = JAPANESE_WORDS.segment(ending);
+  return (
+    ending.endsWith("ないで") ||
+    words.containing(ending.length - 1)?.segment === "んで" ||
+    words.containing(ending.length - 2)?.segment === "い"
+  );
+}
+
 export function classifyTurnCompletion(
   transcript: string,
   lastSegment: string,
   detectedLanguage?: string | null,
   lastHeardReply?: string | null,
-): { holdClass: TurnHoldClass; holdMs: number } {
+  modelProbability?: number,
+): { holdClass: TurnHoldClass; holdMs: number; modelDecision?: TurnModelDecision } {
   const language = detectedLanguage?.toLowerCase().split(/[-_]/u)[0];
   const japanese =
     language === "ja" ||
     language === "jpn" ||
     language === "japanese" ||
-    (language !== "en" && language !== "eng" && language !== "english" && JAPANESE_SCRIPT.test(lastSegment));
+    (language !== "en" && language !== "eng" && language !== "english" && voiceTurnScript(lastSegment) === "ja");
   const text = transcript.trim().toLowerCase();
   const ending = text.replace(FINAL_PUNCTUATION, "");
   const waitEnding = ending.replace(/[,、…]+$/u, "");
@@ -121,7 +251,11 @@ export function classifyTurnCompletion(
   ) {
     holdClass = "complete";
   } else if (japanese) {
-    if (ending.endsWith("、") || (!JAPANESE_NEUTRAL.test(ending) && JAPANESE_INCOMPLETE.test(ending))) {
+    if (
+      ending.endsWith("、") ||
+      JAPANESE_HESITATION.test(waitEnding) ||
+      (JAPANESE_INCOMPLETE.test(ending) && !JAPANESE_NEUTRAL.test(ending) && !endsWithVoicedTeForm(ending))
+    ) {
       holdClass = "incomplete";
     } else if (JAPANESE_COMPLETE.test(ending)) {
       holdClass = "complete";
@@ -129,12 +263,23 @@ export function classifyTurnCompletion(
   } else if (
     /(?:,|…|\.{3,})$/u.test(text) ||
     ENGLISH_INCOMPLETE.test(ending) ||
-    ENGLISH_FILLER.test(lastSegment.trim().toLowerCase().replace(FINAL_PUNCTUATION, ""))
+    ENGLISH_HESITATION.test(waitEnding) ||
+    lastSegment.trim().toLowerCase().replace(FINAL_PUNCTUATION, "") === "well"
   ) {
     holdClass = "incomplete";
+  }
+  let modelDecision: TurnModelDecision | undefined;
+  if (modelProbability !== undefined && holdClass !== "wait") {
+    const scored = classifyTurnModel(modelProbability);
+    if (holdClass === "neutral") {
+      holdClass = modelDecision = scored;
+    } else if (holdClass !== scored) {
+      holdClass = "neutral";
+    }
   }
   return {
     holdClass,
     holdMs: japanese && holdClass === "neutral" ? JAPANESE_NEUTRAL_HOLD_MS : TURN_HOLD_MS[holdClass],
+    modelDecision,
   };
 }

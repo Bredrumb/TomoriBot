@@ -38,6 +38,7 @@ import { buildSlugMap } from "@/utils/text/slugifyLabel";
 import { charsToTokensText, type TokenUsage } from "@/utils/text/tokenEstimate";
 
 export const DEFAULT_STM_REFRESH_CADENCE = 10;
+const SPOKEN_STM_REFRESH_CADENCE_MULTIPLIER = 2;
 
 export const DEFAULT_STM_SUMMARIZER_INSTRUCTIONS = [
   "Maintain short-term memory for an ongoing Discord conversation.",
@@ -56,6 +57,7 @@ interface StmSummarizerRequest {
   triggererUserId: number | undefined;
   lineageId: number;
   enabled: boolean;
+  spoken: boolean;
   answeringAttempt: NonNullable<GenerationTurnResult["answeringAttempt"]>;
   history: readonly SimplifiedMessageForContext[];
   fetchedHistoryOldestTimestamp?: number;
@@ -104,7 +106,9 @@ async function summarizeIfDue(request: StmSummarizerRequest): Promise<void> {
 
   const turnsAfterIncrement = await request.ready;
   const config = await shortTermMemoryRepository.getStmConfig(internalServerId);
-  const cadence = config?.refresh_cadence ?? DEFAULT_STM_REFRESH_CADENCE;
+  const cadence =
+    (config?.refresh_cadence ?? DEFAULT_STM_REFRESH_CADENCE) *
+    (request.spoken ? SPOKEN_STM_REFRESH_CADENCE_MULTIPLIER : 1);
   if (turnsAfterIncrement === undefined || turnsAfterIncrement < cadence) return;
   const key = JSON.stringify([
     request.serverId ? "server" : "user",

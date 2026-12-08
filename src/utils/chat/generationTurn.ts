@@ -1,9 +1,11 @@
+import { applySpokenMediaConstraints } from "@/utils/chat/contextMedia";
 import {
   findProviderRequestDeniedError,
   reportProviderUsage,
   withProviderUsageContext,
+  type ProviderUsageContext,
 } from "@/utils/provider/providerUsage";
-import type { VoiceChannel } from "discord.js";
+import type { GuildMember, VoiceChannel } from "discord.js";
 import { storedCredentialUsageContext, type StoredCredentialActivity } from "@/utils/security/apiKeyRetention";
 import { createResponseReviewState } from "@/utils/chat/responseReview";
 import { isIdentityImpersonation } from "@/utils/chat/impersonationIdentity";
@@ -52,6 +54,12 @@ import {
   selectApiKey,
 } from "@/utils/security/keyRotation";
 import { buildVerbatimToolDefinitionsContextItem } from "@/utils/text/context/toolDefinitions";
+import { buildContext } from "@/utils/text/context/builder";
+import type { SpokenOutput } from "@/utils/text/context/types";
+import { getCachedChannelPrompt } from "@/utils/cache/channelPromptCache";
+import { getCachedChannelContextNote } from "@/utils/cache/channelContextNoteCache";
+import { buildCombinedTailDirectiveMessage } from "@/utils/chat/contextAnnotations";
+import { applyPromptLayoutInserts } from "@/utils/text/context/promptLayout";
 import {
   checkTextQuotaForAdmission,
   enforceServerTriggerCooldownForAdmission,
@@ -94,6 +102,7 @@ interface GenerationAttempt {
   provider: LLMProvider;
   providerConfig: ProviderConfig;
   successModel: LlmRow;
+  spokenMediaModel?: LlmRow;
   rotationKeyId: number | null;
 }
 
@@ -105,33 +114,92 @@ interface GenerationPlan {
 }
 
 const OPENROUTER_LENGTH_EMPTY_RETRY_DROP_PAIRS = 2;
-const VOICE_WARMUP_OUTPUT_TOKENS = 32;
+const VOICE_GREETING_CAPTURE_LIMIT = 512;
+
+export interface WarmedVoiceTextRoute {
+  hasTools: boolean;
+  provider: LLMProvider;
+  model: string;
+  endpointUrl?: string;
+  apiKey: string;
+  source: ResolvedCredentials["source"];
+  usageContext?: ProviderUsageContext;
+  activity?: StoredCredentialActivity;
+  greeting?: string;
+}
+
+async function buildVoiceGreetingContext(
+  room: VoiceChannel,
+  state: TomoriState,
+  locale: string,
+  inviterName: string,
+): Promise<StructuredContextItem[]> {
+  const [channelPromptOverride, channelContextNote] = await Promise.all([
+    getCachedChannelPrompt(state.server_id, room.id),
+    getCachedChannelContextNote(state.server_id, room.id),
+  ]);
+  const { contextItems, tailDirectives, lowerPriorityTailDirectives, uncensorDirective } = await buildContext({
+    guildId: room.guild.id,
+    serverName: room.guild.name,
+    serverDescription: room.guild.description,
+    simplifiedMessageHistory: [],
+    preparedParticipantContext: null,
+    channelId: room.id,
+    channelName: room.name,
+    channelDesc: null,
+    client: room.client,
+    triggererName: inviterName,
+    triggererFormattedName: inviterName,
+    triggererAddressTerm: inviterName,
+    tomoriNickname: state.persona_nickname,
+    tomoriAttributes: state.attribute_list,
+    tomoriConfig: state.config,
+    channelPromptOverride,
+    channelContextNote,
+    personaPrompt: state.persona_prompt,
+    personaLineageId: state.persona_lineage_id,
+    snapshot: { tomoriState: state },
+    spokenOutput: "warmup",
+    toolStreamContext: { disableAllTools: true, disableYouTubeProcessing: true },
+    deliberateToolAllowedNames: [],
+  });
+  const lowerPriority = buildCombinedTailDirectiveMessage(lowerPriorityTailDirectives);
+  const tail = buildCombinedTailDirectiveMessage([
+    ...tailDirectives,
+    ...(uncensorDirective ? [uncensorDirective] : []),
+  ]);
+  applyPromptLayoutInserts(contextItems, [{ tag: "lower_priority_tail", items: lowerPriority ? [lowerPriority] : [] }]);
+  return [
+    ...contextItems,
+    ...(tail ? [tail] : []),
+    {
+      role: "user",
+      metadataTag: ContextItemTag.SYSTEM_INSTRUCTION_BLOCK,
+      parts: [
+        {
+          type: "text",
+          text: `The Discord member with display name ${JSON.stringify(inviterName)} invited you into this voice call with /voice join. Greet the room in ${locale} in one short sentence. Speak in character and use plain dialogue about joining the call.`,
+        },
+      ],
+    },
+  ];
+}
 
 export async function probeVoiceTextRoute(params: {
   room: VoiceChannel;
   state: TomoriState;
   credentials: ResolvedCredentials;
-  callerDiscId: string;
+  caller: GuildMember;
   userId: number | null;
   signal: AbortSignal;
   canRequest: () => Promise<boolean>;
-}): Promise<"ready" | "failed" | "spend"> {
-  const { room, state, credentials, callerDiscId, userId, signal, canRequest } = params;
+  greetingLocale?: string;
+  onModelAttempt?: (provider: string, model: string) => void;
+}): Promise<WarmedVoiceTextRoute | "failed" | "spend"> {
+  const { room, state, credentials, caller, userId, signal, canRequest, greetingLocale } = params;
   const { source, usageContext } = credentials;
-  const configuredMaximum = state.config.llm_max_output_tokens;
-  const probeState = applyTurnConstraints(
-    {
-      ...state,
-      config: {
-        ...state.config,
-        llm_max_output_tokens:
-          configuredMaximum && configuredMaximum > 0
-            ? Math.min(configuredMaximum, VOICE_WARMUP_OUTPUT_TOKENS)
-            : VOICE_WARMUP_OUTPUT_TOKENS,
-      },
-    },
-    { disableAllTools: true, replyWillBeSpoken: true },
-  );
+  const constraints: TurnConstraints = { disableAllTools: true, spokenOutput: "warmup" };
+  const probeState = applyTurnConstraints(state, constraints);
   let quota: Awaited<ReturnType<typeof reserveTextQuota>> | undefined;
   let answered = false;
   let denied = false;
@@ -139,7 +207,7 @@ export async function probeVoiceTextRoute(params: {
   applyModelRandomizer(pool, state.config.model_randomizer_enabled);
   try {
     if (source === "server") {
-      quota = await reserveTextQuota(state.server_id, callerDiscId);
+      quota = await reserveTextQuota(state.server_id, caller.id);
       if (!quota.allowed) return "spend";
     }
     for (const [index, entry] of pool.entries()) {
@@ -157,7 +225,7 @@ export async function probeVoiceTextRoute(params: {
                 probeState,
                 entry,
                 index,
-                { disableAllTools: true, replyWillBeSpoken: true },
+                constraints,
                 source === "personal" ? userId : null,
                 source,
               );
@@ -168,7 +236,12 @@ export async function probeVoiceTextRoute(params: {
             : await attempt.provider.createConfig(attempt.tomoriState, apiKey);
         apiKey = config.apiKey;
         const requestUsage = apiKey === credentials.apiKey ? usageContext : undefined;
+        const contextItems: StructuredContextItem[] = greetingLocale
+          ? await buildVoiceGreetingContext(room, attempt.tomoriState, greetingLocale, caller.displayName)
+          : [{ role: "user", parts: [{ type: "text", text: "Reply with one word: ready." }] }];
         if (signal.aborted || !(await canRequest()) || signal.aborted) break;
+        let greeting = "";
+        params.onModelAttempt?.(attempt.tomoriState.llm.llm_provider, config.model);
         const result = await withProviderUsageContext(
           requestUsage,
           () =>
@@ -177,7 +250,7 @@ export async function probeVoiceTextRoute(params: {
               room.client,
               attempt.tomoriState,
               config,
-              [{ role: "user", parts: [{ type: "text", text: "Reply with one word: ready." }] }],
+              contextItems,
               [],
               undefined,
               undefined,
@@ -186,7 +259,13 @@ export async function probeVoiceTextRoute(params: {
               {
                 disableAllTools: true,
                 disableYouTubeProcessing: true,
-                discardProviderOutput: true,
+                providerProbe: {
+                  onText: greetingLocale
+                    ? (chunk) => {
+                        greeting += chunk.slice(0, VOICE_GREETING_CAPTURE_LIMIT - greeting.length);
+                      }
+                    : undefined,
+                },
                 suppressUserErrors: true,
                 abortSignal: signal,
                 textCredentialSource: source,
@@ -203,7 +282,21 @@ export async function probeVoiceTextRoute(params: {
             costUsd: result.usage.costUsd,
           });
         answered ||= result.status === "completed" || result.answeredBeforeStop === true || result.usage !== undefined;
-        if (result.status === "completed") return "ready";
+        if (result.status === "completed") {
+          return {
+            provider: attempt.provider,
+            hasTools:
+              state.config.tool_use_enabled !== false &&
+              (entry.kind === "llm" ? entry.model.has_tools : entry.endpoint.has_tools),
+            model: config.model,
+            endpointUrl: config.endpointUrl ?? attempt.tomoriState.config.custom_endpoint_url ?? undefined,
+            apiKey,
+            source,
+            usageContext: requestUsage,
+            activity: attempt.activity,
+            greeting: greeting.length < VOICE_GREETING_CAPTURE_LIMIT ? greeting || undefined : undefined,
+          };
+        }
         const refusal = findProviderRequestDeniedError(result.data);
         denied ||= refusal !== null;
         if (result.status === "error" && !result.providerFailureReported) throw refusal ?? result.data;
@@ -228,7 +321,7 @@ export async function probeVoiceTextRoute(params: {
     throw error;
   } finally {
     if (quota?.reservation && !answered) {
-      await releaseTextQuota(state.server_id, callerDiscId, quota.reservation);
+      await releaseTextQuota(state.server_id, caller.id, quota.reservation);
     }
   }
 }
@@ -259,6 +352,7 @@ async function runGenerationAttempts(
   context: ChatTurnContext,
   responseSink: ChatResponseSink,
 ): Promise<GenerationTurnResult> {
+  const spokenTurn = context.turn.lockedTurn.admission.incoming.manualStreamingContextOverrides?.spokenTurn;
   try {
     context.streamingContext.deliveryState ??= { unconfirmed: false };
     context.responseReview = createResponseReviewState(context);
@@ -379,14 +473,12 @@ async function runGenerationAttempts(
                 provider: attempt.provider,
                 providerConfig: attempt.providerConfig,
                 tomoriState: attempt.tomoriState,
+                spokenMediaModel: attempt.spokenMediaModel,
                 previousAttemptNeedsToolFollowUp: carriedToolFollowUp,
               }),
             attempt.activity,
           ),
         );
-        if (context.turn.lockedTurn.admission.incoming.manualStreamingContextOverrides?.abortSignal?.aborted) {
-          return result;
-        }
         if (result.personaResponses.length > 0) {
           const { apiKey, model, endpointUrl } = attempt.providerConfig;
           deliveringAttempt = {
@@ -398,6 +490,10 @@ async function runGenerationAttempts(
             usageContext: context.usageContext,
             credentialSource: attempt.credentialSource,
           };
+        }
+        if (context.turn.lockedTurn.admission.incoming.manualStreamingContextOverrides?.abortSignal?.aborted) {
+          if (result.personaResponses.length > 0) result.answeringAttempt = deliveringAttempt;
+          return result;
         }
         supersededResult = result;
         if (
@@ -417,7 +513,7 @@ async function runGenerationAttempts(
           break;
         }
 
-        if (context.turn.lockedTurn.admission.incoming.manualStreamingContextOverrides?.spokenReplyStarted?.()) break;
+        if (spokenTurn?.replyStarted()) break;
 
         // Stays on the same key because rotating would record a backend fault against a healthy key.
         if (
@@ -473,7 +569,7 @@ async function runGenerationAttempts(
       const isRetryableStatus =
         (result.status === "error" || result.status === "timeout") &&
         !isUnreachableDestinationResult(result) &&
-        !context.turn.lockedTurn.admission.incoming.manualStreamingContextOverrides?.spokenReplyStarted?.();
+        !spokenTurn?.replyStarted();
 
       // Extend once with the self-admitting server route when planned attempts fail, stopping here if the server
       // refuses.
@@ -600,7 +696,7 @@ async function resolveServerRouteExtension(
 }
 
 async function buildPlannedRouteAttempts(context: ChatTurnContext): Promise<GenerationAttempt[]> {
-  const constraints = resolveTurnConstraints(context.streamingContext);
+  const constraints = resolveTurnConstraints(context);
   const primaryState = await resolveTomoriStateForRoute(context, "planned");
   const personalUserId = context.textCredentialSource === "personal" ? (context.personalRoutingUserId ?? null) : null;
   const fallbackEntries = resolveFallbackEntries(primaryState);
@@ -641,7 +737,7 @@ async function buildPlannedRouteAttempts(context: ChatTurnContext): Promise<Gene
 }
 
 async function buildServerRouteAttempts(context: ChatTurnContext, startIndex: number): Promise<GenerationAttempt[]> {
-  const constraints = resolveTurnConstraints(context.streamingContext);
+  const constraints = resolveTurnConstraints(context);
   if (!(await admitServerRoute(context))) {
     return [];
   }
@@ -694,7 +790,7 @@ async function admitServerRouteCooldown(context: ChatTurnContext): Promise<boole
   const incoming = context.turn.lockedTurn.admission.incoming;
   // The exemptions planning applies: a persona job that shares its group's admission, and the bot's own message
   // (same predicate that produced `turn.isSelfMessage`).
-  if (incoming.isPersonaJob || context.isSelfMessage) {
+  if (incoming.isPersonaJob || context.isSelfMessage || context.streamingContext.spokenTurn?.unprompted) {
     return true;
   }
 
@@ -705,6 +801,7 @@ async function admitServerRouteCooldown(context: ChatTurnContext): Promise<boole
     tomoriState: context.currentPersona,
     locale: context.locale,
     notifyUser: context.shouldSurfaceUserErrors,
+    waitForCommit: incoming.manualStreamingContextOverrides?.spokenTurn?.waitForCommit,
   });
   if (!allowed) {
     log.info(
@@ -749,18 +846,21 @@ async function admitServerRouteTextQuota(context: ChatTurnContext): Promise<bool
   return true;
 }
 
-// Listeners cannot perceive media, and the default reply budget can hold a voice session for a minute.
 const SPOKEN_REPLY_MAX_OUTPUT_TOKENS = 400;
 
 export interface TurnConstraints {
   disableAllTools: boolean;
-  replyWillBeSpoken: boolean;
+  spokenOutput?: SpokenOutput;
+  spokenStreamingContext?: StreamingContext;
+  pointedMedia?: readonly StructuredContextItem[];
 }
 
-function resolveTurnConstraints(streamingContext: StreamingContext): TurnConstraints {
+function resolveTurnConstraints({ streamingContext, contextItems }: ChatTurnContext): TurnConstraints {
   return {
+    pointedMedia: streamingContext.spokenTurn?.textSource ? contextItems : undefined,
     disableAllTools: streamingContext.disableAllTools === true,
-    replyWillBeSpoken: streamingContext.replyWillBeSpoken === true,
+    spokenOutput: streamingContext.spokenTurn ? "reply" : undefined,
+    spokenStreamingContext: streamingContext.spokenTurn ? streamingContext : undefined,
   };
 }
 
@@ -770,20 +870,20 @@ export function applyTurnConstraints(state: TomoriState, constraints: TurnConstr
   if (constraints.disableAllTools && llm.has_tools) {
     llm = { ...llm, has_tools: false };
   }
+  if (!constraints.spokenOutput) return llm === state.llm ? state : { ...state, llm };
+
   let maxOutputTokens = state.config.llm_max_output_tokens;
-  if (constraints.replyWillBeSpoken) {
-    if (llm.sees_images || llm.sees_videos) {
-      llm = { ...llm, sees_images: false, sees_videos: false };
-    }
+  if (constraints.spokenOutput === "reply") {
     maxOutputTokens =
       typeof maxOutputTokens === "number" && maxOutputTokens > 0
         ? Math.min(maxOutputTokens, SPOKEN_REPLY_MAX_OUTPUT_TOKENS)
         : SPOKEN_REPLY_MAX_OUTPUT_TOKENS;
   }
-  if (llm === state.llm && maxOutputTokens === state.config.llm_max_output_tokens) {
-    return state;
-  }
-  return { ...state, llm, config: { ...state.config, llm_max_output_tokens: maxOutputTokens } };
+  return {
+    ...state,
+    llm: applySpokenMediaConstraints(llm, constraints.pointedMedia),
+    config: { ...state.config, thinking_level: "none", llm_max_output_tokens: maxOutputTokens },
+  };
 }
 
 function getRetryExcludedKeyIds(excludedKeyIds: Set<number>, rotationKeyId: number | null): number[] {
@@ -1060,7 +1160,9 @@ async function createAttempt(
   const apiKey = rotationSelection ? rotationSelection.apiKey : await resolveApiKey(effectiveState);
   const rotationKeyId = rotationSelection?.rotationKeyId ?? null;
 
-  const providerConfig = await provider.createConfig(effectiveState, apiKey);
+  const providerConfig = constraints.spokenStreamingContext
+    ? await provider.createConfig(effectiveState, apiKey, constraints.spokenStreamingContext)
+    : await provider.createConfig(effectiveState, apiKey);
   const ciphertext = effectiveState.config.api_key;
 
   return {
@@ -1078,6 +1180,7 @@ async function createAttempt(
     provider,
     providerConfig,
     successModel: effectiveState.llm,
+    spokenMediaModel: constraints.spokenOutput ? tomoriState.llm : undefined,
     rotationKeyId,
   };
 }

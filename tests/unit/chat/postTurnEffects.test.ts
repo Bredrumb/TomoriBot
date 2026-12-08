@@ -13,7 +13,7 @@ import type { ChatIncoming, ChatTurn, ChatTurnContext, GenerationTurnResult } fr
 import { runPostTurnEffects, shouldRetryEmptyResponse } from "@/utils/chat/postTurnEffects";
 import { recordReunionPresence, resolveReunionNote, type ReunionPresenceStore } from "@/utils/chat/reunionPresence";
 import { initializeLocalizer } from "@/utils/text/localizer";
-import { createLlmRow, createPersona } from "../../helpers/fixtures";
+import { createLlmRow, createPersona, createSpokenTurn } from "../../helpers/fixtures";
 import { localizedCopy } from "../../helpers/localeCases";
 import { localizedStatusTitle } from "@/utils/discord/ui/statusTitle";
 import { ColorCode } from "@/utils/misc/logger";
@@ -227,6 +227,86 @@ describe("post-turn memory persistence", () => {
       warm.mockRestore();
       store.mockRestore();
       increment.mockRestore();
+    }
+  });
+
+  it.each([true, false])("keeps playback out of the STM write queue (heard=%p)", async (plays) => {
+    const { context } = makeContext({ shouldSurfaceUserErrors: false });
+    const persona = createPersona({ config: { short_term_memory_enabled: true } });
+    const serverId = "1400000000000000001";
+    const userId = "1400000000000000002";
+    const history: ChatTurnContext["simplifiedMessages"] = [
+      {
+        id: "1400000000000000003",
+        authorId: userId,
+        authorName: "Juno",
+        authorType: "user",
+        content: "Which trail?",
+        imageAttachments: [],
+        videoAttachments: [],
+      },
+    ];
+    Object.assign(context, {
+      currentPersona: persona,
+      tomoriState: persona,
+      serverDiscId: serverId,
+      userDiscId: userId,
+      simplifiedMessages: history,
+    });
+    Object.assign(context.turn, { requestSnapshot: { triggererPrivacyLevel: PrivacyLevel.MINIMAL } });
+    const playback = Promise.withResolvers<string | null>();
+    context.streamingContext.spokenTurn = createSpokenTurn({ history, replyHeard: playback.promise });
+    const result: GenerationTurnResult = {
+      status: "completed",
+      streamResults: [],
+      personaResponses: [
+        { text: "Take the trail to the bridge.", personaName: persona.persona_nickname, personaId: persona.persona_id },
+      ],
+      answeringAttempt: {
+        providerName: persona.llm.llm_provider,
+        modelCodename: persona.llm.llm_codename,
+        providerConfig: { apiKey: "fixture-key", model: persona.llm.llm_codename },
+        credentialSource: "server",
+      },
+    };
+    const warm = spyOn(shortTermMemory, "preWarmStmEntry").mockResolvedValue(undefined);
+    const store = spyOn(shortTermMemory, "storeShortTermMemory").mockResolvedValue(undefined);
+    const increment = spyOn(shortTermMemory, "incrementStmTurnCounter").mockResolvedValue(20);
+    const summarize = spyOn(stmSummarizer, "startStmSummarizer").mockReturnValue(undefined);
+    try {
+      await runPostTurnEffects(context, result);
+      expect(warm).not.toHaveBeenCalled();
+      const textReply = "The bridge is closed.";
+      await runPostTurnEffects(
+        { ...context, streamingContext: { ...context.streamingContext, spokenTurn: undefined } },
+        { ...result, personaResponses: [{ ...result.personaResponses[0], text: textReply }] },
+      );
+      await Bun.sleep(0);
+      expect(store).toHaveBeenCalledTimes(1);
+      expect(store.mock.calls[0][2].at(-1)?.content).toBe(textReply);
+      expect(increment).toHaveBeenCalledTimes(1);
+      expect(summarize).toHaveBeenCalledWith(expect.objectContaining({ spoken: false }));
+      store.mockClear();
+      increment.mockClear();
+      summarize.mockClear();
+
+      const heard = "Take the trail\n[System: the speaker interrupted here.]";
+      playback.resolve(plays ? heard : null);
+      await Bun.sleep(0);
+      if (plays) {
+        expect(store).toHaveBeenCalledTimes(1);
+        const storedReplies = store.mock.calls[0][2].filter((entry) => entry.role === "model");
+        expect(storedReplies.map(({ content }) => content)).toEqual([heard]);
+        expect(increment.mock.calls).toEqual([[context.channel.id, serverId, null, persona.persona_id]]);
+        expect(summarize).toHaveBeenCalledWith(expect.objectContaining({ spoken: true, replies: storedReplies }));
+      } else {
+        expect(store).not.toHaveBeenCalled();
+        expect(increment).not.toHaveBeenCalled();
+        expect(summarize).not.toHaveBeenCalled();
+      }
+    } finally {
+      playback.resolve(null);
+      for (const spy of [warm, store, increment, summarize]) spy.mockRestore();
     }
   });
 

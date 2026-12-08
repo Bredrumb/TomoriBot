@@ -1,11 +1,9 @@
 import {
   CHATTERBOX_TURBO_TAGS,
-  directionOverridesReferenceTranscript,
   isChatterboxEndpoint,
   isIrodoriTtsEndpoint,
 } from "@/providers/custom/styles/ttsCloningAdapter";
-import { elevenLabsScriptMarkup } from "@/utils/audio/elevenLabsShared";
-import { isElevenLabsTarget } from "@/utils/provider/speechEndpointResolver";
+import { hostedSpeechScriptMarkup, isElevenLabsTarget } from "@/utils/provider/speechEndpointResolver";
 import type { VoiceMessageSynthesisRequest } from "@/utils/speech/voiceMessageSynthesis";
 
 const FISH_TAGS = new Set(["happy", "sad", "angry", "excited", "calm", "nervous", "whisper", "laugh", "sigh"]);
@@ -13,8 +11,11 @@ const ELEVEN_V3_TAGS = new Set(["whispers", "laughs", "sighs", "excited", "sarca
 const KNOWN_TAGS = new Set([...CHATTERBOX_TURBO_TAGS, ...FISH_TAGS, ...ELEVEN_V3_TAGS, "pause"]);
 const BRACKET_TEXT = /\[([^[\]\r\n]+)\]/g;
 const SPEECH_EMOJI = /\p{RGI_Emoji}|\p{Extended_Pictographic}[\uFE0E\uFE0F]?/gv;
+const SPOKEN_CUE_SOURCE = `\\[[^\\S\\r\\n]*(${[...KNOWN_TAGS].join("|")})[^\\S\\r\\n]*\\]|(${SPEECH_EMOJI.source})`;
+const SPOKEN_CUE = new RegExp(SPOKEN_CUE_SOURCE, "giv");
+const SPOKEN_HISTORY_TOKEN = new RegExp(`${SPOKEN_CUE_SOURCE}|(\\S)|\\s+`, "giv");
 
-type SpokenExpression = {
+export type SpokenExpression = {
   tags?: ReadonlySet<string>;
   emoji?: boolean;
   direction?: boolean;
@@ -22,71 +23,94 @@ type SpokenExpression = {
 
 type SpeechSelection = Pick<VoiceMessageSynthesisRequest, "source" | "target" | "chatterbox">;
 
-export function resolveSpokenExpression(
-  { source, target, chatterbox }: SpeechSelection,
-  hasReferenceTranscript = false,
-): SpokenExpression {
+export function resolveSpokenExpression({ source, target, chatterbox }: SpeechSelection): SpokenExpression {
   if (isElevenLabsTarget(target)) {
-    return { tags: elevenLabsScriptMarkup(target.model.codename) === "bracket-tags" ? ELEVEN_V3_TAGS : undefined };
+    return { tags: hostedSpeechScriptMarkup(target) === "bracket-tags" ? ELEVEN_V3_TAGS : undefined };
   }
   if (target?.kind === "hosted-model") {
-    return source.kind === "design" ? { direction: true } : { tags: FISH_TAGS, direction: true };
+    return { tags: hostedSpeechScriptMarkup(target) === "bracket-tags" ? FISH_TAGS : undefined, direction: true };
   }
   const endpoint = target?.endpoint;
   if (!endpoint || source.kind === "server-voice") return {};
   const markup = endpoint.extra_config.script_markup ?? "plain";
-  if (source.kind === "design") return { emoji: markup === "emoji", direction: true };
-  const tags = isChatterboxEndpoint(endpoint)
-    ? markup !== "plain" && chatterbox?.turboEnabled
-      ? CHATTERBOX_TURBO_TAGS
-      : undefined
-    : markup === "bracket-tags"
-      ? FISH_TAGS
-      : undefined;
+  const isDesign = source.kind === "design";
+  const tags =
+    !isDesign && isChatterboxEndpoint(endpoint)
+      ? markup !== "plain" && chatterbox?.turboEnabled
+        ? CHATTERBOX_TURBO_TAGS
+        : undefined
+      : markup === "bracket-tags"
+        ? FISH_TAGS
+        : undefined;
   return {
     tags,
-    emoji: markup === "emoji" || isIrodoriTtsEndpoint(endpoint),
-    direction:
-      Boolean(endpoint.extra_config.supports_instruct) &&
-      !(hasReferenceTranscript && directionOverridesReferenceTranscript(endpoint)),
+    emoji: markup === "emoji" || (!isDesign && isIrodoriTtsEndpoint(endpoint)),
+    direction: isDesign || Boolean(endpoint.extra_config.supports_instruct),
   };
 }
 
 export function spokenExpressionPrompt(expression: SpokenExpression): string {
   const rules = [
-    "Reply as if speaking in a voice call. Write short, conversational sentences without Markdown, code, or stage directions.",
+    "Reply as if speaking in a voice call. Write short, conversational sentences without Markdown, code, or descriptions of actions.",
   ];
   if (expression.tags?.size) {
     const examples = [...expression.tags].map((tag) => `[${tag}]`).join(", ");
     rules.push(`You may add these delivery cues sparingly just before the words they affect: ${examples}.`);
   }
-  if (expression.emoji) rules.push("You may add a Unicode delivery cue such as 🤭 for a chuckle or 👂 for a whisper.");
-  if (expression.direction) {
-    rules.push("For optional vocal direction, begin the reply with [delivery: softly] or a similarly brief direction.");
+  if (expression.emoji) {
+    rules.push(
+      "You may add a Unicode delivery cue just before the words it affects, such as 🤭 for a chuckle or 👂 for a whisper.",
+    );
   }
   return rules.join(" ");
 }
 
-export function isSpokenExpressionTag(tag: string): boolean {
-  return KNOWN_TAGS.has(tag.trim().toLowerCase());
+export function parseSpokenExpressionTags(text: string): string[] | undefined {
+  const tags = text
+    .toLowerCase()
+    .split(",")
+    .map((tag) => tag.trim());
+  if (tags.every((tag) => KNOWN_TAGS.has(tag))) return tags;
 }
 
-export function isSpokenExpressionPrefix(tag: string): boolean {
-  const prefix = tag.trim().toLowerCase();
-  return !!prefix && [...KNOWN_TAGS].some((known) => known.startsWith(prefix));
+export function isSpokenExpressionPrefix(text: string): boolean {
+  const tags = text
+    .toLowerCase()
+    .split(",")
+    .map((tag) => tag.trim());
+  const prefix = tags.pop() ?? "";
+  return (
+    tags.every((tag) => KNOWN_TAGS.has(tag)) &&
+    (prefix ? [...KNOWN_TAGS].some((known) => known.startsWith(prefix)) : tags.length > 0)
+  );
 }
 
 export function spokenCaptionText(text: string): string {
-  return text
-    .replace(BRACKET_TEXT, (whole, tag: string) => (isSpokenExpressionTag(tag) ? " " : whole))
-    .replace(SPEECH_EMOJI, " ");
+  return text.replace(SPOKEN_CUE, " ");
+}
+
+export function spokenHistoryText(script: string, expression: SpokenExpression, heardWords?: string): string {
+  let remaining = heardWords === undefined ? Infinity : heardWords.replace(/\s/g, "").length;
+  let history = "";
+  for (const [token, bracketTag, emoji, spokenCharacter] of script.matchAll(SPOKEN_HISTORY_TOKEN)) {
+    if (remaining === 0) break;
+    if (spokenCharacter) remaining -= spokenCharacter.length;
+    const keep = bracketTag ? expression.tags?.has(bracketTag.toLowerCase()) : !emoji || expression.emoji;
+    history += keep ? token : " ";
+  }
+  return history.replace(/\s+/g, " ").trim();
 }
 
 export function formatSpokenScript(script: string, expression: SpokenExpression): string {
   const text = script.replace(BRACKET_TEXT, (_whole, tag: string) => {
-    const normalized = tag.trim().toLowerCase();
-    if (expression.tags?.has(normalized)) return `[${normalized}]`;
-    return isSpokenExpressionTag(tag) ? " " : tag;
+    const tags = parseSpokenExpressionTags(tag);
+    if (!tags) return tag;
+    return (
+      tags
+        .filter((cue) => expression.tags?.has(cue))
+        .map((cue) => `[${cue}]`)
+        .join(" ") || " "
+    );
   });
   return (expression.emoji ? text : text.replace(SPEECH_EMOJI, " ")).replace(/\s+/g, " ").trim();
 }

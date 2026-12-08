@@ -16,7 +16,7 @@ import { getOrCreateWebhook } from "@/utils/discord/webhook/lifecycle";
 import { invalidateWebhookCache } from "@/utils/discord/webhook/cache";
 import { dispatchWebhookWithIdentity } from "@/utils/discord/webhook/personaDispatch";
 import { resolveAuthoringWebhook } from "@/utils/discord/webhook/fallback";
-import type { ResolvedWebhookIdentity } from "@/utils/discord/webhook/identity";
+import { resolvePersonaWebhookIdentity, type ResolvedWebhookIdentity } from "@/utils/discord/webhook/identity";
 import { recordPersonaDelivery, type PersonaDeliveryReceipt } from "@/utils/discord/webhook/personaPost";
 import {
   classifyDiscordDeliveryFailure,
@@ -256,6 +256,17 @@ export class StreamUiUpdater {
     }
 
     try {
+      if (context.canPublishSpokenText && !context.webhook) {
+        const allowed = await context.canPublishSpokenText();
+        if (context.abortSignal?.aborted) return null;
+        if (!allowed || !("guild" in context.channel) || !(await this.resolveStreamWebhook(context))) {
+          context.suppressTextOutput = true;
+          return null;
+        }
+        const identity = await resolvePersonaWebhookIdentity(context.tomoriState, context.channel.guild);
+        context.personaUsername = identity.username ?? context.tomoriState.persona_nickname;
+        context.personaAvatarUrl = identity.avatarDataUri ?? identity.avatarUrl;
+      }
       if (strictUserImpersonation && !context.webhook) {
         throw new Error("User impersonation requires a temporary webhook, but none is available.");
       }
@@ -266,9 +277,7 @@ export class StreamUiUpdater {
       let deliveredWebhookIdentity: ResolvedWebhookIdentity | undefined;
       let deliveredWebhookId: string | undefined;
       let deliveredSpeaker: DeliveredSpeaker | undefined;
-      const webhookForIdentity = identityOverride
-        ? await this.resolveWebhookForIdentityOverride(context)
-        : context.webhook;
+      const webhookForIdentity = identityOverride ? await this.resolveStreamWebhook(context) : context.webhook;
       const shouldUseWebhook =
         Boolean(identityOverride && webhookForIdentity) || Boolean(context.webhook && context.personaUsername);
 
@@ -603,9 +612,7 @@ export class StreamUiUpdater {
     log.info(`Stream Send: Sent message (${state.messageSentCount}): "${logPreview}"`);
   }
 
-  private async resolveWebhookForIdentityOverride(
-    context: StreamContext,
-  ): Promise<import("discord.js").Webhook | null> {
+  private async resolveStreamWebhook(context: StreamContext): Promise<import("discord.js").Webhook | null> {
     if (context.webhook) {
       return context.webhook;
     }

@@ -7,6 +7,24 @@ import { EmotionKey } from "@/types/misc/emotions";
 import { customIdleNudgeRowSchema, type CustomIdleNudgeRow } from "@/modules/natural-nudges/db/types";
 import { EMPTY_PERSONA_NAMING_CONFIG } from "@/types/personaNaming";
 import { DEFAULT_IMAGE_NEGATIVE_TAGS, DEFAULT_IMAGE_POSITIVE_TAGS } from "@/utils/image/tagDefaults";
+import type { SpokenTurn } from "@/types/tool/interfaces";
+
+export function createSpokenTurn(overrides: Partial<SpokenTurn> = {}): SpokenTurn {
+  return {
+    reunionSpeakers: new Set(),
+    minimal: false,
+    history: [],
+    selectStmHistory: async (messages) => messages,
+    toolNames: [],
+    onToolStart: () => undefined,
+    replyHeard: Promise.resolve(null),
+    textTap: (chunk) => chunk,
+    canPublishText: async () => true,
+    replyStarted: () => false,
+    admit: async () => true,
+    ...overrides,
+  };
+}
 
 // Mirrors the SQL table column defaults rather than arbitrary placeholders so fixtures match fresh production setup
 // (enforced by fixtures.test.ts).

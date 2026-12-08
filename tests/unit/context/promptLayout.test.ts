@@ -324,6 +324,23 @@ describe("prompt layout registry", () => {
     expect(blocks).toEqual([prompt, history, note, latest, documents]);
   });
 
+  it("reapplies the spoken instruction before two speaker turns even when a turn spans multiple messages", () => {
+    const earlier = dialogue("Juno");
+    const reply = dialogue("Mirri", "persona");
+    const note = item(ContextItemTag.DIALOGUE_HISTORY);
+    const user = dialogue("Juno");
+    const continuation = dialogue("Juno");
+    const instruction = item(ContextItemTag.SPOKEN_REPLY_INSTRUCTION);
+    const blocks = [earlier, reply, note, user, continuation, instruction];
+    applyPromptLayoutInserts(blocks, []);
+    expect(blocks.indexOf(instruction)).toBeLessThan(blocks.indexOf(reply));
+    expect(blocks.indexOf(instruction)).toBeGreaterThan(blocks.findIndex(({ sender }) => sender?.id === "Juno"));
+
+    const shortHistory = blocks.filter((block) => block !== reply);
+    applyPromptLayoutInserts(shortHistory, []);
+    expect(shortHistory[0]).toBe(instruction);
+  });
+
   it("applies positional inserts in registry order regardless of caller order", () => {
     const samples = [item(ContextItemTag.DIALOGUE_SAMPLE), item(ContextItemTag.DIALOGUE_SAMPLE, "model")];
     const history = Array.from({ length: 4 }, (_, index) => dialogue(index % 2 ? "Mirri" : "Juno"));
