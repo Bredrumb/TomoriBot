@@ -34,7 +34,7 @@ const BYSTANDER_ID = "100000000000000004";
 const BOT_ID = "100000000000000005";
 const WEBHOOK_ID = "100000000000000006";
 
-function setup() {
+function setup(deliberateTriggerMode = false) {
   const guild = {
     id: GUILD_ID,
     preferredLocale: "en-US",
@@ -49,7 +49,11 @@ function setup() {
   });
   const main = createPersona({
     persona_nickname: "Mirri",
-    config: { welcome_channel_disc_id: channel.id, welcome_prompt: "Greet the new member" },
+    config: {
+      deliberate_trigger_mode: deliberateTriggerMode,
+      welcome_channel_disc_id: channel.id,
+      welcome_prompt: "Greet the new member",
+    },
   });
   const alter = createPersona({ persona_id: 2, persona_nickname: "Bau", is_alter: true });
   const personas = [main, alter];
@@ -141,8 +145,8 @@ describe("welcome replies", () => {
     expect(wouldReply(afterInterruption)).toBe(false);
   });
 
-  it("keeps a queued reply eligible when another member speaks before replay", async () => {
-    const { makeMessage, wouldReply, welcome, admit, personas } = setup();
+  it("keeps a queued welcome reply eligible through deliberate trigger mode and a later interruption", async () => {
+    const { makeMessage, wouldReply, welcome, admit, personas } = setup(true);
     const spies = stubAdmission(personas);
     const lockEntry = getOrCreateChannelLockEntry(CHANNEL_ID, GUILD_ID);
     try {
