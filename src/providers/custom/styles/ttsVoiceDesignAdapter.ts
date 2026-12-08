@@ -1,3 +1,4 @@
+import { stripIrodoriMarkup } from "@/utils/speech/irodoriMarkup";
 import { PCM_STREAM_MIME, readLocalSpeechAudio, type SpeechAudioConsumer } from "@/utils/speech/speechAudioResponse";
 import type { CustomEndpointRow } from "@/types/db/schema";
 import { stripElevenLabsExpressionTags } from "@/utils/audio/elevenLabsShared";
@@ -57,12 +58,19 @@ function prepareVoiceDesignText(
 ): { processedScript: string; captionText: string } {
   const preserveUnicodeEmojis = scriptMarkup === "emoji";
   const withoutBracketTags =
-    scriptMarkup === "bracket-tags" ? script : normalizeTtsWhitespace(script.replace(ANY_BRACKET_TAG_REGEX, ""));
+    scriptMarkup === "bracket-tags" || scriptMarkup === "irodori-v5"
+      ? script
+      : normalizeTtsWhitespace(script.replace(ANY_BRACKET_TAG_REGEX, ""));
 
   const processedScript = stripTtsUnsupportedEmojiAttempts(withoutBracketTags, { preserveUnicodeEmojis });
-  const captionText = stripTtsUnsupportedEmojiAttempts(stripElevenLabsExpressionTags(withoutBracketTags), {
-    preserveUnicodeEmojis,
-  });
+  const captionText = stripTtsUnsupportedEmojiAttempts(
+    scriptMarkup === "irodori-v5"
+      ? stripIrodoriMarkup(withoutBracketTags)
+      : stripElevenLabsExpressionTags(withoutBracketTags),
+    {
+      preserveUnicodeEmojis,
+    },
+  );
 
   return { processedScript, captionText };
 }
@@ -92,14 +100,16 @@ export async function synthesizeSpeechViaTtsVoiceDesign(request: TtsVoiceDesignR
     };
   }
 
-  const instruct = cleanedVoiceInstructions
-    ? `${cleanedDesignPrompt}\n\nFor this message only: ${cleanedVoiceInstructions}`
-    : cleanedDesignPrompt;
+  const instruct =
+    cleanedVoiceInstructions && scriptMarkup !== "irodori-v5"
+      ? `${cleanedDesignPrompt}\n\nFor this message only: ${cleanedVoiceInstructions}`
+      : cleanedDesignPrompt;
   const body: Record<string, unknown> = {
     text: processedScript,
     // Omit ref_audio and ref_text because FastAPI wrappers can reject null strings and rely on their absence for auto
     // mode.
     instruct,
+    ...(scriptMarkup === "irodori-v5" && cleanedVoiceInstructions ? { style_caption: cleanedVoiceInstructions } : {}),
   };
 
   const endpointUrl = endpoint.endpoint_url.replace(/\/+$/, "");

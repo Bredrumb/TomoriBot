@@ -223,11 +223,13 @@ export default {
     model_script_markup_label: `Script Markup Style`,
     model_script_markup_description: `What I do with delivery cues before sending the line. Pick what this server understands.`,
     script_markups: {
+      "irodori-v5": `Irodori v5 Tags`,
       plain: `Plain`,
       "bracket-tags": `Bracket Tags`,
       emoji: `Emoji`,
     },
     script_markup_descriptions: {
+      "irodori-v5": `Use [soft laugh] for a cue or <whisper>words</whisper> for a passage.`,
       plain: `Strip every cue. Pick this if the server would read them aloud.`,
       "bracket-tags": `Keep cues like [excited] or [whisper] intact.`,
       emoji: `Keep emoji cues such as a smile or a sob intact.`,

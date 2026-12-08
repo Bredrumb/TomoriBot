@@ -10,6 +10,7 @@ Each engine lives in its own subfolder with its own `.venv` to keep dependencies
 | Qwen3-TTS 12Hz 1.7B Base / VoiceDesign auto mode (10 languages, plain text) | `qwen3tts/` | 8012 |
 | MOSS-TTS Local v1.5 / VoiceGenerator auto mode (plain text) | `moss/` | 8018 |
 | Irodori-TTS v4.1 (Japanese, clone + VoiceDesign, emoji tags) | `irodoritts/` | 8013 |
+| [Irodori v5 Small](../../docs/en/self-hosting/local-endpoints/text-to-speech/irodori5.mdx) (Japanese, clone + Voice Design, scoped tags) | `irodori5/` | 8019 |
 | Qwen3-TTS 12Hz 1.7B VoiceDesign (natural-language voice descriptions) | `qwen3tts/server.py --mode voice-design` | 8014 |
 | Fish Audio S2 Pro INT8 (multilingual cloning, bracket expression tags) | `fishs2/` | 8015 |
 | VoxCPM2 2B (30 languages, clone + VoiceDesign + controllable cloning) | `voxcpm2/` | 8016 |

@@ -3,8 +3,10 @@ import {
   findReasoningTagOpen,
   findTrailingReasoningTagPrefix,
 } from "@/providers/utils/reasoningTags";
+import { IRODORI_SPAN } from "@/utils/speech/irodoriMarkup";
 import { log } from "@/utils/misc/logger";
 import {
+  createSpokenNameLabelFilter,
   isSpokenExpressionPrefix,
   parseSpokenExpressionTags,
   spokenCaptionText,
@@ -12,7 +14,6 @@ import {
   type SpokenExpression,
 } from "@/utils/speech/spokenExpression";
 import { HOSTED_SPEECH_LIMITS } from "@/utils/speech/hostedSpeech";
-import { createOpeningNameLabelFilter } from "@/utils/text/processors/llmOutputProcessor";
 import {
   decodeAudioToVoicePcm,
   encodeVoicePcmToOpusFrames,
@@ -115,13 +116,21 @@ export function heardCaptionPrefix(
   return caption.slice(0, boundary).trimEnd();
 }
 
-export function takeClause(text: string, first: boolean): { clause: string; rest: string } | null {
+export function takeClause(text: string, first: boolean, irodoriV5 = false): { clause: string; rest: string } | null {
   const firstWord = text.search(/[\p{L}\p{N}]/u);
+  let lastSpace = -1;
   for (let index = 0; index < text.length; index++) {
     const char = text[index];
+    if (irodoriV5 && char === "<") {
+      const end = text.indexOf(">", index + 1);
+      if (end >= 0) {
+        index = end;
+        continue;
+      }
+    }
     if (char === "[") {
       const tagEnd = text.indexOf("]", index + 1);
-      if (tagEnd > index && parseSpokenExpressionTags(text.slice(index + 1, tagEnd))) {
+      if (tagEnd > index && (irodoriV5 || parseSpokenExpressionTags(text.slice(index + 1, tagEnd)))) {
         if (tagEnd >= CLAUSE_MAX_CHARS && index > 0) return { clause: text.slice(0, index), rest: text.slice(index) };
         index = tagEnd;
         continue;
@@ -141,9 +150,9 @@ export function takeClause(text: string, first: boolean): { clause: string; rest
         return { clause: text.slice(0, end), rest: text.slice(end) };
       }
     }
+    if (char === " ") lastSpace = index;
     if (index + 1 >= CLAUSE_MAX_CHARS) {
-      const space = text.lastIndexOf(" ", index);
-      const cut = space > CLAUSE_MIN_CHARS ? space + 1 : index + 1;
+      const cut = lastSpace > CLAUSE_MIN_CHARS ? lastSpace + 1 : index + 1;
       return { clause: text.slice(0, cut), rest: text.slice(cut) };
     }
   }
@@ -218,7 +227,7 @@ function createPublicSpeechFilter() {
 const CITATION_LABEL = /^(?:\^[^\s\]]+|\d+(?:\s*[,;–-]\s*\d+)*)$/u;
 const URL_PREFIXES = ["http://", "https://", "www."];
 
-function createSpeechMarkupFilter(onDirection: (direction: string) => void) {
+function createSpeechMarkupFilter(onDirection: (direction: string) => void, irodoriV5 = false) {
   let pending = "";
   let previousChar = " ";
 
@@ -264,7 +273,7 @@ function createSpeechMarkupFilter(onDirection: (direction: string) => void) {
           } else {
             const tags = parseSpokenExpressionTags(bracket[1]);
             const suffix = remainder.slice(bracket[0].length);
-            if (!tags && suffix.startsWith("[")) {
+            if (!irodoriV5 && !tags && suffix.startsWith("[")) {
               const reference = /^\[[^[\]\r\n]*\]/.exec(suffix);
               if (reference) {
                 visible += createSpeechMarkupFilter(() => {})(bracket[1], true);
@@ -273,7 +282,7 @@ function createSpeechMarkupFilter(onDirection: (direction: string) => void) {
               }
               if (!final && /^\[[^[\]\r\n]*$/.test(suffix)) break;
             }
-            visible += tags && tags.length > 1 ? tags.map((tag) => `[${tag}]`).join(" ") : bracket[0];
+            visible += !irodoriV5 && tags && tags.length > 1 ? tags.map((tag) => `[${tag}]`).join(" ") : bracket[0];
           }
           index += bracket[0].length;
           continue;
@@ -281,6 +290,7 @@ function createSpeechMarkupFilter(onDirection: (direction: string) => void) {
         if (final && /^\[[^[\]\r\n]*$/.test(remainder)) {
           const unfinished = remainder.slice(1).trim().toLowerCase();
           if (
+            irodoriV5 ||
             unfinished.startsWith("delivery:") ||
             "delivery:".startsWith(unfinished) ||
             isSpokenExpressionPrefix(unfinished)
@@ -290,10 +300,11 @@ function createSpeechMarkupFilter(onDirection: (direction: string) => void) {
       }
       if (char === "<") {
         const remainder = input.slice(index);
+        if (!final && (remainder === "<" || remainder === "</")) break;
         const tag = /^<(?:\/?[a-z]|[@#:/])[^<>\n]*(>|$)/i.exec(remainder);
         if (tag) {
           if (!tag[1]) break;
-          visible += " ";
+          visible += irodoriV5 && tag[0].search(IRODORI_SPAN) === 0 ? tag[0] : " ";
           index += tag[0].length;
           continue;
         }
@@ -339,10 +350,10 @@ function prepareSpeechText(text: string): string {
     .trim();
 }
 
-function createSpokenTextFilter(speakerNames: string[], onDirection: (direction: string) => void) {
+function createSpokenTextFilter(speakerNames: string[], onDirection: (direction: string) => void, irodoriV5 = false) {
   const filterPublicText = createPublicSpeechFilter();
-  const filterMarkup = createSpeechMarkupFilter(onDirection);
-  const filterSpeakerName = createOpeningNameLabelFilter(speakerNames);
+  const filterMarkup = createSpeechMarkupFilter(onDirection, irodoriV5);
+  const filterSpeakerName = createSpokenNameLabelFilter(speakerNames, irodoriV5);
   return (chunk: string, final: boolean) =>
     filterSpeakerName(filterMarkup(filterPublicText(chunk, final), final), final);
 }
@@ -379,9 +390,13 @@ export function createSpokenReplyPlayback(
   let replay: { clause: PlaybackClause; next: number } | undefined;
   let pending = "";
   let deliveryDirection: string | undefined;
-  const filterSpokenText = createSpokenTextFilter(speakerNames, (direction) => {
-    if (!speechChars && !deliveryDirection && !pending.trim()) deliveryDirection = direction;
-  });
+  const filterSpokenText = createSpokenTextFilter(
+    speakerNames,
+    (direction) => {
+      if (!speechChars && !deliveryDirection && !pending.trim()) deliveryDirection = direction;
+    },
+    expression.irodoriV5,
+  );
   let inputClosed = false;
   let synthesisDone = false;
   let speechChars = 0;
@@ -423,15 +438,15 @@ export function createSpokenReplyPlayback(
     }
   };
 
+  const openSpans: string[] = [];
   const queueClause = (raw: string): void => {
     const speech = prepareSpeechText(raw);
-    if (!/[\p{L}\p{N}]/u.test(spokenCaptionText(speech))) return;
     const remaining = maxSpeechChars - speechChars;
     if (remaining <= 0) {
       truncated = true;
       return;
     }
-    const capped =
+    let capped =
       speech.length <= remaining
         ? speech
         : speech
@@ -441,7 +456,25 @@ export function createSpokenReplyPlayback(
             .trimEnd();
     if (!capped) return;
     if (capped.length < speech.length) truncated = true;
-    speechChars += capped.length;
+    const length = capped.length;
+    if (expression.irodoriV5) {
+      const prefix = openSpans.map((name) => `<${name}>`).join("");
+      capped = capped.replace(/<[^<>]*$/, "").replace(IRODORI_SPAN, (tag, closing: string, name: string) => {
+        if (!closing) openSpans.push(name);
+        else if (openSpans.at(-1) === name) openSpans.pop();
+        else return "";
+        return tag;
+      });
+      capped =
+        prefix +
+        capped +
+        openSpans
+          .toReversed()
+          .map((name) => `</${name}>`)
+          .join("");
+    }
+    if (!/[\p{L}\p{N}]/u.test(spokenCaptionText(capped, expression))) return;
+    speechChars += length;
     clauseQueue.push({ text: capped, direction: deliveryDirection });
     notify();
   };
@@ -459,7 +492,7 @@ export function createSpokenReplyPlayback(
         }
         const audio: PlaybackClause = {
           script: clause.text,
-          caption: spokenCaptionText(clause.text).replace(/\s+/g, " ").trim(),
+          caption: spokenCaptionText(clause.text, expression).replace(/\s+/g, " ").trim(),
           frames: [],
           emitted: 0,
           played: 0,
@@ -517,7 +550,7 @@ export function createSpokenReplyPlayback(
     const visible = filterSpokenText(chunk, final);
     pending += visible;
     for (;;) {
-      const cut = takeClause(pending, speechChars === 0);
+      const cut = takeClause(pending, speechChars === 0, expression.irodoriV5);
       if (!cut) break;
       pending = cut.rest;
       queueClause(cut.clause);
@@ -526,7 +559,7 @@ export function createSpokenReplyPlayback(
       queueClause(pending);
       pending = "";
     }
-    return spokenCaptionText(visible);
+    return spokenCaptionText(visible, expression);
   };
   return {
     push,

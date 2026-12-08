@@ -235,6 +235,7 @@ export default {
         title: `Voice Message`,
         script_label: `Voice Message`,
         script_description: `The exact words spoken aloud; markup is read as delivery, not speech`,
+        script_placeholder_irodori_v5: `[soft laugh] おはよう。<whisper>まだ寝てる？</whisper>`,
         script_placeholder_bracket_tags: `[happy] Good morning! [laughs] Did you sleep well?`,
         script_placeholder_emoji: `Good morning! 😊 Did you sleep well?`,
         script_placeholder_plain: `Good morning! Did you sleep well?`,

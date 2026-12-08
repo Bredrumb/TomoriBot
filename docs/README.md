@@ -72,6 +72,7 @@ source open to follow these.
   - [`local-endpoints/setup-searxng.mdx`](./en/self-hosting/local-endpoints/setup-searxng.mdx)
   - [`local-endpoints/setup-crawl4ai.mdx`](./en/self-hosting/local-endpoints/setup-crawl4ai.mdx)
   - [`local-endpoints/text-to-speech/`](./en/self-hosting/local-endpoints/text-to-speech/README.mdx): local TTS engines
+    - [Irodori v5 Small](./en/self-hosting/local-endpoints/text-to-speech/irodori5.mdx)
     - [`comparison.md`](./en/self-hosting/local-endpoints/text-to-speech/comparison.md): empirical benchmarks, audio sample playback, and speed comparisons
     - [`MOSS-TTS`](./en/self-hosting/local-endpoints/text-to-speech/moss.mdx): experimental clone and voice-design auto endpoint
   - [`local-endpoints/speech-to-text/`](./en/self-hosting/local-endpoints/speech-to-text/README.mdx): local STT engines

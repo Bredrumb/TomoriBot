@@ -1,6 +1,6 @@
 import { applyUncensorOutputTransforms } from "@/utils/text/uncensor";
 import { REASONING_TAG_GLOBAL_RE } from "@/providers/utils/reasoningTags";
-import { escapeRegExp } from "./regexUtils";
+import { escapeRegExp, plainSpeakerLabelForms } from "./regexUtils";
 import { replaceMentionHandles } from "./mentionProcessor";
 
 const PRESERVE_UNRESOLVED_EMOJI_SHORTCODES_ENV = "EMOJI_PRESERVE_UNRESOLVED_SHORTCODES";
@@ -98,10 +98,6 @@ export function truncateBeforeGenericSpeakerLine(
   return { text, stopTriggered: false };
 }
 
-function nameLabelForms(name: string): string[] {
-  return [`**${name}:**`, `**${name}**:`, `${name}:`];
-}
-
 // Names sort longest-first because regex alternation matches leftmost-first, so a shorter substring name would
 // otherwise shadow a longer one.
 function buildNameLabelAlternation(names: string[]): string | null {
@@ -113,7 +109,7 @@ function buildNameLabelAlternation(names: string[]): string | null {
     const key = trimmed.toLowerCase();
     if (seen.has(key)) continue;
     seen.add(key);
-    escapedForms.push(...nameLabelForms(trimmed).map(escapeRegExp));
+    escapedForms.push(...plainSpeakerLabelForms(trimmed).map(escapeRegExp));
   }
   return escapedForms.length > 0 ? `(?:${escapedForms.join("|")})` : null;
 }
@@ -177,26 +173,38 @@ export function stripLeakedOwnNameLabels(text: string, botName: string, aliasNam
   return stripBoundaryOwnNameLabels(deleaked, boundaryLabelAlternation);
 }
 
-export function createOpeningNameLabelFilter(names: string[]): (chunk: string, final: boolean) => string {
+export function createLineStartNameLabelFilter(
+  names: string[],
+  leadingCue: RegExp,
+): (chunk: string, final: boolean) => string {
   const alternation = buildNameLabelAlternation(names);
   if (!alternation) return (chunk) => chunk;
   const pattern = openingNameLabelPattern(alternation);
-  const labels = names.flatMap((name) => nameLabelForms(name.trim().toLowerCase()));
+  const labels = names.flatMap((name) => plainSpeakerLabelForms(name.trim().toLowerCase()));
   let pending: string | undefined = "";
 
-  return (chunk, final) => {
+  const filterLine = (chunk: string, final: boolean) => {
     if (pending === undefined) {
       if (final) pending = "";
       return chunk;
     }
-    const text = (pending + chunk).replace(pattern, "");
+    let text = (pending + chunk).replace(pattern, "");
+    let cues = "";
+    for (let cue = leadingCue.exec(text); cue; cue = leadingCue.exec(text)) {
+      cues += cue[0];
+      text = text.slice(cue[0].length).replace(pattern, "");
+    }
     const opening = text.trimStart().toLowerCase();
     if (!final && labels.some((label) => label.startsWith(opening))) {
       pending = text;
-      return "";
+      return cues;
     }
     pending = final ? "" : undefined;
-    return text;
+    return cues + text;
+  };
+  return (chunk, final) => {
+    const lines = chunk.split("\n");
+    return lines.map((line, index) => filterLine(line, final || index < lines.length - 1)).join("\n");
   };
 }
 

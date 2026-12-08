@@ -62,6 +62,7 @@ import { ZodError } from "zod";
 import { ResponseSizeError } from "@/utils/security/boundedResponse";
 import { reportProviderFailure } from "@/utils/provider/providerErrorMetrics";
 import type { SpeechAudioConsumer } from "@/utils/speech/speechAudioResponse";
+import { stripIrodoriMarkup } from "@/utils/speech/irodoriMarkup";
 import { formatSpokenScript, resolveSpokenExpression } from "@/utils/speech/spokenExpression";
 
 export type VoiceBackendKey =
@@ -737,7 +738,11 @@ export async function synthesizeVoiceMessage(
       }
     : resolveStoredVoiceSource(targets, persona);
   if (!selection?.target || !speechTargetAcceptsSource(selection.target, selection.source.kind)) return result;
-  const fallback = await run({ ...request, target: selection.target, source: selection.source });
+  const fallbackRequest = { ...request, target: selection.target, source: selection.source };
+  if (resolveSpokenExpression(request).irodoriV5 && !resolveSpokenExpression(fallbackRequest).irodoriV5) {
+    fallbackRequest.script = stripIrodoriMarkup(request.script);
+  }
+  const fallback = await run(fallbackRequest);
   return {
     ...fallback,
     usedServerFallback: true,

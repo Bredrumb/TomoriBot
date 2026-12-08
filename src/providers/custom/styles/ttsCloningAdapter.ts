@@ -1,3 +1,4 @@
+import { stripIrodoriMarkup } from "@/utils/speech/irodoriMarkup";
 import { PCM_STREAM_MIME, readLocalSpeechAudio, type SpeechAudioConsumer } from "@/utils/speech/speechAudioResponse";
 import { log } from "@/utils/misc/logger";
 import { readProviderErrorBody } from "@/utils/provider/providerErrorMetrics";
@@ -97,6 +98,7 @@ function stripUnsupportedChatterboxTurboTags(text: string): string {
 }
 
 export function isIrodoriTtsEndpoint(endpoint: CustomEndpointRow): boolean {
+  if (endpoint.extra_config.script_markup === "irodori-v5") return true;
   return [endpoint.label, endpoint.model_name, endpoint.endpoint_url].some((value) =>
     value?.toLowerCase().includes("irodori"),
   );
@@ -145,7 +147,8 @@ export async function synthesizeSpeechViaTtsCloneBuffer(request: TtsCloneBufferR
 
   const scriptMarkup = (endpoint.extra_config.script_markup as string | undefined) ?? "plain";
   const supportsInstruct = Boolean(endpoint.extra_config.supports_instruct);
-  const preserveUnicodeEmojis = scriptMarkup === "emoji" || isIrodoriTtsEndpoint(endpoint);
+  const preserveUnicodeEmojis =
+    scriptMarkup === "emoji" || (scriptMarkup !== "irodori-v5" && isIrodoriTtsEndpoint(endpoint));
 
   // Strip bracket tags except on Chatterbox Turbo (whitelisted) and bracket-tag/emoji engines, so unsupported tags are
   // not spoken aloud.
@@ -163,7 +166,7 @@ export async function synthesizeSpeechViaTtsCloneBuffer(request: TtsCloneBufferR
     captionText = stripElevenLabsExpressionTags(processedScript);
   } else {
     processedScript = script;
-    captionText = stripElevenLabsExpressionTags(script);
+    captionText = scriptMarkup === "irodori-v5" ? stripIrodoriMarkup(script) : stripElevenLabsExpressionTags(script);
   }
 
   processedScript = stripTtsUnsupportedEmojiAttempts(processedScript, { preserveUnicodeEmojis });

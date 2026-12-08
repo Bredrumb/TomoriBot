@@ -230,6 +230,10 @@ const SCRIPT_MARKUP_KEYS: Record<(typeof SPEECH_SCRIPT_MARKUPS)[number], { label
     label: "commands.providers.script_markups.bracket-tags",
     description: "commands.providers.script_markup_descriptions.bracket-tags",
   },
+  "irodori-v5": {
+    label: "commands.providers.script_markups.irodori-v5",
+    description: "commands.providers.script_markup_descriptions.irodori-v5",
+  },
   emoji: {
     label: "commands.providers.script_markups.emoji",
     description: "commands.providers.script_markup_descriptions.emoji",

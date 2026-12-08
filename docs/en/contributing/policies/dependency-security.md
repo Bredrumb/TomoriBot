@@ -90,9 +90,9 @@ objects passed to `mergeObject()`; none reach it. Remove the entry when `deepmer
 
 ### Optional Irodori server
 
-`servers/tts/irodoritts/pyproject.toml` owns the Python dependency policy; `uv.lock` records
-the resolved versions for every backend. These packages are installed by the Irodori setup scripts
-and are outside the main bot Docker image and Bun audit gates.
+The v4.1 and v5 servers have separate Python environments under `servers/tts/irodoritts/`
+and `servers/tts/irodori5/`. Each pins its inference runtime in `pyproject.toml` and records
+the resolved packages in `uv.lock`. The main bot Docker image and Bun audit gates exclude both environments.
 
 Use `tool.uv.constraint-dependencies` for security floors that fit upstream ranges. The protobuf
 and sentencepiece fixes require `tool.uv.override-dependencies`: `descript-audiotools` 0.7.2 caps
@@ -100,7 +100,7 @@ protobuf below 3.20, and the pinned Irodori revision caps sentencepiece below 0.
 override when its parent admits the patched version. Validate overrides with runtime imports,
 TensorBoard event writing, tokenizer encode/decode, and actual cloning and VoiceDesign synthesis.
 
-The `cu128` extra adds `triton-windows` on Windows, because `IRODORI_COMPILE_MODE` needs Triton
+The v4.1 `cu128` extra adds `triton-windows` on Windows, because `IRODORI_COMPILE_MODE` needs Triton
 and the Windows CUDA torch wheels do not depend on it (the Linux ones depend on `triton`). It is a
 community build that packages Triton for Windows; keep its minor version on the Triton release the
 pinned torch expects (torch 2.10 uses Triton 3.6) and move both together.

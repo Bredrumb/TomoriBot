@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import io
 import os
 import sys
 import tempfile
 import threading
 import time
+from collections import OrderedDict
 from contextlib import asynccontextmanager, closing
 from pathlib import Path
 from typing import Optional
@@ -27,6 +29,7 @@ LOAD_DENOISER = os.getenv("VOXCPM2_LOAD_DENOISER", "0").lower() in {"1", "true",
 HOST = os.getenv("TOMORI_TTS_HOST", "127.0.0.1")
 PORT = int(os.getenv("VOXCPM2_PORT", "8016"))
 MAX_TEXT_CHARS = 2000
+REFERENCE_CACHE_LIMIT = 32
 # Bounds memory before decoding. TomoriBot sends 16-bit mono 22.05 kHz WAV (about 44 KB/s), so this holds
 # about 237 s; lowering it below the bot's SPEECH_SAMPLE_MAX_DURATION_SECS rejects clips the bot accepted.
 MAX_REF_AUDIO_BYTES = 10 * 1024 * 1024
@@ -114,6 +117,35 @@ def require_compile_support() -> None:
         )
 
 
+def cache_reference_prompts(tts_model) -> None:
+    build = tts_model.build_prompt_cache
+    prompts = OrderedDict()
+
+    def audio_digest(path):
+        return hashlib.sha256(Path(path).read_bytes()).digest() if path else None
+
+    def cached(prompt_text=None, prompt_wav_path=None, reference_wav_path=None, trim_silence_vad=False):
+        reference = audio_digest(reference_wav_path)
+        prompt = reference if prompt_wav_path == reference_wav_path else audio_digest(prompt_wav_path)
+        key = (reference, prompt, prompt_text, trim_silence_vad)
+        if key in prompts:
+            prompts.move_to_end(key)
+            return prompts[key]
+
+        prepared = build(
+            prompt_text=prompt_text,
+            prompt_wav_path=prompt_wav_path,
+            reference_wav_path=reference_wav_path,
+            trim_silence_vad=trim_silence_vad,
+        )
+        prompts[key] = prepared
+        if len(prompts) > REFERENCE_CACHE_LIMIT:
+            prompts.popitem(last=False)
+        return prepared
+
+    tts_model.build_prompt_cache = cached
+
+
 def load_model() -> None:
     global model
     from voxcpm import VoxCPM
@@ -129,6 +161,7 @@ def load_model() -> None:
         optimize=OPTIMIZE,
         device=resolve_device(),
     )
+    cache_reference_prompts(model.tts_model)
     log_info(f"Model loaded elapsed_ms={int((time.perf_counter() - started_at) * 1000)}")
 
 

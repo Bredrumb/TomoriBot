@@ -1,3 +1,4 @@
+import { IRODORI_TAG_GUIDANCE } from "@/utils/speech/irodoriMarkup";
 import { createProviderToolFailure } from "@/utils/provider/providerToolFailure";
 import { buildToolPersonaPostContext } from "@/utils/discord/webhook/toolPersonaDelivery";
 import { localizer } from "@/utils/text/localizer";
@@ -45,6 +46,10 @@ const MAX_VOICE_MESSAGES_PER_TURN = 1;
 
 // Keys match the speech target's script markup so the tool registry can proxy variants.
 export const VOICE_TOOL_VARIANTS = {
+  "irodori-v5": {
+    toolDescription: "Send a voice message as the active persona. Adds a transcript if enabled.",
+    scriptDescription: `Exact words to speak. ${IRODORI_TAG_GUIDANCE}`,
+  },
   "bracket-tags": {
     toolDescription:
       "Send a voice message as the active persona. Use when requested, required by the conversation, or helpful to the reply. Adds a transcript if enabled.",
@@ -170,11 +175,12 @@ export class GenerateVoiceMessageTool extends BaseTool {
     const cloneInstructionsAvailable = resolveVoiceSourceCapabilities(
       speechTargetSource(activeSpeechEndpoint),
     ).cloneInstructionsAvailable;
-    const variant = voiceDesign
-      ? "voice-design"
-      : scriptMarkup in VOICE_TOOL_VARIANTS
-        ? (scriptMarkup as VoiceScriptMarkup)
-        : "plain";
+    const variant =
+      voiceDesign && scriptMarkup !== "irodori-v5"
+        ? "voice-design"
+        : scriptMarkup in VOICE_TOOL_VARIANTS
+          ? (scriptMarkup as VoiceScriptMarkup)
+          : "plain";
 
     if (context.state.speechToolState) {
       context.state.speechToolState.selection = voiceSelectionSnapshot(activeSpeechEndpoint, candidate);

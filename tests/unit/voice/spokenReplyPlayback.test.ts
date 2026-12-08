@@ -86,11 +86,16 @@ describe("spoken reply playback", () => {
   it.each([
     [["Mir", "ri:", " Jun", "o: ", "Take the lantern."], "Take the lantern."],
     [["**Mirri:", "** ", "Take the lantern."], "Take the lantern."],
+    [["ミ", "リ", "：", "こんにちは。"], "こんにちは。"],
+    [["ミリ: ミ", "リ：", "こんにちは。"], "こんにちは。"],
+    [["**ミリ**", "：", "こんにちは。"], "こんにちは。"],
+    [["ミリ", "はここにいるよ。"], "ミリはここにいるよ。"],
     [["Mirri", " brought the lantern."], "Mirri brought the lantern."],
   ] as const)("keeps opening speaker labels out of captions and synthesis (%j)", async (chunks, reply) => {
     const playback = createSpokenReplyPlayback(async (clause) => audioFor(clause), MAX_CHARS, undefined, [
       "Mirri",
       "Juno",
+      "ミリ",
     ]);
     const visible = chunks.map((chunk) => playback.push(chunk)).join("") + playback.push("", true);
     playback.end();
@@ -200,6 +205,28 @@ describe("spoken reply playback", () => {
     expect(prompt.includes("[laugh]")).toBe(expected.startsWith("[laugh]"));
     expect(prompt.includes("🤭")).toBe(expected.startsWith("👩🏽‍🚀"));
     expect(prompt).not.toContain("[delivery:");
+  });
+
+  it("balances Irodori spans across streamed clauses and hides delivery cues from captions", async () => {
+    const expression = { irodoriV5: true };
+    const scripts: string[] = [];
+    const playback = createSpokenReplyPlayback(
+      async (clause) => {
+        scripts.push(formatSpokenScript(clause, expression));
+        return audioFor(clause);
+      },
+      MAX_CHARS,
+      undefined,
+      ["ミリ"],
+      expression,
+    );
+    const line = "ミリ：[calm, measured]<whisper>ミリ:こんにちは。\nミリ：ミリ:元気？</whisper>";
+    const caption = [...line].map((char) => playback.push(char)).join("") + playback.push("", true);
+    playback.end();
+    await collect(playback);
+    expect(scripts).toEqual(["[calm, measured]<whisper>こんにちは。</whisper>", "<whisper>元気？</whisper>"]);
+    expect(caption.trim()).toBe("こんにちは。\n元気？");
+    expect(spokenExpressionPrompt(expression)).toContain("<whisper>");
   });
 
   it("removes URLs and citation markers that arrive across speech chunks", async () => {
