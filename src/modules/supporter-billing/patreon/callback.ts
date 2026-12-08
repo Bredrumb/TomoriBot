@@ -1,3 +1,4 @@
+import { verifyPatreonLinkWithCreator } from "@/modules/supporter-billing/patreon/reconcile";
 import { randomBytes } from "node:crypto";
 import type { SupporterBillingConfig } from "@/modules/supporter-billing/config";
 import { parseOAuthAuthorizationResponse, OAuthAuthorizationError } from "@/utils/oauth/authorizationResponse";
@@ -120,6 +121,7 @@ export interface HandlePatreonOAuthCallbackOptions {
   now?: Date;
   fallbackHours?: number;
   exchangeCodeForToken?: (code: string) => Promise<PatreonTokenResponse>;
+  verifyWithCreator?: typeof verifyPatreonLinkWithCreator;
   fetchIdentity?: (accessToken: string) => Promise<unknown>;
   persistSupporter?: (
     options: PersistEligiblePatreonSupporterOptions,
@@ -319,14 +321,25 @@ export async function handlePatreonOAuthCallbackUrl(
     if (connectedDiscordUserId && connectedDiscordUserId !== stateResult.payload.subject) {
       return makeCallbackResponse("discord_mismatch", 403, locale);
     }
-    const membershipMapping = mapPatreonIdentityToEligibleSupporter({
+    const fallbackHours = options.fallbackHours ?? getPatreonUsagePeriodFallbackHours(env);
+    let membershipMapping = mapPatreonIdentityToEligibleSupporter({
       discordUserId: stateResult.payload.subject,
       config: options.config,
       identityResponse,
       now,
-      fallbackHours: options.fallbackHours ?? getPatreonUsagePeriodFallbackHours(env),
+      fallbackHours,
     });
 
+    if (!membershipMapping.eligible && membershipMapping.creatorLookup) {
+      membershipMapping = await (options.verifyWithCreator ?? verifyPatreonLinkWithCreator)({
+        ...membershipMapping.creatorLookup,
+        config: options.config,
+        env,
+        discordUserId: stateResult.payload.subject,
+        now,
+        fallbackHours,
+      });
+    }
     if (!membershipMapping.eligible) {
       return makeCallbackResponse(membershipMapping.reason, 403, locale);
     }
