@@ -112,7 +112,6 @@ export default {
       file_description: `包含人格資料的 PNG、JSON、CHARX 或 TomoriBot ZIP 組合包`,
       invalid_bundle_description: `這個 ZIP 不是有效的 TomoriBot 人格組合包、包含無效的媒體，或超過組合包解壓縮後的大小上限。請使用由 /persona export 建立的 ZIP。沒有變更任何人格資料。`,
       bundle_assets_failed_description: `人格設定已匯入，但組合包中的媒體無法還原。這次匯入並不完整。請保留這個 ZIP 檔並再試一次；如果是 alter 人格，重試前請先移除剛匯入的 alter。`,
-      bundle_assets_restored_description: `已還原組合包中的立繪與角色參考，若有包含語音音訊也已一併還原。語音供應商與憑證維持不變。`,
       type_description: `匯入為主要人格或 alter 人格`,
       triggers_description: `選填的額外觸發詞，以逗號分隔（「,」或「、」）`,
       memories_description: `保留這個人格的使用者記憶與伺服器記憶？`,
@@ -121,11 +120,6 @@ export default {
       type_choice_main: `主要人格（取代目前的人格）`,
       type_choice_alter: `alter 人格`,
       success_title: `🟢 人格匯入成功`,
-      success_description: `已成功匯入人格 **{nickname}**！
-屬性：{attribute_count}
-範例對話：{dialogue_count}
-觸發詞：{trigger_word_count}`,
-      success_confirmation: `已成功匯入主要人格 **{nickname}**！詳細的匯入資訊已發布在頻道中。`,
       post_missing_permission: `人格已匯入，但我無法發布確認訊息。請讓管理員授予我此頻道的 {permission} 權限。`,
       nickname_update_success: `伺服器暱稱已更新。`,
       nickname_update_failed: `🟡 無法更新伺服器暱稱，可能是遇到 Discord 的頻率限制。請改為手動變更。`,
@@ -134,13 +128,6 @@ export default {
       avatar_update_rate_limited: `🟡 因為 Discord 的頻率限制，伺服器頭像沒有更新。請改為手動變更。`,
       avatar_update_failed: `🟡 無法更新伺服器頭像，可能是遇到 Discord 的頻率限制。請改為手動變更。`,
       alter_success_title: `🟢 alter 人格匯入成功`,
-      lorebook_count: "匯入的世界書條目數：{count}",
-      alter_success_description: `已成功匯入 alter 人格 **{nickname}**！
-不重複的觸發詞：{trigger_count}
-觸發詞：{triggers}
-
-當訊息中出現這些觸發詞時，這個人格就會回覆。`,
-      alter_success_confirmation: `已成功匯入 alter 人格 **{nickname}**，共有 {trigger_count} 個不重複的觸發詞！詳細的匯入資訊已發布在頻道中。`,
       alter_avatar_fallback_main: `🟡 這次匯入沒有包含頭像圖片，所以這個 alter 暫時使用 **{nickname}** 目前的主要人格頭像。你可以用 \`/config\` > 人格 > 一般來變更。`,
       alter_dm_not_allowed_title: `🔴 私訊不允許 alter 人格`,
       alter_dm_not_allowed_description: `alter 人格只能在伺服器匯入，不能在私訊匯入。請在伺服器執行這個指令。`,

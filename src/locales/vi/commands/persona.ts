@@ -112,7 +112,6 @@ export default {
       file_description: `Tệp PNG, JSON, CHARX hoặc gói ZIP TomoriBot chứa dữ liệu persona`,
       invalid_bundle_description: `Tệp ZIP này không phải là gói persona TomoriBot hợp lệ, chứa phương tiện không hợp lệ hoặc vượt quá giới hạn dung lượng giải nén của gói. Hãy dùng tệp ZIP được tạo bởi /persona export. Không có dữ liệu persona nào bị thay đổi.`,
       bundle_assets_failed_description: `Cài đặt persona đã được nhập, nhưng không thể khôi phục phương tiện đi kèm trong gói. Quá trình nhập chưa hoàn tất. Hãy giữ lại tệp ZIP và thử lại; đối với persona alter, hãy xóa alter vừa nhập trước khi thử lại.`,
-      bundle_assets_restored_description: `Đã khôi phục sprite và ảnh tham chiếu nhân vật trong gói, cùng với âm thanh giọng nói nếu có đính kèm. Nhà cung cấp giọng nói và thông tin xác thực được giữ nguyên.`,
       type_description: `Nhập dưới dạng persona chính hoặc persona alter`,
       triggers_description: `Từ kích hoạt phụ tùy chọn, cách nhau bằng dấu phẩy ("," hoặc "、")`,
       memories_description: `Giữ lại bộ nhớ người dùng và máy chủ của persona này?`,
@@ -121,11 +120,6 @@ export default {
       type_choice_main: `Persona chính (thay thế persona hiện tại)`,
       type_choice_alter: `Persona alter`,
       success_title: `🟢 Nhập persona thành công`,
-      success_description: `Đã nhập thành công persona **{nickname}**!
-Thuộc tính: {attribute_count}
-Đối thoại mẫu: {dialogue_count}
-Từ kích hoạt: {trigger_word_count}`,
-      success_confirmation: `Đã nhập thành công persona chính **{nickname}**! Thông tin nhập chi tiết đã được gửi trong kênh.`,
       post_missing_permission: `Đã nhập persona nhưng tôi không thể gửi thông báo xác nhận. Hãy nhờ quản trị viên cấp quyền {permission} trong kênh này.`,
       nickname_update_success: `Đã cập nhật biệt danh trên máy chủ.`,
       nickname_update_failed: `🟡 Không thể cập nhật biệt danh máy chủ, có thể do giới hạn tốc độ của Discord. Vui lòng đổi thủ công.`,
@@ -134,13 +128,6 @@ Từ kích hoạt: {trigger_word_count}`,
       avatar_update_rate_limited: `🟡 Avatar máy chủ không được cập nhật do giới hạn tốc độ của Discord. Vui lòng đổi thủ công.`,
       avatar_update_failed: `🟡 Không thể cập nhật avatar máy chủ, có thể do giới hạn tốc độ của Discord. Vui lòng đổi thủ công.`,
       alter_success_title: `🟢 Nhập persona alter thành công`,
-      lorebook_count: `Số mục lorebook đã nhập: {count}`,
-      alter_success_description: `Đã nhập thành công persona alter **{nickname}**!
-Từ kích hoạt duy nhất: {trigger_count}
-Từ kích hoạt: {triggers}
-
-Persona này sẽ phản hồi khi các từ kích hoạt xuất hiện.`,
-      alter_success_confirmation: `Đã nhập thành công persona alter **{nickname}** với {trigger_count} từ kích hoạt duy nhất! Thông tin nhập chi tiết đã được gửi trong kênh.`,
       alter_avatar_fallback_main: `🟡 Bản nhập này không có ảnh avatar, nên alter này sẽ dùng tạm avatar persona chính của **{nickname}**. Bạn có thể dùng \`/config\` > Persona > General để thay đổi.`,
       alter_dm_not_allowed_title: `🔴 Không cho phép persona alter trong DM`,
       alter_dm_not_allowed_description: `Persona alter chỉ có thể được nhập trong máy chủ, không hỗ trợ trong tin nhắn trực tiếp. Vui lòng chạy lệnh này trong một máy chủ.`,
