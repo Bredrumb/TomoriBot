@@ -26,7 +26,13 @@ Los administradores de servidores pueden habilitar Reintentar y Continuar en `/c
 
 - `↻` reintenta toda la respuesta eliminándola y pidiéndole a la misma persona que responda de nuevo. El bot necesita `Gestionar mensajes` para eliminar respuestas enviadas desde su propia cuenta.
 - `→` le pide a la misma persona que continúe en un mensaje nuevo.
-- `Respaldo utilizado` muestra qué modelo respondió y por qué fallaron los intentos anteriores. Cualquiera que pueda ver la fila puede abrir los detalles y la fila permanece visible. El botón puede aparecer incluso cuando Reintentar y Continuar están desactivados.
+- `Respaldo utilizado` muestra qué modelo respondió y por qué fallaron los intentos anteriores. Cualquiera que pueda ver la fila puede abrir los detalles y la fila permanece visible. Los miembros con `Administrar servidor` también ven el error completo de cada modelo del servidor que falló, y solo tú ves el error completo de tu proveedor personal. El botón puede aparecer incluso cuando Reintentar y Continuar están desactivados.
+
+### Detener una respuesta
+
+Mientras te responde, envía un mensaje que solo contenga una frase de detención, como `stop`, `wait`, `that's enough` o `もういいよ`. Puedes agregar su nombre o mencionarla, como en `Tomori, stop`. Ella se detiene sin responder y descarta las respuestas pendientes en el canal, igual que con `/kill`. Si estaba creando una imagen, video o clip de voz, publica el mismo aviso de facturación que muestra `/kill`. Solo el miembro al que responde puede detenerla así.
+
+Un mensaje más largo, como `wait, I meant tomorrow`, no la detiene. Lo trata como parte de la conversación y lo tiene en cuenta al responder. Los mensajes retransmitidos mediante Matrix o un bot proxy como PluralKit no pueden detener una respuesta; usa `/kill` en su lugar.
 
 ### Administrar palabras de activación
 <!-- anchor: managing-trigger-words -->
@@ -95,5 +101,5 @@ Cuando DTM está activa:
 En `/help`, elija `Comportamiento` y luego `Modo de Activación Deliberada` para obtener el resumen de Discord.
 
 :::note
-El modo de activación deliberada (esta página) controla cuándo responde. El modo de herramienta deliberada controla qué herramientas se presentan al modelo en un turno. Ambos se abrevian "DTM" en Discord; consulte [Herramientas y extensiones](/es-419/features/capabilities/tools-and-extensions/#deliberate-tool-mode).
+El modo de activación deliberada (esta página) controla cuándo responde. El modo de herramienta deliberada controla qué herramientas se presentan al modelo en un turno. Ambos se abrevian "DTM" en Discord; consulte [Herramientas y extensiones](/features/capabilities/tools-and-extensions/deliberate-tool-mode/).
 :::

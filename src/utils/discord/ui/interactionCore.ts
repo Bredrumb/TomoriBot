@@ -1,6 +1,5 @@
 import {
   ActionRowBuilder,
-  AttachmentBuilder,
   ButtonBuilder,
   ButtonStyle,
   ComponentType,
@@ -41,10 +40,9 @@ import type {
   RawDiscordShard,
   GlobalDiscordState,
 } from "@/types/discord/rawApiTypes";
-import type { TomoriState } from "@/types/db/schema";
 import type { PanelReceipt } from "@/types/discord/panel";
-import { resolveAlterPersonaAvatarAsset, type PersonaAvatarAsset } from "@/utils/discord/personaPanelAvatar";
 import { getLastDbError } from "@/utils/cache/tomoriStateCache";
+import { isUnknownInteractionError } from "@/utils/discord/safeReply";
 import {
   clampRawModalText,
   ComponentsV2LimitError,
@@ -448,7 +446,7 @@ export async function showRoutedRawModal(
       interactionAgeAtRequestMs: requestStartedAt - interaction.createdTimestamp,
       requestDurationMs: Date.now() - requestStartedAt,
     };
-    if (response.status === 404 && error.code === 10062) throw Object.assign(error, timing);
+    if (isUnknownInteractionError(error)) throw Object.assign(error, timing);
     log.error(
       `Failed to send raw modal via REST API: ${response.status} ${response.statusText} - ${errorText}`,
       undefined,
@@ -679,7 +677,8 @@ export async function promptWithConfirmation(
       message = (await interaction.fetchReply()) as Message;
     }
   } catch (error) {
-    log.error("Failed to edit reply in promptWithConfirmation:", error);
+    if (!interaction.deferred && !interaction.replied) throw error;
+    log.error("Failed to deliver confirmation prompt:", error);
     try {
       message = (await interaction.followUp({
         embeds: [embed],
@@ -1026,6 +1025,15 @@ export async function replyInfoEmbed(
       attachModalCollectors(await interaction.fetchReply());
     }
   } catch (error) {
+    if (isUnknownInteractionError(error)) {
+      log.warn(
+        "Info embed interaction expired",
+        error,
+        { metadata: { interactionId: interaction.id } },
+        { retain: true },
+      );
+      return;
+    }
     log.warn("Failed to show info embed via primary method:", error);
 
     try {
@@ -1186,28 +1194,8 @@ export async function replySummaryEmbed(
 }
 
 const PAGINATION_TIMEOUT_MS = 120000;
-// Capped at 14 minutes to leave a 1-minute buffer before Discord's 15-minute interaction token expires.
-const PAGINATION_SESSION_MAX_MS = 14 * 60 * 1000;
 const PAGINATION_ITEMS_PER_PAGE = 9;
 const NUMBER_EMOJIS = ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣", "6️⃣", "7️⃣", "8️⃣", "9️⃣"];
-const PERSONA_PAGINATION_ITEMS_PER_PAGE = 4;
-const PERSONA_SNIPPET_MAX_LENGTH = 200;
-const PERSONA_SELECT_CUSTOM_ID_PREFIX = "persona_select_";
-const PERSONA_PREV_PAGE_CUSTOM_ID = "persona_prev_page";
-const PERSONA_NEXT_PAGE_CUSTOM_ID = "persona_next_page";
-const PERSONA_CANCEL_CUSTOM_ID = "persona_cancel";
-
-interface PersonaPaginatedChoiceOptions {
-  personas: TomoriState[];
-  titleKey?: string;
-  descriptionKey?: string;
-  color?: string | number;
-  onSelect?: (index: number) => Promise<void>;
-  onCancel?: () => Promise<void>;
-  preserveSelectedInteraction?: boolean;
-  avatarSessionCache?: AvatarSessionCache;
-}
-
 function formatContainerTitle(text: string): string {
   return `### ${text}`;
 }
@@ -1888,203 +1876,6 @@ export async function deliverGuardedPanel<T = unknown>(
   return result;
 }
 
-export type AvatarCacheEntry = PersonaAvatarAsset;
-
-// Keys are absolute persona indices rather than page-local ones so cached avatars never collide across pages.
-export type AvatarSessionCache = Map<number, AvatarCacheEntry>;
-
-async function resolvePersonaPageAvatarData(
-  pagePersonas: TomoriState[],
-  pageStartIdx: number,
-  fallbackAvatarUrl: string,
-  sessionCache: AvatarSessionCache,
-): Promise<{ avatarUrls: Map<number, string>; files: AttachmentBuilder[] }> {
-  const avatarUrls = new Map<number, string>();
-  const files: AttachmentBuilder[] = [];
-
-  await Promise.all(
-    pagePersonas.map(async (persona, idx) => {
-      const absoluteIdx = pageStartIdx + idx;
-
-      const cached = sessionCache.get(absoluteIdx);
-      if (cached) {
-        if (cached.type === "url") {
-          avatarUrls.set(idx, cached.url);
-        } else {
-          const attachmentName = `avatar_${idx}.png`;
-          files.push(new AttachmentBuilder(cached.buffer, { name: attachmentName }));
-          avatarUrls.set(idx, `attachment://${attachmentName}`);
-        }
-        return;
-      }
-
-      if (!persona.is_alter) {
-        sessionCache.set(absoluteIdx, { type: "url", url: fallbackAvatarUrl });
-        avatarUrls.set(idx, fallbackAvatarUrl);
-        return;
-      }
-
-      const asset = await resolveAlterPersonaAvatarAsset(persona);
-      if (asset?.type === "url") {
-        sessionCache.set(absoluteIdx, asset);
-        avatarUrls.set(idx, asset.url);
-        return;
-      }
-      if (asset?.type === "buffer") {
-        sessionCache.set(absoluteIdx, asset);
-        const attachmentName = `avatar_${idx}.png`;
-        files.push(new AttachmentBuilder(asset.buffer, { name: attachmentName }));
-        avatarUrls.set(idx, `attachment://${attachmentName}`);
-        return;
-      }
-
-      sessionCache.set(absoluteIdx, { type: "url", url: fallbackAvatarUrl });
-      avatarUrls.set(idx, fallbackAvatarUrl);
-    }),
-  );
-
-  return { avatarUrls, files };
-}
-
-function buildPersonaPageComponents(
-  interaction: ChatInputCommandInteraction | ButtonInteraction,
-  locale: string,
-  options: PersonaPaginatedChoiceOptions,
-  currentPage: number,
-  totalPages: number,
-  avatarUrlMap: Map<number, string>,
-): TopLevelComponentData[] {
-  const startIdx = (currentPage - 1) * PERSONA_PAGINATION_ITEMS_PER_PAGE;
-  const endIdx = Math.min(startIdx + PERSONA_PAGINATION_ITEMS_PER_PAGE, options.personas.length);
-  const pagePersonas = options.personas.slice(startIdx, endIdx);
-  const serverAvatarUrl = interaction.guild?.members.me?.displayAvatarURL({
-    extension: "png",
-    size: 128,
-    forceStatic: true,
-  });
-  const fallbackAvatarUrl =
-    serverAvatarUrl ??
-    interaction.client.user?.displayAvatarURL({
-      extension: "png",
-      size: 128,
-      forceStatic: true,
-    }) ??
-    "https://cdn.discordapp.com/embed/avatars/0.png";
-  const containerComponents: ComponentInContainerData[] = [
-    {
-      type: ComponentType.Section,
-      components: [
-        {
-          type: ComponentType.TextDisplay,
-          content: formatContainerTitle(
-            localizer(locale, options.titleKey ?? "general.pagination.select_persona_title"),
-          ),
-        },
-      ],
-      accessory: {
-        type: ComponentType.Button,
-        style: ButtonStyle.Secondary,
-        customId: PERSONA_CANCEL_CUSTOM_ID,
-        emoji: { name: "✖️" },
-      },
-    },
-  ];
-
-  if (options.descriptionKey) {
-    containerComponents.push({
-      type: ComponentType.TextDisplay,
-      content: localizer(locale, options.descriptionKey),
-    });
-  }
-
-  pagePersonas.forEach((persona, idx) => {
-    const personaPrompt = persona.persona_prompt?.trim();
-    const firstAttribute = persona.attribute_list?.[0]?.trim();
-    const snippet = safeSelectOptionText(
-      personaPrompt || firstAttribute || localizer(locale, "general.pagination.persona_no_attributes"),
-      PERSONA_SNIPPET_MAX_LENGTH,
-    );
-
-    if (idx === 0) {
-      containerComponents.push({
-        type: ComponentType.Separator,
-        divider: true,
-        spacing: 1,
-      });
-    }
-
-    containerComponents.push({
-      type: ComponentType.Section,
-      components: [
-        {
-          type: ComponentType.TextDisplay,
-          content: `### ${safeSelectOptionText(persona.persona_nickname, 80)}\n${snippet}`,
-        },
-      ],
-      accessory: {
-        type: ComponentType.Thumbnail,
-        media: {
-          url: avatarUrlMap.get(idx) ?? fallbackAvatarUrl,
-        },
-      },
-    });
-
-    containerComponents.push({
-      type: ComponentType.Section,
-      components: [
-        {
-          type: ComponentType.TextDisplay,
-          content: "** **",
-        },
-      ],
-      accessory: {
-        type: ComponentType.Button,
-        style: ButtonStyle.Secondary,
-        customId: `${PERSONA_SELECT_CUSTOM_ID_PREFIX}${idx}`,
-        label: localizer(locale, "general.pagination.persona_select_button"),
-      },
-    });
-
-    containerComponents.push({
-      type: ComponentType.Separator,
-      divider: true,
-      spacing: 1,
-    });
-  });
-
-  const navRow: ActionRowData<ButtonComponentData> = {
-    type: ComponentType.ActionRow,
-    components: [
-      {
-        type: ComponentType.Button,
-        style: ButtonStyle.Secondary,
-        customId: PERSONA_PREV_PAGE_CUSTOM_ID,
-        emoji: { name: "⬅️" },
-        disabled: currentPage <= 1,
-      },
-      {
-        type: ComponentType.Button,
-        style: ButtonStyle.Secondary,
-        customId: `persona_page_${currentPage}`,
-        label: `${currentPage}/${totalPages}`,
-        disabled: true,
-      },
-      {
-        type: ComponentType.Button,
-        style: ButtonStyle.Secondary,
-        customId: PERSONA_NEXT_PAGE_CUSTOM_ID,
-        emoji: { name: "➡️" },
-        disabled: currentPage >= totalPages,
-      },
-    ],
-  };
-  containerComponents.push(navRow);
-
-  const container = buildPanelContainer(containerComponents, resolveAccentColor(options.color));
-
-  return [container];
-}
-
 export async function replyPaginatedChoices(
   interaction: ChatInputCommandInteraction | ButtonInteraction,
   locale: string,
@@ -2389,340 +2180,6 @@ export async function replyPaginatedChoices(
     } catch (finalErrorReplyError) {
       log.error("Failed even to send final error message in replyPaginatedChoices:", finalErrorReplyError);
     }
-
-    return {
-      success: false,
-      reason: "error",
-    };
-  }
-}
-
-// Callers must go through runPersonaPickerWorkflow rather than invoking this renderer directly so acknowledgment,
-// retry, cache, and anchor invariants hold.
-export async function replyPaginatedPersonaChoicesV2(
-  interaction: ChatInputCommandInteraction | ButtonInteraction,
-  locale: string,
-  options: PersonaPaginatedChoiceOptions,
-): Promise<PaginatedChoiceResult> {
-  const totalItems = options.personas.length;
-  const totalPages = Math.ceil(totalItems / PERSONA_PAGINATION_ITEMS_PER_PAGE);
-  let currentPage = 1;
-  const preserveSelectedInteraction = options.preserveSelectedInteraction === true;
-  const onSelect = options.onSelect ?? (async () => {});
-
-  if (totalItems === 0) {
-    const components = buildV2StatusComponents(
-      locale,
-      options.titleKey ?? "general.pagination.select_persona_title",
-      "general.pagination.no_items",
-      ColorCode.INFO,
-    );
-    if (interaction.replied || interaction.deferred) {
-      await interaction.editReply({ components, attachments: [], flags: MessageFlags.IsComponentsV2 });
-    } else {
-      await interaction.reply({
-        components,
-        flags: MessageFlags.Ephemeral | MessageFlags.IsComponentsV2,
-        withResponse: true,
-      });
-    }
-
-    return {
-      success: false,
-      reason: "error",
-    };
-  }
-
-  // Mirrors buildPersonaPageComponents's fallback URL so pre-resolution and page rendering agree.
-  const serverAvatarUrl = interaction.guild?.members.me?.displayAvatarURL({
-    extension: "png",
-    size: 128,
-    forceStatic: true,
-  });
-  const fallbackAvatarUrl =
-    serverAvatarUrl ??
-    interaction.client.user?.displayAvatarURL({
-      extension: "png",
-      size: 128,
-      forceStatic: true,
-    }) ??
-    "https://cdn.discordapp.com/embed/avatars/0.png";
-
-  // Outer catch must not make Discord API calls because the token may already be dead and recovery
-  // attempts waste rate-limit quota.
-  const sessionStart = Date.now();
-  // Reuse the workflow-owned cache across retries, or create one for direct internal use.
-  const avatarSessionCache: AvatarSessionCache = options.avatarSessionCache ?? new Map();
-  try {
-    while (true) {
-      // Inner try covers setup, render, and wait so Discord API errors never reach the outer catch.
-      try {
-        // Defer before avatar resolution so slash commands that spent their 3-second ACK window
-        // loading personas do not race interaction.reply().
-        if (interaction.isChatInputCommand() && !interaction.replied && !interaction.deferred) {
-          await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-        }
-
-        // Stop before Discord's 15-minute token expiry because per-page awaitMessageComponent resets
-        // can keep an active session open past token invalidation.
-        if (Date.now() - sessionStart >= PAGINATION_SESSION_MAX_MS) {
-          try {
-            await interaction.editReply({
-              components: buildV2StatusComponents(
-                locale,
-                options.titleKey ?? "general.pagination.select_persona_title",
-                "general.pagination.timeout",
-                ColorCode.WARN,
-              ),
-              attachments: [],
-              flags: MessageFlags.IsComponentsV2,
-            });
-          } catch (error) {
-            log.warn("Failed to mark persona pagination session as timed out", {
-              errorType: "InteractionEditFailed",
-              metadata: { userId: interaction.user.id, error },
-            });
-          }
-          return { success: false, reason: "timeout" };
-        }
-
-        const startIdx = (currentPage - 1) * PERSONA_PAGINATION_ITEMS_PER_PAGE;
-        const endIdx = Math.min(startIdx + PERSONA_PAGINATION_ITEMS_PER_PAGE, options.personas.length);
-        const pagePersonas = options.personas.slice(startIdx, endIdx);
-
-        const { avatarUrls, files } = await resolvePersonaPageAvatarData(
-          pagePersonas,
-          startIdx,
-          fallbackAvatarUrl,
-          avatarSessionCache,
-        );
-
-        const components = buildPersonaPageComponents(
-          interaction,
-          locale,
-          options,
-          currentPage,
-          totalPages,
-          avatarUrls,
-        );
-        const baseReplyOptions: Omit<InteractionReplyOptions, "flags"> = {
-          components,
-          files,
-        };
-
-        let message: Message;
-        if (interaction.replied || interaction.deferred) {
-          message = await interaction.editReply({
-            ...baseReplyOptions,
-            attachments: [],
-            flags: MessageFlags.IsComponentsV2,
-          });
-        } else {
-          const response = await interaction.reply({
-            ...baseReplyOptions,
-            flags: MessageFlags.Ephemeral | MessageFlags.IsComponentsV2,
-            withResponse: true,
-          });
-          message = response.resource?.message ?? (await interaction.fetchReply());
-        }
-
-        const buttonInteraction = await message.awaitMessageComponent({
-          filter: (i) => i.user.id === interaction.user.id,
-          componentType: ComponentType.Button,
-          time: PAGINATION_TIMEOUT_MS,
-        });
-
-        const customId = buttonInteraction.customId;
-        if (customId === PERSONA_PREV_PAGE_CUSTOM_ID) {
-          currentPage = Math.max(1, currentPage - 1);
-          await buttonInteraction.deferUpdate();
-          continue;
-        }
-
-        if (customId === PERSONA_NEXT_PAGE_CUSTOM_ID) {
-          currentPage = Math.min(totalPages, currentPage + 1);
-          await buttonInteraction.deferUpdate();
-          continue;
-        }
-
-        if (customId === PERSONA_CANCEL_CUSTOM_ID) {
-          await buttonInteraction.deferUpdate();
-          await interaction.editReply({
-            components: buildV2StatusComponents(
-              locale,
-              options.titleKey ?? "general.pagination.select_persona_title",
-              "general.pagination.cancelled",
-              ColorCode.WARN,
-            ),
-            attachments: [],
-            flags: MessageFlags.IsComponentsV2,
-          });
-
-          if (options.onCancel) {
-            try {
-              await options.onCancel();
-            } catch (cancelCallbackError) {
-              log.error("Error executing onCancel callback in replyPaginatedPersonaChoicesV2", cancelCallbackError);
-            }
-          }
-
-          return {
-            success: false,
-            reason: "cancelled",
-          };
-        }
-
-        if (customId.startsWith(PERSONA_SELECT_CUSTOM_ID_PREFIX)) {
-          const selectionIdx = Number.parseInt(customId.slice(PERSONA_SELECT_CUSTOM_ID_PREFIX.length), 10);
-          if (Number.isNaN(selectionIdx)) {
-            await buttonInteraction.deferUpdate();
-            continue;
-          }
-
-          const startIdx = (currentPage - 1) * PERSONA_PAGINATION_ITEMS_PER_PAGE;
-          const absoluteIndex = startIdx + selectionIdx;
-          const selectedPersona = options.personas[absoluteIndex];
-          const selectedItem = selectedPersona?.persona_nickname ?? localizer(locale, "general.unknown");
-
-          if (!selectedPersona) {
-            await buttonInteraction.deferUpdate();
-            await interaction.editReply({
-              components: buildV2StatusComponents(
-                locale,
-                "general.errors.invalid_option_title",
-                "general.errors.invalid_option_description",
-                ColorCode.ERROR,
-              ),
-              attachments: [],
-              flags: MessageFlags.IsComponentsV2,
-            });
-            return {
-              success: false,
-              reason: "error",
-            };
-          }
-
-          if (preserveSelectedInteraction) {
-            try {
-              await onSelect(absoluteIndex);
-              return {
-                success: true,
-                selectedIndex: absoluteIndex,
-                selectedItem,
-                interaction: buttonInteraction,
-              };
-            } catch (selectCallbackError) {
-              // Same blind spot as the sibling paginator: the caller's callback decides whether the
-              // write landed, and warn does not survive the production level filter.
-              await log.error("onSelect callback failed in replyPaginatedPersonaChoicesV2", selectCallbackError, {
-                errorType: "PaginationSelectCallbackError",
-                metadata: { userDiscordId: interaction.user.id, absoluteIndex },
-              });
-              await buttonInteraction.reply({
-                embeds: [
-                  createStandardEmbed(locale, {
-                    titleKey: "general.errors.operation_failed_title",
-                    descriptionKey: "general.errors.operation_failed_description",
-                    descriptionVars: { item: selectedItem },
-                    color: ColorCode.ERROR,
-                  }),
-                ],
-                flags: MessageFlags.Ephemeral,
-              });
-              return {
-                success: false,
-                reason: "error",
-              };
-            }
-          }
-
-          await buttonInteraction.deferUpdate();
-
-          try {
-            await onSelect(absoluteIndex);
-            await interaction.editReply({
-              components: buildV2StatusComponents(
-                locale,
-                options.titleKey ?? "general.pagination.select_persona_title",
-                "general.pagination.item_selected",
-                ColorCode.SUCCESS,
-                { item: selectedItem },
-              ),
-              attachments: [],
-              flags: MessageFlags.IsComponentsV2,
-            });
-
-            return {
-              success: true,
-              selectedIndex: absoluteIndex,
-              selectedItem,
-            };
-          } catch (selectCallbackError) {
-            await log.error("onSelect callback failed in replyPaginatedPersonaChoicesV2", selectCallbackError, {
-              errorType: "PaginationSelectCallbackError",
-              metadata: { userDiscordId: interaction.user.id, absoluteIndex },
-            });
-            await interaction.editReply({
-              components: buildV2StatusComponents(
-                locale,
-                "general.errors.operation_failed_title",
-                "general.errors.operation_failed_description",
-                ColorCode.ERROR,
-                { item: selectedItem },
-              ),
-              attachments: [],
-              flags: MessageFlags.IsComponentsV2,
-            });
-            return {
-              success: false,
-              reason: "error",
-            };
-          }
-        }
-      } catch (innerError) {
-        // Non-timeout rejections indicate real Discord API failures (expired token, rate limit, or
-        // lost permissions) and must return "fatal".
-        const isTimeout = isCollectorTimeoutError(innerError);
-
-        if (isTimeout) {
-          log.warn(`Pagination interaction timed out for user ${interaction.user.id}`);
-        } else {
-          await log.error("Pagination interaction ended abnormally in replyPaginatedPersonaChoicesV2", innerError, {
-            errorType: "PaginationCollectorEnded",
-            metadata: { userDiscordId: interaction.user.id, currentPage },
-          });
-        }
-
-        // Swallow editReply errors here so a dead token or rate limit never escapes to the outer catch.
-        try {
-          await interaction.editReply({
-            components: buildV2StatusComponents(
-              locale,
-              options.titleKey ?? "general.pagination.select_persona_title",
-              isTimeout ? "general.pagination.timeout" : "general.errors.unknown_error_description",
-              isTimeout ? ColorCode.WARN : ColorCode.ERROR,
-            ),
-            attachments: [],
-            flags: MessageFlags.IsComponentsV2,
-          });
-        } catch (error) {
-          log.warn("Failed to update persona pagination terminal status", {
-            errorType: "InteractionEditFailed",
-            metadata: { userId: interaction.user.id, isTimeout, error },
-          });
-        }
-
-        // Returning "fatal" tells callers to exit their retry loop because retrying on a dead
-        // interaction token causes an infinite API error loop.
-        return {
-          success: false,
-          reason: isTimeout ? "timeout" : "fatal",
-        };
-      }
-    }
-  } catch (error) {
-    // Never call Discord APIs here because the interaction state is unknown and failures risk rate limits.
-    log.error("Unexpected error during replyPaginatedPersonaChoicesV2 setup:", error);
 
     return {
       success: false,
@@ -3202,13 +2659,21 @@ export async function promptWithRawModal(
       return isCollectorTimeoutError(error) ? { outcome: "timeout" } : { outcome: "error", error };
     }
   } catch (error) {
-    log.error("Failed to show raw modal:", error);
+    if (isUnknownInteractionError(error)) {
+      log.warn(
+        "Raw modal interaction expired",
+        error,
+        { metadata: { interactionId: interaction.id } },
+        { retain: true },
+      );
+    } else {
+      log.error("Failed to show raw modal:", error);
+    }
     return { outcome: "error", error };
   }
 }
 
-// Matches Discord's 25-option modal select cap so promptWithPaginatedModal and personaWorkflow.ts stay in lockstep on
-// slice math.
+// Discord rejects a modal string select with more than 25 options, so each modal page holds at most that many.
 export const MODAL_OPTIONS_PER_PAGE = 25;
 
 // Radio and checkbox groups also carry options (capped at 10) and are skipped because matching one first would hide
@@ -3260,8 +2725,6 @@ export async function promptWithPaginatedModal(
     return promptWithRawModal(interaction, locale, options);
   }
 
-  // Uses a standalone transport loop instead of the persona workflow because global callers lack
-  // an anchor message and handle raw-modal webhook delivery.
   if (options.selectorStyle === "componentsV2") {
     return runComponentsV2RangeSelectorModal(
       interaction,
@@ -3338,8 +2801,7 @@ export async function promptWithPaginatedModal(
   }
 }
 
-// Delivery stays path-specific (no persona anchor) because global callers lack one and raw REST modals ack Discord
-// without setting interaction.replied.
+// Raw REST modals acknowledge Discord without setting interaction.replied, so delivery checks wasRawModalAcked too.
 async function runComponentsV2RangeSelectorModal(
   interaction: ChatInputCommandInteraction | ButtonInteraction,
   locale: string,

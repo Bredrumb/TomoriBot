@@ -8,7 +8,16 @@ export function supportsSpeechMode(endpoint: VoiceSourceTarget, mode: VoiceSourc
   const capabilities = resolveVoiceSourceCapabilities(endpoint);
   return mode === "design"
     ? capabilities.acceptsDesignShape
-    : capabilities.acceptsCloneShape || ("api_style" in endpoint && endpoint.api_style === "elevenlabs");
+    : capabilities.acceptsCloneShape || ("api_style" in endpoint && endpoint.api_style === "openai-compatible-tts");
+}
+
+export function supportsVoiceSourceShape(
+  target: VoiceSourceTarget,
+  shape: "design" | "clone" | "clone-buffer" | "server-voice",
+): boolean {
+  if (shape === "server-voice") return "api_style" in target && target.api_style === "openai-compatible-tts";
+  const capabilities = resolveVoiceSourceCapabilities(target);
+  return shape === "design" ? capabilities.acceptsDesignShape : capabilities.acceptsCloneShape;
 }
 
 export interface VoiceSourceCapabilities {
@@ -31,7 +40,7 @@ export function resolveVoiceSourceCapabilities(
     return {
       acceptsCloneShape: endpoint.voice_mode !== "design",
       acceptsDesignShape: endpoint.voice_mode !== "clone",
-      cloneInstructionsAvailable: endpoint.voice_mode !== "design",
+      cloneInstructionsAvailable: endpoint.voice_mode !== "design" && endpoint.provider !== "elevenlabs",
     };
   }
   if (endpoint?.api_style !== "tts-clone") {

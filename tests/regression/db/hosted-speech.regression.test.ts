@@ -81,6 +81,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted speech persistence", () => {
 
   afterAll(async () => {
     await testSql.unsafe(reviseSpeechCredentials);
+    await executeTestSqlFile("src/db/migrations/151_elevenlabs_provider.sql");
     await cleanupFixtures(testSql);
     await testSql`DELETE FROM servers WHERE server_id = ${foreignServerId}`;
   });
@@ -100,7 +101,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted speech persistence", () => {
     await executeTestSqlFile(migration);
     await executeTestSqlFile(transcriptionMigration);
     for (const userId of [undefined, refs.userId])
-      expect(await resolveSpeechTargets(refs.serverId, userId)).toEqual({ design: null, clone: null });
+      expect(await resolveSpeechTargets(refs.serverId, userId)).toMatchObject({ design: null, clone: null });
     const personalCredentials = await llmProviderRepo.loadUserSavedProviderConfigs(refs.userId);
     expect(personalCredentials.map(({ provider }) => provider)).toEqual(
       expect.arrayContaining(["google", "openrouter"]),
@@ -125,6 +126,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted speech persistence", () => {
             AND pg_get_constraintdef(oid) LIKE '%provider%' AND pg_get_constraintdef(oid) LIKE '%voice_mode%'
         `
       ).map(({ conname }: { conname: string }) => conname);
+    await executeTestSqlFile("src/db/migrations/151_elevenlabs_provider.down.sql");
     await executeTestSqlFile(
       path.join(process.cwd(), "src/db/migrations/109_openrouter_design_speech_models.down.sql"),
     );

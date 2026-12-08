@@ -414,10 +414,10 @@ Xem ghi chú phát hành mới nhất của TomoriBot
 
 ## `/voice`
 
-Join a voice channel and talk with me by voice (experimental).
+Vào kênh thoại để trò chuyện với mình (thử nghiệm).
 
 | Lệnh | Tóm tắt |
 |---|---|
-| `/voice join` | Join your voice channel and start listening for speech |
-| `/voice leave` | Leave this server's voice channel |
-| `/voice say` | Type a voice chat turn without using your microphone |
+| `/voice join` | Bắt đầu cuộc gọi trong kênh thoại của bạn hoặc chuyển cuộc gọi đang diễn ra |
+| `/voice leave` | Kết thúc cuộc gọi nếu bạn đang tham gia hoặc có quyền điều hành |
+| `/voice say` | Gõ lời thoại để trò chuyện mà không cần micrô |

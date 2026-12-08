@@ -1,26 +1,50 @@
 ---
 title: "Suporte a Proxy de Mensagens"
-description: "Escolha um serviço de proxy de mensagens compatível do Discord e permita que a TomoriBot acompanhe com segurança suas republicações verificadas por webhook."
+head:
+  - tag: title
+    content: "TomoriBot | Suporte ao PluralKit e PluralBuddy para sistemas plurais no Discord"
+description: "Use mensagens enviadas por proxy do PluralKit ou PluralBuddy com a TomoriBot, dando a cada alter ou membro do sistema sua própria identidade e memórias pessoais."
 sidebar:
   order: 3
 ---
 
-O suporte a proxy de mensagens permite que a TomoriBot acompanhe mensagens que um bot externo do Discord exclui e republica por meio de um webhook.
+A TomoriBot funciona com mensagens enviadas por proxy do [PluralKit](https://pluralkit.me/) e [PluralBuddy](https://pluralbuddy.app/). Quando ativado, ela responde diretamente às mensagens de webhook e trata cada membro do sistema ou alter como uma pessoa com nome, perfil e memórias pessoais próprios.
 
-## Escolha um serviço
+## Como ativar
 
-Execute `/personal message-proxy service:pluralkit` ou `/personal message-proxy service:pluralbuddy`. Escolha `service:none` (exibido como Desligado) para desativar o tratamento de proxy. Esta é uma configuração pessoal na conta do Discord que envia as mensagens originais e acompanha essa conta em todos os servidores.
+Execute `/personal message-proxy` e escolha o serviço:
 
-Depois que a TomoriBot vir a primeira mensagem verificada de um alter, use `/personal config identity:` para editar o perfil dele e `/personal memories identity:` para editar as memórias dele. O preenchimento automático inclui identidades salvas de ambos os serviços mesmo enquanto o tratamento de proxy estiver desligado. A interface da conta, a privacidade e as configurações de modelo permanecem na conta hospedeira. Um apelido definido na TomoriBot permanece até ser removido; caso contrário, o nome de exibição do serviço é atualizado em mensagens verificadas.
+- `/personal message-proxy service:pluralkit`
+- `/personal message-proxy service:pluralbuddy`
+- `/personal message-proxy service:none` para desativar
 
-## O que a verificação de segurança significa
+Execute o comando na conta do Discord que envia suas mensagens. A configuração acompanha sua conta em todos os servidores, então os membros do sistema não precisam ativá-la individualmente. Se você não usa um bot proxy, mantenha `none` para evitar atrasos nas mensagens normais.
 
-A Tomori nunca atribui a identidade de um webhook com base no nome ou avatar dele. O serviço selecionado deve verificar o ID de republicação, a conta hospedeira e um ID estável de alter. O PluralKit também identifica a mensagem original exata, de modo que a TomoriBot pode transferir sua decisão de gatilho e alvo de resposta. O PluralBuddy não fornece esse ID original. A TomoriBot usa uma mensagem recente do mesmo canal e conta hospedeira como uma correspondência de melhor esforço. Se a republicação chegar após a espera original ou se várias mensagens originais se sobrepuserem, ela poderá ser ignorada ou causar uma segunda resposta. Uma verificação com falha ou conflitante nunca cria uma identidade.
+:::tip
+Definir o serviço como `none` não exclui os alters já armazenados pela TomoriBot. Seus perfis e memórias continuam disponíveis em `/personal config identity:` e `/personal memories identity:`, permitindo reativar o serviço depois sem perdê-los.
+:::
 
-É por isso que o Tupperbox não é oferecido atualmente como opção. Sua documentação pública descreve a delegação de mensagens, mas não uma API pública autoritativa de atestação de mensagens que a TomoriBot possa usar com segurança.
+Depois que a TomoriBot responder a um alter pelo menos uma vez, você pode personalizar seu perfil e suas memórias usando a opção `identity`:
 
-## Pequeno atraso na mensagem
+- `/personal config identity:` para definir apelido, pronomes ou aparência do alter
+- `/personal memories identity:` para ver ou editar suas memórias pessoais
 
-Quando um serviço é selecionado, a Tomori aguarda brevemente antes de processar cada mensagem comum de servidor da sua conta. Isso dá tempo para o serviço excluir e republicar a mensagem. Mensagens sem proxy continuam após a espera. Republicações do PluralKit herdam a decisão de gatilho e o alvo de resposta originais. O PluralBuddy usa o conteúdo da republicação verificada e a correspondência de melhor esforço com uma mensagem recente.
+Configurações de toda a conta, como níveis de privacidade, chaves de API, cotas e tempos de recarga, permanecem na conta principal do Discord e se aplicam a todos os alters.
 
-Quem usa hospedagem própria pode ajustar esse mecanismo com `MESSAGE_PROXY_WAIT_MS`. As configurações de transporte do serviço permanecem separadas, como o tempo limite da API do PluralKit e o token opcional. As consultas de mensagens do PluralBuddy exigem credenciais de aplicativo OAuth em `PLURALBUDDY_CLIENT_ID` e `PLURALBUDDY_CLIENT_SECRET`. Usuários individuais não precisam fornecer tokens. O adaptador atual consulta apenas `pluralbuddy.app`; instâncias auto-hospedadas do PluralBuddy não são suportadas.
+## PluralKit e PluralBuddy
+
+### PluralKit
+<!-- anchor: pluralkit -->
+
+Funciona sem configuração adicional. Ao conhecer um membro pela primeira vez, a TomoriBot importa automaticamente sua biografia pública do PluralKit como memória inicial e seus pronomes públicos para o perfil. Descrições públicas do sistema também são incluídas no contexto.
+
+:::tip
+A TomoriBot não relê a biografia do PluralKit após verificar o membro pela primeira vez. Se a biografia mudar depois, atualize a memória salva com `/personal memories identity:`.
+:::
+
+### PluralBuddy
+<!-- anchor: pluralbuddy -->
+
+Seu alter deve usar o modo de proxy `webhook` ou `both` do PluralBuddy (o modo apenas de apelido não é detectado). Quem usa hospedagem própria precisa concluir a [configuração OAuth do PluralBuddy](/self-hosting/pluralbuddy-oauth/) uma vez antes que usuários possam selecionar o serviço.
+
+*(O Tupperbox não é compatível porque não oferece uma API de verificação para a TomoriBot confirmar quem enviou uma mensagem de webhook. Para detalhes técnicos, consulte a [arquitetura de proxy de mensagens](/architecture/integrations/message-proxy/) e a [arquitetura do adaptador PluralKit](/architecture/integrations/pluralkit/).)*

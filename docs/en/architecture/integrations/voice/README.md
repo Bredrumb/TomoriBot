@@ -6,9 +6,9 @@ sidebar:
 aiGenerated: true
 ---
 
-TomoriBot provides a bidirectional voice pipeline: inbound speech-to-text (STT) transcribes user
-audio attachments into conversation context, and outbound text-to-speech (TTS) synthesizes native
-Discord voice messages for persona replies.
+TomoriBot uses shared speech-to-text (STT) and text-to-speech (TTS) dispatchers for live voice
+calls, audio attachments, and native Discord voice messages. Live calls use the main persona
+and feed captured speech through normal chat generation before playing audio in the room.
 
 ## Architecture and endpoints
 
@@ -19,11 +19,11 @@ independent Voice Design target and Voice Clone target, each a custom endpoint o
 - `transcription`: powers inbound audio transcription.
 - `speech`: powers outbound voice message synthesis.
 
-Custom endpoints support local engines (such as `tts-clone` and `openai-compatible-transcription`)
-and ElevenLabs. Hosted synthesis adapters support OpenRouter Fish cloning, OpenRouter Seed Audio
+Custom endpoints support local engines (such as `tts-clone` and `openai-compatible-transcription`).
+Hosted synthesis adapters support OpenRouter Fish cloning, ElevenLabs cloning, OpenRouter Seed Audio
 Voice Design, direct Gemini Voice Design, and standard Vertex Voice Design with a `global` location.
-Hosted transcription adapters support OpenRouter `/audio/transcriptions`, the Gemini Interactions
-API, and Vertex `generateContent` with a `global` location. Vertex Express has no admitted voice
+Hosted transcription adapters support OpenRouter `/audio/transcriptions`, ElevenLabs Scribe, the
+Gemini Interactions API, and Vertex `generateContent` with a `global` location. Vertex Express has no admitted voice
 lifecycle transport.
 
 ```mermaid
@@ -50,7 +50,8 @@ initiates transcription via `transcribeMessageAudioAttachment`:
 
 `resolveTranscriptionTargets` in `speechEndpointResolver.ts` lists the targets to try. The sender's
 enabled personal model comes first. The server's hosted model, or else its default endpoint, follows
-unless BYOK mode forbids server keys or the sender disabled `personal_server_fallback_enabled`. Only a
+unless BYOK mode forbids server keys or the sender disabled `personal_server_fallback_enabled`. BYOK
+mode also covers unregistered senders, who have no personal model and so get no target. Only a
 failed attempt moves to the next target; an empty transcript is final. Provider options do not offer
 transcription, so hosted targets always use a saved key.
 
@@ -58,13 +59,13 @@ A server holds either a hosted model in `server_speech_configs.transcription_mod
 transcription endpoint. The `/config` > Models STT slot lists both as providers, with endpoint
 connections as `custom:<id>`, like the TTS slots. Selecting one clears the other in the same write
 path, and `- No Model` clears both. Adding a Google,
-Vertex, or OpenRouter key fills an empty transcription slot with that provider's catalogue default,
-for the server and for a personal key alike; it never replaces an existing target. OpenRouter
+Vertex, or OpenRouter key, in `/setup` or the providers panel, fills an empty transcription slot with
+that provider's catalogue default, for the server and for a personal key alike; it never replaces an existing target. OpenRouter
 registration accepts any codename its live `output_modalities=transcription` catalogue lists, while
 Google and Vertex accept only seeded rows.
 
-Hosted requests first transcode the attachment with the bundled ffmpeg to mono 16 kHz MP3, because
-catalogue models differ in the containers they accept and Discord voice messages are Ogg Opus. Each
+Hosted requests first transcode the attachment to mono 16 kHz MP3, because catalogue models differ
+in the containers they accept and Discord voice messages are Ogg Opus. Each
 attempt has a 60-second deadline matching OpenRouter's upstream limit and a 24 MB converted-audio
 ceiling. Failures report through `reportProviderFailure` with the same expected-refusal rules as
 hosted synthesis. OpenRouter requests pass through the provider request hook, which reads the
@@ -73,7 +74,12 @@ returned `usage.cost`.
 Successful transcripts replace the effective input with the original text plus a voice-message
 annotation. In transcript chat mode, supported
 guild channels receive a user-identity webhook transcript; otherwise admission caches it as `user_stt`.
-This mode is controlled by `voice_transcript_chat_mode`, rather than the server notice toggle.
+The server's `Speech Transcripts` setting (`false` by default) controls this mode. Failure notices have separate controls.
+
+With transcript chat mode off, context assembly also transcribes history audio that has no cached
+outcome, routed by its author and skipping full-privacy authors. An empty or failed attempt is cached
+too, so later turns do not resubmit it. The cache lives in memory for 120 minutes, so after a restart
+or expiry, audio still in the history window is transcribed and billed again.
 
 If transcription fails, an audio-only turn is ignored, including when no endpoint is configured.
 A message that also contains text can proceed using that text. Failure notices require an eligible
@@ -82,74 +88,97 @@ owns this decision, while `src/utils/audio/audioAttachmentTranscription.ts` owns
 
 ## Voice channel conversation
 
-`/voice join` connects to a voice channel and runs one chat turn per utterance: `src/utils/voice/`
-decodes inbound Opus, ends the utterance, transcribes it, asks the text model, synthesizes the reply,
-and plays it. Each stage names its own target in `server_speech_configs`: `voice_llm_id` for the text
-model, `voice_stt_connection_id` for transcription, and `voice_tts_connection_id` for synthesis. An
-empty stage inherits the ordinary chat routing or the default speech endpoint.
+The command dispatcher acknowledges `/voice join` privately before command loading and database
+checks. The join handler validates the caller, main persona, room permissions and eligible routes
+before warm-up. The bot rechecks the shared `Voice Message and Voice Chat` permission before
+each probe, which uses normal provider accounting. It discards the outputs and rechecks room
+access and route selections before connecting. A call accepts input only after the listening notice reaches
+the voice channel's own chat.
 
-`/voice say text:...` submits a typed transcript through the same turn queue, bypassing STT.
-The caller must be in the bot's active voice channel. Captions, admission checks, model routing,
-and spoken replies follow the microphone path. While busy, the queue keeps only the newest waiting
-turn, whether typed or spoken.
+The guild's shard owner holds the session and its active room. Slash moves check whether the
+caller participates in the current call or has moderator permissions there. For native moves,
+Discord authorizes the actor and the gateway supplies the destination. The session suspends
+intake during either kind of move. An eligible destination receives its own listening notice
+before intake resumes. If eligibility or notice delivery fails after a native move, the session
+ends. A setup or warm-up failure before a slash move leaves the active call in place. If the
+destination fails after warm-up, the bot attempts to return to the original room and posts a
+fresh listening notice before accepting input there. The restored call keeps its history and
+diagnostics.
 
-After transcription, `voiceTurnCaption.ts` creates a local trigger and starts posting the caption
-without waiting for Discord. Admission, generation, and speech use the local trigger, so a slow or
-failed caption does not delay or cancel the reply. The caption can appear after speech starts.
-Local triggers are not cached as Discord messages and cannot be queued-reply targets; their IDs stay
-stable through retries and session history.
+The receiver collects Opus per speaker and holds the first 150 ms of speech while the runner checks
+admission. The minimum excludes Discord's silence packets. Shorter segments are discarded locally.
+Speaker and room access, rate limits, and applicable cooldown and text quota must pass before any
+audio leaves the bot. Discord's speaking-end event closes a segment, and continuous audio splits at
+120 seconds.
 
-Blacklisted speakers are rejected before transcription or caption posting. Passive microphone turns
-also check full privacy before sending audio to a transcription endpoint; `/voice say` remains an
-explicit manual invocation.
+Streaming routes wait for the provider to confirm session setup, then send PCM in 100 ms chunks and
+commit at segment end. One Opus decoder keeps its state across chunks. The runner checks access at
+commit and again before using a final transcript. Join probes the realtime setup alongside the batch
+warm-up. If a custom endpoint refuses setup, the call uses batch for that endpoint.
 
-Each voice session retains up to 48 transcript and delivered persona-reply messages in memory.
-The current transcript is added once before generation; empty-response retries reuse the same
-snapshot. `spokenHistory` in the streaming context bypasses Discord history retrieval, webhook
-verification, and historical attachment processing. Context building still filters private,
-blacklisted, and persona-blocked users. Captions remain visible in Discord, but text-channel messages
-do not enter this history. Leaving, rejoining, or restarting clears it; history is not persisted.
+The runner keeps the whole segment for batch on the same target if the socket fails or a final
+misses the one-second deadline after commit. Two failures keep that route on batch for the call.
+Each speaker has one socket. Sockets close after ten seconds without another segment and stop taking
+segments at nine minutes. Room resets and speaker departures close the affected sockets.
 
-A spoken turn sets `replyWillBeSpoken` on the streaming context, and `applyTurnConstraints` derives the
-constraints of a reply nobody will read on screen: image and video capability comes off for that turn
-and output is capped at `SPOKEN_REPLY_MAX_OUTPUT_TOKENS`. The endpoint row keeps `sees_images` and
-`has_tools`, so the same model still takes images and tools in text chat. Tools are already off for a
-spoken turn through the user-impersonation contract that attributes the transcript to the speaker.
-That contract sets `isUserImpersonation` for attribution and `replyAsPersona` for the reply: the
-transcript caption and history naming belong to the speaker, while prompts and delivery answer as the
-persona. Every path that re-runs a turn, such as the empty-response retry, a queued follow-up, or a
-cross-channel boomerang, carries both flags, because dropping the second one makes the re-run post
-under the speaker's name.
+Custom realtime URLs use the same remote endpoint policy as batch. The bot connects to an address
+returned by validation and preserves the original Host and TLS server name. Upgrade redirects
+fail. Provider credentials travel in headers, and failure details are redacted before logging.
 
-### Prompt and latency budget
+The runner joins a speaker's segment transcripts while it waits for the turn to end. A complete
+cue commits as soon as STT returns. Neutral endings wait 700 ms in English and 600 ms in Japanese.
+Incomplete phrases wait two seconds, and a request to wait allows up to ten seconds. The hold
+runs from the last packet and speech from the same speaker extends the turn. Laughs and sighs
+can accompany a speaker's next words in the prompt. A segment with only sounds does not request
+a reply.
 
-A listener hears a sentence, not a page, so a spoken turn sends a deliberately smaller prompt and
-starts speaking before the model stops writing.
+New speech can cancel a reply before its first audio packet reaches the player. The next reply
+uses the extended turn or includes both speakers' turns. Admission updates the original history
+entry and posts only new segment captions. `/voice say` bypasses STT and the hold. While a reply
+plays, the queue keeps the newest eligible waiting input.
 
-| Trim | Where | Effect |
-|---|---|---|
-| Dialogue history | `sliceToRecentSpeakerTurns` in `src/utils/text/context/dialogueHistory.ts`, applied in `buildChatTurnContext` | Keeps the last `voice_reply_speaker_turns` speaker turns from the session snapshot, including the current transcript. Session history is independent of persistent short-term memory. |
-| Sample dialogues | `replyWillBeSpoken` in both context builders | Fewer few-shot turns, and they would teach the model to write rather than speak. |
-| Persona sprite roster | `replyWillBeSpoken` in `src/utils/text/context/nativeBuilder.ts` | A spoken reply cannot attach a sprite. |
-| Server emoji and sticker rosters | `loadPersonaAssets` in `src/utils/chat/contextPipeline.ts` and `replyWillBeSpoken` in `src/utils/text/context/nativeBuilder.ts` | Skips loading emoji, sticker, and custom-expression assets and omits their rosters. |
-| Semantic memory recall | `createMemoryRecall(retrieval, demand, { disabled: true })` | Skips the embedding request as well as the recalled-memory block. |
+The session starts a five-minute disconnect timer when it begins listening in a room with no human
+members or when the last human leaves. A human joining cancels the timer. A room move starts a new
+occupancy check, and a brief voice reconnect preserves the current timer.
 
-History trimming clamps depth-anchored context notes into the shortened window, so a note pinned to
-an older turn still lands instead of silently vanishing. The window also decides what stays
-cacheable: below `TAIL_SLOT_SPEAKER_TURNS` it keeps all dialogue out of the cacheable prefix, which is
-byte-identical for a whole voice conversation, while a longer window slides one turn per reply and
-each spoken turn pays a fresh prefix until the provider catches up. The default of six turns chooses
-context over that stable prefix. A smaller prefix is also easier for a provider to refuse to cache,
-because a prefix only counts once it reaches the provider's own minimum size.
+`voiceTurnRouting.ts` uses the ordinary server and personal provider rules, including BYOK,
+fallback, and the main persona's model selection. Saved voice-channel overrides apply to the
+server route for their stage. The runner checks the current speaker again before external work.
+A room change, disconnect or speaker departure invalidates affected work. Turn cancellation
+follows the request through transcription, chat generation, caption sends, and playback.
 
-Synthesis is pipelined against generation: `spokenTextTap` on the streaming context receives each
-delivered text chunk, `src/utils/voice/spokenReplyPlayback.ts` cuts it into clauses (the first clause
-also breaks on commas, colons, semicolons, and dashes), synthesizes one clause at a time, and feeds
-Opus frames into playback as they arrive. Audio therefore starts after the first clause rather than
-after the whole reply, and a clause whose synthesis fails is skipped while the rest of the reply
-still plays. Text is cleaned for speech as it is queued: code blocks, links, mentions, custom emoji,
-and markdown punctuation are dropped. `MAX_TTS_SCRIPT_CHARS` still bounds how much of a long reply
-is spoken, and the turn log reports `first-audio`, clause count, and whether the cap truncated it.
+The runner presents the speaker's input to chat as an impersonated turn with a persona reply.
+Retries carry both attribution flags so the prompt and reply belong to the persona. The voice
+channel chat receives speaker captions and written replies only if the listening notice disclosed
+transcripts and the current setting and room permissions allow them. A room disclosed as private
+needs a fresh listening notice to begin posting transcripts. Playback runs independently of
+caption delivery. The room can also receive service warnings.
+
+The session holds recent conversation in memory independently of captions. The spoken prompt
+uses the configured speaker-turn window (six by default) and retains the persona's instructions.
+It skips tools, attachment and expression rosters, sample dialogues, and semantic memory recall.
+Eligible moves preserve the call history. Leave, disconnect, and process restart end the session.
+
+Opt-in latency diagnostics hold timing samples in the active room, independently of call history
+and `Speech Transcripts`. The listening notice discloses collection. Closing the room detaches
+the samples and posts one Markdown attachment to that room if the bot can still send there.
+The report records completed turns and microphone segments. It includes segment gaps, counts of
+trailing silence packets, STT routes and batch fallbacks, commit-to-final times, total socket open
+time, hold classes, and continuations.
+
+### Spoken reply playback
+
+The same text-generation prompt describes delivery cues the selected voice supports. A streamed
+filter keeps supported tags or emoji in the synthesis request, or moves a leading direction to the
+adapter's direction field. Captions and call history omit technical cues. Hidden reasoning and
+code stay out of speech.
+
+The first stable phrase goes to synthesis while the model continues writing. Local PCM and
+streamed MP3 can reach the Discord player before the provider finishes a phrase. Complete-file
+voices convert after each phrase arrives. FFmpeg normalizes the samples and the Opus encoder
+supplies complete 20 ms packets through a bounded queue. Playback waits through gaps between
+phrases and pads the last packet. The turn log records when the first packet is queued. Measuring
+the first audible word requires a listener in Discord.
 
 ## Outbound synthesis (TTS)
 
@@ -193,13 +222,15 @@ request formats:
 
 Endpoints using the `tts-clone` API style declare a `voice_mode` of `clone`, `voice-design`, or
 `auto`. An `auto` endpoint accepts both clone and design request shapes on a single endpoint URL.
-ElevenLabs endpoints accept neither shape, relying strictly on stored voice identifiers.
+ElevenLabs models speak a saved voice ID or create a clone from a stored sample. The one-off upload
+option requires a model that accepts the audio with each request. ElevenLabs has no unspoken
+direction field, so its models offer no clone instructions.
 
 Server speech routing stores an independent Design target and Clone target in `server_speech_configs`.
 Each mode selects either a custom endpoint or a hosted `speech_models` row; database validation
 rejects selecting both. Design accepts local `voice-design` or `auto` endpoints, registered Gemini
 Design models, and admitted OpenRouter Design models. Clone accepts local `clone` or `auto` endpoints,
-ElevenLabs, and admitted Fish models. Hosted rows are never `auto`, so a hosted selection fills one slot.
+ElevenLabs models, and admitted Fish models. Hosted rows are never `auto`, so a hosted selection fills one slot.
 Transcription continues to use `is_default`.
 
 `speechEndpointResolver.ts` returns a discriminated hosted-model or custom-endpoint target with its
@@ -212,11 +243,15 @@ slots independently when enabled. Disabling one mode preserves its saved model a
 resolution inherits the server target for that mode. Personal local endpoints are unsupported.
 
 The catalogue keeps one default per provider and voice mode: Flash TTS for Google and Vertex Design,
-Seed Audio 1.0 for OpenRouter Design, and paid Fish S2.1 Pro for OpenRouter Clone. Flash-Lite and free
-Fish require explicit selection. Adding a provider applies its default for each mode, using matching
-saved credentials. Google and Vertex replace the Design slot. OpenRouter's Design default is additive:
-it fills Design only when the owner has no Design target, so adding or re-keying OpenRouter never
-replaces a Gemini or Vertex design. Each mode is written in its own transaction, so a Design failure
+Seed Audio 1.0 for OpenRouter Design, paid Fish S2.1 Pro for OpenRouter Clone, and `eleven_v4` for
+ElevenLabs Clone. `speechModelScriptMarkup` in `speechEndpointResolver.ts` tells the script prompt
+whether a hosted model performs bracket cues; ElevenLabs strips them before `eleven_multilingual_v2`
+speaks. Replacing a live ElevenLabs key keeps the Clone choice, while re-adding an expired key selects
+`eleven_v4` again. Flash-Lite and free
+Fish require explicit selection. Adding a provider, including the one chosen in `/setup`, applies its
+default for each mode, using matching saved credentials. Google and Vertex replace the Design slot.
+OpenRouter's Design default is additive: it fills Design only when the owner has no Design target, so
+adding or re-keying OpenRouter never replaces a Gemini or Vertex design. Each mode is written in its own transaction, so a Design failure
 after a successful Clone leaves Clone set; retrying is idempotent. Schema upgrades preserve existing
 targets, so an existing OpenRouter owner's empty Design slot stays empty until they select Seed or
 add the OpenRouter key again, which reruns the defaults and fills it.
@@ -247,15 +282,18 @@ to the selected target. Neither caller retries synthesis through the other slot 
 Persona > Voice keeps both source sections and priority controls available without an active target.
 The workspace exposes this page to server managers and the DM owner; non-manager guild views omit it.
 The description preview uses the same fenced preview as other persona text editors. Saving or clearing
-a description preserves the reference sample, ElevenLabs voice ID, and priority. Only the Clone target
-chooses between the reference library and ElevenLabs catalogue, including when no Clone target is
-selected. The quote below the selector identifies its contents and points to reference management.
+a description preserves the reference sample, ElevenLabs voice ID, and priority. The reference selector's **+ Add Sample** option opens the same upload modal as `/config` >
+Models, bound to the persona. A successful upload is then assigned from a persona row read after the
+upload, so voice edits made during it survive. If the persona was removed or the write fails, the sample stays in the library unassigned.
+The quote below the selector points to reference management.
 Clear actions name and remove only their own source, even if the provider changes before the click.
 The priority effect names the effective source and target and explains why a secondary source is used.
 Missing or incompatible targets produce a quote notice linking to `/config` > Models while authoring stays
-available. Generation retains the legacy optional ElevenLabs credential path; the persona selector shows an
-ElevenLabs catalogue only when ElevenLabs is the active Clone target. A saved ElevenLabs ID has a separate
-clear action beside the reference library when another Clone target or no Clone target is selected.
+available. The persona picker offers the ElevenLabs catalogue whenever the server has a registered
+key. A saved ElevenLabs voice ID can use a personal key while personal Clone is enabled, or the server
+key, even when another model fills Clone; it then speaks with that credential's stored ElevenLabs Clone model, or `eleven_v4`. With
+another Clone model selected, the available sample and design sources rank above the ElevenLabs
+voice.
 Saved descriptions, preset imports, and hosted synthesis share the 1,000-character description limit.
 
 ### Stored voice bindings
@@ -264,6 +302,13 @@ Saved descriptions, preset imports, and hosted synthesis share the 1,000-charact
 Binding identity includes the persona, credential snapshot and revision, transport, prompt hash, and
 Cloud project/location. The synthesis model is excluded, so Flash and Flash-Lite can share a binding.
 A unique index retains one active identity during concurrent creation.
+
+ElevenLabs clones are keyed by sample, credential, and credential revision. The credential lock
+serializes first use across shards, so concurrent requests reuse the same clone. Deleting the sample
+retires its bindings. Credential replacement and provider removal attempt cleanup with the old key
+before its bindings can be lost. The voice library imports only owned Instant Voice Clones and
+publishes the normalized sample and its binding together. The binding reuses the original ID on
+the importing credential. Retirement removes that binding without deleting the account's voice.
 
 Prompt edits and credential ciphertext replacement mark bindings for deletion. Changing source
 priority preserves them. Persona deletion retains the remote voice ID as a pending deletion with no
@@ -302,7 +347,8 @@ without trimming. These limits do not establish a monetary cap.
 OpenRouter Clone requests inline reference bytes and MP3 output. Seed interprets `input` instead of
 reading it aloud and ignores `instructions`, so an OpenRouter Design request sends one composed prompt,
 `Speaker (<description>) says, <direction>: "<script>"`, with inner double quotes turned into single
-quotes. `openrouterSpeechModels.ts` records each admitted model's request shape, Seed's
+quotes. `openrouterSpeechModels.ts` records each admitted model's request shape, Fish's bracket-tag
+script markup (other hosted models take plain scripts), Seed's
 2,048-character prompt ceiling (shared by the description, direction, and script), and a
 1,100-character script ceiling measured against OpenRouter's 120-second audio cap, which it enforces
 with a 400 before generating. Either overflow fails before any request as `script_too_long`, which shows a dedicated notice and does not start server
@@ -311,8 +357,9 @@ fallback. Seed keeps no remote voice, so it samples the voice again for every me
 an endpoint with `supports_voice_cloning`, while Design checks presence only because no endpoint flag
 describes text-prompted design. Gemini and Vertex requests keep the voice description, spoken text, and
 direction separate and validate WAV output. Response reads are bounded
-before JSON/base64 allocation; audio validation rejects empty, malformed, truncated, wrong-MIME, and
-oversized output. Hosted credentials use fixed provider origins with redirects disabled. Cancellation
+before JSON/base64 allocation. Audio validation rejects empty, malformed, truncated, wrong-MIME, and
+oversized output. Gemini and Vertex synthesis report size-limit failures separately from malformed audio.
+Hosted credentials use fixed provider origins with redirects disabled. Cancellation
 reaches creation, synthesis, response reads, reference downloads, and conversion. It cannot undo
 provider work already accepted.
 
@@ -325,8 +372,9 @@ synthesis do not start fallback. Delivery runs after synthesis and cannot initia
 
 Results retain provider, model, credential scope, and operation usage for every attempt, including a
 failed personal attempt before server fallback. Creation and synthesis usage remain separate.
-OpenRouter indexes a speech generation's cost several seconds after the audio arrives, so validated
-audio returns at once while a background lookup polls the generation ID with backoff. The spend hold
+OpenRouter can take from a few seconds to over half a minute to index a speech generation's cost, so
+a background lookup polls the generation ID with backoff for up to about two minutes. It starts after
+validation for attachments or after HTTP acceptance for live streams. The spend hold
 stays reserved until that lookup reports the cost and records usage. A lookup that never settles logs
 a retained warning and leaves the cost unknown. The dispatcher reports synthesis success
 independently of Discord delivery. The command and tool own delivery and `audio_generated` metrics for their connected
@@ -409,7 +457,9 @@ the shared turn state, so response review and model fallback cannot generate ano
 
 - `src/utils/chat/admission.ts`: Audio attachment detection and transcription dispatch during
   turn admission.
-- `src/utils/voice/voiceTurnRunner.ts`: Voice channel turn runner: transcribe, answer, synthesize, play.
+- `src/utils/voice/voiceTurnRunner.ts` runs admitted voice turns.
+- `src/utils/voice/voiceTurnRouting.ts` resolves a speaker's models, credentials and compatible voice
+  without sending a provider request.
 - `src/utils/voice/spokenReplyPlayback.ts`: Clause splitting, speech cleanup, and streamed synthesis for a spoken reply.
 - `src/utils/chat/generationTurn.ts`: Per-attempt turn constraints, including the spoken-reply ceiling.
 - `src/utils/speech/voiceSourceCapabilities.ts`: Speech endpoint capability resolution.

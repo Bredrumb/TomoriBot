@@ -23,6 +23,7 @@ import {
   getOrCreateChannelLockEntry,
   interruptNudgeScene,
   queuePersonaJobsAtFront,
+  queueScenePersonaJobsAtFront,
   isNudgeOutputActive,
   releaseChannelLockAndReplayQueue,
   runWithChannelLock,
@@ -40,7 +41,10 @@ import { getSelfReplyChainState } from "@/utils/chat/selfReplyState";
 import { clearPluralKitApiStateForTests } from "@/utils/messageProxy/services/pluralkit/api";
 import { clearMessageProxyGuildPresenceStateForTests } from "@/utils/messageProxy/guildPresence";
 import { userRepository } from "@/utils/db/repositories/UserRepository";
+import { serverRepository } from "@/utils/db/repositories/ServerRepository";
+import { clearWebhookIdentityCache } from "@/utils/chat/webhookIdentity";
 import { log } from "@/utils/misc/logger";
+import * as embedHelper from "@/utils/discord/embedHelper";
 import {
   clearMessageProxyExpectationStateForTests,
   createMessageProxyExpectation,
@@ -57,7 +61,7 @@ import {
 } from "@/utils/messageProxy/router";
 import type { ChatIncoming, RunnableChatAdmission } from "@/utils/chat/types";
 import { stallUntilAborted, stubGlobalFetch } from "../../helpers/fetchStub";
-import { createUserRow } from "../../helpers/fixtures";
+import { createPersona, createUserRow } from "../../helpers/fixtures";
 import { collectCaseFailures, localizedCopy } from "../../helpers/localeCases";
 
 const originalFetch = globalThis.fetch;
@@ -575,7 +579,6 @@ describe("evaluateChatAdmission Natural Nudges scene interrupt", () => {
         channelId,
         lockEntry,
         completedMessageId: "anchor",
-        handleStopResponse: async () => undefined,
         processQueuedMessage: async () => undefined,
       });
       expect(await admitPersonaMessage()).toMatchObject({ disposition: "ignore", reason: "nudge_output" });
@@ -589,7 +592,7 @@ describe("evaluateChatAdmission Natural Nudges scene interrupt", () => {
           userDiscId: "100000000000000025",
         } as unknown as RunnableChatAdmission,
         async () => isNudgeOutputActive(channelId),
-        { handleStopResponse: async () => undefined, processQueuedMessage: async () => undefined },
+        { processQueuedMessage: async () => undefined },
       );
       expect(activeDuringNormalTurn).toBe(false);
     } finally {
@@ -1020,7 +1023,6 @@ describe("evaluateChatAdmission verified proxy follow-ups", () => {
         channelId,
         lockEntry,
         completedMessageId: "active-host-turn",
-        handleStopResponse: async () => {},
         processQueuedMessage: async (queued) => {
           replayed.push(queued);
         },
@@ -1076,7 +1078,6 @@ describe("evaluateChatAdmission verified proxy follow-ups", () => {
         channelId,
         lockEntry,
         completedMessageId: "active-host-turn",
-        handleStopResponse: async () => {},
         processQueuedMessage: async () => {},
       });
       answerLookup();
@@ -1088,6 +1089,326 @@ describe("evaluateChatAdmission verified proxy follow-ups", () => {
     } finally {
       stubs.restore();
     }
+  });
+});
+
+describe("evaluateChatAdmission natural stop", () => {
+  const channelId = "natural-stop-channel";
+  const guildId = "300000000000000071";
+  const speakerId = "100000000000000071";
+  const otherMemberId = "100000000000000072";
+  const matrixHookId = "matrix-hook";
+  let privacyGate: Promise<void> | undefined;
+  let onPrivacyLookup: (() => void) | undefined;
+  let personas: ReturnType<typeof createPersona>[] = [];
+  let spies: Array<{ mockRestore: () => void }> = [];
+
+  beforeEach(() => {
+    for (const id of [speakerId, otherMemberId, matrixHookId]) invalidateUserCache(id);
+    clearWebhookIdentityCache();
+    tomoriStateCache.clearTomoriStateCache();
+    personas = [];
+    spies = [
+      spyOn(personaRepository, "loadAllForServer").mockImplementation(async () => personas),
+      spyOn(userRepository, "getPrivacyLevel").mockImplementation(async () => {
+        onPrivacyLookup?.();
+        await privacyGate;
+        return PrivacyLevel.MINIMAL;
+      }),
+      spyOn(userRepository, "isBlacklisted").mockResolvedValue(false),
+      spyOn(userRepository, "loadByDiscordId").mockResolvedValue(null),
+      spyOn(serverRepository, "loadManagedWebhookByChannelAndWebhookId").mockImplementation(
+        async (managedChannelId, webhookId) =>
+          webhookId === matrixHookId
+            ? {
+                managed_webhook_id: 1,
+                guild_disc_id: guildId,
+                channel_disc_id: managedChannelId,
+                webhook_disc_id: webhookId,
+                kind: "shared_channel",
+                avatar_fingerprint: null,
+                discord_avatar_hash: null,
+                webhook_token: Buffer.from("fixture"),
+                key_version: 1,
+              }
+            : null,
+      ),
+    ];
+  });
+  afterEach(() => {
+    for (const spy of spies) spy.mockRestore();
+    privacyGate = undefined;
+    onPrivacyLookup = undefined;
+    channelLocks.delete(channelId);
+    StreamOrchestrator.clearStopRequest(channelId);
+    clearWebhookIdentityCache();
+    tomoriStateCache.clearTomoriStateCache();
+  });
+
+  function channelMessage(args: { id: string; authorId: string; content: string; matrixUsername?: string }) {
+    return {
+      id: args.id,
+      channelId,
+      guildId,
+      content: args.content,
+      webhookId: args.matrixUsername ? args.authorId : null,
+      interaction: null,
+      reference: null,
+      embeds: [],
+      attachments: new Map(),
+      components: [],
+      mentions: { users: new Map(), roles: new Map(), everyone: false },
+      client: { user: { id: "tomori" } },
+      author: { id: args.authorId, bot: Boolean(args.matrixUsername), username: args.matrixUsername ?? "member" },
+      guild: { id: guildId, members: { cache: { get: () => null } } },
+      channel: {
+        id: channelId,
+        type: ChannelType.PublicThread,
+        isThread: () => true,
+        parentId: "natural-stop-parent",
+        messages: { cache: new Map() },
+      },
+    } as unknown as Message;
+  }
+
+  function admit(message: Message) {
+    return evaluateChatAdmission({
+      client: { user: { id: "tomori" } },
+      message,
+      isFromQueue: false,
+      isManuallyTriggered: false,
+    } as unknown as ChatIncoming);
+  }
+
+  function lockTurn(ownerId: string) {
+    const lockEntry = getOrCreateChannelLockEntry(channelId, guildId);
+    acquireChannelLockForTurn(lockEntry, {
+      messageId: "active-turn",
+      userDiscId: ownerId,
+      isPersonaJob: false,
+      isCommandTriggered: false,
+    });
+    setActiveChannelTurnState(lockEntry, { followUpEligible: true });
+    const streamKill = mock(() => {});
+    lockEntry.activeStreamKill = streamKill;
+    const discarded: string[] = [];
+    const onQueueDiscard = (reason: string) => {
+      discarded.push(reason);
+    };
+    lockEntry.messageQueue = [
+      {
+        message: channelMessage({ id: "queued-member", authorId: otherMemberId, content: "tomori hi" }),
+        onQueueDiscard,
+      },
+      { message: channelMessage({ id: "queued-persona", authorId: "tomori", content: "next" }), isPersonaJob: true },
+    ];
+    return { lockEntry, streamKill, discarded, turnSignal: lockEntry.activeTurnAbortController?.signal };
+  }
+
+  function reasonOf(admission: Awaited<ReturnType<typeof evaluateChatAdmission>>) {
+    return admission.disposition === "run" ? "run" : admission.reason;
+  }
+
+  it("kills the speaker's turn on a standalone stop phrase, clears the queue, and replays nothing", async () => {
+    personas = [
+      createPersona({ trigger_words: ["Tomori", "トモリ"] }),
+      createPersona({ persona_id: 2, persona_nickname: "Mirri", is_alter: true, trigger_words: ["Mirri"] }),
+    ];
+    for (const content of [
+      "stop",
+      "Wait...",
+      "  that’s   ENOUGH!  ",
+      "もういいよ。",
+      "tomori, stop!",
+      "<@tomori> stop",
+      "stop mirri",
+      "stop, Mirri.",
+      "トモリ、待って",
+    ]) {
+      const { lockEntry, streamKill, discarded, turnSignal } = lockTurn(speakerId);
+      const admission = await admit(channelMessage({ id: "stop-message", authorId: speakerId, content }));
+      const stopRegistered = StreamOrchestrator.hasStopRequest(channelId);
+      const replay = mock(async () => {});
+      releaseChannelLockAndReplayQueue({
+        channelId,
+        lockEntry,
+        completedMessageId: "active-turn",
+        processQueuedMessage: replay,
+      });
+      await new Promise<void>((resolve) => setImmediate(resolve));
+
+      expect({
+        content,
+        reason: reasonOf(admission),
+        aborted: turnSignal?.aborted,
+        streamKills: streamKill.mock.calls.length,
+        stopRegistered,
+        stopAfterRelease: StreamOrchestrator.hasStopRequest(channelId),
+        discarded,
+        queued: lockEntry.messageQueue.length,
+        replayed: replay.mock.calls.length,
+      }).toEqual({
+        content,
+        reason: "locked_natural_stop_requested",
+        aborted: true,
+        streamKills: 1,
+        stopRegistered: true,
+        stopAfterRelease: false,
+        discarded: ["channel_queue_cleared"],
+        queued: 0,
+        replayed: 0,
+      });
+      channelLocks.delete(channelId);
+    }
+  });
+
+  it("posts the /kill billing notice only when a stop phrase kills a media generation", async () => {
+    const notices = spyOn(embedHelper, "sendStandardEmbed").mockResolvedValue(undefined);
+    spies.push(notices);
+    for (const activeToolName of ["generate_image", "web_search"]) {
+      const { lockEntry } = lockTurn(speakerId);
+      lockEntry.activeToolName = activeToolName;
+      await admit(channelMessage({ id: "stop-message", authorId: speakerId, content: "stop" }));
+      channelLocks.delete(channelId);
+      StreamOrchestrator.clearStopRequest(channelId);
+    }
+
+    expect(notices).toHaveBeenCalledTimes(1);
+    expect(notices.mock.calls[0]?.[2]).toMatchObject({
+      titleKey: "commands.kill.success_title",
+      footerKey: "commands.kill.media_generation_billing_footer",
+    });
+  });
+
+  it("drops persona jobs the killed turn tries to queue while it winds down", async () => {
+    const { lockEntry, turnSignal } = lockTurn(speakerId);
+    await admit(channelMessage({ id: "stop-message", authorId: speakerId, content: "stop" }));
+    const anchor = channelMessage({ id: "planned-turn", authorId: speakerId, content: "tomori and mirri" });
+    queuePersonaJobsAtFront({
+      lockEntry,
+      message: anchor,
+      personaJobs: [{ personaName: "Mirri", selectedPersonaId: 5 }],
+      triggeredPersonaIds: [5],
+      textQuotaSource: "user",
+      textQuotaTriggerKey: "planned-turn",
+      textQuotaUserDiscId: speakerId,
+    });
+    queueScenePersonaJobsAtFront({
+      lockEntry,
+      message: anchor,
+      sceneJobs: [
+        {
+          personaName: "Mirri",
+          selectedPersonaId: 5,
+          sceneTurn: { commandId: "scene", sequence: [], turnIndex: 1, totalTurns: 2 },
+          manualSystemPrompt: "Continue the scene.",
+          textQuotaTriggerKey: "planned-turn:scene",
+        },
+      ],
+      triggeredPersonaIds: [5],
+      textQuotaSource: "user",
+      textQuotaUserDiscId: speakerId,
+    });
+    const replay = mock(async () => {});
+    releaseChannelLockAndReplayQueue({
+      channelId,
+      lockEntry,
+      completedMessageId: "active-turn",
+      processQueuedMessage: replay,
+    });
+    await new Promise<void>((resolve) => setImmediate(resolve));
+
+    expect(turnSignal?.aborted).toBe(true);
+    expect(replay).not.toHaveBeenCalled();
+  });
+
+  it("leaves the turn running for a correction, another member, or a shared Matrix webhook", async () => {
+    const cases = [
+      {
+        label: "correction from the speaker",
+        owner: speakerId,
+        message: channelMessage({ id: "correction", authorId: speakerId, content: "wait, I meant tomorrow" }),
+        reason: "locked_follow_up_queued",
+        queued: 3,
+      },
+      {
+        label: "affirmation from the speaker",
+        owner: speakerId,
+        message: channelMessage({ id: "affirmation", authorId: speakerId, content: "that's fine" }),
+        reason: "locked_follow_up_queued",
+        queued: 3,
+      },
+      {
+        label: "another member",
+        owner: speakerId,
+        message: channelMessage({ id: "other-stop", authorId: otherMemberId, content: "stop" }),
+        reason: "locked_no_persona_state",
+        queued: 2,
+      },
+      {
+        label: "another Matrix user on the owner's bridge webhook",
+        owner: matrixHookId,
+        message: channelMessage({
+          id: "matrix-stop",
+          authorId: matrixHookId,
+          content: "stop",
+          matrixUsername: "[Matrix|@juno:example.org] Juno",
+        }),
+        reason: "locked_no_persona_state",
+        queued: 2,
+      },
+    ];
+
+    for (const testCase of cases) {
+      const { lockEntry, streamKill, discarded, turnSignal } = lockTurn(testCase.owner);
+      const admission = await admit(testCase.message);
+      expect({
+        label: testCase.label,
+        reason: reasonOf(admission),
+        aborted: turnSignal?.aborted,
+        streamKills: streamKill.mock.calls.length,
+        discarded,
+        queued: lockEntry.messageQueue.length,
+      }).toEqual({
+        label: testCase.label,
+        reason: testCase.reason,
+        aborted: false,
+        streamKills: 0,
+        discarded: [],
+        queued: testCase.queued,
+      });
+      channelLocks.delete(channelId);
+      StreamOrchestrator.clearStopRequest(channelId);
+    }
+  });
+
+  it("consumes a stop whose turn ended during admission without touching the speaker's next turn", async () => {
+    let releaseGate: () => void = () => {};
+    privacyGate = new Promise<void>((resolve) => {
+      releaseGate = resolve;
+    });
+    const lookupStarted = new Promise<void>((resolve) => {
+      onPrivacyLookup = resolve;
+    });
+    const first = lockTurn(speakerId);
+
+    const pendingAdmission = admit(channelMessage({ id: "late-stop", authorId: speakerId, content: "stop" }));
+    await lookupStarted;
+    releaseChannelLockAndReplayQueue({
+      channelId,
+      lockEntry: first.lockEntry,
+      completedMessageId: "active-turn",
+      processQueuedMessage: async () => {},
+    });
+    const successor = lockTurn(speakerId);
+    releaseGate();
+    const admission = await pendingAdmission;
+
+    expect(reasonOf(admission)).toBe("locked_natural_stop_requested");
+    expect(successor.turnSignal?.aborted).toBe(false);
+    expect(successor.streamKill).not.toHaveBeenCalled();
+    expect(successor.lockEntry.messageQueue).toHaveLength(2);
+    expect(StreamOrchestrator.hasStopRequest(channelId)).toBe(false);
   });
 });
 
@@ -1127,23 +1448,18 @@ describe("shutdown chat admission", () => {
     const run = mock(async () => {});
     draining = true;
     await runWithChannelLock(admission, run, {
-      handleStopResponse: async () => {},
       processQueuedMessage: async () => {},
     });
     expect(run).not.toHaveBeenCalled();
   });
 
-  it("suppresses persona jobs, stop responses and queued replay on release", async () => {
+  it("suppresses persona jobs and queued replay on release", async () => {
     const incoming = makeDmIncoming({ authorDiscId: "100000000000000025", recipientDiscId: "100000000000000025" });
     const channelId = incoming.message.channel.id;
     const entry = getOrCreateChannelLockEntry(channelId, "300000000000000035");
     const discard = mock(() => {});
     const replay = mock(async () => {});
     entry.messageQueue.push({ message: incoming.message, isPersonaJob: true, onQueueDiscard: discard });
-    StreamOrchestrator.requestStop(channelId, "100000000000000025", {
-      originalStopMessage: incoming.message,
-      client: incoming.client,
-    });
     acquireChannelLockForTurn(entry, {
       messageId: "active",
       userDiscId: "100000000000000025",
@@ -1166,7 +1482,6 @@ describe("shutdown chat admission", () => {
         channelId,
         lockEntry: entry,
         completedMessageId: "active",
-        handleStopResponse: replay,
         processQueuedMessage: replay,
       });
       await new Promise<void>((resolve) => setImmediate(resolve));
@@ -1190,7 +1505,7 @@ describe("shutdown chat admission", () => {
       channel: incoming.message.channel,
       referencedMessage: null,
     };
-    const options = { handleStopResponse: async () => {}, processQueuedMessage: async () => {} };
+    const options = { processQueuedMessage: async () => {} };
     const retry = mock(async () => "completed");
     try {
       await runWithChannelLock(
@@ -1218,16 +1533,11 @@ describe("shutdown chat admission", () => {
     const discard = mock(() => {});
     const replay = mock(async () => {});
     entry.messageQueue.push({ message: incoming.message, onQueueDiscard: discard });
-    StreamOrchestrator.requestStop(channelId, "100000000000000025", {
-      originalStopMessage: incoming.message,
-      client: incoming.client,
-    });
     try {
       releaseChannelLockAndReplayQueue({
         channelId,
         lockEntry: entry,
         completedMessageId: "active",
-        handleStopResponse: replay,
         processQueuedMessage: replay,
       });
       draining = true;

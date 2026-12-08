@@ -113,7 +113,7 @@ Nhãn là tên menu giao diện người dùng và nhóm các khả năng trong 
 3. Chọn điểm cuối mới và sử dụng model thả xuống của nó để đăng ký mã và khả năng chính xác của model. Việc thêm một model sẽ kích hoạt nó cho khả năng đó.
 4. Sử dụng cùng một danh sách thả xuống để đính kèm nhiều model hơn hoặc chỉnh sửa các đăng ký hiện có. Các model văn bản khai báo các khả năng của chính chúng ở dạng đó và các model hình ảnh khai báo các chế độ yêu cầu mà chúng hỗ trợ.
 
-Đối với TTS và STT, hãy đăng ký điểm cuối và các model của nó trong `/providers`, sau đó chọn và kích hoạt điểm cuối trong `/config` > `Model` > `Chuyển đổi model`. Các khe giọng nói đó chọn điểm cuối thay vì mục nhập danh mục model.
+Đối với TTS và STT, hãy đăng ký điểm cuối và các model của nó trong `/providers`, sau đó chọn và kích hoạt điểm cuối trong `/config` > `Model` > `Chuyển đổi model`. Endpoint giọng nói và phiên âm tùy chỉnh chỉ dành cho máy chủ.
 
 Khả năng tương thích của API xác định đường dẫn yêu cầu và tải trọng mà dịch vụ triển khai, do đó, nó cũng xác định khe cắm khả năng nào mà kết nối chuẩn bị. Việc đăng ký model chính xác cho các vị trí đó là một bước riêng biệt vì giao thức không thể được suy ra một cách đáng tin cậy chỉ từ URL điểm cuối.
 
@@ -159,7 +159,9 @@ Nếu bạn không có phần cứng để lưu trữ các model của riêng m�
 
 Đây là các giá trị mặc định mà model hình ảnh của nhà cung cấp bắt đầu từ đó. NovelAI chạy qua đường dẫn riêng của nó chứ không phải bảng này. Đăng ký model hình ảnh thông qua `/providers` cho phép bạn khai báo các chế độ riêng của model đó, đó là cách bạn kích hoạt tính năng inpainting trên quy trình công việc ComfyUI hoặc trên model nhà cung cấp có API hỗ trợ chỉnh sửa ẩn. Một model bạn không bao giờ khai báo sẽ tiếp tục tuân theo các giá trị mặc định ở trên. Chỉ khai báo những gì model hỗ trợ: TomoriBot chỉ cung cấp các công cụ cho các chế độ bạn chọn và các chế độ không được hỗ trợ sẽ không thành công tại thời điểm tạo.
 
-Đối với model tùy chỉnh tương thích OpenAI tạo hình ảnh qua `/chat/completions`, hãy chỉnh sửa model hình ảnh trong điểm cuối của nó tại `/providers` hoặc `/personal providers`. Đặt `Định dạng yêu cầu hình ảnh` thành `Chat Completions`.
+Đối với model tùy chỉnh tương thích OpenAI tạo hình ảnh qua `/chat/completions`, hãy chỉnh sửa model hình ảnh trong điểm cuối của nó tại `/providers` hoặc `/personal providers`. Đặt `Định dạng yêu cầu hình ảnh` thành `Chat Completions`. Định dạng Images API chuyển tỷ lệ đã chọn thành kích thước pixel, chẳng hạn `1024x1024` cho hình vuông. Endpoint có thể giới hạn các kích thước được chấp nhận.
+
+Khi bật `Hình ảnh tham chiếu`, định dạng Images API gửi hình ảnh tham chiếu tới `/images/edits` dưới dạng JSON, theo cách của OpenAI. Máy chủ chỉ chấp nhận hình ảnh tham chiếu dưới dạng tệp tải lên không thể dùng hình ảnh tham chiếu với định dạng này.
 
 ### Tạo video
 
@@ -173,11 +175,11 @@ Nếu bạn không có phần cứng để lưu trữ các model của riêng m�
 
 | Nhà cung cấp | Chuyển văn bản thành giọng nói | Chuyển giọng nói thành văn bản |
 |---|---|---|
-| ElevenLabs | ✅ | ✅ |
+| ElevenLabs | Voice Clone (`eleven_v4`, `eleven_v4_turbo`, `eleven_v3`, `eleven_multilingual_v2`) | ✅ (`scribe_v3`, `scribe_v2`) |
 | Google Gemini | Thiết kế giọng đọc | ✅ |
 | Vertex AI (tiêu chuẩn, toàn cầu) | Thiết kế giọng đọc | ✅ |
 | OpenRouter Fish | Sao chép giọng đọc | Không |
 | OpenRouter Seed Audio | Thiết kế giọng đọc | Không |
 | Các model phiên âm OpenRouter | Không | ✅ |
 
-Công cụ giọng nói cục bộ được đề cập trong [Tự lưu trữ](/vi/self-hosting/). Để biết tính năng tìm kiếm trên web và đọc URL tích hợp, hãy xem [Công cụ & tiện ích mở rộng](/vi/features/capabilities/tools-and-extensions/#web-search--url-reading).
+Công cụ giọng nói cục bộ được đề cập trong [Tự lưu trữ](/vi/self-hosting/). Để biết tính năng tìm kiếm trên web và đọc URL tích hợp, hãy xem [Công cụ & tiện ích mở rộng](/features/capabilities/tools-and-extensions/web-search/).

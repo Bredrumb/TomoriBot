@@ -120,8 +120,8 @@ ComfyUI, and local speech servers. Register a server endpoint in `/providers` or
 in `/personal providers`.
 
 Choose the API compatibility supported by your service, then register its exact model and supported
-capabilities. A connection can group models that share one endpoint URL. Personal local speech
-endpoints are not supported.
+capabilities. A connection can group models that share one endpoint URL. Custom speech and
+transcription endpoints are server-only.
 
 For setup instructions, see [Local LLM](/self-hosting/local-endpoints/setup-local-llm/),
 [ComfyUI](/self-hosting/local-endpoints/setup-comfyui/), and
@@ -163,7 +163,12 @@ unsupported modes fail at generation time. NovelAI uses its own image pipeline.
 
 For a custom OpenAI-compatible model that generates images through `/chat/completions`, edit the
 image model under its endpoint in `/providers` or `/personal providers`. Set `Image Request Format`
-to `Chat Completions`.
+to `Chat Completions`. The Images API format converts the selected ratio to pixel dimensions,
+such as `1024x1024` for square images. The endpoint may limit which sizes it accepts.
+
+With `Reference image` turned on, the Images API format sends reference images to `/images/edits`
+as JSON, the way OpenAI does. A server that accepts reference images only as file uploads cannot
+use reference images with this format.
 
 ### Video Generation
 
@@ -177,7 +182,7 @@ to `Chat Completions`.
 
 | Provider | Text-to-Speech | Speech-to-Text |
 |---|---|---|
-| ElevenLabs | ✅ | ✅ |
+| ElevenLabs | Voice Clone (`eleven_v4`, `eleven_v4_turbo`, `eleven_v3`, `eleven_multilingual_v2`) | ✅ (`scribe_v3`, `scribe_v2`) |
 | Google Gemini | Voice Design | ✅ |
 | Vertex AI (standard, global) | Voice Design | ✅ |
 | OpenRouter Fish | Voice Clone | No |

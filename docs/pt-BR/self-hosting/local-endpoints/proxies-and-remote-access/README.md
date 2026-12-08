@@ -15,7 +15,18 @@ Conecte o TomoriBot por meio de um proxy de API local ou acesse com segurança u
 3. [Cloudflare Tunnel](/self-hosting/local-endpoints/proxies-and-remote-access/cloudflare-tunnel/): dê a um motor local uma URL HTTPS para um bot hospedado separadamente.
 4. [Opcional: Access e Caddy](/self-hosting/local-endpoints/proxies-and-remote-access/cloudflare-access-and-caddy/): adicione uma verificação de autenticação separada e roteamento de API mais restrito.
 
-Comece pelo guia de proxy se precisar de um. Siga o guia do Cloudflare apenas quando o bot rodar em outra máquina.
+Comece pelo guia de proxy se precisar de um. Configure o acesso remoto apenas quando o bot rodar em outra máquina.
+
+## Escolha um método de acesso remoto
+<!-- anchor: remote-access-methods -->
+
+| Método | IP residencial | Redirecionamento de portas | Uso com o TomoriBot |
+|---|---|---|---|
+| Túnel nomeado do Cloudflare | Oculto | Não necessário | Recomendado: [guia do Cloudflare Tunnel](/self-hosting/local-endpoints/proxies-and-remote-access/cloudflare-tunnel/) |
+| Túnel rápido do Cloudflare (`trycloudflare.com`) | Oculto | Não necessário | Apenas para testes: o endereço muda e respostas em stream falham |
+| Proxy reverso (Caddy, nginx) | Público | Necessário | Funciona, sem guia aqui |
+
+Um proxy reverso exige HTTPS com um certificado confiável, como o Let's Encrypt, em um domínio que aponte para o seu IP público. O TomoriBot rejeita HTTP simples, certificados autoassinados e endereços IP puros. Qualquer pessoa que vir a URL pode descobrir o seu IP residencial, incluindo gerenciadores do servidor se você registrá-la por meio de `/providers`, portanto use `/personal providers`. Redirecione apenas a porta do proxy, mantenha o motor em `127.0.0.1` e permita apenas as [rotas que o TomoriBot usa](/self-hosting/local-endpoints/proxies-and-remote-access/cloudflare-tunnel/#configure-the-tunnel) com uma chave.
 
 ## Risco de conta
 <!-- anchor: account-risk -->

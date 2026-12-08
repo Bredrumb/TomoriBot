@@ -1,14 +1,19 @@
 export class ResponseSizeError extends Error {}
 
 export async function readBoundedResponse(response: Response, maxBytes: number, signal?: AbortSignal): Promise<Buffer> {
+  const chunks: Uint8Array[] = [];
+  for await (const chunk of streamBoundedResponse(response, maxBytes, signal)) chunks.push(chunk);
+  return Buffer.concat(chunks);
+}
+
+export async function* streamBoundedResponse(response: Response, maxBytes: number, signal?: AbortSignal) {
   signal?.throwIfAborted();
-  if (!response.body) return Buffer.alloc(0);
+  if (!response.body) return;
   const reader = response.body.getReader();
   const cancel = () => {
     void reader.cancel().catch(() => undefined);
   };
   signal?.addEventListener("abort", cancel, { once: true });
-  const chunks: Uint8Array[] = [];
   let totalBytes = 0;
   let completed = false;
   try {
@@ -21,7 +26,7 @@ export async function readBoundedResponse(response: Response, maxBytes: number, 
       }
       totalBytes += value.byteLength;
       if (totalBytes > maxBytes) throw new ResponseSizeError(`Response exceeds ${maxBytes} bytes`);
-      chunks.push(value);
+      yield value;
     }
   } finally {
     signal?.removeEventListener("abort", cancel);
@@ -29,5 +34,4 @@ export async function readBoundedResponse(response: Response, maxBytes: number, 
     if (!completed) await reader.cancel().catch(() => undefined);
     reader.releaseLock();
   }
-  return Buffer.concat(chunks, totalBytes);
 }

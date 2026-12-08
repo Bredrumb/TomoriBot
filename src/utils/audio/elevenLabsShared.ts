@@ -3,12 +3,12 @@ import { readBoundedResponse } from "@/utils/security/boundedResponse";
 import { speechErrorBody } from "@/utils/speech/hostedSpeech";
 import { stripTtsUnsupportedEmojiAttempts } from "@/utils/text/emojiHelper";
 
-const DEFAULT_STT_MODEL_ID = "scribe_v2";
 const DEFAULT_STT_TIMEOUT_MS = 20_000;
 const DEFAULT_STT_MAX_SIZE_MB = 20;
 const DEFAULT_STT_MAX_TRANSCRIPT_CHARS = 1_500;
 
-const DEFAULT_TTS_MODEL_ID = "eleven_v3";
+// Speaks an ElevenLabs-only voice while another provider holds the Clone slot and the credential has no stored model.
+export const DEFAULT_TTS_MODEL_ID = "eleven_v4";
 const DEFAULT_TTS_TIMEOUT_MS = 20_000;
 const DEFAULT_TTS_MAX_CHARS = 2_000;
 const DEFAULT_TTS_OUTPUT_FORMAT = "mp3_44100_128";
@@ -39,12 +39,32 @@ function isExpectedElevenLabsFailure({ errorKind, statusCode, providerDetail }: 
   return EXPECTED_ELEVENLABS_STATUSES.has(statusCode) || ELEVENLABS_AUTH_ERROR_BODY.test(providerDetail ?? "");
 }
 
+export function elevenLabsErrorCode(detail: string): string | undefined {
+  try {
+    const payload = JSON.parse(detail.slice(detail.indexOf(": ") + 2)) as {
+      detail?: { code?: unknown; status?: unknown };
+    } | null;
+    const code = payload?.detail?.code;
+    const status = payload?.detail?.status;
+    return typeof code === "string" ? code : typeof status === "string" ? status : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export function elevenLabsFailureDetail(failure: ElevenLabsFailure): string | undefined {
   return failure.providerDetail ?? (failure.errorKind === "request_failed" ? failure.details : undefined);
 }
 
 export async function reportElevenLabsFailure(
-  operation: "voice-synthesis" | "transcription" | "voice-catalog" | "key-validation",
+  operation:
+    | "voice-synthesis"
+    | "transcription"
+    | "voice-catalog"
+    | "key-validation"
+    | "voice-create"
+    | "voice-delete"
+    | "voice-import",
   failure: ElevenLabsFailure,
   context: { serverId?: number | null; userId?: number | null; cancelled?: boolean } = {},
 ): Promise<void> {
@@ -66,8 +86,12 @@ export async function reportElevenLabsFailure(
 }
 
 // Error detail scrubs the request API key from ElevenLabs' status and body so operator logs never leak credentials.
-export async function readElevenLabsErrorDetail(response: Response, apiKey: string): Promise<string> {
-  const body = await readBoundedResponse(response, ELEVENLABS_ERROR_BODY_BYTES).then(
+export async function readElevenLabsErrorDetail(
+  response: Response,
+  apiKey: string,
+  signal?: AbortSignal,
+): Promise<string> {
+  const body = await readBoundedResponse(response, ELEVENLABS_ERROR_BODY_BYTES, signal).then(
     (buffer) => speechErrorBody(buffer.toString("utf8"), apiKey),
     () => "",
   );
@@ -98,13 +122,11 @@ function isTruthyEnv(value: string | undefined): boolean {
 }
 
 export function getElevenLabsSttConfig(): {
-  modelId: string;
   timeoutMs: number;
   maxSizeMb: number;
   maxTranscriptChars: number;
 } {
   return {
-    modelId: (process.env.ELEVENLABS_STT_MODEL_ID ?? DEFAULT_STT_MODEL_ID).trim(),
     timeoutMs: parseNumberEnv(process.env.ELEVENLABS_STT_TIMEOUT_MS, DEFAULT_STT_TIMEOUT_MS, { min: 1_000 }),
     maxSizeMb: parseNumberEnv(process.env.ELEVENLABS_STT_MAX_SIZE_MB, DEFAULT_STT_MAX_SIZE_MB, { min: 1 }),
     maxTranscriptChars: parseNumberEnv(
@@ -116,14 +138,12 @@ export function getElevenLabsSttConfig(): {
 }
 
 export function getElevenLabsTtsConfig(): {
-  modelId: string;
   timeoutMs: number;
   maxChars: number;
   outputFormat: string;
   stripUnsupportedTags: boolean;
 } {
   return {
-    modelId: (process.env.ELEVENLABS_TTS_MODEL_ID ?? DEFAULT_TTS_MODEL_ID).trim(),
     timeoutMs: parseNumberEnv(process.env.ELEVENLABS_TTS_TIMEOUT_MS, DEFAULT_TTS_TIMEOUT_MS, { min: 1_000 }),
     maxChars: parseNumberEnv(process.env.ELEVENLABS_TTS_MAX_CHARS, DEFAULT_TTS_MAX_CHARS, { min: 50 }),
     outputFormat: (process.env.ELEVENLABS_TTS_OUTPUT_FORMAT ?? DEFAULT_TTS_OUTPUT_FORMAT).trim(),
@@ -147,6 +167,18 @@ export function normalizeTranscriptText(text: string, maxChars: number): string 
     .trim();
 
   return clampTextLength(normalized, maxChars);
+}
+
+// Maintained by hand from ElevenLabs' model docs: v3 and later perform [tag] cues, while older models read them aloud.
+const ELEVENLABS_SCRIPT_MARKUP: ReadonlyMap<string, "plain" | "bracket-tags"> = new Map([
+  ["eleven_v4", "bracket-tags"],
+  ["eleven_v4_turbo", "bracket-tags"],
+  ["eleven_v3", "bracket-tags"],
+  ["eleven_multilingual_v2", "plain"],
+]);
+
+export function elevenLabsScriptMarkup(codename: string): "plain" | "bracket-tags" {
+  return ELEVENLABS_SCRIPT_MARKUP.get(codename) ?? "plain";
 }
 
 const VALID_EXPRESSION_TAG_REGEX = /\[([A-Za-z][A-Za-z0-9 _-]{0,30})\]/g;
@@ -177,6 +209,7 @@ export function sanitizeElevenLabsTaggedScript(
   script: string,
   maxChars: number,
   stripUnsupportedTags: boolean,
+  scriptMarkup: "plain" | "bracket-tags",
 ): {
   rawScript: string;
   captionText: string;
@@ -190,7 +223,7 @@ export function sanitizeElevenLabsTaggedScript(
   const captionText = clampTextLength(stripElevenLabsExpressionTags(normalizedScript), DISCORD_MESSAGE_MAX_CHARS);
 
   return {
-    rawScript: normalizedScript,
+    rawScript: scriptMarkup === "plain" ? stripElevenLabsExpressionTags(normalizedScript) : normalizedScript,
     captionText,
   };
 }

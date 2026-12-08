@@ -46,7 +46,6 @@ function stubUserReads(blacklistedIds: ReadonlySet<string>) {
 
 function evaluateFor(userDiscId: string, isDMChannel = false) {
   return evaluateChatAccess({
-    isStopResponse: false,
     isDMChannel,
     isSelfMessage: false,
     isAutochatOverride: false,

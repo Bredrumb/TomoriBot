@@ -21,7 +21,7 @@ export async function inlineToolResponseImage(
 
   for (const url of candidateUrls) {
     try {
-      const optimized = await fetchAndOptimizeImage(url, image.mimeType);
+      const optimized = await fetchAndOptimizeImage(url);
       if (optimized.mimeType === "image/gif") {
         log.info(`${adapterName}: Replaced tool-returned GIF with a compatibility placeholder`);
         return {

@@ -1,5 +1,6 @@
 import { SnowflakeUtil } from "discord.js";
 import { persistMemoryRecall } from "@/utils/text/context/memoryRecall";
+import { isIdentityImpersonation } from "@/utils/chat/impersonationIdentity";
 import { buildChatPersonaPostContext } from "@/utils/chat/responseEmitter";
 import { PrivacyLevel } from "@/types/db/schema";
 import { ContextItemTag } from "@/types/misc/context";
@@ -51,10 +52,12 @@ export async function runPostTurnEffects(context: ChatTurnContext, result: Gener
   await maybeScheduleEmptyResponseRetry(context, result);
   await settleTextQuota(context, result);
   updateSelfReplyBookkeeping(context, result);
-  queueNaturalNudgeReplies(context, result);
-  writeShortTermMemory(context, result);
-  await emitThoughtLog(context, result);
-  scheduleBoomerangFollowUp(context);
+  if (!context.streamingContext.replyWillBeSpoken) {
+    queueNaturalNudgeReplies(context, result);
+    writeShortTermMemory(context, result);
+    await emitThoughtLog(context, result);
+    scheduleBoomerangFollowUp(context);
+  }
   rememberLastReplyUsage(context, result);
   // Fire-and-forget so stat tracking never adds latency to the response path.
   void recordUsageStats(context, result);
@@ -345,7 +348,7 @@ async function maybeScheduleEmptyResponseRetry(context: ChatTurnContext, result:
   if (!shouldRetryEmptyResponse(incoming, result)) {
     log.warn(`Empty response after ${MAX_EMPTY_RESPONSE_RETRIES} retries.`);
 
-    if (context.isUserImpersonation) {
+    if (isIdentityImpersonation(context)) {
       throw new Error("User impersonation returned an empty response.");
     }
 
@@ -431,7 +434,6 @@ async function maybeScheduleEmptyResponseRetry(context: ChatTurnContext, result:
     reasoningQuery: incoming.reasoningQuery,
     llmOverrideCodename: incoming.llmOverrideCodename,
     llmOverrideProvider: incoming.llmOverrideProvider,
-    isStopResponse: incoming.isStopResponse,
     retryCount: incoming.retryCount + 1,
     skipLock: true,
     reminderRecipientID: incoming.reminderRecipientID,
@@ -468,7 +470,11 @@ async function maybeScheduleEmptyResponseRetry(context: ChatTurnContext, result:
 }
 
 export function shouldRetryEmptyResponse(incoming: ChatIncoming, result: GenerationTurnResult): boolean {
-  return result.status === "empty_response" && incoming.retryCount < MAX_EMPTY_RESPONSE_RETRIES;
+  return (
+    result.status === "empty_response" &&
+    incoming.retryCount < MAX_EMPTY_RESPONSE_RETRIES &&
+    !incoming.manualStreamingContextOverrides?.spokenReplyStarted?.()
+  );
 }
 
 export function isDeliveredTurnResult(result: GenerationTurnResult): boolean {
@@ -522,8 +528,7 @@ function updateSelfReplyBookkeeping(context: ChatTurnContext, result: Generation
     (!incoming.isManuallyTriggered || incoming.isPersonaJob) &&
     !incoming.sceneTurn &&
     !incoming.reminderRecipientID &&
-    !incoming.reminderData?.self_reminder &&
-    !incoming.isStopResponse
+    !incoming.reminderData?.self_reminder
   ) {
     const triggerState = getSelfReplyChainState(context.channel.id);
     triggerState.triggerCount += 1;
@@ -593,7 +598,6 @@ function writeShortTermMemory(context: ChatTurnContext, result: GenerationTurnRe
   if (
     context.turn.lockedTurn.admission.incoming.naturalNudge ||
     context.turn.lockedTurn.admission.incoming.conditioningInteraction?.actorType === "persona" ||
-    context.isStopResponse ||
     context.simplifiedMessages.length === 0 ||
     context.turn.requestSnapshot.triggererPrivacyLevel === PrivacyLevel.FULL ||
     result.personaResponses.length === 0
@@ -787,7 +791,6 @@ function scheduleBoomerangFollowUp(context: ChatTurnContext): void {
         isFromQueue: false,
         isManuallyTriggered: true,
         forceReason: false,
-        isStopResponse: false,
         selectedPersonaId: boomerang.personaId,
         isPersonaJob: false,
         isUserImpersonation: boomerang.isUserImpersonation === true,

@@ -67,6 +67,7 @@ function makeContext(): ChatTurnContext {
     tomoriState,
     triggererUserId: USER_ID,
     contextItems: [],
+    streamingContext: { disableYouTubeProcessing: false },
     shouldSurfaceUserErrors: false,
     isUserImpersonation: false,
     isDMChannel: false,
@@ -74,7 +75,6 @@ function makeContext(): ChatTurnContext {
     shouldApplyTextQuota: false,
     textCredentialSource: "personal",
     simplifiedMessages: [],
-    isStopResponse: false,
     reunionPresence: null,
   } as unknown as ChatTurnContext;
 }

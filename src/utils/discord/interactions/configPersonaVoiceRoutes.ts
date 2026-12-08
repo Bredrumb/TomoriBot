@@ -1,4 +1,9 @@
-import { withProviderUsageContext, type ProviderUsageContext } from "@/utils/provider/providerUsage";
+import {
+  isElevenLabsTarget,
+  speechTargetFingerprint,
+  type SpeechTargetResult,
+} from "@/utils/provider/speechEndpointResolver";
+import { withProviderUsageContext } from "@/utils/provider/providerUsage";
 import { createHash } from "node:crypto";
 import { MAX_VOICE_DESIGN_PROMPT_LENGTH } from "@/constants/speech";
 import { TextInputStyle, type ModalSubmitInteraction } from "discord.js";
@@ -14,30 +19,40 @@ import {
   type ConfigRouteDependencies,
   type ConfigScope,
 } from "@/utils/discord/interactions/configRouteContext";
-import type { ConfigPersonaVoiceRemoteView } from "@/utils/discord/ui/configVoicePanel";
+import {
+  personaVoicePageSize,
+  type ConfigPersonaVoiceRemoteView,
+  type PersonaVoiceList,
+} from "@/utils/discord/ui/configVoicePanel";
+import { CONFIG_VOICE_SAMPLE_ADD_VALUE } from "@/utils/discord/ui/configVoicesPanel";
+import { buildConfigVoiceSampleAddModal } from "@/utils/discord/ui/configModals";
+import { voiceSampleReceipt, type ConfigVoicesSubmitPreflight } from "@/utils/discord/interactions/configVoicesRoutes";
+import { log } from "@/utils/misc/logger";
 import { buildConfigRouteId, type ConfigPanelRoute } from "@/utils/discord/configPanelCatalog";
 import type { GlobalRoutableInteraction } from "@/utils/discord/interactions/routeRegistry";
 import { buildTextPreview } from "@/utils/text/textPreview";
 import { localizer } from "@/utils/text/localizer";
 import { safeSelectOptionText } from "@/utils/discord/ui/modals";
-import { DISCORD_SELECT_OPTIONS_MAX } from "@/utils/discord/ui/componentsV2Limits";
 import { replyPanelReceipt } from "@/utils/discord/ui/panel";
 
+const VOICE_NAME_FIELD = "voice_name";
+const VOICE_NAME_MAX_LENGTH = 100;
 const VOICE_DESIGN_PROMPT_FIELD = "voice_design_prompt";
-const VOICE_PAGE_SIZE = DISCORD_SELECT_OPTIONS_MAX;
-
-export const CONFIG_PERSONA_VOICE_MODAL_OPEN_ACTIONS = new Set<ConfigPanelRoute["action"]>(["voice-design-open"]);
 
 const CONFIG_PERSONA_VOICE_ACTIONS = new Set<ConfigPanelRoute["action"]>([
   "voice-priority-design",
   "voice-priority-clone",
   "voice-select",
   "voice-page",
+  "voice-provider-open",
+  "voice-provider-page",
   "voice-chooser-cancel",
   "voice-provider-clear",
+  "voice-name-submit",
   "voice-design-open",
   "voice-design-submit",
   "voice-design-remove",
+  "voice-sample-assign-submit",
 ]);
 
 export interface ConfigPersonaVoiceRouteContext {
@@ -45,11 +60,8 @@ export interface ConfigPersonaVoiceRouteContext {
   route: ConfigPanelRoute;
   scope: ConfigScope;
   dependencies: ConfigRouteDependencies;
+  preflight?: ConfigVoicesSubmitPreflight;
 }
-
-type ActiveVoiceMode =
-  | { apiStyle: "tts-clone" }
-  | { apiStyle: "elevenlabs"; apiKey: string; usageContext?: ProviderUsageContext };
 
 function receipt(
   locale: string,
@@ -79,14 +91,13 @@ async function freshPersona(
   return persona ? { scope, persona } : null;
 }
 
-async function resolveActiveVoiceMode(
+async function resolveVoiceCatalogTarget(
   persona: TomoriState,
   dependencies: ConfigRouteDependencies,
-): Promise<ActiveVoiceMode> {
-  const endpoint = await dependencies.resolveActiveSpeechEndpoint(persona.server_id, "clone");
-  return endpoint?.endpoint?.api_style === "elevenlabs" && endpoint.apiKey.trim()
-    ? { apiStyle: "elevenlabs", apiKey: endpoint.apiKey, usageContext: endpoint.usageContext }
-    : { apiStyle: "tts-clone" };
+): Promise<SpeechTargetResult | null> {
+  const active = await dependencies.resolveActiveSpeechEndpoint(persona.server_id, "clone");
+  if (isElevenLabsTarget(active) && active.apiKey) return active;
+  return dependencies.resolveRegisteredElevenLabsTarget(persona.server_id);
 }
 
 function buildVoiceDesignModal(
@@ -114,6 +125,33 @@ function buildVoiceDesignModal(
           max_length: MAX_VOICE_DESIGN_PROMPT_LENGTH,
           required: true,
           value: existingPrompt?.trim().slice(0, MAX_VOICE_DESIGN_PROMPT_LENGTH) || undefined,
+        },
+      },
+    ],
+  };
+}
+
+function buildNamedVoiceModal(
+  locale: string,
+  personaId: number,
+  nonce: string,
+  voiceName?: string | null,
+): RawModalPayload {
+  return {
+    custom_id: buildConfigRouteId({ action: "voice-name-submit", locale, personaId, nonce }),
+    title: safeSelectOptionText(localizer(locale, "commands.config.panel.voice_name_title"), 45),
+    components: [
+      {
+        type: 18,
+        label: safeSelectOptionText(localizer(locale, "commands.config.panel.voice_name_label"), 45),
+        description: safeSelectOptionText(localizer(locale, "commands.config.panel.voice_name_help"), 100),
+        component: {
+          type: 4,
+          custom_id: buildConfigModalFieldId(VOICE_NAME_FIELD, nonce),
+          style: TextInputStyle.Short,
+          max_length: VOICE_NAME_MAX_LENGTH,
+          required: true,
+          value: voiceName?.trim().slice(0, VOICE_NAME_MAX_LENGTH) || undefined,
         },
       },
     ],
@@ -166,6 +204,9 @@ export function buildConfigPersonaVoiceRemoteView(
   return {
     voices: voices.map((voice) => ({
       label: localizedRemoteVoiceLabel(locale, voice),
+      description: voice.isLibraryVoice
+        ? localizer(locale, "commands.config.panel.voice_page_paid_voice_description")
+        : undefined,
       fingerprint: catalogEntryFingerprint(voice),
       selected: voice.voiceId === selectedVoiceId,
     })),
@@ -193,9 +234,14 @@ function parseVoiceSelection(
   return null;
 }
 
-function isValidVoicePageStart(start: number, catalogLength: number, hasSelection: boolean): boolean {
+function isValidVoicePageStart(
+  start: number,
+  catalogLength: number,
+  list: PersonaVoiceList,
+  hasSelection: boolean,
+): boolean {
   if (!Number.isSafeInteger(start) || start < 0) return false;
-  const pageSize = VOICE_PAGE_SIZE - Number(hasSelection);
+  const pageSize = personaVoicePageSize(list, hasSelection);
   const pageCount = Math.max(1, Math.ceil(catalogLength / pageSize));
   const lastPageStart = (pageCount - 1) * pageSize;
   return start <= lastPageStart && start % pageSize === 0;
@@ -205,15 +251,19 @@ async function loadRemoteCatalog(
   persona: TomoriState,
   dependencies: ConfigRouteDependencies,
   locale: string,
-): Promise<{ voices: ElevenLabsVoiceCatalogEntry[]; view: ConfigPersonaVoiceRemoteView } | null> {
-  const mode = await resolveActiveVoiceMode(persona, dependencies);
-  if (mode.apiStyle !== "elevenlabs") return null;
-  const result = await withProviderUsageContext(mode.usageContext, () =>
-    dependencies.fetchElevenLabsVoiceCatalog(mode.apiKey),
+): Promise<{ voices: ElevenLabsVoiceCatalogEntry[]; view: ConfigPersonaVoiceRemoteView; fingerprint: string } | null> {
+  const credential = await resolveVoiceCatalogTarget(persona, dependencies);
+  if (!credential?.apiKey) return null;
+  const result = await withProviderUsageContext(credential.usageContext, () =>
+    dependencies.fetchElevenLabsVoiceCatalog(credential.apiKey),
   );
   if (!result.success || !result.voices?.length) return null;
   const voices = [...result.voices].sort((left, right) => left.name.localeCompare(right.name, "en"));
-  return { voices, view: buildConfigPersonaVoiceRemoteView(locale, voices, 0, persona.speech_voice_id) };
+  return {
+    voices,
+    view: buildConfigPersonaVoiceRemoteView(locale, voices, 0, persona.speech_voice_id),
+    fingerprint: speechTargetFingerprint(credential),
+  };
 }
 
 async function repaintVoice(
@@ -244,8 +294,10 @@ export async function handleConfigPersonaVoiceModalOpen(
   route: ConfigPanelRoute,
   dependencies: ConfigRouteDependencies,
   actor: ConfigActor,
+  submittedValue: string | null,
 ): Promise<boolean> {
-  if (!CONFIG_PERSONA_VOICE_MODAL_OPEN_ACTIONS.has(route.action)) return false;
+  const opensSampleUpload = route.action === "voice-select" && submittedValue === CONFIG_VOICE_SAMPLE_ADD_VALUE;
+  if (route.action !== "voice-design-open" && route.action !== "voice-name-open" && !opensSampleUpload) return false;
   if (!isConfigRouteAuthorized(route, actor)) {
     await replyPanelReceipt(interaction, deniedReceipt(route.locale));
     return true;
@@ -267,14 +319,23 @@ export async function handleConfigPersonaVoiceModalOpen(
     return true;
   }
 
+  if (route.action === "voice-name-open") {
+    await dependencies.showModal(
+      interaction,
+      buildNamedVoiceModal(route.locale, route.personaId, dependencies.createNonce(), persona.speech_voice_id),
+    );
+    return true;
+  }
   await dependencies.showModal(
     interaction,
-    buildVoiceDesignModal(
-      route.locale,
-      persona.persona_id as number,
-      dependencies.createNonce(),
-      persona.speech_voice_design_prompt,
-    ),
+    opensSampleUpload
+      ? buildConfigVoiceSampleAddModal(route.locale, dependencies.createNonce(), persona.persona_id as number)
+      : buildVoiceDesignModal(
+          route.locale,
+          persona.persona_id as number,
+          dependencies.createNonce(),
+          persona.speech_voice_design_prompt,
+        ),
   );
   return true;
 }
@@ -301,22 +362,11 @@ async function handleVoiceSelection(
   }
   const scope = current.scope;
   const persona = current.persona;
-  const mode = await resolveActiveVoiceMode(persona, context.dependencies);
-
-  if (mode.apiStyle === "tts-clone") {
-    const parsed = parseVoiceSelection(submittedValue);
+  const parsed = parseVoiceSelection(submittedValue);
+  if (parsed?.kind === "sample") {
     const samples = await context.dependencies.loadVoiceSamples(persona.server_id);
-    if (!parsed || parsed.kind === "remote") {
-      await repaintVoice(context, scope, persona.persona_id ?? null, { receipt: staleReceipt(context.route.locale) });
-      return;
-    }
     const sample = samples[parsed.index];
     if (!sample || sample.sample_id === undefined) {
-      await repaintVoice(context, scope, persona.persona_id ?? null, { receipt: staleReceipt(context.route.locale) });
-      return;
-    }
-    const writeMode = await resolveActiveVoiceMode(persona, context.dependencies);
-    if (writeMode.apiStyle !== "tts-clone") {
       await repaintVoice(context, scope, persona.persona_id ?? null, { receipt: staleReceipt(context.route.locale) });
       return;
     }
@@ -352,6 +402,10 @@ async function handleVoiceSelection(
     return;
   }
 
+  if (!parsed) {
+    await repaintVoice(context, scope, persona.persona_id ?? null, { receipt: staleReceipt(context.route.locale) });
+    return;
+  }
   const remote = await loadRemoteCatalog(persona, context.dependencies, context.route.locale);
   if (!remote) {
     await repaintVoice(context, scope, persona.persona_id ?? null, {
@@ -365,19 +419,6 @@ async function handleVoiceSelection(
     return;
   }
 
-  const parsed = parseVoiceSelection(submittedValue);
-  if (!parsed) {
-    await repaintVoice(context, scope, persona.persona_id ?? null, { remoteView: remote.view });
-    return;
-  }
-  if (parsed.kind !== "remote") {
-    await repaintVoice(context, scope, persona.persona_id ?? null, {
-      remoteView: remote.view,
-      receipt: staleReceipt(context.route.locale),
-    });
-    return;
-  }
-
   const chosenVoice = remote.voices[parsed.index];
   if (!chosenVoice || catalogEntryFingerprint(chosenVoice) !== parsed.fingerprint) {
     await repaintVoice(context, scope, persona.persona_id ?? null, {
@@ -387,8 +428,8 @@ async function handleVoiceSelection(
     return;
   }
 
-  const writeMode = await resolveActiveVoiceMode(persona, context.dependencies);
-  if (writeMode.apiStyle !== "elevenlabs") {
+  const target = await resolveVoiceCatalogTarget(persona, context.dependencies);
+  if (speechTargetFingerprint(target) !== remote.fingerprint) {
     await repaintVoice(context, scope, persona.persona_id ?? null, {
       remoteView: remote.view,
       receipt: staleReceipt(context.route.locale),
@@ -598,8 +639,105 @@ async function handleVoiceDesignRemove(context: ConfigPersonaVoiceRouteContext):
   });
 }
 
+async function handleVoiceSampleAssignSubmit(context: ConfigPersonaVoiceRouteContext): Promise<void> {
+  const locale = context.route.locale;
+  const before = await freshPersona(context);
+  if (!before) {
+    await repaintVoice(context, context.scope, null, { receipt: staleReceipt(locale) });
+    return;
+  }
+  if (!isConfigRouteAuthorized(context.route, before.scope.actor)) {
+    await repaintVoice(context, before.scope, before.persona.persona_id ?? null, { receipt: deniedReceipt(locale) });
+    return;
+  }
+  const writeFailed = receipt(
+    locale,
+    "error",
+    "commands.config.panel.write_failed_heading",
+    "commands.config.panel.write_failed_detail",
+  );
+  if (context.preflight?.status !== "valid") {
+    await repaintVoice(context, before.scope, before.persona.persona_id ?? null, { receipt: writeFailed });
+    return;
+  }
+
+  const { upload, sampleName, refText } = context.preflight;
+  let result: Awaited<ReturnType<ConfigRouteDependencies["addVoiceSample"]>>;
+  try {
+    result = await context.dependencies.addVoiceSample(
+      { serverId: before.persona.server_id, upload, sampleName, refText },
+      context.dependencies.voiceSampleAddDependencies,
+    );
+  } catch (error) {
+    await log.error("Config persona voice sample add failed", error, {
+      errorType: "InteractionRouteError",
+      metadata: { serverId: before.persona.server_id, personaId: before.persona.persona_id },
+    });
+    await repaintVoice(context, before.scope, before.persona.persona_id ?? null, { receipt: writeFailed });
+    return;
+  }
+  if (result.status !== "success") {
+    await repaintVoice(context, before.scope, before.persona.persona_id ?? null, {
+      receipt: voiceSampleReceipt(locale, result, sampleName),
+    });
+    return;
+  }
+
+  const unassigned = receipt(
+    locale,
+    "warning",
+    "commands.config.panel.voices.add.success_title",
+    "commands.config.panel.voice_assign.sample_added_unassigned_description",
+    { name: sampleName },
+  );
+  // Uploads can take many seconds, so the write rereads the row to keep voice edits made meanwhile.
+  const current = await freshPersona(context);
+  if (!current) {
+    const latestScope = (await context.dependencies.resolveScope(context.interaction, true)) ?? before.scope;
+    await repaintVoice(context, latestScope, null, { receipt: unassigned });
+    return;
+  }
+  const updated = await context.dependencies.setPersonaVoiceConfig(current.persona.persona_id as number, {
+    speech_voice_sample_id: result.sampleId,
+    speech_voice_name: sampleName,
+    speech_voice_id: current.persona.speech_voice_id ?? null,
+    speech_voice_design_prompt: current.persona.speech_voice_design_prompt ?? null,
+    voice_source_priority: current.persona.voice_source_priority,
+  });
+  if (!updated) {
+    await repaintVoice(context, current.scope, current.persona.persona_id ?? null, { receipt: unassigned });
+    return;
+  }
+
+  context.dependencies.invalidatePersonaVoiceCache(current.scope.serverDiscId);
+  const refreshedScope = (await context.dependencies.resolveScope(context.interaction, true)) ?? current.scope;
+  await repaintVoice(context, refreshedScope, current.persona.persona_id ?? null, {
+    receipt: receipt(
+      locale,
+      "success",
+      "commands.config.panel.voice_assign.success_title",
+      "commands.config.panel.voice_assign.sample_added_description",
+      {
+        persona: current.persona.persona_nickname,
+        name: sampleName,
+        ref_text_hint: localizer(
+          locale,
+          result.refText
+            ? "commands.config.panel.voices.add.ref_text_provided"
+            : "commands.config.panel.voices.add.ref_text_missing",
+        ),
+      },
+    ),
+  });
+}
+
 export async function handleConfigPersonaVoiceRoutes(context: ConfigPersonaVoiceRouteContext): Promise<boolean> {
   if (!CONFIG_PERSONA_VOICE_ACTIONS.has(context.route.action)) return false;
+
+  if (context.route.action === "voice-sample-assign-submit") {
+    await handleVoiceSampleAssignSubmit(context);
+    return true;
+  }
 
   if (context.route.action === "voice-design-submit") {
     await handleVoiceDesignSubmit(context);
@@ -631,6 +769,52 @@ export async function handleConfigPersonaVoiceRoutes(context: ConfigPersonaVoice
   }
   const scope = current.scope;
   const persona = current.persona;
+
+  if (context.route.action === "voice-name-submit") {
+    const modal = context.interaction as ModalSubmitInteraction;
+    const voiceName = modal.fields
+      .getTextInputValue(buildConfigModalFieldId(VOICE_NAME_FIELD, context.route.nonce))
+      .trim();
+    const active = await context.dependencies.resolveActiveSpeechEndpoint(persona.server_id, "clone");
+    if (
+      !voiceName ||
+      voiceName.length > VOICE_NAME_MAX_LENGTH ||
+      active?.endpoint?.api_style !== "openai-compatible-tts"
+    ) {
+      await repaintVoice(context, scope, persona.persona_id ?? null, { receipt: staleReceipt(context.route.locale) });
+      return true;
+    }
+    const updated = await context.dependencies.setPersonaVoiceConfig(context.route.personaId, {
+      speech_voice_id: voiceName,
+      speech_voice_name: voiceName,
+      speech_voice_sample_id: persona.speech_voice_sample_id ?? null,
+      speech_voice_design_prompt: persona.speech_voice_design_prompt ?? null,
+      voice_source_priority: persona.voice_source_priority,
+    });
+    if (updated) context.dependencies.invalidatePersonaVoiceCache(scope.serverDiscId);
+    await repaintVoice(
+      context,
+      (await context.dependencies.resolveScope(context.interaction, true)) ?? scope,
+      context.route.personaId,
+      {
+        receipt: updated
+          ? receipt(
+              context.route.locale,
+              "success",
+              "commands.config.panel.voice_assign.success_title",
+              "commands.config.panel.voice_assign.success_description",
+              { persona: persona.persona_nickname, voice: voiceName },
+            )
+          : receipt(
+              context.route.locale,
+              "error",
+              "commands.config.panel.write_failed_heading",
+              "commands.config.panel.write_failed_detail",
+            ),
+      },
+    );
+    return true;
+  }
 
   if (context.route.action === "voice-priority-design" || context.route.action === "voice-priority-clone") {
     const updated = await context.dependencies.setPersonaVoiceConfig(persona.persona_id as number, {
@@ -664,41 +848,43 @@ export async function handleConfigPersonaVoiceRoutes(context: ConfigPersonaVoice
     return true;
   }
 
-  if (context.route.action === "voice-page") {
-    const mode = await resolveActiveVoiceMode(persona, context.dependencies);
-    if (mode.apiStyle === "elevenlabs") {
-      const remote = await loadRemoteCatalog(persona, context.dependencies, context.route.locale);
-      if (!remote) {
-        await repaintVoice(context, scope, persona.persona_id ?? null, {
-          receipt: receipt(
-            context.route.locale,
-            "error",
-            "commands.config.panel.voice_assign.elevenlabs_voice_fetch_failed_title",
-            "commands.config.panel.voice_assign.elevenlabs_voice_fetch_failed_description",
-          ),
-        });
-        return true;
-      }
-      if (!isValidVoicePageStart(context.route.start, remote.voices.length, Boolean(persona.speech_voice_id?.trim()))) {
-        await repaintVoice(context, scope, persona.persona_id ?? null, {
-          remoteView: remote.view,
-          receipt: staleReceipt(context.route.locale),
-        });
-        return true;
-      }
+  if (context.route.action === "voice-provider-page") {
+    const remote = await loadRemoteCatalog(persona, context.dependencies, context.route.locale);
+    if (!remote) {
       await repaintVoice(context, scope, persona.persona_id ?? null, {
-        remoteView: { ...remote.view, pageStart: context.route.start },
+        receipt: receipt(
+          context.route.locale,
+          "error",
+          "commands.config.panel.voice_assign.elevenlabs_voice_fetch_failed_title",
+          "commands.config.panel.voice_assign.elevenlabs_voice_fetch_failed_description",
+        ),
       });
       return true;
     }
-    if (mode.apiStyle !== "tts-clone") {
+    if (
+      !isValidVoicePageStart(
+        context.route.start,
+        remote.voices.length,
+        "remote",
+        Boolean(persona.speech_voice_id?.trim()),
+      )
+    ) {
       await repaintVoice(context, scope, persona.persona_id ?? null, {
+        remoteView: remote.view,
         receipt: staleReceipt(context.route.locale),
       });
       return true;
     }
+    await repaintVoice(context, scope, persona.persona_id ?? null, {
+      remoteView: { ...remote.view, pageStart: context.route.start },
+    });
+    return true;
+  }
+  if (context.route.action === "voice-page") {
     const samples = await context.dependencies.loadVoiceSamples(persona.server_id);
-    if (!isValidVoicePageStart(context.route.start, samples.length, persona.speech_voice_sample_id != null)) {
+    if (
+      !isValidVoicePageStart(context.route.start, samples.length, "samples", persona.speech_voice_sample_id != null)
+    ) {
       await repaintVoice(context, scope, persona.persona_id ?? null, {
         personaVoicePageStart: 0,
         receipt: staleReceipt(context.route.locale),
@@ -719,24 +905,24 @@ export async function handleConfigPersonaVoiceRoutes(context: ConfigPersonaVoice
     await handleVoiceClear(context, submittedValue === "none:provider");
     return true;
   }
-  if (context.route.action === "voice-select" && !submittedValue) {
-    const mode = await resolveActiveVoiceMode(persona, context.dependencies);
-    if (mode.apiStyle === "elevenlabs") {
-      const remote = await loadRemoteCatalog(persona, context.dependencies, context.route.locale);
-      if (remote) {
-        await repaintVoice(context, scope, persona.persona_id ?? null, { remoteView: remote.view });
-        return true;
-      }
-      await repaintVoice(context, scope, persona.persona_id ?? null, {
-        receipt: receipt(
-          context.route.locale,
-          "error",
-          "commands.config.panel.voice_assign.elevenlabs_voice_fetch_failed_title",
-          "commands.config.panel.voice_assign.elevenlabs_voice_fetch_failed_description",
-        ),
-      });
-      return true;
-    }
+  if (context.route.action === "voice-provider-open" || (context.route.action === "voice-select" && !submittedValue)) {
+    const remote = await loadRemoteCatalog(persona, context.dependencies, context.route.locale);
+    await repaintVoice(
+      context,
+      scope,
+      persona.persona_id ?? null,
+      remote
+        ? { remoteView: remote.view }
+        : {
+            receipt: receipt(
+              context.route.locale,
+              "error",
+              "commands.config.panel.voice_assign.elevenlabs_voice_fetch_failed_title",
+              "commands.config.panel.voice_assign.elevenlabs_voice_fetch_failed_description",
+            ),
+          },
+    );
+    return true;
   }
 
   await handleVoiceSelection(context, scope, submittedValue);

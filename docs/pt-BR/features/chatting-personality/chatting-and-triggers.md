@@ -26,7 +26,13 @@ Os gerentes de servidor podem ativar Tentar Novamente e Continuar em `/config` >
 
 - `↻` refaz a resposta inteira, excluindo-a e pedindo para a mesma persona responder novamente. O bot precisa de `Gerenciar mensagens` para excluir respostas enviadas pela própria conta.
 - `→` pede para a mesma persona continuar em uma nova mensagem.
-- `Secundário Usado` mostra qual modelo respondeu e por que as tentativas anteriores falharam. Qualquer pessoa que consiga ver a linha pode abrir os detalhes, e a linha permanece visível. O botão pode aparecer mesmo quando Tentar Novamente e Continuar estão desativados.
+- `Secundário Usado` mostra qual modelo respondeu e por que as tentativas anteriores falharam. Qualquer pessoa que consiga ver a linha pode abrir os detalhes, e a linha permanece visível. Membros com `Gerenciar Servidor` também veem o erro completo de cada modelo do servidor que falhou, e somente você vê o erro completo do seu provedor pessoal. O botão pode aparecer mesmo quando Tentar Novamente e Continuar estão desativados.
+
+### Interrompendo uma resposta
+
+Enquanto ela responde a você, envie uma mensagem que contenha apenas uma expressão de parada, como `stop`, `wait`, `that's enough` ou `もういいよ`. Você pode adicionar o nome dela ou mencioná-la, como em `Tomori, stop`. Ela para sem responder e descarta as respostas na fila do canal, assim como `/kill`. Se estiver gerando imagem, vídeo ou áudio, ela publica o mesmo aviso de cobrança exibido por `/kill`. Apenas a pessoa a quem ela responde pode interrompê-la dessa forma.
+
+Uma mensagem mais longa, como `wait, I meant tomorrow`, não a interrompe. Ela considera a mensagem parte da conversa ao responder. Mensagens retransmitidas pelo Matrix ou por um bot proxy como o PluralKit não podem interromper uma resposta; use `/kill` nesses casos.
 
 ### Gerenciando Palavras-Gatilho
 <!-- anchor: managing-trigger-words -->
@@ -95,5 +101,5 @@ Quando DTM está ativo:
 Em `/help`, escolha `Comportamento` e depois `Modo de Gatilho Deliberado` para o resumo Discord.
 
 :::note
-O modo de gatilho deliberado (esta página) controla quando ela responde. O Modo Ferramenta Deliberada controla quais ferramentas são apresentadas ao modelo em um turno. Ambos são abreviados como "DTM" em Discord; consulte [Ferramentas e Extensões](/pt-BR/features/capabilities/tools-and-extensions/#deliberate-tool-mode).
+O modo de gatilho deliberado (esta página) controla quando ela responde. O Modo Ferramenta Deliberada controla quais ferramentas são apresentadas ao modelo em um turno. Ambos são abreviados como "DTM" em Discord; consulte [Ferramentas e Extensões](/features/capabilities/tools-and-extensions/deliberate-tool-mode/).
 :::

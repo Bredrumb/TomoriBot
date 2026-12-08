@@ -39,6 +39,7 @@ export default {
     fallback_used_details_description: `O espaço secundário {slot} respondeu com \`{success_model}\` após estas falhas anteriores:
 {failure_list}`,
     fallback_used_failure_line: `{index}. {model} falhou com {error_detail}`,
+    fallback_used_full_error_heading: `{index}. Erro completo de {model}`,
     fallback_used_details_button: `Secundário Usado`,
     fallback_used_personal_opt_out_footer: `Impeça que o modelo do servidor cubra as falhas do seu provedor pessoal em \`/personal config\` > Modelos > Reservas`,
     markdown_table: {

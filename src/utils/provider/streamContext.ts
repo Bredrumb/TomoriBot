@@ -30,6 +30,18 @@ export interface BuildStreamContextParams {
 
 export function buildStreamContext(params: BuildStreamContextParams): StreamContext {
   const { streamingContext } = params;
+  const requestTyping = streamingContext?.requestTyping;
+  const abortSignal = streamingContext?.abortSignal;
+  const onStreamProgress = streamingContext?.onStreamProgress;
+  let typingStart: Promise<void> | undefined;
+  const startVisibleTextTyping =
+    requestTyping &&
+    (async () => {
+      if (abortSignal?.aborted) return;
+      onStreamProgress?.();
+      await requestTyping("text");
+      if (!abortSignal?.aborted) onStreamProgress?.();
+    });
 
   return {
     deliveryMode: streamingContext?.deliveryMode ?? "persona",
@@ -52,7 +64,9 @@ export function buildStreamContext(params: BuildStreamContextParams): StreamCont
     textCredentialSource: streamingContext?.textCredentialSource,
     usageContext: streamingContext?.usageContext,
     suppressTextOutput: streamingContext?.suppressTextOutput,
+    discardProviderOutput: streamingContext?.discardProviderOutput,
     spokenTextTap: streamingContext?.spokenTextTap,
+    canPublishSpokenText: streamingContext?.canPublishSpokenText,
     holdResponseText: streamingContext?.holdResponseText,
     pendingResponseLimit: streamingContext?.pendingResponseLimit,
     rotationKeyRetriesUsed: streamingContext?.rotationKeyRetriesUsed,
@@ -70,8 +84,9 @@ export function buildStreamContext(params: BuildStreamContextParams): StreamCont
     mentionableUserIds: streamingContext?.mentionableUserIds,
     impersonatedSpeakerLabel: streamingContext?.impersonatedSpeakerLabel,
 
-    abortSignal: streamingContext?.abortSignal,
-    onStreamProgress: streamingContext?.onStreamProgress,
+    abortSignal,
+    onStreamProgress,
+    onVisibleText: startVisibleTextTyping && (() => (typingStart ??= startVisibleTextTyping())),
 
     emptyResponseRetryCount: streamingContext?.emptyResponseRetryCount,
 

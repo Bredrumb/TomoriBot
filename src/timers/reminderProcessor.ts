@@ -25,6 +25,7 @@ import { getCachedAllPersonas } from "../utils/cache/tomoriStateCache";
 import { getCachedBlacklistStatus, getCachedUserRow } from "../utils/cache/userCache";
 import { ensureDiscordUserMention, sendPersonaMention } from "../utils/discord/mentionHelper";
 import { seedTurnAnchor } from "@/utils/discord/turnAnchor";
+import { isMissingChannelAccessError } from "@/utils/discord/resolveSendableChannel";
 import { isBridgeUserId } from "../utils/bridges";
 import { sendMatrixReminderMention } from "../utils/bridges/matrix";
 import type { GenerationTurnResult, QueuedMessageDiscardReason } from "@/utils/chat/types";
@@ -214,9 +215,16 @@ export class ReminderProcessor {
       try {
         channel = await this.client.channels.fetch(reminder.channel_disc_id);
       } catch (error) {
-        if (!(error instanceof DiscordAPIError) || error.code !== RESTJSONErrorCodes.UnknownChannel) throw error;
+        const missingAccess = isMissingChannelAccessError(error);
+        if (!missingAccess && (!(error instanceof DiscordAPIError) || error.code !== RESTJSONErrorCodes.UnknownChannel))
+          throw error;
         assertScheduledWorkActive(work);
-        await this.handleReminderExecutionFailure(reminder, "Discord reported an unknown channel", work, false);
+        await this.handleReminderExecutionFailure(
+          reminder,
+          missingAccess ? "Discord denied access to the reminder channel" : "Discord reported an unknown channel",
+          work,
+          false,
+        );
         return;
       }
       assertScheduledWorkActive(work);
@@ -291,7 +299,6 @@ export class ReminderProcessor {
         isFromQueue: false,
         isManuallyTriggered: true,
         forceReason: false,
-        isStopResponse: false,
         reminderRecipientID: reminder.user_discord_id,
         reminderData: {
           reminder_purpose: reminder.reminder_purpose,

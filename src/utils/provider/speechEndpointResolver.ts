@@ -6,9 +6,13 @@ import {
 import { findProviderOption } from "@/utils/provider/providerOptionRegistry";
 import type { VoiceSourceMode } from "@/utils/speech/voiceSourceCapabilities";
 import { createHash } from "node:crypto";
-import type { CustomEndpointRow } from "@/types/db/schema";
+import type { OpenRouterModelScope } from "@/utils/db/repositories/LlmModelRepository";
+import { elevenLabsScriptMarkup } from "@/utils/audio/elevenLabsShared";
+import type { CustomEndpointRow, SpeechModelRow } from "@/types/db/schema";
+import { findOpenRouterSpeechModel } from "@/providers/openrouter/openrouterSpeechModels";
 import {
   loadActiveEndpoint,
+  loadElevenLabsSpeechSelection,
   loadEndpointCredentials,
   loadHostedSpeechSelection,
   loadHostedTranscriptionSelections,
@@ -25,24 +29,60 @@ import { llmModelRepo, llmProviderRepo } from "@/utils/db/repositories";
 import { GenerationModelUnavailableError, validateGenerationModelSelection } from "@/utils/provider/generationModels";
 import { supportsSpeechMode } from "@/utils/speech/voiceSourceCapabilities";
 
-export interface SpeechEndpointResult {
+interface SpeechEndpointResult {
   usageContext?: ProviderUsageContext;
   endpoint: CustomEndpointRow;
   // Sentinel empty string when requires_auth is false, since local endpoints with no auth require no key.
   apiKey: string;
 }
 
+export type HostedSpeechTarget = Omit<HostedSpeechSelection, "apiKey" | "keyVersion"> & {
+  kind: "hosted-model";
+  endpoint: null;
+  apiKey: string;
+  usageContext?: ProviderUsageContext;
+};
+
 export type SpeechTargetResult =
   | (SpeechEndpointResult & { kind: "custom-endpoint"; owner: { kind: "server"; ownerId: number } })
-  | (Omit<HostedSpeechSelection, "apiKey" | "keyVersion"> & {
-      kind: "hosted-model";
-      endpoint: null;
-      apiKey: string;
-      usageContext?: ProviderUsageContext;
-    });
+  | HostedSpeechTarget;
+
+export type ElevenLabsSpeechTarget = HostedSpeechTarget & { model: { provider: "elevenlabs" } };
+
+export interface SpeechTargets {
+  design: SpeechTargetResult | null;
+  clone: SpeechTargetResult | null;
+  elevenLabs?: ElevenLabsSpeechTarget;
+  denials?: Partial<Record<VoiceSourceMode, ProviderRequestDeniedError>>;
+}
+
+export function isElevenLabsTarget(target: SpeechTargetResult | null | undefined): target is ElevenLabsSpeechTarget {
+  return target?.kind === "hosted-model" && target.model.provider === "elevenlabs";
+}
+
+export function speechTargetForSource(
+  targets: SpeechTargets,
+  shape: "clone" | "design" | "server-voice" | "elevenlabs" | undefined,
+): SpeechTargetResult | null {
+  if (shape === "elevenlabs") return targets.elevenLabs ?? (isElevenLabsTarget(targets.clone) ? targets.clone : null);
+  if (shape === "server-voice") return targets.clone;
+  return shape ? targets[shape] : null;
+}
 
 export function speechTargetSource(target: SpeechTargetResult | null | undefined) {
   return target?.kind === "hosted-model" ? target.model : (target?.endpoint ?? null);
+}
+
+export function speechModelScriptMarkup(
+  model: Pick<SpeechModelRow, "provider" | "codename">,
+): "plain" | "bracket-tags" {
+  if (model.provider === "elevenlabs") return elevenLabsScriptMarkup(model.codename);
+  const spec = model.provider === "openrouter" ? findOpenRouterSpeechModel(model.codename) : null;
+  return spec?.shape === "clone" ? spec.scriptMarkup : "plain";
+}
+
+export function hostedSpeechScriptMarkup(target: HostedSpeechTarget): "plain" | "bracket-tags" {
+  return speechModelScriptMarkup(target.model);
 }
 
 export function speechTargetFingerprint(target: SpeechTargetResult | null | undefined): string {
@@ -83,55 +123,34 @@ export function speechTargetLabel(target: SpeechTargetResult | null | undefined)
   return target?.kind === "hosted-model" ? target.model.codename : (target?.endpoint.label ?? "ElevenLabs");
 }
 
-export async function resolveActiveEndpointByCapability(
+type SpeechEndpointResolution =
+  | { target: SpeechEndpointResult; failureReason?: never }
+  | { target: null; failureReason: "no_endpoint" | "missing_api_key" };
+
+async function resolveCustomSpeechEndpoint(
   serverId: number,
   capability: "speech" | "transcription" | VoiceSourceMode,
   connectionId?: number,
-): Promise<SpeechEndpointResult | null> {
+): Promise<SpeechEndpointResolution> {
+  const endpoint = await loadActiveEndpoint(serverId, capability, connectionId);
+  if (!endpoint?.connection_id) return { target: null, failureReason: "no_endpoint" };
+
+  if (!endpoint.requires_auth) return { target: { endpoint, apiKey: "" } };
+
   try {
-    const endpoint = await loadActiveEndpoint(serverId, capability, connectionId);
-    if (!endpoint?.connection_id) {
-      return null;
+    const configRow = await loadEndpointCredentials(serverId, buildCustomProviderName(endpoint.connection_id));
+    if (configRow?.api_key) {
+      const apiKey = await decryptApiKey(configRow.api_key, configRow.key_version);
+      if (apiKey) {
+        return {
+          target: { endpoint, apiKey, usageContext: await storedCredentialUsageContext(configRow.api_key, apiKey) },
+        };
+      }
     }
-
-    if (!endpoint.requires_auth) {
-      return { endpoint, apiKey: "" };
-    }
-
-    const providerName = buildCustomProviderName(endpoint.connection_id);
-    const configRow = await loadEndpointCredentials(serverId, providerName);
-
-    if (!configRow?.api_key) {
-      log.warn(
-        `[SpeechResolver] No credentials found for ${capability} endpoint "${endpoint.label}" on server ${serverId}`,
-      );
-      return null;
-    }
-
-    let apiKey: string;
-    try {
-      apiKey = await decryptApiKey(configRow.api_key, configRow.key_version);
-    } catch {
-      log.warn(`[SpeechResolver] Failed to decrypt credentials for ${capability} endpoint on server ${serverId}`);
-      return null;
-    }
-
-    if (!apiKey) {
-      return null;
-    }
-
-    return { endpoint, apiKey, usageContext: await storedCredentialUsageContext(configRow.api_key, apiKey) };
   } catch (error) {
-    log.warn(`[SpeechResolver] Error resolving ${capability} endpoint for server ${serverId}`, error);
-    return null;
+    log.warn("Speech endpoint credentials unavailable", error, { serverId, metadata: { capability } });
   }
-}
-
-async function resolveActiveSpeechEndpoint(
-  serverId: number,
-  mode: VoiceSourceMode,
-): Promise<SpeechEndpointResult | null> {
-  return resolveActiveEndpointByCapability(serverId, mode);
+  return { target: null, failureReason: "missing_api_key" };
 }
 
 export type TranscriptionTarget =
@@ -142,10 +161,23 @@ export type TranscriptionTarget =
       usageContext?: ProviderUsageContext;
     });
 
+export async function resolveRegisteredElevenLabsTarget(
+  owner: OpenRouterModelScope,
+): Promise<ElevenLabsSpeechTarget | null> {
+  try {
+    const selection = await loadElevenLabsSpeechSelection(owner);
+    const target = selection ? await resolveHostedSpeechTarget(selection) : null;
+    return isElevenLabsTarget(target) ? target : null;
+  } catch (error) {
+    log.warn("SpeechResolver: ElevenLabs credential unavailable", error, { metadata: { owner } });
+    return null;
+  }
+}
+
 async function decryptTranscriptionSelection(
   selection: HostedTranscriptionSelection | null,
 ): Promise<TranscriptionTarget | null> {
-  if (!selection) return null;
+  if (!selection?.apiKey || selection.model.is_deprecated) return null;
   try {
     const apiKey = await decryptApiKey(selection.apiKey, selection.keyVersion);
     return apiKey
@@ -167,37 +199,69 @@ async function decryptTranscriptionSelection(
   }
 }
 
-export async function resolveTranscriptionTargets(serverId: number, userId?: number): Promise<TranscriptionTarget[]> {
+async function resolveServerTranscription(
+  serverId: number,
+  selection: HostedTranscriptionSelection | null,
+  connectionId?: number,
+): Promise<{ target: TranscriptionTarget | null; failureReason?: "no_endpoint" | "missing_api_key" }> {
+  const hosted = connectionId === undefined ? await decryptTranscriptionSelection(selection) : null;
+  if (hosted) return { target: hosted };
+  const custom = await resolveCustomSpeechEndpoint(serverId, "transcription", connectionId);
+  if (custom.target) return { target: { ...custom.target, kind: "custom-endpoint" } };
+  return {
+    target: null,
+    failureReason: selection && connectionId === undefined ? "missing_api_key" : custom.failureReason,
+  };
+}
+
+export async function resolveConfiguredServerTranscriptionTarget(
+  serverId: number,
+): Promise<TranscriptionTarget | null> {
+  const { server } = await loadHostedTranscriptionSelections(serverId);
+  return (await resolveServerTranscription(serverId, server)).target;
+}
+
+export async function resolveTranscriptionRoute(
+  serverId: number,
+  userId: number | null,
+  serverConnectionId?: number,
+): Promise<{ targets: TranscriptionTarget[]; failureReason?: "no_endpoint" | "missing_api_key" }> {
   const [selections, policy] = await Promise.all([
-    loadHostedTranscriptionSelections(serverId, userId),
-    userId === undefined ? null : loadSpeechRoutingPolicy(serverId, userId),
+    loadHostedTranscriptionSelections(serverId, userId ?? undefined),
+    loadSpeechRoutingPolicy(serverId, userId),
   ]);
   const personal = await decryptTranscriptionSelection(selections.personal);
-  if (policy && !policy.serverAllowed) return personal ? [personal] : [];
-  if (personal && policy && !policy.fallbackEnabled) return [personal];
-  const server =
-    (await decryptTranscriptionSelection(selections.server)) ??
-    (await resolveActiveEndpointByCapability(serverId, "transcription").then((endpoint) =>
-      endpoint ? { ...endpoint, kind: "custom-endpoint" as const } : null,
-    ));
-  return [personal, server].filter((target): target is TranscriptionTarget => target !== null);
+  if (!policy.serverAllowed || (selections.personal && !policy.fallbackEnabled)) {
+    return personal ? { targets: [personal] } : { targets: [], failureReason: "missing_api_key" };
+  }
+
+  const server = await resolveServerTranscription(serverId, selections.server, serverConnectionId);
+  const targets = [personal, server.target].filter((target): target is TranscriptionTarget => target !== null);
+  if (targets.length > 0) return { targets };
+
+  return { targets, failureReason: selections.personal ? "missing_api_key" : server.failureReason };
+}
+
+export async function resolveTranscriptionTargets(
+  serverId: number,
+  userId: number | null,
+): Promise<TranscriptionTarget[]> {
+  return (await resolveTranscriptionRoute(serverId, userId)).targets;
 }
 
 export async function resolveSpeechTargets(
   serverId: number,
-  userId?: number,
+  userId?: number | null,
   modelSelection?: GenerationModelSelection | null,
-): Promise<{
-  design: SpeechTargetResult | null;
-  clone: SpeechTargetResult | null;
-  denials?: Partial<Record<VoiceSourceMode, ProviderRequestDeniedError>>;
-}> {
+  hasElevenLabsVoice = false,
+  serverConnectionId?: number,
+): Promise<SpeechTargets & { failureReason?: "no_endpoint" | "missing_api_key" }> {
   if (modelSelection) {
     if (modelSelection.kind !== "speech" && modelSelection.kind !== "speech-endpoint")
       throw new GenerationModelUnavailableError();
     await validateGenerationModelSelection(serverId, userId ?? null, modelSelection);
     const saved =
-      modelSelection.source === "personal" && userId !== undefined
+      modelSelection.source === "personal" && userId != null
         ? await llmProviderRepo.loadUserSavedProviderConfig(userId, modelSelection.provider)
         : modelSelection.source === "server"
           ? await llmProviderRepo.loadSavedProviderConfig(serverId, modelSelection.provider)
@@ -240,15 +304,28 @@ export async function resolveSpeechTargets(
       clone: source && supportsSpeechMode(source, "clone") ? target : null,
     };
   }
-  const serverAllowed = userId === undefined || (await loadSpeechRoutingPolicy(serverId, userId)).serverAllowed;
+  const policy = userId === undefined ? null : await loadSpeechRoutingPolicy(serverId, userId);
+  const modes = ["design", "clone"] as const;
+  const [designSelection, cloneSelection] = await Promise.all(
+    modes.map((mode) => loadHostedSpeechSelection(serverId, mode, userId ?? undefined)),
+  );
+  const personalSelected = [designSelection, cloneSelection].some((selection) => selection?.owner.kind === "personal");
+  const allowServer = (!policy || policy.serverAllowed) && (policy?.fallbackEnabled !== false || !personalSelected);
+  const override =
+    allowServer && serverConnectionId !== undefined
+      ? await resolveCustomSpeechEndpoint(serverId, "speech", serverConnectionId)
+      : null;
   const denials: Partial<Record<VoiceSourceMode, ProviderRequestDeniedError>> = {};
-  async function resolve(mode: VoiceSourceMode): Promise<SpeechTargetResult | null> {
-    const hosted = await loadHostedSpeechSelection(serverId, mode, userId);
-    if (hosted) {
-      if (hosted.owner.kind === "server" && !serverAllowed) return null;
+  let missingKey = !allowServer;
+  async function resolve(
+    mode: VoiceSourceMode,
+    hosted: HostedSpeechSelection | null,
+  ): Promise<SpeechTargetResult | null> {
+    if (hosted?.owner.kind === "personal" || (hosted && allowServer && !override)) {
       try {
         return await resolveHostedSpeechTarget(hosted);
       } catch (error) {
+        missingKey = true;
         const denied = findProviderRequestDeniedError(error);
         if (denied) denials[mode] = denied;
         log.warn("SpeechResolver: hosted credential unavailable", error, {
@@ -258,17 +335,34 @@ export async function resolveSpeechTargets(
         return null;
       }
     }
-    if (!serverAllowed) return null;
-    const endpoint = await resolveActiveSpeechEndpoint(serverId, mode);
-    return endpoint ? { ...endpoint, kind: "custom-endpoint", owner: { kind: "server", ownerId: serverId } } : null;
+    if (!allowServer) return null;
+    const resolution = override ?? (await resolveCustomSpeechEndpoint(serverId, mode));
+    if (resolution.failureReason === "missing_api_key") missingKey = true;
+    const endpoint = resolution.target;
+    return endpoint && supportsSpeechMode(endpoint.endpoint, mode)
+      ? { ...endpoint, kind: "custom-endpoint", owner: { kind: "server", ownerId: serverId } }
+      : null;
   }
-  const [design, clone] = await Promise.all([resolve("design"), resolve("clone")]);
-  return { design, clone, ...(Object.keys(denials).length > 0 ? { denials } : {}) };
+  const [design, clone] = await Promise.all([resolve("design", designSelection), resolve("clone", cloneSelection)]);
+  const cloneElevenLabs = isElevenLabsTarget(clone) ? clone : null;
+  const elevenLabs = hasElevenLabsVoice
+    ? ((cloneElevenLabs?.owner.kind === "personal" ? cloneElevenLabs : null) ??
+      (userId == null ? null : await resolveRegisteredElevenLabsTarget({ kind: "personal", ownerId: userId })) ??
+      (allowServer && serverConnectionId === undefined
+        ? (cloneElevenLabs ?? (await resolveRegisteredElevenLabsTarget({ kind: "server", ownerId: serverId })))
+        : null))
+    : null;
+  return {
+    design,
+    clone,
+    ...(elevenLabs ? { elevenLabs } : {}),
+    ...(!design && !clone ? { failureReason: missingKey ? "missing_api_key" : "no_endpoint" } : {}),
+    ...(Object.keys(denials).length > 0 ? { denials } : {}),
+  };
 }
 
-async function resolveHostedSpeechTarget(
-  hosted: HostedSpeechSelection,
-): Promise<Extract<SpeechTargetResult, { kind: "hosted-model" }>> {
+async function resolveHostedSpeechTarget(hosted: HostedSpeechSelection): Promise<HostedSpeechTarget> {
+  if (hosted.model.is_deprecated) throw new GenerationModelUnavailableError();
   const option = findProviderOption(hosted.credentialProvider);
   let apiKey: string | null = null;
   let usageContext: ProviderUsageContext | undefined;
@@ -293,13 +387,4 @@ async function resolveHostedSpeechTarget(
   }
   if (!apiKey) throw new GenerationModelUnavailableError();
   return { ...hosted, kind: "hosted-model", endpoint: null, apiKey, usageContext };
-}
-
-// Reject stale or foreign selections so a turn cannot use another server's endpoint.
-export async function resolveSpeechEndpointById(
-  serverId: number,
-  capability: "speech" | "transcription",
-  connectionId: number,
-): Promise<SpeechEndpointResult | null> {
-  return resolveActiveEndpointByCapability(serverId, capability, connectionId);
 }

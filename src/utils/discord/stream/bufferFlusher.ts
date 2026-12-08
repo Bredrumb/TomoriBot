@@ -26,6 +26,8 @@ type StreamBufferFlusherDependencies = {
   segmentProcessor: StreamSegmentProcessor;
 };
 
+const PLAIN_PROSE_PATTERN = /^\p{L}[\p{L}\p{M}\p{N}\p{Zs}\t'’.,!?…、。！？-]+$/u;
+
 export class StreamBufferFlusher {
   public constructor(private readonly deps: StreamBufferFlusherDependencies) {}
 
@@ -38,7 +40,8 @@ export class StreamBufferFlusher {
     state: StreamState,
     metrics: StreamMetrics,
   ): Promise<void> {
-    if (!context.holdResponseText) log.info(`Stream API: Raw chunk received: "${textContent}"`);
+    if (!context.holdResponseText && !context.spokenTextTap)
+      log.info(`Stream API: Raw chunk received: "${textContent}"`);
 
     const normalizedTextContent = this.deduplicateIncomingTextChunk(textContent, state);
     if (normalizedTextContent !== textContent) {
@@ -52,18 +55,20 @@ export class StreamBufferFlusher {
       context.currentTurnModelParts.push({ text: normalizedTextContent });
     }
 
+    // Run the speech filter before suppression so split hidden tags can close in voice-only replies.
+    const spokenText = context.spokenTextTap?.(normalizedTextContent);
     if (context.suppressTextOutput) {
+      state.accumulatedText += spokenText ?? "";
       return;
     }
 
-    // The speech filter needs every boundary, including hidden-block closers and their visible suffixes.
-    context.spokenTextTap?.(normalizedTextContent);
+    const visibleText = spokenText ?? normalizedTextContent;
     if (state.isInsideThinkBlock) {
-      state.thinkBlockBuffer += normalizedTextContent;
+      state.thinkBlockBuffer += visibleText;
     } else if (state.isInsideDetailsBlock) {
-      state.detailsBlockBuffer += normalizedTextContent;
+      state.detailsBlockBuffer += visibleText;
     } else {
-      state.buffer += normalizedTextContent;
+      state.buffer += visibleText;
     }
     metrics.totalCharacters += normalizedTextContent.length;
 
@@ -156,6 +161,27 @@ export class StreamBufferFlusher {
         state,
       );
     }
+
+    if (
+      context.onVisibleText &&
+      !context.abortSignal?.aborted &&
+      !state.isInsideThinkBlock &&
+      !state.isInsideDetailsBlock &&
+      !state.isInsideCodeBlock &&
+      !state.hasSemanticMarkers &&
+      !this.deps.hasStopRequest(context.channel.id) &&
+      (!state.prefillTarget || state.prefillMatched === state.prefillTarget.length)
+    ) {
+      const text = state.buffer.trim();
+      const prefix = text.toLowerCase();
+      if (
+        PLAIN_PROSE_PATTERN.test(text) &&
+        ![textConfig.botName, ...textConfig.botNameAliases].some((name) => name.toLowerCase().startsWith(prefix)) &&
+        !Array.from(textConfig.registeredSpeakerNamesLower).some((name) => name.startsWith(prefix))
+      ) {
+        await context.onVisibleText();
+      }
+    }
   }
 
   public async flushFinalBuffer(
@@ -164,6 +190,12 @@ export class StreamBufferFlusher {
     typingConfig: TypingSimulationConfig,
     context: StreamContext,
   ): Promise<void> {
+    const spokenTail = context.spokenTextTap?.("", true) ?? "";
+    if (context.suppressTextOutput) {
+      state.accumulatedText += spokenTail;
+      return;
+    }
+    state.buffer += spokenTail;
     if (state.buffer.length > 0) {
       const blockStatus = state.isInsideCodeBlock
         ? "still in code block"

@@ -6,7 +6,7 @@ import {
   type MediaDescriptor,
   type StructuredContextItem,
 } from "@/types/misc/context";
-import type { AssembledServerConfig, TomoriState } from "@/types/db/schema";
+import type { AssembledServerConfig, CustomExpressionRow, TomoriState } from "@/types/db/schema";
 import { normalizeMessageFetchLimit } from "@/utils/discord/messageFetchLimit";
 import { log } from "@/utils/misc/logger";
 import { memoryGuard } from "@/utils/security/rateLimiter";
@@ -20,6 +20,7 @@ import {
   getLastImageOccurrenceIndices,
   getRenderedImageMessageIdsWithinWindow,
   isCountedRenderedImageAttachment,
+  collectStickerNames,
   MEDIA_IMAGE_MESSAGE_LIMIT,
   pushDialogueHistoryContextItem,
 } from "./history";
@@ -33,6 +34,10 @@ import { buildDateSpacer } from "./timeAwareness";
 export const DOCUMENT_HINT_TEMPLATE =
   "[System: A file named `{filename}` is attached (message ID: {media_id}).{{if tool:read_file}} Use {document_tool} with this message ID to read its contents, only if needed.{{else}} Its contents are not available to you right now, so do not guess them.{{/if}}]";
 
+// Sticker names are user-controlled, so {sticker_names} is filled only after tool macros expand.
+export const STICKER_HINT_TEMPLATE =
+  "[System: This is {sticker_names}. You can send stickers too with {sticker_tool} whenever one fits the moment.]";
+
 export async function appendDialogueHistoryContext(params: {
   contextItems: StructuredContextItem[];
   client: Client;
@@ -45,6 +50,7 @@ export async function appendDialogueHistoryContext(params: {
   reunionNote?: string | null;
   dateSpacerTemplate?: string | null;
   documentHintTemplate: string;
+  stickerHint?: { template: string; customExpressions: readonly CustomExpressionRow[] } | null;
   includeTimestamps: boolean;
   isUserImpersonation: boolean;
   impersonatedUserId?: string;
@@ -207,6 +213,7 @@ export async function appendDialogueHistoryContext(params: {
       hasMediaDescriptors: mediaDescriptors.length > 0,
       mediaAttributionHint,
     });
+    appendStickerHintPart({ ...params, msg, parts });
     appendDocumentHintParts({ ...params, msg, parts });
     const firstItemIndex = params.contextItems.length;
 
@@ -269,6 +276,19 @@ export function sliceToRecentSpeakerTurns(
   }
   if (starts.length <= turns) return messages;
   return messages.slice(starts[starts.length - turns]);
+}
+
+function appendStickerHintPart(params: {
+  msg: SimplifiedMessageForContext;
+  parts: ContextPart[];
+  stickerHint?: Parameters<typeof appendDialogueHistoryContext>[0]["stickerHint"];
+}): void {
+  if (!params.stickerHint) return;
+  const names = collectStickerNames(params.msg, params.stickerHint.customExpressions);
+  if (names.length === 0) return;
+  const quoted = names.map((name) => `"${name}"`).join(", ");
+  const label = names.length === 1 ? `the sticker ${quoted}` : `the stickers ${quoted}`;
+  params.parts.push({ type: "text", text: params.stickerHint.template.replace("{sticker_names}", () => label) });
 }
 
 function appendDocumentHintParts(params: {

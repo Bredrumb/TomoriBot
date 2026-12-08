@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import { Collection, type Attachment, type Message } from "discord.js";
 import type { TranscriptionModelRow } from "@/types/db/schema";
-import { transcribeMessageAudioAttachment } from "@/utils/audio/audioAttachmentTranscription";
+import { transcribeAudioBuffer, transcribeMessageAudioAttachment } from "@/utils/audio/audioAttachmentTranscription";
 import * as ffmpegConvert from "@/utils/audio/ffmpegConvert";
 import { log } from "@/utils/misc/logger";
 import * as speechEndpointResolver from "@/utils/provider/speechEndpointResolver";
@@ -83,7 +83,7 @@ describe("Hosted transcription", () => {
     );
     respond = () => Response.json({ text: "  hello   there ", usage: { seconds: 2, cost: 0.0001 } });
 
-    const result = await transcribeMessageAudioAttachment(audioMessage(), SERVER_ID);
+    const result = await transcribeMessageAudioAttachment(audioMessage(), SERVER_ID, null);
 
     expect(result.transcriptText).toBe("hello there");
     expect(requests).toHaveLength(1);
@@ -92,6 +92,23 @@ describe("Hosted transcription", () => {
       model: "openai/whisper-large-v3-turbo",
       input_audio: { data: MP3.toString("base64"), format: "mp3" },
     });
+  });
+
+  it("uses the same hosted request for a live clip and stops on empty speech", async () => {
+    respond = () => Response.json({ text: "  " });
+    const result = await transcribeAudioBuffer({
+      serverId: SERVER_ID,
+      userId: USER_ID,
+      filename: "voice-turn.wav",
+      mimeType: "audio/wav",
+      audioBuffer: Buffer.from("voice-clip"),
+      targets: [
+        hostedTarget("openrouter", "openai/whisper-large-v3-turbo", "personal"),
+        hostedTarget("google", "gemini-3.5-transcribe", "server"),
+      ],
+    });
+    expect(result.failureReason).toBe("empty_transcript");
+    expect(requests.map(({ body }) => body.model)).toEqual(["openai/whisper-large-v3-turbo"]);
   });
 
   it("falls back from a failed personal model to the server model", async () => {

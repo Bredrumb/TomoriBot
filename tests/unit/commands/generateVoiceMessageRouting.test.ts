@@ -12,7 +12,6 @@ import * as realMetadata from "@/utils/audio/voiceMessageMetadata";
 import * as realModals from "@/utils/discord/ui/modals";
 import * as realWhitelist from "@/utils/cache/channelWhitelistCache";
 import * as realSpotlight from "@/utils/cache/personalSpotlightCache";
-import * as realCrypto from "@/utils/security/crypto";
 import { createPersona, createUserRow } from "../../helpers/fixtures";
 import { makeFakeInteraction } from "../../helpers/fakeInteraction";
 import { createScopedModuleMocker } from "../../helpers/mockSurface";
@@ -50,7 +49,6 @@ const clone: CustomEndpointRow = {
   endpoint_url: "http://127.0.0.1:9002",
   extra_config: { voice_mode: "clone", script_markup: "plain" },
 };
-let cloneEndpoint = clone;
 let hostedTargets: Awaited<ReturnType<typeof realTargets.resolveSpeechTargets>> | null = null;
 const resolvedUserIds: Array<number | undefined> = [];
 function customTarget(endpoint: CustomEndpointRow): realTargets.SpeechTargetResult {
@@ -75,6 +73,23 @@ function hostedTarget(mode: "design" | "clone", personal = false): realTargets.S
       provider: mode === "design" ? "google" : "openrouter",
       voice_mode: mode,
       codename: mode === "design" ? "gemini-3.8-flash-tts" : "fish-audio/s2.1-pro",
+    }),
+  };
+}
+function elevenLabsTarget(): realTargets.SpeechTargetResult {
+  return {
+    kind: "hosted-model",
+    endpoint: null,
+    owner: { kind: "server", ownerId: 1 },
+    credentialId: 11,
+    credentialRevision: 1,
+    credentialProvider: "elevenlabs",
+    apiKey: "synthetic-key",
+    model: speechModelSchema.parse({
+      speech_model_id: 3,
+      provider: "elevenlabs",
+      voice_mode: "clone",
+      codename: "eleven_v4",
     }),
   };
 }
@@ -124,7 +139,7 @@ scoped.module("@/utils/provider/speechEndpointResolver", () => ({
     return (
       hostedTargets ?? {
         design: customTarget(changeTarget ? { ...design, custom_endpoint_id: 3 } : design),
-        clone: customTarget(cloneEndpoint),
+        clone: customTarget(clone),
       }
     );
   },
@@ -204,21 +219,13 @@ async function run(
   requests.length = 0;
   synthesisResultOverride = options.synthesisResult ?? {};
   resolvedUserIds.length = 0;
-  hostedTargets = options.targets ?? null;
+  hostedTargets =
+    options.targets ?? (options.elevenLabs ? { design: customTarget(design), clone: elevenLabsTarget() } : null);
   selectedSource = options.source ?? null;
   changeTarget = false;
   failSynthesis = options.synthesisFailure ?? false;
   failDelivery = options.deliveryFailure ?? false;
   unconfirmedDelivery = options.unconfirmedDelivery ?? false;
-  cloneEndpoint = options.elevenLabs
-    ? {
-        ...clone,
-        api_style: "elevenlabs",
-        endpoint_url: "https://api.elevenlabs.io",
-        requires_auth: true,
-        extra_config: {},
-      }
-    : clone;
   persona = createPersona({
     speech_voice_sample_id: options.elevenLabs || options.sourceOnly === "design" ? null : 12,
     speech_voice_design_prompt: options.elevenLabs || options.sourceOnly === "clone" ? null : "Warm voice",
@@ -233,7 +240,6 @@ async function run(
     if (options.replacementVoiceId) persona = { ...persona, speech_voice_id: options.replacementVoiceId };
   };
   spyOn(statRepository, "recordStat").mockImplementation(() => undefined);
-  spyOn(realCrypto, "getOptApiKey").mockResolvedValue(null);
   spyOn(personaRepository, "loadAllForServer").mockImplementation(async () => [persona]);
   spyOn(cooldownRepository, "checkMessageTriggerCooldownWithWhitelist").mockResolvedValue({
     isOnCooldown: false,

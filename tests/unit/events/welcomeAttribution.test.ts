@@ -163,7 +163,6 @@ async function runWelcome(privacyLevel = PrivacyLevel.MINIMAL, takeHandoff = fal
         channelId: channel.id,
         lockEntry,
         completedMessageId: message.id,
-        handleStopResponse: async () => {},
         processQueuedMessage: async () => {},
       });
       const postReleaseEcho = await evaluateChatAdmission(

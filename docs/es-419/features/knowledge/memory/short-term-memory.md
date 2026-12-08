@@ -12,10 +12,11 @@ un contexto de trabajo temporal:
 - **Contexto entre canales:** Recuerda conversaciones recientes de otros canales, y entre servidores cuando el
   recuerdo entre servidores está habilitado.
 
-Ella solo recuerda las conversaciones en las que participó. Solo actualiza el resumen de un canal cuando responde,
-y en ningún otro momento, por lo que un canal concurrido donde nadie habla con ella no deja ninguna memoria. La
-memoria a corto plazo de cada canal caduca después de 24 horas de forma predeterminada. Si optas por no participar
-en `/personal config`, tus mensajes quedan excluidos de la memoria a corto plazo.
+TomoriBot conserva memoria a corto plazo de las conversaciones en las que participa. La configuración del servidor habilita los resúmenes automáticos de forma predeterminada, con un resumen cada 10 respuestas. El resumen se ejecuta en segundo plano como una solicitud separada al mismo modelo, por lo que tu respuesta llega sin esperarlo. La solicitud adicional se factura a la misma clave de API que la respuesta, incluida tu clave personal si la usaste.
+
+Los resúmenes automáticos funcionan con el uso de herramientas desactivado y con modelos que no pueden llamar herramientas. El proveedor debe admitir resúmenes de conversación. NovelAI aún puede recordar la memoria a corto plazo y usar resúmenes que edites manualmente.
+
+La memoria a corto plazo caduca tras un periodo de inactividad. Si optas por no participar en `/personal config`, tus mensajes quedan excluidos de ella.
 
 La memoria a corto plazo reciente y la memoria que contiene contenido de otros canales se ubican justo arriba de los
 cuatro turnos de diálogo más recientes. La memoria más antigua de este canal permanece arriba de la conversación en
@@ -44,8 +45,7 @@ STM de sus canales privados puede salir.
 <!-- anchor: managing-short-term-memory -->
 
 Puedes ver o corregir el resumen del canal actual en `/config` > `Persona` > `Memorias`. Los administradores del
-servidor pueden ajustar los parámetros o deshabilitar la memoria a corto plazo en `/config` > `Comportamiento` >
-`Memoria avanzada`, y revisar o borrar los resúmenes de canales activos en `/memories` > `Corto plazo`.
+servidor pueden cambiar la frecuencia de actualización de los resúmenes, establecer instrucciones propias para el resumidor o desactivar los resúmenes automáticos en `/config` > `Comportamiento` > `Memoria avanzada`. Pueden revisar o borrar los resúmenes de canales activos en `/memories` > `Corto plazo`.
 `/refresh` borra la memoria del canal actual.
 
 Usa `{@userId}` en un resumen o categoría para insertar el apodo actual específico de esa persona

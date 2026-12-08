@@ -35,6 +35,7 @@ import {
   getEffectiveAttachmentContentType,
   isSupportedImageAttachmentContentType,
   isSupportedVideoAttachmentContentType,
+  takeWebhookStickerLink,
 } from "@/utils/chat/contextMedia";
 import { llmProviderRepo, userNamingRepository, userRepository } from "@/utils/db/repositories";
 import { userPersonaNamingPairKey } from "@/utils/db/repositories/UserNamingRepository";
@@ -388,6 +389,7 @@ export interface PromptInspection {
   modelName: string;
   channelId: string;
   channelName: string;
+  isRpChannel: boolean;
   presetName: string | null;
   capturedAt: string;
   contextItems: StructuredContextItem[];
@@ -523,6 +525,8 @@ export async function assemblePromptInspection(request: PromptInspectionRequest)
       componentMediaCounts.videoCount > 0;
 
     if (appendStickersFromMessage(message, imageAttachments) > 0) hasLocalMedia = true;
+    const postedStickerLink = authorType === "persona" ? takeWebhookStickerLink(message, imageAttachments) : null;
+    if (postedStickerLink) hasLocalMedia = true;
 
     if (message.content) {
       for (const pattern of YOUTUBE_URL_PATTERNS) {
@@ -607,7 +611,7 @@ export async function assemblePromptInspection(request: PromptInspectionRequest)
       }
     }
 
-    const baseContent = message.content?.trim() ? message.content : "";
+    const baseContent = !postedStickerLink && message.content?.trim() ? message.content : "";
     const combinedContent = [baseContent, ...embedTextSegments].filter((s) => s.length > 0).join("\n");
     const messageContent = combinedContent.length > 0 ? combinedContent : null;
     const completionContent = [baseContent, ...completionSegments].filter(Boolean).join("\n");
@@ -876,6 +880,7 @@ export async function assemblePromptInspection(request: PromptInspectionRequest)
     modelName: answeringState.llm.llm_codename,
     channelId: textChannel.id,
     channelName,
+    isRpChannel,
     presetName: presetData?.preset.preset_name ?? null,
     capturedAt: new Date().toISOString(),
     contextItems: novelaiRequest?.contextItems ?? truncation?.truncated ?? resolvedContextItems,

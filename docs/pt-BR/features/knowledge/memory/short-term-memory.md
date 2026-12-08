@@ -10,7 +10,11 @@ A TomoriBot lê mensagens recentes no canal ativo. A memória de curto prazo (ST
 - **Contexto do canal:** Reforça o tópico ou a situação em andamento no canal atual.
 - **Contexto entre canais:** Recorda conversas recentes de outros canais, e entre servidores quando a recordação entre servidores estiver ativada.
 
-Ela só se lembra de conversas das quais participou. Ela atualiza o resumo de um canal quando responde, e em nenhum outro momento, portanto um canal movimentado onde ninguém fala com ela não deixa memória. A memória de curto prazo de cada canal expira após 24 horas por padrão. Se você optar por não participar em `/personal config`, suas mensagens serão excluídas da memória de curto prazo.
+A TomoriBot mantém memória de curto prazo das conversas das quais participa. A configuração do servidor ativa resumos automáticos por padrão, com um resumo a cada 10 respostas. O resumo é gerado em segundo plano, em uma solicitação separada ao mesmo modelo, sem atrasar a resposta. A solicitação adicional é cobrada da mesma chave de API usada na resposta, inclusive sua chave pessoal, se você usou uma.
+
+Os resumos automáticos funcionam com o uso de ferramentas desativado e com modelos que não podem chamá-las. O provedor precisa oferecer suporte a resumos de conversa. O NovelAI ainda pode recordar a memória de curto prazo e usar resumos editados manualmente.
+
+A memória de curto prazo expira após um período de inatividade. Se você optar por não participar em `/personal config`, suas mensagens serão excluídas dela.
 
 A memória de curto prazo recente e a memória que carrega o conteúdo de outros canais ficam logo acima dos quatro turnos de fala mais recentes. A memória mais antiga deste canal permanece acima da conversa na configuração padrão. Uma profundidade configurada menor pode manter o conteúdo mais próximo da mensagem mais recente. Veja [Por Dentro do Prompt](/features/knowledge/inside-the-prompt/) para a disposição completa.
 
@@ -27,7 +31,7 @@ Canais que restringem a visualização por meio de permissões do Discord são p
 <!-- anchor: managing-short-term-memory -->
 
 Você pode visualizar ou corrigir o resumo do canal atual em `/config` > `Persona` > `Memórias`.
-Quem gerencia o servidor pode ajustar parâmetros ou desativar a memória de curto prazo em `/config` > `Behavior` > `Advanced Memory`, e revisar ou limpar resumos de canais ativos em `/memories` > `Short-Term`.
+Quem gerencia o servidor pode mudar a frequência dos resumos, definir instruções próprias para a geração ou desativar os resumos automáticos em `/config` > `Comportamento` > `Memória Avançada`. Também pode revisar ou limpar resumos de canais ativos em `/memories` > `Curto Prazo`.
 `/refresh` limpa a memória do canal atual.
 
 Use `{@userId}` em um resumo ou categoria para inserir o apelido atual específico da persona dessa pessoa

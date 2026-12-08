@@ -106,7 +106,11 @@ export interface StreamingContext {
   replyWillBeSpoken?: boolean;
   replySpeakerTurns?: number;
   spokenHistory?: readonly SimplifiedMessageForContext[];
-  spokenTextTap?: (chunk: string) => void;
+  spokenTextTap?: (chunk: string, final?: boolean) => string;
+  canPublishSpokenText?: () => Promise<boolean>;
+  spokenReplyStarted?: () => boolean;
+  admitSpokenTurn?: () => Promise<boolean>;
+  continuingSpokenTurn?: boolean;
   deliberateToolAllowedNames?: string[];
   disableReminderTool?: boolean;
   disableTaskCreation?: boolean;
@@ -129,8 +133,8 @@ export interface StreamingContext {
   impersonatedSpeakerLabel?: string;
   holdResponseText?: boolean;
   pendingResponseLimit?: import("@/types/stream/pendingResponse").PendingResponseLimit;
-  // Hides Discord output during NAI tool retries so repeated text stays hidden while model state stays coherent.
   suppressTextOutput?: boolean;
+  discardProviderOutput?: boolean;
   // Provider adapters forward this signal to the underlying HTTP request so an SDK call timeout aborts the in-flight
   // stream.
   abortSignal?: AbortSignal;
@@ -139,6 +143,7 @@ export interface StreamingContext {
   emptyResponseRetryCount?: number;
   // Adapters invoke this on visible or provider-side stream progress, so outer watchdogs can refresh their timers.
   onStreamProgress?: () => void;
+  requestTyping?: (reason: "text" | "tool") => Promise<void>;
   // Listed tools end the turn on success without hardcoding a mode, so hidden agent turns stop the streaming loop
   // after their target tool finishes.
   endTurnAfterTools?: string[];
@@ -304,6 +309,7 @@ export interface Tool {
   requiresPermissions?: string[];
   requiresFeatureFlag?: string;
   requiresFollowUp?: boolean;
+  suppressTyping?: true | readonly string[];
 }
 
 export abstract class BaseTool implements Tool {
@@ -312,6 +318,7 @@ export abstract class BaseTool implements Tool {
   abstract category: ToolCategory;
   abstract parameters: ToolParameterSchema;
   requiredModelCapabilities?: ToolModelCapabilityRequirements;
+  declare suppressTyping?: Tool["suppressTyping"];
 
   isAvailableFor(_provider: string): boolean {
     return true;

@@ -18,12 +18,14 @@ import numpy as np
 import soundfile as sf
 import torch
 import uvicorn
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import Response
 from pydantic import BaseModel
 
 from routing import resolve_synthesis_mode
 from reference_audio import trim_reference_audio
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from pcm_stream import PCM_STREAM_MIME, PcmStreamResponse, encode_pcm16
 
 
 ROOT = Path(__file__).resolve().parent
@@ -191,6 +193,7 @@ def health() -> dict[str, object]:
         "model_dir": str(MODEL_DIR),
         "sample_rate": int(model.sample_rate) if model is not None else 24000,
         "upstream_streaming": UPSTREAM_STREAM,
+        "tomoribot_streaming": UPSTREAM_STREAM and SPEED == 1.0,
         "port": PORT,
         "max_ref_audio_bytes": MAX_REF_AUDIO_BYTES,
         "ref_audio_window_seconds": MAX_REF_AUDIO_SECONDS,
@@ -271,17 +274,19 @@ def build_instruct(payload: SynthesizeRequest) -> str:
     return f"{SYSTEM_PROMPT} {' '.join(parts)}{END_OF_PROMPT}"
 
 
+def speech_array(output) -> Optional[np.ndarray]:
+    speech = output.get("tts_speech")
+    if speech is None:
+        return None
+    return speech.detach().to(dtype=torch.float32, device="cpu").numpy().reshape(-1)
+
+
 def collect_audio(outputs) -> np.ndarray:
     chunks: list[np.ndarray] = []
     for output in outputs:
-        speech = output.get("tts_speech")
-        if speech is None:
-            continue
-        tensor = speech.detach().to(dtype=torch.float32, device="cpu")
-        array = tensor.numpy()
-        if array.ndim == 2 and array.shape[0] == 1:
-            array = array[0]
-        chunks.append(np.asarray(array, dtype=np.float32).reshape(-1))
+        array = speech_array(output)
+        if array is not None:
+            chunks.append(array)
 
     if not chunks:
         raise RuntimeError("CosyVoice returned no audio chunks.")
@@ -300,6 +305,7 @@ def iter_inference(
     ref_path: str,
     ref_text: str,
     instruct: str,
+    stream: bool,
 ):
     mode = resolve_synthesis_mode(ref_text=ref_text, instruct=instruct, language="")
     if mode == "instruct2":
@@ -307,7 +313,7 @@ def iter_inference(
             text,
             instruct,
             ref_path,
-            stream=UPSTREAM_STREAM,
+            stream=stream,
             speed=SPEED,
         )
 
@@ -317,7 +323,7 @@ def iter_inference(
             text,
             prompt_text,
             ref_path,
-            stream=UPSTREAM_STREAM,
+            stream=stream,
             speed=SPEED,
         )
 
@@ -328,13 +334,13 @@ def iter_inference(
     return "cross_lingual", model.inference_cross_lingual(
         cross_lingual_text,
         ref_path,
-        stream=UPSTREAM_STREAM,
+        stream=stream,
         speed=SPEED,
     )
 
 
 @app.post("/synthesize")
-def synthesize(payload: SynthesizeRequest) -> Response:
+def synthesize(payload: SynthesizeRequest, request: Request) -> Response:
     if model is None:
         raise HTTPException(status_code=503, detail="CosyVoice 3 is still loading.")
 
@@ -352,6 +358,32 @@ def synthesize(payload: SynthesizeRequest) -> Response:
 
     ref_text = payload.ref_text.strip() if payload.ref_text else ""
     instruct = build_instruct(payload)
+    sample_rate = int(model.sample_rate)
+
+    if UPSTREAM_STREAM and SPEED == 1.0 and request.headers.get("accept") == PCM_STREAM_MIME:
+        def pcm_chunks():
+            with tempfile.TemporaryDirectory(prefix="tomori-cosyvoice3-") as temp_dir:
+                ref_path = decode_reference_audio(payload.ref_audio, temp_dir)
+                with model_lock:
+                    _, outputs = iter_inference(
+                        text=processed_text, ref_path=ref_path, ref_text=ref_text, instruct=instruct, stream=True,
+                    )
+                    try:
+                        while True:
+                            with torch.inference_mode():
+                                output = next(outputs, None)
+                                if output is None:
+                                    return
+                                audio = speech_array(output)
+                            if audio is not None and audio.size:
+                                yield encode_pcm16(audio, sample_rate)
+                    finally:
+                        # The pinned generator joins its inference thread and clears its caches only at exhaustion.
+                        with torch.inference_mode():
+                            for _ in outputs:
+                                pass
+
+        return PcmStreamResponse(pcm_chunks(), sample_rate)
 
     with tempfile.TemporaryDirectory(prefix="tomori-cosyvoice3-") as temp_dir:
         ref_path = decode_reference_audio(payload.ref_audio, temp_dir)
@@ -364,6 +396,7 @@ def synthesize(payload: SynthesizeRequest) -> Response:
                     ref_path=ref_path,
                     ref_text=ref_text,
                     instruct=instruct,
+                    stream=UPSTREAM_STREAM and SPEED == 1.0,
                 )
                 audio = collect_audio(outputs)
         except HTTPException:
@@ -371,13 +404,12 @@ def synthesize(payload: SynthesizeRequest) -> Response:
         except Exception as exc:
             raise HTTPException(status_code=502, detail=f"CosyVoice 3 synthesis failed: {exc}") from exc
 
-    sample_rate = int(model.sample_rate)
     wav = encode_wav(audio, sample_rate)
     log_info(
         f"/synthesize mode={mode} text_chars={len(processed_text)} ref_text_chars={len(ref_text)} "
         f"instruct_chars={len(instruct)} sample_rate={sample_rate} elapsed_ms={int((time.perf_counter() - started_at) * 1000)}"
     )
-    return Response(content=wav, media_type="audio/wav")
+    return Response(content=wav, media_type="audio/wav", headers={"Vary": "Accept"})
 
 
 if __name__ == "__main__":

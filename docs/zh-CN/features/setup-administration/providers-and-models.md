@@ -99,7 +99,7 @@ OpenRouter 是受支持的原生提供商。保存其密钥，打开其模型下
 ## 自定义端点
 <!-- anchor: custom-endpoints -->
 
-自定义端点允许你将自部署或代理支持的服务（Ollama、LM Studio、LiteLLM、vLLM、ComfyUI、本地TTS/STT）注册为标记的提供商捆绑包。
+自定义端点允许你将自部署或代理支持的服务（Ollama、LM Studio、LiteLLM、vLLM、ComfyUI、本地TTS/STT）注册为标记的提供商捆绑包。自定义语音合成和语音识别端点仅供服务器使用。
 
 - **服务器范围**：打开`/providers`注册和编辑服务器端点。
 - **个人范围**：打开`/personal providers`获取个人模型目录（参见[个性化](/zh-CN/features/knowledge/personalization/#your-own-providers)）。个人语音端点不是从`/personal config`中选择的。
@@ -159,7 +159,9 @@ OpenCode Go (`https://opencode.ai/zen/go/v1`) 和OpenCode Zen (`https://opencode
 
 这些是提供商的图像模型的起始默认值。NovelAI通过它自己的管道而不是这个表来运行。通过`/providers`注册图像模型，你可以声明该模型自己的模式，这就是你在ComfyUI工作流程或API支持屏蔽编辑的提供程序模型上启用修复的方式。你从未声明的模型将继续遵循上述默认值。仅声明模型支持的内容：TomoriBot仅为你选择的模式提供工具，不支持的模式将在生成时失败。
 
-对于通过 `/chat/completions` 生成图像的自定义OpenAI兼容模型，请在 `/providers` 或 `/personal providers` 中打开对应端点并编辑该图像模型。将 `图像请求格式` 设为 `聊天补全`。
+对于通过 `/chat/completions` 生成图像的自定义OpenAI兼容模型，请在 `/providers` 或 `/personal providers` 中打开对应端点并编辑该图像模型。将 `图像请求格式` 设为 `聊天补全`。Images API格式会将所选比例转换为像素尺寸，例如正方形图像为 `1024x1024`。端点可能会限制接受的尺寸。
+
+开启 `参考图像` 后，图像API格式会像OpenAI那样以JSON形式将参考图像发送至 `/images/edits`。如果服务器只接受以文件上传形式传入参考图像，则无法在该格式下使用参考图像。
 
 ### 视频生成
 
@@ -173,11 +175,11 @@ OpenCode Go (`https://opencode.ai/zen/go/v1`) 和OpenCode Zen (`https://opencode
 
 | 提供方 | 文本转语音 | 语音识别 |
 |---|---|---|
-| ElevenLabs | ✅ | ✅ |
+| ElevenLabs | 声音克隆（`eleven_v4`、`eleven_v4_turbo`、`eleven_v3`、`eleven_multilingual_v2`） | ✅（`scribe_v3`、`scribe_v2`） |
 | Google Gemini | 语音设计 | ✅ |
 | Vertex AI（标准、全局） | 语音设计 | ✅ |
 | OpenRouter Fish | 声音克隆 | 否 |
 | OpenRouter Seed Audio | 语音设计 | 否 |
 | OpenRouter 转写模型 | 否 | ✅ |
 
-本地语音引擎包含在[自部署](/zh-CN/self-hosting/) 中。对于内置的网络搜索和URL读取，请参阅[工具和扩展](/zh-CN/features/capabilities/tools-and-extensions/#web-search--url-reading)。
+本地语音引擎包含在[自部署](/zh-CN/self-hosting/) 中。对于内置的网络搜索和URL读取，请参阅[工具和扩展](/features/capabilities/tools-and-extensions/web-search/)。

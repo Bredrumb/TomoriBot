@@ -30,7 +30,7 @@ import {
   buildGifUrlPlaceholder,
   buildInlineGifPlaceholder,
 } from "@/providers/utils/gifContextPlaceholders";
-import { generateGeminiStreamWithImageFallback } from "@/providers/utils/geminiImageFallback";
+import { generateGeminiStreamWithMediaFallback } from "@/providers/utils/geminiMediaFallback";
 import { buildGeminiToolMediaParts } from "@/providers/utils/geminiToolMediaParts";
 import { isSystemInstructionContextItem, relocateAssistantMediaContextItems } from "@/providers/utils/strictChatCompat";
 import { buildProviderStopStrings } from "../utils/stopStrings";
@@ -272,7 +272,7 @@ export class VertexStreamAdapter extends BaseStreamAdapter {
     if (!context.holdResponseText) this.logSanitizedRequest(requestConfig, finalContents);
 
     try {
-      const stream = await generateGeminiStreamWithImageFallback(
+      const stream = await generateGeminiStreamWithMediaFallback(
         genAI,
         { model: config.model, contents: finalContents, config: requestConfig },
         { adapterName: "VertexStreamAdapter", provider: this.providerName, channelId: context.channel.id },
@@ -959,7 +959,7 @@ export class VertexStreamAdapter extends BaseStreamAdapter {
                   });
                 }
               } else {
-                const optimized = await fetchAndOptimizeImage(part.uri, part.mimeType);
+                const optimized = await fetchAndOptimizeImage(part.uri);
                 geminiParts.push({
                   inlineData: {
                     mimeType: optimized.mimeType,
@@ -971,7 +971,7 @@ export class VertexStreamAdapter extends BaseStreamAdapter {
               const fallback = (part as { fallbackUri?: string }).fallbackUri;
               if (fallback && fallback !== part.uri) {
                 try {
-                  const optimized = await fetchAndOptimizeImage(fallback, part.mimeType);
+                  const optimized = await fetchAndOptimizeImage(fallback);
                   geminiParts.push({ inlineData: { mimeType: optimized.mimeType, data: optimized.data } });
                   log.info(`VertexStreamAdapter: Image loaded via fallback CDN`);
                 } catch (fallbackErr) {

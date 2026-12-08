@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, mock, spyOn, test } from "bun:test";
 import type { ChatInputCommandInteraction, Client } from "discord.js";
+import { VoiceConnectionStatus } from "@discordjs/voice";
 import { execute } from "@/commands/voice/say";
 import * as voiceSessions from "@/utils/voice/voiceSession";
 import type { VoiceSession } from "@/utils/voice/voiceSession";
@@ -25,8 +26,9 @@ describe("/voice say", () => {
   test("submits trimmed text with the invoker's identity in the bot's current channel after a move", async () => {
     const onTurn = mock(() => {});
     spyOn(voiceSessions, "getVoiceSession").mockReturnValue({
-      voiceChannelId: "original-channel",
-      connection: { joinConfig: { channelId: "voice-channel" } },
+      channelId: "voice-channel",
+      room: { disclosed: true },
+      connection: { state: { status: VoiceConnectionStatus.Ready } },
       destroyed: false,
       onTurn,
     } as unknown as VoiceSession);
@@ -57,8 +59,9 @@ describe("/voice say", () => {
         scenario.missing
           ? undefined
           : ({
-              voiceChannelId: "original-channel",
-              connection: { joinConfig: { channelId: "voice-channel" } },
+              channelId: "voice-channel",
+              room: { disclosed: true },
+              connection: { state: { status: VoiceConnectionStatus.Ready } },
               destroyed: scenario.destroyed,
               onTurn,
             } as unknown as VoiceSession),

@@ -13,7 +13,7 @@ Transcriba mensajes de voz y archivos adjuntos de audio localmente para que Tomo
 
 TomoriBot trata la conversión de voz a texto como la capacidad de punto final personalizado `transcription`. Los archivos adjuntos de audio se transcriben en segundo plano y se agregan al contexto de la conversación cuando existe un punto final de transcripción activo.
 
-La publicación de transcripciones visibles está separada. `/config` > Motor > Avisos solo controla si las transcripciones de mensajes de voz se publican en el chat; no habilita ni deshabilita el fondo STT.
+La publicación de transcripciones visibles está separada. `/config` > Comportamiento > Comportamiento de avisos > `Transcripciones de voz` controla si las transcripciones aparecen en el chat. Cuando están desactivadas (de forma predeterminada), las transcripciones entrantes aún llegan al contexto de la conversación. Los controles de visibilidad de avisos afectan a los avisos de falla por separado.
 
 ## Motores disponibles
 
@@ -39,4 +39,4 @@ Cuando un punto final de transcripción está activo, TomoriBot lee los archivos
 
 Utilice `/config` > Motor > Avisos solo si también desea que esas transcripciones se publiquen de manera visible en el chat.
 
-Los usuarios de ElevenLabs deben elegir `Agregar nuevo proveedor` y `ElevenLabs` en `/providers`; registra la transcripción junto con el habla.
+Los usuarios de ElevenLabs deben elegir `Agregar nuevo proveedor` y `ElevenLabs` en `/providers`; su clave selecciona `scribe_v3` cuando aún no hay otro modelo de transcripción.

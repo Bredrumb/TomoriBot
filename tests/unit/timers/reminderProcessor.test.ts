@@ -644,27 +644,22 @@ describe("ReminderProcessor delivery retry cap", () => {
     expect(rescheduleReminderMock.mock.calls[0]?.[2]).toBe(1);
   });
 
-  it("settles an occurrence without asking Discord for the same unknown channel again", async () => {
+  it.each([
+    [RESTJSONErrorCodes.UnknownChannel, "Unknown Channel", 404],
+    [RESTJSONErrorCodes.MissingAccess, "Missing Access", 403],
+  ] as const)("settles an unreachable channel (Discord code %s) after one fetch", async (code, message, status) => {
     const reminder = makeReminder({ repetition_interval_hours: 1 });
     getDueRemindersMock.mockImplementation(async () => [reminder]);
     const [errorLog] = logSpies;
     errorLog.mockClear();
     const client = makeClient();
-    client.channels.fetch.mockRejectedValue(
-      new DiscordAPIError(
-        { code: RESTJSONErrorCodes.UnknownChannel, message: "Unknown Channel" },
-        RESTJSONErrorCodes.UnknownChannel,
-        404,
-        "GET",
-        "/",
-        {},
-      ),
-    );
+    client.channels.fetch.mockRejectedValue(new DiscordAPIError({ code, message }, code, status, "GET", "/", {}));
 
     await runDueReminders(new ReminderProcessor(client as never));
 
     expect(client.channels.fetch).toHaveBeenCalledTimes(1);
     expect(errorLog).not.toHaveBeenCalled();
+    expect(tomoriChatMock).not.toHaveBeenCalled();
     expect(deleteReminderByIdMock).not.toHaveBeenCalled();
     expect(rescheduleReminderMock.mock.calls[0]?.[2]).toBe(1);
   });

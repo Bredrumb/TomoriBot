@@ -414,10 +414,10 @@ TomoriBot 目前註冊的每一個斜線指令，都是從 Discord 註冊時使�
 
 ## `/voice`
 
-Join a voice channel and talk with me by voice (experimental).
+加入語音頻道，跟我用語音聊天（實驗功能）
 
 | 指令 | 摘要 |
 |---|---|
-| `/voice join` | Join your voice channel and start listening for speech |
-| `/voice leave` | Leave this server's voice channel |
-| `/voice say` | Type a voice chat turn without using your microphone |
+| `/voice join` | 在你所在的語音頻道開始通話，或將目前的通話移到另一個頻道 |
+| `/voice leave` | 通話參與者或管理員可結束目前的通話 |
+| `/voice say` | 在語音聊天中用文字發言 |

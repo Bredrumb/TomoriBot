@@ -88,6 +88,7 @@ The installer downloads the pinned Fish Speech runtime and the official BF16 che
 
 :::caution[Reference transcript required]
 Fish S2 Pro requires the exact transcript of the reference clip. Enter it in `Reference transcript` under `/config` > Models > TTS Parameters & Voices; the wrapper rejects requests without it.
+Keep the wrapper's `/health` route available so `/voice join` can identify it and flag a missing reference transcript before model warm-up.
 :::
 
 ## Register in TomoriBot

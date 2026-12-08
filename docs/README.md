@@ -75,6 +75,7 @@ source open to follow these.
     - [`comparison.md`](./en/self-hosting/local-endpoints/text-to-speech/comparison.md): empirical benchmarks, audio sample playback, and speed comparisons
     - [`MOSS-TTS`](./en/self-hosting/local-endpoints/text-to-speech/moss.mdx): experimental clone and voice-design auto endpoint
   - [`local-endpoints/speech-to-text/`](./en/self-hosting/local-endpoints/speech-to-text/README.mdx): local STT engines
+  - [`local-endpoints/turn-detection.mdx`](./en/self-hosting/local-endpoints/turn-detection.mdx): turn detection for voice calls
   - [`local-endpoints/proxies-and-remote-access/`](./en/self-hosting/local-endpoints/proxies-and-remote-access/README.md): proxy setup and authenticated remote connections
     - [`setup-chatmock.md`](./en/self-hosting/local-endpoints/proxies-and-remote-access/setup-chatmock.md)
     - [`setup-cliproxyapi.mdx`](./en/self-hosting/local-endpoints/proxies-and-remote-access/setup-cliproxyapi.mdx)

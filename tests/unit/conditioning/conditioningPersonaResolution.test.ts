@@ -9,6 +9,7 @@ import {
   type ChatInputCommandInteraction,
   type Client,
   type EmbedBuilder,
+  type Message,
 } from "discord.js";
 import type { TomoriState, UserRow } from "@/types/db/schema";
 import { personaRepository } from "@/utils/db/repositories";
@@ -27,7 +28,12 @@ import { CONDITIONING_ACTION_LOCALE_KEYS, type ConditioningActionKey } from "@/u
 import { CONDITIONING_ACTION_TYPES } from "@/utils/conditioning/conditioning";
 import { buildConditioningInteractionEmbed } from "@/utils/conditioning/conditioningEmbed";
 import { classifyProtocolTitle } from "@/utils/discord/embedProtocol";
-import { clearWebhookIdentityCache, getCachedImpersonatedUserIdForWebhook } from "@/utils/chat/webhookIdentity";
+import {
+  clearWebhookIdentityCache,
+  getCachedImpersonatedUserIdForWebhook,
+  resolveReferencedWebhookTarget,
+  verifyMessageWebhook,
+} from "@/utils/chat/webhookIdentity";
 
 beforeAll(async () => initializeLocalizer());
 
@@ -508,6 +514,23 @@ describe("conditioning delivery as the invoker", () => {
     expect(webhook.delete).toHaveBeenCalledTimes(1);
     expect(getCachedImpersonatedUserIdForWebhook(webhook.id)).toBe("user-1");
     expect(chatSpy.mock.calls.at(-1)?.[0]).toMatchObject({ message: { id: "webhook-message" } });
+
+    const posted = {
+      webhookId: webhook.id,
+      guildId: "guild-1",
+      channelId: channel.id,
+      channel,
+      author: { username: "Juno" },
+    } as unknown as Message;
+    expect(await verifyMessageWebhook(posted)).toBe(true);
+    const personaByNickname = new Map([
+      ["main", MAIN],
+      ["alter", ALTER],
+    ]);
+    expect(resolveReferencedWebhookTarget(posted, personaByNickname)).toEqual({
+      replyPersona: null,
+      impersonatedUserId: null,
+    });
   });
 
   it("falls back to a public follow-up and still deletes the webhook when the webhook cannot post", async () => {

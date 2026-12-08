@@ -1,7 +1,7 @@
 import { resetRepository } from "@/utils/db/repositories/ResetRepository";
 import path from "node:path";
 import { seedModelsFromCatalog } from "@/db/seed/catalog/modelSeed";
-import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import { afterAll, beforeAll, describe, expect, it, spyOn } from "bun:test";
 import {
   llmProviderRepo,
   personaRepository,
@@ -10,7 +10,11 @@ import {
   importRepository,
 } from "@/utils/db/repositories";
 import { loadActiveEndpoint, setSpeechEndpointSelection } from "@/utils/db/repositories/SpeechRepository";
-import { resolveVoiceSourceCandidates } from "@/utils/speech/voiceSourceResolution";
+import * as remote from "@/utils/security/userRemoteFetch";
+import { resolveSpeechTargets } from "@/utils/provider/speechEndpointResolver";
+import { synthesizeVoiceMessage } from "@/utils/speech/voiceMessageSynthesis";
+import { createSpeechWav } from "../../helpers/speechAudio";
+import { resolveStoredVoiceSource, resolveVoiceSourceCandidates } from "@/utils/speech/voiceSourceResolution";
 import { DB_TESTS_AVAILABLE, executeTestSqlFile, setupTestDb, testSql } from "./setup/testDb";
 
 describe.skipIf(!DB_TESTS_AVAILABLE)("Server speech source selections", () => {
@@ -91,6 +95,74 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Server speech source selections", () => {
       resolveVoiceSourceCandidates({ targets, persona: { speech_voice_design_prompt: "Warm voice" } })[0]?.shape,
     ).toBe("design");
     expect(resolveVoiceSourceCandidates({ targets, persona: { speech_voice_sample_id: 12 } })[0]?.shape).toBe("clone");
+  });
+
+  it("selects a registered named-voice endpoint and sends its voice name only for the compatible shape", async () => {
+    const endpoint = await llmProviderRepo.upsertCustomEndpoint({
+      serverId,
+      label: "Named voices",
+      capability: "speech",
+      apiStyle: "openai-compatible-tts",
+      endpointUrl: "http://127.0.0.1:9001",
+      requiresAuth: false,
+      modelName: "fixture-tts",
+    });
+    if (!endpoint?.custom_endpoint_id) throw new Error("Named endpoint setup failed");
+    expect(
+      await llmProviderRepo.setActiveCustomEndpoint({
+        serverId,
+        capability: "speech",
+        mode: "clone",
+        customEndpointId: endpoint.custom_endpoint_id,
+      }),
+    ).toBe(true);
+    const targets = await resolveSpeechTargets(serverId, null);
+    expect(targets.clone?.endpoint?.custom_endpoint_id).toBe(endpoint.custom_endpoint_id);
+
+    const voice = resolveStoredVoiceSource(targets, {
+      persona_id: personaId,
+      speech_voice_id: "alloy",
+      speech_voice_sample_id: 12,
+      voice_source_priority: "clone",
+    });
+    if (!voice) throw new Error("Named voice did not resolve");
+    const request = {
+      ...voice,
+      endpoint: null,
+      endpointApiKey: "",
+      script: "Hello",
+    };
+    const send = spyOn(remote, "fetchUserRemoteUrl").mockImplementation(
+      async () => new Response(new Uint8Array(createSpeechWav()), { headers: { "Content-Type": "audio/wav" } }),
+    );
+    try {
+      expect(
+        (
+          await synthesizeVoiceMessage({
+            ...request,
+            source: { kind: "clone", voiceSampleId: 12 },
+          })
+        ).success,
+      ).toBe(false);
+      expect(send).not.toHaveBeenCalled();
+      expect((await synthesizeVoiceMessage(request)).success).toBe(true);
+      expect(send.mock.calls[0]?.[0]).toBe("http://127.0.0.1:9001/v1/audio/speech");
+      expect(JSON.parse(String(send.mock.calls[0]?.[1]?.body))).toMatchObject({ voice: "alloy", model: "fixture-tts" });
+    } finally {
+      send.mockRestore();
+    }
+
+    await llmProviderRepo.upsertCustomEndpoint({
+      serverId,
+      label: endpoint.label,
+      capability: "speech",
+      apiStyle: "openai-compatible-tts",
+      endpointUrl: endpoint.endpoint_url,
+      requiresAuth: false,
+      modelName: "fixture-tts",
+      extraConfig: { model: "fixture" },
+    });
+    expect((await selections()).clone?.custom_endpoint_id).toBe(endpoint.custom_endpoint_id);
   });
 
   it("activates both slots for Auto and clears one slot without touching the other", async () => {
@@ -215,15 +287,6 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Server speech source selections", () => {
       await endpoint("Backfill Clone", "clone"),
       await endpoint("Backfill Design", "voice-design"),
       await endpoint("Backfill Auto", "auto"),
-      await llmProviderRepo.upsertCustomEndpoint({
-        serverId,
-        label: "Backfill ElevenLabs",
-        capability: "speech",
-        apiStyle: "elevenlabs",
-        endpointUrl: "https://api.elevenlabs.io",
-        requiresAuth: true,
-        isDefault: false,
-      }),
     ];
     const inactive = await endpoint("Inactive Auto", "auto");
     for (const [index, selected] of candidates.entries()) {
@@ -239,7 +302,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Server speech source selections", () => {
         index === 1 || index === 2 ? selected.custom_endpoint_id : null,
       );
       expect(targets.clone?.custom_endpoint_id ?? null).toBe(
-        index === 0 || index === 2 || index === 3 ? selected.custom_endpoint_id : null,
+        index === 0 || index === 2 ? selected.custom_endpoint_id : null,
       );
       expect(targets.design?.custom_endpoint_id).not.toBe(inactive.custom_endpoint_id);
       expect(targets.clone?.custom_endpoint_id).not.toBe(inactive.custom_endpoint_id);
@@ -258,7 +321,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Server speech source selections", () => {
     });
     if (!transcription?.custom_endpoint_id) throw new Error("Missing transcription fixture");
     const speechSettings = {
-      voice_transcript_chat_mode: false,
+      voice_transcript_chat_mode: true,
       chatterbox_turbo_enabled: false,
       chatterbox_cfg_weight: 0.25,
       chatterbox_exaggeration: 0.75,
@@ -271,6 +334,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Server speech source selections", () => {
     await setSpeechEndpointSelection(serverId, clone.custom_endpoint_id ?? null);
     try {
       await executeTestSqlFile(decisionMigration);
+      await executeTestSqlFile("src/db/migrations/151_elevenlabs_provider.down.sql");
       await executeTestSqlFile(hostedDowngrade);
       await expect(executeTestSqlFile(downgrade)).rejects.toThrow();
       expect((await selections()).design?.custom_endpoint_id).toBe(design.custom_endpoint_id);
@@ -298,6 +362,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Server speech source selections", () => {
       await executeTestSqlFile(designMigration);
       await executeTestSqlFile("src/db/migrations/133_hosted_transcription_models.sql");
       await executeTestSqlFile("src/db/migrations/139_api_key_activity.sql");
+      await executeTestSqlFile("src/db/migrations/151_elevenlabs_provider.sql");
       await seedModelsFromCatalog(testSql);
     }
     expect((await selections()).design?.custom_endpoint_id).toBe(auto.custom_endpoint_id);

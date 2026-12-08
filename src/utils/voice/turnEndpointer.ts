@@ -1,154 +1,83 @@
-// Discord clients gate transmission, so thinking pauses require a trailing window before committing a turn.
-
-export interface CommittedVoiceTurn {
+export interface VoiceSegment {
   userId: string;
   frames: Buffer[];
   durationMs: number;
-  mouthStopMs: number;
+  firstPacketAt: number;
+  lastPacketAt: number;
+  trailingSilenceFrames: number;
 }
 
-export interface TurnEndpointerOptions {
-  trailingMs?: number;
-  minTurnMs?: number;
-  // Bound buffering so a stuck transmission cannot grow memory indefinitely.
-  maxTurnMs?: number;
-  // Discord voice packets contain 20 ms of Opus audio.
-  frameMs?: number;
-  onCommit: (turn: CommittedVoiceTurn) => void;
-  onDiscard?: (userId: string, reason: "too-short" | "reset") => void;
-}
-
-interface ActiveTurn {
+interface ActiveSegment {
   frames: Buffer[];
-  lastPacketMs: number;
-  firstPacketMs: number;
+  speechFrames: number;
+  firstPacketAt: number;
+  lastPacketAt: number;
+  trailingSilenceFrames: number;
 }
 
-export const DEFAULT_TRAILING_MS = 700;
-export const DEFAULT_MIN_TURN_MS = 300;
-export const DEFAULT_MAX_TURN_MS = 120_000;
-export const DISCORD_FRAME_MS = 20;
-
-type Scheduler = (callback: () => void, delayMs: number) => () => void;
-
-const realScheduler: Scheduler = (callback, delayMs) => {
-  const timer = setTimeout(callback, delayMs);
-  return () => clearTimeout(timer);
-};
+const MIN_SEGMENT_MS = 150;
+const MAX_SEGMENT_MS = 120_000;
+const DISCORD_FRAME_MS = 20;
+export const OPUS_SILENCE_FRAME = Buffer.from([0xf8, 0xff, 0xfe]);
 
 export class TurnEndpointer {
-  private readonly trailingMs: number;
-  private readonly minTurnMs: number;
-  private readonly maxTurnMs: number;
-  private readonly frameMs: number;
-  private readonly onCommit: (turn: CommittedVoiceTurn) => void;
-  private readonly onDiscard?: (userId: string, reason: "too-short" | "reset") => void;
-  private readonly now: () => number;
-  private readonly schedule: Scheduler;
+  private readonly active = new Map<string, ActiveSegment>();
 
-  private readonly activeTurns = new Map<string, ActiveTurn>();
-  private readonly pendingCommits = new Map<string, () => void>();
-  private destroyed = false;
-
-  constructor(options: TurnEndpointerOptions, deps?: { now?: () => number; schedule?: Scheduler }) {
-    this.trailingMs = options.trailingMs ?? DEFAULT_TRAILING_MS;
-    this.minTurnMs = options.minTurnMs ?? DEFAULT_MIN_TURN_MS;
-    this.maxTurnMs = options.maxTurnMs ?? DEFAULT_MAX_TURN_MS;
-    this.frameMs = options.frameMs ?? DISCORD_FRAME_MS;
-    this.onCommit = options.onCommit;
-    this.onDiscard = options.onDiscard;
-    this.now = deps?.now ?? Date.now;
-    this.schedule = deps?.schedule ?? realScheduler;
-  }
-
-  onSpeakingStart(userId: string): void {
-    if (this.destroyed) return;
-    const cancel = this.pendingCommits.get(userId);
-    if (cancel) {
-      cancel();
-      this.pendingCommits.delete(userId);
-    }
-  }
+  constructor(
+    private readonly options: {
+      onSegment: (segment: VoiceSegment) => void;
+      onShortSegment?: (userId: string) => void;
+      onSpeechPacket?: (userId: string, frames: Buffer[], longEnough: boolean) => void;
+    },
+    private readonly now = () => performance.now(),
+  ) {}
 
   onPacket(userId: string, frame: Buffer): void {
-    if (this.destroyed) return;
-    // Cancel on resumed packets too so a missed start event cannot commit a turn that is still receiving audio.
-    const cancel = this.pendingCommits.get(userId);
-    if (cancel) {
-      cancel();
-      this.pendingCommits.delete(userId);
-    }
+    const silent = frame.equals(OPUS_SILENCE_FRAME);
     const now = this.now();
-    let turn = this.activeTurns.get(userId);
-    if (!turn) {
-      turn = { frames: [], firstPacketMs: now, lastPacketMs: now };
-      this.activeTurns.set(userId, turn);
+    let segment = this.active.get(userId);
+    if (!segment) {
+      if (silent) return;
+      segment = { frames: [], speechFrames: 0, firstPacketAt: now, lastPacketAt: now, trailingSilenceFrames: 0 };
+      this.active.set(userId, segment);
     }
-    turn.frames.push(frame);
-    turn.lastPacketMs = now;
 
-    if (turn.frames.length * this.frameMs >= this.maxTurnMs) {
-      this.commit(userId);
+    segment.frames.push(frame);
+    segment.lastPacketAt = now;
+    if (silent) {
+      segment.trailingSilenceFrames++;
+    } else {
+      segment.speechFrames++;
+      segment.trailingSilenceFrames = 0;
+      this.options.onSpeechPacket?.(userId, segment.frames, segment.speechFrames * DISCORD_FRAME_MS >= MIN_SEGMENT_MS);
     }
+    if (segment.frames.length * DISCORD_FRAME_MS >= MAX_SEGMENT_MS) this.onSpeakingEnd(userId);
   }
 
   onSpeakingEnd(userId: string): void {
-    if (this.destroyed || this.pendingCommits.has(userId)) return;
-    const turn = this.activeTurns.get(userId);
-    if (!turn) return;
+    const segment = this.active.get(userId);
+    if (!segment) return;
+    this.active.delete(userId);
 
-    const lastPacketMs = turn.lastPacketMs;
-    const cancel = this.schedule(() => {
-      this.pendingCommits.delete(userId);
-      this.commit(userId);
-    }, this.trailingMs);
-    // commit() reads the live turn so a cancelled timer cannot double-commit a merged packet.
-    void lastPacketMs;
-    this.pendingCommits.set(userId, cancel);
+    const durationMs = segment.speechFrames * DISCORD_FRAME_MS;
+    if (durationMs < MIN_SEGMENT_MS) {
+      this.options.onShortSegment?.(userId);
+      return;
+    }
+    const { frames, firstPacketAt, lastPacketAt, trailingSilenceFrames } = segment;
+    frames.length -= trailingSilenceFrames;
+    this.options.onSegment({ userId, frames, durationMs, firstPacketAt, lastPacketAt, trailingSilenceFrames });
   }
 
   reset(): void {
-    for (const userId of this.activeTurns.keys()) {
-      this.onDiscard?.(userId, "reset");
-    }
-    this.activeTurns.clear();
-    for (const cancel of this.pendingCommits.values()) {
-      cancel();
-    }
-    this.pendingCommits.clear();
+    this.active.clear();
   }
 
-  destroy(): void {
-    this.destroyed = true;
-    this.reset();
+  discard(userId: string): void {
+    this.active.delete(userId);
   }
 
-  hasActiveTurn(userId: string): boolean {
-    return this.activeTurns.has(userId);
-  }
-
-  private commit(userId: string): void {
-    const cancel = this.pendingCommits.get(userId);
-    if (cancel) {
-      cancel();
-      this.pendingCommits.delete(userId);
-    }
-
-    const turn = this.activeTurns.get(userId);
-    if (!turn) return;
-    this.activeTurns.delete(userId);
-
-    const durationMs = turn.frames.length * this.frameMs;
-    if (durationMs < this.minTurnMs) {
-      this.onDiscard?.(userId, "too-short");
-      return;
-    }
-
-    this.onCommit({
-      userId,
-      frames: turn.frames,
-      durationMs,
-      mouthStopMs: turn.lastPacketMs,
-    });
+  hasActiveSegment(userId: string): boolean {
+    return this.active.has(userId);
   }
 }

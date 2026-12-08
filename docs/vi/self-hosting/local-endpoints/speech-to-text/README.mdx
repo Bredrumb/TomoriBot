@@ -13,7 +13,7 @@ Phiên âm cục bộ tin nhắn thoại và tệp đính kèm âm thanh để T
 
 TomoriBot coi tính năng chuyển giọng nói thành văn bản là khả năng điểm cuối tùy chỉnh của `transcription`. Tệp đính kèm âm thanh được phiên âm ở chế độ nền và được thêm vào ngữ cảnh cuộc trò chuyện khi tồn tại điểm cuối phiên âm đang hoạt động.
 
-Đăng bảng điểm có thể nhìn thấy là riêng biệt. `/config` > Công cụ > Thông báo chỉ kiểm soát xem bản ghi tin nhắn thoại có được đăng trong cuộc trò chuyện hay không; nó không bật hoặc tắt STT nền.
+Việc đăng bản chép lời hiển thị là một cài đặt riêng biệt. `/config` > Hành vi > Hành vi thông báo > `Bản chép lời nói` kiểm soát việc bản chép lời có xuất hiện trong cuộc trò chuyện hay không. Khi tắt (mặc định), các bản chép lời đến vẫn được đưa vào ngữ cảnh cuộc trò chuyện. Các tùy chọn hiển thị thông báo ảnh hưởng riêng đến các thông báo lỗi.
 
 ## Động cơ có sẵn
 
@@ -39,4 +39,4 @@ Khi điểm cuối phiên âm đang hoạt động, TomoriBot sẽ đọc các t
 
 Chỉ sử dụng `/config` > Engine > Thông báo nếu bạn cũng muốn những bản ghi đó được đăng rõ ràng trong cuộc trò chuyện.
 
-Người dùng ElevenLabs nên chọn `Thêm nhà cung cấp mới` và `ElevenLabs` trong `/providers`; nó đăng ký phiên âm cùng với lời nói.
+Người dùng ElevenLabs nên chọn `Thêm nhà cung cấp mới` và `ElevenLabs` trong `/providers`; khóa sẽ chọn `scribe_v3` khi chưa có model phiên âm khác.

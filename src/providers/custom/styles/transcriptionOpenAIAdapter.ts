@@ -1,6 +1,7 @@
-import { log } from "@/utils/misc/logger";
 import type { CustomEndpointRow } from "@/types/db/schema";
 import { fetchUserRemoteUrl } from "@/utils/security/userRemoteFetch";
+import { readBoundedResponse } from "@/utils/security/boundedResponse";
+import { redactProviderDetail } from "@/utils/provider/providerErrorMetrics";
 import { getEndpointRemotePolicy } from "@/utils/security/remoteUrlSecurity";
 
 const OPENAI_STT_TIMEOUT_MS =
@@ -8,13 +9,15 @@ const OPENAI_STT_TIMEOUT_MS =
     ? Number.parseInt(process.env.OPENAI_STT_TIMEOUT_MS ?? "", 10)
     : 60_000;
 
-type OpenAITranscriptionErrorKind = "request_failed" | "timeout" | "empty_transcript" | "invalid_response";
+type OpenAITranscriptionErrorKind = "request_failed" | "timeout" | "invalid_response";
 
 export interface OpenAITranscriptionResult {
   success: boolean;
   transcriptText?: string | null;
+  detectedLanguage?: string;
   errorKind?: OpenAITranscriptionErrorKind;
   details?: string;
+  statusCode?: number;
 }
 
 export interface OpenAITranscriptionRequest {
@@ -24,6 +27,7 @@ export interface OpenAITranscriptionRequest {
   audioBuffer: Buffer;
   filename: string;
   mimeType?: string | null;
+  abortSignal?: AbortSignal;
 }
 
 export async function transcribeViaOpenAIAdapter(
@@ -54,60 +58,48 @@ export async function transcribeViaOpenAIAdapter(
     headers.Authorization = `Bearer ${apiKey}`;
   }
 
+  const timeout = AbortSignal.timeout(OPENAI_STT_TIMEOUT_MS);
+  const signal = request.abortSignal ? AbortSignal.any([timeout, request.abortSignal]) : timeout;
   let response: Response;
+  let data: unknown;
   try {
-    const abortController = new AbortController();
-    const timer = setTimeout(() => abortController.abort(), OPENAI_STT_TIMEOUT_MS);
+    response = await fetchUserRemoteUrl(
+      targetUrl,
+      { method: "POST", headers, body: form, signal },
+      getEndpointRemotePolicy(),
+    );
     try {
-      response = await fetchUserRemoteUrl(
-        targetUrl,
-        {
-          method: "POST",
-          headers,
-          body: form,
-          signal: abortController.signal,
-        },
-        getEndpointRemotePolicy(),
-      );
-    } finally {
-      clearTimeout(timer);
+      data = JSON.parse((await readBoundedResponse(response, 1024 * 1024, signal)).toString("utf8"));
+    } catch {
+      signal.throwIfAborted();
     }
   } catch (error) {
-    const isTimeout = error instanceof Error && error.name === "AbortError";
-    log.warn(`[OpenAISTT] Request to ${targetUrl} ${isTimeout ? "timed out" : "failed"}`, error);
+    const isTimeout = signal.aborted;
+    const details = redactProviderDetail(error instanceof Error ? error.message : String(error), apiKey);
     return {
       success: false,
       errorKind: isTimeout ? "timeout" : "request_failed",
-      details: error instanceof Error ? error.message : String(error),
+      details,
     };
   }
 
   if (!response.ok) {
-    let errorDetails = `HTTP ${response.status}`;
-    try {
-      const errorBody = (await response.json()) as { error?: string | { message?: string } };
-      const msg = typeof errorBody.error === "string" ? errorBody.error : (errorBody.error?.message ?? null);
-      if (msg) errorDetails += `: ${msg}`;
-    } catch {}
-    log.warn(`[OpenAISTT] Transcription endpoint returned error: ${errorDetails}`);
-    return { success: false, errorKind: "request_failed", details: errorDetails };
-  }
-
-  let data: unknown;
-  try {
-    data = await response.json();
-  } catch {
     return {
       success: false,
-      errorKind: "invalid_response",
-      details: "Could not parse JSON from transcription response.",
+      errorKind: "request_failed",
+      statusCode: response.status,
+      details: redactProviderDetail(data === undefined ? `HTTP ${response.status}` : JSON.stringify(data), apiKey),
     };
   }
 
-  const text = (data as { text?: string })?.text?.trim() ?? null;
-  if (!text) {
-    return { success: false, errorKind: "empty_transcript" };
+  const { text, language } = (data as { text?: unknown; language?: unknown } | null) ?? {};
+  if (typeof text !== "string") {
+    return { success: false, errorKind: "invalid_response", statusCode: response.status };
   }
 
-  return { success: true, transcriptText: text };
+  return {
+    success: true,
+    transcriptText: text.trim(),
+    detectedLanguage: typeof language === "string" ? language : undefined,
+  };
 }

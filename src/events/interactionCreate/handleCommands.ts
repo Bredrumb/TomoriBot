@@ -23,6 +23,7 @@ import { dispatchGlobalInteraction, isGlobalRoutableInteraction } from "@/utils/
 import { getCachedBlacklistStatusOrThrow } from "@/utils/cache/userCache";
 import { isBlacklistGatedCommand } from "@/utils/moderation/serverBlacklist";
 import { rejectInteractionDuringShutdown } from "@/utils/discord/ui/interactionCore";
+import { isUnknownInteractionError } from "@/utils/discord/safeReply";
 
 // Cooldown for any command whose category is listed below, in milliseconds.
 const DEFAULT_COOLDOWN_MS = 1_600;
@@ -162,9 +163,9 @@ const runChatInputCommand = async (client: Client, interaction: ChatInputCommand
   const initialLocale = interaction.locale ?? interaction.guildLocale ?? "en-US";
 
   try {
-    // These entry points render ephemeral panels, so acknowledge before dispatcher database work.
+    const joinsVoice = interaction.commandName === "voice" && interaction.options.getSubcommand(false) === "join";
     if (
-      ["help", "config", "setup"].includes(interaction.commandName) &&
+      (joinsVoice || ["help", "config", "setup"].includes(interaction.commandName)) &&
       !interaction.deferred &&
       !interaction.replied
     ) {
@@ -376,6 +377,7 @@ const runChatInputCommand = async (client: Client, interaction: ChatInputCommand
     const context: ErrorContext = {
       errorType: "CommandHandlingError",
       metadata: {
+        interactionId: interaction.id,
         commandName: interaction.commandName,
         groupName: interaction.options.getSubcommandGroup(false) ?? "none",
         subcommandName: interaction.options.getSubcommand(false),
@@ -383,6 +385,10 @@ const runChatInputCommand = async (client: Client, interaction: ChatInputCommand
         guildDiscordId: interaction.guild?.id ?? "DM",
       },
     };
+    if (isUnknownInteractionError(error)) {
+      log.warn("Slash command interaction expired", error, context, { retain: true });
+      return;
+    }
     await log.error(`Error in command handler for: ${interaction.commandName}`, error, context);
 
     try {
@@ -451,6 +457,7 @@ const runAutocompleteCommand = async (client: Client, interaction: AutocompleteI
     const context: ErrorContext = {
       errorType: "AutocompleteHandlingError",
       metadata: {
+        interactionId: interaction.id,
         commandName: interaction.commandName,
         groupName: interaction.options.getSubcommandGroup(false) ?? "none",
         subcommandName: interaction.options.getSubcommand(false),
@@ -458,6 +465,10 @@ const runAutocompleteCommand = async (client: Client, interaction: AutocompleteI
         guildDiscordId: interaction.guild?.id ?? "DM",
       },
     };
+    if (isUnknownInteractionError(error)) {
+      log.warn("Autocomplete interaction expired", error, context, { retain: true });
+      return;
+    }
     await log.error(`Error in autocomplete handler for: ${interaction.commandName}`, error, context);
 
     try {

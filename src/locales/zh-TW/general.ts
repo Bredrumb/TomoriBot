@@ -59,8 +59,6 @@ export default {
       cancel_description: `指令已取消。`,
       timeout_title: `⏰ 指令逾時`,
       timeout_description: `你沒有及時回應。請再試一次。`,
-      selector_opened_title: `選單已開啟`,
-      selector_opened_description: `選單表單已開啟。送出表單即可繼續，關閉表單則取消。`,
     },
     text_preview: {
       truncated_footer: `顯示 {total} 個字元中的前 {shown} 個。`,
@@ -80,15 +78,6 @@ export default {
       select_page_description: `從 {totalPages} 頁、共 {totalItems} 個項目中選擇要查看的頁面：`,
       select_persona_title: `選擇人格`,
       select_persona_page_description: `從 {totalPages} 頁、共 {totalItems} 個人格中選擇要查看的頁面：`,
-      persona_no_attributes: `還沒有設定任何屬性。`,
-      persona_select_button: `選取`,
-    },
-    persona_workflow: {
-      loading_title: `正在準備選項`,
-      loading_description: `正在載入可用的選項...`,
-      modal_ready_title: `可以繼續了`,
-      modal_ready_description: `開啟表單以繼續你的選擇。`,
-      open_modal_button: `開啟表單`,
     },
     errors: {
       outdated_panel: `這個面板已過期。請再執行一次 {command}。`,

@@ -6,7 +6,7 @@ sidebar:
 
 TomoriBot pode falar e ouvir em Discord: enviar respostas de voz com conversão de texto em fala (TTS) e transcrever mensagens de áudio em contexto de conversa com conversão de fala em texto (STT).
 
-Escolha os provedores de fala em `/providers`, ou use `/personal providers` para seus próprios modelos de fala do Google ou do OpenRouter. Você também pode executar modelos de voz locais no seu próprio hardware.
+Escolha os provedores de fala em `/providers`, ou use `/personal providers` para seus próprios modelos de fala do Google, OpenRouter ou ElevenLabs. Você também pode executar modelos de voz locais no seu próprio hardware.
 
 ## Conversão de texto para fala
 <!-- anchor: text-to-speech -->
@@ -18,7 +18,7 @@ As seleções pessoais e seus controles de ligar/desligar ficam em `/personal co
 
 Use uma chave de API para o provedor no mesmo escopo da seleção. Uma assinatura de chat por si só não concede acesso à API. O [nível gratuito de API](https://ai.google.dev/gemini-api/docs/pricing) do Gemini possui cotas de projeto e requisitos de elegibilidade; verifique o acesso no AI Studio. O Fish gratuito é um código de modelo separado, `fish-audio/s2.1-pro-free:free`, e deve ser selecionado explicitamente. Uma falha no modelo gratuito pessoal ainda pode recorrer à seleção paga do servidor quando o Fallback com o Modelo do Servidor estiver ativado.
 
-Em `/config` > Persona > Voz, escolha `Descrever Voz` para salvar uma descrição de até 1.000 caracteres. Você pode redigi-la antes de escolher um modelo. Para usar o Fish ou um modelo de clonagem local, adicione uma referência em `/config` > Modelos > Parâmetros TTS e Vozes e atribua-a na página Voz da persona. Ambas as entradas permanecem salvas ao trocar de provedor. Escolha `Design de Voz` ou `Clone de Voz` para definir a prioridade; se a entrada preferida não tiver um modelo correspondente ou uma voz utilizável, a outra entrada salva poderá ser usada. A página explica qual fonte é efetiva para as seleções do servidor.
+Em `/config` > `Persona` > `Voz`, escolha `Descrever Voz` para salvar uma descrição de até 1.000 caracteres. Você pode redigi-la antes de escolher um modelo. Para usar o Fish ou um modelo de clonagem local, escolha **+ Adicionar Amostra** na lista de vozes em `/config` > `Persona` > `Voz` para enviar uma referência e atribuí-la à persona em uma única etapa, ou gerencie toda a biblioteca em `/config` > `Modelos` > `Parâmetros TTS e Vozes`. Ambas as entradas permanecem salvas ao trocar de provedor. Escolha `Design de Voz` ou `Clone de Voz` para definir a prioridade; se a entrada preferida não tiver um modelo correspondente ou uma voz utilizável, a outra entrada salva poderá ser usada. A página explica qual fonte é efetiva para as seleções do servidor.
 
 Execute `/generate voice-message` para inserir um roteiro curto, ou peça à persona para enviar uma mensagem de voz. O comando também aceita uma descrição única ou o upload de uma referência. Uma persona envia no máximo uma mensagem de voz por resposta.
 
@@ -34,29 +34,19 @@ O OpenRouter cobra o Seed por segundo de áudio, o que custa cerca de dez vezes 
 
 Falhas de fala pessoais seguem a configuração de Fallback com o Modelo do Servidor e as permissões do servidor. Um fallback bem-sucedido é informado no recibo do comando. Os provedores podem faturar trabalhos que falharam ou foram cancelados; limites de roteiro e áudio não definem um teto de gastos.
 
-### ElevenLabs (nuvem, mais fácil)
+### ElevenLabs
 
-1. Obtenha uma chave API de [ElevenLabs](https://elevenlabs.io/app/settings/api-keys).
-2. Execute `/providers`, escolha `Adicionar Novo Provedor`, selecione `ElevenLabs` e cole a chave. Este fluxo:
-   - registra o ponto final de fala ElevenLabs e o ponto final de transcrição,
-   - ativa ambos os pontos finais,
-   - opcionalmente, atribui uma voz a uma persona imediatamente.
-3. Atribua vozes a personas adicionais em `/config` > `Persona` > Voz. Procure vozes na [Biblioteca de Vozes ElevenLabs](https://elevenlabs.io/app/voice-library), onde você também pode clonar as suas próprias.
+Adicione uma chave em `/providers` para selecionar `eleven_v4` para Clone de Voz. Você também pode escolher `eleven_v4_turbo` (mais rápido e com metade dos créditos por caractere), `eleven_v3` ou `eleven_multilingual_v2` (para vozes ajustadas antes do v3). Os modelos v3 e v4 interpretam instruções entre colchetes como `[whispers]`; o `eleven_multilingual_v2` as remove antes de falar. Configure modelos em `/config` > `Modelos` > `Trocar Modelos`, ou adicione sua chave em `/personal providers` e escolha modelos pessoais em `/personal config`. Falhas pessoais podem recorrer ao modelo do servidor quando o fallback estiver ativado. Uma seleção avulsa explícita não recorre a outro modelo.
 
-Selecione ElevenLabs em `/providers` e escolha `Editar Endpoint` sempre que precisar atualizar a chave.
+Uma voz de persona de outra conta usa a chave do servidor se o fallback estiver ativado. Ao trocar o modelo de Clone, as personas ainda podem usar a voz ElevenLabs se os modelos selecionados não puderem usar sua amostra ou descrição. Remova a chave ElevenLabs em `/providers` para impedir essas solicitações na conta do servidor.
 
-Notas:
+O ElevenLabs também pode falar com uma amostra salva da persona. Atribua a amostra da biblioteca de vozes e selecione ElevenLabs para Clone. A primeira solicitação cria uma voz na conta da chave usada. Isso exige clonagem instantânea de voz e um espaço de voz livre. Personas que compartilham uma amostra reutilizam o mesmo clone nessa conta. A pessoa proprietária da conta pode baixar o clipe no ElevenLabs.
 
-- No plano gratuito, apenas vozes pré-fabricadas funcionam. Navegue pela [lista de vozes predefinidas](https://elevenlabs-sdk.mintlify.app/voices/premade-voices).
-- Os caracteres são contados quando ela gera mensagens de voz. O nível gratuito tem limites mensais, portanto monitore seu painel ElevenLabs.
-- As respostas de voz requerem `voice_message_enabled` em `/config` > `Permissões`, e a persona ativa deve ter uma voz atribuída.
-- Alterar `/config` > `Persona` > Voz requer a permissão Gerenciar Servidor em um servidor e permanece disponível para o proprietário em DMs.
-
-Em `/help`, escolha `Recursos` e depois `Voz` para o passo a passo interativo em Discord.
+Para importar um clone instantâneo existente, selecione um modelo ElevenLabs para Clone de Voz em `/config` > `Modelos` > `Trocar Modelos`. Abra `Parâmetros TTS e Vozes` e selecione `Importar do ElevenLabs`. A conta ElevenLabs do espaço de trabalho deve ser proprietária do clone. A importação une os clipes enviados em uma amostra da biblioteca. Atribua essa amostra a uma persona para usá-la com outro modelo de Clone.
 
 ### Motores locais de clonagem de voz (hospedagem própria)
 
-Em instâncias auto-hospedadas, você pode executar um servidor local de clone de voz. O fluxo de trabalho: inicie o servidor, registre sua conexão e modelo em `/providers`, selecione-o em `/providers`, carregue uma amostra de referência em `/config` > `Modelos` > TTS Parâmetros e vozes e, em seguida, atribua-a em `/config` > `Persona` > Voz. Qualquer formato de áudio é aceito (convertido automaticamente para WAV mono); Clipes de 10 a 20 segundos sem música de fundo funcionam melhor.
+Em instâncias auto-hospedadas, você pode executar um servidor local de clone de voz. O fluxo de trabalho: inicie o servidor, registre sua conexão e modelo em `/providers` e selecione-o em `/providers`. A clonagem local requer uma amostra de referência. Escolha **+ Adicionar Amostra** na lista de vozes em `/config` > `Persona` > `Voz` para enviar uma e atribuí-la a essa persona em uma única etapa, ou gerencie toda a biblioteca em `/config` > `Modelos` > `Parâmetros TTS e Vozes`. Qualquer formato de áudio é aceito (convertido automaticamente para WAV mono); Clipes de 10 a 20 segundos sem música de fundo funcionam melhor.
 
 Cada mecanismo tem seu próprio guia de configuração:
 
@@ -70,8 +60,12 @@ Consulte a [tabela de comparação de conversão de texto em fala](/pt-BR/self-h
 ## Fala para texto
 <!-- anchor: speech-to-text -->
 
-Um modelo de transcrição transforma anexos de áudio em texto que a TomoriBot pode usar na conversa. Escolha-o separadamente do TTS em `/config` > `Modelos` > `Trocar Modelos` selecionando um provedor e depois um modelo. Escolha `- Nenhum Modelo` para interromper a transcrição na chave do servidor. Google, Vertex AI e OpenRouter oferecem modelos de transcrição hospedados, e adicionar uma de suas chaves escolhe seu modelo padrão quando nada mais estiver transcrevendo ainda. O OpenRouter lista muitos modelos de transcrição; registre qualquer um deles pelo seu ID de modelo em `/providers`. Adicionar o ElevenLabs também registra um endpoint de transcrição. Para opções locais, consulte os [guias de Fala para Texto](/self-hosting/local-endpoints/speech-to-text/).
+Um modelo de transcrição transforma anexos de áudio em texto que a TomoriBot pode usar na conversa. Escolha-o separadamente do TTS em `/config` > `Modelos` > `Trocar Modelos` selecionando um provedor e depois um modelo. Escolha `- Nenhum Modelo` para interromper a transcrição na chave do servidor. Google, Vertex AI, OpenRouter e ElevenLabs oferecem modelos de transcrição hospedados, e adicionar uma de suas chaves escolhe seu modelo padrão quando nada mais estiver transcrevendo ainda. O OpenRouter lista muitos modelos de transcrição; registre qualquer um deles pelo seu ID de modelo em `/providers`. O ElevenLabs oferece `scribe_v3` (padrão) e o modelo anterior `scribe_v2`. Endpoints personalizados de transcrição estão disponíveis apenas no servidor. Para opções locais, consulte os [guias de Fala para Texto](/self-hosting/local-endpoints/speech-to-text/).
 
 Você também pode escolher um modelo de transcrição pessoal em `/personal config`. Suas próprias mensagens de voz usarão sua chave primeiro e recorrerão ao modelo do servidor se o fallback do servidor estiver ativado. A transcrição hospedada é cobrada pelo provedor para cada mensagem de voz que transcreve.
 
-Você pode ocultar transcrições visíveis em `/config` > `Comportamento` > `Comportamento de Avisos` > `Transcrições de Fala`. O texto ainda chega ao contexto da conversa.
+As transcrições ficam desativadas por padrão, e o texto ainda chega ao contexto da conversa. Ative
+`Transcrições de Fala` em `/config` > `Comportamento` > `Comportamento de Avisos` para postá-las
+no chat. Enquanto estiverem desativadas, a TomoriBot lembra cada transcrição por duas horas, então
+uma mensagem de voz que ainda esteja no chat recente depois disso, ou após uma reinicialização, é
+transcrita e cobrada novamente.

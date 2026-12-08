@@ -132,14 +132,12 @@ export function resolveWelcomeReplyPersona(
   allPersonas: readonly TomoriState[],
   allowedPersonaIds: ReadonlySet<number> | null,
   isSelfMessage: boolean,
-  isDtmActive: boolean,
 ): TomoriState | undefined {
   const original = message.webhookId ? getMessageProxyMessageRecord(message.id)?.originalMessage : null;
   const personaId = eligibleReplies.get(message) ?? (original ? eligibleReplies.get(original) : undefined);
   if (
     personaId === undefined ||
     tomoriState.config.welcome_channel_disc_id !== message.channelId ||
-    isDtmActive ||
     !isAutochatQualifyingMessage(message, isSelfMessage) ||
     (allowedPersonaIds && !allowedPersonaIds.has(personaId))
   ) {

@@ -1,8 +1,10 @@
+import { PCM_STREAM_MIME, readLocalSpeechAudio, type SpeechAudioConsumer } from "@/utils/speech/speechAudioResponse";
 import type { CustomEndpointRow } from "@/types/db/schema";
 import { stripElevenLabsExpressionTags } from "@/utils/audio/elevenLabsShared";
 import { fetchUserRemoteUrl } from "@/utils/security/userRemoteFetch";
 import { stripTtsUnsupportedEmojiAttempts } from "@/utils/text/emojiHelper";
 import { log } from "@/utils/misc/logger";
+import { readProviderErrorBody } from "@/utils/provider/providerErrorMetrics";
 import type { TtsCloneErrorKind, TtsCloneResult } from "@/providers/custom/styles/ttsCloningAdapter";
 import { resolveTtsSynthesizeTimeoutMs } from "@/providers/custom/styles/ttsSynthesizeTimeout";
 import { getEndpointRemotePolicy } from "@/utils/security/remoteUrlSecurity";
@@ -25,6 +27,7 @@ export interface TtsVoiceDesignRequest {
   // Empty string indicates auth is omitted locally (no header).
   apiKey: string;
   abortSignal?: AbortSignal;
+  consumeAudio?: SpeechAudioConsumer;
 }
 
 function resolveExtensionFromContentType(contentType: string): string {
@@ -40,17 +43,6 @@ function normalizeTtsWhitespace(text: string): string {
     .replace(/\n{3,}/g, "\n\n")
     .replace(/[^\S\n]+/g, " ")
     .trim();
-}
-
-function stringifyErrorDetail(detail: unknown): string | null {
-  if (!detail) return null;
-  if (typeof detail === "string") return detail;
-
-  try {
-    return JSON.stringify(detail);
-  } catch {
-    return String(detail);
-  }
 }
 
 function previewForLog(text: string): string {
@@ -78,7 +70,7 @@ function prepareVoiceDesignText(
 // Voice-design synthesis stays separate from ttsCloningAdapter so persona prompts go as instruct without polluting
 // /config reference samples.
 export async function synthesizeSpeechViaTtsVoiceDesign(request: TtsVoiceDesignRequest): Promise<TtsCloneResult> {
-  const { endpoint, script, designPrompt, voiceInstructions, apiKey, abortSignal } = request;
+  const { endpoint, script, designPrompt, voiceInstructions, apiKey, abortSignal, consumeAudio } = request;
   const scriptMarkup = (endpoint.extra_config.script_markup as string | undefined) ?? "plain";
   const { processedScript, captionText } = prepareVoiceDesignText(script, scriptMarkup);
   const cleanedDesignPrompt = designPrompt.trim();
@@ -112,6 +104,7 @@ export async function synthesizeSpeechViaTtsVoiceDesign(request: TtsVoiceDesignR
 
   const endpointUrl = endpoint.endpoint_url.replace(/\/+$/, "");
   const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (consumeAudio) headers.Accept = PCM_STREAM_MIME;
   if (apiKey) {
     headers.Authorization = `Bearer ${apiKey}`;
   }
@@ -128,29 +121,27 @@ export async function synthesizeSpeechViaTtsVoiceDesign(request: TtsVoiceDesignR
     `[TtsVoiceDesign] Instruct ${TTS_VOICE_DESIGN_LOG_PAYLOADS ? "full" : "preview"}: ${previewForLog(instruct)}`,
   );
 
+  const timeout = AbortSignal.timeout(TTS_SYNTHESIZE_TIMEOUT_MS);
+  const signal = abortSignal ? AbortSignal.any([abortSignal, timeout]) : timeout;
   try {
-    const abortController = new AbortController();
-    const timer = setTimeout(() => abortController.abort(), TTS_SYNTHESIZE_TIMEOUT_MS);
-    try {
-      response = await fetchUserRemoteUrl(
-        `${endpointUrl}/synthesize`,
-        {
-          method: "POST",
-          headers,
-          body: JSON.stringify(body),
-          signal: abortSignal ? AbortSignal.any([abortController.signal, abortSignal]) : abortController.signal,
-        },
-        getEndpointRemotePolicy(),
-      );
-    } finally {
-      clearTimeout(timer);
-    }
+    response = await fetchUserRemoteUrl(
+      `${endpointUrl}/synthesize`,
+      {
+        method: "POST",
+        headers,
+        body: JSON.stringify(body),
+        signal,
+      },
+      getEndpointRemotePolicy(),
+    );
   } catch (error) {
-    const isTimeout = error instanceof Error && error.name === "AbortError" && !abortSignal?.aborted;
+    const isTimeout = timeout.aborted && !abortSignal?.aborted;
     const elapsedMs = Date.now() - requestStartedAt;
     log.warn(
       `[TtsVoiceDesign] Request to ${endpointUrl}/synthesize ${isTimeout ? "timed out" : "failed"} after ${elapsedMs}ms`,
       error,
+      undefined,
+      { redactValues: [apiKey] },
     );
     return {
       success: false,
@@ -160,13 +151,8 @@ export async function synthesizeSpeechViaTtsVoiceDesign(request: TtsVoiceDesignR
   }
 
   if (!response.ok) {
-    let errorDetails = `HTTP ${response.status}`;
-    try {
-      const errorBody = (await response.json()) as { error?: unknown; detail?: unknown };
-      const structuredDetail = stringifyErrorDetail(errorBody.error ?? errorBody.detail);
-      if (structuredDetail) errorDetails += `: ${structuredDetail}`;
-    } catch {}
-    log.warn(`[TtsVoiceDesign] ${endpointUrl}/synthesize returned error: ${errorDetails}`);
+    const detail = await readProviderErrorBody(response, apiKey, signal);
+    log.warn(`[TtsVoiceDesign] ${endpointUrl}/synthesize returned HTTP ${response.status}: ${detail.slice(0, 2000)}`);
     return { success: false, errorKind: "request_failed", details: `HTTP ${response.status}` };
   }
   log.info(
@@ -174,9 +160,10 @@ export async function synthesizeSpeechViaTtsVoiceDesign(request: TtsVoiceDesignR
   );
 
   const rawContentType = response.headers.get("content-type") ?? "audio/wav";
-  const contentType = rawContentType.split(";")[0].trim();
+  const contentType = rawContentType.split(";")[0].trim().toLowerCase();
 
-  if (!contentType.startsWith("audio/")) {
+  if (!contentType.startsWith("audio/") && !(consumeAudio && contentType === PCM_STREAM_MIME)) {
+    await response.body?.cancel();
     log.warn(`[TtsVoiceDesign] Unexpected content-type from /synthesize: ${rawContentType}`);
     return {
       success: false,
@@ -185,8 +172,14 @@ export async function synthesizeSpeechViaTtsVoiceDesign(request: TtsVoiceDesignR
     };
   }
 
-  const audioBuffer = Buffer.from(await response.arrayBuffer());
-  if (audioBuffer.length === 0) {
+  let audioBuffer: Buffer | undefined;
+  try {
+    audioBuffer = await readLocalSpeechAudio(response, contentType, signal, consumeAudio);
+  } catch (error) {
+    log.warn("Could not read synthesized audio", error);
+    return { success: false, errorKind: "invalid_response" };
+  }
+  if (audioBuffer?.length === 0) {
     return { success: false, errorKind: "invalid_response", details: "Empty audio response from TTS server." };
   }
 

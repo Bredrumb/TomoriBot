@@ -48,7 +48,11 @@ import { MessageIdMap } from "@/utils/text/messageIdMap";
 import { stripBridgePrefix, extractBridgeUserId, isMatrixBridgeWebhookUsername, isBridgeUserId } from "@/utils/bridges";
 import { checkTargetEmbed } from "@/utils/discord/embedClassifier";
 import { extractTextDisplayContent } from "@/utils/discord/componentNoticeReader";
-import { getCachedVoiceTranscript, setCachedVoiceTranscript } from "@/utils/audio/voiceTranscriptCache";
+import {
+  hasCachedVoiceTranscriptOutcome,
+  setCachedVoiceTranscript,
+  setVoiceTranscriptUnavailable,
+} from "@/utils/audio/voiceTranscriptCache";
 import { isAudioAttachment, transcribeMessageAudioAttachment } from "@/utils/audio/audioAttachmentTranscription";
 import { resolveImpersonatedIdentity } from "@/utils/chat/webhookIdentity";
 import {
@@ -80,6 +84,7 @@ import {
   appendDocumentAttachmentsFromMessage,
   appendComponentMediaFromMessage,
   appendStickersFromMessage,
+  takeWebhookStickerLink,
   appendSupportedMediaFromMessage,
   appendYouTubeVideosFromContent,
   buildForwardContext,
@@ -241,12 +246,6 @@ async function buildHistoryNamingProjection(params: {
   return { userLabels, personaMentionLabels };
 }
 
-// Stop responses answer their trigger natively but carry a dedicated stop tail directive, so the generic reply
-// directive must be suppressed here.
-function isQueuedReplyTurn(incoming: LockedChatTurn["admission"]["incoming"]): boolean {
-  return answersQueuedTriggerMessage(incoming) && !incoming.isStopResponse;
-}
-
 // Speaker-facing context uses the synthetic proxy identity instead of the host account, because resolveReunionNote
 // clocks each member's timeline on it.
 function resolveProxiedIdentity(message: Message): { name: string | null; userDiscId: string | null } {
@@ -279,8 +278,10 @@ async function resolvePromptPersona(
       personalRoutingUserId: turn.personalRoutingUserId,
       channel: incoming.message.channel,
       isUserImpersonation: incoming.isUserImpersonation,
+      replyAsPersona: incoming.replyAsPersona,
       hasSceneModelSelection: Boolean(incoming.sceneTurn?.modelSelection),
       llmOverrideCodename: incoming.llmOverrideCodename,
+      llmOverrideProvider: incoming.llmOverrideProvider,
     }));
   } catch (error) {
     // Falls back instead of throwing because generation resolves the same route and reports the failure to the user.
@@ -347,7 +348,7 @@ export async function buildChatTurnContext(turn: ChatTurn): Promise<ChatTurnCont
 
   // Disable recent-message reply tool on queued replies so a second delivery route cannot overwrite the active
   // persona's streamed text or mix persona identities.
-  if (isQueuedReplyTurn(incoming)) {
+  if (answersQueuedTriggerMessage(incoming)) {
     streamingContext.disableRecentMessageReplyTool = true;
   }
 
@@ -745,7 +746,6 @@ export async function buildChatTurnContext(turn: ChatTurn): Promise<ChatTurnCont
     triggererUserId: turn.userRow.user_id,
     isDMChannel: turn.isDMChannel,
     isFromQueue: incoming.isFromQueue,
-    isStopResponse: !!incoming.isStopResponse,
     isPersonaJob: incoming.isPersonaJob,
     isSelfMessage: turn.isSelfMessage,
     isUserImpersonation: incoming.isUserImpersonation,
@@ -864,6 +864,24 @@ async function loadPersonaAssets(
   };
 }
 
+async function warmHistoryVoiceTranscripts(messages: readonly Message[], serverId: number): Promise<void> {
+  for (const msg of messages) {
+    if (msg.author.bot || msg.webhookId || hasCachedVoiceTranscriptOutcome(msg.id)) continue;
+    if (![...msg.attachments.values()].some(isAudioAttachment)) continue;
+    // Full-privacy authors are skipped here because the context loop drops them only after this upload would run.
+    if ((await getCachedPrivacyLevel(msg.author.id)) === PrivacyLevel.FULL) continue;
+    const author = await getCachedUserRow(msg.author.id);
+    const result = await transcribeMessageAudioAttachment(msg, serverId, author?.user_id ?? null);
+    if (!result.transcriptText) {
+      // Without this marker every later turn re-downloads and re-bills the attachment, waiting up to the STT timeout.
+      setVoiceTranscriptUnavailable(msg.id);
+      continue;
+    }
+    setCachedVoiceTranscript(msg.id, result.transcriptText, "user_stt");
+    log.info(`[VoiceCache] SET user_stt (history) | msg=${msg.id} | chars=${result.transcriptText.length}`);
+  }
+}
+
 async function buildSimplifiedHistory(
   turn: ChatTurn,
   messageIdMap: MessageIdMap,
@@ -900,7 +918,7 @@ async function buildSimplifiedHistory(
         entry.authorType === "persona" ||
         (!blockedIds.has(entry.authorId) &&
           !blacklistedIds.has(entry.authorId) &&
-          privacy.get(entry.authorId) !== PrivacyLevel.FULL),
+          (entry.id === trigger.id || privacy.get(entry.authorId) !== PrivacyLevel.FULL)),
     );
     recordChatTurnHistory("reused");
     return {
@@ -1032,17 +1050,7 @@ async function buildSimplifiedHistory(
   // Warm historical STT transcripts before simplifyMessage() when chat mode is off so context lookups stay
   // synchronous.
   if (!(turn.persona.config.voice_transcript_chat_mode ?? false)) {
-    for (const msg of visibleRawMessages) {
-      if (msg.author.bot || msg.webhookId) continue;
-      if (getCachedVoiceTranscript(msg.id)) continue;
-      const hasAudio = [...msg.attachments.values()].some(isAudioAttachment);
-      if (!hasAudio) continue;
-      const result = await transcribeMessageAudioAttachment(msg, turn.persona.server_id);
-      if (result.transcriptText) {
-        setCachedVoiceTranscript(msg.id, result.transcriptText, "user_stt");
-        log.info(`[VoiceCache] SET user_stt (history) | msg=${msg.id} | chars=${result.transcriptText.length}`);
-      }
-    }
+    await warmHistoryVoiceTranscripts(visibleRawMessages, turn.persona.server_id);
   }
 
   // Prime the sprite message cache with one batched query so per-message
@@ -1524,7 +1532,7 @@ async function simplifyMessage(
     imageAttachments,
     videoAttachments,
     documentAttachments,
-    voiceTranscriptChatMode: turn.persona.config.voice_transcript_chat_mode ?? true,
+    voiceTranscriptChatMode: turn.persona.config.voice_transcript_chat_mode ?? false,
     spokenText: minimalNoticeBody?.spokenText,
     appendTextHint: (hint) => {
       content = content ? `${content} ${hint}` : hint;
@@ -1535,6 +1543,11 @@ async function simplifyMessage(
   });
 
   appendStickersFromMessage(msg, imageAttachments);
+  const postedStickerLink = authorType === "persona" ? takeWebhookStickerLink(msg, imageAttachments) : null;
+  if (postedStickerLink) {
+    content = content.replace(postedStickerLink, "").trim();
+    completionContent = completionContent.replace(postedStickerLink, "").trim();
+  }
   const emojiAttachments = extractEmojiImageAttachments(msg.content);
   if (emojiAttachments.length > 0) {
     imageAttachments.push(...emojiAttachments);
@@ -1764,7 +1777,6 @@ function appendTailDirectives(args: {
     identityImpersonation ? null : args.turn.persona.persona_nickname,
   );
   if (emojiPenalty) lowerPriority.push(emojiPenalty);
-  if (incoming.isStopResponse) tail.push("The user has requested you to stop your current generation.");
   if (incoming.reasoningQuery)
     tail.push(`The user has activated reasoning mode with the following query: "${incoming.reasoningQuery}".`);
   if (incoming.manualSystemPrompt?.trim()) tail.push(normalizeTailDirective(incoming.manualSystemPrompt));
@@ -1819,7 +1831,7 @@ function appendTailDirectives(args: {
     }
   }
 
-  const queuedDirective = isQueuedReplyTurn(incoming)
+  const queuedDirective = answersQueuedTriggerMessage(incoming)
     ? buildQueuedReplyDirective(
         args.turn.lockedTurn.admission.message,
         queuedReplyTargetName,

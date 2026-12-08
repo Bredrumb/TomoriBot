@@ -42,8 +42,7 @@ Modal forms must satisfy Discord interaction timing deadlines:
 
 - **The 3-second acknowledgment window:** Discord requires modal dialogs to be sent as the first response to an interaction via `showModal()` or the raw modal REST callback. Calling `deferReply()` or `deferUpdate()` before sending a modal causes Discord to reject the modal opening with an error.
 - **Unacknowledged confirmations:** Standard confirmation dialogs like `promptWithConfirmation` call `deferUpdate()` inside their collector filter, consuming the button interaction. When a button click must lead to a modal, handlers use `promptWithUnacknowledgedConfirmation` in `src/utils/discord/ui/interactionCore.ts`, which returns the raw, unacknowledged `ButtonInteraction` so `showModal()` or `promptWithRawModal()` can serve as the first response.
-- **Asynchronous option loading:** In anchor workflows (`runPersonaPickerWorkflow`), modal options that require database or network queries are passed as an asynchronous factory to `selection.openModal(async () => ...)` in `src/utils/discord/ui/personaWorkflow.ts`. The workflow immediately acknowledges the initial button with `deferUpdate()`, replaces the anchor message with a loading indicator, loads the options, and renders a fresh `Open Form` button (or range selector). The user clicks the fresh button, allowing its unacknowledged interaction to call `showModal()`.
-- **Submission timing:** Modal submissions arrive as unacknowledged interactions. To prevent the 3-second interaction timeout during slow validation or database writes, handlers immediately acknowledge submissions with `submitted.deferReply()` or `modal.phase.beginInPlaceWork()`.
+- **Submission timing:** Modal submissions arrive as unacknowledged interactions. To prevent the 3-second interaction timeout during slow validation or database writes, handlers immediately acknowledge submissions with `submitted.deferReply()`.
 
 ## Component selection standards
 
@@ -62,7 +61,7 @@ Prompts exceeding 4,000 characters are partitioned across up to 4 text inputs us
 
 ## High-volume patterns and form coordination
 
-Complex configuration workflows coordinate modals with persistent panels and anchor flows:
+Complex configuration workflows coordinate modals with persistent panels:
 
 - **Bulk configuration checklist pattern:** Used in `/moderation` (user blacklists, channel whitelists, role whitelists, persona mappings) and `/config` channel rules. Combines up to 5 Checkbox Groups with 10 options each (up to 50 total entries). A `/moderation` list already pages in the panel, so its Remove modal presents only the entries on the visible page. All current items are pre-checked; unchecking an entry indicates removal upon submission without requiring a second confirmation dialog. The submission handler compares the submitted array against a short-lived presented snapshot keyed by modal nonce, preventing accidental deletion of items added concurrently after the modal was displayed.
 - **Range selector bridges:** When collections exceed single-modal limits (50 items for Checkbox Groups, 25 options for String Selects), control panels display bounded range buttons (`1-25`, `26-50` or `1-50`, `51-100`). Each range button opens a modal sliced to that exact subset.
@@ -75,6 +74,5 @@ Complex configuration workflows coordinate modals with persistent panels and anc
 - `src/utils/discord/ui/componentsV2Limits.ts`: `validateRawModalLimits` and modal limit constants.
 - `src/utils/text/modalPromptParts.ts`: `splitPromptIntoModalParts` and `combineModalPromptParts`.
 - `src/utils/discord/ui/modalPromptPartLabels.ts`: `promptPartLabel` and `promptPartDescription`.
-- `src/utils/discord/ui/personaWorkflow.ts`: `openModal` lifecycle and asynchronous option bridging.
 - `src/utils/discord/ui/modelRoutingControls.ts`: Provider-to-model modal generation.
 - `src/utils/discord/ui/setupPanel.ts`: Setup wizard modal construction.

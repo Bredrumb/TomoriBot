@@ -91,17 +91,6 @@ describe("answersQueuedTriggerMessage", () => {
     ).toBe(false);
   });
 
-  test("a queued stop response still answers the stop message", () => {
-    expect(
-      answersQueuedTriggerMessage({
-        message: makeQueuedMessage("Stop"),
-        isFromQueue: true,
-        isStopResponse: true,
-        textQuotaSource: "system",
-      }),
-    ).toBe(true);
-  });
-
   test("an unqueued turn is never a queued reply", () => {
     expect(
       answersQueuedTriggerMessage({ message: makeQueuedMessage("Hello"), isFromQueue: false, textQuotaSource: "user" }),

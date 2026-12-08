@@ -414,10 +414,10 @@ TomoriBotの最新リリース情報を表示
 
 ## `/voice`
 
-Join a voice channel and talk with me by voice (experimental).
+ボイスチャンネルに参加して、私と音声で会話できます（試験機能）。
 
 | コマンド | 概要 |
 |---|---|
-| `/voice join` | Join your voice channel and start listening for speech |
-| `/voice leave` | Leave this server's voice channel |
-| `/voice say` | Type a voice chat turn without using your microphone |
+| `/voice join` | 参加中のボイスチャンネルで通話を始めるか、進行中の通話を移動します |
+| `/voice leave` | 通話の参加者とモデレーターが、進行中の通話を終了できます |
+| `/voice say` | マイクを使わずにテキストでボイスチャットに発言します |

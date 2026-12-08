@@ -47,36 +47,36 @@ TomoriBot 会依次尝试使用该成员对当前生效人格的昵称、来自 
 
 ### 内置工具宏
 
-| 宏 | 用于 `tool:` 条件的函数名 | 常用指令示例 |
-| --- | --- | --- |
-| `{capabilities_tool}` | `review_capabilities` | `Use {capabilities_tool} to check what you can do here before promising a feature such as stickers or voice messages.` |
-| `{memory_tool}` | `create_long_term_memory` | `Save lasting member preferences, such as favorite party games, with {memory_tool} so you can use them in future chats.` |
-| `{memory_update_tool}` | `update_long_term_memory` | `Use {memory_update_tool} to revise the existing memory when a member corrects a saved preference or a moderator changes a recurring event.` |
-| `{short_term_memory_tool}` | `update_short_term_memory` | `At roleplay scene breaks, use {short_term_memory_tool} to record where the party stopped, what clues they found, and what they plan to do next.` |
-| `{task_tool}` | `create_task` | `Schedule game-night and poll reminders with {task_tool} when members request them. Confirm the scheduled time afterward.` |
-| `{task_update_tool}` | `update_task` | `Use {task_update_tool} to reschedule the existing reminder when a member changes its time or repeat schedule.` |
-| `{cross_channel_tool}` | `cross_channel_message` | `When asked to publish event results, post them in #announcements with {cross_channel_tool} and report back here.` |
-| `{create_thread_tool}` | `create_thread` | `When members explicitly ask for a spoiler discussion thread, use {create_thread_tool} and open with a question about the episode.` |
-| `{sticker_tool}` | `select_sticker_for_response` | `Celebrate raid clears with {sticker_tool} when the server has a sticker that fits the moment.` |
-| `{manage_message_tool}`、`{pin_tool}` | `manage_message` | `Pin guides and event recaps with {manage_message_tool} when a moderator asks.` |
-| `{message_interaction_tool}` | `interact_with_recent_message` | `Use {message_interaction_tool} to react with 🎉 to new tournament result announcements.` |
-| `{conditioning_interaction_tool}` | `interact_with_target` | `Use {conditioning_interaction_tool} for requested victory hugs after major wins.` |
-| `{profile_picture_tool}` | `peek_profile_picture` | `When members ask for avatar feedback, inspect the avatar with {profile_picture_tool} before commenting on the design.` |
-| `{document_tool}` | `read_file` | `Use {document_tool} to read attached rules PDFs before answering questions about scoring or eligibility.` |
-| `{message_metadata_tool}`、`{timestamp_refresh_tool}` | `reveal_message_metadata` | `Use {message_metadata_tool} when members ask for the exact send time or reactions on a recent poll or announcement.` |
-| `{gif_tool}` | `process_gif` | `Use {gif_tool} to inspect an attached reaction GIF when its motion matters to the conversation.`（仅在开发环境中可用。） |
-| `{youtube_tool}` | `process_youtube_video` | `Use {youtube_tool} when members ask about a specific move shown in a linked YouTube guide.` |
-| `{image_analysis_tool}` | `analyze_image` | `When helping with an error screenshot, read the visible error with {image_analysis_tool} before suggesting a fix.` |
-| `{image_generation_tool}` | `generate_image` | `For requested event banners, use {image_generation_tool} and leave room for the event title.` |
-| `{anime_image_generation_tool}` | `generate_image_nai` | `Use {anime_image_generation_tool} for requested anime-style roleplay art. Keep the characters' established outfits.` |
-| `{tag_search_tool}` | `danbooru_search_tags` | `Resolve character nicknames and alternate spellings with {tag_search_tool} before searching for fan art.` |
-| `{booru_post_search_tool}` | `danbooru_search_posts` | `When members ask to browse existing anime fan art, post a small selection with {booru_post_search_tool}.` |
-| `{voice_message_tool}` | `generate_voice_message` | `Send quest briefings and dramatic recaps with {voice_message_tool} when players ask to hear them aloud.` |
-| `{block_user_tool}` | `block_user` | `Use {block_user_tool} to apply a persona mute when a moderator asks to stop a member from triggering you for a set time.` |
-| `{unblock_user_tool}` | `unblock_user` | `Use {unblock_user_tool} to lift a persona mute early when a moderator asks.` |
-| `{user_info_tool}` | `update_user_info` | `Save a member's requested nickname or honorific for this persona with {user_info_tool}.` |
+展开结果一栏中的短横线表示宏插入条件名称。
 
-`{pin_tool}` 和 `{timestamp_refresh_tool}` 是兼容别名。
+| 宏 | `tool:` 条件名称 | 展开结果 | 常用指令示例 |
+| --- | --- | --- | --- |
+| `{capabilities_tool}` | `review_capabilities` | - | `Use {capabilities_tool} to check what you can do here before promising a feature such as stickers or voice messages.` |
+| `{memory_tool}` | `create_long_term_memory` | `manage_long_term_memory` 的 `create` | `Save lasting member preferences, such as favorite party games, with {memory_tool} so you can use them in future chats.` |
+| `{memory_update_tool}` | `update_long_term_memory` | `manage_long_term_memory` 的 `update` | `Use {memory_update_tool} to revise the existing memory when a member corrects a saved preference or a moderator changes a recurring event.` |
+| `{task_tool}` | `create_task` | `manage_task` 的 `create` | `Schedule game-night and poll reminders with {task_tool} when members request them. Confirm the scheduled time afterward.` |
+| `{task_update_tool}` | `update_task` | `manage_task` 的 `update` 或 `delete` | `Use {task_update_tool} to reschedule the existing reminder when a member changes its time or repeat schedule.` |
+| `{cross_channel_tool}` | `cross_channel_message` | - | `When asked to publish event results, post them in #announcements with {cross_channel_tool} and report back here.` |
+| `{create_thread_tool}` | `create_thread` | - | `When members explicitly ask for a spoiler discussion thread, use {create_thread_tool} and open with a question about the episode.` |
+| `{sticker_tool}` | `select_sticker_for_response` | - | `Celebrate raid clears with {sticker_tool} when the server has a sticker that fits the moment.` |
+| `{manage_message_tool}`、`{pin_tool}` | `manage_message` | - | `Pin guides and event recaps with {manage_message_tool} when a moderator asks.` |
+| `{message_interaction_tool}` | `interact_with_recent_message` | `manage_message` | `Use {message_interaction_tool} to react with 🎉 to new tournament result announcements.` |
+| `{conditioning_interaction_tool}` | `interact_with_target` | - | `Use {conditioning_interaction_tool} for requested victory hugs after major wins.` |
+| `{profile_picture_tool}` | `peek_profile_picture` | - | `When members ask for avatar feedback, inspect the avatar with {profile_picture_tool} before commenting on the design.` |
+| `{document_tool}` | `read_file` | - | `Use {document_tool} to read attached rules PDFs before answering questions about scoring or eligibility.` |
+| `{message_metadata_tool}`、`{timestamp_refresh_tool}` | `reveal_message_metadata` | - | `Use {message_metadata_tool} when members ask for the exact send time or reactions on a recent poll or announcement.` |
+| `{gif_tool}` | `process_gif` | - | `Use {gif_tool} to inspect an attached reaction GIF when its motion matters to the conversation.`（仅在开发环境中可用。） |
+| `{youtube_tool}` | `process_youtube_video` | - | `Use {youtube_tool} when members ask about a specific move shown in a linked YouTube guide.` |
+| `{image_analysis_tool}` | `analyze_image` | - | `When helping with an error screenshot, read the visible error with {image_analysis_tool} before suggesting a fix.` |
+| `{image_generation_tool}` | `generate_image` | - | `For requested event banners, use {image_generation_tool} and leave room for the event title.` |
+| `{anime_image_generation_tool}` | `generate_image_nai` | - | `Use {anime_image_generation_tool} for requested anime-style roleplay art. Keep the characters' established outfits.` |
+| `{tag_search_tool}` | `danbooru_search_tags` | - | `Resolve character nicknames and alternate spellings with {tag_search_tool} before searching for fan art.` |
+| `{booru_post_search_tool}` | `danbooru_search_posts` | - | `When members ask to browse existing anime fan art, post a small selection with {booru_post_search_tool}.` |
+| `{voice_message_tool}` | `generate_voice_message` | - | `Send quest briefings and dramatic recaps with {voice_message_tool} when players ask to hear them aloud.` |
+| `{block_user_tool}` | `block_user` | - | `Use {block_user_tool} to apply a persona mute when a moderator asks to stop a member from triggering you for a set time.` |
+| `{unblock_user_tool}` | `unblock_user` | - | `Use {unblock_user_tool} to lift a persona mute early when a moderator asks.` |
+| `{user_info_tool}` | `update_user_info` | - | `Save a member's requested nickname or honorific for this persona with {user_info_tool}.` |
+`{pin_tool}` 和 `{timestamp_refresh_tool}` 是兼容别名。在常用指令中使用宏，以便自动使用当前工具名称。
 
 ### 搜索与 URL 宏
 
@@ -102,7 +102,7 @@ Tell the user when you cannot save a long-term memory.
 
 | 条件 | 分支何时显示 |
 | --- | --- |
-| `{{if tool:<function_name>}}` | 该确切工具对当前提供方和模型可用。 |
+| `{{if tool:<function_name>}}` | 该工具或其保存的动作组对当前提供方和模型可用。 |
 | `{{if capability:<name>}}` | 所命名的功能已开启。 |
 | `{{if tool_family:url_fetch}}` | 内置 URL 读取器或服务器 MCP 替代项可用。 |
 
@@ -110,7 +110,7 @@ Tell the user when you cannot save a long-term memory.
 
 支持的功能名称包括 `tool_use`、`self_teaching`、`personal_memories`、`emoji_usage`、`sticker_usage`、`web_search`、`manage_message`、`thread_creation`、`image_generation`、`video_generation`、`voice_message`、`user_blocking`、`short_term_memory` 和 `time_awareness`。当当前模型不支持调用工具时，`tool_use` 为假。
 
-工具条件会检查提示词组装时可用的工具，包括`明确工具模式`的限制。Discord 权限会在工具实际执行时检查。未知的功能名称会判定为假并产生警告。TomoriBot 会省略格式错误的区块；如果嵌套层数超过上限，条件标签会按原样保留。
+工具条件会检查提示词组装时可用的工具，包括`明确工具模式`的限制。保存的条件（如 `tool:create_long_term_memory`）会检查合并工具的对应动作。使用 `tool:interact_with_recent_message` 检查回复或反应是否可用，使用 `tool:manage_message` 检查固定、编辑或删除是否可用。Discord 权限会在工具实际执行时检查。未知的功能名称会判定为假并产生警告。TomoriBot 会省略格式错误的区块；如果嵌套层数超过上限，条件标签会按原样保留。
 
 ## SillyTavern 预设集宏
 <!-- anchor: sillytavern-preset-macros -->

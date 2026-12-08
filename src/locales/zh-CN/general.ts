@@ -59,8 +59,6 @@ export default {
       cancel_description: `指令已经取消。`,
       timeout_title: `⏰ 指令超时`,
       timeout_description: `你没有及时回应。请再试一次。`,
-      selector_opened_title: `选择器已打开`,
-      selector_opened_description: `选择表单已经打开。提交它就能继续，关闭它就等于取消。`,
     },
     text_preview: {
       truncated_footer: `显示 {total} 个字符中的前 {shown} 个。`,
@@ -80,15 +78,6 @@ export default {
       select_page_description: `从 {totalPages} 页共 {totalItems} 个项目中选一页查看：`,
       select_persona_title: `选择人格`,
       select_persona_page_description: `从 {totalPages} 页共 {totalItems} 个人格中选一页查看：`,
-      persona_no_attributes: `还没有配置属性。`,
-      persona_select_button: `选择`,
-    },
-    persona_workflow: {
-      loading_title: `正在准备你的选择`,
-      loading_description: `正在加载可选项……`,
-      modal_ready_title: `可以继续了`,
-      modal_ready_description: `打开表单，继续你的选择。`,
-      open_modal_button: `打开表单`,
     },
     errors: {
       outdated_panel: `这个面板已经过期。请再运行一次 {command}。`,

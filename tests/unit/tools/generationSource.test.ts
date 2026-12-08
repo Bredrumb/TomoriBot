@@ -11,6 +11,7 @@ import {
   videoGenerationModelSchema,
 } from "@/types/db/schema";
 import type { ToolContext } from "@/types/tool/interfaces";
+import * as comfyUi from "@/providers/custom/customComfyUiEndpoint";
 import * as dispatcher from "@/providers/custom/customEndpointDispatcher";
 import { llmModelRepo } from "@/utils/db/repositories";
 import * as delivery from "@/utils/discord/webhook/toolMediaDelivery";
@@ -84,7 +85,7 @@ it("returns the resolved generation provider and model independently of the chat
     imageData: png.toString("base64"),
     mimeType: "image/png",
   }));
-  spyOn(dispatcher, "generateCustomVideoViaEndpoint").mockResolvedValue({
+  spyOn(comfyUi, "generateComfyUiVideoViaEndpoint").mockResolvedValue({
     videoData: Buffer.from("video"),
     mimeType: "video/mp4",
   });

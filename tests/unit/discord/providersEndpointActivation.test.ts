@@ -63,13 +63,6 @@ describe("activateWorkspaceEndpoint", () => {
     endpointRow({ custom_endpoint_id: 501, is_default: true, api_style: "tts-clone" }),
     endpointRow({ custom_endpoint_id: 502, is_default: false, api_style: "tts-clone" }),
     endpointRow({
-      connection_id: 90,
-      label: "elevenlabs",
-      custom_endpoint_id: 503,
-      is_default: false,
-      api_style: "elevenlabs",
-    }),
-    endpointRow({
       connection_id: 89,
       capability: "transcription",
       custom_endpoint_id: 601,
@@ -84,17 +77,8 @@ describe("activateWorkspaceEndpoint", () => {
       { serverDiscId: "guild-1", scopeKind: "server", state, capability: "speech", customEndpointId: 502 },
       activationDependencies(rows, calls),
     );
-    expect(result).toEqual({ status: "success", identity: "voicebox (speech)", sourceChanged: false });
+    expect(result).toEqual({ status: "success", identity: "voicebox (speech)" });
     expect(calls).toEqual(["load:42", "write:speech:502", "refresh:guild-1"]);
-  });
-
-  it("reports a changed source when the previous active endpoint used a different api style", async () => {
-    const calls: string[] = [];
-    const result = await providerPanelOperations.activateWorkspaceEndpoint(
-      { serverDiscId: "guild-1", scopeKind: "server", state, capability: "speech", customEndpointId: 503 },
-      activationDependencies(rows, calls),
-    );
-    expect(result).toEqual({ status: "success", identity: "elevenlabs (speech)", sourceChanged: true });
   });
 
   it("treats the already-active endpoint as a no-op that never reaches the write", async () => {

@@ -26,7 +26,13 @@ Người quản lý máy chủ có thể bật thử lại và tiếp tục tron
 
 - `↻` thử lại toàn bộ phản hồi bằng cách xóa nó đi và yêu cầu chính persona đó trả lời lại. Bot cần quyền `Quản lý tin nhắn` để xóa các phản hồi được gửi bằng tài khoản của chính bot.
 - `→` yêu cầu chính persona đó tiếp tục trong một tin nhắn mới.
-- `Đã dùng dự phòng` hiển thị model nào đã trả lời và lý do các lần thử trước đó thất bại. Bất kỳ ai nhìn thấy hàng nút đều có thể mở xem chi tiết và hàng nút vẫn hiển thị. Nút này vẫn có thể xuất hiện ngay cả khi thử lại và tiếp tục đang tắt.
+- `Đã dùng dự phòng` hiển thị model nào đã trả lời và lý do các lần thử trước đó thất bại. Bất kỳ ai nhìn thấy hàng nút đều có thể mở xem chi tiết và hàng nút vẫn hiển thị. Thành viên có quyền `Quản lý máy chủ` cũng xem được lỗi đầy đủ từ từng model máy chủ đã thất bại, và chỉ bạn mới xem được lỗi đầy đủ từ nhà cung cấp cá nhân của bạn. Nút này vẫn có thể xuất hiện ngay cả khi thử lại và tiếp tục đang tắt.
+
+### Dừng phản hồi
+
+Trong khi bot đang trả lời bạn, hãy gửi một tin nhắn chỉ chứa cụm từ dừng như `stop`, `wait`, `that's enough` hoặc `もういいよ`. Bạn có thể thêm tên hoặc nhắc đến bot, chẳng hạn `Tomori, stop`. Bot dừng mà không trả lời và xóa các phản hồi đang chờ trong kênh, giống như `/kill`. Nếu đang tạo hình ảnh, video hoặc tin nhắn thoại, bot sẽ đăng cùng thông báo tính phí như `/kill`. Chỉ thành viên đang được trả lời mới có thể dừng bot theo cách này.
+
+Tin nhắn dài hơn như `wait, I meant tomorrow` không dừng bot. Bot coi đó là một phần của cuộc trò chuyện và trả lời dựa trên nội dung đó. Tin nhắn chuyển tiếp qua Matrix hoặc bot proxy như PluralKit không thể dừng phản hồi; hãy dùng `/kill`.
 
 ### Quản lý từ kích hoạt
 <!-- anchor: managing-trigger-words -->
@@ -95,5 +101,5 @@ Khi DTM hoạt động:
 Trong `/help`, chọn `Hành vi`, sau đó là `Chế độ kích hoạt có chủ đích` để xem bản tóm tắt Discord.
 
 :::note
-Chế độ kích hoạt có chủ ý (trang này) kiểm soát thời điểm cô ấy trả lời. Chế độ công cụ có chủ ý kiểm soát những công cụ nào được hiển thị cho model trong một lượt. Cả hai đều được viết tắt là "DTM" trong Discord; xem [Công cụ & tiện ích mở rộng](/vi/features/capabilities/tools-and-extensions/#deliberate-tool-mode).
+Chế độ kích hoạt có chủ ý (trang này) kiểm soát thời điểm cô ấy trả lời. Chế độ công cụ có chủ ý kiểm soát những công cụ nào được hiển thị cho model trong một lượt. Cả hai đều được viết tắt là "DTM" trong Discord; xem [Công cụ & tiện ích mở rộng](/features/capabilities/tools-and-extensions/deliberate-tool-mode/).
 :::

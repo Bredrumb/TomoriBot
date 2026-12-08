@@ -11,7 +11,7 @@ Puedes ajustar lo que TomoriBot puede hacer y cómo genera respuestas en `/confi
 
 `/config` > `Plugins` controla las herramientas, las adiciones de contexto y la revisión de respuestas opcional:
 
-- **`Herramientas disponibles`**: generación de imágenes, `Uso de Stickers`, creación de hilos, administración de mensajes, bloqueo de usuarios, autoaprendizaje, mensajes de voz y más. Cada palanca activa la herramienta correspondiente (consulte [Herramientas y extensiones](/es-419/features/capabilities/tools-and-extensions/)), por lo que desactivar el `Uso de Herramientas` las desactiva todas a la vez.
+- **`Herramientas disponibles`**: generación de imágenes, `Uso de Stickers`, creación de hilos, administración de mensajes, bloqueo de usuarios, autoaprendizaje, mensajes de voz y más. Cada palanca activa la herramienta correspondiente (consulte [Herramientas y extensiones](/features/capabilities/tools-and-extensions/built-in-tools/)), por lo que desactivar el `Uso de Herramientas` las desactiva todas a la vez.
 - **`Adiciones de contexto`**: personalización, emojis en las respuestas y reconocimiento del tiempo. Estos agregan información a su mensaje, por lo que continúan funcionando cuando el `Uso de Herramientas` está desactivado.
 
 El resumen automático de memoria a corto plazo se activa en `/config` > `Comportamiento` > `Memoria avanzada`. Cuando una capacidad está desactivada, no puede realizar esa acción independientemente de las solicitudes del usuario.
@@ -39,6 +39,8 @@ La revisión es un control de calidad opcional. Un rechazo, un modelo no disponi
 Las expresiones permiten que tus personas reaccionen con más que palabras. Puede usar los emojis y stickers de tu servidor, y puedes darle reacciones propias: un GIF favorito, una imagen de una broma interna o un enlace a cualquier cosa en la web. Describe cuándo encaja cada una y la enviará cuando llegue el momento.
 
 Los miembros con `Administrar servidor` abren `/expressions manage` para explorar todo en tres pestañas: `Emojis`, `Stickers` y `Personalizadas`.
+
+No usa emojis, stickers ni expresiones personalizadas del servidor en canales de juego de rol. Para permitirlos en un canal, quítalo de Canales de juego de rol en `/config` > `Canales` > Reglas del canal.
 
 ### Emojis y stickers de tu servidor
 

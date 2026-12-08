@@ -1434,6 +1434,7 @@ const DYNAMIC_KEY_PATTERNS = [
   /^genai\.(?:anthropic|google|openrouter|custom|deepseek|nvidia|zai)\.[a-zA-Z0-9_]+_default_message$/,
   /^commands\.data\.import\.error_/,
   /^commands\.persona\.import\.error_/,
+  /^commands\.voice\.(?:join|turn)\.[a-z_]+$/,
   /^tools\.intent_packs\./,
   /^general\.text_preview\./,
 ];

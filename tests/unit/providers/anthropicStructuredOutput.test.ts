@@ -134,7 +134,7 @@ describe("Anthropic structured image preparation", () => {
     expect(error).not.toHaveBeenCalled();
   });
 
-  it("rejects corrupt, unsupported, and oversized images before calling Anthropic", async () => {
+  it("rejects non-image, corrupt, unsupported, and oversized images before calling Anthropic", async () => {
     const warning = spyOn(log, "warn").mockImplementation(() => {});
     const metric = spyOn(log, "metric").mockImplementation(() => {});
     let providerCalls = 0;
@@ -149,10 +149,16 @@ describe("Anthropic structured image preparation", () => {
       () => metric.mockRestore(),
       () => fetch.mockRestore(),
     );
+    const heicHeader = Buffer.alloc(24);
+    heicHeader.writeUInt32BE(24, 0);
+    heicHeader.write("ftypheic\0\0\0\0mif1heic", 4, "ascii");
     const cases = [
-      { bytes: Buffer.from("<html>Unavailable</html>"), failureStage: "image-decode" },
+      { bytes: Buffer.from("<html>Unavailable</html>"), failureStage: "image-download" },
+      { bytes: heicHeader, failureStage: "image-decode" },
       {
-        bytes: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="2" height="2"/>'),
+        bytes: await sharp({ create: { width: 2, height: 2, channels: 3, background: "red" } })
+          .avif()
+          .toBuffer(),
         failureStage: "image-format",
       },
       { bytes: Buffer.concat([png, Buffer.alloc(7_500_001 - png.length)]), failureStage: "image-size" },

@@ -1,11 +1,13 @@
-import { describe, expect, it } from "bun:test";
+import { beforeAll, describe, expect, it } from "bun:test";
 import { customEndpointSchema } from "@/types/db/schema";
 import { generateCustomImageViaEndpoint } from "@/providers/custom/customEndpointDispatcher";
 import { createProviderToolFailure } from "@/utils/provider/providerToolFailure";
+import { initializeLocalizer } from "@/utils/text/localizer";
 import { useEnvSandbox } from "../../helpers/env";
 import { localizedCopy } from "../../helpers/localeCases";
 
 describe("custom image generation", () => {
+  beforeAll(initializeLocalizer);
   useEnvSandbox(["RUN_ENV", "ALLOW_PRIVATE_NETWORK"]);
 
   it("routes each model by its declared format and preserves chat image MIME types", async () => {
@@ -17,6 +19,9 @@ describe("custom image generation", () => {
       async fetch(request) {
         const path = new URL(request.url).pathname;
         calls.push({ path, authorization: request.headers.get("authorization"), body: await request.json() });
+        if (/images\/(?:generations|edits)$/.test(path) && !/^\d+x\d+$/.test(String(calls.at(-1)?.body.size))) {
+          return Response.json({ error: { code: "BAD_REQUEST" } }, { status: 400 });
+        }
         return Response.json(
           path.endsWith("chat/completions")
             ? {
@@ -36,7 +41,13 @@ describe("custom image generation", () => {
     });
     process.env.ALLOW_PRIVATE_NETWORK = `127.0.0.1:${server.port}`;
     try {
-      for (const format of [undefined, "chat-completions"] as const) {
+      const reference = { mimeType: "image/png", data: "REVG" };
+      const cases: Array<[format: string | undefined, aspectRatio: string, references?: Array<typeof reference>]> = [
+        [undefined, "1:1", Array.from({ length: 17 }, () => reference)],
+        [undefined, "3:2"],
+        ["chat-completions", "3:2", [reference]],
+      ];
+      for (const [format, aspectRatio, referenceImages] of cases) {
         const endpoint = customEndpointSchema.parse({
           connection_id: 1,
           server_id: 7,
@@ -51,15 +62,27 @@ describe("custom image generation", () => {
           endpoint,
           apiKey: "fixture-client-key",
           prompt: "Draw a circle",
-          aspectRatio: "3:2",
-          referenceImages: [{ mimeType: "image/png", data: "REVG" }],
+          aspectRatio,
+          referenceImages,
         });
         expect(result).toMatchObject({ imageData: "QUJD", mimeType: format ? "image/jpeg" : "image/png" });
       }
-      expect(calls.map((call) => call.path)).toEqual(["/v1/images/generations", "/v1/chat/completions"]);
+      expect(calls.map((call) => call.path)).toEqual([
+        "/v1/images/edits",
+        "/v1/images/generations",
+        "/v1/chat/completions",
+      ]);
       expect(calls.every((call) => call.authorization === "Bearer fixture-client-key")).toBe(true);
-      expect(calls[0]?.body).toMatchObject({ model: "arbitrary-image-model", prompt: "Draw a circle", size: "3:2" });
-      expect(calls[1]?.body).toMatchObject({
+      expect(calls[0]?.body).toMatchObject({
+        model: "arbitrary-image-model",
+        prompt: "Draw a circle",
+        size: "1024x1024",
+        images: Array.from({ length: 16 }, () => ({ image_url: "data:image/png;base64,REVG" })),
+      });
+      expect(calls[1]?.body.size).toBe("1536x1024");
+      expect(calls[1]?.body).not.toHaveProperty("images");
+      for (const call of calls) expect(call.body).not.toHaveProperty("reference_images");
+      expect(calls[2]?.body).toMatchObject({
         model: "arbitrary-image-model",
         stream: false,
         modalities: ["image", "text"],
@@ -74,7 +97,6 @@ describe("custom image generation", () => {
           },
         ],
       });
-      expect(calls[1]?.body).not.toHaveProperty("reference_images");
     } finally {
       server.stop(true);
     }

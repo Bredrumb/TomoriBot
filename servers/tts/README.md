@@ -73,6 +73,21 @@ VoxCPM2 uses one official `openbmb/VoxCPM2` model for all modes. Reference audio
 
 CosyVoice 3 is registered with Voice Source Mode `Clone`, Script Markup `Plain`, and Supports Instruct `Yes`. A matching transcript enables the zero-shot path; without one, the wrapper uses cross-lingual cloning. `voice_instructions` selects the instruction-conditioned path and takes precedence over the stored transcript.
 
+## Voice call audio
+
+Voice calls request `Accept: application/octet-stream` on `POST /synthesize`. Streaming wrappers send
+mono signed 16-bit little-endian PCM and report the rate in `X-Audio-Sample-Rate`. Requests
+for attachments still receive WAV files.
+
+- VoxCPM2 streams in design and clone modes. The upstream generator disables bad-take retries
+  during streaming.
+- CosyVoice 3 streams with `COSYVOICE3_UPSTREAM_STREAM=1` and speed `1.0`. Other settings return WAV.
+- Qwen3-TTS streams in clone and VoiceDesign modes with the `cuda-graphs` backend. The
+  `transformers` backend returns WAV.
+- Fish S2 sends PCM as the pinned runtime produces it. The runtime decodes audio inside a
+  semantic segment when its decoder subprocess is active. The in-process decoder emits audio
+  after each segment.
+
 ## Manual tests
 
 Two helpers have unit tests that no CI job runs. After changing one, run its test from the engine folder with that engine's venv (`.venv\Scripts\python.exe` on Windows):

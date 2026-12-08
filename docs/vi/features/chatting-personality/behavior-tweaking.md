@@ -11,7 +11,7 @@ Bạn có thể điều chỉnh các hành động TomoriBot được phép th�
 
 `/config` > `Plugin` kiểm soát các công cụ, bổ sung ngữ cảnh và duyệt phản hồi tùy chọn:
 
-- **Các `Công cụ khả dụng`**: tạo hình ảnh, `Sử dụng sticker`, tạo chủ đề, quản lý tin nhắn, chặn người dùng, tự dạy, tin nhắn thoại, v.v. Mỗi nút chuyển đổi sẽ chuyển đổi công cụ phù hợp (xem [Công cụ & Tiện ích mở rộng](/vi/features/capabilities/tools-and-extensions/)), do đó, việc tắt `Sử dụng công cụ` sẽ vô hiệu hóa tất cả chúng cùng một lúc.
+- **Các `Công cụ khả dụng`**: tạo hình ảnh, `Sử dụng sticker`, tạo chủ đề, quản lý tin nhắn, chặn người dùng, tự dạy, tin nhắn thoại, v.v. Mỗi nút chuyển đổi sẽ chuyển đổi công cụ phù hợp (xem [Công cụ & Tiện ích mở rộng](/features/capabilities/tools-and-extensions/built-in-tools/)), do đó, việc tắt `Sử dụng công cụ` sẽ vô hiệu hóa tất cả chúng cùng một lúc.
 - **`Bổ sung ngữ cảnh`**: cá nhân hóa, biểu tượng cảm xúc trong câu trả lời và nhận thức về thời gian. Những thông tin này thêm thông tin vào lời nhắc của cô ấy để chúng tiếp tục hoạt động khi tính năng `Sử dụng công cụ` bị tắt.
 
 Tính năng tóm tắt bộ nhớ ngắn hạn tự động được bật trong `/config` > `Hành vi` > `Bộ nhớ nâng cao`. Khi một khả năng bị tắt, cô ấy không thể thực hiện hành động đó bất kể người dùng có yêu cầu hay không.
@@ -63,7 +63,7 @@ Khi bật tính năng dùng sticker trong `/config` > `Plugin`, bot gửi tối 
 ## Kênh nhập vai
 <!-- anchor: roleplay-channels -->
 
-Các kênh nhập vai sẽ loại bỏ các thông báo về biểu tượng cảm xúc và sticker tùy chỉnh trong phản hồi của cô ấy. Thành viên cũng có thể sử dụng `/tool delete turn` trong các kênh nhập vai để xóa lượt mới nhất của cô ấy mà không cần có quyền Quản lý Máy chủ.
+Trong kênh nhập vai, cô ấy không dùng emoji máy chủ, sticker hay biểu cảm tùy chỉnh. Thành viên cũng có thể sử dụng `/tool delete turn` trong các kênh nhập vai để xóa lượt mới nhất của cô ấy mà không cần có quyền Quản lý Máy chủ.
 
 Định cấu hình các kênh nhập vai trong `/config` > `Kênh` > Quy tắc kênh.
 

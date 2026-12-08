@@ -208,7 +208,8 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Preset import - regression", () => {
         });
         if (!imported.ok) throw new Error("Expected alter bundle import");
         alterId = imported.personaId;
-        expect(imported.displayedTriggers).toEqual([uniqueTrigger]);
+        expect(imported.triggers).toEqual([uniqueTrigger]);
+        expect(imported.skippedTriggers).toEqual([CARD_PRESET_TRIGGER]);
         const target = (await personaRepository.loadAllForServer(FIXTURE_IDS.serverDiscId)).find(
           (p) => p.persona_id === alterId,
         );
@@ -221,7 +222,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Preset import - regression", () => {
         expect(stored.is_pointer).toBe(false);
         expect(Number(stored.preset_lineage_id)).toBe(presetLineageId);
         expect(Number(stored.persona_lineage_id) === presetLineageId).toBe(identityMode === "preserve");
-        expect(stored.trigger_words).toEqual(imported.displayedTriggers);
+        expect(stored.trigger_words).toEqual(imported.triggers);
         const exported = await presetRepository.exportPresetData(FIXTURE_IDS.serverDiscId, alterId);
         if (!exported.success) throw new Error("Expected alter bundle export");
         expect(exported.data.data.naming_config).toEqual(naming);

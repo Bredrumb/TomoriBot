@@ -13,6 +13,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Custom endpoint startup upgrade", () => {
 
   const migrationsDir = path.join(process.cwd(), "src", "db", "migrations");
   const downPaths = [
+    path.join(migrationsDir, "151_elevenlabs_provider.down.sql"),
     path.join(migrationsDir, "102_hosted_speech_models.down.sql"),
     path.join(migrationsDir, "101_speech_source_selections.down.sql"),
     path.join(migrationsDir, "073_unify_custom_endpoint_group_urls.down.sql"),
@@ -48,6 +49,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Custom endpoint startup upgrade", () => {
     await testSql`
       DELETE FROM schema_migrations
       WHERE name IN (
+        '151_elevenlabs_provider',
         '102_hosted_speech_models',
         '101_speech_source_selections',
         '068_custom_endpoint_connections',

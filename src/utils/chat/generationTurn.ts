@@ -1,4 +1,9 @@
-import { withProviderUsageContext } from "@/utils/provider/providerUsage";
+import {
+  findProviderRequestDeniedError,
+  reportProviderUsage,
+  withProviderUsageContext,
+} from "@/utils/provider/providerUsage";
+import type { VoiceChannel } from "discord.js";
 import { storedCredentialUsageContext, type StoredCredentialActivity } from "@/utils/security/apiKeyRetention";
 import { createResponseReviewState } from "@/utils/chat/responseReview";
 import { isIdentityImpersonation } from "@/utils/chat/impersonationIdentity";
@@ -7,7 +12,7 @@ import { ContextItemTag, type StructuredContextItem } from "@/types/misc/context
 import type { LLMProvider, ProviderConfig, StreamResult } from "@/types/provider/interfaces";
 import type { ProviderError } from "@/types/stream/interfaces";
 import type { StreamingContext, ToolContext } from "@/types/tool/interfaces";
-import { resolveRouteTextModel } from "@/utils/provider/textModelSelection";
+import { resolveRouteTextModel, resolveTextCredentialState } from "@/utils/provider/textModelSelection";
 import { llmProviderRepo } from "@/utils/db/repositories";
 import { loadSpeechRoutingPolicy } from "@/utils/db/repositories/SpeechRepository";
 import {
@@ -21,9 +26,20 @@ import type { sendStandardEmbed } from "@/utils/discord/embedHelper";
 import { classifySendFailure } from "@/utils/discord/stream/sendFailureCache";
 import { isNoticeEmbedVisible, routeHiddenToolNotice } from "@/utils/discord/toolProgressNotice";
 import { ColorCode, log } from "@/utils/misc/logger";
-import { buildCustomProviderName } from "@/utils/provider/customProviderUtils";
+import { resolveCapabilityCredentials, type ResolvedCredentials } from "@/utils/provider/credentialResolver";
+import { releaseTextQuota, reserveTextQuota } from "@/utils/quota/textQuotaManager";
+import { QuotaUnavailableError } from "@/utils/quota/quotaErrors";
+import { reportProviderFailure } from "@/utils/provider/providerErrorMetrics";
+import { GenerationModelUnavailableError } from "@/utils/provider/generationModels";
+import { buildCustomProviderName, isCustomProvider } from "@/utils/provider/customProviderUtils";
 import { getProviderForTomori, ProviderFactory } from "@/utils/provider/providerFactory";
-import { formatProviderErrorCodeForDisplay, isStreamInterruption } from "@/utils/provider/providerErrorClassification";
+import {
+  formatProviderErrorCodeForDisplay,
+  getProviderErrorDetail,
+  isStreamInterruption,
+} from "@/utils/provider/providerErrorClassification";
+import { redactProviderDetail } from "@/utils/provider/providerErrorMetrics";
+import { resolveErrorDetailAccess } from "@/utils/discord/stream/errorUi";
 import { applyProviderContextTruncation } from "@/utils/provider/contextBudget";
 import { withSavedProviderConfig } from "@/utils/provider/savedProviderConfig";
 import { decryptApiKey } from "@/utils/security/crypto";
@@ -59,6 +75,7 @@ import {
   runToolLoop,
   sendStreamTimeoutNotice,
 } from "@/utils/chat/toolLoop";
+import { requiresFollowUp } from "@/tools/toolRegistry";
 import {
   VERBATIM_TOOL_CALLING_CONTEXT_DEPTH,
   VERBATIM_TOOL_CALLING_NUDGE,
@@ -88,6 +105,133 @@ interface GenerationPlan {
 }
 
 const OPENROUTER_LENGTH_EMPTY_RETRY_DROP_PAIRS = 2;
+const VOICE_WARMUP_OUTPUT_TOKENS = 32;
+
+export async function probeVoiceTextRoute(params: {
+  room: VoiceChannel;
+  state: TomoriState;
+  credentials: ResolvedCredentials;
+  callerDiscId: string;
+  userId: number | null;
+  signal: AbortSignal;
+  canRequest: () => Promise<boolean>;
+}): Promise<"ready" | "failed" | "spend"> {
+  const { room, state, credentials, callerDiscId, userId, signal, canRequest } = params;
+  const { source, usageContext } = credentials;
+  const configuredMaximum = state.config.llm_max_output_tokens;
+  const probeState = applyTurnConstraints(
+    {
+      ...state,
+      config: {
+        ...state.config,
+        llm_max_output_tokens:
+          configuredMaximum && configuredMaximum > 0
+            ? Math.min(configuredMaximum, VOICE_WARMUP_OUTPUT_TOKENS)
+            : VOICE_WARMUP_OUTPUT_TOKENS,
+      },
+    },
+    { disableAllTools: true, replyWillBeSpoken: true },
+  );
+  let quota: Awaited<ReturnType<typeof reserveTextQuota>> | undefined;
+  let answered = false;
+  let denied = false;
+  const pool: FallbackEntry[] = [{ kind: "llm", model: state.llm }, ...resolveFallbackEntries(state)];
+  applyModelRandomizer(pool, state.config.model_randomizer_enabled);
+  try {
+    if (source === "server") {
+      quota = await reserveTextQuota(state.server_id, callerDiscId);
+      if (!quota.allowed) return "spend";
+    }
+    for (const [index, entry] of pool.entries()) {
+      if (signal.aborted || !(await canRequest()) || signal.aborted) break;
+      let apiKey = credentials.apiKey;
+      try {
+        const attempt =
+          entry.kind === "llm" && entry.model === state.llm
+            ? {
+                provider: await getProviderForTomori(probeState),
+                tomoriState: probeState,
+                activity: usageContext?.storedCredentialActivity,
+              }
+            : await createFallbackAttempt(
+                probeState,
+                entry,
+                index,
+                { disableAllTools: true, replyWillBeSpoken: true },
+                source === "personal" ? userId : null,
+                source,
+              );
+        if (!attempt) continue;
+        const config =
+          "providerConfig" in attempt
+            ? attempt.providerConfig
+            : await attempt.provider.createConfig(attempt.tomoriState, apiKey);
+        apiKey = config.apiKey;
+        const requestUsage = apiKey === credentials.apiKey ? usageContext : undefined;
+        if (signal.aborted || !(await canRequest()) || signal.aborted) break;
+        const result = await withProviderUsageContext(
+          requestUsage,
+          () =>
+            attempt.provider.streamToDiscord(
+              room,
+              room.client,
+              attempt.tomoriState,
+              config,
+              [{ role: "user", parts: [{ type: "text", text: "Reply with one word: ready." }] }],
+              [],
+              undefined,
+              undefined,
+              undefined,
+              undefined,
+              {
+                disableAllTools: true,
+                disableYouTubeProcessing: true,
+                discardProviderOutput: true,
+                suppressUserErrors: true,
+                abortSignal: signal,
+                textCredentialSource: source,
+                usageContext: requestUsage,
+                triggererUserId: userId ?? undefined,
+              },
+            ),
+          attempt.activity,
+        );
+        if (result.usage)
+          reportProviderUsage(requestUsage, {
+            modelCodename: attempt.tomoriState.llm.llm_codename,
+            ...result.usage,
+            costUsd: result.usage.costUsd,
+          });
+        answered ||= result.status === "completed" || result.answeredBeforeStop === true || result.usage !== undefined;
+        if (result.status === "completed") return "ready";
+        const refusal = findProviderRequestDeniedError(result.data);
+        denied ||= refusal !== null;
+        if (result.status === "error" && !result.providerFailureReported) throw refusal ?? result.data;
+      } catch (error) {
+        const refusal = findProviderRequestDeniedError(error);
+        denied ||= refusal !== null;
+        await reportProviderFailure({
+          summary: "Voice text warm-up failed",
+          errorType: "VoiceTextWarmupFailed",
+          error,
+          expected: signal.aborted || refusal !== null,
+          serverId: state.server_id,
+          userId,
+          dimensions: { provider: state.llm.llm_provider, owner: source },
+          redactValues: [apiKey, credentials.apiKey],
+        });
+      }
+    }
+    return denied ? "spend" : "failed";
+  } catch (error) {
+    if (error instanceof QuotaUnavailableError) return "spend";
+    throw error;
+  } finally {
+    if (quota?.reservation && !answered) {
+      await releaseTextQuota(state.server_id, callerDiscId, quota.reservation);
+    }
+  }
+}
 
 export async function runGenerationTurn(
   context: ChatTurnContext,
@@ -127,7 +271,8 @@ async function runGenerationAttempts(
 
     // Initialized once per turn so expression delivery sees text any attempt of this turn posted.
     context.streamingContext.deliveredMessageRefs ??= [];
-    const carried: DeliveredTurnOutput = { text: "", details: "", streamResults: [] };
+    const carried: DeliveredTurnOutput = { text: "", details: "", streamResults: [], toolResponseDelivered: false };
+    let carriedToolFollowUp = false;
     let supersededResult: GenerationTurnResult | undefined;
     let deliveringAttempt: GenerationTurnResult["answeringAttempt"];
     // Starting index of the server fallback route (null until used) so the receipt knows when to offer personal
@@ -173,7 +318,9 @@ async function runGenerationAttempts(
         }
 
         const retryExcludedKeyIds = getRetryExcludedKeyIds(excludedKeyIds, rotationKeyId);
+        // Rotation stops at the last allowed attempt so its error is not withheld for a retry that never runs.
         const hasFallbackKey =
+          keyAttemptCount < MAX_KEY_ATTEMPTS &&
           attempt.credentialSource === "server" &&
           (await hasAvailableRotationKey(attempt.tomoriState, retryExcludedKeyIds));
         setStreamUserErrorSuppression(context, hasFallbackKey || hasPendingModelFallback);
@@ -183,6 +330,14 @@ async function runGenerationAttempts(
         context.streamingContext.retryStreamInterruption =
           !streamInterruptionRetried && keyAttemptCount < MAX_KEY_ATTEMPTS;
 
+        if (supersededResult) {
+          carried.toolResponseDelivered ||= supersededResult.toolResponseDelivered === true;
+          carriedToolFollowUp = await needsToolFollowUp(
+            supersededResult.streamResults,
+            carriedToolFollowUp,
+            attempt.tomoriState.server_id,
+          );
+        }
         if (context.responseReview) {
           context.responseReview.pending = [];
         } else if (supersededResult) {
@@ -224,10 +379,14 @@ async function runGenerationAttempts(
                 provider: attempt.provider,
                 providerConfig: attempt.providerConfig,
                 tomoriState: attempt.tomoriState,
+                previousAttemptNeedsToolFollowUp: carriedToolFollowUp,
               }),
             attempt.activity,
           ),
         );
+        if (context.turn.lockedTurn.admission.incoming.manualStreamingContextOverrides?.abortSignal?.aborted) {
+          return result;
+        }
         if (result.personaResponses.length > 0) {
           const { apiKey, model, endpointUrl } = attempt.providerConfig;
           deliveringAttempt = {
@@ -241,7 +400,12 @@ async function runGenerationAttempts(
           };
         }
         supersededResult = result;
-        if (carried.text && result.status === "empty_response" && !isRetryableEmptyResponse(result)) {
+        if (
+          (carried.text || carried.toolResponseDelivered) &&
+          result.status === "empty_response" &&
+          !isRetryableEmptyResponse(result) &&
+          !(await needsToolFollowUp(result.streamResults, carriedToolFollowUp, attempt.tomoriState.server_id))
+        ) {
           result = { ...result, status: "completed" };
         }
 
@@ -252,6 +416,8 @@ async function runGenerationAttempts(
           if (result.status !== "timeout" && rotationKeyId != null) await recordKeySuccess(rotationKeyId);
           break;
         }
+
+        if (context.turn.lockedTurn.admission.incoming.manualStreamingContextOverrides?.spokenReplyStarted?.()) break;
 
         // Stays on the same key because rotating would record a backend fault against a healthy key.
         if (
@@ -305,7 +471,9 @@ async function runGenerationAttempts(
       }
 
       const isRetryableStatus =
-        (result.status === "error" || result.status === "timeout") && !isUnreachableDestinationResult(result);
+        (result.status === "error" || result.status === "timeout") &&
+        !isUnreachableDestinationResult(result) &&
+        !context.turn.lockedTurn.admission.incoming.manualStreamingContextOverrides?.spokenReplyStarted?.();
 
       // Extend once with the self-admitting server route when planned attempts fail, stopping here if the server
       // refuses.
@@ -360,10 +528,7 @@ async function runGenerationAttempts(
         return finalResult;
       }
 
-      failures.push({
-        modelCodename: attempt.tomoriState.llm.llm_codename,
-        errorDetail: extractErrorDetail(result.streamResults.at(-1)),
-      });
+      failures.push(describeFailedAttempt(attempt, result.streamResults.at(-1), context.streamingContext));
     }
 
     const skipped: GenerationTurnResult = {
@@ -410,7 +575,7 @@ async function resolveServerRouteExtension(
   if (
     context.turn.lockedTurn.admission.incoming.sceneTurn?.modelSelection ||
     context.textCredentialSource !== "personal" ||
-    context.isUserImpersonation
+    isIdentityImpersonation(context)
   ) {
     return null;
   }
@@ -527,9 +692,9 @@ async function admitServerRoute(context: ChatTurnContext): Promise<boolean> {
 
 async function admitServerRouteCooldown(context: ChatTurnContext): Promise<boolean> {
   const incoming = context.turn.lockedTurn.admission.incoming;
-  // The exemptions planning applies: a stop response, a persona job that shares its group's
-  // admission, and the bot's own message (same predicate that produced `turn.isSelfMessage`).
-  if (incoming.isStopResponse || incoming.isPersonaJob || context.isSelfMessage) {
+  // The exemptions planning applies: a persona job that shares its group's admission, and the bot's own message
+  // (same predicate that produced `turn.isSelfMessage`).
+  if (incoming.isPersonaJob || context.isSelfMessage) {
     return true;
   }
 
@@ -592,7 +757,7 @@ export interface TurnConstraints {
   replyWillBeSpoken: boolean;
 }
 
-export function resolveTurnConstraints(streamingContext: StreamingContext): TurnConstraints {
+function resolveTurnConstraints(streamingContext: StreamingContext): TurnConstraints {
   return {
     disableAllTools: streamingContext.disableAllTools === true,
     replyWillBeSpoken: streamingContext.replyWillBeSpoken === true,
@@ -647,6 +812,21 @@ function isRetryableEmptyResponse(result: GenerationTurnResult): boolean {
   const streamResult = result.streamResults.at(-1);
   const data = streamResult?.data as { finishReason?: unknown; emptyResponseReason?: unknown } | undefined;
   return data?.finishReason === "length" || data?.emptyResponseReason === "speaker_guard";
+}
+
+async function needsToolFollowUp(
+  streams: readonly StreamResult[],
+  previousAttemptNeedsFollowUp: boolean,
+  serverId: number,
+): Promise<boolean> {
+  for (const stream of streams.toReversed()) {
+    if (stream.status === "function_call") {
+      const call = stream.data as { name?: unknown } | undefined;
+      if (typeof call?.name === "string" && (await requiresFollowUp(call.name.trim(), serverId))) return true;
+    }
+    if (stream.accumulatedText?.trim()) return false;
+  }
+  return previousAttemptNeedsFollowUp;
 }
 
 async function emitStreamErrors(responseSink: ChatResponseSink, streamResults: StreamResult[]): Promise<void> {
@@ -755,10 +935,22 @@ async function resolveTomoriStateForRoute(context: ChatTurnContext, route: "plan
     personalRoutingUserId: context.personalRoutingUserId,
     channel: context.channel,
     isUserImpersonation: context.isUserImpersonation,
+    replyAsPersona: context.replyAsPersona,
     hasSceneModelSelection: Boolean(incoming.sceneTurn?.modelSelection),
     llmOverrideCodename: incoming.llmOverrideCodename,
     llmOverrideProvider: incoming.llmOverrideProvider,
   });
+  if (
+    context.replyAsPersona &&
+    (route === "server" || context.textCredentialSource === "server") &&
+    isCustomProvider(overriddenLlm.llm_provider)
+  ) {
+    const credentials = await resolveCapabilityCredentials(base.server_id, "text", { textModel: overriddenLlm });
+    if (credentials.customEndpoint?.model_ref_id !== overriddenLlm.llm_id) {
+      throw new GenerationModelUnavailableError();
+    }
+    return resolveTextCredentialState(base, credentials);
+  }
   let state: TomoriState = { ...base, llm: overriddenLlm };
 
   if (overriddenLlm.llm_provider.toLowerCase() !== base.llm.llm_provider.toLowerCase()) {
@@ -935,14 +1127,29 @@ function extractErrorCode(streamResult: StreamResult | undefined): string {
   return String(record.code ?? record.type ?? record.message ?? streamResult?.status ?? "unknown");
 }
 
-// Fallback details carry only classified codes because upstream error text can echo request headers.
-function extractErrorDetail(streamResult: StreamResult | undefined): string {
+// Upstream text can echo request headers, so only the gated full error carries it.
+function describeFailedAttempt(
+  attempt: GenerationAttempt,
+  streamResult: StreamResult | undefined,
+  { triggererDiscId, usageContext }: Pick<StreamingContext, "triggererDiscId" | "usageContext">,
+): FallbackNoticeAttempt {
+  const modelCodename = attempt.tomoriState.llm.llm_codename;
   const data = streamResult?.data;
-  if (data && typeof data === "object" && !(data instanceof Error) && "type" in data) {
-    const error = data as ProviderError;
-    return `${formatProviderErrorCodeForDisplay(error.type)} (${formatProviderErrorCodeForDisplay(error.code)})`;
+  if (!data || typeof data !== "object" || data instanceof Error || !("type" in data)) {
+    return { modelCodename, errorDetail: streamResult?.status ?? "unknown" };
   }
-  return streamResult?.status ?? "unknown";
+  const error = data as ProviderError;
+  const errorDetail = `${formatProviderErrorCodeForDisplay(error.type)} (${formatProviderErrorCodeForDisplay(error.code)})`;
+  const detail = findProviderRequestDeniedError(error, usageContext) ? null : getProviderErrorDetail(error);
+  if (!detail) return { modelCodename, errorDetail };
+  return {
+    modelCodename,
+    errorDetail,
+    fullError: {
+      detail: redactProviderDetail(detail, attempt.providerConfig.apiKey),
+      access: resolveErrorDetailAccess({ textCredentialSource: attempt.credentialSource, triggererDiscId }),
+    },
+  };
 }
 
 async function prepareProviderContextItems(args: {

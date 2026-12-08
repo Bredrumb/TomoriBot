@@ -24,7 +24,7 @@ Provider implementations are resolved via `resolveProviderFeatureImplementation`
 - Google Gemini Omni: `src/providers/google/googleVideoGeneration.ts`
 - OpenRouter: `src/providers/openrouter/openrouterVideoGeneration.ts`
 - Z.ai: `src/providers/zai/zaiVideoGeneration.ts`
-- Custom ComfyUI endpoints: `src/providers/custom/customEndpointDispatcher.ts` via `generateCustomVideoViaEndpoint`
+- Custom ComfyUI endpoints: `src/providers/custom/customComfyUiEndpoint.ts` via `generateComfyUiVideoViaEndpoint`
 
 Video adapters submit remote work and poll for completion before downloading MP4 data. Polling budgets
 belong to each adapter: Google and Z.ai use roughly five minutes of polling intervals; OpenRouter

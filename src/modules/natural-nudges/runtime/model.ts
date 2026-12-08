@@ -83,7 +83,7 @@ export async function resolveStructuredCallTarget(resolved: ResolvedServerStruct
   };
 }
 
-export type PlannerModelSource = "pinned" | "chat";
+type PlannerModelSource = "pinned" | "chat";
 
 export type PlannerModelStatus =
   | ({ kind: "ready"; source: PlannerModelSource } & NudgeModelRef)

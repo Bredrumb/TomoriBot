@@ -44,12 +44,6 @@ export const configureSubcommand = (subcommand: SlashCommandSubcommandBuilder) =
           { name: localizer("en-US", "commands.persona.export.sillytavern_option"), value: "sillytavern" },
           { name: localizer("en-US", "commands.persona.export.bundle_option"), value: "bundle" },
         ),
-    )
-    .addBooleanOption((option) =>
-      option
-        .setName("include_voice")
-        .setDescription(localizer("en-US", "commands.persona.export.include_voice_description"))
-        .setRequired(false),
     );
 
 export const autocomplete = handleWorkspacePersonaAutocomplete;
@@ -62,11 +56,7 @@ export async function execute(
 ): Promise<void> {
   try {
     const outputFormat = interaction.options.getString("output_format", true);
-    const includeVoice = interaction.options.getBoolean("include_voice") ?? false;
-    if (
-      !["tomoribot", "json", "sillytavern", "bundle"].includes(outputFormat) ||
-      (includeVoice && outputFormat !== "bundle")
-    ) {
+    if (!["tomoribot", "json", "sillytavern", "bundle"].includes(outputFormat)) {
       await replyInfoEmbed(interaction, locale, {
         titleKey: "general.errors.invalid_option_title",
         descriptionKey: "general.errors.invalid_option_description",
@@ -208,7 +198,6 @@ export async function execute(
           persona: selectedPersona,
           preset: presetData,
           avatar: avatarBuffer,
-          includeVoice,
         });
         const maxBytes = Math.min(interaction.attachmentSizeLimit, PERSONA_BUNDLE_MAX_BYTES);
         if (buffer.length > maxBytes) {

@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "bun:test";
-import { type BaseMessageOptions, ButtonStyle, ComponentType, MessageFlags } from "discord.js";
+import { type BaseMessageOptions, ComponentType, MessageFlags } from "discord.js";
 import { terminalPayload as buildConfigTerminalPayload } from "@/utils/discord/interactions/configRouteContext";
 import { terminalPayload as buildPersonalConfigTerminalPayload } from "@/utils/discord/interactions/personalConfigRouteContext";
 import { buildDanbooruGalleryPayload } from "@/utils/discord/danbooruGalleryMessage";
@@ -10,7 +10,6 @@ import { MAX_POSTED_IMAGES } from "@/tools/restAPIs/danbooru/posts";
 import { ContextItemTag } from "@/types/misc/context";
 import { buildContextUsagePayload } from "@/utils/discord/ui/contextUsagePanel";
 import { buildRangeSelectorPayload } from "@/utils/discord/ui/interactionCore";
-import { buildPersonaWorkflowNotice } from "@/utils/discord/ui/personaWorkflow";
 import {
   type ComponentsV2MessagePayload,
   validateComponentsV2MessageLimits,
@@ -95,22 +94,6 @@ describe("Declared Components V2 producer smoke fixtures", () => {
     );
   });
 
-  it("validates the persona workflow notice payload", () => {
-    assertValidPayload(
-      buildPersonaWorkflowNotice({
-        locale: "en-US",
-        titleKey: "general.persona_workflow.modal_ready_title",
-        descriptionKey: "general.persona_workflow.modal_ready_description",
-        button: {
-          customId: "smoke-open",
-          labelKey: "general.persona_workflow.open_modal_button",
-          style: ButtonStyle.Secondary,
-        },
-      }),
-      "personaWorkflow.buildPersonaWorkflowNotice",
-    );
-  });
-
   it("validates the context usage payload with every segment and note present", () => {
     const persona = createPersona();
     const segmentTags = [
@@ -134,6 +117,7 @@ describe("Declared Components V2 producer smoke fixtures", () => {
           modelName: "gemini-2.5-pro",
           channelId: "123456789012345678",
           channelName: "general",
+          isRpChannel: false,
           presetName: null,
           capturedAt: new Date(0).toISOString(),
           contextItems: segmentTags.map((metadataTag) => ({

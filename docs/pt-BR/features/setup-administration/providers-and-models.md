@@ -102,7 +102,7 @@ Registros e credenciais de provedores permanecem fora das exportações e import
 Endpoints personalizados permitem registrar serviços auto-hospedados ou apoiados por proxy (Ollama, LM Studio, LiteLLM, vLLM, ComfyUI, TTS/STT local) como pacotes de provedores rotulados.
 
 - **Escopo do servidor**: abra `/providers` para registrar e editar os endpoints do servidor.
-- **Escopo pessoal**: abra `/personal providers` para catálogos de modelos pessoais (consulte [Personalização](/pt-BR/features/knowledge/personalization/#your-own-providers)). Os pontos finais de fala pessoal não são selecionados em `/personal config`.
+- **Escopo pessoal**: abra `/personal providers` para catálogos de modelos pessoais (consulte [Personalização](/pt-BR/features/knowledge/personalization/#your-own-providers)). Endpoints personalizados de fala e transcrição estão disponíveis apenas no servidor.
 
 Um rótulo é o nome do menu voltado para o usuário e agrupa recursos em um pacote quando eles compartilham um URL de terminal. Nunca é enviado para o serviço remoto. Os recursos atendidos por URLs diferentes precisam de rótulos distintos.
 
@@ -159,7 +159,9 @@ Se você não possui hardware para hospedar seus próprios modelos, o TomoriBot 
 
 Esses são os padrões a partir dos quais os modelos de imagem de um provedor começam. NovelAI executa seu próprio pipeline em vez desta tabela. Registrar um modelo de imagem por meio de `/providers` permite declarar os próprios modos desse modelo, que é como você habilita a pintura interna em um fluxo de trabalho ComfyUI ou em um modelo de provedor cujo API suporta edição mascarada. Um modelo que você nunca declara continua seguindo os padrões acima. Declare apenas o que o modelo suporta: TomoriBot oferece ferramentas apenas para os modos selecionados e os modos não suportados falharão no momento da geração.
 
-Para um modelo personalizado compatível com OpenAI que gera imagens por meio de `/chat/completions`, edite o modelo de imagem no respectivo endpoint em `/providers` ou `/personal providers`. Defina `Formato de Requisição de Imagem` como `Chat Completions`.
+Para um modelo personalizado compatível com OpenAI que gera imagens por meio de `/chat/completions`, edite o modelo de imagem no respectivo endpoint em `/providers` ou `/personal providers`. Defina `Formato de Requisição de Imagem` como `Chat Completions`. O formato da Images API converte a proporção selecionada em dimensões em pixels, como `1024x1024` para imagens quadradas. O endpoint pode limitar os tamanhos aceitos.
+
+Com `Imagem de referência` ativado, o formato da API de Imagens envia imagens de referência para `/images/edits` em JSON, como a OpenAI faz. Um servidor que aceita imagens de referência apenas como uploads de arquivo não pode usar imagens de referência com esse formato.
 
 ### Geração de Vídeo
 
@@ -173,11 +175,11 @@ Para um modelo personalizado compatível com OpenAI que gera imagens por meio de
 
 | Provedor | Conversão de texto para fala | Fala para texto |
 |---|---|---|
-| ElevenLabs | ✅ | ✅ |
+| ElevenLabs | Clone de voz (`eleven_v4`, `eleven_v4_turbo`, `eleven_v3`, `eleven_multilingual_v2`) | ✅ (`scribe_v3`, `scribe_v2`) |
 | Google Gemini | Design de voz | ✅ |
 | Vertex AI (padrão, global) | Design de voz | ✅ |
 | OpenRouter Fish | Clone de voz | Não |
 | OpenRouter Seed Audio | Design de voz | Não |
 | Modelos de transcrição do OpenRouter | Não | ✅ |
 
-Os mecanismos de voz locais são cobertos por [Auto-hospedagem](/pt-BR/self-hosting/). Para pesquisa na web integrada e leitura de URL, consulte [Ferramentas e extensões](/pt-BR/features/capabilities/tools-and-extensions/#web-search--url-reading).
+Os mecanismos de voz locais são cobertos por [Auto-hospedagem](/pt-BR/self-hosting/). Para pesquisa na web integrada e leitura de URL, consulte [Ferramentas e extensões](/features/capabilities/tools-and-extensions/web-search/).

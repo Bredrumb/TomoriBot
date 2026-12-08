@@ -8,20 +8,23 @@ import sys
 import tempfile
 import threading
 import time
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, closing
 from pathlib import Path
 from typing import Optional
 
 import soundfile as sf
 import torch
 import uvicorn
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import Response
 from pydantic import BaseModel
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from pcm_stream import PCM_STREAM_MIME, PcmStreamResponse, encode_pcm16
 
 CLONE_MODEL_ID = "Qwen/Qwen3-TTS-12Hz-1.7B-Base"
 VOICE_DESIGN_MODEL_ID = "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign"
+PCM_SAMPLE_RATE = 24000
 MODEL_NAMES = {
   "clone": "qwen3-tts-12hz-1.7b-base",
   "voice-design": "qwen3-tts-12hz-1.7b-voice-design",
@@ -211,6 +214,20 @@ def guard_static_cache(fast_generate):
   return guarded
 
 
+def guard_streaming_static_cache(fast_generate_streaming):
+  def guarded(**kwargs):
+    capacity = kwargs["talker_graph"].max_seq_len
+    prefill_len = kwargs["talker_input_embeds"].shape[1]
+    if prefill_len >= capacity - 1:
+      raise StaticCacheFull()
+    with closing(fast_generate_streaming(**kwargs)) as chunks:
+      for codec, timing in chunks:
+        if prefill_len + timing["total_steps_so_far"] >= capacity:
+          raise StaticCacheFull()
+        yield codec, timing
+  return guarded
+
+
 def require_backend_support() -> None:
   if BACKEND != "cuda-graphs":
     return
@@ -230,6 +247,7 @@ def require_backend_support() -> None:
 
 def load_cuda_graph_model(source: str, kwargs: dict):
   import faster_qwen3_tts.generate
+  import faster_qwen3_tts.streaming
   from faster_qwen3_tts import FasterQwen3TTS
 
   if not getattr(faster_qwen3_tts.generate.fast_generate, "_tomori_guarded", False):
@@ -238,6 +256,9 @@ def load_cuda_graph_model(source: str, kwargs: dict):
     guarded = guard_static_cache(faster_qwen3_tts.generate.fast_generate)
     guarded._tomori_guarded = True
     faster_qwen3_tts.generate.fast_generate = guarded
+    faster_qwen3_tts.streaming.fast_generate_streaming = guard_streaming_static_cache(
+      faster_qwen3_tts.streaming.fast_generate_streaming
+    )
 
   fast_model = FasterQwen3TTS.from_pretrained(
     source,
@@ -284,7 +305,7 @@ def load_model_for_mode(mode: str) -> None:
   log_info(f"Model loaded mode={mode} elapsed_ms={int((time.perf_counter() - load_started_at) * 1000)}")
 
 
-def generate_clone(text: str, language: str, ref_path: str, ref_text: str):
+def generate_clone(text: str, language: str, ref_path: str, ref_text: str, stream: bool = False):
   x_vector_only = ref_text == ""
   if BACKEND == "transformers":
     return model.generate_voice_clone(
@@ -301,7 +322,8 @@ def generate_clone(text: str, language: str, ref_path: str, ref_text: str):
     ref_text=ref_text or None,
     x_vector_only_mode=x_vector_only,
   )
-  return model.generate_voice_clone(text=text, language=language, ref_text=ref_text, voice_clone_prompt=prompt)
+  generate = model.generate_voice_clone_streaming if stream else model.generate_voice_clone
+  return generate(text=text, language=language, ref_text=ref_text, voice_clone_prompt=prompt)
 
 
 def infer_request_mode(payload: SynthesizeRequest) -> str:
@@ -355,7 +377,7 @@ app = FastAPI(title=f"TomoriBot Qwen3-TTS 12Hz 1.7B {MODE} Server", lifespan=lif
 
 
 @app.get("/health")
-def health() -> dict[str, str]:
+def health() -> dict[str, str | bool]:
   active_mode = model_mode or ("lazy" if MODE == "auto" else MODE)
   active_model_id = model_id_for_mode(model_mode) if model_mode else ""
   active_model_name = MODEL_NAMES.get(model_mode or "", "")
@@ -367,17 +389,43 @@ def health() -> dict[str, str]:
     "mode": MODE,
     "active_mode": active_mode,
     "backend": BACKEND,
+    "tomoribot_streaming": BACKEND == "cuda-graphs",
   }
 
 
 @app.post("/synthesize")
-def synthesize(payload: SynthesizeRequest) -> Response:
+def synthesize(payload: SynthesizeRequest, request: Request) -> Response:
   request_started_at = time.perf_counter()
   text = payload.text.strip()
   if not text:
     raise HTTPException(status_code=400, detail="text is required.")
   if len(text) > MAX_TEXT_CHARS:
     raise HTTPException(status_code=400, detail=f"text exceeds {MAX_TEXT_CHARS} characters.")
+
+  if BACKEND == "cuda-graphs" and request.headers.get("accept") == PCM_STREAM_MIME:
+    request_mode = resolve_request_mode(payload)
+    language = resolve_language(payload.language)
+    if request_mode == "clone" and not (payload.ref_audio or "").strip():
+      raise HTTPException(status_code=400, detail="ref_audio is required.")
+
+    def pcm_chunks():
+      with tempfile.TemporaryDirectory(prefix=f"tomori-qwen3tts-{MODE}-") as temp_dir, model_lock:
+        load_model_for_mode(request_mode)
+        if request_mode == "voice-design":
+          outputs = model.generate_voice_design_streaming(
+            text=text, language=language, instruct=resolve_design_instruct(payload),
+          )
+        else:
+          ref_path = decode_ref_audio(payload.ref_audio, temp_dir)
+          outputs = generate_clone(text, language, ref_path, (payload.ref_text or "").strip(), stream=True)
+        with closing(outputs):
+          for audio, sample_rate, _ in outputs:
+            if sample_rate != PCM_SAMPLE_RATE:
+              raise RuntimeError(f"Unexpected Qwen3-TTS streaming sample rate {sample_rate}.")
+            if audio.size:
+              yield encode_pcm16(audio, sample_rate)
+
+    return PcmStreamResponse(pcm_chunks(), PCM_SAMPLE_RATE)
 
   with tempfile.TemporaryDirectory(prefix=f"tomori-qwen3tts-{MODE}-") as temp_dir:
     output_path = Path(temp_dir) / "output.wav"
@@ -431,7 +479,7 @@ def synthesize(payload: SynthesizeRequest) -> Response:
 
     sf.write(str(output_path), wavs[0], int(sample_rate))
     log_info(f"/synthesize completed elapsed_ms={int((time.perf_counter() - request_started_at) * 1000)}")
-    return Response(content=output_path.read_bytes(), media_type="audio/wav")
+    return Response(content=output_path.read_bytes(), media_type="audio/wav", headers={"Vary": "Accept"})
 
 
 def parse_args() -> argparse.Namespace:

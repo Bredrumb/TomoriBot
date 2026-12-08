@@ -22,6 +22,7 @@ import {
 import {
   fetchRecentMessages,
   isHangingConversation,
+  isPersonaMessage,
   resolveEffectiveChannelIds,
   type NudgeChannel,
 } from "@/modules/natural-nudges/runtime/channels";
@@ -160,12 +161,7 @@ async function recheckBeforeSend(
     currentIdleNudge.category === "revive_topic" ||
     currentIdleNudge.prerequisites.includes(HANGING_CONVERSATION_PREREQUISITE);
   const hasHangingConversation = needsHangingConversation
-    ? isHangingConversation(
-        await fetchRecentMessages(target.channel, PLANNER_HISTORY_MESSAGES),
-        personas,
-        attempt.client.user?.id,
-        now,
-      )
+    ? isHangingConversation((await fetchRecentMessages(target.channel, PLANNER_HISTORY_MESSAGES)) ?? [], now)
     : false;
   if (
     !isIdleNudgeEligible(currentIdleNudge, {
@@ -303,15 +299,13 @@ function idleNudgeAgendas(
 // placeholder in an active channel.
 async function resolveAnchorMessage(
   channel: GuildTextBasedChannel,
+  clientUserId: string | undefined,
   work?: ScheduledWorkContext,
-): Promise<Message | null> {
-  let latest: Message | null;
-  try {
-    latest = (await channel.messages.fetch({ limit: 1 })).first() ?? null;
-  } catch {
-    return null;
-  }
-  if (latest) return latest;
+): Promise<Message | "persona_spoke" | null> {
+  const history = await fetchRecentMessages(channel, 1);
+  if (!history) return null;
+  const latest = history.at(-1);
+  if (latest) return (await isPersonaMessage(latest, clientUserId)) ? "persona_spoke" : latest;
   return seedTurnAnchor(channel, "a Natural Nudges idle nudge", () => canRunScheduledWork(work));
 }
 
@@ -397,10 +391,16 @@ export async function runIdleNudgeAttempt(input: IdleNudgeAttempt): Promise<Atte
   }
   if (!idleNudgeNeedsTarget(candidate.idleNudge)) attempt.target = null;
 
-  const anchor = await resolveAnchorMessage(target.channel, input.work);
+  const anchor = await resolveAnchorMessage(target.channel, attempt.client.user?.id, input.work);
   if (!canRunScheduledWork(input.work)) return "aborted";
-  if (!anchor) {
-    sample(attempt, { outcome: "aborted", phase: "c", reason: "anchor_unavailable", plannerModel, ...usage });
+  if (!anchor || anchor === "persona_spoke") {
+    sample(attempt, {
+      outcome: "aborted",
+      phase: "c",
+      reason: anchor ?? "anchor_unavailable",
+      plannerModel,
+      ...usage,
+    });
     return "aborted";
   }
 
@@ -457,7 +457,6 @@ export async function runIdleNudgeAttempt(input: IdleNudgeAttempt): Promise<Atte
     isFromQueue: false,
     isManuallyTriggered: true,
     forceReason: false,
-    isStopResponse: false,
     selectedPersonaId: personaId,
     triggeredPersonaIds: scene?.sequence.map((speaker) => speaker.personaId),
     isPersonaJob: false,

@@ -6,6 +6,7 @@ import type {
 } from "@/types/provider/interfaces";
 import { getCustomProviderDisplayName, isCustomProvider } from "@/utils/provider/customProviderUtils";
 import { providerOptionDisplayName } from "@/utils/provider/providerOptionRegistry";
+import { localizer } from "@/utils/text/localizer";
 import * as path from "node:path";
 import { Glob } from "bun";
 
@@ -104,6 +105,7 @@ export function getProviderDisplayName(providerName: string, locale = "en-US"): 
   if (isCustomProvider(providerName)) {
     return getCustomProviderDisplayName(providerName);
   }
+  if (providerName === "elevenlabs") return localizer(locale, "commands.providers.provider_elevenlabs");
   return getStaticProviderInfo(providerName)?.displayName ?? providerName;
 }
 

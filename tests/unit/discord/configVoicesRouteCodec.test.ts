@@ -33,6 +33,8 @@ describe("config voices route catalog & codecs", () => {
     { action: "voice-reply-speaker-turns-select", locale: "en-US" },
     { action: "tts-parameters-open", locale: "en-US" },
     { action: "tts-parameters-submit", locale: "en-US", nonce: "nonce-12345" },
+    { action: "voice-sample-import-page", locale: "en-US", start: 25 },
+    { action: "voice-sample-import-select", locale: "en-US", start: 25 },
     { action: "voice-sample-select", locale: "en-US", start: 0 },
     { action: "voice-sample-select", locale: "en-US", start: 5 },
     { action: "voice-sample-page", locale: "en-US", start: 0 },
@@ -46,7 +48,7 @@ describe("config voices route catalog & codecs", () => {
     { action: "voice-sample-remove-cancel", locale: "en-US" },
   ];
 
-  it("losslessly round-trips all ten voice route actions preserving zero and boolean values", () => {
+  it("losslessly round-trips voice route actions including the first page", () => {
     for (const route of testRoutes) {
       const customId = buildConfigRouteId(route);
       const parsed = parseInteractionRoute(customId);

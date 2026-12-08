@@ -103,6 +103,7 @@ export interface StreamContext {
     chunksReceived: number;
     elapsedMs: number;
     imageFallbackRemoved?: number;
+    youtubeFallbackRemoved?: number;
   };
   deliveryMode?: PersonaDeliveryMode;
   deliveryReceipts?: PersonaDeliveryReceipt[];
@@ -160,9 +161,11 @@ export interface StreamContext {
   holdResponseText?: boolean;
   pendingResponseLimit?: import("@/types/stream/pendingResponse").PendingResponseLimit;
   suppressTextOutput?: boolean;
+  discardProviderOutput?: boolean;
 
   // Fed each delivered text chunk as it arrives, so a spoken reply plays its first clause before the turn finishes.
-  spokenTextTap?: (chunk: string) => void;
+  spokenTextTap?: (chunk: string, final?: boolean) => string;
+  canPublishSpokenText?: () => Promise<boolean>;
 
   abortSignal?: AbortSignal;
 
@@ -170,6 +173,7 @@ export interface StreamContext {
   emptyResponseRetryCount?: number;
 
   onStreamProgress?: () => void;
+  onVisibleText?: () => Promise<void>;
 
   messageIdMap?: MessageIdMap;
 

@@ -53,8 +53,6 @@ const fields = [
   "participant_member_fetches",
   "participant_member_misses",
   "participant_nickname_misses",
-  "participant_nickname_substring_fetches",
-  "participant_nickname_substring_references",
   "participant_fetched_references",
   "participant_proxy_reads",
   "participant_discovery",
@@ -98,7 +96,7 @@ describe("chat turn latency", () => {
           }) as ChatAdmission,
       ),
       spyOn(channelQueue, "runWithChannelLock").mockImplementation(async (admitted, callback) => {
-        return await callback({ admission: admitted } as Parameters<typeof callback>[0], async () => {});
+        return await callback({ admission: admitted } as Parameters<typeof callback>[0]);
       }),
       spyOn(planner, "planChatTurns").mockImplementation(async (lockedTurn) => ({
         lockedTurn,
@@ -226,7 +224,6 @@ describe("chat turn latency", () => {
     expect(sourceOf({ retryCount: 1, isPersonaJob: true, isFromQueue: true } as ChatIncoming).source).toBe("retry");
     for (const [flag, source] of [
       ["isPersonaJob", "persona_job"],
-      ["isStopResponse", "stop"],
       ["isFromQueue", "queue"],
       ["isManuallyTriggered", "manual"],
     ] as const) {
@@ -239,7 +236,7 @@ describe("chat turn latency", () => {
     const metric = spyOn(log, "metric").mockImplementation(() => {});
     const download = spyOn(downloads, "safeDownload").mockResolvedValue({
       success: true,
-      buffer: Buffer.from("image"),
+      buffer: Buffer.from("89504e470d0a1a0a", "hex"),
     });
     spies.push(metric, download);
     await runWithChatTurnLatency(createChatLatencyInvocation(Date.now(), "message"), 1, 2, async () => {

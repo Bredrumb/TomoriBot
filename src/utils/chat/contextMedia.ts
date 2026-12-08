@@ -339,6 +339,10 @@ function formatAudioAttachmentHint(filename: string): string {
   return `[System: An audio file named \`${filename}\` was sent here but was not transcribed.]`;
 }
 
+export function formatVoiceMessageTranscript(transcript: string): string {
+  return `[System: This was sent as a voice message.]\n${transcript}`;
+}
+
 export function appendStickersFromMessage(
   message: Pick<Message, "stickers">,
   imageAttachments: SimplifiedMessageForContext["imageAttachments"],
@@ -347,10 +351,33 @@ export function appendStickersFromMessage(
   for (const sticker of message.stickers.values()) {
     const image = stickerImage(sticker.client.rest, sticker);
     if (!image) continue;
-    imageAttachments.push({ ...image, proxyUrl: image.url });
+    imageAttachments.push({ ...image, proxyUrl: image.url, stickerName: sticker.name });
     stickerCount++;
   }
   return stickerCount;
+}
+
+// Webhooks cannot attach native stickers, so expression delivery posts a persona's webhook sticker as this bare link.
+const WEBHOOK_STICKER_LINK =
+  /^https:\/\/(?:cdn\.discordapp\.com|media\.discordapp\.net)\/stickers\/(\d{17,20})\.(png|gif)(?:\?\S*)?$/;
+
+export function takeWebhookStickerLink(
+  message: Pick<Message, "content" | "guild">,
+  imageAttachments: SimplifiedMessageForContext["imageAttachments"],
+): string | null {
+  const link = message.content.trim();
+  const match = WEBHOOK_STICKER_LINK.exec(link);
+  if (!match) return null;
+  const [, stickerId, extension] = match;
+  const stickerName = message.guild?.stickers.cache.get(stickerId)?.name;
+  imageAttachments.push({
+    url: link,
+    proxyUrl: link,
+    mimeType: `image/${extension}`,
+    filename: `${stickerName ?? stickerId}.${extension}`,
+    ...(stickerName && { stickerName }),
+  });
+  return link;
 }
 
 type ForwardedMessageSnapshot = {
@@ -502,12 +529,13 @@ export function appendDirectMediaFromMessage(args: {
     const cached = args.voiceTranscriptChatMode ? null : getCachedVoiceTranscript(args.message.id);
     const transcript = args.spokenText ?? (cached?.source === "user_stt" ? cached.transcript : undefined);
     if (!transcript && args.voiceTranscriptChatMode) continue;
+    const hint = transcript
+      ? formatVoiceMessageTranscript(transcript)
+      : formatAudioAttachmentHint(attachment.name ?? "audio");
+    // Admission writes this hint into the cached Message's content, which reused history returns without a REST patch.
+    if (transcript && args.message.content.endsWith(hint)) continue;
     if (transcript) args.appendCompletionText?.(transcript);
-    args.appendTextHint(
-      transcript
-        ? `[System: This was sent as a voice message.]\n${transcript}`
-        : formatAudioAttachmentHint(attachment.name ?? "audio"),
-    );
+    args.appendTextHint(hint);
   }
 }
 

@@ -12,8 +12,8 @@ It is the primary coordinator of TomoriBot: context construction, tool execution
 and memory persistence are all reached through this pipeline.
 
 - **Entry point**: `tomoriChat()` in `src/events/messageCreate/tomoriChat.ts`
-- **Triggered by**: Discord `messageCreate` events, empty-response retries, queue replays, stop-response
-  generation, cross-channel boomerang follow-ups, and command invocations.
+- **Triggered by**: Discord `messageCreate` events, voice conversation turns, empty-response retries,
+  queue replays, cross-channel boomerang follow-ups, and command invocations.
 
 ## Stage flow
 
@@ -57,11 +57,10 @@ flowchart TD
 
 - **Per-channel serialization**: `runWithChannelLock` permits exactly one active turn sequence per channel at a time.
 - **Queueing and interruption**: messages arriving while a channel is busy are either enqueued for FIFO replay
-  after lock release, converted to a follow-up interrupt if eligible, converted to a natural stop request,
-  or ignored.
+  after lock release, converted to a follow-up interrupt if eligible, or ignored. A stop phrase from the
+  active turn's speaker kills that turn and clears the queue, as `/kill` does.
 - **Re-entrant invocations**:
   - Empty-response retries bypass the channel lock using `skipLock=true` to reuse the existing turn lock.
-  - Natural stop responses execute through `handleStopResponse` via `setImmediate` after outer lock release.
   - Cross-channel boomerang turns execute with `suppressSelfReply: true` via `setImmediate` after lock release.
 
 ## Troubleshooting files
@@ -74,11 +73,13 @@ turns, context message counts, attempt model labels, tool iterations, and Discor
 raw message content, prompts, user IDs, and raw channel IDs. The in-memory trace store retains at most 5,000
 traces for one hour.
 
-The timeline also records `typing_started` after the initial typing request completes,
-`context_built` after context assembly (history REST duration, reply fetch count, participant
-preparation duration, and native build duration), and `provider_first_chunk` on the first stream
-progress callback for each provider call. The progress callback runs when a chunk reaches the
-stream consumer, before chunk processing, and also refreshes the existing stream watchdog.
+The timeline records `typing_deferred` when a spontaneous turn skips eager typing and
+`typing_started` when the initial typing request succeeds. A spontaneous turn may finish without
+requesting typing. It also records `context_built` after context assembly (history REST duration,
+reply fetch count, participant preparation duration, and native build duration), and
+`provider_first_chunk` on the first stream progress callback for each provider call. The callback
+runs when a chunk reaches the stream consumer, before chunk processing, and refreshes the stream
+watchdog.
 
 ## Turn latency metric
 
@@ -112,11 +113,9 @@ overlap and must not be added to reconstruct total latency.
 | `participant_composition_ms` | Discovery-plan composition for the current persona, including request-cache reuse. |
 | `participant_candidate_reads` | Candidate-source read attempts. |
 | `participant_member_cache_hits` | Member lookups present in the discovery's initial member-cache snapshot. |
-| `participant_member_fetches` | Member lookups absent from that snapshot; a concurrent cache fill can still avoid REST. |
+| `participant_member_fetches` | Member lookups absent from that snapshot, fetched over the gateway in batches of 100 (REST per user if the shard is not ready or a batch fails); a concurrent cache fill can still avoid the fetch. |
 | `participant_member_misses` | Member lookups that returned no member, such as a user who left the guild or never joined it. |
 | `participant_nickname_misses` | Misses on candidates admitted only by the saved-nickname branch: absent from the candidate ID list and without server activity. |
-| `participant_nickname_substring_fetches` | Lookups for nickname-branch candidates whose saved nickname appears in the history only inside a longer word, so its alias cannot match. |
-| `participant_nickname_substring_references` | Those candidates that still became referenced participants through another alias. |
 | `participant_fetched_references` | Referenced users whose member was absent from the initial cache snapshot. |
 | `participant_proxy_reads` | Proxy-identity source read attempts. |
 | `naming_ms` | The history naming projection. |

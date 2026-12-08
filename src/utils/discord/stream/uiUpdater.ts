@@ -193,6 +193,7 @@ export class StreamUiUpdater {
     } = payload;
     const textForAccumulation = `${accumulatedTextPrefix ?? ""}${textForState}`;
     const strictUserImpersonation = isUserImpersonationStreamContext(context);
+    const voiceSignal = context.spokenTextTap ? context.abortSignal : undefined;
     let replyNoticeMessage: Message | null = null;
     const threadId = resolveWebhookThreadId(context.channel);
     const restrictedMentions = context.mentionableUserIds
@@ -211,6 +212,7 @@ export class StreamUiUpdater {
     if (
       context.deliveryState?.unconfirmed ||
       context.holdResponseText ||
+      context.suppressTextOutput ||
       context.abortSignal?.aborted ||
       this.deps.hasStopRequest(context.channel.id)
     ) {
@@ -334,8 +336,11 @@ export class StreamUiUpdater {
           this.assertCanDispatch(context);
           if (noticePayload) {
             try {
-              replyNoticeMessage = await sendSelectedWebhookMessageOnce(selected, noticePayload, () =>
-                this.assertCanDispatch(context),
+              replyNoticeMessage = await sendSelectedWebhookMessageOnce(
+                selected,
+                noticePayload,
+                () => this.beforePost(context),
+                voiceSignal,
               );
               this.commitDelivery(
                 context,
@@ -361,7 +366,8 @@ export class StreamUiUpdater {
               allowedMentions: webhookAllowedMentions,
               ...(threadId ? { threadId } : {}),
             },
-            () => this.assertCanDispatch(context),
+            () => this.beforePost(context),
+            voiceSignal,
           );
         });
 
@@ -388,7 +394,8 @@ export class StreamUiUpdater {
             ...(target.reply ? { reply: target.reply } : {}),
             allowedMentions: regularAllowedMentions,
           },
-          () => this.assertCanDispatch(context),
+          () => this.beforePost(context),
+          voiceSignal,
         );
         state.hasRepliedToOriginalMessage = true;
       } else {
@@ -401,7 +408,8 @@ export class StreamUiUpdater {
             ...(discordPayload.components?.length ? { components: discordPayload.components } : {}),
             allowedMentions: regularAllowedMentions,
           },
-          () => this.assertCanDispatch(context),
+          () => this.beforePost(context),
+          voiceSignal,
         );
       }
 
@@ -442,6 +450,10 @@ export class StreamUiUpdater {
       );
       if (recoveredMessage) {
         return recoveredMessage;
+      }
+      if (context.spokenTextTap) {
+        context.suppressTextOutput = true;
+        return null;
       }
 
       let terminalError: unknown = discordError;
@@ -616,11 +628,20 @@ export class StreamUiUpdater {
     if (
       context.deliveryState?.unconfirmed ||
       context.holdResponseText ||
+      context.suppressTextOutput ||
       context.abortSignal?.aborted ||
       this.deps.hasStopRequest(context.channel.id)
     ) {
       throw new DiscordDeliveryError("pre_dispatch", new Error("Stream delivery withheld or cancelled"));
     }
+  }
+
+  private beforePost(context: StreamContext): void | Promise<void> {
+    this.assertCanDispatch(context);
+    return context.canPublishSpokenText?.().then((allowed) => {
+      if (!allowed) context.suppressTextOutput = true;
+      this.assertCanDispatch(context);
+    });
   }
 
   private commitDelivery(
@@ -701,7 +722,8 @@ export class StreamUiUpdater {
             allowedMentions: webhookAllowedMentions,
             ...(recoveredThreadId ? { threadId: recoveredThreadId } : {}),
           },
-          () => this.assertCanDispatch(context),
+          () => this.beforePost(context),
+          context.spokenTextTap ? context.abortSignal : undefined,
         );
       });
       const recoveredReplyMessage = delivery.result;
@@ -773,7 +795,7 @@ export class StreamUiUpdater {
           ...(target.reply ? { reply: target.reply } : {}),
           allowedMentions: regularAllowedMentions,
         },
-        () => this.assertCanDispatch(context),
+        () => this.beforePost(context),
       );
 
       state.hasRepliedToOriginalMessage = true;

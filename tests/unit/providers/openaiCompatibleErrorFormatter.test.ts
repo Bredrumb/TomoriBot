@@ -5,6 +5,7 @@ import {
   normalizeOpenAICompatibleProviderError,
 } from "@/providers/openaiCompatible/openaiCompatibleErrorFormatter";
 import { resolveProviderErrorPresentation } from "@/utils/provider/providerErrorPresentation";
+import { isOperatorActionableProviderError } from "@/utils/provider/providerErrorClassification";
 import { RemoteUrlPolicyError } from "@/utils/security/userRemoteFetch";
 import { initializeLocalizer } from "@/utils/text/localizer";
 import { localizedCopy } from "../../helpers/localeCases";
@@ -45,6 +46,27 @@ describe("openAI-compatible provider error formatting", () => {
 
     expect(description).toContain(localizedCopy("en-US", "genai.stream.model_error_description"));
     expect(description).not.toContain("Deepseek");
+  });
+
+  it("shows context length guidance when a custom endpoint says the prompt exceeds available context", () => {
+    const rawError = createOpenAICompatibleHttpError(
+      400,
+      "Bad Request",
+      JSON.stringify({
+        error: { message: "the prompt is longer than the context length currently available to the model" },
+      }),
+    );
+    const error = normalizeOpenAICompatibleProviderError(rawError, { errorMessagePrefix: "Custom endpoint error" });
+
+    for (const textCredentialSource of ["personal", "server"] as const) {
+      const presentation = resolveProviderErrorPresentation(error, "custom", {
+        textCredentialSource,
+        tomoriState: { fallback_chain: [], fallback_llms: [] },
+      });
+      expect(presentation.titleKey).toBe("genai.stream.context_length_title");
+      expect(presentation.tipKeys).toContain("genai.tips.shorten_message");
+    }
+    expect(isOperatorActionableProviderError(error)).toBe(false);
   });
 
   it("explains withheld redirect credentials without echoing the destination origin", () => {

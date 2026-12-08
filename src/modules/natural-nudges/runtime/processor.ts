@@ -26,6 +26,7 @@ import {
   fetchRecentMessages,
   hasHumanReplyAfter,
   isHangingConversation,
+  isPersonaMessage,
   resolveAllowedChannels,
   resolveEffectiveChannelIds,
   type NudgeChannel,
@@ -91,6 +92,12 @@ const VERDICT_CHECK_INTERVAL_MS = 5 * 60 * 1000;
 const PRUNE_INTERVAL_MS = HOUR_MS;
 
 type NudgePersona = TomoriState & { persona_id: number };
+type IdleNudgeChannel = NudgeChannel & { history: Message[] };
+
+interface IdleChannelScanProgress {
+  inspectedChannelIds: Set<string>;
+  historyUnavailable: boolean;
+}
 
 interface ServerMeters {
   expiresAt: number;
@@ -126,6 +133,7 @@ export class NaturalNudgeProcessor {
   private readonly verdictCheckedAt = new Map<number, number>();
   private readonly meters = new Map<number, ServerMeters>();
   private readonly answeredOpenerByChannel = new Map<string, string>();
+  private readonly idleChannelScans = new Map<number, IdleChannelScanProgress>();
   private readonly plannerBudget = new NudgeRequestBudget();
   private lastPruneAt = 0;
 
@@ -145,6 +153,12 @@ export class NaturalNudgeProcessor {
     } catch (error) {
       log.error("Natural Nudges: failed to list enabled servers", error);
       return;
+    }
+    if (this.idleChannelScans.size > 0) {
+      const enabled = new Set(servers.map((server) => server.server_id));
+      for (const serverId of this.idleChannelScans.keys()) {
+        if (!enabled.has(serverId)) this.idleChannelScans.delete(serverId);
+      }
     }
     for (const server of servers) {
       if (!canRunScheduledWork(work)) return;
@@ -217,6 +231,46 @@ export class NaturalNudgeProcessor {
       }
     }
     return replied;
+  }
+
+  private async scanIdleChannels(
+    serverId: number,
+    channels: readonly NudgeChannel[],
+    work?: ScheduledWorkContext,
+  ): Promise<IdleNudgeChannel[] | "history_unavailable" | "persona_spoke" | null> {
+    const progress = this.idleChannelScans.get(serverId) ?? {
+      inspectedChannelIds: new Set<string>(),
+      historyUnavailable: false,
+    };
+    const remaining = channels.filter(({ channel }) => !progress.inspectedChannelIds.has(channel.id));
+    const batch = shuffled(remaining).slice(0, MAX_SCANNED_CHANNELS);
+    const scanned: IdleNudgeChannel[] = [];
+    const clientUserId = this.client.user?.id;
+    for (const entry of batch) {
+      if (!canRunScheduledWork(work)) return null;
+      const cached = entry.channel.lastMessage;
+      if (cached && !cached.partial && (await isPersonaMessage(cached, clientUserId))) continue;
+      if (!canRunScheduledWork(work)) return null;
+
+      const history = await fetchRecentMessages(entry.channel, PLANNER_HISTORY_MESSAGES);
+      if (!canRunScheduledWork(work)) return null;
+      if (!history) {
+        progress.historyUnavailable = true;
+        continue;
+      }
+      const newest = history.at(-1);
+      if (newest && (await isPersonaMessage(newest, clientUserId))) continue;
+      scanned.push({ ...entry, history });
+    }
+    if (!canRunScheduledWork(work)) return null;
+    if (scanned.length === 0 && remaining.length > batch.length) {
+      for (const { channel } of batch) progress.inspectedChannelIds.add(channel.id);
+      this.idleChannelScans.set(serverId, progress);
+      return null;
+    }
+    this.idleChannelScans.delete(serverId);
+    if (scanned.length > 0) return scanned;
+    return progress.historyUnavailable ? "history_unavailable" : "persona_spoke";
   }
 
   private abortInPhaseA(server: EnabledIdleNudgeServer, now: Date, reason: string, heat: number): void {
@@ -303,14 +357,26 @@ export class NaturalNudgeProcessor {
     const quiet = (await resolveAllowedChannels(this.client, channelIds)).filter(
       (channel) => channel.quietSinceMs === null || now.getTime() - channel.quietSinceMs >= lullMs,
     );
-    if (quiet.length === 0) return;
+    if (!canRunScheduledWork(work)) return;
+    if (quiet.length === 0) {
+      this.idleChannelScans.delete(serverId);
+      return;
+    }
     const replied = await this.channelsWithAnsweredOpeners(serverId, quiet);
+    if (!canRunScheduledWork(work)) return;
     if (replied.length === 0) {
+      this.idleChannelScans.delete(serverId);
       this.abortInPhaseA(server, now, "awaiting_reply", meters.heat);
       return;
     }
-    // Resolving decrypts the server key in Postgres, so it waits for a quiet channel and backs off on failure.
+    const scanned = await this.scanIdleChannels(serverId, replied, work);
+    if (!scanned || !canRunScheduledWork(work)) return;
+    if (typeof scanned === "string") {
+      this.abortInPhaseA(server, now, scanned, meters.heat);
+      return;
+    }
     const plannerModel = await resolvePlannerModel(personas[0], config.llm_id);
+    if (!canRunScheduledWork(work)) return;
     if (plannerModel.kind !== "ready") {
       this.abortInPhaseA(server, now, "no_model", meters.heat);
       return;
@@ -320,7 +386,7 @@ export class NaturalNudgeProcessor {
       server,
       config,
       personas,
-      replied,
+      scanned,
       history.recent,
       history.latestIdleNudges,
       meters,
@@ -357,14 +423,13 @@ export class NaturalNudgeProcessor {
     server: EnabledIdleNudgeServer,
     config: ServerNaturalNudgeConfig,
     personas: NudgePersona[],
-    quiet: NudgeChannel[],
+    scanned: readonly IdleNudgeChannel[],
     recentFires: readonly NaturalNudgeFireRow[],
     latestIdleFires: readonly NaturalNudgeFireRow[],
     meters: ServerMeters,
     plannerModel: NudgeModelRef,
     now: Date,
   ): Promise<IdleNudgeAttempt | string> {
-    const scanned = shuffled(quiet).slice(0, MAX_SCANNED_CHANNELS);
     const whitelists = new Map<string, WhitelistCheckResult>();
     for (const channel of scanned) {
       whitelists.set(
@@ -404,20 +469,10 @@ export class NaturalNudgeProcessor {
         tickets: personaTickets(candidate),
         channelIds: new Set(channelsFor(candidate.persona_id).map((channel) => channel.channel.id)),
       }));
-    const histories = new Map<string, Message[]>();
-    for (const channel of personaChannels) {
-      histories.set(channel.channel.id, await fetchRecentMessages(channel.channel, PLANNER_HISTORY_MESSAGES));
-    }
-    const hanging = personaChannels.filter((channel) =>
-      isHangingConversation(histories.get(channel.channel.id) ?? [], personas, this.client.user?.id, now),
+    const hanging = new Set(
+      personaChannels.filter(({ history }) => isHangingConversation(history, now)).map(({ channel }) => channel.id),
     );
-    let plannerChannels = await this.choosePlannerChannels(
-      personaChannels,
-      persona,
-      histories,
-      server.server_disc_id,
-      now,
-    );
+    let plannerChannels = await this.choosePlannerChannels(personaChannels, persona, server.server_disc_id, now);
     if (plannerChannels.length === 0) return "no_planner_channel";
     const [customs, scopes] = await Promise.all([
       naturalNudgeRepository.listCustomIdleNudges(server.server_id),
@@ -440,7 +495,7 @@ export class NaturalNudgeProcessor {
     );
     const availableTools = new Set([...toolsByChannel.values()].flatMap((tools) => [...tools]));
     const channelFacts = (channelId: string): Omit<PrerequisiteFacts, "target"> => ({
-      hasHangingConversation: hanging.some((entry) => entry.channel.id === channelId),
+      hasHangingConversation: hanging.has(channelId),
       hasScenePartner: hasScenePartner(partnerCandidates, [channelId]),
       availableTools: toolsByChannel.get(channelId) ?? new Set(),
     });
@@ -588,9 +643,8 @@ export class NaturalNudgeProcessor {
   // Private channels are offered alone to the planner, because their history may only inform a nudge in that same
   // channel.
   private async choosePlannerChannels(
-    pool: readonly NudgeChannel[],
+    pool: readonly IdleNudgeChannel[],
     persona: TomoriState,
-    histories: ReadonlyMap<string, Message[]>,
     guildId: string,
     now: Date,
   ): Promise<Array<NudgeChannel & { transcript: string }>> {
@@ -604,9 +658,9 @@ export class NaturalNudgeProcessor {
           MAX_PLANNER_CHANNELS,
         );
     return Promise.all(
-      chosen.map(async (channel) => ({
+      chosen.map(async ({ history, ...channel }) => ({
         ...channel,
-        transcript: await buildPlannerTranscript(histories.get(channel.channel.id) ?? [], guildId, now),
+        transcript: await buildPlannerTranscript(history, guildId, now),
       })),
     );
   }

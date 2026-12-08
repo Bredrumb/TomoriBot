@@ -205,7 +205,6 @@ export default {
     field_st_preset_nodes: `Node preset ST`,
     field_st_preset_nodes_value: `{enabled}/{total} đã bật`,
     optional_api_service_brave: `Brave Search`,
-    optional_api_service_elevenlabs: `ElevenLabs`,
     mcp_server_type_custom: `Tùy chỉnh`,
     mcp_server_type_web_search: `Tìm kiếm web`,
     mcp_server_type_url_fetcher: `Trình trích xuất URL`,

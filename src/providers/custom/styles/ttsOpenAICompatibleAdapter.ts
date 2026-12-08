@@ -1,9 +1,11 @@
+import { readLocalSpeechAudio, type SpeechAudioConsumer } from "@/utils/speech/speechAudioResponse";
 import type { CustomEndpointRow } from "@/types/db/schema";
 import { stripElevenLabsExpressionTags } from "@/utils/audio/elevenLabsShared";
 import { fetchUserRemoteUrl } from "@/utils/security/userRemoteFetch";
 import { getEndpointRemotePolicy } from "@/utils/security/remoteUrlSecurity";
 import { stripTtsUnsupportedEmojiAttempts } from "@/utils/text/emojiHelper";
 import { log } from "@/utils/misc/logger";
+import { readProviderErrorBody } from "@/utils/provider/providerErrorMetrics";
 import type { TtsCloneResult } from "@/providers/custom/styles/ttsCloningAdapter";
 import { resolveTtsSynthesizeTimeoutMs } from "@/providers/custom/styles/ttsSynthesizeTimeout";
 
@@ -29,12 +31,13 @@ export interface TtsOpenAICompatibleSynthesisRequest {
   voiceName: string;
   script: string;
   abortSignal?: AbortSignal;
+  consumeAudio?: SpeechAudioConsumer;
 }
 
 export async function synthesizeSpeechViaOpenAICompatibleTts(
   request: TtsOpenAICompatibleSynthesisRequest,
 ): Promise<TtsCloneResult> {
-  const { endpoint, endpointApiKey, voiceName, script, abortSignal } = request;
+  const { endpoint, endpointApiKey, voiceName, script, abortSignal, consumeAudio } = request;
 
   const cleanedScript = stripTtsUnsupportedEmojiAttempts(stripElevenLabsExpressionTags(script), {
     preserveUnicodeEmojis: false,
@@ -82,6 +85,8 @@ export async function synthesizeSpeechViaOpenAICompatibleTts(
     log.warn(
       `OpenAI-compatible TTS request failed (aborted=${aborted} timedOut=${timedOut} elapsedMs=${Date.now() - requestStartedAt})`,
       error,
+      undefined,
+      { redactValues: [endpointApiKey] },
     );
     return {
       success: false,
@@ -99,7 +104,7 @@ export async function synthesizeSpeechViaOpenAICompatibleTts(
   const contentType = rawContentType.split(";")[0].trim();
 
   if (!response.ok) {
-    const errorText = await response.text().catch(() => "");
+    const errorText = await readProviderErrorBody(response, endpointApiKey, signal);
     return {
       success: false,
       errorKind: response.status === 404 ? "invalid_request" : "request_failed",
@@ -109,7 +114,7 @@ export async function synthesizeSpeechViaOpenAICompatibleTts(
   }
 
   if (!contentType.startsWith("audio/")) {
-    const errorText = await response.text().catch(() => "");
+    const errorText = await readProviderErrorBody(response, endpointApiKey, signal);
     return {
       success: false,
       errorKind: "request_failed",
@@ -118,8 +123,14 @@ export async function synthesizeSpeechViaOpenAICompatibleTts(
     };
   }
 
-  const audioBuffer = Buffer.from(await response.arrayBuffer());
-  if (audioBuffer.byteLength === 0) {
+  let audioBuffer: Buffer | undefined;
+  try {
+    audioBuffer = await readLocalSpeechAudio(response, contentType, signal, consumeAudio);
+  } catch (error) {
+    log.warn("Could not read synthesized audio", error);
+    return { success: false, errorKind: "invalid_response" };
+  }
+  if (audioBuffer?.byteLength === 0) {
     return {
       success: false,
       errorKind: "request_failed",

@@ -26,8 +26,6 @@ import {
 import { buildConfigModalFieldId } from "@/utils/discord/ui/configModals";
 import { configRepository } from "@/utils/db/repositories";
 import { invalidateTomoriStateCache } from "@/utils/cache/tomoriStateCache";
-import { ELEVENLABS_SERVICE_NAME } from "@/utils/audio/elevenLabsAccount";
-import { hasOptApiKey } from "@/utils/security/crypto";
 import { localizer } from "@/utils/text/localizer";
 import { replyPanelReceipt } from "@/utils/discord/ui/panel";
 
@@ -74,15 +72,14 @@ type ConfigPermissionManageRoute = Extract<
 >;
 
 export async function loadConfigPermissionsView(state: TomoriState): Promise<ConfigPermissionsView> {
-  const includeElevenLabs = await hasOptApiKey(state.server_id, ELEVENLABS_SERVICE_NAME);
-  const definitions = getCapabilitiesManagePermissionDefinitions({ includeElevenLabs });
+  const definitions = getCapabilitiesManagePermissionDefinitions();
   const definitionStates = Object.fromEntries(
     definitions.map((definition) => [definition.value, definition.getState(state.config)]),
   );
   return {
     capabilities: {
       toolUseEnabled: state.config.tool_use_enabled ?? true,
-      includeElevenLabs,
+      includeElevenLabs: true,
       definitionStates,
     },
     privacy: {
@@ -168,8 +165,8 @@ async function runPermissionWrite(
   if (route.action !== "permissions-manage-submit") return null;
 
   const submitted = modal(interaction);
-  const authoritativeIncludeElevenLabs = await hasOptApiKey(state.server_id, ELEVENLABS_SERVICE_NAME);
-  if (authoritativeIncludeElevenLabs !== route.includeElevenLabs) {
+  // Older forms without the voice checkbox must not overwrite the saved permission.
+  if (!route.includeElevenLabs) {
     return { receipt: staleReceipt(route.locale) };
   }
 
@@ -244,17 +241,10 @@ export async function handleConfigPermissionModalOpen(
     return true;
   }
 
-  const view = await dependencies.loadPermissionsView(state);
   const manageRoute = route as ConfigPermissionManageRoute;
   await dependencies.showModal(
     interaction,
-    buildConfigPermissionsManageModal(
-      route.locale,
-      dependencies.createNonce(),
-      manageRoute.page,
-      view.capabilities.includeElevenLabs,
-      state.config,
-    ),
+    buildConfigPermissionsManageModal(route.locale, dependencies.createNonce(), manageRoute.page, true, state.config),
   );
   return true;
 }

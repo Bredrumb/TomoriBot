@@ -1,5 +1,10 @@
 import { describe, expect, it, spyOn } from "bun:test";
-import type { Client, AutocompleteInteraction, ChatInputCommandInteraction } from "discord.js";
+import {
+  RESTJSONErrorCodes,
+  type Client,
+  type AutocompleteInteraction,
+  type ChatInputCommandInteraction,
+} from "discord.js";
 import { PrivacyLevel, type TomoriState } from "@/types/db/schema";
 import { cooldownRepository, personaRepository, statRepository, userRepository } from "@/utils/db/repositories";
 import { clearTomoriStateCache } from "@/utils/cache/tomoriStateCache";
@@ -59,6 +64,48 @@ describe("handleCommands", () => {
     const respondSpy = spyOn(mockInteraction, "respond");
     await handler({} as Client, mockInteraction as unknown as AutocompleteInteraction);
     expect(respondSpy).toHaveBeenCalledWith([]);
+  });
+
+  it("stops when Discord rejects the interaction token for a command or autocomplete", async () => {
+    const expired = Object.assign(new Error(), { code: RESTJSONErrorCodes.UnknownInteraction });
+    const replySpy = spyOn(interactionHelper, "replyInfoEmbed").mockResolvedValue(undefined);
+    const warningSpy = spyOn(log, "warn").mockImplementation(() => {});
+    const errorSpy = spyOn(log, "error").mockResolvedValue(undefined);
+    const options = { getSubcommandGroup: () => null, getSubcommand: () => null };
+    const { interaction } = makeFakeInteraction();
+    const command = Object.assign(interaction, {
+      commandName: "config",
+      isAutocomplete: () => false,
+      isChatInputCommand: () => true,
+      options,
+      deferReply: async () => {
+        throw expired;
+      },
+    }) as unknown as ChatInputCommandInteraction;
+    const autocomplete = {
+      commandName: "unknown-command",
+      user: interaction.user,
+      isAutocomplete: () => true,
+      options,
+      respond: async () => {
+        throw expired;
+      },
+    } as unknown as AutocompleteInteraction;
+    const respondSpy = spyOn(autocomplete, "respond");
+    try {
+      await handler({} as Client, command);
+      await handler({} as Client, autocomplete);
+
+      expect(replySpy).not.toHaveBeenCalled();
+      expect(respondSpy).toHaveBeenCalledTimes(1);
+      expect(errorSpy).not.toHaveBeenCalled();
+      expect(warningSpy.mock.calls.filter(([, error]) => error === expired)).toHaveLength(2);
+    } finally {
+      replySpy.mockRestore();
+      warningSpy.mockRestore();
+      errorSpy.mockRestore();
+      respondSpy.mockRestore();
+    }
   });
 
   it("should respond with an empty array when the autocomplete handler throws, and not double-respond", async () => {

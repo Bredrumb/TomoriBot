@@ -31,6 +31,7 @@ const REJECTABLE_PARAM_TOKENS = [
 const QUOTED_ONLY_PARAM_TOKENS: ReadonlySet<string> = new Set(["options"]);
 
 function errorNamesParam(errorMessage: string, param: string): boolean {
+  if (param === "stop") return /\b(?:stop|stopSequences)\b/i.test(errorMessage);
   const pattern = QUOTED_ONLY_PARAM_TOKENS.has(param) ? `['"\`]${param}['"\`]` : `\\b${param}\\b`;
   return new RegExp(pattern, "i").test(errorMessage);
 }
@@ -215,7 +216,12 @@ export interface DegradationRetryPlanInput extends DegradableErrorInput {
   body: Record<string, unknown>;
   classifyOptions?: Omit<ClassifyDegradableErrorOptions, "statusCode" | "message">;
   prepareAttempts: () => void;
-  queueTargetedAttempt: (attemptIndex: number, body: Record<string, unknown>, errorMessage: string) => boolean;
+  queueTargetedAttempt: (
+    attemptIndex: number,
+    body: Record<string, unknown>,
+    errorMessage: string,
+    statusCode: number | null,
+  ) => boolean;
   queueImageStripAttempt: (attemptIndex: number, body: Record<string, unknown>, errorMessage: string) => boolean;
 }
 
@@ -226,7 +232,7 @@ export interface DegradationRetryPlan {
 // Queue callbacks run before the remaining-attempt check because queueing appends to attempts, allowing even the
 // final rung's failure to extend the ladder.
 export function planDegradationRetry(input: DegradationRetryPlanInput): DegradationRetryPlan | null {
-  const queuedTargeted = input.queueTargetedAttempt(input.attemptIndex, input.body, input.message);
+  const queuedTargeted = input.queueTargetedAttempt(input.attemptIndex, input.body, input.message, input.statusCode);
   const queuedImageStrip = input.queueImageStripAttempt(input.attemptIndex, input.body, input.message);
   const kind = classifyDegradableError({
     statusCode: input.statusCode,
@@ -328,6 +334,7 @@ export function isMultimodalRejectionError(message: string): boolean {
     return true;
   }
   return (
+    /\bmodel accepts text only\b/i.test(message) ||
     /does not support image/i.test(message) ||
     /image (?:input|content)s? (?:is|are) not supported/i.test(message) ||
     /vision is not (?:enabled|supported)/i.test(message)

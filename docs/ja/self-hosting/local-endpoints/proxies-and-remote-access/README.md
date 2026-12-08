@@ -15,7 +15,18 @@ TomoriBotをローカルAPIプロキシ経由で接続するか、別のコン�
 3. [Cloudflare Tunnel](/self-hosting/local-endpoints/proxies-and-remote-access/cloudflare-tunnel/)：別ホストで稼働するボット向けに、ローカルエンジンへHTTPS URLを付与します。
 4. [オプション：AccessとCaddy](/self-hosting/local-endpoints/proxies-and-remote-access/cloudflare-access-and-caddy/)：個別の認証チェックとより厳格なAPIルーティングを追加します。
 
-プロキシが必要な場合は、まずプロキシのガイドから始めてください。Cloudflareガイドは、ボットが別のマシンで実行されている場合にのみ参照してください。
+プロキシが必要な場合は、まずプロキシのガイドから始めてください。リモートアクセスは、ボットが別のマシンで実行されている場合にのみ設定してください。
+
+## リモートアクセス方法を選択する
+<!-- anchor: remote-access-methods -->
+
+| 方法 | 自宅IP | ポートフォワーディング | TomoriBotでの利用 |
+|---|---|---|---|
+| Cloudflare名前付きトンネル | 非公開 | 不要 | 推奨：[Cloudflare Tunnelガイド](/self-hosting/local-endpoints/proxies-and-remote-access/cloudflare-tunnel/) |
+| Cloudflareクイックトンネル（`trycloudflare.com`） | 非公開 | 不要 | テスト専用：アドレスが変わり、テキスト応答をストリーミングできません |
+| リバースプロキシ（Caddy、nginx） | 公開 | 必要 | 動作しますが、ここにはガイドがありません |
+
+リバースプロキシには、パブリックIPを指すドメイン上でLet's Encryptなどの信頼された証明書を用いたHTTPSが必要です。TomoriBotは平文のHTTP、自己署名証明書、およびIPアドレスのみの指定を拒否します。`/providers` から登録した場合はサーバー管理者を含め、URLを見た人は誰でも自宅のIPを特定できるため、`/personal providers` を使用してください。プロキシのポートのみをフォワーディングし、エンジンは `127.0.0.1` に保ったまま、キー認証付きで[TomoriBotが使用するルート](/self-hosting/local-endpoints/proxies-and-remote-access/cloudflare-tunnel/#configure-the-tunnel)のみを許可してください。
 
 ## アカウントのリスク
 <!-- anchor: account-risk -->

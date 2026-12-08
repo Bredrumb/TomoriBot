@@ -67,7 +67,13 @@ async function sendAsInvoker(
   const threadId = isGuildMessageCommandChannel(interaction.channel)
     ? resolveGuildWebhookThreadId(interaction.channel)
     : undefined;
-  const { webhook } = await createUserImpersonationWebhook(client, target, interaction.user.id, INVOKER_WEBHOOK_REASON);
+  const { webhook } = await createUserImpersonationWebhook(
+    client,
+    target,
+    interaction.user.id,
+    INVOKER_WEBHOOK_REASON,
+    "user_action",
+  );
   try {
     return await webhook.send({
       embeds: [embed],

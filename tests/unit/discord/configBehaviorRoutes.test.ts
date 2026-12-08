@@ -1035,7 +1035,7 @@ describe("config Behavior routes", () => {
       harness,
       makeInteraction(
         harness,
-        buildConfigRouteId({ action: "behavior-speech-transcripts-set", locale: "en-US", enabled: false }),
+        buildConfigRouteId({ action: "behavior-speech-transcripts-set", locale: "en-US", enabled: true }),
         { isManager: false },
       ),
     );

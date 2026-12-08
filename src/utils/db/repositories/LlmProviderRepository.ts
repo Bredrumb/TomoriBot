@@ -1,3 +1,4 @@
+import { cleanupElevenLabsCredentialBeforeChange } from "@/utils/speech/elevenLabsVoiceLifecycle";
 import { setSpeechEndpointSelection } from "@/utils/db/repositories/SpeechRepository";
 import { cleanupSpeechCredentialBeforeChange } from "@/utils/speech/googleVoiceLifecycle";
 import {
@@ -45,6 +46,7 @@ import { sql, withTransientDbRetry } from "@/utils/db/client";
 import { buildIntegerParameterList } from "@/utils/db/parameterBinding";
 import { log } from "@/utils/misc/logger";
 import { buildCustomProviderName, rememberCustomProviderLabel } from "@/utils/provider/customProviderUtils";
+import { ELEVENLABS_SERVICE_NAME } from "@/utils/audio/elevenLabsShared";
 import type { OpenRouterModelScope } from "./LlmModelRepository";
 import type { IRepository } from "./IRepository";
 
@@ -75,6 +77,22 @@ export type CustomEndpointConnectionsReadResult =
 export interface VramHandoffChange {
   connectionIds: number[];
   backend: VramHandoffBackend | null;
+}
+
+async function writeProviderCredential<T>(
+  owner: OpenRouterModelScope,
+  provider: string,
+  apiKey: Buffer | null,
+  write: (db: SQL) => Promise<T>,
+): Promise<T> {
+  if (provider === ELEVENLABS_SERVICE_NAME) {
+    return sql.begin(async (tx) => {
+      await cleanupElevenLabsCredentialBeforeChange(owner, provider, apiKey, tx);
+      return write(tx);
+    });
+  }
+  await cleanupSpeechCredentialBeforeChange(owner, provider, apiKey);
+  return write(sql);
 }
 
 async function applyVramHandoffChange(tx: SQL, change: VramHandoffChange | undefined): Promise<void> {
@@ -1998,12 +2016,15 @@ class LlmProviderRepository implements IRepository<LlmProviderExportShape> {
         )),
       };
       const previous = provider === "novelai" ? await this.loadSavedProviderConfig(serverId, provider) : null;
-      await cleanupSpeechCredentialBeforeChange({ kind: "server", ownerId: serverId }, provider, config.api_key);
       const fallbackModelRefsJson = JSON.stringify(config.fallback_model_refs ?? []);
       const logitBiasesJson = JSON.stringify(config.llm_logit_biases ?? []);
       const disabledParamsLiteral = this.toPostgresTextArrayLiteral(config.llm_disabled_params);
 
-      const rows = await sql`
+      const rows = await writeProviderCredential(
+        { kind: "server", ownerId: serverId },
+        provider,
+        config.api_key,
+        async (db) => db`
         INSERT INTO saved_provider_configs (
           server_id, provider, api_key, key_version,
           llm_id, diffusion_model_id, embedding_model_id,
@@ -2047,7 +2068,8 @@ class LlmProviderRepository implements IRepository<LlmProviderExportShape> {
           llm_logit_biases = EXCLUDED.llm_logit_biases,
           llm_disabled_params = EXCLUDED.llm_disabled_params
         RETURNING *
-      `;
+      `,
+      );
 
       if (rows.length > 0) {
         const parsed = savedProviderConfigSchema.safeParse(rows[0]);
@@ -2110,13 +2132,16 @@ class LlmProviderRepository implements IRepository<LlmProviderExportShape> {
         )),
       };
       const previous = provider === "novelai" ? await this.loadUserSavedProviderConfig(userId, provider) : null;
-      await cleanupSpeechCredentialBeforeChange({ kind: "personal", ownerId: userId }, provider, config.api_key);
       const enabledCapabilitiesLiteral = this.toPostgresTextArrayLiteral(config.enabled_capabilities);
       const assignedCapabilitiesLiteral = this.toPostgresTextArrayLiteral(config.assigned_capabilities);
       const logitBiasesJson = JSON.stringify(config.llm_logit_biases ?? []);
       const disabledParamsLiteral = this.toPostgresTextArrayLiteral(config.llm_disabled_params);
 
-      const rows = await sql`
+      const rows = await writeProviderCredential(
+        { kind: "personal", ownerId: userId },
+        provider,
+        config.api_key,
+        async (db) => db`
         INSERT INTO user_saved_provider_configs (
           user_id, provider, api_key, key_version,
           llm_id, diffusion_model_id, embedding_model_id,
@@ -2164,7 +2189,8 @@ class LlmProviderRepository implements IRepository<LlmProviderExportShape> {
           llm_logit_biases = EXCLUDED.llm_logit_biases,
           llm_disabled_params = EXCLUDED.llm_disabled_params
         RETURNING *
-      `;
+      `,
+      );
 
       if (rows.length > 0) {
         const parsed = userSavedProviderConfigSchema.safeParse(rows[0]);

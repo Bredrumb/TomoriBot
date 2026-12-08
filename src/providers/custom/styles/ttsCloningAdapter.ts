@@ -1,4 +1,6 @@
+import { PCM_STREAM_MIME, readLocalSpeechAudio, type SpeechAudioConsumer } from "@/utils/speech/speechAudioResponse";
 import { log } from "@/utils/misc/logger";
+import { readProviderErrorBody } from "@/utils/provider/providerErrorMetrics";
 import type { CustomEndpointRow } from "@/types/db/schema";
 import { stripElevenLabsExpressionTags } from "@/utils/audio/elevenLabsShared";
 import { loadStoredVoiceSampleBuffer } from "@/utils/storage/voiceSampleStorage";
@@ -11,7 +13,7 @@ import { getEndpointRemotePolicy } from "@/utils/security/remoteUrlSecurity";
 const TTS_SYNTHESIZE_TIMEOUT_MS = resolveTtsSynthesizeTimeoutMs();
 
 const ANY_BRACKET_TAG_REGEX = /\[([^\]\r\n]{1,40})\]/g;
-const CHATTERBOX_TURBO_TAGS = new Set([
+export const CHATTERBOX_TURBO_TAGS = new Set([
   "clear throat",
   "sigh",
   "shush",
@@ -57,6 +59,8 @@ export interface TtsCloneRequest {
     exaggeration: number;
   };
   abortSignal?: AbortSignal;
+  consumeAudio?: SpeechAudioConsumer;
+  preserveReferenceTranscript?: boolean;
 }
 
 function resolveExtensionFromContentType(contentType: string): string {
@@ -83,17 +87,6 @@ function normalizeTtsWhitespace(text: string): string {
     .trim();
 }
 
-function stringifyErrorDetail(detail: unknown): string | null {
-  if (!detail) return null;
-  if (typeof detail === "string") return detail;
-
-  try {
-    return JSON.stringify(detail);
-  } catch {
-    return String(detail);
-  }
-}
-
 function stripUnsupportedChatterboxTurboTags(text: string): string {
   return normalizeTtsWhitespace(
     text.replace(ANY_BRACKET_TAG_REGEX, (match, rawTag: string) => {
@@ -103,7 +96,7 @@ function stripUnsupportedChatterboxTurboTags(text: string): string {
   );
 }
 
-function isIrodoriTtsEndpoint(endpoint: CustomEndpointRow): boolean {
+export function isIrodoriTtsEndpoint(endpoint: CustomEndpointRow): boolean {
   return [endpoint.label, endpoint.model_name, endpoint.endpoint_url].some((value) =>
     value?.toLowerCase().includes("irodori"),
   );
@@ -115,6 +108,12 @@ export function isChatterboxEndpoint(endpoint: CustomEndpointRow | null | undefi
   if (!endpoint) return false;
   return [endpoint.label, endpoint.model_name, endpoint.endpoint_url].some((value) =>
     value?.toLowerCase().includes("chatterbox"),
+  );
+}
+
+export function directionOverridesReferenceTranscript(endpoint: CustomEndpointRow): boolean {
+  return [endpoint.label, endpoint.model_name, endpoint.endpoint_url].some((value) =>
+    /vox[-_ ]?cpm|cosy[-_ ]?voice/i.test(value ?? ""),
   );
 }
 
@@ -134,12 +133,15 @@ export interface TtsCloneBufferRequest {
     exaggeration: number;
   };
   abortSignal?: AbortSignal;
+  consumeAudio?: SpeechAudioConsumer;
+  preserveReferenceTranscript?: boolean;
 }
 
 // Ad-hoc uploads from /generate voice-message lack a voice_samples row, so this direct buffer path must remain
 // separate from the sample wrapper.
 export async function synthesizeSpeechViaTtsCloneBuffer(request: TtsCloneBufferRequest): Promise<TtsCloneResult> {
-  const { endpoint, refAudio, refText, script, apiKey, voiceInstructions, chatterbox, abortSignal } = request;
+  const { endpoint, refAudio, refText, script, apiKey, voiceInstructions, chatterbox, abortSignal, consumeAudio } =
+    request;
 
   const scriptMarkup = (endpoint.extra_config.script_markup as string | undefined) ?? "plain";
   const supportsInstruct = Boolean(endpoint.extra_config.supports_instruct);
@@ -189,36 +191,40 @@ export async function synthesizeSpeechViaTtsCloneBuffer(request: TtsCloneBufferR
   }
 
   if (supportsInstruct) {
-    body.instruct = voiceInstructions?.trim() || null;
+    const preserveTranscript =
+      request.preserveReferenceTranscript && refText?.trim() && directionOverridesReferenceTranscript(endpoint);
+    body.instruct = preserveTranscript ? null : voiceInstructions?.trim() || null;
   }
 
   const endpointUrl = endpoint.endpoint_url.replace(/\/+$/, "");
   const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (consumeAudio) headers.Accept = PCM_STREAM_MIME;
   if (apiKey) {
     headers.Authorization = `Bearer ${apiKey}`;
   }
 
   let response: Response;
+  const timeout = AbortSignal.timeout(TTS_SYNTHESIZE_TIMEOUT_MS);
+  const signal = abortSignal ? AbortSignal.any([abortSignal, timeout]) : timeout;
   try {
-    const abortController = new AbortController();
-    const timer = setTimeout(() => abortController.abort(), TTS_SYNTHESIZE_TIMEOUT_MS);
-    try {
-      response = await fetchUserRemoteUrl(
-        `${endpointUrl}/synthesize`,
-        {
-          method: "POST",
-          headers,
-          body: JSON.stringify(body),
-          signal: abortSignal ? AbortSignal.any([abortController.signal, abortSignal]) : abortController.signal,
-        },
-        getEndpointRemotePolicy(),
-      );
-    } finally {
-      clearTimeout(timer);
-    }
+    response = await fetchUserRemoteUrl(
+      `${endpointUrl}/synthesize`,
+      {
+        method: "POST",
+        headers,
+        body: JSON.stringify(body),
+        signal,
+      },
+      getEndpointRemotePolicy(),
+    );
   } catch (error) {
-    const isTimeout = error instanceof Error && error.name === "AbortError" && !abortSignal?.aborted;
-    log.warn(`[TtsClone] Request to ${endpointUrl}/synthesize ${isTimeout ? "timed out" : "failed"}`, error);
+    const isTimeout = timeout.aborted && !abortSignal?.aborted;
+    log.warn(
+      `[TtsClone] Request to ${endpointUrl}/synthesize ${isTimeout ? "timed out" : "failed"}`,
+      error,
+      undefined,
+      { redactValues: [apiKey] },
+    );
     return {
       success: false,
       errorKind: isTimeout ? "timeout" : "request_failed",
@@ -227,21 +233,17 @@ export async function synthesizeSpeechViaTtsCloneBuffer(request: TtsCloneBufferR
   }
 
   if (!response.ok) {
-    let errorDetails = `HTTP ${response.status}`;
-    try {
-      const errorBody = (await response.json()) as { error?: unknown; detail?: unknown };
-      const structuredDetail = stringifyErrorDetail(errorBody.error ?? errorBody.detail);
-      if (structuredDetail) errorDetails += `: ${structuredDetail}`;
-    } catch {}
-    log.warn(`[TtsClone] ${endpointUrl}/synthesize returned error: ${errorDetails}`);
+    const detail = await readProviderErrorBody(response, apiKey, signal);
+    log.warn(`[TtsClone] ${endpointUrl}/synthesize returned HTTP ${response.status}: ${detail.slice(0, 2000)}`);
     return { success: false, errorKind: "request_failed", details: `HTTP ${response.status}` };
   }
 
   const rawContentType = response.headers.get("content-type") ?? "audio/wav";
   // Bare MIME type only: Discord rejects waveform metadata for non-bare types.
-  const contentType = rawContentType.split(";")[0].trim();
+  const contentType = rawContentType.split(";")[0].trim().toLowerCase();
 
-  if (!contentType.startsWith("audio/")) {
+  if (!contentType.startsWith("audio/") && !(consumeAudio && contentType === PCM_STREAM_MIME)) {
+    await response.body?.cancel();
     log.warn(`[TtsClone] Unexpected content-type from /synthesize: ${rawContentType}`);
     return {
       success: false,
@@ -250,8 +252,14 @@ export async function synthesizeSpeechViaTtsCloneBuffer(request: TtsCloneBufferR
     };
   }
 
-  const audioBuffer = Buffer.from(await response.arrayBuffer());
-  if (audioBuffer.length === 0) {
+  let audioBuffer: Buffer | undefined;
+  try {
+    audioBuffer = await readLocalSpeechAudio(response, contentType, signal, consumeAudio);
+  } catch (error) {
+    log.warn("Could not read synthesized audio", error);
+    return { success: false, errorKind: "invalid_response" };
+  }
+  if (audioBuffer?.length === 0) {
     return { success: false, errorKind: "invalid_response", details: "Empty audio response from TTS server." };
   }
 
@@ -265,7 +273,7 @@ export async function synthesizeSpeechViaTtsCloneBuffer(request: TtsCloneBufferR
 }
 
 export async function synthesizeSpeechViaTtsClone(request: TtsCloneRequest): Promise<TtsCloneResult> {
-  const { endpoint, voiceSampleId, script, apiKey, voiceInstructions, chatterbox, abortSignal } = request;
+  const { endpoint, voiceSampleId, script, apiKey, voiceInstructions, chatterbox, abortSignal, consumeAudio } = request;
 
   const voiceSample = await loadVoiceSampleById(voiceSampleId);
 
@@ -280,7 +288,7 @@ export async function synthesizeSpeechViaTtsClone(request: TtsCloneRequest): Pro
 
   const sample = voiceSample;
 
-  const refAudioBuffer = await loadStoredVoiceSampleBuffer(sample.file_path);
+  const refAudioBuffer = await loadStoredVoiceSampleBuffer(sample.file_path, abortSignal);
   if (!refAudioBuffer) {
     log.warn(`[TtsClone] Failed to read voice sample ${voiceSampleId} from ${sample.file_path}`);
     return {
@@ -299,5 +307,7 @@ export async function synthesizeSpeechViaTtsClone(request: TtsCloneRequest): Pro
     ...(voiceInstructions ? { voiceInstructions } : {}),
     ...(chatterbox ? { chatterbox } : {}),
     ...(abortSignal ? { abortSignal } : {}),
+    consumeAudio,
+    preserveReferenceTranscript: request.preserveReferenceTranscript,
   });
 }

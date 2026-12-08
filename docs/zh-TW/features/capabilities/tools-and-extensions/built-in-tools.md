@@ -32,7 +32,7 @@ sidebar:
 | Danbooru 標籤查詢 | `{tag_search_tool}` | `danbooru_enabled` | 將角色名稱、暱稱與猜測的標籤轉換為精確的 Danbooru 標籤（請參閱 [Danbooru 標籤查詢](/features/capabilities/tools-and-extensions/danbooru/)）。 |
 | Danbooru 插圖搜尋 | `{booru_post_search_tool}` | `danbooru_enabled` | 根據 1 或 2 個標籤發布最多 4 張現有的 Danbooru 圖片（請參閱[插圖搜尋與貼文讀取](/features/capabilities/tools-and-extensions/danbooru/#art-search-and-post-reading)）。 |
 | Danbooru 貼文讀取 | - | `danbooru_enabled` | 從 ID 或連結讀取單一 Danbooru 貼文的分組標籤。 |
-| 產生語音訊息 | `{voice_message_tool}` | ElevenLabs 金鑰 + 人格語音 + `voice_message_enabled` | 發送語音 Discord 語音回覆。 |
+| 產生語音訊息 | `{voice_message_tool}` | 語音模型 + 人格語音 + `voice_message_enabled` | 發送語音 Discord 語音回覆。 |
 
 ### 條件式提示詞區塊
 <!-- anchor: conditional-prompt-blocks -->

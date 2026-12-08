@@ -569,7 +569,6 @@ export class CrossChannelMessageTool extends BaseTool {
         isFromQueue: false,
         isManuallyTriggered: true,
         forceReason: false,
-        isStopResponse: false,
         selectedPersonaId: sourcePersonaId,
         isPersonaJob: false,
         isUserImpersonation: isSourceUserImpersonation,

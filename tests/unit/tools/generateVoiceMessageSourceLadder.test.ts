@@ -1,7 +1,6 @@
 import { initializeLocalizer } from "@/utils/text/localizer";
 import { localizedCopy } from "../../helpers/localeCases";
 import { redactToolParametersForStorage } from "@/utils/tools/toolParameterRedaction";
-import * as realCrypto from "@/utils/security/crypto";
 import { createPersona } from "../../helpers/fixtures";
 import { personaSpriteSchema } from "@/types/db/schema";
 import { clearPersonaSpriteCache, setPersonaSpriteCache } from "@/utils/cache/personaSpriteCacheStore";
@@ -17,7 +16,7 @@ import * as realVoiceMessageSynthesis from "@/utils/speech/voiceMessageSynthesis
 import * as realVoiceMessageDelivery from "@/utils/discord/webhook/voiceMessageDelivery";
 import * as realVoiceMessageMetadata from "@/utils/audio/voiceMessageMetadata";
 import { createScopedModuleMocker } from "../../helpers/mockSurface";
-import { GenerateVoiceMessageTool } from "@/tools/functionCalls/generateVoiceMessageTool";
+import { GenerateVoiceMessageTool, VOICE_TOOL_VARIANTS } from "@/tools/functionCalls/generateVoiceMessageTool";
 import { DiscordDeliveryError } from "@/utils/discord/webhook/deliveryOutcome";
 
 beforeAll(initializeLocalizer);
@@ -25,7 +24,8 @@ beforeAll(initializeLocalizer);
 type VoiceMode = "clone" | "voice-design" | "auto";
 
 let activeEndpoint: CustomEndpointRow | null = null;
-let hostedTargets: Awaited<ReturnType<typeof realSpeechEndpointResolver.resolveSpeechTargets>> | null = null;
+type SpeechTargets = Awaited<ReturnType<typeof realSpeechEndpointResolver.resolveSpeechTargets>>;
+let hostedTargets: SpeechTargets | null = null;
 const resolvedOwners: Array<number | undefined> = [];
 const synthesisRequests: realVoiceMessageSynthesis.VoiceMessageSynthesisRequest[] = [];
 let synthesisResultOverride: Partial<realVoiceMessageSynthesis.VoiceMessageSynthesisResult> = {};
@@ -82,7 +82,6 @@ const synthesizeMock = mock(async (request: realVoiceMessageSynthesis.VoiceMessa
 });
 
 const scopedMock = createScopedModuleMocker(mock, {
-  "@/utils/security/crypto": realCrypto,
   "@/utils/provider/speechEndpointResolver": realSpeechEndpointResolver,
   "@/utils/speech/voiceMessageSynthesis": realVoiceMessageSynthesis,
   "@/utils/discord/webhook/voiceMessageDelivery": realVoiceMessageDelivery,
@@ -98,8 +97,6 @@ scopedMock.module("@/utils/provider/speechEndpointResolver", () => ({
     return { design: target, clone: target };
   },
 }));
-
-scopedMock.module("@/utils/security/crypto", () => ({ ...realCrypto, getOptApiKey: async () => "legacy-key" }));
 
 scopedMock.module("@/utils/speech/voiceMessageSynthesis", () => ({
   ...realVoiceMessageSynthesis,
@@ -136,12 +133,20 @@ function makeEndpoint(voiceMode: VoiceMode): CustomEndpointRow {
   } as unknown as CustomEndpointRow;
 }
 
-const ELEVENLABS_ENDPOINT = {
-  label: "ElevenLabs",
-  api_style: "elevenlabs",
-  endpoint_url: "https://api.elevenlabs.io",
-  extra_config: {},
-} as unknown as CustomEndpointRow;
+const ELEVENLABS_TARGET: realSpeechEndpointResolver.ElevenLabsSpeechTarget = {
+  ...(hostedTarget("clone") as realSpeechEndpointResolver.ElevenLabsSpeechTarget),
+  credentialProvider: "elevenlabs",
+  model: {
+    ...speechModelSchema.parse({
+      speech_model_id: 3,
+      voice_mode: "clone",
+      codename: "eleven_v4",
+      provider: "elevenlabs",
+    }),
+    provider: "elevenlabs",
+  },
+};
+const ELEVENLABS_CLONE: SpeechTargets = { design: null, clone: ELEVENLABS_TARGET, elevenLabs: ELEVENLABS_TARGET };
 
 const OPENAI_TTS_ENDPOINT = {
   label: "VoxCPM",
@@ -168,10 +173,11 @@ function makeContext(fields: PersonaVoiceFields): ToolContext {
 
 async function runTool(
   fields: PersonaVoiceFields,
-  endpoint: CustomEndpointRow | null,
+  endpoint: CustomEndpointRow | SpeechTargets | null,
 ): Promise<{ source: ResolvedVoiceSource | null; error: string | null; failure: ToolResult["failure"] }> {
-  activeEndpoint = endpoint;
-  hostedTargets = null;
+  const targets = endpoint && "clone" in endpoint ? endpoint : null;
+  activeEndpoint = targets ? null : (endpoint as CustomEndpointRow | null);
+  hostedTargets = targets;
   dispatchedSources.length = 0;
 
   const result = await new GenerateVoiceMessageTool().execute(
@@ -329,7 +335,10 @@ describe("GenerateVoiceMessageTool source ladder", () => {
       hostedTargets = { design: hostedTarget("design"), clone: hostedTarget("clone") };
       resolvedOwners.length = 0;
       synthesisRequests.length = 0;
-      expect(await tool.assembleForContext({ provider: "google", state })).not.toBeNull();
+      const assembled = await tool.assembleForContext({ provider: "google", state });
+      expect(assembled?.parameters.properties.script?.description).toBe(
+        VOICE_TOOL_VARIANTS[mode === "design" ? "voice-design" : "bracket-tags"].scriptDescription,
+      );
       const context = {
         ...makeContext(mode === "design" ? DESIGN_PROMPT : SAMPLE),
         internalUserId: 1,
@@ -357,25 +366,58 @@ describe("GenerateVoiceMessageTool source ladder", () => {
     }
     hostedTargets = null;
   });
-  it("uses an ElevenLabs voice when the persona has one and no endpoint is registered", async () => {
-    // The legacy opt_api_keys deployment: no speech endpoint at all.
-    const { source, error } = await runTool(ELEVENLABS_VOICE, null);
+
+  it("accepts an assembled ElevenLabs selection when the persona stores the voice name", async () => {
+    const tool = new GenerateVoiceMessageTool();
+    const persona = createPersona(ELEVENLABS_VOICE);
+    const speechToolState: NonNullable<ToolAssemblyState["speechToolState"]> = { userId: 1 };
+    activeEndpoint = null;
+    hostedTargets = ELEVENLABS_CLONE;
+    dispatchedSources.length = 0;
+    await tool.assembleForContext({
+      provider: "google",
+      state: {
+        server_id: "1",
+        speechToolState,
+        activePersonaHasElevenlabsVoice: true,
+        activePersonaVoiceDesignPrompt: null,
+        activePersonaVoiceSampleId: null,
+        activePersonaVoiceId: ELEVENLABS_VOICE.speech_voice_id,
+        activePersonaVoiceSourcePriority: "design",
+        llm: persona.llm,
+        config: persona.config,
+      },
+    });
+    const result = await tool.execute({ title: "test", script: "Hello" }, {
+      ...makeContext({ ...ELEVENLABS_VOICE, speech_voice_name: "Millie" }),
+      internalUserId: 1,
+      streamContext: { speechToolState },
+    } as ToolContext);
+
+    expect(result.error).toBeUndefined();
+    expect(dispatchedSources).toEqual([{ kind: "elevenlabs", voiceId: "voice-abc" }]);
+  });
+
+  it("uses an ElevenLabs voice from a registered key when no Clone target is selected", async () => {
+    const { source, error } = await runTool(ELEVENLABS_VOICE, {
+      design: null,
+      clone: null,
+      elevenLabs: ELEVENLABS_TARGET,
+    });
 
     expect(error).toBeNull();
     expect(source).toEqual({ kind: "elevenlabs", voiceId: "voice-abc" });
   });
 
-  it("uses an ElevenLabs voice when the active endpoint is ElevenLabs", async () => {
-    const { source, error } = await runTool(ELEVENLABS_VOICE, ELEVENLABS_ENDPOINT);
+  it("uses an ElevenLabs voice when ElevenLabs fills Clone", async () => {
+    const { source, error } = await runTool(ELEVENLABS_VOICE, ELEVENLABS_CLONE);
 
     expect(error).toBeNull();
     expect(source).toEqual({ kind: "elevenlabs", voiceId: "voice-abc" });
   });
 
-  it("falls past a sample to the ElevenLabs voice on an ElevenLabs endpoint", async () => {
-    // A list-wide capability check stranded this persona when the preferred sample was discarded, so voiceId must
-    // stay reachable.
-    const { source, error } = await runTool({ ...SAMPLE, ...ELEVENLABS_VOICE }, ELEVENLABS_ENDPOINT);
+  it("prefers the ElevenLabs voice over a sample on an ElevenLabs model", async () => {
+    const { source, error } = await runTool({ ...SAMPLE, ...ELEVENLABS_VOICE }, ELEVENLABS_CLONE);
 
     expect(error).toBeNull();
     expect(source).toEqual({ kind: "elevenlabs", voiceId: "voice-abc" });
@@ -431,8 +473,8 @@ describe("GenerateVoiceMessageTool source ladder", () => {
     expect(source).toEqual({ kind: "clone", voiceSampleId: 12 });
   });
 
-  it("falls past a design prompt to the ElevenLabs voice on an ElevenLabs endpoint", async () => {
-    const { source, error } = await runTool({ ...DESIGN_PROMPT, ...ELEVENLABS_VOICE }, ELEVENLABS_ENDPOINT);
+  it("falls past a design prompt to the ElevenLabs voice on an ElevenLabs model", async () => {
+    const { source, error } = await runTool({ ...DESIGN_PROMPT, ...ELEVENLABS_VOICE }, ELEVENLABS_CLONE);
 
     expect(error).toBeNull();
     expect(source).toEqual({ kind: "elevenlabs", voiceId: "voice-abc" });
@@ -487,7 +529,6 @@ describe("GenerateVoiceMessageTool refusals", () => {
       [{}, makeEndpoint("clone")],
       [DESIGN_PROMPT, makeEndpoint("clone")],
       [SAMPLE, makeEndpoint("voice-design")],
-      [SAMPLE, ELEVENLABS_ENDPOINT],
       [SAMPLE, null],
     ] as const) {
       const { source, error } = await runTool(fields, endpoint);

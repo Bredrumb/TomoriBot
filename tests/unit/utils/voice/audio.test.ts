@@ -1,11 +1,14 @@
 import { describe, expect, it } from "bun:test";
 import {
+  createVoiceAudioConsumer,
   decodeOpusFramesToMonoPcm,
   downsample48To16,
   encodeVoicePcmToOpusFrames,
   encodeWavMono,
   opusFramesToSttWav,
 } from "@/utils/voice/audio";
+import { createClauseSynthesizer, createSpokenReplyPlayback } from "@/utils/voice/spokenReplyPlayback";
+import { createSpeechWav } from "../../../helpers/speechAudio";
 
 function sineStereoPcm(sampleCount: number, frequency = 440): Int16Array {
   const pcm = new Int16Array(sampleCount * 2);
@@ -18,6 +21,65 @@ function sineStereoPcm(sampleCount: number, frequency = 440): Int16Array {
 }
 
 describe("voice audio helpers", () => {
+  it("converts a five-second synthesized WAV to Opus with audio in the partial final frame", async () => {
+    const durationSeconds = 5.01;
+    const synthesizeClause = createClauseSynthesizer(async () => createSpeechWav(durationSeconds));
+    const frames = (await synthesizeClause("Bring the map.")) ?? [];
+    expect(frames.length).toBe(Math.ceil(durationSeconds * 50));
+    const decoded = decodeOpusFramesToMonoPcm(frames);
+    expect(decoded.length).toBe(frames.length * 960);
+    expect(Math.max(...decoded.subarray(-960).map(Math.abs))).toBeGreaterThan(1_000);
+  });
+
+  it("skips invalid synthesized audio and plays the next clause", async () => {
+    const durationSeconds = 0.2;
+    const synthesizeClause = createClauseSynthesizer(async (clause) =>
+      clause.startsWith("Skip") ? Buffer.from("RIFF") : createSpeechWav(durationSeconds),
+    );
+    const playback = createSpokenReplyPlayback((clause, _emit, signal) => synthesizeClause(clause, signal), 2000);
+    playback.push("Skip this. Then bring the map.");
+    playback.end();
+
+    const frames: Buffer[] = [];
+    for await (const frame of playback) frames.push(frame);
+    expect(playback.clauses).toBe(1);
+    expect(frames.length).toBe(durationSeconds * 50);
+  });
+
+  it("decodes split PCM samples while the stream is open and preserves the last partial Opus frame", async () => {
+    const audio = createSpeechWav(0.31).subarray(44);
+    const remainder = Promise.withResolvers<void>();
+    const firstPacket = Promise.withResolvers<void>();
+    const frames: Buffer[] = [];
+    const consume = createVoiceAudioConsumer(async (packet) => {
+      frames.push(packet);
+      firstPacket.resolve();
+    });
+    const response = new Response(
+      new ReadableStream({
+        async start(stream) {
+          stream.enqueue(audio.subarray(0, 3));
+          stream.enqueue(audio.subarray(3, 8193));
+          await remainder.promise;
+          stream.enqueue(audio.subarray(8193));
+          stream.close();
+        },
+      }),
+    );
+    const decoding = consume(response, { codec: "pcm16", sampleRate: 24000 }, audio.length, AbortSignal.timeout(4000));
+    try {
+      const started = await Promise.race([firstPacket.promise.then(() => true), Bun.sleep(2000).then(() => false)]);
+      expect(started).toBe(true);
+      expect(frames.length).toBeLessThan(16);
+    } finally {
+      remainder.resolve();
+      await decoding;
+    }
+    expect(frames).toHaveLength(16);
+    const decoded = decodeOpusFramesToMonoPcm(frames);
+    expect(Math.max(...decoded.subarray(-960).map(Math.abs))).toBeGreaterThan(1_000);
+  });
+
   it("writes a WAV header matching the payload and sample rate", () => {
     const pcm = new Int16Array([100, -100, 200, -200]);
     const wav = encodeWavMono(pcm, 16000);

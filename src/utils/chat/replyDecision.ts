@@ -104,7 +104,7 @@ export function shouldBotReply(
       isReplyToPersona = true;
       replyPersonaTarget = mainPersona ?? null;
     } else if (referenceMessage.webhookId && !isMessageProxyMessage(referenceMessage)) {
-      const webhookReplyTarget = resolveReferencedWebhookTarget(referenceMessage, personaByNickname, message.guild);
+      const webhookReplyTarget = resolveReferencedWebhookTarget(referenceMessage, personaByNickname);
       if (webhookReplyTarget.replyPersona) {
         isReplyToPersona = true;
         replyPersonaTarget = webhookReplyTarget.replyPersona;
@@ -245,8 +245,7 @@ export function shouldBotReply(
       isPersonaAllowed(mainPersona)) ||
     isScopedAlwaysReplyHit ||
     isPersonalAutoTriggerHit ||
-    resolveWelcomeReplyPersona(message, tomoriState, allPersonas, allowedPersonaIds, isSelfMessage, isDtmActive) !==
-      undefined;
+    resolveWelcomeReplyPersona(message, tomoriState, allPersonas, allowedPersonaIds, isSelfMessage) !== undefined;
 
   const isMatrixReplyToPersona = isMatrixRelayMessage && pendingMatrixReplyChannels.delete(message.channelId);
   const effectiveTriggersActive = isDtmActive ? triggersActiveDeliberate : triggersActive;

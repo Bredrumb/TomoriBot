@@ -1,14 +1,7 @@
 import type { SendableChannel } from "@/utils/discord/resolveSendableChannel";
 import { isIdentityImpersonation } from "@/utils/chat/impersonationIdentity";
 import type { PersonaPostContext } from "@/utils/discord/webhook/personaPost";
-import type {
-  AnyThreadChannel,
-  BaseGuildTextChannel,
-  Client,
-  Message,
-  TextChannel,
-  VoiceBasedChannel,
-} from "discord.js";
+import type { AnyThreadChannel, BaseGuildTextChannel, TextChannel, VoiceBasedChannel } from "discord.js";
 import { ChannelType } from "discord.js";
 import type { WebhookCreateErrorReason } from "@/utils/discord/webhook/fallback";
 import { getOrCreateWebhook, resolvePersonaWebhookIdentity } from "@/utils/discord/webhookManager";
@@ -65,7 +58,7 @@ async function sendWebhookErrorEmbed(
   locale: string,
   reason: WebhookCreateErrorReason,
 ): Promise<void> {
-  if (!shouldSendWebhookError(channel.id)) {
+  if (reason === "channel_gone" || !shouldSendWebhookError(channel.id)) {
     return;
   }
 
@@ -107,6 +100,9 @@ export function createChatResponseSink(context: ChatTurnContext): ChatResponseSi
     async prepare() {
       target = await resolveResponseTarget(context);
       context.responseTarget = target;
+      if (context.streamingContext.replyWillBeSpoken && !target) {
+        context.streamingContext.suppressTextOutput = true;
+      }
       const lockEntry = channelLocks.get(context.turn.lockedTurn.channelId);
       if (lockEntry) {
         setActiveChannelTurnState(lockEntry, {
@@ -144,13 +140,24 @@ export function createChatResponseSink(context: ChatTurnContext): ChatResponseSi
 }
 
 async function resolveResponseTarget(context: ChatTurnContext): Promise<ChatResponseTarget | undefined> {
+  if (context.streamingContext.suppressTextOutput) return undefined;
+
   const { channel, currentPersona, guild } = context;
-  if (context.isDMChannel || !guild || !supportsWebhookDelivery(channel)) {
+  const isVoiceChannel = channel.type === ChannelType.GuildVoice || channel.type === ChannelType.GuildStageVoice;
+  if (
+    context.isDMChannel ||
+    !guild ||
+    (!isVoiceChannel &&
+      channel.type !== ChannelType.GuildText &&
+      channel.type !== ChannelType.PublicThread &&
+      channel.type !== ChannelType.PrivateThread &&
+      channel.type !== ChannelType.AnnouncementThread)
+  ) {
     return undefined;
   }
 
   const webhookTargetChannel = channel.isThread() && channel.parent ? channel.parent : channel;
-  if (!webhookTargetChannel.isTextBased() && !webhookTargetChannel.isVoiceBased()) {
+  if (!("fetchWebhooks" in webhookTargetChannel) || !("createWebhook" in webhookTargetChannel)) {
     return undefined;
   }
 
@@ -160,7 +167,7 @@ async function resolveResponseTarget(context: ChatTurnContext): Promise<ChatResp
 
   // A voice channel's text chat has no native message-authoring path, so even the main persona
   // answers there through the shared webhook.
-  if (!currentPersona.is_alter && !channel.isVoiceBased()) {
+  if (!currentPersona.is_alter && !isVoiceChannel) {
     return undefined;
   }
 
@@ -197,6 +204,7 @@ async function createUserImpersonationTarget(
     webhookTargetChannel,
     context.impersonatedUserId,
     "TomoriBot user impersonation",
+    "user_impersonation",
   );
   return {
     webhook,
@@ -207,16 +215,6 @@ async function createUserImpersonationTarget(
     prefixStrippingName: displayName,
     webhookTargetChannel,
   };
-}
-
-function supportsWebhookDelivery(channel: ChatTurnContext["channel"]): boolean {
-  if (channel.isVoiceBased()) return true;
-  return (
-    channel.type === ChannelType.GuildText ||
-    channel.type === ChannelType.PublicThread ||
-    channel.type === ChannelType.PrivateThread ||
-    channel.type === ChannelType.AnnouncementThread
-  );
 }
 
 function isProviderError(value: unknown): value is ProviderError {
@@ -245,7 +243,7 @@ async function emitGenerationError(context: ChatTurnContext, error: unknown): Pr
   } else {
     log.error(`Generation failed for message ${context.message.id}`, error);
   }
-  if (context.isUserImpersonation) {
+  if (isIdentityImpersonation(context)) {
     throw error instanceof Error ? error : new Error("User impersonation failed before a reply could be sent.");
   }
   if (!context.shouldSurfaceUserErrors) {
@@ -281,25 +279,4 @@ async function emitGenerationError(context: ChatTurnContext, error: unknown): Pr
     // failure loop.
     log.warn(`Failed to send the generation error embed for message ${context.message.id}`, embedError);
   });
-}
-
-export async function handleStopResponse(originalStopMessage: Message, client: Client): Promise<void> {
-  try {
-    log.info(
-      `Generating stop response for message ${originalStopMessage.id} in channel ${originalStopMessage.channel.id}`,
-    );
-
-    const { tomoriChat } = await import("@/events/messageCreate/tomoriChat");
-    await tomoriChat({
-      client,
-      message: originalStopMessage,
-      isFromQueue: true,
-      isManuallyTriggered: true,
-      forceReason: false,
-      isStopResponse: true,
-      shouldSurfaceUserErrors: true,
-    });
-  } catch (error) {
-    log.error("Failed to handle stop response:", error);
-  }
 }

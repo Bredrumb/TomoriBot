@@ -8,7 +8,7 @@ import type { UserRow } from "@/types/db/schema";
 import { replyInfoEmbed } from "@/utils/discord/ui/interactionCore";
 import { ColorCode } from "@/utils/misc/logger";
 import { localizer } from "@/utils/text/localizer";
-import { getVoiceSession } from "@/utils/voice/voiceSession";
+import { getVoiceSession, isVoiceRoomReady } from "@/utils/voice/voiceSession";
 
 export const configureSubcommand = (subcommand: SlashCommandSubcommandBuilder) =>
   subcommand
@@ -29,9 +29,12 @@ export async function execute(
   _userData: UserRow,
   locale: string,
 ): Promise<void> {
+  const { guild } = interaction;
+  const session = guild ? getVoiceSession(guild.id) : undefined;
+  const room = session?.room;
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
-  if (!interaction.guild) {
+  if (!guild) {
     await replyInfoEmbed(interaction, locale, {
       titleKey: "commands.voice.join.guild_only_title",
       descriptionKey: "commands.voice.join.guild_only_description",
@@ -40,14 +43,14 @@ export async function execute(
     return;
   }
 
-  const member = await interaction.guild.members.fetch(interaction.user.id);
-  const session = getVoiceSession(interaction.guild.id);
+  const member = await guild.members.fetch(interaction.user.id);
   if (
     !session ||
-    session.destroyed ||
+    room !== session.room ||
+    !isVoiceRoomReady(session) ||
     !session.onTurn ||
     !member.voice.channelId ||
-    member.voice.channelId !== session.connection.joinConfig.channelId
+    member.voice.channelId !== session.channelId
   ) {
     await replyInfoEmbed(interaction, locale, {
       titleKey: "commands.voice.say.unavailable_title",
@@ -67,10 +70,10 @@ export async function execute(
     return;
   }
 
-  session.onTurn({ userId: interaction.user.id, transcript, durationMs: 0 });
+  await session.onTurn({ userId: interaction.user.id, transcript, durationMs: 0 });
   await replyInfoEmbed(interaction, locale, {
     titleKey: "commands.voice.say.success_title",
-    descriptionKey: "commands.voice.say.success_description",
+    descriptionKey: "commands.voice.say.submitted_description",
     color: ColorCode.SUCCESS,
   });
 }

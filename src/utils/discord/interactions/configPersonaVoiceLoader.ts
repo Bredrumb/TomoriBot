@@ -6,6 +6,7 @@ import {
   loadHostedSpeechSelection,
   loadVoiceSamples,
 } from "@/utils/db/repositories/SpeechRepository";
+import { resolveRegisteredElevenLabsTarget } from "@/utils/provider/speechEndpointResolver";
 import { log } from "@/utils/misc/logger";
 
 export interface ConfigPersonaVoiceCapabilityView {
@@ -19,6 +20,7 @@ type ConfigPersonaVoiceSampleView = Pick<VoiceSampleRow, "sample_id" | "name" | 
 export interface ConfigPersonaVoiceView {
   capability: ConfigPersonaVoiceCapabilityView;
   samples: ConfigPersonaVoiceSampleView[];
+  elevenLabsAvailable?: boolean;
   effectiveSource?: "design" | "clone" | null;
   effectiveTarget?: string | null;
   hasTargets?: boolean;
@@ -33,6 +35,7 @@ export interface ConfigPersonaVoiceResolverDependencies {
 }
 
 export interface ConfigPersonaVoiceLoaderDependencies extends ConfigPersonaVoiceResolverDependencies {
+  hasRegisteredElevenLabs?: (serverId: number) => Promise<boolean>;
   loadVoiceSamples: (serverId: number) => Promise<VoiceSampleRow[]>;
 }
 
@@ -43,6 +46,8 @@ const defaultResolverDependencies: ConfigPersonaVoiceResolverDependencies = {
 
 const defaultLoaderDependencies: ConfigPersonaVoiceLoaderDependencies = {
   ...defaultResolverDependencies,
+  hasRegisteredElevenLabs: async (serverId) =>
+    Boolean(await resolveRegisteredElevenLabsTarget({ kind: "server", ownerId: serverId })),
   loadVoiceSamples,
 };
 
@@ -96,7 +101,11 @@ export async function loadConfigPersonaVoiceView(
     deps.loadActiveEndpoint(state.server_id, "design"),
     deps.loadActiveEndpoint(state.server_id, "clone"),
   ]);
+  const elevenLabsAvailable =
+    (clone !== null && "speech_model_id" in clone && clone.provider === "elevenlabs") ||
+    (await deps.hasRegisteredElevenLabs?.(state.server_id)) === true;
   const source = resolveVoiceSourceCandidates({
+    elevenLabsAvailable,
     targets: { design, clone },
     persona: state,
   })[0];
@@ -107,20 +116,20 @@ export async function loadConfigPersonaVoiceView(
       ? design && "speech_model_id" in design
         ? design.codename
         : design?.label
-      : ((clone && "speech_model_id" in clone ? clone.codename : clone?.label) ??
-        (source?.id === "elevenlabs" ? "ElevenLabs" : null));
+      : source?.id === "elevenlabs"
+        ? "ElevenLabs"
+        : clone && "speech_model_id" in clone
+          ? clone.codename
+          : clone?.label;
   const priority = state.voice_source_priority ?? "design";
   const preferredTarget = priority === "design" ? design : clone;
-  const hasTargets = Boolean(design || clone);
+  const hasTargets = Boolean(design || clone || elevenLabsAvailable);
   const preferredUnavailableReason = preferredTarget ? ("input" as const) : ("target" as const);
-  if (capability.apiStyle === "elevenlabs") {
-    return { capability, samples: [], effectiveSource, effectiveTarget, hasTargets, preferredUnavailableReason };
-  }
-
   try {
     const samples = await deps.loadVoiceSamples(state.server_id);
     return {
       capability,
+      elevenLabsAvailable,
       samples: samples.map(projectVoiceSample),
       effectiveSource,
       effectiveTarget,
@@ -129,6 +138,14 @@ export async function loadConfigPersonaVoiceView(
     };
   } catch {
     log.warn(`[PersonaVoice] Failed to load voice samples for server ${state.server_id}`);
-    return { capability, samples: [], effectiveSource, effectiveTarget, hasTargets, preferredUnavailableReason };
+    return {
+      capability,
+      elevenLabsAvailable,
+      samples: [],
+      effectiveSource,
+      effectiveTarget,
+      hasTargets,
+      preferredUnavailableReason,
+    };
   }
 }

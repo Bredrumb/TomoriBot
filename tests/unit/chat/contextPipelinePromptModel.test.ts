@@ -30,7 +30,13 @@ function buildTurn(toolUseEnabled: boolean): { turn: ChatTurn; serverLlm: LlmRow
   const client = {
     user: { id: "fixture-bot", username: "Tomori" },
     guilds: { cache: new Map() },
-    users: { fetch: async (id: string) => ({ id, username: id }) },
+    users: {
+      fetch: async (id: string) => ({
+        id,
+        username: id,
+        displayAvatarURL: () => "https://cdn.discordapp.com/embed/avatars/0.png",
+      }),
+    },
   };
   const channel = {
     id: "fixture-channel",
@@ -105,7 +111,12 @@ describe("context pipeline prompt model", () => {
 
   it("uses session history without Discord reads, including an empty snapshot and retry", async () => {
     for (const empty of [false, true]) {
-      const { turn } = buildTurn(true);
+      const { turn, serverLlm } = buildTurn(true);
+      const personaModel = { ...serverLlm, llm_id: 14, llm_codename: "main-persona-model" };
+      turn.persona.persona_llm = personaModel;
+      turn.lockedTurn.admission.incoming.isUserImpersonation = true;
+      turn.lockedTurn.admission.incoming.replyAsPersona = true;
+      turn.lockedTurn.admission.incoming.impersonatedUserId = "fixture-user";
       const entry: SimplifiedMessageForContext = {
         id: "voice-caption",
         authorId: "fixture-user",
@@ -145,6 +156,8 @@ describe("context pipeline prompt model", () => {
         spyOn(blockCache, "getCachedActiveBlocksForPersona").mockResolvedValue([]),
         spyOn(channelLlmCache, "getCachedChannelLlm").mockResolvedValue(null),
         spyOn(contextBuilder, "buildContext").mockImplementation(async (params) => {
+          expect(params.snapshot?.tomoriState?.llm.llm_codename).toBe(personaModel.llm_codename);
+          expect(params.snapshot?.tomoriState?.llm.has_tools).toBe(false);
           seen.push(params.simplifiedMessageHistory);
           return {
             contextItems: [],

@@ -1,4 +1,5 @@
 import { ApplicationCommandOptionType, PermissionsBitField, type ApplicationCommandData } from "discord.js";
+import { isRoleplayToolChannel } from "@/tools/availability";
 import { ToolRegistry, type ToolStateForContext } from "@/tools/toolRegistry";
 import type { Tool } from "@/types/tool/interfaces";
 import { BaseTool, type ToolContext, type ToolParameterSchema, type ToolResult } from "@/types/tool/interfaces";
@@ -316,7 +317,11 @@ export class ReviewCapabilitiesTool extends BaseTool {
     const canViewOperationalDetails =
       (await resolveRequestingMember(context))?.permissions.has(PermissionsBitField.Flags.ManageGuild) ?? false;
     const displayModelName = getLlmDisplayName(llm, config.custom_model_name);
-    const disabledFeatures = [
+    const serverReason = "disabled by server configuration";
+    const expressionReason = isRoleplayToolChannel(context) ? "disabled in this roleplay channel" : serverReason;
+    const featureStates: Array<[name: string, enabled: boolean | undefined, reason?: string]> = [
+      ["emojis", config.emoji_usage_enabled, expressionReason],
+      ["stickers and custom expressions", config.sticker_usage_enabled, expressionReason],
       ["web search", config.web_search_enabled],
       ["image generation", config.imagegen_enabled],
       ["video generation", config.videogen_enabled],
@@ -331,7 +336,8 @@ export class ReviewCapabilitiesTool extends BaseTool {
       ["task management", config.task_management_enabled],
       ["cross-channel messaging", config.cross_channel_messaging_enabled],
       ["Danbooru search", config.danbooru_enabled],
-    ].filter((entry): entry is [string, false] => entry[1] === false);
+    ];
+    const disabledFeatures = featureStates.filter(([, enabled]) => enabled === false);
 
     const content = [
       "# Current Runtime Settings",
@@ -343,6 +349,8 @@ export class ReviewCapabilitiesTool extends BaseTool {
       "",
       "## Feature Flags",
       "",
+      `- Emojis: ${config.emoji_usage_enabled ? "enabled" : "disabled"}`,
+      `- Stickers and custom expressions: ${config.sticker_usage_enabled ? "enabled" : "disabled"}`,
       `- Web search: ${config.web_search_enabled ? "enabled" : "disabled"}`,
       `- Image generation: ${config.imagegen_enabled ? "enabled" : "disabled"}`,
       `- Video generation: ${config.videogen_enabled ? "enabled" : "disabled"}`,
@@ -362,7 +370,7 @@ export class ReviewCapabilitiesTool extends BaseTool {
       "## Disabled Reasons",
       "",
       ...(disabledFeatures.length > 0
-        ? disabledFeatures.map(([name]) => `- ${name}: disabled by server configuration`)
+        ? disabledFeatures.map(([name, , reason = serverReason]) => `- ${name}: ${reason}`)
         : ["No feature flag listed above is disabled."]),
       ...(!llm.has_tools ? ["- Tool-dependent features: unavailable because the active model cannot call tools"] : []),
       "",

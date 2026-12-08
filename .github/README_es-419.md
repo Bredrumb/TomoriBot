@@ -63,7 +63,7 @@ TomoriBot es un asistente de IA personal y sistema de juego de rol gratuito y de
 
 
 ![Screenshots 1](../assets/img/scs/1-agentic.png)
-<h3 align="center"><a href="https://docs.tomoribot.app/es-419/features/capabilities/tools-and-extensions/">Conversación impulsada por IA con agentes</a></h3>
+<h3 align="center"><a href="https://docs.tomoribot.app/es-419/features/capabilities/tools-and-extensions/built-in-tools/">Conversación impulsada por IA con agentes</a></h3>
 <p align="center">TomoriBot tiene muchas herramientas que le permiten ir más allá de solo chatear, como buscar en la web, programar tareas y recordatorios recurrentes, utilizar los emotes y stickers de tu servidor, generar contenido multimedia y memoria persistente para recordar el contexto entre canales y servidores.</p>
 
 <br />

@@ -625,23 +625,15 @@ async function handleSwitchModels(context: ConfigModelRouteContext): Promise<boo
   if (result.status === "success") {
     recordModelAction(context, "server-config.workspace.model.set");
     await baseRepaint(context, "switch", {
-      receipt: result.sourceChanged
-        ? receipt(
-            locale,
-            "warning",
-            "commands.config.panel.model_updated_heading",
-            "commands.config.panel.endpoint_source_changed_direction",
-            { endpoint: result.modelName },
-          )
-        : receipt(
-            locale,
-            "success",
-            "commands.config.panel.model_updated_heading",
-            result.reembedded
-              ? "commands.config.panel.model_updated_reembedded_detail"
-              : "commands.config.panel.model_updated_detail",
-            { model: result.modelName, provider: getProviderDisplayName(route.provider) },
-          ),
+      receipt: receipt(
+        locale,
+        "success",
+        "commands.config.panel.model_updated_heading",
+        result.reembedded
+          ? "commands.config.panel.model_updated_reembedded_detail"
+          : "commands.config.panel.model_updated_detail",
+        { model: result.modelName, provider: getProviderDisplayName(route.provider) },
+      ),
     });
     return true;
   }

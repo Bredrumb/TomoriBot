@@ -11,6 +11,10 @@ Asigna a tu motor local una URL HTTPS pública que puedas guardar en TomoriBot. 
 
 Cloudflare Tunnel está [disponible en el plan gratuito](https://developers.cloudflare.com/tunnel/). Necesitas un dominio activo en Cloudflare; el registro del dominio y el servicio ascendente de tu motor pueden tener costos aparte.
 
+:::caution[No guardes la dirección de un túnel rápido]
+`cloudflared tunnel --url` te da una dirección temporal `trycloudflare.com` que Cloudflare [destina a pruebas](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/trycloudflare/). La dirección cambia cada vez que inicias un nuevo túnel rápido, y los túneles rápidos no pueden transmitir respuestas de texto en streaming. En su lugar, usa el túnel con nombre de más abajo.
+:::
+
 ## 1. Instalar cloudflared
 
 Inicia tu motor usando su guía de configuración y mantenlo vinculado a `127.0.0.1`. Instala `cloudflared` en esa misma computadora:
@@ -56,7 +60,7 @@ cloudflared --version
 
 ## 2. Crear un túnel
 
-Elige un nombre de host bajo tu dominio de Cloudflare, como `engine.example.com`. Reemplázalo a lo largo de esta guía por tu propio nombre de host.
+Elige un nombre de host bajo tu dominio de Cloudflare para cada motor, como `engine.example.com`. Los ejemplos de esta guía usan un nombre de host por motor; reemplázalos por los tuyos.
 
 ```sh
 cloudflared tunnel login
@@ -76,7 +80,55 @@ Crea `config.yml` en tu carpeta `.cloudflared`:
 | Linux | `~/.cloudflared` | `/home/LOCAL_ACCOUNT/.cloudflared/TUNNEL_UUID.json` |
 | macOS | `~/.cloudflared` | `/Users/LOCAL_ACCOUNT/.cloudflared/TUNNEL_UUID.json` |
 
-Pega este ejemplo para CLIProxyAPI. Reemplaza el UUID, la ruta absoluta del JSON y el nombre de host. Mantén comillas simples alrededor de la ruta de credenciales para que las barras invertidas de Windows permanezcan literales.
+Elige la pestaña de tu motor y pega el `config.yml` completo. Reemplaza el UUID, la ruta absoluta de las credenciales y el nombre de host. Mantén comillas simples alrededor de la ruta de credenciales para que las barras invertidas de Windows permanezcan literales. Cada regla de ruta expone solo las rutas de API de TomoriBot; las rutas que no coincidan devuelven 404.
+
+<Tabs>
+<TabItem label="Motores de texto">
+
+```yaml title="config.yml"
+tunnel: TUNNEL_UUID
+credentials-file: 'ABSOLUTE_PATH_TO_TUNNEL_JSON'
+ingress:
+  - hostname: text.example.com
+    path: ^/v1/(models|chat/completions)$
+    service: http://127.0.0.1:8000
+  - service: http_status:404
+```
+
+Usa tu puerto real: ChatMock usa 8000 por defecto y KoboldCPP usa 5001. Este perfil también admite otros motores de texto compatibles con OpenAI. Excluye las APIs de administración y las operaciones de descarga de modelos.
+
+</TabItem>
+<TabItem label="ComfyUI">
+
+```yaml title="config.yml"
+tunnel: TUNNEL_UUID
+credentials-file: 'ABSOLUTE_PATH_TO_TUNNEL_JSON'
+ingress:
+  - hostname: comfy.example.com
+    path: ^/(system_stats|view|queue|history/[A-Za-z0-9_-]+|prompt|upload/image|interrupt|free|api/jobs/[A-Za-z0-9_-]+/cancel)$
+    service: http://127.0.0.1:8188
+  - service: http_status:404
+```
+
+TomoriBot sondea el historial de trabajos, por lo que no necesita ruta WebSocket ni interfaz de navegador.
+
+</TabItem>
+<TabItem label="Servidores TTS">
+
+```yaml title="config.yml"
+tunnel: TUNNEL_UUID
+credentials-file: 'ABSOLUTE_PATH_TO_TUNNEL_JSON'
+ingress:
+  - hostname: tts.example.com
+    path: ^/(health|synthesize)$
+    service: http://127.0.0.1:8015
+  - service: http_status:404
+```
+
+Reemplaza 8015 por el [puerto de tu envoltorio TTS](/self-hosting/local-endpoints/text-to-speech/#network-access). Este perfil cubre clonación de voz y Diseño de voz, en lugar de las APIs de voz o transcripción de OpenAI.
+
+</TabItem>
+<TabItem label="CLIProxyAPI">
 
 ```yaml title="config.yml"
 tunnel: TUNNEL_UUID
@@ -88,42 +140,12 @@ ingress:
   - service: http_status:404
 ```
 
-Para otro motor, reemplaza solo `path` y `service` usando la pestaña correspondiente. La regla de ruta expone las rutas de API de TomoriBot; las rutas que no coincidan devuelven 404.
-
-<Tabs>
-<TabItem label="Motores de texto">
-
-```yaml
-    path: ^/v1/(models|chat/completions)$
-    service: http://127.0.0.1:8317
-```
-
-Usa tu puerto real: CLIProxyAPI usa 8317 por defecto, ChatMock usa 8000 y KoboldCPP usa 5001. Este perfil también admite otros motores de texto compatibles con OpenAI. Excluye las APIs de administración y las operaciones de descarga de modelos.
-
-</TabItem>
-<TabItem label="ComfyUI">
-
-```yaml
-    path: ^/(system_stats|view|queue|history/[A-Za-z0-9_-]+|prompt|upload/image|interrupt|free|api/jobs/[A-Za-z0-9_-]+/cancel)$
-    service: http://127.0.0.1:8188
-```
-
-TomoriBot sondea el historial de trabajos, por lo que no necesita ruta WebSocket ni interfaz de navegador.
-
-</TabItem>
-<TabItem label="Servidores TTS">
-
-```yaml
-    path: ^/(health|synthesize)$
-    service: http://127.0.0.1:8015
-```
-
-Reemplaza 8015 por el [puerto de tu envoltorio TTS](/self-hosting/local-endpoints/text-to-speech/#network-access). Este perfil cubre clonación de voz y Diseño de voz, en lugar de las APIs de voz o transcripción de OpenAI.
+CLIProxyAPI usa el puerto 8317 por defecto.
 
 </TabItem>
 </Tabs>
 
-Para exponer varios motores, agrega una regla de nombre de host para cada uno antes de la regla 404 final. Dale a cada uno su propio nombre de host y puerto de bucle invertido. Un solo túnel puede servirlos a todos.
+Para exponer varios motores desde un solo túnel, copia la regla de nombre de host de cada pestaña en un único `config.yml`, encima de la regla 404 final. Dale a cada motor su propio nombre de host y puerto de bucle invertido.
 
 ## 4. Iniciar el túnel
 
@@ -149,9 +171,10 @@ Abre `/providers` para compartir la conexión en ese servidor, o `/personal prov
 
 | Motor | Compatibilidad de API | URL del punto de conexión |
 |---|---|---|
-| CLIProxyAPI, ChatMock, KoboldCPP, otros motores de texto | `Compatible con OpenAI` | `https://engine.example.com/v1` |
-| ComfyUI | `ComfyUI` | `https://engine.example.com` |
-| Envoltorios locales de TTS | `tts-clone` | `https://engine.example.com` |
+| CLIProxyAPI | `Compatible con OpenAI` | `https://engine.example.com/v1` |
+| ChatMock, KoboldCPP, otros motores de texto | `Compatible con OpenAI` | `https://text.example.com/v1` |
+| ComfyUI | `ComfyUI` | `https://comfy.example.com` |
+| Envoltorios locales de TTS | `tts-clone` | `https://tts.example.com` |
 
 Usa la clave de cliente de tu motor como token de autenticación si exige una; de lo contrario, deja el campo en blanco. CLIProxyAPI usa la clave bajo `access.api-keys`. La API de texto de KoboldCPP usa su contraseña configurada. Un token arbitrario ingresado solo en TomoriBot no activa la autenticación en el motor.
 

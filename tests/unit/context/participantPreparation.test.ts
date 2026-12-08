@@ -52,7 +52,6 @@ describe("participant context preparation", () => {
     const requestScope = createParticipantRequestScope();
     const started = Promise.withResolvers<void>();
     const release = Promise.withResolvers<void>();
-    let memberCalls = 0;
     const candidates = [PARTICIPANT_FIXTURE_IDS.human, PARTICIPANT_FIXTURE_IDS.referencedHuman].map((id) => {
       const row = fixture.users.get(id);
       if (!row) throw new Error("Participant user fixture is missing");
@@ -77,19 +76,28 @@ describe("participant context preparation", () => {
       },
       memberDirectory: {
         cachedMemberIds: () => [candidates[0].user_disc_id],
-        resolveMember: async (discordId: string) => {
-          if (++memberCalls === candidates.length) started.resolve();
+        isKnownNonMember: () => false,
+        resolveMembers: async (discordIds: readonly string[]) => {
+          started.resolve();
           await release.promise;
-          const member = fixture.memberCache.get(discordId);
-          if (!member) return null;
-          return {
-            discordId,
-            bot: member.user.bot,
-            displayName: member.displayName,
-            nickname: member.nickname,
-            globalName: member.user.globalName,
-            username: member.user.username,
-          };
+          return new Map(
+            discordIds.map((discordId) => {
+              const member = fixture.memberCache.get(discordId);
+              return [
+                discordId,
+                member
+                  ? {
+                      discordId,
+                      bot: member.user.bot,
+                      displayName: member.displayName,
+                      nickname: member.nickname,
+                      globalName: member.user.globalName,
+                      username: member.user.username,
+                    }
+                  : null,
+              ];
+            }),
+          );
         },
       },
       messageProxyIdentitySource: {
@@ -194,7 +202,7 @@ describe("participant context preparation", () => {
     }
   });
 
-  it("attributes member misses and nickname-branch fetches to the admission path that caused them", async () => {
+  it("skips member fetches for nickname-branch rows whose saved nickname only appears inside a longer word", async () => {
     const fixture = createParticipantContextFixture();
     const metric = spyOn(log, "metric").mockImplementation(() => {});
     const ids = {
@@ -216,6 +224,7 @@ describe("participant context preparation", () => {
       userRow: createUserRow({ user_id: index + 1, user_disc_id: id, user_nickname: nickname }),
       evidence,
     }));
+    const resolveCalls: string[] = [];
     const members = new Map(
       [
         [ids.cached, "Mirri Guild", "mirri_user"],
@@ -250,23 +259,26 @@ describe("participant context preparation", () => {
             candidateSource: { loadCandidates: async () => candidates },
             memberDirectory: {
               cachedMemberIds: () => [ids.cached],
-              resolveMember: async (discordId: string) => members.get(discordId) ?? null,
+              isKnownNonMember: () => false,
+              resolveMembers: async (discordIds: readonly string[]) => {
+                resolveCalls.push(...discordIds);
+                return new Map(discordIds.map((discordId) => [discordId, members.get(discordId) ?? null]));
+              },
             },
             messageProxyIdentitySource: { loadIdentities: async () => [] },
           }),
         ),
       );
-      expect(prepared.referencedUserIds).toEqual(new Set([ids.namedMember, ids.accidentalMember]));
+      expect(resolveCalls.sort()).toEqual([ids.cached, ids.departed, ids.namedMember].sort());
+      expect(prepared.referencedUserIds).toEqual(new Set([ids.namedMember]));
       const samples = metric.mock.calls.filter(([name]) => name === "chat_turn_latency").map(([, sample]) => sample);
       expect(samples).toHaveLength(1);
       expect(samples[0]).toMatchObject({
         participant_member_cache_hits: 1,
-        participant_member_fetches: 4,
-        participant_member_misses: 2,
-        participant_nickname_misses: 1,
-        participant_nickname_substring_fetches: 2,
-        participant_nickname_substring_references: 1,
-        participant_fetched_references: 2,
+        participant_member_fetches: 2,
+        participant_member_misses: 1,
+        participant_nickname_misses: 0,
+        participant_fetched_references: 1,
       });
     } finally {
       metric.mockRestore();

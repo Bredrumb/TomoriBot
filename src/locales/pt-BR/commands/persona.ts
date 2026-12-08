@@ -84,10 +84,9 @@ export default {
       tomoribot_option: `Cartão TomoriBot`,
       json_option: `JSON Bruto`,
       sillytavern_option: `PNG compatível com SillyTavern`,
-      bundle_option: `Pacote TomoriBot (ZIP: sprites, referência de personagem, voz opcional)`,
-      include_voice_description: `Apenas pacote: incluir publicamente a amostra de voz atribuída e a transcrição (padrão: não)`,
-      success_description_bundle: `A persona **{nickname}** foi exportada com seu avatar, sprites, referência de personagem e configurações da persona. O áudio da amostra de voz e sua transcrição são incluídos apenas quando solicitados e atribuídos. Restaure este ZIP com \`/persona import\`.`,
-      bundle_too_large_description: `O pacote otimizado tem {size} MiB; esta exportação permite {limit} MiB. Tente excluir o áudio de voz ou reduzir o tamanho das imagens de origem. Você também pode exportar um cartão PNG e usar Exportar Sprites separadamente. Nenhum recurso foi omitido.`,
+      bundle_option: `Pacote TomoriBot (ZIP: sprites, referência de personagem, voz)`,
+      success_description_bundle: `A persona **{nickname}** foi exportada com seu avatar, sprites, referência de personagem, configurações da persona e qualquer amostra de voz atribuída com sua transcrição. Restaure este ZIP com \`/persona import\`.`,
+      bundle_too_large_description: `O pacote otimizado tem {size} MiB; esta exportação permite {limit} MiB. Tente reduzir a duração da amostra de voz ou o tamanho das imagens de origem. Você também pode exportar um cartão PNG e usar Exportar Sprites separadamente. Nenhum recurso foi omitido.`,
       bundle_failed_description: `O pacote completo não pôde ser criado porque um recurso não pôde ser carregado ou processado. Nenhum pacote parcial foi exportado. Verifique as imagens e a amostra de voz da persona e tente novamente.`,
       success_title: `🟢 Persona Exportada com Sucesso`,
       success_description: `A persona atual **{nickname}** foi exportada! Compartilhe este arquivo PNG com outros para espalhar esta configuração de personalidade.
@@ -113,7 +112,6 @@ export default {
       file_description: `Arquivo PNG, JSON, CHARX ou pacote ZIP TomoriBot contendo os dados da persona`,
       invalid_bundle_description: `Este ZIP não é um pacote de persona TomoriBot válido, contém mídia inválida ou excede os limites de tamanho expandido do pacote. Use um ZIP criado por /persona export. Nenhum dado da persona foi alterado.`,
       bundle_assets_failed_description: `As configurações da persona foram importadas, mas a mídia do pacote não pôde ser restaurada. A importação está incompleta. Guarde o ZIP e tente novamente; para um alter, remova o alter recém-importado antes de tentar novamente.`,
-      bundle_assets_restored_description: `Sprites e referência de personagem do pacote restaurados, junto com o áudio de voz quando incluído. Provedores de fala e credenciais foram mantidos inalterados.`,
       type_description: `Importar como persona principal ou alter`,
       triggers_description: `Palavras-gatilho extras opcionais, separadas por vírgula ("," ou "、")`,
       memories_description: `Preservar as memórias do servidor e do usuário desta persona?`,
@@ -122,11 +120,6 @@ export default {
       type_choice_main: `Persona Principal (substitui a persona atual)`,
       type_choice_alter: `Alter`,
       success_title: `🟢 Persona Importada com Sucesso`,
-      success_description: `Persona **{nickname}** importada com sucesso!
-Atributos: {attribute_count}
-Diálogos de Exemplo: {dialogue_count}
-Palavras-gatilho: {trigger_word_count}`,
-      success_confirmation: `Persona principal **{nickname}** importada com sucesso! As informações detalhadas da importação foram postadas no canal.`,
       post_missing_permission: `Persona importada, mas não consegui publicar a confirmação. Peça a um administrador que me conceda {permission} neste canal.`,
       nickname_update_success: `O apelido do servidor foi atualizado.`,
       nickname_update_failed: `🟡 O apelido do servidor não pôde ser atualizado, provavelmente devido aos limites de taxa do Discord. Por favor, altere-o manualmente.`,
@@ -135,13 +128,6 @@ Palavras-gatilho: {trigger_word_count}`,
       avatar_update_rate_limited: `🟡 O avatar do servidor não foi atualizado devido aos limites de taxa do Discord. Por favor, altere-o manualmente.`,
       avatar_update_failed: `🟡 O avatar do servidor não pôde ser atualizado, provavelmente devido aos limites de taxa do Discord. Por favor, altere-o manualmente.`,
       alter_success_title: `🟢 Alter Importado com Sucesso`,
-      lorebook_count: `Entradas do lorebook importadas: {count}`,
-      alter_success_description: `Alter **{nickname}** importado com sucesso!
-Palavras-gatilho Únicas: {trigger_count}
-Gatilhos: {triggers}
-
-Esta persona responderá quando esses gatilhos aparecerem nas mensagens.`,
-      alter_success_confirmation: `Alter **{nickname}** importado com sucesso com {trigger_count} palavras-gatilho únicas! As informações detalhadas da importação foram postadas no canal.`,
       alter_avatar_fallback_main: `🟡 Esta importação não incluiu uma imagem de avatar, então este alter está usando o avatar atual da persona principal de **{nickname}** como substituto. Você pode alterá-lo usando \`/config\` > Persona > Geral.`,
       alter_dm_not_allowed_title: `🔴 Alters Não Permitidos em DMs`,
       alter_dm_not_allowed_description: `Alters só podem ser importados em servidores, não em Mensagens Diretas. Por favor, execute este comando em um servidor.`,

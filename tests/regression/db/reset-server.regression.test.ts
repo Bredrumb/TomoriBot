@@ -85,7 +85,7 @@ async function dirtyEverySingleton(serverId: number): Promise<void> {
   await testSql`
     INSERT INTO server_speech_configs (server_id) VALUES (${serverId})
     ON CONFLICT (server_id) DO UPDATE SET
-      voice_transcript_chat_mode = false, chatterbox_turbo_enabled = false,
+      voice_transcript_chat_mode = true, voice_reply_speaker_turns = 12, chatterbox_turbo_enabled = false,
       chatterbox_cfg_weight = 0.9, chatterbox_exaggeration = 0.8
   `;
   await testSql`
@@ -296,6 +296,13 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Server configuration reset: regression", (
         SELECT llm_temperature FROM server_model_configs WHERE server_id = ${targetServerId}
       `;
       expect(row.llm_temperature).toBeCloseTo(1.0, 5);
+    });
+
+    it("turns speech transcripts back off", async () => {
+      const [row] = await testSql<Array<{ voice_transcript_chat_mode: boolean }>>`
+        SELECT voice_transcript_chat_mode FROM server_speech_configs WHERE server_id = ${targetServerId}
+      `;
+      expect(row.voice_transcript_chat_mode).toBe(false);
     });
 
     it("clears authored prompts, notes and tag lists", async () => {

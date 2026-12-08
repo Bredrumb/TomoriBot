@@ -13,7 +13,7 @@ import { CardGrid, LinkCard } from "@astrojs/starlight/components";
 
 TomoriBot将语音转文本视为`transcription`自定义端点功能。当活动转录端点存在时，音频附件在后台转录并添加到对话上下文中。
 
-可见的成绩单发布是单独的。`/config` > 引擎 > 通知仅控制是否在聊天中发布语音消息记录； 它不会启用或禁用后台STT。
+公开显示语音转写是单独控制的。`/config` > 行为 > 提示行为 > `语音转写` 控制是否将转写文本发到聊天中。关闭时（默认设置），收到的语音转写依然会进入对话上下文。提示可见性设置则单独控制失败提示。
 
 ## 可用发动机
 
@@ -39,4 +39,4 @@ TomoriBot将语音转文本视为`transcription`自定义端点功能。当活�
 
 仅当你还希望这些记录在聊天中可见时，才使用`/config` > 引擎 > 通知。
 
-ElevenLabs用户应在`/providers`中选择`添加新提供方`和`ElevenLabs`； 它会与语音一起记录转录。
+ElevenLabs用户应在`/providers`中选择`添加新提供方`和`ElevenLabs`； 没有其他转写模型时，该密钥会选择 `scribe_v3`。

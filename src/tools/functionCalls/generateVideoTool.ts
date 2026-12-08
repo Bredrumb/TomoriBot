@@ -30,7 +30,7 @@ import { QuotaUnavailableError } from "@/utils/quota/quotaErrors";
 import type { QuotaReservation } from "@/utils/db/repositories/QuotaRepository";
 import { statRepository } from "@/utils/db/repositories";
 import { resolveProviderFeatureImplementation } from "@/utils/provider/providerInfoRegistry";
-import { generateCustomVideoViaEndpoint } from "@/providers/custom/customEndpointDispatcher";
+import { generateComfyUiVideoViaEndpoint } from "@/providers/custom/customComfyUiEndpoint";
 import { formatCustomModelDisplay } from "@/utils/provider/customProviderUtils";
 import type { ProviderNativeVideoResolution } from "@/types/provider/featureInterfaces";
 import { getResolvedCapabilityModelId } from "@/utils/provider/credentialResolver";
@@ -415,16 +415,13 @@ export class GenerateVideoTool extends BaseTool {
       };
       if (creds.customEndpoint) {
         const endpoint = creds.customEndpoint;
-        const handoff =
-          creds.customEndpoint.api_style === "comfyui"
-            ? await beginTextModelHandoffBeforeComfyUi({
-                tomoriState: context.tomoriState,
-                comfyUi: { endpointUrl: creds.customEndpoint.endpoint_url, apiKey, usageContext },
-              })
-            : null;
+        const handoff = await beginTextModelHandoffBeforeComfyUi({
+          tomoriState: context.tomoriState,
+          comfyUi: { endpointUrl: endpoint.endpoint_url, apiKey, usageContext },
+        });
         try {
           const result = await submitToProvider(() =>
-            generateCustomVideoViaEndpoint({
+            generateComfyUiVideoViaEndpoint({
               endpoint,
               apiKey,
               prompt,
@@ -441,7 +438,7 @@ export class GenerateVideoTool extends BaseTool {
           videoData = result.videoData;
           videoFilename = result.filename ?? videoFilename;
         } finally {
-          void handoff?.restore();
+          void handoff.restore();
         }
       } else if (videoImplementation === "google") {
         const { generateGoogleNativeVideo } = await import("@/providers/google/googleVideoGeneration");

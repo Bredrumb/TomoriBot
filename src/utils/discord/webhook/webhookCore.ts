@@ -1,3 +1,4 @@
+import { sendSelectedWebhookMessageOnce } from "./singleAttemptMessage";
 import { createHash } from "node:crypto";
 import type {
   AnyThreadChannel,
@@ -9,6 +10,7 @@ import type {
   Webhook,
 } from "discord.js";
 import type { TomoriState } from "@/types/db/schema";
+import { classifySendFailure } from "@/utils/discord/stream/sendFailureCache";
 import { DiscordDeliveryError } from "@/utils/discord/webhook/deliveryOutcome";
 import { getShardTopology } from "@/utils/discord/shardOwnership";
 import { getOwnerWorkSignal, hasShardLeaseOwnership } from "@/utils/cluster/shardLeases";
@@ -72,7 +74,7 @@ export function captureDiscordOwnership(serverDiscId: string | null | undefined,
   };
 }
 
-export type WebhookCreateErrorReason = "missing_permissions" | "max_webhooks" | "unknown";
+export type WebhookCreateErrorReason = "missing_permissions" | "max_webhooks" | "channel_gone" | "unknown";
 
 export type WebhookCreateResult = {
   webhook: Webhook | null;
@@ -127,6 +129,7 @@ function getPersonaWebhookName(personaId: number): string {
 }
 
 function getWebhookErrorReason(error: unknown): WebhookCreateErrorReason {
+  if (classifySendFailure(error) === "channel_gone") return "channel_gone";
   const code = (error as { code?: number | string })?.code;
 
   if (code === 50013 || code === "50013") {
@@ -682,6 +685,13 @@ async function getOrCreateWebhookInternal(
       expiresAt: Date.now() + WEBHOOK_FAILURE_RETRY_MS,
     });
 
+    if (errorReason === "channel_gone") {
+      log.warn("[Webhook Manager] Discord reported an unknown webhook channel", undefined, {
+        metadata: { channelId: channel.id, code: 10003 },
+      });
+      return { webhook: null, errorReason };
+    }
+
     // A missing permission is a server configuration state rather than a bot fault: it stays true
     // until an admin acts, so recording it at error level buries genuine failures underneath it.
     if (errorReason === "missing_permissions") {
@@ -1179,8 +1189,10 @@ export async function sendUserTranscriptViaWebhook(
   displayName: string,
   avatarUrl: string,
   transcript: string,
+  signal?: AbortSignal,
+  canPublish?: () => Promise<boolean>,
 ): Promise<Message | null> {
-  if (isDraining()) return null;
+  if (isDraining() || signal?.aborted) return null;
   const assertOwned = captureDiscordOwnership(channel.guildId);
   // Threads cannot own webhooks, so use the parent channel for creation/lookup
   const isThread = channel.isThread();
@@ -1192,6 +1204,7 @@ export async function sendUserTranscriptViaWebhook(
   }
 
   const webhookResult = await getOrCreateWebhook(webhookTargetChannel);
+  if (signal?.aborted) return null;
   assertOwned();
   if (!webhookResult.webhook) {
     log.warn(
@@ -1200,25 +1213,56 @@ export async function sendUserTranscriptViaWebhook(
     return null;
   }
 
-  const quotedTranscript = `> ${transcript.replace(/\n/g, "\n> ")}`;
-
-  const payload: WebhookSendPayload = {
-    content: quotedTranscript,
-    allowedMentions: { parse: [] },
-    ...(isThread ? { threadId: channel.id } : {}),
-  };
-
   const identity: ResolvedWebhookIdentity = {
     username: displayName,
     avatarUrl,
   };
 
+  let withheld = false;
+  const beforePost = () => {
+    signal?.throwIfAborted();
+    return canPublish?.().then((allowed) => {
+      withheld = !allowed;
+      if (withheld) throw new Error("Voice transcript publication withheld");
+      signal?.throwIfAborted();
+    });
+  };
   try {
-    const message = await sendWebhookMessageWithIdentity(webhookResult.webhook, payload, identity);
+    if (canPublish && !(await canPublish())) return null;
+    const chunks: string[] = [];
+    let quoted = "> ";
+    for (const character of transcript) {
+      const segment = character === "\n" ? "\n> " : character;
+      if (quoted.length + segment.length > 2000) {
+        chunks.push(quoted);
+        quoted = "> ";
+      }
+      quoted += segment;
+    }
+    chunks.push(quoted);
+
+    const { result: message } = await dispatchWebhookWithIdentity(webhookResult.webhook, identity, async (selected) => {
+      let first: Message | null = null;
+      for (const content of chunks) {
+        if (signal?.aborted) break;
+        const payload: WebhookSendPayload = {
+          content,
+          allowedMentions: { parse: [] },
+          ...(isThread ? { threadId: channel.id } : {}),
+        };
+        const posted =
+          signal || canPublish
+            ? await sendSelectedWebhookMessageOnce(selected, payload, beforePost, signal)
+            : await sendSelectedWebhookMessage(selected, payload);
+        first ??= posted;
+      }
+      return first;
+    });
     log.info(`[Webhook Manager] Sent voice transcript webhook as "${displayName}" in channel ${channel.id}`);
     return message;
   } catch (error) {
-    log.warn(`[Webhook Manager] Failed to send transcript webhook in channel ${channel.id}`, error);
+    if (!withheld && !signal?.aborted)
+      log.warn(`[Webhook Manager] Failed to send transcript webhook in channel ${channel.id}`, error);
     return null;
   }
 }

@@ -114,7 +114,11 @@ Run `/providers`, choose `Add New Custom Endpoint`, and use the transcription AP
 
 After saving the connection, select it and use its model dropdown to add the exact value of `WHISPERX_MODEL` (`large-v3` by default, or the full repo ID such as `kotoba-tech/kotoba-whisper-v2.0-faster`) as a Transcription model.
 
-Use `/providers` for endpoint registration and model setup. Then open `/config` > Models > Switch Models to select and activate the registered endpoint.
+Open `/config` > Models > Switch Models to activate the registered endpoint. The server offers
+batch and streaming transcription through the same OpenAI-compatible registration. Streaming sends
+audio during speech and skips the file upload, temporary file, and FFmpeg decode at the end of the
+segment. WhisperX starts inference when the client commits the segment, with the same model work as
+batch.
 
 ## Use transcripts
 

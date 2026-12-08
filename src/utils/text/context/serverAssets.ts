@@ -121,7 +121,7 @@ export async function buildServerEmojiContextItem(params: {
   };
 }
 
-export async function buildServerStickerContextItem(params: {
+export async function buildServerStickerContext(params: {
   client: Client;
   guildId: string;
   serverName: string;
@@ -134,7 +134,7 @@ export async function buildServerStickerContextItem(params: {
   preloadedCustomExpressions?: CustomExpressionRow[] | null;
   toolPromptMacroResolver: ToolPromptMacroResolver;
   convertMentions: MentionConverter;
-}): Promise<StructuredContextItem | null> {
+}): Promise<{ item: StructuredContextItem; customExpressions: CustomExpressionRow[] } | null> {
   if (
     !params.tomoriConfig.sticker_usage_enabled ||
     params.isDMChannel ||
@@ -167,20 +167,23 @@ export async function buildServerStickerContextItem(params: {
   if (!expandedContent.trim()) return null;
 
   return {
-    role: "system",
-    parts: [
-      {
-        type: "text",
-        text: await params.convertMentions(
-          expandedContent,
-          params.client,
-          params.guildId,
-          "User",
-          params.botName,
-          params.tomoriConfig.personal_memories_enabled,
-        ),
-      },
-    ],
-    metadataTag: ContextItemTag.KNOWLEDGE_SERVER_STICKERS,
+    item: {
+      role: "system",
+      parts: [
+        {
+          type: "text",
+          text: await params.convertMentions(
+            expandedContent,
+            params.client,
+            params.guildId,
+            "User",
+            params.botName,
+            params.tomoriConfig.personal_memories_enabled,
+          ),
+        },
+      ],
+      metadataTag: ContextItemTag.KNOWLEDGE_SERVER_STICKERS,
+    },
+    customExpressions: customs,
   };
 }

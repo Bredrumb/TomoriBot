@@ -17,6 +17,10 @@ import {
 } from "@/types/discord/setupWizard";
 import type { PanelReceipt } from "@/types/discord/panel";
 import { rejectedKeyStatus } from "@/utils/provider/providerPanelOperations";
+import {
+  activateProviderSpeechDefaults,
+  activateProviderTranscriptionDefault,
+} from "@/utils/provider/providerActivation";
 import { setGuildBotAvatar } from "@/utils/discord/guildIdentity";
 import {
   claimSetupDraft,
@@ -800,6 +804,26 @@ async function applySetupPresetAvatar(
   }
 }
 
+// Runs after the setup transaction because OpenRouter's defaults are checked against its live catalogue.
+async function applySetupVoiceDefaults(provider: string, serverId: number): Promise<void> {
+  const scope = { kind: "server" as const, ownerId: serverId };
+  const [speech, transcription] = await Promise.allSettled([
+    activateProviderSpeechDefaults(scope, provider),
+    activateProviderTranscriptionDefault(scope, provider),
+  ]);
+  for (const [slot, result] of [
+    ["speech", speech],
+    ["transcription", transcription],
+  ] as const) {
+    if (result.status === "fulfilled" && result.value) continue;
+    log.warn(
+      "[Setup] Could not apply the provider's default voice models after setup",
+      result.status === "rejected" ? result.reason : undefined,
+      { metadata: { provider, serverId, slot } },
+    );
+  }
+}
+
 // Non-critical steps report into the receipt without throwing, whereas the boolean return reflects receipt delivery
 // so callers know if the wizard UI stayed live.
 async function runSetupPostCommitEffects(input: {
@@ -819,6 +843,9 @@ async function runSetupPostCommitEffects(input: {
 
   if (draft.context === "guild") {
     await syncGuildExpressionsAfterSetup(guild, draft.workspaceKey);
+  }
+  if (access.mode === "catalog" && input.serverInternalId) {
+    await applySetupVoiceDefaults(access.provider, input.serverInternalId);
   }
 
   const status = await applySetupPresetAvatar(guild, input.presetRow, input.presetId, input.presetName);

@@ -4,7 +4,7 @@ import type { ToolContext } from "@/types/tool/interfaces";
 import { ToolRegistry } from "@/tools/toolRegistry";
 import { StickerTool } from "@/tools/functionCalls/stickerTool";
 import { serverRepository } from "@/utils/db/repositories/ServerRepository";
-import { buildServerStickerContextItem } from "@/utils/text/context/serverAssets";
+import { buildServerStickerContext } from "@/utils/text/context/serverAssets";
 import { createToolPromptMacroResolver, resolvePromptCapabilityValues } from "@/utils/tools/toolPromptMacros";
 import { createCustomExpression, createPersona } from "../../helpers/fixtures";
 
@@ -101,7 +101,7 @@ describe("custom sticker selection", () => {
     );
     customs.push(createCustomExpression({ name: "Confidential", restricted: true, persona_ids: [] }));
     const { client, guild, state } = fixture(customs);
-    const item = await buildServerStickerContextItem({
+    const item = await buildServerStickerContext({
       client,
       guildId: guild.id,
       serverName: "Example",
@@ -118,7 +118,7 @@ describe("custom sticker selection", () => {
       }),
       convertMentions: async (text) => text,
     });
-    const text = JSON.stringify(item);
+    const text = JSON.stringify(item?.item);
     for (const row of customs.slice(0, 32)) expect(text).toContain(row.name);
     expect(text).not.toContain("Confidential");
     expect(text).not.toContain("example.com");
@@ -145,7 +145,7 @@ describe("custom sticker selection", () => {
         mcpFunctionNames: [],
         totalCount: stickerAvailable ? 1 : 0,
       });
-      const item = await buildServerStickerContextItem({
+      const item = await buildServerStickerContext({
         client,
         guildId: guild.id,
         serverName: "Example",

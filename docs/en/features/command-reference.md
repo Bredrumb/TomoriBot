@@ -418,6 +418,6 @@ Join a voice channel and talk with me by voice (experimental).
 
 | Command | Summary |
 |---|---|
-| `/voice join` | Join your voice channel and start listening for speech |
-| `/voice leave` | Leave this server's voice channel |
+| `/voice join` | Start a call in your voice channel or move the active call |
+| `/voice leave` | End the active call as a participant or moderator |
 | `/voice say` | Type a voice chat turn without using your microphone |

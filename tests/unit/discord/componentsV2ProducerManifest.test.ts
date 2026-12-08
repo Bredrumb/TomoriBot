@@ -204,11 +204,6 @@ export const COMPONENTS_V2_PRODUCER_MANIFEST: readonly ProducerManifestEntry[] =
     coverage: { kind: "suite", suites: ["tests/unit/discord/componentsV2DeclaredProducerSmoke.test.ts"] },
   },
   {
-    modulePath: "src/utils/discord/ui/personaWorkflow.ts",
-    reason: "Interactive persona workflow step messages",
-    coverage: { kind: "suite", suites: ["tests/unit/discord/componentsV2DeclaredProducerSmoke.test.ts"] },
-  },
-  {
     modulePath: "src/utils/metrics/status/statusPageRenderer.ts",
     reason: "Shared status and stats Components V2 dashboard payload renderer",
     coverage: {

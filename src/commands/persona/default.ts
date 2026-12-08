@@ -23,6 +23,7 @@ import { deletePersonaAvatarFromStorage, deletePersonaSpriteFromStorage } from "
 import { deleteCharRef } from "@/utils/storage/charrefStorage";
 import { dedupeTriggerWords, normalizeTriggerWord, selectUnclaimedTriggerWords } from "@/utils/text/triggerWords";
 import { localizedStatusTitle, statusNote } from "@/utils/discord/ui/statusTitle";
+import { formatPersonaImportSummary } from "@/utils/persona/importSummary";
 
 function isUniqueViolation(error: unknown): boolean {
   return (
@@ -588,10 +589,10 @@ export async function applyPresetDefault(
     }
 
     const descriptionParts = [
-      localizer(locale, "commands.persona.import.alter_success_description", {
+      formatPersonaImportSummary(locale, {
         nickname: resolvedAlterName,
-        trigger_count: uniqueAlterTriggers.length,
-        triggers: uniqueAlterTriggers.length > 0 ? uniqueAlterTriggers.join(", ") : "N/A",
+        personaType: "alter",
+        triggers: uniqueAlterTriggers,
       }),
     ];
     if (hasNoTriggers) {
@@ -645,8 +646,8 @@ export async function applyPresetDefault(
 
     await replyInfoEmbed(modalSubmitInteraction, locale, {
       titleKey: "commands.persona.import.alter_success_title",
-      descriptionKey: "commands.persona.import.alter_success_confirmation",
-      descriptionVars: { nickname: resolvedAlterName, trigger_count: uniqueAlterTriggers.length },
+      descriptionKey: "commands.persona.import.imported_confirmation",
+      descriptionVars: { nickname: resolvedAlterName },
       color: alterSuccessColor,
     });
   } catch (error) {

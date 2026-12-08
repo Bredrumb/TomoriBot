@@ -200,11 +200,11 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Config — regression", () => {
     };
     try {
       expect(await configRepository.updateSpeechConfig(refs.serverId, selection)).toBe(true);
-      const backup = await configRepository.toExportShape(refs.serverId);
+      const backup = await configRepository.toExportShape(FIXTURE_IDS.serverDiscId);
       expect(backup?.speech).toMatchObject(selection);
       if (!backup?.speech) throw new Error("Expected configuration backup");
       expect(await configRepository.updateSpeechConfig(refs.serverId, cleared)).toBe(true);
-      expect(await configRepository.fromExportShape(refs.serverId, backup)).toBe(true);
+      expect(await configRepository.fromExportShape(FIXTURE_IDS.serverDiscId, backup)).toBe(true);
       expect(await configRepository.getSpeechConfig(refs.serverId)).toMatchObject(selection);
 
       const portable = await exportRepository.exportWorkspaceConfig(FIXTURE_IDS.serverDiscId);
@@ -229,7 +229,9 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Config — regression", () => {
       delete olderSpeech.voice_stt_connection_id;
       delete olderSpeech.voice_tts_connection_id;
       delete olderSpeech.voice_reply_speaker_turns;
-      expect(await configRepository.fromExportShape(refs.serverId, { ...backup, speech: olderSpeech })).toBe(true);
+      expect(await configRepository.fromExportShape(FIXTURE_IDS.serverDiscId, { ...backup, speech: olderSpeech })).toBe(
+        true,
+      );
       expect(await configRepository.getSpeechConfig(refs.serverId)).toMatchObject(cleared);
     } finally {
       await configRepository.updateSpeechConfig(refs.serverId, cleared);

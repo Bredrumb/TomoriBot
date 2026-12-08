@@ -91,6 +91,9 @@ to anything on the web. Describe when each one fits, and she sends it when the m
 Members with Manage Server open `/expressions manage` to browse everything in three tabs: `Emojis`,
 `Stickers`, and `Customs`.
 
+She does not use server emojis, stickers, or custom expressions in roleplay channels. To allow them
+in a channel, remove it from `Roleplay Channels` in `/config` > `Channels` > `Channel Rules`.
+
 ### Your Server's Emojis and Stickers
 
 Run `/expressions initialize` and she looks at each emoji and sticker to learn when it fits. Ones

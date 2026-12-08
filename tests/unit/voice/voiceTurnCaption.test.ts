@@ -1,10 +1,12 @@
 import { describe, expect, it, spyOn } from "bun:test";
-import { Client, Collection, type TextChannel, type GuildMember, type Message } from "discord.js";
+import { Client, Collection, type VoiceChannel, type GuildMember, type Message, type Webhook } from "discord.js";
 import { answersQueuedTriggerMessage } from "@/utils/chat/contextDirectives";
-import { isLocalTurnAnchor } from "@/utils/discord/turnAnchor";
+import { createLocalTurnAnchor, isLocalTurnAnchor } from "@/utils/discord/turnAnchor";
 import * as webhookCore from "@/utils/discord/webhook/webhookCore";
+import * as webhookManager from "@/utils/discord/webhookManager";
+import * as singleAttempt from "@/utils/discord/webhook/singleAttemptMessage";
 import { log } from "@/utils/misc/logger";
-import { startVoiceTurnCaption } from "@/utils/voice/voiceTurnCaption";
+import { postVoiceTurnCaption } from "@/utils/voice/voiceTurnCaption";
 
 async function fixture() {
   const client = new Client({ intents: [] });
@@ -24,13 +26,60 @@ async function fixture() {
     messages: { cache: new Collection<string, Message>() },
     isDMBased: () => false,
     isTextBased: () => true,
-  } as unknown as TextChannel;
+    isThread: () => false,
+  } as unknown as VoiceChannel;
   client.channels.cache.set(channel.id, channel);
   const speaker = { user, displayName: "Juno" } as GuildMember;
   return { client, channel, speaker };
 }
 
 describe("voice turn caption", () => {
+  it("sends long quotes in order with the same speaker and stops after room cancellation", async () => {
+    const { client, channel, speaker } = await fixture();
+    const webhook = { id: "666666666666666666" } as Webhook;
+    const lookup = spyOn(webhookManager, "getOrCreateWebhook").mockResolvedValue({ webhook });
+    const dispatch = spyOn(webhookCore, "dispatchWebhookWithIdentity").mockImplementation(
+      async (hook, identity, run) => {
+        const selection = { webhook: hook, webhookId: hook.id, identity: identity ?? {} };
+        return { ...selection, result: await run(selection) };
+      },
+    );
+    const posted = { id: "555555555555555555" } as Message;
+    const send = spyOn(singleAttempt, "sendSelectedWebhookMessageOnce").mockResolvedValue(posted);
+    try {
+      for (const transcript of ["x".repeat(2000), `${"x".repeat(1997)}🌿\n${"Line\n".repeat(900)}End`]) {
+        send.mockClear();
+        const trigger = createLocalTurnAnchor(channel, speaker.user, transcript);
+        expect(await postVoiceTurnCaption(channel, speaker, trigger, new AbortController().signal)).toBe(posted);
+        expect(send.mock.calls.length).toBeGreaterThan(1);
+        const reconstructed = send.mock.calls.map(([selected, payload]) => {
+          expect(selected.identity.username).toBe(speaker.displayName);
+          expect(payload.allowedMentions).toEqual({ parse: [] });
+          expect(payload.content).toMatch(/^> /);
+          expect(payload.content?.length).toBeLessThanOrEqual(2000);
+          expect(payload.content).not.toMatch(/[\uD800-\uDBFF]$/u);
+          return payload.content?.slice(2).replace(/\n> /g, "\n");
+        });
+        expect(reconstructed.join("")).toBe(transcript);
+      }
+
+      const controller = new AbortController();
+      send.mockClear();
+      send.mockImplementationOnce(async () => {
+        controller.abort();
+        return posted;
+      });
+      const trigger = createLocalTurnAnchor(channel, speaker.user, "x".repeat(2000));
+      await postVoiceTurnCaption(channel, speaker, trigger, controller.signal);
+      expect(send).toHaveBeenCalledTimes(1);
+    } finally {
+      lookup.mockRestore();
+      dispatch.mockRestore();
+      send.mockRestore();
+      await client.destroy();
+    }
+  });
+
   it("provides an uncached local trigger while the caption is still pending", async () => {
     const { client, channel, speaker } = await fixture();
     const posted = { id: "555555555555555555" } as Message;
@@ -40,7 +89,8 @@ describe("voice turn caption", () => {
     });
     const send = spyOn(webhookCore, "sendUserTranscriptViaWebhook").mockReturnValue(pending);
     try {
-      const { trigger, caption } = startVoiceTurnCaption(channel, speaker, "A spoken question");
+      const trigger = createLocalTurnAnchor(channel, speaker.user, "A spoken question");
+      const caption = postVoiceTurnCaption(channel, speaker, trigger);
       expect(trigger.content.length).toBeGreaterThan(0);
       expect(trigger.author.id).toBe(speaker.user.id);
       expect(trigger.channel).toBe(channel);
@@ -75,7 +125,8 @@ describe("voice turn caption", () => {
       for (const rejected of [false, true]) {
         if (rejected) send.mockRejectedValueOnce(new Error("caption unavailable"));
         else send.mockResolvedValueOnce(null);
-        const { trigger, caption } = startVoiceTurnCaption(channel, speaker, "A spoken question");
+        const trigger = createLocalTurnAnchor(channel, speaker.user, "A spoken question");
+        const caption = postVoiceTurnCaption(channel, speaker, trigger);
         ids.add(trigger.id);
         expect(await caption).toBeNull();
         expect(isLocalTurnAnchor(trigger)).toBe(true);

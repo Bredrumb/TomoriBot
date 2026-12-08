@@ -68,6 +68,7 @@ import {
   appendStickersFromMessage,
   appendSupportedMediaFromMessage,
   extractEmojiImageAttachments,
+  takeWebhookStickerLink,
 } from "@/utils/chat/contextMedia";
 import { normalizeRenderModifierName } from "@/utils/discord/renderModifierParser";
 import { resolveWebhookPersonaAuthor } from "@/utils/discord/webhookPersonaAuthor";
@@ -577,6 +578,8 @@ async function buildRuntimeParityContext(
       componentMediaCounts.videoCount > 0;
 
     if (appendStickersFromMessage(message, imageAttachments) > 0) hasLocalMedia = true;
+    const postedStickerLink = authorType === "persona" ? takeWebhookStickerLink(message, imageAttachments) : null;
+    if (postedStickerLink) hasLocalMedia = true;
 
     if (shouldExtractEmojiImages && message.content) {
       const emojiImages = extractEmojiImageAttachments(message.content);
@@ -604,7 +607,7 @@ async function buildRuntimeParityContext(
       }
     }
 
-    const messageContent = message.content?.trim() ? message.content : null;
+    const messageContent = !postedStickerLink && message.content?.trim() ? message.content : null;
     const mediaSourceMessageIds =
       hasLocalMedia && (imageAttachments.length > 0 || videoAttachments.length > 0) ? [message.id] : undefined;
 

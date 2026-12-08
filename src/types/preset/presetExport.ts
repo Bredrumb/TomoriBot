@@ -103,7 +103,6 @@ export type ImportResult =
         nickname: string;
         attributeCount: number;
         dialogueCount: number;
-        triggerWordCount: number;
       };
       mainPersonaIsPointer: boolean;
     }

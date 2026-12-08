@@ -1,9 +1,9 @@
 import { findProviderRequestDeniedError } from "@/utils/provider/providerUsage";
-import type { Client, Message } from "discord.js";
 import type { StreamResult } from "@/types/provider/interfaces";
 import type {
   StreamOrchestrator as IStreamOrchestrator,
   ProcessedChunk,
+  ProviderError,
   StreamConfig,
   StreamContext,
   StreamProvider,
@@ -27,8 +27,8 @@ import {
   cleanupOldStopRequests,
   clearStopRequest,
   deleteStopRequest,
-  getAndClearStopContext,
   getStopReason,
+  hasExternalStopRequest,
   hasStopRequest,
   INTERNAL_STOP_REQUESTER_IDS,
   isFollowUpRequest,
@@ -36,7 +36,6 @@ import {
   peekStopRequest,
   requestFollowUp,
   requestStop,
-  type StreamStopContext,
 } from "@/utils/discord/stream/stopRequests";
 import { isUserImpersonationStreamContext, StreamUiUpdater } from "@/utils/discord/stream/uiUpdater";
 import { createStreamTextProcessingConfig } from "@/utils/discord/stream/textConfig";
@@ -71,8 +70,8 @@ export class StreamOrchestrator implements IStreamOrchestrator {
 
   private readonly errorUi = new StreamErrorUi();
 
-  public static requestStop(channelId: string, requesterId?: string, stopContext?: StreamStopContext): boolean {
-    return requestStop(channelId, requesterId, stopContext);
+  public static requestStop(channelId: string, requesterId?: string): boolean {
+    return requestStop(channelId, requesterId);
   }
 
   public static hasStopRequest(channelId: string): boolean {
@@ -81,10 +80,6 @@ export class StreamOrchestrator implements IStreamOrchestrator {
 
   public static clearStopRequest(channelId: string): void {
     clearStopRequest(channelId);
-  }
-
-  public static getAndClearStopContext(channelId: string): { originalStopMessage: Message; client: Client } | null {
-    return getAndClearStopContext(channelId);
   }
 
   public static requestFollowUp(channelId: string, requesterId: string): boolean {
@@ -100,20 +95,23 @@ export class StreamOrchestrator implements IStreamOrchestrator {
   }
 
   async streamToDiscord(provider: StreamProvider, config: StreamConfig, context: StreamContext): Promise<StreamResult> {
+    if (context.discardProviderOutput) return this.probeProvider(provider, config, context);
     log.section("Universal Stream Orchestrator Started");
     log.info(
       `Starting stream to channel ${context.channel.id} (server: ${"guild" in context.channel ? context.channel.guild.id : "DM"}) using provider: ${provider.getProviderInfo().name}`,
     );
 
     const result = await this.executeStream(provider, config, context);
+    const isEmpty = context.suppressTextOutput
+      ? !!context.spokenTextTap && !result.accumulatedText?.trim()
+      : wasEmptyStreamResponse(result);
     // An empty prefix at the held ceiling is not an empty reply: rescheduling would regenerate the
     // same oversized output.
     if (
       result.status === "completed" &&
       !result.pendingResponse?.truncation &&
       !result.pendingResponse?.text.trim() &&
-      wasEmptyStreamResponse(result) &&
-      !context.suppressTextOutput
+      isEmpty
     ) {
       log.info("Empty response detected. Returning empty_response status for retry at tomoriChat level.");
       return {
@@ -123,6 +121,48 @@ export class StreamOrchestrator implements IStreamOrchestrator {
     }
 
     return result;
+  }
+
+  private async probeProvider(
+    provider: StreamProvider,
+    config: StreamConfig,
+    context: StreamContext,
+  ): Promise<StreamResult> {
+    let usage: StreamResult["usage"];
+    let answered = false;
+    let streamError: ProviderError | undefined;
+    try {
+      context.abortSignal?.throwIfAborted();
+      for await (const raw of provider.startStream(config, context)) {
+        context.abortSignal?.throwIfAborted();
+        const chunk = provider.processChunk(raw);
+        if (chunk.metadata?.usage) usage = normalizeProviderUsage(chunk.metadata.usage) ?? usage;
+        if (chunk.type === "error" && chunk.error) {
+          streamError = chunk.error;
+          throw streamError;
+        }
+        if (chunk.type === "text" || chunk.type === "done") answered = true;
+      }
+      return { status: answered ? "completed" : "empty_response", usage };
+    } catch (error) {
+      const providerError = streamError ?? provider.handleProviderError(error);
+      const denied = findProviderRequestDeniedError(error, context.usageContext);
+      void reportStreamProviderFailure({
+        providerError,
+        providerName: provider.getProviderInfo().name,
+        context,
+        requestApiKey: config.apiKey,
+        denied: denied !== null,
+        surfaced: false,
+      });
+      return {
+        status: "error",
+        data: denied ?? error,
+        usage,
+        answeredBeforeStop: answered,
+        providerFailureReported: true,
+      };
+    }
   }
 
   private async executeStream(
@@ -206,6 +246,7 @@ export class StreamOrchestrator implements IStreamOrchestrator {
 
       return await this.completeStreamAfterProviderEnd(
         state,
+        config,
         textConfig,
         typingConfig,
         context,
@@ -296,12 +337,11 @@ export class StreamOrchestrator implements IStreamOrchestrator {
     // issue a rejected send that re-registers a sticky stop.
     const shouldSkipBufferFlush =
       context.holdResponseText ||
-      ((stopRequest?.requesterId === "flush_limit" ||
-        stopRequest?.requesterId === "speaker_guard" ||
-        stopRequest?.requesterId === "channel_deleted" ||
-        stopRequest?.requesterId === "missing_access" ||
-        stopRequest?.requesterId === "send_message_limit") &&
-        !stopRequest?.stopContext);
+      stopRequest?.requesterId === "flush_limit" ||
+      stopRequest?.requesterId === "speaker_guard" ||
+      stopRequest?.requesterId === "channel_deleted" ||
+      stopRequest?.requesterId === "missing_access" ||
+      stopRequest?.requesterId === "send_message_limit";
 
     clearStopRequest(context.channel.id);
     if ((state.buffer.length > 0 || this.delivery.hasPendingAggregatedText(state)) && !shouldSkipBufferFlush) {
@@ -474,15 +514,23 @@ export class StreamOrchestrator implements IStreamOrchestrator {
 
   private async completeStreamAfterProviderEnd(
     state: StreamState,
+    config: StreamConfig,
     textConfig: TextProcessingConfig,
     typingConfig: TypingSimulationConfig,
     context: StreamContext,
     metrics: StreamMetrics,
     terminalDoneMetadata: Record<string, unknown> | undefined,
   ): Promise<StreamResult & { messageSentCount?: number }> {
+    if (hasExternalStopRequest(context.channel.id)) {
+      const stopped = await this.tryResolveLoopStop(state, config, context, textConfig, metrics);
+      if (stopped) return stopped;
+    }
     await this.bufferFlusher.flushFinalBuffer(state, textConfig, typingConfig, context);
-    // Clear internal stop IDs tripped by flushFinalBuffer so they cannot abort the next stream while preserving
-    // user stops with stopContext.
+    if (hasExternalStopRequest(context.channel.id)) {
+      const stopped = await this.tryResolveLoopStop(state, config, context, textConfig, metrics);
+      if (stopped) return stopped;
+    }
+    // Clear internal stop IDs tripped by flushFinalBuffer so they cannot abort the next stream.
     if (INTERNAL_STOP_REQUESTER_IDS.has(peekStopRequest(context.channel.id)?.requesterId ?? "")) {
       clearStopRequest(context.channel.id);
     }
@@ -541,8 +589,7 @@ export class StreamOrchestrator implements IStreamOrchestrator {
         }
         // The reviewed prefix remains deliverable when replay reaches the same foreign-speaker boundary.
         const replayStop = peekStopRequest(context.channel.id);
-        if (replayStop?.requesterId === "speaker_guard" && !replayStop.stopContext)
-          clearStopRequest(context.channel.id);
+        if (replayStop?.requesterId === "speaker_guard") clearStopRequest(context.channel.id);
         if (!abortSignal?.aborted && !hasStopRequest(context.channel.id)) {
           await this.segmentProcessor.flushHeldOrphanPunctuation(
             "final",

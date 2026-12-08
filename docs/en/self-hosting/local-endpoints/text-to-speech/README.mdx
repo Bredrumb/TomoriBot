@@ -61,4 +61,10 @@ TomoriBot accepts samples up to 130 seconds and converts them to mono WAV. The u
 
 For engines that support voice design, save a voice description under Persona > Voice. A persona can have both a description and a sample; Voice Source priority selects which usable source to try first. See the engine guides for supported modes and script markup.
 
-Enable voice messages under `/config` > Permissions, then ask a persona to send one or use `/generate voice-message` to try it.
+Under `/config` > `Plugins` > `Available Tools`, enable `Voice Message and Voice Chat`.
+Use `/generate voice-message` to try the saved voice. For a call, save a compatible voice on
+the main persona and follow the [voice chat setup](/features/capabilities/media-generation/tts-and-stt/#talk-in-a-voice-channel).
+
+Use the engine guide to check support for streaming and delivery cues. If voice warm-up fails,
+check that the wrapper is ready, the bot can reach its URL, and the assigned reference has any
+transcript the engine requires. A voice that returns a complete audio file can still work in calls.

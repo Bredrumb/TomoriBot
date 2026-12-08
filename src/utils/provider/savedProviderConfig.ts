@@ -63,8 +63,10 @@ export function shouldRefreshSavedDiffusionModel(
 
 async function loadProviderDefaultSelectionIds(provider: string): Promise<ProviderDefaultSelectionIds> {
   const normalizedProvider = provider.toLowerCase();
+  const providerInfo = getStaticProviderInfo(normalizedProvider);
 
-  if (isCustomProvider(normalizedProvider)) {
+  // ElevenLabs has no static provider info because it has no model catalog, so it takes the empty defaults too.
+  if (isCustomProvider(normalizedProvider) || !providerInfo) {
     return {
       llm_id: null,
       diffusion_model_id: null,
@@ -75,19 +77,18 @@ async function loadProviderDefaultSelectionIds(provider: string): Promise<Provid
     };
   }
 
-  const providerInfo = getStaticProviderInfo(normalizedProvider);
   const [defaultTextModel, defaultEmbeddingModel, defaultDiffusionModel, defaultVideoModel, defaultVisionModel] =
     await Promise.all([
       llmModelRepo.loadDefaultModel(normalizedProvider),
       llmModelRepo.loadDefaultEmbeddingModel(normalizedProvider),
       llmModelRepo.loadDefaultDiffusionModel(normalizedProvider),
       llmModelRepo.loadDefaultVideoGenerationModel(normalizedProvider),
-      providerInfo?.defaultVisionModel
+      providerInfo.defaultVisionModel
         ? llmModelRepo.loadByProviderAndCodename(normalizedProvider, providerInfo.defaultVisionModel)
         : null,
     ]);
 
-  const imageGenerationStyle = providerInfo?.featureSupport.imageGeneration ?? "none";
+  const imageGenerationStyle = providerInfo.featureSupport.imageGeneration;
 
   return {
     llm_id: defaultTextModel?.llm_id ?? null,
@@ -314,7 +315,7 @@ function savedProviderSelectionServesCapability(
   if (!isCustomProvider(provider)) {
     switch (capability) {
       case "text":
-        return true;
+        return getStaticProviderInfo(provider) !== null;
       case "embedding":
         return supportsEmbeddingCapability(provider);
       case "image":

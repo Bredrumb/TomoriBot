@@ -52,26 +52,29 @@ function getSingleAttemptRest(client: Client): REST {
 // and during waits to abort cleanly.
 async function postWithRateLimitWait(
   client: Client,
-  beforePost: () => void,
+  beforePost: () => void | Promise<void>,
   ...args: Parameters<REST["post"]>
 ): Promise<unknown> {
   const rest = getSingleAttemptRest(client);
   const deadline = Date.now() + SINGLE_ATTEMPT_RATE_LIMIT_BUDGET_MS;
   for (;;) {
-    beforePost();
+    const allowed = beforePost();
+    if (allowed) await allowed;
     if (Date.now() >= deadline) throw new SingleAttemptRateLimitTimeoutError();
     try {
       return await client.rest.post.call(rest, ...args);
     } catch (error) {
       if (!(error instanceof RateLimitError)) throw error;
       // A 429 reports the bucket reset in `timeToReset` and Discord's Retry-After in `retryAfter`.
-      beforePost();
+      const allowed = beforePost();
+      if (allowed) await allowed;
       const retryAt = Date.now() + Math.max(error.timeToReset, error.retryAfter);
       if (retryAt >= deadline) throw new SingleAttemptRateLimitTimeoutError();
       // A caller may hold a watchdog exemption during this wait (expression delivery does), so
       // repeated refusals need their own deadline.
       while (Date.now() < retryAt) {
-        beforePost();
+        const allowed = beforePost();
+        if (allowed) await allowed;
         await new Promise((resolve) =>
           setTimeout(resolve, Math.min(SINGLE_ATTEMPT_STOP_CHECK_INTERVAL_MS, retryAt - Date.now())),
         );
@@ -84,7 +87,7 @@ async function postWithRateLimitWait(
 // client.
 async function withPostRest<T extends { client: Client }, R>(
   target: T,
-  beforePost: () => void,
+  beforePost: () => void | Promise<void>,
   send: (view: T) => Promise<R>,
 ): Promise<R> {
   let active = true;
@@ -106,39 +109,53 @@ async function withPostRest<T extends { client: Client }, R>(
   }
 }
 
-export function sendSelectedWebhookMessageOnce(
+export async function sendSelectedWebhookMessageOnce(
   selection: WebhookIdentitySelection,
   payload: WebhookMessageCreateOptions,
-  beforePost: () => void,
+  beforePost: () => void | Promise<void>,
+  signal?: AbortSignal,
 ) {
   const assertOwned = captureDiscordOwnership(selection.webhook.guildId);
-  return withPostRest(
+  const posted = await withPostRest(
     selection.webhook,
     () => {
       assertOwned();
-      beforePost();
+      const allowed = beforePost();
+      return allowed?.then(assertOwned);
     },
     (webhook) => sendSelectedWebhookMessage({ ...selection, webhook }, payload),
   );
+  if (signal?.aborted) {
+    await selection.webhook.deleteMessage(posted.id, payload.threadId).catch(() => {});
+    signal.throwIfAborted();
+  }
+  return posted;
 }
 
-export function sendChannelMessageOnce(
+export async function sendChannelMessageOnce(
   channel: SendableChannel,
   payload: MessageCreateOptions,
-  beforePost: () => void,
+  beforePost: () => void | Promise<void>,
+  signal?: AbortSignal,
 ): Promise<Message> {
   const assertOwned = captureDiscordOwnership(
     "guildId" in channel ? channel.guildId : channel.id,
     !("guildId" in channel),
   );
-  return withPostRest<SendableChannel, Message>(
+  const posted = await withPostRest<SendableChannel, Message>(
     channel,
     () => {
       assertOwned();
-      beforePost();
+      const allowed = beforePost();
+      return allowed?.then(assertOwned);
     },
     (view) => view.send(payload),
   );
+  if (signal?.aborted) {
+    await posted.delete().catch(() => {});
+    signal.throwIfAborted();
+  }
+  return posted;
 }
 
 export function postChannelMessageOnce(

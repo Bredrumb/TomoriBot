@@ -131,6 +131,7 @@ export const SERVER_SINGLETON_RESET_TABLES: readonly SingletonResetClassificatio
     table: "server_speech_configs",
     reset: [
       "voice_transcript_chat_mode",
+      "voice_reply_speaker_turns",
       "chatterbox_turbo_enabled",
       "chatterbox_cfg_weight",
       "chatterbox_exaggeration",
@@ -141,6 +142,9 @@ export const SERVER_SINGLETON_RESET_TABLES: readonly SingletonResetClassificatio
       "speech_design_model_id",
       "speech_clone_model_id",
       "transcription_model_id",
+      "voice_llm_id",
+      "voice_stt_connection_id",
+      "voice_tts_connection_id",
     ],
   },
   {
@@ -412,6 +416,7 @@ class ResetRepository {
         INSERT INTO server_speech_configs (server_id) VALUES (${serverId})
         ON CONFLICT (server_id) DO UPDATE SET
           voice_transcript_chat_mode = DEFAULT,
+          voice_reply_speaker_turns = DEFAULT,
           chatterbox_turbo_enabled = DEFAULT,
           chatterbox_cfg_weight = DEFAULT,
           chatterbox_exaggeration = DEFAULT,

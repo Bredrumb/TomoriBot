@@ -31,7 +31,7 @@ import {
   buildGifUrlPlaceholder,
   buildInlineGifPlaceholder,
 } from "@/providers/utils/gifContextPlaceholders";
-import { generateGeminiStreamWithImageFallback } from "@/providers/utils/geminiImageFallback";
+import { generateGeminiStreamWithMediaFallback } from "@/providers/utils/geminiMediaFallback";
 import { buildGeminiToolMediaParts } from "@/providers/utils/geminiToolMediaParts";
 import { buildProviderStopStrings } from "../utils/stopStrings";
 import { BaseStreamAdapter } from "../../types/stream/interfaces";
@@ -334,16 +334,17 @@ export class GoogleStreamAdapter extends BaseStreamAdapter {
     };
     context.requestDiagnostics = diagnostics;
     try {
-      const stream = await generateGeminiStreamWithImageFallback(
+      const stream = await generateGeminiStreamWithMediaFallback(
         genAI,
         { model: config.model, contents: finalContents, config: requestConfig },
         {
           adapterName: "GoogleStreamAdapter",
           provider: "google",
           channelId: context.channel.id,
-          onFallback: (contents, removed) => {
+          onFallback: (contents, removed, media) => {
             diagnostics.lastTurn = summarizeLastTurn(contents);
-            diagnostics.imageFallbackRemoved = removed;
+            if (media === "image") diagnostics.imageFallbackRemoved = removed;
+            else diagnostics.youtubeFallbackRemoved = removed;
           },
         },
       );
@@ -1021,7 +1022,7 @@ export class GoogleStreamAdapter extends BaseStreamAdapter {
                   );
                 }
               } else {
-                const optimized = await fetchAndOptimizeImage(part.uri, part.mimeType);
+                const optimized = await fetchAndOptimizeImage(part.uri);
 
                 geminiParts.push({
                   inlineData: {
@@ -1034,7 +1035,7 @@ export class GoogleStreamAdapter extends BaseStreamAdapter {
               const fallback = (part as { fallbackUri?: string }).fallbackUri;
               if (fallback && fallback !== part.uri) {
                 try {
-                  const optimized = await fetchAndOptimizeImage(fallback, part.mimeType);
+                  const optimized = await fetchAndOptimizeImage(fallback);
                   geminiParts.push({ inlineData: { mimeType: optimized.mimeType, data: optimized.data } });
                   log.info(`GoogleStreamAdapter: Image loaded via fallback CDN`);
                 } catch (fallbackErr) {

@@ -11,7 +11,7 @@ Você pode ajustar o que a TomoriBot pode fazer e como ela gera respostas em `/c
 
 `/config` > `Plugins` controla ferramentas, adições de contexto e revisão opcional de respostas:
 
-- **`Ferramentas Disponíveis`**: geração de imagens, uso de figurinhas, criação de tópicos, gerenciamento de mensagens, bloqueio de usuários, autoaprendizagem, mensagens de voz e muito mais. Cada alternância controla a ferramenta correspondente (consulte [Ferramentas e extensões](/pt-BR/features/capabilities/tools-and-extensions/)), portanto, desativar o `Uso de Ferramenta` desativa todas elas de uma vez.
+- **`Ferramentas Disponíveis`**: geração de imagens, uso de figurinhas, criação de tópicos, gerenciamento de mensagens, bloqueio de usuários, autoaprendizagem, mensagens de voz e muito mais. Cada alternância controla a ferramenta correspondente (consulte [Ferramentas e extensões](/features/capabilities/tools-and-extensions/built-in-tools/)), portanto, desativar o `Uso de Ferramenta` desativa todas elas de uma vez.
 - **`Adições de Contexto`**: personalização, emojis nas respostas e reconhecimento de tempo. Eles adicionam informações ao prompt dela, para que continuem funcionando quando o `Uso de Ferramenta` estiver desativado.
 
 O resumo automático da memória de curto prazo é alternado em `/config` > `Comportamento` > `Memória Avançada`. Quando um recurso está desativado, ela não pode executar essa ação, independentemente das solicitações do usuário.
@@ -55,6 +55,8 @@ Os arquivos podem ser PNG, JPEG, WebP, GIF ou MP4, de até 10 MB.
 Cada servidor pode ter até 20 expressões personalizadas por padrão, compartilhadas entre todas as personas. Tanto arquivos quanto links contam; emojis e figurinhas nativos não. No limite, exclua uma expressão antes de adicionar outra. Expressões existentes ainda podem ser usadas e editadas. Bots auto-hospedados podem alterar esse limite em suas configurações de ambiente.
 
 Todas as personas podem usar uma nova expressão personalizada. Para limitar o acesso a personas específicas, selecione a expressão e use `Adicionar Persona`. Remover a última persona da lista libera o acesso para todas novamente.
+
+Ela não usa emojis, figurinhas ou expressões personalizadas do servidor em canais de roleplay. Para permitir seu uso em um canal, remova-o de `Canais de Roleplay` em `/config` > `Canais` > `Regras de Canal`.
 
 ### Como ela usa as expressões
 

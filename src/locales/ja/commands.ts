@@ -1,4 +1,5 @@
 import learn from "./commands/learn";
+import voice from "./commands/voice";
 import choices from "./commands/choices";
 import stPreset from "./commands/st-preset";
 import stPresets from "./commands/st-presets";
@@ -117,5 +118,6 @@ export default {
     ...setup,
     ...compact,
     ...context,
+    ...voice,
   },
 };

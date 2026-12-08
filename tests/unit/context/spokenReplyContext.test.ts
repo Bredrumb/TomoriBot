@@ -59,7 +59,7 @@ scopedMock.module("@/utils/text/context/personaSprites", () => ({
 scopedMock.module("@/utils/text/context/serverAssets", () => ({
   ...realServerAssets,
   buildServerEmojiContextItem: async () => emojiItem,
-  buildServerStickerContextItem: async () => stickerItem,
+  buildServerStickerContext: async () => ({ item: stickerItem, customExpressions: [] }),
 }));
 
 const { buildContextNative } = await import("@/utils/text/context/nativeBuilder");

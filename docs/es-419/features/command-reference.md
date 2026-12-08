@@ -414,10 +414,10 @@ Mira las últimas notas de la versión de TomoriBot
 
 ## `/voice`
 
-Join a voice channel and talk with me by voice (experimental).
+Únete a un canal de voz y habla conmigo (experimental).
 
 | Comando | Resumen |
 |---|---|
-| `/voice join` | Join your voice channel and start listening for speech |
-| `/voice leave` | Leave this server's voice channel |
-| `/voice say` | Type a voice chat turn without using your microphone |
+| `/voice join` | Inicia una llamada en tu canal de voz o mueve la llamada activa |
+| `/voice leave` | Termina la llamada activa como participante o moderador |
+| `/voice say` | Participa en el chat de voz por escrito, sin usar el micrófono |

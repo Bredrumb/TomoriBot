@@ -28,7 +28,7 @@ To support subsequent summary and category writes, `storeShortTermMemory()` trig
 
 ## Constraints and rationale
 
-- **Skip conditions:** capture aborts immediately when the turn is a stop response, when no simplified messages exist, when no persona generated text, or when the triggering user has `PrivacyLevel.FULL`. Natural Nudges and persona-triggered conditioning interactions also skip capture.
+- **Skip conditions:** capture aborts immediately when no simplified messages exist, when no persona generated text, or when the triggering user has `PrivacyLevel.FULL`. Natural Nudges and persona-triggered conditioning interactions also skip capture.
 - **Fault isolation:** caching errors are caught and logged as warnings. Failure to record short-term memory never rejects or delays a delivered conversation response.
 - **Persona separation:** separate cache entries are stored for each distinct persona ID, preserving conversational boundaries when multiple characters participate in a shared channel.
 

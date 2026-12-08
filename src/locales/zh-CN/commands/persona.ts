@@ -84,10 +84,9 @@ export default {
       tomoribot_option: `TomoriBot 卡片`,
       json_option: `原始 JSON`,
       sillytavern_option: `兼容 SillyTavern 的 PNG`,
-      bundle_option: `TomoriBot 压缩包（ZIP：立绘、角色参考、可选语音）`,
-      include_voice_description: `仅限压缩包：公开包含已指定的语音样本与转写文本（默认：否）`,
-      success_description_bundle: `人格 **{nickname}** 已导出，包含头像、立绘、角色参考以及人格设置。只有在请求并已指定语音时，才会包含语音样本音频和转写文本。使用 \`/persona import\` 即可恢复这个 ZIP 压缩包。`,
-      bundle_too_large_description: `优化后的压缩包大小为 {size} MiB，这次导出上限为 {limit} MiB。请尝试排除语音音频，或减小源图像尺寸。你也可以导出 PNG 卡片，再单独使用「导出立绘」。本次未省略任何素材。`,
+      bundle_option: `TomoriBot 压缩包（ZIP：立绘、角色参考、语音）`,
+      success_description_bundle: `人格 **{nickname}** 已导出，包含头像、立绘、角色参考、人格设置，以及已指定的语音样本和转写文本。使用 \`/persona import\` 即可恢复这个 ZIP 压缩包。`,
+      bundle_too_large_description: `优化后的压缩包大小为 {size} MiB，这次导出上限为 {limit} MiB。请尝试缩短语音样本的长度，或减小源图像尺寸。你也可以导出 PNG 卡片，再单独使用「导出立绘」。本次未省略任何素材。`,
       bundle_failed_description: `由于某个素材无法加载或处理，无法创建完整压缩包。本次未导出不完整的压缩包。请检查该人格的图像和语音样本后重试。`,
       success_title: `🟢 人格导出成功`,
       success_description: `当前人格 **{nickname}** 已导出！把这张 PNG 文件分享给别人，就能传播这份人格配置。
@@ -113,7 +112,6 @@ export default {
       file_description: `包含人格数据的 PNG、JSON、CHARX 或 TomoriBot ZIP 压缩包`,
       invalid_bundle_description: `这个 ZIP 不是有效的 TomoriBot 人格压缩包、包含无效媒体，或超出了压缩包解压后的大小限制。请使用由 \`/persona export\` 创建的 ZIP。人格数据没有任何改动。`,
       bundle_assets_failed_description: `人格设置已导入，但打包的媒体未能恢复，这次导入不完整。请保留这个 ZIP 并重试；如果是副人格，请先移除刚导入的副人格再重试。`,
-      bundle_assets_restored_description: `已恢复打包的立绘与角色参考，如果包含语音音频也已一并恢复。语音提供方与凭据保持不变。`,
       type_description: `导入为主人格或副人格`,
       triggers_description: `可选的额外触发词，用逗号分隔（"," 或 "、"）`,
       memories_description: `要保留这个人格的用户与服务器记忆吗？`,
@@ -122,11 +120,6 @@ export default {
       type_choice_main: `主人格（替换当前人格）`,
       type_choice_alter: `副人格`,
       success_title: `🟢 人格导入成功`,
-      success_description: `已成功导入人格 **{nickname}**！
-属性：{attribute_count}
-示例对话：{dialogue_count}
-触发词：{trigger_word_count}`,
-      success_confirmation: `已成功导入主人格 **{nickname}**！详细的导入信息已发到频道里。`,
       post_missing_permission: `人格已导入，但我无法发布确认消息。请让管理员授予我此频道的 {permission} 权限。`,
       nickname_update_success: `服务器昵称已更新。`,
       nickname_update_failed: `🟡 服务器昵称没能更新，多半是碰到了 Discord 速率限制。请手动修改。`,
@@ -135,13 +128,6 @@ export default {
       avatar_update_rate_limited: `🟡 服务器头像因为 Discord 速率限制没有更新。请手动修改。`,
       avatar_update_failed: `🟡 服务器头像没能更新，多半是碰到了 Discord 速率限制。请手动修改。`,
       alter_success_title: `🟢 副人格导入成功`,
-      lorebook_count: "导入的世界书条目数：{count}",
-      alter_success_description: `已成功导入副人格 **{nickname}**！
-专属触发词：{trigger_count}
-触发词：{triggers}
-
-消息里出现这些触发词时，这个人格会回复。`,
-      alter_success_confirmation: `已成功导入副人格 **{nickname}**，共有 {trigger_count} 个专属触发词！详细的导入信息已发到频道里。`,
       alter_avatar_fallback_main: `🟡 这次导入没有头像图片，所以这个副人格暂时使用 **{nickname}** 当前主人格的头像。你可以到 \`/config\` > 人格 > 常规 里更换。`,
       alter_dm_not_allowed_title: `🔴 私信里不能用副人格`,
       alter_dm_not_allowed_description: `副人格只能在服务器里导入，不能私信（DM）里导入。请在服务器里运行这条指令。`,

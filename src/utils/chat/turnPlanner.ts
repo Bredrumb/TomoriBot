@@ -1,5 +1,5 @@
 import type { GenerationModelSelection } from "@/types/provider/generationModels";
-import { resolveServerTextModel, resolveTextCredentialState } from "@/utils/provider/textModelSelection";
+import { resolveTextRouteCredentials, resolveTextCredentialState } from "@/utils/provider/textModelSelection";
 import { GenerationModelUnavailableError } from "@/utils/provider/generationModels";
 import type { Guild, GuildMember, Message } from "discord.js";
 import type { TomoriState, UserRow } from "@/types/db/schema";
@@ -13,12 +13,7 @@ import { resolvePreferredDiscordDisplayName } from "@/utils/discord/displayName"
 import { sendStandardEmbed } from "@/utils/discord/embedHelper";
 import { TOMORIBOT_ERROR_FOOTER_KEY } from "@/utils/discord/stream/errorUi";
 import { ColorCode, log } from "@/utils/misc/logger";
-import {
-  CredentialUnavailableError,
-  PersonalProviderRequiredError,
-  resolveCapabilityCredentials,
-  resolvePersonalCapabilityCredentials,
-} from "@/utils/provider/credentialResolver";
+import { CredentialUnavailableError, PersonalProviderRequiredError } from "@/utils/provider/credentialResolver";
 import {
   canAdvanceAutochatCounter,
   checkTextQuotaForAdmission,
@@ -97,7 +92,6 @@ export async function planChatTurns(lockedTurn: LockedChatTurn): Promise<ChatTur
         client,
         message,
         referencedMessage: admission.referencedMessage,
-        guild,
         allPersonas,
         tomoriState: null,
         isDMChannel,
@@ -139,7 +133,6 @@ export async function planChatTurns(lockedTurn: LockedChatTurn): Promise<ChatTur
     client,
     message,
     referencedMessage: admission.referencedMessage,
-    guild,
     allPersonas,
     tomoriState,
     isDMChannel,
@@ -175,7 +168,6 @@ export async function planChatTurns(lockedTurn: LockedChatTurn): Promise<ChatTur
   const channelIds = resolveChannelScope(message);
   const isAutochatOverride = isAutochatOverrideChannel(tomoriState.config, channelIds.effectiveChannelId);
   const accessState = await evaluateChatAccess({
-    isStopResponse: !!incoming.isStopResponse,
     isDMChannel,
     isManuallyTriggered: incoming.isManuallyTriggered,
     isSelfMessage,
@@ -202,7 +194,6 @@ export async function planChatTurns(lockedTurn: LockedChatTurn): Promise<ChatTur
   if (
     !incoming.autochatCounterSnapshot &&
     !incoming.isManuallyTriggered &&
-    !incoming.isStopResponse &&
     !incoming.isPersonaJob &&
     !isSystemInitiatedTurn &&
     canAdvanceAutochatCounter({
@@ -297,6 +288,8 @@ export async function planChatTurns(lockedTurn: LockedChatTurn): Promise<ChatTur
       isDMChannel,
       shouldSurfaceUserErrors,
       llmOverrideCodename: incoming.llmOverrideCodename,
+      llmOverrideProvider: incoming.llmOverrideProvider,
+      replyAsPersona: incoming.replyAsPersona,
       refusalNoticeKey,
       modelSelection: incoming.sceneTurn?.modelSelection,
     });
@@ -402,7 +395,6 @@ export async function planChatTurns(lockedTurn: LockedChatTurn): Promise<ChatTur
     !incoming.isManuallyTriggered &&
     !incoming.reminderRecipientID &&
     !incoming.reminderData?.self_reminder &&
-    !incoming.isStopResponse &&
     personasToRespond.length > 1 &&
     lockEntry
   ) {
@@ -630,6 +622,8 @@ export async function resolveTextCredentialPolicy(params: {
   isDMChannel: boolean;
   shouldSurfaceUserErrors: boolean;
   llmOverrideCodename?: string;
+  llmOverrideProvider?: string;
+  replyAsPersona?: boolean;
   refusalNoticeKey?: string;
   modelSelection?: GenerationModelSelection;
 }): Promise<{
@@ -650,26 +644,11 @@ export async function resolveTextCredentialPolicy(params: {
   };
 
   try {
-    const personalCredentials =
-      !params.modelSelection && personalRoutingUserId !== null
-        ? await resolvePersonalCapabilityCredentials(personalRoutingUserId, "text")
-        : null;
-    const effectiveModel =
-      !params.modelSelection && !personalCredentials
-        ? await resolveServerTextModel(
-            params.tomoriState,
-            params.channel,
-            params.isUserImpersonation,
-            params.llmOverrideCodename,
-          )
-        : undefined;
-    const textCreds =
-      personalCredentials ??
-      (await resolveCapabilityCredentials(params.tomoriState.server_id, "text", {
-        userId: personalRoutingUserId,
-        ...(effectiveModel ? { textModel: effectiveModel } : {}),
-        ...(params.modelSelection ? { modelSelection: params.modelSelection } : {}),
-      }));
+    const textCreds = await resolveTextRouteCredentials({
+      ...params,
+      state: params.tomoriState,
+      userId: personalRoutingUserId,
+    });
     let modelState: TomoriState | undefined;
     if (params.modelSelection) {
       const base = await resolveTextCredentialState(params.tomoriState, textCreds);
@@ -805,6 +784,14 @@ function selectPersonasForTurn(args: {
   const selectedPersona = incoming.selectedPersonaId
     ? (args.allPersonas.find((persona) => persona.persona_id === incoming.selectedPersonaId) ?? args.fallbackPersona)
     : args.fallbackPersona;
+  if (
+    incoming.manualStreamingContextOverrides?.replyWillBeSpoken &&
+    (!args.mainPersona?.persona_id ||
+      selectedPersona?.persona_id !== args.mainPersona.persona_id ||
+      selectedPersona.persona_id !== incoming.selectedPersonaId)
+  ) {
+    return [];
+  }
   const isAllowedByAccessState = (persona: TomoriState | null | undefined): persona is TomoriState =>
     Boolean(
       persona &&
@@ -827,11 +814,6 @@ function selectPersonasForTurn(args: {
       ? [selectedPersona]
       : [];
   }
-  if (incoming.isStopResponse) {
-    const mainTurn = args.mainPersona ? [args.mainPersona] : [];
-    return mainTurn;
-  }
-
   const config = args.tomoriState.config;
   const message = args.lockedTurn.admission.message;
   const isAutochatEligible = isAutochatQualifyingMessage(message, args.isSelfMessage);
@@ -854,7 +836,6 @@ function selectPersonasForTurn(args: {
     args.allPersonas,
     args.allowedPersonaIds,
     args.isSelfMessage,
-    isDtmActive,
   );
   const isAutoMsgHit =
     !isPersonalAutoTriggerActive &&
@@ -929,7 +910,7 @@ async function enforceTurnGuards(
   const userDiscId = admission.userDiscId ?? userRow.user_disc_id;
   const isSelfMessage = isSelfTriggerMessage(message, admission.allPersonas ?? personasToRespond);
 
-  if (!incoming.skipLock && !incoming.isStopResponse && !incoming.isPersonaJob) {
+  if (!incoming.skipLock && !incoming.isPersonaJob) {
     const rateLimitAllowed = await enforceGlobalRateLimit({
       userDiscId,
       serverDiscId,
@@ -944,7 +925,13 @@ async function enforceTurnGuards(
     if (!rateLimitAllowed) return false;
   }
 
-  if (!incoming.isStopResponse && !incoming.isPersonaJob && !isSelfMessage && textCredentialSource !== "personal") {
+  const spoken = incoming.manualStreamingContextOverrides;
+  if (
+    !incoming.isPersonaJob &&
+    !isSelfMessage &&
+    textCredentialSource !== "personal" &&
+    !(spoken?.replyWillBeSpoken && spoken.continuingSpokenTurn)
+  ) {
     const cooldownAllowed = await enforceServerTriggerCooldownForAdmission({
       serverDiscId,
       cooldownUserDiscId: admission.cooldownUserDiscId ?? userDiscId,
@@ -965,8 +952,7 @@ async function enforceTurnGuards(
   if (
     (isSelfMessage || (incoming.isPersonaJob && !incoming.sceneTurn)) &&
     !incoming.reminderRecipientID &&
-    !incoming.reminderData?.self_reminder &&
-    !incoming.isStopResponse
+    !incoming.reminderData?.self_reminder
   ) {
     if (triggerState.triggerCount >= cascadeLimit + 1) {
       log.info(`Cascade trigger limit reached for message ${message.id} in channel ${channel.id}.`);

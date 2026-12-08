@@ -42,8 +42,21 @@ again. An accepted Retry or Continue, a newer persona reply, or `/refresh` retir
   needs `Manage Messages` to delete replies sent under its own account.
 - `→` asks the same persona to continue in a new message.
 - `Fallback Used` shows which model answered and why earlier attempts failed. Anyone who can see
-  the row can open the details and the row stays visible. The button can appear even when Retry and
-  Continue are off.
+  the row can open the details and the row stays visible. Members with `Manage Server` also see the
+  full error from each server model that failed, and only you see the full error from your personal
+  provider. The button can appear even when Retry and Continue are off.
+
+### Stopping a reply
+
+While she is answering you, send a message that is only a stop phrase, such as `stop`, `wait`,
+`that's enough`, or `もういいよ`. You can add her name or mention her, as in `Tomori, stop`. She
+stops without replying and drops the replies waiting in the channel, the same as `/kill`. If she was
+making an image, video, or voice clip, she posts the same billing notice that `/kill` shows. Only the
+member she is answering can stop her this way.
+
+A longer message, such as `wait, I meant tomorrow`, does not stop her. She treats it as part of the
+conversation and answers with it in mind. Messages relayed through Matrix or a proxy bot such as
+PluralKit cannot stop a reply, so use `/kill` instead.
 
 ### Managing Trigger Words
 <!-- anchor: managing-trigger-words -->
@@ -71,5 +84,6 @@ If a persona's name comes up often in normal conversation, plain trigger words c
 
 - `@{trigger}` (the trigger word prefixed with `@`), `@TomoriBot` mentions, [replies that trigger her](#how-to-trigger-her), and `/respond` still work.
 - Plain trigger words without `@` are ignored.
+- A newly welcomed member can answer in the welcome channel without tagging the persona when the welcoming persona sent the previous message.
 
 Server managers toggle the server default in `/config` > `Behavior` > `Trigger Behavior`, and individual members can override it for their own messages in `/personal config` (`off`, `follow`, or `on`).

@@ -30,7 +30,6 @@ import {
   channelLocks,
   getChannelTurnAbortSignal,
   incrementChannelFollowUpCount,
-  queueStopResponseAtFront,
   resetChannelFollowUpCount,
   setChannelActiveToolName,
   setChannelStreamKill,
@@ -55,7 +54,7 @@ import type { ChatTurnContext, GenerationTurnResult, ToolHistoryEntry } from "@/
 import { DISCORD_STREAMING_CONSTANTS } from "@/types/stream/types";
 import { neutralizeFenceRuns } from "@/utils/text/discordTextLimits";
 import { redactToolParametersForStorage } from "@/utils/tools/toolParameterRedaction";
-import { getActionSelector } from "@/utils/tools/toolActions";
+import { getActionSelector, toolSuppressesTyping } from "@/utils/tools/toolActions";
 
 export const MAX_FUNCTION_CALL_ITERATIONS = 100;
 const SOFT_WARN_ITERATION_THRESHOLD = 20;
@@ -78,6 +77,7 @@ export interface ToolLoopParams {
   provider: LLMProvider;
   providerConfig: ProviderConfig;
   tomoriState: ChatTurnContext["tomoriState"];
+  previousAttemptNeedsToolFollowUp?: boolean;
 }
 
 export function providerIsApiFamily(
@@ -150,7 +150,7 @@ export async function runToolLoop(params: ToolLoopParams): Promise<GenerationTur
       review.pending = [];
       const followUp = StreamOrchestrator.isFollowUpRequest(params.context.channel.id);
       if (followUp) incrementChannelFollowUpCount(params.context.channel.id);
-      queueStopResponseIfPresent(params.context);
+      StreamOrchestrator.clearStopRequest(params.context.channel.id);
       return buildResult(
         followUp ? "follow_up_interrupt" : "stopped_by_user",
         params.context,
@@ -193,7 +193,7 @@ export async function runToolLoop(params: ToolLoopParams): Promise<GenerationTur
       const followUp = StreamOrchestrator.isFollowUpRequest(params.context.channel.id);
       deliveryStatus = followUp ? "follow_up_interrupt" : "stopped_by_user";
       if (followUp) incrementChannelFollowUpCount(params.context.channel.id);
-      queueStopResponseIfPresent(params.context);
+      StreamOrchestrator.clearStopRequest(params.context.channel.id);
     } else if (cutByLengthLimit && replayStopReason !== "flush_limit") {
       // A replay that reaches the flush cap already posted this notice through ordinary delivery.
       await emitHeldResponseLimitNotice(params.context);
@@ -310,7 +310,7 @@ export async function runToolLoop(params: ToolLoopParams): Promise<GenerationTur
         // add (avoiding a duplicate reply).
         const deliveredText = streamResults.findLast((result) => result.accumulatedText?.trim())?.accumulatedText;
         if (
-          (deliveredText || toolResponseDelivered) &&
+          (deliveredText || (toolResponseDelivered && !params.previousAttemptNeedsToolFollowUp)) &&
           (await isSettledAfterTool(params, streamResult, lastToolName))
         ) {
           resetChannelFollowUpCount(params.context.channel.id);
@@ -335,7 +335,7 @@ export async function runToolLoop(params: ToolLoopParams): Promise<GenerationTur
         );
       }
       case "stopped_by_user":
-        queueStopResponseIfPresent(params.context);
+        StreamOrchestrator.clearStopRequest(params.context.channel.id);
         resetChannelFollowUpCount(params.context.channel.id);
         // Text already delivered before the stop still has to reach short-term memory, or Tomori
         // forgets what it just said in the channel whenever a turn is cut short.
@@ -395,7 +395,7 @@ export async function runToolLoop(params: ToolLoopParams): Promise<GenerationTur
           if (toolOutcome.status === "stopped_by_user") {
             // A /kill that exits here was never consumed by the stream's own stop check, and an
             // unconsumed request aborts the channel's next turn at its pre-stream check.
-            queueStopResponseIfPresent(params.context);
+            StreamOrchestrator.clearStopRequest(params.context.channel.id);
             resetChannelFollowUpCount(params.context.channel.id);
           }
           return buildResult(
@@ -544,8 +544,13 @@ async function streamOnce(
   earlierToolNames: string[],
 ): Promise<StreamResult> {
   const channelId = params.context.channel.id;
+  const turnSignal = getChannelTurnAbortSignal(channelId);
+  const voiceSignal = params.context.turn.lockedTurn.admission.incoming.manualStreamingContextOverrides?.abortSignal;
+  if (voiceSignal?.aborted) return { status: "stopped_by_user" };
   const abortController = new AbortController();
-  params.context.streamingContext.abortSignal = abortController.signal;
+  params.context.streamingContext.abortSignal = voiceSignal
+    ? AbortSignal.any([voiceSignal, abortController.signal])
+    : abortController.signal;
   // A notice held by an earlier attempt describes that attempt, not this one.
   params.context.streamingContext.deferredTimeoutNotice = undefined;
   params.context.streamingContext.pendingResponseLimit = params.context.responseReview
@@ -566,6 +571,7 @@ async function streamOnce(
   let sawStreamProgress = false;
   let recordFirstChunk: (() => void) | undefined;
   params.context.streamingContext.onStreamProgress = () => {
+    if (voiceSignal?.aborted) return;
     if (!sawStreamProgress) {
       recordFirstChunk?.();
       recordChatDiagnostic({ kind: "provider_first_chunk" });
@@ -636,10 +642,15 @@ async function streamOnce(
     params.context.responseTarget?.prefixStrippingName,
   );
 
+  const cancelled = Promise.withResolvers<StreamResult>();
+  const onVoiceCancel = () => cancelled.resolve({ status: "stopped_by_user" });
+  voiceSignal?.addEventListener("abort", onVoiceCancel, { once: true });
+  if (voiceSignal?.aborted) onVoiceCancel();
   try {
     const result = await runUnderWatchdog(channelId, () =>
       Promise.race([
         streamPromise,
+        cancelled.promise,
         new Promise<never>((_, reject) => {
           killStream = (reason: Error) => {
             abortController.abort();
@@ -655,7 +666,8 @@ async function streamOnce(
     return result.status === "stopped_by_user" && sawStreamProgress ? { ...result, answeredBeforeStop: true } : result;
   } catch (error) {
     if (error instanceof Error && error.message.startsWith("SDK_CALL_TIMEOUT:")) {
-      if (StreamOrchestrator.hasStopRequest(channelId)) {
+      // The stream can consume a /kill stop entry before this catch runs, so the turn signal is the durable record.
+      if (turnSignal?.aborted || StreamOrchestrator.hasStopRequest(channelId)) {
         const settled = await settleAbandonedStream(streamPromise);
         return {
           status: "stopped_by_user",
@@ -727,6 +739,7 @@ async function streamOnce(
     throw error;
   } finally {
     if (timeoutId) clearTimeout(timeoutId);
+    voiceSignal?.removeEventListener("abort", onVoiceCancel);
     params.context.streamingContext.onStreamProgress = undefined;
     setChannelStreamKill(channelId, null);
   }
@@ -984,6 +997,19 @@ async function executeToolCall(
     }
   }
   if (review && responseReviewCancelled(params.context)) return cancelReviewedCall();
+
+  const requestTyping = params.context.streamingContext.requestTyping;
+  if (
+    requestTyping &&
+    !isBlockedByDeliberateAllowlist &&
+    !toolSuppressesTyping(ToolRegistry.getTool(functionName), executionArgs)
+  ) {
+    await requestTyping("tool");
+    if (review && responseReviewCancelled(params.context)) return cancelReviewedCall();
+    if (turnAbortSignal?.aborted || shouldAbortToolCallForStopRequest(params.context.channel.id)) {
+      return { kind: "abort", status: "stopped_by_user" };
+    }
+  }
 
   const startedAt = Date.now();
 
@@ -1375,24 +1401,6 @@ async function emitHeldResponseLimitNotice(context: ChatTurnContext): Promise<vo
   });
 }
 
-function queueStopResponseIfPresent(context: ChatTurnContext): void {
-  const stopContext = StreamOrchestrator.getAndClearStopContext(context.channel.id);
-  if (!stopContext) {
-    StreamOrchestrator.clearStopRequest(context.channel.id);
-    return;
-  }
-
-  queueStopResponseAtFront({
-    channelId: context.channel.id,
-    message: stopContext.originalStopMessage,
-    llmOverrideCodename: context.turn.lockedTurn.admission.incoming.llmOverrideCodename,
-    llmOverrideProvider: context.turn.lockedTurn.admission.incoming.llmOverrideProvider,
-    selectedPersonaId: context.currentPersona.persona_id ?? undefined,
-    textQuotaTriggerKey: context.textQuotaTriggerKey,
-    shouldSurfaceUserErrors: true,
-  });
-}
-
 // Exact separator that prependDeliveredOutput splits composed responses on, so changing this string breaks response
 // splitting.
 const SCENE_METADATA_SEPARATOR = "\n\n[Scene Metadata]\n";
@@ -1448,6 +1456,7 @@ export interface DeliveredTurnOutput {
   text: string;
   details: string;
   streamResults: StreamResult[];
+  toolResponseDelivered: boolean;
 }
 
 function joinDeliveredText(streamResults: StreamResult[]): string {
@@ -1476,7 +1485,8 @@ export function prependDeliveredOutput(
   context: ChatTurnContext,
   carried: DeliveredTurnOutput,
 ): GenerationTurnResult {
-  if (!carried.text) return result;
+  const delivered = carried.toolResponseDelivered ? { ...result, toolResponseDelivered: true } : result;
+  if (!carried.text) return delivered;
   const [current, ...otherResponses] = result.personaResponses;
   const currentText = current?.text ?? "";
   const separatorAt = currentText.indexOf(SCENE_METADATA_SEPARATOR);
@@ -1488,7 +1498,7 @@ export function prependDeliveredOutput(
     mergeDetails(carried.details, details),
   );
   return {
-    ...result,
+    ...delivered,
     streamResults: [...carried.streamResults, ...result.streamResults],
     personaResponses: [...buildPersonaResponses(context, text), ...otherResponses],
   };

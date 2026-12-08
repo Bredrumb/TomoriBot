@@ -2,7 +2,7 @@ import { afterEach, beforeAll, describe, expect, it, mock, spyOn } from "bun:tes
 import type { Client } from "discord.js";
 import { GenerateVideoTool } from "@/tools/functionCalls/generateVideoTool";
 import type { ToolContext } from "@/types/tool/interfaces";
-import * as dispatcher from "@/providers/custom/customEndpointDispatcher";
+import * as comfyUi from "@/providers/custom/customComfyUiEndpoint";
 import { customEndpointSchema, savedProviderConfigSchema, videoGenerationModelSchema } from "@/types/db/schema";
 import type { QuotaReservation } from "@/utils/db/repositories/QuotaRepository";
 import { llmModelRepo } from "@/utils/db/repositories";
@@ -22,10 +22,7 @@ const reservation: QuotaReservation = {
 beforeAll(initializeLocalizer);
 afterEach(() => mock.restore());
 
-function setUpServerFundedVideo(
-  provider: (signal: AbortSignal) => Promise<Buffer>,
-  apiStyle: "openai-compatible" | "comfyui" = "openai-compatible",
-) {
+function setUpServerFundedVideo(provider: (signal: AbortSignal) => Promise<Buffer>) {
   const kill = new AbortController();
   const context: ToolContext = {
     channel: { id: "fixture-channel" } as ToolContext["channel"],
@@ -61,7 +58,7 @@ function setUpServerFundedVideo(
       server_id: 1,
       user_id: null,
       capability: "video",
-      api_style: apiStyle,
+      api_style: "comfyui",
       label: "Fixture",
       endpoint_url: "https://video.example.test/v1",
       requires_auth: true,
@@ -76,7 +73,7 @@ function setUpServerFundedVideo(
     released.push(claimed);
   });
   const providerCalls = { count: 0 };
-  spyOn(dispatcher, "generateCustomVideoViaEndpoint").mockImplementation(async (request) => {
+  spyOn(comfyUi, "generateComfyUiVideoViaEndpoint").mockImplementation(async (request) => {
     providerCalls.count++;
     const videoData = await provider(request.abortSignal ?? kill.signal);
     return { videoData, mimeType: "video/mp4", filename: "generated.mp4" };
@@ -125,7 +122,7 @@ describe("video quota settlement when a generation is killed", () => {
   });
 
   it("refunds the unit when /kill lands during the ComfyUI handoff, before anything is sent", async () => {
-    const setup = setUpServerFundedVideo(async () => Buffer.from("unreachable"), "comfyui");
+    const setup = setUpServerFundedVideo(async () => Buffer.from("unreachable"));
     spyOn(comfyUiHandoff, "beginTextModelHandoffBeforeComfyUi").mockImplementation(async () => {
       setup.kill.abort();
       return { restore: async () => {} };

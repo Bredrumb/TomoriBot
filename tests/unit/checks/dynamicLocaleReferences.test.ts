@@ -10,6 +10,8 @@ describe("unused locale-key audit", () => {
       "commands.config.panel.category_persona",
       "commands.generate.voice-message.backend_elevenlabs",
       "commands.generate.voice-message.upload_invalid_format_title",
+      "commands.voice.join.bot_caption_permissions",
+      "commands.voice.turn.stt_failed",
       "commands.stats.infographic.total_spent",
       "tools.search.category_labels.text",
       "tools.intent_packs.deliberate.image",

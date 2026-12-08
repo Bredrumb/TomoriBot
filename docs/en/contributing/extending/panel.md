@@ -16,8 +16,8 @@ First decide whether this should be a panel at all, and which kind, with
 
 - **Global route**: the panel outlives the command, and every click rebuilds its state from the custom
   ID plus the database. Most settings panels (`/config`, `/moderation`, `/memories`) work this way.
-- **Anchor workflow**: a multi-step write that belongs to one command session, with a collector and a
-  timeout. See [Pattern 4A](/architecture/subsystems/command-system/#pattern-4a-anchor-message-workflow-persona-picker).
+- **Command session**: a choice that belongs to one command run, with a collector and a timeout, such
+  as the helpers in [Pattern 4](/architecture/subsystems/command-system/#pattern-4-pagination-helpers).
 
 The rest of this page covers global routes. Do not move an existing collector to a global route unless
 the panel needs to outlive the command.

@@ -289,15 +289,24 @@ export class OpenAICompatibleStreamAdapter extends BaseStreamAdapter {
         currentIndex: number,
         currentBody: Record<string, unknown>,
         errorMessage: string,
+        statusCode: number | null,
       ): boolean => {
         if (targetedAttemptCount >= MAX_TARGETED_DEGRADATION_ATTEMPTS) {
           return false;
         }
 
         const rejectedParams = extractRejectedParams(errorMessage, currentBody);
-        if (rejectedParams.length === 0) return false;
+        const toolsRequireNoReasoning =
+          this.options.providerName === "custom" &&
+          (statusCode === 400 || statusCode === 422) &&
+          "tools" in currentBody &&
+          currentBody.reasoning_effort !== "none" &&
+          /\bfunction tools with reasoning_effort are not supported\b/i.test(errorMessage);
+        if (!toolsRequireNoReasoning && rejectedParams.length === 0) return false;
 
-        const targetedAttempt = buildTargetedAttempt(currentBody, rejectedParams);
+        const targetedAttempt = toolsRequireNoReasoning
+          ? { label: "targeted_disable_reasoning", body: { ...currentBody, reasoning_effort: "none" } }
+          : buildTargetedAttempt(currentBody, rejectedParams);
         if (attemptedBodies.some((body) => areDegradationBodiesEqual(body, targetedAttempt.body))) return false;
 
         const duplicateIndex = attempts.findIndex(

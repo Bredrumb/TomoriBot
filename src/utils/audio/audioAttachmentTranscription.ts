@@ -9,17 +9,13 @@ import {
   reportElevenLabsFailure,
 } from "@/utils/audio/elevenLabsShared";
 import { convertAudioToTranscriptionMp3 } from "@/utils/audio/ffmpegConvert";
-import { transcribeViaElevenLabsAdapter } from "@/providers/custom/styles/transcriptionElevenLabsAdapter";
+import { transcribeWithElevenLabs, type ElevenLabsSttResult } from "@/utils/audio/elevenLabsStt";
 import { transcribeViaOpenAIAdapter } from "@/providers/custom/styles/transcriptionOpenAIAdapter";
 import { transcribeViaParakeetAdapter } from "@/providers/custom/styles/transcriptionParakeetAdapter";
 import { createGoogleSpeechTransport } from "@/providers/google/googleSpeech";
 import { transcribeOpenRouterAudio } from "@/providers/openrouter/openrouterTranscription";
 import { reportProviderFailure } from "@/utils/provider/providerErrorMetrics";
-import {
-  resolveTranscriptionTargets,
-  type SpeechEndpointResult,
-  type TranscriptionTarget,
-} from "@/utils/provider/speechEndpointResolver";
+import { resolveTranscriptionTargets, type TranscriptionTarget } from "@/utils/provider/speechEndpointResolver";
 import {
   HostedSpeechError,
   isExpectedHostedSpeechFailure,
@@ -72,9 +68,10 @@ function getFirstAudioAttachment(message: Message): Attachment | null {
   return null;
 }
 
+type TranscriptMetadata = Pick<ElevenLabsSttResult, "detectedLanguage" | "words">;
 type AttemptResult =
-  | { status: "success"; transcriptText: string }
-  | { status: "empty" }
+  | ({ status: "success"; transcriptText: string } & TranscriptMetadata)
+  | ({ status: "empty" } & TranscriptMetadata)
   | { status: "failed"; reason: "missing_api_key" | "stt_failed"; details?: string };
 
 async function transcribeWithEndpoint(
@@ -82,43 +79,90 @@ async function transcribeWithEndpoint(
   source: Pick<Attachment, "name" | "contentType">,
   audio: Buffer,
   serverId: number,
+  abortSignal?: AbortSignal,
 ): Promise<AttemptResult> {
-  const apiStyle = target.endpoint.api_style;
-  if ((apiStyle === "elevenlabs-transcription" || target.endpoint.requires_auth) && !target.apiKey) {
+  if (target.endpoint.requires_auth && !target.apiKey) {
     return { status: "failed", reason: "missing_api_key" };
   }
+  const apiStyle = target.endpoint.api_style;
   const request = {
     apiKey: target.apiKey,
     audioBuffer: audio,
     filename: source.name ?? "audio",
     mimeType: source.contentType ?? undefined,
+    endpoint: target.endpoint,
+    abortSignal,
   };
   const result =
-    apiStyle === "openai-compatible-transcription"
-      ? await transcribeViaOpenAIAdapter({ ...request, endpoint: target.endpoint })
-      : apiStyle === "parakeet-transcription"
-        ? await transcribeViaParakeetAdapter({ ...request, endpoint: target.endpoint })
-        : await transcribeViaElevenLabsAdapter(request);
+    apiStyle === "parakeet-transcription"
+      ? await transcribeViaParakeetAdapter(request)
+      : await transcribeViaOpenAIAdapter(request);
   if (!result.success) {
-    // An unreachable user-run transcription server is an expected refusal, so only hosted ElevenLabs is reported.
-    if (apiStyle !== "openai-compatible-transcription" && apiStyle !== "parakeet-transcription") {
-      await reportElevenLabsFailure("transcription", result, { serverId });
-    }
+    await reportProviderFailure({
+      summary: "Custom transcription failed",
+      errorType: "TranscriptionOperationFailed",
+      error: result.errorKind,
+      detail: result.details,
+      expected: result.errorKind !== "invalid_response",
+      serverId,
+      dimensions: { provider: apiStyle, ...(result.statusCode ? { providerStatus: result.statusCode } : {}) },
+      redactValues: [target.apiKey],
+    });
     return { status: "failed", reason: "stt_failed", details: result.details };
   }
-  return result.transcriptText ? { status: "success", transcriptText: result.transcriptText } : { status: "empty" };
+  return result.transcriptText
+    ? {
+        status: "success",
+        transcriptText: result.transcriptText,
+        detectedLanguage:
+          "detectedLanguage" in result && typeof result.detectedLanguage === "string"
+            ? result.detectedLanguage
+            : undefined,
+      }
+    : { status: "empty" };
+}
+
+async function transcribeWithElevenLabsModel(
+  target: Extract<TranscriptionTarget, { kind: "hosted-model" }>,
+  source: Pick<Attachment, "name" | "contentType">,
+  audio: Buffer,
+  context: { serverId: number; userId?: number; abortSignal?: AbortSignal },
+): Promise<AttemptResult> {
+  const result = await transcribeWithElevenLabs({
+    apiKey: target.apiKey,
+    audioBuffer: audio,
+    filename: source.name ?? "audio",
+    mimeType: source.contentType ?? undefined,
+    modelId: target.model.codename,
+    abortSignal: context.abortSignal,
+  });
+  if (!result.success) {
+    await reportElevenLabsFailure("transcription", result, {
+      serverId: context.serverId,
+      userId: context.userId,
+      cancelled: !!context.abortSignal?.aborted,
+    });
+    return { status: "failed", reason: "stt_failed", details: result.details };
+  }
+  const { transcriptText, detectedLanguage, words } = result;
+  return transcriptText
+    ? { status: "success", transcriptText, detectedLanguage, words }
+    : { status: "empty", detectedLanguage, words };
 }
 
 async function transcribeWithHostedModel(
   target: Extract<TranscriptionTarget, { kind: "hosted-model" }>,
   mp3: () => Promise<Buffer>,
-  context: { serverId: number; userId?: number },
+  context: { serverId: number; userId?: number; abortSignal?: AbortSignal },
 ): Promise<AttemptResult> {
-  const signal = AbortSignal.timeout(HOSTED_TRANSCRIPTION_TIMEOUT_MS);
+  const timeout = AbortSignal.timeout(HOSTED_TRANSCRIPTION_TIMEOUT_MS);
+  const signal = context.abortSignal ? AbortSignal.any([timeout, context.abortSignal]) : timeout;
   const operations: SpeechOperation[] = [];
   const startedAt = Date.now();
   try {
+    if (target.model.provider === "elevenlabs") throw new HostedSpeechError("invalid_request");
     const audio = await mp3();
+    signal.throwIfAborted();
     const text =
       target.model.provider === "openrouter"
         ? await transcribeOpenRouterAudio({
@@ -138,7 +182,9 @@ async function transcribeWithHostedModel(
     return transcriptText ? { status: "success", transcriptText } : { status: "empty" };
   } catch (error) {
     const errorKind: HostedSpeechErrorKind = signal.aborted
-      ? "timeout"
+      ? context.abortSignal?.aborted
+        ? "cancelled"
+        : "timeout"
       : error instanceof HostedSpeechError
         ? error.kind
         : error instanceof ZodError || error instanceof ResponseSizeError
@@ -177,20 +223,38 @@ async function transcribeThroughTargets(
   targets: TranscriptionTarget[],
   source: Pick<Attachment, "name" | "contentType">,
   audio: Buffer,
-  context: { serverId: number; userId?: number },
+  context: {
+    serverId: number;
+    userId?: number;
+    mayAttempt?: () => boolean | Promise<boolean>;
+    onAttemptTiming?: (provider: string, elapsedMs: number) => void;
+    abortSignal?: AbortSignal;
+  },
 ): Promise<AttemptResult> {
   let converted: Promise<Buffer> | undefined;
   const mp3 = () => {
-    converted ??= convertAudioToTranscriptionMp3(audio, { maxBytes: HOSTED_TRANSCRIPTION_MAX_AUDIO_BYTES });
+    converted ??= convertAudioToTranscriptionMp3(audio, {
+      maxBytes: HOSTED_TRANSCRIPTION_MAX_AUDIO_BYTES,
+      signal: context.abortSignal,
+    });
     return converted;
   };
 
   let failure: Extract<AttemptResult, { status: "failed" }> = { status: "failed", reason: "stt_failed" };
   for (const target of targets) {
+    if (context.abortSignal?.aborted || (context.mayAttempt && !(await context.mayAttempt()))) break;
+    if (context.abortSignal?.aborted) break;
+    const startedAt = performance.now();
     const attempt = await withProviderUsageContext(target.usageContext, async () =>
       target.kind === "custom-endpoint"
-        ? await transcribeWithEndpoint(target, source, audio, context.serverId)
-        : await transcribeWithHostedModel(target, mp3, context),
+        ? await transcribeWithEndpoint(target, source, audio, context.serverId, context.abortSignal)
+        : target.model.provider === "elevenlabs"
+          ? await transcribeWithElevenLabsModel(target, source, audio, context)
+          : await transcribeWithHostedModel(target, mp3, context),
+    );
+    context.onAttemptTiming?.(
+      target.kind === "custom-endpoint" ? target.endpoint.api_style : target.model.provider,
+      performance.now() - startedAt,
     );
     if (attempt.status !== "failed") return attempt;
     failure = attempt;
@@ -203,7 +267,7 @@ async function transcribeThroughTargets(
 export async function transcribeMessageAudioAttachment(
   message: Message,
   serverId: number,
-  userId?: number,
+  senderUserId: number | null,
 ): Promise<AudioAttachmentTranscriptionResult> {
   const attachment = getFirstAudioAttachment(message);
   if (!attachment) {
@@ -220,7 +284,7 @@ export async function transcribeMessageAudioAttachment(
     mimeType: attachment.contentType ?? null,
   };
 
-  const targets = await resolveTranscriptionTargets(serverId, userId);
+  const targets = await resolveTranscriptionTargets(serverId, senderUserId);
   if (targets.length === 0) {
     return { ...base, transcriptText: null, failureReason: "no_endpoint" };
   }
@@ -239,38 +303,47 @@ export async function transcribeMessageAudioAttachment(
       failureDetails: downloadResult.details,
     };
   }
-  const attempt = await transcribeThroughTargets(targets, attachment, downloadResult.buffer, { serverId, userId });
+  const attempt = await transcribeThroughTargets(targets, attachment, downloadResult.buffer, {
+    serverId,
+    userId: senderUserId ?? undefined,
+  });
   if (attempt.status === "success") return { ...base, transcriptText: attempt.transcriptText };
   if (attempt.status === "empty") return { ...base, transcriptText: null, failureReason: "empty_transcript" };
   return { ...base, transcriptText: null, failureReason: attempt.reason, failureDetails: attempt.details };
 }
 
-export interface AudioBufferTranscriptionResult {
+export interface AudioBufferTranscriptionResult extends TranscriptMetadata {
   transcriptText: string | null;
   failureReason?: AudioAttachmentFailureReason;
   failureDetails?: string;
 }
 
-export async function transcribeAudioBufferForServer(params: {
+export async function transcribeAudioBuffer(params: {
   serverId: number;
   audioBuffer: Buffer;
   filename: string;
   mimeType?: string;
-  endpointOverride?: SpeechEndpointResult | null;
+  userId?: number;
+  targets: TranscriptionTarget[];
+  mayAttempt?: () => boolean | Promise<boolean>;
+  onAttemptTiming?: (provider: string, elapsedMs: number) => void;
+  abortSignal?: AbortSignal;
 }): Promise<AudioBufferTranscriptionResult> {
-  const override = params.endpointOverride ?? null;
-  const targets: TranscriptionTarget[] = override
-    ? [{ ...override, kind: "custom-endpoint" as const }]
-    : await resolveTranscriptionTargets(params.serverId);
-  if (targets.length === 0) return { transcriptText: null, failureReason: "no_endpoint" };
+  if (params.targets.length === 0) return { transcriptText: null, failureReason: "no_endpoint" };
 
   const attempt = await transcribeThroughTargets(
-    targets,
+    params.targets,
     { name: params.filename, contentType: params.mimeType ?? null },
     params.audioBuffer,
-    { serverId: params.serverId },
+    params,
   );
-  if (attempt.status === "success") return { transcriptText: attempt.transcriptText };
-  if (attempt.status === "empty") return { transcriptText: null, failureReason: "empty_transcript" };
+  if (attempt.status === "success") {
+    const { transcriptText, detectedLanguage, words } = attempt;
+    return { transcriptText, detectedLanguage, words };
+  }
+  if (attempt.status === "empty") {
+    const { detectedLanguage, words } = attempt;
+    return { transcriptText: null, failureReason: "empty_transcript", detectedLanguage, words };
+  }
   return { transcriptText: null, failureReason: attempt.reason, failureDetails: attempt.details };
 }

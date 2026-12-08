@@ -11,6 +11,10 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 
 Cloudflare Tunnelは[Freeプランで利用可能](https://developers.cloudflare.com/tunnel/)です。Cloudflare上で有効なドメインが必要であり、ドメイン登録やエンジンのアップストリームサービスには別途費用がかかる場合があります。
 
+:::caution[クイックトンネルのアドレスは保存しないでください]
+`cloudflared tunnel --url` は、Cloudflareが[テスト用途として提供](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/trycloudflare/)している一時的な `trycloudflare.com` アドレスを発行します。新しいクイックトンネルを起動するたびにアドレスが変わり、クイックトンネルではテキスト応答をストリーミングできません。代わりに以下の名前付きトンネルを使用してください。
+:::
+
 ## 1. cloudflaredをインストールする
 
 セットアップガイドに従ってエンジンを起動し、`127.0.0.1` にバインドした状態を維持します。同じコンピューターに `cloudflared` をインストールします：
@@ -56,7 +60,7 @@ cloudflared --version
 
 ## 2. トンネルを作成する
 
-`engine.example.com` など、ご自身のCloudflareドメイン配下のホスト名を1つ決めます。このガイド全体を通じて、ご自身のホスト名に置き換えてください。
+ご自身のCloudflareドメイン配下に、エンジンごとのホスト名を1つずつ決めます（例：`engine.example.com`）。このガイドの例はエンジンごとに1つのホスト名を使っているため、ご自身のホスト名に置き換えてください。
 
 ```sh
 cloudflared tunnel login
@@ -76,7 +80,55 @@ cloudflared tunnel create home-engine
 | Linux | `~/.cloudflared` | `/home/LOCAL_ACCOUNT/.cloudflared/TUNNEL_UUID.json` |
 | macOS | `~/.cloudflared` | `/Users/LOCAL_ACCOUNT/.cloudflared/TUNNEL_UUID.json` |
 
-CLIProxyAPI用のこの例を貼り付けます。UUID、絶対JSONパス、およびホスト名を置き換えてください。Windowsのバックスラッシュがそのまま解釈されるよう、認証情報パスはシングルクォートで囲んでください。
+使用するエンジンのタブを選び、完全な `config.yml` を貼り付けます。UUID、絶対認証情報パス、ホスト名を置き換えてください。Windowsのバックスラッシュがそのまま解釈されるよう、認証情報パスはシングルクォートで囲んでください。各パスルールはTomoriBotのAPIルートだけを公開し、一致しないパスは404を返します。
+
+<Tabs>
+<TabItem label="テキストエンジン">
+
+```yaml title="config.yml"
+tunnel: TUNNEL_UUID
+credentials-file: 'ABSOLUTE_PATH_TO_TUNNEL_JSON'
+ingress:
+  - hostname: text.example.com
+    path: ^/v1/(models|chat/completions)$
+    service: http://127.0.0.1:8000
+  - service: http_status:404
+```
+
+ポートはエンジンに合わせて設定してください。ChatMockのデフォルトは8000、KoboldCPPは5001です。このプロファイルは他のOpenAI互換テキストエンジンもサポートしています。管理APIとモデルのアンロード操作は除外されます。
+
+</TabItem>
+<TabItem label="ComfyUI">
+
+```yaml title="config.yml"
+tunnel: TUNNEL_UUID
+credentials-file: 'ABSOLUTE_PATH_TO_TUNNEL_JSON'
+ingress:
+  - hostname: comfy.example.com
+    path: ^/(system_stats|view|queue|history/[A-Za-z0-9_-]+|prompt|upload/image|interrupt|free|api/jobs/[A-Za-z0-9_-]+/cancel)$
+    service: http://127.0.0.1:8188
+  - service: http_status:404
+```
+
+TomoriBotはジョブ履歴をポーリングするため、WebSocketルートやブラウザーUIは不要です。
+
+</TabItem>
+<TabItem label="TTSサーバー">
+
+```yaml title="config.yml"
+tunnel: TUNNEL_UUID
+credentials-file: 'ABSOLUTE_PATH_TO_TUNNEL_JSON'
+ingress:
+  - hostname: tts.example.com
+    path: ^/(health|synthesize)$
+    service: http://127.0.0.1:8015
+  - service: http_status:404
+```
+
+8015をご自身の[TTSラッパーのポート](/self-hosting/local-endpoints/text-to-speech/#network-access)に置き換えてください。このプロファイルはOpenAIの音声合成や文字起こしAPIではなく、音声クローンとボイスデザインを対象としています。
+
+</TabItem>
+<TabItem label="CLIProxyAPI">
 
 ```yaml title="config.yml"
 tunnel: TUNNEL_UUID
@@ -88,42 +140,12 @@ ingress:
   - service: http_status:404
 ```
 
-別のエンジンの場合は、対応するタブを使用して `path` と `service` のみを置き換えます。パスルールによりTomoriBotのAPIルートが公開され、一致しないパスは404を返します。
-
-<Tabs>
-<TabItem label="テキストエンジン">
-
-```yaml
-    path: ^/v1/(models|chat/completions)$
-    service: http://127.0.0.1:8317
-```
-
-実際のポートを使用してください。デフォルトはCLIProxyAPIが8317、ChatMockが8000、KoboldCPPが5001です。このプロファイルは他のOpenAI互換テキストエンジンもサポートしています。管理APIやモデルのアンロード操作は除外されます。
-
-</TabItem>
-<TabItem label="ComfyUI">
-
-```yaml
-    path: ^/(system_stats|view|queue|history/[A-Za-z0-9_-]+|prompt|upload/image|interrupt|free|api/jobs/[A-Za-z0-9_-]+/cancel)$
-    service: http://127.0.0.1:8188
-```
-
-TomoriBotはジョブ履歴をポーリングするため、WebSocketルートやブラウザーUIは不要です。
-
-</TabItem>
-<TabItem label="TTSサーバー">
-
-```yaml
-    path: ^/(health|synthesize)$
-    service: http://127.0.0.1:8015
-```
-
-8015をご自身の[TTSラッパーのポート](/self-hosting/local-endpoints/text-to-speech/#network-access)に置き換えてください。このプロファイルはOpenAIの音声合成や文字起こしAPIではなく、音声クローンとボイスデザインを対象としています。
+CLIProxyAPIのデフォルトポートは8317です。
 
 </TabItem>
 </Tabs>
 
-複数のエンジンを公開するには、末尾の404ルールの前にそれぞれのホスト名ルールを追加します。それぞれに固有のホスト名とループバックポートを割り当ててください。1つのトンネルですべてを処理できます。
+1つのトンネルで複数のエンジンを公開するには、各タブのホスト名ルールを1つの `config.yml` にコピーし、末尾の404ルールの前に追加します。エンジンごとに固有のホスト名とループバックポートを割り当ててください。
 
 ## 4. トンネルを起動する
 
@@ -149,9 +171,10 @@ cloudflared tunnel --config ./config.yml run home-engine
 
 | エンジン | API互換性 | エンドポイントURL |
 |---|---|---|
-| CLIProxyAPI、ChatMock、KoboldCPP、その他のテキストエンジン | `OpenAI互換` | `https://engine.example.com/v1` |
-| ComfyUI | `ComfyUI` | `https://engine.example.com` |
-| ローカルTTSラッパー | `tts-clone` | `https://engine.example.com` |
+| CLIProxyAPI | `OpenAI互換` | `https://engine.example.com/v1` |
+| ChatMock、KoboldCPP、その他のテキストエンジン | `OpenAI互換` | `https://text.example.com/v1` |
+| ComfyUI | `ComfyUI` | `https://comfy.example.com` |
+| ローカルTTSラッパー | `tts-clone` | `https://tts.example.com` |
 
 エンジンがクライアントキーを要求する場合は、そのキーを認証トークンとして使用してください。そうでない場合は空欄のままにします。CLIProxyAPIは `access.api-keys` 配下のキーを使用します。KoboldCPPのテキストAPIは設定されたパスワードを使用します。TomoriBot側だけに任意のトークンを入力しても、エンジン側の認証は有効になりません。
 

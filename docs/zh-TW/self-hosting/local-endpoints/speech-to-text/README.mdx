@@ -13,7 +13,7 @@ import { CardGrid, LinkCard } from "@astrojs/starlight/components";
 
 TomoriBot將語音轉文字視為`transcription`自訂端點功能。當活動轉錄端點存在時，音訊附件會在背景轉錄並添加到對話上下文中。
 
-可見的成績單發布是單獨的。`/config` > 引擎 > 通知僅控制是否在聊天中發布語音訊息記錄；它不會啟用或停用後台STT。
+是否在聊天中張貼可見的逐字稿為獨立設定。`/config` > 行為 > 通知行為 > `語音逐字稿`控制逐字稿是否顯示於聊天中。關閉時（預設值），傳入的逐字稿仍會進入對話脈絡。通知顯示控制項則另外影響失敗通知。
 
 ## 可用發動機
 
@@ -39,4 +39,4 @@ TomoriBot將語音轉文字視為`transcription`自訂端點功能。當活動�
 
 只有當你也希望這些記錄在聊天中可見時，才使用`/config` > 引擎 > 通知。
 
-ElevenLabs使用者應在`/providers`中選擇`新增供應商`和`ElevenLabs`；它會與語音一起記錄轉錄。
+ElevenLabs 使用者可在 `/providers` 中選擇 `新增供應商` 和 `ElevenLabs`。若尚未設定其他轉錄模型，其金鑰會選擇 `scribe_v3`。

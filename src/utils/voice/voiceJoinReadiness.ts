@@ -1,0 +1,356 @@
+import type { GuildMember, VoiceChannel } from "discord.js";
+import { z } from "zod";
+import { CooldownType, PrivacyLevel, type UserRow } from "@/types/db/schema";
+import { getCachedBlacklistStatus, getCachedPrivacyLevel } from "@/utils/cache/userCache";
+import { evaluateChatAccess } from "@/utils/chat/admissionGuards";
+import { probeVoiceTextRoute } from "@/utils/chat/generationTurn";
+import { isAutochatOverrideChannel } from "@/utils/chat/triggerProcessor";
+import { cooldownRepository } from "@/utils/db/repositories/CooldownRepository";
+import { loadSpeechRoutingPolicy } from "@/utils/db/repositories/SpeechRepository";
+import { personaRepository } from "@/utils/db/repositories/PersonaRepository";
+import { transcribeAudioBuffer } from "@/utils/audio/audioAttachmentTranscription";
+import { probeTranscriptionStream, type TranscriptionProbe } from "@/utils/audio/transcriptionStream";
+import { isElevenLabsVoiceFailure } from "@/utils/audio/elevenLabsVoiceClone";
+import { getEndpointRemotePolicy, validateRemoteUrl } from "@/utils/security/remoteUrlSecurity";
+import { fetchUserRemoteUrl } from "@/utils/security/userRemoteFetch";
+import { readBoundedResponse } from "@/utils/security/boundedResponse";
+import { synthesizeVoiceMessage } from "@/utils/speech/voiceMessageSynthesis";
+import { reportProviderFailure } from "@/utils/provider/providerErrorMetrics";
+import { resolveBotSendBlock } from "@/utils/discord/botSendBlock";
+import { log } from "@/utils/misc/logger";
+import { isIrodoriTtsEndpoint } from "@/providers/custom/styles/ttsCloningAdapter";
+import { createVoiceAudioConsumer, decodeAudioToVoicePcm, encodeWavMono } from "@/utils/voice/audio";
+import { getVoiceRoomIssues } from "@/utils/voice/voiceRoom";
+import { resolveVoiceServerText, resolveVoiceTurnRoutes } from "@/utils/voice/voiceTurnRouting";
+
+const TEXT_WARMUP_MS = 30_000;
+const STT_WARMUP_MS = 25_000;
+const SPEECH_WARMUP_MS = 60_000;
+const FISH_HEALTH_TIMEOUT_MS = 2_000;
+const FISH_HEALTH_MAX_BYTES = 4_096;
+const WARMUP_WAV = encodeWavMono(new Int16Array(16_000), 16_000);
+
+async function isLocalFishWrapper(endpointUrl: string, apiKey: string | null, signal: AbortSignal): Promise<boolean> {
+  const deadline = AbortSignal.any([signal, AbortSignal.timeout(FISH_HEALTH_TIMEOUT_MS)]);
+  try {
+    const response = await fetchUserRemoteUrl(
+      `${endpointUrl.replace(/\/+$/, "")}/health`,
+      { signal: deadline, headers: apiKey ? { Authorization: `Bearer ${apiKey}` } : undefined },
+      getEndpointRemotePolicy(),
+    );
+    if (!response.ok) {
+      await response.body?.cancel();
+      return false;
+    }
+    const body = await readBoundedResponse(response, FISH_HEALTH_MAX_BYTES, deadline);
+    return z.object({ model_family: z.literal("Fish Audio S2 Pro") }).safeParse(JSON.parse(body.toString())).success;
+  } catch {
+    return false;
+  }
+}
+
+export async function checkVoiceJoin(
+  room: VoiceChannel,
+  caller: GuildMember,
+  user: UserRow,
+  interactionId: string,
+  diagnostics: boolean,
+  signal: AbortSignal,
+) {
+  const noticeBlock = resolveBotSendBlock(room, room.guild.members.me);
+  if (noticeBlock && "until" in noticeBlock) return { issues: [], noticeBlock };
+  const main = (await personaRepository.loadAllForServer(room.guild.id)).find((persona) => !persona.is_alter);
+  const transcripts = main?.config.voice_transcript_chat_mode ?? false;
+  const issues: string[] = [...getVoiceRoomIssues(room, caller, transcripts, diagnostics)];
+  if (await getCachedBlacklistStatus(room.guild.id, caller.id)) issues.push("room_restricted");
+  if ((await getCachedPrivacyLevel(caller.id)) === PrivacyLevel.FULL) issues.push("caller_privacy");
+  if (!main?.persona_id) return { issues: [...issues, "persona_missing"] };
+  const persona = { ...main, persona_id: main.persona_id };
+  if (main.config.voice_message_enabled === false) issues.push("permission_disabled");
+
+  const userId = user.user_id ?? null;
+  const isAutochatOverride = isAutochatOverrideChannel(main.config, room.id);
+  const [access, routes] = await Promise.all([
+    evaluateChatAccess({
+      isDMChannel: false,
+      isManuallyTriggered: true,
+      isSelfMessage: false,
+      isAutochatOverride,
+      guildDiscId: room.guild.id,
+      fallbackUserDiscId: caller.id,
+      message: { id: interactionId, channelId: room.id },
+      memberRoleDiscIds: caller.roles.cache.map((role) => role.id),
+      effectiveChannelId: room.id,
+      serverId: main.server_id,
+      userId,
+      allPersonas: [main],
+    }),
+    resolveVoiceTurnRoutes({ persona, channel: room, userId, needsTranscription: true, forJoin: true }),
+  ]);
+  if (main.config.thought_log_channel_disc_id === room.id || access.rejectedByWhitelist) issues.push("room_restricted");
+  if (access.allowedPersonaIds && !access.allowedPersonaIds.has(persona.persona_id)) issues.push("persona_restricted");
+
+  const { text, speech, transcription } = routes;
+  if (!text.invocation) {
+    issues.push(
+      text.failureReason === "text_spend" ? "text_spend" : text.failureReason === "model" ? "text_model" : "text_key",
+    );
+  }
+  if (!transcription || transcription.failureReason) {
+    issues.push(transcription?.failureReason === "missing_api_key" ? "stt_key" : "stt_model");
+  }
+  if (speech.failureReason) {
+    if (speech.failureReason === "no_endpoint") issues.push("speech_model");
+    if (speech.failureReason === "missing_api_key") issues.push("speech_key");
+    if (
+      speech.failureReason === "no_voice" ||
+      !(main.speech_voice_sample_id || main.speech_voice_design_prompt?.trim() || main.speech_voice_id?.trim())
+    ) {
+      issues.push("speech_voice");
+    }
+  }
+  const remote = [
+    { url: text.state?.config.custom_endpoint_url, issue: "text_endpoint" },
+    {
+      url:
+        transcription?.targets[0]?.kind === "custom-endpoint"
+          ? transcription.targets[0].endpoint.endpoint_url
+          : undefined,
+      issue: "stt_endpoint",
+    },
+    {
+      url: speech.failureReason ? undefined : speech.target?.endpoint?.endpoint_url,
+      issue: "speech_endpoint",
+    },
+  ];
+  const endpoints = await Promise.all(
+    remote.map(async ({ url, issue }) =>
+      url && !(await validateRemoteUrl(url, getEndpointRemotePolicy())).valid ? issue : null,
+    ),
+  );
+  issues.push(...endpoints.filter((issue) => issue !== null));
+  if (
+    !speech.failureReason &&
+    speech.source.kind === "clone" &&
+    !speech.hasReferenceTranscript &&
+    speech.target?.kind === "custom-endpoint" &&
+    !issues.includes("speech_endpoint") &&
+    (await isLocalFishWrapper(speech.target.endpoint.endpoint_url, speech.target.apiKey, signal))
+  ) {
+    issues.push("speech_reference_transcript");
+  }
+
+  const serverRouteOnCooldown = async () =>
+    !isAutochatOverride &&
+    (
+      await cooldownRepository.checkMessageTriggerCooldownWithWhitelist(
+        room.guild.id,
+        caller.id,
+        room.id,
+        main.config.cooldown_type ?? CooldownType.OFF,
+        caller,
+      )
+    ).isOnCooldown;
+  if (text.credentials?.source === "server" && (await serverRouteOnCooldown())) issues.push("caller_cooldown");
+  if (!text.invocation || !transcription || transcription.failureReason || speech.failureReason) return { issues };
+  return {
+    issues,
+    ready:
+      issues.length === 0
+        ? {
+            persona,
+            text,
+            speech,
+            transcription,
+            transcripts,
+            textOverrideId: routes.textOverrideId,
+            userId,
+            serverRouteOnCooldown,
+          }
+        : undefined,
+  };
+}
+
+type ReadyVoiceJoin = NonNullable<Awaited<ReturnType<typeof checkVoiceJoin>>["ready"]>;
+
+export function voiceJoinSelection(ready: ReadyVoiceJoin) {
+  const { persona, text, speech, transcription, transcripts, textOverrideId, userId } = ready;
+  const { config, llm, fallback_chain, fallback_llms } = text.state;
+  // The probe itself advances the credential's last-attempt timestamp.
+  const { credential_last_attempt_at: _lastAttempt, ...textConfig } = config;
+  const { savedConfig, ...textCredentials } = text.credentials;
+  return {
+    personaId: persona.persona_id,
+    transcripts,
+    textOverrideId,
+    userId,
+    text: {
+      llm,
+      textConfig,
+      textCredentials,
+      revision: savedConfig.credential_revision,
+      fallback_chain,
+      fallback_llms,
+    },
+    stt: transcription.targets,
+    speech: {
+      source: speech.source,
+      target: speech.target,
+      hasReferenceTranscript: speech.hasReferenceTranscript,
+      chatterbox: speech.chatterbox,
+      serverConnectionId: speech.routing.serverConnectionId,
+    },
+  };
+}
+
+class VoiceWarmupRefusal extends Error {
+  constructor(public readonly issue: string) {
+    super(issue);
+  }
+}
+
+type WarmupTarget =
+  | { kind: "hosted-model"; model: { provider: string; codename: string }; owner: { kind: string } }
+  | { kind: "custom-endpoint"; endpoint: { label: string } };
+
+function warmupTargetLabel(target: WarmupTarget | null | undefined): string {
+  if (!target) return "none";
+  return target.kind === "hosted-model"
+    ? `${target.model.provider}:${target.model.codename} (${target.owner.kind})`
+    : target.endpoint.label;
+}
+
+async function runWarmupStage(
+  stage: "text" | "stt" | "speech",
+  ms: number,
+  parent: AbortSignal,
+  route: { serverId: number; targets: string[] },
+  run: (signal: AbortSignal) => Promise<void>,
+): Promise<string | undefined> {
+  if (parent.aborted) return "room_changed";
+  const deadline = AbortSignal.timeout(ms);
+  const signal = AbortSignal.any([parent, deadline]);
+  const aborted = Promise.withResolvers<void>();
+  const onAbort = () => aborted.reject(signal.reason);
+  signal.addEventListener("abort", onAbort, { once: true });
+  try {
+    await Promise.race([run(signal), aborted.promise]);
+  } catch (error) {
+    if (parent.aborted) return "room_changed";
+    if (deadline.aborted) {
+      log.warn("Voice warm-up stage timed out", undefined, {
+        serverId: route.serverId,
+        metadata: { stage, timeoutMs: ms, targets: route.targets },
+      });
+      return `${stage}_timeout`;
+    }
+    if (error instanceof VoiceWarmupRefusal) return error.issue;
+    throw error;
+  } finally {
+    signal.removeEventListener("abort", onAbort);
+  }
+}
+
+export async function warmVoiceJoin(
+  ready: ReadyVoiceJoin,
+  room: VoiceChannel,
+  caller: GuildMember,
+  signal: AbortSignal,
+  canRequest: () => Promise<boolean>,
+  transcriptionProbe: TranscriptionProbe,
+): Promise<string | undefined> {
+  const { persona, text, transcription, speech, userId } = ready;
+  const serverId = persona.server_id;
+  const textTarget = `${text.state.llm.llm_provider}:${text.state.llm.llm_codename} (${text.credentials.source})`;
+  const textRoute = { serverId, targets: [textTarget] };
+  const textIssue = await runWarmupStage("text", TEXT_WARMUP_MS, signal, textRoute, async (stageSignal) => {
+    const probe = (route: typeof text) =>
+      probeVoiceTextRoute({
+        room,
+        state: route.state,
+        credentials: route.credentials,
+        callerDiscId: caller.id,
+        userId,
+        signal: stageSignal,
+        canRequest,
+      });
+    let result = await probe(text);
+    if (result !== "ready" && text.credentials.source === "personal" && (await canRequest()) && !stageSignal.aborted) {
+      const policy = await loadSpeechRoutingPolicy(persona.server_id, userId);
+      if (policy.serverAllowed && policy.fallbackEnabled) {
+        if (await ready.serverRouteOnCooldown()) throw new VoiceWarmupRefusal("caller_cooldown");
+        const fallback = await resolveVoiceServerText(persona, room, ready.textOverrideId);
+        if (fallback.invocation && (await canRequest())) result = await probe(fallback);
+      }
+    }
+    if (result !== "ready") throw new VoiceWarmupRefusal(result === "spend" ? "text_spend" : "text_warm_failed");
+  });
+  if (textIssue || !(await canRequest())) return textIssue ?? "room_changed";
+
+  const sttRoute = { serverId, targets: transcription.targets.map(warmupTargetLabel) };
+  const sttIssue = await runWarmupStage("stt", STT_WARMUP_MS, signal, sttRoute, async (stageSignal) => {
+    const result = await transcribeAudioBuffer({
+      serverId: persona.server_id,
+      userId: userId ?? undefined,
+      targets: transcription.targets,
+      mayAttempt: canRequest,
+      audioBuffer: WARMUP_WAV,
+      filename: "voice-readiness.wav",
+      mimeType: "audio/wav",
+      abortSignal: stageSignal,
+    });
+    if (result.failureReason && result.failureReason !== "empty_transcript") {
+      throw new VoiceWarmupRefusal(result.failureReason === "missing_api_key" ? "stt_key" : "stt_warm_failed");
+    }
+  });
+  if (sttIssue || !(await canRequest())) return sttIssue ?? "room_changed";
+  for (const target of transcription.targets) {
+    if (!(await canRequest()) || signal.aborted) return "room_changed";
+    await probeTranscriptionStream(target, { serverId, userId: userId ?? undefined }, signal, transcriptionProbe);
+  }
+  if (!(await canRequest()) || signal.aborted) return "room_changed";
+
+  const speechRoute = { serverId, targets: [warmupTargetLabel(speech.target)] };
+  return runWarmupStage("speech", SPEECH_WARMUP_MS, signal, speechRoute, async (stageSignal) => {
+    const endpoint = speech.target?.endpoint ?? null;
+    const result = await synthesizeVoiceMessage({
+      ...speech,
+      endpoint,
+      endpointApiKey: speech.target?.apiKey ?? "",
+      script: endpoint && isIrodoriTtsEndpoint(endpoint) ? "準備できたよ。" : "Ready.",
+      spokenReply: true,
+      abortSignal: stageSignal,
+      consumeAudio: createVoiceAudioConsumer(async () => {}),
+    });
+    if (!result.success) {
+      if (speech.target?.endpoint) {
+        await reportProviderFailure({
+          summary: "Custom voice warm-up failed",
+          errorType: "VoiceSpeechWarmupFailed",
+          error: result.errorKind,
+          detail: result.details,
+          expected: result.errorKind !== "invalid_response",
+          serverId: persona.server_id,
+          userId,
+          dimensions: { provider: result.backendKey },
+          redactValues: [speech.target.apiKey],
+        });
+      }
+      throw new VoiceWarmupRefusal(
+        result.requestDenied
+          ? "speech_spend"
+          : isElevenLabsVoiceFailure(result.errorKind)
+            ? result.errorKind
+            : "speech_warm_failed",
+      );
+    }
+    if (result.audioBuffer) {
+      try {
+        const pcm = await decodeAudioToVoicePcm(result.audioBuffer, stageSignal);
+        if (!pcm.length) throw new Error("Empty synthesis");
+      } catch {
+        throw new VoiceWarmupRefusal("speech_warm_failed");
+      }
+    }
+  });
+}

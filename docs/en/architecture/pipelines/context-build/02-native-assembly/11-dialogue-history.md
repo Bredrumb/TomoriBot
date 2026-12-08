@@ -27,6 +27,16 @@ flowchart TD
   resolver, so the instruction to call `read_file` appears only when the turn exposes it; otherwise the
   hint says the contents are unavailable. The filename and media ID are filled in after expansion, so a
   filename is never parsed as a macro.
+- **Sticker hints**: a message carrying a sticker or custom expression gets a `[System: ...]` part
+  from `STICKER_HINT_TEMPLATE` that names it and `{sticker_tool}`, so the persona notices it can
+  answer in kind. Native stickers carry their name on the image attachment. History simplification
+  turns the bare sticker CDN link a persona webhook posts into that named image, so the persona never
+  sees its own sticker as a link to copy. Custom expressions are recognized from the sticker list's
+  expressions: stored media by its `expression-<id>` filename, link expressions by their exact link.
+  The native builder adds the hint only when the
+  [server sticker list](/architecture/pipelines/context-build/02-native-assembly/05-server-stickers/)
+  is in the prompt, which keeps it out of DMs, impersonation, and servers with nothing sendable.
+  Names fill in after macro expansion, so a sticker name is never parsed as a macro.
 - **Deterministic humanization**: When the Force Lowercase or Punctuation Splits toggle is on, model-role historical turns pass through `applyStableHumanizer`. It applies only the deterministic casing and semicolon normalization those toggles imply, never the randomized comma noise, preserving prefix stability for provider prompt caching.
 
 NovelAI reads the item's `completionText` projection. History simplification preserves original
