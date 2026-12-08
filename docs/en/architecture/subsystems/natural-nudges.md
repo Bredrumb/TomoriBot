@@ -69,8 +69,9 @@ flowchart TD
   proc --> heat["heat → idle nudges per day → due time, level's daily cap, waking hours"]
   heat --> lull["lull: effective channels quiet for 1-3 hours (gateway lastMessageId)"]
   lull --> replied["drop channels whose last idle opener has no human reply since;<br/>awaiting_reply abort and backoff when none remain"]
-  replied --> model["planner model: llm_id, else chat model;<br/>no_model abort and backoff unless it resolves"]
-  model --> persona["persona raffle → persona scope filter →<br/>channel sample → channel/tool eligibility"]
+  replied --> scan["inspect up to six channels per tick →<br/>skip channels with a persona's latest message or unreadable history"]
+  scan --> model["planner model: llm_id, else chat model;<br/>no_model abort and backoff unless it resolves"]
+  model --> persona["persona raffle among personas allowed in the sample →<br/>persona scope filter → channel/tool eligibility"]
   persona --> cat["category raffle → target lottery when required →<br/>full prerequisites → weighted nudge shortlist<br/>(Play Scene: one shared partner draw and compatible channels)"]
   cat --> detached["detached: planIdleNudge → recheckBeforeSend →<br/>tomoriChat({ naturalNudge, sceneTurn? })"]
   detached --> rows["fire row + one agenda row per speaker"]
@@ -121,8 +122,8 @@ times. Token and model stats still record.
   keys of the last 14 days, minus Channel Rules `rp_channel_ids`. `channel_turn` is recorded beside
   `active_hour` with the channel ID (a thread's parent), and turns that borrow a trigger skip it, so
   only human-triggered turns make a channel eligible. 14 days is heat's horizon; with stat tracking
-  off, the automatic set stays empty along with heat. Idle planning excludes channels where the bot
-  lacks send permission, and channels whose last idle opener has no human reply after it
+  off, the automatic set stays empty along with heat. Idle planning requires the bot to view, read,
+  and send in the channel. It also excludes channels whose last idle opener has no human reply after it
   (`loadLatestIdleOpeners` with `hasHumanReplyAfter`). The pending verdict covers only the server's
   newest opener for 12 hours, so this per-channel check is what stops a nudge from landing on an
   ignored one. `hasHumanReplyAfter`, which also decides that verdict, reads the page right after the
@@ -130,7 +131,10 @@ times. Token and model stats still record.
   past a long run of bot messages. Webhook messages count as replies only when they resolve to a
   member through message-proxy attribution. The processor remembers a found reply per channel and
   opener, so a reopened channel is not re-read on every lull. Fire-time admission still enforces send permission, the channel whitelist,
-  and persona access.
+  and persona access. The scan checks up to six channels per server per tick. It skips channels where
+  a persona spoke last or history is unavailable. An empty batch continues with the uninspected
+  channels on the next tick. Only a batch with an eligible channel reaches model resolution and the
+  persona raffle.
 - **Channel purpose**: Phase B receives each offered channel's name, description (Discord topic),
   and recent messages. The planner must fit the opener and agenda to the channel's purpose, even
   when recent messages drift off topic, and decline if no offered nudge and channel fit.
@@ -232,9 +236,9 @@ activity still controls dormancy.
   note and presence write, and nudge turns also skip the "continue your last message" directive. Deliberate Tool Mode admits the idle nudge's tools from
   `naturalNudge.toolNames`, because no human message carries their trigger words.
 - **The anchor uses current history.** The runner borrows the newest surviving message, including
-  messages posted during planning. The placeholder is sent only when the history read succeeds and
-  comes back empty, and it is deleted again before the turn starts, so the turn borrows a message
-  object whose blank line is already gone from the channel.
+  messages posted during planning. If the newest message is from a persona, the runner aborts.
+  The runner sends a placeholder only when the history read succeeds and comes back empty, then
+  deletes it before the turn starts.
 - **Private channels plan alone.** The shared `getChannelPrivacyReason` check includes restricted
   Discord audiences, private threads, unresolved audiences, and the manual private channel list.
   A private channel is offered to the planner by itself, so its history never shapes a nudge in
@@ -383,6 +387,7 @@ flowchart TD
   (held to ½-4), then by the frequency level, and nothing counts below heat 1. Any check that does
   not fire rests the channel before a new roll: 10 minutes, doubling with each empty check in a row up
   to 3 hours, and a fire resets it. A restart only resets the counts.
+  Persona messages reset the counter and cancel an open check. Matrix member relays leave both alone.
 - **Check budget.** `ActiveNudgeCheckBudget` caps checker calls per server per server-day (10, 20, 40,
   or 60 by level, including format retries and re-matches), because the fire cap never stops checks
   that find nothing. A text-model checker that answers HTTP 429 pauses the whole server for 3 hours, since the quota

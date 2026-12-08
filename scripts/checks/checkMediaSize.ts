@@ -4,8 +4,9 @@ import {
   formatBytes,
   listInScopeMedia,
   listOversizedTrackedFiles,
+  GATE_PREFIXES,
   REPO_FILE_LIMIT_BYTES,
-  SCOPE_PREFIXES,
+  SITE_MEDIA_PREFIXES,
 } from "../lib/media";
 
 config({ quiet: true });
@@ -26,7 +27,12 @@ function reportMediaOffenders(): boolean {
   console.error(
     "\n  Run `bun run compress-media` to shrink these in place (lossless re-encode, downscaling oversized art to fit).",
   );
-  console.error(`  Scanned scopes: ${SCOPE_PREFIXES.join(", ")}`);
+  if (offenders.some(({ path }) => SITE_MEDIA_PREFIXES.some((prefix) => path.startsWith(prefix)))) {
+    console.error(
+      "  compress-media skips docs and landing media: convert those to WebP or MP3, or resize them by hand.",
+    );
+  }
+  console.error(`  Scanned scopes: ${GATE_PREFIXES.join(", ")}`);
   return false;
 }
 

@@ -25,14 +25,14 @@ Los tiempos indican tanto el tiempo de generación completo (segundos totales tr
 
 | Motor | Nativo de Windows<sup>(1)</sup><br/>(RTX 4070 Ti SUPER) | Linux / WSL2 | macOS<br/>(Apple Silicon) | Muestra de audio |
 |---|---|---|---|---|
-| [Fish Audio S2 Pro](/self-hosting/local-endpoints/text-to-speech/fishs2/) | ~8-10 min<sup>(2)</sup><br/>*(~65× RTF)* | Sin probar | Sin probar | <audio controls preload="none" src="/audio/tts/fish-s2-pro.wav"></audio> |
-| [Chatterbox (Turbo, predeterminado)](/self-hosting/local-endpoints/text-to-speech/chatterbox/) | ~5.0s *(clip de 8.7s)*<br/>0.57× RTF | Sin probar | Sin probar | <audio controls preload="none" src="/audio/tts/chatterbox-turbo.wav"></audio> |
-| [Chatterbox (Nano)](/self-hosting/local-endpoints/text-to-speech/chatterbox/) | ~3.0s *(clip de 8.0s)*<br/>0.38× RTF | Sin probar | Sin probar | <audio controls preload="none" src="/audio/tts/chatterbox-nano.wav"></audio> |
-| [Chatterbox (Estándar)](/self-hosting/local-endpoints/text-to-speech/chatterbox/) | ~6.0s *(clip de 7.8s)*<br/>0.77× RTF | Sin probar | Sin probar | <audio controls preload="none" src="/audio/tts/chatterbox.wav"></audio> |
-| [MOSS-TTS](/self-hosting/local-endpoints/text-to-speech/moss/) | ~12.0s *(clip de 8.8s)*<br/>1.36× RTF | Sin probar | Sin probar | <audio controls preload="none" src="/audio/tts/moss-tts.wav"></audio> |
-| [CosyVoice 3](/self-hosting/local-endpoints/text-to-speech/cosyvoice3/) | ~6.0s *(clip de 13.9s)*<br/>0.43× RTF | Sin probar | Sin probar | <audio controls preload="none" src="/audio/tts/cosy-voice-3.wav"></audio> |
-| [VoxCPM2](/self-hosting/local-endpoints/text-to-speech/voxcpm2/) | ~8.0s *(clip de 7.4s)*<br/>1.09× RTF | Sin probar | Sin probar | <audio controls preload="none" src="/audio/tts/voxcpm2.wav"></audio> |
-| [Qwen3-TTS](/self-hosting/local-endpoints/text-to-speech/qwen3tts/) | ~10.0s *(clip de 9.2s)*<br/>1.09× RTF | Sin probar | Sin probar | <audio controls preload="none" src="/audio/tts/qwen3-tts.wav"></audio> |
+| [Fish Audio S2 Pro](/self-hosting/local-endpoints/text-to-speech/fishs2/) | ~8-10 min<sup>(2)</sup><br/>*(~65× RTF)* | Sin probar | Sin probar | <audio controls preload="none" src="/audio/tts/fish-s2-pro.mp3"></audio> |
+| [Chatterbox (Turbo, predeterminado)](/self-hosting/local-endpoints/text-to-speech/chatterbox/) | ~5.0s *(clip de 8.7s)*<br/>0.57× RTF | Sin probar | Sin probar | <audio controls preload="none" src="/audio/tts/chatterbox-turbo.mp3"></audio> |
+| [Chatterbox (Nano)](/self-hosting/local-endpoints/text-to-speech/chatterbox/) | ~3.0s *(clip de 8.0s)*<br/>0.38× RTF | Sin probar | Sin probar | <audio controls preload="none" src="/audio/tts/chatterbox-nano.mp3"></audio> |
+| [Chatterbox (Estándar)](/self-hosting/local-endpoints/text-to-speech/chatterbox/) | ~6.0s *(clip de 7.8s)*<br/>0.77× RTF | Sin probar | Sin probar | <audio controls preload="none" src="/audio/tts/chatterbox.mp3"></audio> |
+| [MOSS-TTS](/self-hosting/local-endpoints/text-to-speech/moss/) | ~12.0s *(clip de 8.8s)*<br/>1.36× RTF | Sin probar | Sin probar | <audio controls preload="none" src="/audio/tts/moss-tts.mp3"></audio> |
+| [CosyVoice 3](/self-hosting/local-endpoints/text-to-speech/cosyvoice3/) | ~6.0s *(clip de 13.9s)*<br/>0.43× RTF | Sin probar | Sin probar | <audio controls preload="none" src="/audio/tts/cosy-voice-3.mp3"></audio> |
+| [VoxCPM2](/self-hosting/local-endpoints/text-to-speech/voxcpm2/) | ~8.0s *(clip de 7.4s)*<br/>1.09× RTF | Sin probar | Sin probar | <audio controls preload="none" src="/audio/tts/voxcpm2.mp3"></audio> |
+| [Qwen3-TTS](/self-hosting/local-endpoints/text-to-speech/qwen3tts/) | ~10.0s *(clip de 9.2s)*<br/>1.09× RTF | Sin probar | Sin probar | <audio controls preload="none" src="/audio/tts/qwen3-tts.mp3"></audio> |
 
 - <sup>(1)</sup> **Entorno de prueba**: NVIDIA GeForce RTX 4070 Ti SUPER (16 GB GDDR6X, Ada Lovelace) en Windows 11 (ejecución nativa) utilizando una muestra de audio de referencia mono de 24 kHz y 26.6 segundos con transcripción literal coincidente.
 - <sup>(2)</sup> **Fish Audio S2 Pro**: La ejecución en Windows opera en modo eager sin compilar (~65× RTF) debido a la latencia de lanzamiento del kernel CUDA en sus evaluaciones de 76 capas por token. Se recomienda ejecutar en Linux o WSL2 con la fusión del compilador OpenAI Triton (`torch.compile`) para evitar este cuello de botella.
@@ -49,7 +49,7 @@ Los tiempos indican tanto el tiempo de generación completo (segundos totales tr
 
 | Motor | Nativo de Windows<sup>(1)</sup><br/>(RTX 4070 Ti SUPER) | Linux / WSL2 | macOS<br/>(Apple Silicon) | Muestra de audio |
 |---|---|---|---|---|
-| [IrodoriTTS](/self-hosting/local-endpoints/text-to-speech/irodoritts/) | ~4.0s *(clip de 8.5s)*<br/>0.47× RTF | Sin probar | Sin probar | <audio controls preload="none" src="/audio/tts/irodori.wav"></audio> |
+| [IrodoriTTS](/self-hosting/local-endpoints/text-to-speech/irodoritts/) | ~4.0s *(clip de 8.5s)*<br/>0.47× RTF | Sin probar | Sin probar | <audio controls preload="none" src="/audio/tts/irodori.mp3"></audio> |
 
 - <sup>(1)</sup> Medido en el mismo entorno de prueba con RTX 4070 Ti SUPER en Windows 11.
 

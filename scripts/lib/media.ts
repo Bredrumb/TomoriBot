@@ -29,6 +29,11 @@ export const MEDIA_EXTENSIONS = new Set([
 
 export const SCOPE_PREFIXES = ["src/db/seed/catalog/personas/", "assets/img/"];
 
+// Gated but excluded from compress-media because its 768 px downscale would blur docs screenshots.
+export const SITE_MEDIA_PREFIXES = ["apps/docs/public/", "apps/landing/public/"];
+
+export const GATE_PREFIXES = [...SCOPE_PREFIXES, ...SITE_MEDIA_PREFIXES];
+
 export const PERSONA_PREFIX = "src/db/seed/catalog/personas/";
 
 // Intentionally excluded from SCOPE_PREFIXES because release cards are web showcase art outside the 1 MB gate, though
@@ -86,9 +91,9 @@ export type MediaFile = { path: string; size: number; isPersona: boolean };
 // is committed.
 export function listInScopeMedia(): MediaFile[] {
   const tracked = listTrackedFiles().filter(
-    (path) => SCOPE_PREFIXES.some((prefix) => path.startsWith(prefix)) && MEDIA_EXTENSIONS.has(extensionOf(path)),
+    (path) => GATE_PREFIXES.some((prefix) => path.startsWith(prefix)) && MEDIA_EXTENSIONS.has(extensionOf(path)),
   );
-  const untracked = listUntrackedInScopePaths(SCOPE_PREFIXES).filter((path) => MEDIA_EXTENSIONS.has(extensionOf(path)));
+  const untracked = listUntrackedInScopePaths(GATE_PREFIXES).filter((path) => MEDIA_EXTENSIONS.has(extensionOf(path)));
 
   // Merge, deduplicate by path (a file staged but not committed appears in both).
   const seen = new Set<string>();

@@ -25,14 +25,14 @@ Thời gian đo lường báo cáo cả toàn bộ thời gian tạo (tổng s�
 
 | Engine | Windows Native<sup>(1)</sup><br/>(RTX 4070 Ti SUPER) | Linux / WSL2 | macOS<br/>(Apple Silicon) | Mẫu âm thanh |
 |---|---|---|---|---|
-| [Fish Audio S2 Pro](/self-hosting/local-endpoints/text-to-speech/fishs2/) | ~8-10 phút<sup>(2)</sup><br/>*(~65× RTF)* | Chưa thử nghiệm | Chưa thử nghiệm | <audio controls preload="none" src="/audio/tts/fish-s2-pro.wav"></audio> |
-| [Chatterbox (Turbo, Mặc định)](/self-hosting/local-endpoints/text-to-speech/chatterbox/) | ~5.0s *(clip 8.7s)*<br/>0.57× RTF | Chưa thử nghiệm | Chưa thử nghiệm | <audio controls preload="none" src="/audio/tts/chatterbox-turbo.wav"></audio> |
-| [Chatterbox (Nano)](/self-hosting/local-endpoints/text-to-speech/chatterbox/) | ~3.0s *(clip 8.0s)*<br/>0.38× RTF | Chưa thử nghiệm | Chưa thử nghiệm | <audio controls preload="none" src="/audio/tts/chatterbox-nano.wav"></audio> |
-| [Chatterbox (Tiêu chuẩn)](/self-hosting/local-endpoints/text-to-speech/chatterbox/) | ~6.0s *(clip 7.8s)*<br/>0.77× RTF | Chưa thử nghiệm | Chưa thử nghiệm | <audio controls preload="none" src="/audio/tts/chatterbox.wav"></audio> |
-| [MOSS-TTS](/self-hosting/local-endpoints/text-to-speech/moss/) | ~12.0s *(clip 8.8s)*<br/>1.36× RTF | Chưa thử nghiệm | Chưa thử nghiệm | <audio controls preload="none" src="/audio/tts/moss-tts.wav"></audio> |
-| [CosyVoice 3](/self-hosting/local-endpoints/text-to-speech/cosyvoice3/) | ~6.0s *(clip 13.9s)*<br/>0.43× RTF | Chưa thử nghiệm | Chưa thử nghiệm | <audio controls preload="none" src="/audio/tts/cosy-voice-3.wav"></audio> |
-| [VoxCPM2](/self-hosting/local-endpoints/text-to-speech/voxcpm2/) | ~8.0s *(clip 7.4s)*<br/>1.09× RTF | Chưa thử nghiệm | Chưa thử nghiệm | <audio controls preload="none" src="/audio/tts/voxcpm2.wav"></audio> |
-| [Qwen3-TTS](/self-hosting/local-endpoints/text-to-speech/qwen3tts/) | ~10.0s *(clip 9.2s)*<br/>1.09× RTF | Chưa thử nghiệm | Chưa thử nghiệm | <audio controls preload="none" src="/audio/tts/qwen3-tts.wav"></audio> |
+| [Fish Audio S2 Pro](/self-hosting/local-endpoints/text-to-speech/fishs2/) | ~8-10 phút<sup>(2)</sup><br/>*(~65× RTF)* | Chưa thử nghiệm | Chưa thử nghiệm | <audio controls preload="none" src="/audio/tts/fish-s2-pro.mp3"></audio> |
+| [Chatterbox (Turbo, Mặc định)](/self-hosting/local-endpoints/text-to-speech/chatterbox/) | ~5.0s *(clip 8.7s)*<br/>0.57× RTF | Chưa thử nghiệm | Chưa thử nghiệm | <audio controls preload="none" src="/audio/tts/chatterbox-turbo.mp3"></audio> |
+| [Chatterbox (Nano)](/self-hosting/local-endpoints/text-to-speech/chatterbox/) | ~3.0s *(clip 8.0s)*<br/>0.38× RTF | Chưa thử nghiệm | Chưa thử nghiệm | <audio controls preload="none" src="/audio/tts/chatterbox-nano.mp3"></audio> |
+| [Chatterbox (Tiêu chuẩn)](/self-hosting/local-endpoints/text-to-speech/chatterbox/) | ~6.0s *(clip 7.8s)*<br/>0.77× RTF | Chưa thử nghiệm | Chưa thử nghiệm | <audio controls preload="none" src="/audio/tts/chatterbox.mp3"></audio> |
+| [MOSS-TTS](/self-hosting/local-endpoints/text-to-speech/moss/) | ~12.0s *(clip 8.8s)*<br/>1.36× RTF | Chưa thử nghiệm | Chưa thử nghiệm | <audio controls preload="none" src="/audio/tts/moss-tts.mp3"></audio> |
+| [CosyVoice 3](/self-hosting/local-endpoints/text-to-speech/cosyvoice3/) | ~6.0s *(clip 13.9s)*<br/>0.43× RTF | Chưa thử nghiệm | Chưa thử nghiệm | <audio controls preload="none" src="/audio/tts/cosy-voice-3.mp3"></audio> |
+| [VoxCPM2](/self-hosting/local-endpoints/text-to-speech/voxcpm2/) | ~8.0s *(clip 7.4s)*<br/>1.09× RTF | Chưa thử nghiệm | Chưa thử nghiệm | <audio controls preload="none" src="/audio/tts/voxcpm2.mp3"></audio> |
+| [Qwen3-TTS](/self-hosting/local-endpoints/text-to-speech/qwen3tts/) | ~10.0s *(clip 9.2s)*<br/>1.09× RTF | Chưa thử nghiệm | Chưa thử nghiệm | <audio controls preload="none" src="/audio/tts/qwen3-tts.mp3"></audio> |
 
 - <sup>(1)</sup> **Môi trường thử nghiệm**: NVIDIA GeForce RTX 4070 Ti SUPER (16 GB GDDR6X, Ada Lovelace) trên Windows 11 (thực thi gốc) sử dụng mẫu âm thanh tham chiếu mono 24 kHz dài 26.6 giây với bản ghi văn bản khớp từng từ.
 - <sup>(2)</sup> **Fish Audio S2 Pro**: Thực thi trên Windows chạy ở eager mode chưa biên dịch (~65× RTF) do độ trễ khởi chạy CUDA kernel qua 76 lần đánh giá layer cho mỗi token. Khuyến nghị chạy trên Linux hoặc WSL2 với OpenAI Triton compiler fusion (`torch.compile`) để tránh nghẽn dispatch này.
@@ -49,7 +49,7 @@ Thời gian đo lường báo cáo cả toàn bộ thời gian tạo (tổng s�
 
 | Engine | Windows Native<sup>(1)</sup><br/>(RTX 4070 Ti SUPER) | Linux / WSL2 | macOS<br/>(Apple Silicon) | Mẫu âm thanh |
 |---|---|---|---|---|
-| [IrodoriTTS](/self-hosting/local-endpoints/text-to-speech/irodoritts/) | ~4.0s *(clip 8.5s)*<br/>0.47× RTF | Chưa thử nghiệm | Chưa thử nghiệm | <audio controls preload="none" src="/audio/tts/irodori.wav"></audio> |
+| [IrodoriTTS](/self-hosting/local-endpoints/text-to-speech/irodoritts/) | ~4.0s *(clip 8.5s)*<br/>0.47× RTF | Chưa thử nghiệm | Chưa thử nghiệm | <audio controls preload="none" src="/audio/tts/irodori.mp3"></audio> |
 
 - <sup>(1)</sup> Được đo lường trong cùng môi trường thử nghiệm RTX 4070 Ti SUPER Windows 11.
 

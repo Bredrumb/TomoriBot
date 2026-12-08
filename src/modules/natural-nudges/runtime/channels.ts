@@ -6,11 +6,10 @@ import {
   type GuildTextBasedChannel,
   type Message,
 } from "discord.js";
-import type { TomoriState } from "@/types/db/schema";
 import { getCachedBlacklistStatus, getCachedPrivacyLevel } from "@/utils/cache/userCache";
 import { PrivacyLevel } from "@/types/db/schema";
-import { verifyMessageWebhook } from "@/utils/chat/webhookIdentity";
-import { findLastPersonaTurnBlock } from "@/utils/discord/personaTurnDetection";
+import { isMatrixBridgeWebhookUsername } from "@/utils/bridges";
+import { getCachedImpersonatedUserIdForWebhook, verifyMessageWebhook } from "@/utils/chat/webhookIdentity";
 import { classifySendFailure, getBlockedSendReason, noteSendFailure } from "@/utils/discord/stream/sendFailureCache";
 import { log } from "@/utils/misc/logger";
 import { resolveMessageProxyMessageIdentitiesForHistory } from "@/utils/messageProxy/historyAttribution";
@@ -57,7 +56,17 @@ export async function resolveAllowedChannels(client: Client, channelIds: readonl
     const channel = client.channels.cache.get(channelId) ?? (await fetchUncachedChannel(client, channelId));
     if (!channel || channel.type !== ChannelType.GuildText) continue;
     const me = channel.guild.members.me;
-    if (!me || !channel.permissionsFor(me)?.has(PermissionFlagsBits.SendMessages)) continue;
+    if (
+      !me ||
+      !channel
+        .permissionsFor(me)
+        ?.has([
+          PermissionFlagsBits.ViewChannel,
+          PermissionFlagsBits.ReadMessageHistory,
+          PermissionFlagsBits.SendMessages,
+        ])
+    )
+      continue;
     const lastMessageId = channel.lastMessageId ?? null;
     channels.push({
       channel,
@@ -67,15 +76,13 @@ export async function resolveAllowedChannels(client: Client, channelIds: readonl
   return channels;
 }
 
-export async function fetchRecentMessages(channel: GuildTextBasedChannel, limit: number): Promise<Message[]> {
+export async function fetchRecentMessages(channel: GuildTextBasedChannel, limit: number): Promise<Message[] | null> {
   try {
     const fetched = await channel.messages.fetch({ limit });
-    const messages = [...fetched.values()].sort((left, right) => left.createdTimestamp - right.createdTimestamp);
-    await Promise.all(messages.filter((message) => message.webhookId).map((message) => verifyMessageWebhook(message)));
-    return messages;
+    return [...fetched.values()].sort((left, right) => left.createdTimestamp - right.createdTimestamp);
   } catch (error) {
     log.warn(`Natural Nudges: failed to read history for channel ${channel.id}`, error);
-    return [];
+    return null;
   }
 }
 
@@ -85,18 +92,21 @@ export function isHumanMessage(message: Message): boolean {
   return !message.author.bot && !message.webhookId && !message.system;
 }
 
-export function isHangingConversation(
-  messages: readonly Message[],
-  allPersonas: TomoriState[],
-  clientUserId: string | undefined,
-  now: Date,
-): boolean {
+export async function isPersonaMessage(message: Message, clientUserId: string | undefined): Promise<boolean> {
+  if (message.system) return false;
+  if (!message.webhookId) return clientUserId !== undefined && message.author.id === clientUserId;
+  if (
+    getCachedImpersonatedUserIdForWebhook(message.webhookId) ||
+    isMatrixBridgeWebhookUsername(message.author.username)
+  )
+    return false;
+  return verifyMessageWebhook(message);
+}
+
+export function isHangingConversation(messages: readonly Message[], now: Date): boolean {
   const newest = messages.at(-1);
   if (!newest || now.getTime() - newest.createdTimestamp > HANGING_MAX_AGE_MS) return false;
-  if (messages.filter(isHumanMessage).length < HANGING_MIN_HUMAN_MESSAGES) return false;
-  if (isHumanMessage(newest)) return true;
-  const block = findLastPersonaTurnBlock({ messages: [...messages], allPersonas, clientUserId });
-  return block.blockMessages.includes(newest);
+  return isHumanMessage(newest) && messages.filter(isHumanMessage).length >= HANGING_MIN_HUMAN_MESSAGES;
 }
 
 async function includesMemberMessage(messages: readonly Message[]): Promise<boolean> {

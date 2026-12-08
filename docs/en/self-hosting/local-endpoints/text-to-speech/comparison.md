@@ -25,14 +25,14 @@ Timings report both full generation time (total wall-clock seconds from request 
 
 | Engine | Windows Native<sup>(1)</sup><br/>(RTX 4070 Ti SUPER) | Linux / WSL2 | macOS<br/>(Apple Silicon) | Audio Sample |
 |---|---|---|---|---|
-| [Fish Audio S2 Pro](/en/self-hosting/local-endpoints/text-to-speech/fishs2/) | ~8-10 min<sup>(2)</sup><br/>*(~65× RTF)* | Untested | Untested | <audio controls preload="none" src="/audio/tts/fish-s2-pro.wav"></audio> |
-| [Chatterbox (Turbo, Default)](/en/self-hosting/local-endpoints/text-to-speech/chatterbox/) | ~5.0s *(8.7s clip)*<br/>0.57× RTF | Untested | Untested | <audio controls preload="none" src="/audio/tts/chatterbox-turbo.wav"></audio> |
-| [Chatterbox (Nano)](/en/self-hosting/local-endpoints/text-to-speech/chatterbox/) | ~3.0s *(8.0s clip)*<br/>0.38× RTF | Untested | Untested | <audio controls preload="none" src="/audio/tts/chatterbox-nano.wav"></audio> |
-| [Chatterbox (Standard)](/en/self-hosting/local-endpoints/text-to-speech/chatterbox/) | ~6.0s *(7.8s clip)*<br/>0.77× RTF | Untested | Untested | <audio controls preload="none" src="/audio/tts/chatterbox.wav"></audio> |
-| [MOSS-TTS](/en/self-hosting/local-endpoints/text-to-speech/moss/) | ~12.0s *(8.8s clip)*<br/>1.36× RTF | Untested | Untested | <audio controls preload="none" src="/audio/tts/moss-tts.wav"></audio> |
-| [CosyVoice 3](/en/self-hosting/local-endpoints/text-to-speech/cosyvoice3/) | ~6.0s *(13.9s clip)*<br/>0.43× RTF | Untested | Untested | <audio controls preload="none" src="/audio/tts/cosy-voice-3.wav"></audio> |
-| [VoxCPM2](/en/self-hosting/local-endpoints/text-to-speech/voxcpm2/) | ~8.0s *(7.4s clip)*<br/>1.09× RTF | Untested | Untested | <audio controls preload="none" src="/audio/tts/voxcpm2.wav"></audio> |
-| [Qwen3-TTS](/en/self-hosting/local-endpoints/text-to-speech/qwen3tts/) | ~10.0s *(9.2s clip)*<br/>1.09× RTF | Untested | Untested | <audio controls preload="none" src="/audio/tts/qwen3-tts.wav"></audio> |
+| [Fish Audio S2 Pro](/en/self-hosting/local-endpoints/text-to-speech/fishs2/) | ~8-10 min<sup>(2)</sup><br/>*(~65× RTF)* | Untested | Untested | <audio controls preload="none" src="/audio/tts/fish-s2-pro.mp3"></audio> |
+| [Chatterbox (Turbo, Default)](/en/self-hosting/local-endpoints/text-to-speech/chatterbox/) | ~5.0s *(8.7s clip)*<br/>0.57× RTF | Untested | Untested | <audio controls preload="none" src="/audio/tts/chatterbox-turbo.mp3"></audio> |
+| [Chatterbox (Nano)](/en/self-hosting/local-endpoints/text-to-speech/chatterbox/) | ~3.0s *(8.0s clip)*<br/>0.38× RTF | Untested | Untested | <audio controls preload="none" src="/audio/tts/chatterbox-nano.mp3"></audio> |
+| [Chatterbox (Standard)](/en/self-hosting/local-endpoints/text-to-speech/chatterbox/) | ~6.0s *(7.8s clip)*<br/>0.77× RTF | Untested | Untested | <audio controls preload="none" src="/audio/tts/chatterbox.mp3"></audio> |
+| [MOSS-TTS](/en/self-hosting/local-endpoints/text-to-speech/moss/) | ~12.0s *(8.8s clip)*<br/>1.36× RTF | Untested | Untested | <audio controls preload="none" src="/audio/tts/moss-tts.mp3"></audio> |
+| [CosyVoice 3](/en/self-hosting/local-endpoints/text-to-speech/cosyvoice3/) | ~6.0s *(13.9s clip)*<br/>0.43× RTF | Untested | Untested | <audio controls preload="none" src="/audio/tts/cosy-voice-3.mp3"></audio> |
+| [VoxCPM2](/en/self-hosting/local-endpoints/text-to-speech/voxcpm2/) | ~8.0s *(7.4s clip)*<br/>1.09× RTF | Untested | Untested | <audio controls preload="none" src="/audio/tts/voxcpm2.mp3"></audio> |
+| [Qwen3-TTS](/en/self-hosting/local-endpoints/text-to-speech/qwen3tts/) | ~10.0s *(9.2s clip)*<br/>1.09× RTF | Untested | Untested | <audio controls preload="none" src="/audio/tts/qwen3-tts.mp3"></audio> |
 
 - <sup>(1)</sup> **Test Environment**: NVIDIA GeForce RTX 4070 Ti SUPER (16 GB GDDR6X, Ada Lovelace) on Windows 11 (native execution) using a 26.6-second 24 kHz mono reference audio sample with matching verbatim transcript.
 - <sup>(2)</sup> **Fish Audio S2 Pro**: Windows execution runs in uncompiled eager mode (~65× RTF) due to CUDA kernel launch latency across its 76 layer evaluations per token. Running on Linux or WSL2 with OpenAI Triton compiler fusion (`torch.compile`) is recommended to avoid this dispatch stall.
@@ -49,7 +49,7 @@ Timings report both full generation time (total wall-clock seconds from request 
 
 | Engine | Windows Native<sup>(1)</sup><br/>(RTX 4070 Ti SUPER) | Linux / WSL2 | macOS<br/>(Apple Silicon) | Audio Sample |
 |---|---|---|---|---|
-| [IrodoriTTS](/en/self-hosting/local-endpoints/text-to-speech/irodoritts/) | ~4.0s *(8.5s clip)*<br/>0.47× RTF | Untested | Untested | <audio controls preload="none" src="/audio/tts/irodori.wav"></audio> |
+| [IrodoriTTS](/en/self-hosting/local-endpoints/text-to-speech/irodoritts/) | ~4.0s *(8.5s clip)*<br/>0.47× RTF | Untested | Untested | <audio controls preload="none" src="/audio/tts/irodori.mp3"></audio> |
 
 - <sup>(1)</sup> Measured in the same RTX 4070 Ti SUPER Windows 11 test environment.
 

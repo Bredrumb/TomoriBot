@@ -25,14 +25,14 @@ sidebar:
 
 | 引擎 | Windows 原生<sup>(1)</sup><br/>（RTX 4070 Ti SUPER） | Linux / WSL2 | macOS<br/>（Apple Silicon） | 音訊樣本 |
 |---|---|---|---|---|
-| [Fish Audio S2 Pro](/self-hosting/local-endpoints/text-to-speech/fishs2/) | 約 8 到 10 分鐘<sup>(2)</sup><br/>*（約 65× RTF）* | 未測試 | 未測試 | <audio controls preload="none" src="/audio/tts/fish-s2-pro.wav"></audio> |
-| [Chatterbox（Turbo，預設）](/self-hosting/local-endpoints/text-to-speech/chatterbox/) | 約 5.0 秒 *（8.7 秒片段）*<br/>0.57× RTF | 未測試 | 未測試 | <audio controls preload="none" src="/audio/tts/chatterbox-turbo.wav"></audio> |
-| [Chatterbox（Nano）](/self-hosting/local-endpoints/text-to-speech/chatterbox/) | 約 3.0 秒 *（8.0 秒片段）*<br/>0.38× RTF | 未測試 | 未測試 | <audio controls preload="none" src="/audio/tts/chatterbox-nano.wav"></audio> |
-| [Chatterbox（Standard）](/self-hosting/local-endpoints/text-to-speech/chatterbox/) | 約 6.0 秒 *（7.8 秒片段）*<br/>0.77× RTF | 未測試 | 未測試 | <audio controls preload="none" src="/audio/tts/chatterbox.wav"></audio> |
-| [MOSS-TTS](/self-hosting/local-endpoints/text-to-speech/moss/) | 約 12.0 秒 *（8.8 秒片段）*<br/>1.36× RTF | 未測試 | 未測試 | <audio controls preload="none" src="/audio/tts/moss-tts.wav"></audio> |
-| [CosyVoice 3](/self-hosting/local-endpoints/text-to-speech/cosyvoice3/) | 約 6.0 秒 *（13.9 秒片段）*<br/>0.43× RTF | 未測試 | 未測試 | <audio controls preload="none" src="/audio/tts/cosy-voice-3.wav"></audio> |
-| [VoxCPM2](/self-hosting/local-endpoints/text-to-speech/voxcpm2/) | 約 8.0 秒 *（7.4 秒片段）*<br/>1.09× RTF | 未測試 | 未測試 | <audio controls preload="none" src="/audio/tts/voxcpm2.wav"></audio> |
-| [Qwen3-TTS](/self-hosting/local-endpoints/text-to-speech/qwen3tts/) | 約 10.0 秒 *（9.2 秒片段）*<br/>1.09× RTF | 未測試 | 未測試 | <audio controls preload="none" src="/audio/tts/qwen3-tts.wav"></audio> |
+| [Fish Audio S2 Pro](/self-hosting/local-endpoints/text-to-speech/fishs2/) | 約 8 到 10 分鐘<sup>(2)</sup><br/>*（約 65× RTF）* | 未測試 | 未測試 | <audio controls preload="none" src="/audio/tts/fish-s2-pro.mp3"></audio> |
+| [Chatterbox（Turbo，預設）](/self-hosting/local-endpoints/text-to-speech/chatterbox/) | 約 5.0 秒 *（8.7 秒片段）*<br/>0.57× RTF | 未測試 | 未測試 | <audio controls preload="none" src="/audio/tts/chatterbox-turbo.mp3"></audio> |
+| [Chatterbox（Nano）](/self-hosting/local-endpoints/text-to-speech/chatterbox/) | 約 3.0 秒 *（8.0 秒片段）*<br/>0.38× RTF | 未測試 | 未測試 | <audio controls preload="none" src="/audio/tts/chatterbox-nano.mp3"></audio> |
+| [Chatterbox（Standard）](/self-hosting/local-endpoints/text-to-speech/chatterbox/) | 約 6.0 秒 *（7.8 秒片段）*<br/>0.77× RTF | 未測試 | 未測試 | <audio controls preload="none" src="/audio/tts/chatterbox.mp3"></audio> |
+| [MOSS-TTS](/self-hosting/local-endpoints/text-to-speech/moss/) | 約 12.0 秒 *（8.8 秒片段）*<br/>1.36× RTF | 未測試 | 未測試 | <audio controls preload="none" src="/audio/tts/moss-tts.mp3"></audio> |
+| [CosyVoice 3](/self-hosting/local-endpoints/text-to-speech/cosyvoice3/) | 約 6.0 秒 *（13.9 秒片段）*<br/>0.43× RTF | 未測試 | 未測試 | <audio controls preload="none" src="/audio/tts/cosy-voice-3.mp3"></audio> |
+| [VoxCPM2](/self-hosting/local-endpoints/text-to-speech/voxcpm2/) | 約 8.0 秒 *（7.4 秒片段）*<br/>1.09× RTF | 未測試 | 未測試 | <audio controls preload="none" src="/audio/tts/voxcpm2.mp3"></audio> |
+| [Qwen3-TTS](/self-hosting/local-endpoints/text-to-speech/qwen3tts/) | 約 10.0 秒 *（9.2 秒片段）*<br/>1.09× RTF | 未測試 | 未測試 | <audio controls preload="none" src="/audio/tts/qwen3-tts.mp3"></audio> |
 
 - <sup>(1)</sup> **測試環境**：Windows 11（原生執行）上的 NVIDIA GeForce RTX 4070 Ti SUPER（16 GB GDDR6X，Ada Lovelace），使用 26.6 秒 24 kHz 單聲道參考音訊樣本與相符的逐字逐字稿。
 - <sup>(2)</sup> **Fish Audio S2 Pro**：由於每個 token 需進行 76 次層評估所產生的 CUDA kernel 啟動延遲，Windows 執行以未編譯的 eager 模式運作（約 65× RTF）。建議在 Linux 或 WSL2 上搭配 OpenAI Triton 編譯器融合（`torch.compile`）執行以避免此調度停滯。
@@ -49,7 +49,7 @@ sidebar:
 
 | 引擎 | Windows 原生<sup>(1)</sup><br/>（RTX 4070 Ti SUPER） | Linux / WSL2 | macOS<br/>（Apple Silicon） | 音訊樣本 |
 |---|---|---|---|---|
-| [IrodoriTTS](/self-hosting/local-endpoints/text-to-speech/irodoritts/) | 約 4.0 秒 *（8.5 秒片段）*<br/>0.47× RTF | 未測試 | 未測試 | <audio controls preload="none" src="/audio/tts/irodori.wav"></audio> |
+| [IrodoriTTS](/self-hosting/local-endpoints/text-to-speech/irodoritts/) | 約 4.0 秒 *（8.5 秒片段）*<br/>0.47× RTF | 未測試 | 未測試 | <audio controls preload="none" src="/audio/tts/irodori.mp3"></audio> |
 
 - <sup>(1)</sup> 在相同的 RTX 4070 Ti SUPER Windows 11 測試環境中測量。
 
