@@ -17,6 +17,7 @@ import { mapPatreonMemberPayloadToSupporterState } from "@/modules/supporter-bil
 import { persistPatreonMemberState } from "@/modules/supporter-billing/patreon/persistence";
 import {
   fetchPatreonCampaignMemberPayloads,
+  verifyPatreonLinkWithCreator,
   fetchPatreonMemberPayload,
   refreshPatreonEntitlementForIdentity,
   runPatreonEntitlementReconcile,
@@ -91,7 +92,7 @@ function makeMemberPayload(
     lastChargeStatus?: string | null;
     willPayAmountCents?: number | null;
   } = {},
-): unknown {
+) {
   const tierIds = overrides.tierIds ?? ["tier_test"];
   return {
     data: {
@@ -437,6 +438,101 @@ describe("Patreon authoritative member fetch", () => {
     expect(requests[0].pathname).toBe("/api/oauth2/v2/members/member_test");
     expect(requests[0].searchParams.get("include")?.split(",")).toContain("user");
     expect(requests[0].searchParams.get("fields[member]")?.split(",")).toContain("last_charge_status");
+  });
+
+  it("verifies the latest pending charge only against this member's paid subscription for the current tier", async () => {
+    const attempted = new Date("2026-01-01T00:00:00Z");
+    const pending = makeMemberPayload({ lastChargeStatus: "Pending" });
+    const event = {
+      id: "receipt",
+      type: "pledge-event",
+      attributes: {
+        type: "subscription",
+        date: "2026-01-01T00:00:01Z",
+        payment_status: "Paid",
+        tier_id: "tier_test",
+        amount_cents: 100,
+      },
+    };
+    const reference = { id: event.id, type: event.type };
+    const withEvents = (events: (typeof event)[], refs = events.map(({ id, type }) => ({ id, type }))) => ({
+      data: { ...pending.data, relationships: { ...pending.data.relationships, pledge_history: { data: refs } } },
+      included: [...pending.included, ...events],
+    });
+    const verify = (payload: unknown, members: unknown[] = [pending]) =>
+      verifyPatreonLinkWithCreator({
+        config: validSupporterConfig,
+        env: enabledEnv,
+        now,
+        fallbackHours: 24,
+        userId: "patreon_user_test",
+        discordUserId: "discord_user_1",
+        fetchCampaignMembers: async () => members,
+        fetchMember: async () => payload,
+      });
+    const verified = withEvents([event]);
+    const funded = await verify(verified);
+    const settled = await verify(makeMemberPayload());
+    expect(funded).toMatchObject({ eligible: true, snapshot: { lastSuccessfulChargeAt: attempted } });
+    expect(funded).toEqual(settled);
+
+    for (const [label, payload] of [
+      ["no history", pending],
+      [
+        "reversed after payment",
+        withEvents([
+          event,
+          {
+            ...event,
+            id: "reversal",
+            attributes: { ...event.attributes, date: "2026-01-02T00:00:00Z", payment_status: "Refunded" },
+          },
+        ]),
+      ],
+      [
+        "period expired",
+        {
+          ...verified,
+          data: { ...verified.data, attributes: { ...verified.data.attributes, next_charge_date: now.toISOString() } },
+        },
+      ],
+      ["another member's event", withEvents([event], [])],
+      ["incomplete history", withEvents([event], [reference, { ...reference, id: "missing" }])],
+      ...Object.entries({
+        older: { date: "2025-12-30T00:00:00Z" },
+        future: { date: "2026-02-01T00:00:00Z" },
+        refunded: { payment_status: "Refunded" },
+        wrongTier: { tier_id: "another" },
+        unpaid: { payment_status: "Pending" },
+        free: { amount_cents: 0 },
+        pledge: { type: "pledge_start" },
+      }).map(([label, attributes]) => [
+        label,
+        withEvents([{ ...event, attributes: { ...event.attributes, ...attributes } }]),
+      ]),
+    ]) {
+      expect((await verify(payload)).eligible, String(label)).toBe(false);
+    }
+    expect((await verify(verified, [makeMemberPayload({ userId: "another" })])).eligible).toBe(false);
+    expect((await verify(verified, [pending, makeMemberPayload({ memberId: "duplicate" })])).eligible).toBe(false);
+    await expect(verify(makeMemberPayload({ userId: "another" }))).rejects.toThrow();
+    await expect(verify(makeMemberPayload({ campaignId: "another" }))).rejects.toThrow();
+
+    const persisted: PatreonMemberStateSnapshot[] = [];
+    const result = await runPatreonEntitlementReconcile({
+      config: validSupporterConfig,
+      env: enabledEnv,
+      now,
+      repositories: { identityRepository: { listIdentitiesForPatreonReconcile: async () => [makeIdentity()] } },
+      fetchCampaignMembers: async () => [pending],
+      fetchMember: async () => verified,
+      persistMemberState: async ({ identity, snapshot }) => {
+        persisted.push(snapshot);
+        return { identity, entitlement: { is_active: snapshot.isActive } as SupporterEntitlementRow };
+      },
+    });
+    expect(result.failed).toBe(0);
+    expect(persisted).toMatchObject([{ isActive: true, lastSuccessfulChargeAt: attempted }]);
   });
 
   it("distinguishes confirmed missing members from API outages and malformed responses", async () => {

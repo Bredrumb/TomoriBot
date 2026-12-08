@@ -27,6 +27,7 @@ export type PatreonMembershipRejectionReason =
 export type PatreonMemberInactiveReason =
   | "deleted"
   | "inactive"
+  | "pending_charge"
   | "no_entitled_tier"
   | "unconfigured_tier"
   | "cancelled"
@@ -57,6 +58,7 @@ export type PatreonMembershipMappingResult =
   | {
       eligible: false;
       reason: PatreonMembershipRejectionReason;
+      creatorLookup?: { userId: string; memberId?: string };
     };
 
 export type PatreonMemberStateMappingResult =
@@ -276,7 +278,7 @@ export function mapPatreonIdentityToEligibleSupporter(params: {
   const includedResources = parsedResponse.data.included ?? [];
   const memberships = loadMembershipResources(identityResource, includedResources);
   if (memberships.length === 0) {
-    return { eligible: false, reason: "unlinked_membership" };
+    return { eligible: false, reason: "unlinked_membership", creatorLookup: { userId: identityResource.id } };
   }
 
   const membershipsWithCampaign = memberships.flatMap((membership) => {
@@ -297,6 +299,13 @@ export function mapPatreonIdentityToEligibleSupporter(params: {
   const patronStatus = getStringAttribute(campaignMembership.membership, "patron_status");
   const chargeStatus = getStringAttribute(campaignMembership.membership, "last_charge_status");
   const cancelAtPeriodEnd = membershipCancellation(campaignMembership.membership);
+  if (patronStatus === "active_patron" && chargeStatus === "Pending") {
+    return {
+      eligible: false,
+      reason: "inactive",
+      creatorLookup: { userId: identityResource.id, memberId: campaignMembership.membership.id },
+    };
+  }
   if (
     (patronStatus !== "active_patron" && !(cancelAtPeriodEnd && patronStatus === "former_patron")) ||
     (chargeStatus !== null && chargeStatus !== "Paid")
@@ -373,18 +382,29 @@ export function mapPatreonMemberPayloadToSupporterState(params: {
   const tierMatch = findTierConfigMatch(entitledTierIds, params.config.tiers);
   const cancelAtPeriodEnd = params.cancelAtPeriodEnd ?? membershipCancellation(membershipResource);
   const chargeStatus = getStringAttribute(membershipResource, "last_charge_status");
+  const pending = chargeStatus === "Pending" && patronStatus === "active_patron" && !!tierMatch;
+  const charge = pending
+    ? confirmedPendingCharge(
+        membershipResource,
+        parsedResponse.data.included ?? [],
+        tierMatch.patreonTierId,
+        params.now,
+      )
+    : successfulChargeAt(membershipResource, params.now);
   const inactiveReason =
     params.forceInactiveReason ??
-    ((patronStatus !== "active_patron" && !(cancelAtPeriodEnd && patronStatus === "former_patron")) ||
-    (chargeStatus !== null && chargeStatus !== "Paid")
-      ? "inactive"
-      : entitledTierIds.length === 0
-        ? cancelAtPeriodEnd
-          ? "cancelled"
-          : "no_entitled_tier"
-        : tierMatch
-          ? null
-          : "unconfigured_tier");
+    (pending && !charge
+      ? "pending_charge"
+      : (patronStatus !== "active_patron" && !(cancelAtPeriodEnd && patronStatus === "former_patron")) ||
+          (chargeStatus !== null && chargeStatus !== "Paid" && !pending)
+        ? "inactive"
+        : entitledTierIds.length === 0
+          ? cancelAtPeriodEnd
+            ? "cancelled"
+            : "no_entitled_tier"
+          : tierMatch
+            ? null
+            : "unconfigured_tier");
 
   if (inactiveReason || !tierMatch) {
     return {
@@ -402,7 +422,7 @@ export function mapPatreonMemberPayloadToSupporterState(params: {
         periodDateSource: "none",
         isActive: false,
         inactiveReason,
-        lastSuccessfulChargeAt: successfulChargeAt(membershipResource, params.now),
+        lastSuccessfulChargeAt: charge,
         nextChargeAt: null,
       },
     };
@@ -425,7 +445,7 @@ export function mapPatreonMemberPayloadToSupporterState(params: {
       periodDateSource: periodDates.source,
       isActive: true,
       inactiveReason: null,
-      lastSuccessfulChargeAt: successfulChargeAt(membershipResource, params.now),
+      lastSuccessfulChargeAt: charge,
       nextChargeAt: periodDates.source === "fallback" ? null : periodDates.periodEnd,
     },
   };
@@ -434,4 +454,40 @@ export function mapPatreonMemberPayloadToSupporterState(params: {
 function successfulChargeAt(resource: PatreonResource, now: Date): Date | null {
   const date = getDateAttribute(resource, "last_charge_date");
   return getStringAttribute(resource, "last_charge_status") === "Paid" && date && date <= now ? date : null;
+}
+
+function confirmedPendingCharge(
+  member: PatreonResource,
+  included: PatreonResource[],
+  tierId: string,
+  now: Date,
+): Date | null {
+  const attempted = getDateAttribute(member, "last_charge_date");
+  const next = getDateAttribute(member, "next_charge_date");
+  if (!attempted || attempted > now || !next || next <= now) return null;
+
+  const resources = indexIncludedResources(included);
+  let paid = false;
+  for (const id of getRelationshipIdentifiers(member, "pledge_history")) {
+    const event = resources.get(resourceKey(id));
+    if (id.type !== "pledge-event" || !event) return null;
+    const date = getDateAttribute(event, "date");
+    if (!date) return null;
+    if (date < attempted) continue;
+    if (date > now || date >= next) return null;
+    const status = getStringAttribute(event, "payment_status");
+    if (status && status !== "Paid") return null;
+    if (getStringAttribute(event, "type") !== "subscription") continue;
+    const amount = event.attributes?.amount_cents;
+    if (
+      status !== "Paid" ||
+      getStringAttribute(event, "tier_id") !== tierId ||
+      typeof amount !== "number" ||
+      !Number.isSafeInteger(amount) ||
+      amount <= 0
+    )
+      return null;
+    paid = true;
+  }
+  return paid ? attempted : null;
 }
