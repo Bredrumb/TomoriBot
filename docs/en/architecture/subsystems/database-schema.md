@@ -120,7 +120,11 @@ connected Discord account equal to that user, and refuses one that differs. When
 connection, the callback holds the verified membership in process memory for the state lifetime and
 shows a page naming the Discord account; nothing is linked until that browser posts the page's
 one-time token to `POST /oauth/patreon/confirm`. A restart drops pending confirmations. The success
-page names the Discord account it linked.
+page names the Discord account it linked. If the OAuth response contains no memberships, the bot
+looks up the authorized Patreon user ID in the configured campaign and verifies the member record
+before continuing. A pending charge on an active membership requires a paid subscription event for
+the current charge and tier. Accounting uses the charge attempt timestamp so a later change from
+pending to paid cannot fund the allowance twice.
 
 Before unlinking removes an identity and its usage rows, lifecycle work disables its provider key
 and persists the remaining balance from the highest observed usage and reserved spend.

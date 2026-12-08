@@ -463,7 +463,7 @@ describe("Patreon membership mapping", () => {
         now,
         fallbackHours: 24,
       }),
-    ).toEqual({ eligible: false, reason: "unlinked_membership" });
+    ).toMatchObject({ eligible: false, reason: "unlinked_membership" });
     expect(
       mapPatreonIdentityToEligibleSupporter({
         discordUserId: "discord_user_1",
@@ -656,6 +656,38 @@ describe("Patreon OAuth callback", () => {
 
     expect(wrongCampaignResponse.status).toBe("wrong_campaign");
     expect(persistCount).toBe(0);
+  });
+
+  it("uses the authorized identity for creator verification and keeps Discord confirmation", async () => {
+    for (const includeMembership of [false, true]) {
+      const stateRepository = new MemoryOAuthStateRepository();
+      const state = await createCallbackState(stateRepository, "nonce_creator_verified_membership_123456");
+      const verified = mapPatreonIdentityToEligibleSupporter({
+        config: validSupporterConfig,
+        now,
+        discordUserId: "discord_user_1",
+        fallbackHours: 24,
+        identityResponse: makePatreonIdentityResponse({ lastChargeStatus: "Paid" }),
+      });
+      const response = await handlePatreonOAuthCallbackUrl(callbackUrl(state), {
+        config: validSupporterConfig,
+        env: createEnabledEnv(),
+        stateRepository,
+        now,
+        exchangeCodeForToken: async () => patreonOAuthToken(),
+        fetchIdentity: async () => makePatreonIdentityResponse({ includeMembership, lastChargeStatus: "Pending" }),
+        verifyWithCreator: async ({ userId, memberId, discordUserId }) => {
+          expect(userId).toBe("patreon_user_test");
+          expect(memberId).toBe(includeMembership ? "member_test" : undefined);
+          expect(discordUserId).toBe("discord_user_1");
+          return verified;
+        },
+        persistSupporter: async () => {
+          throw new Error("Confirmation required");
+        },
+      });
+      expect(response.status).toBe("confirmation_required");
+    }
   });
 
   it("refuses a Patreon account connected to a different Discord account", async () => {
