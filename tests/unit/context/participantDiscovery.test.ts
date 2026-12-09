@@ -25,12 +25,14 @@ import { log } from "@/utils/misc/logger";
 
 const ELIGIBLE_EVIDENCE = {
   hasServerActivity: true,
+  hasRecentServerActivity: true,
   hasPersonalMemories: false,
   hasPendingTasks: false,
 };
 
 const INELIGIBLE_EVIDENCE = {
   hasServerActivity: false,
+  hasRecentServerActivity: false,
   hasPersonalMemories: false,
   hasPendingTasks: false,
 };
@@ -285,6 +287,31 @@ describe("participant candidate sources", () => {
     expect(fullFetches).toBe(0);
     expect(directory?.isKnownNonMember("absent-0")).toBe(true);
     expect(directory?.isKnownNonMember("200")).toBe(false);
+  });
+
+  it("keeps one gateway batch in flight so serial replies cannot push later batches past the timeout", async () => {
+    const guildId = "member-serial-guild";
+    let inFlight = 0;
+    let maxInFlight = 0;
+    const guild = {
+      shard: { status: Status.Ready },
+      members: {
+        cache: new Map(),
+        fetch: async () => {
+          inFlight += 1;
+          maxInFlight = Math.max(maxInFlight, inFlight);
+          await Promise.resolve();
+          inFlight -= 1;
+          return new Map();
+        },
+      },
+    };
+    const client = { guilds: { cache: new Map([[guildId, guild]]) } } as unknown as Client;
+    const directory = createDiscordParticipantMemberDirectory(client, guildId);
+
+    await directory?.resolveMembers(Array.from({ length: 250 }, (_, index) => `serial-${index}`));
+
+    expect(maxInFlight).toBe(1);
   });
 
   it("stops re-fetching users a gateway lookup reports absent until they rejoin", async () => {

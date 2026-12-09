@@ -9,8 +9,10 @@ const LOCAL_MEMORY_USER = "_rt_ctxref_local_mem";
 const FOREIGN_MEMORY_USER = "_rt_ctxref_foreign_mem";
 const GLOBAL_MEMORY_USER = "_rt_ctxref_global_mem";
 const LOCAL_TASK_USER = "_rt_ctxref_local_task";
+const LOCAL_TASK_CREATOR = "_rt_ctxref_local_task_creator";
 const FOREIGN_TASK_USER = "_rt_ctxref_foreign_task";
 const LOCAL_ACTIVE_USER = "_rt_ctxref_local_active";
+const STALE_ACTIVE_USER = "_rt_ctxref_stale_active";
 const FOREIGN_ACTIVE_USER = "_rt_ctxref_foreign_active";
 const ZERO_COUNT_USER = "_rt_ctxref_zero_count";
 const NICKNAME_USER = "_rt_ctxref_nickname";
@@ -20,8 +22,10 @@ const ALL_TEST_USERS = [
   FOREIGN_MEMORY_USER,
   GLOBAL_MEMORY_USER,
   LOCAL_TASK_USER,
+  LOCAL_TASK_CREATOR,
   FOREIGN_TASK_USER,
   LOCAL_ACTIVE_USER,
+  STALE_ACTIVE_USER,
   FOREIGN_ACTIVE_USER,
   ZERO_COUNT_USER,
   NICKNAME_USER,
@@ -85,33 +89,42 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Context reference eligibility — server s
       `;
     }
 
-    for (const [discId, serverId, metric, count] of [
-      [LOCAL_ACTIVE_USER, refs.serverId, "message_sent", 3],
-      [FOREIGN_ACTIVE_USER, foreignServerId, "message_sent", 3],
-      [ZERO_COUNT_USER, refs.serverId, "command_used", 0],
+    for (const [discId, serverId, metric, count, daysAgo] of [
+      [LOCAL_ACTIVE_USER, refs.serverId, "message_sent", 3, 0],
+      [STALE_ACTIVE_USER, refs.serverId, "message_sent", 3, 31],
+      [FOREIGN_ACTIVE_USER, foreignServerId, "message_sent", 3, 0],
+      [ZERO_COUNT_USER, refs.serverId, "command_used", 0, 0],
     ] as const) {
       await testSql`
         INSERT INTO stat_counters (server_id, user_id, metric, bucket, count)
-        VALUES (${serverId}, ${userIds.get(discId)}, ${metric}, CURRENT_DATE, ${count})
+        VALUES (${serverId}, ${userIds.get(discId)}, ${metric}, CURRENT_DATE - ${daysAgo}::int, ${count})
       `;
     }
-    await testSql`
-      UPDATE user_personalization_configs
-      SET user_nickname = '_Rt  Zephyrine'
-      WHERE user_id = ${userIds.get(NICKNAME_USER)}
-    `;
+    for (const [discId, nickname] of [
+      [NICKNAME_USER, "_Rt  Zephyrine"],
+      [LOCAL_TASK_USER, "_Rt Quillon"],
+      [FOREIGN_MEMORY_USER, "_Rt Brisa"],
+    ] as const) {
+      await testSql`
+        UPDATE user_personalization_configs
+        SET user_nickname = ${nickname}
+        WHERE user_id = ${userIds.get(discId)}
+      `;
+    }
 
-    for (const [discId, serverId] of [
-      [LOCAL_TASK_USER, refs.serverId],
-      [FOREIGN_TASK_USER, foreignServerId],
+    for (const [discId, serverId, createdBy] of [
+      [LOCAL_TASK_USER, refs.serverId, null],
+      [FOREIGN_TASK_USER, foreignServerId, null],
+      ["_rt_ctxref_unregistered_target", refs.serverId, userIds.get(LOCAL_TASK_CREATOR) ?? null],
     ] as const) {
       await testSql`
         INSERT INTO reminders (
-          server_id, channel_disc_id, user_discord_id, user_nickname, reminder_purpose, reminder_time
+          server_id, channel_disc_id, user_discord_id, user_nickname, reminder_purpose, reminder_time,
+          created_by_user_id
         )
         VALUES (
           ${serverId}, '_rt_ctxref_channel', ${discId}, ${discId}, '_rt_ctxref_purpose',
-          CURRENT_TIMESTAMP + INTERVAL '1 day'
+          CURRENT_TIMESTAMP + INTERVAL '1 day', ${createdBy}
         )
       `;
     }
@@ -146,11 +159,15 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Context reference eligibility — server s
     expect((await evidenceFor(FOREIGN_TASK_USER)).hasPendingTasks).toBe(false);
   });
 
-  it("admits users outside the candidate list only through this server's activity or a nickname in the history", async () => {
+  it("counts a pending reminder the user created in this server for someone else", async () => {
+    expect((await evidenceFor(LOCAL_TASK_CREATOR)).hasPendingTasks).toBe(true);
+  });
+
+  it("admits a nickname match outside the candidate list only for users with this server's evidence", async () => {
     const candidates = await userRepository.loadContextReferenceCandidates({
       serverDiscId: FIXTURE_IDS.serverDiscId,
       candidateDiscordIds: [LOCAL_MEMORY_USER],
-      normalizedHistoryText: "Did _RT zephyrine reply?",
+      normalizedHistoryText: "Did _RT zephyrine, _rt quillon, or _rt brisa reply?",
     });
     const admitted = new Map(
       candidates
@@ -158,9 +175,27 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Context reference eligibility — server s
         .map((candidate) => [candidate.userRow.user_disc_id, candidate.evidence]),
     );
 
-    expect([...admitted.keys()].sort()).toEqual([LOCAL_ACTIVE_USER, LOCAL_MEMORY_USER, NICKNAME_USER].sort());
+    expect([...admitted.keys()].sort()).toEqual(
+      [LOCAL_ACTIVE_USER, STALE_ACTIVE_USER, LOCAL_MEMORY_USER, LOCAL_TASK_USER].sort(),
+    );
     expect(admitted.get(LOCAL_ACTIVE_USER)?.hasServerActivity).toBe(true);
-    expect(admitted.get(NICKNAME_USER)?.hasServerActivity).toBe(false);
+    expect(admitted.get(LOCAL_TASK_USER)).toEqual({
+      hasServerActivity: false,
+      hasRecentServerActivity: false,
+      hasPersonalMemories: false,
+      hasPendingTasks: true,
+    });
+  });
+
+  it("separates activity in the last 30 days from older activity in this server", async () => {
+    expect(await evidenceFor(LOCAL_ACTIVE_USER)).toMatchObject({
+      hasServerActivity: true,
+      hasRecentServerActivity: true,
+    });
+    expect(await evidenceFor(STALE_ACTIVE_USER)).toMatchObject({
+      hasServerActivity: true,
+      hasRecentServerActivity: false,
+    });
   });
 
   it("reports no server activity for users that only hold out-of-server state", async () => {

@@ -70,7 +70,12 @@ describe("participant context preparation", () => {
           now += 10;
           return candidates.map((userRow) => ({
             userRow,
-            evidence: { hasServerActivity: true, hasPersonalMemories: false, hasPendingTasks: false },
+            evidence: {
+              hasServerActivity: true,
+              hasRecentServerActivity: true,
+              hasPersonalMemories: false,
+              hasPendingTasks: false,
+            },
           }));
         },
       },
@@ -212,8 +217,18 @@ describe("participant context preparation", () => {
       namedMember: "600000000000000004",
       accidentalMember: "600000000000000005",
     };
-    const activity = { hasServerActivity: true, hasPersonalMemories: false, hasPendingTasks: false };
-    const memoriesOnly = { hasServerActivity: false, hasPersonalMemories: true, hasPendingTasks: false };
+    const activity = {
+      hasServerActivity: true,
+      hasRecentServerActivity: true,
+      hasPersonalMemories: false,
+      hasPendingTasks: false,
+    };
+    const memoriesOnly = {
+      hasServerActivity: false,
+      hasRecentServerActivity: false,
+      hasPersonalMemories: true,
+      hasPendingTasks: false,
+    };
     const candidates = [
       { id: ids.cached, nickname: "Mirri", evidence: activity },
       { id: ids.departed, nickname: "Bau", evidence: activity },
@@ -279,6 +294,88 @@ describe("participant context preparation", () => {
         participant_member_misses: 1,
         participant_nickname_misses: 0,
         participant_fetched_references: 1,
+      });
+    } finally {
+      metric.mockRestore();
+      fixture.restoreRepositories();
+    }
+  });
+
+  it("counts fetched references that only stale server activity admitted", async () => {
+    const fixture = createParticipantContextFixture();
+    const metric = spyOn(log, "metric").mockImplementation(() => {});
+    const ids = {
+      recent: "600000000000000011",
+      stale: "600000000000000012",
+      staleMentioned: "600000000000000013",
+      staleCached: "600000000000000014",
+    };
+    const recentActivity = {
+      hasServerActivity: true,
+      hasRecentServerActivity: true,
+      hasPersonalMemories: false,
+      hasPendingTasks: false,
+    };
+    const staleActivity = { ...recentActivity, hasRecentServerActivity: false };
+    const candidates = [
+      { id: ids.recent, nickname: "Juno", evidence: recentActivity },
+      { id: ids.stale, nickname: "Bau", evidence: staleActivity },
+      { id: ids.staleMentioned, nickname: "Wren", evidence: staleActivity },
+      { id: ids.staleCached, nickname: "Mirri", evidence: staleActivity },
+    ].map(({ id, nickname, evidence }, index) => ({
+      userRow: createUserRow({ user_id: index + 1, user_disc_id: id, user_nickname: nickname }),
+      evidence,
+    }));
+    const history: SimplifiedMessageForContext[] = [
+      {
+        id: "history-1",
+        authorId: "author",
+        authorName: "Author",
+        authorType: "user",
+        content: `Juno, Bau, and Mirri asked <@${ids.staleMentioned}> about it.`,
+        imageAttachments: [],
+        videoAttachments: [],
+      },
+    ];
+    try {
+      const prepared = await runWithChatTurnLatency(createChatLatencyInvocation(Date.now(), "message"), 0, 0, () =>
+        measureChatTurnStage("participant_ms", () =>
+          prepareParticipantContext({
+            client: fixture.client,
+            guildId: PARTICIPANT_FIXTURE_IDS.guild,
+            simplifiedMessageHistory: history,
+            personas: fixture.personas,
+            activePersona: fixture.activePersona,
+            visibleUserIds: [],
+            candidateSource: { loadCandidates: async () => candidates },
+            memberDirectory: {
+              cachedMemberIds: () => [ids.staleCached],
+              isKnownNonMember: () => false,
+              resolveMembers: async (discordIds: readonly string[]) =>
+                new Map(
+                  discordIds.map((discordId) => [
+                    discordId,
+                    {
+                      discordId,
+                      bot: false,
+                      displayName: `Member ${discordId}`,
+                      nickname: null,
+                      globalName: null,
+                      username: `user_${discordId}`,
+                    },
+                  ]),
+                ),
+            },
+            messageProxyIdentitySource: { loadIdentities: async () => [] },
+          }),
+        ),
+      );
+      expect(prepared.referencedUserIds).toEqual(new Set(Object.values(ids)));
+      const samples = metric.mock.calls.filter(([name]) => name === "chat_turn_latency").map(([, sample]) => sample);
+      expect(samples).toHaveLength(1);
+      expect(samples[0]).toMatchObject({
+        participant_fetched_references: 3,
+        participant_stale_activity_references: 1,
       });
     } finally {
       metric.mockRestore();
