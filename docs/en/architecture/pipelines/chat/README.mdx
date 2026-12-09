@@ -117,6 +117,7 @@ overlap and must not be added to reconstruct total latency.
 | `participant_member_misses` | Member lookups that returned no member, such as a user who left the guild or never joined it. |
 | `participant_nickname_misses` | Misses on candidates admitted only by the saved-nickname branch: absent from the candidate ID list and without server activity. |
 | `participant_fetched_references` | Referenced users whose member was absent from the initial cache snapshot. |
+| `participant_stale_activity_references` | Those fetched references that are absent from the candidate ID list and whose last message or command in this server is more than 30 days old. |
 | `participant_proxy_reads` | Proxy-identity source read attempts. |
 | `naming_ms` | The history naming projection. |
 | `reunion_ms` | Reunion note resolution; `-1` when a borrowed trigger skips it. |

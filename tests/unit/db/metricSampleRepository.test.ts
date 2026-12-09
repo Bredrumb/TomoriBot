@@ -6,6 +6,8 @@ import { stubLogMembers } from "../../helpers/mockSurface";
 
 const queries: string[] = [];
 const insertValues: unknown[][] = [];
+const deleteValues: unknown[][] = [];
+const STORED_METRIC_NAMES = ["cache_sizes", "memory_recall", "rag_retrieval", "turn_usage"];
 let insertRejection: Error | null = null;
 
 // Injected SQL client avoids `mock.module` because Bun registers module mocks permanently across test files.
@@ -13,8 +15,12 @@ function fakeSql(strings: TemplateStringsArray, ...values: unknown[]): Promise<u
   const text = strings.join(" ? ").replace(/\s+/g, " ").trim();
   queries.push(text);
   if (text.startsWith("INSERT")) insertValues.push(values);
+  if (text.startsWith("DELETE")) deleteValues.push(values);
   if (insertRejection && text.startsWith("INSERT")) {
     return Promise.reject(insertRejection);
+  }
+  if (text.startsWith("WITH RECURSIVE metric_names")) {
+    return Promise.resolve(STORED_METRIC_NAMES.map((metric_name) => ({ metric_name })));
   }
   return Promise.resolve([]);
 }
@@ -37,6 +43,7 @@ beforeEach(() => {
   primarySpy = spyOn(leases, "isPrimaryProcess").mockReturnValue(true);
   queries.length = 0;
   insertValues.length = 0;
+  deleteValues.length = 0;
   insertRejection = null;
 });
 
@@ -45,7 +52,7 @@ afterEach(() => {
 });
 
 const inserts = () => queries.filter((q) => q.startsWith("INSERT"));
-const deletes = () => queries.filter((q) => q.startsWith("DELETE"));
+const pruneRounds = () => queries.filter((q) => q.startsWith("WITH RECURSIVE metric_names"));
 
 describe("MetricSampleRepository", () => {
   it("redacts stored metric credentials without changing numeric fields or the caller payload", async () => {
@@ -91,7 +98,29 @@ describe("MetricSampleRepository", () => {
 
     expect(inserts()).toHaveLength(1);
     expect(inserts()[0]).toContain("INSERT INTO metric_samples");
-    expect(deletes()).toHaveLength(1);
+    expect(pruneRounds()).toHaveLength(1);
+  });
+
+  it("prunes each stored metric by name, keeping per-turn recall and RAG series for 14 days", async () => {
+    const repository = new MetricSampleRepository(injectedSql);
+    await repository.recordSample("cache_sizes", { heap_used_mb: 312 });
+
+    expect(new Map(deleteValues.map(([name, days]) => [name, days]))).toEqual(
+      new Map<unknown, unknown>([
+        ["cache_sizes", 30],
+        ["memory_recall", 14],
+        ["rag_retrieval", 14],
+        ["turn_usage", 30],
+      ]),
+    );
+  });
+
+  it("never keeps a short-retention metric longer than a smaller configured default", async () => {
+    process.env.METRIC_SAMPLE_RETENTION_DAYS = "7";
+    const repository = new MetricSampleRepository(injectedSql);
+    await repository.recordSample("cache_sizes", { heap_used_mb: 312 });
+
+    expect(deleteValues.map(([, days]) => days)).toEqual(STORED_METRIC_NAMES.map(() => 7));
   });
 
   // Production has no pg_cron and skips schema management, so this gate is the only safeguard against unbounded growth.
@@ -103,7 +132,7 @@ describe("MetricSampleRepository", () => {
     await new Promise((resolve) => setTimeout(resolve, 5));
     await repository.recordSample("cache_sizes", { heap_used_mb: 2 });
 
-    expect(deletes()).toHaveLength(2);
+    expect(pruneRounds()).toHaveLength(2);
   });
 
   it("does not prune twice inside the interval", async () => {
@@ -115,7 +144,7 @@ describe("MetricSampleRepository", () => {
     await repository.recordSample("cache_sizes", { heap_used_mb: 3 });
 
     expect(inserts()).toHaveLength(3);
-    expect(deletes()).toHaveLength(1);
+    expect(pruneRounds()).toHaveLength(1);
   });
 
   it("falls back to the default retention when the env value is not a positive integer", async () => {
@@ -123,7 +152,7 @@ describe("MetricSampleRepository", () => {
     const repository = new MetricSampleRepository(injectedSql);
 
     await expect(repository.recordSample("cache_sizes", { heap_used_mb: 1 })).resolves.toBeUndefined();
-    expect(deletes()).toHaveLength(1);
+    expect(pruneRounds()).toHaveLength(1);
   });
 
   // A telemetry sink must never be able to break the interval that feeds it, and must not retry
@@ -134,7 +163,7 @@ describe("MetricSampleRepository", () => {
 
     await expect(repository.recordSample("cache_sizes", { heap_used_mb: 1 })).resolves.toBeUndefined();
     expect(inserts()).toHaveLength(1);
-    expect(deletes()).toHaveLength(0);
+    expect(pruneRounds()).toHaveLength(0);
   });
   it("keeps recording local samples but stops pruning after primary loss", async () => {
     let primary = false;
@@ -144,14 +173,14 @@ describe("MetricSampleRepository", () => {
     try {
       await repository.recordSample("cache_sizes", { discord_guilds: 8 });
       expect(inserts()).toHaveLength(1);
-      expect(deletes()).toHaveLength(0);
+      expect(pruneRounds()).toHaveLength(0);
       primary = true;
       await repository.recordSample("cache_sizes", { discord_guilds: 9 });
-      expect(deletes()).toHaveLength(1);
+      expect(pruneRounds()).toHaveLength(1);
       primary = false;
       await repository.recordSample("cache_sizes", { discord_guilds: 10 });
       expect(inserts()).toHaveLength(3);
-      expect(deletes()).toHaveLength(1);
+      expect(pruneRounds()).toHaveLength(1);
     } finally {
       gate.mockRestore();
     }

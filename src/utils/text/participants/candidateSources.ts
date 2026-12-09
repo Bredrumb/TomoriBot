@@ -165,12 +165,13 @@ export function createDiscordParticipantMemberDirectory(
         if (member) cached.set(discordId, member);
         else uncachedIds.push(discordId);
       }
-      const chunks: string[][] = [];
+      const fetched = new Map<string, GuildMember>();
+      // Batches go one at a time because Discord answers one member request per shard about every 500 ms, so an
+      // eleventh concurrent batch would wait past its timeout.
       for (let start = 0; start < uncachedIds.length; start += GATEWAY_MEMBER_BATCH_SIZE) {
-        chunks.push(uncachedIds.slice(start, start + GATEWAY_MEMBER_BATCH_SIZE));
+        const chunk = uncachedIds.slice(start, start + GATEWAY_MEMBER_BATCH_SIZE);
+        for (const member of await fetchMemberChunk(guild, guildId, chunk)) fetched.set(member.id, member);
       }
-      const fetchedChunks = await Promise.all(chunks.map((chunk) => fetchMemberChunk(guild, guildId, chunk)));
-      const fetched = new Map(fetchedChunks.flat().map((member) => [member.id, member]));
       return new Map(
         discordIds.map((discordId) => {
           const member = cached.get(discordId) ?? fetched.get(discordId);
