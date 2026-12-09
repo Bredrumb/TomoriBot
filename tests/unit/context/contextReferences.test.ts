@@ -322,7 +322,12 @@ describe("context reference discovery", () => {
     userRepository.loadContextReferenceCandidates = async () =>
       rows.map((userRow) => ({
         userRow,
-        evidence: { hasServerActivity: true, hasPersonalMemories: false, hasPendingTasks: false },
+        evidence: {
+          hasServerActivity: true,
+          hasRecentServerActivity: true,
+          hasPersonalMemories: false,
+          hasPendingTasks: false,
+        },
       }));
 
     try {
@@ -385,7 +390,12 @@ describe("message-proxy identity reference discovery", () => {
     userRepository.loadContextReferenceCandidates = async () =>
       (params.humanCandidates ?? []).map((userRow) => ({
         userRow,
-        evidence: { hasServerActivity: true, hasPersonalMemories: false, hasPendingTasks: false },
+        evidence: {
+          hasServerActivity: true,
+          hasRecentServerActivity: true,
+          hasPersonalMemories: false,
+          hasPendingTasks: false,
+        },
       }));
 
     try {
@@ -480,6 +490,7 @@ describe("message-proxy identity reference discovery", () => {
 describe("context reference user eligibility", () => {
   const noEvidence = {
     hasServerActivity: false,
+    hasRecentServerActivity: false,
     hasPersonalMemories: false,
     hasPendingTasks: false,
   };

@@ -1,6 +1,6 @@
 {
   "name": "tomoribot",
-  "version": "0.8.1.994",
+  "version": "0.8.1.995",
   "description": "Customizable AI Assistant Discord Bot",
   "main": "./src/index.ts",
   "type": "module",
