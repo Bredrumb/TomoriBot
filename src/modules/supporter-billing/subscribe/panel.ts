@@ -227,9 +227,10 @@ function percent(amount: number, allowance: number): string {
   return `${((amount / allowance) * 100).toFixed(2)}%`;
 }
 
-function allowanceBar(amount: number, allowance: number): string {
-  const filled = Math.floor(Math.max(0, Math.min(1, amount / allowance)) * 20);
-  return `\`\`\`\n${"█".repeat(filled)}${"░".repeat(20 - filled)} ${percent(amount, allowance)}\n\`\`\``;
+function allowanceBar({ remaining, allowance, periodCredit }: SubscriptionAllowance, locale: string): string {
+  const filled = Math.floor(Math.max(0, Math.min(1, remaining / allowance)) * 20);
+  const note = periodCredit > 0 ? `\n-# ${localizer(locale, "commands.subscription.period_credit")}` : "";
+  return `\`\`\`\n${"█".repeat(filled)}${"░".repeat(20 - filled)} ${percent(remaining, allowance)}\n\`\`\`${note}`;
 }
 
 function overview(input: SubscriptionPanelInput): ComponentInContainerData[] {
@@ -263,7 +264,7 @@ function overview(input: SubscriptionPanelInput): ComponentInContainerData[] {
       const renewal = `<t:${Math.floor(allowance.end.getTime() / 1000)}:R> (<t:${Math.floor(allowance.end.getTime() / 1000)}:D>)`;
       components.push(
         text(
-          `### ${localizer(locale, "commands.subscription.remaining")}\n${allowanceBar(allowance.remaining, allowance.allowance)}\n${localizer(locale, state.entitlement.cancel_at_period_end ? "commands.subscription.access_ends" : "commands.subscription.renews", { time: renewal })}\n-# ${localizer(locale, "commands.subscription.shared_allowance")}`,
+          `### ${localizer(locale, "commands.subscription.remaining")}\n${allowanceBar(allowance, locale)}\n${localizer(locale, state.entitlement.cancel_at_period_end ? "commands.subscription.access_ends" : "commands.subscription.renews", { time: renewal })}\n-# ${localizer(locale, "commands.subscription.shared_allowance")}`,
         ),
       );
       if (allowance.remaining <= 0)
@@ -425,7 +426,7 @@ function usage(input: SubscriptionPanelInput): ComponentInContainerData[] {
   const selection = resolveRangeSelection(rows, route.page, USAGE_PAGE_SIZE);
   const components: ComponentInContainerData[] = [
     text(
-      `### ${localizer(locale, "commands.subscription.usage")}\n${localizer(locale, "commands.subscription.period", { start: `<t:${Math.floor(allowance.start.getTime() / 1000)}:D>`, end: `<t:${Math.floor(allowance.end.getTime() / 1000)}:D>` })}\n${localizer(locale, "commands.subscription.remaining")}\n${allowanceBar(allowance.remaining, allowance.allowance)}\n${localizer(locale, "commands.subscription.generations", { count: `\`${aggregates.reduce((sum, row) => sum + row.generations, 0)}\`` })}\n-# ${localizer(locale, "commands.subscription.generations_note")}`,
+      `### ${localizer(locale, "commands.subscription.usage")}\n${localizer(locale, "commands.subscription.period", { start: `<t:${Math.floor(allowance.start.getTime() / 1000)}:D>`, end: `<t:${Math.floor(allowance.end.getTime() / 1000)}:D>` })}\n${localizer(locale, "commands.subscription.remaining")}\n${allowanceBar(allowance, locale)}\n${localizer(locale, "commands.subscription.generations", { count: `\`${aggregates.reduce((sum, row) => sum + row.generations, 0)}\`` })}\n-# ${localizer(locale, "commands.subscription.generations_note")}`,
     ),
     {
       type: ComponentType.ActionRow,

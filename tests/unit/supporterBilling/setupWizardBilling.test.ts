@@ -374,6 +374,7 @@ describe("subscription setup wizard routes", () => {
       } as never),
       spyOn(subscriptionUsageModule, "loadSubscriptionAllowance").mockResolvedValue({
         allowance: 5,
+        periodCredit: 0,
         used: 0,
         remaining: 5,
         start: new Date(0),

@@ -7,6 +7,7 @@ import { supporterSpendGuard } from "@/modules/supporter-billing/runtime/spendGu
 
 export interface SubscriptionAllowance {
   allowance: number;
+  periodCredit: number;
   used: number;
   remaining: number;
   start: Date;
@@ -54,10 +55,12 @@ export async function loadSubscriptionAllowance(
   if (!remote || remote.disabled || remote.limit === null) return null;
   const usage = Math.max(remote.usage, logged, dependencies.confirmedSpend(key.key_hash));
   const remaining = Math.min(remote.limit, key.applied_limit) - usage;
+  const totalAllowance = key.applied_allowance + key.period_credit;
   return {
     allowance: key.applied_allowance,
-    used: Math.max(0, key.applied_allowance - remaining),
-    remaining: Math.max(0, Math.min(key.applied_allowance, remaining)),
+    periodCredit: key.period_credit,
+    used: Math.max(0, totalAllowance - remaining),
+    remaining: Math.max(0, Math.min(totalAllowance, remaining)),
     start: key.funded_period_start ?? entitlement.period_start,
     end: key.funded_period_end ?? entitlement.period_end,
   };

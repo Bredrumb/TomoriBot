@@ -21,6 +21,7 @@ export default {
     renews: `Làm mới vào {time}`,
     access_ends: `Quyền truy cập kết thúc vào {time}. Tư cách thành viên của bạn sẽ không tự động gia hạn. Bạn có thể dùng hạn mức còn lại cho đến lúc đó.`,
     shared_allowance: `Mức dùng cá nhân và các máy chủ được tài trợ dùng chung hạn mức này. Dữ liệu sử dụng có thể mất thời gian để cập nhật.`,
+    period_credit: `Hạn mức còn lại bao gồm phần tặng thêm để cảm ơn bạn trong tháng này.`,
     exhausted: `Dung lượng sử dụng gói đăng ký TomoriBot của bạn đã hết. Hãy chờ đến {time} hoặc nâng cấp gói thành viên lên hạng cao hơn trên Patreon. Bạn cũng có thể dùng nhà cung cấp AI khác trong khi chờ.`,
     exhausted_ending: `Hạn mức gói đăng ký của bạn đã hết. Hãy chọn một nhà cung cấp AI khác để tiếp tục. Việc đăng ký lại trong cùng chu kỳ thanh toán sẽ không đặt lại hạn mức của bạn.`,
     subscribe_patreon: `Đăng ký trên Patreon`,

@@ -21,6 +21,7 @@ export default {
     renews: `Se renueva {time}`,
     access_ends: `El acceso finaliza {time}. Tu membresía no se renovará. Puedes usar tu cuota restante hasta entonces.`,
     shared_allowance: `El uso personal y los servidores patrocinados comparten esta cuota. El uso puede tardar en actualizarse.`,
+    period_credit: `Tu saldo incluye un crédito de agradecimiento por única vez para este mes.`,
     exhausted: `Se agotó el uso de tu suscripción de TomoriBot. Espera hasta {time} o mejora tu suscripción a un nivel superior en Patreon. También puedes usar un proveedor de IA diferente mientras esperas.`,
     exhausted_ending: `Se agotó tu cuota de suscripción. Elige otro proveedor de IA para continuar. Reanudar la membresía dentro del mismo período pagado no restablece tu cuota.`,
     subscribe_patreon: `Suscribirse en Patreon`,

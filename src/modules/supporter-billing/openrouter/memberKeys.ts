@@ -223,6 +223,7 @@ export async function syncMemberKeyLocked(options: {
       operation_id: randomUUID(),
       funded_period_start: initial || isRenewal ? entitlement.period_start : row.funded_period_start,
       funded_period_end: initial || isRenewal ? entitlement.period_end : row.funded_period_end,
+      period_credit: initial || isRenewal ? 0 : row.period_credit,
       target_limit: normalizeMemberKeyLimit(
         initial || isRenewal
           ? allowance
@@ -242,6 +243,7 @@ export async function syncMemberKeyLocked(options: {
         pending_action: "renew",
         funded_period_start: entitlement.period_start,
         funded_period_end: entitlement.period_end,
+        period_credit: 0,
         target_limit: normalizeMemberKeyLimit((await observedUsage(row, repository, remote.usage)) + allowance),
         target_allowance: allowance,
         target_charge_at: charge,
@@ -283,6 +285,44 @@ export interface MemberKeyLifecycleOptions {
   env?: Readonly<Record<string, string | undefined>>;
   provider?: MemberKeyProvider;
   now?: Date;
+}
+
+export async function grantMemberPeriodCredit(
+  options: MemberKeyLifecycleOptions & { patreonMemberId: string; periodEnd: Date; usdCents: number },
+): Promise<void> {
+  const credit = z.int().positive().parse(options.usdCents) / 100;
+  await withMemberKeyLock(options.client ?? defaultSql, async (client) => {
+    const now = options.now ?? new Date();
+    const repository = new MemberKeyRepository(client);
+    const member = await repository.load(options.patreonMemberId);
+    if (!member?.supporter_identity_id || options.periodEnd <= now) throw new MemberKeyError();
+    const provider = options.provider ?? createMemberKeyProvider(options.env);
+    await syncMemberKeyLocked({ ...options, client, provider, now, supporterIdentityId: member.supporter_identity_id });
+    const row = await repository.load(options.patreonMemberId);
+    if (
+      !row?.key_hash ||
+      row.disabled ||
+      row.pending_action ||
+      row.applied_limit === null ||
+      !row.applied_allowance ||
+      row.funded_period_end?.getTime() !== options.periodEnd.getTime()
+    )
+      throw new MemberKeyError();
+    if (row.period_credit === credit) return;
+    if (row.period_credit > 0) throw new MemberKeyError();
+    const remote = await provider.get(row.key_hash);
+    if (!remote || remote.disabled || remote.limit !== row.applied_limit) throw new MemberKeyError();
+    const pending = await repository.save({
+      ...row,
+      period_credit: credit,
+      pending_action: "activate",
+      target_limit: normalizeMemberKeyLimit(row.applied_limit + credit),
+      target_allowance: row.applied_allowance,
+      target_charge_at: row.applied_charge_at,
+      target_period_end: row.renewal_due_at,
+    });
+    await drain(pending, repository, provider);
+  });
 }
 
 export async function cleanupDetachedMemberKeysLocked(

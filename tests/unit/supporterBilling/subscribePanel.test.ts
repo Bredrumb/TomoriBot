@@ -159,6 +159,7 @@ function input(action: SubscriptionRoute["action"] = "overview", count = 2): Sub
     avatarUrl: "https://cdn.discordapp.com/avatars/example.png",
     allowance: {
       allowance: 1,
+      periodCredit: 0,
       used: 0.32,
       remaining: 0.68,
       start: new Date("2026-01-01"),
@@ -223,6 +224,20 @@ async function dispatch(
 beforeAll(initializeLocalizer);
 
 describe("subscription panels", () => {
+  it("shows credit above 100% against the regular monthly allowance in each balance view", () => {
+    for (const action of ["overview", "usage", "models"] as const) {
+      const fixture = input(action);
+      if (!fixture.allowance) throw new Error("Missing allowance fixture");
+      const note = localizedProse("en-US", "commands.subscription.period_credit");
+      const contents = () => collectTextDisplays(buildSubscribePanel(fixture)).join("\n");
+      expect(contents()).not.toMatch(note);
+      fixture.allowance.periodCredit = 0.5;
+      fixture.allowance.remaining += 0.5;
+      expect(contents()).toContain(`${"█".repeat(20)} 118.00%`);
+      expect(contents()).toMatch(note);
+    }
+  });
+
   it("offers current-server sponsorship only in eligible views and keeps dropdowns within Discord limits", () => {
     expectForEveryLocale((locale) => {
       for (const sponsored of [undefined, false, true]) {
@@ -476,6 +491,7 @@ describe("subscription panels", () => {
     }
     fixture.allowance = {
       allowance: 1,
+      periodCredit: 0,
       used: 1.5,
       remaining: 0,
       start: new Date("2026-01-01"),

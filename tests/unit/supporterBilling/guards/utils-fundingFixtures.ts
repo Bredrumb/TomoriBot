@@ -168,6 +168,7 @@ export function installSpendHarness(): SpendHarness {
         renewal_due_at: null,
         applied_limit: appliedLimit,
         applied_allowance: null,
+        period_credit: 0,
         key_created_at: new Date("2026-01-01T00:00:00Z"),
         pending_action: null,
         operation_id: null,
