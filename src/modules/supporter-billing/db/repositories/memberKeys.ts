@@ -31,6 +31,7 @@ const memberKeySchema = z.object({
   renewal_due_at: dateSchema,
   applied_limit: z.number().finite().nonnegative().nullable(),
   applied_allowance: z.number().finite().positive().nullable(),
+  period_credit: z.number().finite().nonnegative(),
   key_created_at: dateSchema,
   pending_action: z.enum(["create", "activate", "renew", "disable", "delete", "rotate"]).nullable(),
   operation_id: z.string().nullable(),

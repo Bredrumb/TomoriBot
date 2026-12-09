@@ -21,6 +21,7 @@ export default {
     renews: `Renova em {time}`,
     access_ends: `O acesso termina em {time}. Sua assinatura não será renovada. Você pode usar sua cota restante até lá.`,
     shared_allowance: `O uso pessoal e os servidores patrocinados compartilham esta cota. O uso pode levar algum tempo para atualizar.`,
+    period_credit: `Seu saldo inclui um crédito de agradecimento válido só para este mês.`,
     exhausted: `O uso da sua assinatura do TomoriBot foi esgotado. Aguarde até {time} ou faça upgrade para um nível superior no Patreon. Você também pode usar um provedor de IA diferente enquanto espera.`,
     exhausted_ending: `Sua cota de assinatura foi esgotada. Escolha outro provedor de IA para continuar. Retomar a assinatura no mesmo período pago não redefine sua cota.`,
     subscribe_patreon: `Assinar no Patreon`,

@@ -26,6 +26,7 @@ import {
   type EligiblePatreonSupporterSnapshot,
 } from "@/modules/supporter-billing/patreon/mapping";
 import {
+  grantMemberPeriodCredit,
   reconcileMemberKeys,
   syncMemberKeyLocked,
   cleanupDetachedMemberKeysLocked,
@@ -1249,6 +1250,57 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Supporter member-key lifecycle", () => {
     }
   });
 
+  it("applies a period credit once across retries, preserves it through upgrades and drops it at renewal", async () => {
+    const value = snapshot("period_credit");
+    const provider = new Provider();
+    const { identity, entitlement } = await link(value, provider);
+    const key = await remote(value, provider);
+    key.usage = 2;
+    const grant = { ...options, provider, patreonMemberId: value.patreonMemberId, periodEnd: renewal, usdCents: 500 };
+    provider.lostUpdate = true;
+    await expect(grantMemberPeriodCredit(grant)).rejects.toBeInstanceOf(MemberKeyError);
+    await Promise.all([grantMemberPeriodCredit(grant), grantMemberPeriodCredit(grant)]);
+    await expect(grantMemberPeriodCredit({ ...grant, usdCents: 600 })).rejects.toBeInstanceOf(MemberKeyError);
+    expect(key.limit).toBe(15);
+    expect(
+      await loadSubscriptionAllowance(identity, entitlement, {
+        memberKeys: repository,
+        statistics,
+        provider: () => provider,
+        confirmedSpend: () => 0,
+      }),
+    ).toMatchObject({ allowance: 10, periodCredit: 5, used: 2, remaining: 13 });
+    const guard = new SupporterSpendGuard(repository, statistics, () => provider);
+    guard.registerCredential(key.key, funding(identity.supporter_identity_id), key.hash);
+    const hold = await guard.begin(key.key, async () => 13);
+    expect(hold).toBeDefined();
+    hold?.release();
+    const upgraded = { ...value, tierKey: "dango", patreonTierId: "tier-dango", lastSuccessfulChargeAt: now };
+    await change(upgraded, provider);
+    expect(key.limit).toBe(25);
+    await unlinkSupporterIdentity({ ...options, provider, discordUserId: value.discordUserId });
+    await link(upgraded, provider);
+    const replacement = await remote(upgraded, provider);
+    expect(replacement.limit).toBe(23);
+    await grantMemberPeriodCredit(grant);
+    replacement.usage = 1;
+    await change(
+      {
+        ...upgraded,
+        periodStart: renewal,
+        lastSuccessfulChargeAt: renewal,
+        periodEnd: nextRenewal,
+        nextChargeAt: nextRenewal,
+      },
+      provider,
+      true,
+      renewal,
+    );
+    expect(replacement.limit).toBe(21);
+    expect((await repository.load(value.patreonMemberId))?.period_credit).toBe(0);
+    await expect(grantMemberPeriodCredit({ ...grant, now: renewal })).rejects.toBeInstanceOf(MemberKeyError);
+  });
+
   it("adds only the paid upgrade difference, preserving spend, usage dates and retry targets before the next renewal", async () => {
     const value = snapshot("renewal");
     const provider = new Provider();
@@ -1295,7 +1347,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Supporter member-key lifecycle", () => {
         provider: () => provider,
         confirmedSpend: () => 0,
       }),
-    ).toEqual({ allowance: 20, used: 6, remaining: 14, start: value.periodStart, end: renewal });
+    ).toEqual({ allowance: 20, periodCredit: 0, used: 6, remaining: 14, start: value.periodStart, end: renewal });
     const renewed = {
       ...upgraded,
       periodStart: renewal,

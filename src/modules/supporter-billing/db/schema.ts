@@ -173,6 +173,7 @@ const SUPPORTER_BILLING_SCHEMA_STATEMENTS = [
   "ALTER TABLE supporter_member_keys ADD COLUMN IF NOT EXISTS key_created_at TIMESTAMPTZ",
   "ALTER TABLE supporter_member_keys ADD COLUMN IF NOT EXISTS retained_cost DOUBLE PRECISION NOT NULL DEFAULT 0 CHECK (retained_cost >= 0 AND retained_cost < 'Infinity'::float8)",
   "ALTER TABLE supporter_member_keys ADD COLUMN IF NOT EXISTS applied_allowance DOUBLE PRECISION",
+  "ALTER TABLE supporter_member_keys ADD COLUMN IF NOT EXISTS period_credit DOUBLE PRECISION NOT NULL DEFAULT 0 CHECK (period_credit >= 0 AND period_credit < 'Infinity'::float8)",
   "ALTER TABLE supporter_member_keys ADD COLUMN IF NOT EXISTS target_allowance DOUBLE PRECISION",
   "ALTER TABLE supporter_member_keys ADD COLUMN IF NOT EXISTS detached_retention_started_at TIMESTAMPTZ",
   "ALTER TABLE supporter_member_keys ADD COLUMN IF NOT EXISTS retention_hold BOOLEAN NOT NULL DEFAULT false",
@@ -312,7 +313,7 @@ export async function validateSupporterBillingSchema(
 
   await client`
     SELECT e.last_successful_charge_at, e.next_charge_at, e.cancel_at_period_end,
-      k.applied_limit, k.key_created_at, k.retained_cost, k.applied_allowance, k.target_allowance,
+      k.applied_limit, k.key_created_at, k.retained_cost, k.applied_allowance, k.target_allowance, k.period_credit,
       k.detached_retention_started_at, k.retention_hold, k.carried_allowance, k.patreon_user_id, k.patreon_campaign_id, k.funded_period_start, k.funded_period_end,
       u.input_tokens, u.output_tokens, u.cache_read_tokens, u.cache_write_tokens, w.idempotency_key
     FROM supporter_entitlements e, supporter_member_keys k,

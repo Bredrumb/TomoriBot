@@ -21,6 +21,7 @@ export default {
     renews: `续期时间：{time}`,
     access_ends: `访问权限将于{time}结束。你的会员资格不会自动续期。在此之前你仍可使用剩余配额。`,
     shared_allowance: `个人使用和已赞助的服务器共享此配额。使用量可能需要一些时间更新。`,
+    period_credit: `本月剩余额度包含一次性的答谢额度。`,
     exhausted: `你的TomoriBot订阅用量已耗尽。请等待至{time}，或在Patreon上升级到更高的会员等级。等待期间你也可以使用其他AI提供方。`,
     exhausted_ending: `你的订阅配额已用完。请选择其他AI提供方以继续使用。在同一付费周期内恢复会员资格不会重置你的配额。`,
     subscribe_patreon: `在Patreon上订阅`,
