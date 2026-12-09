@@ -78,7 +78,6 @@ SELECT add_column_if_not_exists('servers', 'is_dm_channel', 'BOOLEAN', 'false');
 
 SELECT add_column_if_not_exists('servers', 'registration_locale', 'TEXT');
 
-CREATE INDEX IF NOT EXISTS idx_servers_disc_id ON servers(server_disc_id);
 CREATE INDEX IF NOT EXISTS idx_servers_is_dm_channel ON servers(is_dm_channel);
 
 DROP TRIGGER IF EXISTS update_servers_timestamp ON servers;
@@ -763,8 +762,6 @@ CREATE TABLE IF NOT EXISTS users (
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE INDEX IF NOT EXISTS idx_users_disc_id ON users(user_disc_id);
-
 SELECT add_column_if_not_exists('users', 'registration_locale', 'TEXT');
 
 -- NULL means never configured while "none" is an explicit opt-out, and the registry rejects unknown services.
@@ -1363,6 +1360,8 @@ CREATE TABLE IF NOT EXISTS error_logs (
   FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE SET NULL,
   FOREIGN KEY (server_id) REFERENCES servers(server_id) ON DELETE SET NULL
 );
+
+CREATE INDEX IF NOT EXISTS idx_error_logs_created_at ON error_logs(created_at);
 
 -- error_logs rows are immutable, so the table has no updated_at trigger.
 DROP TRIGGER IF EXISTS update_error_logs_timestamp ON error_logs;
