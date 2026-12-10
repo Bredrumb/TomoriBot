@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Glob } from "bun";
-import { PUBLISHED_DOCS_LOCALES } from "@/constants/docsLocales";
+import { LEGAL_DOC_ROUTES, PUBLISHED_DOCS_LOCALES } from "@/constants/docsLocales";
 import { isDiscordLocaleCode } from "@/constants/locales";
 
 const log = {
@@ -135,12 +135,15 @@ export function resolveDocPath(
   return null;
 }
 
-export function extractProjectDocLinks(
-  content: string,
-  sourceFile: string,
-): Array<{ sourceFile: string; url: string; pathname: string; fragment?: string }> {
-  const links: Array<{ sourceFile: string; url: string; pathname: string; fragment?: string }> = [];
-  const push = (rawPath: string) => {
+export function extractProjectDocLinks(content: string, sourceFile: string) {
+  const links: Array<{
+    sourceFile: string;
+    url: string;
+    pathname: string;
+    fragment?: string;
+    requiresLocalPage: boolean;
+  }> = [];
+  const push = (rawPath: string, requiresLocalPage = false) => {
     const trimmed = rawPath.replace(/[.,;:]+$/, "");
     const [pathname, fragment] = trimmed.split("#");
     links.push({
@@ -148,6 +151,7 @@ export function extractProjectDocLinks(
       url: `${DOCS_HOST}${trimmed}`,
       pathname: pathname || "/",
       fragment: fragment || undefined,
+      requiresLocalPage,
     });
   };
 
@@ -159,7 +163,7 @@ export function extractProjectDocLinks(
   // external sites or static assets.
   for (const match of content.matchAll(/\]\((\/[^)\s]*)\)/g)) {
     const [first] = match[1].replace(/^\//, "").split("/");
-    if ((PUBLISHED_DOCS_LOCALES as readonly string[]).includes(first)) push(match[1]);
+    if ((PUBLISHED_DOCS_LOCALES as readonly string[]).includes(first)) push(match[1], true);
   }
 
   // Match bare quoted route paths only in docsLocales.ts because bare quoted paths elsewhere are usually filesystem
@@ -179,6 +183,9 @@ export async function validateLocaleLinks(options?: {
 }): Promise<LinkValidationSummary> {
   const root = options?.rootDir ?? process.cwd();
   const docsDir = join(root, "docs");
+  const externalRoutes = new Set<string>(
+    existsSync(join(root, "deploy/hetzner/deploy.sh")) ? [] : Object.values(LEGAL_DOC_ROUTES),
+  );
 
   const docFiles = new Set<string>();
   const docContents = new Map<string, string>();
@@ -296,6 +303,10 @@ export async function validateLocaleLinks(options?: {
     const sourceLocale = sourceLocaleOf(relPath);
 
     for (const link of links) {
+      if (!link.requiresLocalPage && !link.fragment && externalRoutes.has(stripLocaleRoot(link.pathname))) {
+        validLinksCount++;
+        continue;
+      }
       const resolved = resolveDocPath(link.pathname, docFiles, publicFiles, sourceLocale);
 
       if (!resolved) {

@@ -28,13 +28,13 @@ jobs:
         run: |
           set -euo pipefail
           violations=""
-          for path in deploy .github/release docs/en/wiki/cloud; do
+          for path in deploy .github/release docs/en/wiki/cloud ':(glob)docs/*/legal/privacy-policy.md' ':(glob)docs/*/legal/terms-of-service.md'; do
             if [ -n "$(git ls-files -- "$path")" ]; then
               violations="${violations}${path}\n"
             fi
           done
           if [ -n "$violations" ]; then
-            echo "::error::Cloud deployment paths must stay on the release branch"
+            echo "::error::Hosted deployment and policy files belong on the release branch"
             printf 'Present on this tree but forbidden on main:\n'
             printf "%b" "$violations"
             cat <<'MSG'
@@ -43,7 +43,7 @@ jobs:
           contains them. The next main into release merge then deletes them from release with no
           conflict and no warning, taking the production IaC with it.
 
-          Fixes belong on main and flow forward into release. See .github/CONTRIBUTING.md.
+          Shared fixes belong on main and flow forward into release. See .github/CONTRIBUTING.md.
           MSG
             exit 1
           fi

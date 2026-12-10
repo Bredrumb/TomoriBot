@@ -366,4 +366,4 @@
 /introduction/* /en/introduction/:splat 301
 /meet-tomori/* /en/meet-tomori/:splat 301
 /self-hosting/* /en/self-hosting/:splat 301
-/legal/* /en/legal/:splat 301
+/legal/* https://docs.tomoribot.app/en/legal/:splat 301
