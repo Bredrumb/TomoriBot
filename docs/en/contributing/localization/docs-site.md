@@ -48,7 +48,7 @@ Astro redirect map is generated and needs no edit.
 | Section | Translated |
 |---|---|
 | `introduction/`, `meet-tomori/`, `features/`, `self-hosting/` | Yes |
-| `legal/` | Yes, with a notice at the top that the translation is for convenience and the English version controls |
+| `legal/` (on `release`) | Yes. Each translation of the hosted bot's policies states that the English version controls. |
 | `architecture/`, `contributing/`, `wiki/` | Never. The audience reads English source, and translating these would nearly triple the pages per locale |
 
 Translate legal text conservatively: never expand, soften, or add a commitment. When no safe

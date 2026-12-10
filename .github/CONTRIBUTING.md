@@ -9,7 +9,7 @@ Thanks for your interest in contributing! This guide covers what you need to kno
 | `main` | Default branch, fork from here, target PRs **here** |
 | `release` | Deploy gate, stable versions that reflect the public deployed TomoriBot. |
 
-Cloud deployment code lives on `release` only. Changes belong on `main` and flow forward into `release`. Never merge `release` into `main`.
+Cloud deployment code and the hosted bot's Terms of Service and Privacy Policy live on `release`. Target `release` for edits to those files. Shared changes belong on `main` and flow forward into `release`. Never merge `release` into `main`.
 
 ## Quality Gates
 
