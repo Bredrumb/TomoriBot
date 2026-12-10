@@ -60,9 +60,16 @@ describe("bot docs route registry", () => {
     expect(missing).toEqual([]);
   });
 
-  it("resolves every legal route to a page in the default locale", () => {
-    const unresolved = legalRouteEntries.filter(([, route]) => !resolveRoute(route)).map(([name]) => name);
-    expect(unresolved).toEqual([]);
+  it("ships each localized hosted policy only with the production deployment", () => {
+    const hosted = existsSync(join(repoRoot, "deploy/hetzner/deploy.sh"));
+    const mismatches: string[] = [];
+    for (const locale of PUBLISHED_DOCS_LOCALES) {
+      for (const [, route] of legalRouteEntries) {
+        const file = `${locale}${route.slice(0, -1)}.md`;
+        if (existsSync(join(docsRoot, file)) !== hosted) mismatches.push(file);
+      }
+    }
+    expect(mismatches).toEqual([]);
   });
 
   it("keeps every registered route inside a locale root the site serves", () => {
