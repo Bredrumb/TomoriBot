@@ -39,7 +39,6 @@ export async function generateConversationSummaryCustom(
       apiKey: request.apiKey,
       body,
       logLabel: "Custom compact summary",
-      messagesForLog: messages as Array<Record<string, unknown>>,
       privateOutput: true,
     });
 
