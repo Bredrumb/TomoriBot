@@ -9,6 +9,8 @@ The docs site is organized as an audience gradient: curious visitor → user →
 > pages are Phase 1 stubs (frontmatter + placeholder). Prose lands in Phase 2: see
 > `plans/docs-site-restructure.md`.
 
+The hosted bot's [Privacy Policy](https://docs.tomoribot.app/en/legal/privacy-policy/) and [Terms of Service](https://docs.tomoribot.app/en/legal/terms-of-service/) are maintained on `release` under `docs/<locale>/legal/`.
+
 ## Introduction (order 1)
 
 The marketing front door: what TomoriBot is and how to start using it.

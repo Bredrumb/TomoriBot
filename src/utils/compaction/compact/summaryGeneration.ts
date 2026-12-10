@@ -1,6 +1,5 @@
 import { generateConversationSummaryForProvider } from "@/providers/utils/providerFeatureExecutors";
 import type { CompactSummaryMode } from "@/types/misc/compact";
-import { log } from "@/utils/misc/logger";
 import type { TokenUsage } from "@/utils/text/tokenEstimate";
 import type { ConversationContext } from "./types";
 
@@ -41,8 +40,6 @@ export async function generateCompactSummary(params: {
     supplementaryContext: params.supplementaryContext,
     systemPrompt: params.systemPrompt,
   });
-  log.info(`[Compact] ${params.summaryType} system prompt:\n${prompt.systemPrompt}`);
-  log.info(`[Compact] ${params.summaryType} user prompt:\n${prompt.userPrompt}`);
 
   const images = params.analyzeImages
     ? params.context.imageReferences.map((img) => ({ url: img.url, mimeType: img.mimeType }))

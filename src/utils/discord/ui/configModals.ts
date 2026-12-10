@@ -178,6 +178,7 @@ export function buildConfigVoiceSampleAddModal(
           required: false,
         },
       },
+      { type: 10, content: localizer(locale, "commands.config.panel.voices.add.export_note") },
     ],
   };
 }
