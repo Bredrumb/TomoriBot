@@ -1318,6 +1318,7 @@ export default {
           modal_title: `添加语音样本`,
           file_label: `参考音频文件`,
           file_description: `请上传 WAV、MP3、OGG、OPUS、FLAC、M4A 或 AAC 文件。`,
+          export_note: `导出人格包时，绑定的录音和转录文本会随包一起发到频道里。`,
           name_label: `样本名称`,
           name_input_description: `这个语音样本的简短名称。`,
           ref_text_label: `参考文本`,

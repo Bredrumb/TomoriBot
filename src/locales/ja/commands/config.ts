@@ -329,6 +329,7 @@ export default {
       },
       voices: {
         add: {
+          export_note: `ペルソナのデータ一式をエクスポートすると、設定した音声サンプルと書き起こしがチャンネルに投稿されます。`,
           format_error_title: `未対応の音声形式です`,
           format_error_description: `WAV、MP3、OGG、OPUS、FLAC、M4A、AAC の音声ファイルをアップロードしてください。`,
           size_error_title: `音声ファイルが大きすぎます`,

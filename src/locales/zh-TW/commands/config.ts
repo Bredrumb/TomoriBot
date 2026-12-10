@@ -1321,6 +1321,7 @@ export default {
           modal_title: `新增語音樣本`,
           file_label: `參考音訊檔`,
           file_description: `上傳 WAV、MP3、OGG、OPUS、FLAC、M4A 或 AAC 檔。`,
+          export_note: `匯出人格包時，指定給該人格的錄音和逐字稿會一起發布到頻道。`,
           name_label: `樣本名稱`,
           name_input_description: `這個語音樣本的簡短標籤。`,
           ref_text_label: `參考逐字稿`,
