@@ -1,148 +1,52 @@
 ---
 title: Política de privacidad
-description: Cómo TomoriBot oficial alojada recopila, usa y elimina tus datos.
-aiGenerated: false
+description: Qué datos lee, comparte y conserva la versión oficial alojada de TomoriBot y cómo puedes eliminarlos.
 ---
 
 Aviso de traducción: Esta traducción se proporciona para tu comodidad. La versión en inglés controla en caso de conflicto.
 
-Última actualización: 2026-11-30
+Última actualización: 2026-12-10
 
-Esta política cubre TomoriBot oficial alojada en Discord, incluido el uso personal, en servidores y las solicitudes patrocinadas. Si autoalojas TomoriBot, tú controlas tus datos; esta política no se aplica a tu copia.
+Cuando TomoriBot responde en un canal de Discord, puede leer tus mensajes recientes aunque nunca uses un comando ni pagues una suscripción. Los administradores del servidor deben informar a los miembros sobre el bot y esta política. Quienes alojan sus propias copias controlan sus instalaciones.
 
-## Resumen de privacidad
+Para solicitudes de privacidad, contacta a la persona que administra el bot en `privacy@tomoribot.app`.
 
-- TomoriBot lee mensajes recientes para responder y envía el contexto relevante al proveedor de IA seleccionado. No guardamos los prompts enviados para respuestas de texto ni el historial de chat que incluyen, pero la memoria a corto plazo opcional guarda resúmenes temporales.
-- Conservamos la configuración, las memorias y los archivos que tú o tu servidor elijan guardar. Algunas memorias del servidor pueden describir a miembros que no aportaron esa información.
-- Las membresías de pago agregan vínculos de cuenta, patrocinios y registros de uso para proporcionar beneficios y controlar la asignación compartida. No recopilamos tu contraseña de Patreon ni datos de tarjetas.
-- Puedes consultar o eliminar la mayoría de los datos guardados mediante comandos. Los registros de suscripción requieren una solicitud separada a soporte. Eliminar datos del bot no cancela los cobros de Patreon.
+## Qué datos lee y conserva el bot
 
-## 1) A quién cubre esta política
+Para responder, TomoriBot lee mensajes recientes, contenido multimedia pertinente, detalles del servidor y del canal, y la información disponible sobre la actividad en Discord. No guarda un historial completo del chat. Después de responder, puede conservar los siguientes datos.
 
-Incluye a los miembros cuyos mensajes lee TomoriBot, aunque nunca usen un comando. Los administradores deben informar a los miembros sobre el bot y esta política. Lee los documentos actuales con `/legal privacy-policy` y `/legal terms-of-service`, o consulta los [Términos de servicio](/legal/terms-of-service/).
+- **Configuración y memorias.** Guardamos identificadores de Discord, perfiles, preferencias, recordatorios, memorias personales y del servidor, ajustes de las personas y archivos que los usuarios agregan, incluidos documentos en los que se pueden hacer búsquedas, imágenes, muestras de voz y transcripciones. La memoria a corto plazo, si se activa, guarda resúmenes. El bot u otro miembro puede guardar datos sensibles sobre ti en una memoria a largo plazo.
+- **Personalización.** Conservamos datos de búsqueda derivados de las memorias y registramos cuándo se recuperó cada memoria. Esos datos se eliminan junto con la memoria. Las memorias que no se usan pueden caducar para dejar espacio. Las que los propios miembros agregan o editan se conservan hasta que se eliminen. Cuando una persona del bot inicia una conversación, registramos qué persona la inició, en qué canal, a qué miembro mencionó, cuál era su objetivo (que puede mencionar a ese miembro) y si alguien respondió. Cuando se permiten las menciones de las personas del bot, las interacciones recientes influyen en la elección del miembro al que se menciona.
+- **Uso y errores.** Guardamos totales de uso y contamos las acciones realizadas en la configuración por cuenta, servidor y día. Esos conteos identifican el control utilizado y omiten el valor ingresado. Los registros de errores pueden contener identificadores, comandos, datos de tiempo y parte de una solicitud fallida. Los registros pueden incluir instrucciones para el modelo, mensajes recientes y memorias. Para poder volver a consultar el contenido multimedia generado, el bot guarda las instrucciones para generar imágenes y videos, así como las transcripciones de voz que no se publicaron, con los identificadores de los mensajes correspondientes.
+- **Cuentas y pagos.** Guardamos las credenciales y direcciones de servicios que proporcionas, las conexiones entre canales y las credenciales de suscripción que administramos. Las credenciales se almacenan cifradas. Para ofrecer los beneficios de Patreon, vinculamos tus identificadores de Discord y de membresía. Guardamos tu nivel, estado de pago, fechas, patrocinios, asignación, gasto y detalles de las solicitudes, como el modelo, la hora y el costo. Patreon gestiona los datos de pago. Una vez vinculadas las cuentas, no conservamos tu token de inicio de sesión de Patreon.
 
-## 2) Qué guardamos y para qué
+## Quién recibe tus datos y por qué
 
-Usamos los datos guardados para ofrecer las funciones que eliges, recordar tus preferencias, administrar el acceso de pago y mantener el servicio funcionando.
+Los proveedores que elijan tú o tu servidor reciben los mensajes, los detalles de la persona del bot, los archivos o el audio de voz que se necesiten para la solicitud. Un proveedor de búsqueda web puede recibir consultas y su contexto. El proveedor que busca en memorias o documentos guardados puede recibir su texto y el último mensaje, incluso si otro proveedor redacta la respuesta. Antes de que una persona del bot mencione a un miembro, el modelo del servidor puede recibir el nombre, la actividad y las memorias personales recientes de ese miembro, según su configuración de privacidad.
 
-### 2.1) Tu cuenta y preferencias
+Discord entrega los mensajes. Los miembros con permiso para exportar una persona del bot pueden publicar su muestra de voz y su transcripción como parte de un paquete público de esa persona. Las salas de Matrix conectadas comparten mensajes con el canal de Discord vinculado. Patreon confirma la membresía. OpenRouter y sus proveedores de modelos procesan las solicitudes cubiertas por la suscripción y verificamos el gasto con OpenRouter. Los proveedores de alojamiento y almacenamiento conservan los datos necesarios para que el bot funcione. No vendemos datos personales.
 
-Guardamos tu ID de usuario de Discord, elecciones de privacidad y los datos de perfil y preferencias que elijas guardar. También conservamos totales de uso para que puedas consultar estadísticas tuyas, del servidor y de sus personas. Las preferencias guardadas incluyen si las personas pueden mencionarte para iniciar una conversación (Menciones de personas).
+El servicio funciona en Finlandia. Las copias de recuperación se guardan en Alemania y la persona que administra el servicio accede a él desde Filipinas. Discord y los proveedores de membresías y de IA pueden procesar datos en Estados Unidos u otros países. Escríbenos por correo para saber qué garantías se aplican a una transferencia de datos y cómo obtener una copia de ellas.
 
-### 2.2) Memorias y configuración del servidor
+Usamos los datos para ofrecer las funciones solicitadas y los beneficios de pago según nuestro acuerdo contigo. Nuestros intereses legítimos son permitir las conversaciones en el servidor, proteger el servicio, evitar abusos y asignaciones duplicadas, corregir fallos y saber qué controles resultan difíciles de usar. Puedes oponerte a este tratamiento por correo electrónico. Cuando un administrador activa el bot, no da su consentimiento en nombre de todos los miembros.
 
-Conservamos memorias personales y del servidor, personalizaciones de personas, recordatorios y configuración del servidor para ofrecer las funciones que configures.
+## Cuánto tiempo conservamos los datos
 
-Cuando una persona inicia una conversación por su cuenta (Natural Nudges), registramos qué persona habló, el canal, si alguien respondió y el miembro al que mencionó. También guardamos el objetivo privado de la persona para esa conversación, que puede mencionar a ese miembro.
-
-La memoria a corto plazo opcional guarda resúmenes de conversaciones. Otras memorias guardadas pueden describir a personas que no las escribieron. Permanecen hasta su eliminación, excepto que el decaimiento de memoria puede eliminar una memoria sin usar para hacer espacio cuando el bot guarda una nueva. Las memorias que alguien haya agregado o editado con `/memories` o `/personal memories` nunca se eliminan de esta forma.
-
-El decaimiento de memoria se aplica a las memorias del servidor y personales. Si se configura un modelo de incrustación (embedding), almacenamos datos de búsqueda calculados a partir de cada memoria y registramos con qué frecuencia reciente apareció cada una en la conversación, para que el bot pueda recordar memorias relevantes. Los datos de búsqueda se eliminan junto con su memoria. La configuración de privacidad que detiene el uso de la memoria personal también mantiene esas memorias fuera de la búsqueda.
-
-### 2.3) Claves de API y servicios conectados
-
-Guardamos claves de API, direcciones de servicios y datos de autenticación que proporcionas para proveedores de IA, endpoints personalizados y servidores MCP, además de los vínculos entre canales de Discord y salas de Matrix. El servicio alojado también administra las credenciales de acceso por suscripción. Las credenciales guardadas están cifradas.
-
-### 2.4) Archivos que guardas
-
-Conservamos el texto y la información de los documentos de la base de conocimiento para que el bot pueda buscarlos. También guardamos imágenes de personas y, para clonar voces, muestras de voz y transcripciones.
-
-### 2.5) Registros del servicio
-
-Los registros de errores y rendimiento ayudan a investigar problemas. Pueden incluir IDs de Discord, nombres de comandos y detalles de errores, pero no conversaciones ni contenido de mensajes. También conservamos identificadores de mensajes para administrar los mensajes enviados por el bot.
-
-Cuando el bot genera una imagen o un video, conservamos el prompt que usó junto con el identificador de ese mensaje. Cuando una persona envía un mensaje de voz y la transcripción no se publica en el chat, conservamos de la misma forma las palabras que dijo. Esto es para que las personas puedan consultarlas en respuestas posteriores. Vencen después de 30 días.
-
-### 2.6) Membresías y uso de suscripciones
-
-Vincular Patreon conecta tu cuenta de Discord con tu membresía de Patreon. Recibimos de Patreon tu nivel, estado de pago y fechas de cobro para determinar tus beneficios.
-
-Conservamos patrocinios, sus autorizaciones, totales de asignación y gastos, y detalles de solicitudes como modelo, función, costo, cantidad de tokens, hora e identificadores. El uso en un servidor patrocinado se asocia con ese servidor y se descuenta de la asignación del patrocinador.
-
-Los registros temporales de inicio de sesión y actualización de membresía ayudan a proteger la vinculación y evitar actualizaciones duplicadas. Tus propios tokens de inicio de sesión de Patreon no se conservan después de la vinculación.
-
-## 3) Qué leemos sin guardar
-
-TomoriBot lee temporalmente mensajes recientes, medios relevantes, detalles del servidor y canal, e información de presencia disponible para responder. Esto no se guarda como historial de chat. El único texto de mensajes que conservamos son los prompts y el texto de voz de los medios que genera el bot (sección 2.5). Los resúmenes de memoria a corto plazo y los archivos que guardes deliberadamente se tratan como se explica arriba.
-
-## 4) Quién recibe tus datos
-
-- **Proveedores de IA:** el proveedor seleccionado recibe el prompt, contexto relevante de conversación, información de la persona y medios necesarios para texto, imágenes, video, voz o búsqueda de documentos. Antes de que una persona mencione a alguien, el modelo del servidor también recibe el nombre de ese miembro, su actividad actual y sus recuerdos personales recientes, a menos que su nivel de privacidad los oculte. Las solicitudes por suscripción usan OpenRouter y los proveedores del modelo seleccionado. Consultamos los gastos con OpenRouter para aplicar tu asignación.
-- **Patreon:** la vinculación nos autoriza a verificar tu membresía. Patreon proporciona actualizaciones de cuenta y membresía; Patreon y sus proveedores de pago gestionan pagos y datos de pago.
-- **Proveedores de búsqueda:** al usar búsqueda web, reciben las consultas y el contexto relevante.
-- **Matrix:** al configurar un puente, los mensajes se comparten entre el canal de Discord y la sala de Matrix vinculados.
-- **Proveedores de alojamiento y almacenamiento:** procesan y guardan los datos necesarios para ejecutar TomoriBot.
-
-Estos servicios pueden procesar datos fuera de tu país y tienen sus propias políticas de privacidad y conservación. No vendemos datos personales; los compartimos para ofrecer las funciones que usas o cuando lo exige la ley.
-
-## 5) Cuánto tiempo los conservamos
-
-| Datos | Conservación |
+| Registros | Cuándo los eliminamos |
 |---|---|
-| Claves de API de proveedores y servicios opcionales proporcionadas por el usuario, incluidas las de rotación | 90 días sin intentos de solicitudes autenticadas |
-| Resúmenes de memoria a corto plazo | 90 días después de la última actividad, de forma predeterminada |
-| Registros de errores | 90 días |
-| Registros de rendimiento, identificadores de mensajes del bot, y prompts y texto de voz de medios generados | 30 días |
-| Registros de Natural Nudges | 30 días; el objetivo privado de la persona hasta 90 días; se conserva la última intervención de cada canal, sin el miembro mencionado ni el tema, hasta que una intervención más reciente en ese canal la reemplace |
-| Registros de actualización de membresía de Patreon | 30 días de forma predeterminada |
-| Registros de inicio de sesión de Patreon completados o vencidos | Pueden eliminarse después de una hora de forma predeterminada |
-| Uso detallado de suscripción | 90 días; los registros del período actual quedan hasta que termine si es posterior |
-| Copias de recuperación de la base de datos | Siete días |
-| Copias automáticas al iniciar | Hasta cinco copias; las antiguas se eliminan al crear nuevas |
-| Vínculos de membresía, estado de acceso, patrocinios y claves administradas | Mientras exista el vínculo; pide la desvinculación o eliminación a soporte |
-| Identificadores de membresía y totales de asignación/gastos tras desvincular | 90 días desde el último de estos eventos: desvinculación, fin del período pagado y eliminación completada de la clave del proveedor |
-| Otras configuraciones, memorias, credenciales y archivos guardados | Hasta eliminarlos con los controles de la Sección 6 |
+| Configuración, archivos y memorias guardados, y conteos vinculados a una cuenta | Cuando se eliminan los datos asociados, según las reglas de memoria descritas arriba. De forma predeterminada, los resúmenes de memoria a corto plazo caducan tras 90 días de inactividad. |
+| Claves de proveedores y servicios opcionales que proporcionas | Después de 90 días sin intentos de solicitudes autenticadas. Las respuestas fallidas cuentan como actividad. Para las claves sin usar, el plazo comienza cuando las agregas o reemplazas. Las que ya existían tienen 90 días desde el inicio del seguimiento. Eliminar una clave del bot no la revoca en el proveedor. |
+| Registros de rendimiento, identificadores de mensajes del bot, instrucciones para generar contenido multimedia y texto de voz | En un plazo de 30 días. Los registros de errores se conservan durante 90 días. |
+| Conversaciones que inician las personas del bot | Los registros de actividad se conservan durante 30 días y el objetivo de la persona hasta 90 días. El último registro de cada canal se conserva hasta que otro lo reemplaza, sin el miembro mencionado ni el tema. |
+| Inicios de sesión y actualizaciones de membresía de Patreon | De forma predeterminada, los registros de inicio de sesión completados o vencidos pueden eliminarse después de una hora. Las actualizaciones caducan a los 30 días de forma predeterminada. |
+| Suscripciones | Los vínculos, los patrocinios, el acceso y las claves administradas se mantienen mientras las cuentas estén vinculadas. Conservamos el uso detallado durante 90 días o hasta el fin del período pagado actual, lo que ocurra después. Tras la desvinculación, conservamos solo ciertos identificadores de membresía y totales durante 90 días contados desde la fecha más reciente entre la desvinculación, el fin del período pagado y la eliminación de la clave administrada. Los registros necesarios para una disputa concreta o una obligación legal pueden conservarse por más tiempo. |
+| Copias de seguridad | Las copias de recuperación suelen reemplazarse en unas cuatro semanas. Si falla una copia o su verificación, las anteriores pueden conservarse más tiempo. Las copias incluidas en una instantánea del proveedor de alojamiento pueden conservarse hasta que esa instantánea caduque o se elimine. Las copias manuales de recuperación o migración se eliminan al finalizar ese trabajo. |
 
-Las respuestas de error del proveedor cuentan como actividad de la clave. Las claves nunca usadas se cuentan desde su registro o reemplazo; las claves ya guardadas al introducir el seguimiento reciben 90 días completos de gracia. Vuelve a registrar una clave eliminada en `/providers` o `/personal providers` para restablecer el servicio. Eliminarla de la base de datos no la revoca en el proveedor ni borra las copias de seguridad conservadas.
+## Tus opciones y derechos
 
-Los registros vencidos se eliminan durante la limpieza programada. Podemos conservar registros contables relevantes por más tiempo para una disputa específica sin resolver u obligación legal y eliminarlos cuando termine esa necesidad. Los totales de gastos pueden permanecer después de eliminar el uso detallado. Los datos eliminados pueden quedar en copias conservadas: las de recuperación de la base de datos vencen después de siete días y las de inicio permanecen hasta reemplazarse. Las copias separadas para recuperación o migración se eliminan al terminar ese trabajo.
+- Usa `/personal config` para configurar la visibilidad de tus mensajes, el uso de memorias y las menciones de las personas del bot. Revisa o elimina memorias con `/personal memories` o `/memories`. Usa `/export` para exportar configuración y memorias.
+- `/personal nuke` borra tu configuración personal, memorias, claves, conteos de uso y los recordatorios que creaste o que se crearon para ti. Se mantienen tus preferencias de exclusión por privacidad. Si quieres seguir sin recibir menciones de las personas del bot, vuelve a desactivarlas. Las memorias y documentos compartidos se conservan sin indicar tu autoría. **Si otra persona guardó información sobre ti, puedes escribirnos directamente para pedir que la eliminemos**, incluso si nunca usaste el bot.
+- Los administradores pueden ejecutar `/nuke` antes de quitar el bot del servidor. Si solo lo quitan, los datos del servidor se conservan por si vuelven a invitarlo. Para acceder a tus registros de suscripción, desvincularlos o borrarlos, envíanos una solicitud por correo electrónico. La desvinculación pone fin al acceso y a los patrocinios, borra los datos locales de uso detallado y solicita la eliminación de la clave administrada. Cancela los cobros en Patreon.
+- Según la legislación que te corresponda, por ejemplo en el Espacio Económico Europeo (EEE), el Reino Unido o Suiza, puedes solicitar acceso a tus datos, su rectificación o eliminación, la restricción del tratamiento o una copia portátil. También puedes oponerte al tratamiento o presentar una reclamación ante tu autoridad local. Consulta el [directorio de autoridades del EEE](https://www.edpb.europa.eu/about-edpb/our-members_en), la [Oficina del Comisionado de Información del Reino Unido](https://ico.org.uk/make-a-complaint/) o la [Comisión Nacional de Privacidad de Filipinas](https://privacy.gov.ph/file-a-complaint/).
 
-Quitar el bot conserva los datos del servidor para volver a invitarlo; ejecuta `/nuke` antes si quieres eliminarlos. Cancelar los cobros no elimina los registros de membresía.
-
-## 6) Consultar, exportar o eliminar tus datos
-
-| Qué quieres hacer | Dónde hacerlo |
-|---|---|
-| Controlar la visibilidad de mensajes y el uso de memoria personal | `/personal config` |
-| Evitar que las personas te mencionen para iniciar una conversación | `/personal config` > `Privacidad` > `Menciones de personas` |
-| Consultar o quitar memorias personales | `/personal memories` |
-| Consultar o quitar memorias y documentos del servidor | `/memories` |
-| Exportar configuración o memorias personales | `/export personal config`, `/export personal memories` |
-| Exportar configuración o memorias del servidor | `/export config`, `/export memories` |
-| Restablecer la configuración personal | `/reset personal config` |
-| Borrar los datos personales descritos abajo en todos los servidores | `/personal nuke` |
-| Borrar los datos de un servidor (solo administradores) | `/nuke` |
-
-`/personal nuke` elimina tu configuración personal, memorias, credenciales y configuraciones guardadas de proveedores, contadores de uso y recordatorios que creaste o que se configuraron para ti. Eliminar tus comentarios también puede afectar el comportamiento de una persona para otros miembros.
-
-Tus memorias y documentos del servidor permanecen, sin la asociación de autoría; pide a un administrador que los elimine con `/memories`. Si una memoria o documento compartido contiene datos personales sobre ti y no consigues que lo quiten, contáctanos directamente mediante la Sección 9. No necesitas permiso de un administrador para pedir revisión y eliminación.
-
-La configuración de privacidad limita la visibilidad de mensajes y personalización; no borra memorias existentes. Las elecciones para excluirte de la recopilación permanecen tras la eliminación para que esta no se reactive silenciosamente. Tu elección de Menciones de personas es un ajuste de personalización, por lo que `/personal nuke` lo borra; desactiva Menciones de personas nuevamente después si aún deseas tenerlas desactivadas.
-
-Para suscripciones, usa el panel de suscripción para consultar tu asignación y patrocinios o dejar de patrocinar un servidor. Cancela la renovación en Patreon; detener un patrocinio o eliminar datos del bot no detiene los cobros.
-
-Contáctanos mediante la Sección 9 para acceder, desvincular o borrar registros de suscripción; las exportaciones comunes y `/personal nuke` no los incluyen. La desvinculación elimina el vínculo de cuenta, acceso, patrocinios y uso local detallado, y solicita eliminar la clave administrada del proveedor. Pueden quedar registros contables limitados como se describe en la Sección 5.
-
-## 7) Cómo protegemos tus datos
-
-Las credenciales de acceso guardadas están cifradas. Las conexiones a la base de datos están cifradas y verifican la identidad del servidor. El acceso se limita al entorno de ejecución del bot y operadores con acceso a la infraestructura.
-
-Ningún sistema es completamente seguro. Evita proporcionar información altamente sensible o datos que requieran tratamiento especial.
-
-## 8) Datos de menores
-
-TomoriBot no se dirige a personas por debajo de la edad mínima de Discord en su país, que es de al menos 13 años. No recopilamos conscientemente datos de personas por debajo de esa edad. Contáctanos si crees que tenemos esos datos y los eliminaremos. Algunos proveedores y funciones de suscripción tienen requisitos de edad mayores, como explican los Términos de servicio.
-
-## 9) Contacto
-
-Para dudas de privacidad o solicitudes que los comandos no resuelven, escribe a `bredrumb@gmail.com` o contáctanos en el [servidor oficial de soporte de TomoriBot en Discord](https://discord.gg/bjCfHm9QsB). Usa correo o mensaje directo para datos personales o asuntos de seguridad, en lugar de una issue pública de GitHub.
-
-## 10) Cambios
-
-Anunciamos cambios importantes mediante el Discord de soporte o el repositorio del proyecto y actualizamos la fecha al inicio de esta política.
-
-## 11) Usuarios internacionales y GDPR
-
-Si estás en el EEE, Reino Unido o Suiza, la ley de protección de datos aplicable te da derechos de acceder, corregir, borrar, restringir y recibir una copia portátil de tus datos, y de oponerte al procesamiento. Usa los controles anteriores o contáctanos.
-
-Procesamos datos para cumplir nuestro acuerdo contigo, incluida la prestación de funciones solicitadas y beneficios pagados. Nos basamos en intereses legítimos para proporcionar conversaciones grupales configuradas por el servidor, proteger el servicio, evitar abuso y asignaciones duplicadas, y mantener la confiabilidad, considerando los derechos y elecciones de privacidad de los miembros. Que un administrador active una función no significa que todos los miembros hayan consentido. Puedes usar los controles de privacidad anteriores o contactarnos para oponerte al procesamiento.
+El servicio está destinado a quienes cumplen la edad mínima que Discord exige en su país (al menos 13 años). Algunas funciones exigen una edad mayor. Si tenemos datos de alguien que no cumple la edad mínima, escríbenos por correo electrónico y los eliminaremos. Anunciamos los cambios importantes en el [servidor de soporte de Discord](https://discord.gg/bjCfHm9QsB) o en el repositorio del proyecto y actualizamos la fecha al inicio de esta política. Consulta los [Términos de servicio](/legal/terms-of-service/).

@@ -1,148 +1,52 @@
 ---
 title: Chính sách quyền riêng tư
-description: Cách TomoriBot chính thức được host thu thập, sử dụng và xóa dữ liệu của bạn.
-aiGenerated: false
+description: Dữ liệu mà TomoriBot chính thức đọc, chia sẻ và lưu giữ, cùng cách xóa dữ liệu của bạn.
 ---
 
 *Bản dịch này chỉ nhằm mục đích thuận tiện cho bạn tham khảo. Trong trường hợp có sự mâu thuẫn giữa bản dịch và bản tiếng Anh, bản tiếng Anh sẽ được ưu tiên áp dụng.*
 
-Cập nhật lần cuối: 2026-11-30
+Cập nhật lần cuối: 2026-12-10
 
-Chính sách này áp dụng cho TomoriBot chính thức được host trên Discord, gồm sử dụng cá nhân, trong Máy chủ và các yêu cầu được tài trợ. Nếu bạn self-hosting TomoriBot, bạn kiểm soát dữ liệu của mình; chính sách này không áp dụng cho bản sao đó.
+Khi trả lời trong một kênh Discord, TomoriBot có thể đọc tin nhắn gần đây của bạn, kể cả khi bạn chưa từng dùng lệnh hay trả phí đăng ký. Người quản lý máy chủ phải thông báo cho thành viên biết về bot và chính sách này. Người chạy bản self-hosting kiểm soát bản cài đặt của mình.
 
-## Tóm tắt về quyền riêng tư
+Bạn có thể gửi yêu cầu về quyền riêng tư cho người vận hành qua email `privacy@tomoribot.app`.
 
-- TomoriBot đọc tin nhắn gần đây để trả lời và gửi ngữ cảnh liên quan đến nhà cung cấp AI đã chọn. Chúng tôi không lưu các prompt được gửi để trả lời bằng văn bản hay lịch sử chat đi kèm trong đó, nhưng bộ nhớ ngắn hạn tùy chọn lưu các bản tóm tắt tạm thời.
-- Chúng tôi giữ các cài đặt, bộ nhớ và tệp mà bạn hoặc Máy chủ chọn lưu. Một số bộ nhớ máy chủ có thể mô tả thành viên không cung cấp thông tin đó.
-- Gói thành viên trả phí bổ sung liên kết tài khoản, tài trợ và bản ghi sử dụng để cung cấp quyền lợi và theo dõi hạn mức dùng chung. Chúng tôi không thu thập mật khẩu Patreon hay thông tin thẻ của bạn.
-- Bạn có thể xem hoặc xóa phần lớn dữ liệu đã lưu bằng lệnh. Bản ghi gói đăng ký cần yêu cầu riêng qua hỗ trợ. Xóa dữ liệu bot không hủy việc tính phí trên Patreon.
+## Dữ liệu bot đọc và lưu giữ
 
-## 1) Đối tượng áp dụng
+Để trả lời, TomoriBot đọc tin nhắn gần đây, nội dung đa phương tiện liên quan, thông tin về máy chủ và kênh, cùng thông tin hoạt động mà Discord cung cấp. Bot không lưu toàn bộ lịch sử trò chuyện. Những dữ liệu sau có thể còn lại sau khi bot trả lời.
 
-Bao gồm cả thành viên có tin nhắn được TomoriBot đọc dù chưa bao giờ dùng lệnh. Người quản lý Máy chủ phải thông báo cho thành viên về bot và chính sách này. Đọc tài liệu hiện hành bằng `/legal privacy-policy` và `/legal terms-of-service`, hoặc xem [Điều khoản dịch vụ](/legal/terms-of-service/).
+- **Cài đặt và bộ nhớ.** Chúng tôi lưu ID Discord, hồ sơ, tùy chọn, lời nhắc, bộ nhớ cá nhân và máy chủ, cài đặt persona cùng các tệp người dùng thêm vào, gồm tài liệu có thể tìm kiếm, hình ảnh, mẫu giọng nói và bản chép lời. Nếu được bật, bộ nhớ ngắn hạn lưu các bản tóm tắt. Bot hoặc một thành viên khác có thể lưu thông tin nhạy cảm về bạn vào bộ nhớ dài hạn.
+- **Cá nhân hóa.** Chúng tôi lưu dữ liệu phục vụ tìm kiếm được tạo từ từng mục bộ nhớ và thời điểm bot nhớ lại mục đó. Khi xóa một mục, dữ liệu này cũng được xóa theo. Mục bộ nhớ không dùng có thể hết hạn để nhường chỗ. Mục do thành viên tự thêm hoặc chỉnh sửa được giữ cho đến khi bị xóa. Khi persona bắt đầu trò chuyện, chúng tôi ghi lại persona, kênh, thành viên được tag, mục tiêu của persona (có thể nhắc đến thành viên đó) và việc có ai trả lời hay không. Khi tính năng cho phép persona tag thành viên được bật, những lần tương tác gần đây giúp xác định thành viên nào sẽ được tag.
+- **Mức sử dụng và lỗi.** Chúng tôi lưu tổng mức sử dụng và đếm các thao tác trong phần cài đặt theo tài khoản, máy chủ và ngày. Số liệu này cho biết người dùng đã dùng mục điều khiển nào và không ghi giá trị họ nhập. Bản ghi lỗi có thể chứa ID, lệnh, thời gian xử lý và một phần yêu cầu bị lỗi. Nhật ký có thể chứa prompt, tin nhắn gần đây và nội dung bộ nhớ. Để có thể xem lại nội dung đã tạo, bot lưu prompt tạo ảnh và video cùng các bản chép lời thoại chưa đăng, kèm theo ID tin nhắn tương ứng.
+- **Tài khoản và thanh toán.** Chúng tôi lưu thông tin xác thực và địa chỉ dịch vụ bạn cung cấp, các kết nối giữa các kênh và thông tin xác thực mà chúng tôi quản lý cho gói đăng ký. Thông tin xác thực được mã hóa khi lưu. Để cung cấp quyền lợi Patreon, chúng tôi liên kết ID Discord với ID thành viên Patreon của bạn và lưu cấp gói, trạng thái thanh toán, các mốc thời gian, thông tin tài trợ, hạn mức, chi tiêu và chi tiết yêu cầu như model, thời điểm và chi phí. Patreon xử lý thông tin thanh toán. Chúng tôi không giữ token đăng nhập Patreon của bạn sau khi liên kết.
 
-## 2) Dữ liệu lưu trữ và mục đích
+## Ai nhận dữ liệu của bạn và vì sao
 
-Chúng tôi dùng dữ liệu đã lưu để cung cấp tính năng bạn chọn, ghi nhớ tùy chọn, quản lý quyền truy cập trả phí và duy trì dịch vụ.
+Nhà cung cấp mà bạn hoặc máy chủ chọn sẽ nhận tin nhắn, thông tin persona, tệp hoặc âm thanh giọng nói cần thiết để xử lý yêu cầu. Nhà cung cấp dịch vụ tìm kiếm web có thể nhận truy vấn và ngữ cảnh. Nhà cung cấp thực hiện tìm kiếm trong bộ nhớ hay tài liệu đã lưu có thể nhận nội dung văn bản của chúng cùng tin nhắn mới nhất, kể cả khi một nhà cung cấp khác viết câu trả lời. Trước khi persona tag một thành viên, model của máy chủ có thể nhận tên, thông tin hoạt động và các mục bộ nhớ cá nhân gần đây của thành viên đó, tùy theo cài đặt quyền riêng tư của họ.
 
-### 2.1) Tài khoản và tùy chọn
+Discord chuyển tin nhắn đến người nhận. Thành viên có quyền xuất persona có thể đăng mẫu giọng và bản chép lời của persona trong một gói persona công khai. Phòng Matrix đã kết nối chia sẻ tin nhắn với kênh Discord được liên kết. Patreon xác nhận tư cách thành viên. OpenRouter và các nhà cung cấp model của OpenRouter xử lý yêu cầu do gói đăng ký chi trả. Chúng tôi đối chiếu chi tiêu với OpenRouter. Các nhà cung cấp hạ tầng và lưu trữ giữ dữ liệu cần thiết để vận hành bot. Chúng tôi không bán dữ liệu cá nhân.
 
-Chúng tôi lưu ID người dùng Discord, lựa chọn quyền riêng tư cùng thông tin hồ sơ và tùy chọn mà bạn chọn lưu. Chúng tôi cũng giữ tổng mức sử dụng để bạn xem thống kê của mình, Máy chủ và các persona của Máy chủ. Các tùy chọn đã lưu của bạn bao gồm việc persona có được phép tag bạn để bắt đầu cuộc trò chuyện hay không (Persona tag bạn).
+Dịch vụ chạy tại Phần Lan và lưu bản sao phục hồi tại Đức. Người vận hành truy cập dịch vụ từ Philippines. Discord, dịch vụ thành viên và các nhà cung cấp AI có thể xử lý dữ liệu tại Hoa Kỳ hoặc các quốc gia khác. Bạn có thể gửi email cho chúng tôi để biết biện pháp bảo vệ nào áp dụng khi chuyển dữ liệu và cách nhận bản sao các biện pháp đó.
 
-### 2.2) Bộ nhớ và cài đặt Máy chủ
+Chúng tôi dùng dữ liệu để cung cấp các tính năng bạn yêu cầu và quyền lợi trả phí theo thỏa thuận với bạn. Chúng tôi cũng xử lý dữ liệu vì lợi ích chính đáng khi cung cấp tính năng trò chuyện trong máy chủ, bảo vệ dịch vụ, ngăn hành vi lạm dụng và việc cấp hạn mức trùng lặp, khắc phục sự cố và tìm hiểu người dùng gặp khó khăn khi dùng mục điều khiển nào. Bạn có thể gửi email để phản đối việc xử lý này. Khi bật bot, người quản lý không đồng ý thay cho từng thành viên.
 
-Chúng tôi giữ bộ nhớ cá nhân và máy chủ, tùy chỉnh persona, lời nhắc và cài đặt Máy chủ để cung cấp các tính năng bạn cấu hình.
+## Thời gian lưu giữ dữ liệu
 
-Khi một persona tự mình bắt đầu cuộc trò chuyện (Natural Nudges), chúng tôi ghi lại persona nào đã nói, kênh, liệu có ai trả lời hay không và thành viên được tag. Chúng tôi cũng lưu mục tiêu riêng của persona cho cuộc trò chuyện đó, mục tiêu này có thể đề cập đến thành viên đó.
-
-Bộ nhớ ngắn hạn tùy chọn lưu bản tóm tắt cuộc trò chuyện. Các bộ nhớ đã lưu khác có thể mô tả những người không viết chúng. Chúng được giữ lại cho đến khi bị xóa, ngoại trừ việc tính năng suy giảm bộ nhớ có thể xóa một bộ nhớ không dùng để nhường chỗ khi bot lưu một bộ nhớ mới. Các bộ nhớ mà ai đó đã thêm hoặc chỉnh sửa bằng `/memories` hoặc `/personal memories` không bao giờ bị xóa theo cách này.
-
-Tính năng suy giảm bộ nhớ áp dụng cho bộ nhớ máy chủ và bộ nhớ cá nhân. Nếu một model embedding được thiết lập, chúng tôi lưu trữ dữ liệu tìm kiếm được tính toán từ từng bộ nhớ và ghi lại mức độ gần đây của từng bộ nhớ khi xuất hiện trong cuộc trò chuyện, để bot có thể gợi lại các bộ nhớ có liên quan. Dữ liệu tìm kiếm được xóa cùng với bộ nhớ tương ứng. Cài đặt quyền riêng tư ngăn chặn việc dùng bộ nhớ cá nhân cũng đồng thời loại trừ những bộ nhớ đó khỏi tính năng tìm kiếm.
-
-### 2.3) Khóa API và dịch vụ kết nối
-
-Chúng tôi lưu khóa API, địa chỉ dịch vụ và thông tin xác thực bạn cung cấp cho nhà cung cấp AI, endpoint tùy chỉnh và máy chủ MCP, cùng liên kết giữa kênh Discord và phòng Matrix. Dịch vụ được host cũng quản lý thông tin xác thực truy cập qua gói đăng ký. Thông tin xác thực đã lưu được mã hóa.
-
-### 2.4) Tệp bạn lưu
-
-Chúng tôi giữ văn bản và thông tin tệp của tài liệu cơ sở kiến thức để bot tìm kiếm. Chúng tôi cũng lưu ảnh persona và, với nhân bản giọng nói, mẫu giọng cùng bản chép lời.
-
-### 2.5) Bản ghi dịch vụ
-
-Bản ghi lỗi và hiệu suất giúp điều tra sự cố. Chúng có thể gồm ID Discord, tên lệnh và chi tiết lỗi, nhưng không gồm cuộc trò chuyện hay nội dung tin nhắn. Chúng tôi cũng giữ mã định danh tin nhắn để quản lý tin nhắn bot đã gửi.
-
-Khi bot tạo ảnh hoặc video, chúng tôi giữ lại prompt đã dùng cùng mã định danh của tin nhắn đó. Khi một persona gửi tin nhắn thoại mà bản chép lời không được đăng trong chat, chúng tôi cũng giữ lại lời mà persona đã nói theo cách tương tự. Điều này giúp các persona có thể đọc lại chúng trong những lần trả lời sau. Các dữ liệu này hết hạn sau 30 ngày.
-
-### 2.6) Thành viên và sử dụng gói đăng ký
-
-Liên kết Patreon kết nối tài khoản Discord với tư cách thành viên Patreon của bạn. Chúng tôi nhận cấp gói, trạng thái thanh toán và ngày tính phí từ Patreon để xác định quyền lợi.
-
-Chúng tôi giữ thông tin tài trợ, sự cho phép tài trợ, tổng hạn mức và chi tiêu, cùng chi tiết yêu cầu như model, tính năng, chi phí, số token, thời gian và mã định danh. Mức sử dụng tại Máy chủ được tài trợ gắn với Máy chủ đó và trừ vào hạn mức của người tài trợ.
-
-Bản ghi đăng nhập và cập nhật thành viên tạm thời giúp bảo vệ liên kết tài khoản và tránh cập nhật trùng lặp. Token đăng nhập Patreon của chính bạn không được giữ sau khi liên kết.
-
-## 3) Dữ liệu đọc nhưng không lưu
-
-TomoriBot tạm đọc tin nhắn gần đây, nội dung đa phương tiện liên quan, thông tin Máy chủ và kênh, cùng trạng thái hiện diện có sẵn để trả lời. Những dữ liệu này không được lưu thành lịch sử chat. Phần nội dung tin nhắn duy nhất mà chúng tôi giữ lại là prompt và lời thoại của nội dung đa phương tiện do bot tạo (Mục 2.5). Bản tóm tắt bộ nhớ ngắn hạn và tệp bạn chủ động lưu được xử lý như mô tả ở trên.
-
-## 4) Bên nhận dữ liệu
-
-- **Nhà cung cấp AI:** nhà cung cấp đã chọn nhận prompt, ngữ cảnh trò chuyện liên quan, thông tin persona và nội dung đa phương tiện cần cho văn bản, ảnh, video, giọng nói hoặc tìm tài liệu. Trước khi persona tag ai đó để bắt đầu trò chuyện, model nhận tên hiển thị, hoạt động hiện tại và bộ nhớ gần đây của họ trừ khi họ đã ẩn chúng. Yêu cầu qua gói đăng ký dùng OpenRouter và các nhà cung cấp của model đã chọn. Chúng tôi kiểm tra chi tiêu với OpenRouter để áp dụng hạn mức.
-- **Patreon:** việc liên kết cho phép chúng tôi xác minh tư cách thành viên. Patreon cung cấp cập nhật tài khoản và thành viên; Patreon và các đơn vị thanh toán của họ xử lý thanh toán và thông tin thanh toán.
-- **Nhà cung cấp tìm kiếm:** khi dùng tìm kiếm web, nhà cung cấp nhận truy vấn và ngữ cảnh liên quan.
-- **Matrix:** khi cấu hình cầu nối, tin nhắn được chia sẻ giữa kênh Discord và phòng Matrix đã liên kết.
-- **Nhà cung cấp hosting và lưu trữ:** xử lý và lưu dữ liệu cần thiết để chạy TomoriBot.
-
-Các dịch vụ này có thể xử lý dữ liệu ngoài quốc gia của bạn và có chính sách riêng về quyền riêng tư và thời gian lưu giữ. Chúng tôi không bán dữ liệu cá nhân; chỉ chia sẻ để cung cấp tính năng bạn dùng hoặc khi pháp luật yêu cầu.
-
-## 5) Thời gian lưu giữ
-
-| Dữ liệu | Thời gian lưu |
+| Dữ liệu | Thời điểm xóa |
 |---|---|
-| Khóa API nhà cung cấp và dịch vụ tùy chọn do người dùng cung cấp, gồm khóa luân phiên | 90 ngày không có lần thử gửi yêu cầu xác thực |
-| Bản tóm tắt bộ nhớ ngắn hạn | Mặc định 90 ngày sau hoạt động gần nhất |
-| Nhật ký lỗi | 90 ngày |
-| Bản ghi hiệu suất, mã định danh tin nhắn bot, cùng prompt và lời thoại của nội dung đa phương tiện đã tạo | 30 ngày |
-| Bản ghi Natural Nudges | 30 ngày; mục tiêu riêng của persona tối đa 90 ngày; gợi ý gần nhất của mỗi kênh được giữ lại, không kèm thành viên được tag hoặc chủ đề, cho đến khi một gợi ý mới hơn trong kênh đó thay thế |
-| Bản ghi cập nhật thành viên Patreon | Mặc định 30 ngày |
-| Bản ghi đăng nhập Patreon đã hoàn tất hoặc hết hạn | Mặc định đủ điều kiện xóa sau một giờ |
-| Chi tiết sử dụng gói đăng ký | 90 ngày; bản ghi kỳ hiện tại giữ đến khi kỳ kết thúc nếu muộn hơn |
-| Bản sao phục hồi cơ sở dữ liệu | Bảy ngày |
-| Bản sao tự động khi khởi động | Tối đa năm bản; bản cũ bị xóa khi có bản mới |
-| Liên kết thành viên, trạng thái truy cập, tài trợ và khóa được quản lý | Trong thời gian liên kết; liên hệ hỗ trợ để hủy liên kết hoặc xóa |
-| Mã định danh thành viên và tổng hạn mức/chi tiêu giữ sau hủy liên kết | 90 ngày từ thời điểm muộn nhất trong ba mốc: hủy liên kết, hết kỳ trả phí và hoàn tất xóa khóa nhà cung cấp |
-| Cài đặt, bộ nhớ, thông tin xác thực và tệp khác đã lưu | Đến khi xóa bằng các công cụ tại Mục 6 |
+| Cài đặt, tệp, bộ nhớ đã lưu và số liệu gắn với tài khoản | Khi dữ liệu liên quan bị xóa, có tính đến quy định về bộ nhớ ở trên. Theo mặc định, bản tóm tắt trong bộ nhớ ngắn hạn hết hạn sau 90 ngày không hoạt động. |
+| Khóa của nhà cung cấp và khóa dịch vụ tùy chọn do bạn cung cấp | Sau 90 ngày không có lần thử gửi yêu cầu dùng khóa để xác thực. Yêu cầu nhận phản hồi lỗi vẫn được tính là hoạt động. Với khóa chưa từng dùng, thời hạn được tính từ khi bạn thêm hoặc thay khóa. Khóa đã có trước khi bắt đầu theo dõi được giữ 90 ngày kể từ khi bắt đầu theo dõi. Việc xóa khóa ở đây không thu hồi khóa ở phía nhà cung cấp. |
+| Bản ghi hiệu suất, ID tin nhắn của bot, prompt tạo nội dung đa phương tiện và bản chép lời thoại | Trong vòng 30 ngày. Nhật ký lỗi được giữ 90 ngày. |
+| Cuộc trò chuyện do persona khởi xướng | Bản ghi hoạt động được giữ 30 ngày, còn mục tiêu của persona được giữ tối đa 90 ngày. Bản ghi mới nhất của mỗi kênh được giữ đến khi có bản mới thay thế, sau khi bỏ thông tin về thành viên được tag và chủ đề. |
+| Bản ghi đăng nhập Patreon và cập nhật về tư cách thành viên | Theo mặc định, chúng tôi có thể xóa bản ghi sau một giờ kể từ khi lượt đăng nhập hoàn tất hoặc hết hạn. Bản cập nhật hết hạn sau 30 ngày theo mặc định. |
+| Gói đăng ký | Liên kết tài khoản, tài trợ, quyền truy cập và khóa do chúng tôi quản lý được giữ trong thời gian tài khoản còn liên kết. Chi tiết sử dụng được giữ 90 ngày hoặc đến cuối kỳ đã trả phí hiện tại nếu kỳ đó kết thúc muộn hơn. Sau khi hủy liên kết, chúng tôi chỉ giữ một số ID thành viên và số liệu tổng trong 90 ngày, tính từ thời điểm muộn nhất trong ba mốc là hủy liên kết, kết thúc kỳ trả phí và xóa khóa do chúng tôi quản lý. Những bản ghi cần thiết cho một tranh chấp cụ thể hoặc nghĩa vụ pháp lý có thể được giữ lâu hơn. |
+| Bản sao lưu | Các bản sao phục hồi thường được thay thế trong vòng khoảng bốn tuần. Nếu quá trình sao lưu hoặc kiểm tra bản sao gặp lỗi, các bản cũ có thể được giữ lâu hơn. Bản sao trong ảnh chụp nhanh của nhà cung cấp dịch vụ lưu trữ có thể còn lại cho đến khi ảnh chụp đó hết hạn hoặc bị xóa. Bản sao tạo thủ công để phục hồi hoặc di chuyển dữ liệu được xóa khi công việc hoàn tất. |
 
-Yêu cầu bị nhà cung cấp trả lỗi vẫn được tính là hoạt động của khóa. Khóa chưa từng dùng được tính từ lúc thêm hoặc thay thế; khóa đã lưu khi bắt đầu theo dõi có đủ 90 ngày gia hạn. Nhập lại khóa đã xóa qua `/providers` hoặc `/personal providers` để khôi phục dịch vụ. Xóa khỏi cơ sở dữ liệu không thu hồi khóa ở nhà cung cấp hoặc xóa các bản sao lưu còn được giữ.
+## Lựa chọn và quyền của bạn
 
-Bản ghi hết hạn được xóa trong đợt dọn dẹp định kỳ. Chúng tôi có thể giữ bản ghi kế toán liên quan lâu hơn vì một tranh chấp cụ thể chưa giải quyết hoặc nghĩa vụ pháp lý, rồi xóa khi không còn cần thiết. Tổng chi tiêu có thể còn sau khi chi tiết sử dụng bị xóa. Dữ liệu đã xóa có thể còn trong bản sao lưu: bản sao phục hồi cơ sở dữ liệu hết hạn sau bảy ngày, còn bản sao lúc khởi động giữ đến khi bị thay thế. Bản sao riêng cho phục hồi hoặc di chuyển được xóa khi công việc hoàn tất.
+- Dùng `/personal config` để chọn tin nhắn nào bot có thể thấy, cách bot dùng bộ nhớ và liệu persona có thể tag bạn hay không. Xem hoặc xóa mục bộ nhớ bằng `/personal memories` hoặc `/memories`. Dùng `/export` để xuất cài đặt và bộ nhớ.
+- `/personal nuke` xóa cài đặt cá nhân, bộ nhớ, khóa, số liệu sử dụng và các lời nhắc bạn tạo hoặc người khác đặt cho bạn. Các lựa chọn từ chối thu thập dữ liệu vẫn có hiệu lực. Nếu muốn ngăn persona tag bạn, hãy tắt lại tùy chọn này. Bộ nhớ và tài liệu dùng chung được giữ lại sau khi bỏ thông tin về tác giả. **Nếu người khác lưu thông tin về bạn, bạn có thể gửi email trực tiếp cho chúng tôi để yêu cầu xóa**, kể cả khi bạn chưa từng dùng bot.
+- Người quản lý máy chủ có thể chạy `/nuke` trước khi gỡ bot. Nếu chỉ gỡ bot, dữ liệu máy chủ vẫn được giữ để dùng khi mời bot trở lại. Hãy gửi email cho chúng tôi nếu bạn muốn truy cập, hủy liên kết hoặc xóa riêng các bản ghi gói đăng ký. Khi bạn hủy liên kết, quyền truy cập và tài trợ chấm dứt, chúng tôi xóa chi tiết sử dụng đã lưu cục bộ và yêu cầu xóa khóa do chúng tôi quản lý. Bạn cần hủy thanh toán định kỳ qua Patreon.
+- Tùy theo luật áp dụng cho bạn, kể cả ở Khu vực Kinh tế châu Âu (EEA), Vương quốc Anh hoặc Thụy Sĩ, bạn có thể yêu cầu truy cập, sửa, xóa, hạn chế xử lý dữ liệu hoặc nhận bản sao dữ liệu ở định dạng có thể chuyển sang dịch vụ khác. Bạn cũng có thể phản đối việc xử lý hoặc khiếu nại với cơ quan có thẩm quyền tại địa phương. Xem [danh bạ cơ quan bảo vệ dữ liệu tại EEA](https://www.edpb.europa.eu/about-edpb/our-members_en), [Văn phòng Ủy viên Thông tin Vương quốc Anh](https://ico.org.uk/make-a-complaint/) hoặc [Ủy ban Quyền riêng tư Quốc gia Philippines](https://privacy.gov.ph/file-a-complaint/).
 
-Gỡ bot vẫn giữ dữ liệu Máy chủ để dùng khi mời lại; hãy chạy `/nuke` trước nếu muốn xóa. Hủy tính phí không xóa bản ghi thành viên.
-
-## 6) Xem, xuất hoặc xóa dữ liệu
-
-| Việc bạn muốn làm | Nơi thực hiện |
-|---|---|
-| Kiểm soát mức hiển thị tin nhắn và việc dùng bộ nhớ cá nhân | `/personal config` |
-| Chặn persona tag bạn để bắt đầu trò chuyện | `/personal config` > `Quyền riêng tư` > `Persona tag bạn` |
-| Xem hoặc xóa bộ nhớ cá nhân | `/personal memories` |
-| Xem hoặc xóa bộ nhớ và tài liệu Máy chủ | `/memories` |
-| Xuất cài đặt hoặc bộ nhớ cá nhân | `/export personal config`, `/export personal memories` |
-| Xuất cài đặt hoặc bộ nhớ Máy chủ | `/export config`, `/export memories` |
-| Đặt lại cài đặt cá nhân | `/reset personal config` |
-| Xóa dữ liệu cá nhân mô tả dưới đây trên mọi Máy chủ | `/personal nuke` |
-| Xóa dữ liệu một Máy chủ (chỉ người quản lý) | `/nuke` |
-
-`/personal nuke` xóa cài đặt cá nhân, bộ nhớ, thông tin xác thực và cấu hình nhà cung cấp đã lưu, số lượt sử dụng, cùng lời nhắc bạn tạo hoặc được đặt cho bạn. Xóa phản hồi của bạn cũng có thể ảnh hưởng cách persona hành xử với thành viên khác.
-
-Bộ nhớ và tài liệu Máy chủ bạn cung cấp vẫn còn, nhưng bỏ liên kết tác giả; hãy nhờ người quản lý xóa bằng `/memories`. Nếu bộ nhớ hoặc tài liệu chung chứa dữ liệu cá nhân về bạn mà bạn không thể yêu cầu xóa, hãy liên hệ trực tiếp theo Mục 9. Không cần người quản lý cho phép để yêu cầu xem xét và xóa.
-
-Cài đặt quyền riêng tư giới hạn mức hiển thị tin nhắn và cá nhân hóa; không xóa bộ nhớ hiện có. Lựa chọn từ chối thu thập được giữ sau khi xóa để việc thu thập không âm thầm bật lại. Lựa chọn Persona tag bạn là một cài đặt cá nhân hóa, vì vậy `/personal nuke` sẽ xóa nó; hãy tắt lại Persona tag bạn sau đó nếu bạn vẫn muốn tắt.
-
-Với gói đăng ký, dùng bảng đăng ký để xem hạn mức, tài trợ hoặc ngừng tài trợ một Máy chủ. Hủy gia hạn trên Patreon; ngừng tài trợ hoặc xóa dữ liệu bot không ngừng tính phí.
-
-Liên hệ theo Mục 9 để truy cập, hủy liên kết hoặc xóa bản ghi gói đăng ký; xuất dữ liệu thông thường và `/personal nuke` không bao gồm chúng. Hủy liên kết xóa liên kết tài khoản, quyền truy cập, tài trợ và chi tiết sử dụng cục bộ, đồng thời yêu cầu xóa khóa nhà cung cấp được quản lý. Một số bản ghi kế toán giới hạn có thể còn như Mục 5 mô tả.
-
-## 7) Bảo vệ dữ liệu
-
-Thông tin xác thực truy cập đã lưu được mã hóa. Kết nối cơ sở dữ liệu được mã hóa và xác minh danh tính máy chủ. Quyền truy cập giới hạn cho môi trường chạy bot và người vận hành có quyền truy cập hạ tầng.
-
-Không hệ thống nào hoàn toàn an toàn. Tránh cung cấp thông tin rất nhạy cảm hoặc dữ liệu cần xử lý đặc biệt.
-
-## 8) Dữ liệu trẻ em
-
-TomoriBot không hướng đến người chưa đủ tuổi tối thiểu của Discord tại quốc gia của họ, ít nhất là 13 tuổi. Chúng tôi không cố ý thu thập dữ liệu của người dưới tuổi đó. Hãy liên hệ nếu bạn cho rằng chúng tôi đang giữ dữ liệu như vậy; chúng tôi sẽ xóa. Một số nhà cung cấp và tính năng đăng ký yêu cầu tuổi cao hơn, như Điều khoản dịch vụ giải thích.
-
-## 9) Liên hệ
-
-Với câu hỏi về quyền riêng tư hoặc yêu cầu không thể thực hiện bằng lệnh, gửi email đến `bredrumb@gmail.com` hoặc liên hệ trong [máy chủ Discord hỗ trợ TomoriBot chính thức](https://discord.gg/bjCfHm9QsB). Dùng email hoặc tin nhắn trực tiếp cho dữ liệu cá nhân và vấn đề bảo mật, thay vì issue GitHub công khai.
-
-## 10) Thay đổi
-
-Chúng tôi thông báo thay đổi quan trọng qua Discord hỗ trợ hoặc repository dự án và cập nhật ngày ở đầu chính sách.
-
-## 11) Người dùng quốc tế và GDPR
-
-Nếu ở EEA, Vương quốc Anh hoặc Thụy Sĩ, luật bảo vệ dữ liệu áp dụng cho bạn quyền truy cập, sửa, xóa, hạn chế và nhận bản sao dữ liệu ở định dạng có thể chuyển, cũng như phản đối xử lý. Dùng các công cụ trên hoặc liên hệ chúng tôi.
-
-Chúng tôi xử lý dữ liệu để thực hiện thỏa thuận với bạn, gồm tính năng bạn yêu cầu và quyền lợi trả phí. Chúng tôi dựa trên lợi ích chính đáng để cung cấp trò chuyện nhóm do Máy chủ cấu hình, bảo vệ dịch vụ, ngăn lạm dụng và cấp hạn mức trùng lặp, duy trì độ tin cậy, đồng thời cân nhắc quyền và lựa chọn riêng tư của thành viên. Người quản lý bật tính năng không có nghĩa mọi thành viên đã đồng ý. Bạn có thể dùng các công cụ riêng tư trên hoặc liên hệ để phản đối xử lý.
+Dịch vụ dành cho người đủ tuổi tối thiểu mà Discord quy định tại quốc gia của họ (ít nhất 13 tuổi). Một số tính năng yêu cầu độ tuổi cao hơn. Nếu chúng tôi đang giữ dữ liệu về người chưa đủ tuổi tối thiểu, hãy gửi email cho chúng tôi và chúng tôi sẽ xóa dữ liệu đó. Khi có thay đổi quan trọng, chúng tôi thông báo trên [máy chủ Discord hỗ trợ](https://discord.gg/bjCfHm9QsB) hoặc trong kho mã nguồn của dự án và cập nhật ngày ở đầu trang. Xem [Điều khoản dịch vụ](/legal/terms-of-service/).
