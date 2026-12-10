@@ -211,7 +211,7 @@ export class DeepseekProvider
         mcpFunctionNames: availableMcpFunctionNames,
         mcpToolFamilies,
         totalCount,
-      } = await getAvailableToolsWithMCP("deepseek", toolStateForContext);
+      } = await getAvailableToolsWithMCP("deepseek", toolStateForContext, streamingContext);
 
       let finalBuiltInTools = applyStreamContextAvailability({
         providerLabel: "DeepSeek provider",
@@ -252,7 +252,11 @@ export class DeepseekProvider
     return DEFAULT_DEEPSEEK_MODEL;
   }
 
-  async createConfig(tomoriState: TomoriState, apiKey: string): Promise<DeepseekProviderConfig> {
+  async createConfig(
+    tomoriState: TomoriState,
+    apiKey: string,
+    streamingContext?: StreamingContext,
+  ): Promise<DeepseekProviderConfig> {
     const samplingParams = buildActiveSamplingParams(tomoriState.config);
     const config: DeepseekProviderConfig = {
       model: toDeepseekApiModelName(tomoriState.llm.llm_codename),
@@ -272,7 +276,7 @@ export class DeepseekProvider
     }
 
     if (resolveToolsEnabled(tomoriState, tomoriState.llm.has_tools)) {
-      config.tools = await this.getTools(tomoriState);
+      config.tools = await this.getTools(tomoriState, streamingContext);
     }
 
     return config;

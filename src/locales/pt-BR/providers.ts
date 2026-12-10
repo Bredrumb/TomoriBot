@@ -260,6 +260,8 @@ O modelo selecionado requer a permissão de dados para treinamento de modelo pag
       unknown_default_message: `Ocorreu um erro inesperado`,
     },
     self_teach: {
+      voice_memories_title: "{persona_nickname} salvou memórias da chamada",
+      voice_memories_attachment: "Veja no anexo as memórias salvas desta chamada.",
       memory_forgotten_description: `Esqueceu uma memória inativa para abrir espaço:
 \`\`\`
 {forgotten_content}

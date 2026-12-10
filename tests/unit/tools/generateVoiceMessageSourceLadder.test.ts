@@ -148,6 +148,13 @@ const ELEVENLABS_TARGET: realSpeechEndpointResolver.ElevenLabsSpeechTarget = {
 };
 const ELEVENLABS_CLONE: SpeechTargets = { design: null, clone: ELEVENLABS_TARGET, elevenLabs: ELEVENLABS_TARGET };
 
+const OPENAI_TTS_ENDPOINT = {
+  label: "VoxCPM",
+  api_style: "openai-compatible-tts",
+  endpoint_url: "https://tts.example.test",
+  extra_config: {},
+} as unknown as CustomEndpointRow;
+
 interface PersonaVoiceFields {
   speech_voice_sample_id?: number | null;
   speech_voice_design_prompt?: string | null;
@@ -360,6 +367,28 @@ describe("GenerateVoiceMessageTool source ladder", () => {
     hostedTargets = null;
   });
 
+  it("offers v5 inline cues and separate delivery instructions for both persona voice sources", async () => {
+    hostedTargets = null;
+    activeEndpoint = makeEndpoint("auto");
+    activeEndpoint.extra_config = { voice_mode: "auto", script_markup: "irodori-v5", supports_instruct: true };
+    for (const fields of [SAMPLE, DESIGN_PROMPT]) {
+      const persona = createPersona(fields);
+      const assembled = await new GenerateVoiceMessageTool().assembleForContext({
+        provider: "google",
+        state: {
+          server_id: "1",
+          llm: persona.llm,
+          config: persona.config,
+          activePersonaHasElevenlabsVoice: false,
+          activePersonaVoiceSampleId: persona.speech_voice_sample_id,
+          activePersonaVoiceDesignPrompt: persona.speech_voice_design_prompt,
+        },
+      });
+      expect(assembled?.parameters.properties.script.description).toContain("<whisper>");
+      expect(assembled?.parameters.properties.voice_instructions).toBeDefined();
+    }
+  });
+
   it("accepts an assembled ElevenLabs selection when the persona stores the voice name", async () => {
     const tool = new GenerateVoiceMessageTool();
     const persona = createPersona(ELEVENLABS_VOICE);
@@ -414,6 +443,14 @@ describe("GenerateVoiceMessageTool source ladder", () => {
 
     expect(error).toBeNull();
     expect(source).toEqual({ kind: "elevenlabs", voiceId: "voice-abc" });
+  });
+
+  it("routes the persona voice name to the server-voice shape on an OpenAI-compatible TTS endpoint", async () => {
+    // Dispatching a server-registered voice name to ElevenLabs would use the wrong provider and credential.
+    const { source, error } = await runTool({ ...SAMPLE, ...ELEVENLABS_VOICE }, OPENAI_TTS_ENDPOINT);
+
+    expect(error).toBeNull();
+    expect(source).toEqual({ kind: "server-voice", voiceName: "voice-abc" });
   });
 
   it("prefers the sample over the ElevenLabs voice on a clone endpoint", async () => {

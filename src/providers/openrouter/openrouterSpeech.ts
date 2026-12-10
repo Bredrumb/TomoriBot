@@ -6,6 +6,7 @@ import { buildOpenRouterAttributionHeaders } from "@/utils/provider/openrouterAt
 import { readBoundedResponse } from "@/utils/security/boundedResponse";
 import { readOpenRouterLimitError } from "@/providers/openrouter/openrouterLimit";
 import { log } from "@/utils/misc/logger";
+import type { SpeechAudioConsumer } from "@/utils/speech/speechAudioResponse";
 import {
   checkSpeechStatus,
   HOSTED_SPEECH_LIMITS,
@@ -23,7 +24,11 @@ const generationCostSchema = z.object({
   data: z.object({ total_cost: z.number().finite().nonnegative().nullable().optional() }),
 });
 
-export async function synthesizeOpenRouterSpeech(request: OpenRouterSpeechRequest): Promise<Buffer> {
+export function synthesizeOpenRouterSpeech(
+  request: OpenRouterSpeechRequest & { consumeAudio?: undefined },
+): Promise<Buffer>;
+export function synthesizeOpenRouterSpeech(request: OpenRouterSpeechRequest): Promise<Buffer | undefined>;
+export async function synthesizeOpenRouterSpeech(request: OpenRouterSpeechRequest): Promise<Buffer | undefined> {
   request.signal.throwIfAborted();
   const hold = await beginProviderRequest({
     apiKey: request.apiKey,
@@ -39,17 +44,17 @@ export async function synthesizeOpenRouterSpeech(request: OpenRouterSpeechReques
       hold?.reportCost(0);
       request.signal.throwIfAborted();
     }
-    const { audio, generationId } = await synthesizeSpeech(request, hold);
-    settling = true;
     // Capturing only the callback keeps a clone's reference WAV out of the settlement closure.
     const { onCostSettled } = request;
     // Settlement ignores the request signal because OpenRouter has already billed the audio by this point.
-    void settleOpenRouterSpeechCost(request.apiKey, request.model, generationId).then((cost) => {
-      if (cost !== undefined) hold?.reportCost(cost);
-      hold?.release(true);
-      onCostSettled?.(cost);
+    return await synthesizeSpeech(request, hold, (generationId) => {
+      settling = true;
+      void settleOpenRouterSpeechCost(request.apiKey, request.model, generationId).then((cost) => {
+        if (cost !== undefined) hold?.reportCost(cost);
+        hold?.release(true);
+        onCostSettled?.(cost);
+      });
     });
-    return audio;
   } finally {
     if (!settling) hold?.release(false);
   }
@@ -116,6 +121,7 @@ type OpenRouterSpeechRequest = {
   maxBytes: number;
   operations: SpeechOperation[];
   onCostSettled?: (cost: number | undefined) => void;
+  consumeAudio?: SpeechAudioConsumer;
 } & (
   | { shape: "clone"; script: string; direction?: string; reference: Buffer; transcript: string | null }
   | { shape: "design"; description: string; script: string; direction?: string }
@@ -167,8 +173,9 @@ export async function throwOpenRouterAudioError(
 
 async function synthesizeSpeech(
   request: OpenRouterSpeechRequest,
-  hold?: ProviderRequestHold,
-): Promise<{ audio: Buffer; generationId?: string }> {
+  hold: ProviderRequestHold | undefined,
+  settle: (generationId?: string) => void,
+): Promise<Buffer | undefined> {
   const spec = findOpenRouterSpeechModel(request.model);
   if (!spec || spec.shape !== request.shape) throw new HostedSpeechError("invalid_request");
   if (
@@ -200,12 +207,19 @@ async function synthesizeSpeech(
     hold?.reportCost(0);
     await throwOpenRouterAudioError(response, request.apiKey, request.signal);
   }
+  if (request.consumeAudio) settle(operation.generationId);
   if (response.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "audio/mpeg") {
     await response.body?.cancel();
     throw new HostedSpeechError("malformed_response");
   }
+  if (request.consumeAudio) {
+    await request.consumeAudio(response, { codec: "mp3" }, request.maxBytes, request.signal);
+    operation.success = true;
+    return undefined;
+  }
   const audio = await readBoundedResponse(response, request.maxBytes, request.signal);
   await validateSpeechAudio(audio, "audio/mpeg", request.maxBytes);
   operation.success = true;
-  return { audio, generationId: operation.generationId };
+  settle(operation.generationId);
+  return audio;
 }

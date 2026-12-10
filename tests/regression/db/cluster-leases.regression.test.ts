@@ -33,6 +33,15 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("cluster leases", () => {
     }
   });
 
+  test("privacy probes target each live shard holder once", async () => {
+    const released = await repository.takeIfExpired("shard:0", "old", 30_000);
+    if (!released) throw new Error("Missing lease");
+    await repository.release("shard:0", "old", released.token);
+    await repository.takeIfExpired("shard:1", "live", 30_000);
+    await repository.takeIfExpired("shard:2", "live", 30_000);
+    expect(await repository.activeShardHolders()).toEqual(["live"]);
+  });
+
   test("expiry changes tokens, stale renewals fail, and stale releases cannot remove new ownership", async () => {
     const first = await repository.takeIfExpired("shard:0", "incarnation-a", 30_000);
     if (!first) throw new Error("Missing first grant");

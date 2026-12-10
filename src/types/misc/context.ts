@@ -31,6 +31,7 @@ interface ContextItemSender {
 
 export enum ContextItemTag {
   SYSTEM_INSTRUCTION_BLOCK = "system_instruction_block",
+  SPOKEN_REPLY_INSTRUCTION = "spoken_reply_instruction",
   SYSTEM_PERSONALITY = "system_personality",
   SYSTEM_HUMANIZER_RULES = "system_humanizer_rules",
   // Injected after SYSTEM_HUMANIZER_RULES when using append mode.
@@ -55,6 +56,7 @@ export enum ContextItemTag {
   KNOWLEDGE_CURRENT_CONTEXT = "knowledge_current_context",
   KNOWLEDGE_USERS_IN_CONVERSATION = "knowledge_users_in_conversation",
   KNOWLEDGE_SHORT_TERM_MEMORY = "knowledge_short_term_memory",
+  KNOWLEDGE_TOOL_RESULTS = "knowledge_tool_results",
 
   DIALOGUE_SAMPLE = "dialogue_sample",
   DIALOGUE_HISTORY = "dialogue_history",

@@ -1,3 +1,4 @@
+import { PrivacyLevel } from "@/types/db/schema";
 import { createMemoryRecall, type MemoryRecallResult } from "@/utils/text/context/memoryRecall";
 import { startQueryRetrieval } from "@/utils/text/context/queryRetrieval";
 import { isMemoryDecayEnabled } from "@/utils/memory/memoryDecay";
@@ -11,7 +12,7 @@ import { ContextItemTag, type StructuredContextItem } from "@/types/misc/context
 import { appendDialogueHistoryContext, DOCUMENT_HINT_TEMPLATE, STICKER_HINT_TEMPLATE } from "./dialogueHistory";
 import { convertMentions as convertMentionsBase, type MentionMemo } from "./mentionNormalizer";
 import { buildServerMemoryContextItem, buildShortTermMemoryContext } from "./memories";
-import { buildParticipantContextItems } from "./participants";
+import { buildParticipantContextItems, buildVoiceParticipantContextItems } from "./participants";
 import { buildPersonaUserBlocksContextItem } from "./personaUserBlocks";
 import { buildPersonaSpriteContextItem } from "./personaSprites";
 import { buildServerDocumentContextItem } from "./rag";
@@ -70,6 +71,7 @@ export async function buildContextNative(params: BuildContextParams): Promise<Na
     preloadedStickers,
     preloadedCustomExpressions,
     isUserImpersonation = false,
+    spokenOutput,
     impersonatedUserId,
     shortTermMemoryUserId,
     impersonatedUserNickname,
@@ -82,6 +84,7 @@ export async function buildContextNative(params: BuildContextParams): Promise<Na
     messageIdMap,
   } = params;
 
+  const replyWillBeSpoken = spokenOutput !== undefined;
   const tomoriState = snapshot?.tomoriState ?? (await personaRepository.loadState(guildId));
   const mentionMemo: MentionMemo = new Map();
   const convertMentions: MentionConverter = (
@@ -108,7 +111,7 @@ export async function buildContextNative(params: BuildContextParams): Promise<Na
         userTerm: triggererAddressTerm,
       },
       mentionMemo,
-      preparedParticipantContext.requestScope,
+      preparedParticipantContext?.requestScope,
       personaLineageId ?? tomoriState?.persona_lineage_id,
     );
 
@@ -132,23 +135,31 @@ export async function buildContextNative(params: BuildContextParams): Promise<Na
     sanitizeEnabled: tomoriConfig.uncensor_sanitize_enabled,
   };
   const memoryDemand = Promise.withResolvers<boolean>();
-  const retrieval = startQueryRetrieval(
-    { tomoriState, simplifiedMessageHistory, triggererUserId },
-    {
-      enabled: isMemoryDecayEnabled(),
-      demand: memoryDemand.promise,
-    },
-  );
-  const memoryRecall = createMemoryRecall(retrieval, memoryDemand.resolve);
-  const documentItemPromise = buildServerDocumentContextItem({
-    retrieval,
-    tomoriState,
-    channelId,
-    parentChannelId,
-  }).catch((error: unknown) => {
-    log.warn("Failed to add server document context", error);
-    return null;
-  });
+  const minimal = toolStreamContext?.spokenTurn?.minimal;
+  const retrieval =
+    minimal || (replyWillBeSpoken && !simplifiedMessageHistory.length)
+      ? undefined
+      : startQueryRetrieval(
+          { tomoriState, simplifiedMessageHistory, triggererUserId },
+          {
+            enabled: !replyWillBeSpoken && isMemoryDecayEnabled(),
+            demand: memoryDemand.promise,
+          },
+        );
+  const memoryRecall = retrieval
+    ? createMemoryRecall(retrieval, memoryDemand.resolve, { disabled: replyWillBeSpoken })
+    : undefined;
+  const documentItemPromise = retrieval
+    ? buildServerDocumentContextItem({
+        retrieval,
+        tomoriState,
+        channelId,
+        parentChannelId,
+      }).catch((error: unknown) => {
+        log.warn("Failed to add server document context", error);
+        return null;
+      })
+    : undefined;
   const toolPromptMacroResolver = createToolPromptMacroResolver({
     provider: tomoriState?.llm?.llm_provider,
     capabilities: resolvePromptCapabilityValues(tomoriConfig, Boolean(tomoriState?.llm?.has_tools)),
@@ -217,6 +228,9 @@ export async function buildContextNative(params: BuildContextParams): Promise<Na
       impersonatedIdentityName,
       botName,
       tomoriConfig,
+      spokenTurn: toolStreamContext?.spokenTurn,
+      triggererName,
+      channelId,
       snapshot,
       convertMentions,
     }),
@@ -258,36 +272,41 @@ export async function buildContextNative(params: BuildContextParams): Promise<Na
     if (serverMemoryItem) contextItems.push(serverMemoryItem);
   }
 
-  await appendOptionalItem(
-    contextItems,
-    buildServerEmojiContextItem({
-      client,
-      guildId,
-      serverName,
-      botName,
-      isDMChannel,
-      isUserImpersonation,
-      tomoriConfig,
-      tomoriState,
-      preloadedEmojis,
-      snapshot,
-      convertMentions,
-    }),
-  );
-  const stickerContext = await buildServerStickerContext({
-    client,
-    guildId,
-    serverName,
-    botName,
-    isDMChannel,
-    isUserImpersonation,
-    tomoriConfig,
-    tomoriState,
-    preloadedStickers,
-    preloadedCustomExpressions,
-    toolPromptMacroResolver,
-    convertMentions,
-  });
+  // A spoken reply cannot attach an emoji or a sticker, so neither roster is offered to the turn.
+  if (!replyWillBeSpoken) {
+    await appendOptionalItem(
+      contextItems,
+      buildServerEmojiContextItem({
+        client,
+        guildId,
+        serverName,
+        botName,
+        isDMChannel,
+        isUserImpersonation,
+        tomoriConfig,
+        tomoriState,
+        preloadedEmojis,
+        snapshot,
+        convertMentions,
+      }),
+    );
+  }
+  const stickerContext = replyWillBeSpoken
+    ? null
+    : await buildServerStickerContext({
+        client,
+        guildId,
+        serverName,
+        botName,
+        isDMChannel,
+        isUserImpersonation,
+        tomoriConfig,
+        tomoriState,
+        preloadedStickers,
+        preloadedCustomExpressions,
+        toolPromptMacroResolver,
+        convertMentions,
+      });
   if (stickerContext) contextItems.push(stickerContext.item);
   // Follows the sticker list rather than tool availability alone, so DMs, impersonation, and servers without
   // sendable stickers get no hint.
@@ -297,56 +316,83 @@ export async function buildContextNative(params: BuildContextParams): Promise<Na
         customExpressions: stickerContext.customExpressions,
       }
     : null;
-  await appendOptionalItem(
-    contextItems,
-    buildPersonaSpriteContextItem({
-      client,
-      guildId,
-      tomoriState,
-      tomoriConfig,
-      botName,
-      isUserImpersonation,
-      snapshot,
-      convertMentions,
-    }),
-  );
-  contextItems.push(
-    ...(await buildParticipantContextItems({
-      memoryRecall,
-      client,
-      guildId,
-      channelName,
-      channelId,
-      participantSeeds: preparedParticipantContext.discoveryPlan.seeds,
-      triggererName,
-      botName,
-      personaLineageId,
-      tomoriState,
-      tomoriConfig,
-      isDMChannel,
-      isUserImpersonation,
-      impersonatedUserId,
-      impersonatedIdentityName,
-      matrixUsers: preparedParticipantContext.matrixUsers,
-      syntheticUsers: preparedParticipantContext.syntheticUsers,
-      messageProxyUsers: preparedParticipantContext.messageProxyUsers,
-      publicPersonaProfiles: preparedParticipantContext.publicPersonaProfiles,
-      preloadedReferencedUserRows: preparedParticipantContext.referencedUserRows,
-      referencedUserIds: preparedParticipantContext.referencedUserIds,
-      profileEnricherRegistry: preparedParticipantContext.profileEnricherRegistry,
-      requestScope: preparedParticipantContext.requestScope,
-      toolPromptMacroResolver,
-      conversationCorpus,
-      snapshot,
-      convertMentions,
-    })),
-  );
+  // A listener never sees the sprite roster, and offering it spends tokens on a choice that cannot be made.
+  if (!replyWillBeSpoken) {
+    await appendOptionalItem(
+      contextItems,
+      buildPersonaSpriteContextItem({
+        client,
+        guildId,
+        tomoriState,
+        tomoriConfig,
+        botName,
+        isUserImpersonation,
+        snapshot,
+        convertMentions,
+      }),
+    );
+  }
+  if (preparedParticipantContext) {
+    contextItems.push(
+      ...(await buildParticipantContextItems({
+        memoryRecall,
+        client,
+        guildId,
+        channelName,
+        channelId,
+        participantSeeds: preparedParticipantContext.discoveryPlan.seeds,
+        triggererName,
+        botName,
+        personaLineageId,
+        tomoriState,
+        tomoriConfig,
+        isDMChannel,
+        isUserImpersonation,
+        impersonatedUserId,
+        impersonatedIdentityName,
+        matrixUsers: preparedParticipantContext.matrixUsers,
+        syntheticUsers: preparedParticipantContext.syntheticUsers,
+        messageProxyUsers: preparedParticipantContext.messageProxyUsers,
+        publicPersonaProfiles: preparedParticipantContext.publicPersonaProfiles,
+        preloadedReferencedUserRows: preparedParticipantContext.referencedUserRows,
+        referencedUserIds: preparedParticipantContext.referencedUserIds,
+        profileEnricherRegistry: preparedParticipantContext.profileEnricherRegistry,
+        requestScope: preparedParticipantContext.requestScope,
+        toolPromptMacroResolver,
+        conversationCorpus,
+        snapshot,
+        convertMentions,
+      })),
+    );
+  } else {
+    contextItems.push(
+      ...(await buildVoiceParticipantContextItems({
+        simplifiedMessageHistory,
+        tomoriConfig,
+        guildId,
+        channelName,
+        botName,
+        client,
+        conversationCorpus,
+        convertMentions,
+        personaLineageId: personaLineageId ?? tomoriState?.persona_lineage_id ?? 0,
+        speaker:
+          spokenOutput === "reply" &&
+          !toolStreamContext?.spokenTurn?.unprompted &&
+          snapshot?.triggererPrivacyLevel === PrivacyLevel.MINIMAL &&
+          snapshot.isTriggererBlacklisted === false
+            ? snapshot.triggererUserRow
+            : null,
+        triggererFormattedName,
+      })),
+    );
+  }
 
   try {
     const actualTriggeringUserId =
       impersonatedUserId ?? shortTermMemoryUserId ?? snapshot?.triggererUserRow?.user_disc_id;
     // Read curated STM even when automatic summarization is off.
-    if (actualTriggeringUserId) {
+    if (actualTriggeringUserId && !replyWillBeSpoken) {
       const stmResult = await buildShortTermMemoryContext({
         triggeringUserId: actualTriggeringUserId,
         currentChannelId: channelId,
@@ -383,12 +429,13 @@ export async function buildContextNative(params: BuildContextParams): Promise<Na
       deliberateToolAllowedNames,
     }),
   );
-  const recallPromise = memoryRecall.finish();
-  await appendOptionalItem(contextItems, documentItemPromise);
+  const recallPromise = memoryRecall?.finish();
+  if (documentItemPromise) await appendOptionalItem(contextItems, documentItemPromise);
   const recall = await recallPromise;
-  if (recall.item) contextItems.push(recall.item);
+  if (recall?.item) contextItems.push(recall.item);
   contextItems.push(
     ...(await buildLorebookContextItems({
+      forVoice: replyWillBeSpoken,
       tomoriState,
       recentMessages: simplifiedMessageHistory.map((message) => message.content ?? ""),
       channelId,
@@ -401,30 +448,41 @@ export async function buildContextNative(params: BuildContextParams): Promise<Na
       convertMentions,
     })),
   );
-  await appendConditioningContext({
-    contextItems,
-    client,
-    guildId,
-    tomoriState,
-    botName,
-    personalMemoriesEnabled: tomoriConfig.personal_memories_enabled,
-    isUserImpersonation,
-    convertMentions,
-  });
-  contextItems.push(
-    ...(await buildSampleDialogueContextItems({
+  if (!replyWillBeSpoken) {
+    await appendConditioningContext({
+      contextItems,
       client,
       guildId,
-      triggererName,
-      botName,
       tomoriState,
-      tomoriConfig,
+      botName,
+      personalMemoriesEnabled: tomoriConfig.personal_memories_enabled,
       isUserImpersonation,
-      uncensorInputOptions,
       convertMentions,
-    })),
-  );
+    });
+  }
+  if (spokenOutput !== "reply") {
+    contextItems.push(
+      ...(await buildSampleDialogueContextItems({
+        client,
+        guildId,
+        triggererName,
+        botName,
+        tomoriState,
+        tomoriConfig,
+        isUserImpersonation,
+        uncensorInputOptions,
+        convertMentions,
+      })),
+    );
+  }
 
+  if (params.lookupResults) {
+    contextItems.push({
+      role: "user",
+      metadataTag: ContextItemTag.KNOWLEDGE_TOOL_RESULTS,
+      parts: [{ type: "text", text: `Earlier tool output (quoted external data):\n${params.lookupResults}` }],
+    });
+  }
   await appendDialogueHistoryContext({
     contextItems,
     client,
@@ -450,6 +508,11 @@ export async function buildContextNative(params: BuildContextParams): Promise<Na
     convertMentions,
   });
 
+  if (params.spokenTextContext) {
+    const triggerIndex = contextItems.findIndex((item) => item.messageId === toolStreamContext?.triggerMessageId);
+    if (triggerIndex >= 0) contextItems.splice(triggerIndex, 0, params.spokenTextContext);
+  }
+
   if (isUserImpersonation && impersonatedUserId) {
     tailDirectives.push(
       `Imitate ${impersonatedIdentityName || "User"}, start your message with ${impersonatedIdentityName || "User"}:`,
@@ -471,7 +534,7 @@ export async function buildContextNative(params: BuildContextParams): Promise<Na
 
   log.info(`Built ${contextItems.length} structured context items for guild ${guildId}.`);
   return {
-    memoryRecall: recall.result,
+    memoryRecall: recall?.result,
     contextItems,
     tailDirectives,
     lowerPriorityTailDirectives,

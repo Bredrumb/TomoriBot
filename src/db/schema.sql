@@ -1538,6 +1538,29 @@ CREATE INDEX IF NOT EXISTS idx_reminders_effective_due_time
 -- Reminder writes set updated_at explicitly, so this table does not need a general update trigger.
 DROP TRIGGER IF EXISTS update_reminders_timestamp ON reminders;
 
+CREATE TABLE IF NOT EXISTS voice_reminder_check_ups (
+  check_up_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  reminder_id INT NOT NULL,
+  reminder_time TIMESTAMP WITH TIME ZONE NOT NULL,
+  server_id INT NOT NULL REFERENCES servers(server_id) ON DELETE CASCADE,
+  owner_id UUID NOT NULL,
+  channel_disc_id TEXT NOT NULL,
+  user_discord_id TEXT NOT NULL,
+  user_nickname TEXT NOT NULL,
+  reminder_purpose TEXT NOT NULL,
+  created_by_user_id INT REFERENCES users(user_id) ON DELETE SET NULL,
+  next_attempt_at TIMESTAMP WITH TIME ZONE,
+  delivery_retry_count INT NOT NULL DEFAULT 0,
+  UNIQUE (reminder_id, reminder_time)
+);
+
+CREATE INDEX IF NOT EXISTS idx_voice_reminder_check_ups_server_id
+  ON voice_reminder_check_ups (server_id);
+CREATE INDEX IF NOT EXISTS idx_voice_reminder_check_ups_creator
+  ON voice_reminder_check_ups (created_by_user_id);
+CREATE INDEX IF NOT EXISTS idx_voice_reminder_check_ups_recipient
+  ON voice_reminder_check_ups (user_discord_id);
+
 SELECT drop_column_if_exists('users', 'tomocoins_held');
 SELECT drop_column_if_exists('users', 'tomocoins_deposited');
 
@@ -2743,7 +2766,11 @@ CREATE TABLE IF NOT EXISTS server_speech_configs (
   server_id                  INT     PRIMARY KEY REFERENCES servers(server_id) ON DELETE CASCADE,
   speech_design_endpoint_id INT REFERENCES custom_endpoints(custom_endpoint_id) ON DELETE SET NULL,
   speech_clone_endpoint_id INT REFERENCES custom_endpoints(custom_endpoint_id) ON DELETE SET NULL,
+  voice_llm_id INT REFERENCES llms(llm_id) ON DELETE SET NULL,
+  voice_stt_connection_id INT REFERENCES custom_endpoint_connections(connection_id) ON DELETE SET NULL,
+  voice_tts_connection_id INT REFERENCES custom_endpoint_connections(connection_id) ON DELETE SET NULL,
   voice_transcript_chat_mode BOOLEAN NOT NULL DEFAULT false,
+  voice_reply_speaker_turns  INT     NOT NULL DEFAULT 6,
   chatterbox_turbo_enabled   BOOLEAN NOT NULL DEFAULT true,
   chatterbox_cfg_weight      REAL    NOT NULL DEFAULT 0.5,
   chatterbox_exaggeration    REAL    NOT NULL DEFAULT 0.5,
@@ -2754,6 +2781,11 @@ CREATE TABLE IF NOT EXISTS server_speech_configs (
 SELECT add_column_if_not_exists('server_speech_configs', 'speech_design_endpoint_id', 'INT REFERENCES custom_endpoints(custom_endpoint_id) ON DELETE SET NULL');
 SELECT add_column_if_not_exists('server_speech_configs', 'speech_clone_endpoint_id', 'INT REFERENCES custom_endpoints(custom_endpoint_id) ON DELETE SET NULL');
 ALTER TABLE server_speech_configs ALTER COLUMN voice_transcript_chat_mode SET DEFAULT false;
+
+SELECT add_column_if_not_exists('server_speech_configs', 'voice_llm_id', 'INT REFERENCES llms(llm_id) ON DELETE SET NULL');
+SELECT add_column_if_not_exists('server_speech_configs', 'voice_stt_connection_id', 'INT REFERENCES custom_endpoint_connections(connection_id) ON DELETE SET NULL');
+SELECT add_column_if_not_exists('server_speech_configs', 'voice_tts_connection_id', 'INT REFERENCES custom_endpoint_connections(connection_id) ON DELETE SET NULL');
+SELECT add_column_if_not_exists('server_speech_configs', 'voice_reply_speaker_turns', 'INT', '6');
 
 DROP TRIGGER IF EXISTS update_server_speech_configs_timestamp ON server_speech_configs;
 CREATE TRIGGER update_server_speech_configs_timestamp
@@ -2849,12 +2881,14 @@ CREATE TABLE IF NOT EXISTS persona_voice_configs (
   speech_voice_sample_id    INT REFERENCES voice_samples(sample_id) ON DELETE SET NULL,
   speech_voice_id           TEXT,
   speech_voice_name         TEXT,
+  gemini_live_voice_name    TEXT,
   speech_voice_design_prompt TEXT,
   voice_source_priority TEXT NOT NULL DEFAULT 'design' CHECK (voice_source_priority IN ('design', 'clone')),
   created_at                TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at                TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+SELECT add_column_if_not_exists('persona_voice_configs', 'gemini_live_voice_name', 'TEXT', NULL);
 SELECT add_column_if_not_exists('persona_voice_configs', 'voice_source_priority', 'TEXT NOT NULL CHECK (voice_source_priority IN (''design'', ''clone''))', '''design''');
 
 DROP TRIGGER IF EXISTS update_persona_voice_configs_timestamp ON persona_voice_configs;
@@ -3454,8 +3488,9 @@ BEGIN
     AND (TG_OP = 'INSERT' OR NEW.speech_clone_endpoint_id IS DISTINCT FROM OLD.speech_clone_endpoint_id) AND NOT EXISTS (
     SELECT 1 FROM custom_endpoints ce JOIN custom_endpoint_connections cec USING (connection_id)
     WHERE ce.custom_endpoint_id = NEW.speech_clone_endpoint_id AND cec.server_id = NEW.server_id
-      AND cec.user_id IS NULL AND cec.capability = 'speech' AND cec.api_style = 'tts-clone'
-      AND COALESCE(ce.extra_config->>'voice_mode', 'clone') NOT IN ('voice-design')
+      AND cec.user_id IS NULL AND cec.capability = 'speech'
+      AND (cec.api_style = 'openai-compatible-tts' OR (cec.api_style = 'tts-clone'
+        AND COALESCE(ce.extra_config->>'voice_mode', 'clone') NOT IN ('voice-design')))
   ) THEN RAISE EXCEPTION 'Invalid server Voice Clone selection'; END IF;
   RETURN NEW;
 END;
@@ -3485,8 +3520,9 @@ BEGIN
     speech_clone_endpoint_id = CASE WHEN EXISTS (
       SELECT 1 FROM custom_endpoints ce JOIN custom_endpoint_connections cec USING (connection_id)
       WHERE ce.custom_endpoint_id = ssc.speech_clone_endpoint_id AND cec.server_id = ssc.server_id
-        AND cec.user_id IS NULL AND cec.capability = 'speech' AND cec.api_style = 'tts-clone'
-        AND COALESCE(ce.extra_config->>'voice_mode', 'clone') <> 'voice-design'
+        AND cec.user_id IS NULL AND cec.capability = 'speech'
+        AND (cec.api_style = 'openai-compatible-tts' OR (cec.api_style = 'tts-clone'
+          AND COALESCE(ce.extra_config->>'voice_mode', 'clone') <> 'voice-design'))
     ) THEN speech_clone_endpoint_id END
   WHERE speech_design_endpoint_id IN (
     SELECT custom_endpoint_id FROM custom_endpoints WHERE connection_id = NEW.connection_id

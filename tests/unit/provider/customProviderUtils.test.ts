@@ -65,14 +65,14 @@ describe("customProviderUtils", () => {
 
   describe("getCustomProviderDisplayName", () => {
     it("renders label when provided and falls back to Custom Endpoint", () => {
-      expect(getCustomProviderDisplayName("custom:1", "my-label")).toBe("Custom Endpoint: my-label");
+      expect(getCustomProviderDisplayName("custom:1", "my-label")).toBe("my-label");
       expect(getCustomProviderDisplayName("custom:1", null)).toBe("Custom Endpoint");
       expect(getCustomProviderDisplayName("custom:1")).toBe("Custom Endpoint");
     });
 
     it("uses the hydrated connection label when a provider picker has only the key", () => {
       rememberCustomProviderLabel("custom:99", "personal-home");
-      expect(getCustomProviderDisplayName("custom:99")).toBe("Custom Endpoint: personal-home");
+      expect(getCustomProviderDisplayName("custom:99")).toBe("personal-home");
     });
   });
 
@@ -93,6 +93,8 @@ describe("customProviderUtils", () => {
     it("renders {modelName} ({label})", () => {
       expect(
         formatCustomModelDisplay({
+          api_style: "openai-compatible",
+          extra_config: {},
           label: "my-endpoint",
           model_name: "llama-3",
         }),
@@ -100,17 +102,21 @@ describe("customProviderUtils", () => {
 
       expect(
         formatCustomModelDisplay({
+          api_style: "openai-compatible",
+          extra_config: {},
           label: "my-endpoint",
           model_name: null,
         }),
-      ).toBe("my-endpoint (my-endpoint)");
+      ).toBe("my-endpoint");
 
       expect(
         formatCustomModelDisplay({
+          api_style: "openai-compatible",
+          extra_config: {},
           label: "llama-3",
           model_name: "llama-3",
         }),
-      ).toBe("llama-3 (llama-3)");
+      ).toBe("llama-3");
     });
   });
 });

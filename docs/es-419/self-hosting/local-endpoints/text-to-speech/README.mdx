@@ -21,7 +21,9 @@ TomoriBot trata la voz como una capacidad de punto de conexión personalizado. L
     description="TTS local multilingüe con modos de clonación y VoiceDesign." />
   <LinkCard title="MOSS-TTS" href="/self-hosting/local-endpoints/text-to-speech/moss/"
     description="Punto de conexión automático de prueba: clonación de voz multilingüe de 4B o diseño de voz en inglés y chino descrito por texto." />
-  <LinkCard title="IrodoriTTS" href="/self-hosting/local-endpoints/text-to-speech/irodoritts/"
+  <LinkCard title="Irodori v5 Small" href="/self-hosting/local-endpoints/text-to-speech/irodori5/"
+    description="Clonación y diseño de voz en japonés con indicaciones y etiquetas de entonación." />
+  <LinkCard title="IrodoriTTS v4.1" href="/self-hosting/local-endpoints/text-to-speech/irodoritts/"
     description="Clonación de voz y VoiceDesign enfocados en japonés con marcado de emojis Unicode para control emocional." />
   <LinkCard title="Fish Audio S2 Pro" href="/self-hosting/local-endpoints/text-to-speech/fishs2/"
     description="Clonación de voz multilingüe de alta calidad con control detallado mediante etiquetas entre corchetes. Usa por defecto los pesos oficiales en BF16, con un checkpoint opcional en INT8 para GPUs más pequeñas." />
@@ -49,7 +51,7 @@ Cada servidor local de TTS se vincula a `127.0.0.1` por defecto. Para el bot de 
 
 Para un bot que no sea de producción en Docker o en una LAN de confianza, configura `TOMORI_TTS_HOST=0.0.0.0` y registra la dirección del host, por ejemplo `http://host.docker.internal:8015`. Restringe el puerto con el firewall del host y configura `ALLOW_PRIVATE_NETWORK` en TomoriBot para admitir ese host y puerto.
 
-Cada servidor lee su propia variable de puerto (`CHATTERBOX_PORT`, `QWEN3TTS_PORT`, `IRODORI_TTS_PORT`, `FISH_S2_PORT`, `VOXCPM2_PORT`, `COSYVOICE3_PORT`, `MOSS_TTS_PORT`), por lo que varios pueden ejecutarse simultáneamente desde un mismo archivo `.env`. `bun run launch` pasa `.env` a los servidores que inicia; un servidor iniciado manualmente solo lee las variables de su propio shell.
+Cada servidor lee su propia variable de puerto (`CHATTERBOX_PORT`, `QWEN3TTS_PORT`, `IRODORI_TTS_PORT`, `IRODORI5_PORT`, `FISH_S2_PORT`, `VOXCPM2_PORT`, `COSYVOICE3_PORT`, `MOSS_TTS_PORT`), por lo que varios pueden ejecutarse simultáneamente desde un mismo archivo `.env`. `bun run launch` pasa `.env` a los servidores que inicia; un servidor iniciado manualmente solo lee las variables de su propio shell.
 
 Los servidores no disponen de autenticación: cualquier persona que pueda acceder a ellos directamente o a través del túnel puede ejecutar síntesis en tu GPU. Revisa los [riesgos conocidos](/self-hosting/local-endpoints/proxies-and-remote-access/cloudflare-tunnel/#known-risks) de la guía del túnel antes de aceptar compartirlo sin autenticación. [Access y Caddy](/self-hosting/local-endpoints/proxies-and-remote-access/cloudflare-access-and-caddy/) son opcionales si quieres una comprobación de autenticación independiente. Vincula fuera del bucle invertido solo en una red de confianza.
 
@@ -61,4 +63,6 @@ TomoriBot admite muestras de hasta 130 segundos y las convierte a WAV mono. El l
 
 Para los motores compatibles con diseño de voz, guarda una descripción de voz en Persona > Voz. Una persona puede tener tanto una descripción como una muestra; la prioridad de fuente de voz determina qué fuente utilizable se prueba primero. Consulta las guías de cada motor para conocer los modos compatibles y el marcado de script.
 
-Habilita los mensajes de voz en `/config` > Permisos, y luego pídele a una persona que envíe uno o usa `/generate voice-message` para probarlo.
+Activa `Mensajes y chat de voz` en `/config` > `Plugins` > `Herramientas disponibles`. Usa `/generate voice-message` para probar la voz guardada. Para una llamada, guarda una voz compatible en la persona principal y sigue la [configuración del chat de voz](/features/capabilities/media-generation/tts-and-stt/#talk-in-a-voice-channel).
+
+Consulta la guía del motor para verificar la compatibilidad con streaming e indicaciones de entonación. Si falla la preparación, comprueba que el servidor esté listo, que el bot pueda acceder a su URL y que la referencia asignada tenga la transcripción requerida por el motor. Una voz que devuelve un archivo completo también puede funcionar en llamadas.

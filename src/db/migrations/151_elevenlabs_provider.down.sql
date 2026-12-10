@@ -66,7 +66,7 @@ BEGIN
     SELECT 1 FROM custom_endpoints ce JOIN custom_endpoint_connections cec USING (connection_id)
     WHERE ce.custom_endpoint_id = NEW.speech_clone_endpoint_id AND cec.server_id = NEW.server_id
       AND cec.user_id IS NULL AND cec.capability = 'speech'
-      AND (cec.api_style = 'elevenlabs' OR (cec.api_style = 'tts-clone'
+      AND (cec.api_style IN ('elevenlabs', 'openai-compatible-tts') OR (cec.api_style = 'tts-clone'
         AND COALESCE(ce.extra_config->>'voice_mode', 'clone') NOT IN ('voice-design')))
   ) THEN RAISE EXCEPTION 'Invalid server Voice Clone selection'; END IF;
   RETURN NEW;
@@ -86,7 +86,7 @@ BEGIN
       SELECT 1 FROM custom_endpoints ce JOIN custom_endpoint_connections cec USING (connection_id)
       WHERE ce.custom_endpoint_id = ssc.speech_clone_endpoint_id AND cec.server_id = ssc.server_id
         AND cec.user_id IS NULL AND cec.capability = 'speech'
-        AND (cec.api_style = 'elevenlabs' OR (cec.api_style = 'tts-clone'
+        AND (cec.api_style IN ('elevenlabs', 'openai-compatible-tts') OR (cec.api_style = 'tts-clone'
           AND COALESCE(ce.extra_config->>'voice_mode', 'clone') <> 'voice-design'))
     ) THEN speech_clone_endpoint_id END
   WHERE speech_design_endpoint_id IN (

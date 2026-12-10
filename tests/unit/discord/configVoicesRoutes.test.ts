@@ -26,6 +26,7 @@ import {
 } from "@/utils/discord/ui/configModals";
 import { addVoiceSample, type VoiceSampleAddDependencies } from "@/utils/speech/voiceSampleAddOperation";
 import { initializeLocalizer, localizer } from "@/utils/text/localizer";
+import { localizedCopy } from "../../helpers/localeCases";
 import {
   createInteractionRecorder,
   createRouteInteraction,
@@ -787,6 +788,114 @@ describe("config voice sample routes", () => {
     );
 
     expect(updateCalls).toBe(0);
+  });
+
+  it("writes each voice reply window after acknowledgement and invalidates after success", async () => {
+    for (const turns of [3, 6, 12, 24]) {
+      const harness = makeHarness();
+      const events: string[] = [];
+      harness.dependencies.updateSpeechConfig = async (serverId, patch) => {
+        expect(currentInteraction?.deferred).toBe(true);
+        expect(serverId).toBe(9);
+        expect(patch).toEqual({ voice_reply_speaker_turns: turns });
+        events.push("write");
+        return true;
+      };
+      harness.dependencies.invalidateSpeechConfigCache = (serverDiscId) => {
+        expect(serverDiscId).toBe("guild-1");
+        events.push("invalidate");
+      };
+      await dispatch(
+        harness,
+        makeInteraction({
+          customId: buildConfigRouteId({ action: "voice-reply-speaker-turns-select", locale: "en-US" }),
+          kind: "select",
+          values: [String(turns)],
+          harness,
+        }),
+      );
+      expect(events).toEqual(["write", "invalidate"]);
+      expect(JSON.stringify(harness.edits)).toContain(
+        localizedCopy("en-US", "commands.config.panel.voices.page.reply_speaker_turns_saved"),
+      );
+    }
+  });
+
+  it("rejects malformed voice reply selections and unauthorized writes", async () => {
+    for (const values of [[], ["0"], ["5"], ["6junk"], ["06"], ["6", "12"]]) {
+      const harness = makeHarness();
+      let writes = 0;
+      harness.dependencies.updateSpeechConfig = async () => {
+        writes += 1;
+        return true;
+      };
+      await dispatch(
+        harness,
+        makeInteraction({
+          customId: buildConfigRouteId({ action: "voice-reply-speaker-turns-select", locale: "en-US" }),
+          kind: "select",
+          values,
+          harness,
+        }),
+      );
+      expect(writes).toBe(0);
+      expect(JSON.stringify(harness.edits)).toContain(localizedCopy("en-US", "general.errors.update_failed_title"));
+    }
+    const harness = makeHarness({ isManager: false });
+    let writes = 0;
+    harness.dependencies.updateSpeechConfig = async () => {
+      writes += 1;
+      return true;
+    };
+    await dispatch(
+      harness,
+      makeInteraction({
+        customId: buildConfigRouteId({ action: "voice-reply-speaker-turns-select", locale: "en-US" }),
+        kind: "select",
+        values: ["6"],
+        isManager: false,
+        harness,
+      }),
+    );
+    expect(writes).toBe(0);
+  });
+
+  it("does not invalidate voice reply settings after failed writes", async () => {
+    for (const outcome of [false, new Error("write failed")]) {
+      const harness = makeHarness();
+      let invalidations = 0;
+      harness.dependencies.updateSpeechConfig = async () => {
+        if (outcome instanceof Error) throw outcome;
+        return outcome;
+      };
+      harness.dependencies.invalidateSpeechConfigCache = () => {
+        invalidations += 1;
+      };
+      await dispatch(
+        harness,
+        makeInteraction({
+          customId: buildConfigRouteId({ action: "voice-reply-speaker-turns-select", locale: "en-US" }),
+          kind: "select",
+          values: ["12"],
+          harness,
+        }),
+      );
+      expect(invalidations).toBe(0);
+      expect(JSON.stringify(harness.edits)).toContain(localizedCopy("en-US", "general.errors.update_failed_title"));
+    }
+  });
+
+  it("loads the stored voice reply window and defaults to six without speech config", async () => {
+    for (const turns of [undefined, 3, 6, 12, 24]) {
+      const harness = makeHarness();
+      const config = await harness.dependencies.loadSpeechConfig?.(9);
+      if (!config) throw new Error("Missing speech config fixture");
+      const view = await loadConfigVoicesView(makeState(), 0, {
+        loadSpeechConfig: async () => (turns === undefined ? null : { ...config, voice_reply_speaker_turns: turns }),
+        loadVoiceSamples: async () => [],
+      });
+      expect(view.replySpeakerTurns).toBe(turns ?? 6);
+    }
   });
 
   it("writes all Chatterbox parameters after acknowledgement", async () => {

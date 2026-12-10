@@ -81,6 +81,7 @@ describe("managed webhook creation persistence", () => {
       guild: { id: channel.guildId },
       currentPersona: createPersona({ is_alter: true }),
       shouldSurfaceUserErrors: true,
+      streamingContext: { disableYouTubeProcessing: false },
       locale: "en-US",
       turn: { lockedTurn: { channelId: channel.id } },
     } as unknown as ChatTurnContext;

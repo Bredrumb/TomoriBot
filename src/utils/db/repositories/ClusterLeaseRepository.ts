@@ -10,6 +10,14 @@ const QUERY_TIMEOUT_MS = 2_000;
 export class ClusterLeaseRepository {
   constructor(private readonly db?: SQL) {}
 
+  async activeShardHolders(): Promise<string[]> {
+    const run = this.db ?? sql;
+    const rows = await this.execute(run<{ holder: string }[]>`
+      SELECT DISTINCT holder FROM cluster_leases WHERE name LIKE 'shard:%' AND expires_at > clock_timestamp()
+    `);
+    return rows.map(({ holder }) => holder);
+  }
+
   async takeIfExpired(name: string, holder: string, ttlMs: number, signal?: AbortSignal): Promise<LeaseGrant | null> {
     this.validate(name, holder, ttlMs);
     const run = this.db ?? sql;

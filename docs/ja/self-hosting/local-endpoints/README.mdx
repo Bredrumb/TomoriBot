@@ -33,6 +33,8 @@ import { CardGrid, LinkCard } from "@astrojs/starlight/components";
     description="ネイティブなDiscord音声メッセージ、音声クローニング、ボイスデザイン向けのローカルTTSエンジン（Chatterbox、Qwen3-TTS、IrodoriTTS、Fish S2 Pro、VoxCPM2、CosyVoice 3）。" />
   <LinkCard title="音声認識 (STT)" href="/ja/self-hosting/local-endpoints/speech-to-text/"
     description="WhisperX、whisper.cpp、またはKoboldCPPを使用して、音声添付ファイルをローカルで文字起こしします。" />
+  <LinkCard title="発話ターンの検出" href="/self-hosting/local-endpoints/turn-detection/"
+    description="Discordボイスチャットで話者の発話の終わりを検出します。" />
 </CardGrid>
 
 ## Web検索と取得
@@ -90,7 +92,7 @@ bun run launch --cosyvoice3
 bun run launch --help
 ```
 
-利用可能なフラグ: `--searxng`、`--crawl4ai`、`--slopguard`（エイリアス `--slop-guard`）、`--qwen3tts`、`--chatterbox`、`--irodoritts`、`--voxcpm2`、`--fishs2`、`--cosyvoice3`、`--moss`、`--whisperx`
+利用可能なフラグ: `--searxng`、`--crawl4ai`、`--slopguard`（エイリアス `--slop-guard`）、`--qwen3tts`、`--chatterbox`、`--irodoritts`、`--irodori5`、`--voxcpm2`、`--fishs2`、`--cosyvoice3`、`--moss`、`--whisperx`
 
 Dockerベースのサーバー（`--searxng`、`--crawl4ai`、`--slopguard`）は初回実行時に作成され、その後の実行でも再利用されます。PythonのTTS/STTサーバーは、事前に一度venvをセットアップしておく必要があります。個別のセットアップガイドについては、[音声合成 (TTS)](/ja/self-hosting/local-endpoints/text-to-speech/)および[音声認識 (STT)](/ja/self-hosting/local-endpoints/speech-to-text/)を参照してください。
 

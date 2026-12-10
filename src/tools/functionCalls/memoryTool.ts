@@ -1,7 +1,8 @@
-import { log } from "../../utils/misc/logger";
-import type { ToolContext, ToolResult } from "../../types/tool/interfaces";
-import { invalidateTomoriStateCache } from "../../utils/cache/tomoriStateCache";
-import { invalidateUserCache } from "../../utils/cache/userCache";
+import { log } from "@/utils/misc/logger";
+import type { TomoriState } from "@/types/db/schema";
+import type { ToolContext, ToolResult } from "@/types/tool/interfaces";
+import { invalidateTomoriStateCache } from "@/utils/cache/tomoriStateCache";
+import { invalidateUserCache } from "@/utils/cache/userCache";
 import { resolveTriggererDiscordId, resolveUserTarget } from "@/utils/discord/targetResolver";
 import { getMessageProxyHostProtection } from "@/utils/messageProxy/hostProtection";
 import { renderMemorySaveNoticeContent, memoryServerDiscId } from "@/tools/functionCalls/memoryNoticeContent";
@@ -13,12 +14,7 @@ export async function createLongTermMemory(args: Record<string, unknown>, contex
   const targetUserArg = args.target_user as string | undefined;
   const requestedTargetUser = targetUserArg?.trim();
 
-  const { sendMemoryEmbedWithExpand } = await import("../../utils/discord/expandableEmbedNotice");
-  const { ColorCode } = await import("../../utils/misc/logger");
-  const { sanitizeUnknownTemplatePlaceholders } = await import("@/utils/text/processors/mentionProcessor");
-
-  const { validateMemoryContent } = await import("@/utils/misc/memoryLimits");
-  const { personalMemoryRepository, serverMemoryRepository, userRepository } = await import("@/utils/db/repositories");
+  const { userRepository } = await import("@/utils/db/repositories");
 
   const tomoriState = context.tomoriState;
   const resolvedUserId = resolveTriggererDiscordId(context);
@@ -44,9 +40,6 @@ export async function createLongTermMemory(args: Record<string, unknown>, contex
     };
   }
 
-  const personaNickname =
-    context.personaUsername || tomoriState.persona_nickname || context.client.user?.username || "TomoriBot";
-
   if (typeof memoryContentArg !== "string" || !memoryContentArg.trim()) {
     return {
       success: false,
@@ -69,11 +62,9 @@ export async function createLongTermMemory(args: Record<string, unknown>, contex
     };
   }
 
-  let effectiveScope = memoryScopeArg;
-  let resolvedTargetUserId: string | undefined;
-  let resolvedTargetUserLabel: string | undefined;
+  let target: MemoryTarget | undefined;
 
-  if (effectiveScope === "target_user") {
+  if (memoryScopeArg === "target_user") {
     if (!requestedTargetUser) {
       return {
         success: false,
@@ -112,14 +103,8 @@ export async function createLongTermMemory(args: Record<string, unknown>, contex
       };
     }
 
-    resolvedTargetUserId = userResolution.targetId;
-    resolvedTargetUserLabel = userResolution.displayLabel;
-
-    if (resolvedTargetUserId === context.client.user?.id || requestedTargetUser.toLowerCase() === "self") {
+    if (userResolution.targetId === context.client.user?.id || requestedTargetUser.toLowerCase() === "self") {
       log.info("Memory tool: Bot tried to save a personal memory about itself — falling back to server_wide scope");
-      effectiveScope = "server_wide";
-      resolvedTargetUserId = undefined;
-      resolvedTargetUserLabel = undefined;
     } else if (userResolution.isBridgeUser) {
       const bridgeDisplayName = userResolution.displayLabel.replace(/\s+\(Matrix\)$/u, "");
 
@@ -132,15 +117,79 @@ export async function createLongTermMemory(args: Record<string, unknown>, contex
           );
         }
       }
-
-      effectiveScope = "server_wide";
-      resolvedTargetUserId = undefined;
-      resolvedTargetUserLabel = undefined;
+    } else {
+      target = { id: userResolution.targetId, label: userResolution.displayLabel };
     }
   }
 
+  const serverDiscId = memoryServerDiscId(
+    context,
+    "Critical security error: No valid server or user ID available for memory processing",
+  );
+  const result = await saveLongTermMemory({
+    tomoriState: { ...tomoriState, persona_id: tomoriState.persona_id },
+    serverDiscId,
+    teacherId: userRow.user_id,
+    content: memoryContentArg,
+    target,
+    embeddingResolved: context.memoryEmbeddingResolved === true,
+  });
+  if (!result.success) return result;
+
+  try {
+    await sendTextMemoryNotice(
+      context,
+      result.data,
+      target,
+      serverDiscId,
+      userRow.user_nickname ?? context.message?.author.displayName ?? userRow.user_disc_id,
+    );
+  } catch (error) {
+    log.warn(
+      `Failed to send ${result.data.scope === "server_wide" ? "server" : "personal"} memory notification notice (non-fatal)`,
+      error as Error,
+    );
+  }
+  return result;
+}
+
+interface MemoryTarget {
+  id: string;
+  label: string;
+}
+
+type MemorySaveFailure = ToolResult & { success: false };
+type SavedMemory = {
+  status: "memory_saved_with_eviction" | "memory_saved_successfully";
+  scope: "server_wide" | "target_user";
+  content_saved: string;
+  memory_id?: number;
+  content_forgotten?: string;
+  target_user?: string;
+};
+type SavedMemoryResult = ToolResult & { success: true; data: SavedMemory };
+
+export async function saveLongTermMemory({
+  tomoriState,
+  serverDiscId,
+  teacherId,
+  content,
+  target,
+  embeddingResolved,
+}: {
+  tomoriState: TomoriState & { persona_id: number };
+  serverDiscId: string;
+  teacherId: number;
+  content: string;
+  target?: MemoryTarget;
+  embeddingResolved: boolean;
+}): Promise<MemorySaveFailure | SavedMemoryResult> {
+  const { sanitizeUnknownTemplatePlaceholders } = await import("@/utils/text/processors/mentionProcessor");
+  const { validateMemoryContent } = await import("@/utils/misc/memoryLimits");
+  const { personalMemoryRepository, serverMemoryRepository, userRepository } = await import("@/utils/db/repositories");
+
   // Strip unknown {word} braces because the LLM sometimes wraps usernames in braces imitating {user}.
-  const memoryContent = sanitizeUnknownTemplatePlaceholders(memoryContentArg.trim());
+  const memoryContent = sanitizeUnknownTemplatePlaceholders(content.trim());
 
   // Validate memory content length after any bridge/self fallback rewrites.
   const contentValidation = validateMemoryContent(memoryContent);
@@ -176,15 +225,15 @@ export async function createLongTermMemory(args: Record<string, unknown>, contex
     };
   }
 
-  if (effectiveScope === "server_wide") {
+  if (!target) {
     try {
       const saveResult = await serverMemoryRepository.addWithEviction(
         tomoriState.server_id,
         tomoriState.persona_id,
         tomoriState.persona_lineage_id,
-        userRow.user_id,
+        teacherId,
         memoryContent,
-        context.memoryEmbeddingResolved === true,
+        embeddingResolved,
       );
       if (saveResult.status === "refused") {
         return {
@@ -201,11 +250,7 @@ export async function createLongTermMemory(args: Record<string, unknown>, contex
       }
 
       const dbResult = saveResult.memory;
-      const singleServerId = memoryServerDiscId(
-        context,
-        "Critical security error: No valid server or user ID available for memory processing",
-      );
-      invalidateTomoriStateCache(singleServerId);
+      invalidateTomoriStateCache(serverDiscId);
       if (saveResult.evicted) {
         const fields = { scope: "server", decay_days: saveResult.evicted.decay_days };
         log.metric("memory_eviction", fields);
@@ -215,39 +260,6 @@ export async function createLongTermMemory(args: Record<string, unknown>, contex
       log.success(
         `Tomori self-taught a server memory for her own persona lineage (ID: ${dbResult.server_memory_id}): "${memoryContent}"`,
       );
-
-      try {
-        const notice = await renderMemorySaveNoticeContent({
-          content: memoryContent,
-          client: context.client,
-          serverId: singleServerId,
-          userName: userRow.user_nickname ?? context.message?.author.displayName ?? userRow.user_disc_id,
-          botNickname: tomoriState.persona_nickname,
-          personalMemoriesEnabled: tomoriState?.config.personal_memories_enabled,
-          locale: context.locale,
-          descriptionKey: "genai.self_teach.server_memory_learned_description",
-          forgottenContent: saveResult.evicted?.content,
-        });
-
-        await sendMemoryEmbedWithExpand(
-          context,
-          {
-            color: ColorCode.SUCCESS,
-            titleKey: "genai.self_teach.server_memory_learned_title",
-            titleVars: {
-              persona_nickname: personaNickname,
-            },
-            description: notice.description,
-            footerKey: "genai.self_teach.server_memory_footer",
-          },
-          notice.fullContent,
-          dbResult.server_memory_id === undefined
-            ? undefined
-            : { kind: "server_memory", id: dbResult.server_memory_id },
-        );
-      } catch (embedError) {
-        log.warn("Failed to send server memory notification notice (non-fatal)", embedError as Error);
-      }
 
       return {
         success: true,
@@ -272,189 +284,182 @@ export async function createLongTermMemory(args: Record<string, unknown>, contex
         },
       };
     }
-  } else if (effectiveScope === "target_user") {
-    try {
-      const targetUserRow = await userRepository.loadByDiscordId(resolvedTargetUserId as string);
+  }
 
-      if (!targetUserRow?.user_id) {
-        log.warn(`Self-teach: Resolved target user ${resolvedTargetUserId} not found in Tomori records`);
-        return {
-          success: false,
-          error: `I don't know ${resolvedTargetUserLabel} yet, so I cannot save a personal memory for them.`,
-          data: {
-            status: "memory_save_failed_user_not_found",
-            scope: "target_user",
-            reason: "I can only save personal memories for users I already know.",
-          },
-        };
-      }
-      const targetUserDisplayName =
-        resolvedTargetUserLabel || targetUserRow.user_nickname || resolvedTargetUserId || "user";
-      const contextServerDiscId = "guild" in context.channel ? context.channel.guild.id : context.userId;
-      const messageProxyHostProtection = await getMessageProxyHostProtection(
-        resolvedTargetUserId as string,
-        contextServerDiscId,
-      );
-      if (messageProxyHostProtection.protected) {
-        log.info(
-          `Self-teach blocked: message-proxy identity ${resolvedTargetUserId} is shielded by host ${messageProxyHostProtection.hostUserDiscId} (${messageProxyHostProtection.reason})`,
-        );
-        return {
-          success: false,
-          error: `Cannot save personal memory: ${targetUserDisplayName} has privacy restrictions.`,
-          data: {
-            status: "memory_save_failed_privacy_restricted",
-            scope: "target_user",
-            reason:
-              messageProxyHostProtection.reason === "host_unresolved"
-                ? `The host accounts for ${targetUserDisplayName} could not be resolved. I cannot save personal memories until their privacy restrictions can be checked.`
-                : messageProxyHostProtection.reason === "host_blacklisted"
-                  ? `The host account for ${targetUserDisplayName} is blacklisted in this server. I cannot save personal memories for its message-proxy identities.`
-                  : `The host account for ${targetUserDisplayName} has full privacy enabled. I cannot save personal memories for its message-proxy identities.`,
-          },
-        };
-      }
+  try {
+    const { id: resolvedTargetUserId, label: resolvedTargetUserLabel } = target;
+    const targetUserRow = await userRepository.loadByDiscordId(resolvedTargetUserId);
 
-      const { PrivacyLevel } = await import("../../types/db/schema");
-      const userPrivacyLevel = await userRepository.getPrivacyLevel(resolvedTargetUserId as string);
-
-      if (userPrivacyLevel === PrivacyLevel.PARTIAL || userPrivacyLevel === PrivacyLevel.FULL) {
-        log.info(
-          `Self-teach blocked: User ${resolvedTargetUserId} (${targetUserDisplayName}) has privacy level ${userPrivacyLevel}`,
-        );
-        return {
-          success: false,
-          error: `Cannot save personal memory: ${targetUserDisplayName} has privacy restrictions.`,
-          data: {
-            status: "memory_save_failed_privacy_restricted",
-            scope: "target_user",
-            reason: `The user ${targetUserDisplayName} has chosen to restrict personal memory storage. I cannot save personal memories about them unless they change their privacy settings using '/personal config'.`,
-          },
-        };
-      }
-
-      const saveResult = await personalMemoryRepository.addWithEviction(
-        targetUserRow.user_id,
-        tomoriState.persona_lineage_id,
-        memoryContent,
-        context.memoryEmbeddingResolved === true,
-      );
-      if (saveResult.status === "refused") {
-        return {
-          success: false,
-          error: `Personal memory limit reached. Users can have up to ${saveResult.limit} personal memories (currently: ${saveResult.currentCount}).`,
-          data: {
-            status: "memory_save_failed_limit_exceeded",
-            scope: "target_user",
-            target_user: targetUserDisplayName,
-            current_count: saveResult.currentCount,
-            max_allowed: saveResult.limit,
-            reason: `Personal memory limit of ${saveResult.limit} memories has been reached for this user. Please inform the user that they need to use '/personal memories' to remove some of their memories before I can learn new ones about them.`,
-          },
-        };
-      }
-
-      const dbResult = saveResult.memory;
-      invalidateUserCache(resolvedTargetUserId as string);
-      if (saveResult.evicted) {
-        const fields = { scope: "personal", decay_days: saveResult.evicted.decay_days };
-        log.metric("memory_eviction", fields);
-        void metricSampleRepository.recordSample("memory_eviction", fields);
-      }
-
-      log.success(
-        `Tomori self-taught a personal memory for ${targetUserDisplayName} (Discord ID: ${resolvedTargetUserId}, Internal ID: ${targetUserRow.user_id}): "${memoryContent}"`,
-      );
-
-      try {
-        const serverId = memoryServerDiscId(
-          context,
-          "Critical security error: No valid server or user ID available for memory processing",
-        );
-        const notice = await renderMemorySaveNoticeContent({
-          content: memoryContent,
-          client: context.client,
-          serverId,
-          userName: targetUserDisplayName,
-          botNickname: tomoriState.persona_nickname,
-          personalMemoriesEnabled: tomoriState?.config.personal_memories_enabled,
-          locale: context.locale,
-          descriptionKey: "genai.self_teach.personal_memory_learned_description",
-          descriptionVars: { user_nickname: targetUserDisplayName },
-          forgottenContent: saveResult.evicted?.content,
-        });
-
-        const personalizationEnabled = tomoriState?.config.personal_memories_enabled ?? true;
-        const serverDiscId = memoryServerDiscId(
-          context,
-          "Critical security error: No valid server or user ID available for blacklist checking",
-        );
-        const targetUserIsBlacklisted =
-          ((await userRepository.isBlacklisted(serverDiscId, resolvedTargetUserId as string)) ?? false) ||
-          (await getMessageProxyHostProtection(resolvedTargetUserId as string, serverDiscId)).protected;
-
-        let personalMemoryFooterKey: string;
-        if (!personalizationEnabled) {
-          personalMemoryFooterKey = "genai.self_teach.personal_memory_footer_personalization_disabled";
-        } else if (targetUserIsBlacklisted) {
-          personalMemoryFooterKey = "genai.self_teach.personal_memory_footer_user_blacklisted";
-        } else {
-          personalMemoryFooterKey = "genai.self_teach.personal_memory_footer_manage";
-        }
-
-        await sendMemoryEmbedWithExpand(
-          context,
-          {
-            color: ColorCode.SUCCESS,
-            titleKey: "genai.self_teach.personal_memory_learned_title",
-            titleVars: {
-              user_nickname: targetUserDisplayName,
-              persona_nickname: personaNickname,
-            },
-            description: notice.description,
-            footerKey: personalMemoryFooterKey,
-          },
-          notice.fullContent,
-          dbResult.personal_memory_id === undefined
-            ? undefined
-            : { kind: "personal_memory", id: dbResult.personal_memory_id },
-        );
-      } catch (embedError) {
-        log.warn("Failed to send personal memory notification notice (non-fatal)", embedError as Error);
-      }
-
-      return {
-        success: true,
-        message: "Memory saved successfully",
-        data: {
-          status: saveResult.evicted ? "memory_saved_with_eviction" : "memory_saved_successfully",
-          scope: "target_user",
-          target_user: targetUserDisplayName,
-          memory_id: dbResult.personal_memory_id,
-          content_saved: memoryContent,
-          ...(saveResult.evicted ? { content_forgotten: saveResult.evicted.content } : {}),
-        },
-      };
-    } catch (error) {
-      log.error("Error during target_user memory processing", error as Error);
+    if (!targetUserRow?.user_id) {
+      log.warn(`Self-teach: Resolved target user ${resolvedTargetUserId} not found in Tomori records`);
       return {
         success: false,
-        error: "Error occurred while processing user-specific memory",
+        error: `I don't know ${resolvedTargetUserLabel} yet, so I cannot save a personal memory for them.`,
         data: {
-          status: "memory_save_failed_error",
+          status: "memory_save_failed_user_not_found",
           scope: "target_user",
-          reason: error instanceof Error ? error.message : "Unknown error",
+          reason: "I can only save personal memories for users I already know.",
         },
       };
     }
+    const targetUserDisplayName =
+      resolvedTargetUserLabel || targetUserRow.user_nickname || resolvedTargetUserId || "user";
+    const messageProxyHostProtection = await getMessageProxyHostProtection(resolvedTargetUserId, serverDiscId);
+    if (messageProxyHostProtection.protected) {
+      log.info(
+        `Self-teach blocked: message-proxy identity ${resolvedTargetUserId} is shielded by host ${messageProxyHostProtection.hostUserDiscId} (${messageProxyHostProtection.reason})`,
+      );
+      return {
+        success: false,
+        error: `Cannot save personal memory: ${targetUserDisplayName} has privacy restrictions.`,
+        data: {
+          status: "memory_save_failed_privacy_restricted",
+          scope: "target_user",
+          reason:
+            messageProxyHostProtection.reason === "host_unresolved"
+              ? `The host accounts for ${targetUserDisplayName} could not be resolved. I cannot save personal memories until their privacy restrictions can be checked.`
+              : messageProxyHostProtection.reason === "host_blacklisted"
+                ? `The host account for ${targetUserDisplayName} is blacklisted in this server. I cannot save personal memories for its message-proxy identities.`
+                : `The host account for ${targetUserDisplayName} has full privacy enabled. I cannot save personal memories for its message-proxy identities.`,
+        },
+      };
+    }
+
+    const { PrivacyLevel } = await import("@/types/db/schema");
+    const userPrivacyLevel = await userRepository.getPrivacyLevel(resolvedTargetUserId);
+
+    if (userPrivacyLevel === PrivacyLevel.PARTIAL || userPrivacyLevel === PrivacyLevel.FULL) {
+      log.info(
+        `Self-teach blocked: User ${resolvedTargetUserId} (${targetUserDisplayName}) has privacy level ${userPrivacyLevel}`,
+      );
+      return {
+        success: false,
+        error: `Cannot save personal memory: ${targetUserDisplayName} has privacy restrictions.`,
+        data: {
+          status: "memory_save_failed_privacy_restricted",
+          scope: "target_user",
+          reason: `The user ${targetUserDisplayName} has chosen to restrict personal memory storage. I cannot save personal memories about them unless they change their privacy settings using '/personal config'.`,
+        },
+      };
+    }
+
+    const saveResult = await personalMemoryRepository.addWithEviction(
+      targetUserRow.user_id,
+      tomoriState.persona_lineage_id,
+      memoryContent,
+      embeddingResolved,
+    );
+    if (saveResult.status === "refused") {
+      return {
+        success: false,
+        error: `Personal memory limit reached. Users can have up to ${saveResult.limit} personal memories (currently: ${saveResult.currentCount}).`,
+        data: {
+          status: "memory_save_failed_limit_exceeded",
+          scope: "target_user",
+          target_user: targetUserDisplayName,
+          current_count: saveResult.currentCount,
+          max_allowed: saveResult.limit,
+          reason: `Personal memory limit of ${saveResult.limit} memories has been reached for this user. Please inform the user that they need to use '/personal memories' to remove some of their memories before I can learn new ones about them.`,
+        },
+      };
+    }
+
+    const dbResult = saveResult.memory;
+    invalidateUserCache(resolvedTargetUserId);
+    if (saveResult.evicted) {
+      const fields = { scope: "personal", decay_days: saveResult.evicted.decay_days };
+      log.metric("memory_eviction", fields);
+      void metricSampleRepository.recordSample("memory_eviction", fields);
+    }
+
+    log.success(
+      `Tomori self-taught a personal memory for ${targetUserDisplayName} (Discord ID: ${resolvedTargetUserId}, Internal ID: ${targetUserRow.user_id}): "${memoryContent}"`,
+    );
+
+    return {
+      success: true,
+      message: "Memory saved successfully",
+      data: {
+        status: saveResult.evicted ? "memory_saved_with_eviction" : "memory_saved_successfully",
+        scope: "target_user",
+        target_user: targetUserDisplayName,
+        memory_id: dbResult.personal_memory_id,
+        content_saved: memoryContent,
+        ...(saveResult.evicted ? { content_forgotten: saveResult.evicted.content } : {}),
+      },
+    };
+  } catch (error) {
+    log.error("Error during target_user memory processing", error as Error);
+    return {
+      success: false,
+      error: "Error occurred while processing user-specific memory",
+      data: {
+        status: "memory_save_failed_error",
+        scope: "target_user",
+        reason: error instanceof Error ? error.message : "Unknown error",
+      },
+    };
+  }
+}
+
+async function sendTextMemoryNotice(
+  context: ToolContext,
+  saved: SavedMemory,
+  target: MemoryTarget | undefined,
+  serverDiscId: string,
+  teacherName: string,
+): Promise<void> {
+  const { sendMemoryEmbedWithExpand } = await import("@/utils/discord/expandableEmbedNotice");
+  const { ColorCode } = await import("@/utils/misc/logger");
+  const { userRepository } = await import("@/utils/db/repositories");
+  const { tomoriState } = context;
+  const personaNickname =
+    context.personaUsername || tomoriState.persona_nickname || context.client.user?.username || "TomoriBot";
+  const targetName = saved.target_user;
+  const notice = await renderMemorySaveNoticeContent({
+    content: saved.content_saved,
+    client: context.client,
+    serverId: serverDiscId,
+    userName: targetName ?? teacherName,
+    botNickname: tomoriState.persona_nickname,
+    personalMemoriesEnabled: tomoriState.config.personal_memories_enabled,
+    locale: context.locale,
+    descriptionKey: target
+      ? "genai.self_teach.personal_memory_learned_description"
+      : "genai.self_teach.server_memory_learned_description",
+    descriptionVars: targetName === undefined ? undefined : { user_nickname: targetName },
+    forgottenContent: saved.content_forgotten,
+  });
+
+  let footerKey = "genai.self_teach.server_memory_footer";
+  if (target) {
+    const targetUserIsBlacklisted =
+      ((await userRepository.isBlacklisted(serverDiscId, target.id)) ?? false) ||
+      (await getMessageProxyHostProtection(target.id, serverDiscId)).protected;
+    footerKey = !(tomoriState.config.personal_memories_enabled ?? true)
+      ? "genai.self_teach.personal_memory_footer_personalization_disabled"
+      : targetUserIsBlacklisted
+        ? "genai.self_teach.personal_memory_footer_user_blacklisted"
+        : "genai.self_teach.personal_memory_footer_manage";
   }
 
-  return {
-    success: false,
-    error: "Invalid memory scope",
-    data: {
-      status: "memory_save_failed_invalid_scope",
-      reason: "Memory scope validation failed",
+  await sendMemoryEmbedWithExpand(
+    context,
+    {
+      color: ColorCode.SUCCESS,
+      titleKey: target
+        ? "genai.self_teach.personal_memory_learned_title"
+        : "genai.self_teach.server_memory_learned_title",
+      titleVars:
+        targetName === undefined
+          ? { persona_nickname: personaNickname }
+          : { persona_nickname: personaNickname, user_nickname: targetName },
+      description: notice.description,
+      footerKey,
     },
-  };
+    notice.fullContent,
+    saved.memory_id === undefined
+      ? undefined
+      : { kind: target ? "personal_memory" : "server_memory", id: saved.memory_id },
+  );
 }

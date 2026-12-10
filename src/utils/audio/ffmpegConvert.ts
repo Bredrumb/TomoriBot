@@ -2,7 +2,6 @@ import { promises as fs } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawn } from "node:child_process";
-import { randomUUID } from "node:crypto";
 import ffmpegPath from "ffmpeg-static";
 import { log } from "@/utils/misc/logger";
 
@@ -59,13 +58,12 @@ export async function convertAudioWithFfmpeg(
 ): Promise<Buffer> {
   const { signal, maxBytes } = options;
   signal?.throwIfAborted();
-  const suffix = randomUUID();
-  const tmpIn = path.join(os.tmpdir(), `audio-in-${suffix}`);
-  const tmpOut = path.join(os.tmpdir(), `audio-out-${suffix}.${output.extension}`);
-
-  await fs.writeFile(tmpIn, inputBuffer);
+  const tmpDir = await fs.mkdtemp(path.resolve(os.tmpdir(), "tomori-audio-"));
+  const tmpIn = path.join(tmpDir, "input");
+  const tmpOut = path.join(tmpDir, `output.${output.extension}`);
 
   try {
+    await fs.writeFile(tmpIn, inputBuffer, { signal });
     const primaryBinary = ffmpegPath ?? "ffmpeg";
     try {
       await spawnFfmpeg(primaryBinary, tmpIn, tmpOut, output.args, signal, maxBytes);
@@ -82,14 +80,9 @@ export async function convertAudioWithFfmpeg(
     if (maxBytes && (await fs.stat(tmpOut)).size > maxBytes) throw new Error("Converted audio exceeds size limit");
     return await fs.readFile(tmpOut, { signal });
   } finally {
-    await Promise.all(
-      [tmpIn, tmpOut].map((file) =>
-        fs.unlink(file).catch((err: unknown) => {
-          if ((err as NodeJS.ErrnoException).code !== "ENOENT")
-            log.warn("[AudioConvert] Failed to delete temp audio file", err);
-        }),
-      ),
-    );
+    await fs.rm(tmpDir, { recursive: true, force: true }).catch((err: unknown) => {
+      log.warn("[AudioConvert] Failed to delete temporary audio directory", err);
+    });
   }
 }
 

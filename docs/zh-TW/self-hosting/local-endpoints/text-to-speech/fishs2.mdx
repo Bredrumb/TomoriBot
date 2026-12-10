@@ -189,3 +189,5 @@ INT8 CUDA量化針對Linux與Windows上的NVIDIA GPU，在Mac上未經測試。
 從相同的shell啟動`server.py`，或在啟動前設定相同的三個變數，讓包裝器載入INT8目錄而非預設的BF16。
 
 INT8檢查點將Transformer權重從約10.3GB縮減至約5.1GB，同時將音訊嵌入與編解碼器層保持在BF16，可容納於約10GB的總VRAM內。
+
+保持包裝伺服器的`/health`路徑可用，讓`/voice join`在模型預熱前辨認引擎並提示缺少的參考逐字稿。

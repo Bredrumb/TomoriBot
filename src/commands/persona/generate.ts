@@ -366,7 +366,7 @@ export async function execute(
         titleKey: "commands.persona.generate.wrong_provider_title",
         descriptionKey: "commands.persona.generate.wrong_provider_description",
         descriptionVars: {
-          current_provider: getProviderDisplayName(tomoriState.llm.llm_provider),
+          current_provider: getProviderDisplayName(tomoriState.llm.llm_provider, locale),
         },
         color: ColorCode.ERROR,
         flags: MessageFlags.Ephemeral,
@@ -816,7 +816,9 @@ export async function execute(
             : "commands.persona.generate.vision_caption_failed_description",
           descriptionVars: {
             vision_model_name: tomoriState.vision_llm?.llm_codename ?? "",
-            vision_provider: tomoriState.vision_llm?.llm_provider ?? "",
+            vision_provider: tomoriState.vision_llm
+              ? getProviderDisplayName(tomoriState.vision_llm.llm_provider, locale)
+              : "",
           },
           color: ColorCode.ERROR,
           inputAttachment: getInputAttachment(),

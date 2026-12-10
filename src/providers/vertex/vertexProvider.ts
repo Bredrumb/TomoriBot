@@ -388,7 +388,7 @@ export class VertexProvider
         mcpFunctionNames: availableMcpFunctionNames,
         mcpToolFamilies,
         totalCount,
-      } = await getAvailableToolsWithMCP("vertex", toolStateForContext);
+      } = await getAvailableToolsWithMCP("vertex", toolStateForContext, streamingContext);
 
       let finalBuiltInTools = applyStreamContextAvailability({
         providerLabel: "Vertex provider",
@@ -429,7 +429,11 @@ export class VertexProvider
     return await getDefaultVertexModel();
   }
 
-  async createConfig(tomoriState: TomoriState, apiKey: string): Promise<VertexProviderConfig> {
+  async createConfig(
+    tomoriState: TomoriState,
+    apiKey: string,
+    streamingContext?: StreamingContext,
+  ): Promise<VertexProviderConfig> {
     const maxOutputTokens = await resolveRequestMaxOutputTokens(tomoriState);
     const disabledParams = tomoriState.config.llm_disabled_params ?? [];
     const temperature = getActiveTemperature(tomoriState.config);
@@ -478,7 +482,7 @@ export class VertexProvider
     };
 
     if (resolveToolsEnabled(tomoriState, tomoriState.llm.has_tools)) {
-      config.tools = await this.getTools(tomoriState);
+      config.tools = await this.getTools(tomoriState, streamingContext);
     }
 
     return config;

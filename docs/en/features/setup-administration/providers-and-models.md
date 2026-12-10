@@ -119,8 +119,9 @@ Custom endpoints connect self-hosted or proxy-backed services such as Ollama, LM
 ComfyUI, and local speech servers. Register a server endpoint in `/providers` or a personal endpoint
 in `/personal providers`.
 
-Choose the API compatibility supported by your service, then register its exact model and supported
-capabilities. A connection can group models that share one endpoint URL. Custom speech and
+Give the endpoint a label you will recognize in menus and voice reports. For example, label a
+WhisperX server `whisperx`, choose OpenAI-compatible transcription, and enter the model it serves,
+such as `large-v3-turbo`. A connection can group models that share one endpoint URL. Custom speech and
 transcription endpoints are server-only.
 
 For setup instructions, see [Local LLM](/self-hosting/local-endpoints/setup-local-llm/),

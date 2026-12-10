@@ -138,6 +138,34 @@ describe("private structured review transports", () => {
     }
   });
 
+  it("requests the minimum reasoning accepted by Z.ai and Ollama", async () => {
+    const bodies: Record<string, unknown>[] = [];
+    const fetchSpy = stubGlobalFetch(async (_url, init) => {
+      bodies.push(JSON.parse(String(init?.body)));
+      return Response.json({ choices: [{ message: { content: JSON.stringify({ status: "pass" }) } }] });
+    });
+    try {
+      const schema = z.toJSONSchema(draftReviewResultSchema, { target: "openapi-3.0" });
+      const off = { ...request, thinkingLevel: "none" } as const;
+      for (const model of ["zai/glm-5.1", "glm-5.3", "zai/glm-5.3-flash"]) {
+        await callZaiStructuredJSON({ ...off, model }, schema, draftReviewResultSchema);
+      }
+      await callCustomStructuredJSON(
+        { ...off, model: "gpt-oss:20b", endpointUrl: `https://${STUB_PUBLIC_HOST}:11434/v1` },
+        schema,
+        draftReviewResultSchema,
+      );
+      expect(bodies[0]?.thinking).toEqual({ type: "disabled" });
+      for (const body of [bodies[1], bodies[2]]) {
+        expect(body).toMatchObject({ thinking: { type: "enabled" }, reasoning_effort: "low" });
+        expect(body).not.toHaveProperty("temperature");
+      }
+      expect(bodies[3]?.reasoning_effort).toBe("none");
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+
   it("propagates cancellation and disables structured mode retries for private requests", async () => {
     let respond: Parameters<typeof stubGlobalFetch>[0] = () => Response.json({});
     const fetchSpy = stubGlobalFetch((url, init) => respond(url, init));

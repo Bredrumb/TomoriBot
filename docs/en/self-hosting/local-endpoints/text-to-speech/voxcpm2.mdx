@@ -150,6 +150,8 @@ For a persona that should clone an existing speaker:
 
 If no transcript is stored, VoxCPM2 still performs normal reference-audio cloning.
 
+The server keeps the 32 most recently used clone prompts in memory. The voice-call greeting prepares the reference for later phrases that use the same clip and cloning mode. Editing the reference transcript prepares a new Ultimate Cloning prompt. Restarting the server clears the cache.
+
 ## Persona voice design
 
 For a persona that should be created from a written voice description instead of a sample:

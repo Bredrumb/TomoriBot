@@ -259,6 +259,8 @@ Model đã chọn yêu cầu cấp quyền dữ liệu để huấn luyện tr�
       unknown_default_message: `Đã xảy ra lỗi ngoài dự kiến`,
     },
     self_teach: {
+      voice_memories_title: `{persona_nickname} đã lưu bộ nhớ từ cuộc gọi`,
+      voice_memories_attachment: `Xem tệp đính kèm để biết các bộ nhớ được lưu từ cuộc gọi này.`,
       memory_forgotten_description: `Đã quên một bộ nhớ tạm nghỉ để nhường chỗ:
 \`\`\`
 {forgotten_content}

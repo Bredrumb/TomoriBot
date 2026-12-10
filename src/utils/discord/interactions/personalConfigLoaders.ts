@@ -21,7 +21,7 @@ import type {
   PersonalConfigRoutingRow,
 } from "@/utils/discord/ui/personalConfigPanel";
 import { log } from "@/utils/misc/logger";
-import { parseCustomProvider } from "@/utils/provider/customProviderUtils";
+import { formatCustomModelDisplay, parseCustomProvider } from "@/utils/provider/customProviderUtils";
 import {
   getActivePersonalProviderForCapability,
   getStoredPersonalProviderForCapability,
@@ -320,7 +320,7 @@ export async function loadFallbackSelectionOptions(
       )
       .map((endpoint) => ({
         refKey: `custom_endpoint:${endpoint.custom_endpoint_id}`,
-        label: endpoint.model_name ?? endpoint.label,
+        label: formatCustomModelDisplay(endpoint),
       }));
   }
 
@@ -361,7 +361,7 @@ export async function loadPersonalFallbackDisplaySlots(
               : null;
           } else {
             const endpoints = await llmProviderRepo.loadCustomEndpointsByIds([ref.id]);
-            modelName = endpoints[0]?.model_name ?? endpoints[0]?.label ?? null;
+            modelName = endpoints[0] ? formatCustomModelDisplay(endpoints[0]) : null;
           }
         } catch {
           modelName = null;

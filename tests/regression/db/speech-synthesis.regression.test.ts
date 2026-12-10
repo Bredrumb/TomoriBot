@@ -33,6 +33,8 @@ import {
 import { cleanupPendingGoogleVoices } from "@/utils/speech/googleVoiceLifecycle";
 import { log } from "@/utils/misc/logger";
 import { isElevenLabsTarget, resolveSpeechTargets } from "@/utils/provider/speechEndpointResolver";
+import { resolveVoiceTurnRoutes } from "@/utils/voice/voiceTurnRouting";
+import { setChannelLlmCache } from "@/utils/cache/channelLlmCache";
 import { synthesizeVoiceMessage, type VoiceMessageSynthesisRequest } from "@/utils/speech/voiceMessageSynthesis";
 import { encryptApiKey } from "@/utils/security/crypto";
 import { createSpeechWav, createSpeechMp3 } from "../../helpers/speechAudio";
@@ -176,6 +178,44 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted speech synthesis lifecycle and fall
       source: { kind: "design", designPrompt: "Warm narration", ...(temporary ? {} : { personaId: refs.personaId }) },
     };
   }
+
+  it("resolves a hosted voice turn locally and charges only an opted-out speaker's speech key", async () => {
+    const serverText = (await llmModelRepo.loadAvailableModelsForProvider("google"))?.find(
+      (model) => model.llm_id !== undefined,
+    );
+    if (!serverText) throw new Error("Missing text fixture");
+    const persona = {
+      ...createPersona({ server_id: refs.serverId, llm: serverText, speech_voice_design_prompt: "Warm narration" }),
+      persona_id: refs.personaId,
+    };
+    const channel = { id: "channel-voice", isThread: () => false } as Parameters<
+      typeof resolveVoiceTurnRoutes
+    >[0]["channel"];
+    setChannelLlmCache(refs.serverId, channel.id, null);
+    await testSql`UPDATE user_personalization_configs SET personal_server_fallback_enabled = false WHERE user_id = ${refs.userId}`;
+    const routes = await resolveVoiceTurnRoutes({ persona, channel, userId: refs.userId, needsTranscription: false });
+    expect(requests).toHaveLength(0);
+    expect(routes.text.state?.llm.llm_id).toBe(serverText.llm_id);
+    const speech = routes.speech;
+    if (speech.failureReason) throw new Error("Missing eligible voice");
+    expect(speech.target?.owner).toEqual(personalScope());
+    expect(speech.source).toMatchObject({ kind: "design", personaId: refs.personaId });
+    synthesisStatuses.push(503);
+    const result = await synthesizeVoiceMessage({
+      ...speech,
+      endpoint: null,
+      endpointApiKey: "",
+      script: "Hello",
+    });
+    expect(result.success).toBe(false);
+    expect(result.attempts?.map((attempt) => attempt.owner)).toEqual([personalScope()]);
+    expect(
+      requests.some(({ init }) => new Headers(init.headers).get("x-goog-api-key") === "synthetic-server-google"),
+    ).toBe(false);
+    expect(
+      requests.some(({ init }) => new Headers(init.headers).get("x-goog-api-key") === "synthetic-personal-google"),
+    ).toBe(true);
+  });
 
   it("uses the speech credential context for Google requests inside a different text turn", async () => {
     const speech = await request(false, true);

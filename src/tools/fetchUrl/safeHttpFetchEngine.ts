@@ -104,6 +104,7 @@ export class SafeHttpFetchEngine implements FetchEngine {
     return {
       success: true,
       message,
+      lookupText: message,
       data: {
         // Provider adapters also prefer summary, preventing message/data duplication.
         summary: message,

@@ -203,6 +203,7 @@ export async function enforceServerTriggerCooldownForAdmission(params: {
   tomoriState: TomoriState;
   locale: string;
   notifyUser?: boolean;
+  waitForCommit?: () => Promise<boolean>;
 }): Promise<boolean> {
   const cooldownType = params.tomoriState.config.cooldown_type ?? CooldownType.OFF;
   const rejectedByCooldown = await rejectOnMessageTriggerCooldown({
@@ -224,14 +225,25 @@ export async function enforceServerTriggerCooldownForAdmission(params: {
     return false;
   }
 
-  await setMessageTriggerCooldownForAdmission({
-    serverDiscId: params.serverDiscId,
-    userDiscId: params.cooldownUserDiscId,
-    channelId: params.message.channelId,
-    cooldownType,
-    cooldownLength: params.tomoriState.config.cooldown_length ?? 5,
-    member: params.message.member,
-  });
+  const setCooldown = () =>
+    setMessageTriggerCooldownForAdmission({
+      serverDiscId: params.serverDiscId,
+      userDiscId: params.cooldownUserDiscId,
+      channelId: params.message.channelId,
+      cooldownType,
+      cooldownLength: params.tomoriState.config.cooldown_length ?? 5,
+      member: params.message.member,
+    });
+  if (params.waitForCommit) {
+    void params
+      .waitForCommit()
+      .then(async (committed) => {
+        if (committed) await setCooldown();
+      })
+      .catch((error: unknown) => log.warn("Voice turn cooldown could not be recorded", error));
+  } else {
+    await setCooldown();
+  }
   return true;
 }
 
@@ -350,7 +362,7 @@ export async function evaluateChatAccess(params: {
   isAutochatOverride: boolean;
   guildDiscId: string;
   fallbackUserDiscId: string;
-  message: Message;
+  message: Pick<Message, "id" | "channelId">;
   memberRoleDiscIds?: string[];
   parentChannelId?: string;
   effectiveChannelId: string;

@@ -354,6 +354,7 @@ function modelReceipt(
   }
   const keys: Record<Exclude<SaveProviderModelResult["status"], "success" | "provider-denied">, string> = {
     "invalid-model": "commands.providers.model_invalid",
+    "invalid-transcription-language": "commands.providers.model_transcription_language_invalid",
     "credential-in-model": "commands.providers.model_credential",
     "unsupported-capability": "commands.providers.model_unsupported",
     "not-found": "commands.providers.model_not_found",
@@ -884,12 +885,16 @@ export function createProvidersInteractionRoute(
           selection.editingModelId,
           nonce,
           {
-            ...(route.entryKind === "endpoint" && (selection.capability === "image" || selection.capability === "video")
+            ...(route.entryKind === "endpoint" &&
+            (selection.capability === "image" ||
+              selection.capability === "video" ||
+              selection.capability === "transcription")
               ? { apiStyle: section.apiStyle }
               : {}),
-            codeName: editing?.codeName,
+            codeName: editing?.usesEndpointDefaultModel ? undefined : editing?.codeName,
             text: editing?.textSettings,
             decision: editing?.decisionSettings,
+            transcriptionLanguage: editing?.transcriptionLanguage,
             ...imageModalDefaults(selection.capability, route.entryKind, route.entryKey, section, editing),
             ...speechModalDefaults(selection.capability, section, editing),
           },
@@ -1236,6 +1241,11 @@ export function createProvidersInteractionRoute(
             ? modal.fields.getTextInputValue(buildProviderModelModalFieldId("num-ctx", route.nonce)).trim()
             : "";
         const numCtx = rawNumCtx ? Number(rawNumCtx) : null;
+        const languageField = buildProviderModelModalFieldId("transcription-language", route.nonce);
+        const transcriptionLanguage =
+          route.capability === "transcription" && modal.fields.fields.has(languageField)
+            ? modal.fields.getTextInputValue(languageField)
+            : undefined;
         const action = await performPanelAction(
           () =>
             dependencies.operations.saveProviderModel({
@@ -1259,6 +1269,7 @@ export function createProvidersInteractionRoute(
               speechVoiceMode: route.capability === "speech" ? selectedVoiceMode : undefined,
               speechScriptMarkup: route.capability === "speech" ? selectedScriptMarkup : undefined,
               speechInstructValues: route.capability === "speech" ? selectedInstructValues : undefined,
+              transcriptionLanguage,
               workflow: workflow ?? undefined,
             }),
           () => dependencies.resolveScope(interaction, true),

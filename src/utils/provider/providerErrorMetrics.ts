@@ -18,10 +18,10 @@ export function redactProviderDetail(detail: string, apiKey: string): string {
   return redactLogString(apiKey ? detail.replaceAll(apiKey, "[REDACTED]") : detail);
 }
 
-export async function readProviderErrorBody(response: Response, apiKey: string): Promise<string> {
+export async function readProviderErrorBody(response: Response, apiKey: string, signal?: AbortSignal): Promise<string> {
   try {
     return redactProviderDetail(
-      (await readBoundedResponse(response, MAX_PROVIDER_ERROR_BYTES)).toString("utf8"),
+      (await readBoundedResponse(response, MAX_PROVIDER_ERROR_BYTES, signal)).toString("utf8"),
       apiKey,
     );
   } catch (error) {

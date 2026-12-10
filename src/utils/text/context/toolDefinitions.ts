@@ -71,6 +71,7 @@ async function buildVerbatimToolDefinitionsJson(
   const { builtInTools, mcpFunctionNames, mcpToolFamilies } = await getAvailableToolsWithMCP(
     provider,
     toolStateForContext,
+    streamContext,
   );
   const allowed = applyDeliberateToolAllowlist({
     providerLabel: provider,

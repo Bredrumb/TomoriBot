@@ -35,7 +35,7 @@ import * as realStreamOrchestrator from "@/utils/discord/streamOrchestrator";
 import * as realToolProgressNotice from "@/utils/discord/toolProgressNotice";
 import * as realProviderInfoRegistry from "@/utils/provider/providerInfoRegistry";
 import { createScopedModuleMocker, overrideMembers, stubLogMembers } from "../../helpers/mockSurface";
-import { createLlmRow, createPersona } from "../../helpers/fixtures";
+import { createLlmRow, createPersona, createSpokenTurn } from "../../helpers/fixtures";
 import type { Sticker } from "discord.js";
 import type { LLMProvider, ProviderConfig, StreamResult } from "@/types/provider/interfaces";
 import type { StandardEmbedOptions } from "@/types/discord/embed";
@@ -165,7 +165,8 @@ scopedMock.module("@/tools/toolRegistry", () => ({
   // A class instance: its methods live on the prototype, so delegate rather
   // than spread or the remaining registry methods vanish for later files.
   ToolRegistry: overrideMembers(realToolRegistry.ToolRegistry, {
-    executeTool: async (name: string, args: Record<string, unknown>, context: ToolContext) => {
+    executeTool: async (name: string, args: Record<string, unknown>, context: ToolContext, onStart?: () => void) => {
+      onStart?.();
       toolExecuteCalls.push({
         name,
         args,
@@ -464,6 +465,45 @@ describe("runToolLoop — contract tests", () => {
     onStopCheck = null;
     activeStreamKill = null;
     turnAbortSignal = undefined;
+  });
+
+  it.each([true, false])("dispatches a speculative tool only when the turn commits (%p)", async (committed) => {
+    const { runToolLoop } = await import("@/utils/chat/toolLoop");
+    const gate = Promise.withResolvers<boolean>();
+    const reached = Promise.withResolvers<void>();
+    const voice = new AbortController();
+    const context = makeContext();
+    context.streamingContext.abortSignal = voice.signal;
+    context.streamingContext.deliberateToolAllowedNames = ["web_search"];
+    const finished = mock(() => {});
+    const started = mock((_toolName: string) => finished);
+    context.streamingContext.spokenTurn = createSpokenTurn({
+      toolNames: ["web_search"],
+      waitForCommit: () => {
+        reached.resolve();
+        return gate.promise;
+      },
+      onToolStart: started,
+    });
+    const request = makeFunctionCallResult("web_search", { query: "weather" });
+    const recordLookup = mock((_tool: string, _text: string) => {});
+    context.recordLookup = recordLookup;
+    toolExecuteQueue.push({ success: true, lookupText: "14 mm", data: { summary: "14 mm" } });
+    const { provider } = makeProvider([request, { status: "completed", accumulatedText: "It will rain." }]);
+    const result = runToolLoop(makeParams(context, provider));
+
+    await reached.promise;
+    expect(toolExecuteCalls).toEqual([]);
+    expect(started).not.toHaveBeenCalled();
+    if (!committed) voice.abort();
+    gate.resolve(committed);
+    expect((await result).status).toBe(committed ? "completed" : "stopped_by_user");
+    expect(toolExecuteCalls.map(({ name, args }) => ({ name, args }))).toEqual(
+      committed ? [{ name: "web_search", args: { query: "weather" } }] : [],
+    );
+    expect(started.mock.calls.map((args) => args[0])).toEqual(committed ? ["web_search"] : []);
+    expect(finished).toHaveBeenCalledTimes(committed ? 1 : 0);
+    expect(recordLookup.mock.calls).toEqual(committed ? [["web_search", "14 mm"]] : []);
   });
 
   it("executes tool with correct args and delivers result to next provider call", async () => {

@@ -98,6 +98,7 @@ import {
   buildCustomProviderName,
   isValidCustomEndpointLabel,
   normalizeCustomEndpointLabel,
+  customEndpointModelName,
 } from "@/utils/provider/customProviderUtils";
 import { braveWebSearch } from "@/tools/restAPIs/brave/braveSearchService";
 import { registerOpenRouterModelForScope } from "@/utils/provider/openrouterModelRegistry";
@@ -131,6 +132,16 @@ const CAPABILITIES: readonly ProviderPanelCapability[] = [
   "transcription",
   "decision",
 ];
+
+const ISO_639_1_LANGUAGE_CODES = new Set(
+  `aa ab ae af ak am an ar as av ay az ba be bg bi bm bn bo br bs ca ce ch co cr cs cu
+   cv cy da de dv dz ee el en eo es et eu fa ff fi fj fo fr fy ga gd gl gn gu gv ha he
+   hi ho hr ht hu hy hz ia id ie ig ii ik io is it iu ja jv ka kg ki kj kk kl km kn ko
+   kr ks ku kv kw ky la lb lg li ln lo lt lu lv mg mh mi mk ml mn mr ms mt my na nb nd
+   ne ng nl nn no nr nv ny oc oj om or os pa pi pl ps pt qu rm rn ro ru rw sa sc sd se
+   sg si sk sl sm sn so sq sr ss st su sv sw ta te tg th ti tk tl tn to tr ts tt tw ty
+   ug uk ur uz ve vi vo wa wo xh yi yo za zh zu`.split(/\s+/),
+);
 
 type ProviderPanelOwner =
   | { scopeKind: "personal"; ownerId: number; state: TomoriState | null }
@@ -228,6 +239,7 @@ export type SaveProviderModelResult =
   | {
       status:
         | "invalid-model"
+        | "invalid-transcription-language"
         | "credential-in-model"
         | "unsupported-capability"
         | "not-found"
@@ -259,6 +271,7 @@ export type SaveProviderModelInput = ProviderPanelOwner & {
   speechVoiceMode?: string;
   speechScriptMarkup?: string;
   speechInstructValues?: string[];
+  transcriptionLanguage?: string;
   workflow?: Record<string, unknown>;
 };
 
@@ -367,7 +380,9 @@ const CUSTOM_ENDPOINT_CAPABILITIES_BY_API_STYLE = {
   "ollama-native": ["text", "embedding"],
   comfyui: ["image", "video"],
   "tts-clone": ["speech"],
+  "openai-compatible-tts": ["speech"],
   "openai-compatible-transcription": ["transcription"],
+  "parakeet-transcription": ["transcription"],
   "system-one": ["decision"],
   "openai-decisions": ["decision"],
 } as const satisfies Partial<Record<CustomEndpointApiStyle, readonly CustomEndpointCapability[]>>;
@@ -694,7 +709,7 @@ function buildEndpointCapabilities(
             : (endpoint.model_ref_id ?? endpoint.custom_endpoint_id);
         const model = createModel(
           identityId,
-          endpoint.model_name?.trim() || endpoint.label,
+          customEndpointModelName(endpoint) ?? endpoint.label,
           activeId,
           capability === "text" ? workspaceFallbacks : [],
           capability === "text" ? providerFallbacks : [],
@@ -719,7 +734,20 @@ function buildEndpointCapabilities(
         if (capability === "image" && endpoint.api_style === "openai-compatible") {
           model.imageRequestFormat = readImageRequestFormat(endpoint);
         }
-        if (capability === "transcription") model.isWorkspaceActive = endpoint.is_default;
+        if (capability === "speech" || capability === "transcription") {
+          model.usesEndpointDefaultModel = !customEndpointModelName(endpoint);
+        }
+        if (capability === "transcription") {
+          model.isWorkspaceActive = endpoint.is_default;
+          const language = endpoint.extra_config.language;
+          if (
+            endpoint.api_style === "openai-compatible-transcription" &&
+            typeof language === "string" &&
+            ISO_639_1_LANGUAGE_CODES.has(language)
+          ) {
+            model.transcriptionLanguage = language;
+          }
+        }
         if (capability === "speech") {
           model.speechActiveModes = [
             ...(endpoint.custom_endpoint_id === context.activeSpeechDesignId ? ["design" as const] : []),
@@ -1706,6 +1734,9 @@ async function registerEndpointModel(input: SaveProviderModelInput): Promise<Sav
     (candidate) => candidate.label === representative.label && candidate.capability === input.capability,
   );
   if (!connection) return { status: "not-found" };
+  const codeName = input.codeName.trim();
+  const openAITranscription = connection.api_style === "openai-compatible-transcription";
+  if (openAITranscription && !codeName) return { status: "invalid-model" };
   const editingEndpoint = input.editingModelId
     ? read.endpoints.find(
         (endpoint) =>
@@ -1725,9 +1756,18 @@ async function registerEndpointModel(input: SaveProviderModelInput): Promise<Sav
     return { status: "invalid-model" };
   }
 
-  const workflowConfig = input.workflow
-    ? { ...(editingEndpoint?.extra_config ?? {}), workflow: input.workflow }
-    : editingEndpoint?.extra_config;
+  const endpointConfig = { ...editingEndpoint?.extra_config };
+  if (input.workflow) endpointConfig.workflow = input.workflow;
+  if (openAITranscription) {
+    delete endpointConfig.model;
+    const language = input.transcriptionLanguage?.trim().toLowerCase();
+    if (language) {
+      if (!ISO_639_1_LANGUAGE_CODES.has(language)) return { status: "invalid-transcription-language" };
+      endpointConfig.language = language;
+    } else if (language === "") {
+      delete endpointConfig.language;
+    }
+  }
   const imageRequestFormat =
     input.capability === "image" && connection.api_style === "openai-compatible"
       ? imageRequestFormatSchema.safeParse(
@@ -1746,7 +1786,7 @@ async function registerEndpointModel(input: SaveProviderModelInput): Promise<Sav
   const extraConfig =
     input.capability === "image"
       ? {
-          ...(workflowConfig ?? {}),
+          ...endpointConfig,
           workflow_supports: imageEndpointSupportsFromSubmittedValues(input.imageSupportValues, connection.api_style),
           ...(imageRequestFormat?.success ? { image_request_format: imageRequestFormat.data } : {}),
         }
@@ -1758,7 +1798,7 @@ async function registerEndpointModel(input: SaveProviderModelInput): Promise<Sav
             script_markup: speechSettings.scriptMarkup,
             supports_instruct: speechSettings.supportsInstruct,
           }
-        : workflowConfig;
+        : endpointConfig;
 
   const registered = await registerCustomEndpoint({
     scope: personal
@@ -1768,7 +1808,7 @@ async function registerEndpointModel(input: SaveProviderModelInput): Promise<Sav
     capability: input.capability,
     apiStyle: connection.api_style,
     endpointUrl: connection.endpoint_url,
-    modelName: input.capability === "speech" || input.capability === "transcription" ? null : input.codeName.trim(),
+    modelName: codeName || null,
     numCtx: input.numCtx,
     hasTools: input.hasTools,
     seesImages: input.seesImages,
@@ -1784,8 +1824,7 @@ async function registerEndpointModel(input: SaveProviderModelInput): Promise<Sav
   return {
     status: "success",
     entryId: input.entryId,
-    codeName:
-      input.capability === "speech" || input.capability === "transcription" ? connection.label : input.codeName.trim(),
+    codeName: codeName || connection.label,
   };
 }
 
@@ -1833,7 +1872,9 @@ export async function saveProviderModel(input: SaveProviderModelInput): Promise<
     return { status: "unsupported-capability" };
   }
   const codeName = input.codeName.trim();
-  if (!codeName || codeName.length > 200) return { status: "invalid-model" };
+  const customSpeech =
+    input.entryId.startsWith("endpoint:") && (input.capability === "speech" || input.capability === "transcription");
+  if ((!codeName && !customSpeech) || codeName.length > 200) return { status: "invalid-model" };
   if (containsCredential(codeName)) return { status: "credential-in-model" };
   if (
     (input.capability === "text" || input.capability === "decision") &&

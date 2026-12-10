@@ -71,6 +71,7 @@ function makeArmedContext(options?: {
     currentPersona: tomoriState,
     tomoriState,
     contextItems: [],
+    streamingContext: { disableYouTubeProcessing: false },
     shouldSurfaceUserErrors: true,
     isUserImpersonation: false,
     simplifiedMessages: [],

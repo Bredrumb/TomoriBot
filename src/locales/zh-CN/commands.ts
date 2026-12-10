@@ -56,6 +56,7 @@ import quota from "./commands/quota";
 import reset from "./commands/reset";
 import exportCommands from "./commands/export";
 import importCommands from "./commands/import";
+import voice from "./commands/voice";
 
 export default {
   commands: {
@@ -117,5 +118,6 @@ export default {
     ...reset,
     ...exportCommands,
     ...importCommands,
+    ...voice,
   },
 };

@@ -143,6 +143,7 @@ const personaScopedConfigStateSchema = z.object({
   speech_voice_sample_id: z.number().int().nullable().optional(),
   speech_voice_id: z.string().nullable().optional(),
   speech_voice_name: z.string().nullable().optional(),
+  gemini_live_voice_name: z.string().nullable().optional(),
   speech_voice_design_prompt: z.string().nullable().optional(),
   voice_source_priority: z.enum(["design", "clone"]).default("design"),
 });
@@ -437,7 +438,9 @@ export const customEndpointApiStyleSchema = z.enum([
   "comfyui",
   "ollama-native",
   "tts-clone",
+  "openai-compatible-tts",
   "openai-compatible-transcription",
+  "parakeet-transcription",
   "system-one",
   "openai-decisions",
 ]);
@@ -960,9 +963,13 @@ const serverSpeechConfigSchema = z.object({
   transcription_model_id: z.number().int().nullable().default(null),
   server_id: z.number().int(),
   voice_transcript_chat_mode: z.boolean().default(false),
+  voice_reply_speaker_turns: z.number().int().optional(),
   chatterbox_turbo_enabled: z.boolean().default(true),
   chatterbox_cfg_weight: z.number().default(0.5),
   chatterbox_exaggeration: z.number().default(0.5),
+  voice_llm_id: z.number().int().nullable().optional(),
+  voice_stt_connection_id: z.number().int().nullable().optional(),
+  voice_tts_connection_id: z.number().int().nullable().optional(),
   created_at: z.date().optional(),
   updated_at: z.date().optional(),
 });
@@ -1465,6 +1472,7 @@ export interface ErrorContext {
 
 export const reminderSchema = z.object({
   reminder_id: z.number().optional(),
+  voice_check_up_id: z.string().optional(),
   server_id: z.number(),
   server_disc_id: z.string().optional(),
   server_is_dm_channel: z.boolean().optional(),

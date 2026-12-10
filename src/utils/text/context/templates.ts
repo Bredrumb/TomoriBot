@@ -59,6 +59,7 @@ function resolveRandomChoiceMacros(text: string): string {
 }
 
 function resolveRandomChoiceMacrosInContextItem(item: StructuredContextItem): StructuredContextItem {
+  if (item.metadataTag === ContextItemTag.KNOWLEDGE_TOOL_RESULTS) return item;
   // Lorebook content resolves identity macros only, so runtime macros in an entry stay literal.
   if (item.metadataTag && LOREBOOK_TAGS.has(item.metadataTag)) return item;
 

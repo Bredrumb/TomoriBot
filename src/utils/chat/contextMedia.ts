@@ -1,3 +1,5 @@
+import type { TomoriState } from "@/types/db/schema";
+import type { StructuredContextItem } from "@/types/misc/context";
 import type { Attachment, Embed, Message } from "discord.js";
 import { ComponentType, MessageReferenceType } from "discord.js";
 import { getCachedVoiceTranscript } from "@/utils/audio/voiceTranscriptCache";
@@ -578,4 +580,17 @@ export function appendYouTubeVideosFromContent(
     });
     return;
   }
+}
+
+export function applySpokenMediaConstraints(
+  llm: TomoriState["llm"],
+  pointedMedia?: readonly StructuredContextItem[],
+): TomoriState["llm"] {
+  const hasPointedMedia = pointedMedia?.some(
+    (item) =>
+      item.mediaDescriptors?.length || item.parts.some((part) => part.type === "image" || part.type === "video"),
+  );
+  return hasPointedMedia || (!llm.sees_images && !llm.sees_videos)
+    ? llm
+    : { ...llm, sees_images: false, sees_videos: false };
 }

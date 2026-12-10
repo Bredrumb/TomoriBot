@@ -76,6 +76,7 @@ export function isRoleplayToolChannel(context: ToolContext): boolean {
 // Shared policy for declaration and dispatch because bot permissions do not authorize the invoking user.
 export function isBuiltInToolAvailable(tool: Tool, provider: string, context: ToolContext): boolean {
   return (
+    (!tool.voiceOnly || context.streamContext?.spokenTurn?.minimal === false) &&
     tool.isAvailableFor(provider) &&
     tool.isAvailableForContext?.(provider, context) !== false &&
     meetsModelCapabilityRequirements(tool, context.tomoriState.llm) &&
@@ -170,12 +171,13 @@ export function getAvailableToolsForContext(
   tools: Iterable<Tool>,
   provider: string,
   stateForContext: ToolStateForContext,
+  spokenTurn?: StreamingContext["spokenTurn"],
 ): Tool[] {
   const availableTools: Tool[] = [];
 
   for (const tool of tools) {
     try {
-      if (!tool.isAvailableFor(provider)) {
+      if ((tool.voiceOnly && (!spokenTurn || spokenTurn.minimal)) || !tool.isAvailableFor(provider)) {
         continue;
       }
 
@@ -205,15 +207,16 @@ export async function getAvailableToolsWithMCP(
   tools: Iterable<Tool>,
   provider: string,
   stateForContext: ToolStateForContext,
+  streamingContext?: Pick<StreamingContext, "spokenTurn">,
 ): Promise<AvailableToolsWithMCP> {
   try {
-    let builtInTools = getAvailableToolsForContext(tools, provider, stateForContext);
+    let builtInTools = getAvailableToolsForContext(tools, provider, stateForContext, streamingContext?.spokenTurn);
     let mcpFunctionNames: string[] = [];
     const mcpToolFamilies: Record<string, string> = {};
 
     const serverIdNum = stateForContext.server_id ? Number.parseInt(stateForContext.server_id, 10) : undefined;
     if (serverIdNum) {
-      const routing = await getGuildMcpManager().getGuildMCPRouting(serverIdNum);
+      const routing = await getGuildMcpManager().getGuildMCPRouting(serverIdNum, !streamingContext?.spokenTurn);
       for (const [name, route] of routing.routes) {
         if (route.config.server_type) mcpToolFamilies[name] = route.config.server_type;
       }
@@ -235,7 +238,7 @@ export async function getAvailableToolsWithMCP(
     if (serverIdNumber) {
       const targets = await resolveSpeechTargets(
         serverIdNumber,
-        stateForContext.speechToolState?.userId,
+        stateForContext.speechToolState?.userId ?? null,
         null,
         Boolean(stateForContext.activePersonaVoiceId),
       );
@@ -336,9 +339,12 @@ export async function getAvailableToolsWithMCP(
   } catch (error) {
     log.error("Failed to get available tools with MCP:", error as Error);
 
-    const builtInTools = getAvailableToolsForContext(tools, provider, stateForContext).filter(
-      (tool) => !stateForContext.server_id || (tool.name !== "web_search" && tool.name !== "fetch_url"),
-    );
+    const builtInTools = getAvailableToolsForContext(
+      tools,
+      provider,
+      stateForContext,
+      streamingContext?.spokenTurn,
+    ).filter((tool) => !stateForContext.server_id || (tool.name !== "web_search" && tool.name !== "fetch_url"));
     return {
       builtInTools,
       mcpFunctionNames: [],

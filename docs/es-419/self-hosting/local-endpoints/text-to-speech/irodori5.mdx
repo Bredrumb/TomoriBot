@@ -1,0 +1,38 @@
+---
+title: "Irodori v5 Small"
+---
+
+Irodori v5 Small sintetiza voz en japonés a partir de un clip de referencia guardado o una descripción escrita. Una instrucción de estilo independiente controla cómo dice la persona un mensaje. [Ficha del modelo y muestras de audio](https://huggingface.co/Aratako/Irodori-TTS-v5-Small)
+
+## Instalar e iniciar el servidor
+
+Desde la raíz de TomoriBot, instala con [uv](https://docs.astral.sh/uv/) y Python 3.12. Para NVIDIA CUDA 12.8, ejecuta:
+
+```sh
+uv sync --project servers/tts/irodori5 --python 3.12 --locked --extra cu128
+uv run --project servers/tts/irodori5 --no-sync python servers/tts/irodori5/server.py
+```
+
+Usa `--extra cpu` para instalar en CPU. El primer inicio descarga el modelo y el códec. Consulta `http://127.0.0.1:8019/health` para ver el nombre del modelo cargado. Para iniciar el servidor instalado junto con el bot, usa `bun run launch --irodori5`. El servidor v4.1 tiene su propia instalación y puerto.
+
+En GPU NVIDIA, establece `IRODORI5_CUDA_GRAPHS=1` en el entorno del servidor antes de iniciarlo para reducir el tiempo de síntesis. La repetición de gráficos usa memoria adicional de la GPU. Comprueba que `/health` indique `"cuda_graphs": true`. El valor predeterminado es `0`.
+
+## Registrar el modelo
+
+Para un bot de desarrollo en el mismo equipo, agrega `127.0.0.1:8019` a su lista `ALLOW_PRIVATE_NETWORK` y reinicia el bot.
+
+En `/providers` agrega un punto de conexión de voz con compatibilidad de API `tts-clone` y URL base `http://127.0.0.1:8019`. Agrega el modelo con `Modo de fuente de voz` en `Automático` y `Estilo de marcado del guion` en `Etiquetas Irodori v5`. En `/config` > `Modelos` > `Cambiar modelos`, selecciónalo para Clon de voz, Diseño de voz o ambos. En `Persona` > `Voz`, selecciona un clip de referencia o guarda una descripción de voz.
+
+## Dirigir una frase
+
+Prueba este guion en `/generate voice-message`:
+
+```text
+[soft laugh] おはよう。<whisper>まだ寝てる？</whisper>
+```
+
+Escribe indicaciones breves en inglés entre corchetes. Rodea un fragmento con etiquetas emparejadas `whisper`, `emphasis`, `soft`, `fast`, `slow`, `stress` o `forceful` para controlar cómo se dice. Para dirigir todo el mensaje, usa el campo de instrucciones de entonación. La herramienta de generación de voz y el chat de voz reciben instrucciones sobre las etiquetas cuando este modelo está seleccionado. Las transcripciones omiten las indicaciones.
+
+El chat de voz recibe un WAV completo por cada frase. El servidor mantiene en memoria las voces codificadas de los 32 clips de referencia usados más recientemente. La primera solicitud de un clip después de reiniciar vuelve a codificarlo.
+
+Una generación cubre hasta 60 segundos. Para extender una grabación existente con su transcripción, usa la [interfaz de continuación del proyecto original](https://github.com/Aratako/Irodori-TTS#quick-start).

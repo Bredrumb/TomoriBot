@@ -15,6 +15,7 @@ import { resolveMessageProxyMessageIdentitiesForHistory } from "@/utils/messageP
 import { captureDiscordOwnership } from "@/utils/discord/webhook/webhookCore";
 import { sendChannelMessageOnce } from "@/utils/discord/webhook/singleAttemptMessage";
 import type { ManualTriggerInvoker } from "@/utils/chat/types";
+import { getChannelReadPermissions, resolveChannelReadMembers } from "@/utils/discord/channelReadAccess";
 import { getChannelPrivacyReason } from "@/utils/discord/channelPrivacy";
 import { localizer } from "@/utils/text/localizer";
 
@@ -29,6 +30,7 @@ export interface PendingBoomerang {
   personaId?: number;
   isUserImpersonation?: boolean;
   impersonatedUserId?: string;
+  replyAsPersona?: boolean;
   manualTriggerInvoker?: ManualTriggerInvoker;
   borrowsTriggerMessage: boolean;
   // Ordered newest first, so callers formatting the boomerang prompt know the chronological direction.
@@ -360,16 +362,7 @@ export class CrossChannelMessageTool extends BaseTool {
       };
     }
 
-    const botMember =
-      guild.members.me ??
-      (context.client.user ? await guild.members.fetch(context.client.user.id).catch(() => null) : null);
-    const invokingMember = context.borrowsTriggerMessage
-      ? null
-      : context.message && context.message.member?.id === context.userId
-        ? context.message.member
-        : context.userId
-          ? await guild.members.fetch(context.userId).catch(() => null)
-          : null;
+    const { botMember, invokingMember } = await resolveChannelReadMembers(guild, context);
 
     if (!invokingMember) {
       return {
@@ -394,9 +387,9 @@ export class CrossChannelMessageTool extends BaseTool {
         };
       }
 
-      const perms = targetChannel.permissionsFor(botMember);
+      const bot = getChannelReadPermissions(targetChannel, botMember);
 
-      if (perms && !perms.has(PermissionFlagsBits.ViewChannel)) {
+      if (bot.permissions && !bot.canView) {
         return {
           success: false,
           error: `I don't have permission to view channel \`${targetChannel.name}\`.`,
@@ -412,7 +405,7 @@ export class CrossChannelMessageTool extends BaseTool {
         : PermissionFlagsBits.SendMessages;
       const sendPermissionName = isThreadTarget ? "SendMessagesInThreads" : "SendMessages";
 
-      if (!isPeekOnly && perms && !perms.has(sendPermission)) {
+      if (!isPeekOnly && bot.permissions && !bot.permissions.has(sendPermission)) {
         return {
           success: false,
           error: `I don't have permission to send messages in channel \`${targetChannel.name}\`.`,
@@ -423,8 +416,8 @@ export class CrossChannelMessageTool extends BaseTool {
         };
       }
 
-      const invokerPerms = targetChannel.permissionsFor(invokingMember);
-      if (!invokerPerms?.has(PermissionFlagsBits.ViewChannel)) {
+      const invoker = getChannelReadPermissions(targetChannel, invokingMember);
+      if (!invoker.canView) {
         return {
           success: false,
           error: `The requesting user does not have permission to view channel \`${targetChannel.name}\`.`,
@@ -434,7 +427,7 @@ export class CrossChannelMessageTool extends BaseTool {
           },
         };
       }
-      if (!isPeekOnly && !invokerPerms.has(sendPermission)) {
+      if (!isPeekOnly && !invoker.permissions?.has(sendPermission)) {
         return {
           success: false,
           error: `The requesting user does not have permission to send messages in channel \`${targetChannel.name}\`.`,
@@ -444,10 +437,7 @@ export class CrossChannelMessageTool extends BaseTool {
           },
         };
       }
-      if (
-        !perms?.has(PermissionFlagsBits.ReadMessageHistory) ||
-        !invokerPerms.has(PermissionFlagsBits.ReadMessageHistory)
-      ) {
+      if (!bot.canReadHistory || !invoker.canReadHistory) {
         return {
           success: false,
           error: localizer(context.locale, "tools.execution.channel_history_unavailable"),
@@ -548,6 +538,7 @@ export class CrossChannelMessageTool extends BaseTool {
     const sourcePersonaId = context.activePersonaId ?? context.tomoriState.persona_id ?? undefined;
     const isSourceUserImpersonation = context.isUserImpersonation === true;
     const sourceImpersonatedUserId = context.impersonatedUserId;
+    const sourceReplyAsPersona = context.replyAsPersona === true;
     const borrowsTriggerMessage = context.borrowsTriggerMessage === true;
     const manualTriggerInvoker =
       !borrowsTriggerMessage && context.userId
@@ -571,6 +562,7 @@ export class CrossChannelMessageTool extends BaseTool {
         isPersonaJob: false,
         isUserImpersonation: isSourceUserImpersonation,
         impersonatedUserId: sourceImpersonatedUserId,
+        replyAsPersona: sourceReplyAsPersona,
         textQuotaSource: "system",
         injectedContextItems: [taskInjection],
         manualTriggerInvoker,
@@ -612,6 +604,7 @@ export class CrossChannelMessageTool extends BaseTool {
           personaId: sourcePersonaId,
           isUserImpersonation: isSourceUserImpersonation,
           impersonatedUserId: sourceImpersonatedUserId,
+          replyAsPersona: sourceReplyAsPersona,
           manualTriggerInvoker,
           borrowsTriggerMessage,
           targetChannelMessages: targetMessages,
@@ -662,6 +655,7 @@ export class CrossChannelMessageTool extends BaseTool {
           personaId: sourcePersonaId,
           isUserImpersonation: isSourceUserImpersonation,
           impersonatedUserId: sourceImpersonatedUserId,
+          replyAsPersona: sourceReplyAsPersona,
           manualTriggerInvoker,
           borrowsTriggerMessage,
           targetChannelMessages: [],

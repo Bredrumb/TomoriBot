@@ -1,0 +1,38 @@
+---
+title: "Irodori v5 Small"
+---
+
+Irodori v5 Small可依儲存的參考片段或文字聲音描述合成日語語音。獨立的風格指示可控制人格如何說出單則訊息。[模型卡與音訊範例](https://huggingface.co/Aratako/Irodori-TTS-v5-Small)
+
+## 安裝並啟動伺服器
+
+在TomoriBot根目錄使用[uv](https://docs.astral.sh/uv/)及Python 3.12安裝。NVIDIA CUDA 12.8請執行：
+
+```sh
+uv sync --project servers/tts/irodori5 --python 3.12 --locked --extra cu128
+uv run --project servers/tts/irodori5 --no-sync python servers/tts/irodori5/server.py
+```
+
+CPU安裝請使用`--extra cpu`。首次啟動會下載模型及編碼器；在`http://127.0.0.1:8019/health`確認已載入的模型名稱。要與bot一同啟動已安裝的伺服器，使用`bun run launch --irodori5`。v4.1伺服器有獨立的安裝與連接埠。
+
+NVIDIA GPU可在啟動前於伺服器環境設定`IRODORI5_CUDA_GRAPHS=1`縮短合成時間。Graph重播會使用額外GPU記憶體；確認`/health`回報`"cuda_graphs": true`。預設值為`0`。
+
+## 註冊模型
+
+同一台機器上的開發用bot，請將`127.0.0.1:8019`加入`ALLOW_PRIVATE_NETWORK`清單並重新啟動bot。
+
+在`/providers`新增語音端點，API相容性選擇`tts-clone`，基礎網址填入`http://127.0.0.1:8019`。新增模型時將語音來源模式設為`Auto`，腳本標記風格設為`Irodori v5標籤`。在`/config` > `模型` > `切換模型`選擇它作為語音複製、語音設計或兩者的模型，再在`人格` > `語音`選擇參考片段或儲存聲音描述。
+
+## 指示台詞語氣
+
+在`/generate voice-message`試用以下台詞：
+
+```text
+[soft laugh] おはよう。<whisper>まだ寝てる？</whisper>
+```
+
+方括號中的簡短提示請用英文。用成對的`whisper`、`emphasis`、`soft`、`fast`、`slow`、`stress`或`forceful`標籤包住段落以控制語氣；整則訊息的指示可填入語氣指示欄位。選擇此模型時，語音生成工具與即時語音聊天都會收到標籤指示。字幕不包含提示。
+
+語音聊天每個分句會收到完整WAV。伺服器在記憶體中保留最近使用的32個參考片段編碼語音；重新啟動後首次使用片段時會重新編碼。
+
+每次生成最長60秒。要以逐字稿延續現有錄音，請使用[上游延續介面](https://github.com/Aratako/Irodori-TTS#quick-start)。

@@ -1,18 +1,27 @@
 from __future__ import annotations
 
+import base64
+import binascii
+import json
+import logging
 import os
 import tempfile
 import threading
+import wave
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Optional
+from uuid import uuid4
 
 import ctranslate2
 import numpy as np
 import torch
 import uvicorn
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.responses import JSONResponse, PlainTextResponse, Response
+from starlette.concurrency import run_in_threadpool
+from torchaudio.functional import resample
+from whisperx.audio import SAMPLE_RATE
 
 
 MODEL_ID = os.getenv("WHISPERX_MODEL", "large-v3")
@@ -26,6 +35,11 @@ COMPUTE_TYPE = ""
 TORCH_DEVICE = ""
 BATCH_SIZE = int(os.getenv("WHISPERX_BATCH_SIZE", "16"))
 ENABLE_ALIGNMENT = os.getenv("WHISPERX_ENABLE_ALIGNMENT", "0") == "1"
+REALTIME_SAMPLE_RATE = 24_000
+PCM_SAMPLE_BYTES = 2
+PCM16_SCALE = 32768.0
+MAX_BUFFER_SECONDS = 120
+MAX_BUFFER_BYTES = MAX_BUFFER_SECONDS * REALTIME_SAMPLE_RATE * PCM_SAMPLE_BYTES
 
 model = None
 model_lock = threading.Lock()
@@ -146,13 +160,12 @@ def maybe_align(result: dict[str, object], audio: object) -> dict[str, object]:
   return whisperx.align(segments, align_model, metadata, audio, TORCH_DEVICE, return_char_alignments=False)
 
 
-def transcribe_file(path: str, language: Optional[str]) -> dict[str, object]:
+def transcribe_audio(audio: np.ndarray, language: Optional[str], rate: int = SAMPLE_RATE) -> dict[str, object]:
   if model is None:
     raise HTTPException(status_code=503, detail="Model is still loading.")
 
-  import whisperx
-
-  audio = whisperx.load_audio(path)
+  if rate != SAMPLE_RATE:
+    audio = resample(torch.from_numpy(audio), rate, SAMPLE_RATE).numpy()
 
   with model_lock:
     if language and language.strip():
@@ -164,6 +177,29 @@ def transcribe_file(path: str, language: Optional[str]) -> dict[str, object]:
       result = model.transcribe(audio, batch_size=BATCH_SIZE)
 
     return maybe_align(result, audio)
+
+
+def file_decode_rate(path: str) -> int:
+  # Decode equivalent PCM16 WAV uploads at their native rate so both routes use the same resampler.
+  try:
+    with wave.open(path, "rb") as wav:
+      if (wav.getnchannels(), wav.getsampwidth(), wav.getframerate()) == (1, PCM_SAMPLE_BYTES, REALTIME_SAMPLE_RATE):
+        return REALTIME_SAMPLE_RATE
+  except (EOFError, wave.Error):
+    pass
+  return SAMPLE_RATE
+
+
+def transcribe_file(path: str, language: Optional[str]) -> dict[str, object]:
+  import whisperx
+
+  rate = file_decode_rate(path)
+  return transcribe_audio(whisperx.load_audio(path, sr=rate), language, rate)
+
+
+def transcribe_pcm(pcm: bytearray, language: Optional[str]) -> str:
+  audio = np.frombuffer(pcm, dtype="<i2").astype(np.float32) / PCM16_SCALE
+  return segment_text(transcribe_audio(audio, language, REALTIME_SAMPLE_RATE))
 
 
 @app.post("/v1/audio/transcriptions")
@@ -181,7 +217,7 @@ async def create_transcription(
     audio_path = Path(temp_dir) / f"input{suffix}"
     audio_path.write_bytes(await file.read())
 
-    result = transcribe_file(str(audio_path), language)
+    result = await run_in_threadpool(transcribe_file, str(audio_path), language)
     text = segment_text(result)
 
     if response_format == "text":
@@ -194,6 +230,118 @@ async def create_transcription(
         "segments": result.get("segments", []),
       }
     )
+
+
+def realtime_language(session: object) -> Optional[str]:
+  match session:
+    case {
+      "type": "transcription",
+      "audio": {"input": {
+        "format": {"type": "audio/pcm", "rate": int(rate)},
+        "transcription": {"model": model_name} as transcription,
+        "turn_detection": None,
+      }},
+    } if rate == REALTIME_SAMPLE_RATE:
+      if model_name != MODEL_ID:
+        raise ValueError(f"Only model '{MODEL_ID}' is loaded.")
+      language = transcription.get("language")
+      if language is not None and (not isinstance(language, str) or not language.isascii()):
+        raise ValueError("Transcription language must be an ASCII string.")
+      return language
+    case _:
+      raise ValueError("Expected a transcription session with 24 kHz PCM and manual commits.")
+
+
+def append_pcm(buffer: bytearray, encoded_audio: object) -> None:
+  if not isinstance(encoded_audio, str):
+    raise ValueError("Audio must be base64-encoded PCM16.")
+  remaining = MAX_BUFFER_BYTES - len(buffer)
+  if len(encoded_audio) > (remaining + 2) // 3 * 4:
+    raise ValueError(f"Audio buffer exceeds {MAX_BUFFER_SECONDS} seconds.")
+  try:
+    pcm = base64.b64decode(encoded_audio, validate=True)
+  except (binascii.Error, ValueError) as exc:
+    raise ValueError("Audio must be base64-encoded PCM16.") from exc
+  if len(pcm) % PCM_SAMPLE_BYTES:
+    raise ValueError("Audio must contain whole PCM16 samples.")
+  if len(pcm) > remaining:
+    raise ValueError(f"Audio buffer exceeds {MAX_BUFFER_SECONDS} seconds.")
+  buffer.extend(pcm)
+
+
+async def send_realtime_error(websocket: WebSocket, message: str, error_type: str = "invalid_request_error") -> None:
+  await websocket.send_json({"type": "error", "error": {"type": error_type, "message": message}})
+
+
+@app.websocket("/v1/realtime")
+async def realtime_transcription(websocket: WebSocket) -> None:
+  await websocket.accept()
+  try:
+    if websocket.query_params.get("intent") != "transcription":
+      await send_realtime_error(websocket, "Expected intent=transcription.")
+      await websocket.close(code=1008)
+      return
+
+    transcription = {"model": MODEL_ID}
+    session = {
+      "id": f"sess_{uuid4().hex}",
+      "type": "transcription",
+      "audio": {"input": {
+        "format": {"type": "audio/pcm", "rate": REALTIME_SAMPLE_RATE},
+        "transcription": transcription,
+        "turn_detection": None,
+      }},
+    }
+    await websocket.send_json({"type": "session.created", "session": session})
+    buffer = bytearray()
+    language = None
+
+    while True:
+      message = await websocket.receive()
+      if message["type"] == "websocket.disconnect":
+        return
+      try:
+        event = json.loads(message.get("text") or "")
+      except (ValueError, RecursionError):
+        await send_realtime_error(websocket, "Expected a JSON event.")
+        continue
+
+      try:
+        match event:
+          case {"type": "session.update", "session": settings}:
+            language = realtime_language(settings)
+            if language is None:
+              transcription.pop("language", None)
+            else:
+              transcription["language"] = language
+            await websocket.send_json({"type": "session.updated", "session": session})
+          case {"type": "input_audio_buffer.append", "audio": audio}:
+            append_pcm(buffer, audio)
+          case {"type": "input_audio_buffer.commit"}:
+            if not buffer:
+              raise ValueError("Cannot commit an empty audio buffer.")
+            item_id = f"item_{uuid4().hex}"
+            await websocket.send_json({"type": "input_audio_buffer.committed", "item_id": item_id})
+            try:
+              transcript = await run_in_threadpool(transcribe_pcm, buffer, language)
+            except Exception:
+              logging.getLogger("uvicorn.error").exception("Realtime transcription failed")
+              await send_realtime_error(websocket, "Transcription failed.", "server_error")
+              continue
+            finally:
+              buffer = bytearray()
+            await websocket.send_json({
+              "type": "conversation.item.input_audio_transcription.completed",
+              "item_id": item_id,
+              "content_index": 0,
+              "transcript": transcript,
+            })
+          case _:
+            raise ValueError("Unknown or malformed event.")
+      except ValueError as exc:
+        await send_realtime_error(websocket, str(exc))
+  except WebSocketDisconnect:
+    return
 
 
 if __name__ == "__main__":

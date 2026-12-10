@@ -1,4 +1,5 @@
 import type { TomoriState } from "@/types/db/schema";
+import { isIdentityImpersonation } from "@/utils/chat/impersonationIdentity";
 import type { ToolContext } from "@/types/tool/interfaces";
 import type { SendableChannel } from "@/utils/discord/resolveSendableChannel";
 import {
@@ -20,7 +21,7 @@ export function buildToolPersonaPostContext(
     deliveryMode:
       context.deliveryMode ??
       context.streamContext?.deliveryMode ??
-      (context.isUserImpersonation ? "user_impersonation" : "persona"),
+      (isIdentityImpersonation(context) ? "user_impersonation" : "persona"),
     webhook: context.webhook,
     impersonatedIdentity: context.personaUsername
       ? {

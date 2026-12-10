@@ -713,7 +713,13 @@ async function enrichPersonalMemoriesField(
   dependencies: ParticipantHydrationDependencies,
 ): Promise<ParticipantProfileField> {
   const memories = base.policy.exposePersonalMemories
-    ? await hydratePersonalMemoryEntries(base.userRow, base.profile.displayName, params, dependencies)
+    ? await hydratePersonalMemoryEntries(
+        base.userRow,
+        base.profile.displayName,
+        params,
+        params.activePersonaScope.lineageId ?? params.snapshot?.tomoriState?.persona_lineage_id ?? 0,
+        dependencies.loadPersonalMemories,
+      )
     : [];
   const lines = memories.length
     ? [`- Memories about ${base.profile.displayName}: ${memories.map((entry) => entry.formattedText).join("; ")}`]
@@ -830,17 +836,27 @@ async function hydrateDiscordUser(
   return { profile: { ...base.profile, fields }, namespaceNoteSeed: messageProxyNamespaceNoteSeed(base) };
 }
 
-async function hydratePersonalMemoryEntries(
+export type PersonalMemoryContext = Pick<
+  ParticipantHydrationParams,
+  | "client"
+  | "guildId"
+  | "channelName"
+  | "botName"
+  | "tomoriConfig"
+  | "conversationCorpus"
+  | "convertMentions"
+  | "memoryRecall"
+>;
+
+export async function hydratePersonalMemoryEntries(
   userRow: UserRow,
   displayName: string,
-  params: ParticipantHydrationParams,
-  dependencies: ParticipantHydrationDependencies,
+  params: PersonalMemoryContext,
+  personaLineageId: number,
+  loadPersonalMemories = DEFAULT_HYDRATION_DEPENDENCIES.loadPersonalMemories,
 ): Promise<Array<ContextMemoryEntry & { formattedText: string }>> {
   if (!userRow.user_id) return [];
-  const memories = await dependencies.loadPersonalMemories(
-    userRow.user_id,
-    params.activePersonaScope.lineageId ?? params.snapshot?.tomoriState?.persona_lineage_id ?? 0,
-  );
+  const memories = await loadPersonalMemories(userRow.user_id, personaLineageId);
   const filteredMemories = memories.filter((memory) => memoryMatchesContext(memory, params));
   if (filteredMemories.length === 0) return [];
   const processedMemories = await Promise.all(
@@ -877,7 +893,7 @@ async function hydratePersonalMemoryEntries(
   return processedMemories.filter((memory) => memory !== null);
 }
 
-function memoryMatchesContext(memory: PersonalMemoryRow, params: ParticipantHydrationParams): boolean {
+function memoryMatchesContext(memory: PersonalMemoryRow, params: PersonalMemoryContext): boolean {
   const normalizedTags = (memory.tags ?? []).map((tag) => tag.replace(/^["']+|["']+$/g, ""));
   const channelTags = normalizedTags.filter((tag) => tag.startsWith("#"));
   const contentTags = normalizedTags.filter((tag) => !tag.startsWith("#"));

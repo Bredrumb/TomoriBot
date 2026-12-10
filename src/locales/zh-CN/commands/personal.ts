@@ -177,6 +177,7 @@ export default {
       character_reference_modal_description: `上传一张图片作为你的 NovelAI 角色参考。`,
       upload_character_reference_button: `上传参考图`,
       clear_character_reference_button: `清除参考图`,
+      privacy_voice_call: `更改隐私等级前，请先离开与我同在的语音频道。`,
       privacy_title: `隐私`,
       privacy_description: "选择我在跨服务器时能看到多少 你的消息和个人数据。",
       privacy_level_label: `等级`,

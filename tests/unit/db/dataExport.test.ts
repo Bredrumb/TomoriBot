@@ -312,6 +312,22 @@ it("ignores retired STM settings in a v2 workspace export", () => {
 });
 
 describe("v1 adaptation", () => {
+  it("preserves voice stage selections and speaker turns when parsing and adapting a full config", () => {
+    const selection = {
+      voice_llm_id: 12,
+      voice_stt_connection_id: 34,
+      voice_tts_connection_id: null,
+      voice_reply_speaker_turns: 24,
+    };
+    const config = { ...fullWorkspaceConfig(), ...selection };
+    expect(serverConfigExportSchema.parse(config)).toMatchObject(selection);
+    const adapted = adaptV1WorkspaceConfig(config);
+    if (!adapted.success) throw new Error("Expected adapted voice config");
+    expect(adapted.payload.speech).toMatchObject(selection);
+    const older = adaptV1WorkspaceConfig(fullWorkspaceConfig());
+    if (!older.success) throw new Error("Expected adapted older config");
+    for (const key of Object.keys(selection)) expect(older.payload.speech).not.toHaveProperty(key);
+  });
   it("maps a populated v1 workspace config and names both dropped workspace fields", () => {
     const result = adaptV1WorkspaceConfig(fullWorkspaceConfig());
     expect(result.success).toBe(true);

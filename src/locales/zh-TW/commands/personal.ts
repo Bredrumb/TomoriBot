@@ -463,6 +463,7 @@ export default {
       appearance_updated_detail: `你的外觀標籤已更新。`,
       appearance_cleared_heading: `外觀標籤已清除`,
       appearance_cleared_detail: `你的外觀標籤已清除。`,
+      privacy_voice_call: `變更隱私等級前，請先離開和我共用的語音頻道。`,
       privacy_updated_heading: `隱私等級已更新`,
       privacy_updated_detail: `你的隱私等級已改為 {level}。`,
       crossserver_enabled_heading: `跨伺服器短期記憶已開啟`,

@@ -4,12 +4,81 @@ sidebar:
   order: 3
 ---
 
-TomoriBot có thể nói và nghe trong Discord: gửi câu trả lời bằng giọng nói bằng tính năng chuyển văn bản thành giọng nói (TTS) và chuyển âm tin nhắn sang ngữ cảnh hội thoại bằng tính năng chuyển lời nói thành văn bản (STT).
+TomoriBot có thể trò chuyện trong kênh thoại máy chủ, gửi tin nhắn thoại và phiên âm tệp âm thanh. Chuyển văn bản thành giọng nói (TTS) cho persona giọng nói; chuyển lời nói thành văn bản (STT) biến âm thanh của bạn thành lời để persona trả lời.
 
-Chọn các nhà cung cấp giọng nói trong `/providers`, hoặc dùng `/personal providers` cho các model giọng nói Google, OpenRouter hoặc ElevenLabs của riêng bạn. Bạn cũng có thể chạy các model giọng nói cục bộ trên phần cứng của riêng mình.
+## Trò chuyện trong kênh thoại
+<!-- anchor: talk-in-a-voice-channel -->
+
+### Trò chuyện một-một với Gemini Live
+
+Tự tham gia một kênh thoại và chọn `Live (Gemini, một người nói)` trong `/voice join`. Gemini nghe micro và trả lời bằng giọng persona chính. Bot cần bật `Tin nhắn thoại và trò chuyện thoại` cùng quyền xem, kết nối, nói và gửi tin nhắn trong phòng. Đợi thông báo đang nghe trước khi nói. Bạn có thể ngắt lời hoặc gõ bằng `/voice say`.
+
+Bật Google làm nhà cung cấp văn bản cá nhân để dùng khóa Gemini Developer API của bạn. Khóa Google của máy chủ có thể trả phí khi cài đặt máy chủ và cá nhân cho phép. Dự án trả phí cần quyền truy cập Gemini 4 Live. Chọn preset cho persona trong `/config` > `Persona` > `Giọng nói` > `Giọng Live`; để trống tên để dùng mặc định của Google.
+
+Live giữ hội thoại trên kết nối; công cụ, bản chép lời và bộ nhớ cuộc gọi đã lưu đều tắt. Dùng `/voice leave` để kết thúc. Cuộc gọi cũng kết thúc khi bạn rời đi, người khác tham gia hoặc bot chuyển phòng.
+
+Để lấy báo cáo thời gian, cấp cho bot quyền `Attach Files` trong kênh thoại và bắt đầu bằng `/voice join mode:Live diagnostics:True`. Khi cuộc gọi kết thúc, tìm `voice-latency.md` trong phần trò chuyện của phòng. So sánh độ trễ sau gói micro cuối, thời gian đợi âm thanh đầu tiên từ Gemini và thời gian đến gói phản hồi đầu tiên bot gửi cho Discord. Báo cáo cũng có bộ đệm âm thanh, các lần ngắt lời và số token Gemini trả về. Chỉ client đang nghe mới đo được lúc từ đầu tiên đến loa.
+
+### Thiết lập máy chủ
+
+Cuộc gọi Mặc định và Tối giản dùng các model riêng để phiên âm, trả lời và nói.
+
+1. Trong `/providers`, thêm thông tin xác thực hoặc endpoint cần dùng. Trong `/config` > `Model` > `Chuyển đổi model`, chọn model trả lời, model `Chuyển giọng nói thành văn bản` hiểu ngôn ngữ của bạn và model `TTS (Thiết kế giọng đọc)` hoặc `TTS (Sao chép giọng đọc)` tương thích. Có thể kết hợp dịch vụ hosted và cục bộ.
+2. Trong `/config` > `Persona` > `Giọng nói`, chọn persona chính và lưu mô tả, mẫu tham chiếu hoặc tên giọng phù hợp với model. Persona chính trả lời theo cài đặt model thông thường, kể cả tùy chỉnh của persona.
+3. Trong `/config` > `Plugin` > `Công cụ khả dụng`, bật `Tin nhắn thoại và trò chuyện thoại`. Cài đặt này cho phép cả tin nhắn thoại lẫn cuộc gọi.
+4. Cấp cho bot quyền `View Channel`, `Connect`, `Speak` và `Send Messages` trong kênh thoại. Để có bản chép lời, cấp thêm `Manage Webhooks`.
+
+Thành viên có thể thêm nhà cung cấp cá nhân hỗ trợ trong `/personal providers` và chọn model trong `/personal config` > `Model`. TomoriBot kiểm tra model và khóa mỗi người nói có thể dùng. Nếu máy chủ yêu cầu khóa cá nhân, hãy thiết lập model cá nhân cần thiết trước khi tham gia. Khi máy chủ cho phép dùng khóa của mình, lỗi cá nhân có thể chuyển sang dự phòng theo cài đặt cá nhân.
+
+### Bắt đầu, chuyển hoặc kết thúc cuộc gọi
+
+Tham gia một kênh thoại máy chủ thông thường và chọn `Mặc định (chậm hơn nhưng có thể tìm kiếm web, v.v.)` hoặc `Tối giản (nhanh hơn nhưng không có công cụ)` trong `/voice join`. Có thể chạy lệnh ở kênh khác. Phản hồi thiết lập là riêng tư và liệt kê các vấn đề cần sửa. Ở lại kênh thoại trong lúc TomoriBot kiểm tra và khởi động nóng các model trả lời, phiên âm và giọng nói. Khởi động nóng dịch vụ hosted có thể dùng hạn mức hoặc credit. Phản hồi riêng tư cho biết khi bot sẵn sàng và cuộc gọi có dùng bản chép lời, chế độ tối giản hay chẩn đoán độ trễ không.
+
+Nếu mời TomoriBot vào kênh thoại khi dùng quyền riêng tư `Không`, lời chào đầu tiên có thể nhắc đến hoạt động Discord hai người cùng thấy, như bài Spotify hiện tại. Cô ấy kiểm tra một lần khi bạn bắt đầu cuộc gọi.
+
+Khi bot sẵn sàng, bạn có thể nói không cần từ kích hoạt hoặc gõ `/voice say` trong cuộc gọi. Khi bot bận, yêu cầu `/voice say` đủ điều kiện mới nhất sẽ chờ. Quy tắc kênh và chặn của máy chủ vẫn áp dụng.
+
+Khi có người tham gia cuộc gọi đang yên lặng, persona chào theo tên. Nếu bạn nói trước hoặc tham gia giữa cuộc trò chuyện, cô ấy có thể chào trong phản hồi tiếp theo. Bạn có thể ngắt lời chào như mọi phản hồi khác.
+
+Nếu ai trong phòng dùng quyền riêng tư `Đầy đủ`, TomoriBot từ chối cuộc gọi; nếu người đó tham gia cuộc gọi đang diễn ra, bot rời đi. Người dùng quyền riêng tư `Một phần` có thể tham gia. Hãy rời kênh thoại trước khi đổi mức riêng tư trong `/personal config`.
+
+`Bản chép lời nói` mặc định tắt trong `/config` > `Hành vi` > `Hành vi thông báo`. Tắt cài đặt sẽ dừng bản chép lời và phản hồi văn bản mới trong cuộc gọi. Nếu phòng bắt đầu khi tính năng tắt, hãy bắt đầu cuộc gọi mới hoặc chuyển kênh sau khi bật. Persona trả lời bằng giọng dựa trên hội thoại gần đây, mặc định sáu lượt nói. Người quản lý máy chủ có thể thay đổi trong `/config` > `Model` > `Tham số & Giọng đọc TTS`.
+
+Khi nghe được cuộc gọi, hãy nhắc persona chính, trả lời cô ấy hoặc dùng từ kích hoạt trong bất kỳ kênh văn bản hay thread nào của máy chủ. Cô ấy trả lời bằng giọng và có thể xem ảnh, video, GIF trong tin nhắn của bạn và tin nhắn bạn trả lời nếu model hỗ trợ. Cô ấy biết bạn gõ ở đâu. Ở chế độ Mặc định, cô ấy còn có thể dùng bài gần đây trong kênh đó khi mọi người trong cuộc gọi đều đọc được. Khi bật `Bản chép lời nói`, câu trả lời xuất hiện trong phần trò chuyện kênh thoại trừ khi dùng lịch sử kênh bị hạn chế. Nếu không phát được, cô ấy trả lời trong kênh ban đầu. Người ngoài cuộc gọi vẫn có thể trò chuyện bằng văn bản; cô ấy có thể nói mình đang gọi mà không nêu tên phòng riêng tư hoặc người tham gia.
+
+Bạn có thể nhờ persona tìm thông tin khi máy chủ cho phép tìm web và model hỗ trợ công cụ. Cô ấy có thể tìm và đọc trang, đồng thời nói ngắn trong lúc tra cứu. Liên kết và trích dẫn có thể xuất hiện trong phản hồi văn bản. Thông báo tìm kiếm và đọc trang đến phần trò chuyện kênh thoại khi có bản chép lời; nếu không, chúng đến kênh nhật ký nếu đã thiết lập và quyền riêng tư cho phép.
+
+Khi bật nhắn tin giữa các kênh, bạn có thể nói vừa đăng ảnh mèo ở general. Persona có thể báo chờ rồi đọc tối đa 10 bài gần đây và phản ứng với ảnh hoặc video nếu model hỗ trợ. Nếu không nêu tên kênh, cô ấy có thể dùng bài mới nhất Discord còn lưu đệm. Nếu nhiều tên nghe giống nhau, cô ấy hỏi lại. Cô ấy chỉ đọc kênh riêng tư khi mọi người trong cuộc gọi đều đọc được, và không đưa câu trả lời vào bản chép lời hay bộ nhớ cuộc gọi. Hãy mở lại thread riêng tư đã lưu trữ trước khi tra cứu.
+
+Bạn cũng có thể nhờ gửi lời chào đến general. Persona có thể đăng trong kênh công khai hoặc thread công khai đang hoạt động mà cả hai đều có quyền gửi tin. Việc này hoạt động khi tắt bản chép lời. Nói "general" cho tên như ┣-️💬general.
+
+Hãy yêu cầu [lời nhắc hoặc tác vụ](/features/capabilities/scheduled-tasks/) trong cuộc gọi. Persona đọc khi đến giờ nếu cùng cuộc gọi vẫn diễn ra và bạn nghe được. Nếu chưa trả lời lời nhắc, cô ấy hỏi lại sau 10 giây; hãy nói hoặc dùng `/voice say` để dừng. Nếu bạn rời đi trước khi trả lời, lời nhắc được gửi đến phần trò chuyện của kênh thoại ban đầu.
+
+TomoriBot có thể lưu các phản hồi đã nghe vào bộ nhớ ngắn hạn của kênh thoại ngay cả khi `Bản chép lời nói` tắt. Sau cuộc gọi, bot có thể lưu [bộ nhớ dài hạn](/features/knowledge/memory/long-term-memory/) nếu máy chủ cho phép tự động lưu. Xác nhận được gửi đến kênh nhật ký nếu đã thiết lập và quyền riêng tư của các phòng cho phép.
+
+Dùng `/voice leave` để kết thúc. Để chuyển, chọn `channel` đích và `mode` trong `/voice join`. Khi bật công cụ thoại, bạn cũng có thể nhờ persona ngắt máy. Người đang tham gia có thể dùng các điều khiển này; người kiểm duyệt có `Move Members` trong phòng hiện tại hoặc `Manage Server` có thể dùng từ bên ngoài. Lần chuyển đủ điều kiện mang hội thoại gần đây sang phòng mới. Các kiểm tra phòng tương tự áp dụng khi người kiểm duyệt chuyển bot bằng điều khiển thoại Discord. Ngắt kết nối bot bằng Discord sẽ kết thúc cuộc gọi. Bản chép lời cũ ở lại phòng đã đăng; cuộc gọi mới sau khi rời đi hoặc khởi động lại bắt đầu với lịch sử mới. Nếu chuyển bằng lệnh thất bại, TomoriBot thử quay về phòng ban đầu và phản hồi riêng tư cho biết có thành công không.
+
+Ở chế độ Mặc định, model hỗ trợ công cụ có thể dùng các công cụ đã bật như tìm web. Chế độ Tối giản bỏ qua công cụ và tìm kiếm tài liệu máy chủ. Cả hai dùng hội thoại cuộc gọi gần đây, bỏ qua hồ sơ Discord, danh sách lời nhắc đang chờ và bộ nhớ ngắn hạn đã lưu khi trả lời bằng giọng. Khi bạn nói hoặc kích hoạt phản hồi giọng từ văn bản, chỉ bộ nhớ cá nhân đủ điều kiện của bạn được dùng. Hội thoại mẫu hướng dẫn lời chào và câu thoại chuẩn bị sẵn; phản hồi bằng giọng dùng lịch sử cuộc gọi không kèm ví dụ. Prompt thoại không dùng phần thưởng và hình phạt đã lưu.
+
+Ở cả hai chế độ, lời chào và phản hồi bằng giọng yêu cầu tắt suy nghĩ. Model bắt buộc suy nghĩ dùng mức thấp nhất; trò chuyện bằng văn bản vẫn dùng mức đã lưu.
+
+TomoriBot tự rời sau năm phút khi kênh chỉ còn bot. Người im lặng hoặc tắt micro vẫn được tính là người tham gia. Sau một giờ không có hội thoại, persona hỏi còn ai ở đó không và hỏi lại mỗi giờ nếu không ai trả lời. Các lần hỏi tính vào hạn mức văn bản khi dùng khóa máy chủ và xuất hiện trong phần trò chuyện kênh thoại nếu bật `Bản chép lời nói`.
+
+Dùng `/voice join diagnostics:true` để nhận báo cáo độ trễ và cấp cho bot `Attach Files` trong kênh thoại. Khi chuyển hoặc rời phòng, bot đăng một tệp Markdown trong phòng vừa rời, với tối đa 100 lượt gần đây. Trước hết xem thời gian từ gói micro cuối đến gói phản hồi đầu tiên bot gửi; để đo từ đầu tiên nghe được, dùng client Discord đang nghe. Báo cáo còn có model, thông lượng và chế độ tối giản, không có văn bản hội thoại hay tên người nói. Chẩn đoán mặc định tắt cho mỗi cuộc gọi mới; khi chuyển phòng, cài đặt được giữ trừ khi chọn giá trị khác trong `/voice join`.
+
+### Khắc phục cuộc gọi không bắt đầu hoặc không trả lời
+
+- **Lệnh tham gia báo thiếu cài đặt:** làm theo cảnh báo riêng tư, kiểm tra phòng còn chỗ và cả bạn lẫn bot không bị máy chủ tắt micro.
+- **Model lỗi hoặc hết thời gian khi khởi động nóng:** kiểm tra model, khóa, hạn mức hoặc credit. Với giọng tham chiếu, kiểm tra yêu cầu mẫu và bản chép lời của engine. Khởi động dịch vụ cục bộ, đợi sẵn sàng rồi thử lại. Thiết lập hoặc khởi động nóng thất bại vẫn giữ cuộc gọi đang hoạt động bình thường.
+- **Gõ được nhưng micro không hoạt động:** dùng `/voice say`, kiểm tra Discord nhận micro, quyền riêng tư cho phép đầu vào thụ động và model STT hỗ trợ ngôn ngữ bạn nói. STT tương thích OpenAI có thể dùng gợi ý ngôn ngữ tùy chọn của endpoint; hiệu quả tùy engine.
+- **Persona nói chậm hoặc thiếu biểu cảm:** giọng streaming tương thích có thể phát khi câu còn đang tổng hợp. Các giọng khác đợi tổng hợp xong câu. Chỉ dẫn cách đọc được hỗ trợ tùy model và chế độ.
+
+Với bot tự host, xem [khắc phục sự cố thoại Docker](/self-hosting/docker-compose/#voice-troubleshooting). Nếu dùng bot hosted với dịch vụ riêng, đăng ký endpoint bot có thể truy cập qua HTTPS công khai. Xem [hồ sơ truy cập từ xa](/self-hosting/local-endpoints/proxies-and-remote-access/cloudflare-tunnel/).
 
 ## Text-to-Speech
 <!-- anchor: text-to-speech -->
+
+Yêu cầu persona gửi tin nhắn thoại hoặc dùng `/generate voice-message`. Bật `Tin nhắn thoại và trò chuyện thoại` trong `/config` > `Plugin` > `Công cụ khả dụng`, rồi đặt giọng trong `/config` > `Persona` > `Giọng nói`.
 
 Một persona chỉ gửi tối đa một tin nhắn thoại cho mỗi phản hồi.
 
@@ -46,6 +115,8 @@ ElevenLabs cũng có thể đọc mẫu giọng đã lưu của persona. Gán m�
 
 Để nhập một Instant Voice Clone có sẵn, chọn model ElevenLabs cho Sao chép giọng đọc trong `/config` > `Model` > `Chuyển đổi model`. Sau đó mở `Tham số & Giọng đọc TTS` và chọn `Nhập từ ElevenLabs`. Tài khoản ElevenLabs của máy chủ phải sở hữu giọng đó. Các clip đã tải lên được ghép thành một mẫu thư viện. Gán mẫu cho persona để dùng với model sao chép khác.
 
+Máy chủ giọng nói tương thích OpenAI có thể cung cấp giọng theo tên. Chọn endpoint đã đăng ký trong vị trí `TTS (Sao chép giọng đọc)`, rồi nhập tên giọng của máy chủ trong `/config` > `Persona` > `Giọng nói`.
+
 ### Các engine clone giọng nói cục bộ (self-hosted)
 
 Trên các phiên bản self-hosting, bạn có thể chạy máy chủ sao chép giọng nói cục bộ. Quy trình làm việc: khởi động máy chủ, đăng ký kết nối và model của nó trong `/providers`, chọn nó trong `/providers`, rồi chọn **+ Thêm mẫu giọng** trong danh sách giọng dưới `/config` > `Persona` > `Giọng nói` để tải lên mẫu tham chiếu và gán cho persona đó trong một bước, hoặc quản lý toàn bộ thư viện dưới `/config` > `Model` > `Tham số & Giọng đọc TTS`. Mọi định dạng âm thanh đều được chấp nhận (tự động chuyển đổi sang WAV đơn âm); các clip dài 10 đến 20 giây không có nhạc nền là hiệu quả nhất.
@@ -66,4 +137,6 @@ Model phiên âm biến tệp đính kèm âm thanh thành văn bản mà Tomori
 
 Bạn cũng có thể chọn model phiên âm cá nhân trong `/personal config`. Khi đó tin nhắn thoại của riêng bạn sẽ dùng khóa của bạn trước và chuyển sang model của máy chủ nếu tính năng dự phòng máy chủ được bật. Phiên âm hosted được tính phí bởi nhà cung cấp cho mỗi tin nhắn thoại mà nó phiên âm.
 
-Bản chép lời mặc định bị tắt, và văn bản vẫn được đưa vào ngữ cảnh cuộc trò chuyện. Hãy bật `Bản chép lời nói` trong `/config` > `Hành vi` > `Hành vi thông báo` để đăng bản chép lời trong cuộc trò chuyện. Khi tính năng này tắt, TomoriBot nhớ mỗi bản chép lời trong hai giờ, vì vậy tin nhắn thoại vẫn còn trong cuộc trò chuyện gần đây sau thời gian đó, hoặc sau khi khởi động lại, sẽ được phiên âm và tính phí lại.
+Trong trò chuyện thoại, ElevenLabs Scribe v3 và v2 cùng Google Gemini 3.5 Transcribe gửi âm thanh trong lúc bạn nói. Endpoint tùy chỉnh tương thích OpenAI có thể streaming nếu hỗ trợ phiên âm realtime thủ công. Model live hosted tính giá realtime cho chủ khóa cá nhân hoặc máy chủ đang dùng. Vertex, OpenRouter và endpoint tùy chỉnh khác phiên âm từng đoạn sau khi bạn ngừng nói. Nếu yêu cầu streaming thất bại, TomoriBot phiên âm đoạn đã lưu bằng endpoint theo lô.
+
+Bản chép lời cho tệp âm thanh và tin nhắn thoại mặc định tắt, nhưng TomoriBot vẫn dùng bản phiên âm thành công trong hội thoại. Bật `Bản chép lời nói` trong `/config` > `Hành vi` > `Hành vi thông báo` để đăng trong trò chuyện. Khi tắt, TomoriBot lưu đệm bản phiên âm trong hai giờ. Nếu tin nhắn vẫn còn trong hội thoại gần đây sau thời gian đó hoặc sau khi khởi động lại, việc phiên âm có thể bị tính phí lại.

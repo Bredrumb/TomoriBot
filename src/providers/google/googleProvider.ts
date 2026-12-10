@@ -409,7 +409,7 @@ export class GoogleProvider
         mcpFunctionNames: availableMcpFunctionNames,
         mcpToolFamilies,
         totalCount,
-      } = await getAvailableToolsWithMCP("google", toolStateForContext);
+      } = await getAvailableToolsWithMCP("google", toolStateForContext, streamingContext);
 
       let finalBuiltInTools = applyStreamContextAvailability({
         providerLabel: "Google provider",
@@ -450,7 +450,11 @@ export class GoogleProvider
     return await getDefaultGoogleModel();
   }
 
-  async createConfig(tomoriState: TomoriState, apiKey: string): Promise<GoogleProviderConfig> {
+  async createConfig(
+    tomoriState: TomoriState,
+    apiKey: string,
+    streamingContext?: StreamingContext,
+  ): Promise<GoogleProviderConfig> {
     // Shared with the context truncator so the reserve and the request never drift.
     const maxOutputTokens = await resolveRequestMaxOutputTokens(tomoriState);
     const modelCodename = tomoriState.llm.llm_codename;
@@ -539,7 +543,7 @@ export class GoogleProvider
 
     // Omit tools when unsupported because models such as gemma-3-27b-it return HTTP 400.
     if (resolveToolsEnabled(tomoriState, tomoriState.llm.has_tools)) {
-      config.tools = await this.getTools(tomoriState);
+      config.tools = await this.getTools(tomoriState, streamingContext);
     }
 
     return config;

@@ -1,7 +1,7 @@
 import type { CustomEndpointRow } from "@/types/db/schema";
 
 export const SPEECH_VOICE_MODES = ["clone", "voice-design", "auto"] as const;
-export const SPEECH_SCRIPT_MARKUPS = ["plain", "bracket-tags", "emoji"] as const;
+export const SPEECH_SCRIPT_MARKUPS = ["plain", "bracket-tags", "irodori-v5", "emoji"] as const;
 
 type SpeechVoiceMode = (typeof SPEECH_VOICE_MODES)[number];
 type SpeechScriptMarkup = (typeof SPEECH_SCRIPT_MARKUPS)[number];

@@ -61,6 +61,7 @@ type PersonaVoiceConfigsRow = {
   speech_voice_sample_id: number | null;
   speech_voice_id: string | null;
   speech_voice_name: string | null;
+  gemini_live_voice_name?: string | null;
   speech_voice_design_prompt: string | null;
   voice_source_priority: "design" | "clone";
 };
@@ -690,6 +691,18 @@ class PersonaRepository implements IRepository<PersonaExportShape> {
       log.error(`Error setting NAI ATTG for persona ${personaId}:`, e);
       return false;
     }
+  }
+
+  async setLiveVoiceName(personaId: number, name: string | null): Promise<boolean> {
+    return sql.transaction(async (tx) => {
+      if (!(await this.materializeIfPointerWithClient(personaId, tx))) return false;
+      await tx`
+        INSERT INTO persona_voice_configs (persona_id, gemini_live_voice_name)
+        VALUES (${personaId}, ${name})
+        ON CONFLICT (persona_id) DO UPDATE SET gemini_live_voice_name = EXCLUDED.gemini_live_voice_name
+      `;
+      return true;
+    });
   }
 
   async setVoiceConfig(
@@ -1651,7 +1664,7 @@ class PersonaRepository implements IRepository<PersonaExportShape> {
     try {
       const [row] = await sql`
         SELECT persona_id, speech_voice_sample_id, speech_voice_id, speech_voice_name,
-               speech_voice_design_prompt, voice_source_priority
+               speech_voice_design_prompt, voice_source_priority, gemini_live_voice_name
         FROM persona_voice_configs WHERE persona_id = ${personaId}
       `;
       return row ? (row as unknown as PersonaVoiceConfigsRow) : null;
@@ -1702,10 +1715,10 @@ class PersonaRepository implements IRepository<PersonaExportShape> {
     await sql`
       INSERT INTO persona_voice_configs (
         persona_id, speech_voice_sample_id, speech_voice_id, speech_voice_name,
-        speech_voice_design_prompt, voice_source_priority
+        speech_voice_design_prompt, voice_source_priority, gemini_live_voice_name
       ) VALUES (
         ${row.persona_id}, ${row.speech_voice_sample_id}, ${row.speech_voice_id},
-        ${row.speech_voice_name}, ${row.speech_voice_design_prompt}, ${row.voice_source_priority}
+        ${row.speech_voice_name}, ${row.speech_voice_design_prompt}, ${row.voice_source_priority}, ${row.gemini_live_voice_name ?? null}
       )
       ON CONFLICT (persona_id) DO UPDATE SET
         speech_voice_sample_id    = EXCLUDED.speech_voice_sample_id,
@@ -1713,6 +1726,7 @@ class PersonaRepository implements IRepository<PersonaExportShape> {
         speech_voice_name         = EXCLUDED.speech_voice_name,
         speech_voice_design_prompt = EXCLUDED.speech_voice_design_prompt,
         voice_source_priority = EXCLUDED.voice_source_priority,
+        gemini_live_voice_name = CASE WHEN ${row.gemini_live_voice_name !== undefined} THEN EXCLUDED.gemini_live_voice_name ELSE persona_voice_configs.gemini_live_voice_name END,
         updated_at                = NOW()
     `;
   }
@@ -1855,6 +1869,8 @@ class PersonaRepository implements IRepository<PersonaExportShape> {
         -- 7. server_speech_configs
         sspeech.speech_design_endpoint_id, sspeech.speech_clone_endpoint_id,
         sspeech.speech_design_model_id, sspeech.speech_clone_model_id, sspeech.transcription_model_id,
+        sspeech.voice_llm_id, sspeech.voice_stt_connection_id, sspeech.voice_tts_connection_id,
+        COALESCE(sspeech.voice_reply_speaker_turns, 6) AS voice_reply_speaker_turns,
         sspeech.voice_transcript_chat_mode, sspeech.chatterbox_turbo_enabled,
         sspeech.chatterbox_cfg_weight, sspeech.chatterbox_exaggeration,
         -- 8. server_auto_trigger_configs (persona overrides aggregated from junction table)
@@ -1970,6 +1986,8 @@ class PersonaRepository implements IRepository<PersonaExportShape> {
         -- 7. server_speech_configs
         sspeech.speech_design_endpoint_id, sspeech.speech_clone_endpoint_id,
         sspeech.speech_design_model_id, sspeech.speech_clone_model_id, sspeech.transcription_model_id,
+        sspeech.voice_llm_id, sspeech.voice_stt_connection_id, sspeech.voice_tts_connection_id,
+        COALESCE(sspeech.voice_reply_speaker_turns, 6) AS voice_reply_speaker_turns,
         sspeech.voice_transcript_chat_mode, sspeech.chatterbox_turbo_enabled,
         sspeech.chatterbox_cfg_weight, sspeech.chatterbox_exaggeration,
         -- 8. server_auto_trigger_configs (persona overrides aggregated from junction table)
@@ -2347,6 +2365,7 @@ class PersonaRepository implements IRepository<PersonaExportShape> {
       context_note_depth: (row.split_context_note_depth as number | null | undefined) ?? 0,
       speech_voice_sample_id: (row.split_speech_voice_sample_id as number | null | undefined) ?? null,
       speech_voice_id: (row.split_speech_voice_id as string | null | undefined) ?? null,
+      gemini_live_voice_name: (row.split_live_voice_name as string | null | undefined) ?? null,
       speech_voice_name: (row.split_speech_voice_name as string | null | undefined) ?? null,
       speech_voice_design_prompt: (row.split_speech_voice_design_prompt as string | null | undefined) ?? null,
       voice_source_priority: (row.split_voice_source_priority as "design" | "clone" | undefined) ?? "design",
@@ -2373,6 +2392,7 @@ class PersonaRepository implements IRepository<PersonaExportShape> {
           pvc.speech_voice_sample_id AS split_speech_voice_sample_id,
           pvc.speech_voice_id AS split_speech_voice_id,
           pvc.speech_voice_name AS split_speech_voice_name,
+          pvc.gemini_live_voice_name AS split_live_voice_name,
           pvc.speech_voice_design_prompt AS split_speech_voice_design_prompt,
           pvc.voice_source_priority AS split_voice_source_priority,
           pic.physical_appearance_tags AS split_physical_appearance_tags,
@@ -2677,6 +2697,7 @@ class PersonaRepository implements IRepository<PersonaExportShape> {
               pvc.speech_voice_sample_id AS split_speech_voice_sample_id,
               pvc.speech_voice_id AS split_speech_voice_id,
               pvc.speech_voice_name AS split_speech_voice_name,
+          pvc.gemini_live_voice_name AS split_live_voice_name,
               pvc.speech_voice_design_prompt AS split_speech_voice_design_prompt,
           pvc.voice_source_priority AS split_voice_source_priority,
               pic.physical_appearance_tags AS split_physical_appearance_tags,

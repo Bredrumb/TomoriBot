@@ -10,6 +10,7 @@ Each engine lives in its own subfolder with its own `.venv` to keep dependencies
 | Qwen3-TTS 12Hz 1.7B Base / VoiceDesign auto mode (10 languages, plain text) | `qwen3tts/` | 8012 |
 | MOSS-TTS Local v1.5 / VoiceGenerator auto mode (plain text) | `moss/` | 8018 |
 | Irodori-TTS v4.1 (Japanese, clone + VoiceDesign, emoji tags) | `irodoritts/` | 8013 |
+| [Irodori v5 Small](../../docs/en/self-hosting/local-endpoints/text-to-speech/irodori5.mdx) (Japanese, clone + Voice Design, scoped tags) | `irodori5/` | 8019 |
 | Qwen3-TTS 12Hz 1.7B VoiceDesign (natural-language voice descriptions) | `qwen3tts/server.py --mode voice-design` | 8014 |
 | Fish Audio S2 Pro INT8 (multilingual cloning, bracket expression tags) | `fishs2/` | 8015 |
 | VoxCPM2 2B (30 languages, clone + VoiceDesign + controllable cloning) | `voxcpm2/` | 8016 |
@@ -72,6 +73,21 @@ Every wrapper binds to loopback by default and has no authentication. Read the N
 VoxCPM2 uses one official `openbmb/VoxCPM2` model for all modes. Reference audio maps to normal cloning, reference audio plus its stored transcript maps to Ultimate Cloning, and `instruct` is converted into VoxCPM2's natural-language Voice Design / controllable-cloning prefix. Register it with Voice Source Mode `Auto`, Script Markup `Plain`, and Supports Instruct `Yes`. If a clone request includes both a transcript and one-off instruction, the instruction path wins and the transcript prompt is omitted.
 
 CosyVoice 3 is registered with Voice Source Mode `Clone`, Script Markup `Plain`, and Supports Instruct `Yes`. A matching transcript enables the zero-shot path; without one, the wrapper uses cross-lingual cloning. `voice_instructions` selects the instruction-conditioned path and takes precedence over the stored transcript.
+
+## Voice call audio
+
+Voice calls request `Accept: application/octet-stream` on `POST /synthesize`. Streaming wrappers send
+mono signed 16-bit little-endian PCM and report the rate in `X-Audio-Sample-Rate`. Requests
+for attachments still receive WAV files.
+
+- VoxCPM2 streams in design and clone modes. The upstream generator disables bad-take retries
+  during streaming.
+- CosyVoice 3 streams with `COSYVOICE3_UPSTREAM_STREAM=1` and speed `1.0`. Other settings return WAV.
+- Qwen3-TTS streams in clone and VoiceDesign modes with the `cuda-graphs` backend. The
+  `transformers` backend returns WAV.
+- Fish S2 sends PCM as the pinned runtime produces it. The runtime decodes audio inside a
+  semantic segment when its decoder subprocess is active. The in-process decoder emits audio
+  after each segment.
 
 ## Manual tests
 

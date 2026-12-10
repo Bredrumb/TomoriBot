@@ -1,0 +1,434 @@
+import { afterEach, beforeAll, expect, mock, spyOn, test } from "bun:test";
+import { EventEmitter } from "node:events";
+import {
+  ChannelType,
+  Collection,
+  Events,
+  GatewayIntentBits,
+  IntentsBitField,
+  PermissionFlagsBits,
+  PermissionsBitField,
+  SnowflakeUtil,
+  Status,
+  type AnyThreadChannel,
+  type Attachment,
+  type Client,
+  type Guild,
+  type GuildMember,
+  type GuildTextBasedChannel,
+  type Message,
+  type VoiceChannel,
+} from "discord.js";
+import { InteractWithChannelTool } from "@/tools/functionCalls/interactWithChannelTool";
+import { personaUserBlockSchema, PrivacyLevel } from "@/types/db/schema";
+import type { ToolContext } from "@/types/tool/interfaces";
+import * as userCache from "@/utils/cache/userCache";
+import { takeEnhancedContextItem } from "@/utils/chat/pendingEnhancedContext";
+import { personaUserBlockRepository } from "@/utils/db/repositories";
+import * as authors from "@/utils/discord/contextAuthorLabel";
+import { resolveChannelTarget } from "@/utils/discord/targetResolver";
+import * as personaPost from "@/utils/discord/webhook/personaPost";
+import * as contextBuilder from "@/utils/text/contextBuilder";
+import { initializeLocalizer } from "@/utils/text/localizer";
+import { createGuildTextChannel } from "../../helpers/discordChannels";
+import { createPersona, createSpokenTurn } from "../../helpers/fixtures";
+import { localizedCopy } from "../../helpers/localeCases";
+import { stubAllShardOwnership } from "../../helpers/shardOwnership";
+
+stubAllShardOwnership();
+beforeAll(initializeLocalizer);
+afterEach(() => mock.restore());
+
+const guildId = "123456789012345678";
+const roomId = "123456789012345679";
+const everyone = { id: guildId };
+const speaker = { id: "123456789012345680", user: { username: "Juno", bot: false } };
+const listener = { id: "123456789012345681", user: { username: "Bau", bot: false } };
+const bot = { id: "123456789012345682", user: { username: "Mirri", bot: true } };
+const fullAuthor = "123456789012345683";
+const blacklistedAuthor = "123456789012345684";
+const blockedAuthor = "123456789012345685";
+const canRead = PermissionFlagsBits.ViewChannel | PermissionFlagsBits.ReadMessageHistory;
+
+function post(content: string, ageMs: number, media: string[] = [], authorId = speaker.id): Message {
+  const createdTimestamp = Date.now() - ageMs;
+  return {
+    id: SnowflakeUtil.generate({ timestamp: createdTimestamp }).toString(),
+    createdTimestamp,
+    content,
+    author: { id: authorId, username: authorId === speaker.id ? speaker.user.username : "Neri" },
+    webhookId: null,
+    attachments: new Collection(
+      media.map((name) => {
+        const url = `https://cdn.discordapp.com/attachments/${roomId}/${speaker.id}/${name}`;
+        return [
+          name,
+          { name, url, proxyURL: url, contentType: name.endsWith(".png") ? "image/png" : "video/mp4" } as Attachment,
+        ];
+      }),
+    ),
+    embeds: [],
+    components: [],
+    stickers: new Collection(),
+  } as unknown as Message;
+}
+
+function fixture(names: string[]) {
+  const voiceStates = new Collection(
+    [speaker, listener, bot].map((member) => [member.id, { channelId: roomId, member }]),
+  );
+  const channels = new Collection<string, GuildTextBasedChannel>();
+  const guild = {
+    id: guildId,
+    available: true,
+    shard: { status: Status.Ready },
+    shardId: 0,
+    roles: { everyone },
+    voiceStates: { cache: voiceStates },
+    channels: {
+      cache: channels,
+      fetch: async () => channels,
+      fetchActiveThreads: async () => ({ threads: new Collection() }),
+    },
+    members: { me: bot, fetch: async (id: string) => voiceStates.get(id)?.member ?? null },
+  } as unknown as Guild;
+  const room = { id: roomId, type: ChannelType.GuildVoice, isVoiceBased: () => true, guild } as unknown as VoiceChannel;
+  const gateway = Object.assign(new EventEmitter(), {
+    options: { intents: new IntentsBitField(GatewayIntentBits.GuildMembers) },
+    guilds: { cache: new Collection([[guildId, guild]]) },
+    channels: { fetch: async (id: string) => channels.get(id) ?? null },
+  });
+  const client = gateway as unknown as Client;
+  const replyHeard = Promise.withResolvers<string | null>();
+  const recordChannelLook = mock();
+  const registerChannelLookAudience = mock((_check: () => boolean, _privateReply: boolean) => {});
+  const tomoriState = createPersona({ config: { cross_channel_messaging_enabled: true } });
+  const context: ToolContext = {
+    channel: room,
+    client,
+    userId: speaker.id,
+    guildId,
+    locale: "en-US",
+    provider: "google",
+    tomoriState,
+    streamContext: {
+      disableYouTubeProcessing: false,
+      spokenTurn: createSpokenTurn({
+        channelPost: {},
+        canSendChannelMessage: () => true,
+        recordChannelLook,
+        registerChannelLookAudience,
+        replyHeard: replyHeard.promise,
+      }),
+    },
+  };
+
+  const byName = new Map(
+    names.map((name) => {
+      const id = SnowflakeUtil.generate().toString();
+      const posts = new Collection<string, Message>();
+      const denied = new Map<string, bigint>();
+      const fetch = mock(
+        async ({ limit }: { limit: number }) =>
+          new Collection(
+            [...posts.values()]
+              .sort((a, b) => b.createdTimestamp - a.createdTimestamp)
+              .slice(0, limit)
+              .map((entry) => [entry.id, entry]),
+          ),
+      );
+      const channel = Object.assign(createGuildTextChannel(id, { guildId }), {
+        name,
+        guild,
+        denied,
+        posts,
+        fetch,
+        permissionsFor: (member: GuildMember) => new PermissionsBitField(denied.get(member.id) ?? canRead),
+        messages: { cache: posts, fetch },
+      });
+      channels.set(id, channel);
+      return [name, channel] as const;
+    }),
+  );
+  spyOn(userCache, "getCachedPrivacyLevel").mockImplementation(async (id) =>
+    id === fullAuthor ? PrivacyLevel.FULL : PrivacyLevel.MINIMAL,
+  );
+  spyOn(userCache, "getCachedBlacklistStatus").mockImplementation(async (_guild, id) => id === blacklistedAuthor);
+  spyOn(personaUserBlockRepository, "loadActiveBlocksForPersona").mockResolvedValue([
+    personaUserBlockSchema.parse({
+      server_id: tomoriState.server_id,
+      persona_id: tomoriState.persona_id,
+      user_disc_id: blockedAuthor,
+      block_type: "block",
+      reason: "fixture block",
+      expires_at: new Date(Date.now() + 120_000),
+    }),
+  ]);
+  spyOn(authors, "resolveContextAuthorLabel").mockImplementation(async (entry) => entry.author.username);
+  spyOn(contextBuilder, "convertMentions").mockImplementation(async (content) => content);
+  return {
+    context,
+    gateway,
+    replyHeard,
+    voiceStates,
+    recordChannelLook,
+    registerChannelLookAudience,
+    channel(name: string) {
+      const channel = byName.get(name);
+      if (!channel) throw new Error(`Missing fixture channel ${name}`);
+      return channel;
+    },
+    async look(name?: string) {
+      const result = await new InteractWithChannelTool().execute(name === undefined ? {} : { channel: name }, context);
+      const data = result.data as { status: string; pending_context_key?: string };
+      const item = data.pending_context_key ? takeEnhancedContextItem(data.pending_context_key) : undefined;
+      return { ...result, item };
+    },
+  };
+}
+
+test("reads and posts once to the decorated text channel when a voice channel matches the spoken name exactly", async () => {
+  const f = fixture(["general", "┣-️💬general"]);
+  const voice = Object.assign(f.channel("general"), { type: ChannelType.GuildVoice, isVoiceBased: () => true });
+  const channel = f.channel("┣-️💬general");
+  const entry = post("Morning", 1_000);
+  channel.posts.set(entry.id, entry);
+  expect(await resolveChannelTarget("general", f.context)).toMatchObject({
+    status: "resolved",
+    channel: { id: voice.id },
+  });
+  expect((await f.look("general")).item?.parts[1]).toMatchObject({ text: expect.stringContaining(entry.content) });
+  channel.fetch.mockClear();
+  for (const member of [bot, speaker])
+    channel.denied.set(member.id, PermissionFlagsBits.ViewChannel | PermissionFlagsBits.SendMessages);
+  const send = spyOn(personaPost, "sendPersonaPost").mockResolvedValue({
+    status: "sent",
+    message: entry,
+    receipt: { messageId: entry.id, channelId: channel.id, route: "bot", webhookId: null, identity: {}, speaker: null },
+  });
+  const tool = new InteractWithChannelTool();
+  const args = { mode: "send", channel: "general", message: "Hi @everyone" };
+  expect(await tool.execute(args, f.context)).toMatchObject({ success: true, data: { status: "sent" } });
+  expect(send.mock.calls[0]?.[0].channel).toBe(channel);
+  expect(send.mock.calls[0]?.[1]).toMatchObject({ content: args.message, allowedMentions: { parse: [] } });
+  expect(await tool.execute(args, f.context)).toMatchObject({ success: false });
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(channel.fetch).not.toHaveBeenCalled();
+});
+
+test("requires an explicit destination, a single message and permission for both parties", async () => {
+  const f = fixture(["general"]);
+  const channel = f.channel("general");
+  const send = spyOn(personaPost, "sendPersonaPost");
+  const tool = new InteractWithChannelTool();
+  const args = { channel: "general", mode: "send", message: "Hi" };
+  const allowed = canRead | PermissionFlagsBits.SendMessages;
+  for (const member of [bot, speaker]) channel.denied.set(member.id, allowed);
+  for (const change of [{ channel: "" }, { message: " " }, { message: "a".repeat(2001) }, { mode: "read" }]) {
+    expect((await tool.execute({ ...args, ...change }, f.context)).success).toBe(false);
+  }
+  for (const member of [speaker, bot]) {
+    channel.denied.set(member.id, canRead);
+    expect((await tool.execute(args, f.context)).success).toBe(false);
+    channel.denied.set(member.id, allowed);
+  }
+  f.context.tomoriState.config.private_channel_ids = [channel.id];
+  expect((await tool.execute(args, f.context)).success).toBe(false);
+  expect(send).not.toHaveBeenCalled();
+  expect(channel.fetch).not.toHaveBeenCalled();
+});
+
+test("asks for clarification before sending to similarly decorated channels", async () => {
+  const f = fixture(["┣-️💬general", "┣-️🌱general"]);
+  const send = spyOn(personaPost, "sendPersonaPost");
+  const result = await new InteractWithChannelTool().execute(
+    { mode: "send", channel: "general", message: "Hi" },
+    f.context,
+  );
+  expect(result).toMatchObject({
+    success: false,
+    data: { status: "similar_channels", candidates: expect.arrayContaining(["┣-️💬general", "┣-️🌱general"]) },
+  });
+  expect(send).not.toHaveBeenCalled();
+});
+
+test("looks at an English channel after speech inserts a conjunction", async () => {
+  const f = fixture(["art-drawings"]);
+  const channel = f.channel("art-drawings");
+  const entry = post("My first sketch", 30_000);
+  channel.posts.set(entry.id, entry);
+  expect((await resolveChannelTarget("art and drawings", f.context)).status).toBe("not_found");
+  const result = await f.look("art and drawings");
+  expect(result.success).toBe(true);
+  expect(result.item?.parts[1]).toMatchObject({ type: "text", text: expect.stringContaining(entry.content) });
+});
+
+test("matches kana across scripts and matches a kanji name through exact lookup", async () => {
+  const f = fixture(["ザツダン", "雑談"]);
+  const kana = post("Kana post", 30_000);
+  const kanji = post("Kanji post", 60_000);
+  f.channel("ザツダン").posts.set(kana.id, kana);
+  f.channel("雑談").posts.set(kanji.id, kanji);
+  expect((await f.look("ざつだん")).item?.parts[1]).toMatchObject({ text: expect.stringContaining(kana.content) });
+  expect((await resolveChannelTarget("雑談", f.context)).status).toBe("resolved");
+  expect((await f.look("雑談")).item?.parts[1]).toMatchObject({ text: expect.stringContaining(kanji.content) });
+
+  f.context.client.guilds.cache.get(guildId)?.channels.cache.delete(f.channel("ザツダン").id);
+  expect(await f.look("ざつだん")).toMatchObject({ success: false, data: { status: "channel_not_found" } });
+});
+
+test("asks which channel when two nearby names are visible", async () => {
+  const f = fixture(["garden-notes", "garden-votes", "garden-totes"]);
+  f.channel("garden-totes").denied.set(speaker.id, 0n);
+  const result = await f.look("garden dotes");
+  expect(result).toMatchObject({
+    success: false,
+    data: { status: "similar_channels", candidates: ["garden-notes", "garden-votes"] },
+    error: localizedCopy("en-US", "tools.interact_with_channel.similar_choices", {
+      channels: "garden-notes, garden-votes",
+    }),
+  });
+  expect(f.recordChannelLook).toHaveBeenCalledWith({ status: "similar_channels" });
+});
+
+test("without a channel name, looks where the speaker last posted in the cache", async () => {
+  const f = fixture(["art", "general"]);
+  const art = f.channel("art");
+  const general = f.channel("general");
+  expect(await f.look()).toMatchObject({ success: false, data: { status: "no_cached_channel" } });
+  for (const [channel, entry] of [
+    [art, post("Older art", 120_000)],
+    [general, post("My newer post", 60_000)],
+    [art, post("Someone posted after me", 30_000, [], listener.id)],
+  ] as const)
+    channel.posts.set(entry.id, entry);
+
+  const result = await f.look();
+  expect(result.item?.parts[1]).toMatchObject({ text: expect.stringContaining("My newer post") });
+  expect(general.fetch).toHaveBeenCalledWith({ limit: 10, cache: false });
+  expect(art.fetch).not.toHaveBeenCalled();
+});
+
+test.each([
+  [speaker.id, "speaker_no_permission"],
+  [bot.id, "bot_no_permission"],
+] as const)("enforces history access for %s", async (id, status) => {
+  const f = fixture(["garden"]);
+  const channel = f.channel("garden");
+  channel.denied.set(id, PermissionFlagsBits.ViewChannel);
+  expect(await f.look("garden")).toMatchObject({ success: false, data: { status } });
+  expect(channel.fetch).not.toHaveBeenCalled();
+});
+
+test("checks the audience when a channel denies a member access despite allowing everyone", async () => {
+  const f = fixture(["garden"]);
+  const channel = f.channel("garden");
+  const permissionOverwrites = createGuildTextChannel(channel.id, {
+    guildId,
+    memberViewDenied: true,
+  }).permissionOverwrites;
+  Object.assign(channel, { permissionOverwrites });
+  channel.denied.set(listener.id, 0n);
+  const entry = post("A private note", 20_000);
+  channel.posts.set(entry.id, entry);
+  expect(await f.look("garden")).toMatchObject({ success: false, data: { status: "private_to_call" } });
+  expect(channel.fetch).not.toHaveBeenCalled();
+
+  const listenerState = f.voiceStates.get(listener.id);
+  if (!listenerState) throw new Error("Expected a connected listener");
+  f.voiceStates.delete(listener.id);
+  expect((await f.look("garden")).success).toBe(true);
+  const allowsListeners = f.registerChannelLookAudience.mock.calls[0]?.[0];
+  expect(allowsListeners?.()).toBe(true);
+  f.voiceStates.set(listener.id, listenerState);
+  expect(allowsListeners?.()).toBe(false);
+});
+
+test.each(["membership", "gateway"] as const)("rechecks a private thread after a %s change", async (change) => {
+  const f = fixture(["art", "drawings and sketches"]);
+  const parent = f.channel("art");
+  const target = f.channel("drawings and sketches");
+  const guild = f.context.client.guilds.cache.get(guildId);
+  if (!guild) throw new Error("Missing fixture guild");
+  const members = new Set([speaker.id, bot.id]);
+  const thread = Object.assign(target, {
+    type: ChannelType.PrivateThread,
+    isThread: () => true,
+    archived: false,
+    client: f.context.client,
+    parent,
+    parentId: parent.id,
+    members: {
+      async fetch({ member }: { member: string }) {
+        if (!members.has(member)) throw new Error("Unknown thread member");
+        return { id: member };
+      },
+    },
+  }) as unknown as AnyThreadChannel;
+  spyOn(guild.channels, "fetchActiveThreads").mockResolvedValue({
+    threads: new Collection([[thread.id, thread]]),
+    members: new Collection(),
+  });
+  const entry = post("An active private thread", 30_000);
+  target.posts.set(entry.id, entry);
+
+  expect(await f.look("drawings sketches")).toMatchObject({ success: false, data: { status: "private_to_call" } });
+  expect(target.fetch).not.toHaveBeenCalled();
+  members.add(listener.id);
+  expect((await f.look("drawings sketches")).success).toBe(true);
+  const allowsListeners = f.registerChannelLookAudience.mock.calls.at(-1)?.[0];
+  expect(allowsListeners?.()).toBe(true);
+  if (change === "membership") {
+    members.delete(listener.id);
+    f.gateway.emit(Events.Raw, {
+      t: "THREAD_MEMBERS_UPDATE",
+      d: { id: thread.id, guild_id: guildId, member_count: members.size, removed_member_ids: [listener.id] },
+      op: 0,
+      s: 1,
+    });
+  } else {
+    f.gateway.emit(Events.ShardReconnecting, guild.shardId);
+  }
+  expect(allowsListeners?.()).toBe(false);
+  f.replyHeard.resolve(null);
+  await f.replyHeard.promise;
+});
+
+test("filters hidden posts before labelling and caps media from newest visible posts", async () => {
+  const f = fixture(["art"]);
+  const channel = f.channel("art");
+  for (const entry of [
+    post("Full privacy", 20_000, ["private.png"], fullAuthor),
+    post("Blacklisted", 30_000, ["blacklisted.png"], blacklistedAuthor),
+    post("Blocked", 35_000, [], blockedAuthor),
+  ])
+    channel.posts.set(entry.id, entry);
+
+  expect(await f.look("art")).toMatchObject({ success: false, data: { status: "nothing_recent" } });
+
+  for (const entry of [
+    post("Older media", 120_000, ["old.png", "old.mp4"]),
+    post("New post", 60_000, ["a.png", "b.png", "c.png", "d.png", "e.png", "new.mp4"]),
+  ])
+    channel.posts.set(entry.id, entry);
+  const result = await f.look("art");
+
+  const parts = result.item?.parts ?? [];
+  expect(
+    parts
+      .filter(({ type }) => type === "text")
+      .slice(1)
+      .map((part) => part.type === "text" && JSON.parse(part.text)),
+  ).toEqual([
+    { author: "Juno", time: expect.any(String), text: "Older media" },
+    { author: "Juno", time: expect.any(String), text: "New post" },
+  ]);
+  expect(parts.flatMap((part) => (part.type === "image" ? [part.uri.split("/").at(-1)] : []))).toEqual([
+    "a.png",
+    "b.png",
+    "c.png",
+    "d.png",
+  ]);
+  expect(parts.flatMap((part) => (part.type === "video" ? [part.uri.split("/").at(-1)] : []))).toEqual(["new.mp4"]);
+  expect(JSON.stringify(result.data)).not.toContain("New post");
+});

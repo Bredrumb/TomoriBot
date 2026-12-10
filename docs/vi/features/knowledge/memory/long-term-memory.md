@@ -18,12 +18,14 @@ Các dịch vụ proxy tin nhắn được hỗ trợ cho phép TomoriBot giữ 
 
 ## Lưu bộ nhớ
 
-Bạn có thể tự lưu bộ nhớ, hoặc TomoriBot có thể quyết định lưu chúng trong cuộc trò chuyện. Khi bot lưu một bộ nhớ, bot sẽ gửi một embed xác nhận những gì mình đã học được. Nếu không có xác nhận đó, thông tin vẫn chỉ nằm trong lịch sử trò chuyện thay vì bộ nhớ dài hạn.
+Bạn có thể tự lưu bộ nhớ, hoặc TomoriBot có thể quyết định lưu chúng trong cuộc trò chuyện văn bản. Khi lưu trong trò chuyện văn bản, bot gửi một embed xác nhận những gì đã học được.
 
 Nếu bạn muốn bot lưu điều gì đó, hãy bảo bot ghi nhớ hoặc tự thêm vào. Quản lý máy chủ có thể tắt tính năng tự động lưu trong `/config` > `Permissions`.
 
 Dùng `{@userId}` trong bộ nhớ cá nhân hoặc bộ nhớ máy chủ để gọi tên một người bằng biệt danh mà persona đang hoạt động dùng cho họ. TomoriBot sẽ điền tên vào khi gợi nhớ bộ nhớ đó.
 Xem [Macro prompt](/features/prompt-macros/#refer-to-a-specific-discord-user).
+
+Sau cuộc gọi thoại, TomoriBot tìm các sự thật và sở thích lâu dài được nêu trong cuộc gọi. Câu hỏi thông thường, kết quả tra cứu và lời nhắc một lần chỉ là ngữ cảnh hội thoại. Các quy tắc quyền riêng tư và giới hạn vẫn được áp dụng. Cô ấy chỉ xác nhận việc lưu trong kênh nhật ký nếu đã thiết lập và quyền riêng tư của các phòng trong cuộc gọi cho phép.
 
 ## Giới hạn bộ nhớ
 <!-- anchor: how-many-memories -->

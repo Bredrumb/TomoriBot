@@ -4,12 +4,81 @@ sidebar:
   order: 3
 ---
 
-TomoriBot pode falar e ouvir em Discord: enviar respostas de voz com conversão de texto em fala (TTS) e transcrever mensagens de áudio em contexto de conversa com conversão de fala em texto (STT).
+A TomoriBot pode conversar com você em um canal de voz do servidor, enviar mensagens de voz e transcrever anexos de áudio. A conversão de texto em fala (TTS) dá voz à persona. A conversão de fala em texto (STT) transforma seu áudio em palavras que a persona usa para responder.
 
-Escolha os provedores de fala em `/providers`, ou use `/personal providers` para seus próprios modelos de fala do Google, OpenRouter ou ElevenLabs. Você também pode executar modelos de voz locais no seu próprio hardware.
+## Converse em um canal de voz
+<!-- anchor: talk-in-a-voice-channel -->
+
+### Converse individualmente com Gemini Live
+
+Entre sozinho em um canal de voz e escolha `Live (Gemini, uma pessoa)` em `/voice join`. O Gemini ouve seu microfone e responde em voz alta como a persona principal. O bot precisa de `Mensagens e Chat de Voz` ativado e de permissão para ver, conectar, falar e enviar mensagens no canal. Aguarde o aviso de escuta antes de falar. Você pode interromper uma resposta ou digitar com `/voice say`.
+
+Ative o Google como provedor pessoal de texto para usar sua chave Gemini Developer API. Uma chave Google do servidor pode pagar quando o servidor e suas configurações pessoais permitirem. O projeto pagador precisa ter acesso ao Gemini 4 Live. Para escolher uma predefinição, abra `/config` > `Persona` > `Voz` > `Voz Live`. Deixe o nome em branco para usar o padrão do Google.
+
+O Live mantém a conversa na conexão. Ferramentas, legendas e memórias da chamada ficam desativadas. Use `/voice leave` para terminar. A chamada também termina se você sair, outra pessoa entrar ou o bot for movido.
+
+Para obter um relatório de tempos, conceda ao bot `Anexar arquivos` no canal e inicie com `/voice join mode:Live diagnostics:True`. Ao terminar a chamada, procure `voice-latency.md` no chat do canal. Compare o atraso após o último pacote do microfone, a espera pelo primeiro áudio do Gemini e o tempo até o bot enviar o primeiro pacote de resposta ao Discord. O relatório também mostra o buffer de áudio, interrupções e os tokens informados pelo Gemini. Somente um cliente que ouve pode medir quando a primeira palavra chega aos alto-falantes.
+
+### Configure o servidor
+
+Chamadas nos modos padrão e mínimo usam modelos separados para transcrição, resposta e fala.
+
+1. Em `/providers`, adicione as credenciais ou endpoints desejados. Em `/config` > `Modelos` > `Trocar Modelos`, selecione um modelo de resposta, um de `Fala para Texto` que entenda seu idioma e um modelo compatível de `TTS (Design de Voz)` ou `TTS (Clone de Voz)`. Você pode combinar serviços hospedados e locais.
+2. Em `/config` > `Persona` > `Voz`, escolha a persona principal e salve uma descrição, amostra de referência ou voz nomeada compatível com o modelo de fala. A persona usa as configurações normais do modelo de resposta, incluindo uma substituição própria.
+3. Em `/config` > `Plugins` > `Ferramentas Disponíveis`, ative `Mensagens e Chat de Voz`. A configuração permite mensagens e chamadas de voz.
+4. Conceda ao bot `Ver canal`, `Conectar`, `Falar` e `Enviar mensagens` no canal de voz. Para transcrições escritas, conceda também `Gerenciar webhooks`.
+
+Membros podem adicionar provedores pessoais compatíveis em `/personal providers` e selecionar modelos em `/personal config` > `Modelos`. A TomoriBot verifica os modelos e chaves disponíveis para cada pessoa. Se o servidor exigir chaves pessoais, configure os modelos necessários antes de entrar. Quando chaves do servidor forem permitidas, falhas pessoais podem recorrer a elas conforme suas configurações.
+
+### Inicie, mova ou encerre uma chamada
+
+Entre em um canal de voz comum do servidor e escolha `Padrão (mais lento, mas tem acesso à busca na web e outros recursos)` ou `Mínimo (mais rápido, mas sem ferramentas)` em `/voice join`. Você pode executar o comando em outro canal. A resposta de configuração é privada e lista o que precisa ser corrigido. Permaneça no canal de voz enquanto a TomoriBot verifica e prepara os modelos de resposta, transcrição e fala. A preparação hospedada pode consumir cota ou créditos do provedor. A resposta informa quando o bot está pronto e se a chamada usa transcrições, modo mínimo ou diagnóstico de latência.
+
+Se você convidar a TomoriBot com privacidade `Nenhum`, a saudação inicial pode mencionar uma atividade compartilhada no Discord, como sua música atual no Spotify. Ela verifica essa atividade uma vez ao iniciar a chamada.
+
+Quando estiver pronta, você pode falar sem palavra de ativação ou digitar com `/voice say` durante a chamada. Enquanto a TomoriBot estiver ocupada, a solicitação elegível mais recente de `/voice say` aguarda. As regras de canal e bloqueios do servidor se aplicam.
+
+Quando alguém entra em uma chamada silenciosa, a persona cumprimenta essa pessoa pelo nome. Se você falar primeiro ou entrar durante uma conversa, ela pode dar as boas-vindas na próxima resposta. Você pode interromper a saudação como qualquer outra resposta.
+
+Se alguém no canal usar privacidade `Completo`, a TomoriBot recusa a chamada. Se alguém com privacidade `Completo` entrar em uma chamada ativa, ela sai. Pessoas com privacidade `Parcial` podem participar. Saia do canal antes de alterar a privacidade em `/personal config`.
+
+`Transcrições de Fala` fica desativado por padrão em `/config` > `Comportamento` > `Comportamento de Avisos`. Desativar a opção interrompe novas legendas e respostas escritas na chamada. Se a chamada começou com transcrições desativadas, inicie outra ou mude de canal após ativá-las. A persona responde em voz alta usando a conversa recente, por padrão seis turnos de fala. A administração pode alterar essa janela em `/config` > `Modelos` > `Parâmetros TTS e Vozes`.
+
+Enquanto puder ouvir a chamada, mencione a persona principal, responda a ela ou use suas palavras-gatilho em qualquer canal de texto ou tópico do servidor. Ela responde em voz alta e pode ver imagens, vídeos e GIFs na sua mensagem e na mensagem respondida, se o modelo permitir. Ela sabe onde você digitou. No modo padrão, também pode usar publicações recentes desse canal quando todos na chamada puderem lê-las. Com `Transcrições de Fala` ativado, a resposta aparece no chat do canal de voz, a menos que use histórico restrito. Se não puder falar, ela responde no canal original. Pessoas fora da chamada ainda podem conversar por texto. Ela pode dizer que está em uma chamada, sem nomear canais privados ou participantes.
+
+Peça à persona para pesquisar durante a chamada quando o servidor permitir busca na web e o modelo aceitar ferramentas. Ela pode pesquisar, ler páginas e falar uma frase curta enquanto procura. Links e citações podem aparecer nas respostas escritas. Os avisos de busca e leitura vão para o chat de voz quando há transcrições; caso contrário, vão para o canal de logs se houver um e a privacidade do canal permitir.
+
+Com mensagens entre canais ativadas, você pode dizer "Acabei de publicar uma foto de gato no geral". A persona pode pedir que aguarde, ler até 10 publicações recentes e reagir a imagens ou vídeos se o modelo permitir. Sem nome de canal, ela pode usar sua publicação mais recente ainda em cache no Discord. Se vários nomes forem parecidos, ela perguntará qual você quis dizer. Ela só lê um canal privado quando todos na chamada têm acesso e não inclui a resposta em legendas ou memória da chamada. Reabra tópicos privados arquivados antes de consultá-los.
+
+Você também pode dizer "Envie uma mensagem no geral dando oi". A persona pode publicar em um canal público ou tópico público ativo onde vocês dois possam enviar mensagens. Isso funciona com transcrições desativadas. Diga "geral" para um nome como ┣-️💬geral.
+
+Peça um [lembrete ou tarefa](/features/capabilities/scheduled-tasks/) durante a chamada. A persona fala quando chegar a hora se a mesma chamada estiver ativa e você puder ouvir. Sem resposta ao lembrete, ela verifica novamente após 10 segundos. Fale ou use `/voice say` para interromper as verificações. Se você sair antes de responder, o lembrete vai para o chat do canal de voz original.
+
+A TomoriBot pode salvar respostas ouvidas na memória de curto prazo do canal mesmo com `Transcrições de Fala` desativado. Após a chamada, ela pode salvar [memórias de longo prazo](/features/knowledge/memory/long-term-memory/) se o servidor permitir. A confirmação vai ao canal de logs, se houver um e a privacidade dos canais permitir.
+
+Use `/voice leave` para encerrar. Para mover a chamada, escolha `channel` e `mode` em `/voice join`. Com ferramentas de voz ativadas, você também pode pedir à persona para desligar. Participantes podem usar esses controles. Moderadores com `Mover membros` no canal atual ou `Gerenciar servidor` podem usá-los de fora da chamada. Uma mudança permitida leva a conversa recente para o novo canal. As mesmas verificações se aplicam quando um moderador move o bot pelos controles de voz do Discord. Desconectar o bot encerra a chamada. Legendas anteriores permanecem no canal original. Uma chamada nova após saída ou reinicialização começa com histórico vazio. Se a mudança pelo comando falhar, a TomoriBot tenta voltar ao canal original e informa o resultado na resposta privada.
+
+No modo padrão, modelos com suporte a ferramentas podem usar as ferramentas ativadas, como busca na web. O modo mínimo dispensa ferramentas e buscas em documentos do servidor. Ambos usam a conversa recente da chamada e deixam perfis do Discord, listas de lembretes pendentes e memória de curto prazo salva fora das respostas faladas. Ao falar ou acionar resposta de voz por texto, somente suas memórias pessoais elegíveis são usadas. Os exemplos de diálogo da persona orientam a saudação inicial e frases de voz preparadas. Respostas faladas usam o histórico da chamada sem esses exemplos. Recompensas e punições salvas não entram nos prompts da chamada.
+
+Nos dois modos, a saudação e as respostas faladas solicitam pensamento desativado. Modelos que exigem pensamento usam o menor esforço disponível. O chat digitado continua usando seu nível salvo.
+
+A TomoriBot sai automaticamente após cinco minutos com apenas bots no canal. Pessoas silenciosas ou mutadas contam como participantes. Após uma hora sem conversa, a persona verifica se alguém ainda está lá e repete a cada hora sem resposta. Essas verificações contam para a cota de texto quando usam a chave do servidor e aparecem no chat de voz quando `Transcrições de Fala` está ativado.
+
+Use `/voice join diagnostics:true` para um relatório de latência e conceda `Anexar arquivos` ao bot no canal. Ao mover ou sair, ele publica um arquivo Markdown no canal anterior com até 100 turnos recentes. Comece pelo tempo entre o último pacote do microfone e o primeiro pacote de resposta enviado. Para a primeira palavra audível, meça em um cliente Discord que esteja ouvindo. O relatório também lista modelos, vazão e modo mínimo, sem texto da conversa ou nomes. O diagnóstico começa desativado em cada chamada e acompanha mudanças de canal, a menos que você escolha outro valor em `/voice join`.
+
+### Resolva problemas de entrada ou resposta
+
+- **A entrada lista configurações ausentes.** Siga o aviso privado, confira se há vaga no canal e se você ou o bot não estão silenciados pelo servidor.
+- **Um modelo falha ou demora na preparação.** Confira modelo, chave e cota ou créditos. Para voz de referência, confira os requisitos de amostra e transcrição do motor. Inicie serviços locais, aguarde que estejam prontos e tente novamente. Uma falha de configuração ou preparação mantém a chamada ativa que já funcionava.
+- **O texto funciona, mas o microfone não.** Continue com `/voice say`. Confira a detecção do microfone no Discord, sua privacidade e o suporte ao idioma no modelo de STT. Endpoints STT compatíveis com OpenAI podem usar um idioma sugerido opcional, conforme o suporte do motor.
+- **A persona demora a falar ou soa sem expressão.** Vozes com streaming compatível podem tocar enquanto a frase ainda é sintetizada. Outras terminam uma frase antes da reprodução. As indicações de fala disponíveis dependem do modelo e modo escolhidos.
+
+Para um bot local, consulte [solução de problemas de voz no Docker](/self-hosting/docker-compose/#voice-troubleshooting). No bot hospedado com serviços próprios, registre endpoints acessíveis por HTTPS público. Consulte os [perfis de acesso remoto](/self-hosting/local-endpoints/proxies-and-remote-access/cloudflare-tunnel/).
 
 ## Conversão de texto para fala
 <!-- anchor: text-to-speech -->
+
+Peça a uma persona para enviar uma mensagem de voz ou use `/generate voice-message`. A permissão `Mensagens e Chat de Voz` fica em `/config` > `Plugins` > `Ferramentas Disponíveis`. Configure a voz em `/config` > `Persona` > `Voz`.
 
 ### Vozes do Google e do OpenRouter
 
@@ -44,6 +113,8 @@ O ElevenLabs também pode falar com uma amostra salva da persona. Atribua a amos
 
 Para importar um clone instantâneo existente, selecione um modelo ElevenLabs para Clone de Voz em `/config` > `Modelos` > `Trocar Modelos`. Abra `Parâmetros TTS e Vozes` e selecione `Importar do ElevenLabs`. A conta ElevenLabs do espaço de trabalho deve ser proprietária do clone. A importação une os clipes enviados em uma amostra da biblioteca. Atribua essa amostra a uma persona para usá-la com outro modelo de Clone.
 
+Um servidor de fala compatível com OpenAI pode fornecer vozes nomeadas. Selecione seu endpoint no espaço `Clone de Voz` e informe o nome da voz em `/config` > `Persona` > `Voz`.
+
 ### Motores locais de clonagem de voz (hospedagem própria)
 
 Em instâncias auto-hospedadas, você pode executar um servidor local de clone de voz. O fluxo de trabalho: inicie o servidor, registre sua conexão e modelo em `/providers` e selecione-o em `/providers`. A clonagem local requer uma amostra de referência. Escolha **+ Adicionar Amostra** na lista de vozes em `/config` > `Persona` > `Voz` para enviar uma e atribuí-la a essa persona em uma única etapa, ou gerencie toda a biblioteca em `/config` > `Modelos` > `Parâmetros TTS e Vozes`. Qualquer formato de áudio é aceito (convertido automaticamente para WAV mono); Clipes de 10 a 20 segundos sem música de fundo funcionam melhor.
@@ -64,8 +135,6 @@ Um modelo de transcrição transforma anexos de áudio em texto que a TomoriBot 
 
 Você também pode escolher um modelo de transcrição pessoal em `/personal config`. Suas próprias mensagens de voz usarão sua chave primeiro e recorrerão ao modelo do servidor se o fallback do servidor estiver ativado. A transcrição hospedada é cobrada pelo provedor para cada mensagem de voz que transcreve.
 
-As transcrições ficam desativadas por padrão, e o texto ainda chega ao contexto da conversa. Ative
-`Transcrições de Fala` em `/config` > `Comportamento` > `Comportamento de Avisos` para postá-las
-no chat. Enquanto estiverem desativadas, a TomoriBot lembra cada transcrição por duas horas, então
-uma mensagem de voz que ainda esteja no chat recente depois disso, ou após uma reinicialização, é
-transcrita e cobrada novamente.
+No chat de voz, ElevenLabs Scribe v3 e v2 e Google Gemini 3.5 Transcribe enviam áudio enquanto você fala. Endpoints personalizados compatíveis com OpenAI podem transmitir se suportarem transcrição manual em tempo real. Modelos hospedados ao vivo cobram a tarifa de tempo real de quem possui a chave pessoal ou do servidor usada. Vertex, OpenRouter e outros endpoints personalizados transcrevem cada segmento após uma pausa. Se o streaming falhar, a TomoriBot transcreve o segmento salvo pelo endpoint em lote.
+
+As legendas de anexos de áudio e mensagens de voz ficam desativadas por padrão, mas a TomoriBot ainda usa transcrições bem-sucedidas na conversa. Ative `Transcrições de Fala` em `/config` > `Comportamento` > `Comportamento de Avisos` para publicá-las. Enquanto estiverem desativadas, a transcrição fica em cache por duas horas. Se a mensagem ainda estiver no histórico recente depois disso ou após reiniciar o bot, a transcrição poderá ser cobrada novamente.

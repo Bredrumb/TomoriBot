@@ -1,11 +1,14 @@
+import { z } from "zod";
 import {
   ELEVENLABS_API_BASE_URL,
   getElevenLabsSttConfig,
   normalizeTranscriptText,
   readElevenLabsErrorDetail,
 } from "@/utils/audio/elevenLabsShared";
+import { readBoundedResponse } from "@/utils/security/boundedResponse";
 
 type ElevenLabsSttErrorKind = "missing_api_key" | "timeout" | "request_failed" | "invalid_response";
+const transcriptWordsSchema = z.array(z.object({ text: z.string(), type: z.enum(["word", "spacing", "audio_event"]) }));
 
 export interface ElevenLabsSttRequest {
   apiKey: string;
@@ -13,6 +16,7 @@ export interface ElevenLabsSttRequest {
   filename: string;
   mimeType?: string | null;
   modelId: string;
+  abortSignal?: AbortSignal;
 }
 
 export interface ElevenLabsSttResult {
@@ -20,6 +24,7 @@ export interface ElevenLabsSttResult {
   transcriptText?: string;
   modelUsed?: string;
   detectedLanguage?: string | null;
+  words?: z.infer<typeof transcriptWordsSchema>;
   errorKind?: ElevenLabsSttErrorKind;
   statusCode?: number;
   details?: string;
@@ -37,8 +42,8 @@ export async function transcribeWithElevenLabs(request: ElevenLabsSttRequest): P
   }
 
   const config = getElevenLabsSttConfig();
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), config.timeoutMs);
+  const timeout = AbortSignal.timeout(config.timeoutMs);
+  const signal = request.abortSignal ? AbortSignal.any([timeout, request.abortSignal]) : timeout;
 
   try {
     const formData = new FormData();
@@ -50,6 +55,8 @@ export async function transcribeWithElevenLabs(request: ElevenLabsSttRequest): P
       request.filename,
     );
     formData.append("model_id", request.modelId);
+    formData.append("tag_audio_events", "true");
+    formData.append("no_verbatim", "false");
 
     const response = await fetch(`${ELEVENLABS_API_BASE_URL}/v1/speech-to-text`, {
       method: "POST",
@@ -57,10 +64,9 @@ export async function transcribeWithElevenLabs(request: ElevenLabsSttRequest): P
         "xi-api-key": request.apiKey,
       },
       body: formData,
-      signal: controller.signal,
+      signal,
+      redirect: "error",
     });
-
-    clearTimeout(timeoutId);
 
     if (!response.ok) {
       return {
@@ -68,15 +74,15 @@ export async function transcribeWithElevenLabs(request: ElevenLabsSttRequest): P
         errorKind: "request_failed",
         statusCode: response.status,
         details: `HTTP ${response.status}`,
-        providerDetail: await readElevenLabsErrorDetail(response, request.apiKey),
+        providerDetail: await readElevenLabsErrorDetail(response, request.apiKey, signal),
       };
     }
 
     let responseJson: Record<string, unknown> | null = null;
     try {
-      responseJson = (await response.json()) as Record<string, unknown>;
+      responseJson = JSON.parse((await readBoundedResponse(response, 1024 * 1024, signal)).toString("utf8"));
     } catch {
-      responseJson = null;
+      signal.throwIfAborted();
     }
 
     const rawTranscript =
@@ -86,7 +92,7 @@ export async function transcribeWithElevenLabs(request: ElevenLabsSttRequest): P
           ? responseJson.transcript
           : null;
 
-    if (!rawTranscript) {
+    if (rawTranscript === null) {
       return {
         success: false,
         errorKind: "invalid_response",
@@ -96,18 +102,18 @@ export async function transcribeWithElevenLabs(request: ElevenLabsSttRequest): P
     }
 
     const transcriptText = normalizeTranscriptText(rawTranscript, config.maxTranscriptChars);
-    if (!transcriptText) {
-      return {
-        success: false,
-        errorKind: "invalid_response",
-        statusCode: response.status,
-        details: "Transcript was empty after normalization.",
-      };
-    }
-
+    const words = transcriptWordsSchema.safeParse(responseJson?.words).data;
+    let remaining = config.maxTranscriptChars;
+    const boundedWords = words?.flatMap(({ text, type }) => {
+      if (remaining <= 0) return [];
+      const boundedText = text.slice(0, remaining);
+      remaining -= boundedText.length;
+      return [{ text: boundedText, type }];
+    });
     return {
       success: true,
       transcriptText,
+      words: boundedWords,
       modelUsed: typeof responseJson?.model_id === "string" ? responseJson.model_id : request.modelId,
       detectedLanguage:
         typeof responseJson?.language_code === "string"
@@ -117,8 +123,7 @@ export async function transcribeWithElevenLabs(request: ElevenLabsSttRequest): P
             : null,
     };
   } catch (error) {
-    clearTimeout(timeoutId);
-    if (error instanceof Error && error.name === "AbortError") {
+    if (signal.aborted) {
       return {
         success: false,
         errorKind: "timeout",

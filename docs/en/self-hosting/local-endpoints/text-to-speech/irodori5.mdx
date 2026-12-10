@@ -1,0 +1,38 @@
+---
+title: "Irodori v5 Small"
+---
+
+Irodori v5 Small synthesizes Japanese speech from a saved reference clip or a written voice description. A separate style instruction controls how the persona delivers one message. [Model card and audio samples](https://huggingface.co/Aratako/Irodori-TTS-v5-Small)
+
+## Install and start the server
+
+From the TomoriBot root, install with [uv](https://docs.astral.sh/uv/) and Python 3.12. For NVIDIA CUDA 12.8, run the following commands.
+
+```sh
+uv sync --project servers/tts/irodori5 --python 3.12 --locked --extra cu128
+uv run --project servers/tts/irodori5 --no-sync python servers/tts/irodori5/server.py
+```
+
+Use `--extra cpu` for a CPU installation. The first start downloads the model and codec. Check `http://127.0.0.1:8019/health` for the loaded model name. To start the installed server alongside the bot, use `bun run launch --irodori5`. The v4.1 server has its own installation and port.
+
+On NVIDIA GPUs, set `IRODORI5_CUDA_GRAPHS=1` in the server's environment before starting it to reduce synthesis time. Graph replay uses additional GPU memory. Check that `/health` reports `"cuda_graphs": true`. The default is `0`.
+
+## Register the model
+
+For a development bot on the same machine, add `127.0.0.1:8019` to its `ALLOW_PRIVATE_NETWORK` list and restart the bot.
+
+In `/providers` add a speech endpoint with API compatibility `tts-clone` and base URL `http://127.0.0.1:8019`. Add the model to that endpoint with `Voice Source Mode` set to `Auto` and `Script Markup Style` set to `Irodori v5 Tags`. In `/config > Models > Switch Models` select it for Voice Clone, Voice Design, or both. Under `Persona > Voice` select a reference clip or save a voice description.
+
+## Direct a line
+
+In `/generate voice-message` try the following script.
+
+```text
+[soft laugh] おはよう。<whisper>まだ寝てる？</whisper>
+```
+
+Write short bracketed cues in English. Wrap a passage in paired `whisper`, `emphasis`, `soft`, `fast`, `slow`, `stress` or `forceful` tags to control its delivery. For a direction across the whole message, use the delivery instruction field. Both the voice generation tool and live voice chat receive tag instructions when this model is selected. Captions omit the cues.
+
+Voice chat receives a complete WAV for each clause. The server keeps the encoded voices for the 32 most recently used reference clips in memory. The first request for a clip after a restart encodes it again.
+
+A generation covers up to 60 seconds. To extend an existing recording with its transcript, use the [upstream continuation interface](https://github.com/Aratako/Irodori-TTS#quick-start).

@@ -106,6 +106,7 @@ const BACKEND_LABEL_KEYS: Record<VoiceBackendKey, string> = {
   "openrouter-speech": "commands.generate.voice-message.backend_openrouter_speech",
   "google-speech": "commands.generate.voice-message.backend_google_speech",
   "vertex-speech": "commands.generate.voice-message.backend_vertex_speech",
+  "openai-compatible-tts": "commands.generate.voice-message.backend_openai_compatible_tts",
 };
 
 export const configureSubcommand = (subcommand: SlashCommandSubcommandBuilder) =>
@@ -242,6 +243,9 @@ function resolveSourceDisplayText(input: {
     // Bare, without the radio's `Design | ` prefix: this field is titled "Voice Used", so the mode
     // prefix would be noise rather than the request-shape signal it carries in the modal.
     return candidate.designPrompt ?? "";
+  }
+  if (candidate.id === "server-voice") {
+    return localizer(locale, "commands.generate.voice-message.source_server_voice");
   }
   return localizer(locale, "commands.generate.voice-message.source_elevenlabs");
 }
@@ -431,7 +435,7 @@ export async function execute(
   if (modelSelection === false) return;
   const targets = await resolveSpeechTargets(
     mainPersona.server_id,
-    userData.user_id,
+    userData.user_id ?? null,
     modelSelection,
     Boolean(persona.speech_voice_id),
   );
@@ -626,7 +630,7 @@ export async function execute(
   try {
     freshTargets = await resolveSpeechTargets(
       mainPersona.server_id,
-      userData.user_id,
+      userData.user_id ?? null,
       modelSelection,
       Boolean(freshPersona?.speech_voice_id),
     );
@@ -711,6 +715,8 @@ export async function execute(
     };
   } else if (selectedSource.id === "persona-sample" && selectedSource.sampleId) {
     voiceSource = { kind: "clone", voiceSampleId: selectedSource.sampleId };
+  } else if (selectedSource.shape === "server-voice" && selectedSource.voiceId) {
+    voiceSource = { kind: "server-voice", voiceName: selectedSource.voiceId };
   } else if (selectedSource.id === "elevenlabs" && selectedSource.voiceId) {
     voiceSource = { kind: "elevenlabs", voiceId: selectedSource.voiceId };
   } else {

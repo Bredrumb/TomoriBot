@@ -120,6 +120,26 @@ For later starts, `docker compose up` alone is enough unless you change code or 
 
 Compose pins `RUN_ENV=development` in its service definition so `.env` secrets and local HTTP endpoints work. Local endpoints such as `http://host.docker.internal:11434` need `ALLOW_PRIVATE_NETWORK` to allow them (`true`, or a list containing `host.docker.internal:11434`); Docker Desktop provides `host.docker.internal` on Windows and Mac, and `docker-compose.yaml` maps it to the host gateway on Linux too. After changing `.env`, run `docker compose up -d` so the container rereads it. The container healthcheck reports whether the bot process is running; it does not test Discord gateway connectivity.
 
+## Voice troubleshooting
+{/* anchor: voice-troubleshooting */}
+
+Set up the server's reply, transcription, and speech models in Discord, then follow the
+[voice chat guide](/features/capabilities/media-generation/tts-and-stt/#talk-in-a-voice-channel).
+The image includes FFmpeg and the Opus codec used by the bot. For a codec check, run
+`docker compose exec tomoribot ffmpeg -version`.
+
+For engines on the host, register `http://host.docker.internal:<port>` as the endpoint. Bind
+each engine to an address the container can reach and allow that host and port in
+`ALLOW_PRIVATE_NETWORK`. Inside the bot container, `127.0.0.1` refers to the bot container.
+If a local service is still loading its model, wait for its health check before running
+`/voice join` again. See the [local STT](/self-hosting/local-endpoints/speech-to-text/) and
+[local TTS](/self-hosting/local-endpoints/text-to-speech/) setup guides.
+
+If warm-up passes but the bot cannot connect or you hear no audio, check that the container's
+network allows Discord voice traffic over UDP. Read the bot's errors with
+`docker compose logs tomoribot`. The container's health check only confirms that the process is
+running.
+
 ## Optional shard configuration on one host
 
 Leave `SHARD_COUNT` and `SHARD_IDS` unset for the default: one process owns all shards recommended by Discord at startup. Small installations normally receive one shard. This mode uses no shard leases or cache invalidation listener. Several shards can share the same process.

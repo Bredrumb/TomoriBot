@@ -1,9 +1,11 @@
+import { voiceNamingPreferences, voicePersonalMemoryRows } from "@/utils/cache/voiceContextRows";
 import type { SQL } from "bun";
 import type { ErrorContext, PrivacyLevel, UserPersonalizationConfigsRow, UserRow } from "@/types/db/schema";
 import { PrivacyLevel as PrivacyLevelValue, userSchema } from "@/types/db/schema";
 import type { PersonalSettingsExportData } from "@/types/db/dataExport";
 import { personalSettingsExportDataSchema } from "@/types/db/dataExport";
 import { DatabaseUnavailableError } from "@/types/errors";
+import { voicePrivacyChanged } from "@/utils/voice/voicePrivacyGuard";
 import { getCachedUserRow, invalidateUserCache, invalidateUserBlacklistCache } from "@/utils/cache/userCache";
 import { sql, withTransientDbRetry } from "@/utils/db/client";
 import { validateUserFields } from "@/utils/db/sqlSecurity";
@@ -337,6 +339,16 @@ class UserRepository implements IRepository<UserExportShape> {
     }
   }
 
+  async getPrivacyLevels(ids: string[]): Promise<Map<string, PrivacyLevel>> {
+    const levels = new Map(ids.map((id) => [id, PrivacyLevelValue.MINIMAL]));
+    if (!ids.length) return levels;
+    const rows = await sql<{ user_disc_id: string; privacy_level: PrivacyLevel }[]>`
+      SELECT user_disc_id, privacy_level FROM users WHERE user_disc_id = ANY(${sql.array(ids, "TEXT")})
+    `;
+    for (const row of rows) levels.set(row.user_disc_id, row.privacy_level);
+    return levels;
+  }
+
   async getPrivacyLevel(userDiscId: string): Promise<PrivacyLevel> {
     try {
       const result = await withTransientDbRetry(
@@ -453,7 +465,10 @@ class UserRepository implements IRepository<UserExportShape> {
 
   async setPrivacyLevel(userDiscId: string, level: PrivacyLevel): Promise<UserRow | null> {
     const user = await this.setPrivacyLevelRow(userDiscId, level);
-    if (user) invalidateUserCache(userDiscId);
+    if (user) {
+      invalidateUserCache(userDiscId);
+      voicePrivacyChanged(userDiscId);
+    }
     return user;
   }
 
@@ -975,20 +990,26 @@ class UserRepository implements IRepository<UserExportShape> {
         }),
       ]);
 
-      for (const preference of parsed.persona_naming_preferences) {
-        await sql`
-          INSERT INTO user_persona_naming_preferences (
-            user_id, persona_lineage_id, nickname_override, prefix_override, suffix_override
-          ) VALUES (
-            ${user.user_id}, ${preference.persona_lineage_id}, ${preference.nickname_override},
-            ${preference.prefix_override}, ${preference.suffix_override}
-          )
-          ON CONFLICT (user_id, persona_lineage_id) DO UPDATE SET
-            nickname_override = EXCLUDED.nickname_override,
-            prefix_override = EXCLUDED.prefix_override,
-            suffix_override = EXCLUDED.suffix_override,
-            updated_at = NOW()
-        `;
+      if (parsed.persona_naming_preferences.length) {
+        const userId = user.user_id;
+        await sql.begin(async (tx) => {
+          for (const preference of parsed.persona_naming_preferences) {
+            await tx`
+              INSERT INTO user_persona_naming_preferences (
+                user_id, persona_lineage_id, nickname_override, prefix_override, suffix_override
+              ) VALUES (
+                ${userId}, ${preference.persona_lineage_id}, ${preference.nickname_override},
+                ${preference.prefix_override}, ${preference.suffix_override}
+              )
+              ON CONFLICT (user_id, persona_lineage_id) DO UPDATE SET
+                nickname_override = EXCLUDED.nickname_override,
+                prefix_override = EXCLUDED.prefix_override,
+                suffix_override = EXCLUDED.suffix_override,
+                updated_at = NOW()
+            `;
+          }
+        });
+        voiceNamingPreferences.invalidate(userId);
       }
 
       invalidateUserCache(userDiscId);
@@ -1349,7 +1370,7 @@ class UserRepository implements IRepository<UserExportShape> {
   // read before the delete for cache invalidation.
   async nukeUser(userId: number): Promise<PersonalNukeResult | null> {
     try {
-      return await sql.begin(async (tx: SQL) => {
+      const result = await sql.begin(async (tx: SQL) => {
         // Read the Discord id before the cascade: reminders key their target by that string, not
         // by user_id, so it is unreachable once the row is gone.
         const [user] = await tx<Array<{ user_disc_id: string }>>`
@@ -1367,6 +1388,10 @@ class UserRepository implements IRepository<UserExportShape> {
           DELETE FROM reminders
           WHERE created_by_user_id = ${userId} OR user_discord_id = ${user.user_disc_id}
         `;
+        const reminderCheckUps = await tx`
+          DELETE FROM voice_reminder_check_ups
+          WHERE created_by_user_id = ${userId} OR user_discord_id = ${user.user_disc_id}
+        `;
 
         await tx`DELETE FROM short_term_memories WHERE user_disc_id = ${user.user_disc_id}`;
         await tx`DELETE FROM users WHERE user_id = ${userId}`;
@@ -1374,9 +1399,14 @@ class UserRepository implements IRepository<UserExportShape> {
         return {
           userDiscId: user.user_disc_id,
           affectedServerIds: spotlights.map((row) => row.server_id),
-          remindersDeleted: reminders.count ?? 0,
+          remindersDeleted: (reminders.count ?? 0) + (reminderCheckUps.count ?? 0),
         };
       });
+      if (result) {
+        voicePersonalMemoryRows.invalidate(userId);
+        voiceNamingPreferences.invalidate(userId);
+      }
+      return result;
     } catch (error) {
       log.error(`[PersonalNuke] Failed to erase user ${userId}`, error);
       throw error;
@@ -1398,7 +1428,7 @@ class UserRepository implements IRepository<UserExportShape> {
   // Stat counters are rolled onto the bot user before deleting queued webhook user rows so server and persona spend
   // totals survive.
   async mergeWebhookUsersIntoBot(botUserId: number): Promise<string[] | null> {
-    return sql.begin(async (tx: SQL) => {
+    const deleted = await sql.begin(async (tx: SQL) => {
       const [table] = await tx<Array<{ present: boolean }>>`
         SELECT to_regclass('public.webhook_user_cleanup') IS NOT NULL AS present
       `;
@@ -1422,12 +1452,16 @@ class UserRepository implements IRepository<UserExportShape> {
             first_at = LEAST(stat_counters.first_at, EXCLUDED.first_at),
             last_at = GREATEST(stat_counters.last_at, EXCLUDED.last_at)
       `;
-      const deleted = await tx<Array<{ user_disc_id: string }>>`
+      return await tx<Array<{ user_id: number; user_disc_id: string }>>`
         DELETE FROM users WHERE user_id IN ${tx(userIds)}
-        RETURNING user_disc_id
+        RETURNING user_id, user_disc_id
       `;
-      return deleted.map((row) => row.user_disc_id);
     });
+    if (!deleted) return null;
+    const deletedIds = deleted.map((row) => row.user_id);
+    voicePersonalMemoryRows.invalidateMany(deletedIds);
+    voiceNamingPreferences.invalidateMany(deletedIds);
+    return deleted.map((row) => row.user_disc_id);
   }
 
   private pushUnsafeUpdateValue(field: string, rawValue: unknown, setParts: string[], values: SqlParameterArray): void {

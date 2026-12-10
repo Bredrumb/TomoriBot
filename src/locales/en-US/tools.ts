@@ -23,6 +23,24 @@ export default {
         "Cross-channel tools cannot target private channels or channels whose visibility cannot be verified. Ask me in that channel instead.",
       unavailable: `The tool \`{tool}\` is unavailable under the current settings, model capabilities, or bot permissions.`,
     },
+    interact_with_channel: {
+      channel_not_found: "I couldn’t find a channel by that name. What was it called?",
+      similar_channels: "A few channels sound like that. Which one did you mean?",
+      similar_choices: "A few channels sound like that. I found {channels}. Which one did you mean?",
+      speaker_no_permission: "You don’t have access to read that channel’s messages.",
+      bot_no_permission: "I don’t have access to read that channel’s messages.",
+      private_to_call: "I can only read from that channel if everyone in the call has access.",
+      nothing_recent: "I didn’t find any recent posts I can read.",
+      no_cached_channel: "I’m not sure where you last posted. Which channel should I look in?",
+      blocked_channel: "That channel is blocked for cross-channel requests.",
+      history_unavailable: "I couldn’t get the recent posts right now.",
+      unavailable: "Channel interaction is unavailable in this call.",
+      send_unavailable: "I can only post in a public channel where you and I can both send messages.",
+      already_attempted:
+        "A channel post was already attempted for this request. Check the outcome before asking again.",
+      send_unconfirmed: "Discord didn’t confirm delivery. Check the channel before sending again.",
+      send_failed: "I couldn’t post the message.",
+    },
     sprite_selection: {
       unavailable: "Sprite selection is unavailable for this persona or turn. Omit the sprite parameter.",
       invalid:

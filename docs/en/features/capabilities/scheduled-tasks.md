@@ -78,6 +78,21 @@ posts a notice that pings you instead of running. Its next occurrence keeps its 
 If a moderator blacklists you, your schedules pause silently: recurring ones skip their runs and
 resume if the blacklist is lifted, and one-time ones that come due are dropped.
 
+## Reminders in a voice call
+
+During a call, ask her to remind you to study in 20 minutes or tell everyone a joke in 10 minutes.
+She sets a one-time reminder or task in that voice channel. Clock times use the server's timezone.
+Use `/scheduled-task edit` or `/scheduled-task remove` to change it.
+
+She says your reminder aloud if the same call is still running and you are there and can hear it.
+If you leave, deafen yourself, or end the call before it fires, the reminder arrives with a ping in
+the voice channel's chat. A task she set for herself runs aloud if someone in the call can hear it.
+
+If you haven't answered a spoken reminder, she checks again after 10 seconds, then waits another
+30 seconds. Later check-ups are spaced 1, 3, 5, 10, 20, and 40 minutes apart. Speak or use `/voice say`
+to stop them. If you leave or the call ends while she's waiting for an answer, she sends the reminder
+once more in the original voice channel's chat as a plain reminder with a ping.
+
 ## How Delivery Works
 
 Reminders are only marked complete after delivery succeeds. If delivery is interrupted,

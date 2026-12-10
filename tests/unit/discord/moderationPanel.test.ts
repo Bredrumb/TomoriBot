@@ -1991,7 +1991,11 @@ describe("buildWhitelistChannelAddModal", () => {
     expect(channelField.label).toBe("Channel");
     expect(channelField.component?.type).toBe(8);
     expect(channelField.component?.custom_id).toBe("whitelist_channel_add_channel_nonce_abc");
-    expect(channelField.component?.channel_types).toEqual([0]);
+    expect(channelField.component?.channel_types).toEqual([
+      ChannelType.GuildText,
+      ChannelType.GuildVoice,
+      ChannelType.GuildStageVoice,
+    ]);
     expect(channelField.component?.required).toBe(true);
 
     expect(typeField.type).toBe(18);

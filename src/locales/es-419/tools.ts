@@ -22,6 +22,24 @@ export default {
         "Las herramientas entre canales no pueden tener como objetivo canales privados ni canales cuya visibilidad no se pueda verificar. Pídemelo en ese canal en su lugar.",
       unavailable: `La herramienta \`{tool}\` no está disponible con la configuración actual, las capacidades del modelo o los permisos del bot.`,
     },
+    interact_with_channel: {
+      channel_not_found: "No encontré un canal con ese nombre. ¿Cómo se llamaba?",
+      similar_channels: "Hay varios canales con nombres parecidos. ¿A cuál te refieres?",
+      similar_choices: "Hay varios canales con nombres parecidos. Encontré {channels}. ¿A cuál te refieres?",
+      speaker_no_permission: "No tienes acceso para leer los mensajes de ese canal.",
+      bot_no_permission: "No tengo acceso para leer los mensajes de ese canal.",
+      private_to_call: "Solo puedo leer ese canal si todas las personas en la llamada tienen acceso.",
+      nothing_recent: "No encontré publicaciones recientes que pueda leer.",
+      no_cached_channel: "No sé con certeza dónde publicaste por última vez. ¿En qué canal debo buscar?",
+      blocked_channel: "Ese canal está bloqueado para solicitudes entre canales.",
+      history_unavailable: "No pude obtener las publicaciones recientes en este momento.",
+      unavailable: "La interacción con canales no está disponible en esta llamada.",
+      send_unavailable: "Solo puedo publicar en un canal público donde tú y yo podamos enviar mensajes.",
+      already_attempted:
+        "Ya se intentó publicar en un canal para esta solicitud. Revisa el resultado antes de pedirlo de nuevo.",
+      send_unconfirmed: "Discord no confirmó la entrega. Revisa el canal antes de enviar de nuevo.",
+      send_failed: "No pude publicar el mensaje.",
+    },
     sprite_selection: {
       unavailable: "La selección de sprite no está disponible para esta persona o turno. Omite el parámetro sprite.",
       invalid:

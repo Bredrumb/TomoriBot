@@ -10,6 +10,7 @@ The sample dialogues contributor emits few-shot example turns from persona confi
 The contributor `buildSampleDialogueContextItems` in `src/utils/text/context/templates.ts` maps paired example arrays to structured context items:
 
 1. **Eligibility**:
+   - Voice warm-up includes the samples when generating the greeting. Live voice replies omit them, including from the preset macro `{{mesExamples}}`.
    - Returns an empty array during user impersonation, when persona state is missing, when either `sample_dialogues_in` or `sample_dialogues_out` is empty, or when array lengths do not match.
 2. **Turn transformation**:
    - **User example**: When the user prompt matches `UNPAIRED_SAMPLE_DIALOGUE_SENTINEL`, the user turn is omitted and only the model turn emits. Otherwise, the turn text passes through humanization (if enabled), mention conversion, and uncensor transforms, and emits as a `user`-role item tagged `DIALOGUE_SAMPLE`.

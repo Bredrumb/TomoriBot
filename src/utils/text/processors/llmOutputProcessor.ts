@@ -1,6 +1,6 @@
 import { applyUncensorOutputTransforms } from "@/utils/text/uncensor";
 import { REASONING_TAG_GLOBAL_RE } from "@/providers/utils/reasoningTags";
-import { escapeRegExp } from "./regexUtils";
+import { escapeRegExp, plainSpeakerLabelForms } from "./regexUtils";
 import { replaceMentionHandles } from "./mentionProcessor";
 
 const PRESERVE_UNRESOLVED_EMOJI_SHORTCODES_ENV = "EMOJI_PRESERVE_UNRESOLVED_SHORTCODES";
@@ -109,8 +109,7 @@ function buildNameLabelAlternation(names: string[]): string | null {
     const key = trimmed.toLowerCase();
     if (seen.has(key)) continue;
     seen.add(key);
-    const escaped = escapeRegExp(trimmed);
-    escapedForms.push(`\\*\\*${escaped}:\\*\\*`, `\\*\\*${escaped}\\*\\*:`, `${escaped}:`);
+    escapedForms.push(...plainSpeakerLabelForms(trimmed).map(escapeRegExp));
   }
   return escapedForms.length > 0 ? `(?:${escapedForms.join("|")})` : null;
 }
@@ -142,6 +141,10 @@ const IDENTITY_MACRO_SOURCE = "(?:\\{\\{\\s*(?:bot|char|user)\\s*\\}\\}|\\{\\s*(
 // system-prompt sample dialogue.
 const IDENTITY_MACRO_LABEL_ALTERNATION = `(?:\\*\\*${IDENTITY_MACRO_SOURCE}:\\*\\*|\\*\\*${IDENTITY_MACRO_SOURCE}\\*\\*:|${IDENTITY_MACRO_SOURCE}:)`;
 
+function openingNameLabelPattern(alternation: string): RegExp {
+  return new RegExp(`^(?:\\s*${alternation})+[ \\t]*`, "i");
+}
+
 // Callers must not pre-strip leading labels because branch-A/B leak detection relies on them; plain aliases widen
 // only the opening chain to prevent over-stripping.
 export function stripLeakedOwnNameLabels(text: string, botName: string, aliasNames: string[] = []): string {
@@ -164,17 +167,45 @@ export function stripLeakedOwnNameLabels(text: string, botName: string, aliasNam
   const leadingAlternation = `(?:${decoratedLabelAlternation}|${nameAlternation}|${IDENTITY_MACRO_LABEL_ALTERNATION})`;
 
   // Peel chained opening labels (like "Tomori: Lilya: hi") to separate a real turn from a leaked preamble.
-  const leadingChainPattern = new RegExp(`^\\s*${leadingAlternation}[ \\t]*`, "i");
-  let working = text;
-  let openedWithLabel = false;
-  while (leadingChainPattern.test(working)) {
-    working = working.replace(leadingChainPattern, "");
-    openedWithLabel = true;
-  }
-
-  const deleaked = openedWithLabel ? working : stripLeakedPreamble(text, labelAlternation);
+  const working = text.replace(openingNameLabelPattern(leadingAlternation), "");
+  const deleaked = working !== text ? working : stripLeakedPreamble(text, labelAlternation);
 
   return stripBoundaryOwnNameLabels(deleaked, boundaryLabelAlternation);
+}
+
+export function createLineStartNameLabelFilter(
+  names: string[],
+  leadingCue: RegExp,
+): (chunk: string, final: boolean) => string {
+  const alternation = buildNameLabelAlternation(names);
+  if (!alternation) return (chunk) => chunk;
+  const pattern = openingNameLabelPattern(alternation);
+  const labels = names.flatMap((name) => plainSpeakerLabelForms(name.trim().toLowerCase()));
+  let pending: string | undefined = "";
+
+  const filterLine = (chunk: string, final: boolean) => {
+    if (pending === undefined) {
+      if (final) pending = "";
+      return chunk;
+    }
+    let text = (pending + chunk).replace(pattern, "");
+    let cues = "";
+    for (let cue = leadingCue.exec(text); cue; cue = leadingCue.exec(text)) {
+      cues += cue[0];
+      text = text.slice(cue[0].length).replace(pattern, "");
+    }
+    const opening = text.trimStart().toLowerCase();
+    if (!final && labels.some((label) => label.startsWith(opening))) {
+      pending = text;
+      return cues;
+    }
+    pending = final ? "" : undefined;
+    return cues + text;
+  };
+  return (chunk, final) => {
+    const lines = chunk.split("\n");
+    return lines.map((line, index) => filterLine(line, final || index < lines.length - 1)).join("\n");
+  };
 }
 
 // Shortcode conversion in cleanLLMOutput wraps emoji tags in spaces, so emoji tags must count as leak-preceding

@@ -150,6 +150,8 @@ Para uma persona que deve clonar uma voz existente:
 
 Se nenhuma transcrição for armazenada, o VoxCPM2 ainda realiza a clonagem comum por áudio de referência.
 
+O servidor mantém em memória os 32 prompts de clonagem usados mais recentemente. A saudação da chamada prepara a referência para frases posteriores com o mesmo clipe e modo de clonagem. Editar a transcrição prepara um novo prompt de Ultimate Cloning. Reiniciar o servidor limpa o cache.
+
 ## Voice Design de persona
 
 Para uma persona que deve ser criada a partir de uma descrição escrita de voz em vez de uma amostra:

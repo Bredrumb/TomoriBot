@@ -1,0 +1,38 @@
+---
+title: "Irodori v5 Small"
+---
+
+Irodori v5 Smallは保存した参照クリップまたは音声の説明から日本語の音声を合成します。別の発話指示でメッセージごとの読み上げ方を指定できます。[モデルカードと音声サンプル](https://huggingface.co/Aratako/Irodori-TTS-v5-Small)
+
+## サーバーのインストールと起動
+
+TomoriBotのルートから[uv](https://docs.astral.sh/uv/)とPython 3.12を使ってインストールします。NVIDIA CUDA 12.8では次を実行してください。
+
+```sh
+uv sync --project servers/tts/irodori5 --python 3.12 --locked --extra cu128
+uv run --project servers/tts/irodori5 --no-sync python servers/tts/irodori5/server.py
+```
+
+CPU版には`--extra cpu`を使います。初回起動時にモデルとコーデックがダウンロードされます。`http://127.0.0.1:8019/health`で読み込まれたモデル名を確認できます。インストール済みサーバーをボットと同時に起動するには`bun run launch --irodori5`を使います。v4.1サーバーは別のインストールとポートを使います。
+
+NVIDIA GPUでは、起動前にサーバーの環境変数に`IRODORI5_CUDA_GRAPHS=1`を設定すると合成時間を短縮できます。グラフの再実行には追加のGPUメモリーが必要です。`/health`で`"cuda_graphs": true`と表示されることを確認してください。デフォルトは`0`です。
+
+## モデルの登録
+
+同じマシンの開発用ボットでは、`ALLOW_PRIVATE_NETWORK`に`127.0.0.1:8019`を追加して再起動します。
+
+`/providers`でAPI互換性`tts-clone`、ベースURL `http://127.0.0.1:8019`の音声エンドポイントを追加します。モデルの追加時に`音声ソースモード`を`自動`、`スクリプトのマークアップ形式`を`Irodori v5タグ`に設定します。`/config` > `モデル` > `モデルの切り替え`でボイスクローン、ボイスデザイン、または両方に選択します。`ペルソナ` > `音声`で参照クリップを選ぶか音声の説明を保存してください。
+
+## セリフの発話を指定する
+
+`/generate voice-message`で次のスクリプトを試してください。
+
+```text
+[soft laugh] おはよう。<whisper>まだ寝てる？</whisper>
+```
+
+角括弧内の短い指示は英語で書きます。文章を`whisper`、`emphasis`、`soft`、`fast`、`slow`、`stress`、`forceful`の対応する開始タグと終了タグで囲むと、その範囲の発話を制御できます。メッセージ全体への指示には発話指示欄を使います。このモデルを選ぶと、音声生成ツールとボイスチャットの両方にタグの指示が渡されます。字幕には指示が表示されません。
+
+ボイスチャットは節ごとに完成したWAVを受け取ります。サーバーは直近32件の参照クリップのエンコード済み音声をメモリーに保持します。再起動後の最初のリクエストでは再びエンコードします。
+
+1回の生成は最大60秒です。既存の録音を文字起こしとともに延長する場合は[本家の続き生成インターフェース](https://github.com/Aratako/Irodori-TTS#quick-start)を使ってください。

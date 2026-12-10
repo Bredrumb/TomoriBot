@@ -98,6 +98,22 @@ describe("StreamOrchestrator failed-stream delivery", () => {
     clearAllChannelDeliveryContinuity();
   });
 
+  it("collects probe text without posting it to Discord", async () => {
+    const parts = ["Ahoy, ", "lantern keepers!"];
+    const { context, provider, send } = fixture(
+      [...parts.map((content) => ({ type: "text" as const, content })), { type: "done" }],
+      true,
+    );
+    const onText = mock((_chunk: string) => {});
+    const result = await new StreamOrchestrator().streamToDiscord(provider, config, {
+      ...context,
+      providerProbe: { onText },
+    });
+    expect(result.status).toBe("completed");
+    expect(onText.mock.calls.flat()).toEqual(parts);
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it("retains request diagnostics when the public provider error notice is suppressed", async () => {
     const warning = spyOn(log, "warn").mockImplementation(() => {});
     try {

@@ -758,8 +758,12 @@ export async function validateCustomEndpointReachability(params: {
       return response.ok ? { ok: true } : { ok: false, reason: `HTTP ${response.status} ${response.statusText}` };
     }
 
-    // tts-clone servers implement GET /health per the TomoriBot TTS spec.
-    if (params.apiStyle === "tts-clone") {
+    // These speech and transcription servers expose /health at the root, outside the versioned API path.
+    if (
+      params.apiStyle === "tts-clone" ||
+      params.apiStyle === "openai-compatible-tts" ||
+      params.apiStyle === "parakeet-transcription"
+    ) {
       const response = await fetchUserRemoteUrl(`${baseUrl}/health`, { headers }, fetchOptions);
       return response.ok ? { ok: true } : { ok: false, reason: `HTTP ${response.status} ${response.statusText}` };
     }

@@ -326,6 +326,44 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("User personalization config cutover", () =
     );
   });
 
+  it("updates a speaker's cached naming preference after edits and clears", async () => {
+    const pair = { userId: refs.userId, personaLineageId: refs.personaLineageId };
+    const read = async () => [...(await userNamingRepository.loadPreferences([pair], "voice")).values()];
+    expect(await read()).toEqual([]);
+    await userNamingRepository.applyUserInfoBatch(pair.userId, {
+      global: {},
+      persona: { personaLineageId: pair.personaLineageId, patch: { nickname_override: "Mirri" } },
+    });
+    expect(await read()).toMatchObject([{ nickname_override: "Mirri" }]);
+    await userNamingRepository.savePreference(pair.userId, pair.personaLineageId, { nickname_override: null });
+    expect(await read()).toEqual([]);
+  });
+
+  it("refreshes a speaker's cached name after a settings import or backup restore", async () => {
+    const discId = FIXTURE_IDS.altUserDiscId;
+    const user = await userRepository.register(discId, "Juno", "en-US");
+    const settings = await userRepository.toExportShape(discId);
+    if (!user?.user_id || !settings) throw new Error("Missing speaker settings");
+    const pair = { userId: user.user_id, personaLineageId: refs.personaLineageId };
+    const read = async () => [...(await userNamingRepository.loadPreferences([pair], "voice")).values()];
+    const withNickname = (nickname: string) => ({
+      ...settings,
+      persona_naming_preferences: [
+        {
+          persona_lineage_id: pair.personaLineageId,
+          nickname_override: nickname,
+          prefix_override: null,
+          suffix_override: null,
+        },
+      ],
+    });
+    expect(await read()).toEqual([]);
+    expect((await importRepository.importPersonalSettings(discId, withNickname("Mirri"))).success).toBe(true);
+    expect(await read()).toMatchObject([{ nickname_override: "Mirri" }]);
+    expect(await userRepository.fromExportShape(discId, withNickname("Bau"))).toBe(true);
+    expect(await read()).toMatchObject([{ nickname_override: "Bau" }]);
+  });
+
   it("rolls back persona preferences when an atomic user-info batch cannot update its global row", async () => {
     const userDiscId = "_rt_user_info_atomic_rollback";
     const registered = await userRepository.register(userDiscId, "Mirri", "en-US");

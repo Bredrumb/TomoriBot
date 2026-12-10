@@ -6,6 +6,7 @@ import {
   synthesizeOpenRouterSpeech,
 } from "@/providers/openrouter/openrouterSpeech";
 import { settleSpeechCostImmediately } from "../../helpers/speechCostSettlement";
+import { useEnvSandbox } from "../../helpers/env";
 import { createVertexClient } from "@/providers/vertex/vertexClient";
 import {
   HOSTED_SPEECH_LIMITS,
@@ -19,6 +20,7 @@ import { synthesizeVoiceMessage } from "@/utils/speech/voiceMessageSynthesis";
 import { speechModelSchema } from "@/types/db/schema";
 import { SPEECH_SAMPLE_MAX_DURATION_SECS } from "@/utils/speech/voiceSampleAddOperation";
 import { readBoundedResponse } from "@/utils/security/boundedResponse";
+import { synthesizeSpeechWithElevenLabs } from "@/utils/audio/elevenLabsTts";
 import { createSpeechWav, createSpeechMp3 } from "../../helpers/speechAudio";
 import * as speechRepository from "@/utils/db/repositories/SpeechRepository";
 import {
@@ -36,7 +38,6 @@ import { resolveSpeechTargets, speechTargetFingerprint } from "@/utils/provider/
 const wav = createSpeechWav();
 let mp3: Buffer;
 let fetchSpy: ReturnType<typeof spyOn<typeof globalThis, "fetch">> | undefined;
-const originalAttributionSetting = process.env.OPENROUTER_APP_ATTRIBUTION_ENABLED;
 const signal = () => AbortSignal.timeout(5_000);
 
 function stubFetch(handler: (url: string, init: RequestInit) => Promise<Response>) {
@@ -58,13 +59,51 @@ beforeAll(async () => {
   mp3 = await createSpeechMp3();
 });
 
+useEnvSandbox(["OPENROUTER_APP_ATTRIBUTION_ENABLED", "ELEVENLABS_TTS_OUTPUT_FORMAT"]);
+
 afterEach(() => {
   fetchSpy?.mockRestore();
-  if (originalAttributionSetting === undefined) delete process.env.OPENROUTER_APP_ATTRIBUTION_ENABLED;
-  else process.env.OPENROUTER_APP_ATTRIBUTION_ENABLED = originalAttributionSetting;
 });
 
 describe("hosted speech transports", () => {
+  it("keeps the ElevenLabs voice settings and selects its stream only for MP3 call playback", async () => {
+    process.env.ELEVENLABS_TTS_OUTPUT_FORMAT = "mp3_44100_128";
+    const urls: string[] = [];
+    const payloads: object[] = [];
+    stubFetch(async (url, init) => {
+      urls.push(url);
+      payloads.push(JSON.parse(String(init.body)));
+      return new Response(new Uint8Array(mp3), { headers: { "Content-Type": "audio/mpeg" } });
+    });
+    const request = {
+      apiKey: "fixture-key",
+      voiceId: "fixture-voice",
+      modelId: "eleven_v3",
+      script: "[whispers] Bring the map.",
+      voiceSettings: { stability: 0.5 },
+    };
+    const streamed = await synthesizeSpeechWithElevenLabs({
+      ...request,
+      consumeAudio: async (response, format, maxBytes, signal) => {
+        expect(format).toEqual({ codec: "mp3" });
+        expect(await readBoundedResponse(response, maxBytes, signal)).toEqual(mp3);
+      },
+    });
+    expect(streamed.success).toBe(true);
+    expect(streamed.audioBuffer).toBeUndefined();
+    expect((await synthesizeSpeechWithElevenLabs(request)).audioBuffer).toEqual(mp3);
+    expect(urls).toEqual([
+      "https://api.elevenlabs.io/v1/text-to-speech/fixture-voice/stream?output_format=mp3_44100_128",
+      "https://api.elevenlabs.io/v1/text-to-speech/fixture-voice?output_format=mp3_44100_128",
+    ]);
+    expect(payloads[0]).toMatchObject({
+      text: request.script,
+      model_id: request.modelId,
+      voice_settings: request.voiceSettings,
+    });
+    expect(payloads[0]).toEqual(payloads[1]);
+  });
+
   it("treats a voice prompt safety refusal as expected while preserving malformed request incidents", async () => {
     for (const [message, kind, expected] of [
       ["Voice prompt was blocked by safety policies.", "content_blocked", true],

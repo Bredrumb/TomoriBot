@@ -1,6 +1,7 @@
 import { commandRegistry } from "@/utils/discord/commandRegistry";
 import {
   ButtonStyle,
+  escapeMarkdown,
   ComponentType,
   type ActionRowData,
   type ButtonComponentData,
@@ -79,6 +80,7 @@ function buildVoiceRoute(
     | { action: "voice-select"; personaId: number }
     | { action: "voice-page"; personaId: number; start: number }
     | { action: "voice-provider-clear"; personaId: number }
+    | { action: "voice-name-open"; personaId: number }
     | { action: "voice-design-open"; personaId: number }
     | { action: "voice-design-remove"; personaId: number },
 ): string {
@@ -98,11 +100,15 @@ function currentVoiceLines(input: ConfigVoicePanelInput, view: ConfigPersonaVoic
   }
   if (persona?.speech_voice_id?.trim()) {
     lines.push(
-      localizer(input.locale, "commands.config.panel.voice_page_provider_value", {
-        name:
-          input.remoteView?.selectedVoiceLabel ??
-          localizer(input.locale, "commands.config.panel.voice_page_named_voice"),
-      }),
+      view.capability.apiStyle === "openai-compatible-tts"
+        ? localizer(input.locale, "commands.config.panel.voice_page_server_voice_value", {
+            name: escapeMarkdown(persona.speech_voice_id),
+          })
+        : localizer(input.locale, "commands.config.panel.voice_page_provider_value", {
+            name:
+              input.remoteView?.selectedVoiceLabel ??
+              localizer(input.locale, "commands.config.panel.voice_page_named_voice"),
+          }),
     );
   }
   return lines.length > 0 ? lines : [localizer(input.locale, "commands.config.panel.voice_page_unassigned")];
@@ -231,6 +237,13 @@ function buildVoiceActionRow(
       {
         type: ComponentType.Button,
         style: ButtonStyle.Secondary,
+        customId: buildConfigRouteId({ locale: input.locale, action: "voice-live-open", personaId }),
+        label: localizer(input.locale, "commands.config.panel.live_voice_title"),
+        disabled,
+      },
+      {
+        type: ComponentType.Button,
+        style: ButtonStyle.Secondary,
         customId: buildVoiceRoute(input, { action: "voice-design-open", personaId }),
         label: localizer(
           input.locale,
@@ -251,6 +264,15 @@ function buildVoiceActionRow(
   }
 
   if (!options.includeDesign) {
+    if (input.view?.capability.apiStyle === "openai-compatible-tts") {
+      buttons.push({
+        type: ComponentType.Button,
+        style: ButtonStyle.Secondary,
+        customId: buildVoiceRoute(input, { action: "voice-name-open", personaId }),
+        label: localizer(input.locale, "commands.config.panel.voice_name_title"),
+        disabled,
+      });
+    }
     const clearActions: Array<"voice-provider-clear"> = [];
     if (!input.remoteView && input.selectedPersona?.speech_voice_id?.trim()) {
       clearActions.push("voice-provider-clear");
@@ -371,14 +393,13 @@ export function buildConfigVoiceBody(input: ConfigVoicePanelInput): ComponentInC
     type: ComponentType.TextDisplay,
     content: `### ${localizer(input.locale, "commands.config.panel.page_persona_voice")}\n${localizer(input.locale, "commands.config.panel.voice_page_description")}`,
   };
+  if (personaId !== null) {
+    heading.content += `\n\n**${localizer(input.locale, "commands.config.panel.voice_priority_title")}**\n${localizer(input.locale, "commands.config.panel.voice_priority_question")}`;
+  }
   components.push(buildOptionalThumbnailSection(heading, input.selectedPersonaAvatarUrl));
 
   if (personaId !== null) {
     const priority = input.selectedPersona?.voice_source_priority ?? "design";
-    components.push({
-      type: ComponentType.TextDisplay,
-      content: `**${localizer(input.locale, "commands.config.panel.voice_priority_title")}**\n${localizer(input.locale, "commands.config.panel.voice_priority_question")}`,
-    });
     components.push(
       buildStateControlRow(
         (["design", "clone"] as const).map((mode) => ({
@@ -444,6 +465,9 @@ export function buildConfigVoiceBody(input: ConfigVoicePanelInput): ComponentInC
       `> ${localizer(input.locale, "commands.config.panel.voice_page_provider_notice")}`,
       personaId === null ? null : buildVoiceActionRow(input, personaId, { cancelChooser: true }),
     );
+  } else if (view.capability.apiStyle === "openai-compatible-tts") {
+    const actions = personaId === null ? null : buildVoiceActionRow(input, personaId);
+    if (actions) components.push(actions);
   } else {
     components.push(buildSampleSelector(input, view));
     pushListControls(

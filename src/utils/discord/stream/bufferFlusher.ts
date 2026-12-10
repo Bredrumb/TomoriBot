@@ -40,7 +40,8 @@ export class StreamBufferFlusher {
     state: StreamState,
     metrics: StreamMetrics,
   ): Promise<void> {
-    if (!context.holdResponseText) log.info(`Stream API: Raw chunk received: "${textContent}"`);
+    if (!context.holdResponseText && !context.spokenTextTap)
+      log.info(`Stream API: Raw chunk received: "${textContent}"`);
 
     const normalizedTextContent = this.deduplicateIncomingTextChunk(textContent, state);
     if (normalizedTextContent !== textContent) {
@@ -54,16 +55,20 @@ export class StreamBufferFlusher {
       context.currentTurnModelParts.push({ text: normalizedTextContent });
     }
 
+    // Run the speech filter before suppression so split hidden tags can close in voice-only replies.
+    const spokenText = context.spokenTextTap?.(normalizedTextContent);
     if (context.suppressTextOutput) {
+      state.accumulatedText += spokenText ?? "";
       return;
     }
 
+    const visibleText = spokenText ?? normalizedTextContent;
     if (state.isInsideThinkBlock) {
-      state.thinkBlockBuffer += normalizedTextContent;
+      state.thinkBlockBuffer += visibleText;
     } else if (state.isInsideDetailsBlock) {
-      state.detailsBlockBuffer += normalizedTextContent;
+      state.detailsBlockBuffer += visibleText;
     } else {
-      state.buffer += normalizedTextContent;
+      state.buffer += visibleText;
     }
     metrics.totalCharacters += normalizedTextContent.length;
 
@@ -185,6 +190,12 @@ export class StreamBufferFlusher {
     typingConfig: TypingSimulationConfig,
     context: StreamContext,
   ): Promise<void> {
+    const spokenTail = context.spokenTextTap?.("", true) ?? "";
+    if (context.suppressTextOutput) {
+      state.accumulatedText += spokenTail;
+      return;
+    }
+    state.buffer += spokenTail;
     if (state.buffer.length > 0) {
       const blockStatus = state.isInsideCodeBlock
         ? "still in code block"
@@ -192,7 +203,7 @@ export class StreamBufferFlusher {
           ? "contains semantic markers"
           : "regular";
 
-      if (!context.holdResponseText)
+      if (!context.holdResponseText && !context.spokenTextTap)
         log.info(`Stream Seg: Flushing final buffer content (${blockStatus}): "${state.buffer}"`);
 
       if (state.isInsideCodeBlock) {

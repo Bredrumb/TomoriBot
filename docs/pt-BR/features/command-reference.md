@@ -11,7 +11,7 @@ sidebar:
 
 Todos os comandos de barra (slash commands) atualmente registrados pela TomoriBot, gerados a partir dos mesmos construtores de comando e descrições em português usados para o registro no Discord (descrições ainda não traduzidas aparecem em inglês).
 
-Grupos de comandos de nível superior: **44**. Comandos de barra executáveis: **91**.
+Grupos de comandos de nível superior: **45**. Comandos de barra executáveis: **94**.
 
 ## `/booru`
 
@@ -411,3 +411,13 @@ Ver as notas de lançamento mais recentes do TomoriBot
 | Comando | Resumo |
 |---|---|
 | `/update` | Ver as notas de lançamento mais recentes do TomoriBot |
+
+## `/voice`
+
+Entre em um canal de voz para conversar comigo (experimental).
+
+| Comando | Resumo |
+|---|---|
+| `/voice join` | Inicie uma chamada no seu canal de voz ou mova a chamada ativa |
+| `/voice leave` | Encerre a chamada ativa se estiver nela ou fizer parte da moderação |
+| `/voice say` | Digite o que quer dizer no chat de voz sem usar o microfone |

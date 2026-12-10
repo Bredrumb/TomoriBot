@@ -3367,6 +3367,7 @@ export function createConfigInteractionRoute(overrides: Partial<ConfigRouteDepen
         route.action === "channels-overrides-text-model-range-select" ||
         route.action === "sprite-select" ||
         route.action === "voice-sample-select" ||
+        route.action === "voice-reply-speaker-turns-select" ||
         route.action === "voice-sample-import-select" ||
         CONFIG_MODEL_SELECT_ACTIONS.has(route.action) ||
         CONFIG_CHANNEL_SELECT_ACTIONS.has(route.action) ||
@@ -3403,6 +3404,8 @@ export function createConfigInteractionRoute(overrides: Partial<ConfigRouteDepen
         route.action === "sprite-import-submit" ||
         route.action === "mcp-add-submit" ||
         route.action === "voice-design-submit" ||
+        route.action === "voice-live-submit" ||
+        route.action === "voice-name-submit" ||
         route.action === "voice-sample-assign-submit" ||
         CONFIG_MODEL_MODAL_SUBMIT_ACTIONS.has(route.action) ||
         CONFIG_BEHAVIOR_MODAL_SUBMIT_ACTIONS.has(route.action) ||

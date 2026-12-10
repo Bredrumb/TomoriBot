@@ -163,9 +163,9 @@ const runChatInputCommand = async (client: Client, interaction: ChatInputCommand
   const initialLocale = interaction.locale ?? interaction.guildLocale ?? "en-US";
 
   try {
-    // These entry points render ephemeral panels, so acknowledge before dispatcher database work.
+    const joinsVoice = interaction.commandName === "voice" && interaction.options.getSubcommand(false) === "join";
     if (
-      ["help", "config", "setup"].includes(interaction.commandName) &&
+      (joinsVoice || ["help", "config", "setup"].includes(interaction.commandName)) &&
       !interaction.deferred &&
       !interaction.replied
     ) {

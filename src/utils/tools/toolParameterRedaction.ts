@@ -8,6 +8,7 @@ export function redactToolParametersForStorage(
       instruction_characters: typeof args.voice_instructions === "string" ? args.voice_instructions.length : 0,
     };
   }
+  if (toolName === "interact_with_channel") return {};
   if (toolName !== "update_user_info") return args;
 
   // Derive submitted value fields by exclusion so future user-info fields cannot leak into diagnostic storage.

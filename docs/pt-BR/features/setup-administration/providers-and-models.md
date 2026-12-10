@@ -106,6 +106,8 @@ Endpoints personalizados permitem registrar serviços auto-hospedados ou apoiado
 
 Um rótulo é o nome do menu voltado para o usuário e agrupa recursos em um pacote quando eles compartilham um URL de terminal. Nunca é enviado para o serviço remoto. Os recursos atendidos por URLs diferentes precisam de rótulos distintos.
 
+Dê ao endpoint um nome que você reconheça nos menus e relatórios de voz. Por exemplo, chame um servidor WhisperX de `whisperx`, escolha transcrição compatível com OpenAI e informe o modelo servido, como `large-v3-turbo`. Uma conexão pode agrupar modelos com a mesma URL. Endpoints personalizados de fala e transcrição estão disponíveis apenas no servidor.
+
 Para adicionar um endpoint personalizado:
 
 1. Em `/providers`, escolha `Add New Custom Endpoint`.

@@ -120,6 +120,15 @@ docker compose up      # bot + database
 
 Compose在其服务定义中固定了`RUN_ENV=development`，因此`.env`密钥和本地HTTP端点都可以正常使用。像`http://host.docker.internal:11434`这样的本地端点需要在`ALLOW_PRIVATE_NETWORK`中放行（设为`true`，或设为包含`host.docker.internal:11434`的列表）；Windows和Mac上的Docker Desktop已自带`host.docker.internal`，`docker-compose.yaml`在Linux上也会将该域名映射到宿主机网关。修改`.env`后，请运行`docker compose up -d`让容器重新读取配置。容器健康检查只报告bot进程是否仍在运行，不检测Discord网关连通性。
 
+## 语音故障排查
+{/* anchor: voice-troubleshooting */}
+
+先在Discord中设置服务器的回复、转写和语音模型，再按照[语音聊天指南](/features/capabilities/media-generation/tts-and-stt/#talk-in-a-voice-channel)操作。镜像包含bot使用的FFmpeg和Opus编解码器。运行`docker compose exec tomoribot ffmpeg -version`可检查编解码器。
+
+对于宿主机上的引擎，注册`http://host.docker.internal:<port>`作为端点。将每个引擎绑定到容器可以访问的地址，并在`ALLOW_PRIVATE_NETWORK`中允许该主机和端口。bot容器中的`127.0.0.1`指向bot容器本身。如果本地服务仍在加载模型，请等待其健康检查通过后再运行`/voice join`。参阅[本地语音识别](/self-hosting/local-endpoints/speech-to-text/)和[本地语音合成](/self-hosting/local-endpoints/text-to-speech/)指南。
+
+如果预热通过但bot无法连接或听不到声音，请检查容器网络是否允许Discord语音UDP流量。运行`docker compose logs tomoribot`查看bot错误。容器健康检查只确认进程正在运行。
+
 ## 单台宿主机上的可选分片配置
 
 保持`SHARD_COUNT`和`SHARD_IDS`不设置即为默认模式：由单个进程接管启动时Discord建议的所有分片。小型实例通常会收到1个分片。此模式不使用分片租约或缓存失效监听器，多个分片可以共用同一进程。

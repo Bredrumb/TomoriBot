@@ -4,6 +4,10 @@ import { humanizerSettingsFromDegree } from "@/constants/humanizer";
 import type { ContextPart, StructuredContextItem } from "@/types/misc/context";
 import type { RawStreamChunk, StreamContext } from "@/types/stream/interfaces";
 import { StreamOrchestrator } from "@/utils/discord/streamOrchestrator";
+import {
+  initializeOpenRouterCapabilityCache,
+  resetOpenRouterCapabilityCache,
+} from "@/utils/cache/openrouterCapabilityCache";
 import { sumTurnUsage } from "@/utils/text/tokenEstimate";
 import { log } from "@/utils/misc/logger";
 import { reportStreamProviderFailure } from "@/utils/provider/providerErrorMetrics";
@@ -86,6 +90,48 @@ it("sends extra-high effort through OpenRouter's reasoning field", async () => {
     expect(bodies[0]?.reasoning).toEqual({ effort: "xhigh" });
   } finally {
     fetchStub.mockRestore();
+  }
+});
+
+it("uses the lowest advertised effort when OpenRouter reasoning is mandatory", async () => {
+  const cases = [
+    { id: "example/optional", reasoning: { mandatory: false }, expected: "none" },
+    {
+      id: "example/minimal",
+      reasoning: { mandatory: true, supported_efforts: ["high", "minimal", "low"] },
+      expected: "minimal",
+    },
+    { id: "example/low", reasoning: { mandatory: true, supported_efforts: ["medium", "low"] }, expected: "low" },
+    { id: "example/fixed", reasoning: { mandatory: true }, expected: undefined },
+    { id: "example/no-reasoning", reasoning: undefined, expected: undefined },
+  ];
+  const bodies: Array<Record<string, unknown>> = [];
+  const fetchStub = stubGlobalFetch((_input, init) => {
+    if (!init?.body) {
+      return Response.json({
+        data: cases.map(({ id, reasoning }) => ({
+          id,
+          reasoning,
+          supported_parameters: reasoning ? ["reasoning"] : [],
+        })),
+      });
+    }
+    bodies.push(JSON.parse(String(init.body)) as Record<string, unknown>);
+    return makeSseResponse(["[DONE]"]);
+  });
+  try {
+    await initializeOpenRouterCapabilityCache();
+    for (const { id } of cases) {
+      for await (const _chunk of new OpenrouterStreamAdapter().startStream(
+        { ...makeStreamConfig(), model: id },
+        makeStreamContext(),
+      )) {
+      }
+    }
+    expect(bodies.map((body) => body.reasoning)).toEqual(cases.map(({ expected }) => expected && { effort: expected }));
+  } finally {
+    fetchStub.mockRestore();
+    resetOpenRouterCapabilityCache();
   }
 });
 

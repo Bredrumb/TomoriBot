@@ -1,0 +1,472 @@
+import { Readable } from "node:stream";
+import { AudioPlayerStatus, createAudioResource, StreamType } from "@discordjs/voice";
+import OpusScript from "opusscript";
+import { Events, SnowflakeUtil, type Guild, type GuildMember, type VoiceChannel } from "discord.js";
+import { CooldownType, type UserRow } from "@/types/db/schema";
+import {
+  type GeminiLiveCredential,
+  GeminiLiveSetupError,
+  openGeminiLive,
+  resolveLiveCredential,
+} from "@/providers/google/geminiLive";
+import { enforceGlobalRateLimit, rejectOnMessageTriggerCooldown } from "@/utils/chat/admissionGuards";
+import { cooldownRepository } from "@/utils/db/repositories/CooldownRepository";
+import { reserveTextQuota, releaseTextQuota } from "@/utils/quota/textQuotaManager";
+import { createVoiceOpusDecoder, downsample48To16 } from "@/utils/voice/audio";
+import { checkVoiceJoinAccess, checkVoiceJoinPrivacy } from "@/utils/voice/voiceJoinReadiness";
+import { voiceRoomHumanIds } from "@/utils/voice/voiceRoom";
+import {
+  isVoiceRoomReady,
+  openVoiceRoom,
+  startVoiceSession,
+  stopVoicePlayback,
+  stopVoiceSession,
+  type VoiceSession,
+} from "@/utils/voice/voiceSession";
+import { prepareVoiceAdmission } from "@/utils/voice/voiceAdmission";
+import { LiveVoiceDiagnostics, type LiveReplyTiming } from "@/utils/voice/liveVoiceDiagnostics";
+import { OPUS_SILENCE_FRAME } from "@/utils/voice/turnEndpointer";
+import { getCachedBlacklistStatus } from "@/utils/cache/userCache";
+import { localizer } from "@/utils/text/localizer";
+import { log } from "@/utils/misc/logger";
+
+const INPUT_PAUSE_MS = 500;
+const MAX_PENDING_PACKETS = 150;
+const INPUT_BATCH_PACKETS = 5;
+const MAX_QUEUED_OUTPUT_FRAMES = 3_000;
+const LIVE_FRAME_SAMPLES = 480;
+const LIVE_FRAME_BYTES = LIVE_FRAME_SAMPLES * 2;
+
+class LivePlayback {
+  private encoder = new OpusScript(24_000, 1, OpusScript.Application.VOIP);
+  private stream?: Readable;
+  private tail = Buffer.alloc(0);
+
+  private playingReply?: LiveReplyTiming;
+  private frameOwners?: WeakMap<Buffer, LiveReplyTiming>;
+  private restoreDispatch?: () => void;
+
+  constructor(
+    private session: VoiceSession,
+    diagnostics?: LiveVoiceDiagnostics,
+  ) {
+    if (!diagnostics) return;
+    const owners = new WeakMap<Buffer, LiveReplyTiming>();
+    this.frameOwners = owners;
+    const connection = session.connection;
+    const prepare = connection.prepareAudioPacket;
+    const dispatch = connection.dispatchAudio;
+    let prepared: LiveReplyTiming | undefined;
+    const onPrepare = (packet: Buffer) => {
+      prepared = owners.get(packet);
+      return prepare.call(connection, packet);
+    };
+    const onDispatch = () => {
+      const sent = dispatch.call(connection);
+      if (sent && prepared) {
+        if (prepared.firstDispatch === undefined) {
+          prepared.firstDispatch = performance.now();
+          prepared.ping = connection.ping;
+        }
+        prepared.dispatchedFrames++;
+      }
+      prepared = undefined;
+      return sent;
+    };
+    connection.prepareAudioPacket = onPrepare;
+    connection.dispatchAudio = onDispatch;
+    this.restoreDispatch = () => {
+      if (connection.prepareAudioPacket === onPrepare) connection.prepareAudioPacket = prepare;
+      if (connection.dispatchAudio === onDispatch) connection.dispatchAudio = dispatch;
+    };
+  }
+
+  append(data: Buffer, reply?: LiveReplyTiming) {
+    if (!this.stream) {
+      this.playingReply = reply;
+      this.stream = new Readable({ objectMode: true, read() {} });
+      this.session.player.play(createAudioResource(this.stream, { inputType: StreamType.Opus }));
+    }
+    const pcm = Buffer.concat([this.tail, data]);
+    let offset = 0;
+    while (offset + LIVE_FRAME_BYTES <= pcm.length) {
+      if (this.stream.readableLength >= MAX_QUEUED_OUTPUT_FRAMES) throw new Error("Live playback queue full");
+      const packet = Buffer.from(
+        this.encoder.encode(pcm.subarray(offset, offset + LIVE_FRAME_BYTES), LIVE_FRAME_SAMPLES),
+      );
+      if (reply) this.frameOwners?.set(packet, reply);
+      this.stream.push(packet);
+      if (reply) reply.queuedFrames = Math.max(reply.queuedFrames, this.stream.readableLength);
+      offset += LIVE_FRAME_BYTES;
+    }
+    this.tail = pcm.subarray(offset);
+  }
+
+  finish(reply?: LiveReplyTiming) {
+    if (this.tail.length) this.append(Buffer.alloc(LIVE_FRAME_BYTES - this.tail.length), reply);
+    this.stream?.push(null);
+    this.stream = undefined;
+  }
+
+  interrupt(bargeIn = false) {
+    if (bargeIn && this.playingReply && this.session.player.state.status !== AudioPlayerStatus.Idle) {
+      this.playingReply.localStop = performance.now();
+    }
+    this.playingReply = undefined;
+    stopVoicePlayback(this.session);
+    this.stream?.destroy();
+    this.stream = undefined;
+    this.tail = Buffer.alloc(0);
+  }
+
+  close() {
+    this.interrupt();
+    this.restoreDispatch?.();
+    this.encoder.delete();
+  }
+}
+
+async function livePayerUnchanged(credential: GeminiLiveCredential) {
+  const latest = await resolveLiveCredential(credential.serverId, credential.userId);
+  return latest?.source === credential.source && latest.ciphertext.equals(credential.ciphertext);
+}
+
+async function admitLiveInput(
+  call: VoiceSession,
+  speakerId: string,
+  personaId: number,
+  credential: GeminiLiveCredential,
+  current: () => boolean,
+  send: (canTrigger: () => Promise<boolean>) => boolean,
+) {
+  const access = await prepareVoiceAdmission(
+    call,
+    { kind: "mic", userId: speakerId, signal: call.room.controller.signal },
+    ++call.turnSeq,
+  );
+  if (!access || access.personaId !== personaId || !(await livePayerUnchanged(credential))) {
+    stopVoiceSession(call.guildId, call);
+    return false;
+  }
+  if (!current()) return false;
+  const { guild, speaker: member, voiceChannel: room, mainPersona: persona, locale } = access;
+  const ok = await enforceGlobalRateLimit({
+    userDiscId: speakerId,
+    serverDiscId: guild.id,
+    channel: room,
+    guild,
+    client: room.client,
+    messageId: SnowflakeUtil.generate().toString(),
+    notifyUser: false,
+  });
+  if (!ok) return false;
+  if (credential.source === "personal") return (await access.canTrigger()) && current() && send(access.canTrigger);
+  const cooldownType = access.mainPersona.config.cooldown_type ?? CooldownType.OFF;
+  if (
+    await rejectOnMessageTriggerCooldown({
+      serverDiscId: guild.id,
+      userDiscId: speakerId,
+      channelId: room.id,
+      cooldownType,
+      member,
+      isAutochatOverride: access.isAutochatOverride,
+      author: member.user,
+      locale,
+      botName: persona.persona_nickname,
+      notifyUser: false,
+    })
+  )
+    return false;
+  const quota = await reserveTextQuota(persona.server_id, speakerId);
+  if (!quota.allowed) return false;
+  let sent = false;
+  try {
+    if (!(await access.canTrigger()) || !current()) return false;
+    sent = send(access.canTrigger);
+    if (sent)
+      await cooldownRepository.setMessageTriggerCooldownWithWhitelist(
+        guild.id,
+        speakerId,
+        room.id,
+        cooldownType,
+        access.mainPersona.config.cooldown_length ?? 5,
+        member,
+      );
+    return sent;
+  } finally {
+    if (!sent && quota.reservation) await releaseTextQuota(persona.server_id, speakerId, quota.reservation);
+  }
+}
+
+export async function joinGeminiLiveRoom(
+  room: VoiceChannel,
+  member: GuildMember,
+  user: UserRow,
+  interactionId: string,
+  locale: string,
+  signal: AbortSignal,
+  canStart: () => boolean,
+  diagnosticsStartedAt?: number,
+): Promise<string[]> {
+  const diagnostics =
+    diagnosticsStartedAt === undefined ? undefined : new LiveVoiceDiagnostics(room, locale, diagnosticsStartedAt);
+  const guild = room.guild;
+  const solo = () => {
+    const people = voiceRoomHumanIds(room);
+    return people.length === 1 && people[0] === member.id && member.voice.channelId === room.id && !member.voice.deaf;
+  };
+  if (!solo()) return ["live_solo"];
+  const check = () => checkVoiceJoinAccess(room, member, user, interactionId, !!diagnostics, true);
+  const initial = await check();
+  if (!initial.context || initial.issues.length || initial.sendBlock)
+    return initial.issues.length ? initial.issues : ["room_restricted"];
+  const { persona, userId } = initial.context;
+  const credential = await resolveLiveCredential(persona.server_id, userId);
+  if (!credential) return ["live_key"];
+  if (credential.source === "server") {
+    if (await initial.context.serverRouteOnCooldown()) return ["caller_cooldown"];
+    const quota = await reserveTextQuota(persona.server_id, member.id);
+    if (!quota.allowed) return ["text_spend"];
+    if (quota.reservation) await releaseTextQuota(persona.server_id, member.id, quota.reservation);
+  }
+  if (!canStart() || !solo()) return ["setup_changed"];
+  const instructions = [
+    `You are ${persona.persona_nickname} in a Discord voice call. Answer conversationally.`,
+    persona.persona_prompt,
+    ...persona.attribute_list,
+  ]
+    .filter(Boolean)
+    .join("\n");
+  let session: VoiceSession | undefined;
+  let playback: LivePlayback | undefined;
+  let listening = false;
+  let modelSpeaking = false;
+  let discardModelTurn = false;
+  const bargeIn = () => {
+    discardModelTurn = modelSpeaking;
+    playback?.interrupt(true);
+  };
+  const stop = () => {
+    if (session) stopVoiceSession(guild.id, session);
+  };
+  const live = await openGeminiLive(credential, instructions, persona.gemini_live_voice_name ?? undefined, signal, {
+    diagnostics,
+    audio: (pcm) => {
+      const reply = diagnostics?.audio(pcm.length);
+      modelSpeaking = true;
+      if (!discardModelTurn && listening && session && isVoiceRoomReady(session)) playback?.append(pcm, reply);
+    },
+    interrupt: () => {
+      diagnostics?.interrupted();
+      modelSpeaking = false;
+      discardModelTurn = false;
+      playback?.interrupt();
+    },
+    complete: () => {
+      modelSpeaking = false;
+      discardModelTurn = false;
+      playback?.finish(diagnostics?.activeReply);
+    },
+    closed: stop,
+  }).catch((error: unknown) => (error instanceof GeminiLiveSetupError ? error.issue : ("live_failed" as const)));
+  if (typeof live === "string") return [live];
+  try {
+    const latest = await check();
+    const privacy = await checkVoiceJoinPrivacy(room, member.id);
+    if (privacy.issue) return [privacy.issue];
+    if (
+      latest.sendBlock ||
+      latest.issues.length ||
+      latest.context?.persona.persona_id !== persona.persona_id ||
+      latest.context.persona.gemini_live_voice_name !== persona.gemini_live_voice_name ||
+      !(await livePayerUnchanged(credential)) ||
+      !canStart() ||
+      !solo() ||
+      live.closed
+    )
+      return ["setup_changed"];
+    if (diagnostics) diagnostics.discordStart = performance.now();
+    const call = startVoiceSession({
+      client: room.client,
+      voiceChannel: room,
+      signal,
+      diagnostics: !!diagnostics,
+      minimal: true,
+      members: privacy.levels,
+    });
+    session = call;
+    const decoder = createVoiceOpusDecoder();
+    playback = new LivePlayback(call, diagnostics);
+    const current = () =>
+      listening &&
+      !live.closed &&
+      !call.destroyed &&
+      isVoiceRoomReady(call) &&
+      call.room.members.size === 1 &&
+      typeof call.room.members.get(member.id) === "number" &&
+      member.voice.channelId === room.id &&
+      !member.voice.serverMute &&
+      !member.voice.deaf;
+    let pause: ReturnType<typeof setTimeout> | undefined;
+    type Burst = {
+      timing?: ReturnType<LiveVoiceDiagnostics["startInput"]>;
+      pending: Buffer[];
+      check?: () => Promise<boolean>;
+      ended: boolean;
+      flushing: boolean;
+    };
+    let input: Burst | undefined;
+    let admitting = false;
+    const admit = async (send: (canTrigger: () => Promise<boolean>) => boolean) => {
+      if (!current() || admitting) return false;
+      admitting = true;
+      try {
+        return await admitLiveInput(call, member.id, persona.persona_id, credential, current, send);
+      } catch (error) {
+        log.warn("Gemini Live speaker admission failed", error, { serverId: persona.server_id });
+        return false;
+      } finally {
+        admitting = false;
+      }
+    };
+    const audio = (frames: Buffer[], timing: Burst["timing"]) => {
+      const pcm = downsample48To16(decoder.decode(frames));
+      if (!pcm.length) return;
+      const sent = live.send({
+        audio: {
+          mimeType: "audio/pcm;rate=16000",
+          data: Buffer.from(pcm.buffer, pcm.byteOffset, pcm.byteLength).toString("base64"),
+        },
+      });
+      if (sent && timing) {
+        timing.uploads++;
+        timing.inputBytes += pcm.byteLength;
+        timing.firstUpload ??= performance.now();
+      }
+    };
+    const flush = async (burst: Burst) => {
+      if (!burst.check || burst.flushing) return;
+      burst.flushing = true;
+      try {
+        while (burst.pending.length && (burst.ended || burst.pending.length >= INPUT_BATCH_PACKETS)) {
+          if (!(await burst.check()) || (await getCachedBlacklistStatus(guild.id, member.id)) || !current())
+            return stop();
+          audio(burst.pending.splice(0), burst.timing);
+        }
+        if (burst.ended) {
+          const sent = live.send({ activityEnd: {} });
+          if (sent && burst.timing) diagnostics?.commit(burst.timing);
+          input = undefined;
+        }
+      } catch (error) {
+        log.warn("Gemini Live microphone stream stopped", error, { serverId: persona.server_id });
+        stop();
+      } finally {
+        burst.flushing = false;
+      }
+    };
+    const endInput = () => {
+      if (!input) return;
+      input.ended = true;
+      void flush(input);
+    };
+    call.live = {
+      speakerId: member.id,
+      packet(frame) {
+        if (!current() || (admitting && !input) || frame.equals(OPUS_SILENCE_FRAME)) return;
+        clearTimeout(pause);
+        pause = setTimeout(endInput, INPUT_PAUSE_MS);
+        if (input) {
+          input.ended = false;
+          if (input.pending.length >= MAX_PENDING_PACKETS) return stop();
+          if (input.timing) input.timing.lastPacket = performance.now();
+          input.pending.push(frame);
+          void flush(input);
+          return;
+        }
+        const burst: Burst = {
+          timing: diagnostics?.startInput("microphone"),
+          pending: [frame],
+          ended: false,
+          flushing: false,
+        };
+        input = burst;
+        void admit((canTrigger) => {
+          if (!live.send({ activityStart: {} })) return false;
+          if (burst.timing) burst.timing.admitted = performance.now();
+          burst.check = canTrigger;
+          bargeIn();
+          audio(burst.pending, burst.timing);
+          burst.pending.length = 0;
+          if (burst.ended) endInput();
+          return true;
+        }).then((ok) => {
+          if (!ok) stop();
+        });
+      },
+      say: (text) => {
+        if (input) return Promise.resolve(false);
+        const timing = diagnostics?.startInput("typed");
+        return admit(() => {
+          if (timing) timing.admitted = performance.now();
+          bargeIn();
+          live.text(text);
+          if (timing && !live.closed) diagnostics?.commit(timing);
+          return !live.closed;
+        });
+      },
+    };
+    const shardLost = (id: number) => {
+      if (id === guild.shardId) stop();
+    };
+    const disconnected = (_event: unknown, id: number) => shardLost(id);
+    const unavailable = (lost: Guild) => {
+      if (lost.id === guild.id) stop();
+    };
+    call.client.on(Events.ShardDisconnect, disconnected);
+    call.client.on(Events.ShardReconnecting, shardLost);
+    call.client.on(Events.GuildUnavailable, unavailable);
+    call.player.on("error", stop);
+    call.room.controller.signal.addEventListener(
+      "abort",
+      () => {
+        const report = listening ? diagnostics : undefined;
+        listening = false;
+        call.client.off(Events.ShardDisconnect, disconnected);
+        call.client.off(Events.ShardReconnecting, shardLost);
+        call.client.off(Events.GuildUnavailable, unavailable);
+        clearTimeout(pause);
+        decoder.close();
+        playback?.close();
+        live.close();
+        if (report) void report.postReport();
+      },
+      { once: true },
+    );
+    const canListen = () => !signal.aborted && !live.closed && solo();
+    if (!(await openVoiceRoom(call, room, false, locale, { attemptSignal: signal, canListen })))
+      return ["failed_description"];
+    if (diagnostics) diagnostics.discordReady = performance.now();
+    const notice = localizer(
+      locale,
+      credential.source === "server"
+        ? "commands.voice.join.live_notice_server"
+        : "commands.voice.join.live_notice_personal",
+    );
+    await room.send({
+      content: diagnostics
+        ? [notice, localizer(locale, "commands.voice.diagnostics.join_notice", { room: `<#${room.id}>` })].join("\n")
+        : notice,
+      allowedMentions: { parse: [] },
+    });
+    if (!canListen() || !isVoiceRoomReady(call)) return ["setup_changed"];
+    if (diagnostics) diagnostics.listeningAt = performance.now();
+    listening = true;
+    return [];
+  } finally {
+    if (!listening) {
+      stop();
+      live.close();
+    }
+  }
+}

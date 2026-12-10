@@ -1,4 +1,5 @@
 import type { SQL } from "bun";
+import { voiceNamingPreferences } from "@/utils/cache/voiceContextRows";
 import {
   type AddressingStyle,
   addressingStyleSchema,
@@ -100,9 +101,21 @@ class UserNamingRepository {
         await this.savePreferenceInTransaction(tx, userId, batch.persona.personaLineageId, batch.persona.patch);
       }
     });
+    if (batch.persona) voiceNamingPreferences.invalidate(userId);
   }
 
-  async loadPreferences(pairs: UserPersonaNamingPair[]): Promise<Map<string, UserPersonaNamingPreference>> {
+  async loadPreferences(
+    pairs: UserPersonaNamingPair[],
+    cache?: "voice",
+  ): Promise<Map<string, UserPersonaNamingPreference>> {
+    if (cache === "voice" && pairs.length === 1) {
+      const [{ userId, personaLineageId }] = pairs;
+      return voiceNamingPreferences.read(userId, personaLineageId, () => this.queryPreferences(pairs));
+    }
+    return this.queryPreferences(pairs);
+  }
+
+  private async queryPreferences(pairs: UserPersonaNamingPair[]): Promise<Map<string, UserPersonaNamingPreference>> {
     const uniquePairs = Array.from(
       new Map(pairs.map((pair) => [userPersonaNamingPairKey(pair.userId, pair.personaLineageId), pair])).values(),
     );
@@ -155,7 +168,9 @@ class UserNamingRepository {
     }
 
     try {
-      return await sql.begin((tx) => this.savePreferenceInTransaction(tx, userId, personaLineageId, patch));
+      const saved = await sql.begin((tx) => this.savePreferenceInTransaction(tx, userId, personaLineageId, patch));
+      voiceNamingPreferences.invalidate(userId);
+      return saved;
     } catch (error) {
       log.error("Failed to save a user persona naming preference", error);
       return null;

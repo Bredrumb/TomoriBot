@@ -183,3 +183,5 @@ OpenCode Go (`https://opencode.ai/zen/go/v1`) 和OpenCode Zen (`https://opencode
 | OpenRouter 轉錄模型 | 否 | ✅ |
 
 本機語音引擎包含在[自架](/zh-TW/self-hosting/) 中。內建的網路搜尋和URL讀取，請參閱[工具和擴充功能](/features/capabilities/tools-and-extensions/web-search/)。
+
+為自訂端點取一個能在選單和語音報告中辨認的標籤。例如將WhisperX伺服器標為`whisperx`，選擇OpenAI相容轉錄，並輸入它提供的模型，例如`large-v3-turbo`。自訂語音及轉錄端點僅限伺服器使用。

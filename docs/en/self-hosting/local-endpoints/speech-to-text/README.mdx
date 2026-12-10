@@ -9,13 +9,7 @@ aiGenerated: true
 
 import { CardGrid, LinkCard } from "@astrojs/starlight/components";
 
-Transcribe voice messages and audio attachments locally so TomoriBot can understand spoken audio in chat without sending recordings to third-party cloud APIs.
-
-TomoriBot treats speech-to-text as the `transcription` custom endpoint capability. Audio attachments are transcribed in the background and added to conversation context when an active transcription endpoint exists.
-
-Visible transcript posting is separate. `/config` > Behavior > Notice Behavior > `Speech Transcripts`
-controls whether transcripts appear in chat. When off (the default), incoming transcripts still reach
-conversation context. The notice visibility controls affect failure notices separately.
+Transcribe audio attachments and microphone input with a local speech-to-text engine.
 
 ## Available engines
 
@@ -36,13 +30,15 @@ conversation context. The notice visibility controls affect failure notices sepa
 4. Open `/config` > Models > Switch Models and select the registered endpoint under `Speech to Text`.
 
 The transcription selection is independent of `TTS (Voice Design)` and `TTS (Voice Clone)`.
-Adding Google or OpenRouter speech models does not configure incoming transcription.
+Choose a model that supports the language you plan to speak. If your endpoint has a language
+hint configured, TomoriBot sends it with the audio. Check your engine's guide for support.
 
 ## Transcript flow
 
-When a transcription endpoint is active, TomoriBot reads supported audio attachments in the background and adds the transcript to chat context. No persona assignment is needed.
-
-Enable `Speech Transcripts` in `/config` > Behavior > Notice Behavior if you also want transcripts
-posted visibly in chat.
+Try the endpoint with an audio attachment, then use the
+[voice chat setup](/features/capabilities/media-generation/tts-and-stt/#talk-in-a-voice-channel)
+for microphone input. If `/voice join` reports a transcription error, check that the server is
+ready and the bot can reach the registered URL. For Docker or a separately hosted bot, see
+[network access for local endpoints](/self-hosting/local-endpoints/proxies-and-remote-access/).
 
 ElevenLabs users should choose `Add New Provider` and `ElevenLabs` in `/providers`; its key selects `scribe_v3` when nothing else transcribes.

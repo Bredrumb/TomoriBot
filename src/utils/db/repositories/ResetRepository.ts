@@ -2,6 +2,7 @@
 // migrations.
 
 import type { SQL } from "bun";
+import { voiceNamingPreferences } from "@/utils/cache/voiceContextRows";
 import { sql } from "@/utils/db/client";
 
 // Identity columns stay untouched and updated_at is excluded from DEFAULT because reset sets it to the current time
@@ -131,6 +132,7 @@ export const SERVER_SINGLETON_RESET_TABLES: readonly SingletonResetClassificatio
     table: "server_speech_configs",
     reset: [
       "voice_transcript_chat_mode",
+      "voice_reply_speaker_turns",
       "chatterbox_turbo_enabled",
       "chatterbox_cfg_weight",
       "chatterbox_exaggeration",
@@ -141,6 +143,9 @@ export const SERVER_SINGLETON_RESET_TABLES: readonly SingletonResetClassificatio
       "speech_design_model_id",
       "speech_clone_model_id",
       "transcription_model_id",
+      "voice_llm_id",
+      "voice_stt_connection_id",
+      "voice_tts_connection_id",
     ],
   },
   {
@@ -412,6 +417,7 @@ class ResetRepository {
         INSERT INTO server_speech_configs (server_id) VALUES (${serverId})
         ON CONFLICT (server_id) DO UPDATE SET
           voice_transcript_chat_mode = DEFAULT,
+          voice_reply_speaker_turns = DEFAULT,
           chatterbox_turbo_enabled = DEFAULT,
           chatterbox_cfg_weight = DEFAULT,
           chatterbox_exaggeration = DEFAULT,
@@ -567,10 +573,8 @@ class ResetRepository {
     });
   }
 
-  // Deliberately omits cache invalidation: callers use the returned user Discord ID and spotlight server IDs to
-  // invalidate caches after commit.
   async resetPersonalConfiguration(userId: number): Promise<PersonalResetResult | null> {
-    return await sql.begin(async (tx: SQL) => {
+    const result = await sql.begin(async (tx: SQL) => {
       const [user] = await tx<Array<{ user_disc_id: string }>>`
         UPDATE users
         SET
@@ -619,6 +623,8 @@ class ResetRepository {
         affectedServerIds,
       };
     });
+    if (result) voiceNamingPreferences.invalidate(userId);
+    return result;
   }
 }
 

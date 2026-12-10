@@ -63,6 +63,9 @@ export async function appendDialogueHistoryContext(params: {
   convertMentions: MentionConverter;
 }): Promise<void> {
   const totalMessages = params.simplifiedMessageHistory.length;
+  // A depth-anchored note has nowhere to land when the window is shorter than its depth, which a spoken
+  // reply's single-turn window routinely is, so the depth is pulled into the window instead of dropped.
+  const clampNoteDepth = (depth: number) => Math.min(depth, Math.max(0, totalMessages - 1));
   const configuredMessageFetchLimit = normalizeMessageFetchLimit(params.tomoriConfig.message_fetch_limit);
   const effectiveMediaWindow = Math.min(memoryGuard.getMediaWindow(), configuredMessageFetchLimit);
   const mediaWindowCutoff = totalMessages - effectiveMediaWindow;
@@ -110,17 +113,17 @@ export async function appendDialogueHistoryContext(params: {
     );
 
   if (personaNoteText) {
-    const depth = params.tomoriState?.context_note_depth ?? 0;
+    const depth = clampNoteDepth(params.tomoriState?.context_note_depth ?? 0);
     activeNotes.push(await savedNoteInsert("persona_note", personaNoteText, depth));
   }
   if (channelNoteText) {
-    const depth = params.channelContextNote?.depth ?? 0;
+    const depth = clampNoteDepth(params.channelContextNote?.depth ?? 0);
     activeNotes.push(await savedNoteInsert("channel_note", channelNoteText, depth));
   }
   if (activeNotes.length === 0) {
     const globalNoteText = params.tomoriConfig.context_note?.trim() || null;
     if (globalNoteText) {
-      const depth = params.tomoriConfig.context_note_depth ?? 0;
+      const depth = clampNoteDepth(params.tomoriConfig.context_note_depth ?? 0);
       activeNotes.push(await savedNoteInsert("global_note", globalNoteText, depth));
     }
   }
@@ -259,6 +262,20 @@ export async function appendDialogueHistoryContext(params: {
     total: totalMessages,
     flush: true,
   });
+}
+
+export function sliceToRecentSpeakerTurns(
+  messages: SimplifiedMessageForContext[],
+  turns: number,
+): SimplifiedMessageForContext[] {
+  if (messages.length < 2 || turns < 1) return messages;
+  const speakerOf = (message: SimplifiedMessageForContext) => String(message.authorPersonaId ?? message.authorId);
+  const starts: number[] = [];
+  for (let index = 0; index < messages.length; index++) {
+    if (index === 0 || speakerOf(messages[index]) !== speakerOf(messages[index - 1])) starts.push(index);
+  }
+  if (starts.length <= turns) return messages;
+  return messages.slice(starts[starts.length - turns]);
 }
 
 function appendStickerHintPart(params: {

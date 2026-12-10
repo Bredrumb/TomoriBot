@@ -35,3 +35,5 @@ TomoriBot 會保留她參與的對話的短期記憶。伺服器設定預設啟�
 `/refresh` 會清除目前頻道的記憶。
 
 在摘要或分類中使用 `{@userId}`，會在 TomoriBot 回想時插入該成員目前的人格專屬暱稱。請參閱[提示詞巨集](/features/prompt-macros/#refer-to-a-specific-discord-user)。
+
+口頭回覆使用近期通話歷史，也會加入語音頻道的短期記憶供日後文字聊天使用。口頭回覆觸發摘要更新的頻率是文字回覆的一半。

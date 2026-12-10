@@ -221,7 +221,7 @@ export class AnthropicProvider
         mcpFunctionNames: availableMcpFunctionNames,
         mcpToolFamilies,
         totalCount,
-      } = await getAvailableToolsWithMCP("anthropic", toolStateForContext);
+      } = await getAvailableToolsWithMCP("anthropic", toolStateForContext, streamingContext);
 
       let finalBuiltInTools = applyStreamContextAvailability({
         providerLabel: "Anthropic provider",
@@ -262,7 +262,11 @@ export class AnthropicProvider
     return DEFAULT_ANTHROPIC_MODEL;
   }
 
-  async createConfig(tomoriState: TomoriState, apiKey: string): Promise<AnthropicProviderConfig> {
+  async createConfig(
+    tomoriState: TomoriState,
+    apiKey: string,
+    streamingContext?: StreamingContext,
+  ): Promise<AnthropicProviderConfig> {
     const samplingParams = buildActiveSamplingParams(tomoriState.config);
     const config: AnthropicProviderConfig = {
       model: tomoriState.llm.llm_codename,
@@ -275,7 +279,7 @@ export class AnthropicProvider
     };
 
     if (resolveToolsEnabled(tomoriState, tomoriState.llm.has_tools)) {
-      config.tools = await this.getTools(tomoriState);
+      config.tools = await this.getTools(tomoriState, streamingContext);
     }
 
     return config;

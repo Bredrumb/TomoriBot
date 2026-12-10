@@ -1468,7 +1468,7 @@ class LlmProviderRepository implements IRepository<LlmProviderExportShape> {
           );
         }
       }
-      return await sql.begin(async (tx) => {
+      const updated = await sql.begin(async (tx) => {
         const owned = await tx<Array<{ connection_id: number }>>`
           SELECT connection_id
           FROM custom_endpoint_connections
@@ -1501,6 +1501,10 @@ class LlmProviderRepository implements IRepository<LlmProviderExportShape> {
         }
         return true;
       });
+      if (updated && params.label) {
+        for (const id of params.connectionIds) rememberCustomProviderLabel(buildCustomProviderName(id), params.label);
+      }
+      return updated;
     } catch (error) {
       log.error(`Error updating custom endpoint group for server ${params.serverId}:`, error);
       return false;
@@ -1535,7 +1539,7 @@ class LlmProviderRepository implements IRepository<LlmProviderExportShape> {
           );
         }
       }
-      return await sql.begin(async (tx) => {
+      const updated = await sql.begin(async (tx) => {
         const owned = await tx<Array<{ connection_id: number }>>`
           SELECT connection_id
           FROM custom_endpoint_connections
@@ -1569,6 +1573,10 @@ class LlmProviderRepository implements IRepository<LlmProviderExportShape> {
         }
         return true;
       });
+      if (updated && params.label) {
+        for (const id of params.connectionIds) rememberCustomProviderLabel(buildCustomProviderName(id), params.label);
+      }
+      return updated;
     } catch (error) {
       log.error(`Error updating custom endpoint group for user ${params.userId}:`, error);
       return false;

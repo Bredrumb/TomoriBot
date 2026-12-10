@@ -7,6 +7,7 @@ import { resolveEffectiveUserNaming } from "@/utils/text/userNaming";
 import { isBridgeUserId } from "@/utils/bridges";
 import { isMessageProxyIdentityUserId } from "@/utils/messageProxy/identityUserId";
 import { normalizeParticipantAlias } from "@/utils/text/participants/aliases";
+import { levenshteinDistance } from "@/utils/text/editDistance";
 import type { TomoriState } from "@/types/db/schema";
 import {
   collectParticipantTargetIndex,
@@ -109,7 +110,8 @@ type ResolvedChannelTarget = {
     | "thread_name"
     | "qualified_thread_name"
     | "forum_parent_name"
-    | "normalized_name";
+    | "normalized_name"
+    | "spoken_name";
 };
 
 type AmbiguousChannelTarget = {
@@ -131,6 +133,9 @@ type NotFoundChannelTarget = {
 export type ChannelTargetResolution = ResolvedChannelTarget | AmbiguousChannelTarget | NotFoundChannelTarget;
 
 type GuildSearchStage = "guild_display_name" | "global_name" | "username";
+const MAX_SPOKEN_CHANNEL_EDITS = 3;
+const SPOKEN_CHANNEL_EDIT_FRACTION = 4;
+const SPOKEN_CHANNEL_AMBIGUITY_MARGIN = 1;
 const CHANNEL_ID_SUFFIX_PATTERN = /\s*\(ID:\s*(\d{17,20})\)\s*$/iu;
 
 function normalizeChannelLookupValue(value: string): string {
@@ -854,7 +859,11 @@ async function getActiveThreadTargets(guild: Guild): Promise<GuildTextBasedChann
     .map((thread) => thread as GuildTextBasedChannel);
 }
 
-export async function resolveChannelTarget(input: string, context: ToolContext): Promise<ChannelTargetResolution> {
+export async function resolveChannelTarget(
+  input: string,
+  context: ToolContext,
+  spokenCanView?: (channel: GuildTextBasedChannel) => Promise<boolean>,
+): Promise<ChannelTargetResolution> {
   const rawInput = input.trim();
   const parsableInput = unwrapInlineCodeDelimiters(rawInput);
   const { explicitId, strippedInput } = extractExplicitChannelId(parsableInput);
@@ -911,13 +920,15 @@ export async function resolveChannelTarget(input: string, context: ToolContext):
     }
   }
 
+  const isNameCandidate = spokenCanView ? isSpokenChannelTarget : isGuildTextTarget;
+
   // Check context for a uniquely shown channel ID before searching by name so prior disambiguation skips
   // duplicate clarify prompts.
   if (normalizedInput) {
     const contextIds = extractContextChannelIds(normalizedInput, context.contextItems ?? []);
     if (contextIds.length === 1) {
       const channel = await resolveById(contextIds[0]);
-      if (channel) {
+      if (isNameCandidate(channel)) {
         return {
           status: "resolved",
           channel,
@@ -930,7 +941,7 @@ export async function resolveChannelTarget(input: string, context: ToolContext):
 
   const searchChannels = async (fetchFallback: boolean): Promise<ChannelTargetResolution | null> => {
     const textChannels = guild.channels.cache
-      .filter((channel) => isGuildTextTarget(channel) && !isThreadLike(channel))
+      .filter((channel) => isNameCandidate(channel) && !isThreadLike(channel))
       .map((channel) => channel as GuildTextBasedChannel);
 
     const activeThreads = await getActiveThreadTargets(guild);
@@ -1069,7 +1080,7 @@ export async function resolveChannelTarget(input: string, context: ToolContext):
       return searchChannels(false);
     }
 
-    return null;
+    return spokenCanView ? findSpokenChannelTarget(rawInput, [...textChannels, ...activeThreads], spokenCanView) : null;
   };
 
   const searchResult = await searchChannels(true);
@@ -1080,5 +1091,61 @@ export async function resolveChannelTarget(input: string, context: ToolContext):
   return {
     status: "not_found",
     input: rawInput,
+  };
+}
+
+export function isSpokenChannelTarget(channel: unknown): channel is GuildTextBasedChannel {
+  return (
+    isGuildTextTarget(channel) &&
+    (channel.type === ChannelType.GuildText || channel.type === ChannelType.GuildAnnouncement || channel.isThread())
+  );
+}
+
+export function normalizeSpokenChannelName(value: string): string {
+  return value
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/\band\b/gu, "")
+    .replace(/[0-9#*]\uFE0F?\u20E3|[\p{Extended_Pictographic}\p{Emoji_Presentation}]/gu, "")
+    .replace(/[^\p{L}\p{N}\p{M}]|[\uFE0E\uFE0F]/gu, "")
+    .replace(/[\u3041-\u3096\u309D-\u309E]/gu, (kana) => String.fromCharCode(kana.charCodeAt(0) + 0x60));
+}
+
+async function findSpokenChannelTarget(
+  input: string,
+  channels: GuildTextBasedChannel[],
+  canView: (channel: GuildTextBasedChannel) => Promise<boolean>,
+): Promise<ChannelTargetResolution> {
+  const normalized = normalizeSpokenChannelName(input);
+  if (!normalized || isDiscordSnowflake(normalized)) return { status: "not_found", input };
+
+  const ranked = channels.flatMap((channel) => {
+    const candidate = normalizeSpokenChannelName(channel.name);
+    const threshold = Math.min(
+      MAX_SPOKEN_CHANNEL_EDITS,
+      Math.floor(Math.max(normalized.length, candidate.length) / SPOKEN_CHANNEL_EDIT_FRACTION),
+    );
+    if (!candidate || Math.abs(normalized.length - candidate.length) > threshold) return [];
+    const distance = levenshteinDistance(normalized, candidate);
+    return distance <= threshold ? [{ channel, distance }] : [];
+  });
+  ranked.sort((left, right) => left.distance - right.distance);
+
+  const matches: Array<{ channel: GuildTextBasedChannel; label: string; channelName: string }> = [];
+  let bestDistance = Infinity;
+  for (const { channel, distance } of ranked) {
+    if (distance > bestDistance + SPOKEN_CHANNEL_AMBIGUITY_MARGIN || matches.length === 3) break;
+    if (!(await canView(channel))) continue;
+    bestDistance = Math.min(bestDistance, distance);
+    matches.push({ channel, label: formatChannelCandidateLabel(channel), channelName: channel.name });
+  }
+
+  if (matches.length === 0) return { status: "not_found", input };
+  if (matches.length > 1) return { status: "ambiguous", input, ...buildAmbiguousChannelCandidates(matches) };
+  return {
+    status: "resolved",
+    channel: matches[0].channel,
+    displayLabel: matches[0].label,
+    source: "spoken_name",
   };
 }

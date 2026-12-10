@@ -671,6 +671,56 @@ describe("provider panel mutations", () => {
     }
   });
 
+  it("normalizes, clears, and rejects transcription language hints before saving", async () => {
+    const connection = {
+      connection_id: 73,
+      label: "whisperx",
+      capability: "transcription" as const,
+      api_style: "openai-compatible-transcription" as const,
+      endpoint_url: "http://127.0.0.1:8021",
+      requires_auth: false,
+      server_id: 7,
+      user_id: null,
+    };
+    const storedEndpoint = { ...connection, custom_endpoint_id: 42, extra_config: { language: "en" } };
+    const input = {
+      serverDiscId: "guild",
+      state: state(),
+      entryId: "endpoint:73",
+      capability: "transcription" as const,
+      codeName: "large-v3",
+      editingModelId: 42,
+    };
+    const spies = [
+      spyOn(llmProviderRepo, "loadCustomEndpointConnectionById").mockResolvedValue(connection as never),
+      spyOn(llmProviderRepo, "loadCustomEndpointConnectionsForServerResult").mockResolvedValue({
+        connections: [connection],
+        endpoints: [storedEndpoint],
+      } as never),
+      spyOn(llmProviderRepo, "loadCustomEndpointsByIds").mockResolvedValue([storedEndpoint] as never),
+      spyOn(llmProviderRepo, "loadCustomEndpointsByConnectionId").mockResolvedValue([storedEndpoint] as never),
+      spyOn(llmProviderRepo, "loadSavedProviderConfig").mockResolvedValue(null),
+    ];
+    const upsert = spyOn(llmProviderRepo, "upsertCustomEndpoint").mockResolvedValue(null);
+    try {
+      for (const [transcriptionLanguage, expected] of [
+        [" JA ", { language: "ja" }],
+        ["", {}],
+        [undefined, { language: "en" }],
+      ] as const) {
+        await saveProviderModel({ ...input, transcriptionLanguage });
+        expect(upsert.mock.lastCall?.[0].extraConfig).toEqual(expected);
+      }
+      upsert.mockClear();
+      expect((await saveProviderModel({ ...input, transcriptionLanguage: "jp" })).status).toBe(
+        "invalid-transcription-language",
+      );
+      expect(upsert).not.toHaveBeenCalled();
+    } finally {
+      for (const spy of [...spies, upsert]) spy.mockRestore();
+    }
+  });
+
   it("persists the verbatim tool-calling opt-in on both the endpoint and its synthetic model", async () => {
     const connection = {
       connection_id: 73,

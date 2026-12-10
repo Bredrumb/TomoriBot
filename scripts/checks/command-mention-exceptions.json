@@ -78,6 +78,10 @@
       "reason": "Directory path in Azure inspection guide, not a Discord command"
     },
     {
+      "path": "transcribe",
+      "reason": "HTTP route for Parakeet Shadow transcription."
+    },
+    {
       "path": "v1",
       "reason": "HTTP route for local server setups, not a Discord command"
     },

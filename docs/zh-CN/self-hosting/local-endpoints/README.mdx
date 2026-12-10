@@ -33,6 +33,8 @@ import { CardGrid, LinkCard } from "@astrojs/starlight/components";
     description="本地 TTS 引擎（Chatterbox、Qwen3-TTS、IrodoriTTS、Fish S2 Pro、VoxCPM2、CosyVoice 3），用于原生 Discord 语音消息、语音克隆和 VoiceDesign。" />
   <LinkCard title="语音识别" href="/self-hosting/local-endpoints/speech-to-text/"
     description="用 WhisperX、whisper.cpp 或 KoboldCPP 在本地转写音频附件。" />
+  <LinkCard title="语音轮次检测" href="/self-hosting/local-endpoints/turn-detection/"
+    description="检测Discord语音聊天中说话者何时结束一轮发言。" />
 </CardGrid>
 
 ## 网页搜索与抓取
@@ -90,7 +92,7 @@ bun run launch --cosyvoice3
 bun run launch --help
 ```
 
-可用参数：`--searxng`、`--crawl4ai`、`--slopguard`（别名 `--slop-guard`）、`--qwen3tts`、`--chatterbox`、`--irodoritts`、`--voxcpm2`、`--fishs2`、`--cosyvoice3`、`--moss`、`--whisperx`
+可用参数：`--searxng`、`--crawl4ai`、`--slopguard`（别名 `--slop-guard`）、`--qwen3tts`、`--chatterbox`、`--irodoritts`、`--irodori5`、`--voxcpm2`、`--fishs2`、`--cosyvoice3`、`--moss`、`--whisperx`
 
 跑在 Docker 里的服务器（`--searxng`、`--crawl4ai`、`--slopguard`）在首次运行时创建，之后复用。Python 的 TTS 与 STT 服务器需要事先建好各自的 venv；详见[语音合成](/self-hosting/local-endpoints/text-to-speech/)和[语音识别](/self-hosting/local-endpoints/speech-to-text/)下的各篇配置指南。
 

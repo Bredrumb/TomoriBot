@@ -425,7 +425,11 @@ export async function createScheduledTask(args: Record<string, unknown>, context
       }
     }
 
-    const dbResult = await serverScheduleRepository.addReminder({
+    const spoken = context.streamContext?.spokenTurn;
+    if (spoken && context.streamContext?.abortSignal?.aborted) {
+      return { success: false, error: "Spoken task creation was cancelled." };
+    }
+    const creation = serverScheduleRepository.addReminder({
       server_id: tomoriState.server_id,
       channel_disc_id: resolvedChannelId,
       user_discord_id: resolvedTargetUserId,
@@ -442,7 +446,10 @@ export async function createScheduledTask(args: Record<string, unknown>, context
       persona_id: context.tomoriState.persona_id ?? null,
     });
 
+    spoken?.textSource?.taskCreations.push(creation);
+    const dbResult = await creation;
     if (dbResult) {
+      if (dbResult.reminder_id !== undefined) spoken?.recordReminder?.(dbResult.reminder_id);
       log.success(
         `Reminder created (ID: ${dbResult.reminder_id}): "${reminderPurpose}" for ${actualNicknameInDB} (${resolvedTargetUserId}) at ${finalReminderTime.toISOString()}`,
       );

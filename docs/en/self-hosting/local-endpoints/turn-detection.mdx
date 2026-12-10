@@ -1,0 +1,25 @@
+---
+title: "Local Voice Turn Detection"
+sidebar:
+  order: 6
+aiGenerated: true
+---
+
+A local turn detector listens for cues like a sentence's intonation. It helps Tomori decide
+whether to reply or give you more time when the transcript leaves that unclear.
+
+## Run the turn detector
+
+Follow the [Windows or Linux setup](https://github.com/Bredrumb/TomoriBot/tree/main/servers/turn)
+to start the server. VoxTurn is the default and requires a compatible NVIDIA GPU. Choose Smart
+Turn for a CPU-only host or commercial use.
+
+Once `http://127.0.0.1:8023/health` returns 200, set this in TomoriBot's environment and restart it.
+
+```dotenv
+VOICE_TURN_DETECTOR_BASE_URL=http://127.0.0.1:8023
+```
+
+Use an address reachable from the bot if it runs in a container or on a separate host. Keep the
+endpoint on a private network since it accepts live voice audio without authentication.
+With the URL unset, calls use Tomori's usual turn-taking rules.

@@ -86,8 +86,12 @@ export async function reportElevenLabsFailure(
 }
 
 // Error detail scrubs the request API key from ElevenLabs' status and body so operator logs never leak credentials.
-export async function readElevenLabsErrorDetail(response: Response, apiKey: string): Promise<string> {
-  const body = await readBoundedResponse(response, ELEVENLABS_ERROR_BODY_BYTES).then(
+export async function readElevenLabsErrorDetail(
+  response: Response,
+  apiKey: string,
+  signal?: AbortSignal,
+): Promise<string> {
+  const body = await readBoundedResponse(response, ELEVENLABS_ERROR_BODY_BYTES, signal).then(
     (buffer) => speechErrorBody(buffer.toString("utf8"), apiKey),
     () => "",
   );

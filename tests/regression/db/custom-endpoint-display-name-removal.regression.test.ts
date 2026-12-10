@@ -66,11 +66,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Custom Endpoint display_name removal (Migr
     expect(loaded?.model_name).toBe("test-model-1");
     expect((loaded as Record<string, unknown>).display_name).toBeUndefined();
 
-    const formatted = formatCustomModelDisplay({
-      label: ep?.label ?? "",
-      model_name: ep?.model_name ?? null,
-    });
-    expect(formatted).toBe("test-model-1 (rep-text)");
+    expect(loaded && formatCustomModelDisplay(loaded)).toBe("test-model-1 (rep-text)");
 
     const personalEp = await llmProviderRepo.upsertCustomEndpoint({
       serverId: null,

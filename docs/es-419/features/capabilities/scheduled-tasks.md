@@ -51,6 +51,14 @@ Cada vez que una programación que creaste se ejecuta en el modelo de IA del ser
 
 Si un moderador te incluye en la lista negra, tus programaciones se pausan en silencio: las recurrentes omiten sus ejecuciones y se reanudan si te quitan de la lista negra, y las únicas que llegan a su hora se descartan.
 
+## Recordatorios en una llamada de voz
+
+Durante una llamada puedes pedirle que te recuerde estudiar en 20 minutos o que cuente un chiste en 10 minutos. Creará un recordatorio o tarea única en ese canal de voz. Las horas usan la zona horaria del servidor. Usa `/scheduled-task edit` o `/scheduled-task remove` para cambiarla.
+
+Dirá el recordatorio en voz alta si sigue la misma llamada y estás allí y puedes escucharla. Si sales, te ensordeces o terminas la llamada antes de la entrega, llegará con una mención al chat del canal de voz. Una tarea para ella se ejecuta en voz alta si alguien en la llamada puede escucharla.
+
+Si no respondes a un recordatorio hablado, volverá a preguntar después de 10 segundos y luego de otros 30 segundos. Las comprobaciones posteriores se espacian 1, 3, 5, 10, 20 y 40 minutos. Habla o usa `/voice say` para detenerlas. Si sales o termina la llamada mientras espera, enviará una vez más el recordatorio con una mención al chat del canal original.
+
 ## Cómo se entregan
 
 Los recordatorios solo se marcan como completos después de que la entrega se realiza correctamente. Si se interrumpe la entrega, TomoriBot vuelve a intentarlo automáticamente sin alterar el cronograma recurrente.

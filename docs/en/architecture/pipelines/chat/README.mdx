@@ -12,8 +12,8 @@ It is the primary coordinator of TomoriBot: context construction, tool execution
 and memory persistence are all reached through this pipeline.
 
 - **Entry point**: `tomoriChat()` in `src/events/messageCreate/tomoriChat.ts`
-- **Triggered by**: Discord `messageCreate` events, empty-response retries, queue replays, stop-response
-  generation, cross-channel boomerang follow-ups, and command invocations.
+- **Triggered by**: Discord `messageCreate` events, voice conversation turns, empty-response retries,
+  queue replays, cross-channel boomerang follow-ups, and command invocations.
 
 ## Stage flow
 
@@ -120,7 +120,7 @@ overlap and must not be added to reconstruct total latency.
 | `participant_stale_activity_references` | Those fetched references that are absent from the candidate ID list and whose last message or command in this server is more than 30 days old. |
 | `participant_proxy_reads` | Proxy-identity source read attempts. |
 | `naming_ms` | The history naming projection. |
-| `reunion_ms` | Reunion note resolution; `-1` when a borrowed trigger skips it. |
+| `reunion_ms` | Reunion note resolution. Borrowed triggers and unprompted voice turns skip it and report `-1`. |
 | `native_ms` | Sum of `buildContext` durations, including native assembly, participant hydration, RAG, and any preset reassembly. |
 | `reaction_fetches` | Calls to `reaction.users.fetch` during metadata reveal; ordinary turns use cached reaction counts and record zero. |
 | `reply_fetches` | Reply target REST calls in `withReplyContext`, after history-window and message-cache misses, including failed calls. |

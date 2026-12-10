@@ -4,10 +4,16 @@ import { getCachedChannelLlm } from "@/utils/cache/channelLlmCache";
 import { llmModelRepo } from "@/utils/db/repositories";
 import {
   CredentialUnavailableError,
+  PersonalProviderRequiredError,
+  resolveCapabilityCredentials,
+  resolvePersonalCapabilityCredentials,
   getResolvedCapabilityModelId,
   type ResolvedCredentials,
 } from "@/utils/provider/credentialResolver";
 import { applyPersonalProviderSelectionsToTomoriState } from "@/utils/provider/personalProviderRuntime";
+import { isIdentityImpersonation } from "@/utils/chat/impersonationIdentity";
+import { GenerationModelUnavailableError } from "@/utils/provider/generationModels";
+import type { GenerationModelSelection } from "@/types/provider/generationModels";
 import { withSavedProviderConfig } from "@/utils/provider/savedProviderConfig";
 
 export async function resolveTextCredentialState(
@@ -34,6 +40,40 @@ export async function resolveTextCredentialState(
   };
 }
 
+export async function resolveTextRouteCredentials(params: {
+  state: TomoriState;
+  channel: Message["channel"];
+  userId: number | null;
+  isUserImpersonation: boolean;
+  replyAsPersona?: boolean;
+  llmOverrideCodename?: string;
+  llmOverrideProvider?: string;
+  modelSelection?: GenerationModelSelection;
+}): Promise<ResolvedCredentials> {
+  if (params.replyAsPersona && params.userId === null && params.state.config.user_byok_mode) {
+    throw new PersonalProviderRequiredError("text");
+  }
+  if (params.modelSelection) {
+    return resolveCapabilityCredentials(params.state.server_id, "text", {
+      userId: params.userId,
+      modelSelection: params.modelSelection,
+    });
+  }
+  if (params.userId !== null) {
+    const personal = await resolvePersonalCapabilityCredentials(params.userId, "text");
+    if (personal) return personal;
+  }
+  const textModel = await resolveServerTextModel(
+    params.state,
+    params.channel,
+    isIdentityImpersonation(params),
+    params.llmOverrideCodename,
+    params.llmOverrideProvider,
+    params.replyAsPersona,
+  );
+  return resolveCapabilityCredentials(params.state.server_id, "text", { userId: params.userId, textModel });
+}
+
 export async function resolveRouteTextModel(params: {
   state: TomoriState;
   route: "planned" | "server";
@@ -41,8 +81,10 @@ export async function resolveRouteTextModel(params: {
   personalRoutingUserId: number | null;
   channel: Message["channel"];
   isUserImpersonation: boolean;
+  replyAsPersona?: boolean;
   hasSceneModelSelection: boolean;
   llmOverrideCodename?: string;
+  llmOverrideProvider?: string;
 }): Promise<{ base: TomoriState; llm: LlmRow }> {
   if (params.hasSceneModelSelection) return { base: params.state, llm: params.state.llm };
   if (params.route === "server" || params.textCredentialSource !== "personal") {
@@ -51,21 +93,28 @@ export async function resolveRouteTextModel(params: {
       llm: await resolveServerTextModel(
         params.state,
         params.channel,
-        params.isUserImpersonation,
+        isIdentityImpersonation(params),
         params.llmOverrideCodename,
+        params.llmOverrideProvider,
+        params.replyAsPersona,
       ),
     };
   }
   const base = (await applyPersonalProviderSelectionsToTomoriState(params.state, params.personalRoutingUserId))
     .tomoriState;
-  if (!params.llmOverrideCodename) return { base, llm: base.llm };
+  if (!params.llmOverrideCodename || params.replyAsPersona) return { base, llm: base.llm };
+  const provider = params.llmOverrideProvider ?? base.llm.llm_provider;
   return {
     base,
-    llm: (await llmModelRepo.loadByProviderAndCodename(base.llm.llm_provider, params.llmOverrideCodename)) ?? {
-      ...base.llm,
-      llm_codename: params.llmOverrideCodename,
-    },
+    llm:
+      (await llmModelRepo.loadByProviderAndCodename(provider, params.llmOverrideCodename)) ??
+      applyOverride(base.llm, params.llmOverrideCodename, params.llmOverrideProvider),
   };
+}
+
+// A codename alone preserves the current provider's endpoint so model selection does not change the connection.
+function applyOverride(model: LlmRow, codename: string, provider?: string): LlmRow {
+  return { ...model, llm_codename: codename, ...(provider ? { llm_provider: provider } : {}) };
 }
 
 export async function resolveServerTextModel(
@@ -73,16 +122,18 @@ export async function resolveServerTextModel(
   channel: Message["channel"],
   isUserImpersonation: boolean,
   overrideCodename?: string,
+  overrideProvider?: string,
+  requireRegisteredOverride = false,
 ): Promise<LlmRow> {
   const channelModel = isUserImpersonation
     ? null
     : await getCachedChannelLlm(state.server_id, channel.id, channel.isThread() ? channel.parentId : null);
   const model = isUserImpersonation ? state.llm : (state.persona_llm ?? channelModel ?? state.llm);
-  if (!overrideCodename || overrideCodename === model.llm_codename) return model;
-  return (
-    (await llmModelRepo.loadByProviderAndCodename(model.llm_provider, overrideCodename)) ?? {
-      ...model,
-      llm_codename: overrideCodename,
-    }
-  );
+  const provider = overrideProvider ?? model.llm_provider;
+  if (!overrideCodename) return model;
+  if (!requireRegisteredOverride && overrideCodename === model.llm_codename && provider === model.llm_provider)
+    return model;
+  const override = await llmModelRepo.loadByProviderAndCodename(provider, overrideCodename);
+  if (requireRegisteredOverride && (!override || override.is_deprecated)) throw new GenerationModelUnavailableError();
+  return override ?? applyOverride(model, overrideCodename, overrideProvider);
 }

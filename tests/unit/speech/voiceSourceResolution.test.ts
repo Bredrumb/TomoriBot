@@ -224,6 +224,40 @@ describe("resolveVoiceSourceCandidates", () => {
     expect(ids(candidates)).toEqual(["elevenlabs"]);
   });
 
+  it("offers the persona's stored voice name on an OpenAI-compatible TTS endpoint", () => {
+    const endpoint = makeEndpoint("openai-compatible-tts");
+    const candidates = resolveVoiceSourceCandidates({
+      targets: { design: endpoint, clone: endpoint },
+      persona: PERSONA_WITH_ELEVENLABS_VOICE,
+    });
+
+    expect(ids(candidates)).toEqual(["server-voice"]);
+  });
+
+  it("prefers the server voice name over a sample the endpoint cannot take", () => {
+    // The endpoint accepts neither clone nor design shape, so a persona with both a sample and a
+    // voice name resolves to the voice name: the sample would be posted to a route that ignores it.
+    const endpoint = makeEndpoint("openai-compatible-tts");
+    const candidates = resolveVoiceSourceCandidates({
+      targets: { design: endpoint, clone: endpoint },
+      persona: { ...PERSONA_WITH_SAMPLE, speech_voice_id: "tomori" },
+      personaSampleName: "millie.wav",
+    });
+
+    expect(ids(candidates)).toEqual(["server-voice"]);
+  });
+
+  it("does not offer a server voice on a clone endpoint that can take the sample instead", () => {
+    const endpoint = makeEndpoint("tts-clone", "clone");
+    const candidates = resolveVoiceSourceCandidates({
+      targets: { design: endpoint, clone: endpoint },
+      persona: { ...PERSONA_WITH_SAMPLE, speech_voice_id: "tomori" },
+      personaSampleName: "millie.wav",
+    });
+
+    expect(ids(candidates)).toEqual(["persona-sample"]);
+  });
+
   it("returns nothing when the persona has no voice and nothing was supplied", () => {
     expect(
       resolveVoiceSourceCandidates({

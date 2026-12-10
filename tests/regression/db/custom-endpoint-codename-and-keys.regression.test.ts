@@ -78,7 +78,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Custom Endpoint codename and keys (Migrati
     expect(loadedConn?.requires_auth).toBe(true);
 
     const providerKey = `custom:${connId1 as number}`;
-    expect(getCustomProviderDisplayName(providerKey)).toBe("Custom Endpoint: repo-test");
+    expect(getCustomProviderDisplayName(providerKey)).toBe("repo-test");
 
     const ep1 = await llmProviderRepo.upsertCustomEndpoint({
       serverId,
@@ -116,16 +116,32 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Custom Endpoint codename and keys (Migrati
     const personalProviderKey = `custom:${personalEndpoint?.connection_id as number}`;
     const personalEndpoints = await llmProviderRepo.loadCustomEndpointsForUser(userId);
     expect(personalEndpoints.some((endpoint) => endpoint.model_name === "personal-image")).toBe(true);
-    expect(getCustomProviderDisplayName(personalProviderKey)).toBe("Custom Endpoint: personal-test");
+    expect(getCustomProviderDisplayName(personalProviderKey)).toBe("personal-test");
 
-    await testSql`
-      UPDATE custom_endpoint_connections
-      SET label = 'repo-test-renamed'
-      WHERE connection_id = ${connId1 as number}
-    `;
-    const renamedConnection = await llmProviderRepo.loadCustomEndpointConnectionById(connId1 as number);
-    expect(renamedConnection?.label).toBe("repo-test-renamed");
-    expect(getCustomProviderDisplayName(providerKey)).toBe("Custom Endpoint: repo-test-renamed");
+    expect(
+      await llmProviderRepo.updateServerCustomEndpointConnectionGroup({
+        serverId,
+        connectionIds: [connId1 as number],
+        label: "repo-test-renamed",
+      }),
+    ).toBe(true);
+    expect(getCustomProviderDisplayName(providerKey)).toBe("repo-test-renamed");
+    expect(
+      await llmProviderRepo.updateUserCustomEndpointConnectionGroup({
+        userId,
+        connectionIds: [personalEndpoint?.connection_id as number],
+        label: "personal-renamed",
+      }),
+    ).toBe(true);
+    expect(getCustomProviderDisplayName(personalProviderKey)).toBe("personal-renamed");
+    expect(
+      await llmProviderRepo.updateUserCustomEndpointConnectionGroup({
+        userId,
+        connectionIds: [connId1 as number],
+        label: "wrong-owner",
+      }),
+    ).toBe(false);
+    expect(getCustomProviderDisplayName(providerKey)).toBe("repo-test-renamed");
   });
 
   it("migration 070 migrates saved_provider_configs, model codenames, and telemetry, and rolls back cleanly", async () => {

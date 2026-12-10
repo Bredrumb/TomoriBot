@@ -1,3 +1,5 @@
+import * as geminiLive from "@/providers/google/geminiLive";
+import * as activity from "@/utils/db/repositories/ApiKeyRetentionRepository";
 import { currentProviderUsageContext } from "@/utils/provider/providerUsage";
 import { beforeAll, describe, expect, it, spyOn } from "bun:test";
 import type { APIAttachment, Client } from "discord.js";
@@ -26,7 +28,7 @@ function makePersona(overrides: PersonaFixtureOverrides = {}): TomoriState {
   return createPersona({ persona_id: 55, server_id: 9, ...overrides });
 }
 
-type CloneTarget = "custom" | "elevenlabs";
+type CloneTarget = "custom" | "elevenlabs" | "openai-compatible-tts";
 
 function makeEndpoint(cloneTarget: CloneTarget, supportsInstruct = false) {
   if (cloneTarget === "elevenlabs") {
@@ -41,7 +43,7 @@ function makeEndpoint(cloneTarget: CloneTarget, supportsInstruct = false) {
   return {
     kind: "custom-endpoint",
     endpoint: {
-      api_style: "tts-clone",
+      api_style: cloneTarget === "custom" ? "tts-clone" : cloneTarget,
       extra_config: { supports_instruct: supportsInstruct },
     },
     apiKey: "test-key",
@@ -205,6 +207,73 @@ function makeHarness(options: HarnessOptions = {}) {
 }
 
 describe("Persona > Voice routes", () => {
+  it("edits the Live preset independently and keeps it when catalog lookup fails", async () => {
+    const harness = makeHarness({ persona: makePersona({ gemini_live_voice_name: "Puck" }) });
+    const refs = spyOn(activity, "loadCredentialActivityReferences").mockResolvedValue([]);
+    const lookup = stubGlobalFetch((input, init) => {
+      const url = new URL(String(input));
+      expect(url.searchParams.get("type")).toBe("prebuilt");
+      expect(new Headers(init?.headers).get("x-goog-api-key")).toBe("fixture");
+      return Response.json({
+        voices: url.searchParams.get("search") === "kore" ? [{ type: "prebuilt", id: "Kore" }] : [],
+      });
+    });
+    const credential = spyOn(geminiLive, "resolveLiveCredential").mockResolvedValue({
+      serverId: 9,
+      userId: 1,
+      source: "personal",
+      apiKey: "fixture",
+      ciphertext: Buffer.from("fixture"),
+    });
+    const write = spyOn(personaRepository, "setLiveVoiceName").mockResolvedValue(true);
+    try {
+      await harness.dispatch(
+        buildConfigRouteId({ action: "voice-live-open", locale: "en-US", personaId: 55 }),
+        "button",
+      );
+      const modal = harness.modals[0] as { custom_id: string; components: unknown[] };
+      expect(modal.components).toMatchObject([{ type: 10 }, { component: { value: "Puck", required: false } }]);
+      const submit = (name: string) =>
+        harness.dispatch(modal.custom_id, "modal", [], { voice_name_nonce1234567: name });
+      await submit("unknown");
+      expect(write).not.toHaveBeenCalled();
+      expect(harness.invalidations).toHaveLength(0);
+      await submit("kore");
+      await submit("");
+      expect(write.mock.calls).toEqual([
+        [55, "Kore"],
+        [55, null],
+      ]);
+      expect(lookup).toHaveBeenCalledTimes(2);
+      expect(harness.invalidations).toHaveLength(2);
+    } finally {
+      lookup.mockRestore();
+      refs.mockRestore();
+      credential.mockRestore();
+      write.mockRestore();
+    }
+  });
+
+  it("opens and saves a named speech voice while the compatible target is selected", async () => {
+    const harness = makeHarness({
+      cloneTarget: "openai-compatible-tts",
+      persona: makePersona({ speech_voice_sample_id: 101, speech_voice_design_prompt: "Warm narrator" }),
+    });
+    await harness.dispatch(buildConfigRouteId({ action: "voice-name-open", locale: "en-US", personaId: 55 }), "button");
+    const modal = harness.modals[0] as { custom_id: string };
+    await harness.dispatch(modal.custom_id, "modal", [], { voice_name_nonce1234567: "  alloy  " });
+    expect(harness.acknowledgedAtWrite).toEqual([true]);
+    expect(harness.writes[0]?.voice).toMatchObject({
+      speech_voice_id: "alloy",
+      speech_voice_sample_id: 101,
+      speech_voice_design_prompt: "Warm narrator",
+    });
+    expect(harness.events.indexOf("write")).toBeLessThan(harness.events.indexOf("invalidate"));
+
+    const stale = makeHarness({ cloneTarget: "elevenlabs" });
+    await stale.dispatch(modal.custom_id, "modal", [], { voice_name_nonce1234567: "alloy" });
+    expect(stale.writes).toHaveLength(0);
+  });
   it("saves a description without a target and preserves the independent Clone sources and priority", async () => {
     const harness = makeHarness({
       noEndpoint: true,

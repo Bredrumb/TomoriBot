@@ -21,7 +21,9 @@ TomoriBot treats speech as a custom endpoint capability. Local engines run outsi
     description="Multilingual local TTS with clone and VoiceDesign modes." />
   <LinkCard title="MOSS-TTS" href="/self-hosting/local-endpoints/text-to-speech/moss/"
     description="Trial auto endpoint: 4B multilingual voice cloning or text-described English/Chinese voice design." />
-  <LinkCard title="IrodoriTTS" href="/self-hosting/local-endpoints/text-to-speech/irodoritts/"
+  <LinkCard title="Irodori v5 Small" href="/self-hosting/local-endpoints/text-to-speech/irodori5/"
+    description="Japanese voice cloning and Voice Design with inline delivery cues and scoped tags." />
+  <LinkCard title="IrodoriTTS v4.1" href="/self-hosting/local-endpoints/text-to-speech/irodoritts/"
     description="Japanese-focused voice cloning and VoiceDesign with Unicode emoji markup for emotion control." />
   <LinkCard title="Fish Audio S2 Pro" href="/self-hosting/local-endpoints/text-to-speech/fishs2/"
     description="High-quality multilingual voice cloning with fine-grained bracket expression controls. Defaults to the official BF16 weights, with an optional INT8 checkpoint for smaller GPUs." />
@@ -49,7 +51,7 @@ Every TTS local server binds to `127.0.0.1` by default. For the separately hoste
 
 For a non-production bot in Docker or on a trusted LAN, set `TOMORI_TTS_HOST=0.0.0.0` and register the host's address, for example `http://host.docker.internal:8015`. Restrict the port with the host firewall and configure TomoriBot's `ALLOW_PRIVATE_NETWORK` to admit that host and port.
 
-Each server reads its own port variable (`CHATTERBOX_PORT`, `QWEN3TTS_PORT`, `IRODORI_TTS_PORT`, `FISH_S2_PORT`, `VOXCPM2_PORT`, `COSYVOICE3_PORT`, `MOSS_TTS_PORT`), so several can run at once from one `.env`. `bun run launch` passes `.env` to the servers it starts; a server started by hand reads only its shell environment.
+Each server reads its own port variable (`CHATTERBOX_PORT`, `QWEN3TTS_PORT`, `IRODORI_TTS_PORT`, `IRODORI5_PORT`, `FISH_S2_PORT`, `VOXCPM2_PORT`, `COSYVOICE3_PORT`, `MOSS_TTS_PORT`), so several can run at once from one `.env`. `bun run launch` passes `.env` to the servers it starts; a server started by hand reads only its shell environment.
 
 The servers have no authentication: anyone who can reach them directly or through the tunnel can run synthesis on your GPU. Review the tunnel guide's [known risks](/self-hosting/local-endpoints/proxies-and-remote-access/cloudflare-tunnel/#known-risks) before accepting unauthenticated sharing. [Access and Caddy](/self-hosting/local-endpoints/proxies-and-remote-access/cloudflare-access-and-caddy/) are optional if you want a separate authentication check. Bind off loopback only on a network you trust.
 
@@ -61,4 +63,10 @@ TomoriBot accepts samples up to 130 seconds and converts them to mono WAV. The u
 
 For engines that support voice design, save a voice description under Persona > Voice. A persona can have both a description and a sample; Voice Source priority selects which usable source to try first. See the engine guides for supported modes and script markup.
 
-Enable voice messages under `/config` > Permissions, then ask a persona to send one or use `/generate voice-message` to try it.
+Under `/config` > `Plugins` > `Available Tools`, enable `Voice Message and Voice Chat`.
+Use `/generate voice-message` to try the saved voice. For a call, save a compatible voice on
+the main persona and follow the [voice chat setup](/features/capabilities/media-generation/tts-and-stt/#talk-in-a-voice-channel).
+
+Use the engine guide to check support for streaming and delivery cues. If voice warm-up fails,
+check that the wrapper is ready, the bot can reach its URL, and the assigned reference has any
+transcript the engine requires. A voice that returns a complete audio file can still work in calls.

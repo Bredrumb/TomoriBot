@@ -668,6 +668,36 @@ describe("providers panel rendering", () => {
     expect(imageModal.custom_id).toBe("providers:v1:model-submit:en-US:endpoint:73:image:0:abcdefgh");
   });
 
+  it("prefills the language hint only for OpenAI-compatible transcription endpoints", () => {
+    expectForEveryLocale((locale) => {
+      const copy = (key: string) => localizedCopy(hasLocaleKey(locale, key) ? locale : "en-US", key);
+      for (const apiStyle of ["openai-compatible-transcription", "parakeet-transcription"] as const) {
+        const modal = buildProviderModelModal(locale, "endpoint", "73", "transcription", 42, "abcdefgh", {
+          apiStyle,
+          transcriptionLanguage: "ja",
+        });
+        const field = modal.components.find(
+          (entry) => entry.component?.custom_id === "transcription-language_abcdefgh",
+        );
+        if (apiStyle === "openai-compatible-transcription") {
+          expect(field).toMatchObject({
+            label: copy("commands.providers.model_transcription_language_label"),
+            description: copy("commands.providers.model_transcription_language_description"),
+            component: {
+              placeholder: copy("commands.providers.model_transcription_language_placeholder"),
+              required: false,
+              max_length: 2,
+              value: "ja",
+            },
+          });
+        } else {
+          expect(field).toBeUndefined();
+        }
+        expect(validateRawModalLimits(modal).violations).toEqual([]);
+      }
+    });
+  });
+
   it("offers workflows only for ComfyUI image and video endpoints", () => {
     for (const capability of ["image", "video"] as const) {
       for (const apiStyle of ["comfyui", "openai-compatible"] as const) {

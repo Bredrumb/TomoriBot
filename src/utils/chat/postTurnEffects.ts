@@ -1,5 +1,6 @@
 import { SnowflakeUtil } from "discord.js";
 import { persistMemoryRecall } from "@/utils/text/context/memoryRecall";
+import { isIdentityImpersonation } from "@/utils/chat/impersonationIdentity";
 import { buildChatPersonaPostContext } from "@/utils/chat/responseEmitter";
 import { PrivacyLevel } from "@/types/db/schema";
 import { ContextItemTag } from "@/types/misc/context";
@@ -51,10 +52,13 @@ export async function runPostTurnEffects(context: ChatTurnContext, result: Gener
   await maybeScheduleEmptyResponseRetry(context, result);
   await settleTextQuota(context, result);
   updateSelfReplyBookkeeping(context, result);
-  queueNaturalNudgeReplies(context, result);
-  writeShortTermMemory(context, result);
-  await emitThoughtLog(context, result);
-  scheduleBoomerangFollowUp(context);
+  const spokenTurn = context.streamingContext.spokenTurn;
+  if (!spokenTurn) queueNaturalNudgeReplies(context, result);
+  void writeShortTermMemory(context, result);
+  if (!spokenTurn) {
+    await emitThoughtLog(context, result);
+    scheduleBoomerangFollowUp(context);
+  }
   rememberLastReplyUsage(context, result);
   // Fire-and-forget so stat tracking never adds latency to the response path.
   void recordUsageStats(context, result);
@@ -162,7 +166,10 @@ async function recordUsageStats(context: ChatTurnContext, result: GenerationTurn
     });
     // Generated nudges and persona reactions must not sustain their own heat or learned waking hours.
     const incoming = context.turn.lockedTurn.admission.incoming;
-    const recordsEngagement = !incoming.naturalNudge && incoming.conditioningInteraction?.actorType !== "persona";
+    const recordsEngagement =
+      !incoming.naturalNudge &&
+      !context.streamingContext.spokenTurn?.unprompted &&
+      incoming.conditioningInteraction?.actorType !== "persona";
     if (recordsEngagement) {
       statRepository.recordStat({
         serverId,
@@ -345,7 +352,7 @@ async function maybeScheduleEmptyResponseRetry(context: ChatTurnContext, result:
   if (!shouldRetryEmptyResponse(incoming, result)) {
     log.warn(`Empty response after ${MAX_EMPTY_RESPONSE_RETRIES} retries.`);
 
-    if (context.isUserImpersonation) {
+    if (isIdentityImpersonation(context)) {
       throw new Error("User impersonation returned an empty response.");
     }
 
@@ -430,6 +437,7 @@ async function maybeScheduleEmptyResponseRetry(context: ChatTurnContext, result:
     forceReason: incoming.forceReason,
     reasoningQuery: incoming.reasoningQuery,
     llmOverrideCodename: incoming.llmOverrideCodename,
+    llmOverrideProvider: incoming.llmOverrideProvider,
     retryCount: incoming.retryCount + 1,
     skipLock: true,
     reminderRecipientID: incoming.reminderRecipientID,
@@ -439,6 +447,7 @@ async function maybeScheduleEmptyResponseRetry(context: ChatTurnContext, result:
     isPersonaJob: context.isPersonaJob,
     isUserImpersonation: context.isUserImpersonation,
     impersonatedUserId: context.impersonatedUserId,
+    replyAsPersona: context.replyAsPersona,
     textQuotaSource: incoming.textQuotaSource,
     textQuotaTriggerKey: context.textQuotaTriggerKey,
     textQuotaUserDiscId: incoming.textQuotaUserDiscId,
@@ -465,7 +474,12 @@ async function maybeScheduleEmptyResponseRetry(context: ChatTurnContext, result:
 }
 
 export function shouldRetryEmptyResponse(incoming: ChatIncoming, result: GenerationTurnResult): boolean {
-  return result.status === "empty_response" && incoming.retryCount < MAX_EMPTY_RESPONSE_RETRIES;
+  return (
+    result.status === "empty_response" &&
+    incoming.retryCount < MAX_EMPTY_RESPONSE_RETRIES &&
+    !incoming.manualStreamingContextOverrides?.spokenTurn?.textSource &&
+    !incoming.manualStreamingContextOverrides?.spokenTurn?.replyStarted()
+  );
 }
 
 export function isDeliveredTurnResult(result: GenerationTurnResult): boolean {
@@ -584,20 +598,29 @@ function queueNaturalNudgeReplies(context: ChatTurnContext, result: GenerationTu
 
 const pendingStmWrites = new Map<string, Promise<void>>();
 
-function writeShortTermMemory(context: ChatTurnContext, result: GenerationTurnResult): void {
+export async function writeShortTermMemory(context: ChatTurnContext, result: GenerationTurnResult): Promise<void> {
+  const { spokenTurn } = context.streamingContext;
   // Generated nudges and persona reactions cannot establish a human relationship for Ping User.
   if (
     context.turn.lockedTurn.admission.incoming.naturalNudge ||
     context.turn.lockedTurn.admission.incoming.conditioningInteraction?.actorType === "persona" ||
-    context.simplifiedMessages.length === 0 ||
-    context.turn.requestSnapshot.triggererPrivacyLevel === PrivacyLevel.FULL ||
+    (!spokenTurn?.unprompted &&
+      (context.simplifiedMessages.length === 0 ||
+        context.turn.requestSnapshot.triggererPrivacyLevel === PrivacyLevel.FULL)) ||
     result.personaResponses.length === 0
   ) {
     return;
   }
 
   try {
-    const messagesToStore = context.simplifiedMessages
+    const heard = spokenTurn ? await spokenTurn.replyHeard : undefined;
+    if (heard === null) return;
+
+    const history = spokenTurn
+      ? await spokenTurn.selectStmHistory(context.simplifiedMessages)
+      : context.simplifiedMessages;
+    if (!history) return;
+    const messagesToStore = history
       .filter((message) => message.authorType === "user" || message.authorType === "persona")
       .map((message) => ({
         ...cleanStmMessage(message),
@@ -609,9 +632,10 @@ function writeShortTermMemory(context: ChatTurnContext, result: GenerationTurnRe
     const replyMessageId =
       context.streamingContext.deliveryReceipts?.at(-1)?.messageId ?? result.firstDeliveredMessageId;
     const replyTime = replyMessageId ? SnowflakeUtil.timestampFrom(replyMessageId) : Date.now();
-    const replies = result.personaResponses.map((response) => ({
+    const responses = spokenTurn ? result.personaResponses.slice(0, 1) : result.personaResponses;
+    const replies = responses.map((response) => ({
       role: "model" as const,
-      content: cleanStmText(response.text),
+      content: cleanStmText(heard ?? response.text),
       timestamp: replyTime,
       speakerName: response.personaName,
     }));
@@ -622,12 +646,10 @@ function writeShortTermMemory(context: ChatTurnContext, result: GenerationTurnRe
     const stmEnabled = context.tomoriState.config.short_term_memory_enabled;
 
     const personaIds = [
-      ...new Set(
-        result.personaResponses.map((response) => response.personaId).filter((id): id is number => id !== undefined),
-      ),
+      ...new Set(responses.map((response) => response.personaId).filter((id): id is number => id !== undefined)),
     ];
     for (const personaId of personaIds.length > 0 ? personaIds : [null]) {
-      const response = result.personaResponses.find((entry) => entry.personaId === personaId);
+      const response = responses.find((entry) => entry.personaId === personaId);
       const scopeKey = JSON.stringify([
         serverId ? "server" : "user",
         serverId ?? context.userDiscId,
@@ -644,7 +666,7 @@ function writeShortTermMemory(context: ChatTurnContext, result: GenerationTurnRe
           personaId,
         );
         const stored = storeShortTermMemory(
-          context.userDiscId,
+          spokenTurn?.unprompted ? null : context.userDiscId,
           context.channel.id,
           messagesToStore,
           context.isDMChannel ? "DM" : context.serverDiscId,
@@ -672,8 +694,9 @@ function writeShortTermMemory(context: ChatTurnContext, result: GenerationTurnRe
             triggererUserId: context.triggererUserId,
             lineageId: context.currentPersona.persona_lineage_id ?? context.tomoriState.persona_lineage_id ?? 0,
             enabled: stmEnabled,
+            spoken: spokenTurn !== undefined,
             answeringAttempt,
-            history: context.simplifiedMessages,
+            history,
             fetchedHistoryOldestTimestamp: context.fetchedHistoryOldestTimestamp,
             oldestQueuedMessageTimestamp: context.oldestQueuedMessageTimestamp,
             replies,
@@ -786,6 +809,7 @@ function scheduleBoomerangFollowUp(context: ChatTurnContext): void {
         isPersonaJob: false,
         isUserImpersonation: boomerang.isUserImpersonation === true,
         impersonatedUserId: boomerang.impersonatedUserId,
+        replyAsPersona: boomerang.replyAsPersona,
         textQuotaSource: "system",
         manualTriggerInvoker: boomerang.manualTriggerInvoker,
         borrowsTriggerMessage: boomerang.borrowsTriggerMessage,

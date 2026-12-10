@@ -18,6 +18,8 @@ Bộ nhớ ngắn hạn hết hạn sau một thời gian không hoạt động.
 
 Bộ nhớ ngắn hạn mới và bộ nhớ mang nội dung từ các kênh khác nằm ngay phía trên bốn lượt người nói mới nhất. Bộ nhớ cũ hơn từ kênh này sẽ ở phía trên cuộc trò chuyện theo cài đặt mặc định. Một độ sâu nông hơn được cấu hình có thể giữ nội dung ở gần tin nhắn mới nhất hơn. Xem [Bên trong prompt](/features/knowledge/inside-the-prompt/) để biết toàn bộ bố cục.
 
+Phản hồi bằng giọng nói dùng lịch sử cuộc gọi gần đây. Chúng đóng góp vào bộ nhớ ngắn hạn của kênh thoại cho các cuộc trò chuyện văn bản sau này và làm mới bản tóm tắt với tần suất bằng một nửa phản hồi được gõ.
+
 ## Ví dụ giữa các kênh
 
 - **Kênh công khai:** Bạn thảo luận về gợi ý album với TomoriBot trong `#music`. Vài phút sau trong `#general`, bạn hỏi bot đã gợi ý album nào. Vì bot đã trả lời trong `#music`, bot sẽ nhớ lại ngữ cảnh đó trong `#general`.

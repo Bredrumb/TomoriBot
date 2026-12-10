@@ -539,6 +539,7 @@ export class OpenrouterStreamAdapter extends BaseStreamAdapter {
           .digest("hex");
       }
       const reasoningRequest = buildOpenRouterReasoningRequest(
+        config.model,
         context.tomoriState.config.thinking_level,
         config.forceReason,
       );

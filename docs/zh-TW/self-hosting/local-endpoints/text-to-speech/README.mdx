@@ -21,7 +21,9 @@ TomoriBot 將語音視為自訂端點功能。本機引擎作為 HTTP 伺服器�
     description="具備聲音複製與 VoiceDesign 模式的多語言本機 TTS。" />
   <LinkCard title="MOSS-TTS" href="/self-hosting/local-endpoints/text-to-speech/moss/"
     description="試用版自動端點：4B 多語言聲音複製，或以文字描述的英中語音設計。" />
-  <LinkCard title="IrodoriTTS" href="/self-hosting/local-endpoints/text-to-speech/irodoritts/"
+  <LinkCard title="Irodori v5 Small" href="/zh-TW/self-hosting/local-endpoints/text-to-speech/irodori5/"
+    description="日語語音複製與語音設計，支援行內語氣提示及範圍標籤。" />
+  <LinkCard title="IrodoriTTS v4.1" href="/self-hosting/local-endpoints/text-to-speech/irodoritts/"
     description="專注日語的聲音複製與 VoiceDesign，支援使用 Unicode 表情符號標記進行情緒控制。" />
   <LinkCard title="Fish Audio S2 Pro" href="/self-hosting/local-endpoints/text-to-speech/fishs2/"
     description="高品質多語言聲音複製，支援精細的括號表情控制。預設為官方 BF16 權重，並為較小 GPU 提供選用的 INT8 檢查點。" />
@@ -61,4 +63,6 @@ TomoriBot接受最長130秒的樣本，並將其轉換為單聲道WAV。預設�
 
 對於支援語音設計的引擎，請在`人格` > `語音`底下儲存語音描述。一個人格可以同時擁有描述與樣本；優先語音來源會決定先嘗試哪一個可用來源。支援的模式與腳本標記請參閱各引擎指南。
 
-在`/config` > `權限`底下啟用語音訊息，接著請人格發送一則語音訊息，或使用`/generate voice-message`進行測試。
+在`/config` > `外掛` > `可用工具`啟用`語音訊息與語音聊天`，使用`/generate voice-message`測試儲存的語音。通話時請為主要人格儲存相容語音，並依照[語音聊天設定](/zh-TW/features/capabilities/media-generation/tts-and-stt/#talk-in-a-voice-channel)操作。
+
+串流及語氣提示支援情況請查看引擎指南。語音預熱失敗時，確認伺服器已就緒、bot可存取網址，且指派的參考樣本有引擎要求的逐字稿。回傳完整音訊檔的語音仍可用於通話。

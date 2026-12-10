@@ -263,7 +263,8 @@ export async function getUserPresenceDetails(
         return formatPresenceActivity(activity);
       });
 
-      result += ` - ${activityDetails.join(", ")}`;
+      const visibleActivities = activityDetails.filter(Boolean).join(", ");
+      if (visibleActivities) result += ` - ${visibleActivities}`;
       log.info(`Final presence string: "${result}"`);
     } else {
       log.info(`User ${member.user.username} has no activities`);
@@ -309,13 +310,12 @@ export function formatPresenceActivity(activity: Activity): string {
       return appendAssetText(`Watching ${activity.name}`) + timeSpent;
     case ActivityType.Custom: {
       // Custom status must still check details and assets because some RPC clients populate them beyond state alone.
-      const parts: string[] = [];
-      if (activity.emoji?.name) parts.push(activity.emoji.name);
-      if (activity.state) parts.push(activity.state);
-      if (activity.details && !parts.includes(activity.details)) parts.push(activity.details);
-      if (largeText && !parts.includes(largeText)) parts.push(largeText);
-      if (smallText && !parts.includes(smallText)) parts.push(smallText);
-      return parts.length > 0 ? `Custom status: ${parts.join(": ")}` : "Custom status";
+      const parts = new Set(
+        [activity.emoji?.name, activity.state, activity.details, largeText, smallText]
+          .map((part) => part?.trim())
+          .filter((part) => part && /[^\s\p{Default_Ignorable_Code_Point}\u2800]/u.test(part)),
+      );
+      return parts.size ? `Custom status: ${[...parts].join(": ")}` : "";
     }
     case ActivityType.Competing:
       return appendAssetText(`Competing in ${activity.name}`) + timeSpent;

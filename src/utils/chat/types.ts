@@ -1,7 +1,7 @@
 import type { ConditioningActionKey } from "@/utils/conditioning/conditioning";
 import type { GenerationModelSelection } from "@/types/provider/generationModels";
 import type { ProviderUsageContext } from "@/utils/provider/providerUsage";
-import type { BaseGuildTextChannel, Client, Guild, GuildMember, Message, Webhook } from "discord.js";
+import type { BaseGuildTextChannel, Client, Guild, GuildMember, Message, VoiceBasedChannel, Webhook } from "discord.js";
 import type { ForcedMention } from "@/types/discord/mentions";
 import type { ConditioningType, ServerEmojiRow, ServerStickerRow, TomoriState, UserRow } from "@/types/db/schema";
 import type { RequestSnapshot, StructuredContextItem } from "@/types/misc/context";
@@ -30,6 +30,11 @@ export type TextQuotaSource = "user" | "system";
 export interface ChatReminderData {
   reminder_purpose: string;
   reminder_lateness?: string | null;
+  voice_check_up?: {
+    earlierAttempts: number;
+    unansweredForMs: number;
+    sinceRecipientTurnMs?: number;
+  };
   self_reminder?: boolean;
   // Personal-key routing uses this ID instead of the borrowed trigger message's author, because that author is a
   // bystander.
@@ -103,15 +108,20 @@ export interface TomoriChatInput {
   forceReason?: boolean;
   reasoningQuery?: string;
   llmOverrideCodename?: string;
+  llmOverrideProvider?: string;
   retryCount?: number;
   skipLock?: boolean;
   reminderRecipientID?: string;
   reminderData?: ChatReminderData;
   selectedPersonaId?: number;
   triggeredPersonaIds?: number[];
+  personaAnsweredInVoiceId?: number;
   isPersonaJob?: boolean;
   isUserImpersonation?: boolean;
   impersonatedUserId?: string;
+  // Attribution-only impersonation: the turn keeps the speaker's user row and history naming while the persona writes
+  // and posts the reply without their `impersonation_prompt`, as spoken voice-channel turns do.
+  replyAsPersona?: boolean;
   textQuotaSource?: TextQuotaSource;
   textQuotaTriggerKey?: string;
   textQuotaUserDiscId?: string;
@@ -148,15 +158,18 @@ export interface ChatIncoming {
   forceReason?: boolean;
   reasoningQuery?: string;
   llmOverrideCodename?: string;
+  llmOverrideProvider?: string;
   retryCount: number;
   skipLock: boolean;
   reminderRecipientID?: string;
   reminderData?: ChatReminderData;
   selectedPersonaId?: number;
   triggeredPersonaIds?: number[];
+  personaAnsweredInVoiceId?: number;
   isPersonaJob: boolean;
   isUserImpersonation: boolean;
   impersonatedUserId?: string;
+  replyAsPersona?: boolean;
   textQuotaSource: TextQuotaSource;
   textQuotaTriggerKey?: string;
   textQuotaUserDiscId?: string;
@@ -270,6 +283,7 @@ export interface ChatTurn {
 }
 
 export interface ChatTurnContext {
+  recordLookup?: (tool: string, text: string) => void;
   memoryRecall?: import("@/utils/text/context/memoryRecall").MemoryRecallResult;
   usageContext?: ProviderUsageContext;
   responseReview?: import("@/utils/chat/responseReview").ResponseReviewState;
@@ -290,6 +304,7 @@ export interface ChatTurnContext {
   isSelfMessage: boolean;
   isUserImpersonation: boolean;
   impersonatedUserId?: string;
+  replyAsPersona?: boolean;
   allPersonas: TomoriState[];
   reunionPresence: ReunionPresenceScope | null;
   currentPersona: TomoriState;
@@ -337,7 +352,7 @@ export interface ChatResponseTarget {
   personaUsername?: string;
   personaAvatarUrl?: string;
   prefixStrippingName?: string;
-  webhookTargetChannel?: BaseGuildTextChannel;
+  webhookTargetChannel?: BaseGuildTextChannel | VoiceBasedChannel;
 }
 
 export interface ChatResponseSink {

@@ -1,3 +1,4 @@
+import { voiceLorebookRows } from "@/utils/cache/voiceContextRows";
 import type { SQL, TransactionSQL } from "bun";
 import {
   LOREBOOK_ENTRIES_PER_SCOPE_MAX,
@@ -125,7 +126,7 @@ export class LorebookRepository {
     if (!validScope(serverId, null) || !title || title.length > 128 || entries.length === 0)
       return { status: "invalid" };
     try {
-      return await this.db.begin(async (tx): Promise<LorebookNewBookImportResult> => {
+      const result = await this.db.begin(async (tx): Promise<LorebookNewBookImportResult> => {
         await tx`SELECT server_id FROM servers WHERE server_id = ${serverId} FOR UPDATE`;
         const books = await tx<
           ServerLorebook[]
@@ -146,6 +147,8 @@ export class LorebookRepository {
         if (!book) throw new Error("Imported lorebook collection is missing");
         return { ...result, bookId: book.lorebook_id };
       });
+      if (result.status === "appended") voiceLorebookRows.invalidate(serverId);
+      return result;
     } catch (error) {
       log.warn("Lorebooks: failed to import collection", error, { metadata: { serverId } });
       return { status: "failed" };
@@ -156,12 +159,14 @@ export class LorebookRepository {
     const title = name.trim();
     if (!validScope(serverId, null) || !validEntryId(bookId) || !title || title.length > 128) return false;
     try {
-      return await this.db.begin(async (tx) => {
+      const result = await this.db.begin(async (tx) => {
         await tx`SELECT server_id FROM servers WHERE server_id = ${serverId} FOR UPDATE`;
         const rows = await tx`UPDATE server_lorebooks SET name = ${title}
           WHERE server_id = ${serverId} AND lorebook_id = ${bookId} RETURNING lorebook_id`;
         return rows.length > 0;
       });
+      if (result) voiceLorebookRows.invalidate(serverId);
+      return result;
     } catch (error) {
       log.warn("Lorebooks: failed to rename collection", error, { metadata: { serverId, bookId } });
       return false;
@@ -173,6 +178,7 @@ export class LorebookRepository {
     try {
       const rows = await this.db`UPDATE server_lorebooks SET enabled = ${enabled}
         WHERE server_id = ${serverId} AND lorebook_id = ${bookId} RETURNING lorebook_id`;
+      if (rows.length) voiceLorebookRows.invalidate(serverId);
       return rows.length > 0;
     } catch (error) {
       log.warn("Lorebooks: failed to change collection state", error, { metadata: { serverId, bookId } });
@@ -190,6 +196,7 @@ export class LorebookRepository {
     try {
       const rows = await this.db`UPDATE server_lorebooks SET channel_disc_ids = ${this.db.array(channels, "TEXT")}
         WHERE server_id = ${serverId} AND lorebook_id = ${bookId} RETURNING lorebook_id`;
+      if (rows.length) voiceLorebookRows.invalidate(serverId);
       return rows.length > 0;
     } catch (error) {
       log.warn("Lorebooks: failed to change collection channels", error, { metadata: { serverId, bookId } });
@@ -200,7 +207,7 @@ export class LorebookRepository {
   async deleteBook(serverId: number, bookId: number): Promise<boolean> {
     if (!validScope(serverId, null) || !validEntryId(bookId)) return false;
     try {
-      return await this.db.begin(async (tx) => {
+      const result = await this.db.begin(async (tx) => {
         await tx`SELECT server_id FROM servers WHERE server_id = ${serverId} FOR UPDATE`;
         await tx`DELETE FROM legacy_channel_scope_tags l USING persona_lorebook_entries e, server_lorebooks b
           WHERE l.source_table = 'persona_lorebook_entries' AND l.row_id = e.entry_id
@@ -210,15 +217,17 @@ export class LorebookRepository {
           AND lorebook_id = ${bookId} RETURNING lorebook_id`;
         return rows.length > 0;
       });
+      if (result) voiceLorebookRows.invalidate(serverId);
+      return result;
     } catch (error) {
       log.warn("Lorebooks: failed to delete collection", error, { metadata: { serverId, bookId } });
       return false;
     }
   }
 
-  async loadEnabledForScope(serverId: number, lineageId: number | null): Promise<LorebookEntryRow[]> {
+  async loadEnabledForScope(serverId: number, lineageId: number | null, forVoice = false): Promise<LorebookEntryRow[]> {
     if (!validScope(serverId, lineageId)) return [];
-    try {
+    const load = async () => {
       const rows = await withTransientDbRetry(
         async () =>
           await this.db`
@@ -234,6 +243,9 @@ export class LorebookRepository {
         "load lorebook context",
       );
       return lorebookEntryRowSchema.array().parse(rows);
+    };
+    try {
+      return forVoice ? await voiceLorebookRows.read(serverId, lineageId, load) : await load();
     } catch (error) {
       log.warn("Lorebooks: failed to load context entries", error, { metadata: { serverId, lineageId } });
       return [];
@@ -352,7 +364,10 @@ export class LorebookRepository {
         if (row && row.count >= LOREBOOK_ENTRIES_PER_SCOPE_MAX) return "limit";
         return insertEntry(tx, serverId, lineageId, parsed.data);
       };
-      return transaction ? await write(transaction) : await this.db.begin(write);
+      if (transaction) return await write(transaction);
+      const result = await this.db.begin(write);
+      if (typeof result === "number") voiceLorebookRows.invalidate(serverId);
+      return result;
     } catch (error) {
       await log.error(
         "Lorebooks: failed to insert an entry",
@@ -429,7 +444,10 @@ export class LorebookRepository {
         for (const entry of parsed.data) await insertEntry(tx, serverId, lineageId, entry);
         return "replaced";
       };
-      return transaction ? await write(transaction) : await this.db.begin(write);
+      if (transaction) return await write(transaction);
+      const result = await this.db.begin(write);
+      if (result === "replaced") voiceLorebookRows.invalidate(serverId);
+      return result;
     } catch (error) {
       await log.error(
         "Lorebooks: failed to replace persona entries",
@@ -487,7 +505,10 @@ export class LorebookRepository {
         for (const entry of unique) await insertEntry(tx, serverId, lineageId, entry);
         return { status: "appended", added: unique.length, skipped: parsed.data.length - unique.length };
       };
-      return transaction ? await write(transaction) : await this.db.begin(write);
+      if (transaction) return await write(transaction);
+      const result = await this.db.begin(write);
+      if (result.status === "appended" && result.added > 0) voiceLorebookRows.invalidate(serverId);
+      return result;
     } catch (error) {
       await log.error(
         "Lorebooks: failed to append entries",
@@ -509,7 +530,7 @@ export class LorebookRepository {
     if (!validScope(serverId, lineageId) || !validEntryId(entryId) || !parsed.success) return "invalid";
     const entry = parsed.data;
     try {
-      return await this.db.begin(async (tx): Promise<LorebookUpdateResult> => {
+      const result = await this.db.begin(async (tx): Promise<LorebookUpdateResult> => {
         const rows = await tx`
         UPDATE persona_lorebook_entries SET title = ${entry.title}, content = ${entry.content},
           keys = ${this.db.array(entry.keys, "TEXT")}, secondary_keys = ${this.db.array(entry.secondary_keys, "TEXT")},
@@ -528,6 +549,8 @@ export class LorebookRepository {
         }
         return "updated";
       });
+      if (result === "updated") voiceLorebookRows.invalidate(serverId);
+      return result;
     } catch (error) {
       await log.error(
         "Lorebooks: failed to update an entry",
@@ -548,7 +571,7 @@ export class LorebookRepository {
     const parsed = lorebookEntryFlagsSchema.safeParse(flags);
     if (!validScope(serverId, lineageId) || !validEntryId(entryId) || !parsed.success) return "invalid";
     try {
-      return await this.db.begin(async (tx): Promise<LorebookUpdateResult> => {
+      const result = await this.db.begin(async (tx): Promise<LorebookUpdateResult> => {
         const [row] = await tx<Array<{ keys: string[] }>>`
           SELECT keys FROM persona_lorebook_entries
           WHERE server_id = ${serverId} AND persona_lineage_id IS NOT DISTINCT FROM ${lineageId}::bigint AND entry_id = ${entryId}
@@ -564,6 +587,8 @@ export class LorebookRepository {
         `;
         return "updated";
       });
+      if (result === "updated") voiceLorebookRows.invalidate(serverId);
+      return result;
     } catch (error) {
       await log.error(
         "Lorebooks: failed to change flags",
@@ -583,6 +608,7 @@ export class LorebookRepository {
         WHERE server_id = ${serverId} AND persona_lineage_id IS NOT DISTINCT FROM ${lineageId}::bigint AND entry_id = ${entryId}
         RETURNING entry_id
       `;
+      if (rows.length) voiceLorebookRows.invalidate(serverId);
       return rows.length > 0 ? "deleted" : "missing";
     } catch (error) {
       await log.error(

@@ -26,7 +26,13 @@ import type {
 import { buildProviderPageEntries } from "@/utils/discord/ui/modelRoutingControls";
 import { resolveProviderEntryStart } from "@/utils/discord/ui/providerSelectWindow";
 import { resolveNaiImageParams } from "@/utils/image/naiImageParams";
-import { buildCustomProviderName, isCustomProvider, parseCustomProvider } from "@/utils/provider/customProviderUtils";
+import {
+  buildCustomProviderName,
+  formatCustomModelDisplay,
+  customEndpointModelName,
+  isCustomProvider,
+  parseCustomProvider,
+} from "@/utils/provider/customProviderUtils";
 import { getProviderDisplayName } from "@/utils/provider/providerInfoRegistry";
 import { freeModelPriceLabel, resolveRowPricing } from "@/utils/provider/modelPricing";
 import { modelOptionDetail } from "@/utils/discord/ui/modelSelectOption";
@@ -86,7 +92,7 @@ async function resolveSlotAssignment(
         const [endpoint] = await llmProviderRepo.loadCustomEndpointsByIds([endpointId]);
         return endpoint
           ? {
-              modelName: endpoint.model_name ?? endpoint.label,
+              modelName: customEndpointModelName(endpoint) ?? endpoint.label,
               provider: buildCustomProviderName(endpoint.connection_id),
             }
           : { modelName: null, provider: null };
@@ -106,7 +112,7 @@ async function resolveSlotAssignment(
       );
       return endpoint
         ? {
-            modelName: endpoint.model_name ?? endpoint.label,
+            modelName: customEndpointModelName(endpoint) ?? endpoint.label,
             provider: buildCustomProviderName(endpoint.connection_id),
           }
         : { modelName: null, provider: null };
@@ -234,10 +240,7 @@ function describeFallbackEntry(
     const provider = (rawRef && getProviderOptionFallbackRefOwner(rawRef)) ?? entry.model.llm_provider;
     return `${entry.model.llm_codename} (${getProviderDisplayName(provider, locale)})`;
   }
-  return `${entry.endpoint.label}:${entry.endpoint.model_name ?? entry.endpoint.label} (${localizer(
-    locale,
-    "commands.model.fallback.custom_provider_label",
-  )})`;
+  return formatCustomModelDisplay(entry.endpoint);
 }
 
 // Modal selects cap at 25 options and cannot page internally, so each provider option pre-encodes its modal
@@ -326,8 +329,7 @@ export async function loadConfigFallbackOptions(
       .filter((endpoint) => endpoint.connection_id === parsed.connectionId && endpoint.capability === "text")
       .map((endpoint) => ({
         value: `${CONFIG_FALLBACK_ENDPOINT_PREFIX}${endpoint.custom_endpoint_id}`,
-        label: `${endpoint.label}:${endpoint.model_name ?? endpoint.label}`,
-        description: endpoint.model_name ?? endpoint.label,
+        label: formatCustomModelDisplay(endpoint),
       }));
   }
 

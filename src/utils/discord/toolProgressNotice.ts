@@ -225,7 +225,7 @@ export interface ThoughtLogTarget {
 
 async function resolveThoughtLogTarget(context: ToolContext, logLabel: string): Promise<ThoughtLogTarget | null> {
   const thoughtLogChannelId = context.tomoriState.config.thought_log_channel_disc_id;
-  if (!thoughtLogChannelId) {
+  if (!thoughtLogChannelId || (context.streamContext?.spokenTurn && thoughtLogChannelId === context.channel.id)) {
     return null;
   }
 
@@ -274,7 +274,7 @@ export async function routeToolNoticeToThoughtLog(
   logLabel: string,
 ): Promise<boolean> {
   const target = await resolveThoughtLogTarget(context, logLabel);
-  if (!target) {
+  if (!target || (context.streamContext?.spokenTurn && context.abortSignal?.aborted)) {
     return false;
   }
 
@@ -297,7 +297,15 @@ export async function sendToolNotice(
   if (context.progressNoticeState?.attempted) return;
   if (context.progressNoticeState) context.progressNoticeState.attempted = true;
   try {
-    if (context.suppressProgressNotices) {
+    const spokenTurn = context.streamContext?.spokenTurn;
+    if (spokenTurn) {
+      const publish = await spokenTurn.canPublishText();
+      if (context.abortSignal?.aborted) return;
+      if (!publish) {
+        await routeToolNoticeToThoughtLog(context, options, logLabel);
+        return;
+      }
+    } else if (context.suppressProgressNotices) {
       if (context.mirrorSuppressedProgressNotices) await routeToolNoticeToThoughtLog(context, options, logLabel);
       return;
     }

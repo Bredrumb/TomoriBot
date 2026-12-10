@@ -4,15 +4,185 @@ sidebar:
   order: 3
 ---
 
-TomoriBot can send voice replies with text-to-speech (TTS) and understand audio messages through
-speech-to-text (STT). Choose speech providers in `/providers` or configure your own Google,
-OpenRouter, or ElevenLabs speech models in `/personal providers`.
+TomoriBot can talk with you in a server voice channel, send voice messages, and transcribe audio
+attachments. Text-to-speech (TTS) gives the persona a voice. Speech-to-text (STT) turns your audio
+into words the persona can use to answer.
+
+## Talk in a voice channel
+<!-- anchor: talk-in-a-voice-channel -->
+
+### Talk one-on-one with Gemini Live
+
+Join a voice channel by yourself and choose `Live` in `/voice join`. Gemini hears your microphone
+and answers aloud as the main persona. The bot needs `Voice Message and Voice Chat` enabled and
+permission to view, join, speak and send messages in the room. Wait for the listening notice before
+speaking. You can interrupt a reply or type with `/voice say`.
+
+Enable Google as your personal text provider to use your own Gemini Developer API key. A server
+Google key can pay when the server and your personal settings allow it. The paying project needs
+access to Gemini 4 Live. To choose a preset for a persona, open `/config > Persona > Voice > Live voice`.
+Leave the name blank to use Google's default.
+
+Live keeps the conversation on the connection. Tools, captions and saved call memories are off.
+Use `/voice leave` to finish. The call also ends if you leave, another person joins or the bot moves.
+
+For a timing report, give the bot `Attach Files` in the voice channel and start with
+`/voice join mode:Live diagnostics:True`. When the call ends, look for `voice-latency.md` in the
+room's chat. Compare the delay after your last microphone packet, the wait for Gemini's first
+audio, and the time until the bot sends the first reply packet to Discord. The report also shows
+audio buffering, interruptions and the token counts Gemini returns. Only a listening client can
+measure when the first word reaches your speakers.
+
+### Set up the server
+
+Default and Minimal calls use separate models for transcription, replies and speech.
+
+1. In `/providers`, add the credentials or endpoints you want to use. In `/config` > `Models` >
+   `Switch Models`, select a reply model, a `Speech to Text` model that understands your language,
+   and a compatible `TTS (Voice Design)` or `TTS (Voice Clone)` model. You can mix hosted and
+   local services.
+2. Under `/config` > `Persona` > `Voice`, choose the main persona and save a voice description,
+   reference sample, or named voice that matches its speech model. The main persona answers using
+   its normal reply model settings, including any persona override.
+3. In `/config` > `Plugins` > `Available Tools`, check `Voice Message and Voice Chat`. The
+   same setting allows voice messages and calls.
+4. Give the bot `View Channel`, `Connect`, `Speak`, and `Send Messages` in the voice channel.
+   For written transcripts, also give it `Manage Webhooks` there.
+
+Members can add supported personal providers in `/personal providers` and select models under
+`/personal config` > `Models`. TomoriBot checks the models and keys available to each speaker.
+If the server requires personal keys, set up the required personal models before joining. Where
+server keys are allowed, personal failures can fall back according to your personal settings.
+
+### Start, move, or end a call
+
+Join a regular server voice channel and choose `Default` or `Minimal` in `/voice join`. You can run the command
+in another channel. Its setup reply is private and lists anything you need to fix. Stay in the voice channel
+while TomoriBot checks and warms the reply, transcription, and speech models. Hosted warm-up can
+use provider quota or credit. The private reply tells you when TomoriBot is ready and whether
+the call uses transcripts, minimal mode, or latency diagnostics.
+
+If you invite TomoriBot into your voice channel with `Minimal` privacy, her opening greeting
+can mention a Discord activity you share, such as your current Spotify track. She checks it once
+when you start the call.
+
+Once TomoriBot is ready, you can talk without a wake word or type with `/voice say` while in the
+call. While TomoriBot is busy, the newest eligible `/voice say` request waits. Channel rules and
+server blocks apply.
+
+When someone joins a quiet call, the persona greets them by name. If you speak first or join
+during a conversation, she can welcome you as part of her next reply. You can interrupt a
+spoken greeting the same way you interrupt any reply.
+
+If anyone in the room uses `Full` privacy, TomoriBot declines the call. If someone with `Full`
+privacy joins an active call, TomoriBot leaves. People with `Partial` privacy can participate.
+Leave the voice channel before changing your privacy level in `/personal config`.
+
+`Speech Transcripts` is off by default under `/config` > `Behavior` > `Notice Behavior`.
+Turning the setting off stops new captions and written replies during the call. If the room
+started with transcripts off, start a new call or move to another voice channel after turning them
+on. The persona answers aloud using recent conversation, six speaker turns by default. Server
+managers can change that window in `/config` > `Models` > `TTS Parameters & Voices`.
+
+While you can hear the call, mention the main persona, reply to her, or use her trigger words in
+any server text channel or thread. She answers aloud and can see images, videos, and GIFs in your
+message and the message you replied to if her reply model supports them. She knows where you
+typed. In Default mode she can also use recent posts from that channel when everyone in the call
+can read them.
+With `Speech Transcripts` on, her answer appears in the voice channel's chat unless it uses
+restricted channel history.
+If the answer cannot play, she replies in the original channel. People outside the call can still
+chat with her by text. She can tell them she is in a call, and keeps private rooms and their
+participants unnamed.
+
+Ask the persona to look something up during a call when the server allows web search and the reply
+model supports tools. The persona can search the web and read pages, and may say a short line while it
+looks something up. Links and citations can appear in written replies. Search and page-reading
+notices go to the voice channel's chat when it shows transcripts. Otherwise they go to the logs
+channel if one is set and the room's privacy settings allow it.
+
+With Cross-Channel Messaging on, you can say “I just posted a cat picture in general.”
+The persona may say a short wait line, then read up to 10 recent posts and react to their pictures
+or videos if her model supports them. If you leave out the channel name, she can use your latest
+post that Discord still has cached. If several names sound alike, she'll ask which one you meant.
+She reads a private channel only when everyone in the call can read it and keeps her reply out of
+written captions and call memory. To look up an archived private thread, reopen it first.
+
+You can also say "Send a message to general saying hi." The persona can post in a public channel
+or active public thread where you can both send messages. This works with transcripts off.
+Say "general" for a name like ┣-️💬general.
+
+Ask for a [reminder or task](/features/capabilities/scheduled-tasks/) during a call. The persona
+speaks it when it's due if the same call is still running and you can hear it. If you don't
+answer a reminder, she checks back after 10 seconds. Speak or use `/voice say` to stop the check-ups.
+If you leave before she hears back, the reminder goes to the original voice channel's chat.
+
+TomoriBot can save heard replies to the voice channel's short-term memory even when `Speech Transcripts` is off.
+
+After a call ends, TomoriBot may save [long-term memories](/features/knowledge/memory/long-term-memory/)
+when the server allows automatic saving. Any confirmation goes to the logs channel, if one is set
+and the rooms' privacy settings allow it.
+
+Use `/voice leave` to end the call. To move it, choose the destination `channel` and a `mode` in `/voice join`.
+With voice tools enabled, you can also ask the persona to hang up.
+Current participants can use these controls. Moderators with `Move Members` in the current room
+or `Manage Server` can use them from outside the call. An eligible move carries recent
+conversation into the new room. The same room checks apply when a moderator moves the bot using
+Discord's voice controls. Disconnecting the bot through Discord ends the call. Earlier captions
+stay in the room where they were posted. A new call after leaving or restarting starts with fresh
+call history.
+If a slash move fails, TomoriBot tries to return to the original room. The private reply reports
+whether it could return.
+
+In Default mode, a tool-capable model can use enabled tools such as web search. Minimal mode skips
+tools and server document searches. Both modes use the recent call conversation and leave Discord
+profiles, pending reminder lists and saved short-term memory out of spoken replies. When you speak
+or trigger a spoken reply from text, only your eligible personal memories are used. The persona's
+sample dialogues guide the opening greeting and prepared voice lines. Spoken replies use the call history
+without those examples. Voice chat leaves saved rewards and punishments out of its prompts.
+
+In both modes, the greeting and spoken replies request thinking off. Models that require thinking
+use their lowest available effort. Typed chat still uses your saved thinking level.
+
+TomoriBot leaves automatically after five minutes with only bots in the channel. Silent or muted people still count as participants.
+After an hour without conversation, the persona checks whether anyone is still there and checks
+again each hour if no one answers. Check-ins count toward text quota when they use the server's
+key. They appear in the voice channel's chat when `Speech Transcripts` is on.
+
+Use `/voice join diagnostics:true` to get a latency report. Give the bot `Attach Files` in the
+voice channel. When the bot moves or leaves, it posts one Markdown file in the room it just left,
+with up to 100 recent turns. Start with the time from the last microphone packet to the first
+reply packet the bot sent. For the first audible word, measure from a listening Discord client.
+The report also lists the models used, throughput, and whether minimal mode was on. It omits
+conversation text and speaker names. Diagnostics are off for each new call unless you enable
+them. Moves carry the setting unless you choose a different value with `/voice join`.
+
+### Fix a call that will not start or answer
+
+- **Join lists missing settings.** Follow the private warning. Check for a free place in the
+  channel and make sure neither you nor the bot is server-muted.
+- **A model fails or times out during warm-up.** Check the selected model, provider key, and
+  remaining quota or credit. For a reference voice, check the engine's sample and transcript
+  requirements. Start local services, wait until they are ready, and try again. A failed setup or
+  warm-up leaves a healthy call in place.
+- **Typing works but the microphone does not.** Use `/voice say` to continue. Check that Discord
+  detects your microphone, your privacy setting allows passive input, and your STT model supports
+  the language you are speaking. OpenAI-compatible STT can use the endpoint's optional language
+  hint. Its usefulness depends on the engine.
+- **The persona starts speaking late or sounds flat.** Compatible streaming voices can start
+  playing audio while a phrase is still being synthesized. Other voices finish a phrase before
+  it can play. Supported delivery cues depend on the selected voice model and mode.
+
+For a locally hosted bot, see [Docker voice troubleshooting](/self-hosting/docker-compose/#voice-troubleshooting).
+If you use the hosted bot with your own services, register endpoints it can reach over public HTTPS.
+See the [remote access profiles](/self-hosting/local-endpoints/proxies-and-remote-access/cloudflare-tunnel/).
 
 ## Text-to-speech
 <!-- anchor: text-to-speech -->
 
-Ask a persona to send a voice message or use `/generate voice-message`. Enable voice messages under
-`/config` > `Permissions` and configure the persona's voice under `/config` > `Persona` > `Voice`.
+Ask a persona to send a voice message or use `/generate voice-message`. The `Voice Message and Voice Chat`
+permission is under `/config` > `Plugins` > `Available Tools`. Set the persona's voice under
+`/config` > `Persona` > `Voice`.
 A persona sends at most one voice message per reply.
 
 There are two TTS types:
@@ -58,6 +228,9 @@ in `/config` > `Models` > `Switch Models`. Then open `TTS Parameters & Voices` a
 its uploaded clips into one library sample.
 Assign that sample to a persona to use it with another Clone model.
 
+An OpenAI-compatible speech server can supply named voices. Select its registered endpoint in the
+`Voice Clone` model slot, then enter the server's voice name under `/config` > `Persona` > `Voice`.
+
 For local voice cloning and voice design, see the
 [Text-to-Speech guides](/self-hosting/local-endpoints/text-to-speech/). Local cloning requires a
 reference sample. Choose **+ Add Sample** in the voice list under `/config` > `Persona` > `Voice` to
@@ -80,7 +253,13 @@ You can also pick a personal transcription model under `/personal config`. Your 
 then use your key first and fall back to the server's model if server fallback is enabled. Hosted
 transcription is billed by the provider for every voice message it transcribes.
 
-Transcripts are off by default, and the text still reaches the conversation context. Enable
-`Speech Transcripts` under `/config` > `Behavior` > `Notice Behavior` to post them in chat. While
-they are off, TomoriBot remembers each transcript for two hours, so a voice message still in recent
-chat after that, or after a restart, is transcribed and billed again.
+In voice chat, ElevenLabs Scribe v3 and v2 and Google Gemini 3.5 Transcribe send audio while you
+speak. OpenAI-compatible custom endpoints can stream if they support manual realtime transcription.
+Hosted live models charge the realtime rate to the owner of the personal or server key in use.
+Vertex, OpenRouter, and other custom endpoints transcribe each segment after you pause. If a
+streaming request fails, TomoriBot transcribes the saved segment with the batch endpoint.
+
+Captions for audio attachments and voice messages are off by default, and TomoriBot still uses
+successful transcripts in conversation. Enable `Speech Transcripts` under `/config` > `Behavior` >
+`Notice Behavior` to post them in chat. While captions are off, TomoriBot caches a transcript for two hours.
+If the message is still in recent chat after that, or after a restart, transcription can be billed again.

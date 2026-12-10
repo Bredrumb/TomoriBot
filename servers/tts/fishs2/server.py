@@ -17,10 +17,12 @@ from typing import Optional
 
 import ormsgpack
 import uvicorn
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import Response
 from pydantic import BaseModel
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from pcm_stream import PCM_STREAM_MIME, PcmStreamResponse
 
 ROOT = Path(__file__).resolve().parent
 FISH_SPEECH_DIR = ROOT / "fish-speech"
@@ -38,6 +40,8 @@ UPSTREAM_HOST = "127.0.0.1"
 UPSTREAM_PORT = int(os.getenv("FISH_S2_UPSTREAM_PORT", "8025"))
 UPSTREAM_URL = f"http://{UPSTREAM_HOST}:{UPSTREAM_PORT}"
 MAX_TEXT_CHARS = 2000
+PCM_SAMPLE_RATE = 44100
+UPSTREAM_WAV_HEADER_BYTES = 44
 # Bounds memory before decoding. TomoriBot sends 16-bit mono 22.05 kHz WAV (about 44 KB/s), so this holds
 # about 237 s; lowering it below the bot's SPEECH_SAMPLE_MAX_DURATION_SECS rejects clips the bot accepted.
 MAX_REFERENCE_AUDIO_BYTES = 10 * 1024 * 1024
@@ -234,7 +238,7 @@ def decode_reference_audio(raw_base64: str) -> bytes:
 
 
 @app.post("/synthesize")
-def synthesize(payload: SynthesizeRequest) -> Response:
+def synthesize(payload: SynthesizeRequest, incoming: Request) -> Response:
     if fish_process is None or fish_process.poll() is not None:
         raise HTTPException(status_code=503, detail="Fish Speech runtime is not ready.")
 
@@ -256,6 +260,7 @@ def synthesize(payload: SynthesizeRequest) -> Response:
 
     reference_audio = decode_reference_audio(payload.ref_audio)
     reference_text = payload.ref_text.strip()
+    stream = incoming.headers.get("accept") == PCM_STREAM_MIME
 
     request_data = {
         "text": text,
@@ -268,7 +273,7 @@ def synthesize(payload: SynthesizeRequest) -> Response:
         "top_p": TOP_P,
         "repetition_penalty": REPETITION_PENALTY,
         "temperature": TEMPERATURE,
-        "streaming": False,
+        "streaming": stream,
         "use_memory_cache": USE_MEMORY_CACHE,
         "seed": None,
     }
@@ -280,6 +285,21 @@ def synthesize(payload: SynthesizeRequest) -> Response:
         headers={"Content-Type": "application/msgpack"},
         method="POST",
     )
+
+    if stream:
+        def pcm_chunks():
+            # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
+            with urllib.request.urlopen(request, timeout=SYNTHESIS_TIMEOUT_SECONDS) as response:
+                # The pinned Fish API sends a 44-byte WAV header with zero declared frames before PCM.
+                with wave.open(io.BytesIO(response.read(UPSTREAM_WAV_HEADER_BYTES)), "rb") as header:
+                    if (header.getnchannels(), header.getsampwidth(), header.getframerate(), header.getnframes()) != (
+                        1, 2, PCM_SAMPLE_RATE, 0,
+                    ):
+                        raise RuntimeError("Unexpected Fish Speech streaming WAV header.")
+                while chunk := response.read1(32768):
+                    yield chunk
+
+        return PcmStreamResponse(pcm_chunks(), PCM_SAMPLE_RATE)
 
     try:
         # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
@@ -293,7 +313,7 @@ def synthesize(payload: SynthesizeRequest) -> Response:
 
     if not audio:
         raise HTTPException(status_code=502, detail="Fish Speech returned an empty audio response.")
-    return Response(content=audio, media_type="audio/wav")
+    return Response(content=audio, media_type="audio/wav", headers={"Vary": "Accept"})
 
 
 if __name__ == "__main__":

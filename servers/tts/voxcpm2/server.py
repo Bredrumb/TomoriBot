@@ -1,21 +1,26 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import io
 import os
+import sys
 import tempfile
 import threading
 import time
-from contextlib import asynccontextmanager
+from collections import OrderedDict
+from contextlib import asynccontextmanager, closing
 from pathlib import Path
 from typing import Optional
 
 import soundfile as sf
 import uvicorn
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import Response
 from pydantic import BaseModel
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from pcm_stream import PCM_STREAM_MIME, PcmStreamResponse, encode_pcm16
 
 MODEL_ID = os.getenv("VOXCPM2_MODEL_ID", "openbmb/VoxCPM2")
 DEVICE = os.getenv("VOXCPM2_DEVICE", "auto")
@@ -24,6 +29,7 @@ LOAD_DENOISER = os.getenv("VOXCPM2_LOAD_DENOISER", "0").lower() in {"1", "true",
 HOST = os.getenv("TOMORI_TTS_HOST", "127.0.0.1")
 PORT = int(os.getenv("VOXCPM2_PORT", "8016"))
 MAX_TEXT_CHARS = 2000
+REFERENCE_CACHE_LIMIT = 32
 # Bounds memory before decoding. TomoriBot sends 16-bit mono 22.05 kHz WAV (about 44 KB/s), so this holds
 # about 237 s; lowering it below the bot's SPEECH_SAMPLE_MAX_DURATION_SECS rejects clips the bot accepted.
 MAX_REF_AUDIO_BYTES = 10 * 1024 * 1024
@@ -111,6 +117,35 @@ def require_compile_support() -> None:
         )
 
 
+def cache_reference_prompts(tts_model) -> None:
+    build = tts_model.build_prompt_cache
+    prompts = OrderedDict()
+
+    def audio_digest(path):
+        return hashlib.sha256(Path(path).read_bytes()).digest() if path else None
+
+    def cached(prompt_text=None, prompt_wav_path=None, reference_wav_path=None, trim_silence_vad=False):
+        reference = audio_digest(reference_wav_path)
+        prompt = reference if prompt_wav_path == reference_wav_path else audio_digest(prompt_wav_path)
+        key = (reference, prompt, prompt_text, trim_silence_vad)
+        if key in prompts:
+            prompts.move_to_end(key)
+            return prompts[key]
+
+        prepared = build(
+            prompt_text=prompt_text,
+            prompt_wav_path=prompt_wav_path,
+            reference_wav_path=reference_wav_path,
+            trim_silence_vad=trim_silence_vad,
+        )
+        prompts[key] = prepared
+        if len(prompts) > REFERENCE_CACHE_LIMIT:
+            prompts.popitem(last=False)
+        return prepared
+
+    tts_model.build_prompt_cache = cached
+
+
 def load_model() -> None:
     global model
     from voxcpm import VoxCPM
@@ -126,6 +161,7 @@ def load_model() -> None:
         optimize=OPTIMIZE,
         device=resolve_device(),
     )
+    cache_reference_prompts(model.tts_model)
     log_info(f"Model loaded elapsed_ms={int((time.perf_counter() - started_at) * 1000)}")
 
 
@@ -154,12 +190,12 @@ def health() -> dict[str, str | bool | int | float | None]:
         "controllable_cloning": True,
         "ultimate_cloning": True,
         "upstream_streaming": True,
-        "tomoribot_streaming": False,
+        "tomoribot_streaming": True,
     }
 
 
 @app.post("/synthesize")
-def synthesize(payload: SynthesizeRequest) -> Response:
+def synthesize(payload: SynthesizeRequest, request: Request) -> Response:
     if model is None:
         raise HTTPException(status_code=503, detail="VoxCPM2 is still loading.")
 
@@ -179,7 +215,7 @@ def synthesize(payload: SynthesizeRequest) -> Response:
     if ref_text and not has_ref_audio:
         raise HTTPException(status_code=400, detail="ref_text requires ref_audio.")
 
-    with tempfile.TemporaryDirectory(prefix="tomori-voxcpm2-") as temp_dir:
+    def synthesis_args(temp_dir: str):
         reference_path = decode_ref_audio(payload.ref_audio, temp_dir) if has_ref_audio else None
 
         kwargs = {
@@ -203,6 +239,25 @@ def synthesize(payload: SynthesizeRequest) -> Response:
                 kwargs["prompt_text"] = ref_text
                 mode = "ultimate-clone"
 
+        return mode, kwargs
+
+    if request.headers.get("accept") == PCM_STREAM_MIME:
+        sample_rate = int(model.tts_model.sample_rate)
+
+        def pcm_chunks():
+            with tempfile.TemporaryDirectory(prefix="tomori-voxcpm2-") as temp_dir:
+                _, kwargs = synthesis_args(temp_dir)
+                # VoxCPM2 cannot retry a bad take once it has yielded part of that take.
+                kwargs["retry_badcase"] = False
+                with model_lock, closing(model.generate_streaming(**kwargs)) as chunks:
+                    for chunk in chunks:
+                        if len(chunk):
+                            yield encode_pcm16(chunk, sample_rate)
+
+        return PcmStreamResponse(pcm_chunks(), sample_rate)
+
+    with tempfile.TemporaryDirectory(prefix="tomori-voxcpm2-") as temp_dir:
+        mode, kwargs = synthesis_args(temp_dir)
         started_at = time.perf_counter()
         with model_lock:
             try:
@@ -218,7 +273,7 @@ def synthesize(payload: SynthesizeRequest) -> Response:
             f"/synthesize completed mode={mode} text_chars={len(text)} language={payload.language or 'auto'} "
             f"elapsed_ms={int((time.perf_counter() - started_at) * 1000)}"
         )
-        return Response(content=audio, media_type="audio/wav")
+        return Response(content=audio, media_type="audio/wav", headers={"Vary": "Accept"})
 
 
 if __name__ == "__main__":

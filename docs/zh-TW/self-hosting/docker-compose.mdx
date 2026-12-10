@@ -159,3 +159,12 @@ docker compose --profile searxng --profile fetch-crawl4ai up
 git pull
 docker compose up -d --build
 ```
+
+## 語音疑難排解
+{/* anchor: voice-troubleshooting */}
+
+在Discord設定伺服器的回覆、轉錄和語音模型，再依照[語音聊天指南](/zh-TW/features/capabilities/media-generation/tts-and-stt/#talk-in-a-voice-channel)操作。映像檔包含bot使用的FFmpeg與Opus編碼器；可執行`docker compose exec tomoribot ffmpeg -version`檢查。
+
+主機上的引擎請以`http://host.docker.internal:<port>`註冊端點。各引擎須繫結至容器可存取的位址，並在`ALLOW_PRIVATE_NETWORK`允許該主機及連接埠。bot容器內的`127.0.0.1`指向容器本身。本機服務仍在載入模型時，等健康檢查通過後再試`/voice join`。參閱[本機STT](/zh-TW/self-hosting/local-endpoints/speech-to-text/)及[本機TTS](/zh-TW/self-hosting/local-endpoints/text-to-speech/)指南。
+
+預熱通過但bot無法連線或聽不到音訊時，檢查容器網路是否允許Discord語音UDP流量，並以`docker compose logs tomoribot`查看錯誤。容器健康檢查只確認程序正在執行。

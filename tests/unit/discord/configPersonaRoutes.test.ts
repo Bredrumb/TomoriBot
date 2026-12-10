@@ -425,6 +425,17 @@ const WIRE_CONTRACT_V2: ReadonlyArray<readonly [string, ConfigPanelRoute]> = [
   ["config:v2:voice-page:en-US:55:25", { action: "voice-page", locale: "en-US", personaId: 55, start: 25 }],
   ["config:v2:voice-choose-cancel:en-US:55", { action: "voice-chooser-cancel", locale: "en-US", personaId: 55 }],
   ["config:v2:voice-provider-clear:en-US:55", { action: "voice-provider-clear", locale: "en-US", personaId: 55 }],
+  ["config:v2:voice-reply-turns:en-US", { action: "voice-reply-speaker-turns-select", locale: "en-US" }],
+  ["config:v2:voice-live-open:en-US:55", { action: "voice-live-open", locale: "en-US", personaId: 55 }],
+  [
+    "config:v2:voice-live-sub:en-US:55:nonce1234567",
+    { action: "voice-live-submit", locale: "en-US", personaId: 55, nonce: "nonce1234567" },
+  ],
+  ["config:v2:voice-name-open:en-US:55", { action: "voice-name-open", locale: "en-US", personaId: 55 }],
+  [
+    "config:v2:voice-name-sub:en-US:55:nonce1234567",
+    { action: "voice-name-submit", locale: "en-US", personaId: 55, nonce: "nonce1234567" },
+  ],
   ["config:v2:voice-design-open:en-US:55", { action: "voice-design-open", locale: "en-US", personaId: 55 }],
   [
     "config:v2:voice-design-sub:en-US:55:nonce1234567",
