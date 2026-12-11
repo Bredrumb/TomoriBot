@@ -115,6 +115,7 @@ export default {
       "ollama-native": `Ollama`,
       comfyui: `ComfyUI`,
       "tts-clone": `TTS Clone`,
+      "breeze-tts-2": `Breeze TTS 2 (C++)`,
       "openai-compatible-transcription": `OpenAI Compatible Transcription`,
     },
     api_style_descriptions: {
@@ -124,6 +125,7 @@ export default {
       "ollama-native": `Use the bare Ollama root, such as http://localhost:11434.`,
       comfyui: `Use the ComfyUI root, such as http://localhost:8188.`,
       "tts-clone": `Use the TTS server root; /synthesize is appended automatically.`,
+      "breeze-tts-2": `Use the breeze-server root for voice cloning, design, and inline cues.`,
       "openai-compatible-transcription": `Use the server root; /v1/audio/transcriptions is appended automatically.`,
     },
     endpoint_added: `Custom endpoint added`,

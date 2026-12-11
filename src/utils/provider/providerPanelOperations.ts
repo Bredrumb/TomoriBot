@@ -367,6 +367,7 @@ const CUSTOM_ENDPOINT_CAPABILITIES_BY_API_STYLE = {
   "ollama-native": ["text", "embedding"],
   comfyui: ["image", "video"],
   "tts-clone": ["speech"],
+  "breeze-tts-2": ["speech"],
   "openai-compatible-transcription": ["transcription"],
   "system-one": ["decision"],
   "openai-decisions": ["decision"],
@@ -1741,6 +1742,7 @@ async function registerEndpointModel(input: SaveProviderModelInput): Promise<Sav
           input.speechVoiceMode,
           input.speechScriptMarkup,
           input.speechInstructValues,
+          connection.api_style,
         )
       : null;
   const extraConfig =

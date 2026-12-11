@@ -437,6 +437,7 @@ export const customEndpointApiStyleSchema = z.enum([
   "comfyui",
   "ollama-native",
   "tts-clone",
+  "breeze-tts-2",
   "openai-compatible-transcription",
   "system-one",
   "openai-decisions",

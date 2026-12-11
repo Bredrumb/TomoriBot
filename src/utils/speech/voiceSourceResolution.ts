@@ -1,4 +1,5 @@
 import { safeSelectOptionText } from "@/utils/discord/ui/interactionCore";
+import { loadVoiceSampleById } from "@/utils/db/repositories/SpeechRepository";
 import { resolveVoiceSourceCapabilities, type VoiceSourceTarget } from "@/utils/speech/voiceSourceCapabilities";
 
 export { resolveVoiceSourceCapabilities } from "@/utils/speech/voiceSourceCapabilities";
@@ -33,6 +34,7 @@ export interface VoiceSourceResolutionInput {
   elevenLabsAvailable?: boolean;
   persona: VoiceSourcePersona;
   personaSampleName?: string | null;
+  personaSampleRefText?: string | null;
   uploadFilename?: string | null;
   typedDesignPrompt?: string | null;
 }
@@ -40,6 +42,10 @@ export interface VoiceSourceResolutionInput {
 export function formatVoiceSourceOptionDescription(modePrefix: string, text: string): string {
   const fullPrefix = `${modePrefix} | `;
   return `${fullPrefix}${safeSelectOptionText(text, VOICE_SOURCE_OPTION_TEXT_LIMIT - fullPrefix.length)}`;
+}
+
+export function requiresVoiceCloneTranscript(target: VoiceSourceTarget | null): boolean {
+  return target !== null && "api_style" in target && target.api_style === "breeze-tts-2";
 }
 
 export function resolveVoiceSourceCandidates(input: VoiceSourceResolutionInput): VoiceSourceCandidate[] {
@@ -62,7 +68,11 @@ export function resolveVoiceSourceCandidates(input: VoiceSourceResolutionInput):
 
   const stored: VoiceSourceCandidate[] = [];
   const personaSampleId = persona.speech_voice_sample_id ?? null;
-  if (personaSampleId && acceptsCloneShape) {
+  if (
+    personaSampleId &&
+    acceptsCloneShape &&
+    (!requiresVoiceCloneTranscript(targets.clone) || input.personaSampleRefText?.trim())
+  ) {
     stored.push({
       id: "persona-sample",
       shape: "clone",
@@ -100,4 +110,15 @@ export function resolveVoiceSourceCandidates(input: VoiceSourceResolutionInput):
 
 export function selectDefaultVoiceSource(candidates: readonly VoiceSourceCandidate[]): VoiceSourceCandidate | null {
   return candidates[0] ?? null;
+}
+
+export async function resolveAutomaticVoiceSource(
+  input: VoiceSourceResolutionInput,
+): Promise<VoiceSourceCandidate | null> {
+  const sampleId = input.persona.speech_voice_sample_id;
+  if (!sampleId || !requiresVoiceCloneTranscript(input.targets.clone)) {
+    return selectDefaultVoiceSource(resolveVoiceSourceCandidates(input));
+  }
+  const sample = await loadVoiceSampleById(sampleId);
+  return selectDefaultVoiceSource(resolveVoiceSourceCandidates({ ...input, personaSampleRefText: sample?.ref_text }));
 }

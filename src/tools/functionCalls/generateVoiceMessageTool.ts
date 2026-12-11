@@ -1,4 +1,5 @@
 import { createProviderToolFailure } from "@/utils/provider/providerToolFailure";
+import { readSpeechEndpointSettings } from "@/utils/provider/customSpeechEndpointSettings";
 import { buildToolPersonaPostContext } from "@/utils/discord/webhook/toolPersonaDelivery";
 import { localizer } from "@/utils/text/localizer";
 import { HOSTED_SPEECH_LIMITS } from "@/utils/speech/hostedSpeech";
@@ -32,7 +33,7 @@ import {
   speechTargetLabel,
   type SpeechTargetResult,
 } from "@/utils/provider/speechEndpointResolver";
-import { resolveVoiceSourceCandidates, type VoiceSourceCandidate } from "@/utils/speech/voiceSourceResolution";
+import { resolveAutomaticVoiceSource, type VoiceSourceCandidate } from "@/utils/speech/voiceSourceResolution";
 import { resolveVoiceSourceCapabilities } from "@/utils/speech/voiceSourceCapabilities";
 import { synthesizeVoiceMessage, type ResolvedVoiceSource } from "@/utils/speech/voiceMessageSynthesis";
 import { recordMinimalNoticeRef } from "@/utils/discord/minimalNoticeBodies";
@@ -49,6 +50,12 @@ export const VOICE_TOOL_VARIANTS = {
     toolDescription:
       "Send a voice message as the active persona. Use when requested, required by the conversation, or helpful to the reply. Adds a transcript if enabled.",
     scriptDescription: "Exact words to speak. Use inline expression tags such as [happy] or [whispers].",
+  },
+  breeze: {
+    toolDescription:
+      "Send a voice message as the active persona. Use when requested, required by the conversation, or helpful to the reply. Adds a transcript if enabled.",
+    scriptDescription:
+      "Exact words to speak in English or Mandarin. Use [laugh], [sigh], [cough], or [clears throat] for sounds. Use voice_instructions for delivery like whispering.",
   },
   plain: {
     toolDescription:
@@ -150,7 +157,7 @@ export class GenerateVoiceMessageTool extends BaseTool {
           Boolean(context.state.activePersonaVoiceId),
         )
       : { design: null, clone: null };
-    const candidate = resolveVoiceSourceCandidates({
+    const candidate = await resolveAutomaticVoiceSource({
       targets: { design: speechTargetSource(targets.design), clone: speechTargetSource(targets.clone) },
       elevenLabsAvailable: Boolean(targets.elevenLabs),
       persona: {
@@ -159,22 +166,22 @@ export class GenerateVoiceMessageTool extends BaseTool {
         speech_voice_design_prompt: context.state.activePersonaVoiceDesignPrompt,
         voice_source_priority: context.state.activePersonaVoiceSourcePriority,
       },
-    })[0];
+    });
     if (!candidate) return null;
     const activeSpeechEndpoint = speechTargetForSource(targets, candidate.shape);
+    const customEndpoint = activeSpeechEndpoint?.endpoint;
     const scriptMarkup =
       activeSpeechEndpoint?.kind === "hosted-model"
         ? hostedSpeechScriptMarkup(activeSpeechEndpoint)
-        : ((activeSpeechEndpoint?.endpoint?.extra_config.script_markup as string | undefined) ?? "plain");
+        : customEndpoint
+          ? readSpeechEndpointSettings(customEndpoint).scriptMarkup
+          : "plain";
     const voiceDesign = candidate.shape === "design";
     const cloneInstructionsAvailable = resolveVoiceSourceCapabilities(
       speechTargetSource(activeSpeechEndpoint),
     ).cloneInstructionsAvailable;
-    const variant = voiceDesign
-      ? "voice-design"
-      : scriptMarkup in VOICE_TOOL_VARIANTS
-        ? (scriptMarkup as VoiceScriptMarkup)
-        : "plain";
+    const variant =
+      customEndpoint?.api_style === "breeze-tts-2" ? "breeze" : voiceDesign ? "voice-design" : scriptMarkup;
 
     if (context.state.speechToolState) {
       context.state.speechToolState.selection = voiceSelectionSnapshot(activeSpeechEndpoint, candidate);
@@ -231,11 +238,11 @@ export class GenerateVoiceMessageTool extends BaseTool {
       null,
       Boolean(persona.speech_voice_id),
     );
-    const candidate = resolveVoiceSourceCandidates({
+    const candidate = await resolveAutomaticVoiceSource({
       targets: { design: speechTargetSource(targets.design), clone: speechTargetSource(targets.clone) },
       elevenLabsAvailable: Boolean(targets.elevenLabs),
       persona,
-    })[0];
+    });
     if (!candidate) {
       return { success: false, error: "No configured persona voice matches the server's speech selections." };
     }

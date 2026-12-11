@@ -758,8 +758,7 @@ export async function validateCustomEndpointReachability(params: {
       return response.ok ? { ok: true } : { ok: false, reason: `HTTP ${response.status} ${response.statusText}` };
     }
 
-    // tts-clone servers implement GET /health per the TomoriBot TTS spec.
-    if (params.apiStyle === "tts-clone") {
+    if (params.apiStyle === "tts-clone" || params.apiStyle === "breeze-tts-2") {
       const response = await fetchUserRemoteUrl(`${baseUrl}/health`, { headers }, fetchOptions);
       return response.ok ? { ok: true } : { ok: false, reason: `HTTP ${response.status} ${response.statusText}` };
     }

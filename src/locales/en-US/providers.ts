@@ -15,6 +15,7 @@ export default {
       missing_sample: `No voice sample is configured for this request.`,
       sample_read_failed: `The stored voice sample could not be read.`,
       script_too_long: `The voice script exceeds the selected speech model's length limit.`,
+      reference_transcript_required: `Breeze needs an exact transcript for the reference clip. Ask a server manager to add the sample again with its transcript and assign it to the persona.`,
       output_too_large: `The voice model's response exceeded the size limit.`,
       cancelled: `This tool request was cancelled.`,
       model_error: `The provider rejected the selected model for this tool request.`,

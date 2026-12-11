@@ -6,6 +6,7 @@ import { log } from "@/utils/misc/logger";
 import type { TtsCloneErrorKind, TtsCloneResult } from "@/providers/custom/styles/ttsCloningAdapter";
 import { resolveTtsSynthesizeTimeoutMs } from "@/providers/custom/styles/ttsSynthesizeTimeout";
 import { getEndpointRemotePolicy } from "@/utils/security/remoteUrlSecurity";
+import { synthesizeSpeechViaBreeze } from "@/providers/custom/styles/breezeSpeechAdapter";
 
 function isEnabledEnv(value: string | undefined): boolean {
   return value === "true" || value === "1";
@@ -79,6 +80,7 @@ function prepareVoiceDesignText(
 // /config reference samples.
 export async function synthesizeSpeechViaTtsVoiceDesign(request: TtsVoiceDesignRequest): Promise<TtsCloneResult> {
   const { endpoint, script, designPrompt, voiceInstructions, apiKey, abortSignal } = request;
+  if (endpoint.api_style === "breeze-tts-2") return synthesizeSpeechViaBreeze(request);
   const scriptMarkup = (endpoint.extra_config.script_markup as string | undefined) ?? "plain";
   const { processedScript, captionText } = prepareVoiceDesignText(script, scriptMarkup);
   const cleanedDesignPrompt = designPrompt.trim();

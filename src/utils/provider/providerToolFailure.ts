@@ -36,6 +36,7 @@ const TOOL_FAILURE_REASON_KEYS = {
   malformed_response: "genai.tool_failure.malformed_response",
   missing_voice: "genai.tool_failure.missing_voice",
   missing_sample: "genai.tool_failure.missing_sample",
+  reference_transcript_required: "genai.tool_failure.reference_transcript_required",
   sample_read_failed: "genai.tool_failure.sample_read_failed",
   script_too_long: "genai.tool_failure.script_too_long",
   output_too_large: "genai.tool_failure.output_too_large",
@@ -72,6 +73,7 @@ type FailureKind =
   | "provider_error"
   | "request_failed"
   | "missing_sample"
+  | "reference_transcript_required"
   | "sample_read_failed"
   | "invalid_response"
   | "missing_api_key"

@@ -136,6 +136,28 @@ const CLONE_BUFFER_SOURCE: ResolvedVoiceSource = {
 };
 const ELEVENLABS_SOURCE: ResolvedVoiceSource = { kind: "elevenlabs", voiceId: "voice-abc" };
 
+it("keeps saved persona voice materials off personal Breeze endpoints", async () => {
+  const endpoint = makeEndpoint({ apiStyle: "breeze-tts-2" });
+  const target = { kind: "custom-endpoint", endpoint, apiKey: "", owner: { kind: "personal", ownerId: 1 } } as const;
+  for (const source of [CLONE_SOURCE, { kind: "design", designPrompt: "Warm voice", personaId: 2 }] as const) {
+    expect(
+      await synthesizeVoiceMessage({ target, endpoint, endpointApiKey: "", source, script: "Hello" }),
+    ).toMatchObject({
+      success: false,
+      errorKind: "invalid_request",
+    });
+  }
+  expect(
+    await synthesizeVoiceMessage({
+      target,
+      endpoint,
+      endpointApiKey: "",
+      source: CLONE_BUFFER_SOURCE,
+      script: "Hello",
+    }),
+  ).toMatchObject({ success: true });
+});
+
 describe("synthesizeVoiceMessage design sources", () => {
   it("reports the custom target label independently of nullable or blank model metadata", async () => {
     for (const modelName of [null, "", "   ", "custom-model"]) {

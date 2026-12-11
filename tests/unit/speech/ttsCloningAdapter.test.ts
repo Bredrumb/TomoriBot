@@ -1,13 +1,26 @@
-import { describe, expect, it, mock } from "bun:test";
+import { afterEach, describe, expect, it, mock } from "bun:test";
 import type { CustomEndpointRow } from "@/types/db/schema";
 import * as realUserRemoteFetch from "@/utils/security/userRemoteFetch";
 import { synthesizeSpeechViaTtsCloneBuffer } from "@/providers/custom/styles/ttsCloningAdapter";
+import { synthesizeSpeechViaTtsVoiceDesign } from "@/providers/custom/styles/ttsVoiceDesignAdapter";
+import { createSpeechWav } from "../../helpers/speechAudio";
 import { createScopedModuleMocker } from "../../helpers/mockSurface";
 
 let requestBody: Record<string, unknown> | null = null;
-const fetchMock = mock(async (_input: unknown, init?: RequestInit) => {
+const expectedWav = createSpeechWav();
+const breezeRequests: { url: string; body: FormData }[] = [];
+const breezeReplies: (() => Response)[] = [];
+const fetchMock = mock(async (input: unknown, init?: RequestInit) => {
   if (init?.signal?.aborted) {
     throw new DOMException("The operation was aborted.", "AbortError");
+  }
+  if (init?.body instanceof FormData) {
+    breezeRequests.push({ url: String(input), body: init.body });
+    const reply = breezeReplies.shift();
+    if (reply) return reply();
+    return new Response(new Uint8Array(expectedWav.subarray(44)), {
+      headers: { "content-type": "audio/pcm", "x-sample-rate": "24000", "x-sample-format": "s16le" },
+    });
   }
   requestBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
   return new Response(Buffer.from("audio"), { headers: { "content-type": "audio/wav" } });
@@ -31,6 +44,97 @@ const COSYVOICE3_ENDPOINT = {
     supports_instruct: true,
   },
 } as unknown as CustomEndpointRow;
+
+describe("Breeze speech transport", () => {
+  const endpoint = { ...COSYVOICE3_ENDPOINT, api_style: "breeze-tts-2" as const };
+  const busy = () => Response.json({ error: "busy" }, { status: 409 });
+  const designRequest = { endpoint, script: "Hello", designPrompt: "A soft voice", apiKey: "" };
+
+  afterEach(() => {
+    breezeReplies.length = 0;
+  });
+
+  it("converts vocal cues, uploads WAV and transcript, and packages the returned PCM", async () => {
+    const result = await synthesizeSpeechViaTtsCloneBuffer({
+      endpoint,
+      refAudio: expectedWav,
+      refText: "Reference words",
+      script: "[laughs] Hello there. [嘆氣] (Please wait.)",
+      voiceInstructions: "Speak softly.",
+      apiKey: "",
+    });
+
+    const sent = breezeRequests.at(-1);
+    expect(sent?.url).toBe("https://cosyvoice.example.test/v1/audio/speech");
+    expect(sent?.body.get("text")).toBe("(laugh) Hello there. [叹气] (Please wait.)");
+    expect(sent?.body.get("instruction")).toBe("Speak softly.");
+    expect(sent?.body.get("ref_text")).toBe("Reference words");
+    expect(Number(sent?.body.get("cfg_scale"))).toBeGreaterThan(1);
+    const sample = sent?.body.get("ref_audio");
+    expect(sample).toBeInstanceOf(Blob);
+    if (!(sample instanceof Blob)) throw new Error("Missing reference audio");
+    expect(Buffer.from(await sample.arrayBuffer()).equals(expectedWav)).toBe(true);
+    expect(result).toMatchObject({ success: true, contentType: "audio/wav", extension: "wav" });
+    expect(result.audioBuffer).toEqual(expectedWav);
+    expect(result.cleanedCaptionText).toBe("Hello there. (Please wait.)");
+  });
+
+  it("sends a design instruction without cloning and rejects missing clone transcripts before requesting audio", async () => {
+    expect(
+      await synthesizeSpeechViaTtsVoiceDesign({ endpoint, script: "Hello", designPrompt: "A soft voice", apiKey: "" }),
+    ).toMatchObject({ success: true });
+    const sent = breezeRequests.at(-1)?.body;
+    expect(sent?.get("instruction")).toBe("A soft voice");
+    expect(sent?.has("ref_audio")).toBe(false);
+    expect(sent?.has("cfg_scale")).toBe(false);
+
+    const requests = fetchMock.mock.calls.length;
+    expect(
+      await synthesizeSpeechViaTtsCloneBuffer({
+        endpoint,
+        refAudio: expectedWav,
+        refText: " ",
+        script: "Hello",
+        apiKey: "",
+      }),
+    ).toMatchObject({ success: false, errorKind: "reference_transcript_required" });
+    expect(fetchMock.mock.calls).toHaveLength(requests);
+  });
+
+  it("retries a busy response with the same speech request", async () => {
+    breezeReplies.push(busy);
+    const before = breezeRequests.length;
+    const result = await synthesizeSpeechViaTtsVoiceDesign({ ...designRequest, apiKey: "busy" });
+    expect(result.audioBuffer).toEqual(expectedWav);
+    const requests = breezeRequests.slice(before);
+    expect(requests.map(({ body }) => body.get("text"))).toEqual(["Hello", "Hello"]);
+  });
+
+  it("cancels the busy wait without another request", async () => {
+    const abort = new AbortController();
+    breezeReplies.push(() => {
+      setTimeout(() => abort.abort(), 0);
+      return busy();
+    });
+    const before = breezeRequests.length;
+    const result = await synthesizeSpeechViaTtsVoiceDesign({ ...designRequest, abortSignal: abort.signal });
+    expect(result).toMatchObject({ success: false, errorKind: "cancelled" });
+    expect(breezeRequests.slice(before)).toHaveLength(1);
+  });
+
+  it("keeps a proxy error in restricted detail and redacts a JSON-escaped credential", async () => {
+    const key = 'synthetic-proxy\\key"canary';
+    breezeReplies.push(() => Response.json({ message: `Proxy refused ${key}` }, { status: 401 }));
+    const before = breezeRequests.length;
+    const result = await synthesizeSpeechViaTtsVoiceDesign({ ...designRequest, apiKey: key });
+    expect(result).toMatchObject({ success: false, providerCode: "401" });
+    expect(result.providerDetail).toContain("HTTP 401");
+    expect(result.providerDetail).toContain("Proxy refused [REDACTED]");
+    expect(result.providerDetail).not.toContain("canary");
+    expect(result.details).toBeUndefined();
+    expect(breezeRequests.slice(before)).toHaveLength(1);
+  });
+});
 
 describe("CosyVoice 3 clone adapter contract", () => {
   it("maps generic voice instructions to the TTS server instruct field", async () => {

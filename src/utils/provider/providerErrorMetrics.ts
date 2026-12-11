@@ -15,20 +15,22 @@ const MAX_PROVIDER_ERROR_BYTES = 64 * 1024;
 const OPERATOR_ERROR_DETAIL_CHARS = 2000;
 
 export function redactProviderDetail(detail: string, apiKey: string): string {
-  return redactLogString(apiKey ? detail.replaceAll(apiKey, "[REDACTED]") : detail);
+  if (!apiKey) return redactLogString(detail);
+  const escapedKey = JSON.stringify(apiKey).slice(1, -1);
+  const withoutEscapedKey = escapedKey === apiKey ? detail : detail.replaceAll(escapedKey, "[REDACTED]");
+  return redactLogString(withoutEscapedKey.replaceAll(apiKey, "[REDACTED]"));
 }
 
 export async function readProviderErrorBody(response: Response, apiKey: string): Promise<string> {
+  return redactProviderDetail(await readRawProviderErrorBody(response), apiKey);
+}
+
+export async function readRawProviderErrorBody(response: Response, signal?: AbortSignal): Promise<string> {
   try {
-    return redactProviderDetail(
-      (await readBoundedResponse(response, MAX_PROVIDER_ERROR_BYTES)).toString("utf8"),
-      apiKey,
-    );
+    return (await readBoundedResponse(response, MAX_PROVIDER_ERROR_BYTES, signal)).toString("utf8");
   } catch (error) {
-    return redactProviderDetail(
-      `Response body unavailable: ${error instanceof Error ? error.message : String(error)}`,
-      apiKey,
-    );
+    signal?.throwIfAborted();
+    return `Response body unavailable: ${error instanceof Error ? error.message : String(error)}`;
   }
 }
 
