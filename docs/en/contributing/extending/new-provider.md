@@ -206,8 +206,9 @@ codename in the same provider. Give the provider an active default and smartest 
 of the cutoff. Check each provider separately because shared codenames can have different dates.
 
 Ship the catalog ahead of the cutoff. Database initialization applies past changes, and the
-running bot checks for due changes each minute. After a cutoff, you can fold the new price or
-retirement into the permanent row and remove its dated fields.
+running bot schedules a wake at the next cutoff. It retries a failed update after one minute.
+After a cutoff, you can fold the new price or retirement into the permanent row and remove its
+dated fields.
 
 The weekly drift check in `scripts/checks/modelDrift.ts` drafts media rows only for supported
 routes. Google and Vertex image candidates require a `gemini-` ID and image output metadata;
