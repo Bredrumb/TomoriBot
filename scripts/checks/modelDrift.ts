@@ -1,6 +1,6 @@
 import { appendFile, writeFile } from "node:fs/promises";
 import ts from "typescript";
-import { decisionSections, imageSections, llmSections, videoSections } from "@/db/seed/catalog/models";
+import { decisionSections, getLlmCatalogSections, imageSections, videoSections } from "@/db/seed/catalog/models";
 import { parseOpenRouterDecisionModelList } from "@/utils/cache/openrouterDecisionModelCache";
 import {
   MAX_ACTIVE_ROWS_PER_PROVIDER,
@@ -74,7 +74,7 @@ export type CatalogLookup = (table: ModelTable) => Array<Pick<LlmInput, "provide
 function catalogRows(table: ModelTable): Array<LlmInput | ImageInput | VideoInput | DecisionInput> {
   switch (table) {
     case "llmSections":
-      return llmSections.flatMap((section) => section.rows);
+      return getLlmCatalogSections().flatMap((section) => section.rows);
     case "imageSections":
       return imageSections.flatMap((section) => section.rows);
     case "videoSections":

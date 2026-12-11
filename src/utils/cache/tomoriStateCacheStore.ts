@@ -40,13 +40,15 @@ export function invalidateTomoriStateCaches(serverDiscIds: Iterable<string>): vo
   broadcastInvalidation("tomoriState", tuples);
 }
 
+export function clearTomoriStateEntries(): void {
+  clearPersonaAppearances();
+  cache.clear();
+  lastDbError.clear();
+}
+
 registerInvalidation(
   "tomoriState",
   z.tuple([invalidationKey]),
   ([server]) => invalidateTomoriStateCache(server),
-  () => {
-    clearPersonaAppearances();
-    cache.clear();
-    lastDbError.clear();
-  },
+  clearTomoriStateEntries,
 );

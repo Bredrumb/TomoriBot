@@ -20,6 +20,8 @@ interface CommonInput {
 }
 
 export interface LlmInput extends CommonInput {
+  priceChange?: { effectiveOn: string; inputPricePerMillion: number; outputPricePerMillion: number };
+  retirement?: { effectiveOn: string; replacement: string };
   // Must be set on exactly one non-deprecated row per provider so the catalog validator can resolve an active
   // flagship model.
   isSmartest?: boolean;

@@ -72,7 +72,7 @@ import {
 } from "@/utils/chat/contextMedia";
 import { normalizeRenderModifierName } from "@/utils/discord/renderModifierParser";
 import { resolveWebhookPersonaAuthor } from "@/utils/discord/webhookPersonaAuthor";
-import { llmSections } from "@/db/seed/catalog/models";
+import { getLlmCatalogSections } from "@/db/seed/catalog/models";
 import { readOpenRouterLimitError } from "@/providers/openrouter/openrouterLimit";
 import { buildOpenRouterAttributionHeaders } from "@/utils/provider/openrouterAttribution";
 import { fetchWithProviderRequest } from "@/utils/provider/providerRequestHook";
@@ -369,7 +369,7 @@ function calculateCost(
 // Catalog pricing drives the legacy example so it stays synced with models.ts, leaving the fallback literals as
 // defensive backstops only.
 function getLegacyExampleGooglePricing(): { input: number; output: number } {
-  for (const section of llmSections) {
+  for (const section of getLlmCatalogSections()) {
     for (const row of section.rows) {
       if (row.provider === "google" && row.isDefault) {
         return {
