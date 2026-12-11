@@ -99,17 +99,26 @@ export async function loadGenerationModelChoices(
           );
         }
       }
-      if (capability === "speech" && scope.kind === "server") {
-        const endpoints = await llmProviderRepo.loadCustomEndpointsForServer(scope.ownerId);
+      if (capability === "speech") {
+        const endpoints =
+          scope.kind === "server"
+            ? await llmProviderRepo.loadCustomEndpointsForServer(scope.ownerId)
+            : await llmProviderRepo.loadCustomEndpointsForUser(scope.ownerId);
         for (const endpoint of endpoints) {
           if (endpoint.capability !== "speech" || !endpoint.connection_id || !endpoint.custom_endpoint_id) continue;
+          if (scope.kind === "personal" && endpoint.api_style !== "breeze-tts-2") continue;
           const speechModes = (["design", "clone"] as const).filter((mode) => supportsSpeechMode(endpoint, mode));
           if (speechModes.length === 0) continue;
           const provider = buildCustomProviderName(endpoint.connection_id);
-          const credentials = await llmProviderRepo.loadSavedProviderConfig(serverId, provider);
-          if (endpoint.requires_auth && !credentials?.api_key) continue;
+          if (endpoint.requires_auth) {
+            const credentials =
+              scope.kind === "server"
+                ? await llmProviderRepo.loadSavedProviderConfig(scope.ownerId, provider)
+                : await llmProviderRepo.loadUserSavedProviderConfig(scope.ownerId, provider);
+            if (!credentials?.api_key) continue;
+          }
           result.push({
-            source: "server",
+            source: scope.kind,
             kind: "speech-endpoint",
             provider,
             modelId: endpoint.custom_endpoint_id,

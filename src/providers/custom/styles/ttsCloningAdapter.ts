@@ -7,6 +7,7 @@ import { stripTtsUnsupportedEmojiAttempts } from "@/utils/text/emojiHelper";
 import { loadVoiceSampleById } from "@/utils/db/repositories/SpeechRepository";
 import { resolveTtsSynthesizeTimeoutMs } from "@/providers/custom/styles/ttsSynthesizeTimeout";
 import { getEndpointRemotePolicy } from "@/utils/security/remoteUrlSecurity";
+import { synthesizeSpeechViaBreeze } from "@/providers/custom/styles/breezeSpeechAdapter";
 
 const TTS_SYNTHESIZE_TIMEOUT_MS = resolveTtsSynthesizeTimeoutMs();
 
@@ -25,6 +26,9 @@ const CHATTERBOX_TURBO_TAGS = new Set([
 
 export type TtsCloneErrorKind =
   | "invalid_request"
+  | "reference_transcript_required"
+  | "cancelled"
+  | "output_too_large"
   | "missing_sample"
   | "sample_read_failed"
   | "request_failed"
@@ -39,6 +43,8 @@ export interface TtsCloneResult {
   extension?: string;
   cleanedCaptionText?: string;
   errorKind?: TtsCloneErrorKind;
+  providerCode?: string;
+  providerDetail?: string;
   // Endpoint error bodies and headers stay in logs because they can echo the request key, so only the status goes
   // here for replies and tools.
   details?: string;
@@ -112,7 +118,7 @@ function isIrodoriTtsEndpoint(endpoint: CustomEndpointRow): boolean {
 // Endpoint rows carry no engine ID, so this sniffs user-configured text to hide Chatterbox-only controls rather than
 // silently doing nothing.
 export function isChatterboxEndpoint(endpoint: CustomEndpointRow | null | undefined): boolean {
-  if (!endpoint) return false;
+  if (endpoint?.api_style !== "tts-clone") return false;
   return [endpoint.label, endpoint.model_name, endpoint.endpoint_url].some((value) =>
     value?.toLowerCase().includes("chatterbox"),
   );
@@ -140,6 +146,7 @@ export interface TtsCloneBufferRequest {
 // separate from the sample wrapper.
 export async function synthesizeSpeechViaTtsCloneBuffer(request: TtsCloneBufferRequest): Promise<TtsCloneResult> {
   const { endpoint, refAudio, refText, script, apiKey, voiceInstructions, chatterbox, abortSignal } = request;
+  if (endpoint.api_style === "breeze-tts-2") return synthesizeSpeechViaBreeze(request);
 
   const scriptMarkup = (endpoint.extra_config.script_markup as string | undefined) ?? "plain";
   const supportsInstruct = Boolean(endpoint.extra_config.supports_instruct);

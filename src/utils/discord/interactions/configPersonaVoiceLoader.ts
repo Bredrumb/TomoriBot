@@ -104,10 +104,17 @@ export async function loadConfigPersonaVoiceView(
   const elevenLabsAvailable =
     (clone !== null && "speech_model_id" in clone && clone.provider === "elevenlabs") ||
     (await deps.hasRegisteredElevenLabs?.(state.server_id)) === true;
+  let samples: VoiceSampleRow[] = [];
+  try {
+    samples = await deps.loadVoiceSamples(state.server_id);
+  } catch {
+    log.warn(`[PersonaVoice] Failed to load voice samples for server ${state.server_id}`);
+  }
   const source = resolveVoiceSourceCandidates({
     elevenLabsAvailable,
     targets: { design, clone },
     persona: state,
+    personaSampleRefText: samples.find((sample) => sample.sample_id === state.speech_voice_sample_id)?.ref_text,
   })[0];
   const effectiveSource = source ? (source.shape === "design" ? "design" : "clone") : null;
   const effectiveTarget = !effectiveSource
@@ -125,27 +132,13 @@ export async function loadConfigPersonaVoiceView(
   const preferredTarget = priority === "design" ? design : clone;
   const hasTargets = Boolean(design || clone || elevenLabsAvailable);
   const preferredUnavailableReason = preferredTarget ? ("input" as const) : ("target" as const);
-  try {
-    const samples = await deps.loadVoiceSamples(state.server_id);
-    return {
-      capability,
-      elevenLabsAvailable,
-      samples: samples.map(projectVoiceSample),
-      effectiveSource,
-      effectiveTarget,
-      hasTargets,
-      preferredUnavailableReason,
-    };
-  } catch {
-    log.warn(`[PersonaVoice] Failed to load voice samples for server ${state.server_id}`);
-    return {
-      capability,
-      elevenLabsAvailable,
-      samples: [],
-      effectiveSource,
-      effectiveTarget,
-      hasTargets,
-      preferredUnavailableReason,
-    };
-  }
+  return {
+    capability,
+    elevenLabsAvailable,
+    samples: samples.map(projectVoiceSample),
+    effectiveSource,
+    effectiveTarget,
+    hasTargets,
+    preferredUnavailableReason,
+  };
 }

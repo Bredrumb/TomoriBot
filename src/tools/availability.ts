@@ -1,4 +1,4 @@
-import { resolveVoiceSourceCandidates } from "@/utils/speech/voiceSourceResolution";
+import { resolveAutomaticVoiceSource } from "@/utils/speech/voiceSourceResolution";
 import { type BaseGuildTextChannel, ChannelType, type Client } from "discord.js";
 import type { TomoriState } from "@/types/db/schema";
 import type {
@@ -239,8 +239,8 @@ export async function getAvailableToolsWithMCP(
         null,
         Boolean(stateForContext.activePersonaVoiceId),
       );
-      const hasSpeechProvider =
-        resolveVoiceSourceCandidates({
+      const hasSpeechProvider = Boolean(
+        await resolveAutomaticVoiceSource({
           targets: { design: speechTargetSource(targets.design), clone: speechTargetSource(targets.clone) },
           elevenLabsAvailable: Boolean(targets.elevenLabs),
           persona: {
@@ -249,7 +249,8 @@ export async function getAvailableToolsWithMCP(
             speech_voice_design_prompt: stateForContext.activePersonaVoiceDesignPrompt,
             voice_source_priority: stateForContext.activePersonaVoiceSourcePriority,
           },
-        }).length > 0;
+        }),
+      );
       const [toolConfigRow] = await withTransientDbRetry(
         () => sql<
           [{ diffusion_model_id: number | null; nai_diffusion_model_id: number | null; video_model_id: number | null }]

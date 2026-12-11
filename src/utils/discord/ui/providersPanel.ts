@@ -119,6 +119,10 @@ const API_STYLE_KEYS: Record<CustomEndpointApiStyle, { label: string; descriptio
     label: "commands.providers.api_styles.tts-clone",
     description: "commands.providers.api_style_descriptions.tts-clone",
   },
+  "breeze-tts-2": {
+    label: "commands.providers.api_styles.breeze-tts-2",
+    description: "commands.providers.api_style_descriptions.breeze-tts-2",
+  },
   "openai-compatible-transcription": {
     label: "commands.providers.api_styles.openai-compatible-transcription",
     description: "commands.providers.api_style_descriptions.openai-compatible-transcription",
@@ -349,7 +353,7 @@ export const ENDPOINT_API_STYLES: Readonly<Record<CustomEndpointCapability, read
   embedding: ["openai-compatible", "ollama-native"],
   image: ["openai-compatible", "comfyui"],
   video: ["openai-compatible", "comfyui"],
-  speech: ["tts-clone"],
+  speech: ["tts-clone", "breeze-tts-2"],
   transcription: ["openai-compatible-transcription"],
   decision: ["system-one", "openai-decisions"],
 };
@@ -845,48 +849,57 @@ export function buildProviderModelModal(
         })),
       },
     });
-    components.push({
-      type: 18,
-      label: safeSelectOptionText(localizer(locale, "commands.providers.model_script_markup_label"), 45),
-      description: safeSelectOptionText(localizer(locale, "commands.providers.model_script_markup_description"), 100),
-      component: {
-        type: 21,
-        custom_id: buildProviderModelModalFieldId("script-markup", nonce),
-        required: true,
-        options: SPEECH_SCRIPT_MARKUPS.map((markup) => ({
-          value: markup,
-          label: safeSelectOptionText(localizer(locale, SCRIPT_MARKUP_KEYS[markup].label), 100),
-          description: safeSelectOptionText(localizer(locale, SCRIPT_MARKUP_KEYS[markup].description), 100),
-          default: markup === speech.settings.scriptMarkup,
-        })),
-      },
-    });
-    components.push({
-      type: 18,
-      label: safeSelectOptionText(localizer(locale, "commands.providers.model_supports_instruct_label"), 45),
-      description: safeSelectOptionText(
-        localizer(locale, "commands.providers.model_supports_instruct_description"),
-        100,
-      ),
-      component: {
-        type: 22,
-        custom_id: buildProviderModelModalFieldId("supports-instruct", nonce),
-        min_values: 0,
-        max_values: 1,
-        required: false,
-        options: [
-          {
-            value: "supports-instruct",
-            label: safeSelectOptionText(localizer(locale, "commands.providers.model_supports_instruct_option"), 100),
-            description: safeSelectOptionText(
-              localizer(locale, "commands.providers.model_supports_instruct_option_description"),
-              100,
-            ),
-            default: speech.settings.supportsInstruct,
+    if (defaults.apiStyle !== "breeze-tts-2")
+      components.push(
+        {
+          type: 18,
+          label: safeSelectOptionText(localizer(locale, "commands.providers.model_script_markup_label"), 45),
+          description: safeSelectOptionText(
+            localizer(locale, "commands.providers.model_script_markup_description"),
+            100,
+          ),
+          component: {
+            type: 21,
+            custom_id: buildProviderModelModalFieldId("script-markup", nonce),
+            required: true,
+            options: SPEECH_SCRIPT_MARKUPS.map((markup) => ({
+              value: markup,
+              label: safeSelectOptionText(localizer(locale, SCRIPT_MARKUP_KEYS[markup].label), 100),
+              description: safeSelectOptionText(localizer(locale, SCRIPT_MARKUP_KEYS[markup].description), 100),
+              default: markup === speech.settings.scriptMarkup,
+            })),
           },
-        ],
-      },
-    });
+        },
+        {
+          type: 18,
+          label: safeSelectOptionText(localizer(locale, "commands.providers.model_supports_instruct_label"), 45),
+          description: safeSelectOptionText(
+            localizer(locale, "commands.providers.model_supports_instruct_description"),
+            100,
+          ),
+          component: {
+            type: 22,
+            custom_id: buildProviderModelModalFieldId("supports-instruct", nonce),
+            min_values: 0,
+            max_values: 1,
+            required: false,
+            options: [
+              {
+                value: "supports-instruct",
+                label: safeSelectOptionText(
+                  localizer(locale, "commands.providers.model_supports_instruct_option"),
+                  100,
+                ),
+                description: safeSelectOptionText(
+                  localizer(locale, "commands.providers.model_supports_instruct_option_description"),
+                  100,
+                ),
+                default: speech.settings.supportsInstruct,
+              },
+            ],
+          },
+        },
+      );
   }
   if (
     entryKind === "endpoint" &&

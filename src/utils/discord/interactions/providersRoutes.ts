@@ -481,7 +481,7 @@ function speechModalDefaults(
 ): Pick<ProviderModelModalDefaults, "speech"> {
   if (capability !== "speech" || !section.apiStyle) return {};
 
-  return { speech: { settings: editing?.speechSettings ?? getDefaultSpeechEndpointSettings() } };
+  return { speech: { settings: editing?.speechSettings ?? getDefaultSpeechEndpointSettings(section.apiStyle) } };
 }
 
 function endpointEditContext(scope: LoadedProviderPanelScope, connectionId: number): EditEndpointModalContext | null {
