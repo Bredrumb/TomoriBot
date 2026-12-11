@@ -206,7 +206,7 @@ class UserRepository implements IRepository<UserExportShape> {
           .trim()
           .toLowerCase()
           .replace(/\s+/g, " ");
-        // The planner overestimates this query's cost, so Postgres JIT-compiled every call: about 900 ms of a 1.1 s run.
+        // Disable JIT here because the planner overestimates this query's cost on each call.
         const rows = await sql.begin(async (tx) => {
           await tx`SET LOCAL jit = off`;
           return tx`
@@ -218,13 +218,6 @@ class UserRepository implements IRepository<UserExportShape> {
                 AND sc.metric IN ('message_sent', 'command_used')
                 AND sc.count > 0
             ),
-            -- Reached through persona_lineage_id rather than a server column because
-            -- personal_memories has none: the lineage is the cross-server pooling
-            -- namespace, so joining it back to the personas of this server keeps a
-            -- re-imported persona's memories counting while excluding a user whose
-            -- memories all belong to lineages this server never ran. Lineage 0 is the
-            -- global branch that loadForUserLineage ORs into every persona's read, so
-            -- it renders here regardless of which lineages this server owns.
             memory_user_ids AS (
               SELECT pm.user_id
               FROM personal_memories pm

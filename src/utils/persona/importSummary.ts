@@ -15,8 +15,6 @@ export interface PersonaImportSummary {
   memories?: ImportedMemories;
 }
 
-// Imported files allow 100 triggers of 5,000 characters each, so both trigger bullets need a budget to keep the
-// description under Discord's 4,096-character embed limit.
 const TRIGGER_LIST_MAX_CHARS = 300;
 
 function formatTriggerList(locale: string, triggers: readonly string[]): string {

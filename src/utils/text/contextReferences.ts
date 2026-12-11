@@ -191,7 +191,6 @@ export async function resolveContextReferences(params: {
       return eligible;
     })
     .map((candidate) => candidate.userRow);
-  // Filter out proxy user rows here so synthetic IDs never trigger doomed member lookups.
   const uniqueEligibleRows = [...new Map(eligibleRows.map((row) => [row.user_disc_id, row])).values()].filter(
     (row) => !isMessageProxyIdentityUserId(row.user_disc_id),
   );

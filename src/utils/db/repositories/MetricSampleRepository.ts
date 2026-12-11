@@ -6,7 +6,6 @@ import type { ShardTopology } from "@/utils/discord/shardOwnership";
 export type MetricFields = Record<string, number | string>;
 
 const DEFAULT_RETENTION_DAYS = 30;
-// Only these per-turn series are shortened, because Grafana's spend and cache-rate panels read turn_usage over 30 days.
 const SHORT_RETENTION_DAYS_BY_METRIC: ReadonlyMap<string, number> = new Map([
   ["memory_recall", 14],
   ["rag_retrieval", 14],
@@ -115,7 +114,6 @@ export class MetricSampleRepository {
     const defaultRetentionDays = positiveIntFromEnv("METRIC_SAMPLE_RETENTION_DAYS", DEFAULT_RETENTION_DAYS);
     const run = this.executor;
     try {
-      // Deletes go one metric name at a time because a DELETE on created_at alone has no index and scans the whole table.
       const metricNames = await run<{ metric_name: string }[]>`
         WITH RECURSIVE metric_names AS (
           (SELECT metric_name FROM metric_samples ORDER BY metric_name LIMIT 1)

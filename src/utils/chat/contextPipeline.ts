@@ -827,7 +827,6 @@ async function warmHistoryVoiceTranscripts(messages: readonly Message[], serverI
     const author = await getCachedUserRow(msg.author.id);
     const result = await transcribeMessageAudioAttachment(msg, serverId, author?.user_id ?? null);
     if (!result.transcriptText) {
-      // Without this marker every later turn re-downloads and re-bills the attachment, waiting up to the STT timeout.
       setVoiceTranscriptUnavailable(msg.id);
       continue;
     }
