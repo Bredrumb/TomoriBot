@@ -52,7 +52,8 @@ Liên kết có thể trỏ tới bất kỳ nội dung nào. Bot đăng nguyên
 
 Tệp có thể là PNG, JPEG, WebP, GIF hoặc MP4, tối đa 10 MB.
 
-Mỗi máy chủ có thể có tối đa 20 biểu cảm tùy chỉnh theo mặc định, dùng chung cho tất cả các persona. Cả tệp và liên kết đều được tính; emoji và sticker gốc thì không. Khi đạt giới hạn, hãy xóa một biểu cảm trước khi thêm biểu cảm khác. Các biểu cảm hiện có vẫn có thể được sử dụng và chỉnh sửa. Bot tự lưu trữ có thể thay đổi giới hạn này trong cài đặt môi trường của mình.
+Một máy chủ có thể lưu giữ 20 tệp và 40 liên kết theo mặc định. Liên kết tệp đính kèm Discord
+được tính là một tệp, vì cô ấy giữ một bản sao trước khi liên kết của Discord hết hạn.
 
 Mọi persona đều có thể dùng biểu cảm tùy chỉnh mới. Để giới hạn cho một số persona, chọn biểu cảm và dùng `Thêm persona`. Xóa persona cuối cùng khỏi danh sách sẽ cho phép tất cả persona dùng lại.
 

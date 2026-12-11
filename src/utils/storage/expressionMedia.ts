@@ -122,6 +122,39 @@ export async function validateExpressionBytes(
 // Discord attachment links expire, so they are the one kind of link imported into storage.
 const DISCORD_MEDIA_HOSTS = ["cdn.discordapp.com", "media.discordapp.net"];
 
+type LinkExpressionMedia = CustomExpressionMedia & { original_link: string };
+
+function parseExpressionUrl(source: string): URL {
+  try {
+    const url = new URL(source);
+    if (!["http:", "https:"].includes(url.protocol) || url.username || url.password || url.toString().length > 2000)
+      throw new Error("URL credentials or protocol");
+    return url;
+  } catch {
+    throw new ExpressionMediaError("url");
+  }
+}
+
+// Links are posted verbatim for Discord to unfurl, so the bot never fetches them and web pages are valid.
+async function linkExpressionMedia(url: URL): Promise<LinkExpressionMedia> {
+  if (!(await validateRemoteUrl(url.toString())).valid) throw new ExpressionMediaError("url");
+  return {
+    source_kind: "link",
+    delivery_kind: "link",
+    original_link: url.toString(),
+    storage_reference: null,
+    mime_type: null,
+    extension: null,
+    byte_size: null,
+  };
+}
+
+export async function prepareLinkExpressionMedia(link: string): Promise<LinkExpressionMedia> {
+  const url = parseExpressionUrl(link.trim());
+  if (DISCORD_MEDIA_HOSTS.includes(url.hostname)) throw new ExpressionMediaError("url");
+  return await linkExpressionMedia(url);
+}
+
 export async function prepareExpressionMedia(
   serverId: number,
   id: string,
@@ -133,28 +166,8 @@ export async function prepareExpressionMedia(
   if (files.length > 1) throw new ExpressionMediaError("files");
   if ((source && files.length) || (!editing && !source && !files.length)) throw new ExpressionMediaError("sources");
   if (!source && !files.length) return null;
-  let url: URL;
-  try {
-    url = new URL(source || files[0].url);
-    if (!["http:", "https:"].includes(url.protocol) || url.username || url.password || url.toString().length > 2000)
-      throw new Error("URL credentials or protocol");
-  } catch {
-    throw new ExpressionMediaError("url");
-  }
-  // Links are posted verbatim for Discord to unfurl, so the bot never fetches them and web pages are valid.
-  if (source && !DISCORD_MEDIA_HOSTS.includes(url.hostname)) {
-    const validation = await validateRemoteUrl(source);
-    if (!validation.valid) throw new ExpressionMediaError("url");
-    return {
-      source_kind: "link",
-      delivery_kind: "link",
-      original_link: url.toString(),
-      storage_reference: null,
-      mime_type: null,
-      extension: null,
-      byte_size: null,
-    };
-  }
+  const url = parseExpressionUrl(source || files[0].url);
+  if (source && !DISCORD_MEDIA_HOSTS.includes(url.hostname)) return await linkExpressionMedia(url);
   const downloaded = await safeDownload(url.toString(), {
     maxSizeMB: EXPRESSION_MEDIA_MAX_BYTES / (1024 * 1024),
     timeoutMs: 30_000,

@@ -215,10 +215,14 @@ set `delete_on_retire` to false so cleanup keeps the original voice in the provi
 - **`server_emojis` and `server_stickers`**: native Discord expression metadata synchronized on demand.
 - **`custom_expressions` and `custom_expression_personas`**: server-managed custom media registry. Supports unique UUID identities, delivery kinds, validated media limits (10 MiB ceiling), and persona membership scoping.
 
-Custom expression creation in `ServerRepository.saveCustomExpression` locks the owning server row
-before checking the per-server count and inserting. This enforces
-`MAX_CUSTOM_EXPRESSIONS_PER_SERVER` (default 20) across concurrent managers and all personas,
-including link expressions. Existing rows remain editable when the limit is reached or lowered.
+Custom expression writes in `ServerRepository.saveCustomExpression` lock the owning server row
+before counting and inserting, so the limits hold across concurrent managers and imports. Stored
+files (uploads and Discord attachment links) and posted links have separate pools:
+`MAX_CUSTOM_EXPRESSIONS_PER_SERVER` (default 20) caps stored files because they cost storage, and
+`MAX_LINK_CUSTOM_EXPRESSIONS_PER_SERVER` (40, in `src/constants/expressionLimits.ts`) caps links
+because each usable one is listed in every reply's prompt. A write counts against the pool of its
+`delivery_kind` when it creates a row or moves a row between pools. Other edits are never blocked,
+so rows stay editable when a limit is reached or lowered.
 
 ### Model catalog and custom endpoints
 

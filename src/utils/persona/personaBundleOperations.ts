@@ -1,6 +1,9 @@
+import { randomUUID } from "node:crypto";
 import type { PersonaSpriteRow, TomoriState } from "@/types/db/schema";
 import type { PresetExport } from "@/types/preset/presetExport";
-import { personaRepository, personaSpriteRepository } from "@/utils/db/repositories";
+import { MAX_LINK_CUSTOM_EXPRESSIONS_PER_SERVER } from "@/constants/expressionLimits";
+import { personaRepository, personaSpriteRepository, serverRepository } from "@/utils/db/repositories";
+import { ExpressionWriteError } from "@/utils/db/repositories/ServerRepository";
 import {
   loadVoiceSampleById,
   insertVoiceSample,
@@ -21,8 +24,17 @@ import {
   storeVoiceSample,
   deleteStoredVoiceSample,
 } from "@/utils/storage/voiceSampleStorage";
-import { buildPersonaBundle, type PersonaBundle, type PersonaBundleVoice } from "@/utils/persona/personaBundleArchive";
+import { prepareLinkExpressionMedia } from "@/utils/storage/expressionMedia";
+import {
+  buildPersonaBundle,
+  type PersonaBundle,
+  type PersonaBundleExpression,
+  type PersonaBundleVoice,
+} from "@/utils/persona/personaBundleArchive";
 import type { SpriteArchiveBuildEntry } from "@/utils/persona/spriteArchive";
+import { normalizeStickerNameForLoose } from "@/utils/text/stickerNames";
+
+const EXPRESSION_NAME_MAX = 100;
 
 export async function exportPersonaBundle(input: {
   persona: TomoriState;
@@ -51,7 +63,107 @@ export async function exportPersonaBundle(input: {
     if (!buffer) throw new Error("Bundle voice sample could not be loaded");
     voice = { name: sample.name, ref_text: sample.ref_text ?? null, durationMs: sample.duration_ms, buffer };
   }
-  return await buildPersonaBundle({ preset: input.preset, avatar: input.avatar, sprites, characterReference, voice });
+  const customExpressions = (await serverRepository.loadCustomExpressions(input.persona.server_id))
+    .flatMap((row) =>
+      row.delivery_kind === "link" && row.restricted && row.original_link && row.persona_ids.includes(personaId)
+        ? [{ name: row.name, description: row.description, emotion_key: row.emotion_key, link: row.original_link }]
+        : [],
+    )
+    // An import holds at most the link cap, so a server already above it exports its oldest links.
+    .slice(0, MAX_LINK_CUSTOM_EXPRESSIONS_PER_SERVER);
+  return await buildPersonaBundle({
+    preset: input.preset,
+    avatar: input.avatar,
+    sprites,
+    characterReference,
+    voice,
+    customExpressions,
+  });
+}
+
+function suffixedExpressionName(name: string, attempt: number): string {
+  if (attempt === 1) return name;
+  const suffix = ` ${attempt}`;
+  let base = "";
+  for (const character of name) {
+    if (base.length + character.length + suffix.length > EXPRESSION_NAME_MAX) break;
+    base += character;
+  }
+  return `${base.trimEnd()}${suffix}`;
+}
+
+export async function restorePersonaBundleExpressions(input: {
+  persona: TomoriState;
+  expressions: PersonaBundleExpression[];
+  nativeStickerNames: string[];
+}): Promise<{ restored: number; skipped: number }> {
+  const personaId = input.persona.persona_id;
+  const serverId = input.persona.server_id;
+  if (!personaId) return { restored: 0, skipped: input.expressions.length };
+  const existing = await serverRepository.loadCustomExpressions(serverId);
+  const byLink = new Map<string, { id: string; revision: number; restricted: boolean; personaIds: number[] }>();
+  for (const row of existing) {
+    if (row.delivery_kind === "link" && row.original_link) {
+      byLink.set(row.original_link, {
+        id: row.custom_expression_id,
+        revision: row.revision,
+        restricted: row.restricted,
+        personaIds: row.persona_ids,
+      });
+    }
+  }
+  const takenNames = new Set([
+    ...existing.map((row) => row.name_key),
+    ...input.nativeStickerNames.map(normalizeStickerNameForLoose),
+  ]);
+  let restored = 0;
+  let linkLimitReached = false;
+  for (const expression of input.expressions) {
+    try {
+      const media = await prepareLinkExpressionMedia(expression.link);
+      const link = media.original_link;
+      const match = byLink.get(link);
+      if (match) {
+        if (match.restricted && !match.personaIds.includes(personaId)) {
+          await serverRepository.setCustomExpressionPersona(serverId, match.id, match.revision, personaId, true);
+          byLink.set(link, { ...match, revision: match.revision + 1, personaIds: [...match.personaIds, personaId] });
+        }
+        restored++;
+        continue;
+      }
+      if (linkLimitReached) continue;
+      const id = randomUUID();
+      for (let attempt = 1; attempt <= takenNames.size + 1; attempt++) {
+        const name = suffixedExpressionName(expression.name, attempt);
+        const nameKey = normalizeStickerNameForLoose(name);
+        if (takenNames.has(nameKey)) continue;
+        takenNames.add(nameKey);
+        try {
+          await serverRepository.saveCustomExpression(serverId, id, null, {
+            name,
+            description: expression.description,
+            emotion_key: expression.emotion_key,
+            media,
+            nativeStickerNames: input.nativeStickerNames,
+            allowedPersonaId: personaId,
+          });
+        } catch (error) {
+          if (error instanceof ExpressionWriteError && error.code === "collision") continue;
+          throw error;
+        }
+        byLink.set(link, { id, revision: 1, restricted: true, personaIds: [personaId] });
+        restored++;
+        break;
+      }
+    } catch (error) {
+      if (error instanceof ExpressionWriteError && error.code === "link_limit") {
+        linkLimitReached = true;
+        continue;
+      }
+      log.warn("Persona bundle custom expression was skipped", error, { personaId, serverId });
+    }
+  }
+  return { restored, skipped: input.expressions.length - restored };
 }
 
 export async function restorePersonaBundleAssets(input: {

@@ -112,6 +112,9 @@ moment chat gets unhinged. Links must start with `https://`.
 
 Files can be PNG, JPEG, WebP, GIF, or MP4, up to 10 MB.
 
+A server can hold 20 files and 40 links by default. A Discord attachment link counts as a file,
+because she keeps a copy before Discord's link expires.
+
 Every persona can use a new custom expression. To keep one for specific personas, select it and use
 `Add Persona`. Removing the last persona from that list opens it to everyone again.
 

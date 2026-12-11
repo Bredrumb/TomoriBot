@@ -29,7 +29,7 @@ import { isValidEmotionKey } from "@/types/misc/emotions";
 import { normalizeStickerNameForLoose } from "@/utils/text/stickerNames";
 import { invalidateEmojiStickerCache } from "@/utils/cache/emojiStickerCache";
 import { nativeExpressionRevision } from "@/utils/text/expressionRevision";
-import { MAX_CUSTOM_EXPRESSIONS_PER_SERVER } from "@/constants/expressionLimits";
+import { customExpressionLimit } from "@/constants/expressionLimits";
 
 type CustomExpressionWrite = {
   name: string;
@@ -37,10 +37,13 @@ type CustomExpressionWrite = {
   emotion_key: string;
   media: CustomExpressionMedia;
   nativeStickerNames: string[];
+  allowedPersonaId?: number;
 };
 
 export class ExpressionWriteError extends Error {
-  constructor(public readonly code: "stale" | "collision" | "invalid" | "scope" | "limit") {
+  constructor(
+    public readonly code: "stale" | "collision" | "invalid" | "scope" | "limit" | "file_limit" | "link_limit",
+  ) {
     super(`Expression write rejected: ${code}`);
   }
 }
@@ -291,17 +294,20 @@ class ServerRepository implements IRepository<ServerExportShape> {
       const [server] = await tx`SELECT server_id FROM servers WHERE server_id = ${serverId} FOR UPDATE`;
       if (!server) throw new ExpressionWriteError("scope");
       const [current] = await tx`
-        SELECT revision FROM custom_expressions
+        SELECT revision, delivery_kind FROM custom_expressions
         WHERE server_id = ${serverId} AND custom_expression_id = ${id} FOR UPDATE
       `;
       if (expectedRevision === null ? current : !current || current.revision !== expectedRevision) {
         throw new ExpressionWriteError("stale");
       }
-      if (expectedRevision === null) {
+      if (expectedRevision === null || current.delivery_kind !== media.delivery_kind) {
         const [row] = await tx<Array<{ count: number }>>`
-          SELECT COUNT(*)::int AS count FROM custom_expressions WHERE server_id = ${serverId}
+          SELECT COUNT(*)::int AS count FROM custom_expressions
+          WHERE server_id = ${serverId} AND delivery_kind = ${media.delivery_kind}
         `;
-        if (row.count >= MAX_CUSTOM_EXPRESSIONS_PER_SERVER) throw new ExpressionWriteError("limit");
+        if (row.count >= customExpressionLimit(media.delivery_kind)) {
+          throw new ExpressionWriteError(media.delivery_kind === "link" ? "link_limit" : "file_limit");
+        }
       }
       const stickers = await tx<
         Array<{ sticker_name: string }>
@@ -322,13 +328,19 @@ class ServerRepository implements IRepository<ServerExportShape> {
         await tx`
           INSERT INTO custom_expressions (
             custom_expression_id, server_id, name, name_key, description, emotion_key,
-            source_kind, delivery_kind, original_link, storage_reference, mime_type, extension, byte_size
+            source_kind, delivery_kind, original_link, storage_reference, mime_type, extension, byte_size, restricted
           ) VALUES (
             ${id}, ${serverId}, ${name}, ${nameKey}, ${description}, ${input.emotion_key},
             ${media.source_kind}, ${media.delivery_kind}, ${media.original_link}, ${media.storage_reference},
-            ${media.mime_type}, ${media.extension}, ${media.byte_size}
+            ${media.mime_type}, ${media.extension}, ${media.byte_size}, ${input.allowedPersonaId !== undefined}
           )
         `;
+        if (input.allowedPersonaId !== undefined) {
+          await tx`
+            INSERT INTO custom_expression_personas (custom_expression_id, server_id, persona_id)
+            VALUES (${id}, ${serverId}, ${input.allowedPersonaId})
+          `;
+        }
       } else {
         await tx`
           UPDATE custom_expressions SET name = ${name}, name_key = ${nameKey},

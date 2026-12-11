@@ -52,7 +52,7 @@ O link pode apontar para qualquer coisa. Ela o publica como foi salvo, e o Disco
 
 Os arquivos podem ser PNG, JPEG, WebP, GIF ou MP4, de até 10 MB.
 
-Cada servidor pode ter até 20 expressões personalizadas por padrão, compartilhadas entre todas as personas. Tanto arquivos quanto links contam; emojis e figurinhas nativos não. No limite, exclua uma expressão antes de adicionar outra. Expressões existentes ainda podem ser usadas e editadas. Bots auto-hospedados podem alterar esse limite em suas configurações de ambiente.
+Um servidor pode comportar 20 arquivos e 40 links por padrão. Um link de anexo do Discord conta como um arquivo, porque ela guarda uma cópia antes que o link do Discord expire.
 
 Todas as personas podem usar uma nova expressão personalizada. Para limitar o acesso a personas específicas, selecione a expressão e use `Adicionar Persona`. Remover a última persona da lista libera o acesso para todas novamente.
 

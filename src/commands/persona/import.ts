@@ -1,7 +1,7 @@
 import { LOREBOOK_ENTRIES_PER_SCOPE_MAX, isLorebookRegexKey } from "@/modules/lorebooks/db/types";
 
 import { convertCharacterBook, extractCharacterBook } from "@/modules/lorebooks/imports/characterBook";
-import type { ChatInputCommandInteraction, Client, SlashCommandSubcommandBuilder } from "discord.js";
+import type { ChatInputCommandInteraction, Client, Guild, SlashCommandSubcommandBuilder } from "discord.js";
 import { MessageFlags, EmbedBuilder, AttachmentBuilder } from "discord.js";
 import { localizer } from "../../utils/text/localizer";
 import { log, ColorCode } from "../../utils/misc/logger";
@@ -15,7 +15,11 @@ import type { PresetExportData } from "../../types/preset/presetExport";
 import { extractMetadataFromPNG, extractSillyTavernMetadataFromPNG } from "../../utils/image/pngMetadata";
 import { validatePNGBuffer } from "../../utils/image/avatarHelper";
 import { personaRepository, serverMemoryRepository } from "@/utils/db/repositories";
-import { formatPersonaImportSummary, type ImportedMemories } from "@/utils/persona/importSummary";
+import {
+  formatPersonaImportSummary,
+  type ImportedExpressions,
+  type ImportedMemories,
+} from "@/utils/persona/importSummary";
 import { buildExportFilename } from "@/utils/discord/attachmentFilename";
 import { safeDownload } from "@/utils/security/safeDownload";
 import { dedupeTriggerWords, parseTriggerWordListInput } from "@/utils/text/triggerWords";
@@ -29,7 +33,7 @@ import {
   snapshotMainPersonaSprites,
 } from "@/utils/persona/mainImportSpriteCleanup";
 import { readPersonaBundle, type PersonaBundle } from "@/utils/persona/personaBundleArchive";
-import { restorePersonaBundleAssets } from "@/utils/persona/personaBundleOperations";
+import { restorePersonaBundleAssets, restorePersonaBundleExpressions } from "@/utils/persona/personaBundleOperations";
 
 const MAX_FILE_SIZE = IMPORT_LIMITS.MAX_PERSONA_IMPORT_SIZE_MB * 1024 * 1024;
 const MAX_CHARX_CARD_BYTES = IMPORT_LIMITS.MAX_CHARX_CARD_SIZE_MB * 1024 * 1024;
@@ -313,6 +317,20 @@ async function summarizeImportedMemories(
   if (!persona) return undefined;
   const serverCounts = await serverMemoryRepository.memoryCountsByLineage(persona.server_id);
   return { mode: "kept", serverCount: serverCounts.get(persona.persona_lineage_id) ?? 0 };
+}
+
+async function restoreImportedExpressions(
+  guild: Guild | null,
+  persona: TomoriState,
+  bundle: PersonaBundle,
+): Promise<ImportedExpressions | undefined> {
+  if (!bundle.customExpressions.length) return undefined;
+  if (!guild) return { restored: 0, skipped: bundle.customExpressions.length };
+  return await restorePersonaBundleExpressions({
+    persona,
+    expressions: bundle.customExpressions,
+    nativeStickerNames: guild.stickers.cache.map((sticker) => sticker.name),
+  });
 }
 
 async function persistImportedMainAvatar(serverDiscId: string, avatarImageBuffer: Buffer): Promise<void> {
@@ -841,6 +859,7 @@ export async function importPersona(
       const importedMain = (await personaRepository.loadAllForServer(serverDiscId)).find(
         (persona) => !persona.is_alter,
       );
+      let importedExpressions: ImportedExpressions | undefined;
       if (resolvedImport.bundle) {
         if (
           !importedMain ||
@@ -859,6 +878,7 @@ export async function importPersona(
           });
           return;
         }
+        importedExpressions = await restoreImportedExpressions(interaction.guild, importedMain, resolvedImport.bundle);
       }
 
       let avatarUpdateSucceeded = false;
@@ -930,6 +950,7 @@ export async function importPersona(
           attributeCount: itemsImported.attributeCount,
           dialogueCount: itemsImported.dialogueCount,
           bundle: resolvedImport.bundle,
+          expressions: importedExpressions,
           lorebookEntryCount: presetData.lorebook_entries?.length,
           memories: await summarizeImportedMemories(identityMode === "preserve", importedMain),
         }),
@@ -969,7 +990,8 @@ export async function importPersona(
         avatarUpdateFailed ||
         nicknameUpdateRateLimited ||
         nicknameUpdateFailed ||
-        failedSpriteStorageDeletes > 0
+        failedSpriteStorageDeletes > 0 ||
+        (importedExpressions?.skipped ?? 0) > 0
           ? ColorCode.WARN
           : ColorCode.SUCCESS;
       const successEmbed = new EmbedBuilder()
@@ -1094,6 +1116,7 @@ export async function importPersona(
       const importedAlter = (await personaRepository.loadAllForServer(serverDiscId)).find(
         (persona) => persona.persona_id === alterResult.personaId,
       );
+      let importedExpressions: ImportedExpressions | undefined;
       if (resolvedImport.bundle) {
         if (
           !importedAlter ||
@@ -1106,10 +1129,13 @@ export async function importPersona(
           });
           return;
         }
+        importedExpressions = await restoreImportedExpressions(interaction.guild, importedAlter, resolvedImport.bundle);
       }
 
       const alterEmbedColor =
-        alterResult.hasNoTriggers || alterResult.usedMainAvatarFallback ? ColorCode.WARN : ColorCode.SUCCESS;
+        alterResult.hasNoTriggers || alterResult.usedMainAvatarFallback || (importedExpressions?.skipped ?? 0) > 0
+          ? ColorCode.WARN
+          : ColorCode.SUCCESS;
       const alterDescriptionParts = [
         formatPersonaImportSummary(locale, {
           nickname: alterResult.nickname,
@@ -1119,6 +1145,7 @@ export async function importPersona(
           attributeCount: presetData.attribute_list.length,
           dialogueCount: presetData.sample_dialogues_in.length,
           bundle: resolvedImport.bundle,
+          expressions: importedExpressions,
           lorebookEntryCount: presetData.lorebook_entries?.length,
           memories: await summarizeImportedMemories(alterResult.reusedLineage, importedAlter),
         }),
