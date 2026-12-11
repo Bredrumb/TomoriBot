@@ -47,7 +47,6 @@ interface ChatTurnLatencyFields {
   participant_member_misses: number;
   participant_nickname_misses: number;
   participant_fetched_references: number;
-  participant_stale_activity_references: number;
   participant_proxy_reads: number;
   participant_discovery: "unmeasured" | "fresh" | "reused";
   naming_ms: number;
@@ -129,7 +128,6 @@ export async function runWithChatTurnLatency<T>(
       participant_member_misses: 0,
       participant_nickname_misses: 0,
       participant_fetched_references: 0,
-      participant_stale_activity_references: 0,
       participant_proxy_reads: 0,
       participant_discovery: "unmeasured",
       naming_ms: -1,
@@ -206,7 +204,6 @@ export interface ChatTurnParticipantMemberOutcomes {
   misses: number;
   nicknameMisses: number;
   fetchedReferences: number;
-  staleActivityReferences: number;
 }
 
 export function recordChatTurnParticipantMemberOutcomes(outcomes: ChatTurnParticipantMemberOutcomes): void {
@@ -215,7 +212,6 @@ export function recordChatTurnParticipantMemberOutcomes(outcomes: ChatTurnPartic
   active.fields.participant_member_misses += outcomes.misses;
   active.fields.participant_nickname_misses += outcomes.nicknameMisses;
   active.fields.participant_fetched_references += outcomes.fetchedReferences;
-  active.fields.participant_stale_activity_references += outcomes.staleActivityReferences;
 }
 
 function providerDimension(provider: string): LatencyProvider {

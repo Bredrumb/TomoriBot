@@ -1,6 +1,7 @@
 import type { Client, GatewayDispatchPayload } from "discord.js";
 import { recordHistoryWindowChange } from "@/utils/chat/historyWindow";
 
+// Sorts first because only the first raw handler runs before discord.js applies the packet to its caches.
 export default async function recordReaction(client: Client, packet: GatewayDispatchPayload): Promise<void> {
   switch (packet.t) {
     case "MESSAGE_UPDATE": {

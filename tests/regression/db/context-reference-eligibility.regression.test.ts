@@ -12,7 +12,6 @@ const LOCAL_TASK_USER = "_rt_ctxref_local_task";
 const LOCAL_TASK_CREATOR = "_rt_ctxref_local_task_creator";
 const FOREIGN_TASK_USER = "_rt_ctxref_foreign_task";
 const LOCAL_ACTIVE_USER = "_rt_ctxref_local_active";
-const STALE_ACTIVE_USER = "_rt_ctxref_stale_active";
 const FOREIGN_ACTIVE_USER = "_rt_ctxref_foreign_active";
 const ZERO_COUNT_USER = "_rt_ctxref_zero_count";
 const NICKNAME_USER = "_rt_ctxref_nickname";
@@ -25,7 +24,6 @@ const ALL_TEST_USERS = [
   LOCAL_TASK_CREATOR,
   FOREIGN_TASK_USER,
   LOCAL_ACTIVE_USER,
-  STALE_ACTIVE_USER,
   FOREIGN_ACTIVE_USER,
   ZERO_COUNT_USER,
   NICKNAME_USER,
@@ -89,15 +87,14 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Context reference eligibility — server s
       `;
     }
 
-    for (const [discId, serverId, metric, count, daysAgo] of [
-      [LOCAL_ACTIVE_USER, refs.serverId, "message_sent", 3, 0],
-      [STALE_ACTIVE_USER, refs.serverId, "message_sent", 3, 31],
-      [FOREIGN_ACTIVE_USER, foreignServerId, "message_sent", 3, 0],
-      [ZERO_COUNT_USER, refs.serverId, "command_used", 0, 0],
+    for (const [discId, serverId, metric, count] of [
+      [LOCAL_ACTIVE_USER, refs.serverId, "message_sent", 3],
+      [FOREIGN_ACTIVE_USER, foreignServerId, "message_sent", 3],
+      [ZERO_COUNT_USER, refs.serverId, "command_used", 0],
     ] as const) {
       await testSql`
         INSERT INTO stat_counters (server_id, user_id, metric, bucket, count)
-        VALUES (${serverId}, ${userIds.get(discId)}, ${metric}, CURRENT_DATE - ${daysAgo}::int, ${count})
+        VALUES (${serverId}, ${userIds.get(discId)}, ${metric}, CURRENT_DATE, ${count})
       `;
     }
     for (const [discId, nickname] of [
@@ -175,26 +172,12 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Context reference eligibility — server s
         .map((candidate) => [candidate.userRow.user_disc_id, candidate.evidence]),
     );
 
-    expect([...admitted.keys()].sort()).toEqual(
-      [LOCAL_ACTIVE_USER, STALE_ACTIVE_USER, LOCAL_MEMORY_USER, LOCAL_TASK_USER].sort(),
-    );
+    expect([...admitted.keys()].sort()).toEqual([LOCAL_ACTIVE_USER, LOCAL_MEMORY_USER, LOCAL_TASK_USER].sort());
     expect(admitted.get(LOCAL_ACTIVE_USER)?.hasServerActivity).toBe(true);
     expect(admitted.get(LOCAL_TASK_USER)).toEqual({
       hasServerActivity: false,
-      hasRecentServerActivity: false,
       hasPersonalMemories: false,
       hasPendingTasks: true,
-    });
-  });
-
-  it("separates activity in the last 30 days from older activity in this server", async () => {
-    expect(await evidenceFor(LOCAL_ACTIVE_USER)).toMatchObject({
-      hasServerActivity: true,
-      hasRecentServerActivity: true,
-    });
-    expect(await evidenceFor(STALE_ACTIVE_USER)).toMatchObject({
-      hasServerActivity: true,
-      hasRecentServerActivity: false,
     });
   });
 

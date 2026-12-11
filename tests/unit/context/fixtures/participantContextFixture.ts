@@ -315,12 +315,7 @@ export function createParticipantContextFixture(): ParticipantContextFixture {
     counters.candidateQueries += 1;
     return eligibleReferenceCandidates.map((userRow) => ({
       userRow,
-      evidence: {
-        hasServerActivity: true,
-        hasRecentServerActivity: true,
-        hasPersonalMemories: false,
-        hasPendingTasks: false,
-      },
+      evidence: { hasServerActivity: true, hasPersonalMemories: false, hasPendingTasks: false },
     }));
   };
   userRepository.register = async () => {

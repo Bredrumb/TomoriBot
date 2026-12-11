@@ -119,7 +119,7 @@ describe("participant context Phase 0 baseline", () => {
         memberFetches: 2,
         fullGuildMemberFetches: 0,
       });
-      expect(fixture.memberCache.hits).toBe(3);
+      expect(fixture.memberCache.hits).toBe(5);
     } finally {
       fixture.restoreRepositories();
     }

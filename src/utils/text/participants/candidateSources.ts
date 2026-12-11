@@ -35,6 +35,7 @@ export interface ReferenceMemberIdentity {
 
 export interface ParticipantMemberDirectory {
   cachedMemberIds(): readonly string[];
+  isKnownMember(discordId: string): boolean;
   isKnownNonMember(discordId: string): boolean;
   resolveMembers(discordIds: readonly string[]): Promise<ReadonlyMap<string, ReferenceMemberIdentity | null>>;
 }
@@ -44,39 +45,64 @@ const GATEWAY_MEMBER_BATCH_SIZE = 100;
 // Bounds the wait before the REST fallback, since discord.js would otherwise wait 120 seconds for a reply.
 const GATEWAY_MEMBER_TIMEOUT_MS = 5_000;
 
-// One hour matches the member sweep interval, and guildMemberAdd clears an entry sooner when the user rejoins.
-const MEMBER_MISS_TTL_MS = 60 * 60 * 1000;
-// Production saw about 6,400 member misses an hour before this memo, so the cap only binds far above steady state.
+function createGuildUserMemo<Value>(ttlMs: number, maxEntries: number) {
+  const entries = new Map<string, { value: Value; expiresAt: number }>();
+  const keyOf = (guildId: string, discordId: string) => `${guildId}:${discordId}`;
+  return {
+    remember(guildId: string, discordId: string, value: Value): void {
+      const now = Date.now();
+      for (const [key, entry] of entries) {
+        if (entry.expiresAt > now && entries.size < maxEntries) break;
+        entries.delete(key);
+      }
+      const key = keyOf(guildId, discordId);
+      entries.delete(key);
+      entries.set(key, { value, expiresAt: now + ttlMs });
+    },
+    recall(guildId: string, discordId: string): Value | undefined {
+      const entry = entries.get(keyOf(guildId, discordId));
+      return entry && entry.expiresAt > Date.now() ? entry.value : undefined;
+    },
+    forget(guildId: string, discordId: string): void {
+      entries.delete(keyOf(guildId, discordId));
+    },
+    forgetGuild(guildId: string): void {
+      const prefix = keyOf(guildId, "");
+      for (const key of entries.keys()) {
+        if (key.startsWith(prefix)) entries.delete(key);
+      }
+    },
+    size: () => entries.size,
+  };
+}
+
+const MEMBER_MISS_TTL_MS = 6 * 60 * 60 * 1000;
 const MAX_MEMBER_MISSES = 50_000;
-// Every entry gets the same TTL and is re-inserted on refresh, so insertion order is expiry order.
-const memberMissExpiresAt = new Map<string, number>();
+const memberMisses = createGuildUserMemo<true>(MEMBER_MISS_TTL_MS, MAX_MEMBER_MISSES);
 
-function memberMissKey(guildId: string, discordId: string): string {
-  return `${guildId}:${discordId}`;
-}
-
-function rememberMemberMiss(guildId: string, discordId: string): void {
-  const now = Date.now();
-  for (const [key, expiresAt] of memberMissExpiresAt) {
-    if (expiresAt > now && memberMissExpiresAt.size < MAX_MEMBER_MISSES) break;
-    memberMissExpiresAt.delete(key);
-  }
-  const key = memberMissKey(guildId, discordId);
-  memberMissExpiresAt.delete(key);
-  memberMissExpiresAt.set(key, now + MEMBER_MISS_TTL_MS);
-}
-
-function isRememberedMemberMiss(guildId: string, discordId: string): boolean {
-  const expiresAt = memberMissExpiresAt.get(memberMissKey(guildId, discordId));
-  return expiresAt !== undefined && expiresAt > Date.now();
-}
+const MEMBER_IDENTITY_TTL_MS = 24 * 60 * 60 * 1000;
+const MAX_MEMBER_IDENTITIES = 20_000;
+const memberIdentities = createGuildUserMemo<ReferenceMemberIdentity>(MEMBER_IDENTITY_TTL_MS, MAX_MEMBER_IDENTITIES);
 
 export function forgetParticipantMemberMiss(guildId: string, discordId: string): void {
-  memberMissExpiresAt.delete(memberMissKey(guildId, discordId));
+  memberMisses.forget(guildId, discordId);
 }
 
 export function getParticipantMemberMissCacheSize(): number {
-  return memberMissExpiresAt.size;
+  return memberMisses.size();
+}
+
+export function forgetParticipantMemberIdentity(guildId: string, discordId: string): void {
+  memberIdentities.forget(guildId, discordId);
+}
+
+export function forgetParticipantMemberGuild(guildId: string): void {
+  memberMisses.forgetGuild(guildId);
+  memberIdentities.forgetGuild(guildId);
+}
+
+export function getParticipantMemberIdentityCacheSize(): number {
+  return memberIdentities.size();
 }
 
 function isUnknownMemberError(error: unknown): boolean {
@@ -96,7 +122,7 @@ function toReferenceMemberIdentity(member: GuildMember): ReferenceMemberIdentity
 
 async function fetchMemberOverRest(guild: Guild, guildId: string, discordId: string): Promise<GuildMember | null> {
   return guild.members.fetch(discordId).catch((error: unknown) => {
-    if (isUnknownMemberError(error)) rememberMemberMiss(guildId, discordId);
+    if (isUnknownMemberError(error)) memberMisses.remember(guildId, discordId, true);
     return null;
   });
 }
@@ -115,7 +141,7 @@ async function fetchMemberChunk(guild: Guild, guildId: string, discordIds: strin
     const members = await guild.members.fetch({ user: discordIds, time: GATEWAY_MEMBER_TIMEOUT_MS });
     // Absence means non-member because Discord lists requested non-members in not_found, which discord.js drops.
     for (const discordId of discordIds) {
-      if (!members.has(discordId)) rememberMemberMiss(guildId, discordId);
+      if (!members.has(discordId)) memberMisses.remember(guildId, discordId, true);
     }
     return [...members.values()];
   } catch (error) {
@@ -153,31 +179,41 @@ export function createDiscordParticipantMemberDirectory(
   const guild = client.guilds.cache.get(guildId);
   if (!guild) return null;
 
+  const completeCachedMember = (discordId: string): GuildMember | undefined => {
+    const member = guild.members.cache.get(discordId);
+    return member && !member.partial ? member : undefined;
+  };
+  const rememberIdentity = (member: GuildMember): ReferenceMemberIdentity => {
+    const identity = toReferenceMemberIdentity(member);
+    memberIdentities.remember(guildId, member.id, identity);
+    memberMisses.forget(guildId, member.id);
+    return identity;
+  };
+
   return {
     cachedMemberIds: () => [...guild.members.cache.keys()],
-    isKnownNonMember: (discordId) => !guild.members.cache.has(discordId) && isRememberedMemberMiss(guildId, discordId),
+    isKnownMember: (discordId) =>
+      completeCachedMember(discordId) !== undefined || memberIdentities.recall(guildId, discordId) !== undefined,
+    isKnownNonMember: (discordId) =>
+      !guild.members.cache.has(discordId) && memberMisses.recall(guildId, discordId) === true,
     resolveMembers: async (discordIds) => {
       // Snapshot before awaiting because the hourly member sweep can evict cached members mid-lookup.
-      const cached = new Map<string, GuildMember>();
-      const uncachedIds: string[] = [];
+      const known = new Map<string, ReferenceMemberIdentity>();
+      const unknownIds: string[] = [];
       for (const discordId of discordIds) {
-        const member = guild.members.cache.get(discordId);
-        if (member) cached.set(discordId, member);
-        else uncachedIds.push(discordId);
+        const member = completeCachedMember(discordId);
+        const identity = member ? rememberIdentity(member) : memberIdentities.recall(guildId, discordId);
+        if (identity) known.set(discordId, identity);
+        else unknownIds.push(discordId);
       }
-      const fetched = new Map<string, GuildMember>();
       // Batches go one at a time because Discord answers one member request per shard about every 500 ms, so an
       // eleventh concurrent batch would wait past its timeout.
-      for (let start = 0; start < uncachedIds.length; start += GATEWAY_MEMBER_BATCH_SIZE) {
-        const chunk = uncachedIds.slice(start, start + GATEWAY_MEMBER_BATCH_SIZE);
-        for (const member of await fetchMemberChunk(guild, guildId, chunk)) fetched.set(member.id, member);
+      for (let start = 0; start < unknownIds.length; start += GATEWAY_MEMBER_BATCH_SIZE) {
+        const chunk = unknownIds.slice(start, start + GATEWAY_MEMBER_BATCH_SIZE);
+        for (const member of await fetchMemberChunk(guild, guildId, chunk))
+          known.set(member.id, rememberIdentity(member));
       }
-      return new Map(
-        discordIds.map((discordId) => {
-          const member = cached.get(discordId) ?? fetched.get(discordId);
-          return [discordId, member ? toReferenceMemberIdentity(member) : null];
-        }),
-      );
+      return new Map(discordIds.map((discordId) => [discordId, known.get(discordId) ?? null]));
     },
   };
 }

@@ -1,10 +1,12 @@
+import { EventEmitter } from "node:events";
 import { afterEach, describe, expect, it, mock } from "bun:test";
 import type { Client, GatewayDispatchPayload, Message } from "discord.js";
 import { Collection, GatewayDispatchEvents } from "discord.js";
 import recordDeletion from "@/events/messageDelete/00_historyWindow";
 import recordBulkDeletion from "@/events/messageDeleteBulk/historyWindow";
 import recordUpdate from "@/events/messageUpdate/historyWindow";
-import recordReaction from "@/events/raw/historyWindow";
+import recordReaction from "@/events/raw/00_historyWindow";
+import setupEventListeners from "@/handlers/eventHandler";
 import { channelLocks, getOrCreateChannelLockEntry } from "@/utils/chat/channelQueue";
 import { readChannelHistory } from "@/utils/chat/historyWindow";
 
@@ -27,6 +29,30 @@ function createEventFixture() {
   const client = { channels: { cache: new Map([[CHANNEL_ID, channel]]) } } as unknown as Client;
   getOrCreateChannelLockEntry(CHANNEL_ID, "fixture-guild").isLocked = true;
   return { cached, uncached, cache, rest, fetch, channel, client };
+}
+
+function messageUpdatePacket(id: string): GatewayDispatchPayload {
+  return {
+    op: 0,
+    s: 1,
+    t: GatewayDispatchEvents.MessageUpdate,
+    d: {
+      id,
+      channel_id: CHANNEL_ID,
+      content: "edited",
+      author: { id: "fixture-juno", username: "Juno", discriminator: "0", avatar: null, global_name: null },
+      timestamp: "2020-01-01T00:00:00.000Z",
+      edited_timestamp: null,
+      tts: false,
+      mention_everyone: false,
+      mentions: [],
+      mention_roles: [],
+      attachments: [],
+      embeds: [],
+      pinned: false,
+      type: 0,
+    },
+  };
 }
 
 describe("history gateway signals", () => {
@@ -62,29 +88,27 @@ describe("history gateway signals", () => {
   it("remembers that an update was uncached before discord.js synthesized a cached partial", async () => {
     const fixture = createEventFixture();
     await readChannelHistory(fixture.channel, 80, false);
-    await recordReaction(fixture.client, {
-      op: 0,
-      s: 1,
-      t: GatewayDispatchEvents.MessageUpdate,
-      d: {
-        id: fixture.uncached.id,
-        channel_id: CHANNEL_ID,
-        content: "edited",
-        author: { id: "fixture-juno", username: "Juno", discriminator: "0", avatar: null, global_name: null },
-        timestamp: "2020-01-01T00:00:00.000Z",
-        edited_timestamp: null,
-        tts: false,
-        mention_everyone: false,
-        mentions: [],
-        mention_roles: [],
-        attachments: [],
-        embeds: [],
-        pinned: false,
-        type: 0,
-      },
-    });
+    await recordReaction(fixture.client, messageUpdatePacket(fixture.uncached.id));
     fixture.cache.set(fixture.uncached.id, fixture.uncached);
     await recordUpdate(fixture.client, fixture.uncached, fixture.uncached);
+    await readChannelHistory(fixture.channel, 80, true);
+    expect(fixture.fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("records an uncached edit before discord.js caches it when dispatched through every raw handler", async () => {
+    const fixture = createEventFixture();
+    await readChannelHistory(fixture.channel, 80, false);
+    const gateway = Object.assign(new EventEmitter(), {
+      channels: fixture.client.channels,
+      rest: new EventEmitter(),
+    });
+    await setupEventListeners(gateway as unknown as Client);
+
+    gateway.emit("raw", messageUpdatePacket(fixture.uncached.id));
+    fixture.cache.set(fixture.uncached.id, fixture.uncached);
+    gateway.emit("messageUpdate", fixture.uncached, fixture.uncached);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
     await readChannelHistory(fixture.channel, 80, true);
     expect(fixture.fetch).toHaveBeenCalledTimes(2);
   });
