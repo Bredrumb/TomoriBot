@@ -10,13 +10,12 @@ export const COMMAND_SYSTEM_DOC_PATH = join(
 );
 
 export function parseDocumentedRoots(markdown: string): string[] {
-  const sectionHeading = "## Current Top-Level Categories";
-  const sectionIndex = markdown.indexOf(sectionHeading);
-  if (sectionIndex === -1) {
+  const sectionHeading = /^## Current top-level categories[ \t]*\r?$/im.exec(markdown);
+  if (!sectionHeading) {
     return [];
   }
 
-  const afterSection = markdown.slice(sectionIndex + sectionHeading.length);
+  const afterSection = markdown.slice(sectionHeading.index + sectionHeading[0].length);
   const nextHeadingIndex = afterSection.search(/\n##\s/);
   const sectionContent = nextHeadingIndex !== -1 ? afterSection.slice(0, nextHeadingIndex) : afterSection;
 
