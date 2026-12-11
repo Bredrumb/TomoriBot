@@ -16,7 +16,8 @@ This skill governs how prose reads. What deserves a comment at all is decided by
 
 For Markdown, run `bun run audit-comments --docs <file>` for a first pass. It runs slop-guard with
 `slop-guard.jsonl` in this folder, which keeps only the rules that proved precise on this
-repository, plus plain-word patterns for rules 6, 11, and 20. Findings cite the rule numbers below.
+repository, plus repository patterns for rules the engine misses or matches only as exact words.
+Findings cite the rule numbers below.
 It needs `uv` for slop-guard and runs only the repository patterns without it. The slop-guard MCP
 server's `check_slop_file` uses the unfiltered defaults, which also penalize checklists and tables,
 so treat its extra findings as candidates only. The rules below win where they disagree.
@@ -50,8 +51,8 @@ Rule numbers are stable IDs that tools and reviews cite. A removed rule leaves a
 5. **Imprecise wording.** Name the change or result when a term such as "enhance", "robust", or
    "seamless" leaves it vague. Keep ordinary words where their meaning is exact.
 6. **Fancy ways to say "is".** "serves as", "stands as", "boasts", "features". Say "is" or "has".
-7. **"Not X" contrasts.** "Not just X, but Y", "not X, it's Y", and "Y, not X". State the rule, then
-   decide what the negated half is doing:
+7. **"Not X" contrasts.** "Not just X, but Y", "not X, it's Y", "Y, not X", and "Rather than X, Y"
+   where no reader proposed X. State the rule, then decide what the negated half is doing:
    - If no reader would do X, delete it: "Assert on the returned value, not only that the call did
      not throw" becomes "Assert on the returned value."
    - If readers do X, name the consequence in its own sentence: "Assert on the returned value. A test
@@ -82,7 +83,7 @@ Rule numbers are stable IDs that tools and reviews cite. A removed rule leaves a
 16. **Inline-header lists.** A bold label and colon that restates the line ("**Performance:**
     Performance improved"). Write the line as prose. A bold lead-in that names the item and is followed
     by new detail is fine.
-17. **Title case headings.** Use sentence case.
+17. **Title case headings.** Use sentence case: capitalize the first word and proper nouns only.
 18. **Decorative emojis.** Remove from headings and bullets.
 19. **Curly quotes.** Use straight quotes in English and code-adjacent text.
 
@@ -90,7 +91,10 @@ Rule numbers are stable IDs that tools and reviews cite. A removed rule leaves a
 
 20. **Filler phrases.** "In order to" becomes "To". "Due to the fact that" becomes "Because". "It is
     important to note that" is deleted.
-21. **Excessive hedging.** "could potentially possibly" becomes "may".
+21. **Excessive hedging.** "could potentially possibly" becomes "may". A disclaimer about how to read
+    a claim ("should be treated as an estimate rather than a measurement", "does not by itself
+    establish") stays only where a reader would otherwise act on the wrong reading; state the limit
+    as a fact.
 22. **Adverb props.** "significantly improves" becomes the measured delta; "runs quickly" becomes the
     number.
 
@@ -145,3 +149,16 @@ common sense. Test each one: if the reader would act the same way without it, cu
 34. **Unrequested internals.** Implementation detail on a page whose reader cannot act on it: cache
     timings, table names, or retry logic on a user-facing feature page. Move it to the architecture
     page that owns it, or cut it.
+
+### Leftovers
+
+35. **Chat interface artifacts.** Text copied from a chatbot can carry tracking parameters
+    (`utm_source=chatgpt.com`), citation markers (`contentReference[oaicite:0]`, `turn0search0`,
+    `【4†source】`), and unfilled placeholders (`2026-XX-XX`, `INSERT_URL_HERE`). Remove them. For a
+    link, keep the URL without the parameter.
+
+### Commit messages and pull requests
+
+36. **Edit-summary narration.** Say what changed and why. Do not list what stayed the same ("while
+    preserving existing behavior"), assert compliance ("for clarity", "per the style guide"), or
+    report that review feedback was addressed. Name the defect the feedback found instead.

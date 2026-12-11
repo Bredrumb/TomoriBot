@@ -968,6 +968,38 @@ describe("doc prose repository patterns", () => {
     ]);
   });
 
+  it("reports title-case headings but not sentence case or a lone proper noun", () => {
+    const source = ["## Export Your Data", "## Export your data", "## Google Gemini", "### How to Trigger Her"].join(
+      "\n",
+    );
+
+    const findings = collectRepoPatternFindings("doc.md", source);
+
+    expect(findings.map(({ line, ruleId }) => ({ line, ruleId }))).toEqual([
+      { line: 1, ruleId: 17 },
+      { line: 4, ruleId: 17 },
+    ]);
+  });
+
+  it("reports chatbot leftovers and AI verb forms without flagging literal terms", () => {
+    const source = [
+      "Built by leveraging [the guide](https://example.dev/a?utm_source=chatgpt.com).",
+      "An enhanced context restart keeps names with underscores.",
+      "Quote “this” here.",
+    ].join("\n");
+
+    const english = collectRepoPatternFindings("docs/en/doc.md", source);
+    const translated = collectRepoPatternFindings("docs/zh-TW/doc.md", source);
+
+    expect(english.map(({ line, ruleId }) => ({ line, ruleId }))).toEqual([
+      { line: 1, ruleId: 5 },
+      { line: 3, ruleId: 19 },
+      { line: 3, ruleId: 19 },
+      { line: 1, ruleId: 35 },
+    ]);
+    expect(translated.map(({ ruleId }) => ruleId)).toEqual([5, 35]);
+  });
+
   it("keeps offsets stable while masking", () => {
     const source = "a `code` b\n```\nx\n```\nc";
     expect(maskMarkdownCode(source).length).toBe(source.length);
