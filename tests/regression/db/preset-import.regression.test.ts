@@ -134,6 +134,7 @@ async function cardBundle(data: PresetExportData) {
       ],
       characterReference: null,
       voice: null,
+      customExpressions: [],
     }),
   );
 }

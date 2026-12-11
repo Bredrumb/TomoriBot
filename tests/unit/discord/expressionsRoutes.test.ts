@@ -5,6 +5,7 @@ import {
   type InteractionEditReplyOptions,
   type ContainerComponentData,
   type AttachmentBuilder,
+  type APIAttachment,
 } from "discord.js";
 import type { GlobalRoutableInteraction } from "@/utils/discord/interactions/routeRegistry";
 import { parseInteractionRoute } from "@/utils/discord/interactions/routeRegistry";
@@ -31,7 +32,10 @@ import {
 } from "../../helpers/routeInteraction";
 import { collectTextDisplays } from "../../helpers/panelLimits";
 import { localizedCopy, localizedProse } from "../../helpers/localeCases";
-import { MAX_CUSTOM_EXPRESSIONS_PER_SERVER } from "@/constants/expressionLimits";
+import {
+  MAX_LINK_CUSTOM_EXPRESSIONS_PER_SERVER,
+  MAX_STORED_CUSTOM_EXPRESSIONS_PER_SERVER,
+} from "@/constants/expressionLimits";
 
 beforeAll(async () => initializeLocalizer());
 
@@ -125,42 +129,66 @@ function harness(overrides: Partial<ExpressionsRouteDependencies> = {}) {
 }
 
 describe("expressions routed mutations", () => {
-  it("rejects additions at capacity before opening a modal or processing media and still allows edits", async () => {
-    const h = harness();
-    h.data.customs = Array.from({ length: MAX_CUSTOM_EXPRESSIONS_PER_SERVER }, (_, index) => {
-      if (index === 0) return h.data.customs[0];
+  it("blocks additions only when both pools are full and rejects uploads before processing when files are full", async () => {
+    let uploads: APIAttachment[] = [];
+    const h = harness({ takeFiles: () => uploads });
+    const actor = createRouteInteraction().user.id;
+    const item = (index: number, overrides: Partial<CustomExpressionRow> = {}) => {
       const row = createCustomExpression({
         custom_expression_id: `00000000-0000-4000-8000-${String(index + 100).padStart(12, "0")}`,
         name: `Expression ${index}`,
+        ...overrides,
       });
-      return {
-        ...h.data.customs[0],
-        id: row.custom_expression_id,
-        name: row.name,
-        custom: row,
-        fp: expressionPanelFingerprint(
-          row.server_id,
-          createRouteInteraction().user.id,
-          row.custom_expression_id,
-          row.revision,
-        ),
-      };
-    });
+      const fp = expressionPanelFingerprint(row.server_id, actor, row.custom_expression_id, row.revision);
+      return { ...h.data.customs[0], id: row.custom_expression_id, name: row.name, custom: row, fp };
+    };
+    const original = h.data.customs[0];
+    const files = Array.from({ length: MAX_STORED_CUSTOM_EXPRESSIONS_PER_SERVER }, (_, index) =>
+      item(index + 1, {
+        source_kind: "upload",
+        delivery_kind: "stored",
+        original_link: null,
+        storage_reference: `custom-expressions/1/${index}/00000000-0000-4000-8000-000000000002.png`,
+        ...PNG_MEDIA,
+      }),
+    );
+    const links = Array.from({ length: MAX_LINK_CUSTOM_EXPRESSIONS_PER_SERVER - 1 }, (_, index) =>
+      item(MAX_STORED_CUSTOM_EXPRESSIONS_PER_SERVER + index + 1),
+    );
+    const limitVars = {
+      files: MAX_STORED_CUSTOM_EXPRESSIONS_PER_SERVER,
+      links: MAX_LINK_CUSTOM_EXPRESSIONS_PER_SERVER,
+    };
+    const id = "00000000-0000-4000-8000-999999999999";
+    const submitNew = () => h.dispatch({ entityId: id, fp: expressionPanelFingerprint(h.data.serverId, actor, id, 0) });
+    const detail = (interaction: RouteInteraction) =>
+      collectTextDisplays(
+        interaction.calls.find((call) => call.method === "editReply")?.payload as InteractionEditReplyOptions,
+      ).join(" ");
+
+    h.data.customs = [original, ...files];
+    await h.dispatch({ action: "select" }, {}, "string-select", ["add"]);
+    expect(h.show).toHaveBeenCalledTimes(1);
+    uploads = [
+      { id: "1", filename: "wave.png", size: 100, url: "https://cdn.discordapp.com/wave.png" } as APIAttachment,
+    ];
+    expect(detail(await submitNew())).toMatch(
+      localizedProse("en-US", "commands.expressions.manage.error_file_limit", limitVars),
+    );
+    expect(h.prepare).not.toHaveBeenCalled();
+    uploads = [];
+
+    h.data.customs = [original, ...files, ...links];
     const opened = await h.dispatch({ action: "select" }, {}, "string-select", ["add"]);
     expect(opened.calls[0]?.method).toBe("reply");
-    expect(h.show).not.toHaveBeenCalled();
-    const id = "00000000-0000-4000-8000-999999999999";
-    const submitted = await h.dispatch({
-      entityId: id,
-      fp: expressionPanelFingerprint(h.data.serverId, opened.user.id, id, 0),
-    });
+    expect(h.show).toHaveBeenCalledTimes(1);
+    const submitted = await submitNew();
     expect(submitted.calls[0]?.method).toBe("deferUpdate");
+    expect(detail(submitted)).toMatch(
+      localizedProse("en-US", "commands.expressions.manage.error_limits_full", limitVars),
+    );
     expect(h.prepare).not.toHaveBeenCalled();
     expect(h.save).not.toHaveBeenCalled();
-    const payload = submitted.calls.find((call) => call.method === "editReply")?.payload as InteractionEditReplyOptions;
-    expect(collectTextDisplays(payload).join(" ")).toMatch(
-      localizedProse("en-US", "commands.expressions.manage.error_limit", { limit: MAX_CUSTOM_EXPRESSIONS_PER_SERVER }),
-    );
     await h.dispatch();
     expect(h.save).toHaveBeenCalledTimes(1);
   });
@@ -178,7 +206,7 @@ describe("expressions routed mutations", () => {
     const h = harness({
       prepareMedia: async () => stored,
       saveCustom: async () => {
-        throw new ExpressionWriteError("limit");
+        throw new ExpressionWriteError("file_limit");
       },
     });
     const interaction = await h.dispatch({
@@ -189,7 +217,10 @@ describe("expressions routed mutations", () => {
     const payload = interaction.calls.find((call) => call.method === "editReply")
       ?.payload as InteractionEditReplyOptions;
     expect(collectTextDisplays(payload).join(" ")).toMatch(
-      localizedProse("en-US", "commands.expressions.manage.error_limit", { limit: MAX_CUSTOM_EXPRESSIONS_PER_SERVER }),
+      localizedProse("en-US", "commands.expressions.manage.error_file_limit", {
+        files: MAX_STORED_CUSTOM_EXPRESSIONS_PER_SERVER,
+        links: MAX_LINK_CUSTOM_EXPRESSIONS_PER_SERVER,
+      }),
     );
   });
 

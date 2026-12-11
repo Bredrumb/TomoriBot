@@ -14,7 +14,12 @@ import {
   UNPAIRED_SAMPLE_DIALOGUE_SENTINEL,
   type PresetExport,
 } from "@/types/preset/presetExport";
-import { personaRepository, presetRepository, personaSpriteRepository } from "@/utils/db/repositories";
+import {
+  personaRepository,
+  presetRepository,
+  personaSpriteRepository,
+  serverRepository,
+} from "@/utils/db/repositories";
 import { readPersonaBundle } from "@/utils/persona/personaBundleArchive";
 import * as avatarHelper from "@/utils/image/avatarHelper";
 import { extractMetadataFromPNG, extractSillyTavernMetadataFromPNG } from "@/utils/image/pngMetadata";
@@ -70,7 +75,8 @@ describe("persona export", () => {
     const exportData = spyOn(presetRepository, "exportPresetData").mockResolvedValue({ success: true, data: preset });
     const getAvatar = spyOn(avatarHelper, "getServerAvatar").mockResolvedValue(avatar);
     const listSprites = spyOn(personaSpriteRepository, "listForPersona").mockResolvedValue([]);
-    restores.push(...[load, exportData, getAvatar, listSprites].map((spy) => () => spy.mockRestore()));
+    const listCustoms = spyOn(serverRepository, "loadCustomExpressions").mockResolvedValue([]);
+    restores.push(...[load, exportData, getAvatar, listSprites, listCustoms].map((spy) => () => spy.mockRestore()));
     for (const manager of [false, true]) {
       for (const enabled of [false, true]) {
         for (const format of ["tomoribot", "json", "sillytavern", "bundle"]) {
@@ -122,7 +128,8 @@ describe("persona export", () => {
     const exportData = spyOn(presetRepository, "exportPresetData").mockResolvedValue({ success: true, data: preset });
     const getAvatar = spyOn(avatarHelper, "getServerAvatar").mockResolvedValue(avatar);
     const listSprites = spyOn(personaSpriteRepository, "listForPersona").mockResolvedValue([]);
-    restores.push(...[load, exportData, getAvatar, listSprites].map((spy) => () => spy.mockRestore()));
+    const listCustoms = spyOn(serverRepository, "loadCustomExpressions").mockResolvedValue([]);
+    restores.push(...[load, exportData, getAvatar, listSprites, listCustoms].map((spy) => () => spy.mockRestore()));
     const { interaction, calls } = makeFakeInteraction({
       options: {
         getString: (name) => (name === "output_format" ? "bundle" : String(persona.persona_id)),
@@ -191,11 +198,13 @@ describe("persona export", () => {
     const exportData = spyOn(presetRepository, "exportPresetData").mockResolvedValue({ success: true, data: preset });
     const getAvatar = spyOn(avatarHelper, "getServerAvatar").mockResolvedValue(avatar);
     const listSprites = spyOn(personaSpriteRepository, "listForPersona").mockResolvedValue([]);
+    const listCustoms = spyOn(serverRepository, "loadCustomExpressions").mockResolvedValue([]);
     restores.push(
       () => load.mockRestore(),
       () => exportData.mockRestore(),
       () => getAvatar.mockRestore(),
       () => listSprites.mockRestore(),
+      () => listCustoms.mockRestore(),
     );
     for (const format of ["tomoribot", "json", "sillytavern", "bundle"]) {
       const { interaction, calls } = makeFakeInteraction({

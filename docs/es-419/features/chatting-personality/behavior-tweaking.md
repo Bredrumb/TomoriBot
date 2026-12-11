@@ -54,7 +54,8 @@ Un enlace puede apuntar a cualquier cosa. Lo publica exactamente como se guardó
 
 Los archivos pueden ser PNG, JPEG, WebP, GIF o MP4, de hasta 10 MB.
 
-Cada servidor puede tener hasta 20 expresiones personalizadas por defecto, compartidas entre todas las personas. Tanto los archivos como los enlaces cuentan; los emojis y stickers nativos no. Al llegar al límite, elimina una expresión antes de agregar otra. Las expresiones existentes aún se pueden usar y editar. Los bots autohospedados pueden cambiar este límite en sus ajustes de entorno.
+Un servidor puede guardar 20 archivos y 40 enlaces por defecto. Un enlace de archivo adjunto de
+Discord cuenta como archivo, porque guarda una copia antes de que el enlace de Discord expire.
 
 Cada persona puede usar una nueva expresión personalizada. Para guardarla para personas específicas, selecciónala y usa `Agregar persona`. Eliminar a la última persona de esa lista la abre a todos de nuevo.
 

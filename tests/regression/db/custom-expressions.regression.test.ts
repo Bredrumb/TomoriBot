@@ -10,7 +10,10 @@ import { deleteExpressionMedia, loadExpressionMedia, storeExpressionMedia } from
 import { createCustomExpression } from "../../helpers/fixtures";
 import { cleanupFixtures, insertFixtures, type FixtureRefs } from "./setup/fixtures";
 import { DB_TESTS_AVAILABLE, executeTestSqlFile, setupTestDb, testSql } from "./setup/testDb";
-import { MAX_CUSTOM_EXPRESSIONS_PER_SERVER } from "@/constants/expressionLimits";
+import {
+  MAX_LINK_CUSTOM_EXPRESSIONS_PER_SERVER,
+  MAX_STORED_CUSTOM_EXPRESSIONS_PER_SERVER,
+} from "@/constants/expressionLimits";
 import { useEnvSandbox } from "../../helpers/env";
 
 describe.skipIf(!DB_TESTS_AVAILABLE)("custom expression persistence", () => {
@@ -80,46 +83,40 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("custom expression persistence", () => {
     await expect(create("native_wave")).rejects.toMatchObject({ code: "collision" });
   });
 
-  it("enforces the shared server limit under concurrent creation while allowing edits and slot reuse", async () => {
-    for (let index = 0; index < MAX_CUSTOM_EXPRESSIONS_PER_SERVER - 1; index++) {
-      await create(`Expression ${index}`);
-    }
-    const uploadId = randomUUID();
-    const upload = {
-      ...input("Uploaded expression"),
-      media: createCustomExpression({
+  it("enforces separate file and link limits under concurrent creation while allowing edits and slot reuse", async () => {
+    const stored = (id: string) =>
+      createCustomExpression({
         source_kind: "upload",
         delivery_kind: "stored",
         original_link: null,
-        storage_reference: `custom-expressions/${refs.serverId}/${uploadId}/${randomUUID()}.png`,
+        storage_reference: `custom-expressions/${refs.serverId}/${id}/${randomUUID()}.png`,
         mime_type: "image/png",
         extension: "png",
         byte_size: 100,
-      }),
+      });
+    const upload = async (name: string) => {
+      const id = randomUUID();
+      await serverRepository.saveCustomExpression(refs.serverId, id, null, { ...input(name), media: stored(id) });
     };
-    const writes = await Promise.allSettled([
-      serverRepository.saveCustomExpression(refs.serverId, uploadId, null, upload),
-      create("Linked expression"),
-    ]);
+    for (let index = 0; index < MAX_STORED_CUSTOM_EXPRESSIONS_PER_SERVER - 1; index++) await upload(`File ${index}`);
+    const writes = await Promise.allSettled([upload("Racing file"), upload("Other racing file")]);
     expect(writes.filter((result) => result.status === "fulfilled")).toHaveLength(1);
-    const rejected = writes.filter((result) => result.status === "rejected");
-    expect(rejected).toHaveLength(1);
-    expect(rejected[0]).toMatchObject({ reason: { code: "limit" } });
+    expect(writes.find((result) => result.status === "rejected")).toMatchObject({ reason: { code: "file_limit" } });
+    for (let index = 0; index < MAX_LINK_CUSTOM_EXPRESSIONS_PER_SERVER; index++) await create(`Link ${index}`);
+    await expect(create("One link too many")).rejects.toMatchObject({ code: "link_limit" });
     const rows = await serverRepository.loadCustomExpressions(refs.serverId);
-    expect(rows).toHaveLength(MAX_CUSTOM_EXPRESSIONS_PER_SERVER);
-    await expect(create("One too many")).rejects.toMatchObject({ code: "limit" });
+    expect(rows).toHaveLength(MAX_STORED_CUSTOM_EXPRESSIONS_PER_SERVER + MAX_LINK_CUSTOM_EXPRESSIONS_PER_SERVER);
+    const link = rows.find((row) => row.delivery_kind === "link");
+    const file = rows.find((row) => row.delivery_kind === "stored");
+    if (!link || !file) throw new Error("Expected both expression kinds");
+    const id = link.custom_expression_id;
+    await serverRepository.saveCustomExpression(refs.serverId, id, 1, input("Edited"));
     await expect(
-      serverRepository.saveCustomExpression(refs.serverId, randomUUID(), null, { ...upload, name: "Extra upload" }),
-    ).rejects.toMatchObject({ code: "limit" });
-    const existing = rows[0];
-    await serverRepository.setCustomExpressionPersona(
-      refs.serverId,
-      existing.custom_expression_id,
-      1,
-      refs.personaId,
-      true,
-    );
-    await serverRepository.saveCustomExpression(refs.serverId, existing.custom_expression_id, 2, input("Edited"));
+      serverRepository.saveCustomExpression(refs.serverId, id, 2, { ...input("Edited"), media: stored(id) }),
+    ).rejects.toMatchObject({ code: "file_limit" });
+    expect(await serverRepository.deleteCustomExpression(refs.serverId, file.custom_expression_id, 1)).toBe(true);
+    await serverRepository.saveCustomExpression(refs.serverId, id, 2, { ...input("Edited"), media: stored(id) });
+    await create("Reused link slot");
     const otherId = randomUUID();
     try {
       await serverRepository.saveCustomExpression(otherServer, otherId, null, input("Independent server"));
@@ -127,9 +124,26 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("custom expression persistence", () => {
     } finally {
       await testSql`DELETE FROM custom_expressions WHERE server_id = ${otherServer} AND custom_expression_id = ${otherId}`;
     }
-    expect(await serverRepository.deleteCustomExpression(refs.serverId, existing.custom_expression_id, 3)).toBe(true);
-    await create("Reused slot");
-    expect(await serverRepository.loadCustomExpressions(refs.serverId)).toHaveLength(MAX_CUSTOM_EXPRESSIONS_PER_SERVER);
+  });
+
+  it("creates an expression limited to one persona in the same write", async () => {
+    const id = randomUUID();
+    await serverRepository.saveCustomExpression(refs.serverId, id, null, {
+      ...input(),
+      allowedPersonaId: refs.personaId,
+    });
+    expect(await serverRepository.loadCustomExpression(refs.serverId, id)).toMatchObject({
+      restricted: true,
+      persona_ids: [refs.personaId],
+      revision: 1,
+    });
+    await expect(
+      serverRepository.saveCustomExpression(refs.serverId, randomUUID(), null, {
+        ...input("Foreign persona"),
+        allowedPersonaId: otherPersona,
+      }),
+    ).rejects.toThrow();
+    expect(await serverRepository.loadCustomExpressions(refs.serverId)).toHaveLength(1);
   });
 
   it("preserves the row on stale or colliding replacement and keeps identity on rename", async () => {

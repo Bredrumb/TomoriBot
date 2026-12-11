@@ -2,6 +2,7 @@ import type { PersonaBundle } from "@/utils/persona/personaBundleArchive";
 import { localizer } from "@/utils/text/localizer";
 
 export type ImportedMemories = { mode: "fresh" } | { mode: "kept"; serverCount: number };
+export type ImportedExpressions = { restored: number; skipped: number };
 
 export interface PersonaImportSummary {
   nickname: string;
@@ -11,6 +12,7 @@ export interface PersonaImportSummary {
   attributeCount?: number;
   dialogueCount?: number;
   bundle?: PersonaBundle;
+  expressions?: ImportedExpressions;
   lorebookEntryCount?: number;
   memories?: ImportedMemories;
 }
@@ -34,7 +36,7 @@ function formatTriggerList(locale: string, triggers: readonly string[]): string 
     : list;
 }
 
-function formatBundleMedia(locale: string, bundle: PersonaBundle): string | null {
+function formatBundleMedia(locale: string, bundle: PersonaBundle, restoredExpressions: number): string | null {
   const media = [
     ...(bundle.sprites.length > 0
       ? [localizer(locale, "commands.persona.import.summary_media_sprites", { count: bundle.sprites.length })]
@@ -43,6 +45,9 @@ function formatBundleMedia(locale: string, bundle: PersonaBundle): string | null
       ? [localizer(locale, "commands.persona.import.summary_media_character_reference")]
       : []),
     ...(bundle.voice ? [localizer(locale, "commands.persona.import.summary_media_voice")] : []),
+    ...(restoredExpressions > 0
+      ? [localizer(locale, "commands.persona.import.summary_media_custom_expressions", { count: restoredExpressions })]
+      : []),
   ];
   if (media.length === 0) return null;
   return localizer(locale, "commands.persona.import.summary_media", {
@@ -74,8 +79,15 @@ export function formatPersonaImportSummary(locale: string, summary: PersonaImpor
       }),
     );
   }
-  const media = summary.bundle ? formatBundleMedia(locale, summary.bundle) : null;
+  const media = summary.bundle ? formatBundleMedia(locale, summary.bundle, summary.expressions?.restored ?? 0) : null;
   if (media) bullets.push(media);
+  if (summary.expressions?.skipped) {
+    bullets.push(
+      localizer(locale, "commands.persona.import.summary_custom_expressions_skipped", {
+        count: summary.expressions.skipped,
+      }),
+    );
+  }
   if (summary.lorebookEntryCount) {
     bullets.push(localizer(locale, "commands.persona.import.summary_lorebook", { count: summary.lorebookEntryCount }));
   }

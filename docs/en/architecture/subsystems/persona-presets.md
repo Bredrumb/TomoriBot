@@ -92,6 +92,13 @@ The first local edit to prompt text, attributes, sprites, or naming forks the po
   avatar, sprites and their usage metadata, the character reference image, and the assigned voice
   reference sample and transcript; provider voice IDs and credentials stay excluded. `/persona import`
   and `/nsfw persona import` accept the ZIP for main and alter personas.
+  The manifest also lists the persona's link custom expressions: link rows whose persona access
+  includes it. Stored expression files and expressions open to every persona stay on the server.
+  Older bundles without the list still import, and older bot versions ignore it. Import revalidates
+  each link, reuses an existing expression with the same link by adding the persona to its access
+  list, and otherwise creates one limited to the persona. Links that fail validation or exceed the
+  link pool are skipped and counted in the import summary, because the persona and its media are
+  already saved by then.
   Bundle imports explicitly bypass official-preset pointer matching and restore independent copies,
   preserving preset provenance, naming settings, and the selected memory-lineage behavior.
   Export optimizes image copies without changing stored originals: it tries lossless PNG encoding,

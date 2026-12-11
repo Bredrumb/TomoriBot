@@ -70,10 +70,12 @@ managers through `/config`.
 The server setting does not affect exports in DMs.
 
 Choose `TomoriBot Bundle` for a ZIP with the avatar, sprites, character reference, persona settings,
-and the assigned voice reference audio and transcript. All of these are shared publicly with the ZIP,
-so members who can export personas can also post the voice sample. Provider voice IDs and credentials
-are excluded. Import the ZIP with `/persona import` to restore the persona and its bundled media in one
-upload.
+the assigned voice reference audio and transcript, and the custom expression links whose
+`Persona access` includes this persona (uploaded expression files stay on the server). Importing the
+ZIP into a server adds those links, limited to the imported persona. All of these are shared
+publicly with the ZIP, so members who can export personas can also post the voice sample. Provider
+voice IDs and credentials are excluded. Import the ZIP with `/persona import` to restore the persona
+and its bundled media in one upload.
 
 Bundle exports optimize image copies and may reduce their resolution to fit the per-image budget;
 stored originals stay unchanged. A bundle that exceeds the upload or import size limit is refused

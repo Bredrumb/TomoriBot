@@ -57,7 +57,10 @@ import { buildPanelReceiptContainer, replyPanelReceipt } from "@/utils/discord/u
 import type { PanelAction } from "@/constants/panelActions";
 import { localizer } from "@/utils/text/localizer";
 import { log } from "@/utils/misc/logger";
-import { MAX_CUSTOM_EXPRESSIONS_PER_SERVER } from "@/constants/expressionLimits";
+import {
+  MAX_LINK_CUSTOM_EXPRESSIONS_PER_SERVER,
+  MAX_STORED_CUSTOM_EXPRESSIONS_PER_SERVER,
+} from "@/constants/expressionLimits";
 
 type ExpressionInteraction = GlobalRoutableInteraction | ChatInputCommandInteraction;
 
@@ -195,7 +198,9 @@ const ERROR_DETAIL_KEYS: Record<ExpressionWriteError["code"] | ExpressionMediaEr
   collision: "commands.expressions.manage.error_collision",
   invalid: "commands.expressions.manage.error_invalid",
   scope: "commands.expressions.manage.error_scope",
-  limit: "commands.expressions.manage.error_limit",
+  limit: "commands.expressions.manage.error_limits_full",
+  file_limit: "commands.expressions.manage.error_file_limit",
+  link_limit: "commands.expressions.manage.error_link_limit",
   sources: "commands.expressions.manage.error_sources",
   files: "commands.expressions.manage.error_files",
   size: "commands.expressions.manage.error_size",
@@ -206,6 +211,19 @@ const ERROR_DETAIL_KEYS: Record<ExpressionWriteError["code"] | ExpressionMediaEr
   write: "commands.expressions.manage.error_write",
 };
 
+const LIMIT_VARS = {
+  files: MAX_STORED_CUSTOM_EXPRESSIONS_PER_SERVER,
+  links: MAX_LINK_CUSTOM_EXPRESSIONS_PER_SERVER,
+};
+
+function fullCustomLimits(customs: ExpressionPanelItem[]): { files: boolean; links: boolean } {
+  const stored = customs.filter((item) => item.custom?.delivery_kind === "stored").length;
+  return {
+    files: stored >= MAX_STORED_CUSTOM_EXPRESSIONS_PER_SERVER,
+    links: customs.length - stored >= MAX_LINK_CUSTOM_EXPRESSIONS_PER_SERVER,
+  };
+}
+
 function receipt(locale: string, key: string, success = false): PanelReceipt {
   return {
     tone: success ? "success" : "error",
@@ -213,7 +231,7 @@ function receipt(locale: string, key: string, success = false): PanelReceipt {
       locale,
       success ? "commands.expressions.manage.saved_title" : "commands.expressions.manage.error_title",
     ),
-    detail: localizer(locale, key, { limit: MAX_CUSTOM_EXPRESSIONS_PER_SERVER }),
+    detail: localizer(locale, key, LIMIT_VARS),
   };
 }
 
@@ -414,13 +432,12 @@ export function createExpressionsInteractionRoute(
       const selected = data[route.category].find((item) => item.id === route.entityId);
       if (opensModal) {
         if (route.action === "select") {
-          if (data.customs.length >= MAX_CUSTOM_EXPRESSIONS_PER_SERVER) {
+          const full = fullCustomLimits(data.customs);
+          if (full.files && full.links) {
             await replyPanelReceipt(interaction, {
               tone: "warning",
               heading: localizer(route.locale, "general.panel_notice.limit_heading"),
-              detail: localizer(route.locale, "commands.expressions.manage.error_limit", {
-                limit: MAX_CUSTOM_EXPRESSIONS_PER_SERVER,
-              }),
+              detail: localizer(route.locale, "commands.expressions.manage.error_limits_full", LIMIT_VARS),
             });
             return;
           }
@@ -480,8 +497,8 @@ export function createExpressionsInteractionRoute(
         )
           throw new ExpressionWriteError("stale");
         if (isSubmit && route.nonce === "none") throw new ExpressionWriteError("invalid");
-        if (creating && data.customs.length >= MAX_CUSTOM_EXPRESSIONS_PER_SERVER)
-          throw new ExpressionWriteError("limit");
+        const full = fullCustomLimits(data.customs);
+        if (creating && full.files && full.links) throw new ExpressionWriteError("limit");
         if (route.action === "save") {
           const modal = interaction as ModalSubmitInteraction;
           const description = modal.fields.getTextInputValue(expressionFieldId(route.nonce, "description")).trim();
@@ -491,6 +508,8 @@ export function createExpressionsInteractionRoute(
             const name = modal.fields.getTextInputValue(expressionFieldId(route.nonce, "name")).trim();
             const link = modal.fields.getTextInputValue(expressionFieldId(route.nonce, "link"));
             const files = deps.takeFiles(modal.id, expressionFieldId(route.nonce, "file"));
+            if (files.length && selected?.custom?.delivery_kind !== "stored" && full.files)
+              throw new ExpressionWriteError("file_limit");
             newMedia = await deps.prepareMedia(data.serverId, route.entityId, link, files, !creating);
             if (
               newMedia?.delivery_kind === "stored" &&
