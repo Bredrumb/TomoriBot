@@ -15,6 +15,7 @@ export default {
       missing_sample: `未为此请求配置语音样本。`,
       sample_read_failed: `无法读取存储的语音样本。`,
       script_too_long: `语音脚本超出了所选语音模型的长度上限。`,
+      output_too_large: `语音模型的响应超出了大小上限。`,
       cancelled: `此工具请求已取消。`,
       model_error: `提供方拒绝了为此工具请求选择的模型。`,
       model_files_missing: `生成服务器未安装以下已配置的模型文件：{models}。`,

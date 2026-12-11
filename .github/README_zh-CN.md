@@ -71,7 +71,7 @@ TomoriBot 是一套免费开源的 Discord 个人 AI 助理与角色扮演系统
 
 ![Screenshots 2](../assets/img/scs/2-multipersona.png)
 <h3 align="center"><a href="https://docs.tomoribot.app/zh-CN/features/chatting-personality/multiple-personas/">多人格支持</a></h3>
-<p align="center">TomoriBot 在服务器中的性格、行为与头像都可以轻松修改、创建，并能作为人格（类似可分享的 AI 角色卡）导出给他人。通过 <code>/persona generate</code> 即可导入甚至转换你喜爱的 SillyTavern 角色卡。你可以在单个服务器中拥有无限数量的不同人格，每个人格都拥有独立的记忆与目标。你还可以安排它们协同工作，在服务器中共同执行任务（或者只是互相嬉闹）。</p>
+<p align="center">TomoriBot 在服务器中的性格、行为与头像都可以轻松修改、创建，并能作为人格（类似可分享的 AI 角色卡）导出给他人。通过 <code>/persona generate</code> 即可导入甚至转换你喜爱的 SillyTavern 角色卡。你可以在单个服务器中拥有无限数量的不同人格，每个人格都拥有独立的记忆与目标。你还可以让它们在服务器中一起合作（或者只是互相嬉闹）。</p>
 
 <br />
 

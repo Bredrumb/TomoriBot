@@ -15,6 +15,7 @@ export default {
       missing_sample: `このリクエストには音声サンプルが設定されていません。`,
       sample_read_failed: `保存された音声サンプルを読み取れませんでした。`,
       script_too_long: `音声スクリプトが選択された音声モデルの長さ制限を超えています。`,
+      output_too_large: `音声モデルの応答がサイズ制限を超えました。`,
       cancelled: `このツールリクエストはキャンセルされました。`,
       model_error: `プロバイダーがこのツールリクエストで選択されたモデルを拒否しました。`,
       model_files_missing: `生成サーバーに、設定済みの次のモデルファイルがインストールされていません：{models}。`,

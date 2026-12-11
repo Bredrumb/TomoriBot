@@ -15,6 +15,7 @@ export default {
       missing_sample: `Chưa có mẫu giọng nào được thiết lập cho yêu cầu này.`,
       sample_read_failed: `Không thể đọc mẫu giọng đã lưu.`,
       script_too_long: `Kịch bản giọng nói vượt quá giới hạn độ dài của model giọng nói đã chọn.`,
+      output_too_large: `Phản hồi của model giọng nói vượt quá giới hạn dung lượng.`,
       cancelled: `Yêu cầu công cụ này đã bị hủy.`,
       model_error: `Nhà cung cấp đã từ chối model đã chọn cho yêu cầu công cụ này.`,
       model_files_missing: `Máy chủ tạo nội dung chưa cài đặt các tệp model đã thiết lập sau: {models}.`,

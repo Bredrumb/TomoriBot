@@ -15,6 +15,7 @@ export default {
       missing_sample: `No hay ninguna muestra de voz configurada para esta solicitud.`,
       sample_read_failed: `No se pudo leer la muestra de voz guardada.`,
       script_too_long: `El guión de voz supera el límite de longitud del modelo de voz seleccionado.`,
+      output_too_large: `La respuesta del modelo de voz superó el límite de tamaño.`,
       cancelled: `Se canceló esta solicitud de herramienta.`,
       model_error: `El proveedor rechazó el modelo seleccionado para esta solicitud de herramienta.`,
       model_files_missing: `El servidor de generación no tiene instalados estos archivos de modelo configurados: {models}.`,

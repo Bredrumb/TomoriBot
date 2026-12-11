@@ -78,7 +78,7 @@ posts a notice that pings you instead of running. Its next occurrence keeps its 
 If a moderator blacklists you, your schedules pause silently: recurring ones skip their runs and
 resume if the blacklist is lifted, and one-time ones that come due are dropped.
 
-## How Delivery Works
+## How delivery works
 
 Reminders are only marked complete after delivery succeeds. If delivery is interrupted,
 TomoriBot automatically retries without altering the recurring schedule.

@@ -11,7 +11,7 @@ O TomoriBot pode gerar imagens e vídeos através da sua própria instância do
 um fluxo de trabalho no formato de API com seu prompt e tamanho substituídos, e depois consulta
 o endpoint `/history` do ComfyUI até que a saída esteja pronta.
 
-Este guia aborda a instalação/execução do ComfyUI e seu registro. Para criar ou editar
+Para criar ou editar
 um fluxo de trabalho compatível com o TomoriBot (os marcadores `{TOMORI_*}`), use o
 [README de fluxos de trabalho](https://github.com/Bredrumb/TomoriBot/tree/main/assets/comfyui-workflows)
 no GitHub.

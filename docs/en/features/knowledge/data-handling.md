@@ -13,7 +13,7 @@ This page covers in-Discord user controls. On self-hosted instances, full databa
 and restores are host-side operations; see [Maintenance & Backups](/self-hosting/maintenance/).
 :::
 
-## What She Stores
+## What she stores
 
 ### Stored data
 
@@ -44,7 +44,7 @@ Your chosen AI provider (Google, OpenRouter, NovelAI, …) processes messages un
 privacy policy. Avoid sharing sensitive personal credentials or confidential data.
 :::
 
-## Export Your Data
+## Export your data
 
 Settings and memory exports are delivered to your DMs as a JSON file, so your DMs keep a copy you can restore
 later. If TomoriBot can't DM you, the file is attached to a private reply instead; save it before
@@ -91,7 +91,7 @@ rules, user blacklists, and channel whitelists, which `/reset config` and `/nuke
 settings you rely on before either command.
 :::
 
-## Import Your Data
+## Import your data
 
 Attach an exported file to restore it:
 
@@ -108,7 +108,7 @@ lore. Older server backups with keyword-tagged memories convert those memories i
 Channel-only memories stay memories, and personal memory tags are unchanged. Channel ids belong to
 their original Discord server, so review channel limits when moving a backup to another server.
 
-## Delete Your Data
+## Delete your data
 
 These actions permanently remove or reset stored data:
 

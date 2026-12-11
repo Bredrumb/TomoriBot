@@ -8,7 +8,7 @@ sidebar:
 
 TomoriBotは、自身の [ComfyUI](https://github.com/comfyanonymous/ComfyUI) インスタンスを通じて画像や動画を生成できます。プロンプトやサイズを置換したAPIフォーマットのワークフローを送信することでComfyUIを操作し、出力の準備ができるまでComfyUIの `/history` エンドポイントをポーリングします。
 
-このガイドでは、ComfyUIのインストール、実行、および登録について説明します。TomoriBot互換のワークフロー（`{TOMORI_*}` プレースホルダー）の作成または編集については、GitHubの [ワークフローのREADME](https://github.com/Bredrumb/TomoriBot/tree/main/assets/comfyui-workflows) を参照してください。
+TomoriBot互換のワークフロー（`{TOMORI_*}` プレースホルダー）の作成または編集については、GitHubの [ワークフローのREADME](https://github.com/Bredrumb/TomoriBot/tree/main/assets/comfyui-workflows) を参照してください。
 
 :::note[環境変数は不要です]
 ComfyUIはDiscordのスラッシュコマンドを通じて登録され、データベースに暗号化されて保存されます。

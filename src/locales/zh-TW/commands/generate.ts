@@ -213,6 +213,7 @@ export default {
       synthesis_failed_description: `語音端點沒有回傳音訊。錯誤：{error}`,
       script_too_long_title: `台詞過長`,
       script_too_long_description: `此聲音的提示詞由人格描述與念出的台詞共用。請縮短此訊息的台詞後再試一次。`,
+      output_too_large_description: `語音模型的回應超過大小上限。請縮短台詞，或改用其他語音模型。`,
       delivery_failed_title: `🔴 傳送失敗`,
       delivery_failed_description: `音訊已生成，但 Discord 拒絕了這則語音訊息。請再試一次。`,
       success_title: `🟢 語音訊息已傳送`,

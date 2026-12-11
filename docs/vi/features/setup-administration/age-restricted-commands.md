@@ -4,7 +4,7 @@ sidebar:
   order: 3
 ---
 
-TomoriBot giữ danh mục lệnh `/nsfw` chỉ dành cho người lớn phía sau cổng giới hạn độ tuổi tích hợp sẵn của Discord, ẩn cho đến khi bạn chọn tham gia. Trang này giải thích cách truy cập và nơi danh mục này hoạt động.
+TomoriBot giữ danh mục lệnh `/nsfw` chỉ dành cho người lớn phía sau cổng giới hạn độ tuổi tích hợp sẵn của Discord, ẩn cho đến khi bạn chọn tham gia.
 
 TomoriBot không thêm bộ lọc nội dung vào cuộc trò chuyện, hình ảnh hoặc video được tạo. Nội dung model tạo được tùy thuộc vào nhà cung cấp và model. Việc tạo hình ảnh và video cũng phụ thuộc vào cài đặt tính năng của máy chủ; danh mục `/nsfw` không giới hạn chúng. Những tính năng khác có thể có hạn chế riêng, chẳng hạn [tìm kiếm Danbooru](/features/capabilities/tools-and-extensions/danbooru/).
 

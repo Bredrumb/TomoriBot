@@ -213,6 +213,7 @@ export default {
       synthesis_failed_description: `音声エンドポイントが音声を返しませんでした。エラー：{error}`,
       script_too_long_title: `セリフが長すぎます`,
       script_too_long_description: `この声はペルソナの説明と読み上げるセリフでプロンプトを共有しています。このメッセージのセリフを短くして、もう一度お試しください。`,
+      output_too_large_description: `音声モデルの応答がサイズ制限を超えました。セリフを短くするか、別の音声モデルをお試しください。`,
       delivery_failed_title: `🔴 送信に失敗しました`,
       delivery_failed_description: `音声は生成されましたが、Discord がボイスメッセージを受け付けませんでした。もう一度お試しください。`,
       success_title: `🟢 ボイスメッセージを送信しました`,

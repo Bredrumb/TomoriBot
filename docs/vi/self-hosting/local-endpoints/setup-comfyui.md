@@ -8,7 +8,7 @@ sidebar:
 
 TomoriBot có thể tạo hình ảnh và video thông qua instance [ComfyUI](https://github.com/comfyanonymous/ComfyUI) của riêng bạn. Bot điều khiển ComfyUI bằng cách gửi một quy trình làm việc định dạng API với prompt và kích thước của bạn được thay thế vào, sau đó liên tục thăm dò endpoint `/history` của ComfyUI cho đến khi kết quả sẵn sàng.
 
-Hướng dẫn này bao gồm việc cài đặt, chạy ComfyUI và đăng ký dịch vụ. Để tạo hoặc chỉnh sửa quy trình làm việc tương thích với TomoriBot (các placeholder `{TOMORI_*}`), hãy sử dụng [README quy trình làm việc](https://github.com/Bredrumb/TomoriBot/tree/main/assets/comfyui-workflows) trên GitHub.
+Để tạo hoặc chỉnh sửa quy trình làm việc tương thích với TomoriBot (các placeholder `{TOMORI_*}`), hãy sử dụng [README quy trình làm việc](https://github.com/Bredrumb/TomoriBot/tree/main/assets/comfyui-workflows) trên GitHub.
 
 :::note[Không cần biến môi trường]
 ComfyUI được đăng ký thông qua các lệnh slash trên Discord và được lưu trữ mã hóa trong cơ sở dữ liệu. Xem [trung tâm endpoint cục bộ](/self-hosting/local-endpoints/).

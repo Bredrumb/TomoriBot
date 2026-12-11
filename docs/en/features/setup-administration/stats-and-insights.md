@@ -32,7 +32,7 @@ the model catalog, so they may differ from your actual bill due to prompt cachin
 discounts, or free-tier quotas.
 :::
 
-## Shareable Infographic Cards
+## Shareable infographic cards
 
 Run one of the `/stats generate` commands to render a polished summary image card you can share
 directly in chat:

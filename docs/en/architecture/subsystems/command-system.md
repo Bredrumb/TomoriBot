@@ -187,7 +187,7 @@ Persistence is described in
 [database settings](/architecture/subsystems/database-schema/#response-drafting-workspace-settings); runtime ownership is in
 [generation review](/architecture/pipelines/chat/06-per-turn/03-run-generation-turn/#response-text-review).
 
-## Current Top-Level Categories
+## Current top-level categories
 
 - `booru`
 - `comment`

@@ -38,14 +38,14 @@ release-only supporter-billing shared spend admission and reconcile coordination
 within one process does not multiply those process-local limits. Runtime ownership and failure
 contracts are in [sharding](/architecture/subsystems/sharding/).
 
-## Container Sizing and Swap Dynamics
+## Container sizing and swap dynamics
 
 Production Compose files apply cgroup resource constraints to limit container memory use. The
 production file, `deploy/hetzner/docker-compose.yml`, lives on `release` and is absent from `main`;
 read it with `git show release:deploy/hetzner/docker-compose.yml`. It sets each limit as a literal
 Compose value, not through an environment variable.
 
-### Memory and Swap Bounds
+### Memory and swap bounds
 
 - `mem_limit`: Hard memory limit assigned to the bot container cgroup.
 - `memswap_limit`: Combined memory plus swap ceiling.
@@ -55,7 +55,7 @@ compressed swap devices (e.g. zram) or swapfiles, an unrestricted allowance can 
 and prevent the cgroup from swapping further. Size `memswap_limit` above the host
 swap device capacity so unevicted memory overflows safely to disk.
 
-### SearXNG Python Worker Footprint
+### SearXNG Python worker footprint
 
 `GRANIAN_BLOCKING_THREADS` controls concurrent upstream engine queries in the SearXNG container.
 
@@ -66,7 +66,7 @@ swap. Furthermore, RSS-based respawn guards fail to detect this degradation beca
 workers report an artificially low RSS. Keeping `GRANIAN_BLOCKING_THREADS` low caps worker resident
 memory on constrained hosts.
 
-## In-Process Memory Guard
+## In-process memory guard
 
 The bot runs an internal memory monitor to safeguard against memory exhaustion before the container
 cgroup kills the process.
@@ -95,12 +95,12 @@ JavaScript heap counters but directly consumes container cgroup memory. Each con
 holds fully uncompressed bitmap buffers. On memory-constrained hosts (e.g. 512 MB to 1 GB RAM), keep
 `SHARP_CONCURRENCY=1` to prevent sudden native memory spikes.
 
-## Managed PostgreSQL Connection Pooling
+## Managed PostgreSQL connection pooling
 
 Production database connections require lifecycle management to withstand cloud network gateways
 and runtime quirks.
 
-### Silent Gateway TCP Reaping
+### Silent gateway TCP reaping
 
 Managed database services (such as Azure Database for PostgreSQL Flexible Server on public endpoints)
 silently terminate idle TCP connections at their network gateway after roughly 4 minutes without
@@ -111,7 +111,7 @@ hangs until the application query timeout elapses (often 3 minutes), stalling us
 `POSTGRES_IDLE_TIMEOUT_SECONDS=180` forces the application pool to retire and recycle connections
 safely below the 240-second gateway threshold.
 
-### Pool Retiral Handling and Jitter
+### Pool retiral handling and jitter
 
 Bun 1.4.4 lets in-flight queries finish before retiring idle or expired connections. On earlier
 versions, either timer can interrupt an active query (`oven-sh/bun#30646`). The retry settings also
@@ -127,12 +127,12 @@ handle transient connection closures:
 - `POOL_EVENT_EPISODE_QUIET_MS=60000`: Consolidates consecutive socket retiral events into a
   single incident log entry to prevent log spam.
 
-## Host Pressure Detector (PSI and Swap-In)
+## Host pressure detector (PSI and swap-in)
 
 The host pressure detector continuously monitors Linux Pressure Stall Information (PSI) and
 swap activity to identify host-level memory and I/O starvation.
 
-### Analytical Model and Calibration
+### Analytical model and calibration
 
 The default thresholds were calibrated by replaying production telemetry samples through
 the replay harness (`bun run scripts/devtools/replayPressureDetector.ts <observer.log> --verbose`):
@@ -145,7 +145,7 @@ the replay harness (`bun run scripts/devtools/replayPressureDetector.ts <observe
   allocation with zero swap-in represents cold pages evicted long ago, which is harmless. Active
   swap-in confirms the kernel is thrashing.
 
-### Duty Cycle Measurement
+### Duty cycle measurement
 
 Host pressure spikes constantly cross threshold lines but rarely remain above them continuously
 without brief drops. A strict continuous duration rule fails to trigger during chronic host
@@ -157,9 +157,9 @@ degradation. Instead, `PRESSURE_MIN_DUTY_CYCLE=0.95` requires the pressure condi
 `PRESSURE_DETECTOR_ARMED=false` keeps the detector in advisory monitoring mode; automated recycling
 is reserved for an external host watchdog.
 
-## Observability Sinks and Log Management
+## Observability sinks and log management
 
-### Error Log Database Circuit Breaker
+### Error log database circuit breaker
 
 When the PostgreSQL instance itself experiences an outage or connectivity failure, every concurrent
 request handler emits an error. Attempting to write each failure into the `error_logs` table creates
@@ -169,13 +169,13 @@ an insert cascade that exhausts the failing pool further.
 failures. The breaker remains open for `ERROR_DB_LOGGING_BREAKER_COOLDOWN_MS=60000` (1 minute),
 routing errors exclusively to stdout and the local JSON file.
 
-### Write-Path Retention Pruning
+### Write-path retention pruning
 
 Production deployments avoid `pg_cron` dependencies. Table maintenance (`METRIC_SAMPLE_PRUNE_INTERVAL_MS`
 and `ERROR_LOG_PRUNE_INTERVAL_MS`) piggybacks onto normal metric and error write paths, throttled to
 run at most once every 6 hours.
 
-### On-Demand Heap Profiling
+### On-demand heap profiling
 
 Heap snapshots can contain master secrets, decrypted credentials, Discord and database tokens, and private conversation data. Leave `HEAP_SNAPSHOT_DIR` unset during routine operation. An unset value registers no `SIGUSR2` handler. Production Compose does not set it.
 
@@ -187,7 +187,7 @@ After rollout, verify the running container has an empty `HEAP_SNAPSHOT_DIR` and
 
 Review existing snapshots under the old log mount, log-shipping destinations, and retained backup bundles for access and retention. Old bundles containing `config.env` remain secret-bearing. Restrict access while investigating. If evidence shows unauthorized access, rotate the exposed provider, webhook, Discord, database, and master secrets as applicable, retaining protected encryption versions for recoverable backups. This procedure does not authorize production deletion or rotation by itself.
 
-### Streaming JSON Logs
+### Streaming JSON logs
 
 - `LOG_LEVEL` (default: `error` in production, `info` otherwise): The lowest level written to
   stdout and the JSONL file. Raise it to `warn` while diagnosing a user's report, then unset it.

@@ -7,7 +7,7 @@ sidebar:
 
 Compare synthesis times and audio samples from the same test environment below.
 
-## Multilingual & English Voice Cloning
+## Multilingual & English voice cloning
 
 ### Benchmark Prompts
 
@@ -16,7 +16,7 @@ Compare synthesis times and audio samples from the same test environment below.
 - **Fish Audio S2 Pro Prompt** *(tested with bracket expression tags)*:
   > *"Pain and pleasure are two sides of the same coin. [laughs] Go on now... flip it. [whispers] Either way, I'll let you feel all of me."*
 
-### Performance & Audio Comparison
+### Performance & audio comparison
 
 Timings report both full generation time (total wall-clock seconds from request to finished audio) and Real-Time Factor (RTF), defined as generation time divided by audio duration:
 
@@ -39,13 +39,13 @@ Timings report both full generation time (total wall-clock seconds from request 
 
 ---
 
-## Japanese Voice Cloning
+## Japanese voice cloning
 
-### Japanese Benchmark Prompt
+### Japanese benchmark prompt
 
 > *「そんな顔して……ほんとは私にやられたいんでしょ？ざぁこざぁこ～♡」*
 
-### Japanese Performance & Audio Comparison
+### Japanese performance & audio comparison
 
 | Engine | Windows Native<sup>(1)</sup><br/>(RTX 4070 Ti SUPER) | Linux / WSL2 | macOS<br/>(Apple Silicon) | Audio Sample |
 |---|---|---|---|---|

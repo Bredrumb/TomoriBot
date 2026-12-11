@@ -9,7 +9,7 @@ and channels through `/moderation` and `/config`. Most of these controls require
 `Manage Server` permission. For a complete list of commands, see the
 [Command Reference](/features/command-reference/).
 
-## Cost Control: Quotas
+## Cost control: Quotas
 <!-- anchor: cost-control-quotas -->
 
 Generation costs money, whether paid from your provider account or by your members. Quotas cap
@@ -31,7 +31,7 @@ What counts:
 - **Images and videos** use a unit once the provider accepts the request, even if the result is killed or too
   large to post, because the provider still bills it.
 
-## User BYOK (Bring Your Own Key)
+## User BYOK (bring your own key)
 <!-- anchor: user-byok-bring-your-own-key -->
 
 In `/moderation` > Member Access, you can control whether members may use server-funded AI:
@@ -47,7 +47,7 @@ Members configure their personal providers under
 You can also bootstrap a server without a server-side text provider by choosing `User BYOK`
 during `/setup`.
 
-## Access Control: Whitelists
+## Access control: Whitelists
 
 Use `/moderation` > Whitelist to restrict where and how TomoriBot responds:
 
@@ -59,7 +59,7 @@ Use `/moderation` > Whitelist to restrict where and how TomoriBot responds:
 Configure the server-wide global response cooldown under `/config` > Behavior >
 Trigger Behavior.
 
-## Learning & Privacy Controls
+## Learning & privacy controls
 
 - **Member permissions**: in `/moderation` > Member Access, click `Edit Permissions` to control
   whether members without `Manage Server` can manage server memories, inspect prompt snapshots,
@@ -96,7 +96,7 @@ have channels marked private even when ordinary
 members can read them. The panel distinguishes automatic privacy from manual selections. Removing
 a manual selection cannot override Discord restrictions.
 
-## Transparency: Thought Logs
+## Transparency: Thought logs
 
 In `/config` > Channels > Logs & Welcome, click `Set Log Channel` to designate a channel where
 TomoriBot posts her internal reasoning, fallback notices, and successful tool calls. This is

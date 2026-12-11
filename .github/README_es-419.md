@@ -71,7 +71,7 @@ TomoriBot es un asistente de IA personal y sistema de juego de rol gratuito y de
 
 ![Screenshots 2](../assets/img/scs/2-multipersona.png)
 <h3 align="center"><a href="https://docs.tomoribot.app/es-419/features/chatting-personality/multiple-personas/">Soporte para múltiples personas</a></h3>
-<p align="center">La personalidad, el comportamiento y el avatar de TomoriBot en el servidor se pueden cambiar, crear y exportar fácilmente para otros como personas (similar a las tarjetas de personajes de IA compartibles). Importa e incluso transforma tus tarjetas favoritas de SillyTavern a través de <code>/persona generate</code>. Puedes tener una cantidad ilimitada de personas diferentes en un solo servidor, cada una con sus propias memorias y agendas. También puedes organizar que trabajen entre sí para realizar tareas en tu servidor (o simplemente para bromear entre ellas).</p>
+<p align="center">La personalidad, el comportamiento y el avatar de TomoriBot en el servidor se pueden cambiar, crear y exportar fácilmente para otros como personas (similar a las tarjetas de personajes de IA compartibles). Importa e incluso transforma tus tarjetas favoritas de SillyTavern a través de <code>/persona generate</code>. Puedes tener una cantidad ilimitada de personas diferentes en un solo servidor, cada una con sus propias memorias y agendas. También puedes hacer que trabajen juntas en tu servidor (o que simplemente bromeen entre ellas).</p>
 
 <br />
 
