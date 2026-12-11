@@ -1,11 +1,16 @@
 import { invalidateTomoriStateCaches } from "@/utils/cache/tomoriStateCacheStore";
+import { llmModelRepo } from "@/utils/db/repositories/LlmModelRepository";
 
 import type { SQL } from "bun";
+import { z } from "zod";
 import {
   decisionSections,
   embeddingSections,
+  getLlmCatalogSections,
   imageSections,
   llmSections,
+  scheduledLlmChangeDays,
+  scheduledLlmRows,
   videoSections,
   speechSections,
   transcriptionSections,
@@ -438,6 +443,41 @@ export function validateModels(): string[] {
   errors.push(...collectStrictChatFlagViolations(rowsOf(llmSpec)));
   errors.push(...collectMeteredPriceViolations(rowsOf(llmSpec)));
   errors.push(...collectTokenLimitViolations(rowsOf(llmSpec)));
+  const validDay = z.iso.date();
+  for (const row of scheduledLlmRows) {
+    const label = `llms/${row.provider}/${row.codename}`;
+    for (const change of [row.priceChange, row.retirement]) {
+      if (change && !validDay.safeParse(change.effectiveOn).success) {
+        errors.push(`${label}: effectiveOn must be a valid YYYY-MM-DD UTC date`);
+      }
+    }
+    if (row.priceChange) {
+      const { inputPricePerMillion, outputPricePerMillion } = row.priceChange;
+      if ([inputPricePerMillion, outputPricePerMillion].some((price) => !Number.isFinite(price) || price < 0)) {
+        errors.push(`${label}: scheduled prices must be finite and non-negative`);
+      }
+    }
+  }
+  for (const day of scheduledLlmChangeDays) {
+    if (!validDay.safeParse(day).success) continue;
+    const scheduledSpec = { ...llmSpec, sections: getLlmCatalogSections(day) };
+    const dayErrors: string[] = [];
+    const rows = rowsOf(scheduledSpec);
+    validateSpec(scheduledSpec, dayErrors);
+    for (const row of rows) {
+      const retirement = row.retirement;
+      if (!retirement || retirement.effectiveOn > day) continue;
+      if (
+        !rows.some(
+          (target) =>
+            target.provider === row.provider && target.codename === retirement.replacement && !target.isDeprecated,
+        )
+      ) {
+        dayErrors.push(`llms/${row.provider}/${row.codename}: replacement ${retirement.replacement} must be active`);
+      }
+    }
+    errors.push(...dayErrors.map((error) => `${day}: ${error}`));
+  }
   return errors;
 }
 
@@ -448,7 +488,7 @@ export const MAX_ACTIVE_ROWS_PER_PROVIDER = 20;
 // Kept separate from validateModels because drift-review todos and over-limit counts must not block seeding while a
 // drift PR is still in progress.
 export function validateModelDriftReview(): string[] {
-  return [llmSpec, imageSpec, videoSpec, decisionSpec].flatMap((spec) => [
+  return [{ ...llmSpec, sections: getLlmCatalogSections() }, imageSpec, videoSpec, decisionSpec].flatMap((spec) => [
     ...collectModelDriftTodoViolations(spec.table, rowsOf(spec)),
     ...collectProviderRowLimitViolations(spec.table, rowsOf(spec)),
   ]);
@@ -485,9 +525,9 @@ function renderStatement<T extends RowLike>(spec: TableSpec<T>): string {
   return `INSERT INTO ${spec.table} (${spec.columns})\nVALUES\n${values}\n${spec.onConflict}`;
 }
 
-export function buildModelSeedStatements(): string[] {
+export function buildModelSeedStatements(utcDay?: string): string[] {
   return [
-    renderStatement(llmSpec),
+    renderStatement({ ...llmSpec, sections: getLlmCatalogSections(utcDay) }),
     renderStatement(imageSpec),
     renderStatement(videoSpec),
     renderStatement(embeddingSpec),
@@ -497,7 +537,7 @@ export function buildModelSeedStatements(): string[] {
   ];
 }
 
-export async function seedModelsFromCatalog(client: SQL): Promise<void> {
+export async function seedModelsFromCatalog(client: SQL, utcDay?: string): Promise<void> {
   const violations = validateModels();
   if (violations.length > 0) {
     throw new Error(`Model catalog invariant violations:\n  - ${violations.join("\n  - ")}`);
@@ -507,26 +547,11 @@ export async function seedModelsFromCatalog(client: SQL): Promise<void> {
     WHERE c.speech_design_model_id IS NOT NULL OR c.speech_clone_model_id IS NOT NULL
       OR c.transcription_model_id IS NOT NULL
   `;
-  for (const statement of buildModelSeedStatements()) {
+  for (const statement of buildModelSeedStatements(utcDay)) {
     await client.unsafe(statement);
   }
   invalidateTomoriStateCaches(speechOwners.map((row) => row.server_disc_id));
-  const changed = await client<Array<{ server_disc_id: string }>>`
-    WITH cleared AS (
-      UPDATE server_chat_configs SET response_reviewer_llm_id = NULL
-      WHERE response_reviewer_llm_id IN (SELECT llm_id FROM llms WHERE is_deprecated)
-      RETURNING server_id
-    ) SELECT servers.server_disc_id FROM cleared JOIN servers USING (server_id)
-  `;
-  await client`
-    UPDATE server_natural_nudge_configs SET llm_id = NULL
-    WHERE llm_id IN (SELECT llm_id FROM llms WHERE is_deprecated)
-  `;
-  // A pinned checker never falls back, so a pin on a deprecated model would silently stop active nudges.
-  await client`
-    UPDATE server_natural_nudge_configs SET checker_llm_id = NULL
-    WHERE checker_llm_id IN (SELECT llm_id FROM llms WHERE is_deprecated)
-  `;
+  const changed = await llmModelRepo.clearDeprecatedLlmReferences(client);
   await client`
     UPDATE server_natural_nudge_configs SET checker_decision_model_id = NULL
     WHERE checker_decision_model_id IN (SELECT decision_model_id FROM decision_models WHERE is_deprecated)
@@ -538,5 +563,5 @@ export async function seedModelsFromCatalog(client: SQL): Promise<void> {
       RETURNING server_id
     ) SELECT servers.server_disc_id FROM cleared JOIN servers USING (server_id)
   `;
-  invalidateTomoriStateCaches([...changed, ...clearedDecisions].map((row) => row.server_disc_id));
+  invalidateTomoriStateCaches([...changed, ...clearedDecisions.map((row) => row.server_disc_id)]);
 }

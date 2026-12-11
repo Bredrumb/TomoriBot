@@ -199,9 +199,15 @@ Set `hasTools` and `supportsStructoutput` only for models you tested. Retire a s
 `isDeprecated: true` and name an active replacement in its description when one exists. Deleting a
 definition leaves its database row in place.
 
-For a first-party introductory rate, seed the current price and record the provider's cutoff and
-next price beside it. At the cutoff, update the affected rows in `models.ts`, including aliases
-billed at that rate, and deploy so startup reseeds the catalog.
+For a first-party introductory rate, set the current price and add a `priceChange` with the
+next input and output rates and an `effectiveOn` UTC date (`YYYY-MM-DD`). Include aliases that
+use the same rate. For a confirmed LLM retirement, set `retirement` with the date and a replacement
+codename in the same provider. Give the provider an active default and smartest model on both sides
+of the cutoff. Check each provider separately because shared codenames can have different dates.
+
+Ship the catalog ahead of the cutoff. Database initialization applies past changes, and the
+running bot checks for due changes each minute. After a cutoff, you can fold the new price or
+retirement into the permanent row and remove its dated fields.
 
 The weekly drift check in `scripts/checks/modelDrift.ts` drafts media rows only for supported
 routes. Google and Vertex image candidates require a `gemini-` ID and image output metadata;

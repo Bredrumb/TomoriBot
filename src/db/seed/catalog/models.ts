@@ -9,6 +9,41 @@ import type {
   VideoInput,
 } from "./types";
 
+const GEMINI_FLASH_INTRO_PRICING = {
+  inputPricePerMillion: 0.75,
+  outputPricePerMillion: 3.75,
+  priceChange: { effectiveOn: "2027-01-01", inputPricePerMillion: 1.5, outputPricePerMillion: 7.5 },
+} satisfies Partial<LlmInput>;
+
+const VERTEX_FLASH_RETIREMENT = { effectiveOn: "2027-01-28", replacement: "gemini-4-hydrogen" };
+
+export function getLlmCatalogOverrides(row: LlmInput, utcDay: string): Partial<LlmInput> {
+  const price = row.priceChange;
+  const retirement = row.retirement;
+  return {
+    ...(price &&
+      price.effectiveOn <= utcDay && {
+        inputPricePerMillion: price.inputPricePerMillion,
+        outputPricePerMillion: price.outputPricePerMillion,
+      }),
+    ...(retirement &&
+      retirement.effectiveOn <= utcDay && {
+        isDeprecated: true,
+        desc: `Deprecated. Use ${retirement.replacement}.`,
+        i18n: undefined,
+      }),
+  };
+}
+
+export function getLlmCatalogSections(utcDay = new Date().toISOString().slice(0, 10)): ModelSection<LlmInput>[] {
+  return llmSections.map((section) => ({
+    ...section,
+    rows: section.rows.map((row) =>
+      row.priceChange || row.retirement ? { ...row, ...getLlmCatalogOverrides(row, utcDay) } : row,
+    ),
+  }));
+}
+
 // Decimal "1M"/"256K" limits round down so truncation errs safe, and deprecated preview snapshots reuse their stable
 // SKU rates so existing servers keep accurate costs.
 export const llmSections: ModelSection<LlmInput>[] = [
@@ -144,8 +179,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         codename: "gemini-2.5-pro",
         contextWindow: 1_048_576,
         maxOutputTokens: 65_536,
-        inputPricePerMillion: 0.75,
-        outputPricePerMillion: 3.75,
+        ...GEMINI_FLASH_INTRO_PRICING,
         isReasoning: true,
         isFree: true,
         hasTools: true,
@@ -315,8 +349,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         codename: "gemini-3.6-flash",
         contextWindow: 1_048_576,
         maxOutputTokens: 65_536,
-        inputPricePerMillion: 0.75,
-        outputPricePerMillion: 3.75,
+        ...GEMINI_FLASH_INTRO_PRICING,
         isFree: true,
         hasTools: true,
         seesImages: true,
@@ -338,8 +371,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         codename: "gemini-3.7-flash",
         contextWindow: 1_048_576,
         maxOutputTokens: 65_536,
-        inputPricePerMillion: 0.75,
-        outputPricePerMillion: 3.75,
+        ...GEMINI_FLASH_INTRO_PRICING,
         isFree: true,
         hasTools: true,
         seesImages: true,
@@ -521,7 +553,6 @@ export const llmSections: ModelSection<LlmInput>[] = [
         outputPricePerMillion: 12,
         desc: "Gemini 3.1 Pro preview tuned for agentic workflows that use custom tools and bash",
       },
-      // Update Google and Vertex Gemini 3.6, 3.7, and 3.8 Flash to $1.50/$7.50 when the introductory rates end on 2026-12-31.
       {
         provider: "google",
         codename: "gemini-3.8-flash",
@@ -534,8 +565,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isSmartest: true,
         isReasoning: true,
         supportsStructoutput: true,
-        inputPricePerMillion: 0.75,
-        outputPricePerMillion: 3.75,
+        ...GEMINI_FLASH_INTRO_PRICING,
         isFree: true,
         desc: "Fast multimodal Gemini 3.8 model for reasoning and general-purpose tasks",
       },
@@ -573,6 +603,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
       {
         provider: "google",
         codename: "gemini-4-argon",
+        retirement: { effectiveOn: "2026-12-15", replacement: "gemini-4-carbon" },
         contextWindow: 1_048_576,
         maxOutputTokens: 65_536,
         hasTools: true,
@@ -821,10 +852,10 @@ export const llmSections: ModelSection<LlmInput>[] = [
       {
         provider: "vertex",
         codename: "gemini-3.6-flash",
+        retirement: VERTEX_FLASH_RETIREMENT,
         contextWindow: 1_048_576,
         maxOutputTokens: 65_536,
-        inputPricePerMillion: 0.75,
-        outputPricePerMillion: 3.75,
+        ...GEMINI_FLASH_INTRO_PRICING,
         hasTools: true,
         seesImages: true,
         seesVideos: true,
@@ -843,10 +874,10 @@ export const llmSections: ModelSection<LlmInput>[] = [
       {
         provider: "vertex",
         codename: "gemini-3.7-flash",
+        retirement: VERTEX_FLASH_RETIREMENT,
         contextWindow: 1_048_576,
         maxOutputTokens: 65_536,
-        inputPricePerMillion: 0.75,
-        outputPricePerMillion: 3.75,
+        ...GEMINI_FLASH_INTRO_PRICING,
         hasTools: true,
         seesImages: true,
         seesVideos: true,
@@ -994,8 +1025,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         isSmartest: true,
         isReasoning: true,
         supportsStructoutput: true,
-        inputPricePerMillion: 0.75,
-        outputPricePerMillion: 3.75,
+        ...GEMINI_FLASH_INTRO_PRICING,
         desc: "Fast multimodal Gemini 3.8 model for reasoning and general-purpose tasks via Vertex AI",
       },
       {
@@ -1392,8 +1422,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         codename: "gemini-3.6-flash",
         contextWindow: 1_048_576,
         maxOutputTokens: 65_536,
-        inputPricePerMillion: 0.75,
-        outputPricePerMillion: 3.75,
+        ...GEMINI_FLASH_INTRO_PRICING,
         hasTools: true,
         seesImages: true,
         supportsStructoutput: true,
@@ -1412,8 +1441,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         codename: "gemini-3.7-flash",
         contextWindow: 1_048_576,
         maxOutputTokens: 65_536,
-        inputPricePerMillion: 0.75,
-        outputPricePerMillion: 3.75,
+        ...GEMINI_FLASH_INTRO_PRICING,
         isSmartest: true,
         hasTools: true,
         seesImages: true,
@@ -3944,6 +3972,18 @@ export const llmSections: ModelSection<LlmInput>[] = [
     ],
   },
 ];
+
+export const scheduledLlmRows = llmSections
+  .flatMap((section) => section.rows)
+  .filter((row) => row.priceChange || row.retirement);
+
+export const scheduledLlmChangeDays = [
+  ...new Set(
+    scheduledLlmRows
+      .flatMap((row) => [row.priceChange?.effectiveOn, row.retirement?.effectiveOn])
+      .filter((day) => day !== undefined),
+  ),
+].sort();
 
 export const imageSections: ModelSection<ImageInput>[] = [
   {

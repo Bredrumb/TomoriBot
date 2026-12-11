@@ -3,6 +3,7 @@ import { measurePresetArtPhase, seedStorageBackedCatalogs } from "@/init/databas
 import { log } from "@/utils/misc/logger";
 import { hasShardLeaseOwnership, isPrimaryProcess } from "@/utils/cluster/shardLeases";
 import { isDraining } from "@/utils/misc/shutdownState";
+import { startScheduledLlmUpdates } from "@/timers/scheduledLlmUpdates";
 
 const PRESET_ART_RECONCILE_INTERVAL_MS = 5 * 60 * 1000;
 let presetArtInterval: ReturnType<typeof setInterval> | null = null;
@@ -67,6 +68,7 @@ export async function initTimers(client: Client): Promise<void> {
     pruner.stopMessageProxyIndexPruner,
     rag.stopRagAvailabilityMonitor,
     catalog.stopOpenRouterCatalogRefresher,
+    startScheduledLlmUpdates(),
     stm.stopStmJanitor,
     stopApiKeyJanitor,
   ];
