@@ -213,6 +213,7 @@ export default {
       synthesis_failed_description: `Endpoint giọng nói không trả về âm thanh. Lỗi: {error}`,
       script_too_long_title: `Kịch bản quá dài`,
       script_too_long_description: `Giọng đọc này dùng chung prompt giữa phần mô tả persona và kịch bản đọc. Hãy rút ngắn kịch bản của tin nhắn này và thử lại.`,
+      output_too_large_description: `Phản hồi của model giọng nói vượt quá giới hạn dung lượng. Hãy rút ngắn kịch bản hoặc thử một model giọng nói khác.`,
       delivery_failed_title: `🔴 Gửi tin nhắn thất bại`,
       delivery_failed_description: `Âm thanh đã được tạo nhưng Discord từ chối tin nhắn thoại. Vui lòng thử lại.`,
       success_title: `🟢 Đã gửi tin nhắn thoại`,

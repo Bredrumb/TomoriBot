@@ -4,7 +4,7 @@ sidebar:
   order: 1
 ---
 
-TomoriBot responde quando convocado. Esta página aborda as maneiras como ela pode ser acionada, como ativar o bate-papo com viva-voz com acionamento automático e como evitar ativações acidentais com o modo de acionamento deliberado.
+TomoriBot responde quando convocado.
 
 ## Como Acioná-la
 <!-- anchor: how-to-trigger-her -->

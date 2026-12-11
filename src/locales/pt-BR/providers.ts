@@ -15,6 +15,7 @@ export default {
       missing_sample: `Nenhuma amostra de voz foi configurada para esta solicitação.`,
       sample_read_failed: `A amostra de voz armazenada não pôde ser lida.`,
       script_too_long: `O texto da voz excede o limite de comprimento do modelo de fala selecionado.`,
+      output_too_large: `A resposta do modelo de voz excedeu o limite de tamanho.`,
       cancelled: `Esta solicitação de ferramenta foi cancelada.`,
       model_error: `O provedor rejeitou o modelo selecionado para esta solicitação de ferramenta.`,
       model_files_missing: `O servidor de geração não tem estes arquivos de modelo configurados instalados: {models}.`,

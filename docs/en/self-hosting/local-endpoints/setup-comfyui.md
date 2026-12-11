@@ -11,8 +11,7 @@ TomoriBot can generate images and videos through your own
 submitting an API-format workflow with your prompt/size substituted in, then polls
 ComfyUI's `/history` endpoint until the output is ready.
 
-This guide covers installing/running ComfyUI and registering it. For authoring or editing
-a TomoriBot-compatible workflow (the `{TOMORI_*}` placeholders), use the
+To author or edit a TomoriBot-compatible workflow (the `{TOMORI_*}` placeholders), use the
 [workflow README](https://github.com/Bredrumb/TomoriBot/tree/main/assets/comfyui-workflows)
 on GitHub.
 

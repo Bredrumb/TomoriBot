@@ -8,7 +8,7 @@ sidebar:
 
 TomoriBot puede generar imágenes y videos a través de tu propia instancia de [ComfyUI](https://github.com/comfyanonymous/ComfyUI). Controla ComfyUI enviando un flujo de trabajo en formato API con tu prompt/tamaño sustituido, y luego sondea el punto de conexión `/history` de ComfyUI hasta que la salida esté lista.
 
-Esta guía cubre la instalación/ejecución de ComfyUI y su registro. Para crear o editar un flujo de trabajo compatible con TomoriBot (los marcadores de posición `{TOMORI_*}`), consulta el [README de flujos de trabajo](https://github.com/Bredrumb/TomoriBot/tree/main/assets/comfyui-workflows) en GitHub.
+Para crear o editar un flujo de trabajo compatible con TomoriBot (los marcadores de posición `{TOMORI_*}`), consulta el [README de flujos de trabajo](https://github.com/Bredrumb/TomoriBot/tree/main/assets/comfyui-workflows) en GitHub.
 
 :::note[No se necesitan variables de entorno]
 ComfyUI se registra a través de comandos de barra de Discord y se almacena cifrado en la base de datos. Consulta el [centro de puntos de conexión locales](/self-hosting/local-endpoints/).

@@ -4,9 +4,9 @@ sidebar:
   order: 1
 ---
 
-TomoriBot responds when summoned. This page covers how to trigger her in a server or DM, how to enable hands-free chatting with auto-trigger, and how to prevent accidental activations with Deliberate Trigger Mode.
+TomoriBot responds when summoned.
 
-## How to Trigger Her
+## How to trigger her
 <!-- anchor: how-to-trigger-her -->
 
 By default, she replies when you:
@@ -58,7 +58,7 @@ A longer message, such as `wait, I meant tomorrow`, does not stop her. She treat
 conversation and answers with it in mind. Messages relayed through Matrix or a proxy bot such as
 PluralKit cannot stop a reply, so use `/kill` instead.
 
-### Managing Trigger Words
+### Managing trigger words
 <!-- anchor: managing-trigger-words -->
 
 Server managers use `/config` > `Persona` > `Triggers` to add or remove trigger words for a persona. Members without `Manage Server` can view existing triggers in read-only mode.

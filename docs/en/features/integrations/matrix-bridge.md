@@ -25,7 +25,7 @@ from Discord using `/matrix link`. To disconnect a bridged channel later, run `/
 Each Matrix room can be linked to one Discord channel. To bridge several channels, create a separate room for each and run `/matrix link` once per channel.
 :::
 
-## Using It From Matrix
+## Using it from Matrix
 
 - Chat normally once the room is linked. Matrix messages relay into the Discord channel.
 - TomoriBot replies back into the Matrix room.

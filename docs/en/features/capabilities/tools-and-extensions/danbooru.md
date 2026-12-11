@@ -24,7 +24,7 @@ under `/config` > Behavior > Notices like any other notice. When the persona loo
 own, such as during a Natural Nudge or a reminder, the card goes only to the thought log (if your
 server has one), so a later reply searches again when it needs those tags.
 
-### Art Search and Post Reading
+### Art search and post reading
 <!-- anchor: art-search-and-post-reading -->
 
 The same toggle lets her share existing art and read a post's tags:

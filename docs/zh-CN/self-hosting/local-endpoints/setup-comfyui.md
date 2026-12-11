@@ -8,7 +8,7 @@ sidebar:
 
 TomoriBot可以通过你自己的[ComfyUI](https://github.com/comfyanonymous/ComfyUI)实例生成图像和视频。它驱动ComfyUI的方式是提交一份API格式工作流，将你的提示词与尺寸替换进去，然后轮询ComfyUI的`/history`端点直到输出就绪。
 
-本指南涵盖ComfyUI的安装、运行与注册。如需编写或编辑与TomoriBot兼容的工作流（`{TOMORI_*}`占位符），请参阅GitHub上的[workflow README](https://github.com/Bredrumb/TomoriBot/tree/main/assets/comfyui-workflows)。
+如需编写或编辑与TomoriBot兼容的工作流（`{TOMORI_*}`占位符），请参阅GitHub上的[workflow README](https://github.com/Bredrumb/TomoriBot/tree/main/assets/comfyui-workflows)。
 
 :::note[不需要环境变量]
 ComfyUI通过Discord斜杠指令注册，并加密存储在数据库中。参见[本地端点总览](/self-hosting/local-endpoints/)。

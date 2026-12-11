@@ -19,7 +19,7 @@ Prompt Manager presets (which control prompt structure), character cards (the ch
 and lorebooks (embedded Character Books or standalone world info files).
 If you have never used SillyTavern, you can safely skip this page.
 
-## Character Card Import
+## Character card import
 
 Bring an existing SillyTavern character into Discord with `/persona import`. It accepts:
 
@@ -68,14 +68,14 @@ nodes, switch active presets, or restore default formatting.
 Importing a preset with a name that already exists replaces that preset, including the nodes you had toggled on or off, and activates the new one. Give each variant a different name if you want to keep both.
 :::
 
-### What a Preset Controls
+### What a preset controls
 
 - Prompt ordering and marker placement
 - Custom prompt nodes
 - Post-history and depth-injection nodes
 - Initial enabled state for imported nodes
 
-### What a Preset Does Not Replace
+### What a preset does not replace
 
 A preset structures prompt layout; it does not replace the text sources that fill it:
 
@@ -85,7 +85,7 @@ A preset structures prompt layout; it does not replace the text sources that fil
 - Automatic context: server memories, emoji and sticker data, participant lists, and
   short-term memories.
 
-### How Native Blocks Map
+### How native blocks map
 
 Native blocks map directly to TomoriBot prompt components:
 
@@ -96,7 +96,7 @@ Native blocks map directly to TomoriBot prompt components:
 - `chatHistory`: live channel message history
 - `worldInfoBefore` and `worldInfoAfter`: lorebook entries for that placement, then retrieved document context
 
-### System Prompt Rule
+### System prompt rule
 
 When an imported preset is active, it fully controls the system prompt. TomoriBot's built-in
 prompt and any custom prompt from `/config` > Behavior > General Behavior are not sent, and the

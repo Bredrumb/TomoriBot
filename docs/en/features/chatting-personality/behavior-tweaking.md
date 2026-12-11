@@ -5,8 +5,7 @@ sidebar:
 ---
 
 What TomoriBot is allowed to do and how she generates replies is set in `/config` under
-Behavior, Plugins, Channels, and Models. This page covers the most
-common behavior settings. 
+Behavior, Plugins, Channels, and Models.
 
 Her personality
 ([Multiple Personas](/features/chatting-personality/multiple-personas/)) and knowledge
@@ -94,7 +93,7 @@ Members with Manage Server open `/expressions manage` to browse everything in th
 She does not use server emojis, stickers, or custom expressions in roleplay channels. To allow them
 in a channel, remove it from `Roleplay Channels` in `/config` > `Channels` > `Channel Rules`.
 
-### Your Server's Emojis and Stickers
+### Your server's emojis and stickers
 
 Run `/expressions initialize` and she looks at each emoji and sticker to learn when it fits. Ones
 added later show as uninitialized in `/expressions manage` until you run it again. To correct her,

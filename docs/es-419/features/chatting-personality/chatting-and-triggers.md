@@ -4,7 +4,7 @@ sidebar:
   order: 1
 ---
 
-TomoriBot responde cuando se le invoca. Esta página cubre las formas en que se puede activar, cómo habilitar el chat con manos libres con activación automática y cómo evitar activaciones accidentales con el modo de activación deliberada.
+TomoriBot responde cuando se le invoca.
 
 ## Cómo activarla
 <!-- anchor: how-to-trigger-her -->

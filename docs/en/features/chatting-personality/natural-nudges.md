@@ -127,7 +127,7 @@ Official presets include these settings. `/persona generate` suggests interests 
 `Generate Interests` adds new ones through your current text model. Persona exports in `TomoriBot Card`
 or `Raw JSON` format, and ZIP bundles, include all three; `SillyTavern-compatible PNG` excludes nudge settings.
 
-## When Nudges Fire
+## When nudges fire
 
 ### Heat
 <!-- anchor: heat -->

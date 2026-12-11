@@ -5,7 +5,7 @@ sidebar:
 ---
 
 TomoriBot把仅限成人的`/nsfw`指令分类放在Discord内置的年龄门槛后面，
-在你主动开启之前一直隐藏。这一页说明如何访问它、以及在哪些地方可用。
+在你主动开启之前一直隐藏。
 
 TomoriBot不会为生成的聊天、图像或视频添加内容过滤。模型能生成什么取决于提供方和模型。图像和视频生成还取决于服务器的功能设置，不受`/nsfw`指令分类的限制。其他功能可能有各自的限制，例如[Danbooru搜索](/features/capabilities/tools-and-extensions/danbooru/)。
 
