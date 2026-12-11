@@ -139,6 +139,7 @@ async function buildHistoryNamingProjection(params: {
   guild: Message["guild"];
   personalizationEnabled: boolean;
   extraUserIds?: string[];
+  webhookIds: ReadonlySet<string>;
   requestScope: ParticipantRequestScope;
 }): Promise<{ userLabels: Map<string, string>; personaMentionLabels: Map<string, string> }> {
   const userLabels = new Map<string, string>();
@@ -149,7 +150,8 @@ async function buildHistoryNamingProjection(params: {
   const targetIds = new Set<string>();
   for (const targetId of params.extraUserIds ?? []) targetIds.add(targetId);
   for (const message of params.messages) {
-    if (message.authorType === "user" && /^\d+$/u.test(message.authorId)) {
+    // A webhook ID is a snowflake too, and a users row once registered under one would rename every post through it.
+    if (message.authorType === "user" && /^\d+$/u.test(message.authorId) && !params.webhookIds.has(message.authorId)) {
       targetIds.add(message.authorId);
       liveNames.set(message.authorId, message.authorName);
     }
@@ -526,6 +528,7 @@ export async function buildChatTurnContext(turn: ChatTurn): Promise<ChatTurnCont
       guild: message.guild,
       personalizationEnabled: effectivePersona.config.personal_memories_enabled !== false,
       extraUserIds: incoming.impersonatedUserId ? [incoming.impersonatedUserId] : [],
+      webhookIds: new Set(history.rawMessages.flatMap((msg) => (msg.webhookId ? [msg.webhookId] : []))),
       requestScope: participantRequestScope,
     }),
   );
