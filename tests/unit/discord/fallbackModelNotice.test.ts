@@ -19,7 +19,6 @@ beforeAll(initializeLocalizer);
 // A personal route and the server route each try a lead plus every fallback slot, and the model that answers is not a
 // failure.
 const WORST_CASE_FAILURES = 2 * (1 + CONFIG_FALLBACK_SLOT_COUNT) - 1;
-// Matches the codename cap /providers and /personal providers enforce when a model is added.
 const MAX_MODEL_CODENAME_CHARS = 200;
 
 function viewer(userId: string): ButtonInteraction {

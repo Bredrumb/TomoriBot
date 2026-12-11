@@ -132,8 +132,7 @@ async function fetchMembersOverRest(guild: Guild, guildId: string, discordIds: s
   return members.filter((member) => member !== null);
 }
 
-// Lookups go through the gateway because per-user REST calls share one per-guild route bucket, which serialized
-// production sweep refills at about 360 ms per member.
+// Individual REST lookups share a per-guild rate limit, so fetch members in gateway batches.
 async function fetchMemberChunk(guild: Guild, guildId: string, discordIds: string[]): Promise<GuildMember[]> {
   // @discordjs/ws holds a request sent while the shard resumes until a ready event that a resume never emits.
   if (guild.shard.status !== Status.Ready) return fetchMembersOverRest(guild, guildId, discordIds);
@@ -206,8 +205,7 @@ export function createDiscordParticipantMemberDirectory(
         if (identity) known.set(discordId, identity);
         else unknownIds.push(discordId);
       }
-      // Batches go one at a time because Discord answers one member request per shard about every 500 ms, so an
-      // eleventh concurrent batch would wait past its timeout.
+      // Discord queues member requests per shard, so concurrent batches can time out while queued.
       for (let start = 0; start < unknownIds.length; start += GATEWAY_MEMBER_BATCH_SIZE) {
         const chunk = unknownIds.slice(start, start + GATEWAY_MEMBER_BATCH_SIZE);
         for (const member of await fetchMemberChunk(guild, guildId, chunk))

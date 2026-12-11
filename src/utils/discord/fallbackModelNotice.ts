@@ -106,7 +106,6 @@ export function renderFallbackDetails(
   };
 }
 
-// Short errors take only what they need so the rest of the shared modal budget goes to the longer ones.
 function buildFullErrorBlocks(errors: Array<{ heading: string; detail: string }>, budget: number): string[] {
   const sized = errors.map(({ heading, detail }) => {
     const full = formatProviderErrorDetail(detail);

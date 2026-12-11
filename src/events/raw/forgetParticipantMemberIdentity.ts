@@ -11,7 +11,6 @@ export default async function forgetChangedParticipantMember(
   if (packet.t === "GUILD_MEMBER_REMOVE" || packet.t === "GUILD_MEMBER_UPDATE") {
     forgetParticipantMemberIdentity(packet.d.guild_id, packet.d.user.id);
   } else if (packet.t === "GUILD_DELETE") {
-    // Member packets stop while the bot is out of the guild or the guild is unavailable, so nothing remembered holds.
     forgetParticipantMemberGuild(packet.d.id);
   }
 }

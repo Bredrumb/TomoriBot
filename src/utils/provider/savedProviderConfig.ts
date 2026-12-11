@@ -65,7 +65,6 @@ async function loadProviderDefaultSelectionIds(provider: string): Promise<Provid
   const normalizedProvider = provider.toLowerCase();
   const providerInfo = getStaticProviderInfo(normalizedProvider);
 
-  // ElevenLabs has no static provider info because it has no model catalog, so it takes the empty defaults too.
   if (isCustomProvider(normalizedProvider) || !providerInfo) {
     return {
       llm_id: null,

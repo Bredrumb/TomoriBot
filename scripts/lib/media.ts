@@ -29,7 +29,6 @@ export const MEDIA_EXTENSIONS = new Set([
 
 export const SCOPE_PREFIXES = ["src/db/seed/catalog/personas/", "assets/img/"];
 
-// Gated but excluded from compress-media because its 768 px downscale would blur docs screenshots.
 export const SITE_MEDIA_PREFIXES = ["apps/docs/public/", "apps/landing/public/"];
 
 export const GATE_PREFIXES = [...SCOPE_PREFIXES, ...SITE_MEDIA_PREFIXES];
@@ -42,8 +41,6 @@ export const RELEASE_PREFIX = ".github/release/";
 
 export const DEFAULT_RELEASE_WEBP_QUALITY = 90;
 
-// Every committed version stays in each clone until history is rewritten, and vendored binaries and wheel caches
-// exceeded this ceiling when they slipped in.
 export const REPO_FILE_LIMIT_BYTES = 3 * 1024 * 1024;
 
 export const LARGE_FILE_ALLOWLIST = new Set([

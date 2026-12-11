@@ -521,7 +521,7 @@ export const llmSections: ModelSection<LlmInput>[] = [
         outputPricePerMillion: 12,
         desc: "Gemini 3.1 Pro preview tuned for agentic workflows that use custom tools and bash",
       },
-      // Google and Vertex Gemini 3.6, 3.7, and 3.8 Flash introductory rates end on 2026-12-31 and rise to $1.50/$7.50.
+      // Update Google and Vertex Gemini 3.6, 3.7, and 3.8 Flash to $1.50/$7.50 when the introductory rates end on 2026-12-31.
       {
         provider: "google",
         codename: "gemini-3.8-flash",
