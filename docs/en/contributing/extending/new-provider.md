@@ -195,8 +195,13 @@ so list only the true ones:
 | `embeddingSections` | `embedding_models` | Embeddings |
 | `decisionSections` | `decision_models` | Native Decisions API |
 
-Set `hasTools` and `supportsStructoutput` per model, only for models you tested. To retire a model
-set `isDeprecated: true`; to remove it, delete the row.
+Set `hasTools` and `supportsStructoutput` only for models you tested. Retire a shipped model with
+`isDeprecated: true` and name an active replacement in its description when one exists. Deleting a
+definition leaves its database row in place.
+
+For a first-party introductory rate, seed the current price and record the provider's cutoff and
+next price beside it. At the cutoff, update the affected rows in `models.ts`, including aliases
+billed at that rate, and deploy so startup reseeds the catalog.
 
 The weekly drift check in `scripts/checks/modelDrift.ts` drafts media rows only for supported
 routes. Google and Vertex image candidates require a `gemini-` ID and image output metadata;
