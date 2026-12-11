@@ -1,5 +1,6 @@
 import { describe, expect, it, spyOn } from "bun:test";
-import { Status, type Client } from "discord.js";
+import { Status, type Client, type GatewayDispatchPayload } from "discord.js";
+import forgetChangedParticipantMember from "@/events/raw/forgetParticipantMemberIdentity";
 import { PrivacyLevel, type TomoriState, type UserRow } from "@/types/db/schema";
 import {
   isEligibleContextReferenceUserV1,
@@ -25,14 +26,12 @@ import { log } from "@/utils/misc/logger";
 
 const ELIGIBLE_EVIDENCE = {
   hasServerActivity: true,
-  hasRecentServerActivity: true,
   hasPersonalMemories: false,
   hasPendingTasks: false,
 };
 
 const INELIGIBLE_EVIDENCE = {
   hasServerActivity: false,
-  hasRecentServerActivity: false,
   hasPersonalMemories: false,
   hasPendingTasks: false,
 };
@@ -352,11 +351,11 @@ describe("participant candidate sources", () => {
 
     await resolveTurn();
     await resolveTurn();
-    expect(Object.fromEntries(lookups)).toEqual({ departed: 1, present: 2 });
+    expect(Object.fromEntries(lookups)).toEqual({ departed: 1, present: 1 });
 
     forgetParticipantMemberMiss(guildId, "departed");
     await resolveTurn();
-    expect(Object.fromEntries(lookups)).toEqual({ departed: 2, present: 3 });
+    expect(Object.fromEntries(lookups)).toEqual({ departed: 2, present: 1 });
   });
 
   it("falls back to REST when a gateway lookup fails and remembers only Unknown Member answers", async () => {
@@ -447,6 +446,189 @@ describe("participant candidate sources", () => {
     expect(resolved?.get("200")).toBeNull();
   });
 
+  it("answers swept members from the identity memo until a member packet or the TTL clears them", async () => {
+    const guildId = "member-identity-guild";
+    const member = (id: string, displayName: string) => ({
+      id,
+      displayName,
+      nickname: null,
+      user: { bot: false, globalName: null, username: `${id}_user` },
+    });
+    const cache = new Map([["cached", member("cached", "Cached")]]);
+    const gatewayBatches: string[][] = [];
+    const guild = {
+      shard: { status: Status.Ready },
+      members: {
+        cache,
+        fetch: async ({ user }: { user: string[] }) => {
+          gatewayBatches.push(user);
+          return new Map(user.map((id) => [id, member(id, `Fetched ${id}`)] as const));
+        },
+      },
+    };
+    const client = { guilds: { cache: new Map([[guildId, guild]]) } } as unknown as Client;
+    const directory = createDiscordParticipantMemberDirectory(client, guildId);
+    const ids = ["cached", "fetched"];
+    const memberPacket = (t: "GUILD_MEMBER_REMOVE" | "GUILD_MEMBER_UPDATE", id: string) =>
+      ({ t, d: { guild_id: guildId, user: { id } } }) as unknown as GatewayDispatchPayload;
+    const dayLater = Date.now() + 24 * 60 * 60 * 1000 + 1;
+    const clock = spyOn(Date, "now");
+    try {
+      await directory?.resolveMembers(ids);
+      cache.clear();
+      const swept = await directory?.resolveMembers(ids);
+      expect(gatewayBatches).toEqual([["fetched"]]);
+      expect(swept?.get("cached")).toMatchObject({ discordId: "cached", displayName: "Cached" });
+      expect(ids.every((id) => directory?.isKnownMember(id))).toBe(true);
+
+      await forgetChangedParticipantMember(client, memberPacket("GUILD_MEMBER_REMOVE", "cached"));
+      await forgetChangedParticipantMember(client, memberPacket("GUILD_MEMBER_UPDATE", "fetched"));
+      await directory?.resolveMembers(ids);
+      expect(gatewayBatches).toEqual([["fetched"], ids]);
+
+      clock.mockReturnValue(dayLater);
+      await directory?.resolveMembers(ids);
+      expect(gatewayBatches).toEqual([["fetched"], ids, ids]);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it("forgets a guild's remembered members and absences when the bot loses the guild", async () => {
+    const lookups: string[][] = [];
+    const directoryFor = (guildId: string) => {
+      const guild = {
+        shard: { status: Status.Ready },
+        members: {
+          cache: new Map(),
+          fetch: async ({ user }: { user: string[] }) => {
+            lookups.push(user);
+            return new Map(
+              user
+                .filter((id) => id === "stayed")
+                .map(
+                  (id) =>
+                    [
+                      id,
+                      {
+                        id,
+                        displayName: "Stayed",
+                        nickname: null,
+                        user: { bot: false, globalName: null, username: id },
+                      },
+                    ] as const,
+                ),
+            );
+          },
+        },
+      };
+      const client = { guilds: { cache: new Map([[guildId, guild]]) } } as unknown as Client;
+      return createDiscordParticipantMemberDirectory(client, guildId);
+    };
+    const lost = directoryFor("member-delete-guild");
+    const sibling = directoryFor("member-delete-guild2");
+    await lost?.resolveMembers(["stayed", "left"]);
+    await sibling?.resolveMembers(["stayed"]);
+
+    await forgetChangedParticipantMember(
+      {} as Client,
+      {
+        t: "GUILD_DELETE",
+        d: { id: "member-delete-guild", unavailable: false },
+      } as unknown as GatewayDispatchPayload,
+    );
+
+    expect(lost?.isKnownMember("stayed")).toBe(false);
+    expect(lost?.isKnownNonMember("left")).toBe(false);
+    expect(sibling?.isKnownMember("stayed")).toBe(true);
+    expect(lookups).toEqual([["stayed", "left"], ["stayed"]]);
+  });
+
+  it("does not let a presence-only partial member replace or stand in for a remembered identity", async () => {
+    const guildId = "member-partial-guild";
+    const complete = {
+      id: "nicked",
+      displayName: "Server Nick",
+      nickname: "Server Nick" as string | null,
+      partial: false,
+      user: { bot: false, globalName: "Global", username: "nicked_user" },
+    };
+    const partial = { ...complete, displayName: "Global", nickname: null, partial: true };
+    const cache = new Map([["nicked", complete]]);
+    const gatewayBatches: string[][] = [];
+    const guild = {
+      shard: { status: Status.Ready },
+      members: {
+        cache,
+        fetch: async ({ user }: { user: string[] }) => {
+          gatewayBatches.push(user);
+          return new Map(user.map((id) => [id, { ...complete, id }] as const));
+        },
+      },
+    };
+    const client = { guilds: { cache: new Map([[guildId, guild]]) } } as unknown as Client;
+    const directory = createDiscordParticipantMemberDirectory(client, guildId);
+
+    await directory?.resolveMembers(["nicked"]);
+    cache.set("nicked", partial);
+    cache.set("stranger", { ...partial, id: "stranger" });
+    const resolved = await directory?.resolveMembers(["nicked", "stranger"]);
+
+    expect(resolved?.get("nicked")).toMatchObject({ nickname: "Server Nick", displayName: "Server Nick" });
+    expect(gatewayBatches).toEqual([["stranger"]]);
+  });
+
+  it("clears a remembered absence once the member is seen, even without a guildMemberAdd event", async () => {
+    const guildId = "member-rejoin-guild";
+    const cache = new Map<string, unknown>();
+    const guild = { shard: { status: Status.Ready }, members: { cache, fetch: async () => new Map() } };
+    const client = { guilds: { cache: new Map([[guildId, guild]]) } } as unknown as Client;
+    const directory = createDiscordParticipantMemberDirectory(client, guildId);
+
+    await directory?.resolveMembers(["rejoined"]);
+    expect(directory?.isKnownNonMember("rejoined")).toBe(true);
+    cache.set("rejoined", {
+      id: "rejoined",
+      displayName: "Rejoined",
+      nickname: null,
+      user: { bot: false, globalName: null, username: "rejoined" },
+    });
+    await directory?.resolveMembers(["rejoined"]);
+    cache.clear();
+
+    expect(directory?.isKnownNonMember("rejoined")).toBe(false);
+    expect((await directory?.resolveMembers(["rejoined"]))?.get("rejoined")).toMatchObject({ discordId: "rejoined" });
+  });
+
+  it("scopes proxy identities to hosts resolved outside the member cache", async () => {
+    const hostQueries: string[][] = [];
+    await resolveContextReferences({
+      client: {} as Client,
+      guildId: "proxy-host-guild",
+      simplifiedMessageHistory: [message("Mirri said hello.")],
+      personas: [],
+      existingParticipantIds: new Set(),
+      candidateSource: {
+        loadCandidates: async () => [{ userRow: userRow("host", "Host"), evidence: ELIGIBLE_EVIDENCE }],
+      },
+      memberDirectory: {
+        cachedMemberIds: () => [],
+        isKnownMember: () => true,
+        isKnownNonMember: () => false,
+        resolveMembers: async (discordIds) =>
+          new Map(discordIds.map((discordId) => [discordId, referenceMember(discordId, "Host")])),
+      },
+      messageProxyIdentitySource: {
+        loadIdentities: async ({ hostUserDiscIds }) => {
+          hostQueries.push([...hostUserDiscIds]);
+          return [];
+        },
+      },
+    });
+
+    expect(hostQueries).toEqual([["host"]]);
+  });
+
   it("returns aggregate rejection reasons while deduplicating membership verification", async () => {
     const candidates: ContextReferenceCandidate[] = [
       { userRow: userRow("100", "Alice"), evidence: ELIGIBLE_EVIDENCE },
@@ -484,6 +666,7 @@ describe("participant candidate sources", () => {
       },
       memberDirectory: {
         cachedMemberIds: () => ["100", "200", "300", "400", "500", "600", "700"],
+        isKnownMember: () => false,
         isKnownNonMember: () => false,
         resolveMembers: async (discordIds) => {
           for (const discordId of discordIds) memberLookups.set(discordId, (memberLookups.get(discordId) ?? 0) + 1);

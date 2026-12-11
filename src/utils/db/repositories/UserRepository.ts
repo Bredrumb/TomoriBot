@@ -62,14 +62,9 @@ export interface PersonalSpotlightStatus {
 // unresolvable.
 export type ContextReferenceEligibilityEvidence = {
   hasServerActivity: boolean;
-  hasRecentServerActivity: boolean;
   hasPersonalMemories: boolean;
   hasPendingTasks: boolean;
 };
-
-// Matches the activity bound under evaluation for member lookups, so participant_stale_activity_references counts
-// what that bound would drop.
-const RECENT_SERVER_ACTIVITY_DAYS = 30;
 
 export interface ContextReferenceCandidate {
   userRow: UserRow;
@@ -216,13 +211,12 @@ class UserRepository implements IRepository<UserExportShape> {
           await tx`SET LOCAL jit = off`;
           return tx`
             WITH active_user_ids AS (
-              SELECT sc.user_id, MAX(sc.bucket) AS last_active_on
+              SELECT DISTINCT sc.user_id
               FROM stat_counters sc
               JOIN servers s ON s.server_id = sc.server_id
               WHERE s.server_disc_id = ${params.serverDiscId}
                 AND sc.metric IN ('message_sent', 'command_used')
                 AND sc.count > 0
-              GROUP BY sc.user_id
             ),
             -- Reached through persona_lineage_id rather than a server column because
             -- personal_memories has none: the lineage is the cross-server pooling
@@ -301,11 +295,6 @@ class UserRepository implements IRepository<UserExportShape> {
               COALESCE(upc.personal_server_fallback_enabled, true) AS personal_server_fallback_enabled,
               COALESCE(upc.natural_nudge_opt_out, false) AS natural_nudge_opt_out,
               u.user_id IN (SELECT user_id FROM active_user_ids) AS has_server_activity,
-              u.user_id IN (
-                SELECT user_id
-                FROM active_user_ids
-                WHERE last_active_on >= CURRENT_DATE - ${RECENT_SERVER_ACTIVITY_DAYS}::int
-              ) AS has_recent_server_activity,
               u.user_id IN (SELECT user_id FROM memory_user_ids) AS has_personal_memories,
               u.user_id IN (SELECT user_id FROM pending_task_user_ids) AS has_pending_tasks
             FROM selected_user_ids selected
@@ -322,7 +311,6 @@ class UserRepository implements IRepository<UserExportShape> {
               userRow: parsedUser,
               evidence: {
                 hasServerActivity: row.has_server_activity === true,
-                hasRecentServerActivity: row.has_recent_server_activity === true,
                 hasPersonalMemories: row.has_personal_memories === true,
                 hasPendingTasks: row.has_pending_tasks === true,
               },

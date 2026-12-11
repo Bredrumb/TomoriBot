@@ -54,7 +54,6 @@ const fields = [
   "participant_member_misses",
   "participant_nickname_misses",
   "participant_fetched_references",
-  "participant_stale_activity_references",
   "participant_proxy_reads",
   "participant_discovery",
   "naming_ms",
