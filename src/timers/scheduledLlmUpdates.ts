@@ -5,33 +5,46 @@ import { llmModelRepo } from "@/utils/db/repositories/LlmModelRepository";
 import { log } from "@/utils/misc/logger";
 import { isDraining } from "@/utils/misc/shutdownState";
 
-const RECONCILE_INTERVAL_MS = 60_000;
+const RETRY_DELAY_MS = 60_000;
+const MAX_TIMEOUT_MS = 2_147_483_647;
 
 export function startScheduledLlmUpdates(): () => void {
   if (scheduledLlmChangeDays.length === 0 || !getShardTopology().selectsShardZero()) return () => {};
-  let running = false;
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  let stopped = false;
   let appliedThrough: string | undefined;
+  const armWake = (delayMs: number): void => {
+    if (stopped || isDraining()) return;
+    timeout = setTimeout(() => void reconcile(), Math.max(1, Math.min(delayMs, MAX_TIMEOUT_MS)));
+    timeout.unref();
+  };
   const reconcile = async (): Promise<void> => {
-    if (running || isDraining() || !isPrimaryProcess()) return;
+    if (stopped || isDraining()) return;
     const today = new Date().toISOString().slice(0, 10);
     const due = scheduledLlmChangeDays.findLast((day) => day <= today);
-    if (!due || due === appliedThrough) return;
-    running = true;
-    try {
-      const updated = await llmModelRepo.applyScheduledLlmChanges(today);
-      if (updated > 0) {
-        log.metric("llm_catalog_scheduled_changes_applied", { effectiveThrough: due, updated });
+    if (due && (!appliedThrough || due > appliedThrough)) {
+      if (!isPrimaryProcess()) {
+        armWake(RETRY_DELAY_MS);
+        return;
       }
-      appliedThrough = due;
-      if (due === scheduledLlmChangeDays.at(-1)) clearInterval(interval);
-    } catch (error) {
-      log.error("Scheduled LLM catalog updates failed", error, { metadata: { effectiveThrough: due } });
-    } finally {
-      running = false;
+      try {
+        const updated = await llmModelRepo.applyScheduledLlmChanges(today);
+        if (updated > 0) {
+          log.metric("llm_catalog_scheduled_changes_applied", { effectiveThrough: due, updated });
+        }
+        appliedThrough = due;
+      } catch (error) {
+        log.error("Scheduled LLM catalog updates failed", error, { metadata: { effectiveThrough: due } });
+        armWake(RETRY_DELAY_MS);
+        return;
+      }
     }
+    const next = scheduledLlmChangeDays.find((day) => day > (appliedThrough ?? today));
+    if (next) armWake(Date.parse(next) - Date.now());
   };
-  const interval = setInterval(() => void reconcile(), RECONCILE_INTERVAL_MS);
-  interval.unref();
   void reconcile();
-  return () => clearInterval(interval);
+  return () => {
+    stopped = true;
+    clearTimeout(timeout);
+  };
 }
