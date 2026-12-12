@@ -1,5 +1,4 @@
 import type { ColorResolvable } from "discord.js";
-import { resolveAccentColor, type AccentColorInput } from "@/utils/discord/ui/panel";
 import { ColorCode } from "@/utils/misc/logger";
 import { localizer } from "@/utils/text/localizer";
 
@@ -7,6 +6,24 @@ import { localizer } from "@/utils/text/localizer";
 // prepending to prevent contradictory or double markers.
 
 export type StatusTone = "error" | "warning" | "success";
+
+export type AccentColorInput = string | number | readonly [red: number, green: number, blue: number];
+
+export function resolveAccentColor(color?: AccentColorInput): number {
+  if (typeof color === "number") return color;
+
+  if (typeof color === "string") {
+    const normalized = color.trim().replace("#", "");
+    if (/^[0-9a-fA-F]{6}$/.test(normalized)) return Number.parseInt(normalized, 16);
+  }
+
+  if (Array.isArray(color) && color.length === 3) {
+    const [red, green, blue] = color;
+    return (red << 16) + (green << 8) + blue;
+  }
+
+  return Number.parseInt(ColorCode.INFO.replace("#", ""), 16);
+}
 
 const STATUS_CIRCLE_BY_TONE: Record<StatusTone, string> = {
   error: "🔴",
@@ -40,11 +57,9 @@ export function stripStatusCircle(title: string): string {
   return title.replace(LEADING_STATUS_CIRCLE, "");
 }
 
-export function resolveStatusTone(color?: ColorResolvable | null): StatusTone | null {
+export function resolveStatusTone(color?: AccentColorInput | null): StatusTone | null {
   if (color === undefined || color === null) return null;
-  // ColorResolvable is a superset of AccentColorInput; resolveAccentColor falls back to info for
-  // shapes it cannot parse, so an unmappable color simply yields no tone.
-  return STATUS_TONE_BY_COLOR.get(resolveAccentColor(color as AccentColorInput)) ?? null;
+  return STATUS_TONE_BY_COLOR.get(resolveAccentColor(color)) ?? null;
 }
 
 export function withStatusCircle(title: string, color?: ColorResolvable | null): string {

@@ -191,7 +191,8 @@ Review existing snapshots under the old log mount, log-shipping destinations, an
 
 - `LOG_LEVEL` (default: `error` in production, `info` otherwise): The lowest level written to
   stdout and the JSONL file. Raise it to `warn` while diagnosing a user's report, then unset it.
-  Metrics and retained provider warning diagnostics are written to JSON logs at every level.
+  JSON logs include metrics and retained warnings at every level. Search for `DiscordErrorNotice`
+  to match a red error reply to its command or chat turn.
   Provider diagnostics can contain rejected output or error bodies that echo conversation text, so
   treat these logs as private data. `info` and lower also write each provider request in full,
   including system prompts, memories, and conversation text, so treat those logs as private data.

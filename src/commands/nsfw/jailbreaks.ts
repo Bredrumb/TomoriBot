@@ -10,8 +10,7 @@ import { configRepository } from "@/utils/db/repositories";
 import { localizer } from "@/utils/text/localizer";
 import { log, ColorCode } from "@/utils/misc/logger";
 import { promptWithRawModal } from "@/utils/discord/ui/modals";
-import { replyInfoEmbed } from "@/utils/discord/ui/embeds";
-import { createStandardEmbed } from "@/utils/discord/embedHelper";
+import { replyInfoEmbed, replyWithCommandError } from "@/utils/discord/ui/embeds";
 import type { UserRow, ErrorContext } from "@/types/db/schema";
 
 const MODAL_CUSTOM_ID = "nsfw_jailbreaks_modal";
@@ -175,16 +174,6 @@ export async function execute(
     };
     await log.error("Error executing /nsfw jailbreaks", error as Error, context);
 
-    const errorOptions = {
-      titleKey: "general.errors.unknown_error_title",
-      descriptionKey: "general.errors.unknown_error_description",
-      color: ColorCode.ERROR,
-    };
-    if (!interaction.replied && !interaction.deferred) {
-      await replyInfoEmbed(interaction, locale, errorOptions);
-      return;
-    }
-
-    await interaction.followUp({ embeds: [createStandardEmbed(locale, errorOptions)], flags: MessageFlags.Ephemeral });
+    await replyWithCommandError(interaction, locale);
   }
 }

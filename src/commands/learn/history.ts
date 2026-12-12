@@ -23,6 +23,7 @@ import { isRagAvailable } from "@/utils/db/ragAvailability";
 import { getSupportedLocales, localizer } from "@/utils/text/localizer";
 import { log, ColorCode } from "@/utils/misc/logger";
 import { replyInfoEmbed } from "@/utils/discord/ui/embeds";
+import { logDiscordErrorNotice } from "@/utils/discord/ui/errorNotice";
 import { promptWithRawModal } from "@/utils/discord/ui/modals";
 import { DISCORD_SELECT_VALUES_MAX } from "@/utils/discord/ui/componentsV2Limits";
 import type { ModalChannelSelectField, ModalOptions } from "@/types/discord/modal";
@@ -109,6 +110,7 @@ async function replaceHistoryImportStatus(
     (options.descriptionKey ? localizer(locale, options.descriptionKey, options.descriptionVars) : undefined);
   if (description) embed.setDescription(description);
   await target.editReply({ embeds: [embed] });
+  logDiscordErrorNotice(locale, options, { interactionId: target.id });
 }
 
 function buildFooter(params: {

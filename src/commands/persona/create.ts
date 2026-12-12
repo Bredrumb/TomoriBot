@@ -8,7 +8,7 @@ import type {
   ModalSubmitInteraction,
   SlashCommandSubcommandBuilder,
 } from "discord.js";
-import { AttachmentBuilder, MessageFlags, EmbedBuilder } from "discord.js";
+import { AttachmentBuilder, MessageFlags } from "discord.js";
 import { TextInputStyle } from "discord.js";
 import { localizer } from "../../utils/text/localizer";
 import { log, ColorCode } from "../../utils/misc/logger";
@@ -36,7 +36,8 @@ import { buildExportFilename } from "@/utils/discord/attachmentFilename";
 import { dedupeTriggerWords } from "@/utils/text/triggerWords";
 import type { PresetExport, PresetExportData } from "../../types/preset/presetExport";
 import type { ModalComponent } from "../../types/discord/modal";
-import { localizedStatusTitle } from "@/utils/discord/ui/statusTitle";
+import { createStandardEmbed } from "@/utils/discord/embedHelper";
+import { logDiscordErrorNotice } from "@/utils/discord/ui/errorNotice";
 
 const memoryLimits = getMemoryLimits();
 
@@ -248,10 +249,11 @@ export async function execute(
     if (imageAttachment) {
       const memCheck = memoryGuard.checkMemory();
       if (memCheck.status === "critical") {
-        const embed = new EmbedBuilder()
-          .setTitle(localizedStatusTitle(locale, "rate_limit.error_memory_critical_title", ColorCode.ERROR))
-          .setDescription(localizer(locale, "rate_limit.error_memory_critical_description"))
-          .setColor(ColorCode.ERROR);
+        const notice = {
+          titleKey: "rate_limit.error_memory_critical_title",
+          descriptionKey: "rate_limit.error_memory_critical_description",
+          color: ColorCode.ERROR,
+        };
 
         const memoryErrorFields = [
           {
@@ -281,11 +283,10 @@ export async function execute(
           });
         }
 
-        embed.addFields(memoryErrorFields);
-
         await modalSubmitInteraction.editReply({
-          embeds: [embed],
+          embeds: [createStandardEmbed(locale, notice).addFields(memoryErrorFields)],
         });
+        logDiscordErrorNotice(locale, notice, { interactionId: modalSubmitInteraction.id });
         return;
       }
 

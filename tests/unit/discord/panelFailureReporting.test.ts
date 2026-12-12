@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, spyOn } from "bun:test";
 import { ComponentType, MessageFlags } from "discord.js";
 import type { PanelReceipt } from "@/types/discord/panel";
 import { deliverGuardedPanel, setPanelFailureSampleSink } from "@/utils/discord/ui/interactionCore";
@@ -59,6 +59,23 @@ function validPayload(content = "### Update Failed\n> Try again."): {
 }
 
 describe("panel failure reporting chokepoint", () => {
+  it("retains only the error receipt's machine fields alongside the existing metrics", async () => {
+    const warnings = spyOn(log, "warn").mockImplementation(() => {});
+    try {
+      const interaction = fakeInteraction("config:v1:page:en-US:models");
+      for (const receipt of [WARNING_RECEIPT, ERROR_RECEIPT]) {
+        await deliverGuardedPanel(interaction, validPayload(), { locale: "en-US", receipt });
+      }
+      const notices = warnings.mock.calls.filter((call) => call[2]?.errorType === "DiscordErrorNotice");
+      expect(notices).toHaveLength(1);
+      expect(notices[0]?.[2]?.metadata).toMatchObject({ namespace: "config", reason: ERROR_RECEIPT.reason });
+      expect(notices[0]?.[3]?.retain).toBe(true);
+      expect(JSON.stringify(notices)).not.toContain(ERROR_RECEIPT.detail);
+    } finally {
+      warnings.mockRestore();
+    }
+  });
+
   it("reports an error receipt once, naming the namespace from the interaction route id", async () => {
     const { metrics, restore } = captureMetrics();
     try {

@@ -286,6 +286,22 @@ describe("error embeds name where the failure came from", () => {
   const providerFailure = (ui: StreamErrorUi, context: StreamContext) =>
     ui.handleProviderError(API_ERROR, makeProvider(), context, "fixture-key");
 
+  it("mirrors a delivered channel error without copying the provider body or reporting another incident", async () => {
+    const warnings = spyOn(log, "warn").mockImplementation(() => {});
+    const errors = spyOn(log, "error").mockResolvedValue(undefined);
+    try {
+      await renderFooter(providerFailure, "server", true);
+      const notices = warnings.mock.calls.filter((call) => call[2]?.errorType === "DiscordErrorNotice");
+      expect(notices).toHaveLength(1);
+      expect(notices[0]?.[2]?.metadata?.channelDiscId).toBe("channel_1");
+      expect(JSON.stringify(notices)).not.toContain(API_ERROR.message);
+      expect(errors).not.toHaveBeenCalled();
+    } finally {
+      warnings.mockRestore();
+      errors.mockRestore();
+    }
+  });
+
   it("attributes provider failures to the provider and the credential that failed", async () => {
     const vars = { provider: "OpenRouter" };
     const cases = [
