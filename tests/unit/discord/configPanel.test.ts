@@ -2066,6 +2066,8 @@ describe("config Behavior pages", () => {
           page: "image",
           readStatus: "fresh",
           imageView: {
+            styles: [],
+            styleFingerprint: "abcd1234",
             positiveTags: [backtickRun],
             negativeTags: [`neg_${"`".repeat(runLen)}_run`],
             sampler: "Euler",
@@ -2095,6 +2097,8 @@ describe("config Behavior pages", () => {
 
   describe("configModelsPanel BYOK notice", () => {
     const imageView = {
+      styles: [],
+      styleFingerprint: "abcd1234",
       positiveTags: [],
       negativeTags: [],
       sampler: "Euler",

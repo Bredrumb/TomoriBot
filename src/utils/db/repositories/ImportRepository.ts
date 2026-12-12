@@ -267,6 +267,7 @@ const WORKSPACE_SECTION_TABLES: Record<WorkspaceConfigSection, readonly SectionT
       fields: [
         "image_default_positive_tags",
         "image_default_negative_tags",
+        "image_style_snippets",
         "nai_sampler",
         "nai_steps",
         "nai_scale",
@@ -338,7 +339,12 @@ const TEXT_ARRAY_CONFIG_COLUMNS = new Set([
   "physical_appearance_tags",
 ]);
 
-const JSONB_CONFIG_COLUMNS = new Set(["response_rule_checker_ref", "llm_logit_biases", "deliberate_tool_triggers"]);
+const JSONB_CONFIG_COLUMNS = new Set([
+  "response_rule_checker_ref",
+  "llm_logit_biases",
+  "deliberate_tool_triggers",
+  "image_style_snippets",
+]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -605,7 +611,7 @@ class ImportRepository {
         setParts.push(`${field} = ${placeholder}::TEXT[]`);
         values.push(toPostgresTextArrayLiteral(value));
       } else if (JSONB_CONFIG_COLUMNS.has(field)) {
-        setParts.push(`${field} = ${placeholder}::JSONB`);
+        setParts.push(`${field} = ${placeholder}::TEXT::JSONB`);
         values.push(value === null ? null : JSON.stringify(value));
       } else {
         setParts.push(`${field} = ${placeholder}`);
@@ -1213,6 +1219,7 @@ class ImportRepository {
           : Promise.resolve(true),
 
         config.image_default_positive_tags !== undefined ||
+        config.image_style_snippets !== undefined ||
         config.image_default_negative_tags !== undefined ||
         config.nai_sampler !== undefined ||
         config.nai_steps !== undefined ||
@@ -1221,6 +1228,7 @@ class ImportRepository {
         config.nai_cfg_rescale !== undefined ||
         config.nai_preset_name !== undefined
           ? configRepository.updateNovelaiImagegenConfig(serverId, {
+              image_style_snippets: config.image_style_snippets,
               ...(config.image_default_positive_tags !== undefined && {
                 image_default_positive_tags: config.image_default_positive_tags,
               }),

@@ -726,6 +726,17 @@ const WIRE_CONTRACT_V2: ReadonlyArray<readonly [string, ConfigPanelRoute]> = [
     "config:v2:img-tags-sub:en-US:1:nonce1234567",
     { action: "image-tags-default-submit", locale: "en-US", negative: true, nonce: "nonce1234567" },
   ],
+  ["config:v2:img-style:en-US:abcd1234", { action: "image-style-select", locale: "en-US", fp: "abcd1234" }],
+  [
+    "config:v2:img-style-save:en-US:2:abcd1234:nonce1234567",
+    { action: "image-style-submit", locale: "en-US", index: 2, fp: "abcd1234", nonce: "nonce1234567" },
+  ],
+  ["config:v2:img-style-delete:en-US", { action: "image-style-delete", locale: "en-US" }],
+  ["config:v2:img-style-pick:en-US:abcd1234", { action: "image-style-delete-select", locale: "en-US", fp: "abcd1234" }],
+  [
+    "config:v2:img-style-confirm:en-US:2:abcd1234",
+    { action: "image-style-delete-confirm", locale: "en-US", index: 2, fp: "abcd1234" },
+  ],
   ["config:v2:nai-params-open:en-US", { action: "nai-parameters-open", locale: "en-US" }],
   [
     "config:v2:nai-params-sub:en-US:nonce1234567",

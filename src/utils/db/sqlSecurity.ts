@@ -11,13 +11,11 @@ const ALLOWED_USER_FIELDS = schemaKeysExcluding<UserRow>(userSchema, ["user_id",
 
 const ALLOWED_TOMORI_FIELDS = schemaKeysExcluding<TomoriRow>(tomoriSchema, ["persona_id", "created_at", "updated_at"]);
 
-const ALLOWED_TOMORI_CONFIG_FIELDS = schemaKeysExcluding<AssembledServerConfig>(assembledServerConfigSchema, [
-  "tomori_config_id",
-  "persona_id",
-  "server_id",
-  "created_at",
-  "updated_at",
-]);
+const ALLOWED_TOMORI_CONFIG_FIELDS: Set<string> = schemaKeysExcluding<AssembledServerConfig>(
+  assembledServerConfigSchema,
+  ["tomori_config_id", "persona_id", "server_id", "created_at", "updated_at"],
+);
+ALLOWED_TOMORI_CONFIG_FIELDS.add("image_style_snippets");
 
 const ALLOWED_PERSONA_CONFIG_FIELDS = schemaKeysExcluding<PersonaConfigRow>(personaConfigSchema, [
   "persona_id",
@@ -47,7 +45,7 @@ export function validateTomoriFields(fields: string[]): void {
 
 export function validateTomoriConfigFields(fields: string[]): void {
   for (const field of fields) {
-    if (!ALLOWED_TOMORI_CONFIG_FIELDS.has(field as keyof AssembledServerConfig)) {
+    if (!ALLOWED_TOMORI_CONFIG_FIELDS.has(field)) {
       const error = `Security violation: Invalid field name '${field}' for TomoriConfig table update. Allowed fields: ${Array.from(ALLOWED_TOMORI_CONFIG_FIELDS).join(", ")}`;
       log.error(error);
       throw new Error(error);

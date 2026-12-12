@@ -52,6 +52,20 @@ both of you in the image.
 - `/config` > `Models` > `Image Generation Defaults`: server-wide positive and negative tags.
   Negative tags depend on provider support.
 
+## Style snippets
+<!-- anchor: style-snippets -->
+
+Ask for a saved style by name, for example "Draw a quiet station in the Rainy Afternoon style."
+TomoriBot can also pick a style from its description. She uses one snippet per image and adds it
+to the server's positive defaults. This works in chat and in automatic image generation.
+
+Server managers can save up to 24 styles under `/config` > `Models` > `Image Generation Defaults`.
+Anyone on the server can use them. Names keep their capitalization, so `Rainy Afternoon` and
+`rainy afternoon` refer to the same style.
+
+The chat model sees each name and purpose. The image provider receives the selected snippet's tags
+or prose. Server managers can read the full text in the editor and in configuration exports.
+
 ## Tag lookup
 <!-- anchor: tag-lookup -->
 

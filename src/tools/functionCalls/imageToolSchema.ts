@@ -1,5 +1,6 @@
 import { IMAGE_MODEL_PURPOSE_LENGTH } from "@/utils/provider/providerImageCapabilities";
 import { z } from "zod";
+import { IMAGE_STYLE_LENGTHS, type ImageStyleSnippet } from "@/types/imageStyleSnippet";
 import type { Tool, ToolParameterSchema } from "@/types/tool/interfaces";
 import { createToolVariant } from "@/tools/assembly";
 import type { ImageToolModel } from "@/tools/functionCalls/generateImageToolCapabilities";
@@ -62,6 +63,7 @@ const edit = z.strictObject({
 });
 export const imageRequest = z.strictObject({
   model: text,
+  style_snippet: text.max(IMAGE_STYLE_LENGTHS.name).optional(),
   prompt: text.describe("Scene description or shared NovelAI tags. For edits describe the replacement or new area."),
   nsfw: z.boolean().describe("Send as a Discord spoiler.").optional(),
   aspect_ratio: z.enum(["1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9"]).optional(),
@@ -112,7 +114,11 @@ function describeModel(model: ImageToolModel) {
   return `${generationModelValue(model)} = ${label} [${capabilities.join(", ")}]${guidance}`;
 }
 
-export function buildGenerateImageToolVariant(tool: Tool, models: ImageToolModel[]): Tool | null {
+export function buildGenerateImageToolVariant(
+  tool: Tool,
+  models: ImageToolModel[],
+  styles: readonly Pick<ImageStyleSnippet, "name" | "purpose">[] = [],
+): Tool | null {
   if (!models.length) return null;
   const schema = z.toJSONSchema(imageRequest, {
     target: "openapi-3.0",
@@ -132,6 +138,17 @@ export function buildGenerateImageToolVariant(tool: Tool, models: ImageToolModel
     enum: models.map(generationModelValue),
     description: models.map(describeModel).join("\n"),
   };
+  if (!styles.length) delete props.style_snippet;
+  else {
+    props.style_snippet = {
+      type: "string",
+      enum: styles.map(({ name }) => name),
+      description: [
+        "Choose one saved style when requested or appropriate. Describe only the scene in prompt.",
+        ...styles.map(({ name, purpose }) => `${JSON.stringify(name)} = ${JSON.stringify(purpose)}`),
+      ].join("\n"),
+    };
+  }
   if (!models.some((model) => model.negativePrompt)) delete props.negative_prompt;
   if (!models.some((model) => model.kind === "image")) delete props.aspect_ratio;
   if (!models.some((model) => model.kind === "image-nai")) {

@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it } from "bun:test";
 import { ChannelType, ComponentType, type ActionRowData, type ButtonComponentData } from "discord.js";
 import type { LlmRow, NaiPresetRow, SavedProviderConfigRow, TomoriState, VoiceSampleRow } from "@/types/db/schema";
 import { serverStmConfigSchema } from "@/types/db/schema";
+import { IMAGE_STYLE_LENGTHS, IMAGE_STYLE_LIMIT } from "@/types/imageStyleSnippet";
 import type { PanelReadStatus } from "@/types/discord/panel";
 import type { BlocklistChannelTarget, ChecklistChannelTarget } from "@/utils/discord/channelChecklistManager";
 import type { ConfigActor } from "@/utils/discord/interactions/configPermissionPolicy";
@@ -817,6 +818,12 @@ describe("config page text budgeting at stored maxima", () => {
           selectedPersonaId: 55,
           readStatus: "fresh",
           imageGenerationView: {
+            styles: Array.from({ length: IMAGE_STYLE_LIMIT }, (_, i) => ({
+              name: String(i).padStart(IMAGE_STYLE_LENGTHS.name, "a"),
+              purpose: "p".repeat(IMAGE_STYLE_LENGTHS.purpose),
+              prompt: "x".repeat(IMAGE_STYLE_LENGTHS.prompt),
+            })),
+            styleFingerprint: "abcd1234",
             positiveTags: MAX_MODAL_IMAGE_TAGS,
             negativeTags: MAX_MODAL_IMAGE_TAGS,
             sampler: "k_euler_ancestral",
@@ -2844,6 +2851,8 @@ describe("config pages for a workspace with nothing configured", () => {
         hasFallbacks: false,
       },
       imageGenerationView: {
+        styles: [],
+        styleFingerprint: "abcd1234",
         positiveTags: [],
         negativeTags: [],
         sampler: "",

@@ -20,6 +20,7 @@ import type {
 } from "@/utils/discord/stPresetsPanelCatalog";
 import { normalizeTriggerWord } from "@/utils/text/triggerWords";
 import type { RandomTriggerRow } from "@/types/db/schema";
+import type { ImageStyleSnippet } from "@/types/imageStyleSnippet";
 import type { AddressingStyle } from "@/types/personaNaming";
 import { NOTICE_VERBOSITY_LEVELS, type NoticeVerbosity } from "@/constants/toolNotices";
 import {
@@ -354,6 +355,13 @@ export function computeStopStringFingerprint(serverId: number, stopStrings: read
     .slice(0, 8);
 }
 
+export function computeImageStyleFingerprint(serverId: number, styles: readonly ImageStyleSnippet[]): string {
+  return createHash("sha256")
+    .update(`config-image-styles:${serverId}:${JSON.stringify(styles)}`)
+    .digest("base64url")
+    .slice(0, 8);
+}
+
 export function computeLogitBiasFingerprint(serverId: number, entryIds: readonly string[]): string {
   return createHash("sha256")
     .update(`config-logit-bias:${serverId}:${JSON.stringify(entryIds)}`)
@@ -553,6 +561,11 @@ export type ConfigPanelRoute =
   | { action: "randomizer-set"; locale: string; enabled: boolean }
   | { action: "image-tags-default-open"; locale: string; negative: boolean }
   | { action: "image-tags-default-submit"; locale: string; negative: boolean; nonce: string }
+  | { action: "image-style-select"; locale: string; fp: string }
+  | { action: "image-style-submit"; locale: string; index: number; fp: string; nonce: string }
+  | { action: "image-style-delete"; locale: string }
+  | { action: "image-style-delete-select"; locale: string; fp: string }
+  | { action: "image-style-delete-confirm"; locale: string; index: number; fp: string }
   | { action: "nai-parameters-open"; locale: string }
   | { action: "nai-parameters-submit"; locale: string; nonce: string }
   | { action: "tts-parameters-open"; locale: string }
@@ -1146,6 +1159,11 @@ export const CONFIG_ROUTE_CODECS: ConfigRouteCodecs = {
   "randomizer-set": { wireToken: "randomizer-set", fields: [enabledField] },
   "image-tags-default-open": { wireToken: "img-tags-open", fields: [negativeField] },
   "image-tags-default-submit": { wireToken: "img-tags-sub", fields: [negativeField, nonceField] },
+  "image-style-select": { wireToken: "img-style", fields: [fpField] },
+  "image-style-submit": { wireToken: "img-style-save", fields: [indexField, fpField, nonceField] },
+  "image-style-delete": { wireToken: "img-style-delete", fields: [] },
+  "image-style-delete-select": { wireToken: "img-style-pick", fields: [fpField] },
+  "image-style-delete-confirm": { wireToken: "img-style-confirm", fields: [indexField, fpField] },
   "nai-parameters-open": { wireToken: "nai-params-open", fields: [] },
   "nai-parameters-submit": { wireToken: "nai-params-sub", fields: [nonceField] },
   "tts-parameters-open": { wireToken: "tts-params-open", fields: [] },

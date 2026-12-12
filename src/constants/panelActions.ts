@@ -181,6 +181,8 @@ export const PANEL_ACTIONS = [
   "server-config.workspace.fallbacks.set",
   "server-config.workspace.randomizer.set",
   "server-config.workspace.image-tags.set",
+  "server-config.workspace.image-style.set",
+  "server-config.workspace.image-style.delete",
   "server-config.workspace.nai-parameters.set",
   "server-config.workspace.system-prompt.set",
   "server-config.workspace.system-prompt.preset",

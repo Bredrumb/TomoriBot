@@ -270,6 +270,22 @@ describe("tool schema assembly", () => {
     purpose: "Anime scenes",
     negativePrompt: true,
   };
+  it("offers style names and purposes only while snippets exist, without exposing their prompts", () => {
+    const tool = new GenerateImageTool();
+    const styles = [
+      { name: "Rainy Afternoon", purpose: "Damp city streets", prompt: "soft watercolor, mist" },
+      { name: "sunlight", purpose: "Outdoor scenes", prompt: "backlit, lens flare" },
+    ];
+    const schema = buildGenerateImageToolVariant(tool, [standard, nai], styles)?.parameters;
+    expect(schema?.properties.style_snippet.enum).toEqual(styles.map(({ name }) => name));
+    expect(schema?.required).not.toContain("style_snippet");
+    for (const style of styles) {
+      expect(schema?.properties.style_snippet.description).toContain(style.purpose);
+      expect(JSON.stringify(schema)).not.toContain(style.prompt);
+    }
+    expect(buildGenerateImageToolVariant(tool, [nai], [])?.parameters.properties.style_snippet).toBeUndefined();
+  });
+
   it("prunes image fields and advertises the checked models with their purposes", () => {
     const tool = new GenerateImageTool();
     expect(buildGenerateImageToolVariant(tool, [])).toBeNull();

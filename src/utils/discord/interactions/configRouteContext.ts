@@ -299,7 +299,7 @@ export interface ConfigRouteDependencies {
     expandedProvider: string | null,
     entryStart: number,
   ): Promise<ConfigFallbacksView>;
-  loadImageGenerationView(state: TomoriState, locale: string): ConfigImageGenerationView;
+  loadImageGenerationView(state: TomoriState, locale: string): Promise<ConfigImageGenerationView>;
   loadVoicesView(
     state: TomoriState,
     requestedStart?: number,
@@ -495,6 +495,7 @@ export interface ConfigRepaintOptions {
   personaVoicePageStart?: number;
   modelProviderPage?: ConfigSwitchModelsProviderPage;
   imageModelStart?: number;
+  imageGenerationView?: ConfigImageGenerationView;
   behaviorView?: ConfigBehaviorView;
   permissionsView?: ConfigPermissionsView;
   channelsView?: ConfigChannelsView;
@@ -611,7 +612,8 @@ export async function repaint(
           options.fallbackEntryStart ?? 0,
         );
       } else if (page === "image") {
-        imageGenerationView = dependencies.loadImageGenerationView(state, locale);
+        imageGenerationView =
+          options.imageGenerationView ?? (await dependencies.loadImageGenerationView(state, locale));
       } else if (page === "voices") {
         const [view, cloneTarget] = await Promise.all([
           voicesView ?? dependencies.loadVoicesView(state, options.voiceSamplePageStart ?? 0),

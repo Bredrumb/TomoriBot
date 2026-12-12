@@ -6,6 +6,7 @@ import {
   CONFIG_FALLBACK_SLOT_COUNT,
   CONFIG_MODEL_CAPABILITY_ORDER,
   computeNaiPresetFingerprint,
+  computeImageStyleFingerprint,
   type ConfigModelCapability,
 } from "@/utils/discord/configPanelCatalog";
 import { formatModelOverrideModelSummary } from "@/utils/discord/modelOverrideCatalog";
@@ -374,7 +375,11 @@ export async function loadConfigFallbackOptions(
   }));
 }
 
-export function loadConfigImageGenerationView(state: TomoriState, locale: string): ConfigImageGenerationView {
+export async function loadConfigImageGenerationView(
+  state: TomoriState,
+  locale: string,
+): Promise<ConfigImageGenerationView> {
+  const styles = await configRepository.loadImageStyleSnippets(state.server_id);
   const effective = resolveNaiImageParams({
     nai_sampler: state.config.nai_sampler,
     nai_steps: state.config.nai_steps,
@@ -385,6 +390,8 @@ export function loadConfigImageGenerationView(state: TomoriState, locale: string
   const noneLabel = localizer(locale, "commands.config.panel.none_label");
 
   return {
+    styles,
+    styleFingerprint: computeImageStyleFingerprint(state.server_id, styles),
     positiveTags: state.config.image_default_positive_tags ?? [],
     negativeTags: state.config.image_default_negative_tags ?? [],
     sampler: effective.sampler || noneLabel,
