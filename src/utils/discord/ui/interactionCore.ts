@@ -43,6 +43,7 @@ import type {
 import type { PanelReceipt } from "@/types/discord/panel";
 import { getLastDbError } from "@/utils/cache/tomoriStateCache";
 import { isUnknownInteractionError } from "@/utils/discord/safeReply";
+import { logDiscordErrorNotice, logPanelErrorReceipt, panelReceiptFields } from "@/utils/discord/ui/errorNotice";
 import {
   clampRawModalText,
   ComponentsV2LimitError,
@@ -52,8 +53,8 @@ import {
   type ComponentsV2MessagePayload,
 } from "./componentsV2Limits";
 export { ComponentsV2LimitError, validateComponentsV2MessageLimits, type ComponentsV2MessagePayload };
-import { buildPanelContainer, resolveAccentColor, type AccentColorInput } from "./panel";
-import { withStatusCircle } from "./statusTitle";
+import { buildPanelContainer } from "./panel";
+import { withStatusCircle, resolveAccentColor, type AccentColorInput } from "./statusTitle";
 import { resolveFooterLines } from "./noticeFooter";
 
 // Preserve modal select values here because Discord.js strips them when parsing packets.
@@ -900,9 +901,7 @@ function standardOptionsToNotice(
 ): NoticeContainerOptions {
   return {
     locale,
-    // ColorResolvable is a superset of AccentColorInput; resolveAccentColor tolerates
-    // any string/number and falls back to INFO, so the cast is safe at runtime.
-    color: options.color as AccentColorInput | undefined,
+    color: options.color,
     titleKey: options.titleKey,
     titleVars: options.titleVars,
     descriptionKey: descriptionOverride ? undefined : options.descriptionKey,
@@ -917,9 +916,11 @@ function standardOptionsToNotice(
 // private workflow message.
 async function replyNoticeContainerV2(
   interaction: ChatInputCommandInteraction | ButtonInteraction | ModalSubmitInteraction,
-  notice: NoticeContainerOptions,
+  locale: string,
+  options: StandardEmbedOptions,
+  descriptionOverride?: string,
 ): Promise<void> {
-  const components = buildNoticeContainer(notice);
+  const components = buildNoticeContainer(standardOptionsToNotice(locale, options, descriptionOverride));
   const wasRawModalSent = rawModalAcknowledged.get(interaction as ChatInputCommandInteraction | ButtonInteraction);
 
   try {
@@ -937,8 +938,10 @@ async function replyNoticeContainerV2(
       await interaction.webhook.send({ components, flags: MessageFlags.Ephemeral | MessageFlags.IsComponentsV2 });
     } catch (fallbackError) {
       log.error("All methods failed for V2 notice fallback:", fallbackError);
+      return;
     }
   }
+  logDiscordErrorNotice(locale, options, { interactionId: interaction.id });
 }
 
 export async function replyInfoEmbed(
@@ -972,7 +975,7 @@ export async function replyInfoEmbed(
 
   // Render a V2 notice if this reply already has IsComponentsV2 because Discord rejects embed edits on V2 replies.
   if (hasComponentsV2Reply(interaction)) {
-    await replyNoticeContainerV2(interaction, standardOptionsToNotice(locale, finalOptions));
+    await replyNoticeContainerV2(interaction, locale, finalOptions);
     return;
   }
 
@@ -981,12 +984,18 @@ export async function replyInfoEmbed(
   const { components } = modalButtons;
   const embeds = [embed];
 
-  const attachModalCollectors = (message: Message): void => {
+  const onDelivered = async (sent?: Message): Promise<void> => {
+    logDiscordErrorNotice(locale, finalOptions, { interactionId: interaction.id });
     const { disabledRow } = modalButtons;
     if (!disabledRow) return;
-    modalButtons.attach(message, async () => {
-      await interaction.webhook.editMessage(message.id, { embeds, components: [disabledRow] });
-    });
+    try {
+      const message = sent ?? (await interaction.fetchReply());
+      modalButtons.attach(message, async () => {
+        await interaction.webhook.editMessage(message.id, { embeds, components: [disabledRow] });
+      });
+    } catch (error) {
+      log.warn("Failed to attach interaction embed controls", error);
+    }
   };
 
   const interactionState = {
@@ -1009,8 +1018,7 @@ export async function replyInfoEmbed(
         files: finalOptions.files,
         flags: flags || MessageFlags.Ephemeral,
       });
-      attachModalCollectors(message);
-      return;
+      return onDelivered(message);
     } catch (webhookError) {
       log.error("webhook.send failed for raw-modal-acknowledged interaction:", webhookError);
     }
@@ -1019,10 +1027,10 @@ export async function replyInfoEmbed(
   try {
     if (interaction.deferred || interaction.replied) {
       const message = await interaction.editReply({ embeds, components, files: finalOptions.files });
-      attachModalCollectors(message);
+      return onDelivered(message);
     } else {
       await interaction.reply({ embeds, components, files: finalOptions.files, flags });
-      attachModalCollectors(await interaction.fetchReply());
+      return onDelivered();
     }
   } catch (error) {
     if (isUnknownInteractionError(error)) {
@@ -1048,7 +1056,7 @@ export async function replyInfoEmbed(
           files: finalOptions.files,
           flags: flags || MessageFlags.Ephemeral,
         });
-        attachModalCollectors(message);
+        return onDelivered(message);
       } else if (errorMessage.includes("not been sent or deferred")) {
         log.info("Attempting basic reply due to no prior acknowledgment");
         await interaction.reply({
@@ -1057,7 +1065,7 @@ export async function replyInfoEmbed(
           files: finalOptions.files,
           flags: MessageFlags.Ephemeral,
         });
-        attachModalCollectors(await interaction.fetchReply());
+        return onDelivered();
       } else {
         // Retry via webhook.send rather than followUp because followUp enforces Discord.js's replied flag.
         log.info("Attempting webhook.send as last resort fallback");
@@ -1067,7 +1075,7 @@ export async function replyInfoEmbed(
           files: finalOptions.files,
           flags: flags || MessageFlags.Ephemeral,
         });
-        attachModalCollectors(message);
+        return onDelivered(message);
       }
     } catch (fallbackError) {
       await log.error("All interaction methods failed for replyInfoEmbed:", error, {
@@ -1085,6 +1093,19 @@ export async function replyInfoEmbed(
       });
     }
   }
+}
+
+export async function replyWithCommandError(interaction: ChatInputCommandInteraction, locale: string): Promise<void> {
+  const options = {
+    titleKey: "general.errors.unknown_error_title",
+    descriptionKey: "general.errors.unknown_error_description",
+    color: ColorCode.ERROR,
+  };
+  if (!interaction.replied && !interaction.deferred) {
+    return replyInfoEmbed(interaction, locale, options);
+  }
+  await interaction.followUp({ embeds: [createStandardEmbed(locale, options)], flags: MessageFlags.Ephemeral });
+  logDiscordErrorNotice(locale, options, { interactionId: interaction.id });
 }
 
 export async function replySummaryEmbed(
@@ -1108,7 +1129,7 @@ export async function replySummaryEmbed(
       options.description ??
       (options.descriptionKey ? localizer(locale, options.descriptionKey, options.descriptionVars) : "");
     const composedDescription = [baseDescription, ...fieldLines].filter((line) => line.length > 0).join("\n\n");
-    await replyNoticeContainerV2(interaction, standardOptionsToNotice(locale, options, composedDescription));
+    await replyNoticeContainerV2(interaction, locale, options, composedDescription);
     return;
   }
 
@@ -1135,6 +1156,7 @@ export async function replySummaryEmbed(
         components,
         flags: flags || MessageFlags.Ephemeral,
       });
+      logDiscordErrorNotice(locale, options, { interactionId: interaction.id });
       return;
     } catch (webhookError) {
       log.error("webhook.send failed for raw-modal-acknowledged interaction:", webhookError);
@@ -1189,8 +1211,10 @@ export async function replySummaryEmbed(
           embedTitle: options.titleKey,
         },
       });
+      return;
     }
   }
+  logDiscordErrorNotice(locale, options, { interactionId: interaction.id });
 }
 
 const PAGINATION_TIMEOUT_MS = 120000;
@@ -1630,7 +1654,9 @@ export async function replyComponentsV2Status(
     markComponentsV2Reply(interaction);
   } catch (error) {
     log.warn("Failed to update Components V2 status reply:", error);
+    return;
   }
+  logDiscordErrorNotice(locale, { titleKey, descriptionKey, color }, { interactionId: interaction.id });
 }
 
 export async function acknowledgeModalSubmitForRefresh(interaction: ModalSubmitInteraction): Promise<void> {
@@ -1787,19 +1813,7 @@ function reportPanelFailure(
   if (!receipt || (receipt.tone !== "error" && receipt.tone !== "warning")) return;
 
   try {
-    const customId =
-      typeof target === "object" && target !== null && "customId" in target ? target.customId : undefined;
-    // Function and slash targets lack a route customId, so group them under "unknown" plus tone or receipt.reason.
-    const namespace = typeof customId === "string" ? (customId.split(":")[0] ?? "unknown") : "unknown";
-    const fields = {
-      locale: options?.locale ?? "en-US",
-      tone: receipt.tone,
-      // Exclude the localized heading because per-locale strings prevent cross-locale grouping.
-      reason: receipt.reason ?? `${namespace}_${receipt.tone}`,
-      namespace,
-      // Omit action when absent because it joins stat_counters.panel_action and placeholders would pollute keys.
-      ...(receipt.action ? { action: receipt.action } : {}),
-    };
+    const fields = panelReceiptFields(target, receipt, options?.locale ?? "en-US");
     log.metric("panel_failure", fields);
     recordPanelFailureSample(fields);
   } catch {
@@ -1814,6 +1828,7 @@ export async function deliverGuardedPanel<T = unknown>(
 ): Promise<T> {
   const locale = options?.locale ?? "en-US";
   let deliveryPayload = validateAndFallbackPanelPayload(payload, locale, options?.panel) as Record<string, unknown>;
+  const deliveredReceipt = deliveryPayload === payload ? options?.receipt : undefined;
 
   reportPanelFailure(target, options);
 
@@ -1865,6 +1880,7 @@ export async function deliverGuardedPanel<T = unknown>(
     }
   }
 
+  logPanelErrorReceipt(target, deliveredReceipt, locale);
   if (typeof target === "object" && target !== null) {
     try {
       markComponentsV2Reply(target as unknown as ChatInputCommandInteraction);
@@ -2051,6 +2067,12 @@ export async function replyPaginatedChoices(
           const selectionIdx = Number.parseInt(customId.split("_")[1], 10);
           const absoluteIndex = startIdx + selectionIdx;
           const selectedItem = options.items[absoluteIndex];
+          const failureNotice = {
+            titleKey: "general.errors.operation_failed_title",
+            descriptionKey: "general.errors.operation_failed_description",
+            descriptionVars: { item: selectedItem },
+            color: ColorCode.ERROR,
+          };
 
           // Preserve button interaction for callers that need to open a modal from the selection.
           if (preserveSelectedInteraction) {
@@ -2069,16 +2091,10 @@ export async function replyPaginatedChoices(
                 metadata: { userDiscordId: interaction.user.id, absoluteIndex },
               });
               await buttonInteraction.reply({
-                embeds: [
-                  createStandardEmbed(locale, {
-                    titleKey: "general.errors.operation_failed_title",
-                    descriptionKey: "general.errors.operation_failed_description",
-                    descriptionVars: { item: selectedItem },
-                    color: ColorCode.ERROR,
-                  }),
-                ],
+                embeds: [createStandardEmbed(locale, failureNotice)],
                 flags: MessageFlags.Ephemeral,
               });
+              logDiscordErrorNotice(locale, failureNotice, { interactionId: buttonInteraction.id });
               return {
                 success: false,
                 reason: "error",
@@ -2117,16 +2133,10 @@ export async function replyPaginatedChoices(
               metadata: { userDiscordId: interaction.user.id, absoluteIndex },
             });
             await interaction.editReply({
-              embeds: [
-                createStandardEmbed(locale, {
-                  titleKey: "general.errors.operation_failed_title",
-                  descriptionKey: "general.errors.operation_failed_description",
-                  descriptionVars: { item: selectedItem },
-                  color: ColorCode.ERROR,
-                }),
-              ],
+              embeds: [createStandardEmbed(locale, failureNotice)],
               components: [],
             });
+            logDiscordErrorNotice(locale, failureNotice, { interactionId: interaction.id });
 
             return {
               success: false,

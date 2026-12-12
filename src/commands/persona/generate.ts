@@ -17,7 +17,7 @@ import type {
   SlashCommandSubcommandBuilder,
   TopLevelComponentData,
 } from "discord.js";
-import { AttachmentBuilder, ComponentType, MessageFlags, EmbedBuilder } from "discord.js";
+import { AttachmentBuilder, ComponentType, MessageFlags } from "discord.js";
 import { TextInputStyle } from "discord.js";
 import { localizer } from "../../utils/text/localizer";
 import { log, ColorCode } from "../../utils/misc/logger";
@@ -64,7 +64,9 @@ import { resolveModelLimits } from "@/utils/provider/modelLimits";
 import { getProviderDisplayName, providerSupportsFeature } from "@/utils/provider/providerInfoRegistry";
 import { getEffectiveLlmModelName } from "@/utils/provider/modelDisplay";
 import { applyPersonalProviderSelectionsToTomoriState } from "@/utils/provider/personalProviderRuntime";
-import { localizedStatusTitle } from "@/utils/discord/ui/statusTitle";
+import { createStandardEmbed } from "@/utils/discord/embedHelper";
+import { logDiscordErrorNotice } from "@/utils/discord/ui/errorNotice";
+import { resolveAccentColor } from "@/utils/discord/ui/statusTitle";
 
 const MODAL_CUSTOM_ID = "preset_generate_modal";
 const CHARACTER_NAME_ID = "character_name";
@@ -136,17 +138,6 @@ function buildGenerationInputAttachment(params: {
   });
 }
 
-function resolveComponentsV2AccentColor(color: string | number): number {
-  if (typeof color === "number") {
-    return color;
-  }
-
-  const normalized = color.trim().replace("#", "");
-  return /^[0-9a-fA-F]{6}$/.test(normalized)
-    ? Number.parseInt(normalized, 16)
-    : Number.parseInt(ColorCode.INFO.replace("#", ""), 16);
-}
-
 function buildGenerateStatusComponents(options: {
   locale: string;
   titleKey: string;
@@ -194,7 +185,7 @@ function buildGenerateStatusComponents(options: {
     );
   }
 
-  return [buildPanelContainer(components, resolveComponentsV2AccentColor(options.color))];
+  return [buildPanelContainer(components, resolveAccentColor(options.color))];
 }
 
 function buildGenerateResultPayload(
@@ -226,27 +217,15 @@ async function editGenerateStatusReply(
     inputAttachment?: AttachmentBuilder;
   },
 ): Promise<void> {
-  await interaction.editReply(
-    validateAndFallbackPanelPayload(
-      {
-        components: buildGenerateStatusComponents({
-          locale: options.locale,
-          titleKey: options.titleKey,
-          descriptionKey: options.descriptionKey,
-          description: options.description,
-          color: options.color,
-          descriptionVars: options.descriptionVars,
-          details: options.details,
-          footerKey: options.footerKey,
-          footerVars: options.footerVars,
-          showInputAttachment: Boolean(options.inputAttachment),
-        }),
-        ...(options.inputAttachment ? { files: [options.inputAttachment] } : {}),
-        flags: MessageFlags.IsComponentsV2,
-      },
-      options.locale,
-    ),
-  );
+  const { inputAttachment, ...status } = options;
+  const payload = {
+    components: buildGenerateStatusComponents({ ...status, showInputAttachment: Boolean(inputAttachment) }),
+    ...(inputAttachment ? { files: [inputAttachment] } : {}),
+    flags: MessageFlags.IsComponentsV2,
+  } as const;
+  const validated = validateAndFallbackPanelPayload(payload, options.locale);
+  await interaction.editReply(validated);
+  if (validated === payload) logDiscordErrorNotice(options.locale, options, { interactionId: interaction.id });
 }
 
 type ToolContextChannel = ToolContext["channel"];
@@ -579,12 +558,12 @@ export async function execute(
     if (imageAttachment) {
       const memCheck = memoryGuard.checkMemory();
       if (memCheck.status === "critical") {
-        const embed = new EmbedBuilder()
-          .setTitle(localizedStatusTitle(locale, "rate_limit.error_memory_critical_title", ColorCode.ERROR))
-          .setDescription(localizer(locale, "rate_limit.error_memory_critical_description"))
-          .setColor(ColorCode.ERROR);
-
-        embed.addFields(
+        const notice = {
+          titleKey: "rate_limit.error_memory_critical_title",
+          descriptionKey: "rate_limit.error_memory_critical_description",
+          color: ColorCode.ERROR,
+        };
+        const embed = createStandardEmbed(locale, notice).addFields(
           {
             name: localizer(locale, "commands.persona.generate.field_character_name"),
             value: characterNameInput.substring(0, 1024) || "N/A",
@@ -611,6 +590,7 @@ export async function execute(
           embeds: [embed],
           files: [getInputAttachment()],
         });
+        logDiscordErrorNotice(locale, notice, { interactionId: modalSubmitInteraction.id });
         return;
       }
 

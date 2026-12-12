@@ -88,12 +88,23 @@ workspace's persona state is optional for personal operations; server provider o
 it. Without a workspace, new personal snapshots keep sampler overrides unset and use the normal
 runtime defaults. Personal configuration keeps server-specific controls scoped to existing personas.
 
+## Discord error notices
+<!-- anchor: discord-error-notices -->
+
+Commands can refuse a request and return normally. The exception handler never sees those errors.
+After Discord accepts a red error reply, search the terminal for `Discord UI error` or the JSON logs
+for `context.errorType` equal to `DiscordErrorNotice`. This retained warning identifies the notice
+by its locale keys or panel reason. The original failure keeps its own severity and diagnostic details.
+
+The shared reply and channel senders log delivery. Custom senders call `logDiscordErrorNotice` after
+a successful send. Keep logging out of renderers because they also build previews and use red for
+actions such as deleting a memory. Keep interpolated values, attachments and restricted modal text
+out of the notice log.
+
 ## Panel failure observability
 <!-- anchor: panel-failure-observability -->
 
-Panels communicate expected refusals by returning a status object (`{ status: "write-failed" }`) and repainting with an error or warning receipt. Because these paths do not throw unhandled exceptions, the router error handler does not observe them.
-
-Panel failure metrics maintain visibility:
+Panels also count refusals that return a status such as `{ status: "write-failed" }`.
 
 - `deliverGuardedPanel()` in `src/utils/discord/ui/interactionCore.ts` is the single choke point for guarded panel delivery.
 - When delivery includes a receipt with `error` or `warning` tone, it emits a `panel_failure` metric containing the namespace, locale, tone, and machine `reason` key (`PanelReceipt.reason`).

@@ -21,6 +21,7 @@ import { type PersonaPostContext, recordPersonaDelivery, sendPersonaPost } from 
 import { resolveAuthoringWebhook } from "@/utils/discord/webhook/fallback";
 import { attachTextDisplayModalCollector, buildTextDisplayModalRow } from "./textDisplayModal";
 import { withStatusCircle } from "./ui/statusTitle";
+import { logDiscordErrorNotice } from "@/utils/discord/ui/errorNotice";
 import { resolveFooterLines } from "./ui/noticeFooter";
 import type { StandardEmbedOptions, SummaryEmbedOptions, TranslationEmbedOptions } from "../../types/discord/embed";
 import { TRANSLATOR_COLORS, TranslationProvider } from "../../types/discord/embed";
@@ -235,6 +236,7 @@ export async function sendStandardEmbed(
     });
   }
 
+  logDiscordErrorNotice(locale, options, { channelDiscId: channel.id });
   if (!sentMessage) return;
   const deliveredMessage = sentMessage;
 

@@ -5,11 +5,13 @@ import {
   type ProviderUsageContext,
   getProviderRequestFailureCopy,
 } from "@/utils/provider/providerUsage";
-import type { ChatInputCommandInteraction, Client, TextBasedChannel } from "discord.js";
+import type { ChatInputCommandInteraction, Client, ModalSubmitInteraction, TextBasedChannel } from "discord.js";
 import { EmbedBuilder, MessageFlags } from "discord.js";
 import type { UserRow } from "@/types/db/schema";
 import { personaRepository } from "@/utils/db/repositories";
+import { createStandardEmbed } from "@/utils/discord/embedHelper";
 import { replyInfoEmbed } from "@/utils/discord/ui/embeds";
+import { logDiscordErrorNotice } from "@/utils/discord/ui/errorNotice";
 import { ColorCode, log } from "@/utils/misc/logger";
 import { getCapabilityCredentialFailureCopy, resolveCapabilityCredentials } from "@/utils/provider/credentialResolver";
 import { getEffectiveLlmModelName } from "@/utils/provider/modelDisplay";
@@ -244,7 +246,7 @@ async function validateDestinationOptions(
 }
 
 async function validateProviderReadiness(params: {
-  interaction: { editReply: (options: { embeds: EmbedBuilder[] }) => Promise<unknown> };
+  interaction: ModalSubmitInteraction;
   locale: string;
   providerName: string;
   providerLabel: string;
@@ -354,27 +356,18 @@ async function resolveOutputChannel(
 }
 
 async function editError(
-  interaction: { editReply: (options: { embeds: EmbedBuilder[] }) => Promise<unknown> },
+  interaction: ModalSubmitInteraction,
   locale: string,
   titleKey: string,
   descriptionKey: string,
   descriptionVars?: Record<string, string>,
 ): Promise<void> {
-  await interaction.editReply({
-    embeds: [
-      new EmbedBuilder()
-        .setTitle(localizedStatusTitle(locale, titleKey, ColorCode.ERROR))
-        .setDescription(localizer(locale, descriptionKey, descriptionVars))
-        .setColor(ColorCode.ERROR),
-    ],
-  });
+  const options = { titleKey, descriptionKey, descriptionVars, color: ColorCode.ERROR };
+  await interaction.editReply({ embeds: [createStandardEmbed(locale, options)] });
+  logDiscordErrorNotice(locale, options, { interactionId: interaction.id });
 }
 
-async function editFailure(
-  interaction: { editReply: (options: { embeds: EmbedBuilder[] }) => Promise<unknown> },
-  locale: string,
-  error: string,
-): Promise<void> {
+async function editFailure(interaction: ModalSubmitInteraction, locale: string, error: string): Promise<void> {
   await editError(interaction, locale, "commands.compact.failed_title", "commands.compact.failed_description", {
     error,
   });
