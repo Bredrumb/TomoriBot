@@ -25,6 +25,7 @@ interface ToolParameterSchemaBase {
   enum?: string[];
 }
 
+/** @public Release uses this in `buildImageEditModeParameter` in `src/tools/functionCalls/generateImageTool.ts`. */
 export interface ToolStringParameterSchema extends ToolParameterSchemaBase {
   type: "string";
 }
