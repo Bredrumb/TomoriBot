@@ -139,6 +139,7 @@ export interface StreamingContext<TSpoken extends SpokenToolTurn = SpokenTurn> {
   disableProfilePictureProcessing?: boolean;
   disableGifProcessing?: boolean;
   disableConditioningInteraction?: boolean;
+  disableSkill?: boolean;
   disableCrossChannelMessage?: boolean;
   disableMessageMetadataContext?: boolean;
   // Blocks tool-sent replies when the stream is already replying (reactions stay allowed).

@@ -122,6 +122,10 @@ export async function startConfigImport(
       return;
     }
 
+    if (!interaction.guildId && parseResult.detectedSections.includes("skills")) {
+      parseResult.detectedSections = parseResult.detectedSections.filter((section) => section !== "skills");
+      parseResult.droppedFields.push("skills");
+    }
     const presentedSections = getPresentedConfigSections(kind, parseResult.detectedSections);
     if (presentedSections.length === 0) {
       await dependencies.replyInfoEmbed(interaction, locale, {

@@ -1854,12 +1854,13 @@ describe("config Behavior pages", () => {
       false,
     );
     expect(buttonFor(notices, { action: "behavior-notice-visibility-open", locale: "en-US" })?.disabled).toBe(false);
-    expect(walk(notices).some((component) => component.content?.includes("🔴 Web Search"))).toBe(true);
-    expect(
-      walk(notices).some((component) =>
-        component.content?.includes("All disabled notice embeds will be posted in the Logs channel\n-# instead."),
-      ),
-    ).toBe(true);
+    const noticeText = walk(notices)
+      .map((component) => component.content)
+      .join("\n");
+    const visibility = "commands.config.notice-embeds.visibility";
+    expect(noticeText).toContain(`🔴 ${localizedCopy("en-US", `${visibility}.notice_web_search_label`)}`);
+    expect(noticeText).toContain(`🟢 ${localizedCopy("en-US", `${visibility}.notice_respond_embed_label`)}`);
+    expect(noticeText).toMatch(localizedProse("en-US", "commands.config.panel.disabled_notices_log_hint"));
     expect(
       buttonFor(notices, { action: "behavior-notice-verbosity-set", locale: "en-US", verbosity: "minimal" })?.disabled,
     ).toBe(true);

@@ -55,6 +55,7 @@ export type QueuedMessage = {
   textQuotaTriggerKey?: string;
   textQuotaUserDiscId?: string;
   manualSystemPrompt?: string;
+  manualSkill?: boolean;
   manualPrefill?: string;
   shouldSurfaceUserErrors?: boolean;
   injectedContextItems?: StructuredContextItem[];

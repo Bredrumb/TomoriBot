@@ -86,6 +86,16 @@ BEFORE UPDATE ON servers
 FOR EACH ROW
 EXECUTE FUNCTION update_timestamp();
 
+CREATE TABLE IF NOT EXISTS server_skills (
+  skill_id SERIAL PRIMARY KEY,
+  server_id INT NOT NULL REFERENCES servers(server_id) ON DELETE CASCADE,
+  name TEXT NOT NULL CHECK (char_length(name) BETWEEN 1 AND 64),
+  name_key TEXT NOT NULL,
+  purpose TEXT NOT NULL DEFAULT '' CHECK (char_length(purpose) <= 160),
+  prompt TEXT NOT NULL CHECK (char_length(prompt) BETWEEN 1 AND 2000),
+  UNIQUE (server_id, name_key)
+);
+
 CREATE TABLE IF NOT EXISTS personas (
   persona_id SERIAL PRIMARY KEY,
   server_id INT NOT NULL,

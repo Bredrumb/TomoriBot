@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from "bun:test";
-import { ApplicationCommandOptionType } from "discord.js";
-import { loadCommandData, ROOT_COMMAND_EXECUTION_KEY } from "@/utils/discord/commandLoader";
+import { ApplicationCommandOptionType, InteractionContextType, PermissionFlagsBits } from "discord.js";
+import { SERVER_SKILL_LENGTHS } from "@/types/serverSkill";
+import { getCommandCatalogEntries, loadCommandData, ROOT_COMMAND_EXECUTION_KEY } from "@/utils/discord/commandLoader";
 import { initializeLocalizer, localizer } from "@/utils/text/localizer";
 import { localizedCopy } from "../../helpers/localeCases";
 
@@ -68,6 +69,35 @@ describe("/respond registration", () => {
       const text = localizer("en-US", key);
       expect(text).not.toBe(key);
       expect(text.length).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe("server skill registration", () => {
+  it("lets members run skills and restricts management to members with Manage Server by default", async () => {
+    const { registrationData, executionMap } = await loadCommandData();
+    const skill = registrationData.find((cmd) => cmd.name === "skill") as RegistrationPayload | undefined;
+    const skills = registrationData.find((cmd) => cmd.name === "skills") as RegistrationPayload | undefined;
+    expect(skill?.contexts).toEqual([InteractionContextType.Guild]);
+    expect(skill?.default_member_permissions).toBeUndefined();
+    expect(skills?.contexts).toEqual([InteractionContextType.Guild]);
+    expect(skills?.default_member_permissions).toBe(String(PermissionFlagsBits.ManageGuild));
+    const paths = getCommandCatalogEntries(executionMap).map((entry) => entry.commandName);
+    for (const path of ["skill", "skills add", "skills edit", "skills remove"]) {
+      expect(paths).toContain(path);
+    }
+  });
+
+  it("requires a skill and offers a persona picker and bounded input", async () => {
+    const { registrationData } = await loadCommandData();
+    const command = registrationData.find((cmd) => cmd.name === "skill") as RegistrationPayload | undefined;
+    for (const name of ["skill", "persona", "input"]) {
+      const option = command?.options?.find((option) => option.name === name);
+      expect(option?.type).toBe(ApplicationCommandOptionType.String);
+      expect(option?.description).toBe(localizedCopy("en-US", `commands.skill.${name}_description`));
+      expect(option?.required ?? false).toBe(name === "skill");
+      if (name === "input") expect(option?.max_length).toBe(SERVER_SKILL_LENGTHS.input);
+      else expect(option?.autocomplete).toBe(true);
     }
   });
 });

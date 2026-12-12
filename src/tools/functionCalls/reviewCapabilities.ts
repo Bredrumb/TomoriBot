@@ -206,7 +206,7 @@ export class ReviewCapabilitiesTool extends BaseTool {
         case "chat":
           return await this.getChatCapabilities(context);
         case "commands":
-          return await this.getSlashCommands();
+          return await this.getSlashCommands(context);
         case "settings":
           return await this.getSettingsCapabilities(context);
         default:
@@ -405,9 +405,16 @@ export class ReviewCapabilitiesTool extends BaseTool {
     };
   }
 
-  private async getSlashCommands(): Promise<ToolResult> {
+  private async getSlashCommands(context: ToolContext): Promise<ToolResult> {
     const { registrationData } = await loadCommandData();
-    const formatted = formatCommandCapabilities(registrationData);
+    const manager = (await resolveRequestingMember(context))?.permissions.has(PermissionsBitField.Flags.ManageGuild);
+    const formatted = formatCommandCapabilities(
+      registrationData.filter(({ name }) => {
+        if (name === "skills") return manager;
+        if (name === "skill") return Boolean(context.guildId);
+        return true;
+      }),
+    );
     log.success(`Generated slash command documentation from ${formatted.totalCommands} registered command paths`);
 
     return {

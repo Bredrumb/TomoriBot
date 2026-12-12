@@ -142,6 +142,7 @@ export async function buildChatTurnContext(turn: ChatTurn): Promise<ChatTurnCont
     disableMessageMetadataContext: false,
     forceReason: incoming.forceReason,
     isManuallyTriggered: incoming.isManuallyTriggered,
+    disableSkill: incoming.manualSkill,
     suppressUserErrors: !turn.shouldSurfaceUserErrors,
     textCredentialSource: turn.textCredentialSource,
     disableAllTools: incoming.isUserImpersonation,
@@ -625,6 +626,7 @@ export async function buildChatTurnContext(turn: ChatTurn): Promise<ChatTurnCont
       lastMessage: history.simplifiedMessages.at(-1),
       manualTrigger:
         !!incoming.isManuallyTriggered &&
+        !incoming.manualSkill &&
         !incoming.sceneTurn &&
         !identityImpersonation &&
         !incoming.reasoningQuery &&

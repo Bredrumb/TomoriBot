@@ -6,6 +6,7 @@ import type { DeliberateToolTriggerTarget } from "@/utils/tools/deliberateToolMo
 // recognize complete key strings, so a built key would read as missing and its lists as deletable.
 export const DELIBERATE_TOOL_PACK_KEYS = {
   dice: "tools.intent_packs.deliberate.dice",
+  skill: "tools.intent_packs.deliberate.skill",
   image: "tools.intent_packs.deliberate.image",
   video: "tools.intent_packs.deliberate.video",
   voice: "tools.intent_packs.deliberate.voice",

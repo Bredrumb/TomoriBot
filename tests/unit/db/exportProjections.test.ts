@@ -5,9 +5,11 @@ import { V2_CONFIG_EXCLUSIONS, personalConfigExportSchema, workspaceConfigExport
 import { ExportRepository } from "@/utils/db/repositories/ExportRepository";
 
 const queryLog: string[] = [];
+const skills = [{ name: "Recap", purpose: "", prompt: "Recap {input}" }];
 
 const workspaceRow: Record<string, unknown> = {
   server_id: 42,
+  skills,
   llm_temperature: 0.7,
   thinking_level: "medium",
   llm_disabled_params: ["temperature"],
@@ -150,7 +152,9 @@ describe("v2 config export projections", () => {
       "speech",
       "access",
       "nudges",
+      "skills",
     ]);
+    expect(result.data.data.skills?.entries).toEqual(skills);
     expect(result.data.data.chat?.system_prompt).toBe("Portable system prompt");
     expect(result.data.data.capabilities?.self_debug_enabled).toBe(true);
     expect(result.data.data.memory?.stm_categories).toEqual([

@@ -357,6 +357,24 @@ TomoriBot 当前注册的全部斜杠指令，由与 Discord 注册所用的同�
 |---|---|
 | `/setup` | 开始初始设置流程。配置 AI 提供方和人格。 |
 
+## `/skill`
+
+Run a saved server skill on the recent conversation.
+
+| 指令 | 摘要 |
+|---|---|
+| `/skill` | Run a saved server skill on the recent conversation. |
+
+## `/skills`
+
+Manage saved prompts for this server. Requires Manage Server.
+
+| 指令 | 摘要 |
+|---|---|
+| `/skills add` | Save a new skill for this server. |
+| `/skills edit` | Change a skill's name, prompt, or when I can use it. |
+| `/skills remove` | Choose server skills to delete. |
+
 ## `/stats`
 
 查看用量统计

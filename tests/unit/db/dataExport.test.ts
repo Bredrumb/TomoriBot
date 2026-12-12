@@ -217,8 +217,7 @@ describe("v2 section semantics", () => {
   });
 
   it("covers every v1 table field exactly once or records it as excluded", () => {
-    // Natural Nudges postdates v1 files, so no v1 table can own its section.
-    const V2_ONLY_SECTIONS = new Set(["nudges"]);
+    const V2_ONLY_SECTIONS = new Set(["nudges", "skills"]);
     const expected = new Set<string>();
     const expectedExcluded = new Set<string>();
     let expectedClaimCount = 0;

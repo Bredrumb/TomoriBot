@@ -19,6 +19,7 @@ import { ragRepository } from "./RagRepository";
 import { serverMemoryRepository } from "./ServerMemoryRepository";
 import { serverRepository } from "./ServerRepository";
 import { serverScheduleRepository } from "./ServerScheduleRepository";
+import { skillRepository } from "./SkillRepository";
 import { statRepository } from "./StatRepository";
 import { toolRepository } from "./ToolRepository";
 import { userRepository } from "./UserRepository";
@@ -47,6 +48,7 @@ export {
   serverMemoryRepository,
   serverRepository,
   serverScheduleRepository,
+  skillRepository,
   statRepository,
   toolRepository,
   userRepository,

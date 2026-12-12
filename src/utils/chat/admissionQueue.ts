@@ -403,6 +403,7 @@ async function evaluateLockedChannelAdmission(
       textQuotaTriggerKey,
       textQuotaUserDiscId,
       manualSystemPrompt: incoming.manualSystemPrompt,
+      manualSkill: incoming.manualSkill,
       manualPrefill: incoming.manualPrefill,
       shouldSurfaceUserErrors,
       injectedContextItems: incoming.injectedContextItems,

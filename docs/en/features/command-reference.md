@@ -357,6 +357,24 @@ Start the initial setup process. Configure AI provider and personality.
 |---|---|
 | `/setup` | Start the initial setup process. Configure AI provider and personality. |
 
+## `/skill`
+
+Run a saved server skill on the recent conversation.
+
+| Command | Summary |
+|---|---|
+| `/skill` | Run a saved server skill on the recent conversation. |
+
+## `/skills`
+
+Manage saved prompts for this server. Requires Manage Server.
+
+| Command | Summary |
+|---|---|
+| `/skills add` | Save a new skill for this server. |
+| `/skills edit` | Change a skill's name, prompt, or when I can use it. |
+| `/skills remove` | Choose server skills to delete. |
+
 ## `/stats`
 
 View usage statistics

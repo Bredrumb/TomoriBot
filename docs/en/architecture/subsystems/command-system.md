@@ -252,6 +252,8 @@ Persistence is described in
 - `roll`
 - `scheduled-task`
 - `setup`
+- `skill`
+- `skills`
 - `stats`
 - `status`
 - `support`

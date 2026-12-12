@@ -357,6 +357,24 @@ TRPGやロールプレイのためにサイコロを振ります。
 |---|---|
 | `/setup` | 初期設定プロセスを開始します。AIプロバイダーとパーソナリティを設定します。 |
 
+## `/skill`
+
+Run a saved server skill on the recent conversation.
+
+| コマンド | 概要 |
+|---|---|
+| `/skill` | Run a saved server skill on the recent conversation. |
+
+## `/skills`
+
+Manage saved prompts for this server. Requires Manage Server.
+
+| コマンド | 概要 |
+|---|---|
+| `/skills add` | Save a new skill for this server. |
+| `/skills edit` | Change a skill's name, prompt, or when I can use it. |
+| `/skills remove` | Choose server skills to delete. |
+
 ## `/stats`
 
 使用統計を表示します
