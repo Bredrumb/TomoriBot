@@ -1,3 +1,5 @@
+import * as openRouterCapabilities from "@/utils/cache/openrouterCapabilityCache";
+import * as blocks from "@/utils/cache/personaUserBlockCache";
 import { afterEach, beforeAll, describe, expect, it, spyOn } from "bun:test";
 import { createHash } from "node:crypto";
 import type { Client } from "discord.js";
@@ -184,7 +186,8 @@ describe("NovelAI prompt inspection credentials", () => {
       spyOn(userCache, "getCachedPrivacyLevel").mockResolvedValue(0),
       spyOn(userCache, "getCachedBlacklistStatus").mockResolvedValue(false),
       spyOn(userNamingRepository, "loadPreferences").mockResolvedValue(new Map()),
-      spyOn(userRepository, "isBlacklisted").mockResolvedValue(false),
+      spyOn(userRepository, "getBlacklistedMemberIds").mockResolvedValue([]),
+      spyOn(blocks, "getCachedActiveBlocksForPersona").mockResolvedValue([]),
       spyOn(participants, "prepareParticipantContext").mockResolvedValue(prepared),
       spyOn(contextBuilder, "buildContext").mockImplementation(async (params) => {
         inspectedHistoryStart = params.simplifiedMessageHistory[0]?.id;
@@ -239,6 +242,8 @@ describe("NovelAI prompt inspection credentials", () => {
     const user = { id: "user-1", bot: false, username: "Mirri", displayName: "Mirri" };
     const message = {
       id: "message-1",
+      client,
+      reactions: { cache: new Map() },
       author: user,
       content: "",
       attachments: new Map(),
@@ -260,7 +265,7 @@ describe("NovelAI prompt inspection credentials", () => {
     let fetchedMessages = new Map([[message.id, message]]);
     const request = {
       client,
-      guild: { id: "guild-1", name: "Test guild" },
+      guild: { id: "guild-1", name: "Test guild", members: { fetch: async () => null } },
       channel: {
         id: "channel-1",
         name: "test",
@@ -306,6 +311,10 @@ describe("NovelAI prompt inspection credentials", () => {
     });
     restores.push(() => fetch.mockRestore());
     const snapshots = [];
+    const costPreview = await assemblePromptInspection({ ...request, costCredentialSource: "server" });
+    expect(costPreview?.answeringState.llm.llm_provider).toBe("novelai");
+    expect(costPreview?.novelaiRequest).toBeUndefined();
+    expect(seenKeys).toEqual([]);
     await refreshNovelAISubscription("server-key");
     await refreshNovelAISubscription("personal-key");
     seenKeys.length = 0;
@@ -445,6 +454,26 @@ describe("NovelAI prompt inspection credentials", () => {
       includeTools: true,
     });
     expect(toolsDisabledSnapshot?.toolsData).toEqual([]);
+    using _ready = spyOn(openRouterCapabilities, "isOpenRouterCapabilityCacheReady").mockReturnValue(true);
+    using _catalog = spyOn(openRouterCapabilities, "getOpenRouterCapabilities").mockReturnValue({
+      hasTools: false,
+      seesImages: true,
+      seesVideos: false,
+      supportsStructuredOutput: false,
+    });
+    const withdrawn = {
+      ...budgetPersona,
+      config: { ...budgetPersona.config, tool_use_enabled: true, deliberate_tool_mode: false },
+    };
+    const estimate = await assemblePromptInspection({
+      ...request,
+      tomoriState: withdrawn,
+      selectedPersona: withdrawn,
+      personas: [withdrawn],
+      includeTools: true,
+      costCredentialSource: "server",
+    });
+    expect(estimate?.toolsData).toEqual([]);
     expect(listTools).not.toHaveBeenCalled();
   });
 });

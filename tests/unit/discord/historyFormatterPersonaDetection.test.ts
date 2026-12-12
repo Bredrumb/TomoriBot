@@ -25,6 +25,8 @@ function makeMessage(options: { content: string; authorId: string; username: str
   } as unknown as Message;
 }
 
+const metadata = { minimalNoticeBodies: new Map(), messageProxyIdentitiesByMessageId: new Map() };
+
 describe("formatMessagesForExtraction persona detection", () => {
   let lookup: ReturnType<typeof spyOn<typeof serverRepository, "loadManagedWebhookByChannelAndWebhookId">>;
   beforeEach(() => {
@@ -55,13 +57,13 @@ describe("formatMessagesForExtraction persona detection", () => {
     createPersona({ persona_id: 22, persona_nickname: "Locke", is_alter: true }),
   ];
 
-  test("detects the main persona from messages the bot posted directly", () => {
+  test("detects the main persona from messages the bot posted directly", async () => {
     const messages = [
       makeMessage({ content: "Hello there!", authorId: BOT_USER_ID, username: "TomoriBot" }),
       makeMessage({ content: "Hi Tomori", authorId: "5", username: "Eri" }),
     ];
 
-    const result = formatMessagesForExtraction(messages, personas, BOT_USER_ID);
+    const result = await formatMessagesForExtraction(messages, personas, metadata, BOT_USER_ID);
 
     expect(result.detectedPersonaTomoriIds).toEqual([11]);
   });
@@ -70,7 +72,7 @@ describe("formatMessagesForExtraction persona detection", () => {
     const messages = [makeMessage({ content: "Alter speaking", authorId: "77", username: "Locke", webhookId: "wh-1" })];
 
     await Promise.all(messages.map(verifyMessageWebhook));
-    const result = formatMessagesForExtraction(messages, personas, BOT_USER_ID);
+    const result = await formatMessagesForExtraction(messages, personas, metadata, BOT_USER_ID);
 
     expect(result.detectedPersonaTomoriIds).toEqual([22]);
   });
@@ -83,29 +85,31 @@ describe("formatMessagesForExtraction persona detection", () => {
     ];
 
     await Promise.all(messages.map(verifyMessageWebhook));
-    const result = formatMessagesForExtraction(messages, personas, BOT_USER_ID);
+    const result = await formatMessagesForExtraction(messages, personas, metadata, BOT_USER_ID);
 
     expect([...result.detectedPersonaTomoriIds].sort()).toEqual([11, 22]);
   });
 
-  test("does not attribute ordinary user messages to a persona", () => {
+  test("does not attribute ordinary user messages to a persona", async () => {
     const messages = [makeMessage({ content: "Just a human talking", authorId: "5", username: "Eri" })];
 
-    const result = formatMessagesForExtraction(messages, personas, BOT_USER_ID);
+    const result = await formatMessagesForExtraction(messages, personas, metadata, BOT_USER_ID);
 
     expect(result.detectedPersonaTomoriIds).toEqual([]);
   });
   test("does not import a copied persona name as a persona turn", async () => {
     const message = makeMessage({ content: "copied", authorId: "foreign", username: "Locke", webhookId: "foreign" });
     await verifyMessageWebhook(message);
-    expect(formatMessagesForExtraction([message], personas, BOT_USER_ID).detectedPersonaTomoriIds).toEqual([]);
+    expect(
+      (await formatMessagesForExtraction([message], personas, metadata, BOT_USER_ID)).detectedPersonaTomoriIds,
+    ).toEqual([]);
   });
 
-  test("ignores the bot's own turns when no client id is supplied", () => {
+  test("ignores the bot's own turns when no client id is supplied", async () => {
     const messages = [makeMessage({ content: "Hello there!", authorId: BOT_USER_ID, username: "TomoriBot" })];
 
     // Callers without a client id keep webhook-only detection rather than guessing.
-    const result = formatMessagesForExtraction(messages, personas);
+    const result = await formatMessagesForExtraction(messages, personas, metadata);
 
     expect(result.detectedPersonaTomoriIds).toEqual([]);
   });

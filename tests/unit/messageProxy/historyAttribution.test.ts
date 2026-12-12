@@ -172,6 +172,18 @@ describe("message-proxy history attribution", () => {
     expect(resolved.has("miss")).toBe(false);
   });
 
+  it("stops history when proxy attribution fails and retries before accepting an unindexed webhook", async () => {
+    const loadMessageIdentities = mock(
+      async (): Promise<Map<string, MessageProxyIndexedMessageIdentity> | null> => new Map(),
+    );
+    loadMessageIdentities.mockResolvedValueOnce(null);
+    const dependencies = { getMessageRecord: () => null, getDescriptor: () => null, loadMessageIdentities };
+    const history = [message("retry")];
+    await expect(resolveMessageProxyMessageIdentitiesForHistory(history, dependencies)).rejects.toThrow();
+    expect((await resolveMessageProxyMessageIdentitiesForHistory(history, dependencies)).size).toBe(0);
+    expect(loadMessageIdentities).toHaveBeenCalledTimes(2);
+  });
+
   it("does not repeat DB reads for a confirmed miss", async () => {
     const loadMessageIdentities = mock(async () => new Map<string, MessageProxyIndexedMessageIdentity>());
     const dependencies: MessageProxyHistoryAttributionDependencies = {

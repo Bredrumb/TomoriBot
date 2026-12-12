@@ -1,3 +1,8 @@
+import {
+  getOpenRouterCapabilities,
+  isOpenRouterCapabilityCacheReady,
+  type ModelCapabilities,
+} from "@/utils/cache/openrouterCapabilityCache";
 import type { TomoriState } from "@/types/db/schema";
 
 export function resolveEffectiveOpenRouterModelCodename(tomoriState: TomoriState): string {
@@ -26,4 +31,15 @@ export function resolveEffectiveOpenRouterSeesYouTube(tomoriState: TomoriState):
   }
 
   return isOpenRouterGeminiModelCodename(resolveEffectiveOpenRouterModelCodename(tomoriState));
+}
+
+const OTHER_MODEL_CAPABILITY_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+export function getCachedOpenRouterModelCapabilities(state: TomoriState): ModelCapabilities | undefined {
+  if (state.llm.llm_codename !== "other-model") {
+    return isOpenRouterCapabilityCacheReady() ? getOpenRouterCapabilities(state.llm.llm_codename) : undefined;
+  }
+  const fetchedAt = state.config.other_model_capabilities_fetched_at;
+  if (!fetchedAt || Date.now() - fetchedAt.getTime() >= OTHER_MODEL_CAPABILITY_TTL_MS) return undefined;
+  return state.config.other_model_capabilities ?? undefined;
 }

@@ -81,9 +81,7 @@ export async function resolveMessageProxyMessageIdentitiesForHistory(
   }
 
   const dbIdentities = await dependencies.loadMessageIdentities(dbLookupIds);
-  if (!dbIdentities) {
-    return identities;
-  }
+  if (!dbIdentities) throw new Error("Cannot check webhook sender privacy without the message proxy index");
 
   for (const messageDiscId of dbLookupIds) {
     if (!dbIdentities.has(messageDiscId)) {

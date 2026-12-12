@@ -4,6 +4,7 @@ import type { ChatTurn, GenerationTurnResult } from "@/utils/chat/types";
 import { createSpokenTurn } from "../../helpers/fixtures";
 import {
   recordReunionPresence,
+  readReunionNote,
   ReunionClaimRegistry,
   type ReunionPresenceStore,
   resolveReunionNote,
@@ -118,6 +119,27 @@ describe("ReunionClaimRegistry", () => {
     const next = registry.tryClaim(10, 20);
     expect(next).not.toBeNull();
     if (next) registry.release(next);
+  });
+
+  it("previews a reunion without claiming or consuming the next delivery", async () => {
+    const args = makeResolveArgs(HOST_USER_ID);
+    const clock = makePerUserClockState();
+    const { store } = makePresenceStore({ getUserPersonaReunionInfo: clock.read, recordPresenceSeen: clock.write });
+    const preview = await readReunionNote(
+      {
+        effectivePersona: args.effectivePersona,
+        userId: HOST_USER_ID,
+        triggererName: args.turn.triggererName,
+        personalOffset: 0,
+      },
+      store,
+    );
+    const live = await resolveReunionNote(args, store);
+    expect(preview?.note).toBeTruthy();
+    expect(preview?.note).toBe(live.note);
+    expect(live.presence?.mode).toBe("claimed");
+    expect(clock.writtenUserIds).toEqual([]);
+    await recordReunionPresence(live.presence, emptyResult, store);
   });
 
   it("suppresses a concurrent channel until one successful delivery consumes the reunion", async () => {

@@ -66,3 +66,15 @@ summarizer, or turn automatic summaries off under `/config` > `Behavior` > `Adva
 
 Use `{@userId}` in a summary or category to insert the person's current persona-specific nickname
 when TomoriBot recalls it. See [Prompt Macros](/features/prompt-macros/#refer-to-a-specific-discord-user).
+
+## Posting a conversation summary
+
+Use `/compact` to post a summary in Discord. TomoriBot looks back up to 100 messages in the current
+channel, stopping at the latest `/refresh`. The new summary builds on the most recent one in that
+range and covers later events. This also works when you chose to refresh the conversation as part
+of the previous `/compact`.
+
+The new messages can include forwarded text, saved image and video prompts, and available voice
+transcripts. TomoriBot skips messages from people with Full privacy or on the server blacklist,
+including messages they sent through a linked proxy. Review the earlier summary before reusing it
+because these filters cannot remove facts already included in it.

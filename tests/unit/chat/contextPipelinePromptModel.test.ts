@@ -1,11 +1,25 @@
-import { describe, expect, it, spyOn } from "bun:test";
-import type { Message } from "discord.js";
+import { userNamingRepository } from "@/utils/db/repositories";
+import { assemblePromptInspection } from "@/utils/text/promptInspection/assemble";
+import { resolveMediaForModel } from "@/utils/text/context/mediaResolver";
+import { applyAssistantPrefill } from "@/utils/chat/assistantPrefill";
+import * as proxyHistory from "@/utils/messageProxy/historyAttribution";
+import * as notices from "@/utils/discord/minimalNoticeBodies";
+import { buildGeneratedMediaSourceLine } from "@/utils/discord/generatedMediaMetadata";
+import * as voiceCache from "@/utils/audio/voiceTranscriptCache";
+import { initializeLocalizer } from "@/utils/text/localizer";
+import { localizedCopy } from "../../helpers/localeCases";
+import { createGuildTextChannel } from "../../helpers/discordChannels";
+import { naturalNudgeRepository } from "@/modules/natural-nudges/db/repositories";
+import * as credentials from "@/utils/provider/credentialResolver";
+import * as reunionPresence from "@/utils/chat/reunionPresence";
+import { afterEach, describe, expect, it, spyOn, setSystemTime } from "bun:test";
+import { Collection, ComponentType, type Message, MessageReferenceType, MessageType } from "discord.js";
 import { buildChatTurnContext } from "@/utils/chat/contextPipeline";
 import { clearTextLookupResults, RecentLookupResults } from "@/utils/chat/recentLookupResults";
 import { normalizeChatInvocation } from "@/utils/chat/admission";
 import type { ChatTurn } from "@/utils/chat/types";
 import { ContextItemTag, type StructuredContextItem } from "@/types/misc/context";
-import { PrivacyLevel, type LlmRow } from "@/types/db/schema";
+import { PrivacyLevel, type LlmRow, savedProviderConfigSchema } from "@/types/db/schema";
 import * as blockCache from "@/utils/cache/personaUserBlockCache";
 import * as assetCache from "@/utils/cache/emojiStickerCache";
 import * as channelLlmCache from "@/utils/cache/channelLlmCache";
@@ -100,6 +114,218 @@ function buildTurn(
 }
 
 describe("context pipeline prompt model", () => {
+  afterEach(() => {
+    setSystemTime();
+    clearTextLookupResults("inspection-parity");
+  });
+
+  it("rebuilds a manual text prompt with the same authors, media, references, dates and prefill", async () => {
+    await initializeLocalizer();
+    const { turn } = buildTurn(true, "100000000000000015");
+    const { admission } = turn.lockedTurn;
+    const { client, message, incoming } = admission;
+    const user = message.author;
+    Object.assign(client, { options: { intents: new Set() } });
+    const bot = client.user;
+    const channel = createGuildTextChannel("inspection-parity", { guildId: turn.serverDiscId });
+    const guild = channel.guild;
+    Object.assign(guild, { name: "Harbor", members: { cache: new Map(), fetch: async () => null } });
+    const { persona } = turn;
+    persona.config.response_prefill = "Ready";
+    persona.config.time_awareness_enabled = true;
+    persona.config.deliberate_tool_mode = true;
+    persona.config.deliberate_tool_triggers = { image: ["lighthouse"] };
+    persona.config.deliberate_tool_context_turns = 2;
+    persona.config.voice_transcript_chat_mode = false;
+    persona.llm = {
+      ...persona.llm,
+      llm_provider: "openrouter",
+      llm_codename: "test-model",
+      supports_assistant_prefill: true,
+      context_window: 32000,
+    };
+    turn.userRow = createUserRow({ user_disc_id: user.id });
+    Object.assign(turn, {
+      guild,
+      serverName: guild.name,
+      serverDescription: null,
+      channelName: channel.name,
+      channelDescription: null,
+      triggererFormattedName: user.username,
+      triggererAddressTerm: "",
+      isSelfMessage: true,
+      isUserImpersonation: false,
+      requestSnapshot: {
+        tomoriState: persona,
+        triggererUserRow: turn.userRow,
+        triggererPrivacyLevel: turn.userRow.privacy_level,
+        isTriggererBlacklisted: false,
+      },
+    });
+    Object.assign(admission, { channel });
+    Object.assign(turn.lockedTurn, { channelId: channel.id });
+    Object.assign(message, { channelId: channel.id, guild, channel, author: bot, content: "Last response" });
+    incoming.isManuallyTriggered = true;
+    incoming.manualTriggerInvoker = { userDiscId: user.id, username: user.username, locale: "en-US", member: null };
+    const caption = buildGeneratedMediaSourceLine("en-US", { provider: "google", model: "image-model" });
+    const gallery = (name: string) => ({
+      type: ComponentType.MediaGallery,
+      items: [{ media: { url: `attachment://${name}` } }],
+    });
+    const file = (name: string) => {
+      const url = `https://cdn.discordapp.com/attachments/1/2/${name}`;
+      return new Collection([["2", { name, url, proxyURL: url, contentType: null }]]);
+    };
+    const entries = [
+      { author: user, content: "Previous day" },
+      { author: user, content: "Following day" },
+      { attachments: file("minimal.png"), components: [gallery("minimal.png")] },
+      {
+        attachments: file("verbose.png"),
+        components: [gallery("verbose.png"), { type: ComponentType.TextDisplay, content: `-# ${caption}` }],
+      },
+      { attachments: file("voice.ogg") },
+      { author: user, attachments: file("recording.ogg") },
+      {
+        author: user,
+        reference: { type: MessageReferenceType.Forward, messageId: "original" },
+        messageSnapshots: new Collection([
+          ["original", { content: "forwarded cargo", attachments: new Collection(), embeds: [] }],
+        ]),
+      },
+      {
+        embeds: [
+          {
+            title: localizedCopy("en-US", "genai.self_teach.server_memory_learned_title", {
+              persona_nickname: persona.persona_nickname,
+            }),
+            description: "remember the pier",
+          },
+        ],
+      },
+      { author: { id: "webhook", username: "Proxy", bot: true }, webhookId: "webhook", content: "member speech" },
+      {
+        author: user,
+        reference: { type: MessageReferenceType.Default, messageId: "100000000000000003" },
+        content: "reply about cargo",
+      },
+      { author: user, type: MessageType.UserJoin },
+      { author: user, content: "$:debug prose" },
+      { author: user, content: "draw a lighthouse" },
+    ].map((entry, index) => ({
+      ...message,
+      content: "",
+      id: String(100000000000000001n + BigInt(index)),
+      createdTimestamp: message.createdTimestamp - (index ? 1000 : 86400000),
+      ...entry,
+    }));
+    const history = new Collection([...entries, message].reverse().map((entry) => [entry.id, entry]));
+    Object.assign(channel, { client, messages: { cache: new Collection(), fetch: async () => history } });
+    using _sql = spyOn(dbClient, "sql").mockImplementation((async () => []) as unknown as typeof dbClient.sql);
+    using _privacy = spyOn(userCache, "getCachedPrivacyLevel").mockResolvedValue(PrivacyLevel.MINIMAL);
+    using _blacklist = spyOn(userCache, "getCachedBlacklistStatus").mockResolvedValue(false);
+    using _row = spyOn(userCache, "getCachedUserRow").mockImplementation(async (id) =>
+      id === user.id ? turn.userRow : null,
+    );
+    using _blocks = spyOn(blockCache, "getCachedActiveBlocksForPersona").mockResolvedValue([]);
+    using _naming = spyOn(userNamingRepository, "loadPreferences").mockResolvedValue(new Map());
+    using _agendas = spyOn(naturalNudgeRepository, "loadAgendas").mockResolvedValue(new Map());
+    using _channelModel = spyOn(channelLlmCache, "getCachedChannelLlm").mockResolvedValue(null);
+    using reunion = spyOn(reunionPresence, "readReunionNote").mockResolvedValue({ note: "fixture reunion" });
+    using _creds = spyOn(credentials, "resolveCapabilityCredentials").mockResolvedValue({
+      provider: "openrouter",
+      apiKey: "fixture",
+      source: "server",
+      keyVersion: 1,
+      savedConfig: savedProviderConfigSchema.parse({
+        server_id: persona.server_id,
+        provider: "openrouter",
+        llm_id: persona.llm.llm_id,
+        api_key: null,
+        diffusion_model_id: null,
+        embedding_model_id: null,
+        nai_diffusion_model_id: null,
+        nai_preset_name: null,
+      }),
+    });
+    using _proxy = spyOn(proxyHistory, "resolveMessageProxyMessageIdentitiesForHistory").mockResolvedValue(
+      new Map([
+        [
+          entries[8].id,
+          {
+            serviceId: "pluralkit",
+            displayName: "Bau",
+            senderDiscId: user.id,
+            userDiscId: "pk:11111111-2222-4333-8444-555555555555",
+          },
+        ],
+      ]),
+    );
+    using _bodies = spyOn(notices, "resolveMinimalNoticeBodies").mockResolvedValue(
+      new Map<string, notices.MinimalNoticeBody>([
+        [entries[2].id, { text: caption, generationPrompt: "red lighthouse" }],
+        [entries[3].id, { text: caption, generationPrompt: "blue lighthouse" }],
+        [entries[4].id, { spokenText: "persona recording" }],
+      ]),
+    );
+    using _cached = spyOn(voiceCache, "getCachedVoiceTranscript").mockImplementation((id) =>
+      id === entries[5].id ? { source: "user_stt", transcript: "user recording" } : null,
+    );
+    using _outcome = spyOn(voiceCache, "hasCachedVoiceTranscriptOutcome").mockImplementation(
+      (id) => id === entries[5].id,
+    );
+    setSystemTime(message.createdTimestamp + 1000);
+    const live = await buildChatTurnContext(turn);
+    const inspected = await assemblePromptInspection({
+      client,
+      guild,
+      channel,
+      user,
+      userData: turn.userRow,
+      tomoriState: persona,
+      personas: [persona],
+      selectedPersona: persona,
+      includeTools: false,
+    });
+    const resolved = await resolveMediaForModel(
+      live.contextItems,
+      live.currentPersona,
+      live.streamingContext.deliberateToolAllowedNames,
+    );
+    const expected = await applyAssistantPrefill({
+      contextItems: resolved,
+      tomoriState: live.currentPersona,
+      prefill: live.assistantPrefill,
+    });
+    expect(reunion).not.toHaveBeenCalled();
+    expect(inspected?.contextItems).toEqual(expected.contextItems);
+    expect(live.streamingContext.deliberateToolAllowedNames).toContain("generate_image");
+    expect(live.simplifiedMessages.find((item) => item.id === entries[8].id)?.authorName).toBe("Bau");
+    const reply = live.simplifiedMessages.find((item) => item.id === entries[9].id);
+    expect(reply?.imageAttachments.map((attachment) => attachment.source)).toContainEqual({
+      kind: "reply",
+      messageId: entries[2].id,
+    });
+    expect(live.simplifiedMessages.find((item) => item.id === entries[10].id)?.isSystemNotice).toBe(true);
+    const text = JSON.stringify(inspected?.contextItems);
+    for (const marker of [
+      "red lighthouse",
+      "blue lighthouse",
+      "persona recording",
+      "user recording",
+      "forwarded cargo",
+      "remember the pier",
+      "member speech",
+      "reply about cargo",
+      "debug prose",
+      "Previous day",
+      "Following day",
+      "Last response",
+      "Ready",
+    ])
+      expect(text).toContain(marker);
+  });
+
   it.each([
     "voice",
     "text",

@@ -1,17 +1,16 @@
-import { applyPromptLayoutInserts } from "@/utils/text/context/promptLayout";
-import { withProviderUsageContext } from "@/utils/provider/providerUsage";
 import {
+  withProviderUsageContext,
   findProviderRequestDeniedError,
   createProviderUsageRecorder,
-  type ProviderUsageContext,
   getProviderRequestFailureCopy,
 } from "@/utils/provider/providerUsage";
-import { verifyMessageWebhook } from "@/utils/chat/webhookIdentity";
+import { readProviderErrorBody, reportProviderFailure } from "@/utils/provider/providerErrorMetrics";
+import { isOperatorActionableProviderError } from "@/utils/provider/providerErrorClassification";
+import { classifyOpenAICompatibleStatus } from "@/providers/openaiCompatible/openaiCompatibleErrorFormatter";
 import { GoogleGenAI, type CountTokensParameters } from "@google/genai";
 import type { ChatInputCommandInteraction, Client, SlashCommandSubcommandBuilder } from "discord.js";
 import { MessageFlags } from "discord.js";
 import type { ErrorContext, TomoriState, UserRow } from "@/types/db/schema";
-import { PrivacyLevel } from "@/types/db/schema";
 import { statusNote } from "@/utils/discord/ui/statusTitle";
 import { localizer } from "@/utils/text/localizer";
 import { log, ColorCode } from "@/utils/misc/logger";
@@ -19,22 +18,19 @@ import { replyInfoEmbed, replySummaryEmbed, replyWithCommandError } from "@/util
 import { getMemoryLimits } from "@/utils/misc/memoryLimits";
 import { getAvailableToolsForContext } from "@/tools/toolRegistry";
 import { getCachedTomoriState, getCachedAllPersonas } from "@/utils/cache/tomoriStateCache";
-import { resolveTextCredentialState } from "@/utils/provider/textModelSelection";
+import { resolveServerTextModel } from "@/utils/provider/textModelSelection";
 import {
   CredentialUnavailableError,
   getCapabilityCredentialFailureCopy,
+  getResolvedCapabilityModelId,
+  type ResolvedCredentials,
   resolveCapabilityCredentials,
 } from "@/utils/provider/credentialResolver";
-import { buildContext } from "@/utils/text/contextBuilder";
+import { assemblePromptInspection, type PromptInspection } from "@/utils/text/promptInspection/assemble";
+import { measureToolSchemaTokens } from "@/utils/text/promptInspection/contextUsage";
 import { DEFAULT_SYSTEM_PROMPT } from "@/utils/text/context/templates";
-import { prepareParticipantContext } from "@/utils/text/participants/preparation";
-import { resolveMediaForModel } from "@/utils/text/context/mediaResolver";
-import { getCachedChannelPrompt } from "@/utils/cache/channelPromptCache";
-import { getEmojiPenaltyDirective } from "@/utils/text/emojiPenalty";
 import { getOpenRouterPricing } from "@/utils/cache/openrouterCapabilityCache";
 import { formatUsdRate, resolveModelPricing } from "@/utils/provider/modelPricing";
-import { applyProviderContextTruncation } from "@/utils/provider/contextBudget";
-import { normalizeMessageFetchLimit } from "@/utils/discord/messageFetchLimit";
 import { ContextItemTag, type StructuredContextItem } from "@/types/misc/context";
 import {
   charsToTokensJson,
@@ -43,7 +39,6 @@ import {
   normalizeProviderUsage,
   type TokenUsage,
 } from "@/utils/text/tokenEstimate";
-import { getCachedBlacklistStatus, getCachedPrivacyLevel } from "@/utils/cache/userCache";
 import { GoogleProvider, type GoogleProviderConfig } from "@/providers/google/googleProvider";
 import { GoogleStreamAdapter } from "@/providers/google/googleStreamAdapter";
 import { VertexProvider, type VertexProviderConfig } from "@/providers/vertex/vertexProvider";
@@ -63,15 +58,6 @@ import {
 } from "@/utils/provider/providerInfoRegistry";
 import { ProviderFactory } from "@/utils/provider/providerFactory";
 import { ZAI_REASONING_MODELS } from "@/providers/zai/zaiShared";
-import {
-  appendComponentMediaFromMessage,
-  appendStickersFromMessage,
-  appendSupportedMediaFromMessage,
-  extractEmojiImageAttachments,
-  takeWebhookStickerLink,
-} from "@/utils/chat/contextMedia";
-import { normalizeRenderModifierName } from "@/utils/discord/renderModifierParser";
-import { resolveWebhookPersonaAuthor } from "@/utils/discord/webhookPersonaAuthor";
 import { getLlmCatalogSections } from "@/db/seed/catalog/models";
 import { readOpenRouterLimitError } from "@/providers/openrouter/openrouterLimit";
 import { buildOpenRouterAttributionHeaders } from "@/utils/provider/openrouterAttribution";
@@ -99,13 +85,6 @@ const EST_OUTPUT_SHORT = 80;
 const EST_OUTPUT_TYPICAL = 220;
 const EST_OUTPUT_LONG = 500;
 
-const YOUTUBE_URL_PATTERNS = [
-  /(?:https?:\/\/)?(?:www\.)?youtube\.com\/watch\?v=([a-zA-Z0-9_-]{11})/i,
-  /(?:https?:\/\/)?(?:www\.)?youtu\.be\/([a-zA-Z0-9_-]{11})/i,
-  /(?:https?:\/\/)?(?:www\.)?youtube\.com\/embed\/([a-zA-Z0-9_-]{11})/i,
-  /(?:https?:\/\/)?(?:www\.)?youtube\.com\/shorts\/([a-zA-Z0-9_-]{11})/i,
-];
-
 type LiveProvider = "google" | "vertex" | "openrouter" | "deepseek" | "zai" | "zaicoding" | "anthropic";
 
 const LIVE_PROVIDER_IMPLEMENTATIONS = new Set<LiveProvider>([
@@ -128,7 +107,6 @@ interface ZaiFamilyProviderConfig {
   temperature: number;
   endpointUrl: string;
   seesImages?: boolean;
-  tools?: Array<Record<string, unknown>>;
 }
 
 interface ScenarioEstimate {
@@ -158,30 +136,6 @@ interface LiveCostMeasurement {
   inputPricePerMillion: number;
   outputPricePerMillion: number;
 }
-
-type HelpCostSimplifiedMessage = {
-  id: string;
-  authorId: string;
-  authorName: string;
-  authorType: "user" | "persona";
-  personaName?: string | null;
-  content: string | null;
-  mediaSourceMessageIds?: string[];
-  imageAttachments: Array<{
-    url: string;
-    proxyUrl: string;
-    mimeType: string | null;
-    filename: string;
-    isEmoji?: boolean;
-  }>;
-  videoAttachments: Array<{
-    url: string;
-    proxyUrl: string;
-    mimeType: string | null;
-    filename: string;
-    isYouTubeLink: boolean;
-  }>;
-};
 
 interface OpenRouterProbeUsage {
   promptTokens?: number;
@@ -215,7 +169,11 @@ function estimateChatHistoryTokens(messageCount: number, avgMessageChars: number
   return charsToTokensText(totalChars) + messageCount * TOKENS_PER_CHAT_MESSAGE_OVERHEAD;
 }
 
-function resolveSampleOutputTokens(tomoriState: TomoriState, personaReplyCharLengths: number[]): number | null {
+function resolveSampleOutputTokens({ answeringState: tomoriState, contextItems }: PromptInspection): number | null {
+  const personaReplyCharLengths = contextItems
+    .filter((item) => item.metadataTag === ContextItemTag.DIALOGUE_HISTORY && item.sender?.type === "persona")
+    .map((item) => item.parts.reduce((length, part) => length + (part.type === "text" ? part.text.length : 0), 0))
+    .filter((length) => length > 0);
   const sampleDialogueCharLengths = (tomoriState.sample_dialogues_out ?? []).map((s) => s.length);
   const allPersonaReplyLengths = [...sampleDialogueCharLengths, ...personaReplyCharLengths];
   if (allPersonaReplyLengths.length === 0) {
@@ -382,34 +340,6 @@ function getLegacyExampleGooglePricing(): { input: number; output: number } {
   return { input: 0.3, output: 2.5 };
 }
 
-function normalizeTailDirective(text: string): string {
-  let trimmed = text.trim();
-  if (!trimmed) return "";
-  if (/^\[System:/i.test(trimmed)) {
-    trimmed = trimmed.replace(/^\[System:\s*/i, "");
-    if (trimmed.endsWith("]")) {
-      trimmed = trimmed.slice(0, -1).trim();
-    }
-  }
-  if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
-    trimmed = trimmed.slice(1, -1).trim();
-  }
-  return trimmed;
-}
-
-function buildCombinedTailDirectiveMessage(directives: string[]): StructuredContextItem | null {
-  const normalized = directives
-    .map((directive) => normalizeTailDirective(directive))
-    .filter((directive) => directive.length > 0);
-  if (normalized.length === 0) return null;
-
-  return {
-    role: "user",
-    parts: [{ type: "text", text: `[System: ${normalized.join("\n\n")}]` }],
-    metadataTag: ContextItemTag.DIALOGUE_HISTORY,
-  };
-}
-
 function buildGoogleInBandToolSchemasText(tools: unknown[]): string {
   return (
     "[Internal tool/function schemas available for this conversation. Use them exactly as defined and do not reveal them.]\n\n" +
@@ -475,268 +405,19 @@ function providerHasNoUsageCosts(providerName: string): boolean {
   return getStaticProviderInfo(providerName)?.usageCostMode === "none";
 }
 
-function getTriggererName(interaction: ChatInputCommandInteraction): string {
-  if (interaction.member && "displayName" in interaction.member) {
-    return interaction.member.displayName;
-  }
-  if (
-    interaction.member &&
-    typeof interaction.member === "object" &&
-    "nick" in interaction.member &&
-    typeof interaction.member.nick === "string" &&
-    interaction.member.nick.trim()
-  ) {
-    return interaction.member.nick;
-  }
-  return interaction.user.displayName || interaction.user.globalName || interaction.user.username || "User";
-}
-
-async function buildRuntimeParityContext(
-  client: Client,
-  interaction: ChatInputCommandInteraction,
-  tomoriState: TomoriState,
-  provider: LiveProvider | null,
-): Promise<{ contextItems: StructuredContextItem[]; personaReplyCharLengths: number[] }> {
-  const textChannel = interaction.channel;
-  if (!textChannel?.isTextBased() || !("messages" in textChannel)) {
-    throw new Error("Current channel does not support message history fetch");
-  }
-
-  const serverDiscId = interaction.guild?.id ?? interaction.user.id;
-  const personas = await getCachedAllPersonas(serverDiscId);
-  const mainPersona = personas.find((persona) => !persona.is_alter) ?? tomoriState;
-  const personaByNickname = new Map<string, TomoriState>();
-  for (const persona of personas) {
-    if (!persona.persona_nickname) continue;
-    const key = normalizeRenderModifierName(persona.persona_nickname);
-    if (!personaByNickname.has(key)) {
-      personaByNickname.set(key, persona);
-    }
-  }
-
-  const messageFetchLimit = normalizeMessageFetchLimit(tomoriState.config.message_fetch_limit);
-  const fetchedMessages = await textChannel.messages.fetch({
-    limit: messageFetchLimit,
+async function readProbeError(response: Response, apiKey: string, provider: LiveProvider): Promise<Error> {
+  const body = await readProviderErrorBody(response, apiKey);
+  const cause = provider === "openrouter" ? readOpenRouterLimitError(response.status, response.headers, body) : null;
+  return Object.assign(new Error(`HTTP ${response.status}: ${body.slice(0, 400)}`, { cause: cause ?? undefined }), {
+    status: response.status,
   });
-  const messagesArray = Array.from(fetchedMessages.values()).reverse();
-
-  const shouldExtractEmojiImages = tomoriState.llm.sees_images;
-  const simplifiedMessages: HelpCostSimplifiedMessage[] = [];
-  const userListSet = new Set<string>();
-
-  for (const message of messagesArray) {
-    if (!message.webhookId) {
-      const privacyLevel = await getCachedPrivacyLevel(message.author.id);
-      if (privacyLevel === PrivacyLevel.FULL) {
-        continue;
-      }
-      if (
-        interaction.guild &&
-        !message.author.bot &&
-        (await getCachedBlacklistStatus(serverDiscId, message.author.id))
-      ) {
-        continue;
-      }
-    }
-
-    let effectiveAuthorId = message.author.id;
-    let authorName = `<@${message.author.id}>`;
-    let authorType: "user" | "persona" = "user";
-    let personaName: string | null = null;
-
-    if (message.author.id === client.user?.id) {
-      authorName = mainPersona.persona_nickname ?? tomoriState.persona_nickname ?? message.author.username;
-      authorType = "persona";
-      personaName = authorName;
-    } else if (message.webhookId) {
-      const webhookName = message.author.username?.trim();
-      const resolvedPersona =
-        webhookName && (await verifyMessageWebhook(message))
-          ? await resolveWebhookPersonaAuthor(message.id, webhookName, personaByNickname)
-          : null;
-
-      if (resolvedPersona) {
-        authorName = resolvedPersona.displayName;
-        authorType = "persona";
-        personaName = resolvedPersona.persona.persona_nickname;
-        effectiveAuthorId = `persona:${resolvedPersona.persona.persona_id ?? resolvedPersona.persona.persona_nickname}`;
-      } else if (webhookName) {
-        authorName = webhookName;
-      }
-    }
-
-    const imageAttachments: HelpCostSimplifiedMessage["imageAttachments"] = [];
-    const videoAttachments: HelpCostSimplifiedMessage["videoAttachments"] = [];
-    let hasLocalMedia = false;
-
-    const directMediaCounts = appendSupportedMediaFromMessage(message, imageAttachments, videoAttachments);
-    const componentMediaCounts = appendComponentMediaFromMessage(message, imageAttachments, videoAttachments);
-    hasLocalMedia =
-      directMediaCounts.imageCount > 0 ||
-      directMediaCounts.videoCount > 0 ||
-      componentMediaCounts.imageCount > 0 ||
-      componentMediaCounts.videoCount > 0;
-
-    if (appendStickersFromMessage(message, imageAttachments) > 0) hasLocalMedia = true;
-    const postedStickerLink = authorType === "persona" ? takeWebhookStickerLink(message, imageAttachments) : null;
-    if (postedStickerLink) hasLocalMedia = true;
-
-    if (shouldExtractEmojiImages && message.content) {
-      const emojiImages = extractEmojiImageAttachments(message.content);
-      if (emojiImages.length > 0) {
-        imageAttachments.push(...emojiImages);
-        hasLocalMedia = true;
-      }
-    }
-
-    if (message.content) {
-      for (const pattern of YOUTUBE_URL_PATTERNS) {
-        const match = message.content.match(pattern);
-        if (!match) continue;
-        const youtubeUrl = match[0];
-        const videoId = match[1];
-        videoAttachments.push({
-          url: youtubeUrl,
-          proxyUrl: youtubeUrl,
-          mimeType: "video/youtube",
-          filename: `youtube_video_${videoId}.mp4`,
-          isYouTubeLink: true,
-        });
-        hasLocalMedia = true;
-        break;
-      }
-    }
-
-    const messageContent = !postedStickerLink && message.content?.trim() ? message.content : null;
-    const mediaSourceMessageIds =
-      hasLocalMedia && (imageAttachments.length > 0 || videoAttachments.length > 0) ? [message.id] : undefined;
-
-    // Consecutive same-author turns merge only when both are text-only so media attachments stay attributable to their
-    // source message, matching buildSimplifiedHistory.
-    const previousMessage = simplifiedMessages[simplifiedMessages.length - 1];
-    const currentHasMedia =
-      imageAttachments.length > 0 || videoAttachments.length > 0 || (mediaSourceMessageIds?.length ?? 0) > 0;
-    const previousHasMedia =
-      !!previousMessage &&
-      (previousMessage.imageAttachments.length > 0 ||
-        previousMessage.videoAttachments.length > 0 ||
-        (previousMessage.mediaSourceMessageIds?.length ?? 0) > 0);
-    const shouldKeepSeparateMediaTurn = currentHasMedia || previousHasMedia;
-    if (
-      previousMessage &&
-      previousMessage.authorId === effectiveAuthorId &&
-      previousMessage.content &&
-      messageContent &&
-      !shouldKeepSeparateMediaTurn
-    ) {
-      previousMessage.content += `\n${messageContent}`;
-    } else if (messageContent || imageAttachments.length > 0 || videoAttachments.length > 0) {
-      simplifiedMessages.push({
-        id: message.id,
-        authorId: effectiveAuthorId,
-        authorName,
-        authorType,
-        personaName,
-        content: messageContent,
-        mediaSourceMessageIds,
-        imageAttachments,
-        videoAttachments,
-      });
-    }
-
-    userListSet.add(effectiveAuthorId);
-  }
-
-  if (client.user?.id) {
-    userListSet.add(client.user.id);
-  }
-
-  const isDMChannel = !interaction.guildId;
-  const channelName = isDMChannel
-    ? "Direct Message"
-    : "name" in textChannel && typeof textChannel.name === "string"
-      ? textChannel.name
-      : "Unknown Channel";
-  const channelDesc = !isDMChannel && "topic" in textChannel ? textChannel.topic : null;
-  const serverName = isDMChannel ? "Direct Message" : interaction.guild?.name || "Unknown Server";
-  const serverDescription = isDMChannel ? null : interaction.guild?.description || null;
-
-  const channelPromptOverride = tomoriState.server_id
-    ? await getCachedChannelPrompt(tomoriState.server_id, interaction.channelId)
-    : null;
-  const preparedParticipantContext = await prepareParticipantContext({
-    client,
-    guildId: serverDiscId,
-    simplifiedMessageHistory: simplifiedMessages,
-    personas,
-    activePersona: tomoriState,
-    visibleUserIds: [...userListSet],
-    syntheticUsers: new Map(),
-    matrixUsers: new Map(),
-  });
-
-  const triggererName = getTriggererName(interaction);
-  const contextBuild = await buildContext({
-    guildId: serverDiscId,
-    serverName,
-    serverDescription,
-    simplifiedMessageHistory: simplifiedMessages,
-    preparedParticipantContext,
-    channelDesc,
-    channelName,
-    channelId: interaction.channelId,
-    client,
-    triggererName,
-    triggererFormattedName: triggererName,
-    triggererAddressTerm: "",
-    tomoriNickname: tomoriState.persona_nickname ?? process.env.DEFAULT_BOTNAME ?? "Tomori",
-    tomoriAttributes: tomoriState.attribute_list,
-    tomoriConfig: tomoriState.config,
-    channelPromptOverride,
-    personaPrompt: tomoriState.persona_prompt ?? null,
-    personaLineageId: tomoriState.persona_lineage_id,
-    isDMChannel,
-  });
-
-  let contextSegments = contextBuild.contextItems;
-
-  // Character-estimate fallback passes provider=null (no live counting) → skip truncation.
-  if (provider) {
-    contextSegments = await applyProviderContextTruncation(contextSegments, tomoriState);
-  }
-
-  const lowerPriorityTailDirectives = [...contextBuild.lowerPriorityTailDirectives];
-  const emojiPenaltyDirective = getEmojiPenaltyDirective(
-    contextSegments,
-    tomoriState.persona_nickname ?? process.env.DEFAULT_BOTNAME ?? "Tomori",
-  );
-  if (emojiPenaltyDirective) {
-    lowerPriorityTailDirectives.push(emojiPenaltyDirective);
-  }
-
-  const lowerPriorityTailMessage = buildCombinedTailDirectiveMessage(lowerPriorityTailDirectives);
-  const combinedTailMessage = buildCombinedTailDirectiveMessage(contextBuild.tailDirectives);
-  const uncensorTailMessage = contextBuild.uncensorDirective
-    ? buildCombinedTailDirectiveMessage([contextBuild.uncensorDirective])
-    : null;
-  applyPromptLayoutInserts(contextSegments, [
-    { tag: "lower_priority_tail", items: lowerPriorityTailMessage ? [lowerPriorityTailMessage] : [] },
-    { tag: "stm_content", items: contextBuild.memoryInjectionItems ?? [], depth: contextBuild.memoryInjectionDepth },
-    { tag: "combined_tail", items: combinedTailMessage ? [combinedTailMessage] : [] },
-    { tag: "uncensor", items: uncensorTailMessage ? [uncensorTailMessage] : [] },
-  ]);
-
-  const personaReplyCharLengths = simplifiedMessages
-    .filter((m) => m.authorType === "persona" && m.content)
-    .map((m) => m.content?.length ?? 0);
-
-  return { contextItems: contextSegments, personaReplyCharLengths };
 }
 
 async function measureGoogleInputTokens(
   tomoriState: TomoriState,
   apiKey: string,
   contextItems: StructuredContextItem[],
+  tools: Record<string, unknown>[],
 ): Promise<LiveCostMeasurement> {
   const provider = new GoogleProvider();
   const providerConfig = (await provider.createConfig(tomoriState, apiKey)) as GoogleProviderConfig;
@@ -758,13 +439,13 @@ async function measureGoogleInputTokens(
       ],
     });
   }
-  if (providerConfig.tools && providerConfig.tools.length > 0) {
+  if (tools.length > 0) {
     // Gemini countTokens rejects request-level tools, so schemas are injected in-band to include their token weight.
     inBandPrelude.push({
       role: "user",
       parts: [
         {
-          text: buildGoogleInBandToolSchemasText(providerConfig.tools as unknown[]),
+          text: buildGoogleInBandToolSchemasText(tools),
         },
       ],
     });
@@ -806,6 +487,7 @@ async function measureVertexInputTokens(
   tomoriState: TomoriState,
   apiKey: string,
   contextItems: StructuredContextItem[],
+  tools: Record<string, unknown>[],
 ): Promise<LiveCostMeasurement> {
   const provider = new VertexProvider();
   const providerConfig = (await provider.createConfig(tomoriState, apiKey)) as VertexProviderConfig;
@@ -827,12 +509,12 @@ async function measureVertexInputTokens(
       ],
     });
   }
-  if (providerConfig.tools && providerConfig.tools.length > 0) {
+  if (tools.length > 0) {
     inBandPrelude.push({
       role: "user",
       parts: [
         {
-          text: buildGoogleInBandToolSchemasText(providerConfig.tools as unknown[]),
+          text: buildGoogleInBandToolSchemasText(tools),
         },
       ],
     });
@@ -900,6 +582,7 @@ async function fetchOpenRouterNativePromptTokens(
 function buildOpenRouterProbeRequest(
   providerConfig: OpenrouterProviderConfig,
   messages: Array<Record<string, unknown>>,
+  tools: Record<string, unknown>[],
 ): Record<string, unknown> {
   const requestBody: Record<string, unknown> = {
     ...(providerConfig.model !== "other-model" && {
@@ -910,8 +593,8 @@ function buildOpenRouterProbeRequest(
     max_tokens: 1,
   };
 
-  if (providerConfig.tools && providerConfig.tools.length > 0) {
-    requestBody.tools = providerConfig.tools;
+  if (tools.length > 0) {
+    requestBody.tools = tools;
   }
 
   return requestBody;
@@ -921,6 +604,7 @@ export async function measureOpenRouterInputTokens(
   tomoriState: TomoriState,
   apiKey: string,
   contextItems: StructuredContextItem[],
+  tools: Record<string, unknown>[],
   onUsage?: (usage: TokenUsage) => void,
 ): Promise<LiveCostMeasurement> {
   const provider = new OpenrouterProvider();
@@ -932,7 +616,7 @@ export async function measureOpenRouterInputTokens(
     providerConfig.seesVideos ?? false,
     providerConfig.seesYoutube ?? false,
   );
-  const requestBody = buildOpenRouterProbeRequest(providerConfig, messages);
+  const requestBody = buildOpenRouterProbeRequest(providerConfig, messages, tools);
 
   const response = await fetchWithProviderRequest("https://openrouter.ai/api/v1/chat/completions", {
     method: "POST",
@@ -945,12 +629,7 @@ export async function measureOpenRouterInputTokens(
     body: JSON.stringify(requestBody),
   });
 
-  if (!response.ok) {
-    const errorText = await response.text();
-    throw new Error(`OpenRouter probe failed (${response.status}): ${errorText.slice(0, 400)}`, {
-      cause: readOpenRouterLimitError(response.status, response.headers, errorText) ?? undefined,
-    });
-  }
+  if (!response.ok) throw await readProbeError(response, apiKey, "openrouter");
 
   const data = (await response.json()) as OpenRouterProbeResponse;
   const reportedUsage = normalizeProviderUsage(data.usage);
@@ -993,6 +672,7 @@ async function measureDeepseekInputTokens(
   tomoriState: TomoriState,
   apiKey: string,
   contextItems: StructuredContextItem[],
+  tools: Record<string, unknown>[],
 ): Promise<LiveCostMeasurement> {
   const provider = new DeepseekProvider();
   const providerConfig = (await provider.createConfig(tomoriState, apiKey)) as DeepseekProviderConfig;
@@ -1013,8 +693,8 @@ async function measureDeepseekInputTokens(
     ...(thinking && { thinking }),
   };
 
-  if (providerConfig.tools && providerConfig.tools.length > 0) {
-    requestBody.tools = providerConfig.tools;
+  if (tools.length > 0) {
+    requestBody.tools = tools;
   }
 
   const response = await fetch(providerConfig.endpointUrl, {
@@ -1027,10 +707,7 @@ async function measureDeepseekInputTokens(
     body: JSON.stringify(requestBody),
   });
 
-  if (!response.ok) {
-    const errorText = await response.text();
-    throw new Error(`DeepSeek probe failed (${response.status}): ${errorText.slice(0, 400)}`);
-  }
+  if (!response.ok) throw await readProbeError(response, apiKey, "deepseek");
 
   const data = (await response.json()) as DeepseekProbeResponse;
   const measuredPromptTokens = parseDeepseekPromptTokens(data.usage);
@@ -1057,6 +734,7 @@ async function measureZaiInputTokens(
   tomoriState: TomoriState,
   apiKey: string,
   contextItems: StructuredContextItem[],
+  tools: Record<string, unknown>[],
 ): Promise<LiveCostMeasurement> {
   const provider = await ProviderFactory.getProviderByName(providerName);
   const providerConfig = (await provider.createConfig(tomoriState, apiKey)) as ZaiFamilyProviderConfig;
@@ -1074,8 +752,8 @@ async function measureZaiInputTokens(
     stream: false,
   };
 
-  if (providerConfig.tools && providerConfig.tools.length > 0) {
-    requestBody.tools = providerConfig.tools;
+  if (tools.length > 0) {
+    requestBody.tools = tools;
   }
 
   if (!ZAI_REASONING_MODELS.includes(providerConfig.model)) {
@@ -1092,10 +770,7 @@ async function measureZaiInputTokens(
     body: JSON.stringify(requestBody),
   });
 
-  if (!response.ok) {
-    const errorText = await response.text();
-    throw new Error(`Z.ai probe failed (${response.status}): ${errorText.slice(0, 400)}`);
-  }
+  if (!response.ok) throw await readProbeError(response, apiKey, providerName);
 
   const data = (await response.json()) as DeepseekProbeResponse;
   const measuredPromptTokens = parseDeepseekPromptTokens(data.usage);
@@ -1125,6 +800,7 @@ async function measureAnthropicInputTokens(
   tomoriState: TomoriState,
   apiKey: string,
   contextItems: StructuredContextItem[],
+  tools: Record<string, unknown>[],
 ): Promise<LiveCostMeasurement> {
   const provider = new AnthropicProvider();
   const providerConfig = (await provider.createConfig(tomoriState, apiKey)) as AnthropicProviderConfig;
@@ -1137,7 +813,7 @@ async function measureAnthropicInputTokens(
     messages,
   };
   if (system) requestBody.system = system;
-  if (providerConfig.tools && providerConfig.tools.length > 0) requestBody.tools = providerConfig.tools;
+  if (tools.length > 0) requestBody.tools = tools;
 
   const response = await fetch(ANTHROPIC_COUNT_TOKENS_URL, {
     method: "POST",
@@ -1150,10 +826,7 @@ async function measureAnthropicInputTokens(
     body: JSON.stringify(requestBody),
   });
 
-  if (!response.ok) {
-    const errorText = await response.text();
-    throw new Error(`Anthropic count_tokens failed (${response.status}): ${errorText.slice(0, 400)}`);
-  }
+  if (!response.ok) throw await readProbeError(response, apiKey, "anthropic");
 
   const data = (await response.json()) as { input_tokens?: number };
   const inputTokens = data.input_tokens;
@@ -1182,6 +855,7 @@ const liveTokenCounters: Record<
     tomoriState: TomoriState,
     apiKey: string,
     contextItems: StructuredContextItem[],
+    tools: Record<string, unknown>[],
     onUsage?: (usage: TokenUsage) => void,
   ) => Promise<LiveCostMeasurement>
 > = {
@@ -1190,9 +864,10 @@ const liveTokenCounters: Record<
   openrouter: measureOpenRouterInputTokens,
   deepseek: measureDeepseekInputTokens,
   anthropic: measureAnthropicInputTokens,
-  zai: (tomoriState, apiKey, contextItems) => measureZaiInputTokens("zai", tomoriState, apiKey, contextItems),
-  zaicoding: (tomoriState, apiKey, contextItems) =>
-    measureZaiInputTokens("zaicoding", tomoriState, apiKey, contextItems),
+  zai: (tomoriState, apiKey, contextItems, tools) =>
+    measureZaiInputTokens("zai", tomoriState, apiKey, contextItems, tools),
+  zaicoding: (tomoriState, apiKey, contextItems, tools) =>
+    measureZaiInputTokens("zaicoding", tomoriState, apiKey, contextItems, tools),
 };
 
 async function sendLiveEstimateEmbed(
@@ -1427,53 +1102,6 @@ async function sendLiveEstimateUnavailableEmbed(
   );
 }
 
-async function sendCharacterEstimateFallbackEmbed(
-  client: Client,
-  interaction: ChatInputCommandInteraction,
-  tomoriState: TomoriState,
-  locale: string,
-  errorContext: ErrorContext,
-): Promise<void> {
-  const pricing = resolveModelPricing(tomoriState);
-  if (!pricing) {
-    await sendLiveEstimateUnavailableEmbed(interaction, locale, tomoriState.llm.llm_provider);
-    return;
-  }
-
-  let contextItems: StructuredContextItem[];
-  let personaReplyCharLengths: number[] = [];
-  try {
-    const parity = await buildRuntimeParityContext(client, interaction, tomoriState, null);
-    contextItems = await resolveMediaForModel(parity.contextItems, tomoriState);
-    personaReplyCharLengths = parity.personaReplyCharLengths;
-  } catch (contextError) {
-    await log.error(
-      "/tool estimate cost failed to build runtime-parity context for character estimate",
-      contextError as Error,
-      errorContext,
-    );
-    await sendLiveEstimateUnavailableEmbed(interaction, locale, tomoriState.llm.llm_provider);
-    return;
-  }
-
-  const estimatedInputTokens = estimateContextItemsTokens(contextItems);
-  const sampleOutputTokens = resolveSampleOutputTokens(tomoriState, personaReplyCharLengths);
-
-  await sendLiveEstimateEmbed(
-    interaction,
-    locale,
-    {
-      providerLabel: getProviderDisplayName(tomoriState.llm.llm_provider),
-      model: tomoriState.llm.llm_codename,
-      inputTokens: estimatedInputTokens,
-      inputPricePerMillion: pricing.input,
-      outputPricePerMillion: pricing.output,
-    },
-    sampleOutputTokens,
-    true,
-  );
-}
-
 export const configureSubcommand = (subcommand: SlashCommandSubcommandBuilder) =>
   subcommand.setName("cost").setDescription(localizer("en-US", "commands.tool.estimate.cost.description"));
 
@@ -1502,23 +1130,29 @@ export async function execute(
       return;
     }
 
-    let tomoriState = baseTomoriState;
-    let decryptedApiKey = "";
-    let usageContext: ProviderUsageContext | undefined;
+    const channel = interaction.channel;
+    if (!channel?.isTextBased() || !("messages" in channel)) {
+      await sendLiveEstimateUnavailableEmbed(interaction, locale, baseTomoriState.llm.llm_provider);
+      return;
+    }
+    const textModel = await resolveServerTextModel(baseTomoriState, channel, false);
+    let credentials: ResolvedCredentials;
     try {
-      const credentials = await resolveCapabilityCredentials(baseTomoriState.server_id, "text", {
+      credentials = await resolveCapabilityCredentials(baseTomoriState.server_id, "text", {
         userId: userData.user_id,
-        textModel: baseTomoriState.llm,
+        textModel,
       });
-      ({ apiKey: decryptedApiKey, usageContext } = credentials);
-      tomoriState = await resolveTextCredentialState(baseTomoriState, credentials);
     } catch (decryptError) {
       if (
         decryptError instanceof CredentialUnavailableError &&
         decryptError.source === "server" &&
         (decryptError.reason === "no_saved_config" || decryptError.reason === "placeholder_key")
       ) {
-        await sendLegacyEstimateEmbed(interaction, locale, true);
+        if (providerHasNoUsageCosts(textModel.llm_provider)) {
+          await sendNoCostProviderEmbed(interaction, locale);
+        } else {
+          await sendLegacyEstimateEmbed(interaction, locale, true);
+        }
         return;
       }
       const failure = getCapabilityCredentialFailureCopy(decryptError, locale);
@@ -1531,53 +1165,89 @@ export async function execute(
         decryptError as Error,
         errorContext,
       );
-      await sendLiveEstimateUnavailableEmbed(interaction, locale, tomoriState.llm.llm_provider);
+      await sendLiveEstimateUnavailableEmbed(interaction, locale, textModel.llm_provider);
       return;
     }
 
-    if (providerHasNoUsageCosts(tomoriState.llm.llm_provider)) {
+    const { apiKey: decryptedApiKey, usageContext } = credentials;
+    let inspection: PromptInspection | null;
+    try {
+      inspection = await assemblePromptInspection({
+        client,
+        guild: interaction.guild,
+        channel,
+        user: interaction.user,
+        userData,
+        tomoriState: baseTomoriState,
+        selectedPersona: baseTomoriState,
+        personas: await getCachedAllPersonas(serverDiscId),
+        includeTools: true,
+        costCredentialSource: credentials.source,
+      });
+    } catch (contextError) {
+      await log.error("/tool estimate cost could not inspect the prompt", contextError as Error, errorContext);
+      await sendLiveEstimateUnavailableEmbed(interaction, locale, credentials.provider);
+      return;
+    }
+
+    if (!inspection) {
+      await sendLiveEstimateUnavailableEmbed(interaction, locale, credentials.provider);
+      return;
+    }
+    const { answeringState: tomoriState, contextItems, toolsData } = inspection;
+    const { llm } = tomoriState;
+    if (providerHasNoUsageCosts(llm.llm_provider)) {
       await sendNoCostProviderEmbed(interaction, locale);
       return;
     }
-    const provider = resolveProvider(tomoriState.llm.llm_provider);
+    if (
+      !toolsData ||
+      credentials.provider !== llm.llm_provider.toLowerCase() ||
+      getResolvedCapabilityModelId(credentials, "text") !== llm.llm_id
+    ) {
+      await sendLiveEstimateUnavailableEmbed(interaction, locale, llm.llm_provider);
+      return;
+    }
+    const sampleOutputTokens = resolveSampleOutputTokens(inspection);
+    const provider = resolveProvider(llm.llm_provider);
     if (!provider) {
-      await sendCharacterEstimateFallbackEmbed(client, interaction, tomoriState, locale, errorContext);
+      const pricing = resolveModelPricing(tomoriState);
+      if (!pricing) {
+        await sendLiveEstimateUnavailableEmbed(interaction, locale, llm.llm_provider);
+        return;
+      }
+      await sendLiveEstimateEmbed(
+        interaction,
+        locale,
+        {
+          providerLabel: getProviderDisplayName(llm.llm_provider),
+          model: llm.llm_codename,
+          inputTokens: estimateContextItemsTokens(contextItems) + measureToolSchemaTokens(toolsData),
+          inputPricePerMillion: pricing.input,
+          outputPricePerMillion: pricing.output,
+        },
+        sampleOutputTokens,
+        true,
+      );
       return;
     }
 
     if (!decryptedApiKey.trim()) {
-      await sendLiveEstimateUnavailableEmbed(interaction, locale, tomoriState.llm.llm_provider);
+      await sendLiveEstimateUnavailableEmbed(interaction, locale, llm.llm_provider);
       return;
     }
-
-    let contextItems: StructuredContextItem[];
-    let personaReplyCharLengths: number[] = [];
+    const stateWithoutToolDiscovery = { ...tomoriState, config: { ...tomoriState.config, tool_use_enabled: false } };
+    let measurement: LiveCostMeasurement;
     try {
-      const parity = await buildRuntimeParityContext(client, interaction, tomoriState, provider);
-      contextItems = await resolveMediaForModel(parity.contextItems, tomoriState);
-      personaReplyCharLengths = parity.personaReplyCharLengths;
-    } catch (contextError) {
-      await log.error(
-        "/tool estimate cost failed to build runtime-parity context",
-        contextError as Error,
-        errorContext,
-      );
-      await sendLiveEstimateUnavailableEmbed(interaction, locale, tomoriState.llm.llm_provider);
-      return;
-    }
-
-    const sampleOutputTokens = resolveSampleOutputTokens(tomoriState, personaReplyCharLengths);
-
-    try {
-      const measurement = await withProviderUsageContext(usageContext, async () =>
+      measurement = await withProviderUsageContext(usageContext, async () =>
         liveTokenCounters[provider](
-          tomoriState,
+          stateWithoutToolDiscovery,
           decryptedApiKey,
           contextItems,
+          toolsData,
           createProviderUsageRecorder(usageContext, tomoriState.llm.llm_codename),
         ),
       );
-      await sendLiveEstimateEmbed(interaction, locale, measurement, sampleOutputTokens);
     } catch (countError) {
       const denied = findProviderRequestDeniedError(countError, usageContext);
       if (denied) {
@@ -1587,20 +1257,27 @@ export async function execute(
         });
         return;
       }
-      await log.error(
-        "/tool estimate cost live provider token counting failed; reporting live-count unavailability",
-        countError as Error,
-        {
-          ...errorContext,
-          metadata: {
-            ...errorContext.metadata,
-            provider: tomoriState.llm.llm_provider,
-            model: tomoriState.llm.llm_codename,
-          },
-        },
-      );
-      await sendLiveEstimateUnavailableEmbed(interaction, locale, tomoriState.llm.llm_provider);
+      const status =
+        countError instanceof Error && "status" in countError && typeof countError.status === "number"
+          ? countError.status
+          : null;
+      const message = countError instanceof Error ? countError.message : String(countError);
+      const classification = classifyOpenAICompatibleStatus(status, message);
+      await reportProviderFailure({
+        summary: "Live token count failed",
+        errorType: "TokenCountError",
+        error: countError,
+        expected: !isOperatorActionableProviderError({ ...classification, message }),
+        dimensions: { provider, code: classification.code },
+        metadata: { model: llm.llm_codename },
+        serverId: tomoriState.server_id,
+        userId: userData.user_id,
+        redactValues: [decryptedApiKey],
+      });
+      await sendLiveEstimateUnavailableEmbed(interaction, locale, llm.llm_provider);
+      return;
     }
+    await sendLiveEstimateEmbed(interaction, locale, measurement, sampleOutputTokens);
   } catch (error) {
     await log.error("Error executing /tool estimate cost command", error as Error, errorContext);
 

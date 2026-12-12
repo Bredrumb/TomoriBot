@@ -84,6 +84,34 @@ const defaultPresenceStore: ReunionPresenceStore = {
   loadUserRow: getCachedUserRow,
 };
 
+export async function readReunionNote(
+  args: {
+    userId: number | undefined;
+    effectivePersona: TomoriState;
+    triggererName: string;
+    personalOffset: number | null;
+    proxiedIdentityName?: string | null;
+  },
+  presenceStore: ReunionPresenceStore = defaultPresenceStore,
+): Promise<{ note: string | null } | null> {
+  const { userId, effectivePersona, triggererName, personalOffset, proxiedIdentityName = null } = args;
+  const lineageId = effectivePersona.persona_lineage_id;
+  if (userId == null || effectivePersona.config.time_awareness_enabled === false || !presenceStore.isTrackingEnabled)
+    return null;
+  const reunionInfo = await presenceStore.getUserPersonaReunionInfo(userId, lineageId);
+  if (!reunionInfo) return null;
+  const note = buildReunionNote({
+    ...reunionInfo,
+    // The speaker's own offset, so a member's reunion day boundary is its own setting
+    // rather than the host's until the member sets one.
+    personalOffset,
+    serverOffset: effectivePersona.config.timezone_offset,
+    displayName: proxiedIdentityName ?? triggererName,
+    isSharedAccount: proxiedIdentityName !== null,
+  });
+  return { note };
+}
+
 // Reunion clocks follow the verified proxied speaker rather than the host account so system members sharing one
 // account meet and return independently.
 export async function resolveReunionNote(
@@ -146,22 +174,21 @@ export async function resolveReunionNote(
     return { note: null, presence: { ...basePresence, mode: "record" } };
   }
 
-  const reunionInfo = await presenceStore.getUserPersonaReunionInfo(userId, lineageId);
-  if (!reunionInfo) {
+  const reunion = await readReunionNote(
+    {
+      userId,
+      effectivePersona,
+      triggererName: turn.triggererName,
+      proxiedIdentityName: args.proxiedIdentityName?.trim() || null,
+      personalOffset: speakerUserRow?.timezone_offset ?? null,
+    },
+    presenceStore,
+  );
+  if (!reunion) {
     reunionClaims.release(claim);
     return { note: null, presence: null };
   }
-
-  const proxiedIdentityName = args.proxiedIdentityName?.trim() || null;
-  const note = buildReunionNote({
-    ...reunionInfo,
-    // The speaker's own offset, so a member's reunion day boundary is its own setting
-    // rather than the host's until the member sets one.
-    personalOffset: speakerUserRow?.timezone_offset ?? null,
-    serverOffset: effectivePersona.config.timezone_offset,
-    displayName: proxiedIdentityName ?? turn.triggererName,
-    isSharedAccount: proxiedIdentityName !== null,
-  });
+  const { note } = reunion;
   if (!note) {
     reunionClaims.release(claim);
     return { note: null, presence: { ...basePresence, mode: "record" } };

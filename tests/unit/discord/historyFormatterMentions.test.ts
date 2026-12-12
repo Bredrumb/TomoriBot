@@ -6,7 +6,7 @@ import { formatMessagesForExtraction } from "@/utils/discord/historyFormatter";
 const MENTIONED_USER_ID = "900000000000000002";
 
 describe("formatMessagesForExtraction mentions", () => {
-  test("names a mentioned user the client user cache no longer holds", () => {
+  test("names a mentioned user the client user cache no longer holds", async () => {
     const mentionedUser = { id: MENTIONED_USER_ID, username: "Juno" } as User;
     const message = {
       type: MessageType.Default,
@@ -26,7 +26,10 @@ describe("formatMessagesForExtraction mentions", () => {
       embeds: [],
     } as unknown as Message;
 
-    const result = formatMessagesForExtraction([message], []);
+    const result = await formatMessagesForExtraction([message], [], {
+      minimalNoticeBodies: new Map(),
+      messageProxyIdentitiesByMessageId: new Map(),
+    });
 
     expect(result.text).toContain("@Juno");
     expect(result.text).not.toContain("@UnknownUser");
