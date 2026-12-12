@@ -1,163 +1,123 @@
-import type { Embed, TextBasedChannel } from "discord.js";
-import { PrivacyLevel } from "@/types/db/schema";
-import { getCachedBlacklistStatus, getCachedPrivacyLevel } from "@/utils/cache/userCache";
-import { extractNoticeTextFromComponents } from "@/utils/discord/componentNoticeReader";
+import type { Message, TextBasedChannel } from "discord.js";
+import { processEmbedsFromMessage } from "@/utils/chat/contextEmbeds";
+import {
+  appendDirectMediaFromMessage,
+  appendStickersFromMessage,
+  buildForwardContext,
+  extractEmojiImageAttachments,
+} from "@/utils/chat/contextMedia";
+import { filterHistoryAuthors } from "@/utils/chat/historyAuthorFilter";
+import { isManagedWebhookMessage } from "@/utils/chat/webhookIdentity";
+import { extractTextDisplayContent } from "@/utils/discord/componentNoticeReader";
+import { checkTargetEmbed } from "@/utils/discord/embedClassifier";
+import { sliceMessagesAtResetMarker } from "@/utils/discord/embedDetection";
+import { classifyProtocolEmbed } from "@/utils/discord/embedProtocol";
 import { MAX_MESSAGE_FETCH_LIMIT } from "@/utils/discord/messageFetchLimit";
-import { classifyProtocolEmbed, classifyProtocolTitle, isMinimalTitleKind } from "@/utils/discord/embedProtocol";
 import { resolveMinimalNoticeBodies } from "@/utils/discord/minimalNoticeBodies";
-import { stickerImage } from "@/utils/discord/stickerImage";
+import type { SimplifiedMessageForContext } from "@/utils/text/contextBuilder";
+import { MessageIdMap } from "@/utils/text/messageIdMap";
 import type { ConversationContext, ImageReference } from "./types";
 
 export async function buildConversationContext(
   channel: TextBasedChannel,
   includeImages: boolean,
+  tomoriNickname: string,
+  voiceTranscriptChatMode: boolean,
 ): Promise<ConversationContext> {
   const fetchedMessages = await channel.messages.fetch({ limit: MAX_MESSAGE_FETCH_LIMIT });
-  const messagesArray = Array.from(fetchedMessages.values()).reverse();
-  const resetIndex = findLastResetIndex(messagesArray);
-  const relevantMessages = messagesArray.slice(resetIndex === -1 ? 0 : resetIndex + 1);
-  const minimalNoticeBodies = await resolveMinimalNoticeBodies(relevantMessages);
+  const { sliced } = sliceMessagesAtResetMarker(Array.from(fetchedMessages.values()).reverse());
+  const guildId = "guildId" in channel ? channel.guildId : null;
+  const { visibleRawMessages, messageProxyIdentitiesByMessageId } = await filterHistoryAuthors(sliced, guildId);
+  const clientUserId = channel.client.user.id;
+  const { messages, existingSummary } = afterLatestSummary(visibleRawMessages, clientUserId);
+  const minimalNoticeBodies = await resolveMinimalNoticeBodies(messages);
   const conversationLines: string[] = [];
   const imageReferences: ImageReference[] = [];
   const userIdSet = new Set<string>();
-  let imageCounter = 1;
-  const guildId = "guildId" in channel ? channel.guildId : null;
+  const messageIdMap = new MessageIdMap();
 
-  for (const msg of relevantMessages) {
-    const authorPrivacyLevel = await getCachedPrivacyLevel(msg.author.id);
-    if (authorPrivacyLevel === PrivacyLevel.FULL) continue;
-    if (guildId && !msg.author.bot && (await getCachedBlacklistStatus(guildId, msg.author.id))) continue;
-
-    userIdSet.add(msg.author.id);
-    const authorName = msg.member?.displayName || msg.author.username;
-    let messageContent = msg.content?.trim() || "";
-
-    for (const embed of msg.embeds) {
-      messageContent = appendEmbedContent(
-        messageContent,
-        { title: embed.title, description: embed.description },
-        classifyProtocolEmbed(embed),
-      );
-    }
-
-    // Components V2 notices carry no embeds, so text is rebuilt from the component tree or dropped from compaction.
-    const notice = extractNoticeTextFromComponents(msg.components);
-    if (notice) {
-      messageContent = appendEmbedContent(messageContent, {
-        title: notice.title,
-        description: notice.description ?? minimalNoticeBodies.get(msg.id)?.text ?? null,
-      });
-    }
-
-    const messageImages: ImageReference[] = [];
+  for (const msg of messages) {
+    const proxy = messageProxyIdentitiesByMessageId.get(msg.id);
+    if (proxy) userIdSet.add(proxy.userDiscId);
+    else if (!msg.author.bot && !msg.webhookId) userIdSet.add(msg.author.id);
+    const authorName = proxy?.displayName || msg.member?.displayName || msg.author.username;
+    const content =
+      msg.content.trim() || (proxy?.serviceId === "pluralbuddy" ? extractTextDisplayContent(msg.components) : "");
+    const forward = await buildForwardContext({
+      message: msg,
+      content,
+      imageAttachments: [],
+      videoAttachments: [],
+      messageIdMap,
+      forwarderName: authorName,
+      clientUserId,
+      tomoriNickname,
+      selfDebugEnabled: false,
+    });
+    const body = minimalNoticeBodies.get(msg.id);
+    const notice = processEmbedsFromMessage({
+      embeds: msg.embeds.filter((embed) => checkTargetEmbed(embed).isTarget),
+      components: msg.components,
+      minimalNoticeBody: body?.text,
+      generationPrompt: body?.generationPrompt,
+      content: forward.content,
+      imageAttachments: [],
+      isTomoriAuthoredMessage: msg.author.id === clientUserId || isManagedWebhookMessage(msg),
+      tomoriNickname,
+      selfDebugEnabled: false,
+    });
+    const parts = [notice.content];
+    const images: SimplifiedMessageForContext["imageAttachments"] = [];
+    appendDirectMediaFromMessage({
+      message: msg,
+      imageAttachments: images,
+      videoAttachments: [],
+      documentAttachments: [],
+      voiceTranscriptChatMode,
+      spokenText: body?.spokenText,
+      appendTextHint: (hint) => parts.push(hint),
+    });
+    const labels: string[] = [];
     if (includeImages) {
-      for (const attachment of msg.attachments.values()) {
-        if (!attachment.contentType?.startsWith("image/")) continue;
-        messageImages.push({
-          label: `Image ${imageCounter++}`,
-          url: attachment.url,
-          mimeType: attachment.contentType ?? undefined,
-          source: `${authorName} attachment${attachment.name ? ` (${attachment.name})` : ""}`,
-        });
-      }
-
-      for (const emoji of extractCustomEmojiImages(msg.content || "")) {
-        messageImages.push({
-          label: `Image ${imageCounter++}`,
-          url: emoji.url,
-          mimeType: "image/png",
-          source: `${authorName} emoji (${emoji.name})`,
-        });
-      }
-
-      for (const sticker of msg.stickers.values()) {
-        const image = stickerImage(sticker.client.rest, sticker);
-        if (!image) continue;
-        messageImages.push({
-          label: `Image ${imageCounter++}`,
+      images.push(...extractEmojiImageAttachments(msg.content));
+      appendStickersFromMessage(msg, images);
+      for (const image of images) {
+        const label = `Image ${imageReferences.length + 1}`;
+        const kind = image.isEmoji ? "emoji" : image.stickerName ? "sticker" : "attachment";
+        labels.push(label);
+        imageReferences.push({
+          label,
           url: image.url,
-          mimeType: image.mimeType,
-          source: `${authorName} sticker (${sticker.name})`,
+          mimeType: image.mimeType ?? undefined,
+          source: `${authorName} ${kind} (${image.stickerName ?? image.filename})`,
         });
       }
     }
-
-    const labels = messageImages.map((img) => img.label).join(", ");
-    const line =
-      messageImages.length > 0 ? `${messageContent || "(no text)"} [${labels}]` : messageContent || "(no text)";
-    imageReferences.push(...messageImages);
-    conversationLines.push(`${authorName}: ${line}`);
+    const text = parts.filter(Boolean).join("\n") || "(no text)";
+    conversationLines.push(`${authorName}: ${text}${labels.length ? ` [${labels.join(", ")}]` : ""}`);
   }
 
   return {
+    existingSummary,
     conversationText: conversationLines.join("\n"),
     imageReferences,
     userIds: Array.from(userIdSet),
   };
 }
 
-function findLastResetIndex(messagesArray: Array<{ embeds: Embed[] }>): number {
-  for (let index = messagesArray.length - 1; index >= 0; index--) {
-    if (
-      messagesArray[index].embeds.some((embed) => {
-        const kind = classifyProtocolEmbed(embed);
-        return kind === "reset" || kind === "compact_refresh";
-      })
-    ) {
-      return index;
+function afterLatestSummary(
+  messages: Message[],
+  clientUserId: string,
+): { messages: Message[]; existingSummary?: string } {
+  for (let index = messages.length - 1; index >= 0; index--) {
+    const message = messages[index];
+    if (message.author.id !== clientUserId) continue;
+    for (const embed of message.embeds) {
+      const kind = classifyProtocolEmbed(embed);
+      if ((kind === "compact_summary" || kind === "compact_refresh") && embed.description?.trim()) {
+        return { messages: messages.slice(index + 1), existingSummary: embed.description.trim() };
+      }
     }
   }
-  return -1;
-}
-
-function extractCustomEmojiImages(content: string): Array<{ url: string; name: string }> {
-  const results: Array<{ url: string; name: string }> = [];
-  const emojiPattern = /<(a?):([^:]+):(\d{17,20})>/g;
-  const seenEmojiIds = new Set<string>();
-  let match = emojiPattern.exec(content);
-  while (match !== null) {
-    const emojiName = match[2];
-    const emojiId = match[3];
-    if (!seenEmojiIds.has(emojiId)) {
-      seenEmojiIds.add(emojiId);
-      results.push({
-        url: `https://cdn.discordapp.com/emojis/${emojiId}.png`,
-        name: emojiName,
-      });
-    }
-    match = emojiPattern.exec(content);
-  }
-
-  return results;
-}
-
-// Input stays transport-agnostic so real embeds and Components V2 notices compact identically.
-function appendEmbedContent(
-  baseContent: string,
-  source: { title: string | null; description: string | null },
-  kind = classifyProtocolTitle(source.title),
-): string {
-  if (!source.title) return baseContent;
-
-  if (
-    kind !== "system_injection" &&
-    kind !== "compact_summary" &&
-    kind !== "compact_refresh" &&
-    kind !== "memory_learning" &&
-    kind !== "reminder_set"
-  ) {
-    return baseContent;
-  }
-
-  const description = source.description?.trim() ?? "";
-  if (!description && !isMinimalTitleKind(kind)) return baseContent;
-
-  const titledBody = [source.title, description].filter((part) => part.length > 0).join("\n");
-  const systemContent =
-    kind === "memory_learning"
-      ? `[System: ${titledBody}]`
-      : kind === "system_injection" || kind === "compact_summary" || kind === "compact_refresh"
-        ? `[System: ${description}]`
-        : `[The following is a system-produced embed]\n${titledBody}`;
-  return baseContent ? `${baseContent}\n${systemContent}` : systemContent;
+  return { messages };
 }

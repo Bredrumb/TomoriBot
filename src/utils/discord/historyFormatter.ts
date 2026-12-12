@@ -1,9 +1,13 @@
 import { isManagedWebhookMessage } from "@/utils/chat/webhookIdentity";
 
 import type { Message } from "discord.js";
-import { MessageType } from "discord.js";
+import { MessageReferenceType, MessageType } from "discord.js";
 import type { TomoriState } from "@/types/db/schema";
-import { isRefreshMarkerEmbed } from "@/utils/discord/embedDetection";
+import { extractTextDisplayContent } from "@/utils/discord/componentNoticeReader";
+import { classifyProtocolEmbed } from "@/utils/discord/embedProtocol";
+import { resolveForwardChain } from "@/utils/discord/forwardChain";
+import type { MinimalNoticeBody } from "@/utils/discord/minimalNoticeBodies";
+import type { MessageProxyHistoryIdentity } from "@/utils/messageProxy/historyAttribution";
 import { isMatrixBridgeWebhookUsername, stripBridgePrefix } from "@/utils/bridges";
 import { isAudioAttachment } from "@/utils/audio/audioAttachmentTranscription";
 import { getCachedVoiceTranscript } from "@/utils/audio/voiceTranscriptCache";
@@ -63,11 +67,15 @@ function resolveMentions(content: string, msg: Message): string {
   return resolved;
 }
 
-export function formatMessagesForExtraction(
+export async function formatMessagesForExtraction(
   messages: Message[],
   serverPersonas: TomoriState[],
+  metadata: {
+    messageProxyIdentitiesByMessageId: ReadonlyMap<string, MessageProxyHistoryIdentity>;
+    minimalNoticeBodies: ReadonlyMap<string, MinimalNoticeBody>;
+  },
   clientUserId?: string,
-): FormattedHistoryResult {
+): Promise<FormattedHistoryResult> {
   const lines: string[] = [];
   const detectedTomoriIds = new Set<number>();
 
@@ -85,7 +93,23 @@ export function formatMessagesForExtraction(
   for (const msg of messages) {
     if (SKIPPED_MESSAGE_TYPES.has(msg.type)) continue;
 
-    let content = msg.content ? resolveMentions(msg.content, msg) : "";
+    const proxy = metadata.messageProxyIdentitiesByMessageId.get(msg.id);
+    const body = metadata.minimalNoticeBodies.get(msg.id);
+    const text = msg.content || (proxy?.serviceId === "pluralbuddy" ? extractTextDisplayContent(msg.components) : "");
+    let content = resolveMentions(text, msg);
+    if (body?.generationPrompt) content += ` [Generation prompt: ${body.generationPrompt}]`;
+    if (msg.reference?.type === MessageReferenceType.Forward) {
+      const { snapshots } = await resolveForwardChain(msg);
+      for (const snapshot of snapshots) {
+        const forwarded = [
+          snapshot.content?.trim(),
+          ...Array.from(snapshot.attachments.values(), (attachment) => attachment.name),
+        ]
+          .filter(Boolean)
+          .join(" ");
+        if (forwarded) content += ` [Forwarded: ${resolveMentions(forwarded, msg)}]`;
+      }
+    }
     const cachedRenderedTable = getCachedRenderedMarkdownTable(msg.id);
     if (cachedRenderedTable) {
       content += ` [Rendered markdown table]\n${cachedRenderedTable}`;
@@ -96,12 +120,11 @@ export function formatMessagesForExtraction(
       if (cachedRenderedTable) continue;
 
       if (isAudioAttachment(attachment)) {
-        // Cached "tts" voice transcripts are already in msg.content as captions, so skip the [Attachment] tag to
-        // avoid duplication.
         const cached = getCachedVoiceTranscript(msg.id);
-        if (cached) {
-          if (cached.source === "user_stt" && !audioTranscriptAppended) {
-            content += ` [Voice message: ${cached.transcript}]`;
+        const transcript = body?.spokenText ?? (cached?.source === "user_stt" ? cached.transcript : undefined);
+        if (transcript || cached?.source === "tts") {
+          if (transcript && !audioTranscriptAppended && !text.includes(transcript)) {
+            content += ` [Voice message: ${resolveMentions(transcript, msg)}]`;
             audioTranscriptAppended = true;
           }
           continue;
@@ -110,10 +133,9 @@ export function formatMessagesForExtraction(
       content += ` [Attachment: ${attachment.name ?? "file"}]`;
     }
 
-    for (const embed of msg.embeds) {
-      if (isRefreshMarkerEmbed(embed)) continue;
-      if (embed.title) {
-        content += ` [Embed: ${embed.title}]`;
+    if (msg.author.id !== clientUserId && !isManagedWebhookMessage(msg)) {
+      for (const embed of msg.embeds) {
+        if (embed.title && !classifyProtocolEmbed(embed)) content += ` [Embed: ${embed.title}]`;
       }
     }
 
@@ -124,7 +146,8 @@ export function formatMessagesForExtraction(
 
     const rawAuthorName = msg.member?.displayName ?? msg.author?.username ?? "Unknown";
     const authorName =
-      msg.webhookId && !isManagedWebhookMessage(msg) ? rawAuthorName : stripBridgePrefix(rawAuthorName);
+      proxy?.displayName ??
+      (msg.webhookId && !isManagedWebhookMessage(msg) ? rawAuthorName : stripBridgePrefix(rawAuthorName));
 
     lines.push(`[${timestamp}] ${authorName}: ${content}`);
 

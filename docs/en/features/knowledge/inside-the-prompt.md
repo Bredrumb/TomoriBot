@@ -47,7 +47,8 @@ and [Lost in the Haystack](https://arxiv.org/abs/2505.18148).
 - `/tool prompt snapshot` saves the prompt after trimming to fit the model. The download card reports
   what was cut.
 - `/context` shows a visual breakdown of context usage and estimated input cost.
-- `/tool estimate cost` breaks down the prompt by size and cost.
+- `/tool estimate cost` estimates the cost of a reply in this channel or DM. It includes the tools
+  available for the reply and uses your personal model or the server's persona and channel settings.
 
 ### Context fitting
 

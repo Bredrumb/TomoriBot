@@ -1,3 +1,4 @@
+import { Collection, ComponentType, type Message } from "discord.js";
 import { beforeAll, describe, expect, it } from "bun:test";
 import { getLocaleStringList, getSupportedLocales, initializeLocalizer } from "@/utils/text/localizer";
 import {
@@ -9,6 +10,8 @@ import {
   applyDeliberateToolAllowlist,
   getAttachmentDeliberateToolIntentResult,
   getAutonomousDeliberateToolNames,
+  getFollowUpToolAllowedNames,
+  getRecentToolAffordanceNames,
   getDeliberateToolAllowedNames,
   getDeliberateToolIntentResult,
   matchesLocaleDeliberateToolPack,
@@ -20,6 +23,30 @@ import { createPersona } from "../../helpers/fixtures";
 const ALL_PACK_KEYS = Object.values(DELIBERATE_TOOL_PACK_KEYS);
 
 describe("deliberate tool mode", () => {
+  it("offers another generation for a persona attachment without MIME or a component gallery", async () => {
+    await initializeLocalizer();
+    for (const [message, tool] of [
+      [
+        { attachments: new Collection([["23", { name: "picture.png", contentType: null }]]), components: [] },
+        "generate_image",
+      ],
+      [
+        {
+          attachments: new Collection(),
+          components: [
+            { type: ComponentType.MediaGallery, items: [{ media: { url: "https://example.org/clip.mp4" } }] },
+          ],
+        },
+        "generate_video",
+      ],
+    ] as const) {
+      const post = { ...message, id: "21", author: { id: "10", bot: true }, content: "" } as unknown as Message;
+      const recent = getRecentToolAffordanceNames([post], "22", null, "10");
+      expect(getFollowUpToolAllowedNames("make another one", recent)).toContain(tool);
+      expect(getRecentToolAffordanceNames([post], "22", null, "11")).toEqual([]);
+    }
+  });
+
   it("admits spoken channel reads and sends", () => {
     for (const content of [
       "Read #garden",

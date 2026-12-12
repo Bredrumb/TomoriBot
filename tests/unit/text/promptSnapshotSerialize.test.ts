@@ -9,6 +9,22 @@ const items: StructuredContextItem[] = [
 ];
 
 describe("prompt snapshot request config placement", () => {
+  test("NVIDIA snapshots include both thinking switches and reasoning effort only for explicit levels", () => {
+    const llm = createLlmRow({ llm_provider: "nvidia", llm_codename: "moonshotai/kimi-k2-thinking" });
+    for (const level of ["auto", "none", "high"] as const) {
+      const persona = createPersona({ llm, config: { thinking_level: level } });
+      const config = buildRequestConfig(persona, llm.llm_provider, llm.llm_codename, 1024);
+      if (level === "auto") {
+        expect(config).not.toHaveProperty("chat_template_kwargs");
+        expect(config).not.toHaveProperty("reasoning_effort");
+      } else {
+        const enabled = level === "high";
+        expect(config.chat_template_kwargs).toEqual({ enable_thinking: enabled, thinking: enabled });
+        expect(config.reasoning_effort).toBe(enabled ? "high" : "low");
+      }
+    }
+  });
+
   test("text snapshot opens with the info and config annotations before any prompt text", () => {
     const text = buildTextSnapshot(items, { temperature: 0.5 }, ["persona: Mirri"]);
     const infoAt = text.indexOf("persona: Mirri");

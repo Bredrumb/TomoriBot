@@ -8,6 +8,7 @@ import * as blockCache from "@/utils/cache/personaUserBlockCache";
 import * as userCache from "@/utils/cache/userCache";
 import * as dbClient from "@/utils/db/client";
 import { userNamingRepository } from "@/utils/db/repositories";
+import { messageProxyRepository } from "@/utils/db/repositories/MessageProxyRepository";
 import * as contextBuilder from "@/utils/text/contextBuilder";
 import { MessageIdMap } from "@/utils/text/messageIdMap";
 import { createPersona, createUserRow } from "../../helpers/fixtures";
@@ -92,6 +93,7 @@ describe("webhook authors in history naming", () => {
     ]);
     let historyUserLabels: Map<string, string> | undefined;
     const spies = [
+      spyOn(messageProxyRepository, "getMessageIdentitiesByMessageIds").mockResolvedValue(new Map()),
       spyOn(dbClient, "sql").mockImplementation((async () => []) as unknown as typeof dbClient.sql),
       spyOn(userCache, "getCachedUserRow").mockImplementation(async (id: string) => rowsByDiscordId.get(id) ?? null),
       spyOn(userCache, "getCachedPrivacyLevel").mockResolvedValue(PrivacyLevel.MINIMAL),

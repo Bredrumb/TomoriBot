@@ -21,10 +21,15 @@ flowchart TD
   simp --> part["prepareParticipantContext()<br/>resolves visible authors, aliases, personas"]
   part --> ctx["buildContext() (context-build pipeline)<br/>assembles StructuredContextItem prompt items"]
   ctx --> tail["appendTailDirectives()<br/>appends stop, reasoning, and queued directives"]
-  tail --> prefill["resolveAssistantPrefill()<br/>stores TurnPrefill on context closure"]
+  tail --> prefill["resolveTurnAssistantPrefill()<br/>stores TurnPrefill on context closure"]
 ```
 
 ### History fetching and simplification
+
+Text chat and [prompt inspection](/architecture/subsystems/prompt-snapshot/) share
+`prepareTextHistory()` and `simplifyPreparedTextHistory()`. The live wrapper owns the busy-channel
+window, queued and regeneration triggers, voice transcription, reminders and diagnostics.
+Spoken turns use the call's history and speaker limits instead.
 
 - **Message retrieval**: the first turn fetches up to `message_fetch_limit` messages from Discord.
   Within the same busy stretch, later personas and queued replays merge the previous window with
@@ -53,9 +58,14 @@ flowchart TD
   accounting. It reapplies the registry slot, saved STM depth and cacheable-prefix boundary against
   surviving history. Inspection reads the same channel anchor without changing its state, and both
   truncation paths receive the configured limit.
-- **History auxiliary reads**: proxy identities use the unfiltered history; sprite records, minimal
-  notice bodies, and agendas use visible messages after blacklist and block filtering. These reads
-  run concurrently before simplification.
+- `historyAuthorFilter.ts` resolves proxy hosts, impersonated users and command invokers before
+  applying Full privacy, server blacklists and persona blocks. Only visible posts feed speech
+  transcription, tool lookbacks, sprite records, stored notices, agendas and lookup results.
+  Reply targets outside the window pass through the same author filter. A blocked proxy member's
+  notice uses their display name. If the proxy index cannot resolve an uncached webhook because
+  the lookup failed, history assembly stops before using an unchecked sender.
+- `/compact` and `/learn history` reuse author filtering without persona blocks. They format their
+  own lines so replies cannot duplicate images and bot notices do not become learned memories.
 - **Reply targets**: missing same-channel targets are deduplicated and fetched with at most four
   concurrent REST calls before simplification. Failed targets omit their annotations without retrying
   during that build. Simplification and compact ID registration remain in message order.
@@ -72,7 +82,6 @@ flowchart TD
 - **Thread starter media**: references to parent-channel messages are fetched from the referenced
   channel, including forwarded snapshots; image references use the starter's ID so tools can retrieve
   them from inside the thread.
-- **Privacy and blocks**: messages from full-privacy users and blocked authors are excluded.
 - **System notice hydration**: extracts system notices from Discord embeds and Components V2 containers,
   restoring the full text of minimal-verbosity cards via `resolveMinimalNoticeBodies()`.
 
@@ -83,7 +92,9 @@ message's history entry admits the tool that reads it: a file admits `read_file`
 admits `analyze_image`, a GIF also admits `process_gif`, and a YouTube link admits
 `process_youtube_video` (`getAttachmentDeliberateToolIntentResult()`). Only the triggering entry counts,
 so older media never keeps a tool exposed. Each tool's own availability gate still applies.
-`/tool` prompt inspection applies the same rule in `buildSnapshotToolFilter()`.
+`resolveDeliberateToolScope()` also checks recent visible triggers and persona media, including
+component galleries and attachments without MIME types. Inspection uses this same scope. The live
+wrapper limits spoken turns to the tools available in the call.
 
 ### Participant resolution and prompt delegation
 
@@ -137,6 +148,8 @@ The stage initializes per-turn flags on `StreamingContext`:
 ## Source pointers
 
 - `src/utils/chat/contextPipeline.ts`: `buildChatTurnContext()` implementation.
+- `src/utils/chat/historySimplifier.ts` prepares text history, simplifies messages and builds naming labels.
+- `src/utils/chat/contextAnnotations.ts` places shared tail directives and memory inserts.
 - `src/utils/chat/historyWindow.ts`: bounded history reuse and gateway change signals.
 - `src/utils/text/contextBuilder.ts`: `buildContext()` entry point to the context-build pipeline.
 - `src/utils/text/messageIdMap.ts`: Discord snowflake to compact ID translation.

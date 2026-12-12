@@ -46,6 +46,6 @@ so presets cannot pull fresh STM into an early marker.
 - `src/utils/text/context/nativeBuilder.ts`: STM reads for text turns.
 - `src/utils/cache/shortTermMemoryCache.ts`: in-process short-term memory cache.
 - `src/utils/db/repositories/ShortTermMemoryRepository.ts`: durable database persistence.
-- `src/utils/chat/contextPipeline.ts`: `appendTailDirectives` positional dialogue splicing.
+- `src/utils/chat/contextAnnotations.ts`: `appendTailDirectives` positional dialogue splicing.
 - `src/utils/text/context/promptLayout.ts`: positional insertion and tail-slot comparison.
 - [Short-Term Memory Pipeline](/architecture/pipelines/memory/stm/): Working memory capture, background summaries, and cache lifecycles.

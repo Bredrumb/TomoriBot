@@ -1,3 +1,5 @@
+import { log } from "@/utils/misc/logger";
+import { resolveToolsEnabled } from "@/utils/tools/toolUseGate";
 import type { Message } from "discord.js";
 import type { LlmRow, TomoriState } from "@/types/db/schema";
 import { getCachedChannelLlm } from "@/utils/cache/channelLlmCache";
@@ -136,4 +138,42 @@ export async function resolveServerTextModel(
   const override = await llmModelRepo.loadByProviderAndCodename(provider, overrideCodename);
   if (requireRegisteredOverride && (!override || override.is_deprecated)) throw new GenerationModelUnavailableError();
   return override ?? applyOverride(model, overrideCodename, overrideProvider);
+}
+
+export function resolveEffectivePersona(
+  persona: TomoriState,
+  isRpChannel: boolean,
+  disableAllTools: boolean,
+): TomoriState {
+  // Zero RP emoji/sticker flags before `has_tools=false` so context builders skip DB fallbacks and the sticker
+  // tool stays unregistered.
+  const rpBasePersona = isRpChannel
+    ? {
+        ...persona,
+        config: { ...persona.config, emoji_usage_enabled: false, sticker_usage_enabled: false },
+      }
+    : persona;
+  return disableAllTools && rpBasePersona.llm.has_tools
+    ? { ...rpBasePersona, llm: { ...rpBasePersona.llm, has_tools: false } }
+    : rpBasePersona;
+}
+
+// Prompt state must re-narrow has_tools against server and turn switches, because channel or persona model rows
+// bypass the narrowing persona cache.
+export async function resolvePromptPersona(
+  params: Omit<Parameters<typeof resolveRouteTextModel>[0], "route">,
+  disableAllTools: boolean,
+): Promise<{ promptPersona: TomoriState; base: TomoriState }> {
+  const effectivePersona = params.state;
+  let route: Awaited<ReturnType<typeof resolveRouteTextModel>>;
+  try {
+    route = await resolveRouteTextModel({ ...params, route: "planned" });
+  } catch (error) {
+    log.warn("Could not resolve the planned text model for context assembly; gating on the persona model.", error);
+    return { promptPersona: effectivePersona, base: effectivePersona };
+  }
+  const { llm, base } = route;
+  if (llm === effectivePersona.llm) return { promptPersona: effectivePersona, base };
+  const hasTools = !disableAllTools && resolveToolsEnabled({ llm, config: effectivePersona.config }, llm.has_tools);
+  return { promptPersona: { ...effectivePersona, llm: { ...llm, has_tools: hasTools } }, base };
 }

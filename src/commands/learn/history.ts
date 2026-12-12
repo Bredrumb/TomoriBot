@@ -7,7 +7,7 @@ import {
   type ProviderRequestDeniedError,
   getProviderRequestFailureCopy,
 } from "@/utils/provider/providerUsage";
-import { verifyMessageWebhook } from "@/utils/chat/webhookIdentity";
+import { filterHistoryAuthors } from "@/utils/chat/historyAuthorFilter";
 
 import type {
   ChatInputCommandInteraction,
@@ -36,7 +36,8 @@ import { getMemoryLimits } from "@/utils/misc/memoryLimits";
 import { memoryGuard, reserveDocumentQuota } from "@/utils/security/rateLimiter";
 import { generateEmbeddingsBatched, providerSupportsEmbeddingTaskType } from "@/utils/embeddings/embeddingProvider";
 import { fetchHistoryAfter } from "@/utils/discord/historyFetcher";
-import { formatMessagesForExtraction } from "@/utils/discord/historyFormatter";
+import { formatMessagesForExtraction, type FormattedHistoryResult } from "@/utils/discord/historyFormatter";
+import { resolveMinimalNoticeBodies } from "@/utils/discord/minimalNoticeBodies";
 import { createDocumentRecord, appendDocumentChunks, finalizeDocumentContent } from "@/utils/documents/documentService";
 import {
   buildExtractionUserPrompt,
@@ -438,7 +439,7 @@ async function extractWindow(
 
 // Null return means raw fetch yielded zero messages, so batches emptied by filtering still carry boundary metadata
 // for pagination.
-async function fetchAndFormatMessages(params: {
+export async function fetchAndFormatMessages(params: {
   channel: TextBasedChannel;
   startMessageId: string;
   endMessageId: string | null;
@@ -447,7 +448,7 @@ async function fetchAndFormatMessages(params: {
   replyInteraction: HistoryImportStatusTarget;
   locale: string;
 }): Promise<{
-  formattedResult: ReturnType<typeof formatMessagesForExtraction>;
+  formattedResult: FormattedHistoryResult;
   firstMessage: Message;
   lastMessage: Message;
   reachedEnd: boolean;
@@ -491,8 +492,19 @@ async function fetchAndFormatMessages(params: {
     reachedEnd = false;
   }
 
-  await Promise.all(messages.map(verifyMessageWebhook));
-  const formattedResult = formatMessagesForExtraction(messages, allPersonas, channel.client.user?.id);
+  const { visibleRawMessages, messageProxyIdentitiesByMessageId } = await filterHistoryAuthors(
+    messages,
+    replyInteraction.guildId,
+  );
+  const formattedResult = await formatMessagesForExtraction(
+    visibleRawMessages,
+    allPersonas,
+    {
+      messageProxyIdentitiesByMessageId,
+      minimalNoticeBodies: await resolveMinimalNoticeBodies(visibleRawMessages),
+    },
+    channel.client.user?.id,
+  );
 
   return {
     formattedResult,
@@ -597,7 +609,7 @@ type IncrementalExtractionResult =
 // Each window embeds and persists immediately rather than batching at the end to survive timeouts, so callers must
 // clean up documents on failure.
 async function runIncrementalExtraction(params: {
-  formattedResult: ReturnType<typeof formatMessagesForExtraction>;
+  formattedResult: FormattedHistoryResult;
   provider: string;
   model: string;
   apiKey: string;

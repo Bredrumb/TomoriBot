@@ -1,3 +1,4 @@
+import { messageProxyRepository } from "@/utils/db/repositories/MessageProxyRepository";
 import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import type { Message } from "discord.js";
 import { ChannelType } from "discord.js";
@@ -270,6 +271,8 @@ describe("verified managed webhook identity", () => {
     const sql = spyOn(dbClient, "sql").mockImplementation((async () => []) as unknown as typeof dbClient.sql);
     const read = spyOn(userCache, "getCachedUserRow").mockResolvedValue(null);
     const privacy = spyOn(userCache, "getCachedPrivacyLevel").mockResolvedValue(PrivacyLevel.MINIMAL);
+    using _blacklist = spyOn(userCache, "getCachedBlacklistStatus").mockResolvedValue(false);
+    using _identities = spyOn(messageProxyRepository, "getMessageIdentitiesByMessageIds").mockResolvedValue(new Map());
     const blocks = spyOn(blockCache, "getCachedActiveBlocksForPersona").mockResolvedValue([]);
     const builder = spyOn(contextBuilder, "buildContext").mockResolvedValue({
       contextItems: [],

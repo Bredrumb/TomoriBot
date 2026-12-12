@@ -4165,12 +4165,7 @@ test.each(["default", "minimal"] as const)("spoken requests and the join reply r
   );
   spyOn(personaBlocks, "getCachedActiveBlocksForPersona").mockResolvedValue([]);
   voiceNamingPreferences.invalidateMany([1, 2]);
-  const intentScans = [
-    spyOn(toolIntent, "getDeliberateToolIntentResult"),
-    spyOn(toolIntent, "getAttachmentDeliberateToolIntentResult"),
-    spyOn(toolIntent, "getFollowUpToolIntentResult"),
-    spyOn(toolIntent, "getRecentTriggeredToolIntentResult"),
-  ];
+  const intentScan = spyOn(toolIntent, "resolveDeliberateToolScope");
   spyOn(userRepository, "getBlacklistedMemberIds").mockResolvedValue([]);
   spyOn(ragAvailability, "isRagAvailable").mockReturnValue(true);
   spyOn(memoryGuard, "getStatus").mockReturnValue("safe");
@@ -4249,7 +4244,9 @@ test.each(["default", "minimal"] as const)("spoken requests and the join reply r
     ]);
   }
   for (const operation of [readMemory, candidates, reminders, conditioning]) expect(operation).not.toHaveBeenCalled();
-  for (const operation of [hasDocuments, embed, retrieve, ...intentScans]) {
+  if (minimal) expect(intentScan).not.toHaveBeenCalled();
+  else expect(intentScan).toHaveBeenCalledWith(expect.objectContaining({ spoken: true }));
+  for (const operation of [hasDocuments, embed, retrieve]) {
     if (minimal) expect(operation).not.toHaveBeenCalled();
     else expect(operation).toHaveBeenCalled();
   }
