@@ -11,7 +11,7 @@ sidebar:
 
 Todos los comandos de barra que TomoriBot tiene registrados actualmente, generados a partir de los mismos constructores de comandos y descripciones en español que se usan para el registro en Discord (las descripciones sin traducir aparecen en inglés).
 
-Grupos de comandos de nivel superior: **45**. Comandos de barra ejecutables: **95**.
+Grupos de comandos de nivel superior: **47**. Comandos de barra ejecutables: **99**.
 
 ## `/booru`
 
@@ -359,21 +359,21 @@ Inicia el proceso de configuración inicial. Configura el proveedor de IA y la p
 
 ## `/skill`
 
-Run a saved server skill on the recent conversation.
+Aplica una habilidad guardada en el servidor a la conversación reciente.
 
 | Comando | Resumen |
 |---|---|
-| `/skill` | Run a saved server skill on the recent conversation. |
+| `/skill` | Aplica una habilidad guardada en el servidor a la conversación reciente. |
 
 ## `/skills`
 
-Manage saved prompts for this server. Requires Manage Server.
+Administra los prompts guardados del servidor. Se requiere el permiso Gestionar servidor.
 
 | Comando | Resumen |
 |---|---|
-| `/skills add` | Save a new skill for this server. |
-| `/skills edit` | Change a skill's name, prompt, or when I can use it. |
-| `/skills remove` | Choose server skills to delete. |
+| `/skills add` | Guarda una nueva habilidad para este servidor. |
+| `/skills edit` | Cambia el nombre o el prompt de una habilidad, o indica cuándo puedo usarla. |
+| `/skills remove` | Elige las habilidades del servidor que quieres eliminar. |
 
 ## `/stats`
 

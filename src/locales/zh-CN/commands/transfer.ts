@@ -51,6 +51,8 @@ export default {
     section_access_label: "权限",
     section_access_description: "服务器访问与权限设置。",
     section_nudges_label: "Natural Nudges",
+    section_skills_label: "服务器技能",
+    section_skills_description: "替换所有已保存的技能，包括提示词和我可以使用这些技能的时机。",
     section_nudges_description: "Natural Nudges 设置与自定义空闲搭话，不含允许的频道。",
     section_profile_label: "个人资料",
     section_profile_description: "个人资料设置。",

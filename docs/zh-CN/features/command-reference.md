@@ -11,7 +11,7 @@ sidebar:
 
 TomoriBot 当前注册的全部斜杠指令，由与 Discord 注册所用的同一批指令构建器和简体中文描述生成（尚未翻译的描述以英文显示）。
 
-顶层指令组：**45**。可执行的斜杠指令：**95**。
+顶层指令组：**47**。可执行的斜杠指令：**99**。
 
 ## `/booru`
 
@@ -359,21 +359,21 @@ TomoriBot 当前注册的全部斜杠指令，由与 Discord 注册所用的同�
 
 ## `/skill`
 
-Run a saved server skill on the recent conversation.
+对最近的对话运行服务器里已保存的技能。
 
 | 指令 | 摘要 |
 |---|---|
-| `/skill` | Run a saved server skill on the recent conversation. |
+| `/skill` | 对最近的对话运行服务器里已保存的技能。 |
 
 ## `/skills`
 
-Manage saved prompts for this server. Requires Manage Server.
+管理这个服务器里已保存的提示词。需要「管理服务器」权限。
 
 | 指令 | 摘要 |
 |---|---|
-| `/skills add` | Save a new skill for this server. |
-| `/skills edit` | Change a skill's name, prompt, or when I can use it. |
-| `/skills remove` | Choose server skills to delete. |
+| `/skills add` | 为这个服务器保存一个新技能。 |
+| `/skills edit` | 更改技能名称、提示词或我可以使用这个技能的时机。 |
+| `/skills remove` | 选择要删除的服务器技能。 |
 
 ## `/stats`
 

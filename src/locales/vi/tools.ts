@@ -30,6 +30,12 @@ export default {
       delivery_unconfirmed:
         "Discord chưa xác nhận nội dung đa phương tiện đã được đăng hay chưa. Hãy kết thúc lượt này và kiểm tra kênh trước khi tạo hoặc đăng lại, vì thử lại có thể tạo bản trùng lặp.",
     },
+    use_skill: {
+      unavailable: "Mình không thể dùng kỹ năng đó của máy chủ cho lần trả lời này.",
+      invalid_input:
+        "Kiểm tra tên kỹ năng và thử nhập nội dung ngắn hơn. Nếu kỹ năng yêu cầu nội dung đầu vào, hãy nhập nội dung đó.",
+      read_failed: "Mình không tải được kỹ năng của máy chủ.",
+    },
     roll_dice: {
       missing_permissions: "Bot cần quyền xem kênh này, gửi tin nhắn và chèn liên kết để đăng kết quả tung xúc xắc.",
       disabled: "Tính năng tung xúc xắc đã bị tắt. Bật lại qua `/config` > Plugin > Công cụ khả dụng.",

@@ -30,6 +30,12 @@ export default {
       delivery_unconfirmed:
         "O Discord não confirmou se a mídia foi publicada. Encerre este turno e verifique o canal antes de gerar ou publicar novamente, pois outra tentativa pode criar uma duplicata.",
     },
+    use_skill: {
+      unavailable: "Essa habilidade do servidor não está disponível para esta resposta.",
+      invalid_input:
+        "Confira o nome da habilidade e tente um texto mais curto. Se a habilidade exigir um texto, inclua um.",
+      read_failed: "Não consegui carregar a habilidade do servidor.",
+    },
     roll_dice: {
       missing_permissions:
         "O bot precisa de permissão para ver este canal, enviar mensagens e anexar links para publicar uma rolagem de dados.",
