@@ -11,13 +11,6 @@ for script in bootstrap migrate verify-host deploy; do
 done
 install -d -m 0755 /usr/local/lib/tomoribot
 install -m 0755 deploy-request.py /usr/local/lib/tomoribot/deploy-request.py
-install -m 0755 runner-job-started.sh /usr/local/lib/tomoribot/runner-job-started.sh
-for runner_unit in /etc/systemd/system/actions.runner.*.service; do
-  [[ -e $runner_unit ]] || continue
-  install -d -m 0755 "$runner_unit.d"
-  printf '[Service]\nEnvironment=ACTIONS_RUNNER_HOOK_JOB_STARTED=/usr/local/lib/tomoribot/runner-job-started.sh\n' \
-    > "$runner_unit.d/job-started-hook.conf"
-done
 install -d -m 0700 /etc/tomoribot/deploy /var/lib/tomoribot-deploy
 if ! getent passwd 999 >/dev/null; then
   useradd --system --uid 999 --gid nogroup --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin tomori-postgres
@@ -25,11 +18,17 @@ fi
 [[ $(getent passwd 999 | cut -d: -f1) == tomori-postgres ]] || {
   echo "Host UID 999 must belong to tomori-postgres, because the PostgreSQL container runs as that UID." >&2; exit 1;
 }
-if ! id tomori-ci >/dev/null 2>&1; then
-  useradd --system --create-home --home-dir /var/lib/tomoribot-runner --shell /usr/sbin/nologin tomori-ci
+ci_home=/var/lib/tomoribot-ci
+install -d -o root -g root -m 0755 "$ci_home" "$ci_home/.ssh"
+if id tomori-ci >/dev/null 2>&1; then
+  usermod --home "$ci_home" --shell /bin/sh tomori-ci
+else
+  useradd --system --no-create-home --home-dir "$ci_home" --shell /bin/sh tomori-ci
 fi
-install -m 0440 runner.sudoers /etc/sudoers.d/tomoribot-runner
-visudo -cf /etc/sudoers.d/tomoribot-runner
+visudo -cf deploy.sudoers
+install -m 0440 deploy.sudoers /etc/sudoers.d/tomoribot-deploy
+rm -f /etc/sudoers.d/tomoribot-runner
+install -m 0755 install-deploy-ssh-key.sh /usr/local/sbin/tomoribot-install-deploy-ssh-key
 install -m 0755 backup.sh /usr/local/bin/tomoribot-backup.sh
 install -m 0755 alert.sh /usr/local/sbin/tomoribot-alert
 install -m 0755 login-alert.sh /usr/local/sbin/tomoribot-login-alert
