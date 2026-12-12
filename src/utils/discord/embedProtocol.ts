@@ -120,6 +120,7 @@ const MINIMAL_TITLE_KINDS = new Set<ProtocolKind>([
   "reminder_set",
   "user_info_update",
   "user_moderation",
+  "danbooru_tags",
 ]);
 
 export function isMinimalTitleKind(kind: ProtocolKind | null): boolean {

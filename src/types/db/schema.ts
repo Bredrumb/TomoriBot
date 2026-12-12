@@ -190,6 +190,7 @@ type MinimalNoticeRefKind = (typeof MINIMAL_NOTICE_REF_KINDS)[number];
 
 export type MinimalNoticeRef =
   | { kind: MinimalNoticeRefKind; id: number }
+  | { kind: "danbooru_tags"; body: string }
   | { kind: "generation"; source: GeneratedMediaSource; prompt: string }
   | { kind: "voice"; spokenText: string };
 
@@ -205,6 +206,13 @@ export const resolvedMinimalNoticeRefSchema = z.discriminatedUnion("ref_kind", [
     ref_id: z.number().int(),
     generation_source: z.null(),
     generation_prompt: z.null(),
+  }),
+  resolvedMinimalNoticeBaseSchema.extend({
+    ref_kind: z.literal("danbooru_tags"),
+    ref_id: z.null(),
+    generation_source: z.null(),
+    generation_prompt: z.null(),
+    notice_body: z.string(),
   }),
   resolvedMinimalNoticeBaseSchema.extend({
     ref_kind: z.literal("generation"),

@@ -211,7 +211,11 @@ set `delete_on_retire` to false so cleanup keeps the original voice in the provi
 - **`server_memories`**: shared server-wide long-term memories.
 - **`personal_memories`**: personal memories scoped by user ID and cross-server `persona_lineage_id`.
 - **`conditioning_history`**: behavioral reinforcement records from `/reward`, `/punish`, and `interact_with_target`, grouped by server, target persona lineage, conditioning type, action, and normalized reason. Each row has exactly one actor: `user_id` or `actor_persona_id`, with separate repeat counts per actor and cascading deletion when that actor is deleted. The tool's workspace capability, `conditioning_interactions_enabled`, defaults to true.
-- **`minimal_notice_refs`**: maps minimal memory and task notice message IDs to confirmed entity rows, allowing context rebuilders to restore full prompt bodies from live records; generation deliveries store provider/model snapshots so later model switches do not change their attribution, plus the full prompt in `generation_prompt` so later turns can read it. `voice` rows hold only a persona voice message's spoken text in `generation_prompt`, and are written only when no transcript caption is posted.
+- **`minimal_notice_refs`** maps Discord message IDs to details that history readers restore while
+  the message is in context. Minimal memory and task notices refer to live records. Minimal Danbooru
+  tag lookups store the rendered card body in `notice_body` because the tags have no live record.
+  Generated media keeps the original provider, model and prompt. Voice messages without a transcript
+  caption store their spoken text in `generation_prompt`. All kinds share a 30-day retention period.
 - **`server_emojis` and `server_stickers`**: native Discord expression metadata synchronized on demand.
 - **`custom_expressions` and `custom_expression_personas`**: server-managed custom media registry. Supports unique UUID identities, delivery kinds, validated media limits (10 MiB ceiling), and persona membership scoping.
 

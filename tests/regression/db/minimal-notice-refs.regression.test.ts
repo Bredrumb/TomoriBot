@@ -1,6 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import { buildDanbooruTagCard } from "@/tools/functionCalls/danbooruTools";
+import { processEmbedsFromMessage } from "@/utils/chat/contextEmbeds";
 import { minimalNoticeRefRepository } from "@/utils/db/repositories/MinimalNoticeRefRepository";
-import { formatMinimalNoticeBody } from "@/utils/discord/minimalNoticeBodies";
+import { formatMinimalNoticeBody, resolveMinimalNoticeBodies } from "@/utils/discord/minimalNoticeBodies";
+import { buildNoticeContainer } from "@/utils/discord/ui/statusComponents";
 import { initializeLocalizer } from "@/utils/text/localizer";
 import { cleanupFixtures, insertFixtures, type FixtureRefs } from "./setup/fixtures";
 import { DB_TESTS_AVAILABLE, setupTestDb, testSql } from "./setup/testDb";
@@ -73,6 +76,40 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Minimal notice refs — regression", () =>
     expect(row).toBeDefined();
     if (!row) return;
     expect(formatMinimalNoticeBody(row)).toBeNull();
+  });
+
+  it("restores the full Danbooru card only for the matching message ID in context", async () => {
+    const id = "_rt_minimal_danbooru";
+    const locale = "en-US";
+    const body = buildDanbooruTagCard(locale, {
+      results: [{ query: "mirri", tag: "mirri", category: "character", post_count: 30, status: "exact" }],
+      characters: [{ tag: "mirri", signature_tags: ["red scarf", "white hat"] }],
+    });
+    expect(await minimalNoticeRefRepository.record(id, { kind: "danbooru_tags", body })).toBe(true);
+
+    const options = { locale, titleKey: "tools.danbooru.tags_title", description: body };
+    const minimal = buildNoticeContainer({ ...options, minimal: true });
+    const bodies = await resolveMinimalNoticeBodies([
+      { id, components: minimal },
+      { id: "_rt_minimal_missing", components: minimal },
+    ]);
+    expect(bodies.get(id)).toEqual({ text: body });
+    expect(bodies.has("_rt_minimal_missing")).toBe(false);
+
+    const context = (components: readonly unknown[], minimalNoticeBody?: string) =>
+      processEmbedsFromMessage({
+        embeds: [],
+        components,
+        minimalNoticeBody,
+        content: "",
+        imageAttachments: [],
+        isTomoriAuthoredMessage: true,
+        selfDebugEnabled: false,
+        tomoriNickname: "Juno",
+      });
+    const restored = context(minimal, bodies.get(id)?.text);
+    expect(restored.content).toContain(body);
+    expect(restored).toEqual(context(buildNoticeContainer(options)));
   });
 
   it("preserves the delivered generation source when model selections change", async () => {
