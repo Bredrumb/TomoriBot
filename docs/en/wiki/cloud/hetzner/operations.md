@@ -404,6 +404,16 @@ keys and environment secrets. Use separate tailnet tags and rules so staging can
 production. Keep the gateway stopped on a restored production database and never register it
 as an automated staging target.
 
+### Publish release artwork
+
+Put the notes in `.github/release/v<version>/release-notes.md` on `release`. For a card, merge the
+WebP or GIF into `release-cards/v<version>/` on TomoriAssets `main` before deployment. Include a line
+such as `![Release Picture](card.webp)` in the notes. Use the exact file name.
+
+The workflow attaches the card to the GitHub Release and sends the same file to Discord. Omit the
+line for a text-only release. A missing file publishes without the image. Other download errors
+stop publication.
+
 ### Prepare deployment access
 
 If the host still runs a GitHub Actions runner, retire it before running the installer.

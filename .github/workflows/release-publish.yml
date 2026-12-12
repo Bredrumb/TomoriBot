@@ -23,7 +23,9 @@ jobs:
       - name: Get version from package.json
         id: version
         run: |
-          echo "version=$(jq -r '.version' package.json)" >> "$GITHUB_OUTPUT"
+          version=$(jq -r '.version' package.json)
+          [[ "$version" =~ ^[0-9]+(\.[0-9]+)*[a-z]?$ ]]
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
       - name: Check if version-specific release folder exists
         id: check
@@ -45,12 +47,11 @@ jobs:
     # Release creation publishes a GitHub Release; the default token needs write here.
     permissions:
       contents: write
-    outputs:
-      created: ${{ steps.release-check.outputs.exists != 'true' }}
-      image_name: ${{ steps.release-notes.outputs.image-name }}
     steps:
       - name: Checkout code
-        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+        with:
+          persist-credentials: false
 
       - name: Check if GitHub release already exists
         id: release-check
@@ -79,19 +80,30 @@ jobs:
             exit 1
           fi
 
-          imageName=$(find "$versionFolder" -maxdepth 1 -type f \( -name "*.png" -o -name "*.jpg" -o -name "*.jpeg" -o -name "*.gif" -o -name "*.webp" \) | head -n 1 | xargs -r basename)
-
           releaseNotes=$(cat "$releaseNotesPath")
           releaseNotes="${releaseNotes//\{VERSION\}/$VERSION}"
           releaseNotes="${releaseNotes//\{TIMESTAMP\}/$(date -u +"%Y-%m-%d %H:%M:%S UTC")}"
           releaseNotes="${releaseNotes//\{COMMIT_HASH\}/$COMMIT_HASH}"
           releaseNotes="${releaseNotes//\{REPO_OWNER\}/${{ github.repository_owner }}}"
           releaseNotes="${releaseNotes//\{REPO_NAME\}/${{ github.event.repository.name }}}"
-          # Published images use the tag created below so historical release bodies do not depend
-          # on files remaining at the release branch tip.
-          releaseNotes=$(printf '%s' "$releaseNotes" | sed "s|/raw/release/\\.github/release/|/raw/v$VERSION/.github/release/|g")
+          printf '%s\n' "$releaseNotes" > processed-release-notes.md
 
-          echo "$releaseNotes" > processed-release-notes.md
+          imageName=$(sed -nE 's/^!\[Release Picture\]\(([a-z0-9_-]+\.(webp|gif))\)[[:space:]]*$/\1/p' processed-release-notes.md)
+          if [ -n "$imageName" ]; then
+            [[ "$imageName" =~ ^[a-z0-9_-]+\.(webp|gif)$ ]]
+            url="https://raw.githubusercontent.com/Bredrumb/TomoriAssets/main/release-cards/v$VERSION/$imageName"
+            status=$(curl --silent --show-error --max-time 30 --retry 2 --output "$RUNNER_TEMP/$imageName" --write-out '%{http_code}' "$url")
+            if [ "$status" = 404 ]; then
+              echo "::warning::Missing release card for v$VERSION"
+              sed -i '/^!\[Release Picture\](/d' processed-release-notes.md
+              imageName=""
+            elif [ "$status" = 200 ] && [ -s "$RUNNER_TEMP/$imageName" ]; then
+              sed -i "s|^!\\[Release Picture\\](.*)|![Release Picture](https://github.com/$GITHUB_REPOSITORY/releases/download/v$VERSION/$imageName)|" processed-release-notes.md
+            else
+              echo "::error::Release card download failed (HTTP $status)"
+              exit 1
+            fi
+          fi
           echo "image-name=$imageName" >> "$GITHUB_OUTPUT"
 
       - name: Create GitHub Release
@@ -99,65 +111,29 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.check-release-assets.outputs.version }}
+          IMAGE_NAME: ${{ steps.release-notes.outputs.image-name }}
         run: |
-          # Without --target the tag is cut from the default branch, which no longer carries
-          # .github/release/ and is not the tree that just deployed. Both the release-note image
-          # URLs and the source archive read from this tag, so it has to be the deployed commit.
-          gh release create "v$VERSION" \
-            --target "${{ github.sha }}" \
+          assets=()
+          if [ -n "$IMAGE_NAME" ]; then
+            assets+=("$RUNNER_TEMP/$IMAGE_NAME")
+          fi
+          gh release create "v$VERSION" "${assets[@]}" \
+            --target "$GITHUB_SHA" \
             --title "TomoriBot v$VERSION" \
-            --notes-file "processed-release-notes.md" \
+            --notes-file processed-release-notes.md \
             --latest
 
-
-  notify-release:
-    runs-on: ubuntu-24.04
-    environment: production
-    needs: [check-release-assets, create-release]
-    if: needs.create-release.outputs.created == 'true'
-    steps:
-      - name: Checkout code
-        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
-
-      - name: Prepare Discord notification
-        env:
-          VERSION: ${{ needs.check-release-assets.outputs.version }}
-          COMMIT_HASH: ${{ inputs.commit_hash }}
-        run: |
-          versionFolder=".github/release/v$VERSION"
-          releaseNotesPath=$(find "$versionFolder" -maxdepth 1 -name "*.md" ! -name "README.md" | head -n 1)
-          releaseNotes=$(cat "$releaseNotesPath")
-          releaseNotes="${releaseNotes//\{VERSION\}/$VERSION}"
-          releaseNotes="${releaseNotes//\{TIMESTAMP\}/$(date -u +"%Y-%m-%d %H:%M:%S UTC")}"
-          releaseNotes="${releaseNotes//\{COMMIT_HASH\}/$COMMIT_HASH}"
-          releaseNotes="${releaseNotes//\{REPO_OWNER\}/${{ github.repository_owner }}}"
-          releaseNotes="${releaseNotes//\{REPO_NAME\}/${{ github.event.repository.name }}}"
-          printf '%s' "$releaseNotes" > processed-release-notes.md
-
       - name: Send Discord notification
+        if: steps.release-check.outputs.exists != 'true'
         env:
           VERSION: ${{ needs.check-release-assets.outputs.version }}
-          IMAGE_NAME: ${{ needs.create-release.outputs.image_name }}
+          IMAGE_NAME: ${{ steps.release-notes.outputs.image-name }}
           MENTION_ROLE_ID: ${{ secrets.RELEASE_DISCORD_MENTION_ROLE_ID }}
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
         run: |
-          releaseNotes=$(sed 's/!\[[^]]*\]([^)]*)//g' processed-release-notes.md)
-          printf '%s' "$releaseNotes" > discord_release_notes.txt
+          sed 's/!\[[^]]*\]([^)]*)//g' processed-release-notes.md > discord_release_notes.txt
           python3 .github/scripts/discord_split.py
           chunkCount=$(cat discord_chunk_count.txt)
-
-          hasImage=false
-          imageFile=""
-          if [ -n "$IMAGE_NAME" ]; then
-            # Read from the release tag, not a branch: the tag is immutable, so a past release's
-            # image survives any future pruning of .github/release/ from the branch tip. Release
-            # creation always runs before this point, so the tag resolves.
-            imageUrl="https://github.com/${{ github.repository }}/raw/v$VERSION/.github/release/v$VERSION/$IMAGE_NAME"
-            imageFile="release-post-image.${IMAGE_NAME##*.}"
-            if curl -sL --max-time 30 "$imageUrl" -o "$imageFile" && [ -s "$imageFile" ]; then
-              hasImage=true
-            fi
-          fi
 
           if [ -z "$DISCORD_WEBHOOK_URL" ]; then
             echo "DISCORD_WEBHOOK_URL not configured — skipping Discord notification"
@@ -168,8 +144,8 @@ jobs:
           firstChunk=$(cat discord_chunk_0.txt)
           firstPayload=$(jq -n --arg content "$firstChunk" --arg thread_name "$threadTitle" '{content: $content, thread_name: $thread_name}')
 
-          if [ "$hasImage" = true ]; then
-            response=$(curl -s -w "\n%{http_code}" -X POST -F "payload_json=$firstPayload" -F "files[0]=@$imageFile" "${DISCORD_WEBHOOK_URL}?wait=true")
+          if [ -n "$IMAGE_NAME" ]; then
+            response=$(curl -s -w "\n%{http_code}" -X POST -F "payload_json=$firstPayload" -F "files[0]=@$RUNNER_TEMP/$IMAGE_NAME" "${DISCORD_WEBHOOK_URL}?wait=true")
           else
             response=$(curl -s -w "\n%{http_code}" -X POST -H "Content-Type: application/json" -d "$firstPayload" "${DISCORD_WEBHOOK_URL}?wait=true")
           fi
