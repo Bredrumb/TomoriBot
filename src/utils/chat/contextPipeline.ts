@@ -39,7 +39,7 @@ import {
 import { getEmojiPenaltyDirective } from "@/utils/text/emojiPenalty";
 import { buildContext, convertMentions, type SimplifiedMessageForContext } from "@/utils/text/contextBuilder";
 import { selectTurnPrefillText, type TurnPrefill } from "@/utils/chat/assistantPrefill";
-import type { MessageProxyConversationUser } from "@/utils/text/context/types";
+import type { MessageProxyConversationUser, RemoteMediaSource } from "@/utils/text/context/types";
 import { getCachedChannelPrompt } from "@/utils/cache/channelPromptCache";
 import { getCachedChannelContextNote } from "@/utils/cache/channelContextNoteCache";
 import { MessageIdMap } from "@/utils/text/messageIdMap";
@@ -1296,7 +1296,6 @@ async function simplifyMessage(
   const videoAttachments: SimplifiedMessageForContext["videoAttachments"] = [];
   const documentAttachments: NonNullable<SimplifiedMessageForContext["documentAttachments"]> = [];
   const mediaSourceMessageIds: string[] = [];
-  let remoteMediaSourceKind: SimplifiedMessageForContext["remoteMediaSourceKind"];
   let hasLocalMedia = false;
 
   if (replyContext.referencedMessage) {
@@ -1328,15 +1327,11 @@ async function simplifyMessage(
         msg.reference?.channelId && msg.reference.channelId !== msg.channelId
           ? msg.id
           : replyContext.referencedMessage.id;
-      tagNewMediaWithSource(
-        imageAttachments,
-        preRefImageCount,
-        videoAttachments,
-        preRefVideoCount,
-        mediaSourceMessageId,
-      );
+      tagNewMediaWithSource(imageAttachments, preRefImageCount, videoAttachments, preRefVideoCount, {
+        kind: "reply",
+        messageId: mediaSourceMessageId,
+      });
       mediaSourceMessageIds.push(mediaSourceMessageId);
-      remoteMediaSourceKind = "reply";
     }
   }
 
@@ -1429,11 +1424,16 @@ async function simplifyMessage(
   });
   content = forwardContext.content;
   completionContent = forwardContext.completionContent;
-  if (imageAttachments.length > preForwardImageCount || videoAttachments.length > preForwardVideoCount) {
-    tagNewMediaWithSource(imageAttachments, preForwardImageCount, videoAttachments, preForwardVideoCount, msg.id);
+  if (forwardContext.mediaSource) {
+    tagNewMediaWithSource(
+      imageAttachments,
+      preForwardImageCount,
+      videoAttachments,
+      preForwardVideoCount,
+      forwardContext.mediaSource,
+    );
+    mediaSourceMessageIds.push(forwardContext.mediaSource.messageId);
   }
-  mediaSourceMessageIds.push(...forwardContext.mediaSourceMessageIds);
-  remoteMediaSourceKind = forwardContext.remoteMediaSourceKind ?? remoteMediaSourceKind;
 
   const preLocalImageCount = imageAttachments.length;
   const preLocalVideoCount = videoAttachments.length;
@@ -1526,7 +1526,6 @@ async function simplifyMessage(
               ? mediaSourceMessageIds
               : undefined
           : undefined,
-      remoteMediaSourceKind: !hasLocalMedia && mediaSourceMessageIds.length > 0 ? remoteMediaSourceKind : undefined,
       imageAttachments,
       videoAttachments,
       ...(documentAttachments.length > 0 && { documentAttachments }),
@@ -1540,15 +1539,15 @@ function tagNewMediaWithSource(
   imageStartIndex: number,
   videoAttachments: SimplifiedMessageForContext["videoAttachments"],
   videoStartIndex: number,
-  sourceMessageId: string,
+  source: RemoteMediaSource,
 ): void {
   for (let index = imageStartIndex; index < imageAttachments.length; index++) {
     const attachment = imageAttachments[index];
-    if (attachment) attachment.sourceMessageId = sourceMessageId;
+    if (attachment) attachment.source = source;
   }
   for (let index = videoStartIndex; index < videoAttachments.length; index++) {
     const attachment = videoAttachments[index];
-    if (attachment) attachment.sourceMessageId = sourceMessageId;
+    if (attachment) attachment.source = source;
   }
 }
 

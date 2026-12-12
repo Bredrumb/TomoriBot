@@ -3,156 +3,170 @@ import type { ContextPart, MediaDescriptor, StructuredContextItem } from "@/type
 import { getOpenRouterCapabilities, isOpenRouterCapabilityCacheReady } from "@/utils/cache/openrouterCapabilityCache";
 import { log } from "@/utils/misc/logger";
 import { createToolPromptMacroResolverForState } from "@/utils/tools/toolPromptMacros";
+import { CACHEABLE_PREFIX_END, type PromptLayoutItem } from "./promptLayout";
 
-interface MediaCapabilities {
-  seesImages: boolean;
-  seesVideos: boolean;
-}
+type MediaCapabilities = Record<MediaDescriptor["kind"], boolean>;
 
-// Tool macros expand per attempt before filling {media_label} and {image_description}, because those carry
-// user-controlled filenames.
-const BLIND_IMAGE_WITH_VISION_TOOL_TEMPLATE =
-  "[System: This message ({media_label}) contains {image_description}. Do not guess the image contents.{{if tool:analyze_image}} Use the {image_analysis_tool} tool with this media ID only if the user explicitly asks about the image or if unseen visual details are necessary to answer correctly.{{/if}} The media ID can also be used with tools that accept media references.]";
+const STICKER_REMINDER =
+  "{{if tool:select_sticker_for_response}}You can send stickers too with {sticker_tool} whenever one fits the moment.{{/if}}";
+const IMAGE_ANALYSIS_GUIDANCE =
+  "{{if tool:analyze_image}}Use {image_analysis_tool} with the media ID only if the user asks about the image or unseen visual details are necessary to answer correctly.{{/if}}";
+const mediaList = new Intl.ListFormat("en");
 
 export async function resolveMediaForModel(
   contextItems: StructuredContextItem[],
   tomoriState: TomoriState,
   deliberateToolAllowedNames?: readonly string[],
 ): Promise<StructuredContextItem[]> {
-  const toolPromptMacroResolver = createToolPromptMacroResolverForState(tomoriState, deliberateToolAllowedNames);
+  const tools = createToolPromptMacroResolverForState(tomoriState, deliberateToolAllowedNames);
   const capabilities = resolveEffectiveMediaCapabilities(tomoriState);
-  const hasVisionTool = !!tomoriState.vision_llm && !capabilities.seesImages;
   const resolvedItems: StructuredContextItem[] = [];
+  let stickerReminder: string | undefined;
+  let imageGuidance: string | undefined;
 
-  for (const item of contextItems) {
-    const descriptors = item.mediaDescriptors?.filter((descriptor) => !descriptor.isEmoji) ?? [];
-    const originalParts = cloneParts(item.parts);
-    const baseItem = withoutMediaDescriptors(item, originalParts);
-
-    if (descriptors.length === 0) {
-      resolvedItems.push(baseItem);
+  for (const { mediaDescriptors = [], linkedStickerNames = [], ...item } of contextItems) {
+    const original: PromptLayoutItem = { ...item, parts: item.parts.map((part) => ({ ...part })) };
+    const hasStickers = linkedStickerNames.length > 0 || mediaDescriptors.some((media) => media.stickerName);
+    if (hasStickers) stickerReminder ??= await tools.expand(STICKER_REMINDER);
+    const reminder = hasStickers ? stickerReminder : undefined;
+    if (!mediaDescriptors.length && !reminder) {
+      resolvedItems.push(original);
       continue;
     }
 
-    const { mediaParts, systemParts } = await resolveItemMedia({
-      descriptors,
-      tomoriState,
-      capabilities,
-      hasVisionTool,
-      expandToolMacros: (text) => toolPromptMacroResolver.expand(text),
-      messageId: item.messageId,
-    });
+    const sentences: string[] = [];
+    const images = mediaDescriptors.filter((media) => media.kind === "image");
+    const indexed = images.length > 1 || (images[0]?.imageIndex ?? 0) > 1;
+    const sources = Map.groupBy(mediaDescriptors, (media) => `${media.source.kind}:${media.mediaId}`);
+    for (const group of sources.values()) {
+      sentences.push(describeSource(group, indexed, !!reminder, capabilities));
+    }
+    if (reminder) {
+      for (const name of linkedStickerNames) sentences.push(`The link is the sticker ${JSON.stringify(name)}.`);
+      sentences.push(reminder);
+    }
 
-    if (item.role === "model") {
-      if (systemParts.length > 0) {
-        resolvedItems.push({
-          ...baseItem,
-          role: "user",
-          parts: systemParts,
-        });
+    const available = mediaDescriptors.filter((media) => media.withinWindow && !media.omitted);
+    const visible = available.filter((media) => capabilities[media.kind]);
+    if (mediaDescriptors.some((media) => !media.withinWindow)) {
+      const viewable = mediaDescriptors.some((media) => capabilities[media.kind]);
+      sentences.push(
+        "This media is outside the current media context window.",
+        viewable ? "Ask the user to reply to that message if you need to see it." : "The current model cannot view it.",
+      );
+    } else {
+      const blindImages = !capabilities.image && available.some((media) => media.kind === "image");
+      const blindVideos = !capabilities.video && available.some((media) => media.kind === "video");
+      if (blindImages) {
+        sentences.push("You cannot see images. Do not guess their contents.");
+        imageGuidance ??= tomoriState.vision_llm
+          ? await tools.expand(IMAGE_ANALYSIS_GUIDANCE)
+          : "If needed, ask the user to set up `/model vision` or use a model with vision.";
+        if (imageGuidance) sentences.push(imageGuidance);
       }
+      if (blindVideos) sentences.push("You cannot see videos. Do not guess their contents.");
+      if (mediaDescriptors.some((media) => media.omitted === "limit")) {
+        sentences.push("Do not claim to see images omitted due to the rendered-image limit.");
+      }
+    }
+    if (visible.length < mediaDescriptors.length) {
+      sentences.push("You can still use media IDs with tools that accept media references.");
+    }
 
-      const modelParts = [...mediaParts, ...originalParts];
-      if (modelParts.length > 0) {
-        resolvedItems.push({
-          ...baseItem,
-          parts: modelParts,
-        });
-      }
+    const mediaParts = materializeMedia(visible, indexed);
+    const parts: ContextPart[] = [{ type: "text", text: `[System: ${sentences.join(" ")}]` }, ...mediaParts];
+    if (item.role !== "model") {
+      resolvedItems.push({ ...original, parts: [...parts, ...original.parts] });
       continue;
     }
 
-    const resolvedParts = [...mediaParts, ...systemParts, ...originalParts];
-    if (resolvedParts.length > 0) {
-      resolvedItems.push({
-        ...baseItem,
-        parts: resolvedParts,
-      });
+    const notice: PromptLayoutItem = { ...item, role: "user", parts, completionText: "" };
+    if (original.parts.length === 0) {
+      resolvedItems.push(notice);
+    } else {
+      const [first, last] = mediaParts.length ? [original, notice] : [notice, original];
+      delete first[CACHEABLE_PREFIX_END];
+      resolvedItems.push(first, last);
     }
   }
-
   return resolvedItems;
 }
 
-async function resolveItemMedia(params: {
-  descriptors: MediaDescriptor[];
-  tomoriState: TomoriState;
-  capabilities: MediaCapabilities;
-  hasVisionTool: boolean;
-  expandToolMacros: (text: string) => Promise<string>;
-  messageId?: string;
-}): Promise<{ mediaParts: ContextPart[]; systemParts: ContextPart[] }> {
+function materializeMedia(visible: MediaDescriptor[], indexed: boolean): ContextPart[] {
   const mediaParts: ContextPart[] = [];
-  const systemParts: ContextPart[] = [];
-  const outsideWindow = params.descriptors.filter((descriptor) => !descriptor.withinWindow);
-
-  if (outsideWindow.length > 0) {
-    systemParts.push(resolveOutsideWindowNotice(outsideWindow, params.capabilities));
-    return { mediaParts, systemParts };
-  }
-
-  const imageDescriptors = params.descriptors.filter((descriptor) => descriptor.kind === "image");
-  if (imageDescriptors.length > 0) {
-    if (params.capabilities.seesImages) {
-      mediaParts.push(...materializeImageParts(imageDescriptors, params.messageId));
-    } else {
-      systemParts.push({
-        type: "text",
-        text: params.hasVisionTool
-          ? (await params.expandToolMacros(BLIND_IMAGE_WITH_VISION_TOOL_TEMPLATE))
-              .replace("{media_label}", () => buildMediaIdLabel(imageDescriptors))
-              .replace("{image_description}", () => buildImageDescription(imageDescriptors))
-          : `[System: This message (${buildMediaIdLabel(imageDescriptors)}) contains ${buildImageDescription(imageDescriptors)}. Current model cannot see images, please do not describe or claim to see the image contents. If you need to see images, tell the user to setup \`/model vision\` or to use a different model with the "vision" capability. The media ID can still be used with tools that accept media references.]`,
+  for (const media of visible) {
+    if (!media.mimeType) {
+      log.warn(`Skipping ${media.kind} with missing MIME type for message ${media.mediaId}`);
+      continue;
+    }
+    if (media.kind === "image") {
+      if (indexed) mediaParts.push({ type: "text", text: `[${media.mediaId} index ${media.imageIndex}]` });
+      mediaParts.push({
+        type: "image",
+        uri: media.uri,
+        mediaId: media.mediaId,
+        mimeType: media.mimeType,
+        ...(media.fallbackUri && { fallbackUri: media.fallbackUri }),
       });
-      log.info(
-        `Images skipped for message ${params.messageId ?? imageDescriptors[0]?.mediaId ?? "unknown"} - model does not support images (visionTool=${params.hasVisionTool})`,
-      );
+    } else {
+      mediaParts.push({
+        type: "video",
+        uri: media.uri,
+        mimeType: media.mimeType,
+        isYouTubeLink: media.isYouTubeLink,
+      });
     }
   }
-
-  const videoDescriptors = params.descriptors.filter((descriptor) => descriptor.kind === "video");
-  if (videoDescriptors.length > 0) {
-    if (params.capabilities.seesVideos) {
-      mediaParts.push(...materializeVideoParts(videoDescriptors, params.messageId));
-    } else {
-      systemParts.push({
-        type: "text",
-        text: `[System: This message (${buildMediaIdLabel(videoDescriptors)}) contains ${buildVideoDescription(videoDescriptors)}. Current model cannot see videos, please do not describe or claim to see the video contents. The media ID can still be used with tools that accept media references.]`,
-      });
-      log.info(
-        `Videos skipped for message ${params.messageId ?? videoDescriptors[0]?.mediaId ?? "unknown"} - model does not support videos`,
-      );
-    }
-  }
-
-  return { mediaParts, systemParts };
+  return mediaParts;
 }
 
-function resolveOutsideWindowNotice(descriptors: MediaDescriptor[], capabilities: MediaCapabilities): ContextPart {
-  const description = buildMediaDescriptionFromDescriptors(descriptors);
-  const viewableOutsideWindow = descriptors.some((descriptor) =>
-    descriptor.kind === "image" ? capabilities.seesImages : capabilities.seesVideos,
-  );
-
-  // Replying re-attaches a referenced message's media to the reply itself, which is always
-  // inside the window, so it is the only way back to media this far up the history.
-  if (viewableOutsideWindow) {
-    return {
-      type: "text",
-      text: `[System: This message (${buildMediaIdLabel(descriptors)}) contained ${description}, but it is outside the current media context window. Ask the user to reply to that message if you need to see it. The media ID can still be used with tools that accept media references.]`,
-    };
+function describeSource(
+  group: MediaDescriptor[],
+  indexed: boolean,
+  showStickers: boolean,
+  capabilities: MediaCapabilities,
+): string {
+  const { source, mediaId, kind } = group[0];
+  const subject =
+    source.kind === "sender"
+      ? `${source.name} sent`
+      : source.kind === "reply"
+        ? "The message being replied to contained"
+        : "The forwarded message contained";
+  const summarize =
+    group.length > 1 &&
+    group.every(
+      (media) =>
+        media.kind === kind &&
+        !media.omitted &&
+        !(showStickers && media.stickerName) &&
+        (kind === "video" || (capabilities.image && media.withinWindow)),
+    );
+  if (summarize) {
+    const gif = group.some(isGifDescriptor) ? " including a GIF" : "";
+    return `${subject} ${group.length} ${kind}s${gif} (${mediaId}).`;
   }
-
-  return {
-    type: "text",
-    text: `[System: This message (${buildMediaIdLabel(descriptors)}) contained ${description}, but it is outside the current media context window and cannot be viewed by the current model. The media ID can still be used with tools that accept media references.]`,
-  };
+  const entries = group.map((media) => {
+    const label =
+      showStickers && media.stickerName
+        ? `the ${media.kind === "video" ? "video " : ""}sticker ${JSON.stringify(media.stickerName)}`
+        : media.kind === "video"
+          ? "a video"
+          : isGifDescriptor(media)
+            ? "a GIF"
+            : "an image";
+    const index = media.kind === "image" && indexed ? ` index ${media.imageIndex}` : "";
+    const omitted =
+      media.omitted === "limit" ? ", omitted" : media.omitted === "duplicate" ? ", duplicate omitted" : "";
+    return `${label} (${mediaId}${index}${omitted})`;
+  });
+  return `${subject} ${mediaList.format(entries)}.`;
 }
 
 function resolveEffectiveMediaCapabilities(tomoriState: TomoriState): MediaCapabilities {
   const baseCapabilities = {
-    seesImages: tomoriState.llm.sees_images,
-    seesVideos: tomoriState.llm.sees_videos,
+    image: tomoriState.llm.sees_images,
+    video: tomoriState.llm.sees_videos,
   };
 
   if (
@@ -169,104 +183,11 @@ function resolveEffectiveMediaCapabilities(tomoriState: TomoriState): MediaCapab
   }
 
   return {
-    seesImages: apiCapabilities.seesImages,
-    seesVideos: apiCapabilities.seesVideos,
+    image: apiCapabilities.seesImages,
+    video: apiCapabilities.seesVideos,
   };
-}
-
-function materializeImageParts(descriptors: MediaDescriptor[], messageId: string | undefined): ContextPart[] {
-  const parts: ContextPart[] = [];
-  for (const descriptor of descriptors) {
-    if (!descriptor.mimeType) {
-      log.warn(
-        `Skipping image attachment due to missing mimeType: ${descriptor.filename ?? "unknown"} from message ${messageId ?? descriptor.mediaId}`,
-      );
-      continue;
-    }
-
-    if (descriptor.imageIndex && (descriptors.length > 1 || descriptor.imageIndex > 1)) {
-      parts.push({ type: "text", text: `[${descriptor.mediaId} index ${descriptor.imageIndex}]` });
-    }
-    parts.push({
-      type: "image",
-      uri: descriptor.uri,
-      mimeType: descriptor.mimeType,
-      ...(descriptor.fallbackUri && { fallbackUri: descriptor.fallbackUri }),
-    });
-  }
-  return parts;
-}
-
-function materializeVideoParts(descriptors: MediaDescriptor[], messageId: string | undefined): ContextPart[] {
-  const parts: ContextPart[] = [];
-  for (const descriptor of descriptors) {
-    if (!descriptor.mimeType) {
-      log.warn(
-        `Skipping video attachment due to missing mimeType: ${descriptor.filename ?? "unknown"} from message ${messageId ?? descriptor.mediaId}`,
-      );
-      continue;
-    }
-
-    parts.push({
-      type: "video",
-      uri: descriptor.uri,
-      mimeType: descriptor.mimeType,
-      isYouTubeLink: descriptor.isYouTubeLink,
-    });
-  }
-  return parts;
-}
-
-function buildImageDescription(descriptors: MediaDescriptor[]): string {
-  const imageCount = descriptors.length;
-  const hasGif = descriptors.some(isGifDescriptor);
-  if (hasGif && imageCount === 1) return "a GIF";
-  if (hasGif) return `${imageCount} images (including GIF)`;
-  return imageCount === 1 ? "an image" : `${imageCount} images`;
-}
-
-function buildVideoDescription(descriptors: MediaDescriptor[]): string {
-  return descriptors.length === 1 ? "a video" : `${descriptors.length} videos`;
-}
-
-function buildMediaIdLabel(descriptors: MediaDescriptor[]): string {
-  const mediaIds = Array.from(new Set(descriptors.map((descriptor) => descriptor.mediaId).filter(Boolean)));
-  if (mediaIds.length === 0) return "ID: unknown";
-  return mediaIds.length === 1 ? `ID: ${mediaIds[0]}` : `IDs: ${mediaIds.join(", ")}`;
-}
-
-function buildMediaDescriptionFromDescriptors(descriptors: MediaDescriptor[]): string {
-  const imageDescriptors = descriptors.filter((descriptor) => descriptor.kind === "image");
-  const videoDescriptors = descriptors.filter((descriptor) => descriptor.kind === "video");
-  const hasGif = imageDescriptors.some(isGifDescriptor);
-  const mediaParts: string[] = [];
-
-  if (imageDescriptors.length > 0) {
-    if (hasGif && imageDescriptors.length === 1) {
-      mediaParts.push("1 GIF");
-    } else if (hasGif) {
-      mediaParts.push(`${imageDescriptors.length} image${imageDescriptors.length > 1 ? "s" : ""} (including GIF)`);
-    } else {
-      mediaParts.push(`${imageDescriptors.length} image${imageDescriptors.length > 1 ? "s" : ""}`);
-    }
-  }
-
-  if (videoDescriptors.length > 0) {
-    mediaParts.push(`${videoDescriptors.length} video${videoDescriptors.length > 1 ? "s" : ""}`);
-  }
-
-  return mediaParts.join(" and ");
 }
 
 function isGifDescriptor(descriptor: MediaDescriptor): boolean {
   return descriptor.mimeType?.includes("gif") || descriptor.filename?.toLowerCase().endsWith(".gif") || false;
-}
-
-function cloneParts(parts: ContextPart[]): ContextPart[] {
-  return parts.map((part) => ({ ...part }));
-}
-
-function withoutMediaDescriptors(item: StructuredContextItem, parts: ContextPart[]): StructuredContextItem {
-  const { mediaDescriptors: _mediaDescriptors, ...rest } = item;
-  return { ...rest, parts };
 }

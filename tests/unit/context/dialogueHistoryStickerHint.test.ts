@@ -1,12 +1,13 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, spyOn } from "bun:test";
 import { Collection, type Client, type Message } from "discord.js";
-import { humanizerSettingsFromDegree } from "@/constants/humanizer";
-import type { AssembledServerConfig } from "@/types/db/schema";
+import { StickerTool } from "@/tools/functionCalls/stickerTool";
+import { ToolRegistry } from "@/tools/toolRegistry";
+import { resolveMediaForModel } from "@/utils/text/context/mediaResolver";
 import { takeWebhookStickerLink } from "@/utils/chat/contextMedia";
 import { expressionAttachmentName } from "@/utils/discord/stickerCandidates";
 import { appendDialogueHistoryContext, DOCUMENT_HINT_TEMPLATE } from "@/utils/text/context/dialogueHistory";
 import type { SimplifiedMessageForContext } from "@/utils/text/context/types";
-import { createCustomExpression, createPersona } from "../../helpers/fixtures";
+import { createCustomExpression, createLlmRow, createPersona } from "../../helpers/fixtures";
 
 const STICKER_ID = "123456789012345678";
 const nativeStickerUrl = `https://cdn.discordapp.com/stickers/${STICKER_ID}.png`;
@@ -62,7 +63,10 @@ function image(
   return { url, proxyUrl: url, mimeType: "image/png", filename, ...(stickerName && { stickerName }) };
 }
 
-async function stickerHintPart(message: SimplifiedMessageForContext): Promise<string | undefined> {
+const stickerTool = new StickerTool();
+const state = createPersona({ config: { sticker_usage_enabled: true } });
+
+async function stickerHistory(message: SimplifiedMessageForContext, withList = true) {
   const contextItems: Parameters<typeof appendDialogueHistoryContext>[0]["contextItems"] = [];
   await appendDialogueHistoryContext({
     contextItems,
@@ -70,23 +74,25 @@ async function stickerHintPart(message: SimplifiedMessageForContext): Promise<st
     guildId: "guild-1",
     simplifiedMessageHistory: [message],
     botName: "Tomori",
-    tomoriConfig: {
-      message_fetch_limit: 80,
-      ...humanizerSettingsFromDegree(0),
-      personal_memories_enabled: true,
-    } as AssembledServerConfig,
-    tomoriState: createPersona({ context_note: null, context_note_depth: 0 }),
+    tomoriConfig: state.config,
+    tomoriState: state,
     documentHintTemplate: DOCUMENT_HINT_TEMPLATE,
-    stickerHint: { template: "[hint: {sticker_names}]", customExpressions },
+    stickerContext: withList ? { customExpressions } : null,
     includeTimestamps: false,
     isUserImpersonation: false,
     triggererFormattedName: "Juno",
     uncensorInputOptions: { unicodeSpacesEnabled: false, sanitizeEnabled: false },
     convertMentions: async (text) => text,
   });
-  return contextItems
-    .flatMap((item) => item.parts.flatMap((part) => (part.type === "text" ? [part.text] : [])))
-    .find((text) => text.startsWith("[hint:"));
+  return contextItems;
+}
+
+function exposeStickerTool() {
+  return spyOn(ToolRegistry, "getAvailableToolsWithMCP").mockResolvedValue({
+    builtInTools: [stickerTool],
+    mcpFunctionNames: [],
+    totalCount: 1,
+  });
 }
 
 describe("appendDialogueHistoryContext: sticker hints", () => {
@@ -153,13 +159,60 @@ describe("appendDialogueHistoryContext: sticker hints", () => {
       },
     ];
 
-    const failures: string[] = [];
+    using _availability = exposeStickerTool();
     for (const { label, message, expectedName } of cases) {
-      const hint = await stickerHintPart(message);
-      const ok = expectedName === null ? hint === undefined : hint?.includes(`"${expectedName}"`) === true;
-      if (!ok) failures.push(`${label}: expected ${expectedName ?? "no hint"}, got ${hint ?? "no hint"}`);
+      const resolved = await resolveMediaForModel(await stickerHistory(message), state);
+      const hints = resolved.flatMap((item) =>
+        item.parts.flatMap((part) => (part.type === "text" && part.text.startsWith("[System:") ? [part.text] : [])),
+      );
+      if (expectedName === null) {
+        expect(hints.join(" "), label).not.toContain(stickerTool.name);
+        continue;
+      }
+      expect(hints, label).toHaveLength(1);
+      expect(hints[0], label).toContain(JSON.stringify(expectedName));
+      expect(hints[0], label).toContain(stickerTool.name);
+      if (message.imageAttachments.length || message.videoAttachments.length) {
+        expect(hints[0], label).toContain(message.authorName);
+        expect(hints[0], label).toContain("media_1");
+      } else {
+        expect(hints[0], label).not.toContain("media_");
+      }
     }
-    expect(failures).toEqual([]);
+  });
+
+  it("binds a sticker to its own image index even on a blind retry and gates the reminder", async () => {
+    using _availability = exposeStickerTool();
+    const name = "Wave $& {document_tool}";
+    const message = makeMessage({
+      content: "look",
+      imageAttachments: [
+        image("https://cdn.discordapp.com/attachments/1/2/a.png", "a.png"),
+        image(nativeStickerUrl, "wave.png", name),
+      ],
+    });
+    const base = await stickerHistory(message);
+    const blind = createPersona({ llm: createLlmRow({ sees_images: false }), config: { sticker_usage_enabled: true } });
+    for (const attempt of [state, blind]) {
+      const [item] = await resolveMediaForModel(base, attempt);
+      const [hint, caption] = item.parts.flatMap((part) =>
+        part.type === "text" && !part.text.startsWith("[media_") ? [part.text] : [],
+      );
+      expect(hint).toContain("media_1 index 1");
+      expect(hint).toContain(`${JSON.stringify(name)} (media_1 index 2)`);
+      expect(hint.match(/select_sticker_for_response/g)).toHaveLength(1);
+      expect(item.completionText).toBe(caption);
+      expect(item.parts.some((part) => part.type === "image")).toBe(attempt.llm.sees_images);
+    }
+    for (const [item] of [
+      await resolveMediaForModel(base, state, []),
+      await resolveMediaForModel(await stickerHistory(message, false), state),
+    ]) {
+      const text = item.parts.flatMap((part) => (part.type === "text" ? [part.text] : [])).join(" ");
+      expect(text).not.toContain(stickerTool.name);
+      expect(text).not.toContain(name);
+      expect(text).toContain("media_1");
+    }
   });
 });
 

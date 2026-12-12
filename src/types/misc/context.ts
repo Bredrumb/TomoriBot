@@ -1,20 +1,18 @@
 export type ContextPart =
   | { type: "text"; text: string }
-  | { type: "image"; uri: string; mimeType: string; fallbackUri?: string }
+  | { type: "image"; uri: string; mimeType: string; fallbackUri?: string; mediaId?: string }
   | { type: "video"; uri: string; mimeType: string; isYouTubeLink?: boolean };
 
-export interface MediaDescriptor {
-  kind: "image" | "video";
+export type MediaDescriptor = {
   uri: string;
   mimeType: string | null;
-  fallbackUri?: string;
   mediaId: string;
-  imageIndex?: number;
-  isEmoji?: boolean;
+  source: { kind: "sender"; name: string } | { kind: "reply" | "forwarded" };
+  stickerName?: string;
   withinWindow: boolean;
-  isYouTubeLink?: boolean;
+  omitted?: "limit" | "duplicate";
   filename?: string;
-}
+} & ({ kind: "image"; imageIndex: number; fallbackUri?: string } | { kind: "video"; isYouTubeLink: boolean });
 
 export interface ConversationUserReference {
   // Discord snowflake or bridge user ID (not always numeric).
@@ -77,6 +75,7 @@ export type StructuredContextItem = {
   role: "system" | "user" | "model";
   parts: ContextPart[];
   mediaDescriptors?: MediaDescriptor[];
+  linkedStickerNames?: string[];
   metadataTag?: ContextItemTag;
   mcpToolSchemaFraction?: number;
   messageId?: string;

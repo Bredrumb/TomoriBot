@@ -379,9 +379,8 @@ describe("history reply context", () => {
       if (forwardedThread) {
         expect(fetchReference).toHaveBeenCalledTimes(1);
         expect(reply?.imageAttachments).toHaveLength(1);
-        expect(reply?.imageAttachments[0]?.sourceMessageId).toBe("reply");
+        expect(reply?.imageAttachments[0]?.source).toEqual({ kind: "reply", messageId: "reply" });
         expect(reply?.mediaSourceMessageIds).toEqual(["reply"]);
-        expect(reply?.remoteMediaSourceKind).toBe("reply");
         return;
       }
       expect(target?.content).toContain(messages.find((message) => message.id === "target")?.content ?? "");

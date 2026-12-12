@@ -32,13 +32,13 @@ A single bundled toggle would prevent configuring backends that need only one of
 
 ### Media relocation
 
-The structured request builders apply media relocation independently of the alternation and prefix-completion toggles. When dialogue history includes images sent by an assistant (such as generated images), the media parts are extracted into an immediately following synthetic user message:
+[Dialogue history](/architecture/pipelines/context-build/02-native-assembly/11-dialogue-history/#media-hints)
+places a persona's visible media, attribution and image indices together in a user turn following
+the persona's text. This keeps each index beside the image it selects.
 
-```text
-[System: The following image was sent by {name}.]
-```
-
-When no sender name is available, the notice falls back to `[System: The following image was sent]`. Relocation runs on structured context items before provider-specific serialization, preserving participant indices and mention metadata.
+For images that reach a request builder on an assistant turn, `relocateAssistantMediaContextItems`
+moves them into a following user turn with the sender's name when available. This runs independently
+of role alternation and prefix completion and preserves participant indices and mention metadata.
 
 ## Prompt layout and cache identity
 
