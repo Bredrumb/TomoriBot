@@ -36,8 +36,6 @@ export const VERBOSITY_EXEMPT_NOTICE_KEYS: ReadonlySet<ToolNoticeKey> = new Set<
   "respond_embed",
   "impersonation_notice",
   "fallback_model_usage",
-  // Exempt because later turns reuse the tag list, and a lookup has no stored row to restore it from.
-  "danbooru_tags",
 ]);
 
 export function isToolNoticeKey(value: string): value is ToolNoticeKey {

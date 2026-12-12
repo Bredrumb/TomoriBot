@@ -255,23 +255,32 @@ CREATE INDEX IF NOT EXISTS idx_persona_sprite_messages_created
 
 CREATE TABLE IF NOT EXISTS minimal_notice_refs (
   message_disc_id TEXT PRIMARY KEY,
-  ref_kind TEXT NOT NULL CHECK (ref_kind IN ('server_memory', 'personal_memory', 'task', 'generation', 'voice')),
+  ref_kind TEXT NOT NULL CHECK (ref_kind IN ('server_memory', 'personal_memory', 'task', 'generation', 'voice', 'danbooru_tags')),
   ref_id INT,
   generation_source JSONB,
   generation_prompt TEXT,
+  notice_body TEXT,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT minimal_notice_refs_payload_check CHECK (
-    (ref_kind = 'generation' AND ref_id IS NULL AND generation_source IS NOT NULL)
-    OR (ref_kind = 'voice' AND ref_id IS NULL AND generation_source IS NULL AND generation_prompt IS NOT NULL)
+    (ref_kind = 'generation' AND ref_id IS NULL AND generation_source IS NOT NULL AND notice_body IS NULL)
     OR (
-      ref_kind NOT IN ('generation', 'voice')
-      AND ref_id IS NOT NULL AND generation_source IS NULL AND generation_prompt IS NULL
+      ref_kind = 'voice' AND ref_id IS NULL AND generation_source IS NULL
+      AND generation_prompt IS NOT NULL AND notice_body IS NULL
+    )
+    OR (
+      ref_kind = 'danbooru_tags' AND ref_id IS NULL AND generation_source IS NULL
+      AND generation_prompt IS NULL AND notice_body IS NOT NULL
+    )
+    OR (
+      ref_kind IN ('server_memory', 'personal_memory', 'task')
+      AND ref_id IS NOT NULL AND generation_source IS NULL AND generation_prompt IS NULL AND notice_body IS NULL
     )
   )
 );
 
 SELECT add_column_if_not_exists('minimal_notice_refs', 'generation_source', 'JSONB');
 SELECT add_column_if_not_exists('minimal_notice_refs', 'generation_prompt', 'TEXT');
+SELECT add_column_if_not_exists('minimal_notice_refs', 'notice_body', 'TEXT');
 
 CREATE INDEX IF NOT EXISTS idx_minimal_notice_refs_created
   ON minimal_notice_refs(created_at);
