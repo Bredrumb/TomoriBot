@@ -11,7 +11,7 @@ sidebar:
 
 TomoriBotに現在登録されているすべてのスラッシュコマンドです。Discordへの登録に使われるものと同じコマンド定義と日本語の説明文から生成しています（未翻訳の説明は英語で表示されます）。
 
-トップレベルのコマンドグループ：**45**。実行できるスラッシュコマンド：**95**。
+トップレベルのコマンドグループ：**47**。実行できるスラッシュコマンド：**99**。
 
 ## `/booru`
 
@@ -359,21 +359,21 @@ TRPGやロールプレイのためにサイコロを振ります。
 
 ## `/skill`
 
-Run a saved server skill on the recent conversation.
+最近の会話をもとに、このサーバーに保存したスキルを実行します。
 
 | コマンド | 概要 |
 |---|---|
-| `/skill` | Run a saved server skill on the recent conversation. |
+| `/skill` | 最近の会話をもとに、このサーバーに保存したスキルを実行します。 |
 
 ## `/skills`
 
-Manage saved prompts for this server. Requires Manage Server.
+このサーバーに保存したプロンプトを管理します。「サーバーの管理」権限が必要です。
 
 | コマンド | 概要 |
 |---|---|
-| `/skills add` | Save a new skill for this server. |
-| `/skills edit` | Change a skill's name, prompt, or when I can use it. |
-| `/skills remove` | Choose server skills to delete. |
+| `/skills add` | このサーバーに新しいスキルを保存します。 |
+| `/skills edit` | スキルの名前やプロンプト、私がスキルを使える条件を変更します。 |
+| `/skills remove` | このサーバーから削除するスキルを選びます。 |
 
 ## `/stats`
 

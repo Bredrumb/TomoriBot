@@ -11,7 +11,7 @@ sidebar:
 
 TomoriBot 目前註冊的每一個斜線指令，都是從 Discord 註冊時使用的同一批指令建構器與繁體中文說明產生的（尚未翻譯的說明會以英文顯示）。
 
-頂層指令群組：**45**。可執行的斜線指令：**95**。
+頂層指令群組：**47**。可執行的斜線指令：**99**。
 
 ## `/booru`
 
@@ -359,21 +359,21 @@ TomoriBot 目前註冊的每一個斜線指令，都是從 Discord 註冊時使�
 
 ## `/skill`
 
-Run a saved server skill on the recent conversation.
+對最近的對話執行這個伺服器已儲存的技能。
 
 | 指令 | 摘要 |
 |---|---|
-| `/skill` | Run a saved server skill on the recent conversation. |
+| `/skill` | 對最近的對話執行這個伺服器已儲存的技能。 |
 
 ## `/skills`
 
-Manage saved prompts for this server. Requires Manage Server.
+管理這個伺服器已儲存的提示詞。需要「管理伺服器」權限。
 
 | 指令 | 摘要 |
 |---|---|
-| `/skills add` | Save a new skill for this server. |
-| `/skills edit` | Change a skill's name, prompt, or when I can use it. |
-| `/skills remove` | Choose server skills to delete. |
+| `/skills add` | 為這個伺服器儲存新技能。 |
+| `/skills edit` | 變更技能名稱、提示詞或我可以使用技能的時機。 |
+| `/skills remove` | 選擇要刪除的伺服器技能。 |
 
 ## `/stats`
 

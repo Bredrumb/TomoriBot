@@ -55,6 +55,9 @@ export default {
     section_access_label: "Acceso",
     section_access_description: "Ajustes de acceso y permisos del servidor.",
     section_nudges_label: "Natural Nudges",
+    section_skills_label: "Habilidades del servidor",
+    section_skills_description:
+      "Reemplaza las habilidades guardadas, sus prompts y las indicaciones de cuándo puedo usarlas.",
     section_nudges_description:
       "Ajustes de Natural Nudges e intervenciones espontáneas personalizadas, sin canales permitidos.",
     section_profile_label: "Perfil",

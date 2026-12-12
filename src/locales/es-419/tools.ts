@@ -6,6 +6,12 @@ export default {
       delivery_unconfirmed:
         "Discord no confirmó si se publicó el contenido multimedia. Termina este turno y revisa el canal antes de generarlo o publicarlo de nuevo, ya que otro intento podría duplicarlo.",
     },
+    use_skill: {
+      unavailable: "Esa habilidad del servidor no está disponible para esta respuesta.",
+      invalid_input:
+        "Revisa el nombre de la habilidad y prueba con un texto más corto. Si la habilidad necesita texto, inclúyelo.",
+      read_failed: "No pude cargar la habilidad del servidor.",
+    },
     roll_dice: {
       missing_permissions:
         "El bot necesita permisos para ver este canal, enviar mensajes e insertar enlaces para publicar una tirada de dados.",
