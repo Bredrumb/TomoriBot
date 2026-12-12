@@ -43,7 +43,8 @@ resources on ARM64; CX33 and CPX32 provide them on AMD64. Images must match the 
 
 1. Choose Ubuntu 24.04 and fill in the operator SSH key and `OPERATOR_CIDRS` in a private copy of
    `deploy/hetzner/cloud-init.yaml`. Create a Cloud Firewall that permits only TCP 22 from those
-   CIDRs and ICMP. Attach the firewall during server creation.
+   CIDRs and ICMP. Attach the firewall during server creation. These CIDRs admit SSH only until
+   step 5 moves operator access to Tailscale.
 2. Provision with that cloud-init file. Enable delete and rebuild protection. Enable server-image
    backups for the production host. Preserve the smaller disk when upgrading CPU and RAM if you
    want to retain the option of downgrading later.
@@ -52,12 +53,87 @@ resources on ARM64; CX33 and CPX32 provide them on AMD64. Images must match the 
    `sudo sshd -T`. Password and root login must be disabled; only operator CIDRs may reach SSH.
 4. Transfer `deploy/hetzner/` from a reviewed `release` checkout, preserving its directory layout.
    Run `sudo bash deploy/hetzner/install-host.sh`.
+5. Move operator SSH to Tailscale and close the public SSH port, as described in
+   [Operator access over Tailscale](#operator-access-over-tailscale).
 
 The installer writes files under `/etc/tomoribot` and installs backup and alert units. It does
 not start the bot, reverse proxy, or timers. Database credentials remain outside Git. It also adds
 a PAM session hook to `sshd` and `login` that emails every login, except `grafana-tunnel`
 reconnects, through the alert settings described under [Off-site backups](#off-site-backups). The
 hook is optional, so missing settings or an unreachable email API never block a login.
+
+## Operator access over Tailscale
+
+Production accepts SSH only over a private Tailscale network (a tailnet). Neither the Cloud
+Firewall nor UFW opens port 22 to public addresses, so a changing operator address never needs a
+firewall edit. SSH keys stay required, because Tailscale only decides which devices can reach the
+port.
+
+Prepare the tailnet:
+
+1. Create the Tailscale account through an identity provider protected by two-factor
+   authentication. Whoever controls that login controls the tailnet.
+2. Install Tailscale on each operator workstation and sign it in.
+3. Replace the default allow-all access policy. Give `tag:prod` an owner and let only the operator
+   workstations reach it on TCP 22, using their tailnet addresses:
+
+```jsonc
+{
+  "tagOwners": { "tag:prod": ["autogroup:admin"] },
+  "hosts": {
+    "workstation-a": "<tailnet address>",
+    "workstation-b": "<tailnet address>"
+  },
+  "acls": [
+    { "action": "accept", "src": ["workstation-a", "workstation-b"], "proto": "tcp", "dst": ["tag:prod:22"] }
+  ]
+}
+```
+
+Leave out an `ssh` section. Tailscale SSH would replace key authentication with the tailnet
+identity and remove one of the two layers.
+
+Join the host as root. `noble` is the Ubuntu 24.04 repository:
+
+```bash
+curl -fsSL https://pkgs.tailscale.com/stable/ubuntu/noble.noarmor.gpg -o /usr/share/keyrings/tailscale-archive-keyring.gpg
+curl -fsSL https://pkgs.tailscale.com/stable/ubuntu/noble.tailscale-keyring.list -o /etc/apt/sources.list.d/tailscale.list
+apt-get update && apt-get install -y tailscale
+tailscale up --hostname=<host name> --advertise-tags=tag:prod --accept-dns=false
+tailscale set --auto-update
+ufw allow in on tailscale0 to any port 22 proto tcp comment "ssh over tailscale"
+```
+
+Approve the login URL that `tailscale up` prints. `--accept-dns=false` keeps the resolver the
+containers use. Unattended upgrades cover only Ubuntu origins, so Tailscale updates itself through
+`--auto-update`. A tagged device has key expiry disabled; confirm it in the admin console, because
+an expired host key drops the host off the tailnet.
+
+Tailscale's `ts-input` chain accepts `tailscale0` traffic before the UFW chains, so the access
+policy is what admits a device. The UFW rule keeps SSH reachable if Tailscale's netfilter rules are
+ever absent. The Cloud Firewall needs no inbound rule for Tailscale. Without an inbound UDP 41641
+rule, connections may run through a Tailscale relay, which is slower for bulk transfers; WireGuard
+ignores packets without a valid key, so opening that port for a direct path is optional.
+
+Set a break-glass path before closing the public port. Give `ops` a console-only password with
+`sudo passwd ops` and keep it in a password manager; `AuthenticationMethods publickey` stops SSH
+from accepting it. Log in once through the Hetzner web console to confirm it works, then type
+`exit`, because closing the console tab leaves the session logged in. If the tailnet fails, log in
+through the console, allow the current address in UFW and the Cloud Firewall, and repair Tailscale.
+
+Then close public SSH:
+
+1. Add the host's tailnet address to the operator's known-hosts file with the existing host key.
+   Known-hosts entries are per address, so strict host-key checking refuses the new address
+   without it.
+2. In a second session, confirm SSH and the Grafana tunnel work over the tailnet.
+3. Delete the TCP 22 rule from the Cloud Firewall and the operator rule from UFW. Keep the ICMP
+   rule and keep the firewall attached.
+
+Enable Tailnet Lock with the operator workstations as the only signing keys, so a compromised
+Tailscale login cannot add a device. Store the disablement secret in a password manager. Every new
+device, including a rebuilt host, needs a signature from one of those workstations before it can
+connect.
 
 ## Build images for the host
 
@@ -157,8 +233,8 @@ printf 'restrict,port-forwarding,permitopen="127.0.0.1:5433" %s\n' "<public key>
   > /var/lib/grafana-tunnel/.ssh/authorized_keys
 ```
 
-From the operator workstation, read the password and open the tunnel. UFW admits SSH only from
-the operator address, so update the cloud firewall and UFW rule when that address changes.
+From an operator workstation on the tailnet, read the password and open the tunnel. `<host>` is
+the host's tailnet address.
 
 ```bash
 ssh ops@<host> sudo cat /etc/tomoribot/grafana-password
@@ -311,10 +387,11 @@ tag, so a failed deploy does not block the next push of the same version. An exi
 Release is reused rather than published again.
 
 Protect `release` and restrict the `production` and `hetzner-staging` GitHub environments to that
-branch. Require an operator's approval on `production`, so a change that reaches `release` cannot
-deploy until someone approves the run. Restrict updates to `release` to the operator, because any
-workflow committed there can use the self-hosted runner. Give staging its own Discord application, safe database, callback hostname, tunnel,
-deployment encryption key, and environment secrets. A restored production database must keep
+branch. Restrict updates to `release` to the operator, because any workflow committed there can use
+the self-hosted runner. That restriction is the deployment gate: `production` has no required
+reviewers, so a version-bumping push to `release` deploys without a further approval step. Give
+staging its own Discord application, safe database, callback hostname, tunnel, deployment
+encryption key, and environment secrets. A restored production database must keep
 its gateway stopped and must never be registered as an automated staging target.
 
 ### Prepare deployment access
@@ -324,8 +401,8 @@ reserves host UID 999 as `tomori-postgres`, because the PostgreSQL container run
 any account holding it owns the database files and processes. It then creates `tomori-ci`,
 installs the root deployment entry point, and grants that account only passwordless execution of
 `/usr/local/lib/tomoribot/deploy-request.py` without arguments and of one fixed alert. Leave
-the account outside the Docker and sudo groups; it has no SSH login. SSH remains restricted
-to operator CIDRs, and the runner connects outbound to GitHub.
+the account outside the Docker and sudo groups; it has no SSH login. SSH is reachable only over
+the tailnet, and the runner connects outbound to GitHub.
 
 [GitHub warns that public repository workflows can compromise a self-hosted runner](https://docs.github.com/en/actions/reference/security/secure-use).
 Require approval for outside contributors' workflow runs. The deployment job performs no

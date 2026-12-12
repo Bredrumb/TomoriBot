@@ -13,7 +13,7 @@ and actions from the start, because notification deadlines count from detection.
 
 - A login alert for a session you did not open.
 - A "runner refused a job" alert: some workflow tried to use the production runner.
-- A deployment waiting for approval, or a release notification, that you did not start.
+- A deployment or release notification that you did not start.
 - Unknown sessions, keys, tokens, or collaborators on GitHub, Hetzner, Cloudflare, Discord, or
   another provider account.
 - Members reporting provider charges on a key they gave only to TomoriBot.
