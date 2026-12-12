@@ -24,6 +24,7 @@ import * as realNovelaiSubscriptionCache from "@/utils/cache/novelaiSubscription
 import * as realOpenrouterCapabilityCache from "@/utils/cache/openrouterCapabilityCache";
 import * as realToolLoop from "@/utils/chat/toolLoop";
 import * as toolProgressNotice from "@/utils/discord/toolProgressNotice";
+import * as fallbackModelNotice from "@/utils/discord/fallbackModelNotice";
 import * as realStreamOrchestrator from "@/utils/discord/streamOrchestrator";
 import * as realPersonalProviderRuntime from "@/utils/provider/personalProviderRuntime";
 import * as realProviderFactory from "@/utils/provider/providerFactory";
@@ -1036,6 +1037,71 @@ describe("runGenerationTurn fallback behavior", () => {
       );
     } finally {
       routeHiddenNotice.mockRestore();
+    }
+  });
+
+  it("lists every failed model with recovery tips in the log channel once per cooldown when a turn that hides its errors fails", async () => {
+    const routeHiddenNotice = spyOn(toolProgressNotice, "routeHiddenToolNotice")
+      .mockResolvedValueOnce(false)
+      .mockResolvedValue(true);
+    const describeFailure = spyOn(fallbackModelNotice, "describeSilentFailure");
+    try {
+      const { runGenerationTurn } = await import("@/utils/chat/generationTurn");
+      const runFailedTurn = async (shouldSurfaceUserErrors: boolean) => {
+        const context = makeContext(makeLlm(1, "primary-model"), makeLlm(2, "fallback-model"));
+        context.currentPersona.server_id = 301;
+        context.shouldSurfaceUserErrors = shouldSurfaceUserErrors;
+        queuedResults.push(personalRouteFailure(), personalRouteFailure());
+        await runGenerationTurn(context, collectingSink());
+      };
+
+      await runFailedTurn(true);
+      expect(routeHiddenNotice).not.toHaveBeenCalled();
+
+      // The first route finds no log channel, so only the second is sent and the third is inside its cooldown.
+      for (let turn = 0; turn < 3; turn++) await runFailedTurn(false);
+      expect(routeHiddenNotice).toHaveBeenCalledTimes(2);
+      for (const [, options] of routeHiddenNotice.mock.calls) {
+        expect(options).toMatchObject({ titleKey: "genai.silent_failure_title", configHint: false });
+        expect(options.tipKeys).toContain("genai.tips.wait_and_retry");
+        expect(options.restrictedDetail).toBeDefined();
+      }
+      expect(describeFailure).toHaveBeenCalledTimes(2);
+      for (const [, failures] of describeFailure.mock.calls) {
+        expect(failures.map((failure) => failure.modelCodename)).toEqual(["primary-model", "fallback-model"]);
+      }
+    } finally {
+      routeHiddenNotice.mockRestore();
+      describeFailure.mockRestore();
+    }
+  });
+
+  it("gives a log-channel notice for a timed-out chain the same tips as the direct timeout notice", async () => {
+    const routeHiddenNotice = spyOn(toolProgressNotice, "routeHiddenToolNotice").mockResolvedValue(true);
+    const providerInfo = spyOn(fakeProvider, "getInfo").mockReturnValue({ name: "nvidia" });
+    try {
+      const { runGenerationTurn } = await import("@/utils/chat/generationTurn");
+      const context = makeContext(makeLlm(1, "primary-model"), makeLlm(2, "fallback-model"));
+      context.currentPersona.server_id = 302;
+      context.shouldSurfaceUserErrors = false;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        queuedResults.push({
+          status: "timeout",
+          streamResults: [{ status: "timeout", data: new Error("SDK_CALL_TIMEOUT: provider call timed out.") }],
+          personaResponses: [],
+        });
+      }
+
+      await runGenerationTurn(context, collectingSink());
+
+      expect(routeHiddenNotice).toHaveBeenCalledTimes(1);
+      expect(routeHiddenNotice.mock.calls[0]?.[1].tipKeys).toEqual(
+        realToolLoop.streamTimeoutTipKeys("nvidia", context.textCredentialSource),
+      );
+      expect(routeHiddenNotice.mock.calls[0]?.[1].tipKeys).not.toEqual([]);
+    } finally {
+      routeHiddenNotice.mockRestore();
+      providerInfo.mockRestore();
     }
   });
 

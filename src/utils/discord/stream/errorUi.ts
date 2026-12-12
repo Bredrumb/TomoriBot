@@ -53,7 +53,11 @@ export function isDirectMessageChannel(channel: object): boolean {
   return !("guild" in channel && channel.guild);
 }
 
-function providerCopyContext(context: StreamContext): ProviderOptionCopyContext {
+export function providerCopyContext(
+  context: Pick<StreamContext, "usageContext" | "triggererDiscId" | "textCredentialSource"> & {
+    tomoriState: Pick<StreamContext["tomoriState"], "server_id">;
+  },
+): ProviderOptionCopyContext {
   return {
     surface: "recovery",
     managedProvider: context.usageContext?.credentialProvider ?? null,
@@ -204,7 +208,7 @@ const NESTED_JSON_DEPTH = 4;
 export function buildRestrictedErrorDetail(
   detail: string,
   context: Pick<StreamContext, "textCredentialSource" | "triggererDiscId">,
-): RestrictedDetailModal {
+): RestrictedDetailModal & { content: string } {
   return { content: formatProviderErrorDetail(detail), access: resolveErrorDetailAccess(context) };
 }
 

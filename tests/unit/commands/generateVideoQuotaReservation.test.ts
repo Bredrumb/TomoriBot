@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, mock, spyOn } from "bun:test";
-import type { ChatInputCommandInteraction, Client, ModalSubmitInteraction } from "discord.js";
+import type { ButtonInteraction, ChatInputCommandInteraction, Client, ModalSubmitInteraction } from "discord.js";
 import { execute as videoCommand } from "@/commands/generate/video";
 import { customEndpointSchema, savedProviderConfigSchema, videoGenerationModelSchema } from "@/types/db/schema";
 import * as comfyUi from "@/providers/custom/customComfyUiEndpoint";
@@ -15,6 +15,8 @@ import { initializeLocalizer } from "@/utils/text/localizer";
 import { createPersona, createUserRow } from "../../helpers/fixtures";
 import { makeFakeInteraction } from "../../helpers/fakeInteraction";
 import { localizedCopy, localizedProse } from "../../helpers/localeCases";
+
+const unusedViewer = {} as ButtonInteraction;
 
 const state = createPersona({
   config: { videogen_enabled: true, video_model_id: 2 },
@@ -169,7 +171,7 @@ describe("generate video quota reservation", () => {
   it("refuses a claimed unit and never calls the provider when the cap was reached", async () => {
     let renderedModal: { title: string; content: string } | undefined;
     spyOn(textDisplayModal, "attachTextDisplayModalCollector").mockImplementation((options) => {
-      renderedModal = options.render("en-US");
+      renderedModal = options.render("en-US", unusedViewer);
     });
     reserveResult = {
       allowed: false,
@@ -199,7 +201,7 @@ describe("generate video quota reservation", () => {
   it("includes a What You Can Do button pointing to /personal providers when pre-modal video quota is exceeded", async () => {
     let renderedModal: { title: string; content: string } | undefined;
     spyOn(textDisplayModal, "attachTextDisplayModalCollector").mockImplementation((options) => {
-      renderedModal = options.render("en-US");
+      renderedModal = options.render("en-US", unusedViewer);
     });
     spyOn(videoQuota, "checkVideoQuota").mockResolvedValueOnce({
       allowed: false,

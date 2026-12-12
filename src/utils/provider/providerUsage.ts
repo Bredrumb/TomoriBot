@@ -150,16 +150,22 @@ export function getProviderRequestFailureCopy(
 }
 
 export async function notifyProviderToolFailure(
-  context: Pick<ToolContext, "channel" | "locale" | "isUserImpersonation" | "suppressFailureNotices">,
+  context: ToolContext,
   error: ProviderRequestDeniedError,
 ): Promise<ToolResult> {
   const copy = getProviderRequestFailureCopy(error, context.locale);
-  if (!context.isUserImpersonation && !context.suppressFailureNotices) {
+  const notice = { ...copy, color: ColorCode.ERROR };
+  if (!context.isUserImpersonation) {
     // Lazy because the embed helper's import graph reaches provider consumers that import this module.
-    const { sendStandardEmbed } = await import("@/utils/discord/embedHelper");
-    await sendStandardEmbed(context.channel, context.locale, { ...copy, color: ColorCode.ERROR }).catch((sendError) =>
-      log.warn("Failed to send provider request denial notice", sendError),
-    );
+    if (!context.suppressFailureNotices) {
+      const { sendStandardEmbed } = await import("@/utils/discord/embedHelper");
+      await sendStandardEmbed(context.channel, context.locale, notice).catch((sendError) =>
+        log.warn("Failed to send provider request denial notice", sendError),
+      );
+    } else if (context.mirrorSuppressedNotices) {
+      const { routeHiddenToolNotice } = await import("@/utils/discord/toolProgressNotice");
+      await routeHiddenToolNotice(context, { ...notice, configHint: false }, "Provider request denial notice");
+    }
   }
   return {
     success: false,

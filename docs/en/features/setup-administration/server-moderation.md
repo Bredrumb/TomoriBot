@@ -99,7 +99,10 @@ a manual selection cannot override Discord restrictions.
 ## Transparency: Thought logs
 
 In `/config` > Channels > Logs & Welcome, click `Set Log Channel` to designate a channel where
-TomoriBot posts her internal reasoning, fallback notices, and successful tool calls. This is
+TomoriBot posts her internal reasoning, fallback notices, and successful tool calls. When an
+automatic reply (a welcome, reminder, nudge, timer, or auto-trigger channel reply) fails on every model, she posts
+the failed models here instead of an error in the chat, at most once every 10 minutes. The notice offers the same
+`What You Can Do` and `Show Full Error` buttons that error would have shown in the chat. This is
 useful for auditing what she is doing, including which trigger exposed a tool in
 [Deliberate Tool Mode](/features/capabilities/tools-and-extensions/deliberate-tool-mode/).
 

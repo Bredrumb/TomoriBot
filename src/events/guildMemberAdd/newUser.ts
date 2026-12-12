@@ -362,6 +362,7 @@ async function sendWelcome(params: {
   );
 
   const personaId = chosenPersona.persona_id;
+  const anchorMessageId = lastMessage.id;
   const welcomeReply = trackWelcomeReply(welcomeChannel, member.id, personaId, availablePersonas);
   let disposition: ChatAdmissionDisposition | undefined;
   try {
@@ -375,12 +376,13 @@ async function sendWelcome(params: {
       isPersonaJob: false,
       isUserImpersonation: false,
       textQuotaSource: "system",
-      textQuotaTriggerKey: `welcome:${member.guild.id}:${member.id}:${lastMessage.id}`,
+      textQuotaTriggerKey: `welcome:${member.guild.id}:${member.id}:${anchorMessageId}`,
       borrowsTriggerMessage: true,
       suppressSelfReply: true,
+      shouldSurfaceUserErrors: false,
       injectedContextItems: [welcomeContextItem],
       forcedMentions: forcedMentions.length > 0 ? forcedMentions : undefined,
-      onGenerationResult: (result, receipts) => {
+      onGenerationResult: async (result, receipts) => {
         const greeting = receipts?.find(
           (receipt) => receipt.channelId === welcomeChannel.id && receipt.messageId === result.firstDeliveredMessageId,
         );
@@ -389,25 +391,27 @@ async function sendWelcome(params: {
           greeting?.speaker?.personaId === personaId &&
           greeting.speaker.kind !== "copied"
         ) {
-          return welcomeReply.confirm(greeting.messageId);
+          await welcomeReply.confirm(greeting.messageId);
+        } else {
+          welcomeReply.cancel();
         }
-        welcomeReply.cancel();
+
+        if (result.personaResponses.length === 0 && !result.toolResponseDelivered) return;
+        await ensureDiscordUserMention({
+          client,
+          channel: welcomeChannel,
+          targetUserId: member.id,
+          afterMessageId: anchorMessageId,
+          triggerStartTime: welcomeStartTime,
+          contextLabel: `welcome for member ${member.id} in server ${member.guild.id}`,
+          fallbackSender: (content) => sendPersonaMention(welcomeChannel, chosenPersona, member.id, content),
+        });
       },
       onQueueDiscard: welcomeReply.cancel,
     });
   } finally {
     if (disposition !== "queued") welcomeReply.cancel();
   }
-
-  await ensureDiscordUserMention({
-    client,
-    channel: welcomeChannel,
-    targetUserId: member.id,
-    afterMessageId: lastMessage.id,
-    triggerStartTime: welcomeStartTime,
-    contextLabel: `welcome for member ${member.id} in server ${member.guild.id}`,
-    fallbackSender: (content) => sendPersonaMention(welcomeChannel, chosenPersona, member.id, content),
-  });
 }
 
 const handler = async (_client: Client, member: GuildMember): Promise<void> => {

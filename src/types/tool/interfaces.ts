@@ -189,7 +189,7 @@ export interface ToolContext {
   isUserImpersonation?: boolean;
   impersonatedUserId?: string;
   suppressProgressNotices?: boolean;
-  mirrorSuppressedProgressNotices?: boolean;
+  mirrorSuppressedNotices?: boolean;
   suppressFailureNotices?: boolean;
   // Shared mutable state across search-engine attempts so fallback notices are deduplicated without hiding error
   // embeds.

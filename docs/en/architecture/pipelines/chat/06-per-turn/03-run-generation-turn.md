@@ -106,6 +106,11 @@ attempt continues the reply from where the failed one stopped:
   handler schedules their report. The impersonation command keeps its safe error reply and skips a
   duplicate report; failures outside that stream path retain command-level error logging.
 - **Final emission**: if all attempts fail, only the terminal error is emitted to the response sink.
+- **Silent turn failures**: when every attempt fails on a turn that hides its errors (autochat, welcomes,
+  nudges, reminders) and nothing was delivered, the classified failure list goes to the thought log
+  instead, at most once per server every `SILENT_FAILURE_NOTICE_COOLDOWN_MS`. It carries the final
+  error's recovery tips and one full error modal that shows each viewer only the failures their
+  credential access rule admits (`buildFailureDetailModal`).
 
 ## Constraints and rationale
 

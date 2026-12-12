@@ -405,7 +405,7 @@ export async function sendLookupNoticeContainer(
       body: embedOptions.description,
     });
   }
-  if (!context.mirrorSuppressedProgressNotices) return;
+  if (!context.mirrorSuppressedNotices) return;
   await mirrorNoticeToThoughtLog(
     context,
     { ...embedOptions, configHint: true },

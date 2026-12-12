@@ -46,7 +46,7 @@ function buildToolNoticeOptions(
     description: [sourceDescription, description].filter((part) => part.length > 0).join("\n\n"),
     footerKey: showKillHint ? KILL_HINT_FOOTER_KEY : undefined,
     footerVars: undefined,
-    configHint: true,
+    configHint: options.configHint ?? true,
   };
 }
 
@@ -298,7 +298,7 @@ export async function sendToolNotice(
   if (context.progressNoticeState) context.progressNoticeState.attempted = true;
   try {
     if (context.suppressProgressNotices) {
-      if (context.mirrorSuppressedProgressNotices) await routeToolNoticeToThoughtLog(context, options, logLabel);
+      if (context.mirrorSuppressedNotices) await routeToolNoticeToThoughtLog(context, options, logLabel);
       return;
     }
     const { config } = context.tomoriState;

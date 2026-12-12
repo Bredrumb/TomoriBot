@@ -443,11 +443,11 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted speech synthesis lifecycle and fall
       expect(payload).toContain("error_full_detail");
       expect(payload).not.toContain(proxyMessage);
       const detail = collector.mock.calls.at(-1)?.[0];
-      const content = detail?.render("en-US").content;
+      const ownerClick = { user: callers.modal.interaction.user } as ButtonInteraction;
+      const content = detail?.render("en-US", ownerClick).content;
       expect(content).toContain("HTTP 401");
       expect(content).toContain(proxyMessage);
       expect(content).not.toContain(proxyToken);
-      const ownerClick = { user: callers.modal.interaction.user } as ButtonInteraction;
       const anotherClick = { user: { ...ownerClick.user, id: "other-user" } } as ButtonInteraction;
       expect(detail?.access?.canOpen(ownerClick)).toBe(true);
       expect(detail?.access?.canOpen(anotherClick)).toBe(false);

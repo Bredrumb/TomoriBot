@@ -1,6 +1,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, mock, spyOn } from "bun:test";
 import type {
   AttachmentBuilder,
+  ButtonInteraction,
   ChatInputCommandInteraction,
   ModalSubmitInteraction,
   Client,
@@ -43,6 +44,8 @@ import * as downloads from "@/utils/security/safeDownload";
 import * as nvidia from "@/providers/nvidia/nvidiaImageGeneration";
 import * as zai from "@/providers/zai/zaiImageGeneration";
 import { STUB_PUBLIC_HOST, stubGlobalFetch } from "../../helpers/fetchStub";
+
+const unusedViewer = {} as ButtonInteraction;
 
 let png: Buffer;
 let modal: ReturnType<typeof makeFakeInteraction>;
@@ -285,7 +288,7 @@ describe("Media generation failures", () => {
     const error = spyOn(log, "error").mockResolvedValue(undefined);
     const tips: string[] = [];
     spyOn(textDisplayModal, "attachTextDisplayModalCollector").mockImplementation((options) => {
-      tips.push(options.render("en-US").content);
+      tips.push(options.render("en-US", unusedViewer).content);
     });
     spyOn(dispatcher, "generateCustomImageViaEndpoint").mockRejectedValue(
       new CustomImageChatCompletionsRequiredError(400, "Provider-only detail"),
@@ -423,7 +426,7 @@ describe("Media generation failures", () => {
     const resetTime = new Date(Date.now() + 60_000);
     const renderedModals: Array<{ title: string; content: string }> = [];
     spyOn(textDisplayModal, "attachTextDisplayModalCollector").mockImplementation((options) => {
-      renderedModals.push(options.render("en-US"));
+      renderedModals.push(options.render("en-US", unusedViewer));
     });
 
     spyOn(imageQuota, "checkImageQuota").mockResolvedValueOnce({
