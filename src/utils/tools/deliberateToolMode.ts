@@ -39,6 +39,7 @@ const MAX_TOOL_CONTEXT_TURNS = 10;
 
 const URL_PATTERN = /\bhttps?:\/\/\S+/i;
 const DICE_ROLL_REQUEST_PATTERN = /\b(?:roll(?:ing)?|dice|\d*d\d+)\b/i;
+const SKILL_REQUEST_PATTERN = /\b(?:use|run|invoke)\b.{0,80}\bskill\b/i;
 // Anchored to a scheme, start of string, or whitespace so a lookalike subdomain cannot spoof a Danbooru post link.
 const DANBOORU_POST_LINK_PATTERN = /(?:https?:\/\/|^|\s)danbooru\.donmai\.us\/posts\/\d+/i;
 const EXISTING_ART_REQUEST_PATTERN =
@@ -83,6 +84,7 @@ function hasReminderUpdateIntent(text: string): boolean {
 
 const TOOL_INTENT_PATTERNS: RegExp[] = [
   DICE_ROLL_REQUEST_PATTERN,
+  SKILL_REQUEST_PATTERN,
   /\b(search|web\s*search|look\s+up|browse|google|fetch|read\s+this\s+(?:url|link|page)|open\s+this\s+(?:url|link|page))\b/i,
   /\b(latest|today|current|currently|up[- ]?to[- ]?date|news|recent)\b/i,
   /\b(remember|save\s+(?:this|that|it)|forget|(?:delete|update)\s+(?:(?:this|that|your|my|the)\s+)?memory|store\s+(?:this|that|it))\b/i,
@@ -242,6 +244,12 @@ export const DELIBERATE_TOOL_TRIGGER_TARGETS = [
     labelKey: "commands.config.panel.tool_target_dice",
     label: "Dice rolling",
     toolNames: ["roll_dice"],
+  },
+  {
+    value: "skill",
+    labelKey: "commands.config.panel.tool_target_skill",
+    label: "Server skills",
+    toolNames: ["use_skill"],
   },
   {
     value: "image",
@@ -567,6 +575,10 @@ export function getDeliberateToolIntentResult(
 
   if (DICE_ROLL_REQUEST_PATTERN.test(text)) {
     addToolMatches(allowedToolNames, matches, ["roll_dice"], "dice roll request", "built-in");
+  }
+
+  if (SKILL_REQUEST_PATTERN.test(text)) {
+    addToolMatches(allowedToolNames, matches, ["use_skill"], "server skill request", "built-in");
   }
 
   if (hasReminderCreationIntent(text) || (spoken && SPOKEN_TASK_REQUEST_PATTERN.test(text))) {

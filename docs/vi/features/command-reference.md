@@ -357,6 +357,24 @@ Bắt đầu quá trình thiết lập ban đầu. Cấu hình nhà cung cấp A
 |---|---|
 | `/setup` | Bắt đầu quá trình thiết lập ban đầu. Cấu hình nhà cung cấp AI và tính cách. |
 
+## `/skill`
+
+Run a saved server skill on the recent conversation.
+
+| Lệnh | Tóm tắt |
+|---|---|
+| `/skill` | Run a saved server skill on the recent conversation. |
+
+## `/skills`
+
+Manage saved prompts for this server. Requires Manage Server.
+
+| Lệnh | Tóm tắt |
+|---|---|
+| `/skills add` | Save a new skill for this server. |
+| `/skills edit` | Change a skill's name, prompt, or when I can use it. |
+| `/skills remove` | Choose server skills to delete. |
+
 ## `/stats`
 
 Xem thống kê sử dụng

@@ -96,6 +96,7 @@ export function normalizeChatInvocation(input: TomoriChatInput): ChatIncoming {
     textQuotaTriggerKey: input.textQuotaTriggerKey,
     textQuotaUserDiscId: input.textQuotaUserDiscId,
     manualSystemPrompt: input.manualSystemPrompt,
+    manualSkill: input.manualSkill,
     manualPrefill: input.manualPrefill,
     emptyResponseFinishReason: input.emptyResponseFinishReason,
     shouldSurfaceUserErrors: input.shouldSurfaceUserErrors,

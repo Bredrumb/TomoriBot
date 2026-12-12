@@ -265,6 +265,7 @@ async function runAdmittedChatTurn(
           textQuotaTriggerKey: queued.textQuotaTriggerKey,
           textQuotaUserDiscId: queued.textQuotaUserDiscId,
           manualSystemPrompt: queued.manualSystemPrompt,
+          manualSkill: queued.manualSkill,
           manualPrefill: queued.manualPrefill,
           shouldSurfaceUserErrors: queued.shouldSurfaceUserErrors,
           injectedContextItems: queued.injectedContextItems,

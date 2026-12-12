@@ -357,6 +357,24 @@ Inicia el proceso de configuración inicial. Configura el proveedor de IA y la p
 |---|---|
 | `/setup` | Inicia el proceso de configuración inicial. Configura el proveedor de IA y la personalidad. |
 
+## `/skill`
+
+Run a saved server skill on the recent conversation.
+
+| Comando | Resumen |
+|---|---|
+| `/skill` | Run a saved server skill on the recent conversation. |
+
+## `/skills`
+
+Manage saved prompts for this server. Requires Manage Server.
+
+| Comando | Resumen |
+|---|---|
+| `/skills add` | Save a new skill for this server. |
+| `/skills edit` | Change a skill's name, prompt, or when I can use it. |
+| `/skills remove` | Choose server skills to delete. |
+
 ## `/stats`
 
 Ve las estadísticas de uso

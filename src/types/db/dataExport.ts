@@ -26,6 +26,7 @@ import { getMemoryLimits } from "@/utils/misc/memoryLimits";
 import { containsCredential } from "@/utils/misc/logger";
 import { logitBiasEntrySchema } from "@/types/provider/logitBias";
 import { imageStyleSnippetsSchema } from "@/types/imageStyleSnippet";
+import { serverSkillsSchema } from "@/types/serverSkill";
 import { PrivacyLevel, deliberateToolTriggerEntrySchema } from "@/types/db/schema";
 import { addressingStyleSchema } from "@/types/personaNaming";
 import { renameLegacyCharRefKey } from "@/types/preset/presetExport";
@@ -397,6 +398,7 @@ const workspaceMediaConfigSectionSchema = serverNovelaiImagegenConfigExportSchem
 const workspaceSpeechConfigSectionSchema = serverSpeechConfigExportSchema.strict();
 
 const workspaceAccessConfigSectionSchema = serverByokConfigExportSchema.strict();
+const workspaceSkillsConfigSectionSchema = z.strictObject({ entries: serverSkillsSchema });
 
 // Retains planner and checker model IDs because import validates them against the target workspace, while omitting
 // server channel IDs.
@@ -454,6 +456,7 @@ export const workspaceConfigExportDataSchema = z
     speech: workspaceSpeechConfigSectionSchema.optional(),
     access: workspaceAccessConfigSectionSchema.optional(),
     nudges: workspaceNudgesConfigSectionSchema.optional(),
+    skills: workspaceSkillsConfigSectionSchema.optional(),
   })
   .strict();
 
@@ -591,6 +594,7 @@ export const V2_CONFIG_SECTION_SCHEMAS = {
   speech: workspaceSpeechConfigSectionSchema,
   access: workspaceAccessConfigSectionSchema,
   nudges: workspaceNudgesConfigSectionSchema,
+  skills: workspaceSkillsConfigSectionSchema,
   profile: personalProfileConfigSectionSchema,
   privacy: personalPrivacyConfigSectionSchema,
   appearance: personalAppearanceConfigSectionSchema,

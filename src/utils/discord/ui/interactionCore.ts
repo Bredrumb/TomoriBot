@@ -2482,6 +2482,12 @@ export async function promptWithRawModal(
       },
     };
 
+    if (options.textDisplayKey) {
+      rawModalPayload.data.components.push({
+        type: ComponentType.TextDisplay,
+        content: localizer(locale, options.textDisplayKey),
+      });
+    }
     await showRoutedRawModal(interaction, rawModalPayload.data);
 
     // Wait up to 10 minutes so submission still leaves time before Discord's 15-minute token expires.
@@ -2521,8 +2527,7 @@ export async function promptWithRawModal(
             if (checkboxValues !== undefined) {
               multiValues[cg.customId] = checkboxValues;
             } else {
-              multiValues[cg.customId] = [];
-              log.warn(`No checkbox group values found for ${cg.customId}, defaulting to []`);
+              log.warn(`No checkbox group values found for ${cg.customId}`);
             }
           } catch (error) {
             log.warn(`Failed to get checkbox group values for component: ${error}`);

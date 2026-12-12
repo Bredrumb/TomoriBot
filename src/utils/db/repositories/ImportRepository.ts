@@ -9,6 +9,7 @@ import {
 import { validateDraftingImportReferences } from "@/utils/discord/interactions/responseDraftingOperations";
 import { loadStructuredOutputModelGroups } from "@/utils/discord/interactions/configModelOperations";
 import { naturalNudgeRepository } from "@/modules/natural-nudges/db/repositories";
+import { skillRepository } from "@/utils/db/repositories/SkillRepository";
 import { supportsCheckerChoice } from "@/modules/natural-nudges/db/types";
 import { invalidateNaturalNudgeConfigCache } from "@/modules/natural-nudges/runtime/configCache";
 import { isKnownPrerequisite, isNudgeToolName } from "@/modules/natural-nudges/runtime/idleNudges";
@@ -147,6 +148,7 @@ interface PreparedConfigImport {
   tablePatches: ConfigTablePatch[];
   stmCategories?: Array<{ position: number; label: string; description: string }>;
   nudges?: NonNullable<WorkspaceConfigExportData["nudges"]>;
+  skills?: NonNullable<WorkspaceConfigExportData["skills"]>;
   configFieldsCount: number;
 }
 
@@ -301,6 +303,7 @@ const WORKSPACE_SECTION_TABLES: Record<WorkspaceConfigSection, readonly SectionT
   access: [{ tableName: "server_byok_configs", fields: ["user_byok_mode"] }],
   // Written by its own upsert, because a server that never opened the page has no row to update.
   nudges: [],
+  skills: [],
 };
 
 const PERSONAL_SECTION_TABLES: Record<PersonalConfigSection, readonly SectionTableDefinition[]> = {
@@ -484,6 +487,7 @@ class ImportRepository {
     const tablePatches: ConfigTablePatch[] = [];
     let stmCategories: PreparedConfigImport["stmCategories"];
     let nudges: PreparedConfigImport["nudges"];
+    const skills = selected.includes("skills") ? data.skills : undefined;
     let configFieldsCount = 0;
 
     for (const section of presentSections) {
@@ -516,7 +520,8 @@ class ImportRepository {
       }
     }
 
-    return { success: true, prepared: { tablePatches, stmCategories, nudges, configFieldsCount } };
+    if (skills) configFieldsCount++;
+    return { success: true, prepared: { tablePatches, stmCategories, nudges, skills, configFieldsCount } };
   }
 
   private preparePersonalConfig(
@@ -660,7 +665,7 @@ class ImportRepository {
       const preparedResult = this.prepareWorkspaceConfig(input, selectedSections);
       if (!preparedResult.success) return preparedResult;
       const { prepared } = preparedResult;
-      if (prepared.tablePatches.length === 0 && prepared.stmCategories === undefined && prepared.nudges === undefined) {
+      if (prepared.tablePatches.length === 0 && !prepared.stmCategories && !prepared.nudges && !prepared.skills) {
         return { success: true, itemsImported: { configFieldsCount: 0 } };
       }
 
@@ -684,7 +689,9 @@ class ImportRepository {
       }
       const tablePatches = prepared.tablePatches.map((tablePatch) => ({ ...tablePatch, id: serverId }));
       await sql.begin(async (tx: SQL) => {
-        if (prepared.stmCategories !== undefined) {
+        if (prepared.skills) {
+          await skillRepository.replace(serverId, prepared.skills.entries, tx);
+        } else if (prepared.stmCategories !== undefined) {
           await tx`SELECT server_id FROM servers WHERE server_id = ${serverId} FOR NO KEY UPDATE`;
         }
         for (const tablePatch of tablePatches) await this.updateConfigRow(tx, tablePatch);

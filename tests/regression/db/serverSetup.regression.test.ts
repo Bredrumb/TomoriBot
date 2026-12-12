@@ -5,10 +5,13 @@ import type { Guild } from "discord.js";
 import { configRepository } from "@/utils/db/repositories/ConfigRepository";
 import { SERVER_SINGLETON_RESET_TABLES } from "@/utils/db/repositories/ResetRepository";
 import { serverRepository } from "@/utils/db/repositories/ServerRepository";
+import { skillRepository } from "@/utils/db/repositories/SkillRepository";
+import { getStarterSkills } from "@/utils/skills/starterSkills";
+import { initializeLocalizer } from "@/utils/text/localizer";
 import * as cacheStore from "@/utils/cache/tomoriStateCacheStore";
 import { encryptApiKey } from "@/utils/security/crypto";
 import { cleanupFixtures, insertFixtures } from "./setup/fixtures";
-import { DB_TESTS_AVAILABLE, setupTestDb, testSql } from "./setup/testDb";
+import { DB_TESTS_AVAILABLE, executeTestSqlFile, setupTestDb, testSql } from "./setup/testDb";
 
 const CATALOG_SERVER_ID = "_rt_setup_catalog_001";
 const OPENROUTER_SERVER_ID = "_rt_setup_openrouter_001";
@@ -18,6 +21,8 @@ const PROMPT_SERVER_ID = "_rt_setup_prompt_001";
 const ORPHAN_SERVER_ID = "_rt_setup_orphan_001";
 const ROLLBACK_SERVER_ID = "_rt_setup_rollback_001";
 const CACHE_SERVER_ID = "_rt_setup_cache_001";
+const SKILL_SERVER_ID = "_rt_setup_skills_001";
+const SKILL_DM_ID = "_rt_setup_skills_dm_001";
 const NUKE_SERVER_ID = "_rt_setup_nuke_001";
 const FEATURE_SERVER_IDS = ["_rt_setup_features_all", "_rt_setup_features_none", "_rt_setup_features_bundles"];
 
@@ -56,11 +61,57 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Server setup transaction regression", () =
         ${ORPHAN_SERVER_ID},
         ${ROLLBACK_SERVER_ID},
         ${CACHE_SERVER_ID},
+        ${SKILL_SERVER_ID},
+        ${SKILL_DM_ID},
         ${NUKE_SERVER_ID}
         , ${FEATURE_SERVER_IDS[0]}, ${FEATURE_SERVER_IDS[1]}, ${FEATURE_SERVER_IDS[2]}
       )
     `;
     await cleanupFixtures(testSql);
+  });
+
+  it("seeds editable manual skills only in guilds and preserves edits through migration", async () => {
+    await initializeLocalizer();
+    const guild = { emojis: { cache: new Map() }, stickers: { cache: new Map() } } as unknown as Guild;
+    const config = {
+      presetId,
+      tomoriName: "Juno",
+      timezoneOffset: 0,
+      humanizer: 1,
+      features: [],
+      locale: "en-US",
+      registrationLocale: "en-US",
+      providerAccess: { mode: "user-byok" as const },
+    };
+    await serverRepository.setup(guild, { ...config, serverId: SKILL_SERVER_ID });
+    await serverRepository.setup(null, { ...config, serverId: SKILL_DM_ID });
+    const serverId = await serverRepository.loadServerIdByDiscId(SKILL_SERVER_ID);
+    const dmId = await serverRepository.loadServerIdByDiscId(SKILL_DM_ID);
+    if (serverId === null || dmId === null) throw new Error("Missing setup fixture");
+    expect(await skillRepository.list(dmId)).toBeEmpty();
+    const starters = await skillRepository.list(serverId);
+    expect(starters.map(({ name, purpose, prompt }) => ({ name, purpose, prompt }))).toEqual(
+      getStarterSkills(config.locale),
+    );
+    expect(await skillRepository.options(serverId)).toBeEmpty();
+
+    await skillRepository.remove(serverId, starters);
+    expect(await skillRepository.list(serverId)).toBeEmpty();
+    const migration = "src/db/migrations/160_server_skills.sql";
+    await executeTestSqlFile(migration);
+    const upgraded = await skillRepository.list(serverId);
+    expect(upgraded.length).toBeGreaterThan(0);
+    expect(await skillRepository.options(serverId)).toBeEmpty();
+    expect(await skillRepository.list(dmId)).toBeEmpty();
+    const [first, ...rest] = upgraded;
+    const edited = { name: "Guide", purpose: "", prompt: "Offer a hint." };
+    expect(await skillRepository.edit(serverId, first, edited)).toBe("success");
+    await skillRepository.remove(serverId, rest);
+    await executeTestSqlFile("src/db/migrations/160_server_skills.down.sql");
+    await executeTestSqlFile(migration);
+    expect(await skillRepository.list(serverId)).toEqual([{ ...edited, skill_id: first.skill_id }]);
+    expect(await serverRepository.nukeServer(serverId, SKILL_SERVER_ID, { preservePersonas: true })).toBe(true);
+    expect(await skillRepository.list(serverId)).toBeEmpty();
   });
 
   it("persists selected setup features and both bundles without changing web search", async () => {

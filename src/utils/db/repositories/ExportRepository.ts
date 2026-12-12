@@ -26,6 +26,7 @@ import { naturalNudgeRepository } from "@/modules/natural-nudges/db/repositories
 
 interface WorkspaceConfigProjectionRow {
   server_id: number;
+  skills: unknown;
   llm_temperature: number;
   thinking_level: string;
   llm_disabled_params: string[];
@@ -744,6 +745,10 @@ export class ExportRepository {
       const configRows = await this.database<Array<WorkspaceConfigProjectionRow>>`
         SELECT
           s.server_id AS server_id,
+          CASE WHEN NOT s.is_dm_channel THEN (
+            SELECT COALESCE(jsonb_agg(jsonb_build_object('name', name, 'purpose', purpose, 'prompt', prompt)
+              ORDER BY skill_id), '[]'::jsonb) FROM server_skills WHERE server_id = s.server_id
+          ) END AS skills,
           COALESCE(smc.llm_temperature, 1.0) AS llm_temperature,
           COALESCE(smc.thinking_level, 'auto') AS thinking_level,
           COALESCE(smc.llm_disabled_params, ARRAY[]::TEXT[]) AS llm_disabled_params,
@@ -1005,6 +1010,7 @@ export class ExportRepository {
           user_byok_mode: configData.user_byok_mode,
         },
         nudges: await this.loadNudgesSection(configData.server_id),
+        ...(configData.skills === null ? {} : { skills: { entries: configData.skills } }),
       };
 
       const exportCandidate = {

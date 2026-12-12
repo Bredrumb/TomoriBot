@@ -6,6 +6,7 @@ import {
   personaRepository,
   exportRepository,
   serverRepository,
+  skillRepository,
   importRepository,
 } from "@/utils/db/repositories";
 import { updateMemberPermissions } from "@/utils/moderation/moderationOperations";
@@ -241,6 +242,34 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Config — regression", () => {
       await configRepository.updateSpeechConfig(refs.serverId, cleared);
       await testSql`DELETE FROM custom_endpoint_connections WHERE connection_id IN (${stt.connection_id}, ${tts.connection_id})`;
     }
+  });
+
+  it("exports portable skills and replaces them only when their section is selected", async () => {
+    const { serverId } = refs;
+    const { serverDiscId } = FIXTURE_IDS;
+    const entries = [
+      { name: "Scene", purpose: "", prompt: "Continue the scene.\n{input}" },
+      { name: "Hint", purpose: "When asked for a hint", prompt: "Suggest one next step." },
+    ];
+    await testSql.begin((tx) => skillRepository.replace(serverId, entries, tx));
+    const exported = await exportRepository.exportWorkspaceConfig(serverDiscId);
+    if (!exported.success || exported.data?.type !== "workspace_config") throw new Error("Expected workspace export");
+    expect(exported.data.data.skills).toEqual({ entries });
+
+    const localOnly = { name: "Local", purpose: "", prompt: "Tell a local story." };
+    await testSql.begin((tx) => skillRepository.replace(serverId, [localOnly], tx));
+    const before = await skillRepository.list(serverId);
+    expect((await importRepository.importWorkspaceConfig(serverDiscId, exported.data, ["access"])).success).toBe(true);
+    const invalid = { skills: { entries: [entries[0], { ...entries[0], name: "SCENE" }] } };
+    expect((await importRepository.importWorkspaceConfig(serverDiscId, invalid, ["skills"])).success).toBe(false);
+    expect(await skillRepository.list(serverId)).toEqual(before);
+    expect((await importRepository.importWorkspaceConfig(serverDiscId, exported.data, ["skills"])).success).toBe(true);
+    const restored = await skillRepository.list(serverId);
+    expect(restored.map(({ name, purpose, prompt }) => ({ name, purpose, prompt }))).toEqual(entries);
+    expect(
+      (await importRepository.importWorkspaceConfig(serverDiscId, { skills: { entries: [] } }, ["skills"])).success,
+    ).toBe(true);
+    expect(await skillRepository.list(serverId)).toBeEmpty();
   });
 
   it("preserves style snippets through media transfer and refuses stale replacements", async () => {

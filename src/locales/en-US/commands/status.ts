@@ -93,7 +93,7 @@ export default {
     field_personalization: `Personal Memories`,
     field_self_teach: `Self-Teaching`,
     field_manage_message: `Message Management Tool`,
-    field_hide_respond_embed: `Hide Respond Embed`,
+    field_hide_respond_embed: `Private /respond and /skill notices`,
     field_self_debug: `Self-Debug Error Embeds`,
     field_model_randomizer: `Model Randomizer`,
     field_blacklisted_members: `Blacklisted Members`,

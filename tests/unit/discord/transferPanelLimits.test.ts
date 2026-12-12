@@ -236,7 +236,7 @@ describe("transfer panel Components V2 limits", () => {
           const allowed = new Set(SECTION_NAMES[kind]);
           for (const option of control?.options ?? []) {
             expect(allowed.has(option.value)).toBe(true);
-            expect(option.default).toBe(true);
+            expect(option.default).toBe(option.value !== "skills");
           }
         }
       }
@@ -258,6 +258,7 @@ describe("transfer panel Components V2 limits", () => {
         "> • Speech",
         "> • Access",
         "> • Natural Nudges",
+        `> • ${localizedCopy("en-US", "commands.transfer.section_skills_label")}`,
         "Excluded or nonportable data",
         "> No excluded data was found.",
       ],

@@ -6,6 +6,11 @@ export default {
       delivery_unconfirmed:
         "Discord did not confirm whether the media was posted. Stop this turn and check the channel before generating or posting it again, since another attempt could create a duplicate.",
     },
+    use_skill: {
+      unavailable: "That server skill is unavailable for this reply.",
+      invalid_input: "Check the skill name and try a shorter input. If the skill needs input, include it.",
+      read_failed: "I couldn't load the server skill.",
+    },
     roll_dice: {
       missing_permissions:
         "The bot needs permission to view this channel, send messages, and embed links to post a dice roll.",
@@ -285,6 +290,7 @@ export default {
       // Keep these lists empty because the built-in English patterns already handle deliberate tool requests.
       deliberate: {
         dice: [],
+        skill: [],
         image: [],
         video: [],
         voice: [],
