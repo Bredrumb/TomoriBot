@@ -11,7 +11,7 @@ sidebar:
 
 Tất cả các lệnh slash hiện được TomoriBot đăng ký, được tạo từ cùng trình xây dựng lệnh và mô tả tiếng Việt dùng để đăng ký trên Discord (mô tả chưa được dịch sẽ hiển thị bằng tiếng Anh).
 
-Các nhóm lệnh cấp cao nhất: **45**. Các lệnh slash có thể thực thi: **95**.
+Các nhóm lệnh cấp cao nhất: **47**. Các lệnh slash có thể thực thi: **99**.
 
 ## `/booru`
 
@@ -359,21 +359,21 @@ Bắt đầu quá trình thiết lập ban đầu. Cấu hình nhà cung cấp A
 
 ## `/skill`
 
-Run a saved server skill on the recent conversation.
+Chạy kỹ năng đã lưu trên máy chủ cho đoạn trò chuyện gần đây.
 
 | Lệnh | Tóm tắt |
 |---|---|
-| `/skill` | Run a saved server skill on the recent conversation. |
+| `/skill` | Chạy kỹ năng đã lưu trên máy chủ cho đoạn trò chuyện gần đây. |
 
 ## `/skills`
 
-Manage saved prompts for this server. Requires Manage Server.
+Quản lý các prompt đã lưu cho máy chủ này. Cần quyền Quản lý máy chủ.
 
 | Lệnh | Tóm tắt |
 |---|---|
-| `/skills add` | Save a new skill for this server. |
-| `/skills edit` | Change a skill's name, prompt, or when I can use it. |
-| `/skills remove` | Choose server skills to delete. |
+| `/skills add` | Lưu kỹ năng mới cho máy chủ này. |
+| `/skills edit` | Đổi tên, prompt hoặc điều kiện để mình dùng kỹ năng. |
+| `/skills remove` | Chọn các kỹ năng cần xóa khỏi máy chủ. |
 
 ## `/stats`
 

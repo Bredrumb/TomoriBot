@@ -50,6 +50,8 @@ import refresh from "./commands/refresh";
 import expressions from "./commands/expressions";
 import matrix from "./commands/matrix";
 import respond from "./commands/respond";
+import skill from "./commands/skill";
+import skills from "./commands/skills";
 import shared from "./commands/shared";
 import nuke from "./commands/nuke";
 import quota from "./commands/quota";
@@ -112,6 +114,8 @@ export default {
     ...expressions,
     ...matrix,
     ...respond,
+    ...skill,
+    ...skills,
     ...shared,
     ...nuke,
     ...quota,

@@ -6,6 +6,11 @@ export default {
       delivery_unconfirmed:
         "Discord 未确认媒体是否已发布。请结束本轮，并在重新生成或发布前检查频道，因为再次尝试可能造成重复。",
     },
+    use_skill: {
+      unavailable: "这次回复无法使用这个服务器技能。",
+      invalid_input: "请检查技能名称，并缩短输入的文本。如果技能需要输入文本，请务必填写。",
+      read_failed: "我没能加载这个服务器技能。",
+    },
     roll_dice: {
       missing_permissions: "机器人需要查看此频道、发送消息和嵌入链接的权限才能发送掷骰结果。",
       disabled: "掷骰功能已禁用。请通过 `/config` > 插件 > 可用工具启用它。",
