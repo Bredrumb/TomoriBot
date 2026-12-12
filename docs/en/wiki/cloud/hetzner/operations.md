@@ -56,11 +56,11 @@ resources on ARM64; CX33 and CPX32 provide them on AMD64. Images must match the 
 5. Move operator SSH to Tailscale and close the public SSH port, as described in
    [Operator access over Tailscale](#operator-access-over-tailscale).
 
-The installer writes files under `/etc/tomoribot` and installs backup and alert units. It does
-not start the bot, reverse proxy, or timers. Database credentials remain outside Git. It also adds
-a PAM session hook to `sshd` and `login` that emails every login, except `grafana-tunnel`
-reconnects, through the alert settings described under [Off-site backups](#off-site-backups). The
-hook is optional, so missing settings or an unreachable email API never block a login.
+The installer writes files under `/etc/tomoribot` and installs backup and alert units. It leaves
+the bot, reverse proxy, and timers stopped. Keep database credentials outside Git. The PAM session
+hook for `sshd` and `login` emails every login except `grafana-tunnel` reconnects. Expect a
+`login as tomori-ci` alert for each deployment connection. Missing [alert settings](#off-site-backups)
+or an unreachable email API never block a login.
 
 ## Operator access over Tailscale
 
@@ -74,18 +74,22 @@ Prepare the tailnet:
 1. Create the Tailscale account through an identity provider protected by two-factor
    authentication. Whoever controls that login controls the tailnet.
 2. Install Tailscale on each operator workstation and sign it in.
-3. Replace the default allow-all access policy. Give `tag:prod` an owner and let only the operator
-   workstations reach it on TCP 22, using their tailnet addresses:
+3. Replace the default allow-all policy. Limit TCP 22 on production to the operator workstations
+   and the deploy job. Give the job no other network access in the tailnet.
 
 ```jsonc
 {
-  "tagOwners": { "tag:prod": ["autogroup:admin"] },
+  "tagOwners": {
+    "tag:prod": ["autogroup:admin"],
+    "tag:ci": ["autogroup:admin"]
+  },
   "hosts": {
     "workstation-a": "<tailnet address>",
     "workstation-b": "<tailnet address>"
   },
   "acls": [
-    { "action": "accept", "src": ["workstation-a", "workstation-b"], "proto": "tcp", "dst": ["tag:prod:22"] }
+    { "action": "accept", "src": ["workstation-a", "workstation-b"], "proto": "tcp", "dst": ["tag:prod:22"] },
+    { "action": "accept", "src": ["tag:ci"], "proto": "tcp", "dst": ["tag:prod:22"] }
   ]
 }
 ```
@@ -386,39 +390,34 @@ not restart production. A manual run always deploys. A successful production dep
 tag, so a failed deploy does not block the next push of the same version. An existing GitHub
 Release is reused rather than published again.
 
-Protect `release` and restrict the `production` and `hetzner-staging` GitHub environments to that
-branch. Restrict updates to `release` to the operator, because any workflow committed there can use
-the self-hosted runner. That restriction is the deployment gate: `production` has no required
-reviewers, so a version-bumping push to `release` deploys without a further approval step. Give
-staging its own Discord application, safe database, callback hostname, tunnel, deployment
-encryption key, and environment secrets. A restored production database must keep
-its gateway stopped and must never be registered as an automated staging target.
+Restrict updates to `release` to the operator. Only that branch may use the `production` and
+`hetzner-staging` GitHub environments. Any workflow on it can request the environment's secrets.
+Production has no required reviewers, so a version-bumping push deploys without further approval.
+
+Give staging its own Discord application, safe database, callback hostname, tunnel, deployment
+keys and environment secrets. Use separate tailnet tags and rules so staging cannot reach
+production. Keep the gateway stopped on a restored production database and never register it
+as an automated staging target.
 
 ### Prepare deployment access
 
-Run the host installer from the reviewed release checkout before registering a runner. It
-reserves host UID 999 as `tomori-postgres`, because the PostgreSQL container runs as that UID and
-any account holding it owns the database files and processes. It then creates `tomori-ci`,
-installs the root deployment entry point, and grants that account only passwordless execution of
-`/usr/local/lib/tomoribot/deploy-request.py` without arguments and of one fixed alert. Leave
-the account outside the Docker and sudo groups; it has no SSH login. SSH is reachable only over
-the tailnet, and the runner connects outbound to GitHub.
+If the host still runs a GitHub Actions runner, retire it before running the installer.
+Wait for the current job to finish, stop and uninstall the service with `svc.sh`, then run
+`config.sh remove` as `tomori-ci` with a removal token. Confirm the runner is gone from the
+repository settings. Remove the service's `job-started-hook.conf` drop-in and
+`/usr/local/lib/tomoribot/runner-job-started.sh`. Leave the account in place.
 
-[GitHub warns that public repository workflows can compromise a self-hosted runner](https://docs.github.com/en/actions/reference/security/secure-use).
-Require approval for outside contributors' workflow runs. The deployment job performs no
-checkout and receives no application secrets. Labels select a host; they do not authorize
-deployment. The root entry point independently requires a current `release` run of
-`deploy-hetzner.yml`, its successful `publish` job, the active deploy job, the current attempt,
-and an artifact whose downloaded SHA256 matches GitHub's artifact digest. It also checks the
-target, commit, and allowed image repositories. A different workflow or fork cannot supply
-commands, migration scripts, or an image repository to the root process.
+Run `install-host.sh` from the reviewed release checkout. It reserves UID 999 for
+`tomori-postgres`, because that UID owns the PostgreSQL container's files and processes.
+Confirm `getent passwd tomori-ci` shows `/var/lib/tomoribot-ci` before deleting the old
+`/var/lib/tomoribot-runner` directory. Keep `tomori-ci` outside the Docker and sudo groups.
+Check that it cannot read application data, backups or `/etc/tomoribot`. Its only sudo
+permission runs `/usr/local/lib/tomoribot/deploy-request.py` as root without arguments.
 
-Approving a pull request's workflow run would otherwise let its code run as `tomori-ci` on the
-host. The runner therefore runs `runner-job-started.sh` before every job and refuses any job except
-`deploy` from `deploy-hetzner.yml` on `release`, triggered by a push or a manual run. A pull
-request's run carries its own `refs/pull/...` ref, so editing that workflow in a pull request does
-not pass. Each refusal is logged under `tomoribot-runner-hook` and sends the "runner refused a job"
-alert.
+The GitHub-hosted deploy job joins the tailnet temporarily and uses OpenSSH. It checks out no
+code. The host verifies the current `release` tip, workflow path, event, run attempt, successful
+`publish` job and active `deploy` job against GitHub. It also checks the artifact digest, target,
+commit and allowed image repositories before using the request.
 
 1. Copy `deployment.example.json` to `/etc/tomoribot/deploy/config.json`, mode 0600. Set the
    repository, exact Docker Hub repository names, and `target` (`hetzner-staging` or `production`).
@@ -428,7 +427,7 @@ alert.
 2. Install a repository-scoped fine-grained GitHub token in root-only
    `/etc/tomoribot/deploy/github-token`. Grant read access to Actions, Contents, and Variables
    for this repository. The host uses it to verify runs, the release tip, artifacts, and
-   `ACTIVE_PROVIDER`; the runner never reads it. Renew it before expiry.
+   `ACTIVE_PROVIDER`. Renew it before expiry.
 3. Generate a separate unattended deployment decryption key on the host. As root:
 
    ```bash
@@ -450,16 +449,36 @@ alert.
 5. For private image pulls, create root-only `/etc/tomoribot/deploy/docker-config` and log in
    with a Docker Hub token that permits reads only, using `DOCKER_CONFIG` pointed there and
    `docker login --password-stdin`. Keep the registry publishing token off the host.
-6. Install the official GitHub runner for Linux ARM64, verify its published checksum, configure
-   it as `tomori-ci`, and install its service under that account. Use the label
-   `tomoribot-hetzner-staging` for staging or `tomoribot-hetzner-production` for production.
-   Limit the runner service to 512 MiB with a systemd `MemoryMax` setting; build work stays on
-   hosted runners. Confirm the account cannot read `/etc/tomoribot`, application data, backups,
-   or the Docker socket, and cannot run other sudo commands. Keep the runner updated.
-7. Run `install-host.sh` again after installing the runner service. It adds a systemd drop-in that
-   sets `ACTIONS_RUNNER_HOOK_JOB_STARTED` to the pre-job check, kept in root-owned files the runner
-   account cannot change. Restart the runner service while no job is running so it loads the
-   setting.
+6. Check `/etc/ssh/sshd_config.d/00-tomoribot-hardening.conf` against `cloud-init.yaml`. On
+   existing hosts, add `tomori-ci` to `AllowUsers` and copy its entire `Match User` block.
+   Keep an operator session open, run `sudo sshd -t && sudo systemctl reload ssh`, and verify a
+   second operator login. OpenSSH needs `/bin/sh` to run the forced command. The account gets
+   no interactive shell, TTY or forwarding.
+7. On the operator workstation, generate a dedicated key in a private directory and send only
+   the public key to the host over a verified connection.
+
+   ```bash
+   ssh-keygen -t ed25519 -N '' -f deploy_ed25519
+   ssh "ops@<host>" sudo /usr/local/sbin/tomoribot-install-deploy-ssh-key < deploy_ed25519.pub
+   ```
+
+   The installer replaces the single key in root-owned `/var/lib/tomoribot-ci/.ssh/authorized_keys`.
+   The key also forces the deployment command and disables forwarding and TTY access.
+8. Create a reusable, ephemeral Tailscale auth key tagged only `tag:ci`. On a Tailnet Lock
+   signing workstation, [sign the key](https://tailscale.com/kb/1226/tailnet-lock#add-a-node-using-a-pre-signed-auth-key)
+   with `tailscale lock sign "$AUTH_KEY"`. Keep the input and output out of shell history and logs.
+   Set a reminder before [expiry](https://tailscale.com/kb/1085/auth-keys#key-expiry) (at most
+   90 days). Generate and sign a replacement, update the secret, then revoke the old key.
+   An expired key prevents new deploy jobs from joining the tailnet.
+9. Set the following values in the target GitHub environment only. Read the host key over
+   the verified operator connection.
+
+   | Environment setting | Value |
+   |---|---|
+   | Secret `HETZNER_TAILSCALE_AUTHKEY` | The full signed key printed by `tailscale lock sign` |
+   | Secret `HETZNER_DEPLOY_SSH_KEY` | The complete private key from `deploy_ed25519`, preserving line breaks |
+   | Secret `HETZNER_DEPLOY_SSH_HOST` | The host's tailnet IP address |
+   | Variable `HETZNER_DEPLOY_SSH_HOST_KEY` | The first two fields of `/etc/ssh/ssh_host_ed25519_key.pub` (`ssh-ed25519` and the key) |
 
 Application updates give `secrets.db.json` precedence over the incoming database settings.
 They retain all host-local `CRYPTO_SECRET` fields, including the current-version selector,
@@ -470,8 +489,8 @@ a nonempty host owner allowlist. Vertex credentials and the tunnel token remain 
 
 ### Deployment transaction
 
-The runner submits only the run ID and attempt to the installed entry point. A root systemd
-unit verifies the request, decrypts it in a root-only directory, merges the protected settings,
+The deploy job sends only the run ID and attempt over SSH. A root systemd unit verifies the
+request, decrypts it in a root-only directory, merges the protected settings,
 and invokes the installed `deploy.sh`. The unit continues independently if the Actions job
 disconnects. Inspect `systemctl status tomoribot-deploy.service` before retrying or cancelling.
 Changes to the installed Compose file, grants, or deployment scripts require an operator to

@@ -1,3 +1,0 @@
-Defaults:tomori-ci env_reset,!setenv
-tomori-ci ALL=(root) NOPASSWD: /usr/local/lib/tomoribot/deploy-request.py ""
-tomori-ci ALL=(root) NOPASSWD: /usr/local/sbin/tomoribot-alert runner refused a job See journalctl -t tomoribot-runner-hook on the host.

@@ -54,7 +54,7 @@ write_files:
       KbdInteractiveAuthentication no
       PubkeyAuthentication yes
       AuthenticationMethods publickey
-      AllowUsers ops grafana-tunnel
+      AllowUsers ops grafana-tunnel tomori-ci
       X11Forwarding no
       AllowAgentForwarding no
       AllowTcpForwarding local
@@ -67,6 +67,10 @@ write_files:
         AllowStreamLocalForwarding no
         PermitTTY no
         ForceCommand /usr/sbin/nologin
+      Match User tomori-ci
+        PermitTTY no
+        DisableForwarding yes
+        ForceCommand /usr/bin/sudo -n /usr/local/lib/tomoribot/deploy-request.py
 
   - path: /etc/sysctl.d/90-tomoribot.conf
     owner: root:root

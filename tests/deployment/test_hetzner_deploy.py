@@ -158,8 +158,30 @@ class DeploymentRequestTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 redirect.redirect_request(request, None, 302, "Found", {}, url)
 
+    def test_deploy_key_rotation_accepts_only_one_restricted_key(self):
+        if not Path("/.dockerenv").exists() or Path("/var/run/docker.sock").exists():
+            raise RuntimeError("Run deployment tests in their isolated test image without a Docker socket.")
+        keys = Path("/var/lib/tomoribot-ci/.ssh/authorized_keys")
+        keys.parent.mkdir(parents=True, exist_ok=True)
+        command = ["bash", ROOT / "deploy/hetzner/install-deploy-ssh-key.sh"]
+        with tempfile.TemporaryDirectory() as directory:
+            for name in ("first", "replacement"):
+                path = Path(directory) / name
+                subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-f", path], check=True)
+                public = path.with_suffix(".pub").read_text()
+                subprocess.run(command, input=public, text=True, check=True)
+                self.assertEqual(keys.read_text(),
+                                 'restrict,command="/usr/bin/sudo -n /usr/local/lib/tomoribot/deploy-request.py" '
+                                 f'ssh-ed25519 {public.split()[1]}\n')
+            installed = keys.read_bytes()
+            for invalid in ("", "ssh-ed25519 invalid", "no-pty " + public, public + public):
+                with self.subTest(invalid=invalid):
+                    result = subprocess.run(command, input=invalid, text=True, capture_output=True)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertEqual(keys.read_bytes(), installed)
+
     def test_encrypted_payload_roundtrip_and_sudo_policy(self):
-        subprocess.run(["visudo", "-cf", str(ROOT / "deploy/hetzner/runner.sudoers")],
+        subprocess.run(["visudo", "-cf", str(ROOT / "deploy/hetzner/deploy.sudoers")],
                        check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
         with tempfile.TemporaryDirectory() as directory:
             home = Path(directory)

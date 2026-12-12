@@ -168,17 +168,37 @@ jobs:
     concurrency:
       group: production-deploy
       cancel-in-progress: false
-    runs-on: [self-hosted, linux, ARM64, "${{ inputs.target == 'hetzner-staging' && 'tomoribot-hetzner-staging' || 'tomoribot-hetzner-production' }}"]
+    runs-on: ubuntu-24.04-arm
     environment: ${{ inputs.target || 'production' }}
     timeout-minutes: 180
     permissions: {}
     steps:
+      - uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c
+        with:
+          authkey: ${{ secrets.HETZNER_TAILSCALE_AUTHKEY }}
+          statedir: /tmp/tailscale-state/
+          ping: ${{ secrets.HETZNER_DEPLOY_SSH_HOST }}
+          log-mode: quiet
+          use-cache: "false"
       - name: Request a verified deployment
         env:
           RUN_ID: ${{ github.run_id }}
           RUN_ATTEMPT: ${{ github.run_attempt }}
+          HOST: ${{ secrets.HETZNER_DEPLOY_SSH_HOST }}
+          SSH_KEY: ${{ secrets.HETZNER_DEPLOY_SSH_KEY }}
+          HOST_KEY: ${{ vars.HETZNER_DEPLOY_SSH_HOST_KEY }}
         run: |
-          printf '%s %s\n' "$RUN_ID" "$RUN_ATTEMPT" | sudo -n /usr/local/lib/tomoribot/deploy-request.py
+          set -euo pipefail
+          umask 077
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          printf '%s\n' "$SSH_KEY" > "$tmp/key"
+          unset SSH_KEY
+          printf 'tomoribot-deploy %s\n' "$HOST_KEY" > "$tmp/known_hosts"
+          printf '%s %s\n' "$RUN_ID" "$RUN_ATTEMPT" | ssh -T -i "$tmp/key" \
+            -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            -o UserKnownHostsFile="$tmp/known_hosts" -o HostKeyAlias=tomoribot-deploy \
+            -o ServerAliveInterval=30 -o ServerAliveCountMax=10 "tomori-ci@$HOST"
 
   tag-version:
     needs: [gate, publish, deploy]

@@ -11,8 +11,7 @@ and actions from the start, because notification deadlines count from detection.
 
 ## Signs to act on
 
-- A login alert for a session you did not open.
-- A "runner refused a job" alert: some workflow tried to use the production runner.
+- An unexpected operator login or a `login as tomori-ci` alert with no matching GitHub deploy job.
 - A deployment or release notification that you did not start.
 - Unknown sessions, keys, tokens, or collaborators on GitHub, Hetzner, Cloudflare, Discord, or
   another provider account.
@@ -32,9 +31,10 @@ and actions from the start, because notification deadlines count from detection.
 
 3. Move `/etc/tomoribot/deploy/production-enabled` out of that directory. `deploy-request.py` then
    refuses production requests even if someone changes the GitHub settings.
-4. Revoke access you did not grant: unknown keys in the `ops` and `grafana-tunnel`
-   `authorized_keys` files, and unknown sessions, tokens, deploy keys, or collaborators on GitHub
-   and each provider account.
+4. Remove unknown keys from the `ops`, `grafana-tunnel` and `tomori-ci` accounts. Revoke
+   unknown sessions, tokens, deploy keys or collaborators on GitHub and each provider account.
+   For suspected deploy credential theft, revoke the CI auth key and remove untrusted nodes
+   from the tailnet. Revoking the key alone leaves enrolled devices connected.
 
 If anyone else may have run commands on the host, do not clean it in place. Prepare a replacement
 from a reviewed `release` checkout as in [Moving to a new host](./operations#moving-to-a-new-host),
@@ -66,7 +66,8 @@ deployment replaces host values with GitHub's, except the encryption keys,
 | Tunnel token | Host only | Rotate it in Cloudflare and install it with `tomoribot-install-tunnel-token`. |
 | Deployment decryption key | `/etc/tomoribot/deploy/gnupg` | Generate a new key as in [Prepare deployment access](./operations#prepare-deployment-access), then update `HETZNER_DEPLOY_PUBLIC_KEY` and the fingerprint variable. |
 | Host GitHub token | `/etc/tomoribot/deploy/github-token` | Revoke it and issue a new fine-grained token. |
-| Runner registration | `/var/lib/tomoribot-runner` | Remove the runner in the repository settings and register a new one. |
+| Deploy SSH key | `HETZNER_DEPLOY_SSH_KEY` and the public key in `/var/lib/tomoribot-ci/.ssh/authorized_keys` | Generate a fresh pair, replace the authorized key with `tomoribot-install-deploy-ssh-key` and update the environment secret. |
+| Tailscale auth key | `HETZNER_TAILSCALE_AUTHKEY` | Revoke it and sign a new key as in [Prepare deployment access](./operations#prepare-deployment-access). Replace the environment secret. |
 | Docker Hub tokens | GitHub secrets and `/etc/tomoribot/deploy/docker-config` | Revoke and reissue both. |
 | Storage Box key | `/etc/tomoribot/backup/storagebox_ed25519` | Replace the sub-account key. |
 | Alert email key | `/etc/tomoribot/alert-email.env` | Revoke the key in Resend and create a new sending-only key. |
