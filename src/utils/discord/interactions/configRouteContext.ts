@@ -33,7 +33,7 @@ import type { GuildMcpConfigReadResult } from "@/utils/cache/guildMcpConfigCache
 import { getLastDbError } from "@/utils/cache/tomoriStateCache";
 import type { AddressingStyle } from "@/types/personaNaming";
 import type { ConditioningGroup } from "@/utils/db/repositories/ConditioningMemoryRepository";
-import type { ShortTermMemoryEntry } from "@/utils/cache/shortTermMemoryCache";
+import type { PersonaStmView } from "@/utils/discord/ui/personaStm";
 import type { ConfigCategory, ConfigModelCapability, ConfigPage } from "@/utils/discord/configPanelCatalog";
 import type {
   BlocklistChannelTarget,
@@ -108,12 +108,9 @@ export interface ConfigScope {
   mcpRead?: GuildMcpConfigReadResult;
 }
 
-export interface ConfigPersonaMemoryView {
+export interface ConfigPersonaMemoryView extends PersonaStmView {
   serverMemoryCount: number;
   personalMemoryCount: number;
-  channelId: string | null;
-  stmEntry?: ShortTermMemoryEntry;
-  stmCategories: StmCategoryRow[];
   conditioningGroups: ConditioningGroup[];
 }
 

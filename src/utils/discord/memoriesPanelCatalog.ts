@@ -92,6 +92,10 @@ type MemoriesAction =
   | "lore-remove-prompt"
   | "lore-remove-confirm"
   | "lore-remove-cancel"
+  | "stm-persona-select"
+  | "stm-persona-page"
+  | "stm-edit-open"
+  | "stm-edit-submit"
   | "stm-open"
   | "stm-submit"
   | "stm-entry"
@@ -204,6 +208,9 @@ export type MemoriesPanelRoute = (
       entryId: number;
       nonce: string;
     }
+  | { action: "stm-persona-select" | "stm-edit-open"; locale: string; personaId: number }
+  | { action: "stm-persona-page"; locale: string; personaId: number; rangeIndex: number }
+  | { action: "stm-edit-submit"; locale: string; personaId: number; nonce: string }
   | { action: "stm-open"; locale: string }
   | { action: "stm-submit"; locale: string; nonce: string }
   | { action: "stm-entry"; locale: string; channelId: string; personaId: number }
@@ -542,6 +549,10 @@ export const MEMORIES_ROUTE_CODECS: Record<
     wireToken: "lore-remove-cancel",
     fields: [scopeLineageIdField, entryIdField, optionalBookIdField],
   },
+  "stm-persona-select": { wireToken: "stm-persona-select", fields: [personaIdField] },
+  "stm-persona-page": { wireToken: "stm-persona-page", fields: [personaIdField, rangeIndexField] },
+  "stm-edit-open": { wireToken: "stm-edit-open", fields: [personaIdField] },
+  "stm-edit-submit": { wireToken: "stm-edit-submit", fields: [personaIdField, nonceField] },
   "stm-open": {
     wireToken: "stm-open",
     fields: [],

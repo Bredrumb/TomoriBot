@@ -407,6 +407,16 @@ describe("memories panel route catalog", () => {
       "memories:v1:lore-remove-cancel:en-US:0:42",
       { action: "lore-remove-cancel", locale: "en-US", scopeLineageId: 0, entryId: 42 },
     ],
+    ["memories:v1:stm-persona-select:en-US:10", { action: "stm-persona-select", locale: "en-US", personaId: 10 }],
+    [
+      "memories:v1:stm-persona-page:en-US:10:1",
+      { action: "stm-persona-page", locale: "en-US", personaId: 10, rangeIndex: 1 },
+    ],
+    ["memories:v1:stm-edit-open:en-US:10", { action: "stm-edit-open", locale: "en-US", personaId: 10 }],
+    [
+      "memories:v1:stm-edit-submit:en-US:10:nonce123",
+      { action: "stm-edit-submit", locale: "en-US", personaId: 10, nonce: "nonce123" },
+    ],
     ["memories:v1:stm-open:en-US", { action: "stm-open", locale: "en-US" }],
     ["memories:v1:stm-submit:en-US:nonce123", { action: "stm-submit", locale: "en-US", nonce: "nonce123" }],
     [
@@ -616,6 +626,20 @@ describe("memories permissions and scoping", () => {
       preWarmServerStm: async (workspaceId) => {
         calls.push(`preWarmServerStm:${workspaceId}`);
       },
+      loadPersonaStmView: async (interaction, persona) => {
+        calls.push(`loadPersonaStmView:${persona.persona_id}`);
+        return {
+          channelId: interaction.channelId,
+          stmCategories: [{ server_id: 1, position: 0, label: "Summary", description: "Conversation summary" }],
+        };
+      },
+      editStm: async () => {
+        calls.push("editStm");
+        return { status: "success" };
+      },
+      showStmEditModal: async () => {
+        calls.push("showStmEditModal");
+      },
       operations: serverMemoriesOperations,
       documentOperations: serverDocumentsOperations,
       recordAction: () => {
@@ -694,10 +718,12 @@ describe("memories permissions and scoping", () => {
     await open("memories");
     await open("documents");
     await open("lorebooks");
+    await open("stm");
 
     expect(calls).toContain("loadMemories:1:1880:undefined");
     expect(calls).toContain("loadDocuments:1:20");
     expect(lorebookLineages).toEqual([1880]);
+    expect(calls).toContain("loadPersonaStmView:20");
   });
 
   it("retries an unavailable initial panel after scope recovery", async () => {
@@ -905,7 +931,9 @@ describe("memories permissions and scoping", () => {
     expect(calls.some((c) => c.startsWith("preWarmServerStm"))).toBe(false);
 
     const textDisplays = collectTextDisplays(editedReply);
-    expect(textDisplays.some((t) => t.includes("You need Manage Server permission to view"))).toBe(true);
+    expect(textDisplays.join("\n")).toMatch(localizedProse("en-US", "commands.memories.stm_manager_only"));
+    expect(calls.some((c) => c.startsWith("loadPersonaStmView"))).toBe(false);
+    expect(collectButtons(editedReply).some((button) => button.customId?.includes("stm-edit-open"))).toBe(false);
 
     calls.length = 0;
     const managerInteraction = {
@@ -936,7 +964,151 @@ describe("memories permissions and scoping", () => {
     expect(calls).toContain("preWarmServerStm:guild-123");
     expect(calls).toContain("getStmEntries:guild-123");
     const managerTextDisplays = collectTextDisplays(editedReply);
-    expect(managerTextDisplays.some((t) => t.includes("3 active short-term memory entries."))).toBe(true);
+    expect(managerTextDisplays.join("\n")).toMatch(
+      localizedProse("en-US", "commands.memories.stm_active_count", { count: 3 }),
+    );
+  });
+
+  it("edits the selected persona in this channel and returns to its refreshed STM preview", async () => {
+    const { dependencies } = createTestDependencies({ getStmEntries: async () => [] });
+    const resolveScope = dependencies.resolveScope;
+    dependencies.resolveScope = async (interaction) => {
+      const scope = await resolveScope(interaction);
+      return scope && { ...scope, personas: [makePersona(10, 1770, "Mirri"), makePersona(20, 1770, "Juno", true)] };
+    };
+    let summary = "Meeting on the pier";
+    const modals: Parameters<MemoriesRouteDependencies["showStmEditModal"]>[1][] = [];
+    const actions: string[] = [];
+    const route = createMemoriesInteractionRoute({
+      ...dependencies,
+      loadPersonaStmView: async (interaction, persona) => ({
+        ...(await dependencies.loadPersonaStmView(interaction, persona)),
+        stmEntry: {
+          channelId: interaction.channelId ?? "",
+          serverId: "guild-123",
+          messages: [],
+          lastUpdated: Date.now(),
+          personaId: persona.persona_id,
+          summary: persona.persona_id === 20 ? summary : "Somewhere else",
+        },
+      }),
+      showStmEditModal: async (button, modal) => {
+        expect(button.deferred).toBe(false);
+        modals.push(modal);
+      },
+      editStm: async (input) => {
+        expect(submit.deferred).toBe(true);
+        expect(input).toMatchObject({
+          mode: "summary",
+          channelId: submit.channelId,
+          serverDiscId: submit.guildId,
+          personaId: 20,
+          personaLineageId: 1770,
+        });
+        summary = input.summary ?? "";
+        return { status: "success" };
+      },
+      recordAction: ({ action }) => actions.push(action),
+    });
+    const select = createRouteInteraction({
+      customId: "memories:v1:stm-persona-select:ja:10",
+      guildId: "guild-123",
+      kind: "string-select",
+      values: ["20"],
+    });
+    await route.execute({} as Client, select as unknown as StringSelectMenuInteraction, requireRoute(select.customId));
+    const edit = collectButtons(select.edits).find((button) => button.customId?.includes("stm-edit-open"));
+    expect(edit?.disabled).toBe(false);
+    expect(collectTextDisplays(select.edits).join("\n")).toContain(summary);
+    const button = createRouteInteraction({ customId: edit?.customId, guildId: select.guildId });
+    await route.execute({} as Client, button as unknown as ButtonInteraction, requireRoute(button.customId));
+    const modal = modals[0];
+    const field = modal?.components[0]?.component;
+    if (!modal || !field?.custom_id) throw new Error("Missing STM edit form");
+    expect(field.value).toBe(summary);
+    const submit = createRouteInteraction({
+      customId: modal.custom_id,
+      guildId: select.guildId,
+      kind: "modal",
+      fields: { [field.custom_id]: "  Meeting at the lighthouse  " },
+    });
+    await route.execute({} as Client, submit as unknown as ModalSubmitInteraction, requireRoute(submit.customId));
+    expect(actions).toEqual(["memories.workspace.stm.edit"]);
+    expect(collectTextDisplays(submit.edits).join("\n")).toContain("Meeting at the lighthouse");
+    expect(collectButtons(submit.edits).some((candidate) => candidate.customId === edit?.customId)).toBe(true);
+  });
+
+  it("rejects STM edits after permission loss, persona removal or a change in the form fields", async () => {
+    const { dependencies, calls } = createTestDependencies();
+    const route = createMemoriesInteractionRoute(dependencies);
+    for (const [isManager, personaId] of [
+      [false, 10],
+      [true, 99],
+    ] as const) {
+      for (const kind of ["button", "modal"] as const) {
+        const customId =
+          kind === "button"
+            ? `memories:v1:stm-edit-open:en-US:${personaId}`
+            : `memories:v1:stm-edit-submit:en-US:${personaId}:nonce123`;
+        const interaction = createRouteInteraction({
+          customId,
+          kind,
+          isManager,
+          fields: { stm_cat_summary_nonce123: "New" },
+        });
+        await route.execute({} as Client, interaction as unknown as ButtonInteraction, requireRoute(customId));
+        expect(interaction.edits.length).toBeGreaterThan(0);
+      }
+    }
+    const changed = createRouteInteraction({
+      customId: "memories:v1:stm-edit-submit:en-US:10:nonce123",
+      kind: "modal",
+      fields: { stm_cat_summary_nonce123: "New", stm_cat_people_nonce123: "Juno" },
+    });
+    await route.execute({} as Client, changed as unknown as ModalSubmitInteraction, requireRoute(changed.customId));
+    expect(calls).not.toContain("showStmEditModal");
+    expect(calls).not.toContain("editStm");
+    expect(calls).not.toContain("recordAction");
+  });
+
+  it("lets a DM owner write category STM without loading the server-wide list", async () => {
+    const { dependencies, calls } = createTestDependencies();
+    const submit = createRouteInteraction({
+      customId: "memories:v1:stm-edit-submit:en-US:10:nonce123",
+      kind: "modal",
+      guildId: null,
+      isManager: false,
+      fields: { stm_cat_people_nonce123: " Mirri ", stm_cat_place_nonce123: "" },
+    });
+    const route = createMemoriesInteractionRoute({
+      ...dependencies,
+      resolveScope: async (interaction) => {
+        const scope = await dependencies.resolveScope(interaction);
+        return scope && { ...scope, guildId: null, workspaceId: interaction.user.id };
+      },
+      loadPersonaStmView: async (interaction) => ({
+        channelId: interaction.channelId,
+        stmCategories: ["People", "Place"].map((label, position) => ({
+          server_id: 1,
+          label,
+          position,
+          description: label,
+        })),
+      }),
+      editStm: async (input) => {
+        expect(input).toMatchObject({
+          serverDiscId: "DM",
+          userDiscId: submit.user.id,
+          mode: "categories",
+          categories: { people: "Mirri" },
+        });
+        return { status: "success" };
+      },
+    });
+    await route.execute({} as Client, submit as unknown as ModalSubmitInteraction, requireRoute(submit.customId));
+    expect(calls).toContain("recordAction");
+    expect(calls.some((call) => call.startsWith("getStmEntries"))).toBe(false);
+    expect(collectButtons(submit.edits).some((button) => button.customId?.includes("stm-edit-open"))).toBe(true);
   });
 
   it("blocks document reads when teaching is disabled and keeps persona and serverwide scopes distinct", async () => {

@@ -92,6 +92,7 @@ export const PANEL_ACTIONS = [
   "memories.workspace.history-document.remove",
   "memories.workspace.document-chunk.edit",
   "memories.workspace.document-chunk.remove",
+  "memories.workspace.stm.edit",
   "memories.workspace.stm.clear",
   "memories.workspace.lorebook.add",
   "memories.workspace.lorebook.edit",
