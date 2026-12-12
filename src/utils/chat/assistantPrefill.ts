@@ -1,3 +1,5 @@
+import type { RequestSnapshot } from "@/types/misc/context";
+import type { Client } from "discord.js";
 import { ThinkingLevel } from "@google/genai";
 import type { LlmRow, TomoriState } from "@/types/db/schema";
 import { ContextItemTag, type StructuredContextItem } from "@/types/misc/context";
@@ -60,6 +62,31 @@ export function selectTurnPrefillText(
     return null;
   }
   return { text: server, source: "server" };
+}
+
+export async function resolveTurnAssistantPrefill(args: {
+  incoming: Parameters<typeof selectTurnPrefillText>[0];
+  persona: TomoriState;
+  client: Client;
+  serverDiscId: string;
+  triggererName: string;
+  requestSnapshot: RequestSnapshot;
+}): Promise<TurnPrefill | null> {
+  const { incoming, persona, client, serverDiscId, triggererName, requestSnapshot } = args;
+  const selected = selectTurnPrefillText(incoming, persona.config.response_prefill);
+  if (!selected) return null;
+  const { convertMentions } = await import("@/utils/text/contextBuilder");
+  const text = await convertMentions(
+    selected.text,
+    client,
+    serverDiscId,
+    triggererName,
+    persona.persona_nickname,
+    persona.config.personal_memories_enabled,
+    { ...requestSnapshot, tomoriState: persona },
+    selected.source === "server" ? "template" : "resolve",
+  );
+  return text.trim() ? { text: text.trim(), source: selected.source } : null;
 }
 
 // Pre-gated because unlisted models silently ignore prefill and Gemini leaks non-minimal thinking as visible text

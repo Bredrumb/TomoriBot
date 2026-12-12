@@ -1,12 +1,10 @@
+import { getGuildMcpManager } from "@/utils/mcp/guildMcpManager";
 import { isManagedWebhookMessage } from "@/utils/chat/webhookIdentity";
 import type { TomoriState } from "@/types/db/schema";
 import { StickerTool } from "@/tools/functionCalls/stickerTool";
 import type { Message } from "discord.js";
 import { isAudioAttachment } from "@/utils/audio/audioAttachmentTranscription";
-import {
-  isSupportedImageAttachmentContentType,
-  isSupportedVideoAttachmentContentType,
-} from "@/utils/chat/contextMedia";
+import { appendComponentMediaFromMessage, appendSupportedMediaFromMessage } from "@/utils/chat/contextMedia";
 import { log } from "@/utils/misc/logger";
 import type { SimplifiedMessageForContext } from "@/utils/text/context/types";
 import { DELIBERATE_TOOL_PACK_KEYS, getIntentPackUnion } from "@/utils/text/localeIntentPacks";
@@ -889,11 +887,13 @@ export function getRecentToolAffordanceNames(
       toolNames.push("generate_voice_message");
     }
 
-    if (attachments.some((attachment) => isSupportedImageAttachmentContentType(attachment.contentType))) {
+    const direct = appendSupportedMediaFromMessage(msg, [], []);
+    const media = appendComponentMediaFromMessage(msg, [], []);
+    if (media.imageCount || direct.imageCount) {
       toolNames.push("generate_image");
     }
 
-    if (attachments.some((attachment) => isSupportedVideoAttachmentContentType(attachment.contentType))) {
+    if (media.videoCount || direct.videoCount) {
       toolNames.push("generate_video");
     }
 
@@ -980,4 +980,74 @@ export function getAutonomousDeliberateToolNames(state: TomoriState): string[] {
       : []),
     ...(state.config.conditioning_interactions_enabled ? ["interact_with_target"] : []),
   ];
+}
+
+export async function resolveDeliberateToolScope(args: {
+  persona: TomoriState;
+  messages: Message[];
+  simplifiedMessages: SimplifiedMessageForContext[];
+  trigger: Message | undefined;
+  clientUserId?: string;
+  active: boolean;
+  isDMChannel: boolean;
+  isRpChannel: boolean;
+  isUserImpersonation?: boolean;
+  intentText?: string;
+  spoken?: boolean;
+  isSpokenChannelName?: (name: string) => boolean;
+  endTurnAfterTools?: string[];
+}): Promise<DeliberateToolIntentResult> {
+  const { persona, messages, trigger, clientUserId, active } = args;
+  const triggers = persona.config.deliberate_tool_triggers;
+  const content = args.intentText ?? trigger?.content;
+  const intent = getDeliberateToolIntentResult(content, triggers, args.spoken, args.isSpokenChannelName);
+  const attachment = getAttachmentDeliberateToolIntentResult(
+    trigger && args.simplifiedMessages.find((entry) => entry.id === trigger.id),
+  );
+  const allowedToolNames = [...intent.allowedToolNames, ...attachment.allowedToolNames];
+  const matches = [...intent.matches, ...attachment.matches];
+  if (!args.spoken && (allowedToolNames.includes("fetch_url") || allowedToolNames.includes("web_search"))) {
+    const serverId = Number(persona.server_id);
+    if (Number.isFinite(serverId)) {
+      try {
+        const { routes } = await getGuildMcpManager().getGuildMCPRouting(serverId);
+        const families = Object.fromEntries(
+          [...routes].map(([name, route]) => [name, route.config.server_type ?? "general"]),
+        );
+        for (const toolName of expandDeliberateToolAllowedNames(allowedToolNames, families) ?? []) {
+          if (allowedToolNames.includes(toolName)) continue;
+          const canonical = families[toolName] === "url_fetcher" ? "fetch_url" : "web_search";
+          const match = matches.find((entry) => entry.toolName === canonical);
+          allowedToolNames.push(toolName);
+          if (match) matches.push({ ...match, toolName });
+        }
+      } catch {
+        // Keep the local allowlist because dispatch refuses unresolved remote tools.
+      }
+    }
+  }
+
+  if (trigger) {
+    const followUp = getFollowUpToolIntentResult(
+      content,
+      getRecentToolAffordanceNames(messages, trigger.id, triggers, clientUserId),
+    );
+    allowedToolNames.push(...followUp.allowedToolNames, ...(args.endTurnAfterTools ?? []));
+    matches.push(...followUp.matches);
+    if (active) {
+      const recent = getRecentTriggeredToolIntentResult(
+        messages,
+        trigger.id,
+        triggers,
+        resolveDeliberateToolContextTurns(persona.config.deliberate_tool_context_turns),
+        clientUserId,
+      );
+      allowedToolNames.push(...recent.allowedToolNames);
+      matches.push(...recent.matches);
+    }
+  }
+  if (active && !args.isDMChannel && !args.isRpChannel && !args.isUserImpersonation) {
+    allowedToolNames.push(...getAutonomousDeliberateToolNames(persona));
+  }
+  return { allowedToolNames: uniqueToolNames(allowedToolNames), matches };
 }

@@ -18,6 +18,7 @@ import {
   buildCustomThinkingRequest,
   buildDeepSeekThinkingRequest,
   buildGoogleThinkingConfig,
+  buildNvidiaThinkingRequest,
   buildOpenRouterReasoningRequest,
   applyZaiThinkingRequest,
   getNovelAiThinkingDirective,
@@ -420,6 +421,7 @@ export function buildRequestConfig(
   if (disabledParams.length > 0) out.disabled_params = disabledParams;
 
   const requestConfigMutators: Record<string, () => void> = {
+    nvidia: () => Object.assign(out, buildNvidiaThinkingRequest(config.thinking_level)),
     openrouter: () => {
       const reasoningRequest = buildOpenRouterReasoningRequest(modelName, config.thinking_level);
       if (reasoningRequest.reasoning) out.reasoning = reasoningRequest.reasoning;

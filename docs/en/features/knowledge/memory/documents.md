@@ -65,6 +65,10 @@ documents and 1,000 chunks. Self-hosters can change these limits with `MAX_DOCUM
 saves the facts as a document. It requires `Manage Server` and a model that supports structured
 output.
 
+The import skips people with full privacy and anyone on the server blacklist. This also covers
+messages they sent through PluralKit or PluralBuddy. It skips bot notices, but can include forwarded
+text, saved generation prompts, and voice transcripts that TomoriBot already has.
+
 History imports offer prompts for conversation, roleplay, and a persona's point of view. You can
 review and adjust the prompt before importing. Choose who learns the result with `learner`: one
 persona (the main persona if left blank), each persona that spoke, or all personas together.

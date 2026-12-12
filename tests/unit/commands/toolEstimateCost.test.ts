@@ -9,13 +9,15 @@ import { createLlmRow, createPersona, createUserRow } from "../../helpers/fixtur
 import { makeFakeInteraction } from "../../helpers/fakeInteraction";
 import { stubGlobalFetch } from "../../helpers/fetchStub";
 import { localizedCopy } from "../../helpers/localeCases";
-import { savedProviderConfigSchema, userSavedProviderConfigSchema } from "@/types/db/schema";
-import { llmModelRepo, personaRepository } from "@/utils/db/repositories";
+import { savedProviderConfigSchema, type TomoriState, userSavedProviderConfigSchema } from "@/types/db/schema";
 import * as credentials from "@/utils/provider/credentialResolver";
+import * as providerErrors from "@/utils/provider/providerErrorMetrics";
 import * as stateCache from "@/utils/cache/tomoriStateCache";
-import * as channelPromptCache from "@/utils/cache/channelPromptCache";
+import * as channelLlm from "@/utils/cache/channelLlmCache";
 import * as openrouterCache from "@/utils/cache/openrouterCapabilityCache";
-import * as contextBudget from "@/utils/provider/contextBudget";
+import * as assembly from "@/utils/text/promptInspection/assemble";
+import { estimateContextItemsTokens } from "@/utils/text/tokenEstimate";
+import { measureToolSchemaTokens } from "@/utils/text/promptInspection/contextUsage";
 import { initializeLocalizer } from "@/utils/text/localizer";
 
 let fetchSpy: ReturnType<typeof spyOn<typeof globalThis, "fetch">> | undefined;
@@ -25,14 +27,118 @@ let messagesSpy: ReturnType<typeof spyOn<OpenrouterStreamAdapter, "buildProbeMes
 useEnvSandbox(["OPENROUTER_APP_ATTRIBUTION_ENABLED"]);
 beforeAll(initializeLocalizer);
 
+function inspection(answeringState: TomoriState): assembly.PromptInspection {
+  return {
+    answeringState,
+    selectedPersona: answeringState,
+    providerName: answeringState.llm.llm_provider,
+    modelName: answeringState.llm.llm_codename,
+    channelId: "fixture-channel",
+    channelName: "Fixture",
+    isRpChannel: false,
+    presetName: null,
+    capturedAt: new Date().toISOString(),
+    contextItems: [
+      { role: "user", parts: [{ type: "text", text: "Roll a die." }] },
+      { role: "model", parts: [{ type: "text", text: "The result is 3." }] },
+      { role: "user", parts: [{ type: "text", text: "Try again." }] },
+    ],
+    toolsData: [{ type: "function", function: { name: "roll_dice" } }],
+    deliberateToolModeActive: false,
+    mcpToolSchemaFraction: 0,
+    budget: null,
+    truncation: null,
+  };
+}
+
 afterEach(() => {
   fetchSpy?.mockRestore();
   configSpy?.mockRestore();
   messagesSpy?.mockRestore();
 });
 
+describe("Inspected cost estimates", () => {
+  it.each(["nvidia", "novelai"] as const)("uses the selected %s route without a live probe", async (provider) => {
+    const isDm = provider === "nvidia";
+    const model = createLlmRow({
+      llm_id: 23,
+      llm_provider: provider,
+      llm_codename: isDm ? "moonshotai/kimi-k2-thinking" : "kayra-v1",
+      input_price_per_million: 1,
+      output_price_per_million: 2,
+    });
+    const base = isDm ? createPersona({ llm: model }) : createPersona();
+    const prompt = inspection({ ...base, llm: model });
+    const fake = makeFakeInteraction({
+      guild: isDm ? null : { id: "fixture-guild" },
+      channel: { id: "fixture-channel", isTextBased: () => true, isThread: () => false, messages: {} },
+    });
+    const probe = stubGlobalFetch(() => {
+      throw new Error("Unexpected live probe");
+    });
+    const resolve = spyOn(credentials, "resolveCapabilityCredentials").mockResolvedValue({
+      provider,
+      source: "server",
+      modelId: model.llm_id,
+      apiKey: "fixture-key",
+      keyVersion: 1,
+      savedConfig: savedProviderConfigSchema.parse({
+        server_id: base.server_id,
+        provider,
+        llm_id: model.llm_id,
+        api_key: Buffer.from("fixture"),
+        diffusion_model_id: null,
+        embedding_model_id: null,
+        nai_diffusion_model_id: null,
+        nai_preset_name: null,
+      }),
+    });
+    const inspect = spyOn(assembly, "assemblePromptInspection").mockResolvedValue(prompt);
+    const spies = [
+      probe,
+      resolve,
+      inspect,
+      spyOn(channelLlm, "getCachedChannelLlm").mockResolvedValue(isDm ? null : model),
+      spyOn(stateCache, "getCachedTomoriState").mockResolvedValue(base),
+      spyOn(stateCache, "getCachedAllPersonas").mockResolvedValue([base]),
+    ];
+    try {
+      await estimateCost(
+        {} as Client,
+        fake.interaction as unknown as ChatInputCommandInteraction,
+        createUserRow(),
+        "en-US",
+      );
+      expect(resolve.mock.calls[0]?.[2]?.textModel).toEqual(model);
+      expect(inspect.mock.calls[0]?.[0]).toMatchObject({
+        guild: fake.interaction.guild,
+        includeTools: true,
+        costCredentialSource: "server",
+      });
+      expect(probe).not.toHaveBeenCalled();
+      if (isDm) {
+        const tokens = estimateContextItemsTokens(prompt.contextItems) + measureToolSchemaTokens(prompt.toolsData);
+        expect(JSON.stringify(fake.calls)).toContain(
+          JSON.stringify(
+            localizedCopy("en-US", "commands.tool.estimate.cost.current_input_value", {
+              inputTokens: tokens.toLocaleString(),
+              inputCost: `$${(tokens / 1_000_000).toFixed(5)}`,
+            }),
+          ),
+        );
+      } else {
+        expect(JSON.stringify(fake.calls)).toContain(
+          localizedCopy("en-US", "commands.tool.estimate.cost.no_cost_provider_description"),
+        );
+      }
+    } finally {
+      for (const spy of spies.reverse()) spy.mockRestore();
+    }
+  });
+});
+
 describe("DeepSeek live token estimate", () => {
-  it("counts tool definitions and visible chat history with thinking disabled", async () => {
+  it.each([200, 401])("counts visible history and tools with thinking disabled and handles HTTP %i", async (status) => {
     const model = createLlmRow({
       llm_id: 19,
       llm_provider: "deepseek",
@@ -51,32 +157,29 @@ describe("DeepSeek live token estimate", () => {
         messages: { fetch: async () => new Map() },
       },
     });
-    const tools = [{ type: "function", function: { name: "roll_dice" } }];
+    const prompt = inspection(state);
+    const report = spyOn(providerErrors, "reportProviderFailure").mockResolvedValue(undefined);
     const probe = stubGlobalFetch((_input, init) => {
       const body = JSON.parse(String(init?.body));
-      expect(body.tools).toEqual(tools);
+      expect(body.tools).toEqual(prompt.toolsData);
       expect(body.messages).toContainEqual(expect.objectContaining({ role: "assistant" }));
       if (body.thinking?.type !== "disabled") return new Response(null, { status: 400 });
+      if (status === 401) return new Response("private-provider-detail fixture-key", { status });
       return Response.json({ usage: { prompt_tokens: 731 } });
     });
     const spies = [
+      report,
       spyOn(DeepseekProvider.prototype, "createConfig").mockResolvedValue({
         apiKey: "fixture-key",
         model: model.llm_codename,
         endpointUrl: "https://api.deepseek.com/chat/completions",
         temperature: 0.7,
-        tools,
+        tools: [],
       }),
-      spyOn(personaRepository, "loadState").mockResolvedValue(state),
       spyOn(stateCache, "getCachedTomoriState").mockResolvedValue(state),
       spyOn(stateCache, "getCachedAllPersonas").mockResolvedValue([state]),
-      spyOn(channelPromptCache, "getCachedChannelPrompt").mockResolvedValue(null),
-      spyOn(contextBudget, "applyProviderContextTruncation").mockImplementation(async () => [
-        { role: "user", parts: [{ type: "text", text: "Roll a die." }] },
-        { role: "model", parts: [{ type: "text", text: "The result is 3." }] },
-        { role: "user", parts: [{ type: "text", text: "Try again." }] },
-      ]),
-      spyOn(llmModelRepo, "loadById").mockResolvedValue(model),
+      spyOn(channelLlm, "getCachedChannelLlm").mockResolvedValue(null),
+      spyOn(assembly, "assemblePromptInspection").mockResolvedValue(prompt),
       spyOn(credentials, "resolveCapabilityCredentials").mockResolvedValue({
         provider: "deepseek",
         source: "server",
@@ -104,6 +207,14 @@ describe("DeepSeek live token estimate", () => {
         "en-US",
       );
       expect(probe).toHaveBeenCalledTimes(1);
+      if (status === 401) {
+        const failure = report.mock.calls[0]?.[0];
+        expect(failure).toMatchObject({ expected: true, dimensions: { code: "401", provider: "deepseek" } });
+        expect(String(failure?.error)).toContain("private-provider-detail");
+        expect(String(failure?.error)).not.toContain("fixture-key");
+        expect(JSON.stringify(fake.calls)).not.toContain("private-provider-detail");
+        return;
+      }
       expect(JSON.stringify(fake.calls)).toContain(
         JSON.stringify(
           localizedCopy("en-US", "commands.tool.estimate.cost.current_input_value", {
@@ -169,16 +280,20 @@ describe("OpenRouter live token estimate attribution", () => {
     );
     const spies = [
       config,
-      spyOn(personaRepository, "loadState").mockResolvedValue(state),
       spyOn(stateCache, "getCachedTomoriState").mockResolvedValue(state),
       spyOn(stateCache, "getCachedAllPersonas").mockResolvedValue([state]),
-      spyOn(channelPromptCache, "getCachedChannelPrompt").mockResolvedValue(null),
-      spyOn(contextBudget, "applyProviderContextTruncation").mockImplementation(async (items) => items),
+      spyOn(channelLlm, "getCachedChannelLlm").mockResolvedValue(null),
+      spyOn(assembly, "assemblePromptInspection").mockImplementation(async (request) => {
+        const personal = createPersona({
+          llm: selected,
+          config: { llm_temperature: 0.42, llm_max_output_tokens: 123, custom_endpoint_url: null },
+        });
+        return inspection(request.costCredentialSource === "personal" ? personal : state);
+      }),
       spyOn(openrouterCache, "getOpenRouterPricing").mockReturnValue({
         promptPricePerMillion: 1,
         completionPricePerMillion: 2,
       }),
-      spyOn(llmModelRepo, "loadById").mockResolvedValue(selected),
       spyOn(credentials, "resolveCapabilityCredentials").mockResolvedValue({
         provider: "openrouter",
         source: "personal",
@@ -248,7 +363,7 @@ describe("OpenRouter live token estimate attribution", () => {
     });
 
     delete process.env.OPENROUTER_APP_ATTRIBUTION_ENABLED;
-    const measured = await measureOpenRouterInputTokens(tomoriState, "synthetic-key", []);
+    const measured = await measureOpenRouterInputTokens(tomoriState, "synthetic-key", [], []);
     expect(measured.inputTokens).toBe(9);
     expect(calls).toHaveLength(2);
     for (const { init } of calls) {
@@ -259,7 +374,7 @@ describe("OpenRouter live token estimate attribution", () => {
 
     calls.length = 0;
     process.env.OPENROUTER_APP_ATTRIBUTION_ENABLED = "false";
-    await measureOpenRouterInputTokens(tomoriState, "synthetic-key", []);
+    await measureOpenRouterInputTokens(tomoriState, "synthetic-key", [], []);
     expect(calls).toHaveLength(2);
     for (const { init } of calls) {
       const headers = new Headers(init.headers);

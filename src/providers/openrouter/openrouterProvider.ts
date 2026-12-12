@@ -61,14 +61,16 @@ import { getOpenrouterToolAdapter } from "./openrouterToolAdapter";
 import { callOpenrouterStructuredJSON } from "./openrouterStructuredOutput";
 import { getCachedDefaultLLM, isLLMCacheReady } from "../../utils/cache/llmCache";
 import {
-  getOpenRouterCapabilities,
   getOrFetchOpenRouterCapabilities,
   isOpenRouterCapabilityCacheReady,
 } from "../../utils/cache/openrouterCapabilityCache";
 import { configRepository, llmModelRepo } from "@/utils/db/repositories";
 import { openrouterProviderInfo } from "./providerInfo";
 import { buildRuntimeLogitBiasMapForLlm } from "@/utils/provider/logitBiasResolver";
-import { resolveEffectiveOpenRouterSeesYouTube } from "@/utils/provider/openrouterModelCapabilities";
+import {
+  getCachedOpenRouterModelCapabilities,
+  resolveEffectiveOpenRouterSeesYouTube,
+} from "@/utils/provider/openrouterModelCapabilities";
 import { buildOpenRouterAttributionHeaders } from "@/utils/provider/openrouterAttribution";
 import { buildActiveSamplingParams, getActiveTemperature } from "@/utils/provider/samplingControl";
 import { applyDeliberateToolAllowlist } from "@/utils/tools/deliberateToolMode";
@@ -520,19 +522,16 @@ export class OpenrouterProvider
     let effectiveSeesImages = tomoriState.llm.sees_images;
     let effectiveSeesVideos = tomoriState.llm.sees_videos;
 
+    const cachedCapabilities = getCachedOpenRouterModelCapabilities(tomoriState);
     if (tomoriState.llm.llm_codename === "other-model") {
-      const storedCapabilities = tomoriState.config.other_model_capabilities;
       const fetchedAt = tomoriState.config.other_model_capabilities_fetched_at;
-      const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
-      const isCacheFresh = fetchedAt && Date.now() - fetchedAt.getTime() < sevenDaysMs && storedCapabilities;
-
-      if (isCacheFresh && storedCapabilities) {
+      if (cachedCapabilities) {
         log.info(
           `[OTHER-MODEL] Using cached capabilities for ${tomoriState.config.other_model_codename} (${Math.round((Date.now() - (fetchedAt?.getTime() ?? 0)) / (24 * 60 * 60 * 1000))} days old)`,
         );
-        effectiveHasTools = storedCapabilities.hasTools;
-        effectiveSeesImages = storedCapabilities.seesImages;
-        effectiveSeesVideos = storedCapabilities.seesVideos;
+        effectiveHasTools = cachedCapabilities.hasTools;
+        effectiveSeesImages = cachedCapabilities.seesImages;
+        effectiveSeesVideos = cachedCapabilities.seesVideos;
       } else {
         const otherModelCodename = tomoriState.config.other_model_codename;
 
@@ -581,7 +580,7 @@ export class OpenrouterProvider
         }
       }
     } else if (isOpenRouterCapabilityCacheReady()) {
-      const apiCapabilities = getOpenRouterCapabilities(tomoriState.llm.llm_codename);
+      const apiCapabilities = cachedCapabilities;
 
       if (apiCapabilities) {
         if (apiCapabilities.hasTools !== effectiveHasTools) {

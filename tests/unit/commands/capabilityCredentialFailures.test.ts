@@ -14,6 +14,7 @@ import * as compactSummary from "@/utils/compaction/compact/summaryGeneration";
 import * as compactHistory from "@/utils/compaction/compact/historyExtraction";
 import * as compactSupplementary from "@/utils/compaction/compact/supplementaryContext";
 import * as stateCache from "@/utils/cache/tomoriStateCache";
+import * as channelLlm from "@/utils/cache/channelLlmCache";
 import * as personalProviders from "@/utils/provider/personalProviderRuntime";
 import * as credentials from "@/utils/provider/credentialResolver";
 import * as modals from "@/utils/discord/ui/modals";
@@ -154,6 +155,7 @@ describe("capability command credential failures", () => {
     });
     spies.push(spyOn(personaRepository, "loadState").mockResolvedValue(persona));
     spies.push(spyOn(stateCache, "getCachedTomoriState").mockResolvedValue(persona));
+    spies.push(spyOn(channelLlm, "getCachedChannelLlm").mockResolvedValue(null));
     spies.push(
       spyOn(personalProviders, "applyPersonalProviderSelectionsToTomoriState").mockResolvedValue({
         tomoriState: persona,
@@ -211,7 +213,7 @@ describe("capability command credential failures", () => {
         modal.calls.length = 0;
         const fake = makeFakeInteraction({
           guild: { id: "synthetic-guild", name: "Synthetic guild" },
-          channel: {},
+          channel: { id: "fixture-channel", isTextBased: () => true, isThread: () => false, messages: {} },
           memberPermissions: { has: () => true },
         });
         Object.assign(fake.interaction.options, {
