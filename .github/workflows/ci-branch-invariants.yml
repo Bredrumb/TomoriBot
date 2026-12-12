@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
 
-name: "CI: Branch Invariants"
+name: "CI: Branch Checks"
 
 on:
   pull_request:
@@ -13,6 +13,33 @@ permissions:
   contents: read
 
 jobs:
+  commit-attribution:
+    name: Check commit attribution
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10
+      - name: Inspect co-author trailers
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --filter=tree:0 origin "$BASE_SHA" "$HEAD_SHA"
+          git log --format='%h%x09%(trailers:key=Co-authored-by,valueonly,unfold,separator=%x09)' "$BASE_SHA..$HEAD_SHA" |
+            awk -F '\t' '{
+              for (i = 2; i <= NF; i++) {
+                author = tolower($i)
+                if (author ~ /^claude[[:space:]]*(<|$)/ ||
+                    author ~ /^claude (code|opus|sonnet|haiku)([[:space:]]|$)/ ||
+                    author ~ /(^|<)noreply@anthropic[.]com>?$/) {
+                  print "::error::Remove the Claude Co-authored-by trailer from commit " $1 " and push the amended history."
+                  failed = 1
+                  break
+                }
+              }
+            } END { exit failed }'
+
   cloud-paths-stay-on-release:
     name: Cloud deployment stays on release
     runs-on: ubuntu-24.04
