@@ -16,6 +16,7 @@ whether the active model supports tool calling, which usually names the setting 
 | Tool | Prompt macro | Requires | What it does |
 |---|---|---|---|
 | Review capabilities | `{capabilities_tool}` | - | Check current chat abilities, commands, or settings before answering. |
+| Use a server skill | - | A skill with **When to Use** filled in | Choose one saved prompt to guide the current reply. You can also pick a skill yourself with `/skill`. |
 | Manage long-term memory | `{memory_tool}` / `{memory_update_tool}` | `self_teaching_enabled` | Save, correct, or remove a server fact or personal memory. |
 | Manage task | `{task_tool}` / `{task_update_tool}` | `task_management_enabled` | Schedule, edit, or cancel reminders and self-tasks (see [Scheduled Tasks](/features/capabilities/scheduled-tasks/)). |
 | Cross-channel message | `{cross_channel_tool}` | `cross_channel_messaging_enabled` + requester can post there | Act in another channel or thread, with an optional report-back. |

@@ -290,6 +290,7 @@ export default {
     intent_packs: {
       deliberate: {
         dice: ["dados", "tirada"],
+        skill: ["usa la habilidad", "ejecuta la habilidad"],
         image: [
           "genera un*",
           "genera una*",

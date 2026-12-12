@@ -5,12 +5,17 @@ import {
   type EmbedBuilder,
   MessageFlags,
   PermissionFlagsBits,
+  type AutocompleteInteraction,
   type ChatInputCommandInteraction,
   type Client,
   type Message,
 } from "discord.js";
 import { execute } from "@/commands/respond";
+import { autocomplete as completeSkill, execute as executeSkill } from "@/commands/skill";
 import * as chat from "@/events/messageCreate/tomoriChat";
+import { type ServerSkill, SERVER_SKILL_LENGTHS } from "@/types/serverSkill";
+import * as personaCache from "@/utils/cache/tomoriStateCache";
+import { skillRepository } from "@/utils/db/repositories/SkillRepository";
 import { invalidateWhitelistCache } from "@/utils/cache/channelWhitelistCache";
 import { invalidatePersonalSpotlightCache } from "@/utils/cache/personalSpotlightCache";
 import { invalidateAllPersonaUserBlockCacheForServer } from "@/utils/cache/personaUserBlockCache";
@@ -173,7 +178,7 @@ describe("/respond delivery blocks", () => {
   });
 });
 
-describe("/respond invocation options", () => {
+describe("/respond and /skill invocation options", () => {
   const alter = createPersona({ persona_id: 2, persona_nickname: "Juno", is_alter: true });
   const latestMessage = {
     id: "latest-message",
@@ -195,6 +200,103 @@ describe("/respond invocation options", () => {
     });
     return fixture;
   }
+
+  const skill: ServerSkill = { skill_id: 52, name: "Catch Up", purpose: "", prompt: "Recap this chat. {input}" };
+
+  it("finds skills beyond the first 25 options and rechecks the selected ID before running", async () => {
+    spyOn(personaCache, "getCachedTomoriState").mockResolvedValue(persona);
+    const skills = Array.from({ length: 30 }, (_, i) => ({
+      ...skill,
+      skill_id: i + 1,
+      name: `Catch up ${i + 1}`,
+      purpose: "x".repeat(SERVER_SKILL_LENGTHS.purpose),
+    }));
+    const list = spyOn(skillRepository, "list").mockResolvedValue([...skills, skill]);
+    const respond = mock(async (_choices: { name: string; value: string }[]) => {});
+    const picker = {
+      guildId,
+      options: { getFocused: (full: boolean) => (full ? { name: "skill" } : "CATCH UP") },
+      respond,
+    } as unknown as AutocompleteInteraction;
+    await completeSkill(client, picker);
+    const choices = respond.mock.calls[0][0];
+    expect(choices).toHaveLength(25);
+    expect(choices[0].name).toBe(skill.name);
+    for (const choice of choices) {
+      expect(choice.name.length).toBeLessThanOrEqual(100);
+      expect(choice.name).not.toContain(skill.prompt);
+    }
+
+    list.mockResolvedValue([{ ...skill, skill_id: 99 }]);
+    const { interaction, calls, fetch } = responseInvocation({ skill: choices[0].value });
+    await executeSkill(client, interaction, createUserRow(), "en-US");
+    expect(description(calls)).toBe(localizedCopy("en-US", "commands.skills.stale_description"));
+    expect(fetch).not.toHaveBeenCalled();
+    expect(chat.tomoriChat).not.toHaveBeenCalled();
+  });
+
+  it("runs the saved prompt with the invoker's quota, optional input and selected or automatic persona", async () => {
+    spyOn(personaRepository, "loadAllForServer").mockResolvedValue([persona, alter]);
+    const list = spyOn(skillRepository, "list").mockResolvedValue([skill]);
+    for (const explicit of [false, true]) {
+      const { interaction, calls } = responseInvocation(
+        explicit ? { skill: "skill:52", persona: "Juno", input: " Focus on $&. " } : { skill: "catch UP" },
+      );
+      await executeSkill(client, interaction, createUserRow(), "en-US");
+      expect(list).toHaveBeenCalledWith(persona.server_id);
+      expect(calls[0]?.method).toBe("deferReply");
+      expect(chat.tomoriChat).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          message: latestMessage,
+          selectedPersonaId: explicit ? alter.persona_id : persona.persona_id,
+          isManuallyTriggered: true,
+          manualSkill: true,
+          manualSystemPrompt: explicit ? "Recap this chat. Focus on $&." : "Recap this chat.",
+          textQuotaUserDiscId: interaction.user.id,
+          textQuotaTriggerKey: interaction.id,
+          manualTriggerInvoker: expect.objectContaining({ userDiscId: interaction.user.id }),
+        }),
+      );
+      expect(cooldownRepository.setMessageTriggerCooldownWithWhitelist).toHaveBeenCalled();
+    }
+  });
+
+  it("keeps input literal when appending it or filling more than one placeholder", async () => {
+    const list = spyOn(skillRepository, "list");
+    const input = "$& {input}";
+    for (const [prompt, expected] of [
+      ["Discuss this topic.", expect.stringMatching(/^Discuss this topic\.[\s\S]+\$& \{input\}$/u)],
+      ["Compare {input} to {input}.", `Compare ${input} to ${input}.`],
+    ] as const) {
+      list.mockResolvedValue([{ ...skill, prompt }]);
+      const { interaction } = responseInvocation({ skill: skill.name, input });
+      await executeSkill(client, interaction, createUserRow(), "en-US");
+      expect(chat.tomoriChat).toHaveBeenLastCalledWith(expect.objectContaining({ manualSystemPrompt: expected }));
+    }
+  });
+
+  it("declines empty, partial, missing-input and oversized skill selections without charging a turn", async () => {
+    const list = spyOn(skillRepository, "list");
+    for (const [rows, value, input, key] of [
+      [[], "skill:52", "", "commands.skills.empty_description"],
+      [[skill], "cat", "", "commands.skills.stale_description"],
+      [[{ ...skill, prompt: "{input}" }], "skill:52", " ", "commands.skill.input_required_description"],
+      [
+        [{ ...skill, prompt: "{input} {input}" }],
+        "skill:52",
+        "x".repeat(SERVER_SKILL_LENGTHS.input),
+        "commands.skill.prompt_too_long_description",
+      ],
+    ] as const) {
+      list.mockResolvedValue([...rows]);
+      const { interaction, calls, fetch } = responseInvocation({ skill: value, input });
+      await executeSkill(client, interaction, createUserRow(), "en-US");
+      expect(description(calls)).toBe(localizedCopy("en-US", key));
+      expect(fetch).not.toHaveBeenCalled();
+    }
+    expect(chat.tomoriChat).not.toHaveBeenCalled();
+    expect(cooldownRepository.setMessageTriggerCooldownWithWhitelist).not.toHaveBeenCalled();
+  });
 
   it("passes persona, prompt, prefill, and reasoning directly to the manual turn", async () => {
     const reasoningModel = createLlmRow({ llm_codename: "reasoning-model", is_smartest: true });
@@ -245,9 +347,14 @@ describe("/respond invocation options", () => {
     }
   });
 
-  it("keeps automatic persona selection and notice visibility when options are omitted", async () => {
+  it.each([
+    "respond",
+    "skill",
+  ])("uses automatic persona selection and the shared notice setting for /%s", async (command) => {
     const loadSmartestModel = spyOn(llmModelRepo, "loadSmartestModel");
     spyOn(personaRepository, "loadAllForServer").mockResolvedValue([persona, alter]);
+    spyOn(skillRepository, "list").mockResolvedValue([skill]);
+    const run = command === "skill" ? executeSkill : execute;
 
     for (const hidden of [false, true]) {
       spyOn(personaRepository, "loadState").mockResolvedValue(
@@ -255,9 +362,12 @@ describe("/respond invocation options", () => {
           config: { tool_notice_hidden_keys: hidden ? ["respond_embed"] : [] },
         }),
       );
-      const { interaction, calls, deleteReply } = responseInvocation({ prompt: "  ", prefill: "  " }, false);
+      const { interaction, calls, deleteReply } = responseInvocation(
+        command === "skill" ? { skill: skill.name } : { prompt: "  ", prefill: "  " },
+        false,
+      );
 
-      await execute(client, interaction, createUserRow(), "en-US");
+      await run(client, interaction, createUserRow(), "en-US");
 
       expect(chat.tomoriChat).toHaveBeenLastCalledWith(
         expect.objectContaining({
@@ -265,7 +375,7 @@ describe("/respond invocation options", () => {
           selectedPersonaId: persona.persona_id,
           forceReason: undefined,
           llmOverrideCodename: undefined,
-          manualSystemPrompt: undefined,
+          manualSystemPrompt: command === "skill" ? "Recap this chat." : undefined,
           manualPrefill: undefined,
         }),
       );
@@ -274,7 +384,16 @@ describe("/respond invocation options", () => {
         method: "deferReply",
         args: [{ flags: MessageFlags.Ephemeral | MessageFlags.SuppressNotifications }],
       });
+      expect(calls.some((call) => call.method === "editReply")).toBe(hidden);
       expect(calls.some((call) => call.method === "followUp")).toBe(!hidden);
+      const notice = calls.find((call) => call.method === (hidden ? "editReply" : "followUp"))?.args[0] as {
+        embeds: EmbedBuilder[];
+        flags?: number;
+      };
+      expect(notice.embeds[0].toJSON().description).toBe(
+        localizedCopy("en-US", `commands.${command}.success_description`),
+      );
+      if (!hidden) expect(notice.flags).toBe(MessageFlags.SuppressNotifications);
       expect(deleteReply.mock.calls.length > 0).toBe(!hidden);
       expect(cooldownRepository.setMessageTriggerCooldownWithWhitelist).toHaveBeenCalled();
     }

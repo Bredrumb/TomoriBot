@@ -327,6 +327,7 @@ export async function getAvailableToolsWithMCP(
     const builtInTools = getAvailableToolsForContext(tools, provider, stateForContext, streamingContext).filter(
       (tool) =>
         tool.name !== "generate_image" &&
+        tool.name !== "use_skill" &&
         (!stateForContext.server_id || (tool.name !== "web_search" && tool.name !== "fetch_url")),
     );
     return {

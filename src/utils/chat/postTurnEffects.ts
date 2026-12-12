@@ -459,6 +459,7 @@ async function maybeScheduleEmptyResponseRetry(context: ChatTurnContext, result:
     textQuotaTriggerKey: context.textQuotaTriggerKey,
     textQuotaUserDiscId: incoming.textQuotaUserDiscId,
     manualSystemPrompt: incoming.manualSystemPrompt,
+    manualSkill: incoming.manualSkill,
     manualPrefill: incoming.manualPrefill,
     emptyResponseFinishReason: streamResultData?.finishReason === "length" ? "length" : undefined,
     shouldSurfaceUserErrors: context.shouldSurfaceUserErrors,

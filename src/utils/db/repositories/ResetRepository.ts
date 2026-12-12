@@ -258,6 +258,7 @@ export const SERVER_SINGLETON_RESET_TABLES: readonly SingletonResetClassificatio
 // server_auto_trigger_persona_overrides belongs in the delete list rather than singletons because it is a channel
 // junction table cleared by deletion.
 export const SERVER_COLLECTION_RESET_TABLES = [
+  "server_skills",
   "server_auto_trigger_persona_overrides",
   "stm_categories",
   "random_triggers",
@@ -558,6 +559,7 @@ class ResetRepository {
           updated_at = NOW()
       `;
 
+      await tx`DELETE FROM server_skills WHERE server_id = ${serverId}`;
       await tx`DELETE FROM server_auto_trigger_persona_overrides WHERE server_id = ${serverId}`;
       // Delete category definitions only because persisted short_term_memories carry their own categories payload.
       await tx`DELETE FROM stm_categories WHERE server_id = ${serverId}`;

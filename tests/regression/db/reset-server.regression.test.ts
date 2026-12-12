@@ -153,6 +153,10 @@ async function dirtyEverySingleton(serverId: number): Promise<void> {
 
 async function fillEveryCollection(serverId: number): Promise<void> {
   await testSql`
+    INSERT INTO server_skills (server_id, name, name_key, prompt)
+    VALUES (${serverId}, 'Hint', 'hint', 'Suggest one next step.')
+  `;
+  await testSql`
     INSERT INTO server_auto_trigger_persona_overrides (server_id, channel_disc_id, persona_id)
     VALUES (${serverId}, '_rt_ch_override', ${personaId})
     ON CONFLICT DO NOTHING
@@ -395,7 +399,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Server configuration reset: regression", (
         SERVER_COLLECTION_RESET_TABLES.map((table) => countRows(table, controlServerId)),
       );
       // channel_llm_overrides is only fillable when the seeded llm catalog is present.
-      const expected = seedLlmId === null ? 10 : 11;
+      const expected = seedLlmId === null ? 11 : 12;
       expect(counts.filter((count) => count > 0)).toHaveLength(expected);
     });
   });

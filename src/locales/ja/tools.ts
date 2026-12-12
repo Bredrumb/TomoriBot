@@ -291,6 +291,7 @@ export default {
     intent_packs: {
       deliberate: {
         dice: ["サイコロ", "ダイス", "振って"],
+        skill: ["スキルを使", "スキルを実行"],
         image: [
           "画像",
           "イラスト",

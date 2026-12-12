@@ -288,6 +288,7 @@ export default {
     intent_packs: {
       deliberate: {
         dice: ["xúc xắc", "tung xúc xắc"],
+        skill: ["dùng kỹ năng", "chạy kỹ năng"],
         image: [
           "vẽ*",
           "ve giup*",

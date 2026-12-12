@@ -15,6 +15,7 @@ By default, she replies when you:
 - **Reply** with `@ ON` to a message from the bot account, or reply to a persona's webhook message
 - **Use a trigger word**: any registered trigger word anywhere in a message
 - **Use `/respond`**: manually request a response
+- **Use `/skill`** to run a saved server prompt
 
 `/respond` accepts optional `persona`, `reasoning`, `prompt`, and `prefill` parameters. Leaving `persona`
 empty uses the last speaker if allowed, then the channel's auto-trigger persona or an available default.
@@ -69,6 +70,43 @@ Trigger words ignore case and allow repeated letters, so `Mirri` also catches `M
 common words can fire by accident; choose distinctive triggers, or use Deliberate Trigger Mode when
 a name comes up in normal chat.
 :::
+
+## Server skills
+<!-- anchor: server-skills -->
+
+Anyone in a server can use `/skill`. Choose a skill, optionally choose a persona, and enter
+`input` if you want to give the skill a topic or some text. For example, try
+`/skill skill:Hot Take input:pineapple on pizza` with two different personas.
+The skill guides one public reply in the current channel. The same channel rules, persona
+restrictions, cooldowns, and quotas apply as for `/respond`.
+
+By default, everyone in the channel sees a notice when someone runs `/respond` or `/skill`.
+In `/config`, open **Behavior** > **Notice Behavior** > **Edit Notice Visibility** and
+uncheck **/respond and /skill notices** to show the notice only to the person who ran the
+command. The persona's reply stays public. When a persona chooses a skill on its own,
+there's no separate start notice.
+
+New servers start with **Catch Me Up**, **Explain Like I'm Five**, **Devil's Advocate**,
+**Settle This**, **Hot Take**, **Previously On...**, **Plot Twist**, and **Side Quest**.
+You can edit or remove any of them.
+
+With **Manage Server**, you can save up to 50 skills, including the starters.
+
+- Use `/skills add` to give a skill a unique name and a prompt. For example, name it
+  **Translator** and enter `Translate {input} into English. Keep the original tone.`
+  Running `/skill skill:Translator input:bonjour` puts `bonjour` where you wrote `{input}`.
+  If you skip the input, the placeholder becomes empty. If the prompt has no placeholder,
+  the input goes after the prompt.
+- Leave **When to Use** blank to keep a skill manual. Fill it in to let the persona choose
+  it during a reply, for example, `When someone asks for an English translation.`
+  This requires a model with tools enabled. [Deliberate Tool Mode](/features/capabilities/tools-and-extensions/deliberate-tool-mode/)
+  can further restrict when the tool is available. A reply can use one skill.
+- Use `/skills edit` to update a skill. Use `/skills remove` to uncheck skills you want
+  to delete, review their names, and confirm.
+
+Prompts and inputs can each be up to 2,000 characters. If you repeat `{input}`, the filled
+prompt must fit in 4,000 characters. Keep secrets out of skills and inputs. The model receives
+the instructions and may include them in its reply.
 
 ## Hands-Free Chatting
 

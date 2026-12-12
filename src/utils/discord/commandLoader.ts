@@ -93,8 +93,9 @@ const GUILD_ONLY_CATEGORIES: string[] = [
   "reward",
   "impersonate",
   "quota",
+  "skills",
 ];
-const MANAGER_ONLY_CATEGORIES = ["model", "nsfw", "server", "expressions", "matrix", "quota"];
+const MANAGER_ONLY_CATEGORIES = ["model", "nsfw", "server", "expressions", "matrix", "quota", "skills"];
 
 const COMMAND_LOCALIZATION_ALIASES: Record<string, string> = {
   "commands.memory.description": "commands.teach.memory.description",

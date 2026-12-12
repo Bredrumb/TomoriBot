@@ -204,6 +204,12 @@ describe("deliberate tool mode", () => {
     expect(getDeliberateToolAllowedNames("hello", { sticker: ["^"] })).not.toContain("select_sticker_for_response");
   });
 
+  it("allows server skills after an explicit request or a configured phrase", () => {
+    expect(getDeliberateToolAllowedNames("Run the recap skill")).toContain("use_skill");
+    expect(getDeliberateToolAllowedNames("Catch me up", { skill: ["catch me up"] })).toContain("use_skill");
+    expect(getDeliberateToolAllowedNames("I improved my skills")).not.toContain("use_skill");
+  });
+
   it("allows the unified web_search tool for web-search intent", () => {
     const allowedNames = getDeliberateToolAllowedNames("can you search the web for current TypeScript news?");
 

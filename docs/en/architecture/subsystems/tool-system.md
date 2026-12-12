@@ -55,6 +55,10 @@ Before provider serialization, tools pass through `assembleToolsForContext()` in
   keep the scene and style name so later chat turns cannot recover the snippet from the saved prompt.
 - Image references share a size budget. The tool combines character and style requests for the same image before counting references. A host can set `IMAGE_REFERENCE_MAX_COUNT` to impose a count limit. Otherwise the selected endpoint sets the count limit. The tool rejects an oversized set so image numbers in the prompt still match the submitted images.
 - `generate_voice_message`: Resolves persona priority against independently inherited personal/server Design and Clone targets, then prunes markup and delivery controls for the selected target. Execution revalidates that source, target, and credential revision. Speech synthesis and delivery are shared with `/generate voice-message`; see [Voice System](/architecture/integrations/voice/).
+- `use_skill` lists names and purposes for skills the server manager has enabled by filling in
+  **When to Use**. Dispatch looks up the skill on the current server and rechecks that field
+  before returning the prompt with any input to the current persona. The turn's tool permissions
+  stay in effect. Both `/skill` and a successful `use_skill` call block further skills for that reply.
 
 Assembly guards prevent the model from seeing unsupported parameters, while execution-time checks guard against stale configurations and crafted tool calls.
 

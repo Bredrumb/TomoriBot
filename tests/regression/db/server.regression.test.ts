@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
-import { userRepository } from "@/utils/db/repositories";
+import { SERVER_SKILL_LIMIT } from "@/types/serverSkill";
+import { skillRepository, userRepository } from "@/utils/db/repositories";
 import { FIXTURE_IDS, cleanupFixtures, insertFixtures, type FixtureRefs } from "./setup/fixtures";
 import { DB_TESTS_AVAILABLE, setupTestDb, testSql } from "./setup/testDb";
 
@@ -13,6 +14,41 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Server — regression", () => {
 
   afterAll(async () => {
     await cleanupFixtures(testSql);
+  });
+
+  it("keeps manual skills out of discovery and rejects stale bulk removal after a concurrent edit", async () => {
+    const { serverId } = refs;
+    const manual = { name: "Café", purpose: "", prompt: "Describe a café." };
+    const visible = { name: "Check", purpose: "Check the plan", prompt: "List any missing steps." };
+    await testSql.begin((tx) => skillRepository.replace(serverId, [manual], tx));
+    expect(await skillRepository.add(serverId, { ...manual, name: "CAFE\u0301" })).toBe("duplicate");
+    expect(await skillRepository.add(serverId, visible)).toBe("success");
+    const [first, second] = await skillRepository.list(serverId);
+    expect(await skillRepository.options(serverId)).toEqual([
+      { skill_id: second.skill_id, name: visible.name, purpose: visible.purpose },
+    ]);
+    expect(await skillRepository.findByName(serverId, "CHECK")).toEqual(second);
+    expect(await skillRepository.edit(serverId, second, manual)).toBe("duplicate");
+    const edited = { ...visible, purpose: "" };
+    expect(await skillRepository.edit(serverId, second, edited)).toBe("success");
+    expect(await skillRepository.options(serverId)).toBeEmpty();
+    expect(await skillRepository.edit(serverId, second, visible)).toBe("stale");
+    expect(await skillRepository.remove(serverId, [first, second])).toBe("stale");
+    expect(await skillRepository.remove(serverId, [first])).toBe("success");
+    expect(await skillRepository.list(serverId)).toEqual([{ ...edited, skill_id: second.skill_id }]);
+  });
+
+  it("admits only one concurrent skill addition when the guild has one slot left", async () => {
+    const { serverId } = refs;
+    const skill = (name: string) => ({ name, purpose: "", prompt: "Continue the scene." });
+    const skills = Array.from({ length: SERVER_SKILL_LIMIT - 1 }, (_, i) => skill(`Scene ${i}`));
+    await testSql.begin((tx) => skillRepository.replace(serverId, skills, tx));
+    const results = await Promise.all([
+      skillRepository.add(serverId, skill("First")),
+      skillRepository.add(serverId, skill("Second")),
+    ]);
+    expect(results.sort()).toEqual(["limit", "success"]);
+    expect(await skillRepository.list(serverId)).toHaveLength(SERVER_SKILL_LIMIT);
   });
 
   it("isBlacklisted returns false for a user not in the blacklist", async () => {

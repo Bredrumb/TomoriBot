@@ -4,6 +4,7 @@ import { getCachedBlacklistStatus } from "@/utils/cache/userCache";
 // or context ingestion.
 const BLACKLIST_GATED_COMMAND_PREFIXES: readonly string[] = [
   "respond",
+  "skill",
   "reward",
   "punish",
   "impersonate",

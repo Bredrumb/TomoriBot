@@ -126,6 +126,7 @@ export interface TomoriChatInput {
   textQuotaTriggerKey?: string;
   textQuotaUserDiscId?: string;
   manualSystemPrompt?: string;
+  manualSkill?: boolean;
   manualPrefill?: string;
   emptyResponseFinishReason?: string;
   shouldSurfaceUserErrors?: boolean;
@@ -176,6 +177,7 @@ export interface ChatIncoming {
   textQuotaTriggerKey?: string;
   textQuotaUserDiscId?: string;
   manualSystemPrompt?: string;
+  manualSkill?: boolean;
   manualPrefill?: string;
   emptyResponseFinishReason?: string;
   shouldSurfaceUserErrors?: boolean;
