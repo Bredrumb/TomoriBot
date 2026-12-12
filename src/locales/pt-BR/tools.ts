@@ -33,6 +33,23 @@ export default {
       turn_limit: `Esta resposta já tem uma mensagem de voz. Continue por texto.`,
     },
     generate_image: {
+      disabled: "A geração de imagens está desativada neste servidor.",
+      invalid: "Confira os argumentos da imagem e tente de novo. {details}",
+      missing_requester: "Não consegui identificar quem pediu a imagem.",
+      unavailable:
+        "Não consegui carregar um modelo de imagem disponível. Confira os modelos de imagem permitidos em Modelos.",
+      select_model: "Escolha um dos modelos de imagem disponíveis. {models}",
+      style_unavailable: "Esse estilo não está disponível. Escolha um estilo salvo ou omita style_snippet.",
+      style_read_failed: "Não consegui carregar os estilos de imagem salvos. Tente de novo.",
+      incompatible: "Verifique {parameter} para o modelo selecionado. Corrija o pedido e tente de novo.",
+      alternatives: "Estes modelos aceitam as opções solicitadas. {models}",
+      missing_media: "Em edit.media_id, escolha o ID de uma mídia desta conversa.",
+      invalid_reference:
+        "Não consegui usar a imagem solicitada. Confira o nome, a origem, o ID da mídia e o número da imagem.",
+      references_too_large:
+        "As imagens selecionadas ultrapassam o limite de tamanho. Use menos referências ou imagens menores.",
+      reference_limit: "Use até {count} imagens de referência.",
+      notice_mask: "Máscara: `{target}`",
       quota_exceeded_generic: `A cota de geração de imagens foi excedida.`,
       user_quota_exceeded: `Você atingiu sua cota diária de geração de imagens. {reset_info}`,
       serverwide_quota_exceeded: `Este servidor atingiu sua cota de geração de imagens para este período. {reset_info}`,
@@ -58,6 +75,13 @@ export default {
       no_google_api_key: `O inpainting requer credenciais do provedor do Google salvas para segmentação de imagens. Adicione-as com \`/providers\`, ou mude para o provedor do Google.`,
       model_not_configured: `A geração de imagens da NovelAI está desativada no momento. Selecione um modelo de imagem da NovelAI primeiro em \`/config\` > Modelos > Mudar Modelos.`,
       characters_require_v4: `O posicionamento de personagens requer um modelo de difusão NovelAI V4 ou mais recente.`,
+      invalid_edit:
+        "Para usar o inpainting da NovelAI, selecione um modelo V4 ou V4.5 do servidor e indique a imagem de origem e a região a editar. Omita os prompts de personagens e as referências extras.",
+      unsupported_reference:
+        "Escolha um modelo com o recurso Precise Reference ativado. Referências de roupas exigem a V5 da NovelAI.",
+      debug_mask:
+        'A NovelAI encontrou {count} área(s) para "{target}". A primeira imagem mostra as áreas e a segunda mostra a máscara.',
+      sent: "A imagem já está no chat do Discord (ID da mensagem {id}). Só gere outra se o usuário pedir.",
     },
     search: {
       category_search_title: `🔍 Procurando em {category} por \`{query}\`...`,
@@ -184,6 +208,7 @@ export default {
       notice_outpaint_direction_line: `**Direção do outpaint:** {direction}`,
       notice_reference_line: `Referência: {message_url}`,
       notice_character_prompt_line: `**Personagem {index}:** {prompt}`,
+      style_snippet: "Estilo salvo: {name}",
       notice_image_tags_tip_line: `Dica: Use os comandos \`image-tags\` para personagens mais consistentes.`,
       notice_avatar_reference_line: `Referência de avatar: {name}.`,
       notice_character_reference_line: `Referência de personagem: {name}.`,

@@ -1104,6 +1104,15 @@ export default {
       dialogue_batch_limit_detail: `Solo quedan {available} espacio(s) de diálogo para esta persona.`,
       switch_models_title: `Cambiar modelos`,
       switch_models_description: `Elige el modelo predeterminado del servidor para cada función.`,
+      image_models_button: "Cambiar modelos de imagen permitidos",
+      image_models_summary: "**Generación de imágenes** · {enabled} de {total} modelos seleccionados",
+      image_models_group: "Modelos de imagen permitidos",
+      image_models_continuation: "Continuación ({index})",
+      image_models_description:
+        "Puedo elegir cualquiera de los modelos marcados para generar imágenes en este servidor.",
+      image_models_updated: "Modelos de imagen actualizados",
+      image_models_saved: "Puedo usar {count} modelos de esta página.",
+      image_models_stale: "Vuelve a abrir la lista de modelos de imagen para revisar las opciones actuales.",
       capability_text: `Texto`,
       capability_vision: `Visión`,
       capability_embedding: `Incrustación`,
@@ -1293,6 +1302,44 @@ export default {
       image_tags_too_many_detail: `Eso es más etiquetas de las que puede contener una lista.`,
       image_tags_too_long_detail: `Una de esas etiquetas es demasiado larga.`,
       image_tags_invalid_detail: `No se pudieron leer esas etiquetas.`,
+      image_style_title:
+        "[Fragmentos de estilo](https://docs.tomoribot.app/es-419/features/capabilities/media-generation/image-generation/#style-snippets)",
+      image_style_description:
+        "Añade o edita un estilo aquí. Cualquier miembro del servidor puede pedírmelo por su nombre.",
+      image_style_full:
+        "Este servidor alcanzó el límite de {limit} estilos. Puedes editar uno o eliminarlo para hacer espacio.",
+      image_style_placeholder: "Elige un fragmento de estilo...",
+      image_style_add: "+ Añadir fragmento de estilo",
+      image_style_delete: "Eliminar fragmento",
+      image_style_delete_description:
+        "Elige el fragmento que quieres eliminar. Te pediré confirmación antes de borrarlo.",
+      image_style_delete_placeholder: "Elige un fragmento para eliminar...",
+      image_style_confirm:
+        "¿Quieres eliminar **{name}** y su prompt guardado para todos los miembros de este servidor?",
+      image_style_confirm_button: "Confirmar eliminación",
+      image_style_add_title: "Añadir fragmento de estilo",
+      image_style_edit_title: "Editar fragmento de estilo",
+      image_style_name_label: "Nombre del fragmento",
+      image_style_name_description:
+        "Dime este nombre en el chat para usar el estilo. Puedes combinar mayúsculas, minúsculas y espacios.",
+      image_style_name_placeholder: "Tarde de lluvia",
+      image_style_purpose_label: "Uso y descripción del fragmento",
+      image_style_purpose_description:
+        "El modelo de chat usa esta descripción para elegir un estilo cuando no indicas ninguno.",
+      image_style_purpose_placeholder: "Para escenas tranquilas y nostálgicas que parezcan pintadas a mano.",
+      image_style_prompt_label: "Fragmento de prompt",
+      image_style_prompt_description:
+        "Envía etiquetas o texto al proveedor de imágenes. El modelo de chat solo ve el nombre y el uso.",
+      image_style_prompt_placeholder: "novela visual, acuarela, sombras suaves, colores tenues, trazos delicados",
+      image_style_saved: "Fragmento de estilo guardado",
+      image_style_saved_detail:
+        "Cualquier miembro de este servidor ya puede pedirme que dibuje con el estilo **{name}**.",
+      image_style_deleted: "Fragmento de estilo eliminado",
+      image_style_deleted_detail:
+        "Eliminé **{name}**. Puedes recuperarlo con una exportación de la configuración del servidor que incluya este estilo.",
+      image_style_invalid:
+        "Completa los tres campos. Escribe el nombre y la descripción en una línea cada uno. No incluyas claves de API.",
+      image_style_duplicate: "Ya hay un estilo con ese nombre. Elige otro nombre o edita el fragmento existente.",
       nai_parameters_title: `Parámetros de NovelAI`,
       nai_parameters_description: `Estos valores predeterminados ajustan las imágenes de NovelAI.`,
       nai_modal_title: `Editar parámetros de NovelAI`,

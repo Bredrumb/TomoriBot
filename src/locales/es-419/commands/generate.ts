@@ -214,6 +214,10 @@ export default {
       script_too_long_title: `Guion demasiado largo`,
       script_too_long_description: `Esta voz comparte su prompt entre la descripción de la persona y el guion hablado. Acorta el guion de este mensaje e inténtalo de nuevo.`,
       output_too_large_description: `La respuesta del modelo de voz superó el límite de tamaño. Acorta el guion o prueba con otro modelo de voz.`,
+      personal_endpoint_source_description:
+        "Para usar un punto de conexión personal de Breeze, adjunta tu propio clip con `voice_sample` o describe la voz con `voice_design`.",
+      breeze_transcript_required_description:
+        "Breeze necesita las palabras exactas del clip de referencia. Si subes un clip, escríbelas en el formulario del mensaje de voz. Si usas una muestra guardada, vuelve a añadirla con su transcripción y asígnala a la persona.",
       delivery_failed_title: `🔴 Falló la entrega`,
       delivery_failed_description: `El audio se generó, pero Discord rechazó el mensaje de voz. Inténtalo de nuevo.`,
       success_title: `🟢 Mensaje de voz enviado`,
@@ -234,6 +238,7 @@ export default {
         script_label: `Mensaje de voz`,
         script_description: `Las palabras exactas que se hablarán; el marcado se interpreta como interpretación, no como habla`,
         script_placeholder_bracket_tags: `[feliz] ¡Buenos días! [ríe] ¿Dormiste bien?`,
+        script_placeholder_breeze: "¡Buenos días! [laugh] ¿Dormiste bien?",
         script_placeholder_emoji: `¡Buenos días! 😊 ¿Dormiste bien?`,
         script_placeholder_plain: `¡Buenos días! ¿Dormiste bien?`,
         voice_source_label: `Fuente de voz`,
@@ -248,9 +253,13 @@ export default {
         source_elevenlabs_label: `Usar voz de ElevenLabs de la persona`,
         direction_label: `Dirección de interpretación (opcional)`,
         direction_description: `Solo se usa con una fuente de diseño de voz; da forma a la interpretación, nunca se habla`,
+        clone_direction_description: "Describe cómo decir la frase, por ejemplo, en un susurro.",
         direction_placeholder: `p. ej. sonar soñoliento y callado, al borde del llanto, animado y juguetón`,
         transcript_label: `Transcripción de referencia (opcional)`,
+        transcript_required_label: "Transcripción de referencia",
         transcript_description: `Lo que dice el clip subido; los modelos de clonación lo copian con más precisión`,
+        breeze_transcript_description:
+          "Escribe las palabras exactas del clip que subiste para que Breeze pueda clonar la voz.",
         transcript_placeholder: `p. ej. ¡Buenos días! ¿Dormiste bien?`,
         expressiveness_label: `Expresividad`,
         expressiveness_description: `Cuánta emoción pone Chatterbox en la interpretación`,

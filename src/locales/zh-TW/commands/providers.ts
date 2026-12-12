@@ -115,6 +115,7 @@ export default {
       "ollama-native": `Ollama`,
       comfyui: `ComfyUI`,
       "tts-clone": `TTS 複製`,
+      "breeze-tts-2": "Breeze TTS 2 (C++)",
       "openai-compatible-transcription": `OpenAI 相容轉錄`,
     },
     api_style_descriptions: {
@@ -124,6 +125,7 @@ export default {
       "ollama-native": `請使用 Ollama 的裸根路徑，例如 http://localhost:11434。`,
       comfyui: `請使用 ComfyUI 根路徑，例如 http://localhost:8188。`,
       "tts-clone": `請使用 TTS 伺服器根路徑；/synthesize 會自動附加。`,
+      "breeze-tts-2": "請使用breeze-server的根路徑，以支援語音複製、語音設計和台詞中的語音提示。",
       "openai-compatible-transcription": `請使用伺服器根路徑；/v1/audio/transcriptions 會自動附加。`,
     },
     endpoint_added: `已新增自訂端點`,
@@ -182,6 +184,11 @@ export default {
     model_compat_label: `聊天完成相容性`,
     model_compat_description: `針對嚴格後端的訊息格式與協定調整。非必要時請保持關閉。`,
     model_image_supports_label: `圖片功能`,
+    model_image_purpose_label: "用途／描述",
+    model_image_purpose_description: "告訴我何時該選擇這個模型。這段文字會傳給聊天模型。",
+    model_image_purpose_example: "編輯照片時，若要保留人物的臉部特徵和服裝，就用這個模型。",
+    model_image_saved: "已儲存{model}。請到設定中的「模型」選擇我可以使用的圖片模型。",
+    model_image_credential: "請移除模型名稱和用途中的所有API金鑰。金鑰只能填在供應商的「API 金鑰」欄位。",
     model_image_request_format_label: `圖片請求格式`,
     model_image_request_format_description: `符合這個圖片模型接受的API格式。`,
     image_request_formats: {

@@ -15,6 +15,8 @@ export default {
       missing_sample: `Chưa có mẫu giọng nào được thiết lập cho yêu cầu này.`,
       sample_read_failed: `Không thể đọc mẫu giọng đã lưu.`,
       script_too_long: `Kịch bản giọng nói vượt quá giới hạn độ dài của model giọng nói đã chọn.`,
+      reference_transcript_required:
+        "Breeze cần bản chép lời chính xác của đoạn âm thanh tham chiếu. Hãy nhờ người quản lý máy chủ thêm lại mẫu kèm bản chép lời rồi gán cho persona.",
       output_too_large: `Phản hồi của model giọng nói vượt quá giới hạn dung lượng.`,
       cancelled: `Yêu cầu công cụ này đã bị hủy.`,
       model_error: `Nhà cung cấp đã từ chối model đã chọn cho yêu cầu công cụ này.`,

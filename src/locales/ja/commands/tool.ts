@@ -122,6 +122,8 @@ export default {
       channel_not_whitelisted: `このサーバーではホワイトリスト制限が有効です。\`/generate image\` の「今のシーンを描く」モードは、ホワイトリスト登録チャンネル内で、かつホワイトリスト登録ロールを持つメンバーのみ使用でき、このチャンネルで許可されたペルソナだけを使えます。`,
       persona_access_blocked: `現在のホワイトリスト権限と個人スポットライト設定では、このチャンネルで \`/generate image\` の「今のシーンを描く」モードに使えるペルソナがありません。`,
       no_backend_title: `使える画像バックエンドがありません`,
+      no_backend_description:
+        "**/config**または**/personal config**の**モデル** > **モデルの切り替え** > **利用可能な画像モデルを変更**でモデルを選ぶか、コマンドでモデルを指定してください。",
       planner_unavailable_title: `計画用モデルがありません`,
       planner_unavailable_description: `現在のプロバイダーで構造化出力に対応したモデルが見つからないため、今はシーン画像を計画できません。`,
       planner_failed_title: `シーン計画に失敗しました`,

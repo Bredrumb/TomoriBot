@@ -122,6 +122,8 @@ export default {
       channel_not_whitelisted: `这个服务器启用了白名单限制。**画出当前场景**模式下的 \`/generate image\` 只能在白名单频道里，由拥有白名单身份组的成员使用，而且只能用这个频道允许的人格。`,
       persona_access_blocked: `按你当前的白名单权限和个人聚焦设置，这个频道里没有可用于**画出当前场景**模式下 \`/generate image\` 的人格。`,
       no_backend_title: `没有可用的图像后端`,
+      no_backend_description:
+        "请在 **/config** 或 **/personal config** 的 **模型** > **切换模型** > **更改可用图像模型** 里选择一个模型，或在指令里指定模型。",
       planner_unavailable_title: `没有可用的规划模型`,
       planner_unavailable_description: `当前提供方里我找不到支持结构化输出的模型，所以现在没法规划场景图像。`,
       planner_failed_title: `场景规划失败`,

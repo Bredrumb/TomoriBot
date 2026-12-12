@@ -32,6 +32,8 @@ export default {
         orientation_choice_landscape: `Ngang`,
         orientation_choice_square: `Vuông`,
         character_reference_label: `Tham chiếu nhân vật`,
+        character_reference_modal_description:
+          "Dùng ảnh tham chiếu nhân vật và phong cách với V4.5 hoặc V5. Tính thêm 5 Anlas.",
         success_title: `Đã tạo ảnh NovelAI`,
         field_model: `Model`,
         field_generation_time: `Thời gian tạo`,
@@ -42,6 +44,9 @@ export default {
         no_api_key_description: `Máy chủ này chưa có thông tin xác thực NovelAI. Hãy lưu bằng \`/providers\` hoặc chuyển nhà cung cấp chính sang NovelAI.`,
         invalid_reference_title: `Tham chiếu nhân vật không hợp lệ`,
         invalid_reference_description: `Tham chiếu nhân vật phải là tệp ảnh đính kèm hợp lệ mà NovelAI có thể đọc được.`,
+        character_reference_requires_v4_title: "Cần model V4.5 hoặc V5",
+        character_reference_requires_v4_description:
+          "**{model}** không hỗ trợ ảnh tham chiếu. Hãy chọn model NovelAI V4.5 hoặc V5, hoặc bỏ ảnh tham chiếu.",
         auth_error_title: `Xác thực NovelAI thất bại`,
         auth_error_description: `NovelAI đã từ chối yêu cầu tạo ảnh. Hãy kiểm tra khóa API và trạng thái gói đăng ký, sau đó thử lại.`,
         quota_error_title: `Hết hạn mức tạo NovelAI`,

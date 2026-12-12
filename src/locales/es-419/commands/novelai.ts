@@ -32,6 +32,8 @@ export default {
         orientation_choice_landscape: `Horizontal`,
         orientation_choice_square: `Cuadrado`,
         character_reference_label: `Referencia de Personaje`,
+        character_reference_modal_description:
+          "Usa una referencia de personaje y estilo con V4.5 o V5 por 5 Anlas adicionales.",
         success_title: `Imagen de NovelAI Generada`,
         field_model: `Modelo`,
         field_generation_time: `Tiempo de Generación`,
@@ -42,6 +44,9 @@ export default {
         no_api_key_description: `No hay credenciales de proveedor de NovelAI disponibles para este servidor. Guárdalas con \`/providers\`, o cambia tu proveedor principal a NovelAI.`,
         invalid_reference_title: `Referencia de Personaje No Válida`,
         invalid_reference_description: `La referencia de personaje debe ser un archivo adjunto de imagen válido que NovelAI pueda leer.`,
+        character_reference_requires_v4_title: "Se requiere un modelo V4.5 o V5",
+        character_reference_requires_v4_description:
+          "**{model}** no admite imágenes de referencia. Elige un modelo de NovelAI V4.5 o V5, o quita la imagen.",
         auth_error_title: `Falló la Autenticación de NovelAI`,
         auth_error_description: `NovelAI rechazó la solicitud de imagen. Revisa la clave de API y el estado de la suscripción, luego inténtalo de nuevo.`,
         quota_error_title: `Cuota de Generación de NovelAI Agotada`,

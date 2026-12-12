@@ -1090,6 +1090,14 @@ export default {
       dialogue_batch_limit_detail: `Restam apenas {available} espaço(s) de diálogo para esta persona.`,
       switch_models_title: `Trocar Modelos`,
       switch_models_description: `Escolha o modelo padrão do servidor usado por cada recurso.`,
+      image_models_button: "Alterar modelos de imagem permitidos",
+      image_models_summary: "**Geração de imagens** · {enabled} de {total} modelos selecionados",
+      image_models_group: "Modelos de imagem permitidos",
+      image_models_continuation: "Continuação ({index})",
+      image_models_description: "Posso escolher qualquer modelo marcado para gerar imagens neste servidor.",
+      image_models_updated: "Modelos de imagem atualizados",
+      image_models_saved: "Posso usar {count} modelos desta página.",
+      image_models_stale: "Abra a lista de modelos de imagem de novo para conferir as opções atuais.",
       capability_text: `Texto`,
       capability_vision: `Visão`,
       capability_embedding: `Embedding`,
@@ -1279,6 +1287,43 @@ export default {
       image_tags_too_many_detail: `Há mais tags do que uma lista padrão pode conter.`,
       image_tags_too_long_detail: `Uma dessas tags é muito longa.`,
       image_tags_invalid_detail: `Essas tags não puderam ser lidas.`,
+      image_style_title:
+        "[Estilos salvos](https://docs.tomoribot.app/pt-BR/features/capabilities/media-generation/image-generation/#style-snippets)",
+      image_style_description:
+        "Adicione ou edite um estilo abaixo. Qualquer pessoa neste servidor pode me pedir para usá-lo pelo nome.",
+      image_style_full:
+        "Este servidor atingiu o limite de {limit} estilos. Você pode editar um estilo ou excluir um para liberar espaço.",
+      image_style_placeholder: "Escolha um estilo...",
+      image_style_add: "+ Adicionar estilo",
+      image_style_delete: "Excluir estilo",
+      image_style_delete_description:
+        "Escolha o estilo que quer excluir. Vou pedir sua confirmação antes de removê-lo.",
+      image_style_delete_placeholder: "Escolha um estilo para excluir...",
+      image_style_confirm: "Excluir o estilo **{name}** e seu prompt salvo para todos neste servidor?",
+      image_style_confirm_button: "Confirmar exclusão",
+      image_style_add_title: "Adicionar estilo",
+      image_style_edit_title: "Editar estilo",
+      image_style_name_label: "Nome do estilo",
+      image_style_name_description:
+        "Use esse nome no chat para pedir o estilo. Pode usar espaços e misturar maiúsculas e minúsculas.",
+      image_style_name_placeholder: "Tarde de chuva",
+      image_style_purpose_label: "Finalidade ou descrição do estilo",
+      image_style_purpose_description:
+        "O modelo de chat usa essa descrição para escolher um estilo quando você não indica um pelo nome.",
+      image_style_purpose_placeholder: "Para cenas suaves e nostálgicas que parecem pintadas à mão.",
+      image_style_prompt_label: "Trecho do prompt",
+      image_style_prompt_description:
+        "Escreva tags ou texto para o provedor de imagens. O modelo de chat só vê o nome e a finalidade.",
+      image_style_prompt_placeholder: "visual novel, aquarela, sombreamento suave, cores discretas, traços delicados",
+      image_style_saved: "Estilo salvo",
+      image_style_saved_detail:
+        "Agora qualquer pessoa neste servidor pode me pedir para desenhar no estilo **{name}**.",
+      image_style_deleted: "Estilo excluído",
+      image_style_deleted_detail:
+        "Removi **{name}**. Para restaurar esse estilo, importe uma configuração do servidor que o inclua.",
+      image_style_invalid:
+        "Preencha os três campos. O nome e a finalidade devem ter uma linha cada. Não inclua chaves de API.",
+      image_style_duplicate: "Já existe um estilo com esse nome. Escolha outro nome ou edite o estilo existente.",
       nai_parameters_title: `Parâmetros do NovelAI`,
       nai_parameters_description: `Esses padrões ajustam a geração de imagens do NovelAI.`,
       nai_modal_title: `Editar Parâmetros do NovelAI`,

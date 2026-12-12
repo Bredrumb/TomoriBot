@@ -32,6 +32,8 @@ export default {
         orientation_choice_landscape: `横長`,
         orientation_choice_square: `正方形`,
         character_reference_label: `キャラクター参照画像`,
+        character_reference_modal_description:
+          "V4.5またはV5でキャラクターと画風の参考にする画像です。追加で5Anlasかかります。",
         success_title: `NovelAI画像を生成しました`,
         field_model: `モデル`,
         field_generation_time: `生成時間`,
@@ -42,6 +44,9 @@ export default {
         no_api_key_description: `このサーバーには利用可能なNovelAIプロバイダー認証情報がありません。\`/providers\`で保存するか、メインプロバイダーをNovelAIに切り替えてください。`,
         invalid_reference_title: `無効なキャラクター参照画像です`,
         invalid_reference_description: `キャラクター参照画像には、NovelAIが読み取れる有効な画像添付を指定してください。`,
+        character_reference_requires_v4_title: "V4.5またはV5モデルが必要です",
+        character_reference_requires_v4_description:
+          "**{model}**では参照画像を使えません。NovelAIのV4.5またはV5モデルを選ぶか、画像を外してください。",
         auth_error_title: `NovelAI認証に失敗しました`,
         auth_error_description: `NovelAIが画像生成リクエストを拒否しました。APIキーとサブスクリプション状態を確認してから再試行してください。`,
         quota_error_title: `NovelAI生成クォータを使い切りました`,
