@@ -174,9 +174,8 @@ export class DeepseekProvider
         activePersonaVoiceId: tomoriState.speech_voice_id,
         activePersonaVoiceSourcePriority: tomoriState.voice_source_priority,
         speechToolState: streamingContext?.speechToolState,
+        imageToolState: streamingContext?.imageToolState,
 
-        diffusion_model_id: tomoriState.config.diffusion_model_id,
-        nai_diffusion_model_id: tomoriState.config.nai_diffusion_model_id,
         video_model_id: tomoriState.config.video_model_id,
         llm: {
           llm_codename: tomoriState.llm.llm_codename,
@@ -392,8 +391,6 @@ export class DeepseekProvider
       activePersonaVoiceId: request.tomoriState.speech_voice_id,
       activePersonaVoiceSourcePriority: request.tomoriState.voice_source_priority,
 
-      diffusion_model_id: request.tomoriState.config.diffusion_model_id,
-      nai_diffusion_model_id: request.tomoriState.config.nai_diffusion_model_id,
       video_model_id: request.tomoriState.config.video_model_id,
       llm: {
         llm_codename: request.tomoriState.llm.llm_codename,

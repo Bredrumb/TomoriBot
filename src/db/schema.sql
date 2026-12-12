@@ -2487,6 +2487,21 @@ CREATE TRIGGER update_user_saved_provider_configs_timestamp
   BEFORE UPDATE ON user_saved_provider_configs
   FOR EACH ROW EXECUTE FUNCTION update_timestamp();
 
+CREATE TABLE IF NOT EXISTS image_model_preferences (
+  saved_config_id INT REFERENCES saved_provider_configs(saved_config_id) ON DELETE CASCADE,
+  user_saved_config_id INT REFERENCES user_saved_provider_configs(user_saved_config_id) ON DELETE CASCADE,
+  diffusion_model_id INT NOT NULL REFERENCES image_diffusion_models(diffusion_model_id) ON DELETE CASCADE,
+  scoped_model_registration_id INT REFERENCES scoped_model_registrations(scoped_model_registration_id) ON DELETE CASCADE,
+  custom_endpoint_id INT REFERENCES custom_endpoints(custom_endpoint_id) ON DELETE CASCADE,
+  purpose TEXT CHECK (char_length(btrim(purpose)) BETWEEN 1 AND 160),
+  enabled BOOLEAN NOT NULL DEFAULT false,
+  CHECK (num_nonnulls(saved_config_id, user_saved_config_id) = 1),
+  UNIQUE (saved_config_id, diffusion_model_id),
+  UNIQUE (user_saved_config_id, diffusion_model_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_image_model_preferences_model ON image_model_preferences(diffusion_model_id);
+
 CREATE TABLE IF NOT EXISTS voice_samples (
   sample_id SERIAL PRIMARY KEY,
   server_id INT NOT NULL,

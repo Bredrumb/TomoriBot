@@ -497,6 +497,7 @@ export interface ConfigRepaintOptions {
   personaVoiceRemoteView?: ConfigPersonaVoiceRemoteView;
   personaVoicePageStart?: number;
   modelProviderPage?: ConfigSwitchModelsProviderPage;
+  imageModelStart?: number;
   behaviorView?: ConfigBehaviorView;
   permissionsView?: ConfigPermissionsView;
   channelsView?: ConfigChannelsView;
@@ -596,6 +597,7 @@ export async function repaint(
           scope.serverDiscId,
           options.modelProviderPage,
         );
+        switchModelsView.imageModels.start = options.imageModelStart;
       } else if (page === "parameters") {
         modelParametersView = await dependencies.loadParametersView(
           state,

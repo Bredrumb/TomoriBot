@@ -15,18 +15,24 @@ even when the chat model cannot use tools.
 
 ## Editing and references
 
-TomoriBot can use attachments, stickers, emojis, and user or persona avatars as references. Mention a
-user or persona to use their avatar, or their saved character reference image when they have one.
-Depending on your image provider, she can also restyle an image, redraw part of it (inpainting), or
-extend it beyond its edges (outpainting).
+Tell TomoriBot what to use from each image. For example, ask her to draw Mirri with the face
+from her avatar, the outfit from the second attachment, and the style of the first. You can also
+use stickers, emojis, and saved character sheets. If you name a person or persona without specifying
+a source, TomoriBot prefers an available sheet and otherwise uses their avatar.
+
+[NovelAI](/features/integrations/novelai/#image-generation) has dedicated reference controls.
+For models that take images and instructions, TomoriBot describes which details to copy from each
+image. How closely they match depends on the model.
 
 :::tip
 To edit an existing picture, reply to the message containing it and describe the change. This makes
 the picture available even if the original message is far up the channel.
 :::
 
-Available editing modes depend on the provider. Inpainting and outpainting require a local
-[ComfyUI](/self-hosting/local-endpoints/setup-comfyui/) endpoint that supports them.
+To change part of a picture, name the area and describe its replacement. Inpainting is available
+with a compatible [ComfyUI](/self-hosting/local-endpoints/setup-comfyui/) workflow or a server
+NovelAI V4 or V4.5 model with Google credentials for locating the area. Extending the canvas
+(outpainting) requires a compatible ComfyUI workflow.
 The `nsfw` option hides the result behind a Discord spoiler; it does not change provider content
 filters.
 
@@ -56,7 +62,8 @@ the appropriate prompt style.
 
 ## Setup and providers
 
-Configure an image model under `/config` > `Models` > `Switch Models` and enable image generation
-under `/config` > `Permissions`. Available models depend on your provider. See
-[Providers & Models](/features/setup-administration/providers-and-models/#supported-providers) for the
-provider list, or [Setup: ComfyUI](/self-hosting/local-endpoints/setup-comfyui/) for local generation.
+Enable image generation under `/config` > `Permissions`. Open `Models` > `Switch Models` >
+`Change Usable Image Models` in `/config` or `/personal config` and check the models TomoriBot can
+choose from. She uses each model's purpose and supported features to pick one for your request.
+See [Choosing image models](/features/setup-administration/providers-and-models/#choosing-image-models)
+for registration and personal key settings.

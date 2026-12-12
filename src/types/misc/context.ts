@@ -9,6 +9,7 @@ export interface MediaDescriptor {
   mimeType: string | null;
   fallbackUri?: string;
   mediaId: string;
+  imageIndex?: number;
   isEmoji?: boolean;
   withinWindow: boolean;
   isYouTubeLink?: boolean;

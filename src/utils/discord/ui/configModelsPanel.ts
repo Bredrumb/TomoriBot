@@ -7,6 +7,7 @@ import {
   type SelectMenuComponentOptionData,
   type StringSelectMenuComponentData,
 } from "discord.js";
+import { IMAGE_PAGE_SIZE, buildImageModelControls, type ImageModelSummary } from "@/utils/discord/ui/imageModelPicker";
 import type { LogitBiasEntry } from "@/types/provider/logitBias";
 import type { PanelReadStatus } from "@/types/discord/panel";
 import type { NaiPresetRow, SavedProviderConfigRow } from "@/types/db/schema";
@@ -115,6 +116,7 @@ export interface ConfigSwitchModelsView {
   channelOverrides: ConfigTextOverrideEntry[];
   personaOverrides: ConfigTextOverrideEntry[];
   imageGenerationEnabled: boolean;
+  imageModels: ImageModelSummary;
   videoGenerationEnabled: boolean;
   speechCapabilityEnabled?: boolean;
 }
@@ -209,10 +211,7 @@ function buildCapabilityNoticeLine(
   view: ConfigSwitchModelsView,
   userByokMode: boolean,
 ): ComponentInContainerData | null {
-  // One Image flag enables either provider-specific image path, so one usable image slot is enough.
-  const hasUsableImageModel = view.slots.some(
-    (slot) => (slot.capability === "image" || slot.capability === "nai-image") && hasUsableModel(slot),
-  );
+  const hasUsableImageModel = view.imageModels.enabled > 0;
   const hasUsableVideoModel = view.slots.some((slot) => slot.capability === "video" && hasUsableModel(slot));
   const warnings: ConfigNote[] = userByokMode ? [buildByokNote(locale)] : [];
   const off = (key: string): ConfigNote => ({ tone: "warning", text: localizer(locale, key) });
@@ -292,6 +291,8 @@ function buildSwitchModelsBody(input: ConfigModelsPageInput): ComponentInContain
     heading(locale, "commands.config.panel.switch_models_title", "commands.config.panel.switch_models_description"),
   ];
   if (!view) return components;
+  if (view.imageModels.start && view.imageModels.total > IMAGE_PAGE_SIZE)
+    return buildImageModelControls("server", locale, writesDisabled, view.imageModels);
 
   for (const capability of CONFIG_MODEL_CAPABILITY_ORDER) {
     const slot = view.slots.find((candidate) => candidate.capability === capability);
@@ -359,6 +360,7 @@ function buildSwitchModelsBody(input: ConfigModelsPageInput): ComponentInContain
     );
   }
 
+  components.push(...buildImageModelControls("server", locale, writesDisabled, view.imageModels));
   components.push({
     type: ComponentType.TextDisplay,
     content: `-# ${localizer(locale, "commands.config.panel.manage_providers_hint")}`,

@@ -1,3 +1,4 @@
+import { findProviderOption, findProviderOptionByActiveProvider } from "@/utils/provider/providerOptionRegistry";
 import {
   MessageFlags,
   type AutocompleteInteraction,
@@ -6,6 +7,8 @@ import {
   type ModalSubmitInteraction,
   type SlashCommandSubcommandBuilder,
 } from "discord.js";
+import type { TomoriState } from "@/types/db/schema";
+import { loadUsableImageModels } from "@/utils/provider/usableImageModels";
 import type { GenerationModelCapability } from "@/types/provider/generationModels";
 import type { StandardEmbedOptions } from "@/types/discord/embed";
 import { getCachedTomoriState } from "@/utils/cache/tomoriStateCache";
@@ -153,6 +156,25 @@ export async function replyGenerationModelUnavailable(
     flags: MessageFlags.Ephemeral,
     ...recovery,
   });
+}
+
+export async function resolveDefaultImageModel(
+  state: TomoriState,
+  userId: number | null,
+  kind: "image" | "image-nai",
+  personalProvider?: string,
+): Promise<GenerationModelChoice | null> {
+  const choices = (await loadUsableImageModels(state.server_id, userId)).filter((choice) => choice.kind === kind);
+  const preferred = kind === "image" ? state.config.diffusion_model_id : state.config.nai_diffusion_model_id;
+  const matches = choices.filter((choice) => choice.modelId === preferred);
+  if (matches.length < 2) return matches[0] ?? choices[0] ?? null;
+  const catalog = findProviderOption(matches[0].provider)?.catalogProvider ?? matches[0].provider;
+  const owner =
+    matches[0].source === "personal"
+      ? personalProvider
+      : findProviderOptionByActiveProvider(catalog, { kind: "server", ownerId: state.server_id, state }, "image")
+          ?.value;
+  return matches.find((choice) => choice.provider === (owner ?? catalog)) ?? matches[0];
 }
 
 export async function resolveGenerationModelOption(

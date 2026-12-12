@@ -1,3 +1,4 @@
+import { IMAGE_PAGE_SIZE, buildImageModelControls, type ImageModelSummary } from "@/utils/discord/ui/imageModelPicker";
 import {
   ButtonStyle,
   ComponentType,
@@ -125,6 +126,7 @@ export interface PersonalConfigFallbackDisplaySlot {
 }
 
 export interface PersonalConfigModelDisplayInfo {
+  imageModels: ImageModelSummary;
   routingRows: Record<PersonalConfigManagedCapability, PersonalConfigRoutingRow>;
   availableCapabilities: PersonalConfigManagedCapability[];
   eligibleProvidersForCapability: Record<PersonalConfigManagedCapability, string[]>;
@@ -167,6 +169,7 @@ export interface PersonalConfigPanelRenderInput {
   selectedModelProvider?: string;
   providerStart?: number;
   modelTotalCount?: number;
+  imageModelStart?: number;
   fallbackEntryStart?: number;
   fallbackOptionCount?: number;
   modelDisplayInfo?: PersonalConfigModelDisplayInfo;
@@ -1197,7 +1200,19 @@ ${localizer(locale, "commands.personal.config.stm_count_label", { count: stmCoun
       },
     );
   } else if (category === "models") {
-    if (page === "switch") {
+    if (
+      page === "switch" &&
+      input.imageModelStart &&
+      input.modelDisplayInfo &&
+      input.modelDisplayInfo.imageModels.total > IMAGE_PAGE_SIZE
+    ) {
+      components.push(
+        ...buildImageModelControls("personal", locale, writesDisabled, {
+          ...input.modelDisplayInfo.imageModels,
+          start: input.imageModelStart,
+        }),
+      );
+    } else if (page === "switch") {
       const info = input.modelDisplayInfo;
       const routing = info?.routingRows;
 
@@ -1262,6 +1277,13 @@ ${localizer(locale, "commands.personal.config.models_description")}`,
         );
       }
 
+      if (info)
+        components.push(
+          ...buildImageModelControls("personal", locale, writesDisabled, {
+            ...info.imageModels,
+            start: input.imageModelStart,
+          }),
+        );
       components.push(
         {
           type: ComponentType.TextDisplay,

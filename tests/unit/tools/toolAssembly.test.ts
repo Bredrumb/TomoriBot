@@ -12,9 +12,15 @@ import {
   DanbooruSearchPostsTool,
   DanbooruSearchTagsTool,
 } from "@/tools/functionCalls/danbooruTools";
-import { buildGenerateImageToolVariant, GenerateImageTool } from "@/tools/functionCalls/generateImageTool";
 import {
-  type ImageToolCapabilities,
+  buildGenerateImageToolVariant,
+  standardImagePrompt,
+  unsupportedImageRequest,
+} from "@/tools/functionCalls/imageToolSchema";
+import { generationModelValue } from "@/utils/provider/generationModels";
+import { GenerateImageTool } from "@/tools/functionCalls/generateImageTool";
+import {
+  type ImageToolModel,
   resolveCustomEndpointImageCapabilities,
 } from "@/tools/functionCalls/generateImageToolCapabilities";
 import { buildVoiceMessageToolVariant, GenerateVoiceMessageTool } from "@/tools/functionCalls/generateVoiceMessageTool";
@@ -52,8 +58,6 @@ function createAssemblyState(overrides: Partial<ToolAssemblyState> = {}): ToolAs
 
     activePersonaVoiceSampleId: 12,
     activePersonaVoiceSourcePriority: "design",
-    diffusion_model_id: 1,
-    nai_diffusion_model_id: null,
     video_model_id: null,
     llm: {
       llm_codename: "test-model",
@@ -241,71 +245,69 @@ describe("tool schema assembly", () => {
     expect(tool.parameters.properties.category.description).toContain("Only 'text'");
   });
 
-  it("assembles generate_image as text-to-image only", () => {
-    const capabilities: ImageToolCapabilities = {
-      textToImage: true,
-      imageToImage: false,
-      inpaint: false,
-      outpaint: false,
-      negativePrompt: false,
-      sourceLabel: "Z.ai",
-    };
-
-    const tool = buildGenerateImageToolVariant(new GenerateImageTool(), capabilities);
-
-    expect(getPropertyNames(tool as Tool)).toEqual(["aspect_ratio", "nsfw", "prompt"]);
-    expect((tool as Tool).description).toContain("text-to-image");
-    const promptDescription = (tool as Tool).parameters.properties.prompt.description;
-    expect(promptDescription).not.toContain("inpaint");
-    expect(promptDescription).not.toContain("outpaint");
+  const standard: ImageToolModel = {
+    source: "server",
+    kind: "image",
+    provider: "google",
+    providerLabel: "Google",
+    name: "gemini-2.5-flash-image",
+    modelId: 1,
+    enabled: true,
+    purpose: "Product mockups",
+    textToImage: true,
+    imageToImage: true,
+    inpaint: false,
+    outpaint: false,
+    negativePrompt: false,
+  };
+  const nai: ImageToolModel = {
+    ...standard,
+    kind: "image-nai",
+    name: "nai-diffusion-5-curated",
+    provider: "novelai",
+    providerLabel: "NovelAI",
+    modelId: 2,
+    purpose: "Anime scenes",
+    negativePrompt: true,
+  };
+  it("prunes image fields and advertises the checked models with their purposes", () => {
+    const tool = new GenerateImageTool();
+    expect(buildGenerateImageToolVariant(tool, [])).toBeNull();
+    const textOnly = buildGenerateImageToolVariant(tool, [{ ...standard, provider: "zai", imageToImage: false }]);
+    expect(getPropertyNames(textOnly as Tool)).toEqual(["aspect_ratio", "model", "nsfw", "prompt"]);
+    const mixed = buildGenerateImageToolVariant(tool, [standard, nai])?.parameters;
+    expect(mixed?.properties.model.enum).toEqual([generationModelValue(standard), generationModelValue(nai)]);
+    expect(mixed?.properties.model.description).toContain(nai.purpose);
+    expect(mixed?.properties.characters).toBeDefined();
+    expect(mixed?.properties.negative_prompt).toBeDefined();
+    expect(mixed?.properties.edit).toBeUndefined();
+    expect(mixed?.required).toContain("model");
+    expect(tool.parameters.properties.characters).toBeUndefined();
+    const v45 = buildGenerateImageToolVariant(tool, [{ ...nai, name: "nai-diffusion-4-5-full" }])?.parameters.properties
+      .references;
+    if (v45?.type !== "array" || v45.items.type !== "object") throw new Error("Missing reference schema");
+    expect(v45.items.properties.role.enum).not.toContain("character_style");
+    expect(v45.items.properties.role.enum).not.toContain("outfit");
+    expect(v45.items.properties.role.enum).toContain("style");
   });
 
-  it("assembles generate_image with image-to-image reference fields", () => {
-    const capabilities: ImageToolCapabilities = {
-      textToImage: true,
-      imageToImage: true,
-      inpaint: false,
-      outpaint: false,
-      negativePrompt: false,
-      sourceLabel: "Google",
+  it("translates numbered visual cues, character placement and dialogue, while requiring native hard controls", () => {
+    const request = {
+      model: generationModelValue(standard),
+      prompt: "picnic",
+      references: [
+        { target: "Mirri", role: "character" as const },
+        { target: "media_1", role: "outfit" as const },
+      ],
+      characters: [{ tags: "straw hat", x: "far-left" as const, y: "middle" as const, spoken_text: "Lunch!" }],
     };
-
-    const tool = buildGenerateImageToolVariant(new GenerateImageTool(), capabilities);
-
-    expect(getPropertyNames(tool as Tool)).toContain("references");
-    expect(getPropertyNames(tool as Tool)).not.toContain("media_id");
-    expect(getPropertyNames(tool as Tool)).not.toContain("mask_prompt");
-    expect(getPropertyNames(tool as Tool)).not.toContain("edit_mode");
-    const properties = (tool as Tool).parameters.properties;
-    expect(properties.denoise.description).toBe("Img2img strength from 0 to 1. Lower preserves more.");
-    expect(properties.prompt.description).toContain("references");
-    expect(properties.prompt.description).not.toContain("inpaint");
-    expect(properties.prompt.description).not.toContain("outpaint");
-  });
-
-  it("assembles generate_image with inpainting and outpainting fields", () => {
-    const capabilities: ImageToolCapabilities = {
-      textToImage: true,
-      imageToImage: true,
-      inpaint: true,
-      outpaint: true,
-      negativePrompt: true,
-      sourceLabel: "ComfyUI",
-    };
-
-    const tool = buildGenerateImageToolVariant(new GenerateImageTool(), capabilities);
-    const propertyNames = getPropertyNames(tool as Tool);
-
-    expect(propertyNames).toContain("mask_prompt");
-    expect(propertyNames).toContain("inpaint_preset");
-    expect(propertyNames).toContain("edit_mode");
-    expect(propertyNames).toContain("outpaint_amount");
-    const properties = (tool as Tool).parameters.properties;
-    expect(properties.edit_mode).toMatchObject({ type: "string", enum: ["inpaint", "extend", "outpaint"] });
-    expect(properties.prompt.description).toContain("For inpaint");
-    expect(properties.prompt.description).toContain("For outpaint");
-    expect(properties.media_id.description).toContain("inpaint or outpaint");
-    expect(properties.denoise.description).toBe("Img2img/inpaint strength from 0 to 1. Lower preserves more.");
+    const prompt = standardImagePrompt(request);
+    for (const part of ["1", "2", "far-left", request.characters[0].spoken_text]) expect(prompt).toContain(part);
+    expect(unsupportedImageRequest(request, standard)).toBeNull();
+    expect(unsupportedImageRequest({ ...request, negative_prompt: "rain" }, standard)).not.toBeNull();
+    expect(unsupportedImageRequest(request, { ...standard, imageToImage: false })).not.toBeNull();
+    expect(unsupportedImageRequest(request, { ...nai, name: "nai-diffusion-4-5-curated" })).not.toBeNull();
+    expect(unsupportedImageRequest(request, nai)).toBeNull();
   });
 
   it("advertises only masked modes a custom endpoint can execute", () => {
@@ -321,30 +323,22 @@ describe("tool schema assembly", () => {
       extra_config: { workflow_supports: { txt2img: true, img2img: true, inpaint: true, outpaint: false } },
     });
     const tool = new GenerateImageTool();
-    const inpaintOnly = buildGenerateImageToolVariant(tool, resolveCustomEndpointImageCapabilities(endpoint));
-    expect(inpaintOnly?.parameters.properties.edit_mode).toMatchObject({
-      type: "string",
-      enum: ["inpaint", "extend"],
-    });
-    expect(inpaintOnly?.parameters.properties.outpaint_strategy).toBeUndefined();
-
-    const genericEndpoint = { ...endpoint, api_style: "openai-compatible" as const };
-    const generic = buildGenerateImageToolVariant(tool, resolveCustomEndpointImageCapabilities(genericEndpoint));
-    expect(generic?.parameters.properties.prompt).toBeDefined();
-    expect(generic?.parameters.properties.edit_mode).toBeUndefined();
-  });
-
-  it("omits generate_image when no image modes are supported", () => {
-    const tool = buildGenerateImageToolVariant(new GenerateImageTool(), {
-      textToImage: false,
-      imageToImage: false,
-      inpaint: false,
-      outpaint: false,
-      negativePrompt: false,
-      sourceLabel: "disabled",
-    });
-
-    expect(tool).toBeNull();
+    const build = (config: typeof endpoint) =>
+      buildGenerateImageToolVariant(tool, [
+        { ...standard, provider: "custom:1", ...resolveCustomEndpointImageCapabilities(config) },
+      ]);
+    const edit = build(endpoint)?.parameters.properties.edit;
+    if (edit?.type !== "object") throw new Error("Missing edit schema");
+    expect(edit.properties.mode.enum).toEqual(["inpaint", "extend"]);
+    expect(edit.properties.amount).toBeUndefined();
+    expect(edit.properties.preset).toBeDefined();
+    const full = build({ ...endpoint, extra_config: { workflow_supports: { inpaint: true } } })?.parameters.properties
+      .edit;
+    if (full?.type !== "object") throw new Error("Missing edit schema");
+    expect(full.properties.mode.enum).toContain("outpaint");
+    expect(full.properties.direction).toBeDefined();
+    expect(full.properties.mask_threshold).toBeUndefined();
+    expect(build({ ...endpoint, api_style: "openai-compatible" })?.parameters.properties.edit).toBeUndefined();
   });
 
   it("assembles generate_voice_message without voice-design fields by default", () => {

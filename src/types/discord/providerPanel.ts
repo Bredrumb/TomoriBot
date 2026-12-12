@@ -24,6 +24,7 @@ export interface ProviderPanelModel {
   };
   decisionSettings?: { inputTokenLimit: number };
   imageSettings?: ImageEndpointSupports;
+  imagePurpose?: string;
   imageRequestFormat?: ImageRequestFormat;
   speechSettings?: SpeechEndpointSettings;
   speechActiveModes?: ("design" | "clone")[];

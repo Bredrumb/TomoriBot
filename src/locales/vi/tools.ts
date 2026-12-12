@@ -58,8 +58,6 @@ export default {
       no_google_api_key: `Inpainting yêu cầu thông tin xác thực nhà cung cấp Google đã lưu để phân đoạn hình ảnh. Thêm thông tin bằng \`/providers\`, hoặc chuyển sang nhà cung cấp Google.`,
       model_not_configured: `Tính năng tạo ảnh NovelAI hiện đang tắt. Hãy chọn một model ảnh NovelAI bằng \`/config\` > Models > Switch Models trước.`,
       characters_require_v4: `Định vị nhân vật yêu cầu model diffusion NovelAI V4 trở lên.`,
-      character_requires_id_or_tags: `Mục nhân vật #{index} phải bao gồm id hoặc thẻ tag.`,
-      invalid_character_identity: `Danh tính nhân vật không hợp lệ: {id}. Hãy dùng persona:<id>, ID persona dạng số ngắn, hoặc snowflake người dùng Discord.`,
     },
     search: {
       category_search_title: `🔍 Đang tìm {category} cho \`{query}\`...`,

@@ -500,6 +500,20 @@ describe("provider panel mutations", () => {
     }
   });
 
+  it("rejects missing, oversized, and credential-shaped image purposes before registration", async () => {
+    for (const imagePurpose of [undefined, "  ", "a".repeat(161), `sk-${"a".repeat(48)}`]) {
+      const result = await saveProviderModel({
+        serverDiscId: "guild",
+        state: state(),
+        entryId: "provider:google",
+        capability: "image",
+        imagePurpose,
+        codeName: "gemini-example-image",
+      });
+      expect(result.status).toBe(imagePurpose?.startsWith("sk-") ? "credential-in-model" : "invalid-model");
+    }
+  });
+
   // Regression: image registration skipped the catalog, so a Google image model named "NovelAI" was
   // saved and failed every generation with a 400.
   it("refuses an image model the provider's catalog confirms is absent", async () => {
@@ -521,6 +535,7 @@ describe("provider panel mutations", () => {
         state: state(),
         entryId: "provider:google",
         capability: "image",
+        imagePurpose: "Portraits",
         codeName: "NovelAI",
       });
       expect(result.status).toBe("invalid-model");
@@ -590,6 +605,7 @@ describe("provider panel mutations", () => {
       state: state(),
       entryId: "endpoint:73",
       capability: "image",
+      imagePurpose: "Portraits",
       codeName: "flux",
       imageSupportValues: ["txt2img", "inpaint"],
       workflow: { nodes: {} },
@@ -649,6 +665,7 @@ describe("provider panel mutations", () => {
           state: state(),
           entryId: "endpoint:73",
           capability: "image",
+          imagePurpose: "Portraits",
           codeName: "arbitrary-image-model",
           editingModelId,
           imageRequestFormat,
@@ -661,6 +678,7 @@ describe("provider panel mutations", () => {
         state: state(),
         entryId: "endpoint:73",
         capability: "image",
+        imagePurpose: "Portraits",
         codeName: "arbitrary-image-model",
         imageRequestFormat: "invalid",
       });
@@ -726,6 +744,7 @@ describe("provider panel mutations", () => {
       state: state(),
       entryId: "provider:google",
       capability: "image",
+      imagePurpose: "Portraits",
       codeName: "gemini-example-image",
       imageSupportValues: ["txt2img", "img2img", "inpaint"],
     });
@@ -750,6 +769,7 @@ describe("provider panel mutations", () => {
       state: state(),
       entryId: "provider:google",
       capability: "image",
+      imagePurpose: "Portraits",
       codeName: "gemini-example-image",
     });
 

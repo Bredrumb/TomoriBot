@@ -286,8 +286,6 @@ export const CONFIG_MODEL_CAPABILITY_ORDER: readonly ConfigModelCapability[] = [
   "vision",
   "embedding",
   "decision",
-  "image",
-  "nai-image",
   "video",
   "tts-design",
   "tts-clone",
@@ -520,6 +518,9 @@ export type ConfigPanelRoute =
   | { action: "sprite-import-open"; locale: string; personaId: number }
   | { action: "sprite-import-submit"; locale: string; personaId: number; nonce: string }
   | { action: "sprite-export"; locale: string; personaId: number }
+  | { action: "image-models-open"; locale: string; start: number }
+  | { action: "image-models-page"; locale: string; start: number }
+  | { action: "image-models-submit"; locale: string; start: number; fp: string; nonce: string }
   | { action: "model-provider-select"; locale: string; capability: ConfigModelCapability }
   | {
       action: "model-modal-submit";
@@ -1116,6 +1117,9 @@ export const CONFIG_ROUTE_CODECS: ConfigRouteCodecs = {
   "sprite-import-open": { wireToken: "sprite-import-open", fields: [personaIdField] },
   "sprite-import-submit": { wireToken: "sprite-import-sub", fields: [personaIdField, nonceField] },
   "sprite-export": { wireToken: "sprite-export", fields: [personaIdField] },
+  "image-models-open": { wireToken: "image-open", fields: [startField] },
+  "image-models-page": { wireToken: "image-page", fields: [startField] },
+  "image-models-submit": { wireToken: "image-submit", fields: [startField, fpField, nonceField] },
   "model-provider-select": { wireToken: "model-prov-select", fields: [capabilityField] },
   "model-modal-submit": { wireToken: "model-modal", fields: [capabilityField, providerField, nonceField] },
   "parameters-provider-select": { wireToken: "param-prov-select", fields: [] },

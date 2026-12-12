@@ -1,6 +1,7 @@
 import type { CustomEndpointApiStyle, CustomEndpointRow } from "@/types/db/schema";
 import { z } from "zod";
 
+export const IMAGE_EDIT_MAX_REFERENCES = 16;
 export const IMAGE_REQUEST_FORMATS = ["images", "chat-completions"] as const;
 export const imageRequestFormatSchema = z.enum(IMAGE_REQUEST_FORMATS);
 export type ImageRequestFormat = z.infer<typeof imageRequestFormatSchema>;

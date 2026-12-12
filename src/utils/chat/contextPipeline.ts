@@ -340,6 +340,12 @@ export async function buildChatTurnContext(turn: ChatTurn): Promise<ChatTurnCont
   const assets = await measureChatTurnStage("assets_ms", () => loadPersonaAssets(turn));
   const history = await measureChatTurnStage("history_build_ms", () => buildSimplifiedHistory(turn, messageIdMap));
 
+  streamingContext.imageToolState = {
+    userId: turn.personalRoutingUserId,
+    hasImages: history.simplifiedMessages.some((message) =>
+      message.imageAttachments.some((attachment) => !attachment.isEmoji),
+    ),
+  };
   let impersonatedUserNickname: string | undefined;
   let impersonatedUserPrompt: string | undefined;
   if (incoming.isUserImpersonation && incoming.impersonatedUserId) {
@@ -622,7 +628,11 @@ export async function buildChatTurnContext(turn: ChatTurn): Promise<ChatTurnCont
   let injectedContextItems = incoming.injectedContextItems;
   let builtContextItems = contextBuild.contextItems;
   if (incoming.conditioningInteraction && !incoming.isUserImpersonation) {
-    const resolver = createToolPromptMacroResolverForState(promptPersona, streamingContext.deliberateToolAllowedNames);
+    const resolver = createToolPromptMacroResolverForState(
+      promptPersona,
+      streamingContext.deliberateToolAllowedNames,
+      streamingContext.imageToolState,
+    );
     const hint = ["hug", "kiss"].includes(incoming.conditioningInteraction.action)
       ? await resolver.expand(CONDITIONING_INTERACTION_RESPONSE_TEMPLATE)
       : "";

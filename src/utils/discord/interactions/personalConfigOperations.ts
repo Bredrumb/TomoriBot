@@ -26,7 +26,6 @@ import { parseAndValidateImageTags } from "@/utils/image/tagHelpers";
 import { log } from "@/utils/misc/logger";
 import { isCustomProvider, parseCustomProvider } from "@/utils/provider/customProviderUtils";
 import { findProviderOption } from "@/utils/provider/providerOptionRegistry";
-import { findProviderRequestDeniedError, type ProviderRequestDeniedError } from "@/utils/provider/providerUsage";
 import { getFallbackModelRefKey, getPrimaryFallbackRefKeys } from "@/utils/provider/fallbackModelIdentity";
 import {
   assignPersonalCapabilityToProvider,
@@ -36,10 +35,7 @@ import {
   setPersonalCapabilityEnabled,
   setPersonalTextPrimary,
 } from "@/utils/provider/personalProviderHelpers";
-import {
-  loadUserSavedProvidersForCapability,
-  type SavedProviderCapability,
-} from "@/utils/provider/savedProviderConfig";
+import { loadUserSavedProvidersForCapability } from "@/utils/provider/savedProviderConfig";
 import { prepareApiAttachmentForStorage, replaceStoredCharReference } from "@/utils/storage/charRefOperations";
 
 export interface PersonalConfigOperations {
@@ -122,7 +118,6 @@ export interface PersonalConfigOperations {
     | { status: "success" }
     | { status: "no-changes" | "write-failed" }
     | { status: "novelai-unavailable"; descriptionKey: string }
-    | { status: "provider-denied"; denied: ProviderRequestDeniedError }
   >;
   setCapabilityEnabled(input: {
     userId: number;
@@ -359,32 +354,13 @@ export const personalConfigOperations: PersonalConfigOperations = {
   async setCapabilityModel({ userId, userDiscId: _userDiscId, capability, provider, modelId }) {
     if (!Number.isInteger(modelId) || modelId <= 0) return { status: "write-failed" };
 
-    const catalogCap: SavedProviderCapability = capability === "image_nai" ? "image" : capability;
-    const eligibleRows = await loadUserSavedProvidersForCapability(userId, catalogCap);
+    const eligibleRows = await loadUserSavedProvidersForCapability(userId, capability);
     const targetRow = eligibleRows.find((row) => row.provider.toLowerCase() === provider.toLowerCase());
     if (!targetRow) return { status: "write-failed" };
 
     const availableModels = await loadAvailableModelsForCapability(userId, provider, capability);
     const selectedModel = availableModels.find((model) => model.id === modelId);
     if (!selectedModel) return { status: "write-failed" };
-    const option = findProviderOption(provider);
-    if (capability === "image" && option?.selection.validateModel) {
-      try {
-        if (
-          !(await option.selection.validateModel({
-            scope: { kind: "personal", ownerId: userId },
-            capability: "image",
-            modelCodename: selectedModel.name,
-          }))
-        )
-          return { status: "write-failed" };
-      } catch (error) {
-        const denied = findProviderRequestDeniedError(error);
-        if (denied) return { status: "provider-denied", denied };
-        throw error;
-      }
-    }
-
     if (capability === "transcription") {
       const selected = availableModels.find((model) => model.id === modelId);
       if (
@@ -421,11 +397,7 @@ export const personalConfigOperations: PersonalConfigOperations = {
           ? targetRow.vision_llm_id
           : capability === "embedding"
             ? targetRow.embedding_model_id
-            : capability === "image"
-              ? targetRow.diffusion_model_id
-              : capability === "image_nai"
-                ? targetRow.nai_diffusion_model_id
-                : targetRow.video_model_id;
+            : targetRow.video_model_id;
     const activeRow = getActivePersonalProviderForCapability(eligibleRows, capability);
     if (currentModelId === modelId && activeRow?.provider.toLowerCase() === provider.toLowerCase()) {
       return { status: "no-changes" };
@@ -453,12 +425,6 @@ export const personalConfigOperations: PersonalConfigOperations = {
       }
       if (capability === "embedding") {
         return { ...row, embedding_model_id: modelId };
-      }
-      if (capability === "image") {
-        return { ...row, diffusion_model_id: modelId };
-      }
-      if (capability === "image_nai") {
-        return { ...row, nai_diffusion_model_id: modelId };
       }
       if (capability === "video") {
         return { ...row, video_model_id: modelId };

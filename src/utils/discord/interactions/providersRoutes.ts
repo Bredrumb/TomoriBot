@@ -325,6 +325,7 @@ function modelReceipt(
   locale: string,
   result: SaveProviderModelResult,
   scopeKind: ProviderPanelScopeKind,
+  capability: ProviderPanelCapabilitySection["capability"],
 ): PanelReceipt {
   if (result.status === "success") {
     return {
@@ -335,7 +336,11 @@ function modelReceipt(
       ),
       detail: localizer(
         locale,
-        result.removed ? "commands.providers.decision_removed_detail" : "commands.providers.model_added_detail",
+        result.removed
+          ? "commands.providers.decision_removed_detail"
+          : capability === "image"
+            ? "commands.providers.model_image_saved"
+            : "commands.providers.model_added_detail",
         {
           model: result.codeName,
         },
@@ -354,7 +359,8 @@ function modelReceipt(
   }
   const keys: Record<Exclude<SaveProviderModelResult["status"], "success" | "provider-denied">, string> = {
     "invalid-model": "commands.providers.model_invalid",
-    "credential-in-model": "commands.providers.model_credential",
+    "credential-in-model":
+      capability === "image" ? "commands.providers.model_image_credential" : "commands.providers.model_credential",
     "unsupported-capability": "commands.providers.model_unsupported",
     "not-found": "commands.providers.model_not_found",
     "already-available": "commands.providers.model_already_available",
@@ -888,6 +894,7 @@ export function createProvidersInteractionRoute(
               ? { apiStyle: section.apiStyle }
               : {}),
             codeName: editing?.codeName,
+            imagePurpose: editing?.imagePurpose,
             text: editing?.textSettings,
             decision: editing?.decisionSettings,
             ...imageModalDefaults(selection.capability, route.entryKind, route.entryKey, section, editing),
@@ -1255,6 +1262,10 @@ export function createProvidersInteractionRoute(
               supportsAssistantPrefill: resolveCompatFlag("prefill", target?.textSettings?.supportsAssistantPrefill),
               verbatimToolCalling: resolveCompatFlag("verbatim-tools", target?.textSettings?.verbatimToolCalling),
               imageSupportValues: route.capability === "image" ? selectedImageSupports : undefined,
+              imagePurpose:
+                route.capability === "image"
+                  ? modal.fields.getTextInputValue(buildProviderModelModalFieldId("image-purpose", route.nonce)).trim()
+                  : undefined,
               imageRequestFormat: route.capability === "image" ? selectedImageRequestFormat : undefined,
               speechVoiceMode: route.capability === "speech" ? selectedVoiceMode : undefined,
               speechScriptMarkup: route.capability === "speech" ? selectedScriptMarkup : undefined,
@@ -1277,7 +1288,7 @@ export function createProvidersInteractionRoute(
           nextScope,
           { kind: "entry", entryId },
           rangeForEntry(nextScope, entryId),
-          modelReceipt(route.locale, action.result, scope.scopeKind),
+          modelReceipt(route.locale, action.result, scope.scopeKind, route.capability),
         );
         return;
       }

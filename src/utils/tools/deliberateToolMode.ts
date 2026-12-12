@@ -193,7 +193,7 @@ const WEB_TOOL_NAMES = [
 const URL_READING_TOOL_NAMES = ["fetch_url", "fetch", "fetch-url", "url-metadata"];
 const REMINDER_TOOL_NAMES = ["create_task", "update_task"];
 const MEMORY_TOOL_NAMES = ["create_long_term_memory", "update_long_term_memory"];
-const IMAGE_GENERATION_TOOL_NAMES = ["generate_image", "generate_image_nai"];
+const IMAGE_GENERATION_TOOL_NAMES = ["generate_image"];
 // Paired with danbooru_search_tags alongside image generators so drawings of existing characters can resolve
 // canonical tags first.
 const IMAGE_REQUEST_TOOL_NAMES = [...IMAGE_GENERATION_TOOL_NAMES, "danbooru_search_tags"];
@@ -829,7 +829,7 @@ export function getRecentToolAffordanceNames(
     }
 
     if (attachments.some((attachment) => isSupportedImageAttachmentContentType(attachment.contentType))) {
-      toolNames.push("generate_image", "generate_image_nai");
+      toolNames.push("generate_image");
     }
 
     if (attachments.some((attachment) => isSupportedVideoAttachmentContentType(attachment.contentType))) {

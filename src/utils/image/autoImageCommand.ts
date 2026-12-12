@@ -21,7 +21,7 @@ import { resolvePersonaWebhookIdentity } from "@/utils/discord/webhook/identity"
 import { cooldownRepository } from "@/utils/db/repositories/CooldownRepository";
 import { checkImageQuota } from "@/utils/quota/imageQuotaManager";
 import { QuotaUnavailableError } from "@/utils/quota/quotaErrors";
-import { hasOptApiKey } from "@/utils/security/crypto";
+import { loadUsableImageModels } from "@/utils/provider/usableImageModels";
 import { CooldownType, type TomoriState, type UserRow } from "@/types/db/schema";
 import { localizer } from "@/utils/text/localizer";
 import { log, ColorCode } from "@/utils/misc/logger";
@@ -36,18 +36,15 @@ import { filterPersonasForTrigger, isPersonaAllowedForTrigger } from "@/utils/pe
 import {
   findProviderOption,
   findProviderOptionByActiveProvider,
-  getProviderOptions,
   withProviderOptionCopy,
 } from "@/utils/provider/providerOptionRegistry";
 
 const MODAL_CUSTOM_ID = "generate_image_auto_modal";
 const PROMPT_INPUT_ID = "generate_image_auto_prompt";
 const SETTING_INPUT_ID = "generate_image_auto_setting";
-const BACKEND_INPUT_ID = "generate_image_auto_backend";
 const PERSONA_INPUT_ID = "generate_image_auto_persona";
 
 type SceneSettingId = "storybeat" | "character" | "snapshot" | "vertical";
-type SceneImageBackend = "current_provider" | "novelai";
 type NaiOrientation = "portrait" | "landscape" | "square";
 
 interface SceneSettingPreset {
@@ -87,13 +84,6 @@ const SCENE_SETTING_PRESETS: Record<SceneSettingId, SceneSettingPreset> = {
   },
 };
 
-interface SceneImageBackendAvailability {
-  currentProvider: boolean;
-  novelAi: boolean;
-  showBackendSelector: boolean;
-  defaultBackend: SceneImageBackend | null;
-}
-
 interface PersonaSummary {
   persona_id: number;
   persona_nickname: string;
@@ -131,23 +121,6 @@ function getSettingOptions(locale: string) {
   ];
 }
 
-function getBackendOptions(locale: string, providerName: string) {
-  return [
-    {
-      label: localizer(locale, "commands.tool.visualize.modal.backend_current_label"),
-      value: "current_provider",
-      description: localizer(locale, "commands.tool.visualize.modal.backend_current_description", {
-        provider: providerName,
-      }),
-    },
-    {
-      label: localizer(locale, "commands.tool.visualize.modal.backend_novelai_label"),
-      value: "novelai",
-      description: localizer(locale, "commands.tool.visualize.modal.backend_novelai_description"),
-    },
-  ];
-}
-
 async function loadServerPersonaSummaries(serverId: number): Promise<PersonaSummary[]> {
   return personaRepository.loadServerPersonaSummaries(serverId);
 }
@@ -158,32 +131,6 @@ function getPersonaSelectOptions(personas: PersonaSummary[], activeTomoriId: num
     value: p.persona_id.toString(),
     default: p.persona_id === activeTomoriId,
   }));
-}
-
-async function resolveSceneImageBackendAvailability(params: {
-  provider: string;
-  tomoriState: TomoriState;
-  serverId: string;
-  hasPersonalNovelAi?: boolean;
-}): Promise<SceneImageBackendAvailability> {
-  const serverIdNumber = Number.parseInt(params.serverId, 10);
-  const hasNovelAiOptKey = Number.isNaN(serverIdNumber) ? false : await hasOptApiKey(serverIdNumber, "novelai");
-  const hasNaiImageSlot = Boolean(params.tomoriState.config.nai_diffusion_model_id);
-  const novelAiAvailable =
-    hasNaiImageSlot &&
-    (hasNovelAiOptKey ||
-      Boolean(params.hasPersonalNovelAi) ||
-      (params.provider === "novelai" && Boolean(params.tomoriState.config.api_key)));
-  const currentProviderAvailable =
-    params.provider !== "novelai" && Boolean(params.tomoriState.config.diffusion_model_id);
-  const defaultBackend = currentProviderAvailable ? "current_provider" : novelAiAvailable ? "novelai" : null;
-
-  return {
-    currentProvider: currentProviderAvailable,
-    novelAi: novelAiAvailable,
-    showBackendSelector: currentProviderAvailable && novelAiAvailable,
-    defaultBackend,
-  };
 }
 
 async function replyQuotaExceeded(
@@ -316,16 +263,7 @@ export async function executeAutoImageCommand(
     | Awaited<ReturnType<typeof applyPersonalProviderSelectionsToTomoriState>>["activeConfigs"]
     | undefined;
   const overlay = await applyPersonalProviderSelectionsToTomoriState(baseTomoriState, userData.user_id ?? null);
-  const tomoriState = modelSelection
-    ? {
-        ...overlay.tomoriState,
-        config: {
-          ...overlay.tomoriState.config,
-          diffusion_model_id: modelSelection.kind === "image" ? modelSelection.modelId : null,
-          nai_diffusion_model_id: modelSelection.kind === "image-nai" ? modelSelection.modelId : null,
-        },
-      }
-    : overlay.tomoriState;
+  const tomoriState = overlay.tomoriState;
   activeConfigs = overlay.activeConfigs;
   const recoveryTips = async (
     tipKeys: string[],
@@ -450,21 +388,10 @@ export async function executeAutoImageCommand(
     return;
   }
 
-  const provider = tomoriState.llm.llm_provider.toLowerCase();
-  const backendAvailability: SceneImageBackendAvailability = modelSelection
-    ? {
-        currentProvider: modelSelection.kind === "image",
-        novelAi: modelSelection.kind === "image-nai",
-        showBackendSelector: false,
-        defaultBackend: modelSelection.kind === "image-nai" ? "novelai" : "current_provider",
-      }
-    : await resolveSceneImageBackendAvailability({
-        provider,
-        tomoriState,
-        serverId: serverDiscId,
-        hasPersonalNovelAi: Boolean(activeConfigs?.image_nai),
-      });
-  if (!backendAvailability.defaultBackend) {
+  const availableImages = modelSelection
+    ? [modelSelection]
+    : await loadUsableImageModels(tomoriState.server_id, userData.user_id ?? null);
+  if (!availableImages.length) {
     if (!interaction.replied && !interaction.deferred) await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     await replyInfoEmbed(interaction, locale, {
       titleKey: "commands.tool.visualize.no_backend_title",
@@ -480,17 +407,9 @@ export async function executeAutoImageCommand(
   }
 
   // Quota runs before opening the modal so denied users do not fill inputs unnecessarily.
-  const isPersonalImageBackend = modelSelection
-    ? modelSelection.source === "personal"
-    : (backendAvailability.currentProvider && Boolean(activeConfigs?.image)) ||
-      (backendAvailability.novelAi && Boolean(activeConfigs?.image_nai));
-  const serverImageManagedProvider = modelSelection
-    ? (findProviderOption(modelSelection.provider)?.value ?? null)
-    : backendAvailability.currentProvider
-      ? (getProviderOptions().find((option) =>
-          option.selection.owns?.({ kind: "server", ownerId: tomoriState.server_id, state: tomoriState }, "image"),
-        )?.value ?? null)
-      : null;
+  const isPersonalImageBackend = availableImages.some((choice) => choice.source === "personal");
+  const serverImageManagedProvider =
+    availableImages.length === 1 ? (findProviderOption(availableImages[0].provider)?.value ?? null) : null;
   const imageQuotaScope = {
     credentialScope: "server" as const,
     managedProvider: serverImageManagedProvider,
@@ -563,18 +482,6 @@ export async function executeAutoImageCommand(
           required: true,
           options: getSettingOptions(locale),
         },
-        ...(backendAvailability.showBackendSelector
-          ? [
-              {
-                kind: "radioGroup" as const,
-                customId: BACKEND_INPUT_ID,
-                labelKey: "commands.tool.visualize.modal.backend_label",
-                descriptionKey: "commands.tool.visualize.modal.backend_description",
-                required: true,
-                options: getBackendOptions(locale, tomoriState.llm.llm_provider),
-              },
-            ]
-          : []),
       ],
     },
     MessageFlags.Ephemeral,
@@ -603,28 +510,6 @@ export async function executeAutoImageCommand(
     }
     const selectedSetting = (modalResult.values?.[SETTING_INPUT_ID] as SceneSettingId | undefined) ?? "storybeat";
     const settingPreset = SCENE_SETTING_PRESETS[selectedSetting] ?? SCENE_SETTING_PRESETS.storybeat;
-
-    const selectedBackendValue = modalResult.values?.[BACKEND_INPUT_ID] as SceneImageBackend | undefined;
-    const selectedBackend: SceneImageBackend | null =
-      backendAvailability.showBackendSelector &&
-      selectedBackendValue &&
-      ((selectedBackendValue === "current_provider" && backendAvailability.currentProvider) ||
-        (selectedBackendValue === "novelai" && backendAvailability.novelAi))
-        ? selectedBackendValue
-        : backendAvailability.defaultBackend;
-
-    if (!selectedBackend) {
-      await replyInfoEmbed(modalSubmitInteraction, locale, {
-        titleKey: "commands.tool.visualize.no_backend_title",
-        descriptionKey: "commands.tool.visualize.no_backend_description",
-        descriptionVars: {
-          current_provider: tomoriState.llm.llm_provider,
-        },
-        tipKeys: await recoveryTips([]),
-        color: ColorCode.ERROR,
-      });
-      return;
-    }
 
     const extraDirection = modalResult.values?.[PROMPT_INPUT_ID]?.trim();
 
@@ -676,7 +561,7 @@ export async function executeAutoImageCommand(
     }
 
     log.info(
-      `[/generate image:auto] Starting hidden image agent for channel ${interaction.channel.id}, backend=${selectedBackend}, preset=${settingPreset.plannerLabel}, sender=${selectedPersona?.persona_nickname ?? "active"}`,
+      `[/generate image:auto] Starting hidden image agent for channel ${interaction.channel.id}, preset=${settingPreset.plannerLabel}, sender=${selectedPersona?.persona_nickname ?? "active"}`,
     );
 
     // Pass an override only when the chosen persona differs from active so buildContext() uses that sender.
@@ -700,7 +585,6 @@ export async function executeAutoImageCommand(
       locale,
       interactingUserId: interaction.user.id,
       internalUserId: userData.user_id ?? null,
-      backend: selectedBackend,
       presetLabel: settingPreset.plannerLabel,
       presetInstruction: settingPreset.plannerInstruction,
       aspectRatio: settingPreset.aspectRatio,
@@ -732,9 +616,7 @@ export async function executeAutoImageCommand(
       return;
     }
 
-    log.success(
-      `[/generate image:auto] Hidden image agent completed for channel ${interaction.channel.id}, backend=${selectedBackend}`,
-    );
+    log.success(`[/generate image:auto] Hidden image agent completed for channel ${interaction.channel.id}`);
 
     await replyInfoEmbed(modalSubmitInteraction, locale, {
       titleKey: "commands.tool.visualize.success_title",

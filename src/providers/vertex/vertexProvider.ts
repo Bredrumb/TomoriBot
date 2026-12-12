@@ -351,9 +351,8 @@ export class VertexProvider
         activePersonaVoiceId: tomoriState.speech_voice_id,
         activePersonaVoiceSourcePriority: tomoriState.voice_source_priority,
         speechToolState: streamingContext?.speechToolState,
+        imageToolState: streamingContext?.imageToolState,
 
-        diffusion_model_id: tomoriState.config.diffusion_model_id,
-        nai_diffusion_model_id: tomoriState.config.nai_diffusion_model_id,
         video_model_id: tomoriState.config.video_model_id,
         llm: {
           llm_codename: tomoriState.llm.llm_codename,

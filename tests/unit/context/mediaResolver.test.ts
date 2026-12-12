@@ -1,4 +1,7 @@
 import { describe, expect, spyOn, test } from "bun:test";
+import type { Client } from "discord.js";
+import { MessageIdMap } from "@/utils/text/messageIdMap";
+import { appendDialogueHistoryContext, DOCUMENT_HINT_TEMPLATE } from "@/utils/text/context/dialogueHistory";
 import { ToolRegistry } from "@/tools/toolRegistry";
 import type { Tool } from "@/types/tool/interfaces";
 import type { LlmRow, TomoriState } from "@/types/db/schema";
@@ -84,6 +87,53 @@ function videoItem(overrides: Partial<StructuredContextItem> = {}): StructuredCo
 }
 
 describe("resolveMediaForModel", () => {
+  test("labels visible uploads with the original one-based index after duplicate suppression", async () => {
+    const tomoriState = makeState({ seesImages: true });
+    const contextItems: StructuredContextItem[] = [];
+    const messageIdMap = new MessageIdMap();
+    const imageAttachments = [1, 2, 3, 4].map((number) => {
+      const url = `https://cdn.discordapp.com/attachments/1/${number}/image.png`;
+      return { url, proxyUrl: url, mimeType: "image/png", filename: "image.png" };
+    });
+    const post = {
+      id: "300000000000000003",
+      authorId: "200000000000000012",
+      authorType: "user" as const,
+      authorName: "Mirri",
+      content: "Draw these",
+      imageAttachments,
+      videoAttachments: [],
+    };
+    await appendDialogueHistoryContext({
+      contextItems,
+      messageIdMap,
+      client: {} as Client,
+      guildId: "100000000000000012",
+      simplifiedMessageHistory: [post, { ...post, id: "300000000000000005", imageAttachments: [imageAttachments[0]] }],
+      botName: "Tomori",
+      tomoriState,
+      tomoriConfig: tomoriState.config,
+      documentHintTemplate: DOCUMENT_HINT_TEMPLATE,
+      includeTimestamps: false,
+      isUserImpersonation: false,
+      triggererFormattedName: post.authorName,
+      uncensorInputOptions: { unicodeSpacesEnabled: false, sanitizeEnabled: false },
+      convertMentions: async (text) => text,
+    });
+    const resolved = await resolveMediaForModel(contextItems, tomoriState);
+    const parts = resolved.find((item) => item.messageId === post.id)?.parts;
+    const mediaId = messageIdMap.getOpaque(post.id, "media");
+    expect(mediaId).toBeDefined();
+    for (const index of [2, 3, 4]) {
+      const position = (index - 2) * 2;
+      expect(parts?.[position]).toMatchObject({
+        type: "text",
+        text: expect.stringContaining(`${mediaId} index ${index}`),
+      });
+      expect(parts?.[position + 1]).toMatchObject({ type: "image", uri: imageAttachments[index - 1].url });
+    }
+  });
+
   test("materializes visible in-window images and removes descriptors", async () => {
     const base = [imageItem()];
 

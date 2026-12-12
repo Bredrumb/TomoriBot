@@ -105,8 +105,8 @@ Panel failure metrics maintain visibility:
 Each `/generate` subcommand and `/novelai generate image` accepts an optional `model` autocomplete. The choices combine compatible
 models from saved server providers and the invoking user's personal providers, including providers
 that are not the current default. Personal choices show `(via Personal Provider)`. The value identifies
-the model, provider, and credential source; execution checks scope access again. Server BYOK rules and
-media quotas still apply to the selected credential source. Omitting the option preserves normal routing.
+the model, provider, and credential source. Execution checks scope access again. Server BYOK rules and
+media quotas still apply to the selected credential source.
 
 The override stays in the invocation and never updates saved selections. Auto image generation keeps
 its text planner and passes the image selection to its tool calls. A scene carries its text selection
@@ -114,6 +114,13 @@ through every queued speaker turn, without model randomization or model fallback
 checks Design and Clone compatibility and keeps an explicit model from falling back to server speech.
 `src/utils/provider/modelCatalog.ts` supplies the same scoped catalogs to configuration panels and
 `src/utils/provider/generationModels.ts`.
+
+The image picker in both configuration panels controls automatic selection. Registration stores
+the purpose shown to the chat model. The picker checks the submitted page against the current
+catalog and updates only that page. `src/utils/provider/usableImageModels.ts` resolves personal
+overrides separately for NovelAI and other image models. An explicit command choice can select an
+unchecked registration. Without one, manual generation prefers a checked default, then the first
+checked model of the requested kind. An empty selection keeps the previous manual default.
 
 The optional `nsfw` boolean on `/generate image`, `/generate video`, and `/novelai generate image`
 controls Discord spoilers only.

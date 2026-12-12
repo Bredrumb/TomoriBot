@@ -41,6 +41,7 @@ import { getCachedTomoriState, getRecordedDbError, invalidateTomoriStateCache } 
 import { getCachedUserRow } from "@/utils/cache/userCache";
 import { findProviderRequestDeniedError, type ProviderRequestDeniedError } from "@/utils/provider/providerUsage";
 import { llmModelRepo } from "@/utils/db/repositories/LlmModelRepository";
+import { imageModelRepo } from "@/utils/db/repositories/ImageModelRepository";
 import { configRepository } from "@/utils/db/repositories/ConfigRepository";
 import {
   llmProviderRepo,
@@ -66,6 +67,7 @@ import {
 } from "@/utils/provider/customSpeechEndpointSettings";
 import {
   curatedImageSupportsFromSubmittedValues,
+  IMAGE_MODEL_PURPOSE_LENGTH,
   resolveCuratedImageSupports,
 } from "@/utils/provider/providerImageCapabilities";
 import type { ApiKeyValidationResult } from "@/types/provider/interfaces";
@@ -253,6 +255,7 @@ export type SaveProviderModelInput = ProviderPanelOwner & {
   // Raw checkbox values, because only the resolved connection knows the api style that decides
   // whether inpainting was offerable in the modal at all.
   imageSupportValues?: string[];
+  imagePurpose?: string;
   imageRequestFormat?: string;
   // Raw modal values for the same reason: the resolved connection's api style decides whether the
   // clone/VoiceDesign/Auto split applies at all.
@@ -409,10 +412,6 @@ interface PanelModelContext {
   scope: { kind: "server" | "personal"; ownerId: number };
   state: TomoriState | null;
   activeTextId: number | null;
-  activeImageId: number | null;
-  // NovelAI image models live in their own slot, so NovelAI rows are marked against this instead of the shared image
-  // slot.
-  activeNaiImageId: number | null;
   activeEmbeddingId: number | null;
   activeVideoId: number | null;
   activeSpeechDesignId: number | null;
@@ -428,8 +427,6 @@ function serverModelContext(state: TomoriState): PanelModelContext {
     scope: { kind: "server", ownerId: state.server_id },
     state,
     activeTextId: state.config.llm_id,
-    activeImageId: state.config.diffusion_model_id ?? null,
-    activeNaiImageId: state.config.nai_diffusion_model_id ?? null,
     activeEmbeddingId: state.config.embedding_model_id ?? null,
     activeVideoId: state.config.video_model_id ?? null,
     activeSpeechDesignId: state.config.speech_design_endpoint_id,
@@ -452,11 +449,6 @@ function personalModelContext(
     scope: { kind: "personal", ownerId: userId },
     state,
     activeTextId: text?.llm_id ?? null,
-    activeImageId:
-      getActivePersonalProviderForCapability(configs, "image")?.diffusion_model_id ??
-      getActivePersonalProviderForCapability(configs, "image")?.nai_diffusion_model_id ??
-      null,
-    activeNaiImageId: getActivePersonalProviderForCapability(configs, "image")?.nai_diffusion_model_id ?? null,
     activeEmbeddingId: getActivePersonalProviderForCapability(configs, "embedding")?.embedding_model_id ?? null,
     activeVideoId: getActivePersonalProviderForCapability(configs, "video")?.video_model_id ?? null,
     activeSpeechDesignId: null,
@@ -524,7 +516,6 @@ async function buildCuratedCapabilities(
     savedConfig && "fallback_model_refs" in savedConfig ? (savedConfig.fallback_model_refs ?? []) : []
   ).filter((ref) => providerOptionFallbackRefServes(ref, provider));
   const activeTextId = owns("text") ? context.activeTextId : null;
-  const activeImageId = owns("image") ? context.activeImageId : null;
   const activeEmbeddingId = owns("embedding") ? context.activeEmbeddingId : null;
   const activeVideoId = owns("video") ? context.activeVideoId : null;
   const activeSpeechDesignModelId = owns("speech-design") ? context.activeSpeechDesignModelId : null;
@@ -596,7 +587,7 @@ async function buildCuratedCapabilities(
       const model = createModel(
         row.diffusion_model_id,
         row.codename,
-        catalogProvider === "novelai" ? context.activeNaiImageId : activeImageId,
+        null,
         [],
         [],
         "llm",
@@ -676,7 +667,7 @@ function buildEndpointCapabilities(
           capability === "text"
             ? context.activeTextId
             : capability === "image"
-              ? context.activeImageId
+              ? null
               : capability === "embedding"
                 ? context.activeEmbeddingId
                 : capability === "video"
@@ -784,6 +775,29 @@ function buildEndpointEntries(
       capabilities: buildEndpointCapabilities(sortedConnections, endpoints, savedConfigs, context),
     };
   });
+}
+
+async function applyImagePreferences(entries: ProviderPanelEntry[], scope: PanelModelContext["scope"]) {
+  const groups = entries.flatMap((entry) => {
+    if (entry.kind === "brave") return [];
+    const models = entry.capabilities.find((section) => section.capability === "image")?.models;
+    if (!models?.length) return [];
+    const provider =
+      entry.kind === "provider"
+        ? entry.provider
+        : entry.connectionDetails.find((connection) => connection.capability === "image")?.connectionId;
+    if (!provider) return [];
+    return [{ provider: typeof provider === "number" ? buildCustomProviderName(provider) : provider, models }];
+  });
+  if (!groups.length) return;
+  const preferences = new Map((await imageModelRepo.list(scope)).map((row) => [`${row.provider}:${row.modelId}`, row]));
+  for (const { provider, models } of groups) {
+    for (const model of models) {
+      const preference = preferences.get(`${provider}:${model.id}`);
+      model.isWorkspaceActive = preference?.enabled ?? false;
+      model.imagePurpose = preference?.purpose ?? undefined;
+    }
+  }
 }
 
 function resolveInitialEntryId(
@@ -910,6 +924,7 @@ export async function loadServerProviderPanelScope(
   const entries = [...optionEntries.entries, ...curatedEntries, ...endpointEntries, ...braveEntry].sort((left, right) =>
     left.displayName.localeCompare(right.displayName),
   );
+  await applyImagePreferences(entries, modelContext.scope);
 
   return {
     state,
@@ -996,6 +1011,7 @@ async function loadPersonalProviderPanelScope(
   const entries = [...optionEntries.entries, ...curatedEntries, ...endpointEntries].sort((left, right) =>
     left.displayName.localeCompare(right.displayName),
   );
+  await applyImagePreferences(entries, modelContext.scope);
   return {
     state,
     scopeKind: "personal",
@@ -1330,12 +1346,23 @@ export async function addCustomEndpointConnection(
     : { status: "write-failed" };
 }
 
-async function activateSavedProviderModel(
+async function saveImagePurpose(input: SaveProviderModelInput, provider: string, modelId: number) {
+  if (!input.imagePurpose) return false;
+  const scope =
+    input.scopeKind === "personal"
+      ? { kind: "personal" as const, ownerId: input.ownerId }
+      : { kind: "server" as const, ownerId: input.state.server_id };
+  await imageModelRepo.setPurpose(scope, { provider, modelId }, input.imagePurpose.trim().replace(/\s+/g, " "));
+  return true;
+}
+
+async function saveProviderModelSettings(
   input: SaveProviderModelInput,
   provider: string,
   modelId: number,
 ): Promise<boolean> {
   const personal = input.scopeKind === "personal";
+  if (input.capability === "image") return saveImagePurpose(input, provider, modelId);
   if (input.capability === "decision") {
     // Removing the edited registration clears any slot still pointing at it, so the replacement takes the slot first.
     if (personal || !input.editingModelId || input.state.config.decision_model_id !== input.editingModelId) return true;
@@ -1350,9 +1377,6 @@ async function activateSavedProviderModel(
     ...existing,
     llm_id: input.capability === "text" ? modelId : existing.llm_id,
     embedding_model_id: input.capability === "embedding" ? modelId : existing.embedding_model_id,
-    diffusion_model_id: input.capability === "image" && provider !== "novelai" ? modelId : existing.diffusion_model_id,
-    nai_diffusion_model_id:
-      input.capability === "image" && provider === "novelai" ? modelId : existing.nai_diffusion_model_id,
     video_model_id: input.capability === "video" ? modelId : existing.video_model_id,
   };
   const saved = personal
@@ -1374,9 +1398,6 @@ async function activateSavedProviderModel(
         (row) => ({
           ...row,
           embedding_model_id: input.capability === "embedding" ? modelId : row.embedding_model_id,
-          diffusion_model_id: input.capability === "image" && provider !== "novelai" ? modelId : row.diffusion_model_id,
-          nai_diffusion_model_id:
-            input.capability === "image" && provider === "novelai" ? modelId : row.nai_diffusion_model_id,
           video_model_id: input.capability === "video" ? modelId : row.video_model_id,
         }),
       );
@@ -1393,16 +1414,10 @@ async function activateSavedProviderModel(
         ).status === "activated"
       );
     }
-    const updated =
-      input.capability === "image" && provider === "novelai"
-        ? await configRepository.updateNovelaiImagegenConfig(input.state.server_id, {
-            nai_diffusion_model_id: modelId,
-          })
-        : await configRepository.updateModelConfig(input.state.server_id, {
-            ...(input.capability === "embedding" ? { embedding_model_id: modelId } : {}),
-            ...(input.capability === "image" ? { diffusion_model_id: modelId } : {}),
-            ...(input.capability === "video" ? { video_model_id: modelId } : {}),
-          });
+    const updated = await configRepository.updateModelConfig(input.state.server_id, {
+      ...(input.capability === "embedding" ? { embedding_model_id: modelId } : {}),
+      ...(input.capability === "video" ? { video_model_id: modelId } : {}),
+    });
     if (updated) invalidateTomoriStateCache(input.serverDiscId);
     return updated;
   };
@@ -1517,16 +1532,16 @@ async function registerSharedProviderModel(
     if (result.status === "already_available" && !option) {
       return { status: "already-available" };
     }
-    const activated = await activateSavedProviderModel(input, provider, result.model.modelId);
-    if (activated && input.editingModelId && input.editingModelId !== result.model.modelId) {
+    const configured = await saveProviderModelSettings(input, provider, result.model.modelId);
+    if (configured && input.editingModelId && input.editingModelId !== result.model.modelId) {
       await removeScopedRegistration(
         personal ? { userId: ownerId } : { serverId: input.state.server_id },
         input.capability,
         input.editingModelId,
       );
     }
-    if (activated && input.capability === "decision" && !personal) invalidateTomoriStateCache(input.serverDiscId);
-    return activated
+    if (configured && input.capability === "decision" && !personal) invalidateTomoriStateCache(input.serverDiscId);
+    return configured
       ? {
           status: "success",
           entryId: `provider:${provider}`,
@@ -1598,7 +1613,7 @@ async function registerSharedProviderModel(
           ? await llmProviderRepo.upsertOpenRouterImageModelRegistration({ ...owner, diffusionModelId: modelId })
           : await llmProviderRepo.upsertOpenRouterVideoModelRegistration({ ...owner, videoModelId: modelId });
   if (!registration) return { status: "write-failed" };
-  if (!(await activateSavedProviderModel(input, provider, modelId))) return { status: "write-failed" };
+  if (!(await saveProviderModelSettings(input, provider, modelId))) return { status: "write-failed" };
   if (input.editingModelId && input.editingModelId !== modelId) {
     await removeScopedRegistration(owner, input.capability, input.editingModelId);
   }
@@ -1783,6 +1798,12 @@ async function registerEndpointModel(input: SaveProviderModelInput): Promise<Sav
     editingEndpointId: editingEndpoint?.custom_endpoint_id,
   });
   if (!registered) return { status: "write-failed" };
+  if (
+    input.capability === "image" &&
+    (!registered.modelId || !(await saveImagePurpose(input, registered.provider, registered.modelId)))
+  ) {
+    return { status: "write-failed" };
+  }
   return {
     status: "success",
     entryId: input.entryId,
@@ -1837,6 +1858,11 @@ export async function saveProviderModel(input: SaveProviderModelInput): Promise<
   const codeName = input.codeName.trim();
   if (!codeName || codeName.length > 200) return { status: "invalid-model" };
   if (containsCredential(codeName)) return { status: "credential-in-model" };
+  if (input.capability === "image") {
+    const { imagePurpose } = input;
+    if (!imagePurpose?.trim() || imagePurpose.length > IMAGE_MODEL_PURPOSE_LENGTH) return { status: "invalid-model" };
+    if (containsCredential(imagePurpose)) return { status: "credential-in-model" };
+  }
   if (
     (input.capability === "text" || input.capability === "decision") &&
     input.numCtx !== null &&

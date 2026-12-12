@@ -665,6 +665,9 @@ export function resolveChannelsOverridesActionState(
 // Absorbed model handlers lack Manage Guild checks, so every route here must map to its owning page to keep
 // isConfigRouteAuthorized as their gate.
 export const MODELS_PAGE_BY_ROUTE: Partial<Record<ConfigPanelRoute["action"], ConfigPage>> = {
+  "image-models-open": "switch",
+  "image-models-submit": "switch",
+  "image-models-page": "switch",
   "model-provider-select": "switch",
   "model-modal-submit": "switch",
   "parameters-provider-select": "parameters",

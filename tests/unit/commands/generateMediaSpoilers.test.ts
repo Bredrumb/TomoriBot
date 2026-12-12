@@ -9,6 +9,9 @@ import type {
 import sharp from "sharp";
 import { execute as image } from "@/commands/generate/image";
 import { execute as naiImage } from "@/commands/novelai/generate/image";
+import * as imageModels from "@/utils/provider/usableImageModels";
+import * as generationModels from "@/utils/provider/generationModels";
+import * as noticeBodies from "@/utils/discord/minimalNoticeBodies";
 import * as states from "@/utils/cache/tomoriStateCache";
 import * as crypto from "@/utils/security/crypto";
 import * as naiModels from "@/utils/image/naiDiffusionModels";
@@ -43,6 +46,19 @@ import { STUB_PUBLIC_HOST, stubGlobalFetch } from "../../helpers/fetchStub";
 
 let png: Buffer;
 let modal: ReturnType<typeof makeFakeInteraction>;
+
+async function submitModal(): Promise<ModalSubmitInteraction> {
+  const { interaction } = modal;
+  await interaction.deferReply();
+  return {
+    ...interaction,
+    editReply: async (...args: unknown[]) => {
+      await interaction.editReply(...args);
+      return interaction.fetchReply();
+    },
+  } as unknown as ModalSubmitInteraction;
+}
+
 const state = createPersona({
   config: {
     imagegen_enabled: true,
@@ -72,6 +88,15 @@ beforeAll(async () => {
 });
 beforeEach(() => {
   modal = makeFakeInteraction();
+  spyOn(imageModels, "loadUsableImageModels").mockResolvedValue([]);
+  spyOn(generationModels, "validateGenerationModelSelection").mockResolvedValue({
+    kind: "image-nai",
+    modelId: 3,
+    name: "nai-diffusion-4-5-full",
+    source: "server",
+    provider: "novelai",
+  });
+  spyOn(noticeBodies, "recordMinimalNoticeRef").mockResolvedValue(undefined);
   spyOn(personaRepository, "loadState").mockResolvedValue(state);
   spyOn(states, "getCachedTomoriState").mockResolvedValue(state);
   spyOn(crypto, "getOptApiKeyCredentials").mockResolvedValue({ apiKey: "synthetic-nai-key", usageContext: {} });
@@ -110,10 +135,9 @@ beforeEach(() => {
     videoGenerationModelSchema.parse({ video_model_id: 2, provider: "custom:1", codename: "video-model" }),
   );
   spyOn(modals, "promptWithRawModal").mockImplementation(async () => {
-    await modal.interaction.deferReply();
     return {
       outcome: "submit",
-      interaction: modal.interaction as unknown as ModalSubmitInteraction,
+      interaction: await submitModal(),
       values: {
         nai_image_prompt: "fixture prompt",
         nai_image_orientation: "portrait",
@@ -203,10 +227,9 @@ describe("Media generation failures", () => {
         provider === "nvidia" ? spyOn(nvidia, "generateNvidiaNativeImage") : spyOn(zai, "generateZaiNativeImage");
       generate.mockResolvedValue({ imageData: png.toString("base64"), mimeType: "image/png" });
       spyOn(modals, "promptWithRawModal").mockImplementation(async () => {
-        await modal.interaction.deferReply();
         return {
           outcome: "submit",
-          interaction: modal.interaction as unknown as ModalSubmitInteraction,
+          interaction: await submitModal(),
           values: { prompt_input: "fixture prompt", aspect_ratio_select: "1:1" },
           attachments: {
             image_upload_1: {

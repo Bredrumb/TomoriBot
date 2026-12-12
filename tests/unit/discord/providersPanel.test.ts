@@ -681,9 +681,11 @@ describe("providers panel rendering", () => {
 
   it("offers image capability checkboxes and gates inpainting on ComfyUI", () => {
     const comfyModal = buildProviderModelModal("en-US", "endpoint", "73", "image", null, "abcdefgh", {
+      apiStyle: "comfyui",
       image: { supports: { txt2img: true, img2img: true, inpaint: true, negative_prompt: false }, allowInpaint: true },
     });
     const genericModal = buildProviderModelModal("en-US", "endpoint", "73", "image", null, "abcdefgh", {
+      apiStyle: "openai-compatible",
       image: {
         supports: { txt2img: true, img2img: false, inpaint: false, negative_prompt: true },
         allowInpaint: false,
@@ -694,6 +696,11 @@ describe("providers panel rendering", () => {
       image: { supports: { txt2img: true, img2img: true, inpaint: false, negative_prompt: false }, allowInpaint: true },
     });
     const undeclarableModal = buildProviderModelModal("en-US", "provider", "novelai", "image", null, "abcdefgh");
+    for (const modal of [comfyModal, genericModal, curatedModal, undeclarableModal]) {
+      expect(modal.components.length).toBeLessThanOrEqual(5);
+      const purpose = modal.components.find((entry) => entry.component?.custom_id === "image-purpose_abcdefgh");
+      expect(purpose?.component).toMatchObject({ required: true, min_length: 1, max_length: 160 });
+    }
 
     const comfyField = comfyModal.components.find(
       (entry) => entry.component?.custom_id === "image-supports_abcdefgh",

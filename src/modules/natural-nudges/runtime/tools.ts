@@ -18,8 +18,6 @@ export async function loadAvailableToolNames(persona: TomoriState): Promise<Set<
     activePersonaVoiceSampleId: persona.speech_voice_sample_id,
     activePersonaVoiceId: persona.speech_voice_id,
     activePersonaVoiceSourcePriority: persona.voice_source_priority,
-    diffusion_model_id: persona.config.diffusion_model_id,
-    nai_diffusion_model_id: persona.config.nai_diffusion_model_id,
     video_model_id: persona.config.video_model_id,
     llm: {
       llm_codename: persona.llm.llm_codename,

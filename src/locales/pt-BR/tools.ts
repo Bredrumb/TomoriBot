@@ -58,8 +58,6 @@ export default {
       no_google_api_key: `O inpainting requer credenciais do provedor do Google salvas para segmentação de imagens. Adicione-as com \`/providers\`, ou mude para o provedor do Google.`,
       model_not_configured: `A geração de imagens da NovelAI está desativada no momento. Selecione um modelo de imagem da NovelAI primeiro em \`/config\` > Modelos > Mudar Modelos.`,
       characters_require_v4: `O posicionamento de personagens requer um modelo de difusão NovelAI V4 ou mais recente.`,
-      character_requires_id_or_tags: `A entrada de personagem #{index} deve incluir um id ou tags.`,
-      invalid_character_identity: `Identidade de personagem inválida: {id}. Use persona:<id>, um ID numérico curto de persona ou um snowflake de usuário do Discord.`,
     },
     search: {
       category_search_title: `🔍 Procurando em {category} por \`{query}\`...`,
