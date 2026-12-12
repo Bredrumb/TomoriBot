@@ -1,4 +1,5 @@
 import { TextInputStyle } from "discord.js";
+import { IMAGE_STYLE_LENGTHS, type ImageStyleSnippet } from "@/types/imageStyleSnippet";
 import { THINKING_LEVEL_LOCALIZER_KEYS, THINKING_LEVEL_VALUES } from "@/constants/thinkingLevels";
 import type { LogitBiasEntry } from "@/types/provider/logitBias";
 import type { SavedProviderConfigRow } from "@/types/db/schema";
@@ -491,6 +492,61 @@ export function buildConfigFallbackModal(
     custom_id: buildConfigRouteId({ action: "fallback-submit", locale, provider, start, nonce }),
     title: modalTitle(locale, "commands.config.panel.fallback_modal_title"),
     components,
+  };
+}
+
+export function buildImageStyleModal(
+  locale: string,
+  nonce: string,
+  fp: string,
+  index: number,
+  style?: ImageStyleSnippet,
+): RawModalPayload {
+  const field = (
+    key: keyof ImageStyleSnippet,
+    label: string,
+    description: string,
+    placeholder: string,
+  ): RawDiscordComponent => ({
+    type: 18,
+    label: modalLabel(locale, label),
+    description: modalDescription(locale, description),
+    component: {
+      type: 4,
+      custom_id: buildConfigModalFieldId(key, nonce),
+      style: key === "prompt" ? TextInputStyle.Paragraph : TextInputStyle.Short,
+      max_length: IMAGE_STYLE_LENGTHS[key],
+      required: true,
+      placeholder: localizer(locale, placeholder),
+      value: style?.[key],
+    },
+  });
+  return {
+    custom_id: buildConfigRouteId({ action: "image-style-submit", locale, index, fp, nonce }),
+    title: modalTitle(
+      locale,
+      style ? "commands.config.panel.image_style_edit_title" : "commands.config.panel.image_style_add_title",
+    ),
+    components: [
+      field(
+        "name",
+        "commands.config.panel.image_style_name_label",
+        "commands.config.panel.image_style_name_description",
+        "commands.config.panel.image_style_name_placeholder",
+      ),
+      field(
+        "purpose",
+        "commands.config.panel.image_style_purpose_label",
+        "commands.config.panel.image_style_purpose_description",
+        "commands.config.panel.image_style_purpose_placeholder",
+      ),
+      field(
+        "prompt",
+        "commands.config.panel.image_style_prompt_label",
+        "commands.config.panel.image_style_prompt_description",
+        "commands.config.panel.image_style_prompt_placeholder",
+      ),
+    ],
   };
 }
 

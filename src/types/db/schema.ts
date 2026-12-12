@@ -19,6 +19,7 @@ import {
   type PersonaNamingConfig,
 } from "@/types/personaNaming";
 import { DEFAULT_IMAGE_NEGATIVE_TAGS, DEFAULT_IMAGE_POSITIVE_TAGS } from "@/utils/image/tagDefaults";
+import { imageStyleSnippetsSchema } from "@/types/imageStyleSnippet";
 import { logitBiasEntrySchema, normalizeLogitBiasEntries } from "@/types/provider/logitBias";
 import {
   DEFAULT_NATURAL_NUDGE_TALKATIVENESS,
@@ -1026,6 +1027,7 @@ export type ServerTriggerBehaviorConfigRow = z.infer<typeof serverTriggerBehavio
 const serverNovelaiImagegenConfigSchema = z.object({
   server_id: z.number().int(),
   nai_preset_name: z.string().nullable().optional(),
+  image_style_snippets: imageStyleSnippetsSchema.default([]),
   image_default_positive_tags: z.array(z.string()).default([...DEFAULT_IMAGE_POSITIVE_TAGS]),
   image_default_negative_tags: z.array(z.string()).default([...DEFAULT_IMAGE_NEGATIVE_TAGS]),
   nai_sampler: z.string().nullable().optional(),
@@ -1125,7 +1127,7 @@ export const assembledServerConfigSchema = serverModelConfigSchema
   .merge(serverAutoTriggerConfigSchema.omit(_sharedOmit))
   .merge(serverChannelScopeConfigSchema.omit(_sharedOmit))
   .merge(serverTriggerBehaviorConfigSchema.omit(_sharedOmit))
-  .merge(serverNovelaiImagegenConfigSchema.omit(_sharedOmit))
+  .merge(serverNovelaiImagegenConfigSchema.omit({ ..._sharedOmit, image_style_snippets: true }))
   .merge(serverByokConfigSchema.omit(_sharedOmit))
   .merge(serverMemoryConfigSchema.omit(_sharedOmit))
   .extend({

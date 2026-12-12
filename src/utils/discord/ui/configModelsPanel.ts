@@ -1,6 +1,7 @@
 import {
   ButtonStyle,
   ComponentType,
+  escapeMarkdown,
   type ActionRowData,
   type ButtonComponentData,
   type ComponentInContainerData,
@@ -9,6 +10,7 @@ import {
 } from "discord.js";
 import { IMAGE_PAGE_SIZE, buildImageModelControls, type ImageModelSummary } from "@/utils/discord/ui/imageModelPicker";
 import type { LogitBiasEntry } from "@/types/provider/logitBias";
+import { IMAGE_STYLE_LIMIT, type ImageStyleSnippet } from "@/types/imageStyleSnippet";
 import type { PanelReadStatus } from "@/types/discord/panel";
 import type { NaiPresetRow, SavedProviderConfigRow } from "@/types/db/schema";
 import {
@@ -146,6 +148,9 @@ export interface ConfigFallbacksView {
 }
 
 export interface ConfigImageGenerationView {
+  styles: ImageStyleSnippet[];
+  styleFingerprint: string;
+  deleteStyle?: "select" | number;
   positiveTags: string[];
   negativeTags: string[];
   sampler: string;
@@ -814,6 +819,98 @@ function renderTagBlock(locale: string, tags: readonly string[], actionLabelKey:
   return renderFencedPreview(locale, tags.join(", ") || " ", { actionLabel: localizer(locale, actionLabelKey) });
 }
 
+function buildImageStyleControls(
+  locale: string,
+  { styles, styleFingerprint: fp, deleteStyle }: ConfigImageGenerationView,
+  disabled: boolean,
+): ComponentInContainerData[] {
+  const cancel: ButtonComponentData = {
+    type: ComponentType.Button,
+    style: ButtonStyle.Secondary,
+    label: localizer(locale, "general.pagination.cancel"),
+    customId: buildConfigRouteId({ action: "category", category: "models", page: "image", locale }),
+  };
+  if (typeof deleteStyle === "number") {
+    return [
+      {
+        type: ComponentType.TextDisplay,
+        content: localizer(locale, "commands.config.panel.image_style_confirm", {
+          name: escapeMarkdown(styles[deleteStyle].name),
+        }),
+      },
+      {
+        type: ComponentType.ActionRow,
+        components: [
+          {
+            type: ComponentType.Button,
+            style: ButtonStyle.Danger,
+            customId: buildConfigRouteId({ action: "image-style-delete-confirm", locale, fp, index: deleteStyle }),
+            label: localizer(locale, "commands.config.panel.image_style_confirm_button"),
+            disabled,
+          },
+          cancel,
+        ],
+      },
+    ];
+  }
+  const deleting = deleteStyle === "select";
+  const full = styles.length >= IMAGE_STYLE_LIMIT;
+  const options: SelectMenuComponentOptionData[] = styles.map(({ name, purpose }, index) => ({
+    label: name,
+    description: safeSelectOptionText(purpose),
+    value: String(index),
+  }));
+  if (!deleting && !full) {
+    options.unshift({ label: localizer(locale, "commands.config.panel.image_style_add"), value: "add" });
+  }
+  const description = deleting
+    ? "commands.config.panel.image_style_delete_description"
+    : full
+      ? "commands.config.panel.image_style_full"
+      : "commands.config.panel.image_style_description";
+  return [
+    {
+      type: ComponentType.TextDisplay,
+      content: `**${localizer(locale, "commands.config.panel.image_style_title")}**\n${localizer(locale, description, { limit: IMAGE_STYLE_LIMIT })}`,
+    },
+    {
+      type: ComponentType.ActionRow,
+      components: [
+        {
+          type: ComponentType.StringSelect,
+          customId: buildConfigRouteId({
+            action: deleting ? "image-style-delete-select" : "image-style-select",
+            locale,
+            fp,
+          }),
+          placeholder: localizer(
+            locale,
+            deleting
+              ? "commands.config.panel.image_style_delete_placeholder"
+              : "commands.config.panel.image_style_placeholder",
+          ),
+          disabled,
+          options,
+        },
+      ],
+    },
+    {
+      type: ComponentType.ActionRow,
+      components: [
+        deleting
+          ? cancel
+          : {
+              type: ComponentType.Button,
+              style: ButtonStyle.Danger,
+              customId: buildConfigRouteId({ action: "image-style-delete", locale }),
+              label: localizer(locale, "commands.config.panel.image_style_delete"),
+              disabled: disabled || !styles.length,
+            },
+      ],
+    },
+  ];
+}
+
 function buildImageGenerationBody(input: ConfigModelsPageInput): ComponentInContainerData[] {
   const { locale } = input;
   const view = input.imageView;
@@ -852,6 +949,7 @@ ${renderTagBlock(locale, view.negativeTags, "commands.config.panel.edit_negative
         },
       ],
     } satisfies ActionRowData<ButtonComponentData>,
+    ...buildImageStyleControls(locale, view, writesDisabled),
     {
       type: ComponentType.TextDisplay,
       content: `**${localizer(locale, "commands.config.panel.nai_parameters_title")}**

@@ -114,6 +114,7 @@ async function dirtyEverySingleton(serverId: number): Promise<void> {
       nai_preset_name = '_rt_preset',
       image_default_positive_tags = ARRAY['_rt_pos']::TEXT[],
       image_default_negative_tags = ARRAY['_rt_neg']::TEXT[],
+      image_style_snippets = '[{"name":"Dusk","purpose":"Evening scenes","prompt":"soft light"}]'::JSONB,
       nai_sampler = '_rt_sampler', nai_steps = 41, nai_scale = 9.5,
       nai_noise_schedule = '_rt_schedule', nai_cfg_rescale = 0.9
   `;

@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, expect, it, mock, spyOn } from "bun:test";
-import type { Client, Message } from "discord.js";
+import { AttachmentBuilder, type Client, type Message } from "discord.js";
 import sharp from "sharp";
 import { GenerateImageTool } from "@/tools/functionCalls/generateImageTool";
 import * as imageCapabilities from "@/tools/functionCalls/generateImageToolCapabilities";
@@ -9,7 +9,7 @@ import { customEndpointSchema, userSavedProviderConfigSchema, videoGenerationMod
 import type { ToolContext } from "@/types/tool/interfaces";
 import * as comfyUi from "@/providers/custom/customComfyUiEndpoint";
 import * as dispatcher from "@/providers/custom/customEndpointDispatcher";
-import { llmModelRepo } from "@/utils/db/repositories";
+import { configRepository, llmModelRepo } from "@/utils/db/repositories";
 import * as delivery from "@/utils/discord/webhook/toolMediaDelivery";
 import * as minimalNoticeBodies from "@/utils/discord/minimalNoticeBodies";
 import * as naiModels from "@/utils/image/naiDiffusionModels";
@@ -30,7 +30,7 @@ beforeAll(async () => {
 });
 afterEach(() => mock.restore());
 
-it("returns the resolved generation provider and model independently of the chat route and notice verbosity", async () => {
+function createGenerationFixture() {
   const context: ToolContext = {
     channel: { id: "fixture-channel" } as ToolContext["channel"],
     client: {} as Client,
@@ -100,7 +100,7 @@ it("returns the resolved generation provider and model independently of the chat
   spyOn(llmModelRepo, "loadVideoGenerationModelById").mockResolvedValue(
     videoGenerationModelSchema.parse({ video_model_id: 2, provider: "custom:1", codename: "fixture/catalog-model" }),
   );
-  spyOn(dispatcher, "generateCustomImageViaEndpoint").mockImplementation(async () => ({
+  const generateStandard = spyOn(dispatcher, "generateCustomImageViaEndpoint").mockImplementation(async () => ({
     imageData: png.toString("base64"),
     mimeType: "image/png",
   }));
@@ -116,6 +116,53 @@ it("returns the resolved generation provider and model independently of the chat
   const generate = spyOn(naiGeneration, "generateNovelAiImage").mockImplementation(async () => png);
   const send = spyOn(delivery, "sendToolMediaPost").mockResolvedValue({ id: "300000000000000003" } as Message);
   const record = spyOn(minimalNoticeBodies, "recordMinimalNoticeRef").mockResolvedValue(undefined);
+  return { context, endpoint, custom, novelai, generateStandard, generate, send, record };
+}
+
+it("expands a style once for each image pipeline and keeps its body out of chat history and tool results", async () => {
+  const { context, custom, novelai, generateStandard, generate, record, send } = createGenerationFixture();
+  const style = {
+    name: "Rainy Afternoon",
+    purpose: "Nostalgic scenes",
+    prompt: "watercolor, {muted colors}\nSoft shadows.",
+  };
+  const styles = spyOn(configRepository, "loadImageStyleSnippets").mockResolvedValue([style]);
+  context.tomoriState.config.image_default_positive_tags = ["best quality"];
+  const tool = new GenerateImageTool();
+  for (const model of [custom, novelai]) {
+    const result = await tool.execute(
+      { prompt: "station", model: generationModelValue(model), style_snippet: style.name.toLowerCase() },
+      context,
+    );
+    expect(result.success).toBe(true);
+    expect(styles).toHaveBeenLastCalledWith(context.tomoriState.server_id);
+    const prompt = (model === custom ? generateStandard : generate).mock.calls.at(-1)?.[0].prompt;
+    expect(prompt).toContain(`best quality, ${style.prompt}`);
+    expect(prompt?.split(style.prompt)).toHaveLength(2);
+    expect(prompt).toContain("station");
+    const history = record.mock.calls.at(-1)?.[1];
+    if (history?.kind !== "generation") throw new Error("Missing generation history");
+    expect(history.prompt).toContain(style.name);
+    expect(history.prompt).toContain("station");
+    expect(history.prompt).not.toContain(style.prompt);
+    const file = send.mock.calls.at(-1)?.[1]().files?.[0];
+    if (!(file instanceof AttachmentBuilder) || !Buffer.isBuffer(file.attachment)) throw new Error("Missing PNG");
+    expect(file.attachment.includes(style.name)).toBe(true);
+    expect(file.attachment.includes(style.prompt)).toBe(false);
+    expect(JSON.stringify(result)).not.toContain("watercolor");
+  }
+  styles.mockResolvedValue([]);
+  const stale = await tool.execute(
+    { prompt: "station", model: generationModelValue(custom), style_snippet: style.name },
+    context,
+  );
+  expect(stale.success).toBe(false);
+  expect(stale.error).toMatch(localizedProse("en-US", "tools.generate_image.style_unavailable"));
+  expect(generateStandard).toHaveBeenCalledTimes(1);
+});
+
+it("returns the resolved generation provider and model independently of the chat route and notice verbosity", async () => {
+  const { context, endpoint, custom, novelai, generate, send, record } = createGenerationFixture();
 
   for (const verbosity of ["minimal", "verbose"] as const) {
     context.tomoriState.config.tool_notice_verbosity = verbosity;

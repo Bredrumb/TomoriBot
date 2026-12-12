@@ -152,7 +152,9 @@ flowchart TD
   - `server_notice_embeds_configs`: notice verbosity modes (`minimal` or `verbose`) and hidden notice filters.
   - `server_welcome_configs`: welcome greeting channels, prompts, and persona assignments.
   - `server_speech_configs`: independent Design and Clone hosted-model or endpoint selections, transcript behavior, and synthesizer parameters.
-  - `server_novelai_imagegen_configs`: NovelAI diffusion parameters and default prompt tags.
+  - `server_novelai_imagegen_configs` stores NovelAI diffusion parameters, default prompt tags and
+    server-wide style snippets. The image tool and editor load snippets separately to keep their
+    prompt text out of persona snapshots.
   - `server_nsfw_configs`: jailbreak toggles and content filters.
   - `server_byok_configs`: bring-your-own-key permissions.
   - `server_memory_configs`: memory retrieval limits and decay parameters.
@@ -214,7 +216,8 @@ set `delete_on_retire` to false so cleanup keeps the original voice in the provi
 - **`minimal_notice_refs`** maps Discord message IDs to details that history readers restore while
   the message is in context. Minimal memory and task notices refer to live records. Minimal Danbooru
   tag lookups store the rendered card body in `notice_body` because the tags have no live record.
-  Generated media keeps the original provider, model and prompt. Voice messages without a transcript
+  Generated media keeps the original provider, model and prompt. For a styled image, the prompt
+  contains the scene and the snippet name. Voice messages without a transcript
   caption store their spoken text in `generation_prompt`. All kinds share a 30-day retention period.
 - **`server_emojis` and `server_stickers`**: native Discord expression metadata synchronized on demand.
 - **`custom_expressions` and `custom_expression_personas`**: server-managed custom media registry. Supports unique UUID identities, delivery kinds, validated media limits (10 MiB ceiling), and persona membership scoping.

@@ -2732,6 +2732,7 @@ CREATE TRIGGER update_server_capabilities_configs_timestamp
 CREATE TABLE IF NOT EXISTS server_novelai_imagegen_configs (
   server_id              INT       PRIMARY KEY REFERENCES servers(server_id) ON DELETE CASCADE,
   nai_preset_name        TEXT,
+  image_style_snippets   JSONB     NOT NULL DEFAULT '[]'::JSONB,
   image_default_positive_tags         TEXT[]    NOT NULL DEFAULT '{"absurdres","aesthetic","very aesthetic","masterpiece","best quality","good quality","newest"}',
   image_default_negative_tags      TEXT[]    NOT NULL DEFAULT '{"lowres","worst quality","low quality","bad quality","old","oldest","unfinished","scan artifacts","jpeg artifacts","jaggy lines","unclear","sketch","blurry","bad anatomy","very displeasing","displeasing","bad hands","bad fingers","missing fingers","bad proportions","bad perspective","bad eyes","bad pupils","multiple heads","extra faces","many arms","poorly drawn face","poorly drawn hands","fused hands","bad feet","too many legs","malformed limbs","extra arms","multiple ears","extra digits","fewer digits","twitter username","username","watermark","signature","2koma","4koma","comic"}',
   nai_sampler            TEXT,
@@ -2743,6 +2744,8 @@ CREATE TABLE IF NOT EXISTS server_novelai_imagegen_configs (
   created_at             TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at             TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+SELECT add_column_if_not_exists('server_novelai_imagegen_configs', 'image_style_snippets', 'JSONB', '''[]''::JSONB', 'NOT NULL');
 
 DROP TRIGGER IF EXISTS update_server_novelai_imagegen_configs_timestamp ON server_novelai_imagegen_configs;
 CREATE TRIGGER update_server_novelai_imagegen_configs_timestamp

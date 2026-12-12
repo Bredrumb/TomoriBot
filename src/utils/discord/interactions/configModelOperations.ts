@@ -49,6 +49,13 @@ import { isRagAvailable } from "@/utils/db/ragAvailability";
 import { CONFIG_FALLBACK_SLOT_COUNT, type ConfigModelCapability } from "@/utils/discord/configPanelCatalog";
 import { DEFAULT_IMAGE_NEGATIVE_TAGS, DEFAULT_IMAGE_POSITIVE_TAGS } from "@/utils/image/tagDefaults";
 import { parseAndValidateImageTags } from "@/utils/image/tagHelpers";
+import {
+  IMAGE_STYLE_LIMIT,
+  imageStyleNameKey,
+  imageStyleSnippetSchema,
+  type ImageStyleSnippet,
+} from "@/types/imageStyleSnippet";
+import { containsCredential } from "@/utils/misc/logger";
 import { NAI_IMAGE_NOISE_SCHEDULES, NAI_IMAGE_SAMPLERS } from "@/utils/image/naiImageParams";
 import { resolveCapabilityCredentials } from "@/utils/provider/credentialResolver";
 import { buildCustomProviderName, isCustomProvider, parseCustomProvider } from "@/utils/provider/customProviderUtils";
@@ -422,6 +429,15 @@ export interface ConfigModelOperations {
     negative: boolean;
     rawInput: string;
   }): Promise<ConfigImageTagsResult>;
+  changeImageStyle(input: {
+    serverId: number;
+    serverDiscId: string;
+    styles: readonly ImageStyleSnippet[];
+    index: number;
+    snippet: ImageStyleSnippet | null;
+  }): Promise<
+    { status: "success"; name: string } | { status: "stale" | "invalid" | "duplicate" | "no-changes" | "write-failed" }
+  >;
   setNaiImageParameters(input: {
     tomoriState: TomoriState;
     serverDiscId: string;
@@ -1211,6 +1227,30 @@ export const configModelOperations: ConfigModelOperations = {
     if (!updated) return { status: "write-failed" };
     invalidateTomoriStateCache(serverDiscId);
     return { status: "success", tags: validation.tags, reset: false };
+  },
+
+  async changeImageStyle({ serverId, serverDiscId, styles, index, snippet }) {
+    const previous = styles[index];
+    const next = [...styles];
+    if (snippet) {
+      if (index > styles.length || index >= IMAGE_STYLE_LIMIT) return { status: "stale" };
+      const parsed = imageStyleSnippetSchema.safeParse(snippet);
+      if (!parsed.success || Object.values(parsed.data).some(containsCredential)) return { status: "invalid" };
+      const { name, purpose, prompt } = parsed.data;
+      if (previous?.name === name && previous.purpose === purpose && previous.prompt === prompt)
+        return { status: "no-changes" };
+      const key = imageStyleNameKey(name);
+      if (styles.some((entry, i) => i !== index && imageStyleNameKey(entry.name) === key))
+        return { status: "duplicate" };
+      next[index] = parsed.data;
+    } else {
+      if (!previous) return { status: "stale" };
+      next.splice(index, 1);
+    }
+    const status = await configRepository.replaceImageStyleSnippets(serverId, styles, next);
+    if (status !== "success") return { status };
+    invalidateTomoriStateCache(serverDiscId);
+    return { status, name: snippet ? next[index].name : previous.name };
   },
 
   async setNaiImageParameters({ tomoriState, serverDiscId, values }) {

@@ -106,6 +106,7 @@ interface WorkspaceConfigProjectionRow {
   cooldown_length: number;
   stm_privacy_bypass: boolean;
   image_default_positive_tags: string[];
+  image_style_snippets: unknown;
   image_default_negative_tags: string[];
   nai_sampler: string | null;
   nai_steps: number | null;
@@ -350,6 +351,7 @@ export class ExportRepository {
           scac.response_drafting_enabled AS response_drafting_enabled,
           COALESCE(scc.model_randomizer_enabled, false)             AS model_randomizer_enabled,
           snaic.image_default_positive_tags                                       AS image_default_positive_tags,
+          snaic.image_style_snippets AS image_style_snippets,
           snaic.image_default_negative_tags                                    AS image_default_negative_tags,
           snaic.nai_sampler                                          AS nai_sampler,
           snaic.nai_steps                                            AS nai_steps,
@@ -559,6 +561,7 @@ export class ExportRepository {
             response_review_items: configData.response_review_items,
             response_drafting_enabled: configData.response_drafting_enabled,
             image_default_positive_tags: configData.image_default_positive_tags ?? undefined,
+            image_style_snippets: configData.image_style_snippets ?? undefined,
             image_default_negative_tags: configData.image_default_negative_tags ?? undefined,
             nai_sampler: configData.nai_sampler ?? null,
             nai_steps: configData.nai_steps ?? null,
@@ -809,6 +812,7 @@ export class ExportRepository {
           COALESCE(stbc.cooldown_length, 5) AS cooldown_length,
           COALESCE(scsc.stm_privacy_bypass, false) AS stm_privacy_bypass,
           COALESCE(snaic.image_default_positive_tags, ARRAY[]::TEXT[]) AS image_default_positive_tags,
+          COALESCE(snaic.image_style_snippets, '[]'::jsonb) AS image_style_snippets,
           COALESCE(snaic.image_default_negative_tags, ARRAY[]::TEXT[]) AS image_default_negative_tags,
           snaic.nai_sampler AS nai_sampler,
           snaic.nai_steps AS nai_steps,
@@ -958,6 +962,7 @@ export class ExportRepository {
         },
         media: {
           image_default_positive_tags: configData.image_default_positive_tags,
+          image_style_snippets: configData.image_style_snippets,
           image_default_negative_tags: configData.image_default_negative_tags,
           nai_sampler: configData.nai_sampler,
           nai_steps: configData.nai_steps,

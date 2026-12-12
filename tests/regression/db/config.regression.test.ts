@@ -1,4 +1,5 @@
 import { humanizerSettingsFromDegree, pickHumanizerSettings } from "@/constants/humanizer";
+import { getServerExportSchema } from "@/types/db/dataExport";
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import {
   configRepository,
@@ -172,6 +173,46 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Config — regression", () => {
     expect(row.rp_channel_ids).toEqual(["_rt_rp_1", "_rt_rp_2"]);
     expect(row.private_channel_ids).toEqual(["_rt_private_1"]);
     expect(row.crosschannel_blocklist_ids).toEqual(["_rt_blocked_1"]);
+  });
+
+  it("preserves style snippets through media transfer and refuses stale replacements", async () => {
+    const styles = [
+      { name: "Rainy Afternoon", purpose: "Nostalgic scenes", prompt: "soft, {muted colors}\nWatercolor." },
+    ];
+    const serverId = refs.serverId;
+    expect(await configRepository.loadImageStyleSnippets(serverId)).toEqual([]);
+    expect(await configRepository.replaceImageStyleSnippets(serverId, [], styles)).toBe("success");
+    expect(await configRepository.replaceImageStyleSnippets(serverId, [], [])).toBe("stale");
+    expect(await configRepository.loadImageStyleSnippets(serverId)).toEqual(styles);
+    const exported = await exportRepository.exportWorkspaceConfig(FIXTURE_IDS.serverDiscId);
+    if (!exported.success || exported.data?.type !== "workspace_config")
+      throw new Error("Expected configuration export");
+    expect(exported.data.data.media?.image_style_snippets).toEqual(styles);
+    for (const invalid of [
+      [...styles, { ...styles[0], name: "rainy afternoon" }],
+      [{ ...styles[0], purpose: `sk-${"x".repeat(32)}` }],
+    ]) {
+      const result = await importRepository.importWorkspaceConfig(FIXTURE_IDS.serverDiscId, {
+        media: { image_style_snippets: invalid },
+      });
+      expect(result.success).toBe(false);
+    }
+    expect(await configRepository.replaceImageStyleSnippets(serverId, styles, [])).toBe("success");
+    expect(
+      (await importRepository.importWorkspaceConfig(FIXTURE_IDS.serverDiscId, exported.data, ["media"])).success,
+    ).toBe(true);
+    const [stored] =
+      await testSql`SELECT jsonb_typeof(image_style_snippets) AS kind FROM server_novelai_imagegen_configs WHERE server_id = ${serverId}`;
+    expect(stored.kind).toBe("array");
+    expect(await configRepository.loadImageStyleSnippets(serverId)).toEqual(styles);
+    const combined = await exportRepository.exportServerData(FIXTURE_IDS.serverDiscId, refs.personaId);
+    const { data } = getServerExportSchema().parse(combined.data);
+    expect(data.config.image_style_snippets).toEqual(styles);
+    expect(await configRepository.replaceImageStyleSnippets(serverId, styles, [])).toBe("success");
+    expect((await importRepository.importServerData(FIXTURE_IDS.serverDiscId, data, refs.personaId)).success).toBe(
+      true,
+    );
+    expect(await configRepository.replaceImageStyleSnippets(serverId, styles, [])).toBe("success");
   });
 
   it("split config updates persist TEXT[] and JSONB array fields with explicit casts", async () => {

@@ -1,6 +1,7 @@
 import { AttachmentBuilder } from "discord.js";
 import { z } from "zod";
 import type { ImageRequest } from "@/tools/functionCalls/imageToolSchema";
+import type { ImageStyleSnippet } from "@/types/imageStyleSnippet";
 import type { GenerationModelSelection } from "@/types/provider/generationModels";
 import type { ToolContext, ToolResult } from "@/types/tool/interfaces";
 import { storedCredentialUsageContext } from "@/utils/security/apiKeyRetention";
@@ -8,7 +9,7 @@ import { withProviderUsageContext } from "@/utils/provider/providerUsage";
 import { createProviderToolFailure } from "@/utils/provider/providerToolFailure";
 import { GenerationModelUnavailableError } from "@/utils/provider/generationModels";
 import { CredentialUnavailableError } from "@/utils/provider/credentialResolver";
-import { prepareGeneratedImage } from "@/utils/image/generatedImageMetadata";
+import { imagePromptWithStyleName, prepareGeneratedImage } from "@/utils/image/generatedImageMetadata";
 import { log, ColorCode } from "@/utils/misc/logger";
 import { localizer } from "@/utils/text/localizer";
 import { sendGeneratedImage } from "@/utils/discord/generatedImageMessage";
@@ -129,6 +130,7 @@ export async function executeNaiImage(
   context: ToolContext,
   references: readonly NaiImageReference[],
   selected: GenerationModelSelection,
+  style?: ImageStyleSnippet,
 ): Promise<ToolResult> {
   const startedAtMs = Date.now();
   const userDiscId = context.userId || context.message?.author.id;
@@ -218,6 +220,7 @@ export async function executeNaiImage(
     extraNoticeLines.push(...buildCharacterNoticeLines(context.locale, characters));
     extraNoticeLines.push("");
     extraNoticeLines.push(localizer(context.locale, "tools.image.notice_image_tags_tip_line"));
+    const displayPrompt = style ? imagePromptWithStyleName(context.locale, prompt, style.name) : prompt;
     await sendToolProgressNotice(
       context,
       isInpaintMode ? "image_editing" : "image_generation",
@@ -227,7 +230,7 @@ export async function executeNaiImage(
           context.locale,
           baseNoticeDescription,
           baseModelCodename,
-          prompt,
+          displayPrompt,
           localizer(context.locale, "tools.image.generating_footer"),
           extraNoticeLines,
         ),
@@ -267,6 +270,7 @@ export async function executeNaiImage(
       ...prefixTags("artist", artistRaw),
       ...prefixTags("location", locationRaw),
       ...styleTags,
+      ...(style ? [style.prompt] : []),
       ...resolvedModelTags,
     ];
 
@@ -379,9 +383,10 @@ export async function executeNaiImage(
     quotaSpent = true;
     context.abortSignal?.throwIfAborted();
     const filePrefix = isInpaintMode ? "nai_inpainted" : "nai_generated";
+    const recordedPrompt = style ? displayPrompt : normalizedPrompt;
     const preparedImage = await prepareGeneratedImage(
       imageBuffer,
-      normalizedPrompt,
+      recordedPrompt,
       context.locale,
       effectiveNegativePrompt,
     );
@@ -396,7 +401,7 @@ export async function executeNaiImage(
       attachmentFilename,
       Date.now() - startedAtMs,
       generationSource,
-      normalizedPrompt,
+      recordedPrompt,
       references.flatMap(({ identityName }) => (identityName ? [identityName] : [])),
       preparedImage.promptAttachment,
     );

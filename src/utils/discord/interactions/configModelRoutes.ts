@@ -1,4 +1,5 @@
-import type { ModalSubmitInteraction } from "discord.js";
+import { escapeMarkdown, type ModalSubmitInteraction } from "discord.js";
+import { IMAGE_STYLE_LIMIT } from "@/types/imageStyleSnippet";
 import { openImageModelPicker, saveImageModelPicker } from "@/utils/discord/interactions/imageModelPicker";
 import type { PanelAction } from "@/constants/panelActions";
 import type { ThinkingLevelValue } from "@/constants/thinkingLevels";
@@ -53,6 +54,7 @@ import {
   buildConfigFallbackSlotId,
   buildConfigGenerationModal,
   buildConfigImageTagsModal,
+  buildImageStyleModal,
   buildConfigLogitBiasAddModal,
   buildConfigLogitBiasGroupId,
   buildConfigLogitBiasManageModal,
@@ -100,10 +102,13 @@ export const CONFIG_MODEL_MODAL_OPEN_ACTIONS = new Set<ConfigPanelRoute["action"
   "fallback-provider-select",
   "model-provider-select",
   "image-tags-default-open",
+  "image-style-select",
   "nai-parameters-open",
 ]);
 
 export const CONFIG_MODEL_SELECT_ACTIONS = new Set<ConfigPanelRoute["action"]>([
+  "image-style-select",
+  "image-style-delete-select",
   "model-provider-select",
   "parameters-provider-select",
   "nai-preset-select",
@@ -123,6 +128,7 @@ export const CONFIG_MODEL_MODAL_SUBMIT_ACTIONS = new Set<ConfigPanelRoute["actio
   "fallback-submit",
   "model-modal-submit",
   "image-tags-default-submit",
+  "image-style-submit",
   "nai-parameters-submit",
 ]);
 
@@ -303,6 +309,18 @@ export async function handleConfigModelModalOpen(
         state.config.llm_stop_speaker_pattern_enabled ?? false,
       ),
     );
+    return true;
+  }
+
+  if (route.action === "image-style-select" && interaction.isStringSelectMenu()) {
+    const { styles, styleFingerprint } = await dependencies.loadImageGenerationView(state, locale);
+    const value = interaction.values[0];
+    const index = value === "add" ? styles.length : styles.findIndex((_, i) => String(i) === value);
+    if (scope.readStatus !== "fresh" || route.fp !== styleFingerprint || index < 0 || index >= IMAGE_STYLE_LIMIT) {
+      await replyPanelReceipt(interaction, staleReceipt(locale));
+      return true;
+    }
+    await dependencies.showModal(interaction, buildImageStyleModal(locale, nonce, route.fp, index, styles[index]));
     return true;
   }
 
@@ -1289,6 +1307,91 @@ async function handleImageGeneration(context: ConfigModelRouteContext): Promise<
   const locale = route.locale;
   const state = serverStateFromScope(context.scope);
   if (!state) return false;
+
+  if (
+    route.action === "image-style-submit" ||
+    route.action === "image-style-delete" ||
+    route.action === "image-style-delete-select" ||
+    route.action === "image-style-delete-confirm"
+  ) {
+    const view = await dependencies.loadImageGenerationView(state, locale);
+    const { styles, styleFingerprint } = view;
+    if (context.scope.readStatus !== "fresh" || ("fp" in route && route.fp !== styleFingerprint)) {
+      await baseRepaint(context, "image", { imageGenerationView: view, receipt: staleReceipt(locale) });
+      return true;
+    }
+    if (route.action === "image-style-delete" || route.action === "image-style-delete-select") {
+      const deleteStyle =
+        route.action === "image-style-delete"
+          ? "select"
+          : styles.findIndex((_, i) => String(i) === context.selectedValue);
+      await baseRepaint(
+        context,
+        "image",
+        !styles.length || deleteStyle === -1
+          ? { imageGenerationView: view, receipt: staleReceipt(locale) }
+          : { imageGenerationView: { ...view, deleteStyle } },
+      );
+      return true;
+    }
+
+    const modal = context.interaction as ModalSubmitInteraction;
+    const snippet =
+      route.action === "image-style-submit"
+        ? {
+            name: modal.fields.getTextInputValue(buildConfigModalFieldId("name", route.nonce)),
+            purpose: modal.fields.getTextInputValue(buildConfigModalFieldId("purpose", route.nonce)),
+            prompt: modal.fields.getTextInputValue(buildConfigModalFieldId("prompt", route.nonce)),
+          }
+        : null;
+    const result = await dependencies.modelOperations.changeImageStyle({
+      serverId: state.server_id,
+      serverDiscId: context.scope.serverDiscId,
+      styles,
+      index: route.index,
+      snippet,
+    });
+    let feedback: PanelReceipt;
+    switch (result.status) {
+      case "success":
+        recordModelAction(
+          context,
+          snippet ? "server-config.workspace.image-style.set" : "server-config.workspace.image-style.delete",
+        );
+        feedback = receipt(
+          locale,
+          "success",
+          snippet ? "commands.config.panel.image_style_saved" : "commands.config.panel.image_style_deleted",
+          snippet
+            ? "commands.config.panel.image_style_saved_detail"
+            : "commands.config.panel.image_style_deleted_detail",
+          { name: escapeMarkdown(result.name) },
+        );
+        break;
+      case "invalid":
+      case "duplicate":
+        feedback = receipt(
+          locale,
+          "error",
+          "commands.config.panel.invalid_input_heading",
+          result.status === "duplicate"
+            ? "commands.config.panel.image_style_duplicate"
+            : "commands.config.panel.image_style_invalid",
+        );
+        break;
+      case "no-changes":
+        feedback = noChangesReceipt(locale, "commands.config.panel.state_no_changes_detail");
+        break;
+      case "stale":
+        feedback = staleReceipt(locale);
+        break;
+      case "write-failed":
+        feedback = writeFailedReceipt(locale);
+        break;
+    }
+    await baseRepaint(context, "image", { receipt: feedback });
+    return true;
+  }
 
   if (route.action === "image-tags-default-submit") {
     const modal = context.interaction as ModalSubmitInteraction;

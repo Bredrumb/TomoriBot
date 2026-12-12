@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it, spyOn } from "bun:test";
 import type { Client } from "discord.js";
 import type { SavedProviderConfigRow, TomoriState } from "@/types/db/schema";
 import type { PanelReadStatus } from "@/types/discord/panel";
+import { IMAGE_STYLE_LIMIT, type ImageStyleSnippet } from "@/types/imageStyleSnippet";
 import * as tomoriStateCache from "@/utils/cache/tomoriStateCache";
 import { configRepository, llmModelRepo, llmOverrideRepo, llmProviderRepo } from "@/utils/db/repositories";
 import * as ragAvailability from "@/utils/db/ragAvailability";
@@ -22,6 +23,7 @@ import {
   CONFIG_NAI_PRESET_NEXT_VALUE,
   CONFIG_NAI_PRESET_PAGE_SIZE,
   computeNaiPresetFingerprint,
+  computeImageStyleFingerprint,
   type ConfigModelCapability,
 } from "@/utils/discord/configPanelCatalog";
 import {
@@ -167,6 +169,7 @@ function makeNaiPreset(name: string, target: "kayra" | "erato" = "kayra"): NaiPr
 }
 
 interface HarnessOptions {
+  styles?: ImageStyleSnippet[];
   isManager?: boolean;
   inGuild?: boolean;
   unavailable?: boolean;
@@ -336,7 +339,9 @@ function makeHarness(options: HarnessOptions = {}): Harness {
         randomizerEnabled: options.state?.config.model_randomizer_enabled ?? false,
         hasFallbacks: (options.state?.config.fallback_model_refs ?? []).length > 0,
       }),
-      loadImageGenerationView: () => ({
+      loadImageGenerationView: async (state) => ({
+        styles: options.styles ?? [],
+        styleFingerprint: computeImageStyleFingerprint(state.server_id, options.styles ?? []),
         positiveTags: ["masterpiece"],
         negativeTags: ["lowres"],
         sampler: "k_euler_ancestral",
@@ -2381,6 +2386,121 @@ describe("config models fallbacks and randomizer", () => {
 });
 
 describe("config models image generation", () => {
+  const style = {
+    name: "Rainy Afternoon",
+    purpose: "Misty city scenes",
+    prompt: "watercolor, {soft shading}\nKeep the paper texture.",
+  };
+  const locale = "en-US";
+
+  it("adds, reopens and renames a mixed-case style without changing the prompt", async () => {
+    const styles: ImageStyleSnippet[] = [];
+    const harness = makeHarness({ styles });
+    const save = spyOn(configRepository, "replaceImageStyleSnippets").mockImplementation(
+      async (_id, _previous, next) => {
+        styles.splice(0, styles.length, ...next);
+        return "success";
+      },
+    );
+    try {
+      for (const [value, name] of [
+        ["add", style.name],
+        ["0", "rainy afternoon"],
+      ]) {
+        const customId = buildConfigRouteId({
+          action: "image-style-select",
+          locale,
+          fp: computeImageStyleFingerprint(9, styles),
+        });
+        const select = makeInteraction({ customId, kind: "select", values: [value], harness });
+        await dispatch(harness, select);
+        expect(select.deferred).toBe(false);
+        const modal = harness.modals.at(-1) as {
+          custom_id: string;
+          components: Array<{ description: string; component: { value?: string; placeholder: string } }>;
+        };
+        for (const field of modal.components) {
+          expect(field.description.length).toBeGreaterThan(0);
+          expect(field.component.placeholder.length).toBeGreaterThan(0);
+        }
+        if (value === "0")
+          expect(modal.components.map(({ component }) => component.value)).toEqual([
+            style.name,
+            style.purpose,
+            style.prompt,
+          ]);
+        const fields = Object.fromEntries(
+          Object.entries({ ...style, name }).map(([key, value]) => [
+            buildConfigModalFieldId(key, "nonce1234567"),
+            value,
+          ]),
+        );
+        await dispatch(harness, makeInteraction({ customId: modal.custom_id, kind: "modal", fields, harness }));
+        expect(styles).toEqual([{ ...style, name }]);
+        const panel = harness.edits.at(-1);
+        const picker = buildConfigRouteId({
+          action: "image-style-select",
+          locale,
+          fp: computeImageStyleFingerprint(9, styles),
+        });
+        expect(selectOptionValues(panel, picker)).toEqual(["add", "0"]);
+        expect(renderedText(panel)).toContain(name);
+        expect(renderedText(panel)).not.toContain("watercolor");
+      }
+    } finally {
+      save.mockRestore();
+    }
+  });
+
+  it("requires a current confirmation before deleting the selected style", async () => {
+    const styles = [style, { ...style, name: "Dusk" }];
+    const harness = makeHarness({ styles });
+    const fp = computeImageStyleFingerprint(9, styles);
+    const save = spyOn(configRepository, "replaceImageStyleSnippets").mockResolvedValue("success");
+    try {
+      await dispatch(
+        harness,
+        makeInteraction({ customId: buildConfigRouteId({ action: "image-style-delete", locale }), harness }),
+      );
+      const pick = buildConfigRouteId({ action: "image-style-delete-select", locale, fp });
+      expect(selectOptionValues(harness.edits.at(-1), pick)).toEqual(["0", "1"]);
+      await dispatch(harness, makeInteraction({ customId: pick, kind: "select", values: ["1"], harness }));
+      const customId = buildConfigRouteId({ action: "image-style-delete-confirm", locale, fp, index: 1 });
+      expect(findComponentByCustomId(harness.edits.at(-1), customId)).toBeDefined();
+      expect(save).not.toHaveBeenCalled();
+      styles.reverse();
+      await dispatch(harness, makeInteraction({ customId, harness }));
+      expect(save).not.toHaveBeenCalled();
+      styles.reverse();
+      await dispatch(harness, makeInteraction({ customId, harness }));
+      expect(save).toHaveBeenCalledWith(9, styles, [style]);
+    } finally {
+      save.mockRestore();
+    }
+  });
+
+  it("rejects duplicate names regardless of case, empty prompts and additions above the limit", async () => {
+    const save = spyOn(configRepository, "replaceImageStyleSnippets");
+    const input = { serverId: 9, serverDiscId: "guild-1", styles: [style], index: 1 };
+    try {
+      for (const [snippet, status] of [
+        [{ ...style, name: style.name.toLowerCase() }, "duplicate"],
+        [{ ...style, name: "Misty", prompt: "  " }, "invalid"],
+        [{ ...style, purpose: `sk-${"x".repeat(32)}` }, "invalid"],
+      ] as const) {
+        expect((await configModelOperations.changeImageStyle({ ...input, snippet })).status).toBe(status);
+      }
+      const styles = Array.from({ length: IMAGE_STYLE_LIMIT }, (_, i) => ({ ...style, name: `Style ${i}` }));
+      expect(
+        (await configModelOperations.changeImageStyle({ ...input, styles, index: styles.length, snippet: style }))
+          .status,
+      ).toBe("stale");
+      expect(save).not.toHaveBeenCalled();
+    } finally {
+      save.mockRestore();
+    }
+  });
+
   it("restores the built-in defaults when the tag modal is submitted empty", async () => {
     const update = spyOn(configRepository, "updateNovelaiImagegenConfig").mockResolvedValue(true);
     const result = await configModelOperations.setImageDefaultTags({
@@ -2555,10 +2675,15 @@ describe("config models view loaders", () => {
     providers.mockRestore();
   });
 
-  it("renders effective NovelAI values rather than the stored nulls", () => {
-    const view = loadConfigImageGenerationView(makeState(), "en-US");
-    expect(view.sampler.length).toBeGreaterThan(0);
-    expect(Number(view.steps)).toBeGreaterThan(0);
+  it("renders effective NovelAI values rather than the stored nulls", async () => {
+    const load = spyOn(configRepository, "loadImageStyleSnippets").mockResolvedValue([]);
+    try {
+      const view = await loadConfigImageGenerationView(makeState(), "en-US");
+      expect(view.sampler.length).toBeGreaterThan(0);
+      expect(Number(view.steps)).toBeGreaterThan(0);
+    } finally {
+      load.mockRestore();
+    }
   });
 
   it("expands one provider into one entry per option page for the fallback selector", async () => {
