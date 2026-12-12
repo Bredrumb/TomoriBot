@@ -390,6 +390,11 @@ not restart production. A manual run always deploys. A successful production dep
 tag, so a failed deploy does not block the next push of the same version. An existing GitHub
 Release is reused rather than published again.
 
+When the version gate selects a deployment, `preflight` joins the target tailnet and checks
+the SSH server's Ed25519 key against the pinned key without logging in. If either check fails,
+the workflow stops before quality checks, image builds or publishing. The `deploy` job joins
+again on a fresh runner, so its credentials must remain valid through the build.
+
 Restrict updates to `release` to the operator. Only that branch may use the `production` and
 `hetzner-staging` GitHub environments. Any workflow on it can request the environment's secrets.
 Production has no required reviewers, so a version-bumping push deploys without further approval.
@@ -469,7 +474,8 @@ commit and allowed image repositories before using the request.
    with `tailscale lock sign "$AUTH_KEY"`. Keep the input and output out of shell history and logs.
    Set a reminder before [expiry](https://tailscale.com/kb/1085/auth-keys#key-expiry) (at most
    90 days). Generate and sign a replacement, update the secret, then revoke the old key.
-   An expired key prevents new deploy jobs from joining the tailnet.
+   If the key expires, replace it and re-run all jobs on the current `release` tip. The host
+   requires the publish job and deployment artifact from the same attempt.
 9. Set the following values in the target GitHub environment only. Read the host key over
    the verified operator connection.
 

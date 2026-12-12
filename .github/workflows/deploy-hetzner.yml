@@ -56,9 +56,42 @@ jobs:
             echo "deploy=false" >> "$GITHUB_OUTPUT"
           fi
 
-  code-quality:
+  preflight:
     needs: gate
     if: needs.gate.outputs.deploy == 'true'
+    runs-on: ubuntu-24.04-arm
+    environment:
+      name: ${{ inputs.target || 'production' }}
+      deployment: false
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - &connect-tailnet
+        name: Connect to Tailscale
+        uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c
+        with:
+          authkey: ${{ secrets.HETZNER_TAILSCALE_AUTHKEY }}
+          statedir: /tmp/tailscale-state/
+          ping: ${{ secrets.HETZNER_DEPLOY_SSH_HOST }}
+          log-mode: quiet
+          use-cache: "false"
+      - name: Verify the deployment host's SSH key
+        env:
+          HOST: ${{ secrets.HETZNER_DEPLOY_SSH_HOST }}
+          HOST_KEY: ${{ vars.HETZNER_DEPLOY_SSH_HOST_KEY }}
+        run: |
+          set -euo pipefail
+          if ! key=$(ssh-keyscan -T 10 -t ed25519 "$HOST" 2>/dev/null | cut -d' ' -f2-) || [[ -z "$key" ]]; then
+            echo "::error::Cannot reach SSH over Tailscale. Check the deployment host and TCP 22 access."
+            exit 1
+          fi
+          if [[ "$key" != "$HOST_KEY" ]]; then
+            echo "::error::The deployment host key does not match HETZNER_DEPLOY_SSH_HOST_KEY."
+            exit 1
+          fi
+
+  code-quality:
+    needs: preflight
     uses: ./.github/workflows/ci.yml
 
   build-image:
@@ -173,13 +206,7 @@ jobs:
     timeout-minutes: 180
     permissions: {}
     steps:
-      - uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c
-        with:
-          authkey: ${{ secrets.HETZNER_TAILSCALE_AUTHKEY }}
-          statedir: /tmp/tailscale-state/
-          ping: ${{ secrets.HETZNER_DEPLOY_SSH_HOST }}
-          log-mode: quiet
-          use-cache: "false"
+      - *connect-tailnet
       - name: Request a verified deployment
         env:
           RUN_ID: ${{ github.run_id }}
