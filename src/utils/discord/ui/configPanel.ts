@@ -112,7 +112,7 @@ import { escapeDiscordMarkdown } from "@/utils/text/discordMarkdown";
 import { statusNote } from "@/utils/discord/ui/statusTitle";
 import { localizer, resolveDescription } from "@/utils/text/localizer";
 import { normalizeTriggerWord } from "@/utils/text/triggerWords";
-import { buildSlugMap } from "@/utils/text/slugifyLabel";
+import { renderPersonaStmPreview } from "@/utils/discord/ui/personaStm";
 import {
   DISCORD_BUTTON_LABEL_MAX,
   DISCORD_MESSAGE_TEXT_DISPLAY_TOTAL_MAX,
@@ -1937,19 +1937,6 @@ ${withLinePrefix(
     },
   );
 
-  const categoryRows = view?.stmCategories ?? [];
-  const slugMap = buildSlugMap(categoryRows);
-  const isCategoryMode = !(categoryRows.length === 1 && categoryRows[0]?.label.toLowerCase() === "summary");
-  const entry = view?.stmEntry;
-  const stmSections: string[] = [];
-  if (isCategoryMode) {
-    for (const [slug, label] of slugMap) {
-      const value = entry?.categories?.[slug]?.trim();
-      if (value) stmSections.push(`**${label}:**\n${value}`);
-    }
-  } else if (entry?.summary?.trim()) {
-    stmSections.push(entry.summary.trim());
-  }
   const channelText = view?.channelId
     ? localizer(locale, "commands.config.panel.stm_active_channel", { channel: `<#${view.channelId}>` })
     : localizer(locale, "commands.config.panel.stm_no_channel");
@@ -2017,10 +2004,7 @@ ${conditioningLines.join("\n")}`,
   if (conditioningFooterDisplay) fixedTextLength += measureFormattedPanelTextLength(conditioningFooterDisplay);
   const personaMemoryStmBudget = Math.max(0, baseAllowance - fixedTextLength);
 
-  const stmContent =
-    stmSections.length > 0
-      ? renderFencedPreview(locale, stmSections.join("\n\n"), { budget: personaMemoryStmBudget })
-      : `> ${localizer(locale, "commands.config.panel.stm_empty")}`;
+  const stmContent = renderPersonaStmPreview(locale, view, personaMemoryStmBudget);
   components.push(
     {
       type: ComponentType.TextDisplay,

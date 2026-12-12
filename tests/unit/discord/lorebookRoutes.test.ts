@@ -229,6 +229,11 @@ function createDependencies(
     },
     getStmEntries: async () => [],
     preWarmServerStm: async () => {},
+    loadPersonaStmView: async () => {
+      throw new Error("Unexpected STM read");
+    },
+    editStm: async () => ({ status: "write-failed" }),
+    showStmEditModal: async () => {},
     operations: {
       add: async () => ({ status: "write-failed" }),
       addBatch: async () => ({ status: "write-failed" }),
