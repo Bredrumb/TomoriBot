@@ -15,6 +15,8 @@ export default {
       missing_sample: `未为此请求配置语音样本。`,
       sample_read_failed: `无法读取存储的语音样本。`,
       script_too_long: `语音脚本超出了所选语音模型的长度上限。`,
+      reference_transcript_required:
+        "Breeze需要与参考片段里的原话逐字一致的文本。请让服务器管理员重新添加样本，附上参考文本，再把样本指定给该人格。",
       output_too_large: `语音模型的响应超出了大小上限。`,
       cancelled: `此工具请求已取消。`,
       model_error: `提供方拒绝了为此工具请求选择的模型。`,

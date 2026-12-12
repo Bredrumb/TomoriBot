@@ -213,6 +213,8 @@ export default {
       routing_text: `テキスト`,
       routing_vision: `ビジョン`,
       routing_embedding: `埋め込み`,
+      image_models_description:
+        "チェックを入れたモデルは個人のAPIキーで使います。すべてのチェックを外すと、許可されている場合はサーバーのモデルを使います。",
       routing_image_standard: `標準画像`,
       routing_image_nai: `NovelAI 画像`,
       routing_video: `動画`,

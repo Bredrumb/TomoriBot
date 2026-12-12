@@ -122,6 +122,8 @@ export default {
       channel_not_whitelisted: `這個伺服器啟用了白名單限制。**畫出目前的場景** 模式的 \`/generate image\` 只能在白名單頻道、由具備白名單身分組的成員使用，而且只能用於這個頻道允許的人格。`,
       persona_access_blocked: `依你目前的白名單權限與個人聚光燈設定，這個頻道的 **畫出目前的場景** 模式沒有可用於 \`/generate image\` 的人格。`,
       no_backend_title: `沒有可用的圖片後端`,
+      no_backend_description:
+        "請在**/config**或**/personal config**的**模型** > **切換模型** > **變更可用的圖片模型**中選擇模型，或直接在指令中指定模型。",
       planner_unavailable_title: `沒有可用的規劃模型`,
       planner_unavailable_description: `我找不到目前供應商支援結構化輸出的模型，所以現在無法規劃場景圖片。`,
       planner_failed_title: `場景規劃失敗`,

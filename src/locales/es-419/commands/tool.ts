@@ -121,6 +121,8 @@ Tengo funciones integradas para ayudar a reducir los costos de abusadores o spam
       channel_not_whitelisted: `Este servidor tiene restricciones de lista blanca activas. \`/generate image\` en el modo **Dibujar lo que está pasando ahora** solo puede usarse en canales permitidos por miembros con roles permitidos, y solo con personas permitidas en este canal.`,
       persona_access_blocked: `Tus permisos de lista blanca actuales y la configuración de enfoques personales no dejan ninguna persona disponible para \`/generate image\` en el modo **Dibujar lo que está pasando ahora** en este canal.`,
       no_backend_title: `Sin backend de imágenes disponible`,
+      no_backend_description:
+        "En **/config** o **/personal config**, elige un modelo en **Modelos** > **Cambiar modelos** > **Cambiar modelos de imagen permitidos**. También puedes indicar el modelo en el comando.",
       planner_unavailable_title: `Sin modelo de planificación disponible`,
       planner_unavailable_description: `No pude encontrar un modelo de salida estructurada para el proveedor actual, por lo que no puedo planificar una imagen de escena en este momento.`,
       planner_failed_title: `Planificación de escena fallida`,

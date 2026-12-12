@@ -2,7 +2,6 @@
 title: "Tạo hình ảnh"
 sidebar:
   order: 1
-aiGenerated: true
 ---
 
 TomoriBot có thể tạo hình ảnh từ mô tả hoặc chỉnh sửa hình ảnh tham chiếu. Hãy hỏi cô ấy trong cuộc trò chuyện hoặc sử dụng
@@ -37,6 +36,24 @@ Mọi nguồn thẻ đều có thể được chỉnh sửa tại chỗ bằng m
 - **`/config` > `Persona` > `Chi tiết tạo hình ảnh`**: thẻ `Ngoại hình` của người được chọn (trông cô ấy như thế nào). Yêu cầu quyền Quản lý máy chủ.
 - **`/personal config`**: thẻ xuất hiện của riêng bạn, được áp dụng bất cứ khi nào thế hệ hình ảnh tham chiếu đến bạn. Theo dõi bạn trên mọi máy chủ (xem [Cá nhân hóa](/vi/features/knowledge/personalization/)).
 - **`/config` > `Model` > `Mặc định tạo hình ảnh`**: sử dụng `Sửa tích cực` và `Sửa tiêu cực` để đặt các thẻ mặc định được thêm vào hoặc loại bỏ khỏi mọi thế hệ. Thẻ phủ định chỉ áp dụng khi phần phụ trợ hỗ trợ lời nhắc phủ định. Việc gửi một ô trống sẽ đặt lại các giá trị mặc định tích hợp sẵn.
+
+## Mẫu phong cách
+<!-- anchor: style-snippets -->
+
+Bạn có thể yêu cầu TomoriBot dùng một phong cách đã lưu bằng cách nêu tên mẫu, chẳng hạn
+“Vẽ một sân ga yên tĩnh theo phong cách Chiều mưa.” TomoriBot cũng có thể tự chọn mẫu dựa
+vào mô tả. Với mỗi ảnh, TomoriBot dùng một mẫu và thêm nội dung của mẫu vào các thẻ tích cực
+mặc định của máy chủ. Tính năng này hoạt động cả khi bạn yêu cầu vẽ trong cuộc trò chuyện
+lẫn khi TomoriBot tự động tạo ảnh.
+
+Người quản lý máy chủ có thể lưu tối đa 24 mẫu phong cách trong
+`/config` > `Model` > `Mặc định tạo hình ảnh`. Mọi người trên máy chủ đều có thể dùng các mẫu này.
+TomoriBot giữ nguyên cách viết hoa khi lưu tên mẫu nhưng không phân biệt chữ hoa và chữ thường
+khi tìm mẫu, nên `Chiều mưa` và `chiều mưa` đều chỉ cùng một phong cách.
+
+Model trò chuyện thấy tên và mục đích của từng mẫu. Nhà cung cấp dịch vụ tạo ảnh nhận các thẻ
+hoặc đoạn văn của mẫu đã chọn. Người quản lý máy chủ có thể xem toàn bộ nội dung mẫu trong
+trình chỉnh sửa và tệp xuất cấu hình.
 
 ## Tra cứu thẻ
 <!-- anchor: tag-lookup -->

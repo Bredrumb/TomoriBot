@@ -33,6 +33,23 @@ export default {
       turn_limit: `Phản hồi này đã có tin nhắn thoại rồi. Hãy tiếp tục bằng văn bản.`,
     },
     generate_image: {
+      disabled: "Máy chủ này đã tắt tính năng tạo ảnh.",
+      invalid: "Kiểm tra các tham số tạo ảnh rồi thử lại. {details}",
+      missing_requester: "Mình không xác định được ai đã yêu cầu tạo ảnh.",
+      unavailable:
+        "Mình không tải được model tạo ảnh nào. Hãy kiểm tra các model tạo ảnh được phép dùng trong mục Model.",
+      select_model: "Chọn một trong các model tạo ảnh hiện có sau đây. {models}",
+      style_unavailable: "Mẫu phong cách này không khả dụng. Hãy chọn một phong cách đã lưu hoặc bỏ qua style_snippet.",
+      style_read_failed: "Mình không tải được các phong cách ảnh đã lưu. Hãy thử lại.",
+      incompatible: "Kiểm tra {parameter} của model đã chọn. Hãy sửa yêu cầu rồi thử lại.",
+      alternatives: "Các model sau hỗ trợ những tùy chọn bạn yêu cầu. {models}",
+      missing_media: "Với edit.media_id, hãy chọn một ID phương tiện trong cuộc trò chuyện này.",
+      invalid_reference:
+        "Mình không dùng được ảnh bạn yêu cầu. Hãy kiểm tra tên, nguồn, ID phương tiện và số thứ tự ảnh.",
+      references_too_large:
+        "Các ảnh đã chọn vượt quá giới hạn dung lượng. Hãy giảm số lượng ảnh tham chiếu hoặc dùng ảnh nhỏ hơn.",
+      reference_limit: "Dùng tối đa {count} ảnh tham chiếu.",
+      notice_mask: "Mặt nạ: `{target}`",
       quota_exceeded_generic: `Đã vượt quá hạn mức tạo ảnh.`,
       user_quota_exceeded: `Bạn đã đạt hạn mức tạo ảnh hàng ngày. {reset_info}`,
       serverwide_quota_exceeded: `Máy chủ này đã đạt hạn mức tạo ảnh cho khoảng thời gian này. {reset_info}`,
@@ -58,6 +75,12 @@ export default {
       no_google_api_key: `Inpainting yêu cầu thông tin xác thực nhà cung cấp Google đã lưu để phân đoạn hình ảnh. Thêm thông tin bằng \`/providers\`, hoặc chuyển sang nhà cung cấp Google.`,
       model_not_configured: `Tính năng tạo ảnh NovelAI hiện đang tắt. Hãy chọn một model ảnh NovelAI bằng \`/config\` > Models > Switch Models trước.`,
       characters_require_v4: `Định vị nhân vật yêu cầu model diffusion NovelAI V4 trở lên.`,
+      invalid_edit:
+        "Để dùng inpainting của NovelAI, hãy chọn model V4 hoặc V4.5 của máy chủ rồi chỉ định ảnh gốc và vùng cần sửa. Bỏ prompt nhân vật và các ảnh tham chiếu bổ sung.",
+      unsupported_reference: "Chọn model đã bật Precise Reference. Để tham chiếu trang phục, bạn cần dùng NovelAI V5.",
+      debug_mask:
+        'NovelAI đã phát hiện {count} vùng cho "{target}". Ảnh đầu tiên hiển thị các vùng đó, ảnh thứ hai hiển thị mặt nạ.',
+      sent: "Ảnh đã có trong cuộc trò chuyện trên Discord (ID tin nhắn {id}). Chỉ tạo thêm ảnh khi người dùng yêu cầu.",
     },
     search: {
       category_search_title: `🔍 Đang tìm {category} cho \`{query}\`...`,
@@ -184,6 +207,7 @@ export default {
       notice_outpaint_direction_line: `**Hướng outpaint:** {direction}`,
       notice_reference_line: `Tham chiếu: {message_url}`,
       notice_character_prompt_line: `**Nhân vật {index}:** {prompt}`,
+      style_snippet: "Mẫu phong cách: {name}",
       notice_image_tags_tip_line: `Mẹo: Dùng lệnh \`image-tags\` để nhân vật nhất quán hơn.`,
       notice_avatar_reference_line: `Tham chiếu avatar: {name}.`,
       notice_character_reference_line: `Ảnh tham chiếu nhân vật: {name}.`,

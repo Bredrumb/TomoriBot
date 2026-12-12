@@ -35,6 +35,23 @@ export default {
       turn_limit: `この返信にはすでにボイスメッセージがあります。テキストで続けてください。`,
     },
     generate_image: {
+      disabled: "このサーバーでは画像生成が無効になっています。",
+      invalid: "画像生成の引数を確認し、もう一度お試しください。{details}",
+      missing_requester: "誰が画像の生成を依頼したのか確認できませんでした。",
+      unavailable:
+        "使用できる画像モデルを読み込めませんでした。「モデル」で「利用可能な画像モデル」を確認してください。",
+      select_model: "次の利用可能な画像モデルから1つ選んでください。{models}",
+      style_unavailable:
+        "そのスタイルスニペットは使えません。保存済みのスタイルを選ぶか、style_snippetを省略してください。",
+      style_read_failed: "保存済みの画像スタイルを読み込めませんでした。もう一度お試しください。",
+      incompatible: "選んだモデルの{parameter}を確認し、リクエストを修正してもう一度お試しください。",
+      alternatives: "次のモデルが指定されたオプションに対応しています。{models}",
+      missing_media: "edit.media_idには、この会話に含まれるメディアのIDを指定してください。",
+      invalid_reference: "指定された画像を使えませんでした。名前、取得元、メディアID、画像番号を確認してください。",
+      references_too_large:
+        "選んだ画像のサイズが上限を超えています。参照画像の枚数を減らすか、より小さな画像をお試しください。",
+      reference_limit: "参照画像は{count}枚まで指定できます。",
+      notice_mask: "マスク：`{target}`",
       quota_exceeded_generic: `画像生成クォータを超過しました。`,
       user_quota_exceeded: `日次画像生成クォータに達しました。{reset_info}`,
       serverwide_quota_exceeded: `このサーバーはこの期間の画像生成クォータに達しました。{reset_info}`,
@@ -60,6 +77,12 @@ export default {
       no_google_api_key: `インペインティングには画像セグメンテーション用のGoogleプロバイダー認証情報が必要です。\`/providers\` で追加するか、Googleプロバイダーに切り替えてください。`,
       model_not_configured: `現在、NovelAI画像生成は無効です。まず \`/config\` > モデル > モデルの切り替え でNovelAI画像モデルを選択してください。`,
       characters_require_v4: `キャラクター配置にはNovelAI V4以降の拡散モデルが必要です。`,
+      invalid_edit:
+        "NovelAIでインペイントするには、サーバーのV4またはV4.5モデルを選び、元の画像と編集する範囲を指定してください。キャラクタープロンプトや追加の参照画像は省いてください。",
+      unsupported_reference: "Precise Referenceが有効なモデルを選んでください。衣装の参照にはNovelAI V5が必要です。",
+      debug_mask:
+        "NovelAIが「{target}」に該当する領域を{count}か所検出しました。1枚目の画像は検出した領域、2枚目はマスクを示しています。",
+      sent: "画像はすでにDiscordのチャットに投稿されています（メッセージID：{id}）。ユーザーから依頼があった場合にのみ、もう1枚生成してください。",
     },
     search: {
       category_search_title: `🔍 {category}で \`{query}\` を検索中...`,
@@ -186,6 +209,7 @@ export default {
       notice_outpaint_direction_line: `**アウトペイント方向:** {direction}`,
       notice_reference_line: `参照元: {message_url}`,
       notice_character_prompt_line: `**キャラクター {index}:** {prompt}`,
+      style_snippet: "スタイルスニペット：{name}",
       notice_image_tags_tip_line: `ヒント: \`image-tags\` コマンドでPhysical Appearanceタグを保存すると、キャラクターの一貫性が上がります。`,
       notice_avatar_reference_line: `アバター参照: {name}。`,
       notice_character_reference_line: `キャラクターリファレンス: {name}。`,

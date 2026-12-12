@@ -122,6 +122,8 @@ Mình có các tính năng tích hợp sẵn để giúp giảm chi phí từ ng
       channel_not_whitelisted: `Máy chủ này có giới hạn danh sách trắng đang bật. \`/generate image\` ở chế độ **Vẽ những gì đang diễn ra** chỉ có thể được dùng trong các kênh trong danh sách trắng bởi thành viên có vai trò trong danh sách trắng, và chỉ với các persona được phép trong kênh này.`,
       persona_access_blocked: `Quyền trong danh sách trắng và cài đặt spotlight cá nhân hiện tại không còn persona nào khả dụng cho \`/generate image\` ở chế độ **Vẽ những gì đang diễn ra** trong kênh này.`,
       no_backend_title: `Không có backend tạo ảnh khả dụng`,
+      no_backend_description:
+        "Trong **/config** hoặc **/personal config**, vào **Model** > **Chuyển đổi model** > **Chọn model tạo ảnh được phép dùng** để chọn model hoặc chỉ định model ngay trong lệnh.",
       planner_unavailable_title: `Không có model lập kế hoạch khả dụng`,
       planner_unavailable_description: `Mình không tìm thấy model structured-output nào cho nhà cung cấp hiện tại, nên hiện tại không thể lập kế hoạch ảnh bối cảnh.`,
       planner_failed_title: `Lập kế hoạch bối cảnh thất bại`,

@@ -212,6 +212,8 @@ export default {
       routing_text: `文本`,
       routing_vision: `视觉`,
       routing_embedding: `嵌入`,
+      image_models_description:
+        "我会用你的个人密钥调用勾选的模型。取消全部勾选后，如果服务器允许，我会使用服务器的模型。",
       routing_image_standard: `标准图像`,
       routing_image_nai: `NovelAI 图像`,
       routing_video: `视频`,

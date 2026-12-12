@@ -15,6 +15,8 @@ export default {
       missing_sample: `未為此請求設定語音樣本。`,
       sample_read_failed: `無法讀取儲存的語音樣本。`,
       script_too_long: `語音腳本超出所選語音模型的長度上限。`,
+      reference_transcript_required:
+        "Breeze需要參考音訊的完整逐字稿。請伺服器管理員把樣本連同逐字稿再新增一次，並指派給人格。",
       output_too_large: `語音模型的回應超過大小上限。`,
       cancelled: `此工具請求已取消。`,
       model_error: `供應商拒絕了為此工具請求選用的模型。`,

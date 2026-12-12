@@ -116,6 +116,8 @@ Eu tenho recursos integrados para ajudar a reduzir custos de abusadores ou spamm
       channel_not_whitelisted: `Este servidor tem restrições de lista de permissões ativas. \`/generate image\` no modo **Draw what's happening now** só pode ser usado em canais permitidos por membros com cargos permitidos, e apenas com personas permitidas neste canal.`,
       persona_access_blocked: `Suas permissões atuais e configurações de destaque pessoal não deixam nenhuma persona disponível para \`/generate image\` no modo **Draw what's happening now** neste canal.`,
       no_backend_title: `Nenhum Backend de Imagem Disponível`,
+      no_backend_description:
+        "Em **/config** ou **/personal config**, escolha um modelo em **Modelos** > **Trocar Modelos** > **Alterar modelos de imagem permitidos** ou informe o modelo no comando.",
       planner_unavailable_title: `Nenhum Modelo de Planejamento Disponível`,
       planner_unavailable_description: `Não consegui encontrar um modelo de saída estruturada para o provedor atual, então não posso planejar uma imagem de cena agora.`,
       planner_failed_title: `Falha no Planejamento de Cena`,

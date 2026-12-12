@@ -219,6 +219,8 @@ TomoriBot sẽ xem bạn như người dùng mới từ tin nhắn tiếp theo.`
       routing_text: `Văn bản`,
       routing_vision: `Thị giác`,
       routing_embedding: `Embedding`,
+      image_models_description:
+        "Mình dùng khóa riêng của bạn cho model đã chọn. Bỏ chọn hết để dùng model máy chủ nếu được phép.",
       routing_image_standard: `Hình ảnh tiêu chuẩn`,
       routing_image_nai: `Hình ảnh NovelAI`,
       routing_video: `Video`,

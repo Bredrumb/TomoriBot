@@ -32,6 +32,7 @@ export default {
         orientation_choice_landscape: `横版`,
         orientation_choice_square: `方形`,
         character_reference_label: `角色参考`,
+        character_reference_modal_description: "V4.5和V5支持用一张图作为角色和风格参考，需额外消耗 5 点Anlas。",
         success_title: `NovelAI 图像生成完成`,
         field_model: `模型`,
         field_generation_time: `生成耗时`,
@@ -42,6 +43,9 @@ export default {
         no_api_key_description: `这个服务器没有可用的 NovelAI 提供方凭据。请用 \`/providers\` 保存，或把主提供方切换为 NovelAI。`,
         invalid_reference_title: `角色参考无效`,
         invalid_reference_description: `角色参考必须是 NovelAI 能读取的有效图像附件。`,
+        character_reference_requires_v4_title: "需要V4.5或V5模型",
+        character_reference_requires_v4_description:
+          "**{model}** 无法使用参考图。请选择NovelAI V4.5或V5模型，或移除参考图。",
         auth_error_title: `NovelAI 认证失败`,
         auth_error_description: `NovelAI 拒绝了这个图像请求。请检查 API 密钥和订阅状态后重试。`,
         quota_error_title: `NovelAI 生成配额已用完`,

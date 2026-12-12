@@ -37,6 +37,22 @@ Cada fonte de tag pode ser editada no local com um modal pré-preenchido:
 - **`/personal config`**: suas próprias tags de aparência, aplicadas sempre que uma geração de imagem fizer referência a você. Acompanha você em todos os servidores (consulte [Personalização](/pt-BR/features/knowledge/personalization/)).
 - **`/config` > `Modelos` > `Padrões de Geração de Imagem`**: use `Editar Positivas` e `Editar Negativas` para definir tags padrão adicionadas ou excluídas de cada geração. Tags negativas só se aplicam quando o back-end oferece suporte a prompts negativos. O envio de uma caixa vazia redefine os padrões integrados.
 
+## Estilos salvos
+<!-- anchor: style-snippets -->
+
+Peça um estilo salvo pelo nome, por exemplo, “Desenhe uma estação tranquila no estilo Tarde de chuva.”
+TomoriBot também pode escolher um estilo pela descrição. Para cada imagem, ela acrescenta o trecho
+de prompt de um único estilo às tags positivas padrão do servidor. Isso funciona tanto no chat
+quanto na geração automática de imagens.
+
+Quem tem a permissão Gerenciar Servidor pode salvar até 24 estilos em `/config` > `Modelos` >
+`Padrões de Geração de Imagem`. Qualquer pessoa no servidor pode usá-los. TomoriBot preserva as
+maiúsculas e minúsculas do nome, mas reconhece `Tarde de chuva` e `tarde de chuva` como o mesmo estilo.
+
+O modelo de chat vê o nome e a finalidade de cada estilo. O provedor de imagens recebe as tags ou
+o texto do estilo escolhido. Quem tem a permissão Gerenciar Servidor pode ler o texto completo no
+editor e nos arquivos de configuração exportados.
+
 ## Busca de Tags
 <!-- anchor: tag-lookup -->
 

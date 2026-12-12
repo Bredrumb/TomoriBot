@@ -121,6 +121,7 @@ export default {
       "ollama-native": `Ollama`,
       comfyui: `ComfyUI`,
       "tts-clone": `Clon TTS`,
+      "breeze-tts-2": "Breeze TTS 2 (C++)",
       "openai-compatible-transcription": `Transcripción compatible con OpenAI`,
     },
     api_style_descriptions: {
@@ -130,6 +131,7 @@ export default {
       "ollama-native": `Usa la raíz simple de Ollama, como http://localhost:11434.`,
       comfyui: `Usa la raíz de ComfyUI, como http://localhost:8188.`,
       "tts-clone": `Usa la raíz del servidor TTS; /synthesize se agrega automáticamente.`,
+      "breeze-tts-2": "Usa la raíz de breeze-server para clonar y diseñar voces e incluir indicaciones en el texto.",
       "openai-compatible-transcription": `Incluye la raíz de la API, como http://localhost:11434/v1.`,
     },
     endpoint_added: `Punto de conexión personalizado agregado`,
@@ -188,6 +190,14 @@ export default {
     model_compat_label: `Compatibilidades de finalización de chat`,
     model_compat_description: `Ajustes de formato y protocolo para backends estrictos. Déjalo desactivado salvo si hace falta.`,
     model_image_supports_label: `Capacidades de imagen`,
+    model_image_purpose_label: "Uso y descripción",
+    model_image_purpose_description:
+      "Indica cuándo debe elegir el bot este modelo. El modelo de chat recibirá este texto.",
+    model_image_purpose_example: "Para editar fotos sin cambiar los rostros ni la ropa.",
+    model_image_saved:
+      "Guardé {model}. Elige qué modelos de imagen puede usar el bot en la sección Modelos de tu configuración.",
+    model_image_credential:
+      "Quita las claves de API del nombre y la descripción del modelo. Escríbelas solo en el campo de clave de API del proveedor.",
     model_image_request_format_label: `Formato de solicitud de imagen`,
     model_image_request_format_description: `Elige el formato de API que acepta este modelo de imagen.`,
     image_request_formats: {
