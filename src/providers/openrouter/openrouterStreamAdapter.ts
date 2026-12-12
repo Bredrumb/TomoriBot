@@ -2349,6 +2349,7 @@ export class OpenrouterStreamAdapter extends BaseStreamAdapter {
                       contentParts.push({
                         type: "text",
                         text: buildGifToolHint({
+                          mediaId: part.mediaId,
                           messageId: item.messageId,
                           messageIdMap,
                           subject: "inline GIF data",
@@ -2406,6 +2407,7 @@ export class OpenrouterStreamAdapter extends BaseStreamAdapter {
                       contentParts.push({
                         type: "text",
                         text: buildGifToolHint({
+                          mediaId: part.mediaId,
                           messageId: item.messageId,
                           messageIdMap,
                           subject: "a GIF",

@@ -49,16 +49,18 @@ describe("shared GIF context placeholders", () => {
     const hint = buildGifToolHint({ messageId: "m-1", messageIdMap, subject: "a GIF" });
 
     expect(registered).toEqual([{ messageId: "m-1", kind: "media" }]);
-    expect(hint).toBe(
-      "[System: This message (ID: media-m-1) contains a GIF. Use process_gif tool with this message ID to process it if needed for context.]",
-    );
+    expect(hint).toContain("(media-m-1)");
+    expect(hint).toContain("process_gif");
+    const reply = buildGifToolHint({ mediaId: "media_3", messageId: "reply", messageIdMap, subject: "a GIF" });
+    expect(reply).toContain("(media_3)");
+    expect(registered).toHaveLength(1);
   });
 
   it("falls back to an unknown ID when the context item carries no message ID", () => {
     const hint = buildGifToolHint({ subject: "inline GIF data" });
 
-    expect(hint).toContain("(ID: unknown)");
-    expect(hint).toContain("contains inline GIF data");
+    expect(hint).toContain("(unknown)");
+    expect(hint).toContain("inline GIF data");
   });
 });
 

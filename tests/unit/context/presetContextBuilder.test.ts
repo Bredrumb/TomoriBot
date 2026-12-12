@@ -224,6 +224,8 @@ describe("reassembleWithPreset", () => {
           mimeType: "image/png",
           fallbackUri: "https://fallback.example/image.png",
           mediaId: "media_1",
+          source: { kind: "sender", name: "Alice" },
+          imageIndex: 1,
           withinWindow: true,
           filename: "image.png",
         },

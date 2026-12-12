@@ -952,6 +952,7 @@ export class VertexStreamAdapter extends BaseStreamAdapter {
                 } else {
                   geminiParts.push({
                     text: buildGifToolHint({
+                      mediaId: part.mediaId,
                       messageId: item.messageId,
                       messageIdMap,
                       subject: "a GIF",

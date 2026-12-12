@@ -8,7 +8,7 @@ import { buildLorebookContextItems } from "@/modules/lorebooks/runtime/contextIt
 import { buildUncensorInjectionText } from "@/utils/text/uncensor";
 import { createToolPromptMacroResolver, resolvePromptCapabilityValues } from "@/utils/tools/toolPromptMacros";
 import { ContextItemTag, type StructuredContextItem } from "@/types/misc/context";
-import { appendDialogueHistoryContext, DOCUMENT_HINT_TEMPLATE, STICKER_HINT_TEMPLATE } from "./dialogueHistory";
+import { appendDialogueHistoryContext, DOCUMENT_HINT_TEMPLATE } from "./dialogueHistory";
 import { convertMentions as convertMentionsBase, type MentionMemo } from "./mentionNormalizer";
 import { buildServerMemoryContextItem, buildShortTermMemoryContext } from "./memories";
 import { buildParticipantContextItems } from "./participants";
@@ -288,14 +288,6 @@ export async function buildContextNative(params: BuildContextParams): Promise<Na
     convertMentions,
   });
   if (stickerContext) contextItems.push(stickerContext.item);
-  // Follows the sticker list rather than tool availability alone, so DMs, impersonation, and servers without
-  // sendable stickers get no hint.
-  const stickerHint = stickerContext
-    ? {
-        template: await toolPromptMacroResolver.expand(STICKER_HINT_TEMPLATE),
-        customExpressions: stickerContext.customExpressions,
-      }
-    : null;
   await appendOptionalItem(
     contextItems,
     buildPersonaSpriteContextItem({
@@ -436,7 +428,7 @@ export async function buildContextNative(params: BuildContextParams): Promise<Na
     reunionNote,
     dateSpacerTemplate,
     documentHintTemplate,
-    stickerHint,
+    stickerContext,
     includeTimestamps,
     isUserImpersonation,
     impersonatedUserId,

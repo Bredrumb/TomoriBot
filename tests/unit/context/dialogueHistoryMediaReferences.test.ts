@@ -3,7 +3,8 @@ import type { Client } from "discord.js";
 import { humanizerSettingsFromDegree } from "@/constants/humanizer";
 import type { AssembledServerConfig, TomoriState } from "@/types/db/schema";
 import { appendDialogueHistoryContext, DOCUMENT_HINT_TEMPLATE } from "@/utils/text/context/dialogueHistory";
-import type { SimplifiedMessageForContext } from "@/utils/text/context/types";
+import type { RemoteMediaSource, SimplifiedMessageForContext } from "@/utils/text/context/types";
+import { resolveMediaForModel } from "@/utils/text/context/mediaResolver";
 import { MessageIdMap } from "@/utils/text/messageIdMap";
 import { createPersona } from "../../helpers/fixtures";
 
@@ -28,10 +29,7 @@ function makeTomoriState(): TomoriState {
   });
 }
 
-function makeRemoteImageMessage(
-  remoteMediaSourceKind: SimplifiedMessageForContext["remoteMediaSourceKind"],
-  sourceMessageId: string,
-): SimplifiedMessageForContext {
+function makeRemoteImageMessage(kind: RemoteMediaSource["kind"], sourceMessageId: string): SimplifiedMessageForContext {
   return {
     id: "wrapper-message",
     authorId: "user-1",
@@ -39,14 +37,13 @@ function makeRemoteImageMessage(
     authorType: "user",
     content: "Use this image",
     mediaSourceMessageIds: [sourceMessageId],
-    remoteMediaSourceKind,
     imageAttachments: [
       {
         url: "https://cdn.discordapp.com/attachments/1/2/reference.png",
         proxyUrl: "https://media.discordapp.net/attachments/1/2/reference.png",
         mimeType: "image/png",
         filename: "reference.png",
-        sourceMessageId,
+        source: { kind, messageId: sourceMessageId },
       },
     ],
     videoAttachments: [],
@@ -100,7 +97,7 @@ describe("appendDialogueHistoryContext — remote media references", () => {
   });
 
   it("keeps reply and local images mapped to their respective owners", async () => {
-    const message = makeRemoteImageMessage(undefined, "image-message");
+    const message = makeRemoteImageMessage("reply", "image-message");
     message.mediaSourceMessageIds = ["wrapper-message", "image-message"];
     message.imageAttachments.push({
       url: "https://cdn.discordapp.com/attachments/1/2/local.png",
@@ -132,12 +129,17 @@ describe("appendDialogueHistoryContext — remote media references", () => {
       (item.mediaDescriptors ?? []).map((descriptor) => descriptor.mediaId),
     );
     expect(descriptorMediaIds).toEqual(["media_1", "media_2"]);
+    const resolved = await resolveMediaForModel(contextItems, makeTomoriState());
+    const hint = resolved[0].parts[0];
+    if (hint.type !== "text") throw new Error("Missing media hint");
+    expect(hint.text).toMatch(/media_1 index 1.*Alice.*media_2 index 1/u);
+    expect(hint.text.match(/Alice/g)).toHaveLength(1);
     expect(messageIdMap.resolve("media_1")).toBe("image-message");
     expect(messageIdMap.resolve("media_2")).toBe("wrapper-message");
   });
 
   it("does not let a wrapper custom emoji replace the replied-to image handle", async () => {
-    const message = makeRemoteImageMessage(undefined, "image-message");
+    const message = makeRemoteImageMessage("reply", "image-message");
     message.mediaSourceMessageIds = ["wrapper-message", "image-message"];
     message.imageAttachments.push({
       url: "https://cdn.discordapp.com/emojis/123456789012345678.png",
@@ -177,7 +179,7 @@ describe("appendDialogueHistoryContext — remote media references", () => {
   it("points a reply-carried file hint at its source message and never expands the filename", async () => {
     const filename = "{document_tool} {{if tool:read_file}}x{{/if}} $&.pdf";
     const message: SimplifiedMessageForContext = {
-      ...makeRemoteImageMessage(undefined, "unused"),
+      ...makeRemoteImageMessage("reply", "unused"),
       content: "pdf見て",
       mediaSourceMessageIds: undefined,
       imageAttachments: [],
