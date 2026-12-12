@@ -235,6 +235,7 @@ function formatResolvedToolName(toolName: string): string {
 }
 
 function formatStaticToolMacro(selector: string): string {
+  if (selector === "generate_image_nai") return formatResolvedToolName("generate_image");
   const group = getActionSelector(selector);
   if (!group) return formatResolvedToolName(selector);
   const name = formatResolvedToolName(group.name);
@@ -289,6 +290,8 @@ async function loadToolPromptMacroAvailability(
         deliberateToolAllowedNames,
       });
       if (variant) {
+        if (variant.name === "generate_image" && variant.parameters.properties.orientation)
+          filteredAvailableToolNames.add("generate_image_nai");
         for (const name of getAvailableToolSelectors(variant)) filteredAvailableToolNames.add(name);
       }
     }
@@ -377,6 +380,7 @@ function pickFirstAvailable(availableToolNames: Set<string>, preferredToolNames:
 export function createToolPromptMacroResolverForState(
   tomoriState: TomoriState,
   deliberateToolAllowedNames?: readonly string[],
+  imageToolState?: StreamingContext["imageToolState"],
 ): ToolPromptMacroResolver {
   return createToolPromptMacroResolver({
     provider: tomoriState.llm.llm_provider,
@@ -386,10 +390,9 @@ export function createToolPromptMacroResolverForState(
       tomoriState.server_id && tomoriState.llm
         ? {
             server_id: tomoriState.server_id.toString(),
+            imageToolState,
             activePersonaHasElevenlabsVoice: false,
             llm: tomoriState.llm,
-            diffusion_model_id: tomoriState.config.diffusion_model_id,
-            nai_diffusion_model_id: tomoriState.config.nai_diffusion_model_id,
             video_model_id: tomoriState.config.video_model_id,
             config: {
               emoji_usage_enabled: tomoriState.config.emoji_usage_enabled,

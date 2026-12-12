@@ -1,4 +1,5 @@
 import type { ModalSubmitInteraction } from "discord.js";
+import { openImageModelPicker, saveImageModelPicker } from "@/utils/discord/interactions/imageModelPicker";
 import type { PanelAction } from "@/constants/panelActions";
 import type { ThinkingLevelValue } from "@/constants/thinkingLevels";
 import type { PanelReceipt, PanelReceiptTone } from "@/types/discord/panel";
@@ -87,6 +88,7 @@ import { replyPanelReceipt } from "@/utils/discord/ui/panel";
 // Routes in this set open a modal and must not be deferred beforehand because Discord treats showModal as the
 // interaction acknowledgement.
 export const CONFIG_MODEL_MODAL_OPEN_ACTIONS = new Set<ConfigPanelRoute["action"]>([
+  "image-models-open",
   "sampling-open",
   "generation-open",
   "stop-add-open",
@@ -110,6 +112,7 @@ export const CONFIG_MODEL_SELECT_ACTIONS = new Set<ConfigPanelRoute["action"]>([
 ]);
 
 export const CONFIG_MODEL_MODAL_SUBMIT_ACTIONS = new Set<ConfigPanelRoute["action"]>([
+  "image-models-submit",
   "sampling-submit",
   "generation-submit",
   "stop-add-submit",
@@ -236,6 +239,18 @@ export async function handleConfigModelModalOpen(
   }
 
   const nonce = dependencies.createNonce();
+
+  if (route.action === "image-models-open") {
+    if (!interaction.isButton()) throw new Error("Image model selection requires a button");
+    await openImageModelPicker(
+      interaction,
+      route,
+      { kind: "server", ownerId: state.server_id },
+      nonce,
+      dependencies.showModal,
+    );
+    return true;
+  }
 
   if (route.action === "sampling-open" || route.action === "generation-open") {
     const view = await dependencies.loadParametersView(state, route.provider, 0);
@@ -580,6 +595,24 @@ async function handleSwitchModels(context: ConfigModelRouteContext): Promise<boo
   const locale = route.locale;
   const state = serverStateFromScope(context.scope);
   if (!state) return false;
+  if (route.action === "image-models-page" || route.action === "image-models-submit") {
+    const result =
+      route.action === "image-models-submit"
+        ? await saveImageModelPicker(
+            context.interaction.id,
+            route,
+            { kind: "server", ownerId: state.server_id },
+            context.scope.serverDiscId,
+            dependencies.takeCheckboxValues,
+          )
+        : undefined;
+    if (result?.tone === "success") recordModelAction(context, "server-config.workspace.model.set");
+    await baseRepaint(context, "switch", {
+      receipt: result,
+      imageModelStart: route.action === "image-models-page" ? route.start : undefined,
+    });
+    return true;
+  }
   if (route.action !== "model-provider-select" && route.action !== "model-modal-submit") {
     return false;
   }

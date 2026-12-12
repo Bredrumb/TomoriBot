@@ -3,7 +3,7 @@ import { log } from "../misc/logger";
 import type { ToolContext } from "../../types/tool/interfaces";
 import { MEDIA_LIMITS } from "@/utils/security/rateLimiter";
 import { safeDownload, type SafeDownloadOptions, type SafeDownloadResult } from "@/utils/security/safeDownload";
-import { optimizeImageBuffer } from "@/utils/image/imageProcessor";
+import { discordImageKey, optimizeImageBuffer } from "@/utils/image/imageProcessor";
 import { appendComponentMediaFromMessage } from "@/utils/chat/contextMedia";
 import { resolveForwardChain } from "@/utils/discord/forwardChain";
 import type { SimplifiedMessageForContext } from "@/utils/text/contextBuilder";
@@ -260,7 +260,11 @@ export async function resolveMessageImageUrls(
   return { imageUrls: repliedToImageUrls, sourceMessageId: repliedToMessageId };
 }
 
-export async function extractImagesFromMessage(messageId: string, context: ToolContext): Promise<ExtractedImage[]> {
+export async function extractImagesFromMessage(
+  messageId: string,
+  context: ToolContext,
+  imageIndex?: number,
+): Promise<ExtractedImage[]> {
   const { imageUrls, sourceMessageId } = await resolveMessageImageUrls(messageId, context);
   log.info(
     `Found ${imageUrls.length} image(s) in message ${sourceMessageId}${
@@ -270,7 +274,19 @@ export async function extractImagesFromMessage(messageId: string, context: ToolC
 
   const results: ExtractedImage[] = [];
 
-  for (const imageInfo of imageUrls) {
+  let selected = imageUrls;
+  if (imageIndex !== undefined) {
+    const urls = (context.messageIdMap ?? context.streamContext?.messageIdMap)?.getImages(messageId);
+    const url = urls?.[imageIndex - 1];
+    const key = url && (discordImageKey(url) ?? url);
+    const image = urls
+      ? imageUrls.find((entry) => (discordImageKey(entry.url) ?? entry.url) === key)
+      : imageUrls[imageIndex - 1];
+    if (!image) throw new Error(`Image ${imageIndex} is unavailable in message ${messageId}`);
+    selected = [image];
+  }
+
+  for (const imageInfo of selected) {
     try {
       const imageResponse = await downloadDiscoveredImage(imageInfo, {
         maxSizeMB: MEDIA_LIMITS.MAX_MEDIA_SIZE_MB,

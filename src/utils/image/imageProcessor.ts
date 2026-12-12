@@ -29,7 +29,7 @@ const imageCache = new Map<string, OptimizedImage>();
 const inFlightImages = new Map<string, Promise<OptimizedImage>>();
 let imageCacheBytes = 0;
 
-function getImageCacheKey(url: string): string | undefined {
+export function discordImageKey(url: string): string | undefined {
   try {
     const parsed = new URL(url);
     if (
@@ -72,7 +72,7 @@ function storeImage(key: string, image: OptimizedImage): void {
 }
 
 async function fetchCachedImage(url: string): Promise<OptimizedImage> {
-  const key = getImageCacheKey(url);
+  const key = discordImageKey(url);
   if (!key) return fetchImage(url);
   const cached = imageCache.get(key) ?? inFlightImages.get(key);
   if (cached) {

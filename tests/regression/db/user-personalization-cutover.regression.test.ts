@@ -2,7 +2,6 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { seedPersonasFromCatalog } from "@/db/seed/catalog/personaSeed";
-import { loadUserNaiProfileByDiscordId } from "@/tools/functionCalls/generateImageNaiTool";
 import { PrivacyLevel } from "@/types/db/schema";
 import { clearUserCache } from "@/utils/cache/userCache";
 import { exportRepository, importRepository, userNamingRepository, userRepository } from "@/utils/db/repositories";
@@ -61,12 +60,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("User personalization config cutover", () =
 
     const reloaded = await userRepository.loadByDiscordId(FIXTURE_IDS.userDiscId);
     expect(reloaded?.physical_appearance_tags).toEqual(["silver hair", "green eyes"]);
-
-    const naiProfile = await loadUserNaiProfileByDiscordId(FIXTURE_IDS.userDiscId);
-    expect(naiProfile).toEqual({
-      tags: ["silver hair", "green eyes"],
-      refUrl: "https://example.invalid/split-profile.png",
-    });
+    expect(reloaded?.char_ref_url).toBe("https://example.invalid/split-profile.png");
   });
 
   it("defaults all five personalization fields and the opt-in fast path when a split row is missing", async () => {

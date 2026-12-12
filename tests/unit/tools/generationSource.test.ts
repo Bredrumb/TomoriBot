@@ -2,14 +2,10 @@ import { afterEach, beforeAll, expect, it, mock, spyOn } from "bun:test";
 import type { Client, Message } from "discord.js";
 import sharp from "sharp";
 import { GenerateImageTool } from "@/tools/functionCalls/generateImageTool";
-import { GenerateImageNaiTool } from "@/tools/functionCalls/generateImageNaiTool";
+import * as imageCapabilities from "@/tools/functionCalls/generateImageToolCapabilities";
+import { generationModelValue } from "@/utils/provider/generationModels";
 import { GenerateVideoTool } from "@/tools/functionCalls/generateVideoTool";
-import {
-  customEndpointSchema,
-  diffusionModelSchema,
-  userSavedProviderConfigSchema,
-  videoGenerationModelSchema,
-} from "@/types/db/schema";
+import { customEndpointSchema, userSavedProviderConfigSchema, videoGenerationModelSchema } from "@/types/db/schema";
 import type { ToolContext } from "@/types/tool/interfaces";
 import * as comfyUi from "@/providers/custom/customComfyUiEndpoint";
 import * as dispatcher from "@/providers/custom/customEndpointDispatcher";
@@ -19,6 +15,8 @@ import * as minimalNoticeBodies from "@/utils/discord/minimalNoticeBodies";
 import * as naiModels from "@/utils/image/naiDiffusionModels";
 import * as naiGeneration from "@/utils/image/naiImageGeneration";
 import * as credentials from "@/utils/provider/credentialResolver";
+import * as extractor from "@/utils/image/imageExtractor";
+import { MessageIdMap } from "@/utils/text/messageIdMap";
 import { initializeLocalizer } from "@/utils/text/localizer";
 import { createPersona } from "../../helpers/fixtures";
 import { localizedProse } from "../../helpers/localeCases";
@@ -53,6 +51,7 @@ it("returns the resolved generation provider and model independently of the chat
     model_name: "fixture/endpoint-model",
     endpoint_url: "https://endpoint.invalid/v1",
     requires_auth: false,
+    extra_config: { image_modes: { txt2img: true, img2img: true } },
   });
   spyOn(credentials, "resolveCapabilityCredentials").mockImplementation(async (_server, capability) => {
     const provider = capability === "image-nai" ? "novelai" : "custom:1";
@@ -61,7 +60,7 @@ it("returns the resolved generation provider and model independently of the chat
       source: "personal",
       apiKey: "synthetic-credential",
       keyVersion: 1,
-      modelId: capability === "video" ? 2 : 1,
+      modelId: capability === "video" ? 2 : capability === "image-nai" ? 3 : 1,
       ...(capability === "image-nai" ? {} : { customEndpoint: endpoint }),
       savedConfig: userSavedProviderConfigSchema.parse({
         user_id: 1,
@@ -70,14 +69,34 @@ it("returns the resolved generation provider and model independently of the chat
         llm_id: null,
         diffusion_model_id: 1,
         embedding_model_id: null,
-        nai_diffusion_model_id: 1,
+        nai_diffusion_model_id: capability === "image-nai" ? 3 : null,
         nai_preset_name: null,
       }),
     };
   });
-  spyOn(llmModelRepo, "loadDiffusionModelById").mockResolvedValue(
-    diffusionModelSchema.parse({ diffusion_model_id: 1, provider: "custom:1", codename: "fixture/catalog-model" }),
-  );
+  const custom: imageCapabilities.ImageToolModel = {
+    name: "fixture/endpoint-model",
+    kind: "image",
+    source: "personal",
+    modelId: 1,
+    provider: "custom:1",
+    providerLabel: "Fixture endpoint",
+    purpose: "Illustrations",
+    enabled: true,
+    ...imageCapabilities.resolveCustomEndpointImageCapabilities(endpoint),
+  };
+  const novelai: imageCapabilities.ImageToolModel = {
+    ...custom,
+    name: "nai-diffusion-5-full",
+    referenceLimit: undefined,
+    kind: "image-nai",
+    provider: "novelai",
+    modelId: 3,
+    providerLabel: "NovelAI",
+    negativePrompt: true,
+    imageToImage: true,
+  };
+  spyOn(imageCapabilities, "resolveImageToolModels").mockResolvedValue([custom, novelai]);
   spyOn(llmModelRepo, "loadVideoGenerationModelById").mockResolvedValue(
     videoGenerationModelSchema.parse({ video_model_id: 2, provider: "custom:1", codename: "fixture/catalog-model" }),
   );
@@ -90,22 +109,24 @@ it("returns the resolved generation provider and model independently of the chat
     mimeType: "video/mp4",
   });
   spyOn(naiModels, "resolveNaiDiffusionModel").mockResolvedValue({
-    diffusionModelId: 1,
-    codename: "nai-diffusion-4-5-full",
+    diffusionModelId: 3,
+    codename: "nai-diffusion-5-full",
     source: "override",
   });
-  spyOn(naiGeneration, "generateNovelAiImage").mockImplementation(async () => png);
+  const generate = spyOn(naiGeneration, "generateNovelAiImage").mockImplementation(async () => png);
   const send = spyOn(delivery, "sendToolMediaPost").mockResolvedValue({ id: "300000000000000003" } as Message);
   const record = spyOn(minimalNoticeBodies, "recordMinimalNoticeRef").mockResolvedValue(undefined);
 
   for (const verbosity of ["minimal", "verbose"] as const) {
     context.tomoriState.config.tool_notice_verbosity = verbosity;
-    for (const tool of [new GenerateImageTool(), new GenerateVideoTool(), new GenerateImageNaiTool()]) {
-      const result = await tool.execute({ prompt: "landscape" }, context);
+    for (const model of [custom, novelai, null]) {
+      const result = model
+        ? await new GenerateImageTool().execute({ prompt: "landscape", model: generationModelValue(model) }, context)
+        : await new GenerateVideoTool().execute({ prompt: "landscape" }, context);
       expect(result.success).toBe(true);
       expect(result.data).toEqual(
-        tool.name === "generate_image_nai"
-          ? { provider: "novelai", model: "nai-diffusion-4-5-full" }
+        model === novelai
+          ? { provider: "novelai", model: "nai-diffusion-5-full" }
           : { provider: "custom:1", model: "fixture/endpoint-model" },
       );
       expect(JSON.stringify(result)).not.toContain(endpoint.endpoint_url);
@@ -122,4 +143,74 @@ it("returns the resolved generation provider and model independently of the chat
       });
     }
   }
+  const media = new MessageIdMap();
+  const messageId = "300000000000000004";
+  const target = media.register(messageId, "media");
+  const extract = spyOn(extractor, "extractImagesFromMessage").mockResolvedValue([
+    { mimeType: "image/png", data: png.toString("base64") },
+  ]);
+  const oversized = await new GenerateImageTool().execute(
+    {
+      model: generationModelValue(custom),
+      prompt: "Landscape",
+      references: Array.from({ length: 17 }, (_, i) => ({
+        target: media.register(String(310000000000000000n + BigInt(i)), "media"),
+      })),
+    },
+    { ...context, messageIdMap: media },
+  );
+  expect(oversized.success).toBe(false);
+  expect(extract).not.toHaveBeenCalled();
+  const referenced = await new GenerateImageTool().execute(
+    {
+      model: generationModelValue(novelai),
+      prompt: "landscape",
+      negative_prompt: "rain",
+      characters: [{ x: "left", y: "middle", tags: "short hair", spoken_text: "春" }],
+      references: [{ target, index: 2, role: "outfit" }],
+    },
+    { ...context, messageIdMap: media },
+  );
+  expect(referenced.success).toBe(true);
+  expect(extract).toHaveBeenCalledWith(messageId, expect.anything(), 2);
+  expect(generate).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      model: novelai.name,
+      prompt: expect.stringContaining("春"),
+      negativePrompt: expect.stringContaining("rain"),
+      references: [expect.objectContaining({ role: "outfit", data: expect.any(String) })],
+      characters: [{ center: { x: 0.3, y: 0.5 }, prompt: "short hair" }],
+    }),
+  );
+  extract.mockClear();
+  const combined = await new GenerateImageTool().execute(
+    {
+      model: generationModelValue(novelai),
+      prompt: "portrait",
+      references: [
+        { target, role: "character" },
+        { target, index: 1, role: "style" },
+        { target, index: 2, role: "outfit" },
+      ],
+    },
+    { ...context, messageIdMap: media },
+  );
+  expect(combined.success).toBe(true);
+  expect(extract).toHaveBeenCalledTimes(2);
+  expect(generate.mock.calls.at(-1)?.[0].references?.map((ref) => ref.role)).toEqual(["character_style", "outfit"]);
+  extract.mockClear();
+  const roles: naiGeneration.NaiImageReference["role"][] = ["character", "style", "outfit", "style"];
+  const four = await new GenerateImageTool().execute(
+    {
+      model: generationModelValue(novelai),
+      prompt: "portrait",
+      references: roles.map((role, i) => ({ target, index: i + 1, role })),
+    },
+    { ...context, messageIdMap: media },
+  );
+  expect(four.success).toBe(true);
+  expect(extract.mock.calls.map(([id, , index]) => [id, index])).toEqual(
+    [1, 2, 3, 4].map((index) => [messageId, index]),
+  );
+  expect(generate.mock.calls.at(-1)?.[0].references?.map((ref) => ref.role)).toEqual(roles);
 });

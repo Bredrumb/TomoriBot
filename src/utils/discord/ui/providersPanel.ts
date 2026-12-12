@@ -44,6 +44,7 @@ import {
   DISCORD_SELECT_OPTIONS_MAX,
 } from "@/utils/discord/ui/componentsV2Limits";
 import { safeSelectOptionText } from "@/utils/discord/ui/modals";
+import { IMAGE_MODEL_PURPOSE_LENGTH } from "@/utils/provider/providerImageCapabilities";
 import { measureFormattedPanelTextLength } from "@/utils/discord/ui/panelProse";
 import {
   IMAGE_REQUEST_FORMATS,
@@ -612,6 +613,7 @@ export type ProviderModelModalField =
   | "flags"
   | "compat"
   | "image-supports"
+  | "image-purpose"
   | "image-request-format"
   | "voice-mode"
   | "script-markup"
@@ -658,6 +660,7 @@ const IMAGE_SUPPORT_FIELDS: ReadonlyArray<keyof ImageEndpointSupports> = [
 export interface ProviderModelModalDefaults {
   apiStyle?: CustomEndpointApiStyle;
   codeName?: string;
+  imagePurpose?: string;
   text?: ProviderPanelModel["textSettings"];
   decision?: ProviderPanelModel["decisionSettings"];
   image?: { supports: ImageEndpointSupports; allowInpaint: boolean; requestFormat?: ImageRequestFormat };
@@ -739,6 +742,23 @@ export function buildProviderModelModal(
       },
     },
   ];
+  if (capability === "image") {
+    components.push({
+      type: 18,
+      label: safeSelectOptionText(localizer(locale, "commands.providers.model_image_purpose_label"), 45),
+      description: safeSelectOptionText(localizer(locale, "commands.providers.model_image_purpose_description"), 100),
+      component: {
+        type: ComponentType.TextInput,
+        custom_id: buildProviderModelModalFieldId("image-purpose", nonce),
+        style: TextInputStyle.Short,
+        placeholder: safeSelectOptionText(localizer(locale, "commands.providers.model_image_purpose_example"), 100),
+        min_length: 1,
+        max_length: IMAGE_MODEL_PURPOSE_LENGTH,
+        required: true,
+        value: defaults?.imagePurpose,
+      },
+    });
+  }
   if ((capability === "text" || capability === "decision") && entryKind === "endpoint") {
     components.push({
       type: 18,
@@ -919,8 +939,6 @@ export function buildProviderModelModal(
       },
     });
   }
-  // The caller omits `image` when nothing would store the declaration: a curated provider whose image
-  // path never consults these flags, such as NovelAI's own tool.
   if (capability === "image" && defaults?.image) {
     if (entryKind === "endpoint" && defaults.apiStyle === "openai-compatible") {
       components.push({

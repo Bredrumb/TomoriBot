@@ -3,6 +3,7 @@ import {
   addGenerationModelOption,
   createGenerationModelAutocomplete,
   resolveGenerationModelOption,
+  resolveDefaultImageModel,
   replyGenerationModelUnavailable,
 } from "@/utils/discord/autocomplete/generationModelAutocomplete";
 import { GenerationModelUnavailableError } from "@/utils/provider/generationModels";
@@ -252,15 +253,18 @@ export async function execute(
     return;
   }
 
-  const modelSelection = await resolveGenerationModelOption(
+  const explicitSelection = await resolveGenerationModelOption(
     interaction,
     baseTomoriState.server_id,
     userData.user_id ?? null,
     locale,
     "image",
   );
-  if (modelSelection === false) return;
-  const { tomoriState } = await applyPersonalProviderSelectionsToTomoriState(baseTomoriState, userData.user_id ?? null);
+  if (explicitSelection === false) return;
+  const { tomoriState, activeConfigs } = await applyPersonalProviderSelectionsToTomoriState(
+    baseTomoriState,
+    userData.user_id ?? null,
+  );
   const recoveryTips = async (tipKeys: string[], credentialSource: "server" | "personal") => {
     return withProviderOptionCopy(tipKeys, {
       surface: "recovery",
@@ -281,6 +285,9 @@ export async function execute(
     return;
   }
 
+  const modelSelection =
+    explicitSelection ??
+    (await resolveDefaultImageModel(tomoriState, userData.user_id ?? null, "image", activeConfigs.image?.provider));
   let imageCreds: Awaited<ReturnType<typeof resolveCapabilityCredentials>>;
   try {
     imageCreds = await resolveCapabilityCredentials(tomoriState.server_id, "image-standard", {

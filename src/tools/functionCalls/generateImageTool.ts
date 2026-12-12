@@ -1,3 +1,15 @@
+import type { NaiImageReference } from "@/utils/image/naiImageGeneration";
+import { imageQuotaFailure } from "@/utils/image/imageQuotaFailure";
+import {
+  imageReferenceLimit,
+  imageRequest,
+  type ImageRequest,
+  buildGenerateImageToolVariant,
+  unsupportedImageRequest,
+  standardImagePrompt,
+} from "@/tools/functionCalls/imageToolSchema";
+import { executeNaiImage } from "@/utils/image/executeNaiImage";
+import { generationModelValue, GenerationModelUnavailableError } from "@/utils/provider/generationModels";
 import {
   getProviderContentRejectionCode,
   providerContentRejectionSchema,
@@ -17,20 +29,18 @@ import { AttachmentBuilder, type Channel } from "discord.js";
 import { canMirrorToThoughtLog } from "@/utils/discord/thoughtLogAudience";
 import { GoogleGenAI } from "@google/genai";
 import sharp from "sharp";
-import { log, ColorCode } from "../../utils/misc/logger";
-import { localizer } from "../../utils/text/localizer";
+import { log, ColorCode } from "@/utils/misc/logger";
+import { localizer } from "@/utils/text/localizer";
 import { resolveAvatarByIdentity, type ResolvedAvatarData } from "@/utils/discord/avatarResolver";
-import { buildGeneratedImageComponentsV2Payload } from "@/utils/discord/generatedImageMessage";
+import { sendGeneratedImage } from "@/utils/discord/generatedImageMessage";
 import { prepareGeneratedImage } from "@/utils/image/generatedImageMetadata";
-import { buildGeneratedMediaSourceLine, type GeneratedMediaSource } from "@/utils/discord/generatedMediaMetadata";
-import { recordMinimalNoticeRef } from "@/utils/discord/minimalNoticeBodies";
-import { mediaDeliveryFailure, sendToolMediaPost } from "@/utils/discord/webhook/toolMediaDelivery";
+import type { GeneratedMediaSource } from "@/utils/discord/generatedMediaMetadata";
+import { mediaDeliveryFailure } from "@/utils/discord/webhook/toolMediaDelivery";
 import { DiscordDeliveryError } from "@/utils/discord/webhook/deliveryOutcome";
 import {
   buildImageToolNoticeDescription,
   buildReferencedMessageUrl,
   sendToolProgressNotice,
-  isMinimalNotice,
 } from "@/utils/discord/toolProgressNotice";
 import {
   BaseTool,
@@ -38,16 +48,15 @@ import {
   type ToolAssemblyContext,
   type ToolContext,
   type ToolParameterSchema,
-  type ToolStringParameterSchema,
   type ToolResult,
-} from "../../types/tool/interfaces";
-import { createToolVariant } from "@/tools/assembly";
+} from "@/types/tool/interfaces";
+
 import {
   resolveCustomEndpointImageCapabilities,
-  resolveImageToolCapabilities,
-  type ImageToolCapabilities,
+  resolveImageToolModels,
+  type ImageToolModel,
 } from "@/tools/functionCalls/generateImageToolCapabilities";
-import { releaseImageQuota, reserveImageQuota, type ImageQuotaClaim } from "../../utils/quota/imageQuotaManager";
+import { releaseImageQuota, reserveImageQuota, type ImageQuotaClaim } from "@/utils/quota/imageQuotaManager";
 import { QuotaUnavailableError } from "@/utils/quota/quotaErrors";
 import type { QuotaReservation } from "@/utils/db/repositories/QuotaRepository";
 import { statRepository } from "@/utils/db/repositories";
@@ -58,17 +67,13 @@ import { CustomImageChatCompletionsRequiredError } from "@/utils/provider/custom
 import { generateOpenRouterImage } from "@/providers/openrouter/openrouterImageGeneration";
 import { buildGeminiImagePromptParts } from "@/providers/utils/geminiImageParts";
 import { ZAI_CODING_IMAGES_GENERATIONS_URL, ZAI_GENERAL_IMAGES_GENERATIONS_URL } from "@/providers/zai/zaiShared";
-import { getResolvedCapabilityModelId } from "@/utils/provider/credentialResolver";
 import { resolveCredentialsWithMediaQuota } from "@/utils/quota/mediaQuotaGate";
 import { formatCustomModelDisplay } from "@/utils/provider/customProviderUtils";
 import { MEDIA_LIMITS } from "@/utils/security/rateLimiter";
 import { safeDownload } from "@/utils/security/safeDownload";
-import { llmModelRepo } from "@/utils/db/repositories/LlmModelRepository";
 import { MessageIdMap } from "@/utils/text/messageIdMap";
 import type { ProviderNativeImageGenerationResult } from "@/types/provider/featureInterfaces";
-import { optimizeImageBuffer } from "@/utils/image/imageProcessor";
-import type { CustomEndpointRow } from "@/types/db/schema";
-import { readImageEndpointSupports } from "@/utils/provider/customImageEndpointSupport";
+import { normalizeNaiReferenceImage, optimizeImageBuffer } from "@/utils/image/imageProcessor";
 import { extractImagesFromMessage } from "@/utils/image/imageExtractor";
 import { beginTextModelHandoffBeforeComfyUi } from "@/utils/provider/textModelComfyUiHandoff";
 import { PrivacyLevel, type TomoriState, type UserRow } from "@/types/db/schema";
@@ -76,18 +81,41 @@ import { getCachedAllPersonas } from "@/utils/cache/tomoriStateCache";
 import { getCachedUserRow } from "@/utils/cache/userCache";
 import { loadCharRefAsBase64 } from "@/utils/storage/charrefStorage";
 
-const IMAGE_REFERENCE_MAX_COUNT = Number.parseInt(process.env.IMAGE_REFERENCE_MAX_COUNT ?? "3", 10);
 const IMAGE_REFERENCE_MAX_TOTAL_BYTES = Number.parseInt(process.env.IMAGE_REFERENCE_MAX_TOTAL_BYTES ?? "6291456", 10);
 const IMAGE_REFERENCE_TINY_MAX_BYTES = 950_000;
 const IMAGE_REFERENCE_MAX_SINGLE_BYTES = Number.parseInt(process.env.IMAGE_REFERENCE_MAX_SINGLE_BYTES ?? "2097152", 10);
 
+type ReferenceRequest = Omit<NonNullable<ImageRequest["references"]>[number], "role"> & {
+  role?: NaiImageReference["role"];
+};
+
+function imageReferences(request: ImageRequest, novelAi: boolean): ReferenceRequest[] {
+  if (request.edit) return [{ target: request.edit.media_id, index: request.edit.index }];
+  const distinct = new Map<string, ReferenceRequest>();
+  for (const ref of request.references ?? []) {
+    const role = ref.role ?? (novelAi ? "character" : undefined);
+    const combine = role === "character" || role === "style";
+    const key = JSON.stringify([
+      ref.target.toLowerCase(),
+      ref.source ?? "auto",
+      ref.index ?? 1,
+      combine ? "identity" : role,
+    ]);
+    const existing = distinct.get(key);
+    if (!existing) distinct.set(key, { ...ref, role });
+    else if (combine && existing.role !== role) existing.role = "character_style";
+  }
+  return [...distinct.values()];
+}
+
 type ImageReference = {
   mimeType: string;
   data: string;
-  sourceType?: "message" | "avatar";
+  messageId?: string;
+  identityName?: string;
+  usedCharacterReference?: boolean;
+  role?: NaiImageReference["role"];
 };
-
-type ReferenceEntry = { kind: "message"; messageId: string } | { kind: "identity"; name: string };
 
 type IdentityCharacterReferenceDependencies = {
   loadPersonas: (guildId: string) => Promise<Array<Pick<TomoriState, "persona_id" | "char_ref_url">>>;
@@ -125,354 +153,38 @@ export async function loadIdentityCharacterReference(
   return null;
 }
 
-const IMAGE_TO_IMAGE_PARAMETER_NAMES = ["references", "denoise"] as const;
-const IMAGE_EDIT_MODES = ["inpaint", "extend", "outpaint"] as const;
-type ImageEditMode = (typeof IMAGE_EDIT_MODES)[number];
-const IMAGE_EDIT_MODE_GUIDANCE: Record<ImageEditMode, string> = {
-  inpaint: "inpaint replaces a masked region.",
-  extend: "extend grows masked content.",
-  outpaint: "outpaint expands the canvas.",
-};
-const INPAINT_PARAMETER_NAMES = [
-  "mask_prompt",
-  "clothing_segment_categories",
-  "clothing_mode",
-  "mask_threshold",
-  "mask_grow",
-  "mask_feather",
-  "cfg",
-  "mask_mode",
-  "inpaint_preset",
-] as const;
-const OUTPAINT_PARAMETER_NAMES = [
-  "outpaint_strategy",
-  "outpaint_amount",
-  "outpaint_left_prompt",
-  "outpaint_right_prompt",
-  "outpaint_top_prompt",
-  "outpaint_bottom_prompt",
-  "extend_direction",
-  "extend_pixels",
-  "outpaint_overlap",
-  "outpaint_zoom_scale",
-] as const;
-
-function getImageEditModes(capabilities: ImageToolCapabilities): ImageEditMode[] {
-  return IMAGE_EDIT_MODES.filter((mode) => (mode === "outpaint" ? capabilities.outpaint : capabilities.inpaint));
-}
-
-function buildImageEditModeParameter(modes: readonly ImageEditMode[]): ToolStringParameterSchema {
-  return {
-    type: "string",
-    enum: [...modes],
-    description: ["Omit for generation.", ...modes.map((mode) => IMAGE_EDIT_MODE_GUIDANCE[mode])].join(" "),
-  };
-}
-
-function getSupportedImageModeLabels(capabilities: ImageToolCapabilities): string[] {
-  const labels = [];
-  if (capabilities.textToImage) labels.push("text-to-image");
-  if (capabilities.imageToImage) labels.push("reference images");
-  if (capabilities.inpaint) labels.push("inpainting");
-  if (capabilities.outpaint) labels.push("outpainting");
-  return labels;
-}
-
-function buildImageToolDescription(capabilities: ImageToolCapabilities): string {
-  const modeList = getSupportedImageModeLabels(capabilities).join(", ");
-  const negativePromptNote = capabilities.negativePrompt
-    ? " Sends default negative tags."
-    : " Skips default negative tags.";
-  return `Generate an image with ${capabilities.sourceLabel} and send it to Discord. Supports ${modeList}.${negativePromptNote}`;
-}
-
-function formatModeList(modes: string[]): string {
-  if (modes.length <= 1) {
-    return modes[0] ?? "";
-  }
-  if (modes.length === 2) {
-    return `${modes[0]} or ${modes[1]}`;
-  }
-  return `${modes.slice(0, -1).join(", ")}, or ${modes[modes.length - 1]}`;
-}
-
-function buildImagePromptDescription(capabilities: ImageToolCapabilities): string {
-  let description = "Describe the desired image.";
-  description += capabilities.imageToImage
-    ? " Use references for known users and personas. Describe the scene, pose, expression, and outfit changes. Leave out reference names and unchanged outfits. Identify who goes on each side for two characters."
-    : " Use Physical Appearance context for known users and personas.";
-  if (capabilities.inpaint) {
-    description += " For inpaint, describe only the replacement.";
-  }
-  if (capabilities.outpaint) {
-    description += " For outpaint, describe the new area.";
-  }
-  return description;
-}
-
-function buildImageMediaIdDescription(capabilities: ImageToolCapabilities): string {
-  const editModes: string[] = [];
-  if (capabilities.inpaint) editModes.push("inpaint");
-  if (capabilities.outpaint) editModes.push("outpaint");
-  return `Media ID such as media_1 of the image to ${formatModeList(editModes)}.`;
-}
-
-// Outpaint runs through the inpaint execution path, so its denoise label is folded into "inpaint" rather than listed
-// separately.
-function buildImageDenoiseDescription(capabilities: ImageToolCapabilities): string {
-  const strengthModes: string[] = [];
-  if (capabilities.imageToImage) strengthModes.push("img2img");
-  if (capabilities.inpaint || capabilities.outpaint) strengthModes.push("inpaint");
-  const label = strengthModes.join("/") || "img2img";
-  const capitalized = `${label.charAt(0).toUpperCase()}${label.slice(1)}`;
-  return `${capitalized} strength from 0 to 1. Lower preserves more.`;
-}
-
-function resolveImageParameterDescription(parameterName: string, capabilities: ImageToolCapabilities): string | null {
-  switch (parameterName) {
-    case "prompt":
-      return buildImagePromptDescription(capabilities);
-    case "media_id":
-      return buildImageMediaIdDescription(capabilities);
-    case "denoise":
-      return buildImageDenoiseDescription(capabilities);
-    default:
-      return null;
-  }
-}
-
-function includeImageParameter(parameterName: string, capabilities: ImageToolCapabilities): boolean {
-  if (parameterName === "prompt" || parameterName === "aspect_ratio" || parameterName === "nsfw") {
-    return true;
-  }
-
-  if (IMAGE_TO_IMAGE_PARAMETER_NAMES.includes(parameterName as (typeof IMAGE_TO_IMAGE_PARAMETER_NAMES)[number])) {
-    return capabilities.imageToImage || capabilities.inpaint || capabilities.outpaint;
-  }
-
-  if (
-    parameterName === "media_id" ||
-    INPAINT_PARAMETER_NAMES.includes(parameterName as (typeof INPAINT_PARAMETER_NAMES)[number])
-  ) {
-    return capabilities.inpaint || capabilities.outpaint;
-  }
-
-  if (OUTPAINT_PARAMETER_NAMES.includes(parameterName as (typeof OUTPAINT_PARAMETER_NAMES)[number])) {
-    return capabilities.outpaint;
-  }
-
-  return false;
-}
-
-function buildImageToolParameters(tool: Tool, capabilities: ImageToolCapabilities): ToolParameterSchema {
-  const properties: ToolParameterSchema["properties"] = {};
-
-  for (const [parameterName, parameterSchema] of Object.entries(tool.parameters.properties)) {
-    if (parameterName === "edit_mode") {
-      const modes = getImageEditModes(capabilities);
-      if (modes.length) properties.edit_mode = buildImageEditModeParameter(modes);
-      continue;
-    }
-    if (!includeImageParameter(parameterName, capabilities)) {
-      continue;
-    }
-
-    // Override descriptions that reference unsupported modes; clone the schema so
-    // the shared static class definition is never mutated in place.
-    const overriddenDescription = resolveImageParameterDescription(parameterName, capabilities);
-    properties[parameterName] = overriddenDescription
-      ? { ...parameterSchema, description: overriddenDescription }
-      : parameterSchema;
-  }
-
-  return {
-    ...tool.parameters,
-    properties,
-    required: tool.parameters.required.filter((parameterName) => parameterName in properties),
-  };
-}
-
-export function buildGenerateImageToolVariant(tool: Tool, capabilities: ImageToolCapabilities | null): Tool | null {
-  if (
-    !capabilities ||
-    (!capabilities.textToImage && !capabilities.imageToImage && !capabilities.inpaint && !capabilities.outpaint)
-  ) {
-    return null;
-  }
-
-  return createToolVariant(tool, {
-    description: buildImageToolDescription(capabilities),
-    parameters: buildImageToolParameters(tool, capabilities),
-  });
-}
-
 export class GenerateImageTool extends BaseTool {
   name = "generate_image";
-  description = "Generate, edit, or outpaint an image and send it to Discord.";
+  description = "Choose an image model, generate or edit an image and send it to Discord.";
   category = "utility" as const;
   requiresFeatureFlag = "image_gen";
+  requiresFollowUp = true;
 
-  // Keep schema descriptions concise because every model call injects them and long ones crowd out the user prompt.
   parameters: ToolParameterSchema = {
     type: "object",
-    properties: {
-      nsfw: {
-        type: "boolean",
-        description: "Send as a Discord spoiler.",
-      },
-      prompt: {
-        type: "string",
-        description:
-          "Describe the desired image. Use Physical Appearance context for known users and personas. For inpaint, describe only the replacement. For outpaint, describe the new area.",
-      },
-      media_id: {
-        type: "string",
-        description: "Media ID such as media_1 of the image to inpaint or outpaint.",
-      },
-      edit_mode: buildImageEditModeParameter(IMAGE_EDIT_MODES),
-      mask_prompt: {
-        type: "string",
-        description:
-          "Name the existing region with a generic noun such as 'dress' or 'background'. Describe the replacement in prompt.",
-      },
-      clothing_segment_categories: {
-        type: "array",
-        description: "For dresses, include Dress, Upper-clothes, and Skirt.",
-        items: {
-          type: "string",
-          enum: [
-            "Hat",
-            "Sunglasses",
-            "Upper-clothes",
-            "Skirt",
-            "Dress",
-            "Belt",
-            "Pants",
-            "Bag",
-            "Scarf",
-            "Left-shoe",
-            "Right-shoe",
-          ],
-        },
-      },
-      clothing_mode: {
-        type: "boolean",
-        description: "Set true for clothing, worn accessories, jewelry, or paired wearable items.",
-      },
-      mask_threshold: {
-        type: "number",
-        description: "Lower covers a broader area. Higher is stricter.",
-      },
-      mask_grow: {
-        type: "number",
-        description: "Mask expansion in pixels.",
-      },
-      mask_feather: {
-        type: "number",
-        description: "Mask feather in pixels.",
-      },
-      cfg: {
-        type: "number",
-        description: "Prompt guidance. Higher follows the prompt more strongly.",
-      },
-      denoise: {
-        type: "number",
-        description: "Img2img/inpaint strength from 0 to 1. Lower preserves more.",
-      },
-      mask_mode: {
-        type: "string",
-        description: "target edits the mask_prompt region. background edits around it.",
-        enum: ["target", "background"],
-      },
-      inpaint_preset: {
-        type: "string",
-        description: "Prefer a preset over raw tuning.",
-        enum: ["small_detail", "tight_recolor", "broad_recolor", "background", "extend"],
-      },
-      outpaint_strategy: {
-        type: "string",
-        description: "Defaults to full_canvas.",
-        enum: ["full_canvas", "edge_extend", "zoom_out"],
-      },
-      outpaint_amount: {
-        type: "string",
-        description: "Amount of canvas expansion.",
-        enum: ["slight", "moderate", "large", "dramatic"],
-      },
-      outpaint_left_prompt: {
-        type: "string",
-        description: "Left-edge outpaint guidance.",
-      },
-      outpaint_right_prompt: {
-        type: "string",
-        description: "Right-edge outpaint guidance.",
-      },
-      outpaint_top_prompt: {
-        type: "string",
-        description: "Top-edge outpaint guidance.",
-      },
-      outpaint_bottom_prompt: {
-        type: "string",
-        description: "Bottom-edge outpaint guidance.",
-      },
-      extend_direction: {
-        type: "string",
-        description: "Use all for zoom-out or pull-back. Use the requested edge for a directional expansion.",
-        enum: ["down", "up", "left", "right", "down_left", "down_right", "up_left", "up_right", "all"],
-      },
-      extend_pixels: {
-        type: "number",
-        description: "Approximate extension in pixels. Prefer outpaint_amount.",
-      },
-      outpaint_overlap: {
-        type: "number",
-        description: "Transition overlap in pixels.",
-      },
-      outpaint_zoom_scale: {
-        type: "number",
-        description: "Zoom-out source scale from 0.5 to 0.95.",
-      },
-      references: {
-        type: "array",
-        description:
-          "User or persona names and image media IDs in left-to-right order. A name uses their saved reference or avatar.",
-        items: {
-          type: "string",
-        },
-      },
-      aspect_ratio: {
-        type: "string",
-        description: "Aspect ratio. Default is 1:1.",
-        enum: ["1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9"],
-      },
-    },
-    required: ["prompt"],
+    properties: { model: { type: "string" }, prompt: { type: "string" } },
+    required: ["model", "prompt"],
   };
 
   isAvailableFor(_provider: string): boolean {
     return true;
   }
 
-  isAvailableForContext(_provider: string, context?: ToolContext): boolean {
-    return (context?.tomoriState.config.diffusion_model_id ?? null) !== null;
-  }
-
-  async assembleForContext(context: ToolAssemblyContext): Promise<Tool | null> {
-    const capabilities = await resolveImageToolCapabilities(context.state);
-    return buildGenerateImageToolVariant(this, capabilities);
+  async assembleForContext({ state }: ToolAssemblyContext): Promise<Tool | null> {
+    const models = await resolveImageToolModels(
+      Number(state.server_id),
+      state.imageToolState?.userId ?? null,
+      state.imageToolState?.selection,
+      state.imageToolState?.hasImages,
+    );
+    return buildGenerateImageToolVariant(this, models);
   }
 
   protected isEnabled(context: ToolContext): boolean {
     return context.tomoriState.config.imagegen_enabled;
   }
 
-  private resolveOutpaintDirection(prompt: string, direction: string | null, strategy: string | null): string | null {
-    if (strategy === "zoom_out") {
-      return "all";
-    }
-    if (direction && direction !== "all") {
-      return direction;
-    }
+  private resolveOutpaintDirection(prompt: string): string | null {
     const normalizedPrompt = prompt.toLowerCase();
     const explicitlyZoomOut =
       /\b(?:zoom out|pull back|wider shot|wide shot|wide[-\s]?angle(?: shot)?|wide framing|wider view|wide view|more distant shot)\b/.test(
@@ -494,32 +206,6 @@ export class GenerateImageTool extends BaseTool {
     }
     if (/\b(?:sky|clouds?|ceiling|headroom|top of (?:the )?head|above)\b/.test(normalizedPrompt)) {
       return "up";
-    }
-    return direction;
-  }
-
-  private resolveOutpaintStrategy(prompt: string, strategy: string | null): string | null {
-    const normalizedStrategy =
-      strategy
-        ?.trim()
-        .toLowerCase()
-        .replace(/[-\s]+/g, "_") ?? "";
-    if (
-      normalizedStrategy === "full_canvas" ||
-      normalizedStrategy === "edge_extend" ||
-      normalizedStrategy === "zoom_out"
-    ) {
-      return normalizedStrategy;
-    }
-    if (/\b(?:full[-\s]?canvas|novelai[-\s]?style|expanded[-\s]?canvas)\b/i.test(prompt)) {
-      return "full_canvas";
-    }
-    if (
-      /\b(?:zoom out|pull back|wider shot|wide shot|wide[-\s]?angle(?: shot)?|wide framing|wider view|wide view|more distant shot|full[-\s]?body|full outfit|whole outfit|entire outfit|entire silhouette)\b/i.test(
-        prompt,
-      )
-    ) {
-      return "full_canvas";
     }
     return null;
   }
@@ -557,93 +243,77 @@ export class GenerateImageTool extends BaseTool {
     return cleanedTags.length > 0 ? cleanedTags.join(", ") : undefined;
   }
 
-  private customEndpointSupportsNegativePrompt(endpoint: CustomEndpointRow | undefined): boolean {
-    if (!endpoint) {
-      return false;
-    }
-
-    return readImageEndpointSupports(endpoint).negative_prompt;
-  }
-
-  private parseClampedNumber(value: unknown, min: number, max: number): number | null {
-    if (value === undefined || value === null || value === "") {
-      return null;
-    }
-
-    const parsed = typeof value === "number" ? value : typeof value === "string" ? Number(value) : Number.NaN;
-    if (!Number.isFinite(parsed)) {
-      return null;
-    }
-
-    return Math.min(max, Math.max(min, parsed));
-  }
-
-  private parseOptionalBoolean(value: unknown): boolean | null {
-    if (typeof value === "boolean") {
-      return value;
-    }
-    if (typeof value === "string") {
-      const normalized = value.trim().toLowerCase();
-      if (normalized === "true") {
-        return true;
-      }
-      if (normalized === "false") {
-        return false;
-      }
-    }
-
-    return null;
-  }
-
-  // Fallback keys target_identity and user_id stay supported because older tool calls in conversation history may
-  // still pass them, alongside single-string inputs.
-  private parseReferences(
-    args: Record<string, unknown>,
+  private async resolveReferences(
+    refs: ReferenceRequest[],
     context: ToolContext,
-  ): { entries: ReferenceEntry[]; unknownMediaId: string | null } {
-    const raw = args.references ?? args.target_identity ?? args.user_id;
-    const collected = Array.isArray(raw)
-      ? raw.filter((entry): entry is string => typeof entry === "string")
-      : typeof raw === "string"
-        ? [raw]
-        : [];
-
-    const seen = new Set<string>();
-    const entries: ReferenceEntry[] = [];
-    for (const candidate of collected) {
-      const trimmed = candidate.trim();
-      if (!trimmed) {
-        continue;
-      }
-      if (MessageIdMap.isOpaqueKey(trimmed)) {
-        const messageId = this.resolveMediaId(trimmed, context);
-        if (!messageId) {
-          return { entries, unknownMediaId: trimmed };
+    mode: "standard" | "edit" | "novelai",
+  ): Promise<ImageReference[] | ToolResult> {
+    const images: ImageReference[] = [];
+    let remaining = IMAGE_REFERENCE_MAX_TOTAL_BYTES;
+    for (const [i, ref] of refs.entries()) {
+      context.abortSignal?.throwIfAborted();
+      try {
+        const image = await this.resolveReference(ref, context, mode === "edit");
+        const maxBytes = Math.min(IMAGE_REFERENCE_MAX_SINGLE_BYTES, Math.floor(remaining / (refs.length - i)));
+        const raw = Buffer.from(image.data, "base64");
+        if (mode === "novelai") {
+          const png = await normalizeNaiReferenceImage(raw);
+          const normalized =
+            png.length <= maxBytes ? png : await sharp(png).png({ palette: true, effort: 2 }).toBuffer();
+          image.mimeType = "image/png";
+          image.data = normalized.toString("base64");
+        } else {
+          const optimized = await optimizeImageBuffer(raw, image.mimeType);
+          const resized =
+            Buffer.byteLength(optimized.data, "base64") > maxBytes
+              ? await this.buildReferenceImageWithinByteLimit(optimized, maxBytes)
+              : optimized;
+          image.mimeType = resized.mimeType;
+          image.data = resized.data;
         }
-        if (!seen.has(messageId)) {
-          seen.add(messageId);
-          entries.push({ kind: "message", messageId });
+        const bytes = Buffer.byteLength(image.data, "base64");
+        if (bytes > Math.min(remaining, IMAGE_REFERENCE_MAX_SINGLE_BYTES)) {
+          return { success: false, error: localizer(context.locale, "tools.generate_image.references_too_large") };
         }
-        continue;
-      }
-      const key = trimmed.toLowerCase();
-      if (!seen.has(key)) {
-        seen.add(key);
-        entries.push({ kind: "identity", name: trimmed });
+        remaining -= bytes;
+        images.push(image);
+      } catch {
+        context.abortSignal?.throwIfAborted();
+        return { success: false, error: localizer(context.locale, "tools.generate_image.invalid_reference") };
       }
     }
-
-    return { entries, unknownMediaId: null };
+    return images;
   }
 
-  private resolveMediaId(rawMediaId: string | undefined, context: ToolContext): string | undefined {
-    if (!rawMediaId) {
-      return undefined;
+  private async resolveReference(
+    ref: ReferenceRequest,
+    context: ToolContext,
+    editing: boolean,
+  ): Promise<ImageReference> {
+    const { target, role } = ref;
+    if (MessageIdMap.isOpaqueKey(target)) {
+      const messageId = (context.messageIdMap ?? context.streamContext?.messageIdMap)?.resolve(target);
+      if (!messageId || ref.source) throw new Error("Invalid media reference");
+      const [image] = await extractImagesFromMessage(messageId, context, ref.index ?? 1);
+      return { ...image, role, messageId };
     }
-
-    return MessageIdMap.isOpaqueKey(rawMediaId)
-      ? (context.messageIdMap ?? context.streamContext?.messageIdMap)?.resolve(rawMediaId)
-      : rawMediaId;
+    if (ref.index || editing) throw new Error("Expected a media ID");
+    const avatar = await resolveAvatarByIdentity(target, context, { forceStatic: true });
+    const sheet =
+      ref.source === "avatar"
+        ? null
+        : await loadIdentityCharacterReference(avatar, context.guildId).catch((error) => {
+            log.warn("Failed to load character sheet", error);
+            return null;
+          });
+    if (!sheet && ref.source === "sheet") throw new Error("Character sheet unavailable");
+    return {
+      mimeType: "image/png",
+      data: sheet ?? (await this.fetchAndConvertImageToBase64(avatar.avatarUrl, context.abortSignal)),
+      identityName: avatar.username,
+      usedCharacterReference: !!sheet,
+      role,
+    };
   }
 
   private async sendDiagnosticImagesToThoughtLog(
@@ -701,176 +371,113 @@ export class GenerateImageTool extends BaseTool {
     }
   }
 
-  private async getDiffusionModelCodename(diffusionModelId: number): Promise<string> {
-    const model = await llmModelRepo.loadDiffusionModelById(diffusionModelId);
-
-    if (!model) {
-      throw new Error(`Diffusion model not found in database: ${diffusionModelId}`);
-    }
-
-    return model.codename;
-  }
-
-  private async sendGeneratedImage(
-    context: ToolContext,
-    attachment: AttachmentBuilder,
-    attachmentFilename: string,
-    elapsedMs: number,
-    source: GeneratedMediaSource,
-    prompt: string,
-    referencedIdentities: string[] = [],
-    promptAttachment?: AttachmentBuilder,
-  ): Promise<import("discord.js").Message> {
-    const config = context.tomoriState.config;
-    const visibleSource = isMinimalNotice(config, "image_generation") ? undefined : source;
-    const componentsPayload = buildGeneratedImageComponentsV2Payload(
-      attachmentFilename,
-      elapsedMs,
-      context.locale,
-      referencedIdentities,
-      Boolean(promptAttachment),
-      attachment.spoiler,
-      visibleSource,
-    );
-    const files = () =>
-      [attachment, ...(promptAttachment ? [promptAttachment] : [])].map(
-        (file) =>
-          new AttachmentBuilder(file.attachment, {
-            name: file.name ?? undefined,
-            description: file.description ?? undefined,
-          }),
-      );
-    const message = await sendToolMediaPost(
-      context,
-      () => ({ files: files(), ...componentsPayload, withComponents: true }),
-      () => ({
-        files: files(),
-        ...(visibleSource ? { content: buildGeneratedMediaSourceLine(context.locale, visibleSource) } : {}),
-      }),
-    );
-    await recordMinimalNoticeRef(message.id, { kind: "generation", source, prompt });
-    return message;
-  }
-
   async execute(args: Record<string, unknown>, context: ToolContext): Promise<ToolResult> {
+    if (!this.isEnabled(context))
+      return { success: false, error: localizer(context.locale, "tools.generate_image.disabled") };
+    const parsed = imageRequest.safeParse(args);
+    if (!parsed.success)
+      return {
+        success: false,
+        error: localizer(context.locale, "tools.generate_image.invalid", {
+          details: parsed.error.issues.map((issue) => `${issue.path.join(".")} ${issue.message}`).join(", "),
+        }),
+      };
+    const request = parsed.data;
+    const userDiscId = context.userId || context.message?.author.id;
+    if (!userDiscId)
+      return { success: false, error: localizer(context.locale, "tools.generate_image.missing_requester") };
+    const models = await resolveImageToolModels(
+      context.tomoriState.server_id,
+      context.internalUserId ?? null,
+      context.streamContext?.imageToolState?.selection,
+    ).catch((error) => {
+      log.error("Failed to load usable image models", error, { serverId: context.tomoriState.server_id });
+      return [];
+    });
+    if (!models.length) return { success: false, error: localizer(context.locale, "tools.generate_image.unavailable") };
+    const model = models.find((candidate) => generationModelValue(candidate) === request.model);
+    if (!model)
+      return {
+        success: false,
+        error: localizer(context.locale, "tools.generate_image.select_model", {
+          models: models.map(generationModelValue).join(", "),
+        }),
+      };
+    const invalid = unsupportedImageRequest(request, model);
+    if (invalid) {
+      const alternatives = models
+        .filter((candidate) => !unsupportedImageRequest(request, candidate))
+        .map(generationModelValue);
+      return {
+        success: false,
+        error:
+          localizer(context.locale, "tools.generate_image.incompatible", { parameter: invalid }) +
+          (alternatives.length
+            ? ` ${localizer(context.locale, "tools.generate_image.alternatives", { models: alternatives.join(", ") })}`
+            : ""),
+      };
+    }
+    if (request.edit) {
+      const messageId = (context.messageIdMap ?? context.streamContext?.messageIdMap)?.resolve(request.edit.media_id);
+      if (!messageId) return { success: false, error: localizer(context.locale, "tools.generate_image.missing_media") };
+      if (model.kind === "image-nai") request.edit.media_id = messageId;
+    }
+    const references = imageReferences(request, model.kind === "image-nai");
+    const limit = imageReferenceLimit(model);
+    if (request.references && references.length > limit)
+      return {
+        success: false,
+        error: localizer(context.locale, "tools.generate_image.reference_limit", { count: limit }),
+      };
+    if (model.kind === "image-nai") {
+      const refs = request.edit ? [] : await this.resolveReferences(references, context, "novelai");
+      if (!Array.isArray(refs)) return refs;
+      const ratio = request.aspect_ratio?.split(":").map(Number);
+      const orientation =
+        request.orientation ??
+        (ratio ? (ratio[0] === ratio[1] ? "square" : ratio[0] > ratio[1] ? "landscape" : "portrait") : "portrait");
+      return executeNaiImage(
+        { ...request, orientation },
+        context,
+        refs.map((ref) => ({ data: ref.data, role: ref.role ?? "character", identityName: ref.identityName })),
+        model,
+      );
+    }
+    return this.executeStandard(request, context, model, userDiscId, references);
+  }
+
+  private async executeStandard(
+    args: ImageRequest,
+    context: ToolContext,
+    model: ImageToolModel,
+    userDiscId: string,
+    references: ReferenceRequest[],
+  ): Promise<ToolResult> {
     const startedAtMs = Date.now();
-
-    const validation = this.validateParameters(args);
-    if (!validation.isValid) {
-      return {
-        success: false,
-        error: `Invalid parameters: ${validation.errors?.join(", ") || `Missing required parameters: ${validation.missingParams?.join(", ")}`}`,
-      };
-    }
-
-    if (!this.isEnabled(context)) {
-      return {
-        success: false,
-        error: "Image generation is disabled for this server",
-        message: "Image generation is not enabled for this server.",
-      };
-    }
-
-    const userDiscId = context.userId || context.message?.author.id || "";
-    if (!userDiscId) {
-      return {
-        success: false,
-        error: "Unable to identify user for quota checking",
-      };
-    }
-
-    const editMode = args.edit_mode as ImageEditMode | undefined;
-    if (
-      args.inpaint != null ||
-      args.inpaint_mode != null ||
-      args.outpaint != null ||
-      (editMode == null && [...INPAINT_PARAMETER_NAMES, ...OUTPAINT_PARAMETER_NAMES].some((name) => args[name] != null))
-    ) {
-      return {
-        success: false,
-        error: "Use edit_mode to choose a supported edit before supplying edit controls.",
-      };
-    }
-
-    const prompt = args.prompt as string;
-    const rawMediaId = args.media_id as string | undefined;
-    const editMessageId = this.resolveMediaId(rawMediaId, context);
-    const { entries: references, unknownMediaId } = this.parseReferences(args, context);
-    const requestedAspectRatio = typeof args.aspect_ratio === "string" ? args.aspect_ratio : null;
-    let aspectRatio = requestedAspectRatio || "1:1";
-    const usesReferences = !!editMessageId || references.length > 0;
-    const inpaint = editMode != null;
+    const prompt = standardImagePrompt(args, references);
+    const editMode = args.edit?.mode;
+    const inpaint = !!args.edit;
     const outpaint = editMode === "outpaint";
-    const maskPrompt = (args.mask_prompt as string | undefined)?.trim() || (outpaint ? "main foreground object" : null);
-    const maskThreshold = this.parseClampedNumber(args.mask_threshold, 0, 1);
-    const maskGrow = this.parseClampedNumber(args.mask_grow, 0, 128);
-    const maskFeather = this.parseClampedNumber(args.mask_feather, 0, 100);
-    const clothingSegmentCategories = Array.isArray(args.clothing_segment_categories)
-      ? args.clothing_segment_categories.filter((category): category is string => typeof category === "string")
-      : null;
-    const clothingMode = this.parseOptionalBoolean(args.clothing_mode);
-    const cfg = this.parseClampedNumber(args.cfg, 0, 30);
-    const denoise = this.parseClampedNumber(args.denoise, 0, 1);
-    const maskMode = typeof args.mask_mode === "string" ? args.mask_mode : null;
-    const inpaintPreset = typeof args.inpaint_preset === "string" ? args.inpaint_preset : null;
-    const inpaintMode = editMode === "inpaint" ? "normal" : (editMode ?? null);
-    const rawOutpaintStrategy = typeof args.outpaint_strategy === "string" ? args.outpaint_strategy : null;
-    const outpaintStrategy = outpaint ? this.resolveOutpaintStrategy(prompt, rawOutpaintStrategy) : rawOutpaintStrategy;
-    const outpaintAmount = typeof args.outpaint_amount === "string" ? args.outpaint_amount : null;
-    const rawExtendDirection = typeof args.extend_direction === "string" ? args.extend_direction : null;
-    const extendDirection = outpaint
-      ? this.resolveOutpaintDirection(prompt, rawExtendDirection, outpaintStrategy)
-      : rawExtendDirection;
-    const extendPixels = this.parseClampedNumber(args.extend_pixels, 0, 512);
-    const outpaintOverlap = this.parseClampedNumber(args.outpaint_overlap, 0, 256);
-    const outpaintZoomScale = this.parseClampedNumber(args.outpaint_zoom_scale, 0.5, 0.95);
-    const outpaintLeftPrompt =
-      typeof args.outpaint_left_prompt === "string" ? args.outpaint_left_prompt.trim() || null : null;
-    const outpaintRightPrompt =
-      typeof args.outpaint_right_prompt === "string" ? args.outpaint_right_prompt.trim() || null : null;
-    const outpaintTopPrompt =
-      typeof args.outpaint_top_prompt === "string" ? args.outpaint_top_prompt.trim() || null : null;
-    const outpaintBottomPrompt =
-      typeof args.outpaint_bottom_prompt === "string" ? args.outpaint_bottom_prompt.trim() || null : null;
+    const requestedAspectRatio =
+      args.aspect_ratio ??
+      (args.orientation ? { portrait: "2:3", landscape: "3:2", square: "1:1" }[args.orientation] : null);
+    let aspectRatio = requestedAspectRatio ?? "1:1";
+    const maskPrompt = args.edit?.target ?? (outpaint ? "main foreground object" : null);
+    const inpaintPreset = args.edit?.preset;
+    const inpaintMode = editMode === "inpaint" ? "normal" : editMode;
+    const outpaintAmount = args.edit?.amount;
+    const extendDirection = outpaint ? (args.edit?.direction ?? this.resolveOutpaintDirection(prompt)) : null;
     const effectivePrompt = this.buildEffectivePrompt(
       prompt,
       context.tomoriState.config.image_default_positive_tags ?? [],
       inpaint,
     );
-    const effectiveNegativePrompt = this.buildEffectiveNegativePrompt(
-      context.tomoriState.config.image_default_negative_tags,
-    );
-
-    if (rawMediaId && !editMessageId) {
-      return {
-        success: false,
-        error: `Unknown media_id: "${rawMediaId}".`,
-      };
-    }
-    if (unknownMediaId) {
-      return {
-        success: false,
-        error: `Unknown media ID in references: "${unknownMediaId}".`,
-      };
-    }
-    if (inpaint && !usesReferences) {
-      return {
-        success: false,
-        error: "Inpaint requires media_id or references.",
-      };
-    }
-    if (inpaint && !editMessageId && references.length > 1) {
-      return {
-        success: false,
-        error: "Inpaint and outpaint edit one image: pass media_id, or a single entry in references.",
-      };
-    }
-    if (inpaint && !outpaint && !maskPrompt) {
-      return {
-        success: false,
-        error: "Inpaint requires mask_prompt describing the existing region to edit.",
-      };
-    }
+    const appliedNegativePrompt = model.negativePrompt
+      ? this.buildEffectiveNegativePrompt([
+          ...(context.tomoriState.config.image_default_negative_tags ?? []),
+          args.negative_prompt ?? "",
+        ])
+      : undefined;
 
     let quotaCheck: ImageQuotaClaim = { allowed: true, reservation: null };
     let usageContext: ProviderUsageContext | undefined;
@@ -890,71 +497,32 @@ export class GenerateImageTool extends BaseTool {
         userDiscId,
         quotaCheck,
         undefined,
-        context.streamContext?.imageModelSelection,
+        model,
       );
       quotaCheck = serverQuotaCheck;
       quotaReservation = serverQuotaCheck.reservation;
 
-      if (!quotaCheck.allowed) {
-        let errorMessage = "";
-        let resetInfo = "";
+      if (!quotaCheck.allowed) return imageQuotaFailure(context.locale, quotaCheck);
 
-        if (quotaCheck.resetTime) {
-          const now = new Date();
-          const resetTime = quotaCheck.resetTime;
-          const hoursUntilReset = Math.ceil((resetTime.getTime() - now.getTime()) / (1000 * 60 * 60));
-
-          if (hoursUntilReset < 24) {
-            resetInfo = localizer(context.locale, "tools.generate_image.quota_resets_in_hours", {
-              hours: hoursUntilReset.toString(),
-            });
-          } else {
-            const daysUntilReset = Math.ceil(hoursUntilReset / 24);
-            resetInfo = localizer(context.locale, "tools.generate_image.quota_resets_in_days", {
-              days: daysUntilReset.toString(),
-            });
-          }
-        }
-
-        if (quotaCheck.reason === "user_quota_exceeded") {
-          errorMessage = localizer(context.locale, "tools.generate_image.user_quota_exceeded", {
-            reset_info: resetInfo,
-          });
-        } else if (quotaCheck.reason === "serverwide_quota_exceeded") {
-          errorMessage = localizer(context.locale, "tools.generate_image.serverwide_quota_exceeded", {
-            reset_info: resetInfo,
-          });
-        } else {
-          errorMessage = localizer(context.locale, "tools.generate_image.quota_exceeded_generic");
-        }
-
+      if (creds.source !== model.source || creds.modelId !== model.modelId) throw new GenerationModelUnavailableError();
+      if (creds.customEndpoint) {
+        const unsupported = unsupportedImageRequest(args, {
+          ...model,
+          ...resolveCustomEndpointImageCapabilities(creds.customEndpoint),
+        });
+        if (unsupported)
+          return {
+            success: false,
+            error: localizer(context.locale, "tools.generate_image.incompatible", { parameter: unsupported }),
+          };
+      } else if (editMode)
         return {
           success: false,
-          error: "Image generation quota exceeded",
-          message: errorMessage,
+          error: localizer(context.locale, "tools.generate_image.incompatible", { parameter: "edit" }),
         };
-      }
 
-      if (
-        editMode &&
-        (!creds.customEndpoint ||
-          !getImageEditModes(resolveCustomEndpointImageCapabilities(creds.customEndpoint)).includes(editMode))
-      ) {
-        return { success: false, error: "The selected image backend does not support that edit mode." };
-      }
-
-      const diffusionModelId =
-        getResolvedCapabilityModelId(creds, "image-standard") ?? context.tomoriState.config.diffusion_model_id;
-
-      if (!diffusionModelId) {
-        return {
-          success: false,
-          error:
-            "No diffusion model configured for this server. Please run the setup command or configure an API key to enable image generation.",
-        };
-      }
-
-      const modelCodename = await this.getDiffusionModelCodename(diffusionModelId);
+      const diffusionModelId = model.modelId;
+      const modelCodename = model.name;
       generationRoute = {
         provider: creds.provider,
         modelId: diffusionModelId,
@@ -972,87 +540,11 @@ export class GenerateImageTool extends BaseTool {
       const apiKey = creds.apiKey;
       usageContext = creds.usageContext;
       const executionProvider = creds.provider;
-      const appliedNegativePrompt = this.customEndpointSupportsNegativePrompt(creds.customEndpoint)
-        ? effectiveNegativePrompt
-        : undefined;
-
-      const referenceImages: ImageReference[] = [];
-      const avatarReferences: Array<{ avatar: ResolvedAvatarData; usedCharacterReference: boolean }> = [];
-
-      // Inpainting a media_id image skips other references, so that image alone defines the layout being edited.
-      const referenceSources: ReferenceEntry[] = [
-        ...(editMessageId ? [{ kind: "message" as const, messageId: editMessageId }] : []),
-        ...(inpaint && editMessageId
-          ? []
-          : references.filter((entry) => !(entry.kind === "message" && entry.messageId === editMessageId))),
+      const referenceImages = await this.resolveReferences(references, context, inpaint ? "edit" : "standard");
+      if (!Array.isArray(referenceImages)) return referenceImages;
+      const referencedMessageIds = [
+        ...new Set(referenceImages.flatMap((ref) => (ref.messageId ? [ref.messageId] : []))),
       ];
-      const referencedMessageIds: string[] = [];
-      const failedIdentities: string[] = [];
-
-      for (const source of referenceSources) {
-        if (source.kind === "message") {
-          const messageImages = await extractImagesFromMessage(source.messageId, context);
-          referenceImages.push(...messageImages.map((image) => ({ ...image, sourceType: "message" as const })));
-          referencedMessageIds.push(source.messageId);
-          log.info(`Using ${messageImages.length} reference image(s) from message ${source.messageId} for generation`);
-          continue;
-        }
-
-        const identity = source.name;
-        try {
-          const avatarData = await resolveAvatarByIdentity(identity, context, {
-            forceStatic: true,
-          });
-          const characterReferenceBase64 = await loadIdentityCharacterReference(avatarData, context.guildId).catch(
-            (error) => {
-              log.warn(`Failed to load character reference for identity ${identity}; using avatar instead`, error);
-              return null;
-            },
-          );
-          referenceImages.push({
-            mimeType: "image/png",
-            data:
-              characterReferenceBase64 ??
-              (await this.fetchAndConvertImageToBase64(avatarData.avatarUrl, context.abortSignal)),
-            sourceType: "avatar",
-          });
-          avatarReferences.push({ avatar: avatarData, usedCharacterReference: characterReferenceBase64 !== null });
-          const avatarTypeLabel =
-            avatarData.sourceType === "persona" ? "persona" : avatarData.sourceType === "webhook" ? "webhook" : "user";
-          log.info(
-            `Added ${characterReferenceBase64 ? "character reference" : "profile picture reference"} for ${avatarTypeLabel} ${avatarData.username} (${identity})`,
-          );
-        } catch (avatarErr) {
-          log.error(`Failed to fetch profile picture for identity ${identity}`, avatarErr as Error);
-          failedIdentities.push(identity);
-        }
-      }
-
-      if (failedIdentities.length > 0) {
-        if (referenceImages.length === 0) {
-          return {
-            success: false,
-            error: "Failed to fetch profile picture for references",
-            message: `Could not fetch an avatar for: ${failedIdentities.join(", ")}. Please confirm the name(s) or persona(s) and try again.`,
-          };
-        }
-        log.warn(
-          `Continuing image generation without reference${failedIdentities.length > 1 ? "s" : ""} ${failedIdentities
-            .map((identity) => `"${identity}"`)
-            .join(", ")} because other reference image(s) are available`,
-        );
-      }
-
-      const normalizedReferenceImages = await this.normalizeReferenceImages(referenceImages, {
-        keepAtLeastOne: inpaint,
-      });
-      if (normalizedReferenceImages.length !== referenceImages.length) {
-        log.info(
-          `Reference images normalized from ${referenceImages.length} to ${normalizedReferenceImages.length} to avoid oversized requests`,
-        );
-      }
-      referenceImages.length = 0;
-      referenceImages.push(...normalizedReferenceImages);
       if (inpaint && !requestedAspectRatio && referenceImages.length > 0) {
         const referenceAspectRatio = await this.inferReferenceImageAspectRatio(referenceImages[0]);
         if (referenceAspectRatio) {
@@ -1061,17 +553,13 @@ export class GenerateImageTool extends BaseTool {
         }
       }
 
-      // References are normalized in request order, so the avatars that survived the
-      // count/byte caps are a prefix of the resolved avatar list.
-      const survivingAvatarCount = referenceImages.filter((reference) => reference.sourceType === "avatar").length;
-      const usedAvatarReferences = avatarReferences.slice(0, survivingAvatarCount);
-      const referencedIdentityNames = usedAvatarReferences.map((reference) => reference.avatar.username);
-      const characterReferenceNames = usedAvatarReferences
-        .filter((reference) => reference.usedCharacterReference)
-        .map((reference) => reference.avatar.username);
-      const avatarReferenceNames = usedAvatarReferences
-        .filter((reference) => !reference.usedCharacterReference)
-        .map((reference) => reference.avatar.username);
+      const referencedIdentityNames = referenceImages.flatMap((ref) => (ref.identityName ? [ref.identityName] : []));
+      const characterReferenceNames = referenceImages.flatMap((ref) =>
+        ref.identityName && ref.usedCharacterReference ? [ref.identityName] : [],
+      );
+      const avatarReferenceNames = referenceImages.flatMap((ref) =>
+        ref.identityName && !ref.usedCharacterReference ? [ref.identityName] : [],
+      );
 
       const actualUsesReferences = referenceImages.length > 0;
       const baseNoticeDescription = localizer(
@@ -1082,7 +570,7 @@ export class GenerateImageTool extends BaseTool {
       );
       const referencedMessageUrl =
         referencedMessageIds.length === 1 ? buildReferencedMessageUrl(context, referencedMessageIds[0]) : null;
-      const messageReferenceCount = referenceImages.filter((reference) => reference.sourceType === "message").length;
+      const messageReferenceCount = referenceImages.filter((reference) => reference.messageId).length;
       const extraNoticeLines: string[] = [];
       const imageModeKey = outpaint
         ? "tools.image.mode_outpaint"
@@ -1102,7 +590,9 @@ export class GenerateImageTool extends BaseTool {
         );
       }
       if (inpaint && !outpaint && maskPrompt) {
-        extraNoticeLines.push(`Mask: \`${this.formatNoticeValue(maskPrompt)}\``);
+        extraNoticeLines.push(
+          localizer(context.locale, "tools.generate_image.notice_mask", { target: this.formatNoticeValue(maskPrompt) }),
+        );
       }
       if (messageReferenceCount > 0) {
         extraNoticeLines.push(
@@ -1162,39 +652,9 @@ export class GenerateImageTool extends BaseTool {
       log.info(
         `Generating image with ${executionProvider} via ${displayModelName}: "${effectivePrompt.substring(0, 100)}${effectivePrompt.length > 100 ? "..." : ""}" (aspect ratio: ${aspectRatio})`,
       );
-      log.info(
-        `GenerateImageTool image edit settings ${JSON.stringify({
-          inpaint,
-          maskPrompt,
-          maskThreshold: inpaint ? maskThreshold : null,
-          maskGrow: inpaint ? maskGrow : null,
-          maskFeather: inpaint ? maskFeather : null,
-          clothingMode: inpaint ? clothingMode : null,
-          clothingSegmentCategories: inpaint ? clothingSegmentCategories : null,
-          outpaint: inpaint ? outpaint : null,
-          outpaintStrategy: inpaint ? outpaintStrategy : null,
-          outpaintAmount: inpaint ? outpaintAmount : null,
-          outpaintOverlap: inpaint ? outpaintOverlap : null,
-          outpaintZoomScale: inpaint ? outpaintZoomScale : null,
-          outpaintDirectionalPrompts:
-            inpaint && outpaint
-              ? {
-                  left: outpaintLeftPrompt !== null,
-                  right: outpaintRightPrompt !== null,
-                  top: outpaintTopPrompt !== null,
-                  bottom: outpaintBottomPrompt !== null,
-                }
-              : null,
-          extendDirection: inpaint ? extendDirection : null,
-          extendPixels: inpaint ? extendPixels : null,
-          cfg: inpaint ? cfg : null,
-          denoise: usesReferences ? denoise : null,
-        })}`,
-      );
-
       let generatedImageData: string | null = null;
-      let referenceImagesUsed = providerReferenceImages.length > 0;
-      let referenceImagesIgnoredReason = "";
+      const referenceImagesUsed = providerReferenceImages.length > 0;
+
       const imageGenerationImplementation = resolveProviderFeatureImplementation(executionProvider, "imageGeneration");
       const nativeImageProvider =
         executionProvider === "vertex" || executionProvider === "vertexexpress"
@@ -1216,90 +676,36 @@ export class GenerateImageTool extends BaseTool {
               })
             : null;
         try {
-          const result = await submitToProvider(() =>
-            generateCustomImageViaEndpoint({
-              endpoint,
-              apiKey,
-              prompt: effectivePrompt,
-              negativePrompt: appliedNegativePrompt,
-              aspectRatio,
-              referenceImages: providerReferenceImages.length > 0 ? providerReferenceImages : undefined,
-              inpaint,
-              maskPrompt,
-              maskThreshold,
-              maskGrow,
-              maskFeather,
-              cfg,
-              denoise,
-              inpaintMaskMode: maskMode,
-              inpaintPreset,
-              inpaintMode,
-              outpaint,
-              outpaintStrategy,
-              outpaintAmount,
-              outpaintOverlap,
-              outpaintZoomScale,
-              outpaintLeftPrompt,
-              outpaintRightPrompt,
-              outpaintTopPrompt,
-              outpaintBottomPrompt,
-              inpaintExtendDirection: extendDirection,
-              inpaintExtendPixels: extendPixels,
-              clothingMode,
-              clothingSegmentCategories,
-              abortSignal: context.abortSignal,
-            }),
-          );
-          generatedImageData = result.imageData;
-          await this.sendDiagnosticImagesToThoughtLog(context, result.diagnosticImages, effectivePrompt);
-        } catch (err) {
-          const msg = err instanceof Error ? err.message : String(err);
-          const tooLarge =
-            msg.toLowerCase().includes("request entity too large") ||
-            msg.includes("413") ||
-            msg.toLowerCase().includes("payload too large");
-          if (tooLarge && providerReferenceImages.length > 0) {
-            log.warn("Custom endpoint request was too large; retrying with tiny single-reference payload");
-            const tinyRef = await this.buildTinyReferenceImage(providerReferenceImages[0]);
-            const retryResult = await submitToProvider(() =>
+          const generate = (referenceImages: typeof providerReferenceImages) =>
+            submitToProvider(() =>
               generateCustomImageViaEndpoint({
                 endpoint,
                 apiKey,
                 prompt: effectivePrompt,
                 negativePrompt: appliedNegativePrompt,
                 aspectRatio,
-                referenceImages: [tinyRef],
+                referenceImages: referenceImages.length ? referenceImages : undefined,
                 inpaint,
                 maskPrompt,
-                maskThreshold,
-                maskGrow,
-                maskFeather,
-                cfg,
-                denoise,
-                inpaintMaskMode: maskMode,
                 inpaintPreset,
                 inpaintMode,
                 outpaint,
-                outpaintStrategy,
                 outpaintAmount,
-                outpaintOverlap,
-                outpaintZoomScale,
-                outpaintLeftPrompt,
-                outpaintRightPrompt,
-                outpaintTopPrompt,
-                outpaintBottomPrompt,
+                inpaintMaskMode: inpaintPreset === "background" ? "background" : undefined,
                 inpaintExtendDirection: extendDirection,
-                inpaintExtendPixels: extendPixels,
-                clothingMode,
-                clothingSegmentCategories,
                 abortSignal: context.abortSignal,
               }),
             );
-            generatedImageData = retryResult.imageData;
-            await this.sendDiagnosticImagesToThoughtLog(context, retryResult.diagnosticImages, effectivePrompt);
-          } else {
-            throw err;
-          }
+          const result = await generate(providerReferenceImages).catch(async (error) => {
+            const message = error instanceof Error ? error.message : String(error);
+            if (!/request entity too large|413|payload too large/i.test(message) || !providerReferenceImages.length)
+              throw error;
+            return generate(
+              await Promise.all(providerReferenceImages.map((image) => this.buildTinyReferenceImage(image))),
+            );
+          });
+          generatedImageData = result.imageData;
+          await this.sendDiagnosticImagesToThoughtLog(context, result.diagnosticImages, effectivePrompt);
         } finally {
           void handoff?.restore();
         }
@@ -1358,11 +764,6 @@ export class GenerateImageTool extends BaseTool {
           }
         }
       } else if (imageGenerationImplementation === "zai") {
-        if (providerReferenceImages.length > 0) {
-          referenceImagesUsed = false;
-          referenceImagesIgnoredReason =
-            " Reference images were ignored because the active provider's image endpoint is text-to-image only.";
-        }
         const { generateZaiNativeImage } = await import("@/providers/zai/zaiImageGeneration");
         const result = await submitToProvider(() =>
           generateZaiNativeImage({
@@ -1379,11 +780,6 @@ export class GenerateImageTool extends BaseTool {
         );
         generatedImageData = result.imageData;
       } else if (imageGenerationImplementation === "nvidia") {
-        if (providerReferenceImages.length > 0) {
-          referenceImagesUsed = false;
-          referenceImagesIgnoredReason =
-            " Reference images were ignored because the active provider's image endpoint is text-to-image only.";
-        }
         const { generateNvidiaNativeImage } = await import("@/providers/nvidia/nvidiaImageGeneration");
         const result = await submitToProvider(() =>
           generateNvidiaNativeImage({
@@ -1420,14 +816,14 @@ export class GenerateImageTool extends BaseTool {
         Buffer.from(generatedImageData, "base64"),
         effectivePrompt,
         context.locale,
-        effectiveNegativePrompt,
+        appliedNegativePrompt,
       );
       const attachmentFilename = `${args.nsfw === true ? "SPOILER_" : ""}generated_${Date.now()}.${preparedImage.extension}`;
       const attachment = new AttachmentBuilder(preparedImage.buffer, {
         name: attachmentFilename,
       });
 
-      const sentMessage = await this.sendGeneratedImage(
+      const sentMessage = await sendGeneratedImage(
         context,
         attachment,
         attachmentFilename,
@@ -1455,9 +851,6 @@ export class GenerateImageTool extends BaseTool {
       let successMessage = `Successfully generated and sent image to Discord (message ID: ${sentMessage.id}). The image has been created based on your prompt${
         referenceImagesUsed ? " and the reference image(s)" : ""
       }.`;
-      if (referenceImagesIgnoredReason) {
-        successMessage += referenceImagesIgnoredReason;
-      }
 
       if (quotaCheck.userRemaining !== undefined) {
         const remainingText = localizer(context.locale, "tools.generate_image.quota_remaining", {
@@ -1474,6 +867,8 @@ export class GenerateImageTool extends BaseTool {
         endTurn: context.streamContext?.endTurnAfterTools?.includes(this.name) ?? false,
       };
     } catch (error) {
+      if (error instanceof GenerationModelUnavailableError)
+        return { success: false, error: localizer(context.locale, "tools.generate_image.unavailable") };
       if (error instanceof QuotaUnavailableError) {
         return {
           success: false,
@@ -1558,91 +953,6 @@ export class GenerateImageTool extends BaseTool {
     }
 
     return response.buffer.toString("base64");
-  }
-
-  private async normalizeReferenceImages(
-    referenceImages: ImageReference[],
-    options?: { keepAtLeastOne?: boolean },
-  ): Promise<ImageReference[]> {
-    // Downscale Discord source images instead of failing because user uploads easily exceed provider payload limits.
-    const normalized: ImageReference[] = [];
-    let totalBytes = 0;
-    const capped = referenceImages.slice(0, IMAGE_REFERENCE_MAX_COUNT);
-    if (referenceImages.length > IMAGE_REFERENCE_MAX_COUNT) {
-      log.warn(
-        `Reference image count ${referenceImages.length} exceeded cap ${IMAGE_REFERENCE_MAX_COUNT}; keeping first ${IMAGE_REFERENCE_MAX_COUNT}`,
-      );
-    }
-
-    for (const ref of capped) {
-      try {
-        const raw = Buffer.from(ref.data, "base64");
-        const optimized = await optimizeImageBuffer(raw, ref.mimeType || "image/jpeg");
-        const optimizedBytes = Buffer.byteLength(optimized.data, "base64");
-        const effectiveMaxBytes = Math.min(
-          IMAGE_REFERENCE_MAX_SINGLE_BYTES,
-          Math.max(1, IMAGE_REFERENCE_MAX_TOTAL_BYTES - totalBytes),
-        );
-        const normalizedRef =
-          optimizedBytes > effectiveMaxBytes
-            ? await this.buildReferenceImageWithinByteLimit(optimized, effectiveMaxBytes)
-            : optimized;
-        const normalizedBytes = Buffer.byteLength(normalizedRef.data, "base64");
-        if (totalBytes + normalizedBytes > IMAGE_REFERENCE_MAX_TOTAL_BYTES) {
-          if (normalized.length === 0 && options?.keepAtLeastOne) {
-            log.warn(
-              `Keeping first downscaled oversize reference image (${normalizedBytes} bytes) for inpaint fallback to avoid empty reference set`,
-            );
-            normalized.push({
-              ...ref,
-              mimeType: normalizedRef.mimeType,
-              data: normalizedRef.data,
-            });
-            totalBytes += normalizedBytes;
-            continue;
-          }
-          log.warn(
-            `Skipping reference image (${normalizedBytes} bytes) to stay under total cap ${IMAGE_REFERENCE_MAX_TOTAL_BYTES} bytes`,
-          );
-          continue;
-        }
-        totalBytes += normalizedBytes;
-        normalized.push({
-          ...ref,
-          mimeType: normalizedRef.mimeType,
-          data: normalizedRef.data,
-        });
-      } catch (err) {
-        log.warn("Failed to normalize one reference image, skipping it", err as Error);
-      }
-    }
-
-    if (normalized.length === 0 && referenceImages.length > 0) {
-      const first = referenceImages[0];
-      const fallbackBytes = Buffer.byteLength(first.data, "base64");
-      if (fallbackBytes <= IMAGE_REFERENCE_MAX_TOTAL_BYTES || options?.keepAtLeastOne) {
-        const fallback =
-          fallbackBytes > IMAGE_REFERENCE_MAX_SINGLE_BYTES || fallbackBytes > IMAGE_REFERENCE_MAX_TOTAL_BYTES
-            ? await this.buildReferenceImageWithinByteLimit(
-                first,
-                Math.min(IMAGE_REFERENCE_MAX_SINGLE_BYTES, IMAGE_REFERENCE_MAX_TOTAL_BYTES),
-              )
-            : first;
-        const fallbackNormalizedBytes = Buffer.byteLength(fallback.data, "base64");
-        if (fallbackNormalizedBytes > IMAGE_REFERENCE_MAX_TOTAL_BYTES) {
-          log.warn(
-            `Keeping oversize fallback reference image (${fallbackNormalizedBytes} bytes) because keepAtLeastOne=true`,
-          );
-        }
-        normalized.push({
-          ...first,
-          mimeType: fallback.mimeType,
-          data: fallback.data,
-        });
-      }
-    }
-
-    return normalized;
   }
 
   private async buildReferenceImageWithinByteLimit(

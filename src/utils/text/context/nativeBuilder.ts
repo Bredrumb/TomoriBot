@@ -160,8 +160,7 @@ export async function buildContextNative(params: BuildContextParams): Promise<Na
             server_id: tomoriState.server_id.toString(),
             activePersonaHasElevenlabsVoice: false,
             llm: tomoriState.llm,
-            diffusion_model_id: tomoriState.config.diffusion_model_id,
-            nai_diffusion_model_id: tomoriState.config.nai_diffusion_model_id,
+            imageToolState: toolStreamContext?.imageToolState ?? { userId: triggererUserId ?? null },
             video_model_id: tomoriState.config.video_model_id,
             config: {
               emoji_usage_enabled: tomoriConfig.emoji_usage_enabled,

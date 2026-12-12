@@ -1,3 +1,4 @@
+import { loadImageModelOptions } from "@/utils/provider/usableImageModels";
 import type { ChatInputCommandInteraction } from "discord.js";
 import type { FallbackModelRef, TomoriState, UserRow, UserSavedProviderConfigRow } from "@/types/db/schema";
 import type { PanelReadStatus } from "@/types/discord/panel";
@@ -253,35 +254,6 @@ async function loadPersonalCatalogModels(
           isDefault: m.is_default,
         }));
     }
-    if (capability === "image") {
-      const models = await llmModelRepo.loadAvailableDiffusionModels(provider, false, {
-        kind: "personal",
-        ownerId: userId,
-      });
-      return (models ?? [])
-        .filter((m) => typeof m.diffusion_model_id === "number" && m.provider !== "novelai")
-        .map((m) => ({
-          id: m.diffusion_model_id as number,
-          name: m.codename,
-          description: resolveDescription(m.descriptions, locale) ?? undefined,
-          pricing: openRouterMediaRates(provider, "image", m.codename),
-          isDefault: m.is_default,
-        }));
-    }
-    if (capability === "image_nai") {
-      const models = await llmModelRepo.loadAvailableDiffusionModels(provider, false, {
-        kind: "personal",
-        ownerId: userId,
-      });
-      return (models ?? [])
-        .filter((m) => typeof m.diffusion_model_id === "number" && m.provider === "novelai")
-        .map((m) => ({
-          id: m.diffusion_model_id as number,
-          name: m.codename,
-          description: resolveDescription(m.descriptions, locale) ?? undefined,
-          isDefault: m.is_default,
-        }));
-    }
     if (capability === "video") {
       const models = await llmModelRepo.loadAvailableVideoGenerationModels(provider, false, {
         kind: "personal",
@@ -410,12 +382,6 @@ export async function loadPersonalModelDisplayInfo(
       } else if (cap === "embedding" && row.embedding_model_id) {
         const m = await llmModelRepo.loadEmbeddingModelById(row.embedding_model_id);
         modelName = m?.codename ?? null;
-      } else if (cap === "image" && row.diffusion_model_id) {
-        const m = await llmModelRepo.loadDiffusionModelById(row.diffusion_model_id);
-        modelName = m?.codename ?? null;
-      } else if (cap === "image_nai" && row.nai_diffusion_model_id) {
-        const m = await llmModelRepo.loadDiffusionModelById(row.nai_diffusion_model_id);
-        modelName = m?.codename ?? null;
       } else if (cap === "video" && row.video_model_id) {
         const m = await llmModelRepo.loadVideoGenerationModelById(row.video_model_id);
         modelName = m?.codename ?? null;
@@ -429,42 +395,30 @@ export async function loadPersonalModelDisplayInfo(
   const textActive = getActivePersonalProviderForCapability(savedProviders, "text");
   const visionActive = getActivePersonalProviderForCapability(savedProviders, "vision");
   const embeddingActive = getActivePersonalProviderForCapability(savedProviders, "embedding");
-  const imageActive = getActivePersonalProviderForCapability(savedProviders, "image");
-  const imageNaiActive = getActivePersonalProviderForCapability(savedProviders, "image_nai");
   const videoActive = getActivePersonalProviderForCapability(savedProviders, "video");
 
   const textStored = getStoredPersonalProviderForCapability(savedProviders, "text");
   const visionStored = getStoredPersonalProviderForCapability(savedProviders, "vision");
   const embeddingStored = getStoredPersonalProviderForCapability(savedProviders, "embedding");
-  const imageStored = getStoredPersonalProviderForCapability(savedProviders, "image");
-  const imageNaiStored = getStoredPersonalProviderForCapability(savedProviders, "image_nai");
   const videoStored = getStoredPersonalProviderForCapability(savedProviders, "video");
 
   const [
     activeTextName,
     activeVisionName,
     activeEmbeddingName,
-    activeImageName,
-    activeImageNaiName,
     activeVideoName,
     storedTextName,
     storedVisionName,
     storedEmbeddingName,
-    storedImageName,
-    storedImageNaiName,
     storedVideoName,
   ] = await Promise.all([
     resolveCapName(textActive, "text"),
     resolveCapName(visionActive, "vision"),
     resolveCapName(embeddingActive, "embedding"),
-    resolveCapName(imageActive, "image"),
-    resolveCapName(imageNaiActive, "image_nai"),
     resolveCapName(videoActive, "video"),
     resolveCapName(textStored, "text"),
     resolveCapName(visionStored, "vision"),
     resolveCapName(embeddingStored, "embedding"),
-    resolveCapName(imageStored, "image"),
-    resolveCapName(imageNaiStored, "image_nai"),
     resolveCapName(videoStored, "video"),
   ]);
 
@@ -523,18 +477,6 @@ export async function loadPersonalModelDisplayInfo(
       storedProvider: embeddingStored?.provider ?? null,
       storedModelName: storedEmbeddingName,
     },
-    image: {
-      capability: "image",
-      activeModelName: activeImageName,
-      storedProvider: imageStored?.provider ?? null,
-      storedModelName: storedImageName,
-    },
-    image_nai: {
-      capability: "image_nai",
-      activeModelName: activeImageNaiName,
-      storedProvider: imageNaiStored?.provider ?? null,
-      storedModelName: storedImageNaiName,
-    },
     video: {
       capability: "video",
       activeModelName: activeVideoName,
@@ -543,11 +485,11 @@ export async function loadPersonalModelDisplayInfo(
     },
   };
 
-  const [textProviders, visionProviders, embeddingProviders, imageProviders, videoProviders] = await Promise.all([
+  const [textProviders, visionProviders, embeddingProviders, imageModels, videoProviders] = await Promise.all([
     loadUserSavedProvidersForCapability(userId, "text"),
     loadUserSavedProvidersForCapability(userId, "vision"),
     loadUserSavedProvidersForCapability(userId, "embedding"),
-    loadUserSavedProvidersForCapability(userId, "image"),
+    loadImageModelOptions({ kind: "personal", ownerId: userId }),
     loadUserSavedProvidersForCapability(userId, "video"),
   ]);
 
@@ -558,8 +500,6 @@ export async function loadPersonalModelDisplayInfo(
     text: textProviders.map((p) => p.provider),
     vision: visionProviders.map((p) => p.provider),
     embedding: embeddingProviders.map((p) => p.provider),
-    image: imageProviders.map((p) => p.provider),
-    image_nai: imageProviders.map((p) => p.provider),
     video: videoProviders.map((p) => p.provider),
   };
 
@@ -585,17 +525,8 @@ export async function loadPersonalModelDisplayInfo(
 
   return {
     routingRows,
-    availableCapabilities: [
-      "text",
-      "vision",
-      "embedding",
-      "image",
-      "image_nai",
-      "video",
-      "speech_design",
-      "speech_clone",
-      "transcription",
-    ],
+    imageModels: { total: imageModels.length, enabled: imageModels.filter((model) => model.enabled).length },
+    availableCapabilities: ["text", "vision", "embedding", "video", "speech_design", "speech_clone", "transcription"],
     eligibleProvidersForCapability,
     parametersProviders: textProviderNames,
     selectedParametersConfig,

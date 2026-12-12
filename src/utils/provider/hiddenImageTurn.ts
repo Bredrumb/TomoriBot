@@ -55,7 +55,6 @@ export interface HiddenImageTurnParams {
   locale: string;
   interactingUserId: string;
   internalUserId?: number | null;
-  backend: "current_provider" | "novelai";
   presetLabel: string;
   presetInstruction: string;
   aspectRatio: string;
@@ -75,23 +74,14 @@ export interface HiddenImageTurnParams {
 export function buildHiddenImageDirective(
   params: Pick<
     HiddenImageTurnParams,
-    "backend" | "presetLabel" | "presetInstruction" | "aspectRatio" | "naiOrientation" | "extraDirection"
+    "presetLabel" | "presetInstruction" | "aspectRatio" | "naiOrientation" | "extraDirection"
   > & { lookupEnabled: boolean },
 ): string {
-  const { backend, presetLabel, presetInstruction, aspectRatio, naiOrientation, extraDirection, lookupEnabled } =
-    params;
-  const toolInstruction = lookupEnabled
-    ? backend === "current_provider"
-      ? "Call the generate_image tool to draw the scene. Use the conversation context above, including any Physical Appearance lines for users/personas, to write a detailed prompt describing the scene."
-      : "Call the generate_image_nai tool to draw the scene. Use the conversation context above, including any Physical Appearance lines for users/personas, to construct danbooru-style tags describing the scene."
-    : backend === "current_provider"
-      ? `You MUST call the generate_image tool immediately. Use the conversation context above, including any Physical Appearance lines for users/personas, to construct a detailed prompt describing the scene.`
-      : `You MUST call the generate_image_nai tool immediately. Use the conversation context above, including any Physical Appearance lines for users/personas, to construct danbooru-style tags describing the scene.`;
-
-  const dirLines: string[] = [
-    toolInstruction,
-    `Framing: ${presetLabel} — ${presetInstruction}`,
-    backend === "current_provider" ? `Aspect ratio: ${aspectRatio}` : `Orientation: ${naiOrientation}`,
+  const { presetLabel, presetInstruction, aspectRatio, naiOrientation, extraDirection, lookupEnabled } = params;
+  const dirLines = [
+    "Choose the best available model and call generate_image. Use the conversation and Physical Appearance lines. Write scene tags for NovelAI and prose for other models.",
+    `Framing: ${presetLabel}. ${presetInstruction}`,
+    `Use orientation ${naiOrientation} for NovelAI or aspect_ratio ${aspectRatio} for others.`,
   ];
   if (extraDirection?.trim()) {
     dirLines.push(`Extra direction from user: ${extraDirection.trim()}`);
@@ -99,11 +89,11 @@ export function buildHiddenImageDirective(
   if (lookupEnabled) {
     dirLines.push(
       "If the scene includes an existing character, outfit, or series whose exact tags or look you are unsure of, first call danbooru_search_tags once with every such name, then call the image tool.",
-      "IMPORTANT: Do not ask for clarification or ask if the user wants you to proceed. Your turn must end with a call to the image tool (generate_image or generate_image_nai).",
+      "IMPORTANT: Do not ask for clarification or ask if the user wants you to proceed. Your turn must end with a call to generate_image.",
     );
   } else {
     dirLines.push(
-      "IMPORTANT: You MUST call the image tool (generate_image or generate_image_nai) immediately. Do not ask for clarification or ask if the user wants you to proceed. Just call the tool now with the scene information from above.",
+      "IMPORTANT: You MUST call generate_image immediately. Do not ask for clarification or ask if the user wants you to proceed. Just call the tool now with the scene information from above.",
     );
   }
 
@@ -119,7 +109,6 @@ export async function runHiddenImageTurn(params: HiddenImageTurnParams): Promise
     tomoriState: baseState,
     locale,
     interactingUserId,
-    backend,
     presetLabel,
     presetInstruction,
     aspectRatio,
@@ -203,6 +192,7 @@ export async function runHiddenImageTurn(params: HiddenImageTurnParams): Promise
   const interactingMember = guild?.members.cache.get(interactingUserId);
   const triggererName = stripBridgePrefix(interactingMember?.displayName ?? interactingUserId);
 
+  const imageToolState = { userId: internalUserId ?? null, selection: params.imageModelSelection, hasImages: false };
   let contextItems: StructuredContextItem[];
   let messageIdMap: ToolContext["messageIdMap"];
   try {
@@ -249,6 +239,7 @@ export async function runHiddenImageTurn(params: HiddenImageTurnParams): Promise
       personaLineageId: persona.personaLineageId ?? undefined,
       isDMChannel: false,
       triggererUserId: internalUserId ?? undefined,
+      toolStreamContext: { disableYouTubeProcessing: true, imageToolState },
     });
     contextItems = contextBuild.contextItems;
     messageIdMap = contextBuild.messageIdMap;
@@ -269,7 +260,6 @@ export async function runHiddenImageTurn(params: HiddenImageTurnParams): Promise
       {
         type: "text",
         text: buildHiddenImageDirective({
-          backend,
           presetLabel,
           presetInstruction,
           aspectRatio,
@@ -294,11 +284,11 @@ export async function runHiddenImageTurn(params: HiddenImageTurnParams): Promise
     llm: mediaResolutionLlm,
   });
 
-  const targetToolName = backend === "current_provider" ? "generate_image" : "generate_image_nai";
+  const targetToolName = "generate_image";
 
   const streamingContext: StreamingContext = {
     deliveryMode: "persona",
-    imageModelSelection: params.imageModelSelection,
+    imageToolState,
     usageContext,
     textCredentialSource: credentials.source,
     disableYouTubeProcessing: true,
@@ -307,9 +297,7 @@ export async function runHiddenImageTurn(params: HiddenImageTurnParams): Promise
     suppressTextOutput: true,
     suppressUserErrors: true,
     isManuallyTriggered: true,
-    // End the turn as soon as either image tool succeeds, so both are listed so the
-    // loop terminates cleanly even if the model calls the non-preferred backend.
-    endTurnAfterTools: ["generate_image", "generate_image_nai"],
+    endTurnAfterTools: [targetToolName],
     messageIdMap,
     triggererUserId: internalUserId ?? undefined,
   };
@@ -377,7 +365,7 @@ export async function runHiddenImageTurn(params: HiddenImageTurnParams): Promise
   };
 
   log.info(
-    `[Hidden Image Agent] Starting hidden turn for channel ${channel.id} — backend=${backend}, tool=${targetToolName}, maxIterations=${BOT_GENERATE_IMAGE_AGENT_MAX_ITERATIONS}`,
+    `[Hidden Image Agent] Starting hidden turn for channel ${channel.id} — tool=${targetToolName}, maxIterations=${BOT_GENERATE_IMAGE_AGENT_MAX_ITERATIONS}`,
   );
 
   for (let i = 0; i < BOT_GENERATE_IMAGE_AGENT_MAX_ITERATIONS; i++) {
@@ -441,8 +429,7 @@ export async function runHiddenImageTurn(params: HiddenImageTurnParams): Promise
       log.info(`[Hidden Image Agent] Model called tool: ${funcName}`);
 
       const args = { ...(funcCall.args || {}) };
-      if (params.spoiler !== undefined && (funcName === "generate_image" || funcName === "generate_image_nai"))
-        args.nsfw = params.spoiler;
+      if (params.spoiler !== undefined && funcName === targetToolName) args.nsfw = params.spoiler;
       const toolResult = await ToolRegistry.executeTool(funcName, args, toolContext);
       log.info(
         `[Hidden Image Agent] Tool "${funcName}" ${toolResult.success ? "succeeded" : "failed"}: ${toolResult.message ?? toolResult.error ?? ""}`,

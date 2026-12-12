@@ -1100,7 +1100,7 @@ describe("providers routes", () => {
     });
   });
 
-  it("restores and submits each custom image model's request format in both provider panels", async () => {
+  it("restores and submits each custom image model's purpose and request format in both provider panels", async () => {
     for (const namespace of [PROVIDERS_ROUTE_NAMESPACE, PERSONAL_PROVIDERS_ROUTE_NAMESPACE] as const) {
       const customId = buildProvidersRouteId(namespace, {
         action: "model-submit",
@@ -1119,6 +1119,7 @@ describe("providers routes", () => {
         isProviderFallback: false,
         isCustomRegistration: true,
         imageRequestFormat: "chat-completions" as const,
+        imagePurpose: "Scenes",
       };
       const loadedScope: LoadedProviderPanelScope = {
         ...scope,
@@ -1151,6 +1152,7 @@ describe("providers routes", () => {
         },
       };
       let submitted: string | undefined;
+      let submittedPurpose: string | undefined;
       let defaults: Parameters<typeof buildProviderModelModal>[6];
       const route = createProvidersInteractionRoute(
         {
@@ -1164,6 +1166,7 @@ describe("providers routes", () => {
             ...providerPanelOperations,
             saveProviderModel: async (input) => {
               submitted = input.imageRequestFormat;
+              submittedPurpose = input.imagePurpose;
               return { status: "success", entryId: input.entryId, codeName: input.codeName };
             },
           },
@@ -1179,13 +1182,15 @@ describe("providers routes", () => {
       const open = createRouteInteraction({ customId: openId, kind: "string-select", values: ["edit:image:42"] });
       await route.execute({} as Client, open as never, parsed(openId));
       expect(defaults?.image?.requestFormat).toBe("chat-completions");
+      expect(defaults?.imagePurpose).toBe(model.imagePurpose);
       const submit = createRouteInteraction({
         customId,
         kind: "modal",
-        fields: { "code-name_abcdefgh": model.codeName },
+        fields: { "code-name_abcdefgh": model.codeName, "image-purpose_abcdefgh": "Portraits" },
       });
       await route.execute({} as Client, submit as never, parsed(customId));
       expect(submitted).toBe("chat-completions");
+      expect(submittedPurpose).toBe("Portraits");
       expect(submit.calls[0]?.method).toBe("deferUpdate");
     }
   });

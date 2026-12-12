@@ -29,7 +29,7 @@ export {
   type NudgeToolName,
 };
 
-const IMAGE_TOOL_NAMES = ["generate_image", "generate_image_nai"] as const;
+const IMAGE_TOOL_NAMES = ["generate_image"] as const;
 
 export interface IdleNudgeDefinition {
   key: string;

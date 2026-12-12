@@ -1,3 +1,4 @@
+import { loadImageModelOptions } from "@/utils/provider/usableImageModels";
 import type { FallbackEntry, FallbackModelRef, NaiPresetRow, TomoriState } from "@/types/db/schema";
 import { configRepository, llmModelRepo, llmProviderRepo } from "@/utils/db/repositories";
 import {
@@ -153,7 +154,10 @@ export async function loadConfigSwitchModelsView(
 
   // The removal list and this summary read one loader, so a target named here is a target that
   // command can clear, and both surfaces print the same effective model for it.
-  const { channelOverrides, personasWithOverride } = await loadModelOverrideEntries(state.server_id, workspaceDiscId);
+  const [{ channelOverrides, personasWithOverride }, imageModels] = await Promise.all([
+    loadModelOverrideEntries(state.server_id, workspaceDiscId),
+    loadImageModelOptions({ kind: "server", ownerId: state.server_id }),
+  ]);
 
   return {
     slots,
@@ -165,6 +169,7 @@ export async function loadConfigSwitchModelsView(
       target: `**${entry.persona_nickname}**`,
       model: formatModelOverrideModelSummary(entry.persona_llm),
     })),
+    imageModels: { total: imageModels.length, enabled: imageModels.filter((model) => model.enabled).length },
     imageGenerationEnabled: state.config.imagegen_enabled,
     videoGenerationEnabled: state.config.videogen_enabled,
     speechCapabilityEnabled: state.config.voice_message_enabled ?? true,

@@ -46,6 +46,8 @@ import type { NaiPresetRow } from "@/types/db/schema";
 import { providerPanelOperations } from "@/utils/provider/providerPanelOperations";
 import * as speechRepository from "@/utils/db/repositories/SpeechRepository";
 import * as transcriptionCatalogue from "@/utils/cache/openrouterTranscriptionModelCache";
+import * as imageModels from "@/utils/provider/usableImageModels";
+import { imageModelRepo } from "@/utils/db/repositories/ImageModelRepository";
 import type { ConfigSwitchModelsProviderPage } from "@/utils/discord/ui/configModelsPanel";
 import { InteractionRouteRegistry } from "@/utils/discord/interactions/routeRegistry";
 import { buildConfigModalFieldId } from "@/utils/discord/ui/configModals";
@@ -269,6 +271,15 @@ function makeHarness(options: HarnessOptions = {}): Harness {
         })),
         channelOverrides: [{ target: "<#111>", model: "gemini-2.5-flash (Google Gemini)" }],
         personaOverrides: [{ target: "**Juno**", model: "claude-sonnet-4 (OpenRouter)" }],
+        imageModels: {
+          total: 2,
+          enabled: Number(
+            Boolean(
+              (options.currentModels?.image && options.switchProviders?.image?.length !== 0) ||
+                options.currentModels?.["nai-image"],
+            ),
+          ),
+        },
         imageGenerationEnabled: state.config.imagegen_enabled,
         videoGenerationEnabled: state.config.videogen_enabled,
       }),
@@ -660,7 +671,7 @@ describe("config models switch page", () => {
     videoLookup.mockRestore();
   });
 
-  it("offers the provider-independent clear entry only for populated image slots", async () => {
+  it("offers a clear entry only for populated, clearable slots and disables image settings on stale panels", async () => {
     const clearValues = (payload: unknown, capability: ConfigModelCapability): string[] => {
       const select = findComponentByCustomId(
         payload,
@@ -683,8 +694,8 @@ describe("config models switch page", () => {
       }),
     );
 
-    expect(clearValues(populated.edits.at(-1), "image")).toHaveLength(1);
-    expect(clearValues(populated.edits.at(-1), "nai-image")).toHaveLength(1);
+    expect(clearValues(populated.edits.at(-1), "image")).toHaveLength(0);
+    expect(clearValues(populated.edits.at(-1), "nai-image")).toHaveLength(0);
     expect(clearValues(populated.edits.at(-1), "vision")).toHaveLength(1);
     // Text has no clear path at all, so its select must never grow one.
     expect(clearValues(populated.edits.at(-1), "text")).toHaveLength(0);
@@ -720,83 +731,69 @@ describe("config models switch page", () => {
     expect(
       findComponentByCustomId(
         stale.edits.at(-1),
-        buildConfigRouteId({ action: "model-provider-select", locale: "en-US", capability: "image" }),
+        buildConfigRouteId({ action: "image-models-open", locale: "en-US", start: 0 }),
       )?.disabled,
     ).toBe(true);
   });
 
-  it("clears each image column through the route when no provider is eligible", async () => {
-    const standardState = makeState({ config: { diffusion_model_id: 41, nai_diffusion_model_id: 42 } });
-    const standardRefreshed = makeState({ config: { diffusion_model_id: null, nai_diffusion_model_id: 42 } });
-    const standardHarness = makeHarness({
-      state: standardState,
-      refreshedState: standardRefreshed,
-      switchProviders: { image: [] },
-      currentModels: { image: "stale-standard-model", "nai-image": "stale-nai-model" },
-    });
-    const modelUpdate = spyOn(configRepository, "updateModelConfig").mockResolvedValue(true);
-    const naiUpdate = spyOn(configRepository, "updateNovelaiImagegenConfig").mockResolvedValue(true);
+  it("checks image choices against the displayed page and refuses stale or incomplete submissions", async () => {
+    const options: imageModels.ImageModelOption[] = Array.from({ length: 51 }, (_, index) => ({
+      source: "server",
+      kind: index === 0 ? "image-nai" : "image",
+      name: index === 0 ? "nai-diffusion-5-curated" : `fixture/image-${index}`,
+      modelId: index + 1,
+      provider: index === 0 ? "novelai" : "openrouter",
+      providerLabel: index === 0 ? "NovelAI" : "OpenRouter",
+      purpose: "Scene illustration ".repeat(8),
+      enabled: index === 0 || index === 50,
+    }));
+    const choices = spyOn(imageModels, "loadImageModelOptions").mockResolvedValue(options);
+    const save = spyOn(imageModelRepo, "setEnabled").mockResolvedValue(undefined);
     const invalidate = spyOn(tomoriStateCache, "invalidateTomoriStateCache").mockImplementation(() => undefined);
-
-    await dispatch(
-      standardHarness,
-      makeInteraction({
-        customId: buildConfigRouteId({ action: "page", locale: "en-US", category: "models", page: "switch" }),
-        kind: "select",
-        values: ["switch"],
-        harness: standardHarness,
-      }),
-    );
-    // The provider list is empty, so the clear entry is the only thing keeping this select live.
-    expect(
-      findComponentByCustomId(
-        standardHarness.edits.at(-1),
-        buildConfigRouteId({ action: "model-provider-select", locale: "en-US", capability: "image" }),
-      )?.disabled,
-    ).toBe(false);
-
-    await dispatch(
-      standardHarness,
-      makeInteraction({
-        customId: buildConfigRouteId({ action: "model-provider-select", locale: "en-US", capability: "image" }),
-        kind: "select",
-        values: [CONFIG_MODEL_CLEAR_VALUE],
-        harness: standardHarness,
-      }),
-    );
-
-    expect(modelUpdate).toHaveBeenCalledWith(9, { diffusion_model_id: null });
-    expect(naiUpdate).not.toHaveBeenCalled();
-    expect(invalidate).toHaveBeenCalledWith("guild-1");
-    expect(standardHarness.telemetry).toContain("server-config.workspace.model.clear");
-
-    modelUpdate.mockClear();
-    naiUpdate.mockClear();
-    invalidate.mockClear();
-    const naiHarness = makeHarness({
-      state: makeState({ config: { diffusion_model_id: 41, nai_diffusion_model_id: 42 } }),
-      refreshedState: makeState({ config: { diffusion_model_id: 41, nai_diffusion_model_id: null } }),
-      switchProviders: { "nai-image": [] },
-      currentModels: { image: "stale-standard-model", "nai-image": "stale-nai-model" },
-    });
-
-    await dispatch(
-      naiHarness,
-      makeInteraction({
-        customId: buildConfigRouteId({ action: "model-provider-select", locale: "en-US", capability: "nai-image" }),
-        kind: "select",
-        values: [CONFIG_MODEL_CLEAR_VALUE],
-        harness: naiHarness,
-      }),
-    );
-
-    expect(modelUpdate).not.toHaveBeenCalled();
-    expect(naiUpdate).toHaveBeenCalledWith(9, { nai_diffusion_model_id: null });
-    expect(invalidate).toHaveBeenCalledWith("guild-1");
-
-    modelUpdate.mockRestore();
-    naiUpdate.mockRestore();
-    invalidate.mockRestore();
+    try {
+      const harness = makeHarness();
+      const open = makeInteraction({
+        harness,
+        customId: buildConfigRouteId({ action: "image-models-open", locale: "en-US", start: 0 }),
+      });
+      await dispatch(harness, open);
+      expect(open.calls).toHaveLength(0);
+      const modal = harness.modals[0] as {
+        custom_id: string;
+        components: Array<{
+          component: {
+            custom_id: string;
+            options: Array<{ value: string; default: boolean; label: string; description: string }>;
+          };
+        }>;
+      };
+      const groups = modal.components.map((c) => c.component);
+      expect(groups.map((group) => group.options.length)).toEqual([10, 10, 10, 10, 10]);
+      expect(groups[0].options[0].default).toBe(true);
+      expect(groups[0].options[0].label).toBe("NovelAI V5 Curated (NovelAI)");
+      expect(groups[0].options[0].description.length).toBeLessThanOrEqual(100);
+      const submit = (isManager = true) =>
+        dispatch(harness, makeInteraction({ harness, customId: modal.custom_id, kind: "modal", isManager }));
+      harness.checkboxValues[groups[0].custom_id] = ["1"];
+      await submit();
+      for (const group of groups.slice(1)) harness.checkboxValues[group.custom_id] = [];
+      await submit(false);
+      options[0].enabled = false;
+      await submit();
+      options[0].enabled = true;
+      harness.checkboxValues[groups[0].custom_id] = ["10"];
+      await submit();
+      expect(save).not.toHaveBeenCalled();
+      expect(invalidate).not.toHaveBeenCalled();
+      harness.checkboxValues[groups[0].custom_id] = ["1", "2"];
+      await submit();
+      expect(save).toHaveBeenCalledWith({ kind: "server", ownerId: 9 }, options.slice(1, 3), options.slice(0, 50));
+      expect(invalidate).toHaveBeenCalledWith("guild-1");
+    } finally {
+      choices.mockRestore();
+      save.mockRestore();
+      invalidate.mockRestore();
+    }
   });
 
   it("clears the vision slot from its top-level select", async () => {
@@ -829,7 +826,7 @@ describe("config models switch page", () => {
   it("offers a None entry only for the slots whose absorbed command can clear", async () => {
     // The clear entry only appears on a slot that has something to clear, so each capability is
     // given an assignment first.
-    for (const capability of ["vision", "decision", "image", "nai-image"] as ConfigModelCapability[]) {
+    for (const capability of ["vision", "decision"] as ConfigModelCapability[]) {
       const harness = makeHarness({
         currentModels: { [capability]: "assigned-model" },
         currentProviders: { [capability]: "google" },
@@ -1754,36 +1751,6 @@ describe("config models authorization", () => {
     naiUpdate.mockRestore();
   });
 
-  it("writes nothing when a guild member replays provider-independent image clear", async () => {
-    const modelUpdate = spyOn(configRepository, "updateModelConfig").mockResolvedValue(true);
-    const naiUpdate = spyOn(configRepository, "updateNovelaiImagegenConfig").mockResolvedValue(true);
-    const harness = makeHarness({
-      isManager: false,
-      state: makeState({ config: { diffusion_model_id: 41, nai_diffusion_model_id: 42 } }),
-    });
-
-    for (const capability of ["image", "nai-image"] as const) {
-      await dispatch(
-        harness,
-        makeInteraction({
-          customId: buildConfigRouteId({ action: "model-provider-select", locale: "en-US", capability }),
-          kind: "select",
-          values: [CONFIG_MODEL_CLEAR_VALUE],
-          isManager: false,
-          harness,
-        }),
-      );
-    }
-
-    expect(modelUpdate).not.toHaveBeenCalled();
-    expect(naiUpdate).not.toHaveBeenCalled();
-    expect(renderedText(harness.replies.at(-1))).toContain(
-      localizedCopy("en-US", "commands.config.panel.denied_heading"),
-    );
-    modelUpdate.mockRestore();
-    naiUpdate.mockRestore();
-  });
-
   it("writes nothing when a guild member replays a manager-owned randomizer toggle", async () => {
     const update = spyOn(configRepository, "updateChatConfig").mockResolvedValue(true);
     // The chain is non-empty so the operation's own precondition would let the write through: the
@@ -2492,7 +2459,9 @@ describe("config models view loaders", () => {
       makeState(),
     ] as unknown as TomoriState[]);
 
+    const choices = spyOn(imageModels, "loadImageModelOptions").mockResolvedValue([]);
     const view = await loadConfigSwitchModelsView(makeState(), "guild-1", undefined);
+    choices.mockRestore();
     expect<readonly ConfigModelCapability[]>(view.slots.map((slot) => slot.capability)).toEqual(
       CATALOG_MODEL_CAPABILITIES,
     );
@@ -2548,7 +2517,9 @@ describe("config models view loaders", () => {
     const transcriptionModels = spyOn(llmModelRepo, "loadAvailableTranscriptionModels").mockResolvedValue([]);
     const personas = spyOn(tomoriStateCache, "getCachedAllPersonas").mockResolvedValue([] as unknown as TomoriState[]);
 
+    const choices = spyOn(imageModels, "loadImageModelOptions").mockResolvedValue([]);
     const view = await loadConfigSwitchModelsView(makeState(), "guild-1", undefined);
+    choices.mockRestore();
     const payload = buildConfigPanelPayload({
       locale: "en-US",
       actor: { workspaceKind: "guild", isManager: true },

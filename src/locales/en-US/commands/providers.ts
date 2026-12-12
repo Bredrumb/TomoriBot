@@ -184,6 +184,11 @@ export default {
     model_compat_label: `Chat Completion Compatibilities`,
     model_compat_description: `Message-shape and protocol workarounds for a strict backend. Leave off unless needed.`,
     model_image_supports_label: `Image Capabilities`,
+    model_image_purpose_label: `Purpose/Description`,
+    model_image_purpose_description: `Tell the bot when to choose this model. This text goes to the chat model.`,
+    model_image_purpose_example: `Use for photo edits that preserve faces and clothing.`,
+    model_image_saved: `Saved {model}. Choose which image models the bot can use under Models in your configuration.`,
+    model_image_credential: `Remove any API keys from the model name and purpose. Enter keys only in the provider's API key field.`,
     model_image_request_format_label: `Image Request Format`,
     model_image_request_format_description: `Match the API format this image model accepts.`,
     image_request_formats: {

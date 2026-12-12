@@ -301,8 +301,6 @@ describe("user info capability mapping", () => {
       activePersonaHasElevenlabsVoice: false,
       activePersonaVoiceDesignPrompt: null,
 
-      diffusion_model_id: null,
-      nai_diffusion_model_id: null,
       video_model_id: null,
       llm: {
         llm_codename: "test-model",

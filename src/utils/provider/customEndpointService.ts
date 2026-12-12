@@ -259,11 +259,12 @@ function getCapabilityModelId(
   }
 }
 
-function toPersonalModelCapability(capability: CustomEndpointCapability): PersonalProviderCapability | null {
+function toPersonalModelCapability(
+  capability: Exclude<CustomEndpointCapability, "image">,
+): PersonalProviderCapability | null {
   switch (capability) {
     case "text":
     case "embedding":
-    case "image":
     case "video":
       return capability;
     case "speech":
@@ -333,7 +334,7 @@ async function activateServerCustomTextModel(params: {
 async function activateServerCustomEndpointForCapability(params: {
   scope: Extract<RegistrationScope, { kind: "server" }>;
   endpoint: CustomEndpointRow;
-  capability: CustomEndpointCapability;
+  capability: Exclude<CustomEndpointCapability, "image">;
   modelId: number | null;
   savedConfig: SavedProviderConfigRow | SavedProviderConfigUpsert;
 }): Promise<boolean> {
@@ -357,9 +358,7 @@ async function activateServerCustomEndpointForCapability(params: {
   const updated =
     params.capability === "embedding"
       ? await configRepository.updateModelConfig(params.scope.ownerId, { embedding_model_id: params.modelId })
-      : params.capability === "image"
-        ? await configRepository.updateModelConfig(params.scope.ownerId, { diffusion_model_id: params.modelId })
-        : await configRepository.updateModelConfig(params.scope.ownerId, { video_model_id: params.modelId });
+      : await configRepository.updateModelConfig(params.scope.ownerId, { video_model_id: params.modelId });
 
   if (updated && params.scope.serverDiscId) {
     invalidateTomoriStateCache(params.scope.serverDiscId);
@@ -372,7 +371,7 @@ async function activatePersonalCustomEndpointForCapability(params: {
   userId: number;
   provider: string;
   endpoint: CustomEndpointRow;
-  capability: CustomEndpointCapability;
+  capability: Exclude<CustomEndpointCapability, "image">;
   modelId: number | null;
   seesImages: boolean;
 }): Promise<boolean> {
@@ -393,8 +392,6 @@ async function activatePersonalCustomEndpointForCapability(params: {
     switch (params.capability) {
       case "embedding":
         return { ...row, embedding_model_id: params.modelId };
-      case "image":
-        return { ...row, diffusion_model_id: params.modelId };
       case "video":
         return { ...row, video_model_id: params.modelId };
       case "text":
@@ -468,8 +465,6 @@ function capabilitiesClaimedByEndpoint(endpoint: {
       return endpoint.seesImages ? ["text", "vision"] : ["text"];
     case "embedding":
       return ["embedding"];
-    case "image":
-      return ["image"];
     case "video":
       return ["video"];
     default:
@@ -528,10 +523,10 @@ export async function registerCustomEndpoint(
   const provider = buildCustomProviderName(connectionId);
   const existingConfig = await getExistingSavedConfig(input.scope, provider);
 
-  // Keep activation semantics separate so edits preserve the selected row while additions claim the provider.
   const allEndpoints = await llmProviderRepo.loadCustomEndpointsByConnectionId(connectionId);
   const otherSiblings = allEndpoints.filter((endpoint) => endpoint.custom_endpoint_id !== input.editingEndpointId);
-  const shouldActivateNewRegistration = !isEdit && input.capability !== "decision";
+  const { capability } = input;
+  const shouldActivateNewRegistration = !isEdit && capability !== "decision" && capability !== "image";
   const shouldBeDefault = isEdit ? (editingRow?.is_default ?? false) : false;
 
   const modelId = await writeSyntheticCapabilityModel(provider, input, editingRow?.model_ref_id ?? null);
@@ -578,7 +573,6 @@ export async function registerCustomEndpoint(
     return null;
   }
 
-  // New registrations activate immediately, while edits keep the existing active slot when one is already set.
   const currentActive = existingConfig ? getCapabilityModelId(existingConfig, input.capability) : null;
   const activeId = shouldActivateNewRegistration ? modelId : (currentActive ?? modelId);
 
@@ -652,7 +646,7 @@ export async function registerCustomEndpoint(
       ? await activateServerCustomEndpointForCapability({
           scope: serverScope,
           endpoint: customEndpoint,
-          capability: input.capability,
+          capability,
           modelId,
           savedConfig: nextSavedConfig as SavedProviderConfigUpsert,
         })
@@ -660,7 +654,7 @@ export async function registerCustomEndpoint(
           userId: input.scope.ownerId,
           provider,
           endpoint: customEndpoint,
-          capability: input.capability,
+          capability,
           modelId,
           seesImages: input.seesImages ?? false,
         });

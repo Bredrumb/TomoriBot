@@ -1,3 +1,4 @@
+import { saveImageModelPicker } from "@/utils/discord/interactions/imageModelPicker";
 import type { ModalSubmitInteraction, StringSelectMenuInteraction } from "discord.js";
 import type { PersonalProviderCapability } from "@/types/db/schema";
 import type { ThinkingLevelValue } from "@/constants/thinkingLevels";
@@ -17,7 +18,6 @@ import { buildProviderPageEntries } from "@/utils/discord/ui/modelRoutingControl
 import { takeRawModalCheckboxGroupValues, takeRawModalSelectValue } from "@/utils/discord/ui/modals";
 import { log } from "@/utils/misc/logger";
 import { localizer } from "@/utils/text/localizer";
-import { getProviderRequestFailureCopy } from "@/utils/provider/providerUsage";
 import {
   getActivePersonalProviderForCapability,
   getStoredPersonalProviderForCapability,
@@ -39,6 +39,37 @@ function readOptionalParameterNumber(modal: ModalSubmitInteraction, fieldId: str
 
 export async function handlePersonalConfigModelRoutes(context: PersonalConfigPostDeferContext): Promise<boolean> {
   const { interaction, route, dependencies } = context;
+
+  if (route.action === "image-models-page" || route.action === "image-models-submit") {
+    if (route.action === "image-models-submit" && !interaction.isModalSubmit())
+      throw new Error("Image model selection requires a modal");
+    const panelReceipt =
+      route.action === "image-models-submit"
+        ? await saveImageModelPicker(
+            interaction.id,
+            route,
+            { kind: "personal", ownerId: context.scope.userId },
+            context.scope.userDiscId,
+          )
+        : undefined;
+    if (panelReceipt?.tone === "success" && context.scope.internalServerId) {
+      dependencies.recordAction({
+        action: "personal-config.personal.model-routing.set",
+        serverId: context.scope.internalServerId,
+        userDiscId: interaction.user.id,
+      });
+    }
+    await repaint(interaction, {
+      locale: route.locale,
+      scope: context.scope,
+      category: "models",
+      page: "switch",
+      imageModelStart: route.action === "image-models-page" ? route.start : undefined,
+      panelReceipt,
+      dependencies,
+    });
+    return true;
+  }
 
   if (route.action === "parameters-provider-select") {
     const selectMenu = interaction as StringSelectMenuInteraction;
@@ -329,15 +360,12 @@ export async function handlePersonalConfigModelRoutes(context: PersonalConfigPos
       panelReceipt: {
         tone: "error",
         heading: localizer(route.locale, "commands.personal.config.write_failed_heading"),
-        detail:
-          result.status === "provider-denied"
-            ? getProviderRequestFailureCopy(result.denied, route.locale).description
-            : localizer(
-                route.locale,
-                result.status === "novelai-unavailable"
-                  ? result.descriptionKey
-                  : "commands.personal.config.write_failed_detail",
-              ),
+        detail: localizer(
+          route.locale,
+          result.status === "novelai-unavailable"
+            ? result.descriptionKey
+            : "commands.personal.config.write_failed_detail",
+        ),
       },
       dependencies,
       selectedCapability: route.capability,

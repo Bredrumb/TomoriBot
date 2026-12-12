@@ -651,6 +651,13 @@ const WIRE_CONTRACT_V2: ReadonlyArray<readonly [string, ConfigPanelRoute]> = [
     "config:v2:retry:en-US:persona:general:55",
     { action: "retry", locale: "en-US", category: "persona", page: "general", personaId: 55 },
   ],
+
+  ["config:v2:image-open:en-US:50", { action: "image-models-open", locale: "en-US", start: 50 }],
+  ["config:v2:image-page:en-US:1", { action: "image-models-page", locale: "en-US", start: 1 }],
+  [
+    "config:v2:image-submit:en-US:50:abcd1234:nonce1234567",
+    { action: "image-models-submit", locale: "en-US", start: 50, fp: "abcd1234", nonce: "nonce1234567" },
+  ],
   ["config:v2:model-prov-select:en-US:text", { action: "model-provider-select", locale: "en-US", capability: "text" }],
   ["config:v2:voice-priority-design:en-US:55", { action: "voice-priority-design", locale: "en-US", personaId: 55 }],
   ["config:v2:voice-priority-clone:en-US:55", { action: "voice-priority-clone", locale: "en-US", personaId: 55 }],

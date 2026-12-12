@@ -23,7 +23,17 @@ import { log } from "@/utils/misc/logger";
 import { type ProviderOptionCopyContext, registerProviderOption } from "@/utils/provider/providerOptionRegistry";
 import { currentProviderUsageContext, ProviderRequestDeniedError } from "@/utils/provider/providerUsage";
 import * as quota from "@/utils/quota/imageQuotaManager";
-import * as crypto from "@/utils/security/crypto";
+import * as usableImages from "@/utils/provider/usableImageModels";
+const checkedImage: usableImages.ImageModelOption = {
+  kind: "image",
+  source: "server",
+  provider: "openrouter",
+  providerLabel: "OpenRouter",
+  modelId: 2,
+  name: "fixture/image",
+  enabled: true,
+  purpose: "Fixture",
+};
 import * as context from "@/utils/text/contextBuilder";
 import { initializeLocalizer } from "@/utils/text/localizer";
 import { MessageIdMap } from "@/utils/text/messageIdMap";
@@ -144,7 +154,7 @@ beforeEach(() => {
     }),
     spyOn(spotlight, "getCachedPersonalSpotlightStatus").mockResolvedValue(null),
     spyOn(quota, "checkImageQuota").mockResolvedValue({ allowed: true }),
-    spyOn(crypto, "hasOptApiKey").mockResolvedValue(false),
+    spyOn(usableImages, "loadUsableImageModels").mockResolvedValue([checkedImage]),
     spyOn(textDisplayModals, "attachTextDisplayModalCollector").mockImplementation(() => {}),
     spyOn(modals, "promptWithRawModal").mockImplementation(async () => {
       expect(command.interaction.deferred).toBe(false);
@@ -374,6 +384,15 @@ describe("auto image planning credentials", () => {
       stream.mockClear();
       quotaSpy.mockClear();
       loadPersonalConfigsSpy.mockResolvedValue([row]);
+      spyOn(usableImages, "loadUsableImageModels").mockResolvedValue([
+        {
+          ...checkedImage,
+          source: "personal",
+          provider: row.provider,
+          kind: row.provider === "novelai" ? "image-nai" : "image",
+          modelId: row.nai_diffusion_model_id ?? row.diffusion_model_id ?? 10,
+        },
+      ]);
 
       await execute();
 

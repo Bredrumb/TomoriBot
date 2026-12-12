@@ -2,6 +2,8 @@ import type { DiffusionModelRow } from "@/types/db/schema";
 import type { ImageEndpointSupports } from "@/utils/provider/customImageEndpointSupport";
 import { resolveProviderFeatureImplementation } from "@/utils/provider/providerInfoRegistry";
 
+export const IMAGE_MODEL_PURPOSE_LENGTH = 160;
+
 export type DeclaredImageSupports = Pick<
   DiffusionModelRow,
   "supports_txt2img" | "supports_img2img" | "supports_inpaint" | "supports_negative_prompt"
@@ -21,8 +23,6 @@ const REFERENCE_IMAGE_SUPPORTS: ImageEndpointSupports = {
   negative_prompt: false,
 };
 
-// Null means "not declarable" (such as NovelAI using its own tool), so callers must not substitute an empty
-// capability set.
 export function getCuratedProviderImageDefaults(provider: string): ImageEndpointSupports | null {
   const normalizedProvider = provider.trim().toLowerCase();
 

@@ -153,7 +153,7 @@ function getSnapshotRecentToolAffordanceNames(
         isSupportedImageAttachmentContentType(getEffectiveAttachmentContentType(attachment)),
       )
     ) {
-      toolNames.push("generate_image", "generate_image_nai");
+      toolNames.push("generate_image");
     }
 
     if (
@@ -173,7 +173,7 @@ function getSnapshotRecentToolAffordanceNames(
         componentVideoAttachments,
       );
       if (componentCounts.imageCount > 0) {
-        toolNames.push("generate_image", "generate_image_nai");
+        toolNames.push("generate_image");
       }
       if (componentCounts.videoCount > 0) {
         toolNames.push("generate_video");
@@ -313,8 +313,10 @@ async function fetchProviderTools(
       sees_youtube: activeLlm.sees_youtube,
       supports_structoutput: activeLlm.supports_structoutput,
     },
-    diffusion_model_id: persona.config.diffusion_model_id,
-    nai_diffusion_model_id: persona.config.nai_diffusion_model_id,
+    imageToolState: {
+      userId: userId ?? null,
+      hasImages: contextItems?.some((item) => item.mediaDescriptors?.some((media) => media.kind === "image")),
+    },
     video_model_id: persona.config.video_model_id,
     config: {
       emoji_usage_enabled: persona.config.emoji_usage_enabled,

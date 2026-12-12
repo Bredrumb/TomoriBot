@@ -53,6 +53,7 @@ Instead of adapting media to a specific model's vision capabilities during conte
 - **Media window**: Capped by `Math.min(memoryGuard.getMediaWindow(), configuredMessageFetchLimit)`.
 - **Rendered image limits**: Messages with counted images (attachments other than emojis or stickers) are limited to the most recent `MEDIA_IMAGE_MESSAGE_LIMIT` (default 3 messages). Images exceeding this limit emit a `[System: N image(s) omitted due to rendered-image limit]` note.
 - **Deduplication**: When an identical image appears multiple times within the window, earlier occurrences are omitted so only the latest occurrence renders.
+- **Image selection**: Images from one post share a media ID. The prompt labels each image in a group with its one-based index. `MessageIdMap` records the original order before duplicate suppression so `generate_image` can find the selected upload after a message edit or reject the request if that upload disappeared.
 - **Per-attempt resolution**: Concrete adaptation runs later in `resolveMediaForModel` during each generation attempt. That stage determines whether a descriptor becomes provider image/video parts, a blind-model notice, or a notice that names `{image_analysis_tool}` only when that attempt's model and the turn's Deliberate Tool Mode allowlist expose it.
 
 ### Context note and spacer injection

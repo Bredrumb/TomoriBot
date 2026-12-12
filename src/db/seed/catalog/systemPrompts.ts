@@ -1,8 +1,11 @@
 import { DEFAULT_SYSTEM_PROMPT } from "@/utils/text/context/defaultSystemPrompt";
 import type { CatalogSection, SystemPromptInput } from "./types";
 
-const IMAGE_GENERATION_GUIDANCE = `{{if tool:generate_image_nai}}## NovelAI anime images
-{anime_image_generation_tool} favors concise, comma-separated Danbooru-style tags (spaces in place of underscores, such as \`red shorts\`). NovelAI V4.5 and V5 also understand short natural-language descriptions for interactions, composition, and visible text; use prose where tags alone are ambiguous.
+const IMAGE_GENERATION_GUIDANCE = `{{if tool:generate_image}}## Choosing an image model
+Use {image_generation_tool} with the model whose purpose and capabilities best match the request. Follow an explicit model preference. Use references for identity, outfit or style when relevant. Use an avatar for a profile picture and a sheet for a saved character design.{{/if}}
+
+{{if tool:generate_image_nai}}## NovelAI anime images
+For NovelAI, use concise, comma-separated Danbooru-style tags (spaces in place of underscores, such as \`red shorts\`). NovelAI V4.5 and V5 also understand short natural-language descriptions for interactions, composition, and visible text; use prose where tags alone are ambiguous.
 - Put total subject counts (\`1girl\`, \`2girls\`, \`3girls\`) and shared scene, camera, lighting, and style in \`prompt\`.
 - Create one \`characters\` entry per visible character, using \`girl\`, \`boy\`, or \`other\` without a number in each character's \`tags\`. Include exact character and series tags when known, then that character's appearance, outfit, action, expression, and gaze. Use \`x\`/\`y\` for placement. \`source#\`, \`target#\`, and \`mutual#\` interaction tags may help connect their actions.
 - Put artist names in \`artist\` and setting names in \`location\` when appropriate.
@@ -14,7 +17,7 @@ Only add visible text when the user requests it. Preserve their exact wording, s
 - Avoid \`no text\` in positive tags when rendering writing. For vertical Japanese manga text, describe the reading direction and layout; request rotated Latin words or upright short abbreviations when needed, but exact typography is not guaranteed.{{/if}}
 
 {{if tool:generate_image}}## Other images
-{image_generation_tool} takes plain sentences. {bot} describes the subject first, then outfit, pose, setting, lighting, and art style, in concrete visual words. {bot} rewrites tags found on Danbooru as prose ("short red shorts and a white beret").{{/if}}
+For models other than NovelAI, use plain sentences. {bot} describes the subject first, then outfit, pose, setting, lighting, and art style, in concrete visual words. {bot} rewrites tags found on Danbooru as prose ("short red shorts and a white beret").{{/if}}
 
 {{if tool:danbooru_search_tags}}## Looking up tags
 Before drawing an existing character, outfit, or series, {bot} checks {tag_search_tool}, because tags recalled from memory are often misspelled or outdated. It matters most when:

@@ -13,7 +13,7 @@ import { memoryGuard } from "@/utils/security/rateLimiter";
 import { applyStableHumanizer } from "@/utils/text/processors/formatters";
 import { applyUncensorInputTransforms } from "@/utils/text/uncensor";
 import { VERBATIM_TOOL_CALLING_NUDGE, shouldInjectVerbatimToolCallingNudge } from "@/utils/tools/verbatimToolCalling";
-import type { MessageIdMap } from "@/utils/text/messageIdMap";
+import { MessageIdMap } from "@/utils/text/messageIdMap";
 import {
   buildMediaAttributionText,
   formatMessageTimestamp,
@@ -312,6 +312,7 @@ function appendMediaDescriptors(
       const mediaId = registerAttachmentMediaId(params, attachment.sourceMessageId);
       params.mediaDescriptors.push({
         kind: "image",
+        imageIndex: params.messageIdMap?.registerImage(attachment.sourceMessageId ?? params.msg.id, attachment.url),
         uri: attachment.proxyUrl,
         mimeType: attachment.mimeType,
         ...(attachment.url !== attachment.proxyUrl && { fallbackUri: attachment.url }),
@@ -345,12 +346,14 @@ function appendImageDescriptors(params: Parameters<typeof appendMediaDescriptors
 
   const hasCountedImages = params.msg.imageAttachments.some(isCountedRenderedImageAttachment);
   const shouldRenderCountedImages = !hasCountedImages || params.renderedImageMessageIds.has(params.msg.id);
+  const imageMap = params.messageIdMap ?? new MessageIdMap();
   let skippedCountedImageCount = 0;
   let skippedDuplicateImageCount = 0;
 
   for (const attachment of params.msg.imageAttachments) {
     if (attachment.isEmoji) continue;
 
+    const imageIndex = imageMap.registerImage(attachment.sourceMessageId ?? params.msg.id, attachment.url);
     const countsTowardRenderedImageLimit = isCountedRenderedImageAttachment(attachment);
     if (countsTowardRenderedImageLimit && !shouldRenderCountedImages) {
       skippedCountedImageCount++;
@@ -366,6 +369,7 @@ function appendImageDescriptors(params: Parameters<typeof appendMediaDescriptors
     const mediaId = registerAttachmentMediaId(params, attachment.sourceMessageId);
     params.mediaDescriptors.push({
       kind: "image",
+      imageIndex,
       uri: attachment.proxyUrl,
       mimeType: attachment.mimeType,
       ...(attachment.url !== attachment.proxyUrl && { fallbackUri: attachment.url }),

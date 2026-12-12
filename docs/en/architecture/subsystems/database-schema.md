@@ -233,6 +233,13 @@ so rows stay editable when a limit is reached or lowered.
 - **`custom_endpoint_connections`**: logical connection metadata scoped to either `server_id` or `user_id`, grouped by `(owner, label, capability)`.
 - **`custom_endpoints`**: model registrations under a connection, linking to synthetic catalog rows through `model_ref_id`. OpenAI-compatible image models store their request format in `extra_config.image_request_format`; rows without it use the Images API.
 - **`scoped_model_registrations`**: exclusive arc table mapping extra catalog rows under shared provider names to a specific `server_id` or `user_id`.
+- **`image_model_preferences`** stores each model's purpose and whether the bot may choose it. Each row belongs to one server or personal provider configuration, so two providers that share a catalog can have separate settings. Removing a provider, scoped registration, or custom endpoint deletes its preferences.
+
+Migration 158 enables the previously selected standard and NovelAI image models for each server.
+For personal providers it carries over only enabled selections. Models registered later start
+unchecked. The bot reads these choices directly from the database and filters them against the
+available providers for each request. Rolling back drops the choices and purposes, leaving the
+original model slots intact.
 
 Migration 140 moves active server selections and saved server/personal selections from NVIDIA's
 `nv-embed-v1` to `nvidia/nemotron-3.5-embed-1b`, which is already the seeded default. Apply it with

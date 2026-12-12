@@ -54,8 +54,6 @@ export default {
       no_google_api_key: `局部重绘需要已保存的 Google 提供方凭据来做图像分割。请用 \`/providers\` 添加，或者换成 Google 提供方。`,
       model_not_configured: `NovelAI 图像生成目前是关闭的。请先用 \`/config\` > 模型 > 切换模型 选择一个 NovelAI 图像模型。`,
       characters_require_v4: `角色定位需要 NovelAI V4 或更新的扩散模型。`,
-      character_requires_id_or_tags: `第 {index} 个角色条目必须包含 id 或 tags。`,
-      invalid_character_identity: `角色标识无效：{id}。请用 persona:<id>、简短的数字人格 ID，或者 Discord 用户 snowflake。`,
     },
     search: {
       category_search_title: `🔍 正在 {category} 里搜索 \`{query}\`……`,

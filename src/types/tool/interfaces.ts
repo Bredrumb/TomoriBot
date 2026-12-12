@@ -67,12 +67,18 @@ export interface DeliveredStreamMessage {
   webhookId: string | null;
 }
 
+interface ImageToolState {
+  userId: number | null;
+  selection?: GenerationModelSelection;
+  hasImages?: boolean;
+}
+
 export interface StreamingContext {
   personaSprites?: StructuredContextItem["personaSprites"];
   deliveryMode?: import("@/utils/discord/webhook/personaPost").PersonaDeliveryMode;
   deliveryReceipts?: import("@/utils/discord/webhook/personaPost").PersonaDeliveryReceipt[];
   deliveryState?: { unconfirmed: boolean };
-  imageModelSelection?: GenerationModelSelection;
+  imageToolState?: ImageToolState;
   // Setting this restricts Discord allowedMentions strictly to these user IDs, so roles, everyone, and unlisted users
   // cannot be pinged.
   mentionableUserIds?: readonly string[];
@@ -245,8 +251,7 @@ export interface ToolAssemblyState {
   activePersonaVoiceId?: string | null;
   activePersonaVoiceSourcePriority?: "design" | "clone";
   llm: ToolAvailabilityLlmState;
-  diffusion_model_id?: number | null;
-  nai_diffusion_model_id?: number | null;
+  imageToolState?: ImageToolState;
   video_model_id?: number | null;
   config: {
     emoji_usage_enabled: boolean;

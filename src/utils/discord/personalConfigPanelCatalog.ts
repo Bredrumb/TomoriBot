@@ -60,8 +60,6 @@ export type PersonalConfigManagedCapability =
   | "text"
   | "vision"
   | "embedding"
-  | "image"
-  | "image_nai"
   | "video"
   | "speech_design"
   | "speech_clone"
@@ -71,8 +69,6 @@ export const QUICK_TOGGLE_CAPABILITIES: readonly PersonalConfigManagedCapability
   "text",
   "vision",
   "embedding",
-  "image",
-  "image_nai",
   "video",
   "speech_design",
   "speech_clone",
@@ -236,6 +232,9 @@ export type PersonalConfigPanelRoute =
   | { action: "ping-user-set"; locale: string; enabled: boolean }
   | { action: "quick-toggle-open"; locale: string }
   | { action: "quick-toggle-submit"; locale: string; nonce: string }
+  | { action: "image-models-open"; locale: string; start: number }
+  | { action: "image-models-page"; locale: string; start: number }
+  | { action: "image-models-submit"; locale: string; start: number; fp: string; nonce: string }
   | { action: "model-provider-select"; locale: string; capability: PersonalConfigManagedCapability }
   | {
       action: "model-modal-submit";
@@ -390,8 +389,6 @@ function parseManagedCapability(value: string | undefined): PersonalConfigManage
     value === "text" ||
     value === "vision" ||
     value === "embedding" ||
-    value === "image" ||
-    value === "image_nai" ||
     value === "video" ||
     value === "speech_design" ||
     value === "speech_clone" ||
@@ -642,6 +639,9 @@ export const PERSONAL_CONFIG_ROUTE_CODECS: PersonalConfigRouteCodecs = {
     wireToken: "quick-toggle-submit",
     fields: [nonceField],
   },
+  "image-models-open": { wireToken: "image-open", fields: [startField] },
+  "image-models-page": { wireToken: "image-page", fields: [startField] },
+  "image-models-submit": { wireToken: "image-submit", fields: [startField, fpField, nonceField] },
   "model-provider-select": {
     wireToken: "model-provider-select",
     fields: [capabilityField],

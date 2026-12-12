@@ -1,9 +1,9 @@
-import { storedCredentialUsageContext } from "@/utils/security/apiKeyRetention";
-import { withProviderUsageContext, type ProviderUsageContext } from "@/utils/provider/providerUsage";
+import { withProviderUsageContext } from "@/utils/provider/providerUsage";
 import {
   addGenerationModelOption,
   createGenerationModelAutocomplete,
   resolveGenerationModelOption,
+  resolveDefaultImageModel,
   replyGenerationModelUnavailable,
 } from "@/utils/discord/autocomplete/generationModelAutocomplete";
 import { GenerationModelUnavailableError, validateGenerationModelSelection } from "@/utils/provider/generationModels";
@@ -21,12 +21,8 @@ import {
 } from "discord.js";
 import { getCachedTomoriState } from "@/utils/cache/tomoriStateCache";
 import { applyPersonalProviderSelectionsToTomoriState } from "@/utils/provider/personalProviderRuntime";
-import { decryptApiKey, getOptApiKeyCredentials } from "@/utils/security/crypto";
-import {
-  CredentialUnavailableError,
-  getResolvedCapabilityModelId,
-  resolveCapabilityCredentials,
-} from "@/utils/provider/credentialResolver";
+import { getOptApiKeyCredentials } from "@/utils/security/crypto";
+import { CredentialUnavailableError, resolveCapabilityCredentials } from "@/utils/provider/credentialResolver";
 import { ColorCode, log } from "@/utils/misc/logger";
 import { localizer } from "@/utils/text/localizer";
 import { promptWithRawModal } from "@/utils/discord/ui/modals";
@@ -53,13 +49,11 @@ import { safeDownload } from "@/utils/security/safeDownload";
 import { localizedStatusTitle } from "@/utils/discord/ui/statusTitle";
 import { withProviderOptionCopy } from "@/utils/provider/providerOptionRegistry";
 import {
-  NAI_CHAR_REF_INFO_EXTRACTED,
-  NAI_CHAR_REF_STRENGTH,
   NAI_DEFAULT_NEGATIVE_PROMPT,
   classifyNaiImageError,
   generateNovelAiImage,
   supportsNaiPreciseReference,
-  type NaiGenerationCharacterPayload,
+  type NaiImageReference,
 } from "@/utils/image/naiImageGeneration";
 
 const MODAL_CUSTOM_ID = "novelai_generate_image_modal";
@@ -114,36 +108,23 @@ function splitTags(rawTags: string): string[] {
     .filter((tag) => tag.length > 0);
 }
 
-async function resolveServerNovelAiApiKey(tomoriState: TomoriState) {
-  const optKey = await getOptApiKeyCredentials(tomoriState.server_id, "novelai");
-  if (optKey) return optKey;
-
-  const encryptedApiKey = tomoriState.config.api_key;
-  if (!encryptedApiKey) return null;
-  const apiKey = await decryptApiKey(encryptedApiKey, tomoriState.config.key_version || 1);
-  return { apiKey, usageContext: await storedCredentialUsageContext(encryptedApiKey, apiKey) };
-}
-
 async function resolveSelectedNaiCredentials(
   serverId: number,
   userId: number | null,
   modelSelection: GenerationModelSelection,
 ) {
+  if (modelSelection.kind !== "image-nai" || modelSelection.provider !== "novelai") {
+    throw new GenerationModelUnavailableError();
+  }
   await validateGenerationModelSelection(serverId, userId, modelSelection);
   if (modelSelection.source === "server") {
     const apiKey = await getOptApiKeyCredentials(serverId, "novelai");
-    if (apiKey) return { ...apiKey, source: "server" as const, modelId: modelSelection.modelId };
+    if (apiKey) return { ...apiKey, source: "server" as const };
   }
-  const resolved = await resolveCapabilityCredentials(serverId, "image-nai", { userId, modelSelection });
-  return {
-    apiKey: resolved.apiKey,
-    usageContext: resolved.usageContext,
-    source: resolved.source,
-    modelId: modelSelection.modelId,
-  };
+  return resolveCapabilityCredentials(serverId, "image-nai", { userId, modelSelection });
 }
 
-async function prepareCharacterReferencePayload(attachment: APIAttachment): Promise<NaiGenerationCharacterPayload> {
+async function prepareCharacterReference(attachment: APIAttachment): Promise<NaiImageReference> {
   if (!attachment.content_type?.startsWith("image/")) {
     throw new Error("Invalid character reference image type");
   }
@@ -161,12 +142,7 @@ async function prepareCharacterReferencePayload(attachment: APIAttachment): Prom
 
   const normalizedBuffer = await normalizeNaiReferenceImage(downloadResult.buffer);
 
-  return {
-    useCoords: false,
-    referenceImages: [normalizedBuffer.toString("base64")],
-    referenceStrengths: [NAI_CHAR_REF_STRENGTH],
-    referenceInfoExtracted: [NAI_CHAR_REF_INFO_EXTRACTED],
-  };
+  return { data: normalizedBuffer.toString("base64"), role: "character_style" };
 }
 
 export const configureSubcommand = (subcommand: SlashCommandSubcommandBuilder) =>
@@ -207,9 +183,7 @@ export async function execute(
   let quotaConsumed = false;
   let tomoriState: TomoriState | null = null;
   let resolvedModel: Awaited<ReturnType<typeof resolveNaiDiffusionModel>> | null = null;
-  let imageCreds:
-    | { usageContext?: ProviderUsageContext; apiKey: string; source: "server" | "personal"; modelId: number | null }
-    | undefined;
+  let imageCreds: Awaited<ReturnType<typeof resolveSelectedNaiCredentials>> | undefined;
   let submittedInput:
     | { prompt: string; negativeTags: string; orientation: string; referenceFilenames: string[] }
     | undefined;
@@ -242,17 +216,16 @@ export async function execute(
       return;
     }
 
-    const modelSelection = await resolveGenerationModelOption(
+    const explicitSelection = await resolveGenerationModelOption(
       interaction,
       tomoriState.server_id,
       userData.user_id ?? null,
       locale,
       "image-nai",
     );
-    if (modelSelection === false) return;
+    if (explicitSelection === false) return;
     const spoiler = interaction.options.getBoolean("nsfw") ?? false;
 
-    const serverTomoriState = tomoriState;
     const overlay = await applyPersonalProviderSelectionsToTomoriState(tomoriState, userData.user_id ?? null);
     tomoriState = overlay.tomoriState;
 
@@ -266,84 +239,39 @@ export async function execute(
       return;
     }
 
-    if (modelSelection) {
-      imageCreds = await resolveSelectedNaiCredentials(tomoriState.server_id, userData.user_id ?? null, modelSelection);
-    } else if (overlay.activeConfigs.image_nai) {
-      try {
-        const resolved = await resolveCapabilityCredentials(tomoriState.server_id, "image-nai", {
-          userId: userData.user_id ?? null,
-        });
-        imageCreds = {
-          apiKey: resolved.apiKey,
-          usageContext: resolved.usageContext,
-          source: resolved.source,
-          modelId: getResolvedCapabilityModelId(resolved, "image-nai"),
-        };
-      } catch (error) {
-        if (error instanceof CredentialUnavailableError) {
-          if (!interaction.replied && !interaction.deferred)
-            await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-          await replyInfoEmbed(interaction, locale, {
-            titleKey: "general.errors.personal_provider_credentials_error_title",
-            descriptionKey: "general.errors.personal_provider_credentials_error_description",
-            tipKeys: await recoveryTips([], "personal"),
-            color: ColorCode.ERROR,
-            flags: MessageFlags.Ephemeral,
-          });
-          return;
-        }
-        throw error;
-      }
-    } else {
-      const apiKey = await resolveServerNovelAiApiKey(serverTomoriState);
-      if (apiKey) imageCreds = { ...apiKey, source: "server", modelId: null };
-    }
-
-    if (!imageCreds) {
-      if (!interaction.replied && !interaction.deferred)
-        await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    const selected =
+      explicitSelection ?? (await resolveDefaultImageModel(tomoriState, userData.user_id ?? null, "image-nai"));
+    const personal = overlay.activeConfigs.image_nai;
+    const source = selected?.source ?? (personal ? "personal" : "server");
+    if (source === "server" && tomoriState.config.user_byok_mode) {
       await replyInfoEmbed(interaction, locale, {
-        titleKey: "commands.novelai.generate.image.no_api_key_title",
-        descriptionKey: "commands.novelai.generate.image.no_api_key_description",
-        tipKeys: await recoveryTips([], "server"),
+        titleKey: "general.errors.personal_provider_required_title",
+        descriptionKey: "general.errors.personal_provider_required_description",
+        tipKeys: await recoveryTips([], "personal"),
         color: ColorCode.ERROR,
         flags: MessageFlags.Ephemeral,
       });
       return;
     }
-
-    resolvedModel = await resolveNaiDiffusionModel({
-      ...tomoriState.config,
-      nai_diffusion_model_id: imageCreds.modelId ?? tomoriState.config.nai_diffusion_model_id,
-    });
-    if (modelSelection && resolvedModel?.diffusionModelId !== modelSelection.modelId)
-      throw new GenerationModelUnavailableError();
-    if (!resolvedModel) {
-      log.warn(
-        `[NovelAI Generate Image] No NovelAI diffusion model resolved for server ${tomoriState.server_id}`,
-        undefined,
-        {
-          userId: userData.user_id,
-          serverId: tomoriState.server_id,
-          personaId: tomoriState.persona_id,
-          metadata: {
-            command: "novelai generate image",
-          },
-        },
-      );
-      if (!interaction.replied && !interaction.deferred)
-        await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    const modelId =
+      selected?.modelId ?? (personal ? personal.nai_diffusion_model_id : tomoriState.config.nai_diffusion_model_id);
+    if (modelId == null) {
       await replyInfoEmbed(interaction, locale, {
         titleKey: "commands.novelai.generate.image.no_model_title",
         descriptionKey: "commands.novelai.generate.image.no_model_description",
-        tipKeys: await recoveryTips([], imageCreds.source),
+        tipKeys: await recoveryTips([], source),
         color: ColorCode.ERROR,
         flags: MessageFlags.Ephemeral,
       });
       return;
     }
-
-    let apiKey = imageCreds.apiKey;
+    const modelSelection: GenerationModelSelection = selected ?? {
+      kind: "image-nai",
+      provider: "novelai",
+      source,
+      modelId,
+    };
+    imageCreds = await resolveSelectedNaiCredentials(tomoriState.server_id, userData.user_id ?? null, modelSelection);
 
     const effectiveImageParams = resolveNaiImageParams(tomoriState.config);
 
@@ -433,15 +361,13 @@ export async function execute(
       log.error("NovelAI generate image modal missing required values");
       return;
     }
-    if (modelSelection) {
-      imageCreds = await resolveSelectedNaiCredentials(tomoriState.server_id, userData.user_id ?? null, modelSelection);
-      apiKey = imageCreds.apiKey;
-      resolvedModel = await resolveNaiDiffusionModel({
-        ...tomoriState.config,
-        nai_diffusion_model_id: modelSelection.modelId,
-      });
-      if (resolvedModel?.diffusionModelId !== modelSelection.modelId) throw new GenerationModelUnavailableError();
-    }
+    imageCreds = await resolveSelectedNaiCredentials(tomoriState.server_id, userData.user_id ?? null, modelSelection);
+    const { apiKey } = imageCreds;
+    resolvedModel = await resolveNaiDiffusionModel({
+      ...tomoriState.config,
+      nai_diffusion_model_id: modelSelection.modelId,
+    });
+    if (resolvedModel?.diffusionModelId !== modelSelection.modelId) throw new GenerationModelUnavailableError();
     submittedInput = {
       prompt,
       negativeTags: negativeTagsInput,
@@ -472,10 +398,10 @@ export async function execute(
     const positivePromptParts = [...(tomoriState.config.image_default_positive_tags ?? []), ...splitTags(prompt)];
     const effectivePrompt = positivePromptParts.join(", ");
 
-    let characterPayload: NaiGenerationCharacterPayload | undefined;
+    const references: NaiImageReference[] = [];
     if (characterReference) {
       try {
-        characterPayload = await prepareCharacterReferencePayload(characterReference);
+        references.push(await prepareCharacterReference(characterReference));
       } catch (error) {
         await replyInfoEmbed(modalSubmitInteraction, locale, {
           titleKey: "commands.novelai.generate.image.invalid_reference_title",
@@ -491,7 +417,7 @@ export async function execute(
     const startTime = performance.now();
 
     log.info(
-      `[NAI] Slash command generation with model "${resolvedModel.codename}" (orientation: ${orientation}, hasRef: ${characterPayload?.referenceImages?.length ?? 0})`,
+      `[NAI] Slash command generation with model "${resolvedModel.codename}" (orientation: ${orientation}, references: ${references.length})`,
     );
 
     if (imageCreds.source === "server") {
@@ -517,7 +443,7 @@ export async function execute(
         negativePrompt: effectiveNegativePrompt,
         orientation,
         imageParams: effectiveImageParams,
-        characterPayload,
+        references,
       }),
     );
 
@@ -602,17 +528,33 @@ export async function execute(
       });
       return;
     }
+    if (error instanceof CredentialUnavailableError) {
+      const personal = error.source === "personal";
+      await replyInfoEmbed(modalSubmitInteraction ?? interaction, locale, {
+        titleKey: personal
+          ? "general.errors.personal_provider_credentials_error_title"
+          : "commands.novelai.generate.image.no_api_key_title",
+        descriptionKey: personal
+          ? "general.errors.personal_provider_credentials_error_description"
+          : "commands.novelai.generate.image.no_api_key_description",
+        tipKeys: await recoveryTips([], error.source),
+        color: ColorCode.ERROR,
+        flags: MessageFlags.Ephemeral,
+        ...recoveryOptions(),
+      });
+      return;
+    }
     if (error instanceof GenerationModelUnavailableError) {
       await replyGenerationModelUnavailable(modalSubmitInteraction ?? interaction, locale);
       return;
     }
-    const errorMessage = error instanceof Error ? error.message : String(error);
     const errorKind = classifyNaiImageError(error);
     await reportProviderFailure({
       summary: "Error in /novelai generate image command",
       errorType: "CommandExecutionError",
       error,
       expected: errorKind !== "other",
+      redactValues: imageCreds ? [imageCreds.apiKey] : [],
       serverId: tomoriState?.server_id ?? null,
       userId: userData.user_id ?? null,
       dimensions: { operation: "image-generation", provider: "novelai", errorKind },
@@ -679,7 +621,10 @@ export async function execute(
       titleKey: "commands.novelai.generate.image.error_title",
       descriptionKey: "commands.novelai.generate.image.error_description",
       descriptionVars: {
-        error: errorMessage,
+        error: localizer(
+          locale,
+          errorKind === "invalid_request" ? "genai.tool_failure.invalid_request" : "genai.tool_failure.provider_error",
+        ),
       },
       color: ColorCode.ERROR,
       tipKeys,

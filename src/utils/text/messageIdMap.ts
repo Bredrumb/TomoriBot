@@ -11,6 +11,21 @@ export class MessageIdMap {
 
   private realToOpaque = new Map<string, string>();
 
+  private imageUrls = new Map<string, string[]>();
+
+  registerImage(messageId: string, url: string): number {
+    const urls = this.imageUrls.get(messageId) ?? [];
+    const existing = urls.indexOf(url);
+    if (existing >= 0) return existing + 1;
+    urls.push(url);
+    this.imageUrls.set(messageId, urls);
+    return urls.length;
+  }
+
+  getImages(messageId: string): readonly string[] | undefined {
+    return this.imageUrls.get(messageId);
+  }
+
   register(realId: string, prefix: OpaquePrefix): string {
     const compositeKey = `${prefix}:${realId}`;
     const existing = this.realToOpaque.get(compositeKey);

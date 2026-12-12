@@ -184,6 +184,9 @@ function materializeImageParts(descriptors: MediaDescriptor[], messageId: string
       continue;
     }
 
+    if (descriptor.imageIndex && (descriptors.length > 1 || descriptor.imageIndex > 1)) {
+      parts.push({ type: "text", text: `[${descriptor.mediaId} index ${descriptor.imageIndex}]` });
+    }
     parts.push({
       type: "image",
       uri: descriptor.uri,
