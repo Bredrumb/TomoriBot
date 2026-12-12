@@ -1,4 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, mock, spyOn } from "bun:test";
+import type { ButtonInteraction } from "discord.js";
 import type { QuotaReservation } from "@/utils/db/repositories/QuotaRepository";
 import type { TextQuotaClaim } from "@/utils/quota/textQuotaManager";
 import type { TextQuotaTriggerState } from "@/utils/chat/textQuotaState";
@@ -10,6 +11,8 @@ import * as realTextQuotaManager from "@/utils/quota/textQuotaManager";
 import { initializeLocalizer } from "@/utils/text/localizer";
 import { localizedCopy } from "../../helpers/localeCases";
 import { createScopedModuleMocker } from "../../helpers/mockSurface";
+
+const unusedViewer = {} as ButtonInteraction;
 
 const RESERVATION: QuotaReservation = {
   quotaDate: "2026-10-28",
@@ -172,7 +175,7 @@ describe("text quota admission", () => {
     const sentPayloads: Array<{ components?: Array<{ toJSON(): { components?: Array<{ label?: string }> } }> }> = [];
     let renderedModal: { title: string; content: string } | undefined;
     spyOn(textDisplayModal, "attachTextDisplayModalCollector").mockImplementation((options) => {
-      renderedModal = options.render("en-US");
+      renderedModal = options.render("en-US", unusedViewer);
     });
     const dispose = registerProviderOption({
       value: "quota-copy-option",

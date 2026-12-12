@@ -30,7 +30,7 @@ export interface TextDisplayModalAccess {
 }
 
 export interface RestrictedDetailModal {
-  content: string;
+  content: string | ((locale: string, viewer: ButtonInteraction) => string);
   access: TextDisplayModalAccess;
 }
 

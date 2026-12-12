@@ -33,7 +33,7 @@ interface TextDisplayModalCollectorOptions {
   message: Message;
   customId: string;
   // Anyone in the channel may press, so the modal is rendered per click in the presser's language.
-  render: (locale: string) => Pick<TextDisplayModalOptions, "title" | "content">;
+  render: (locale: string, viewer: ButtonInteraction) => Pick<TextDisplayModalOptions, "title" | "content">;
   timeoutMs: number;
   onExpire?: () => Promise<void>;
   logLabel: string;
@@ -110,7 +110,9 @@ export function attachTextDisplayModalCollector({
         logDiscordErrorNotice(locale, options, { interactionId: interaction.id });
         return;
       }
-      await interaction.showModal(buildTextDisplayModal({ customId: `${customId}_modal`, ...render(locale) }));
+      await interaction.showModal(
+        buildTextDisplayModal({ customId: `${customId}_modal`, ...render(locale, interaction) }),
+      );
     } catch (error) {
       log.warn(`${logLabel} modal failed`, error as Error);
     }

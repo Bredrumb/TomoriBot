@@ -48,6 +48,7 @@ import type { ToolContext, ToolResult } from "@/types/tool/interfaces";
 import type { ToolLoopParams } from "@/utils/chat/toolLoop";
 import { createExpressionDeliveryState } from "@/utils/chat/expressionDelivery";
 import { createProviderToolFailure } from "@/utils/provider/providerToolFailure";
+import { notifyProviderToolFailure, ProviderRequestDeniedError } from "@/utils/provider/providerUsage";
 import { initializeLocalizer } from "@/utils/text/localizer";
 import { localizedCopy } from "../../helpers/localeCases";
 
@@ -717,6 +718,40 @@ describe("runToolLoop — contract tests", () => {
     expect(toolExecuteCalls).toHaveLength(MAX_CONSECUTIVE_TOOL_ERRORS);
 
     expect(result.personaResponses).toHaveLength(0);
+  });
+
+  it("keeps a tool's provider denial out of the chat on a turn that hides its errors, mirroring it to the log", async () => {
+    const { runToolLoop } = await import("@/utils/chat/toolLoop");
+    const deniedTitleKey = "general.errors.api_key_error_title";
+    for (const shouldSurfaceUserErrors of [true, false]) {
+      standardEmbedCalls = [];
+      hiddenToolNotices = [];
+      const context = makeContext();
+      context.shouldSurfaceUserErrors = shouldSurfaceUserErrors;
+      const { provider } = makeProvider([
+        makeFunctionCallResult("lookup"),
+        { status: "completed", accumulatedText: "done" },
+      ]);
+      const execute = spyOn(realToolRegistry.ToolRegistry, "executeTool").mockImplementation(
+        (_name, _args, toolContext) =>
+          notifyProviderToolFailure(
+            toolContext,
+            new ProviderRequestDeniedError(undefined, () => ({ titleKey: deniedTitleKey, description: "denied" })),
+          ),
+      );
+      try {
+        await runToolLoop(makeParams(context, provider));
+      } finally {
+        execute.mockRestore();
+      }
+
+      expect(standardEmbedCalls.filter((options) => options.titleKey === deniedTitleKey)).toHaveLength(
+        shouldSurfaceUserErrors ? 1 : 0,
+      );
+      expect(hiddenToolNotices.filter((description) => description === "denied")).toHaveLength(
+        shouldSurfaceUserErrors ? 0 : 1,
+      );
+    }
   });
 
   it("deliberate tool mode: blocked tool is NOT dispatched and gets synthetic failure in history", async () => {

@@ -44,6 +44,9 @@ export default {
     fallback_used_full_error_heading: `{index}. Full error from {model}`,
     fallback_used_details_button: `Fallback Used`,
     fallback_used_personal_opt_out_footer: `Stop the server's model from covering your personal provider's failures in \`/personal config\` > Models > Fallbacks`,
+    silent_failure_title: `Automatic Reply Failed`,
+    silent_failure_description: `Every model failed, so nothing was posted. Automatic replies never show errors in their own channel, so the failures are listed here:
+{failure_list}`,
     markdown_table: {
       show_button: `Show Markdown`,
       source_expired_title: `Table Source Expired`,

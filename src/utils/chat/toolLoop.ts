@@ -489,6 +489,18 @@ export async function runToolLoop(params: ToolLoopParams): Promise<GenerationTur
   );
 }
 
+export function streamTimeoutTipKeys(
+  providerName: string,
+  textCredentialSource: ChatTurnContext["textCredentialSource"] | undefined,
+): string[] {
+  if (providerName !== "nvidia") return [];
+  return [
+    textCredentialSource === "personal"
+      ? "genai.tips.nvidia_register_free_model_personal"
+      : "genai.tips.nvidia_register_free_model",
+  ];
+}
+
 // Suppressed attempts defer this notice to the generation-turn loop because only it knows whether the model fallback
 // ever materialized.
 export async function sendStreamTimeoutNotice(params: {
@@ -508,22 +520,13 @@ export async function sendStreamTimeoutNotice(params: {
       ? "genai.stream.inactivity_timeout_description"
       : "genai.stream.first_token_timeout_description",
     color: ColorCode.WARN,
-    tipKeys: await withProviderOptionCopy(
-      params.providerName === "nvidia"
-        ? [
-            params.textCredentialSource === "personal"
-              ? "genai.tips.nvidia_register_free_model_personal"
-              : "genai.tips.nvidia_register_free_model",
-          ]
-        : [],
-      {
-        surface: "recovery",
-        managedProvider: params.managedProvider,
-        userDiscId: params.userDiscId,
-        serverId: params.serverId,
-        credentialScope: params.credentialScope,
-      },
-    ),
+    tipKeys: await withProviderOptionCopy(streamTimeoutTipKeys(params.providerName, params.textCredentialSource), {
+      surface: "recovery",
+      managedProvider: params.managedProvider,
+      userDiscId: params.userDiscId,
+      serverId: params.serverId,
+      credentialScope: params.credentialScope,
+    }),
     ...resolveProviderErrorFooter({
       providerName: params.providerName,
       textCredentialSource: params.textCredentialSource,
@@ -825,7 +828,8 @@ async function executeToolCall(
     isUserImpersonation: params.context.isUserImpersonation,
     impersonatedUserId: params.context.impersonatedUserId,
     suppressProgressNotices: !params.context.shouldSurfaceUserErrors || undefined,
-    mirrorSuppressedProgressNotices: true,
+    suppressFailureNotices: !params.context.shouldSurfaceUserErrors || undefined,
+    mirrorSuppressedNotices: true,
     contextItems: params.context.contextItems,
     messageIdMap: params.context.messageIdMap,
     showKillHint: iteration >= SOFT_WARN_ITERATION_THRESHOLD,

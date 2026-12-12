@@ -299,9 +299,12 @@ export function prepareEmbedModalButtons(
         attachTextDisplayModalCollector({
           message,
           customId: ERROR_DETAIL_BUTTON_ID,
-          render: (viewerLocale) => ({
+          render: (viewerLocale, viewer) => ({
             title: localizer(viewerLocale, "genai.error_detail.title"),
-            content: restrictedDetail.content,
+            content:
+              typeof restrictedDetail.content === "function"
+                ? restrictedDetail.content(viewerLocale, viewer)
+                : restrictedDetail.content,
           }),
           timeoutMs: TIP_BUTTON_TIMEOUT_MS,
           logLabel: `${logLabel} detail`,

@@ -29,6 +29,7 @@ import {
 import { routeHiddenToolNotice, sendToolNotice } from "@/utils/discord/toolProgressNotice";
 import { sendThoughtLogEmbed } from "@/utils/discord/thoughtLog";
 import * as lifecycle from "@/utils/discord/webhook/lifecycle";
+import { notifyProviderToolFailure, ProviderRequestDeniedError } from "@/utils/provider/providerUsage";
 import { initializeLocalizer } from "@/utils/text/localizer";
 import { createPersona, createUserRow } from "../../helpers/fixtures";
 import { localizedCopy } from "../../helpers/localeCases";
@@ -372,7 +373,7 @@ describe("hideable tool notices", () => {
     const thoughtLog = fakeChannel("900");
     const context = buildContext({ hidden: [], conversation, thoughtLog });
     context.suppressProgressNotices = true;
-    context.mirrorSuppressedProgressNotices = true;
+    context.mirrorSuppressedNotices = true;
 
     await sendToolNotice(
       context,
@@ -389,6 +390,27 @@ describe("hideable tool notices", () => {
     expect(thoughtLog.sent).toHaveLength(1);
     expect(thoughtLog.sent[0]).toContain("Looking around");
     expect(thoughtLog.sent[0]).toContain(SOURCE_URL);
+  });
+
+  it("mirrors a quiet turn's provider denial to the thought log without the Notices hint it has no setting for", async () => {
+    const conversation = fakeChannel("200");
+    const thoughtLog = fakeChannel("900");
+    const context = buildContext({ hidden: [], conversation, thoughtLog });
+    context.suppressFailureNotices = true;
+    context.mirrorSuppressedNotices = true;
+
+    await notifyProviderToolFailure(
+      context,
+      new ProviderRequestDeniedError(undefined, () => ({
+        titleKey: "general.errors.api_key_error_title",
+        description: "Key refused",
+      })),
+    );
+
+    expect(conversation.sent).toHaveLength(0);
+    expect(thoughtLog.sent).toHaveLength(1);
+    expect(thoughtLog.sent[0]).toContain("Key refused");
+    expect(thoughtLog.sent[0]).not.toContain(configHint());
   });
 
   it("keeps background progress notices out of both channels", async () => {

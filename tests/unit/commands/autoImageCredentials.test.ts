@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, mock, spyOn } from "bun:test";
-import type { ChatInputCommandInteraction, Client, ModalSubmitInteraction } from "discord.js";
+import type { ButtonInteraction, ChatInputCommandInteraction, Client, ModalSubmitInteraction } from "discord.js";
 import {
   personalFallbackSettingsSchema,
   savedProviderConfigSchema,
@@ -41,6 +41,8 @@ import * as participants from "@/utils/text/participants/preparation";
 import { createLlmRow, createPersona, createUserRow } from "../../helpers/fixtures";
 import { makeFakeInteraction } from "../../helpers/fakeInteraction";
 import { localizedCopy } from "../../helpers/localeCases";
+
+const unusedViewer = {} as ButtonInteraction;
 
 const state = createPersona({
   llm: createLlmRow({ llm_id: 9, llm_provider: "openrouter", has_tools: true }),
@@ -320,7 +322,7 @@ describe("auto image planning credentials", () => {
     let renderedModal: { title: string; content: string } | undefined;
     restores.push(
       spyOn(textDisplayModals, "attachTextDisplayModalCollector").mockImplementation((options) => {
-        renderedModal = options.render("en-US");
+        renderedModal = options.render("en-US", unusedViewer);
       }),
       spyOn(quota, "checkImageQuota").mockResolvedValue({
         allowed: false,
@@ -489,7 +491,7 @@ describe("auto image planning credentials", () => {
       spyOn(llmProviderRepo, "loadUserSavedProviderConfigs").mockResolvedValue([personalTextRow]),
       spyOn(llmProviderRepo, "loadPersonalFallbackSettings").mockResolvedValue(fallbackSettings),
       spyOn(textDisplayModals, "attachTextDisplayModalCollector").mockImplementation((options) => {
-        renderedModal = options.render("en-US");
+        renderedModal = options.render("en-US", unusedViewer);
       }),
       spyOn(quota, "checkImageQuota").mockResolvedValue({
         allowed: false,
