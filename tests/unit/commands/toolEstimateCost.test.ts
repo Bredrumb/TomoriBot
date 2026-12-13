@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, describe, expect, it, spyOn } from "bun:test";
-import type { ChatInputCommandInteraction, Client } from "discord.js";
+import { type ChatInputCommandInteraction, type Client, resolveColor } from "discord.js";
 import { execute as estimateCost, measureOpenRouterInputTokens } from "@/commands/tool/estimate/cost";
 import { OpenrouterProvider, type OpenrouterProviderConfig } from "@/providers/openrouter/openrouterProvider";
 import { OpenrouterStreamAdapter } from "@/providers/openrouter/openrouterStreamAdapter";
@@ -16,6 +16,7 @@ import * as stateCache from "@/utils/cache/tomoriStateCache";
 import * as channelLlm from "@/utils/cache/channelLlmCache";
 import * as openrouterCache from "@/utils/cache/openrouterCapabilityCache";
 import * as assembly from "@/utils/text/promptInspection/assemble";
+import { ColorCode } from "@/utils/misc/logger";
 import { estimateContextItemsTokens } from "@/utils/text/tokenEstimate";
 import { measureToolSchemaTokens } from "@/utils/text/promptInspection/contextUsage";
 import { initializeLocalizer } from "@/utils/text/localizer";
@@ -333,9 +334,14 @@ describe("OpenRouter live token estimate attribution", () => {
       expect(new Headers(probe?.init.headers).get("Authorization")).toBe("Bearer fixture-selected-key");
       expect(state.config.custom_endpoint_url).toBe("https://stale.invalid");
       if (status === 404) {
-        expect(JSON.stringify(fake.calls)).toContain(
-          localizedCopy("en-US", "commands.tool.estimate.cost.live_estimate_failed_description", {
-            model: selected.llm_codename,
+        const reply = fake.calls.find(({ method }) => method === "editReply");
+        expect(reply?.args[0]).toHaveProperty(
+          "embeds.0.data",
+          expect.objectContaining({
+            color: resolveColor(ColorCode.ERROR),
+            description: localizedCopy("en-US", "commands.tool.estimate.cost.live_estimate_failed_description", {
+              model: selected.llm_codename,
+            }),
           }),
         );
       }
