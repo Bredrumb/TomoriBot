@@ -202,7 +202,7 @@ export default {
       notice_mode_line: `**Mode:** {mode}`,
       notice_outpaint_direction_line: `**Outpaint direction:** {direction}`,
       notice_references_heading: `**References**`,
-      notice_reference_item_line: `- **{role}:** {source}`,
+      notice_reference_item_line: `> - **{role}:** {source}`,
       reference_role_character: `Character`,
       reference_role_style: `Art style`,
       reference_role_character_style: `Character and art style`,
