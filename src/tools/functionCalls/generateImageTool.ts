@@ -40,8 +40,8 @@ import type { GeneratedMediaSource } from "@/utils/discord/generatedMediaMetadat
 import { mediaDeliveryFailure } from "@/utils/discord/webhook/toolMediaDelivery";
 import { DiscordDeliveryError } from "@/utils/discord/webhook/deliveryOutcome";
 import {
+  buildImageReferenceNoticeLines,
   buildImageToolNoticeDescription,
-  buildReferencedMessageUrl,
   sendToolProgressNotice,
 } from "@/utils/discord/toolProgressNotice";
 import {
@@ -114,6 +114,7 @@ type ImageReference = {
   mimeType: string;
   data: string;
   messageId?: string;
+  imageIndex?: number;
   identityName?: string;
   usedCharacterReference?: boolean;
   role?: NaiImageReference["role"];
@@ -305,7 +306,7 @@ export class GenerateImageTool extends BaseTool {
       const messageId = (context.messageIdMap ?? context.streamContext?.messageIdMap)?.resolve(target);
       if (!messageId || ref.source) throw new Error("Invalid media reference");
       const [image] = await extractImagesFromMessage(messageId, context, ref.index ?? 1);
-      return { ...image, role, messageId };
+      return { ...image, role, messageId, imageIndex: ref.index ?? 1 };
     }
     if (ref.index || editing) throw new Error("Expected a media ID");
     const avatar = await resolveAvatarByIdentity(target, context, { forceStatic: true });
@@ -459,7 +460,7 @@ export class GenerateImageTool extends BaseTool {
       return executeNaiImage(
         { ...request, orientation },
         context,
-        refs.map((ref) => ({ data: ref.data, role: ref.role ?? "character", identityName: ref.identityName })),
+        refs.map((ref) => ({ ...ref, role: ref.role ?? "character" })),
         model,
         style,
       );
@@ -566,9 +567,6 @@ export class GenerateImageTool extends BaseTool {
       const executionProvider = creds.provider;
       const referenceImages = await this.resolveReferences(references, context, inpaint ? "edit" : "standard");
       if (!Array.isArray(referenceImages)) return referenceImages;
-      const referencedMessageIds = [
-        ...new Set(referenceImages.flatMap((ref) => (ref.messageId ? [ref.messageId] : []))),
-      ];
       if (inpaint && !requestedAspectRatio && referenceImages.length > 0) {
         const referenceAspectRatio = await this.inferReferenceImageAspectRatio(referenceImages[0]);
         if (referenceAspectRatio) {
@@ -578,12 +576,6 @@ export class GenerateImageTool extends BaseTool {
       }
 
       const referencedIdentityNames = referenceImages.flatMap((ref) => (ref.identityName ? [ref.identityName] : []));
-      const characterReferenceNames = referenceImages.flatMap((ref) =>
-        ref.identityName && ref.usedCharacterReference ? [ref.identityName] : [],
-      );
-      const avatarReferenceNames = referenceImages.flatMap((ref) =>
-        ref.identityName && !ref.usedCharacterReference ? [ref.identityName] : [],
-      );
 
       const actualUsesReferences = referenceImages.length > 0;
       const baseNoticeDescription = localizer(
@@ -592,9 +584,6 @@ export class GenerateImageTool extends BaseTool {
           ? "tools.image.generating_with_references_description"
           : "tools.image.generating_description",
       );
-      const referencedMessageUrl =
-        referencedMessageIds.length === 1 ? buildReferencedMessageUrl(context, referencedMessageIds[0]) : null;
-      const messageReferenceCount = referenceImages.filter((reference) => reference.messageId).length;
       const extraNoticeLines: string[] = [];
       const imageModeKey = outpaint
         ? "tools.image.mode_outpaint"
@@ -618,40 +607,15 @@ export class GenerateImageTool extends BaseTool {
           localizer(context.locale, "tools.generate_image.notice_mask", { target: this.formatNoticeValue(maskPrompt) }),
         );
       }
-      if (messageReferenceCount > 0) {
-        extraNoticeLines.push(
-          referencedMessageUrl
-            ? localizer(context.locale, "tools.image.notice_reference_line", {
-                message_url: referencedMessageUrl,
-              })
-            : localizer(context.locale, "tools.image.notice_reference_count_line", {
-                count: messageReferenceCount.toString(),
-              }),
-        );
-      }
-      if (characterReferenceNames.length > 0) {
-        extraNoticeLines.push(
-          localizer(context.locale, "tools.image.notice_character_reference_line", {
-            name: characterReferenceNames.join(", "),
-          }),
-        );
-      }
-      if (avatarReferenceNames.length > 0) {
-        extraNoticeLines.push(
-          localizer(context.locale, "tools.image.notice_avatar_reference_line", {
-            name: avatarReferenceNames.join(", "),
-          }),
-        );
-      }
-      if (referenceImages.length > 1) {
-        extraNoticeLines.push(
-          localizer(context.locale, "tools.image.notice_reference_count_line", {
-            count: referenceImages.length.toString(),
-          }),
-        );
-      }
-      extraNoticeLines.push("");
-      extraNoticeLines.push(localizer(context.locale, "tools.image.notice_image_tags_tip_line"));
+      extraNoticeLines.push(
+        "",
+        ...buildImageReferenceNoticeLines(
+          context,
+          referenceImages.map((reference) => ({ ...reference, role: inpaint ? "edit_source" : reference.role })),
+        ),
+        "",
+        localizer(context.locale, "tools.image.notice_image_tags_tip_line"),
+      );
       await sendToolProgressNotice(
         context,
         "image_generation",
