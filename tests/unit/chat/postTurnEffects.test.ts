@@ -544,6 +544,38 @@ describe("nudge persona mention handoffs", () => {
   });
 });
 
+describe("persona chain bookkeeping", () => {
+  const restores: Array<{ mockRestore(): void }> = [];
+  afterEach(() => {
+    for (const restore of restores.splice(0)) restore.mockRestore();
+  });
+
+  it("counts a delivered member-requested reply as the first turn of its chain", async () => {
+    restores.push(
+      spyOn(statRepository, "recordStat").mockImplementation(() => {}),
+      spyOn(shortTermMemory, "storeShortTermMemory").mockResolvedValue(undefined),
+    );
+    for (const restartsPersonaChain of [false, true]) {
+      const { context } = makeContext({ shouldSurfaceUserErrors: true });
+      const incoming = context.turn.lockedTurn.admission.incoming;
+      incoming.isManuallyTriggered = true;
+      incoming.restartsPersonaChain = restartsPersonaChain;
+      const chain = getSelfReplyChainState(context.channel.id);
+      try {
+        chain.triggerCount = 0;
+        await runPostTurnEffects(context, {
+          status: "completed",
+          streamResults: [{ status: "completed", accumulatedText: "Hello" }],
+          personaResponses: [{ personaName: context.currentPersona.persona_nickname, text: "Hello" }],
+        });
+        expect(chain.triggerCount).toBe(restartsPersonaChain ? 1 : 0);
+      } finally {
+        chain.triggerCount = 0;
+      }
+    }
+  });
+});
+
 describe("reunion presence post-turn phase", () => {
   beforeAll(async () => {
     await initializeLocalizer();

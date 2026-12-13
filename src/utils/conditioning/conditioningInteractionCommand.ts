@@ -420,6 +420,7 @@ export function createConditioningInteractionCommand(
         message: interactionMessage,
         isFromQueue: false,
         isManuallyTriggered: true,
+        restartsPersonaChain: true,
         selectedPersonaId: selectedPersona.persona_id,
         conditioningInteraction: { actorType: "user", type, action: actionKey },
         injectedContextItems: [

@@ -223,6 +223,7 @@ describe("/respond invocation options", () => {
           message: latestMessage,
           selectedPersonaId: alter.persona_id,
           isManuallyTriggered: true,
+          restartsPersonaChain: true,
           forceReason: true,
           llmOverrideCodename: reasoningModel.llm_codename,
           reasoningQuery: "Focus on the mystery.",

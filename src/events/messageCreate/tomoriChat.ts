@@ -219,6 +219,7 @@ async function runAdmittedChatTurn(
           systemTriggerIdentity: queued.systemTriggerIdentity,
           borrowsTriggerMessage: queued.borrowsTriggerMessage,
           suppressSelfReply: queued.suppressSelfReply,
+          restartsPersonaChain: queued.restartsPersonaChain,
           manualStreamingContextOverrides: queued.manualStreamingContextOverrides,
           sceneTurn: queued.sceneTurn,
           naturalNudge: queued.naturalNudge,
