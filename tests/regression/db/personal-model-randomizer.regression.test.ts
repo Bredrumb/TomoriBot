@@ -7,6 +7,7 @@ import type {
   TomoriState,
   UserSavedProviderConfigUpsert,
 } from "@/types/db/schema";
+import { buildLogitBiasEntries } from "@/types/provider/logitBias";
 import { llmModelRepo, llmProviderRepo } from "@/utils/db/repositories";
 import { applyPersonalProviderSelectionsToTomoriState } from "@/utils/provider/personalProviderRuntime";
 import {
@@ -175,6 +176,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Personal fallback chain and randomizer dat
       llm_presence_penalty: 0.5,
       llm_min_p: 0.125,
       llm_max_output_tokens: 1_024,
+      llm_logit_biases: buildLogitBiasEntries(["rain"], -2),
       thinking_level: "low" as const,
     };
     const baseConfig = makeBaseConfig({ llm_max_output_tokens: 8_192 });
@@ -222,6 +224,13 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Personal fallback chain and randomizer dat
 
     expect(await llmProviderRepo.loadUserSavedProviderConfig(userAId, "google")).toMatchObject(savedParameters);
     expect(await llmProviderRepo.loadSavedProviderConfig(serverId, "google")).toMatchObject(savedParameters);
+    const [stored] = await testSql`
+      SELECT personal.llm_logit_biases AS personal, server.llm_logit_biases AS server
+      FROM user_saved_provider_configs personal
+      JOIN saved_provider_configs server USING (provider)
+      WHERE personal.user_id = ${userAId} AND server.server_id = ${serverId} AND provider = 'google'`;
+    expect(stored.personal).toEqual(savedParameters.llm_logit_biases);
+    expect(stored.server).toEqual(savedParameters.llm_logit_biases);
   });
 
   it("overrides server true with personal false when an active personal text route has randomizer disabled", async () => {
