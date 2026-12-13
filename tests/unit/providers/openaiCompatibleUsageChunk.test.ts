@@ -69,9 +69,12 @@ function makeStreamContext(): StreamContext {
   } as unknown as StreamContext;
 }
 
-async function collectRawChunks(adapter: OpenAICompatibleStreamAdapter): Promise<RawStreamChunk[]> {
+async function collectRawChunks(
+  adapter: OpenAICompatibleStreamAdapter,
+  model = "example/model",
+): Promise<RawStreamChunk[]> {
   const chunks: RawStreamChunk[] = [];
-  for await (const chunk of adapter.startStream(makeStreamConfig(), makeStreamContext())) {
+  for await (const chunk of adapter.startStream({ ...makeStreamConfig(), model }, makeStreamContext())) {
     chunks.push(chunk);
   }
   return chunks;
@@ -181,7 +184,7 @@ describe("OpenAICompatibleStreamAdapter parameter degradation", () => {
       return makeSseResponse([{ choices: [{ index: 0, delta: { content: "Recovered" } }] }, "[DONE]"]);
     }) as typeof fetch;
 
-    const chunks = await collectRawChunks(makeAdapter());
+    const chunks = await collectRawChunks(makeAdapter(), "example/multi-param");
 
     expect(requestBodies).toHaveLength(2);
     expect(requestBodies[1]).not.toHaveProperty("min_p");
@@ -233,7 +236,7 @@ describe("OpenAICompatibleStreamAdapter parameter degradation", () => {
       return makeSseResponse([{ choices: [{ index: 0, delta: { content: "Recovered" } }] }]);
     }) as typeof fetch;
 
-    const chunks = await collectRawChunks(makeAdapter());
+    const chunks = await collectRawChunks(makeAdapter(), "example/named-param");
 
     expect(requestBodies).toHaveLength(2);
     expect(requestBodies[1]).not.toHaveProperty("min_p");

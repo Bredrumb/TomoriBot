@@ -738,32 +738,39 @@ describe("OpenrouterStreamAdapter parameter degradation", () => {
     expect(chunks[1]?.data).toMatchObject({ error: { code: 502, message: "Unsupported parameter: min_p" } });
   });
 
-  it("caps message-targeted retries at three before returning to the static ladder", async () => {
+  it("remembers four consecutive SSE rejections while retaining tools and their routing", async () => {
     const namedParams = ["min_p", "logit_bias", "temperature", "top_p"];
     const requestBodies: Array<Record<string, unknown>> = [];
     globalThis.fetch = (async (_input, init) => {
-      requestBodies.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
-      const namedParam = namedParams[requestBodies.length - 1];
+      const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
+      requestBodies.push(body);
+      const namedParam = namedParams.find((key) => key in body);
+      if (!namedParam) return makeSseResponse([{ choices: [{ delta: { content: "Ready" } }] }, "[DONE]"]);
       return makeSseResponse([
         {
           error: {
             code: 502,
-            message: namedParam ? `Unsupported parameter: ${namedParam}` : "Bad gateway",
+            message: "Provider returned error",
+            metadata: { raw: `Unsupported parameter: ${namedParam}` },
           },
         },
       ]);
     }) as typeof fetch;
 
-    const chunks = await collectRawChunks(new OpenrouterStreamAdapter());
-
-    expect(requestBodies[1]).not.toHaveProperty("min_p");
-    expect(requestBodies[2]).not.toHaveProperty("min_p");
-    expect(requestBodies[2]).not.toHaveProperty("logit_bias");
-    expect(requestBodies[3]).not.toHaveProperty("temperature");
-    expect(requestBodies[3]).toHaveProperty("top_p");
-    expect(requestBodies[4]).toHaveProperty("min_p");
-    expect(requestBodies[4]).toHaveProperty("top_p");
-    expect(chunks.at(-1)?.data).toMatchObject({ error: { code: 502 } });
+    const config = {
+      ...makeStreamConfig(),
+      model: "example/multi-rejection",
+      tools: [{ type: "function", function: { name: "fixture", parameters: { type: "object", properties: {} } } }],
+    };
+    for (let stream = 0; stream < 2; stream++) {
+      await drainStream(new OpenrouterStreamAdapter().startStream(config, makeStreamContext()));
+    }
+    expect(requestBodies).toHaveLength(namedParams.length + 2);
+    for (const [index, body] of requestBodies.entries()) {
+      expect(body.tools).toEqual(config.tools);
+      expect(body.provider).toEqual({ require_parameters: true });
+      for (const param of namedParams.slice(0, index)) expect(body).not.toHaveProperty(param);
+    }
   });
 });
 

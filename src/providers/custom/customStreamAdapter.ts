@@ -16,7 +16,6 @@ const GEMMA_TOOL_PARSER_ENABLED = (process.env.CUSTOM_GEMMA_TOOL_PARSER_ENABLED 
 
 export interface CustomStreamConfig extends OpenAICompatibleStreamConfig {
   endpointUrl: string;
-  customConnectionId?: number | null;
   numCtx?: number | null;
 }
 

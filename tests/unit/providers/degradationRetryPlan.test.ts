@@ -1,119 +1,119 @@
-import { describe, expect, it } from "bun:test";
-import { type DegradationAttempt, planDegradationRetry } from "@/providers/utils/paramDegradation";
+import { describe, expect, it, spyOn } from "bun:test";
+import { createDegradationQueue } from "@/providers/utils/paramDegradation";
+import { invalidateConnectionParameters } from "@/utils/cache/rejectedParameterCache";
 
-function makeAttempts(): DegradationAttempt[] {
-  return [{ label: "default", body: { model: "example/model", temperature: 0.8 } }];
-}
-
-const noQueue = () => false;
+const scope = {
+  provider: "custom",
+  model: "fixture",
+  endpoint: "https://example.invalid/v1/chat/completions",
+  connectionId: 81,
+  apiKey: "test-key",
+  mandatoryKeys: new Set(["model", "messages", "stream"]),
+};
+const body = {
+  model: scope.model,
+  messages: [{ role: "user", content: [{ type: "image_url", image_url: { url: "data:image/png;base64,AAAA" } }] }],
+  stream: true,
+  stream_options: { include_usage: true },
+  tools: [{ type: "function", function: { name: "fixture" } }],
+  temperature: 0.8,
+  top_k: 20,
+  top_p: 0.9,
+};
+const rejection = { statusCode: 400, message: "Unknown parameter: 'top_k'. Did you mean 'top_p'?" };
 
 describe("shared degradation retry planning", () => {
-  it("retries when the classifier recognizes the error", () => {
-    const attempts = [...makeAttempts(), { label: "no_stream_options", body: { model: "example/model" } }];
-    const plan = planDegradationRetry({
-      attempts,
-      prepareAttempts: () => {},
-      attemptIndex: 0,
-      body: attempts[0].body,
-      statusCode: 400,
-      message: "Unsupported parameter: min_p",
-      queueTargetedAttempt: noQueue,
-      queueImageStripAttempt: noQueue,
-    });
-
-    expect(plan?.trigger).toBe("parameter rejection (400)");
+  it("keeps targeted removals across generic probes and replaces stale probes on a new rejection", () => {
+    const { planRetry, attempts } = createDegradationQueue(body, scope);
+    expect(planRetry(0, rejection)).not.toBeNull();
+    expect(attempts[1].body).toHaveProperty("top_p");
+    expect(planRetry(1, { statusCode: 400, message: "Bad request" })).not.toBeNull();
+    expect(attempts[2].body).not.toHaveProperty("stream_options");
+    expect(planRetry(2, { statusCode: null, message: "temperature cannot be used with this model" })).not.toBeNull();
+    let index = 3;
+    while (planRetry(index, { statusCode: 400, message: "Bad request" })) index++;
+    for (const attempt of attempts.slice(1)) {
+      expect(attempt.body).not.toHaveProperty("top_k");
+      expect(attempt.body.tools).toBe(body.tools);
+      expect(attempt.body.messages).toBe(body.messages);
+    }
+    for (const attempt of attempts.slice(3)) expect(attempt.body).not.toHaveProperty("temperature");
   });
 
-  it("retries on a queued targeted attempt even when the classifier matches nothing", () => {
-    const attempts = makeAttempts();
-    const plan = planDegradationRetry({
-      attempts,
-      prepareAttempts: () => {},
-      attemptIndex: 0,
-      body: attempts[0].body,
-      statusCode: null,
-      message: "the request was rejected",
-      queueTargetedAttempt: (index, body) => {
-        attempts.splice(index + 1, 0, {
-          label: "targeted_drop_temperature",
-          body: { ...body, temperature: undefined },
-        });
-        return true;
-      },
-      queueImageStripAttempt: noQueue,
-    });
-
-    expect(plan?.trigger).toBe("an error naming request parameters");
+  it("only removes explicitly rejected media and tools for the current stream", () => {
+    const { planRetry, attempts, commit } = createDegradationQueue(body, scope);
+    expect(planRetry(0, { statusCode: 500, message: "multimodal is not enabled" })).not.toBeNull();
+    expect(attempts[1].body.messages).not.toBe(body.messages);
+    expect(attempts[1].body.tools).toBe(body.tools);
+    expect(planRetry(1, { statusCode: 400, message: "Unsupported parameter: tools" })).not.toBeNull();
+    expect(attempts[2].body).not.toHaveProperty("tools");
+    expect(attempts[2].body.messages).toBe(attempts[1].body.messages);
+    commit();
+    expect(createDegradationQueue(body, scope).attempts[0].body).toEqual(body);
   });
 
-  it("names the image-strip rejection when only that attempt was queued", () => {
-    const attempts = makeAttempts();
-    const plan = planDegradationRetry({
-      attempts,
-      prepareAttempts: () => {},
-      attemptIndex: 0,
-      body: attempts[0].body,
-      statusCode: 500,
-      message: "multimodal is not enabled",
-      queueTargetedAttempt: noQueue,
-      queueImageStripAttempt: (index, body) => {
-        attempts.splice(index + 1, 0, { label: "targeted_strip_images", body });
-        return true;
-      },
-    });
-
-    expect(plan?.trigger).toBe("a multimodal/image-input rejection");
+  it("restores the original output limit when a backend rejects a cached replacement", () => {
+    const request = { ...body, max_tokens: 512 };
+    const first = createDegradationQueue(request, scope);
+    expect(
+      first.planRetry(0, {
+        statusCode: 400,
+        message: "Unsupported parameter: max_tokens. Use max_completion_tokens instead.",
+      }),
+    ).not.toBeNull();
+    first.commit();
+    const next = createDegradationQueue(request, scope);
+    expect(next.attempts[0].body.max_completion_tokens).toBe(512);
+    expect(next.planRetry(0, { statusCode: 400, message: "Unknown parameter: max_completion_tokens" })).not.toBeNull();
+    expect(next.attempts[1].body).toEqual(request);
+    next.commit();
+    expect(createDegradationQueue(request, scope).attempts[0].body).toEqual(request);
   });
 
-  it("lets the final rung's failure extend the ladder", () => {
-    const attempts = makeAttempts();
-    const plan = planDegradationRetry({
-      attempts,
-      prepareAttempts: () => {},
-      attemptIndex: 0,
-      body: attempts[0].body,
-      statusCode: null,
-      message: "parameters are not yet supported",
-      queueTargetedAttempt: (index, body) => {
-        attempts.splice(index + 1, 0, { label: "targeted_drop_min_p", body });
-        return true;
-      },
-      queueImageStripAttempt: noQueue,
-    });
-
-    expect(plan).not.toBeNull();
-    expect(attempts).toHaveLength(2);
+  it("never learns generic probes, invalid values, or a retry without accepted output", () => {
+    for (const message of ["Bad request", "top_k must be a positive integer"]) {
+      const { planRetry, commit } = createDegradationQueue(body, scope);
+      expect(planRetry(0, { statusCode: 400, message })).not.toBeNull();
+      commit();
+      expect(createDegradationQueue(body, scope).attempts[0].body).toEqual(body);
+    }
+    const { planRetry } = createDegradationQueue(body, scope);
+    expect(planRetry(0, rejection)).not.toBeNull();
+    expect(planRetry(1, { statusCode: 429, message: "rate limited" })).toBeNull();
+    expect(createDegradationQueue(body, scope).attempts[0].body).toEqual(body);
   });
 
-  it("returns null when nothing justified a retry", () => {
-    const attempts = makeAttempts();
-    const plan = planDegradationRetry({
-      attempts,
-      prepareAttempts: () => {},
-      attemptIndex: 0,
-      body: attempts[0].body,
-      statusCode: 429,
-      message: "rate limited",
-      queueTargetedAttempt: noQueue,
-      queueImageStripAttempt: noQueue,
-    });
-
-    expect(plan).toBeNull();
-  });
-
-  it("returns null when the ladder is exhausted and no further attempt was queued", () => {
-    const attempts = makeAttempts();
-    const plan = planDegradationRetry({
-      attempts,
-      prepareAttempts: () => {},
-      attemptIndex: 0,
-      body: attempts[0].body,
-      statusCode: 400,
-      message: "bad request",
-      queueTargetedAttempt: noQueue,
-      queueImageStripAttempt: noQueue,
-    });
-
-    expect(plan).toBeNull();
+  it("scopes learned fields to a connection, model, credential and endpoint until expiry or edit", () => {
+    const now = Date.now();
+    const clock = spyOn(Date, "now").mockReturnValue(now);
+    const learn = () => {
+      const { planRetry, commit } = createDegradationQueue(body, scope);
+      expect(planRetry(0, rejection)).not.toBeNull();
+      commit();
+    };
+    try {
+      learn();
+      expect(createDegradationQueue(body, scope).attempts[0].body).not.toHaveProperty("top_k");
+      for (const override of [
+        { provider: "nvidia" },
+        { connectionId: 82 },
+        { model: "other" },
+        { apiKey: "another-key" },
+        { endpoint: "https://example.invalid/v2/chat/completions" },
+      ]) {
+        const options = { ...scope, ...override };
+        expect(createDegradationQueue({ ...body, model: options.model }, options).attempts[0].body).toHaveProperty(
+          "top_k",
+        );
+      }
+      invalidateConnectionParameters(scope.connectionId);
+      expect(createDegradationQueue(body, scope).attempts[0].body).toEqual(body);
+      learn();
+      clock.mockReturnValue(now + 60 * 60_000);
+      expect(createDegradationQueue(body, scope).attempts[0].body).toEqual(body);
+    } finally {
+      invalidateConnectionParameters(scope.connectionId);
+      clock.mockRestore();
+    }
   });
 });

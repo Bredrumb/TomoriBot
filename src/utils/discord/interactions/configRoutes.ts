@@ -224,7 +224,6 @@ import {
   CONFIG_NAI_ATTG_TAGS_FIELD,
   CONFIG_NAI_ATTG_GENRE_FIELD,
   CONFIG_NAI_ATTG_STARS_FIELD,
-  CONFIG_HUMANIZER_FIELD,
   CONFIG_HUMANIZER_TOGGLES_FIELD,
   CONFIG_CONTEXT_NOTE_DEPTH_FIELD,
   CONFIG_CONTEXT_NOTE_TEXT_FIELD,
@@ -254,8 +253,6 @@ import { buildTextPreview, textPreviewFooterKey, textPreviewFooterVars } from "@
 import { DEFAULT_HUMANIZER_SETTINGS, pickHumanizerSettings } from "@/constants/humanizer";
 import {
   formatHumanizerSummary,
-  HUMANIZER_CUSTOM_VALUE,
-  HUMANIZER_INHERIT_VALUE,
   humanizerCheckboxFieldName,
   humanizerDependencyViolationVars,
   readHumanizerCheckboxGroups,
@@ -849,13 +846,7 @@ async function handleModalOpen(
     case "humanizer-open":
       await dependencies.showModal(
         interaction,
-        buildPersonaHumanizerModal(
-          locale,
-          persona.persona_id,
-          nonce,
-          persona.humanizer_override,
-          pickHumanizerSettings(persona.config),
-        ),
+        buildPersonaHumanizerModal(locale, persona.persona_id, nonce, pickHumanizerSettings(persona.config)),
       );
       return;
     case "avatar-open":
@@ -1586,22 +1577,20 @@ async function runPersonaWrite(
       };
     }
 
+    case "humanizer-clear":
     case "humanizer-submit": {
-      const submittedId = (interaction as ModalSubmitInteraction).id;
-      const source = dependencies.takeSelectValue(
-        submittedId,
-        buildConfigModalFieldId(CONFIG_HUMANIZER_FIELD, route.nonce),
-      );
-      const checked = readHumanizerCheckboxGroups((group) =>
-        dependencies.takeCheckboxValues(
-          submittedId,
-          buildConfigModalFieldId(humanizerCheckboxFieldName(CONFIG_HUMANIZER_TOGGLES_FIELD, group), route.nonce),
-        ),
-      );
-      if (source !== HUMANIZER_INHERIT_VALUE && (source !== HUMANIZER_CUSTOM_VALUE || !checked)) {
+      const value =
+        route.action === "humanizer-clear"
+          ? null
+          : readHumanizerCheckboxGroups((group) =>
+              dependencies.takeCheckboxValues(
+                (interaction as ModalSubmitInteraction).id,
+                buildConfigModalFieldId(humanizerCheckboxFieldName(CONFIG_HUMANIZER_TOGGLES_FIELD, group), route.nonce),
+              ),
+            );
+      if (route.action === "humanizer-submit" && !value) {
         return { receipt: staleReceipt(locale) };
       }
-      const value = source === HUMANIZER_INHERIT_VALUE ? null : checked;
       const result = await dependencies.operations.setHumanizerOverride({
         persona,
         serverDiscId: scope.serverDiscId,

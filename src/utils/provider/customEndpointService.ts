@@ -13,6 +13,7 @@ import type {
   ErrorContext,
 } from "@/types/db/schema";
 import { log } from "@/utils/misc/logger";
+import { invalidateConnectionParameters } from "@/utils/cache/rejectedParameterCache";
 import { invalidateTomoriStateCache } from "@/utils/cache/tomoriStateCache";
 import { forgetCachedLlm } from "@/utils/cache/llmCacheStore";
 import { configRepository, llmModelRepo, llmProviderRepo } from "@/utils/db/repositories";
@@ -567,6 +568,8 @@ export async function registerCustomEndpoint(
   if (!customEndpoint) {
     return null;
   }
+
+  if (capability === "text") invalidateConnectionParameters(connectionId);
 
   const activationEndpointId = customEndpoint.custom_endpoint_id;
   if (shouldActivateNewRegistration && !activationEndpointId) {

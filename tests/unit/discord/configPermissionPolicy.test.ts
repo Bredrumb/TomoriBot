@@ -629,6 +629,7 @@ describe("isConfigRouteAuthorized", () => {
   const personaOverridesRoutes: ConfigPanelRoute[] = [
     { action: "humanizer-open", locale: "en-US", personaId: 5 },
     { action: "humanizer-submit", locale: "en-US", personaId: 5, nonce: "nonce1234567" },
+    { action: "humanizer-clear", locale: "en-US", personaId: 5 },
     { action: "text-override-open", locale: "en-US", personaId: 5 },
     { action: "text-override-provider-select", locale: "en-US", personaId: 5 },
     { action: "text-override-model-select", locale: "en-US", personaId: 5, provider: "openrouter" },
@@ -957,6 +958,7 @@ describe("isConfigRouteAuthorized", () => {
       "context-note-submit",
       "humanizer-open",
       "humanizer-submit",
+      "humanizer-clear",
       "text-override-open",
       "text-override-provider-select",
       "text-override-model-select",

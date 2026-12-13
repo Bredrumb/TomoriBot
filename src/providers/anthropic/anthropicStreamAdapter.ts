@@ -1,5 +1,5 @@
 import { applyAnthropicCacheBreakpoints, relocateCacheContextItems } from "@/providers/utils/anthropicCache";
-import { buildTargetedAttempt, extractRejectedParams } from "@/providers/utils/paramDegradation";
+import { createParameterRecovery } from "@/providers/utils/paramDegradation";
 import { mapWithConcurrency } from "@/utils/async/bounded";
 import { resolveToolCallId } from "@/providers/utils/toolCallIds";
 import type { FunctionCall, FunctionResponseImageMetadata, ThoughtLogEntry } from "../../types/provider/interfaces";
@@ -216,22 +216,24 @@ export class AnthropicStreamAdapter extends BaseStreamAdapter {
 
     log.info(`AnthropicStreamAdapter: Starting stream for model ${config.model}, max_tokens ${requestBody.max_tokens}`);
 
-    if (!context.holdResponseText) this.logSanitizedRequest(requestBody);
-
     const headers: Record<string, string> = {
       "content-type": "application/json",
       "x-api-key": config.apiKey,
       "anthropic-version": ANTHROPIC_API_VERSION,
     };
 
-    let activeBody = requestBody;
-    let cacheDegraded = false;
-    const degradeCache = (message: string, status?: number): boolean => {
-      if (cacheDegraded || !extractRejectedParams(message, activeBody).includes("cache_control")) return false;
-      const attempt = buildTargetedAttempt(activeBody, ["cache_control"]);
-      log.warn("Anthropic request retry with degraded payload", { label: attempt.label, status });
+    const recovery = createParameterRecovery(
+      requestBody,
+      { provider: "anthropic", model: config.model, apiKey: config.apiKey },
+      new Set(["max_tokens"]),
+    );
+    let activeBody = recovery.initialBody;
+    if (!context.holdResponseText) this.logSanitizedRequest(activeBody);
+    const retry = (message: string, statusCode: number | null = null): boolean => {
+      const attempt = recovery.retry(activeBody, { message, statusCode });
+      if (!attempt) return false;
+      log.warn("Anthropic request retry with degraded payload", { label: attempt.label, statusCode });
       activeBody = attempt.body;
-      cacheDegraded = true;
       return true;
     };
     requestLoop: while (true) {
@@ -244,7 +246,7 @@ export class AnthropicStreamAdapter extends BaseStreamAdapter {
 
       if (!response.ok) {
         const errorText = await response.text();
-        if (degradeCache(errorText, response.status)) continue;
+        if (retry(errorText, response.status)) continue;
         let errorData: unknown;
         try {
           errorData = JSON.parse(errorText);
@@ -270,6 +272,11 @@ export class AnthropicStreamAdapter extends BaseStreamAdapter {
       let pendingEventType: string | null = null;
       let completed = false;
       let committed = false;
+      const commit = (type: AnthropicSseEventType) => {
+        if (committed || type === "ping" || type === "error") return;
+        committed = true;
+        recovery.commit();
+      };
 
       try {
         while (true) {
@@ -308,8 +315,8 @@ export class AnthropicStreamAdapter extends BaseStreamAdapter {
                   data: parsed,
                 };
                 pendingEventType = null;
-                if (sseEvent.eventType === "error" && !committed && degradeCache(dataStr)) continue requestLoop;
-                if (sseEvent.eventType !== "ping" && sseEvent.eventType !== "error") committed = true;
+                if (sseEvent.eventType === "error" && !committed && retry(dataStr)) continue requestLoop;
+                commit(sseEvent.eventType);
 
                 yield {
                   data: sseEvent,
@@ -329,7 +336,8 @@ export class AnthropicStreamAdapter extends BaseStreamAdapter {
             try {
               const parsed = JSON.parse(dataStr);
               const eventType = (pendingEventType || parsed.type) as AnthropicSseEventType;
-              if (eventType === "error" && !committed && degradeCache(dataStr)) continue;
+              if (eventType === "error" && !committed && retry(dataStr)) continue;
+              commit(eventType);
               yield {
                 data: {
                   eventType,

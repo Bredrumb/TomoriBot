@@ -178,6 +178,65 @@ describe("custom Chat Completions proxy protocol", () => {
     }
   });
 
+  it("retains images, tools and the current reply limit across four rejections and the next stream", async () => {
+    process.env.RUN_ENV = "development";
+    process.env.ALLOW_PRIVATE_NETWORK = "true";
+    const bodies: Record<string, unknown>[] = [];
+    const server = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      async fetch(request) {
+        const body = (await request.json()) as Record<string, unknown>;
+        bodies.push(body);
+        const param = ["top_k", "repetition_penalty", "max_tokens", "stop"].find((key) => key in body);
+        if (param) {
+          const message =
+            param === "max_tokens"
+              ? "Unsupported parameter: 'max_tokens'. Use 'max_completion_tokens' instead."
+              : param === "top_k"
+                ? "Unknown parameter: 'top_k'. Did you mean 'top_p'?"
+                : `Unknown parameter: '${param}'.`;
+          return Response.json(
+            { error: { param, code: param === "max_tokens" ? "unsupported_parameter" : "unknown_parameter", message } },
+            { status: 400 },
+          );
+        }
+        return sse([{ choices: [{ delta: { content: "Ready." }, finish_reason: "stop" }] }]);
+      },
+    });
+    try {
+      const endpoint = `http://127.0.0.1:${server.port}/v1`;
+      for (const maxOutputTokens of [256, 512]) {
+        const streamContext = context();
+        streamContext.tomoriState.config.llm_stop_speaker_pattern_enabled = true;
+        streamContext.contextItems[1].parts.push({
+          type: "image",
+          uri: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jG5kAAAAASUVORK5CYII=",
+          mimeType: "image/png",
+        });
+        const chunks = await collect(endpoint, streamContext, {
+          seesImages: true,
+          topK: 25,
+          topP: 0.9,
+          repetitionPenalty: 1.1,
+          maxOutputTokens,
+        });
+        expect(chunks.some((chunk) => chunk.type === "text" && chunk.content)).toBe(true);
+        expect(bodies.at(-1)?.max_completion_tokens).toBe(maxOutputTokens);
+      }
+      expect(bodies).toHaveLength(6);
+      expect(JSON.stringify(bodies[0].messages)).toContain('"type":"image_url"');
+      for (const body of bodies) {
+        expect(body.messages).toEqual(bodies[0].messages);
+        expect(body.tools).toEqual(config(endpoint).tools);
+        expect(body.top_p).toBe(0.9);
+        expect(body).toHaveProperty("stream_options");
+      }
+    } finally {
+      server.stop(true);
+    }
+  });
+
   it("keeps tools on a retry when the endpoint requires reasoning to be disabled", async () => {
     process.env.RUN_ENV = "development";
     process.env.ALLOW_PRIVATE_NETWORK = "true";

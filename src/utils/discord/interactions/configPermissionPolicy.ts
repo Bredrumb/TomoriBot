@@ -304,6 +304,7 @@ export const PERSONA_OVERRIDES_ACTION_BY_ROUTE: Partial<
 > = {
   "humanizer-open": "humanizer",
   "humanizer-submit": "humanizer",
+  "humanizer-clear": "humanizer",
   "text-override-open": "text-override",
   "text-override-provider-select": "text-override",
   "text-override-model-select": "text-override",

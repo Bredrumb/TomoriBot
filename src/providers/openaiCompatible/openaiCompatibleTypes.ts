@@ -34,6 +34,7 @@ export interface OpenAICompatibleStreamChunk {
   error?: {
     code?: string | number;
     message: string;
+    param?: string;
     type?: string;
   };
 }
@@ -68,6 +69,7 @@ export interface OpenAICompatibleFunctionDeclaration extends Record<string, unkn
 
 export interface OpenAICompatibleStreamConfig extends StreamConfig {
   endpointUrl?: string;
+  customConnectionId?: number | null;
   seesImages?: boolean;
   seesVideos?: boolean;
   topP?: number;

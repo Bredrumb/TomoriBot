@@ -1,5 +1,6 @@
 import { refreshNovelAISubscription, clearNovelaiSubscriptionCache } from "@/utils/cache/novelaiSubscriptionCache";
 import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
+import { novelaiGenerateStream } from "@/providers/novelai/novelaiService";
 import { NovelaiProvider } from "@/providers/novelai/novelaiProvider";
 import { StreamOrchestrator } from "@/utils/discord/streamOrchestrator";
 import { ContextItemTag } from "@/types/misc/context";
@@ -60,6 +61,30 @@ function makeStreamContext(): StreamContext {
     locale: "en-US",
   } as unknown as StreamContext;
 }
+
+it("remembers rejected samplers in native and OpenAI NovelAI payloads without losing the output budget", async () => {
+  for (const model of ["glm-4-6", "kayra-v1"]) {
+    const sent: Record<string, unknown>[] = [];
+    globalThis.fetch = (async (_input, init) => {
+      const body = JSON.parse(String(init?.body));
+      const parameters = body.parameters ?? body;
+      sent.push(parameters);
+      if (parameters.top_k) return Response.json({ error: { message: "Unknown parameter: top_k" } }, { status: 400 });
+      const chunk = body.parameters ? { token: "Ready" } : { choices: [{ text: "Ready" }] };
+      return new Response(`data: ${JSON.stringify(chunk)}\n\ndata: [DONE]\n\n`);
+    }) as typeof fetch;
+    for (const max_length of [100, 200]) {
+      for await (const _chunk of novelaiGenerateStream(
+        { input: "Hello", model, parameters: { top_k: 20, max_length } },
+        { apiKey: "sampler-key" },
+      )) {
+      }
+    }
+    expect(sent).toHaveLength(3);
+    expect(sent[2]).not.toHaveProperty("top_k");
+    expect(sent[2].max_tokens ?? sent[2].max_length).toBe(200);
+  }
+});
 
 describe("NovelAI foreign-speaker boundaries", () => {
   it("bounds native request stops while retaining the complete participant list in the local guard", () => {

@@ -33,11 +33,7 @@ import { resolvePrefillPrompt } from "@/utils/text/personaPrompt";
 import { localizer, resolveDescription } from "@/utils/text/localizer";
 import { normalizeTriggerWord } from "@/utils/text/triggerWords";
 import type { HumanizerSettings } from "@/constants/humanizer";
-import {
-  createHumanizerCheckboxGroups,
-  createHumanizerSourceOptions,
-  humanizerCheckboxFieldName,
-} from "@/utils/discord/humanizerOptions";
+import { createHumanizerCheckboxGroups, humanizerCheckboxFieldName } from "@/utils/discord/humanizerOptions";
 
 export interface RawModalPayload {
   custom_id: string;
@@ -88,7 +84,6 @@ export const CONFIG_NAI_ATTG_TITLE_FIELD = "nai_attg_title";
 export const CONFIG_NAI_ATTG_TAGS_FIELD = "nai_attg_tags";
 export const CONFIG_NAI_ATTG_GENRE_FIELD = "nai_attg_genre";
 export const CONFIG_NAI_ATTG_STARS_FIELD = "nai_attg_stars";
-export const CONFIG_HUMANIZER_FIELD = "humanizer";
 export const CONFIG_HUMANIZER_TOGGLES_FIELD = "humanizer_toggles";
 export const CONFIG_TEXT_OVERRIDE_MODEL_FIELD = "text_override_model";
 export const CONFIG_SPRITE_NAME_FIELD = "sprite_name";
@@ -387,29 +382,12 @@ export function buildPersonaHumanizerModal(
   locale: string,
   personaId: number,
   nonce: string,
-  override: HumanizerSettings | null,
   effective: HumanizerSettings,
 ): RawModalPayload {
   return {
     custom_id: buildConfigRouteId({ action: "humanizer-submit", locale, personaId, nonce }),
     title: modalTitle(locale, "commands.config.panel.edit_humanizer_button"),
     components: [
-      {
-        type: 18,
-        label: modalLabel(locale, "commands.config.humanizer.source_label"),
-        description: modalDescription(locale, "commands.config.humanizer.source_description"),
-        component: {
-          type: 21,
-          custom_id: buildConfigModalFieldId(CONFIG_HUMANIZER_FIELD, nonce),
-          required: true,
-          options: createHumanizerSourceOptions(locale, override === null).map((option) => ({
-            label: safeSelectOptionText(option.label, 100),
-            value: option.value,
-            description: option.description ? safeSelectOptionText(option.description, 100) : undefined,
-            default: option.default,
-          })),
-        },
-      },
       ...createHumanizerCheckboxGroups(locale, effective).map((group) => ({
         type: 18,
         label: modalLabel(locale, group.labelKey),

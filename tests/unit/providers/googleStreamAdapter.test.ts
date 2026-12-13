@@ -77,6 +77,40 @@ it("records the final Google request shape on rejection without retaining its co
   }
 });
 
+it("learns a rejected Gemini generation field while keeping other settings", async () => {
+  const requests: Record<string, unknown>[] = [];
+  globalThis.fetch = (async (_input, init) => {
+    const { generationConfig } = JSON.parse(String(init?.body));
+    requests.push(generationConfig);
+    if ("topK" in generationConfig) {
+      return Response.json(
+        { error: { code: 400, message: "Unknown name 'top_k' at 'generation_config'", status: "INVALID_ARGUMENT" } },
+        { status: 400 },
+      );
+    }
+    const chunk = { candidates: [{ content: { role: "model", parts: [{ text: "Ready" }] }, finishReason: "STOP" }] };
+    return new Response(`data: ${JSON.stringify(chunk)}\r\n\r\n`, { headers: { "content-type": "text/event-stream" } });
+  }) as typeof fetch;
+  const model = "gemini-3.5-flash-lite";
+  const context = {
+    channel: { id: "channel-1" },
+    client: {},
+    tomoriState: createPersona({ llm: createLlmRow({ llm_provider: "google", llm_codename: model }) }),
+    contextItems: [{ role: "user", parts: [{ type: "text", text: "Hello" }] }],
+    currentTurnModelParts: [],
+    provider: "google",
+    locale: "en-US",
+  } as unknown as StreamContext;
+  for (const topP of [0.8, 0.9]) {
+    const config = { model, apiKey: "sampler-key", generationConfig: { topK: 25, topP } };
+    for await (const _chunk of new GoogleStreamAdapter().startStream(config as unknown as StreamConfig, context)) {
+    }
+  }
+  expect(requests).toHaveLength(3);
+  expect(requests[2]).not.toHaveProperty("topK");
+  expect(requests[2].topP).toBe(0.9);
+});
+
 it("retries without images once when Gemini cannot process an input image", async () => {
   const info = spyOn(log, "info").mockImplementation(() => {});
   const warn = spyOn(log, "warn").mockImplementation(() => {});

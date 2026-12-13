@@ -1376,6 +1376,7 @@ describe("config Persona Appearance and Advanced bodies", () => {
     expect(seen.filter((component) => component.content?.includes("**Response Style**"))).toHaveLength(1);
     expect(seen.filter((component) => component.content?.includes("**Text Model Override**"))).toHaveLength(1);
     expect(buttonFor(payload, { action: "humanizer-open", locale: "en-US", personaId: 55 })).toBeDefined();
+    expect(buttonFor(payload, { action: "humanizer-clear", locale: "en-US", personaId: 55 })?.disabled).toBe(false);
     expect(buttonFor(payload, { action: "text-override-clear", locale: "en-US", personaId: 55 })?.style).toBe(2);
     const allOff = localizer("en-US", "commands.config.humanizer.all_off_label");
     expect(seen.some((component) => component.content?.includes(`> Server default: ${allOff}`))).toBe(true);
