@@ -280,6 +280,7 @@ function makeHarness(options: HarnessOptions = {}): Harness {
         scopeLoads.push(forceRefresh);
         return buildScope(forceRefresh);
       },
+      loadTriggerAccess: async () => ({ channels: [], roles: [], personaChannels: [] }),
       getPersonaAvatarData: async () => ({ url: null, files: [] }),
       getPersonaAvatarReferenceData: options.getPersonaAvatarReferenceData ?? (async () => ({ url: null, files: [] })),
       loadPersonaMemoryView: async () => options.personaMemoryView ?? makeMemoryView(),

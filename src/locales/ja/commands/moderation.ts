@@ -1,6 +1,6 @@
 export default {
   moderation: {
-    description: `メンバー権限、ブラックリスト、チャンネル・ロールのホワイトリスト、クォータ設定を管理します。`,
+    description: `メンバー権限、ブラックリスト、生成数の上限を管理します。`,
     page_description: `パネルを開くときのページ。`,
     title: `サーバーモデレーション`,
     outdated_panel: `このモデレーションパネルは古くなっています。/moderation をもう一度実行してください。`,
@@ -14,7 +14,6 @@ export default {
 
     category_member_access: `メンバーアクセス`,
     category_user_blacklist: `ユーザーブラックリスト`,
-    category_whitelist: `ホワイトリスト`,
     category_quotas: `クォータ`,
 
     member_access_title: `メンバーアクセス設定`,

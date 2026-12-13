@@ -1,3 +1,4 @@
+import { parseConfigPanelRoute } from "@/utils/discord/configPanelCatalog";
 import { beforeAll, describe, expect, it } from "bun:test";
 import { readFileSync } from "node:fs";
 import {
@@ -1084,7 +1085,7 @@ describe("moderation interaction routes", () => {
     expect(serialized).toContain(localizedCopy("en-US", "commands.moderation.member_access_title"));
   });
 
-  it("opens the Whitelist page named by the page option", async () => {
+  it("rejects an old whitelist page option and offers the moderation landing page", async () => {
     const mockInteraction = {
       guildId: "guild-1",
       memberPermissions: { has: () => true },
@@ -1097,17 +1098,10 @@ describe("moderation interaction routes", () => {
       "whitelist:roles",
     );
 
-    const selected: unknown[] = [];
-    const visit = (node: unknown): void => {
-      if (Array.isArray(node)) node.forEach(visit);
-      else if (node && typeof node === "object") {
-        const record = node as Record<string, unknown>;
-        if (record.default === true) selected.push(record.value);
-        Object.values(record).forEach(visit);
-      }
-    };
-    visit(payload);
-    expect(selected).toEqual(["roles"]);
+    const serialized = JSON.stringify(payload);
+    expect(serialized).toMatch(localizedProse("en-US", "general.panel_notice.page_not_found_detail"));
+    expect(serialized).toContain("moderation:v2:member-access-open:en-US");
+    expect(serialized).not.toContain("moderation:v2:whitelist-role-add-open");
   });
 
   it("executes moderation command with ephemeral deferReply", async () => {
@@ -2971,7 +2965,8 @@ describe("moderation interaction routes", () => {
       expect(editReplies).toHaveLength(1);
       const serialized = JSON.stringify(editReplies[0]);
       expect(serialized).not.toContain("### Remove Whitelisted Channel");
-      expect(serialized).toContain("### Whitelisted Channels");
+      expect(serialized).toContain("config:v2:page:en-US:behavior:trigger-access");
+      expect(serialized).toContain("moderation:v2:whitelist-channel-add-open:en-US");
     });
 
     it("removes channel and renders success receipt on whitelist-channel-remove-confirm", async () => {
@@ -4666,13 +4661,16 @@ describe("moderation route codec wire contract, exhaustiveness, and producer cov
     return producedActions;
   }
 
-  it("surfaces only custom IDs the moderation codec can decode", () => {
+  it("routes every control through the moderation or config codec", () => {
     const customIds = collectPanelSurfaceCustomIds();
 
     let routable = 0;
     for (const id of customIds) {
       if (id.startsWith("pagination-indicator-")) continue;
-      expect(parseModerationPanelRoute(parsedRoute(id))).not.toBeNull();
+      const route = parsedRoute(id);
+      expect(
+        route.namespace === "config" ? parseConfigPanelRoute(route) : parseModerationPanelRoute(route),
+      ).not.toBeNull();
       routable += 1;
     }
     // Without this the loop would pass over an empty collection, hiding a renderer that silently

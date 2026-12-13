@@ -162,6 +162,7 @@ function makeHarness(inGuild = true): Harness {
     checkboxValues: new Map(),
     dependencies: {
       resolveScope: async () => scope,
+      loadTriggerAccess: async () => ({ channels: [], roles: [], personaChannels: [] }),
       getPersonaAvatarData: async () => ({ url: null, files: [] }),
       createNonce: () => "nonce1234567",
       showModal: async (_interaction, payload) => {
@@ -382,6 +383,46 @@ const D9_WIRE_CONTRACT: ReadonlyArray<readonly [string, Parameters<typeof buildC
 ];
 
 describe("config Behavior routes", () => {
+  it("opens the access editor from Trigger Behavior and retries a failed read without showing empty lists", async () => {
+    const harness = makeHarness();
+    const shortcut = buildConfigRouteId({
+      action: "category",
+      locale: "en-US",
+      category: "behavior",
+      page: "trigger-access",
+    });
+    const page = buildConfigRouteId({ action: "page", locale: "en-US", category: "behavior", page: "general" });
+    harness.dependencies.loadTriggerAccess = async () => ({
+      channels: [],
+      roles: [{ server_id: 9, role_disc_id: "111" }],
+      personaChannels: [
+        { server_id: 9, persona_id: 55, channel_disc_id: "222" },
+        { server_id: 9, persona_id: 55, channel_disc_id: "333" },
+      ],
+    });
+    await dispatch(harness, makeInteraction(harness, page, { kind: "select", values: ["trigger"] }));
+    const summary = JSON.stringify(harness.edits.at(-1));
+    expect(summary).toContain(shortcut);
+    expect(summary).toMatch(localizedProse("en-US", "commands.config.panel.trigger_access_personas", { count: 1 }));
+    expect(summary).toMatch(localizedProse("en-US", "commands.config.panel.trigger_access_roles", { count: 1 }));
+    harness.dependencies.loadTriggerAccess = async () => null;
+    await dispatch(harness, makeInteraction(harness, shortcut));
+    const unavailable = JSON.stringify(harness.edits.at(-1));
+    expect(unavailable).toMatch(localizedProse("en-US", "commands.config.panel.unavailable"));
+    expect(unavailable).not.toContain("whitelist-channel-add-open");
+    const retry = buildConfigRouteId({
+      action: "retry",
+      locale: "en-US",
+      category: "behavior",
+      page: "trigger-access",
+      personaId: harness.scope.personas[0].persona_id,
+    });
+    expect(unavailable).toContain(retry);
+    harness.dependencies.loadTriggerAccess = async () => ({ channels: [], roles: [], personaChannels: [] });
+    await dispatch(harness, makeInteraction(harness, retry));
+    expect(JSON.stringify(harness.edits.at(-1))).toContain("moderation:v2:whitelist-channel-add-open");
+  });
+
   it("routes a v1 Config control to the stale-version outdated-panel path", async () => {
     const harness = makeHarness();
     const staleInteraction = makeInteraction(harness, "config:v1:beh-prompt-open:en-US");

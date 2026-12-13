@@ -1,6 +1,6 @@
 export default {
   moderation: {
-    description: `Gerencie permissões de membros, lista negra, lista branca de canais e cargos e cotas.`,
+    description: `Gerencie permissões de membros, a lista negra e as cotas de geração.`,
     page_description: `Página em que o painel será aberto.`,
     title: `Moderação do Servidor`,
     outdated_panel: `Este painel de moderação está desatualizado. Rode /moderation.`,
@@ -13,7 +13,6 @@ export default {
 
     category_member_access: `Acesso de Membros`,
     category_user_blacklist: `Lista Negra de Usuários`,
-    category_whitelist: `Lista Branca`,
     category_quotas: `Cotas`,
 
     member_access_title: `Configurações de Acesso de Membros`,

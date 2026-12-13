@@ -15,8 +15,8 @@ import { parseLocale } from "@/utils/discord/panelRouteTokens";
 export const MODERATION_ROUTE_NAMESPACE = "moderation";
 export const MODERATION_ROUTE_VERSION = "v2";
 
-export const MODERATION_CATEGORIES = ["member-access", "user-blacklist", "whitelist", "quotas"] as const;
-export type ModerationCategory = (typeof MODERATION_CATEGORIES)[number];
+export const MODERATION_CATEGORIES = ["member-access", "user-blacklist", "quotas"] as const;
+export type ModerationCategory = (typeof MODERATION_CATEGORIES)[number] | "whitelist";
 
 export const WHITELIST_PAGES = ["channels", "persona-channels", "roles"] as const;
 export type WhitelistPage = (typeof WHITELIST_PAGES)[number];
@@ -136,6 +136,7 @@ export function buildPersonaChannelAddModalFieldId(nonce: string, field: "person
 }
 
 function parseCategory(value: string | undefined): ModerationCategory | null {
+  if (value === "whitelist") return value;
   return MODERATION_CATEGORIES.find((candidate) => candidate === value) ?? null;
 }
 

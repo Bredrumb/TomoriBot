@@ -127,7 +127,8 @@ export function resolveConfigPageState(
     // Natural Nudges pages are omitted in DMs because every DM message already gets a reply.
     if (category === "persona" && (page === "triggers" || page === "nudges")) return "omitted";
     if (category === "plugins" && page === "natural-nudges") return "omitted";
-    if (category === "behavior") return page === "trigger" || page === "memory" ? "omitted" : "enabled";
+    if (category === "behavior")
+      return page === "trigger" || page === "trigger-access" || page === "memory" ? "omitted" : "enabled";
     if (category === "models") return page === "image" ? "omitted" : "enabled";
     return "enabled";
   }

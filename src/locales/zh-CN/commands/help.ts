@@ -111,6 +111,7 @@ export default {
       behavior: {
         general: `行为 > 常规行为`,
         trigger: `行为 > 触发行为`,
+        "trigger-access": "行为 > 触发权限",
         memory: `行为 > 高级记忆`,
       },
       channels: {
@@ -146,7 +147,6 @@ export default {
       moderation: {
         "member-access": `成员访问`,
         "user-blacklist": `用户屏蔽名单`,
-        whitelist: `白名单`,
         quotas: `配额`,
       },
     },
@@ -261,7 +261,7 @@ export default {
       change_trigger_behavior: {
         title: `调整触发行为`,
         description:
-          "在服务器里，默认情况下你说我的名字、@我或回复某个人格的 webhook 消息时，我就会回应。回复我的 bot 账号消息时，请把回复开关保持在 `@ ON`。你可以按频道调整我在什么时候回应。\n\n**我可以在哪里说话**\n你可以让我只在白名单频道里回复。 在白名单里添加即可，见 {moderationWhitelist}。\n> 不在名单里的频道我保持安静。\n\n**我自己主动开口**\n{configAutoTrigger} 让我可以每隔几条消息，或随机地 自动发一条消息。\n\n**只用提及触发我**\n明确触发模式让我不再因为叫到名字就回应， 而是等 @提及。在 {configBehaviorTrigger} 里打开。",
+          "在服务器里，默认情况下你说我的名字、@我或回复某个人格的 webhook 消息时，我就会回应。回复我的 bot 账号消息时，请把回复开关保持在 `@ ON`。你可以按频道调整我在什么时候回应。\n\n**我可以在哪里说话**\n你可以让我只在白名单频道里回复。 在白名单里添加即可，见 {configTriggerAccess}。\n> 不在名单里的频道我保持安静。\n\n**我自己主动开口**\n{configAutoTrigger} 让我可以每隔几条消息，或随机地 自动发一条消息。\n\n**只用提及触发我**\n明确触发模式让我不再因为叫到名字就回应， 而是等 @提及。在 {configBehaviorTrigger} 里打开。",
       },
       create_first_persona: {
         title: `创建你的第一个人格`,
@@ -376,7 +376,7 @@ export default {
       server_wide_settings: {
         title: `服务器级设置`,
         description:
-          "对服务器里每个人生效的边界。仅限 管理员。\n> **我在哪里说话**：白名单频道、每个人格的 频道限制和冷却，都在 {moderation} 里。\n> **我什么时候自己开口**：{configAutoTrigger}。\n> **谁能触发我**：白名单身份组，同样在 {moderation} 里。\n> **我的记录放在哪里**：{configWelcome} 设置日志与 欢迎频道。",
+          "对服务器里每个人生效的边界。仅限 管理员。\n> **我在哪里说话**：白名单频道、每个人格的 频道限制和冷却，都在 {configTriggerAccess} 里。\n> **我什么时候自己开口**：{configAutoTrigger}。\n> **谁能触发我**：白名单身份组，同样在 {configTriggerAccess} 里。\n> **我的记录放在哪里**：{configWelcome} 设置日志与 欢迎频道。",
         footer: "频道级覆盖可以让某个频道有自己的 模型或规则。见 {configChannelOverrides}。",
       },
       personal_settings: {
@@ -429,7 +429,7 @@ export default {
     server_moderation: {
       title: `服务器管理`,
       description:
-        "关于谁能在这里使用我、在哪里使用我的一切。全部 需要管理服务器权限，都在 {moderation} 里。\n> **成员访问**：谁可以触发我，以及他们能用到 哪些模型。\n> **白名单**：我被允许回复的频道、身份组和 人格。\n> **配额**：这个服务器允许多少生成量。\n> **用户屏蔽名单**：我必须忽略的个别成员。",
+        "在 {configTriggerAccess} 中设置频道、身份组和人格限制。拥有管理服务器权限的成员可以在 {moderation} 中管理以下设置。\n> **成员访问**：谁可以触发我，以及他们能用到 哪些模型。\n> **配额**：这个服务器允许多少生成量。\n> **用户屏蔽名单**：我必须忽略的个别成员。",
       blacklisting: {
         title: `屏蔽名单`,
         description:

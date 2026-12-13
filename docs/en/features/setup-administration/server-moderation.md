@@ -47,17 +47,19 @@ Members configure their personal providers under
 You can also bootstrap a server without a server-side text provider by choosing `User BYOK`
 during `/setup`.
 
-## Access control: Whitelists
+## Trigger access
 
-Use `/moderation` > Whitelist to restrict where and how TomoriBot responds:
+Open `/config` > `Behavior` > `Trigger Access` to choose who can trigger TomoriBot and where.
 
-- **Channels**: choose which channels allow bot responses and set channel-specific cooldown
-  overrides. Channels inherit the global cooldown unless an override is set.
-- **Personas**: restrict which channels a specific persona can trigger in.
-- **Roles**: restrict bot interactions to members with specific Discord roles.
+- **Channels** limits replies to the channels you choose. You can also override the server cooldown for each channel.
+- **Personas** limits a specific persona to selected channels. Those channels must also be allowed by the server.
+- **Roles** lets members with any one of the selected roles trigger replies.
 
-Configure the server-wide global response cooldown under `/config` > Behavior >
-Trigger Behavior.
+An empty list adds no restriction. If you allow only `#chat` and the `Readers` role, members need
+that role and must be in `#chat`. A persona limited to `#games` cannot reply until the two lists share a channel.
+
+Check a persona's effective limits under `/config` > `Persona` > `Triggers`. For a server summary
+and the default cooldown, open `/config` > `Behavior` > `Trigger Behavior`.
 
 ## Learning & privacy controls
 

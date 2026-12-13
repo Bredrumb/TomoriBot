@@ -35,7 +35,7 @@ También puede iniciar un servidor sin un proveedor de texto del lado del servid
 
 ## Control de acceso: listas blancas
 
-Utilice `/moderation` > `Lista blanca` para restringir dónde y cómo responde TomoriBot:
+Utilice `/config` > `Comportamiento` > `Acceso a la activación` para restringir dónde y cómo responde TomoriBot:
 
 - **Canales**: elija qué canales permiten respuestas de bot y establezca anulaciones de tiempo de reutilización específicas del canal. Los canales heredan el tiempo de reutilización global a menos que se establezca una anulación.
 - **Personas**: restringe los canales en los que puede activarse una persona específica.

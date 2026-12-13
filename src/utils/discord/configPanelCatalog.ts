@@ -45,7 +45,7 @@ type PersonaPage =
   | "voice"
   | "naming"
   | "nudges";
-type BehaviorPage = "general" | "trigger" | "experimental" | "notices" | "memory";
+type BehaviorPage = "general" | "trigger" | "trigger-access" | "experimental" | "notices" | "memory";
 type PluginsPage =
   | "response-drafting"
   | "natural-nudges"
@@ -74,7 +74,7 @@ export const CONFIG_PAGES_BY_CATEGORY: Record<ConfigCategory, readonly ConfigPag
     "overrides",
     "advanced",
   ],
-  behavior: ["general", "trigger", "notices", "experimental", "memory"],
+  behavior: ["general", "trigger", "trigger-access", "notices", "experimental", "memory"],
   plugins: [
     "available-tools",
     "context-additions",

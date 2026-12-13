@@ -35,7 +35,7 @@ Você também pode inicializar um servidor sem um provedor de texto do lado do s
 
 ## Controle de Acesso: Listas de Permissões
 
-Use `/moderation` > `Lista Branca` para restringir onde e como TomoriBot responde:
+Use `/config` > `Comportamento` > `Acesso aos Gatilhos` para restringir onde e como TomoriBot responde:
 
 - **Canais**: escolha quais canais permitem respostas de bot e defina substituições de resfriamento específicas do canal. Os canais herdam o resfriamento global, a menos que uma substituição seja definida.
 - **Personas**: restrinja quais canais uma persona específica pode acionar.

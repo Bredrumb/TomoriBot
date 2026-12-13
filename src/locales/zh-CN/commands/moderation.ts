@@ -1,6 +1,6 @@
 export default {
   moderation: {
-    description: `管理成员权限、黑名单、频道与身份组白名单，以及配额设置。`,
+    description: `管理成员权限、黑名单和生成配额。`,
     page_description: `面板打开时显示的页面。`,
     title: `服务器管理`,
     outdated_panel: `这个管理面板已经过期。请重新运行 /moderation。`,
@@ -13,7 +13,6 @@ export default {
 
     category_member_access: `成员访问`,
     category_user_blacklist: `用户黑名单`,
-    category_whitelist: `白名单`,
     category_quotas: `配额`,
 
     member_access_title: `成员访问设置`,

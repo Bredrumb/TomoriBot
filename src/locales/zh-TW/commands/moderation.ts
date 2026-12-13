@@ -1,6 +1,6 @@
 export default {
   moderation: {
-    description: `管理成員權限、黑名單、頻道與身分組白名單，以及額度設定。`,
+    description: `管理成員權限、黑名單和生成額度。`,
     page_description: `面板開啟時顯示的頁面。`,
     title: `伺服器管理`,
     outdated_panel: `這個管理面板已過期。請重新執行 /moderation。`,
@@ -13,7 +13,6 @@ export default {
 
     category_member_access: `成員存取`,
     category_user_blacklist: `使用者黑名單`,
-    category_whitelist: `白名單`,
     category_quotas: `額度`,
 
     member_access_title: `成員存取設定`,

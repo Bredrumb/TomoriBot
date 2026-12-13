@@ -111,6 +111,7 @@ export default {
       behavior: {
         general: `Comportamiento > Comportamiento general`,
         trigger: `Comportamiento > Comportamiento de activación`,
+        "trigger-access": "Comportamiento > Acceso a la activación",
         memory: `Comportamiento > Memoria avanzada`,
       },
       channels: {
@@ -146,7 +147,6 @@ export default {
       moderation: {
         "member-access": `Acceso de miembros`,
         "user-blacklist": `Lista negra de usuarios`,
-        whitelist: `Lista blanca`,
         quotas: `Cuotas`,
       },
     },
@@ -359,7 +359,7 @@ Ingresa \`{project_id}::{location}\` con {configSetup} o {configApikeySet}
       change_trigger_behavior: {
         title: `Cambiar comportamiento de activación`,
         description:
-          "En servidores, respondo de forma predeterminada cuando dices mi nombre, me @mencionas o respondes al mensaje de webhook de una persona. Cuando respondas a mi cuenta de bot, mantén el interruptor de respuesta en `@ ON`. Puedes cambiar cuándo respondo por canal.\n\n**Dónde tengo permitido hablar**\nPuedes hacer que solo responda en canales en la lista blanca. Agrégalos en {moderationWhitelist}.\n> Un canal que no esté en la lista permanece en silencio.\n\n**Hablar por mi cuenta**\n{configAutoTrigger} me permite enviar automáticamente un mensaje cada pocos mensajes o al azar.\n\n**Activarme solo con menciones**\nEl modo de activación deliberada evita que responda a un simple llamado por nombre. Me hace esperar por menciones. Enciéndelo en {configBehaviorTrigger}.",
+          "En servidores, respondo de forma predeterminada cuando dices mi nombre, me @mencionas o respondes al mensaje de webhook de una persona. Cuando respondas a mi cuenta de bot, mantén el interruptor de respuesta en `@ ON`. Puedes cambiar cuándo respondo por canal.\n\n**Dónde tengo permitido hablar**\nPuedes hacer que solo responda en canales en la lista blanca. Agrégalos en {configTriggerAccess}.\n> Un canal que no esté en la lista permanece en silencio.\n\n**Hablar por mi cuenta**\n{configAutoTrigger} me permite enviar automáticamente un mensaje cada pocos mensajes o al azar.\n\n**Activarme solo con menciones**\nEl modo de activación deliberada evita que responda a un simple llamado por nombre. Me hace esperar por menciones. Enciéndelo en {configBehaviorTrigger}.",
       },
       create_first_persona: {
         title: `Crea tu primera persona`,
@@ -478,7 +478,7 @@ Ingresa \`{project_id}::{location}\` con {configSetup} o {configApikeySet}
       server_wide_settings: {
         title: `Ajustes del servidor`,
         description:
-          "Límites que se aplican a todos en este servidor. Solo para administradores.\n> **Dónde hablo**: canales, límites de canal por persona y enfriamientos, todo en {moderation}.\n> **Cuándo hablo por mi cuenta**: {configAutoTrigger}.\n> **Quién me activa**: roles permitidos, también bajo {moderation}.\n> **Dónde van mis notas**: {configWelcome}.",
+          "Límites que se aplican a todos en este servidor. Solo para administradores.\n> **Dónde hablo**: canales, límites de canal por persona y enfriamientos, todo en {configTriggerAccess}.\n> **Cuándo hablo por mi cuenta**: {configAutoTrigger}.\n> **Quién me activa**: roles permitidos, también bajo {configTriggerAccess}.\n> **Dónde van mis notas**: {configWelcome}.",
         footer:
           "Las excepciones de canal pueden dar a un canal su propio modelo o reglas. Ve {configChannelOverrides}.",
       },
@@ -533,7 +533,7 @@ Ingresa \`{project_id}::{location}\` con {configSetup} o {configApikeySet}
     server_moderation: {
       title: `Moderación del servidor`,
       description:
-        "Todo sobre quién puede usarme aquí y en dónde. Requiere Gestionar servidor y vive en {moderation}.\n> **Acceso de miembros**: quién puede activarme en absoluto, y qué modelos pueden alcanzar.\n> **Lista blanca**: canales y roles.\n> **Cuotas**: cuánta generación permite este servidor.\n> **Lista negra de usuarios**: miembros que debo ignorar.",
+        "Configura los canales, roles y personas en {configTriggerAccess}. Con el permiso Gestionar servidor, usa {moderation} para administrar estas opciones.\n> **Acceso de miembros**: quién puede activarme en absoluto, y qué modelos pueden alcanzar.\n> **Cuotas**: cuánta generación permite este servidor.\n> **Lista negra de usuarios**: miembros que debo ignorar.",
       blacklisting: {
         title: `Listas negras`,
         description:
