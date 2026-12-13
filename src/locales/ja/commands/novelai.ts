@@ -39,7 +39,7 @@ export default {
         field_generation_time: `生成時間`,
         field_orientation: `向き`,
         no_model_title: `NovelAI画像モデルが必要です`,
-        no_model_description: `現在、NovelAI画像生成は無効です。まず \`/config\` > モデル > モデルの切り替え でNovelAI画像モデルを選択してください。`,
+        no_model_description: `現在、NovelAI画像生成は無効です。\`/config\` > モデル > モデルの切り替え > 利用可能な画像モデルを変更 からNovelAIモデルを選択してください。`,
         no_api_key_title: `NovelAI APIキーが必要です`,
         no_api_key_description: `このサーバーには利用可能なNovelAIプロバイダー認証情報がありません。\`/providers\`で保存するか、メインプロバイダーをNovelAIに切り替えてください。`,
         invalid_reference_title: `無効なキャラクター参照画像です`,
@@ -54,10 +54,7 @@ export default {
         rate_limit_error_title: `NovelAIのレート制限に達しました`,
         rate_limit_error_description: `NovelAIのレート制限により画像生成できませんでした。少し待ってから再試行してください。`,
         error_title: `NovelAI画像生成に失敗しました`,
-        error_description: `NovelAIで画像を生成できませんでした。
-\`\`\`
-{error}
-\`\`\``,
+        error_description: `{error} プロンプトを確認して、もう一度お試しください。`,
       },
     },
   },

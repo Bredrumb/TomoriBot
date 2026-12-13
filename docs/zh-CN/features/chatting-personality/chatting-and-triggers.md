@@ -37,7 +37,7 @@ TomoriBot被召唤时响应。
 ### 管理触发词
 <!-- anchor: managing-trigger-words -->
 
-服务器管理员使用`/config` > `人格` > 触发器来添加或删除活动人格的触发词。没有管理服务器的成员可以以只读模式查看现有触发器。
+服务器管理员可以在 `/config` > `人格` > `触发设置` 中为某个人格添加或移除触发词。「访问限制」部分会显示哪些频道和身份组可以触发所选人格。如需调整这些限制，请前往 `/config` > `行为` > [触发权限](/features/setup-administration/server-moderation/#trigger-access)。
 
 ## 表情与回应
 <!-- anchor: expressions--reactions -->

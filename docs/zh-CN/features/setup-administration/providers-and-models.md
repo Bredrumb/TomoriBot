@@ -29,7 +29,7 @@ TomoriBot连接到外部AI提供商，而不是托管内置模型。你可以连
 |---|---|---|
 | Google双子座 | 免费套餐，运行所有功能。建议首先设置。| [AI工作室](https://aistudio.google.com/apikey) |
 | OpenRouter | 各种付费模型，一键搞定。| [OpenRouter 密钥](https://openrouter.ai/settings/keys) |
-| NovelAI | 订阅; 未经审查的讲故事和角色扮演（仅限文本）。| [NovelAI](https://novelai.net/) |
+| NovelAI | 用于故事创作、角色扮演和图像生成的订阅服务。| [NovelAI](https://novelai.net/) |
 | 深度搜索 | 即用即付推理模型。| [DeepSeek](https://platform.deepseek.com/api_keys) |
 | NVIDIA NIM | 托管文本、嵌入和图像。| [NVIDIA构建](https://build.nvidia.com/) |
 | 人择 | 通过API进行克劳德模型（不是克劳德代码）。| [人择](https://console.anthropic.com/) |
@@ -54,7 +54,7 @@ Brave Search与你的AI提供商分开，并通过图像、视频和新闻结果
 
 ## 选择模型
 
-使用`/providers`管理服务器凭据、模型目录和端点注册。然后使用`/config` > `模型` > 交换机模型来选择服务器的每个成员使用的共享功能分配。这两个命令都需要服务器管理权限。
+使用 `/providers` 管理服务器凭据、模型目录和端点注册。使用 `/config` > `模型` > `切换模型` 设置服务器默认模型。这两个命令都需要管理服务器权限。
 
 个人成员使用`/personal providers`管理自己的凭据和目录，然后在`/personal config`中选择个人模型。个人设置遵循他们使用TomoriBot的每台服务器。用户设置请参见[个性化](/zh-CN/features/knowledge/personalization/#your-own-providers)。
 
@@ -62,14 +62,12 @@ Brave Search与你的AI提供商分开，并通过图像、视频和新闻结果
 
 面板的标题为`服务器提供方`和`个人提供方`，因此打开时所有权很明确。
 
-在 `/config` > `模型` > `切换模型` 中，你可以在各个功能槽分配模型与端点：
+大多数功能每次只使用一个模型。对于[图像生成](#choosing-image-models)，你可以让 Tomori 从多个模型中选择。
 
 - **文本**：主要聊天模型。
 - **视觉**：当聊天模型无法读取图像时。
 - **嵌入**：为[文档知识库](/features/knowledge/memory/documents/)提供支持。
 - **判定**：已注册的[判定模型](#decision-models)。[Natural Nudges](/features/chatting-personality/natural-nudges/#active-nudges)使用它来决定何时加入对话。
-- **标准图像**：标准图像生成（参见[图像生成](/features/capabilities/media-generation/image-generation/)）。
-- **NovelAI 图像**：[NovelAI 图像生成](/features/integrations/novelai/#image-generation)。
 - **视频**：视频生成。
 - **TTS（语音设计）**：使用已保存的语音描述进行朗读。
 - **TTS（声音克隆）**：使用参考样本或提供方语音进行朗读。
@@ -80,6 +78,17 @@ Brave Search与你的AI提供商分开，并通过图像、视频和新闻结果
 前六个槽选择模型目录记录。TTS和STT插槽改为选择服务器范围的端点，激活选定的端点而不是编写模型列。在`/providers`中注册并编辑这些端点。`/personal config`保留6个个人模型路由插槽，不包括个人TTS/STT端点选择器。
 
 你还可以管理`/providers`中的自动故障转移和负载平衡的备份密钥。
+
+### 选择图像模型
+<!-- anchor: choosing-image-models -->
+
+在 `/config` 或 `/personal config` 中，打开 `模型` > `切换模型` > `更改可用图像模型`。勾选 Tomori 在[聊天中生成图像](/features/capabilities/media-generation/image-generation/)以及自动生成时可以选择的模型。如果列表有多页，保存其中一页不会影响其他页的勾选状态。
+
+个人选择会分别替换服务器的 [NovelAI](/features/integrations/novelai/#image-generation) 和其他所有图像模型选择。例如，你可以使用自己的 NovelAI 密钥，同时继续使用服务器的 Google 模型。要求个人密钥的服务器只会提供你自己的模型。
+
+要注册其他模型，请在 `/providers` 或 `/personal providers` 中选择对应的提供方或端点，然后选择 `+ 添加新的图像模型`。在 `用途／描述` 中用不超过 160 个字符说明何时选用该模型，例如「编辑照片时，如果要保留人物的面貌，就用这个模型。」聊天模型会收到这段文字，因此请勿写入私密信息或密钥。希望 Tomori 自己选用这个新模型时，请到 `切换模型` 中勾选它。
+
+`/generate image` 和 `/novelai generate image` 中的 `model` 选项允许你单次使用任意兼容的已注册模型，即使它没有被勾选。手动生成会优先使用已勾选的默认模型，其次是该指令对应的第一个已勾选模型；如果没有任何模型被勾选，则使用已保存的默认模型。
 
 ## 判定模型
 <!-- anchor: decision-models -->
@@ -153,11 +162,11 @@ OpenCode Go (`https://opencode.ai/zen/go/v1`) 和OpenCode Zen (`https://opencode
 |---|---|---|---|---|
 | Google | ✅ | ✅ | - | - |
 | OpenRouter | ✅ | ✅ | - | - |
-| NovelAI | ✅ | ✅ | ✅ | 可以与其他提供商结合 |
-| 英伟达 | ✅ | - | - | 仅文本到图像； 参考图像被忽略 |
+| NovelAI | ✅ | ✅ | ✅ | 参考图与局部重绘支持取决于[模型版本](/features/integrations/novelai/#image-generation)。 |
+| NVIDIA | ✅ | - | - | 仅文生图 |
 | Z.ai | ✅ | - | - | - |
 
-这些是提供商的图像模型的起始默认值。NovelAI通过它自己的管道而不是这个表来运行。通过`/providers`注册图像模型，你可以声明该模型自己的模式，这就是你在ComfyUI工作流程或API支持屏蔽编辑的提供程序模型上启用修复的方式。你从未声明的模型将继续遵循上述默认值。仅声明模型支持的内容：TomoriBot仅为你选择的模式提供工具，不支持的模式将在生成时失败。
+这些是默认能力。在 `图像能力` 中，只勾选该模型及其 API 支持的模式。这些设置决定了 Tomori 在使用该模型时可以调用哪些选项。
 
 对于通过 `/chat/completions` 生成图像的自定义OpenAI兼容模型，请在 `/providers` 或 `/personal providers` 中打开对应端点并编辑该图像模型。将 `图像请求格式` 设为 `聊天补全`。Images API格式会将所选比例转换为像素尺寸，例如正方形图像为 `1024x1024`。端点可能会限制接受的尺寸。
 

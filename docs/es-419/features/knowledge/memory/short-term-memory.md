@@ -44,8 +44,9 @@ STM de sus canales privados puede salir.
 ## Administrar la memoria a corto plazo
 <!-- anchor: managing-short-term-memory -->
 
-Puedes ver o corregir el resumen del canal actual en `/config` > `Persona` > `Memorias`. Los administradores del
-servidor pueden cambiar la frecuencia de actualización de los resúmenes, establecer instrucciones propias para el resumidor o desactivar los resúmenes automáticos en `/config` > `Comportamiento` > `Memoria avanzada`. Pueden revisar o borrar los resúmenes de canales activos en `/memories` > `Corto plazo`.
+Abre `/memories` > `Corto plazo` en el canal que quieras editar. Selecciona una persona y elige `Editar Memoria a Corto Plazo` para agregar o corregir su resumen o los campos individuales de memoria. También puedes abrir el mismo editor desde `/config` > `Persona` > `Memorias`. Editar en un servidor requiere el permiso `Administrar servidor`. Puedes editar tu propia conversación de mensaje directo.
+
+La lista debajo del editor permite a los administradores del servidor revisar o borrar las entradas activas entre canales. Los administradores del servidor pueden cambiar la frecuencia con la que se actualizan los resúmenes, establecer instrucciones propias para el resumidor o desactivar los resúmenes automáticos en `/config` > `Comportamiento` > `Memoria avanzada`.
 `/refresh` borra la memoria del canal actual.
 
 Usa `{@userId}` en un resumen o categoría para insertar el apodo actual específico de esa persona

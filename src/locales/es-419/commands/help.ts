@@ -538,7 +538,8 @@ Ingresa \`{project_id}::{location}\` con {configSetup} o {configApikeySet}
         title: `Listas negras`,
         description:
           "Ignoro por completo a un miembro en lista negra: no puede activarme en ningún canal ni con ninguna persona, sus mensajes nunca llegan a mi contexto y rechazo los comandos que me harían actuar por él, como `/respond`, `/reward` y `/punish`. Tampoco puede cambiar memorias del servidor, atributos ni diálogos de ejemplo.\n\nAñade uno en {moderationBlacklist}. Esa misma página los lista y los elimina.\n> Se trata de acceso, no de borrado. Las memorias sobre ese miembro se mantienen.",
-        footer: "Para silenciar todo un canal en lugar de a una persona, quita el canal de la lista blanca.",
+        footer:
+          "Para limitar las respuestas a canales específicos, elige los canales en los que puedo responder en Acceso a la activación.",
       },
     },
     quotas: {

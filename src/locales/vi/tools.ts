@@ -73,7 +73,7 @@ export default {
     },
     generate_image_nai: {
       no_google_api_key: `Inpainting yêu cầu thông tin xác thực nhà cung cấp Google đã lưu để phân đoạn hình ảnh. Thêm thông tin bằng \`/providers\`, hoặc chuyển sang nhà cung cấp Google.`,
-      model_not_configured: `Tính năng tạo ảnh NovelAI hiện đang tắt. Hãy chọn một model ảnh NovelAI bằng \`/config\` > Models > Switch Models trước.`,
+      model_not_configured: `Chọn một model ảnh NovelAI khả dụng trong mục Model tại \`/config\` hoặc \`/personal config\`.`,
       characters_require_v4: `Định vị nhân vật yêu cầu model diffusion NovelAI V4 trở lên.`,
       invalid_edit:
         "Để dùng inpainting của NovelAI, hãy chọn model V4 hoặc V4.5 của máy chủ rồi chỉ định ảnh gốc và vùng cần sửa. Bỏ prompt nhân vật và các ảnh tham chiếu bổ sung.",

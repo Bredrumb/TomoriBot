@@ -37,7 +37,8 @@ TomoriBot被召喚時會回應。
 ### 管理觸發詞
 <!-- anchor: managing-trigger-words -->
 
-伺服器管理員使用`/config` > `人格` > 觸發器來新增或刪除活動人格的觸發詞。沒有管理伺服器的成員可以以唯讀模式查看現有觸發器。
+伺服器管理員使用`/config` > `人格` > `觸發`來新增或移除特定人格的觸發詞。「存取限制」區塊會顯示哪些頻道和身分組能觸發所選人格。
+如需變更這些限制，請前往`/config` > `行為` > [觸發權限](/features/setup-administration/server-moderation/#trigger-access)。
 
 ## 表情符號與回應
 <!-- anchor: expressions--reactions -->

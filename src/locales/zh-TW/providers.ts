@@ -45,6 +45,9 @@ export default {
     fallback_used_full_error_heading: `{index}. 來自 {model} 的完整錯誤`,
     fallback_used_details_button: `備援使用情形`,
     fallback_used_personal_opt_out_footer: `用 \`/personal config\` > 模型 > 備援停止讓伺服器模型代為處理你個人供應商的失敗`,
+    silent_failure_title: `自動回覆失敗`,
+    silent_failure_description: `所有模型都失敗了，因此沒有發送任何訊息。自動回覆不會在原頻道顯示錯誤，失敗原因列在這裡：
+{failure_list}`,
     markdown_table: {
       show_button: `顯示 Markdown`,
       source_expired_title: `表格來源已過期`,

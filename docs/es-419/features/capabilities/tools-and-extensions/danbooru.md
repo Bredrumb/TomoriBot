@@ -11,7 +11,9 @@ Con `Búsqueda en Danbooru` activada (`/config` > `Plugins` > `Herramientas disp
 - Los nombres, apodos y errores tipográficos se resuelven a la etiqueta real (`ryza` pasa a ser `reisalin stout`), indicando cuántas publicaciones la usan. Una coincidencia corregida o parcial puede ser algo distinto, por lo que ella lo comprueba.
 - Para un personaje o uno de sus atuendos, también obtiene las etiquetas que aparecen con más frecuencia junto a él, sus atuendos nombrados, la etiqueta de cosplay y un breve resumen de wiki. Estas etiquetas provienen exclusivamente de publicaciones generales y sensibles, en todos los canales.
 
-Cada búsqueda publica una tarjeta de **Búsqueda de etiquetas de Danbooru** con lo encontrado, incluyendo las etiquetas del personaje en un bloque que puedes copiar y pegar en un prompt manual de `/generate image`. La tarjeta permanece visible en cualquier nivel de detalle de avisos, y las respuestas posteriores pueden reutilizar sus etiquetas sin volver a buscar. Puedes ocultarla en `/config` > Comportamiento > Avisos como cualquier otro aviso. Cuando la persona busca etiquetas por su cuenta, como durante un Natural Nudge o un recordatorio, la tarjeta va solo al registro de pensamiento (si tu servidor tiene uno), por lo que una respuesta posterior vuelve a buscar cuando necesita esas etiquetas.
+De forma predeterminada, **Mínimo** muestra solo el título **Búsqueda de etiquetas de Danbooru**. TomoriBot guarda la lista de etiquetas durante 30 días para poder reutilizarla mientras el aviso siga en el historial de conversación. Elige **Detallado** para ver las etiquetas y copiarlas en un prompt de `/generate image`.
+
+Puedes cambiar el nivel de detalle u ocultar **Búsquedas de etiquetas en Danbooru** en `/config` > `Comportamiento` > `Comportamiento de avisos`. Las búsquedas ocultas y las búsquedas que la persona inicia por su cuenta, como durante un Natural Nudge o un recordatorio, van solo al registro de pensamiento cuando hay uno disponible. Es posible que necesite volver a buscar esas etiquetas en una respuesta posterior.
 
 ### Búsqueda de arte y lectura de publicaciones
 <!-- anchor: art-search-and-post-reading -->

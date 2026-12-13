@@ -66,7 +66,7 @@ export default {
     },
     generate_image_nai: {
       no_google_api_key: `局部重繪需要已儲存的 Google 供應商憑證來進行圖片分割。請用 \`/providers\` 新增，或改用 Google 供應商。`,
-      model_not_configured: `NovelAI 圖片生成目前停用。請先使用 \`/config\` > 模型 > 切換模型選擇 NovelAI 圖片模型。`,
+      model_not_configured: `請在 \`/config\` 或 \`/personal config\` 的「模型」底下選擇可用的 NovelAI 圖片模型。`,
       characters_require_v4: `角色定位需要 NovelAI V4 或更新的擴散模型。`,
       invalid_edit:
         "若要用NovelAI局部重繪，請選擇伺服器的V4或V4.5模型，並指定原圖和要重繪的區域。請勿加入角色提示詞或其他參考圖。",

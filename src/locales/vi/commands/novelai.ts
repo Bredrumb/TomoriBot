@@ -39,7 +39,7 @@ export default {
         field_generation_time: `Thời gian tạo`,
         field_orientation: `Hướng khung hình`,
         no_model_title: `Yêu cầu model ảnh NovelAI`,
-        no_model_description: `Tính năng tạo ảnh NovelAI hiện đang tắt. Trước tiên hãy chọn một model ảnh NovelAI tại \`/config\` > Models > Switch Models.`,
+        no_model_description: `Tính năng tạo ảnh NovelAI hiện đang tắt. Hãy chọn một model NovelAI trong \`/config\` > Model > Chuyển đổi model > Chọn model tạo ảnh được phép dùng.`,
         no_api_key_title: `Yêu cầu khóa API NovelAI`,
         no_api_key_description: `Máy chủ này chưa có thông tin xác thực NovelAI. Hãy lưu bằng \`/providers\` hoặc chuyển nhà cung cấp chính sang NovelAI.`,
         invalid_reference_title: `Tham chiếu nhân vật không hợp lệ`,
@@ -54,10 +54,7 @@ export default {
         rate_limit_error_title: `NovelAI bị giới hạn tần suất`,
         rate_limit_error_description: `NovelAI đã giới hạn tần suất yêu cầu tạo ảnh. Vui lòng đợi một lát rồi thử lại.`,
         error_title: `Tạo ảnh NovelAI thất bại`,
-        error_description: `NovelAI không thể tạo hình ảnh.
-\`\`\`
-{error}
-\`\`\``,
+        error_description: `{error} Hãy kiểm tra prompt và thử lại.`,
       },
     },
   },

@@ -37,7 +37,8 @@ TomoriBotがあなたに返信している間に、`stop`、`wait`、`that's eno
 ### トリガーワードの管理
 <!-- anchor: managing-trigger-words -->
 
-サーバー マネージャーは、`/config` > `ペルソナ` > [トリガー] を使用して、アクティブなペルソナのトリガー ワードを追加または削除します。サーバーの管理を持たないメンバーは、既存のトリガーを読み取り専用モードで表示できます。
+サーバー管理者は、`/config` > `ペルソナ` > `トリガー` を使用して、ペルソナのトリガーワードを追加または削除します。`アクセス制限` セクションには、選択したペルソナをトリガーできるチャンネルとロールが表示されます。
+これらの制限は `/config` > `動作` > [トリガーの制限](/features/setup-administration/server-moderation/#trigger-access) で変更できます。
 
 ## 表情とリアクション
 <!-- anchor: expressions--reactions -->

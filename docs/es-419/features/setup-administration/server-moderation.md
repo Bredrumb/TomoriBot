@@ -33,15 +33,18 @@ Los miembros configuran sus proveedores personales en [Personalización](/featur
 
 También puede iniciar un servidor sin un proveedor de texto del lado del servidor eligiendo `BYOK del Usuario` durante `/setup`.
 
-## Control de acceso: listas blancas
+## Acceso a la activación
+<!-- anchor: trigger-access -->
 
-Utilice `/config` > `Comportamiento` > `Acceso a la activación` para restringir dónde y cómo responde TomoriBot:
+Abre `/config` > `Comportamiento` > `Acceso a la activación` para elegir quién puede activar a TomoriBot y en dónde.
 
-- **Canales**: elija qué canales permiten respuestas de bot y establezca anulaciones de tiempo de reutilización específicas del canal. Los canales heredan el tiempo de reutilización global a menos que se establezca una anulación.
-- **Personas**: restringe los canales en los que puede activarse una persona específica.
-- **Roles**: restringe las interacciones del bot a miembros con roles específicos de Discord.
+- **Canales** limita las respuestas a los canales que elijas. También puedes reemplazar el enfriamiento del servidor para cada canal.
+- **Personas** limita una persona específica a los canales seleccionados. Esos canales también deben estar permitidos por el servidor.
+- **Roles** permite que los miembros con cualquiera de los roles seleccionados activen respuestas.
 
-Configura el tiempo de reutilización de la respuesta global en todo el servidor en `/config` > `Comportamiento` > Comportamiento del disparador.
+Una lista vacía no agrega ninguna restricción. Si solo permites `#chat` y el rol `Readers`, los miembros necesitan ese rol y deben estar en `#chat`. Una persona limitada a `#games` no puede responder hasta que ambas listas compartan un canal.
+
+Revisa los límites efectivos de una persona en `/config` > `Persona` > `Activaciones`. Para ver un resumen del servidor y el enfriamiento predeterminado, abre `/config` > `Comportamiento` > `Comportamiento de activación`.
 
 ## Controles de aprendizaje y privacidad
 
@@ -69,7 +72,7 @@ La privacidad automática comprueba los permisos de roles: `@everyone` debe pode
 
 ## Transparencia: registros de pensamiento
 
-En `/config` > `Canales` > Registros y bienvenida, haz clic en `Establecer canal de registros` para designar un canal donde TomoriBot publica su razonamiento interno, avisos alternativos y llamadas de herramientas exitosas. Esto es útil para auditar lo que está haciendo, incluido qué disparador expuso una herramienta en [Modo de herramientas deliberado](/features/capabilities/tools-and-extensions/deliberate-tool-mode/).
+En `/config` > `Canales` > Registros y bienvenida, haz clic en `Establecer canal de registros` para designar un canal donde TomoriBot publica su razonamiento interno, avisos alternativos y llamadas de herramientas exitosas. Cuando una respuesta automática (una bienvenida, recordatorio, intervención, temporizador o respuesta de canal por activación automática) falla en todos los modelos, publica aquí los modelos que fallaron en lugar de mostrar un error en el chat, como máximo una vez cada 10 minutos. El aviso ofrece los mismos botones `Lo que puedes hacer` y `Ver error completo` que ese error habría mostrado en el chat. Esto es útil para auditar lo que está haciendo, incluido qué disparador expuso una herramienta en [Modo de herramientas deliberado](/features/capabilities/tools-and-extensions/deliberate-tool-mode/).
 
 El registro utiliza la misma comprobación de privacidad basada en roles que la STM. La actividad en canales privados y sus hilos permanece fuera del registro. El canal de registros debe estar en el mismo servidor.
 

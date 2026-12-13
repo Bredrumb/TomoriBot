@@ -45,6 +45,9 @@ export default {
     fallback_used_full_error_heading: `{index}. {model} からのエラー全文`,
     fallback_used_details_button: `フォールバック使用`,
     fallback_used_personal_opt_out_footer: `\`/personal config\` > モデル > フォールバック で、サーバーモデルが個人のプロバイダーの失敗を補うのを止められます`,
+    silent_failure_title: `自動返信に失敗しました`,
+    silent_failure_description: `すべてのモデルが失敗したため、何も投稿されませんでした。自動返信は元のチャンネルにエラーを表示しないため、失敗内容をここに一覧表示します：
+{failure_list}`,
     markdown_table: {
       show_button: `マークダウンを表示`,
       source_expired_title: `テーブルソースの期限切れ`,
