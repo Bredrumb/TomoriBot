@@ -13,9 +13,9 @@ covered in [Adding a Locale](/contributing/localization/new-locale/).
 1. Create `src/db/seed/catalog/personas/<name>/` with one file per language (`en-US.ts`, `ja.ts`),
    each exporting `persona: PersonaInput`, and register each in `personas/index.ts`. There is no
    directory scan. Required fields:
-   - `preset_lineage_id`: identical in every language variant. It makes the variants one character
-     and becomes the persona's `persona_lineage_id`, which scopes its memories. A locale without a
-     variant lists the base-language or `en-US` variant instead.
+   - Use the same `lineageId` in every language variant so they share a `persona_lineage_id`, which
+     scopes the persona's memories. The picker uses one language for the whole list. Register a
+     variant for each supported language where the preset should appear.
    - `name`, `desc`, `attributes`, paired `sampleDialoguesIn` / `sampleDialoguesOut`, `language`,
      `avatarPath`, `triggerWords`.
    - By default, only the first attribute is public. To choose which attributes other personas can see,
