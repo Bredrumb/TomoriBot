@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from "bun:test";
 import { seedPersonasFromCatalog } from "@/db/seed/catalog/personaSeed";
 import { personaSections } from "@/db/seed/catalog/personas";
+import { configRepository } from "@/utils/db/repositories";
 import { DB_TESTS_AVAILABLE, setupTestDb, testSql } from "./setup/testDb";
 
 const HANDED_OVER_LABEL = "メスガキトモリ";
@@ -9,6 +10,26 @@ const RENAMED_LABEL = "ツンデレトモリ";
 describe.skipIf(!DB_TESTS_AVAILABLE)("persona catalog", () => {
   beforeAll(async () => {
     await setupTestDb();
+  });
+
+  it("offers Suzel in the SFW preset picker for every authored locale", async () => {
+    const localeCases = [
+      ["en-US", "en-US"],
+      ["ja", "ja"],
+      ["pt-BR", "pt-BR"],
+      ["es-419", "es-419"],
+      ["es-ES", "es-419"],
+      ["zh-TW", "zh-TW"],
+      ["vi", "vi"],
+      ["zh-CN", "zh-CN"],
+    ];
+    const missing: string[] = [];
+    for (const [locale, expectedLanguage] of localeCases) {
+      const rows = await configRepository.loadPresetRowsByLocale(locale, { nsfw: false });
+      const suzel = rows?.find((row) => Number(row.preset_lineage_id) === 256);
+      if (suzel?.preset_language !== expectedLanguage) missing.push(locale);
+    }
+    expect(missing).toEqual([]);
   });
 
   it("seeds separate public attributes and restores visibility on conflict", async () => {
