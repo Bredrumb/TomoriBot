@@ -62,6 +62,11 @@ attempts keep earlier removals. When the endpoint requests `max_completion_token
 sends the current `max_tokens` limit under that name. The queue compares bodies directly to skip
 duplicates without copying inline media.
 
+Custom Chat Completions also uses this rename for structured JSON, preset generation and
+conversation summaries. An explicit HTTP 400 or 422 rejection can trigger one retry with the
+same limit and all other fields intact. Private structured reviews use the learned name but
+make only one attempt. The Responses API uses `max_output_tokens` throughout.
+
 Only a specific rejection of image input or tools can remove that input for the current stream.
 Generic probes keep both. On OpenRouter they also preserve the routing requirement that the backend
 support the requested parameters. The cache never records image or tool rejections.

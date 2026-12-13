@@ -405,9 +405,10 @@ describe("custom Chat Completions proxy protocol", () => {
     }
   });
 
-  it("validates structured JSON over the non-streaming custom transport", async () => {
+  it("renames only the rejected token limit and remembers the name across structured calls", async () => {
     process.env.RUN_ENV = "development";
     process.env.ALLOW_PRIVATE_NETWORK = "true";
+    const bodies: Record<string, unknown>[] = [];
     const server = Bun.serve({
       hostname: "127.0.0.1",
       port: 0,
@@ -417,28 +418,95 @@ describe("custom Chat Completions proxy protocol", () => {
         expect(body.stream).not.toBe(true);
         expect(body.response_format).toMatchObject({ type: "json_schema" });
         expect(body.reasoning_effort).toBe("xhigh");
+        bodies.push(body);
+        if ("max_tokens" in body) {
+          return Response.json(
+            {
+              error: {
+                param: "max_tokens",
+                code: "unsupported_parameter",
+                message:
+                  "Unsupported parameter: 'max_tokens' is not supported with this model. Use 'max_completion_tokens' instead.",
+              },
+            },
+            { status: 400 },
+          );
+        }
         return Response.json({ choices: [{ message: { content: JSON.stringify({ ready: true }) } }] });
       },
     });
     try {
-      const result = await callCustomStructuredJSON(
-        {
-          apiKey: key,
-          endpointUrl: `http://127.0.0.1:${server.port}/v1`,
-          model,
-          systemPrompt: "Return JSON.",
-          userPrompt: "Check the fixture.",
-          thinkingLevel: "xhigh",
-        },
-        {
-          type: "object",
-          properties: { ready: { type: "boolean" } },
-          required: ["ready"],
-          additionalProperties: false,
-        },
-        z.object({ ready: z.boolean() }),
+      const run = (maxOutputTokens: number) =>
+        callCustomStructuredJSON(
+          {
+            apiKey: key,
+            endpointUrl: `http://127.0.0.1:${server.port}/v1`,
+            model,
+            systemPrompt: "Return JSON.",
+            userPrompt: "Check the fixture.",
+            thinkingLevel: "xhigh",
+            maxOutputTokens,
+          },
+          {
+            type: "object",
+            properties: { ready: { type: "boolean" } },
+            required: ["ready"],
+            additionalProperties: false,
+          },
+          z.object({ ready: z.boolean() }),
+        );
+      for (const limit of [512, 1024]) {
+        expect(await run(limit)).toMatchObject({ success: true, data: { ready: true } });
+      }
+      const { max_tokens, ...rest } = bodies[0];
+      expect(max_tokens).toBe(512);
+      expect(bodies.slice(1)).toEqual([
+        { ...rest, max_completion_tokens: 512 },
+        { ...rest, max_completion_tokens: 1024 },
+      ]);
+    } finally {
+      server.stop(true);
+    }
+  });
+
+  it("keeps private reviews single-shot and never retries a summary without a token limit", async () => {
+    process.env.RUN_ENV = "development";
+    process.env.ALLOW_PRIVATE_NETWORK = "true";
+    const bodies: Record<string, unknown>[] = [];
+    const server = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      async fetch(request) {
+        const body = (await request.json()) as Record<string, unknown>;
+        bodies.push(body);
+        const message =
+          "max_tokens" in body
+            ? "Unsupported parameter: max_tokens. Use max_completion_tokens instead."
+            : "Unknown parameter: max_completion_tokens";
+        return Response.json({ error: { message } }, { status: 400 });
+      },
+    });
+    try {
+      const request = {
+        apiKey: key,
+        endpointUrl: `http://127.0.0.1:${server.port}/v1`,
+        model,
+        systemPrompt: "Review",
+        userPrompt: "Check",
+      };
+      const summary = await generateConversationSummaryCustom({ ...request, deferFailureReport: true });
+      expect(summary.error).toBeDefined();
+      expect(bodies).toHaveLength(2);
+      expect(bodies[0].max_tokens).toBeGreaterThan(0);
+      expect(bodies[1].max_completion_tokens).toBe(bodies[0].max_tokens);
+      const review = await callCustomStructuredJSON(
+        { ...request, privateOutput: true },
+        { type: "object" },
+        z.object({}),
       );
-      expect(result).toMatchObject({ success: true, data: { ready: true } });
+      expect(review).toMatchObject({ success: false, failure: "transport", httpStatus: 400 });
+      expect(bodies).toHaveLength(3);
+      expect(bodies[2]).toHaveProperty("max_tokens");
     } finally {
       server.stop(true);
     }

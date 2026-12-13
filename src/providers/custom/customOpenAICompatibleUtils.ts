@@ -14,6 +14,7 @@ import {
 } from "@/providers/custom/customResponses";
 import { normalizeProviderUsage, type TokenUsage } from "@/utils/text/tokenEstimate";
 import { buildExampleJsonFromSchema } from "@/providers/utils/structuredOutput";
+import { createParameterRecovery } from "@/providers/utils/paramDegradation";
 import { readStructuredResponse } from "@/providers/utils/structuredReview";
 import { CUSTOM_PROVIDER_PLACEHOLDER_API_KEY } from "@/providers/custom/customStreamAdapter";
 import { logSanitizedOpenAICompatibleRequest } from "@/providers/openaiCompatible/openaiCompatibleMessageBuilder";
@@ -192,7 +193,7 @@ export async function callCustomText(params: {
   logLabel: string;
   messagesForLog?: Array<Record<string, unknown>>;
   abortSignal?: AbortSignal;
-  privateOutput?: boolean;
+  privateOutput?: "structured" | "summary";
 }): Promise<
   { success: true; data: CustomChatCompletionResponse } | { success: false; error: CustomChatCompletionError }
 > {
@@ -215,19 +216,44 @@ export async function callCustomText(params: {
   let usage: TokenUsage | null = null;
   try {
     const responses = format === "responses" ? responsesBody(params.body, params.replay, params.thinkingLevel) : null;
-    const response = await fetchWithProviderRequest(
-      customTextUrl(params.endpointUrl, format),
-      {
-        method: "POST",
-        headers: buildCustomHeaders(params.apiKey),
-        body: JSON.stringify(responses ?? params.body),
-        signal: params.abortSignal,
-      },
-      (input, init) => fetchUserRemoteUrl(input, init, getEndpointRemotePolicy()),
-    );
-
-    if (!response.ok) {
+    const endpoint = customTextUrl(params.endpointUrl, format);
+    const { max_tokens, ...chatBody } = params.body;
+    const recovery = responses
+      ? undefined
+      : createParameterRecovery(
+          { max_tokens },
+          { provider: "custom", model: String(chatBody.model ?? "other-model"), endpoint, apiKey: params.apiKey },
+          new Set(),
+        );
+    const initialLimit =
+      recovery?.initialBody.max_completion_tokens !== undefined ? recovery.initialBody : { max_tokens };
+    let limit = initialLimit;
+    let response: Response;
+    while (true) {
+      response = await fetchWithProviderRequest(
+        endpoint,
+        {
+          method: "POST",
+          headers: buildCustomHeaders(params.apiKey),
+          body: JSON.stringify(responses ?? { ...chatBody, ...limit }),
+          signal: params.abortSignal,
+        },
+        (input, init) => fetchUserRemoteUrl(input, init, getEndpointRemotePolicy()),
+      );
+      if (response.ok) break;
       const detail = await readProviderErrorBody(response, params.apiKey);
+      if (
+        recovery &&
+        limit === initialLimit &&
+        params.privateOutput !== "structured" &&
+        (response.status === 400 || response.status === 422)
+      ) {
+        const retry = recovery.retry(limit, { statusCode: response.status, message: detail });
+        if (retry && (retry.body.max_completion_tokens !== undefined || retry.body.max_tokens !== undefined)) {
+          limit = retry.body;
+          continue;
+        }
+      }
       return {
         success: false,
         error: {
@@ -241,12 +267,22 @@ export async function callCustomText(params: {
     }
 
     const raw = await readStructuredResponse(
-      { apiKey: params.apiKey, model: "", systemPrompt: "", userPrompt: "", privateOutput: params.privateOutput },
+      {
+        apiKey: params.apiKey,
+        model: "",
+        systemPrompt: "",
+        userPrompt: "",
+        privateOutput: Boolean(params.privateOutput),
+      },
       response,
     );
     usage = normalizeProviderUsage(raw);
     if (usage) params.onUsage?.(usage);
-    if (!responses) return { success: true, data: raw as CustomChatCompletionResponse };
+    if (!responses) {
+      const data = raw as CustomChatCompletionResponse;
+      if (usage || (Array.isArray(data?.choices) && data.choices[0]?.message)) recovery?.commit(limit);
+      return { success: true, data };
+    }
     const envelope = responseEnvelope.safeParse(raw);
     if (!envelope.success) throw new Error("Malformed Responses envelope");
     const { status, output, incomplete_details } = envelope.data;
