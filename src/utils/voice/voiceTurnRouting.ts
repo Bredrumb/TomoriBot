@@ -67,10 +67,10 @@ async function resolveVoiceText(
 async function resolveReplyVoice(
   persona: TomoriState & { persona_id: number },
   userId: number | null,
-  serverConnectionId: number | undefined,
   policy: ReturnType<typeof loadSpeechRoutingPolicy>,
 ) {
   const serverId = persona.server_id;
+  const serverConnectionId = persona.config.voice_tts_connection_id ?? undefined;
   const targets = await resolveSpeechTargets(
     serverId,
     userId,
@@ -114,7 +114,7 @@ export async function resolveVoiceTurnRoutes(params: {
     needsTranscription
       ? resolveTranscriptionRoute(persona.server_id, userId, config.voice_stt_connection_id ?? undefined, policy)
       : null,
-    resolveReplyVoice(persona, userId, config.voice_tts_connection_id ?? undefined, policy),
+    resolveReplyVoice(persona, userId, policy),
   ]);
   return {
     text,

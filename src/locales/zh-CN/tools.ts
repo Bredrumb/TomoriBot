@@ -19,6 +19,12 @@ export default {
       private_channel_target: "跨频道工具无法以私密频道或可见性无法验证的频道为目标。请改在那个频道里向我提问。",
       unavailable: `在当前设置、模型能力或 bot 权限下，工具 \`{tool}\` 不可用。`,
     },
+    relay_to_vc: {
+      unavailable: "我现在无法向该通话传话。",
+      wrong_room: "该频道无法唯一匹配我当前的语音频道。",
+      interrupted: "播放未完成，频道里的人可能听到了部分消息。",
+      attempted: "我已经尝试为此请求传话。",
+    },
     interact_with_channel: {
       channel_not_found: "我找不到这个名字的频道。它叫什么？",
       similar_channels: "有几个频道的名字听起来差不多。你指的是哪一个？",

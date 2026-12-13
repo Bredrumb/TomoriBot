@@ -6,6 +6,7 @@ import { isAutochatOverrideChannel } from "@/utils/chat/triggerProcessor";
 import { resolveBotSendBlock } from "@/utils/discord/botSendBlock";
 import { log } from "@/utils/misc/logger";
 import { isPersonaAllowedForTrigger } from "@/utils/persona/personaAccess";
+import type { VoiceRelayRequest } from "@/utils/voice/voiceRelay";
 import type { VoiceReminderRequest } from "@/utils/voice/voiceReminders";
 import { getVoiceRoomIssues } from "@/utils/voice/voiceRoom";
 import {
@@ -17,13 +18,15 @@ import {
 
 type VoiceAdmission = { userId: string; signal: AbortSignal } & (
   | { kind: "mic" }
+  | { kind: "relay"; request: VoiceRelayRequest }
   | { kind: "typed"; textSource?: VoiceTextSource }
-  | { kind: "nudge"; reason: "silence" | "arrival" }
+  | { kind: "nudge"; reason: "silence" | "membership" }
   | { kind: "reminder"; request: VoiceReminderRequest }
 );
 
 export async function prepareVoiceAdmission(session: VoiceSession, turn: VoiceAdmission, sequence: number) {
   const textSource = turn.kind === "typed" ? turn.textSource : undefined;
+  const relay = turn.kind === "relay" ? turn.request : undefined;
   const reminder = turn.kind === "reminder" ? turn.request.reminder : undefined;
   const signal = turn.signal;
   const room = session.room;
@@ -31,7 +34,7 @@ export async function prepareVoiceAdmission(session: VoiceSession, turn: VoiceAd
   const guild = session.client.guilds.cache.get(session.guildId);
   if (!guild) return;
   if (
-    typeof room.members.get(turn.userId) !== "number" ||
+    (!relay && typeof room.members.get(turn.userId) !== "number") ||
     (await getCachedBlacklistStatus(session.guildId, turn.userId))
   )
     return;
@@ -41,17 +44,18 @@ export async function prepareVoiceAdmission(session: VoiceSession, turn: VoiceAd
   const speaker =
     cachedSpeaker && !cachedSpeaker.partial ? cachedSpeaker : await guild.members.fetch(turn.userId).catch(() => null);
   if (!speaker || speaker.user.bot) return;
-  const voiceChannel = speaker.voice.channel;
+  const voiceChannel = relay ? guild.channels.cache.get(room.channelId) : speaker.voice.channel;
   if (voiceChannel?.type !== ChannelType.GuildVoice) return;
   const isInCurrentRoom = () =>
     !signal.aborted &&
     session.room === room &&
     isVoiceRoomReady(session) &&
-    typeof room.members.get(turn.userId) === "number" &&
+    (relay
+      ? relay.canPlay()
+      : typeof room.members.get(turn.userId) === "number" && voiceChannel.id === speaker.voice.channel?.id) &&
     voiceChannel.id === session.channelId &&
-    voiceChannel.id === speaker.voice.channel?.id &&
     (!reminder || !speaker.voice.deaf) &&
-    (!(textSource || (turn.kind === "nudge" && turn.reason === "arrival")) ||
+    (!(textSource || (turn.kind === "nudge" && turn.reason === "membership")) ||
       isVoiceCallParticipant(session, turn.userId));
   if (!isInCurrentRoom()) return;
 
@@ -73,7 +77,8 @@ export async function prepareVoiceAdmission(session: VoiceSession, turn: VoiceAd
   const user = await getCachedUserRow(turn.userId);
   const userId = user?.user_id ?? null;
   const locale = user?.language_pref ?? guild.preferredLocale ?? "en-US";
-  let transcripts = room.transcriptsEnabledAtStart && (mainPersona.config.voice_transcript_chat_mode ?? false);
+  let transcripts =
+    !relay && room.transcriptsEnabledAtStart && (mainPersona.config.voice_transcript_chat_mode ?? false);
   const isCurrentSpeaker = () =>
     isInCurrentRoom() &&
     getVoiceRoomIssues(voiceChannel, reminder ? null : speaker, false).length === 0 &&
@@ -84,6 +89,7 @@ export async function prepareVoiceAdmission(session: VoiceSession, turn: VoiceAd
     const latest = await getCachedMainPersona(session.guildId);
     if (
       latest?.persona_id !== personaId ||
+      (relay && !relay.allowsPersona(latest)) ||
       !latest.config.voice_message_enabled ||
       latest.config.thought_log_channel_disc_id === voiceChannel.id
     ) {

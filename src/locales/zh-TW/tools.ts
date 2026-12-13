@@ -19,6 +19,12 @@ export default {
       private_channel_target: "跨頻道工具無法以私人頻道或無法驗證可見度的頻道為目標。請改在該頻道中詢問我。",
       unavailable: `在目前的設定、模型功能或 bot 權限下，工具 \`{tool}\` 無法使用。`,
     },
+    relay_to_vc: {
+      unavailable: "我目前無法轉達訊息到該通話。",
+      wrong_room: "該頻道無法唯一對應我目前所在的語音頻道。",
+      interrupted: "播放未完成，頻道中的人可能聽到部分訊息。",
+      attempted: "我已嘗試轉達這個請求。",
+    },
     interact_with_channel: {
       channel_not_found: "我找不到這個名稱的頻道。它叫什麼名字？",
       similar_channels: "有幾個頻道的名稱聽起來很像。你指的是哪一個？",

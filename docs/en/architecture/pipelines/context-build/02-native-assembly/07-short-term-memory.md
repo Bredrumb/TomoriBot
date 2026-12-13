@@ -6,7 +6,8 @@ aiGenerated: true
 The short-term memory contributor retrieves recent conversation summaries and category blocks from the current channel and other eligible channels. Models can read same-channel memory without tool support.
 
 Voice calls use recent call history and skip this contributor in both modes. Eligible heard turns
-still contribute to the voice channel's short-term memory for later text chat.
+still contribute to the voice channel's short-term memory for later text chat. Cross-channel recall
+marks a recent call with `(voice call)` beside the channel name.
 
 ## Flow and ownership
 

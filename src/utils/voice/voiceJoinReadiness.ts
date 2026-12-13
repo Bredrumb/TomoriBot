@@ -219,7 +219,7 @@ export async function checkVoiceJoin(
 
 type ReadyVoiceJoin = NonNullable<Awaited<ReturnType<typeof checkVoiceJoin>>["ready"]>;
 
-export interface VoiceGreeting {
+export interface BufferedVoiceLine {
   text: string;
   frames: Buffer[];
   audible: VoicePcmAudibleRange;
@@ -312,7 +312,7 @@ export async function warmVoiceJoin(
   transcriptionProbe: TranscriptionProbe,
   greetingContext?: VoiceGreetingContext,
   recordModel?: RecordVoiceModel,
-): Promise<{ issue: string } | { text: WarmedVoiceTextRoute; greeting?: VoiceGreeting }> {
+): Promise<{ issue: string } | { text: WarmedVoiceTextRoute; greeting?: BufferedVoiceLine }> {
   const { persona, text, transcription, speech, userId } = ready;
   const serverId = persona.server_id;
   const endpoint = speech.target?.endpoint ?? null;

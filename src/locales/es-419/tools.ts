@@ -22,6 +22,12 @@ export default {
         "Las herramientas entre canales no pueden tener como objetivo canales privados ni canales cuya visibilidad no se pueda verificar. Pídemelo en ese canal en su lugar.",
       unavailable: `La herramienta \`{tool}\` no está disponible con la configuración actual, las capacidades del modelo o los permisos del bot.`,
     },
+    relay_to_vc: {
+      unavailable: "No puedo transmitir un mensaje a esa llamada ahora.",
+      wrong_room: "Ese canal no identifica de forma única mi canal de voz actual.",
+      interrupted: "La reproducción no terminó. Es posible que hayan escuchado parte del mensaje.",
+      attempted: "Ya intenté transmitir un mensaje para esta solicitud.",
+    },
     interact_with_channel: {
       channel_not_found: "No encontré un canal con ese nombre. ¿Cómo se llamaba?",
       similar_channels: "Hay varios canales con nombres parecidos. ¿A cuál te refieres?",

@@ -9,6 +9,8 @@ TomoriBot có thể trò chuyện trong kênh thoại máy chủ, gửi tin nh�
 ## Trò chuyện trong kênh thoại
 <!-- anchor: talk-in-a-voice-channel -->
 
+Nếu persona bắt đầu lặp lại hoặc trả lời bất thường, bất kỳ ai trong cuộc gọi đều có thể dùng `/voice refresh`. Cô ấy quên hội thoại trước đó, kể cả lời chào đầu tiên, và đợi bạn nói hoặc gõ tiếp. Lệnh cũng xóa bộ nhớ ngắn hạn của kênh thoại, kể cả các cuộc trao đổi mà kênh văn bản khác có thể nhớ lại. Xác nhận xuất hiện công khai tại nơi bạn chạy lệnh.
+
 ### Trò chuyện một-một với Gemini Live
 
 Tự tham gia một kênh thoại và chọn `Live (Gemini, một người nói)` trong `/voice join`. Gemini nghe micro và trả lời bằng giọng persona chính. Bot cần bật `Tin nhắn thoại và trò chuyện thoại` cùng quyền xem, kết nối, nói và gửi tin nhắn trong phòng. Đợi thông báo đang nghe trước khi nói. Bạn có thể ngắt lời hoặc gõ bằng `/voice say`.
@@ -32,7 +34,7 @@ Thành viên có thể thêm nhà cung cấp cá nhân hỗ trợ trong `/person
 
 ### Bắt đầu, chuyển hoặc kết thúc cuộc gọi
 
-Tham gia một kênh thoại máy chủ thông thường và chọn `Mặc định (chậm hơn nhưng có thể tìm kiếm web, v.v.)` hoặc `Tối giản (nhanh hơn nhưng không có công cụ)` trong `/voice join`. Có thể chạy lệnh ở kênh khác. Phản hồi thiết lập là riêng tư và liệt kê các vấn đề cần sửa. Ở lại kênh thoại trong lúc TomoriBot kiểm tra và khởi động nóng các model trả lời, phiên âm và giọng nói. Khởi động nóng dịch vụ hosted có thể dùng hạn mức hoặc credit. Phản hồi riêng tư cho biết khi bot sẵn sàng và cuộc gọi có dùng bản chép lời, chế độ tối giản hay chẩn đoán độ trễ không.
+Chọn `Mặc định (chậm hơn nhưng có thể tìm kiếm web, v.v.)` hoặc `Tối giản (nhanh hơn nhưng không có công cụ)` trong `/voice join`. Dùng `channel` để gọi TomoriBot vào kênh thoại ngay cả khi bạn chưa vào cuộc gọi. Nếu bỏ trống `channel`, hãy ở lại kênh thoại hiện tại cho đến khi bot sẵn sàng. Khi kênh đích không có người nghe, TomoriBot bỏ qua lời chào đầu cuộc gọi. Phản hồi riêng tư liệt kê các vấn đề cần sửa. Việc chuẩn bị các mô hình trả lời, phiên âm và giọng nói có thể dùng hạn mức hoặc tín dụng của nhà cung cấp. Phản hồi cho biết khi nào bot sẵn sàng và cuộc gọi có dùng bản chép lời, chế độ tối giản hay chẩn đoán độ trễ không.
 
 Nếu mời TomoriBot vào kênh thoại khi dùng quyền riêng tư `Không`, lời chào đầu tiên có thể nhắc đến hoạt động Discord hai người cùng thấy, như bài Spotify hiện tại. Cô ấy kiểm tra một lần khi bạn bắt đầu cuộc gọi.
 
@@ -45,6 +47,8 @@ Nếu ai trong phòng dùng quyền riêng tư `Đầy đủ`, TomoriBot từ ch
 `Bản chép lời nói` mặc định tắt trong `/config` > `Hành vi` > `Hành vi thông báo`. Tắt cài đặt sẽ dừng bản chép lời và phản hồi văn bản mới trong cuộc gọi. Nếu phòng bắt đầu khi tính năng tắt, hãy bắt đầu cuộc gọi mới hoặc chuyển kênh sau khi bật. Persona trả lời bằng giọng dựa trên hội thoại gần đây, mặc định sáu lượt nói. Người quản lý máy chủ có thể thay đổi trong `/config` > `Model` > `Tham số & Giọng đọc TTS`.
 
 Khi nghe được cuộc gọi, hãy nhắc persona chính, trả lời cô ấy hoặc dùng từ kích hoạt trong bất kỳ kênh văn bản hay thread nào của máy chủ. Cô ấy trả lời bằng giọng và có thể xem ảnh, video, GIF trong tin nhắn của bạn và tin nhắn bạn trả lời nếu model hỗ trợ. Cô ấy biết bạn gõ ở đâu. Ở chế độ Mặc định, cô ấy còn có thể dùng bài gần đây trong kênh đó khi mọi người trong cuộc gọi đều đọc được. Khi bật `Bản chép lời nói`, câu trả lời xuất hiện trong phần trò chuyện kênh thoại trừ khi dùng lịch sử kênh bị hạn chế. Nếu không phát được, cô ấy trả lời trong kênh ban đầu. Người ngoài cuộc gọi vẫn có thể trò chuyện bằng văn bản; cô ấy có thể nói mình đang gọi mà không nêu tên phòng riêng tư hoặc người tham gia.
+
+Khi không ở trong kênh thoại nào của máy chủ, bạn có thể nhờ persona chính chuyển lời vào cuộc gọi, ví dụ: "Mirri, nói với mọi người trong cuộc gọi là bữa tối đã sẵn sàng." Tính năng này hoạt động trong cuộc gọi Mặc định và Tối giản khi bật nhắn tin giữa các kênh. Bạn cần quyền tham gia và nói trong phòng. Nếu phòng đang bận, cô ấy đợi đến lúc có khoảng trống. Câu trả lời bằng văn bản cho biết cô ấy đã nói xong chưa.
 
 Bạn có thể nhờ persona tìm thông tin khi máy chủ cho phép tìm web và model hỗ trợ công cụ. Cô ấy có thể tìm và đọc trang, đồng thời nói ngắn trong lúc tra cứu. Liên kết và trích dẫn có thể xuất hiện trong phản hồi văn bản. Thông báo tìm kiếm và đọc trang đến phần trò chuyện kênh thoại khi có bản chép lời; nếu không, chúng đến kênh nhật ký nếu đã thiết lập và quyền riêng tư cho phép.
 
@@ -62,7 +66,7 @@ Dùng `/voice leave` để kết thúc. Để chuyển, chọn `channel` đích 
 
 Ở cả hai chế độ, lời chào và phản hồi bằng giọng yêu cầu tắt suy nghĩ. Model bắt buộc suy nghĩ dùng mức thấp nhất; trò chuyện bằng văn bản vẫn dùng mức đã lưu.
 
-TomoriBot tự rời sau năm phút khi kênh chỉ còn bot. Người im lặng hoặc tắt micro vẫn được tính là người tham gia. Sau một giờ không có hội thoại, persona hỏi còn ai ở đó không và hỏi lại mỗi giờ nếu không ai trả lời. Các lần hỏi tính vào hạn mức văn bản khi dùng khóa máy chủ và xuất hiện trong phần trò chuyện kênh thoại nếu bật `Bản chép lời nói`.
+Dùng `stay:true` khi tham gia ở chế độ Mặc định hoặc Tối giản để TomoriBot giữ kết nối sau khi mọi người rời đi. Khi chuyển phòng, cài đặt được giữ trừ khi bạn đặt `stay` rõ ràng. Với mặc định `stay:false`, TomoriBot tự rời sau năm phút khi kênh chỉ còn bot. Người im lặng hoặc tắt micro vẫn được tính là người tham gia. Sau một giờ không có hội thoại, persona hỏi còn ai ở đó không và hỏi lại mỗi giờ nếu không ai trả lời. Các lần hỏi tính vào hạn mức văn bản khi dùng khóa máy chủ và xuất hiện trong phần trò chuyện kênh thoại nếu bật `Bản chép lời nói`.
 
 Dùng `/voice join diagnostics:true` để nhận báo cáo độ trễ và cấp cho bot `Attach Files` trong kênh thoại. Khi chuyển hoặc rời phòng, bot đăng một tệp Markdown trong phòng vừa rời, với tối đa 100 lượt gần đây. Trước hết xem thời gian từ gói micro cuối đến gói phản hồi đầu tiên bot gửi; để đo từ đầu tiên nghe được, dùng client Discord đang nghe. Báo cáo còn có model, thông lượng và chế độ tối giản, không có văn bản hội thoại hay tên người nói. Chẩn đoán mặc định tắt cho mỗi cuộc gọi mới; khi chuyển phòng, cài đặt được giữ trừ khi chọn giá trị khác trong `/voice join`.
 

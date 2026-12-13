@@ -1,3 +1,4 @@
+import { voiceRelayForTextTurn } from "@/utils/voice/voiceRelay";
 import { isVoiceChannelHistoryBlocked, readVoiceChannelHistory } from "@/utils/voice/voiceChannelHistory";
 import { applyPromptLayoutInserts } from "@/utils/text/context/promptLayout";
 import { mapWithConcurrency } from "@/utils/async/bounded";
@@ -360,6 +361,13 @@ export async function buildChatTurnContext(turn: ChatTurn): Promise<ChatTurnCont
     streamingContext.disableRecentMessageReplyTool = true;
   }
 
+  if (
+    !streamingContext.disableAllTools &&
+    !streamingContext.disableCrossChannelMessage &&
+    !streamingContext.spokenTurn
+  ) {
+    streamingContext.voiceRelay = voiceRelayForTextTurn(turn);
+  }
   const { spokenTurn } = streamingContext;
   const lookups = spokenTurn ? spokenTurn.lookups?.results : getTextLookupResults(channel.id);
   const replyWillBeSpoken = spokenTurn !== undefined;

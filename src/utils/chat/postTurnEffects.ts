@@ -5,7 +5,12 @@ import { buildChatPersonaPostContext } from "@/utils/chat/responseEmitter";
 import { PrivacyLevel } from "@/types/db/schema";
 import { ContextItemTag } from "@/types/misc/context";
 import { recordLastReplyUsage } from "@/utils/cache/lastReplyUsageCache";
-import { incrementStmTurnCounter, preWarmStmEntry, storeShortTermMemory } from "@/utils/cache/shortTermMemoryCache";
+import {
+  incrementStmTurnCounter,
+  preWarmStmEntry,
+  queueChannelStmWrite,
+  storeShortTermMemory,
+} from "@/utils/cache/shortTermMemoryCache";
 import { withProviderOptionCopy } from "@/utils/provider/providerOptionRegistry";
 import { sendStandardEmbed } from "@/utils/discord/embedHelper";
 import { resolveProviderErrorFooter } from "@/utils/discord/stream/errorUi";
@@ -596,8 +601,6 @@ function queueNaturalNudgeReplies(context: ChatTurnContext, result: GenerationTu
   });
 }
 
-const pendingStmWrites = new Map<string, Promise<void>>();
-
 export async function writeShortTermMemory(context: ChatTurnContext, result: GenerationTurnResult): Promise<void> {
   const { spokenTurn } = context.streamingContext;
   // Generated nudges and persona reactions cannot establish a human relationship for Ping User.
@@ -614,7 +617,7 @@ export async function writeShortTermMemory(context: ChatTurnContext, result: Gen
 
   try {
     const heard = spokenTurn ? await spokenTurn.replyHeard : undefined;
-    if (heard === null) return;
+    if (heard === null || spokenTurn?.stmWriteSignal.aborted) return;
 
     const history = spokenTurn
       ? await spokenTurn.selectStmHistory(context.simplifiedMessages)
@@ -650,21 +653,14 @@ export async function writeShortTermMemory(context: ChatTurnContext, result: Gen
     ];
     for (const personaId of personaIds.length > 0 ? personaIds : [null]) {
       const response = responses.find((entry) => entry.personaId === personaId);
-      const scopeKey = JSON.stringify([
-        serverId ? "server" : "user",
-        serverId ?? context.userDiscId,
-        context.channel.id,
-        personaId,
-      ]);
-      const previous = pendingStmWrites.get(scopeKey);
-      const pending = (async () => {
-        await previous;
+      void queueChannelStmWrite(context.channel.id, async () => {
         await preWarmStmEntry(
           serverId ? "server" : "user",
           serverId ?? context.userDiscId,
           context.channel.id,
           personaId,
         );
+        if (spokenTurn?.stmWriteSignal.aborted) return;
         const stored = storeShortTermMemory(
           spokenTurn?.unprompted ? null : context.userDiscId,
           context.channel.id,
@@ -674,6 +670,7 @@ export async function writeShortTermMemory(context: ChatTurnContext, result: Gen
           context.channelName,
           personaId,
           response?.personaLineageId ?? null,
+          spokenTurn !== undefined,
         );
         // Advance the scope cadence counter once per bot-participation cycle rather than per raw inbound message
         // (server-shared in guilds, user-scoped in DMs).
@@ -695,6 +692,7 @@ export async function writeShortTermMemory(context: ChatTurnContext, result: Gen
             lineageId: context.currentPersona.persona_lineage_id ?? context.tomoriState.persona_lineage_id ?? 0,
             enabled: stmEnabled,
             spoken: spokenTurn !== undefined,
+            signal: spokenTurn?.stmWriteSignal,
             answeringAttempt,
             history,
             fetchedHistoryOldestTimestamp: context.fetchedHistoryOldestTimestamp,
@@ -703,14 +701,9 @@ export async function writeShortTermMemory(context: ChatTurnContext, result: Gen
             ready: Promise.resolve(count),
           });
         }
-      })()
-        .catch((error: unknown) =>
-          log.warn("Failed to store short-term memory, but conversation completed successfully", error),
-        )
-        .finally(() => {
-          if (pendingStmWrites.get(scopeKey) === pending) pendingStmWrites.delete(scopeKey);
-        });
-      pendingStmWrites.set(scopeKey, pending);
+      }).catch((error: unknown) =>
+        log.warn("Failed to store short-term memory, but conversation completed successfully", error),
+      );
     }
   } catch (error) {
     log.warn("Failed to store short-term memory, but conversation completed successfully", error);

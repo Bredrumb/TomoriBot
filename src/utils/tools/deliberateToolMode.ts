@@ -235,6 +235,7 @@ export const MEDIA_GENERATION_TOOL_NAMES: ReadonlySet<string> = new Set([
   ...IMAGE_GENERATION_TOOL_NAMES,
   ...VIDEO_GENERATION_TOOL_NAMES,
   ...VOICE_GENERATION_TOOL_NAMES,
+  "relay_to_vc",
 ]);
 
 export const DELIBERATE_TOOL_TRIGGER_TARGETS = [
@@ -701,6 +702,14 @@ export function getDeliberateToolIntentResult(
       "cross-channel request",
       "built-in",
     );
+  }
+
+  if (
+    !spoken &&
+    /\b(?:tell|say|relay|announce|pass)\b/iu.test(text) &&
+    /\b(?:vc|voice (?:chat|channel|call)|call)\b/iu.test(text)
+  ) {
+    addToolMatches(allowedToolNames, matches, ["relay_to_vc"], "voice relay request", "built-in");
   }
 
   if (spoken) {

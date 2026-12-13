@@ -74,7 +74,11 @@ async function loadToolSnapshot(context: ToolContext): Promise<ToolSnapshot> {
     ...context,
     streamContext: context.streamContext && { ...context.streamContext, deliberateToolAllowedNames: undefined },
   });
-  const assembled = await ToolRegistry.getAvailableToolsWithMCP(context.provider, buildToolAssemblyState(context));
+  const assembled = await ToolRegistry.getAvailableToolsWithMCP(
+    context.provider,
+    buildToolAssemblyState(context),
+    context.streamContext,
+  );
   const assembledBuiltInNames = new Set(assembled.builtInTools.map((tool) => tool.name));
 
   return {

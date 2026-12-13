@@ -115,6 +115,7 @@ const kinds = [
   "tomoriState",
   "user",
   "userStm",
+  "channelStm",
   "userBlacklist",
   "whitelist",
   "channelPrompt",
@@ -572,6 +573,30 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("PostgreSQL derived cache invalidation", ()
         .sort(),
     ).toEqual(keys.toSorted());
     expect(observed.filter(({ kind }) => kind === "testUtf8")).toHaveLength(0);
+  });
+
+  it("evicts a refreshed channel from server and user recall on a peer", async () => {
+    const { serverDiscId, userDiscId } = FIXTURE_IDS;
+    const channelId = "_rt_bus_voice_refresh";
+    await testSql`INSERT INTO short_term_memories (scope_kind, server_disc_id, user_disc_id, channel_disc_id, summary)
+      VALUES ('user', ${serverDiscId}, ${userDiscId}, ${channelId}, 'Call summary'),
+             ('server', ${serverDiscId}, NULL, ${channelId}, 'Call summary')`;
+    try {
+      invalidateShortTermMemoryForUser(userDiscId);
+      await preWarmUserStmEntries(userDiscId);
+      await preWarmStmEntry("server", serverDiscId, channelId);
+      const recalled = () => [
+        getShortTermMemoriesForUser(userDiscId).some((entry) => entry.channelId === channelId),
+        getShortTermMemoriesForServer(serverDiscId).some((entry) => entry.channelId === channelId),
+      ];
+      expect(recalled()).toEqual([true, true]);
+      await testSql`DELETE FROM short_term_memories WHERE channel_disc_id = ${channelId}`;
+      await notify("channelStm", [[channelId]]);
+      expect(recalled()).toEqual([false, false]);
+    } finally {
+      invalidateShortTermMemoryForUser(userDiscId);
+      await testSql`DELETE FROM short_term_memories WHERE channel_disc_id = ${channelId}`;
+    }
   });
 
   it("flushes every managed cache after terminating the listener and keeps listener lifetime independent of the pool", async () => {

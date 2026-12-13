@@ -14,6 +14,7 @@ export function createSpokenTurn(overrides: Partial<SpokenTurn> = {}): SpokenTur
     reunionSpeakers: new Set(),
     minimal: false,
     history: [],
+    stmWriteSignal: new AbortController().signal,
     selectStmHistory: async (messages) => messages,
     toolNames: [],
     onToolStart: () => undefined,

@@ -81,6 +81,7 @@ export interface SpokenTurn {
   onModelAttempt?: (provider: string, model: string) => void;
   speakerTurns?: number;
   history: readonly SimplifiedMessageForContext[];
+  stmWriteSignal: AbortSignal;
   selectStmHistory: (messages: SimplifiedMessageForContext[]) => Promise<SimplifiedMessageForContext[] | null>;
   textSource?: import("@/utils/voice/voiceSession").VoiceTextSource;
   replyHeard: Promise<string | null>;
@@ -135,6 +136,7 @@ export interface StreamingContext {
   disableAllTools?: boolean;
   // The reply is played through a voice channel, so the turn drops media nobody can perceive and caps its output.
   spokenTurn?: SpokenTurn;
+  voiceRelay?: import("@/utils/voice/voiceRelay").VoiceRelay;
   deliberateToolAllowedNames?: string[];
   disableReminderTool?: boolean;
   disableTaskCreation?: boolean;

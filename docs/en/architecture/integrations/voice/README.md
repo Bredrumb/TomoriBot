@@ -96,7 +96,7 @@ Each utterance and `/voice say` checks speaker access and the payer. Server-fund
 server's chat cooldown and text quota.
 
 The model receives the persona's name, prompt and attributes. The conversation stays on the socket
-for the call. Live omits tools, captions and post-call memory extraction.
+until a participant runs `/voice refresh`. Refresh opens a fresh Gemini session on the same Discord connection. Live omits tools, captions and post-call memory extraction.
 Managers can choose a Google preset in `/config > Persona > Voice > Live voice`. A blank field
 uses the default on the next call. Another human joining, the speaker leaving, a room move or a
 lost connection ends the call. Use `/voice join` again to start a fresh conversation.
@@ -112,7 +112,7 @@ text breakdowns when available. The room posts the report on teardown after a su
 The command dispatcher acknowledges `/voice join` privately before command loading and database
 checks. For Default and Minimal calls, the join handler validates the caller, main persona, room permissions and eligible routes
 before warm-up. The bot rechecks the shared `Voice Message and Voice Chat` permission before each
-probe, which uses normal provider accounting. On a fresh join, the text probe uses the persona's
+probe, which uses normal provider accounting. On a fresh join with a human in the destination, the text probe uses the persona's
 sample dialogues to write a greeting for the room. The prompt identifies the member
 who ran the command by their server display name. When the inviter is in the room with Minimal
 privacy, the greeting can mention their visible Discord activity, including a Spotify track or
@@ -120,20 +120,25 @@ custom status. The bot reads cached activity during warm-up if it has the Guild 
 Later spoken turns do not refresh it. The speech probe synthesizes that line when
 usable and keeps the audio. The bot rechecks room access and route selections before connecting.
 Once Discord confirms the room and the voice connection is ready, the bot accepts input and plays
-any buffered greeting. The greeting opens the call history under the persona's name. If someone
+any buffered greeting if someone is still there. The greeting opens the call history under the persona's name. If someone
 cuts it short, the bot estimates how much was heard from the audible frames sent to Discord.
 An interruption before the first word leaves the history empty. Moves and repeat joins skip the greeting.
+
+`/voice refresh` stops playback, discards unfinished turns and clears the call history, recent tool results
+and transcript used for post-call memory extraction. The next turn starts with the persona's usual
+instructions and an empty conversation. Refresh plays no greeting. In every mode, the command also clears
+the active channel's user and server STM entries. Earlier spoken turns cannot repopulate them after refresh.
 
 Before warm-up and again before connecting, the bot checks the privacy levels of the caller and
 everyone in the destination in one database read. Full privacy prevents the join. During a call,
 Discord voice-state events add and remove listeners. A new listener's microphone stays closed
 until their privacy check finishes. A Full result for someone still in the room ends the session.
 Partial allows speech and excludes that participant's personal memories from spoken prompts.
-In a quiet room, the runner waits one second after a new arrival before requesting a spoken
-welcome. People who arrive together can share one greeting. During a conversation, the next human
-reply can include the welcome. Only eligible members who can hear the call are named. A standalone
-welcome uses an eligible newcomer's text and speech routes and the usual interruption rules.
-The join event adds no user dialogue or caption.
+In a quiet room, the runner waits one second to group arrivals and departures into one spoken
+reaction. During a conversation, the next reply can welcome newcomers. Departures get a spoken
+reaction when the room goes quiet and someone is still listening. A standalone
+reaction uses an eligible listener's text and speech routes and follows the usual interruption rules.
+Membership changes add no user dialogue or caption. The last person's departure triggers no reply.
 If Discord restores an unavailable guild, the bot rebuilds the room roster from the new voice states.
 Turns reuse the room's privacy decisions and the cached main persona. History from speakers who
 have left uses their current privacy settings.
@@ -146,7 +151,7 @@ The guild's shard owner holds the session and its active room. Slash moves check
 caller participates in the current call or has moderator permissions there. For native moves,
 Discord authorizes the actor and the gateway supplies the destination. The session suspends
 intake during either kind of move and resumes after the destination passes its checks. An
-ineligible native move or a Discord disconnect ends the call. A setup or warm-up failure before
+ineligible native move or removal from the voice channel ends the call. A setup or warm-up failure before
 a slash move leaves the active call in place. If the destination fails after warm-up, the bot
 attempts to return to the original room. The restored call keeps its history and diagnostics.
 
@@ -156,6 +161,13 @@ lock, including when the source is the voice channel's own chat. The latest wait
 the call's pending slot. A spoken reply or a successful hangup handles the message in the call.
 Otherwise, admission continues through the normal text path. The room's transcript setting governs
 the written reply, and the speaker's original message takes the place of a speaker caption.
+
+An eligible text turn exposes `relay_to_vc(channel, text)` with the current public room's name and ID.
+The voice runner waits for a gap and gives the model the request, the sender's Discord display name
+and the public source channel name alongside recent call history and the names of current listeners. The call generates a spoken reply
+with tools disabled. Server text and speech routes keep the conversation off the outside sender's
+personal endpoints. The text tool receives only the playback outcome. A room change invalidates
+the request even if the bot later returns to the same channel.
 
 A turn from text uses the call history and the source message's media, including media from its
 reply target when the target's author passes privacy and blacklist checks. Media keeps the normal
@@ -247,9 +259,15 @@ history entry and posts only new segment captions. Microphone input during playb
 and opens a turn with the usual hold. `/voice say` bypasses STT and the hold. While a reply plays,
 the newest `/voice say` input that passes room and trigger access checks waits in the pending slot.
 
-The session starts a five-minute disconnect timer when it begins listening in a room with no human
+Unless the caller selected `stay:true`, the session starts a five-minute disconnect timer when it begins listening in a room with no human
 members or when the last human leaves. A human joining cancels the timer. A room move starts a new
-occupancy check, and a brief voice reconnect preserves the current timer.
+occupancy check. If the timer expires while the gateway is offline, the bot checks who is in the
+room when Discord reconnects before leaving.
+
+Default and Minimal calls keep their history during a temporary connection loss. The runner cancels
+the interrupted turn. Once the guild's shard is ready, the bot retries the voice connection if
+Discord still places it in the same room. It checks room access and the current listeners' privacy
+before accepting audio again. Recovery preserves the empty-room deadline.
 
 A separate one-hour timer restarts after usable speech, including a laugh or sigh, after an admitted
 `/voice say`, and when persona playback ends. The runner uses the transcript it already has, so
@@ -291,7 +309,7 @@ are excluded from excerpt collection.
 Deliberate tool mode checks intent against the transcript. Tool progress notices follow the same
 room disclosure checks as written replies. If the room cannot receive the notice, the configured
 thought log may receive it under its usual channel privacy rules.
-Eligible moves preserve the call history. Leave, disconnect, and process restart end the session.
+Eligible moves preserve the call history. Leaving the channel or restarting the process ends the session.
 
 Each speaker's first eligible turn checks for a reunion with the main persona. Once the speaker
 hears part of a reply, later turns in the same call skip the lookup, including after a room move.
@@ -370,7 +388,9 @@ Its model table records reply, transcription, synthesis, and turn detection mode
 room, including warm-up and fallbacks. Model rows and per-segment timings show the saved label
 for custom endpoints and the provider name for hosted models. Both OpenAI-compatible transcription adapters
 use the registered model code and honor `extra_config.model` on older registrations.
-The performance summary reports latency and throughput from the retained samples. Discord voice pings measure round trips between the bot and Discord.
+Microphone turns report the time to the first dispatched reply packet from both the last received
+packet and the last packet other than Discord's Opus silence frame. Both timestamps come from
+the final transcribed segment for that input. Discord voice pings measure round trips between the bot and Discord.
 It includes segment gaps, counts of trailing silence packets, STT routes and batch fallbacks,
 commit-to-final times, total socket open time, hold classes, and continuations. When the turn
 detector responds, the report includes its response times and the number of neutral turns it

@@ -171,13 +171,20 @@ export function getAvailableToolsForContext(
   tools: Iterable<Tool>,
   provider: string,
   stateForContext: ToolStateForContext,
-  spokenTurn?: StreamingContext["spokenTurn"],
+  streamContext?: Pick<StreamingContext, "spokenTurn" | "voiceRelay">,
 ): Tool[] {
   const availableTools: Tool[] = [];
 
   for (const tool of tools) {
     try {
-      if ((tool.voiceOnly && (!spokenTurn || spokenTurn.minimal)) || !tool.isAvailableFor(provider)) {
+      if (
+        tool.name === "relay_to_vc" &&
+        (!streamContext?.voiceRelay?.available() ||
+          streamContext.spokenTurn ||
+          !stateForContext.config.voice_message_enabled)
+      )
+        continue;
+      if ((tool.voiceOnly && streamContext?.spokenTurn?.minimal !== false) || !tool.isAvailableFor(provider)) {
         continue;
       }
 
@@ -190,7 +197,15 @@ export function getAvailableToolsForContext(
       }
 
       const variant = applyToolActionAvailability(tool, stateForContext.config);
-      if (variant) availableTools.push(variant);
+      if (variant) {
+        availableTools.push(
+          tool.name === "relay_to_vc" && streamContext?.voiceRelay
+            ? createToolVariant(variant, {
+                description: `${variant.description} Your current voice channel is ${JSON.stringify(streamContext.voiceRelay.channelName)} (ID: ${streamContext.voiceRelay.channelId}).`,
+              })
+            : variant,
+        );
+      }
     } catch (error) {
       log.warn(`Error checking availability for tool ${tool.name}: ${(error as Error).message}`);
     }
@@ -207,10 +222,10 @@ export async function getAvailableToolsWithMCP(
   tools: Iterable<Tool>,
   provider: string,
   stateForContext: ToolStateForContext,
-  streamingContext?: Pick<StreamingContext, "spokenTurn">,
+  streamingContext?: Pick<StreamingContext, "spokenTurn" | "voiceRelay">,
 ): Promise<AvailableToolsWithMCP> {
   try {
-    let builtInTools = getAvailableToolsForContext(tools, provider, stateForContext, streamingContext?.spokenTurn);
+    let builtInTools = getAvailableToolsForContext(tools, provider, stateForContext, streamingContext);
     let mcpFunctionNames: string[] = [];
     const mcpToolFamilies: Record<string, string> = {};
 
@@ -339,12 +354,9 @@ export async function getAvailableToolsWithMCP(
   } catch (error) {
     log.error("Failed to get available tools with MCP:", error as Error);
 
-    const builtInTools = getAvailableToolsForContext(
-      tools,
-      provider,
-      stateForContext,
-      streamingContext?.spokenTurn,
-    ).filter((tool) => !stateForContext.server_id || (tool.name !== "web_search" && tool.name !== "fetch_url"));
+    const builtInTools = getAvailableToolsForContext(tools, provider, stateForContext, streamingContext).filter(
+      (tool) => !stateForContext.server_id || (tool.name !== "web_search" && tool.name !== "fetch_url"),
+    );
     return {
       builtInTools,
       mcpFunctionNames: [],

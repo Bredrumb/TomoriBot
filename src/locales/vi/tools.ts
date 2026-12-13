@@ -1,5 +1,11 @@
 export default {
   tools: {
+    relay_to_vc: {
+      unavailable: `Hiện tại mình không thể chuyển lời đến cuộc gọi đó.`,
+      wrong_room: `Tên đó không xác định duy nhất kênh thoại hiện tại của mình.`,
+      interrupted: `Phát lại chưa hoàn tất. Mọi người trong phòng có thể đã nghe một phần tin nhắn.`,
+      attempted: `Mình đã thử chuyển lời cho yêu cầu này rồi.`,
+    },
     interact_with_channel: {
       channel_not_found: `Mình không tìm thấy kênh có tên đó. Kênh đó tên gì vậy?`,
       similar_channels: `Có vài kênh có tên giống vậy. Bạn muốn nói đến kênh nào?`,

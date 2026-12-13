@@ -51,13 +51,13 @@ export async function synthesizeSpeechViaOpenAICompatibleTts(
     };
   }
 
+  const modelName = endpoint.model_name?.trim();
   const payload: Record<string, unknown> = {
     input: cleanedScript,
     voice: voiceName,
-    response_format: "wav",
+    response_format: modelName === "zonos3" && consumeAudio ? "pcm" : "wav",
   };
   // Servers default to their loaded model and reject unknown names, so only send an explicitly selected model.
-  const modelName = endpoint.model_name?.trim();
   if (modelName) payload.model = modelName;
 
   const headers: Record<string, string> = { "Content-Type": "application/json" };

@@ -360,7 +360,13 @@ describe("spoken reply playback", () => {
     playback.push("Third of all I locked the door behind me on the way out.");
     playback.end();
 
-    const spoken = await collect(playback);
+    const spoken: string[] = [];
+    for await (const frame of playback) {
+      spoken.push(frame.toString());
+      playback.readPacket(() => frame);
+      playback.packetDispatched(true);
+    }
+    expect(playback.fullyPlayed).toBe(false);
     expect(spoken.some((frame) => frame.includes("First of all"))).toBe(true);
     expect(spoken.some((frame) => frame.includes("Second of all"))).toBe(false);
     expect(spoken.some((frame) => frame.includes("Third of all"))).toBe(true);

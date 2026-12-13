@@ -14,7 +14,13 @@ const MAX_REPORTED_TURNS = 100;
 const MAX_REPORTED_SEGMENTS = 300;
 const MAX_REPORTED_MODELS = 100;
 const MAX_MODEL_LABEL_LENGTH = 160;
-const HIGHLIGHT_METRICS = new Set(["mic_to_packet", "typed_to_packet", "llm_first_text", "tts_first_audio"]);
+const HIGHLIGHT_METRICS = new Set([
+  "mic_to_packet",
+  "speech_to_packet",
+  "typed_to_packet",
+  "llm_first_text",
+  "tts_first_audio",
+]);
 
 const VOICE_MODEL_STAGES = ["text", "stt", "tts", "turn"] as const;
 type VoiceModelStage = (typeof VOICE_MODEL_STAGES)[number];
@@ -38,6 +44,7 @@ export function recordVoiceTranscriptionModel(record: RecordVoiceModel, target: 
 export interface VoiceTurnTiming {
   input: "mic" | "typed";
   inputAt: number;
+  lastSpeechPacketAt?: number;
   queuedAt: number;
   startedAt: number;
   sttStartedAt?: number;
@@ -236,6 +243,7 @@ export class VoiceRoomDiagnostics {
         "mic_to_packet",
         this.turns.filter(({ input }) => input === "mic").map((t) => interval(t.inputAt, t.firstPacketAt)),
       ],
+      ["speech_to_packet", this.turns.map((t) => interval(t.lastSpeechPacketAt, t.firstPacketAt))],
       [
         "typed_to_packet",
         this.turns.filter(({ input }) => input === "typed").map((t) => interval(t.inputAt, t.firstPacketAt)),
@@ -372,8 +380,8 @@ export class VoiceRoomDiagnostics {
       "",
       `- ${localizer(locale, "commands.voice.diagnostics.turn_summary", { turns: turns.length, omitted })}`,
       "",
-      `${localizer(locale, "commands.voice.diagnostics.table_header")} ${localizer(locale, "commands.voice.diagnostics.speculative_saved_column")} | ${localizer(locale, "commands.voice.diagnostics.tools_columns")} |`,
-      "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+      `${localizer(locale, "commands.voice.diagnostics.table_header")} ${localizer(locale, "commands.voice.diagnostics.speculative_saved_column")} | ${localizer(locale, "commands.voice.diagnostics.tools_columns")} | ${localizer(locale, "commands.voice.diagnostics.metric.speech_to_packet")} (${localizer(locale, "commands.voice.diagnostics.metric_unit.ms")}) |`,
+      "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
     );
     for (const [index, turn] of turns.entries()) {
       const input =
@@ -394,7 +402,7 @@ export class VoiceRoomDiagnostics {
       ].map((at) => ms(at === undefined ? undefined : at - turn.inputAt));
       const holdClass = turn.holdClass ? localizer(locale, `commands.voice.diagnostics.hold_${turn.holdClass}`) : "-";
       report.push(
-        `| ${[index + omitted + 1, input, ...offsets, holdClass, ms(turn.segmentContinuations), ms(turn.replyContinuations), ms(turn.speculativeSavedMs), turn.toolCalls ?? 0, ms(turn.toolTimeMs), turn.waitClipsPlayed ?? 0, turn.waitClipsSkipped ?? 0].join(" | ")} |`,
+        `| ${[index + omitted + 1, input, ...offsets, holdClass, ms(turn.segmentContinuations), ms(turn.replyContinuations), ms(turn.speculativeSavedMs), turn.toolCalls ?? 0, ms(turn.toolTimeMs), turn.waitClipsPlayed ?? 0, turn.waitClipsSkipped ?? 0, ms(interval(turn.lastSpeechPacketAt, turn.firstPacketAt))].join(" | ")} |`,
       );
     }
 

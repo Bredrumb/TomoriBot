@@ -4,7 +4,7 @@ import type { AssembledServerConfig } from "@/types/db/schema";
 import type { MentionConverter } from "./templates";
 import type { SpokenTurn } from "@/types/tool/interfaces";
 import { getChannelPrivacyReason } from "@/utils/discord/channelPrivacy";
-import { getVoiceSession, isVoiceCallParticipant, isVoiceRoomReady } from "@/utils/voice/voiceSession";
+import { getVoiceSession, isVoiceRoomReady, voiceCallParticipantNames } from "@/utils/voice/voiceSession";
 
 export async function buildServerInfoContextItem(params: {
   client: Client;
@@ -74,10 +74,7 @@ function voicePresenceSuffix(params: Parameters<typeof buildServerInfoContextIte
   ) {
     return ", in a voice call and replying by text here";
   }
-  const names = Array.from(session.room.members.keys()).flatMap((id) => {
-    const member = guild.members.cache.get(id);
-    return member && isVoiceCallParticipant(session, id) ? [member.displayName] : [];
-  });
+  const names = voiceCallParticipantNames(session);
   const participants = names.length ? ` with ${names.join(", ")}` : "";
   return `, in a voice call in #${room.name}${participants} and replying by text here`;
 }

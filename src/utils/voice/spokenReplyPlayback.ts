@@ -69,6 +69,7 @@ export interface SpokenReplyPlayback extends AsyncIterable<Buffer> {
   readonly completedCurrentClause: string | undefined;
   readonly clauses: number;
   readonly truncated: boolean;
+  readonly fullyPlayed: boolean;
   readonly firstPacketAt: number | undefined;
   readonly firstReplyPacketAt: number | undefined;
 }
@@ -403,6 +404,7 @@ export function createSpokenReplyPlayback(
   let firstPacketAt: number | undefined;
   let firstReplyPacketAt: number | undefined;
   let truncated = false;
+  let synthesisIncomplete = false;
   let wakeProducer: () => void = () => {};
   let wakeConsumer: () => void = () => {};
   let wakeCapacity: () => void = () => {};
@@ -534,6 +536,7 @@ export function createSpokenReplyPlayback(
         } catch (error) {
           if (!signal.aborted) log.warn("[VoicePlayback] Could not play synthesized audio", error);
         } finally {
+          if (audio.total === undefined || !audio.audible) synthesisIncomplete = true;
           synthesizing = undefined;
           if (pendingResume === audio) resolveResume();
           if (audio.played === audio.total && replay?.clause !== audio) audio.frames.length = 0;
@@ -663,6 +666,15 @@ export function createSpokenReplyPlayback(
     },
     get clauses() {
       return spokenClauses.length;
+    },
+    get fullyPlayed() {
+      return (
+        synthesisDone &&
+        !truncated &&
+        !synthesisIncomplete &&
+        spokenClauses.length > 0 &&
+        spokenClauses.every((clause) => clause.audible && clause.played >= clause.audible.end)
+      );
     },
     get truncated() {
       return truncated;

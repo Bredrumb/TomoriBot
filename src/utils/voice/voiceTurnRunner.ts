@@ -9,6 +9,7 @@ import { TranscriptionStreams, type StreamFinal, type TranscriptionProbe } from 
 import {
   checkTextQuotaForAdmission,
   enforceGlobalRateLimit,
+  enforceServerTriggerCooldownForAdmission,
   rejectOnMessageTriggerCooldown,
 } from "@/utils/chat/admissionGuards";
 import {
@@ -47,7 +48,8 @@ import {
 } from "@/utils/voice/spokenReplyPlayback";
 import { buildReminderData, type VoiceReminderRequest } from "@/utils/voice/voiceReminders";
 import { postVoiceTurnCaption } from "@/utils/voice/voiceTurnCaption";
-import type { VoiceGreeting } from "@/utils/voice/voiceJoinReadiness";
+import type { VoiceRelayOutcome, VoiceRelayRequest } from "@/utils/voice/voiceRelay";
+import type { BufferedVoiceLine } from "@/utils/voice/voiceJoinReadiness";
 import { findProviderRequestDeniedError } from "@/utils/provider/providerUsage";
 import { speechProviderDisplaySource, type TranscriptionTarget } from "@/utils/provider/speechEndpointResolver";
 import type { SimplifiedMessageForContext } from "@/utils/text/context/types";
@@ -83,12 +85,15 @@ import {
   stopVoiceSession,
   type QueuedVoiceTurn,
   type VoiceSession,
+  voiceCallParticipantNames,
+  voiceStmWriteSignal,
 } from "./voiceSession";
 
+const RELAY_WAIT_MS = 30_000;
 const MAX_TTS_SCRIPT_CHARS = 2000;
 const STT_CHUNK_FRAMES = 5;
 const OVERLAP_PAUSE_MS = 600;
-const NEWCOMER_GREETING_DELAY_MS = 1_000;
+const MEMBERSHIP_REPLY_DELAY_MS = 1_000;
 const OPENING_GRACE_MS = 1_000;
 const INTERRUPTIONS_BEFORE_REACTION = 3;
 const REMINDER_WAIT_DELAY_MS = 750;
@@ -115,6 +120,7 @@ interface MicrophoneTurn extends TurnState {
   detectedLanguage?: string;
   durationMs: number;
   inputAt: number;
+  lastSpeechPacketAt?: number;
   sttStartedAt?: number;
   sttDoneAt?: number;
   queuedAt: number;
@@ -132,13 +138,23 @@ interface MicrophoneTurn extends TurnState {
 }
 
 type TypedTurn = TurnState & QueuedVoiceTurn & { kind: "typed" };
-type NudgeTurn = TurnState & { kind: "nudge"; reason: "silence" | "arrival"; durationMs: 0 };
+type NudgeTurn = TurnState & { kind: "nudge"; reason: "silence" | "membership"; durationMs: 0 };
 type QueuedReminder = {
   request: VoiceReminderRequest;
   replyHeard: PromiseWithResolvers<string | null>;
 };
 type ReminderTurn = TurnState & QueuedReminder & { kind: "reminder"; durationMs: 0 };
-type ReplyTurn = MicrophoneTurn | TypedTurn | NudgeTurn | ReminderTurn;
+type RelayTurn = TurnState & {
+  kind: "relay";
+  request: VoiceRelayRequest;
+  outcome: PromiseWithResolvers<VoiceRelayOutcome>;
+  durationMs: 0;
+};
+type ReplyTurn = MicrophoneTurn | TypedTurn | NudgeTurn | ReminderTurn | RelayTurn;
+
+function hasSpeakerInput(turn: ReplyTurn): turn is MicrophoneTurn | TypedTurn {
+  return turn.kind === "mic" || turn.kind === "typed";
+}
 type VoiceInput = NonNullable<Awaited<ReturnType<typeof prepareVoiceInput>>>;
 type OpenStream = ReturnType<TranscriptionStreams["begin"]>;
 type StreamAttempt = StreamFinal | null | undefined;
@@ -207,7 +223,7 @@ function appendSpokenPersonaHistory(session: VoiceSession, persona: TomoriState,
 
 export function attachVoiceTurnRunner(
   session: VoiceSession,
-): (greeting: VoiceGreeting | undefined, persona: TomoriState) => void {
+): (greeting: BufferedVoiceLine | undefined, persona: TomoriState) => void {
   const openTurns = new Map<string, MicrophoneTurn>();
   const speakerControllers = new Map<string, AbortController>();
   const segmentTasks = new Map<string, Promise<void>>();
@@ -223,7 +239,9 @@ export function attachVoiceTurnRunner(
   const ready: MicrophoneTurn[] = [];
   const reminders: QueuedReminder[] = [];
   const newcomers = new Map<string, AbortSignal>();
-  let welcomeTimer: ReturnType<typeof setTimeout> | undefined;
+  const departures = new Map<string, symbol>();
+  let pendingRelay: { start(): void; cancel(): void } | undefined;
+  let membershipTimer: ReturnType<typeof setTimeout> | undefined;
   let continuation: ReplyTurn[] = [];
   let running: RunningVoiceReply | undefined;
   let sequence = 0;
@@ -250,11 +268,11 @@ export function attachVoiceTurnRunner(
     return controller.signal;
   }
 
-  function turnState(userId: string): TurnState {
+  function turnState(userId: string, signal = speakerSignal(userId)): TurnState {
     return {
       userId,
       quotaKey: SnowflakeUtil.generate().toString(),
-      signal: speakerSignal(userId),
+      signal,
       admitted: false,
       captioned: 0,
     };
@@ -339,7 +357,13 @@ export function attachVoiceTurnRunner(
         turns = [{ ...typed, ...state, kind: "typed" }];
       } else {
         const reminder = reminders.shift();
-        if (!reminder) return;
+        if (!reminder) {
+          if (canWelcomeNow()) {
+            if (pendingRelay) pendingRelay.start();
+            else scheduleMembershipReply();
+          }
+          return;
+        }
         turns = reminder.request.speakerIds.map((userId): ReminderTurn => {
           const state = turnState(userId);
           return {
@@ -359,11 +383,12 @@ export function attachVoiceTurnRunner(
   function startReply(turns: ReplyTurn[], controller = new AbortController()): void {
     const room = session.room;
     const first = turns[0];
-    const unprompted = first.kind === "nudge" || first.kind === "reminder";
+    const unprompted = !hasSpeakerInput(first);
     const reminder = first.kind === "reminder" ? first : undefined;
     const textSource = first.kind === "typed" ? first.textSource : undefined;
-    const onReminderAbort = () => controller.abort();
-    reminder?.request.signal.addEventListener("abort", onReminderAbort, { once: true });
+    const requestSignal = first.kind === "relay" || first.kind === "reminder" ? first.request.signal : undefined;
+    const onRequestAbort = () => controller.abort();
+    requestSignal?.addEventListener("abort", onRequestAbort, { once: true });
     const active: RunningVoiceReply = {
       turns,
       controller,
@@ -371,8 +396,10 @@ export function attachVoiceTurnRunner(
       playbackEnded: false,
       overlaps: new Set(),
     };
-    const arrivals =
-      first.kind === "reminder" || (first.kind === "nudge" && first.reason === "silence") ? [] : Array.from(newcomers);
+    const includeMembership =
+      first.kind !== "relay" && !reminder && !(first.kind === "nudge" && first.reason === "silence");
+    const arrivals = includeMembership ? Array.from(newcomers) : [];
+    const leaves = first.kind === "nudge" && first.reason === "membership" ? Array.from(departures) : [];
     const signal = active.controller.signal;
     signal.addEventListener("abort", () => active.commit.resolve(undefined), { once: true });
     commitReply(active);
@@ -388,6 +415,7 @@ export function attachVoiceTurnRunner(
         await processVoiceReply(session, active, {
           heardHistory,
           arrivals,
+          departureIds: leaves.map(([id]) => id),
           canStart: () => !hasSegmentsToSettle(),
           waitForOverlap: () => waitForSegments(signal, () => active.overlaps.size > 0),
         });
@@ -400,7 +428,10 @@ export function attachVoiceTurnRunner(
           else log.warn("Voice reply failed", error, { metadata: { guildId: session.guildId } });
         }
       } finally {
-        reminder?.request.signal.removeEventListener("abort", onReminderAbort);
+        requestSignal?.removeEventListener("abort", onRequestAbort);
+        if (first.kind === "relay") {
+          first.outcome.resolve(active.playback?.firstReplyPacketAt === undefined ? "unavailable" : "interrupted");
+        }
         reminder?.replyHeard.resolve(null);
         textSource?.outcome.resolve(
           active.playback?.firstReplyPacketAt !== undefined
@@ -423,12 +454,39 @@ export function attachVoiceTurnRunner(
         }
         if (!signal.aborted || active.playback?.firstReplyPacketAt !== undefined) {
           for (const [id, visit] of arrivals) if (newcomers.get(id) === visit) newcomers.delete(id);
+          for (const [id, event] of leaves) if (departures.get(id) === event) departures.delete(id);
         }
         for (const turn of turns) if (!isRetained(turn)) release(turn);
         drain();
       }
     })();
   }
+
+  session.onRelay = async (request) => {
+    if (pendingRelay || !request.canPlay() || !isVoiceRoomReady(session)) return "unavailable";
+    const outcome = Promise.withResolvers<VoiceRelayOutcome>();
+    const relay = {
+      start() {
+        pendingRelay = undefined;
+        startReply([{ ...turnState(request.userId, request.signal), kind: "relay", request, outcome, durationMs: 0 }]);
+      },
+      cancel() {
+        if (pendingRelay !== relay) return;
+        pendingRelay = undefined;
+        outcome.resolve("unavailable");
+      },
+    };
+    const timeout = setTimeout(relay.cancel, RELAY_WAIT_MS);
+    request.signal.addEventListener("abort", relay.cancel, { once: true });
+    pendingRelay = relay;
+    try {
+      drain();
+      return await outcome.promise;
+    } finally {
+      clearTimeout(timeout);
+      request.signal.removeEventListener("abort", relay.cancel);
+    }
+  };
 
   session.onReminder = async (request) => {
     if (request.signal.aborted || !isVoiceRoomReady(session)) return;
@@ -479,15 +537,34 @@ export function attachVoiceTurnRunner(
     startReply(turns, controller);
   }
 
+  function scheduleMembershipReply(): void {
+    if (membershipTimer || !(departures.size || newcomers.size) || !canWelcomeNow()) return;
+    membershipTimer = setTimeout(() => {
+      membershipTimer = undefined;
+      if (!canWelcomeNow() || !(departures.size || newcomers.size)) return;
+      const candidates = new Set(newcomers.keys());
+      if (departures.size) {
+        for (const id of session.room.members.keys()) if (isVoiceCallParticipant(session, id)) candidates.add(id);
+      }
+      if (candidates.size) startNudge([...candidates], "membership");
+      else departures.clear();
+    }, MEMBERSHIP_REPLY_DELAY_MS);
+  }
+
   session.onMemberJoin = (userId) => {
+    departures.delete(userId);
     if (!isVoiceCallParticipant(session, userId)) return;
     newcomers.set(userId, speakerSignal(userId));
-    if (welcomeTimer || !canWelcomeNow()) return;
-    welcomeTimer = setTimeout(() => {
-      welcomeTimer = undefined;
-      if (!newcomers.size || !canWelcomeNow()) return;
-      startNudge([...newcomers.keys()], "arrival");
-    }, NEWCOMER_GREETING_DELAY_MS);
+    scheduleMembershipReply();
+  };
+
+  session.onMemberLeave = (userId) => {
+    if (!Array.from(session.room.members.keys()).some((id) => isVoiceCallParticipant(session, id))) {
+      departures.clear();
+      return;
+    }
+    departures.set(userId, Symbol());
+    scheduleMembershipReply();
   };
 
   session.onSilence = () => {
@@ -845,6 +922,7 @@ export function attachVoiceTurnRunner(
           })
           .finally(() => {
             if (backchannel?.controller === controller) backchannel = undefined;
+            drain();
           });
       };
       if (delay > 0) backchannelTimer = setTimeout(start, Math.ceil(delay));
@@ -957,6 +1035,7 @@ export function attachVoiceTurnRunner(
         turn.detectedLanguage = result.detectedLanguage ?? undefined;
         turn.sttDoneAt = Math.max(turn.sttDoneAt ?? arrivedAt, arrivedAt);
         turn.inputAt = segment.lastPacketAt;
+        turn.lastSpeechPacketAt = segment.lastSpeechPacketAt;
         turn.durationMs += segment.durationMs;
         turn.segments.push(transcript);
         latestTranscript = turn;
@@ -997,7 +1076,9 @@ export function attachVoiceTurnRunner(
         if (running && running.playback?.firstPacketAt === undefined && !running.controller.signal.aborted) {
           if (running.committedAt !== undefined) {
             // A text handoff settles to text on interruption before playback, so a microphone turn cannot carry it.
-            continuation = running.turns.filter((input) => input.kind !== "typed" || !input.textSource);
+            continuation = running.turns.filter(
+              (input) => input.kind !== "relay" && (input.kind !== "typed" || !input.textSource),
+            );
             turn.replyContinuations++;
             running.controller.abort();
           } else if (running.turns.length === 1 && !running.turns.includes(turn)) {
@@ -1046,9 +1127,10 @@ export function attachVoiceTurnRunner(
 
   session.onReceiveReset = (userId) => {
     if (userId === undefined) {
-      clearTimeout(welcomeTimer);
-      welcomeTimer = undefined;
+      clearTimeout(membershipTimer);
+      membershipTimer = undefined;
       newcomers.clear();
+      departures.clear();
     } else newcomers.delete(userId);
     if (userId === undefined || backchannel?.userId === userId) cancelBackchannel();
     streams.close(userId);
@@ -1086,8 +1168,7 @@ export function attachVoiceTurnRunner(
         release(turn);
       }
     }
-    const kind = running?.turns[0].kind;
-    const unprompted = kind === "nudge" || kind === "reminder";
+    const unprompted = running && !hasSpeakerInput(running.turns[0]);
     if (running?.turns.some((turn) => turn.signal.aborted) && (!unprompted || running.speaker?.signal.aborted)) {
       if (!unprompted && userId !== undefined && running.playback?.firstPacketAt === undefined && !continuation.length)
         continuation = running.turns;
@@ -1096,6 +1177,7 @@ export function attachVoiceTurnRunner(
     for (const turn of continuation) if (turn.signal.aborted) release(turn);
     continuation = continuation.filter((turn) => !turn.signal.aborted);
     if (userId === undefined) {
+      pendingRelay?.cancel();
       for (const { replyHeard } of reminders.splice(0)) replyHeard.resolve(null);
       running = undefined;
     } else {
@@ -1104,16 +1186,13 @@ export function attachVoiceTurnRunner(
     notifySegmentProgress();
   };
 
-  return (greeting, persona) => {
-    if (!greeting || !isVoiceRoomReady(session) || sequence || session.player.state.status !== AudioPlayerStatus.Idle)
-      return;
-    const room = session.room;
-    const controller = new AbortController();
-    backchannel = { controller };
-    const signal = AbortSignal.any([room.controller.signal, controller.signal]);
-    const { text, frames, audible } = greeting;
+  async function playBufferedLine(
+    { text, frames, audible }: BufferedVoiceLine,
+    persona: TomoriState,
+    signal: AbortSignal,
+  ): Promise<void> {
     let played = audible.start;
-    const storeGreeting = () => {
+    const storeHeardLine = () => {
       const heard = heardCaptionPrefix(text, played, audible);
       if (heard)
         appendSpokenPersonaHistory(
@@ -1123,21 +1202,31 @@ export function attachVoiceTurnRunner(
           played >= audible.end ? heard : `${heard}\n${PLAYBACK_STOPPED_MARKER}`,
         );
     };
-    signal.addEventListener("abort", storeGreeting, { once: true });
-    void playVoiceAudioFrames(session, frames, signal, {
-      onPacketDispatched: (packet) => {
-        if (packet === frames[played]) played++;
-      },
-    })
-      .catch((error: unknown) => {
-        if (!signal.aborted)
-          log.warn("Voice greeting playback failed", error, { metadata: { guildId: session.guildId } });
-      })
-      .finally(() => {
-        signal.removeEventListener("abort", storeGreeting);
-        if (!signal.aborted) storeGreeting();
-        if (backchannel?.controller === controller) backchannel = undefined;
+    signal.addEventListener("abort", storeHeardLine, { once: true });
+    try {
+      await playVoiceAudioFrames(session, frames, signal, {
+        onPacketDispatched(packet) {
+          if (packet === frames[played]) played++;
+        },
       });
+    } catch (error) {
+      if (!signal.aborted) log.warn("Voice playback failed", error, { metadata: { guildId: session.guildId } });
+    } finally {
+      signal.removeEventListener("abort", storeHeardLine);
+      if (!signal.aborted) storeHeardLine();
+    }
+  }
+
+  return (greeting, persona) => {
+    if (!greeting || !isVoiceRoomReady(session) || sequence || session.player.state.status !== AudioPlayerStatus.Idle)
+      return;
+    const controller = new AbortController();
+    backchannel = { controller };
+    const signal = AbortSignal.any([session.room.controller.signal, controller.signal]);
+    void playBufferedLine(greeting, persona, signal).finally(() => {
+      if (backchannel?.controller === controller) backchannel = undefined;
+      drain();
+    });
   };
 }
 
@@ -1331,7 +1420,7 @@ async function prepareVoiceInput(
   const routes = await resolveVoiceTurnRoutes({
     persona: { ...mainPersona, persona_id: personaId },
     channel: voiceChannel,
-    userId: reminder ? (reminder.created_by_user_id ?? null) : userId,
+    userId: turn.kind === "relay" ? null : reminder ? (reminder.created_by_user_id ?? null) : userId,
     needsTranscription: microphone,
   });
   if (!(await canTrigger())) return;
@@ -1347,8 +1436,7 @@ async function prepareVoiceInput(
       | ElevenLabsVoiceFailure,
     replySignal = signal,
   ) => {
-    if (textSource || turn.kind === "nudge" || turn.kind === "reminder" || replySignal.aborted || !(await canTrigger()))
-      return;
+    if (textSource || !hasSpeakerInput(turn) || replySignal.aborted || !(await canTrigger())) return;
     const notice = await sendChannelMessageOnce(
       voiceChannel,
       {
@@ -1415,6 +1503,7 @@ async function prepareVoiceInput(
   return {
     speaker,
     userId,
+    locale,
     isCurrentSpeaker,
     canTrigger,
     canPublish,
@@ -1432,11 +1521,13 @@ async function processVoiceReply(
   {
     canStart,
     arrivals,
+    departureIds,
     waitForOverlap,
     heardHistory,
   }: {
     canStart: () => boolean;
     arrivals: [string, AbortSignal][];
+    departureIds: string[];
     waitForOverlap: () => Promise<void>;
     heardHistory: WeakMap<SimplifiedMessageForContext, SimplifiedMessageForContext>;
   },
@@ -1460,7 +1551,7 @@ async function processVoiceReply(
           userId,
           signal: AbortSignal.any([signal, visit]),
           kind: "nudge",
-          reason: "arrival",
+          reason: "membership",
         },
         turnSeq,
       );
@@ -1475,7 +1566,7 @@ async function processVoiceReply(
     turn.context ??= await prepareVoiceInput(session, turn, turnSeq);
     if (turn.context && (await turn.context.canTrigger())) {
       prepared.push({ turn, context: turn.context, quotaKey });
-      if (turn.kind === "nudge" || turn.kind === "reminder") break;
+      if (!hasSpeakerInput(turn)) break;
     }
   }
   const primary = prepared.at(-1);
@@ -1484,7 +1575,8 @@ async function processVoiceReply(
   active.speaker = turn;
   const checkIn = turn.kind === "nudge" && turn.reason === "silence";
   const reminder = turn.kind === "reminder" ? turn.request.reminder : undefined;
-  const unprompted = turn.kind === "nudge" || turn.kind === "reminder";
+  const relay = turn.kind === "relay" ? turn.request : undefined;
+  const unprompted = !hasSpeakerInput(turn);
   const canUseTools = !unprompted && !room.minimal;
   if (unprompted) {
     active.turns = [turn];
@@ -1500,7 +1592,7 @@ async function processVoiceReply(
     ...collectPersonaNameAliases(mainPersona, mainPersona.persona_nickname),
   ];
   const inputs = prepared.flatMap(({ turn, context }) => {
-    if (turn.kind === "nudge" || turn.kind === "reminder") return [];
+    if (!hasSpeakerInput(turn)) return [];
     const transcript =
       turn.kind === "typed"
         ? turn.transcript
@@ -1525,6 +1617,18 @@ async function processVoiceReply(
   turn.channelPost ??= {};
   if (textSource) textSource.channelPost = turn.channelPost;
   const trigger = last?.anchor ?? createLocalTurnAnchor(voiceChannel, speaker.user, "");
+  if (
+    relay?.requiresServerCooldown &&
+    !(await enforceServerTriggerCooldownForAdmission({
+      serverDiscId: session.guildId,
+      cooldownUserDiscId: turn.userId,
+      message: trigger,
+      tomoriState: mainPersona,
+      locale: context.locale,
+      notifyUser: false,
+    }))
+  )
+    return;
   const detectedLanguage = turn.kind === "mic" ? turn.detectedLanguage?.toLowerCase().split(/[-_]/u)[0] : undefined;
   const clipLanguage = !detectedLanguage
     ? voiceTurnScript(trigger.content)
@@ -1548,7 +1652,7 @@ async function processVoiceReply(
   const filterHistoryLabels = createSpokenNameLabelFilter(speakerNames, expression.irodoriV5);
   const promptHistory = callHistory.flatMap((entry) => {
     if (entry.id === last?.utterance.id) return [];
-    if (entry.authorType !== "persona" || !entry.content || !/[:：]/u.test(entry.content)) return [entry];
+    if (entry.authorType !== "persona" || !entry.content || !/[:ï¼š]/u.test(entry.content)) return [entry];
     const filter =
       entry.authorName === mainPersona.persona_nickname
         ? filterHistoryLabels
@@ -1559,8 +1663,22 @@ async function processVoiceReply(
   });
   if (last) promptHistory.push({ ...last.utterance, id: trigger.id });
   const publishText = await canPublish();
-  const standaloneWelcome = turn.kind === "nudge" && turn.reason === "arrival";
-  if (standaloneWelcome) await arrivalChecks;
+  const membershipReply = turn.kind === "nudge" && turn.reason === "membership";
+  if (membershipReply) await arrivalChecks;
+  const departureChecks = departureIds.map(async (id) => {
+    const member = voiceChannel.guild.members.cache.get(id);
+    if (!member || member.voice.channelId === room.channelId) return;
+    const [privacy, blocked] = await Promise.all([
+      voiceHistoryPrivacy(session.guildId, id),
+      getCachedBlacklistStatus(session.guildId, id),
+    ]);
+    if (privacy !== PrivacyLevel.FULL && !blocked) return member;
+  });
+  const departed = departureChecks.length
+    ? (await Promise.all(departureChecks)).filter(
+        (member): member is NonNullable<typeof member> => !!member && member.voice.channelId !== room.channelId,
+      )
+    : [];
   if (signal.aborted || !isCurrentSpeaker()) return;
   const welcomeMembers = admittedArrivals.flatMap((arrival) =>
     arrival.speaker.id !== turn.userId && arrival.isCurrentSpeaker() ? [arrival.speaker] : [],
@@ -1571,12 +1689,14 @@ async function processVoiceReply(
   ) {
     welcomeMembers.push(speaker);
   }
+  if (membershipReply && !welcomeMembers.length && !departed.length) return;
   const tag = `guild=${session.guildId} turn=${turnSeq} user=${turn.userId}`;
   const timing: VoiceTurnTiming | undefined =
     diagnostics && !unprompted
       ? {
           input: turn.kind,
           inputAt: turn.kind === "mic" ? turn.inputAt : turn.queuedAt,
+          lastSpeechPacketAt: turn.kind === "mic" ? turn.lastSpeechPacketAt : undefined,
           queuedAt: turn.queuedAt,
           startedAt,
           sttStartedAt: turn.kind === "mic" ? turn.sttStartedAt : undefined,
@@ -1593,7 +1713,7 @@ async function processVoiceReply(
   let voiceFailure: ElevenLabsVoiceFailure | undefined;
   const channelLookAudiences: Array<() => boolean> = [];
   const canDispatch = () => {
-    if (standaloneWelcome && !isVoiceCallParticipant(session, turn.userId)) {
+    if ((relay && !relay.canPlay()) || (membershipReply && !isVoiceCallParticipant(session, turn.userId))) {
       playbackController.abort();
       return false;
     }
@@ -1669,7 +1789,7 @@ async function processVoiceReply(
         memoryEligible.push(privacy === PrivacyLevel.MINIMAL);
         if (privacy !== PrivacyLevel.FULL) stmInputs.push(utterance);
       }
-      recordHeardReply = memoryEligible.every(Boolean);
+      recordHeardReply = !relay && memoryEligible.every(Boolean);
       if (signal.aborted) return false;
       if (last) room.lookupResults.advance(personaId, last.utterance.id);
       turn.admittedServerText = text.credentials.source === "server";
@@ -1753,7 +1873,7 @@ async function processVoiceReply(
     const reply = appendSpokenPersonaHistory(session, mainPersona, captionId ?? `${trigger.id}-reply`, heard);
     heardReply = reply;
     for (const entry of stmInputs) heardHistory.set(entry, entry);
-    if (stmInputs.length === inputs.length) heardHistory.set(reply, reply);
+    if (!relay && stmInputs.length === inputs.length) heardHistory.set(reply, reply);
     if (recordHeardReply) {
       session.memoryTranscript.append({
         kind: "persona",
@@ -1761,10 +1881,17 @@ async function processVoiceReply(
         channel: voiceChannel,
         name: mainPersona.persona_nickname,
         content: heard,
-        speakerIds: [...new Set([...inputs.map(({ turn }) => turn.userId), ...welcomeMembers.map(({ id }) => id)])],
+        speakerIds: [
+          ...new Set([
+            ...inputs.map(({ turn }) => turn.userId),
+            ...welcomeMembers.map(({ id }) => id),
+            ...departed.map(({ id }) => id),
+          ]),
+        ],
       });
     }
     replyHeard.resolve(heard);
+    if (complete && turn.kind === "relay" && !playbackError && playback.fullyPlayed) turn.outcome.resolve("spoken");
     if (complete && turn.kind === "reminder") turn.replyHeard.resolve(heard);
   };
   const finishGeneration = () => {
@@ -1804,6 +1931,11 @@ async function processVoiceReply(
       isFromQueue: false,
       isManuallyTriggered: true,
       ...text.invocation,
+      ...(relay && {
+        skipLock: relay.sourceChannelId === voiceChannel.id,
+        borrowsTriggerMessage: true,
+        suppressSelfReply: true,
+      }),
       impersonatedUserId: turn.userId,
       selectedPersonaId: personaId,
       shouldSurfaceUserErrors: false,
@@ -1823,6 +1955,20 @@ async function processVoiceReply(
       }),
       injectedContextItems: [
         ...(textSource?.injectedContextItems ?? []),
+        ...(relay
+          ? [
+              systemContextItem([
+                `Discord member ${JSON.stringify(speaker.displayName)} sent a request from ${relay.sourceChannelName ? `the text channel ${JSON.stringify(relay.sourceChannelName)}` : "text chat"}.`,
+                `People listening in the call: ${JSON.stringify(voiceCallParticipantNames(session))}.`,
+                "Respond aloud to the people in this call in your own voice. The following text is the sender's request.",
+              ]),
+              {
+                role: "user" as const,
+                metadataTag: ContextItemTag.DIALOGUE_HISTORY,
+                parts: [{ type: "text" as const, text: JSON.stringify(relay.text) }],
+              },
+            ]
+          : []),
         {
           ...systemContextItem([
             spokenExpressionPrompt(expression),
@@ -1835,6 +1981,14 @@ async function processVoiceReply(
               systemContextItem([
                 `New arrivals in the voice call (Discord display names): ${welcomeMembers.map((member) => JSON.stringify(member.displayName)).join(", ")}.`,
                 "Greet them briefly in character as part of your reply.",
+              ]),
+            ]
+          : []),
+        ...(departed.length
+          ? [
+              systemContextItem([
+                `Just left the voice call (Discord display names): ${departed.map((member) => JSON.stringify(member.displayName)).join(", ")}.`,
+                "React briefly in character to the people still here. The people who left cannot hear you.",
               ]),
             ]
           : []),
@@ -1867,8 +2021,9 @@ async function processVoiceReply(
                     stmInputs.length === inputs.length && !channelLookAudiences.length && !signal.aborted,
                 }
               : undefined,
+          stmWriteSignal: voiceStmWriteSignal(voiceChannel),
           selectStmHistory: async (messages) => {
-            if (stmInputs.length !== inputs.length) return null;
+            if (relay || stmInputs.length !== inputs.length) return null;
             const eligible = await Promise.all(
               inputs.map(async ({ turn }) => {
                 if (await getCachedBlacklistStatus(session.guildId, turn.userId)) return false;
@@ -2072,6 +2227,7 @@ async function processVoiceReply(
               sharedReply: true,
               input: input.kind,
               inputAt: input.kind === "mic" ? input.inputAt : input.queuedAt,
+              lastSpeechPacketAt: input.kind === "mic" ? input.lastSpeechPacketAt : undefined,
               queuedAt: input.queuedAt,
               sttStartedAt: input.kind === "mic" ? input.sttStartedAt : undefined,
               sttDoneAt: input.kind === "mic" ? input.sttDoneAt : undefined,

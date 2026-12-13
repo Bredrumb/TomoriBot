@@ -166,7 +166,9 @@ export function encodeVoicePcmToOpusFrames(pcmStereo: Int16Array): Buffer[] {
 
 async function openVoiceDecoder(format: SpeechAudioFormat, signal: AbortSignal) {
   const input =
-    format.codec === "pcm16" ? ["-f", "s16le", "-ar", String(format.sampleRate), "-ac", "1"] : ["-f", "mp3"];
+    format.codec === "mp3"
+      ? ["-f", "mp3"]
+      : ["-f", format.codec === "pcm16" ? "s16le" : "f32le", "-ar", String(format.sampleRate), "-ac", "1"];
   const args = [
     "-hide_banner",
     "-loglevel",
@@ -217,7 +219,9 @@ async function* voiceAudioInput(
     bytes += chunk.byteLength;
     yield chunk;
   }
-  if (format.codec === "pcm16" && bytes % 2 !== 0) throw new Error("Stream ended with a partial PCM sample");
+  if (format.codec !== "mp3" && bytes % (format.codec === "pcm16" ? 2 : 4) !== 0) {
+    throw new Error("Stream ended with a partial PCM sample");
+  }
 }
 
 export function createVoiceAudioConsumer(

@@ -145,7 +145,7 @@ async function admitLiveInput(
     ++call.turnSeq,
   );
   if (!access || access.personaId !== personaId || !(await livePayerUnchanged(credential))) {
-    stopVoiceSession(call.guildId, call);
+    if (current()) stopVoiceSession(call.guildId, call);
     return false;
   }
   if (!current()) return false;
@@ -249,27 +249,42 @@ export async function joinGeminiLiveRoom(
   const stop = () => {
     if (session) stopVoiceSession(guild.id, session);
   };
-  const live = await openGeminiLive(credential, instructions, persona.gemini_live_voice_name ?? undefined, signal, {
-    diagnostics,
-    audio: (pcm) => {
-      const reply = diagnostics?.audio(pcm.length);
-      modelSpeaking = true;
-      if (!discardModelTurn && listening && session && isVoiceRoomReady(session)) playback?.append(pcm, reply);
-    },
-    interrupt: () => {
-      diagnostics?.interrupted();
-      modelSpeaking = false;
-      discardModelTurn = false;
-      playback?.interrupt();
-    },
-    complete: () => {
-      modelSpeaking = false;
-      discardModelTurn = false;
-      playback?.finish(diagnostics?.activeReply);
-    },
-    closed: stop,
-  }).catch((error: unknown) => (error instanceof GeminiLiveSetupError ? error.issue : ("live_failed" as const)));
-  if (typeof live === "string") return [live];
+  type LiveSocket = Awaited<ReturnType<typeof openGeminiLive>>;
+  let live: LiveSocket;
+  const openConversation = async (socketSignal: AbortSignal) => {
+    let socket: LiveSocket | undefined;
+    socket = await openGeminiLive(credential, instructions, persona.gemini_live_voice_name ?? undefined, socketSignal, {
+      diagnostics,
+      audio: (pcm) => {
+        if (socket !== live) return;
+        const reply = diagnostics?.audio(pcm.length);
+        modelSpeaking = true;
+        if (!discardModelTurn && listening && session && isVoiceRoomReady(session)) playback?.append(pcm, reply);
+      },
+      interrupt: () => {
+        if (socket !== live) return;
+        diagnostics?.interrupted();
+        modelSpeaking = false;
+        discardModelTurn = false;
+        playback?.interrupt();
+      },
+      complete: () => {
+        if (socket !== live) return;
+        modelSpeaking = false;
+        discardModelTurn = false;
+        playback?.finish(diagnostics?.activeReply);
+      },
+      closed: () => {
+        if (socket && socket === live) stop();
+      },
+    });
+    return socket;
+  };
+  try {
+    live = await openConversation(signal);
+  } catch (error) {
+    return [error instanceof GeminiLiveSetupError ? error.issue : "live_failed"];
+  }
   try {
     const latest = await check();
     const privacy = await checkVoiceJoinPrivacy(room, member.id);
@@ -290,8 +305,9 @@ export async function joinGeminiLiveRoom(
       client: room.client,
       voiceChannel: room,
       signal,
-      diagnostics: !!diagnostics,
+      diagnosticsEnabled: !!diagnostics,
       minimal: true,
+      stay: false,
       members: privacy.levels,
     });
     session = call;
@@ -316,17 +332,26 @@ export async function joinGeminiLiveRoom(
       flushing: boolean;
     };
     let input: Burst | undefined;
-    let admitting = false;
+    let admitting: LiveSocket | undefined;
+    let refreshing = false;
     const admit = async (send: (canTrigger: () => Promise<boolean>) => boolean) => {
       if (!current() || admitting) return false;
-      admitting = true;
+      const socket = live;
+      admitting = socket;
       try {
-        return await admitLiveInput(call, member.id, persona.persona_id, credential, current, send);
+        return await admitLiveInput(
+          call,
+          member.id,
+          persona.persona_id,
+          credential,
+          () => socket === live && current(),
+          send,
+        );
       } catch (error) {
         log.warn("Gemini Live speaker admission failed", error, { serverId: persona.server_id });
         return false;
       } finally {
-        admitting = false;
+        if (admitting === socket) admitting = undefined;
       }
     };
     const audio = (frames: Buffer[], timing: Burst["timing"]) => {
@@ -349,8 +374,9 @@ export async function joinGeminiLiveRoom(
       burst.flushing = true;
       try {
         while (burst.pending.length && (burst.ended || burst.pending.length >= INPUT_BATCH_PACKETS)) {
-          if (!(await burst.check()) || (await getCachedBlacklistStatus(guild.id, member.id)) || !current())
-            return stop();
+          const allowed = (await burst.check()) && !(await getCachedBlacklistStatus(guild.id, member.id));
+          if (input !== burst) return;
+          if (!allowed || !current()) return stop();
           audio(burst.pending.splice(0), burst.timing);
         }
         if (burst.ended) {
@@ -359,6 +385,7 @@ export async function joinGeminiLiveRoom(
           input = undefined;
         }
       } catch (error) {
+        if (input !== burst) return;
         log.warn("Gemini Live microphone stream stopped", error, { serverId: persona.server_id });
         stop();
       } finally {
@@ -372,6 +399,43 @@ export async function joinGeminiLiveRoom(
     };
     call.live = {
       speakerId: member.id,
+      async refresh() {
+        if (refreshing || !listening || !isVoiceRoomReady(call) || !solo()) return false;
+        refreshing = true;
+        try {
+          const access = await check();
+          if (
+            access.sendBlock ||
+            access.issues.length ||
+            access.context?.persona.persona_id !== persona.persona_id ||
+            !(await livePayerUnchanged(credential)) ||
+            !solo() ||
+            !isVoiceRoomReady(call)
+          )
+            return false;
+          const fresh = await openConversation(call.room.controller.signal);
+          if (fresh.closed || !solo() || !isVoiceRoomReady(call)) {
+            fresh.close();
+            return false;
+          }
+          const previous = live;
+          live = fresh;
+          previous.close();
+          clearTimeout(pause);
+          input = undefined;
+          admitting = undefined;
+          playback?.interrupt();
+          modelSpeaking = false;
+          discardModelTurn = false;
+          diagnostics?.resetConversation();
+          return true;
+        } catch (error) {
+          log.warn("Gemini Live refresh failed", error, { serverId: persona.server_id });
+          return false;
+        } finally {
+          refreshing = false;
+        }
+      },
       packet(frame) {
         if (!current() || (admitting && !input) || frame.equals(OPUS_SILENCE_FRAME)) return;
         clearTimeout(pause);
@@ -401,7 +465,7 @@ export async function joinGeminiLiveRoom(
           if (burst.ended) endInput();
           return true;
         }).then((ok) => {
-          if (!ok) stop();
+          if (!ok && input === burst) stop();
         });
       },
       say: (text) => {

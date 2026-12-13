@@ -132,7 +132,7 @@ class ToolRegistryImpl implements ToolRegistryInterface {
   async getAvailableToolsWithMCP(
     provider: string,
     stateForContext: ToolStateForContext,
-    streamingContext?: Pick<StreamingContext, "spokenTurn">,
+    streamingContext?: Pick<StreamingContext, "spokenTurn" | "voiceRelay">,
   ): Promise<AvailableToolsWithMCP> {
     return getAvailableToolsWithMCPFromRegistry(this.tools.values(), provider, stateForContext, streamingContext);
   }
@@ -454,7 +454,7 @@ export async function requiresFollowUp(functionName: string, serverId?: number):
 export async function getAvailableToolsWithMCP(
   provider: string,
   stateForContext: ToolStateForContext,
-  streamingContext?: Pick<StreamingContext, "spokenTurn">,
+  streamingContext?: Pick<StreamingContext, "spokenTurn" | "voiceRelay">,
 ): Promise<AvailableToolsWithMCP> {
   return ToolRegistry.getAvailableToolsWithMCP(provider, stateForContext, streamingContext);
 }

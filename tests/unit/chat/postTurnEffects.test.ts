@@ -230,7 +230,12 @@ describe("post-turn memory persistence", () => {
     }
   });
 
-  it.each([true, false])("keeps playback out of the STM write queue (heard=%p)", async (plays) => {
+  it.each([
+    "heard",
+    "unheard",
+    "refreshed",
+    "refreshed during hydration",
+  ])("keeps playback out of the STM write queue (%s)", async (outcome) => {
     const { context } = makeContext({ shouldSurfaceUserErrors: false });
     const persona = createPersona({ config: { short_term_memory_enabled: true } });
     const serverId = "1400000000000000001";
@@ -255,7 +260,12 @@ describe("post-turn memory persistence", () => {
     });
     Object.assign(context.turn, { requestSnapshot: { triggererPrivacyLevel: PrivacyLevel.MINIMAL } });
     const playback = Promise.withResolvers<string | null>();
-    context.streamingContext.spokenTurn = createSpokenTurn({ history, replyHeard: playback.promise });
+    const stmWrites = new AbortController();
+    context.streamingContext.spokenTurn = createSpokenTurn({
+      history,
+      replyHeard: playback.promise,
+      stmWriteSignal: stmWrites.signal,
+    });
     const result: GenerationTurnResult = {
       status: "completed",
       streamResults: [],
@@ -291,9 +301,11 @@ describe("post-turn memory persistence", () => {
       summarize.mockClear();
 
       const heard = "Take the trail\n[System: the speaker interrupted here.]";
-      playback.resolve(plays ? heard : null);
+      if (outcome === "refreshed") stmWrites.abort();
+      if (outcome === "refreshed during hydration") warm.mockImplementationOnce(async () => stmWrites.abort());
+      playback.resolve(outcome === "unheard" ? null : heard);
       await Bun.sleep(0);
-      if (plays) {
+      if (outcome === "heard") {
         expect(store).toHaveBeenCalledTimes(1);
         const storedReplies = store.mock.calls[0][2].filter((entry) => entry.role === "model");
         expect(storedReplies.map(({ content }) => content)).toEqual([heard]);

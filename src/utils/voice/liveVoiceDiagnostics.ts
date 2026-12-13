@@ -77,10 +77,19 @@ export class LiveVoiceDiagnostics {
   ) {}
 
   setup(model: string, connectingAt: number, socketOpenAt: number) {
+    if (this.setupAt !== undefined) return;
     this.model = model;
     this.connectingAt = connectingAt;
     this.socketOpenAt = socketOpenAt;
     this.setupAt = performance.now();
+  }
+
+  resetConversation(): void {
+    this.nextInput = undefined;
+    this.ambiguousInput = false;
+    this.continuing = false;
+    this.activeReply = undefined;
+    this.shutdownNotice = undefined;
   }
 
   startInput(kind: InputTiming["kind"]): InputTiming {

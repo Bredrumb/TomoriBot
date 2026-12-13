@@ -1,0 +1,87 @@
+import { expect, test } from "bun:test";
+import { synthesizeSpeechViaOpenAICompatibleTts } from "@/providers/custom/styles/ttsOpenAICompatibleAdapter";
+import { customEndpointSchema } from "@/types/db/schema";
+import { createVoiceAudioConsumer } from "@/utils/voice/audio";
+import { useEnvSandbox } from "../../helpers/env";
+import { createSpeechWav } from "../../helpers/speechAudio";
+
+useEnvSandbox(["ALLOW_PRIVATE_NETWORK"]);
+
+test("streams ZONOS audio to Opus during synthesis and requests WAV for attachments", async () => {
+  const releaseTail = Promise.withResolvers<void>();
+  const formats: unknown[] = [];
+  const sampleRate = 44_100;
+  const pcm = Buffer.alloc(sampleRate * 4);
+  for (let sample = 0; sample < sampleRate; sample++) {
+    pcm.writeFloatLE(0.3 * Math.sin((2 * Math.PI * 440 * sample) / sampleRate), sample * 4);
+  }
+  const wav = createSpeechWav();
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    async fetch(request) {
+      const body = await request.json();
+      formats.push(body.response_format);
+      if (body.response_format !== "pcm")
+        return new Response(new Uint8Array(wav), { headers: { "Content-Type": "audio/wav" } });
+      return new Response(
+        new ReadableStream({
+          async start(stream) {
+            stream.enqueue(new Uint8Array(pcm.subarray(0, 57)));
+            stream.enqueue(new Uint8Array(pcm.subarray(57, pcm.length / 2)));
+            await releaseTail.promise;
+            stream.enqueue(new Uint8Array(pcm.subarray(pcm.length / 2)));
+            stream.close();
+          },
+        }),
+        {
+          headers: {
+            "Content-Type": "audio/pcm",
+            "X-Audio-Format": "float32",
+            "X-Audio-Sample-Rate": String(sampleRate),
+            "X-Audio-Channels": "1",
+          },
+        },
+      );
+    },
+  });
+  process.env.ALLOW_PRIVATE_NETWORK = server.url.host;
+  const endpoint = customEndpointSchema.parse({
+    connection_id: 1,
+    label: "Local speech",
+    capability: "speech",
+    api_style: "openai-compatible-tts",
+    endpoint_url: server.url.origin,
+    model_name: "zonos3",
+  });
+  const request = { endpoint, endpointApiKey: "", voiceName: "fixture-voice", script: "Hello there." };
+  let audible = false;
+  const consumeAudio = createVoiceAudioConsumer(async (_frame, _signal, isAudible) => {
+    if (isAudible) {
+      audible = true;
+      releaseTail.resolve();
+    }
+  });
+  try {
+    const streamed = await synthesizeSpeechViaOpenAICompatibleTts({
+      ...request,
+      consumeAudio,
+      abortSignal: AbortSignal.timeout(3_000),
+    });
+    const attachment = await synthesizeSpeechViaOpenAICompatibleTts(request);
+    const other = await synthesizeSpeechViaOpenAICompatibleTts({
+      ...request,
+      endpoint: { ...endpoint, model_name: "another-model" },
+      consumeAudio,
+    });
+    expect(formats).toEqual(["pcm", "wav", "wav"]);
+    expect(audible).toBe(true);
+    expect(streamed.success).toBe(true);
+    expect(streamed.audioBuffer).toBeUndefined();
+    expect(attachment.audioBuffer).toEqual(wav);
+    expect(other.audioBuffer).toEqual(wav);
+  } finally {
+    releaseTail.resolve();
+    server.stop(true);
+  }
+});

@@ -1,5 +1,11 @@
 export default {
   tools: {
+    relay_to_vc: {
+      unavailable: `Não consigo transmitir uma mensagem para essa chamada agora.`,
+      wrong_room: `Esse canal não corresponde de forma única ao meu canal de voz atual.`,
+      interrupted: `A reprodução não terminou. As pessoas no canal podem ter ouvido parte da mensagem.`,
+      attempted: `Já tentei transmitir uma mensagem para esta solicitação.`,
+    },
     interact_with_channel: {
       channel_not_found: "Não encontrei um canal com esse nome. Como ele se chama?",
       similar_channels: "Alguns canais têm nomes parecidos. Qual deles você quis dizer?",

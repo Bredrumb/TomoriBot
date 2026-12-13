@@ -23,6 +23,12 @@ export default {
         "Cross-channel tools cannot target private channels or channels whose visibility cannot be verified. Ask me in that channel instead.",
       unavailable: `The tool \`{tool}\` is unavailable under the current settings, model capabilities, or bot permissions.`,
     },
+    relay_to_vc: {
+      unavailable: "I can’t relay a message to that call right now.",
+      wrong_room: "That channel does not uniquely match my current voice channel.",
+      interrupted: "Playback did not finish. The room may have heard part of the message.",
+      attempted: "I already attempted a relay for this request.",
+    },
     interact_with_channel: {
       channel_not_found: "I couldn’t find a channel by that name. What was it called?",
       similar_channels: "A few channels sound like that. Which one did you mean?",

@@ -11,6 +11,12 @@ into words the persona can use to answer.
 ## Talk in a voice channel
 <!-- anchor: talk-in-a-voice-channel -->
 
+If the persona starts repeating herself or giving odd replies, run `/voice refresh` while you're in the call.
+She drops the earlier conversation, including her opening greeting, and waits for you to speak or type again.
+It also clears the voice channel's short-term memory, including exchanges that other text chats could recall.
+The command posts a public confirmation where you run it.
+The server blacklist blocks both `/voice refresh` and `/voice leave`, even for moderators.
+
 ### Talk one-on-one with Gemini Live
 
 Join a voice channel by yourself and choose `Live` in `/voice join`. Gemini hears your microphone
@@ -56,9 +62,9 @@ server keys are allowed, personal failures can fall back according to your perso
 
 ### Start, move, or end a call
 
-Join a regular server voice channel and choose `Default` or `Minimal` in `/voice join`. You can run the command
-in another channel. Its setup reply is private and lists anything you need to fix. Stay in the voice channel
-while TomoriBot checks and warms the reply, transcription, and speech models. Hosted warm-up can
+Choose `Default` or `Minimal` in `/voice join`. Select a `channel` to send TomoriBot there, even from outside voice.
+If you leave it blank, stay in your current voice channel until setup finishes. TomoriBot skips the opening greeting
+when the destination has no human listeners. She still checks the reply, transcription, and speech models. Hosted warm-up can
 use provider quota or credit. The private reply tells you when TomoriBot is ready and whether
 the call uses transcripts, minimal mode, or latency diagnostics.
 
@@ -70,9 +76,9 @@ Once TomoriBot is ready, you can talk without a wake word or type with `/voice s
 call. While TomoriBot is busy, the newest eligible `/voice say` request waits. Channel rules and
 server blocks apply.
 
-When someone joins a quiet call, the persona greets them by name. If you speak first or join
-during a conversation, she can welcome you as part of her next reply. You can interrupt a
-spoken greeting the same way you interrupt any reply.
+When someone joins, the persona greets them. When someone leaves, she reacts in character if
+anyone is still listening. If people are talking, she waits for a break to react to a departure.
+You can interrupt her as usual.
 
 If anyone in the room uses `Full` privacy, TomoriBot declines the call. If someone with `Full`
 privacy joins an active call, TomoriBot leaves. People with `Partial` privacy can participate.
@@ -94,6 +100,14 @@ restricted channel history.
 If the answer cannot play, she replies in the original channel. People outside the call can still
 chat with her by text. She can tell them she is in a call, and keeps private rooms and their
 participants unnamed.
+
+When you are outside every voice channel in the server, you can ask the main persona to pass
+a message to her call. For example, "Mirri, tell the people in your call that dinner is ready."
+She gets your request and display name, along with the source channel name when it is public.
+She uses the conversation in the call to choose her words. This works in Default and Minimal calls
+with Cross-Channel Messaging enabled and server-funded voice replies available. You need permission
+to join and speak in the room. If the room is busy, she waits for a gap. Her reply in text tells
+you whether she finished speaking.
 
 Ask the persona to look something up during a call when the server allows web search and the reply
 model supports tools. The persona can search the web and read pages, and may say a short line while it
@@ -144,15 +158,21 @@ without those examples. Voice chat leaves saved rewards and punishments out of i
 In both modes, the greeting and spoken replies request thinking off. Models that require thinking
 use their lowest available effort. Typed chat still uses your saved thinking level.
 
-TomoriBot leaves automatically after five minutes with only bots in the channel. Silent or muted people still count as participants.
+Use `stay:true` when joining in Default or Minimal mode to keep TomoriBot connected after everyone
+leaves. Moves keep this setting unless you set `stay` explicitly. With the default `stay:false`,
+the bot leaves after five minutes with only bots in the channel. Silent or muted people still
+count as participants. With either setting, TomoriBot can resume the conversation after a
+temporary network outage if Discord still shows it in the same room. It checks everyone's
+privacy again before listening.
 After an hour without conversation, the persona checks whether anyone is still there and checks
 again each hour if no one answers. Check-ins count toward text quota when they use the server's
 key. They appear in the voice channel's chat when `Speech Transcripts` is on.
 
 Use `/voice join diagnostics:true` to get a latency report. Give the bot `Attach Files` in the
 voice channel. When the bot moves or leaves, it posts one Markdown file in the room it just left,
-with up to 100 recent turns. Start with the time from the last microphone packet to the first
-reply packet the bot sent. For the first audible word, measure from a listening Discord client.
+with up to 100 recent turns. The report times the first reply packet from both the last microphone
+packet and the last packet before any trailing Discord silence packets. For the first audible word,
+measure from a listening Discord client.
 The report also lists the models used, throughput, and whether minimal mode was on. It omits
 conversation text and speaker names. Diagnostics are off for each new call unless you enable
 them. Moves carry the setting unless you choose a different value with `/voice join`.
@@ -231,9 +251,13 @@ Assign that sample to a persona to use it with another Clone model.
 An OpenAI-compatible speech server can supply named voices. Select its registered endpoint in the
 `Voice Clone` model slot, then enter the server's voice name under `/config` > `Persona` > `Voice`.
 
+For ZONOS3-Mini, use `openai-compatible-tts` and register the model ID `zonos3` in `/providers`.
+Enter the speaker ID from the server's `/v2/speakers` response as the persona's voice.
+Voice calls stream PCM from ZONOS, and voice messages use WAV.
+
 For local voice cloning and voice design, see the
-[Text-to-Speech guides](/self-hosting/local-endpoints/text-to-speech/). Local cloning requires a
-reference sample. Choose **+ Add Sample** in the voice list under `/config` > `Persona` > `Voice` to
+[Text-to-Speech guides](/self-hosting/local-endpoints/text-to-speech/). For engines that clone from a
+reference sample, choose **+ Add Sample** in the voice list under `/config` > `Persona` > `Voice` to
 upload one and give it to that persona in one step, or manage the whole library under `/config` >
 `Models` > `TTS Parameters & Voices`.
 

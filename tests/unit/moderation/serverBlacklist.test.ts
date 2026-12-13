@@ -80,6 +80,8 @@ describe("isBlacklistGatedCommand", () => {
     ["conditioning", null, "manage"],
     ["kill", null, null],
     ["refresh", null, null],
+    ["voice", null, "refresh"],
+    ["voice", null, "leave"],
     ["novelai", "generate", "image"],
     ["tool", "prompt", "snapshot"],
     ["tool", "delete", "turn"],

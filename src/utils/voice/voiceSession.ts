@@ -14,6 +14,7 @@ import { RecentLookupResults } from "@/utils/chat/recentLookupResults";
 import {
   ChannelType,
   PermissionFlagsBits,
+  Status,
   type Client,
   type Guild,
   type GuildMember,
@@ -38,6 +39,7 @@ import { log } from "@/utils/misc/logger";
 import type { StructuredContextItem } from "@/types/misc/context";
 import { PrivacyLevel, type ReminderRow } from "@/types/db/schema";
 import type { SimplifiedMessageForContext } from "@/utils/text/context/types";
+import type { VoiceRelayRequest, VoiceRelayOutcome } from "@/utils/voice/voiceRelay";
 import type { SpokenReplyPlayback } from "@/utils/voice/spokenReplyPlayback";
 import { OPUS_SILENCE_FRAME, TurnEndpointer, type VoiceSegment } from "@/utils/voice/turnEndpointer";
 import { VoiceClipSet, type VoiceClipWarmup } from "@/utils/voice/voiceClipSet";
@@ -75,6 +77,7 @@ interface VoiceRoom {
   controller: AbortController;
   confirmed: PromiseWithResolvers<void>;
   activated: boolean;
+  recovering?: boolean;
   transcriptsEnabledAtStart: boolean;
   rollbackFrom?: string;
   emptyTimer?: ReturnType<typeof setTimeout>;
@@ -82,8 +85,11 @@ interface VoiceRoom {
   lastHumanSpeech?: { userId: string; at: number };
   diagnosticsEnabled: boolean;
   minimal: boolean;
+  stay: boolean;
   diagnostics?: VoiceRoomDiagnostics;
 }
+
+type VoiceRoomSettings = Pick<VoiceRoom, "diagnosticsEnabled" | "minimal" | "stay">;
 
 export interface VoiceSession {
   guildId: string;
@@ -91,10 +97,17 @@ export interface VoiceSession {
   connection: VoiceConnection;
   player: AudioPlayer;
   endpointer: TurnEndpointer;
-  live?: { speakerId: string; packet(frame: Buffer): void; say(text: string): Promise<boolean> };
+  live?: {
+    speakerId: string;
+    refresh(): Promise<boolean>;
+    packet(frame: Buffer): void;
+    say(text: string): Promise<boolean>;
+  };
   onTurn?: (turn: VoiceTurn) => Promise<void>;
+  onRelay?: (request: VoiceRelayRequest) => Promise<VoiceRelayOutcome>;
   onSilence?: () => void;
   onMemberJoin?: (userId: string) => void;
+  onMemberLeave?: (userId: string) => void;
   onReminder?: (request: VoiceReminderRequest) => Promise<string | null | undefined>;
   onSegment?: (segment: VoiceSegment) => Promise<void>;
   onShortSegment?: (userId: string) => void;
@@ -117,6 +130,28 @@ export interface VoiceSession {
 }
 
 const sessions = new Map<string, VoiceSession>();
+const voiceStmWrites = new WeakMap<Guild, Map<string, AbortController>>();
+
+export function voiceStmWriteSignal(channel: VoiceChannel): AbortSignal {
+  let channels = voiceStmWrites.get(channel.guild);
+  if (!channels) {
+    channels = new Map();
+    voiceStmWrites.set(channel.guild, channels);
+  }
+  let controller = channels.get(channel.id);
+  if (!controller) {
+    controller = new AbortController();
+    channels.set(channel.id, controller);
+  }
+  return controller.signal;
+}
+
+export function cancelVoiceStmWrites(guild: Guild, channelId: string): void {
+  const channels = voiceStmWrites.get(guild);
+  channels?.get(channelId)?.abort();
+  channels?.delete(channelId);
+}
+
 const MAX_SESSION_HISTORY_MESSAGES = 48;
 const VOICE_EMPTY_ROOM_MS = 5 * 60_000;
 const VOICE_SILENCE_CHECK_IN_MS = 60 * 60_000;
@@ -184,17 +219,29 @@ export function isVoiceRoomReady(session: VoiceSession): boolean {
   );
 }
 
+function isVoiceGatewayReady(guild: Guild): boolean {
+  return guild.available && guild.shard.status === Status.Ready;
+}
+
 function updateEmptyRoomTimer(session: VoiceSession): void {
   const room = session.room;
-  if (!room.activated) return;
-  if (room.members.size) {
+  if (!room.activated && !room.recovering) return;
+  if (room.stay || room.members.size) {
     clearTimeout(room.emptyTimer);
     room.emptyTimer = undefined;
   } else {
-    room.emptyTimer ??= setTimeout(() => {
+    const leaveIfEmpty = () => {
       room.emptyTimer = undefined;
-      if (!room.members.size) stopVoiceSession(session.guildId, session);
-    }, VOICE_EMPTY_ROOM_MS);
+      const guild = session.client.guilds.cache.get(session.guildId);
+      if (guild && !isVoiceGatewayReady(guild)) {
+        room.emptyTimer = setTimeout(leaveIfEmpty, VOICE_RECONNECT_MS);
+        return;
+      }
+      const channel = guild?.channels.cache.get(room.channelId);
+      if (channel?.type !== ChannelType.GuildVoice || !voiceRoomHumanIds(channel).length)
+        stopVoiceSession(session.guildId, session);
+    };
+    room.emptyTimer ??= setTimeout(leaveIfEmpty, VOICE_EMPTY_ROOM_MS);
   }
 }
 
@@ -203,6 +250,14 @@ export function isVoiceCallParticipant(session: VoiceSession, userId: string): b
   return (
     typeof session.room.members.get(userId) === "number" && state?.channelId === session.room.channelId && !state.deaf
   );
+}
+
+export function voiceCallParticipantNames(session: VoiceSession): string[] {
+  const guild = session.client.guilds.cache.get(session.guildId);
+  return Array.from(session.room.members.keys()).flatMap((id) => {
+    const member = guild?.members.cache.get(id);
+    return member && isVoiceCallParticipant(session, id) ? [member.displayName] : [];
+  });
 }
 
 export function resetVoiceSilenceClock(session: VoiceSession): void {
@@ -220,8 +275,7 @@ export function resetVoiceSilenceClock(session: VoiceSession): void {
 
 function createVoiceRoom(
   channelId: string,
-  diagnosticsEnabled: boolean,
-  minimal: boolean,
+  { diagnosticsEnabled, minimal, stay }: VoiceRoomSettings,
   members?: Map<string, PrivacyLevel>,
 ): VoiceRoom {
   return {
@@ -234,6 +288,7 @@ function createVoiceRoom(
     transcriptsEnabledAtStart: false,
     diagnosticsEnabled,
     minimal,
+    stay,
   };
 }
 
@@ -252,15 +307,15 @@ export function getVoiceSession(guildId: string): VoiceSession | undefined {
   return sessions.get(guildId);
 }
 
-export function startVoiceSession(params: {
-  client: Client;
-  voiceChannel: VoiceChannel;
-  signal: AbortSignal;
-  diagnostics: boolean;
-  minimal: boolean;
-  members: Map<string, PrivacyLevel>;
-}): VoiceSession {
-  const { client, voiceChannel, signal, diagnostics, minimal } = params;
+export function startVoiceSession(
+  params: VoiceRoomSettings & {
+    client: Client;
+    voiceChannel: VoiceChannel;
+    signal: AbortSignal;
+    members: Map<string, PrivacyLevel>;
+  },
+): VoiceSession {
+  const { client, voiceChannel, signal, members } = params;
   const guildId = voiceChannel.guild.id;
 
   signal.throwIfAborted();
@@ -288,7 +343,7 @@ export function startVoiceSession(params: {
     }),
     channelId: voiceChannel.id,
     hasJoined: false,
-    room: createVoiceRoom(voiceChannel.id, diagnostics, minimal, params.members),
+    room: createVoiceRoom(voiceChannel.id, params, members),
     ownerSignal: getVoiceOwnerSignal(),
     get busy() {
       return !!this.activeTurn;
@@ -357,14 +412,15 @@ export function startVoiceSession(params: {
     if (
       next.status === VoiceConnectionStatus.Disconnected &&
       next.reason !== VoiceConnectionDisconnectReason.EndpointRemoved &&
-      !(
-        next.reason === VoiceConnectionDisconnectReason.AdapterUnavailable &&
-        session.hasJoined &&
-        !session.room.activated
-      ) &&
+      !(next.reason === VoiceConnectionDisconnectReason.AdapterUnavailable && session.hasJoined) &&
       !(next.reason === VoiceConnectionDisconnectReason.WebSocketClose && next.closeCode === 4014)
     ) {
       stopVoiceSession(guildId, session);
+      return;
+    }
+    if (session.room.recovering) return;
+    if (session.room.activated && !session.live) {
+      void recoverVoiceRoom(session);
       return;
     }
     if (
@@ -380,18 +436,75 @@ export function startVoiceSession(params: {
   return session;
 }
 
+async function recoverVoiceRoom(session: VoiceSession): Promise<void> {
+  const { room, connection, guildId } = session;
+  const { signal } = room.controller;
+  room.activated = false;
+  room.recovering = true;
+  let retryMs = VOICE_RECONNECT_MS;
+  log.info(`Waiting for Discord voice to reconnect in guild ${guildId}, channel ${room.channelId}`);
+  try {
+    while (!signal.aborted) {
+      const wake = Promise.withResolvers<void>();
+      const resume = () => wake.resolve();
+      const timer = setTimeout(resume, retryMs);
+      connection.once(VoiceConnectionStatus.Ready, resume);
+      signal.addEventListener("abort", resume, { once: true });
+      await wake.promise;
+      clearTimeout(timer);
+      connection.off(VoiceConnectionStatus.Ready, resume);
+      signal.removeEventListener("abort", resume);
+      if (signal.aborted) return;
+
+      const guild = session.client.guilds.cache.get(guildId);
+      if (!guild || !canOperateVoice(guildId)) break;
+      retryMs = Math.min(retryMs * 2, VOICE_CONNECT_MS);
+      if (!isVoiceGatewayReady(guild)) continue;
+      const channel = guild.channels.cache.get(room.channelId);
+      if (channel?.type !== ChannelType.GuildVoice || guild.members.me?.voice.channelId !== channel.id) break;
+      if (guild.members.me.voice.serverMute) continue;
+      const state = connection.state;
+      if (state.status !== VoiceConnectionStatus.Ready) {
+        if (
+          state.status === VoiceConnectionStatus.Disconnected &&
+          state.reason === VoiceConnectionDisconnectReason.WebSocketClose &&
+          state.closeCode === 4014
+        )
+          break;
+        if (getVoiceRoomIssues(channel, null, false).length) break;
+        connection.rejoin({ channelId: channel.id, selfDeaf: false, selfMute: false });
+        continue;
+      }
+      clearVoiceRoomMembers(session, guild);
+      if (await activateEligibleVoiceRoom(session, channel, guild.preferredLocale, room.transcriptsEnabledAtStart)) {
+        log.info(`Discord voice call recovered in guild ${guildId}, channel ${channel.id}`);
+        return;
+      }
+      if (
+        isVoiceGatewayReady(guild) &&
+        !guild.members.me?.voice.serverMute &&
+        connection.state.status === VoiceConnectionStatus.Ready
+      )
+        break;
+    }
+  } catch (error) {
+    log.warn("Discord voice recovery failed", error, { metadata: { guildId, channelId: room.channelId } });
+  }
+  if (!signal.aborted) stopVoiceSession(guildId, session);
+}
+
 export async function moveVoiceSession(
   session: VoiceSession,
   channel: VoiceChannel,
   transcripts: boolean,
   locale: string,
-  settings: { diagnostics: boolean; minimal: boolean; members: Map<string, PrivacyLevel> },
+  settings: VoiceRoomSettings & { members: Map<string, PrivacyLevel> },
   options: VoiceRoomSetupOptions,
 ): Promise<"moved" | "restored" | "failed"> {
   const origin = session.room;
   let originDiagnostics = origin.diagnostics;
   origin.diagnostics = undefined;
-  changeVoiceRoom(session, channel.id, settings.diagnostics, settings.minimal, settings.members);
+  changeVoiceRoom(session, channel.id, settings, settings.members);
   const destination = session.room;
   const rejoin = (channelId: string) => session.connection.rejoin({ channelId, selfDeaf: false, selfMute: false });
   try {
@@ -405,7 +518,7 @@ export async function moveVoiceSession(
       return "failed";
     }
 
-    changeVoiceRoom(session, origin.channelId, origin.diagnosticsEnabled, origin.minimal);
+    changeVoiceRoom(session, origin.channelId, origin);
     const restored = session.room;
     restored.rollbackFrom = channel.id;
     restored.diagnostics = originDiagnostics;
@@ -435,12 +548,11 @@ function closeVoiceRoom(room: VoiceRoom): void {
 function changeVoiceRoom(
   session: VoiceSession,
   channelId: string,
-  diagnostics = session.room.diagnosticsEnabled,
-  minimal = session.room.minimal,
+  settings: VoiceRoomSettings = session.room,
   members?: Map<string, PrivacyLevel>,
 ): void {
   closeVoiceRoom(session.room);
-  session.room = createVoiceRoom(channelId, diagnostics, minimal, members);
+  session.room = createVoiceRoom(channelId, settings, members);
   resetRoomWork(session);
 }
 
@@ -484,13 +596,11 @@ function admitRoomMember(
       return null;
     })
     .then((level) => {
-      if (
-        session.destroyed ||
-        session.room !== room ||
-        room.members.get(id) !== pending ||
-        guild.voiceStates.cache.get(id)?.channelId !== room.channelId
-      )
+      if (session.destroyed || session.room !== room || room.members.get(id) !== pending) return;
+      if (guild.voiceStates.cache.get(id)?.channelId !== room.channelId) {
+        room.members.delete(id);
         return;
+      }
       if (level === PrivacyLevel.FULL) stopVoiceSession(session.guildId, session);
       else {
         room.members.set(id, level);
@@ -505,7 +615,8 @@ function admitRoomMember(
 }
 
 async function screenRoomMembers(session: VoiceSession, channel: VoiceChannel): Promise<void> {
-  const { members } = session.room;
+  const room = session.room;
+  const { members } = room;
   const missing = voiceRoomHumanIds(channel).filter((id) => !members.has(id));
   if (missing.length) {
     const lookup = userRepository.getPrivacyLevels(missing);
@@ -517,7 +628,19 @@ async function screenRoomMembers(session: VoiceSession, channel: VoiceChannel): 
         lookup.then((levels) => levels.get(id) ?? null),
       );
   }
-  await Promise.all([...members.values()].filter((entry) => entry instanceof Promise));
+  let pending = [...members.values()].filter((entry) => entry instanceof Promise);
+  while (pending.length && !room.controller.signal.aborted) {
+    await Promise.all(pending);
+    pending = [...members.values()].filter((entry) => entry instanceof Promise);
+  }
+}
+
+function clearVoiceRoomMembers(session: VoiceSession, guild: Guild): void {
+  const room = session.room;
+  for (const id of room.members.keys()) {
+    if (guild.voiceStates.cache.get(id)?.channelId !== room.channelId) session.reminders.recipientLeft(session, id);
+  }
+  room.members.clear();
 }
 
 export async function restoreVoiceRoomMembers(client: Client, guild: Guild): Promise<void> {
@@ -534,10 +657,7 @@ export async function restoreVoiceRoomMembers(client: Client, guild: Guild): Pro
     return;
   }
   resetRoomWork(session);
-  for (const id of room.members.keys()) {
-    if (guild.voiceStates.cache.get(id)?.channelId !== room.channelId) session.reminders.recipientLeft(session, id);
-  }
-  room.members.clear();
+  clearVoiceRoomMembers(session, guild);
   await screenRoomMembers(session, channel);
   if (!session.destroyed && session.room === room) {
     updateEmptyRoomTimer(session);
@@ -573,6 +693,8 @@ async function activateVoiceRoom(
       session.channelId !== channel.id ||
       room.channelId !== channel.id ||
       session.connection.state.status !== VoiceConnectionStatus.Ready ||
+      (room.recovering &&
+        (!isVoiceGatewayReady(channel.guild) || channel.guild.members.me?.voice.channelId !== channel.id)) ||
       !canOperateVoice(session.guildId) ||
       getVoiceRoomIssues(channel, null, transcripts, room.diagnosticsEnabled).length ||
       resolveBotSendBlock(channel, channel.guild.members.me) ||
@@ -590,6 +712,7 @@ async function activateVoiceRoom(
       );
     room.transcriptsEnabledAtStart = transcripts;
     room.rollbackFrom = undefined;
+    room.recovering = false;
     room.activated = true;
     for (const id of session.connection.receiver.speaking.users.keys()) subscribeVoiceSpeaker(session, id);
     updateEmptyRoomTimer(session);
@@ -621,7 +744,9 @@ export async function handleVoiceSessionState(client: Client, previous: VoiceSta
   }
   if (next.id !== client.user?.id) {
     if (previous.channelId === session.room.channelId && next.channelId !== previous.channelId) {
+      const admitted = typeof session.room.members.get(next.id) === "number";
       session.room.members.delete(next.id);
+      if (admitted && isVoiceRoomReady(session)) session.onMemberLeave?.(next.id);
       session.reminders.recipientLeft(session, next.id);
     }
     if (previous.channelId === session.channelId && (next.channelId !== previous.channelId || next.serverMute)) {
@@ -720,7 +845,7 @@ async function activateEligibleVoiceRoom(
       }
     }
   } catch (error) {
-    log.warn("Voice move eligibility check failed", error, { metadata: { guildId: session.guildId } });
+    log.warn("Voice room eligibility check failed", error, { metadata: { guildId: session.guildId } });
   }
   return false;
 }
@@ -738,7 +863,7 @@ export function playVoiceAudioFrames(
   signal?: AbortSignal,
   options?:
     | { playback: SpokenReplyPlayback; canStart?: () => boolean; canDispatch?: () => boolean }
-    | { onPacketDispatched: (packet: Buffer) => void }
+    | { onPacketDispatched: (packet: Buffer) => void; canDispatch?: () => boolean }
     | { clip: { canStart: () => boolean; onStart: () => void } },
 ): Promise<void> {
   if (session.destroyed || signal?.aborted) return Promise.resolve();
@@ -855,12 +980,21 @@ function destroySession(session: VoiceSession): void {
     session.connection.destroy(!session.ownerSignal?.aborted);
 }
 
-function resetRoomWork(session: VoiceSession): void {
+export function refreshVoiceConversation(session: VoiceSession): void {
+  resetRoomWork(session, "interrupted");
+  session.history.length = 0;
+  session.room.lookupResults.clear();
+  session.memoryTranscript.take();
+  session.room.lastHumanSpeech = undefined;
+  resetVoiceSilenceClock(session);
+}
+
+function resetRoomWork(session: VoiceSession, pendingOutcome: "room_changed" | "interrupted" = "room_changed"): void {
   clearTimeout(session.room.silenceTimer);
   session.room.silenceTimer = undefined;
   const active = session.activeTurn;
   session.activeTurn = undefined;
-  session.pendingTurn?.textSource?.outcome.resolve("room_changed");
+  session.pendingTurn?.textSource?.outcome.resolve(pendingOutcome);
   session.pendingTurn = null;
   active?.controller.abort();
   session.endpointer.reset();

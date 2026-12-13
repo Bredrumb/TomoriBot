@@ -1,4 +1,11 @@
-import { ChannelType, type Guild, type GuildMember, type GuildTextBasedChannel } from "discord.js";
+import {
+  ChannelType,
+  PermissionFlagsBits,
+  type Guild,
+  type GuildMember,
+  type GuildTextBasedChannel,
+  type VoiceChannel,
+} from "discord.js";
 import { ContextItemTag, type ConversationUserReference, type StructuredContextItem } from "@/types/misc/context";
 import type { AddressingStyle, PersonaNamingConfig } from "@/types/personaNaming";
 import type { ToolContext } from "@/types/tool/interfaces";
@@ -1111,10 +1118,27 @@ export function normalizeSpokenChannelName(value: string): string {
     .replace(/[\u3041-\u3096\u309D-\u309E]/gu, (kana) => String.fromCharCode(kana.charCodeAt(0) + 0x60));
 }
 
+export async function matchesVoiceChannel(input: string, room: VoiceChannel, sender: GuildMember): Promise<boolean> {
+  if (isDiscordSnowflake(input) || /^<#\d+>$/u.test(input)) return input === room.id || input === `<#${room.id}>`;
+  const visible = [...room.guild.channels.cache.values()].filter(
+    (candidate): candidate is VoiceChannel =>
+      candidate.type === ChannelType.GuildVoice &&
+      candidate.permissionsFor(sender).has(PermissionFlagsBits.ViewChannel),
+  );
+  const exact = visible.filter((channel) => channel.name === input);
+  if (exact.length) return exact.length === 1 && exact[0].id === room.id;
+  const name = normalizeSpokenChannelName(input);
+  if (!name) return false;
+  const normalized = visible.filter((channel) => normalizeSpokenChannelName(channel.name) === name);
+  if (normalized.length) return normalized.length === 1 && normalized[0].id === room.id;
+  const match = await findSpokenChannelTarget(input, visible);
+  return match.status === "resolved" && match.channel.id === room.id;
+}
+
 async function findSpokenChannelTarget(
   input: string,
   channels: GuildTextBasedChannel[],
-  canView: (channel: GuildTextBasedChannel) => Promise<boolean>,
+  canView?: (channel: GuildTextBasedChannel) => Promise<boolean>,
 ): Promise<ChannelTargetResolution> {
   const normalized = normalizeSpokenChannelName(input);
   if (!normalized || isDiscordSnowflake(normalized)) return { status: "not_found", input };
@@ -1135,7 +1159,7 @@ async function findSpokenChannelTarget(
   let bestDistance = Infinity;
   for (const { channel, distance } of ranked) {
     if (distance > bestDistance + SPOKEN_CHANNEL_AMBIGUITY_MARGIN || matches.length === 3) break;
-    if (!(await canView(channel))) continue;
+    if (canView && !(await canView(channel))) continue;
     bestDistance = Math.min(bestDistance, distance);
     matches.push({ channel, label: formatChannelCandidateLabel(channel), channelName: channel.name });
   }

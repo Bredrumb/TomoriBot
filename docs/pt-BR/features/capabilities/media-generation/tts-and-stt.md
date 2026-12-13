@@ -9,6 +9,8 @@ A TomoriBot pode conversar com você em um canal de voz do servidor, enviar mens
 ## Converse em um canal de voz
 <!-- anchor: talk-in-a-voice-channel -->
 
+Se a persona começar a repetir frases ou responder de forma estranha, qualquer pessoa na chamada pode usar `/voice refresh`. Ela esquece a conversa anterior, incluindo a saudação inicial, e aguarda sua próxima fala ou mensagem. O comando também limpa a memória de curto prazo do canal de voz, incluindo conversas que outros chats de texto poderiam recuperar, e publica uma confirmação no canal onde foi executado.
+
 ### Converse individualmente com Gemini Live
 
 Entre sozinho em um canal de voz e escolha `Live (Gemini, uma pessoa)` em `/voice join`. O Gemini ouve seu microfone e responde em voz alta como a persona principal. O bot precisa de `Mensagens e Chat de Voz` ativado e de permissão para ver, conectar, falar e enviar mensagens no canal. Aguarde o aviso de escuta antes de falar. Você pode interromper uma resposta ou digitar com `/voice say`.
@@ -32,7 +34,7 @@ Membros podem adicionar provedores pessoais compatíveis em `/personal providers
 
 ### Inicie, mova ou encerre uma chamada
 
-Entre em um canal de voz comum do servidor e escolha `Padrão (mais lento, mas tem acesso à busca na web e outros recursos)` ou `Mínimo (mais rápido, mas sem ferramentas)` em `/voice join`. Você pode executar o comando em outro canal. A resposta de configuração é privada e lista o que precisa ser corrigido. Permaneça no canal de voz enquanto a TomoriBot verifica e prepara os modelos de resposta, transcrição e fala. A preparação hospedada pode consumir cota ou créditos do provedor. A resposta informa quando o bot está pronto e se a chamada usa transcrições, modo mínimo ou diagnóstico de latência.
+Escolha `Padrão (mais lento, mas tem acesso à busca na web e outros recursos)` ou `Mínimo (mais rápido, mas sem ferramentas)` em `/voice join`. Use `channel` para enviar a TomoriBot a um canal de voz mesmo quando você estiver fora da chamada. Se omitir `channel`, permaneça no seu canal de voz até o fim da preparação. Se não houver ninguém para ouvir, a TomoriBot pula a saudação inicial. A resposta privada lista o que precisa ser corrigido. Preparar os modelos de resposta, transcrição e fala pode consumir cota ou créditos do provedor. A resposta informa quando o bot está pronto e se a chamada usa transcrições, modo mínimo ou diagnóstico de latência.
 
 Se você convidar a TomoriBot com privacidade `Nenhum`, a saudação inicial pode mencionar uma atividade compartilhada no Discord, como sua música atual no Spotify. Ela verifica essa atividade uma vez ao iniciar a chamada.
 
@@ -45,6 +47,8 @@ Se alguém no canal usar privacidade `Completo`, a TomoriBot recusa a chamada. S
 `Transcrições de Fala` fica desativado por padrão em `/config` > `Comportamento` > `Comportamento de Avisos`. Desativar a opção interrompe novas legendas e respostas escritas na chamada. Se a chamada começou com transcrições desativadas, inicie outra ou mude de canal após ativá-las. A persona responde em voz alta usando a conversa recente, por padrão seis turnos de fala. A administração pode alterar essa janela em `/config` > `Modelos` > `Parâmetros TTS e Vozes`.
 
 Enquanto puder ouvir a chamada, mencione a persona principal, responda a ela ou use suas palavras-gatilho em qualquer canal de texto ou tópico do servidor. Ela responde em voz alta e pode ver imagens, vídeos e GIFs na sua mensagem e na mensagem respondida, se o modelo permitir. Ela sabe onde você digitou. No modo padrão, também pode usar publicações recentes desse canal quando todos na chamada puderem lê-las. Com `Transcrições de Fala` ativado, a resposta aparece no chat do canal de voz, a menos que use histórico restrito. Se não puder falar, ela responde no canal original. Pessoas fora da chamada ainda podem conversar por texto. Ela pode dizer que está em uma chamada, sem nomear canais privados ou participantes.
+
+Quando você estiver fora de todos os canais de voz do servidor, pode pedir à persona principal para transmitir uma mensagem à chamada, por exemplo: "Mirri, avise às pessoas na sua chamada que o jantar está pronto". Isso funciona nos modos Padrão e Mínimo com Mensagens entre Canais ativadas. Você precisa ter permissão para entrar e falar no canal. Se a chamada estiver ocupada, ela espera uma pausa. A resposta em texto informa se ela terminou de falar.
 
 Peça à persona para pesquisar durante a chamada quando o servidor permitir busca na web e o modelo aceitar ferramentas. Ela pode pesquisar, ler páginas e falar uma frase curta enquanto procura. Links e citações podem aparecer nas respostas escritas. Os avisos de busca e leitura vão para o chat de voz quando há transcrições; caso contrário, vão para o canal de logs se houver um e a privacidade do canal permitir.
 
@@ -62,7 +66,7 @@ No modo padrão, modelos com suporte a ferramentas podem usar as ferramentas ati
 
 Nos dois modos, a saudação e as respostas faladas solicitam pensamento desativado. Modelos que exigem pensamento usam o menor esforço disponível. O chat digitado continua usando seu nível salvo.
 
-A TomoriBot sai automaticamente após cinco minutos com apenas bots no canal. Pessoas silenciosas ou mutadas contam como participantes. Após uma hora sem conversa, a persona verifica se alguém ainda está lá e repete a cada hora sem resposta. Essas verificações contam para a cota de texto quando usam a chave do servidor e aparecem no chat de voz quando `Transcrições de Fala` está ativado.
+Use `stay:true` ao entrar no modo Padrão ou Mínimo para manter a TomoriBot conectada depois que todos saírem. Ao mover a chamada, essa configuração permanece, a menos que você defina `stay` explicitamente. Com o padrão `stay:false`, a TomoriBot sai após cinco minutos com apenas bots no canal. Pessoas silenciosas ou mutadas contam como participantes. Após uma hora sem conversa, a persona verifica se alguém ainda está lá e repete a cada hora sem resposta. Essas verificações contam para a cota de texto quando usam a chave do servidor e aparecem no chat de voz quando `Transcrições de Fala` está ativado.
 
 Use `/voice join diagnostics:true` para um relatório de latência e conceda `Anexar arquivos` ao bot no canal. Ao mover ou sair, ele publica um arquivo Markdown no canal anterior com até 100 turnos recentes. Comece pelo tempo entre o último pacote do microfone e o primeiro pacote de resposta enviado. Para a primeira palavra audível, meça em um cliente Discord que esteja ouvindo. O relatório também lista modelos, vazão e modo mínimo, sem texto da conversa ou nomes. O diagnóstico começa desativado em cada chamada e acompanha mudanças de canal, a menos que você escolha outro valor em `/voice join`.
 

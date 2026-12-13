@@ -37,7 +37,7 @@ import {
   warmVoiceJoin,
 } from "@/utils/voice/voiceJoinReadiness";
 import { joinGeminiLiveRoom } from "@/utils/voice/liveVoiceRoom";
-import { getVoiceRoomIssues } from "@/utils/voice/voiceRoom";
+import { getVoiceRoomIssues, voiceRoomHumanIds } from "@/utils/voice/voiceRoom";
 import type { RecordVoiceModel, VoiceJoinTiming } from "@/utils/voice/voiceDiagnostics";
 
 export const configureSubcommand = (subcommand: SlashCommandSubcommandBuilder) =>
@@ -63,6 +63,9 @@ export const configureSubcommand = (subcommand: SlashCommandSubcommandBuilder) =
     )
     .addBooleanOption((option) =>
       option.setName("diagnostics").setDescription(localizer("en-US", "commands.voice.join.diagnostics_description")),
+    )
+    .addBooleanOption((option) =>
+      option.setName("stay").setDescription(localizer("en-US", "commands.voice.join.stay_description")),
     );
 
 export async function execute(
@@ -107,7 +110,11 @@ export async function execute(
   const selectedChannelId = interaction.options.getChannel("channel")?.id;
   const diagnostics = interaction.options.getBoolean("diagnostics") ?? origin?.diagnosticsEnabled ?? false;
   const mode = interaction.options.getString("mode", true);
+  const trackCallerRoom = !selectedChannelId || !!active || mode === "live";
   const minimal = mode === "minimal";
+  const requestedStay = interaction.options.getBoolean("stay");
+  if (mode === "live" && requestedStay === true) return warn("live_stay");
+  const stay = requestedStay ?? origin?.stay ?? false;
   const attempt = startVoiceJoinAttempt(guild.id, interaction.user.id, selectedChannelId ?? requestedChannelId);
   if (!attempt) return warn("already_starting");
 
@@ -117,14 +124,16 @@ export async function execute(
   const preflightSignal = origin ? AbortSignal.any([attemptSignal, origin.controller.signal]) : attemptSignal;
   try {
     const member = await guild.members.fetch(interaction.user.id);
-    if (attemptSignal.aborted || (requestedChannelId && member.voice.channelId !== requestedChannelId)) {
+    if (
+      attemptSignal.aborted ||
+      (trackCallerRoom && requestedChannelId && member.voice.channelId !== requestedChannelId)
+    ) {
       return await warn("room_changed");
     }
     const callerRoomId = member.voice.channelId;
     const room = selectedChannelId ? guild.channels.cache.get(selectedChannelId) : member.voice.channel;
     if (!room) return await warn("not_in_voice_description");
     if (room.type !== ChannelType.GuildVoice) return await warn("unsupported_room");
-    if (!active && callerRoomId !== room.id) return await warn("join_selected_room");
     if (active) {
       if (!isVoiceRoomReady(active)) return await warn("already_starting");
       if (active.channelId === room.id) return await warn("already_listening");
@@ -139,12 +148,13 @@ export async function execute(
     const onShardDisconnect = (_event: unknown, shardId: number) => {
       if (shardId === guild.shardId) controller.abort();
     };
-    client.on(Events.VoiceStateUpdate, onVoiceState);
+    if (trackCallerRoom) client.on(Events.VoiceStateUpdate, onVoiceState);
     client.on(Events.ShardDisconnect, onShardDisconnect);
     try {
-      const stillInRoom = () => !attemptSignal.aborted && member.voice.channelId === callerRoomId;
+      const callerRoomValid = () => !trackCallerRoom || member.voice.channelId === callerRoomId;
+      const joinPending = () => !attemptSignal.aborted && callerRoomValid();
       const canStart = () =>
-        stillInRoom() &&
+        joinPending() &&
         !preflightSignal.aborted &&
         canOperateVoice(guild.id) &&
         getVoiceSession(guild.id) === active &&
@@ -172,7 +182,7 @@ export async function execute(
         return;
       }
       const initial = await check();
-      if (!stillInRoom()) return await warn("room_changed");
+      if (!joinPending()) return await warn("room_changed");
       if (initial.sendBlock) return await warnSendBlocked(initial.sendBlock);
       if (!initial.ready) return await warn(...initial.issues);
       if (!canStart()) return await warn("setup_changed");
@@ -206,6 +216,7 @@ export async function execute(
       const recordModel: RecordVoiceModel | undefined = diagnostics ? (...model) => void models.push(model) : undefined;
       const presence =
         !active &&
+        member.voice.channelId === room.id &&
         privacy.levels.get(member.id) === PrivacyLevel.MINIMAL &&
         client.options.intents.has(GatewayIntentBits.GuildPresences)
           ? member.presence
@@ -221,18 +232,20 @@ export async function execute(
         preflightSignal,
         canWarm,
         transcriptionProbe,
-        active ? undefined : { locale: resolveSupportedLocale(locale), inviterActivity },
+        !active && voiceRoomHumanIds(room).length
+          ? { locale: resolveSupportedLocale(locale), inviterActivity }
+          : undefined,
         recordModel,
       );
       const warmupMs = performance.now() - warmupStartedAt;
-      if (!stillInRoom()) return await warn("room_changed");
+      if (!joinPending()) return await warn("room_changed");
       const block = sendBlock();
       if (block) return await warnSendBlocked(block);
       if (!(await voiceEnabled())) return await warn("permission_disabled");
       if (!canWarmRoom()) return await warn("setup_changed");
       if ("issue" in warmup) return await warn(warmup.issue);
       const latest = await check();
-      if (!stillInRoom()) return await warn("room_changed");
+      if (!joinPending()) return await warn("room_changed");
       if (latest.sendBlock) return await warnSendBlocked(latest.sendBlock);
       if (!latest.ready) return await warn(...latest.issues);
       if (!Bun.deepEquals(selection, voiceJoinSelection(latest.ready)) || !canWarmRoom()) {
@@ -246,7 +259,7 @@ export async function execute(
       const { transcripts } = latest.ready;
       const roomSetup = {
         attemptSignal,
-        canListen: () => stillInRoom() && getVoiceRoomIssues(room, member, transcripts, diagnostics).length === 0,
+        canListen: () => joinPending() && getVoiceRoomIssues(room, member, transcripts, diagnostics).length === 0,
         joinTiming: diagnostics
           ? { startedAt, warmupMs, connectingAt, sttSocketOpenMs: transcriptionProbe.socketOpenMs, models }
           : undefined,
@@ -257,20 +270,20 @@ export async function execute(
           room,
           transcripts,
           locale,
-          { diagnostics, minimal, members: destination.levels },
+          { diagnosticsEnabled: diagnostics, minimal, stay, members: destination.levels },
           roomSetup,
         );
         if (moved === "restored") return await warn("move_restored");
-        if (moved === "failed")
-          return await warn(member.voice.channelId === callerRoomId ? "move_failed" : "room_changed");
+        if (moved === "failed") return await warn(callerRoomValid() ? "move_failed" : "room_changed");
         applyVoiceTranscriptionProbe(active, transcriptionProbe);
       } else {
         const session = startVoiceSession({
           client,
           voiceChannel: room,
           signal: attemptSignal,
-          diagnostics,
+          diagnosticsEnabled: diagnostics,
           minimal,
+          stay,
           members: destination.levels,
         });
         const playGreeting = attachVoiceTurnRunner(session);
@@ -287,9 +300,12 @@ export async function execute(
             },
           }))
         ) {
-          return await warn(member.voice.channelId === callerRoomId ? "failed_description" : "room_changed");
+          return await warn(callerRoomValid() ? "failed_description" : "room_changed");
         }
-        if (!inviterActivity || session.room.members.get(member.id) === PrivacyLevel.MINIMAL) {
+        if (
+          voiceRoomHumanIds(room).length &&
+          (!inviterActivity || session.room.members.get(member.id) === PrivacyLevel.MINIMAL)
+        ) {
           playGreeting(warmup.greeting, ready.persona);
         }
       }
