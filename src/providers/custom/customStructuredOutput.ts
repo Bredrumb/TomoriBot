@@ -224,7 +224,7 @@ async function executeStructuredJsonRequest<T>(params: {
     logLabel: params.logLabel,
     messagesForLog: params.request.privateOutput ? undefined : (messages as Array<Record<string, unknown>>),
     abortSignal: params.request.abortSignal,
-    privateOutput: params.request.privateOutput,
+    privateOutput: params.request.privateOutput ? "structured" : undefined,
   });
 
   if (!response.success) {

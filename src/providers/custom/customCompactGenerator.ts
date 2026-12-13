@@ -41,7 +41,7 @@ export async function generateConversationSummaryCustom(
       apiKey: request.apiKey,
       body,
       logLabel: "Custom compact summary",
-      privateOutput: true,
+      privateOutput: "summary",
     });
 
     if (!response.success) {
