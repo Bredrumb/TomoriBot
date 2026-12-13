@@ -268,8 +268,16 @@ function rejectedFields({ message, param, code }: DegradableErrorInput, body: Re
   return { names, explicit, field };
 }
 
+function hasTools(body: RequestBody): boolean {
+  return Array.isArray(body.tools) && body.tools.length > 0;
+}
+
 function applyChanges(body: RequestBody, changes: ReadonlyMap<string, ParameterChange>): RequestBody {
-  const result = cloneWithoutKeys(body, [...changes.keys()]);
+  const removed = [...changes.keys()].filter((key) => changes.get(key) !== "disable_reasoning_with_tools");
+  const result = cloneWithoutKeys(body, removed);
+  if (changes.get("reasoning_effort") === "disable_reasoning_with_tools" && hasTools(body)) {
+    result.reasoning_effort = "none";
+  }
   if (changes.get("max_tokens") === "max_completion_tokens" && body.max_tokens !== undefined) {
     result.max_completion_tokens = body.max_tokens;
   }
@@ -290,13 +298,14 @@ export function createParameterRecovery(body: RequestBody, scope: ParameterScope
     const { statusCode, message } = detail;
     if (statusCode !== null && statusCode !== 400 && statusCode !== 422 && statusCode !== 502) return null;
     const { names, explicit, field } = rejectedFields(detail, current);
-    if (allowHeuristics && "tools" in current && !mandatoryKeys.has("tools")) {
+    if (allowHeuristics && hasTools(current) && !mandatoryKeys.has("tools")) {
       if (
         scope.provider === "custom" &&
         (statusCode === 400 || statusCode === 422) &&
         current.reasoning_effort !== "none" &&
         /\bfunction tools with reasoning_effort are not supported\b/i.test(message)
       ) {
+        pending.set("reasoning_effort", "disable_reasoning_with_tools");
         return { label: "targeted_disable_reasoning", body: { ...current, reasoning_effort: "none" } };
       }
       if ((explicit && field === "tools") || /\b(?:does not support tools|tools are not supported)\b/i.test(message)) {
@@ -327,7 +336,15 @@ export function createParameterRecovery(body: RequestBody, scope: ParameterScope
     return attempt;
   }
 
-  const commit = () => memory.remember(pending);
+  const commit = (accepted: RequestBody) => {
+    if (
+      pending.get("reasoning_effort") === "disable_reasoning_with_tools" &&
+      (!hasTools(accepted) || accepted.reasoning_effort !== "none")
+    ) {
+      pending.delete("reasoning_effort");
+    }
+    memory.remember(pending);
+  };
   return { initialBody, retry, commit };
 }
 

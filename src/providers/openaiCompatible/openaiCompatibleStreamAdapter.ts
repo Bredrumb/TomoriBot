@@ -262,7 +262,11 @@ export class OpenAICompatibleStreamAdapter extends BaseStreamAdapter {
         mandatoryKeys: new Set(["model", "messages", "stream", ...(this.options.mandatoryBodyKeys ?? [])]),
         priorityKeys: this.options.degradationPriorityKeys,
       });
-      log.info(`${this.options.adapterName}: Sampling params - ${formatSamplingParams(attempts[0].body)}`);
+      const initialBody = attempts[0].body;
+      if (initialBody.reasoning_effort !== undefined) {
+        log.info(`${this.options.adapterName}: Applying reasoning_effort=${initialBody.reasoning_effort}`);
+      }
+      log.info(`${this.options.adapterName}: Sampling params - ${formatSamplingParams(initialBody)}`);
       let completedAttempt = false;
       attemptLoop: for (let i = 0; i < attempts.length; i++) {
         const attempt = attempts[i];
@@ -389,7 +393,7 @@ export class OpenAICompatibleStreamAdapter extends BaseStreamAdapter {
               const flushSpeakerTail = this.shouldFlushSpeakerGuardTailBeforeNonTextChunk(guardResult.chunk);
               if (!committedToAttempt && (flushSpeakerTail || this.isMeaningfulCommitmentChunk(guardResult.chunk))) {
                 committedToAttempt = true;
-                if (!attemptFailed) commit();
+                if (!attemptFailed) commit(attempt.body);
                 logRecovery();
               }
 
@@ -436,7 +440,7 @@ export class OpenAICompatibleStreamAdapter extends BaseStreamAdapter {
             }
           }
 
-          if (!committedToAttempt && !attemptFailed && this.speakerGuardPendingTail) commit();
+          if (!committedToAttempt && !attemptFailed && this.speakerGuardPendingTail) commit(attempt.body);
           logRecovery();
           completedAttempt = true;
           break;

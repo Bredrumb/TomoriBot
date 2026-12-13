@@ -79,7 +79,7 @@ export async function* generateGeminiStreamWithMediaFallback(
       for await (const chunk of stream) {
         if (!committed) {
           committed = true;
-          recovery.commit();
+          recovery.commit(config);
         }
         yield chunk;
       }

@@ -458,7 +458,7 @@ export async function* novelaiGenerateStream(
     try {
       for await (const chunk of stream) {
         if (!committed && chunk.token) {
-          recovery.commit();
+          recovery.commit(parameters);
           committed = true;
         }
         yield chunk;

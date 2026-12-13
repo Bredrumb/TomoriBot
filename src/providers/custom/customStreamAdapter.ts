@@ -88,7 +88,6 @@ export class CustomStreamAdapter extends OpenAICompatibleStreamAdapter {
         }
         if (thinkingRequest.reasoning_effort) {
           requestBody.reasoning_effort = thinkingRequest.reasoning_effort;
-          log.info(`CustomStreamAdapter: Applying reasoning_effort=${thinkingRequest.reasoning_effort}`);
         }
       },
     });
