@@ -24,6 +24,7 @@ export default {
         current_estimated_footer: `This provider has no live counting API, so input tokens are approximated from character counts. Treat them as a rough figure, especially for Japanese or JSON-heavy contexts. Output token counts are also estimated. The "Persona Average" band combines the persona's sample dialogue replies and recent persona turns in this channel. Falls back to a typical estimate when neither source is available.`,
         no_cost_provider_description: `Current provider does not have costs`,
         unavailable_description: `Live cost estimation is not available for the current provider (**{provider}**).`,
+        live_estimate_failed_description: `I couldn't get a live cost estimate for **{model}**.`,
         fallback_notice_title: `Live Counting Unavailable`,
         fallback_notice_value: `Live provider token counting could not be used for your current setup, so this view is a rough fallback estimate.`,
         minimum_scenario_title: `Minimum Scenario (Light Usage)`,

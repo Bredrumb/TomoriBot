@@ -9,7 +9,7 @@ import { isOperatorActionableProviderError } from "@/utils/provider/providerErro
 import { classifyOpenAICompatibleStatus } from "@/providers/openaiCompatible/openaiCompatibleErrorFormatter";
 import { GoogleGenAI, type CountTokensParameters } from "@google/genai";
 import type { ChatInputCommandInteraction, Client, SlashCommandSubcommandBuilder } from "discord.js";
-import { MessageFlags } from "discord.js";
+import { escapeMarkdown, MessageFlags } from "discord.js";
 import type { ErrorContext, TomoriState, UserRow } from "@/types/db/schema";
 import { statusNote } from "@/utils/discord/ui/statusTitle";
 import { localizer } from "@/utils/text/localizer";
@@ -1274,7 +1274,17 @@ export async function execute(
         userId: userData.user_id,
         redactValues: [decryptedApiKey],
       });
-      await sendLiveEstimateUnavailableEmbed(interaction, locale, llm.llm_provider);
+      await replyInfoEmbed(
+        interaction,
+        locale,
+        {
+          titleKey: "commands.tool.estimate.cost.title",
+          descriptionKey: "commands.tool.estimate.cost.live_estimate_failed_description",
+          descriptionVars: { model: escapeMarkdown(llm.llm_codename) },
+          color: ColorCode.INFO,
+        },
+        MessageFlags.Ephemeral,
+      );
       return;
     }
     await sendLiveEstimateEmbed(interaction, locale, measurement, sampleOutputTokens);
