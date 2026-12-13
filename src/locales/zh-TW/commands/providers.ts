@@ -189,6 +189,18 @@ export default {
     model_image_purpose_example: "編輯照片時，若要保留人物的臉部特徵和服裝，就用這個模型。",
     model_image_saved: "已儲存{model}。請到設定中的「模型」選擇我可以使用的圖片模型。",
     model_image_credential: "請移除模型名稱和用途中的所有API金鑰。金鑰只能填在供應商的「API 金鑰」欄位。",
+    model_text_request_format_label: `文字請求格式`,
+    model_text_request_format_description: `選擇這個模型接受的 API。聊天完成相容性僅適用於 Chat Completions。`,
+    model_text_request_format_invalid: `請為這個模型與連線選擇有效的文字請求格式。`,
+    text_request_formats: {
+      "chat-completions": `Chat Completions`,
+      responses: `Responses API`,
+    },
+    text_request_format_descriptions: {
+      "chat-completions": `將訊息傳送到 /chat/completions（預設）。`,
+      responses: `將輸入項目傳送到 /responses。請確認你的端點支援這條路徑。`,
+    },
+    text_route_unsupported: `這個端點拒絕了 {route}（HTTP {code}）。請檢查基礎 URL 與模型的文字請求格式。`,
     model_image_request_format_label: `圖片請求格式`,
     model_image_request_format_description: `符合這個圖片模型接受的API格式。`,
     image_request_formats: {

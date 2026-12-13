@@ -133,6 +133,10 @@ El modo `Punto de conexión personalizado` de `/setup` realiza los mismos dos pa
 
 OpenCode Go (`https://opencode.ai/zen/go/v1`) y OpenCode Zen (`https://opencode.ai/zen/v1`) funcionan como puntos finales personalizados compatibles con OpenAI. TomoriBot les envía el ID de sesión por conversación que necesitan, derivado de un hash del canal y la persona, por lo que ningún ID de Discord sale del bot.
 
+Para un modelo de texto compatible con OpenAI, elige **Formato de solicitud de texto** al agregar o editar el modelo. **Chat Completions** (el valor predeterminado) envía las solicitudes a `/chat/completions`. **Responses API** usa `/responses`. Por ejemplo, dos modelos pueden compartir `https://gateway.example/v1` y una sola clave mientras usan formatos distintos. La lista de modelos por sí sola no puede indicar qué rutas funcionan. Verifica que tu servicio admita el formato seleccionado y la combinación de herramientas y razonamiento que necesitas. Tomori nunca cambia de formato para reintentar una solicitud.
+
+**Compatibilidades de finalización de chat** se mantiene guardado mientras usas Responses y vuelve a aplicarse si cambias de regreso. Configura el llamado de herramientas, la entrada de imagen y la salida estructurada por separado para cada formato.
+
 Para ver tutoriales completos sobre la ejecución de servidores locales, consulte:
 
 - [Configuración: LLM local](/es-419/self-hosting/local-endpoints/setup-local-llm/): Ollama, KoboldCPP, LM Studio, vLLM, LiteLLM.

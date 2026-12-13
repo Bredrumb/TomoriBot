@@ -193,6 +193,18 @@ export default {
     model_image_saved: "{model}を保存しました。設定の「モデル」で、ボットが使える画像モデルを選んでください。",
     model_image_credential:
       "モデル名と用途からAPIキーを削除してください。キーはプロバイダーのAPIキー欄にのみ入力してください。",
+    model_text_request_format_label: `テキストリクエスト形式`,
+    model_text_request_format_description: `このモデルが受け付けるAPIを選択してください。チャット補完の互換性はチャット補完にのみ適用されます。`,
+    model_text_request_format_invalid: `このモデルと接続に対して有効なテキストリクエスト形式を選択してください。`,
+    text_request_formats: {
+      "chat-completions": `チャット補完`,
+      responses: `Responses API`,
+    },
+    text_request_format_descriptions: {
+      "chat-completions": `メッセージを /chat/completions に送信します（デフォルト）。`,
+      responses: `入力アイテムを /responses に送信します。エンドポイントがこのルートに対応しているか確認してください。`,
+    },
+    text_route_unsupported: `このエンドポイントは {route} を拒否しました（HTTP {code}）。ベースURLとモデルのテキストリクエスト形式を確認してください。`,
     model_image_request_format_label: `画像リクエスト形式`,
     model_image_request_format_description: `この画像モデルが受け付けるAPI形式に合わせます。`,
     image_request_formats: {

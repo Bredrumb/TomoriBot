@@ -88,13 +88,14 @@ ollama list
 | `认证令牌` | *（留空）* |
 
 :::tip[选择与API兼容类型匹配的URL]
-`OpenAI 兼容`和`Ollama`均接受裸根地址，并会将其规范化为`/v1`基础路径。`/chat/completions`会自动追加，请勿手动填写。已经包含路径的URL（例如`https://openrouter.ai/api/v1`或某个网关前缀）会按原样保存。
+`OpenAI 兼容`和`Ollama`均接受裸根地址，并会将其规范化为`/v1`基础路径。请填入基础URL，包括任何网关前缀。TomoriBot会追加模型的请求路径。对于OpenAI兼容的连接，你也可以直接粘贴完整的`/chat/completions`或`/responses`URL。TomoriBot会将该后缀替换为所选的路由。如果服务在根路径提供API，请填入完整URL（例如`https://gateway.example/responses`）以跳过`/v1`。
 :::
 
 保存连接之后，选中它，并从模型下拉菜单中选择`+ 添加新的文本模型`。填入：
 
 - **模型名称（确切的API ID）**：`gemma4:12b`，即`ollama list`中显示的确切标签。
 - **上下文窗口**：填入 TomoriBot 应为其预留预算的词元上限。如果不知道服务器的上限，请留空。对于 Ollama，请在 Ollama 中设置有效上下文大小，并在此处填入相同的数值。Ollama 的 OpenAI 兼容 API 通过包含 `PARAMETER num_ctx` 的 `Modelfile` 或通过 Ollama 自身的上下文设置来设定模型的上下文大小。回复后可运行 `ollama ps` 检查已加载模型的上下文。参见 [Ollama 上下文设置](https://docs.ollama.com/context-length)和 [OpenAI 兼容性](https://docs.ollama.com/api/openai-compatibility#setting-the-local-context-size)。
+- 对于OpenAI兼容连接上的**文本请求格式**，除非你的模型使用 **Responses API**（`/responses`），否则请保留**聊天补全**（`/chat/completions`）。模型发现无法验证这两种路由。**聊天补全兼容性**仅适用于聊天补全。
 - **各项开关**：若模型支持函数调用，请启用`工具调用`；仅视觉模型才启用`图像输入`；若模型能够良好处理JSON Schema，则启用`结构化输出`。在我们的示例中，Gemma 4全部支持，因此全部勾选即可。
 
 TomoriBot会在保存时验证连接。如果提示端点无法访问，常见原因是`localhost`与Docker网络不匹配，或者缺少/多写了`/v1`（参见[注意事项与踩坑点](#notes--gotchas)）。
