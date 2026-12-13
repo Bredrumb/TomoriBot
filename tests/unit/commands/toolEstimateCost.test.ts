@@ -231,7 +231,7 @@ describe("DeepSeek live token estimate", () => {
 });
 
 describe("OpenRouter live token estimate attribution", () => {
-  it("probes with the resolved personal model, settings and credential when the server has no key", async () => {
+  it.each([200, 404])("probes the resolved personal model and handles generation lookup HTTP %i", async (status) => {
     const state = createPersona({ config: { api_key: null, custom_endpoint_url: "https://stale.invalid" } });
     const selected = createLlmRow({
       llm_id: 19,
@@ -303,18 +303,19 @@ describe("OpenRouter live token estimate attribution", () => {
         savedConfig: row,
       }),
       spyOn(OpenrouterStreamAdapter.prototype, "buildProbeMessages").mockResolvedValue([]),
-      spyOn(globalThis, "fetch").mockImplementation(
-        Object.assign(
-          async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
-            const url = String(input);
-            calls.push({ url, init: init ?? {} });
-            return url.includes("/generation")
-              ? Response.json({ data: { native_prompt_tokens: 90 } })
-              : Response.json({ id: "fixture-generation", usage: { prompt_tokens: 100, cost: 0.001 } });
-          },
-          { preconnect: fetch.preconnect },
-        ),
-      ),
+      spyOn(providerErrors, "reportProviderFailure").mockResolvedValue(undefined),
+      stubGlobalFetch((input, init) => {
+        const url = String(input);
+        calls.push({ url, init: init ?? {} });
+        if (url.includes("/generation")) {
+          if (status === 404) return new Response(null, { status });
+          return Response.json({ data: { native_prompt_tokens: 90 } });
+        }
+        return Response.json({
+          id: "fixture-generation",
+          usage: status === 200 ? { prompt_tokens: 100, cost: 0.001 } : undefined,
+        });
+      }),
     ];
     try {
       await estimateCost(
@@ -331,6 +332,13 @@ describe("OpenRouter live token estimate attribution", () => {
       expect(JSON.parse(String(probe?.init.body))).toMatchObject({ model: selected.llm_codename });
       expect(new Headers(probe?.init.headers).get("Authorization")).toBe("Bearer fixture-selected-key");
       expect(state.config.custom_endpoint_url).toBe("https://stale.invalid");
+      if (status === 404) {
+        expect(JSON.stringify(fake.calls)).toContain(
+          localizedCopy("en-US", "commands.tool.estimate.cost.live_estimate_failed_description", {
+            model: selected.llm_codename,
+          }),
+        );
+      }
     } finally {
       for (const spy of spies.reverse()) spy.mockRestore();
     }
