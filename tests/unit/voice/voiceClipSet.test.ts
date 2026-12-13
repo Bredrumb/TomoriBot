@@ -3,7 +3,7 @@ import { VOICE_FRAME_BYTES } from "@/utils/voice/audio";
 import { buildVoiceClipResponseSchema, encodeVoiceClip } from "@/utils/voice/voiceClipSet";
 
 test("clips keep up to three plain-text entries per language", () => {
-  const clips = buildVoiceClipResponseSchema([], false).parse({
+  const { clips } = buildVoiceClipResponseSchema([], false).parse({
     en: [42, " far too long ", "  mm  ", "MM!", "<yeah>", "all right", "[gasp]", "uh-huh", "oh"],
     ja: ["うなずきました", { text: "うん" }, "うん", "へえ", "ええ", "はい"],
   });
@@ -26,7 +26,7 @@ test("clip audio trims silent frames and drops audio over 400 ms after trimming"
 });
 
 test("wait text is bounded per available tool and language", () => {
-  const clips = buildVoiceClipResponseSchema(["web_search"], true).parse({
+  const { clips } = buildVoiceClipResponseSchema(["web_search"], true).parse({
     en: [],
     ja: [],
     wait: {
@@ -58,11 +58,11 @@ test("reusable reactions and generic waits accept variants while a farewell take
     farewell: { en: ["See you.", "Bye."], ja: [] },
     generic_wait: { en: ["Gimme a sec.", "One moment.", "Hold on.", "Hang tight."], ja: [] },
   };
-  const clips = buildVoiceClipResponseSchema(["manage_task"], true).parse(output);
+  const { clips } = buildVoiceClipResponseSchema(["manage_task"], true).parse(output);
   expect(clips.filter(({ kind }) => kind === "interruption")).toHaveLength(3);
   expect(clips.filter(({ kind }) => kind === "farewell")).toHaveLength(1);
   expect(clips.filter(({ kind }) => kind === "generic_wait")).toHaveLength(3);
-  const minimal = buildVoiceClipResponseSchema([], false).parse(output);
+  const { clips: minimal } = buildVoiceClipResponseSchema([], false).parse(output);
   expect(minimal.every(({ kind }) => kind === "interruption")).toBe(true);
 });
 

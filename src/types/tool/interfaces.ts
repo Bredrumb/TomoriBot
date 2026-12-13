@@ -104,6 +104,7 @@ export interface SpokenTurn {
   replyStarted: () => boolean;
   admit: () => Promise<boolean>;
   waitForCommit?: () => Promise<boolean>;
+  finishListening?: () => Promise<boolean>;
   continuing?: boolean;
   unprompted?: boolean;
 }

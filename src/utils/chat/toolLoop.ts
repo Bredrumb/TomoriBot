@@ -829,7 +829,7 @@ async function executeToolCall(
   const channelSignal = getChannelTurnAbortSignal(params.context.channel.id);
   const turnAbortSignal =
     voiceSignal && channelSignal ? AbortSignal.any([voiceSignal, channelSignal]) : (voiceSignal ?? channelSignal);
-  if (spokenTurn && !(await (spokenTurn.waitForCommit?.() ?? true))) {
+  if (spokenTurn && (!spokenTurn.toolNames.length || !(await (spokenTurn.waitForCommit?.() ?? true)))) {
     return { kind: "abort", status: "stopped_by_user" };
   }
   if (params.context.responseReview && responseReviewCancelled(params.context)) return cancelReviewedCall();

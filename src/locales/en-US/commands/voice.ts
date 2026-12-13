@@ -37,8 +37,10 @@ export default {
       stay_description: `Stay connected when everyone leaves (Default or Minimal)`,
       whitelist_bot_description: "Allow one other bot to speak to me during this call (Default or Minimal)",
       invalid_peer: "Choose another bot account for `whitelist_bot`.",
-      let_bot_cut_in_description: "Let me occasionally start answering during a brief pause while you're speaking.",
-      live_turn_options: "Choose Default or Minimal to use `whitelist_bot` or `let_bot_cut_in`.",
+      group_notice:
+        "Use my name to get my attention in a group. You can follow up without it. When we're alone, I'll answer normally.",
+      solo_notice: "You can talk to me directly. If someone else joins, use my name to get my attention.",
+      live_turn_options: "Choose Default or Minimal to use `whitelist_bot`.",
       move_forbidden: `Join the call or ask a moderator to move it.`,
       caller_permissions: `Ask a moderator for View Channel, Connect, and Speak. Ask them to lift any server mute.`,
       bot_voice_permissions: `Give me View Channel, Connect, and Speak. Lift any server mute on me.`,
@@ -234,6 +236,8 @@ export default {
       speculative_summary: "**{hold} hold** · {started} reply attempts started, {discarded} discarded before commit.",
       early_batch_summary:
         "Batch transcription started early on {started} segments. Speech resumed on {discarded} of them.",
+      group_summary:
+        "Group turns included {direct} direct requests, {followup} follow-ups, {peer} bot turns, {listen} overheard turns and {quiet} pauses. The model declined {declined} replies. The queue dropped {dropped} turns.",
       backchannel_summary:
         "Listener feedback · {requests} clip requests, {kept} clips kept, {played} played, {late} skipped as late.",
       turn_model_summary: `Among turns shown, the turn detector changed **{complete}** neutral holds to complete and **{incomplete}** to incomplete.`,

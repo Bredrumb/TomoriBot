@@ -83,14 +83,24 @@ If you invite TomoriBot into your voice channel with `Minimal` privacy, her open
 can mention a Discord activity you share, such as your current Spotify track. She checks it once
 when you start the call.
 
-Once TomoriBot is ready, you can talk without a wake word or type with `/voice say` while in the
-call. While TomoriBot is busy, the newest eligible `/voice say` request waits. Channel rules and
-server blocks apply.
+When you're alone with TomoriBot, talk without a wake word. She may start answering during a
+brief pause. If you need more time, say "hold on" or "ちょっと待って".
 
-To talk with another bot, choose it in `whitelist_bot`. For a conversation between two TomoriBot accounts,
-run `/voice join` once for each account and select the other bot each time. The selection lasts for the call.
-Use `let_bot_cut_in:true` on either account to let it occasionally start answering during a brief pause.
-The same option works with human speakers.
+In a group, say the persona's name at the start or end of your question. Try "Mirri, what do you
+think?" or "ミリちゃん、どう思う？" You can follow up for about six seconds after her reply, or
+eight if she asked you a question. Say her name again if she misses a follow-up or you want her to
+use a tool. She can use side conversations as context during the call, even when she stays quiet.
+Muted listeners count toward the group. Deafened listeners don't.
+
+You can also type with `/voice say` from inside the call. This addresses the bot you selected.
+While she's busy, the newest eligible request waits. Channel rules and server blocks apply.
+
+To invite two TomoriBot accounts, run `/voice join` on each one and select the other account
+in `whitelist_bot`. Choose `Default` or `Minimal`. Give them distinct names so you can address
+one at a time. Each can answer the other up to four times before waiting for you. They may
+react briefly while the other speaks. Say "guys, stop" or "二人とも待って" to pause the exchange.
+Call one by name to ask a question or say "go on" to let them continue. The bots decide
+independently, so they can still talk over each other or miss a cue.
 
 When another person joins, the persona greets them. If someone leaves while people are talking,
 the persona hears about it with the next turn. In a quiet call, she can react to whoever is still there.
@@ -131,14 +141,14 @@ looks something up. Links and citations can appear in written replies. Search an
 notices go to the voice channel's chat when it shows transcripts. Otherwise they go to the logs
 channel if one is set and the room's privacy settings allow it.
 
-With Cross-Channel Messaging on, you can say “I just posted a cat picture in general.”
+With Cross-Channel Messaging on, try "Mirri, I just posted a cat picture in general."
 The persona may say a short wait line, then read up to 10 recent posts and react to their pictures
 or videos if her model supports them. If you leave out the channel name, she can use your latest
 post that Discord still has cached. If several names sound alike, she'll ask which one you meant.
 She reads a private channel only when everyone in the call can read it and keeps her reply out of
 written captions and call memory. To look up an archived private thread, reopen it first.
 
-You can also say "Send a message to general saying hi." The persona can post in a public channel
+You can also say "Mirri, send a message to general saying hi." The persona can post in a public channel
 or active public thread where you can both send messages. This works with transcripts off.
 Say "general" for a name like ┣-️💬general.
 

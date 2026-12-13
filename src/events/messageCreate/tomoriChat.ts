@@ -187,7 +187,9 @@ async function runAdmittedChatTurn(
               const result = await runWithChatDiagnosticStage({ turn: turn.personaIndex + 1 }, () =>
                 runGenerationTurn(context, responseSink),
               );
-              const committed = await (spokenTurn?.waitForCommit?.() ?? true);
+              const listened = spokenTurn?.finishListening && (await spokenTurn.finishListening());
+              const committed = listened || (await (spokenTurn?.waitForCommit?.() ?? true));
+              if (listened) result.status = "skipped";
               if (!committed || voiceSignal?.aborted) {
                 if (committed && spokenTurn) void writeShortTermMemory(context, result);
                 await releaseTurnClaims();

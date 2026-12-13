@@ -141,6 +141,7 @@ export class VoiceRoomDiagnostics {
   private readonly earlyBatch = { started: 0, discarded: 0 };
   private readonly speculative = new Map<TurnHoldClass, { started: number; discarded: number }>();
   private readonly sttSockets = new Set<{ openedAt: number }>();
+  private readonly group = { direct: 0, followup: 0, peer: 0, listen: 0, quiet: 0, declined: 0, dropped: 0 };
   private clipsPlayed = 0;
   private clipsLate = 0;
   private readonly reminders = { spoken: 0, fallback: 0, checkUp: 0, answered: 0, abandoned: 0 };
@@ -203,6 +204,10 @@ export class VoiceRoomDiagnostics {
   recordSpeculativeDiscard(holdClass: TurnHoldClass): void {
     const counts = this.speculative.get(holdClass);
     if (counts) counts.discarded++;
+  }
+
+  recordGroupTurn(outcome: keyof VoiceRoomDiagnostics["group"]): void {
+    this.group[outcome]++;
   }
 
   recordBackchannel(outcome: "played" | "late"): void {
@@ -421,6 +426,9 @@ export class VoiceRoomDiagnostics {
     const incomplete = turns.filter((turn) => turn.modelDecision === "incomplete").length;
     const hasTurnModelTimings = this.segments.some((segment) => segment.turnModelResponseMs !== undefined);
     report.push("", `## ${localizer(locale, "commands.voice.diagnostics.activity_heading")}`, "");
+    if (Object.values(this.group).some(Boolean)) {
+      report.push(`- ${localizer(locale, "commands.voice.diagnostics.group_summary", this.group)}`);
+    }
     if (this.earlyBatch.started) {
       report.push(`- ${localizer(locale, "commands.voice.diagnostics.early_batch_summary", this.earlyBatch)}`);
     }

@@ -87,12 +87,11 @@ interface VoiceRoom {
   diagnosticsEnabled: boolean;
   minimal: boolean;
   stay: boolean;
-  letBotCutIn?: boolean;
   peerBotId?: string;
   diagnostics?: VoiceRoomDiagnostics;
 }
 
-type VoiceRoomSettings = Pick<VoiceRoom, "diagnosticsEnabled" | "minimal" | "stay" | "peerBotId" | "letBotCutIn">;
+type VoiceRoomSettings = Pick<VoiceRoom, "diagnosticsEnabled" | "minimal" | "stay" | "peerBotId">;
 
 export interface VoiceSession {
   guildId: string;
@@ -279,7 +278,7 @@ export function resetVoiceSilenceClock(session: VoiceSession): void {
 
 function createVoiceRoom(
   channelId: string,
-  { diagnosticsEnabled, minimal, stay, peerBotId, letBotCutIn }: VoiceRoomSettings,
+  { diagnosticsEnabled, minimal, stay, peerBotId }: VoiceRoomSettings,
   members?: Map<string, PrivacyLevel>,
 ): VoiceRoom {
   return {
@@ -292,7 +291,6 @@ function createVoiceRoom(
     activated: false,
     transcriptsEnabledAtStart: false,
     peerBotId,
-    letBotCutIn,
     diagnosticsEnabled,
     minimal,
     stay,

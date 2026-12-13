@@ -228,7 +228,7 @@ function createPublicSpeechFilter() {
 const CITATION_LABEL = /^(?:\^[^\s\]]+|\d+(?:\s*[,;–-]\s*\d+)*)$/u;
 const URL_PREFIXES = ["http://", "https://", "www."];
 
-function createSpeechMarkupFilter(onDirection: (direction: string) => void, irodoriV5 = false) {
+function createSpeechMarkupFilter(onDirection: (direction: string) => void, irodoriV5 = false, onListen?: () => void) {
   let pending = "";
   let previousChar = " ";
 
@@ -305,6 +305,7 @@ function createSpeechMarkupFilter(onDirection: (direction: string) => void, irod
         const tag = /^<(?:\/?[a-z]|[@#:/])[^<>\n]*(>|$)/i.exec(remainder);
         if (tag) {
           if (!tag[1]) break;
+          if (onListen && tag[0].toLowerCase() === "<listen>") onListen();
           visible += irodoriV5 && tag[0].search(IRODORI_SPAN) === 0 ? tag[0] : " ";
           index += tag[0].length;
           continue;
@@ -351,9 +352,14 @@ function prepareSpeechText(text: string): string {
     .trim();
 }
 
-function createSpokenTextFilter(speakerNames: string[], onDirection: (direction: string) => void, irodoriV5 = false) {
+function createSpokenTextFilter(
+  speakerNames: string[],
+  onDirection: (direction: string) => void,
+  irodoriV5 = false,
+  onListen?: () => void,
+) {
   const filterPublicText = createPublicSpeechFilter();
-  const filterMarkup = createSpeechMarkupFilter(onDirection, irodoriV5);
+  const filterMarkup = createSpeechMarkupFilter(onDirection, irodoriV5, onListen);
   const filterSpeakerName = createSpokenNameLabelFilter(speakerNames, irodoriV5);
   return (chunk: string, final: boolean) =>
     filterSpeakerName(filterMarkup(filterPublicText(chunk, final), final), final);
@@ -374,6 +380,7 @@ export function createSpokenReplyPlayback(
   abortSignal?: AbortSignal,
   speakerNames: string[] = [],
   expression: SpokenExpression = {},
+  onListen?: () => void,
 ): SpokenReplyPlayback {
   const stop = new AbortController();
   const signal = abortSignal ? AbortSignal.any([abortSignal, stop.signal]) : stop.signal;
@@ -391,12 +398,20 @@ export function createSpokenReplyPlayback(
   let replay: { clause: PlaybackClause; next: number } | undefined;
   let pending = "";
   let deliveryDirection: string | undefined;
+  let listening = false;
   const filterSpokenText = createSpokenTextFilter(
     speakerNames,
     (direction) => {
       if (!speechChars && !deliveryDirection && !pending.trim()) deliveryDirection = direction;
     },
     expression.irodoriV5,
+    onListen &&
+      (() => {
+        if (!speechChars && !pending.trim()) {
+          listening = true;
+          onListen();
+        }
+      }),
   );
   let inputClosed = false;
   let synthesisDone = false;
@@ -551,6 +566,7 @@ export function createSpokenReplyPlayback(
   const push = (chunk: string, final = false): string => {
     if (inputClosed || signal.aborted) return "";
     const visible = filterSpokenText(chunk, final);
+    if (listening) return "";
     pending += visible;
     for (;;) {
       const cut = takeClause(pending, speechChars === 0, expression.irodoriV5);

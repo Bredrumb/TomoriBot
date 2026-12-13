@@ -24,12 +24,11 @@ import type { RecordVoiceModel } from "@/utils/voice/voiceDiagnostics";
 import type { checkVoiceJoin } from "@/utils/voice/voiceJoinReadiness";
 
 const CLIP_REQUEST_TIMEOUT_MS = 30_000;
-const CONVERSATION_CLIP_OUTPUT_TOKENS = 320;
+const CONVERSATION_CLIP_OUTPUT_TOKENS = 400;
 const CLIP_OUTPUT_TOKENS_PER_EXTRA_SLOT = 160;
 const CLIP_PERSONA_MAX_CHARS = 2_000;
 
 export const BACKCHANNEL_LATEST_START_MS = 1_000;
-// Schedule clips in pauses until continuous prosody detection can time playback during speech.
 export const BACKCHANNEL_TIMING = {
   en: { delayMs: 300, speechMs: 4_000, spacingMs: 8_000 },
   ja: { delayMs: 200, speechMs: 3_000, spacingMs: 5_000 },
@@ -148,6 +147,17 @@ export function buildVoiceClipResponseSchema(waitTools: readonly WaitToolName[],
     .optional();
   return z
     .object({
+      aliases: z
+        .array(
+          z
+            .string()
+            .trim()
+            .min(2)
+            .max(32)
+            .regex(/^[\p{L}\p{M}\p{N} '-]+$/u),
+        )
+        .max(6)
+        .catch([]),
       en: clipList("backchannel", "en"),
       ja: clipList("backchannel", "ja"),
       interruption: z.object({ en: clipList("interruption", "en"), ja: clipList("interruption", "ja") }).optional(),
@@ -159,7 +169,7 @@ export function buildVoiceClipResponseSchema(waitTools: readonly WaitToolName[],
         ? z.object({ en: clipList("generic_wait", "en"), ja: clipList("generic_wait", "ja") }).optional()
         : z.undefined().catch(undefined).optional(),
     })
-    .transform(({ en, ja, interruption, farewell, wait, generic_wait }) => {
+    .transform(({ en, ja, interruption, farewell, wait, generic_wait, aliases }) => {
       const catalogs = [
         en,
         ja,
@@ -174,7 +184,7 @@ export function buildVoiceClipResponseSchema(waitTools: readonly WaitToolName[],
           variants[index].push(line);
         }
       }
-      return variants.flat();
+      return { clips: variants.flat(), aliases };
     });
 }
 
@@ -188,10 +198,11 @@ function clipJsonSchema(waitTools: readonly WaitToolName[], includeFarewell: boo
     ...backchannel,
     properties: {
       ...backchannel.properties,
+      aliases: { type: "array", items: { type: "string" }, maxItems: 6 },
       interruption: languages("interruption"),
       ...(includeFarewell && { farewell: languages("farewell") }),
     },
-    required: [...backchannel.required, "interruption", ...(includeFarewell ? ["farewell"] : [])],
+    required: [...backchannel.required, "aliases", "interruption", ...(includeFarewell ? ["farewell"] : [])],
   };
   if (!waitTools.length) return schema;
   return {
@@ -250,13 +261,16 @@ export class VoiceClipSet {
   private readonly controller = new AbortController();
   private readonly clips = new Map<ClipKind | WaitToolName, Map<ClipLanguage, PreparedClip[]>>();
   private readonly heardWaitLines: Record<ClipLanguage, Set<string>> = { en: new Set(), ja: new Set() };
+  aliasSource?: { name: string; spellings: string[] };
   readonly preparation = { requests: 0, kept: 0 };
 
   private async write({ text, persona, userId, callerDiscId }: VoiceClipWarmup, minimal: boolean): Promise<ClipLine[]> {
     const { provider, usageContext, apiKey, model, source, activity, endpointUrl } = text;
     const capability = provider as Partial<SupportsStructuredOutput>;
     if (typeof capability.callStructuredJSON !== "function" || this.controller.signal.aborted) return [];
-    const callStructuredJSON = (capability.callStructuredJSON<ClipLine[]>).bind(capability);
+    const callStructuredJSON = (capability.callStructuredJSON<{ clips: ClipLine[]; aliases: string[] }>).bind(
+      capability,
+    );
 
     const signal = AbortSignal.any([this.controller.signal, AbortSignal.timeout(CLIP_REQUEST_TIMEOUT_MS)]);
     const quota = source === "server" ? await reserveTextQuota(persona.server_id, callerDiscId) : undefined;
@@ -270,21 +284,23 @@ export class VoiceClipSet {
       const kinds: ClipKind[] = ["backchannel", "interruption"];
       if (includeFarewell) kinds.push("farewell");
       if (waitTools.length) kinds.push("generic_wait", "wait");
-      const systemPrompt = kinds
-        .map((kind) => {
-          const { instruction, maxEntries, maxMs, languages } = CLIP_KINDS[kind];
-          const prefix = kind === "backchannel" ? "" : kind === "wait" ? "wait.<tool>." : `${kind}.`;
-          return [
-            instruction,
-            ...(kind === "wait" ? waitTools.map((tool) => `${tool}: ${WAIT_TOOL_PROMPTS[tool]}`) : []),
-            `Each entry is plain spoken text that can be said in ${maxMs} ms.`,
-            ...Object.entries(languages).map(
-              ([key, { maxUnits, unit }]) =>
-                `For "${prefix}${key}", aim for ${maxEntries} distinct entries when you would speak. Use at most ${maxUnits} ${unit} per entry.`,
-            ),
-          ].join("\n");
-        })
-        .join("\n");
+      const systemPrompt =
+        "For aliases, list up to six likely English and Japanese transcriptions of your own name, including homophones, katakana and kanji variants. Omit titles, common words and unrelated names.\n" +
+        kinds
+          .map((kind) => {
+            const { instruction, maxEntries, maxMs, languages } = CLIP_KINDS[kind];
+            const prefix = kind === "backchannel" ? "" : kind === "wait" ? "wait.<tool>." : `${kind}.`;
+            return [
+              instruction,
+              ...(kind === "wait" ? waitTools.map((tool) => `${tool}: ${WAIT_TOOL_PROMPTS[tool]}`) : []),
+              `Each entry is plain spoken text that can be said in ${maxMs} ms.`,
+              ...Object.entries(languages).map(
+                ([key, { maxUnits, unit }]) =>
+                  `For "${prefix}${key}", aim for ${maxEntries} distinct entries when you would speak. Use at most ${maxUnits} ${unit} per entry.`,
+              ),
+            ].join("\n");
+          })
+          .join("\n");
       const userPrompt = JSON.stringify({
         name: persona.persona_nickname,
         attributes: persona.attribute_list.join("\n").slice(0, CLIP_PERSONA_MAX_CHARS),
@@ -320,7 +336,10 @@ export class VoiceClipSet {
         activity,
       );
       answered ||= result.success || result.failure === "malformed";
-      if (result.success) return result.data;
+      if (result.success) {
+        if (!signal.aborted) this.aliasSource = { name: persona.persona_nickname, spellings: result.data.aliases };
+        return result.data.clips;
+      }
       if (!signal.aborted) {
         await reportProviderFailure({
           summary: "Voice clip request failed",
@@ -446,6 +465,7 @@ export class VoiceClipSet {
 
   clear(): void {
     this.controller.abort();
+    this.aliasSource = undefined;
     this.clips.clear();
     for (const heard of Object.values(this.heardWaitLines)) heard.clear();
   }

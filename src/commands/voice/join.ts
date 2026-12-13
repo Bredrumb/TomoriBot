@@ -87,11 +87,6 @@ export const configureSubcommand = (subcommand: SlashCommandSubcommandBuilder) =
       option
         .setName("whitelist_bot")
         .setDescription(localizer("en-US", "commands.voice.join.whitelist_bot_description")),
-    )
-    .addBooleanOption((option) =>
-      option
-        .setName("let_bot_cut_in")
-        .setDescription(localizer("en-US", "commands.voice.join.let_bot_cut_in_description")),
     );
 
 export async function execute(
@@ -142,9 +137,8 @@ export async function execute(
   const minimal = mode === "minimal";
   const peer = interaction.options.getUser("whitelist_bot");
   const peerBotId = peer?.id ?? origin?.peerBotId;
-  const letBotCutIn = interaction.options.getBoolean("let_bot_cut_in") ?? origin?.letBotCutIn ?? false;
   if (peer && (!peer.bot || peer.id === interaction.client.user.id)) return warn("invalid_peer");
-  if (mode === "live" && (peerBotId || letBotCutIn)) return warn("live_turn_options");
+  if (mode === "live" && peerBotId) return warn("live_turn_options");
   const requestedStay = interaction.options.getBoolean("stay");
   if (mode === "live" && requestedStay === true) return warn("live_stay");
   const stay = requestedStay ?? origin?.stay ?? false;
@@ -355,7 +349,7 @@ export async function execute(
           room,
           transcripts,
           locale,
-          { diagnosticsEnabled: diagnostics, minimal, stay, peerBotId, letBotCutIn, members: destination.levels },
+          { diagnosticsEnabled: diagnostics, minimal, stay, peerBotId, members: destination.levels },
           roomSetup,
         );
         if (moved === "restored") return await warn("move_restored");
@@ -370,7 +364,6 @@ export async function execute(
           minimal,
           stay,
           peerBotId,
-          letBotCutIn,
           members: destination.levels,
         });
         const playGreeting = attachVoiceTurnRunner(session);
@@ -410,6 +403,13 @@ export async function execute(
           settings,
         }),
       ];
+      const listeners = [...destination.levels.keys()].filter((id) => !guild.voiceStates.cache.get(id)?.deaf);
+      details.push(
+        localizer(
+          locale,
+          listeners.length > 1 ? "commands.voice.join.group_notice" : "commands.voice.join.solo_notice",
+        ),
+      );
       if (minimal) details.push(localizer(locale, "commands.voice.join.minimal_notice"));
       if (diagnostics) details.push(localizer(locale, "commands.voice.diagnostics.join_notice"));
       await replyInfoEmbed(interaction, locale, {

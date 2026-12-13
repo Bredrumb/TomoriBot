@@ -216,6 +216,30 @@ sender and call audience can read the history. Minimal skips that history fetch.
 rules and stays out of call history. In other channels, the main persona's text prompt records the ongoing call and
 omits the room and participants when the room is private.
 
+### Group conversations
+
+With two or more admitted, undeafened participants, including the selected bot,
+`voiceConversation.ts` checks the joined transcript for a direct address. Persona names and
+trigger words work immediately. The background clip request also asks for English and Japanese
+spellings. These stay in the call and never become text triggers. The runner compares opening
+and closing names with other participants' display names. Typed requests bypass this check.
+
+A heard reply opens a short follow-up window for the speakers it answered. A closing or two
+other human turns end the window early. For a possible follow-up or a peer turn, the same
+streaming request can return `<listen>` instead of dialogue. These requests have tools disabled.
+The speech filter recognizes the marker across chunks. The chat pipeline settles usage without
+retrying an empty reply. Overheard speech stays in the recent call history and skips captions,
+short-term memory writes and post-call extraction. Normal privacy checks still apply on reuse.
+
+Two nearby direct requests can share a reply before playback. The waiting microphone queue keeps
+one turn per speaker for up to two speakers in arrival order. A newer request replaces that
+speaker's waiting turn. Stale requests expire after 15 seconds. Two side turns clear the queue.
+Human speech takes priority over the selected bot. Each instance accepts up to four autonomous
+peer turns before it needs a human cue. A group question favors the last bot heard, with Discord
+IDs breaking a tie. Separate instances can disagree when they hear different transcripts.
+
+### Microphone timing
+
 The receiver collects Opus per speaker and holds the first 150 ms of speech while the runner checks
 admission. The minimum excludes Discord's silence packets. Shorter segments are discarded locally.
 Speaker and room access, rate limits, and applicable cooldown and text quota must pass before any
@@ -250,7 +274,7 @@ A provider may charge for the discarded request.
 Batch requests can run concurrently for consecutive segments. The runner joins the transcripts in
 speech order while it waits for the turn to end. A complete cue commits once the transcripts are
 ready. Neutral endings wait 700 ms in English and 600 ms in Japanese. Incomplete phrases, including
-ones that end in fillers such as `ummm` or `えーっと`, wait 2.5 seconds. With `let_bot_cut_in:true`,
+ones that end in fillers such as `ummm` or `えーっと`, wait 2.5 seconds. In both modes,
 a neutral transcript without a turn-detector verdict has a one-in-five chance per microphone turn to
 release the reply after 450 ms. Interruptions during playback and the next two turns after an early
 reply use the usual timing. A request to wait allows up
@@ -288,7 +312,10 @@ The request runs in the background and follows the warm-up's text quota rules. T
 speech route synthesizes the clips. After trimming silence, the call keeps listening sounds up to
 400 ms and spoken lines up to 1,500 ms. Moves keep the cache. Leaving clears it.
 
-The runner can play a clip in an incomplete or asked-to-wait pause. An early incomplete score can
+The runner can play a clip in an incomplete or asked-to-wait pause. While a selected bot
+speaks continuously, the listener can also play a short acknowledgment. A peer's overlapping
+acknowledgment never starts a new reply. If two bots talk over each other for 600 ms, the one
+with the higher Discord ID yields. An early incomplete score can
 trigger playback while STT runs if a previous segment in the turn established its script. English
 and Japanese use different minimum speech lengths, delays, and spacing. A clip must start within
 one second of the last packet. New speech stops the clip and follows the normal turn continuation
