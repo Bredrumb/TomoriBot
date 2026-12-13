@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
-import { llmProviderRepo, userNamingRepository } from "@/utils/db/repositories";
+import { executeMigrationStatements } from "@/db/migrationRunner";
+import { llmModelRepo, llmProviderRepo, serverRepository, userNamingRepository } from "@/utils/db/repositories";
 import { DB_TESTS_AVAILABLE, setupTestDb, testSql } from "./setup/testDb";
 
 const PROBE_SERVER = "_jsonb_encoding_probe";
@@ -22,6 +23,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("JSONB encoding", () => {
 
   afterAll(async () => {
     await testSql`DELETE FROM servers WHERE server_disc_id = ${PROBE_SERVER}`;
+    await testSql`DELETE FROM llms WHERE llm_codename = '_rt_jsonb_fallback'`;
   });
 
   it("stores persona naming config as JSONB objects reachable by SQL operators", async () => {
@@ -43,6 +45,64 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("JSONB encoding", () => {
     expect(row.suffixes_kind).toBe("object");
     expect(row.address_terms_kind).toBe("object");
     expect(row.prefix_value).toBe("Chief");
+  });
+
+  it("keeps a saved provider's fallback visible to model cleanup", async () => {
+    const [model] = await testSql<[{ llm_id: number }]>`
+      INSERT INTO llms (llm_provider, llm_codename, is_scoped_registration)
+      VALUES ('openrouter', '_rt_jsonb_fallback', true) RETURNING llm_id`;
+    const id = model.llm_id;
+    expect(await llmModelRepo.isLlmStillReferenced(id)).toBe(false);
+    await testSql`INSERT INTO saved_provider_configs (server_id, provider) VALUES (${serverId}, 'openrouter')`;
+    const saved = await llmProviderRepo.loadSavedProviderConfig(serverId, "openrouter");
+    if (!saved) throw new Error("Missing saved provider fixture");
+    expect(
+      await llmProviderRepo.upsertSavedProviderConfig(serverId, {
+        ...saved,
+        fallback_model_refs: [{ type: "llm", id }],
+      }),
+    ).toBe(true);
+    const [row] = await testSql`
+      SELECT jsonb_typeof(fallback_model_refs) AS kind FROM saved_provider_configs
+      WHERE server_id = ${serverId} AND provider = 'openrouter'`;
+    expect(row.kind).toBe("array");
+    expect(await llmModelRepo.isLlmStillReferenced(id)).toBe(true);
+
+    await testSql`UPDATE saved_provider_configs SET fallback_model_refs =
+      ${[{ type: "custom_endpoint", id }, { type: "llm", id: id + 1 }]}
+      WHERE server_id = ${serverId} AND provider = 'openrouter'`;
+    expect(await llmModelRepo.isLlmStillReferenced(id)).toBe(false);
+    await testSql`INSERT INTO server_model_configs (server_id, fallback_llm_ids) VALUES (${serverId}, ${[id]})`;
+    expect(await llmModelRepo.isLlmStillReferenced(id)).toBe(true);
+  });
+
+  it("repairs encoded fallback chains once, preserving order, unreadable values and restored arrays", async () => {
+    const chain = [
+      { type: "custom_endpoint", id: 4 },
+      { type: "llm", id: 8 },
+    ];
+    const encoded = JSON.stringify(chain);
+    await testSql`
+      INSERT INTO saved_provider_configs (server_id, provider, fallback_model_refs)
+      VALUES (${serverId}, 'google', to_jsonb(${encoded}::text)),
+             (${serverId}, 'novelai', to_jsonb('[broken'::text))`;
+    await testSql`INSERT INTO server_chat_configs (server_id, fallback_model_refs)
+      VALUES (${serverId}, to_jsonb(${encoded}::text))`;
+    const migration = await Bun.file(
+      new URL("../../../src/db/migrations/161_normalize_fallback_model_refs.sql", import.meta.url),
+    ).text();
+    await executeMigrationStatements(testSql, migration);
+    await executeMigrationStatements(testSql, migration);
+    const saved = await testSql<Array<{ fallback_model_refs: unknown }>>`
+      SELECT fallback_model_refs FROM saved_provider_configs
+      WHERE server_id = ${serverId} AND provider IN ('google', 'novelai') ORDER BY provider`;
+    expect(saved.map((row) => row.fallback_model_refs)).toEqual([chain, "[broken"]);
+    const backup = await serverRepository.toExportShape(PROBE_SERVER);
+    if (!backup?.chat) throw new Error("Missing chat config");
+    expect(backup.chat.fallback_model_refs).toEqual(chain);
+    expect(await serverRepository.fromExportShape(PROBE_SERVER, backup)).toBe(true);
+    const [restored] = await testSql`SELECT fallback_model_refs FROM server_chat_configs WHERE server_id = ${serverId}`;
+    expect(restored.fallback_model_refs).toEqual(chain);
   });
 
   it("stores custom endpoint extra_config as a JSONB object", async () => {

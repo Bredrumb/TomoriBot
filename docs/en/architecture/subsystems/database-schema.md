@@ -242,6 +242,13 @@ so rows stay editable when a limit is reached or lowered.
 - **`scoped_model_registrations`**: exclusive arc table mapping extra catalog rows under shared provider names to a specific `server_id` or `user_id`.
 - **`image_model_preferences`** stores each model's purpose and whether the bot may choose it. Each row belongs to one server or personal provider configuration, so two providers that share a catalog can have separate settings. Removing a provider, scoped registration, or custom endpoint deletes its preferences.
 
+Server fallback order lives in `server_chat_configs.fallback_model_refs`. Each entry identifies
+an LLM or a custom endpoint. The server also stores the LLM IDs in
+`server_model_configs.fallback_llm_ids` for use when no mixed chain resolves. Scoped model
+cleanup checks both lists, saved provider chains and personal chains with JSONB containment.
+Bind fallback arrays directly in Bun SQL. A JSON string can pass application decoding while
+hiding the reference from PostgreSQL.
+
 Migration 158 enables the previously selected standard and NovelAI image models for each server.
 For personal providers it carries over only enabled selections. Models registered later start
 unchecked. The bot reads these choices directly from the database and filters them against the
