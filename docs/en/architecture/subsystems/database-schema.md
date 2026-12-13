@@ -325,8 +325,9 @@ registration removal.
 ## Response Drafting workspace settings
 
 The capability toggle defaults Off. Nullable fields in `server_chat_configs` store the reviewer,
-prompt override and checker binding. A null reviewer inherits the actual response model; other nulls
-mean default locale instructions and no checker.
+prompt override and checker binding. A null reviewer inherits the actual response model. A null prompt
+uses the locale instructions. A null checker selects Built-in, including on reset and in older exports.
+An explicit `{"scope":"none"}` disables rule evidence. Retired global references remain readable as unavailable.
 `response_review_items` stores the enabled context groups and tool-call review as a text array.
 It defaults to persona instructions, example dialogues and recent conversation; memories and other
 context, and tools, are opt-in. An empty array reviews the draft against only its trigger and reply

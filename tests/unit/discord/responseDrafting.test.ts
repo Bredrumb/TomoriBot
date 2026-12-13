@@ -30,9 +30,10 @@ import {
   buildDraftReviewItemsModal,
   DRAFT_CHECKER_PAGE_SIZE,
   DRAFT_CLEAR_VALUE,
+  DRAFT_BUILT_IN_VALUE,
   DRAFT_REVIEW_ITEMS_FIELD,
 } from "@/utils/discord/ui/responseDraftingPanel";
-import { validateRawModalLimits } from "@/utils/discord/ui/componentsV2Limits";
+import { DISCORD_SELECT_OPTIONS_MAX, validateRawModalLimits } from "@/utils/discord/ui/componentsV2Limits";
 import { buildConfigModalFieldId } from "@/utils/discord/ui/configModals";
 import { hasLocaleKey, initializeLocalizer } from "@/utils/text/localizer";
 import { createPersona, createServerConfig } from "../../helpers/fixtures";
@@ -182,9 +183,8 @@ it("renders the checker select for a workspace without compatible checkers", () 
       if (typeof value?.customId === "string" && value.customId.includes("draft-checker-select")) checkerSelect = value;
       return value;
     });
-    expect(checkerSelect?.options?.map((option) => option.value)).toEqual([DRAFT_CLEAR_VALUE]);
-    // Enabled for a stale binding because None is then the only way to clear it.
-    expect(checkerSelect?.disabled).toBe(binding === null);
+    expect(checkerSelect?.options?.map((option) => option.value)).toEqual([DRAFT_BUILT_IN_VALUE, DRAFT_CLEAR_VALUE]);
+    expect(checkerSelect?.disabled).toBe(false);
   }
 });
 
@@ -411,6 +411,12 @@ it("routes clearing, default, prompt, model selection and checker binding after 
     ["0"],
   );
   expect(h.writes.at(-1)?.at(-1)).toEqual(view.checkers[0]?.reference);
+  for (const value of [DRAFT_CLEAR_VALUE, DRAFT_BUILT_IN_VALUE]) {
+    await h.dispatch({ action: "draft-checker-select", locale: "en-US", start: 0, fp: "stale___" }, "string-select", [
+      value,
+    ]);
+    expect(h.writes.at(-1)?.at(-1)).toEqual(value === DRAFT_CLEAR_VALUE ? { scope: "none" } : null);
+  }
   const count = h.writes.length;
   await h.dispatch({ action: "draft-checker-select", locale: "en-US", start: 0, fp: "stale___" }, "string-select", [
     "0",
@@ -498,8 +504,9 @@ it("preserves Unicode glyphs in existing configuration locale labels", () => {
   }
 });
 
-it("leads the rule checker list with None and pages it without wrapping", () => {
-  const checkers = Array.from({ length: DRAFT_CHECKER_PAGE_SIZE + 1 }, (_, index) => ({
+it("keeps both local choices on every checker page without wrapping", () => {
+  const lastPage = 2 * DRAFT_CHECKER_PAGE_SIZE;
+  const checkers = Array.from({ length: lastPage + 1 }, (_, index) => ({
     reference: { scope: "workspace" as const, registrationId: index + 1, toolName: `check_${index}` },
     label: `Checker ${index}`,
   }));
@@ -525,12 +532,16 @@ it("leads the rule checker list with None and pages it without wrapping", () => 
     checkerOptions(binding, start).map((option) => option.value);
 
   for (const binding of [null, checkers[0]?.reference ?? null]) {
-    expect(checkerValues(binding, 0)[0]).toBe(DRAFT_CLEAR_VALUE);
+    expect(checkerValues(binding, 0).slice(0, 2)).toEqual([DRAFT_BUILT_IN_VALUE, DRAFT_CLEAR_VALUE]);
   }
   expect(checkerValues(null, 0)).toContain(`page|${DRAFT_CHECKER_PAGE_SIZE}`);
-  expect(checkerOptions(null, DRAFT_CHECKER_PAGE_SIZE)).toEqual([
-    { value: DRAFT_CLEAR_VALUE, label: localizedCopy("en-US", "commands.config.panel.none_label") },
-    { value: String(DRAFT_CHECKER_PAGE_SIZE), label: `Checker ${DRAFT_CHECKER_PAGE_SIZE}` },
-    { value: "page|0", label: localizedCopy("en-US", "general.pagination.previous") },
+  const middle = checkerValues(null, DRAFT_CHECKER_PAGE_SIZE);
+  expect(middle).toHaveLength(DISCORD_SELECT_OPTIONS_MAX);
+  expect(middle.slice(-2)).toEqual(["page|0", `page|${lastPage}`]);
+  expect(checkerOptions(null, lastPage)).toEqual([
+    { value: DRAFT_BUILT_IN_VALUE, label: localizedCopy("en-US", "commands.config.drafting.built_in") },
+    { value: DRAFT_CLEAR_VALUE, label: localizedCopy("en-US", "commands.config.drafting.none") },
+    { value: String(lastPage), label: `Checker ${lastPage}` },
+    { value: `page|${DRAFT_CHECKER_PAGE_SIZE}`, label: localizedCopy("en-US", "general.pagination.previous") },
   ]);
 });

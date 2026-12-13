@@ -23,6 +23,7 @@ import {
   DRAFT_REVIEW_ITEMS_FIELD,
   buildDraftModelModal,
   DRAFT_CLEAR_VALUE,
+  DRAFT_BUILT_IN_VALUE,
   DRAFT_CHECKER_PAGE_SIZE,
   type DraftPicker,
 } from "@/utils/discord/ui/responseDraftingPanel";
@@ -205,9 +206,14 @@ export async function handleDraftRoutes(context: ConfigModelRouteContext): Promi
       );
   } else if (route.action === "draft-checker-select") {
     const value = context.selectedValue;
-    if (value === DRAFT_CLEAR_VALUE) {
+    if (value === DRAFT_CLEAR_VALUE || value === DRAFT_BUILT_IN_VALUE) {
       await write(
-        () => dependencies.draftingOperations.setChecker(state, context.scope.serverDiscId, null),
+        () =>
+          dependencies.draftingOperations.setChecker(
+            state,
+            context.scope.serverDiscId,
+            value === DRAFT_BUILT_IN_VALUE ? null : { scope: "none" },
+          ),
         "server-config.workspace.response-checker.set",
       );
     } else if (value?.startsWith("page|")) {

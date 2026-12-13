@@ -81,7 +81,10 @@ export class MetricSampleRepository {
 
   // Never throws or retries with withTransientDbRetry because droppable telemetry must not break callers or amplify
   // failing DB pool load.
-  async recordSample(metricName: string, fields: MetricFields): Promise<void> {
+  async recordSample(
+    metricName: string,
+    fields: Record<string, number | string | readonly MetricFields[]>,
+  ): Promise<void> {
     const run = this.executor;
     try {
       const { sanitizeLogPayload } = await import("@/utils/misc/logger");

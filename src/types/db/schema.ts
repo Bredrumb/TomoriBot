@@ -817,6 +817,7 @@ const serverModelConfigSchema = z.object({
 export type ServerModelConfigRow = z.infer<typeof serverModelConfigSchema>;
 
 export const responseRuleCheckerRefSchema = z.discriminatedUnion("scope", [
+  z.object({ scope: z.literal("none") }).strict(),
   z
     .object({
       scope: z.literal("workspace"),
@@ -1787,6 +1788,7 @@ export const SETUP_FEATURES = [
   "user_blocking",
   "user_info_updates",
   "short_term_memory",
+  "response_drafting",
 ] as const;
 
 export const setupFeaturesSchema = z

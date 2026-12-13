@@ -152,6 +152,10 @@ export function areSetupSettingsCatalogsRenderable(
 }
 
 const SETUP_FEATURE_KEYS: Record<SetupFeature, { label: string; description: string }> = {
+  response_drafting: {
+    label: "commands.setup.wizard.settings_features.response_drafting.label",
+    description: "commands.setup.wizard.settings_features.response_drafting.description",
+  },
   expressions: {
     label: "commands.setup.wizard.settings_features.expressions.label",
     description: "commands.setup.wizard.settings_features.expressions.description",
@@ -1247,7 +1251,9 @@ export function buildSetupSettingsModal(
             label: localizer(locale, SETUP_FEATURE_KEYS[feature].label),
             description: localizer(locale, SETUP_FEATURE_KEYS[feature].description),
             value: feature,
-            default: existing?.features.includes(feature) ?? (context === "guild" || feature !== "short_term_memory"),
+            default:
+              existing?.features.includes(feature) ??
+              (feature !== "response_drafting" && (context === "guild" || feature !== "short_term_memory")),
           })),
         },
       },

@@ -33,8 +33,8 @@ export type DraftPicker =
   | { slot: "reviewer"; provider: string | null; start: number }
   | { slot: "checker"; start: number };
 export const DRAFT_CLEAR_VALUE = "__none__";
-// Page size subtracts 3 from Discord's 25-option cap because None, Previous, and Next each occupy one select slot.
-export const DRAFT_CHECKER_PAGE_SIZE = DISCORD_SELECT_OPTIONS_MAX - 3;
+export const DRAFT_BUILT_IN_VALUE = "__built_in__";
+export const DRAFT_CHECKER_PAGE_SIZE = DISCORD_SELECT_OPTIONS_MAX - 4;
 
 export const DRAFT_REVIEW_ITEMS_FIELD = "draft_items";
 
@@ -245,9 +245,12 @@ export function buildResponseDraftingBody(
     );
   }
   const binding = state.config.response_rule_checker_ref;
-  const checker = binding
-    ? view?.checkers.find((choice) => JSON.stringify(choice.reference) === JSON.stringify(binding))
-    : null;
+  const checker = !binding
+    ? t("commands.config.drafting.built_in")
+    : binding.scope === "none"
+      ? t("commands.config.drafting.none")
+      : (view?.checkers.find((choice) => JSON.stringify(choice.reference) === JSON.stringify(binding))?.label ??
+        t("commands.config.drafting.unavailable"));
   components.push(
     text(`### ${t("commands.config.drafting.rules_title")}\n${t("commands.config.drafting.rules_description")}`),
   );
@@ -269,19 +272,10 @@ export function buildResponseDraftingBody(
             start,
             fp: checkerFingerprint(choices),
           }),
-          placeholder: safeSelectOptionText(
-            t("commands.config.drafting.checker_status", {
-              checker: binding
-                ? checker
-                  ? checker.label
-                  : t("commands.config.drafting.unavailable")
-                : t("commands.config.drafting.none"),
-            }),
-            150,
-          ),
+          placeholder: safeSelectOptionText(t("commands.config.drafting.checker_status", { checker }), 150),
           options: [
-            // Unconditional because Discord rejects a select with no options, which is all an unbound server without checkers has.
-            { label: t("commands.config.panel.none_label"), value: DRAFT_CLEAR_VALUE },
+            { label: t("commands.config.drafting.built_in"), value: DRAFT_BUILT_IN_VALUE },
+            { label: t("commands.config.drafting.none"), value: DRAFT_CLEAR_VALUE },
             ...choices.slice(start, start + DRAFT_CHECKER_PAGE_SIZE).map((choice, index) => ({
               label: safeSelectOptionText(choice.label, 100),
               value: String(start + index),
@@ -293,7 +287,7 @@ export function buildResponseDraftingBody(
               ? [{ label: t("general.pagination.next"), value: `page|${start + DRAFT_CHECKER_PAGE_SIZE}` }]
               : []),
           ],
-          disabled: disabled || (!binding && choices.length === 0),
+          disabled,
         },
       ],
     });
