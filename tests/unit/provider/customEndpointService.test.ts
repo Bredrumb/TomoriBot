@@ -41,6 +41,14 @@ describe("normalizeCustomEndpointUrlForStorage", () => {
     );
   });
 
+  it("strips pasted text request paths without losing the gateway or query", () => {
+    for (const path of ["responses", "chat/completions"]) {
+      expect(
+        normalizeCustomEndpointUrlForStorage("openai-compatible", `https://gateway.example/api/v1/${path}/?region=x`),
+      ).toBe("https://gateway.example/api/v1?region=x");
+    }
+  });
+
   it("keeps explicit custom subpaths", () => {
     expect(normalizeCustomEndpointUrlForStorage("openai-compatible", "https://proxy.internal/v2")).toBe(
       "https://proxy.internal/v2",

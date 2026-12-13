@@ -1,4 +1,6 @@
-import { describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import { customEndpointSchema } from "@/types/db/schema";
+import { llmProviderRepo } from "@/utils/db/repositories";
 import { refreshLiveModelLimits } from "@/utils/cache/liveModelLimitsCache";
 import { resolveContextBudget } from "@/utils/provider/contextBudget";
 import { resolveChatMaxOutputTokens } from "@/utils/provider/maxOutputTokens";
@@ -31,12 +33,30 @@ function catalogPersona(provider: string, configuredOutput: number | null) {
   });
 }
 
+let restoreLookup: (() => void) | undefined;
+afterEach(() => {
+  restoreLookup?.();
+  restoreLookup = undefined;
+});
+
 function customPersona(numCtx: number | null, configuredOutput: number | null = null) {
+  const endpoint = customEndpointSchema.parse({
+    custom_endpoint_id: 7,
+    connection_id: 42,
+    server_id: 1,
+    label: "local",
+    capability: "text",
+    api_style: "openai-compatible",
+    endpoint_url: "http://127.0.0.1:5001/v1",
+    model_name: "local-model",
+    model_ref_id: 10,
+    num_ctx: numCtx,
+  });
+  const lookup = spyOn(llmProviderRepo, "loadCustomEndpointByConnection").mockResolvedValue(endpoint);
+  restoreLookup = () => lookup.mockRestore();
   return createPersona({
-    llm: createLlmRow({ llm_provider: "custom:42", llm_codename: "local-model" }),
+    llm: createLlmRow({ llm_id: 10, llm_provider: "custom:42", llm_codename: "local-model" }),
     config: {
-      custom_endpoint_url: "http://127.0.0.1:5001/v1",
-      custom_num_ctx: numCtx,
       llm_max_output_tokens: configuredOutput,
     },
   });

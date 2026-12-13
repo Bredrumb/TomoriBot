@@ -1,3 +1,4 @@
+import { readTextRequestFormat, textRequestFormatSchema } from "@/utils/provider/customTextEndpointSupport";
 import { withProviderUsageContext } from "@/utils/provider/providerUsage";
 import { withStoredCredentialUsage } from "@/utils/security/apiKeyRetention";
 import {
@@ -229,6 +230,7 @@ export type SaveProviderModelResult =
   | { status: "provider-denied"; denied: ProviderRequestDeniedError }
   | {
       status:
+        | "invalid-text-format"
         | "invalid-model"
         | "credential-in-model"
         | "unsupported-capability"
@@ -256,6 +258,7 @@ export type SaveProviderModelInput = ProviderPanelOwner & {
   // whether inpainting was offerable in the modal at all.
   imageSupportValues?: string[];
   imagePurpose?: string;
+  textRequestFormat?: string;
   imageRequestFormat?: string;
   // Raw modal values for the same reason: the resolved connection's api style decides whether the
   // clone/VoiceDesign/Auto split applies at all.
@@ -708,6 +711,9 @@ function buildEndpointCapabilities(
           capability === "image" ? readImageEndpointSupports(endpoint) : undefined,
         );
         if (!model) return [];
+        if (capability === "text" && endpoint.api_style === "openai-compatible") {
+          model.textRequestFormat = readTextRequestFormat(endpoint);
+        }
         if (capability === "image" && endpoint.api_style === "openai-compatible") {
           model.imageRequestFormat = readImageRequestFormat(endpoint);
         }
@@ -1744,6 +1750,11 @@ async function registerEndpointModel(input: SaveProviderModelInput): Promise<Sav
   const workflowConfig = input.workflow
     ? { ...(editingEndpoint?.extra_config ?? {}), workflow: input.workflow }
     : editingEndpoint?.extra_config;
+  const offersTextFormat = input.capability === "text" && connection.api_style === "openai-compatible";
+  const textFormat = offersTextFormat ? textRequestFormatSchema.safeParse(input.textRequestFormat) : null;
+  if ((textFormat && !textFormat.success) || (!offersTextFormat && input.textRequestFormat !== undefined)) {
+    return { status: "invalid-text-format" };
+  }
   const imageRequestFormat =
     input.capability === "image" && connection.api_style === "openai-compatible"
       ? imageRequestFormatSchema.safeParse(
@@ -1775,7 +1786,9 @@ async function registerEndpointModel(input: SaveProviderModelInput): Promise<Sav
             script_markup: speechSettings.scriptMarkup,
             supports_instruct: speechSettings.supportsInstruct,
           }
-        : workflowConfig;
+        : textFormat?.success
+          ? { ...editingEndpoint?.extra_config, text_request_format: textFormat.data }
+          : workflowConfig;
 
   const registered = await registerCustomEndpoint({
     scope: personal
@@ -1813,6 +1826,12 @@ async function registerEndpointModel(input: SaveProviderModelInput): Promise<Sav
 }
 
 export async function saveProviderModel(input: SaveProviderModelInput): Promise<SaveProviderModelResult> {
+  if (
+    input.textRequestFormat !== undefined &&
+    (input.capability !== "text" || !input.entryId.startsWith("endpoint:"))
+  ) {
+    return { status: "invalid-text-format" };
+  }
   if (input.capability === "decision" && input.removeDecisionModel) {
     if (!input.editingModelId) return { status: "not-found" };
     const personal = input.scopeKind === "personal";

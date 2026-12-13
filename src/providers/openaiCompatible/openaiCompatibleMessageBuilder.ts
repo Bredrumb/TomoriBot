@@ -6,7 +6,7 @@ import {
   relocateAssistantMediaContextItems,
   relocateAssistantMediaToUserTurns,
 } from "@/providers/utils/strictChatCompat";
-import { inlineToolResponseImage } from "@/providers/utils/toolImageContent";
+import { inlineToolResponseImage, type OpenAIToolImageContentPart } from "@/providers/utils/toolImageContent";
 import { resolveToolCallId } from "@/providers/utils/toolCallIds";
 import { log } from "@/utils/misc/logger";
 import { fetchAndOptimizeImage } from "@/utils/image/imageProcessor";
@@ -283,9 +283,9 @@ export function logSanitizedOpenAICompatibleRequest(
   log.info(`${adapterName}: Request structure:\n${JSON.stringify(sanitized, null, 2)}`);
 }
 
-async function convertImagePartToOpenAIContentPart(
+export async function convertImagePartToOpenAIContentPart(
   part: Extract<StructuredContextItem["parts"][number], { type: "image" }>,
-): Promise<Record<string, unknown> | null> {
+): Promise<OpenAIToolImageContentPart | null> {
   if ("inlineData" in part && part.inlineData) {
     const inlineData = part.inlineData as {
       mimeType?: string;

@@ -1,3 +1,4 @@
+import { TEXT_REQUEST_FORMATS, type TextRequestFormat } from "@/utils/provider/customTextEndpointSupport";
 import { readApiKeyInactivityDays } from "@/utils/security/apiKeyRetention";
 import {
   ButtonStyle,
@@ -230,6 +231,17 @@ const SCRIPT_MARKUP_KEYS: Record<(typeof SPEECH_SCRIPT_MARKUPS)[number], { label
   emoji: {
     label: "commands.providers.script_markups.emoji",
     description: "commands.providers.script_markup_descriptions.emoji",
+  },
+};
+
+const TEXT_REQUEST_FORMAT_KEYS: Record<TextRequestFormat, { label: string; description: string }> = {
+  responses: {
+    label: "commands.providers.text_request_formats.responses",
+    description: "commands.providers.text_request_format_descriptions.responses",
+  },
+  "chat-completions": {
+    label: "commands.providers.text_request_formats.chat-completions",
+    description: "commands.providers.text_request_format_descriptions.chat-completions",
   },
 };
 
@@ -614,6 +626,7 @@ export type ProviderModelModalField =
   | "compat"
   | "image-supports"
   | "image-purpose"
+  | "text-request-format"
   | "image-request-format"
   | "voice-mode"
   | "script-markup"
@@ -661,6 +674,7 @@ export interface ProviderModelModalDefaults {
   apiStyle?: CustomEndpointApiStyle;
   codeName?: string;
   imagePurpose?: string;
+  textRequestFormat?: TextRequestFormat;
   text?: ProviderPanelModel["textSettings"];
   decision?: ProviderPanelModel["decisionSettings"];
   image?: { supports: ImageEndpointSupports; allowInpaint: boolean; requestFormat?: ImageRequestFormat };
@@ -791,6 +805,33 @@ export function buildProviderModelModal(
     });
   }
   if (capability === "text") {
+    if (entryKind === "endpoint" && defaults?.apiStyle === "openai-compatible") {
+      components.push({
+        type: 18,
+        label: safeSelectOptionText(localizer(locale, "commands.providers.model_text_request_format_label"), 45),
+        description: safeSelectOptionText(
+          localizer(locale, "commands.providers.model_text_request_format_description"),
+          100,
+        ),
+        component: {
+          type: 21,
+          custom_id: buildProviderModelModalFieldId("text-request-format", nonce),
+          required: true,
+          options: TEXT_REQUEST_FORMATS.map((format) => ({
+            value: format,
+            label: safeSelectOptionText(
+              localizer(locale, TEXT_REQUEST_FORMAT_KEYS[format].label),
+              DISCORD_SELECT_OPTION_LABEL_MAX,
+            ),
+            description: safeSelectOptionText(
+              localizer(locale, TEXT_REQUEST_FORMAT_KEYS[format].description),
+              DISCORD_SELECT_OPTION_DESCRIPTION_MAX,
+            ),
+            default: format === (defaults.textRequestFormat ?? "chat-completions"),
+          })),
+        },
+      });
+    }
     const storedFlags: Record<string, boolean | undefined> = {
       tools: defaults?.text?.hasTools,
       images: defaults?.text?.seesImages,

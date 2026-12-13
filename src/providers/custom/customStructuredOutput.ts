@@ -3,8 +3,9 @@ import type { ZodType } from "zod";
 import {
   buildCustomMessages,
   buildSchemaSteeredSystemPrompt,
-  callCustomChatCompletions,
+  callCustomText,
   extractCustomResponseText,
+  reportCustomTextFailure,
   parseCustomJsonResponse,
   shouldFallbackStructuredMode,
 } from "@/providers/custom/customOpenAICompatibleUtils";
@@ -213,7 +214,10 @@ async function executeStructuredJsonRequest<T>(params: {
     body.response_format = params.responseFormat;
   }
 
-  const response = await callCustomChatCompletions({
+  const response = await callCustomText({
+    textRequestFormat: params.request.textRequestFormat,
+    thinkingLevel: params.request.thinkingLevel,
+    onUsage: params.request.privateOutput ? undefined : params.request.onUsage,
     endpointUrl: params.request.endpointUrl,
     apiKey: params.request.apiKey,
     body,
@@ -233,20 +237,13 @@ async function executeStructuredJsonRequest<T>(params: {
         undefined,
         response.error.errorBody,
       );
-    log.error(`${params.logLabel} request failed`, new Error(response.error.errorBody), {
-      errorType: "CustomStructuredJSONHttpError",
-      metadata: {
-        model: params.request.model,
-        status: response.error.status,
-        statusText: response.error.statusText,
-      },
-    });
+    await reportCustomTextFailure(response.error, "structured-json", params.request.model, params.request.apiKey);
     return {
       success: false,
       error:
         response.error.status === 0
-          ? response.error.errorBody
-          : `Custom endpoint request failed: ${response.error.status} ${response.error.statusText}`,
+          ? "Custom endpoint request failed."
+          : `Custom endpoint request failed (HTTP ${response.error.status}).`,
       status: response.error.status,
       statusText: response.error.statusText,
       errorBody: response.error.errorBody,

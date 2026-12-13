@@ -1,3 +1,4 @@
+import { readTextRequestFormat, type TextRequestFormat } from "@/utils/provider/customTextEndpointSupport";
 import { withProviderUsageContext } from "@/utils/provider/providerUsage";
 import {
   createProviderUsageRecorder,
@@ -71,6 +72,7 @@ export async function executeCompactCommand(
   }
 
   let tomoriState: typeof baseState;
+  let textRequestFormat: TextRequestFormat | undefined;
   let apiKey: string;
   let usageContext: ProviderUsageContext | undefined;
   try {
@@ -78,6 +80,7 @@ export async function executeCompactCommand(
       userId: userData.user_id,
       textModel: baseState.llm,
     });
+    if (credentials.customEndpoint) textRequestFormat = readTextRequestFormat(credentials.customEndpoint);
     ({ apiKey, usageContext } = credentials);
     tomoriState = await resolveTextCredentialState(baseState, credentials);
   } catch (error) {
@@ -165,6 +168,7 @@ export async function executeCompactCommand(
         providerName,
         apiKey,
         model: effectiveModelName,
+        textRequestFormat,
         endpointUrl: tomoriState.config.custom_endpoint_url ?? undefined,
         context,
         supplementaryContext,

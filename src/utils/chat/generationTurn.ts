@@ -1,3 +1,4 @@
+import { readTextRequestFormat } from "@/utils/provider/customTextEndpointSupport";
 import { findProviderRequestDeniedError, withProviderUsageContext } from "@/utils/provider/providerUsage";
 import { storedCredentialUsageContext, type StoredCredentialActivity } from "@/utils/security/apiKeyRetention";
 import { createResponseReviewState } from "@/utils/chat/responseReview";
@@ -254,11 +255,11 @@ async function runGenerationAttempts(
           ),
         );
         if (result.personaResponses.length > 0) {
-          const { apiKey, model, endpointUrl } = attempt.providerConfig;
+          const { apiKey, model, endpointUrl, textRequestFormat } = attempt.providerConfig;
           deliveringAttempt = {
             providerName: attempt.provider.getInfo().name,
             modelCodename: attempt.tomoriState.llm.llm_codename,
-            providerConfig: { apiKey, model },
+            providerConfig: { apiKey, model, textRequestFormat },
             endpointUrl,
             activity: attempt.activity,
             usageContext: context.usageContext,
@@ -870,6 +871,7 @@ async function createFallbackAttempt(
       log.warn(`Skipping custom endpoint fallback ${entry.endpoint.label}: missing connection_id.`);
       return null;
     }
+    const chatCompletions = readTextRequestFormat(entry.endpoint) === "chat-completions";
     const customProviderName = buildCustomProviderName(entry.endpoint.connection_id);
     const savedConfig =
       personalUserId !== null
@@ -899,10 +901,10 @@ async function createFallbackAttempt(
         sees_images: entry.endpoint.sees_images,
         sees_videos: entry.endpoint.sees_videos,
         supports_structoutput: entry.endpoint.supports_structoutput,
-        strict_role_alternation: entry.endpoint.strict_role_alternation,
-        supports_prefix_completion: entry.endpoint.supports_prefix_completion,
-        supports_assistant_prefill: entry.endpoint.supports_assistant_prefill,
-        verbatim_tool_calling: entry.endpoint.verbatim_tool_calling,
+        strict_role_alternation: chatCompletions && entry.endpoint.strict_role_alternation,
+        supports_prefix_completion: chatCompletions && entry.endpoint.supports_prefix_completion,
+        supports_assistant_prefill: chatCompletions && entry.endpoint.supports_assistant_prefill,
+        verbatim_tool_calling: chatCompletions && entry.endpoint.verbatim_tool_calling,
       },
     };
     return await createAttempt(

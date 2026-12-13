@@ -1205,7 +1205,7 @@ describe("runGenerationTurn fallback behavior", () => {
     const context = makeContext(primaryModel, makeLlm(2, "unused-fallback"));
     context.currentPersona.config.custom_num_ctx = 32_768;
     const endpoint = customEndpointSchema.parse({
-      extra_config: {},
+      extra_config: { text_request_format: "responses" },
       custom_endpoint_id: 5,
       connection_id: 42,
       server_id: null,
@@ -1223,7 +1223,8 @@ describe("runGenerationTurn fallback behavior", () => {
       supports_structoutput: false,
       strict_role_alternation: false,
       supports_prefix_completion: false,
-      supports_assistant_prefill: false,
+      supports_assistant_prefill: true,
+      verbatim_tool_calling: true,
     });
     context.currentPersona.fallback_chain = [{ kind: "custom_endpoint", endpoint }];
     context.textCredentialSource = "personal";
@@ -1235,20 +1236,31 @@ describe("runGenerationTurn fallback behavior", () => {
         streamResults: [{ status: "error", data: { type: "rate_limit", code: "429", message: "rate limited" } }],
         personaResponses: [],
       },
-      {
-        status: "completed",
-        streamResults: [{ status: "completed", accumulatedText: "ok" }],
-        personaResponses: [{ personaName: "Tomori", text: "ok", personaId: 10, personaLineageId: 100 }],
+      async ({ tomoriState }) => {
+        expect(tomoriState.llm).toMatchObject({ supports_assistant_prefill: false, verbatim_tool_calling: false });
+        return successfulReply();
       },
     );
-    const sink: ChatResponseSink = {
-      emitStreamResult: async () => undefined,
-      emitError: async () => undefined,
-      finalize: async () => undefined,
-    };
-
-    const { runGenerationTurn } = await import("@/utils/chat/generationTurn");
-    await runGenerationTurn(context, sink);
+    const { CustomProvider } = await import("@/providers/custom/customProvider");
+    const lookup = spyOn(realRepositories.llmProviderRepo, "loadCustomEndpointByConnection").mockImplementation(
+      async (connection, capability, id) => (connection === 42 && capability === "text" && id === 9 ? endpoint : null),
+    );
+    const createConfig = fakeProvider.createConfig;
+    const config = spyOn(fakeProvider, "createConfig").mockImplementation((state, key) =>
+      state.llm.llm_provider === "custom:42" ? new CustomProvider().createConfig(state, key) : createConfig(state, key),
+    );
+    try {
+      const { runGenerationTurn } = await import("@/utils/chat/generationTurn");
+      const result = await runGenerationTurn(context, collectingSink());
+      expect(result.answeringAttempt).toMatchObject({
+        credentialSource: "personal",
+        providerConfig: { model: "personal-fallback", textRequestFormat: "responses" },
+        endpointUrl: endpoint.endpoint_url,
+      });
+    } finally {
+      lookup.mockRestore();
+      config.mockRestore();
+    }
 
     expect(toolLoopCalls.map(({ model, numCtx }) => ({ model, numCtx }))).toEqual([
       { model: "primary-model", numCtx: 32_768 },
@@ -1471,6 +1483,7 @@ describe("runGenerationTurn fallback behavior", () => {
     const createConfig = fakeProvider.createConfig;
     const config = spyOn(fakeProvider, "createConfig").mockImplementation(async (state, apiKey) => ({
       ...(await createConfig(state, apiKey)),
+      textRequestFormat: "responses",
       endpointUrl,
     }));
     try {
@@ -1481,7 +1494,7 @@ describe("runGenerationTurn fallback behavior", () => {
       expect(context.tomoriState.config.custom_endpoint_url).toBeFalsy();
       expect(result.answeringAttempt).toMatchObject({
         credentialSource: "personal",
-        providerConfig: { apiKey: "personal-key", model: "personal-custom" },
+        providerConfig: { apiKey: "personal-key", model: "personal-custom", textRequestFormat: "responses" },
         endpointUrl,
       });
     } finally {

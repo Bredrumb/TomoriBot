@@ -35,6 +35,18 @@ reused by a fallback model. Unsupported video parts become a text notice. Direct
 does not imply YouTube support. The single-video limit selects the latest supported input, so
 an unsupported YouTube link cannot displace an earlier direct video.
 
+## Custom Responses API
+
+The connection and model ID select the request format, including on a personal override or fallback.
+A mirrored base URL cannot identify a model. Streaming, structured calls, captions, summaries and
+preset generation use the selected route. Learned parameter exclusions are scoped to its full URL.
+
+`CustomResponsesStreamAdapter` sends `store: false` and retains output items privately for the
+current attempt. Only a completed response can dispatch functions. The tool loop handles one call
+per pass, so the adapter returns any remaining calls before sending another request. It replays
+the output items once, including opaque reasoning, and pairs each result with its original
+`call_id`. Usage belongs to the upstream response and is counted on the first call only.
+
 ## Shared parameter degradation
 <!-- anchor: shared-parameter-degradation -->
 
@@ -72,7 +84,7 @@ Error eligibility depends on the provider. OpenRouter permits degradation on a 5
 can select an incompatible backend. Direct OpenAI-compatible adapters do not treat a 502 alone as
 an incompatibility signal. NVIDIA also permits retries for opaque server errors, which its backend
 can use for unsupported input. The classifier and adapter options own the exact conditions.
-When a custom endpoint rejects reasoning with function tools, the adapter retries with
+When a custom Chat Completions endpoint rejects reasoning with function tools, the adapter retries with
 `reasoning_effort: "none"`. If that request succeeds with tools still present, later requests
 that include tools send the same override, even on `Auto`. Tool-free requests keep the configured
 thinking level.

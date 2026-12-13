@@ -1,11 +1,14 @@
+import type { TextRequestFormat } from "@/utils/provider/customTextEndpointSupport";
+import type { TokenUsage } from "@/utils/text/tokenEstimate";
 import { executeTool } from "@/tools/toolRegistry";
 import type { ToolContext, ToolResult } from "@/types/tool/interfaces";
 import type { GeneratePresetParams, PresetGenerationResult } from "@/types/provider/featureInterfaces";
 import { log } from "@/utils/misc/logger";
 import { getCustomToolAdapter } from "@/providers/custom/customToolAdapter";
 import {
-  callCustomChatCompletions,
+  callCustomText,
   extractCustomResponseText,
+  reportCustomTextFailure,
   parseCustomJsonResponse,
 } from "@/providers/custom/customOpenAICompatibleUtils";
 import { resolvePresetGenerationMaxOutputTokens } from "@/utils/provider/maxOutputTokens";
@@ -18,10 +21,11 @@ import {
   presetGenerationFailureMessage,
   type PresetContentPart as CustomContentPart,
   type PresetMessage as CustomMessage,
-  type PresetToolCall as CustomToolCall,
 } from "@/providers/utils/presetCommon";
 
 interface CustomPresetGenerationOptions {
+  textRequestFormat?: TextRequestFormat;
+  onUsage?: (usage: TokenUsage) => void;
   endpointUrl: string;
   model: string;
   temperature?: number;
@@ -73,6 +77,7 @@ export async function generatePresetFromPromptCustom(
     },
   ];
 
+  const replay = new Map<string, unknown[]>();
   const maxToolRounds = options.maxToolRounds ?? 3;
   let toolRounds = 0;
   const maxOutputTokens = resolvePresetGenerationMaxOutputTokens({ configured: params.maxOutputTokens });
@@ -92,7 +97,10 @@ export async function generatePresetFromPromptCustom(
       body.tool_choice = "auto";
     }
 
-    const response = await callCustomChatCompletions({
+    const response = await callCustomText({
+      textRequestFormat: options.textRequestFormat,
+      onUsage: options.onUsage,
+      replay,
       endpointUrl: options.endpointUrl,
       apiKey,
       body,
@@ -101,14 +109,7 @@ export async function generatePresetFromPromptCustom(
     });
 
     if (!response.success) {
-      log.error("Custom preset generation request failed", new Error(response.error.errorBody), {
-        errorType: "CustomPresetGenerationHttpError",
-        metadata: {
-          model: options.model,
-          status: response.error.status,
-          errorBody: response.error.errorBody,
-        },
-      });
+      await reportCustomTextFailure(response.error, "preset-generation", options.model, apiKey);
       // Keep the cause in logs because replies are public and status-0 messages can quote untrusted bodies.
       return {
         error:
@@ -119,12 +120,7 @@ export async function generatePresetFromPromptCustom(
       };
     }
 
-    const message = response.data.choices?.[0]?.message as
-      | {
-          content?: unknown;
-          tool_calls?: CustomToolCall[];
-        }
-      | undefined;
+    const message = response.data.choices?.[0]?.message;
 
     if (!message) {
       return {

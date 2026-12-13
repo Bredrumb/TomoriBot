@@ -768,6 +768,7 @@ async function reviewCandidate(
                 apiKey: resolved.apiKey,
                 model: resolved.state.llm.llm_codename,
                 endpointUrl: target?.endpointUrl ?? undefined,
+                textRequestFormat: target?.textRequestFormat,
                 systemPrompt,
                 userPrompt: prompt,
                 temperature: resolved.state.config.llm_temperature,

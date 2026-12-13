@@ -330,7 +330,7 @@ export async function planIdleNudge(input: PlannerInput): Promise<PlannerOutcome
   const { resolved } = resolution;
   const credentialProvider = resolved.usageContext?.credentialProvider;
 
-  const { model, endpointUrl, maxOutputTokens } = await resolveStructuredCallTarget(resolved);
+  const { model, endpointUrl, textRequestFormat, maxOutputTokens } = await resolveStructuredCallTarget(resolved);
   const systemPrompt = buildSystemPrompt(input);
   const userPrompt = buildUserPrompt(input);
   const jsonSchema = buildPlannerJsonSchema(input.candidates);
@@ -345,6 +345,7 @@ export async function planIdleNudge(input: PlannerInput): Promise<PlannerOutcome
           apiKey: resolved.apiKey,
           model,
           endpointUrl,
+          textRequestFormat,
           systemPrompt,
           userPrompt: prompt,
           temperature: resolved.state.config.llm_temperature,

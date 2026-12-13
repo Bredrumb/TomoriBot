@@ -1,3 +1,4 @@
+import { llmModelRepo } from "@/utils/db/repositories/LlmModelRepository";
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { llmProviderRepo } from "@/utils/db/repositories/LlmProviderRepository";
 import { imageModelRepo } from "@/utils/db/repositories/ImageModelRepository";
@@ -55,17 +56,42 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Provider panel durable removal", () => {
       serverDiscId: workspace,
       entryId,
       capability: "text",
+      textRequestFormat: "chat-completions",
       codeName: "mirri-chat",
       numCtx: 8192,
     });
     expect(saved.status).toBe("success");
+    const save = (codeName: string, textRequestFormat: string, editingModelId?: number) =>
+      providerPanelOperations.saveProviderModel({
+        ...scope,
+        serverDiscId: workspace,
+        entryId,
+        capability: "text",
+        codeName,
+        textRequestFormat,
+        editingModelId,
+        hasTools: true,
+        verbatimToolCalling: true,
+      });
+    expect((await save("mirri-tools", "chat-completions")).status).toBe("success");
+    const tools = await llmProviderRepo.loadCustomEndpointByConnection(connectionId, "text");
+    if (!tools?.model_ref_id) throw new Error("Missing active text registration");
+    expect((await llmModelRepo.loadById(tools.model_ref_id))?.verbatim_tool_calling).toBe(true);
+    expect((await save("mirri-tools", "responses", tools.model_ref_id)).status).toBe("success");
+    expect((await llmModelRepo.loadById(tools.model_ref_id))?.verbatim_tool_calling).toBe(false);
     const loaded = await providerPanelOperations.loadPersonalProviderPanelScope(USER_DISC_ID, workspace);
     const entry = loaded?.data.entries.find((entry) => entry.id === entryId);
     expect(entry?.kind).toBe("endpoint");
     if (!entry || entry.kind !== "endpoint") throw new Error("Expected the personal model entry");
-    expect(entry.capabilities.find((section) => section.capability === "text")?.models).toContainEqual(
-      expect.objectContaining({ codeName: "mirri-chat", isWorkspaceActive: true }),
-    );
+    const models = entry.capabilities.find((section) => section.capability === "text")?.models;
+    expect(models?.find((model) => model.codeName === "mirri-chat")?.textRequestFormat).toBe("chat-completions");
+    expect(models?.find((model) => model.codeName === "mirri-tools")).toMatchObject({
+      isWorkspaceActive: true,
+      textRequestFormat: "responses",
+      textSettings: { hasTools: true, verbatimToolCalling: true },
+    });
+    expect((await save("mirri-tools", "chat-completions", tools.model_ref_id)).status).toBe("success");
+    expect((await llmModelRepo.loadById(tools.model_ref_id))?.verbatim_tool_calling).toBe(true);
     const provider = `custom:${connectionId}`;
     const snapshot = await llmProviderRepo.loadUserSavedProviderConfig(userId, provider);
     expect(snapshot?.llm_temperature).toBeNull();

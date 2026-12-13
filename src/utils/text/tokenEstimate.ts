@@ -37,7 +37,7 @@ export function normalizeProviderUsage(raw: unknown): TokenUsage | null {
   let inputTokens = num("prompt_tokens", "promptTokens", "input_tokens", "inputTokens", "promptTokenCount");
   const optionalCount = (...values: unknown[]): number | undefined =>
     values.find((value): value is number => typeof value === "number" && Number.isFinite(value) && value >= 0);
-  const details = u.prompt_tokens_details ?? u.promptTokensDetails;
+  const details = u.prompt_tokens_details ?? u.promptTokensDetails ?? u.input_tokens_details;
   const promptDetails = details && typeof details === "object" ? (details as Record<string, unknown>) : {};
   const cacheReadTokens = optionalCount(
     u.cacheReadTokens,
@@ -54,7 +54,7 @@ export function normalizeProviderUsage(raw: unknown): TokenUsage | null {
     promptDetails.cacheWriteTokens,
   );
   // Add cache counts only for Anthropic because its input_tokens excludes cached input.
-  if (typeof u.input_tokens === "number") {
+  if (typeof u.input_tokens === "number" && !u.input_tokens_details) {
     inputTokens += (cacheReadTokens ?? 0) + (cacheWriteTokens ?? 0);
   }
   // Add Gemini thoughtsTokenCount because reasoning tokens are billed at the output rate outside candidatesTokenCount.

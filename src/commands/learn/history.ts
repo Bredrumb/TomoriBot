@@ -1,3 +1,4 @@
+import { readTextRequestFormat } from "@/utils/provider/customTextEndpointSupport";
 import { withProviderUsageContext } from "@/utils/provider/providerUsage";
 import {
   createProviderUsageRecorder,
@@ -417,7 +418,7 @@ async function extractWindow(
   model: string,
   apiKey: string,
   systemPrompt: string,
-  endpointUrl?: string,
+  endpoint?: ResolvedCredentials["customEndpoint"],
   onUsage?: (usage: TokenUsage) => void,
 ): Promise<HistoryExtractionOutcome> {
   const userPrompt = buildExtractionUserPrompt(windowText, previousRestatements);
@@ -425,7 +426,8 @@ async function extractWindow(
     providerName: provider,
     apiKey,
     model,
-    endpointUrl,
+    textRequestFormat: endpoint && readTextRequestFormat(endpoint),
+    endpointUrl: endpoint?.endpoint_url,
     systemPrompt,
     userPrompt,
     temperature: 0.3,
@@ -599,7 +601,7 @@ async function runIncrementalExtraction(params: {
   provider: string;
   model: string;
   apiKey: string;
-  endpointUrl?: string;
+  endpoint?: ResolvedCredentials["customEndpoint"];
   composeSystemPrompt: (windowText: string, windowIndex: number) => Promise<string>;
   replyInteraction: HistoryImportStatusTarget;
   locale: string;
@@ -617,7 +619,7 @@ async function runIncrementalExtraction(params: {
     provider,
     model,
     apiKey,
-    endpointUrl,
+    endpoint,
     composeSystemPrompt,
     replyInteraction,
     locale,
@@ -668,7 +670,7 @@ async function runIncrementalExtraction(params: {
         model,
         apiKey,
         composedSystemPrompt,
-        endpointUrl,
+        endpoint,
         createProviderUsageRecorder(textUsageContext, model),
       ),
     );
@@ -797,7 +799,6 @@ interface HistoryImportRuntime {
   };
   provider: string;
   model: string;
-  endpointUrl: string | undefined;
 }
 
 type HistoryImportRuntimeResult =
@@ -928,7 +929,6 @@ async function resolveHistoryImportRuntime(
       },
       provider: textCreds.provider,
       model: getEffectiveLlmModelName(textState.llm, textState.config.custom_model_name),
-      endpointUrl: textCreds.customEndpoint?.endpoint_url,
     },
   };
 }
@@ -1159,8 +1159,7 @@ export async function execute(
         return;
       }
 
-      const { textCreds, embeddingCreds, embeddingModel, embeddingParams, provider, model, endpointUrl } =
-        runtimeResult.runtime;
+      const { textCreds, embeddingCreds, embeddingModel, embeddingParams, provider, model } = runtimeResult.runtime;
       const scopeLabel = localizer(locale, "commands.learn.history.scope_label_persona", {
         persona_name: selectedPersona.persona_nickname,
       });
@@ -1249,7 +1248,7 @@ export async function execute(
         model,
         apiKey: textCreds.apiKey,
         textUsageContext: textCreds.usageContext,
-        endpointUrl,
+        endpoint: textCreds.customEndpoint,
         composeSystemPrompt,
         replyInteraction: modalSubmitInteraction,
         locale,
@@ -1309,7 +1308,7 @@ export async function execute(
         return;
       }
 
-      const { textCreds, embeddingParams, provider, model, endpointUrl } = runtimeResult.runtime;
+      const { textCreds, embeddingParams, provider, model } = runtimeResult.runtime;
 
       const fetchResult = await fetchAndFormatMessages({
         channel: interaction.channel,
@@ -1360,7 +1359,7 @@ export async function execute(
         model,
         apiKey: textCreds.apiKey,
         textUsageContext: textCreds.usageContext,
-        endpointUrl,
+        endpoint: textCreds.customEndpoint,
         composeSystemPrompt: async () => globalSystemPrompt,
         replyInteraction: modalSubmitInteraction,
         locale,
@@ -1419,7 +1418,7 @@ export async function execute(
       return;
     }
 
-    const { textCreds, embeddingParams, provider, model, endpointUrl } = runtimeResult.runtime;
+    const { textCreds, embeddingParams, provider, model } = runtimeResult.runtime;
 
     const fetchResult = await fetchAndFormatMessages({
       channel: interaction.channel,
@@ -1476,7 +1475,7 @@ export async function execute(
         model,
         apiKey: textCreds.apiKey,
         textUsageContext: textCreds.usageContext,
-        endpointUrl,
+        endpoint: textCreds.customEndpoint,
         composeSystemPrompt: async () => autoSystemPrompt,
         replyInteraction: modalSubmitInteraction,
         locale,
@@ -1563,7 +1562,7 @@ export async function execute(
       model,
       apiKey: textCreds.apiKey,
       textUsageContext: textCreds.usageContext,
-      endpointUrl,
+      endpoint: textCreds.customEndpoint,
       composeSystemPrompt: async () => autoSystemPrompt,
       replyInteraction: modalSubmitInteraction,
       locale,

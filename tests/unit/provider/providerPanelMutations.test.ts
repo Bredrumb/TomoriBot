@@ -689,6 +689,68 @@ describe("provider panel mutations", () => {
     }
   });
 
+  it("retains chat compatibility on the registration but disables it for Responses runtime models", async () => {
+    const connection = {
+      connection_id: 73,
+      label: "juno",
+      capability: "text" as const,
+      api_style: "openai-compatible" as const,
+      endpoint_url: "https://engine.example.com/v1",
+      requires_auth: false,
+      server_id: 7,
+      user_id: null,
+    };
+    const storedEndpoint = {
+      ...connection,
+      custom_endpoint_id: 42,
+      model_ref_id: 900,
+      extra_config: { text_request_format: "chat-completions", extra: true },
+    };
+    const spies = [
+      spyOn(llmProviderRepo, "loadCustomEndpointConnectionById").mockResolvedValue(connection as never),
+      spyOn(llmProviderRepo, "loadCustomEndpointConnectionsForServerResult").mockResolvedValue({
+        connections: [connection],
+        endpoints: [storedEndpoint],
+      } as never),
+      spyOn(llmProviderRepo, "upsertCustomEndpointConnection").mockResolvedValue(73 as never),
+      spyOn(llmProviderRepo, "loadSavedProviderConfig").mockResolvedValue(null as never),
+      spyOn(llmProviderRepo, "loadCustomEndpointsByConnectionId").mockResolvedValue([storedEndpoint] as never),
+      spyOn(llmProviderRepo, "loadCustomEndpointsByIds").mockResolvedValue([storedEndpoint] as never),
+    ];
+    const upsert = spyOn(llmProviderRepo, "upsertCustomEndpoint").mockResolvedValue(null as never);
+    const update = spyOn(llmModelRepo, "updateSyntheticCustomCapabilityModelById").mockResolvedValue(undefined);
+    try {
+      const save = (textRequestFormat?: string) =>
+        saveProviderModel({
+          serverDiscId: "guild",
+          state: state(),
+          entryId: "endpoint:73",
+          capability: "text",
+          codeName: "mirri",
+          editingModelId: 900,
+          textRequestFormat,
+          verbatimToolCalling: true,
+          supportsAssistantPrefill: true,
+          hasTools: true,
+        });
+      for (const invalid of [undefined, "", "images"]) expect((await save(invalid)).status).toBe("invalid-text-format");
+      expect(update).not.toHaveBeenCalled();
+      await save("responses");
+      expect(upsert.mock.calls[0]?.[0]).toMatchObject({
+        extraConfig: { text_request_format: "responses", extra: true },
+        verbatimToolCalling: true,
+        supportsAssistantPrefill: true,
+      });
+      expect(update.mock.calls[0]?.[0]).toMatchObject({
+        hasTools: true,
+        verbatimToolCalling: false,
+        supportsAssistantPrefill: false,
+      });
+    } finally {
+      for (const spy of [...spies, update, upsert]) spy.mockRestore();
+    }
+  });
+
   it("persists the verbatim tool-calling opt-in on both the endpoint and its synthetic model", async () => {
     const connection = {
       connection_id: 73,
@@ -718,6 +780,7 @@ describe("provider panel mutations", () => {
       state: state(),
       entryId: "endpoint:73",
       capability: "text",
+      textRequestFormat: "chat-completions",
       codeName: "mirri-local",
       hasTools: true,
       verbatimToolCalling: true,
