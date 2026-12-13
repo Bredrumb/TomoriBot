@@ -19,7 +19,18 @@ independent Voice Design target and Voice Clone target, each a custom endpoint o
 - `transcription`: powers inbound audio transcription.
 - `speech`: powers outbound voice message synthesis.
 
-Custom endpoints support `tts-clone` wrappers, native `breeze-tts-2` synthesis, and `openai-compatible-transcription`.
+Custom endpoints support `tts-clone` wrappers, native `breeze-tts-2` synthesis, OpenAI-compatible speech and transcription, and Parakeet Shadow transcription.
+When an OpenAI-compatible speech server lists one Zyphra model, TomoriBot checks for native speaker
+uploads or reference conditioning with the optional encoder helper. It saves the reported model ID
+on supported connections. Synthesis uses that ID for every local
+model name on the connection. Older connections use the configured `zonos3` ID until their next edit.
+When the connection advertises the TomoriBot reference helper, the dispatcher submits a stored sample
+to the helper and polls for reference codes. It saves the codes beside the sample, scoped to the connection,
+URL, credential, model and helper protocol. Before writing codes to cloud storage, TomoriBot marks the
+sample in PostgreSQL so deletion only lists the reference prefix for samples that may have codes.
+Other Zonos connections register the sample in a private session and store
+the session and speaker IDs in `zonos_sample_speakers`. If Zonos loses that speaker, TomoriBot registers it again.
+One-off uploads go directly to synthesis.
 Hosted synthesis adapters support OpenRouter Fish cloning, ElevenLabs cloning, OpenRouter Seed Audio
 Voice Design, direct Gemini Voice Design, and standard Vertex Voice Design with a `global` location.
 Hosted transcription adapters support OpenRouter `/audio/transcriptions`, ElevenLabs Scribe, the

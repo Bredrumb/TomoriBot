@@ -76,7 +76,9 @@ source open to follow these.
   - [`local-endpoints/text-to-speech/`](./en/self-hosting/local-endpoints/text-to-speech/README.mdx): local TTS engines
     - [`Breeze TTS 2 (C++)`](./en/self-hosting/local-endpoints/text-to-speech/breeze.md): English and Mandarin cloning, voice design, and vocal cues
     - [`comparison.md`](./en/self-hosting/local-endpoints/text-to-speech/comparison.md): empirical benchmarks, audio sample playback, and speed comparisons
+    - [`Irodori v5 Small`](./en/self-hosting/local-endpoints/text-to-speech/irodori5.mdx) for Japanese voice cloning and design
     - [`MOSS-TTS`](./en/self-hosting/local-endpoints/text-to-speech/moss.mdx): experimental clone and voice-design auto endpoint
+    - [`ZONOS3-Mini`](./en/self-hosting/local-endpoints/text-to-speech/zonos3-mini.md) for reference voices and mood controls
   - [`local-endpoints/speech-to-text/`](./en/self-hosting/local-endpoints/speech-to-text/README.mdx): local STT engines
   - [`local-endpoints/proxies-and-remote-access/`](./en/self-hosting/local-endpoints/proxies-and-remote-access/README.md): proxy setup and authenticated remote connections
     - [`setup-chatmock.md`](./en/self-hosting/local-endpoints/proxies-and-remote-access/setup-chatmock.md)

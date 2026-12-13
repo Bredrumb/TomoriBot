@@ -14,6 +14,7 @@ import {
   restorePersonaBundleExpressions,
 } from "@/utils/persona/personaBundleOperations";
 import * as speechRepository from "@/utils/db/repositories/SpeechRepository";
+import { log } from "@/utils/misc/logger";
 import * as avatarStorage from "@/utils/storage/avatarStorage";
 import * as charrefStorage from "@/utils/storage/charrefStorage";
 import * as voiceStorage from "@/utils/storage/voiceSampleStorage";
@@ -257,7 +258,7 @@ describe("persona bundles", () => {
     const deleteRef = spyOn(charrefStorage, "deleteCharRef").mockResolvedValue(true);
     const insert = spyOn(speechRepository, "insertVoiceSample").mockResolvedValue(22);
     const update = spyOn(speechRepository, "updateVoiceSamplePath").mockResolvedValue(undefined);
-    const deleteRow = spyOn(speechRepository, "deleteVoiceSample").mockResolvedValue(undefined);
+    const deleteRow = spyOn(speechRepository, "deleteVoiceSample").mockResolvedValue(true);
     const storeAudio = spyOn(voiceStorage, "storeVoiceSample").mockResolvedValue("new-voice.wav");
     const deleteAudio = spyOn(voiceStorage, "deleteStoredVoiceSample").mockResolvedValue(true);
     const save = spyOn(personaRepository, "replaceBundleAssets").mockImplementation(async () => {
@@ -289,7 +290,7 @@ describe("persona bundles", () => {
     expect(events).toEqual(["write", "delete:new-sprite.png"]);
     expect(deleteRef).toHaveBeenCalledWith("new-ref.png", "personas", persona.persona_id);
     expect(deleteRef).not.toHaveBeenCalledWith("old-reference.png", "personas", persona.persona_id);
-    expect(deleteAudio).toHaveBeenCalledWith("new-voice.wav");
+    expect(deleteAudio).toHaveBeenCalledWith("new-voice.wav", true);
     expect(deleteRow).toHaveBeenCalledWith(22);
     events.length = 0;
     save.mockImplementation(async () => {
@@ -305,6 +306,38 @@ describe("persona bundles", () => {
       sprites: [{ avatar_url: "new-sprite.png", sprite_key: "happy" }],
     });
   });
+
+  it.each(["staged", "published"] as const)("handles rollback of a %s WAV when row deletion fails", async (phase) => {
+    const published = phase === "published";
+    const bundle = {
+      preset,
+      avatar: await png(),
+      sprites: [],
+      characterReference: null,
+      voice: { name: "Mirri", ref_text: null, buffer: wav(), durationMs: 1000 },
+      customExpressions: [],
+    };
+    const audioPath = `data/voice-samples/${persona.server_id}/22.wav`;
+    const unavailable = new Error("Database unavailable");
+    const insert = spyOn(speechRepository, "insertVoiceSample").mockResolvedValue(22);
+    const update = spyOn(speechRepository, "updateVoiceSamplePath").mockImplementation(async () => {
+      if (!published) throw unavailable;
+    });
+    const deleteRow = spyOn(speechRepository, "deleteVoiceSample").mockRejectedValue(unavailable);
+    const store = spyOn(voiceStorage, "storeVoiceSample").mockResolvedValue(audioPath);
+    const deleteAudio = spyOn(voiceStorage, "deleteStoredVoiceSample").mockResolvedValue(true);
+    const save = spyOn(personaRepository, "replaceBundleAssets").mockResolvedValue(false);
+    const warn = spyOn(log, "warn").mockImplementation(() => {});
+    restores.push(...[insert, update, deleteRow, store, deleteAudio, save, warn].map((spy) => () => spy.mockRestore()));
+
+    expect(await restorePersonaBundleAssets({ persona, serverDiscId: "workspace", bundle, previousSprites: [] })).toBe(
+      false,
+    );
+    if (published) expect(deleteAudio).not.toHaveBeenCalled();
+    else expect(deleteAudio).toHaveBeenCalledWith(audioPath);
+    expect(warn.mock.calls.some(([, error]) => error === unavailable)).toBe(true);
+  });
+
   it("restores bundled links limited to the persona, renaming clashes, reusing matches, and skipping the rest", async () => {
     const personaId = persona.persona_id ?? 0;
     const existing = [

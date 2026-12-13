@@ -1,8 +1,10 @@
+import { stripIrodoriMarkup } from "@/utils/speech/irodoriMarkup";
 import type { CustomEndpointRow } from "@/types/db/schema";
 import { stripElevenLabsExpressionTags } from "@/utils/audio/elevenLabsShared";
 import { fetchUserRemoteUrl } from "@/utils/security/userRemoteFetch";
 import { stripTtsUnsupportedEmojiAttempts } from "@/utils/text/emojiHelper";
 import { log } from "@/utils/misc/logger";
+import { readProviderErrorBody } from "@/utils/provider/providerErrorMetrics";
 import type { TtsCloneErrorKind, TtsCloneResult } from "@/providers/custom/styles/ttsCloningAdapter";
 import { resolveTtsSynthesizeTimeoutMs } from "@/providers/custom/styles/ttsSynthesizeTimeout";
 import { getEndpointRemotePolicy } from "@/utils/security/remoteUrlSecurity";
@@ -43,17 +45,6 @@ function normalizeTtsWhitespace(text: string): string {
     .trim();
 }
 
-function stringifyErrorDetail(detail: unknown): string | null {
-  if (!detail) return null;
-  if (typeof detail === "string") return detail;
-
-  try {
-    return JSON.stringify(detail);
-  } catch {
-    return String(detail);
-  }
-}
-
 function previewForLog(text: string): string {
   const escaped = text.replace(/\r/g, "\\r").replace(/\n/g, "\\n");
   if (TTS_VOICE_DESIGN_LOG_PAYLOADS || escaped.length <= TTS_VOICE_DESIGN_LOG_PREVIEW_CHARS) return escaped;
@@ -66,12 +57,19 @@ function prepareVoiceDesignText(
 ): { processedScript: string; captionText: string } {
   const preserveUnicodeEmojis = scriptMarkup === "emoji";
   const withoutBracketTags =
-    scriptMarkup === "bracket-tags" ? script : normalizeTtsWhitespace(script.replace(ANY_BRACKET_TAG_REGEX, ""));
+    scriptMarkup === "bracket-tags" || scriptMarkup === "irodori-v5"
+      ? script
+      : normalizeTtsWhitespace(script.replace(ANY_BRACKET_TAG_REGEX, ""));
 
   const processedScript = stripTtsUnsupportedEmojiAttempts(withoutBracketTags, { preserveUnicodeEmojis });
-  const captionText = stripTtsUnsupportedEmojiAttempts(stripElevenLabsExpressionTags(withoutBracketTags), {
-    preserveUnicodeEmojis,
-  });
+  const captionText = stripTtsUnsupportedEmojiAttempts(
+    scriptMarkup === "irodori-v5"
+      ? stripIrodoriMarkup(withoutBracketTags)
+      : stripElevenLabsExpressionTags(withoutBracketTags),
+    {
+      preserveUnicodeEmojis,
+    },
+  );
 
   return { processedScript, captionText };
 }
@@ -102,14 +100,16 @@ export async function synthesizeSpeechViaTtsVoiceDesign(request: TtsVoiceDesignR
     };
   }
 
-  const instruct = cleanedVoiceInstructions
-    ? `${cleanedDesignPrompt}\n\nFor this message only: ${cleanedVoiceInstructions}`
-    : cleanedDesignPrompt;
+  const instruct =
+    cleanedVoiceInstructions && scriptMarkup !== "irodori-v5"
+      ? `${cleanedDesignPrompt}\n\nFor this message only: ${cleanedVoiceInstructions}`
+      : cleanedDesignPrompt;
   const body: Record<string, unknown> = {
     text: processedScript,
     // Omit ref_audio and ref_text because FastAPI wrappers can reject null strings and rely on their absence for auto
     // mode.
     instruct,
+    ...(scriptMarkup === "irodori-v5" && cleanedVoiceInstructions ? { style_caption: cleanedVoiceInstructions } : {}),
   };
 
   const endpointUrl = endpoint.endpoint_url.replace(/\/+$/, "");
@@ -130,29 +130,27 @@ export async function synthesizeSpeechViaTtsVoiceDesign(request: TtsVoiceDesignR
     `[TtsVoiceDesign] Instruct ${TTS_VOICE_DESIGN_LOG_PAYLOADS ? "full" : "preview"}: ${previewForLog(instruct)}`,
   );
 
+  const timeout = AbortSignal.timeout(TTS_SYNTHESIZE_TIMEOUT_MS);
+  const signal = abortSignal ? AbortSignal.any([abortSignal, timeout]) : timeout;
   try {
-    const abortController = new AbortController();
-    const timer = setTimeout(() => abortController.abort(), TTS_SYNTHESIZE_TIMEOUT_MS);
-    try {
-      response = await fetchUserRemoteUrl(
-        `${endpointUrl}/synthesize`,
-        {
-          method: "POST",
-          headers,
-          body: JSON.stringify(body),
-          signal: abortSignal ? AbortSignal.any([abortController.signal, abortSignal]) : abortController.signal,
-        },
-        getEndpointRemotePolicy(),
-      );
-    } finally {
-      clearTimeout(timer);
-    }
+    response = await fetchUserRemoteUrl(
+      `${endpointUrl}/synthesize`,
+      {
+        method: "POST",
+        headers,
+        body: JSON.stringify(body),
+        signal,
+      },
+      getEndpointRemotePolicy(),
+    );
   } catch (error) {
-    const isTimeout = error instanceof Error && error.name === "AbortError" && !abortSignal?.aborted;
+    const isTimeout = timeout.aborted && !abortSignal?.aborted;
     const elapsedMs = Date.now() - requestStartedAt;
     log.warn(
       `[TtsVoiceDesign] Request to ${endpointUrl}/synthesize ${isTimeout ? "timed out" : "failed"} after ${elapsedMs}ms`,
       error,
+      undefined,
+      { redactValues: [apiKey] },
     );
     return {
       success: false,
@@ -162,14 +160,13 @@ export async function synthesizeSpeechViaTtsVoiceDesign(request: TtsVoiceDesignR
   }
 
   if (!response.ok) {
-    let errorDetails = `HTTP ${response.status}`;
-    try {
-      const errorBody = (await response.json()) as { error?: unknown; detail?: unknown };
-      const structuredDetail = stringifyErrorDetail(errorBody.error ?? errorBody.detail);
-      if (structuredDetail) errorDetails += `: ${structuredDetail}`;
-    } catch {}
-    log.warn(`[TtsVoiceDesign] ${endpointUrl}/synthesize returned error: ${errorDetails}`);
-    return { success: false, errorKind: "request_failed", details: `HTTP ${response.status}` };
+    const detail = await readProviderErrorBody(response, apiKey, signal);
+    log.warn(`[TtsVoiceDesign] ${endpointUrl}/synthesize returned HTTP ${response.status}: ${detail.slice(0, 2000)}`);
+    return {
+      success: false,
+      errorKind: "request_failed",
+      details: `HTTP ${response.status}`,
+    };
   }
   log.info(
     `[TtsVoiceDesign] /synthesize responded status=${response.status} contentType="${response.headers.get("content-type") ?? "unknown"}" elapsedMs=${Date.now() - requestStartedAt}`,

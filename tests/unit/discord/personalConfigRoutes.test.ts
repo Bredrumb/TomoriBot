@@ -3304,7 +3304,7 @@ describe("Range pagination workflow", () => {
         expect(modal.components[0]?.description).toBe(models[0]?.llm_codename);
         expect(modal.components[1]?.description).toBe(models[1]?.llm_codename);
         expect(modal.components[2]?.description).toContain(models[2]?.llm_codename);
-        expect(modal.components[3]?.description).toBe(endpoint.model_name ?? undefined);
+        expect(modal.components[3]?.description).toBe(`${endpoint.model_name} (${endpoint.label.toLowerCase()})`);
         expect(modal.components[4]?.description).toBe(`${localizedCopy(locale, "general.unknown")} (#505)`);
         expect(modal.components[0]?.component?.options?.find((option) => option.value === "llm:101")?.default).toBe(
           true,

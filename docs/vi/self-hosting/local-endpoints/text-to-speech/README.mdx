@@ -17,13 +17,17 @@ Các engine giọng nói cục bộ chạy bên ngoài TomoriBot dưới dạng 
 <CardGrid>
   <LinkCard title="Breeze TTS 2 (C++)" href="/self-hosting/local-endpoints/text-to-speech/breeze/"
     description="Sao chép giọng đọc và thiết kế giọng đọc tiếng Anh và tiếng Quan Thoại cùng gợi ý âm thanh biểu cảm trên máy chủ Vulkan gốc." />
+  <LinkCard title="ZONOS3-Mini" href="/self-hosting/local-endpoints/text-to-speech/zonos3-mini/"
+    description="Dùng clip tham chiếu của persona với Zonos cho tin nhắn thoại." />
   <LinkCard title="Chatterbox TTS" href="/self-hosting/local-endpoints/text-to-speech/chatterbox/"
     description="Nhân bản giọng nói tiếng Anh với tag sự kiện. Turbo là mặc định; Nano và Standard là các biến thể tùy chọn." />
   <LinkCard title="Qwen3-TTS" href="/self-hosting/local-endpoints/text-to-speech/qwen3tts/"
     description="TTS cục bộ đa ngôn ngữ với các chế độ nhân bản và VoiceDesign." />
   <LinkCard title="MOSS-TTS" href="/self-hosting/local-endpoints/text-to-speech/moss/"
     description="Endpoint tự động dùng thử: nhân bản giọng nói đa ngôn ngữ 4B hoặc thiết kế giọng nói tiếng Anh/tiếng Trung được mô tả bằng văn bản." />
-  <LinkCard title="IrodoriTTS" href="/self-hosting/local-endpoints/text-to-speech/irodoritts/"
+  <LinkCard title="Irodori v5 Small" href="/self-hosting/local-endpoints/text-to-speech/irodori5/"
+    description="Sao chép và thiết kế giọng tiếng Nhật với chỉ dẫn trong câu và thẻ theo đoạn." />
+  <LinkCard title="IrodoriTTS v4.1" href="/self-hosting/local-endpoints/text-to-speech/irodoritts/"
     description="Nhân bản giọng nói tập trung vào tiếng Nhật và VoiceDesign với markup emoji Unicode để kiểm soát cảm xúc." />
   <LinkCard title="Fish Audio S2 Pro" href="/self-hosting/local-endpoints/text-to-speech/fishs2/"
     description="Nhân bản giọng nói đa ngôn ngữ chất lượng cao với các điều khiển biểu cảm trong ngoặc chi tiết. Mặc định là trọng số BF16 chính thức, với checkpoint INT8 tùy chọn cho các GPU nhỏ hơn." />
@@ -51,7 +55,7 @@ Các máy chủ TTS cục bộ mặc định liên kết với `127.0.0.1`. Nế
 
 Với bot ngoài môi trường production chạy trong Docker hoặc trên mạng LAN tin cậy, hãy đặt `TOMORI_TTS_HOST=0.0.0.0` và đăng ký địa chỉ của máy chủ vật lý, ví dụ `http://host.docker.internal:8015`. Hãy giới hạn quyền truy cập cổng bằng tường lửa của máy chủ và cấu hình `ALLOW_PRIVATE_NETWORK` trong TomoriBot để cho phép máy chủ và cổng đó.
 
-Mỗi máy chủ đọc biến cổng riêng (`CHATTERBOX_PORT`, `QWEN3TTS_PORT`, `IRODORI_TTS_PORT`, `FISH_S2_PORT`, `VOXCPM2_PORT`, `COSYVOICE3_PORT`, `MOSS_TTS_PORT`), nên nhiều máy chủ có thể chạy cùng lúc từ một `.env`. `bun run launch` truyền `.env` cho các máy chủ mà nó khởi động; một máy chủ được khởi động thủ công chỉ đọc môi trường shell của nó.
+Mỗi máy chủ đọc biến cổng riêng (`CHATTERBOX_PORT`, `QWEN3TTS_PORT`, `IRODORI_TTS_PORT`, `IRODORI5_PORT`, `FISH_S2_PORT`, `VOXCPM2_PORT`, `COSYVOICE3_PORT`, `MOSS_TTS_PORT`), nên nhiều máy chủ có thể chạy cùng lúc từ một `.env`. `bun run launch` truyền `.env` cho các máy chủ mà nó khởi động; một máy chủ được khởi động thủ công chỉ đọc môi trường shell của nó.
 
 Các máy chủ không có xác thực: bất kỳ ai kết nối được trực tiếp hoặc qua tunnel đều có thể chạy tổng hợp giọng nói trên GPU của bạn. Hãy xem mục [rủi ro đã biết](/self-hosting/local-endpoints/proxies-and-remote-access/cloudflare-tunnel/#known-risks) trong hướng dẫn tunnel trước khi chấp nhận chia sẻ không xác thực. [Access và Caddy](/self-hosting/local-endpoints/proxies-and-remote-access/cloudflare-access-and-caddy/) là tùy chọn bổ sung nếu bạn muốn có bước kiểm tra xác thực riêng. Chỉ liên kết ra ngoài loopback trên mạng bạn tin cậy.
 

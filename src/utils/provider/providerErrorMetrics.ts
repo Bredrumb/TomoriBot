@@ -21,8 +21,8 @@ export function redactProviderDetail(detail: string, apiKey: string): string {
   return redactLogString(withoutEscapedKey.replaceAll(apiKey, "[REDACTED]"));
 }
 
-export async function readProviderErrorBody(response: Response, apiKey: string): Promise<string> {
-  return redactProviderDetail(await readRawProviderErrorBody(response), apiKey);
+export async function readProviderErrorBody(response: Response, apiKey: string, signal?: AbortSignal): Promise<string> {
+  return redactProviderDetail(await readRawProviderErrorBody(response, signal), apiKey);
 }
 
 export async function readRawProviderErrorBody(response: Response, signal?: AbortSignal): Promise<string> {

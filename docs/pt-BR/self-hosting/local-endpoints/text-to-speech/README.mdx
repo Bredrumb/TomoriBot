@@ -17,13 +17,17 @@ Motores locais de fala rodam fora do TomoriBot como servidores HTTP. Motores que
 <CardGrid>
   <LinkCard title="Breeze TTS 2 (C++)" href="/self-hosting/local-endpoints/text-to-speech/breeze/"
     description="Clonagem e design de voz em inglês e mandarim com marcações vocais em um servidor Vulkan nativo." />
+  <LinkCard title="ZONOS3-Mini" href="/self-hosting/local-endpoints/text-to-speech/zonos3-mini/"
+    description="Use uma amostra de referência da persona em mensagens de voz." />
   <LinkCard title="Chatterbox TTS" href="/self-hosting/local-endpoints/text-to-speech/chatterbox/"
     description="Clonagem de voz em inglês com tags de evento. Turbo é o padrão; Nano e Standard são variantes opcionais." />
   <LinkCard title="Qwen3-TTS" href="/self-hosting/local-endpoints/text-to-speech/qwen3tts/"
     description="TTS local multilíngue com modos de clonagem e VoiceDesign." />
   <LinkCard title="MOSS-TTS" href="/self-hosting/local-endpoints/text-to-speech/moss/"
     description="Endpoint auto de teste: clonagem de voz multilíngue de 4B ou design de voz descrito em texto para inglês/chinês." />
-  <LinkCard title="IrodoriTTS" href="/self-hosting/local-endpoints/text-to-speech/irodoritts/"
+  <LinkCard title="Irodori v5 Small" href="/self-hosting/local-endpoints/text-to-speech/irodori5/"
+    description="Clonagem e design de voz em japonês com indicações e tags para controlar a fala." />
+  <LinkCard title="IrodoriTTS v4.1" href="/self-hosting/local-endpoints/text-to-speech/irodoritts/"
     description="Clonagem de voz e VoiceDesign focados em japonês com marcação de emojis Unicode para controle de emoções." />
   <LinkCard title="Fish Audio S2 Pro" href="/self-hosting/local-endpoints/text-to-speech/fishs2/"
     description="Clonagem de voz multilíngue de alta qualidade com controle fino de expressões por colchetes. Usa por padrão os pesos oficiais BF16, com um checkpoint INT8 opcional para GPUs menores." />
@@ -51,7 +55,7 @@ Servidores locais de TTS vinculam-se a `127.0.0.1` por padrão. Se o bot rodar e
 
 Para um bot fora de produção no Docker ou em uma LAN confiável, defina `TOMORI_TTS_HOST=0.0.0.0` e registre o endereço do host, por exemplo `http://host.docker.internal:8015`. Restrinja a porta com o firewall do host e configure `ALLOW_PRIVATE_NETWORK` no TomoriBot para admitir esse host e porta.
 
-Cada servidor lê sua própria variável de porta (`CHATTERBOX_PORT`, `QWEN3TTS_PORT`, `IRODORI_TTS_PORT`, `FISH_S2_PORT`, `VOXCPM2_PORT`, `COSYVOICE3_PORT`, `MOSS_TTS_PORT`), permitindo que vários rodem simultaneamente a partir de um único `.env`. O comando `bun run launch` passa o `.env` para os servidores que inicia; um servidor iniciado manualmente lê apenas as variáveis do seu shell.
+Cada servidor lê sua própria variável de porta (`CHATTERBOX_PORT`, `QWEN3TTS_PORT`, `IRODORI_TTS_PORT`, `IRODORI5_PORT`, `FISH_S2_PORT`, `VOXCPM2_PORT`, `COSYVOICE3_PORT`, `MOSS_TTS_PORT`), permitindo que vários rodem simultaneamente a partir de um único `.env`. O comando `bun run launch` passa o `.env` para os servidores que inicia; um servidor iniciado manualmente lê apenas as variáveis do seu shell.
 
 Os servidores não possuem autenticação: qualquer pessoa que possa alcançá-los diretamente ou pelo túnel pode executar sínteses na sua GPU. Revise os [riscos conhecidos](/self-hosting/local-endpoints/proxies-and-remote-access/cloudflare-tunnel/#known-risks) do guia do túnel antes de aceitar o compartilhamento sem autenticação. [Access e Caddy](/self-hosting/local-endpoints/proxies-and-remote-access/cloudflare-access-and-caddy/) são opcionais se você quiser uma verificação de autenticação separada. Vincule fora do loopback apenas em redes confiáveis.
 

@@ -11,7 +11,7 @@ import { loadDecisionModelsForScope } from "@/providers/utils/providerFeatureExe
 import { llmModelRepo, llmProviderRepo } from "@/utils/db/repositories";
 import type { OpenRouterModelScope } from "@/utils/db/repositories/LlmModelRepository";
 import type { ConfigModelCapability } from "@/utils/discord/configPanelCatalog";
-import { isCustomProvider, parseCustomProvider } from "@/utils/provider/customProviderUtils";
+import { customEndpointModelName, isCustomProvider, parseCustomProvider } from "@/utils/provider/customProviderUtils";
 import { freeModelPriceLabel, resolveRowPricing, type ChoicePricing } from "@/utils/provider/modelPricing";
 import { openRouterMediaRates } from "@/utils/provider/openrouterMediaPricing";
 import { getStaticProviderInfo } from "@/utils/provider/providerInfoRegistry";
@@ -163,7 +163,7 @@ async function loadCatalogModelChoices(
           )
           .map((endpoint) => ({
             id: endpoint.custom_endpoint_id,
-            name: endpoint.model_name ?? endpoint.label,
+            name: customEndpointModelName(endpoint) ?? endpoint.label,
             description: null,
           }));
       }
@@ -189,7 +189,7 @@ async function loadCatalogModelChoices(
           )
           .map((endpoint) => ({
             id: endpoint.custom_endpoint_id,
-            name: endpoint.model_name ?? endpoint.label,
+            name: customEndpointModelName(endpoint) ?? endpoint.label,
             description: null,
           }));
       }

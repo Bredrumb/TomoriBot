@@ -58,9 +58,22 @@ in `/config` > `Models` > `Switch Models`. Then open `TTS Parameters & Voices` a
 its uploaded clips into one library sample.
 Assign that sample to a persona to use it with another Clone model.
 
+An OpenAI-compatible speech server can supply named voices. Select its registered endpoint in the
+`Voice Clone` model slot, then enter the server's voice name under `/config` > `Persona` > `Voice`.
+
+For ZONOS3-Mini, choose `openai-compatible-tts` in `/providers`. TomoriBot detects the server
+when you save the connection. You can give the speech model any name.
+Choose a reference sample under `/config` > `Persona` > `Voice`. TomoriBot registers the clip
+on first use and reuses the speaker for later requests. See the
+[ZONOS3-Mini setup guide](/self-hosting/local-endpoints/text-to-speech/zonos3-mini/).
+If your server supports mood controls, enter one mood such as `calm` or `excited` in the delivery field.
+
+[Irodori v5 Small](/self-hosting/local-endpoints/text-to-speech/irodori5/) supports Japanese voice
+cloning and Voice Design. Use the Irodori v5 markup setting to keep delivery cues out of captions.
+
 For local voice cloning and voice design, see the
-[Text-to-Speech guides](/self-hosting/local-endpoints/text-to-speech/). Local cloning requires a
-reference sample. Choose **+ Add Sample** in the voice list under `/config` > `Persona` > `Voice` to
+[Text-to-Speech guides](/self-hosting/local-endpoints/text-to-speech/). For engines that clone from a
+reference sample, choose **+ Add Sample** in the voice list under `/config` > `Persona` > `Voice` to
 upload one and give it to that persona in one step, or manage the whole library under `/config` >
 `Models` > `TTS Parameters & Voices`.
 
@@ -73,7 +86,12 @@ Choose `- No Model` to stop transcription on the server's key. Google, Vertex AI
 ElevenLabs offer hosted transcription models, and adding one of their keys picks its default model when nothing
 else transcribes yet. OpenRouter lists many transcription models; register any of them by its model
 ID in `/providers`. ElevenLabs offers `scribe_v3` (the default) and the older `scribe_v2`. Custom
-transcription endpoints are server-only. For local options, see the
+transcription endpoints are server-only.
+
+For Parakeet Shadow, register the server root in `/providers` with `parakeet-transcription`.
+For OpenAI-compatible transcription servers such as WhisperX, set an optional `Language Hint`
+when registering the model. Use a two-letter language code such as `ja` or `en`, or leave it
+blank for automatic detection. For local options, see the
 [Speech-to-Text guides](/self-hosting/local-endpoints/speech-to-text/).
 
 You can also pick a personal transcription model under `/personal config`. Your own voice messages
