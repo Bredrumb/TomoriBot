@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { transcribeViaOpenAIAdapter } from "@/providers/custom/styles/transcriptionOpenAIAdapter";
+import { transcribeViaParakeetAdapter } from "@/providers/custom/styles/transcriptionParakeetAdapter";
 import type { CustomEndpointRow } from "@/types/db/schema";
 import { useEnvSandbox } from "../../helpers/env";
 
@@ -26,8 +27,40 @@ function buildTranscriptionEndpoint(endpointUrl: string): CustomEndpointRow {
   };
 }
 
-describe("transcribeViaOpenAIAdapter", () => {
+describe("Custom transcription adapters", () => {
   useEnvSandbox([RUN_ENV_NAME]);
+
+  it("sends language hints in OpenAI forms and raw audio to Parakeet", async () => {
+    process.env[RUN_ENV_NAME] = "development";
+    const server = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      fetch: async (request) => {
+        const path = new URL(request.url).pathname;
+        if (path === "/transcribe" && request.headers.get("Content-Type") === "application/octet-stream") {
+          return Response.json({ text: await request.text() });
+        }
+        return Response.json({ text: (await request.formData()).get("language") });
+      },
+    });
+
+    try {
+      const endpoint = buildTranscriptionEndpoint(`http://localhost:${server.port}/`);
+      const request = { apiKey: "", audioBuffer: Buffer.from("sample"), filename: "sample.wav" };
+      const hinted = await transcribeViaOpenAIAdapter({
+        ...request,
+        endpoint: { ...endpoint, extra_config: { ...endpoint.extra_config, language: "ja" } },
+      });
+      expect(hinted.transcriptText).toBe("ja");
+      const raw = await transcribeViaParakeetAdapter({
+        ...request,
+        endpoint: { ...endpoint, api_style: "parakeet-transcription", extra_config: {} },
+      });
+      expect(raw.transcriptText).toBe("sample");
+    } finally {
+      server.stop(true);
+    }
+  });
 
   it("appends /audio/transcriptions without doubling /v1 when the stored URL ends in /v1", async () => {
     process.env[RUN_ENV_NAME] = "development";

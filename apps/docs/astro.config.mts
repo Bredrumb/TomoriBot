@@ -638,6 +638,7 @@ export default defineConfig({
     "/self-hosting/local-endpoints/speech-to-text/whisperx/": "/en/self-hosting/local-endpoints/speech-to-text/whisperx/",
     "/self-hosting/local-endpoints/text-to-speech/chatterbox/": "/en/self-hosting/local-endpoints/text-to-speech/chatterbox/",
     "/self-hosting/local-endpoints/text-to-speech/irodoritts/": "/en/self-hosting/local-endpoints/text-to-speech/irodoritts/",
+    "/self-hosting/local-endpoints/text-to-speech/irodori5/": "/en/self-hosting/local-endpoints/text-to-speech/irodori5/",
     "/self-hosting/local-endpoints/text-to-speech/qwen3tts/": "/en/self-hosting/local-endpoints/text-to-speech/qwen3tts/",
     "/wiki/refactor-record/": "/en/wiki/refactor-record/",
     "/wiki/threat-models/": "/en/wiki/threat-models/",

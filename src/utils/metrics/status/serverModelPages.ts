@@ -10,6 +10,7 @@ import {
   resolveConfiguredServerTranscriptionTarget,
   resolveSpeechTargets,
 } from "@/utils/provider/speechEndpointResolver";
+import { formatCustomModelDisplay } from "@/utils/provider/customProviderUtils";
 import { formatLlmDisplayLabel } from "@/utils/provider/modelDisplay";
 import { resolveCustomEndpointForProvider } from "@/utils/provider/customEndpointService";
 import { getProviderDisplayName } from "@/utils/provider/providerInfoRegistry";
@@ -102,13 +103,13 @@ export async function buildServerModelPages(
     return target
       ? target.kind === "hosted-model"
         ? `${target.model.codename} (${getProviderDisplayName(target.model.provider)})`
-        : `${target.endpoint.model_name || target.endpoint.label} (${target.endpoint.api_style})`
+        : formatCustomModelDisplay(target.endpoint)
       : localizer(locale, "commands.choices.none");
   });
   const transcriptionModelValue = transcriptionModel
     ? transcriptionModel.kind === "hosted-model"
       ? `${transcriptionModel.model.codename} (${getProviderDisplayName(transcriptionModel.model.provider)})`
-      : `${transcriptionModel.endpoint.model_name || transcriptionModel.endpoint.label} (${transcriptionModel.endpoint.api_style})`
+      : formatCustomModelDisplay(transcriptionModel.endpoint)
     : localizer(locale, "commands.choices.none");
   const customEndpointConfiguredValue = formatBooleanLocalized(!!config.custom_endpoint_url, locale);
   const naiDiffusionModelValue = naiDiffusionModel

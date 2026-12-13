@@ -179,6 +179,7 @@ export async function restorePersonaBundleAssets(input: {
   let charRefUrl: string | null = null;
   let sampleId: number | null = null;
   let samplePath: string | null = null;
+  let samplePathPublished = false;
   try {
     const previousSprites = input.previousSprites ?? (await personaSpriteRepository.listForPersona(personaId));
     const sprites: Parameters<typeof personaRepository.replaceBundleAssets>[0]["sprites"] = [];
@@ -208,6 +209,7 @@ export async function restorePersonaBundleAssets(input: {
       samplePath = await storeVoiceSample({ serverId: input.persona.server_id, sampleId, buffer: voice.buffer });
       if (!samplePath) throw new Error("Bundle voice sample upload failed");
       await updateVoiceSamplePath(sampleId, samplePath);
+      samplePathPublished = true;
     }
     const saved = await personaRepository.replaceBundleAssets({
       personaId,
@@ -235,14 +237,24 @@ export async function restorePersonaBundleAssets(input: {
       personaId,
       metadata: { serverDiscId: input.serverDiscId },
     });
-    const cleanup = await Promise.allSettled([
+    const rowDeletion = sampleId ? deleteVoiceSample(sampleId) : Promise.resolve(false);
+    const stagedPath = samplePath;
+    const [row, ...cleanup] = await Promise.allSettled([
+      rowDeletion,
       ...uploadedSprites.map((reference) => deletePersonaSpriteFromStorage(reference)),
       ...(charRefUrl ? [deleteCharRef(charRefUrl, "personas", personaId)] : []),
-      ...(samplePath ? [deleteStoredVoiceSample(samplePath)] : []),
-      ...(sampleId ? [deleteVoiceSample(sampleId)] : []),
+      ...(stagedPath
+        ? [
+            samplePathPublished
+              ? rowDeletion.then((hasZonosReferences) => deleteStoredVoiceSample(stagedPath, hasZonosReferences))
+              : deleteStoredVoiceSample(stagedPath),
+          ]
+        : []),
     ]);
-    if (cleanup.some((result) => result.status === "rejected" || result.value === false)) {
-      log.warn("Persona bundle staging cleanup was incomplete", undefined, { personaId });
+    if (row.status === "rejected" || cleanup.some((result) => result.status === "rejected" || result.value === false)) {
+      log.warn("Persona bundle staging cleanup was incomplete", row.status === "rejected" ? row.reason : undefined, {
+        personaId,
+      });
     }
     return false;
   }

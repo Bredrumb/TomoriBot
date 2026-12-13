@@ -17,13 +17,17 @@ import { CardGrid, LinkCard } from "@astrojs/starlight/components";
 <CardGrid>
   <LinkCard title="Breeze TTS 2 (C++)" href="/self-hosting/local-endpoints/text-to-speech/breeze/"
     description="ネイティブVulkanサーバー上で動作する、英語と中国語（北京語）の音声クローン、ボイスデザイン、発話表現指示に対応したエンジン。" />
+  <LinkCard title="ZONOS3-Mini" href="/self-hosting/local-endpoints/text-to-speech/zonos3-mini/"
+    description="ペルソナの参照音声を使い、ボイスメッセージでZonosの声を生成します。" />
   <LinkCard title="Chatterbox TTS" href="/self-hosting/local-endpoints/text-to-speech/chatterbox/"
     description="イベントタグを使用した英語の音声クローン。Turboがデフォルトです。NanoとStandardはオプションのバリエーションです。" />
   <LinkCard title="Qwen3-TTS" href="/self-hosting/local-endpoints/text-to-speech/qwen3tts/"
     description="クローンモードとVoiceDesignモードを備えた多言語ローカルTTS。" />
   <LinkCard title="MOSS-TTS" href="/self-hosting/local-endpoints/text-to-speech/moss/"
     description="トライアル自動エンドポイント：4B多言語音声クローンまたはテキストで指定された英語/中国語の音声デザイン。" />
-  <LinkCard title="IrodoriTTS" href="/self-hosting/local-endpoints/text-to-speech/irodoritts/"
+  <LinkCard title="Irodori v5 Small" href="/self-hosting/local-endpoints/text-to-speech/irodori5/"
+    description="発話指示と範囲指定タグに対応する日本語の音声クローンとボイスデザイン。" />
+  <LinkCard title="IrodoriTTS v4.1" href="/self-hosting/local-endpoints/text-to-speech/irodoritts/"
     description="感情制御のためのUnicode絵文字マークアップを備えた、日本語に特化した音声クローンおよびVoiceDesign。" />
   <LinkCard title="Fish Audio S2 Pro" href="/self-hosting/local-endpoints/text-to-speech/fishs2/"
     description="きめ細やかなブラケット表現制御を備えた高品質の多言語音声クローン。公式のBF16ウェイトがデフォルトで、小規模GPU向けのオプションのINT8チェックポイントもあります。" />
@@ -51,7 +55,7 @@ import { CardGrid, LinkCard } from "@astrojs/starlight/components";
 
 Docker内または信頼できるLAN上の非本番ボットの場合は、`TOMORI_TTS_HOST=0.0.0.0` を設定し、ホストのアドレス（例：`http://host.docker.internal:8015`）を登録してください。ホストファイアウォールでポートを制限し、TomoriBotの `ALLOW_PRIVATE_NETWORK` でそのホストとポートを許可するよう設定してください。
 
-各サーバーは独自のポート変数（`CHATTERBOX_PORT`、`QWEN3TTS_PORT`、`IRODORI_TTS_PORT`、`FISH_S2_PORT`、`VOXCPM2_PORT`、`COSYVOICE3_PORT`、`MOSS_TTS_PORT`）を読み込むため、1つの `.env` で複数のサーバーを同時に実行できます。`bun run launch` は起動するサーバーに `.env` を渡しますが、手動で起動したサーバーはシェルの環境変数のみを読み込みます。
+各サーバーは独自のポート変数（`CHATTERBOX_PORT`、`QWEN3TTS_PORT`、`IRODORI_TTS_PORT`、`IRODORI5_PORT`、`FISH_S2_PORT`、`VOXCPM2_PORT`、`COSYVOICE3_PORT`、`MOSS_TTS_PORT`）を読み込むため、1つの `.env` で複数のサーバーを同時に実行できます。`bun run launch` は起動するサーバーに `.env` を渡しますが、手動で起動したサーバーはシェルの環境変数のみを読み込みます。
 
 サーバーには認証がありません。直接またはトンネル経由で到達できる人は誰でもGPUで合成を実行できます。認証なしの共有を受け入れる前に、トンネルガイドの[既知のリスク](/self-hosting/local-endpoints/proxies-and-remote-access/cloudflare-tunnel/#known-risks)を確認してください。個別の認証チェックを追加したい場合は、[AccessとCaddy](/self-hosting/local-endpoints/proxies-and-remote-access/cloudflare-access-and-caddy/) がオプションで利用できます。ループバック以外へのバインドは信頼できるネットワーク内に限定してください。
 

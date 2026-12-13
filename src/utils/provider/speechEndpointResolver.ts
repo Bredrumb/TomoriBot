@@ -67,9 +67,10 @@ export function isElevenLabsTarget(target: SpeechTargetResult | null | undefined
 
 export function speechTargetForSource(
   targets: SpeechTargets,
-  shape: "clone" | "design" | "elevenlabs" | undefined,
+  shape: "clone" | "design" | "server-voice" | "elevenlabs" | undefined,
 ): SpeechTargetResult | null {
   if (shape === "elevenlabs") return targets.elevenLabs ?? (isElevenLabsTarget(targets.clone) ? targets.clone : null);
+  if (shape === "server-voice") return targets.clone;
   return shape ? targets[shape] : null;
 }
 
@@ -115,6 +116,9 @@ export function speechTargetFingerprint(target: SpeechTargetResult | null | unde
               target.endpoint.api_style,
               target.endpoint.endpoint_url,
               target.endpoint.extra_config,
+              target.endpoint.behavior?.zonos_model,
+              target.endpoint.behavior?.zonos_mood_steering,
+              target.endpoint.behavior?.zonos_reference_helper,
               target.owner,
               target.apiKey,
             ],

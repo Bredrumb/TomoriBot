@@ -24,7 +24,7 @@ import type {
 import { log } from "@/utils/misc/logger";
 import { isSupporterBillingEnabled, SUPPORTER_PROVIDER_VALUE } from "@/modules/supporter-billing/config";
 import { resolveEnvironment } from "@/types/config";
-import { parseCustomProvider } from "@/utils/provider/customProviderUtils";
+import { formatCustomModelDisplay, parseCustomProvider } from "@/utils/provider/customProviderUtils";
 import {
   getActivePersonalProviderForCapability,
   getStoredPersonalProviderForCapability,
@@ -298,7 +298,7 @@ export async function loadFallbackSelectionOptions(
       )
       .map((endpoint) => ({
         refKey: `custom_endpoint:${endpoint.custom_endpoint_id}`,
-        label: endpoint.model_name ?? endpoint.label,
+        label: formatCustomModelDisplay(endpoint),
       }));
   }
 
@@ -350,7 +350,7 @@ export async function loadPersonalFallbackDisplaySlots(
               : null;
           } else {
             const endpoints = await llmProviderRepo.loadCustomEndpointsByIds([ref.id]);
-            modelName = endpoints[0]?.model_name ?? endpoints[0]?.label ?? null;
+            modelName = endpoints[0] ? formatCustomModelDisplay(endpoints[0]) : null;
           }
         } catch {
           modelName = null;

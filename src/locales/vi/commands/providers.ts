@@ -134,7 +134,9 @@ export default {
       comfyui: `ComfyUI`,
       "tts-clone": `Sao chép TTS`,
       "breeze-tts-2": "Breeze TTS 2 (C++)",
+      "openai-compatible-tts": `TTS tương thích OpenAI`,
       "openai-compatible-transcription": `Chép lời tương thích OpenAI`,
+      "parakeet-transcription": `Chép lời bằng Parakeet Shadow`,
     },
     api_style_descriptions: {
       "system-one": `Dùng URL cơ sở API, thường là /v1; /systemone sẽ được thêm vào. Dành cho Jev, Laya và Kev.`,
@@ -145,7 +147,9 @@ export default {
       "tts-clone": `Dùng gốc máy chủ TTS; /synthesize sẽ được tự động thêm vào.`,
       "breeze-tts-2":
         "Dùng URL gốc của breeze-server để sao chép, thiết kế giọng đọc và chèn thẻ biểu cảm vào lời thoại.",
+      "openai-compatible-tts": `Dùng URL gốc. Mình thêm /v1/audio/speech. Đăng ký giọng cho từng persona trên máy chủ.`,
       "openai-compatible-transcription": `Dùng gốc máy chủ; /v1/audio/transcriptions sẽ được tự động thêm vào.`,
+      "parakeet-transcription": `Dùng URL gốc của máy chủ. Mình gửi âm thanh trực tiếp trong yêu cầu POST đến /transcribe.`,
     },
     endpoint_added: `Đã thêm endpoint tùy chỉnh`,
     endpoint_added_detail: `{label} đã kết nối nhưng chưa có model. Dùng menu model trên trang của nó để đăng ký.`,
@@ -162,6 +166,11 @@ export default {
     add_model_modal_title: `Thêm model nhà cung cấp`,
     edit_model_modal_title: `Sửa model nhà cung cấp`,
     model_code_label: `Mã tên model`,
+    optional_model_code_description: `Để trống để dùng model đã tải trên endpoint.`,
+    model_transcription_language_label: `Gợi ý ngôn ngữ`,
+    model_transcription_language_description: `Ngôn ngữ được nói trong âm thanh. Dùng mã ISO 639-1 hoặc để trống để tự phát hiện.`,
+    model_transcription_language_placeholder: `ja (tiếng Nhật), en (tiếng Anh), zh (tiếng Trung)`,
+    model_transcription_language_invalid: `Hãy nhập mã ISO 639-1 hợp lệ như ja hoặc en, hoặc để trống gợi ý ngôn ngữ.`,
     model_code_description: `Dùng đúng mã định danh model của nhà cung cấp. Các ví dụ chỉ mang tính gợi ý.`,
     model_code_placeholders: {
       text: `anthropic/claude-4-sonnet`,
@@ -255,11 +264,13 @@ export default {
     model_script_markup_label: `Kiểu định dạng kịch bản`,
     model_script_markup_description: `Cách mình xử lý gợi ý biểu cảm trước khi gửi câu thoại. Chọn kiểu máy chủ này hiểu.`,
     script_markups: {
+      "irodori-v5": `Thẻ Irodori v5`,
       plain: `Thuần văn bản`,
       "bracket-tags": `Thẻ trong ngoặc vuông`,
       emoji: `Emoji`,
     },
     script_markup_descriptions: {
+      "irodori-v5": `Dùng [soft laugh] làm gợi ý hoặc <whisper>words</whisper> cho một đoạn.`,
       plain: `Lược bỏ mọi gợi ý. Chọn tùy chọn này nếu máy chủ sẽ đọc thành lời cả gợi ý.`,
       "bracket-tags": `Giữ nguyên các gợi ý như [excited] hoặc [whisper].`,
       emoji: `Giữ nguyên các gợi ý emoji như nụ cười hoặc tiếng khóc.`,

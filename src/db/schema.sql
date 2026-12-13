@@ -2519,10 +2519,12 @@ CREATE TABLE IF NOT EXISTS voice_samples (
   ref_text TEXT,
   duration_ms INT DEFAULT 0,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  has_zonos_references BOOLEAN NOT NULL DEFAULT false,
   FOREIGN KEY (server_id) REFERENCES servers(server_id) ON DELETE CASCADE
 );
 
 CREATE INDEX IF NOT EXISTS idx_voice_samples_server ON voice_samples(server_id);
+SELECT add_column_if_not_exists('voice_samples', 'has_zonos_references', 'BOOLEAN', 'false', 'NOT NULL');
 
 -- NULL uses the provider default.
 SELECT add_column_if_not_exists('saved_provider_configs', 'llm_max_output_tokens', 'INTEGER', 'NULL');
@@ -3481,8 +3483,9 @@ BEGIN
     AND (TG_OP = 'INSERT' OR NEW.speech_clone_endpoint_id IS DISTINCT FROM OLD.speech_clone_endpoint_id) AND NOT EXISTS (
     SELECT 1 FROM custom_endpoints ce JOIN custom_endpoint_connections cec USING (connection_id)
     WHERE ce.custom_endpoint_id = NEW.speech_clone_endpoint_id AND cec.server_id = NEW.server_id
-      AND cec.user_id IS NULL AND cec.capability = 'speech' AND cec.api_style IN ('tts-clone', 'breeze-tts-2')
-      AND COALESCE(ce.extra_config->>'voice_mode', 'clone') NOT IN ('voice-design')
+      AND cec.user_id IS NULL AND cec.capability = 'speech'
+      AND (cec.api_style = 'openai-compatible-tts' OR (cec.api_style IN ('tts-clone', 'breeze-tts-2')
+        AND COALESCE(ce.extra_config->>'voice_mode', 'clone') NOT IN ('voice-design')))
   ) THEN RAISE EXCEPTION 'Invalid server Voice Clone selection'; END IF;
   RETURN NEW;
 END;
@@ -3512,8 +3515,9 @@ BEGIN
     speech_clone_endpoint_id = CASE WHEN EXISTS (
       SELECT 1 FROM custom_endpoints ce JOIN custom_endpoint_connections cec USING (connection_id)
       WHERE ce.custom_endpoint_id = ssc.speech_clone_endpoint_id AND cec.server_id = ssc.server_id
-        AND cec.user_id IS NULL AND cec.capability = 'speech' AND cec.api_style IN ('tts-clone', 'breeze-tts-2')
-        AND COALESCE(ce.extra_config->>'voice_mode', 'clone') <> 'voice-design'
+        AND cec.user_id IS NULL AND cec.capability = 'speech'
+        AND (cec.api_style = 'openai-compatible-tts' OR (cec.api_style IN ('tts-clone', 'breeze-tts-2')
+          AND COALESCE(ce.extra_config->>'voice_mode', 'clone') <> 'voice-design'))
     ) THEN speech_clone_endpoint_id END
   WHERE speech_design_endpoint_id IN (
     SELECT custom_endpoint_id FROM custom_endpoints WHERE connection_id = NEW.connection_id
@@ -3612,6 +3616,16 @@ CREATE TRIGGER validate_hosted_speech_selections BEFORE INSERT OR UPDATE OF spee
 DROP TRIGGER IF EXISTS validate_hosted_speech_selections ON user_saved_provider_configs;
 CREATE TRIGGER validate_hosted_speech_selections BEFORE INSERT OR UPDATE OF speech_design_model_id, speech_clone_model_id, provider, api_key, assigned_capabilities, enabled_capabilities
   ON user_saved_provider_configs FOR EACH ROW EXECUTE FUNCTION validate_hosted_speech_selections();
+
+CREATE TABLE IF NOT EXISTS zonos_sample_speakers (
+  sample_id INT NOT NULL REFERENCES voice_samples(sample_id) ON DELETE CASCADE,
+  connection_id INT NOT NULL REFERENCES custom_endpoint_connections(connection_id) ON DELETE CASCADE,
+  endpoint_key TEXT NOT NULL,
+  session_id UUID NOT NULL,
+  speaker_id TEXT NOT NULL,
+  speaker_mode TEXT CHECK (speaker_mode IN ('reference','embedding')),
+  PRIMARY KEY (sample_id, connection_id)
+);
 
 CREATE TABLE IF NOT EXISTS speech_voice_bindings (
   speech_voice_binding_id SERIAL PRIMARY KEY,

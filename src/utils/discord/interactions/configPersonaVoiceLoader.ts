@@ -1,3 +1,4 @@
+import { isZonosEndpoint } from "@/utils/speech/voiceSourceCapabilities";
 import type { CustomEndpointRow, SpeechModelRow } from "@/types/db/schema";
 import { isSupporterBillingEnabled } from "@/modules/supporter-billing/config";
 import { resolveEnvironment } from "@/types/config";
@@ -25,6 +26,7 @@ export interface ConfigPersonaVoiceView {
   elevenLabsAvailable?: boolean;
   effectiveSource?: "design" | "clone" | null;
   effectiveTarget?: string | null;
+  zonos?: boolean;
   hasTargets?: boolean;
   preferredUnavailableReason?: "target" | "input";
 }
@@ -107,6 +109,7 @@ export async function loadConfigPersonaVoiceView(
   const elevenLabsAvailable =
     (clone !== null && "speech_model_id" in clone && clone.provider === "elevenlabs") ||
     (await deps.hasRegisteredElevenLabs?.(state.server_id)) === true;
+  const zonos = isZonosEndpoint(clone);
   let samples: VoiceSampleRow[] = [];
   try {
     samples = await deps.loadVoiceSamples(state.server_id);
@@ -140,6 +143,7 @@ export async function loadConfigPersonaVoiceView(
     elevenLabsAvailable,
     samples: samples.map(projectVoiceSample),
     effectiveSource,
+    zonos,
     effectiveTarget,
     hasTargets,
     preferredUnavailableReason,

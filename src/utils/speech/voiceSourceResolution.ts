@@ -1,12 +1,32 @@
 import { safeSelectOptionText } from "@/utils/discord/ui/interactionCore";
 import { loadVoiceSampleById } from "@/utils/db/repositories/SpeechRepository";
-import { resolveVoiceSourceCapabilities, type VoiceSourceTarget } from "@/utils/speech/voiceSourceCapabilities";
+import {
+  resolveVoiceSourceCapabilities,
+  supportsVoiceSourceShape,
+  isZonosEndpoint,
+  isZonosDefaultSpeaker,
+  type VoiceSourceTarget,
+} from "@/utils/speech/voiceSourceCapabilities";
+
+import {
+  speechTargetForSource,
+  speechTargetSource,
+  type SpeechTargetResult,
+  type SpeechTargets,
+} from "@/utils/provider/speechEndpointResolver";
+import type { ResolvedVoiceSource } from "@/utils/speech/voiceMessageSynthesis";
 
 export { resolveVoiceSourceCapabilities } from "@/utils/speech/voiceSourceCapabilities";
 
-export type VoiceSourceId = "upload" | "typed-design" | "persona-sample" | "persona-design" | "elevenlabs";
+export type VoiceSourceId =
+  | "upload"
+  | "typed-design"
+  | "persona-sample"
+  | "persona-design"
+  | "server-voice"
+  | "elevenlabs";
 
-type VoiceSourceShape = "clone" | "design" | "elevenlabs";
+type VoiceSourceShape = "clone" | "design" | "server-voice" | "elevenlabs";
 
 // Discord select and radio option limit per field, so labels and descriptions exceeding 100 chars are rejected.
 export const VOICE_SOURCE_OPTION_TEXT_LIMIT = 100;
@@ -68,6 +88,8 @@ export function resolveVoiceSourceCandidates(input: VoiceSourceResolutionInput):
 
   const stored: VoiceSourceCandidate[] = [];
   const personaSampleId = persona.speech_voice_sample_id ?? null;
+  const zonos = isZonosEndpoint(targets.clone);
+  const legacySpeaker = !personaSampleId && isZonosDefaultSpeaker(persona.speech_voice_id);
   if (
     personaSampleId &&
     acceptsCloneShape &&
@@ -86,15 +108,32 @@ export function resolveVoiceSourceCandidates(input: VoiceSourceResolutionInput):
     stored.push({ id: "persona-design", shape: "design", designPrompt: personaDesignPrompt });
   }
 
+  // Gate named voices on style because the same column carries an ElevenLabs voice id on other endpoints.
+  const serverVoiceName = persona.speech_voice_id?.trim() ?? "";
+  if (
+    serverVoiceName &&
+    (!zonos || legacySpeaker) &&
+    targets.clone &&
+    supportsVoiceSourceShape(targets.clone, "server-voice")
+  ) {
+    stored.push({
+      id: "server-voice",
+      shape: "server-voice",
+      voiceId: serverVoiceName,
+      displayText: zonos ? undefined : serverVoiceName,
+    });
+  }
+
   const elevenLabsVoiceId = persona.speech_voice_id?.trim() ?? "";
-  const elevenLabsVoice: VoiceSourceCandidate | null = elevenLabsVoiceId
-    ? {
-        id: "elevenlabs",
-        shape: "elevenlabs",
-        voiceId: elevenLabsVoiceId,
-        displayText: persona.speech_voice_name?.trim() || undefined,
-      }
-    : null;
+  const elevenLabsVoice: VoiceSourceCandidate | null =
+    elevenLabsVoiceId && !isZonosDefaultSpeaker(elevenLabsVoiceId)
+      ? {
+          id: "elevenlabs",
+          shape: "elevenlabs",
+          voiceId: elevenLabsVoiceId,
+          displayText: persona.speech_voice_name?.trim() || undefined,
+        }
+      : null;
   const priority = persona.voice_source_priority ?? "design";
   stored.sort(
     (left, right) =>
@@ -103,7 +142,7 @@ export function resolveVoiceSourceCandidates(input: VoiceSourceResolutionInput):
   );
   if (elevenLabsClone && elevenLabsVoice) candidates.push(elevenLabsVoice);
   candidates.push(...stored);
-  if (!elevenLabsClone && elevenLabsVoice && input.elevenLabsAvailable) candidates.push(elevenLabsVoice);
+  if (!zonos && !elevenLabsClone && elevenLabsVoice && input.elevenLabsAvailable) candidates.push(elevenLabsVoice);
 
   return candidates;
 }
@@ -121,4 +160,36 @@ export async function resolveAutomaticVoiceSource(
   }
   const sample = await loadVoiceSampleById(sampleId);
   return selectDefaultVoiceSource(resolveVoiceSourceCandidates({ ...input, personaSampleRefText: sample?.ref_text }));
+}
+
+export async function resolveStoredVoiceSource(
+  targets: SpeechTargets,
+  persona: VoiceSourcePersona & { persona_id: number },
+): Promise<{ target: SpeechTargetResult | undefined; source: ResolvedVoiceSource } | null> {
+  const candidate = await resolveAutomaticVoiceSource({
+    targets: { design: speechTargetSource(targets.design), clone: speechTargetSource(targets.clone) },
+    elevenLabsAvailable: Boolean(targets.elevenLabs),
+    persona,
+  });
+  if (!candidate) return null;
+  if (candidate.shape === "design" && candidate.designPrompt) {
+    return {
+      target: targets.design ?? undefined,
+      source: { kind: "design", designPrompt: candidate.designPrompt, personaId: persona.persona_id },
+    };
+  }
+  const target = targets.clone ?? undefined;
+  if (candidate.shape === "clone" && candidate.sampleId) {
+    return { target, source: { kind: "clone", voiceSampleId: candidate.sampleId } };
+  }
+  if (candidate.shape === "server-voice" && candidate.voiceId) {
+    return { target, source: { kind: "server-voice", voiceName: candidate.voiceId } };
+  }
+  if (candidate.shape === "elevenlabs" && candidate.voiceId) {
+    return {
+      target: speechTargetForSource(targets, "elevenlabs") ?? undefined,
+      source: { kind: "elevenlabs", voiceId: candidate.voiceId },
+    };
+  }
+  return null;
 }

@@ -45,6 +45,7 @@ export interface VoiceMessageModalInput {
   scriptMarkup: string | undefined;
   designShapeAvailable: boolean;
   cloneInstructionsAvailable: boolean;
+  zonosMood?: boolean;
   uploadShapeSelected: boolean;
   referenceTranscriptRequired?: boolean;
   expressiveness: ExpressivenessBackend | null;
@@ -118,16 +119,18 @@ const SOURCE_LABEL_KEYS: Record<VoiceSourceId, string> = {
   "typed-design": "commands.generate.voice-message.modal.source_typed_design_label",
   "persona-sample": "commands.generate.voice-message.modal.source_persona_sample_label",
   "persona-design": "commands.generate.voice-message.modal.source_persona_design_label",
+  "server-voice": "commands.generate.voice-message.modal.source_server_voice_label",
   elevenlabs: "commands.generate.voice-message.modal.source_elevenlabs_label",
 };
 
 function formatSourceDescription(locale: string, candidate: VoiceSourceCandidate): string {
-  const modePrefix = localizer(
-    locale,
+  const modeKey =
     candidate.shape === "design"
       ? "commands.generate.voice-message.modal.mode_design"
-      : "commands.generate.voice-message.modal.mode_clone",
-  );
+      : candidate.shape === "server-voice"
+        ? "commands.generate.voice-message.modal.mode_server_voice"
+        : "commands.generate.voice-message.modal.mode_clone";
+  const modePrefix = localizer(locale, modeKey);
   const body =
     candidate.shape === "design"
       ? (candidate.designPrompt ?? "")
@@ -136,12 +139,15 @@ function formatSourceDescription(locale: string, candidate: VoiceSourceCandidate
           locale,
           candidate.shape === "elevenlabs"
             ? "commands.generate.voice-message.source_elevenlabs"
-            : "commands.generate.voice-message.modal.source_sample_fallback",
+            : candidate.shape === "server-voice"
+              ? "commands.generate.voice-message.source_server_voice"
+              : "commands.generate.voice-message.modal.source_sample_fallback",
         ));
   return formatVoiceSourceOptionDescription(modePrefix, body);
 }
 
 function resolveScriptPlaceholderKey(scriptMarkup: string | undefined): string {
+  if (scriptMarkup === "irodori-v5") return "commands.generate.voice-message.modal.script_placeholder_irodori_v5";
   if (scriptMarkup === "breeze") return "commands.generate.voice-message.modal.script_placeholder_breeze";
   if (scriptMarkup === "bracket-tags") return "commands.generate.voice-message.modal.script_placeholder_bracket_tags";
   if (scriptMarkup === "emoji") return "commands.generate.voice-message.modal.script_placeholder_emoji";
@@ -216,10 +222,14 @@ export function buildVoiceMessageModalComponents(input: VoiceMessageModalInput):
     components.push({
       customId: VOICE_MESSAGE_DIRECTION_INPUT_ID,
       labelKey: "commands.generate.voice-message.modal.direction_label",
-      descriptionKey: input.cloneInstructionsAvailable
-        ? "commands.generate.voice-message.modal.clone_direction_description"
-        : "commands.generate.voice-message.modal.direction_description",
-      placeholder: localizer(locale, "commands.generate.voice-message.modal.direction_placeholder"),
+      descriptionKey: input.zonosMood
+        ? "commands.generate.voice-message.modal.zonos_direction_description"
+        : input.cloneInstructionsAvailable
+          ? "commands.generate.voice-message.modal.clone_direction_description"
+          : "commands.generate.voice-message.modal.direction_description",
+      placeholder: input.zonosMood
+        ? ZONOS_MOODS.join(", ")
+        : localizer(locale, "commands.generate.voice-message.modal.direction_placeholder"),
       required: false,
       style: TextInputStyle.Paragraph,
       maxLength: VOICE_MESSAGE_SHORT_FIELD_MAX_LENGTH,
@@ -264,3 +274,4 @@ export function buildVoiceMessageModalComponents(input: VoiceMessageModalInput):
 
   return components;
 }
+import { ZONOS_MOODS } from "@/utils/speech/voiceSourceCapabilities";
