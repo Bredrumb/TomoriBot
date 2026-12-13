@@ -75,6 +75,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Server setup transaction regression", () =
       user_blocking_enabled: false,
       user_info_updates_enabled: false,
       short_term_memory_enabled: false,
+      response_drafting_enabled: false,
       idle_nudges_enabled: false,
       active_nudges_enabled: false,
     };
@@ -109,6 +110,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Server setup transaction regression", () =
         SELECT c.emoji_usage_enabled, c.sticker_usage_enabled, c.conditioning_interactions_enabled,
           c.danbooru_enabled, c.dice_rolling_enabled, c.manage_message_enabled, c.thread_creation_enabled,
           c.user_blocking_enabled, c.user_info_updates_enabled, c.short_term_memory_enabled,
+          c.response_drafting_enabled,
           c.web_search_enabled, n.idle_nudges_enabled, n.active_nudges_enabled
         FROM server_capabilities_configs c
         JOIN servers s USING (server_id)

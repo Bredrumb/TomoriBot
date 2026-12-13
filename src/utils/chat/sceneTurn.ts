@@ -1,5 +1,7 @@
 import type { SceneTurnMetadata } from "@/utils/chat/types";
 
+export const SCENE_METADATA_SEPARATOR = "\n\n[Scene Metadata]\n";
+
 export function buildSceneTurnDirective(sceneTurn: SceneTurnMetadata): string {
   const speaker = sceneTurn.sequence[sceneTurn.turnIndex];
   const personaName = speaker?.personaName.trim() || "the selected character";

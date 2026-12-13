@@ -94,9 +94,13 @@ Prueba con {model_text_command} para asignar un modelo funcional, o con {provide
       settings_system_prompt_description: `Elige las instrucciones base para las respuestas.`,
       settings_system_prompt_placeholder: `Elige un prompt de sistema predeterminado...`,
       settings_features_label: `Funciones opcionales`,
-      settings_features_description: `Desmarca las funciones que no quieras. Puedes cambiarlas más tarde en /config.`,
+      settings_features_description: `Elige qué funciones activar. Puedes cambiarlas después en /config.`,
       settings_features_invalid: `Esas selecciones de funciones no son válidas. Vuelve a abrir Ajustes iniciales e inténtalo de nuevo.`,
       settings_features: {
+        response_drafting: {
+          label: `Revisión de respuestas`,
+          description: `Revisa cada respuesta antes de enviarla. Cada revisión toma más tiempo y consume más tokens.`,
+        },
         expressions: {
           label: `Usar expresiones`,
           description: `Usa emojis en respuestas, agrega reacciones con emojis a mensajes y envía stickers del servidor.`,

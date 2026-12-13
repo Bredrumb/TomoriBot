@@ -1085,12 +1085,13 @@ class ServerRepository implements IRepository<ServerExportShape> {
           INSERT INTO server_capabilities_configs (
             server_id, emoji_usage_enabled, sticker_usage_enabled, conditioning_interactions_enabled,
             danbooru_enabled, dice_rolling_enabled, manage_message_enabled, thread_creation_enabled,
-            user_blocking_enabled, user_info_updates_enabled, short_term_memory_enabled
+            user_blocking_enabled, user_info_updates_enabled, short_term_memory_enabled, response_drafting_enabled
           ) VALUES (
             ${server.server_id}, ${features.has("expressions")}, ${features.has("expressions")},
             ${features.has("playful_interactions")}, ${features.has("danbooru")}, ${features.has("dice_rolls")},
             ${features.has("self_message_management")}, ${features.has("self_message_management")},
-            ${features.has("user_blocking")}, ${features.has("user_info_updates")}, ${features.has("short_term_memory")}
+            ${features.has("user_blocking")}, ${features.has("user_info_updates")}, ${features.has("short_term_memory")},
+            ${features.has("response_drafting")}
           ) ON CONFLICT (server_id) DO NOTHING
         `;
         if (

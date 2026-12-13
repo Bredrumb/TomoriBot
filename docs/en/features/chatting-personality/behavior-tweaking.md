@@ -73,12 +73,17 @@ When a capability is turned off, she cannot perform that action regardless of us
 ## Response drafting
 <!-- anchor: response-drafting -->
 
-Open `/config` > `Plugins` > `Response Drafting` to turn review On. It starts Off and applies to
-every persona in that server, including queued replies and generated scenes. Server managers
-change server settings; your DMs have their own. When On, Tomori holds her reply while a reviewer checks its character voice and scene fit. The
-reviewer can ask for one complete revision. 
+Turn on `Response Drafting` during `/setup` or in `/config` > `Plugins`. It starts off. Server
+managers set it for all personas, including queued replies and generated scenes. Your DMs have
+their own settings. A reviewer checks each draft for voice and fit with the scene before Tomori
+sends it. Each review takes extra time and tokens. The reviewer can request one rewrite and
+then checks the revised reply.
 
-Models used, prompts used, criteria, etc. can be completely customized in the same page.
+In `/config`, choose the reviewer model, instructions and what the reviewer sees. Under
+`Rule Checks`, the built-in checker looks for repetition locally. With `Recent conversation`
+enabled, it can compare the draft with the same persona's recent replies. A report can add
+tokens to the review. Only the reviewer decides whether a pattern hurts the reply. Choose
+`None` to skip checks during review or select a workspace prose linter to send drafts to it.
 
 ## Expressions
 <!-- anchor: expressions -->

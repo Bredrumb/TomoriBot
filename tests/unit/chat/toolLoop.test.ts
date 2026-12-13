@@ -8,6 +8,7 @@ import { llmModelRepo, llmProviderRepo } from "@/utils/db/repositories";
 import * as capabilityResolver from "@/utils/provider/providerCapabilityResolver";
 import * as crypto from "@/utils/security/crypto";
 import * as ruleChecks from "@/utils/chat/responseRuleCheck";
+import { charsToTokensText } from "@/utils/text/tokenEstimate";
 import { savedProviderConfigSchema } from "@/types/db/schema";
 import { log } from "@/utils/misc/logger";
 import { requestFollowUp, deleteStopRequest } from "@/utils/discord/stream/stopRequests";
@@ -1523,6 +1524,127 @@ describe("runToolLoop — contract tests", () => {
     expect(prompt).toContain("<trigger>\nJuno: Stay here with me.\n</trigger>");
     expect(prompt).toContain("<representative_dialogues>\nA sample invitation.\n\nA sample quiet reply.");
     expect(prompt).toContain("Representative dialogues: 1 of 1 pairs.");
+  });
+
+  it("compares both drafts only with the current persona's admitted dialogue", async () => {
+    const { runToolLoop } = await import("@/utils/chat/toolLoop");
+    for (const history of [true, false]) {
+      const context = makeReviewContext();
+      if (!history) context.responseReview.reviewItems = [];
+      const sender = {
+        id: String(context.currentPersona.persona_id),
+        name: context.currentPersona.persona_nickname,
+        type: "persona" as const,
+      };
+      const prior: StructuredContextItem = {
+        role: "model",
+        metadataTag: ContextItemTag.DIALOGUE_HISTORY,
+        sender,
+        parts: [{ type: "text", text: "Mirri: It wasn't fear. It was hunger." }],
+      };
+      context.contextItems.unshift(
+        prior,
+        { ...prior, sender: { ...sender, id: "876" } },
+        { ...prior, role: "user", sender: { ...sender, type: "user" } },
+        { ...prior, metadataTag: ContextItemTag.DIALOGUE_SAMPLE },
+      );
+      const delivered: string[] = [];
+      const { provider } = makeProvider([
+        held("Not a promise. A curse.", delivered),
+        held("I'm not angry, I'm tired.", delivered),
+      ]);
+      const prompts: string[] = [];
+      Object.assign(provider, {
+        callStructuredJSON: async (request: ProviderStructuredJsonRequest) => {
+          prompts.push(request.userPrompt);
+          return {
+            success: true,
+            data:
+              prompts.length === 1
+                ? { status: "revise", findings: [{ category: "voice", problem: "tone", direction: "soften" }] }
+                : { status: "pass" },
+          };
+        },
+      });
+      await runToolLoop(makeParams(context, provider));
+      expect(prompts).toHaveLength(2);
+      for (const prompt of prompts) {
+        if (history) expect(prompt).toContain('{"negation_reframe":2}');
+        else expect(prompt).not.toContain("<prose_linter_report");
+      }
+      expect(delivered).toEqual(["I'm not angry, I'm tired."]);
+    }
+  });
+
+  it("keeps an admitted reply target in order and counts only the speaker's own words", async () => {
+    for (const target of ["first", "last", "disabled"]) {
+      const context = makeReviewContext();
+      context.tomoriState.config.llm_max_output_tokens = 1024;
+      context.tomoriState.llm.context_window = 2350;
+      if (target === "disabled") context.responseReview.reviewItems = [];
+      const message = (messageId: string, text: string): StructuredContextItem => ({
+        messageId,
+        role: "model",
+        metadataTag: ContextItemTag.DIALOGUE_HISTORY,
+        sender: { id: String(context.currentPersona.persona_id), name: "Mirri", type: "persona" },
+        parts: [{ type: "text", text }],
+      });
+      const first = message(
+        "first",
+        "[System: This message (ID: ref_2) by Mirri is referring to a previous message (ID: ref_1) by Juno saying: Not a gift. A loan.]\nMirri: I take the keys?\n[System: Reactions on this message: 👍]",
+      );
+      first.parts.push({ type: "text", text: "[System: A file named notes.txt is attached.]" });
+      context.contextItems.splice(
+        1,
+        0,
+        message("too-large", `Mirri: Not a dream. A warning. ${"x".repeat(1900)}`),
+        first,
+        message("notice", "[System: An audio file named `note.ogg` was sent here but was not transcribed.]"),
+        message(
+          "last",
+          "[System: This was sent as a voice message.]\nMirri: I take the bag?\n[System: Message metadata: ref=ref_3]",
+        ),
+      );
+      context.message.reference = {
+        messageId: target === "first" ? "first" : "last",
+      } as typeof context.message.reference;
+      context.responseReview.pending = [held("Not a trick. A test. I take the car?", []).pendingResponse];
+      const { provider } = makeProvider([]);
+      Object.assign(provider, {
+        callStructuredJSON: async () => ({ success: true, data: { status: "pass" } }),
+      });
+      expect(await reviewResponseCandidate(context, provider, makeProviderConfig())).toEqual({ status: "pass" });
+      const review = context.responseReview;
+      if (target === "disabled") {
+        expect(review.rules.priorReplies).toEqual([]);
+        expect(review.draftMeasurements[0]?.status).toBe("clean");
+      } else {
+        expect(review.rules.priorReplies).toEqual(["I take the keys?", "I take the bag?"]);
+        expect(review.draftMeasurements[0]?.hits).toEqual({ repeated_opening: 3, question_ending: 3 });
+      }
+    }
+  });
+
+  it("omits only the local report when the reviewer has room for the draft alone", async () => {
+    const context = makeReviewContext();
+    const text = "Not a mistake. A choice. Not a dream. A warning.";
+    context.responseReview.reviewItems = [];
+    context.responseReview.pending = [held(text, []).pendingResponse];
+    const prompt = renderReviewerPrompt(packetOf(buildReviewerPacket(context, text, 64000)));
+    context.tomoriState.config.llm_max_output_tokens = 512;
+    context.tomoriState.llm.context_window =
+      1024 + 512 + charsToTokensText(context.responseReview.prompt.length) + charsToTokensText(prompt.length);
+    const { provider } = makeProvider([]);
+    const calls: ProviderStructuredJsonRequest[] = [];
+    Object.assign(provider, {
+      callStructuredJSON: async (request: ProviderStructuredJsonRequest) => {
+        calls.push(request);
+        return { success: true, data: { status: "pass" } };
+      },
+    });
+    expect(await reviewResponseCandidate(context, provider, makeProviderConfig())).toEqual({ status: "pass" });
+    expect(calls[0]?.userPrompt).toBe(prompt);
+    expect(context.responseReview.draftMeasurements[0]).toMatchObject({ omitted: true, hits: { negation_reframe: 2 } });
   });
 
   it("sends the reviewer the saved thinking level, temperature and chat output budget", async () => {

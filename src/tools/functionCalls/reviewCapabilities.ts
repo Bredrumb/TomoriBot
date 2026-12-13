@@ -335,6 +335,7 @@ export class ReviewCapabilitiesTool extends BaseTool {
       ["task management", config.task_management_enabled],
       ["cross-channel messaging", config.cross_channel_messaging_enabled],
       ["Danbooru search", config.danbooru_enabled],
+      ["Response Drafting", config.response_drafting_enabled],
     ];
     const disabledFeatures = featureStates.filter(([, enabled]) => enabled === false);
 
@@ -365,6 +366,7 @@ export class ReviewCapabilitiesTool extends BaseTool {
       `- Task management: ${config.task_management_enabled ? "enabled" : "disabled"}`,
       `- Cross-channel messaging: ${config.cross_channel_messaging_enabled ? "enabled" : "disabled"}`,
       `- Danbooru search: ${config.danbooru_enabled ? "enabled" : "disabled"}`,
+      `- Response Drafting: ${config.response_drafting_enabled ? "enabled" : "disabled"}`,
       "",
       "## Disabled Reasons",
       "",

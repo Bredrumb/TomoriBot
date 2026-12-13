@@ -1,4 +1,5 @@
 import { buildFailedToolResponse } from "@/utils/tools/toolResult";
+import { SCENE_METADATA_SEPARATOR } from "@/utils/chat/sceneTurn";
 import { buildChatPersonaPostContext } from "@/utils/chat/responseEmitter";
 import { expandDeliberateToolAllowedNames, isToolAllowedByDeliberateMode } from "@/utils/tools/deliberateToolMode";
 import { getGuildMcpManager } from "@/utils/mcp/guildMcpManager";
@@ -1392,10 +1393,6 @@ async function emitHeldResponseLimitNotice(context: ChatTurnContext): Promise<vo
     );
   });
 }
-
-// Exact separator that prependDeliveredOutput splits composed responses on, so changing this string breaks response
-// splitting.
-const SCENE_METADATA_SEPARATOR = "\n\n[Scene Metadata]\n";
 
 function buildResult(
   status: GenerationTurnResult["status"],

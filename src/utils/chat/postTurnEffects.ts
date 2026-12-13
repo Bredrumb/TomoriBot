@@ -1,4 +1,5 @@
 import { SnowflakeUtil } from "discord.js";
+import { measureProse } from "@/utils/chat/proseMetrics";
 import { persistMemoryRecall } from "@/utils/text/context/memoryRecall";
 import { buildChatPersonaPostContext } from "@/utils/chat/responseEmitter";
 import { PrivacyLevel } from "@/types/db/schema";
@@ -138,6 +139,7 @@ async function recordUsageStats(context: ChatTurnContext, result: GenerationTurn
     for (const entry of result.usageEntries) recordEntry(entry);
     if (context.responseReview?.usage === result.usageEntries) context.responseReview.usageRecorder = recordEntry;
   }
+  measureProse(context, result);
   if (result.personaResponses.length === 0 || context.isDMChannel) return;
   const serverId = context.tomoriState.server_id;
   if (!serverId) return;

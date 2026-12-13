@@ -192,8 +192,9 @@ Pagination helpers (`replyPaginatedChoices()` and `promptWithPaginatedModal()`) 
 
 `/config` > Plugins > Response Drafting stores workspace settings for guild managers and DM owners.
 Reviewer and checker dropdowns render directly, like `/config` > Models; picking a provider
-opens its model modal without changing the primary text model. Clearing the reviewer restores inheritance from the actual response model;
-clearing the checker stores None. A removed checker binding stays saved and unavailable.
+opens its model modal without changing the primary text model. Clearing the reviewer restores inheritance from the actual response model.
+Every checker page starts with Built-in and None, even without a workspace linter. A removed checker binding stays saved and unavailable.
+The setup checklist leaves drafting off for new guilds and DMs. Reopening the checklist keeps the selections in the setup draft.
 
 `Content to Check` shows enabled review items with green circles and disabled items with red circles.
 `Edit Review Items` opens a checkbox group prefilled from the saved selection. Submitting replaces

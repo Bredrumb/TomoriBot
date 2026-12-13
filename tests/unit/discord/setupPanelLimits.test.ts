@@ -96,25 +96,17 @@ describe("setupPanel Components V2 layout and limits", () => {
       expect(group?.type).toBe(22);
       expect(group?.min_values).toBe(0);
       expect(group?.required).toBe(false);
-      expect(group?.options?.map((option) => option.value)).toEqual([
-        "expressions",
-        "playful_interactions",
-        "danbooru",
-        "natural_nudges",
-        "dice_rolls",
-        "self_message_management",
-        "user_blocking",
-        "user_info_updates",
-        "short_term_memory",
-      ]);
-      expect(group?.options?.filter((option) => option.default).map((option) => option.value)).toEqual([
-        ...SETUP_FEATURES,
+      expect(group?.options?.map((option) => option.value)).toEqual([...SETUP_FEATURES]);
+      expect(group?.options?.filter((option) => !option.default).map((option) => option.value)).toEqual([
+        "response_drafting",
       ]);
       const dmSettings = buildSetupSettingsModal(locale, TEST_NONCE, COMPLETE_DRAFT_CATALOGS, "dm");
       expect(
-        dmSettings.components.at(-1)?.component?.options?.find((option) => option.value === "short_term_memory")
-          ?.default,
-      ).toBe(false);
+        dmSettings.components
+          .at(-1)
+          ?.component?.options?.filter((option) => !option.default)
+          .map((option) => option.value),
+      ).toEqual(["short_term_memory", "response_drafting"]);
       for (const feature of SETUP_FEATURES) {
         const option = group?.options?.find((entry) => entry.value === feature);
         const labelKey = `commands.setup.wizard.settings_features.${feature}.label`;
@@ -127,7 +119,7 @@ describe("setupPanel Components V2 layout and limits", () => {
       const { draft } = createCompleteDraftInput();
       const startingSettings = draft.startingSettings;
       if (!startingSettings) throw new Error("Expected completed starting settings");
-      for (const features of [[], ["expressions", "short_term_memory"]] as const) {
+      for (const features of [[], ["expressions", "short_term_memory", "response_drafting"]] as const) {
         const existing = { ...startingSettings, features: [...features] };
         const reopened = buildSetupSettingsModal(locale, TEST_NONCE, COMPLETE_DRAFT_CATALOGS, "guild", existing);
         expect(validateRawModalLimits(reopened).violations).toEqual([]);

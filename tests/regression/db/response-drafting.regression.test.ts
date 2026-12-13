@@ -162,6 +162,22 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Response Drafting persistence", () => {
   });
 
   it("round-trips local selections, rejects external imports before writes, and resets to defaults", async () => {
+    const none = { scope: "none" } as const;
+    for (const binding of [null, none]) {
+      expect(await responseDraftingOperations.setChecker(state(), FIXTURE_IDS.serverDiscId, binding)).toBe("success");
+      const snapshot = await exportRepository.exportWorkspaceConfig(FIXTURE_IDS.serverDiscId);
+      const saved = workspaceConfigExportSchema.parse(snapshot.data);
+      expect(saved.data.chat?.response_rule_checker_ref).toEqual(binding);
+      expect(
+        await responseDraftingOperations.setChecker(state(), FIXTURE_IDS.serverDiscId, binding ? null : none),
+      ).toBe("success");
+      expect((await importRepository.importWorkspaceConfig(FIXTURE_IDS.serverDiscId, saved, ["chat"])).success).toBe(
+        true,
+      );
+      expect((await personaRepository.loadState(FIXTURE_IDS.serverDiscId))?.config.response_rule_checker_ref).toEqual(
+        binding,
+      );
+    }
     const result = await exportRepository.exportWorkspaceConfig(FIXTURE_IDS.serverDiscId);
     expect(result.success).toBe(true);
     const exported = workspaceConfigExportSchema.parse(result.data);

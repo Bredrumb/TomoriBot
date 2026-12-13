@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { ResponseRuleCheckerRef } from "@/types/db/schema";
+import { checkProse, type ProseHits } from "@/utils/chat/proseRules";
 import { mcpRepository } from "@/utils/db/repositories";
 import { isCompatibleRuleChecker } from "@/utils/discord/interactions/responseDraftingOperations";
 import { getGuildMcpManager } from "@/utils/mcp/guildMcpManager";
@@ -16,11 +17,12 @@ const RULE_TIMEOUT_MS = 30000;
 export type RuleReport = unknown;
 export interface RuleCheckState {
   calls: number;
+  priorReplies?: string[];
   cache?: { identity: string; connection: object; report: RuleReport | null };
 }
 export type RuleCheckOutcome =
   | { status: "disabled" | "exhausted" | "failed" | "cancelled" | "clean" }
-  | { status: "report"; evidence: RuleReport };
+  | { status: "report"; evidence: RuleReport; builtInHits?: ProseHits };
 
 export function parseRuleReport(raw: unknown): RuleReport | null {
   const envelope = z
@@ -55,6 +57,12 @@ export async function checkResponseRules(
   state: RuleCheckState,
   turnSignal: AbortSignal,
 ): Promise<RuleCheckOutcome> {
+  if (turnSignal.aborted) return { status: "cancelled" };
+  if (reference === null) {
+    const hits = checkProse(text, state.priorReplies ?? []);
+    return Object.keys(hits).length ? { status: "report", evidence: hits, builtInHits: hits } : { status: "clean" };
+  }
+  if (reference.scope === "none") return { status: "disabled" };
   const started = Date.now();
   const correlation = randomUUID();
   const trace = (status: string, reused = false) =>
@@ -67,10 +75,6 @@ export async function checkResponseRules(
         elapsedMs: Date.now() - started,
       })}`,
     );
-  if (!reference) {
-    trace("disabled");
-    return { status: "disabled" };
-  }
   const timeout = AbortSignal.timeout(RULE_TIMEOUT_MS);
   const signal = AbortSignal.any([turnSignal, timeout]);
   const bounded = async <T>(work: Promise<T>): Promise<T> => {

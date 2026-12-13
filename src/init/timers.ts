@@ -4,6 +4,7 @@ import { log } from "@/utils/misc/logger";
 import { hasShardLeaseOwnership, isPrimaryProcess } from "@/utils/cluster/shardLeases";
 import { isDraining } from "@/utils/misc/shutdownState";
 import { startScheduledLlmUpdates } from "@/timers/scheduledLlmUpdates";
+import { flushProseMetrics } from "@/utils/chat/proseMetrics";
 
 const PRESET_ART_RECONCILE_INTERVAL_MS = 5 * 60 * 1000;
 let presetArtInterval: ReturnType<typeof setInterval> | null = null;
@@ -61,7 +62,10 @@ export async function initTimers(client: Client): Promise<void> {
       import("@/timers/apiKeyJanitor"),
     ]);
   if (isDraining()) return;
+  const proseTimer = setInterval(flushProseMetrics, 60 * 60 * 1000);
+  proseTimer.unref();
   timerStops = [
+    () => clearInterval(proseTimer),
     scheduled.stopScheduledWorkCoordinator,
     memory.stopMemoryMonitor,
     metrics.stopCacheMetricsLogger,

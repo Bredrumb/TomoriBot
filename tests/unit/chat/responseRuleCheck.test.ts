@@ -77,6 +77,93 @@ describe("optional response rule evidence", () => {
     for (const spy of [registration, discovery, invoke, errors, info]) spy.mockRestore();
   });
 
+  it("checks repeated corrections locally without treating a single correction as a finding", async () => {
+    const signal = new AbortController().signal;
+    for (const text of [
+      "I'm not angry, I'm tired.",
+      "It wasn’t fear. It was hunger.",
+      "Not a promise. A curse.",
+      "He didn't leave because she asked, he left because he wanted to.",
+      "You're not brave, you're stubborn.",
+      "It's not just a map but a key.",
+      "Not only bright, but warm.",
+    ]) {
+      const state: RuleCheckState = { calls: 0 };
+      expect(await checkResponseRules(42, null, text, state, signal)).toEqual({ status: "clean" });
+      state.priorReplies = ["Not a gift. A loan."];
+      expect(await checkResponseRules(42, null, text, state, signal)).toMatchObject({
+        status: "report",
+        evidence: { negation_reframe: 2 },
+      });
+      expect(await checkResponseRules(42, { scope: "none" }, text, state, signal)).toEqual({ status: "disabled" });
+    }
+    expect(registration).not.toHaveBeenCalled();
+    expect(discovery).not.toHaveBeenCalled();
+    expect(invoke).not.toHaveBeenCalled();
+  });
+
+  it("distinguishes an emphatic closing contrast from a standalone correction", async () => {
+    const signal = new AbortController().signal;
+    const check = (text: string) => checkResponseRules(42, null, text, { calls: 0 }, signal);
+    expect(await check("I planned that. **It’s not luck, it’s skill!**")).toMatchObject({
+      evidence: { closing_reframe: 1 },
+    });
+    expect(await check("Watch closely. That's not a trick. That's real magic!")).toMatchObject({
+      evidence: { closing_reframe: 1 },
+    });
+    expect(await check("It's not Tuesday, it's Wednesday!")).toEqual({ status: "clean" });
+    expect(await check("I checked. It's not Tuesday, it's Wednesday.")).toEqual({ status: "clean" });
+    expect(await check("I planned that. It's not luck, it's skill! Now watch.")).toEqual({ status: "clean" });
+  });
+
+  it("distinguishes a pile of stock descriptions from an isolated detail or quotation", async () => {
+    const check = (text: string, ...priorReplies: string[]) =>
+      checkResponseRules(42, null, text, { calls: 0, priorReplies }, new AbortController().signal);
+    const description = "Her breath hitched. The air crackled with tension. A shiver ran down her spine.";
+    expect(await check(description)).toMatchObject({ evidence: { stock_phrase: 3 } });
+    expect(await check(`> ${description}`)).toEqual({ status: "clean" });
+    expect(await check("Smells like ozone, rain, and wet stone.")).toEqual({ status: "clean" });
+    expect(await check("Ozone absorbs UV light.", "What is ozone?")).toEqual({ status: "clean" });
+    expect(await check("A brief moment passed.", "For a brief moment, I forgot.")).toMatchObject({
+      evidence: { stock_phrase: 2 },
+    });
+  });
+
+  it("flags a string of questions only when the previous reply also kept asking", async () => {
+    const signal = new AbortController().signal;
+    const check = (...priorReplies: string[]) =>
+      checkResponseRules(42, null, "What?! Was it the wind? Is someone there?", { calls: 0, priorReplies }, signal);
+    const prior = "Where? When? Why? Tell me.";
+    expect(await check(prior)).toMatchObject({ evidence: { question_cluster: 3 } });
+    expect(await check(prior, "Hang on.")).toEqual({ status: "clean" });
+    expect(await check("Really?!?")).toEqual({ status: "clean" });
+    expect(await check()).toEqual({ status: "clean" });
+  });
+
+  it("bounds the dialogue window, ignores Markdown examples and respects recurring voice", async () => {
+    const check = (text: string, ...priorReplies: string[]) =>
+      checkResponseRules(42, null, text, { calls: 0, priorReplies }, new AbortController().signal);
+    expect(await check("**Will you stay**?", "All right?", "Where?")).toMatchObject({
+      evidence: { question_ending: 3 },
+    });
+    expect(await check("Ready?", "Yes?", "No.", "Really?")).toEqual({ status: "clean" });
+    expect(await check("I take the key.", "*I take the coat.*", "I take the bag.")).toMatchObject({
+      evidence: { repeated_opening: 3 },
+    });
+    expect(await check("For a brief moment, she froze.", "For a brief moment, he waited.")).toMatchObject({
+      evidence: { stock_phrase: 2 },
+    });
+    const dramatic = "a\u2014b\u2014c\u2014d\u2014e";
+    expect(await check(dramatic)).toMatchObject({ evidence: { em_dash: 4 } });
+    expect(await check(dramatic, dramatic)).toEqual({ status: "clean" });
+    const contrast = "Not a trick. A test.";
+    expect(await check(contrast, contrast, "One.", "Two.", "Three.")).toEqual({ status: "clean" });
+    expect(await check(contrast, `> ${contrast}`, `\`${contrast}\``, `\`\`\`\n${contrast}\n\`\`\``)).toEqual({
+      status: "clean",
+    });
+    expect(await check("not ".repeat(24000) + contrast, contrast)).toEqual({ status: "clean" });
+  });
+
   it("accepts structured, JSON text or plain text reports and rejects tool errors, media and oversize output", () => {
     expect(parseRuleReport({ content: [], structuredContent: analysis() })).toEqual(analysis());
     expect(parseRuleReport({ content: [{ type: "text", text: JSON.stringify(analysis()) }] })).toEqual(analysis());
@@ -94,7 +181,7 @@ describe("optional response rule evidence", () => {
   it("reuses exact text on the same connection and bounds changed candidates to two calls", async () => {
     const state: RuleCheckState = { calls: 0 };
     const signal = new AbortController().signal;
-    expect((await checkResponseRules(42, null, prose, state, signal)).status).toBe("disabled");
+    expect((await checkResponseRules(42, { scope: "none" }, prose, state, signal)).status).toBe("disabled");
     expect((await checkResponseRules(42, reference, prose, state, signal)).status).toBe("report");
     expect((await checkResponseRules(42, reference, prose, state, signal)).status).toBe("report");
     expect(invoke).toHaveBeenCalledTimes(1);
