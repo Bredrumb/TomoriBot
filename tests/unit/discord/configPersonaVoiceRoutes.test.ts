@@ -1,9 +1,9 @@
+import { personaRepository } from "@/utils/db/repositories";
 import { currentProviderUsageContext } from "@/utils/provider/providerUsage";
 import { beforeAll, describe, expect, it, spyOn } from "bun:test";
 import type { APIAttachment, Client } from "discord.js";
 import type { TomoriState } from "@/types/db/schema";
 import { fetchElevenLabsVoiceCatalog, type ElevenLabsVoiceCatalogEntry } from "@/utils/audio/elevenLabsVoiceCatalog";
-import { personaRepository } from "@/utils/db/repositories";
 import { buildConfigPersonaVoiceRemoteView } from "@/utils/discord/interactions/configPersonaVoiceRoutes";
 import { createConfigInteractionRoute } from "@/utils/discord/interactions/configRoutes";
 import type { ConfigRouteDependencies, ConfigScope } from "@/utils/discord/interactions/configRouteContext";
@@ -26,7 +26,7 @@ function makePersona(overrides: PersonaFixtureOverrides = {}): TomoriState {
   return createPersona({ persona_id: 55, server_id: 9, ...overrides });
 }
 
-type CloneTarget = "custom" | "elevenlabs";
+type CloneTarget = "custom" | "elevenlabs" | "openai-compatible-tts" | "zonos3";
 
 function makeEndpoint(cloneTarget: CloneTarget, supportsInstruct = false) {
   if (cloneTarget === "elevenlabs") {
@@ -41,7 +41,8 @@ function makeEndpoint(cloneTarget: CloneTarget, supportsInstruct = false) {
   return {
     kind: "custom-endpoint",
     endpoint: {
-      api_style: "tts-clone",
+      api_style: cloneTarget === "custom" ? "tts-clone" : "openai-compatible-tts",
+      model_name: cloneTarget === "zonos3" ? cloneTarget : null,
       extra_config: { supports_instruct: supportsInstruct },
     },
     apiKey: "test-key",
@@ -205,6 +206,26 @@ function makeHarness(options: HarnessOptions = {}) {
 }
 
 describe("Persona > Voice routes", () => {
+  it("opens and saves a named speech voice while the compatible target is selected", async () => {
+    const harness = makeHarness({
+      cloneTarget: "openai-compatible-tts",
+      persona: makePersona({ speech_voice_sample_id: 101, speech_voice_design_prompt: "Warm narrator" }),
+    });
+    await harness.dispatch(buildConfigRouteId({ action: "voice-name-open", locale: "en-US", personaId: 55 }), "button");
+    const modal = harness.modals[0] as { custom_id: string };
+    await harness.dispatch(modal.custom_id, "modal", [], { voice_name_nonce1234567: "  alloy  " });
+    expect(harness.acknowledgedAtWrite).toEqual([true]);
+    expect(harness.writes[0]?.voice).toMatchObject({
+      speech_voice_id: "alloy",
+      speech_voice_sample_id: 101,
+      speech_voice_design_prompt: "Warm narrator",
+    });
+    expect(harness.events.indexOf("write")).toBeLessThan(harness.events.indexOf("invalidate"));
+
+    const stale = makeHarness({ cloneTarget: "elevenlabs" });
+    await stale.dispatch(modal.custom_id, "modal", [], { voice_name_nonce1234567: "alloy" });
+    expect(stale.writes).toHaveLength(0);
+  });
   it("saves a description without a target and preserves the independent Clone sources and priority", async () => {
     const harness = makeHarness({
       noEndpoint: true,
@@ -290,6 +311,17 @@ describe("Persona > Voice routes", () => {
     ]);
     expect(harness.events.indexOf("write")).toBeLessThan(harness.events.indexOf("invalidate"));
     expect(harness.invalidations).toEqual(["guild-1"]);
+  });
+
+  it("replaces a previously selected Zonos speaker when assigning a reference clip", async () => {
+    const harness = makeHarness({
+      cloneTarget: "zonos3",
+      persona: makePersona({ speech_voice_id: "default_0123456789abcdef", speech_voice_sample_id: 101 }),
+    });
+    await harness.dispatch(buildConfigRouteId({ action: "voice-select", locale: "en-US", personaId: 55 }), "select", [
+      "0",
+    ]);
+    expect(harness.writes[0]?.voice).toMatchObject({ speech_voice_sample_id: 101, speech_voice_id: null });
   });
 
   it("acknowledges before fetching and writing a remote voice, then rechecks the endpoint", async () => {

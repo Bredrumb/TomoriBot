@@ -17,13 +17,17 @@ import { CardGrid, LinkCard } from "@astrojs/starlight/components";
 <CardGrid>
   <LinkCard title="Breeze TTS 2（C++）" href="/self-hosting/local-endpoints/text-to-speech/breeze/"
     description="在原生 Vulkan 服务器上运行中英文声音克隆、语音设计与人声标记。" />
+  <LinkCard title="ZONOS3-Mini" href="/self-hosting/local-endpoints/text-to-speech/zonos3-mini/"
+    description="使用人格的参考音频，通过 Zonos 生成语音消息。" />
   <LinkCard title="Chatterbox TTS" href="/self-hosting/local-endpoints/text-to-speech/chatterbox/"
     description="支持事件标签的英语语音克隆。Turbo 为默认版本；Nano 和 Standard 为可选变体。" />
   <LinkCard title="Qwen3-TTS" href="/self-hosting/local-endpoints/text-to-speech/qwen3tts/"
     description="支持克隆与 VoiceDesign 模式的多语言本地 TTS。" />
   <LinkCard title="MOSS-TTS" href="/self-hosting/local-endpoints/text-to-speech/moss/"
     description="试验性自动端点：4B 多语言语音克隆，或通过文本描述的英语/中文语音设计。" />
-  <LinkCard title="IrodoriTTS" href="/self-hosting/local-endpoints/text-to-speech/irodoritts/"
+  <LinkCard title="Irodori v5 Small" href="/self-hosting/local-endpoints/text-to-speech/irodori5/"
+    description="日语语音克隆和语音设计，支持行内表达提示和作用域标签。" />
+  <LinkCard title="IrodoriTTS v4.1" href="/self-hosting/local-endpoints/text-to-speech/irodoritts/"
     description="专注于日语的语音克隆与 VoiceDesign，支持 Unicode 表情标记进行情绪控制。" />
   <LinkCard title="Fish Audio S2 Pro" href="/self-hosting/local-endpoints/text-to-speech/fishs2/"
     description="支持细粒度方括号表达控制的高质量多语言语音克隆。默认为官方 BF16 权重，并为较小显存 GPU 提供可选的 INT8 检查点。" />
@@ -51,7 +55,7 @@ import { CardGrid, LinkCard } from "@astrojs/starlight/components";
 
 对于运行在Docker中或受信任局域网内的非生产环境bot，请设置`TOMORI_TTS_HOST=0.0.0.0`，并使用宿主机的地址注册端点，例如`http://host.docker.internal:8015`。请通过宿主机防火墙限制该端口的访问范围，并配置TomoriBot的`ALLOW_PRIVATE_NETWORK`以允许该主机和端口。
 
-每个服务器读取其专属的端口变量（`CHATTERBOX_PORT`、`QWEN3TTS_PORT`、`IRODORI_TTS_PORT`、`FISH_S2_PORT`、`VOXCPM2_PORT`、`COSYVOICE3_PORT`、`MOSS_TTS_PORT`），因此可以在一个 `.env` 中同时运行多个服务器。`bun run launch` 会将 `.env` 传递给其启动的服务器；手动启动的服务器仅读取其当前的 shell 环境变量。
+每个服务器读取其专属的端口变量（`CHATTERBOX_PORT`、`QWEN3TTS_PORT`、`IRODORI_TTS_PORT`、`IRODORI5_PORT`、`FISH_S2_PORT`、`VOXCPM2_PORT`、`COSYVOICE3_PORT`、`MOSS_TTS_PORT`），因此可以在一个 `.env` 中同时运行多个服务器。`bun run launch` 会将 `.env` 传递给其启动的服务器；手动启动的服务器仅读取其当前的 shell 环境变量。
 
 这些服务器均没有身份验证：任何能直接访问或通过隧道访问它们的人都可以占用你的GPU进行语音合成。在未做身份验证直接共享之前，请先查看隧道指南中的[已知风险](/self-hosting/local-endpoints/proxies-and-remote-access/cloudflare-tunnel/#known-risks)。如果你需要单独的身份验证检查，[Access与Caddy](/self-hosting/local-endpoints/proxies-and-remote-access/cloudflare-access-and-caddy/)是可选方案。请仅在受信任的网络上绑定到回环地址以外的网络接口。
 

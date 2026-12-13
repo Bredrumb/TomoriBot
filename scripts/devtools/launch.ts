@@ -35,6 +35,7 @@ ${pc.bold("Options:")}
   --qwen3tts    Start the Qwen3-TTS Python server (requires venv setup)
   --chatterbox  Start the Chatterbox TTS Python server (requires venv setup)
   --irodoritts  Start the IrodoriTTS Python server (requires venv setup)
+  --irodori5    Start Irodori v5 Small (requires venv setup)
   --voxcpm2     Start the VoxCPM2 Python server (requires venv setup)
   --fishs2      Start the Fish Audio S2 Pro Python server (requires venv + model setup)
   --cosyvoice3  Start the CosyVoice 3 Python server (requires venv setup)
@@ -185,6 +186,14 @@ const LOCAL_SERVERS: Record<string, LocalServerDef> = {
     venvRelPath: "servers/tts/chatterbox/.venv",
     scriptRelPath: "servers/tts/chatterbox/server.py",
     healthUrl: `http://127.0.0.1:${process.env.CHATTERBOX_PORT ?? "8011"}/health`,
+  },
+
+  irodori5: {
+    kind: "python",
+    displayName: "Irodori v5 Small",
+    venvRelPath: "servers/tts/irodori5/.venv",
+    scriptRelPath: "servers/tts/irodori5/server.py",
+    healthUrl: `http://127.0.0.1:${process.env.IRODORI5_PORT ?? "8019"}/health`,
   },
 
   irodoritts: {

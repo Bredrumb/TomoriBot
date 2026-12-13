@@ -3305,6 +3305,7 @@ export function createConfigInteractionRoute(overrides: Partial<ConfigRouteDepen
         route.action === "sprite-import-submit" ||
         route.action === "mcp-add-submit" ||
         route.action === "voice-design-submit" ||
+        route.action === "voice-name-submit" ||
         route.action === "voice-sample-assign-submit" ||
         CONFIG_MODEL_MODAL_SUBMIT_ACTIONS.has(route.action) ||
         CONFIG_BEHAVIOR_MODAL_SUBMIT_ACTIONS.has(route.action) ||

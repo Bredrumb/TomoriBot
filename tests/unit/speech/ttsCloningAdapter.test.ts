@@ -171,6 +171,22 @@ function bracketTagEndpoint(label: string): CustomEndpointRow {
 }
 
 describe("bracket tag handling", () => {
+  it("preserves Irodori directions in speech and omits them from both types of caption", async () => {
+    const endpoint = {
+      ...bracketTagEndpoint("Irodori v5"),
+      extra_config: { script_markup: "irodori-v5" as const, supports_instruct: true },
+    };
+    const script = "[soft laugh] <whisper>Hello</whisper>";
+    const request = { endpoint, script, apiKey: "", voiceInstructions: "Quietly" };
+    const clone = await synthesizeSpeechViaTtsCloneBuffer({ ...request, refAudio: expectedWav, refText: "Hi" });
+    expect(requestBody).toMatchObject({ text: script, instruct: "Quietly" });
+    expect(clone.cleanedCaptionText).toBe("Hello");
+
+    const design = await synthesizeSpeechViaTtsVoiceDesign({ ...request, designPrompt: "A clear voice" });
+    expect(requestBody).toMatchObject({ text: script, instruct: "A clear voice", style_caption: "Quietly" });
+    expect(design.cleanedCaptionText).toBe("Hello");
+  });
+
   it("keeps free-form expression tags for a non-Chatterbox endpoint carrying Chatterbox settings", async () => {
     requestBody = null;
 

@@ -1,0 +1,311 @@
+import { createHash } from "node:crypto";
+import { resolveZonosReference, ZONOS_PREPARATION_MS } from "@/providers/custom/styles/zonosReference";
+import { z } from "zod";
+import { resolveZonosSampleSpeaker, type ZonosSampleSpeaker } from "@/utils/db/repositories/SpeechRepository";
+import { withStoredCredentialRequestsInTransaction } from "@/utils/security/apiKeyRetention";
+import { HostedSpeechError, HOSTED_SPEECH_LIMITS } from "@/utils/speech/hostedSpeech";
+import { zonosMoodControls } from "@/utils/speech/voiceSourceCapabilities";
+import { loadStoredVoiceSampleBuffer } from "@/utils/storage/voiceSampleStorage";
+import { readBoundedResponse } from "@/utils/security/boundedResponse";
+import type { CustomEndpointRow } from "@/types/db/schema";
+import { stripElevenLabsExpressionTags } from "@/utils/audio/elevenLabsShared";
+import { fetchUserRemoteUrl } from "@/utils/security/userRemoteFetch";
+import { getEndpointRemotePolicy } from "@/utils/security/remoteUrlSecurity";
+import { stripTtsUnsupportedEmojiAttempts } from "@/utils/text/emojiHelper";
+import { log } from "@/utils/misc/logger";
+import { readProviderErrorBody, reportProviderFailure } from "@/utils/provider/providerErrorMetrics";
+import type { TtsCloneResult } from "@/providers/custom/styles/ttsCloningAdapter";
+import { resolveTtsSynthesizeTimeoutMs } from "@/providers/custom/styles/ttsSynthesizeTimeout";
+
+function resolveSpeechUrl(endpointUrl: string): string {
+  const base = endpointUrl.replace(/\/+$/, "");
+  return /\/v1$/i.test(base) ? `${base}/audio/speech` : `${base}/v1/audio/speech`;
+}
+
+function resolveExtensionFromContentType(contentType: string): string {
+  const bare = contentType.split(";")[0].trim().toLowerCase();
+  if (bare === "audio/wav" || bare === "audio/wave" || bare === "audio/x-wav") return "wav";
+  if (bare === "audio/ogg" || bare === "audio/opus") return "ogg";
+  if (bare === "audio/mpeg") return "mp3";
+  if (bare === "audio/flac") return "flac";
+  if (bare === "audio/pcm" || bare === "audio/L16") return "wav";
+  return "mp3";
+}
+
+interface SpeechRequest {
+  endpoint: CustomEndpointRow;
+  endpointApiKey: string;
+  script: string;
+  abortSignal?: AbortSignal;
+  voiceInstructions?: string;
+}
+
+export type TtsOpenAICompatibleSynthesisRequest = SpeechRequest & { speakerMode?: "embedding" | "reference" | null } & (
+    | { voiceName: string; sessionId?: string }
+    | { refAudio: Buffer }
+    | { referenceCodes: number[][] }
+  );
+
+const zonosSpeaker = z.object({
+  id: z.string().min(1).max(128),
+  speaker_modes: z.array(z.enum(["reference", "embedding"])).nonempty(),
+});
+
+async function registerZonosSpeaker(
+  endpoint: CustomEndpointRow,
+  apiKey: string,
+  signal: AbortSignal,
+  audio: Buffer,
+  sessionId: string,
+) {
+  const headers = new Headers();
+  if (apiKey) headers.set("Authorization", `Bearer ${apiKey}`);
+  headers.set("X-TTS-Session-ID", sessionId);
+  headers.set("Content-Type", "application/json");
+  const base = endpoint.endpoint_url.replace(/\/+$/, "").replace(/\/v1$/i, "");
+  const response = await fetchUserRemoteUrl(
+    `${base}/v2/speakers`,
+    {
+      method: "POST",
+      headers,
+      signal,
+      redirect: "error",
+      body: JSON.stringify({
+        speaker_audio_base64: audio.toString("base64"),
+        speaker_audio_name: "reference.wav",
+      }),
+    },
+    getEndpointRemotePolicy(),
+  );
+  if (!response.ok) {
+    const body = await readProviderErrorBody(response, apiKey, signal);
+    throw new HostedSpeechError(
+      "provider_error",
+      response.status,
+      body.replaceAll(sessionId, "[redacted]").replace(/[A-Za-z0-9+/=]{80,}/g, "[redacted]"),
+    );
+  }
+  const body = await readBoundedResponse(response, 64 * 1024, signal);
+  const speaker = zonosSpeaker.parse(JSON.parse(body.toString()));
+  return { speaker_id: speaker.id, speaker_mode: speaker.speaker_modes.length === 1 ? speaker.speaker_modes[0] : null };
+}
+
+export async function synthesizeZonosSample(
+  request: SpeechRequest,
+  sampleId: number,
+  serverId: number,
+): Promise<TtsCloneResult> {
+  const { endpoint, endpointApiKey } = request;
+  const useHelper = endpoint.behavior?.zonos_reference_helper === true;
+  const timeout = AbortSignal.timeout(useHelper ? ZONOS_PREPARATION_MS : resolveTtsSynthesizeTimeoutMs());
+  const signal = request.abortSignal ? AbortSignal.any([request.abortSignal, timeout]) : timeout;
+  const endpointKey = createHash("sha256")
+    .update(JSON.stringify([endpoint.endpoint_url, endpointApiKey]))
+    .digest("hex");
+  const resolveSpeaker = (expired?: string) =>
+    resolveZonosSampleSpeaker(
+      serverId,
+      sampleId,
+      endpoint.connection_id,
+      endpointKey,
+      expired,
+      async (path, sessionId, tx) => {
+        const audio = await loadStoredVoiceSampleBuffer(path, signal);
+        if (!audio) throw new Error("Zonos reference audio is unavailable");
+        return withStoredCredentialRequestsInTransaction(endpointApiKey, tx, () =>
+          registerZonosSpeaker(endpoint, endpointApiKey, signal, audio, sessionId),
+        );
+      },
+    );
+  const speak = (speaker: ZonosSampleSpeaker) =>
+    synthesizeSpeechViaOpenAICompatibleTts({
+      ...request,
+      voiceName: speaker.speaker_id,
+      sessionId: speaker.session_id,
+      speakerMode: speaker.speaker_mode,
+      abortSignal: signal,
+    });
+  try {
+    if (useHelper) {
+      const codes = await resolveZonosReference(endpoint, endpointApiKey, serverId, sampleId, signal);
+      if (!codes) return { success: false, errorKind: "missing_sample" };
+      return await synthesizeSpeechViaOpenAICompatibleTts({
+        ...request,
+        referenceCodes: codes,
+        speakerMode: "reference",
+      });
+    }
+    const saved = await resolveSpeaker();
+    if (!saved) return { success: false, errorKind: "missing_sample" };
+    const result = await speak(saved);
+    if (!result.unknownVoice || signal.aborted) return result;
+    const replacement = await resolveSpeaker(saved.speaker_id);
+    return replacement ? await speak(replacement) : { success: false, errorKind: "missing_sample" };
+  } catch (error) {
+    const status = error instanceof HostedSpeechError ? error.providerStatus : undefined;
+    const aborted = signal.aborted || (error instanceof Error && error.name === "TimeoutError");
+    await reportProviderFailure({
+      summary: "Could not resolve Zonos reference speaker",
+      errorType: "ProviderError",
+      error,
+      expected: aborted || (status !== undefined && status < 500),
+      serverId,
+      userId: endpoint.user_id,
+      detail: error instanceof HostedSpeechError ? error.providerDetail : undefined,
+      redactValues: [endpointApiKey],
+      dimensions: {
+        provider: "zonos",
+        operation: useHelper ? "prepare_reference" : "register",
+        status: status ?? "unknown",
+      },
+    });
+    return { success: false, errorKind: aborted ? "timeout" : "request_failed" };
+  }
+}
+
+export async function synthesizeSpeechViaOpenAICompatibleTts(
+  request: TtsOpenAICompatibleSynthesisRequest,
+): Promise<TtsCloneResult & { unknownVoice?: boolean }> {
+  const { endpoint, endpointApiKey, script, abortSignal } = request;
+
+  const cleanedScript = stripTtsUnsupportedEmojiAttempts(stripElevenLabsExpressionTags(script), {
+    preserveUnicodeEmojis: false,
+  }).trim();
+  if (!cleanedScript) {
+    return {
+      success: false,
+      errorKind: "invalid_request",
+      details: "Script is empty after removing markup.",
+      cleanedCaptionText: "",
+    };
+  }
+
+  const modelName = endpoint.behavior?.zonos_model ?? endpoint.model_name?.trim();
+  const payload: Record<string, unknown> = {
+    input: cleanedScript,
+    controls: zonosMoodControls(endpoint, request.voiceInstructions),
+    ...("voiceName" in request
+      ? { voice: request.voiceName }
+      : "referenceCodes" in request
+        ? { speaker_reference_codes: request.referenceCodes }
+        : { speaker_audio_base64: request.refAudio.toString("base64") }),
+    ...(request.speakerMode && { speaker_mode: request.speakerMode }),
+    response_format: "wav",
+  };
+  // Servers default to their loaded model and reject unknown names, so only send an explicitly selected model.
+  if (modelName) payload.model = modelName;
+
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if ("sessionId" in request && request.sessionId) headers["X-TTS-Session-ID"] = request.sessionId;
+  if (endpointApiKey) headers.Authorization = `Bearer ${endpointApiKey}`;
+
+  const timeoutSignal = AbortSignal.timeout(resolveTtsSynthesizeTimeoutMs());
+  const signal = abortSignal ? AbortSignal.any([abortSignal, timeoutSignal]) : timeoutSignal;
+
+  const requestStartedAt = Date.now();
+  let response: Response;
+  try {
+    response = await fetchUserRemoteUrl(
+      resolveSpeechUrl(endpoint.endpoint_url),
+      {
+        method: "POST",
+        ...(("sessionId" in request || "refAudio" in request || "referenceCodes" in request) && {
+          redirect: "error" as const,
+        }),
+        headers,
+        body: JSON.stringify(payload),
+        signal,
+      },
+      getEndpointRemotePolicy(),
+    );
+  } catch (error) {
+    const aborted = abortSignal?.aborted === true;
+    const timedOut = timeoutSignal.aborted;
+    log.warn(
+      `OpenAI-compatible TTS request failed (aborted=${aborted} timedOut=${timedOut} elapsedMs=${Date.now() - requestStartedAt})`,
+      error,
+      undefined,
+      { redactValues: [endpointApiKey] },
+    );
+    return {
+      success: false,
+      errorKind: aborted ? "timeout" : "request_failed",
+      details: error instanceof Error ? error.message : "Unknown error",
+      cleanedCaptionText: cleanedScript,
+    };
+  }
+
+  log.info(
+    `[TtsOpenAICompatible] /v1/audio/speech responded status=${response.status} contentType="${response.headers.get("content-type") ?? "unknown"}" elapsedMs=${Date.now() - requestStartedAt}`,
+  );
+
+  const rawContentType = response.headers.get("content-type") ?? "audio/wav";
+  const contentType = rawContentType.split(";")[0].trim();
+
+  if (!response.ok) {
+    const errorText = await readProviderErrorBody(response, endpointApiKey, signal);
+    if (
+      response.status === 400 &&
+      "refAudio" in request &&
+      !request.speakerMode &&
+      errorText.includes("reference-mode cloning of audio requires")
+    ) {
+      return synthesizeSpeechViaOpenAICompatibleTts({ ...request, speakerMode: "embedding", abortSignal: signal });
+    }
+    const unknownVoice =
+      response.status === 400 && "sessionId" in request && errorText.includes(`unknown voice '${request.voiceName}'`);
+    if (!unknownVoice)
+      await reportProviderFailure({
+        summary: "OpenAI-compatible speech request failed",
+        errorType: "ProviderError",
+        error: undefined,
+        expected: response.status < 500,
+        serverId: endpoint.server_id,
+        userId: endpoint.user_id,
+        detail: errorText.replace(/[A-Za-z0-9+/=]{80,}/g, "[redacted]"),
+        redactValues: [endpointApiKey, "sessionId" in request ? (request.sessionId ?? "") : ""].filter(Boolean),
+        dimensions: { provider: "custom", operation: "speech", status: response.status },
+      });
+    return {
+      success: false,
+      unknownVoice,
+      errorKind: response.status === 404 ? "invalid_request" : "request_failed",
+      details: `HTTP ${response.status}`,
+      cleanedCaptionText: cleanedScript,
+    };
+  }
+
+  if (!contentType.startsWith("audio/")) {
+    const errorText = await readProviderErrorBody(response, endpointApiKey, signal);
+    return {
+      success: false,
+      errorKind: "request_failed",
+      details: `Expected audio response, got ${contentType}: ${errorText.slice(0, 200)}`,
+      cleanedCaptionText: cleanedScript,
+    };
+  }
+
+  let audioBuffer: Buffer | undefined;
+  try {
+    audioBuffer = await readBoundedResponse(response, HOSTED_SPEECH_LIMITS.outputBytes, signal);
+  } catch (error) {
+    log.warn("Could not read synthesized audio", error);
+    return { success: false, errorKind: "invalid_response" };
+  }
+  if (audioBuffer?.byteLength === 0) {
+    return {
+      success: false,
+      errorKind: "request_failed",
+      details: "Received empty audio response",
+      cleanedCaptionText: cleanedScript,
+    };
+  }
+
+  return {
+    success: true,
+    audioBuffer,
+    contentType,
+    extension: resolveExtensionFromContentType(contentType),
+    cleanedCaptionText: cleanedScript,
+  };
+}

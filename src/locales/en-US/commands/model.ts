@@ -15,7 +15,6 @@ export default {
       scope_set_persona_success: `Model for **{persona}** set to **{model}**`,
     },
     fallback: {
-      custom_provider_label: `Custom`,
       no_models_description: `There are no models available for the selected provider.`,
     },
     override: {

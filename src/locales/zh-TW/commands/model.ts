@@ -14,7 +14,6 @@ export default {
       scope_set_persona_success: `**{persona}** 的模型已設為 **{model}**`,
     },
     fallback: {
-      custom_provider_label: `Custom`,
       no_models_description: `選取的供應商沒有可用的模型。`,
     },
     override: {

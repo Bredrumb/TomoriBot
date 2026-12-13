@@ -117,7 +117,9 @@ export default {
       comfyui: `ComfyUI`,
       "tts-clone": `TTS Clone`,
       "breeze-tts-2": "Breeze TTS 2 (C++)",
+      "openai-compatible-tts": `OpenAI互換（音声合成）`,
       "openai-compatible-transcription": `OpenAI互換（文字起こし）`,
+      "parakeet-transcription": `Parakeet Shadow（文字起こし）`,
     },
     api_style_descriptions: {
       "system-one": `APIベース（通常は /v1）を使用します。/systemone が付加されます。Jev、Laya、Kev向けです。`,
@@ -128,7 +130,9 @@ export default {
       "tts-clone": `TTSサーバーのルートを使用してください。/synthesize は自動的に付加されます。`,
       "breeze-tts-2":
         "breeze-serverのルートURLを指定すると、ボイスクローン、ボイスデザイン、セリフ内の演技指示が使えます。",
+      "openai-compatible-tts": `サーバーのルートURLを指定してください。/v1/audio/speechが自動で追加されます。音声はサーバー側でペルソナごとに登録します。`,
       "openai-compatible-transcription": `http://localhost:11434/v1 のように、APIルートを含めてください。`,
+      "parakeet-transcription": `サーバーのルートURLを指定してください。音声データはそのまま/transcribeにPOSTされます。`,
     },
     endpoint_added: `カスタムエンドポイントを追加しました`,
     endpoint_added_detail: `{label} を接続しました。まだモデルはありません。ページのモデルドロップダウンから登録してください。`,
@@ -145,6 +149,11 @@ export default {
     add_model_modal_title: `プロバイダーモデルを追加`,
     edit_model_modal_title: `プロバイダーモデルを編集`,
     model_code_label: `コード名`,
+    optional_model_code_description: `空欄の場合はエンドポイントで読み込まれたモデルを使います。`,
+    model_transcription_language_label: `言語のヒント`,
+    model_transcription_language_description: `音声で話される言語です。ISO 639-1コードを入力するか、自動検出する場合は空欄にしてください。`,
+    model_transcription_language_placeholder: `ja（日本語）、en（英語）、zh（中国語）`,
+    model_transcription_language_invalid: `jaやenなどの有効なISO 639-1コードを入力するか、言語のヒントを空欄にしてください。`,
     model_code_description: `プロバイダーの正確なモデル識別子を使用してください。例はあくまで参考です。`,
     model_code_placeholders: {
       text: `anthropic/claude-4-sonnet`,
@@ -237,11 +246,13 @@ export default {
     model_script_markup_label: `スクリプトのマークアップ形式`,
     model_script_markup_description: `送信前に演出指示をどう扱うかです。このサーバーが理解できる形式を選んでください。`,
     script_markups: {
+      "irodori-v5": `Irodori v5タグ`,
       plain: `プレーン`,
       "bracket-tags": `ブラケットタグ`,
       emoji: `絵文字`,
     },
     script_markup_descriptions: {
+      "irodori-v5": `合図には[soft laugh]、範囲には<whisper>words</whisper>を使います。`,
       plain: `すべての指示を取り除きます。サーバーがそのまま読み上げてしまう場合はこちらを選んでください。`,
       "bracket-tags": `[excited] や [whisper] のような指示をそのまま保持します。`,
       emoji: `笑顔や涙などの絵文字による指示をそのまま保持します。`,

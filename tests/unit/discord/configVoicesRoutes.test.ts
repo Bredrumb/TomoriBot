@@ -150,6 +150,7 @@ function makeHarness(options: HarnessOptions = {}): Harness {
     },
     deleteVoiceSample: async () => {
       operationCalls.push("delete");
+      return false;
     },
   };
 
@@ -1043,7 +1044,7 @@ describe("config voice sample routes", () => {
           insertVoiceSample: async () => 42,
           storeVoiceSample: async () => "path",
           updateVoiceSamplePath: async () => undefined,
-          deleteVoiceSample: async () => undefined,
+          deleteVoiceSample: async () => false,
         },
       });
       harness.dependencies.takeFileUpload = () => {
@@ -1113,6 +1114,7 @@ describe("config voice sample routes", () => {
         },
         deleteVoiceSample: async () => {
           order.push("delete");
+          return false;
         },
       },
     });
@@ -1130,7 +1132,7 @@ describe("config voice sample routes", () => {
 
   it("denies a guild member before repository insert or delete", async () => {
     const insertSpy = spyOn(speechRepository, "insertVoiceSample").mockResolvedValue(42);
-    const deleteSpy = spyOn(speechRepository, "deleteVoiceSample").mockResolvedValue(undefined);
+    const deleteSpy = spyOn(speechRepository, "deleteVoiceSample").mockResolvedValue(false);
     const harness = makeHarness({ isManager: false, useDefaultAddOperation: true });
     harness.dependencies.voiceSampleAddDependencies = {
       safeDownload: async () => ({ success: true, buffer: Buffer.from("raw") }),

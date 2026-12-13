@@ -336,6 +336,8 @@ export const PERSONA_VOICE_PAGE_BY_ROUTE: Partial<Record<ConfigPanelRoute["actio
   "voice-priority-design": "voice",
   "voice-priority-clone": "voice",
   "voice-provider-clear": "voice",
+  "voice-name-open": "voice",
+  "voice-name-submit": "voice",
   "voice-design-open": "voice",
   "voice-design-submit": "voice",
   "voice-design-remove": "voice",

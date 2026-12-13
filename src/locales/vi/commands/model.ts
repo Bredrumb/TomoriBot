@@ -14,7 +14,6 @@ export default {
       scope_set_persona_success: `Model cho **{persona}** đã được đặt thành **{model}**`,
     },
     fallback: {
-      custom_provider_label: `Tùy chỉnh`,
       no_models_description: `Không có model nào khả dụng cho nhà cung cấp đã chọn.`,
     },
     override: {

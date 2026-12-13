@@ -252,13 +252,15 @@ export async function addVoiceSampleAudio(
     log.error("Voice sample publication failed", error, { metadata: { sampleId } });
   }
   if (publishedId !== sampleId) {
-    await Promise.allSettled([deps.deleteVoiceSample(sampleId), deleteStoredVoiceSample(storedReference)]).then(
-      (results) => {
-        for (const result of results) {
-          if (result.status === "rejected") log.warn("Voice sample publication cleanup failed", result.reason);
-        }
-      },
-    );
+    const cleanup = await Promise.allSettled([
+      deps.deleteVoiceSample(sampleId),
+      deleteStoredVoiceSample(storedReference),
+    ]);
+    for (const result of cleanup) {
+      if (result.status === "rejected") {
+        log.warn("Voice sample publication cleanup failed", result.reason, { metadata: { sampleId } });
+      }
+    }
   }
   return publishedId === null
     ? { status: "write-failed" }

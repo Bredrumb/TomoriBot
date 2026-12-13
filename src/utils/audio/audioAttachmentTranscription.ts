@@ -1,3 +1,4 @@
+import { transcribeViaParakeetAdapter } from "@/providers/custom/styles/transcriptionParakeetAdapter";
 import { withProviderUsageContext } from "@/utils/provider/providerUsage";
 import type { Attachment, Message } from "discord.js";
 import { ZodError } from "zod";
@@ -74,21 +75,38 @@ type AttemptResult =
 
 async function transcribeWithEndpoint(
   target: Extract<TranscriptionTarget, { kind: "custom-endpoint" }>,
-  attachment: Attachment,
+  source: Attachment,
   audio: Buffer,
+  serverId: number,
 ): Promise<AttemptResult> {
   if (target.endpoint.requires_auth && !target.apiKey) {
     return { status: "failed", reason: "missing_api_key" };
   }
-  const result = await transcribeViaOpenAIAdapter({
+  const apiStyle = target.endpoint.api_style;
+  const request = {
     apiKey: target.apiKey,
     audioBuffer: audio,
-    filename: attachment.name ?? "audio",
-    mimeType: attachment.contentType ?? undefined,
+    filename: source.name ?? "audio",
+    mimeType: source.contentType ?? undefined,
     endpoint: target.endpoint,
-  });
-  // An unreachable user-run endpoint is an expected refusal, so its failure is not reported as a provider failure.
-  if (!result.success) return { status: "failed", reason: "stt_failed", details: result.details };
+  };
+  const result =
+    apiStyle === "parakeet-transcription"
+      ? await transcribeViaParakeetAdapter(request)
+      : await transcribeViaOpenAIAdapter(request);
+  if (!result.success) {
+    await reportProviderFailure({
+      summary: "Custom transcription failed",
+      errorType: "TranscriptionOperationFailed",
+      error: result.errorKind,
+      detail: result.details,
+      expected: result.errorKind !== "invalid_response",
+      serverId,
+      dimensions: { provider: apiStyle, ...(result.statusCode ? { providerStatus: result.statusCode } : {}) },
+      redactValues: [target.apiKey],
+    });
+    return { status: "failed", reason: "stt_failed", details: result.details };
+  }
   return result.transcriptText ? { status: "success", transcriptText: result.transcriptText } : { status: "empty" };
 }
 
@@ -230,7 +248,7 @@ export async function transcribeMessageAudioAttachment(
   for (const target of targets) {
     const attempt = await withProviderUsageContext(target.usageContext, async () =>
       target.kind === "custom-endpoint"
-        ? await transcribeWithEndpoint(target, attachment, audio)
+        ? await transcribeWithEndpoint(target, attachment, audio, serverId)
         : target.model.provider === "elevenlabs"
           ? await transcribeWithElevenLabsModel(target, attachment, audio, context)
           : await transcribeWithHostedModel(target, mp3, context),

@@ -1,4 +1,6 @@
+import { stripIrodoriMarkup } from "@/utils/speech/irodoriMarkup";
 import { log } from "@/utils/misc/logger";
+import { readProviderErrorBody } from "@/utils/provider/providerErrorMetrics";
 import type { CustomEndpointRow } from "@/types/db/schema";
 import { stripElevenLabsExpressionTags } from "@/utils/audio/elevenLabsShared";
 import { loadStoredVoiceSampleBuffer } from "@/utils/storage/voiceSampleStorage";
@@ -89,17 +91,6 @@ function normalizeTtsWhitespace(text: string): string {
     .trim();
 }
 
-function stringifyErrorDetail(detail: unknown): string | null {
-  if (!detail) return null;
-  if (typeof detail === "string") return detail;
-
-  try {
-    return JSON.stringify(detail);
-  } catch {
-    return String(detail);
-  }
-}
-
 function stripUnsupportedChatterboxTurboTags(text: string): string {
   return normalizeTtsWhitespace(
     text.replace(ANY_BRACKET_TAG_REGEX, (match, rawTag: string) => {
@@ -110,6 +101,7 @@ function stripUnsupportedChatterboxTurboTags(text: string): string {
 }
 
 function isIrodoriTtsEndpoint(endpoint: CustomEndpointRow): boolean {
+  if (endpoint.extra_config.script_markup === "irodori-v5") return true;
   return [endpoint.label, endpoint.model_name, endpoint.endpoint_url].some((value) =>
     value?.toLowerCase().includes("irodori"),
   );
@@ -150,7 +142,8 @@ export async function synthesizeSpeechViaTtsCloneBuffer(request: TtsCloneBufferR
 
   const scriptMarkup = (endpoint.extra_config.script_markup as string | undefined) ?? "plain";
   const supportsInstruct = Boolean(endpoint.extra_config.supports_instruct);
-  const preserveUnicodeEmojis = scriptMarkup === "emoji" || isIrodoriTtsEndpoint(endpoint);
+  const preserveUnicodeEmojis =
+    scriptMarkup === "emoji" || (scriptMarkup !== "irodori-v5" && isIrodoriTtsEndpoint(endpoint));
 
   // Strip bracket tags except on Chatterbox Turbo (whitelisted) and bracket-tag/emoji engines, so unsupported tags are
   // not spoken aloud.
@@ -168,7 +161,7 @@ export async function synthesizeSpeechViaTtsCloneBuffer(request: TtsCloneBufferR
     captionText = stripElevenLabsExpressionTags(processedScript);
   } else {
     processedScript = script;
-    captionText = stripElevenLabsExpressionTags(script);
+    captionText = scriptMarkup === "irodori-v5" ? stripIrodoriMarkup(script) : stripElevenLabsExpressionTags(script);
   }
 
   processedScript = stripTtsUnsupportedEmojiAttempts(processedScript, { preserveUnicodeEmojis });
@@ -206,26 +199,27 @@ export async function synthesizeSpeechViaTtsCloneBuffer(request: TtsCloneBufferR
   }
 
   let response: Response;
+  const timeout = AbortSignal.timeout(TTS_SYNTHESIZE_TIMEOUT_MS);
+  const signal = abortSignal ? AbortSignal.any([abortSignal, timeout]) : timeout;
   try {
-    const abortController = new AbortController();
-    const timer = setTimeout(() => abortController.abort(), TTS_SYNTHESIZE_TIMEOUT_MS);
-    try {
-      response = await fetchUserRemoteUrl(
-        `${endpointUrl}/synthesize`,
-        {
-          method: "POST",
-          headers,
-          body: JSON.stringify(body),
-          signal: abortSignal ? AbortSignal.any([abortController.signal, abortSignal]) : abortController.signal,
-        },
-        getEndpointRemotePolicy(),
-      );
-    } finally {
-      clearTimeout(timer);
-    }
+    response = await fetchUserRemoteUrl(
+      `${endpointUrl}/synthesize`,
+      {
+        method: "POST",
+        headers,
+        body: JSON.stringify(body),
+        signal,
+      },
+      getEndpointRemotePolicy(),
+    );
   } catch (error) {
-    const isTimeout = error instanceof Error && error.name === "AbortError" && !abortSignal?.aborted;
-    log.warn(`[TtsClone] Request to ${endpointUrl}/synthesize ${isTimeout ? "timed out" : "failed"}`, error);
+    const isTimeout = timeout.aborted && !abortSignal?.aborted;
+    log.warn(
+      `[TtsClone] Request to ${endpointUrl}/synthesize ${isTimeout ? "timed out" : "failed"}`,
+      error,
+      undefined,
+      { redactValues: [apiKey] },
+    );
     return {
       success: false,
       errorKind: isTimeout ? "timeout" : "request_failed",
@@ -234,14 +228,13 @@ export async function synthesizeSpeechViaTtsCloneBuffer(request: TtsCloneBufferR
   }
 
   if (!response.ok) {
-    let errorDetails = `HTTP ${response.status}`;
-    try {
-      const errorBody = (await response.json()) as { error?: unknown; detail?: unknown };
-      const structuredDetail = stringifyErrorDetail(errorBody.error ?? errorBody.detail);
-      if (structuredDetail) errorDetails += `: ${structuredDetail}`;
-    } catch {}
-    log.warn(`[TtsClone] ${endpointUrl}/synthesize returned error: ${errorDetails}`);
-    return { success: false, errorKind: "request_failed", details: `HTTP ${response.status}` };
+    const detail = await readProviderErrorBody(response, apiKey, signal);
+    log.warn(`[TtsClone] ${endpointUrl}/synthesize returned HTTP ${response.status}: ${detail.slice(0, 2000)}`);
+    return {
+      success: false,
+      errorKind: "request_failed",
+      details: `HTTP ${response.status}`,
+    };
   }
 
   const rawContentType = response.headers.get("content-type") ?? "audio/wav";
@@ -287,7 +280,7 @@ export async function synthesizeSpeechViaTtsClone(request: TtsCloneRequest): Pro
 
   const sample = voiceSample;
 
-  const refAudioBuffer = await loadStoredVoiceSampleBuffer(sample.file_path);
+  const refAudioBuffer = await loadStoredVoiceSampleBuffer(sample.file_path, abortSignal);
   if (!refAudioBuffer) {
     log.warn(`[TtsClone] Failed to read voice sample ${voiceSampleId} from ${sample.file_path}`);
     return {

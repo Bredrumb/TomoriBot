@@ -23,6 +23,7 @@ function recordingDeps(overrides: Partial<VoiceSampleRemovalDeps> = {}): Recordi
     },
     deleteRow: async () => {
       calls.push("deleteRow");
+      return false;
     },
     invalidateCache: () => {
       calls.push("invalidateCache");
@@ -81,6 +82,11 @@ describe("removeVoiceSample ordering", () => {
 
     await expect(removeVoiceSample(INPUT, deps)).rejects.toThrow("clear failed");
     expect(calls).toEqual(["clearRefs"]);
+  });
+
+  it("reports incomplete sample or reference file cleanup", async () => {
+    const { deps } = recordingDeps({ deleteStoredFile: async () => false });
+    expect((await removeVoiceSample(INPUT, deps)).storedFileRemoved).toBe(false);
   });
 
   it("keeps the invalidation and reports failure when stored-file cleanup throws", async () => {
