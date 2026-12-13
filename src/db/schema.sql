@@ -583,6 +583,7 @@ CREATE TABLE IF NOT EXISTS persona_presets (
   preset_sample_dialogues_in TEXT[] DEFAULT '{}', -- Array index is the soft id of each sample dialogue pair.
   preset_sample_dialogues_out TEXT[] DEFAULT '{}',
   preset_language TEXT NOT NULL,
+  preset_gemini_live_voice_name TEXT,
   preset_trigger_words TEXT[] DEFAULT '{}',
   preset_naming_config JSONB NOT NULL DEFAULT '{"prefixes":{},"suffixes":{},"addressTerms":{}}'::JSONB,
   is_nsfw BOOLEAN NOT NULL DEFAULT false,
@@ -601,6 +602,7 @@ SELECT add_column_if_not_exists('persona_presets', 'preset_attribute_public_flag
 SELECT add_column_if_not_exists('persona_presets', 'preset_avatar_shared_url', 'TEXT');
 SELECT add_column_if_not_exists('persona_presets', 'preset_avatar_hash', 'TEXT');
 SELECT add_column_if_not_exists('persona_presets', 'preset_char_ref_shared_url', 'TEXT');
+SELECT add_column_if_not_exists('persona_presets', 'preset_gemini_live_voice_name', 'TEXT');
 SELECT add_column_if_not_exists('persona_presets', 'preset_naming_config', 'JSONB', '''{"prefixes":{},"suffixes":{},"addressTerms":{}}''::JSONB', 'NOT NULL');
 -- Hidden from `/persona default`, which only `/nsfw persona default` lists.
 SELECT add_column_if_not_exists('persona_presets', 'is_nsfw', 'BOOLEAN', 'false', 'NOT NULL');

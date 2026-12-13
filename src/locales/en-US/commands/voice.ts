@@ -7,6 +7,14 @@ export default {
       guild_only_description: `Use this command in a server.`,
       not_in_voice_description: `Select a voice channel or join one first.`,
       unavailable_title: `Voice Chat Unavailable`,
+      setup_title: "Voice Chat Setup",
+      setup_live_heading: "Gemini Live (one-on-one)",
+      setup_live_try: "You have access to a Google key. Try `/voice join mode:live`.",
+      setup_live_solo:
+        "Join a voice channel by yourself, make sure you're undeafened, and run `/voice join mode:live`.",
+      setup_live_voice:
+        "Gemini handles the whole call with one Google key. To change the voice, open `/config` > Persona > Voice and select Choose Live Voice.",
+      setup_pipeline_heading: "Default and Minimal (group calls and custom voices)",
       unsupported_room: `Join a regular voice channel.`,
       already_starting: `A voice call is already starting.`,
       already_listening: `I'm already in this channel.`,
@@ -17,7 +25,7 @@ export default {
       live_move: "End the call with `/voice leave` before switching rooms or modes.",
       live_stay: "Use Default or Minimal with `stay`.",
       live_key:
-        "Enable Google for text in `/personal providers`, or allow billing on a Google key added in `/providers`.",
+        "Enable Google for text in `/personal providers`, or use a Google key added in `/providers` if both you and the server allow server billing.",
       live_quota: "The Google project's Live quota is exhausted. Try again when quota is available.",
       live_access: "Check Gemini 4 Live access and the persona's Live preset.",
       live_failed: "Check the Google key's Live access, quota, and persona preset.",
@@ -27,6 +35,10 @@ export default {
       channel_description: `Voice channel to join (defaults to your current channel)`,
       diagnostics_description: `Post a voice latency report when the bot leaves the room`,
       stay_description: `Stay connected when everyone leaves (Default or Minimal)`,
+      whitelist_bot_description: "Allow one other bot to speak to me during this call (Default or Minimal)",
+      invalid_peer: "Choose another bot account for `whitelist_bot`.",
+      let_bot_cut_in_description: "Let me occasionally start answering during a brief pause while you're speaking.",
+      live_turn_options: "Choose Default or Minimal to use `whitelist_bot` or `let_bot_cut_in`.",
       move_forbidden: `Join the call or ask a moderator to move it.`,
       caller_permissions: `Ask a moderator for View Channel, Connect, and Speak. Ask them to lift any server mute.`,
       bot_voice_permissions: `Give me View Channel, Connect, and Speak. Lift any server mute on me.`,
@@ -50,7 +62,8 @@ export default {
       stt_key: "Add Speech to Text credentials in `/providers` or `/personal providers`.",
       speech_model: `Select a Voice Design or Voice Clone model in /config > Models > Switch Models or /personal config > Models.`,
       speech_key: "Add speech model credentials in `/providers` or `/personal providers`.",
-      speech_voice: "Set a compatible voice in `/config` > Persona > Voice.",
+      speech_voice:
+        "In `/config` > Persona > Voice, save a compatible voice description, reference sample, or named voice for the main persona.",
       speech_reference_transcript:
         "Local Fish S2 Pro needs a sample with a Reference transcript. Upload it in `/config` > Models > TTS Parameters & Voices, then assign it under Persona > Voice.",
       text_endpoint: "Check that I can reach the reply endpoint in `/providers` or `/personal providers`.",
@@ -257,12 +270,21 @@ export default {
     },
     turn: {
       unavailable_title: `Voice Turn Unavailable`,
+      live_ended_title: "Gemini Live Call Ended",
+      live_quota: "Gemini Live reached a quota or rate limit. Run `/voice join mode:live` when quota is available.",
+      live_access:
+        "Gemini Live refused access. Check your Google key or ask whoever manages the server's key before joining again.",
+      live_failed: "The Gemini Live connection closed. Run `/voice join mode:live` to start another call.",
       stt_setup: `Check the transcription model and its credentials in /config or /personal config.`,
       stt_failed: `I couldn't transcribe this turn. Try /voice say or check the transcription provider.`,
+      stt_quota: "The transcription provider reached a quota or rate limit. You can still use `/voice say`.",
       text_setup: `Check the reply model and its credentials in /config or /personal config.`,
       text_failed: `I couldn't generate a reply. Try again or check the reply provider.`,
+      text_quota: "The reply provider reached a quota, rate limit, or spending limit. Try again when it is available.",
       speech_setup: `Check the speech model and its credentials in /config or /personal config. The main persona needs a compatible voice in /config.`,
       speech_failed: `I couldn't speak the reply. Check the speech provider and the main persona's voice.`,
+      speech_quota:
+        "The speech provider reached a quota, rate limit, or spending limit. Try again when it is available.",
     },
     leave: {
       description: `End the active call as a participant or moderator`,

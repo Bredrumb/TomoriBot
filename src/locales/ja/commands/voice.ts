@@ -7,6 +7,14 @@ export default {
       guild_only_description: `このコマンドはサーバー内で使ってください。`,
       not_in_voice_description: `ボイスチャンネルを選ぶか、先に参加してください。`,
       unavailable_title: `ボイスチャットを利用できません`,
+      setup_title: "ボイスチャットの設定",
+      setup_live_heading: "Gemini Live（1対1）",
+      setup_live_try: "Googleキーを利用できます。`/voice join mode:live`を試してください。",
+      setup_live_solo:
+        "ボイスチャンネルに1人で入り、スピーカーミュートがオフになっていることを確認してから、`/voice join mode:live`を実行してください。",
+      setup_live_voice:
+        "Geminiは1つのGoogleキーで通話全体を処理します。声を変えるには、`/config`の「ペルソナ」>「音声」で「Choose Live Voice」を選んでください。",
+      setup_pipeline_heading: "デフォルトと最小（グループ通話とカスタム音声）",
       unsupported_room: `通常のボイスチャンネルに参加してください。`,
       already_starting: `通話を開始中です。`,
       already_listening: `このチャンネルには既に参加しています。`,
@@ -17,7 +25,7 @@ export default {
       live_move: `部屋やモードを切り替える前に/voice leaveで通話を終了してください。`,
       live_stay: "`stay`はデフォルトまたは最小モードで使ってください。",
       live_key:
-        "`/personal providers`でテキスト生成にGoogleを有効にするか、`/providers`で登録したサーバーのGoogleキーでの課金を許可してください。",
+        "`/personal providers`でテキスト生成にGoogleを有効にするか、あなたとサーバーの両方がサーバーへの課金を許可している場合は、`/providers`で追加したGoogleキーを使ってください。",
       live_quota: `GoogleプロジェクトのLive使用枠を使い切りました。使用枠が利用可能になったら再試行してください。`,
       live_access: `Gemini 4 LiveへのアクセスとペルソナのLiveプリセットを確認してください。`,
       live_failed: `GoogleキーのLiveへのアクセス、使用枠、ペルソナのプリセットを確認してください。`,
@@ -46,7 +54,8 @@ export default {
       stt_key: `/providersまたは/personal providersで音声認識の認証情報を追加してください。`,
       speech_model: `/config の「モデル」>「モデルの切り替え」または/personal config の「モデル」でボイスデザインまたはボイスクローンのモデルを選択してください。`,
       speech_key: `/providersまたは/personal providersで音声モデルの認証情報を追加してください。`,
-      speech_voice: `/config の「ペルソナ」>「音声」で対応する音声を設定してください。`,
+      speech_voice:
+        "`/config`の「ペルソナ」>「音声」で、声の説明、参照サンプル、名前付きの音声のうち、対応するものをメインペルソナに設定して保存してください。",
       speech_reference_transcript: `ローカルのFish S2 Proには参照クリップの文字起こしが必要です。/config の「モデル」>「TTSパラメーターと音声」で「参照書き起こし」を入力してサンプルをアップロードし、「ペルソナ」>「音声」で割り当ててください。`,
       text_endpoint: `/providersまたは/personal providersで、私が応答エンドポイントに接続できるか確認してください。`,
       stt_endpoint: `/providersで、私が音声認識エンドポイントに接続できるか確認してください。`,

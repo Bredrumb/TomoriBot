@@ -209,13 +209,24 @@ function makeHarness(options: HarnessOptions = {}) {
 }
 
 describe("Persona > Voice routes", () => {
-  it("edits the Live preset independently and keeps it when catalog lookup fails", async () => {
-    const harness = makeHarness({ persona: makePersona({ gemini_live_voice_name: "Puck" }) });
+  it("preserves the inherited Live voice on unchanged or invalid submissions and saves voice changes", async () => {
+    const inheritedVoice = "ja-jp-commercial-3";
+    const harness = makeHarness({
+      persona: makePersona({
+        is_pointer: true,
+        preset_lineage_id: 3585,
+        preset_language: "en-US",
+        gemini_live_voice_name: inheritedVoice,
+      }),
+    });
     const refs = spyOn(activity, "loadCredentialActivityReferences").mockResolvedValue([]);
     const lookup = stubGlobalFetch((input, init) => {
       const url = new URL(String(input));
       expect(url.searchParams.get("type")).toBe("prebuilt");
       expect(new Headers(init?.headers).get("x-goog-api-key")).toBe("fixture");
+      if (url.searchParams.get("language_code") === "ja-jp") {
+        return Response.json({ voices: [{ type: "prebuilt", id: inheritedVoice }] });
+      }
       return Response.json({
         voices: url.searchParams.get("search") === "kore" ? [{ type: "prebuilt", id: "Kore" }] : [],
       });
@@ -239,19 +250,26 @@ describe("Persona > Voice routes", () => {
       );
       await open();
       const modal = harness.modals[0] as { custom_id: string; components: unknown[] };
-      expect(modal.components).toMatchObject([{ type: 10 }, { component: { value: "Puck", required: false } }]);
+      expect(modal.components).toMatchObject([{ type: 10 }, { component: { value: inheritedVoice, required: false } }]);
       const submit = (name: string) =>
         harness.dispatch(modal.custom_id, "modal", [], { voice_name_nonce1234567: name });
       await submit("unknown");
       expect(write).not.toHaveBeenCalled();
       expect(harness.invalidations).toHaveLength(0);
+      const unchanged = await submit(inheritedVoice);
+      expect(write).not.toHaveBeenCalled();
+      expect(harness.invalidations).toHaveLength(0);
+      expect(JSON.stringify(unchanged.edits)).toMatch(
+        localizedProse("en-US", "commands.config.panel.live_voice_saved", { name: inheritedVoice }),
+      );
       await submit("kore");
+      harness.refreshedPersona(makePersona({ gemini_live_voice_name: "Kore" }));
       await submit("");
       expect(write.mock.calls).toEqual([
         [55, "Kore"],
         [55, null],
       ]);
-      expect(lookup).toHaveBeenCalledTimes(2);
+      expect(lookup).toHaveBeenCalledTimes(3);
       expect(harness.invalidations).toHaveLength(2);
     } finally {
       lookup.mockRestore();
@@ -259,6 +277,51 @@ describe("Persona > Voice routes", () => {
       credential.mockRestore();
       available.mockRestore();
       write.mockRestore();
+    }
+  });
+
+  it("resolves locale-prefixed voice IDs and unique display names while rejecting ambiguous display names", async () => {
+    const refs = spyOn(activity, "loadCredentialActivityReferences").mockResolvedValue([]);
+    const requests: URL[] = [];
+    const lookup = stubGlobalFetch((input) => {
+      const url = new URL(String(input));
+      requests.push(url);
+      if (url.searchParams.get("language_code")?.toLowerCase() === "ja-jp") {
+        return Response.json({
+          voices: [{ type: "prebuilt", id: "ja-jp-commercial-3", display_name: "Commercial Voiceover 3" }],
+        });
+      }
+      if (url.searchParams.get("search") === "fola") {
+        return Response.json({
+          voices: [{ type: "prebuilt", id: "en-us-fola", display_name: "Fola" }],
+        });
+      }
+      if (url.searchParams.get("search") === "Commercial Voiceover 3") {
+        return Response.json({
+          voices: [
+            { type: "prebuilt", id: "en-gb-commercial-3", display_name: "Commercial Voiceover 3" },
+            { type: "prebuilt", id: "ja-jp-commercial-3", display_name: "Commercial Voiceover 3" },
+          ],
+        });
+      }
+      return Response.json({ voices: [] });
+    });
+    const credential = {
+      serverId: 9,
+      userId: 1,
+      source: "personal" as const,
+      apiKey: "fixture",
+      ciphertext: Buffer.from("fixture"),
+    };
+    try {
+      expect(await geminiLive.findLivePreset(credential, "JA-JP-COMMERCIAL-3")).toBe("ja-jp-commercial-3");
+      expect(await geminiLive.findLivePreset(credential, "fola")).toBe("en-us-fola");
+      expect(await geminiLive.findLivePreset(credential, "Commercial Voiceover 3")).toBeNull();
+      expect(requests[0]?.searchParams.get("language_code")).toBe("JA-JP");
+      expect(requests[0]?.searchParams.has("search")).toBe(false);
+    } finally {
+      lookup.mockRestore();
+      refs.mockRestore();
     }
   });
 

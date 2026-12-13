@@ -108,10 +108,20 @@ Each utterance and `/voice say` checks speaker access and the payer. Server-fund
 server's chat cooldown and text quota.
 
 The model receives the persona's name, prompt and attributes. The conversation stays on the socket
-until a participant runs `/voice refresh`. Refresh opens a fresh Gemini session on the same Discord connection. Live omits tools, captions and post-call memory extraction.
+until a participant runs `/voice refresh`. Refresh opens a fresh Gemini session on the same Discord connection.
+Live skips captions and post-call memory extraction.
+
+The socket declares the enabled built-in voice tools at setup. A tool call runs as the admitted
+speaker through the tool registry. Deliberate Tool Mode checks triggers against the current
+`/voice say` input because the bot receives no microphone transcript. Barge-in, Gemini cancellation
+and socket closure cancel pending calls. Channel reads return text. Their audience checks last
+until the socket closes because Gemini can recall a channel read in a later reply. A private read
+disables channel posting for the rest of that conversation.
 Managers with an eligible Google key can choose a preset in `/config > Persona > Voice`. A blank
 field uses the default on the next call. Another human joining, the speaker leaving, a room move or a
 lost connection ends the call. Use `/voice join` again to start a fresh conversation.
+If Gemini ends an active call, the bot tells the caller why by DM. If Discord refuses the DM because
+the caller has DMs closed, the bot tries the voice channel's text chat.
 
 With `diagnostics:true`, Live times microphone admission, PCM uploads, the silence hold, incoming
 Gemini audio and successful Discord packet dispatch on the bot's clock. The report keeps separate
@@ -147,9 +157,13 @@ Discord voice-state events add and remove listeners. A new listener's microphone
 until their privacy check finishes. A Full result for someone still in the room ends the session.
 Partial allows speech and excludes that participant's personal memories from spoken prompts.
 In a quiet room, the runner waits one second to group arrivals and departures into one spoken
-reaction. During a conversation, the next reply can welcome newcomers. Departures get a spoken
-reaction when the room goes quiet and someone is still listening. A standalone
+reaction. During a conversation, the next reply receives pending arrivals and departures as system
+messages. If the room empties, the runner keeps pending departures for the next listener in that
+session. Rejoining cancels that person's pending departure. A standalone
 reaction uses an eligible listener's text and speech routes and follows the usual interruption rules.
+Default and Minimal calls can admit one bot selected with `whitelist_bot` through the same microphone
+checks as a person. Its arrival can open the conversation with its own greeting. It counts as a
+listener for restricted channel history. Only human listeners keep the empty-room timer from starting.
 Membership changes add no user dialogue or caption. The last person's departure triggers no reply.
 If Discord restores an unavailable guild, the bot rebuilds the room roster from the new voice states.
 Turns reuse the room's privacy decisions and the cached main persona. History from speakers who
@@ -206,6 +220,11 @@ misses the one-second deadline after commit. Two failures keep that route on bat
 Each speaker has one socket. Sockets close after ten seconds without another segment and stop taking
 segments at nine minutes. Room resets and speaker departures close the affected sockets.
 
+Provider failures in Default and Minimal skip the affected work. Participants can keep talking and
+use any routes that still work. After fallback fails, the bot sends personal-provider notices to
+the speaker by DM and shared-provider notices to the voice channel's text chat. It suppresses
+repeats for the same route and reason for one minute.
+
 Custom realtime URLs use the same remote endpoint policy as batch. The bot connects to an address
 returned by validation and preserves the original Host and TLS server name. Upgrade redirects
 fail. Provider credentials travel in headers, and failure details are redacted before logging.
@@ -218,7 +237,10 @@ A provider may charge for the discarded request.
 Batch requests can run concurrently for consecutive segments. The runner joins the transcripts in
 speech order while it waits for the turn to end. A complete cue commits once the transcripts are
 ready. Neutral endings wait 700 ms in English and 600 ms in Japanese. Incomplete phrases, including
-ones that end in fillers such as `ummm` or `えーっと`, wait 2.5 seconds. A request to wait allows up
+ones that end in fillers such as `ummm` or `えーっと`, wait 2.5 seconds. With `let_bot_cut_in:true`,
+a neutral transcript without a turn-detector verdict has a one-in-five chance per microphone turn to
+release the reply after 450 ms. Interruptions during playback and the next two turns after an early
+reply use the usual timing. A request to wait allows up
 to ten seconds. The hold runs from the last non-silent packet. Speech from the same speaker extends the turn.
 Laughs and sighs can accompany a speaker's next words in the prompt. A segment with only sounds
 does not request a reply.
@@ -265,7 +287,10 @@ Reminders get a wait line only if the save is still pending after 750 ms. Hangin
 line follows the reply's overlap rules, and the reply plays after it. Cached clips stay out of
 history and captions.
 
-When the same speaker cuts off three successive audible replies with new content, the bot can play
+When a speaker cuts off an audible reply with new content, their first unfinished pause has a
+one-in-four chance of a listening sound, even after a short phrase. The bot aims to start 200 ms
+after the last speech packet in Japanese or 300 ms in English. The usual spacing between sounds
+still applies. When the same speaker cuts off three successive audible replies, the bot can play
 the reaction in the speaker's language before answering their latest turn. Listening sounds, stop
 requests, and answers to a question the bot finished asking do not count. A completed reply or a
 different speaker cutting in breaks the streak.

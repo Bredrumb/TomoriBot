@@ -5270,7 +5270,10 @@ describe("persona idle nudge operations", () => {
 
 describe("config persona preset resync", () => {
   it("previews the content and sprite differences and cancels without writing", async () => {
-    const harness = makeHarness({ personas: [RESYNC_PERSONA], preset: RESYNC_PRESET });
+    const harness = makeHarness({
+      personas: [{ ...RESYNC_PERSONA, gemini_live_voice_name: "Kore" }],
+      preset: { ...RESYNC_PRESET, preset_gemini_live_voice_name: "ko-kr-commercial-9" },
+    });
     harness.dependencies.loadPresetSprites = async () => [
       makeSprite({ sprite_key: "happy", avatar_url: "data/avatars/presets/4/sprites/happy-hash.png" }),
     ];
@@ -5292,6 +5295,7 @@ describe("config persona preset resync", () => {
       localizedProse("en-US", "commands.config.panel.resync_dialogues_diff", { changed: 1, added: 0, removed: 0 }),
     );
     expect(rendered).toMatch(localizedProse("en-US", "commands.config.panel.resync_sprites_diff", { count: 1 }));
+    expect(rendered).toMatch(localizedProse("en-US", "commands.config.panel.resync_live_voice_diff"));
     await dispatch(
       harness,
       makeInteraction({
@@ -5371,6 +5375,7 @@ describe("config persona preset resync", () => {
     const preview = JSON.stringify(harness.edits.at(-1));
     expect(preview).toMatch(localizedProse("en-US", "commands.config.panel.resync_nudges_diff"));
     expect(preview).not.toMatch(localizedProse("en-US", "commands.config.panel.resync_main_avatar_detail"));
+    expect(preview).not.toMatch(localizedProse("en-US", "commands.config.panel.resync_live_voice_diff"));
 
     await dispatch(
       harness,
@@ -5419,6 +5424,7 @@ describe("config persona preset resync", () => {
     expect(rendered).not.toMatch(localizedProse("en-US", "commands.config.panel.resync_dialogues_diff"));
     expect(rendered).not.toMatch(localizedProse("en-US", "commands.config.panel.resync_prompt_diff"));
     expect(rendered).not.toMatch(localizedProse("en-US", "commands.config.panel.resync_avatar_diff"));
+    expect(rendered).not.toMatch(localizedProse("en-US", "commands.config.panel.resync_live_voice_diff"));
     expect(rendered).toMatch(localizedProse("en-US", "commands.config.panel.resync_main_avatar_detail"));
     expect(rendered).not.toMatch(localizedProse("en-US", "commands.config.panel.resync_sprites_diff"));
   });

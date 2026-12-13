@@ -1219,6 +1219,7 @@ const tomoriPresetSchema = z.object({
   preset_avatar_shared_url: z.string().nullable().optional(),
   preset_avatar_hash: z.string().nullable().optional(),
   preset_char_ref_shared_url: z.string().nullable().optional(),
+  preset_gemini_live_voice_name: z.string().nullable().optional(),
   preset_trigger_words: z.array(z.string()).default([]),
   preset_naming_config: z.preprocess((value) => {
     if (typeof value !== "string") return value;

@@ -23,6 +23,10 @@ import { InteractWithChannelTool } from "@/tools/functionCalls/interactWithChann
 import { personaUserBlockSchema, PrivacyLevel } from "@/types/db/schema";
 import type { ToolContext } from "@/types/tool/interfaces";
 import * as userCache from "@/utils/cache/userCache";
+import { createLiveVoiceTools } from "@/utils/voice/liveVoiceTools";
+import { ToolRegistry } from "@/tools/toolRegistry";
+import * as personaCache from "@/utils/cache/tomoriStateCache";
+import { getGuildMcpManager } from "@/utils/mcp/guildMcpManager";
 import { takeEnhancedContextItem } from "@/utils/chat/pendingEnhancedContext";
 import { personaUserBlockRepository } from "@/utils/db/repositories";
 import * as authors from "@/utils/discord/contextAuthorLabel";
@@ -216,6 +220,57 @@ test("reads and posts once to the decorated text channel when a voice channel ma
   expect(channel.fetch).not.toHaveBeenCalled();
 });
 
+test("Live returns channel text and preserves private read restrictions across spoken turns", async () => {
+  const f = fixture(["general", "planning"]);
+  const room = Object.assign(f.context.channel as VoiceChannel, { client: f.context.client, isThread: () => false });
+  const persona = f.context.tomoriState;
+  const general = f.channel("general");
+  const planning = f.channel("planning");
+  persona.config.private_channel_ids = [planning.id];
+  const entry = post("The train leaves at noon", 1000);
+  planning.posts.set(entry.id, entry);
+  for (const member of [bot, speaker]) general.denied.set(member.id, canRead | PermissionFlagsBits.SendMessages);
+  const send = spyOn(personaPost, "sendPersonaPost").mockResolvedValue({
+    status: "sent",
+    message: entry,
+    receipt: { messageId: entry.id, channelId: general.id, route: "bot", webhookId: null, identity: {}, speaker: null },
+  });
+  const tool = new InteractWithChannelTool();
+  spyOn(ToolRegistry, "getTool").mockImplementation((name) => (name === tool.name ? tool : undefined));
+  spyOn(personaCache, "getCachedMainPersona").mockResolvedValue(persona);
+  spyOn(personaCache, "getCachedTomoriState").mockResolvedValue(persona);
+  spyOn(userCache, "getCachedUserRow").mockResolvedValue(null);
+  spyOn(getGuildMcpManager(), "getGuildMCPRouting").mockResolvedValue({ routes: new Map(), replaced: new Set() });
+  const live = await createLiveVoiceTools(
+    room,
+    speaker.id,
+    persona,
+    null,
+    "en-US",
+    () => true,
+    () => {},
+  );
+  const run = (args: Record<string, unknown>) =>
+    live.execute({ id: crypto.randomUUID(), name: tool.name, args }, new AbortController().signal);
+  try {
+    live.begin(async () => true);
+    const args = { mode: "send", channel: general.name, message: "See you soon" };
+    await run(args);
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(await run(args)).toHaveProperty("error");
+    const read = await run({ mode: "read", channel: planning.name });
+    expect(read.posts).toContainEqual(expect.stringContaining(entry.content));
+    live.end();
+    live.begin(async () => true);
+    expect(await run(args)).toHaveProperty("error");
+    expect(send).toHaveBeenCalledTimes(1);
+    planning.denied.set(speaker.id, 0n);
+    expect(live.audienceAllowed()).toBe(false);
+  } finally {
+    live.close();
+  }
+});
+
 test("requires an explicit destination, a single message and permission for both parties", async () => {
   const f = fixture(["general"]);
   const channel = f.channel("general");
@@ -320,9 +375,18 @@ test.each([
   expect(channel.fetch).not.toHaveBeenCalled();
 });
 
-test("checks the audience when a channel denies a member access despite allowing everyone", async () => {
+test.each([false, true])("checks restricted channel access for a listener (selected bot: %p)", async (peer) => {
   const f = fixture(["garden"]);
   const channel = f.channel("garden");
+  if (peer) {
+    const spoken = f.context.streamContext?.spokenTurn;
+    if (!spoken) throw new Error("Missing spoken turn");
+    spoken.peerBotId = listener.id;
+    f.voiceStates.set(listener.id, {
+      channelId: roomId,
+      member: { ...listener, user: { ...listener.user, bot: true } },
+    });
+  }
   const permissionOverwrites = createGuildTextChannel(channel.id, {
     guildId,
     memberViewDenied: true,

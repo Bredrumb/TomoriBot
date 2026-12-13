@@ -3879,6 +3879,9 @@ export function createConfigInteractionRoute(overrides: Partial<ConfigRouteDepen
                   target.webhook_avatar_url && !isSharedPresetAssetReference(target.webhook_avatar_url),
                 ),
                 addedSprites: sprites.filter((sprite) => !presetKeys.has(sprite.sprite_key)).length,
+                liveVoiceChanged:
+                  !target.is_pointer &&
+                  (target.gemini_live_voice_name ?? null) !== (preset.preset_gemini_live_voice_name ?? null),
                 nudgesChanged:
                   nudgeConfig?.has_override === true &&
                   (nudgeConfig.talkativeness !== preset.natural_nudge_talkativeness ||

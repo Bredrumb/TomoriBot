@@ -7,6 +7,14 @@ export default {
       guild_only_description: `Use este comando em um servidor.`,
       not_in_voice_description: `Escolha um canal de voz ou entre em um primeiro.`,
       unavailable_title: `Chat de voz indisponível`,
+      setup_title: "Configuração do chat de voz",
+      setup_live_heading: "Gemini Live (chamadas individuais)",
+      setup_live_try: "Você tem acesso a uma chave do Google. Experimente `/voice join mode:live`.",
+      setup_live_solo:
+        "Entre em um canal de voz vazio, confira se a saída de áudio está ativada no Discord e execute `/voice join mode:live`.",
+      setup_live_voice:
+        "O Gemini usa uma única chave do Google para a chamada inteira. Para trocar a voz, abra `/config` > Persona > Voz e selecione Choose Live Voice.",
+      setup_pipeline_heading: "Padrão e Mínimo (chamadas em grupo e vozes personalizadas)",
       unsupported_room: `Entre em um canal de voz comum.`,
       already_starting: `Uma chamada de voz já está começando.`,
       already_listening: `Já estou neste canal.`,
@@ -17,7 +25,7 @@ export default {
       live_move: `Encerre a chamada com /voice leave antes de trocar de canal ou modo.`,
       live_stay: `Use Padrão ou Mínimo com stay.`,
       live_key:
-        "Ative o Google para gerar texto em `/personal providers` ou permita a cobrança na chave do Google cadastrada em `/providers`.",
+        "Ative o Google para gerar texto em `/personal providers` ou use uma chave do Google cadastrada em `/providers` se você e o servidor permitirem a cobrança pelo servidor.",
       live_quota: `A cota Live do projeto Google acabou. Tente novamente quando houver cota disponível.`,
       live_access: `Confira o acesso ao Gemini 4 Live e a predefinição Live da persona.`,
       live_failed: `Confira o acesso Live e a cota da chave Google e a predefinição da persona.`,
@@ -46,7 +54,8 @@ export default {
       stt_key: `Adicione credenciais de fala para texto em /providers ou /personal providers.`,
       speech_model: `Selecione um modelo de criação ou clonagem de voz em /config > Modelos > Trocar Modelos ou /personal config > Modelos.`,
       speech_key: `Adicione credenciais do modelo de fala em /providers ou /personal providers.`,
-      speech_voice: `Defina uma voz compatível em /config > Persona > Voz.`,
+      speech_voice:
+        "Em `/config` > Persona > Voz, salve uma voz compatível para a persona principal usando uma descrição de voz, uma amostra de referência ou o nome da voz.",
       speech_reference_transcript: `O Fish S2 Pro local precisa de uma amostra com Transcrição de Referência. Envie-a em /config > Modelos > Parâmetros TTS e Vozes e atribua-a em /config > Persona > Voz.`,
       text_endpoint: `Confira se consigo acessar o endpoint de resposta em /providers ou /personal providers.`,
       stt_endpoint: `Confira se consigo acessar o endpoint de fala para texto em /providers.`,

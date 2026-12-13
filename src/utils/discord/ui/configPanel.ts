@@ -873,6 +873,7 @@ interface PersonaResyncDiff {
   promptChanged: boolean;
   customAvatar: boolean;
   addedSprites: number;
+  liveVoiceChanged: boolean;
   nudgesChanged: boolean;
 }
 
@@ -2094,6 +2095,7 @@ function buildResyncConfirmBody(
   }
   if (diff.addedSprites)
     lines.push(localizer(locale, "commands.config.panel.resync_sprites_diff", { count: diff.addedSprites }));
+  if (diff.liveVoiceChanged) lines.push(localizer(locale, "commands.config.panel.resync_live_voice_diff"));
   if (diff.nudgesChanged) lines.push(localizer(locale, "commands.config.panel.resync_nudges_diff"));
   lines.push(localizer(locale, "commands.config.panel.resync_kept_detail"));
   lines.push(localizer(locale, "commands.config.panel.resync_irreversible_detail"));

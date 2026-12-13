@@ -2,17 +2,22 @@ import { ChannelType, PermissionFlagsBits, type GuildMember, type VoiceBasedChan
 
 const voicePermissions = [PermissionFlagsBits.ViewChannel, PermissionFlagsBits.Connect, PermissionFlagsBits.Speak];
 
-export function voiceRoomHumanIds(room: VoiceBasedChannel): string[] {
+export function voiceRoomParticipantIds(room: VoiceBasedChannel, peerBotId?: string): string[] {
   const ids: string[] = [];
   for (const [id, state] of room.guild.voiceStates.cache) {
     if (
       state.channelId === room.id &&
       id !== room.client.user?.id &&
-      room.guild.members.cache.get(id)?.user.bot !== true
+      (id === peerBotId || room.guild.members.cache.get(id)?.user.bot !== true)
     )
       ids.push(id);
   }
   return ids;
+}
+
+export function isSoloVoiceCaller(room: VoiceBasedChannel, member: GuildMember): boolean {
+  const people = voiceRoomParticipantIds(room);
+  return people.length === 1 && people[0] === member.id && member.voice.channelId === room.id && !member.voice.deaf;
 }
 
 export function getVoiceRoomIssues(

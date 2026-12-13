@@ -1258,6 +1258,10 @@ class PersonaRepository implements IRepository<PersonaExportShape> {
           UPDATE persona_imagegen_configs SET char_ref_url = NULL, updated_at = NOW()
           WHERE persona_id = ${params.personaId}
         `;
+        await tx`
+          UPDATE persona_voice_configs SET gemini_live_voice_name = NULL, updated_at = NOW()
+          WHERE persona_id = ${params.personaId}
+        `;
         await naturalNudgeRepository.clearPersonaConfig(tx, params.personaId);
 
         return updatedRow;
@@ -2173,6 +2177,16 @@ class PersonaRepository implements IRepository<PersonaExportShape> {
         WHERE persona_imagegen_configs.char_ref_url IS NULL
       `;
     }
+    if (preset.preset_gemini_live_voice_name) {
+      await client`
+        INSERT INTO persona_voice_configs (persona_id, gemini_live_voice_name)
+        VALUES (${personaId}, ${preset.preset_gemini_live_voice_name})
+        ON CONFLICT (persona_id) DO UPDATE SET
+          gemini_live_voice_name = EXCLUDED.gemini_live_voice_name,
+          updated_at = NOW()
+        WHERE persona_voice_configs.gemini_live_voice_name IS NULL
+      `;
+    }
 
     return true;
   }
@@ -2651,6 +2665,8 @@ class PersonaRepository implements IRepository<PersonaExportShape> {
         ...tomoriData,
         webhook_avatar_url: this.resolvePointerAlterAvatarUrl(tomoriData, pointerPreset),
         char_ref_url: tomoriData.char_ref_url ?? pointerPreset?.preset_char_ref_shared_url ?? null,
+        gemini_live_voice_name:
+          tomoriData.gemini_live_voice_name ?? pointerPreset?.preset_gemini_live_voice_name ?? null,
         attribute_list: attributeList,
         sample_dialogues_in: sampleDialoguesIn,
         sample_dialogues_out: sampleDialoguesOut,
@@ -3016,6 +3032,8 @@ class PersonaRepository implements IRepository<PersonaExportShape> {
             ...tomoriRow,
             webhook_avatar_url: this.resolvePointerAlterAvatarUrl(tomoriRow, pointerPreset),
             char_ref_url: tomoriRow.char_ref_url ?? pointerPreset?.preset_char_ref_shared_url ?? null,
+            gemini_live_voice_name:
+              tomoriRow.gemini_live_voice_name ?? pointerPreset?.preset_gemini_live_voice_name ?? null,
             attribute_list: attributeList,
             sample_dialogues_in: sampleDialoguesIn,
             sample_dialogues_out: sampleDialoguesOut,

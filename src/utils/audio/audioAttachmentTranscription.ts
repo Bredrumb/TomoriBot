@@ -72,7 +72,7 @@ type TranscriptMetadata = Pick<ElevenLabsSttResult, "detectedLanguage" | "words"
 type AttemptResult =
   | ({ status: "success"; transcriptText: string } & TranscriptMetadata)
   | ({ status: "empty" } & TranscriptMetadata)
-  | { status: "failed"; reason: "missing_api_key" | "stt_failed"; details?: string };
+  | { status: "failed"; reason: "missing_api_key" | "stt_failed"; details?: string; providerStatus?: number };
 
 async function transcribeWithEndpoint(
   target: Extract<TranscriptionTarget, { kind: "custom-endpoint" }>,
@@ -108,7 +108,7 @@ async function transcribeWithEndpoint(
       dimensions: { provider: apiStyle, ...(result.statusCode ? { providerStatus: result.statusCode } : {}) },
       redactValues: [target.apiKey],
     });
-    return { status: "failed", reason: "stt_failed", details: result.details };
+    return { status: "failed", reason: "stt_failed", details: result.details, providerStatus: result.statusCode };
   }
   return result.transcriptText
     ? {
@@ -142,7 +142,7 @@ async function transcribeWithElevenLabsModel(
       userId: context.userId,
       cancelled: !!context.abortSignal?.aborted,
     });
-    return { status: "failed", reason: "stt_failed", details: result.details };
+    return { status: "failed", reason: "stt_failed", details: result.details, providerStatus: result.statusCode };
   }
   const { transcriptText, detectedLanguage, words } = result;
   return transcriptText
@@ -215,7 +215,12 @@ async function transcribeWithHostedModel(
         elapsedMs: Date.now() - startedAt,
       },
     });
-    return { status: "failed", reason: "stt_failed", details: `Hosted transcription failed: ${errorKind}.` };
+    return {
+      status: "failed",
+      reason: "stt_failed",
+      details: `Hosted transcription failed: ${errorKind}.`,
+      providerStatus,
+    };
   }
 }
 
@@ -315,6 +320,7 @@ export interface AudioBufferTranscriptionResult extends TranscriptMetadata {
   transcriptText: string | null;
   failureReason?: AudioAttachmentFailureReason;
   failureDetails?: string;
+  providerStatus?: number;
 }
 
 export async function transcribeAudioBuffer(params: {
@@ -345,5 +351,10 @@ export async function transcribeAudioBuffer(params: {
     const { detectedLanguage, words } = attempt;
     return { transcriptText: null, failureReason: "empty_transcript", detectedLanguage, words };
   }
-  return { transcriptText: null, failureReason: attempt.reason, failureDetails: attempt.details };
+  return {
+    transcriptText: null,
+    failureReason: attempt.reason,
+    failureDetails: attempt.details,
+    providerStatus: attempt.providerStatus,
+  };
 }

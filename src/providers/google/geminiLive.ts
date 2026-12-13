@@ -1,3 +1,4 @@
+import { TOOL_EXECUTION_TIMEOUT_MS } from "@/constants/toolExecution";
 import { z } from "zod";
 import { llmProviderRepo } from "@/utils/db/repositories";
 import { loadSpeechRoutingPolicy } from "@/utils/db/repositories/SpeechRepository";
@@ -14,6 +15,8 @@ import { log } from "@/utils/misc/logger";
 const MODEL = "gemini-4-live";
 const SOCKET_URL =
   "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent";
+const MAX_TOOL_CALLS_PER_INPUT = 100;
+const MAX_TOOL_IDS_PER_SESSION = 4096;
 const MAX_MESSAGE_BYTES = 2 * 1024 * 1024;
 const tokens = z.number().int().nonnegative().optional().catch(undefined);
 const modalityTokens = z
@@ -37,7 +40,16 @@ export type GeminiLiveUsage = z.infer<typeof usageSchema>;
 const interactionStatus = z.enum(["IN_PROGRESS", "IDLE"]).optional().catch(undefined);
 export type GeminiLiveStatus = z.infer<typeof interactionStatus>;
 
+const liveFunctionCall = z.object({
+  id: z.string().min(1).max(256),
+  name: z.string().min(1).max(128),
+  args: z.record(z.string(), z.unknown()).default({}),
+});
+export type LiveFunctionCall = z.infer<typeof liveFunctionCall>;
+
 const messageSchema = z.object({
+  toolCall: z.object({ functionCalls: z.array(liveFunctionCall).min(1) }).optional(),
+  toolCallCancellation: z.object({ ids: z.array(z.string()) }).optional(),
   setupComplete: z.object({}).optional(),
   error: z.object({ code: z.number().int(), message: z.string() }).optional(),
   serverContent: z
@@ -68,9 +80,10 @@ const messageSchema = z.object({
     .catch(undefined),
 });
 const catalog = z.object({
-  voices: z.array(z.object({ type: z.string(), id: z.string() })).default([]),
+  voices: z.array(z.object({ type: z.string(), id: z.string(), display_name: z.string().optional() })).default([]),
   next_page_token: z.string().optional(),
 });
+const LOCALE_VOICE_ID_PREFIX = /^([a-z]{2,3}-(?:[a-z]{2}|\d{3}))-/i;
 
 export interface GeminiLiveCredential {
   apiKey: string;
@@ -135,9 +148,18 @@ function report(credential: GeminiLiveCredential, operation: string, detail: str
 }
 
 export async function findLivePreset(credential: GeminiLiveCredential, name: string): Promise<string | null> {
+  const target = name.toLowerCase();
+  // Query language_code instead of search because Google's search filter ignores locale-prefixed voice IDs.
+  const languageCode = LOCALE_VOICE_ID_PREFIX.exec(name)?.[1];
   const url = new URL("https://generativelanguage.googleapis.com/v1beta/voices");
-  url.search = new URLSearchParams({ type: "prebuilt", search: name, page_size: "1000" }).toString();
+  url.search = new URLSearchParams({
+    type: "prebuilt",
+    ...(languageCode ? { language_code: languageCode } : { search: name }),
+    page_size: "1000",
+  }).toString();
   const signal = AbortSignal.timeout(10_000);
+  let displayMatch: string | null = null;
+  let ambiguousDisplay = false;
   try {
     do {
       const response = await withStoredCredentialUsage(credential.ciphertext, credential.apiKey, () =>
@@ -155,9 +177,15 @@ export async function findLivePreset(credential: GeminiLiveCredential, name: str
       const page = catalog.parse(
         JSON.parse((await readBoundedResponse(response, MAX_MESSAGE_BYTES, signal)).toString()),
       );
-      const preset = page.voices.find((v) => v.type === "prebuilt" && v.id.toLowerCase() === name.toLowerCase());
-      if (preset) return preset.id;
-      if (!page.next_page_token) return null;
+      for (const voice of page.voices) {
+        if (voice.type !== "prebuilt") continue;
+        if (voice.id.toLowerCase() === target) return voice.id;
+        if (!languageCode && voice.display_name?.toLowerCase() === target) {
+          if (displayMatch !== null && displayMatch !== voice.id) ambiguousDisplay = true;
+          else displayMatch = voice.id;
+        }
+      }
+      if (!page.next_page_token) return ambiguousDisplay ? null : displayMatch;
       url.searchParams.set("page_token", page.next_page_token);
     } while (!signal.aborted);
   } catch (error) {
@@ -178,9 +206,11 @@ export async function openGeminiLive(
   voice: string | undefined,
   signal: AbortSignal,
   events: {
+    tools: Record<string, unknown>[];
+    execute(call: LiveFunctionCall, signal: AbortSignal): Promise<Record<string, unknown>>;
     audio(pcm: Buffer): void;
     interrupt(): void;
-    complete(): void;
+    complete(status: GeminiLiveStatus, interrupted: boolean): void;
     diagnostics?: {
       setup(model: string, connectingAt: number, socketOpenAt: number): void;
       generationComplete(): void;
@@ -189,7 +219,7 @@ export async function openGeminiLive(
       usage(snapshot: GeminiLiveUsage): void;
       goAway(remainingMs?: number): void;
     };
-    closed(): void;
+    closed(issue?: GeminiLiveSetupError["issue"]): void;
   },
 ) {
   await withStoredCredentialUsage(credential.ciphertext, credential.apiKey, () =>
@@ -203,25 +233,37 @@ export async function openGeminiLive(
   socket.binaryType = "arraybuffer";
   const ready = Promise.withResolvers<void>();
   let closed = false;
+  const pending = new Map<string, AbortController>();
+  const seen = new Set<string>();
+  let callsSinceInput = 0;
+  let toolQueue = Promise.resolve();
+  function cancelTools() {
+    for (const controller of pending.values()) controller.abort();
+    pending.clear();
+    callsSinceInput = 0;
+  }
   const timeout = setTimeout(() => fail("Setup timed out", 408), 15_000);
-  function close() {
+  function close(issue?: GeminiLiveSetupError["issue"]) {
     if (closed) return;
     closed = true;
+    cancelTools();
     clearTimeout(timeout);
-    signal.removeEventListener("abort", close);
+    signal.removeEventListener("abort", abort);
     socket.close();
     ready.reject(new Error("Live session closed"));
-    events.closed();
+    events.closed(issue);
   }
+  const abort = () => close();
   function fail(detail: string, status?: number) {
     if (closed) return;
     const quota = status === 429 || /quota|rate.limit|resource.exhausted/i.test(detail);
     const denied = [401, 403, 404, 1008].includes(status ?? 0);
-    ready.reject(new GeminiLiveSetupError(quota ? "live_quota" : denied ? "live_access" : "live_failed"));
+    const issue = quota ? "live_quota" : denied ? "live_access" : "live_failed";
+    ready.reject(new GeminiLiveSetupError(issue));
     void report(credential, "session", detail, status);
-    close();
+    close(issue);
   }
-  signal.addEventListener("abort", close, { once: true });
+  signal.addEventListener("abort", abort, { once: true });
   socket.onopen = () => {
     if (closed) return;
     if (events.diagnostics) socketOpenAt = performance.now();
@@ -230,6 +272,7 @@ export async function openGeminiLive(
         setup: {
           model: `models/${MODEL}`,
           systemInstruction: { parts: [{ text: instructions }] },
+          ...(events.tools.length && { tools: events.tools }),
           generationConfig: {
             responseModalities: ["AUDIO"],
             ...(voice && { speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } }),
@@ -268,6 +311,42 @@ export async function openGeminiLive(
         });
       if (msg.usageMetadata) events.diagnostics?.usage(msg.usageMetadata);
       if (msg.goAway) events.diagnostics?.goAway(msg.goAway.timeLeft);
+      for (const id of msg.toolCallCancellation?.ids ?? []) pending.get(id)?.abort();
+      if (msg.toolCall) {
+        callsSinceInput += msg.toolCall.functionCalls.length;
+        if (callsSinceInput > MAX_TOOL_CALLS_PER_INPUT) return fail("Live tool call limit exceeded");
+        const batch = msg.toolCall.functionCalls.map((call) => {
+          if (seen.has(call.id) || seen.size >= MAX_TOOL_IDS_PER_SESSION)
+            throw new Error("Invalid Live tool call sequence");
+          seen.add(call.id);
+          const controller = new AbortController();
+          pending.set(call.id, controller);
+          return { call, controller };
+        });
+        toolQueue = toolQueue
+          .then(async () => {
+            const responses = [];
+            for (const { call, controller } of batch) {
+              if (controller.signal.aborted) continue;
+              const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(TOOL_EXECUTION_TIMEOUT_MS)]);
+              const cancelled = Promise.withResolvers<Record<string, unknown>>();
+              const onAbort = () =>
+                cancelled.resolve({ error: "Tool execution interrupted. Verify before retrying an action." });
+              signal.addEventListener("abort", onAbort, { once: true });
+              const response = await Promise.race([events.execute(call, signal), cancelled.promise])
+                .catch(() => ({ error: "Tool execution failed." }))
+                .finally(() => signal.removeEventListener("abort", onAbort));
+              responses.push({ id: call.id, name: call.name, response });
+            }
+            const functionResponses = responses.filter(({ id }) => pending.get(id)?.signal.aborted === false);
+            if (!closed && functionResponses.length)
+              socket.send(JSON.stringify({ toolResponse: { functionResponses } }));
+          })
+          .catch(() => fail("Live tool exchange failed"))
+          .finally(() => {
+            for (const { call } of batch) pending.delete(call.id);
+          });
+      }
       const content = msg.serverContent;
       if (content?.interrupted) events.interrupt();
       for (const part of (content?.interrupted ? [] : content?.modelTurn?.parts) ?? []) {
@@ -278,7 +357,7 @@ export async function openGeminiLive(
       if (content?.waitingForInput) events.diagnostics?.waitingForInput();
       if (content?.generationComplete) events.diagnostics?.generationComplete();
       if (content?.turnComplete) {
-        events.complete();
+        events.complete(content.interactionStatus, content.interrupted === true);
         events.diagnostics?.turnComplete(content.interactionStatus);
       }
     } catch {
@@ -287,7 +366,7 @@ export async function openGeminiLive(
   };
   await ready.promise;
   return {
-    close,
+    close: abort,
     get closed() {
       return closed;
     },
@@ -297,10 +376,12 @@ export async function openGeminiLive(
         fail("Microphone stream exceeded send buffer");
         return false;
       }
+      if ("activityStart" in input) cancelTools();
       socket.send(JSON.stringify({ realtimeInput: input }));
       return true;
     },
     text(text: string) {
+      cancelTools();
       if (!closed)
         socket.send(
           JSON.stringify({ clientContent: { turns: [{ role: "user", parts: [{ text }] }], turnComplete: true } }),

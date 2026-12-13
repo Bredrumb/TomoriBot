@@ -34,7 +34,7 @@ import { getShardTopology } from "@/utils/discord/shardOwnership";
 import { isDraining } from "@/utils/misc/shutdownState";
 import { isPersonaAllowedForTrigger } from "@/utils/persona/personaAccess";
 import { VoiceRoomDiagnostics, type VoiceJoinTiming } from "@/utils/voice/voiceDiagnostics";
-import { getVoiceRoomIssues, voiceRoomHumanIds } from "@/utils/voice/voiceRoom";
+import { getVoiceRoomIssues, voiceRoomParticipantIds } from "@/utils/voice/voiceRoom";
 import { log } from "@/utils/misc/logger";
 import type { StructuredContextItem } from "@/types/misc/context";
 import { PrivacyLevel, type ReminderRow } from "@/types/db/schema";
@@ -73,6 +73,7 @@ export type QueuedVoiceTurn = VoiceTurn & { queuedAt: number };
 interface VoiceRoom {
   members: Map<string, PrivacyLevel | Promise<void> | null>;
   lookupResults: RecentLookupResults;
+  failureNotices: Map<string, number>;
   channelId: string;
   controller: AbortController;
   confirmed: PromiseWithResolvers<void>;
@@ -86,10 +87,12 @@ interface VoiceRoom {
   diagnosticsEnabled: boolean;
   minimal: boolean;
   stay: boolean;
+  letBotCutIn?: boolean;
+  peerBotId?: string;
   diagnostics?: VoiceRoomDiagnostics;
 }
 
-type VoiceRoomSettings = Pick<VoiceRoom, "diagnosticsEnabled" | "minimal" | "stay">;
+type VoiceRoomSettings = Pick<VoiceRoom, "diagnosticsEnabled" | "minimal" | "stay" | "peerBotId" | "letBotCutIn">;
 
 export interface VoiceSession {
   guildId: string;
@@ -227,7 +230,7 @@ function isVoiceGatewayReady(guild: Guild): boolean {
 function updateEmptyRoomTimer(session: VoiceSession): void {
   const room = session.room;
   if (!room.activated && !room.recovering) return;
-  if (room.stay || room.members.size) {
+  if (room.stay || Array.from(room.members.keys()).some((id) => id !== room.peerBotId)) {
     clearTimeout(room.emptyTimer);
     room.emptyTimer = undefined;
   } else {
@@ -239,7 +242,7 @@ function updateEmptyRoomTimer(session: VoiceSession): void {
         return;
       }
       const channel = guild?.channels.cache.get(room.channelId);
-      if (channel?.type !== ChannelType.GuildVoice || !voiceRoomHumanIds(channel).length)
+      if (channel?.type !== ChannelType.GuildVoice || !voiceRoomParticipantIds(channel).length)
         stopVoiceSession(session.guildId, session);
     };
     room.emptyTimer ??= setTimeout(leaveIfEmpty, VOICE_EMPTY_ROOM_MS);
@@ -276,17 +279,20 @@ export function resetVoiceSilenceClock(session: VoiceSession): void {
 
 function createVoiceRoom(
   channelId: string,
-  { diagnosticsEnabled, minimal, stay }: VoiceRoomSettings,
+  { diagnosticsEnabled, minimal, stay, peerBotId, letBotCutIn }: VoiceRoomSettings,
   members?: Map<string, PrivacyLevel>,
 ): VoiceRoom {
   return {
     members: members ?? new Map(),
     lookupResults: new RecentLookupResults(),
+    failureNotices: new Map(),
     channelId,
     controller: new AbortController(),
     confirmed: Promise.withResolvers<void>(),
     activated: false,
     transcriptsEnabledAtStart: false,
+    peerBotId,
+    letBotCutIn,
     diagnosticsEnabled,
     minimal,
     stay,
@@ -619,7 +625,7 @@ function admitRoomMember(
 async function screenRoomMembers(session: VoiceSession, channel: VoiceChannel): Promise<void> {
   const room = session.room;
   const { members } = room;
-  const missing = voiceRoomHumanIds(channel).filter((id) => !members.has(id));
+  const missing = voiceRoomParticipantIds(channel, room.peerBotId).filter((id) => !members.has(id));
   if (missing.length) {
     const lookup = userRepository.getPrivacyLevels(missing);
     for (const id of missing)
@@ -748,7 +754,7 @@ export async function handleVoiceSessionState(client: Client, previous: VoiceSta
     if (previous.channelId === session.room.channelId && next.channelId !== previous.channelId) {
       const admitted = typeof session.room.members.get(next.id) === "number";
       session.room.members.delete(next.id);
-      if (admitted && isVoiceRoomReady(session)) session.onMemberLeave?.(next.id);
+      if (admitted && next.id !== session.room.peerBotId && isVoiceRoomReady(session)) session.onMemberLeave?.(next.id);
       session.reminders.recipientLeft(session, next.id);
     }
     if (previous.channelId === session.channelId && (next.channelId !== previous.channelId || next.serverMute)) {
@@ -771,13 +777,16 @@ export async function handleVoiceSessionState(client: Client, previous: VoiceSta
       (previous.channelId === session.room.channelId || next.channelId === session.room.channelId)
     ) {
       const admission =
-        next.channelId === session.room.channelId && next.guild.members.cache.get(next.id)?.user.bot !== true
+        next.channelId === session.room.channelId &&
+        (next.id === session.room.peerBotId || next.guild.members.cache.get(next.id)?.user.bot !== true)
           ? admitRoomMember(
               session,
               next.guild,
               next.id,
               undefined,
-              isVoiceRoomReady(session) ? () => session.onMemberJoin?.(next.id) : undefined,
+              next.id !== session.room.peerBotId && isVoiceRoomReady(session)
+                ? () => session.onMemberJoin?.(next.id)
+                : undefined,
             )
           : undefined;
       updateEmptyRoomTimer(session);
@@ -1025,7 +1034,7 @@ function canReceiveSpeaker(session: VoiceSession, id: string): boolean {
     isVoiceRoomReady(session) &&
     typeof session.room.members.get(id) === "number" &&
     guild?.voiceStates.cache.get(id)?.channelId === session.channelId &&
-    guild.members.cache.get(id)?.user.bot === false
+    (id === session.room.peerBotId || guild.members.cache.get(id)?.user.bot === false)
   );
 }
 

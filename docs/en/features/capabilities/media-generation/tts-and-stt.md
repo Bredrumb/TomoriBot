@@ -29,7 +29,13 @@ Google key can pay when the server and your personal settings allow it. The payi
 access to Gemini 4 Live. To choose a preset for a persona, open `/config > Persona > Voice > Live voice`.
 Leave the name blank to use Google's default.
 
-Live keeps the conversation on the connection. Tools, captions and saved call memories are off.
+With tools enabled, you can ask Gemini to search the web, read a URL, set a reminder, read recent
+text from a Discord channel, post to a channel or hang up. The server's tool settings and Discord
+permissions apply. If you use Deliberate Tool Mode, type the request with `/voice say` so the bot
+can match your tool trigger. After Gemini reads a private channel, use `/voice refresh` to clear
+that conversation before asking it to post elsewhere.
+
+Live keeps the conversation on the connection. Captions and saved call memories are off.
 Use `/voice leave` to finish. The call also ends if you leave, another person joins or the bot moves.
 
 For a timing report, give the bot `Attach Files` in the voice channel and start with
@@ -76,8 +82,13 @@ Once TomoriBot is ready, you can talk without a wake word or type with `/voice s
 call. While TomoriBot is busy, the newest eligible `/voice say` request waits. Channel rules and
 server blocks apply.
 
-When someone joins, the persona greets them. When someone leaves, she reacts in character if
-anyone is still listening. If people are talking, she waits for a break to react to a departure.
+To talk with another bot, choose it in `whitelist_bot`. For a conversation between two TomoriBot accounts,
+run `/voice join` once for each account and select the other bot each time. The selection lasts for the call.
+Use `let_bot_cut_in:true` on either account to let it occasionally start answering during a brief pause.
+The same option works with human speakers.
+
+When another person joins, the persona greets them. If someone leaves while people are talking,
+the persona hears about it with the next turn. In a quiet call, she can react to whoever is still there.
 You can interrupt her as usual.
 
 If anyone in the room uses `Full` privacy, TomoriBot declines the call. If someone with `Full`

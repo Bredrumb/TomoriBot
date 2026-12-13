@@ -19,12 +19,10 @@ import {
 } from "@/utils/chat/textQuotaState";
 import type { GenerationTurnResult } from "@/utils/chat/types";
 import { createLocalTurnAnchor } from "@/utils/discord/turnAnchor";
-import { createStandardEmbed } from "@/utils/discord/embedHelper";
 import { collectPersonaNameAliases } from "@/utils/discord/stream/textConfig";
 import { sendPersonaPost } from "@/utils/discord/webhook/personaPost";
-import { sendChannelMessageOnce } from "@/utils/discord/webhook/singleAttemptMessage";
 import { tomoriChat } from "@/events/messageCreate/tomoriChat";
-import { ColorCode, log } from "@/utils/misc/logger";
+import { log } from "@/utils/misc/logger";
 import { synthesizeVoiceMessage } from "@/utils/speech/voiceMessageSynthesis";
 import {
   elevenLabsVoiceErrorKey,
@@ -75,6 +73,7 @@ import {
   type VoiceTurnTiming,
 } from "@/utils/voice/voiceDiagnostics";
 import { sumTurnUsage } from "@/utils/text/tokenEstimate";
+import { sendVoiceFailureNotice } from "@/utils/voice/voiceFailureNotice";
 import { createVoiceAudioConsumer, createVoiceOpusDecoder, downsampleVoicePcm, opusFramesToSttWav } from "./audio";
 import {
   appendVoiceSessionHistory,
@@ -92,11 +91,16 @@ import {
 const RELAY_WAIT_MS = 30_000;
 const MAX_TTS_SCRIPT_CHARS = 2000;
 const STT_CHUNK_FRAMES = 5;
+const EARLY_REPLY_HOLD_MS = 450;
+const EARLY_REPLY_CHANCE = 0.2;
+const EARLY_REPLY_SPACING_TURNS = 2;
 const OVERLAP_PAUSE_MS = 600;
 const MEMBERSHIP_REPLY_DELAY_MS = 1_000;
 const OPENING_GRACE_MS = 1_000;
+const INTERRUPTION_BACKCHANNEL_CHANCE = 0.25;
 const INTERRUPTIONS_BEFORE_REACTION = 3;
 const REMINDER_WAIT_DELAY_MS = 750;
+const FAILURE_NOTICE_COOLDOWN_MS = 60_000;
 const INTERRUPTION_MARKER = "[System: the speaker interrupted here.]";
 const PLAYBACK_STOPPED_MARKER = "[System: playback stopped here.]";
 
@@ -129,12 +133,14 @@ interface MicrophoneTurn extends TurnState {
   timer?: ReturnType<typeof setTimeout>;
   holdClass?: TurnHoldClass;
   holdSegment?: number;
+  consideredEarlyReply?: boolean;
   modelDecision?: TurnModelDecision;
   modelAudio?: TurnModelAudio;
   quotaReleased?: Promise<void>;
   replyContinuations: number;
   interruptedReply?: string;
   consecutiveInterruptions: number;
+  interruptionBackchannelPending?: boolean;
 }
 
 type TypedTurn = TurnState & QueuedVoiceTurn & { kind: "typed" };
@@ -159,6 +165,8 @@ type VoiceInput = NonNullable<Awaited<ReturnType<typeof prepareVoiceInput>>>;
 type OpenStream = ReturnType<TranscriptionStreams["begin"]>;
 type StreamAttempt = StreamFinal | null | undefined;
 type SegmentAccess = ReturnType<typeof createSegmentAccess>;
+type SegmentTranscription = AudioBufferTranscriptionResult & { target: TranscriptionTarget };
+type FailureRoute = { source: "personal" | "server"; route: string };
 
 interface SegmentCapture {
   turn: MicrophoneTurn;
@@ -170,7 +178,7 @@ interface SegmentCapture {
   opening: OpenStream;
   earlyBatch?: {
     controller: AbortController;
-    result: Promise<{ result: AudioBufferTranscriptionResult; startedAt: number; readyAt: number } | undefined>;
+    result: Promise<{ result: SegmentTranscription; startedAt: number; readyAt: number } | undefined>;
     attempts: VoiceSegmentTiming["stt"];
   };
   stream: ReturnType<typeof streamSegmentAudio>;
@@ -254,6 +262,7 @@ export function attachVoiceTurnRunner(
   let latestTypedInput = 0;
   let latestSpeechInput = 0;
   let latestTranscript: MicrophoneTurn | undefined;
+  let ordinaryTurnsRemaining = 0;
   let lastBackchannelAt = Number.NEGATIVE_INFINITY;
   let backchannel: { userId?: string; controller: AbortController } | undefined;
   let backchannelTimer: ReturnType<typeof setTimeout> | undefined;
@@ -405,7 +414,7 @@ export function attachVoiceTurnRunner(
     const includeMembership =
       first.kind !== "relay" && !reminder && !(first.kind === "nudge" && first.reason === "silence");
     const arrivals = includeMembership ? Array.from(newcomers) : [];
-    const leaves = first.kind === "nudge" && first.reason === "membership" ? Array.from(departures) : [];
+    const leaves = includeMembership ? Array.from(departures) : [];
     const signal = active.controller.signal;
     signal.addEventListener("abort", () => active.commit.resolve(undefined), { once: true });
     commitReply(active);
@@ -460,7 +469,9 @@ export function attachVoiceTurnRunner(
         }
         if (!signal.aborted || active.playback?.firstReplyPacketAt !== undefined) {
           for (const [id, visit] of arrivals) if (newcomers.get(id) === visit) newcomers.delete(id);
-          for (const [id, event] of leaves) if (departures.get(id) === event) departures.delete(id);
+          if (unprompted || turns.some((turn) => turn.admitted)) {
+            for (const [id, event] of leaves) if (departures.get(id) === event) departures.delete(id);
+          }
         }
         for (const turn of turns) if (!isRetained(turn)) release(turn);
         drain();
@@ -550,10 +561,11 @@ export function attachVoiceTurnRunner(
       if (!canWelcomeNow() || !(departures.size || newcomers.size)) return;
       const candidates = new Set(newcomers.keys());
       if (departures.size) {
-        for (const id of session.room.members.keys()) if (isVoiceCallParticipant(session, id)) candidates.add(id);
+        for (const id of session.room.members.keys()) {
+          if (id !== session.room.peerBotId && isVoiceCallParticipant(session, id)) candidates.add(id);
+        }
       }
       if (candidates.size) startNudge([...candidates], "membership");
-      else departures.clear();
     }, MEMBERSHIP_REPLY_DELAY_MS);
   }
 
@@ -565,10 +577,6 @@ export function attachVoiceTurnRunner(
   };
 
   session.onMemberLeave = (userId) => {
-    if (!Array.from(session.room.members.keys()).some((id) => isVoiceCallParticipant(session, id))) {
-      departures.clear();
-      return;
-    }
     departures.set(userId, Symbol());
     scheduleMembershipReply();
   };
@@ -577,7 +585,9 @@ export function attachVoiceTurnRunner(
     if (!isVoiceRoomReady(session)) return;
     const room = session.room;
     if (!running && !session.pendingTurn && !ready.length && !continuation.length && !reminders.length) {
-      const candidates = Array.from(room.members).flatMap(([id, level]) => (typeof level === "number" ? [id] : []));
+      const candidates = Array.from(room.members).flatMap(([id, level]) =>
+        typeof level === "number" && id !== room.peerBotId ? [id] : [],
+      );
       const lastSpeakerIndex = room.lastHumanSpeech ? candidates.indexOf(room.lastHumanSpeech.userId) : -1;
       if (lastSpeakerIndex > 0) {
         candidates.unshift(...candidates.splice(lastSpeakerIndex, 1));
@@ -592,7 +602,11 @@ export function attachVoiceTurnRunner(
 
   function recordHumanActivity(segment?: VoiceSegment): void {
     const room = session.room;
-    if (segment && (!room.lastHumanSpeech || segment.lastSpeechPacketAt >= room.lastHumanSpeech.at)) {
+    if (
+      segment &&
+      segment.userId !== room.peerBotId &&
+      (!room.lastHumanSpeech || segment.lastSpeechPacketAt >= room.lastHumanSpeech.at)
+    ) {
       room.lastHumanSpeech = { userId: segment.userId, at: segment.lastSpeechPacketAt };
     }
     resetVoiceSilenceClock(session);
@@ -905,6 +919,7 @@ export function attachVoiceTurnRunner(
     let updateHoldFromModel: ((probability: number) => void) | undefined;
     let keepModelAudio: boolean | undefined;
     let backchannelSettled = false;
+    let interruptionPause = false;
     const considerBackchannel = (
       prepared: VoiceInput,
       holdClass: TurnHoldClass,
@@ -914,12 +929,22 @@ export function attachVoiceTurnRunner(
       if (input !== latestSpeechInput || backchannelSettled) return;
       cancelBackchannel();
       if ((holdClass !== "incomplete" && holdClass !== "wait") || !transcript) return;
+      if (turn.interruptionBackchannelPending) {
+        if (holdClass !== "incomplete" || !keepModelAudio) return;
+        turn.interruptionBackchannelPending = false;
+        if (Math.random() >= INTERRUPTION_BACKCHANNEL_CHANCE) {
+          backchannelSettled = true;
+          return;
+        }
+        interruptionPause = true;
+      }
       const language = voiceTurnScript(transcript);
       const timing = BACKCHANNEL_TIMING[language];
-      if (speechMs < timing.speechMs) return;
+      if (!interruptionPause && (overlap || speechMs < timing.speechMs)) return;
       const frames = session.clips.next("backchannel", language);
       if (!frames) return;
 
+      const pauseStartedAt = interruptionPause ? segment.lastSpeechPacketAt : segment.lastPacketAt;
       const controller = new AbortController();
       const signal = controller.signal;
       backchannel = { userId, controller };
@@ -930,14 +955,14 @@ export function attachVoiceTurnRunner(
         input === latestSpeechInput &&
         openTurns.get(userId) === turn &&
         !captures.size &&
-        (running?.committedAt === undefined || running.playbackEnded) &&
+        (running?.committedAt === undefined || running.controller.signal.aborted || running.playbackEnded) &&
         isVoiceRoomReady(session);
       const canStart = () => {
         if (!canPlay()) {
           if (backchannel?.controller === controller) cancelBackchannel();
           return false;
         }
-        if (performance.now() - segment.lastPacketAt <= BACKCHANNEL_LATEST_START_MS) return true;
+        if (performance.now() - pauseStartedAt <= BACKCHANNEL_LATEST_START_MS) return true;
         backchannelSettled = true;
         diagnostics?.recordBackchannel("late");
         cancelBackchannel();
@@ -962,7 +987,7 @@ export function attachVoiceTurnRunner(
           if (played && room === session.room) resetVoiceSilenceClock(session);
         });
       };
-      const delay = segment.lastPacketAt + timing.delayMs - performance.now();
+      const delay = pauseStartedAt + timing.delayMs - performance.now();
       const start = () => {
         void play()
           .catch((error: unknown) => {
@@ -1036,7 +1061,17 @@ export function attachVoiceTurnRunner(
         const { prepared, result, arrivedAt } = transcribed;
         if (!(await access.canSend())) return;
         if (result.failureReason && result.failureReason !== "empty_transcript") {
-          await prepared.warn("stt_failed");
+          const target = result.target;
+          await prepared.warn(
+            result.providerStatus === 402 || result.providerStatus === 429 ? "stt_quota" : "stt_failed",
+            {
+              source: target.kind === "hosted-model" ? target.owner.kind : "server",
+              route:
+                target.kind === "hosted-model"
+                  ? `${target.model.provider}:${target.model.codename}`
+                  : String(target.endpoint.custom_endpoint_id),
+            },
+          );
           return;
         }
         const transcript = readSegmentTranscript(result, segment.durationMs);
@@ -1062,6 +1097,8 @@ export function attachVoiceTurnRunner(
               const previous = interrupted.speaker;
               turn.consecutiveInterruptions =
                 previous?.kind === "mic" && previous.userId === userId ? previous.consecutiveInterruptions + 1 : 1;
+              turn.interruptionBackchannelPending =
+                input === latestSpeechInput && turn.consecutiveInterruptions !== INTERRUPTIONS_BEFORE_REACTION;
             }
           }
           if (grace && grace.quotaKey !== turn.quotaKey && overlapClass !== "stop") {
@@ -1103,6 +1140,10 @@ export function attachVoiceTurnRunner(
           ? overlap.completedClause
           : spokenCaptionText(session.history.findLast((entry) => entry.authorType === "persona")?.content ?? "");
         const joined = turn.segments.map(({ text }) => text).join(" ");
+        if (turn.segments.length === 1 && ordinaryTurnsRemaining > 0) {
+          ordinaryTurnsRemaining--;
+          turn.consideredEarlyReply = true;
+        }
         const setHold = (probability?: number) => {
           const completion = classifyTurnCompletion(
             joined,
@@ -1113,7 +1154,21 @@ export function attachVoiceTurnRunner(
           );
           turn.holdClass = completion.holdClass;
           turn.modelDecision = completion.modelDecision;
-          turn.deadline = segment.lastSpeechPacketAt + completion.holdMs;
+          let holdMs = completion.holdMs;
+          if (
+            room.letBotCutIn &&
+            !turn.consideredEarlyReply &&
+            !overlap &&
+            probability === undefined &&
+            completion.holdClass === "neutral"
+          ) {
+            turn.consideredEarlyReply = true;
+            if (ordinaryTurnsRemaining === 0 && Math.random() < EARLY_REPLY_CHANCE) {
+              ordinaryTurnsRemaining = EARLY_REPLY_SPACING_TURNS;
+              holdMs = EARLY_REPLY_HOLD_MS;
+            }
+          }
+          turn.deadline = segment.lastSpeechPacketAt + holdMs;
           considerBackchannel(prepared, completion.holdClass, transcript.text, turn.durationMs);
         };
         turn.holdSegment = input;
@@ -1388,7 +1443,7 @@ async function transcribeVoiceSegment(
   firstStream?: Promise<StreamAttempt>,
   timing?: VoiceSegmentTiming,
   recordModel?: RecordVoiceModel,
-  failedPrimary?: AudioBufferTranscriptionResult,
+  failedPrimary?: SegmentTranscription,
 ) {
   const { canSend, signal } = access;
   let result = failedPrimary;
@@ -1410,7 +1465,7 @@ async function transcribeVoiceSegment(
         route: "stream",
         elapsedMs: streamed.commitToFinalMs,
       });
-      return streamed.result;
+      return { ...streamed.result, target };
     }
     if (streamed === null)
       timing?.stt.push({ provider: speechProviderDisplaySource(target), route: "stream", fallback: true });
@@ -1422,7 +1477,7 @@ async function transcribeVoiceSegment(
   return result;
 }
 
-function transcribeVoiceBatch(
+async function transcribeVoiceBatch(
   prepared: VoiceInput,
   target: TranscriptionTarget,
   wav: Buffer,
@@ -1430,8 +1485,8 @@ function transcribeVoiceBatch(
   attempts?: VoiceSegmentTiming["stt"],
   recordModel?: RecordVoiceModel,
   onStart?: () => void,
-) {
-  return transcribeAudioBuffer({
+): Promise<SegmentTranscription> {
+  const result = await transcribeAudioBuffer({
     serverId: prepared.mainPersona.server_id,
     userId: prepared.userId ?? undefined,
     targets: [target],
@@ -1449,6 +1504,7 @@ function transcribeVoiceBatch(
       ((target, elapsedMs) =>
         attempts.push({ provider: speechProviderDisplaySource(target), route: "batch", elapsedMs })),
   });
+  return { ...result, target };
 }
 async function prepareVoiceInput(
   session: VoiceSession,
@@ -1457,6 +1513,7 @@ async function prepareVoiceInput(
   longEnough?: Promise<boolean>,
   admission = turn,
 ) {
+  const room = session.room;
   const { quotaKey: textQuotaTriggerKey } = admission;
   if (admission.kind === "mic") await admission.quotaReleased;
   const allowed = await prepareVoiceAdmission(session, turn, sequence);
@@ -1505,33 +1562,46 @@ async function prepareVoiceInput(
     reason:
       | "stt_setup"
       | "stt_failed"
+      | "stt_quota"
       | "text_setup"
       | "text_failed"
+      | "text_quota"
       | "speech_setup"
       | "speech_failed"
+      | "speech_quota"
       | ElevenLabsVoiceFailure,
+    route?: FailureRoute,
     replySignal = signal,
   ) => {
     if (textSource || !hasSpeakerInput(turn) || replySignal.aborted || !(await canTrigger())) return;
-    const notice = await sendChannelMessageOnce(
-      voiceChannel,
-      {
-        embeds: [
-          createStandardEmbed(locale, {
-            color: ColorCode.WARN,
-            titleKey: "commands.voice.turn.unavailable_title",
-            descriptionKey: isElevenLabsVoiceFailure(reason)
-              ? elevenLabsVoiceErrorKey(reason)
-              : `commands.voice.turn.${reason}`,
-          }),
-        ],
-      },
-      () => replySignal.throwIfAborted(),
-    );
-    if (replySignal.aborted) await notice.delete().catch(() => {});
+    const recipient = route?.source === "personal" ? speaker.user : undefined;
+    if (recipient?.bot) return;
+    const key = JSON.stringify([reason, route?.route, recipient?.id]);
+    const now = performance.now();
+    for (const [previous, expires] of room.failureNotices) {
+      if (expires <= now) room.failureNotices.delete(previous);
+    }
+    if (room.failureNotices.has(key)) return;
+    room.failureNotices.set(key, now + FAILURE_NOTICE_COOLDOWN_MS);
+    await sendVoiceFailureNotice({
+      room: voiceChannel,
+      locale,
+      titleKey: "commands.voice.turn.unavailable_title",
+      descriptionKey: isElevenLabsVoiceFailure(reason)
+        ? elevenLabsVoiceErrorKey(reason)
+        : `commands.voice.turn.${reason}`,
+      recipient,
+      signal: replySignal,
+    });
   };
   const { text, speech } = routes;
-  if (text.failureReason === "text_spend") return;
+  if (text.failureReason === "text_spend") {
+    await warn("text_quota", {
+      source: text.denied.usageContext?.credentialScope ?? "personal",
+      route: text.denied.usageContext?.credentialProvider ?? "text",
+    });
+    return;
+  }
   if (!text.invocation || speech.failureReason || routes.transcription?.failureReason) {
     log.warn("Voice turn has no eligible route", undefined, {
       serverId: mainPersona.server_id,
@@ -1786,7 +1856,9 @@ async function processVoiceReply(
   const playbackController = new AbortController();
   const playbackSignal = AbortSignal.any([signal, playbackController.signal]);
   const markTtsAudio = timing && (() => (timing.firstTtsAudioAt ??= performance.now()));
-  let voiceFailure: ElevenLabsVoiceFailure | undefined;
+  let voiceFailure:
+    | { reason: "speech_failed" | "speech_quota" | ElevenLabsVoiceFailure; route: FailureRoute }
+    | undefined;
   const channelLookAudiences: Array<() => boolean> = [];
   const canDispatch = () => {
     if ((relay && !relay.canPlay()) || (membershipReply && !isVoiceCallParticipant(session, turn.userId))) {
@@ -1816,7 +1888,24 @@ async function processVoiceReply(
         onModelAttempt: diagnostics && ((provider, model) => diagnostics.recordModel("tts", provider, model)),
       });
       if (!result.success && !signal.aborted) {
-        if (isElevenLabsVoiceFailure(result.errorKind)) voiceFailure = result.errorKind;
+        const attempt = result.attempts?.at(-1);
+        const quota =
+          result.requestDenied ||
+          result.errorKind === "quota" ||
+          result.providerStatus === 402 ||
+          result.providerStatus === 429;
+        const reason = isElevenLabsVoiceFailure(result.errorKind)
+          ? result.errorKind
+          : quota
+            ? "speech_quota"
+            : "speech_failed";
+        voiceFailure = {
+          reason,
+          route: {
+            source: attempt?.owner.kind ?? speech.target?.owner.kind ?? "server",
+            route: attempt ? `${attempt.provider}:${attempt.model}` : result.backendKey,
+          },
+        };
         log.warn("Voice reply clause could not be synthesized", {
           serverId: mainPersona.server_id,
           metadata: { speakerDiscId: turn.userId, backend: result.backendKey, error: result.errorKind },
@@ -2063,8 +2152,9 @@ async function processVoiceReply(
         ...(departed.length
           ? [
               systemContextItem([
-                `Just left the voice call (Discord display names): ${departed.map((member) => JSON.stringify(member.displayName)).join(", ")}.`,
-                "React briefly in character to the people still here. The people who left cannot hear you.",
+                `Left the voice call (Discord display names): ${departed.map((member) => JSON.stringify(member.displayName)).join(", ")}.`,
+                "They can no longer hear you.",
+                membershipReply && !welcomeMembers.length ? "React briefly in character to the people still here." : "",
               ]),
             ]
           : []),
@@ -2082,6 +2172,7 @@ async function processVoiceReply(
         abortSignal: signal,
         spokenTurn: {
           reunionSpeakers: session.reunionSpeakers,
+          peerBotId: room.peerBotId,
           minimal: room.minimal,
           onModelAttempt: diagnostics && ((provider, model) => diagnostics.recordModel("text", provider, model)),
           continuing: turn.admittedServerText,
@@ -2323,16 +2414,28 @@ async function processVoiceReply(
   }
   if (playbackError) {
     log.warn(`Voice playback failed | ${tag}`, playbackError);
-    await warn("speech_failed", signal);
-  } else if (playback.clauses === 0) {
-    if (playback.speechChars > 0) await warn(voiceFailure ?? "speech_failed", signal);
-    else if (
-      generation &&
-      (generation.status === "error" || generation.status === "timeout") &&
-      !generation.streamResults.some((stream) => findProviderRequestDeniedError(stream.data))
-    ) {
-      await warn("text_failed", signal);
-    }
+    await warn("speech_failed", undefined, signal);
+  } else if (voiceFailure && !playback.fullyPlayed) {
+    await warn(voiceFailure.reason, voiceFailure.route, signal);
+  } else if (playback.clauses === 0 && playback.speechChars > 0) {
+    await warn("speech_failed", undefined, signal);
+  } else if (generation?.status === "error" || generation?.status === "timeout") {
+    const error = generation.streamResults.at(-1)?.data;
+    const refusal = error as { type?: string; code?: string | number } | undefined;
+    const quota =
+      findProviderRequestDeniedError(error) ||
+      refusal?.type === "rate_limit" ||
+      ["402", "429", "RESOURCE_EXHAUSTED"].includes(String(refusal?.code));
+    await warn(
+      quota ? "text_quota" : "text_failed",
+      generation.failedSpokenAttempt ?? {
+        source: text.credentials.source,
+        route: `${text.state.llm.llm_provider}:${text.state.llm.llm_codename}`,
+      },
+      signal,
+    );
+  }
+  if (playback.clauses === 0) {
     log.info(
       `Voice turn produced no playable speech | ${tag} chars=${playback.speechChars} truncated=${playback.truncated}`,
     );

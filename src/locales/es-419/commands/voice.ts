@@ -7,6 +7,14 @@ export default {
       guild_only_description: `Usa este comando en un servidor.`,
       not_in_voice_description: `Elige un canal de voz o únete a uno primero.`,
       unavailable_title: `Chat de voz no disponible`,
+      setup_title: "Configuración del chat de voz",
+      setup_live_heading: "Gemini Live (llamadas individuales)",
+      setup_live_try: "Tienes acceso a una clave de Google. Prueba `/voice join mode:live`.",
+      setup_live_solo:
+        "Únete a un canal de voz sin otras personas, asegúrate de que el ensordecimiento esté desactivado y ejecuta `/voice join mode:live`.",
+      setup_live_voice:
+        "Gemini se encarga de toda la llamada con una sola clave de Google. Para cambiar la voz, abre `/config` > Persona > Voz y selecciona Choose Live Voice.",
+      setup_pipeline_heading: "Predeterminado y Mínimo (llamadas grupales y voces personalizadas)",
       unsupported_room: `Únete a un canal de voz normal.`,
       already_starting: `Ya se está iniciando una llamada de voz.`,
       already_listening: `Ya estoy en este canal.`,
@@ -17,7 +25,7 @@ export default {
       live_move: `Termina la llamada con /voice leave antes de cambiar de canal o modo.`,
       live_stay: "Usa Predeterminado o Mínimo con `stay`.",
       live_key:
-        "Activa Google para generar texto en `/personal providers` o permite la facturación con una clave de Google registrada en `/providers`.",
+        "Activa Google para generar texto en `/personal providers` o usa una clave de Google registrada en `/providers` si el servidor acepta cubrir el costo y tú autorizas que se le cobre.",
       live_quota: `Se agotó la cuota de Live del proyecto de Google. Inténtalo cuando haya cuota disponible.`,
       live_access: `Revisa el acceso a Gemini 4 Live y el preajuste Live de la persona.`,
       live_failed: `Revisa el acceso a Live y la cuota de la clave de Google, y el preajuste de la persona.`,
@@ -46,7 +54,8 @@ export default {
       stt_key: `Agrega credenciales de voz a texto en /providers o /personal providers.`,
       speech_model: `Elige un modelo de Diseño de voz o Clon de voz en /config > Modelos > Cambiar modelos o /personal config > Modelos.`,
       speech_key: `Agrega credenciales del modelo de voz en /providers o /personal providers.`,
-      speech_voice: `Configura una voz compatible en /config > Persona > Voz.`,
+      speech_voice:
+        "Guarda una voz compatible para la persona principal en `/config` > Persona > Voz. Puedes usar una descripción, una muestra de referencia o un nombre de voz.",
       speech_reference_transcript: `Fish S2 Pro local necesita una muestra con transcripción de referencia. Súbela en /config > Modelos > Parámetros y voces TTS y asígnala en /config > Persona > Voz.`,
       text_endpoint: `Comprueba que pueda acceder al punto de conexión de respuesta en /providers o /personal providers.`,
       stt_endpoint: `Comprueba que pueda acceder al punto de conexión de voz a texto en /providers.`,

@@ -172,7 +172,7 @@ export async function synthesizeZonosSample(
         status: status ?? "unknown",
       },
     });
-    return { success: false, errorKind: aborted ? "timeout" : "request_failed" };
+    return { success: false, errorKind: aborted ? "timeout" : "request_failed", providerStatus: status };
   }
 }
 
@@ -283,6 +283,7 @@ export async function synthesizeSpeechViaOpenAICompatibleTts(
       success: false,
       unknownVoice,
       errorKind: response.status === 404 ? "invalid_request" : "request_failed",
+      providerStatus: response.status,
       details: `HTTP ${response.status}`,
       cleanedCaptionText: cleanedScript,
     };

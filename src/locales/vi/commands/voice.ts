@@ -7,6 +7,13 @@ export default {
       guild_only_description: `Hãy dùng lệnh này trong máy chủ.`,
       not_in_voice_description: `Chọn một kênh thoại hoặc vào kênh thoại trước.`,
       unavailable_title: `Không thể trò chuyện thoại`,
+      setup_title: "Thiết lập trò chuyện thoại",
+      setup_live_heading: "Gemini Live (một đối một)",
+      setup_live_try: "Bạn có quyền dùng khóa Google. Hãy thử `/voice join mode:live`.",
+      setup_live_solo: "Vào kênh thoại một mình, đảm bảo bạn không tắt âm thanh rồi chạy `/voice join mode:live`.",
+      setup_live_voice:
+        "Gemini dùng một khóa Google cho toàn bộ cuộc gọi. Để đổi giọng, mở `/config` > Persona > Giọng nói rồi chọn Choose Live Voice.",
+      setup_pipeline_heading: "Mặc định và Tối giản (cuộc gọi nhóm và giọng tùy chỉnh)",
       unsupported_room: `Hãy vào kênh thoại thông thường.`,
       already_starting: `Một cuộc gọi đang bắt đầu.`,
       already_listening: `Mình đã ở trong kênh này rồi.`,
@@ -17,7 +24,7 @@ export default {
       live_move: `Hãy dùng /voice leave để kết thúc trước khi đổi phòng hoặc chế độ.`,
       live_stay: `Dùng chế độ Mặc định hoặc Tối giản với \`stay\`.`,
       live_key:
-        "Bật Google cho tính năng tạo văn bản trong `/personal providers` hoặc cho phép tính phí bằng khóa Google đã thêm trong `/providers`.",
+        "Bật Google cho tính năng tạo văn bản trong `/personal providers` hoặc dùng khóa Google đã thêm trong `/providers` nếu cả bạn và máy chủ đều cho phép dùng ngân sách của máy chủ.",
       live_quota: `Dự án Google đã hết hạn mức Live. Hãy thử lại khi có hạn mức.`,
       live_access: `Hãy kiểm tra quyền truy cập Gemini 4 Live và preset Live của persona.`,
       live_failed: `Hãy kiểm tra quyền truy cập Live, hạn mức của khóa Google và preset của persona.`,
@@ -46,7 +53,8 @@ export default {
       stt_key: `Hãy thêm thông tin xác thực cho model chuyển giọng nói thành văn bản trong /providers hoặc /personal providers.`,
       speech_model: `Hãy chọn model Thiết kế giọng đọc hoặc Sao chép giọng đọc trong /config > Model > Chuyển đổi model hoặc /personal config > Model.`,
       speech_key: `Hãy thêm thông tin xác thực cho model giọng nói trong /providers hoặc /personal providers.`,
-      speech_voice: `Hãy đặt giọng tương thích trong /config > Persona > Giọng nói.`,
+      speech_voice:
+        "Trong `/config` > Persona > Giọng nói, hãy lưu mô tả giọng đọc, mẫu tham chiếu hoặc tên giọng cho persona chính. Lựa chọn này cần tương thích với model giọng nói đang dùng.",
       speech_reference_transcript: `Fish S2 Pro cục bộ cần mẫu có Bản chép lời tham chiếu. Hãy tải mẫu trong /config > Model > Tham số & Giọng đọc TTS, rồi gán trong /config > Persona > Giọng nói.`,
       text_endpoint: `Hãy kiểm tra mình có thể truy cập endpoint trả lời trong /providers hoặc /personal providers.`,
       stt_endpoint: `Hãy kiểm tra mình có thể truy cập endpoint chuyển giọng nói thành văn bản trong /providers.`,

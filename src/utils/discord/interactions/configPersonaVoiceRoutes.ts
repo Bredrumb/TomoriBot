@@ -856,29 +856,29 @@ export async function handleConfigPersonaVoiceRoutes(context: ConfigPersonaVoice
       return true;
     }
     const latest = await freshPersona(context);
+    const changed = (latest?.persona.gemini_live_voice_name ?? null) !== preset;
     if (
       !latest ||
       !isConfigRouteAuthorized(context.route, latest.scope.actor) ||
-      !(await personaRepository.setLiveVoiceName(personaId, preset))
+      (changed && !(await personaRepository.setLiveVoiceName(personaId, preset)))
     ) {
       await repaintVoice(context, scope, personaId, { receipt: staleReceipt(locale) });
       return true;
     }
-    context.dependencies.invalidatePersonaVoiceCache(scope.serverDiscId);
-    await repaintVoice(
-      context,
-      (await context.dependencies.resolveScope(context.interaction, true)) ?? scope,
-      personaId,
-      {
-        receipt: receipt(
-          locale,
-          "success",
-          "commands.config.panel.live_voice_title",
-          preset ? "commands.config.panel.live_voice_saved" : "commands.config.panel.live_voice_default",
-          { name: preset ?? "" },
-        ),
-      },
-    );
+    let updatedScope = latest.scope;
+    if (changed) {
+      context.dependencies.invalidatePersonaVoiceCache(latest.scope.serverDiscId);
+      updatedScope = (await context.dependencies.resolveScope(context.interaction, true)) ?? latest.scope;
+    }
+    await repaintVoice(context, updatedScope, personaId, {
+      receipt: receipt(
+        locale,
+        "success",
+        "commands.config.panel.live_voice_title",
+        preset ? "commands.config.panel.live_voice_saved" : "commands.config.panel.live_voice_default",
+        { name: preset ?? "" },
+      ),
+    });
     return true;
   }
   if (context.route.action === "voice-name-submit") {

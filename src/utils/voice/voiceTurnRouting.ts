@@ -50,7 +50,8 @@ async function resolveVoiceText(
     const state = await resolveTextCredentialState(base, credentials);
     return { invocation, state, credentials };
   } catch (error) {
-    if (findProviderRequestDeniedError(error)) return { failureReason: "text_spend" } as const;
+    const denied = findProviderRequestDeniedError(error);
+    if (denied) return { failureReason: "text_spend", denied } as const;
     if (
       error instanceof GenerationModelUnavailableError ||
       (error instanceof CredentialUnavailableError && error.reason === "missing_model_id")

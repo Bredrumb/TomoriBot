@@ -69,6 +69,7 @@ export interface DeliveredStreamMessage {
 }
 
 export interface SpokenTurn {
+  peerBotId?: string;
   reunionSpeakers: Set<string>;
   lookups?: {
     results: import("@/utils/chat/recentLookupResults").RecentLookupResults;
@@ -100,7 +101,22 @@ export interface SpokenTurn {
   unprompted?: boolean;
 }
 
-export interface StreamingContext {
+export type SpokenToolTurn = Pick<
+  SpokenTurn,
+  | "minimal"
+  | "peerBotId"
+  | "textSource"
+  | "requestHangUp"
+  | "recordReminder"
+  | "channelPost"
+  | "canSendChannelMessage"
+  | "registerChannelLookAudience"
+  | "recordChannelLook"
+  | "replyHeard"
+  | "canPublishText"
+>;
+
+export interface StreamingContext<TSpoken extends SpokenToolTurn = SpokenTurn> {
   personaSprites?: StructuredContextItem["personaSprites"];
   deliveryMode?: import("@/utils/discord/webhook/personaPost").PersonaDeliveryMode;
   deliveryReceipts?: import("@/utils/discord/webhook/personaPost").PersonaDeliveryReceipt[];
@@ -134,7 +150,7 @@ export interface StreamingContext {
   // The generation turn retries an interrupted stream on the same key when set, so its error stays unsurfaced.
   retryStreamInterruption?: boolean;
   disableAllTools?: boolean;
-  spokenTurn?: SpokenTurn;
+  spokenTurn?: TSpoken;
   voiceRelay?: import("@/utils/voice/voiceRelay").VoiceRelay;
   deliberateToolAllowedNames?: string[];
   disableReminderTool?: boolean;
@@ -208,7 +224,7 @@ export interface ToolContext {
   // pays.
   borrowsTriggerMessage?: boolean;
   guildId?: string;
-  streamContext?: StreamingContext;
+  streamContext?: StreamingContext<SpokenToolTurn>;
 
   webhook?: Webhook;
   personaUsername?: string;

@@ -1,6 +1,6 @@
 import type { SQL } from "bun";
 import { personaSections } from "./personas";
-import { jsonb, str, textArray } from "./sql";
+import { desc, jsonb, str, textArray } from "./sql";
 import { PRESET_NATURAL_NUDGE_DEFAULTS, type PresetNaturalNudgeDefaults } from "./personas/naturalNudges";
 import type { PersonaInput } from "./types";
 import { personaNamingConfigSchema, validatePersonaNamingAuthoring } from "@/types/personaNaming";
@@ -12,8 +12,17 @@ import {
 
 const OFFICIAL_LINEAGE_IDS = new Set<number>([4, 256, 716, 1770, 3585, 50, 666]);
 
+const PRESET_GEMINI_LIVE_VOICE_DEFAULTS: Partial<Record<number, string>> = {
+  4: "ko-kr-commercial-9",
+  716: "pt-br-training-7",
+  1770: "it-it-assistant-4",
+  3585: "ja-jp-commercial-3",
+  50: "de-de-tutor-7",
+  666: "fr-fr-assistant-12",
+};
+
 const PERSONA_COLUMNS =
-  "persona_preset_name, persona_preset_desc, preset_attribute_list, preset_sample_dialogues_in, preset_sample_dialogues_out, preset_language, preset_avatar_path, preset_trigger_words, preset_lineage_id, preset_naming_config, is_nsfw, natural_nudge_interests, natural_nudge_talkativeness, natural_nudge_idle_nudges";
+  "persona_preset_name, persona_preset_desc, preset_attribute_list, preset_sample_dialogues_in, preset_sample_dialogues_out, preset_language, preset_avatar_path, preset_trigger_words, preset_lineage_id, preset_naming_config, is_nsfw, natural_nudge_interests, natural_nudge_talkativeness, natural_nudge_idle_nudges, preset_gemini_live_voice_name";
 
 // Upsert keys on (preset_lineage_id, preset_language) so renames update in place; WHERE restates
 // idx_persona_presets_lineage_language_unique's predicate for Postgres partial-index inference.
@@ -30,6 +39,7 @@ const PERSONA_ON_CONFLICT = `ON CONFLICT (preset_lineage_id, preset_language) WH
   natural_nudge_interests = EXCLUDED.natural_nudge_interests,
   natural_nudge_talkativeness = EXCLUDED.natural_nudge_talkativeness,
   natural_nudge_idle_nudges = EXCLUDED.natural_nudge_idle_nudges,
+  preset_gemini_live_voice_name = EXCLUDED.preset_gemini_live_voice_name,
   updated_at = CURRENT_TIMESTAMP`;
 
 const OFFICIAL_ATTRIBUTE_FLAGS_UPDATE = `WITH official_attribute_flags AS (
@@ -78,6 +88,7 @@ function renderPersonaTuple(preset: PersonaInput): string {
     jsonb(naturalNudgeDefaults(preset).interests),
     String(naturalNudgeDefaults(preset).talkativeness),
     jsonb(naturalNudgeDefaults(preset).idleNudges),
+    desc(PRESET_GEMINI_LIVE_VOICE_DEFAULTS[preset.lineageId] ?? null),
   ].join(", ");
 }
 

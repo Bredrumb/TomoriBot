@@ -1,4 +1,4 @@
-import type { StreamingContext } from "@/types/tool/interfaces";
+import type { SpokenToolTurn, StreamingContext } from "@/types/tool/interfaces";
 import { log } from "../utils/misc/logger";
 import type {
   Tool,
@@ -132,7 +132,7 @@ class ToolRegistryImpl implements ToolRegistryInterface {
   async getAvailableToolsWithMCP(
     provider: string,
     stateForContext: ToolStateForContext,
-    streamingContext?: Pick<StreamingContext, "spokenTurn" | "voiceRelay">,
+    streamingContext?: Pick<StreamingContext<SpokenToolTurn>, "spokenTurn" | "voiceRelay">,
   ): Promise<AvailableToolsWithMCP> {
     return getAvailableToolsWithMCPFromRegistry(this.tools.values(), provider, stateForContext, streamingContext);
   }
@@ -454,7 +454,7 @@ export async function requiresFollowUp(functionName: string, serverId?: number):
 export async function getAvailableToolsWithMCP(
   provider: string,
   stateForContext: ToolStateForContext,
-  streamingContext?: Pick<StreamingContext, "spokenTurn" | "voiceRelay">,
+  streamingContext?: Pick<StreamingContext<SpokenToolTurn>, "spokenTurn" | "voiceRelay">,
 ): Promise<AvailableToolsWithMCP> {
   return ToolRegistry.getAvailableToolsWithMCP(provider, stateForContext, streamingContext);
 }

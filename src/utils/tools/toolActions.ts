@@ -1,4 +1,11 @@
-import type { StreamingContext, Tool, ToolAssemblyState, ToolContext, ToolResult } from "@/types/tool/interfaces";
+import type {
+  SpokenToolTurn,
+  StreamingContext,
+  Tool,
+  ToolAssemblyState,
+  ToolContext,
+  ToolResult,
+} from "@/types/tool/interfaces";
 import { localizer } from "@/utils/text/localizer";
 
 const CREATE_ACTIONS = ["create"] as const;
@@ -30,7 +37,7 @@ export function toolSuppressesTyping(tool: Tool | undefined, args: Record<string
 }
 
 type ToolActionStreamContext = Pick<
-  StreamingContext,
+  StreamingContext<SpokenToolTurn>,
   "disableAllTools" | "disableReminderTool" | "disableTaskCreation" | "disableRecentMessageReplyTool" | "spokenTurn"
 > & { deliberateToolAllowedNames?: readonly string[] | null };
 

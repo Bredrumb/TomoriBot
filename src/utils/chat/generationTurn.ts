@@ -622,6 +622,12 @@ async function runGenerationAttempts(
         // After the errors are emitted, because a carried attempt's error was suppressed for the
         // retry and must not surface as a second embed.
         const finalResult = prependDeliveredOutput(result, context, carried);
+        if (spokenTurn && (result.status === "error" || result.status === "timeout")) {
+          finalResult.failedSpokenAttempt = {
+            source: attempt.credentialSource,
+            route: `${attempt.successModel.llm_provider}:${attempt.successModel.llm_codename}`,
+          };
+        }
         if (fallbackNotice) finalResult.fallbackNotice = fallbackNotice;
         if (finalResult.personaResponses.length > 0) finalResult.answeringAttempt = deliveringAttempt;
         if (context.responseReview) finalResult.usageEntries = context.responseReview.usage;
@@ -653,6 +659,12 @@ async function runGenerationAttempts(
       streamResults: [{ status: "error", data: error }],
       personaResponses: [],
     };
+    if (spokenTurn) {
+      result.failedSpokenAttempt = {
+        source: context.textCredentialSource,
+        route: `${context.tomoriState.llm.llm_provider}:${context.tomoriState.llm.llm_codename}`,
+      };
+    }
     if (context.responseReview) result.usageEntries = context.responseReview.usage;
     await responseSink.finalize(result);
     return result;

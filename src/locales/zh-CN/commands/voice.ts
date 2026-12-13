@@ -7,6 +7,13 @@ export default {
       guild_only_description: "请在服务器中使用此命令。",
       not_in_voice_description: "请选择一个语音频道，或先加入一个语音频道。",
       unavailable_title: "语音聊天不可用",
+      setup_title: "语音聊天设置",
+      setup_live_heading: "Gemini Live（一对一）",
+      setup_live_try: "你可以使用Google密钥。试试`/voice join mode:live`。",
+      setup_live_solo: "请独自加入一个语音频道，确认自己没有被设为拒听，再运行`/voice join mode:live`。",
+      setup_live_voice:
+        "整场通话都由Gemini处理，只需要一个Google密钥。要更换声音，请打开`/config` > 人格 > 语音，然后点击`Choose Live Voice`。",
+      setup_pipeline_heading: "默认和精简模式（多人通话和自定义语音）",
       unsupported_room: "请加入普通语音频道。",
       already_starting: "语音通话正在启动。",
       already_listening: "我已经在这个频道里了。",
@@ -16,7 +23,8 @@ export default {
       live_solo: "请独自加入。其他人加入时，Gemini Live 通话会结束。",
       live_move: "切换频道或模式前，请先用 `/voice leave` 结束通话。",
       live_stay: "使用 `stay` 时请选择默认或精简模式。",
-      live_key: "在`/personal providers`中启用Google的文本生成，或允许使用`/providers`里的Google密钥付费。",
+      live_key:
+        "请在`/personal providers`中启用Google文本生成。如果你和服务器都允许由服务器付费，也可以使用在`/providers`中添加的Google密钥。",
       live_quota: "Google 项目的 Live 配额已用尽，请在配额可用后重试。",
       live_access: "请检查 Gemini 4 Live 访问权限和人格的 Live 预设。",
       live_failed: "请检查 Google 密钥的 Live 访问权限、配额和人格预设。",
@@ -47,7 +55,7 @@ export default {
       stt_key: "请在 `/providers` 或 `/personal providers` 中添加语音识别凭据。",
       speech_model: "请在 /config > 模型 > 切换模型或 /personal config > 模型中选择语音设计或声音克隆模型。",
       speech_key: "请在 `/providers` 或 `/personal providers` 中添加语音模型凭据。",
-      speech_voice: "请在 `/config` > 人格 > 语音中设置兼容的声音。",
+      speech_voice: "请在`/config` > 人格 > 语音中为主人格保存与语音模型匹配的声音描述、参考样本或已命名的声音。",
       speech_reference_transcript:
         "本地Fish S2 Pro需要参考音频的文本。请在 /config > 模型 > TTS 参数与语音中上传样本并填写参考文本，再在人格 > 语音中指定该样本。",
       text_endpoint: "请在 `/providers` 或 `/personal providers` 中检查我能否访问回复端点。",

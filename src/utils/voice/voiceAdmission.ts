@@ -43,7 +43,7 @@ export async function prepareVoiceAdmission(session: VoiceSession, turn: VoiceAd
   const cachedSpeaker = guild.members.cache.get(turn.userId);
   const speaker =
     cachedSpeaker && !cachedSpeaker.partial ? cachedSpeaker : await guild.members.fetch(turn.userId).catch(() => null);
-  if (!speaker || speaker.user.bot) return;
+  if (!speaker || (speaker.user.bot && (turn.kind !== "mic" || speaker.id !== room.peerBotId))) return;
   const voiceChannel = relay ? guild.channels.cache.get(room.channelId) : speaker.voice.channel;
   if (voiceChannel?.type !== ChannelType.GuildVoice) return;
   const isInCurrentRoom = () =>

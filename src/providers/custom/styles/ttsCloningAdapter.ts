@@ -42,6 +42,7 @@ export interface TtsCloneResult {
   extension?: string;
   cleanedCaptionText?: string;
   errorKind?: TtsCloneErrorKind;
+  providerStatus?: number;
   // Endpoint error bodies and headers stay in logs because they can echo the request key, so only the status goes
   // here for replies and tools.
   details?: string;
@@ -238,7 +239,12 @@ export async function synthesizeSpeechViaTtsCloneBuffer(request: TtsCloneBufferR
   if (!response.ok) {
     const detail = await readProviderErrorBody(response, apiKey, signal);
     log.warn(`[TtsClone] ${endpointUrl}/synthesize returned HTTP ${response.status}: ${detail.slice(0, 2000)}`);
-    return { success: false, errorKind: "request_failed", details: `HTTP ${response.status}` };
+    return {
+      success: false,
+      errorKind: "request_failed",
+      providerStatus: response.status,
+      details: `HTTP ${response.status}`,
+    };
   }
 
   const rawContentType = response.headers.get("content-type") ?? "audio/wav";

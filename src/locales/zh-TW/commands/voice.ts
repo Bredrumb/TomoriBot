@@ -10,6 +10,13 @@ export default {
       success_title: "我正在聽",
       success_description: "我在{room}。",
       unavailable_title: "無法使用語音聊天",
+      setup_title: "語音聊天設定",
+      setup_live_heading: "Gemini Live（一對一）",
+      setup_live_try: "你有可用的Google金鑰，可以試試`/voice join mode:live`。",
+      setup_live_solo: "請獨自加入語音頻道，確認已關閉拒聽，再執行`/voice join mode:live`。",
+      setup_live_voice:
+        "Gemini只需一組Google金鑰就能處理整場通話。若要更換聲音，請到`/config` > 人格 > 語音點選「Choose Live Voice」。",
+      setup_pipeline_heading: "預設和精簡（多人通話與自訂語音）",
       unsupported_room: "請加入一般語音頻道。",
       already_starting: "語音通話已在啟動中。",
       already_listening: "我已經在這個頻道。",
@@ -19,7 +26,8 @@ export default {
       live_solo: "請獨自加入。其他人加入時，Gemini Live通話會結束。",
       live_move: "切換頻道或模式前，請先使用`/voice leave`結束通話。",
       live_stay: "使用`stay`時請選擇預設或精簡模式。",
-      live_key: "請在`/personal providers`啟用Google文字生成，或允許使用透過`/providers`新增的Google金鑰付費。",
+      live_key:
+        "請在`/personal providers`啟用Google文字生成。若你和伺服器都允許由伺服器付費，也可以使用透過`/providers`新增的Google金鑰。",
       live_quota: "Google專案的Live配額已用盡。請等配額可用時再試。",
       live_access: "請確認Gemini 4 Live存取權限及人格的Live預設集。",
       live_failed: "請確認Google金鑰的Live存取權限、配額及人格預設集。",
@@ -49,7 +57,7 @@ export default {
       stt_key: "請在`/providers`或`/personal providers`新增語音轉文字憑證。",
       speech_model: "請在/config > 模型 > 切換模型或/personal config > 模型選擇語音設計或語音複製模型。",
       speech_key: "請在`/providers`或`/personal providers`新增語音模型憑證。",
-      speech_voice: "請在`/config` > 人格 > 語音設定相容的聲音。",
+      speech_voice: "請到`/config` > 人格 > 語音，為主要人格儲存相容的語音描述、參考樣本或語音名稱。",
       speech_reference_transcript:
         "本機Fish S2 Pro需要附有參考逐字稿的樣本。請在`/config` > 模型 > TTS 參數與語音上傳，再到人格 > 語音指派。",
       text_endpoint: "請在`/providers`或`/personal providers`確認我能連上回覆端點。",

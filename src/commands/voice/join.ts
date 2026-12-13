@@ -8,6 +8,7 @@ import {
   type SlashCommandSubcommandBuilder,
   type VoiceState,
 } from "discord.js";
+import { hasLiveCredential } from "@/providers/google/geminiLive";
 import { elevenLabsVoiceErrorKey, isElevenLabsVoiceFailure } from "@/utils/audio/elevenLabsVoiceClone";
 import { replyInfoEmbed } from "@/utils/discord/ui/interactionCore";
 import { createStandardEmbed } from "@/utils/discord/embedHelper";
@@ -37,8 +38,23 @@ import {
   warmVoiceJoin,
 } from "@/utils/voice/voiceJoinReadiness";
 import { joinGeminiLiveRoom } from "@/utils/voice/liveVoiceRoom";
-import { getVoiceRoomIssues, voiceRoomHumanIds } from "@/utils/voice/voiceRoom";
+import { getVoiceRoomIssues, isSoloVoiceCaller, voiceRoomParticipantIds } from "@/utils/voice/voiceRoom";
 import type { RecordVoiceModel, VoiceJoinTiming } from "@/utils/voice/voiceDiagnostics";
+
+const VOICE_SETUP_ISSUES = new Set([
+  "bot_caption_permissions",
+  "text_model",
+  "text_key",
+  "text_endpoint",
+  "stt_model",
+  "stt_key",
+  "stt_endpoint",
+  "speech_model",
+  "speech_key",
+  "speech_voice",
+  "speech_reference_transcript",
+  "speech_endpoint",
+]);
 
 export const configureSubcommand = (subcommand: SlashCommandSubcommandBuilder) =>
   subcommand
@@ -66,6 +82,16 @@ export const configureSubcommand = (subcommand: SlashCommandSubcommandBuilder) =
     )
     .addBooleanOption((option) =>
       option.setName("stay").setDescription(localizer("en-US", "commands.voice.join.stay_description")),
+    )
+    .addUserOption((option) =>
+      option
+        .setName("whitelist_bot")
+        .setDescription(localizer("en-US", "commands.voice.join.whitelist_bot_description")),
+    )
+    .addBooleanOption((option) =>
+      option
+        .setName("let_bot_cut_in")
+        .setDescription(localizer("en-US", "commands.voice.join.let_bot_cut_in_description")),
     );
 
 export async function execute(
@@ -88,17 +114,19 @@ export async function execute(
       locale,
       isElevenLabsVoiceFailure(issue) ? elevenLabsVoiceErrorKey(issue) : `commands.voice.join.${issue}`,
     );
-  const warn = async (...issues: string[]) => {
+  const issueList = (issues: string[]) => issues.map((issue) => `- ${issueText(issue)}`).join("\n");
+  const replyWarning = async (titleKey: string, description: string) => {
     await interaction.editReply({
       embeds: [
         createStandardEmbed(locale, {
           color: ColorCode.WARN,
-          titleKey: "commands.voice.join.unavailable_title",
-          description: issues.map((issue) => `- ${issueText(issue)}`).join("\n"),
+          titleKey,
+          description,
         }),
       ],
     });
   };
+  const warn = (...issues: string[]) => replyWarning("commands.voice.join.unavailable_title", issueList(issues));
   const warnSendBlocked = async (block: BotSendBlock) => {
     await interaction.editReply({
       embeds: [createStandardEmbed(locale, { ...botSendBlockNotice(block), color: ColorCode.WARN })],
@@ -112,6 +140,11 @@ export async function execute(
   const mode = interaction.options.getString("mode", true);
   const trackCallerRoom = !selectedChannelId || !!active || mode === "live";
   const minimal = mode === "minimal";
+  const peer = interaction.options.getUser("whitelist_bot");
+  const peerBotId = peer?.id ?? origin?.peerBotId;
+  const letBotCutIn = interaction.options.getBoolean("let_bot_cut_in") ?? origin?.letBotCutIn ?? false;
+  if (peer && (!peer.bot || peer.id === interaction.client.user.id)) return warn("invalid_peer");
+  if (mode === "live" && (peerBotId || letBotCutIn)) return warn("live_turn_options");
   const requestedStay = interaction.options.getBoolean("stay");
   if (mode === "live" && requestedStay === true) return warn("live_stay");
   const stay = requestedStay ?? origin?.stay ?? false;
@@ -160,7 +193,27 @@ export async function execute(
         getVoiceSession(guild.id) === active &&
         (!active || (isVoiceRoomReady(active) && canControlVoiceSession(active, member)));
       const check = () => checkVoiceJoin(room, member, userData, interaction.id, diagnostics, preflightSignal);
-      const privacy = await checkVoiceJoinPrivacy(room, member.id);
+      const warnSetup = async ({ issues, context }: Awaited<ReturnType<typeof checkVoiceJoin>>) => {
+        const setupIssues = issues.filter((issue) => VOICE_SETUP_ISSUES.has(issue));
+        if (!setupIssues.length) return warn(...issues);
+        const otherIssues = issues.filter((issue) => !VOICE_SETUP_ISSUES.has(issue));
+        const sections = [];
+        if (otherIssues.length) sections.push(issueList(otherIssues));
+        if (!active && context && !otherIssues.length) {
+          const liveKey = await hasLiveCredential(context.persona.server_id, context.userId).catch(() => null);
+          if (liveKey !== null) {
+            const liveSteps = liveKey ? [] : ["live_key"];
+            liveSteps.push(
+              liveKey && isSoloVoiceCaller(room, member) ? "setup_live_try" : "setup_live_solo",
+              "setup_live_voice",
+            );
+            sections.push(`**${issueText("setup_live_heading")}**\n${issueList(liveSteps)}`);
+          }
+        }
+        sections.push(`**${issueText("setup_pipeline_heading")}**\n${issueList(setupIssues)}`);
+        return replyWarning("commands.voice.join.setup_title", sections.join("\n\n"));
+      };
+      const privacy = await checkVoiceJoinPrivacy(room, member.id, peerBotId);
       if (privacy.issue) return await warn(privacy.issue);
       if (mode === "live") {
         const result = await joinGeminiLiveRoom(
@@ -184,7 +237,7 @@ export async function execute(
       const initial = await check();
       if (!joinPending()) return await warn("room_changed");
       if (initial.sendBlock) return await warnSendBlocked(initial.sendBlock);
-      if (!initial.ready) return await warn(...initial.issues);
+      if (!initial.ready) return await warnSetup(initial);
       if (!canStart()) return await warn("setup_changed");
 
       const { ready } = initial;
@@ -232,7 +285,7 @@ export async function execute(
         preflightSignal,
         canWarm,
         transcriptionProbe,
-        !active && voiceRoomHumanIds(room).length
+        !active && voiceRoomParticipantIds(room).length
           ? { locale: resolveSupportedLocale(locale), inviterActivity }
           : undefined,
         recordModel,
@@ -258,16 +311,16 @@ export async function execute(
       if (block) return await warnSendBlocked(block);
       if (!(await voiceEnabled())) return await warn("permission_disabled");
       if (!canWarmRoom()) return await warn("setup_changed");
-      if ("issue" in warmup) return await warn(warmup.issue);
+      if ("issue" in warmup) return await warnSetup({ issues: [warmup.issue], context: initial.context });
       const latest = await check();
       if (!joinPending()) return await warn("room_changed");
       if (latest.sendBlock) return await warnSendBlocked(latest.sendBlock);
-      if (!latest.ready) return await warn(...latest.issues);
+      if (!latest.ready) return await warnSetup(latest);
       if (!Bun.deepEquals(selection, voiceJoinSelection(latest.ready)) || !canWarmRoom()) {
         return await warn("setup_changed");
       }
 
-      const destination = await checkVoiceJoinPrivacy(room, member.id);
+      const destination = await checkVoiceJoinPrivacy(room, member.id, peerBotId);
       if (destination.issue) return await warn(destination.issue);
       if (!canWarmRoom()) return await warn("setup_changed");
       const connectingAt = performance.now();
@@ -285,7 +338,7 @@ export async function execute(
           room,
           transcripts,
           locale,
-          { diagnosticsEnabled: diagnostics, minimal, stay, members: destination.levels },
+          { diagnosticsEnabled: diagnostics, minimal, stay, peerBotId, letBotCutIn, members: destination.levels },
           roomSetup,
         );
         if (moved === "restored") return await warn("move_restored");
@@ -299,6 +352,8 @@ export async function execute(
           diagnosticsEnabled: diagnostics,
           minimal,
           stay,
+          peerBotId,
+          letBotCutIn,
           members: destination.levels,
         });
         const playGreeting = attachVoiceTurnRunner(session);
@@ -318,7 +373,7 @@ export async function execute(
           return await warn(callerRoomValid() ? "failed_description" : "room_changed");
         }
         if (
-          voiceRoomHumanIds(room).length &&
+          voiceRoomParticipantIds(room).length &&
           (!inviterActivity || session.room.members.get(member.id) === PrivacyLevel.MINIMAL)
         ) {
           playGreeting(warmup.greeting, ready.persona);

@@ -15,6 +15,7 @@ The canonical preset catalog stores character definitions keyed by `(preset_line
 - `preset_attribute_public_flags`: Boolean array indicating which attributes are shared publicly in conversation participant profiles. Official presets mark their appearance attributes public; other seeded attributes stay private.
 - `preset_avatar_shared_url` and `preset_avatar_hash`: Object storage reference and content hash for the bundled character avatar.
 - `preset_char_ref_shared_url`: Object storage reference for the bundled character reference image, used by reference-based image generation.
+- `preset_gemini_live_voice_name`: Default Gemini Live prebuilt voice ID for the preset lineage, resolved live by pointer personas until materialized or overridden in `persona_voice_configs`.
 - `preset_naming_config`: Defines gendered and neutral address terms for the character.
 
 ### Pointer personas
@@ -68,14 +69,14 @@ Official sprite variations are uploaded once to immutable storage paths (`preset
 
 ## Materialization and customization
 
-The first local edit to prompt text, attributes, sprites, or naming forks the pointer into an independent copy:
+The first local edit to prompt text, attributes, sprites, naming, or the Gemini Live voice forks the pointer into an independent copy:
 
 - `is_pointer` transitions to `false`.
-- The live preset state is copied into per-persona database tables (`personas`, `persona_attributes`, `persona_configs`, `persona_sprites`).
+- The live preset state is copied into per-persona database tables (`personas`, `persona_attributes`, `persona_configs`, `persona_sprites`, and `persona_voice_configs.gemini_live_voice_name` when unset).
 - `persona_lineage_id` is preserved so existing memories and conditioning history remain intact.
 - **Reference preservation**: Sprites, alter avatars, and the character reference copy shared `presets/` URLs by reference, avoiding byte duplication while retaining protection under storage deletion guards.
 - **Avatar customization exception**: Editing an avatar forks the persona and removes preset sprites referencing shared assets (`removePresetSpritesAfterAvatarChange`), preventing expressions from the previous character from persisting alongside the new face. It also clears a character reference that is still the preset image (`clearPresetCharacterReferenceAfterAvatarChange`), so generated images stop drawing the previous character; an uploaded reference stays.
-- **Pointer restoration**: A server manager can use `Resync with Preset` in `/config` > Persona > Identity & Personality for a forked main or alter persona. It restores the live preset's prompt, attributes, sample dialogues, avatar, and sprites while preserving `persona_lineage_id`, name, trigger words, naming habits, and other persona settings. Memories, conditioning, and stats keep their existing lineage. Custom avatars, own sprite rows, and the persona's character reference are removed; shared preset images remain protected. Main personas apply the guild avatar immediately; a failed PATCH leaves the avatar hash unset so the boot reconciler retries. `/persona default type: default` also restores a pointer, but only for the main persona and with the selected preset's lineage; `type: alter` creates another persona.
+- **Pointer restoration**: A server manager can use `Resync with Preset` in `/config` > Persona > Identity & Personality for a forked main or alter persona. It restores the live preset's prompt, attributes, sample dialogues, avatar, sprites, and Gemini Live voice while preserving `persona_lineage_id`, name, trigger words, naming habits, and other persona settings. Memories, conditioning, and stats keep their existing lineage. Custom avatars, own sprite rows, and the persona's character reference are removed; shared preset images remain protected. Main personas apply the guild avatar immediately; a failed PATCH leaves the avatar hash unset so the boot reconciler retries. `/persona default type: default` also restores a pointer, but only for the main persona and with the selected preset's lineage; `type: alter` creates another persona.
 
 ## Cards, imports, and vision generation
 

@@ -14,7 +14,7 @@ import {
 } from "discord.js";
 import { PrivacyLevel, type TomoriState } from "@/types/db/schema";
 import type { ContextPart } from "@/types/misc/context";
-import type { SpokenTurn } from "@/types/tool/interfaces";
+import type { SpokenToolTurn } from "@/types/tool/interfaces";
 import { getRelativeTimestamp } from "@/utils/cache/shortTermMemoryCache";
 import { getCachedBlacklistStatus, getCachedPrivacyLevel } from "@/utils/cache/userCache";
 import {
@@ -178,6 +178,7 @@ function watchPrivateThreadAccess(thread: PrivateThreadChannel, bot: GuildMember
 async function authorizeCallAudience(
   channel: GuildTextBasedChannel,
   roomId: string,
+  peerBotId: string | undefined,
   privateChannelIds: readonly string[],
   threadAccess?: ReturnType<typeof watchPrivateThreadAccess>,
 ): Promise<boolean | (() => boolean)> {
@@ -192,7 +193,7 @@ async function authorizeCallAudience(
     for (const state of channel.guild.voiceStates.cache.values()) {
       if (state.channelId !== roomId) continue;
       const member = state.member;
-      if (!member?.user.bot) yield member;
+      if (!member?.user.bot || member.id === peerBotId) yield member;
     }
   }
 
@@ -340,7 +341,7 @@ export async function readVoiceChannelHistory({
   persona: TomoriState;
   invokingMember: GuildMember;
   botMember: GuildMember | null;
-  spokenTurn: SpokenTurn;
+  spokenTurn: SpokenToolTurn;
   assertActive: () => void;
   source?: Message;
 }): Promise<{ parts: ContextPart[] } | { refusal: ChannelLookRefusal }> {
@@ -363,7 +364,7 @@ export async function readVoiceChannelHistory({
     if (!botAccess.canView || !botAccess.canReadHistory || !(await hasPrivateThreadAccess(target, botMember))) {
       return { refusal: "bot_no_permission" };
     }
-    let audience = await authorizeCallAudience(target, roomId, privateChannelIds, threadAccess);
+    let audience = await authorizeCallAudience(target, roomId, spokenTurn.peerBotId, privateChannelIds, threadAccess);
     if (!audience) return { refusal: "private_to_call" };
 
     assertActive();
@@ -384,7 +385,7 @@ export async function readVoiceChannelHistory({
       const posts = source ? messages.filter((message) => message.id !== source.reference?.messageId) : messages;
       parts = await buildChannelTranscript(posts, client, persona, target.guild.id, !!source);
       if (!parts.length && !(source && target.parentId)) return { refusal: "nothing_recent" };
-      audience = await authorizeCallAudience(target, roomId, privateChannelIds, threadAccess);
+      audience = await authorizeCallAudience(target, roomId, spokenTurn.peerBotId, privateChannelIds, threadAccess);
       if (!audience) return { refusal: "private_to_call" };
     }
 

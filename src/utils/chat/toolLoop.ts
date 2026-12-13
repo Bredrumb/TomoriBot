@@ -51,6 +51,7 @@ import { foldPrefillIntoToolHistory, insertBeforeNativePrefill } from "@/utils/c
 import { buildExpressionToolResult, deliverExpression } from "@/utils/chat/expressionDelivery";
 import { recordChatDiagnostic, runWithChatDiagnosticStage } from "@/utils/chat/diagnosticTimeline";
 import { recordChatProviderDispatch } from "@/utils/chat/turnLatency";
+import { TOOL_EXECUTION_TIMEOUT_MS } from "@/constants/toolExecution";
 import { parseIntegerEnvFlag } from "@/utils/misc/envFlags";
 import type { ChatTurnContext, GenerationTurnResult, ToolHistoryEntry } from "@/utils/chat/types";
 import { DISCORD_STREAMING_CONSTANTS } from "@/types/stream/types";
@@ -69,7 +70,6 @@ const STREAM_FIRST_TOKEN_TIMEOUT_MS = Math.max(
 // Bounded wait after watchdog abort so in-flight Discord sends land in `accumulatedText` before fallback builds a
 // continuation prefill.
 const STREAM_ABANDONED_SETTLE_TIMEOUT_MS = 5000;
-const TOOL_EXECUTION_TIMEOUT_MS = parseIntegerEnvFlag(process.env.TOOL_EXECUTION_TIMEOUT_MS, 300000, 10000);
 const TOOL_FAILURE_NOTICE_LIMIT = 1800;
 const TOOL_ARGUMENTS_TRUNCATED_REASON =
   "The provider truncated this tool call's arguments mid-payload, so the call was not executed and nothing was updated. Reissue the call with the complete arguments in one message.";

@@ -901,6 +901,7 @@ export default {
       resync_main_avatar_detail: `The server avatar will reset to the preset.`,
       resync_sprites_diff: `Sprites you added: {count} will be removed.`,
       resync_nudges_diff: `Natural Nudges talkativeness, interests, authored idle nudges, and their local availability will return to the preset's defaults.`,
+      resync_live_voice_diff: `Live calls will use the preset's voice or Google's default if the preset has no voice.`,
       resync_kept_detail: `Your name, trigger words, naming habits, memories, history, and other persona settings will stay.`,
       resync_irreversible_detail: `This can't be undone.`,
       resync_success_heading: `Persona Synced with Preset`,

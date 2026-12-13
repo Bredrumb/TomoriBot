@@ -387,6 +387,7 @@ export interface GenerationTurnResult {
   personaResponses: ChatPersonaResponse[];
   toolResponseDelivered?: boolean;
   firstDeliveredMessageId?: string;
+  failedSpokenAttempt?: { source: ChatTurnContext["textCredentialSource"]; route: string };
   answeringAttempt?: {
     providerName: string;
     modelCodename: string;

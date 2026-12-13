@@ -32,7 +32,7 @@ import {
 } from "@/utils/voice/audio";
 import { prepareSpokenLine } from "@/utils/voice/spokenReplyPlayback";
 import { recordVoiceTranscriptionModel, type RecordVoiceModel } from "@/utils/voice/voiceDiagnostics";
-import { getVoiceRoomIssues, voiceRoomHumanIds } from "@/utils/voice/voiceRoom";
+import { getVoiceRoomIssues, voiceRoomParticipantIds } from "@/utils/voice/voiceRoom";
 import { resolveVoiceServerText, resolveVoiceTurnRoutes } from "@/utils/voice/voiceTurnRouting";
 
 const TEXT_WARMUP_MS = 30_000;
@@ -61,10 +61,12 @@ async function isLocalFishWrapper(endpointUrl: string, apiKey: string | null, si
   }
 }
 
-export async function checkVoiceJoinPrivacy(room: VoiceChannel, callerId: string) {
-  const levels = await userRepository.getPrivacyLevels([...new Set([callerId, ...voiceRoomHumanIds(room)])]);
+export async function checkVoiceJoinPrivacy(room: VoiceChannel, callerId: string, peerBotId?: string) {
+  const levels = await userRepository.getPrivacyLevels([
+    ...new Set([callerId, ...voiceRoomParticipantIds(room, peerBotId)]),
+  ]);
   if (levels.get(callerId) === PrivacyLevel.FULL) return { issue: "caller_privacy" } as const;
-  for (const id of voiceRoomHumanIds(room)) {
+  for (const id of voiceRoomParticipantIds(room, peerBotId)) {
     if (!levels.has(id)) return { issue: "setup_changed" } as const;
     if (levels.get(id) === PrivacyLevel.FULL) return { issue: "room_privacy" } as const;
   }
@@ -199,9 +201,11 @@ export async function checkVoiceJoin(
   }
 
   if (text.credentials?.source === "server" && (await serverRouteOnCooldown())) issues.push("caller_cooldown");
-  if (!text.invocation || !transcription || transcription.failureReason || speech.failureReason) return { issues };
+  if (!text.invocation || !transcription || transcription.failureReason || speech.failureReason)
+    return { issues, context };
   return {
     issues,
+    context,
     ready:
       issues.length === 0
         ? {

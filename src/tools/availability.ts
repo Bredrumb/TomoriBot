@@ -2,6 +2,7 @@ import { resolveVoiceSourceCandidates } from "@/utils/speech/voiceSourceResoluti
 import { type BaseGuildTextChannel, ChannelType, type Client } from "discord.js";
 import type { TomoriState } from "@/types/db/schema";
 import type {
+  SpokenToolTurn,
   StreamingContext,
   Tool,
   ToolAssemblyState,
@@ -171,7 +172,7 @@ export function getAvailableToolsForContext(
   tools: Iterable<Tool>,
   provider: string,
   stateForContext: ToolStateForContext,
-  streamContext?: Pick<StreamingContext, "spokenTurn" | "voiceRelay">,
+  streamContext?: Pick<StreamingContext<SpokenToolTurn>, "spokenTurn" | "voiceRelay">,
 ): Tool[] {
   const availableTools: Tool[] = [];
 
@@ -222,7 +223,7 @@ export async function getAvailableToolsWithMCP(
   tools: Iterable<Tool>,
   provider: string,
   stateForContext: ToolStateForContext,
-  streamingContext?: Pick<StreamingContext, "spokenTurn" | "voiceRelay">,
+  streamingContext?: Pick<StreamingContext<SpokenToolTurn>, "spokenTurn" | "voiceRelay">,
 ): Promise<AvailableToolsWithMCP> {
   try {
     let builtInTools = getAvailableToolsForContext(tools, provider, stateForContext, streamingContext);

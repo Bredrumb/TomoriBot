@@ -1001,6 +1001,74 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Persona — regression", () => {
     }
   });
 
+  it("pointer personas resolve preset_gemini_live_voice_name live, freeze on materialize, and restore on resync", async () => {
+    const presetLineageId = 909_004;
+    const presetName = "_rt_live_voice_pointer_preset";
+    const alterName = `_rt_live_voice_pointer_alter_${Date.now()}`;
+    let alterPersonaId: number | null = null;
+
+    const loadLiveVoice = async () => {
+      const personas = await personaRepository.loadAllForServer(FIXTURE_IDS.serverDiscId);
+      return personas.find((item) => item.persona_id === alterPersonaId)?.gemini_live_voice_name ?? null;
+    };
+    const setPresetVoice = (voice: string | null) => testSql`
+      UPDATE persona_presets SET preset_gemini_live_voice_name = ${voice}
+      WHERE persona_preset_name = ${presetName}
+    `;
+
+    try {
+      const [preset] = await testSql<TomoriPresetRow[]>`
+        INSERT INTO persona_presets (
+          persona_preset_name, persona_preset_desc, preset_lineage_id, preset_language, preset_gemini_live_voice_name
+        )
+        VALUES (${presetName}, '_rt_live_voice_prompt', ${presetLineageId}, 'en-US', 'ja-jp-commercial-3')
+        ON CONFLICT (persona_preset_name) DO UPDATE SET
+          preset_lineage_id = EXCLUDED.preset_lineage_id,
+          preset_gemini_live_voice_name = EXCLUDED.preset_gemini_live_voice_name
+        RETURNING *
+      `;
+      const alter = await personaRepository.createPresetPointerAlterPersona({
+        serverId: refs.serverId,
+        nickname: alterName,
+        preset,
+        personaLineageId: presetLineageId,
+      });
+      alterPersonaId = alter?.persona_id ?? null;
+      if (alterPersonaId === null) throw new Error("Expected pointer alter persona to exist.");
+      expect(await loadLiveVoice()).toBe("ja-jp-commercial-3");
+
+      await setPresetVoice("ko-kr-commercial-9");
+      expect(await loadLiveVoice()).toBe("ko-kr-commercial-9");
+
+      expect(await personaRepository.materializeIfPointer(alterPersonaId)).toBe(true);
+      await setPresetVoice("fr-fr-assistant-12");
+      expect(await loadLiveVoice()).toBe("ko-kr-commercial-9");
+
+      expect(await personaRepository.setLiveVoiceName(alterPersonaId, null)).toBe(true);
+      expect(await loadLiveVoice()).toBeNull();
+
+      expect(await personaRepository.setLiveVoiceName(alterPersonaId, "kore")).toBe(true);
+      expect(await loadLiveVoice()).toBe("kore");
+
+      const [currentPreset] = await testSql<TomoriPresetRow[]>`
+        SELECT * FROM persona_presets WHERE persona_preset_name = ${presetName}
+      `;
+      await personaRepository.applyPresetPointerToPersona({
+        personaId: alterPersonaId,
+        nickname: alterName,
+        preset: currentPreset,
+      });
+      expect(await loadLiveVoice()).toBe("fr-fr-assistant-12");
+    } finally {
+      if (alterPersonaId !== null) {
+        await testSql`DELETE FROM personas WHERE persona_id = ${alterPersonaId}`;
+      } else {
+        await testSql`DELETE FROM personas WHERE server_id = ${refs.serverId} AND persona_nickname = ${alterName}`;
+      }
+      await testSql`DELETE FROM persona_presets WHERE persona_preset_name = ${presetName}`;
+    }
+  });
+
   it("loadPersonaConfigRow returns the fixture persona_config row", async () => {
     const config = await personaRepository.loadPersonaConfig(refs.personaId);
     expect(config).not.toBeNull();

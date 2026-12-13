@@ -105,6 +105,7 @@ export interface VoiceMessageSynthesisResult {
   extension?: string;
   cleanedCaptionText?: string;
   errorKind?: VoiceSynthesisErrorKind;
+  providerStatus?: number;
   providerCode?: string;
   details?: string;
   // Raw provider status and response body kept off `attempts` because the voice tool returns `attempts` to the model.
@@ -220,6 +221,7 @@ async function synthesizeLocalVoiceMessage(
       extension: result.extension,
       cleanedCaptionText: result.cleanedCaptionText,
       errorKind: result.errorKind,
+      providerStatus: result.providerStatus,
       details: result.details || "Failed to generate voice message via local voice-design TTS server.",
       backendKey: "tts-voice-design",
     };
@@ -294,6 +296,7 @@ async function synthesizeLocalVoiceMessage(
       extension: result.extension,
       cleanedCaptionText: result.cleanedCaptionText,
       errorKind: result.errorKind,
+      providerStatus: result.providerStatus,
       details: result.details || "Failed to generate voice message via local TTS server.",
       backendKey: "tts-clone",
     };
@@ -323,6 +326,7 @@ async function synthesizeLocalVoiceMessage(
       extension: result.extension,
       cleanedCaptionText: result.cleanedCaptionText,
       errorKind: result.errorKind,
+      providerStatus: result.providerStatus,
       details: result.details || "Failed to generate voice message via OpenAI-compatible TTS server.",
       backendKey: "openai-compatible-tts",
     };
@@ -367,6 +371,7 @@ async function synthesizeElevenLabsMessage(
       result.errorKind === "voice_not_found" && request.source.kind === "elevenlabs" && target.owner.kind !== "personal"
         ? "request_failed"
         : result.errorKind,
+    providerStatus: result.success ? undefined : result.statusCode,
     details: result.details || "Failed to generate the ElevenLabs voice message.",
     providerDetail: result.success ? undefined : elevenLabsFailureDetail(result),
     backendKey: "elevenlabs",
@@ -392,6 +397,7 @@ async function synthesizeElevenLabsSample(
       success: false,
       backendKey: "elevenlabs",
       errorKind: error instanceof ElevenLabsCloneError ? error.errorKind : "invalid_request",
+      providerStatus: error instanceof ElevenLabsCloneError ? error.statusCode : undefined,
       providerDetail: error instanceof ElevenLabsCloneError ? error.providerDetail : undefined,
     };
   }

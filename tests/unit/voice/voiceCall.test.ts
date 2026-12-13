@@ -23,6 +23,7 @@ import {
   TextChannel,
   MessageFlags,
   PermissionFlagsBits,
+  RESTJSONErrorCodes,
   SnowflakeUtil,
   SlashCommandSubcommandBuilder,
   Status,
@@ -39,6 +40,7 @@ import {
 } from "discord.js";
 import { sendFetchProgressNotice } from "@/tools/fetchUrl/fetchProgressNotice";
 import { FetchUrlTool } from "@/tools/fetchUrl/fetchUrlTool";
+import * as searchCapabilities from "@/tools/webSearch/capabilities";
 import { WebSearchTool } from "@/tools/webSearch/webSearchTool";
 import { ReminderProcessor } from "@/timers/reminderProcessor";
 import { startScheduledWorkLanes, waitForScheduledWorkLanes } from "@/timers/scheduledWorkLanes";
@@ -48,6 +50,7 @@ import { RelayToVcTool } from "@/tools/functionCalls/relayToVcTool";
 import { HangUpTool } from "@/tools/functionCalls/hangUpTool";
 import { ManageTaskTool } from "@/tools/functionCalls/manageTaskTool";
 import { ManageMessageTool } from "@/tools/functionCalls/manageMessageTool";
+import * as taskNotices from "@/utils/discord/expandableEmbedNotice";
 import { ToolRegistry } from "@/tools/toolRegistry";
 import { getAvailableToolsForContext, getAvailableToolsWithMCP } from "@/tools/availability";
 import * as geminiLive from "@/providers/google/geminiLive";
@@ -237,6 +240,8 @@ async function voiceJoinFixture(
     diagnostics?: boolean;
     stay?: boolean;
     mode?: VoiceJoinMode;
+    peer?: { id: string; bot: boolean };
+    let_bot_cut_in?: boolean;
     realtimeStt?: true | "manual-setup";
     guildId?: string;
     clipOutput?: (request: ProviderStructuredJsonRequest) => unknown;
@@ -566,7 +571,8 @@ async function voiceJoinFixture(
   });
   const joinOptions = {
     getChannel: () => null,
-    getBoolean: (name: "diagnostics" | "stay") => options[name] ?? null,
+    getUser: () => options.peer ?? null,
+    getBoolean: (name: "diagnostics" | "stay" | "let_bot_cut_in") => options[name] ?? null,
     getString: () => options.mode ?? "default",
   };
   const run = () =>
@@ -689,6 +695,7 @@ async function voiceJoinFixture(
           client,
           options: {
             getChannel: () => target ?? null,
+            getUser: () => null,
             getBoolean: (name: "diagnostics" | "stay") => settings[name] ?? null,
             getString: () => settings.mode ?? "default",
           },
@@ -1827,6 +1834,39 @@ test("a departure during a reply gets its own spoken reaction, and the last depa
   clock.advance(1000);
   await waitForVoiceTurn(f.session);
   expect(generate).toHaveBeenCalledTimes(2);
+  await f.moveSpeaker(visitor, f.room);
+  clock.advance(1000);
+  await waitForVoiceTurn(f.session);
+  const welcome = generate.mock.calls[2][0];
+  expect(welcome.message.content).toBe("");
+  expect(JSON.stringify(welcome.injectedContextItems)).toContain(f.speaker.displayName);
+  expect(JSON.stringify(welcome.injectedContextItems)).toContain(visitor.displayName);
+});
+
+test("the next speaker's first reply includes the previous listener's departure after an empty room", async () => {
+  const clock = turnHoldClock(1000);
+  const f = await joinFromTextChannel();
+  const generate = spyOn(chat, "tomoriChat").mockImplementation(async (input) => {
+    await input.manualStreamingContextOverrides?.spokenTurn?.admit();
+    return "run";
+  });
+  await f.moveRoom(null);
+  clock.advance(1000);
+  expect(generate).not.toHaveBeenCalled();
+  const newcomer = await f.addSpeaker("444444444444444445", "Neri", { room: f.room });
+  await f.say(newcomer.user, "Who's here?");
+  await waitForVoiceTurn(f.session);
+  const [input] = generate.mock.calls[0];
+  expect(input.message.content).toBe("Who's here?");
+  const context = JSON.stringify(input.injectedContextItems);
+  expect(context).toContain(f.speaker.displayName);
+  expect(context).toContain(newcomer.displayName);
+  clock.advance(1000);
+  await waitForVoiceTurn(f.session);
+  expect(generate).toHaveBeenCalledTimes(1);
+  await f.say(newcomer.user, "Hello again.");
+  await waitForVoiceTurn(f.session);
+  expect(JSON.stringify(generate.mock.calls[1][0].injectedContextItems)).not.toContain(f.speaker.displayName);
 });
 
 test("an arrival during a reply waits for the next human turn and is welcomed once", async () => {
@@ -3072,6 +3112,117 @@ test("Live declines a server-funded join before opening either connection when q
   expect(fixture.quota).toHaveBeenCalledWith(fixture.persona.server_id, fixture.speaker.id);
 });
 
+test("Live executes only admitted voice tools and correlates results and cancellations on the socket", async () => {
+  const f = await voiceJoinFixture({
+    mode: "live",
+    withRoutes: false,
+    persona: createPersona({
+      config: { web_search_enabled: true, task_management_enabled: true, cross_channel_messaging_enabled: true },
+    }),
+  });
+  const search = new WebSearchTool();
+  spyOn(searchCapabilities, "resolveWebSearchToolCapabilities").mockResolvedValue({
+    categories: ["text"],
+    engineLabel: "DuckDuckGo",
+  });
+  const tools = [search, new HangUpTool(), new ManageTaskTool(), new InteractWithChannelTool(), new FetchUrlTool()];
+  spyOn(ToolRegistry, "getTool").mockImplementation((name) => tools.find((tool) => tool.name === name));
+  spyOn(geminiLive, "resolveLiveCredential").mockResolvedValue({
+    apiKey: "fixture",
+    ciphertext: Buffer.from("fixture"),
+    source: "personal",
+    serverId: f.persona.server_id,
+    userId: 1,
+  });
+  spyOn(credentialActivity, "loadCredentialActivityReferences").mockResolvedValue([]);
+  spyOn(credentialActivity, "recordCredentialRequestAttempt").mockResolvedValue(undefined);
+  const user = createUserRow({ user_disc_id: f.speaker.id });
+  spyOn(userCache, "getCachedUserRow").mockResolvedValue(user);
+  spyOn(userRepository, "loadByDiscordId").mockResolvedValue(user);
+  const add = spyOn(serverScheduleRepository, "addReminder").mockImplementation(async (input) =>
+    reminderSchema.parse({ ...input, reminder_id: 42 }),
+  );
+  spyOn(taskNotices, "sendTaskEmbedWithExpand").mockResolvedValue(undefined);
+  const responses: { id: string; response: { text?: string; error?: unknown } }[] = [];
+  let microphoneCommitted = false;
+  let declarations: { name: string; parameters?: { properties: object } }[] = [];
+  let receive!: (message: object) => void;
+  class Socket {
+    static OPEN = 1;
+    readyState = 1;
+    bufferedAmount = 0;
+    onopen?: () => void;
+    onmessage?: (event: MessageEvent) => void;
+    constructor() {
+      receive = (message) => this.onmessage?.(new MessageEvent("message", { data: JSON.stringify(message) }));
+      queueMicrotask(() => this.onopen?.());
+    }
+    send(raw: string) {
+      const message = JSON.parse(raw);
+      if (message.setup) {
+        declarations = message.setup.tools[0].functionDeclarations;
+        queueMicrotask(() => receive({ setupComplete: {} }));
+      }
+      if (message.realtimeInput?.activityEnd) microphoneCommitted = true;
+      if (message.toolResponse) responses.push(...message.toolResponse.functionResponses);
+    }
+    close() {
+      this.readyState = 3;
+    }
+  }
+  Object.defineProperty(globalThis, "WebSocket", { value: Socket });
+  await f.run();
+  expect(declarations.map((tool) => tool.name).sort()).toEqual(tools.map((tool) => tool.name).sort());
+  expect(declarations.find((tool) => tool.name === "manage_task")?.parameters?.properties).not.toHaveProperty(
+    "target_user",
+  );
+  const request = (id: string, name: string, args = {}) =>
+    receive({ toolCall: { functionCalls: [{ id, name, args }] } });
+  request("early", "hang_up");
+  await waitForStt(() => responses.some((response) => response.id === "early" && !!response.response.error));
+  await f.say(f.speaker.user, "Remind me to water the fern in twenty minutes");
+  request("invalid", "manage_task", { minutes_from_now: 20, target_user: "Bau" });
+  await waitForStt(() => responses.some((response) => response.id === "invalid" && !!response.response.error));
+  expect(add).not.toHaveBeenCalled();
+  request("reminder", "manage_task", { reminder_purpose: "Water the fern", minutes_from_now: 20 });
+  await waitForStt(() => responses.some((response) => response.id === "reminder" && !!response.response.text));
+  expect(add.mock.calls[0]?.[0]).toMatchObject({ channel_disc_id: f.room.id, user_discord_id: f.speaker.id });
+  request("unknown", "manage_message", { action: "delete" });
+  await waitForStt(() => responses.some((response) => response.id === "unknown" && !!response.response.error));
+  const started = Promise.withResolvers<AbortSignal>();
+  const searching = spyOn(search, "execute")
+    .mockImplementationOnce(async (_args, context) => {
+      const signal = context.abortSignal;
+      if (!signal) throw new Error("Missing call signal");
+      started.resolve(signal);
+      await new Promise<void>((resolve) => signal.addEventListener("abort", () => resolve(), { once: true }));
+      return { success: true, data: { summary: "obsolete" } };
+    })
+    .mockResolvedValue({ success: true, data: { summary: "amber" } });
+  request("cancelled", "web_search", { query: "fern" });
+  const signal = await started.promise;
+  receive({ toolCallCancellation: { ids: ["cancelled"] } });
+  expect(signal.aborted).toBe(true);
+  const session = getVoiceSession(guildId);
+  if (!session) throw new Error("Live session missing");
+  const speech = encodeVoicePcmToOpusFrames(Int16Array.from({ length: 960 * 12 }, (_, i) => 8000 * Math.sin(i / 40)));
+  emitMicrophonePackets(session, f.speaker.id, speech);
+  await waitForStt(() => microphoneCommitted);
+  request("lookup", "web_search", { query: "lantern" });
+  await waitForStt(() => responses.some((response) => response.id === "lookup" && response.response.text === "amber"));
+  expect(responses.some((response) => response.id === "cancelled")).toBe(false);
+  f.persona.config.web_search_enabled = false;
+  request("disabled", "web_search", { query: "fern" });
+  await waitForStt(() => responses.some((response) => response.id === "disabled" && !!response.response.error));
+  expect(searching).toHaveBeenCalledTimes(2);
+  user.personal_deliberate_tool_mode = "on";
+  request("unmatched", "hang_up");
+  await waitForStt(() => responses.some((response) => response.id === "unmatched" && !!response.response.error));
+  await f.say(f.speaker.user, "Please hang up");
+  request("end", "hang_up");
+  await waitForStt(() => getVoiceSession(guildId) === undefined);
+});
+
 test("Live diagnostics require room attachment permission before contacting Google", async () => {
   const fixture = await voiceJoinFixture({ mode: "live", diagnostics: true, withRoutes: false });
   fixture.deniedPermissions.add(PermissionFlagsBits.AttachFiles);
@@ -3082,6 +3233,18 @@ test("Live diagnostics require room attachment permission before contacting Goog
   );
   expect(credential).not.toHaveBeenCalled();
   expect(fixture.sockets).toHaveLength(0);
+});
+
+test.each([
+  { mode: "default", peer: { id: "444444444444444444", bot: false }, issue: "invalid_peer" },
+  { mode: "minimal", peer: { id: "444444444444444449", bot: true }, issue: "invalid_peer" },
+  { mode: "live", peer: { id: "444444444444444445", bot: true }, issue: "live_turn_options" },
+  { mode: "live", let_bot_cut_in: true, issue: "live_turn_options" },
+] as const)("declines unsupported voice join options before warm-up (%o)", async (options) => {
+  const fixture = await voiceJoinFixture(options);
+  await fixture.run();
+  expect(JSON.stringify(fixture.calls)).toContain(localizedCopy("en-US", `commands.voice.join.${options.issue}`));
+  expect(fixture.transport).not.toHaveBeenCalled();
 });
 
 test("Live declines stay before contacting Google", async () => {
@@ -3100,9 +3263,23 @@ test.each([
   "the shard disconnects",
   "privacy changes",
   "the payer changes",
+  "Gemini reports quota exhaustion",
+  "Gemini reports quota exhaustion and the caller has DMs closed",
 ] as const)("Live streams admitted turns and closes when %s", async (reason) => {
   const diagnostics = reason === "the caller uses leave" || reason === "the shard disconnects";
+  const providerFailure = reason.startsWith("Gemini");
+  const dmsClosed = reason === "Gemini reports quota exhaustion and the caller has DMs closed";
   const fixture = await voiceJoinFixture({ mode: "live", withRoutes: false, diagnostics });
+  const dmSend = mock(async (_payload: MessageCreateOptions) => {
+    if (dmsClosed)
+      throw Object.assign(new Error("DMs closed"), { code: RESTJSONErrorCodes.CannotSendMessagesToThisUser });
+    return { delete: mock(async () => {}) };
+  });
+  spyOn(fixture.speaker.user, "createDM").mockResolvedValue({
+    id: "777777777777777777",
+    client: fixture.client,
+    send: dmSend,
+  } as unknown as DMChannel);
   const key = {
     apiKey: "fixture-google",
     ciphertext: Buffer.from("fixture"),
@@ -3131,6 +3308,9 @@ test.each([
       if (!server.upgrade(request)) return new Response(null, { status: 400 });
     },
     websocket: {
+      open(socket) {
+        socket.subscribe("live-quota");
+      },
       message(socket, raw) {
         const message = JSON.parse(raw.toString()) as (typeof received)[number];
         received.push(message);
@@ -3256,6 +3436,8 @@ test.each([
     else if (reason === "the shard disconnects") {
       Object.assign(fixture.room.guild, { shardId: 0 });
       fixture.client.emit(Events.ShardReconnecting, 0);
+    } else if (providerFailure) {
+      provider.publish("live-quota", JSON.stringify({ error: { code: 429, message: "Private Gemini error" } }));
     } else {
       payer.mockResolvedValue(null);
       emitMicrophonePackets(session, fixture.speaker.id, speech);
@@ -3264,6 +3446,14 @@ test.each([
     expect(received).toHaveLength(before);
     expect(getVoiceSession(guildId)).toBeUndefined();
     expect(session.player.state.status).toBe(AudioPlayerStatus.Idle);
+    if (providerFailure) {
+      const copy = localizedCopy("en-US", "commands.voice.turn.live_quota");
+      await waitForStt(() => dmSend.mock.calls.length > 0 && (!dmsClosed || fixture.send.mock.calls.length > 1));
+      expect(dmSend.mock.calls.map(([body]) => noticeText(body))).toEqual([copy]);
+      expect(fixture.send.mock.calls.flatMap(([body]) => noticeText(body) ?? [])).toEqual(dmsClosed ? [copy] : []);
+    } else {
+      expect(dmSend).not.toHaveBeenCalled();
+    }
     const files = fixture.send.mock.calls.flatMap(([body]) => body.files ?? []);
     if (!diagnostics) {
       expect(files).toHaveLength(0);
@@ -3327,6 +3517,82 @@ test.each([
   } finally {
     await provider.stop(true);
   }
+});
+
+test.each([
+  "disabled",
+  "succeeds",
+  "fails",
+] as const)("a personal transcription quota failure notifies after server fallback %s", async (fallback) => {
+  const fixture = await joinFromTextChannel();
+  const { session, speaker, send, transport, client } = fixture;
+  const second = await fixture.addSpeaker("444444444444444445", "Bau");
+  const userId = 29;
+  const user = createUserRow({ user_id: userId, user_disc_id: second.id });
+  spyOn(userCache, "getCachedUserRow").mockImplementation(async (id) => (id === second.id ? user : null));
+  spyOn(speechRepo, "loadSpeechRoutingPolicy").mockResolvedValue({
+    serverAllowed: true,
+    fallbackEnabled: fallback !== "disabled",
+  });
+  spyOn(speechRepo, "loadHostedTranscriptionSelections").mockResolvedValue({
+    personal: {
+      model: transcriptionModelSchema.parse({
+        transcription_model_id: 1,
+        provider: "openrouter",
+        codename: "openai/whisper-large-v3-turbo",
+      }),
+      owner: { kind: "personal", ownerId: userId },
+      credentialId: 1,
+      credentialRevision: 1,
+      credentialProvider: "openrouter",
+      apiKey: Buffer.from("fixture-ciphertext"),
+      keyVersion: 1,
+    },
+    server: null,
+  });
+  spyOn(crypto, "decryptApiKey").mockResolvedValue("fixture-stt-key");
+  spyOn(credentialActivity, "loadCredentialActivityReferences").mockResolvedValue([]);
+  stubGlobalFetch(async () => new Response("Private provider payload", { status: 429 }));
+  transport.mockImplementation(async () =>
+    fallback === "succeeds" ? Response.json({ text: "" }) : new Response(null, { status: 429 }),
+  );
+  const joinerDm = spyOn(speaker.user, "createDM");
+  const dm = mock(async (_payload: MessageCreateOptions) => ({ delete: mock(async () => {}) }));
+  spyOn(second.user, "createDM").mockResolvedValue({
+    id: "777777777777777777",
+    client,
+    send: dm,
+  } as unknown as DMChannel);
+  send.mockClear();
+  for (let index = 0; index < 2; index++) {
+    await session.onSegment?.({ userId: second.id, ...voiceSegmentAudio() });
+    await waitForVoiceTurn(session);
+  }
+  const notice = localizedCopy("en-US", "commands.voice.turn.stt_quota");
+  expect(dm.mock.calls.map(([body]) => noticeText(body))).toEqual(fallback === "disabled" ? [notice] : []);
+  expect(send.mock.calls.flatMap(([body]) => noticeText(body) ?? [])).toEqual(fallback === "fails" ? [notice] : []);
+  expect(joinerDm).not.toHaveBeenCalled();
+  expect(getVoiceSession(guildId)).toBe(session);
+});
+
+test("a reply provider rate limit warns once and keeps the call open", async () => {
+  const { session, speaker, say, send, stream } = await textInCallFixture();
+  stream.mockResolvedValue({
+    status: "error",
+    providerFailureReported: true,
+    data: { type: "rate_limit", code: "429", message: "Private provider payload", retryable: true },
+  });
+  send.mockClear();
+
+  for (const text of ["Where are we?", "Can you hear me?"]) {
+    await say(speaker.user, text);
+    await waitForVoiceTurn(session);
+  }
+
+  expect(send.mock.calls.flatMap(([body]) => noticeText(body) ?? [])).toEqual([
+    localizedCopy("en-US", "commands.voice.turn.text_quota"),
+  ]);
+  expect(getVoiceSession(guildId)).toBe(session);
 });
 
 test("voice join requires a mode and makes stay optional", () => {
@@ -4093,6 +4359,35 @@ test("a continuation discards the early reply and its quota reservation", async 
   expect(report.attachment.toString("utf8")).not.toContain(discardedText);
 });
 
+test("early replies shorten only eligible pauses and leave two ordinary turns between attempts", async () => {
+  const { session, speaker, transport } = await joinFromTextChannel({ let_bot_cut_in: true });
+  const clock = turnHoldClock(450);
+  spyOn(userCache, "getCachedUserRow").mockResolvedValue(createUserRow());
+  spyOn(Math, "random").mockReturnValue(0.1);
+  const generate = spyOn(chat, "tomoriChat").mockImplementation(async (input) => {
+    await input.manualStreamingContextOverrides?.spokenTurn?.admit();
+    return "run";
+  });
+  for (const [text, hold] of [
+    ["Give me a sec", 10000],
+    ["I was going to", 2500],
+    ["That sounds familiar", 450],
+    ["I found another", 700],
+    ["That one is mine", 700],
+    ["I agree with that", 450],
+  ] as const) {
+    transport.mockResolvedValueOnce(Response.json({ text }));
+    await session.onSegment?.({ userId: speaker.id, ...voiceSegmentAudio() });
+    await waitForStt(() => generate.mock.lastCall?.[0].message.content === text);
+    clock.advance(hold - 1);
+    await Bun.sleep(0);
+    expect(session.history.some((entry) => entry.content === text)).toBe(false);
+    clock.advance(1);
+    await waitForVoiceTurn(session);
+    expect(session.history.at(-1)?.content).toBe(text);
+  }
+});
+
 test("a neutral turn generates during the hold and plays the same reply at commit", async () => {
   const { session, speaker, transport, send } = await joinFromTextChannel({ diagnostics: true });
   const clock = turnHoldClock(400);
@@ -4345,6 +4640,74 @@ test.each([false, true])("speech restarts an unheard reply with one answer (anot
   expect(session.history.map(({ content }) => content)).toEqual([...turns, "Use the east entrance."]);
   expect(session.history[0]?.id).toBe(originalId);
   expect(caption.mock.calls.map((call) => call[3])).toEqual(["What's the address?", "Which entrance?"]);
+});
+
+test.each([
+  { text: "I meant the", delay: 300, roll: 0.24, plays: true },
+  { text: "そうじゃなくて、その", delay: 200, roll: 0.24, plays: true },
+  { text: "I meant the", delay: 300, roll: 0.25, plays: false },
+  { text: "The one with", delay: 300, roll: 0, plays: false, resumes: true },
+  { text: "Hold on", delay: 300, roll: 0, plays: false },
+])("a cut-in gets one chance at a listening sound ($text, roll $roll)", async ({
+  text,
+  delay,
+  roll,
+  plays,
+  resumes,
+}) => {
+  const { session, speaker, transport, say } = await joinFromTextChannel({
+    mode: "minimal",
+    clipOutput: () => ({ en: ["mm"], ja: ["うん"] }),
+  });
+  await waitForStt(() => session.clips.preparation.kept === 2);
+  const trailingSilenceMs = 80;
+  const clock = turnHoldClock(delay, delay - trailingSilenceMs);
+  spyOn(userCache, "getCachedUserRow").mockResolvedValue(createUserRow());
+  transport.mockImplementation(async (input) =>
+    String(input).endsWith("/transcriptions")
+      ? Response.json({ text })
+      : new Response(new Uint8Array(createSpeechWav(0.8)), { headers: { "content-type": "audio/wav" } }),
+  );
+  spyOn(chat, "tomoriChat").mockImplementation(async ({ manualStreamingContextOverrides }) => {
+    const spoken = manualStreamingContextOverrides?.spokenTurn;
+    if (spoken && (await spoken.admit())) spoken.textTap("The path follows the river.", true);
+    return "run";
+  });
+  const packets = spyOn(session.connection, "prepareAudioPacket");
+  await say(speaker.user, "Tell me a story.");
+  await waitForStt(
+    () => packets.mock.calls.filter(([packet]) => !packet.equals(Buffer.from([0xf8, 0xff, 0xfe]))).length >= 3,
+  );
+  const play = spyOn(session.player, "play");
+  const random = spyOn(Math, "random").mockReturnValue(roll);
+  clock.advance(500);
+  const audio = voiceSegmentAudio();
+  clock.advance(trailingSilenceMs);
+  await session.onSegment?.({
+    userId: speaker.id,
+    ...audio,
+    lastPacketAt: performance.now(),
+    trailingSilenceFrames: trailingSilenceMs / 20,
+  });
+  const history = [...session.history];
+  clock.advance(delay - trailingSilenceMs - 1);
+  await Bun.sleep(0);
+  expect(play).not.toHaveBeenCalled();
+  if (resumes) microphoneTurn(session, speaker.id, 8);
+  clock.advance(1);
+  if (plays) {
+    await waitForStt(() => play.mock.calls.length > 0 && session.player.state.status === AudioPlayerStatus.Playing);
+    expect(session.history).toEqual(history);
+  } else {
+    await Bun.sleep(0);
+    expect(play).not.toHaveBeenCalled();
+    random.mockReturnValue(0);
+    transport.mockResolvedValueOnce(Response.json({ text: "I was thinking, um" }));
+    await session.onSegment?.({ userId: speaker.id, ...voiceSegmentAudio() });
+    clock.advance(delay);
+    await Bun.sleep(0);
+    expect(play).not.toHaveBeenCalled();
+  }
 });
 
 test("the third consecutive cut-in by one speaker plays a cached reaction before the answer", async () => {
@@ -4928,6 +5291,38 @@ test("the personal memory setting prevents post-call personal reads and writes",
   expect(personalMemoryRepository.loadForUserLineage).not.toHaveBeenCalled();
   expect(fixture.savePersonal).not.toHaveBeenCalled();
   expect(fixture.saveServer).toHaveBeenCalledTimes(1);
+});
+
+test.each([false, true])("only the selected peer can speak to the bot (already in room: %p)", async (present) => {
+  const peer = { id: "444444444444444445", bot: true };
+  const clock = voiceRoomClock();
+  const fixture = await voiceJoinFixture({ peer });
+  if (present) await fixture.addSpeaker(peer.id, "Neri", { bot: true });
+  await fixture.run();
+  const session = getVoiceSession(guildId);
+  if (!session) throw new Error("Expected an active session");
+  if (!present) await fixture.addSpeaker(peer.id, "Neri", { bot: true });
+  const other = await fixture.addSpeaker("444444444444444446", "Bau", { bot: true });
+  const self = fixture.client.user;
+  if (!self) throw new Error("Expected a connected client");
+  for (const id of [other.id, self.id]) {
+    session.connection.receiver.speaking.emit("start", id);
+    expect(session.connection.receiver.subscriptions.has(id)).toBe(false);
+  }
+  spyOn(userCache, "getCachedUserRow").mockResolvedValue(null);
+  const line = "Did someone invite me?";
+  fixture.transport.mockResolvedValueOnce(Response.json({ text: line }));
+  const generate = spyOn(chat, "tomoriChat").mockImplementation(async (input) => {
+    await input.manualStreamingContextOverrides?.spokenTurn?.admit();
+    return "run";
+  });
+  microphoneTurn(session, peer.id);
+  await waitForStt(() => generate.mock.calls.length > 0);
+  await waitForVoiceTurn(session);
+  expect(session.history.at(-1)).toMatchObject({ authorId: peer.id, content: line });
+  await fixture.moveRoom(null);
+  clock.advance(300_000);
+  expect(getVoiceSession(guildId)).toBeUndefined();
 });
 
 test("a silent member keeps the call open and returning resets the empty-room countdown", async () => {
@@ -6173,6 +6568,7 @@ test.each([
 
 test("missing settings and caption permissions are listed together with no provider requests", async () => {
   const fixture = await voiceJoinFixture({ transcripts: true, withRoutes: false, captionsAllowed: false });
+  spyOn(geminiLive, "hasLiveCredential").mockResolvedValue(false);
   await fixture.dispatchJoin();
   const reply = JSON.stringify(fixture.calls);
   for (const issue of ["bot_caption_permissions", "text_model", "stt_model", "speech_model"]) {
@@ -6183,11 +6579,51 @@ test("missing settings and caption permissions are listed together with no provi
   expect(fixture.sendPayload).not.toHaveBeenCalled();
 });
 
+test.each([
+  { situation: "solo with Google", mode: "default", key: true, expected: "setup_live_try" },
+  { situation: "solo without Google", mode: "minimal", key: false, expected: "live_key" },
+  { situation: "group", mode: "default", key: true, expected: "setup_live_solo" },
+  { situation: "missing room permission", mode: "minimal", key: true, expected: "bot_voice_permissions" },
+] as const)("voice setup advice accounts for $situation", async ({ situation, mode, key, expected }) => {
+  const fixture = await voiceJoinFixture({ mode, withRoutes: false, persona: createPersona() });
+  const liveCredential = spyOn(geminiLive, "hasLiveCredential").mockResolvedValue(key);
+  if (situation === "group") await fixture.addSpeaker("444444444444444445", "Mirri");
+  if (situation === "missing room permission") fixture.deniedPermissions.add(PermissionFlagsBits.Speak);
+
+  await fixture.run();
+
+  const reply = JSON.stringify(fixture.calls.at(-1));
+  for (const issue of ["setup_title", "setup_pipeline_heading", "speech_voice", expected]) {
+    expect(reply).toMatch(localizedProse("en-US", `commands.voice.join.${issue}`));
+  }
+  if (situation === "missing room permission") {
+    expect(reply).not.toMatch(localizedProse("en-US", "commands.voice.join.setup_live_heading"));
+    expect(liveCredential).not.toHaveBeenCalled();
+  } else {
+    expect(reply).toMatch(localizedProse("en-US", "commands.voice.join.setup_live_heading"));
+    expect(reply).toMatch(localizedProse("en-US", "commands.voice.join.setup_live_voice"));
+  }
+  if (expected !== "setup_live_try") {
+    expect(reply).not.toMatch(localizedProse("en-US", "commands.voice.join.setup_live_try"));
+  }
+  expect(fixture.sockets).toHaveLength(0);
+});
+
 test("every locale resolves the voice setup warning and has its own shared setting labels", () => {
   const warning = "commands.voice.join.bot_caption_permissions";
   expectForEveryLocale((locale) => {
     const expectedLocale = hasLocaleKey(locale, warning) ? locale : "en-US";
     expect(localizer(locale, warning)).toBe(localizedCopy(expectedLocale, warning));
+    for (const key of [
+      "setup_title",
+      "setup_live_heading",
+      "setup_live_try",
+      "setup_live_solo",
+      "setup_live_voice",
+      "setup_pipeline_heading",
+    ]) {
+      expect(localizedCopy(locale, `commands.voice.join.${key}`)).toBeTruthy();
+    }
     expect(localizedCopy(locale, "commands.capabilities.manage.voicemessage_option")).toBeTruthy();
     expect(localizedCopy(locale, "commands.config.panel.speech_transcripts_description")).toBeTruthy();
   });
@@ -6586,8 +7022,11 @@ test("a failed repeat join preserves the existing session and spends no provider
   expect(send).not.toHaveBeenCalled();
 });
 
-test.each(["commit", "continue"] as const)("queued spoken text waits for the hold (%s)", async (outcome) => {
-  const { session, room, sendPayload, speaker, client, quota } = await joinFromTextChannel({ transcripts: true });
+test.each(["commit", "continue", "peer"] as const)("queued spoken text waits for the hold (%s)", async (outcome) => {
+  const peer = outcome === "peer" ? { id: "444444444444444445", bot: true } : undefined;
+  const fixture = await joinFromTextChannel({ transcripts: true, peer });
+  const { session, room, sendPayload, client, quota } = fixture;
+  const speaker = peer ? await fixture.addSpeaker(peer.id, "Neri", { bot: true }) : fixture.speaker;
   const reservation = { quotaDate: "2026-01-01", userCounted: true, serverwidePeriodStart: null };
   quota.mockResolvedValueOnce({ allowed: true, reservation });
   const releaseQuota = spyOn(textQuota, "releaseTextQuota").mockResolvedValue(undefined);
@@ -7214,9 +7653,12 @@ test.each([true, false])("voice turns use only the call chat with transcripts=%p
       expect(synthesis).toHaveLength(3);
       replyUnavailable = false;
       const unheardInput = "Please read the shipping label.";
-      transport.mockResolvedValueOnce(new Response(null, { status: 503 }));
+      transport.mockResolvedValueOnce(new Response(null, { status: 429 }));
       await fixture.say(speaker.user, unheardInput);
       await waitForVoiceTurn(session);
+      expect(noticeText(fixture.sendDestination.mock.calls.at(-1)?.[0])).toBe(
+        localizedCopy("en-US", "commands.voice.turn.speech_quota"),
+      );
       expect(store).toHaveBeenCalledTimes(2);
       const privateInput = "This reply was interrupted by a moderation change.";
       revokeDuringSynthesis = true;
