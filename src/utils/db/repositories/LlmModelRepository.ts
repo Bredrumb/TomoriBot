@@ -1478,22 +1478,19 @@ class LlmModelRepository {
   }
 
   async isLlmStillReferenced(llmId: number): Promise<boolean> {
+    const ref = [{ type: "llm", id: llmId }];
+    const stringIdRef = [{ type: "llm", id: String(llmId) }];
     const [row] = await sql<Array<{ in_use: boolean }>>`
       SELECT EXISTS (
         SELECT 1 FROM server_model_configs
         WHERE llm_id = ${llmId}
            OR vision_llm_id = ${llmId}
-           OR COALESCE(fallback_llm_ids, '[]'::JSONB) @> jsonb_build_array(${llmId})
+           OR fallback_llm_ids @> ${[llmId]}::jsonb
+           OR fallback_llm_ids @> ${[String(llmId)]}::jsonb
         UNION ALL
         SELECT 1 FROM server_chat_configs
-        WHERE EXISTS (
-              SELECT 1 FROM jsonb_array_elements(
-                CASE WHEN jsonb_typeof(COALESCE(server_chat_configs.fallback_model_refs, '[]'::JSONB)) = 'array'
-                  THEN COALESCE(server_chat_configs.fallback_model_refs, '[]'::JSONB)
-                  ELSE '[]'::JSONB END
-              ) AS ref
-              WHERE ref ->> 'type' = 'llm' AND ref ->> 'id' = ${String(llmId)}
-           )
+        WHERE fallback_model_refs @> ${ref}::jsonb
+           OR fallback_model_refs @> ${stringIdRef}::jsonb
         UNION ALL
         SELECT 1 FROM persona_configs WHERE llm_id = ${llmId}
         UNION ALL
@@ -1502,28 +1499,16 @@ class LlmModelRepository {
         SELECT 1 FROM saved_provider_configs
         WHERE llm_id = ${llmId}
            OR vision_llm_id = ${llmId}
-           OR EXISTS (
-              SELECT 1 FROM jsonb_array_elements(
-                CASE WHEN jsonb_typeof(COALESCE(saved_provider_configs.fallback_model_refs, '[]'::JSONB)) = 'array'
-                  THEN COALESCE(saved_provider_configs.fallback_model_refs, '[]'::JSONB)
-                  ELSE '[]'::JSONB END
-              ) AS ref
-              WHERE ref ->> 'type' = 'llm' AND ref ->> 'id' = ${String(llmId)}
-           )
+           OR fallback_model_refs @> ${ref}::jsonb
+           OR fallback_model_refs @> ${stringIdRef}::jsonb
         UNION ALL
         SELECT 1 FROM user_saved_provider_configs
         WHERE llm_id = ${llmId}
            OR vision_llm_id = ${llmId}
         UNION ALL
         SELECT 1 FROM user_personalization_configs
-        WHERE EXISTS (
-              SELECT 1 FROM jsonb_array_elements(
-                CASE WHEN jsonb_typeof(user_personalization_configs.fallback_model_refs) = 'array'
-                  THEN user_personalization_configs.fallback_model_refs
-                  ELSE '[]'::JSONB END
-              ) AS ref
-              WHERE ref ->> 'type' = 'llm' AND ref ->> 'id' = ${String(llmId)}
-           )
+        WHERE fallback_model_refs @> ${ref}::jsonb
+           OR fallback_model_refs @> ${stringIdRef}::jsonb
       ) AS in_use
     `;
     return Boolean(row?.in_use);

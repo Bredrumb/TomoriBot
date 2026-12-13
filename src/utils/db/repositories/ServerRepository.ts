@@ -1940,7 +1940,6 @@ class ServerRepository implements IRepository<ServerExportShape> {
 
   private async sqlUpsertChatConfigs(serverId: number, row: ServerChatConfigsRow): Promise<void> {
     const logitBiasesJson = JSON.stringify(row.llm_logit_biases);
-    const fallbackRefsJson = JSON.stringify(row.fallback_model_refs);
     await sql`
       INSERT INTO server_chat_configs (
         server_id, humanizer_streaming_enabled, humanizer_pacing_enabled,
@@ -1963,7 +1962,7 @@ class ServerRepository implements IRepository<ServerExportShape> {
         ${sql.array(row.llm_stop_strings, "TEXT")}, ${row.llm_stop_speaker_pattern_enabled},
         ${row.llm_max_output_tokens}, ${row.llm_top_p}, ${row.llm_top_k},
         ${row.llm_frequency_penalty}, ${row.llm_presence_penalty}, ${row.llm_min_p},
-        ${logitBiasesJson}::JSONB, ${fallbackRefsJson}::JSONB
+        ${logitBiasesJson}::JSONB, ${row.fallback_model_refs}
       )
       ON CONFLICT (server_id) DO UPDATE SET
         humanizer_streaming_enabled      = EXCLUDED.humanizer_streaming_enabled,
