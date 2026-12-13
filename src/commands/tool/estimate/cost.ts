@@ -1281,7 +1281,7 @@ export async function execute(
           titleKey: "commands.tool.estimate.cost.title",
           descriptionKey: "commands.tool.estimate.cost.live_estimate_failed_description",
           descriptionVars: { model: escapeMarkdown(llm.llm_codename) },
-          color: ColorCode.INFO,
+          color: ColorCode.ERROR,
         },
         MessageFlags.Ephemeral,
       );
