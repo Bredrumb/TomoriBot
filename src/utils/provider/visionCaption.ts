@@ -1,3 +1,5 @@
+import { customTextUrl, readTextRequestFormat } from "@/utils/provider/customTextEndpointSupport";
+import { callCustomText, extractCustomResponseText } from "@/providers/custom/customOpenAICompatibleUtils";
 import {
   getProviderContentRejectionCode,
   providerContentRejectionSchema,
@@ -15,7 +17,11 @@ import {
 import { GoogleGenAI, type Part } from "@google/genai";
 import { llmModelRepo } from "@/utils/db/repositories";
 import { redactLogString } from "@/utils/misc/logger";
-import { getResolvedCapabilityModelId, resolveCapabilityCredentials } from "@/utils/provider/credentialResolver";
+import {
+  getResolvedCapabilityModelId,
+  resolveCapabilityCredentials,
+  type ResolvedCredentials,
+} from "@/utils/provider/credentialResolver";
 import { isCustomProvider } from "@/utils/provider/customProviderUtils";
 import { normalizeProviderName } from "@/utils/provider/providerInfoRegistry";
 import { toDeepseekApiModelName } from "@/providers/deepseek/deepseekShared";
@@ -31,7 +37,7 @@ import {
 import { createVertexClient, parseVertexCompositeKey } from "@/providers/vertex/vertexClient";
 import { createVertexexpressClient } from "@/providers/vertexexpress/vertexexpressClient";
 import type { LlmRow } from "@/types/db/schema";
-import { normalizeProviderUsage, type TokenUsage } from "@/utils/text/tokenEstimate";
+import { normalizeProviderUsage } from "@/utils/text/tokenEstimate";
 import { readOpenRouterLimitError } from "@/providers/openrouter/openrouterLimit";
 import { fetchWithProviderRequest } from "@/utils/provider/providerRequestHook";
 
@@ -159,7 +165,7 @@ export async function analyzeImageWithVisionModel(input: {
 
   try {
     const text = await withProviderUsageContext(creds.usageContext, async () =>
-      dispatchVisionRequest(provider, creds.provider, creds.apiKey, model, input.image, input.prompt, signal, creds),
+      dispatchVisionRequest(provider, model, input.image, input.prompt, signal, creds),
     );
     if (!text.trim()) {
       return { ok: false, provider, model, failure: { reason: "empty_response" } };
@@ -203,7 +209,7 @@ export async function analyzeImageWithVisionModel(input: {
       toolFailure,
       failure: {
         reason: "request_failed",
-        detail: error instanceof Error ? error.message : String(error),
+        detail: creds.customEndpoint ? undefined : detail,
       },
     };
   }
@@ -218,8 +224,6 @@ class UnsupportedVisionProviderError extends Error {
 
 async function dispatchVisionRequest(
   provider: string,
-  rawProvider: string,
-  apiKey: string,
   model: string,
   image: VisionImage,
   prompt: string,
@@ -227,28 +231,21 @@ async function dispatchVisionRequest(
   creds: Awaited<ReturnType<typeof resolveCapabilityCredentials>>,
 ): Promise<string> {
   if (GOOGLE_SDK_PROVIDERS.has(provider)) {
-    return await callGoogleSdkVision(provider, apiKey, model, image, prompt, signal);
+    return await callGoogleSdkVision(provider, creds.apiKey, model, image, prompt, signal);
   }
 
   if (provider === "anthropic") {
-    return await callAnthropicVision(apiKey, model, image, prompt, signal);
+    return await callAnthropicVision(creds.apiKey, model, image, prompt, signal);
   }
 
-  // Pass rawProvider (custom:<id>) rather than canonical custom so resolveChatCompletionsUrl keeps the connection ID.
-  const endpointUrl = resolveChatCompletionsUrl(rawProvider, creds.customEndpoint?.endpoint_url ?? null);
-  if (!endpointUrl) {
-    throw new UnsupportedVisionProviderError(provider);
-  }
-
-  return await callOpenAiCompatibleVision(
-    apiKey,
+  return await callOpenAiCompatibleVision({
+    creds,
     model,
-    endpointUrl,
-    image,
+    images: [image],
     prompt,
     signal,
-    createProviderUsageRecorder(creds.usageContext, model),
-  );
+    maxTokens: resolveVisionCaptionMaxOutputTokens(),
+  });
 }
 
 // Provider must be the stored name without prior canonicalization, because custom endpoints use custom:<connectionId>
@@ -260,7 +257,7 @@ export function resolveChatCompletionsUrl(provider: string, customEndpointUrl?: 
   if (isCustomProvider(provider)) {
     const url = customEndpointUrl?.trim();
     if (!url) return null;
-    return url.endsWith("/chat/completions") ? url : `${url.replace(/\/$/, "")}/chat/completions`;
+    return customTextUrl(url, "chat-completions");
   }
 
   return null;
@@ -350,15 +347,40 @@ async function callAnthropicVision(
   return text;
 }
 
-export async function callOpenAiCompatibleVision(
-  apiKey: string,
-  model: string,
-  endpointUrl: string,
-  image: VisionImage,
-  prompt: string,
-  signal: AbortSignal,
-  onUsage?: (usage: TokenUsage) => void,
-): Promise<string> {
+export async function callOpenAiCompatibleVision(input: {
+  creds: Pick<ResolvedCredentials, "provider" | "apiKey" | "customEndpoint" | "usageContext">;
+  model: string;
+  images: Array<VisionImage & { label?: string }>;
+  prompt: string;
+  signal?: AbortSignal;
+  maxTokens: number;
+}): Promise<string> {
+  const { creds, model, images, prompt, signal, maxTokens } = input;
+  const { apiKey, customEndpoint } = creds;
+  const onUsage = createProviderUsageRecorder(creds.usageContext, model);
+  const requestContent = [
+    { type: "text", text: prompt },
+    ...images.flatMap((image) => [
+      ...(image.label ? [{ type: "text", text: `${image.label}:` }] : []),
+      { type: "image_url", image_url: { url: `data:${image.mimeType};base64,${image.data}` } },
+    ]),
+  ];
+  const body = { model, messages: [{ role: "user", content: requestContent }], max_tokens: maxTokens };
+  if (customEndpoint && readTextRequestFormat(customEndpoint) === "responses") {
+    const result = await callCustomText({
+      endpointUrl: customEndpoint.endpoint_url,
+      textRequestFormat: "responses",
+      apiKey,
+      abortSignal: signal,
+      logLabel: "Custom vision",
+      onUsage,
+      body,
+    });
+    if (!result.success) throw new Error(`HTTP ${result.error.status}: ${result.error.errorBody}`);
+    return extractCustomResponseText(result.data.choices?.[0]?.message?.content);
+  }
+  const endpointUrl = resolveChatCompletionsUrl(creds.provider, customEndpoint?.endpoint_url);
+  if (!endpointUrl) throw new UnsupportedVisionProviderError(creds.provider);
   const response = await fetchWithProviderRequest(
     endpointUrl,
     {
@@ -368,19 +390,7 @@ export async function callOpenAiCompatibleVision(
         Authorization: `Bearer ${apiKey}`,
         ...(endpointUrl === PROVIDER_CHAT_COMPLETIONS_URLS.openrouter && buildOpenRouterAttributionHeaders()),
       },
-      body: JSON.stringify({
-        model,
-        messages: [
-          {
-            role: "user",
-            content: [
-              { type: "text", text: prompt },
-              { type: "image_url", image_url: { url: `data:${image.mimeType};base64,${image.data}` } },
-            ],
-          },
-        ],
-        max_tokens: resolveVisionCaptionMaxOutputTokens(),
-      }),
+      body: JSON.stringify(body),
       signal,
     },
     (input, init) => fetchUserRemoteUrl(input, init, getEndpointRemotePolicy()),

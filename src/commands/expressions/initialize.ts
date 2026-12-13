@@ -1,3 +1,4 @@
+import { readTextRequestFormat } from "@/utils/provider/customTextEndpointSupport";
 import { withProviderUsageContext } from "@/utils/provider/providerUsage";
 import {
   findProviderRequestDeniedError,
@@ -411,6 +412,7 @@ export async function execute(
             providerName: provider,
             apiKey: decryptedApiKey,
             model: effectiveModelName,
+            textRequestFormat: credentials.customEndpoint && readTextRequestFormat(credentials.customEndpoint),
             endpointUrl: tomoriState.config.custom_endpoint_url ?? undefined,
             systemPrompt,
             userPrompt,

@@ -746,6 +746,46 @@ describe("providers panel rendering", () => {
     expect(JSON.stringify(undeclarableModal)).not.toContain("image-supports_abcdefgh");
   });
 
+  it("fits the required per-model text format after the context window in both scopes", () => {
+    expectForEveryLocale((locale) => {
+      for (const namespace of ["providers", PERSONAL_PROVIDERS_ROUTE_NAMESPACE] as const) {
+        for (const selected of [undefined, "responses"] as const) {
+          const modal = buildProviderModelModal(
+            locale,
+            "endpoint",
+            "73",
+            "text",
+            selected ? 42 : null,
+            "abcdefgh",
+            { apiStyle: "openai-compatible", textRequestFormat: selected },
+            namespace,
+          );
+          expect(validateRawModalLimits(modal).violations).toEqual([]);
+          expect(modal.components).toHaveLength(5);
+          const field = modal.components[2];
+          expect(field?.component).toMatchObject({
+            custom_id: "text-request-format_abcdefgh",
+            required: true,
+            type: 21,
+          });
+          expect(field?.component?.options?.map((option) => option.value)).toEqual(["chat-completions", "responses"]);
+          expect(field?.component?.options?.filter((option) => option.default).map((option) => option.value)).toEqual([
+            selected ?? "chat-completions",
+          ]);
+        }
+      }
+      for (const [kind, apiStyle] of [
+        ["endpoint", "ollama-native"],
+        ["provider", "openai-compatible"],
+      ] as const) {
+        const modal = buildProviderModelModal(locale, kind, "73", "text", null, "abcdefgh", { apiStyle });
+        expect(modal.components.some((field) => field.component?.custom_id === "text-request-format_abcdefgh")).toBe(
+          false,
+        );
+      }
+    });
+  });
+
   it("offers localized image request formats only for custom OpenAI-compatible models", () => {
     expectForEveryLocale((locale) => {
       for (const namespace of ["providers", PERSONAL_PROVIDERS_ROUTE_NAMESPACE] as const) {

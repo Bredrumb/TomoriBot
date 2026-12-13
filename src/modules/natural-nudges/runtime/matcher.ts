@@ -243,7 +243,7 @@ async function matchWithLlm(
   if (resolution.kind === "unavailable")
     return { kind: "llm", model: "", choice: null, reason: resolution.reason === "denied" ? "denied" : "unavailable" };
   const { resolved } = resolution;
-  const { model, endpointUrl, maxOutputTokens } = await resolveStructuredCallTarget(resolved);
+  const { model, endpointUrl, textRequestFormat, maxOutputTokens } = await resolveStructuredCallTarget(resolved);
   const ids: [string, ...string[]] = [MATCHER_NONE_ID, ...options.map((option) => option.id)];
   const answerSchema = z.object({ topic: z.enum(ids) }).strict();
   const optionLines = [
@@ -261,6 +261,7 @@ async function matchWithLlm(
           apiKey: resolved.apiKey,
           model,
           endpointUrl,
+          textRequestFormat,
           systemPrompt: `${MATCHER_INSTRUCTIONS} Answer with the id of exactly one option.`,
           userPrompt: prompt,
           temperature: 0,

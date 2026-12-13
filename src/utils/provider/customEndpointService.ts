@@ -1,3 +1,9 @@
+import {
+  customTextBasePath,
+  readTextRequestFormat,
+  type TextRequestFormat,
+} from "@/utils/provider/customTextEndpointSupport";
+import { invalidateAllChannelLlmCacheForServer } from "@/utils/cache/channelLlmCacheStore";
 import type {
   CustomEndpointApiStyle,
   CustomEndpointCapability,
@@ -69,12 +75,9 @@ export interface CustomEndpointRegistrationInput {
   seesImages?: boolean;
   seesVideos?: boolean;
   supportsStructOutput?: boolean;
-  // Text compatibility toggles synced to the synthetic llms row so runtime resolves them like built-in providers.
   strictRoleAlternation?: boolean;
   supportsPrefixCompletion?: boolean;
   supportsAssistantPrefill?: boolean;
-  // Per-model verbatim tool-calling opt-in: the runtime reads it from the synthetic llms row while
-  // the panel reads the endpoint row, so both must carry the same value.
   verbatimToolCalling?: boolean;
   extraConfig?: Record<string, unknown>;
   // Present only when editing an existing endpoint row in place rather than adding a new registration.
@@ -530,7 +533,17 @@ export async function registerCustomEndpoint(
   const shouldActivateNewRegistration = !isEdit && capability !== "decision" && capability !== "image";
   const shouldBeDefault = isEdit ? (editingRow?.is_default ?? false) : false;
 
-  const modelId = await writeSyntheticCapabilityModel(provider, input, editingRow?.model_ref_id ?? null);
+  const synthetic =
+    capability === "text" && input.extraConfig?.text_request_format === "responses"
+      ? {
+          ...input,
+          strictRoleAlternation: false,
+          supportsPrefixCompletion: false,
+          supportsAssistantPrefill: false,
+          verbatimToolCalling: false,
+        }
+      : input;
+  const modelId = await writeSyntheticCapabilityModel(provider, synthetic, editingRow?.model_ref_id ?? null);
 
   // Authentication belongs to the connection, so tokenless siblings inherit its credential requirement.
   const authSibling = editingRow ?? otherSiblings[0] ?? null;
@@ -569,7 +582,10 @@ export async function registerCustomEndpoint(
     return null;
   }
 
-  if (capability === "text") invalidateConnectionParameters(connectionId);
+  if (capability === "text") {
+    invalidateConnectionParameters(connectionId);
+    if (isEdit && serverScope) invalidateAllChannelLlmCacheForServer(serverScope.ownerId);
+  }
 
   const activationEndpointId = customEndpoint.custom_endpoint_id;
   if (shouldActivateNewRegistration && !activationEndpointId) {
@@ -711,18 +727,12 @@ export async function resolveCustomEndpointForProvider(
   return await llmProviderRepo.loadCustomEndpointByConnection(parsed.connectionId, capability, activeModelId);
 }
 
-// Shared by the request builder and context budget so truncation matches the sent num_ctx; the config mirror wins
-// because fallback hops pin it there.
 export async function resolveCustomTextEndpointTarget(tomoriState: TomoriState): Promise<{
   endpointUrl: string | null;
   modelNameHint: string | null;
   numCtx: number | null;
+  textRequestFormat: TextRequestFormat;
 }> {
-  const mirroredUrl = tomoriState.config.custom_endpoint_url ?? null;
-  if (mirroredUrl) {
-    return { endpointUrl: mirroredUrl, modelNameHint: null, numCtx: tomoriState.config.custom_num_ctx ?? null };
-  }
-
   const textEndpoint = await resolveCustomEndpointForProvider(
     tomoriState.llm.llm_provider.toLowerCase(),
     "text",
@@ -731,7 +741,8 @@ export async function resolveCustomTextEndpointTarget(tomoriState: TomoriState):
   return {
     endpointUrl: textEndpoint?.endpoint_url ?? null,
     modelNameHint: textEndpoint?.model_name ?? null,
-    numCtx: tomoriState.config.custom_num_ctx ?? textEndpoint?.num_ctx ?? null,
+    numCtx: textEndpoint?.num_ctx ?? null,
+    textRequestFormat: textEndpoint ? readTextRequestFormat(textEndpoint) : "chat-completions",
   };
 }
 
@@ -797,7 +808,9 @@ export async function validateCustomEndpointReachability(params: {
       );
       return ok ? { ok: true } : { ok: false, reason: `HTTP ${response.status}` };
     }
-    const response = await fetchUserRemoteUrl(`${baseUrl}/models`, { headers }, fetchOptions);
+    const discovery = new URL(baseUrl);
+    discovery.pathname = `${customTextBasePath(discovery.pathname)}/models`;
+    const response = await fetchUserRemoteUrl(discovery, { headers }, fetchOptions);
     return response.ok ? { ok: true } : { ok: false, reason: `HTTP ${response.status} ${response.statusText}` };
   } catch (error) {
     if (error instanceof RemoteUrlPolicyError && error.failureCode === "REDIRECT_CREDENTIALS_WITHHELD") {
@@ -836,6 +849,13 @@ export function normalizeCustomEndpointUrlForStorage(apiStyle: CustomEndpointApi
 
   try {
     const parsed = new URL(trimmed);
+    if (apiStyle === "openai-compatible") {
+      const path = customTextBasePath(parsed.pathname);
+      if (path && path !== parsed.pathname) {
+        parsed.pathname = path;
+        return parsed.toString();
+      }
+    }
     if (apiStyle === "system-one" || apiStyle === "openai-decisions") {
       parsed.pathname = parsed.pathname.replace(/\/+$/, "") || "/v1";
       return parsed.toString();

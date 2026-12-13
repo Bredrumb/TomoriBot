@@ -63,7 +63,7 @@ does not change IDs already serialized into the prefix.
 Compatibility settings are stored as boolean columns on `llms` and `custom_endpoints`:
 
 - **Built-in providers**: Seeded with required flags in `src/db/seed/catalog/models.ts` (Anthropic enables alternation; DeepSeek, Z.ai, and Z.ai Coding enable prefix completion). `supports_assistant_prefill` is configured per measured model.
-- **Custom endpoints**: Expose these settings as checkboxes under Chat Completion Compatibilities in `/providers` and `/setup`. Values sync to the custom endpoint's synthetic `llms` row via `upsertSyntheticCustomLlm`.
+- **Custom endpoints**: Expose these settings as checkboxes under Chat Completion Compatibilities in `/providers` and `/setup`. The endpoint retains the saved choices. The synthetic `llms` row and fallback attempts apply them only for Chat Completions. Responses disables native prefill, role alternation, prefix completion and verbatim parsing.
 - **Runtime safety net**: `providerRequiresAlternation()` and `providerRequiresPrefixCompletion()` in `strictChatCompat.ts` OR-combine with stored database flags, preventing mis-seeded catalog rows from emitting invalid bodies.
 - **Verification gate**: `bun run check-seed-catalogs` validates required flags at boot and in CI (`collectStrictChatFlagViolations` in `src/db/seed/catalog/modelSeed.ts`) to keep built-in requirements synchronized.
 

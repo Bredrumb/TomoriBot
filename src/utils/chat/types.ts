@@ -375,7 +375,7 @@ export interface GenerationTurnResult {
   answeringAttempt?: {
     providerName: string;
     modelCodename: string;
-    providerConfig: Pick<ProviderConfig, "apiKey" | "model">;
+    providerConfig: Pick<ProviderConfig, "apiKey" | "model" | "textRequestFormat">;
     endpointUrl?: string;
     activity?: StoredCredentialActivity;
     usageContext?: ProviderUsageContext;

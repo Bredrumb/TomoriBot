@@ -1,3 +1,4 @@
+import type { TextRequestFormat } from "@/utils/provider/customTextEndpointSupport";
 import { generateConversationSummaryForProvider } from "@/providers/utils/providerFeatureExecutors";
 import type { CompactSummaryMode } from "@/types/misc/compact";
 import type { TokenUsage } from "@/utils/text/tokenEstimate";
@@ -27,6 +28,7 @@ export async function generateCompactSummary(params: {
   apiKey: string;
   model: string;
   endpointUrl?: string;
+  textRequestFormat?: TextRequestFormat;
   context: ConversationContext;
   supplementaryContext: string;
   systemPrompt: string;
@@ -49,6 +51,7 @@ export async function generateCompactSummary(params: {
     providerName: params.providerName,
     apiKey: params.apiKey,
     model: params.model,
+    textRequestFormat: params.textRequestFormat,
     endpointUrl: params.endpointUrl,
     systemPrompt: prompt.systemPrompt,
     userPrompt: prompt.userPrompt,

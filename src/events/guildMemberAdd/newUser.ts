@@ -21,7 +21,8 @@ import { downloadImage } from "@/utils/image/avatarHelper";
 import { log } from "@/utils/misc/logger";
 import { decryptApiKey } from "@/utils/security/crypto";
 import { fetchUserRemoteUrl } from "@/utils/security/userRemoteFetch";
-import { resolveVisionApiModelName } from "@/utils/provider/visionCaption";
+import { isCustomProvider } from "@/utils/provider/customProviderUtils";
+import { analyzeImageWithVisionModel, resolveVisionApiModelName } from "@/utils/provider/visionCaption";
 import { buildOpenRouterAttributionHeaders } from "@/utils/provider/openrouterAttribution";
 import { ZAI_CODING_CHAT_COMPLETIONS_URL, ZAI_GENERAL_CHAT_COMPLETIONS_URL } from "@/providers/zai/zaiShared";
 import { waitForWelcomeGate } from "@/events/guildMemberAdd/helpers/welcomeGate";
@@ -117,6 +118,16 @@ async function getAvatarVisionDescription(member: GuildMember, persona: TomoriSt
   });
   const avatarBuffer = await downloadImage(avatarUrl);
   const base64Image = avatarBuffer.toString("base64");
+
+  if (isCustomProvider(visionLlm.llm_provider)) {
+    const result = await analyzeImageWithVisionModel({
+      serverId: persona.server_id,
+      cachedVisionLlm: visionLlm,
+      image: { data: base64Image, mimeType: "image/png" },
+      prompt: WELCOME_AVATAR_VISION_PROMPT,
+    });
+    return result.text ?? null;
+  }
 
   const keyVersion = persona.config.key_version || 1;
   const apiKey = await decryptApiKey(persona.config.api_key, keyVersion);

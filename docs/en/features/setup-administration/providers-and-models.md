@@ -143,6 +143,16 @@ Choose the API compatibility supported by your service, then register its exact 
 capabilities. A connection can group models that share one endpoint URL. Custom speech and
 transcription endpoints are server-only.
 
+For an OpenAI-compatible text model, choose **Text Request Format** when adding or editing the
+model. **Chat Completions** (the default) sends requests to `/chat/completions`. **Responses API**
+uses `/responses`. For example, two models can share `https://gateway.example/v1` and one key
+while using different formats. The model list alone cannot tell you which routes work. Check that
+your service supports the selected format and the combination of tools and reasoning you need.
+Tomori never switches formats to retry a request.
+
+**Chat Completion Compatibilities** stay saved while you use Responses and take effect again if
+you switch back. Set tool calling, image input and structured output separately for either format.
+
 For setup instructions, see [Local LLM](/self-hosting/local-endpoints/setup-local-llm/),
 [ComfyUI](/self-hosting/local-endpoints/setup-comfyui/), and
 [ChatMock](/self-hosting/local-endpoints/proxies-and-remote-access/setup-chatmock/).

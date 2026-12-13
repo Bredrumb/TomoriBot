@@ -74,6 +74,7 @@ export async function resolveStructuredCallTarget(resolved: ResolvedServerStruct
   return {
     model: resolved.state.llm.llm_codename,
     endpointUrl: target?.endpointUrl ?? undefined,
+    ...(target && { textRequestFormat: target.textRequestFormat }),
     maxOutputTokens: resolveChatMaxOutputTokens({
       provider: normalizeProviderName(provider),
       configured: resolved.state.config.llm_max_output_tokens,

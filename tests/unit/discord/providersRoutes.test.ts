@@ -1403,6 +1403,7 @@ describe("providers routes", () => {
     };
     const route = createProvidersInteractionRoute({
       takeModelFlags: () => [],
+      takeTextRequestFormat: (_id, nonce) => (nonce === "abcdefgh" ? "responses" : undefined),
       takeCompatFlags: () => ["strict-roles"],
       takeWorkflow: () => undefined,
       resolveScope: async () => ({
@@ -1442,6 +1443,7 @@ describe("providers routes", () => {
 
     await route.execute({} as Client, interaction as never, parsed(customId));
 
+    expect(written[0]?.textRequestFormat).toBe("responses");
     expect(written[0]?.strictRoleAlternation).toBe(true);
     expect(written[0]?.supportsPrefixCompletion).toBe(false);
   });

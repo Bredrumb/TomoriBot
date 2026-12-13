@@ -189,6 +189,18 @@ export default {
     model_image_purpose_example: `Use for photo edits that preserve faces and clothing.`,
     model_image_saved: `Saved {model}. Choose which image models the bot can use under Models in your configuration.`,
     model_image_credential: `Remove any API keys from the model name and purpose. Enter keys only in the provider's API key field.`,
+    model_text_request_format_label: `Text Request Format`,
+    model_text_request_format_description: `Choose the API this model accepts. Chat Completion Compatibilities apply only to Chat Completions.`,
+    model_text_request_format_invalid: `Choose a valid Text Request Format for this model and connection.`,
+    text_request_formats: {
+      "chat-completions": `Chat Completions`,
+      responses: `Responses API`,
+    },
+    text_request_format_descriptions: {
+      "chat-completions": `Send messages to /chat/completions (default).`,
+      responses: `Send input items to /responses. Check that your endpoint supports this route.`,
+    },
+    text_route_unsupported: `This endpoint rejected {route} (HTTP {code}). Check the base URL and the model's Text Request Format.`,
     model_image_request_format_label: `Image Request Format`,
     model_image_request_format_description: `Match the API format this image model accepts.`,
     image_request_formats: {

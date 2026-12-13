@@ -238,7 +238,7 @@ so rows stay editable when a limit is reached or lowered.
 - **Decision primitives**: `decision_models.supported_primitives` lists the question types a model answers. Every Decision API style the bot calls accepts `predicate` and `choice`, so new rows default to both; the Active Nudge matcher needs `choice`.
 - **Token limits**: `context_window` and `max_output_tokens` record model ceilings. Runtime code queries them through `resolveModelLimits()`, where live provider responses take precedence.
 - **`custom_endpoint_connections`**: logical connection metadata scoped to either `server_id` or `user_id`, grouped by `(owner, label, capability)`.
-- **`custom_endpoints`**: model registrations under a connection, linking to synthetic catalog rows through `model_ref_id`. OpenAI-compatible image models store their request format in `extra_config.image_request_format`; rows without it use the Images API.
+- **`custom_endpoints`**: model registrations under a connection, linking to synthetic catalog rows through `model_ref_id`. OpenAI-compatible models store the request format per registration. `extra_config.text_request_format` accepts `chat-completions` (default) or `responses`. Image models use `extra_config.image_request_format` and default to the Images API. Missing keys use the defaults.
 - **`scoped_model_registrations`**: exclusive arc table mapping extra catalog rows under shared provider names to a specific `server_id` or `user_id`.
 - **`image_model_preferences`** stores each model's purpose and whether the bot may choose it. Each row belongs to one server or personal provider configuration, so two providers that share a catalog can have separate settings. Removing a provider, scoped registration, or custom endpoint deletes its preferences.
 
