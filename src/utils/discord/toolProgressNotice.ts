@@ -2,6 +2,7 @@ import { escapeMarkdown, type BaseGuildTextChannel, type Channel } from "discord
 import type { StandardEmbedOptions } from "@/types/discord/embed";
 import type { ToolContext } from "@/types/tool/interfaces";
 import type { AssembledServerConfig } from "@/types/db/schema";
+import type { NaiImageReference } from "@/utils/image/naiImageGeneration";
 import { type ToolNoticeKey, TOOL_NOTICE_DEFINITIONS, VERBOSITY_EXEMPT_NOTICE_KEYS } from "@/constants/toolNotices";
 import { sendStandardEmbed, type WebhookEmbedContext } from "@/utils/discord/embedHelper";
 import { buildToolPersonaPostContext } from "@/utils/discord/webhook/toolPersonaDelivery";
@@ -161,7 +162,62 @@ export function buildImageToolNoticeDescription(
   );
 }
 
-export function buildReferencedMessageUrl(context: ToolContext, messageId: string): string | null {
+export interface ImageReferenceNoticeEntry {
+  role?: NaiImageReference["role"] | "edit_source";
+  identityName?: string;
+  usedCharacterReference?: boolean;
+  messageId?: string;
+  imageIndex?: number;
+}
+
+const IMAGE_REFERENCE_ROLE_KEYS = {
+  character: "tools.image.reference_role_character",
+  style: "tools.image.reference_role_style",
+  character_style: "tools.image.reference_role_character_style",
+  outfit: "tools.image.reference_role_outfit",
+  edit_source: "tools.image.reference_role_edit_source",
+} as const satisfies Record<NonNullable<ImageReferenceNoticeEntry["role"]>, string>;
+
+function describeImageReferenceSource(
+  context: Pick<ToolContext, "locale" | "channel">,
+  { identityName, usedCharacterReference, messageId, imageIndex = 1 }: ImageReferenceNoticeEntry,
+): string {
+  if (identityName) {
+    return localizer(
+      context.locale,
+      usedCharacterReference ? "tools.image.reference_source_sheet" : "tools.image.reference_source_avatar",
+      { name: escapeMarkdown(identityName) },
+    );
+  }
+  const messageUrl = messageId ? buildReferencedMessageUrl(context, messageId) : null;
+  return messageUrl
+    ? localizer(context.locale, "tools.image.reference_source_message", {
+        index: String(imageIndex),
+        message_url: messageUrl,
+      })
+    : localizer(context.locale, "tools.image.reference_source_message_unlinked", { index: String(imageIndex) });
+}
+
+export function buildImageReferenceNoticeLines(
+  context: Pick<ToolContext, "locale" | "channel">,
+  references: readonly ImageReferenceNoticeEntry[],
+): string[] {
+  if (!references.length) return [];
+  return [
+    localizer(context.locale, "tools.image.notice_references_heading"),
+    ...references.map((reference) =>
+      localizer(context.locale, "tools.image.notice_reference_item_line", {
+        role: localizer(
+          context.locale,
+          reference.role ? IMAGE_REFERENCE_ROLE_KEYS[reference.role] : "tools.image.reference_role_unspecified",
+        ),
+        source: describeImageReferenceSource(context, reference),
+      }),
+    ),
+  ];
+}
+
+export function buildReferencedMessageUrl(context: Pick<ToolContext, "channel">, messageId: string): string | null {
   const trimmedMessageId = messageId.trim();
   if (!trimmedMessageId) {
     return null;

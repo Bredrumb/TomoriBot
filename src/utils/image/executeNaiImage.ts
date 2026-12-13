@@ -16,9 +16,10 @@ import { sendGeneratedImage } from "@/utils/discord/generatedImageMessage";
 import { mediaDeliveryFailure } from "@/utils/discord/webhook/toolMediaDelivery";
 import { DiscordDeliveryError } from "@/utils/discord/webhook/deliveryOutcome";
 import {
+  buildImageReferenceNoticeLines,
   buildImageToolNoticeDescription,
-  buildReferencedMessageUrl,
   sendToolProgressNotice,
+  type ImageReferenceNoticeEntry,
 } from "@/utils/discord/toolProgressNotice";
 import { decryptApiKey } from "@/utils/security/crypto";
 import { releaseImageQuota, reserveImageQuota, type ImageQuotaClaim } from "@/utils/quota/imageQuotaManager";
@@ -63,13 +64,30 @@ const POSITION_TO_COORD = {
   bottom: 0.9,
 } as const;
 
+const POSITION_LABEL_KEYS = {
+  "far-left": "tools.image.position_far_left",
+  left: "tools.image.position_left",
+  center: "tools.image.position_center",
+  right: "tools.image.position_right",
+  "far-right": "tools.image.position_far_right",
+  top: "tools.image.position_top",
+  upper: "tools.image.position_upper",
+  middle: "tools.image.position_middle",
+  lower: "tools.image.position_lower",
+  bottom: "tools.image.position_bottom",
+} as const satisfies Record<keyof typeof POSITION_TO_COORD, string>;
+
 function buildCharacterNoticeLines(locale: string, characters: NonNullable<ImageRequest["characters"]>): string[] {
-  return characters.map(({ tags }, index) =>
-    localizer(locale, "tools.image.notice_character_prompt_line", {
-      index: (index + 1).toString(),
-      prompt: `\`${tags}\``,
-    }),
-  );
+  return characters.map(({ tags, x, y }, index) => {
+    const variables = { index: (index + 1).toString(), prompt: `\`${tags}\`` };
+    return characters.length > 1
+      ? localizer(locale, "tools.image.notice_character_prompt_positioned_line", {
+          ...variables,
+          x: localizer(locale, POSITION_LABEL_KEYS[x]),
+          y: localizer(locale, POSITION_LABEL_KEYS[y]),
+        })
+      : localizer(locale, "tools.image.notice_character_prompt_line", variables);
+  });
 }
 
 const suggestedTagsSchema = z.object({
@@ -129,7 +147,7 @@ async function resolveGoogleApiKey(context: ToolContext) {
 export async function executeNaiImage(
   args: ImageRequest,
   context: ToolContext,
-  references: readonly NaiImageReference[],
+  references: readonly (NaiImageReference & ImageReferenceNoticeEntry)[],
   selected: GenerationModelSelection,
   style?: ImageStyleSnippet,
 ): Promise<ToolResult> {
@@ -196,31 +214,24 @@ export async function executeNaiImage(
     };
     const apiKey = creds.apiKey;
 
-    const baseNoticeDescription = localizer(
-      context.locale,
-      isInpaintMode ? "tools.image.editing_description" : "tools.image.generating_description",
-      isInpaintMode ? { edit_target: editTarget ?? "" } : undefined,
-    );
-    const extraNoticeLines: string[] = [];
-    if (messageId) {
-      const referencedMessageUrl = buildReferencedMessageUrl(context, messageId);
-      extraNoticeLines.push(
-        referencedMessageUrl
-          ? localizer(context.locale, "tools.image.notice_reference_line", {
-              message_url: referencedMessageUrl,
-            })
-          : localizer(context.locale, "tools.image.notice_reference_count_line", {
-              count: "1",
-            }),
-      );
-    }
-    if (references.length)
-      extraNoticeLines.push(
-        localizer(context.locale, "tools.image.notice_reference_count_line", { count: String(references.length) }),
-      );
-    extraNoticeLines.push(...buildCharacterNoticeLines(context.locale, characters));
-    extraNoticeLines.push("");
-    extraNoticeLines.push(localizer(context.locale, "tools.image.notice_image_tags_tip_line"));
+    const baseNoticeDescription = isInpaintMode
+      ? localizer(context.locale, "tools.image.editing_description", { edit_target: editTarget ?? "" })
+      : localizer(
+          context.locale,
+          references.length
+            ? "tools.image.generating_with_references_description"
+            : "tools.image.generating_description",
+        );
+    const noticeReferences: readonly ImageReferenceNoticeEntry[] = messageId
+      ? [{ role: "edit_source", messageId, imageIndex: edit?.index ?? 1 }]
+      : references;
+    const extraNoticeLines = [
+      ...buildImageReferenceNoticeLines(context, noticeReferences),
+      "",
+      ...buildCharacterNoticeLines(context.locale, characters),
+      "",
+      localizer(context.locale, "tools.image.notice_image_tags_tip_line"),
+    ];
     const displayPrompt = style ? imagePromptWithStyleName(context.locale, prompt, style.name) : prompt;
     await sendToolProgressNotice(
       context,
