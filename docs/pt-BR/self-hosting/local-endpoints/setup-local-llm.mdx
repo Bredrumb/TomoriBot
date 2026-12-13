@@ -89,13 +89,17 @@ Execute `/providers` (para todo o servidor) ou `/personal providers` (apenas par
 | `auth_token` | *(deixe em branco)* |
 
 :::tip[Escolha a URL correspondente à compatibilidade de API]
-Tanto `Compatível com OpenAI` quanto `Ollama` aceitam a raiz simples e normalizam para a base `/v1`. `/chat/completions` é anexado automaticamente, portanto não o adicione. URLs que já trazem um caminho, como `https://openrouter.ai/api/v1` ou um prefixo de gateway, são armazenadas literalmente.
+Tanto `Compatível com OpenAI` quanto `Ollama` aceitam a raiz simples e normalizam para a base `/v1`.
+Insira a URL base, incluindo qualquer prefixo de gateway. O TomoriBot anexa o caminho de requisição do modelo.
+Para conexões compatíveis com OpenAI, você também pode colar a URL completa de `/chat/completions` ou `/responses`.
+O TomoriBot substitui o sufixo pela rota selecionada. Para um serviço que serve sua API na raiz, insira a URL completa (por exemplo, `https://gateway.example/responses`) para pular o `/v1`.
 :::
 
 Depois de salvar a conexão, selecione-a e escolha `+ Adicionar Novo Modelo de Texto` no menu suspenso de modelos. Preencha:
 
 - **Nome do Modelo (ID exato da API):** `gemma4:12b`, a tag exata exibida em `ollama list`.
 - **Janela de Contexto:** insira o limite de tokens para o qual o TomoriBot deve planejar o orçamento. Deixe em branco se o limite do servidor for desconhecido. Para o Ollama, defina o tamanho de contexto efetivo no Ollama e insira o mesmo valor aqui. A API compatível com OpenAI do Ollama define o tamanho de contexto do modelo por meio de um `Modelfile` com `PARAMETER num_ctx` ou por meio das próprias configurações de contexto do Ollama. Use `ollama ps` após uma resposta para verificar o contexto do modelo carregado. Veja [configurações de contexto do Ollama](https://docs.ollama.com/context-length) e [compatibilidade com OpenAI](https://docs.ollama.com/api/openai-compatibility#setting-the-local-context-size).
+- Para **Formato de Requisição de Texto** em uma conexão compatível com OpenAI, mantenha **Chat Completions** (`/chat/completions`) a menos que seu modelo use a **Responses API** (`/responses`). A descoberta de modelos não consegue verificar nenhuma das duas rotas. **Compatibilidade de Chat Completion** aplica-se apenas a Chat Completions.
 - **Alternadores:** ative `Chamada de ferramentas` se o modelo suportar chamada de funções; ative `Entrada de imagem` apenas para um modelo de visão; ative `Saída estruturada` se o modelo lidar bem com esquemas JSON. No nosso exemplo, o Gemma 4 suporta todos esses recursos, então marque todos.
 
 O TomoriBot valida a conexão ao salvar. Se ele informar que o endpoint está inacessível, a causa comum é incompatibilidade entre `localhost`/Docker ou um `/v1` faltando/sobrando (veja [armadilhas](#notes--gotchas)).

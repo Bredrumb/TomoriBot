@@ -194,6 +194,18 @@ export default {
       "Salvei {model}. Em Modelos, nas configurações, escolha quais modelos de imagem o bot pode usar.",
     model_image_credential:
       "Retire as chaves de API do nome e da finalidade do modelo. Use só o campo de chave de API do provedor.",
+    model_text_request_format_label: `Formato de Requisição de Texto`,
+    model_text_request_format_description: `Escolha a API que o modelo aceita. Compatibilidade de Chat Completion só vale em Chat Completions.`,
+    model_text_request_format_invalid: `Escolha um Formato de Requisição de Texto válido para este modelo e conexão.`,
+    text_request_formats: {
+      "chat-completions": `Chat Completions`,
+      responses: `Responses API`,
+    },
+    text_request_format_descriptions: {
+      "chat-completions": `Envie mensagens para /chat/completions (padrão).`,
+      responses: `Envie itens de entrada para /responses. Confira se o endpoint suporta esta rota.`,
+    },
+    text_route_unsupported: `Este endpoint rejeitou {route} (HTTP {code}). Verifique a URL base e o Formato de Requisição de Texto do modelo.`,
     model_image_request_format_label: `Formato de Requisição de Imagem`,
     model_image_request_format_description: `Corresponda ao formato de API que este modelo de imagem aceita.`,
     image_request_formats: {

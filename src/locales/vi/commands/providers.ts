@@ -194,6 +194,18 @@ export default {
       "Đã lưu {model}. Vào mục Model trong phần cấu hình để chọn các model mà bot được phép dùng để tạo ảnh.",
     model_image_credential:
       "Xóa mọi khóa API khỏi tên và mục đích của model. Chỉ nhập khóa vào trường khóa API của nhà cung cấp.",
+    model_text_request_format_label: `Định dạng yêu cầu văn bản`,
+    model_text_request_format_description: `Chọn API model này chấp nhận. Tương thích Chat Completion chỉ áp dụng cho Chat Completions.`,
+    model_text_request_format_invalid: `Hãy chọn Định dạng yêu cầu văn bản hợp lệ cho model và kết nối này.`,
+    text_request_formats: {
+      "chat-completions": `Chat Completions`,
+      responses: `Responses API`,
+    },
+    text_request_format_descriptions: {
+      "chat-completions": `Gửi tin nhắn tới /chat/completions (mặc định).`,
+      responses: `Gửi các mục đầu vào tới /responses. Hãy kiểm tra xem endpoint có hỗ trợ route này không.`,
+    },
+    text_route_unsupported: `Endpoint này đã từ chối {route} (HTTP {code}). Hãy kiểm tra URL cơ sở và Định dạng yêu cầu văn bản của model.`,
     model_image_request_format_label: `Định dạng yêu cầu hình ảnh`,
     model_image_request_format_description: `Khớp với định dạng API mà model hình ảnh này chấp nhận.`,
     image_request_formats: {

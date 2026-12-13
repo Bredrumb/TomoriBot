@@ -134,6 +134,10 @@ Chế độ `Endpoint tùy chỉnh` của `/setup` thực hiện hai bước tư
 
 OpenCode Go (`https://opencode.ai/zen/go/v1`) và OpenCode Zen (`https://opencode.ai/zen/v1`) hoạt động như các điểm cuối tùy chỉnh tương thích với OpenAI. TomoriBot gửi cho họ ID phiên cho mỗi cuộc trò chuyện mà họ yêu cầu, bắt nguồn từ hàm băm của kênh và cá nhân, vì vậy không có ID Discord nào rời khỏi bot.
 
+Đối với model văn bản tương thích OpenAI, hãy chọn **Định dạng yêu cầu văn bản** khi thêm hoặc sửa model. **Chat Completions** (mặc định) gửi yêu cầu tới `/chat/completions`. **Responses API** dùng `/responses`. Ví dụ, hai model có thể dùng chung `https://gateway.example/v1` và một khóa nhưng sử dụng định dạng khác nhau. Riêng danh sách model không thể cho bạn biết route nào hoạt động. Hãy kiểm tra xem dịch vụ của bạn có hỗ trợ định dạng đã chọn cùng sự kết hợp giữa công cụ và khả năng suy luận mà bạn cần hay không. Tomori không bao giờ tự chuyển định dạng để thử lại yêu cầu.
+
+Các cài đặt **Tương thích Chat Completion** vẫn được lưu giữ trong lúc bạn dùng Responses và sẽ có hiệu lực trở lại nếu bạn chuyển về. Hãy thiết lập riêng phần gọi công cụ, đầu vào hình ảnh và đầu ra có cấu trúc cho từng định dạng.
+
 Để biết hướng dẫn đầy đủ về cách chạy máy chủ cục bộ, hãy xem:
 
 - [Thiết lập: LLM cục bộ](/vi/self-hosting/local-endpoints/setup-local-llm/): Ollama, KoboldCPP, LM Studio, vLLM, LiteLLM.

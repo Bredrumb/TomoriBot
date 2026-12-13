@@ -89,7 +89,7 @@ Ejecuta `/providers` (en todo el servidor) o `/personal providers` (solo para ti
 | `auth_token` | *(déjalo en blanco)* |
 
 :::tip[Elige la URL que coincida con la compatibilidad de API]
-Tanto `Compatible con OpenAI` como `Ollama` aceptan la raíz directa y la normalizan a la base `/v1`. `/chat/completions` se agrega automáticamente, así que no lo añadas. Las URLs que ya incluyen una ruta, como `https://openrouter.ai/api/v1` o un prefijo de pasarela, se conservan de forma literal.
+Tanto `Compatible con OpenAI` como `Ollama` aceptan la raíz directa y la normalizan a la base `/v1`. Ingresa la URL base, incluido cualquier prefijo de pasarela. TomoriBot agrega la ruta de solicitud del modelo. En las conexiones compatibles con OpenAI, también puedes pegar la URL completa de `/chat/completions` o `/responses`. TomoriBot reemplaza el sufijo por la ruta seleccionada. Para un servicio que expone su API en la raíz, ingresa la URL completa (por ejemplo, `https://gateway.example/responses`) para omitir `/v1`.
 :::
 
 Después de guardar la conexión, selecciónala y elige `+ Agregar nuevo modelo de Texto` en su menú desplegable de modelos. Completa:
@@ -102,6 +102,7 @@ Después de guardar la conexión, selecciónala y elige `+ Agregar nuevo modelo 
   de una respuesta para comprobar el contexto del modelo cargado. Consulta los
   [ajustes de contexto de Ollama](https://docs.ollama.com/context-length) y la
   [compatibilidad con OpenAI](https://docs.ollama.com/api/openai-compatibility#setting-the-local-context-size).
+- Para **Formato de solicitud de texto** en una conexión compatible con OpenAI, conserva **Chat Completions** (`/chat/completions`) a menos que tu modelo use **Responses API** (`/responses`). El descubrimiento de modelos no puede verificar ninguna de las dos rutas. **Compatibilidades de finalización de chat** solo aplican a Chat Completions.
 - **Interruptores:** habilita `Llamado de herramientas` si el modelo admite llamadas a funciones; habilita `Entrada de imagen` solo para modelos de visión; `Salida estructurada` si el modelo maneja esquemas JSON correctamente. En nuestro ejemplo, Gemma 4 admite todas estas funciones, así que márcalas todas.
 
 TomoriBot valida la conexión al guardarla. Si informa que el punto de conexión es inaccesible, la causa habitual es una discrepancia entre `localhost` y Docker, o un `/v1` faltante o sobrante (consulta [notas y problemas comunes](#notes--gotchas)).

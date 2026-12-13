@@ -144,8 +144,8 @@ export default {
       endpoint_not_allowed: `\`/providers\` で公開HTTPSエンドポイントに切り替えるか、ローカルサーバーを許可できるかをこのホストの管理者に確認してください。`,
       endpoint_not_allowed_personal: `\`/personal providers\` で公開HTTPSエンドポイントに切り替えるか、ローカルサーバーを許可できるかをこのホストの管理者に確認してください。`,
       verify_api_key_expiry: `NVIDIA NIMのキーには有効期限があり、期限切れのキーは入力ミスのキーと同じエラーでNVIDIAに拒否されます。[build.nvidia.com](https://build.nvidia.com) で有効期限を確認し、期限が切れていれば新しいキーを生成してください。`,
-      nvidia_register_free_model: `NVIDIAはホスト型モデルを頻繁に終了します。[NVIDIAの無料エンドポイント](https://build.nvidia.com/models?filters=nimType%3Anim_type_preview)から現在提供されているモデルを選び、モデルID（例：\`deepseek-ai/deepseek-v4.1-flash\`）をコピーして、\`/providers\` > NVIDIA NIM > **+ 新しいテキストモデルを追加** から追加してください。`,
-      nvidia_register_free_model_personal: `NVIDIAはホスト型モデルを頻繁に終了します。[NVIDIAの無料エンドポイント](https://build.nvidia.com/models?filters=nimType%3Anim_type_preview)から現在提供されているモデルを選び、モデルID（例：\`deepseek-ai/deepseek-v4.1-flash\`）をコピーして、\`/personal providers\` > NVIDIA NIM > **+ 新しいテキストモデルを追加** から追加してください。`,
+      nvidia_register_free_model: `このモデルが繰り返し失敗する場合は、NVIDIAが提供を終了したか、無料キューが混雑している可能性があります。[NVIDIAの無料エンドポイント](https://build.nvidia.com/models?filters=nimType%3Anim_type_preview)から現在提供されているモデルを選び、モデルID（例：\`nvidia/nemotron-3.5-super-vl-120b-a12b\`）をコピーして、\`/providers\` > NVIDIA NIM > **+ 新しいテキストモデルを追加** から追加してください。`,
+      nvidia_register_free_model_personal: `このモデルが繰り返し失敗する場合は、NVIDIAが提供を終了したか、無料キューが混雑している可能性があります。[NVIDIAの無料エンドポイント](https://build.nvidia.com/models?filters=nimType%3Anim_type_preview)から現在提供されているモデルを選び、モデルID（例：\`nvidia/nemotron-3.5-super-vl-120b-a12b\`）をコピーして、\`/personal providers\` > NVIDIA NIM > **+ 新しいテキストモデルを追加** から追加してください。`,
       google_free_tier_daily: `このAPIキーは本日のGeminiの無料リクエスト枠を使い切りました。太平洋時間の午前0時にリセットされます。`,
       google_free_tier_minute: `このAPIキーはGeminiの無料プランで許可されている頻度を超えてリクエストを送信しています。1分待ってからもう一度お試しください。`,
       google_credential_type: `OAuthトークンまたはサービスアカウントの認証情報が使われているようです。\`google\` プロバイダーには [Google AI Studio](https://aistudio.google.com/apikey) の通常のAPIキーが必要です。Google Cloudの認証情報を使う場合は \`vertex\` プロバイダーを選んでください。`,
@@ -244,6 +244,7 @@ export default {
     },
     custom: {
       "402_default_message": `このエンドポイントのアカウント残高が不足しています`,
+      "404_default_message": `モデル名が利用可能なモデルと一致しているか、またベースURLとテキストリクエスト形式がエンドポイントと一致しているか確認してください。`,
       PRIVATE_NETWORK_BLOCKED_default_message: `このホストは、このエンドポイントのアドレスへのリクエストを許可していません。`,
       REDIRECT_CREDENTIALS_WITHHELD_default_message: `このエンドポイントは別のアドレスにリダイレクトされたため、TomoriBotはAPIキーを送信しませんでした。\`/providers\` でこのエンドポイントを管理している人は、URLをサーバーのリダイレクト先の最終アドレスに変更することで修正できます。`,
       unknown_default_message: `予期しないエラーが発生しました`,

@@ -130,6 +130,10 @@ API兼容性决定了服务实现的请求路径和有效负载，因此它也�
 
 OpenCode Go (`https://opencode.ai/zen/go/v1`) 和OpenCode Zen (`https://opencode.ai/zen/v1`) 作为OpenAI兼容的自定义端点。TomoriBot向它们发送所需的每次对话会话ID，该ID源自通道和人格的哈希值，因此Discord ID不会离开机器人。
 
+对于OpenAI兼容的文本模型，请在添加或编辑模型时选择**文本请求格式**。**聊天补全**（默认）会将请求发送至 `/chat/completions`。**Responses API** 会使用 `/responses`。例如，两个模型可以共用 `https://gateway.example/v1` 和同一把密钥，同时使用不同的格式。仅凭模型列表无法判断哪些路由可用。请确认你的服务支持所选格式，以及你需要的工具和推理组合。Tomori 绝不会为了重试请求而切换格式。
+
+**聊天补全兼容性**在使用 Responses 期间仍会保持保存状态，如果切回聊天补全，这些设置会重新生效。请为两种格式分别设置工具调用、图像输入和结构化输出。
+
 有关运行本地服务器的完整演练，请参阅：
 
 - [设置：本地LLM](/zh-CN/self-hosting/local-endpoints/setup-local-llm/)：Ollama、KoboldCPP、LM Studio、vLLM、LiteLLM。

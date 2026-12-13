@@ -144,8 +144,8 @@ export default {
       endpoint_not_allowed: `Chuyển sang một endpoint HTTPS công khai bằng \`/providers\`, hoặc hỏi người vận hành máy chủ này xem có thể cho phép máy chủ cục bộ hay không.`,
       endpoint_not_allowed_personal: `Chuyển sang một endpoint HTTPS công khai bằng \`/personal providers\`, hoặc hỏi người vận hành máy chủ này xem có thể cho phép máy chủ cục bộ hay không.`,
       verify_api_key_expiry: `API key NVIDIA NIM có hạn dùng, và NVIDIA từ chối key đã hết hạn bằng đúng lỗi như khi key bị gõ sai. Hãy kiểm tra ngày hết hạn tại [build.nvidia.com](https://build.nvidia.com) và tạo key mới nếu key đã hết hạn.`,
-      nvidia_register_free_model: `NVIDIA thường xuyên ngừng cung cấp các model được host. Hãy chọn một model mà NVIDIA hiện đang phục vụ trong [các endpoint miễn phí của NVIDIA](https://build.nvidia.com/models?filters=nimType%3Anim_type_preview), sao chép ID model (ví dụ \`deepseek-ai/deepseek-v4.1-flash\`), rồi thêm trong \`/providers\` > NVIDIA NIM > **+ Thêm model văn bản mới**.`,
-      nvidia_register_free_model_personal: `NVIDIA thường xuyên ngừng cung cấp các model được host. Hãy chọn một model mà NVIDIA hiện đang phục vụ trong [các endpoint miễn phí của NVIDIA](https://build.nvidia.com/models?filters=nimType%3Anim_type_preview), sao chép ID model (ví dụ \`deepseek-ai/deepseek-v4.1-flash\`), rồi thêm trong \`/personal providers\` > NVIDIA NIM > **+ Thêm model văn bản mới**.`,
+      nvidia_register_free_model: `Nếu model này liên tục gặp lỗi, có thể NVIDIA đã ngừng cung cấp model hoặc hàng đợi miễn phí đang quá tải. Hãy chọn một model mà NVIDIA hiện đang phục vụ trong [các endpoint miễn phí của NVIDIA](https://build.nvidia.com/models?filters=nimType%3Anim_type_preview), sao chép ID model (ví dụ \`nvidia/nemotron-3.5-super-vl-120b-a12b\`), rồi thêm trong \`/providers\` > NVIDIA NIM > **+ Thêm model văn bản mới**.`,
+      nvidia_register_free_model_personal: `Nếu model này liên tục gặp lỗi, có thể NVIDIA đã ngừng cung cấp model hoặc hàng đợi miễn phí đang quá tải. Hãy chọn một model mà NVIDIA hiện đang phục vụ trong [các endpoint miễn phí của NVIDIA](https://build.nvidia.com/models?filters=nimType%3Anim_type_preview), sao chép ID model (ví dụ \`nvidia/nemotron-3.5-super-vl-120b-a12b\`), rồi thêm trong \`/personal providers\` > NVIDIA NIM > **+ Thêm model văn bản mới**.`,
       google_free_tier_daily: `API key này đã dùng hết các yêu cầu miễn phí của Gemini trong hôm nay. Hạn mức sẽ được làm mới vào nửa đêm theo giờ Thái Bình Dương.`,
       google_free_tier_minute: `API key này đang gửi yêu cầu nhanh hơn mức gói miễn phí của Gemini cho phép. Vui lòng đợi một phút rồi thử lại.`,
       google_credential_type: `Thông tin này có vẻ là token OAuth hoặc service account. Nhà cung cấp \`google\` cần API key thông thường từ [Google AI Studio](https://aistudio.google.com/apikey); hãy dùng nhà cung cấp \`vertex\` cho thông tin xác thực Google Cloud.`,
@@ -243,6 +243,7 @@ Model đã chọn yêu cầu cấp quyền dữ liệu để huấn luyện tr�
     },
     custom: {
       "402_default_message": `Tài khoản của bạn với endpoint này không đủ số dư`,
+      "404_default_message": `Hãy kiểm tra xem tên model có khớp với một model khả dụng, và URL cơ sở cùng Định dạng yêu cầu văn bản có khớp với endpoint hay không.`,
       PRIVATE_NETWORK_BLOCKED_default_message: `Máy chủ này không cho phép gửi yêu cầu đến địa chỉ của endpoint này.`,
       REDIRECT_CREDENTIALS_WITHHELD_default_message: `Endpoint này đã chuyển hướng sang địa chỉ khác, vì vậy TomoriBot không gửi API key đến đó. Người quản lý endpoint này trong \`/providers\` có thể khắc phục bằng cách đổi URL thành địa chỉ chuyển hướng cuối cùng của máy chủ.`,
       unknown_default_message: `Đã xảy ra lỗi ngoài dự kiến`,
