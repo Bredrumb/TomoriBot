@@ -72,8 +72,10 @@ Error eligibility depends on the provider. OpenRouter permits degradation on a 5
 can select an incompatible backend. Direct OpenAI-compatible adapters do not treat a 502 alone as
 an incompatibility signal. NVIDIA also permits retries for opaque server errors, which its backend
 can use for unsupported input. The classifier and adapter options own the exact conditions.
-When a custom endpoint explicitly rejects reasoning with function tools, the adapter retries with
-reasoning disabled and keeps the tools in the request.
+When a custom endpoint rejects reasoning with function tools, the adapter retries with
+`reasoning_effort: "none"`. If that request succeeds with tools still present, later requests
+that include tools send the same override, even on `Auto`. Tool-free requests keep the configured
+thinking level.
 
 ## Stream commitment and failures
 <!-- anchor: stream-commitment-and-failures -->

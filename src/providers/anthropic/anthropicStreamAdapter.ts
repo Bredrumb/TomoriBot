@@ -275,7 +275,7 @@ export class AnthropicStreamAdapter extends BaseStreamAdapter {
       const commit = (type: AnthropicSseEventType) => {
         if (committed || type === "ping" || type === "error") return;
         committed = true;
-        recovery.commit();
+        recovery.commit(activeBody);
       };
 
       try {

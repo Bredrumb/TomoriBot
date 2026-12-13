@@ -927,7 +927,7 @@ export class OpenrouterStreamAdapter extends BaseStreamAdapter {
                     (flushSpeakerTail || this.isMeaningfulCommitmentChunk(guardResult.chunk))
                   ) {
                     committedToAttempt = true;
-                    if (!attemptFailed) commit();
+                    if (!attemptFailed) commit(attempt.body);
                     logRecovery();
                   }
 
@@ -1007,7 +1007,7 @@ export class OpenrouterStreamAdapter extends BaseStreamAdapter {
             }
           }
 
-          if (!committedToAttempt && !attemptFailed && this.speakerGuardPendingTail) commit();
+          if (!committedToAttempt && !attemptFailed && this.speakerGuardPendingTail) commit(attempt.body);
           logRecovery();
           attemptCompleted = !attemptFailed;
           completedAttempt = true;

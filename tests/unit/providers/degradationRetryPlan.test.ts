@@ -48,8 +48,22 @@ describe("shared degradation retry planning", () => {
     expect(planRetry(1, { statusCode: 400, message: "Unsupported parameter: tools" })).not.toBeNull();
     expect(attempts[2].body).not.toHaveProperty("tools");
     expect(attempts[2].body.messages).toBe(attempts[1].body.messages);
-    commit();
+    commit(attempts[2].body);
     expect(createDegradationQueue(body, scope).attempts[0].body).toEqual(body);
+  });
+
+  it("does not learn a reasoning override when only the tool-free retry succeeds", () => {
+    const request = { ...body, reasoning_effort: "xhigh" };
+    const { attempts, planRetry, commit } = createDegradationQueue(request, scope);
+    expect(
+      planRetry(0, { statusCode: 422, message: "Function tools with reasoning_effort are not supported" }),
+    ).not.toBeNull();
+    expect(attempts[1].body).toEqual({ ...request, reasoning_effort: "none" });
+    expect(createDegradationQueue(request, scope).attempts[0].body).toEqual(request);
+    expect(planRetry(1, { statusCode: 400, message: "Unsupported parameter: tools" })).not.toBeNull();
+    expect(attempts[2].body).not.toHaveProperty("tools");
+    commit(attempts[2].body);
+    expect(createDegradationQueue(request, scope).attempts[0].body).toEqual(request);
   });
 
   it("restores the original output limit when a backend rejects a cached replacement", () => {
@@ -61,20 +75,20 @@ describe("shared degradation retry planning", () => {
         message: "Unsupported parameter: max_tokens. Use max_completion_tokens instead.",
       }),
     ).not.toBeNull();
-    first.commit();
+    first.commit(first.attempts[1].body);
     const next = createDegradationQueue(request, scope);
     expect(next.attempts[0].body.max_completion_tokens).toBe(512);
     expect(next.planRetry(0, { statusCode: 400, message: "Unknown parameter: max_completion_tokens" })).not.toBeNull();
     expect(next.attempts[1].body).toEqual(request);
-    next.commit();
+    next.commit(next.attempts[1].body);
     expect(createDegradationQueue(request, scope).attempts[0].body).toEqual(request);
   });
 
   it("never learns generic probes, invalid values, or a retry without accepted output", () => {
     for (const message of ["Bad request", "top_k must be a positive integer"]) {
-      const { planRetry, commit } = createDegradationQueue(body, scope);
+      const { planRetry, attempts, commit } = createDegradationQueue(body, scope);
       expect(planRetry(0, { statusCode: 400, message })).not.toBeNull();
-      commit();
+      commit(attempts[1].body);
       expect(createDegradationQueue(body, scope).attempts[0].body).toEqual(body);
     }
     const { planRetry } = createDegradationQueue(body, scope);
@@ -87,9 +101,9 @@ describe("shared degradation retry planning", () => {
     const now = Date.now();
     const clock = spyOn(Date, "now").mockReturnValue(now);
     const learn = () => {
-      const { planRetry, commit } = createDegradationQueue(body, scope);
+      const { planRetry, attempts, commit } = createDegradationQueue(body, scope);
       expect(planRetry(0, rejection)).not.toBeNull();
-      commit();
+      commit(attempts[1].body);
     };
     try {
       learn();

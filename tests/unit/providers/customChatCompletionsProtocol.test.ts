@@ -237,7 +237,7 @@ describe("custom Chat Completions proxy protocol", () => {
     }
   });
 
-  it("keeps tools on a retry when the endpoint requires reasoning to be disabled", async () => {
+  it("learns to disable reasoning only on requests that send tools", async () => {
     process.env.RUN_ENV = "development";
     process.env.ALLOW_PRIVATE_NETWORK = "true";
     const bodies: Record<string, unknown>[] = [];
@@ -247,10 +247,11 @@ describe("custom Chat Completions proxy protocol", () => {
       async fetch(request) {
         const body = (await request.json()) as Record<string, unknown>;
         bodies.push(body);
-        if (body.reasoning_effort !== "none") {
+        if (body.tools && body.reasoning_effort !== "none") {
           return Response.json(
             {
               error: {
+                param: "reasoning_effort",
                 message:
                   "Function tools with reasoning_effort are not supported in /v1/chat/completions. Set reasoning_effort to 'none'.",
               },
@@ -262,13 +263,24 @@ describe("custom Chat Completions proxy protocol", () => {
       },
     });
     try {
-      const streamContext = context();
-      streamContext.tomoriState.config.thinking_level = "xhigh";
-      const chunks = await collect(`http://127.0.0.1:${server.port}/v1`, streamContext);
-      expect(bodies).toHaveLength(2);
-      expect(bodies[0]).toMatchObject({ reasoning_effort: "xhigh", tools: expect.any(Array) });
+      const endpoint = `http://127.0.0.1:${server.port}/v1`;
+      const chunks = await collect(endpoint, context());
+      expect(bodies[0]).not.toHaveProperty("reasoning_effort");
+      expect(bodies[0].tools).toEqual(config(endpoint).tools);
       expect(bodies[1]).toEqual({ ...bodies[0], reasoning_effort: "none" });
       expect(chunks.some((chunk) => chunk.type === "text" && chunk.content)).toBe(true);
+
+      const explicit = context();
+      explicit.tomoriState.config.thinking_level = "xhigh";
+      await collect(endpoint, context());
+      await collect(endpoint, explicit);
+      await collect(endpoint, explicit, { tools: [] });
+      await collect(endpoint, context(), { tools: [] });
+      expect(bodies).toHaveLength(6);
+      expect(bodies[2]).toEqual(bodies[1]);
+      expect(bodies[3]).toEqual(bodies[1]);
+      expect(bodies[4].reasoning_effort).toBe("xhigh");
+      expect(bodies[5]).not.toHaveProperty("reasoning_effort");
     } finally {
       server.stop(true);
     }

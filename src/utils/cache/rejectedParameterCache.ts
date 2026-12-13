@@ -10,7 +10,7 @@ export interface ParameterScope {
   connectionId?: number | null;
 }
 
-export type ParameterChange = "omit" | "max_completion_tokens";
+export type ParameterChange = "omit" | "max_completion_tokens" | "disable_reasoning_with_tools";
 
 const MAX_ENTRIES = 1024;
 const TTL_MS = 60 * 60_000;
