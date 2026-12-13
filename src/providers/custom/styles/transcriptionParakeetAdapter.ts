@@ -25,7 +25,6 @@ export interface ParakeetTranscriptionRequest {
   abortSignal?: AbortSignal;
 }
 
-// Parakeet detects WAV by header, so it accepts the same mono WAV as the OpenAI transcription adapter.
 export async function transcribeViaParakeetAdapter(
   request: ParakeetTranscriptionRequest,
 ): Promise<ParakeetTranscriptionResult> {

@@ -43,8 +43,11 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Server speech source selections", () => {
   const breezeMigration = path.join(process.cwd(), "src/db/migrations/157_breeze_speech_endpoints.sql");
   const breezeDowngrade = path.join(process.cwd(), "src/db/migrations/157_breeze_speech_endpoints.down.sql");
 
+  const namedSpeechMigration = path.join(process.cwd(), "src/db/migrations/162_zonos_voice_samples.sql");
+
   beforeAll(async () => {
     await setupTestDb();
+    await executeTestSqlFile(namedSpeechMigration);
     const [definition] = await testSql<
       { body: string }[]
     >`SELECT pg_get_functiondef('revise_speech_credentials()'::regprocedure) AS body`;
@@ -62,7 +65,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Server speech source selections", () => {
   });
 
   afterAll(async () => {
-    await executeTestSqlFile(breezeMigration);
+    await executeTestSqlFile(namedSpeechMigration);
     await testSql.unsafe(reviseSpeechCredentials);
     await testSql`DELETE FROM servers WHERE server_disc_id IN (${serverDiscId}, ${otherDiscId})`;
   });
@@ -189,6 +192,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Server speech source selections", () => {
       expect(requestSession).toBe(session);
       expect(body.speaker_mode).toBe("embedding");
       expect(body.model).toBe("zonos3");
+      expect(body.response_format).toBe("wav");
       expect(body.input).toBe(request.script);
       expect(body.controls["mood.arousal"]).toBeLessThan(0);
       expect(body).not.toHaveProperty("speaker_audio_base64");

@@ -3,7 +3,7 @@ import { resolveZonosReference, ZONOS_PREPARATION_MS } from "@/providers/custom/
 import { z } from "zod";
 import { resolveZonosSampleSpeaker, type ZonosSampleSpeaker } from "@/utils/db/repositories/SpeechRepository";
 import { withStoredCredentialRequestsInTransaction } from "@/utils/security/apiKeyRetention";
-import { HostedSpeechError } from "@/utils/speech/hostedSpeech";
+import { HostedSpeechError, HOSTED_SPEECH_LIMITS } from "@/utils/speech/hostedSpeech";
 import { isZonosEndpoint, zonosMoodControls } from "@/utils/speech/voiceSourceCapabilities";
 import { loadStoredVoiceSampleBuffer } from "@/utils/storage/voiceSampleStorage";
 import { readBoundedResponse } from "@/utils/security/boundedResponse";
@@ -301,7 +301,9 @@ export async function synthesizeSpeechViaOpenAICompatibleTts(
 
   let audioBuffer: Buffer | undefined;
   try {
-    audioBuffer = await readLocalSpeechAudio(response, contentType, signal, consumeAudio);
+    audioBuffer = consumeAudio
+      ? await readLocalSpeechAudio(response, contentType, signal, consumeAudio)
+      : await readBoundedResponse(response, HOSTED_SPEECH_LIMITS.outputBytes, signal);
   } catch (error) {
     log.warn("Could not read synthesized audio", error);
     return { success: false, errorKind: "invalid_response" };
