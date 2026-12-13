@@ -191,11 +191,11 @@ Quản lý các model AI mặc định của máy chủ này.
 
 ## `/moderation`
 
-Quản lý quyền thành viên, blacklist, whitelist kênh và vai trò, cùng cài đặt hạn ngạch.
+Quản lý quyền thành viên, danh sách đen và hạn ngạch tạo nội dung.
 
 | Lệnh | Tóm tắt |
 |---|---|
-| `/moderation` | Quản lý quyền thành viên, blacklist, whitelist kênh và vai trò, cùng cài đặt hạn ngạch. |
+| `/moderation` | Quản lý quyền thành viên, danh sách đen và hạn ngạch tạo nội dung. |
 
 ## `/novelai`
 

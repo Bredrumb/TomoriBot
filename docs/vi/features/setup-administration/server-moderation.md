@@ -35,7 +35,7 @@ Bạn cũng có thể khởi động máy chủ mà không cần nhà cung cấp
 
 ## Kiểm soát truy cập: Danh sách trắng
 
-Sử dụng `/moderation` > `Whitelist` để hạn chế vị trí và cách TomoriBot phản hồi:
+Sử dụng `/config` > `Hành vi` > `Quyền kích hoạt` để hạn chế vị trí và cách TomoriBot phản hồi:
 
 - **Kênh**: chọn kênh nào cho phép bot phản hồi và đặt ghi đè thời gian hồi chiêu dành riêng cho kênh. Các kênh kế thừa thời gian hồi chiêu chung trừ khi đặt ghi đè.
 - **Personas**: hạn chế các kênh mà một cá nhân cụ thể có thể kích hoạt.

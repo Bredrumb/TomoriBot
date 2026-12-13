@@ -111,6 +111,7 @@ export default {
       behavior: {
         general: `Hành vi > Hành vi chung`,
         trigger: `Hành vi > Hành vi kích hoạt`,
+        "trigger-access": "Hành vi > Quyền kích hoạt",
         memory: `Hành vi > Bộ nhớ nâng cao`,
       },
       channels: {
@@ -146,7 +147,6 @@ export default {
       moderation: {
         "member-access": `Quyền truy cập của thành viên`,
         "user-blacklist": `Danh sách đen người dùng`,
-        whitelist: `Danh sách trắng`,
         quotas: `Hạn ngạch`,
       },
     },
@@ -360,7 +360,7 @@ Nhập \`{project_id}::{location}\` bằng {configSetup} hoặc {configApikeySet
       change_trigger_behavior: {
         title: `Đổi hành vi kích hoạt`,
         description:
-          "Trong máy chủ, mặc định mình trả lời khi bạn gọi tên, @mention mình, hoặc trả lời tin nhắn webhook của một persona. Khi bạn trả lời tài khoản bot của mình, hãy giữ nút bật trả lời ở trạng thái `@ ON`. Bạn có thể thay đổi thời điểm mình trả lời theo từng kênh.\n\n**Nơi mình được phép nói chuyện**\nBạn có thể cài để mình chỉ trả lời trong kênh cho phép. Thêm các kênh đó trong {moderationWhitelist}.\n> Kênh không có trong danh sách sẽ được giữ im lặng.\n\n**Tự động lên tiếng**\n{configAutoTrigger} cho phép mình tự gửi tin nhắn sau mỗi vài tin nhắn hoặc gửi ngẫu nhiên.\n\n**Chỉ kích hoạt khi được nhắc đến**\nChế độ kích hoạt có chủ đích giúp mình không trả lời khi chỉ được gọi tên đơn thuần. Bắt buộc phải @mention. Bật tính năng này trong {configBehaviorTrigger}.",
+          "Trong máy chủ, mặc định mình trả lời khi bạn gọi tên, @mention mình, hoặc trả lời tin nhắn webhook của một persona. Khi bạn trả lời tài khoản bot của mình, hãy giữ nút bật trả lời ở trạng thái `@ ON`. Bạn có thể thay đổi thời điểm mình trả lời theo từng kênh.\n\n**Nơi mình được phép nói chuyện**\nBạn có thể cài để mình chỉ trả lời trong kênh cho phép. Thêm các kênh đó trong {configTriggerAccess}.\n> Kênh không có trong danh sách sẽ được giữ im lặng.\n\n**Tự động lên tiếng**\n{configAutoTrigger} cho phép mình tự gửi tin nhắn sau mỗi vài tin nhắn hoặc gửi ngẫu nhiên.\n\n**Chỉ kích hoạt khi được nhắc đến**\nChế độ kích hoạt có chủ đích giúp mình không trả lời khi chỉ được gọi tên đơn thuần. Bắt buộc phải @mention. Bật tính năng này trong {configBehaviorTrigger}.",
       },
       create_first_persona: {
         title: `Tạo persona đầu tiên của bạn`,
@@ -477,7 +477,7 @@ Nhập \`{project_id}::{location}\` bằng {configSetup} hoặc {configApikeySet
       server_wide_settings: {
         title: `Cài đặt toàn máy chủ`,
         description:
-          "Giới hạn áp dụng cho mọi người ở máy chủ. Chỉ quản lý máy chủ.\n> **Nơi mình nói chuyện**: kênh trong danh sách trắng, giới hạn kênh mỗi persona và cooldown, trong {moderation}.\n> **Khi mình tự nói chuyện**: {configAutoTrigger}.\n> **Ai có thể kích hoạt mình**: vai trò trong danh sách trắng, cũng nằm trong {moderation}.\n> **Nơi gửi ghi chú**: {configWelcome} đặt kênh nhật ký và kênh chào mừng.",
+          "Giới hạn áp dụng cho mọi người ở máy chủ. Chỉ quản lý máy chủ.\n> **Nơi mình nói chuyện**: kênh trong danh sách trắng, giới hạn kênh mỗi persona và cooldown, trong {configTriggerAccess}.\n> **Khi mình tự nói chuyện**: {configAutoTrigger}.\n> **Ai có thể kích hoạt mình**: vai trò trong danh sách trắng, cũng nằm trong {configTriggerAccess}.\n> **Nơi gửi ghi chú**: {configWelcome} đặt kênh nhật ký và kênh chào mừng.",
         footer: "Tùy chỉnh cấp kênh có thể cấp cho một kênh model hoặc quy tắc riêng. Xem {configChannelOverrides}.",
       },
       personal_settings: {
@@ -530,7 +530,7 @@ Nhập \`{project_id}::{location}\` bằng {configSetup} hoặc {configApikeySet
     server_moderation: {
       title: `Kiểm duyệt máy chủ`,
       description:
-        "Mọi thứ về việc ai có thể dùng mình ở đây, và ở đâu. Tất cả cần quyền Quản lý máy chủ và nằm trong {moderation}.\n> **Quyền truy cập thành viên**: ai có thể kích hoạt mình, và model nào họ được dùng.\n> **Danh sách trắng**: kênh, vai trò và persona mình được phép trả lời.\n> **Hạn ngạch**: mức độ tạo nội dung máy chủ cho phép.\n> **Danh sách đen người dùng**: thành viên mình phải bỏ qua.",
+        "Thiết lập kênh, vai trò và persona trong {configTriggerAccess}. Nếu có quyền Quản lý máy chủ, bạn có thể dùng {moderation} để quản lý các mục sau.\n> **Quyền truy cập thành viên**: ai có thể kích hoạt mình, và model nào họ được dùng.\n> **Hạn ngạch**: mức độ tạo nội dung máy chủ cho phép.\n> **Danh sách đen người dùng**: thành viên mình phải bỏ qua.",
       blacklisting: {
         title: `Đưa vào danh sách đen`,
         description:

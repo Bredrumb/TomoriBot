@@ -81,6 +81,11 @@ Global dispatch mechanics:
 - If Discord rejects an expired interaction token, the router logs a warning and ends the attempt.
 - Deferred panel branches call `beginPanelInteraction()` in `src/utils/discord/interactions/panelController.ts`. This helper calls `deferUpdate()` before authorization or state loading, preventing asynchronous database reads from exceeding Discord's acknowledgement deadline. Branches that open modals remain outside `beginPanelInteraction()` because `showModal()` must serve as the primary acknowledgement.
 
+Trigger Access lives under `/config` > Behavior. Its list controls and modals use the same
+`moderation` routes as the original whitelist editor. They recheck Manage Server and repaint
+the Behavior page after each edit. The access summary and persona trigger page read the same
+channel, persona, and role lists.
+
 ### Personal settings
 
 Personal provider panels load credentials and model registrations by user ID. The invoking
@@ -167,7 +172,7 @@ Opening a modal acknowledges the original interaction with `showModal()`, so pre
 
 ### Pattern 3A and 3B: Checkbox management modals
 
-Used for managing collections of configuration settings (such as `/moderation` whitelists and `/config` channel rules) using Discord modal checkbox groups:
+Used for managing collections of configuration settings (such as `/config` trigger access and channel rules) using Discord modal checkbox groups:
 
 - Up to 50 options per modal (chunked into five groups of 10 options).
 - Pre-check existing active settings; unchecking indicates removal or disabling.

@@ -1,3 +1,4 @@
+import { buildConfigPanelPayload } from "@/utils/discord/ui/configPanel";
 import { getBlockTypeLabel } from "@/tools/functionCalls/userBlockToolShared";
 import {
   ButtonStyle,
@@ -137,7 +138,7 @@ function renderModerationName(locale: string, value: string): string {
   return `${rendered}\n-# ${localizer(locale, footerKey, textPreviewFooterVars(preview, locale))}`;
 }
 
-export const MODERATION_WHITELIST_PAGE_LOCALE_KEYS: Record<WhitelistPage, string> = {
+const MODERATION_WHITELIST_PAGE_LOCALE_KEYS: Record<WhitelistPage, string> = {
   channels: "commands.moderation.page_channels",
   "persona-channels": "commands.moderation.page_personas",
   roles: "commands.moderation.page_roles",
@@ -146,7 +147,7 @@ export const MODERATION_WHITELIST_PAGE_LOCALE_KEYS: Record<WhitelistPage, string
 export const MODERATION_CATEGORY_LOCALE_KEYS: Record<ModerationCategory, string> = {
   "member-access": "commands.moderation.category_member_access",
   "user-blacklist": "commands.moderation.category_user_blacklist",
-  whitelist: "commands.moderation.category_whitelist",
+  whitelist: "commands.config.panel.page_behavior_trigger_access",
   quotas: "commands.moderation.category_quotas",
 };
 
@@ -228,7 +229,7 @@ function buildRemoveButton(
   locale: string,
   list: ModerationRemovalList,
   rangeIndex: number,
-  data: ModerationScopeData,
+  disabled: boolean,
   labelKey: string,
 ): ButtonComponentData {
   return {
@@ -236,12 +237,26 @@ function buildRemoveButton(
     style: ButtonStyle.Danger,
     customId: buildModerationRouteId({ action: REMOVAL_OPEN_ACTIONS[list], locale, rangeIndex }),
     label: safeSelectOptionText(localizer(locale, labelKey), DISCORD_BUTTON_LABEL_MAX),
-    disabled: data.readStatus !== "fresh" || listModerationRemovalValues(data, list).length === 0,
+    disabled,
   };
 }
 
 export function buildModerationPanelPayload(input: ModerationPanelRenderInput): ModerationPanelPayload {
   const { locale, category, whitelistPage, rangeIndex, data, receipt } = input;
+
+  if (category === "whitelist") {
+    return buildConfigPanelPayload({
+      locale,
+      category: "behavior",
+      page: "trigger-access",
+      actor: { workspaceKind: "guild", isManager: true },
+      personas: [],
+      selectedPersonaId: null,
+      readStatus: data.readStatus,
+      receipt,
+      triggerAccessBody: buildTriggerAccessBody(input),
+    });
+  }
 
   const categoryButtons = buildCategoryButtonRow(
     [
@@ -254,11 +269,6 @@ export function buildModerationPanelPayload(input: ModerationPanelRenderInput): 
         id: "user-blacklist",
         label: localizer(locale, MODERATION_CATEGORY_LOCALE_KEYS["user-blacklist"]),
         customId: buildModerationRouteId({ action: "category", locale, category: "user-blacklist" }),
-      },
-      {
-        id: "whitelist",
-        label: localizer(locale, MODERATION_CATEGORY_LOCALE_KEYS.whitelist),
-        customId: buildModerationRouteId({ action: "category", locale, category: "whitelist" }),
       },
       {
         id: "quotas",
@@ -583,315 +593,15 @@ export function buildModerationPanelPayload(input: ModerationPanelRenderInput): 
           label: localizer(locale, "commands.moderation.add_blacklist"),
           disabled: data.readStatus !== "fresh",
         },
-        buildRemoveButton(locale, "user-blacklist", clampedRangeIndex, data, "commands.moderation.remove_blacklist"),
+        buildRemoveButton(
+          locale,
+          "user-blacklist",
+          clampedRangeIndex,
+          data.readStatus !== "fresh" || listModerationRemovalValues(data, "user-blacklist").length === 0,
+          "commands.moderation.remove_blacklist",
+        ),
       ],
     });
-  } else if (category === "whitelist") {
-    const pageSelectMenu: ActionRowData<StringSelectMenuComponentData> = {
-      type: ComponentType.ActionRow,
-      components: [
-        {
-          type: ComponentType.StringSelect,
-          customId: buildModerationRouteId({ action: "select-page", locale }),
-          placeholder: localizer(locale, "commands.moderation.select_page_placeholder"),
-          options: [
-            {
-              label: localizer(locale, MODERATION_WHITELIST_PAGE_LOCALE_KEYS.channels),
-              value: "channels",
-              description: localizer(locale, "commands.moderation.page_channels_description"),
-              default: whitelistPage === "channels",
-            },
-            {
-              label: localizer(locale, MODERATION_WHITELIST_PAGE_LOCALE_KEYS["persona-channels"]),
-              value: "persona-channels",
-              description: localizer(locale, "commands.moderation.page_persona_channels_description"),
-              default: whitelistPage === "persona-channels",
-            },
-            {
-              label: localizer(locale, MODERATION_WHITELIST_PAGE_LOCALE_KEYS.roles),
-              value: "roles",
-              description: localizer(locale, "commands.moderation.page_roles_description"),
-              default: whitelistPage === "roles",
-            },
-          ],
-        },
-      ],
-    };
-
-    components.push(pageSelectMenu);
-
-    if (whitelistPage === "channels") {
-      if (
-        input.channelRemoveTarget &&
-        data.whitelist.channels.some((c) => c.channel_disc_id === input.channelRemoveTarget)
-      ) {
-        components.push(
-          {
-            type: ComponentType.TextDisplay,
-            content: `### ${localizer(locale, "commands.moderation.whitelist_channel_remove_title")}\n${localizer(
-              locale,
-              "commands.moderation.whitelist_channel_remove_description",
-              { channel: `<#${input.channelRemoveTarget}>` },
-            )}`,
-          },
-          {
-            type: ComponentType.ActionRow,
-            components: [
-              {
-                type: ComponentType.Button,
-                style: ButtonStyle.Danger,
-                customId: buildModerationRouteId({
-                  action: "whitelist-channel-remove-confirm",
-                  locale,
-                  channelId: input.channelRemoveTarget,
-                }),
-                label: localizer(locale, "commands.moderation.remove_confirm"),
-                disabled: data.readStatus !== "fresh",
-              },
-              {
-                type: ComponentType.Button,
-                style: ButtonStyle.Secondary,
-                customId: buildModerationRouteId({ action: "whitelist-channel-remove-cancel", locale }),
-                label: localizer(locale, "commands.moderation.cancel"),
-              },
-            ],
-          },
-        );
-      } else {
-        const channels = data.whitelist.channels;
-
-        components.push({
-          type: ComponentType.TextDisplay,
-          content: `### ${localizer(locale, "commands.moderation.whitelist_channels_count", {
-            count: channels.length,
-          })}`,
-        });
-
-        if (channels.length === 0) {
-          components.push({
-            type: ComponentType.TextDisplay,
-            content: localizer(locale, "commands.moderation.whitelist_channels_empty"),
-          });
-        } else {
-          components.push({
-            type: ComponentType.TextDisplay,
-            content: localizer(locale, "commands.moderation.whitelist_channels_description"),
-          });
-
-          const selection = resolveRangeSelection(channels, rangeIndex, MODERATION_PANEL_RANGE_SIZE);
-
-          if (selection.visibleItems.length > 0) {
-            const lines = selection.visibleItems.map((channel) => {
-              const cooldown = formatChannelCooldown(locale, channel.cooldown_type, channel.cooldown_length);
-              return `> <#${channel.channel_disc_id}>\n> ${cooldown}`;
-            });
-            components.push({
-              type: ComponentType.TextDisplay,
-              content: lines.join("\n"),
-            });
-          }
-
-          const paginationRow = buildPaginationRow({
-            locale,
-            rangeIndex: selection.rangeIndex,
-            rangeCount: selection.rangeCount,
-            namespace: MODERATION_ROUTE_NAMESPACE,
-            version: MODERATION_ROUTE_VERSION,
-            buildSegments: {
-              page: (targetRangeIndex) =>
-                buildModerationRouteSegments({
-                  action: "range",
-                  locale,
-                  category: "whitelist",
-                  page: "channels",
-                  rangeIndex: targetRangeIndex,
-                }),
-            },
-          });
-          if (paginationRow) components.push(paginationRow);
-        }
-
-        components.push({
-          type: ComponentType.ActionRow,
-          components: [
-            {
-              type: ComponentType.Button,
-              style: ButtonStyle.Secondary,
-              customId: buildModerationRouteId({ action: "whitelist-channel-add-open", locale }),
-              label: localizer(locale, "commands.moderation.add_or_edit_channel"),
-              disabled: data.readStatus !== "fresh",
-            },
-            buildRemoveButton(locale, "whitelist-channel", rangeIndex, data, "commands.moderation.remove_channel"),
-          ],
-        });
-      }
-    } else if (whitelistPage === "persona-channels") {
-      const pages = pagePersonaChannels(data.whitelist.personaChannels);
-      const pageIndex = Math.min(Math.max(rangeIndex, 0), Math.max(0, pages.length - 1));
-
-      components.push({
-        type: ComponentType.TextDisplay,
-        content: `### ${localizer(locale, "commands.moderation.whitelist_persona_channels_count", {
-          count: new Set(data.whitelist.personaChannels.map((row) => row.persona_id)).size,
-        })}`,
-      });
-
-      if (pages.length === 0) {
-        components.push({
-          type: ComponentType.TextDisplay,
-          content: localizer(locale, "commands.moderation.whitelist_persona_channels_empty"),
-        });
-      } else {
-        components.push({
-          type: ComponentType.TextDisplay,
-          content: localizer(locale, "commands.moderation.whitelist_persona_channels_description"),
-        });
-
-        const lines = (pages[pageIndex] ?? []).map((group) => {
-          const channelMentions = group.channelIds.map((id) => `<#${id}>`).join(", ");
-          const personaName = data.whitelist.personaNames.get(group.personaId) ?? `Persona ${group.personaId}`;
-          return `> ${localizer(locale, "commands.moderation.persona_channels_restriction", {
-            persona: renderModerationName(locale, personaName),
-            channels: channelMentions,
-          })}`;
-        });
-
-        components.push({
-          type: ComponentType.TextDisplay,
-          content: lines.join("\n"),
-        });
-
-        const paginationRow = buildPaginationRow({
-          locale,
-          rangeIndex: pageIndex,
-          rangeCount: pages.length,
-          namespace: MODERATION_ROUTE_NAMESPACE,
-          version: MODERATION_ROUTE_VERSION,
-          buildSegments: {
-            page: (targetRangeIndex) =>
-              buildModerationRouteSegments({
-                action: "range",
-                locale,
-                category: "whitelist",
-                page: "persona-channels",
-                rangeIndex: targetRangeIndex,
-              }),
-          },
-        });
-        if (paginationRow) components.push(paginationRow);
-      }
-
-      components.push({
-        type: ComponentType.ActionRow,
-        components: [
-          {
-            type: ComponentType.Button,
-            style: ButtonStyle.Secondary,
-            customId: buildModerationRouteId({ action: "persona-channel-add-open", locale }),
-            label: localizer(locale, "commands.moderation.add_persona"),
-            disabled: data.readStatus !== "fresh",
-          },
-          buildRemoveButton(locale, "persona-channel", pageIndex, data, "commands.moderation.remove_persona"),
-        ],
-      });
-    } else if (whitelistPage === "roles") {
-      if (input.roleRemoveTarget && data.whitelist.roles.some((role) => role.role_disc_id === input.roleRemoveTarget)) {
-        components.push(
-          {
-            type: ComponentType.TextDisplay,
-            content: `### ${localizer(locale, "commands.moderation.whitelist_role_remove_title")}\n${localizer(
-              locale,
-              "commands.moderation.whitelist_role_remove_description",
-              { role: `<@&${input.roleRemoveTarget}>` },
-            )}`,
-          },
-          {
-            type: ComponentType.ActionRow,
-            components: [
-              {
-                type: ComponentType.Button,
-                style: ButtonStyle.Danger,
-                customId: buildModerationRouteId({
-                  action: "whitelist-role-remove-confirm",
-                  locale,
-                  roleId: input.roleRemoveTarget,
-                }),
-                label: localizer(locale, "commands.moderation.remove_confirm"),
-                disabled: data.readStatus !== "fresh",
-              },
-              {
-                type: ComponentType.Button,
-                style: ButtonStyle.Secondary,
-                customId: buildModerationRouteId({ action: "whitelist-role-remove-cancel", locale }),
-                label: localizer(locale, "commands.moderation.cancel"),
-              },
-            ],
-          },
-        );
-      } else {
-        const roles = data.whitelist.roles;
-
-        components.push({
-          type: ComponentType.TextDisplay,
-          content: `### ${localizer(locale, "commands.moderation.whitelist_roles_count", {
-            count: roles.length,
-          })}`,
-        });
-
-        if (roles.length === 0) {
-          components.push({
-            type: ComponentType.TextDisplay,
-            content: localizer(locale, "commands.moderation.whitelist_roles_empty"),
-          });
-        } else {
-          components.push({
-            type: ComponentType.TextDisplay,
-            content: localizer(locale, "commands.moderation.whitelist_roles_description"),
-          });
-
-          const selection = resolveRangeSelection(roles, rangeIndex, MODERATION_PANEL_RANGE_SIZE);
-          if (selection.visibleItems.length > 0) {
-            components.push({
-              type: ComponentType.TextDisplay,
-              content: selection.visibleItems.map((role) => `> <@&${role.role_disc_id}>`).join("\n"),
-            });
-          }
-
-          const paginationRow = buildPaginationRow({
-            locale,
-            rangeIndex: selection.rangeIndex,
-            rangeCount: selection.rangeCount,
-            namespace: MODERATION_ROUTE_NAMESPACE,
-            version: MODERATION_ROUTE_VERSION,
-            buildSegments: {
-              page: (targetRangeIndex) =>
-                buildModerationRouteSegments({
-                  action: "range",
-                  locale,
-                  category: "whitelist",
-                  page: "roles",
-                  rangeIndex: targetRangeIndex,
-                }),
-            },
-          });
-          if (paginationRow) components.push(paginationRow);
-        }
-
-        components.push({
-          type: ComponentType.ActionRow,
-          components: [
-            {
-              type: ComponentType.Button,
-              style: ButtonStyle.Secondary,
-              customId: buildModerationRouteId({ action: "whitelist-role-add-open", locale }),
-              label: localizer(locale, "commands.moderation.add_role"),
-              disabled: data.readStatus !== "fresh",
-            },
-            buildRemoveButton(locale, "whitelist-role", rangeIndex, data, "commands.moderation.remove_role"),
-          ],
-        });
-      }
-    }
   } else if (category === "quotas") {
     const formatLimit = (limit: number) =>
       limit === 0 ? localizer(locale, "commands.moderation.quota_unlimited") : `\`${limit}\``;
@@ -965,6 +675,357 @@ export function buildModerationPanelPayload(input: ModerationPanelRenderInput): 
     components: [buildPanelContainer(components), ...(receipt ? [buildPanelReceiptContainer(receipt)] : [])],
     flags: MessageFlags.IsComponentsV2,
   };
+}
+
+export function buildTriggerAccessBody(
+  input: Pick<
+    ModerationPanelRenderInput,
+    "locale" | "whitelistPage" | "rangeIndex" | "channelRemoveTarget" | "roleRemoveTarget"
+  > & {
+    data: Pick<ModerationScopeData, "readStatus" | "whitelist">;
+  },
+): ComponentInContainerData[] {
+  const { locale, whitelistPage, rangeIndex, data } = input;
+  const components: ComponentInContainerData[] = [
+    {
+      type: ComponentType.TextDisplay,
+      content: `## ${localizer(locale, "commands.config.panel.page_behavior_trigger_access")}\n${localizer(locale, "commands.config.panel.trigger_access_description")}`,
+    },
+  ];
+  const pageSelectMenu: ActionRowData<StringSelectMenuComponentData> = {
+    type: ComponentType.ActionRow,
+    components: [
+      {
+        type: ComponentType.StringSelect,
+        customId: buildModerationRouteId({ action: "select-page", locale }),
+        placeholder: localizer(locale, "commands.moderation.select_page_placeholder"),
+        options: [
+          {
+            label: localizer(locale, MODERATION_WHITELIST_PAGE_LOCALE_KEYS.channels),
+            value: "channels",
+            description: localizer(locale, "commands.moderation.page_channels_description"),
+            default: whitelistPage === "channels",
+          },
+          {
+            label: localizer(locale, MODERATION_WHITELIST_PAGE_LOCALE_KEYS["persona-channels"]),
+            value: "persona-channels",
+            description: localizer(locale, "commands.moderation.page_persona_channels_description"),
+            default: whitelistPage === "persona-channels",
+          },
+          {
+            label: localizer(locale, MODERATION_WHITELIST_PAGE_LOCALE_KEYS.roles),
+            value: "roles",
+            description: localizer(locale, "commands.moderation.page_roles_description"),
+            default: whitelistPage === "roles",
+          },
+        ],
+      },
+    ],
+  };
+
+  components.push(pageSelectMenu);
+
+  if (whitelistPage === "channels") {
+    if (
+      input.channelRemoveTarget &&
+      data.whitelist.channels.some((c) => c.channel_disc_id === input.channelRemoveTarget)
+    ) {
+      components.push(
+        {
+          type: ComponentType.TextDisplay,
+          content: `### ${localizer(locale, "commands.moderation.whitelist_channel_remove_title")}\n${localizer(
+            locale,
+            "commands.moderation.whitelist_channel_remove_description",
+            { channel: `<#${input.channelRemoveTarget}>` },
+          )}`,
+        },
+        {
+          type: ComponentType.ActionRow,
+          components: [
+            {
+              type: ComponentType.Button,
+              style: ButtonStyle.Danger,
+              customId: buildModerationRouteId({
+                action: "whitelist-channel-remove-confirm",
+                locale,
+                channelId: input.channelRemoveTarget,
+              }),
+              label: localizer(locale, "commands.moderation.remove_confirm"),
+              disabled: data.readStatus !== "fresh",
+            },
+            {
+              type: ComponentType.Button,
+              style: ButtonStyle.Secondary,
+              customId: buildModerationRouteId({ action: "whitelist-channel-remove-cancel", locale }),
+              label: localizer(locale, "commands.moderation.cancel"),
+            },
+          ],
+        },
+      );
+    } else {
+      const channels = data.whitelist.channels;
+
+      components.push({
+        type: ComponentType.TextDisplay,
+        content: `### ${localizer(locale, "commands.moderation.whitelist_channels_count", {
+          count: channels.length,
+        })}`,
+      });
+
+      if (channels.length === 0) {
+        components.push({
+          type: ComponentType.TextDisplay,
+          content: localizer(locale, "commands.moderation.whitelist_channels_empty"),
+        });
+      } else {
+        components.push({
+          type: ComponentType.TextDisplay,
+          content: localizer(locale, "commands.moderation.whitelist_channels_description"),
+        });
+
+        const selection = resolveRangeSelection(channels, rangeIndex, MODERATION_PANEL_RANGE_SIZE);
+
+        if (selection.visibleItems.length > 0) {
+          const lines = selection.visibleItems.map((channel) => {
+            const cooldown = formatChannelCooldown(locale, channel.cooldown_type, channel.cooldown_length);
+            return `> <#${channel.channel_disc_id}>\n> ${cooldown}`;
+          });
+          components.push({
+            type: ComponentType.TextDisplay,
+            content: lines.join("\n"),
+          });
+        }
+
+        const paginationRow = buildPaginationRow({
+          locale,
+          rangeIndex: selection.rangeIndex,
+          rangeCount: selection.rangeCount,
+          namespace: MODERATION_ROUTE_NAMESPACE,
+          version: MODERATION_ROUTE_VERSION,
+          buildSegments: {
+            page: (targetRangeIndex) =>
+              buildModerationRouteSegments({
+                action: "range",
+                locale,
+                category: "whitelist",
+                page: "channels",
+                rangeIndex: targetRangeIndex,
+              }),
+          },
+        });
+        if (paginationRow) components.push(paginationRow);
+      }
+
+      components.push({
+        type: ComponentType.ActionRow,
+        components: [
+          {
+            type: ComponentType.Button,
+            style: ButtonStyle.Secondary,
+            customId: buildModerationRouteId({ action: "whitelist-channel-add-open", locale }),
+            label: localizer(locale, "commands.moderation.add_or_edit_channel"),
+            disabled: data.readStatus !== "fresh",
+          },
+          buildRemoveButton(
+            locale,
+            "whitelist-channel",
+            rangeIndex,
+            data.readStatus !== "fresh" || data.whitelist.channels.length === 0,
+            "commands.moderation.remove_channel",
+          ),
+        ],
+      });
+    }
+  } else if (whitelistPage === "persona-channels") {
+    const pages = pagePersonaChannels(data.whitelist.personaChannels);
+    const pageIndex = Math.min(Math.max(rangeIndex, 0), Math.max(0, pages.length - 1));
+
+    components.push({
+      type: ComponentType.TextDisplay,
+      content: `### ${localizer(locale, "commands.moderation.whitelist_persona_channels_count", {
+        count: new Set(data.whitelist.personaChannels.map((row) => row.persona_id)).size,
+      })}`,
+    });
+
+    if (pages.length === 0) {
+      components.push({
+        type: ComponentType.TextDisplay,
+        content: localizer(locale, "commands.moderation.whitelist_persona_channels_empty"),
+      });
+    } else {
+      components.push({
+        type: ComponentType.TextDisplay,
+        content: localizer(locale, "commands.moderation.whitelist_persona_channels_description"),
+      });
+
+      const lines = (pages[pageIndex] ?? []).map((group) => {
+        const channelMentions = group.channelIds.map((id) => `<#${id}>`).join(", ");
+        const personaName = data.whitelist.personaNames.get(group.personaId) ?? `Persona ${group.personaId}`;
+        return `> ${localizer(locale, "commands.moderation.persona_channels_restriction", {
+          persona: renderModerationName(locale, personaName),
+          channels: channelMentions,
+        })}`;
+      });
+
+      components.push({
+        type: ComponentType.TextDisplay,
+        content: lines.join("\n"),
+      });
+
+      const paginationRow = buildPaginationRow({
+        locale,
+        rangeIndex: pageIndex,
+        rangeCount: pages.length,
+        namespace: MODERATION_ROUTE_NAMESPACE,
+        version: MODERATION_ROUTE_VERSION,
+        buildSegments: {
+          page: (targetRangeIndex) =>
+            buildModerationRouteSegments({
+              action: "range",
+              locale,
+              category: "whitelist",
+              page: "persona-channels",
+              rangeIndex: targetRangeIndex,
+            }),
+        },
+      });
+      if (paginationRow) components.push(paginationRow);
+    }
+
+    components.push({
+      type: ComponentType.ActionRow,
+      components: [
+        {
+          type: ComponentType.Button,
+          style: ButtonStyle.Secondary,
+          customId: buildModerationRouteId({ action: "persona-channel-add-open", locale }),
+          label: localizer(locale, "commands.moderation.add_persona"),
+          disabled: data.readStatus !== "fresh",
+        },
+        buildRemoveButton(
+          locale,
+          "persona-channel",
+          pageIndex,
+          data.readStatus !== "fresh" || data.whitelist.personaChannels.length === 0,
+          "commands.moderation.remove_persona",
+        ),
+      ],
+    });
+  } else if (whitelistPage === "roles") {
+    if (input.roleRemoveTarget && data.whitelist.roles.some((role) => role.role_disc_id === input.roleRemoveTarget)) {
+      components.push(
+        {
+          type: ComponentType.TextDisplay,
+          content: `### ${localizer(locale, "commands.moderation.whitelist_role_remove_title")}\n${localizer(
+            locale,
+            "commands.moderation.whitelist_role_remove_description",
+            { role: `<@&${input.roleRemoveTarget}>` },
+          )}`,
+        },
+        {
+          type: ComponentType.ActionRow,
+          components: [
+            {
+              type: ComponentType.Button,
+              style: ButtonStyle.Danger,
+              customId: buildModerationRouteId({
+                action: "whitelist-role-remove-confirm",
+                locale,
+                roleId: input.roleRemoveTarget,
+              }),
+              label: localizer(locale, "commands.moderation.remove_confirm"),
+              disabled: data.readStatus !== "fresh",
+            },
+            {
+              type: ComponentType.Button,
+              style: ButtonStyle.Secondary,
+              customId: buildModerationRouteId({ action: "whitelist-role-remove-cancel", locale }),
+              label: localizer(locale, "commands.moderation.cancel"),
+            },
+          ],
+        },
+      );
+    } else {
+      const roles = data.whitelist.roles;
+
+      components.push({
+        type: ComponentType.TextDisplay,
+        content: `### ${localizer(locale, "commands.moderation.whitelist_roles_count", {
+          count: roles.length,
+        })}`,
+      });
+
+      if (roles.length === 0) {
+        components.push({
+          type: ComponentType.TextDisplay,
+          content: localizer(locale, "commands.moderation.whitelist_roles_empty"),
+        });
+      } else {
+        components.push({
+          type: ComponentType.TextDisplay,
+          content: localizer(locale, "commands.moderation.whitelist_roles_description"),
+        });
+
+        const selection = resolveRangeSelection(roles, rangeIndex, MODERATION_PANEL_RANGE_SIZE);
+        if (selection.visibleItems.length > 0) {
+          components.push({
+            type: ComponentType.TextDisplay,
+            content: selection.visibleItems.map((role) => `> <@&${role.role_disc_id}>`).join("\n"),
+          });
+        }
+
+        const paginationRow = buildPaginationRow({
+          locale,
+          rangeIndex: selection.rangeIndex,
+          rangeCount: selection.rangeCount,
+          namespace: MODERATION_ROUTE_NAMESPACE,
+          version: MODERATION_ROUTE_VERSION,
+          buildSegments: {
+            page: (targetRangeIndex) =>
+              buildModerationRouteSegments({
+                action: "range",
+                locale,
+                category: "whitelist",
+                page: "roles",
+                rangeIndex: targetRangeIndex,
+              }),
+          },
+        });
+        if (paginationRow) components.push(paginationRow);
+      }
+
+      components.push({
+        type: ComponentType.ActionRow,
+        components: [
+          {
+            type: ComponentType.Button,
+            style: ButtonStyle.Secondary,
+            customId: buildModerationRouteId({ action: "whitelist-role-add-open", locale }),
+            label: localizer(locale, "commands.moderation.add_role"),
+            disabled: data.readStatus !== "fresh",
+          },
+          buildRemoveButton(
+            locale,
+            "whitelist-role",
+            rangeIndex,
+            data.readStatus !== "fresh" || data.whitelist.roles.length === 0,
+            "commands.moderation.remove_role",
+          ),
+        ],
+      });
+    }
+  }
+  if (data.readStatus === "stale") {
+    components.push(
+      buildRetryButtonRow(locale, "whitelist", whitelistPage),
+      { type: ComponentType.Separator, divider: true, spacing: 1 },
+      {
+        type: ComponentType.TextDisplay,
+        content: withLinePrefix("-# ", localizer(locale, "commands.moderation.stale_warning")),
+      },
+    );
+  }
+  return components;
 }
 
 export function buildMemberAccessModal(

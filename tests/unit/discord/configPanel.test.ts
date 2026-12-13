@@ -22,7 +22,7 @@ import type { ShortTermMemoryEntry } from "@/utils/cache/shortTermMemoryCache";
 import { validateComponentsV2MessageLimits } from "@/utils/discord/ui/componentsV2Limits";
 import { RANDOM_TRIGGER_ADD_PERSONA_PAGE_SIZE } from "@/utils/discord/ui/configBehaviorModals";
 import { buildConfigModelsBody } from "@/utils/discord/ui/configModelsPanel";
-import { buildConfigPanelPayload } from "@/utils/discord/ui/configPanel";
+import { buildConfigPanelPayload, type ConfigPanelRenderInput } from "@/utils/discord/ui/configPanel";
 import { DEFAULT_STM_REFRESH_CADENCE, DEFAULT_STM_SUMMARIZER_INSTRUCTIONS } from "@/utils/memory/stmSummarizer";
 import { initializeLocalizer, hasLocaleKey, localizer } from "@/utils/text/localizer";
 import { localizedCopy, localizedProse, expectForEveryLocale } from "../../helpers/localeCases";
@@ -443,6 +443,7 @@ describe("config panel shell", () => {
     expect(pageSelect?.options?.map((option) => option.value)).toEqual([
       "general",
       "trigger",
+      "trigger-access",
       "notices",
       "experimental",
       "memory",
@@ -762,6 +763,89 @@ describe("config Persona Triggers body", () => {
         c.content?.includes("> None"),
       ),
     ).toBe(true);
+  });
+
+  it("shows the selected persona's effective channels, required roles and navigation", () => {
+    const channel = (channel_disc_id: string) => ({
+      server_id: 9,
+      channel_disc_id,
+      cooldown_type: null,
+      cooldown_length: null,
+    });
+    const triggerAccess = {
+      channels: [channel("111"), channel("222")],
+      personaChannels: [
+        { server_id: 9, persona_id: 55, channel_disc_id: "111" },
+        { server_id: 9, persona_id: 55, channel_disc_id: "333" },
+        { server_id: 9, persona_id: 56, channel_disc_id: "444" },
+      ],
+      roles: [{ server_id: 9, role_disc_id: "555" }],
+    };
+    expectForEveryLocale((locale) => {
+      const panel = build(GUILD_MANAGER, { locale, page: "triggers", selectedPersonaId: 55, triggerAccess });
+      const text = walk(panel)
+        .map((row) => row.content)
+        .join("\n");
+      expect(text).toContain("> - <#111>");
+      expect(text).toContain("> - <@&555>");
+      expect(text).not.toMatch(/<#(222|333|444)>/);
+      expect(text).toMatch(
+        localizedProse(locale, "commands.config.panel.triggers_navigation", {
+          behavior: localizedCopy(locale, "commands.config.panel.category_behavior"),
+          trigger: localizedCopy(locale, "commands.config.panel.page_behavior_trigger"),
+          access: localizedCopy(locale, "commands.config.panel.page_behavior_trigger_access"),
+        }),
+      );
+      const blocked = build(GUILD_MANAGER, { locale, page: "triggers", selectedPersonaId: 56, triggerAccess });
+      expect(JSON.stringify(blocked)).toMatch(
+        localizedProse(locale, "commands.config.panel.trigger_access_conflict", { persona: ALTER.persona_nickname }),
+      );
+      expectSafePanelPayload(panel, locale);
+    });
+  });
+
+  it("keeps access details visible when trigger words and lists exceed the panel budget", () => {
+    const ids = Array.from({ length: 30 }, (_, index) => String(300000000000000000n + BigInt(index)));
+    const persona = makePersona({
+      persona_id: 55,
+      trigger_words: Array.from({ length: 10 }, (_, index) => String(index).repeat(950)),
+    });
+    expectForEveryLocale((locale) => {
+      const payload = build(GUILD_MANAGER, {
+        locale,
+        page: "triggers",
+        personas: [persona],
+        selectedPersonaId: 55,
+        triggerAccess: {
+          channels: ids.map((channel_disc_id) => ({
+            server_id: 9,
+            channel_disc_id,
+            cooldown_type: null,
+            cooldown_length: null,
+          })),
+          roles: ids.map((role_disc_id) => ({ server_id: 9, role_disc_id })),
+          personaChannels: [],
+        },
+        receipt: { tone: "success", heading: "Saved", detail: "Updated" },
+      });
+      const content = JSON.stringify(payload);
+      expect(content).toContain(`> - <#${ids[0]}>`);
+      expect(content).toContain(`> - <@&${ids[0]}>`);
+      expect(content).toMatch(localizedProse(locale, "commands.config.panel.trigger_list_more", { count: 25 }));
+      expectSafePanelPayload(payload, locale);
+    });
+  });
+
+  it("distinguishes unrestricted personas from a failed access read", () => {
+    const render = (triggerAccess: ConfigPanelRenderInput["triggerAccess"]) =>
+      JSON.stringify(build(GUILD_MANAGER, { page: "triggers", selectedPersonaId: 55, triggerAccess }));
+    const empty = render({ channels: [], roles: [], personaChannels: [] });
+    const none = localizedProse("en-US", "commands.config.panel.trigger_access_none", {
+      persona: MAIN.persona_nickname,
+    });
+    expect(empty).toMatch(none);
+    expect(render(null)).not.toMatch(none);
+    expect(render(null)).toMatch(localizedProse("en-US", "commands.config.panel.trigger_access_unavailable"));
   });
 
   it("omits the guild-only trigger page from a DM workspace", () => {
@@ -1929,6 +2013,7 @@ describe("config Behavior pages", () => {
           personas,
           readStatus,
           behaviorView: overflowingView,
+          triggerAccess: { channels: [], roles: [], personaChannels: [] },
           receipt: { tone: "success", heading: "Saved", detail: "Configuration saved." },
         });
         expect(buttonFor(payload, remove)?.disabled).toBe(readStatus === "stale");

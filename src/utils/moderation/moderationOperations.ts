@@ -112,7 +112,7 @@ interface ModerationUserBlacklistData {
   personaBlocks: PersonaUserBlockWithPersona[];
 }
 
-interface ModerationWhitelistData {
+export interface TriggerAccessData {
   channels: ChannelWhitelistRow[];
   personaChannels: ChannelPersonaWhitelistRow[];
   roles: RoleWhitelistRow[];
@@ -132,7 +132,7 @@ export interface ModerationScopeData {
   memberAccess: ModerationMemberAccessData;
   serverModelAccess: ModerationServerModelAccessData;
   userBlacklist: ModerationUserBlacklistData;
-  whitelist: ModerationWhitelistData;
+  whitelist: TriggerAccessData;
   quotas: ModerationQuotasData;
 }
 
@@ -323,6 +323,31 @@ const defaultDependencies: ModerationDataDependencies = {
   getVideoQuotaConfig: (serverId) => getVideoConfigResult(serverId),
 };
 
+export function triggerPersonaNames(allPersonas: readonly TomoriState[]): Map<number, string> {
+  const personaNames = new Map<number, string>();
+  for (const persona of allPersonas) {
+    if (typeof persona.persona_id === "number") {
+      personaNames.set(persona.persona_id, persona.persona_nickname);
+    }
+  }
+
+  return personaNames;
+}
+
+export async function loadTriggerAccess(
+  serverId: number,
+  deps: ModerationDataDependencies = defaultDependencies,
+): Promise<Omit<TriggerAccessData, "personaNames"> | null> {
+  const [channels, personas, roles] = await Promise.all([
+    deps.getWhitelistChannels(serverId),
+    deps.getWhitelistPersonas(serverId),
+    deps.getWhitelistRoles(serverId),
+  ]);
+  if (channels.status === "unavailable" || personas.status === "unavailable" || roles.status === "unavailable")
+    return null;
+  return { channels: channels.channels, personaChannels: personas.personas, roles: roles.roles };
+}
+
 export async function loadModerationScopeData(
   guildId: string,
   forceRefresh = false,
@@ -373,9 +398,7 @@ export async function loadModerationScopeData(
     allPersonas,
     blacklistResult,
     personaBlocksResult,
-    channelsResult,
-    personaChannelsResult,
-    rolesResult,
+    access,
     textQuotaResult,
     imageQuotaResult,
     videoQuotaResult,
@@ -383,9 +406,7 @@ export async function loadModerationScopeData(
     deps.getAllPersonas(guildId),
     deps.getBlacklist(serverId),
     deps.getPersonaBlocks(serverId),
-    deps.getWhitelistChannels(serverId),
-    deps.getWhitelistPersonas(serverId),
-    deps.getWhitelistRoles(serverId),
+    loadTriggerAccess(serverId, deps),
     deps.getTextQuotaConfig(serverId),
     deps.getImageQuotaConfig(serverId),
     deps.getVideoQuotaConfig(serverId),
@@ -396,9 +417,7 @@ export async function loadModerationScopeData(
   const hasUnavailableRead =
     blacklistResult.status === "unavailable" ||
     personaBlocksResult.status === "unavailable" ||
-    channelsResult.status === "unavailable" ||
-    personaChannelsResult.status === "unavailable" ||
-    rolesResult.status === "unavailable" ||
+    !access ||
     textQuotaResult.status === "unavailable" ||
     imageQuotaResult.status === "unavailable" ||
     videoQuotaResult.status === "unavailable";
@@ -408,13 +427,6 @@ export async function loadModerationScopeData(
     readStatus = "unavailable";
   } else if (dbError) {
     readStatus = "stale";
-  }
-
-  const personaNames = new Map<number, string>();
-  for (const persona of allPersonas) {
-    if (typeof persona.persona_id === "number") {
-      personaNames.set(persona.persona_id, persona.persona_nickname);
-    }
   }
 
   const imageQuota: QuotaConfigState = imageQuotaResult.config
@@ -458,10 +470,8 @@ export async function loadModerationScopeData(
       personaBlocks: personaBlocksResult.blocks,
     },
     whitelist: {
-      channels: channelsResult.channels,
-      personaChannels: personaChannelsResult.personas,
-      roles: rolesResult.roles,
-      personaNames,
+      ...(access ?? { channels: [], personaChannels: [], roles: [] }),
+      personaNames: triggerPersonaNames(allPersonas),
     },
     quotas: {
       image: imageQuota,

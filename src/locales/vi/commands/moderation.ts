@@ -1,6 +1,6 @@
 export default {
   moderation: {
-    description: `Quản lý quyền thành viên, blacklist, whitelist kênh và vai trò, cùng cài đặt hạn ngạch.`,
+    description: `Quản lý quyền thành viên, danh sách đen và hạn ngạch tạo nội dung.`,
     page_description: `Trang hiển thị khi mở bảng điều khiển.`,
     title: `Quản trị máy chủ`,
     outdated_panel: `Bảng quản trị này đã cũ. Hãy chạy lại /moderation.`,
@@ -14,7 +14,6 @@ export default {
 
     category_member_access: `Quyền thành viên`,
     category_user_blacklist: `Blacklist người dùng`,
-    category_whitelist: `Whitelist`,
     category_quotas: `Hạn ngạch`,
 
     member_access_title: `Cài đặt quyền thành viên`,

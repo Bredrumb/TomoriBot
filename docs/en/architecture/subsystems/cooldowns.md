@@ -56,7 +56,7 @@ Cooldown records are persisted in the `cooldowns` table in `src/db/schema.sql`.
 
 ## Cache interaction
 
-When an administrator modifies trigger cooldown or whitelist rules via `/config` or `/moderation`, the write paths invalidate cached state directly after the database transaction commits:
+When an administrator modifies trigger cooldown or whitelist rules under `/config` > Behavior, the write paths invalidate cached state directly after the database transaction commits:
 
 - `invalidateTomoriStateCache(serverDiscId)`
 - `invalidateWhitelistCache(serverDiscId, channelDiscId?)`

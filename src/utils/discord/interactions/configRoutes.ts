@@ -1,3 +1,4 @@
+import { loadTriggerAccess } from "@/utils/moderation/moderationOperations";
 import { handleDraftModalOpen, handleDraftRoutes } from "@/utils/discord/interactions/responseDraftingRoutes";
 import { naturalNudgePanelDependencies } from "@/modules/natural-nudges/discord/operations";
 import { sameNaturalNudgeInterests } from "@/modules/natural-nudges/db/types";
@@ -477,6 +478,7 @@ export async function loadConfigPersonaMemoryView(
 }
 
 const defaultDependencies: ConfigRouteDependencies = {
+  loadTriggerAccess,
   loadResponseDraftingView,
   loadDraftModels: loadStructuredOutputModelGroups,
   loadDraftCheckers: loadDraftCheckerChoices,

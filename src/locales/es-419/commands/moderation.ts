@@ -1,6 +1,6 @@
 export default {
   moderation: {
-    description: `Administra permisos de miembros, lista negra, lista blanca de canales y roles, y ajustes de cuota.`,
+    description: `Administra los permisos de miembros, la lista negra y las cuotas de generación.`,
     page_description: `Página en la que se abre el panel.`,
     title: `Moderación del servidor`,
     outdated_panel: `Este panel de moderación está desactualizado. Ejecuta /moderation de nuevo.`,
@@ -14,7 +14,6 @@ export default {
 
     category_member_access: `Acceso de miembros`,
     category_user_blacklist: `Lista negra de usuarios`,
-    category_whitelist: `Lista blanca`,
     category_quotas: `Cuotas`,
 
     member_access_title: `Ajustes de acceso de miembros`,

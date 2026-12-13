@@ -485,9 +485,7 @@ describe("moderationPanel UI rendering", () => {
     expect(serialized).toContain('"customId":"moderation:v2:member-access-open:en-US"');
     expect(serialized).toContain('"disabled":false');
 
-    expect(serialized).toContain(
-      `"style":${ButtonStyle.Secondary},"customId":"moderation:v2:category:en-US:whitelist"`,
-    );
+    expect(serialized).not.toContain("moderation:v2:category:en-US:whitelist");
 
     const container = payload.components[payload.components.length - 1] as {
       type: number;
@@ -906,7 +904,7 @@ describe("moderationPanel UI rendering", () => {
     });
 
     const serialized = JSON.stringify(payload);
-    expect(serialized).toContain("### Whitelisted Channels `(1)`");
+    expect(serialized).toContain(localizedCopy("en-US", "commands.moderation.whitelist_channels_count", { count: 1 }));
     expect(serialized).toContain(localizer("en-US", "commands.moderation.whitelist_channels_description"));
     expect(serialized).toContain("> <#surviving-channel>");
     expect(serialized).not.toContain("(`surviving-channel`)");
@@ -924,7 +922,9 @@ describe("moderationPanel UI rendering", () => {
     });
 
     const emptySerialized = JSON.stringify(emptyPayload);
-    expect(emptySerialized).toContain("### Whitelisted Channels `(0)`");
+    expect(emptySerialized).toContain(
+      localizedCopy("en-US", "commands.moderation.whitelist_channels_count", { count: 0 }),
+    );
     expect(emptySerialized).toMatch(localizedProse("en-US", "commands.moderation.whitelist_channels_empty"));
     expect(emptySerialized).not.toContain("> No channels are whitelisted.");
     expect(emptySerialized).not.toContain(localizer("en-US", "commands.moderation.whitelist_channels_description"));
@@ -970,7 +970,7 @@ describe("moderationPanel UI rendering", () => {
     });
 
     const serialized = JSON.stringify(populatedPayload);
-    expect(serialized).toContain("### Whitelisted Channels `(3)`");
+    expect(serialized).toContain(localizedCopy("en-US", "commands.moderation.whitelist_channels_count", { count: 3 }));
     expect(serialized).toContain(localizer("en-US", "commands.moderation.whitelist_channels_description"));
     expect(serialized).toContain("> <#ch-1>\\n> Inherited server global cooldown");
     expect(serialized).toContain("> <#ch-2>\\n> Cooldown: Per-User, 15s");
@@ -1034,7 +1034,9 @@ describe("moderationPanel UI rendering", () => {
     });
 
     const emptySerialized = JSON.stringify(emptyPayload);
-    expect(emptySerialized).toContain("### Whitelisted Roles `(0)`");
+    expect(emptySerialized).toContain(
+      localizedCopy("en-US", "commands.moderation.whitelist_roles_count", { count: 0 }),
+    );
     expect(emptySerialized).toContain(localizer("en-US", "commands.moderation.whitelist_roles_empty"));
     expect(emptySerialized).not.toContain(localizer("en-US", "commands.moderation.whitelist_roles_description"));
 
@@ -1057,7 +1059,7 @@ describe("moderationPanel UI rendering", () => {
     });
 
     const serialized = JSON.stringify(payload);
-    expect(serialized).toContain("### Whitelisted Roles `(2)`");
+    expect(serialized).toContain(localizedCopy("en-US", "commands.moderation.whitelist_roles_count", { count: 2 }));
     expect(serialized).toContain(localizer("en-US", "commands.moderation.whitelist_roles_description"));
     expect(serialized).toContain("> <@&role-1>");
     expect(serialized).toContain("> <@&role-2>");
@@ -1817,7 +1819,7 @@ describe("moderationPanel whitelist channels rendering", () => {
     });
 
     const serialized = JSON.stringify(payload);
-    expect(serialized).toContain("### Whitelisted Channels `(0)`");
+    expect(serialized).toContain(localizedCopy("en-US", "commands.moderation.whitelist_channels_count", { count: 0 }));
     expect(serialized).toMatch(localizedProse("en-US", "commands.moderation.whitelist_channels_empty"));
     expect(serialized).toContain("moderation:v2:whitelist-channel-add-open:en-US");
 
@@ -1874,7 +1876,7 @@ describe("moderationPanel whitelist channels rendering", () => {
     });
 
     const serialized = JSON.stringify(payload);
-    expect(serialized).toContain("### Whitelisted Channels `(2)`");
+    expect(serialized).toContain(localizedCopy("en-US", "commands.moderation.whitelist_channels_count", { count: 2 }));
     expect(serialized).toContain("> <#111222333444555666>\\n> Cooldown: Per-User, 10s");
     expect(serialized).toContain("> <#777888999000111222>\\n> Inherited server global cooldown");
     expect(serialized).toContain("moderation:v2:whitelist-channel-remove-open:en-US");
@@ -2042,9 +2044,9 @@ describe("moderation bulk and persona modals", () => {
 
   it("uses whitelist-specific checklist titles", () => {
     for (const [action, title] of [
-      ["whitelist-channel", "Whitelisted Channels"],
-      ["whitelist-role", "Whitelisted Roles"],
-      ["persona-channel", "Whitelisted Personas"],
+      ["whitelist-channel", localizedCopy("en-US", "commands.moderation.remove_whitelist_channel_group_title")],
+      ["whitelist-role", localizedCopy("en-US", "commands.moderation.remove_whitelist_role_group_title")],
+      ["persona-channel", localizedCopy("en-US", "commands.moderation.remove_persona_channel_group_title")],
     ] as const) {
       const modal = buildModerationRemovalModal("en-US", "nonce_list", action, [{ value: "entry", label: "Mirri" }]);
       const serialized = JSON.stringify(modal);
@@ -2147,7 +2149,7 @@ describe("moderationPanel Quotas surface and modals", () => {
     });
   });
 
-  it("renders Quotas category with four top buttons and all three subsections with code spans", () => {
+  it("renders Quotas category with three top buttons and all three subsections with code spans", () => {
     const scope = createScopeData({
       quotas: {
         image: { daily_user_quota: 5, serverwide_quota: 50, serverwide_quota_resets_in: 30 },
@@ -2167,7 +2169,6 @@ describe("moderationPanel Quotas surface and modals", () => {
     const serialized = JSON.stringify(payload);
     expect(serialized).toContain('"label":"Member Access"');
     expect(serialized).toContain('"label":"User Blacklist"');
-    expect(serialized).toContain('"label":"Whitelist"');
     expect(serialized).toContain('"label":"Quotas"');
 
     expect(serialized).toContain("### Generation Quotas");

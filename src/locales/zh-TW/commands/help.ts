@@ -111,6 +111,7 @@ export default {
       behavior: {
         general: `行為 > 一般行為`,
         trigger: `行為 > 觸發行為`,
+        "trigger-access": "行為 > 觸發權限",
         memory: `行為 > 進階記憶`,
       },
       channels: {
@@ -146,7 +147,6 @@ export default {
       moderation: {
         "member-access": `成員存取`,
         "user-blacklist": `使用者黑名單`,
-        whitelist: `白名單`,
         quotas: `額度`,
       },
     },
@@ -359,7 +359,7 @@ export default {
       change_trigger_behavior: {
         title: `調整觸發行為`,
         description:
-          "在伺服器中，預設情況下，你喊我的名字、@標註我，或回覆人格的網路鉤子訊息時，我就會回應。回覆我的 bot 帳號時，請保持回覆開關設為 `@ ON`。你可以按頻道調整我何時回應。\n\n**我可以在哪裡說話**\n你可以讓我只在白名單頻道回覆。在 {moderationWhitelist} 加入這些頻道。\n> 不在清單上的頻道會保持安靜。\n\n**主動開口**\n{configAutoTrigger} 讓我每隔幾則訊息，或隨機自動送出一則訊息。\n\n**只接受標註觸發**\n明確觸發模式會阻止我因為單純喊名字就回應，改成等待 @標註。請在 {configBehaviorTrigger} 開啟。",
+          "在伺服器中，預設情況下，你喊我的名字、@標註我，或回覆人格的網路鉤子訊息時，我就會回應。回覆我的 bot 帳號時，請保持回覆開關設為 `@ ON`。你可以按頻道調整我何時回應。\n\n**我可以在哪裡說話**\n你可以讓我只在白名單頻道回覆。在 {configTriggerAccess} 加入這些頻道。\n> 不在清單上的頻道會保持安靜。\n\n**主動開口**\n{configAutoTrigger} 讓我每隔幾則訊息，或隨機自動送出一則訊息。\n\n**只接受標註觸發**\n明確觸發模式會阻止我因為單純喊名字就回應，改成等待 @標註。請在 {configBehaviorTrigger} 開啟。",
       },
       create_first_persona: {
         title: `建立你的人格`,
@@ -474,7 +474,7 @@ export default {
       server_wide_settings: {
         title: `伺服器層級設定`,
         description:
-          "這個伺服器裡所有人都適用的界線。僅限 管理員。\n> **我在哪裡說話**：白名單頻道、每個人格的 頻道限制與冷卻，全部在 {moderation}。\n> **我何時主動說話**：{configAutoTrigger}。\n> **誰可以觸發我**：白名單身分組，同樣在 {moderation}。\n> **我的紀錄去哪裡**：{configWelcome} 設定紀錄與 歡迎頻道。",
+          "這個伺服器裡所有人都適用的界線。僅限 管理員。\n> **我在哪裡說話**：白名單頻道、每個人格的 頻道限制與冷卻，全部在 {configTriggerAccess}。\n> **我何時主動說話**：{configAutoTrigger}。\n> **誰可以觸發我**：白名單身分組，同樣在 {configTriggerAccess}。\n> **我的紀錄去哪裡**：{configWelcome} 設定紀錄與 歡迎頻道。",
         footer: "頻道層級的覆寫可以讓單一頻道有自己的 模型或規則。請看 {configChannelOverrides}。",
       },
       personal_settings: {
@@ -527,7 +527,7 @@ export default {
     server_moderation: {
       title: `伺服器管理`,
       description:
-        "關於誰可以在這裡使用我，以及在哪些地方。全都 需要管理伺服器權限，並位於 {moderation}。\n> **成員存取**：誰可以觸發我，以及他們可以 使用哪些模型。\n> **白名單**：我可以在哪些頻道、身分組與 人格中回應。\n> **額度**：這個伺服器允許多少生成量。\n> **使用者黑名單**：我必須忽略的個別成員。",
+        "在 {configTriggerAccess} 中設定頻道、身分組和人格限制。擁有管理伺服器權限的成員可在 {moderation} 中管理以下設定。\n> **成員存取**：誰可以觸發我，以及他們可以 使用哪些模型。\n> **額度**：這個伺服器允許多少生成量。\n> **使用者黑名單**：我必須忽略的個別成員。",
       blacklisting: {
         title: `黑名單`,
         description:

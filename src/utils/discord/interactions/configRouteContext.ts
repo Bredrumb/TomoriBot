@@ -1,3 +1,5 @@
+import { buildTriggerAccessBody } from "@/utils/discord/ui/moderationPanel";
+import { type loadTriggerAccess, triggerPersonaNames } from "@/utils/moderation/moderationOperations";
 import type { DraftPicker } from "@/utils/discord/ui/responseDraftingPanel";
 import type {
   ResponseDraftingView,
@@ -318,6 +320,7 @@ export interface ConfigRouteDependencies {
   invalidateSpeechConfigCache(serverDiscId: string): void;
   addVoiceSample: (input: VoiceSampleAddInput, deps?: VoiceSampleAddDependencies) => Promise<VoiceSampleAddResult>;
   voiceSampleAddDependencies?: VoiceSampleAddDependencies;
+  loadTriggerAccess: typeof loadTriggerAccess;
   loadBehaviorView?(state: TomoriState): Promise<ConfigBehaviorView>;
   loadPermissionsView(state: TomoriState): Promise<ConfigPermissionsView>;
   loadChannelsView(
@@ -526,6 +529,14 @@ export async function repaint(
 ): Promise<void> {
   const { locale, scope, category, page, selectedPersonaId, dependencies } = options;
 
+  const accessRead =
+    scope.guildId &&
+    scope.internalServerId &&
+    scope.actor.isManager &&
+    (page === "triggers" || page === "trigger" || page === "trigger-access") &&
+    scope.readStatus !== "unavailable"
+      ? dependencies.loadTriggerAccess(scope.internalServerId)
+      : undefined;
   let avatar: PersonaPanelAvatarData | undefined;
   let spriteAvatar: PersonaPanelAvatarData | undefined;
   let characterReference: PersonaPanelCharacterReferenceData | undefined;
@@ -718,7 +729,11 @@ export async function repaint(
     );
   }
 
-  if ((category === "behavior" || (category === "plugins" && page === "context-additions")) && !behaviorView) {
+  if (
+    ((category === "behavior" && page !== "trigger-access") ||
+      (category === "plugins" && page === "context-additions")) &&
+    !behaviorView
+  ) {
     const state = scope.personas[0];
     if (state) {
       behaviorView = dependencies.loadBehaviorView
@@ -757,6 +772,7 @@ export async function repaint(
     }
   }
 
+  const triggerAccess = await accessRead;
   await deliverGuardedPanel(
     interaction,
     withPersonaPanelAvatar(
@@ -784,7 +800,20 @@ export async function repaint(
         personaVoiceRemoteView: options.personaVoiceRemoteView,
         personaVoicePageStart: options.personaVoicePageStart,
         namingStyle: options.namingStyle,
-        readStatus: scope.readStatus,
+        readStatus: page === "trigger-access" && !triggerAccess ? "unavailable" : scope.readStatus,
+        triggerAccess,
+        triggerAccessBody:
+          page === "trigger-access" && triggerAccess
+            ? buildTriggerAccessBody({
+                locale,
+                whitelistPage: "channels",
+                rangeIndex: 0,
+                data: {
+                  readStatus: scope.readStatus,
+                  whitelist: { ...triggerAccess, personaNames: triggerPersonaNames(scope.personas) },
+                },
+              })
+            : undefined,
         receipt: options.receipt,
         view: options.view,
         responseDraftingView,
