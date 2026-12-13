@@ -1,8 +1,16 @@
 import { describe, expect, spyOn, test } from "bun:test";
+import type { Client } from "discord.js";
+import { MessageIdMap } from "@/utils/text/messageIdMap";
+import { appendDialogueHistoryContext, DOCUMENT_HINT_TEMPLATE } from "@/utils/text/context/dialogueHistory";
 import { ToolRegistry } from "@/tools/toolRegistry";
 import type { Tool } from "@/types/tool/interfaces";
 import type { LlmRow, TomoriState } from "@/types/db/schema";
-import type { StructuredContextItem } from "@/types/misc/context";
+import type { MediaDescriptor, StructuredContextItem } from "@/types/misc/context";
+import {
+  CACHEABLE_PREFIX_END,
+  getCacheablePrefixBoundary,
+  type PromptLayoutItem,
+} from "@/utils/text/context/promptLayout";
 import { resolveMediaForModel } from "@/utils/text/context/mediaResolver";
 import { createLlmRow, createPersona } from "../../helpers/fixtures";
 
@@ -25,350 +33,207 @@ function makeState(overrides: { seesImages?: boolean; seesVideos?: boolean; hasV
       sees_videos: overrides.seesVideos ?? false,
     }),
     vision_llm: overrides.hasVisionTool ? makeLlm({ llm_id: 2, sees_images: true }) : undefined,
-    // Verbatim guidance assertions require an all-off capability fixture rather than the shared defaults.
-    config: {
-      diffusion_model_id: null,
-      nai_diffusion_model_id: null,
-      video_model_id: null,
-      sticker_usage_enabled: false,
-      web_search_enabled: false,
-      self_teaching_enabled: false,
-      manage_message_enabled: false,
-      imagegen_enabled: false,
-      videogen_enabled: false,
-      voice_message_enabled: false,
-      thread_creation_enabled: false,
-      danbooru_enabled: false,
-    },
   });
 }
 
-function imageItem(overrides: Partial<StructuredContextItem> = {}): StructuredContextItem {
+const image = {
+  kind: "image",
+  uri: "https://cdn.example/image.png",
+  mimeType: "image/png",
+  fallbackUri: "https://fallback.example/image.png",
+  mediaId: "media_1",
+  source: { kind: "sender", name: "Juno" },
+  imageIndex: 1,
+  withinWindow: true,
+  filename: "image.png",
+} as const satisfies MediaDescriptor;
+
+const video = {
+  kind: "video",
+  uri: "https://cdn.example/video.mp4",
+  mimeType: "video/mp4",
+  mediaId: "media_2",
+  source: { kind: "sender", name: "Juno" },
+  withinWindow: true,
+  filename: "video.mp4",
+  isYouTubeLink: false,
+} as const satisfies MediaDescriptor;
+
+function history(...mediaDescriptors: MediaDescriptor[]): PromptLayoutItem {
   return {
     role: "user",
     messageId: "111111111111111111",
-    parts: [{ type: "text", text: "Alice: look\n[System: This image (Media ID: media_1) was sent by Alice]" }],
-    mediaDescriptors: [
-      {
-        kind: "image",
-        uri: "https://cdn.example/image.png",
-        mimeType: "image/png",
-        fallbackUri: "https://fallback.example/image.png",
-        mediaId: "media_1",
-        withinWindow: true,
-        filename: "image.png",
-      },
-    ],
-    ...overrides,
+    parts: [{ type: "text", text: "Juno: look" }],
+    completionText: "Juno: look",
+    mediaDescriptors,
   };
 }
 
-function videoItem(overrides: Partial<StructuredContextItem> = {}): StructuredContextItem {
-  return {
-    role: "user",
-    messageId: "222222222222222222",
-    parts: [{ type: "text", text: "Alice: watch\n[System: This video (Media ID: media_2) was sent by Alice]" }],
-    mediaDescriptors: [
-      {
-        kind: "video",
-        uri: "https://cdn.example/video.mp4",
-        mimeType: "video/mp4",
-        mediaId: "media_2",
-        withinWindow: true,
-        filename: "video.mp4",
-        isYouTubeLink: false,
-      },
-    ],
-    ...overrides,
-  };
+function mediaHint(item: StructuredContextItem): string {
+  const hints = item.parts.flatMap((part) =>
+    part.type === "text" && part.text.startsWith("[System:") ? [part.text] : [],
+  );
+  expect(hints).toHaveLength(1);
+  return hints[0];
 }
 
 describe("resolveMediaForModel", () => {
-  test("materializes visible in-window images and removes descriptors", async () => {
-    const base = [imageItem()];
+  test("labels visible uploads with the original one-based index after duplicate suppression", async () => {
+    const tomoriState = makeState({ seesImages: true });
+    const contextItems: StructuredContextItem[] = [];
+    const messageIdMap = new MessageIdMap();
+    const imageAttachments = [1, 2, 3, 4].map((number) => {
+      const url = `https://cdn.discordapp.com/attachments/1/${number}/image.png`;
+      return { url, proxyUrl: url, mimeType: "image/png", filename: "image.png" };
+    });
+    const post = {
+      id: "300000000000000003",
+      authorId: "200000000000000012",
+      authorType: "user" as const,
+      authorName: "Mirri",
+      content: "Draw these",
+      imageAttachments,
+      videoAttachments: [],
+    };
+    await appendDialogueHistoryContext({
+      contextItems,
+      messageIdMap,
+      client: {} as Client,
+      guildId: "100000000000000012",
+      simplifiedMessageHistory: [post, { ...post, id: "300000000000000005", imageAttachments: [imageAttachments[0]] }],
+      botName: "Tomori",
+      tomoriState,
+      tomoriConfig: tomoriState.config,
+      documentHintTemplate: DOCUMENT_HINT_TEMPLATE,
+      includeTimestamps: false,
+      isUserImpersonation: false,
+      triggererFormattedName: post.authorName,
+      uncensorInputOptions: { unicodeSpacesEnabled: false, sanitizeEnabled: false },
+      convertMentions: async (text) => text,
+    });
+    const resolved = await resolveMediaForModel(contextItems, tomoriState);
+    const parts = resolved.find((item) => item.messageId === post.id)?.parts;
+    const mediaId = messageIdMap.getOpaque(post.id, "media");
+    expect(mediaId).toBeDefined();
+    for (const index of [2, 3, 4]) {
+      const position = 1 + (index - 2) * 2;
+      expect(parts?.[position]).toMatchObject({
+        type: "text",
+        text: expect.stringContaining(`${mediaId} index ${index}`),
+      });
+      expect(parts?.[position + 1]).toMatchObject({ type: "image", uri: imageAttachments[index - 1].url });
+    }
+  });
 
-    const resolved = await resolveMediaForModel(base, makeState({ seesImages: true }));
-
-    expect(resolved).toHaveLength(1);
-    expect(resolved[0].parts[0]).toEqual({
+  test("leaves the base reusable and preserves the upload and caption across model attempts", async () => {
+    const base = history(image);
+    const [blind] = await resolveMediaForModel([base], makeState({}));
+    const [visible] = await resolveMediaForModel([base], makeState({ seesImages: true }));
+    expect(blind.parts.some((part) => part.type === "image")).toBe(false);
+    expect(mediaHint(blind)).toContain("/model vision");
+    expect(mediaHint(visible)).not.toContain("/model vision");
+    expect(visible.parts[1]).toEqual({
       type: "image",
-      uri: "https://cdn.example/image.png",
-      mimeType: "image/png",
-      fallbackUri: "https://fallback.example/image.png",
+      mediaId: image.mediaId,
+      uri: image.uri,
+      mimeType: image.mimeType,
+      fallbackUri: image.fallbackUri,
     });
-    expect(resolved[0].parts[1]).toEqual(base[0].parts[0]);
-    expect(resolved[0].mediaDescriptors).toBeUndefined();
-    expect(base[0].parts[0].type).toBe("text");
-    expect(base[0].mediaDescriptors).toHaveLength(1);
+    for (const item of [blind, visible]) {
+      const hint = mediaHint(item);
+      expect(hint).toContain(image.source.name);
+      expect(hint.match(/media_1/g)).toHaveLength(1);
+      expect(item.parts.at(-1)).toEqual(base.parts[0]);
+      expect(item.mediaDescriptors).toBeUndefined();
+    }
+    expect(base).toEqual(history(image));
   });
 
-  test("materializes visible in-window videos", async () => {
-    const resolved = await resolveMediaForModel([videoItem()], makeState({ seesVideos: true }));
-
-    expect(resolved).toHaveLength(1);
-    expect(resolved[0].parts[0]).toEqual({
-      type: "video",
-      uri: "https://cdn.example/video.mp4",
-      mimeType: "video/mp4",
-      isYouTubeLink: false,
-    });
-    expect(resolved[0].parts[1].type).toBe("text");
-    expect(resolved[0].mediaDescriptors).toBeUndefined();
+  test("keeps the original index and source when only a sticker survives the image limit", async () => {
+    const stickerUrl = "https://cdn.discordapp.com/stickers/123456789012345678.png";
+    const base = history(
+      { ...image, source: { kind: "forwarded" }, omitted: "limit" },
+      { ...image, imageIndex: 2, uri: stickerUrl },
+    );
+    const [item] = await resolveMediaForModel([base], makeState({ seesImages: true }));
+    const hint = mediaHint(item);
+    expect(hint).toMatch(/media_1 index 1.*Juno.*media_1 index 2/u);
+    expect(hint).toContain("limit");
+    expect(item.parts.filter((part) => part.type === "image").map((part) => part.uri)).toEqual([stickerUrl]);
+    expect(item.parts[1]).toEqual({ type: "text", text: "[media_1 index 2]" });
   });
 
-  test("emits analyze_image guidance for blind in-window images when a vision tool is configured", async () => {
-    const availability = spyOn(ToolRegistry, "getAvailableToolsWithMCP").mockResolvedValue({
+  test("keeps blind image guidance within the effective tool list", async () => {
+    using _availability = spyOn(ToolRegistry, "getAvailableToolsWithMCP").mockResolvedValue({
       builtInTools: [{ name: "analyze_image" } as Tool],
       mcpFunctionNames: [],
       totalCount: 1,
     });
-    try {
-      const resolved = await resolveMediaForModel([imageItem()], makeState({ hasVisionTool: true }));
-      expect(resolved[0].parts[0]).toEqual({
-        type: "text",
-        text: "[System: This message (ID: media_1) contains an image. Do not guess the image contents. Use the `analyze_image` tool with this media ID only if the user explicitly asks about the image or if unseen visual details are necessary to answer correctly. The media ID can also be used with tools that accept media references.]",
-      });
-      expect(resolved[0].parts[1].type).toBe("text");
+    const state = makeState({ hasVisionTool: true });
+    const [enabled] = await resolveMediaForModel([history(image)], state);
+    const [scoped] = await resolveMediaForModel([history(image)], state, ["web_search"]);
+    expect(mediaHint(enabled)).toContain("analyze_image");
+    expect(mediaHint(scoped)).not.toContain("analyze_image");
+    expect(mediaHint(scoped)).toContain(image.mediaId);
+  });
 
-      const scoped = await resolveMediaForModel([imageItem()], makeState({ hasVisionTool: true }), ["web_search"]);
-      const scopedText = scoped[0].parts[0].type === "text" ? scoped[0].parts[0].text : "";
-      expect(scopedText).not.toContain("analyze_image");
-      expect(scopedText).toContain("media_1");
-    } finally {
-      availability.mockRestore();
+  test("only offers to recover old media if the model can see it", async () => {
+    for (const media of [image, video]) {
+      const item = history({ ...media, withinWindow: false });
+      item.parts = [];
+      item.completionText = "";
+      for (const viewable of [true, false]) {
+        const state = makeState({ seesImages: viewable, seesVideos: viewable, hasVisionTool: !viewable });
+        const [result] = await resolveMediaForModel([item], state);
+        expect(result.parts).toHaveLength(1);
+        const hint = mediaHint(result);
+        expect(hint).toContain(media.mediaId);
+        expect(hint).toContain(media.source.name);
+        expect(hint.includes("reply")).toBe(viewable);
+        expect(hint).not.toContain("analyze_image");
+      }
     }
   });
 
-  test("emits plain blind-model guidance when no vision tool is configured", async () => {
-    const resolved = await resolveMediaForModel([imageItem()], makeState({}));
-
-    expect(resolved[0].parts[0]).toEqual({
-      type: "text",
-      text: '[System: This message (ID: media_1) contains an image. Current model cannot see images, please do not describe or claim to see the image contents. If you need to see images, tell the user to setup `/model vision` or to use a different model with the "vision" capability. The media ID can still be used with tools that accept media references.]',
-    });
+  test("keeps GIF identity and video attribution together with only the media the attempt supports", async () => {
+    const gif = { ...image, uri: "https://cdn.example/loop.gif", mimeType: "image/gif", filename: "loop.gif" };
+    const base = history(gif, { ...video, source: { kind: "reply" } });
+    for (const seesVideos of [true, false]) {
+      const [item] = await resolveMediaForModel([base], makeState({ seesImages: !seesVideos, seesVideos }));
+      const hint = mediaHint(item);
+      expect(hint).toContain("GIF");
+      expect(hint).toContain(gif.mediaId);
+      expect(hint).toContain(video.mediaId);
+      expect(hint.includes("/model vision")).toBe(seesVideos);
+      const attachments = item.parts.filter((part) => part.type !== "text");
+      expect(attachments).toHaveLength(1);
+      expect(attachments[0]).toMatchObject(
+        seesVideos
+          ? { type: "video", uri: video.uri, mimeType: video.mimeType, isYouTubeLink: false }
+          : { type: "image", uri: gif.uri, mimeType: gif.mimeType },
+      );
+    }
   });
 
-  test("emits plain blind-model guidance for blind in-window videos", async () => {
-    const resolved = await resolveMediaForModel([videoItem()], makeState({}));
-
-    expect(resolved[0].parts[0]).toEqual({
-      type: "text",
-      text: "[System: This message (ID: media_2) contains a video. Current model cannot see videos, please do not describe or claim to see the video contents. The media ID can still be used with tools that accept media references.]",
-    });
-    expect(resolved[0].parts[1].type).toBe("text");
-  });
-
-  test("points at the reply escape hatch for viewable out-of-window media", async () => {
-    const base = [
-      imageItem({
-        parts: [{ type: "text", text: "Alice: old photo" }],
-        mediaDescriptors: [
-          {
-            kind: "image",
-            uri: "https://cdn.example/old.png",
-            mimeType: "image/png",
-            mediaId: "media_4",
-            withinWindow: false,
-            filename: "old.png",
-          },
-        ],
-      }),
-    ];
-
-    const resolved = await resolveMediaForModel(base, makeState({ seesImages: true }));
-
-    expect(resolved[0].parts[0]).toEqual({
-      type: "text",
-      text: "[System: This message (ID: media_4) contained 1 image, but it is outside the current media context window. Ask the user to reply to that message if you need to see it. The media ID can still be used with tools that accept media references.]",
-    });
-    expect(resolved[0].parts[1]).toEqual({ type: "text", text: "Alice: old photo" });
-  });
-
-  test("points at the reply escape hatch for viewable out-of-window videos", async () => {
-    const base = [
-      videoItem({
-        parts: [{ type: "text", text: "Alice: old clip" }],
-        mediaDescriptors: [
-          {
-            kind: "video",
-            uri: "https://cdn.example/old.mp4",
-            mimeType: "video/mp4",
-            mediaId: "media_9",
-            withinWindow: false,
-            filename: "old.mp4",
-          },
-        ],
-      }),
-    ];
-
-    const resolved = await resolveMediaForModel(base, makeState({ seesVideos: true }));
-
-    expect(resolved[0].parts[0]).toEqual({
-      type: "text",
-      text: "[System: This message (ID: media_9) contained 1 video, but it is outside the current media context window. Ask the user to reply to that message if you need to see it. The media ID can still be used with tools that accept media references.]",
-    });
-    expect(resolved[0].parts[1]).toEqual({ type: "text", text: "Alice: old clip" });
-  });
-
-  test("keeps out-of-window blind image notices non-fetchable", async () => {
-    const base = [
-      imageItem({
-        parts: [],
-        mediaDescriptors: [
-          {
-            kind: "image",
-            uri: "https://cdn.example/old.png",
-            mimeType: "image/png",
-            mediaId: "media_8",
-            withinWindow: false,
-            filename: "old.png",
-          },
-        ],
-      }),
-    ];
-
-    const resolved = await resolveMediaForModel(base, makeState({}));
-
-    expect(resolved[0].parts).toEqual([
-      {
-        type: "text",
-        text: "[System: This message (ID: media_8) contained 1 image, but it is outside the current media context window and cannot be viewed by the current model. The media ID can still be used with tools that accept media references.]",
-      },
-    ]);
-  });
-
-  test("keeps out-of-window blind video notices non-fetchable", async () => {
-    const base = [
-      imageItem({
-        parts: [],
-        mediaDescriptors: [
-          {
-            kind: "video",
-            uri: "https://cdn.example/old.mp4",
-            mimeType: "video/mp4",
-            mediaId: "media_9",
-            withinWindow: false,
-            filename: "old.mp4",
-          },
-        ],
-      }),
-    ];
-
-    const resolved = await resolveMediaForModel(base, makeState({}));
-
-    expect(resolved[0].parts).toEqual([
-      {
-        type: "text",
-        text: "[System: This message (ID: media_9) contained 1 video, but it is outside the current media context window and cannot be viewed by the current model. The media ID can still be used with tools that accept media references.]",
-      },
-    ]);
-  });
-
-  test("uses GIF wording for blind in-window image notices", async () => {
-    const resolved = await resolveMediaForModel(
-      [
-        imageItem({
-          mediaDescriptors: [
-            {
-              kind: "image",
-              uri: "https://cdn.example/loop.gif",
-              mimeType: "image/gif",
-              mediaId: "media_10",
-              withinWindow: true,
-              filename: "loop.gif",
-            },
-          ],
-        }),
-      ],
-      makeState({}),
-    );
-
-    expect(resolved[0].parts[0]).toEqual({
-      type: "text",
-      text: '[System: This message (ID: media_10) contains a GIF. Current model cannot see images, please do not describe or claim to see the image contents. If you need to see images, tell the user to setup `/model vision` or to use a different model with the "vision" capability. The media ID can still be used with tools that accept media references.]',
-    });
-  });
-
-  test("resolves multiple media descriptors in one message", async () => {
-    const base = [
-      imageItem({
-        parts: [{ type: "text", text: "Alice: mixed media" }],
-        mediaDescriptors: [
-          {
-            kind: "image",
-            uri: "https://cdn.example/one.png",
-            mimeType: "image/png",
-            mediaId: "media_11",
-            withinWindow: true,
-            filename: "one.png",
-          },
-          {
-            kind: "image",
-            uri: "https://cdn.example/two.gif",
-            mimeType: "image/gif",
-            mediaId: "media_12",
-            withinWindow: true,
-            filename: "two.gif",
-          },
-          {
-            kind: "video",
-            uri: "https://cdn.example/clip.mp4",
-            mimeType: "video/mp4",
-            mediaId: "media_13",
-            withinWindow: true,
-            filename: "clip.mp4",
-          },
-        ],
-      }),
-    ];
-
-    const resolved = await resolveMediaForModel(base, makeState({ seesImages: true }));
-
-    expect(resolved[0].parts).toEqual([
-      {
-        type: "image",
-        uri: "https://cdn.example/one.png",
-        mimeType: "image/png",
-      },
-      {
-        type: "image",
-        uri: "https://cdn.example/two.gif",
-        mimeType: "image/gif",
-      },
-      {
-        type: "text",
-        text: "[System: This message (ID: media_13) contains a video. Current model cannot see videos, please do not describe or claim to see the video contents. The media ID can still be used with tools that accept media references.]",
-      },
-      { type: "text", text: "Alice: mixed media" },
-    ]);
-  });
-
-  test("splits blind model-authored media notices into a user-side item", async () => {
-    const base = [
-      imageItem({
-        role: "model",
-        parts: [{ type: "text", text: "Tomori: image attached" }],
-      }),
-    ];
-
-    const resolved = await resolveMediaForModel(base, makeState({}));
-
-    expect(resolved).toHaveLength(2);
-    expect(resolved[0].role).toBe("user");
-    expect(resolved[0].parts[0].type).toBe("text");
-    expect(resolved[1].role).toBe("model");
-    expect(resolved[1].parts).toEqual([{ type: "text", text: "Tomori: image attached" }]);
-  });
-
-  test("can resolve the same base differently for blind and vision attempts", async () => {
-    const base = [imageItem()];
-
-    const blindResolved = await resolveMediaForModel(base, makeState({}));
-    const visionResolved = await resolveMediaForModel(base, makeState({ seesImages: true }));
-
-    expect(blindResolved[0].parts[0].type).toBe("text");
-    expect(visionResolved[0].parts[0].type).toBe("image");
-    expect(base[0].parts[0].type).toBe("text");
-    expect(base[0].mediaDescriptors).toHaveLength(1);
+  test("keeps persona media and labels together on the user side without repeating the caption", async () => {
+    const base = history(image, { ...image, uri: "https://cdn.example/next.png", imageIndex: 2 });
+    base.role = "model";
+    base[CACHEABLE_PREFIX_END] = true;
+    for (const seesImages of [false, true]) {
+      const items = await resolveMediaForModel([base], makeState({ seesImages }));
+      expect(items.map((item) => item.role)).toEqual(seesImages ? ["model", "user"] : ["user", "model"]);
+      const [notice, caption] = seesImages ? [items[1], items[0]] : items;
+      expect(caption.parts).toEqual(base.parts);
+      expect(caption.completionText).toBe(base.completionText);
+      expect(notice.completionText).toBe("");
+      expect(mediaHint(notice)).toContain(image.source.name);
+      expect(getCacheablePrefixBoundary(items)).toBe(items.at(-1));
+      if (seesImages) {
+        expect(notice.parts[3]).toEqual({ type: "text", text: "[media_1 index 2]" });
+        expect(notice.parts[4]).toMatchObject({ type: "image", uri: "https://cdn.example/next.png" });
+      } else {
+        expect(mediaHint(notice)).toContain("media_1 index 2");
+      }
+    }
   });
 });

@@ -9,12 +9,7 @@ export const NVIDIA_DEFAULT_TEXT_MODEL = "nvidia/nemotron-3.5-lightning-30b-a3b"
 // NIM refuses a bad key within a second, so a key-validation probe still waiting here has passed auth.
 export const NVIDIA_KEY_VALIDATION_TIMEOUT_MS = 15000;
 export const NVIDIA_DEFAULT_EMBEDDING_MODEL = "nvidia/nemotron-3.5-embed-1b";
-export const NVIDIA_STRUCTURED_OUTPUT_MODELS = new Set([
-  "z-ai/glm-5.3",
-  "openai/gpt-oss-20b",
-  "nvidia/nemotron-3-super-120b-a12b",
-  "nvidia/nemotron-3-ultra-550b-a55b",
-]);
+export const NVIDIA_STRUCTURED_OUTPUT_MODELS = new Set(["nvidia/nemotron-3-ultra-550b-a55b"]);
 
 export const NVIDIA_STRUCTURED_OUTPUT_VISION_MODELS = new Set(["qwen/qwen3.5-397b-a17b"]);
 

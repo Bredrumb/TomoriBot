@@ -32,19 +32,21 @@ export default {
         orientation_choice_landscape: `Paisagem`,
         orientation_choice_square: `Quadrado`,
         character_reference_label: `Referência de Personagem`,
-        character_reference_modal_description: `Imagem de referência opcional para um único personagem (somente NovelAI V4.5).`,
+        character_reference_modal_description:
+          "Use uma referência de personagem e estilo com a V4.5 ou V5. Isso custa 5 Anlas a mais.",
         success_title: `Imagem NovelAI Gerada`,
         field_model: `Modelo`,
         field_generation_time: `Tempo de Geração`,
         field_orientation: `Orientação`,
         no_model_title: `Modelo de Imagem NovelAI Necessário`,
-        no_model_description: `A geração de imagens da NovelAI está desativada no momento. Selecione um modelo de imagem NovelAI com \`/config\` > Models > Switch Models primeiro.`,
+        no_model_description: `A geração de imagens da NovelAI está desativada no momento. Escolha um modelo da NovelAI em \`/config\` > Modelos > Trocar Modelos > Alterar modelos de imagem permitidos.`,
         no_api_key_title: `Chave de API da NovelAI Necessária`,
         no_api_key_description: `Nenhuma credencial de provedor NovelAI está disponível para este servidor. Salve-as com \`/providers\`, ou mude seu provedor principal para NovelAI.`,
         invalid_reference_title: `Referência de Personagem Inválida`,
         invalid_reference_description: `A referência de personagem deve ser um anexo de imagem válido que a NovelAI possa ler.`,
-        character_reference_requires_v4_title: `Modelo V4.5 Necessário`,
-        character_reference_requires_v4_description: `As imagens de referência de personagem exigem um modelo NovelAI V4.5. Modelo efetivo atual: **{model}**. Selecione V4.5 ou remova a imagem de referência.`,
+        character_reference_requires_v4_title: "É necessário um modelo V4.5 ou V5",
+        character_reference_requires_v4_description:
+          "**{model}** não aceita imagens de referência. Escolha um modelo V4.5 ou V5 da NovelAI ou remova a imagem.",
         auth_error_title: `Falha na Autenticação da NovelAI`,
         auth_error_description: `A NovelAI rejeitou a solicitação de imagem. Verifique a chave da API e o status da assinatura, e tente novamente.`,
         quota_error_title: `Cota de Geração da NovelAI Esgotada`,
@@ -52,10 +54,7 @@ export default {
         rate_limit_error_title: `Limite de Taxa da NovelAI Atingido`,
         rate_limit_error_description: `A NovelAI limitou a taxa da solicitação de imagem. Espere um momento e tente novamente.`,
         error_title: `Falha na Geração de Imagem NovelAI`,
-        error_description: `A NovelAI não pôde gerar a imagem.
-\`\`\`
-{error}
-\`\`\``,
+        error_description: `{error} Verifique o prompt e tente novamente.`,
       },
     },
   },

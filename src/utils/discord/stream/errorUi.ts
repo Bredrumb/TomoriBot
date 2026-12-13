@@ -1,9 +1,10 @@
 import { resolveProviderErrorPresentation } from "@/utils/provider/providerErrorPresentation";
 import { findProviderRequestDeniedError, getProviderRequestFailureCopy } from "@/utils/provider/providerUsage";
-import { MessageFlags, PermissionFlagsBits, type ButtonInteraction, type EmbedBuilder } from "discord.js";
-import type { RestrictedDetailModal, TextDisplayModalAccess } from "@/types/discord/embed";
+import { MessageFlags, PermissionFlagsBits, type ButtonInteraction } from "discord.js";
+import type { RestrictedDetailModal, StandardEmbedOptions, TextDisplayModalAccess } from "@/types/discord/embed";
 import type { ProviderError, StreamProvider, StreamContext } from "@/types/stream/interfaces";
 import { createStandardEmbed, sendStandardEmbed } from "@/utils/discord/embedHelper";
+import { logDiscordErrorNotice } from "@/utils/discord/ui/errorNotice";
 import { TEXT_DISPLAY_LIMIT } from "@/utils/discord/textDisplayModal";
 import { truncateDiscordText } from "@/utils/text/discordTextLimits";
 import { ColorCode, log, redactLogString } from "@/utils/misc/logger";
@@ -34,13 +35,16 @@ export function resolveProviderErrorFooter(args: {
 
 async function sendInitialInteractionError(
   interaction: NonNullable<StreamContext["initialInteraction"]>,
-  embed: EmbedBuilder,
+  locale: string,
+  options: StandardEmbedOptions,
 ): Promise<void> {
-  const payload = { embeds: [embed], flags: MessageFlags.Ephemeral } as const;
-  await (interaction.replied || interaction.deferred
-    ? interaction.followUp(payload)
-    : interaction.reply(payload)
-  ).catch((error) => log.warn("Stream: Failed to send error to the initial interaction", error));
+  const payload = { embeds: [createStandardEmbed(locale, options)], flags: MessageFlags.Ephemeral } as const;
+  try {
+    await (interaction.replied || interaction.deferred ? interaction.followUp(payload) : interaction.reply(payload));
+    logDiscordErrorNotice(locale, options, { interactionId: interaction.id });
+  } catch (error) {
+    log.warn("Stream: Failed to send error to the initial interaction", error);
+  }
 }
 
 // Guild absence is checked instead of isDMBased() because DM channels lack a guild and minimal test doubles need not
@@ -49,7 +53,11 @@ export function isDirectMessageChannel(channel: object): boolean {
   return !("guild" in channel && channel.guild);
 }
 
-function providerCopyContext(context: StreamContext): ProviderOptionCopyContext {
+export function providerCopyContext(
+  context: Pick<StreamContext, "usageContext" | "triggererDiscId" | "textCredentialSource"> & {
+    tomoriState: Pick<StreamContext["tomoriState"], "server_id">;
+  },
+): ProviderOptionCopyContext {
   return {
     surface: "recovery",
     managedProvider: context.usageContext?.credentialProvider ?? null,
@@ -90,14 +98,11 @@ export class StreamErrorUi {
     const providerDetail = rawDetail ? redactProviderDetail(rawDetail, requestApiKey) : null;
 
     if (context.initialInteraction) {
-      await sendInitialInteractionError(
-        context.initialInteraction,
-        createStandardEmbed(locale, {
-          titleKey: denialCopy?.titleKey ?? "genai.generic_error_title",
-          description: errorMessage,
-          color: ColorCode.ERROR,
-        }),
-      );
+      await sendInitialInteractionError(context.initialInteraction, locale, {
+        titleKey: denialCopy?.titleKey ?? "genai.generic_error_title",
+        description: errorMessage,
+        color: ColorCode.ERROR,
+      });
       return;
     }
 
@@ -148,38 +153,30 @@ export class StreamErrorUi {
   public async handleStreamError(error: Error, context: StreamContext): Promise<void> {
     const denied = findProviderRequestDeniedError(error, context.usageContext);
     if (denied) {
-      const copy = getProviderRequestFailureCopy(denied, context.locale);
+      const options = { ...getProviderRequestFailureCopy(denied, context.locale), color: ColorCode.ERROR };
       if (context.initialInteraction) {
-        await sendInitialInteractionError(
-          context.initialInteraction,
-          createStandardEmbed(context.locale, { ...copy, color: ColorCode.ERROR }),
-        );
+        await sendInitialInteractionError(context.initialInteraction, context.locale, options);
       } else {
-        await sendStandardEmbed(context.channel, context.locale, { ...copy, color: ColorCode.ERROR }).catch(
-          (sendError) => log.warn("Failed to send provider request denial", sendError),
+        await sendStandardEmbed(context.channel, context.locale, options).catch((sendError) =>
+          log.warn("Failed to send provider request denial", sendError),
         );
       }
       return;
     }
     // The orchestrator already logged the exception; its text can carry an endpoint's response.
-    const errorMessage = localizer(context.locale, "genai.stream.streaming_failed_description");
+    const options = {
+      titleKey: "genai.generic_error_title",
+      descriptionKey: "genai.stream.streaming_failed_description",
+      color: ColorCode.ERROR,
+    };
 
     if (context.initialInteraction) {
-      await sendInitialInteractionError(
-        context.initialInteraction,
-        createStandardEmbed(context.locale, {
-          titleKey: "genai.generic_error_title",
-          description: errorMessage,
-          color: ColorCode.ERROR,
-        }),
-      );
+      await sendInitialInteractionError(context.initialInteraction, context.locale, options);
       return;
     }
 
     await sendStandardEmbed(context.channel, context.locale, {
-      titleKey: "genai.generic_error_title",
-      descriptionKey: "genai.stream.streaming_failed_description",
-      color: ColorCode.ERROR,
+      ...options,
       tipKeys: await withProviderOptionCopy(["genai.tips.refresh_context"], providerCopyContext(context)),
       footerKey: TOMORIBOT_ERROR_FOOTER_KEY,
     }).catch((e) => log.warn("Stream: Failed to send generic error embed to channel", e));
@@ -211,7 +208,7 @@ const NESTED_JSON_DEPTH = 4;
 export function buildRestrictedErrorDetail(
   detail: string,
   context: Pick<StreamContext, "textCredentialSource" | "triggererDiscId">,
-): RestrictedDetailModal {
+): RestrictedDetailModal & { content: string } {
   return { content: formatProviderErrorDetail(detail), access: resolveErrorDetailAccess(context) };
 }
 

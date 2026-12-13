@@ -10,11 +10,13 @@ import { CardGrid, LinkCard } from "@astrojs/starlight/components";
 
 キャラクターごとの料金を支払ったり、サードパーティの音声APIに音声をストリーミングしたりすることなく、マシン上で自然な音声メッセージやキャラクターの音声を直接生成します。
 
-ローカルエンジンはボットの外部でHTTPサーバーとして動作します。同梱のラッパーは`POST /synthesize`を実装します。クローンエンジンはテキストと参照音声を受け取り、Voice Designエンジンは文章による指示も受け取れます。
+ローカル音声エンジンはTomoriBotの外部でHTTPサーバーとして動作します。`tts-clone` API形式を使用するエンジンは `POST /synthesize` を実装しています。Breezeは独自のネイティブ音声APIを使用します。
 
 ## 利用可能なエンジン
 
 <CardGrid>
+  <LinkCard title="Breeze TTS 2 (C++)" href="/self-hosting/local-endpoints/text-to-speech/breeze/"
+    description="ネイティブVulkanサーバー上で動作する、英語と中国語（北京語）の音声クローン、ボイスデザイン、発話表現指示に対応したエンジン。" />
   <LinkCard title="ZONOS3-Mini" href="/self-hosting/local-endpoints/text-to-speech/zonos3-mini/"
     description="ペルソナの参照音声を使い、ボイスメッセージとストリーミング通話でZonosの声を生成します。" />
   <LinkCard title="Chatterbox TTS" href="/self-hosting/local-endpoints/text-to-speech/chatterbox/"
@@ -34,24 +36,22 @@ import { CardGrid, LinkCard } from "@astrojs/starlight/components";
   <LinkCard title="CosyVoice 3" href="/self-hosting/local-endpoints/text-to-speech/cosyvoice3/"
     description="自然言語での配信指示を備えた、0.5Bの多言語ゼロショットおよび異言語クローン。" />
   <LinkCard title="TTSエンジンの比較" href="/self-hosting/local-endpoints/text-to-speech/comparison/"
-    description="7つすべてのエンジンの実測合成時間、音声サンプルプレーヤー、および速度比較。" />
+    description="テスト済みエンジンの合成時間と音声サンプル。" />
 </CardGrid>
 
 ## セットアップの流れ
 
-ZONOS3-Miniはリンク先のガイドに従ってください。同梱のラッパーは次の手順で設定します。
-
-1. 上記のカードからエンジンを1つ選択し、`servers/tts/` からそのラッパーをセットアップします。
-2. `/providers` で `+ 新しいカスタムエンドポイントを追加` を選択し、API互換性 `tts-clone` を使用します。
-3. 保存したエンドポイントを選択し、そのモデルドロップダウンを使用して音声モデル、音声ソースモード、およびスクリプトマークアップを追加します。
-4. `/config` > モデル > モデルの切り替え を開き、`TTS (Voice Design)` または `TTS (Voice Clone)` でエンドポイントを選択します。自動エンドポイントは両方の選択をアクティブにします。一方を解除しても他方は保持されます。
+1. 上記の該当エンジンのガイドに従ってサーバーを起動します。
+2. `/providers` で `+ 新しいカスタムエンドポイントを追加` を選び、ガイドに記載されたAPI形式を指定します。
+3. 保存した接続に `音声` モデルを追加し、`音声ソースモード` を選択します。
+4. 後からエンジンを切り替えるには、`/config` > `モデル` > `モデルの切り替え` を開き、`TTS（ボイスデザイン）` または `TTS（ボイスクローン）` を選択します。`自動` のエンドポイントは両方のモードを有効にします。
 
 ホスト型の音声プロバイダーや個人設定については、[音声：TTS & STT](/features/capabilities/media-generation/tts-and-stt/) を参照してください。
 
 ## ネットワークアクセス
 {/* anchor: network-access */}
 
-TTSローカルサーバーはすべてデフォルトで `127.0.0.1` にバインドします。別ホストで稼働する本番ボットの場合は、そのバインドを維持したまま[Cloudflare TunnelガイドのTTSプロファイル](/self-hosting/local-endpoints/proxies-and-remote-access/cloudflare-tunnel/)に従ってください。`/v1` なしのHTTPSトンネルURLを登録し、`tts-clone` を使用して、認証ゲートウェイを追加していない限り認証トークンは空白のままにします。このプロファイルは、ヘルスチェックと音声クローン・ボイスデザインの両方の合成を許可します。テキスト接続やComfyUI接続も音声と並行して有効のまま維持できます。
+ローカルTTSサーバーはデフォルトで `127.0.0.1` にバインドします。別ホストでボットが稼働している場合は、そのバインドを維持したまま[Cloudflare TunnelガイドのTTSプロファイル](/self-hosting/local-endpoints/proxies-and-remote-access/cloudflare-tunnel/)に従ってください。HTTPSトンネルのルートURLを、各エンジンのAPI形式で登録します。Breezeの場合は、プロファイルで[ネイティブルート](/self-hosting/local-endpoints/text-to-speech/breeze/#start-the-server)を使用してください。
 
 Docker内または信頼できるLAN上の非本番ボットの場合は、`TOMORI_TTS_HOST=0.0.0.0` を設定し、ホストのアドレス（例：`http://host.docker.internal:8015`）を登録してください。ホストファイアウォールでポートを制限し、TomoriBotの `ALLOW_PRIVATE_NETWORK` でそのホストとポートを許可するよう設定してください。
 

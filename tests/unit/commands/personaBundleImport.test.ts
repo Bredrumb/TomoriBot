@@ -54,6 +54,7 @@ describe("persona bundle import command", () => {
       sprites: [],
       characterReference: null,
       voice: null,
+      customExpressions: [],
     });
     const response = spyOn(download, "safeDownload").mockResolvedValue({ success: true, buffer: zip });
     const load = spyOn(personaRepository, "loadAllForServer").mockResolvedValue([main, alter]);

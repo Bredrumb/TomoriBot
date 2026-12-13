@@ -191,11 +191,11 @@ Gerencia os modelos de IA padrão deste servidor.
 
 ## `/moderation`
 
-Gerencie permissões de membros, lista negra, lista branca de canais e cargos e cotas.
+Gerencie permissões de membros, a lista negra e as cotas de geração.
 
 | Comando | Resumo |
 |---|---|
-| `/moderation` | Gerencie permissões de membros, lista negra, lista branca de canais e cargos e cotas. |
+| `/moderation` | Gerencie permissões de membros, a lista negra e as cotas de geração. |
 
 ## `/novelai`
 

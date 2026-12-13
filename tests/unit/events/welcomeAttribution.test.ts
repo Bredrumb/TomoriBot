@@ -21,12 +21,29 @@ import {
 } from "@/utils/chat/channelQueue";
 import { applyWelcomeHandoff } from "@/utils/chat/welcomeHandoff";
 import { observeWelcomeReply } from "@/utils/chat/welcomeReply";
-import type { TomoriChatInput } from "@/utils/chat/types";
+import type { ChatGenerationResultHandler, TomoriChatInput } from "@/utils/chat/types";
 import type { StructuredContextItem } from "@/types/misc/context";
 import { PrivacyLevel } from "@/types/db/schema";
 import { createLlmRow, createPersona, createUserRow } from "../../helpers/fixtures";
 
-async function runWelcome(privacyLevel = PrivacyLevel.MINIMAL, takeHandoff = false, queueWelcome = false) {
+interface WelcomeRun {
+  queuedWelcome?: TomoriChatInput;
+  wouldReplyToMember: (id: string) => Promise<boolean>;
+}
+
+type WelcomeOutcome = "completed" | "partial_timeout" | "empty_response" | "error";
+const WELCOME_OUTCOMES: readonly WelcomeOutcome[] = ["completed", "partial_timeout", "empty_response", "error"];
+
+async function runWelcome(
+  options: {
+    privacyLevel?: PrivacyLevel;
+    takeHandoff?: boolean;
+    queueWelcome?: boolean;
+    generation?: Parameters<ChatGenerationResultHandler>;
+    afterJoin?: (run: WelcomeRun) => Promise<void>;
+  } = {},
+) {
+  const { privacyLevel = PrivacyLevel.MINIMAL, takeHandoff = false, queueWelcome = false } = options;
   const persona = createPersona({
     llm: createLlmRow({ sees_images: false }),
     vision_llm: undefined,
@@ -101,6 +118,7 @@ async function runWelcome(privacyLevel = PrivacyLevel.MINIMAL, takeHandoff = fal
   const contexts: StructuredContextItem[] = [];
   let queuedWelcome: TomoriChatInput | undefined;
   const blacklist = spyOn(userCache, "getCachedBlacklistStatus").mockResolvedValue(true);
+  const mentionCheck = spyOn(mentions, "ensureDiscordUserMention").mockResolvedValue(undefined);
   const spies = [
     spyOn(userRepository, "register").mockResolvedValue(
       createUserRow({ user_disc_id: member.id, privacy_level: privacyLevel }),
@@ -110,7 +128,7 @@ async function runWelcome(privacyLevel = PrivacyLevel.MINIMAL, takeHandoff = fal
     spyOn(gate, "waitForWelcomeGate").mockResolvedValue({ outcome: "open", member }),
     spyOn(membership, "checkWelcomeMembership").mockResolvedValue({ status: "active", member: refreshedMember }),
     spyOn(mentions, "buildForcedMentionsForUser").mockResolvedValue([]),
-    spyOn(mentions, "ensureDiscordUserMention").mockResolvedValue(undefined),
+    mentionCheck,
     blacklist,
     spyOn(userCache, "getCachedUserRow").mockResolvedValue(null),
     spyOn(userCache, "getCachedPrivacyLevel").mockResolvedValue(privacyLevel),
@@ -169,6 +187,7 @@ async function runWelcome(privacyLevel = PrivacyLevel.MINIMAL, takeHandoff = fal
         normalizeChatInvocation({ client, message: botEcho("100000000000000202"), isFromQueue: false }),
       );
       echoReasons.push(postReleaseEcho.reason);
+      if (options.generation) await input.onGenerationResult?.(...options.generation);
       return admission.disposition;
     }),
   ];
@@ -179,16 +198,15 @@ async function runWelcome(privacyLevel = PrivacyLevel.MINIMAL, takeHandoff = fal
       await observeWelcomeReply(reply, Promise.resolve(null));
       return chat.shouldBotReply(reply, persona, [persona], { referencedMessage: null });
     };
+    await options.afterJoin?.({ queuedWelcome, wouldReplyToMember });
     return {
       admissions,
       echoReasons,
       blacklistReads: blacklist.mock.calls.length,
+      mentionChecks: mentionCheck.mock.calls.length,
       prompt: contexts
         .flatMap((context) => context.parts.flatMap((part) => (part.type === "text" ? [part.text] : [])))
         .join("\n"),
-      queuedWelcome,
-      wouldReplyToMember,
-      channelId: channel.id,
     };
   } finally {
     for (const spy of spies) spy.mockRestore();
@@ -207,7 +225,7 @@ describe("welcome attribution", () => {
 
   it("includes roles fetched after onboarding in standalone and member-carried greetings", async () => {
     for (const takeHandoff of [false, true]) {
-      const result = await runWelcome(PrivacyLevel.MINIMAL, takeHandoff);
+      const result = await runWelcome({ takeHandoff });
       expect(result.prompt).toContain(JSON.stringify(["Português", "Community"]));
       expect(result.prompt).not.toContain("@everyone");
       if (takeHandoff) expect(result.admissions).toEqual([]);
@@ -217,7 +235,7 @@ describe("welcome attribution", () => {
   it("keeps roles out of greetings when member privacy hides them", async () => {
     for (const privacyLevel of [PrivacyLevel.PARTIAL, PrivacyLevel.FULL]) {
       for (const takeHandoff of [false, true]) {
-        const result = await runWelcome(privacyLevel, takeHandoff);
+        const result = await runWelcome({ privacyLevel, takeHandoff });
         expect(result.prompt).toContain("Mirri");
         expect(result.prompt).not.toContain("Português");
         expect(result.prompt).not.toContain("Community");
@@ -225,34 +243,63 @@ describe("welcome attribution", () => {
     }
   });
 
-  it("arms a queued welcome only after its greeting has a Discord delivery receipt", async () => {
-    for (const delivered of [true, false]) {
-      const { queuedWelcome, wouldReplyToMember, channelId } = await runWelcome(PrivacyLevel.MINIMAL, false, true);
-      const greetingId = "100000000000000102";
-      expect(await wouldReplyToMember("100000000000000101")).toBe(false);
-      await queuedWelcome?.onGenerationResult?.(
-        delivered
-          ? {
-              status: "completed",
-              streamResults: [{ status: "completed", firstMessageId: greetingId, accumulatedText: "Welcome!" }],
-              personaResponses: [{ personaId: 1, personaName: "Mirri", text: "Welcome!" }],
-              firstDeliveredMessageId: greetingId,
-            }
-          : { status: "empty_response", streamResults: [], personaResponses: [] },
-        delivered
-          ? [
-              {
-                messageId: greetingId,
-                channelId,
-                route: "bot",
-                webhookId: null,
-                identity: { username: "Mirri" },
-                speaker: { personaId: 1, kind: "appearance" },
-              },
-            ]
-          : [],
-      );
-      expect(await wouldReplyToMember("100000000000000103")).toBe(delivered);
+  it("arms a queued welcome only after a completed greeting and checks its mention once anything was posted", async () => {
+    for (const outcome of WELCOME_OUTCOMES) {
+      let armedAfterSettle: boolean | undefined;
+      const result = await runWelcome({
+        queueWelcome: true,
+        afterJoin: async ({ queuedWelcome, wouldReplyToMember }) => {
+          expect(await wouldReplyToMember("100000000000000101")).toBe(false);
+          await queuedWelcome?.onGenerationResult?.(...welcomeGeneration(outcome));
+          armedAfterSettle = await wouldReplyToMember("100000000000000103");
+        },
+      });
+      expect(armedAfterSettle).toBe(outcome === "completed");
+      expect(result.mentionChecks).toBe(postsGreeting(outcome) ? 1 : 0);
+    }
+  });
+
+  it("checks the mention of a posted greeting even when its turn ends early, and never after a greeting that posted nothing", async () => {
+    for (const outcome of WELCOME_OUTCOMES) {
+      const result = await runWelcome({ generation: welcomeGeneration(outcome) });
+      expect(result.mentionChecks).toBe(postsGreeting(outcome) ? 1 : 0);
     }
   });
 });
+
+function postsGreeting(outcome: WelcomeOutcome): boolean {
+  return outcome === "completed" || outcome === "partial_timeout";
+}
+
+function welcomeGeneration(outcome: WelcomeOutcome): Parameters<ChatGenerationResultHandler> {
+  if (outcome === "empty_response" || outcome === "error") {
+    return [{ status: outcome, streamResults: [{ status: outcome }], personaResponses: [] }, []];
+  }
+  const greetingId = "100000000000000102";
+  const status = outcome === "completed" ? "completed" : "timeout";
+  return [
+    {
+      status,
+      streamResults: [
+        {
+          status,
+          firstMessageId: greetingId,
+          accumulatedText: "Welcome!",
+          ...(status === "timeout" && { data: new Error("SDK_CALL_TIMEOUT: provider call timed out.") }),
+        },
+      ],
+      personaResponses: [{ personaId: 1, personaName: "Mirri", text: "Welcome!" }],
+      firstDeliveredMessageId: greetingId,
+    },
+    [
+      {
+        messageId: greetingId,
+        channelId: "welcome-channel",
+        route: "bot",
+        webhookId: null,
+        identity: { username: "Mirri" },
+        speaker: { personaId: 1, kind: "appearance" },
+      },
+    ],
+  ];
+}

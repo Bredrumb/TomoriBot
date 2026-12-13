@@ -5,6 +5,9 @@ import type { RecordStatInput } from "@/utils/db/repositories/StatRepository";
 import type { ChatIncoming, ChatTurnContext, GenerationTurnResult, SceneTurnMetadata } from "@/utils/chat/types";
 import { statRepository } from "@/utils/db/repositories";
 import { runPostTurnEffects } from "@/utils/chat/postTurnEffects";
+import { flushProseMetrics } from "@/utils/chat/proseMetrics";
+import { RULESET_VERSION } from "@/utils/chat/proseRules";
+import { ContextItemTag } from "@/types/misc/context";
 import { initializeLocalizer } from "@/utils/text/localizer";
 import { createPersona } from "../../helpers/fixtures";
 import { createResponseReviewState, recordResponseReviewUsage } from "@/utils/chat/responseReview";
@@ -129,6 +132,136 @@ describe("emoji stats count only what Discord accepted", () => {
     recorded.length = 0;
     metricSpy.mockClear();
     sampleSpy.mockClear();
+  });
+
+  it("batches only delivered prose and keeps rewrite outcomes and late usage separate", async () => {
+    await flushProseMetrics();
+    sampleSpy.mockClear();
+    const context = makeContext();
+    const text = "Not a gift. A debt. Not a friend. A rival.";
+    context.streamingContext = { disableYouTubeProcessing: false };
+    const result = makeResult({ personaResponses: [{ text, personaName: "Mirri", personaId: 3 }] });
+    await runPostTurnEffects(context, result);
+    context.currentPersona.config.response_drafting_enabled = true;
+    const review = createResponseReviewState(context);
+    if (!review) throw new Error("Missing review fixture");
+    context.responseReview = review;
+    review.revisions = 1;
+    review.revisionDraft = text;
+    review.draftMeasurements.push(
+      {
+        revision: false,
+        checker: "built_in",
+        status: "report",
+        hits: { negation_reframe: 2 },
+        omitted: true,
+        verdict: "revise",
+        categories: ["voice"],
+      },
+      {
+        revision: true,
+        checker: "built_in",
+        status: "report",
+        hits: { negation_reframe: 2 },
+        omitted: false,
+        verdict: "pass",
+      },
+    );
+    await runPostTurnEffects(context, { ...result, usageEntries: review.usage });
+    recordResponseReviewUsage(review, {
+      kind: "reviewer",
+      model: "reviewer",
+      source: "measured",
+      usage: { inputTokens: 30, outputTokens: 12 },
+    });
+    expect(sampleSpy.mock.calls.some(([name]) => name === "response_prose")).toBe(false);
+    await flushProseMetrics();
+    await flushProseMetrics();
+    const samples = sampleSpy.mock.calls.filter(([name]) => name === "response_prose");
+    expect(samples).toHaveLength(1);
+    expect(samples[0]?.[1]).toMatchObject({
+      ruleset_version: RULESET_VERSION,
+      groups: [
+        {
+          model: context.tomoriState.llm.llm_codename,
+          locale: "en-US",
+          length: "10_to_50",
+          delivered: 2,
+          delivered_negation_reframe: 2,
+          drafting_turns: 1,
+          draft_revise: 1,
+          draft_finding_voice: 1,
+          rewrites: 1,
+          revision_pass: 1,
+          draft_evidence_omitted: 1,
+          draft_built_in_report: 1,
+          draft_negation_reframe_revise: 1,
+          persisted_negation_reframe: 1,
+          reviewer_input_tokens: 30,
+          reviewer_output_tokens: 12,
+        },
+      ],
+    });
+    const encoded = JSON.stringify(samples);
+    for (const value of [text, "Mirri", context.channel.id, context.message.id]) expect(encoded).not.toContain(value);
+  });
+
+  it("measures sent replies with drafting off and honors history and word boundaries", async () => {
+    await flushProseMetrics();
+    sampleSpy.mockClear();
+    const context = makeContext();
+    context.contextItems = ["Where?", "How?"].map((text) => ({
+      role: "model",
+      metadataTag: ContextItemTag.DIALOGUE_HISTORY,
+      sender: { type: "persona", name: "Mirri", id: "3" },
+      parts: [{ type: "text", text: `Mirri: ${text}` }],
+    }));
+    for (const n of [9, 10, 50, 51]) {
+      const text = `${"word ".repeat(n - 1)}really?`;
+      context.tomoriState.config.response_review_items = n === 9 ? ["history"] : [];
+      await runPostTurnEffects(
+        context,
+        makeResult({ personaResponses: [{ text, personaName: "Mirri", personaId: 3 }] }),
+      );
+    }
+    await runPostTurnEffects(context, makeResult({ personaResponses: [] }));
+    await flushProseMetrics();
+    const sample = sampleSpy.mock.calls.find(([name]) => name === "response_prose")?.[1];
+    expect(sample?.groups).toMatchObject([
+      { length: "under_10", delivered: 1, delivered_question_ending: 1 },
+      { length: "10_to_50", delivered: 2 },
+      { length: "over_50", delivered: 1 },
+    ]);
+    expect(JSON.stringify(sample?.groups).match(/delivered_question_ending/g)).toHaveLength(1);
+  });
+
+  it("recovers history for delivery when review failed before selecting replies", async () => {
+    await flushProseMetrics();
+    sampleSpy.mockClear();
+    for (const mode of ["unavailable", "disabled", "empty"]) {
+      const context = makeContext();
+      context.streamingContext = { disableYouTubeProcessing: false };
+      context.currentPersona.config.response_drafting_enabled = true;
+      context.currentPersona.config.response_review_items = mode === "disabled" ? [] : ["history"];
+      context.contextItems = ["Where?", "How?"].map((text) => ({
+        role: "model",
+        metadataTag: ContextItemTag.DIALOGUE_HISTORY,
+        sender: { type: "persona", name: "Mirri", id: "3" },
+        parts: [{ type: "text", text: `Mirri: ${text}\n[System: Reactions on this message: 👍]` }],
+      }));
+      const review = createResponseReviewState(context);
+      if (!review) throw new Error("Missing review fixture");
+      context.responseReview = review;
+      review.unavailable = true;
+      if (mode === "empty") review.rules.priorReplies = [];
+      await runPostTurnEffects(
+        context,
+        makeResult({ personaResponses: [{ text: "Who?", personaName: "Mirri", personaId: 3 }] }),
+      );
+    }
+    await flushProseMetrics();
+    const sample = sampleSpy.mock.calls.find(([name]) => name === "response_prose")?.[1];
+    expect(sample?.groups).toMatchObject([{ delivered: 3, delivered_question_ending: 1 }]);
   });
 
   it("emits one private-safe turn sample and persists per-model cache stats", async () => {

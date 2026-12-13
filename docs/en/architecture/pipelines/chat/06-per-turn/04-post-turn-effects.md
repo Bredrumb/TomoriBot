@@ -96,6 +96,20 @@ and reply quotas.
 Superseded drafts and held narration consume neither. Expression receipts and tool telemetry still
 describe their actual effects independently of prose review.
 
+`proseMetrics.ts` checks delivered replies locally even when drafting or rule evidence is off.
+When recent conversation is enabled, delivery reuses the reviewer's history window. If drafting is
+off or review failed before selecting history, it uses the privacy-filtered chat context.
+Delivery counts stay separate from draft and revision verdicts, findings, omitted reports and
+author and reviewer token totals. Each process flushes one nonempty `response_prose` sample per
+hour to `metric_samples` and drains remaining counts on shutdown. Its `groups` array splits counts
+by author model, locale and word count (under 10, 10-50, over 50). Delivery uses the sent text's
+length and drafting uses the original draft's length when rewritten. Custom models share the
+`other` bucket. No text, excerpts or conversation identifiers enter these counters.
+
+Compare rule hits per delivered reply within a `ruleset_version`. Separate English phrase results
+by locale, which identifies the turn's language setting and may differ from the reply language.
+A pattern disappearing after revision does not establish that it caused the rewrite.
+
 ## Source pointers
 
 - `src/utils/chat/postTurnEffects.ts`: `runPostTurnEffects()` and side effect helpers.

@@ -1,4 +1,5 @@
 import { safeSelectOptionText } from "@/utils/discord/ui/interactionCore";
+import { loadVoiceSampleById } from "@/utils/db/repositories/SpeechRepository";
 import {
   resolveVoiceSourceCapabilities,
   supportsVoiceSourceShape,
@@ -53,6 +54,7 @@ export interface VoiceSourceResolutionInput {
   elevenLabsAvailable?: boolean;
   persona: VoiceSourcePersona;
   personaSampleName?: string | null;
+  personaSampleRefText?: string | null;
   uploadFilename?: string | null;
   typedDesignPrompt?: string | null;
 }
@@ -60,6 +62,10 @@ export interface VoiceSourceResolutionInput {
 export function formatVoiceSourceOptionDescription(modePrefix: string, text: string): string {
   const fullPrefix = `${modePrefix} | `;
   return `${fullPrefix}${safeSelectOptionText(text, VOICE_SOURCE_OPTION_TEXT_LIMIT - fullPrefix.length)}`;
+}
+
+export function requiresVoiceCloneTranscript(target: VoiceSourceTarget | null): boolean {
+  return target !== null && "api_style" in target && target.api_style === "breeze-tts-2";
 }
 
 export function resolveVoiceSourceCandidates(input: VoiceSourceResolutionInput): VoiceSourceCandidate[] {
@@ -84,7 +90,11 @@ export function resolveVoiceSourceCandidates(input: VoiceSourceResolutionInput):
   const personaSampleId = persona.speech_voice_sample_id ?? null;
   const zonos = isZonosEndpoint(targets.clone);
   const legacySpeaker = !personaSampleId && isZonosDefaultSpeaker(persona.speech_voice_id);
-  if (personaSampleId && acceptsCloneShape) {
+  if (
+    personaSampleId &&
+    acceptsCloneShape &&
+    (!requiresVoiceCloneTranscript(targets.clone) || input.personaSampleRefText?.trim())
+  ) {
     stored.push({
       id: "persona-sample",
       shape: "clone",
@@ -141,17 +151,26 @@ export function selectDefaultVoiceSource(candidates: readonly VoiceSourceCandida
   return candidates[0] ?? null;
 }
 
-export function resolveStoredVoiceSource(
+export async function resolveAutomaticVoiceSource(
+  input: VoiceSourceResolutionInput,
+): Promise<VoiceSourceCandidate | null> {
+  const sampleId = input.persona.speech_voice_sample_id;
+  if (!sampleId || !requiresVoiceCloneTranscript(input.targets.clone)) {
+    return selectDefaultVoiceSource(resolveVoiceSourceCandidates(input));
+  }
+  const sample = await loadVoiceSampleById(sampleId);
+  return selectDefaultVoiceSource(resolveVoiceSourceCandidates({ ...input, personaSampleRefText: sample?.ref_text }));
+}
+
+export async function resolveStoredVoiceSource(
   targets: SpeechTargets,
   persona: VoiceSourcePersona & { persona_id: number },
-): { target: SpeechTargetResult | undefined; source: ResolvedVoiceSource } | null {
-  const candidate = selectDefaultVoiceSource(
-    resolveVoiceSourceCandidates({
-      targets: { design: speechTargetSource(targets.design), clone: speechTargetSource(targets.clone) },
-      elevenLabsAvailable: Boolean(targets.elevenLabs),
-      persona,
-    }),
-  );
+): Promise<{ target: SpeechTargetResult | undefined; source: ResolvedVoiceSource } | null> {
+  const candidate = await resolveAutomaticVoiceSource({
+    targets: { design: speechTargetSource(targets.design), clone: speechTargetSource(targets.clone) },
+    elevenLabsAvailable: Boolean(targets.elevenLabs),
+    persona,
+  });
   if (!candidate) return null;
   if (candidate.shape === "design" && candidate.designPrompt) {
     return {

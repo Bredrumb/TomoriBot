@@ -32,13 +32,13 @@ A single bundled toggle would prevent configuring backends that need only one of
 
 ### Media relocation
 
-The structured request builders apply media relocation independently of the alternation and prefix-completion toggles. When dialogue history includes images sent by an assistant (such as generated images), the media parts are extracted into an immediately following synthetic user message:
+[Dialogue history](/architecture/pipelines/context-build/02-native-assembly/11-dialogue-history/#media-hints)
+places a persona's visible media, attribution and image indices together in a user turn following
+the persona's text. This keeps each index beside the image it selects.
 
-```text
-[System: The following image was sent by {name}.]
-```
-
-When no sender name is available, the notice falls back to `[System: The following image was sent]`. Relocation runs on structured context items before provider-specific serialization, preserving participant indices and mention metadata.
+For images that reach a request builder on an assistant turn, `relocateAssistantMediaContextItems`
+moves them into a following user turn with the sender's name when available. This runs independently
+of role alternation and prefix completion and preserves participant indices and mention metadata.
 
 ## Prompt layout and cache identity
 
@@ -63,7 +63,7 @@ does not change IDs already serialized into the prefix.
 Compatibility settings are stored as boolean columns on `llms` and `custom_endpoints`:
 
 - **Built-in providers**: Seeded with required flags in `src/db/seed/catalog/models.ts` (Anthropic enables alternation; DeepSeek, Z.ai, and Z.ai Coding enable prefix completion). `supports_assistant_prefill` is configured per measured model.
-- **Custom endpoints**: Expose these settings as checkboxes under Chat Completion Compatibilities in `/providers` and `/setup`. Values sync to the custom endpoint's synthetic `llms` row via `upsertSyntheticCustomLlm`.
+- **Custom endpoints**: Expose these settings as checkboxes under Chat Completion Compatibilities in `/providers` and `/setup`. The endpoint retains the saved choices. The synthetic `llms` row and fallback attempts apply them only for Chat Completions. Responses disables native prefill, role alternation, prefix completion and verbatim parsing.
 - **Runtime safety net**: `providerRequiresAlternation()` and `providerRequiresPrefixCompletion()` in `strictChatCompat.ts` OR-combine with stored database flags, preventing mis-seeded catalog rows from emitting invalid bodies.
 - **Verification gate**: `bun run check-seed-catalogs` validates required flags at boot and in CI (`collectStrictChatFlagViolations` in `src/db/seed/catalog/modelSeed.ts`) to keep built-in requirements synchronized.
 

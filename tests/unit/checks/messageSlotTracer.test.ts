@@ -26,7 +26,7 @@ describe("extractMessageComponentUsages", () => {
   it("keeps inline builder-clamped labels out of blocking slot checks", async () => {
     const usages = await extractMessageComponentUsages();
     for (const key of [
-      "commands.moderation.category_whitelist",
+      "commands.moderation.category_quotas",
       "commands.config.panel.category_persona",
       "commands.personal.config.category_profile",
       "commands.config.panel.notice_verbosity_minimal_button",
@@ -61,7 +61,7 @@ describe("extractTruncatedSlotUsages", () => {
   it("grades inline category and state button labels at the builders' button cap", async () => {
     const usages = await extractTruncatedSlotUsages();
     for (const key of [
-      "commands.moderation.category_whitelist",
+      "commands.moderation.category_quotas",
       "commands.config.panel.category_persona",
       "commands.personal.config.category_profile",
       "commands.config.panel.notice_verbosity_minimal_button",

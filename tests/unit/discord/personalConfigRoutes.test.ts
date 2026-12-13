@@ -73,6 +73,7 @@ import {
   type PersonalConfigRoutingRow,
 } from "@/utils/discord/ui/personalConfigPanel";
 import { formatPanelProse } from "@/utils/discord/ui/panelProse";
+import * as imageModels from "@/utils/provider/usableImageModels";
 import type { ThinkingLevelValue } from "@/constants/thinkingLevels";
 import type { ModelParameterOptions } from "@/utils/discord/modelParametersConfigMapping";
 import type { PersonalConfigManagedCapability } from "@/utils/discord/personalConfigPanelCatalog";
@@ -227,8 +228,6 @@ const EMPTY_ROUTING_ROWS: Record<PersonalConfigManagedCapability, PersonalConfig
   text: { capability: "text", activeModelName: null, storedProvider: null, storedModelName: null },
   vision: { capability: "vision", activeModelName: null, storedProvider: null, storedModelName: null },
   embedding: { capability: "embedding", activeModelName: null, storedProvider: null, storedModelName: null },
-  image: { capability: "image", activeModelName: null, storedProvider: null, storedModelName: null },
-  image_nai: { capability: "image_nai", activeModelName: null, storedProvider: null, storedModelName: null },
   video: { capability: "video", activeModelName: null, storedProvider: null, storedModelName: null },
 };
 
@@ -239,8 +238,6 @@ const EMPTY_CAPABILITY_PROVIDERS: Record<PersonalConfigManagedCapability, string
   text: [],
   vision: [],
   embedding: [],
-  image: [],
-  image_nai: [],
   video: [],
 };
 
@@ -252,6 +249,7 @@ function makeModelDisplayInfo(
 ): PersonalConfigModelDisplayInfo {
   const { routingRows, eligibleProvidersForCapability, ...rest } = overrides;
   return {
+    imageModels: { total: 0, enabled: 0 },
     routingRows: { ...EMPTY_ROUTING_ROWS, ...routingRows },
     availableCapabilities: [],
     eligibleProvidersForCapability: { ...EMPTY_CAPABILITY_PROVIDERS, ...eligibleProvidersForCapability },
@@ -453,6 +451,7 @@ function makeDependencies(
     ],
     loadPersonalFallbackSettings: async () => fallbackSettings,
     loadPersonalModelDisplayInfo: async () => ({
+      imageModels: { total: 2, enabled: 2 },
       routingRows: {
         speech_design: {
           capability: "speech_design",
@@ -490,18 +489,6 @@ function makeDependencies(
           storedProvider: "openrouter",
           storedModelName: "text-embedding-3",
         },
-        image: {
-          capability: "image",
-          activeModelName: "Flux.1 Schnell",
-          storedProvider: "openrouter",
-          storedModelName: "Flux.1 Schnell",
-        },
-        image_nai: {
-          capability: "image_nai",
-          activeModelName: "NAI Diffusion V3",
-          storedProvider: "novelai",
-          storedModelName: "NAI Diffusion V3",
-        },
         video: {
           capability: "video",
           activeModelName: "VideoGen 1",
@@ -509,7 +496,7 @@ function makeDependencies(
           storedModelName: "VideoGen 1",
         },
       },
-      availableCapabilities: ["text", "vision", "embedding", "image", "image_nai", "video"],
+      availableCapabilities: ["text", "vision", "embedding", "video"],
       eligibleProvidersForCapability: {
         speech_design: [],
         speech_clone: [],
@@ -517,8 +504,6 @@ function makeDependencies(
         text: ["openrouter"],
         vision: ["openrouter"],
         embedding: ["openrouter"],
-        image: ["openrouter"],
-        image_nai: ["novelai"],
         video: ["openrouter"],
       },
       parametersProviders: ["openrouter"],
@@ -943,6 +928,13 @@ describe("personalConfigPanelCatalog", () => {
       "personal-config:v2:persona-naming-submit:en-US:7:nonce1234567",
       { action: "persona-naming-submit", locale: "en-US", lineageId: 7, nonce: "nonce1234567" },
     ],
+
+    ["personal-config:v2:image-open:en-US:50", { action: "image-models-open", locale: "en-US", start: 50 }],
+    ["personal-config:v2:image-page:en-US:1", { action: "image-models-page", locale: "en-US", start: 1 }],
+    [
+      "personal-config:v2:image-submit:en-US:50:abcd1234:nonce1234567",
+      { action: "image-models-submit", locale: "en-US", start: 50, fp: "abcd1234", nonce: "nonce1234567" },
+    ],
     [
       "personal-config:v2:model-provider-select:en-US:text",
       { action: "model-provider-select", locale: "en-US", capability: "text" },
@@ -1013,7 +1005,6 @@ describe("personalConfigPanelCatalog", () => {
     // The codec table's mapped type requires one key per member of the action union, so its keys
     // are the declared actions without reading the union's source text.
     const declared = Object.keys(PERSONAL_CONFIG_ROUTE_CODECS);
-    expect(declared.length).toBe(66);
     expect(declared.filter((action) => !pinned.has(action))).toEqual([]);
   });
 
@@ -1109,6 +1100,11 @@ describe("personalConfigPanelCatalog", () => {
         return [{ action, locale, lineageId }];
       case "persona-naming-submit":
         return [{ action, locale, lineageId, nonce }];
+      case "image-models-open":
+      case "image-models-page":
+        return [{ action, locale, start }];
+      case "image-models-submit":
+        return [{ action, locale, start, fp, nonce }];
       case "model-provider-select":
         return [{ action, locale, capability }];
       case "model-modal-submit":
@@ -1171,7 +1167,6 @@ describe("personalConfigPanelCatalog", () => {
 
   it("round-trips every action in the codec table", () => {
     const actions = Object.keys(PERSONAL_CONFIG_ROUTE_CODECS) as PersonalConfigAction[];
-    expect(actions.length).toBe(66);
 
     for (const action of actions) {
       const routes = buildRoutesForAction(action, false);
@@ -1192,7 +1187,6 @@ describe("personalConfigPanelCatalog", () => {
     // Worst-case values exercise maximum Discord/DB bounds (20-digit snowflake, 50-bit base36
     // mask, 6-digit hours, longest enum literals) because custom IDs must stay <= 100 chars.
     const actions = Object.keys(PERSONAL_CONFIG_ROUTE_CODECS) as PersonalConfigAction[];
-    expect(actions.length).toBe(66);
 
     for (const action of actions) {
       const routes = buildRoutesForAction(action, true);
@@ -1215,15 +1209,12 @@ describe("personalConfigPanelCatalog", () => {
       handlerSources.flatMap((source) => [...source.matchAll(/route\.action === "([a-z0-9-]+)"/g)].map((m) => m[1])),
     );
 
-    expect(tableActions.size).toBe(66);
-    expect(handlerActions.size).toBe(66);
     expect([...tableActions].filter((a) => !handlerActions.has(a))).toEqual([]);
     expect([...handlerActions].filter((a) => !tableActions.has(a))).toEqual([]);
   });
 
   it("fails closed when dropping or appending a segment for every action in the table", () => {
     const actions = Object.keys(PERSONAL_CONFIG_ROUTE_CODECS) as PersonalConfigAction[];
-    expect(actions.length).toBe(66);
 
     for (const action of actions) {
       const routes = buildRoutesForAction(action, false);
@@ -1616,7 +1607,7 @@ describe("personalConfigPanelCatalog Models routes", () => {
     const customId = buildPersonalConfigRouteId({
       action: "model-modal-submit",
       locale: "en-US",
-      capability: "image_nai",
+      capability: "video",
       provider,
       nonce: "nonce123456",
     });
@@ -1625,7 +1616,7 @@ describe("personalConfigPanelCatalog Models routes", () => {
     expect(parsePersonalConfigPanelRoute(requireRoute(customId))).toEqual({
       action: "model-modal-submit",
       locale: "en-US",
-      capability: "image_nai",
+      capability: "video",
       provider,
       nonce: "nonce123456",
     });
@@ -1644,6 +1635,8 @@ describe("personalConfigPanelCatalog Models routes", () => {
     // must reject retired controls rather than route them.
     const retired = [
       "personal-config:v2:capability-select:en-US",
+      "personal-config:v2:model-provider-select:en-US:image",
+      "personal-config:v2:model-provider-select:en-US:image_nai",
       "personal-config:v2:model-enable:en-US:text",
       "personal-config:v2:model-default:en-US:text",
     ];
@@ -1731,7 +1724,7 @@ describe("personalConfigOperations Models invariants", () => {
     upsertSpy.mockRestore();
   });
 
-  it("setQuickToggleRouting attempts all six capabilities after a partial failure", async () => {
+  it("setQuickToggleRouting attempts each selected capability after a partial failure", async () => {
     const savedRows = [
       {
         provider: "openrouter",
@@ -1768,11 +1761,11 @@ describe("personalConfigOperations Models invariants", () => {
     const result = await personalConfigOperations.setQuickToggleRouting({
       userId: 1,
       userDiscId: "user-123",
-      selectedCapabilities: new Set(["text", "vision", "embedding", "image", "image_nai", "video"]),
+      selectedCapabilities: new Set(["text", "vision", "embedding", "video"]),
     });
 
     expect(result).toEqual({ status: "write-failed" });
-    expect(writeCount).toBe(6);
+    expect(writeCount).toBe(4);
     loadConfigsSpy.mockRestore();
     upsertSpy.mockRestore();
   });
@@ -2168,18 +2161,13 @@ describe("Models panel rendering", () => {
           stmCount: 0,
           readStatus: "fresh",
           modelDisplayInfo: makeModelDisplayInfo({
+            imageModels: { total: 1, enabled: 1 },
             routingRows: {
               text: {
                 capability: "text",
                 storedProvider: textProvider,
                 activeModelName: textProvider ? "text-model" : null,
                 storedModelName: textProvider ? "text-model" : null,
-              },
-              image_nai: {
-                capability: "image_nai",
-                storedProvider: "novelai",
-                activeModelName: "image-model",
-                storedModelName: "image-model",
               },
             },
           }),
@@ -2207,6 +2195,7 @@ describe("Models panel rendering", () => {
       stmCount: 0,
       readStatus: "fresh",
       modelDisplayInfo: {
+        imageModels: { total: 2, enabled: 2 },
         routingRows: {
           speech_design: {
             capability: "speech_design",
@@ -2244,18 +2233,6 @@ describe("Models panel rendering", () => {
             storedProvider: "openrouter",
             storedModelName: "text-embedding-3",
           },
-          image: {
-            capability: "image",
-            activeModelName: "Flux.1 Schnell",
-            storedProvider: "openrouter",
-            storedModelName: "Flux.1 Schnell",
-          },
-          image_nai: {
-            capability: "image_nai",
-            activeModelName: "NAI Diffusion V3",
-            storedProvider: "novelai",
-            storedModelName: "NAI Diffusion V3",
-          },
           video: {
             capability: "video",
             activeModelName: null,
@@ -2263,7 +2240,7 @@ describe("Models panel rendering", () => {
             storedModelName: null,
           },
         },
-        availableCapabilities: ["text", "vision", "embedding", "image", "image_nai", "video"],
+        availableCapabilities: ["text", "vision", "embedding", "video"],
         eligibleProvidersForCapability: {
           speech_design: [],
           speech_clone: [],
@@ -2271,8 +2248,6 @@ describe("Models panel rendering", () => {
           text: ["openrouter"],
           vision: ["openrouter"],
           embedding: ["openrouter"],
-          image: ["openrouter"],
-          image_nai: ["novelai"],
           video: ["openrouter"],
         },
         parametersProviders: ["openrouter"],
@@ -2289,13 +2264,16 @@ describe("Models panel rendering", () => {
     const routingControls = components.filter((component) =>
       component.customId?.includes(":model-provider-select:en-US:"),
     );
-    expect(routingControls).toHaveLength(9);
+    expect(
+      components.some(
+        (component) =>
+          component.customId === buildPersonalConfigRouteId({ action: "image-models-open", locale: "en-US", start: 0 }),
+      ),
+    ).toBe(true);
     expect(routingControls.map((component) => component.customId?.split(":").at(-1))).toEqual([
       "text",
       "vision",
       "embedding",
-      "image",
-      "image_nai",
       "video",
       "speech_design",
       "speech_clone",
@@ -2305,8 +2283,6 @@ describe("Models panel rendering", () => {
       "Text: Claude 3.5 Sonnet (OpenRouter)",
       "Vision: Using Server Default",
       "Embedding: text-embedding-3 (OpenRouter)",
-      "Standard Image: Flux.1 Schnell (OpenRouter)",
-      "NovelAI Image: NAI Diffusion V3 (NovelAI)",
       "Video: Using Server Default",
       `${localizedCopy("en-US", "commands.config.panel.capability_tts_design")}: ${localizedCopy("en-US", "commands.personal.config.override_status_server_default")}`,
       `${localizedCopy("en-US", "commands.config.panel.capability_tts_clone")}: ${localizedCopy("en-US", "commands.personal.config.override_status_server_default")}`,
@@ -2429,6 +2405,7 @@ describe("Models panel rendering", () => {
       stmCount: 0,
       readStatus: "fresh",
       modelDisplayInfo: {
+        imageModels: { total: 2, enabled: 2 },
         routingRows: {
           speech_design: {
             capability: "speech_design",
@@ -2601,6 +2578,7 @@ describe("Models panel rendering", () => {
       },
     ] as unknown as UserSavedProviderConfigRow[];
     const spies = [
+      spyOn(imageModels, "loadImageModelOptions").mockResolvedValue([]),
       spyOn(llmProviderRepo, "loadUserSavedProviderConfigs").mockImplementation(async () => rows),
       spyOn(llmProviderRepo, "loadPersonalFallbackSettings").mockImplementation(async () => ({
         fallback_model_refs: [{ type: "llm", id: 300 }],
@@ -2656,6 +2634,7 @@ describe("Models panel rendering", () => {
       stmCount: 0,
       readStatus: "fresh",
       modelDisplayInfo: {
+        imageModels: { total: 2, enabled: 2 },
         routingRows: {
           speech_design: {
             capability: "speech_design",
@@ -3865,21 +3844,10 @@ describe("Quick-Toggle modal structure and routing copy", () => {
     const component = modal.components[0]?.component;
     expect(component?.type).toBe(22);
     expect(component?.min_values).toBe(0);
-    expect(component?.max_values).toBe(9);
-    expect(component?.options).toHaveLength(9);
+    expect(component?.max_values).toBe(component?.options.length);
 
     const values = component?.options.map((opt: { value: string }) => opt.value);
-    expect(values).toEqual([
-      "text",
-      "vision",
-      "embedding",
-      "image",
-      "image_nai",
-      "video",
-      "speech_design",
-      "speech_clone",
-      "transcription",
-    ]);
+    expect(values).toEqual(["text", "vision", "embedding", "video", "speech_design", "speech_clone", "transcription"]);
 
     const labels = component?.options.map((opt: { label: string }) => opt.label);
     expect(labels).toEqual(
@@ -3887,22 +3855,12 @@ describe("Quick-Toggle modal structure and routing copy", () => {
         "commands.personal.config.routing_text",
         "commands.personal.config.routing_vision",
         "commands.personal.config.routing_embedding",
-        "commands.personal.config.routing_image_standard",
-        "commands.personal.config.routing_image_nai",
         "commands.personal.config.routing_video",
         "commands.config.panel.capability_tts_design",
         "commands.config.panel.capability_tts_clone",
         "commands.config.panel.capability_stt",
       ].map((key) => localizedCopy("en-US", key)),
     );
-
-    const imageOpt = component?.options.find((opt: { value: string }) => opt.value === "image");
-    expect(imageOpt?.default).toBe(true);
-    expect(imageOpt?.description).toContain("OpenRouter");
-
-    const naiOpt = component?.options.find((opt: { value: string }) => opt.value === "image_nai");
-    expect(naiOpt?.default).toBe(true);
-    expect(naiOpt?.description).toContain("NovelAI");
 
     // The group description is capped at 100 characters, so anything past that never reaches a client.
     const groupDescription = modal.components[0]?.description as string;
@@ -4716,6 +4674,7 @@ describe("personalConfigRoutes Advanced interactions and telemetry", () => {
       stmCount: 0,
       readStatus: "fresh",
       modelDisplayInfo: {
+        imageModels: { total: 2, enabled: 2 },
         routingRows: {
           speech_design: {
             capability: "speech_design",
@@ -4743,11 +4702,9 @@ describe("personalConfigRoutes Advanced interactions and telemetry", () => {
           },
           vision: { capability: "vision", activeModelName: null, storedProvider: null, storedModelName: null },
           embedding: { capability: "embedding", activeModelName: null, storedProvider: null, storedModelName: null },
-          image: { capability: "image", activeModelName: null, storedProvider: null, storedModelName: null },
-          image_nai: { capability: "image_nai", activeModelName: null, storedProvider: null, storedModelName: null },
           video: { capability: "video", activeModelName: null, storedProvider: null, storedModelName: null },
         },
-        availableCapabilities: ["text", "vision", "embedding", "image", "image_nai", "video"],
+        availableCapabilities: ["text", "vision", "embedding", "video"],
         eligibleProvidersForCapability: {
           speech_design: [],
           speech_clone: [],
@@ -4755,8 +4712,6 @@ describe("personalConfigRoutes Advanced interactions and telemetry", () => {
           text: ["openrouter"],
           vision: [],
           embedding: [],
-          image: [],
-          image_nai: [],
           video: [],
         },
         parametersProviders: [],

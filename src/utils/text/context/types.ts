@@ -18,6 +18,8 @@ export type MessageProxyConversationUser = {
   senderDiscId: string;
 };
 
+export type RemoteMediaSource = { kind: "sender" | "reply" | "forwarded"; messageId: string };
+
 export type SimplifiedMessageForContext = {
   id: string;
   authorId: string;
@@ -32,7 +34,6 @@ export type SimplifiedMessageForContext = {
   completionSpeaker?: false;
   createdAt?: number;
   mediaSourceMessageIds?: string[];
-  remoteMediaSourceKind?: "reply" | "forwarded";
   combinedMessageIds?: string[];
   individualContents?: string[];
   // Timestamps parallel to combinedMessageIds so reveal_message_metadata reports accurate send times for each message
@@ -45,7 +46,7 @@ export type SimplifiedMessageForContext = {
     filename: string;
     isEmoji?: boolean;
     stickerName?: string;
-    sourceMessageId?: string;
+    source?: RemoteMediaSource;
   }>;
   videoAttachments: Array<{
     url: string;
@@ -53,7 +54,7 @@ export type SimplifiedMessageForContext = {
     mimeType: string | null;
     filename: string;
     isYouTubeLink: boolean;
-    sourceMessageId?: string;
+    source?: RemoteMediaSource;
   }>;
   // Kept structured rather than baked into content because the read_file hint depends on the turn's tool list, which
   // is resolved after history simplification.

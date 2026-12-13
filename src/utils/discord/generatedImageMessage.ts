@@ -1,4 +1,8 @@
-import { ComponentType, MessageFlags, type MessageCreateOptions } from "discord.js";
+import type { ToolContext } from "@/types/tool/interfaces";
+import { recordMinimalNoticeRef } from "@/utils/discord/minimalNoticeBodies";
+import { sendToolMediaPost } from "@/utils/discord/webhook/toolMediaDelivery";
+import { isMinimalNotice } from "@/utils/discord/toolProgressNotice";
+import { AttachmentBuilder, ComponentType, MessageFlags, type MessageCreateOptions } from "discord.js";
 import { buildGeneratedMediaSourceLine, type GeneratedMediaSource } from "@/utils/discord/generatedMediaMetadata";
 import { GENERATED_IMAGE_PROMPT_FILENAME } from "@/utils/image/generatedImageMetadata";
 import { localizer } from "@/utils/text/localizer";
@@ -57,4 +61,45 @@ export function buildGeneratedImageComponentsV2Payload(
     components,
     flags: MessageFlags.IsComponentsV2,
   };
+}
+
+export async function sendGeneratedImage(
+  context: ToolContext,
+  attachment: AttachmentBuilder,
+  attachmentFilename: string,
+  elapsedMs: number,
+  source: GeneratedMediaSource,
+  prompt: string,
+  referencedIdentities: string[] = [],
+  promptAttachment?: AttachmentBuilder,
+): Promise<import("discord.js").Message> {
+  const config = context.tomoriState.config;
+  const visibleSource = isMinimalNotice(config, "image_generation") ? undefined : source;
+  const componentsPayload = buildGeneratedImageComponentsV2Payload(
+    attachmentFilename,
+    elapsedMs,
+    context.locale,
+    referencedIdentities,
+    Boolean(promptAttachment),
+    attachment.spoiler,
+    visibleSource,
+  );
+  const files = () =>
+    [attachment, ...(promptAttachment ? [promptAttachment] : [])].map(
+      (file) =>
+        new AttachmentBuilder(file.attachment, {
+          name: file.name ?? undefined,
+          description: file.description ?? undefined,
+        }),
+    );
+  const message = await sendToolMediaPost(
+    context,
+    () => ({ files: files(), ...componentsPayload, withComponents: true }),
+    () => ({
+      files: files(),
+      ...(visibleSource ? { content: buildGeneratedMediaSourceLine(context.locale, visibleSource) } : {}),
+    }),
+  );
+  await recordMinimalNoticeRef(message.id, { kind: "generation", source, prompt });
+  return message;
 }

@@ -11,7 +11,7 @@ O TomoriBot pode gerar imagens e vídeos através da sua própria instância do
 um fluxo de trabalho no formato de API com seu prompt e tamanho substituídos, e depois consulta
 o endpoint `/history` do ComfyUI até que a saída esteja pronta.
 
-Este guia aborda a instalação/execução do ComfyUI e seu registro. Para criar ou editar
+Para criar ou editar
 um fluxo de trabalho compatível com o TomoriBot (os marcadores `{TOMORI_*}`), use o
 [README de fluxos de trabalho](https://github.com/Bredrumb/TomoriBot/tree/main/assets/comfyui-workflows)
 no GitHub.
@@ -89,22 +89,31 @@ página `Endpoints Personalizados` sob `Provedores` em `/help`.
 
 ## 3. Registre-o no Discord
 
-Execute `/providers` (ou `/personal providers`), escolha `Adicionar Novo Endpoint Personalizado` e insira:
+Execute `/providers` ou `/personal providers` e escolha `+ Adicionar Novo Endpoint Personalizado`.
 
 | Campo | Valor para ComfyUI |
 |-------|-------------------|
-| `endpoint_label` | Um nome de sua escolha, por exemplo `home-comfy` |
-| Compatibilidade de API | `ComfyUI` |
-| `endpoint_url` | Bot na mesma máquina: `http://127.0.0.1:8188`; túnel de produção: `https://engine.example.com` (raiz, sem `/v1`) |
-| `auth_token` | Deixe em branco a menos que o gateway do seu endpoint exija uma chave de cliente |
+| `Rótulo do Endpoint` | Um nome de sua escolha, por exemplo `home-comfy` |
+| `URL do Endpoint` | Use `http://127.0.0.1:8188` na mesma máquina ou a URL do seu túnel, por exemplo `https://engine.example.com`. Omita `/v1`. |
+| `Compatibilidade de API` | `ComfyUI` |
+| `Token de Autenticação` | Deixe em branco a menos que o gateway do seu endpoint exija uma chave de cliente |
 
-Depois de salvar a conexão, selecione-a e escolha `+ Adicionar novo Modelo de Imagem` ou `+ Adicionar novo Modelo de Vídeo`
-no menu suspenso de modelos. Insira o codinome exato do checkpoint e faça upload do arquivo `.json` do fluxo de trabalho
-baixado no Passo 2 em `Fluxo de Trabalho ComfyUI`. A capacidade do modelo deve corresponder ao fluxo de trabalho (fluxo de
-imagem → `image`, fluxo de vídeo → `video`).
+Selecione a conexão salva e escolha `+ Adicionar Novo Modelo de Imagem` ou `+ Adicionar Novo Modelo de Vídeo`
+de acordo com seu fluxo de trabalho. Insira o codinome exato do checkpoint e envie o `.json` do fluxo de
+trabalho do Passo 2 em `Workflow ComfyUI`.
 
-A adição do modelo o torna o modelo de `image`/`video` ativo automaticamente. Acione a geração conversando diretamente com a Tomori no chat. Se ele não estiver ativo por algum motivo, execute `/config` > Modelos > Alternar Modelos
-e selecione o endpoint do ComfyUI registrado.
+Para imagens, preencha `Finalidade ou descrição` para que a Tomori saiba quando escolher este fluxo de trabalho.
+Por exemplo, descreva o Anima turbo como "Rascunhos rápidos de anime e edições de roupas" e o Anima detailed
+como "Retratos de anime finalizados com rostos e mãos detalhados."
+
+Para os fluxos de trabalho Anima, marque `Texto para imagem`, `Imagem de referência` e `Preenchimento (Inpaint)` em
+`Capacidades de Imagem`. `Imagem de referência` é o que permite que a Tomori desenhe um usuário ou persona a partir de sua
+referência de personagem.
+
+Abra `/config` para uma conexão do servidor ou `/personal config` para a sua própria. Em `Modelos` >
+`Trocar Modelos` > `Alterar modelos de imagem permitidos`, marque cada fluxo de trabalho que a Tomori pode escolher no chat.
+Para testar um fluxo de trabalho específico, selecione o modelo dele em `/generate image`. Novos modelos de vídeo
+são ativados automaticamente.
 
 ## Solução de problemas
 

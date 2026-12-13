@@ -11,7 +11,7 @@ aiGenerated: false
 
 import { LinkButton, Aside, Tabs, TabItem } from "@astrojs/starlight/components";
 
-Esta guía te lleva desde cero hasta tu primer mensaje con TomoriBot. La forma más sencilla es invitar a la instancia pública lista para usar (consulta la [Política de privacidad](/es-419/legal/privacy-policy/)). Si prefieres ejecutar tu propia instancia, ve a [Autoalojamiento](#autoalojamiento) al final.
+Esta guía te lleva desde cero hasta tu primer mensaje con TomoriBot. La forma más sencilla es invitar a la instancia pública lista para usar (consulta la [Política de privacidad](https://docs.tomoribot.app/es-419/legal/privacy-policy/)). Si prefieres ejecutar tu propia instancia, ve a [Autoalojamiento](#autoalojamiento) al final.
 
 ## Usar el bot alojado
 
@@ -48,7 +48,7 @@ Nunca compartas tu clave de API con nadie. Proporciónala únicamente mediante l
 Ejecuta `/setup`. Se abre un panel privado con una lista de verificación que solo tú puedes usar. Completa sus elementos y luego presiona `Finalizar configuración`:
 
 - **Proveedor de IA**: elige `Proveedor de IA (recomendado)`, selecciona tu proveedor y pega la clave. Quienes usen autoalojamiento pueden elegir `Punto de conexión personalizado` para registrar la conexión y el modelo de texto de su endpoint. En un servidor, `BYOK de usuario` permite que cada miembro proporcione su propio proveedor personal.
-- **Ajustes iniciales**: elige una persona inicial, un estilo de respuesta, una zona horaria y el prompt de sistema predeterminado.
+- En **Ajustes iniciales**, elige una persona, un estilo de respuesta, una zona horaria, el prompt de sistema predeterminado y las funciones opcionales. `Revisión de respuestas` está desactivada por defecto porque revisar cada respuesta toma más tiempo y consume más tokens. En los mensajes directos, el resumen automático de memoria a corto plazo también está desactivado por defecto. Puedes cambiar estos ajustes más adelante en `/config`.
 - Políticas (solo instancias alojadas): acepta los Términos de servicio y la Política de privacidad en un modal.
 
 No se guarda nada mientras trabajas: el panel es un borrador. `Finalizar configuración` cifra la clave, inicializa la configuración del servidor y la prepara para conversar. `Cancelar` descarta el borrador, y un panel intacto vence por sí solo. Cada servidor conserva su propia configuración independiente.

@@ -6,6 +6,7 @@ import { createScopedModuleMocker } from "../../helpers/mockSurface";
 import * as realCache from "@/utils/cache/tomoriStateCache";
 import * as realPersonalRuntime from "@/utils/provider/personalProviderRuntime";
 import * as realCredentials from "@/utils/provider/credentialResolver";
+import * as realImageModels from "@/utils/provider/usableImageModels";
 import * as realGenerationModels from "@/utils/provider/generationModels";
 import * as realCrypto from "@/utils/security/crypto";
 import * as realNaiModels from "@/utils/image/naiDiffusionModels";
@@ -63,7 +64,9 @@ const personalStandardConfig: UserSavedProviderConfigRow = {
   assigned_capabilities: ["image"],
 };
 
-const serverState = createPersona({ config: { nai_diffusion_model_id: 4 } });
+const serverState = createPersona({
+  config: { nai_diffusion_model_id: 4, api_key: Buffer.from("encrypted-chat-key") },
+});
 let activeConfigs: Partial<Record<PersonalProviderCapability, UserSavedProviderConfigRow>> = {};
 let resolvedModelCodename = "nai-diffusion-model";
 const resolveCredentials = mock(async () => ({
@@ -73,7 +76,9 @@ const resolveCredentials = mock(async () => ({
   savedConfig: personalNaiConfig,
   source: "personal" as const,
 }));
-const getOptionalKey = mock(async () => ({ apiKey: "server-nai-key", usageContext: {} }));
+let optionalKeyAvailable = true;
+const getOptionalKey = mock(async () => (optionalKeyAvailable ? { apiKey: "server-nai-key", usageContext: {} } : null));
+const decryptKey = mock(async () => "fixture-chat-key");
 const checkQuota = mock(async (): Promise<realQuota.QuotaCheckResult> => ({ allowed: true }));
 const reserveQuota = mock(async (): Promise<realQuota.ImageQuotaClaim> => ({ allowed: true, reservation: null }));
 const generateImage = mock(async () => {
@@ -99,12 +104,17 @@ const scopedMock = createScopedModuleMocker(mock, {
   "@/utils/provider/credentialResolver": realCredentials,
   "@/utils/security/crypto": realCrypto,
   "@/utils/provider/generationModels": realGenerationModels,
+  "@/utils/provider/usableImageModels": realImageModels,
   "@/utils/image/naiDiffusionModels": realNaiModels,
   "@/utils/image/naiImageGeneration": realNaiGeneration,
   "@/utils/quota/imageQuotaManager": realQuota,
   "@/utils/discord/ui/interactionCore": realInteractionCore,
 });
 
+scopedMock.module("@/utils/provider/usableImageModels", () => ({
+  ...realImageModels,
+  loadUsableImageModels: async () => [],
+}));
 scopedMock.module("@/utils/provider/generationModels", () => ({
   ...realGenerationModels,
   loadGenerationModelChoices: async () => [selectedNaiModel],
@@ -128,6 +138,7 @@ scopedMock.module("@/utils/provider/credentialResolver", () => ({
 scopedMock.module("@/utils/security/crypto", () => ({
   ...realCrypto,
   getOptApiKeyCredentials: getOptionalKey,
+  decryptApiKey: decryptKey,
 }));
 scopedMock.module("@/utils/image/naiDiffusionModels", () => ({
   ...realNaiModels,
@@ -171,6 +182,9 @@ describe("/novelai generate image credential selection", () => {
 
   beforeEach(() => {
     modelOption = null;
+    optionalKeyAvailable = true;
+    serverState.config.user_byok_mode = false;
+    decryptKey.mockClear();
     selectionAvailable = true;
     revokeOnSubmit = false;
     activeConfigs = {};
@@ -193,11 +207,54 @@ describe("/novelai generate image credential selection", () => {
 
     expect(resolveCredentials).toHaveBeenCalledWith(serverState.server_id, "image-nai", {
       userId: 1,
+      modelSelection: {
+        source: "personal",
+        kind: "image-nai",
+        provider: "novelai",
+        modelId: personalNaiConfig.nai_diffusion_model_id,
+      },
     });
     expect(getOptionalKey).not.toHaveBeenCalled();
     expect(checkQuota).not.toHaveBeenCalled();
     expect(reserveQuota).not.toHaveBeenCalled();
     expect(modal).toHaveBeenCalledTimes(1);
+  });
+
+  it("blocks a retained server NovelAI default when personal credentials are required", async () => {
+    serverState.config.user_byok_mode = true;
+    activeConfigs = { image: personalStandardConfig };
+    const { execute } = await import("@/commands/novelai/generate/image");
+    await execute({} as Client, interaction, createUserRow(), "en-US");
+    expect(replyInfo.mock.calls.at(-1)?.[2]).toMatchObject({
+      titleKey: "general.errors.personal_provider_required_title",
+    });
+    expect(getOptionalKey).not.toHaveBeenCalled();
+    expect(resolveCredentials).not.toHaveBeenCalled();
+    expect(checkQuota).not.toHaveBeenCalled();
+    expect(modal).not.toHaveBeenCalled();
+  });
+
+  it("never decrypts the chat provider key for a retained model missing NovelAI credentials", async () => {
+    optionalKeyAvailable = false;
+    resolveCredentials.mockRejectedValueOnce(
+      new realCredentials.CredentialUnavailableError("novelai", "image-nai", "no_saved_config"),
+    );
+    const { execute } = await import("@/commands/novelai/generate/image");
+    await execute({} as Client, interaction, createUserRow(), "en-US");
+    expect(resolveCredentials).toHaveBeenCalledWith(serverState.server_id, "image-nai", {
+      userId: 1,
+      modelSelection: {
+        source: "server",
+        kind: "image-nai",
+        provider: "novelai",
+        modelId: serverState.config.nai_diffusion_model_id,
+      },
+    });
+    expect(decryptKey).not.toHaveBeenCalled();
+    expect(replyInfo.mock.calls.at(-1)?.[2]).toMatchObject({
+      titleKey: "commands.novelai.generate.image.no_api_key_title",
+    });
+    expect(modal).not.toHaveBeenCalled();
   });
 
   it("keeps the server optional key path when only a standard image provider is personal", async () => {
@@ -270,8 +327,8 @@ describe("/novelai generate image credential selection", () => {
     expect(replyInfo.mock.calls.at(-1)?.[2]).toMatchObject({ tipKeys: ["genai.tips.verify_api_key"] });
   });
 
-  it("rejects a V5 character reference before generation and preserves submitted input", async () => {
-    resolvedModelCodename = "nai-diffusion-5-full";
+  it("rejects a pre-V4.5 character reference before generation and preserves submitted input", async () => {
+    resolvedModelCodename = "nai-diffusion-3";
     modalResult = {
       outcome: "submit",
       interaction,

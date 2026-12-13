@@ -208,7 +208,7 @@ class UserRepository implements IRepository<UserExportShape> {
           .trim()
           .toLowerCase()
           .replace(/\s+/g, " ");
-        // The planner overestimates this query's cost, so Postgres JIT-compiled every call: about 900 ms of a 1.1 s run.
+        // Disable JIT here because the planner overestimates this query's cost on each call.
         const rows = await sql.begin(async (tx) => {
           await tx`SET LOCAL jit = off`;
           return tx`
@@ -220,6 +220,32 @@ class UserRepository implements IRepository<UserExportShape> {
                 AND sc.metric IN ('message_sent', 'command_used')
                 AND sc.count > 0
             ),
+            memory_user_ids AS (
+              SELECT pm.user_id
+              FROM personal_memories pm
+              WHERE pm.persona_lineage_id = 0
+              UNION
+              SELECT pm.user_id
+              FROM personal_memories pm
+              JOIN personas p ON p.persona_lineage_id = pm.persona_lineage_id
+              JOIN servers s ON s.server_id = p.server_id
+              WHERE s.server_disc_id = ${params.serverDiscId}
+            ),
+            pending_task_user_ids AS (
+              SELECT u.user_id
+              FROM reminders r
+              JOIN servers s ON s.server_id = r.server_id
+              JOIN users u ON u.user_disc_id = r.user_discord_id
+              WHERE r.reminder_time > CURRENT_TIMESTAMP
+                AND s.server_disc_id = ${params.serverDiscId}
+              UNION
+              SELECT r.created_by_user_id
+              FROM reminders r
+              JOIN servers s ON s.server_id = r.server_id
+              WHERE r.created_by_user_id IS NOT NULL
+                AND r.reminder_time > CURRENT_TIMESTAMP
+                AND s.server_disc_id = ${params.serverDiscId}
+            ),
             selected_user_ids AS (
               SELECT u.user_id
               FROM users u
@@ -230,6 +256,11 @@ class UserRepository implements IRepository<UserExportShape> {
               SELECT upc.user_id
               FROM user_personalization_configs upc
               WHERE ${normalizedHistoryText} <> ''
+                AND upc.user_id IN (
+                  SELECT user_id FROM memory_user_ids
+                  UNION
+                  SELECT user_id FROM pending_task_user_ids
+                )
                 AND position(
                   regexp_replace(lower(trim(upc.user_nickname)), '[[:space:]]+', ' ', 'g')
                   IN ${normalizedHistoryText}
@@ -258,38 +289,9 @@ class UserRepository implements IRepository<UserExportShape> {
               COALESCE(upc.personal_dtm, 'follow') AS personal_dtm,
               COALESCE(upc.personal_server_fallback_enabled, true) AS personal_server_fallback_enabled,
               COALESCE(upc.natural_nudge_opt_out, false) AS natural_nudge_opt_out,
-              EXISTS (SELECT 1 FROM active_user_ids a WHERE a.user_id = u.user_id) AS has_server_activity,
-              -- Reached through persona_lineage_id rather than a server column because
-              -- personal_memories has none: the lineage is the cross-server pooling
-              -- namespace, so joining it back to the personas of this server keeps a
-              -- re-imported persona's memories counting while excluding a user whose
-              -- memories all belong to lineages this server never ran. Lineage 0 is the
-              -- global branch that loadForUserLineage ORs into every persona's read, so
-              -- it renders here regardless of which lineages this server owns.
-              (
-                EXISTS (
-                  SELECT 1
-                  FROM personal_memories pm
-                  WHERE pm.user_id = u.user_id
-                    AND pm.persona_lineage_id = 0
-                )
-                OR EXISTS (
-                  SELECT 1
-                  FROM personal_memories pm
-                  JOIN personas p ON p.persona_lineage_id = pm.persona_lineage_id
-                  JOIN servers s ON s.server_id = p.server_id
-                  WHERE pm.user_id = u.user_id
-                    AND s.server_disc_id = ${params.serverDiscId}
-                )
-              ) AS has_personal_memories,
-              EXISTS (
-                SELECT 1
-                FROM reminders r
-                JOIN servers s ON s.server_id = r.server_id
-                WHERE (r.user_discord_id = u.user_disc_id OR r.created_by_user_id = u.user_id)
-                  AND r.reminder_time > CURRENT_TIMESTAMP
-                  AND s.server_disc_id = ${params.serverDiscId}
-              ) AS has_pending_tasks
+              u.user_id IN (SELECT user_id FROM active_user_ids) AS has_server_activity,
+              u.user_id IN (SELECT user_id FROM memory_user_ids) AS has_personal_memories,
+              u.user_id IN (SELECT user_id FROM pending_task_user_ids) AS has_pending_tasks
             FROM selected_user_ids selected
             JOIN users u ON u.user_id = selected.user_id
             LEFT JOIN user_personalization_configs upc ON upc.user_id = u.user_id

@@ -212,6 +212,8 @@ export default {
       routing_text: `文字`,
       routing_vision: `視覺`,
       routing_embedding: `嵌入`,
+      image_models_description:
+        "我會用你的個人金鑰呼叫勾選的模型。全部取消勾選後，我會在伺服器允許的情況下改用伺服器模型。",
       routing_image_standard: `標準圖片`,
       routing_image_nai: `NovelAI 圖片`,
       routing_video: `影片`,

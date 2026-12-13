@@ -16,7 +16,7 @@ TomoriBot可以使用任何OpenAI相容的本機LLM伺服器進行文字生成�
 
 ## 1. 執行你的模型伺服器
 
-本指南以Ollama為例逐步說明，因為它最容易上手；你也可以使用任何你想要的伺服器，特別是如果你已經具備更多技術背景！
+Ollama是最容易上手的伺服器，因此以下步驟以它為例。如果你比較熟悉技術細節，任何OpenAI相容的伺服器都可以使用。
 
 安裝[Ollama](https://ollama.com)。底下的範例使用Google的Gemma 4，但[Ollama的模型庫](https://ollama.com/library)中任何模型都可以使用。
 
@@ -89,13 +89,14 @@ ollama list
 | `驗證權杖`（`auth_token`） | *（留空）* |
 
 :::tip[選擇與API相容性相符的URL]
-`OpenAI 相容`與`Ollama`均接受單純的根路徑並將其正規化為`/v1`基底。`/chat/completions`會自動附加，因此請勿手動新增。已帶有路徑的URL（例如`https://openrouter.ai/api/v1`或閘道前綴）會逐字儲存。
+`OpenAI 相容`與`Ollama`均接受單純的根路徑並將其正規化為`/v1`基底。請輸入包含任何閘道前綴的基礎 URL，TomoriBot 會自動接上模型的請求路徑。對於 OpenAI 相容連線，你也可以直接貼上完整的 `/chat/completions` 或 `/responses` URL，TomoriBot 會將結尾替換為你選擇的路徑。如果服務是從根路徑提供 API，請輸入完整 URL（例如 `https://gateway.example/responses`）以略過 `/v1`。
 :::
 
 儲存連線後，選取它並從其模型下拉選單中選擇`+ 新增文字模型`。填寫：
 
 - **`代號名稱`（確切API ID）：** `gemma4:12b`，即來自`ollama list`的確切標籤。
 - **`脈絡視窗`：** 輸入 TomoriBot 應計入預算的 token 上限。若伺服器的上限未知則留空。對於 Ollama，請在 Ollama 中設定有效的脈絡大小，並在此輸入相同數值。Ollama 的 OpenAI 相容 API 會透過帶有 `PARAMETER num_ctx` 的 `Modelfile`，或透過 Ollama 自身的脈絡設定來設定模型的脈絡大小。回覆後可執行 `ollama ps` 來檢查已載入模型的脈絡。請參閱 [Ollama 的脈絡設定](https://docs.ollama.com/context-length) 與 [OpenAI 相容性](https://docs.ollama.com/api/openai-compatibility#setting-the-local-context-size)。
+- 對於 OpenAI 相容連線上的 **文字請求格式**，請維持 **Chat Completions**（`/chat/completions`），除非你的模型使用 **Responses API**（`/responses`）。模型探索無法驗證這兩條路徑。**聊天完成相容性**僅適用於 Chat Completions。
 - **開關：** 若模型支援函式呼叫請啟用`工具呼叫`；僅對視覺模型啟用`圖片輸入`；若模型能良好處理JSON結構描述請啟用`結構化輸出`。在我們的範例中，Gemma 4全部支援，因此請全部勾選。
 
 TomoriBot會在你儲存時驗證連線。若回報端點無法連線，通常是因為`localhost`/Docker不一致或缺少/多餘的`/v1`（請參閱[注意事項與陷阱](#notes--gotchas)）。

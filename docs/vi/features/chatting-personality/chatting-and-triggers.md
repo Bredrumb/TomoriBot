@@ -4,7 +4,7 @@ sidebar:
   order: 1
 ---
 
-TomoriBot phản hồi khi được triệu tập. Trang này trình bày các cách có thể kích hoạt cô ấy, cách bật trò chuyện rảnh tay bằng trình kích hoạt tự động và cách ngăn chặn việc vô tình kích hoạt bằng Chế độ kích hoạt có chủ ý.
+TomoriBot phản hồi khi được triệu tập.
 
 ## Cách kích hoạt bot
 <!-- anchor: how-to-trigger-her -->
@@ -37,7 +37,8 @@ Tin nhắn dài hơn như `wait, I meant tomorrow` không dừng bot. Bot coi đ
 ### Quản lý từ kích hoạt
 <!-- anchor: managing-trigger-words -->
 
-Người quản lý máy chủ sử dụng `/config` > `Persona` > Trình kích hoạt để thêm hoặc xóa các từ kích hoạt cho persona đang hoạt động. Các thành viên không có Máy chủ quản lý có thể xem các trình kích hoạt hiện có ở chế độ chỉ đọc.
+Người quản lý máy chủ dùng `/config` > `Persona` > `Từ kích hoạt` để thêm hoặc xóa từ kích hoạt cho một persona. Mục `Giới hạn truy cập` hiển thị những kênh và vai trò nào có thể kích hoạt persona đang chọn.
+Bạn có thể đổi các giới hạn đó trong `/config` > `Hành vi` > [Quyền kích hoạt](/features/setup-administration/server-moderation/#trigger-access).
 
 ## Biểu cảm & cảm xúc phản hồi
 <!-- anchor: expressions--reactions -->

@@ -8,6 +8,10 @@ import { localizer } from "@/utils/text/localizer";
 const DEFAULT_ATTACHMENT_LIMIT_BYTES = 20 * 1024 * 1024;
 export const GENERATED_IMAGE_PROMPT_FILENAME = "image_prompt.txt";
 
+export function imagePromptWithStyleName(locale: string, prompt: string, name: string): string {
+  return `${prompt}\n${localizer(locale, "tools.image.style_snippet", { name })}`;
+}
+
 export interface PreparedGeneratedImage {
   buffer: Buffer;
   extension: "png" | "jpg" | "webp" | "gif";

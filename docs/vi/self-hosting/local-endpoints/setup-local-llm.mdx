@@ -16,7 +16,7 @@ Các model cục bộ được đăng ký thông qua lệnh slash trên Discord 
 
 ## 1. Chạy máy chủ model
 
-Hướng dẫn này dùng Ollama làm ví dụ vì đây là lựa chọn dễ bắt đầu nhất, nhưng bạn có thể dùng bất kỳ phần mềm nào mình muốn, đặc biệt nếu bạn đã quen với các công cụ kỹ thuật nâng cao.
+Ollama là máy chủ dễ bắt đầu nhất, nên các bước bên dưới sẽ dùng Ollama. Nếu bạn rành kỹ thuật hơn, bất kỳ máy chủ tương thích OpenAI nào cũng hoạt động.
 
 Cài đặt [Ollama](https://ollama.com). Các ví dụ bên dưới dùng Gemma 4 của Google, nhưng mọi model trong [thư viện của Ollama](https://ollama.com/library) đều hoạt động.
 
@@ -89,13 +89,14 @@ Chạy `/providers` (cho toàn máy chủ) hoặc `/personal providers` (cho ri�
 | `auth_token` | *(để trống)* |
 
 :::tip[Chọn URL khớp với độ tương thích API]
-Cả `Tương thích OpenAI` và `Ollama` đều chấp nhận địa chỉ gốc trần và tự chuẩn hóa về đường dẫn cơ sở `/v1`. `/chat/completions` được tự động gắn thêm vào sau, nên không tự thêm vào URL. Các URL đã có sẵn đường dẫn, chẳng hạn `https://openrouter.ai/api/v1` hoặc tiền tố gateway, sẽ được lưu nguyên văn.
+Cả `Tương thích OpenAI` và `Ollama` đều chấp nhận địa chỉ gốc trần và tự chuẩn hóa về đường dẫn cơ sở `/v1`. Hãy nhập URL cơ sở, bao gồm mọi tiền tố gateway. TomoriBot sẽ tự gắn đường dẫn yêu cầu của model. Đối với các kết nối tương thích OpenAI, bạn cũng có thể dán toàn bộ URL `/chat/completions` hoặc `/responses`. TomoriBot sẽ thay phần hậu tố bằng route đã chọn. Đối với dịch vụ phục vụ API ngay tại thư mục gốc, hãy nhập URL đầy đủ (ví dụ `https://gateway.example/responses`) để bỏ qua `/v1`.
 :::
 
 Sau khi lưu kết nối, chọn nó và chọn `+ Thêm model Văn bản mới` từ dropdown model. Điền các thông tin:
 
 - **Mã tên model (ID API chính xác):** `gemma4:12b`, đúng thẻ từ lệnh `ollama list`.
 - **Cửa sổ ngữ cảnh:** nhập giới hạn token mà TomoriBot nên dự trù. Để trống nếu không rõ giới hạn của máy chủ. Với Ollama, hãy đặt kích thước ngữ cảnh thực tế trong Ollama và nhập cùng giá trị đó tại đây. API tương thích OpenAI của Ollama đặt kích thước ngữ cảnh của model thông qua `Modelfile` với `PARAMETER num_ctx` hoặc qua phần cài đặt ngữ cảnh của chính Ollama. Dùng `ollama ps` sau một câu trả lời để kiểm tra ngữ cảnh của model đã nạp. Xem [cài đặt ngữ cảnh của Ollama](https://docs.ollama.com/context-length) và [độ tương thích OpenAI](https://docs.ollama.com/api/openai-compatibility#setting-the-local-context-size).
+- Đối với **Định dạng yêu cầu văn bản** trên kết nối tương thích OpenAI, hãy giữ **Chat Completions** (`/chat/completions`) trừ khi model của bạn dùng **Responses API** (`/responses`). Tính năng khám phá model không thể xác minh các route này. **Tương thích Chat Completion** chỉ áp dụng cho Chat Completions.
 - **Các nút bật/tắt:** bật `Gọi công cụ` nếu model hỗ trợ gọi hàm; chỉ bật `Đầu vào hình ảnh` cho model thị giác; bật `Đầu ra có cấu trúc` nếu model xử lý tốt JSON schema. Trong ví dụ này, Gemma 4 hỗ trợ tất cả nên hãy tích chọn hết.
 
 TomoriBot kiểm tra kết nối ngay khi bạn lưu. Nếu bot báo không thể kết nối tới endpoint, nguyên nhân thường gặp là nhầm lẫn giữa `localhost` và Docker hoặc thiếu/thừa `/v1` (xem [lỗi thường gặp](#notes--gotchas)).

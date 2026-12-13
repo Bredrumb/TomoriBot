@@ -80,7 +80,7 @@ async function resolveReplyVoice(
     serverConnectionId,
     policy,
   );
-  const voice = resolveStoredVoiceSource(targets, persona);
+  const voice = await resolveStoredVoiceSource(targets, persona);
   if (!voice) return { failureReason: targets.failureReason ?? "no_voice" } as const;
   let hasReferenceTranscript = false;
   if (voice.source.kind === "clone") {

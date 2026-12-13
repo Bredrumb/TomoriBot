@@ -9,8 +9,9 @@ import {
 import { localizedCopy } from "../../helpers/localeCases";
 import { createSpeechCallerFixture } from "../../helpers/speechCallers";
 import * as voiceDelivery from "@/utils/discord/webhook/voiceMessageDelivery";
+import * as textDisplayModal from "@/utils/discord/textDisplayModal";
 import { getAvailableToolsWithMCP } from "@/tools/availability";
-import type { ChatInputCommandInteraction, Client } from "discord.js";
+import type { ButtonInteraction, ChatInputCommandInteraction, Client } from "discord.js";
 import { execute as generateVoiceMessage } from "@/commands/generate/voice-message";
 import { GenerateVoiceMessageTool } from "@/tools/functionCalls/generateVoiceMessageTool";
 import type { ToolContext, ToolAssemblyState } from "@/types/tool/interfaces";
@@ -18,6 +19,8 @@ import { createPersona, createUserRow } from "../../helpers/fixtures";
 import { makeFakeInteraction } from "../../helpers/fakeInteraction";
 import { storeVoiceSample, deleteStoredVoiceSample } from "@/utils/storage/voiceSampleStorage";
 import { activateProviderSpeechDefaults } from "@/utils/provider/providerActivation";
+import { buildCustomProviderName } from "@/utils/provider/customProviderUtils";
+import { generationModelValue } from "@/utils/provider/generationModels";
 import { initializeLocalizer } from "@/utils/text/localizer";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import { llmModelRepo, llmProviderRepo, personaRepository } from "@/utils/db/repositories";
@@ -109,6 +112,10 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted speech synthesis lifecycle and fall
         async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
           const url = String(input);
           requests.push({ url, init: init ?? {}, usageContext: currentProviderUsageContext() });
+          if (url.startsWith(CUSTOM_SPEECH_URL) && init?.body instanceof FormData)
+            return new Response(new Uint8Array(wav.subarray(44)), {
+              headers: { "content-type": "audio/pcm", "x-sample-rate": "24000", "x-sample-format": "s16le" },
+            });
           if (url.startsWith(CUSTOM_SPEECH_URL))
             return new Response(new Uint8Array(wav), { headers: { "Content-Type": "audio/wav" } });
           if (init?.method === "DELETE")
@@ -357,6 +364,138 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted speech synthesis lifecycle and fall
       await deleteStoredVoiceSample(storedPath);
       await testSql`UPDATE persona_voice_configs SET speech_voice_sample_id = NULL WHERE persona_id = ${refs.personaId}`;
       await testSql`DELETE FROM voice_samples WHERE sample_id = ${sample.sample_id}`;
+    }
+  });
+
+  it("uses voice design for a transcriptless Breeze sample and restores clone priority once it has a transcript", async () => {
+    const [sample] =
+      await testSql`INSERT INTO voice_samples (server_id, name, file_path, duration_ms) VALUES (${refs.serverId}, 'Synthetic sample', 'pending', 200) RETURNING sample_id`;
+    const storedPath = await storeVoiceSample({ serverId: refs.serverId, sampleId: sample.sample_id, buffer: wav });
+    if (!storedPath) throw new Error("Missing stored sample");
+    const persona = createPersona({
+      persona_id: refs.personaId,
+      server_id: refs.serverId,
+      speech_voice_sample_id: sample.sample_id,
+      speech_voice_design_prompt: "Warm narration",
+      voice_source_priority: "clone",
+      config: { voice_message_enabled: true },
+    });
+    const callers = createSpeechCallerFixture(() => persona);
+    try {
+      await testSql`UPDATE voice_samples SET file_path = ${storedPath} WHERE sample_id = ${sample.sample_id}`;
+      const endpoint = await llmProviderRepo.upsertCustomEndpoint({
+        serverId: refs.serverId,
+        label: "Synthetic Breeze",
+        capability: "speech",
+        apiStyle: "breeze-tts-2",
+        endpointUrl: CUSTOM_SPEECH_URL,
+        requiresAuth: false,
+        extraConfig: { voice_mode: "auto" },
+      });
+      if (!endpoint?.custom_endpoint_id) throw new Error("Missing Breeze target");
+      expect(await setHostedSpeechSelection(personalScope(), null, "design")).toBe(true);
+      expect(await setHostedSpeechSelection(personalScope(), null, "clone")).toBe(true);
+      expect(await setSpeechEndpointSelection(refs.serverId, endpoint.custom_endpoint_id)).toBe(true);
+
+      for (const refText of [null, "Reference words"]) {
+        await testSql`UPDATE voice_samples SET ref_text = ${refText} WHERE sample_id = ${sample.sample_id}`;
+        const tool = new GenerateVoiceMessageTool();
+        const speechToolState: NonNullable<ToolAssemblyState["speechToolState"]> = { userId: refs.userId };
+        const available = await getAvailableToolsWithMCP([tool], "google", {
+          server_id: String(refs.serverId),
+          speechToolState,
+          activePersonaHasElevenlabsVoice: true,
+          activePersonaVoiceDesignPrompt: persona.speech_voice_design_prompt,
+          activePersonaVoiceSampleId: persona.speech_voice_sample_id,
+          activePersonaVoiceSourcePriority: persona.voice_source_priority,
+          llm: persona.llm,
+          config: persona.config,
+        });
+        expect(available.builtInTools.map((entry) => entry.name)).toContain("generate_voice_message");
+        const result = await tool.execute({ title: "test", script: "Hello" }, {
+          tomoriState: persona,
+          channel: callers.channel,
+          internalUserId: refs.userId,
+          streamContext: { speechToolState },
+          locale: "en-US",
+        } as unknown as ToolContext);
+        expect(result.success).toBe(true);
+        const body = requests.at(-1)?.init.body;
+        if (!(body instanceof FormData)) throw new Error("Missing Breeze speech request");
+        expect(body.get("ref_text")).toBe(refText);
+        expect(body.has("ref_audio")).toBe(refText !== null);
+        expect(body.get("instruction")).toBe(refText ? null : (persona.speech_voice_design_prompt ?? null));
+      }
+    } finally {
+      callers.restore();
+      await deleteStoredVoiceSample(storedPath);
+      await deleteVoiceSample(sample.sample_id);
+    }
+  });
+
+  it("gives the owner of a personal Breeze endpoint the redacted proxy error in Show Full Error", async () => {
+    const endpoint = await llmProviderRepo.upsertCustomEndpoint({
+      userId: refs.userId,
+      label: "Synthetic Personal Breeze",
+      capability: "speech",
+      apiStyle: "breeze-tts-2",
+      endpointUrl: CUSTOM_SPEECH_URL,
+      requiresAuth: true,
+      extraConfig: { voice_mode: "voice-design" },
+    });
+    if (!endpoint?.custom_endpoint_id) throw new Error("Missing Breeze target");
+    const provider = buildCustomProviderName(endpoint.connection_id);
+    const proxyToken = "synthetic-breeze-proxy-token";
+    const key = await encryptApiKey(proxyToken);
+    await testSql`INSERT INTO user_saved_provider_configs (user_id, provider, api_key, key_version) VALUES (${refs.userId}, ${provider}, ${key.encrypted}, ${key.version})`;
+    const callers = createSpeechCallerFixture(() =>
+      createPersona({ persona_id: refs.personaId, server_id: refs.serverId }),
+    );
+    const collector = spyOn(textDisplayModal, "attachTextDisplayModalCollector").mockImplementation(() => {});
+    const proxyMessage = "Proxy rejected the credential";
+    const proxy = stubGlobalFetch((input, init) => {
+      expect(String(input)).toBe(`${CUSTOM_SPEECH_URL}/v1/audio/speech`);
+      expect(new Headers(init?.headers).get("authorization")).toBe(`Bearer ${proxyToken}`);
+      return Response.json({ message: `${proxyMessage} ${proxyToken}` }, { status: 401 });
+    });
+    try {
+      const command = makeFakeInteraction({ guildId: FIXTURE_IDS.serverDiscId, channel: callers.channel });
+      Object.assign(command.interaction, { isAutocomplete: () => false });
+      const model = generationModelValue({
+        source: "personal",
+        kind: "speech-endpoint",
+        provider,
+        modelId: endpoint.custom_endpoint_id,
+      });
+      Object.assign(command.interaction.options, {
+        getString: (name: string) => (name === "model" ? model : name === "voice_design" ? "Warm narration" : null),
+        getAttachment: () => null,
+        getSubcommand: () => "voice-message",
+      });
+      await generateVoiceMessage(
+        {} as Client,
+        command.interaction as unknown as ChatInputCommandInteraction,
+        createUserRow({ user_id: refs.userId }),
+        "en-US",
+      );
+
+      const payload = JSON.stringify(callers.modal.calls.find(({ method }) => method === "reply")?.args[0]);
+      expect(payload).toContain("error_full_detail");
+      expect(payload).not.toContain(proxyMessage);
+      const detail = collector.mock.calls.at(-1)?.[0];
+      const ownerClick = { user: callers.modal.interaction.user } as ButtonInteraction;
+      const content = detail?.render("en-US", ownerClick).content;
+      expect(content).toContain("HTTP 401");
+      expect(content).toContain(proxyMessage);
+      expect(content).not.toContain(proxyToken);
+      const anotherClick = { user: { ...ownerClick.user, id: "other-user" } } as ButtonInteraction;
+      expect(detail?.access?.canOpen(ownerClick)).toBe(true);
+      expect(detail?.access?.canOpen(anotherClick)).toBe(false);
+    } finally {
+      proxy.mockRestore();
+      collector.mockRestore();
+      callers.restore();
+      await testSql`DELETE FROM user_saved_provider_configs WHERE user_id = ${refs.userId} AND provider = ${provider}`;
     }
   });
 

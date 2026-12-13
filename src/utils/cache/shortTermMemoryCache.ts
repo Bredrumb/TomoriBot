@@ -915,7 +915,7 @@ export function clearShortTermMemoryForChannel(channelId: string): void {
 export function deleteChannelShortTermMemory(channelId: string): Promise<boolean> {
   return queueChannelStmWrite(channelId, async () => {
     try {
-      await sql`DELETE FROM short_term_memories WHERE channel_disc_id = ${channelId}`;
+      await shortTermMemoryRepository.deleteRowsForChannel(channelId);
       evictChannelStm(channelId);
       broadcastInvalidation("channelStm", [[channelId]]);
       return true;

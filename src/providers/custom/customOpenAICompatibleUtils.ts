@@ -1,13 +1,33 @@
+import { normalizeOpenAICompatibleProviderError } from "@/providers/openaiCompatible/openaiCompatibleErrorFormatter";
+import { isOperatorActionableProviderError } from "@/utils/provider/providerErrorClassification";
+import { z } from "zod";
+import { fetchWithProviderRequest } from "@/utils/provider/providerRequestHook";
+import { customTextUrl, type TextRequestFormat } from "@/utils/provider/customTextEndpointSupport";
+import type { PresetMessage, PresetToolCall } from "@/providers/utils/presetCommon";
+import {
+  decodeResponsesOutput,
+  responsePart,
+  responseReasoning,
+  responsesErrorDetail,
+  ResponsesRefusal,
+  responseTools,
+} from "@/providers/custom/customResponses";
+import { normalizeProviderUsage, type TokenUsage } from "@/utils/text/tokenEstimate";
 import { buildExampleJsonFromSchema } from "@/providers/utils/structuredOutput";
+import { createParameterRecovery } from "@/providers/utils/paramDegradation";
 import { readStructuredResponse } from "@/providers/utils/structuredReview";
-import { CUSTOM_PROVIDER_PLACEHOLDER_API_KEY, normalizeCustomApiUrl } from "@/providers/custom/customStreamAdapter";
+import { CUSTOM_PROVIDER_PLACEHOLDER_API_KEY } from "@/providers/custom/customStreamAdapter";
 import { logSanitizedOpenAICompatibleRequest } from "@/providers/openaiCompatible/openaiCompatibleMessageBuilder";
 import type { ProviderImageInput } from "@/types/provider/featureInterfaces";
 import { fetchAndOptimizeImage } from "@/utils/image/imageProcessor";
 import { log } from "@/utils/misc/logger";
 import { fetchUserRemoteUrl } from "@/utils/security/userRemoteFetch";
 import { tryRepairIncompleteJson } from "@/utils/text/jsonRepair";
-import { readProviderErrorBody, redactProviderDetail } from "@/utils/provider/providerErrorMetrics";
+import {
+  readProviderErrorBody,
+  redactProviderDetail,
+  reportProviderFailure,
+} from "@/utils/provider/providerErrorMetrics";
 import { getEndpointRemotePolicy } from "@/utils/security/remoteUrlSecurity";
 
 type CustomContentPart = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } };
@@ -19,9 +39,11 @@ export type CustomMessage =
 export interface CustomChatCompletionResponse {
   usage?: unknown;
   choices?: Array<{
+    finish_reason?: string;
     message?: {
       content?: unknown;
       refusal?: unknown;
+      tool_calls?: PresetToolCall[];
     };
   }>;
 }
@@ -30,6 +52,26 @@ export interface CustomChatCompletionError {
   status: number;
   statusText: string;
   errorBody: string;
+}
+
+export async function reportCustomTextFailure(
+  failure: CustomChatCompletionError,
+  operation: "structured-json" | "preset-generation",
+  model: string,
+  apiKey: string,
+) {
+  const detail = `HTTP ${failure.status}: ${failure.errorBody}`;
+  const error = normalizeOpenAICompatibleProviderError(new Error(detail), { errorMessagePrefix: "Custom endpoint" });
+  await reportProviderFailure({
+    summary: "Custom text request failed",
+    errorType: operation === "structured-json" ? "CustomStructuredJSONHttpError" : "CustomPresetGenerationHttpError",
+    error: undefined,
+    detail,
+    expected: !isOperatorActionableProviderError(error),
+    dimensions: { provider: "custom", operation, status: failure.status },
+    metadata: { model },
+    redactValues: [apiKey],
+  });
 }
 
 export function buildCustomHeaders(apiKey: string): Record<string, string> {
@@ -101,14 +143,59 @@ export async function buildCustomMessages(params: {
 
 const CUSTOM_REQUEST_TIMEOUT_MS = 120000;
 
-export async function callCustomChatCompletions(params: {
+const responseEnvelope = z.object({
+  status: z.string(),
+  output: z.array(z.object({ type: z.string() }).passthrough()).optional(),
+  incomplete_details: z.object({ reason: z.string() }).nullish(),
+  usage: z.unknown().optional(),
+  error: z.unknown().nullish(),
+});
+
+function responsesBody(body: Record<string, unknown>, replay?: Map<string, unknown[]>, thinkingLevel?: string) {
+  const input: unknown[] = [];
+  for (const message of body.messages as PresetMessage[]) {
+    if (message.role === "tool") {
+      input.push({ type: "function_call_output", call_id: message.tool_call_id, output: message.content });
+    } else if (message.role === "assistant") {
+      const id = message.tool_calls?.[0]?.id;
+      const items = id && replay?.get(id);
+      if (!items) throw new Error("Missing Responses tool history");
+      input.push(...items);
+    } else {
+      input.push({
+        role: message.role,
+        content: typeof message.content === "string" ? message.content : message.content.map(responsePart),
+      });
+    }
+  }
+  const format = body.response_format as { type: string; json_schema?: Record<string, unknown> } | undefined;
+  return {
+    input,
+    model: body.model,
+    store: false,
+    stream: false,
+    max_output_tokens: body.max_tokens,
+    temperature: body.temperature,
+    ...(format && {
+      text: { format: format.json_schema ? { type: "json_schema", ...format.json_schema, strict: false } : format },
+    }),
+    ...responseTools(body.tools as Array<Record<string, unknown>> | undefined),
+    ...(thinkingLevel !== undefined && responseReasoning(thinkingLevel)),
+  };
+}
+
+export async function callCustomText(params: {
+  textRequestFormat?: TextRequestFormat;
+  thinkingLevel?: string;
+  replay?: Map<string, unknown[]>;
+  onUsage?: (usage: TokenUsage) => void;
   endpointUrl?: string;
   apiKey: string;
   body: Record<string, unknown>;
   logLabel: string;
   messagesForLog?: Array<Record<string, unknown>>;
   abortSignal?: AbortSignal;
-  privateOutput?: boolean;
+  privateOutput?: "structured" | "summary";
 }): Promise<
   { success: true; data: CustomChatCompletionResponse } | { success: false; error: CustomChatCompletionError }
 > {
@@ -123,53 +210,139 @@ export async function callCustomChatCompletions(params: {
     };
   }
 
-  if (params.messagesForLog) {
+  const format = params.textRequestFormat ?? "chat-completions";
+  if (format === "chat-completions" && params.messagesForLog) {
     logSanitizedOpenAICompatibleRequest(params.logLabel, params.messagesForLog);
   }
 
   const requestController = new AbortController();
   const requestTimer = setTimeout(() => requestController.abort(), CUSTOM_REQUEST_TIMEOUT_MS);
+  const signal = params.abortSignal
+    ? AbortSignal.any([requestController.signal, params.abortSignal])
+    : requestController.signal;
+  let usage: TokenUsage | null = null;
   try {
-    const response = await fetchUserRemoteUrl(
-      normalizeCustomApiUrl(params.endpointUrl),
-      {
-        method: "POST",
-        headers: buildCustomHeaders(params.apiKey),
-        body: JSON.stringify(params.body),
-        signal: params.abortSignal
-          ? AbortSignal.any([requestController.signal, params.abortSignal])
-          : requestController.signal,
-      },
-      getEndpointRemotePolicy(),
-    );
-
-    if (!response.ok) {
+    const responses = format === "responses" ? responsesBody(params.body, params.replay, params.thinkingLevel) : null;
+    const endpoint = customTextUrl(params.endpointUrl, format);
+    const { max_tokens, ...chatBody } = params.body;
+    const recovery = responses
+      ? undefined
+      : createParameterRecovery(
+          { max_tokens },
+          { provider: "custom", model: String(chatBody.model ?? "other-model"), endpoint, apiKey: params.apiKey },
+          new Set(),
+        );
+    const initialLimit =
+      recovery?.initialBody.max_completion_tokens !== undefined ? recovery.initialBody : { max_tokens };
+    let limit = initialLimit;
+    let response: Response;
+    while (true) {
+      response = await fetchWithProviderRequest(
+        endpoint,
+        {
+          method: "POST",
+          headers: buildCustomHeaders(params.apiKey),
+          body: JSON.stringify(responses ?? { ...chatBody, ...limit }),
+          signal,
+        },
+        (input, init) => fetchUserRemoteUrl(input, init, getEndpointRemotePolicy()),
+      );
+      if (response.ok) break;
+      const detail = await readProviderErrorBody(response, params.apiKey);
+      if (
+        recovery &&
+        limit === initialLimit &&
+        params.privateOutput !== "structured" &&
+        (response.status === 400 || response.status === 422)
+      ) {
+        const retry = recovery.retry(limit, { statusCode: response.status, message: detail });
+        if (retry && (retry.body.max_completion_tokens !== undefined || retry.body.max_tokens !== undefined)) {
+          limit = retry.body;
+          continue;
+        }
+      }
       return {
         success: false,
         error: {
           status: response.status,
-          statusText: response.statusText,
-          errorBody: params.privateOutput
-            ? await readProviderErrorBody(response, params.apiKey)
-            : await response.text(),
+          statusText: responses
+            ? "Responses API request failed"
+            : redactProviderDetail(response.statusText, params.apiKey),
+          errorBody: responses ? responsesErrorDetail(detail, params.apiKey, responses.input) : detail,
         },
       };
     }
 
+    const raw = await readStructuredResponse(
+      {
+        apiKey: params.apiKey,
+        model: "",
+        systemPrompt: "",
+        userPrompt: "",
+        privateOutput: Boolean(params.privateOutput),
+      },
+      response,
+    );
+    usage = normalizeProviderUsage(raw);
+    if (usage) params.onUsage?.(usage);
+    if (!responses) {
+      const data = raw as CustomChatCompletionResponse;
+      if (usage || (Array.isArray(data?.choices) && data.choices[0]?.message)) recovery?.commit(limit);
+      return { success: true, data };
+    }
+    const envelope = responseEnvelope.safeParse(raw);
+    if (!envelope.success) throw new Error("Malformed Responses envelope");
+    const { status, output, incomplete_details } = envelope.data;
+    const truncated = status === "incomplete" && incomplete_details?.reason === "max_output_tokens";
+    if (status === "incomplete" && incomplete_details?.reason === "content_filter") throw new ResponsesRefusal();
+    if ((!truncated && status !== "completed") || envelope.data.error) {
+      return {
+        success: false,
+        error: {
+          status: response.status,
+          statusText: "Incomplete Responses result",
+          errorBody: responsesErrorDetail(
+            JSON.stringify(envelope.data.error ?? "Incomplete Responses result"),
+            params.apiKey,
+            responses.input,
+          ),
+        },
+      };
+    }
+    const batch = decodeResponsesOutput(
+      truncated ? output?.filter((item) => item.type !== "function_call") : output,
+      responses.tools,
+    );
+    const tool_calls = batch.calls.map((call) => ({
+      id: call.id,
+      type: "function",
+      function: { name: call.name, arguments: JSON.stringify(call.args) },
+    }));
+    if (tool_calls.length) {
+      if (!params.replay) throw new Error("Unexpected Responses tool round");
+      for (const call of batch.calls) {
+        if (!call.id || params.replay.has(call.id)) throw new Error("Repeated function call ID");
+        params.replay.set(call.id, batch.output);
+      }
+    }
     return {
       success: true,
-      data: (await readStructuredResponse(
-        { apiKey: params.apiKey, model: "", systemPrompt: "", userPrompt: "", privateOutput: params.privateOutput },
-        response,
-      )) as CustomChatCompletionResponse,
+      data: {
+        usage,
+        choices: [{ ...(truncated && { finish_reason: "length" }), message: { content: batch.text, tool_calls } }],
+      },
     };
   } catch (error) {
+    if (error instanceof ResponsesRefusal) {
+      return { success: true, data: { usage, choices: [{ message: { refusal: true } }] } };
+    }
     const timedOut = error instanceof Error && error.name === "AbortError" && !params.abortSignal?.aborted;
-    const errorBody = params.privateOutput
-      ? "Request failed"
-      : timedOut
-        ? `Custom endpoint did not respond within ${CUSTOM_REQUEST_TIMEOUT_MS}ms.`
-        : redactProviderDetail(error instanceof Error ? error.message : String(error), params.apiKey);
+    const errorBody =
+      params.privateOutput || error instanceof SyntaxError
+        ? "Request failed"
+        : timedOut
+          ? `Custom endpoint did not respond within ${CUSTOM_REQUEST_TIMEOUT_MS}ms.`
+          : redactProviderDetail(error instanceof Error ? error.message : String(error), params.apiKey);
     return {
       success: false,
       error: {

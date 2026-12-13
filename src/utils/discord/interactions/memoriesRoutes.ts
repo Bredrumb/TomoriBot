@@ -56,6 +56,12 @@ import { deliverTransferExport } from "@/utils/discord/transferExportDelivery";
 import { safeDownload } from "@/utils/security/safeDownload";
 import type { GlobalInteractionRoute, GlobalRoutableInteraction } from "@/utils/discord/interactions/routeRegistry";
 import {
+  configPersonaOperations,
+  type ConfigPersonaOperations,
+} from "@/utils/discord/interactions/configPersonaOperations";
+import { loadPersonaStmView, submitPersonaStmEdit } from "@/utils/discord/interactions/personaStm";
+import { buildPersonaStmEditModal, type PersonaStmView } from "@/utils/discord/ui/personaStm";
+import {
   beginPanelInteraction,
   deliverGuardedPanel,
   performPanelAction,
@@ -64,6 +70,7 @@ import {
 import {
   MEMORIES_ROUTE_NAMESPACE,
   MEMORIES_ROUTE_VERSION,
+  buildMemoriesRouteId,
   computeServerStmFingerprint,
   MEMORIES_CATEGORIES,
   parseMemoriesPanelRoute,
@@ -75,7 +82,7 @@ import {
   resolvePanelPage,
   type PanelPageDestination,
 } from "@/utils/discord/autocomplete/panelPageAutocomplete";
-import { resolveSelectedPersona } from "@/utils/persona/personaOptionValue";
+import { parsePersonaOptionId, resolveSelectedPersona } from "@/utils/persona/personaOptionValue";
 import {
   buildAddDocumentModal,
   buildAddServerMemoryModal,
@@ -480,6 +487,9 @@ export interface MemoriesRouteDependencies {
   lorebookOperations: LorebookOperations;
   getStmEntries(workspaceId: string, personas: TomoriState[], locale: string): Promise<StmPanelEntry[]>;
   preWarmServerStm(workspaceId: string): Promise<void>;
+  loadPersonaStmView: typeof loadPersonaStmView;
+  editStm: ConfigPersonaOperations["editStm"];
+  showStmEditModal: typeof showRoutedRawModal;
   operations: ServerMemoriesOperations;
   documentOperations: typeof serverDocumentsOperations;
   recordAction(input: { action: PanelAction; serverId: number; userDiscId: string }): void;
@@ -1258,10 +1268,25 @@ async function repaint(
 ): Promise<void> {
   const ownerFilter = scope.canManage ? undefined : scope.userId;
   let stmEntries: StmPanelEntry[] | undefined;
-  if (category === "stm") {
-    if (scope.canManage) {
+  let stmView: (PersonaStmView & { personaId: number }) | undefined;
+  let stmPersona: TomoriState | undefined;
+  if (category === "stm" && scope.canManage) {
+    if (scope.guildId) {
       await dependencies.preWarmServerStm(scope.workspaceId);
       stmEntries = await dependencies.getStmEntries(scope.workspaceId, scope.personas, locale);
+    }
+    stmPersona =
+      scope.personas.find((persona) => persona.persona_id === selectedLineageId) ??
+      scope.personas.find((persona) => persona.persona_id);
+    if (stmPersona?.persona_id) {
+      stmView = {
+        personaId: stmPersona.persona_id,
+        ...(await dependencies.loadPersonaStmView(
+          interaction,
+          stmPersona,
+          scope.guildId ? "warmed-server" : "channel",
+        )),
+      };
     }
   }
 
@@ -1329,7 +1354,7 @@ async function repaint(
         ? personaRepresentativeForLineage(scope.personas, selectedLineageId)
         : category === "documents" && selectedLineageId !== 0
           ? (scope.personas.find((persona) => persona.persona_id === selectedLineageId) ?? null)
-          : null;
+          : stmPersona;
   const selectedPersonaAvatar = representative
     ? await dependencies.getPersonaAvatarData(interaction, representative)
     : undefined;
@@ -1357,6 +1382,7 @@ async function repaint(
         lorebookCollections,
         channelScopeAvailable: scope.guildId !== null,
         lorebookCounts,
+        stmView,
         stmEntries,
         stmCount: stmEntries?.length,
         memteachingEnabled: scope.memteachingEnabled,
@@ -1372,7 +1398,7 @@ async function repaint(
 }
 
 function openingSelection(category: MemoriesCategory, scope: MemoriesScope, persona: TomoriState | null): number {
-  if (category === "stm") return 0;
+  if (category === "stm") return persona?.persona_id ?? 0;
   if (persona) return category === "documents" ? (persona.persona_id ?? 0) : persona.persona_lineage_id;
   return category === "memories" ? (scope.personas[0]?.persona_lineage_id ?? 0) : 0;
 }
@@ -1414,6 +1440,9 @@ const defaultDependencies: MemoriesRouteDependencies = {
   lorebookOperations,
   getStmEntries,
   preWarmServerStm,
+  loadPersonaStmView,
+  editStm: configPersonaOperations.editStm,
+  showStmEditModal: showRoutedRawModal,
   operations: serverMemoriesOperations,
   documentOperations: serverDocumentsOperations,
   recordAction: (input) => {
@@ -2114,6 +2143,25 @@ export function createMemoriesInteractionRoute(
           memory,
           dependencies.createNonce(),
         );
+        return;
+      }
+
+      if (route.action === "stm-edit-open") {
+        if (!interaction.isButton()) throw new Error("STM edit route requires Button interaction");
+        const scope = await dependencies.resolveScope(interaction, false);
+        if (!scope?.canManage) {
+          await refuseInPlace(interaction, route.locale, scope, "stm", 0, "manager_only", dependencies);
+          return;
+        }
+        const persona = scope.personas.find((candidate) => candidate.persona_id === route.personaId);
+        if (!persona || scope.readStatus !== "fresh" || !interaction.channelId) {
+          await refuseInPlace(interaction, route.locale, scope, "stm", route.personaId, "changed_state", dependencies);
+          return;
+        }
+        const view = await dependencies.loadPersonaStmView(interaction, persona);
+        const nonce = dependencies.createNonce();
+        const customId = buildMemoriesRouteId({ ...route, action: "stm-edit-submit", nonce });
+        await dependencies.showStmEditModal(interaction, buildPersonaStmEditModal(route.locale, customId, nonce, view));
         return;
       }
 
@@ -3202,6 +3250,59 @@ export function createMemoriesInteractionRoute(
             : result.status === "partial-failure"
               ? receipt(route.locale, "vectorize_partial_failure", { name: result.documentName })
               : documentResultReceipt(route.locale, result),
+          dependencies,
+        );
+        return;
+      }
+
+      if (route.action === "stm-persona-select" || route.action === "stm-persona-page") {
+        let personaId = route.personaId;
+        if (route.action === "stm-persona-select") {
+          if (!interaction.isStringSelectMenu()) throw new Error("STM persona selection requires a select menu");
+          personaId = parsePersonaOptionId(interaction.values[0]) ?? 0;
+        } else if (!interaction.isButton()) {
+          throw new Error("STM persona page requires Button interaction");
+        }
+        await repaint(
+          interaction,
+          route.locale,
+          scope,
+          "stm",
+          personaId,
+          [],
+          { kind: "main", personaRangeIndex: route.action === "stm-persona-page" ? route.rangeIndex : undefined },
+          undefined,
+          dependencies,
+        );
+        return;
+      }
+
+      if (route.action === "stm-edit-submit") {
+        if (!interaction.isModalSubmit()) throw new Error("STM edit submission requires a modal");
+        const persona = scope.personas.find((candidate) => candidate.persona_id === route.personaId);
+        let result: PanelReceipt | null = null;
+        if (!scope.canManage) {
+          result = receipt(route.locale, "manager_only");
+        } else if (persona && scope.readStatus === "fresh" && interaction.channelId) {
+          const view = await dependencies.loadPersonaStmView(interaction, persona);
+          result = await submitPersonaStmEdit(interaction, route, persona, view, dependencies.editStm);
+          if (result?.tone === "success") {
+            dependencies.recordAction({
+              action: "memories.workspace.stm.edit",
+              serverId: scope.serverId,
+              userDiscId: scope.userDiscId,
+            });
+          }
+        }
+        await repaint(
+          interaction,
+          route.locale,
+          scope,
+          "stm",
+          route.personaId,
+          [],
+          { kind: "main" },
+          result ?? changedStateReceipt(route.locale),
           dependencies,
         );
         return;

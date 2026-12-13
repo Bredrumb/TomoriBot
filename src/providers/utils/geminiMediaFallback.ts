@@ -1,4 +1,5 @@
 import { ApiError, type Content, type GenerateContentConfig, type GoogleGenAI, type Part } from "@google/genai";
+import { createParameterRecovery } from "@/providers/utils/paramDegradation";
 import { log } from "@/utils/misc/logger";
 
 type FallbackMedia = "image" | "youtube";
@@ -53,39 +54,65 @@ function replaceMediaPartsWithNotice(
   return { contents: replaced, removed };
 }
 
-export async function generateGeminiStreamWithMediaFallback(
+export async function* generateGeminiStreamWithMediaFallback(
   genAI: GoogleGenAI,
   request: { model: string; contents: Content[]; config: GenerateContentConfig },
   options: {
     adapterName: string;
     provider: string;
+    apiKey: string;
     channelId: string;
     onFallback?: (contents: Content[], removed: number, media: FallbackMedia) => void;
   },
 ) {
-  try {
-    return await genAI.models.generateContentStream(request);
-  } catch (error) {
-    const media = readRejectedMedia(error);
-    if (!media) throw error;
-    const fallback = replaceMediaPartsWithNotice(request.contents, media);
-    if (fallback.removed === 0) throw error;
-    options.onFallback?.(fallback.contents, fallback.removed, media);
-    const images =
-      media === "image"
-        ? request.contents.flatMap((content) => (content.parts ?? []).filter(isImagePart).map(describeImagePart))
-        : undefined;
-    log.warn(
-      `${options.adapterName}: Gemini rejected ${media} input. Retrying without ${fallback.removed} part(s)`,
-      undefined,
-      { metadata: { model: request.model, channelId: options.channelId, status: 400, images } },
-      { retain: true },
-    );
-    log.metric(media === "image" ? "provider_image_strip_retry" : "provider_youtube_strip_retry", {
-      provider: options.provider,
-      model: request.model,
-      removed: fallback.removed,
-    });
-    return await genAI.models.generateContentStream({ ...request, contents: fallback.contents });
+  const recovery = createParameterRecovery(
+    { ...request.config },
+    { provider: options.provider, model: request.model, apiKey: options.apiKey },
+    new Set(),
+  );
+  let config = recovery.initialBody;
+  let contents = request.contents;
+  let committed = false;
+  while (true) {
+    try {
+      const stream = await genAI.models.generateContentStream({ model: request.model, contents, config });
+      for await (const chunk of stream) {
+        if (!committed) {
+          committed = true;
+          recovery.commit(config);
+        }
+        yield chunk;
+      }
+      return;
+    } catch (error) {
+      if (committed || !(error instanceof ApiError)) throw error;
+      const attempt = recovery.retry(config, { message: error.message, statusCode: error.status });
+      if (attempt) {
+        log.warn(`${options.adapterName}: Retrying Gemini request`, { label: attempt.label, status: error.status });
+        config = attempt.body;
+        continue;
+      }
+      const media = readRejectedMedia(error);
+      if (!media || contents !== request.contents) throw error;
+      const fallback = replaceMediaPartsWithNotice(request.contents, media);
+      if (fallback.removed === 0) throw error;
+      options.onFallback?.(fallback.contents, fallback.removed, media);
+      const images =
+        media === "image"
+          ? request.contents.flatMap((content) => (content.parts ?? []).filter(isImagePart).map(describeImagePart))
+          : undefined;
+      log.warn(
+        `${options.adapterName}: Gemini rejected ${media} input. Retrying without ${fallback.removed} part(s)`,
+        undefined,
+        { metadata: { model: request.model, channelId: options.channelId, status: 400, images } },
+        { retain: true },
+      );
+      log.metric(media === "image" ? "provider_image_strip_retry" : "provider_youtube_strip_retry", {
+        provider: options.provider,
+        model: request.model,
+        removed: fallback.removed,
+      });
+      contents = fallback.contents;
+    }
   }
 }

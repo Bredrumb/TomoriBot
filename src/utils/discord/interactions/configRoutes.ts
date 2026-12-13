@@ -1,3 +1,4 @@
+import { loadTriggerAccess } from "@/utils/moderation/moderationOperations";
 import { handleDraftModalOpen, handleDraftRoutes } from "@/utils/discord/interactions/responseDraftingRoutes";
 import { naturalNudgePanelDependencies } from "@/modules/natural-nudges/discord/operations";
 import { sameNaturalNudgeInterests } from "@/modules/natural-nudges/db/types";
@@ -30,12 +31,8 @@ import { getCachedAllPersonas, getCachedTomoriState, getLastDbError } from "@/ut
 import { getGuildMcpConfigReadResult } from "@/utils/cache/guildMcpConfigCache";
 import { getCachedActivePreset } from "@/utils/cache/stPresetCache";
 import { invalidateTomoriStateCache } from "@/utils/cache/tomoriStateCacheStore";
-import {
-  getShortTermMemoryForServerChannel,
-  getShortTermMemoryForUserChannel,
-  preWarmStmEntry,
-  type ShortTermMemoryEntry,
-} from "@/utils/cache/shortTermMemoryCache";
+import { loadPersonaStmView, submitPersonaStmEdit } from "@/utils/discord/interactions/personaStm";
+import { buildPersonaStmEditModal } from "@/utils/discord/ui/personaStm";
 import { getCachedUserRow } from "@/utils/cache/userCache";
 import { conditioningMemoryRepository } from "@/utils/db/repositories/ConditioningMemoryRepository";
 import { personalMemoryRepository } from "@/utils/db/repositories/PersonalMemoryRepository";
@@ -61,6 +58,7 @@ import {
   CONFIG_TRIGGER_CHECKBOX_GROUP_SIZE,
   CONFIG_CONDITIONING_CHECKBOX_CAPACITY,
   CONFIG_CONDITIONING_CHECKBOX_GROUP_SIZE,
+  buildConfigRouteId,
   computeConditioningRemoveFingerprint,
   computeTriggerRemoveFingerprint,
   computeAttributeFingerprint,
@@ -213,7 +211,6 @@ import {
   buildPersonaSpriteEditModal,
   buildPersonaSpriteImportModal,
   buildPersonaConditioningRemoveModal,
-  buildPersonaStmEditModal,
   buildPersonaTextOverrideModelModal,
   buildTriggerAddModal,
   buildTriggerRemoveCheckboxGroupId,
@@ -227,7 +224,6 @@ import {
   CONFIG_NAI_ATTG_TAGS_FIELD,
   CONFIG_NAI_ATTG_GENRE_FIELD,
   CONFIG_NAI_ATTG_STARS_FIELD,
-  CONFIG_HUMANIZER_FIELD,
   CONFIG_HUMANIZER_TOGGLES_FIELD,
   CONFIG_CONTEXT_NOTE_DEPTH_FIELD,
   CONFIG_CONTEXT_NOTE_TEXT_FIELD,
@@ -241,7 +237,6 @@ import {
   CONFIG_SPRITE_IMAGE_FIELD,
   CONFIG_SPRITE_INSTRUCTIONS_FIELD,
   CONFIG_SPRITE_NAME_FIELD,
-  CONFIG_STM_CATEGORY_INPUT_PREFIX,
   CONFIG_TEXT_OVERRIDE_MODEL_FIELD,
 } from "@/utils/discord/ui/configModals";
 import {
@@ -258,8 +253,6 @@ import { buildTextPreview, textPreviewFooterKey, textPreviewFooterVars } from "@
 import { DEFAULT_HUMANIZER_SETTINGS, pickHumanizerSettings } from "@/constants/humanizer";
 import {
   formatHumanizerSummary,
-  HUMANIZER_CUSTOM_VALUE,
-  HUMANIZER_INHERIT_VALUE,
   humanizerCheckboxFieldName,
   humanizerDependencyViolationVars,
   readHumanizerCheckboxGroups,
@@ -273,7 +266,6 @@ import { log } from "@/utils/misc/logger";
 import { recordPanelActionStat } from "@/utils/stats/panelActionMetrics";
 import { localizer } from "@/utils/text/localizer";
 import { resolvePrefillBlocker } from "@/utils/chat/assistantPrefill";
-import { buildSlugMap } from "@/utils/text/slugifyLabel";
 import { buildInitialMemoriesPanel } from "@/utils/discord/interactions/memoriesRoutes";
 import { buildInitialPersonalMemoriesPanel } from "@/utils/discord/interactions/personalMemoriesRoutes";
 import { loadSavedProvidersForCapability } from "@/utils/provider/savedProviderConfig";
@@ -463,41 +455,27 @@ export async function loadConfigPersonaMemoryView(
   scope: ConfigScope,
   persona: TomoriState,
 ): Promise<ConfigPersonaMemoryView> {
-  const personaId = persona.persona_id;
   const lineageId = persona.persona_lineage_id ?? 0;
   const ownerFilter = scope.actor.isManager ? undefined : scope.userId;
-  const [serverCounts, personalCounts, stmCategories, conditioningGroups] = await Promise.all([
+  const [serverCounts, personalCounts, stmView, conditioningGroups] = await Promise.all([
     serverMemoryRepository.memoryCountsByLineage(persona.server_id, ownerFilter),
     personalMemoryRepository.memoryCountsByLineage(scope.userId),
-    shortTermMemoryRepository.getStmCategories(persona.server_id),
+    loadPersonaStmView(interaction, persona),
     scope.guildId
       ? conditioningMemoryRepository.loadGroupsForPersona(persona.server_id, lineageId)
       : Promise.resolve([]),
   ]);
 
-  let stmEntry: ShortTermMemoryEntry | undefined;
-  const channelId = interaction.channelId;
-  if (personaId && channelId) {
-    if (interaction.guildId) {
-      await preWarmStmEntry("server", interaction.guildId, channelId, personaId);
-      stmEntry = getShortTermMemoryForServerChannel(interaction.guildId, channelId, personaId);
-    } else {
-      await preWarmStmEntry("user", interaction.user.id, channelId, personaId);
-      stmEntry = getShortTermMemoryForUserChannel(interaction.user.id, channelId, personaId);
-    }
-  }
-
   return {
     serverMemoryCount: serverCounts.get(lineageId) ?? 0,
     personalMemoryCount: personalCounts.get(lineageId) ?? 0,
-    channelId: channelId ?? null,
-    stmEntry,
-    stmCategories,
+    ...stmView,
     conditioningGroups: conditioningGroups.filter((group) => group.reasonText.trim().length > 0),
   };
 }
 
 const defaultDependencies: ConfigRouteDependencies = {
+  loadTriggerAccess,
   loadResponseDraftingView,
   loadDraftModels: loadStructuredOutputModelGroups,
   loadDraftCheckers: loadDraftCheckerChoices,
@@ -803,7 +781,12 @@ async function handleModalOpen(
       }
       await dependencies.showModal(
         interaction,
-        buildPersonaStmEditModal(locale, persona.persona_id, nonce, memoryView.stmCategories, memoryView.stmEntry),
+        buildPersonaStmEditModal(
+          locale,
+          buildConfigRouteId({ action: "stm-edit-submit", locale, personaId: persona.persona_id, nonce }),
+          nonce,
+          memoryView,
+        ),
       );
       return;
     }
@@ -863,13 +846,7 @@ async function handleModalOpen(
     case "humanizer-open":
       await dependencies.showModal(
         interaction,
-        buildPersonaHumanizerModal(
-          locale,
-          persona.persona_id,
-          nonce,
-          persona.humanizer_override,
-          pickHumanizerSettings(persona.config),
-        ),
+        buildPersonaHumanizerModal(locale, persona.persona_id, nonce, pickHumanizerSettings(persona.config)),
       );
       return;
     case "avatar-open":
@@ -1600,22 +1577,20 @@ async function runPersonaWrite(
       };
     }
 
+    case "humanizer-clear":
     case "humanizer-submit": {
-      const submittedId = (interaction as ModalSubmitInteraction).id;
-      const source = dependencies.takeSelectValue(
-        submittedId,
-        buildConfigModalFieldId(CONFIG_HUMANIZER_FIELD, route.nonce),
-      );
-      const checked = readHumanizerCheckboxGroups((group) =>
-        dependencies.takeCheckboxValues(
-          submittedId,
-          buildConfigModalFieldId(humanizerCheckboxFieldName(CONFIG_HUMANIZER_TOGGLES_FIELD, group), route.nonce),
-        ),
-      );
-      if (source !== HUMANIZER_INHERIT_VALUE && (source !== HUMANIZER_CUSTOM_VALUE || !checked)) {
+      const value =
+        route.action === "humanizer-clear"
+          ? null
+          : readHumanizerCheckboxGroups((group) =>
+              dependencies.takeCheckboxValues(
+                (interaction as ModalSubmitInteraction).id,
+                buildConfigModalFieldId(humanizerCheckboxFieldName(CONFIG_HUMANIZER_TOGGLES_FIELD, group), route.nonce),
+              ),
+            );
+      if (route.action === "humanizer-submit" && !value) {
         return { receipt: staleReceipt(locale) };
       }
-      const value = source === HUMANIZER_INHERIT_VALUE ? null : checked;
       const result = await dependencies.operations.setHumanizerOverride({
         persona,
         serverDiscId: scope.serverDiscId,
@@ -2000,91 +1975,18 @@ async function runPersonaWrite(
     }
 
     case "stm-edit-submit": {
-      const modal = interaction as ModalSubmitInteraction;
       const memoryView = await dependencies.loadPersonaMemoryView(interaction, scope, persona);
-      if (!memoryView.channelId) return { receipt: staleReceipt(locale) };
-      const channel = interaction.channel;
-      const channelName = channel && "name" in channel && typeof channel.name === "string" ? channel.name : undefined;
-
-      const isCategoryMode = !(
-        memoryView.stmCategories.length === 1 && memoryView.stmCategories[0]?.label.toLowerCase() === "summary"
+      const result = await submitPersonaStmEdit(
+        interaction as ModalSubmitInteraction,
+        route,
+        persona,
+        memoryView,
+        dependencies.operations.editStm,
       );
-      const slugMap = buildSlugMap(memoryView.stmCategories);
-      if (isCategoryMode) {
-        const categories: Record<string, string> = {};
-        for (const [slug] of Array.from(slugMap).slice(0, 5)) {
-          const value = modal.fields.getTextInputValue(
-            buildConfigModalFieldId(`${CONFIG_STM_CATEGORY_INPUT_PREFIX}${slug}`, route.nonce),
-          );
-          if (value.trim()) categories[slug] = value.trim().slice(0, 1500);
-        }
-        const result = await dependencies.operations.editStm({
-          userDiscId: interaction.user.id,
-          channelId: memoryView.channelId,
-          serverDiscId: scope.guildId ?? "DM",
-          serverName: interaction.guild?.name,
-          channelName,
-          personaId: persona.persona_id as number,
-          personaLineageId: persona.persona_lineage_id ?? 0,
-          mode: "categories",
-          categories,
-        });
-        return result.status === "success"
-          ? {
-              receipt: receipt(
-                locale,
-                "success",
-                "commands.config.panel.stm_success_heading",
-                "commands.config.panel.stm_success_detail",
-              ),
-              telemetry: "server-config.workspace.persona-stm.edit",
-            }
-          : {
-              receipt: receipt(
-                locale,
-                "error",
-                "commands.config.panel.write_failed_heading",
-                "commands.config.panel.write_failed_detail",
-              ),
-            };
-      }
-
-      const summarySlug = Array.from(slugMap.keys())[0];
-      const summary = summarySlug
-        ? modal.fields.getTextInputValue(
-            buildConfigModalFieldId(`${CONFIG_STM_CATEGORY_INPUT_PREFIX}${summarySlug}`, route.nonce),
-          )
-        : "";
-      // Summary cache updates are synchronous, so their durable persist is intentionally not awaited before repaint.
-      const result = await dependencies.operations.editStm({
-        userDiscId: interaction.user.id,
-        channelId: memoryView.channelId,
-        serverDiscId: scope.guildId ?? "DM",
-        serverName: interaction.guild?.name,
-        channelName,
-        personaId: persona.persona_id as number,
-        personaLineageId: persona.persona_lineage_id ?? 0,
-        mode: "summary",
-        summary: summary.trim().slice(0, 1500),
-      });
-      return result.status === "success"
-        ? {
-            receipt: receipt(
-              locale,
-              "success",
-              "commands.config.panel.stm_success_heading",
-              "commands.config.panel.stm_success_detail",
-            ),
-            telemetry: "server-config.workspace.persona-stm.edit",
-          }
-        : {
-            receipt: receipt(
-              locale,
-              "error",
-              "commands.config.panel.write_failed_heading",
-              "commands.config.panel.write_failed_detail",
-            ),
-          };
+      return {
+        receipt: result ?? staleReceipt(locale),
+        telemetry: result?.tone === "success" ? "server-config.workspace.persona-stm.edit" : undefined,
+      };
     }
 
     case "conditioning-submit": {

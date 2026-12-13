@@ -1,3 +1,4 @@
+import type { TriggerAccessData } from "@/utils/moderation/moderationOperations";
 import type { ConfigPersonaVoiceView } from "@/utils/discord/interactions/configPersonaVoiceLoader";
 import {
   CONDITIONING_ACTION_LOCALE_KEYS,
@@ -113,7 +114,7 @@ import { escapeDiscordMarkdown } from "@/utils/text/discordMarkdown";
 import { statusNote } from "@/utils/discord/ui/statusTitle";
 import { localizer, resolveDescription } from "@/utils/text/localizer";
 import { normalizeTriggerWord } from "@/utils/text/triggerWords";
-import { buildSlugMap } from "@/utils/text/slugifyLabel";
+import { renderPersonaStmPreview } from "@/utils/discord/ui/personaStm";
 import {
   DISCORD_BUTTON_LABEL_MAX,
   DISCORD_MESSAGE_TEXT_DISPLAY_TOTAL_MAX,
@@ -139,6 +140,7 @@ import { buildNaturalNudgesSettingsBody, buildPersonaNudgesBody } from "@/module
 
 const RANDOM_TRIGGER_PAGE_SIZE = CONFIG_RANDOM_TRIGGER_CHECKBOX_CAPACITY;
 const RANDOM_TRIGGER_SUMMARY_LIMIT = 25;
+const TRIGGER_ACCESS_PREVIEW_LIMIT = 5;
 
 const CHANNEL_PROMPT_MODE_KEYS: Record<ChannelPromptMode, string> = {
   append: "commands.config.panel.channels_overrides_prompt_mode_append",
@@ -202,6 +204,7 @@ export const PAGE_LOCALE_KEYS: Record<ConfigCategory, Record<string, string>> = 
   behavior: {
     general: "commands.config.panel.page_behavior_general",
     trigger: "commands.config.panel.page_behavior_trigger",
+    "trigger-access": "commands.config.panel.page_behavior_trigger_access",
     experimental: "commands.config.panel.page_behavior_experimental",
     notices: "commands.config.panel.page_behavior_notices",
     memory: "commands.config.panel.page_behavior_memory",
@@ -287,6 +290,8 @@ export interface ConfigPanelRenderInput {
   voicesView?: ConfigVoicesView;
   randomTriggerPageStart?: number;
   randomTriggerRemoveMode?: boolean;
+  triggerAccess?: Omit<TriggerAccessData, "personaNames"> | null;
+  triggerAccessBody?: ComponentInContainerData[];
   behaviorView?: ConfigBehaviorView;
   permissionsView?: ConfigPermissionsView;
   channelsView?: ConfigChannelsView;
@@ -1025,6 +1030,47 @@ ${withLinePrefix("> ", describeNamingStyle(locale, persona, style))}`,
   return components;
 }
 
+function personaAccessRestrictions(input: ConfigPanelRenderInput, persona: TomoriState): string {
+  const { locale, triggerAccess: access } = input;
+  const name = escapeDiscordMarkdown(persona.persona_nickname);
+  if (!access) return `> ${localizer(locale, "commands.config.panel.trigger_access_unavailable")}`;
+  const serverChannels = new Set(access.channels.map((row) => row.channel_disc_id));
+  const personal = access.personaChannels.filter((row) => row.persona_id === persona.persona_id);
+  const channels = personal.length
+    ? personal.map((row) => row.channel_disc_id).filter((id) => !serverChannels.size || serverChannels.has(id))
+    : [...serverChannels];
+  if (personal.length && !channels.length) {
+    return `> ${localizer(locale, "commands.config.panel.trigger_access_conflict", { persona: name })}`;
+  }
+  if (!channels.length && !access.roles.length) {
+    return `> ${localizer(locale, "commands.config.panel.trigger_access_none", { persona: name })}`;
+  }
+  const lines: string[] = [];
+  const appendList = (heading: string, mentions: string[]) => {
+    lines.push(heading);
+    const visible = mentions.slice(0, TRIGGER_ACCESS_PREVIEW_LIMIT);
+    for (const mention of visible) lines.push(`> - ${mention}`);
+    if (visible.length < mentions.length) {
+      lines.push(
+        `> ${localizer(locale, "commands.config.panel.trigger_list_more", { count: mentions.length - visible.length })}`,
+      );
+    }
+  };
+  if (channels.length) {
+    appendList(
+      localizer(locale, "commands.config.panel.trigger_access_persona_channels", { persona: name }),
+      channels.map((id) => `<#${id}>`),
+    );
+  }
+  if (access.roles.length) {
+    appendList(
+      localizer(locale, "commands.config.panel.trigger_access_persona_roles", { persona: name }),
+      access.roles.map((row) => `<@&${row.role_disc_id}>`),
+    );
+  }
+  return lines.join("\n");
+}
+
 function buildPersonaTriggersBody(input: ConfigPanelRenderInput): ComponentInContainerData[] {
   const { locale, actor, personas, selectedPersonaId, readStatus } = input;
   const persona = personas.find((candidate) => candidate.persona_id === selectedPersonaId) ?? null;
@@ -1046,14 +1092,34 @@ ${localizer(locale, "commands.config.panel.triggers_page_description")}`,
   const triggerWords = persona.trigger_words ?? [];
   const triggerAddState = resolvePersonaGeneralActionState("trigger-add", actor);
   const triggerRemoveState = resolvePersonaGeneralActionState("trigger-remove", actor);
+  const accessDetails = `**${localizer(locale, "commands.config.panel.access_restrictions")}**\n${personaAccessRestrictions(input, persona)}\n-# ${localizer(
+    locale,
+    "commands.config.panel.triggers_navigation",
+    {
+      behavior: localizer(locale, "commands.config.panel.category_behavior"),
+      access: localizer(locale, "commands.config.panel.page_behavior_trigger_access"),
+      trigger: localizer(locale, "commands.config.panel.page_behavior_trigger"),
+    },
+  )}`;
+  const wordsHeading = `${localizer(locale, "commands.config.panel.triggers_title")}\n${localizer(locale, "commands.config.panel.triggers_description")}\n> `;
+  const allowance =
+    getBasePageTextAllowance(input, true) -
+    measureFormattedPanelTextLength(heading) -
+    measurePanelTextLength(accessDetails);
+  let words = triggerWords.length
+    ? formatTriggerWords(triggerWords)
+    : localizer(locale, "commands.config.panel.triggers_none");
+  for (
+    let shown = triggerWords.length - 1;
+    shown >= 0 && measurePanelTextLength(wordsHeading + words) > allowance;
+    shown--
+  ) {
+    const more = localizer(locale, "commands.config.panel.trigger_list_more", { count: triggerWords.length - shown });
+    words = shown ? `${formatTriggerWords(triggerWords.slice(0, shown))}\n> ${more}` : more;
+  }
   return [
     heading,
-    {
-      type: ComponentType.TextDisplay,
-      content: `${localizer(locale, "commands.config.panel.triggers_title")}
-${localizer(locale, "commands.config.panel.triggers_description")}
-> ${triggerWords.length > 0 ? formatTriggerWords(triggerWords) : localizer(locale, "commands.config.panel.triggers_none")}`,
-    },
+    { type: ComponentType.TextDisplay, content: wordsHeading + words },
     {
       type: ComponentType.ActionRow,
       components: [
@@ -1077,10 +1143,7 @@ ${localizer(locale, "commands.config.panel.triggers_description")}
         },
       ],
     },
-    {
-      type: ComponentType.TextDisplay,
-      content: withLinePrefix("-# ", localizer(locale, "commands.config.panel.triggers_footer")),
-    },
+    { type: ComponentType.TextDisplay, content: accessDetails },
   ];
 }
 
@@ -1531,6 +1594,13 @@ ${localizer(locale, "commands.config.panel.text_override_description")}
           label: localizer(locale, "commands.config.panel.edit_humanizer_button"),
           disabled: writesDisabled || humanizerState === "disabled",
         },
+        {
+          type: ComponentType.Button,
+          style: ButtonStyle.Secondary,
+          customId: buildConfigRouteId({ action: "humanizer-clear", locale, personaId }),
+          label: localizer(locale, "commands.config.panel.clear_override_button"),
+          disabled: writesDisabled || humanizerState === "disabled" || !humanizerValue,
+        },
       ],
     });
   }
@@ -1944,19 +2014,6 @@ ${withLinePrefix(
     },
   );
 
-  const categoryRows = view?.stmCategories ?? [];
-  const slugMap = buildSlugMap(categoryRows);
-  const isCategoryMode = !(categoryRows.length === 1 && categoryRows[0]?.label.toLowerCase() === "summary");
-  const entry = view?.stmEntry;
-  const stmSections: string[] = [];
-  if (isCategoryMode) {
-    for (const [slug, label] of slugMap) {
-      const value = entry?.categories?.[slug]?.trim();
-      if (value) stmSections.push(`**${label}:**\n${value}`);
-    }
-  } else if (entry?.summary?.trim()) {
-    stmSections.push(entry.summary.trim());
-  }
   const channelText = view?.channelId
     ? localizer(locale, "commands.config.panel.stm_active_channel", { channel: `<#${view.channelId}>` })
     : localizer(locale, "commands.config.panel.stm_no_channel");
@@ -2024,10 +2081,7 @@ ${conditioningLines.join("\n")}`,
   if (conditioningFooterDisplay) fixedTextLength += measureFormattedPanelTextLength(conditioningFooterDisplay);
   const personaMemoryStmBudget = Math.max(0, baseAllowance - fixedTextLength);
 
-  const stmContent =
-    stmSections.length > 0
-      ? renderFencedPreview(locale, stmSections.join("\n\n"), { budget: personaMemoryStmBudget })
-      : `> ${localizer(locale, "commands.config.panel.stm_empty")}`;
+  const stmContent = renderPersonaStmPreview(locale, view, personaMemoryStmBudget);
   components.push(
     {
       type: ComponentType.TextDisplay,
@@ -2235,10 +2289,12 @@ function behaviorHeading(
 
 // Kept inside the page heading rather than its own TextDisplay because an extra component pushes a paginated Channels
 // Rules page past Discord's 40-component cap.
-function whitelistLocationHint(locale: string, actor: ConfigPanelRenderInput["actor"]): string {
+function triggerAccessHint(locale: string, actor: ConfigPanelRenderInput["actor"]): string {
   if (actor.workspaceKind !== "guild" || !actor.isManager) return "";
-  const moderation = `${commandRegistry.getCommandMention("moderation", undefined, undefined, true)} > ${localizer(locale, "commands.moderation.category_whitelist")}`;
-  return `\n${withLinePrefix("-# ", localizer(locale, "commands.config.panel.whitelist_location_hint", { moderation }))}`;
+  return `\n-# ${localizer(locale, "commands.config.panel.trigger_access_hint", {
+    behavior: localizer(locale, "commands.config.panel.category_behavior"),
+    access: localizer(locale, "commands.config.panel.page_behavior_trigger_access"),
+  })}`;
 }
 
 function buildBehaviorGeneralBody(input: ConfigPanelRenderInput): ComponentInContainerData[] {
@@ -2584,6 +2640,27 @@ function buildRandomTriggerRemoveRangeComponents(
   return components;
 }
 
+function triggerAccessSummary({ locale, triggerAccess }: ConfigPanelRenderInput): string {
+  if (!triggerAccess) return `> ${localizer(locale, "commands.config.panel.trigger_access_unavailable")}`;
+  const { channels, roles, personaChannels } = triggerAccess;
+  return withLinePrefix(
+    "> ",
+    [
+      channels.length
+        ? localizer(locale, "commands.config.panel.trigger_access_channels", { count: channels.length })
+        : localizer(locale, "commands.config.panel.trigger_access_all_channels"),
+      roles.length
+        ? localizer(locale, "commands.config.panel.trigger_access_roles", { count: roles.length })
+        : localizer(locale, "commands.config.panel.trigger_access_everyone"),
+      personaChannels.length
+        ? localizer(locale, "commands.config.panel.trigger_access_personas", {
+            count: new Set(personaChannels.map((row) => row.persona_id)).size,
+          })
+        : localizer(locale, "commands.config.panel.trigger_access_all_personas"),
+    ].join("\n"),
+  );
+}
+
 function buildBehaviorTriggerBody(input: ConfigPanelRenderInput): ComponentInContainerData[] {
   const { locale } = input;
   const view = input.behaviorView?.trigger;
@@ -2593,7 +2670,9 @@ function buildBehaviorTriggerBody(input: ConfigPanelRenderInput): ComponentInCon
       locale,
       "commands.config.panel.behavior_trigger_title",
       "commands.config.panel.behavior_trigger_description",
-      whitelistLocationHint(locale, input.actor),
+      input.randomTriggerRemoveMode
+        ? ""
+        : `\n\n**${localizer(locale, "commands.config.panel.page_behavior_trigger_access")}**\n${triggerAccessSummary(input)}`,
     ),
   ];
   if (input.actor.workspaceKind === "guild" && !input.actor.isManager) {
@@ -2611,6 +2690,18 @@ function buildBehaviorTriggerBody(input: ConfigPanelRenderInput): ComponentInCon
     );
     return components;
   }
+
+  components.push({
+    type: ComponentType.ActionRow,
+    components: [
+      {
+        type: ComponentType.Button,
+        style: ButtonStyle.Secondary,
+        customId: buildConfigRouteId({ action: "category", locale, category: "behavior", page: "trigger-access" }),
+        label: localizer(locale, "commands.config.panel.manage_trigger_access"),
+      },
+    ],
+  });
 
   const personaById = new Map(
     input.personas.flatMap((persona) =>
@@ -2754,11 +2845,7 @@ function buildBehaviorTriggerBody(input: ConfigPanelRenderInput): ComponentInCon
       content: `> ${localizer(
         locale,
         view.alwaysReplyEnabled ? "commands.config.panel.always_reply_on" : "commands.config.panel.always_reply_off",
-      )}`,
-    },
-    {
-      type: ComponentType.TextDisplay,
-      content: `**${localizer(locale, "commands.config.panel.trigger_cooldown_title")}**\n${localizer(
+      )}\n\n**${localizer(locale, "commands.config.panel.trigger_cooldown_title")}**\n${localizer(
         locale,
         "commands.config.panel.trigger_cooldown_description",
       )}\n> ${cooldownLabel(locale, view.cooldownType)}${view.cooldownType === CooldownType.OFF ? "" : ` · ${view.cooldownLength}s`}`,
@@ -3624,7 +3711,7 @@ function buildChannelsAutoTriggerBody(input: ConfigPanelRenderInput): ComponentI
     {
       type: ComponentType.TextDisplay,
       content: `### ${localizer(locale, "commands.config.panel.channels_auto_trigger_title")}
-${localizer(locale, "commands.config.panel.channels_auto_trigger_description")}${whitelistLocationHint(locale, actor)}`,
+${localizer(locale, "commands.config.panel.channels_auto_trigger_description")}${triggerAccessHint(locale, actor)}`,
     },
   ];
 
@@ -3782,7 +3869,7 @@ function buildChannelsRulesBody(input: ConfigPanelRenderInput): ComponentInConta
     {
       type: ComponentType.TextDisplay,
       content: `### ${localizer(locale, "commands.config.panel.channels_rules_title")}
-${localizer(locale, "commands.config.panel.channels_rules_description")}${whitelistLocationHint(locale, actor)}`,
+${localizer(locale, "commands.config.panel.channels_rules_description")}${triggerAccessHint(locale, actor)}`,
     },
   ];
 
@@ -3990,7 +4077,7 @@ function buildChannelsOverridesBody(input: ConfigPanelRenderInput): ComponentInC
     {
       type: ComponentType.TextDisplay,
       content: `### ${localizer(locale, "commands.config.panel.channels_overrides_title")}
-${localizer(locale, "commands.config.panel.channels_overrides_description")}${whitelistLocationHint(locale, actor)}`,
+${localizer(locale, "commands.config.panel.channels_overrides_description")}${triggerAccessHint(locale, actor)}`,
     },
     {
       type: ComponentType.TextDisplay,
@@ -4525,6 +4612,10 @@ export function buildConfigPanelPayload(input: ConfigPanelRenderInput): ConfigPa
   if (category === "behavior" && page === "general") {
     components.push(...buildBehaviorGeneralBody(input));
     return buildPayload(components, receipt);
+  }
+
+  if (category === "behavior" && page === "trigger-access") {
+    return buildPayload([...components, ...(input.triggerAccessBody ?? [])], receipt);
   }
 
   if (category === "behavior" && page === "trigger") {

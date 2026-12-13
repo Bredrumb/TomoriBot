@@ -11,7 +11,9 @@ Khi bật `Tìm kiếm Danbooru` (`/config` > `Plugin` > `Công cụ khả dụn
 - Tên, biệt danh và lỗi chính tả được phân giải thành thẻ thực tế (`ryza` trở thành `reisalin stout`), kèm theo số lượng bài đăng sử dụng thẻ đó. Kết quả sửa lỗi hoặc khớp một phần có thể là một thứ khác, vì vậy mình sẽ kiểm tra kỹ.
 - Đối với nhân vật hoặc một trong những trang phục của họ, mình cũng lấy được các thẻ thường xuất hiện cùng nhất, trang phục có tên và thẻ cosplay của nhân vật, cùng một đoạn tóm tắt wiki ngắn. Các thẻ này chỉ lấy từ các bài đăng chung và nhạy cảm, ở mọi kênh.
 
-Mỗi lần tra cứu sẽ gửi một thẻ thông báo **Tra cứu thẻ Danbooru** liệt kê những gì tìm thấy, kèm theo các thẻ của nhân vật trong một khối mà bạn có thể dán vào prompt `/generate image` thủ công. Thẻ này vẫn hiển thị ở mọi mức chi tiết thông báo, và các phản hồi sau có thể dùng lại các thẻ đó mà không cần tìm kiếm lại. Ẩn thẻ này trong `/config` > Hành vi > Thông báo như bất kỳ thông báo nào khác. Khi persona tự tra cứu thẻ, chẳng hạn trong một lượt Natural Nudge hoặc nhắc nhở, thẻ thông báo này chỉ được gửi vào nhật ký suy nghĩ (nếu máy chủ của bạn có thiết lập), nên các phản hồi sau sẽ tìm kiếm lại khi cần những thẻ đó.
+Mặc định, mức **Tối giản** chỉ hiển thị tiêu đề **Tra cứu thẻ Danbooru**. TomoriBot lưu danh sách thẻ trong 30 ngày để dùng lại khi thông báo vẫn còn trong lịch sử cuộc trò chuyện. Chọn **Chi tiết** để xem các thẻ và sao chép chúng vào prompt `/generate image`.
+
+Bạn có thể đổi mức chi tiết hoặc ẩn **Tra cứu thẻ Danbooru** trong `/config` > Hành vi > Hành vi thông báo. Các lượt tra cứu bị ẩn và các lượt tra cứu do persona tự bắt đầu, chẳng hạn trong một lượt Natural Nudge hoặc lời nhắc, sẽ chỉ được gửi vào nhật ký suy nghĩ nếu có. Trong phản hồi sau, bot có thể cần tra cứu lại các thẻ đó.
 
 ### Tìm kiếm tranh và đọc bài đăng
 <!-- anchor: art-search-and-post-reading -->

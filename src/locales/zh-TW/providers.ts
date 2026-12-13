@@ -15,6 +15,9 @@ export default {
       missing_sample: `未為此請求設定語音樣本。`,
       sample_read_failed: `無法讀取儲存的語音樣本。`,
       script_too_long: `語音腳本超出所選語音模型的長度上限。`,
+      reference_transcript_required:
+        "Breeze需要參考音訊的完整逐字稿。請伺服器管理員把樣本連同逐字稿再新增一次，並指派給人格。",
+      output_too_large: `語音模型的回應超過大小上限。`,
       cancelled: `此工具請求已取消。`,
       model_error: `供應商拒絕了為此工具請求選用的模型。`,
       model_files_missing: `生成伺服器未安裝以下已設定的模型檔案：{models}。`,
@@ -42,6 +45,9 @@ export default {
     fallback_used_full_error_heading: `{index}. 來自 {model} 的完整錯誤`,
     fallback_used_details_button: `備援使用情形`,
     fallback_used_personal_opt_out_footer: `用 \`/personal config\` > 模型 > 備援停止讓伺服器模型代為處理你個人供應商的失敗`,
+    silent_failure_title: `自動回覆失敗`,
+    silent_failure_description: `所有模型都失敗了，因此沒有發送任何訊息。自動回覆不會在原頻道顯示錯誤，失敗原因列在這裡：
+{failure_list}`,
     markdown_table: {
       show_button: `顯示 Markdown`,
       source_expired_title: `表格來源已過期`,
@@ -138,8 +144,8 @@ export default {
       endpoint_not_allowed: `用 \`/providers\` 切換到公開的 HTTPS 端點，或向目前主機的管理者詢問是否允許使用本機伺服器。`,
       endpoint_not_allowed_personal: `用 \`/personal providers\` 切換到公開的 HTTPS 端點，或向目前主機的管理者詢問是否允許使用本機伺服器。`,
       verify_api_key_expiry: `NVIDIA NIM 金鑰會過期，而 NVIDIA 對過期金鑰回傳的錯誤和輸錯的金鑰一樣。請到 [build.nvidia.com](https://build.nvidia.com) 查看它的有效期限，如果已經失效就重新產生一組。`,
-      nvidia_register_free_model: `NVIDIA 經常下架託管的模型。請從 [NVIDIA 的免費端點](https://build.nvidia.com/models?filters=nimType%3Anim_type_preview)選一個它目前提供的模型，複製模型 ID（例如 \`deepseek-ai/deepseek-v4.1-flash\`），再到 \`/providers\` > NVIDIA NIM > **+ 新增文字模型** 新增。`,
-      nvidia_register_free_model_personal: `NVIDIA 經常下架託管的模型。請從 [NVIDIA 的免費端點](https://build.nvidia.com/models?filters=nimType%3Anim_type_preview)選一個它目前提供的模型，複製模型 ID（例如 \`deepseek-ai/deepseek-v4.1-flash\`），再到 \`/personal providers\` > NVIDIA NIM > **+ 新增文字模型** 新增。`,
+      nvidia_register_free_model: `如果這個模型持續失敗，可能是 NVIDIA 已經將它下架，或是免費佇列目前壅塞。請從 [NVIDIA 的免費端點](https://build.nvidia.com/models?filters=nimType%3Anim_type_preview)選一個它目前提供的模型，複製模型 ID（例如 \`nvidia/nemotron-3.5-super-vl-120b-a12b\`），再到 \`/providers\` > NVIDIA NIM > **+ 新增文字模型** 新增。`,
+      nvidia_register_free_model_personal: `如果這個模型持續失敗，可能是 NVIDIA 已經將它下架，或是免費佇列目前壅塞。請從 [NVIDIA 的免費端點](https://build.nvidia.com/models?filters=nimType%3Anim_type_preview)選一個它目前提供的模型，複製模型 ID（例如 \`nvidia/nemotron-3.5-super-vl-120b-a12b\`），再到 \`/personal providers\` > NVIDIA NIM > **+ 新增文字模型** 新增。`,
       google_free_tier_daily: `這組 API 金鑰已用完 Gemini 今天的免費請求額度。額度會在太平洋時間午夜重設。`,
       google_free_tier_minute: `這組 API 金鑰發送請求的頻率已超過 Gemini 免費方案的限制。請等待一分鐘後再試。`,
       google_credential_type: `這看起來像 OAuth 或服務帳號權杖。\`google\` 供應商需要來自 [Google AI Studio](https://aistudio.google.com/apikey) 的一般 API 金鑰；Google Cloud 憑證請改用 \`vertex\` 供應商。`,
@@ -233,6 +239,7 @@ export default {
     },
     custom: {
       "402_default_message": `你在這個端點的帳號餘額不足`,
+      "404_default_message": `請確認模型名稱與可用的模型相符，且基礎 URL 與文字請求格式符合該端點。`,
       PRIVATE_NETWORK_BLOCKED_default_message: `目前主機不允許向該端點的位址發送請求。`,
       REDIRECT_CREDENTIALS_WITHHELD_default_message: `該端點重新導向到了另一個位址，因此 TomoriBot 沒有向其傳送 API 金鑰。在 \`/providers\` 中管理此端點的人可以將其 URL 改為伺服器最終重新導向的位址來修正此問題。`,
       unknown_default_message: `發生未預期的錯誤`,

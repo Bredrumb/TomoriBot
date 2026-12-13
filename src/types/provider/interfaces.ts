@@ -1,3 +1,4 @@
+import type { TextRequestFormat } from "@/utils/provider/customTextEndpointSupport";
 import type {
   BaseGuildTextChannel,
   BaseGuildVoiceChannel,
@@ -109,6 +110,7 @@ export interface StreamResult {
 export interface ProviderConfig {
   model: string;
   apiKey: string;
+  textRequestFormat?: TextRequestFormat;
   endpointUrl?: string;
   temperature: number;
   disabledParams?: SupportedParam[];

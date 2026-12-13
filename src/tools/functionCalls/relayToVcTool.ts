@@ -2,6 +2,13 @@ import { BaseTool, type ToolContext, type ToolParameterSchema, type ToolResult }
 import { localizer } from "@/utils/text/localizer";
 import { invalidToolActionArguments } from "@/utils/tools/toolActions";
 
+const RELAY_ERROR_KEYS = {
+  unavailable: "tools.relay_to_vc.unavailable",
+  interrupted: "tools.relay_to_vc.interrupted",
+  wrong_room: "tools.relay_to_vc.wrong_room",
+  attempted: "tools.relay_to_vc.attempted",
+} as const;
+
 export class RelayToVcTool extends BaseTool {
   name = "relay_to_vc";
   description =
@@ -37,7 +44,7 @@ export class RelayToVcTool extends BaseTool {
   async execute(args: Record<string, unknown>, context: ToolContext): Promise<ToolResult> {
     const relay = context.streamContext?.voiceRelay;
     if (!relay || !this.isAvailableForContext(context.provider, context))
-      return { success: false, error: localizer(context.locale, "tools.relay_to_vc.unavailable") };
+      return { success: false, error: localizer(context.locale, RELAY_ERROR_KEYS.unavailable) };
     const channel = typeof args.channel === "string" ? args.channel.trim() : "";
     const text = typeof args.text === "string" ? args.text.trim() : "";
     if (!channel || channel.length > 200 || !text || text.length > 2000)
@@ -45,6 +52,6 @@ export class RelayToVcTool extends BaseTool {
     const status = await relay.deliver(channel, text, context);
     return status === "spoken"
       ? { success: true, data: { status } }
-      : { success: false, error: localizer(context.locale, `tools.relay_to_vc.${status}`), data: { status } };
+      : { success: false, error: localizer(context.locale, RELAY_ERROR_KEYS[status]), data: { status } };
   }
 }

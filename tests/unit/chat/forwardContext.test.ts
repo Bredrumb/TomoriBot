@@ -107,7 +107,7 @@ describe("buildForwardContext", () => {
     expect(imageAttachments[0]?.proxyUrl).toBe("https://media.discordapp.net/attachments/2/3/cat.png");
     expect(result.content).toContain("forwarded a message");
     expect(result.content).toContain("(with 1 image)");
-    expect(result.remoteMediaSourceKind).toBe("forwarded");
+    expect(result.mediaSource?.kind).toBe("forwarded");
   });
 
   test("registers the wrapper message id as the media source, not the original's", async () => {
@@ -129,7 +129,7 @@ describe("buildForwardContext", () => {
 
     const { result, registeredIds } = await runBuildForwardContext(message);
 
-    expect(result.mediaSourceMessageIds).toEqual(["wrapper-1"]);
+    expect(result.mediaSource?.messageId).toBe("wrapper-1");
     expect(registeredIds).toContain("wrapper-1");
     expect(registeredIds).not.toContain("original-999");
   });
@@ -144,8 +144,7 @@ describe("buildForwardContext", () => {
     const { result, imageAttachments } = await runBuildForwardContext(message);
 
     expect(imageAttachments).toHaveLength(0);
-    expect(result.mediaSourceMessageIds).toEqual([]);
-    expect(result.remoteMediaSourceKind).toBeUndefined();
+    expect(result.mediaSource).toBeUndefined();
     expect(result.content).toContain("hello from another channel");
     expect(result.completionContent).toBe(message.messageSnapshots.first()?.content ?? "");
     expect(result.completionContent).not.toContain("System:");
@@ -180,9 +179,9 @@ describe("buildForwardContext", () => {
     expect(imageAttachments).toHaveLength(1);
     expect(imageAttachments[0]?.proxyUrl).toBe("https://media.discordapp.net/attachments/2/3/cat.png");
     expect(result.content).toContain("(with 1 image)");
-    expect(result.remoteMediaSourceKind).toBe("forwarded");
+    expect(result.mediaSource?.kind).toBe("forwarded");
     // Tools must key off the outermost wrapper because it resolves in-channel and walks the chain on re-fetch.
-    expect(result.mediaSourceMessageIds).toEqual(["wrapper-2"]);
+    expect(result.mediaSource?.messageId).toBe("wrapper-2");
     expect(registeredIds).toContain("wrapper-2");
   });
 
@@ -199,8 +198,7 @@ describe("buildForwardContext", () => {
     const { result, imageAttachments } = await runBuildForwardContext(outerForward);
 
     expect(imageAttachments).toHaveLength(0);
-    expect(result.mediaSourceMessageIds).toEqual([]);
-    expect(result.remoteMediaSourceKind).toBeUndefined();
+    expect(result.mediaSource).toBeUndefined();
     expect(result.content).toContain("itself a forward");
     expect(result.content).not.toContain("No text content was included");
   });

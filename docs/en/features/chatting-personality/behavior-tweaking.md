@@ -5,8 +5,7 @@ sidebar:
 ---
 
 What TomoriBot is allowed to do and how she generates replies is set in `/config` under
-Behavior, Plugins, Channels, and Models. This page covers the most
-common behavior settings. 
+Behavior, Plugins, Channels, and Models.
 
 Her personality
 ([Multiple Personas](/features/chatting-personality/multiple-personas/)) and knowledge
@@ -74,12 +73,17 @@ When a capability is turned off, she cannot perform that action regardless of us
 ## Response drafting
 <!-- anchor: response-drafting -->
 
-Open `/config` > `Plugins` > `Response Drafting` to turn review On. It starts Off and applies to
-every persona in that server, including queued replies and generated scenes. Server managers
-change server settings; your DMs have their own. When On, Tomori holds her reply while a reviewer checks its character voice and scene fit. The
-reviewer can ask for one complete revision. 
+Turn on `Response Drafting` during `/setup` or in `/config` > `Plugins`. It starts off. Server
+managers set it for all personas, including queued replies and generated scenes. Your DMs have
+their own settings. A reviewer checks each draft for voice and fit with the scene before Tomori
+sends it. Each review takes extra time and tokens. The reviewer can request one rewrite and
+then checks the revised reply.
 
-Models used, prompts used, criteria, etc. can be completely customized in the same page.
+In `/config`, choose the reviewer model, instructions and what the reviewer sees. Under
+`Rule Checks`, the built-in checker looks for repetition locally. With `Recent conversation`
+enabled, it can compare the draft with the same persona's recent replies. A report can add
+tokens to the review. Only the reviewer decides whether a pattern hurts the reply. Choose
+`None` to skip checks during review or select a workspace prose linter to send drafts to it.
 
 ## Expressions
 <!-- anchor: expressions -->
@@ -94,7 +98,7 @@ Members with Manage Server open `/expressions manage` to browse everything in th
 She does not use server emojis, stickers, or custom expressions in roleplay channels. To allow them
 in a channel, remove it from `Roleplay Channels` in `/config` > `Channels` > `Channel Rules`.
 
-### Your Server's Emojis and Stickers
+### Your server's emojis and stickers
 
 Run `/expressions initialize` and she looks at each emoji and sticker to learn when it fits. Ones
 added later show as uninitialized in `/expressions manage` until you run it again. To correct her,
@@ -112,6 +116,9 @@ website shows its preview card. That makes links good for jokes, like a hospital
 moment chat gets unhinged. Links must start with `https://`.
 
 Files can be PNG, JPEG, WebP, GIF, or MP4, up to 10 MB.
+
+A server can hold 20 files and 40 links by default. A Discord attachment link counts as a file,
+because she keeps a copy before Discord's link expires.
 
 Every persona can use a new custom expression. To keep one for specific personas, select it and use
 `Add Persona`. Removing the last persona from that list opens it to everyone again.

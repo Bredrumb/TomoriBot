@@ -191,11 +191,11 @@ Administra los modelos de IA predeterminados de este servidor.
 
 ## `/moderation`
 
-Administra permisos de miembros, lista negra, lista blanca de canales y roles, y ajustes de cuota.
+Administra los permisos de miembros, la lista negra y las cuotas de generación.
 
 | Comando | Resumen |
 |---|---|
-| `/moderation` | Administra permisos de miembros, lista negra, lista blanca de canales y roles, y ajustes de cuota. |
+| `/moderation` | Administra los permisos de miembros, la lista negra y las cuotas de generación. |
 
 ## `/novelai`
 

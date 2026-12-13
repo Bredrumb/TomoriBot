@@ -10,6 +10,9 @@ import {
   MessageFlags,
   type ModalSubmitInteraction,
 } from "discord.js";
+import type { StandardEmbedOptions } from "@/types/discord/embed";
+import { createStandardEmbed } from "@/utils/discord/embedHelper";
+import { logDiscordErrorNotice } from "@/utils/discord/ui/errorNotice";
 import {
   buildPersonaResultContainer,
   type PersonaResultButtonOptions,
@@ -59,41 +62,37 @@ export interface ImportNowCollectorParams {
   sourceInteraction: ModalSubmitInteraction | ChatInputCommandInteraction;
 }
 
-function buildImportErrorEmbed(
-  locale: string,
+function importErrorCopy(
   result: Exclude<Awaited<ReturnType<typeof importAlterPreset>>, { ok: true }>,
-): EmbedBuilder {
-  const embed = new EmbedBuilder().setColor(ColorCode.ERROR);
+): StandardEmbedOptions {
   switch (result.reason) {
     case "limit_reached":
-      return embed
-        .setTitle(localizedStatusTitle(locale, "commands.persona.import.alter_limit_title", ColorCode.ERROR))
-        .setDescription(
-          localizer(locale, "commands.persona.import.alter_limit_description", {
-            current: result.current,
-            max: result.max,
-          }),
-        );
+      return {
+        titleKey: "commands.persona.import.alter_limit_title",
+        descriptionKey: "commands.persona.import.alter_limit_description",
+        descriptionVars: { current: result.current, max: result.max },
+      };
     case "name_conflict":
-      return embed
-        .setTitle(localizedStatusTitle(locale, "commands.persona.import.alter_name_conflict_title", ColorCode.ERROR))
-        .setDescription(
-          localizer(locale, "commands.persona.import.alter_name_conflict_description", {
-            name: result.name,
-          }),
-        );
+      return {
+        titleKey: "commands.persona.import.alter_name_conflict_title",
+        descriptionKey: "commands.persona.import.alter_name_conflict_description",
+        descriptionVars: { name: result.name },
+      };
     case "no_main_persona":
-      return embed
-        .setTitle(localizedStatusTitle(locale, "general.errors.tomori_not_setup_title", ColorCode.ERROR))
-        .setDescription(localizer(locale, "general.errors.tomori_not_setup_description"));
+      return {
+        titleKey: "general.errors.tomori_not_setup_title",
+        descriptionKey: "general.errors.tomori_not_setup_description",
+      };
     case "config_failed":
-      return embed
-        .setTitle(localizedStatusTitle(locale, "general.errors.update_failed_title", ColorCode.ERROR))
-        .setDescription(localizer(locale, "general.errors.update_failed_description"));
+      return {
+        titleKey: "general.errors.update_failed_title",
+        descriptionKey: "general.errors.update_failed_description",
+      };
     default:
-      return embed
-        .setTitle(localizedStatusTitle(locale, "general.errors.unknown_error_title", ColorCode.ERROR))
-        .setDescription(localizer(locale, "general.errors.unknown_error_description"));
+      return {
+        titleKey: "general.errors.unknown_error_title",
+        descriptionKey: "general.errors.unknown_error_description",
+      };
   }
 }
 
@@ -123,16 +122,14 @@ export function attachImportNowCollector(params: ImportNowCollectorParams): void
     // Enforce ManageGuild here because the button message is public and anyone can click it.
     const hasPermission = interaction.memberPermissions?.has("ManageGuild") ?? false;
     if (!hasPermission) {
+      const options = {
+        titleKey: "commands.persona.import.no_permission_title",
+        descriptionKey: "commands.persona.import.no_permission_description",
+        color: ColorCode.ERROR,
+      };
       await interaction
-        .reply({
-          embeds: [
-            new EmbedBuilder()
-              .setColor(ColorCode.ERROR)
-              .setTitle(localizedStatusTitle(locale, "commands.persona.import.no_permission_title", ColorCode.ERROR))
-              .setDescription(localizer(locale, "commands.persona.import.no_permission_description")),
-          ],
-          flags: MessageFlags.Ephemeral,
-        })
+        .reply({ embeds: [createStandardEmbed(locale, options)], flags: MessageFlags.Ephemeral })
+        .then(() => logDiscordErrorNotice(locale, options, { interactionId: interaction.id }))
         .catch((error: unknown) => log.warn("Import Now: failed to send permission refusal", error as Error));
       return;
     }
@@ -175,8 +172,10 @@ export function attachImportNowCollector(params: ImportNowCollectorParams): void
 
     if (!result.ok) {
       consumed = false;
+      const options = { ...importErrorCopy(result), color: ColorCode.ERROR };
       await interaction
-        .followUp({ embeds: [buildImportErrorEmbed(locale, result)], flags: MessageFlags.Ephemeral })
+        .followUp({ embeds: [createStandardEmbed(locale, options)], flags: MessageFlags.Ephemeral })
+        .then(() => logDiscordErrorNotice(locale, options, { interactionId: interaction.id }))
         .catch((error: unknown) => log.warn("Import Now: failed to send error follow-up", error as Error));
       return;
     }

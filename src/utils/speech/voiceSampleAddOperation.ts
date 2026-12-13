@@ -1,4 +1,5 @@
 import { convertAudioWithFfmpeg } from "@/utils/audio/ffmpegConvert";
+import { encodeMonoPcm16Wav, MONO_PCM_WAV_HEADER_BYTES } from "@/utils/audio/monoPcmWav";
 import { parseBuffer } from "music-metadata";
 import { deleteVoiceSample, insertVoiceSample, updateVoiceSamplePath } from "@/utils/db/repositories/SpeechRepository";
 import { log } from "@/utils/misc/logger";
@@ -16,7 +17,6 @@ export const SPEECH_SAMPLE_MAX_DURATION_SECS = (() => {
 
 const VOICE_SAMPLE_RATE_HZ = 22050;
 const VOICE_SAMPLE_BYTES_PER_SECOND = VOICE_SAMPLE_RATE_HZ * 2;
-const WAV_HEADER_BYTES = 44;
 
 const ACCEPTED_MIME_TYPES = new Set([
   "audio/wav",
@@ -168,21 +168,7 @@ function mergeVoiceSampleClips(wavs: Buffer[]): Buffer {
     }
     throw new Error("Normalized WAV is missing audio");
   });
-  const bytes = audio.reduce((sum, clip) => sum + clip.length, 0);
-  const header = Buffer.alloc(WAV_HEADER_BYTES);
-  header.write("RIFF", 0);
-  header.writeUInt32LE(bytes + 36, 4);
-  header.write("WAVEfmt ", 8);
-  header.writeUInt32LE(16, 16);
-  header.writeUInt16LE(1, 20);
-  header.writeUInt16LE(1, 22);
-  header.writeUInt32LE(VOICE_SAMPLE_RATE_HZ, 24);
-  header.writeUInt32LE(VOICE_SAMPLE_BYTES_PER_SECOND, 28);
-  header.writeUInt16LE(2, 32);
-  header.writeUInt16LE(16, 34);
-  header.write("data", 36);
-  header.writeUInt32LE(bytes, 40);
-  return Buffer.concat([header, ...audio]);
+  return encodeMonoPcm16Wav(audio, VOICE_SAMPLE_RATE_HZ);
 }
 
 export async function addVoiceSampleAudio(
@@ -219,7 +205,7 @@ export async function addVoiceSampleAudio(
   let wavBuffer: Buffer;
   try {
     wavBuffer = wavs.length === 1 ? wavs[0] : mergeVoiceSampleClips(wavs);
-    if (wavs.length > 1) durationSecs = (wavBuffer.length - WAV_HEADER_BYTES) / VOICE_SAMPLE_BYTES_PER_SECOND;
+    if (wavs.length > 1) durationSecs = (wavBuffer.length - MONO_PCM_WAV_HEADER_BYTES) / VOICE_SAMPLE_BYTES_PER_SECOND;
   } catch {
     return { status: "normalization-failed" };
   }

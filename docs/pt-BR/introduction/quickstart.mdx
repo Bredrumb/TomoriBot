@@ -11,7 +11,7 @@ aiGenerated: false
 
 import { LinkButton, Aside, Tabs, TabItem } from "@astrojs/starlight/components";
 
-Este guia leva você do zero à sua primeira mensagem com a TomoriBot. O caminho mais fácil é convidar a instância pública pronta (veja a [Política de Privacidade](/pt-BR/legal/privacy-policy/)). Se você preferir usar hospedagem própria para sua própria instância, pule para [Hospedagem própria](#hospedagem-própria) no final.
+Este guia leva você do zero à sua primeira mensagem com a TomoriBot. O caminho mais fácil é convidar a instância pública pronta (veja a [Política de Privacidade](https://docs.tomoribot.app/pt-BR/legal/privacy-policy/)). Se você preferir usar hospedagem própria para sua própria instância, pule para [Hospedagem própria](#hospedagem-própria) no final.
 
 ## Use o Bot Hospedado
 
@@ -48,7 +48,7 @@ Nunca compartilhe sua chave de API com ninguém. Apenas forneça-a por meio dos 
 Execute `/setup`. Ele abre um painel de lista de verificação privado que só você pode operar. Trabalhe nos seus itens e, em seguida, pressione `Concluir Configuração`:
 
 - **Provedor de IA**: escolha `Provedor de IA (Recomendado)`, escolha seu provedor e cole a chave lá. Quem usa hospedagem própria pode escolher `Endpoint Personalizado` para registrar a conexão do seu endpoint e o modelo de texto. Em um servidor, `BYOK de Usuário` permite que cada membro forneça seu próprio provedor pessoal.
-- **Configurações Iniciais**: escolha uma persona inicial, um estilo de resposta, um fuso horário e o prompt de sistema padrão.
+- Em **Configurações Iniciais**, escolha uma persona, um estilo de resposta, o fuso horário, o prompt de sistema padrão e os recursos opcionais. A `Revisão de respostas` vem desativada porque revisar cada resposta leva mais tempo e consome mais tokens. Nas DMs, os resumos automáticos da memória de curto prazo também vêm desativados. Você pode mudar essas configurações depois em `/config`.
 - Políticas (apenas instâncias hospedadas): aceite os Termos de Serviço e a Política de Privacidade em um único modal.
 
 Nada é salvo enquanto você trabalha: o painel é um rascunho, `Concluir Configuração` é o que criptografa a chave, inicializa a configuração dela para o servidor e a deixa pronta para falar. `Cancelar` discarta o rascunho e um painel intocado expira por conta própria. Cada servidor mantém sua própria configuração independente.

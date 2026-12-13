@@ -37,6 +37,7 @@ import {
   withLinePrefix,
 } from "@/utils/discord/ui/panel";
 import { buildChannelScopeField } from "@/utils/discord/ui/channelScopeField";
+import { renderPersonaStmPreview, type PersonaStmView } from "@/utils/discord/ui/personaStm";
 import { DISCORD_MESSAGE_TEXT_DISPLAY_TOTAL_MAX, DISCORD_TEXT_INPUT_MAX } from "@/utils/discord/ui/componentsV2Limits";
 import { measureFormattedPanelTextLength, renderPanelContentBlock } from "@/utils/discord/ui/panelProse";
 import { safeSelectOptionText } from "@/utils/discord/ui/modals";
@@ -421,6 +422,7 @@ export interface MemoriesPanelRenderInput {
   lorebookEntries?: readonly LorebookEntryRow[];
   lorebookCounts?: ReadonlyMap<number | null, number> | null;
   stmEntries?: StmPanelEntry[];
+  stmView?: PersonaStmView & { personaId: number };
   stmCount?: number;
   memteachingEnabled?: boolean;
   canManage: boolean;
@@ -466,6 +468,95 @@ function buildRetryRow(
       },
     ],
   };
+}
+
+function buildPersonaPicker(input: MemoriesPanelRenderInput, selectedPersonaId: number): ComponentInContainerData[] {
+  const { locale, personas, page, category } = input;
+  const entries = personas.filter((persona) => persona.persona_id);
+  const selectedIndex = entries.findIndex((persona) => persona.persona_id === selectedPersonaId);
+  const requestedRange = page.kind === "documents" || page.kind === "main" ? page.personaRangeIndex : undefined;
+  const range = resolveRangeSelection(
+    entries,
+    requestedRange ?? Math.floor(selectedIndex / PERSONA_SELECT_MAX_OPTIONS),
+    PERSONA_SELECT_MAX_OPTIONS,
+  );
+  if (!range.visibleItems.length) return [];
+
+  const options: SelectMenuComponentOptionData[] = range.visibleItems.map((persona) => {
+    const personaId = persona.persona_id as number;
+    const option = {
+      label: safeSelectOptionText(persona.persona_nickname, 100),
+      value: String(personaId),
+      default: personaId === selectedPersonaId,
+    };
+    if (category === "stm") return option;
+    const count = input.documentCountsByPersona?.get(personaId) ?? 0;
+    const hasHistory = input.eligibleHistoryPersonaIds?.has(personaId) ?? false;
+    return {
+      ...option,
+      description: safeSelectOptionText(
+        count === 0
+          ? localizer(locale, "commands.memories.document_persona_empty")
+          : localizer(
+              locale,
+              hasHistory
+                ? count === 1
+                  ? "commands.memories.document_persona_count_one_history"
+                  : "commands.memories.document_persona_count_history"
+                : count === 1
+                  ? "commands.memories.document_persona_count_one"
+                  : "commands.memories.document_persona_count",
+              { count },
+            ),
+        100,
+      ),
+    };
+  });
+  const disabled = input.readStatus !== "fresh";
+  const rows: ComponentInContainerData[] = [
+    {
+      type: ComponentType.ActionRow,
+      components: [
+        {
+          type: ComponentType.StringSelect,
+          customId: buildMemoriesRouteId({
+            action: category === "stm" ? "stm-persona-select" : "document-persona-select",
+            locale,
+            personaId: selectedPersonaId,
+          }),
+          placeholder:
+            category === "stm"
+              ? safeSelectOptionText(
+                  entries[selectedIndex]?.persona_nickname ??
+                    localizer(locale, "commands.memories.persona_select_placeholder"),
+                  150,
+                )
+              : localizer(locale, "commands.memories.document_persona_placeholder"),
+          options,
+          disabled,
+        },
+      ],
+    },
+  ];
+  const paginationRow = buildPaginationRow({
+    locale,
+    rangeIndex: range.rangeIndex,
+    rangeCount: range.rangeCount,
+    namespace: MEMORIES_ROUTE_NAMESPACE,
+    version: MEMORIES_ROUTE_VERSION,
+    disabled,
+    buildSegments: {
+      page: (rangeIndex) =>
+        buildMemoriesRouteSegments({
+          action: category === "stm" ? "stm-persona-page" : "document-persona-page",
+          locale,
+          personaId: selectedPersonaId,
+          rangeIndex,
+        }),
+    },
+  });
+  if (paginationRow) rows.push(paginationRow);
+  return rows;
 }
 
 export function buildMemoriesPanelPayload(input: MemoriesPanelRenderInput): MemoriesPanelPayload {
@@ -926,83 +1017,7 @@ ${localizer(locale, "commands.memories.documents_description")}`,
       ),
     );
 
-    if (repositoryPersonaId !== null) {
-      const personaEntries = input.personas.filter((persona) => persona.persona_id);
-      const selectedPersonaPosition = personaEntries.findIndex((persona) => persona.persona_id === selectedPersonaId);
-      const requestedPersonaRangeIndex = page.kind === "documents" ? page.personaRangeIndex : undefined;
-      const personaRangeIndex =
-        requestedPersonaRangeIndex ??
-        (selectedPersonaPosition >= 0 ? Math.floor(selectedPersonaPosition / PERSONA_SELECT_MAX_OPTIONS) : 0);
-      const personaRangeSelection = resolveRangeSelection(
-        personaEntries,
-        personaRangeIndex,
-        PERSONA_SELECT_MAX_OPTIONS,
-      );
-      const personaOptions: SelectMenuComponentOptionData[] = personaRangeSelection.visibleItems.map((persona) => {
-        const personaId = persona.persona_id ?? 0;
-        const count = input.documentCountsByPersona?.get(personaId) ?? 0;
-        const hasHistory = input.eligibleHistoryPersonaIds?.has(personaId) ?? false;
-        return {
-          label: safeSelectOptionText(persona.persona_nickname, 100),
-          value: String(personaId),
-          description: safeSelectOptionText(
-            count === 0
-              ? localizer(locale, "commands.memories.document_persona_empty")
-              : localizer(
-                  locale,
-                  hasHistory
-                    ? count === 1
-                      ? "commands.memories.document_persona_count_one_history"
-                      : "commands.memories.document_persona_count_history"
-                    : count === 1
-                      ? "commands.memories.document_persona_count_one"
-                      : "commands.memories.document_persona_count",
-                  { count },
-                ),
-            100,
-          ),
-          default: personaId === repositoryPersonaId,
-        };
-      });
-      if (personaOptions.length > 0) {
-        components.push({
-          type: ComponentType.ActionRow,
-          components: [
-            {
-              type: ComponentType.StringSelect,
-              customId: buildMemoriesRouteId({
-                action: "document-persona-select",
-                locale,
-                personaId: repositoryPersonaId,
-              }),
-              placeholder: localizer(locale, "commands.memories.document_persona_placeholder"),
-              options: personaOptions,
-              disabled: writesDisabled,
-            },
-          ],
-        });
-      }
-      const personaPaginationRow = buildPaginationRow({
-        locale,
-        rangeIndex: personaRangeSelection.rangeIndex,
-        rangeCount: personaRangeSelection.rangeCount,
-        namespace: MEMORIES_ROUTE_NAMESPACE,
-        version: MEMORIES_ROUTE_VERSION,
-        disabled: writesDisabled,
-        buildSegments: {
-          page: (rangeIndex) =>
-            buildMemoriesRouteSegments({
-              action: "document-persona-page",
-              locale,
-              personaId: selectedPersonaId,
-              rangeIndex,
-            }),
-        },
-      });
-      if (personaPaginationRow) {
-        components.push(personaPaginationRow);
-      }
-    }
+    if (repositoryPersonaId !== null) components.push(...buildPersonaPicker(input, repositoryPersonaId));
 
     // Omit the Section thumbnail for serverwide documents because serverwide scopes have no persona avatar.
     components.push(
@@ -1369,16 +1384,58 @@ ${localizer(locale, "commands.memories.documents_description")}`,
       }),
     );
   } else if (category === "stm") {
-    components.push({
-      type: ComponentType.TextDisplay,
-      content: `### ${localizer(locale, "commands.memories.stm_title")}`,
-    });
+    const view = canManage ? input.stmView : undefined;
+    if (view) {
+      components.push(
+        { type: ComponentType.TextDisplay, content: localizer(locale, "commands.memories.persona_select_placeholder") },
+        ...buildPersonaPicker(input, view.personaId),
+      );
+    }
+    components.push(
+      buildOptionalThumbnailSection(
+        {
+          type: ComponentType.TextDisplay,
+          content: `### ${localizer(locale, "commands.memories.stm_title")}`,
+        },
+        view ? selectedPersonaAvatarUrl : null,
+      ),
+    );
     if (!canManage) {
       components.push({
         type: ComponentType.TextDisplay,
         content: withLinePrefix("> ", localizer(locale, "commands.memories.stm_manager_only")),
       });
     } else {
+      if (view) {
+        const channel = view.channelId
+          ? localizer(locale, "commands.config.panel.stm_active_channel", { channel: `<#${view.channelId}>` })
+          : localizer(locale, "commands.config.panel.stm_no_channel");
+        components.push(
+          {
+            type: ComponentType.TextDisplay,
+            content: `${input.channelScopeAvailable ? `> ${channel}\n` : ""}${renderPersonaStmPreview(locale, view)}`,
+          },
+          {
+            type: ComponentType.ActionRow,
+            components: [
+              {
+                type: ComponentType.Button,
+                style: ButtonStyle.Secondary,
+                customId: buildMemoriesRouteId({ action: "stm-edit-open", locale, personaId: view.personaId }),
+                label: localizer(locale, "commands.config.panel.stm_edit_button"),
+                disabled: writesDisabled || !view.channelId,
+              },
+            ],
+          },
+        );
+      } else {
+        components.push({
+          type: ComponentType.TextDisplay,
+          content: localizer(locale, "commands.memories.no_personas"),
+        });
+      }
+      if (input.channelScopeAvailable === false) return buildPayload(components, receipt);
+      if (view) components.push({ type: ComponentType.Separator, divider: true, spacing: 1 });
       const count = input.stmCount ?? 0;
       if (count === 0) {
         components.push({

@@ -45,8 +45,7 @@ async function buildVerbatimToolDefinitionsJson(
       sees_youtube: tomoriState.llm.sees_youtube,
       supports_structoutput: tomoriState.llm.supports_structoutput,
     },
-    diffusion_model_id: tomoriState.config.diffusion_model_id,
-    nai_diffusion_model_id: tomoriState.config.nai_diffusion_model_id,
+    imageToolState: streamContext?.imageToolState ?? { userId: userId ?? null },
     video_model_id: tomoriState.config.video_model_id,
     config: {
       emoji_usage_enabled: tomoriState.config.emoji_usage_enabled,

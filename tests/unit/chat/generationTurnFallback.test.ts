@@ -24,6 +24,7 @@ import * as realNovelaiSubscriptionCache from "@/utils/cache/novelaiSubscription
 import * as realOpenrouterCapabilityCache from "@/utils/cache/openrouterCapabilityCache";
 import * as realToolLoop from "@/utils/chat/toolLoop";
 import * as toolProgressNotice from "@/utils/discord/toolProgressNotice";
+import * as fallbackModelNotice from "@/utils/discord/fallbackModelNotice";
 import * as realStreamOrchestrator from "@/utils/discord/streamOrchestrator";
 import * as realPersonalProviderRuntime from "@/utils/provider/personalProviderRuntime";
 import * as realProviderFactory from "@/utils/provider/providerFactory";
@@ -1067,6 +1068,70 @@ describe("runGenerationTurn fallback behavior", () => {
     }
   });
 
+  it("lists every failed model with recovery tips in the log channel once per cooldown when a turn that hides its errors fails", async () => {
+    const routeHiddenNotice = spyOn(toolProgressNotice, "routeHiddenToolNotice")
+      .mockResolvedValueOnce(false)
+      .mockResolvedValue(true);
+    const describeFailure = spyOn(fallbackModelNotice, "describeSilentFailure");
+    try {
+      const { runGenerationTurn } = await import("@/utils/chat/generationTurn");
+      const runFailedTurn = async (shouldSurfaceUserErrors: boolean) => {
+        const context = makeContext(makeLlm(1, "primary-model"), makeLlm(2, "fallback-model"));
+        context.currentPersona.server_id = 301;
+        context.shouldSurfaceUserErrors = shouldSurfaceUserErrors;
+        queuedResults.push(personalRouteFailure(), personalRouteFailure());
+        await runGenerationTurn(context, collectingSink());
+      };
+
+      await runFailedTurn(true);
+      expect(routeHiddenNotice).not.toHaveBeenCalled();
+
+      for (let turn = 0; turn < 3; turn++) await runFailedTurn(false);
+      expect(routeHiddenNotice).toHaveBeenCalledTimes(2);
+      for (const [, options] of routeHiddenNotice.mock.calls) {
+        expect(options).toMatchObject({ titleKey: "genai.silent_failure_title", configHint: false });
+        expect(options.tipKeys).toContain("genai.tips.wait_and_retry");
+        expect(options.restrictedDetail).toBeDefined();
+      }
+      expect(describeFailure).toHaveBeenCalledTimes(2);
+      for (const [, failures] of describeFailure.mock.calls) {
+        expect(failures.map((failure) => failure.modelCodename)).toEqual(["primary-model", "fallback-model"]);
+      }
+    } finally {
+      routeHiddenNotice.mockRestore();
+      describeFailure.mockRestore();
+    }
+  });
+
+  it("gives a log-channel notice for a timed-out chain the same tips as the direct timeout notice", async () => {
+    const routeHiddenNotice = spyOn(toolProgressNotice, "routeHiddenToolNotice").mockResolvedValue(true);
+    const providerInfo = spyOn(fakeProvider, "getInfo").mockReturnValue({ name: "nvidia" });
+    try {
+      const { runGenerationTurn } = await import("@/utils/chat/generationTurn");
+      const context = makeContext(makeLlm(1, "primary-model"), makeLlm(2, "fallback-model"));
+      context.currentPersona.server_id = 302;
+      context.shouldSurfaceUserErrors = false;
+      for (let attempt = 0; attempt < 2; attempt++) {
+        queuedResults.push({
+          status: "timeout",
+          streamResults: [{ status: "timeout", data: new Error("SDK_CALL_TIMEOUT: provider call timed out.") }],
+          personaResponses: [],
+        });
+      }
+
+      await runGenerationTurn(context, collectingSink());
+
+      expect(routeHiddenNotice).toHaveBeenCalledTimes(1);
+      expect(routeHiddenNotice.mock.calls[0]?.[1].tipKeys).toEqual(
+        realToolLoop.streamTimeoutTipKeys("nvidia", context.textCredentialSource),
+      );
+      expect(routeHiddenNotice.mock.calls[0]?.[1].tipKeys).not.toEqual([]);
+    } finally {
+      routeHiddenNotice.mockRestore();
+      providerInfo.mockRestore();
+    }
+  });
+
   it("retries an interrupted stream once on the same key, continuing the posted text", async () => {
     const context = makeContext(makeLlm(1, "primary-model"), makeLlm(2, "unused"));
     context.tomoriState.fallback_chain = [];
@@ -1168,7 +1233,7 @@ describe("runGenerationTurn fallback behavior", () => {
     const context = makeContext(primaryModel, makeLlm(2, "unused-fallback"));
     context.currentPersona.config.custom_num_ctx = 32_768;
     const endpoint = customEndpointSchema.parse({
-      extra_config: {},
+      extra_config: { text_request_format: "responses" },
       custom_endpoint_id: 5,
       connection_id: 42,
       server_id: null,
@@ -1186,7 +1251,8 @@ describe("runGenerationTurn fallback behavior", () => {
       supports_structoutput: false,
       strict_role_alternation: false,
       supports_prefix_completion: false,
-      supports_assistant_prefill: false,
+      supports_assistant_prefill: true,
+      verbatim_tool_calling: true,
     });
     context.currentPersona.fallback_chain = [{ kind: "custom_endpoint", endpoint }];
     context.textCredentialSource = "personal";
@@ -1198,20 +1264,31 @@ describe("runGenerationTurn fallback behavior", () => {
         streamResults: [{ status: "error", data: { type: "rate_limit", code: "429", message: "rate limited" } }],
         personaResponses: [],
       },
-      {
-        status: "completed",
-        streamResults: [{ status: "completed", accumulatedText: "ok" }],
-        personaResponses: [{ personaName: "Tomori", text: "ok", personaId: 10, personaLineageId: 100 }],
+      async ({ tomoriState }) => {
+        expect(tomoriState.llm).toMatchObject({ supports_assistant_prefill: false, verbatim_tool_calling: false });
+        return successfulReply();
       },
     );
-    const sink: ChatResponseSink = {
-      emitStreamResult: async () => undefined,
-      emitError: async () => undefined,
-      finalize: async () => undefined,
-    };
-
-    const { runGenerationTurn } = await import("@/utils/chat/generationTurn");
-    await runGenerationTurn(context, sink);
+    const { CustomProvider } = await import("@/providers/custom/customProvider");
+    const lookup = spyOn(realRepositories.llmProviderRepo, "loadCustomEndpointByConnection").mockImplementation(
+      async (connection, capability, id) => (connection === 42 && capability === "text" && id === 9 ? endpoint : null),
+    );
+    const createConfig = fakeProvider.createConfig;
+    const config = spyOn(fakeProvider, "createConfig").mockImplementation((state, key) =>
+      state.llm.llm_provider === "custom:42" ? new CustomProvider().createConfig(state, key) : createConfig(state, key),
+    );
+    try {
+      const { runGenerationTurn } = await import("@/utils/chat/generationTurn");
+      const result = await runGenerationTurn(context, collectingSink());
+      expect(result.answeringAttempt).toMatchObject({
+        credentialSource: "personal",
+        providerConfig: { model: "personal-fallback", textRequestFormat: "responses" },
+        endpointUrl: endpoint.endpoint_url,
+      });
+    } finally {
+      lookup.mockRestore();
+      config.mockRestore();
+    }
 
     expect(toolLoopCalls.map(({ model, numCtx }) => ({ model, numCtx }))).toEqual([
       { model: "primary-model", numCtx: 32_768 },
@@ -1434,6 +1511,7 @@ describe("runGenerationTurn fallback behavior", () => {
     const createConfig = fakeProvider.createConfig;
     const config = spyOn(fakeProvider, "createConfig").mockImplementation(async (state, apiKey) => ({
       ...(await createConfig(state, apiKey)),
+      textRequestFormat: "responses",
       endpointUrl,
     }));
     try {
@@ -1444,7 +1522,7 @@ describe("runGenerationTurn fallback behavior", () => {
       expect(context.tomoriState.config.custom_endpoint_url).toBeFalsy();
       expect(result.answeringAttempt).toMatchObject({
         credentialSource: "personal",
-        providerConfig: { apiKey: "personal-key", model: "personal-custom" },
+        providerConfig: { apiKey: "personal-key", model: "personal-custom", textRequestFormat: "responses" },
         endpointUrl,
       });
     } finally {

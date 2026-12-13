@@ -47,6 +47,7 @@ import {
 import { setCachedVoiceTranscript } from "@/utils/audio/voiceTranscriptCache";
 import { generateVoiceMessageMetadata } from "@/utils/audio/voiceMessageMetadata";
 import { isChatterboxEndpoint } from "@/providers/custom/styles/ttsCloningAdapter";
+import { readSpeechEndpointSettings } from "@/utils/provider/customSpeechEndpointSettings";
 import {
   hostedSpeechScriptMarkup,
   isElevenLabsTarget,
@@ -65,6 +66,7 @@ import {
   validateVoiceSampleUpload,
 } from "@/utils/speech/voiceSampleAddOperation";
 import {
+  requiresVoiceCloneTranscript,
   resolveVoiceSourceCapabilities,
   resolveVoiceSourceCandidates,
   selectDefaultVoiceSource,
@@ -218,12 +220,12 @@ function resolveExpressivenessBackend(input: {
   return null;
 }
 
-async function resolvePersonaSampleName(persona: TomoriState): Promise<string | null> {
+async function resolvePersonaSample(persona: TomoriState) {
   const sampleId = persona.speech_voice_sample_id ?? null;
   if (!sampleId) return null;
 
   const samples = await loadVoiceSamples(persona.server_id);
-  return samples.find((sample) => sample.sample_id === sampleId)?.name ?? null;
+  return samples.find((sample) => sample.sample_id === sampleId) ?? null;
 }
 
 function resolveSourceDisplayText(input: {
@@ -469,12 +471,16 @@ export async function execute(
   }
 
   const typedDesignPrompt = interaction.options.getString("voice_design");
-  const personaSampleName = await resolvePersonaSampleName(persona);
+  const personalEndpoint = modelSelection?.kind === "speech-endpoint" && modelSelection.source === "personal";
+  const personaSample = personalEndpoint ? null : await resolvePersonaSample(persona);
+  const personaSampleName = personaSample?.name ?? null;
+  const referenceTranscriptRequired = requiresVoiceCloneTranscript(speechTargetSource(targets.clone));
   const candidateInput = {
     targets: { design: speechTargetSource(targets.design), clone: speechTargetSource(targets.clone) },
     elevenLabsAvailable: Boolean(targets.elevenLabs),
-    persona,
+    persona: personalEndpoint ? {} : persona,
     personaSampleName,
+    personaSampleRefText: personaSample?.ref_text,
     uploadFilename: uploadAttachment?.name ?? null,
     typedDesignPrompt,
   };
@@ -540,8 +546,12 @@ export async function execute(
     if (!interaction.replied && !interaction.deferred) await interaction.deferReply({ flags: MessageFlags.Ephemeral });
     await replyInfoEmbed(interaction, locale, {
       titleKey: "commands.generate.voice-message.no_voice_source_title",
-      descriptionKey: "commands.generate.voice-message.no_voice_source_description",
-      tipKeys: await recoveryTips("server"),
+      descriptionKey: personalEndpoint
+        ? "commands.generate.voice-message.personal_endpoint_source_description"
+        : referenceTranscriptRequired && personaSample && !personaSample.ref_text?.trim()
+          ? "commands.generate.voice-message.breeze_transcript_required_description"
+          : "commands.generate.voice-message.no_voice_source_description",
+      tipKeys: personalEndpoint ? undefined : await recoveryTips("server"),
       color: ColorCode.ERROR,
       flags: MessageFlags.Ephemeral,
     });
@@ -570,13 +580,18 @@ export async function execute(
       scriptMarkup:
         speechEndpoint?.kind === "hosted-model"
           ? hostedSpeechScriptMarkup(speechEndpoint)
-          : (effectiveEndpoint?.extra_config.script_markup as string | undefined),
+          : effectiveEndpoint?.api_style === "breeze-tts-2"
+            ? "breeze"
+            : effectiveEndpoint
+              ? readSpeechEndpointSettings(effectiveEndpoint).scriptMarkup
+              : undefined,
       // Requires a design-shaped candidate rather than a design-capable endpoint, because an auto endpoint with only
       // clone candidates would render Delivery Direction only for the dispatcher to drop it.
       designShapeAvailable: anyDesignShape,
       cloneInstructionsAvailable,
       zonosMood: supportsZonosMoodSteering(targets.clone?.endpoint),
       uploadShapeSelected: defaultSource?.id === "upload",
+      referenceTranscriptRequired,
       expressiveness,
       chatterboxDefaults: {
         cfgWeight: mainPersona.config.chatterbox_cfg_weight ?? 0.5,
@@ -646,7 +661,11 @@ export async function execute(
         ...candidateInput,
         targets: { design: speechTargetSource(freshTargets.design), clone: speechTargetSource(freshTargets.clone) },
         elevenLabsAvailable: Boolean(freshTargets.elevenLabs),
-        persona: freshPersona,
+        persona: personalEndpoint ? {} : freshPersona,
+        personaSampleRefText:
+          !personalEndpoint && requiresVoiceCloneTranscript(speechTargetSource(freshTargets.clone))
+            ? (await resolvePersonaSample(freshPersona))?.ref_text
+            : undefined,
       })
     : [];
   const selectedSource = freshCandidates.find((candidate) => candidate.id === selectedSourceId);
@@ -829,9 +848,11 @@ export async function execute(
             descriptionKey:
               synthesisResult.errorKind === "output_too_large"
                 ? "commands.generate.voice-message.output_too_large_description"
-                : isElevenLabsVoiceFailure(synthesisResult.errorKind)
-                  ? elevenLabsVoiceErrorKey(synthesisResult.errorKind)
-                  : "commands.generate.voice-message.synthesis_failed_description",
+                : synthesisResult.errorKind === "reference_transcript_required"
+                  ? "commands.generate.voice-message.breeze_transcript_required_description"
+                  : isElevenLabsVoiceFailure(synthesisResult.errorKind)
+                    ? elevenLabsVoiceErrorKey(synthesisResult.errorKind)
+                    : "commands.generate.voice-message.synthesis_failed_description",
             descriptionVars: { error: synthesisResult.details ?? "unknown error" },
             color: ColorCode.ERROR,
             tipKeys: await recoveryTips(

@@ -299,7 +299,8 @@ export class DanbooruSearchPostsTool extends BaseTool {
       tags: {
         type: "array",
         items: { type: "string" },
-        description: "Use the 1 or 2 most specific tags. Verify uncertain tags with danbooru_search_tags.",
+        description:
+          "Use the 1 or 2 most specific tags. For one character with no second tag needed, add solo. Verify uncertain tags with danbooru_search_tags.",
       },
       rating: {
         type: "array",

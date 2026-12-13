@@ -222,6 +222,8 @@ O TomoriBot o tratará como um novo usuário a partir de sua próxima mensagem.`
       routing_text: `Texto`,
       routing_vision: `Visão`,
       routing_embedding: `Embedding`,
+      image_models_description:
+        "Uso os modelos marcados com suas chaves. Desmarque todos para usar os do servidor quando permitido.",
       routing_image_standard: `Imagem Padrão`,
       routing_image_nai: `Imagem NovelAI`,
       routing_video: `Vídeo`,

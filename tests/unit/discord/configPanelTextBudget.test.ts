@@ -3,6 +3,7 @@ import { beforeAll, describe, expect, it } from "bun:test";
 import { ChannelType, ComponentType, type ActionRowData, type ButtonComponentData } from "discord.js";
 import type { LlmRow, NaiPresetRow, SavedProviderConfigRow, TomoriState, VoiceSampleRow } from "@/types/db/schema";
 import { serverStmConfigSchema } from "@/types/db/schema";
+import { IMAGE_STYLE_LENGTHS, IMAGE_STYLE_LIMIT } from "@/types/imageStyleSnippet";
 import type { PanelReadStatus } from "@/types/discord/panel";
 import type { BlocklistChannelTarget, ChecklistChannelTarget } from "@/utils/discord/channelChecklistManager";
 import type { ConfigActor } from "@/utils/discord/interactions/configPermissionPolicy";
@@ -343,6 +344,7 @@ function makeSwitchModelsView(
     }),
     channelOverrides: [],
     personaOverrides: [],
+    imageModels: { total: 51, enabled: Number(slotState("image") || slotState("nai-image")) },
     imageGenerationEnabled,
     videoGenerationEnabled,
     speechCapabilityEnabled: true,
@@ -396,6 +398,7 @@ function makeExplicitSlotView(
     ),
     channelOverrides: [],
     personaOverrides: [],
+    imageModels: { total: 51, enabled: Number(slotState("image") || slotState("nai-image")) },
     imageGenerationEnabled,
     videoGenerationEnabled,
     speechCapabilityEnabled,
@@ -815,6 +818,12 @@ describe("config page text budgeting at stored maxima", () => {
           selectedPersonaId: 55,
           readStatus: "fresh",
           imageGenerationView: {
+            styles: Array.from({ length: IMAGE_STYLE_LIMIT }, (_, i) => ({
+              name: String(i).padStart(IMAGE_STYLE_LENGTHS.name, "a"),
+              purpose: "p".repeat(IMAGE_STYLE_LENGTHS.purpose),
+              prompt: "x".repeat(IMAGE_STYLE_LENGTHS.prompt),
+            })),
+            styleFingerprint: "abcd1234",
             positiveTags: MAX_MODAL_IMAGE_TAGS,
             negativeTags: MAX_MODAL_IMAGE_TAGS,
             sampler: "k_euler_ancestral",
@@ -1281,11 +1290,11 @@ describe("Persona Advanced and Overrides component budgeting", () => {
     }
   });
 
-  it("keeps Overrides at 30 components with a receipt and rejects an extra row", () => {
+  it("keeps Overrides at 31 components with a receipt and rejects an extra row", () => {
     const payload = buildSplitPayload("overrides", true);
     const validation = validateComponentsV2MessageLimits(payload);
     expect(validation.valid, JSON.stringify(validation.violations)).toBe(true);
-    expect(countRenderedComponents(payload)).toBe(30);
+    expect(countRenderedComponents(payload)).toBe(31);
     const payloadWithExtraRow = {
       ...payload,
       components: [
@@ -1303,7 +1312,7 @@ describe("Persona Advanced and Overrides component budgeting", () => {
         },
       ],
     };
-    expect(countRenderedComponents(payloadWithExtraRow)).toBeGreaterThan(30);
+    expect(countRenderedComponents(payloadWithExtraRow)).toBeGreaterThan(31);
   });
 
   for (const page of ["advanced", "overrides"] as const) {
@@ -2902,6 +2911,8 @@ describe("config pages for a workspace with nothing configured", () => {
         hasFallbacks: false,
       },
       imageGenerationView: {
+        styles: [],
+        styleFingerprint: "abcd1234",
         positiveTags: [],
         negativeTags: [],
         sampler: "",

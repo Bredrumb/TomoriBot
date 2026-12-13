@@ -4,7 +4,7 @@ sidebar:
   order: 1
 ---
 
-TomoriBot被召喚時會回應。本頁介紹了她的觸發方式、如何透過自動觸發啟用免持聊天，以及如何透過故意觸發模式防止意外啟動。
+TomoriBot被召喚時會回應。
 
 ## 如何觸發她
 <!-- anchor: how-to-trigger-her -->
@@ -37,7 +37,8 @@ TomoriBot被召喚時會回應。本頁介紹了她的觸發方式、如何透�
 ### 管理觸發詞
 <!-- anchor: managing-trigger-words -->
 
-伺服器管理員使用`/config` > `人格` > 觸發器來新增或刪除活動人格的觸發詞。沒有管理伺服器的成員可以以唯讀模式查看現有觸發器。
+伺服器管理員使用`/config` > `人格` > `觸發`來新增或移除特定人格的觸發詞。「存取限制」區塊會顯示哪些頻道和身分組能觸發所選人格。
+如需變更這些限制，請前往`/config` > `行為` > [觸發權限](/features/setup-administration/server-moderation/#trigger-access)。
 
 ## 表情符號與回應
 <!-- anchor: expressions--reactions -->

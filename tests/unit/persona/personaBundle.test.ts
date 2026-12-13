@@ -5,14 +5,21 @@ import sharp from "sharp";
 import { personaSpriteSchema } from "@/types/db/schema";
 import { PRESET_EXPORT_VERSION, type PresetExport } from "@/types/preset/presetExport";
 import { buildPersonaBundle, readPersonaBundle, optimizeBundleImage } from "@/utils/persona/personaBundleArchive";
-import { exportPersonaBundle, restorePersonaBundleAssets } from "@/utils/persona/personaBundleOperations";
-import { personaRepository, personaSpriteRepository } from "@/utils/db/repositories";
+import { personaRepository, personaSpriteRepository, serverRepository } from "@/utils/db/repositories";
+import { ExpressionWriteError } from "@/utils/db/repositories/ServerRepository";
+import * as expressionMedia from "@/utils/storage/expressionMedia";
+import {
+  exportPersonaBundle,
+  restorePersonaBundleAssets,
+  restorePersonaBundleExpressions,
+} from "@/utils/persona/personaBundleOperations";
 import * as speechRepository from "@/utils/db/repositories/SpeechRepository";
 import { log } from "@/utils/misc/logger";
 import * as avatarStorage from "@/utils/storage/avatarStorage";
 import * as charrefStorage from "@/utils/storage/charrefStorage";
 import * as voiceStorage from "@/utils/storage/voiceSampleStorage";
-import { createPersona } from "../../helpers/fixtures";
+import { EmotionKey } from "@/types/misc/emotions";
+import { createCustomExpression, createPersona } from "../../helpers/fixtures";
 
 const persona = createPersona({ persona_id: 7, persona_nickname: "Mirri", char_ref_url: null });
 const sprite = personaSpriteSchema.parse({
@@ -35,6 +42,12 @@ const preset: PresetExport = {
     trigger_words: ["Mirri"],
     char_ref_url: "data/charrefs/source.png",
   },
+};
+const bundledExpression = {
+  name: "Wave custom",
+  description: "Use when greeting someone.",
+  emotion_key: EmotionKey.JOY,
+  link: "https://example.com/wave.gif",
 };
 const restores: Array<() => void> = [];
 afterEach(() => {
@@ -72,6 +85,7 @@ async function archive(): Promise<Buffer> {
     sprites: [{ sprite, pngBuffer: image }],
     characterReference: image,
     voice: { name: "Mirri", ref_text: "星空", buffer: wav(), durationMs: 1000 },
+    customExpressions: [bundledExpression],
   });
 }
 
@@ -127,7 +141,17 @@ describe("persona bundles", () => {
     );
     expect(bundle.voice).toMatchObject({ name: "Mirri", ref_text: "星空", durationMs: 1000 });
     expect(bundle.voice?.buffer.subarray(0, 4).toString()).toBe("RIFF");
+    expect(bundle.customExpressions).toEqual([bundledExpression]);
     expect(preset.data.char_ref_url).not.toBeNull();
+  });
+
+  it("reads bundles written before custom expressions were bundled", async () => {
+    const zip = await JSZip.loadAsync(await archive());
+    const manifest = JSON.parse(await (zip.file("manifest.json")?.async("string") ?? "{}"));
+    delete manifest.custom_expressions;
+    zip.file("manifest.json", JSON.stringify(manifest));
+    const bundle = await readPersonaBundle(await zip.generateAsync({ type: "nodebuffer" }));
+    expect(bundle.customExpressions).toEqual([]);
   });
 
   it("resizes oversized image copies while preserving transparency and the source bytes", async () => {
@@ -174,13 +198,39 @@ describe("persona bundles", () => {
     });
     const audio = spyOn(voiceStorage, "loadStoredVoiceSampleBuffer").mockResolvedValue(wav());
     const loadImage = spyOn(avatarStorage, "loadStoredPersonaAvatarBuffer").mockResolvedValue(null);
+    const link = (id: number, overrides: Parameters<typeof createCustomExpression>[0]) =>
+      createCustomExpression({
+        custom_expression_id: `00000000-0000-4000-8000-${String(id).padStart(12, "0")}`,
+        name: `Expression ${id}`,
+        original_link: `https://example.com/${id}.gif`,
+        ...overrides,
+      });
+    const customs = spyOn(serverRepository, "loadCustomExpressions").mockResolvedValue([
+      link(1, { restricted: true, persona_ids: [persona.persona_id ?? 0, 99] }),
+      link(2, { restricted: false }),
+      link(3, { restricted: true, persona_ids: [99] }),
+      link(4, {
+        restricted: true,
+        persona_ids: [persona.persona_id ?? 0],
+        source_kind: "upload",
+        delivery_kind: "stored",
+        original_link: null,
+        storage_reference: "custom-expressions/1/4/file.png",
+        mime_type: "image/png",
+        extension: "png",
+        byte_size: 100,
+      }),
+    ]);
     restores.push(
+      () => customs.mockRestore(),
       () => list.mockRestore(),
       () => sample.mockRestore(),
       () => audio.mockRestore(),
       () => loadImage.mockRestore(),
     );
-    expect((await readPersonaBundle(await exportPersonaBundle({ persona, preset, avatar: image }))).voice).toBeNull();
+    const exported = await readPersonaBundle(await exportPersonaBundle({ persona, preset, avatar: image }));
+    expect(exported.voice).toBeNull();
+    expect(exported.customExpressions.map((expression) => expression.link)).toEqual(["https://example.com/1.gif"]);
     expect(sample).not.toHaveBeenCalled();
     const input = { persona: { ...persona, speech_voice_sample_id: 11 }, preset, avatar: image };
     expect((await readPersonaBundle(await exportPersonaBundle(input))).voice?.ref_text).toBe("Hello");
@@ -265,6 +315,7 @@ describe("persona bundles", () => {
       sprites: [],
       characterReference: null,
       voice: { name: "Mirri", ref_text: null, buffer: wav(), durationMs: 1000 },
+      customExpressions: [],
     };
     const audioPath = `data/voice-samples/${persona.server_id}/22.wav`;
     const unavailable = new Error("Database unavailable");
@@ -285,5 +336,65 @@ describe("persona bundles", () => {
     if (published) expect(deleteAudio).not.toHaveBeenCalled();
     else expect(deleteAudio).toHaveBeenCalledWith(audioPath);
     expect(warn.mock.calls.some(([, error]) => error === unavailable)).toBe(true);
+  });
+
+  it("restores bundled links limited to the persona, renaming clashes, reusing matches, and skipping the rest", async () => {
+    const personaId = persona.persona_id ?? 0;
+    const existing = [
+      createCustomExpression({ name: "Wave custom", original_link: "https://example.com/other.gif" }),
+      createCustomExpression({
+        custom_expression_id: "00000000-0000-4000-8000-000000000002",
+        name: "Shared",
+        name_key: "shared",
+        original_link: "https://example.com/shared.gif",
+        restricted: true,
+        persona_ids: [99],
+        revision: 3,
+      }),
+    ];
+    const load = spyOn(serverRepository, "loadCustomExpressions").mockResolvedValue(existing);
+    const prepare = spyOn(expressionMedia, "prepareLinkExpressionMedia").mockImplementation(async (link) => {
+      if (link.includes("blocked")) throw new expressionMedia.ExpressionMediaError("url");
+      return {
+        source_kind: "link",
+        delivery_kind: "link",
+        original_link: link,
+        storage_reference: null,
+        mime_type: null,
+        extension: null,
+        byte_size: null,
+      };
+    });
+    const saved: Array<{ name: string; allowedPersonaId?: number }> = [];
+    const save = spyOn(serverRepository, "saveCustomExpression").mockImplementation(
+      async (_server, _id, _rev, input) => {
+        if (saved.length === 2) throw new ExpressionWriteError("link_limit");
+        saved.push({ name: input.name, allowedPersonaId: input.allowedPersonaId });
+      },
+    );
+    const allow = spyOn(serverRepository, "setCustomExpressionPersona").mockResolvedValue(undefined);
+    restores.push(...[load, prepare, save, allow].map((spy) => () => spy.mockRestore()));
+    const entry = (name: string, link: string) => ({ ...bundledExpression, name, link });
+
+    const result = await restorePersonaBundleExpressions({
+      persona,
+      nativeStickerNames: ["Native"],
+      expressions: [
+        entry("Wave custom", "https://example.com/wave.gif"),
+        entry("native", "https://example.com/native.gif"),
+        entry("Anything", "https://example.com/shared.gif"),
+        entry("Blocked", "https://blocked.example/x.gif"),
+        entry("Over limit", "https://example.com/over.gif"),
+        entry("Shared again", "https://example.com/shared.gif"),
+      ],
+    });
+
+    expect(saved).toEqual([
+      { name: "Wave custom 2", allowedPersonaId: personaId },
+      { name: "native 2", allowedPersonaId: personaId },
+    ]);
+    expect(allow).toHaveBeenCalledTimes(1);
+    expect(allow.mock.calls[0]).toEqual([persona.server_id, existing[1].custom_expression_id, 3, personaId, true]);
+    expect(result).toEqual({ restored: 4, skipped: 2 });
   });
 });

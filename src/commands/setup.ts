@@ -4,7 +4,7 @@ import { getLocaleEndonym, getSupportedLocales, localizer } from "@/utils/text/l
 import { ColorCode, log } from "@/utils/misc/logger";
 import { startSetupWizard } from "@/utils/discord/interactions/setupRoutes";
 import { replyInfoEmbed } from "@/utils/discord/ui/embeds";
-import { buildPanelReceiptMessage, replyPanelReceipt } from "@/utils/discord/ui/panel";
+import { editPanelReceipt, replyPanelReceipt } from "@/utils/discord/ui/panel";
 
 export const managerOnly = true;
 
@@ -58,13 +58,14 @@ export async function execute(
     log.error("Error during setup process:", error);
     const errorReceipt = {
       tone: "error",
+      reason: "setup_failed",
       heading: localizer(language, "general.errors.unknown_error_title"),
       detail: localizer(language, "general.errors.unknown_error_description"),
     } as const;
     try {
       // A receipt card, not an embed, because this reply may already hold the Components V2 setup panel.
       if (interaction.deferred && !interaction.replied) {
-        await interaction.editReply(buildPanelReceiptMessage(errorReceipt));
+        await editPanelReceipt(interaction, errorReceipt);
       } else if (!interaction.replied) {
         await replyPanelReceipt(interaction, errorReceipt);
       }

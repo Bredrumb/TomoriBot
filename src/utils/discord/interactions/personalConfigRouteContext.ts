@@ -259,6 +259,7 @@ export interface PersonalConfigRepaintOptions {
   selectedModelProvider?: string;
   providerStart?: number;
   modelTotalCount?: number;
+  imageModelStart?: number;
   fallbackEntryStart?: number;
   fallbackOptionCount?: number;
   view?: PersonalConfigPanelView;
@@ -415,6 +416,7 @@ export async function repaint(
           fallbackEntryStart,
           fallbackOptionCount,
           modelDisplayInfo,
+          imageModelStart: options.imageModelStart,
           spotlightDisplayInfo,
           serverTriggerBehavior,
           serverModelAccess,

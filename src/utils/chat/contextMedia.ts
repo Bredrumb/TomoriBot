@@ -5,6 +5,7 @@ import { ComponentType, MessageReferenceType } from "discord.js";
 import { getCachedVoiceTranscript } from "@/utils/audio/voiceTranscriptCache";
 import { isAudioAttachment } from "@/utils/audio/audioAttachmentTranscription";
 import type { SimplifiedMessageForContext } from "@/utils/text/contextBuilder";
+import type { RemoteMediaSource } from "@/utils/text/context/types";
 import { getCachedRenderedMarkdownTable } from "@/utils/text/markdownTableCache";
 import { YOUTUBE_URL_PATTERNS } from "@/utils/text/youTubeUrlCleaner";
 import type { MessageIdMap } from "@/utils/text/messageIdMap";
@@ -406,14 +407,12 @@ export async function buildForwardContext(args: {
 }): Promise<{
   content: string;
   completionContent: string;
-  mediaSourceMessageIds: string[];
-  remoteMediaSourceKind?: SimplifiedMessageForContext["remoteMediaSourceKind"];
+  mediaSource?: RemoteMediaSource;
 }> {
   if (args.message.reference?.type !== MessageReferenceType.Forward || args.message.messageSnapshots.size === 0) {
     return {
       content: args.content,
       completionContent: args.completionContent ?? args.content,
-      mediaSourceMessageIds: [],
     };
   }
 
@@ -424,14 +423,12 @@ export async function buildForwardContext(args: {
     return {
       content: `[System: ${args.forwarderName} forwarded a message that was itself a forward. Discord does not include the original message's contents in a nested forward, so its text and any attached media cannot be seen.]${args.content ? `\n${args.content}` : ""}`,
       completionContent: args.completionContent ?? args.content,
-      mediaSourceMessageIds: [],
     };
   }
 
   const blocks: string[] = [];
   const completionBlocks: string[] = [];
-  const mediaSourceMessageIds: string[] = [];
-  let remoteMediaSourceKind: SimplifiedMessageForContext["remoteMediaSourceKind"];
+  let mediaSource: RemoteMediaSource | undefined;
   for (const rawSnapshot of chain.snapshots) {
     const snapshot = rawSnapshot as ForwardedMessageSnapshot;
     const preForwardImageCount = args.imageAttachments.length;
@@ -489,10 +486,7 @@ export async function buildForwardContext(args: {
     if (args.imageAttachments.length > preForwardImageCount || args.videoAttachments.length > preForwardVideoCount) {
       // Register the in-channel wrapper ID rather than the original's because media tools resolve against the
       // current channel and the wrapper carries messageSnapshots.
-      if (!mediaSourceMessageIds.includes(args.message.id)) {
-        mediaSourceMessageIds.push(args.message.id);
-      }
-      remoteMediaSourceKind = "forwarded";
+      mediaSource = { kind: "forwarded", messageId: args.message.id };
       args.messageIdMap.register(args.message.id, "media");
     }
   }
@@ -500,8 +494,7 @@ export async function buildForwardContext(args: {
   return {
     content: blocks.length > 0 ? `${blocks.join("\n")}${args.content ? `\n${args.content}` : ""}` : args.content,
     completionContent: [...completionBlocks, args.completionContent ?? args.content].filter(Boolean).join("\n"),
-    mediaSourceMessageIds,
-    remoteMediaSourceKind,
+    mediaSource,
   };
 }
 

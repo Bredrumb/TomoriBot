@@ -10,6 +10,7 @@ import { transcribeMessageAudioAttachment } from "@/utils/audio/audioAttachmentT
 import { formatVoiceMessageTranscript } from "@/utils/chat/contextMedia";
 import { extractBridgeUserId } from "@/utils/bridges";
 import { createStandardEmbed, sendStandardEmbed } from "@/utils/discord/embedHelper";
+import { logDiscordErrorNotice } from "@/utils/discord/ui/errorNotice";
 import { extractTextDisplayContent } from "@/utils/discord/componentNoticeReader";
 import { sendUserTranscriptViaWebhook } from "@/utils/discord/webhook/webhookCore";
 import { resolveBotSendBlock } from "@/utils/discord/botSendBlock";
@@ -109,6 +110,7 @@ export function normalizeChatInvocation(input: TomoriChatInput): ChatIncoming {
     nudgeSceneCatcherPersonaId: input.nudgeSceneCatcherPersonaId,
     borrowsTriggerMessage: input.borrowsTriggerMessage,
     suppressSelfReply: input.suppressSelfReply,
+    restartsPersonaChain: input.restartsPersonaChain,
     fastRegeneration: input.fastRegeneration,
     carriedExpressionDelivery: input.carriedExpressionDelivery,
     onGenerationResult: input.onGenerationResult,
@@ -784,14 +786,17 @@ export async function resolveAdmissionChannelScope(
   }
   if (shouldShowError && "send" in channel && message.author.id !== client.user?.id) {
     const user = await getCachedUserRow(userDiscId);
-    const errorEmbed = createStandardEmbed(resolveAdmissionNoticeLocale(incoming, user?.language_pref), {
+    const locale = resolveAdmissionNoticeLocale(incoming, user?.language_pref);
+    const options = {
       color: ColorCode.ERROR,
       titleKey: "general.errors.channel_not_supported_title",
       descriptionKey: "general.errors.channel_not_supported_description",
-    });
+    };
+    const errorEmbed = createStandardEmbed(locale, options);
 
     try {
       await channel.send({ embeds: [errorEmbed] });
+      logDiscordErrorNotice(locale, options, { channelDiscId: channel.id });
     } catch (sendError) {
       log.error("Failed to send unsupported channel type message", sendError);
     }

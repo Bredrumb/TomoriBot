@@ -20,7 +20,7 @@ This guide takes you from scratch to your first message with TomoriBot. You can 
 
 ## 1. Add TomoriBot to Discord
 
-### Option A: Invite the Hosted Bot
+### Option A: Invite the hosted bot
 
 For convenience, you can invite the public instance with the button below, then pick the server you want her in. (You can also DM her directly)
 You need the `Manage Server` permission to add a bot.
@@ -32,7 +32,7 @@ You need the `Manage Server` permission to add a bot.
 </div>
 
 
-### Option B: Self-Host Your Own
+### Option B: Self-host your own
 
 If you prefer full control over your privacy and data, you can run your own TomoriBot instance on your own hardware:
 
@@ -96,7 +96,7 @@ Run `/setup`, accomplish all items and then press `Finish Setup`:
 - **AI Provider**: choose `AI Provider (Recommended)`, pick your provider, and paste the key in.
   Self-hosters can choose `Custom Endpoint` to register an endpoint connection and text model.
   In a server, `User BYOK` lets every member supply their own personal provider.
-- **Starting Settings**: pick a starting persona, a reply style, a timezone, default system prompt, and optional features. All nine optional features start checked; uncheck any you do not want. You can adjust these settings later in `/config`.
+- In **Starting Settings**, pick a persona, reply style, time zone, default system prompt and optional features. `Response Drafting` starts off because reviewing each reply takes extra time and tokens. In DMs, automatic short-term memory summaries also start off. You can change these settings later in `/config`.
 
 Nothing is saved while you work: the panel is a draft, `Finish Setup` is what encrypts the key,
 initializes her configuration for the server, and gets her ready to talk. `Cancel` discards the
@@ -113,7 +113,7 @@ Mention her in a server, reply to a bot message with `@ ON`, or say hi in her DM
 @TomoriBot yo, what's up?
 ```
 
-### Basic Commands & Next Steps
+### Basic commands & next steps
 
 - `/setup`: Initial bot setup for your server.
 - `/config` and `/personal config`: Tweak TomoriBot in the current Discord server or for yourself.

@@ -10,11 +10,13 @@ import { CardGrid, LinkCard } from "@astrojs/starlight/components";
 
 Generate natural voice messages and character speech directly on your machine without paying per-character fees or streaming audio to third-party voice APIs.
 
-Local engines run outside the bot as HTTP servers. The bundled wrappers implement `POST /synthesize`. Clone engines receive text and a reference recording. Voice Design engines can also receive written instructions.
+Local speech engines run outside TomoriBot as HTTP servers. Engines using the `tts-clone` API style implement `POST /synthesize`. Breeze uses its native speech API.
 
 ## Available engines
 
 <CardGrid>
+  <LinkCard title="Breeze TTS 2 (C++)" href="/self-hosting/local-endpoints/text-to-speech/breeze/"
+    description="English and Mandarin cloning, voice design, and vocal cues on a native Vulkan server." />
   <LinkCard title="ZONOS3-Mini" href="/self-hosting/local-endpoints/text-to-speech/zonos3-mini/"
     description="Use a persona's reference clip with Zonos for voice messages and streaming calls." />
   <LinkCard title="Chatterbox TTS" href="/self-hosting/local-endpoints/text-to-speech/chatterbox/"
@@ -34,24 +36,22 @@ Local engines run outside the bot as HTTP servers. The bundled wrappers implemen
   <LinkCard title="CosyVoice 3" href="/self-hosting/local-endpoints/text-to-speech/cosyvoice3/"
     description="0.5B multilingual zero-shot and cross-lingual cloning with natural-language delivery instructions." />
   <LinkCard title="TTS Engine Comparison" href="/self-hosting/local-endpoints/text-to-speech/comparison/"
-    description="Empirical synthesis timings, audio sample players, and speed comparisons across all 7 engines." />
+    description="Synthesis timings and audio samples for the tested engines." />
 </CardGrid>
 
 ## Setup flow
 
-For ZONOS3-Mini, follow its linked guide. For a bundled wrapper, use these steps.
-
-1. Pick an engine and set up its wrapper from `servers/tts/`.
-2. In `/providers`, choose `Add New Custom Endpoint` and use API Compatibility `tts-clone`.
-3. Select the saved endpoint and use its model dropdown to add its Speech model, Voice Source Mode, and Script Markup.
-4. Open `/config` > Models > Switch Models and select the endpoint under `TTS (Voice Design)` or `TTS (Voice Clone)`. Auto endpoints activate both selections; clearing one preserves the other.
+1. Follow your engine's guide above to start its server.
+2. In `/providers`, choose `Add New Custom Endpoint` with the API style listed in the guide.
+3. Add a `Speech` model to the saved connection and choose its `Voice Source Mode`.
+4. To switch engines later, open `/config` > `Models` > `Switch Models` and choose `TTS (Voice Design)` or `TTS (Voice Clone)`. An `Auto` endpoint activates both modes.
 
 For hosted speech providers and personal selections, see [Voice: TTS & STT](/features/capabilities/media-generation/tts-and-stt/).
 
 ## Network access
 {/* anchor: network-access */}
 
-Every TTS local server binds to `127.0.0.1` by default. For the separately hosted production bot, keep that binding and follow the [Cloudflare Tunnel guide's TTS profile](/self-hosting/local-endpoints/proxies-and-remote-access/cloudflare-tunnel/). Register its HTTPS tunnel URL without `/v1`, use `tts-clone`, and leave the auth token blank unless you added an authentication gateway. The profile permits health checks and synthesis for both voice cloning and Voice Design. Text and ComfyUI connections can remain active alongside speech.
+Local TTS servers bind to `127.0.0.1` by default. If the bot runs on a separate host, keep that binding and follow the [Cloudflare Tunnel guide's TTS profile](/self-hosting/local-endpoints/proxies-and-remote-access/cloudflare-tunnel/). Register the HTTPS tunnel root with the engine's API style. For Breeze, use the [native route](/self-hosting/local-endpoints/text-to-speech/breeze/#start-the-server) in the profile.
 
 For a non-production bot in Docker or on a trusted LAN, set `TOMORI_TTS_HOST=0.0.0.0` and register the host's address, for example `http://host.docker.internal:8015`. Restrict the port with the host firewall and configure TomoriBot's `ALLOW_PRIVATE_NETWORK` to admit that host and port.
 

@@ -19,7 +19,7 @@ independent Voice Design target and Voice Clone target, each a custom endpoint o
 - `transcription`: powers inbound audio transcription.
 - `speech`: powers outbound voice message synthesis.
 
-Custom endpoints support local engines (such as `tts-clone` and `openai-compatible-transcription`).
+Custom endpoints support `tts-clone` wrappers, native `breeze-tts-2` synthesis, and `openai-compatible-transcription`.
 When an OpenAI-compatible speech server lists one Zyphra model, TomoriBot checks for native speaker
 uploads or reference conditioning with the optional encoder helper. It saves the reported model ID
 on supported connections. Synthesis uses that ID for every local
@@ -395,7 +395,7 @@ When a text trigger falls back after silent playback, the text turn receives any
 confirmations already written by the voice turn. Task creation stays disabled on that fallback.
 
 Spoken prompts in both modes use recent call history and skip saved short-term memory.
-Both use the names recorded with the dialogue. Only the current speaker’s eligible personal memories
+Both use the names recorded with the dialogue. Only the current speaker's eligible personal memories
 enter the prompt. For a turn triggered by text, the author counts as the speaker. Greetings,
 check-ins and spoken reminders skip personal memory reads. Voice caches personal memories and naming
 preferences by speaker and persona lineage, and lorebook entries by server and lineage. Edits evict
@@ -517,8 +517,11 @@ request formats:
 - `acceptsDesignShape`: endpoint accepts text prompt instructions (`instruct`).
 - `cloneInstructionsAvailable`: clone endpoints that accept delivery directives via `instruct`.
 
-Endpoints using the `tts-clone` API style declare a `voice_mode` of `clone`, `voice-design`, or
-`auto`. An `auto` endpoint accepts both clone and design request shapes on a single endpoint URL.
+Endpoints using `tts-clone` or `breeze-tts-2` declare a `voice_mode` of `clone`, `voice-design`, or
+`auto`. An `auto` endpoint accepts both shapes. Breeze uses multipart `POST /v1/audio/speech`. Voice
+source selection skips saved samples without a transcript when the Clone target is Breeze. The adapter
+retries `409` busy responses with bounded backoff and wraps the bounded PCM response in WAV for Discord
+delivery.
 ElevenLabs models speak a saved voice ID or create a clone from a stored sample. The one-off upload
 option requires a model that accepts the audio with each request. ElevenLabs has no unspoken
 direction field, so its models offer no clone instructions.
@@ -537,7 +540,8 @@ model through `selection.resolveCredentials`. The saved credential provider stay
 catalog provider, so a managed target can have a null stored key. Custom endpoint keys remain
 connection-bound. Personal `speech_design` and `speech_clone` assignments override their server
 slots independently when enabled. Disabling one mode preserves its saved model and owner, while
-resolution inherits the server target for that mode. Personal local endpoints are unsupported.
+resolution inherits the server target for that mode. Personal Breeze endpoints are available as explicit
+`/generate voice-message` overrides. They accept voice material supplied with the invocation.
 
 The catalogue keeps one default per provider and voice mode: Flash TTS for Google and Vertex Design,
 Seed Audio 1.0 for OpenRouter Design, paid Fish S2.1 Pro for OpenRouter Clone, and `eleven_v4` for

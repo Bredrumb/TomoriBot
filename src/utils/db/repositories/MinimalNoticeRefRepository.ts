@@ -12,12 +12,13 @@ class MinimalNoticeRefRepository {
   async record(messageDiscId: string, ref: MinimalNoticeRef): Promise<boolean> {
     try {
       await sql`
-        INSERT INTO minimal_notice_refs (message_disc_id, ref_kind, ref_id, generation_source, generation_prompt)
+        INSERT INTO minimal_notice_refs (message_disc_id, ref_kind, ref_id, generation_source, generation_prompt, notice_body)
         VALUES (
           ${messageDiscId}, ${ref.kind},
           ${"id" in ref ? ref.id : null},
           ${ref.kind === "generation" ? ref.source : null}::jsonb,
-          ${ref.kind === "generation" ? ref.prompt : ref.kind === "voice" ? ref.spokenText : null}
+          ${ref.kind === "generation" ? ref.prompt : ref.kind === "voice" ? ref.spokenText : null},
+          ${ref.kind === "danbooru_tags" ? ref.body : null}
         )
         ON CONFLICT (message_disc_id) DO NOTHING
       `;
@@ -44,6 +45,7 @@ class MinimalNoticeRefRepository {
           r.ref_id,
           r.generation_source,
           r.generation_prompt,
+          r.notice_body,
           COALESCE(sm.content, pm.content) AS memory_content,
           COALESCE(sm.tags, pm.tags) AS memory_tags,
           rem.reminder_purpose

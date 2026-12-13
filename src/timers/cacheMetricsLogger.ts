@@ -42,7 +42,10 @@ import { memoryGuard } from "@/utils/security/rateLimiter";
 import { getMarkdownTableCacheSize } from "@/utils/text/markdownTableCache";
 import { getPersonaSpriteCacheSize } from "@/utils/cache/personaSpriteCacheStore";
 import { getPersonaSpriteMessageCacheSize } from "@/utils/cache/personaSpriteMessageCache";
-import { getParticipantMemberMissCacheSize } from "@/utils/text/participants/candidateSources";
+import {
+  getParticipantMemberIdentityCacheSize,
+  getParticipantMemberMissCacheSize,
+} from "@/utils/text/participants/candidateSources";
 
 // Default interval is 5 minutes because it balances CloudWatch log volume against correlating cache growth with
 // observed 50% to 80% RSS drift.
@@ -145,6 +148,7 @@ export function collectCacheMetricsSnapshot(client: Client): MetricFields {
     openrouterVideoCatalog: getOpenRouterVideoModelCacheSize(),
     novelaiSubscription: getNovelaiSubscriptionCacheSize(),
     participantMemberMiss: getParticipantMemberMissCacheSize(),
+    participantMemberIdentity: getParticipantMemberIdentityCacheSize(),
 
     // Webhook caches have no TTL, so track them for unbounded growth.
     webhookChannel: webhook.webhookChannel,

@@ -690,6 +690,7 @@ describe("chat regression harness", () => {
       isUserImpersonation: true,
       impersonatedUserId: targetUserId,
       textQuotaSource: "user",
+      restartsPersonaChain: true,
       manualTriggerInvoker: {
         userDiscId: activeMessage.author.id,
         username: "Mirri",
@@ -733,6 +734,7 @@ describe("chat regression harness", () => {
       isUserImpersonation: true,
       impersonatedUserId: targetUserId,
       isManuallyTriggered: true,
+      restartsPersonaChain: true,
     });
 
     const replayedTargets: string[] = [];

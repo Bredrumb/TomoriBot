@@ -9,7 +9,7 @@ and channels through `/moderation` and `/config`. Most of these controls require
 `Manage Server` permission. For a complete list of commands, see the
 [Command Reference](/features/command-reference/).
 
-## Cost Control: Quotas
+## Cost control: Quotas
 <!-- anchor: cost-control-quotas -->
 
 Generation costs money, whether paid from your provider account or by your members. Quotas cap
@@ -31,7 +31,7 @@ What counts:
 - **Images and videos** use a unit once the provider accepts the request, even if the result is killed or too
   large to post, because the provider still bills it.
 
-## User BYOK (Bring Your Own Key)
+## User BYOK (bring your own key)
 <!-- anchor: user-byok-bring-your-own-key -->
 
 In `/moderation` > Member Access, you can control whether members may use server-funded AI:
@@ -47,19 +47,21 @@ Members configure their personal providers under
 You can also bootstrap a server without a server-side text provider by choosing `User BYOK`
 during `/setup`.
 
-## Access Control: Whitelists
+## Trigger access
 
-Use `/moderation` > Whitelist to restrict where and how TomoriBot responds:
+Open `/config` > `Behavior` > `Trigger Access` to choose who can trigger TomoriBot and where.
 
-- **Channels**: choose which channels allow bot responses and set channel-specific cooldown
-  overrides. Channels inherit the global cooldown unless an override is set.
-- **Personas**: restrict which channels a specific persona can trigger in.
-- **Roles**: restrict bot interactions to members with specific Discord roles.
+- **Channels** limits replies to the channels you choose. You can also override the server cooldown for each channel.
+- **Personas** limits a specific persona to selected channels. Those channels must also be allowed by the server.
+- **Roles** lets members with any one of the selected roles trigger replies.
 
-Configure the server-wide global response cooldown under `/config` > Behavior >
-Trigger Behavior.
+An empty list adds no restriction. If you allow only `#chat` and the `Readers` role, members need
+that role and must be in `#chat`. A persona limited to `#games` cannot reply until the two lists share a channel.
 
-## Learning & Privacy Controls
+Check a persona's effective limits under `/config` > `Persona` > `Triggers`. For a server summary
+and the default cooldown, open `/config` > `Behavior` > `Trigger Behavior`.
+
+## Learning & privacy controls
 
 - **Member permissions**: in `/moderation` > Member Access, click `Edit Permissions` to control
   whether members without `Manage Server` can manage server memories, inspect prompt snapshots,
@@ -96,10 +98,13 @@ have channels marked private even when ordinary
 members can read them. The panel distinguishes automatic privacy from manual selections. Removing
 a manual selection cannot override Discord restrictions.
 
-## Transparency: Thought Logs
+## Transparency: Thought logs
 
 In `/config` > Channels > Logs & Welcome, click `Set Log Channel` to designate a channel where
-TomoriBot posts her internal reasoning, fallback notices, and successful tool calls. This is
+TomoriBot posts her internal reasoning, fallback notices, and successful tool calls. When an
+automatic reply (a welcome, reminder, nudge, timer, or auto-trigger channel reply) fails on every model, she posts
+the failed models here instead of an error in the chat, at most once every 10 minutes. The notice offers the same
+`What You Can Do` and `Show Full Error` buttons that error would have shown in the chat. This is
 useful for auditing what she is doing, including which trigger exposed a tool in
 [Deliberate Tool Mode](/features/capabilities/tools-and-extensions/deliberate-tool-mode/).
 

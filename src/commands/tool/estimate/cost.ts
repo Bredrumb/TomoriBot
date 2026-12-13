@@ -15,8 +15,7 @@ import { PrivacyLevel } from "@/types/db/schema";
 import { statusNote } from "@/utils/discord/ui/statusTitle";
 import { localizer } from "@/utils/text/localizer";
 import { log, ColorCode } from "@/utils/misc/logger";
-import { replyInfoEmbed, replySummaryEmbed } from "@/utils/discord/ui/embeds";
-import { createStandardEmbed } from "@/utils/discord/embedHelper";
+import { replyInfoEmbed, replySummaryEmbed, replyWithCommandError } from "@/utils/discord/ui/embeds";
 import { getMemoryLimits } from "@/utils/misc/memoryLimits";
 import { getAvailableToolsForContext } from "@/tools/toolRegistry";
 import { getCachedTomoriState, getCachedAllPersonas } from "@/utils/cache/tomoriStateCache";
@@ -72,7 +71,7 @@ import {
 } from "@/utils/chat/contextMedia";
 import { normalizeRenderModifierName } from "@/utils/discord/renderModifierParser";
 import { resolveWebhookPersonaAuthor } from "@/utils/discord/webhookPersonaAuthor";
-import { llmSections } from "@/db/seed/catalog/models";
+import { getLlmCatalogSections } from "@/db/seed/catalog/models";
 import { readOpenRouterLimitError } from "@/providers/openrouter/openrouterLimit";
 import { buildOpenRouterAttributionHeaders } from "@/utils/provider/openrouterAttribution";
 import { fetchWithProviderRequest } from "@/utils/provider/providerRequestHook";
@@ -369,7 +368,7 @@ function calculateCost(
 // Catalog pricing drives the legacy example so it stays synced with models.ts, leaving the fallback literals as
 // defensive backstops only.
 function getLegacyExampleGooglePricing(): { input: number; output: number } {
-  for (const section of llmSections) {
+  for (const section of getLlmCatalogSections()) {
     for (const row of section.rows) {
       if (row.provider === "google" && row.isDefault) {
         return {
@@ -1608,20 +1607,8 @@ export async function execute(
   } catch (error) {
     await log.error("Error executing /tool estimate cost command", error as Error, errorContext);
 
-    const errorOptions = {
-      titleKey: "general.errors.unknown_error_title",
-      descriptionKey: "general.errors.unknown_error_description",
-      color: ColorCode.ERROR,
-    };
     try {
-      if (interaction.replied || interaction.deferred) {
-        await interaction.followUp({
-          embeds: [createStandardEmbed(locale, errorOptions)],
-          flags: MessageFlags.Ephemeral,
-        });
-      } else {
-        await replyInfoEmbed(interaction, locale, errorOptions);
-      }
+      await replyWithCommandError(interaction, locale);
     } catch (replyError) {
       log.error("Failed to send error reply for /tool estimate cost", replyError, errorContext);
     }

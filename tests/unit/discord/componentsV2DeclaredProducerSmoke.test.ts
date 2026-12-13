@@ -126,6 +126,7 @@ describe("Declared Components V2 producer smoke fixtures", () => {
             metadataTag,
           })),
           toolsData: [{ name: "weather" }, { name: "mcp_doc" }],
+          deliberateToolModeActive: false,
           mcpToolSchemaFraction: 0.5,
           budget: { contextLength: 10_000, outputReserve: 1_000 },
           truncation: {

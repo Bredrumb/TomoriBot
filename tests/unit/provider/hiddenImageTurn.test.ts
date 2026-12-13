@@ -163,11 +163,9 @@ describe("hidden image planning credentials", () => {
         locale: "en-US",
         interactingUserId: "synthetic-user",
         internalUserId: 1,
-        backend: "current_provider",
         presetLabel: "Portrait",
         presetInstruction: "Portrait",
         aspectRatio: "1:1",
-        naiOrientation: "square",
       };
       const result = await runHiddenImageTurn(params);
       expect(result.success).toBe(true);

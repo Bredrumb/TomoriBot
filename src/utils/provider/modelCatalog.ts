@@ -1,3 +1,5 @@
+import { resolveCuratedImageSupports } from "@/utils/provider/providerImageCapabilities";
+import type { ImageEndpointSupports } from "@/utils/provider/customImageEndpointSupport";
 import type {
   CustomEndpointRow,
   DiffusionModelRow,
@@ -30,6 +32,7 @@ export interface ProviderModelChoice {
   pricing?: ChoicePricing | null;
   isDefault?: boolean;
   priceLabel?: string | null;
+  imageSupports?: ImageEndpointSupports;
 }
 
 export async function loadProviderModelChoices(
@@ -125,6 +128,7 @@ async function loadCatalogModelChoices(
           id: model.diffusion_model_id,
           name: model.codename,
           description: resolveDescription(model.descriptions, locale),
+          imageSupports: resolveCuratedImageSupports(provider, model) ?? undefined,
           pricing: openRouterMediaRates(provider, "image", model.codename),
           isDefault: model.is_default,
         }));

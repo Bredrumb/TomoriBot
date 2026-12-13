@@ -37,8 +37,7 @@ function buildToolAssemblyState(context: ToolContext): ToolStateForContext {
     activePersonaVoiceSourcePriority: context.tomoriState.voice_source_priority,
     speechToolState: context.streamContext?.speechToolState ?? { userId: context.internalUserId },
 
-    diffusion_model_id: config.diffusion_model_id,
-    nai_diffusion_model_id: config.nai_diffusion_model_id,
+    imageToolState: { userId: context.internalUserId ?? null },
     video_model_id: config.video_model_id,
     llm: {
       llm_codename: llm.llm_codename,
@@ -288,7 +287,7 @@ export class ReviewCapabilitiesTool extends BaseTool {
       "",
       "## Generation and Discord Actions",
       "",
-      `- **Image generation**: ${builtInNames.has("generate_image") || builtInNames.has("generate_image_nai") ? "available" : "unavailable"}`,
+      `- **Image generation**: ${builtInNames.has("generate_image") ? "available" : "unavailable"}`,
       `- **Video generation**: ${builtInNames.has("generate_video") ? "available" : "unavailable"}`,
       `- **Voice messages**: ${builtInNames.has("generate_voice_message") ? "available" : "unavailable"}`,
       `- **Message management**: ${availableSelectors.has("manage_message") ? "available" : "unavailable"}`,
@@ -340,6 +339,7 @@ export class ReviewCapabilitiesTool extends BaseTool {
       ["task management", config.task_management_enabled],
       ["cross-channel messaging", config.cross_channel_messaging_enabled],
       ["Danbooru search", config.danbooru_enabled],
+      ["Response Drafting", config.response_drafting_enabled],
     ];
     const disabledFeatures = featureStates.filter(([, enabled]) => enabled === false);
 
@@ -370,6 +370,7 @@ export class ReviewCapabilitiesTool extends BaseTool {
       `- Task management: ${config.task_management_enabled ? "enabled" : "disabled"}`,
       `- Cross-channel messaging: ${config.cross_channel_messaging_enabled ? "enabled" : "disabled"}`,
       `- Danbooru search: ${config.danbooru_enabled ? "enabled" : "disabled"}`,
+      `- Response Drafting: ${config.response_drafting_enabled ? "enabled" : "disabled"}`,
       "",
       "## Disabled Reasons",
       "",
@@ -386,8 +387,6 @@ export class ReviewCapabilitiesTool extends BaseTool {
         "",
         `- Server ID: ${context.tomoriState.server_id}`,
         `- Custom system prompt: ${config.system_prompt ? `configured (${config.system_prompt.length} characters)` : "not configured"}`,
-        `- Standard image model slot: ${config.diffusion_model_id ? "configured" : "not configured"}`,
-        `- NovelAI image model slot: ${config.nai_diffusion_model_id ? "configured" : "not configured"}`,
         `- Video model slot: ${config.video_model_id ? "configured" : "not configured"}`,
         `- Speech voice assignment: ${buildToolAssemblyState(context).activePersonaHasElevenlabsVoice ? "configured" : "not configured"}`,
         `- API key rotation pool: ${context.tomoriState.rotation_keys?.filter((key) => key.is_enabled).length ?? 0} enabled`,

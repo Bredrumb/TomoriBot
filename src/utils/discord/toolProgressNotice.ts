@@ -2,12 +2,14 @@ import { escapeMarkdown, type BaseGuildTextChannel, type Channel } from "discord
 import type { StandardEmbedOptions } from "@/types/discord/embed";
 import type { ToolContext } from "@/types/tool/interfaces";
 import type { AssembledServerConfig } from "@/types/db/schema";
+import type { NaiImageReference } from "@/utils/image/naiImageGeneration";
 import { type ToolNoticeKey, TOOL_NOTICE_DEFINITIONS, VERBOSITY_EXEMPT_NOTICE_KEYS } from "@/constants/toolNotices";
 import { sendStandardEmbed, type WebhookEmbedContext } from "@/utils/discord/embedHelper";
 import { buildToolPersonaPostContext } from "@/utils/discord/webhook/toolPersonaDelivery";
 import { canMirrorToThoughtLog } from "@/utils/discord/thoughtLogAudience";
+import { truncateDiscordText } from "@/utils/text/discordTextLimits";
 import { localizer } from "@/utils/text/localizer";
-import { log } from "@/utils/misc/logger";
+import { ColorCode, log, redactCredentialString } from "@/utils/misc/logger";
 
 // Keyed on text instead of locale in case copy fell back to English, excluding Hangul because Korean ends
 // sentences with ASCII periods.
@@ -15,6 +17,13 @@ const FULL_WIDTH_SENTENCE_SCRIPT_END = /[぀-ヿ㐀-鿿豈-﫿＀-￯]$/;
 
 const KILL_HINT_FOOTER_KEY = "tools.tool_notice.kill_hint";
 const IMAGE_NOTICE_PROMPT_PREVIEW_LENGTH = 700;
+const TOOL_TITLE_PARAMETER_LIMIT = 160;
+
+export function toolNoticeParameter(value: string): string {
+  const preview = redactCredentialString(value).replaceAll("`", "ˋ").replace(/\s+/g, " ").trim();
+  const bounded = truncateDiscordText(preview, TOOL_TITLE_PARAMETER_LIMIT, "…", (text) => text.length);
+  return bounded.replaceAll("$", () => "$$");
+}
 
 function resolveDescription(locale: string, options: StandardEmbedOptions): string {
   const baseDescription = options.description
@@ -46,7 +55,7 @@ function buildToolNoticeOptions(
     description: [sourceDescription, description].filter((part) => part.length > 0).join("\n\n"),
     footerKey: showKillHint ? KILL_HINT_FOOTER_KEY : undefined,
     footerVars: undefined,
-    configHint: true,
+    configHint: options.configHint ?? true,
   };
 }
 
@@ -161,7 +170,62 @@ export function buildImageToolNoticeDescription(
   );
 }
 
-export function buildReferencedMessageUrl(context: ToolContext, messageId: string): string | null {
+export interface ImageReferenceNoticeEntry {
+  role?: NaiImageReference["role"] | "edit_source";
+  identityName?: string;
+  usedCharacterReference?: boolean;
+  messageId?: string;
+  imageIndex?: number;
+}
+
+const IMAGE_REFERENCE_ROLE_KEYS = {
+  character: "tools.image.reference_role_character",
+  style: "tools.image.reference_role_style",
+  character_style: "tools.image.reference_role_character_style",
+  outfit: "tools.image.reference_role_outfit",
+  edit_source: "tools.image.reference_role_edit_source",
+} as const satisfies Record<NonNullable<ImageReferenceNoticeEntry["role"]>, string>;
+
+function describeImageReferenceSource(
+  context: Pick<ToolContext, "locale" | "channel">,
+  { identityName, usedCharacterReference, messageId, imageIndex = 1 }: ImageReferenceNoticeEntry,
+): string {
+  if (identityName) {
+    return localizer(
+      context.locale,
+      usedCharacterReference ? "tools.image.reference_source_sheet" : "tools.image.reference_source_avatar",
+      { name: escapeMarkdown(identityName) },
+    );
+  }
+  const messageUrl = messageId ? buildReferencedMessageUrl(context, messageId) : null;
+  return messageUrl
+    ? localizer(context.locale, "tools.image.reference_source_message", {
+        index: String(imageIndex),
+        message_url: messageUrl,
+      })
+    : localizer(context.locale, "tools.image.reference_source_message_unlinked", { index: String(imageIndex) });
+}
+
+export function buildImageReferenceNoticeLines(
+  context: Pick<ToolContext, "locale" | "channel">,
+  references: readonly ImageReferenceNoticeEntry[],
+): string[] {
+  if (!references.length) return [];
+  return [
+    localizer(context.locale, "tools.image.notice_references_heading"),
+    ...references.map((reference) =>
+      localizer(context.locale, "tools.image.notice_reference_item_line", {
+        role: localizer(
+          context.locale,
+          reference.role ? IMAGE_REFERENCE_ROLE_KEYS[reference.role] : "tools.image.reference_role_unspecified",
+        ),
+        source: describeImageReferenceSource(context, reference),
+      }),
+    ),
+  ];
+}
+
+export function buildReferencedMessageUrl(context: Pick<ToolContext, "channel">, messageId: string): string | null {
   const trimmedMessageId = messageId.trim();
   if (!trimmedMessageId) {
     return null;
@@ -288,14 +352,19 @@ export async function routeToolNoticeToThoughtLog(
   return true;
 }
 
+interface ToolNoticeOptions extends StandardEmbedOptions {
+  minimalTitle?: Pick<StandardEmbedOptions, "titleKey" | "titleVars">;
+}
+
 export async function sendToolNotice(
   context: ToolContext,
   noticeKey: ToolNoticeKey,
-  options: StandardEmbedOptions,
+  { color = null, minimalTitle, ...notice }: ToolNoticeOptions,
   logLabel: string,
 ): Promise<void> {
   if (context.progressNoticeState?.attempted) return;
   if (context.progressNoticeState) context.progressNoticeState.attempted = true;
+  const options = { ...notice, color: color === ColorCode.INFO ? null : color };
   try {
     const spokenTurn = context.streamContext?.spokenTurn;
     if (spokenTurn) {
@@ -306,7 +375,7 @@ export async function sendToolNotice(
         return;
       }
     } else if (context.suppressProgressNotices) {
-      if (context.mirrorSuppressedProgressNotices) await routeToolNoticeToThoughtLog(context, options, logLabel);
+      if (context.mirrorSuppressedNotices) await routeToolNoticeToThoughtLog(context, options, logLabel);
       return;
     }
     const { config } = context.tomoriState;
@@ -314,7 +383,7 @@ export async function sendToolNotice(
     const isMinimal = isVisible && isMinimalNotice(config, noticeKey);
     if (isVisible) {
       const visibleOptions = isMinimal
-        ? { ...options, minimal: true }
+        ? { ...options, ...minimalTitle, minimal: true }
         : buildToolNoticeOptions(context.locale, options, undefined, context.showKillHint);
       await sendStandardEmbed(context.channel, context.locale, visibleOptions, getWebhookContext(context));
       if (!isMinimal) {
@@ -344,7 +413,7 @@ export async function routeHiddenToolNotice(
 export async function sendToolProgressNotice(
   context: ToolContext,
   noticeKey: ToolNoticeKey,
-  options: StandardEmbedOptions,
+  options: ToolNoticeOptions,
   logLabel: string,
 ): Promise<void> {
   await sendToolNotice(context, noticeKey, options, logLabel);

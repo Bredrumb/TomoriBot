@@ -44,6 +44,7 @@ export async function startBot(): Promise<void> {
     { initializeScheduledWorkCoordinator, stopScheduledWorkCoordinator },
     { initializeShutdownInteractionAdmission },
     { statRepository },
+    { flushProseMetrics },
     { healthTracker },
     { acquireShardLeases, hasShardLeaseOwnership, releaseShardLeases },
     { startInvalidationBus, stopInvalidationBus },
@@ -56,6 +57,7 @@ export async function startBot(): Promise<void> {
     import("@/timers/scheduledWorkCoordinator"),
     import("@/utils/discord/ui/interactionCore"),
     import("@/utils/db/repositories/StatRepository"),
+    import("@/utils/chat/proseMetrics"),
     import("@/utils/misc/healthTracker"),
     import("@/utils/cluster/shardLeases"),
     import("@/utils/cache/invalidationBus"),
@@ -71,7 +73,9 @@ export async function startBot(): Promise<void> {
       stopTimers();
       healthTracker.stopWatchdog();
     },
-    flushStats: () => statRepository.shutdown(),
+    flushStats: async () => {
+      await Promise.all([statRepository.shutdown(), flushProseMetrics()]);
+    },
     cleanupMcp: async () => {
       const { getGuildMcpManager } = await import("@/utils/mcp/guildMcpManager");
       await Promise.all([getGuildMcpManager().cleanup(), stopBridges()]);

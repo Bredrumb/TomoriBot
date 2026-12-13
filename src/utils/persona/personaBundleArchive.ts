@@ -12,6 +12,8 @@ import {
   normalizeVoiceSampleToWav,
 } from "@/utils/speech/voiceSampleAddOperation";
 import { getDeclaredUncompressedSize } from "@/utils/zip/zipEntryGuards";
+import { EmotionKey } from "@/types/misc/emotions";
+import { MAX_LINK_CUSTOM_EXPRESSIONS_PER_SERVER } from "@/constants/expressionLimits";
 
 export const PERSONA_BUNDLE_MAX_BYTES = IMPORT_LIMITS.MAX_PERSONA_IMPORT_SIZE_MB * 1024 * 1024;
 const IMAGE_MAX_BYTES = 1024 * 1024;
@@ -19,10 +21,18 @@ const IMAGE_MAX_PIXELS = 4096 * 4096;
 const VOICE_MAX_BYTES = SPEECH_SAMPLE_MAX_MB * 1024 * 1024;
 const CARD_MAX_BYTES = 2 * 1024 * 1024;
 const SPRITES_MAX_BYTES = PERSONA_SPRITE_LIMITS.MAX_PER_PERSONA * (IMAGE_MAX_BYTES + 4096);
+// The link cap at maximum field lengths needs about 230 KiB, so the manifest allows 256 KiB.
+const MANIFEST_MAX_BYTES = 256 * 1024;
 
 const voiceMetadataSchema = z.object({
   name: z.string().min(1).max(128),
   ref_text: z.string().max(16_003).nullable(),
+});
+const customExpressionSchema = z.object({
+  name: z.string().trim().min(1).max(100),
+  description: z.string().trim().min(1).max(500),
+  emotion_key: z.nativeEnum(EmotionKey),
+  link: z.string().min(1).max(2000),
 });
 const manifestSchema = z.object({
   type: z.literal("tomoribot_persona_bundle"),
@@ -30,9 +40,11 @@ const manifestSchema = z.object({
   sprites: z.boolean(),
   character_reference: z.boolean(),
   voice: voiceMetadataSchema.nullable(),
+  custom_expressions: z.array(customExpressionSchema).max(MAX_LINK_CUSTOM_EXPRESSIONS_PER_SERVER).default([]),
 });
 
 export type PersonaBundleVoice = z.infer<typeof voiceMetadataSchema> & { buffer: Buffer; durationMs: number };
+export type PersonaBundleExpression = z.infer<typeof customExpressionSchema>;
 export type PersonaBundle = {
   preset: PresetExport;
   avatar: Buffer;
@@ -47,6 +59,7 @@ export type PersonaBundle = {
   }>;
   characterReference: Buffer | null;
   voice: PersonaBundleVoice | null;
+  customExpressions: PersonaBundleExpression[];
 };
 
 export async function optimizeBundleImage(buffer: Buffer): Promise<Buffer> {
@@ -70,6 +83,7 @@ export async function buildPersonaBundle(input: {
   sprites: SpriteArchiveBuildEntry[];
   characterReference: Buffer | null;
   voice: PersonaBundleVoice | null;
+  customExpressions: PersonaBundleExpression[];
 }): Promise<Buffer> {
   const zip = new JSZip();
   const card = JSON.stringify({ ...input.preset, data: { ...input.preset.data, char_ref_url: null } });
@@ -103,6 +117,7 @@ export async function buildPersonaBundle(input: {
         sprites: input.sprites.length > 0,
         character_reference: input.characterReference !== null,
         voice: input.voice ? { name: input.voice.name, ref_text: input.voice.ref_text } : null,
+        custom_expressions: input.customExpressions,
       }),
     ),
   );
@@ -122,7 +137,7 @@ export async function readPersonaBundle(buffer: Buffer): Promise<PersonaBundle> 
     if (bytes.length > maxBytes) throw new Error("Persona bundle asset exceeds expanded limit");
     return bytes;
   };
-  const manifest = manifestSchema.parse(JSON.parse((await read("manifest.json", 64 * 1024)).toString("utf8")));
+  const manifest = manifestSchema.parse(JSON.parse((await read("manifest.json", MANIFEST_MAX_BYTES)).toString("utf8")));
   const allowed = new Set([
     "manifest.json",
     "persona.json",
@@ -181,5 +196,5 @@ export async function readPersonaBundle(buffer: Buffer): Promise<PersonaBundle> 
       buffer: await normalizeVoiceSampleToWav(bytes, undefined, VOICE_MAX_BYTES),
     };
   }
-  return { preset, avatar, sprites, characterReference, voice };
+  return { preset, avatar, sprites, characterReference, voice, customExpressions: manifest.custom_expressions };
 }

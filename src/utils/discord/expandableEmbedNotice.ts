@@ -395,15 +395,21 @@ export function sendToolNoticeContainer(
 
 export async function sendLookupNoticeContainer(
   context: ToolContext,
-  noticeKey: ToolNoticeKey,
-  embedOptions: StandardEmbedOptions,
+  noticeKey: "danbooru_tags",
+  embedOptions: StandardEmbedOptions & { description: string },
 ): Promise<void> {
-  if (!context.suppressProgressNotices) return sendToolNoticeContainer(context, noticeKey, embedOptions);
-  if (!context.mirrorSuppressedProgressNotices) return;
+  const deliver = deliverNoticeContainer(context.locale);
+  if (!context.suppressProgressNotices) {
+    return routeHideableNotice(context, noticeKey, embedOptions, deliver, {
+      kind: noticeKey,
+      body: embedOptions.description,
+    });
+  }
+  if (!context.mirrorSuppressedNotices) return;
   await mirrorNoticeToThoughtLog(
     context,
     { ...embedOptions, configHint: true },
-    deliverNoticeContainer(context.locale),
+    deliver,
     `Suppressed ${noticeKey} notice`,
   );
 }

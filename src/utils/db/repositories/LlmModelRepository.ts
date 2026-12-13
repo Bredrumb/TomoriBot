@@ -15,7 +15,9 @@ import {
   type CustomEndpointCapability,
   type VideoGenerationModelRow,
 } from "@/types/db/schema";
-import { getCachedLLM } from "@/utils/cache/llmCache";
+import type { SQL, TransactionSQL } from "bun";
+import { getLlmCatalogOverrides, scheduledLlmRows } from "@/db/seed/catalog/models";
+import { getCachedLLM, invalidateLlmCatalogCaches } from "@/utils/cache/llmCache";
 import { sql, withTransientDbRetry } from "@/utils/db/client";
 import { buildIntegerParameterList } from "@/utils/db/parameterBinding";
 import { log } from "@/utils/misc/logger";
@@ -1105,6 +1107,68 @@ class LlmModelRepository {
     }
   }
 
+  async clearDeprecatedLlmReferences(client: SQL | TransactionSQL, modelIds?: number[]): Promise<string[]> {
+    const retired =
+      modelIds ??
+      (await client<{ llm_id: number }[]>`SELECT llm_id FROM llms WHERE is_deprecated`).map((row) => row.llm_id);
+    if (retired.length === 0) return [];
+    const ids = client.array(retired, "INT");
+    const changed = await client<{ server_disc_id: string }[]>`
+      WITH cleared AS (
+        UPDATE server_chat_configs SET response_reviewer_llm_id = NULL
+        WHERE response_reviewer_llm_id = ANY(${ids})
+        RETURNING server_id
+      ) SELECT servers.server_disc_id FROM cleared JOIN servers USING (server_id)
+    `;
+    await client`UPDATE server_natural_nudge_configs SET llm_id = NULL WHERE llm_id = ANY(${ids})`;
+    // A pinned checker never falls back, so a pin on a deprecated model would silently stop active nudges.
+    await client`UPDATE server_natural_nudge_configs SET checker_llm_id = NULL WHERE checker_llm_id = ANY(${ids})`;
+    return changed.map((row) => row.server_disc_id);
+  }
+
+  async applyScheduledLlmChanges(utcDay: string, client: SQL = sql): Promise<number> {
+    const count = await client.begin(async (tx) => {
+      const updated = new Set<number>();
+      const retired: number[] = [];
+      for (const row of scheduledLlmRows) {
+        const { inputPricePerMillion, outputPricePerMillion, isDeprecated, desc } = getLlmCatalogOverrides(row, utcDay);
+        if (inputPricePerMillion !== undefined && outputPricePerMillion !== undefined) {
+          const priced = await tx<{ llm_id: number }[]>`
+            UPDATE llms
+            SET input_price_per_million = ${inputPricePerMillion}, output_price_per_million = ${outputPricePerMillion},
+                updated_at = CURRENT_TIMESTAMP
+            WHERE llm_provider = ${row.provider} AND llm_codename = ${row.codename}
+              AND is_scoped_registration IS NOT TRUE
+              AND (input_price_per_million, output_price_per_million)
+                IS DISTINCT FROM (${inputPricePerMillion}::numeric, ${outputPricePerMillion}::numeric)
+            RETURNING llm_id
+          `;
+          for (const model of priced) updated.add(model.llm_id);
+        }
+        if (isDeprecated && desc) {
+          const descriptions = { "en-US": desc };
+          const deprecated = await tx<{ llm_id: number }[]>`
+            UPDATE llms
+            SET is_deprecated = true, llm_description = ${desc}, descriptions = ${descriptions}::jsonb,
+                updated_at = CURRENT_TIMESTAMP
+            WHERE llm_provider = ${row.provider} AND llm_codename = ${row.codename}
+              AND is_scoped_registration IS NOT TRUE
+              AND (is_deprecated, llm_description, descriptions) IS DISTINCT FROM (true, ${desc}::text, ${descriptions}::jsonb)
+            RETURNING llm_id
+          `;
+          for (const model of deprecated) {
+            updated.add(model.llm_id);
+            retired.push(model.llm_id);
+          }
+        }
+      }
+      await this.clearDeprecatedLlmReferences(tx, retired);
+      return updated.size;
+    });
+    if (count > 0) await invalidateLlmCatalogCaches();
+    return count;
+  }
+
   // Live API rates are mirrored here because SQL cost stats would read null columns as $0, and unchanged rows are
   // skipped so updated_at and counts track drift.
   async syncOpenrouterPrices(
@@ -1414,22 +1478,19 @@ class LlmModelRepository {
   }
 
   async isLlmStillReferenced(llmId: number): Promise<boolean> {
+    const ref = [{ type: "llm", id: llmId }];
+    const stringIdRef = [{ type: "llm", id: String(llmId) }];
     const [row] = await sql<Array<{ in_use: boolean }>>`
       SELECT EXISTS (
         SELECT 1 FROM server_model_configs
         WHERE llm_id = ${llmId}
            OR vision_llm_id = ${llmId}
-           OR COALESCE(fallback_llm_ids, '[]'::JSONB) @> jsonb_build_array(${llmId})
+           OR fallback_llm_ids @> ${[llmId]}::jsonb
+           OR fallback_llm_ids @> ${[String(llmId)]}::jsonb
         UNION ALL
         SELECT 1 FROM server_chat_configs
-        WHERE EXISTS (
-              SELECT 1 FROM jsonb_array_elements(
-                CASE WHEN jsonb_typeof(COALESCE(server_chat_configs.fallback_model_refs, '[]'::JSONB)) = 'array'
-                  THEN COALESCE(server_chat_configs.fallback_model_refs, '[]'::JSONB)
-                  ELSE '[]'::JSONB END
-              ) AS ref
-              WHERE ref ->> 'type' = 'llm' AND ref ->> 'id' = ${String(llmId)}
-           )
+        WHERE fallback_model_refs @> ${ref}::jsonb
+           OR fallback_model_refs @> ${stringIdRef}::jsonb
         UNION ALL
         SELECT 1 FROM persona_configs WHERE llm_id = ${llmId}
         UNION ALL
@@ -1438,28 +1499,16 @@ class LlmModelRepository {
         SELECT 1 FROM saved_provider_configs
         WHERE llm_id = ${llmId}
            OR vision_llm_id = ${llmId}
-           OR EXISTS (
-              SELECT 1 FROM jsonb_array_elements(
-                CASE WHEN jsonb_typeof(COALESCE(saved_provider_configs.fallback_model_refs, '[]'::JSONB)) = 'array'
-                  THEN COALESCE(saved_provider_configs.fallback_model_refs, '[]'::JSONB)
-                  ELSE '[]'::JSONB END
-              ) AS ref
-              WHERE ref ->> 'type' = 'llm' AND ref ->> 'id' = ${String(llmId)}
-           )
+           OR fallback_model_refs @> ${ref}::jsonb
+           OR fallback_model_refs @> ${stringIdRef}::jsonb
         UNION ALL
         SELECT 1 FROM user_saved_provider_configs
         WHERE llm_id = ${llmId}
            OR vision_llm_id = ${llmId}
         UNION ALL
         SELECT 1 FROM user_personalization_configs
-        WHERE EXISTS (
-              SELECT 1 FROM jsonb_array_elements(
-                CASE WHEN jsonb_typeof(user_personalization_configs.fallback_model_refs) = 'array'
-                  THEN user_personalization_configs.fallback_model_refs
-                  ELSE '[]'::JSONB END
-              ) AS ref
-              WHERE ref ->> 'type' = 'llm' AND ref ->> 'id' = ${String(llmId)}
-           )
+        WHERE fallback_model_refs @> ${ref}::jsonb
+           OR fallback_model_refs @> ${stringIdRef}::jsonb
       ) AS in_use
     `;
     return Boolean(row?.in_use);

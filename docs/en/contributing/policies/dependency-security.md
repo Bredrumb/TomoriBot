@@ -65,6 +65,13 @@ Scoped overrides for `rehype-katex` and `micromark-extension-math` replace their
 requirements. Both use its `renderToString` interface. Remove each override when its parent accepts
 a patched KaTeX version, and verify the docs build before removing it.
 
+### CSS selectors in the docs build
+
+SVGO and its dependency `css-select` both request `css-what` 7. Scoped overrides use 8.1 or newer
+in the 8.x line for the [selector parser fix](https://github.com/advisories/GHSA-4x64-245j-54h4).
+Remove each override when its parent accepts a patched version. Verify that SVGO can still inline
+a stylesheet with a descendant selector and that the docs build passes.
+
 ### Advisory exceptions
 
 - **`CVE-2026-25128`, fast-xml-parser (Trivy only)**: the global

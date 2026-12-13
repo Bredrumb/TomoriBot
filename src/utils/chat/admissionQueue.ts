@@ -411,6 +411,7 @@ async function evaluateLockedChannelAdmission(
       systemTriggerIdentity: incoming.systemTriggerIdentity,
       borrowsTriggerMessage: incoming.borrowsTriggerMessage,
       suppressSelfReply: incoming.suppressSelfReply,
+      restartsPersonaChain: incoming.restartsPersonaChain,
       conditioningInteraction: incoming.conditioningInteraction,
       reminderRecipientID: incoming.reminderRecipientID,
       reminderData: incoming.reminderData,

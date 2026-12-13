@@ -11,8 +11,7 @@ TomoriBot can generate images and videos through your own
 submitting an API-format workflow with your prompt/size substituted in, then polls
 ComfyUI's `/history` endpoint until the output is ready.
 
-This guide covers installing/running ComfyUI and registering it. For authoring or editing
-a TomoriBot-compatible workflow (the `{TOMORI_*}` placeholders), use the
+To author or edit a TomoriBot-compatible workflow (the `{TOMORI_*}` placeholders), use the
 [workflow README](https://github.com/Bredrumb/TomoriBot/tree/main/assets/comfyui-workflows)
 on GitHub.
 
@@ -100,26 +99,31 @@ TomoriBot substitutes (prompt, width/height, seed, reference images, etc.). See 
 
 ## 3. Register it in Discord
 
-Run `/providers` (or `/personal providers`), choose `Add New Custom Endpoint`, and enter:
+Run `/providers` or `/personal providers` and choose `+ Add New Custom Endpoint`.
 
 | Field | Value for ComfyUI |
 |-------|-------------------|
-| `endpoint_label` | A name you choose, e.g. `home-comfy` |
-| API Compatibility | `ComfyUI` |
-| `endpoint_url` | Same-machine bot: `http://127.0.0.1:8188`; production tunnel: `https://engine.example.com` (root, without `/v1`) |
-| `auth_token` | Leave blank unless your endpoint's gateway requires a client key |
+| `Endpoint Label` | A name you choose, e.g. `home-comfy` |
+| `Endpoint URL` | Use `http://127.0.0.1:8188` on the same machine or your tunnel URL, e.g. `https://engine.example.com`. Omit `/v1`. |
+| `API Compatibility` | `ComfyUI` |
+| `Auth Token` | Leave blank unless your endpoint's gateway requires a client key |
 
-After saving the connection, select it and choose `+ Add new Image Model` or `+ Add new Video Model`
-from the model dropdown. Enter the checkpoint's exact code name and upload the workflow `.json`
-downloaded from Step 2 into `ComfyUI Workflow`. The model capability must match the workflow (image
-workflow → `image`, video workflow → `video`).
+Select the saved connection and choose `+ Add new Image Model` or `+ Add new Video Model` to match
+your workflow. Enter the checkpoint's exact code name and upload the workflow `.json` from Step 2
+in `ComfyUI Workflow`.
+
+For images, fill in `Purpose/Description` so Tomori knows when to choose this workflow.
+For example, describe Anima turbo as "Fast anime sketches and outfit edits" and Anima detailed
+as "Finished anime portraits with detailed faces and hands."
 
 For the Anima workflows, tick `Text to image`, `Reference image`, and `Inpainting` under
 `Image Capabilities`. `Reference image` is what lets Tomori draw a user or persona from their
 character reference.
 
-Adding the model makes it the active `image`/`video` model automatically. Trigger generation by asking Tomori directly in chat. If it isn't active for some reason, run `/config` > Models > Switch Models
-and select your registered ComfyUI endpoint.
+Open `/config` for a server connection or `/personal config` for your own. Under `Models` >
+`Switch Models` > `Change Usable Image Models`, check each workflow Tomori can choose in chat.
+To test a specific workflow, select its model in `/generate image`. New video models activate
+automatically.
 
 ## Troubleshooting
 

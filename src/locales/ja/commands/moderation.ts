@@ -1,6 +1,6 @@
 export default {
   moderation: {
-    description: `メンバー権限、ブラックリスト、チャンネル・ロールのホワイトリスト、クォータ設定を管理します。`,
+    description: `メンバー権限、ブラックリスト、生成数の上限を管理します。`,
     page_description: `パネルを開くときのページ。`,
     title: `サーバーモデレーション`,
     outdated_panel: `このモデレーションパネルは古くなっています。/moderation をもう一度実行してください。`,
@@ -14,7 +14,6 @@ export default {
 
     category_member_access: `メンバーアクセス`,
     category_user_blacklist: `ユーザーブラックリスト`,
-    category_whitelist: `ホワイトリスト`,
     category_quotas: `クォータ`,
 
     member_access_title: `メンバーアクセス設定`,
@@ -90,7 +89,7 @@ export default {
     changed_receipt: `ブラックリストの状態が変更されました`,
     changed_receipt_detail: `その項目はもうブラックリストに存在しません。パネルには現在の状態が表示されています。`,
 
-    select_page_placeholder: `ホワイトリストのページを選択...`,
+    select_page_placeholder: `制限の種類を選択...`,
     page_channels: `チャンネル`,
     page_channels_description: `ホワイトリスト登録チャンネルとクールダウンの上書き`,
     page_personas: `ペルソナ`,
@@ -98,10 +97,9 @@ export default {
     page_roles: `ロール`,
     page_roles_description: `ボットトリガー用のホワイトリスト登録ロール`,
 
-    whitelist_channels_count: `ホワイトリスト登録チャンネル \`({count})\``,
+    whitelist_channels_count: `許可したチャンネル \`({count})\``,
     whitelist_channels_description: `以下のチャンネルでのみトリガーされます：`,
-    whitelist_channels_empty:
-      "ホワイトリスト登録されたチャンネルはありません。 ボットはアクセス可能なすべてのチャンネルで応答できます。",
+    whitelist_channels_empty: "ペルソナごとの制限に従い、アクセス可能なすべてのチャンネルで応答できます。",
     cooldown_inherited: `サーバー全体のクールダウンを継承`,
     cooldown_custom: `クールダウン: {type}、{length}秒`,
     cooldown_instant: `クールダウン: {type}、即時`,
@@ -159,9 +157,9 @@ export default {
     persona_channel_remove_success: `ペルソナの制限を更新しました`,
     persona_channel_remove_success_detail: `{count} 件のペルソナチャンネル項目を削除しました。`,
 
-    whitelist_roles_count: `ホワイトリスト登録ロール \`({count})\``,
+    whitelist_roles_count: `許可したロール \`({count})\``,
     whitelist_roles_description: `以下のロールのみが私をトリガーできます：`,
-    whitelist_roles_empty: `ホワイトリスト登録されたロールはありません。どのメンバーもボットをトリガーできます。`,
+    whitelist_roles_empty: `メンバーが私をトリガーするのに特別なロールは不要です。`,
     add_role: `+ ロールを追加`,
     remove_role: `- ロールを削除`,
     whitelist_role_add_title: `ホワイトリスト登録ロールを追加`,
@@ -184,8 +182,8 @@ export default {
     whitelist_role_remove_failed: `ロールの削除に失敗しました`,
     whitelist_role_remove_failed_detail: `データベースへの書き込みに失敗しました。再試行して現在の設定を更新してください。`,
     remove_user_blacklist_group_title: `ブラックリスト登録メンバー`,
-    remove_whitelist_channel_group_title: `ホワイトリスト登録チャンネル`,
-    remove_whitelist_role_group_title: `ホワイトリスト登録ロール`,
+    remove_whitelist_channel_group_title: `許可したチャンネル`,
+    remove_whitelist_role_group_title: `許可したロール`,
     remove_persona_channel_group_title: `ホワイトリスト登録ペルソナ`,
     remove_blacklist_group_description: `削除するブラックリスト項目のチェックを外してから送信してください`,
     remove_whitelist_group_description: `削除するホワイトリスト項目のチェックを外してから送信してください`,

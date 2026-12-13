@@ -1,7 +1,13 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, spyOn, test } from "bun:test";
 import { Collection, ComponentType, MessageType, type Message } from "discord.js";
 import type { ToolContext } from "@/types/tool/interfaces";
-import { collectImageUrlsFromMessage, resolveMessageImageUrls } from "@/utils/image/imageExtractor";
+import { MessageIdMap } from "@/utils/text/messageIdMap";
+import * as downloads from "@/utils/security/safeDownload";
+import {
+  collectImageUrlsFromMessage,
+  extractImagesFromMessage,
+  resolveMessageImageUrls,
+} from "@/utils/image/imageExtractor";
 
 function makeMessage(overrides: {
   attachments?: Array<{ id: string; name: string; url: string; proxyURL: string; contentType: string | null }>;
@@ -178,6 +184,37 @@ describe("collectImageUrlsFromMessage", () => {
 });
 
 describe("resolveMessageImageUrls", () => {
+  test("selects the numbered upload across reordered attachments and refuses a missing upload", async () => {
+    const messageId = "300000000000000003";
+    const messageIdMap = new MessageIdMap();
+    const attachments = [1, 2, 3, 4].map((number) => {
+      const url = `https://cdn.discordapp.com/attachments/7/${number}/image.png`;
+      messageIdMap.registerImage(messageId, `${url}?ex=111&hm=old`);
+      return {
+        id: String(number),
+        name: "image.png",
+        url: `${url}?ex=222&hm=new`,
+        proxyURL: url,
+        contentType: "image/png",
+      };
+    });
+    const message = makeMessage({ attachments: [attachments[3], attachments[2], attachments[0]] });
+    const context = { messageIdMap, channel: { messages: { fetch: async () => message } } } as unknown as ToolContext;
+    const download = spyOn(downloads, "safeDownload").mockResolvedValue({
+      success: true,
+      buffer: Buffer.from([1, 2, 3]),
+      contentType: "image/png",
+    });
+    try {
+      await extractImagesFromMessage(messageId, context, 4);
+      expect(download).toHaveBeenCalledWith(attachments[3].url, expect.anything());
+      await expect(extractImagesFromMessage(messageId, context, 2)).rejects.toThrow();
+      expect(download).toHaveBeenCalledTimes(1);
+    } finally {
+      download.mockRestore();
+    }
+  });
+
   test("falls back to the image in a text-only reply target", async () => {
     const replyId = "1528787855952973834";
     const imageMessageId = "1528787855952973833";

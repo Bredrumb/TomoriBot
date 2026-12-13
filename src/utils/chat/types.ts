@@ -143,6 +143,8 @@ export interface TomoriChatInput {
   // and access gates never apply to them.
   borrowsTriggerMessage?: boolean;
   suppressSelfReply?: boolean;
+  // A member asked for this turn, so it starts a fresh persona chain when it runs instead of obeying the cascade limit.
+  restartsPersonaChain?: boolean;
   fastRegeneration?: FastRegenerationRequest;
   carriedExpressionDelivery?: CarriedExpressionDelivery;
   onGenerationResult?: ChatGenerationResultHandler;
@@ -190,6 +192,7 @@ export interface ChatIncoming {
   // Same borrowed-trigger bystander semantics: see `TomoriChatInput.borrowsTriggerMessage`.
   borrowsTriggerMessage?: boolean;
   suppressSelfReply?: boolean;
+  restartsPersonaChain?: boolean;
   fastRegeneration?: FastRegenerationRequest;
   autochatCounterSnapshot?: { autoch_counter: number; autoch_next_target: number };
   carriedExpressionDelivery?: CarriedExpressionDelivery;
@@ -391,7 +394,7 @@ export interface GenerationTurnResult {
   answeringAttempt?: {
     providerName: string;
     modelCodename: string;
-    providerConfig: Pick<ProviderConfig, "apiKey" | "model">;
+    providerConfig: Pick<ProviderConfig, "apiKey" | "model" | "textRequestFormat">;
     endpointUrl?: string;
     activity?: StoredCredentialActivity;
     usageContext?: ProviderUsageContext;

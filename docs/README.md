@@ -9,6 +9,8 @@ The docs site is organized as an audience gradient: curious visitor → user →
 > pages are Phase 1 stubs (frontmatter + placeholder). Prose lands in Phase 2: see
 > `plans/docs-site-restructure.md`.
 
+The hosted bot's [Privacy Policy](https://docs.tomoribot.app/en/legal/privacy-policy/) and [Terms of Service](https://docs.tomoribot.app/en/legal/terms-of-service/) are maintained on `release` under `docs/<locale>/legal/`.
+
 ## Introduction (order 1)
 
 The marketing front door: what TomoriBot is and how to start using it.
@@ -72,6 +74,7 @@ source open to follow these.
   - [`local-endpoints/setup-searxng.mdx`](./en/self-hosting/local-endpoints/setup-searxng.mdx)
   - [`local-endpoints/setup-crawl4ai.mdx`](./en/self-hosting/local-endpoints/setup-crawl4ai.mdx)
   - [`local-endpoints/text-to-speech/`](./en/self-hosting/local-endpoints/text-to-speech/README.mdx): local TTS engines
+    - [`Breeze TTS 2 (C++)`](./en/self-hosting/local-endpoints/text-to-speech/breeze.md): English and Mandarin cloning, voice design, and vocal cues
     - [ZONOS3-Mini](./en/self-hosting/local-endpoints/text-to-speech/zonos3-mini.md)
     - [Irodori v5 Small](./en/self-hosting/local-endpoints/text-to-speech/irodori5.mdx)
     - [`comparison.md`](./en/self-hosting/local-endpoints/text-to-speech/comparison.md): empirical benchmarks, audio sample playback, and speed comparisons

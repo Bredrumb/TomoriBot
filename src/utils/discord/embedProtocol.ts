@@ -21,6 +21,8 @@ export type TargetEmbedType =
 
 export type ProtocolKind =
   | TargetEmbedType
+  | "web_search"
+  | "web_fetch"
   | "diagnostic"
   | "reply_context"
   | "unshared_dice_roll"
@@ -30,6 +32,11 @@ type ProtocolEntry = { key: string; kind: ProtocolKind; match?: "template" | "pr
 // Locale strings for these keys are persisted in historical Discord messages, so existing renderings must remain
 // recognizable after locale changes.
 export const PROTOCOL_KEYS: ProtocolEntry[] = [
+  { key: "tools.search.category_search_title", kind: "web_search", match: "template" },
+  { key: "tools.fetch.fetch_url_title", kind: "web_fetch" },
+  { key: "tools.fetch.reading_title_page", kind: "web_fetch", match: "template" },
+  { key: "tools.fetch.reading_url_title", kind: "web_fetch", match: "template" },
+  { key: "tools.fetch.reading_url_title_page", kind: "web_fetch", match: "template" },
   { key: "tools.media.generation_source_line", kind: "generation_source", match: "template" },
   ...[
     "server_memory_learned_title",
@@ -116,10 +123,13 @@ const knownKinds = new Set<ProtocolKind>([...targetKinds, "diagnostic", "reply_c
 // Only these kinds match emoji-free because reward and punish share title text across commands and rely on their
 // leading emoji to tell them apart.
 const MINIMAL_TITLE_KINDS = new Set<ProtocolKind>([
+  "web_search",
+  "web_fetch",
   "memory_learning",
   "reminder_set",
   "user_info_update",
   "user_moderation",
+  "danbooru_tags",
 ]);
 
 export function isMinimalTitleKind(kind: ProtocolKind | null): boolean {

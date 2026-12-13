@@ -26,7 +26,7 @@ Each provider has its own key-generation steps. In `/help`, choose `Setup`, then
 |---|---|---|
 | Google Gemini | Free tier, runs every feature. Recommended first setup. | [AI Studio](https://aistudio.google.com/apikey) |
 | OpenRouter | Paid models through one key. | [OpenRouter keys](https://openrouter.ai/settings/keys) |
-| NovelAI | Subscription; uncensored storytelling and roleplay (text only). | [NovelAI](https://novelai.net/) |
+| NovelAI | Subscription for storytelling, roleplay, and image generation. | [NovelAI](https://novelai.net/) |
 | DeepSeek | Pay-as-you-go reasoning models. | [DeepSeek](https://platform.deepseek.com/api_keys) |
 | NVIDIA NIM | Hosted text, embeddings, and image. | [NVIDIA Build](https://build.nvidia.com/) |
 | Anthropic | Claude models via the API (not Claude Code). | [Anthropic](https://console.anthropic.com/) |
@@ -58,8 +58,8 @@ categories; see [Web search](/features/capabilities/tools-and-extensions/web-sea
 ## Choosing Models
 
 Use `/providers` to manage server credentials, model catalogs, and endpoint registrations.
-Then use `/config` > Models > Switch Models to select the shared capability assignments every
-member of the server uses. Both commands require server management permissions.
+Use `/config` > `Models` > `Switch Models` to set the server defaults. Both commands require
+server management permissions.
 
 Members can set up their own providers and models with `/personal providers` and `/personal config`.
 Personal settings follow them across servers; see
@@ -72,14 +72,13 @@ including `- No Model`.
 New NVIDIA NIM configurations use Nemotron 3.5 Lightning 30B for chat. It accepts text only;
 select a Vision model to read images.
 
-In `/config` > Models > Switch Models, you can assign models and endpoints across these capability slots:
+Most features use one model at a time. For [image generation](#choosing-image-models), you can
+give Tomori several models to choose from.
 
 - **Text**: the main chat model.
 - **Vision**: reads images when the chat model cannot.
 - **Embeddings**: powers the [document knowledge base](/features/knowledge/memory/documents/).
 - **Decision**: a registered [Decision model](#decision-models). [Natural Nudges](/features/chatting-personality/natural-nudges/#active-nudges) uses it to decide when to join a conversation.
-- **Standard Image**: standard image generation (see [Image Generation](/features/capabilities/media-generation/image-generation/)).
-- **NovelAI Image**: [NovelAI image generation](/features/integrations/novelai/#image-generation).
 - **Video**: video generation.
 - **TTS (Voice Design)**: speaks using a saved voice description.
 - **TTS (Voice Clone)**: speaks using a reference sample or provider voice.
@@ -100,6 +99,27 @@ support. You can also manage backup keys in `/providers`.
 Adding one backup key to an AI provider turns on rotation for that provider. Requests rotate across
 the primary key and its backups, and a key that hits a rate limit is skipped for 60 seconds.
 :::
+
+### Choosing image models
+<!-- anchor: choosing-image-models -->
+
+In `/config` or `/personal config`, open `Models` > `Switch Models` > `Change Usable Image Models`.
+Check the models Tomori can choose for [images in chat](/features/capabilities/media-generation/image-generation/)
+and automatic generation. If the list spans several pages, saving one page leaves the others alone.
+
+Personal choices replace the server's choices separately for [NovelAI](/features/integrations/novelai/#image-generation)
+and all other image models. For example, you can use your own NovelAI key and still use the
+server's Google models. Servers that require personal keys only offer your own models.
+
+To register another model, select its provider or endpoint in `/providers` or `/personal providers`
+and choose `+ Add new Image Model`. In `Purpose/Description`, explain when to choose it in up to
+160 characters, such as "Use for editing photos while keeping faces unchanged." The chat model
+receives this text, so leave out private details and keys. Check the new model in `Switch Models`
+when you want Tomori to choose it herself.
+
+The `model` option on `/generate image` and `/novelai generate image` lets you use a compatible
+registered model once, even if it is unchecked. Manual generation prefers a checked default,
+then the first checked model for that command. If none are checked, it uses the saved default.
 
 ## Decision Models
 <!-- anchor: decision-models -->
@@ -123,6 +143,16 @@ Give the endpoint a label you will recognize in menus and voice reports. For exa
 WhisperX server `whisperx`, choose OpenAI-compatible transcription, and enter the model it serves,
 such as `large-v3-turbo`. A connection can group models that share one endpoint URL. Custom speech and
 transcription endpoints are server-only.
+
+For an OpenAI-compatible text model, choose **Text Request Format** when adding or editing the
+model. **Chat Completions** (the default) sends requests to `/chat/completions`. **Responses API**
+uses `/responses`. For example, two models can share `https://gateway.example/v1` and one key
+while using different formats. The model list alone cannot tell you which routes work. Check that
+your service supports the selected format and the combination of tools and reasoning you need.
+Tomori never switches formats to retry a request.
+
+**Chat Completion Compatibilities** stay saved while you use Responses and take effect again if
+you switch back. Set tool calling, image input and structured output separately for either format.
 
 For setup instructions, see [Local LLM](/self-hosting/local-endpoints/setup-local-llm/),
 [ComfyUI](/self-hosting/local-endpoints/setup-comfyui/), and
@@ -155,12 +185,12 @@ cloud services. Not every feature is available on every provider.
 |---|---|---|---|---|
 | Google | ✅ | ✅ | - | - |
 | OpenRouter | ✅ | ✅ | - | - |
-| NovelAI | ✅ | ✅ | ✅ | Can combine with other providers |
-| NVIDIA | ✅ | - | - | Text-to-image only; reference images are ignored |
+| NovelAI | ✅ | ✅ | ✅ | Reference and inpainting support depend on the [model version](/features/integrations/novelai/#image-generation). |
+| NVIDIA | ✅ | - | - | Text-to-image only |
 | Z.ai | ✅ | - | - | - |
 
-These are default capabilities. When registering an image model, declare the modes its API supports;
-unsupported modes fail at generation time. NovelAI uses its own image pipeline.
+These are default capabilities. In `Image Capabilities`, check only the modes the model and its API
+support. These settings determine which options Tomori can use with that model.
 
 For a custom OpenAI-compatible model that generates images through `/chat/completions`, edit the
 image model under its endpoint in `/providers` or `/personal providers`. Set `Image Request Format`

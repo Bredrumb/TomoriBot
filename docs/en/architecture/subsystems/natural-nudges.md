@@ -5,7 +5,7 @@ aiGenerated: true
 
 Natural Nudges lets personas speak without being triggered. The code lives in
 `src/modules/natural-nudges/`: SQL in `db/repositories.ts`, the runtime in `runtime/`, and the
-`/config` and `/nudge-studio` pages in `discord/`. This page covers both modes: idle nudges, which start
+`/config` and `/nudge-studio` pages in `discord/`. The feature has two modes: idle nudges, which start
 something in a quiet channel, and [Active Nudges](#active-nudges), which join a live conversation. User-facing behavior is
 on the [feature page](/features/chatting-personality/natural-nudges/). The panel shows these as Idle
 Nudges and Active Nudges, and labels the `ping_user`, `revive_topic`, `start_topic`, and `play_scene`

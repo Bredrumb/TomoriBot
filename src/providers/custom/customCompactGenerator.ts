@@ -1,7 +1,7 @@
 import { readCompactEmptyResponseDiagnostics } from "@/providers/utils/compactDiagnostics";
 import {
   buildCustomMessages,
-  callCustomChatCompletions,
+  callCustomText,
   extractCustomResponseText,
 } from "@/providers/custom/customOpenAICompatibleUtils";
 import { callCustomStructuredJSON } from "@/providers/custom/customStructuredOutput";
@@ -34,13 +34,14 @@ export async function generateConversationSummaryCustom(
       stream: false,
     };
 
-    const response = await callCustomChatCompletions({
+    const response = await callCustomText({
+      textRequestFormat: request.textRequestFormat,
+      onUsage: request.onUsage,
       endpointUrl: request.endpointUrl,
       apiKey: request.apiKey,
       body,
       logLabel: "Custom compact summary",
-      messagesForLog: messages as Array<Record<string, unknown>>,
-      privateOutput: true,
+      privateOutput: "summary",
     });
 
     if (!response.success) {

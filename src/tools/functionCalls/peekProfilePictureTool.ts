@@ -1,7 +1,6 @@
 import { withProviderUsageContext } from "@/utils/provider/providerUsage";
 import {
   findProviderRequestDeniedError,
-  createProviderUsageRecorder,
   notifyProviderToolFailure,
   type ProviderUsageContext,
 } from "@/utils/provider/providerUsage";
@@ -19,15 +18,10 @@ import { ContextItemTag, type StructuredContextItem } from "../../types/misc/con
 import { ColorCode } from "@/utils/misc/logger";
 import { llmModelRepo } from "@/utils/db/repositories";
 import { getResolvedCapabilityModelId, resolveCapabilityCredentials } from "@/utils/provider/credentialResolver";
-import { resolveChatCompletionsUrl, resolveVisionApiModelName } from "@/utils/provider/visionCaption";
-import { buildOpenRouterAttributionHeaders } from "@/utils/provider/openrouterAttribution";
+import { callOpenAiCompatibleVision, resolveVisionApiModelName } from "@/utils/provider/visionCaption";
+import { createProviderToolFailure } from "@/utils/provider/providerToolFailure";
 import { MEDIA_LIMITS } from "@/utils/security/rateLimiter";
 import { safeDownload } from "@/utils/security/safeDownload";
-import { getEndpointRemotePolicy } from "@/utils/security/remoteUrlSecurity";
-import { fetchUserRemoteUrl } from "@/utils/security/userRemoteFetch";
-import { readOpenRouterLimitError } from "@/providers/openrouter/openrouterLimit";
-import { fetchWithProviderRequest } from "@/utils/provider/providerRequestHook";
-import { normalizeProviderUsage, type TokenUsage } from "@/utils/text/tokenEstimate";
 import { reportProviderFailure } from "@/utils/provider/providerErrorMetrics";
 
 const DEFAULT_AVATAR_ANALYSIS_PROMPT =
@@ -339,7 +333,7 @@ export class PeekProfilePictureTool extends BaseTool {
     const apiKey = creds.apiKey;
 
     const provider = visionLlm.llm_provider.toLowerCase();
-    const apiModelName = resolveVisionApiModelName(provider, visionLlm.llm_codename);
+    const apiModelName = resolveVisionApiModelName(provider, visionLlm.llm_codename, creds.customEndpoint?.model_name);
 
     const prompt = `${DEFAULT_AVATAR_ANALYSIS_PROMPT} This is the profile picture of ${targetTypeLabel}: ${userDisplayText}.`;
 
@@ -352,26 +346,44 @@ export class PeekProfilePictureTool extends BaseTool {
     if (provider === "google") {
       analysisResult = await this.callGoogleVisionWithBase64(apiKey, apiModelName, images, prompt);
     } else {
-      const endpointUrl = resolveChatCompletionsUrl(creds.provider, creds.customEndpoint?.endpoint_url ?? null);
-      if (!endpointUrl) {
-        return {
-          success: false,
-          error: `Provider "${provider}" has no vision transport for profile picture analysis.`,
-        };
-      }
       try {
-        analysisResult = await withProviderUsageContext(creds.usageContext, async () =>
-          this.callOpenAICompatibleVisionWithBase64(
-            apiKey,
-            apiModelName,
-            endpointUrl,
-            images,
+        analysisResult = await withProviderUsageContext(creds.usageContext, () =>
+          callOpenAiCompatibleVision({
+            creds,
+            model: apiModelName,
+            images: images.map(({ label, base64Data }) => ({ label, mimeType: "image/png", data: base64Data })),
             prompt,
-            createProviderUsageRecorder(creds.usageContext, apiModelName),
-          ),
+            signal: context.abortSignal,
+            maxTokens: 1024,
+          }),
         );
+        if (!analysisResult) throw new Error("Empty vision model response");
       } catch (error) {
-        throw findProviderRequestDeniedError(error, creds.usageContext) ?? error;
+        const denied = findProviderRequestDeniedError(error, creds.usageContext);
+        if (denied) return notifyProviderToolFailure(context, denied);
+        const result = createProviderToolFailure(error, {
+          locale: context.locale,
+          provider,
+          credentialScope: creds.source,
+        });
+        await reportProviderFailure({
+          summary: "Profile picture analysis failed",
+          errorType: "ProfilePictureAnalysisFailed",
+          error,
+          expected:
+            context.abortSignal?.aborted ||
+            ["401", "402", "403", "429", "content_blocked"].includes(result.failure?.code ?? ""),
+          serverId: context.tomoriState.server_id,
+          userId: context.internalUserId,
+          dimensions: {
+            operation: "profile-picture",
+            provider,
+            model: apiModelName,
+            code: result.failure?.code ?? "unknown",
+          },
+          redactValues: [apiKey],
+        });
+        return result;
       }
     }
 
@@ -421,83 +433,6 @@ export class PeekProfilePictureTool extends BaseTool {
     }
 
     return text;
-  }
-
-  private async callOpenAICompatibleVisionWithBase64(
-    apiKey: string,
-    model: string,
-    endpointUrl: string,
-    images: PreparedProfileImage[],
-    prompt: string,
-    onUsage?: (usage: TokenUsage) => void,
-  ): Promise<string> {
-    const requestContent: Array<
-      | { type: "text"; text: string }
-      | {
-          type: "image_url";
-          image_url: {
-            url: string;
-          };
-        }
-    > = [{ type: "text", text: prompt }];
-
-    for (const image of images) {
-      requestContent.push({ type: "text", text: `${image.label}:` });
-      requestContent.push({
-        type: "image_url",
-        image_url: {
-          url: `data:image/png;base64,${image.base64Data}`,
-        },
-      });
-    }
-
-    const requestBody = {
-      model,
-      messages: [
-        {
-          role: "user",
-          content: requestContent,
-        },
-      ],
-      max_tokens: 1024,
-    };
-
-    const response = await fetchWithProviderRequest(
-      endpointUrl,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${apiKey}`,
-          ...(endpointUrl === resolveChatCompletionsUrl("openrouter") && buildOpenRouterAttributionHeaders()),
-        },
-        body: JSON.stringify(requestBody),
-      },
-      (input, init) => fetchUserRemoteUrl(input, init, getEndpointRemotePolicy()),
-    );
-
-    if (!response.ok) {
-      const errorText = await response.text().catch(() => "Unknown error");
-      throw new Error(`Vision API returned ${response.status}: ${errorText}`, {
-        cause: readOpenRouterLimitError(response.status, response.headers, errorText) ?? undefined,
-      });
-    }
-
-    const data = (await response.json()) as {
-      choices?: Array<{
-        message?: { content?: string };
-      }>;
-      usage?: unknown;
-    };
-    const usage = normalizeProviderUsage(data.usage);
-    if (usage) onUsage?.(usage);
-
-    const responseContent = data.choices?.[0]?.message?.content;
-    if (!responseContent) {
-      throw new Error("Vision API returned an empty response. The model may not support image inputs.");
-    }
-
-    return responseContent;
   }
 
   private async fetchAndConvertImageToBase64(avatarUrl: string): Promise<string> {

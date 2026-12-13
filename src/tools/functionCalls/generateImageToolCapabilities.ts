@@ -1,20 +1,28 @@
-import type { CustomEndpointRow, DiffusionModelRow } from "@/types/db/schema";
-import type { ToolAssemblyState } from "@/types/tool/interfaces";
-import { configRepository } from "@/utils/db/repositories/ConfigRepository";
-import { llmModelRepo } from "@/utils/db/repositories/LlmModelRepository";
-import { log } from "@/utils/misc/logger";
-import { readImageEndpointSupports } from "@/utils/provider/customImageEndpointSupport";
+import { llmProviderRepo } from "@/utils/db/repositories";
+import type { GenerationModelSelection } from "@/types/provider/generationModels";
+import { loadUsableImageModels, type ImageModelOption } from "@/utils/provider/usableImageModels";
+import {
+  naiReferencesEnabled,
+  supportsNaiPreciseReference,
+  supportsNaiInpainting,
+} from "@/utils/image/naiImageGeneration";
+import type { CustomEndpointRow } from "@/types/db/schema";
+
+import {
+  readImageEndpointSupports,
+  readImageRequestFormat,
+  IMAGE_EDIT_MAX_REFERENCES,
+} from "@/utils/provider/customImageEndpointSupport";
 import { resolveCustomEndpointForProvider } from "@/utils/provider/customEndpointService";
 import { isCustomProvider } from "@/utils/provider/customProviderUtils";
-import { resolveCuratedImageSupports } from "@/utils/provider/providerImageCapabilities";
 
-export interface ImageToolCapabilities {
+interface ImageToolCapabilities {
   textToImage: boolean;
   imageToImage: boolean;
   inpaint: boolean;
   outpaint: boolean;
   negativePrompt: boolean;
-  sourceLabel: string;
+  referenceLimit?: number;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -39,7 +47,6 @@ function readEndpointImageModeConfig(endpoint: CustomEndpointRow): Record<string
 export function resolveCustomEndpointImageCapabilities(endpoint: CustomEndpointRow): ImageToolCapabilities {
   const imageModeConfig = readEndpointImageModeConfig(endpoint);
   const supports = readImageEndpointSupports(endpoint);
-  const sourceLabel = endpoint.model_name?.trim() || endpoint.label;
 
   if (endpoint.api_style === "comfyui") {
     return {
@@ -48,68 +55,65 @@ export function resolveCustomEndpointImageCapabilities(endpoint: CustomEndpointR
       inpaint: supports.inpaint,
       outpaint: supports.inpaint && (!imageModeConfig || readBooleanField(imageModeConfig, "outpaint", true)),
       negativePrompt: supports.negative_prompt,
-      sourceLabel,
     };
   }
 
   return {
     textToImage: imageModeConfig ? supports.txt2img : true,
     imageToImage: imageModeConfig ? supports.img2img : false,
+    referenceLimit: readImageRequestFormat(endpoint) === "images" ? IMAGE_EDIT_MAX_REFERENCES : undefined,
     inpaint: false,
     outpaint: false,
     negativePrompt: supports.negative_prompt,
-    sourceLabel,
   };
 }
 
-function resolveCuratedProviderImageCapabilities(model: DiffusionModelRow): ImageToolCapabilities | null {
-  const supports = resolveCuratedImageSupports(model.provider, model);
-  if (!supports) return null;
+export interface ImageToolModel extends ImageModelOption, ImageToolCapabilities {}
 
-  return {
-    textToImage: supports.txt2img,
-    imageToImage: supports.img2img,
-    inpaint: false,
-    outpaint: false,
-    negativePrompt: supports.negative_prompt,
-    sourceLabel: model.provider,
-  };
-}
-
-async function resolveConfiguredDiffusionModelId(state: ToolAssemblyState): Promise<number | null> {
-  if (state.diffusion_model_id != null) {
-    return state.diffusion_model_id;
-  }
-
-  const serverId = Number.parseInt(state.server_id, 10);
-  if (!Number.isInteger(serverId) || serverId <= 0) {
-    return null;
-  }
-
-  const modelConfig = await configRepository.getModelConfig(serverId);
-  return modelConfig?.diffusion_model_id ?? null;
-}
-
-export async function resolveImageToolCapabilities(state: ToolAssemblyState): Promise<ImageToolCapabilities | null> {
-  const diffusionModelId = await resolveConfiguredDiffusionModelId(state);
-  if (!diffusionModelId) {
-    return null;
-  }
-
-  const diffusionModel = await llmModelRepo.loadDiffusionModelById(diffusionModelId);
-  if (!diffusionModel) {
-    return null;
-  }
-
-  const provider = diffusionModel.provider.trim().toLowerCase();
-  if (isCustomProvider(provider)) {
-    const endpoint = await resolveCustomEndpointForProvider(provider, "image", diffusionModelId);
-    if (!endpoint) {
-      log.warn(`Image tool assembly could not resolve custom endpoint for provider ${provider}`);
-      return null;
-    }
-    return resolveCustomEndpointImageCapabilities(endpoint);
-  }
-
-  return resolveCuratedProviderImageCapabilities(diffusionModel);
+export async function resolveImageToolModels(
+  serverId: number,
+  userId: number | null,
+  pinned?: GenerationModelSelection,
+  hasImages = true,
+): Promise<ImageToolModel[]> {
+  const choices = await loadUsableImageModels(serverId, userId, pinned);
+  const hasSegmentationKey =
+    hasImages &&
+    choices.some(
+      (choice) => choice.source === "server" && choice.kind === "image-nai" && supportsNaiInpainting(choice.name),
+    ) &&
+    Boolean((await llmProviderRepo.loadSavedProviderConfig(serverId, "google"))?.api_key);
+  const models = await Promise.all(
+    choices.map(async (choice): Promise<ImageToolModel | null> => {
+      if (choice.kind === "image-nai")
+        return {
+          ...choice,
+          textToImage: true,
+          negativePrompt: true,
+          outpaint: false,
+          inpaint: choice.source === "server" && hasSegmentationKey && supportsNaiInpainting(choice.name),
+          imageToImage: naiReferencesEnabled && supportsNaiPreciseReference(choice.name),
+        };
+      if (isCustomProvider(choice.provider)) {
+        const endpoint = await resolveCustomEndpointForProvider(choice.provider, "image", choice.modelId);
+        if (!endpoint || endpoint.model_ref_id !== choice.modelId) return null;
+        const caps = resolveCustomEndpointImageCapabilities(endpoint);
+        return { ...choice, ...caps, inpaint: hasImages && caps.inpaint, outpaint: hasImages && caps.outpaint };
+      }
+      const supports = choice.imageSupports;
+      if (!supports) return null;
+      return {
+        ...choice,
+        textToImage: supports.txt2img,
+        imageToImage: supports.img2img && !["zai", "zaicoding", "nvidia"].includes(choice.provider),
+        inpaint: false,
+        outpaint: false,
+        negativePrompt: false,
+      };
+    }),
+  );
+  return models.filter(
+    (model): model is ImageToolModel =>
+      !!model && (model.textToImage || model.imageToImage || model.inpaint || model.outpaint),
+  );
 }

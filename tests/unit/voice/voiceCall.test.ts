@@ -2857,6 +2857,11 @@ test.each([
   expect(stream.mock.calls.map(([channel]) => channel.id)).toEqual([room.id]);
   const parts = stream.mock.calls[0]?.[4].flatMap((item) => item.parts) ?? [];
   const urls = parts.flatMap((part) => (part.type === "image" ? [part.uri] : []));
+  const messageIdMap = stream.mock.calls[0]?.[10]?.messageIdMap;
+  expect(messageIdMap?.getImages(source.message.id)).toEqual([pointedImage.url]);
+  expect(messageIdMap?.getImages(referenced.id)).toEqual(
+    mode === "full" || mode === "blacklisted" ? undefined : [pointedGif.url],
+  );
   expect(urls.includes(pointedGif.url)).toBe(mode === "visible");
   expect(urls.includes(pointedImage.url)).toBe(mode !== "blind-model");
   expect(fixture.promptText().includes("wool blanket")).toBe(mode !== "full" && mode !== "blacklisted");

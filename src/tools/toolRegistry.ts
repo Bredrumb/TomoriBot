@@ -142,7 +142,12 @@ class ToolRegistryImpl implements ToolRegistryInterface {
   }
 
   getReservedToolNames(): Set<string> {
-    return new Set([...this.tools.keys(), ...Object.keys(BUILTIN_TOOL_ALIASES), ...getActionSelectorNames()]);
+    return new Set([
+      ...this.tools.keys(),
+      ...Object.keys(BUILTIN_TOOL_ALIASES),
+      ...getActionSelectorNames(),
+      "generate_image_nai",
+    ]);
   }
 
   // Guild MCP tools always require follow-up generation because the model must present the remote tool's result.

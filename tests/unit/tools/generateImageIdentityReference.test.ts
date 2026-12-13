@@ -5,7 +5,8 @@ import { customEndpointSchema, PrivacyLevel, userSavedProviderConfigSchema } fro
 import type { ToolContext } from "@/types/tool/interfaces";
 import * as mediaQuotaGate from "@/utils/quota/mediaQuotaGate";
 import type { ResolvedAvatarData } from "@/utils/discord/avatarResolver";
-import { llmModelRepo } from "@/utils/db/repositories";
+import * as imageModels from "@/tools/functionCalls/generateImageToolCapabilities";
+import { MessageIdMap } from "@/utils/text/messageIdMap";
 import { createPersona, createUserRow } from "../../helpers/fixtures";
 
 const GUILD_ID = "100000000000000001";
@@ -78,7 +79,26 @@ describe("generate_image identity character references", () => {
 describe("generate_image edit target", () => {
   afterEach(() => mock.restore());
 
+  const choice: imageModels.ImageToolModel = {
+    provider: "custom:1",
+    providerLabel: "ComfyUI",
+    source: "personal",
+    name: "fixture",
+    enabled: true,
+    purpose: "Editing",
+    modelId: 1,
+    kind: "image",
+    textToImage: true,
+    imageToImage: true,
+    inpaint: true,
+    outpaint: true,
+    negativePrompt: true,
+  };
+  const model = choice.name;
   function createEditContext(): ToolContext {
+    spyOn(imageModels, "resolveImageToolModels").mockResolvedValue([choice]);
+    const messageIdMap = new MessageIdMap();
+    messageIdMap.register("300000000000000001", "media");
     return {
       channel: { id: "fixture-channel" } as ToolContext["channel"],
       client: {} as Client,
@@ -86,26 +106,25 @@ describe("generate_image edit target", () => {
       locale: "en-US",
       provider: "custom:1",
       userId: USER_DISC_ID,
+      messageIdMap,
+      internalUserId: 1,
       guildId: GUILD_ID,
       suppressProgressNotices: true,
     };
   }
 
-  it("refuses masked edits with multiple references and no explicit target", async () => {
+  it("refuses extra references for masked edits and checks model membership before reserving quota", async () => {
     const resolveCredentials = spyOn(mediaQuotaGate, "resolveCredentialsWithMediaQuota");
     const context = createEditContext();
-
-    for (const flags of [
-      { edit_mode: "inpaint", mask_prompt: "hat" },
-      { edit_mode: "extend", mask_prompt: "hat" },
-      { edit_mode: "outpaint" },
-    ]) {
-      const result = await new GenerateImageTool().execute(
-        { prompt: "fixture prompt", references: ["Mirri", "Juno"], ...flags },
+    const tool = new GenerateImageTool();
+    for (const mode of ["inpaint", "extend", "outpaint"]) {
+      const result = await tool.execute(
+        { model, prompt: "hat", edit: { mode, target: "hat", media_id: "media_1" }, references: [{ target: "Mirri" }] },
         context,
       );
       expect(result.success).toBe(false);
     }
+    expect((await tool.execute({ model: `${choice.name}@server`, prompt: "hat" }, context)).success).toBe(false);
     expect(resolveCredentials).not.toHaveBeenCalled();
   });
 
@@ -121,7 +140,10 @@ describe("generate_image edit target", () => {
       { inpaint_mode: "extend" },
       { outpaint: true },
     ]) {
-      const result = await tool.execute({ prompt: "Landscape", references: ["Mirri"], ...controls }, context);
+      const result = await tool.execute(
+        { model, prompt: "Landscape", references: [{ target: "Mirri" }], ...controls },
+        context,
+      );
       expect(result.success).toBe(false);
     }
     expect(resolveCredentials).not.toHaveBeenCalled();
@@ -160,15 +182,14 @@ describe("generate_image edit target", () => {
       },
       quotaCheck: { allowed: true, reservation: null },
     });
-    const loadModel = spyOn(llmModelRepo, "loadDiffusionModelById");
 
     const result = await new GenerateImageTool().execute(
-      { prompt: "A red hat", edit_mode: "inpaint", mask_prompt: "hat", references: ["Mirri"] },
+      { model, prompt: "A red hat", edit: { mode: "inpaint", target: "hat", media_id: "media_1" } },
       context,
     );
 
     expect(result.success).toBe(false);
     expect(resolveCredentials).toHaveBeenCalled();
-    expect(loadModel).not.toHaveBeenCalled();
+    expect(resolveCredentials.mock.calls[0][7]).toEqual(choice);
   });
 });

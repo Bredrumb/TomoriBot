@@ -93,7 +93,7 @@ If you haven't answered a spoken reminder, she checks again after 10 seconds, th
 to stop them. If you leave or the call ends while she's waiting for an answer, she sends the reminder
 once more in the original voice channel's chat as a plain reminder with a ping.
 
-## How Delivery Works
+## How delivery works
 
 Reminders are only marked complete after delivery succeeds. If delivery is interrupted,
 TomoriBot automatically retries without altering the recurring schedule.

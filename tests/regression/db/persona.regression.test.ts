@@ -4,7 +4,15 @@ import { afterAll, beforeAll, describe, expect, it, spyOn } from "bun:test";
 import { forkPointerForAvatarChange } from "@/utils/persona/pointerFork";
 import type { TomoriPresetRow } from "@/types/db/schema";
 import { configPersonaOperations } from "@/utils/discord/interactions/configPersonaOperations";
-import { presetRepository, personaSpriteRepository, personaRepository } from "@/utils/db/repositories";
+import {
+  configRepository,
+  llmModelRepo,
+  llmOverrideRepo,
+  llmProviderRepo,
+  presetRepository,
+  personaSpriteRepository,
+  personaRepository,
+} from "@/utils/db/repositories";
 import { splitSqlStatements } from "@/utils/db/sqlSplitter";
 import { FIXTURE_IDS, cleanupFixtures, insertFixtures, type FixtureRefs } from "./setup/fixtures";
 import { DB_TESTS_AVAILABLE, setupTestDb, testSql } from "./setup/testDb";
@@ -159,6 +167,57 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Persona — regression", () => {
   it("loadTomoriState includes a server_memories array for a fresh persona", async () => {
     const state = await personaRepository.loadState(FIXTURE_IDS.serverDiscId);
     expect(Array.isArray(state?.server_memories)).toBe(true);
+  });
+
+  it("reads mirrored fallback models once per state load and keeps mixed chain order", async () => {
+    const models = await llmModelRepo.loadAvailableModelsForProvider("openrouter");
+    const first = models?.[0]?.llm_id;
+    const last = models?.[1]?.llm_id;
+    if (!first || !last) throw new Error("Missing fallback models");
+    const endpoint = await llmProviderRepo.upsertCustomEndpoint({
+      serverId: refs.serverId,
+      label: "_rt_fallback",
+      capability: "text",
+      apiStyle: "openai-compatible",
+      endpointUrl: "https://example.invalid/v1",
+      modelName: "_rt_fallback",
+      requiresAuth: false,
+    });
+    if (!endpoint?.custom_endpoint_id) throw new Error("Missing fallback endpoint");
+    const endpointId = endpoint.custom_endpoint_id;
+    const lookups = spyOn(llmModelRepo, "getLlmsByIds");
+    try {
+      expect(
+        await llmOverrideRepo.setFallbackModelRefs(refs.serverId, [
+          { type: "llm", id: last },
+          { type: "custom_endpoint", id: endpointId },
+          { type: "llm", id: first },
+        ]),
+      ).toBe(true);
+      for (const load of [
+        () => personaRepository.loadState(FIXTURE_IDS.serverDiscId),
+        async () => (await personaRepository.loadAllForServer(FIXTURE_IDS.serverDiscId))[0],
+      ]) {
+        lookups.mockClear();
+        const state = await load();
+        expect(state?.fallback_llms?.map((model) => model.llm_id)).toEqual([last, first]);
+        expect(state?.fallback_chain).toMatchObject([
+          { kind: "llm", model: { llm_id: last } },
+          { kind: "custom_endpoint", endpoint: { custom_endpoint_id: endpointId } },
+          { kind: "llm", model: { llm_id: first } },
+        ]);
+        expect(lookups).toHaveBeenCalledTimes(1);
+      }
+
+      await configRepository.updateModelConfig(refs.serverId, { fallback_llm_ids: [first] });
+      const split = await personaRepository.loadState(FIXTURE_IDS.serverDiscId);
+      expect(split?.fallback_llms?.map((model) => model.llm_id)).toEqual([first]);
+      expect(split?.fallback_chain?.[0]).toMatchObject({ kind: "llm", model: { llm_id: last } });
+    } finally {
+      lookups.mockRestore();
+      await llmOverrideRepo.setFallbackModelRefs(refs.serverId, []);
+      await testSql`DELETE FROM custom_endpoint_connections WHERE connection_id = ${endpoint.connection_id}`;
+    }
   });
 
   it("loadTomoriState and loadAllPersonasForServer read persona config from split tables", async () => {

@@ -53,7 +53,8 @@ Calls and voice messages can then use the voice after a Zonos restart.
    `python3 servers/tts/zonos/reference_helper.py --encoder-dir /absolute/path/to/encoder --device cpu`.
 3. Route `/tomori/zonos/v1` and its subpaths on the speech hostname to the helper on port 1920.
    Keep your existing Zonos routes on port 1919 and forward the bearer token to the helper.
-   If your public URL uses a prefix such as `/speech`, route `/speech/tomori/zonos/v1` and its subpaths to the helper and strip `/speech`.
+   If your base URL is `https://tts.example.com/speech`, route `https://tts.example.com/speech/tomori/zonos/v1`
+   and its subpaths to the helper. Strip the `speech` prefix before forwarding.
    For a Cloudflare Tunnel, put the helper path rule before the general speech rule. Keep authentication on both.
 4. Edit and save the connection in `/providers` with its token. Use `/voice join` or generate a voice message with a saved sample.
    The first use uploads the WAV and polls the helper. A call shows a preparation notice. The helper processes one distinct clip at a time.

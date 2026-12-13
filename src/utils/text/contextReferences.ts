@@ -70,7 +70,7 @@ function addRejection(
 function summarizeMemberOutcomes(params: {
   resolvedMembers: readonly { userRow: UserRow; member: ReferenceMemberIdentity | null }[];
   nicknameOnlyIds: ReadonlySet<string>;
-  cachedMemberIds: ReadonlySet<string>;
+  knownMemberIds: ReadonlySet<string>;
   referencedIds: ReadonlySet<string>;
 }): ChatTurnParticipantMemberOutcomes {
   const outcomes: ChatTurnParticipantMemberOutcomes = { misses: 0, nicknameMisses: 0, fetchedReferences: 0 };
@@ -80,7 +80,7 @@ function summarizeMemberOutcomes(params: {
       outcomes.misses += 1;
       if (params.nicknameOnlyIds.has(discordId)) outcomes.nicknameMisses += 1;
     }
-    if (params.referencedIds.has(discordId) && !params.cachedMemberIds.has(discordId)) outcomes.fetchedReferences += 1;
+    if (params.referencedIds.has(discordId) && !params.knownMemberIds.has(discordId)) outcomes.fetchedReferences += 1;
   }
   return outcomes;
 }
@@ -191,7 +191,6 @@ export async function resolveContextReferences(params: {
       return eligible;
     })
     .map((candidate) => candidate.userRow);
-  // Filter out proxy user rows here so synthetic IDs never trigger doomed member lookups.
   const uniqueEligibleRows = [...new Map(eligibleRows.map((row) => [row.user_disc_id, row])).values()].filter(
     (row) => !isMessageProxyIdentityUserId(row.user_disc_id),
   );
@@ -207,6 +206,9 @@ export async function resolveContextReferences(params: {
     (row) =>
       !memberDirectory.isKnownNonMember(row.user_disc_id) &&
       (!nicknameOnlyIds.has(row.user_disc_id) || hasStandaloneSavedNickname(historyText, row)),
+  );
+  const knownMemberIds = new Set(
+    resolvableRows.map((row) => row.user_disc_id).filter((discordId) => memberDirectory.isKnownMember(discordId)),
   );
   const membersById = await measureChatTurnStage("participant_members_ms", () =>
     memberDirectory.resolveMembers(resolvableRows.map((row) => row.user_disc_id)),
@@ -231,7 +233,7 @@ export async function resolveContextReferences(params: {
   const messageProxyReferences = await (
     params.messageProxyIdentitySource ?? repositoryMessageProxyIdentityReferenceSource
   ).loadIdentities({
-    hostUserDiscIds: [...candidateDiscordIds],
+    hostUserDiscIds: [...candidateDiscordIds, ...eligibleMembers.map(({ userRow }) => userRow.user_disc_id)],
     normalizedHistoryText: historyText,
   });
 
@@ -290,7 +292,7 @@ export async function resolveContextReferences(params: {
     summarizeMemberOutcomes({
       resolvedMembers,
       nicknameOnlyIds,
-      cachedMemberIds,
+      knownMemberIds,
       referencedIds: new Set(referencedUserRows.keys()),
     }),
   );

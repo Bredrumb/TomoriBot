@@ -63,6 +63,7 @@ export type QueuedMessage = {
   systemTriggerIdentity?: SystemTriggerIdentity;
   borrowsTriggerMessage?: boolean;
   suppressSelfReply?: boolean;
+  restartsPersonaChain?: boolean;
   manualStreamingContextOverrides?: Pick<
     StreamingContext,
     | "disableCrossChannelMessage"

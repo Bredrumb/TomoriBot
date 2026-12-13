@@ -1,3 +1,4 @@
+import { readTextRequestFormat } from "@/utils/provider/customTextEndpointSupport";
 import { applySpokenMediaConstraints } from "@/utils/chat/contextMedia";
 import {
   findProviderRequestDeniedError,
@@ -18,7 +19,9 @@ import { resolveRouteTextModel, resolveTextCredentialState } from "@/utils/provi
 import { llmProviderRepo } from "@/utils/db/repositories";
 import { loadSpeechRoutingPolicy } from "@/utils/db/repositories/SpeechRepository";
 import {
+  buildFailureDetailModal,
   describeFallbackDetails,
+  describeSilentFailure,
   type FallbackNotice,
   type FallbackNoticeAttempt,
   resolveFallbackSlot,
@@ -41,7 +44,9 @@ import {
   isStreamInterruption,
 } from "@/utils/provider/providerErrorClassification";
 import { redactProviderDetail } from "@/utils/provider/providerErrorMetrics";
-import { resolveErrorDetailAccess } from "@/utils/discord/stream/errorUi";
+import { providerCopyContext, resolveErrorDetailAccess } from "@/utils/discord/stream/errorUi";
+import { resolveProviderErrorPresentation } from "@/utils/provider/providerErrorPresentation";
+import { withProviderOptionCopy } from "@/utils/provider/providerOptionRegistry";
 import { applyProviderContextTruncation } from "@/utils/provider/contextBudget";
 import { withSavedProviderConfig } from "@/utils/provider/savedProviderConfig";
 import { decryptApiKey } from "@/utils/security/crypto";
@@ -83,6 +88,7 @@ import {
   providerIsApiFamily,
   runToolLoop,
   sendStreamTimeoutNotice,
+  streamTimeoutTipKeys,
 } from "@/utils/chat/toolLoop";
 import { requiresFollowUp } from "@/tools/toolRegistry";
 import {
@@ -115,6 +121,8 @@ interface GenerationPlan {
 }
 
 const OPENROUTER_LENGTH_EMPTY_RETRY_DROP_PAIRS = 2;
+const SILENT_FAILURE_NOTICE_COOLDOWN_MS = 10 * 60_000;
+const silentFailureNoticeSentAt = new Map<number, number>();
 
 export interface WarmedVoiceTextRoute {
   hasTools: boolean;
@@ -485,11 +493,11 @@ async function runGenerationAttempts(
           ),
         );
         if (result.personaResponses.length > 0) {
-          const { apiKey, model, endpointUrl } = attempt.providerConfig;
+          const { apiKey, model, endpointUrl, textRequestFormat } = attempt.providerConfig;
           deliveringAttempt = {
             providerName: attempt.provider.getInfo().name,
             modelCodename: attempt.tomoriState.llm.llm_codename,
-            providerConfig: { apiKey, model },
+            providerConfig: { apiKey, model, textRequestFormat },
             endpointUrl,
             activity: attempt.activity,
             usageContext: context.usageContext,
@@ -627,6 +635,18 @@ async function runGenerationAttempts(
             source: attempt.credentialSource,
             route: `${attempt.successModel.llm_provider}:${attempt.successModel.llm_codename}`,
           };
+        } else if (
+          isRetryableStatus &&
+          finalResult.personaResponses.length === 0 &&
+          !finalResult.toolResponseDelivered
+        ) {
+          const finalStream = result.streamResults.at(-1);
+          await routeSilentFailureNotice(
+            context,
+            attempt,
+            [...failures, describeFailedAttempt(attempt, finalStream, context.streamingContext)],
+            finalStream,
+          );
         }
         if (fallbackNotice) finalResult.fallbackNotice = fallbackNotice;
         if (finalResult.personaResponses.length > 0) finalResult.answeringAttempt = deliveringAttempt;
@@ -973,20 +993,7 @@ async function resolveFallbackNotice(
   if (isNoticeEmbedVisible(context.currentPersona.config, "fallback_model_usage")) return notice;
 
   await routeHiddenToolNotice(
-    {
-      channel: context.channel as ToolContext["channel"],
-      client: context.client,
-      message: context.message,
-      tomoriState: context.currentPersona,
-      locale: context.locale,
-      streamContext: context.streamingContext,
-      deliveryMode: context.streamingContext.deliveryMode,
-      isUserImpersonation: context.isUserImpersonation,
-      provider: attempt.provider.getInfo().name,
-      webhook: context.responseTarget?.webhook,
-      personaUsername: context.responseTarget?.personaUsername,
-      personaAvatarUrl: context.responseTarget?.personaAvatarUrl,
-    },
+    buildAttemptNoticeContext(context, attempt),
     {
       titleKey: "genai.fallback_used_title",
       description: describeFallbackDetails(context.locale, notice),
@@ -994,6 +1001,79 @@ async function resolveFallbackNotice(
     },
     "Fallback model usage notice",
   );
+}
+
+async function routeSilentFailureNotice(
+  context: ChatTurnContext,
+  attempt: GenerationAttempt,
+  failures: FallbackNoticeAttempt[],
+  finalStream: StreamResult | undefined,
+): Promise<void> {
+  if (context.shouldSurfaceUserErrors || context.isUserImpersonation) return;
+  const serverId = context.currentPersona.server_id;
+  const now = Date.now();
+  const lastSentAt = silentFailureNoticeSentAt.get(serverId);
+  if (lastSentAt !== undefined && now - lastSentAt < SILENT_FAILURE_NOTICE_COOLDOWN_MS) return;
+
+  silentFailureNoticeSentAt.set(serverId, now);
+  const routed = await routeHiddenToolNotice(
+    buildAttemptNoticeContext(context, attempt),
+    {
+      titleKey: "genai.silent_failure_title",
+      description: describeSilentFailure(context.locale, failures),
+      color: ColorCode.ERROR,
+      tipKeys: await resolveRecoveryTipKeys(context, attempt, finalStream),
+      restrictedDetail: buildFailureDetailModal(failures),
+      configHint: false,
+    },
+    "Silent failure notice",
+  );
+  if (!routed && silentFailureNoticeSentAt.get(serverId) === now) silentFailureNoticeSentAt.delete(serverId);
+}
+
+async function resolveRecoveryTipKeys(
+  context: ChatTurnContext,
+  attempt: GenerationAttempt,
+  streamResult: StreamResult | undefined,
+): Promise<string[] | undefined> {
+  const error = asProviderError(streamResult);
+  const { usageContext, triggererDiscId, rotationKeyRetriesUsed } = context.streamingContext;
+  const textCredentialSource = attempt.credentialSource;
+  const providerName = attempt.provider.getInfo().name;
+  let tipKeys: string[];
+  if (error) {
+    if (findProviderRequestDeniedError(error, usageContext)) return undefined;
+    tipKeys = resolveProviderErrorPresentation(error, providerName, {
+      textCredentialSource,
+      rotationKeyRetriesUsed,
+      tomoriState: attempt.tomoriState,
+    }).tipKeys;
+  } else if (streamResult?.status === "timeout") {
+    tipKeys = streamTimeoutTipKeys(providerName, textCredentialSource);
+  } else {
+    return undefined;
+  }
+  return withProviderOptionCopy(
+    tipKeys,
+    providerCopyContext({ usageContext, triggererDiscId, textCredentialSource, tomoriState: attempt.tomoriState }),
+  );
+}
+
+function buildAttemptNoticeContext(context: ChatTurnContext, attempt: GenerationAttempt): ToolContext {
+  return {
+    channel: context.channel as ToolContext["channel"],
+    client: context.client,
+    message: context.message,
+    tomoriState: context.currentPersona,
+    locale: context.locale,
+    streamContext: context.streamingContext,
+    deliveryMode: context.streamingContext.deliveryMode,
+    isUserImpersonation: context.isUserImpersonation,
+    provider: attempt.provider.getInfo().name,
+    webhook: context.responseTarget?.webhook,
+    personaUsername: context.responseTarget?.personaUsername,
+    personaAvatarUrl: context.responseTarget?.personaAvatarUrl,
+  };
 }
 
 async function sendDeferredTimeoutNoticeIfPending(context: ChatTurnContext): Promise<void> {
@@ -1097,6 +1177,7 @@ async function createFallbackAttempt(
       log.warn(`Skipping custom endpoint fallback ${entry.endpoint.label}: missing connection_id.`);
       return null;
     }
+    const chatCompletions = readTextRequestFormat(entry.endpoint) === "chat-completions";
     const customProviderName = buildCustomProviderName(entry.endpoint.connection_id);
     const savedConfig =
       personalUserId !== null
@@ -1126,10 +1207,10 @@ async function createFallbackAttempt(
         sees_images: entry.endpoint.sees_images,
         sees_videos: entry.endpoint.sees_videos,
         supports_structoutput: entry.endpoint.supports_structoutput,
-        strict_role_alternation: entry.endpoint.strict_role_alternation,
-        supports_prefix_completion: entry.endpoint.supports_prefix_completion,
-        supports_assistant_prefill: entry.endpoint.supports_assistant_prefill,
-        verbatim_tool_calling: entry.endpoint.verbatim_tool_calling,
+        strict_role_alternation: chatCompletions && entry.endpoint.strict_role_alternation,
+        supports_prefix_completion: chatCompletions && entry.endpoint.supports_prefix_completion,
+        supports_assistant_prefill: chatCompletions && entry.endpoint.supports_assistant_prefill,
+        verbatim_tool_calling: chatCompletions && entry.endpoint.verbatim_tool_calling,
       },
     };
     return await createAttempt(
@@ -1254,11 +1335,8 @@ function describeFailedAttempt(
   { triggererDiscId, usageContext }: Pick<StreamingContext, "triggererDiscId" | "usageContext">,
 ): FallbackNoticeAttempt {
   const modelCodename = attempt.tomoriState.llm.llm_codename;
-  const data = streamResult?.data;
-  if (!data || typeof data !== "object" || data instanceof Error || !("type" in data)) {
-    return { modelCodename, errorDetail: streamResult?.status ?? "unknown" };
-  }
-  const error = data as ProviderError;
+  const error = asProviderError(streamResult);
+  if (!error) return { modelCodename, errorDetail: streamResult?.status ?? "unknown" };
   const errorDetail = `${formatProviderErrorCodeForDisplay(error.type)} (${formatProviderErrorCodeForDisplay(error.code)})`;
   const detail = findProviderRequestDeniedError(error, usageContext) ? null : getProviderErrorDetail(error);
   if (!detail) return { modelCodename, errorDetail };
@@ -1270,6 +1348,12 @@ function describeFailedAttempt(
       access: resolveErrorDetailAccess({ textCredentialSource: attempt.credentialSource, triggererDiscId }),
     },
   };
+}
+
+function asProviderError(streamResult: StreamResult | undefined): ProviderError | null {
+  const data = streamResult?.data;
+  if (!data || typeof data !== "object" || data instanceof Error || !("type" in data)) return null;
+  return data as ProviderError;
 }
 
 async function prepareProviderContextItems(args: {

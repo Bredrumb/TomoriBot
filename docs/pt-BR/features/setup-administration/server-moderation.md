@@ -33,15 +33,18 @@ Os membros configuram seus provedores pessoais em [Personalização](/features/k
 
 Você também pode inicializar um servidor sem um provedor de texto do lado do servidor escolhendo `BYOK do Usuário` durante `/setup`.
 
-## Controle de Acesso: Listas de Permissões
+## Acesso aos Gatilhos
+<!-- anchor: trigger-access -->
 
-Use `/moderation` > `Lista Branca` para restringir onde e como TomoriBot responde:
+Abra `/config` > `Comportamento` > `Acesso aos Gatilhos` para escolher quem pode acionar o TomoriBot e onde.
 
-- **Canais**: escolha quais canais permitem respostas de bot e defina substituições de resfriamento específicas do canal. Os canais herdam o resfriamento global, a menos que uma substituição seja definida.
-- **Personas**: restrinja quais canais uma persona específica pode acionar.
-- **Funções**: restrinja as interações do bot a membros com funções Discord específicas.
+- **Canais** limita as respostas aos canais escolhidos. Você também pode definir uma substituição do tempo de recarga do servidor para cada canal.
+- **Personas** limita uma persona específica aos canais selecionados. Esses canais também precisam ser permitidos pelo servidor.
+- **Cargos** permite que membros com qualquer um dos cargos selecionados acionem respostas.
 
-Configure o resfriamento da resposta global em todo o servidor em `/config` > `Comportamento` > Comportamento do acionador.
+Uma lista vazia não adiciona restrições. Se você permitir apenas `#chat` e o cargo `Readers`, os membros precisam ter esse cargo e estar em `#chat`. Uma persona limitada a `#games` não poderá responder enquanto as duas listas não compartilharem um canal.
+
+Veja os limites efetivos de uma persona em `/config` > `Persona` > `Gatilhos`. Para um resumo do servidor e o tempo de recarga padrão, abra `/config` > `Comportamento` > `Comportamento de Gatilho`.
 
 ## Controles de Aprendizado & Privacidade
 
@@ -70,7 +73,7 @@ A privacidade automática verifica as permissões de cargos: `@everyone` deve co
 
 ## Transparência: Logs de Pensamento
 
-Em `/config` > `Canais` > Logs e boas-vindas, clique em `Definir Canal de Logs` para designar um canal onde TomoriBot publica seu raciocínio interno, avisos de fallback e chamadas de ferramenta bem-sucedidas. Isso é útil para auditar o que ela está fazendo, incluindo qual gatilho expôs uma ferramenta no [Modo Ferramenta Deliberada](/features/capabilities/tools-and-extensions/deliberate-tool-mode/).
+Em `/config` > `Canais` > Logs e boas-vindas, clique em `Definir Canal de Logs` para designar um canal onde TomoriBot publica seu raciocínio interno, avisos de fallback e chamadas de ferramenta bem-sucedidas. Quando uma resposta automática (uma mensagem de boas-vindas, lembrete, toque, temporizador ou resposta de canal com gatilho automático) falha em todos os modelos, ela publica aqui os modelos que falharam em vez de um erro no chat, no máximo uma vez a cada 10 minutos. O aviso oferece os mesmos botões `O Que Você Pode Fazer` e `Mostrar erro completo` que o erro mostraria no chat. Isso é útil para auditar o que ela está fazendo, incluindo qual gatilho expôs uma ferramenta no [Modo Ferramenta Deliberada](/features/capabilities/tools-and-extensions/deliberate-tool-mode/).
 
 O log usa a mesma verificação de privacidade baseada em cargos que a STM. Atividades em canais privados e em seus tópicos ficam fora do log. O canal de logs deve estar no mesmo servidor.
 

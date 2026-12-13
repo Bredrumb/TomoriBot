@@ -111,6 +111,7 @@ export default {
       behavior: {
         general: `Comportamento > Comportamento Geral`,
         trigger: `Comportamento > Comportamento de Gatilho`,
+        "trigger-access": "Comportamento > Acesso aos Gatilhos",
         memory: `Comportamento > Memória Avançada`,
       },
       channels: {
@@ -146,7 +147,6 @@ export default {
       moderation: {
         "member-access": `Acesso de Membros`,
         "user-blacklist": `Lista Negra de Usuários`,
-        whitelist: `Lista Branca`,
         quotas: `Cotas`,
       },
     },
@@ -360,7 +360,7 @@ Digite \`{project_id}::{location}\` usando {configSetup} ou {configApikeySet}
       change_trigger_behavior: {
         title: `Mudar Comportamento de Gatilho`,
         description:
-          "Nos servidores, eu respondo por padrão quando você diz meu nome, me @menciona ou responde à mensagem de webhook de uma persona. Quando responder à minha conta de bot, mantenha o botão de resposta definido como `@ ON`. Você pode alterar quando eu respondo por canal.\n\n**Onde tenho permissão para falar**\nVocê pode me fazer responder apenas em canais na lista branca. Adicione-os em {moderationWhitelist}.\n> Um canal que não está na lista permanece em silêncio.\n\n**Falando por conta própria**\n{configAutoTrigger} permite que eu envie uma mensagem automaticamente a cada poucas mensagens ou de forma aleatória.\n\n**Acione-me apenas com menções**\nO Modo de Gatilho Deliberado impede que eu responda a um simples chamado do meu nome. Faz com que eu espere por @menções. Ative-o em {configBehaviorTrigger}.",
+          "Nos servidores, eu respondo por padrão quando você diz meu nome, me @menciona ou responde à mensagem de webhook de uma persona. Quando responder à minha conta de bot, mantenha o botão de resposta definido como `@ ON`. Você pode alterar quando eu respondo por canal.\n\n**Onde tenho permissão para falar**\nVocê pode me fazer responder apenas em canais na lista branca. Adicione-os em {configTriggerAccess}.\n> Um canal que não está na lista permanece em silêncio.\n\n**Falando por conta própria**\n{configAutoTrigger} permite que eu envie uma mensagem automaticamente a cada poucas mensagens ou de forma aleatória.\n\n**Acione-me apenas com menções**\nO Modo de Gatilho Deliberado impede que eu responda a um simples chamado do meu nome. Faz com que eu espere por @menções. Ative-o em {configBehaviorTrigger}.",
       },
       create_first_persona: {
         title: `Crie sua Primeira Persona`,
@@ -481,7 +481,7 @@ Digite \`{project_id}::{location}\` usando {configSetup} ou {configApikeySet}
       server_wide_settings: {
         title: `Configurações do Servidor`,
         description:
-          "Limites que se aplicam a todos neste servidor. Apenas para gerentes.\n> **Onde eu falo**: canais na lista branca, limites de canal por persona e tempos de recarga, tudo em {moderation}.\n> **Quando falo por mim mesma**: {configAutoTrigger}.\n> **Quem pode me acionar**: cargos na lista branca, também em {moderation}.\n> **Para onde vão minhas notas**: {configWelcome} define os canais de registro e de boas-vindas.",
+          "Limites que se aplicam a todos neste servidor. Apenas para gerentes.\n> **Onde eu falo**: canais na lista branca, limites de canal por persona e tempos de recarga, tudo em {configTriggerAccess}.\n> **Quando falo por mim mesma**: {configAutoTrigger}.\n> **Quem pode me acionar**: cargos na lista branca, também em {configTriggerAccess}.\n> **Para onde vão minhas notas**: {configWelcome} define os canais de registro e de boas-vindas.",
         footer:
           "As exceções em nível de canal podem dar a um canal regras ou modelos próprios. Veja {configChannelOverrides}.",
       },
@@ -537,12 +537,13 @@ Digite \`{project_id}::{location}\` usando {configSetup} ou {configApikeySet}
     server_moderation: {
       title: `Moderação do Servidor`,
       description:
-        "Tudo sobre quem pode me usar aqui, e onde. Isso tudo exige a permissão Gerenciar Servidor e fica em {moderation}.\n> **Acesso de Membros**: quem pode me acionar, e quais modelos eles podem alcançar.\n> **Lista Branca**: os canais, cargos e personas com as quais tenho permissão de responder.\n> **Cotas**: quanta geração este servidor permite.\n> **Lista Negra de Usuários**: membros que devo ignorar.",
+        "Defina canais, cargos e personas em {configTriggerAccess}. Com a permissão Gerenciar Servidor, use {moderation} para gerenciar estas opções.\n> **Acesso de Membros**: quem pode me acionar, e quais modelos eles podem alcançar.\n> **Cotas**: quanta geração este servidor permite.\n> **Lista Negra de Usuários**: membros que devo ignorar.",
       blacklisting: {
         title: `Lista Negra`,
         description:
           "Ignoro completamente um membro na lista negra: ele não pode me acionar em nenhum canal, com nenhuma persona, suas mensagens nunca chegam ao meu contexto e recuso os comandos que me fariam agir por ele, como `/respond`, `/reward` e `/punish`. Ele também não pode alterar memórias do servidor, atributos ou diálogos de exemplo.\n\nAdicione um em {moderationBlacklist}. A mesma página lista todas as entradas atuais e as remove, uma por uma ou em massa.\n> A lista negra é sobre acesso, não sobre remoção. As memórias sobre o membro permanecem até alguém removê-las.",
-        footer: "Para silenciar um canal inteiro em vez de uma pessoa, basta remover o canal da lista branca.",
+        footer:
+          "Para limitar as respostas a canais específicos, escolha os canais em que posso responder em Acesso aos Gatilhos.",
       },
     },
     quotas: {

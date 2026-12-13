@@ -32,19 +32,21 @@ export default {
         orientation_choice_landscape: `横長`,
         orientation_choice_square: `正方形`,
         character_reference_label: `キャラクター参照画像`,
-        character_reference_modal_description: `単一キャラクター用の任意の参照画像です（NovelAI V4.5のみ）。`,
+        character_reference_modal_description:
+          "V4.5またはV5でキャラクターと画風の参考にする画像です。追加で5Anlasかかります。",
         success_title: `NovelAI画像を生成しました`,
         field_model: `モデル`,
         field_generation_time: `生成時間`,
         field_orientation: `向き`,
         no_model_title: `NovelAI画像モデルが必要です`,
-        no_model_description: `現在、NovelAI画像生成は無効です。まず \`/config\` > モデル > モデルの切り替え でNovelAI画像モデルを選択してください。`,
+        no_model_description: `現在、NovelAI画像生成は無効です。\`/config\` > モデル > モデルの切り替え > 利用可能な画像モデルを変更 からNovelAIモデルを選択してください。`,
         no_api_key_title: `NovelAI APIキーが必要です`,
         no_api_key_description: `このサーバーには利用可能なNovelAIプロバイダー認証情報がありません。\`/providers\`で保存するか、メインプロバイダーをNovelAIに切り替えてください。`,
         invalid_reference_title: `無効なキャラクター参照画像です`,
         invalid_reference_description: `キャラクター参照画像には、NovelAIが読み取れる有効な画像添付を指定してください。`,
-        character_reference_requires_v4_title: `V4.5モデルが必要です`,
-        character_reference_requires_v4_description: `キャラクター参照画像にはNovelAI V4.5モデルが必要です。現在の有効モデル：**{model}**。V4.5を選ぶか、参照画像を外してください。`,
+        character_reference_requires_v4_title: "V4.5またはV5モデルが必要です",
+        character_reference_requires_v4_description:
+          "**{model}**では参照画像を使えません。NovelAIのV4.5またはV5モデルを選ぶか、画像を外してください。",
         auth_error_title: `NovelAI認証に失敗しました`,
         auth_error_description: `NovelAIが画像生成リクエストを拒否しました。APIキーとサブスクリプション状態を確認してから再試行してください。`,
         quota_error_title: `NovelAI生成クォータを使い切りました`,
@@ -52,10 +54,7 @@ export default {
         rate_limit_error_title: `NovelAIのレート制限に達しました`,
         rate_limit_error_description: `NovelAIのレート制限により画像生成できませんでした。少し待ってから再試行してください。`,
         error_title: `NovelAI画像生成に失敗しました`,
-        error_description: `NovelAIで画像を生成できませんでした。
-\`\`\`
-{error}
-\`\`\``,
+        error_description: `{error} プロンプトを確認して、もう一度お試しください。`,
       },
     },
   },

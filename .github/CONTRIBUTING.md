@@ -9,7 +9,7 @@ Thanks for your interest in contributing! This guide covers what you need to kno
 | `main` | Default branch, fork from here, target PRs **here** |
 | `release` | Deploy gate, stable versions that reflect the public deployed TomoriBot. |
 
-Cloud deployment code lives on `release` only. Changes belong on `main` and flow forward into `release`. Never merge `release` into `main`.
+Cloud deployment code and the hosted bot's Terms of Service and Privacy Policy live on `release`. Target `release` for edits to those files. Shared changes belong on `main` and flow forward into `release`. Never merge `release` into `main`.
 
 ## Quality Gates
 
@@ -21,6 +21,8 @@ If your PR is too big (around ~1000 lines of changes/additions), please split it
 
 ### AI-Generated Code
 This project accepts code assisted by AI tools, guided by [`AGENTS.md`](../AGENTS.md) with `.agents/skills/` holding project-specific workflows. But just like all tools, the one using it (you) is responsible for it. Please test and review thoroughly before opening a PR, and be ready to discuss and fix problems that the maintainer(s) find, if any.
+
+On PRs to `main`, `Check commit attribution` flags Claude `Co-authored-by` trailers. Remove those trailers before pushing. Keep credit for human co-authors.
 
 ### Translations
 You do not have to keep every user-facing string/locale up to date. Author your strings in `src/locales/en-US/` and you are done: other locales render the English value for any key they do not define, so `en-US` alone is enough to merge. Translating the string yourself is welcome but optional.

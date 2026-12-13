@@ -1,10 +1,4 @@
-import {
-  EmbedBuilder,
-  MessageFlags,
-  type ChatInputCommandInteraction,
-  type Client,
-  type SlashCommandBuilder,
-} from "discord.js";
+import { MessageFlags, type ChatInputCommandInteraction, type Client, type SlashCommandBuilder } from "discord.js";
 import type { UserRow } from "@/types/db/schema";
 import {
   MAX_DICE_EXPRESSION_LENGTH,
@@ -14,7 +8,8 @@ import {
   rollDice,
 } from "@/utils/dice/diceRoll";
 import { buildDiceRollEmbed } from "@/utils/dice/diceRollEmbed";
-import { localizedStatusTitle } from "@/utils/discord/ui/statusTitle";
+import { createStandardEmbed } from "@/utils/discord/embedHelper";
+import { logDiscordErrorNotice } from "@/utils/discord/ui/errorNotice";
 import { ColorCode } from "@/utils/misc/logger";
 import { localizer } from "@/utils/text/localizer";
 
@@ -69,16 +64,16 @@ export async function execute(
   const visibility = interaction.options.getString("visibility") ?? "public";
   const rollVisibility = ROLL_VISIBILITIES.find((value) => value === visibility);
   if (!parsed.success || !rollVisibility) {
-    const errorKey = !parsed.success ? parsed.errorKey : "commands.roll.invalid_visibility";
+    const notice = {
+      titleKey: "commands.roll.invalid_title",
+      descriptionKey: !parsed.success ? parsed.errorKey : "commands.roll.invalid_visibility",
+      color: ColorCode.ERROR,
+    };
     await interaction.reply({
       flags: MessageFlags.Ephemeral,
-      embeds: [
-        new EmbedBuilder()
-          .setColor(ColorCode.ERROR)
-          .setTitle(localizedStatusTitle(locale, "commands.roll.invalid_title", ColorCode.ERROR))
-          .setDescription(localizer(locale, errorKey)),
-      ],
+      embeds: [createStandardEmbed(locale, notice)],
     });
+    logDiscordErrorNotice(locale, notice, { interactionId: interaction.id });
     return;
   }
   const result = rollDice(parsed.data);

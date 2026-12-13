@@ -1,3 +1,5 @@
+import { buildTriggerAccessBody } from "@/utils/discord/ui/moderationPanel";
+import { type loadTriggerAccess, triggerPersonaNames } from "@/utils/moderation/moderationOperations";
 import type { DraftPicker } from "@/utils/discord/ui/responseDraftingPanel";
 import type {
   ResponseDraftingView,
@@ -33,7 +35,7 @@ import type { GuildMcpConfigReadResult } from "@/utils/cache/guildMcpConfigCache
 import { getLastDbError } from "@/utils/cache/tomoriStateCache";
 import type { AddressingStyle } from "@/types/personaNaming";
 import type { ConditioningGroup } from "@/utils/db/repositories/ConditioningMemoryRepository";
-import type { ShortTermMemoryEntry } from "@/utils/cache/shortTermMemoryCache";
+import type { PersonaStmView } from "@/utils/discord/ui/personaStm";
 import type { ConfigCategory, ConfigModelCapability, ConfigPage } from "@/utils/discord/configPanelCatalog";
 import type {
   BlocklistChannelTarget,
@@ -108,12 +110,9 @@ export interface ConfigScope {
   mcpRead?: GuildMcpConfigReadResult;
 }
 
-export interface ConfigPersonaMemoryView {
+export interface ConfigPersonaMemoryView extends PersonaStmView {
   serverMemoryCount: number;
   personalMemoryCount: number;
-  channelId: string | null;
-  stmEntry?: ShortTermMemoryEntry;
-  stmCategories: StmCategoryRow[];
   conditioningGroups: ConditioningGroup[];
 }
 
@@ -302,7 +301,7 @@ export interface ConfigRouteDependencies {
     expandedProvider: string | null,
     entryStart: number,
   ): Promise<ConfigFallbacksView>;
-  loadImageGenerationView(state: TomoriState, locale: string): ConfigImageGenerationView;
+  loadImageGenerationView(state: TomoriState, locale: string): Promise<ConfigImageGenerationView>;
   loadVoicesView(
     state: TomoriState,
     requestedStart?: number,
@@ -321,6 +320,7 @@ export interface ConfigRouteDependencies {
   invalidateSpeechConfigCache(serverDiscId: string): void;
   addVoiceSample: (input: VoiceSampleAddInput, deps?: VoiceSampleAddDependencies) => Promise<VoiceSampleAddResult>;
   voiceSampleAddDependencies?: VoiceSampleAddDependencies;
+  loadTriggerAccess: typeof loadTriggerAccess;
   loadBehaviorView?(state: TomoriState): Promise<ConfigBehaviorView>;
   loadPermissionsView(state: TomoriState): Promise<ConfigPermissionsView>;
   loadChannelsView(
@@ -497,6 +497,8 @@ export interface ConfigRepaintOptions {
   personaVoiceRemoteView?: ConfigPersonaVoiceRemoteView;
   personaVoicePageStart?: number;
   modelProviderPage?: ConfigSwitchModelsProviderPage;
+  imageModelStart?: number;
+  imageGenerationView?: ConfigImageGenerationView;
   behaviorView?: ConfigBehaviorView;
   permissionsView?: ConfigPermissionsView;
   channelsView?: ConfigChannelsView;
@@ -527,6 +529,14 @@ export async function repaint(
 ): Promise<void> {
   const { locale, scope, category, page, selectedPersonaId, dependencies } = options;
 
+  const accessRead =
+    scope.guildId &&
+    scope.internalServerId &&
+    scope.actor.isManager &&
+    (page === "triggers" || page === "trigger" || page === "trigger-access") &&
+    scope.readStatus !== "unavailable"
+      ? dependencies.loadTriggerAccess(scope.internalServerId)
+      : undefined;
   let avatar: PersonaPanelAvatarData | undefined;
   let spriteAvatar: PersonaPanelAvatarData | undefined;
   let characterReference: PersonaPanelCharacterReferenceData | undefined;
@@ -596,6 +606,7 @@ export async function repaint(
           scope.serverDiscId,
           options.modelProviderPage,
         );
+        switchModelsView.imageModels.start = options.imageModelStart;
       } else if (page === "parameters") {
         modelParametersView = await dependencies.loadParametersView(
           state,
@@ -612,7 +623,8 @@ export async function repaint(
           options.fallbackEntryStart ?? 0,
         );
       } else if (page === "image") {
-        imageGenerationView = dependencies.loadImageGenerationView(state, locale);
+        imageGenerationView =
+          options.imageGenerationView ?? (await dependencies.loadImageGenerationView(state, locale));
       } else if (page === "voices") {
         const [view, cloneTarget] = await Promise.all([
           voicesView ?? dependencies.loadVoicesView(state, options.voiceSamplePageStart ?? 0),
@@ -717,7 +729,11 @@ export async function repaint(
     );
   }
 
-  if ((category === "behavior" || (category === "plugins" && page === "context-additions")) && !behaviorView) {
+  if (
+    ((category === "behavior" && page !== "trigger-access") ||
+      (category === "plugins" && page === "context-additions")) &&
+    !behaviorView
+  ) {
     const state = scope.personas[0];
     if (state) {
       behaviorView = dependencies.loadBehaviorView
@@ -756,6 +772,7 @@ export async function repaint(
     }
   }
 
+  const triggerAccess = await accessRead;
   await deliverGuardedPanel(
     interaction,
     withPersonaPanelAvatar(
@@ -783,7 +800,20 @@ export async function repaint(
         personaVoiceRemoteView: options.personaVoiceRemoteView,
         personaVoicePageStart: options.personaVoicePageStart,
         namingStyle: options.namingStyle,
-        readStatus: scope.readStatus,
+        readStatus: page === "trigger-access" && !triggerAccess ? "unavailable" : scope.readStatus,
+        triggerAccess,
+        triggerAccessBody:
+          page === "trigger-access" && triggerAccess
+            ? buildTriggerAccessBody({
+                locale,
+                whitelistPage: "channels",
+                rangeIndex: 0,
+                data: {
+                  readStatus: scope.readStatus,
+                  whitelist: { ...triggerAccess, personaNames: triggerPersonaNames(scope.personas) },
+                },
+              })
+            : undefined,
         receipt: options.receipt,
         view: options.view,
         responseDraftingView,

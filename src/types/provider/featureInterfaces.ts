@@ -1,3 +1,4 @@
+import type { TextRequestFormat } from "@/utils/provider/customTextEndpointSupport";
 import { z, type ZodType } from "zod";
 import type { DecisionModelRow, TomoriState } from "@/types/db/schema";
 import type { StructuredContextItem } from "@/types/misc/context";
@@ -81,6 +82,7 @@ export interface ProviderStructuredJsonRequest {
   apiKey: string;
   model: string;
   endpointUrl?: string;
+  textRequestFormat?: TextRequestFormat;
   systemPrompt: string;
   userPrompt: string;
   images?: ProviderImageInput[];
@@ -145,6 +147,7 @@ export interface ProviderCompactSummaryRequest {
   apiKey: string;
   model: string;
   endpointUrl?: string;
+  textRequestFormat?: TextRequestFormat;
   systemPrompt?: string;
   userPrompt: string;
   temperature?: number;

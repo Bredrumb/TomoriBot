@@ -5,8 +5,7 @@ sidebar:
 ---
 
 TomoriBot mantiene su categoría de comandos exclusivos para adultos `/nsfw` detrás de la
-barrera de edad integrada de Discord, oculta hasta que decides activarla. Esta página explica
-cómo acceder a ella y dónde funciona.
+barrera de edad integrada de Discord, oculta hasta que decides activarla.
 
 TomoriBot no añade un filtro de contenido al chat, las imágenes ni los videos generados. Lo que un modelo puede generar depende del proveedor y del modelo. La generación de imágenes y video también depende de los ajustes de capacidad del servidor; no está limitada por la categoría `/nsfw`. Otras funciones pueden tener sus propias restricciones, como la [búsqueda de Danbooru](/features/capabilities/tools-and-extensions/danbooru/).
 

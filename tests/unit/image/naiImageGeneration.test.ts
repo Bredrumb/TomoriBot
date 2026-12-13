@@ -8,6 +8,7 @@ import {
   supportsNaiPreciseReference,
   usesNaiStructuredPromptFormat,
 } from "@/utils/image/naiImageGeneration";
+import { segmentImage } from "@/utils/image/segmentationService";
 import { resolveNaiImageParams } from "@/utils/image/naiImageParams";
 import { createPersona } from "../../helpers/fixtures";
 
@@ -17,32 +18,119 @@ test("uses the structured prompt schema for NovelAI Diffusion V4 and V5", () => 
   expect(usesNaiStructuredPromptFormat("nai-diffusion-3-furry")).toBe(false);
 });
 
-test("allows Precise Reference only on NovelAI Diffusion V4.5", () => {
-  expect(supportsNaiPreciseReference("nai-diffusion-4-5-full")).toBe(true);
-  expect(supportsNaiPreciseReference("nai-diffusion-4-5-curated")).toBe(true);
-  expect(supportsNaiPreciseReference("nai-diffusion-5-full")).toBe(false);
-  expect(supportsNaiPreciseReference("nai-diffusion-4-full")).toBe(false);
+const imageOptions = {
+  apiKey: "synthetic-key",
+  prompt: "portrait",
+  negativePrompt: "grain",
+  orientation: "portrait",
+  imageParams: resolveNaiImageParams(createPersona().config),
+};
+
+test("encodes each V5 reference role alongside the corresponding image and keeps character layout separate", async () => {
+  const roles = ["character", "outfit", "style", "character_style"] as const;
+  const references = await Promise.all(
+    roles.map(async (role, i) => ({
+      role,
+      data: (
+        await sharp({ create: { width: 2, height: 2, channels: 3, background: { r: i * 50, g: 10, b: 150 } } })
+          .png()
+          .toBuffer()
+      ).toString("base64"),
+    })),
+  );
+  const fetchSpy = spyOn(globalThis, "fetch").mockRejectedValue(new Error("Unexpected request"));
+  try {
+    for (const model of ["nai-diffusion-5-full", "nai-diffusion-5-curated"]) {
+      fetchSpy.mockResolvedValueOnce(await zipResponse({ "image.png": Buffer.from(references[0].data, "base64") }));
+      const center = { x: 0.3, y: 0.5 };
+      await generateNovelAiImage({ ...imageOptions, model, references, characters: [{ prompt: "red hair", center }] });
+      const { parameters } = JSON.parse(String(fetchSpy.mock.calls.at(-1)?.[1]?.body));
+      expect(parameters.director_reference_images).toEqual(references.map((reference) => reference.data));
+      expect(
+        parameters.director_reference_descriptions.map(
+          ({ caption }: { caption: { base_caption: string } }) => caption.base_caption,
+        ),
+      ).toEqual(["character", "costume", "style", "character&style"]);
+      expect(parameters.director_reference_information_extracted).toEqual(roles.map(() => 1));
+      expect(parameters.director_reference_strength_values).toEqual(roles.map(() => 1));
+      expect(parameters.director_reference_secondary_strength_values).toEqual(roles.map(() => 0));
+      expect(parameters.v4_prompt.use_coords).toBe(true);
+      expect(parameters.v4_prompt.caption.char_captions).toEqual([{ char_caption: "red hair", centers: [center] }]);
+      expect(parameters.v4_negative_prompt.caption.base_caption).toBe("grain");
+    }
+  } finally {
+    fetchSpy.mockRestore();
+  }
 });
 
-test("rejects V5 references before sending a generation request", async () => {
-  const fetchSpy = spyOn(globalThis, "fetch");
-  const reference = (
-    await sharp({ create: { width: 1, height: 1, channels: 3, background: "white" } })
+test("aligns the selected source and mask and submits an infill request with matching dimensions", async () => {
+  const source = await sharp({ create: { width: 259, height: 195, channels: 3, background: "blue" } })
+    .png()
+    .toBuffer();
+  const boxes = [{ label: "hat", box_2d: [250, 250, 750, 750] }];
+  const fetchSpy = spyOn(globalThis, "fetch")
+    .mockRejectedValue(new Error("Unexpected request"))
+    .mockResolvedValueOnce(
+      Response.json({ candidates: [{ content: { role: "model", parts: [{ text: JSON.stringify(boxes) }] } }] }),
+    )
+    .mockResolvedValueOnce(await zipResponse({ "image.png": source }));
+  try {
+    const {
+      sourceBase64: image,
+      maskBase64: mask,
+      imageWidth: width,
+      imageHeight: height,
+    } = await segmentImage(source.toString("base64"), "hat", "synthetic-google");
+    for (const data of [image, mask]) {
+      expect(await sharp(Buffer.from(data, "base64")).metadata()).toMatchObject({ width, height });
+    }
+    expect(width % 64).toBe(0);
+    expect(height % 64).toBe(0);
+    const pixels = await sharp(Buffer.from(mask, "base64")).raw().toBuffer();
+    expect(pixels[3]).toBe(0);
+    expect(pixels[(width * (height / 2) + width / 2) * 4 + 3]).toBe(255);
+    await generateNovelAiImage({
+      ...imageOptions,
+      model: "nai-diffusion-4-5-full",
+      inpaint: { image, mask, width, height },
+    });
+    const payload = JSON.parse(String(fetchSpy.mock.calls.at(-1)?.[1]?.body));
+    expect(payload).toMatchObject({
+      action: "infill",
+      model: "nai-diffusion-4-5-full-inpainting",
+      parameters: { width, height, image, mask, add_original_image: true },
+    });
+  } finally {
+    fetchSpy.mockRestore();
+  }
+});
+
+test("rejects unsupported references and edit combinations before calling the provider", async () => {
+  const image = (
+    await sharp({ create: { width: 64, height: 64, channels: 3, background: "white" } })
       .png()
       .toBuffer()
   ).toString("base64");
+  const inpaint = { image, mask: image, width: 64, height: 64 };
+  const fetchSpy = spyOn(globalThis, "fetch").mockRejectedValue(new Error("Unexpected request"));
   try {
+    for (const model of ["nai-diffusion-4-5-full", "nai-diffusion-4-5-curated"]) {
+      expect(supportsNaiPreciseReference(model, "style")).toBe(true);
+      await expect(
+        generateNovelAiImage({ ...imageOptions, model, references: [{ role: "outfit", data: image }] }),
+      ).rejects.toThrow();
+      await expect(
+        generateNovelAiImage({ ...imageOptions, model, inpaint, references: [{ role: "character", data: image }] }),
+      ).rejects.toThrow();
+    }
+    await expect(generateNovelAiImage({ ...imageOptions, model: "nai-diffusion-5-full", inpaint })).rejects.toThrow();
     await expect(
       generateNovelAiImage({
-        apiKey: "test-key",
-        model: "nai-diffusion-5-full",
-        prompt: "portrait",
-        negativePrompt: "",
-        orientation: "portrait",
-        imageParams: resolveNaiImageParams(createPersona().config),
-        characterPayload: { referenceImages: [reference] },
+        ...imageOptions,
+        model: "nai-diffusion-3",
+        references: [{ role: "character", data: image }],
       }),
-    ).rejects.toThrow("requires a V4.5 model");
+    ).rejects.toThrow();
     expect(fetchSpy).not.toHaveBeenCalled();
   } finally {
     fetchSpy.mockRestore();
@@ -56,7 +144,7 @@ test("keeps a failed V4.5 reference request visible instead of retrying without 
       .toBuffer()
   ).toString("base64");
   const fetchSpy = spyOn(globalThis, "fetch").mockResolvedValue(
-    new Response("Invalid reference", { status: 400, statusText: "Bad Request" }),
+    new Response("Invalid reference test-key", { status: 400, statusText: "Bad Request" }),
   );
   try {
     await expect(
@@ -67,13 +155,15 @@ test("keeps a failed V4.5 reference request visible instead of retrying without 
         negativePrompt: "",
         orientation: "portrait",
         imageParams: resolveNaiImageParams(createPersona().config),
-        characterPayload: { referenceImages: [reference], referenceStrengths: [0.6] },
+        references: [{ data: reference, role: "character_style" }],
       }),
-    ).rejects.toThrow("400 Bad Request");
+    ).rejects.toMatchObject({ status: 400, message: expect.not.stringContaining("test-key") });
     expect(fetchSpy).toHaveBeenCalledTimes(1);
     const request = fetchSpy.mock.calls[0]?.[1];
     const payload = JSON.parse(String(request?.body));
     expect(payload.parameters.director_reference_images).toEqual([reference]);
+    expect(payload.parameters.director_reference_descriptions[0].caption.base_caption).toBe("character&style");
+    expect(payload.parameters.director_reference_strength_values).toEqual([0.6]);
   } finally {
     fetchSpy.mockRestore();
   }

@@ -10,11 +10,13 @@ import { CardGrid, LinkCard } from "@astrojs/starlight/components";
 
 Tạo tin nhắn thoại tự nhiên và lời nói của nhân vật trực tiếp trên máy của bạn mà không phải trả phí cho mỗi ký tự hoặc truyền âm thanh tới API giọng nói của bên thứ ba.
 
-Các engine cục bộ chạy bên ngoài bot dưới dạng máy chủ HTTP. Các wrapper đi kèm triển khai `POST /synthesize`. Engine sao chép nhận văn bản và bản ghi tham chiếu. Engine thiết kế giọng đọc cũng có thể nhận chỉ dẫn bằng văn bản.
+Các engine giọng nói cục bộ chạy bên ngoài TomoriBot dưới dạng máy chủ HTTP. Các engine dùng kiểu API `tts-clone` triển khai `POST /synthesize`. Breeze dùng API giọng nói gốc của riêng nó.
 
 ## Các engine khả dụng
 
 <CardGrid>
+  <LinkCard title="Breeze TTS 2 (C++)" href="/self-hosting/local-endpoints/text-to-speech/breeze/"
+    description="Sao chép giọng đọc và thiết kế giọng đọc tiếng Anh và tiếng Quan Thoại cùng gợi ý âm thanh biểu cảm trên máy chủ Vulkan gốc." />
   <LinkCard title="ZONOS3-Mini" href="/self-hosting/local-endpoints/text-to-speech/zonos3-mini/"
     description="Dùng clip tham chiếu của persona với Zonos cho tin nhắn thoại và cuộc gọi streaming." />
   <LinkCard title="Chatterbox TTS" href="/self-hosting/local-endpoints/text-to-speech/chatterbox/"
@@ -34,24 +36,22 @@ Các engine cục bộ chạy bên ngoài bot dưới dạng máy chủ HTTP. C�
   <LinkCard title="CosyVoice 3" href="/self-hosting/local-endpoints/text-to-speech/cosyvoice3/"
     description="Nhân bản đa ngôn ngữ zero-shot và cross-lingual 0.5B với hướng dẫn ngữ điệu bằng ngôn ngữ tự nhiên." />
   <LinkCard title="So sánh engine TTS" href="/self-hosting/local-endpoints/text-to-speech/comparison/"
-    description="Thời gian tổng hợp thực nghiệm, trình phát mẫu âm thanh và so sánh tốc độ trên tất cả 7 engine." />
+    description="Thời gian tổng hợp và mẫu âm thanh cho các engine đã thử nghiệm." />
 </CardGrid>
 
 ## Luồng thiết lập
 
-Với ZONOS3-Mini, hãy theo hướng dẫn được liên kết. Với wrapper đi kèm, hãy làm theo các bước sau.
-
-1. Chọn một engine và thiết lập wrapper của nó từ `servers/tts/`.
-2. Trong `/providers`, chọn `Thêm endpoint tùy chỉnh mới` và sử dụng API Compatibility `tts-clone`.
-3. Chọn endpoint đã lưu và sử dụng dropdown model của nó để thêm model `Giọng nói`, `Chế độ nguồn giọng đọc` và `Kiểu định dạng kịch bản`.
-4. Mở `/config` > `Model` > `Chuyển đổi model` và chọn endpoint dưới mục `TTS (Voice Design)` hoặc `TTS (Sao chép giọng đọc)`. Các endpoint `Tự động` sẽ kích hoạt cả hai lựa chọn; xóa một lựa chọn vẫn giữ nguyên lựa chọn còn lại.
+1. Làm theo hướng dẫn của engine bạn chọn ở trên để khởi động máy chủ của nó.
+2. Trong `/providers`, chọn `Thêm endpoint tùy chỉnh mới` với kiểu API được liệt kê trong hướng dẫn.
+3. Thêm một model `Giọng nói` vào kết nối đã lưu và chọn `Chế độ nguồn giọng đọc`.
+4. Để chuyển đổi engine sau này, mở `/config` > `Model` > `Chuyển đổi model` và chọn `TTS (Thiết kế giọng đọc)` hoặc `TTS (Sao chép giọng đọc)`. Một endpoint `Tự động` sẽ kích hoạt cả hai chế độ.
 
 Để biết các nhà cung cấp giọng nói được lưu trữ trên đám mây và tùy chọn cá nhân, hãy xem [Giọng nói: TTS & STT](/features/capabilities/media-generation/tts-and-stt/).
 
 ## Truy cập mạng
 {/* anchor: network-access */}
 
-Mọi máy chủ TTS cục bộ đều mặc định liên kết với `127.0.0.1`. Với bot production được lưu trữ riêng, hãy giữ cấu hình liên kết này và làm theo [cấu hình TTS trong hướng dẫn Cloudflare Tunnel](/self-hosting/local-endpoints/proxies-and-remote-access/cloudflare-tunnel/). Đăng ký URL tunnel HTTPS của nó (không kèm `/v1`), chọn `tts-clone` và để trống token xác thực trừ khi bạn đã thêm cổng xác thực. Cấu hình này cho phép kiểm tra trạng thái và tổng hợp giọng nói cho cả sao chép giọng đọc lẫn thiết kế giọng nói (Voice Design). Các kết nối văn bản và ComfyUI vẫn có thể hoạt động song song với giọng nói.
+Các máy chủ TTS cục bộ mặc định liên kết với `127.0.0.1`. Nếu bot chạy trên một máy khác, hãy giữ nguyên liên kết đó và làm theo [cấu hình TTS trong hướng dẫn Cloudflare Tunnel](/self-hosting/local-endpoints/proxies-and-remote-access/cloudflare-tunnel/). Đăng ký URL gốc của tunnel HTTPS cùng kiểu API của engine. Với Breeze, hãy dùng [đường dẫn gốc](/self-hosting/local-endpoints/text-to-speech/breeze/#start-the-server) trong cấu hình đó.
 
 Với bot ngoài môi trường production chạy trong Docker hoặc trên mạng LAN tin cậy, hãy đặt `TOMORI_TTS_HOST=0.0.0.0` và đăng ký địa chỉ của máy chủ vật lý, ví dụ `http://host.docker.internal:8015`. Hãy giới hạn quyền truy cập cổng bằng tường lửa của máy chủ và cấu hình `ALLOW_PRIVATE_NETWORK` trong TomoriBot để cho phép máy chủ và cổng đó.
 

@@ -222,6 +222,8 @@ async function synthesizeLocalVoiceMessage(
       cleanedCaptionText: result.cleanedCaptionText,
       errorKind: result.errorKind,
       providerStatus: result.providerStatus,
+      providerCode: result.providerCode,
+      providerDetail: result.providerDetail,
       details: result.details || "Failed to generate voice message via local voice-design TTS server.",
       backendKey: "tts-voice-design",
     };
@@ -297,6 +299,8 @@ async function synthesizeLocalVoiceMessage(
       cleanedCaptionText: result.cleanedCaptionText,
       errorKind: result.errorKind,
       providerStatus: result.providerStatus,
+      providerCode: result.providerCode,
+      providerDetail: result.providerDetail,
       details: result.details || "Failed to generate voice message via local TTS server.",
       backendKey: "tts-clone",
     };
@@ -641,11 +645,17 @@ async function synthesizeHostedVoiceMessage(
   }
 }
 
-function speechTargetAcceptsSource(target: SpeechTargetResult, source: ResolvedVoiceSource["kind"]): boolean {
+function speechTargetAcceptsSource(target: SpeechTargetResult, source: ResolvedVoiceSource): boolean {
   const elevenLabs = isElevenLabsTarget(target);
-  if (source === "elevenlabs") return elevenLabs;
-  if (source === "clone-buffer" && elevenLabs) return false;
-  return supportsVoiceSourceShape(target.kind === "hosted-model" ? target.model : target.endpoint, source);
+  if (source.kind === "elevenlabs") return elevenLabs;
+  if (source.kind === "clone-buffer" && elevenLabs) return false;
+  if (
+    target.kind === "custom-endpoint" &&
+    target.owner.kind === "personal" &&
+    (source.kind === "clone" || (source.kind === "design" && source.personaId !== undefined))
+  )
+    return false;
+  return supportsVoiceSourceShape(target.kind === "hosted-model" ? target.model : target.endpoint, source.kind);
 }
 
 export async function synthesizeVoiceMessage(
@@ -675,7 +685,7 @@ export async function synthesizeVoiceMessage(
       operations: [],
     };
     attempts.push(attempt);
-    if (!speechTargetAcceptsSource(target, current.source.kind)) {
+    if (!speechTargetAcceptsSource(target, current.source)) {
       attempt.errorKind = "invalid_request";
       return {
         success: false,
@@ -771,8 +781,8 @@ export async function synthesizeVoiceMessage(
         source: request.source,
         target: speechTargetForSource(targets, request.source.kind === "clone-buffer" ? "clone" : request.source.kind),
       }
-    : resolveStoredVoiceSource(targets, persona);
-  if (!selection?.target || !speechTargetAcceptsSource(selection.target, selection.source.kind)) return result;
+    : await resolveStoredVoiceSource(targets, persona);
+  if (!selection?.target || !speechTargetAcceptsSource(selection.target, selection.source)) return result;
   const fallbackRequest = { ...request, target: selection.target, source: selection.source };
   if (resolveSpokenExpression(request).irodoriV5 && !resolveSpokenExpression(fallbackRequest).irodoriV5) {
     fallbackRequest.script = stripIrodoriMarkup(request.script);

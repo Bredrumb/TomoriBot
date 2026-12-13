@@ -82,6 +82,11 @@ Global dispatch mechanics:
 - If Discord rejects an expired interaction token, the router logs a warning and ends the attempt.
 - Deferred panel branches call `beginPanelInteraction()` in `src/utils/discord/interactions/panelController.ts`. This helper calls `deferUpdate()` before authorization or state loading, preventing asynchronous database reads from exceeding Discord's acknowledgement deadline. Branches that open modals remain outside `beginPanelInteraction()` because `showModal()` must serve as the primary acknowledgement.
 
+Trigger Access lives under `/config` > Behavior. Its list controls and modals use the same
+`moderation` routes as the original whitelist editor. They recheck Manage Server and repaint
+the Behavior page after each edit. The access summary and persona trigger page read the same
+channel, persona, and role lists.
+
 ### Personal settings
 
 Personal provider panels load credentials and model registrations by user ID. The invoking
@@ -89,12 +94,23 @@ workspace's persona state is optional for personal operations; server provider o
 it. Without a workspace, new personal snapshots keep sampler overrides unset and use the normal
 runtime defaults. Personal configuration keeps server-specific controls scoped to existing personas.
 
+## Discord error notices
+<!-- anchor: discord-error-notices -->
+
+Commands can refuse a request and return normally. The exception handler never sees those errors.
+After Discord accepts a red error reply, search the terminal for `Discord UI error` or the JSON logs
+for `context.errorType` equal to `DiscordErrorNotice`. This retained warning identifies the notice
+by its locale keys or panel reason. The original failure keeps its own severity and diagnostic details.
+
+The shared reply and channel senders log delivery. Custom senders call `logDiscordErrorNotice` after
+a successful send. Keep logging out of renderers because they also build previews and use red for
+actions such as deleting a memory. Keep interpolated values, attachments and restricted modal text
+out of the notice log.
+
 ## Panel failure observability
 <!-- anchor: panel-failure-observability -->
 
-Panels communicate expected refusals by returning a status object (`{ status: "write-failed" }`) and repainting with an error or warning receipt. Because these paths do not throw unhandled exceptions, the router error handler does not observe them.
-
-Panel failure metrics maintain visibility:
+Panels also count refusals that return a status such as `{ status: "write-failed" }`.
 
 - `deliverGuardedPanel()` in `src/utils/discord/ui/interactionCore.ts` is the single choke point for guarded panel delivery.
 - When delivery includes a receipt with `error` or `warning` tone, it emits a `panel_failure` metric containing the namespace, locale, tone, and machine `reason` key (`PanelReceipt.reason`).
@@ -106,8 +122,8 @@ Panel failure metrics maintain visibility:
 Each `/generate` subcommand and `/novelai generate image` accepts an optional `model` autocomplete. The choices combine compatible
 models from saved server providers and the invoking user's personal providers, including providers
 that are not the current default. Personal choices show `(via Personal Provider)`. The value identifies
-the model, provider, and credential source; execution checks scope access again. Server BYOK rules and
-media quotas still apply to the selected credential source. Omitting the option preserves normal routing.
+the model, provider, and credential source. Execution checks scope access again. Server BYOK rules and
+media quotas still apply to the selected credential source.
 
 The override stays in the invocation and never updates saved selections. Auto image generation keeps
 its text planner and passes the image selection to its tool calls. A scene carries its text selection
@@ -115,6 +131,13 @@ through every queued speaker turn, without model randomization or model fallback
 checks Design and Clone compatibility and keeps an explicit model from falling back to server speech.
 `src/utils/provider/modelCatalog.ts` supplies the same scoped catalogs to configuration panels and
 `src/utils/provider/generationModels.ts`.
+
+The image picker in both configuration panels controls automatic selection. Registration stores
+the purpose shown to the chat model. The picker checks the submitted page against the current
+catalog and updates only that page. `src/utils/provider/usableImageModels.ts` resolves personal
+overrides separately for NovelAI and other image models. An explicit command choice can select an
+unchecked registration. Without one, manual generation prefers a checked default, then the first
+checked model of the requested kind. An empty selection keeps the previous manual default.
 
 The optional `nsfw` boolean on `/generate image`, `/generate video`, and `/novelai generate image`
 controls Discord spoilers only.
@@ -150,7 +173,7 @@ Opening a modal acknowledges the original interaction with `showModal()`, so pre
 
 ### Pattern 3A and 3B: Checkbox management modals
 
-Used for managing collections of configuration settings (such as `/moderation` whitelists and `/config` channel rules) using Discord modal checkbox groups:
+Used for managing collections of configuration settings (such as `/config` trigger access and channel rules) using Discord modal checkbox groups:
 
 - Up to 50 options per modal (chunked into five groups of 10 options).
 - Pre-check existing active settings; unchecking indicates removal or disabling.
@@ -175,8 +198,9 @@ Pagination helpers (`replyPaginatedChoices()` and `promptWithPaginatedModal()`) 
 
 `/config` > Plugins > Response Drafting stores workspace settings for guild managers and DM owners.
 Reviewer and checker dropdowns render directly, like `/config` > Models; picking a provider
-opens its model modal without changing the primary text model. Clearing the reviewer restores inheritance from the actual response model;
-clearing the checker stores None. A removed checker binding stays saved and unavailable.
+opens its model modal without changing the primary text model. Clearing the reviewer restores inheritance from the actual response model.
+Every checker page starts with Built-in and None, even without a workspace linter. A removed checker binding stays saved and unavailable.
+The setup checklist leaves drafting off for new guilds and DMs. Reopening the checklist keeps the selections in the setup draft.
 
 `Content to Check` shows enabled review items with green circles and disabled items with red circles.
 `Edit Review Items` opens a checkbox group prefilled from the saved selection. Submitting replaces
@@ -188,7 +212,7 @@ Persistence is described in
 [database settings](/architecture/subsystems/database-schema/#response-drafting-workspace-settings); runtime ownership is in
 [generation review](/architecture/pipelines/chat/06-per-turn/03-run-generation-turn/#response-text-review).
 
-## Current Top-Level Categories
+## Current top-level categories
 
 - `booru`
 - `comment`

@@ -341,6 +341,31 @@ describe("per-persona planning", () => {
     }
   });
 
+  it("lets a member-requested turn answer an exhausted persona chain and restarts it for the invoker", async () => {
+    const chain = getSelfReplyChainState("fixture-channel");
+    try {
+      for (const restartsPersonaChain of [false, true]) {
+        const turn = lockedTurn();
+        turn.admission.tomoriState = createPersona({ config: { cascade_limit: 1 } });
+        Object.assign(turn.admission.message.author, { id: "fixture-bot", username: "Mirri", bot: true });
+        Object.assign(turn.admission.incoming, {
+          isManuallyTriggered: true,
+          restartsPersonaChain,
+          selectedPersonaId: personas[1].persona_id,
+          manualTriggerInvoker: { userDiscId: user.user_disc_id, username: "Juno", locale: "en-US", member: null },
+        });
+        chain.triggerCount = 2;
+        chain.originUserDiscId = "fixture-earlier-origin";
+        resolutions.push(resolved("server"));
+        expect((await planChatTurns(turn)).turns).toHaveLength(restartsPersonaChain ? 1 : 0);
+      }
+      expect(chain).toMatchObject({ triggerCount: 0, originUserDiscId: user.user_disc_id });
+    } finally {
+      chain.triggerCount = 0;
+      chain.originUserDiscId = null;
+    }
+  });
+
   it("preserves the scene cascade budget when a nudge scene borrows a persona message", async () => {
     const turn = lockedTurn();
     turn.admission.tomoriState = createPersona({ config: { cascade_limit: 10 } });

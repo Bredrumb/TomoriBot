@@ -1,5 +1,5 @@
 import { describe, expect, it, mock, spyOn } from "bun:test";
-import { VoiceConnectionStatus } from "@discordjs/voice";
+import { createAudioPlayer, VoiceConnectionStatus } from "@discordjs/voice";
 import { PrivacyLevel } from "@/types/db/schema";
 import * as userCache from "@/utils/cache/userCache";
 import { clusterLeaseRepository } from "@/utils/db/repositories/ClusterLeaseRepository";
@@ -81,6 +81,7 @@ describe("voice turn privacy admission", () => {
           },
         },
         connection: { state: { status: VoiceConnectionStatus.Ready } },
+        player: createAudioPlayer(),
         room: {
           activated: true,
           channelId: ROOM_ID,

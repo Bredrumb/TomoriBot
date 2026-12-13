@@ -24,6 +24,7 @@ import {
   type ConditioningAggregateEntry,
 } from "@/utils/discord/conditioningPanelCatalog";
 import { buildConditioningCheckboxGroupId, buildConditioningRemoveModal } from "@/utils/discord/ui/conditioningPanel";
+import { logDiscordErrorNotice } from "@/utils/discord/ui/errorNotice";
 import { showRoutedRawModal, takeRawModalCheckboxGroupValues } from "@/utils/discord/ui/modals";
 import { buildPanelContainer, replyPanelReceipt } from "@/utils/discord/ui/panel";
 import { createStandardEmbed } from "@/utils/discord/embedHelper";
@@ -120,28 +121,21 @@ async function defaultResolveScope(
   return { guildId, entries };
 }
 
-function resultPayload(
+async function editResult(
+  interaction: ModalSubmitInteraction,
   locale: string,
   titleKey: string,
   descriptionKey: string,
   descriptionVars?: Record<string, string>,
-): InteractionEditReplyOptions {
+): Promise<void> {
   const color = titleKey.includes("success")
     ? ColorCode.SUCCESS
     : titleKey.includes("write_failed")
       ? ColorCode.ERROR
       : ColorCode.INFO;
-  return {
-    embeds: [
-      createStandardEmbed(locale, {
-        titleKey,
-        descriptionKey,
-        descriptionVars,
-        color,
-      }),
-    ],
-    components: [],
-  };
+  const options = { titleKey, descriptionKey, descriptionVars, color };
+  await interaction.editReply({ embeds: [createStandardEmbed(locale, options)], components: [] });
+  logDiscordErrorNotice(locale, options, { interactionId: interaction.id });
 }
 
 export function createConditioningInteractionRoute(
@@ -244,12 +238,11 @@ export function createConditioningInteractionRoute(
           for (let groupIndex = 0; groupIndex < groupCount; groupIndex++) {
             dependencies.takeCheckboxValues(modal.id, buildConditioningCheckboxGroupId(groupIndex, route.nonce));
           }
-          await interaction.editReply(
-            resultPayload(
-              route.locale,
-              "commands.conditioning.panel.stale_heading",
-              "commands.conditioning.panel.stale_detail",
-            ),
+          await editResult(
+            modal,
+            route.locale,
+            "commands.conditioning.panel.stale_heading",
+            "commands.conditioning.panel.stale_detail",
           );
           return;
         }
@@ -271,24 +264,22 @@ export function createConditioningInteractionRoute(
         }
 
         if (!hasCheckboxEvidence) {
-          await interaction.editReply(
-            resultPayload(
-              route.locale,
-              "commands.conditioning.panel.stale_heading",
-              "commands.conditioning.panel.stale_detail",
-            ),
+          await editResult(
+            modal,
+            route.locale,
+            "commands.conditioning.panel.stale_heading",
+            "commands.conditioning.panel.stale_detail",
           );
           return;
         }
 
         const uncheckedEntries = pageEntries.filter((_, index) => !checked.has(index));
         if (uncheckedEntries.length === 0) {
-          await interaction.editReply(
-            resultPayload(
-              route.locale,
-              "commands.conditioning.panel.no_changes_heading",
-              "commands.conditioning.panel.no_changes_detail",
-            ),
+          await editResult(
+            modal,
+            route.locale,
+            "commands.conditioning.panel.no_changes_heading",
+            "commands.conditioning.panel.no_changes_detail",
           );
           return;
         }
@@ -327,21 +318,19 @@ export function createConditioningInteractionRoute(
         }
 
         if (totalDeleted === 0) {
-          await interaction.editReply(
-            resultPayload(
-              route.locale,
-              "commands.conditioning.panel.write_failed_heading",
-              "commands.conditioning.panel.write_failed_detail",
-            ),
+          await editResult(
+            modal,
+            route.locale,
+            "commands.conditioning.panel.write_failed_heading",
+            "commands.conditioning.panel.write_failed_detail",
           );
         } else {
-          await interaction.editReply(
-            resultPayload(
-              route.locale,
-              "commands.conditioning.panel.success_heading",
-              "commands.conditioning.panel.success_detail",
-              { count: String(uncheckedEntries.length) },
-            ),
+          await editResult(
+            modal,
+            route.locale,
+            "commands.conditioning.panel.success_heading",
+            "commands.conditioning.panel.success_detail",
+            { count: String(uncheckedEntries.length) },
           );
         }
         return;

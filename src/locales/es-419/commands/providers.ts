@@ -121,6 +121,7 @@ export default {
       "ollama-native": `Ollama`,
       comfyui: `ComfyUI`,
       "tts-clone": `Clon TTS`,
+      "breeze-tts-2": "Breeze TTS 2 (C++)",
       "openai-compatible-tts": `TTS compatible con OpenAI`,
       "openai-compatible-transcription": `Transcripción compatible con OpenAI`,
       "parakeet-transcription": `Transcripción con Parakeet Shadow`,
@@ -132,6 +133,7 @@ export default {
       "ollama-native": `Usa la raíz simple de Ollama, como http://localhost:11434.`,
       comfyui: `Usa la raíz de ComfyUI, como http://localhost:8188.`,
       "tts-clone": `Usa la raíz del servidor TTS; /synthesize se agrega automáticamente.`,
+      "breeze-tts-2": "Usa la raíz de breeze-server para clonar y diseñar voces e incluir indicaciones en el texto.",
       "openai-compatible-tts": `Usa la raíz del servidor. Se agrega /v1/audio/speech. Registra ahí las voces por persona.`,
       "openai-compatible-transcription": `Usa la raíz del servidor; se agrega /v1/audio/transcriptions automáticamente.`,
       "parakeet-transcription": `Usa la raíz del servidor. El audio se envía directamente en el cuerpo del POST a /transcribe.`,
@@ -197,6 +199,26 @@ export default {
     model_compat_label: `Compatibilidades de finalización de chat`,
     model_compat_description: `Ajustes de formato y protocolo para backends estrictos. Déjalo desactivado salvo si hace falta.`,
     model_image_supports_label: `Capacidades de imagen`,
+    model_image_purpose_label: "Uso y descripción",
+    model_image_purpose_description:
+      "Indica cuándo debe elegir el bot este modelo. El modelo de chat recibirá este texto.",
+    model_image_purpose_example: "Para editar fotos sin cambiar los rostros ni la ropa.",
+    model_image_saved:
+      "Guardé {model}. Elige qué modelos de imagen puede usar el bot en la sección Modelos de tu configuración.",
+    model_image_credential:
+      "Quita las claves de API del nombre y la descripción del modelo. Escríbelas solo en el campo de clave de API del proveedor.",
+    model_text_request_format_label: `Formato de solicitud de texto`,
+    model_text_request_format_description: `Elige la API del modelo. Compatibilidades de finalización de chat solo aplican a Chat Completions.`,
+    model_text_request_format_invalid: `Elige un Formato de solicitud de texto válido para este modelo y conexión.`,
+    text_request_formats: {
+      "chat-completions": `Chat Completions`,
+      responses: `Responses API`,
+    },
+    text_request_format_descriptions: {
+      "chat-completions": `Envía mensajes a /chat/completions (predeterminado).`,
+      responses: `Envía elementos de entrada a /responses. Verifica que tu punto de conexión admita esta ruta.`,
+    },
+    text_route_unsupported: `Este punto de conexión rechazó {route} (HTTP {code}). Verifica la URL base y el Formato de solicitud de texto del modelo.`,
     model_image_request_format_label: `Formato de solicitud de imagen`,
     model_image_request_format_description: `Elige el formato de API que acepta este modelo de imagen.`,
     image_request_formats: {

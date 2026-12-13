@@ -38,8 +38,9 @@ export async function buildContext(params: BuildContextParams): Promise<BuildCon
                   server_id: tomoriStateForPreset.server_id.toString(),
                   activePersonaHasElevenlabsVoice: false,
                   llm: tomoriStateForPreset.llm,
-                  diffusion_model_id: tomoriStateForPreset.config.diffusion_model_id,
-                  nai_diffusion_model_id: tomoriStateForPreset.config.nai_diffusion_model_id,
+                  imageToolState: params.toolStreamContext?.imageToolState ?? {
+                    userId: params.triggererUserId ?? null,
+                  },
                   video_model_id: tomoriStateForPreset.config.video_model_id,
                   config: {
                     emoji_usage_enabled: params.tomoriConfig.emoji_usage_enabled,

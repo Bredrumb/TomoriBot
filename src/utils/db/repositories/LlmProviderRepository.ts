@@ -2058,8 +2058,6 @@ class LlmProviderRepository implements IRepository<LlmProviderExportShape> {
         )),
       };
       const previous = provider === "novelai" ? await this.loadSavedProviderConfig(serverId, provider) : null;
-      const fallbackModelRefsJson = JSON.stringify(config.fallback_model_refs ?? []);
-      const logitBiasesJson = JSON.stringify(config.llm_logit_biases ?? []);
       const disabledParamsLiteral = this.toPostgresTextArrayLiteral(config.llm_disabled_params);
 
       const rows = await writeProviderCredential(
@@ -2082,11 +2080,11 @@ class LlmProviderRepository implements IRepository<LlmProviderExportShape> {
           ${config.llm_id}, ${config.diffusion_model_id}, ${config.embedding_model_id},
           ${config.video_model_id ?? null},
           ${config.nai_diffusion_model_id}, ${config.vision_llm_id ?? null}, ${config.nai_preset_name},
-          ${config.thinking_level}, ${fallbackModelRefsJson}::jsonb,
+          ${config.thinking_level}, ${config.fallback_model_refs ?? []},
           ${config.llm_temperature ?? null}, ${config.llm_top_p ?? null}, ${config.llm_top_k ?? null},
           ${config.llm_frequency_penalty ?? null}, ${config.llm_presence_penalty ?? null}, ${config.llm_min_p ?? null},
           ${config.llm_max_output_tokens ?? null},
-          ${logitBiasesJson}::jsonb, ${disabledParamsLiteral}::text[]
+          ${config.llm_logit_biases ?? []}, ${disabledParamsLiteral}::text[]
         )
         ON CONFLICT (server_id, provider) DO UPDATE SET
           api_key = EXCLUDED.api_key,
@@ -2176,7 +2174,6 @@ class LlmProviderRepository implements IRepository<LlmProviderExportShape> {
       const previous = provider === "novelai" ? await this.loadUserSavedProviderConfig(userId, provider) : null;
       const enabledCapabilitiesLiteral = this.toPostgresTextArrayLiteral(config.enabled_capabilities);
       const assignedCapabilitiesLiteral = this.toPostgresTextArrayLiteral(config.assigned_capabilities);
-      const logitBiasesJson = JSON.stringify(config.llm_logit_biases ?? []);
       const disabledParamsLiteral = this.toPostgresTextArrayLiteral(config.llm_disabled_params);
 
       const rows = await writeProviderCredential(
@@ -2203,7 +2200,7 @@ class LlmProviderRepository implements IRepository<LlmProviderExportShape> {
           ${config.llm_temperature ?? null}, ${config.llm_top_p ?? null}, ${config.llm_top_k ?? null},
           ${config.llm_frequency_penalty ?? null}, ${config.llm_presence_penalty ?? null}, ${config.llm_min_p ?? null},
           ${config.llm_max_output_tokens ?? null},
-          ${logitBiasesJson}::jsonb, ${disabledParamsLiteral}::text[]
+          ${config.llm_logit_biases ?? []}, ${disabledParamsLiteral}::text[]
         )
         ON CONFLICT (user_id, provider) DO UPDATE SET
           api_key = EXCLUDED.api_key,

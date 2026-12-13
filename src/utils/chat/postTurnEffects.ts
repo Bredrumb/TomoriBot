@@ -1,4 +1,5 @@
 import { SnowflakeUtil } from "discord.js";
+import { measureProse } from "@/utils/chat/proseMetrics";
 import { persistMemoryRecall } from "@/utils/text/context/memoryRecall";
 import { isIdentityImpersonation } from "@/utils/chat/impersonationIdentity";
 import { buildChatPersonaPostContext } from "@/utils/chat/responseEmitter";
@@ -147,6 +148,7 @@ async function recordUsageStats(context: ChatTurnContext, result: GenerationTurn
     for (const entry of result.usageEntries) recordEntry(entry);
     if (context.responseReview?.usage === result.usageEntries) context.responseReview.usageRecorder = recordEntry;
   }
+  measureProse(context, result);
   if (result.personaResponses.length === 0 || context.isDMChannel) return;
   const serverId = context.tomoriState.server_id;
   if (!serverId) return;
@@ -470,6 +472,7 @@ async function maybeScheduleEmptyResponseRetry(context: ChatTurnContext, result:
     conditioningInteraction: incoming.conditioningInteraction,
     borrowsTriggerMessage: incoming.borrowsTriggerMessage,
     suppressSelfReply: incoming.suppressSelfReply,
+    restartsPersonaChain: incoming.restartsPersonaChain,
     carriedExpressionDelivery: context.currentPersona.persona_id
       ? { personaId: context.currentPersona.persona_id, state: context.expressionDelivery }
       : undefined,
@@ -535,7 +538,7 @@ function updateSelfReplyBookkeeping(context: ChatTurnContext, result: Generation
 
   if (
     result.personaResponses.length > 0 &&
-    (!incoming.isManuallyTriggered || incoming.isPersonaJob) &&
+    (!incoming.isManuallyTriggered || incoming.isPersonaJob || incoming.restartsPersonaChain) &&
     !incoming.sceneTurn &&
     !incoming.reminderRecipientID &&
     !incoming.reminderData?.self_reminder

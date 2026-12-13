@@ -54,10 +54,14 @@ private-channel STM may leave.
 ## Managing short-term memory
 <!-- anchor: managing-short-term-memory -->
 
-You can view or correct the current channel's summary under `/config` > `Persona` > `Memories`.
+Open `/memories` > `Short-Term` in the channel you want to edit. Select a persona and choose
+`Edit Short-Term Memory` to add or correct its summary or individual memory fields. You can also
+open the same editor from `/config` > `Persona` > `Memories`. Editing requires Manage Server
+permission in a server. You can edit your own DM conversation.
+
+The list below the editor lets server managers review or clear active entries across channels.
 Server managers can change how often summaries refresh, set their own instructions for the
 summarizer, or turn automatic summaries off under `/config` > `Behavior` > `Advanced Memory`.
-They can review or clear active channel summaries under `/memories` > `Short-Term`.
 `/refresh` clears the current channel's memory.
 
 Use `{@userId}` in a summary or category to insert the person's current persona-specific nickname

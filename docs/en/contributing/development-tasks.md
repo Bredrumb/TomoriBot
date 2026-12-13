@@ -58,8 +58,9 @@ bun run vl > /tmp/vl.log 2>&1; echo "VL_EXIT=$?" >> /tmp/vl.log
   - `log.error`: a failure the hoster must act on. It reaches production and `error_logs`, so keep
     it deliberate. Pass `{ persist: false }` when the failure is the database path itself.
   - `log.warn`: developer trace (causes, free text, stack details). Hidden in production unless the
-    hoster sets `LOG_LEVEL=warn`, except provider diagnostics passed with `{ retain: true }`, which
-    reach JSON sinks at every level without creating an `error_logs` row.
+    hoster sets `LOG_LEVEL=warn`. Retained warnings (`{ retain: true }`) reach JSON logs at every
+    level without creating an `error_logs` row. These include provider diagnostics and
+    [Discord error notices](/architecture/subsystems/command-system/#discord-error-notices).
   - `log.metric`: a sample to count or graph. Numbers and string fields from a fixed set (codes,
     reason keys) only; free text cannot be grouped, so it goes to `log.warn`. An expected refusal is
     a metric plus a warn, never an error. The development console hides metric lines unless

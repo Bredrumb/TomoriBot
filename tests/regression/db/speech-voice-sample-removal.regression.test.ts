@@ -5,6 +5,7 @@ import { PassThrough } from "node:stream";
 import { removeVoiceSample, saveZonosReference } from "@/utils/db/repositories/SpeechRepository";
 import { log } from "@/utils/misc/logger";
 import * as voiceSampleStorage from "@/utils/storage/voiceSampleStorage";
+import { useEnvSandbox } from "../../helpers/env";
 import { cleanupFixtures, insertFixtures, type FixtureRefs } from "./setup/fixtures";
 import { DB_TESTS_AVAILABLE, setupTestDb, testSql } from "./setup/testDb";
 
@@ -52,6 +53,15 @@ async function readVoiceColumns(personaId: number): Promise<VoiceColumns> {
 }
 
 describe.skipIf(!DB_TESTS_AVAILABLE)("Speech voice sample removal — regression", () => {
+  useEnvSandbox([
+    "RUN_ENV",
+    "VOICE_SAMPLE_GCS_BUCKET",
+    "VOICE_SAMPLE_S3_BUCKET",
+    "VOICE_SAMPLE_PUBLIC_BASE_URL",
+    "VOICE_SAMPLE_GCS_PREFIX",
+    "VOICE_SAMPLE_S3_PREFIX",
+  ]);
+
   let refs: FixtureRefs;
   let removedSampleId: number;
   let survivingSampleId: number;
@@ -137,7 +147,6 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Speech voice sample removal — regression
       VOICE_SAMPLE_GCS_PREFIX: "voice-samples",
       VOICE_SAMPLE_S3_PREFIX: "voice-samples",
     };
-    const prior = Object.keys(env).map((name) => [name, process.env[name]] as const);
     const fileDelete = Promise.withResolvers<void>();
     const listing = Promise.withResolvers<string | undefined>();
     const listDenied = () => {
@@ -199,10 +208,6 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Speech voice sample removal — regression
     } finally {
       fileDelete.resolve();
       for (const stub of [s3, gcs, gcsDelete, copy, error]) stub.mockRestore();
-      for (const [name, value] of prior) {
-        if (value === undefined) delete process.env[name];
-        else process.env[name] = value;
-      }
     }
   });
 

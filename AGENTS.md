@@ -200,8 +200,8 @@ and the doc is fixed in the same change. `docs/README.md` indexes every page.
 
 ## Branch Layout
 
-Cloud deployment lives on `release` only, so a `main` checkout has no `deploy/`, `.github/release/`,
-or `docs/en/wiki/cloud/`. When a path referenced here or in `docs/` is missing,
+Cloud deployment (`deploy/`, `.github/release/`, `docs/en/wiki/cloud/`) and the hosted bot's
+Terms of Service and Privacy Policy (`docs/<locale>/legal/`) live on `release`. When a path referenced here or in `docs/` is missing,
 check `release` before concluding it was deleted:
 
 ```bash
@@ -210,7 +210,7 @@ git show release:deploy/hetzner/deploy.sh
 
 Never merge `release` into `main`: that recreates a merge base containing the release-only paths,
 after which the next `main` into `release` merge deletes them from `release` without a conflict.
-Fixes belong on `main` and flow forward.
+Shared fixes belong on `main` and flow forward. Edit hosted policies on `release`.
 
 ## Documentation Maintenance
 

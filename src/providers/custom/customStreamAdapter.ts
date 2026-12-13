@@ -1,9 +1,17 @@
+import { customTextUrl } from "@/utils/provider/customTextEndpointSupport";
+import { localizer } from "@/utils/text/localizer";
 import { createHash, randomUUID } from "node:crypto";
 import { OpenAICompatibleStreamAdapter } from "@/providers/openaiCompatible/openaiCompatibleStreamAdapter";
 import type { OpenAICompatibleStreamConfig } from "@/providers/openaiCompatible/openaiCompatibleTypes";
 import { GemmaToolCallParser } from "@/providers/custom/customGemmaToolParser";
 import { GemmaThinkingParser, GEMMA_THINKING_PARSER_ENABLED } from "@/providers/custom/customGemmaThinkingParser";
-import type { ProcessedChunk, RawStreamChunk, StreamConfig, StreamContext } from "@/types/stream/interfaces";
+import type {
+  ProviderError,
+  ProcessedChunk,
+  RawStreamChunk,
+  StreamConfig,
+  StreamContext,
+} from "@/types/stream/interfaces";
 import type { ThoughtLogEntry } from "@/types/provider/interfaces";
 import { log } from "@/utils/misc/logger";
 import { buildCustomThinkingRequest } from "@/utils/provider/thinkingControl";
@@ -20,7 +28,6 @@ const GEMMA_TOOL_PARSER_ENABLED = (process.env.CUSTOM_GEMMA_TOOL_PARSER_ENABLED 
 
 export interface CustomStreamConfig extends OpenAICompatibleStreamConfig {
   endpointUrl: string;
-  customConnectionId?: number | null;
   numCtx?: number | null;
 }
 
@@ -42,7 +49,7 @@ export class CustomStreamAdapter extends OpenAICompatibleStreamAdapter {
       mandatoryBodyKeys: ["genkey"],
       // Some endpoints emit "\n{persona}:" right after </think>, so omit the request stop string for the local guard.
       includePersonaSpeakerStop: false,
-      resolveApiUrl: (config) => normalizeCustomApiUrl(config.endpointUrl),
+      resolveApiUrl: (config) => customTextUrl((config as CustomStreamConfig).endpointUrl, "chat-completions"),
       shouldRetryWithoutStop: (statusCode, errorText) => {
         if (statusCode !== 400 && statusCode !== 422) {
           return false;
@@ -96,10 +103,19 @@ export class CustomStreamAdapter extends OpenAICompatibleStreamAdapter {
         }
         if (thinkingRequest.reasoning_effort) {
           requestBody.reasoning_effort = thinkingRequest.reasoning_effort;
-          log.info(`CustomStreamAdapter: Applying reasoning_effort=${thinkingRequest.reasoning_effort}`);
         }
       },
     });
+  }
+
+  override createErrorDescription(error: ProviderError, locale: string): string | null {
+    if (error.code === "405" || error.code === "501") {
+      return localizer(locale, "commands.providers.text_route_unsupported", {
+        route: "/chat/completions",
+        code: error.code,
+      });
+    }
+    return super.createErrorDescription(error, locale);
   }
 
   override async *startStream(
@@ -283,18 +299,4 @@ export function resolveOpenCodeSessionId(
     .update(`${conversation.channelId}:${conversation.personaId ?? "none"}`)
     .digest("hex")
     .slice(0, 32);
-}
-
-export function normalizeCustomApiUrl(endpointUrl?: string): string {
-  if (!endpointUrl) {
-    throw new Error("Custom endpoint URL is required");
-  }
-
-  let apiUrl = endpointUrl;
-  if (!apiUrl.endsWith("/chat/completions")) {
-    apiUrl = apiUrl.replace(/\/$/, "");
-    apiUrl = `${apiUrl}/chat/completions`;
-  }
-
-  return apiUrl;
 }

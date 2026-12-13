@@ -8,7 +8,7 @@ sidebar:
 
 TomoriBot puede generar imágenes y videos a través de tu propia instancia de [ComfyUI](https://github.com/comfyanonymous/ComfyUI). Controla ComfyUI enviando un flujo de trabajo en formato API con tu prompt/tamaño sustituido, y luego sondea el punto de conexión `/history` de ComfyUI hasta que la salida esté lista.
 
-Esta guía cubre la instalación/ejecución de ComfyUI y su registro. Para crear o editar un flujo de trabajo compatible con TomoriBot (los marcadores de posición `{TOMORI_*}`), consulta el [README de flujos de trabajo](https://github.com/Bredrumb/TomoriBot/tree/main/assets/comfyui-workflows) en GitHub.
+Para crear o editar un flujo de trabajo compatible con TomoriBot (los marcadores de posición `{TOMORI_*}`), consulta el [README de flujos de trabajo](https://github.com/Bredrumb/TomoriBot/tree/main/assets/comfyui-workflows) en GitHub.
 
 :::note[No se necesitan variables de entorno]
 ComfyUI se registra a través de comandos de barra de Discord y se almacena cifrado en la base de datos. Consulta el [centro de puntos de conexión locales](/self-hosting/local-endpoints/).
@@ -64,18 +64,22 @@ Estos archivos están en formato API (el JSON que ComfyUI exporta mediante *Save
 
 ## 3. Regístralo en Discord
 
-Ejecuta `/providers` (o `/personal providers`), elige `+ Agregar nuevo punto de conexión personalizado` e ingresa:
+Ejecuta `/providers` o `/personal providers` y elige `+ Agregar nuevo punto de conexión personalizado`.
 
 | Campo | Valor para ComfyUI |
 |-------|-------------------|
-| `endpoint_label` | Un nombre que elijas, p. ej. `home-comfy` |
-| Compatibilidad de API | `ComfyUI` |
-| `endpoint_url` | Bot en la misma máquina: `http://127.0.0.1:8188`; túnel de producción: `https://engine.example.com` (raíz, sin `/v1`) |
-| `auth_token` | Déjalo en blanco a menos que la puerta de enlace de tu punto de conexión requiera una clave de cliente |
+| `Etiqueta del punto de conexión` | Un nombre que elijas, p. ej. `home-comfy` |
+| `URL del punto de conexión` | Usa `http://127.0.0.1:8188` en la misma máquina o tu URL del túnel, p. ej. `https://engine.example.com`. Omite `/v1`. |
+| `Compatibilidad de API` | `ComfyUI` |
+| `Token de autenticación` | Déjalo en blanco a menos que la puerta de enlace de tu punto de conexión requiera una clave de cliente |
 
-Después de guardar la conexión, selecciónala y elige `+ Agregar nuevo modelo de imagen` o `+ Agregar nuevo modelo de video` en el menú desplegable de modelos. Ingresa el nombre en código exacto del checkpoint y sube el archivo `.json` del flujo de trabajo descargado en el Paso 2 en `Flujo de trabajo de ComfyUI`. La capacidad del modelo debe coincidir con el flujo de trabajo (flujo de trabajo de imagen → `image`, flujo de trabajo de video → `video`).
+Selecciona la conexión guardada y elige `+ Agregar nuevo modelo de Imagen` o `+ Agregar nuevo modelo de Video` según tu flujo de trabajo. Ingresa el nombre de código exacto del checkpoint y sube el `.json` del flujo de trabajo del Paso 2 en `Flujo de trabajo de ComfyUI`.
 
-Agregar el modelo lo activa automáticamente como el modelo de `image`/`video`. Activa la generación preguntándole a Tomori directamente en el chat. Si por alguna razón no está activo, ejecuta `/config` > Modelos > Cambiar modelos y selecciona tu punto de conexión de ComfyUI registrado.
+Para imágenes, completa `Uso y descripción` para que Tomori sepa cuándo elegir este flujo de trabajo. Por ejemplo, describe Anima turbo como "Bocetos anime rápidos y cambios de atuendo" y Anima detallado como "Retratos anime terminados con rostros y manos detallados".
+
+Para los flujos de trabajo de Anima, marca `Texto a imagen`, `Imagen de referencia` y `Repintado (inpainting)` en `Capacidades de imagen`. `Imagen de referencia` es lo que permite a Tomori dibujar a un usuario o una persona a partir de su referencia de personaje.
+
+Abre `/config` para una conexión del servidor o `/personal config` para la tuya. En `Modelos` > `Cambiar modelos` > `Cambiar modelos de imagen permitidos`, marca cada flujo de trabajo que Tomori puede elegir en el chat. Para probar un flujo de trabajo específico, selecciona su modelo en `/generate image`. Los nuevos modelos de video se activan automáticamente.
 
 ## Solución de problemas
 

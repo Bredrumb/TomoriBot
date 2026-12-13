@@ -6,6 +6,10 @@ import type { ShardTopology } from "@/utils/discord/shardOwnership";
 export type MetricFields = Record<string, number | string>;
 
 const DEFAULT_RETENTION_DAYS = 30;
+const SHORT_RETENTION_DAYS_BY_METRIC: ReadonlyMap<string, number> = new Map([
+  ["memory_recall", 14],
+  ["rag_retrieval", 14],
+]);
 const DEFAULT_PRUNE_INTERVAL_MS = 6 * 60 * 60 * 1000;
 const DEFAULT_CACHE_SAMPLE_INTERVAL_MS = 5 * 60 * 1000;
 const clusterSampleSchema = z.object({
@@ -77,7 +81,10 @@ export class MetricSampleRepository {
 
   // Never throws or retries with withTransientDbRetry because droppable telemetry must not break callers or amplify
   // failing DB pool load.
-  async recordSample(metricName: string, fields: MetricFields): Promise<void> {
+  async recordSample(
+    metricName: string,
+    fields: Record<string, number | string | readonly MetricFields[]>,
+  ): Promise<void> {
     const run = this.executor;
     try {
       const { sanitizeLogPayload } = await import("@/utils/misc/logger");
@@ -107,13 +114,36 @@ export class MetricSampleRepository {
     // Claim the slot before awaiting, so two overlapping samples cannot both prune.
     this.lastPruneAt = now;
 
-    const retentionDays = positiveIntFromEnv("METRIC_SAMPLE_RETENTION_DAYS", DEFAULT_RETENTION_DAYS);
+    const defaultRetentionDays = positiveIntFromEnv("METRIC_SAMPLE_RETENTION_DAYS", DEFAULT_RETENTION_DAYS);
     const run = this.executor;
     try {
-      await run`
-        DELETE FROM metric_samples
-        WHERE created_at < CURRENT_TIMESTAMP - MAKE_INTERVAL(days => ${retentionDays})
+      const metricNames = await run<{ metric_name: string }[]>`
+        WITH RECURSIVE metric_names AS (
+          (SELECT metric_name FROM metric_samples ORDER BY metric_name LIMIT 1)
+          UNION ALL
+          SELECT (
+            SELECT candidate.metric_name
+            FROM metric_samples candidate
+            WHERE candidate.metric_name > seen.metric_name
+            ORDER BY candidate.metric_name
+            LIMIT 1
+          )
+          FROM metric_names seen
+          WHERE seen.metric_name IS NOT NULL
+        )
+        SELECT metric_name FROM metric_names WHERE metric_name IS NOT NULL
       `;
+      for (const { metric_name: metricName } of metricNames) {
+        const retentionDays = Math.min(
+          SHORT_RETENTION_DAYS_BY_METRIC.get(metricName) ?? defaultRetentionDays,
+          defaultRetentionDays,
+        );
+        await run`
+          DELETE FROM metric_samples
+          WHERE metric_name = ${metricName}
+            AND created_at < CURRENT_TIMESTAMP - MAKE_INTERVAL(days => ${retentionDays})
+        `;
+      }
     } catch (error) {
       await this.reportOnce("Failed to prune metric samples", error);
     }

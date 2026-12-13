@@ -1,4 +1,5 @@
 import { describe, expect, it, spyOn } from "bun:test";
+import { Status, type Client } from "discord.js";
 import { createChatLatencyInvocation, measureChatTurnStage, runWithChatTurnLatency } from "@/utils/chat/turnLatency";
 import { log } from "@/utils/misc/logger";
 import type { TomoriState } from "@/types/db/schema";
@@ -76,6 +77,7 @@ describe("participant context preparation", () => {
       },
       memberDirectory: {
         cachedMemberIds: () => [candidates[0].user_disc_id],
+        isKnownMember: (discordId: string) => discordId === candidates[0].user_disc_id,
         isKnownNonMember: () => false,
         resolveMembers: async (discordIds: readonly string[]) => {
           started.resolve();
@@ -259,6 +261,7 @@ describe("participant context preparation", () => {
             candidateSource: { loadCandidates: async () => candidates },
             memberDirectory: {
               cachedMemberIds: () => [ids.cached],
+              isKnownMember: (discordId: string) => discordId === ids.cached,
               isKnownNonMember: () => false,
               resolveMembers: async (discordIds: readonly string[]) => {
                 resolveCalls.push(...discordIds);
@@ -280,6 +283,84 @@ describe("participant context preparation", () => {
         participant_nickname_misses: 0,
         participant_fetched_references: 1,
       });
+    } finally {
+      metric.mockRestore();
+      fixture.restoreRepositories();
+    }
+  });
+
+  it("counts a member answered from the identity memo as a cache hit, not a fetch or fetched reference", async () => {
+    const fixture = createParticipantContextFixture();
+    const metric = spyOn(log, "metric").mockImplementation(() => {});
+    const guildId = "participant-identity-memo-guild";
+    const memberId = "600000000000000021";
+    const member = {
+      id: memberId,
+      displayName: "Juno Guild",
+      nickname: null,
+      user: { bot: false, globalName: null, username: "juno_user" },
+    };
+    let gatewayRequests = 0;
+    const guild = {
+      shard: { status: Status.Ready },
+      members: {
+        cache: new Map(),
+        fetch: async ({ user }: { user: string[] }) => {
+          gatewayRequests += 1;
+          return new Map(user.filter((id) => id === memberId).map((id) => [id, member] as const));
+        },
+      },
+    };
+    const client = { ...fixture.client, guilds: { cache: new Map([[guildId, guild]]) } } as unknown as Client;
+    const candidates = [
+      {
+        userRow: createUserRow({ user_id: 1, user_disc_id: memberId, user_nickname: "Juno" }),
+        evidence: { hasServerActivity: true, hasPersonalMemories: false, hasPendingTasks: false },
+      },
+    ];
+    const history: SimplifiedMessageForContext[] = [
+      {
+        id: "history-1",
+        authorId: "author",
+        authorName: "Author",
+        authorType: "user",
+        content: "Juno asked about it.",
+        imageAttachments: [],
+        videoAttachments: [],
+      },
+    ];
+    const turn = () =>
+      runWithChatTurnLatency(createChatLatencyInvocation(Date.now(), "message"), 0, 0, () =>
+        measureChatTurnStage("participant_ms", () =>
+          prepareParticipantContext({
+            client,
+            guildId,
+            simplifiedMessageHistory: history,
+            personas: fixture.personas,
+            activePersona: fixture.activePersona,
+            visibleUserIds: [],
+            candidateSource: { loadCandidates: async () => candidates },
+            messageProxyIdentitySource: { loadIdentities: async () => [] },
+          }),
+        ),
+      );
+    try {
+      const fetchedTurn = await turn();
+      const memoTurn = await turn();
+      expect(gatewayRequests).toBe(1);
+      expect(memoTurn.referencedUserIds).toEqual(fetchedTurn.referencedUserIds);
+      expect(memoTurn.referencedUserIds).toEqual(new Set([memberId]));
+      const samples = metric.mock.calls.filter(([name]) => name === "chat_turn_latency").map(([, sample]) => sample);
+      expect(
+        samples.map((sample) => [
+          sample.participant_member_cache_hits,
+          sample.participant_member_fetches,
+          sample.participant_fetched_references,
+        ]),
+      ).toEqual([
+        [0, 1, 1],
+        [1, 0, 0],
+      ]);
     } finally {
       metric.mockRestore();
       fixture.restoreRepositories();

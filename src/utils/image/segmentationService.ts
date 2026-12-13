@@ -1,6 +1,7 @@
 import sharp from "sharp";
+import { z } from "zod";
 import { GoogleGenAI, HarmBlockThreshold, HarmCategory, type SafetySetting } from "@google/genai";
-import { log } from "../misc/logger";
+import { log } from "@/utils/misc/logger";
 import { omitGeminiSampling } from "@/utils/provider/samplingControl";
 import { buildGoogleThinkingConfig } from "@/utils/provider/thinkingControl";
 
@@ -13,6 +14,9 @@ const NAI_SEGMENTATION_TIMEOUT_MS = Number.parseInt(process.env.NAI_SEGMENTATION
 // Fraction of each box dimension added as per-side padding (clamped to image bounds), so details such as wispy hair
 // or fabric outside Gemini's box are captured.
 const NAI_INPAINT_PADDING = 0.15;
+const NAI_INPAINT_MAX_SIDE = 2048;
+const NAI_INPAINT_MAX_PIXELS = 3_145_728;
+const NAI_INPAINT_GRID = 64;
 
 // Safety thresholds are OFF because anime and artistic images often trigger false positives that make Gemini hang or
 // return empty responses instead of masks.
@@ -35,20 +39,22 @@ const SEGMENTATION_SAFETY_SETTINGS: SafetySetting[] = [
   },
 ];
 
-interface GeminiSegment {
-  // Gemini returns [y0, x0, y1, x1] coordinates normalized to 0-1000 instead of standard x-first pixel bounds, so
-  // tuple order must not be swapped.
-  box_2d: [number, number, number, number];
-  mask: string;
-  label: string;
-}
+const coordinate = z.number().min(0).max(1000);
+const segmentSchema = z.object({
+  box_2d: z
+    .tuple([coordinate, coordinate, coordinate, coordinate])
+    .refine(([top, left, bottom, right]) => bottom > top && right > left),
+  label: z.string(),
+});
+
+type GeminiSegment = z.infer<typeof segmentSchema>;
 
 export interface SegmentationResult {
   // NovelAI inpainting reads white pixels (alpha 255) as the redraw region and black pixels (alpha 0) as preserved,
   // so polarity cannot be flipped.
   maskBase64: string;
+  sourceBase64: string;
   segmentCount: number;
-  labels: string[];
   imageWidth: number;
   imageHeight: number;
   debugMaskBuffer?: Buffer;
@@ -57,37 +63,30 @@ export interface SegmentationResult {
 
 async function callGeminiSegmentation(
   imageBase64: string,
-  imageMimeType: string,
   editTarget: string,
   apiKey: string,
+  abortSignal?: AbortSignal,
 ): Promise<GeminiSegment[]> {
   const genAI = new GoogleGenAI({ apiKey });
 
   log.info(
-    `[Segmentation] Sending request to Gemini model "${NAI_SEGMENTATION_MODEL}" (timeout: ${NAI_SEGMENTATION_TIMEOUT_MS}ms, image: ${Math.round((imageBase64.length * 0.75) / 1024)}KB, type: ${imageMimeType})`,
+    `[Segmentation] Sending request to Gemini model "${NAI_SEGMENTATION_MODEL}" (timeout: ${NAI_SEGMENTATION_TIMEOUT_MS}ms, image: ${Math.round((imageBase64.length * 0.75) / 1024)}KB)`,
   );
 
-  // Wrap the API call in a timeout because Gemini can hang indefinitely without one
-  const timeoutPromise = new Promise<never>((_, reject) =>
-    setTimeout(
-      () => reject(new Error(`Gemini segmentation timed out after ${NAI_SEGMENTATION_TIMEOUT_MS}ms`)),
-      NAI_SEGMENTATION_TIMEOUT_MS,
-    ),
-  );
-
+  const deadline = AbortSignal.timeout(NAI_SEGMENTATION_TIMEOUT_MS);
   // Keep the prompt terse before the image with temperature 0.5 and thinking off so Gemini does not loop or stall.
-  const apiCallPromise = genAI.models.generateContent({
+  const response = await genAI.models.generateContent({
     model: NAI_SEGMENTATION_MODEL,
     contents: [
       {
         role: "user",
         parts: [
           {
-            text: `Give the segmentation masks for "${editTarget}" in this image. Output a JSON list of segmentation masks where each entry contains the 2D bounding box in the key "box_2d", the segmentation mask in key "mask", and the text label in the key "label". Use descriptive labels.`,
+            text: `Locate "${editTarget}" in this image. Return a JSON list of objects with a descriptive "label" and "box_2d" in [top, left, bottom, right] order normalized from 0 to 1000.`,
           },
           {
             inlineData: {
-              mimeType: imageMimeType,
+              mimeType: "image/png",
               data: imageBase64,
             },
           },
@@ -96,16 +95,12 @@ async function callGeminiSegmentation(
     ],
     config: omitGeminiSampling(NAI_SEGMENTATION_MODEL, {
       temperature: 0.5,
+      abortSignal: abortSignal ? AbortSignal.any([abortSignal, deadline]) : deadline,
+      responseMimeType: "application/json",
       safetySettings: SEGMENTATION_SAFETY_SETTINGS,
       thinkingConfig: buildGoogleThinkingConfig(NAI_SEGMENTATION_MODEL, "none"),
     }),
   });
-
-  log.info("[Segmentation] Request sent, awaiting Gemini response...");
-
-  const response = await Promise.race([apiCallPromise, timeoutPromise]);
-
-  log.info(`[Segmentation] Gemini responded (raw response length: ${response.text?.length ?? 0} chars)`);
 
   const rawText = response.text?.trim() || "";
 
@@ -119,26 +114,8 @@ async function callGeminiSegmentation(
     .replace(/\n?```$/, "")
     .trim();
 
-  let segments: GeminiSegment[];
-  try {
-    const parsed = JSON.parse(responseText);
-    segments = Array.isArray(parsed) ? parsed : [parsed];
-  } catch (parseErr) {
-    log.error(`Failed to parse Gemini segmentation response: ${responseText.substring(0, 200)}`);
-    throw new Error(`Failed to parse segmentation response: ${(parseErr as Error).message}`);
-  }
-
-  const validSegments = segments.filter((seg) => {
-    if (!seg.box_2d || !Array.isArray(seg.box_2d) || seg.box_2d.length !== 4) {
-      log.warn(`Skipping segment with invalid box_2d: ${JSON.stringify(seg.box_2d)}`);
-      return false;
-    }
-    if (!seg.mask) {
-      log.warn(`Skipping segment with missing mask (label: ${seg.label})`);
-      return false;
-    }
-    return true;
-  });
+  const parsed: unknown = JSON.parse(responseText);
+  const validSegments = z.array(segmentSchema).parse(Array.isArray(parsed) ? parsed : [parsed]);
 
   if (validSegments.length === 0) {
     throw new Error(
@@ -159,7 +136,6 @@ async function buildBoundingBoxMask(
   segments: GeminiSegment[],
   originalWidth: number,
   originalHeight: number,
-  isV4: boolean,
 ): Promise<Buffer> {
   const svgEllipses: string[] = [];
 
@@ -207,17 +183,15 @@ async function buildBoundingBoxMask(
   let maskBuffer = await sharp(svgMask).resize(originalWidth, originalHeight).greyscale().toBuffer();
 
   // Nearest-neighbor quantize to 1/8th latent grid so NovelAI's internal downsampling cannot create boundary halos.
-  const latentW = Math.ceil(originalWidth / 64) * 8;
-  const latentH = Math.ceil(originalHeight / 64) * 8;
+  const latentW = originalWidth / 8;
+  const latentH = originalHeight / 8;
 
   maskBuffer = await sharp(maskBuffer).resize(latentW, latentH, { kernel: sharp.kernel.nearest }).toBuffer();
 
   // Upscale back to full resolution with nearest-neighbor because V4 models expect a blocky latent-aligned mask.
-  if (isV4) {
-    maskBuffer = await sharp(maskBuffer)
-      .resize(latentW * 8, latentH * 8, { kernel: sharp.kernel.nearest })
-      .toBuffer();
-  }
+  maskBuffer = await sharp(maskBuffer)
+    .resize(originalWidth, originalHeight, { kernel: sharp.kernel.nearest })
+    .toBuffer();
 
   const { data, info } = await sharp(maskBuffer).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
 
@@ -243,7 +217,7 @@ async function buildBoundingBoxMask(
     .toBuffer();
 
   log.info(
-    `Ellipse mask complete: ${info.width}x${info.height}px (latent grid: ${latentW}x${latentH}), ${svgEllipses.length} region(s), isV4=${isV4}, padding=${NAI_INPAINT_PADDING}`,
+    `Ellipse mask complete: ${info.width}x${info.height}px (latent grid: ${latentW}x${latentH}), ${svgEllipses.length} region(s), padding=${NAI_INPAINT_PADDING}`,
   );
 
   return finalMask;
@@ -325,24 +299,28 @@ async function generateDebugOverlay(
 
 export async function segmentImage(
   imageBase64: string,
-  imageMimeType: string,
   editTarget: string,
   apiKey: string,
-  isV4 = true,
+  abortSignal?: AbortSignal,
 ): Promise<SegmentationResult> {
-  const imageBuffer = Buffer.from(imageBase64, "base64");
-  const metadata = await sharp(imageBuffer).metadata();
-
+  const source = sharp(Buffer.from(imageBase64, "base64"));
+  const metadata = await source.metadata();
   if (!metadata.width || !metadata.height) {
     throw new Error("Unable to read source image dimensions for segmentation");
   }
 
-  log.info(`Starting segmentation for "${editTarget}" on ${metadata.width}x${metadata.height} image`);
-
-  const segments = await callGeminiSegmentation(imageBase64, imageMimeType, editTarget, apiKey);
-
-  const maskBuffer = await buildBoundingBoxMask(segments, metadata.width, metadata.height, isV4);
-
+  const scale = Math.min(
+    1,
+    NAI_INPAINT_MAX_SIDE / Math.max(metadata.width, metadata.height),
+    Math.sqrt(NAI_INPAINT_MAX_PIXELS / (metadata.width * metadata.height)),
+  );
+  const align = (size: number) => Math.max(1, Math.floor((size * scale) / NAI_INPAINT_GRID)) * NAI_INPAINT_GRID;
+  const imageWidth = align(metadata.width);
+  const imageHeight = align(metadata.height);
+  const imageBuffer = await source.resize(imageWidth, imageHeight, { fit: "contain" }).png().toBuffer();
+  const sourceBase64 = imageBuffer.toString("base64");
+  const segments = await callGeminiSegmentation(sourceBase64, editTarget, apiKey, abortSignal);
+  const maskBuffer = await buildBoundingBoxMask(segments, imageWidth, imageHeight);
   const maskBase64 = maskBuffer.toString("base64");
 
   let debugMaskBuffer: Buffer | undefined;
@@ -350,16 +328,16 @@ export async function segmentImage(
 
   if (NAI_INPAINT_DEBUG) {
     debugMaskBuffer = maskBuffer;
-    debugOverlayBuffer = await generateDebugOverlay(imageBuffer, segments, metadata.width, metadata.height);
+    debugOverlayBuffer = await generateDebugOverlay(imageBuffer, segments, imageWidth, imageHeight);
     log.info("[Segmentation] Debug overlay with bounding boxes generated");
   }
 
   return {
     maskBase64,
     segmentCount: segments.length,
-    labels: segments.map((s) => s.label),
-    imageWidth: metadata.width,
-    imageHeight: metadata.height,
+    imageWidth,
+    imageHeight,
+    sourceBase64,
     debugMaskBuffer,
     debugOverlayBuffer,
   };

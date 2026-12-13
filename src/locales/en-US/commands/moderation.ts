@@ -1,6 +1,6 @@
 export default {
   moderation: {
-    description: `Manage member permissions, blacklist, channel and role whitelist, and quota settings.`,
+    description: `Manage member permissions, the user blacklist, and generation quotas.`,
     page_description: `Page to open the panel on.`,
     title: `Server Moderation`,
     outdated_panel: `This moderation panel is outdated. Run /moderation again.`,
@@ -14,7 +14,6 @@ export default {
 
     category_member_access: `Member Access`,
     category_user_blacklist: `User Blacklist`,
-    category_whitelist: `Whitelist`,
     category_quotas: `Quotas`,
 
     member_access_title: `Member Access Settings`,
@@ -89,7 +88,7 @@ export default {
     changed_receipt: `Blacklist state changed`,
     changed_receipt_detail: `That entry is no longer present in the blacklist. The panel now shows current state.`,
 
-    select_page_placeholder: `Choose whitelist page...`,
+    select_page_placeholder: `Choose a type of restriction...`,
     page_channels: `Channels`,
     page_channels_description: `Whitelisted channels and cooldown overrides`,
     page_personas: `Personas`,
@@ -97,9 +96,9 @@ export default {
     page_roles: `Roles`,
     page_roles_description: `Whitelisted roles for bot triggers`,
 
-    whitelist_channels_count: `Whitelisted Channels \`({count})\``,
+    whitelist_channels_count: `Allowed Channels \`({count})\``,
     whitelist_channels_description: `I can only be triggered in the following channels:`,
-    whitelist_channels_empty: "No channels are whitelisted. The bot can respond in any accessible channel.",
+    whitelist_channels_empty: "I can respond in any accessible channel, subject to individual persona limits.",
     cooldown_inherited: `Inherited server global cooldown`,
     cooldown_custom: `Cooldown: {type}, {length}s`,
     cooldown_instant: `Cooldown: {type}, Instant`,
@@ -157,9 +156,9 @@ export default {
     persona_channel_remove_success: `Persona restrictions updated`,
     persona_channel_remove_success_detail: `Removed {count} persona channel entries.`,
 
-    whitelist_roles_count: `Whitelisted Roles \`({count})\``,
+    whitelist_roles_count: `Allowed Roles \`({count})\``,
     whitelist_roles_description: `Only the following roles can trigger me:`,
-    whitelist_roles_empty: `No roles are whitelisted. Any member can trigger the bot.`,
+    whitelist_roles_empty: `Members need no special role to trigger me.`,
     add_role: `+ Add Role`,
     remove_role: `- Remove Role`,
     whitelist_role_add_title: `Add Whitelisted Role`,
@@ -182,8 +181,8 @@ export default {
     whitelist_role_remove_failed: `Role removal failed`,
     whitelist_role_remove_failed_detail: `The database write failed. Retry to refresh current settings.`,
     remove_user_blacklist_group_title: `Blacklisted Members`,
-    remove_whitelist_channel_group_title: `Whitelisted Channels`,
-    remove_whitelist_role_group_title: `Whitelisted Roles`,
+    remove_whitelist_channel_group_title: `Allowed Channels`,
+    remove_whitelist_role_group_title: `Allowed Roles`,
     remove_persona_channel_group_title: `Whitelisted Personas`,
     remove_blacklist_group_description: `Uncheck box then submit to remove blacklist entry`,
     remove_whitelist_group_description: `Uncheck box then submit to remove whitelist`,

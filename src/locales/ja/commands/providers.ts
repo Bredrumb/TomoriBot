@@ -116,6 +116,7 @@ export default {
       "ollama-native": `Ollama`,
       comfyui: `ComfyUI`,
       "tts-clone": `TTS Clone`,
+      "breeze-tts-2": "Breeze TTS 2 (C++)",
       "openai-compatible-tts": `OpenAI互換（音声合成）`,
       "openai-compatible-transcription": `OpenAI互換（文字起こし）`,
       "parakeet-transcription": `Parakeet Shadow（文字起こし）`,
@@ -127,6 +128,8 @@ export default {
       "ollama-native": `http://localhost:11434 のように、Ollamaのルートのみを使用してください。`,
       comfyui: `http://localhost:8188 のように、ComfyUIのルートを使用してください。`,
       "tts-clone": `TTSサーバーのルートを使用してください。/synthesize は自動的に付加されます。`,
+      "breeze-tts-2":
+        "breeze-serverのルートURLを指定すると、ボイスクローン、ボイスデザイン、セリフ内の演技指示が使えます。",
       "openai-compatible-tts": `サーバーのルートURLを指定してください。/v1/audio/speechが自動で追加されます。音声はサーバー側でペルソナごとに登録します。`,
       "openai-compatible-transcription": `http://localhost:11434/v1 のように、APIルートを含めてください。`,
       "parakeet-transcription": `サーバーのルートURLを指定してください。音声データはそのまま/transcribeにPOSTされます。`,
@@ -192,6 +195,25 @@ export default {
     model_compat_label: `チャット補完の互換性`,
     model_compat_description: `厳格なバックエンド向けのメッセージ形式とプロトコルの回避策です。不要な場合はオフのままにしてください。`,
     model_image_supports_label: `画像機能`,
+    model_image_purpose_label: "用途・説明",
+    model_image_purpose_description:
+      "どんなときにこのモデルを選ぶかを説明してください。入力した内容はチャットモデルに送られます。",
+    model_image_purpose_example: "顔や服装を変えずに写真を編集するとき。",
+    model_image_saved: "{model}を保存しました。設定の「モデル」で、ボットが使える画像モデルを選んでください。",
+    model_image_credential:
+      "モデル名と用途からAPIキーを削除してください。キーはプロバイダーのAPIキー欄にのみ入力してください。",
+    model_text_request_format_label: `テキストリクエスト形式`,
+    model_text_request_format_description: `このモデルが受け付けるAPIを選択してください。チャット補完の互換性はチャット補完にのみ適用されます。`,
+    model_text_request_format_invalid: `このモデルと接続に対して有効なテキストリクエスト形式を選択してください。`,
+    text_request_formats: {
+      "chat-completions": `チャット補完`,
+      responses: `Responses API`,
+    },
+    text_request_format_descriptions: {
+      "chat-completions": `メッセージを /chat/completions に送信します（デフォルト）。`,
+      responses: `入力アイテムを /responses に送信します。エンドポイントがこのルートに対応しているか確認してください。`,
+    },
+    text_route_unsupported: `このエンドポイントは {route} を拒否しました（HTTP {code}）。ベースURLとモデルのテキストリクエスト形式を確認してください。`,
     model_image_request_format_label: `画像リクエスト形式`,
     model_image_request_format_description: `この画像モデルが受け付けるAPI形式に合わせます。`,
     image_request_formats: {

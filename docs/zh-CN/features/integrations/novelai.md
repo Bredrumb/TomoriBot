@@ -71,8 +71,12 @@ NovelAI 的 [Chat Format 指南](https://docs.novelai.net/en/text/chatformat/) �
 ## 图像生成
 <!-- anchor: image-generation -->
 
-在 `/config` > `模型` > `切换模型` 下为 `NovelAI 图像` 槽位分配模型。成员可以直接使用 `/novelai generate image` 生成图像，也可以在当前活动文本提供方支持工具调用时在聊天中提出请求。
+请在 `/config` > `模型` > `更改可用图像模型` 下选择 NovelAI 模型。如果使用你自己的提供方，请改用 `/personal config`。你可以直接通过 `/novelai generate image` 生成图像，或在文本模型支持工具时直接在聊天中提出要求。
+
+在聊天中，请向 TomoriBot 说明要使用参考图的哪些部分。例如，让她参照 Mirri 的角色设定图，并穿上你发送的第二张图中的服装。你也可以要求生成头像。V4.5 和 V5 可以复制角色或画风；从同一张图同时要求这两项只占一个参考位。服装参考需要 V5。NovelAI [每张参考图额外收取 5 点 Anlas](https://docs.novelai.net/en/image/precisereference/)。多个角色参考图会混合在一起，因此要画多个不同的人物时，请分别描述每个人。
+
+要重绘图像中的某个区域，请说出该区域并描述要替换成什么内容。此操作会使用服务器的 V4 或 V4.5 模型，并将原图发送给 Google Gemini 来定位该区域。服务器需要配置 Google 凭据才能使用此选项。编辑局部区域时请不要附上额外的参考图。
 
 `Default + Image Generation Expert` 预设集为 NovelAI 使用图像板（imageboard）风格的标签，并在需要互动或文字排版时辅以简短描述。对于多角色场景，TomoriBot 会将共用场景与镜头指令同每个角色的外貌与动作分离开来。
 
-如需清晰易读的台词，请让 TomoriBot 包含确切的对话内容。NovelAI 图像工具会自动将角色对话放在尾部的 `Text:` 区块中。V4 与 V4.5 支持英文文本；V5 还支持日文与中文。招牌或屏幕上的文字可以在共用场景提示词中进行描述。请保持请求的文本简短，并避免在正向标签中加入 `no text`。排版与文字位置（包括日文纵排）属于建议而非绝对保证。
+如需清晰易读的台词，请让 TomoriBot 包含确切的对话内容。TomoriBot 会自动将角色对话放在尾部的 `Text:` 区块中。V4 与 V4.5 支持英文文本。V5 还支持日文与中文。招牌或屏幕上的文字可以在共用场景提示词中进行描述。请保持请求的文本简短，并避免在正向标签中加入 `no text`。排版与文字位置（包括日文纵排）属于建议而非绝对保证。

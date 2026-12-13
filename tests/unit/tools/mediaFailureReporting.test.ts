@@ -1,3 +1,4 @@
+import * as imageCapabilities from "@/tools/functionCalls/generateImageToolCapabilities";
 import { afterEach, beforeAll, expect, it, mock, spyOn } from "bun:test";
 import type { Client } from "discord.js";
 import { PeekProfilePictureTool } from "@/tools/functionCalls/peekProfilePictureTool";
@@ -6,12 +7,7 @@ import { GenerateVideoTool } from "@/tools/functionCalls/generateVideoTool";
 import type { ToolContext } from "@/types/tool/interfaces";
 import * as avatars from "@/utils/discord/avatarResolver";
 import * as credentials from "@/utils/provider/credentialResolver";
-import {
-  customEndpointSchema,
-  diffusionModelSchema,
-  userSavedProviderConfigSchema,
-  videoGenerationModelSchema,
-} from "@/types/db/schema";
+import { customEndpointSchema, userSavedProviderConfigSchema, videoGenerationModelSchema } from "@/types/db/schema";
 import { llmModelRepo } from "@/utils/db/repositories";
 import { log } from "@/utils/misc/logger";
 import { initializeLocalizer } from "@/utils/text/localizer";
@@ -82,9 +78,22 @@ it("classifies real custom image HTTP failures without hiding malformed-request 
       requires_auth: false,
     }),
   });
-  spyOn(llmModelRepo, "loadDiffusionModelById").mockResolvedValue(
-    diffusionModelSchema.parse({ diffusion_model_id: 1, provider: "custom:1", codename: "fixture/model" }),
-  );
+  const model: imageCapabilities.ImageToolModel = {
+    source: "personal",
+    provider: "custom:1",
+    providerLabel: "Fixture",
+    modelId: 1,
+    name: "fixture/model",
+    kind: "image",
+    enabled: true,
+    purpose: "Fixture",
+    textToImage: true,
+    imageToImage: false,
+    inpaint: false,
+    outpaint: false,
+    negativePrompt: false,
+  };
+  spyOn(imageCapabilities, "resolveImageToolModels").mockResolvedValue([model]);
   const errors = spyOn(log, "error").mockResolvedValue(undefined);
   const warnings = spyOn(log, "warn").mockImplementation(() => {});
   let responseStatus = 401;
@@ -96,7 +105,7 @@ it("classifies real custom image HTTP failures without hiding malformed-request 
     errors.mockClear();
     warnings.mockClear();
     fetch.mockClear();
-    const result = await new GenerateImageTool().execute({ prompt: "fixture prompt" }, context);
+    const result = await new GenerateImageTool().execute({ model: model.name, prompt: "fixture prompt" }, context);
     expect(result.success).toBe(false);
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(result.failure?.code).toBe(String(status));

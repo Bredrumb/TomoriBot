@@ -20,7 +20,9 @@ function buildMemoryDefinition(actions: string[]) {
             ? "Replace an existing server or personal memory."
             : "Delete an existing server or personal memory.",
     canCreate && canUpdate && "Save new information proactively. Update an existing memory when it changes.",
-    canCreate && "Skip duplicates and identifying details like real names, addresses, or contact info.",
+    canCreate && "Skip duplicates.",
+    canWriteContent &&
+      "Omit identifying details and sensitive facts about real people, including contact details, government IDs, health, sexuality, ethnicity, beliefs, politics, union membership, and criminal history.",
   ]
     .filter(Boolean)
     .join(" ");

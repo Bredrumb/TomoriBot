@@ -1,3 +1,4 @@
+import { loadImageModelOptions } from "@/utils/provider/usableImageModels";
 import type { FallbackEntry, FallbackModelRef, NaiPresetRow, TomoriState } from "@/types/db/schema";
 import { configRepository, llmModelRepo, llmProviderRepo } from "@/utils/db/repositories";
 import {
@@ -5,6 +6,7 @@ import {
   CONFIG_FALLBACK_SLOT_COUNT,
   CONFIG_MODEL_CAPABILITY_ORDER,
   computeNaiPresetFingerprint,
+  computeImageStyleFingerprint,
   type ConfigModelCapability,
 } from "@/utils/discord/configPanelCatalog";
 import { formatModelOverrideModelSummary } from "@/utils/discord/modelOverrideCatalog";
@@ -159,7 +161,10 @@ export async function loadConfigSwitchModelsView(
 
   // The removal list and this summary read one loader, so a target named here is a target that
   // command can clear, and both surfaces print the same effective model for it.
-  const { channelOverrides, personasWithOverride } = await loadModelOverrideEntries(state.server_id, workspaceDiscId);
+  const [{ channelOverrides, personasWithOverride }, imageModels] = await Promise.all([
+    loadModelOverrideEntries(state.server_id, workspaceDiscId),
+    loadImageModelOptions({ kind: "server", ownerId: state.server_id }),
+  ]);
 
   return {
     slots,
@@ -171,6 +176,7 @@ export async function loadConfigSwitchModelsView(
       target: `**${entry.persona_nickname}**`,
       model: formatModelOverrideModelSummary(entry.persona_llm),
     })),
+    imageModels: { total: imageModels.length, enabled: imageModels.filter((model) => model.enabled).length },
     imageGenerationEnabled: state.config.imagegen_enabled,
     videoGenerationEnabled: state.config.videogen_enabled,
     speechCapabilityEnabled: state.config.voice_message_enabled ?? true,
@@ -371,7 +377,11 @@ export async function loadConfigFallbackOptions(
   }));
 }
 
-export function loadConfigImageGenerationView(state: TomoriState, locale: string): ConfigImageGenerationView {
+export async function loadConfigImageGenerationView(
+  state: TomoriState,
+  locale: string,
+): Promise<ConfigImageGenerationView> {
+  const styles = await configRepository.loadImageStyleSnippets(state.server_id);
   const effective = resolveNaiImageParams({
     nai_sampler: state.config.nai_sampler,
     nai_steps: state.config.nai_steps,
@@ -382,6 +392,8 @@ export function loadConfigImageGenerationView(state: TomoriState, locale: string
   const noneLabel = localizer(locale, "commands.config.panel.none_label");
 
   return {
+    styles,
+    styleFingerprint: computeImageStyleFingerprint(state.server_id, styles),
     positiveTags: state.config.image_default_positive_tags ?? [],
     negativeTags: state.config.image_default_negative_tags ?? [],
     sampler: effective.sampler || noneLabel,

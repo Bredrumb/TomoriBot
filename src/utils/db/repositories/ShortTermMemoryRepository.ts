@@ -113,6 +113,10 @@ class ShortTermMemoryRepository implements IRepository<ShortTermMemoryExportShap
     clearShortTermMemoryForChannel(channelId);
   }
 
+  async deleteRowsForChannel(channelId: string): Promise<void> {
+    await sql`DELETE FROM short_term_memories WHERE channel_disc_id = ${channelId}`;
+  }
+
   clearForServerChannel(...args: Parameters<typeof clearShortTermMemoryForServerChannel>): void {
     clearShortTermMemoryForServerChannel(...args);
   }

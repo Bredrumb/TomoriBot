@@ -8,7 +8,7 @@ sidebar:
 
 TomoriBot có thể tạo hình ảnh và video thông qua instance [ComfyUI](https://github.com/comfyanonymous/ComfyUI) của riêng bạn. Bot điều khiển ComfyUI bằng cách gửi một quy trình làm việc định dạng API với prompt và kích thước của bạn được thay thế vào, sau đó liên tục thăm dò endpoint `/history` của ComfyUI cho đến khi kết quả sẵn sàng.
 
-Hướng dẫn này bao gồm việc cài đặt, chạy ComfyUI và đăng ký dịch vụ. Để tạo hoặc chỉnh sửa quy trình làm việc tương thích với TomoriBot (các placeholder `{TOMORI_*}`), hãy sử dụng [README quy trình làm việc](https://github.com/Bredrumb/TomoriBot/tree/main/assets/comfyui-workflows) trên GitHub.
+Để tạo hoặc chỉnh sửa quy trình làm việc tương thích với TomoriBot (các placeholder `{TOMORI_*}`), hãy sử dụng [README quy trình làm việc](https://github.com/Bredrumb/TomoriBot/tree/main/assets/comfyui-workflows) trên GitHub.
 
 :::note[Không cần biến môi trường]
 ComfyUI được đăng ký thông qua các lệnh slash trên Discord và được lưu trữ mã hóa trong cơ sở dữ liệu. Xem [trung tâm endpoint cục bộ](/self-hosting/local-endpoints/).
@@ -67,20 +67,22 @@ Các tệp này ở định dạng API (JSON mà ComfyUI xuất thông qua *Save
 
 ## 3. Đăng ký trong Discord
 
-Chạy `/providers` (hoặc `/personal providers`), chọn `Thêm endpoint tùy chỉnh mới`, và nhập:
+Chạy `/providers` hoặc `/personal providers` và chọn `+ Thêm endpoint tùy chỉnh mới`.
 
 | Trường | Giá trị cho ComfyUI |
 |-------|-------------------|
-| `endpoint_label` | Tên bạn chọn, ví dụ `home-comfy` |
+| `Nhãn endpoint` | Tên bạn chọn, ví dụ `home-comfy` |
+| `URL endpoint` | Dùng `http://127.0.0.1:8188` trên cùng máy hoặc URL tunnel của bạn, ví dụ `https://engine.example.com`. Bỏ `/v1`. |
 | `Độ tương thích API` | `ComfyUI` |
-| `endpoint_url` | Bot trên cùng máy: `http://127.0.0.1:8188`; tunnel production: `https://engine.example.com` (gốc, không có `/v1`) |
-| `auth_token` | Để trống trừ khi cổng kết nối (gateway) của endpoint yêu cầu client key |
+| `Token xác thực` | Để trống trừ khi gateway của endpoint yêu cầu client key |
 
-Sau khi lưu kết nối, chọn kết nối đó và chọn `+ Thêm model Hình ảnh mới` hoặc `+ Thêm model Video mới` từ dropdown model. Nhập chính xác code name của checkpoint và tải tệp `.json` quy trình làm việc đã tải về từ Bước 2 vào `Quy trình ComfyUI`. Tính năng của model phải khớp với quy trình làm việc (quy trình hình ảnh → `image`, quy trình video → `video`).
+Chọn kết nối đã lưu và chọn `+ Thêm model Hình ảnh mới` hoặc `+ Thêm model Video mới` cho khớp với quy trình làm việc của bạn. Nhập chính xác mã tên của checkpoint và tải tệp quy trình `.json` từ Bước 2 lên mục `Quy trình ComfyUI`.
+
+Đối với hình ảnh, hãy điền `Mục đích/mô tả` để Tomori biết khi nào nên chọn quy trình này. Ví dụ, mô tả Anima turbo là "Phác thảo anime nhanh và chỉnh sửa trang phục" và Anima detailed là "Chân dung anime hoàn chỉnh với khuôn mặt và bàn tay chi tiết."
 
 Đối với các quy trình Anima, hãy đánh dấu `Văn bản thành hình ảnh`, `Hình ảnh tham chiếu` và `Inpainting` trong mục `Tính năng hình ảnh`. `Hình ảnh tham chiếu` là tùy chọn cho phép Tomori vẽ người dùng hoặc persona dựa trên ảnh tham chiếu nhân vật của họ.
 
-Việc thêm model sẽ tự động đặt model đó làm model `image`/`video` đang hoạt động. Kích hoạt tạo ảnh hoặc video bằng cách yêu cầu trực tiếp Tomori trong chat. Nếu vì lý do nào đó model chưa hoạt động, hãy chạy `/config` > `Model` > `Chuyển đổi model` và chọn endpoint ComfyUI đã đăng ký của bạn.
+Mở `/config` cho kết nối của máy chủ hoặc `/personal config` cho kết nối của riêng bạn. Trong `Model` > `Chuyển đổi model` > `Chọn model tạo ảnh được phép dùng`, đánh dấu từng quy trình Tomori có thể chọn trong cuộc trò chuyện. Để thử nghiệm một quy trình cụ thể, hãy chọn model của nó trong `/generate image`. Các model video mới được kích hoạt tự động.
 
 ## Khắc phục sự cố
 

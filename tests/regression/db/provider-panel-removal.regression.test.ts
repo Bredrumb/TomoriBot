@@ -1,5 +1,7 @@
+import { llmModelRepo } from "@/utils/db/repositories/LlmModelRepository";
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { llmProviderRepo } from "@/utils/db/repositories/LlmProviderRepository";
+import { imageModelRepo } from "@/utils/db/repositories/ImageModelRepository";
 import { providerPanelOperations } from "@/utils/provider/providerPanelOperations";
 import { invalidateUserCache } from "@/utils/cache/userCache";
 import { DB_TESTS_AVAILABLE, setupTestDb, testSql } from "./setup/testDb";
@@ -54,17 +56,42 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Provider panel durable removal", () => {
       serverDiscId: workspace,
       entryId,
       capability: "text",
+      textRequestFormat: "chat-completions",
       codeName: "mirri-chat",
       numCtx: 8192,
     });
     expect(saved.status).toBe("success");
+    const save = (codeName: string, textRequestFormat: string, editingModelId?: number) =>
+      providerPanelOperations.saveProviderModel({
+        ...scope,
+        serverDiscId: workspace,
+        entryId,
+        capability: "text",
+        codeName,
+        textRequestFormat,
+        editingModelId,
+        hasTools: true,
+        verbatimToolCalling: true,
+      });
+    expect((await save("mirri-tools", "chat-completions")).status).toBe("success");
+    const tools = await llmProviderRepo.loadCustomEndpointByConnection(connectionId, "text");
+    if (!tools?.model_ref_id) throw new Error("Missing active text registration");
+    expect((await llmModelRepo.loadById(tools.model_ref_id))?.verbatim_tool_calling).toBe(true);
+    expect((await save("mirri-tools", "responses", tools.model_ref_id)).status).toBe("success");
+    expect((await llmModelRepo.loadById(tools.model_ref_id))?.verbatim_tool_calling).toBe(false);
     const loaded = await providerPanelOperations.loadPersonalProviderPanelScope(USER_DISC_ID, workspace);
     const entry = loaded?.data.entries.find((entry) => entry.id === entryId);
     expect(entry?.kind).toBe("endpoint");
     if (!entry || entry.kind !== "endpoint") throw new Error("Expected the personal model entry");
-    expect(entry.capabilities.find((section) => section.capability === "text")?.models).toContainEqual(
-      expect.objectContaining({ codeName: "mirri-chat", isWorkspaceActive: true }),
-    );
+    const models = entry.capabilities.find((section) => section.capability === "text")?.models;
+    expect(models?.find((model) => model.codeName === "mirri-chat")?.textRequestFormat).toBe("chat-completions");
+    expect(models?.find((model) => model.codeName === "mirri-tools")).toMatchObject({
+      isWorkspaceActive: true,
+      textRequestFormat: "responses",
+      textSettings: { hasTools: true, verbatimToolCalling: true },
+    });
+    expect((await save("mirri-tools", "chat-completions", tools.model_ref_id)).status).toBe("success");
+    expect((await llmModelRepo.loadById(tools.model_ref_id))?.verbatim_tool_calling).toBe(true);
     const provider = `custom:${connectionId}`;
     const snapshot = await llmProviderRepo.loadUserSavedProviderConfig(userId, provider);
     expect(snapshot?.llm_temperature).toBeNull();
@@ -110,6 +137,50 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Provider panel durable removal", () => {
         (SELECT COUNT(*) FROM llms WHERE llm_id = ${model.llm_id}) AS models
     `;
     expect(counts).toEqual({ configs: "0", keys: "0", registrations: "0", models: "1" });
+  });
+
+  it("keeps a personal endpoint's purpose through edits without enabling it on registration", async () => {
+    const serverDiscId = "223456789012345678";
+    const owner = { kind: "personal", ownerId: userId } as const;
+    const connectionId = await llmProviderRepo.upsertCustomEndpointConnection({
+      userId,
+      label: "mirri-image",
+      capability: "image",
+      apiStyle: "openai-compatible",
+      endpointUrl: "https://models.example.invalid/v1",
+      requiresAuth: false,
+    });
+    if (!connectionId) throw new Error("Missing personal image connection");
+    const entryId = `endpoint:${connectionId}`;
+    const provider = `custom:${connectionId}`;
+    const input = {
+      scopeKind: "personal",
+      ownerId: userId,
+      state: null,
+      serverDiscId,
+      entryId,
+      capability: "image",
+      codeName: "mirri-image",
+      imagePurpose: "Portraits",
+    } as const;
+    try {
+      expect((await providerPanelOperations.saveProviderModel(input)).status).toBe("success");
+      const [preference] = await imageModelRepo.list(owner);
+      expect(preference).toMatchObject({ provider, enabled: false, purpose: input.imagePurpose });
+      if (!preference) throw new Error("Missing registered model");
+      await imageModelRepo.setEnabled(owner, [preference]);
+      const edit = { ...input, editingModelId: preference.modelId, imagePurpose: "Landscapes" };
+      expect((await providerPanelOperations.saveProviderModel(edit)).status).toBe("success");
+      const scope = await providerPanelOperations.loadPersonalProviderPanelScope(USER_DISC_ID, serverDiscId);
+      const entry = scope?.data.entries.find((item) => item.id === entryId);
+      if (entry?.kind !== "endpoint") throw new Error("Missing personal image provider");
+      expect(entry.capabilities.find((section) => section.capability === "image")?.models).toContainEqual(
+        expect.objectContaining({ id: preference.modelId, imagePurpose: edit.imagePurpose, isWorkspaceActive: true }),
+      );
+    } finally {
+      await llmProviderRepo.deleteUserCustomEndpointConnectionGroup(userId, [connectionId]);
+    }
+    expect(await imageModelRepo.list(owner)).toEqual([]);
   });
 
   it("removes a grouped endpoint, credentials, registrations, and synthetic models", async () => {

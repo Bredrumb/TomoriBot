@@ -1,3 +1,4 @@
+import { readTextRequestFormat } from "@/utils/provider/customTextEndpointSupport";
 import { withProviderUsageContext } from "@/utils/provider/providerUsage";
 import {
   findProviderRequestDeniedError,
@@ -11,6 +12,7 @@ import { personaRepository, serverRepository } from "@/utils/db/repositories";
 import { localizer } from "@/utils/text/localizer";
 import { log, ColorCode } from "@/utils/misc/logger";
 import { replyInfoEmbed } from "@/utils/discord/ui/embeds";
+import { logDiscordErrorNotice } from "@/utils/discord/ui/errorNotice";
 import type { UserRow, ErrorContext } from "@/types/db/schema";
 import { getAllEmotionKeys } from "@/types/misc/emotions";
 import { type ExpressionBatchResult, ExpressionBatchResultSchema } from "@/providers/utils/structuredOutput";
@@ -120,6 +122,12 @@ export async function execute(
 
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
+  const editError = async (titleKey: string, description: string): Promise<void> => {
+    const color = hexToNumber(ColorCode.ERROR);
+    await interaction.editReply({ embeds: [{ title: localizer(locale, titleKey), description, color }] });
+    logDiscordErrorNotice(locale, { titleKey, color }, { interactionId: interaction.id });
+  };
+
   // BYOK overlay runs after deferReply because its DB reads could otherwise miss Discord's 3s ack window.
   let { tomoriState } = await applyPersonalProviderSelectionsToTomoriState(baseTomoriState, userData.user_id ?? null);
 
@@ -196,18 +204,13 @@ export async function execute(
             },
           );
 
-          await interaction.editReply({
-            embeds: [
-              {
-                title: localizer(locale, "commands.expressions.initialize.model_incompatible_title"),
-                description: localizer(locale, "commands.expressions.initialize.model_incompatible_description", {
-                  model_name: effectiveModelName,
-                  missing_capability: missingCapability,
-                }),
-                color: hexToNumber(ColorCode.ERROR),
-              },
-            ],
-          });
+          await editError(
+            "commands.expressions.initialize.model_incompatible_title",
+            localizer(locale, "commands.expressions.initialize.model_incompatible_description", {
+              model_name: effectiveModelName,
+              missing_capability: missingCapability,
+            }),
+          );
         } else {
           log.warn(
             `[Initialize Expressions] Model "${effectiveModelName}" is missing capability (${missingCapability}) and fallback vision model "${visionLlm.llm_codename}" lacks required capabilities`,
@@ -226,18 +229,13 @@ export async function execute(
             },
           );
 
-          await interaction.editReply({
-            embeds: [
-              {
-                title: localizer(locale, "commands.expressions.initialize.vision_fallback_title"),
-                description: localizer(locale, "commands.expressions.initialize.vision_fallback_description", {
-                  chat_model: effectiveModelName,
-                  vision_model: visionLlm.llm_codename,
-                }),
-                color: hexToNumber(ColorCode.ERROR),
-              },
-            ],
-          });
+          await editError(
+            "commands.expressions.initialize.vision_fallback_title",
+            localizer(locale, "commands.expressions.initialize.vision_fallback_description", {
+              chat_model: effectiveModelName,
+              vision_model: visionLlm.llm_codename,
+            }),
+          );
         }
         return;
       }
@@ -262,15 +260,10 @@ export async function execute(
         },
       );
 
-      await interaction.editReply({
-        embeds: [
-          {
-            title: localizer(locale, "general.errors.provider_not_supported_title"),
-            description: localizer(locale, "general.errors.provider_not_supported_description"),
-            color: hexToNumber(ColorCode.ERROR),
-          },
-        ],
-      });
+      await editError(
+        "general.errors.provider_not_supported_title",
+        localizer(locale, "general.errors.provider_not_supported_description"),
+      );
       return;
     }
 
@@ -419,6 +412,7 @@ export async function execute(
             providerName: provider,
             apiKey: decryptedApiKey,
             model: effectiveModelName,
+            textRequestFormat: credentials.customEndpoint && readTextRequestFormat(credentials.customEndpoint),
             endpointUrl: tomoriState.config.custom_endpoint_url ?? undefined,
             systemPrompt,
             userPrompt,
@@ -433,15 +427,7 @@ export async function execute(
       const denied = result.success ? null : findProviderRequestDeniedError(result.cause, usageContext);
       if (denied) {
         const copy = getProviderRequestFailureCopy(denied, locale);
-        await interaction.editReply({
-          embeds: [
-            {
-              title: localizer(locale, copy.titleKey),
-              description: copy.description,
-              color: hexToNumber(ColorCode.ERROR),
-            },
-          ],
-        });
+        await editError(copy.titleKey, copy.description);
         return;
       }
 
@@ -560,14 +546,9 @@ export async function execute(
 
     await log.error("Error executing /expressions initialize command", error as Error, context);
 
-    await interaction.editReply({
-      embeds: [
-        {
-          title: localizer(locale, "general.errors.unknown_error_title"),
-          description: localizer(locale, "general.errors.unknown_error_description"),
-          color: hexToNumber(ColorCode.ERROR),
-        },
-      ],
-    });
+    await editError(
+      "general.errors.unknown_error_title",
+      localizer(locale, "general.errors.unknown_error_description"),
+    );
   }
 }

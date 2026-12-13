@@ -17,6 +17,7 @@ import { getGuildMcpConfigReadResult } from "@/utils/cache/guildMcpConfigCache";
 import { toolRepository } from "@/utils/db/repositories/ToolRepository";
 import { sendToolNotice } from "@/utils/discord/toolProgressNotice";
 import { sendFetchProgressNotice } from "@/tools/fetchUrl/fetchProgressNotice";
+import { getSearchNoticeTitleVars } from "@/tools/webSearch/categoryMetadata";
 import { getEndpointRemotePolicy, validateRemoteUrl } from "@/utils/security/remoteUrlSecurity";
 import { localizer } from "@/utils/text/localizer";
 import { ToolRegistry } from "@/tools/toolRegistry";
@@ -319,6 +320,13 @@ class GuildMcpManager {
               {
                 titleKey: "tools.mcp.tool_invoke_title",
                 titleVars: { server: conn.name, function: functionName },
+                minimalTitle:
+                  route?.config.server_type === "web_search" && typeof args.query === "string"
+                    ? {
+                        titleKey: "tools.search.category_search_title",
+                        titleVars: getSearchNoticeTitleVars(context.locale, "text", args.query),
+                      }
+                    : undefined,
                 description: formattedArgs,
               },
               "GuildMcpManager",

@@ -67,8 +67,6 @@ function makeModelDisplayInfo(fallbackCount = 2, providerCount = 1): PersonalCon
     text: { ...routingRow, capability: "text" as const },
     vision: { ...routingRow, capability: "vision" as const, activeModelName: "GPT-4o" },
     embedding: { ...routingRow, capability: "embedding" as const, activeModelName: "text-embedding-3" },
-    image: { ...routingRow, capability: "image" as const, activeModelName: "Flux.1 Schnell" },
-    image_nai: { ...routingRow, capability: "image_nai" as const, activeModelName: "NAI Diffusion V3" },
     video: { ...routingRow, capability: "video" as const, activeModelName: "VideoGen 1" },
   } as Record<PersonalConfigManagedCapability, PersonalConfigRoutingRow>;
 
@@ -82,7 +80,8 @@ function makeModelDisplayInfo(fallbackCount = 2, providerCount = 1): PersonalCon
 
   return {
     routingRows,
-    availableCapabilities: ["text", "vision", "embedding", "image", "image_nai", "video"],
+    imageModels: { total: 51, enabled: 2 },
+    availableCapabilities: ["text", "vision", "embedding", "video"],
     eligibleProvidersForCapability: {
       speech_design: [],
       speech_clone: [],
@@ -90,8 +89,6 @@ function makeModelDisplayInfo(fallbackCount = 2, providerCount = 1): PersonalCon
       text: makeProviders("provider_text"),
       vision: makeProviders("provider_vision"),
       embedding: makeProviders("provider_embedding"),
-      image: makeProviders("provider_image"),
-      image_nai: makeProviders("provider_nai"),
       video: makeProviders("provider_video"),
     },
     parametersProviders: ["openrouter"],

@@ -36,6 +36,9 @@ function isBodylessMinimalNotice(components: readonly unknown[] | undefined): bo
 }
 
 export function formatMinimalNoticeBody(row: ResolvedMinimalNoticeRefRow): string | null {
+  if (row.ref_kind === "danbooru_tags") {
+    return row.notice_body;
+  }
   if (row.ref_kind === "voice") {
     return null;
   }

@@ -1,6 +1,6 @@
 import type { SQL } from "bun";
 import { personaSections } from "./personas";
-import { desc, jsonb, str, textArray } from "./sql";
+import { bool, desc, jsonb, str, textArray } from "./sql";
 import { PRESET_NATURAL_NUDGE_DEFAULTS, type PresetNaturalNudgeDefaults } from "./personas/naturalNudges";
 import type { PersonaInput } from "./types";
 import { personaNamingConfigSchema, validatePersonaNamingAuthoring } from "@/types/personaNaming";
@@ -22,7 +22,7 @@ const PRESET_GEMINI_LIVE_VOICE_DEFAULTS: Partial<Record<number, string>> = {
 };
 
 const PERSONA_COLUMNS =
-  "persona_preset_name, persona_preset_desc, preset_attribute_list, preset_sample_dialogues_in, preset_sample_dialogues_out, preset_language, preset_avatar_path, preset_trigger_words, preset_lineage_id, preset_naming_config, is_nsfw, natural_nudge_interests, natural_nudge_talkativeness, natural_nudge_idle_nudges, preset_gemini_live_voice_name";
+  "persona_preset_name, persona_preset_desc, preset_attribute_list, preset_attribute_public_flags, preset_sample_dialogues_in, preset_sample_dialogues_out, preset_language, preset_avatar_path, preset_trigger_words, preset_lineage_id, preset_naming_config, is_nsfw, natural_nudge_interests, natural_nudge_talkativeness, natural_nudge_idle_nudges, preset_gemini_live_voice_name";
 
 // Upsert keys on (preset_lineage_id, preset_language) so renames update in place; WHERE restates
 // idx_persona_presets_lineage_language_unique's predicate for Postgres partial-index inference.
@@ -30,6 +30,7 @@ const PERSONA_ON_CONFLICT = `ON CONFLICT (preset_lineage_id, preset_language) WH
   persona_preset_name = EXCLUDED.persona_preset_name,
   persona_preset_desc = EXCLUDED.persona_preset_desc,
   preset_attribute_list = EXCLUDED.preset_attribute_list,
+  preset_attribute_public_flags = EXCLUDED.preset_attribute_public_flags,
   preset_sample_dialogues_in = EXCLUDED.preset_sample_dialogues_in,
   preset_sample_dialogues_out = EXCLUDED.preset_sample_dialogues_out,
   preset_avatar_path = EXCLUDED.preset_avatar_path,
@@ -42,26 +43,6 @@ const PERSONA_ON_CONFLICT = `ON CONFLICT (preset_lineage_id, preset_language) WH
   preset_gemini_live_voice_name = EXCLUDED.preset_gemini_live_voice_name,
   updated_at = CURRENT_TIMESTAMP`;
 
-const OFFICIAL_ATTRIBUTE_FLAGS_UPDATE = `WITH official_attribute_flags AS (
-  SELECT
-    pp.persona_preset_id,
-    ARRAY(
-      SELECT (attr.ord = 1)
-      FROM unnest(COALESCE(pp.preset_attribute_list, ARRAY[]::TEXT[]))
-        WITH ORDINALITY AS attr(attribute_text, ord)
-      ORDER BY attr.ord
-    )::BOOLEAN[] AS public_flags
-  FROM persona_presets pp
-  WHERE pp.preset_lineage_id IN (${[...OFFICIAL_LINEAGE_IDS].join(", ")})
-)
-UPDATE persona_presets pp
-SET
-  preset_attribute_public_flags = official_attribute_flags.public_flags,
-  updated_at = CURRENT_TIMESTAMP
-FROM official_attribute_flags
-WHERE pp.persona_preset_id = official_attribute_flags.persona_preset_id
-  AND pp.preset_attribute_public_flags IS DISTINCT FROM official_attribute_flags.public_flags`;
-
 function naturalNudgeDefaults(preset: PersonaInput): PresetNaturalNudgeDefaults {
   const defaults = PRESET_NATURAL_NUDGE_DEFAULTS[preset.lineageId];
   if (!defaults) throw new Error(`persona_presets/${preset.name}: no Natural Nudges defaults`);
@@ -73,10 +54,12 @@ function rowsOf(): PersonaInput[] {
 }
 
 function renderPersonaTuple(preset: PersonaInput): string {
+  const publicFlags = preset.attributePublicFlags ?? preset.attributes.map((_, index) => index === 0);
   return [
     str(preset.name),
     str(preset.desc),
     textArray(preset.attributes),
+    `ARRAY[${publicFlags.map(bool).join(", ")}]::BOOLEAN[]`,
     textArray(preset.sampleDialoguesIn),
     textArray(preset.sampleDialoguesOut),
     str(preset.language),
@@ -115,6 +98,10 @@ export function validatePersonas(): string[] {
       );
     }
     seenLineageLanguages.add(lineageLanguageKey);
+
+    if (preset.attributePublicFlags && preset.attributePublicFlags.length !== preset.attributes.length) {
+      errors.push(`persona_presets/${preset.name}: attributePublicFlags must have one flag per attribute`);
+    }
 
     if (preset.sampleDialoguesIn.length !== preset.sampleDialoguesOut.length) {
       errors.push(
@@ -186,7 +173,6 @@ WHERE persona_presets.persona_preset_name = seed.name
   return [
     backfillStatement,
     `INSERT INTO persona_presets (${PERSONA_COLUMNS})\nVALUES\n${values}\n${PERSONA_ON_CONFLICT}`,
-    OFFICIAL_ATTRIBUTE_FLAGS_UPDATE,
   ];
 }
 

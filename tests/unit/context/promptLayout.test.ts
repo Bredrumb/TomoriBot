@@ -94,6 +94,8 @@ describe("prompt layout registry", () => {
         uri: "https://example.com/image.png",
         mimeType: "image/png",
         mediaId: "media_1",
+        source: { kind: "sender", name: "Juno" },
+        imageIndex: 1,
         withinWindow: true,
       },
     ];

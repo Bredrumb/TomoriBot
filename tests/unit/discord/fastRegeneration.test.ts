@@ -305,6 +305,7 @@ describe("Fast regeneration", () => {
           client: context.client,
           message: trigger,
           selectedPersonaId: context.currentPersona.persona_id,
+          restartsPersonaChain: true,
           fastRegeneration: expect.objectContaining({
             action: "retry",
             replyId: tail.id,

@@ -45,7 +45,12 @@ import {
   isMessageProxyMessage,
   isSelfTriggerMessage,
 } from "@/utils/chat/triggerProcessor";
-import { getLastRespondedPersonaId, getSelfReplyChainState } from "@/utils/chat/selfReplyState";
+import {
+  getLastRespondedPersonaId,
+  getSelfReplyChainState,
+  setSelfReplyChainOriginUser,
+  updateSelfReplyChainState,
+} from "@/utils/chat/selfReplyState";
 import type { TextQuotaTriggerState } from "@/utils/chat/textQuotaState";
 import {
   claimCredentialRefusalNotice,
@@ -331,6 +336,10 @@ export async function planChatTurns(lockedTurn: LockedChatTurn): Promise<ChatTur
   ) {
     await releaseTextQuotaForTrigger(refusalNoticeKey);
     return { lockedTurn, turns: [] };
+  }
+  if (incoming.restartsPersonaChain) {
+    updateSelfReplyChainState(channel.id, false);
+    setSelfReplyChainOriginUser(channel.id, userDiscId);
   }
 
   const triggeredPersonaIds =
@@ -971,6 +980,7 @@ async function enforceTurnGuards(
   const triggerState = getSelfReplyChainState(channel.id);
   if (
     (isSelfMessage || (incoming.isPersonaJob && !incoming.sceneTurn)) &&
+    !incoming.restartsPersonaChain &&
     !incoming.reminderRecipientID &&
     !incoming.reminderData?.self_reminder
   ) {

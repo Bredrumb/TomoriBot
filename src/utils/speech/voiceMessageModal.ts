@@ -47,6 +47,7 @@ export interface VoiceMessageModalInput {
   cloneInstructionsAvailable: boolean;
   zonosMood?: boolean;
   uploadShapeSelected: boolean;
+  referenceTranscriptRequired?: boolean;
   expressiveness: ExpressivenessBackend | null;
   chatterboxDefaults: ChatterboxDefaults;
 }
@@ -147,6 +148,7 @@ function formatSourceDescription(locale: string, candidate: VoiceSourceCandidate
 
 function resolveScriptPlaceholderKey(scriptMarkup: string | undefined): string {
   if (scriptMarkup === "irodori-v5") return "commands.generate.voice-message.modal.script_placeholder_irodori_v5";
+  if (scriptMarkup === "breeze") return "commands.generate.voice-message.modal.script_placeholder_breeze";
   if (scriptMarkup === "bracket-tags") return "commands.generate.voice-message.modal.script_placeholder_bracket_tags";
   if (scriptMarkup === "emoji") return "commands.generate.voice-message.modal.script_placeholder_emoji";
   return "commands.generate.voice-message.modal.script_placeholder_plain";
@@ -222,7 +224,9 @@ export function buildVoiceMessageModalComponents(input: VoiceMessageModalInput):
       labelKey: "commands.generate.voice-message.modal.direction_label",
       descriptionKey: input.zonosMood
         ? "commands.generate.voice-message.modal.zonos_direction_description"
-        : "commands.generate.voice-message.modal.direction_description",
+        : input.cloneInstructionsAvailable
+          ? "commands.generate.voice-message.modal.clone_direction_description"
+          : "commands.generate.voice-message.modal.direction_description",
       placeholder: input.zonosMood
         ? ZONOS_MOODS.join(", ")
         : localizer(locale, "commands.generate.voice-message.modal.direction_placeholder"),
@@ -233,14 +237,21 @@ export function buildVoiceMessageModalComponents(input: VoiceMessageModalInput):
   }
 
   if (input.uploadShapeSelected) {
+    const required = input.referenceTranscriptRequired === true && input.candidates.length === 1;
     components.push({
       customId: VOICE_MESSAGE_TRANSCRIPT_INPUT_ID,
-      labelKey: "commands.generate.voice-message.modal.transcript_label",
-      descriptionKey: "commands.generate.voice-message.modal.transcript_description",
+      labelKey: required
+        ? "commands.generate.voice-message.modal.transcript_required_label"
+        : "commands.generate.voice-message.modal.transcript_label",
+      descriptionKey: input.referenceTranscriptRequired
+        ? "commands.generate.voice-message.modal.breeze_transcript_description"
+        : "commands.generate.voice-message.modal.transcript_description",
       placeholder: localizer(locale, "commands.generate.voice-message.modal.transcript_placeholder"),
-      required: false,
-      style: TextInputStyle.Short,
-      maxLength: VOICE_MESSAGE_SHORT_FIELD_MAX_LENGTH,
+      required,
+      style: input.referenceTranscriptRequired ? TextInputStyle.Paragraph : TextInputStyle.Short,
+      maxLength: input.referenceTranscriptRequired
+        ? VOICE_MESSAGE_SCRIPT_MAX_LENGTH
+        : VOICE_MESSAGE_SHORT_FIELD_MAX_LENGTH,
     });
   }
 

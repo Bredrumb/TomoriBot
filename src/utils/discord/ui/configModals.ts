@@ -4,11 +4,10 @@ import {
   type ConditioningActionKey,
 } from "@/utils/conditioning/conditioning";
 import { TextInputStyle } from "discord.js";
-import type { LlmRow, PersonaSpriteRow, StmCategoryRow, TomoriState } from "@/types/db/schema";
+import type { LlmRow, PersonaSpriteRow, TomoriState } from "@/types/db/schema";
 import type { RawDiscordComponent } from "@/types/discord/rawApiTypes";
 import type { CheckboxGroupOption } from "@/types/discord/modal";
 import type { ConditioningGroup } from "@/utils/db/repositories/ConditioningMemoryRepository";
-import type { ShortTermMemoryEntry } from "@/utils/cache/shortTermMemoryCache";
 import {
   PERSONA_NAMING_VALUE_MAX_LENGTH,
   PERSONA_NICKNAME_MAX_LENGTH,
@@ -33,13 +32,8 @@ import { promptPartDescription, promptPartLabel } from "@/utils/discord/ui/modal
 import { resolvePrefillPrompt } from "@/utils/text/personaPrompt";
 import { localizer, resolveDescription } from "@/utils/text/localizer";
 import { normalizeTriggerWord } from "@/utils/text/triggerWords";
-import { buildSlugMap } from "@/utils/text/slugifyLabel";
 import type { HumanizerSettings } from "@/constants/humanizer";
-import {
-  createHumanizerCheckboxGroups,
-  createHumanizerSourceOptions,
-  humanizerCheckboxFieldName,
-} from "@/utils/discord/humanizerOptions";
+import { createHumanizerCheckboxGroups, humanizerCheckboxFieldName } from "@/utils/discord/humanizerOptions";
 
 export interface RawModalPayload {
   custom_id: string;
@@ -76,7 +70,6 @@ export const CONFIG_ATTRIBUTE_PUBLIC_FIELD = "attribute_public";
 export const CONFIG_DIALOGUE_USER_INPUT_FIELD = "user_input";
 export const CONFIG_DIALOGUE_BOT_INPUT_FIELD = "bot_input";
 export const CONFIG_DIALOGUE_FILE_FIELD = "sampledialogue_file";
-export const CONFIG_STM_CATEGORY_INPUT_PREFIX = "stm_cat_";
 export const CONFIG_CONTEXT_NOTE_DEPTH_FIELD = "context_note_depth";
 export const CONFIG_CONTEXT_NOTE_TEXT_FIELD = "context_note_text";
 export const CONFIG_PERSONA_PROMPT_PART_FIELDS = [
@@ -91,7 +84,6 @@ export const CONFIG_NAI_ATTG_TITLE_FIELD = "nai_attg_title";
 export const CONFIG_NAI_ATTG_TAGS_FIELD = "nai_attg_tags";
 export const CONFIG_NAI_ATTG_GENRE_FIELD = "nai_attg_genre";
 export const CONFIG_NAI_ATTG_STARS_FIELD = "nai_attg_stars";
-export const CONFIG_HUMANIZER_FIELD = "humanizer";
 export const CONFIG_HUMANIZER_TOGGLES_FIELD = "humanizer_toggles";
 export const CONFIG_TEXT_OVERRIDE_MODEL_FIELD = "text_override_model";
 export const CONFIG_SPRITE_NAME_FIELD = "sprite_name";
@@ -178,6 +170,7 @@ export function buildConfigVoiceSampleAddModal(
           required: false,
         },
       },
+      { type: 10, content: localizer(locale, "commands.config.panel.voices.add.export_note") },
     ],
   };
 }
@@ -389,29 +382,12 @@ export function buildPersonaHumanizerModal(
   locale: string,
   personaId: number,
   nonce: string,
-  override: HumanizerSettings | null,
   effective: HumanizerSettings,
 ): RawModalPayload {
   return {
     custom_id: buildConfigRouteId({ action: "humanizer-submit", locale, personaId, nonce }),
     title: modalTitle(locale, "commands.config.panel.edit_humanizer_button"),
     components: [
-      {
-        type: 18,
-        label: modalLabel(locale, "commands.config.humanizer.source_label"),
-        description: modalDescription(locale, "commands.config.humanizer.source_description"),
-        component: {
-          type: 21,
-          custom_id: buildConfigModalFieldId(CONFIG_HUMANIZER_FIELD, nonce),
-          required: true,
-          options: createHumanizerSourceOptions(locale, override === null).map((option) => ({
-            label: safeSelectOptionText(option.label, 100),
-            value: option.value,
-            description: option.description ? safeSelectOptionText(option.description, 100) : undefined,
-            default: option.default,
-          })),
-        },
-      },
       ...createHumanizerCheckboxGroups(locale, effective).map((group) => ({
         type: 18,
         label: modalLabel(locale, group.labelKey),
@@ -1083,40 +1059,6 @@ export function buildTriggerRemoveModal(
     custom_id: buildConfigRouteId({ action: "trigger-remove-submit", locale, personaId, fp, nonce }),
     title: modalTitle(locale, "commands.config.panel.trigger_remove_modal_title"),
     components: groups,
-  };
-}
-
-export function buildPersonaStmEditModal(
-  locale: string,
-  personaId: number,
-  nonce: string,
-  categoryRows: readonly StmCategoryRow[],
-  entry: ShortTermMemoryEntry | undefined,
-): RawModalPayload {
-  const slugMap = buildSlugMap(categoryRows);
-  const inputs = Array.from(slugMap, ([slug, label]) => ({ slug, label })).slice(0, 5);
-  const isCategoryMode = !(categoryRows.length === 1 && categoryRows[0]?.label.toLowerCase() === "summary");
-
-  return {
-    custom_id: buildConfigRouteId({ action: "stm-edit-submit", locale, personaId, nonce }),
-    title: modalTitle(locale, "commands.config.panel.stm_edit_modal_title"),
-    components: inputs.map(({ slug, label }) => ({
-      type: 18,
-      label: modalLabel(locale, label),
-      description: modalDescription(locale, "commands.config.panel.stm_category_input_description"),
-      component: {
-        type: 4,
-        custom_id: buildConfigModalFieldId(`${CONFIG_STM_CATEGORY_INPUT_PREFIX}${slug}`, nonce),
-        style: TextInputStyle.Paragraph,
-        placeholder: safeSelectOptionText(
-          localizer(locale, "commands.config.panel.stm_category_input_placeholder"),
-          MODAL_DESCRIPTION_MAX_LENGTH,
-        ),
-        max_length: 1500,
-        required: false,
-        value: isCategoryMode ? (entry?.categories?.[slug] ?? "") : (entry?.summary ?? ""),
-      },
-    })),
   };
 }
 

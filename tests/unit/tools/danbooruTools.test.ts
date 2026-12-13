@@ -46,7 +46,9 @@ import {
 } from "@/tools/restAPIs/danbooru/tagLookup";
 import type { ToolContext } from "@/types/tool/interfaces";
 import { processEmbedsFromMessage } from "@/utils/chat/contextEmbeds";
+import { extractNoticeTextFromComponents } from "@/utils/discord/componentNoticeReader";
 import { buildDanbooruGalleryPayload } from "@/utils/discord/danbooruGalleryMessage";
+import * as minimalNotices from "@/utils/discord/minimalNoticeBodies";
 import {
   clearAllChannelDeliveryContinuity,
   getChannelLastDelivery,
@@ -433,18 +435,53 @@ function contextIn(channel: unknown, persona = createPersona()): ToolContext {
 }
 
 describe("danbooru_search_tags card delivery", () => {
-  it.each([
-    ["posts the tag card in a requested turn", false, 1],
-    ["keeps the tag card out of an unrequested turn's channel", true, 0],
-  ] as const)("%s", async (_label, suppressProgressNotices, expectedPosts) => {
+  afterEach(() => {
+    spyOn(minimalNotices, "recordMinimalNoticeRef").mockRestore();
+  });
+
+  it("shows only the title by default and saves the same tags that Verbose displays", async () => {
     fetchSpy = stubDanbooru([]);
+    const record = spyOn(minimalNotices, "recordMinimalNoticeRef").mockResolvedValue(undefined);
+    const sent: unknown[] = [];
+    const context = { ...contextIn(guildChannel(false, sent)), suppressProgressNotices: false };
+    const tool = new DanbooruSearchTagsTool();
+    const args = { queries: ["ryza"] };
+
+    const result = await tool.execute(args, context);
+    expect(result.success).toBe(true);
+    expect(result.message).toContain("reisalin stout");
+    expect(record).toHaveBeenCalledTimes(1);
+    context.tomoriState.config.tool_notice_verbosity = "verbose";
+    await tool.execute(args, context);
+
+    const [minimal, verbose] = sent.map((payload) =>
+      extractNoticeTextFromComponents((payload as ComponentsV2MessagePayload).components),
+    );
+    expect(minimal).toEqual({
+      title: localizedCopy(context.locale, "tools.danbooru.tags_title"),
+      description: null,
+      footer: null,
+    });
+    if (!verbose?.description) throw new Error("Missing Verbose tag list");
+    expect(verbose.description).toContain("reisalin stout");
+    expect(record.mock.calls).toEqual([["message", { kind: "danbooru_tags", body: verbose.description }]]);
+  });
+
+  it.each([
+    ["hidden", false],
+    ["suppressed", true],
+  ] as const)("keeps a %s lookup out of the channel and its history", async (_label, suppressProgressNotices) => {
+    fetchSpy = stubDanbooru([]);
+    const record = spyOn(minimalNotices, "recordMinimalNoticeRef").mockResolvedValue(undefined);
     const sent: unknown[] = [];
     const context = { ...contextIn(guildChannel(false, sent)), suppressProgressNotices };
+    if (!suppressProgressNotices) context.tomoriState.config.tool_notice_hidden_keys = ["danbooru_tags"];
 
     const result = await new DanbooruSearchTagsTool().execute({ queries: ["ryza"] }, context);
 
     expect(result.success).toBe(true);
-    expect(sent).toHaveLength(expectedPosts);
+    expect(sent).toHaveLength(0);
+    expect(record).not.toHaveBeenCalled();
   });
 });
 

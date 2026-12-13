@@ -26,6 +26,7 @@ interface ToolParameterSchemaBase {
   enum?: string[];
 }
 
+/** @public Release uses this in `buildImageEditModeParameter` in `src/tools/functionCalls/generateImageTool.ts`. */
 export interface ToolStringParameterSchema extends ToolParameterSchemaBase {
   type: "string";
 }
@@ -66,6 +67,12 @@ export interface DeliveredStreamMessage {
   messageId: string;
   channelId: string;
   webhookId: string | null;
+}
+
+interface ImageToolState {
+  userId: number | null;
+  selection?: GenerationModelSelection;
+  hasImages?: boolean;
 }
 
 export interface SpokenTurn {
@@ -121,7 +128,7 @@ export interface StreamingContext<TSpoken extends SpokenToolTurn = SpokenTurn> {
   deliveryMode?: import("@/utils/discord/webhook/personaPost").PersonaDeliveryMode;
   deliveryReceipts?: import("@/utils/discord/webhook/personaPost").PersonaDeliveryReceipt[];
   deliveryState?: { unconfirmed: boolean };
-  imageModelSelection?: GenerationModelSelection;
+  imageToolState?: ImageToolState;
   // Setting this restricts Discord allowedMentions strictly to these user IDs, so roles, everyone, and unlisted users
   // cannot be pinged.
   mentionableUserIds?: readonly string[];
@@ -234,7 +241,7 @@ export interface ToolContext {
   impersonatedUserId?: string;
   replyAsPersona?: boolean;
   suppressProgressNotices?: boolean;
-  mirrorSuppressedProgressNotices?: boolean;
+  mirrorSuppressedNotices?: boolean;
   suppressFailureNotices?: boolean;
   // Shared mutable state across search-engine attempts so fallback notices are deduplicated without hiding error
   // embeds.
@@ -298,8 +305,7 @@ export interface ToolAssemblyState {
   activePersonaVoiceId?: string | null;
   activePersonaVoiceSourcePriority?: "design" | "clone";
   llm: ToolAvailabilityLlmState;
-  diffusion_model_id?: number | null;
-  nai_diffusion_model_id?: number | null;
+  imageToolState?: ImageToolState;
   video_model_id?: number | null;
   config: {
     emoji_usage_enabled: boolean;

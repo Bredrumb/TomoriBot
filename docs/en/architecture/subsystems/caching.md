@@ -66,7 +66,8 @@ Application caches are partitioned by domain ownership, lifetime, and storage ba
 - **Channel whitelist cache (`channelWhitelistCache.ts`)**: keyed by `serverDiscId:channelDiscId:parentChannelDiscId:roleSignature`. Stores channel and role admission decisions, persona restrictions, and channel cooldown overrides. Uses a 5-minute TTL (`CACHE_TTL_MS`). Threads incorporate their parent channel ID to inherit parent whitelist rules correctly.
 - **Personal spotlight cache (`personalSpotlightCache.ts`)**: dual-map structure combining a per-server boolean gate with a high-cardinality user-channel result map. Uses a 5-minute TTL and a 2,000-entry cap.
 - **Persona user block cache (`personaUserBlockCache.ts`)**: keyed by `(server_id, persona_id, user_disc_id)`. Stores active persona-scoped mutes and blocks.
-- **Participant member misses (`src/utils/text/participants/candidateSources.ts`)**: keyed by guild and user ID. Remembers users that a member lookup found absent (missing from a gateway batch reply, or Unknown Member from the REST fallback), so participant discovery stops re-fetching users who left a server on every turn. Entries last one hour, a `guildMemberAdd` event clears the user's entry, and the map holds at most 50,000 entries, evicting expired and then oldest entries on write. Rate limits and other errors are not remembered. Runtime state only, outside the invalidation bus and lost on restart.
+- **Participant member misses (`src/utils/text/participants/candidateSources.ts`)**: keyed by guild and user ID. Remembers users that a member lookup found absent (missing from a gateway batch reply, or Unknown Member from the REST fallback), so participant discovery stops re-fetching users who left a server on every turn. Entries last six hours, a `guildMemberAdd` event or a later sighting of the member clears the user's entry, a raw `GUILD_DELETE` clears the guild's entries, and the map holds at most 50,000 entries, evicting expired and then oldest entries on write. Rate limits and other errors are not remembered. Runtime state only, outside the invalidation bus and lost on restart.
+- **Participant member identities (`src/utils/text/participants/candidateSources.ts`)**: keyed by guild and user ID. Remembers the names of members that participant discovery found in the member cache or fetched, so a turn after the hourly member sweep does not fetch them again. Partial members that presence updates add to the cache have no server nickname, so discovery neither remembers them nor treats them as known. Entries last one day from the last time the member was seen in the cache or fetched, raw `GUILD_MEMBER_REMOVE` and `GUILD_MEMBER_UPDATE` packets clear the user's entry (discord.js emits its member events only for cached members), a raw `GUILD_DELETE` clears the guild's entries because member packets stop while the bot is out of the guild, and the map holds at most 20,000 entries, evicting expired and then oldest entries on write. Runtime state only, outside the invalidation bus and lost on restart.
 
 ### Content and conversation memory
 
@@ -84,8 +85,19 @@ Application caches are partitioned by domain ownership, lifetime, and storage ba
 
 ### Provider and integration metadata
 
-- **LLM model cache (`llmCacheStore.ts`)**: static model catalog warmed from the `llms` table at startup. Remains immutable during normal runtime.
+- **LLM model cache (`llmCacheStore.ts`)**: model catalog warmed from the `llms` table. A committed
+  scheduled catalog change refreshes this cache and clears cached model selections in persona state
+  and channel overrides across processes.
 - **OpenRouter catalogs (`openrouterCatalog.ts`)**: separates models into text, embedding, image, and video catalogs (`openrouterCapabilityCache.ts`, `openrouterEmbeddingModelCache.ts`, `openrouterImageModelCache.ts`, `openrouterVideoModelCache.ts`). Keyed by lowercase model codename. Refreshed on misses and in the background via a 6-hour TTL. Collapses concurrent lookups into single network requests and enforces a 60-second minimum refresh interval. Excluded from emergency clearing to prevent chat traffic from blocking on provider discovery. Speech registration uses the same catalogue machinery in `openrouterSpeechModelCache.ts`, requires a successful fresh snapshot, and checks endpoint cloning flags separately. Speech targets and voice bindings are read from the database.
+- **The rejected parameter cache** (`rejectedParameterCache.ts`) remembers which fields to omit or
+  rename and when to disable reasoning for tool use after
+  [parameter recovery](/architecture/pipelines/provider/02-raw-chunk-generation/#shared-parameter-degradation).
+  Each process keeps up to 1,024 entries keyed by a hash of the provider, model, endpoint,
+  connection ID and credential. Non-streaming custom text calls learn the token limit field name
+  per endpoint, model and credential without a connection ID. Saving a custom text endpoint
+  invalidates entries for its connection ID across processes. Entries expire after one hour,
+  or ten minutes on OpenRouter because the serving backend can change.
+  Reads leave the expiry unchanged.
 - **Live model limits cache (`liveModelLimitsCache.ts`)**: keyed by `provider:codename` for Anthropic and Google models APIs. Successful lookups persist for 24 hours. Failed attempts cache a 10-minute retry interval while serving catalog defaults.
 - **NovelAI subscription cache (`novelaiSubscriptionCache.ts`)**: validated active-subscription facts cached for 24 hours by SHA-256 of the actual credential. Personal, DM, and rotation requests use their selected key. Model profiles derive allowances; inactive results and failed or malformed lookups remain uncached and fail preparation. Credential identities stay inside the cache and are omitted from logs and prompt exports.
 - **Guild MCP configuration cache (`guildMcpConfigCache.ts`)**: caches active MCP server registrations and discovered tool name snapshots.

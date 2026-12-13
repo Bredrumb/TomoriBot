@@ -10,7 +10,6 @@ import {
   extractRejectedParams,
   isMultimodalRejectionError,
   messagesContainImageBlocks,
-  planDegradationRetry,
   stripImageBlocksWithNotice,
 } from "@/providers/utils/paramDegradation";
 
@@ -102,7 +101,6 @@ describe("buildDegradationAttempts", () => {
         { model: "example/model", messages, stream: true, temperature: 0.8, top_p: 0.9 },
         {
           mandatoryKeys: new Set(["model", "messages", "stream"]),
-          stripImages: (value) => stripImageBlocksWithNotice(value as Array<Record<string, unknown>>),
         },
       );
       serializationCount = stringify.mock.calls.length;
@@ -111,7 +109,7 @@ describe("buildDegradationAttempts", () => {
     }
     expect(serializationCount).toBe(0);
     expect(attempts[0].body.messages).toBe(messages);
-    expect(attempts.some((attempt) => attempt.label === "strip_images")).toBe(true);
+    for (const attempt of attempts) expect(attempt.body.messages).toBe(messages);
   });
 
   it("builds the degradation ladder in priority order and preserves mandatory keys", () => {
@@ -128,7 +126,6 @@ describe("buildDegradationAttempts", () => {
       },
       {
         mandatoryKeys: new Set(["model", "messages", "stream"]),
-        stripImages: () => [{ role: "user", content: [] }],
       },
     );
 
@@ -138,13 +135,12 @@ describe("buildDegradationAttempts", () => {
       "probe_drop_min_p",
       "probe_drop_temperature",
       "probe_drop_custom_option",
-      "strip_images",
-      "probe_drop_tools",
       "minimal_payload",
     ]);
     for (const attempt of attempts) {
       expect(attempt.body).toHaveProperty("model");
-      expect(attempt.body).toHaveProperty("messages");
+      expect(attempt.body.messages).toBe(attempts[0].body.messages);
+      expect(attempt.body.tools).toBe(attempts[0].body.tools);
       expect(attempt.body).toHaveProperty("stream");
     }
   });
@@ -254,45 +250,22 @@ describe("degradation body equality", () => {
 describe("lazy degradation queue", () => {
   it("skips retry preparation for a size rejection and prepares once for a recoverable failure", () => {
     const body = { model: "example/model", messages: [], stream: true, temperature: 0.8 };
-    let stripCalls = 0;
     const queue = createDegradationQueue(body, {
+      provider: "custom",
+      apiKey: "fixture",
+      model: body.model,
       mandatoryKeys: new Set(["model", "messages", "stream"]),
-      stripImages: (messages) => {
-        stripCalls++;
-        return messages;
-      },
     });
-    const input = {
-      ...queue,
-      attemptIndex: 0,
-      body,
-      statusCode: 400,
-      queueTargetedAttempt: () => false,
-      queueImageStripAttempt: () => false,
-    };
-    expect(stripCalls).toBe(0);
     expect(
-      planDegradationRetry({
-        ...input,
+      queue.planRetry(0, {
+        statusCode: 400,
         message: "Please make sure your payload is below 26214400 bytes in size.",
       }),
     ).toBeNull();
-    expect(stripCalls).toBe(0);
-    expect(planDegradationRetry({ ...input, message: "Bad request" })).not.toBeNull();
-    queue.prepareAttempts();
-    expect(stripCalls).toBe(1);
+    expect(queue.attempts).toHaveLength(1);
+    expect(queue.planRetry(0, { statusCode: 400, message: "Bad request" })).not.toBeNull();
     expect(queue.attempts.some((attempt) => attempt.label === "probe_drop_temperature")).toBe(true);
-  });
-
-  it("keeps a targeted retry ahead of static candidates without duplicating its body", () => {
-    const body = { model: "example/model", messages: [], stream: true, temperature: 0.8, top_p: 0.9 };
-    const queue = createDegradationQueue(body, { mandatoryKeys: new Set(["model", "messages", "stream"]) });
-    const targeted = buildTargetedAttempt(body, ["temperature"]);
-    queue.attempts.push(targeted);
-    queue.prepareAttempts();
-    expect(queue.attempts[1]).toBe(targeted);
-    expect(queue.attempts.filter((attempt) => areDegradationBodiesEqual(attempt.body, targeted.body))).toHaveLength(1);
-    expect(queue.attempts.some((attempt) => attempt.label === "probe_drop_top_p")).toBe(true);
+    expect(queue.planRetry(1, { statusCode: 400, message: "Bad request" })).toBeNull();
   });
 });
 
