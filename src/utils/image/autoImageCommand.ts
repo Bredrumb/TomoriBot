@@ -45,13 +45,11 @@ const SETTING_INPUT_ID = "generate_image_auto_setting";
 const PERSONA_INPUT_ID = "generate_image_auto_persona";
 
 type SceneSettingId = "storybeat" | "character" | "snapshot" | "vertical";
-type NaiOrientation = "portrait" | "landscape" | "square";
 
 interface SceneSettingPreset {
   aspectRatio: string;
   plannerLabel: string;
   plannerInstruction: string;
-  novelAiOrientation: NaiOrientation;
 }
 
 const SCENE_SETTING_PRESETS: Record<SceneSettingId, SceneSettingPreset> = {
@@ -60,27 +58,23 @@ const SCENE_SETTING_PRESETS: Record<SceneSettingId, SceneSettingPreset> = {
     plannerLabel: "Story Beat",
     plannerInstruction:
       "Use a wider cinematic composition that captures the immediate scene, action, and surroundings.",
-    novelAiOrientation: "landscape",
   },
   character: {
     aspectRatio: "3:4",
     plannerLabel: "Character Focus",
     plannerInstruction:
       "Prioritize the main character or speaker, with closer framing and readable expression/body language.",
-    novelAiOrientation: "portrait",
   },
   snapshot: {
     aspectRatio: "1:1",
     plannerLabel: "Square Snapshot",
     plannerInstruction: "Create a balanced square composition that still shows the current moment clearly.",
-    novelAiOrientation: "square",
   },
   vertical: {
     aspectRatio: "9:16",
     plannerLabel: "Phone Wallpaper",
     plannerInstruction:
       "Use tall vertical framing with strong silhouette, depth, and room for a wallpaper-style composition.",
-    novelAiOrientation: "portrait",
   },
 };
 
@@ -588,7 +582,6 @@ export async function executeAutoImageCommand(
       presetLabel: settingPreset.plannerLabel,
       presetInstruction: settingPreset.plannerInstruction,
       aspectRatio: settingPreset.aspectRatio,
-      naiOrientation: settingPreset.novelAiOrientation,
       extraDirection,
       webhook: senderWebhook,
       personaUsername: senderPersonaUsername,

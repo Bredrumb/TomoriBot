@@ -58,7 +58,6 @@ export interface HiddenImageTurnParams {
   presetLabel: string;
   presetInstruction: string;
   aspectRatio: string;
-  naiOrientation: "portrait" | "landscape" | "square";
   extraDirection?: string;
   webhook?: Webhook;
   personaUsername?: string;
@@ -72,16 +71,15 @@ export interface HiddenImageTurnParams {
 }
 
 export function buildHiddenImageDirective(
-  params: Pick<
-    HiddenImageTurnParams,
-    "presetLabel" | "presetInstruction" | "aspectRatio" | "naiOrientation" | "extraDirection"
-  > & { lookupEnabled: boolean },
+  params: Pick<HiddenImageTurnParams, "presetLabel" | "presetInstruction" | "aspectRatio" | "extraDirection"> & {
+    lookupEnabled: boolean;
+  },
 ): string {
-  const { presetLabel, presetInstruction, aspectRatio, naiOrientation, extraDirection, lookupEnabled } = params;
+  const { presetLabel, presetInstruction, aspectRatio, extraDirection, lookupEnabled } = params;
   const dirLines = [
     "Choose the best available model and call generate_image. Use the conversation and Physical Appearance lines. Write scene tags for NovelAI and prose for other models.",
     `Framing: ${presetLabel}. ${presetInstruction}`,
-    `Use orientation ${naiOrientation} for NovelAI or aspect_ratio ${aspectRatio} for others.`,
+    `Use aspect_ratio ${aspectRatio}.`,
   ];
   if (extraDirection?.trim()) {
     dirLines.push(`Extra direction from user: ${extraDirection.trim()}`);
@@ -112,7 +110,6 @@ export async function runHiddenImageTurn(params: HiddenImageTurnParams): Promise
     presetLabel,
     presetInstruction,
     aspectRatio,
-    naiOrientation,
     extraDirection,
     webhook,
     personaUsername,
@@ -263,7 +260,6 @@ export async function runHiddenImageTurn(params: HiddenImageTurnParams): Promise
           presetLabel,
           presetInstruction,
           aspectRatio,
-          naiOrientation,
           extraDirection,
           lookupEnabled: tomoriState.config.danbooru_enabled === true,
         }),

@@ -68,7 +68,6 @@ export const imageRequest = z.strictObject({
   prompt: text.describe("Scene description or shared NovelAI tags. For edits describe the replacement or new area."),
   nsfw: z.boolean().describe("Send as a Discord spoiler.").optional(),
   aspect_ratio: z.enum(["1:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "21:9"]).optional(),
-  orientation: z.enum(["portrait", "landscape", "square"]).describe("NovelAI framing.").optional(),
   references: z
     .array(reference)
     .min(1)
@@ -172,11 +171,10 @@ export function buildGenerateImageToolVariant(
     };
   }
   if (!models.some((model) => model.negativePrompt)) delete props.negative_prompt;
-  if (!models.some((model) => model.kind === "image")) delete props.aspect_ratio;
-  if (!models.some((model) => model.kind === "image-nai")) {
+  const hasNai = models.some((model) => model.kind === "image-nai");
+  if (!hasNai) {
     delete props.artist;
     delete props.location;
-    delete props.orientation;
     props.prompt.description = "Describe the image or the replacement area for an edit.";
   }
   if (!models.some((model) => model.kind === "image-nai" && usesNaiStructuredPromptFormat(model.name)))
@@ -185,7 +183,7 @@ export function buildGenerateImageToolVariant(
   if (!allowedRoles.length) delete props.references;
   else if (props.references.type === "array" && props.references.items.type === "object") {
     props.references.items.properties.role.enum = allowedRoles;
-    if (!props.orientation) {
+    if (!hasNai) {
       props.references.description = "Ordered images. Use names for known people and describe the desired changes.";
       props.references.items.properties.role.description =
         "What to copy. Repeat the same image with a different role to copy both.";
@@ -221,7 +219,6 @@ export function unsupportedImageRequest(request: ImageRequest, model: ImageToolM
   } else if (!model.textToImage) return "generation without a source image";
   if (model.kind === "image-nai" && request.characters && !usesNaiStructuredPromptFormat(model.name))
     return "positioned characters";
-  if (request.orientation && request.aspect_ratio) return "both orientation and aspect_ratio";
   return null;
 }
 

@@ -292,6 +292,9 @@ describe("tool schema assembly", () => {
     expect(buildGenerateImageToolVariant(tool, [])).toBeNull();
     const textOnly = buildGenerateImageToolVariant(tool, [{ ...standard, provider: "zai", imageToImage: false }]);
     expect(getPropertyNames(textOnly as Tool)).toEqual(["aspect_ratio", "model", "nsfw", "prompt"]);
+    const naiOnly = buildGenerateImageToolVariant(tool, [nai])?.parameters.properties;
+    expect(naiOnly?.aspect_ratio).toBeDefined();
+    expect(naiOnly?.orientation).toBeUndefined();
     const mixed = buildGenerateImageToolVariant(tool, [standard, nai])?.parameters;
     expect(mixed?.properties.model.enum).toEqual([standard.name, nai.name]);
     expect(mixed?.properties.model.description).toContain(nai.purpose);
