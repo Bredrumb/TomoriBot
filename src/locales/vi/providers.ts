@@ -45,6 +45,9 @@ export default {
     fallback_used_full_error_heading: `{index}. Lỗi đầy đủ từ {model}`,
     fallback_used_details_button: `Đã dùng dự phòng`,
     fallback_used_personal_opt_out_footer: `Ngừng để model của máy chủ trả lời thay khi nhà cung cấp cá nhân của bạn gặp lỗi trong \`/personal config\` > Model > Model dự phòng`,
+    silent_failure_title: `Phản hồi tự động thất bại`,
+    silent_failure_description: `Mọi model đều gặp lỗi nên không có tin nhắn nào được đăng. Phản hồi tự động không bao giờ hiển thị lỗi trong chính kênh của nó, vì vậy các lỗi được liệt kê tại đây:
+{failure_list}`,
     markdown_table: {
       show_button: `Hiện Markdown`,
       source_expired_title: `Nguồn bảng đã hết hạn`,

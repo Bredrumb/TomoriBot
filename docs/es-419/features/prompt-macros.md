@@ -92,7 +92,7 @@ Un guion en la columna de expansión significa que la macro inserta el nombre de
 | `{youtube_tool}` | `process_youtube_video` | - | `Usa {youtube_tool} cuando los miembros pregunten por un movimiento específico mostrado en una guía de YouTube enlazada.` |
 | `{image_analysis_tool}` | `analyze_image` | - | `Al ayudar con una captura de pantalla de error, lee el error visible con {image_analysis_tool} antes de sugerir una solución.` |
 | `{image_generation_tool}` | `generate_image` | - | `Para banners de eventos solicitados, usa {image_generation_tool} y deja espacio para el título del evento.` |
-| `{anime_image_generation_tool}` | `generate_image_nai` | - | `Usa {anime_image_generation_tool} para arte de rol estilo anime solicitado. Mantén los atuendos establecidos de los personajes.` |
+| `{anime_image_generation_tool}` | `generate_image` | Requiere un modelo de imagen de NovelAI disponible. | `Usa {anime_image_generation_tool} para arte de rol estilo anime solicitado. Mantén los atuendos establecidos de los personajes.` |
 | `{tag_search_tool}` | `danbooru_search_tags` | - | `Resuelve apodos de personajes y escrituras alternativas con {tag_search_tool} antes de buscar arte de fans.` |
 | `{booru_post_search_tool}` | `danbooru_search_posts` | - | `Cuando los miembros pidan explorar arte de fans de anime existente, publica una pequeña selección con {booru_post_search_tool}.` |
 | `{voice_message_tool}` | `generate_voice_message` | - | `Envía resúmenes de misiones y recapitulaciones dramáticas con {voice_message_tool} cuando los jugadores pidan escucharlos en voz alta.` |

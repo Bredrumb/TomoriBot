@@ -29,7 +29,7 @@ TomoriBot連接到外部AI供應商，而不是託管內建模型。你可以連
 |---|---|---|
 | Google雙子座 | 免費套餐，運行所有功能。建議先設定。| [AI工作室](https://aistudio.google.com/apikey) |
 | OpenRouter | 透過單一金鑰存取付費模型。| [OpenRouter金鑰](https://openrouter.ai/settings/keys) |
-| NovelAI | 訂閱;未經審查的講故事和角色扮演（僅限文本）。| [NovelAI](https://novelai.net/) |
+| NovelAI | 訂閱制，支援故事創作、角色扮演與圖片生成。| [NovelAI](https://novelai.net/) |
 | 深度搜尋 | 即用即付推理模型。| [DeepSeek](https://platform.deepseek.com/api_keys) |
 | NVIDIA NIM | 託管文字、嵌入和圖像。| [NVIDIA建置](https://build.nvidia.com/) |
 | 人擇 | 透過API進行克勞德模型（不是克勞德代碼）。| [人擇](https://console.anthropic.com/) |
@@ -54,7 +54,7 @@ Brave Search與你的AI供應商分開，並透過圖像、影片和新聞結果
 
 ## 選擇模型
 
-使用`/providers`管理伺服器憑證、模型目錄和端點註冊。然後使用`/config` > `模型` > 交換器模型來選擇伺服器的每個成員所使用的共用功能分配。這兩個命令都需要伺服器管理權限。
+使用`/providers`管理伺服器憑證、模型目錄和端點註冊。使用`/config` > `模型` > `切換模型`來設定伺服器預設值。這兩個指令都需要伺服器管理權限。
 
 個人成員使用`/personal providers`管理自己的憑證和目錄，然後在`/personal config`中選擇個人模型。個人設定遵循他們使用TomoriBot的每台伺服器。使用者設定請參考[個人化](/zh-TW/features/knowledge/personalization/#your-own-providers)。
 
@@ -62,14 +62,12 @@ Brave Search與你的AI供應商分開，並透過圖像、影片和新聞結果
 
 面板的標題為`伺服器供應商`和`個人供應商`，因此開啟時所有權很明確。
 
-在`/config` > `模型` > 交換器模型中，你可以跨八個功能槽分配模型和端點：
+大多數功能一次只使用一個模型。至於[圖片生成](#choosing-image-models)，你可以讓Tomori從多個模型中挑選。
 
 - **文字**：主要聊天模型。
 - **視覺**：當聊天模型無法讀取影像時。
 - **嵌入**：為[文件知識庫](/zh-TW/features/knowledge/memory/documents/)提供支援。
 - **判定**：已註冊的[判定模型](#decision-models)。[Natural Nudges](/features/chatting-personality/natural-nudges/#active-nudges)使用它來決定何時加入對話。
-- **標準影像**：標準影像產生（請參閱[影像生成](/zh-TW/features/capabilities/media-generation/image-generation/)）。
-- **NovelAI 圖片**：[NovelAI 影像生成](/features/integrations/novelai/#image-generation)。
 - **影片**：影片產生。
 - **TTS（語音設計）**：使用已儲存的語音描述發聲。
 - **TTS（語音複製）**：使用參考樣本或供應商語音發聲。
@@ -80,6 +78,17 @@ Brave Search與你的AI供應商分開，並透過圖像、影片和新聞結果
 在 `/providers` 管理模型與自訂端點，並在 `/config` 選擇伺服器模型。你也可以在 `/personal config` 選擇個人語音模型；自訂語音與轉錄端點僅限伺服器使用。
 
 你也可以管理`/providers`中的自動故障轉移和負載平衡的備份金鑰。
+
+### 選擇圖片模型
+<!-- anchor: choosing-image-models -->
+
+在 `/config` 或 `/personal config` 中開啟 `模型` > `切換模型` > `變更可用的圖片模型`。勾選 Tomori 在[聊天中生成圖片](/features/capabilities/media-generation/image-generation/)或自動生成時可以選擇的模型。如果清單跨越多頁，儲存其中一頁不會影響其他頁面的設定。
+
+個人選擇會分別覆蓋伺服器的 [NovelAI](/features/integrations/novelai/#image-generation) 與其他所有圖片模型選項。例如，你可以使用自己的 NovelAI 金鑰，同時繼續使用伺服器的 Google 模型。要求自備金鑰的伺服器只會提供你自己的模型。
+
+若要註冊其他模型，請在 `/providers` 或 `/personal providers` 中選取其供應商或端點，並選擇 `+ 新增圖片模型`。在 `用途／描述` 中用最多 160 個字元說明何時該選擇此模型，例如「用於編輯照片並保持臉部特徵不變。」聊天模型會收到這段文字，因此請勿填入私密細節或金鑰。如果想讓 Tomori 自行選擇這個新模型，請在 `切換模型` 中將它勾選。
+
+`/generate image` 與 `/novelai generate image` 的 `model` 選項讓你即使沒有勾選，也能單次使用相容的已註冊模型。手動生成會優先使用已勾選的預設模型，其次是該指令對應的第一個已勾選模型；如果沒有勾選任何模型，則會使用已儲存的預設模型。
 
 ## 判定模型
 <!-- anchor: decision-models -->
@@ -153,11 +162,11 @@ OpenCode Go (`https://opencode.ai/zen/go/v1`) 和OpenCode Zen (`https://opencode
 |---|---|---|---|---|
 | Google | ✅ | ✅ | - | - |
 | OpenRouter | ✅ | ✅ | - | - |
-| NovelAI | ✅ | ✅ | ✅ | 可以與其他供應商結合 |
-| 英偉達 | ✅ | - | - | 僅文字到圖像；參考圖像被忽略 |
+| NovelAI | ✅ | ✅ | ✅ | 參考圖與局部重繪支援視[模型版本](/features/integrations/novelai/#image-generation)而定。 |
+| NVIDIA | ✅ | - | - | 僅文字生圖 |
 | Z.ai | ✅ | - | - | - |
 
-這些是供應商的圖像模型的起始預設值。NovelAI通過它自己的管道而不是這個表來運行。透過`/providers`註冊圖像模型，你可以聲明該模型自己的模式，這就是你在ComfyUI工作流程或API支援屏蔽編輯的供應商模型上啟用修復的方式。你從未聲明的模型將繼續遵循上述預設值。僅聲明模型支援的內容：TomoriBot僅為你選擇的模式提供工具，不支援的模式將在生成時失敗。
+這些是預設功能。在 `圖片功能` 中，請只勾選該模型與其 API 真正支援的模式。這些設定決定 Tomori 能對該模型使用哪些選項。
 
 若自訂 OpenAI 相容模型透過 `/chat/completions` 生成圖片，請在 `/providers` 或 `/personal providers` 的該端點底下編輯圖片模型。將 `圖片請求格式` 設為 `Chat Completions`。Images API 格式會將選擇的比例轉換為像素尺寸，例如正方形圖片會使用 `1024x1024`。端點可能會限制接受的尺寸。
 

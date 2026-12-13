@@ -95,17 +95,28 @@ NovelAI, antes da contagem de tokens. O texto salvo e outros provedores não sã
 ## Geração de imagem
 <!-- anchor: image-generation -->
 
-Atribua um modelo ao slot `Imagem NovelAI` em `/config` > `Modelos` > `Trocar Modelos`. Membros
-podem gerar imagens diretamente com `/novelai generate image` ou pedir no chat quando o provedor de texto
-ativo oferecer suporte a chamadas de ferramentas.
+Escolha os modelos da NovelAI em `/config` > `Modelos` > `Alterar modelos de imagem permitidos`. Para
+seu próprio provedor, use `/personal config`. Você pode gerar uma imagem diretamente com
+`/novelai generate image` ou pedir no chat quando o modelo de texto oferecer suporte a ferramentas.
+
+No chat, diga ao TomoriBot quais partes de uma referência usar. Por exemplo, peça para desenhar a Mirri
+a partir da ficha de personagem dela usando a roupa da segunda imagem da sua postagem. Você também pode
+pedir um avatar. V4.5 e V5 podem copiar um personagem ou um estilo de arte. Pedir ambos a partir da
+mesma imagem usa uma única referência. Roupas exigem V5.
+A NovelAI [cobra 5 Anlas extras por imagem de referência](https://docs.novelai.net/en/image/precisereference/).
+Várias referências de personagem se misturam entre si. Para pessoas distintas, descreva cada uma separadamente.
+
+Para redesenhar parte de uma imagem, informe a área e descreva o que deve substituí-la. Isso usa um
+modelo V4 ou V4.5 do servidor e envia a imagem de origem ao Google Gemini para localizar essa área. O servidor
+precisa de credenciais do Google para essa opção. Omita imagens de referência extras ao editar uma região.
 
 A predefinição `Default + Image Generation Expert` usa tags no estilo imageboard para o NovelAI, com descrições
 curtas quando necessário para interações ou posicionamento de texto. Para cenas com vários personagens,
 o TomoriBot mantém o cenário compartilhado e as direções de câmera separados da aparência e das
 ações de cada personagem.
 
-Para fala legível, peça à TomoriBot para incluir o diálogo exato. A ferramenta de imagem do NovelAI coloca o
-diálogo dos personagens em uma seção final `Text:` automaticamente. V4 e V4.5 oferecem suporte a texto em inglês;
+Para fala legível, peça à TomoriBot para incluir o diálogo exato. A TomoriBot coloca o
+diálogo dos personagens em uma seção final `Text:` automaticamente. V4 e V4.5 oferecem suporte a texto em inglês.
 V5 também suporta japonês e chinês. Texto em placas ou telas pode ser descrito no prompt de
 cena compartilhada. Mantenha o texto solicitado curto e evite `no text` entre as tags positivas. Posicionamento e
 tipografia (incluindo escrita japonesa vertical) são sugestões em vez de garantias.

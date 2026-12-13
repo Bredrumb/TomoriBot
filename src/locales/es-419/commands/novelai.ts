@@ -39,7 +39,7 @@ export default {
         field_generation_time: `Tiempo de Generación`,
         field_orientation: `Orientación`,
         no_model_title: `Se Requiere Modelo de Imagen de NovelAI`,
-        no_model_description: `La generación de imágenes de NovelAI está deshabilitada por ahora. Selecciona un modelo de imagen de NovelAI con \`/config\` > Modelos > Cambiar Modelos primero.`,
+        no_model_description: `La generación de imágenes de NovelAI está deshabilitada por ahora. Elige un modelo de NovelAI en \`/config\` > Modelos > Cambiar modelos > Cambiar modelos de imagen permitidos.`,
         no_api_key_title: `Se Requiere Clave de API de NovelAI`,
         no_api_key_description: `No hay credenciales de proveedor de NovelAI disponibles para este servidor. Guárdalas con \`/providers\`, o cambia tu proveedor principal a NovelAI.`,
         invalid_reference_title: `Referencia de Personaje No Válida`,
@@ -54,10 +54,7 @@ export default {
         rate_limit_error_title: `NovelAI Limitó la Tasa de Solicitudes`,
         rate_limit_error_description: `NovelAI limitó la tasa de la solicitud de imagen. Espera un momento e inténtalo de nuevo.`,
         error_title: `Falló la Generación de Imagen de NovelAI`,
-        error_description: `NovelAI no pudo generar la imagen.
-\`\`\`
-{error}
-\`\`\``,
+        error_description: `{error} Revisa el prompt e inténtalo de nuevo.`,
       },
     },
   },

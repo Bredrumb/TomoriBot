@@ -93,7 +93,7 @@ Um hífen na coluna de expansão indica que a macro insere o nome da condição.
 | `{youtube_tool}` | `process_youtube_video` | - | `Use {youtube_tool} when members ask about a specific move shown in a linked YouTube guide.` |
 | `{image_analysis_tool}` | `analyze_image` | - | `When helping with an error screenshot, read the visible error with {image_analysis_tool} before suggesting a fix.` |
 | `{image_generation_tool}` | `generate_image` | - | `For requested event banners, use {image_generation_tool} and leave room for the event title.` |
-| `{anime_image_generation_tool}` | `generate_image_nai` | - | `Use {anime_image_generation_tool} for requested anime-style roleplay art. Keep the characters' established outfits.` |
+| `{anime_image_generation_tool}` | `generate_image` | Requer um modelo de imagem da NovelAI disponível. | `Use {anime_image_generation_tool} for requested anime-style roleplay art. Keep the characters' established outfits.` |
 | `{tag_search_tool}` | `danbooru_search_tags` | - | `Resolve character nicknames and alternate spellings with {tag_search_tool} before searching for fan art.` |
 | `{booru_post_search_tool}` | `danbooru_search_posts` | - | `When members ask to browse existing anime fan art, post a small selection with {booru_post_search_tool}.` |
 | `{voice_message_tool}` | `generate_voice_message` | - | `Send quest briefings and dramatic recaps with {voice_message_tool} when players ask to hear them aloud.` |

@@ -37,7 +37,8 @@ Un mensaje más largo, como `wait, I meant tomorrow`, no la detiene. Lo trata co
 ### Administrar palabras de activación
 <!-- anchor: managing-trigger-words -->
 
-Los administradores de servidores usan `/config` > `Persona` > Activadores para agregar o eliminar palabras de activación para la persona activa. Los miembros sin Administrar servidor pueden ver los activadores existentes en modo de solo lectura.
+Los administradores de servidores usan `/config` > `Persona` > `Activaciones` para agregar o eliminar palabras de activación para una persona. La sección `Restricciones de acceso` muestra qué canales y roles pueden activar a la persona seleccionada.
+Cambia esos límites en `/config` > `Comportamiento` > [Acceso a la activación](/features/setup-administration/server-moderation/#trigger-access).
 
 ## Expresiones y reacciones
 <!-- anchor: expressions--reactions -->

@@ -30,8 +30,14 @@ Canais que restringem a visualização por meio de permissões do Discord são p
 ## Gerenciando a memória de curto prazo
 <!-- anchor: managing-short-term-memory -->
 
-Você pode visualizar ou corrigir o resumo do canal atual em `/config` > `Persona` > `Memórias`.
-Quem gerencia o servidor pode mudar a frequência dos resumos, definir instruções próprias para a geração ou desativar os resumos automáticos em `/config` > `Comportamento` > `Memória Avançada`. Também pode revisar ou limpar resumos de canais ativos em `/memories` > `Curto Prazo`.
+Abra `/memories` > `Curto Prazo` no canal que você deseja editar. Selecione uma persona e escolha
+`Editar Memória de Curto Prazo` para adicionar ou corrigir o resumo ou os campos individuais de memória.
+Você também pode abrir o mesmo editor em `/config` > `Persona` > `Memórias`. A edição exige a permissão
+Gerenciar Servidor em um servidor. Você pode editar sua própria conversa por DM.
+
+A lista abaixo do editor permite que gerentes do servidor revisem ou limpem entradas ativas entre canais.
+Quem gerencia o servidor pode mudar a frequência dos resumos, definir instruções próprias para a geração
+ou desativar os resumos automáticos em `/config` > `Comportamento` > `Memória Avançada`.
 `/refresh` limpa a memória do canal atual.
 
 Use `{@userId}` em um resumo ou categoria para inserir o apelido atual específico da persona dessa pessoa

@@ -38,7 +38,7 @@ export default {
         field_generation_time: `生成時間`,
         field_orientation: `畫面方向`,
         no_model_title: `需要 NovelAI 圖片模型`,
-        no_model_description: `NovelAI 圖片生成目前是停用的。請先用 \`/config\` > 模型 > 切換模型選取 NovelAI 圖片模型。`,
+        no_model_description: `NovelAI 圖片生成目前是停用的。請在 \`/config\` > 模型 > 切換模型 > 變更可用的圖片模型 底下選擇 NovelAI 模型。`,
         no_api_key_title: `需要 NovelAI API 金鑰`,
         no_api_key_description: `這個伺服器沒有可用的 NovelAI 供應商憑證。請用 \`/providers\` 儲存，或把主要供應商切換成 NovelAI。`,
         invalid_reference_title: `角色參考無效`,
@@ -53,10 +53,7 @@ export default {
         rate_limit_error_title: `NovelAI 已達速率限制`,
         rate_limit_error_description: `NovelAI 對這次圖片請求做了速率限制。請稍候片刻再試一次。`,
         error_title: `NovelAI 圖片生成失敗`,
-        error_description: `NovelAI 無法生成這張圖片。
-\`\`\`
-{error}
-\`\`\``,
+        error_description: `{error} 請檢查提示詞後再試一次。`,
       },
     },
   },

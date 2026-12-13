@@ -542,7 +542,8 @@ Digite \`{project_id}::{location}\` usando {configSetup} ou {configApikeySet}
         title: `Lista Negra`,
         description:
           "Ignoro completamente um membro na lista negra: ele não pode me acionar em nenhum canal, com nenhuma persona, suas mensagens nunca chegam ao meu contexto e recuso os comandos que me fariam agir por ele, como `/respond`, `/reward` e `/punish`. Ele também não pode alterar memórias do servidor, atributos ou diálogos de exemplo.\n\nAdicione um em {moderationBlacklist}. A mesma página lista todas as entradas atuais e as remove, uma por uma ou em massa.\n> A lista negra é sobre acesso, não sobre remoção. As memórias sobre o membro permanecem até alguém removê-las.",
-        footer: "Para silenciar um canal inteiro em vez de uma pessoa, basta remover o canal da lista branca.",
+        footer:
+          "Para limitar as respostas a canais específicos, escolha os canais em que posso responder em Acesso aos Gatilhos.",
       },
     },
     quotas: {

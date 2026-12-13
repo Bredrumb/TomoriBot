@@ -73,7 +73,7 @@ export default {
     },
     generate_image_nai: {
       no_google_api_key: `El inpainting necesita credenciales guardadas del proveedor Google para segmentar la imagen. Agrégalas con \`/providers\` o cambia al proveedor Google.`,
-      model_not_configured: `La generación de imágenes de NovelAI está desactivada por ahora. Primero selecciona un modelo de imágenes de NovelAI con \`/config\` > Modelos > Cambiar modelos.`,
+      model_not_configured: `Elige un modelo de imagen de NovelAI disponible en Modelos dentro de \`/config\` o \`/personal config\`.`,
       characters_require_v4: `La colocación de personajes necesita un modelo de difusión NovelAI V4 o posterior.`,
       invalid_edit:
         "Para usar inpainting en NovelAI, elige un modelo V4 o V4.5 del servidor e indica la imagen original y la región que quieres editar. Omite los prompts de personajes y las referencias adicionales.",

@@ -45,6 +45,9 @@ export default {
     fallback_used_full_error_heading: `{index}. Error completo de {model}`,
     fallback_used_details_button: `Respaldo utilizado`,
     fallback_used_personal_opt_out_footer: `Evita que el modelo del servidor cubra las fallas de tu proveedor personal en \`/personal config\` > Modelos > Alternativas`,
+    silent_failure_title: `Falló la respuesta automática`,
+    silent_failure_description: `Todos los modelos fallaron, así que no se publicó nada. Las respuestas automáticas nunca muestran errores en su propio canal, por lo que las fallas se listan aquí:
+{failure_list}`,
     markdown_table: {
       show_button: `Mostrar Markdown`,
       source_expired_title: `Origen de la tabla expirado`,

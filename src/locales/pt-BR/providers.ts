@@ -45,6 +45,9 @@ export default {
     fallback_used_full_error_heading: `{index}. Erro completo de {model}`,
     fallback_used_details_button: `Secundário Usado`,
     fallback_used_personal_opt_out_footer: `Impeça que o modelo do servidor cubra as falhas do seu provedor pessoal em \`/personal config\` > Modelos > Reservas`,
+    silent_failure_title: `Falha na Resposta Automática`,
+    silent_failure_description: `Todos os modelos falharam, portanto nada foi publicado. Respostas automáticas nunca mostram erros no próprio canal, então as falhas estão listadas aqui:
+{failure_list}`,
     markdown_table: {
       show_button: `Mostrar Markdown`,
       source_expired_title: `Origem da tabela expirada`,

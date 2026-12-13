@@ -75,7 +75,7 @@ export default {
     },
     generate_image_nai: {
       no_google_api_key: `インペインティングには画像セグメンテーション用のGoogleプロバイダー認証情報が必要です。\`/providers\` で追加するか、Googleプロバイダーに切り替えてください。`,
-      model_not_configured: `現在、NovelAI画像生成は無効です。まず \`/config\` > モデル > モデルの切り替え でNovelAI画像モデルを選択してください。`,
+      model_not_configured: `\`/config\` または \`/personal config\` の「モデル」で、利用可能なNovelAI画像モデルを選択してください。`,
       characters_require_v4: `キャラクター配置にはNovelAI V4以降の拡散モデルが必要です。`,
       invalid_edit:
         "NovelAIでインペイントするには、サーバーのV4またはV4.5モデルを選び、元の画像と編集する範囲を指定してください。キャラクタープロンプトや追加の参照画像は省いてください。",

@@ -33,15 +33,18 @@ Thành viên định cấu hình nhà cung cấp cá nhân của họ trong [Cá
 
 Bạn cũng có thể khởi động máy chủ mà không cần nhà cung cấp văn bản phía máy chủ bằng cách chọn `BYOK người dùng` trong `/setup`.
 
-## Kiểm soát truy cập: Danh sách trắng
+## Quyền kích hoạt
+<!-- anchor: trigger-access -->
 
-Sử dụng `/config` > `Hành vi` > `Quyền kích hoạt` để hạn chế vị trí và cách TomoriBot phản hồi:
+Mở `/config` > `Hành vi` > `Quyền kích hoạt` để chọn ai có thể kích hoạt TomoriBot và ở đâu.
 
-- **Kênh**: chọn kênh nào cho phép bot phản hồi và đặt ghi đè thời gian hồi chiêu dành riêng cho kênh. Các kênh kế thừa thời gian hồi chiêu chung trừ khi đặt ghi đè.
-- **Personas**: hạn chế các kênh mà một cá nhân cụ thể có thể kích hoạt.
-- **Vai trò**: hạn chế tương tác của bot đối với các thành viên có vai trò Discord cụ thể.
+- **Kênh**: giới hạn phản hồi trong những kênh bạn chọn. Bạn cũng có thể tùy chỉnh cooldown của máy chủ cho từng kênh.
+- **Persona**: giới hạn một persona cụ thể trong các kênh đã chọn. Các kênh đó cũng phải được máy chủ cho phép.
+- **Vai trò**: cho phép thành viên có bất kỳ vai trò nào trong danh sách đã chọn kích hoạt phản hồi.
 
-Định cấu hình thời gian hồi chiêu phản hồi toàn cầu trên toàn máy chủ trong `/config` > `Hành vi` > Hành vi kích hoạt.
+Danh sách trống sẽ không thêm giới hạn nào. Nếu bạn chỉ cho phép `#chat` và vai trò `Readers`, thành viên cần có vai trò đó và phải ở trong `#chat`. Một persona bị giới hạn ở `#games` sẽ không thể trả lời cho đến khi cả hai danh sách cùng chứa một kênh chung.
+
+Kiểm tra các giới hạn đang áp dụng của một persona trong `/config` > `Persona` > `Từ kích hoạt`. Để xem tóm tắt toàn máy chủ và cooldown mặc định, hãy mở `/config` > `Hành vi` > `Hành vi kích hoạt`.
 
 ## Kiểm soát học tập và quyền riêng tư
 
@@ -56,7 +59,7 @@ Cơ chế riêng tư tự động kiểm tra quyền hạn của vai trò: `@eve
 
 ## Tính minh bạch: Nhật ký suy nghĩ
 
-Trong `/config` > `Kênh` > `Nhật ký & Lời chào`, nhấp vào `Đặt kênh nhật ký` để chỉ định kênh nơi TomoriBot đăng suy luận nội bộ, thông báo dự phòng và các lệnh gọi công cụ thành công. Điều này rất hữu ích để kiểm tra những gì bot đang thực hiện, bao gồm cả từ kích hoạt nào đã hiển thị một công cụ trong [Chế độ công cụ có chủ đích](/features/capabilities/tools-and-extensions/deliberate-tool-mode/).
+Trong `/config` > `Kênh` > `Nhật ký & Lời chào`, nhấp vào `Đặt kênh nhật ký` để chỉ định kênh nơi TomoriBot đăng suy luận nội bộ, thông báo dự phòng và các lệnh gọi công cụ thành công. Khi một phản hồi tự động (tin nhắn chào mừng, lời nhắc, gợi ý, hẹn giờ hoặc phản hồi của kênh tự động kích hoạt) thất bại trên mọi model, bot sẽ đăng các model bị lỗi tại đây thay vì gửi lỗi vào khung chat, tối đa một lần mỗi 10 phút. Thông báo này cung cấp cùng các nút `Điều bạn có thể làm` và `Xem lỗi đầy đủ` giống như lỗi hiển thị trong khung chat. Điều này rất hữu ích để kiểm tra những gì bot đang thực hiện, bao gồm cả từ kích hoạt nào đã hiển thị một công cụ trong [Chế độ công cụ có chủ đích](/features/capabilities/tools-and-extensions/deliberate-tool-mode/).
 
 Nhật ký sử dụng cùng cơ chế kiểm tra quyền riêng tư theo vai trò như STM. Hoạt động trong các kênh riêng tư và luồng của chúng sẽ không xuất hiện trong nhật ký. Kênh nhật ký phải nằm trong cùng một máy chủ.
 

@@ -271,6 +271,24 @@ function rowsOf<T extends RowLike>(spec: Pick<TableSpec<T>, "sections">): T[] {
   return spec.sections.flatMap((s) => s.rows);
 }
 
+export function collectDefaultInvariantViolations(
+  table: string,
+  group: string,
+  rows: ReadonlyArray<{ codename: string; isDefault?: boolean; isDeprecated?: boolean }>,
+): string[] {
+  const defaults = rows.filter((row) => row.isDefault);
+  if (rows.every((row) => row.isDeprecated)) {
+    return defaults.length > 0 ? [`${table}/${group}: default model ${defaults[0].codename} is deprecated`] : [];
+  }
+  if (defaults.length !== 1) {
+    return [`${table}/${group}: expected exactly one is_default, found ${defaults.length}`];
+  }
+  if (defaults[0].isDeprecated) {
+    return [`${table}/${group}: default model ${defaults[0].codename} is deprecated`];
+  }
+  return [];
+}
+
 export function collectSmartestInvariantViolations(
   table: string,
   provider: string,
@@ -303,12 +321,7 @@ function validateSpec<T extends RowLike>(spec: TableSpec<T>, errors: string[]): 
 
     const groups = Map.groupBy(rows, (r) => spec.defaultGroup?.(r) ?? provider);
     for (const [group, groupRows] of groups) {
-      const defaults = groupRows.filter((r) => r.isDefault);
-      if (defaults.length !== 1) {
-        errors.push(`${spec.table}/${group}: expected exactly one is_default, found ${defaults.length}`);
-      } else if (defaults[0].isDeprecated) {
-        errors.push(`${spec.table}/${group}: default model ${defaults[0].codename} is deprecated`);
-      }
+      errors.push(...collectDefaultInvariantViolations(spec.table, group, groupRows));
     }
 
     if (spec.hasSmartest) {

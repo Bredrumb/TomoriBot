@@ -29,7 +29,7 @@ Mỗi nhà cung cấp có các bước tạo khóa riêng. Trong `/help`, chọn
 |---|---|---|
 | Google Song Tử | Cấp miễn phí, chạy mọi tính năng. Khuyến nghị thiết lập đầu tiên. | [AI Studio](https://aistudio.google.com/apikey) |
 | OpenRouter | Các model trả phí thông qua một API key. | [Key OpenRouter](https://openrouter.ai/settings/keys) |
-| NovelAI | Đăng ký; kể chuyện và nhập vai không bị kiểm duyệt (chỉ văn bản). | [NovelAI](https://novelai.net/) |
+| NovelAI | Gói đăng ký để kể chuyện, nhập vai và tạo hình ảnh. | [NovelAI](https://novelai.net/) |
 | tìm kiếm sâu | Model lý luận trả tiền khi bạn đi. | [Tìm sâu](https://platform.deepseek.com/api_keys) |
 | NVIDIA NIM | Lưu trữ văn bản, nội dung nhúng và hình ảnh. | [Bản dựng NVIDIA](https://build.nvidia.com/) |
 | nhân loại | Model Claude thông qua API (không phải Mã Claude). | [Nhân loại](https://console.anthropic.com/) |
@@ -54,7 +54,7 @@ Brave Search tách biệt với nhà cung cấp AI của bạn và nâng cao kh�
 
 ## Chọn model
 
-Sử dụng `/providers` để quản lý thông tin xác thực máy chủ, danh mục model và đăng ký điểm cuối. Sau đó, sử dụng `/config` > `Model` > Switch Models để chọn các nhiệm vụ khả năng chia sẻ mà mọi thành viên của máy chủ sử dụng. Cả hai lệnh đều yêu cầu quyền quản lý máy chủ.
+Dùng `/providers` để quản lý thông tin xác thực máy chủ, danh mục model và đăng ký endpoint. Dùng `/config` > `Model` > `Chuyển đổi model` để đặt mặc định của máy chủ. Cả hai lệnh đều yêu cầu quyền quản lý máy chủ.
 
 Các thành viên cá nhân quản lý thông tin xác thực và danh mục của riêng họ bằng `/personal providers`, sau đó chọn các mẫu cá nhân trong `/personal config`. Cài đặt cá nhân tuân theo họ trên mọi máy chủ nơi họ sử dụng TomoriBot. Xem [Cá nhân hóa](/vi/features/knowledge/personalization/#your-own-providers) để biết thiết lập của người dùng.
 
@@ -62,14 +62,12 @@ Cấu hình OpenRouter mới sử dụng DeepSeek Flash Latest cho trò chuyện
 
 Các bảng này có tiêu đề `Nhà cung cấp của máy chủ` và `Nhà cung cấp cá nhân` nên quyền sở hữu rõ ràng khi mở.
 
-Trong `/config` > `Model` > `Chuyển đổi model`, bạn có thể chỉ định model và điểm cuối trên tám khe khả năng:
+Hầu hết tính năng chỉ dùng một model tại một thời điểm. Đối với [tạo hình ảnh](#choosing-image-models), bạn có thể cung cấp cho Tomori nhiều model để lựa chọn.
 
 - **Văn bản**: model trò chuyện chính.
 - **Tầm nhìn**: đọc hình ảnh khi model trò chuyện không thể đọc được.
 - **Phần nhúng**: hỗ trợ [cơ sở kiến thức tài liệu](/vi/features/knowledge/memory/documents/).
 - **Quyết định**: một [model quyết định](#decision-models) đã đăng ký. [Natural Nudges](/features/chatting-personality/natural-nudges/#active-nudges) sử dụng nó để quyết định thời điểm tham gia cuộc trò chuyện.
-- **Hình ảnh tiêu chuẩn**: tạo hình ảnh tiêu chuẩn (xem [Tạo hình ảnh](/vi/features/capabilities/media-generation/image-generation/)).
-- **Hình ảnh NovelAI**: [Tạo hình ảnh NovelAI](/features/integrations/novelai/#image-generation).
 - **Video**: tạo video.
 - **TTS (Thiết kế giọng đọc)**: nói bằng mô tả giọng đọc đã lưu.
 - **TTS (Sao chép giọng đọc)**: nói bằng mẫu tham chiếu hoặc giọng của nhà cung cấp.
@@ -80,6 +78,21 @@ Danh sách model đánh dấu model mặc định của từng nhà cung cấp v
 Sáu vị trí đầu tiên chọn bản ghi danh mục model. Thay vào đó, các khe TTS và STT chọn điểm cuối trong phạm vi máy chủ, kích hoạt điểm cuối đã chọn thay vì ghi cột model. Đăng ký và chỉnh sửa các điểm cuối đó trong `/providers`. `/personal config` giữ lại sáu khe định tuyến model cá nhân và không bao gồm bộ chọn điểm cuối TTS/STT cá nhân.
 
 Bạn cũng có thể quản lý các khóa dự phòng để tự động chuyển đổi dự phòng và cân bằng tải trong `/providers`.
+
+### Chọn model tạo ảnh
+<!-- anchor: choosing-image-models -->
+
+Trong `/config` hoặc `/personal config`, mở `Model` > `Chuyển đổi model` > `Chọn model tạo ảnh được phép dùng`.
+Đánh dấu các model Tomori có thể chọn cho [hình ảnh trong cuộc trò chuyện](/features/capabilities/media-generation/image-generation/)
+và tạo ảnh tự động. Nếu danh sách trải dài qua nhiều trang, việc lưu một trang sẽ không làm thay đổi các trang khác.
+
+Lựa chọn cá nhân thay thế lựa chọn của máy chủ một cách tách biệt cho [NovelAI](/features/integrations/novelai/#image-generation)
+và tất cả các model tạo ảnh khác. Ví dụ, bạn có thể dùng khóa NovelAI của riêng mình mà vẫn dùng các model Google của máy chủ. Các máy chủ yêu cầu khóa cá nhân sẽ chỉ hiển thị các model của chính bạn.
+
+Để đăng ký thêm model khác, hãy chọn nhà cung cấp hoặc endpoint của nó trong `/providers` hoặc `/personal providers`
+và chọn `+ Thêm model Hình ảnh mới`. Trong mục `Mục đích/mô tả`, hãy giải thích khi nào nên chọn model đó bằng tối đa 160 ký tự, chẳng hạn "Dùng để chỉnh sửa ảnh mà vẫn giữ nguyên khuôn mặt." Model trò chuyện sẽ nhận được nội dung này, vì vậy đừng đưa chi tiết riêng tư hay khóa vào đây. Đánh dấu model mới trong `Chuyển đổi model` khi bạn muốn Tomori tự chọn nó.
+
+Tùy chọn `model` trên `/generate image` và `/novelai generate image` cho phép bạn dùng một model đã đăng ký tương thích một lần, ngay cả khi nó chưa được đánh dấu. Việc tạo ảnh thủ công ưu tiên một mặc định đã đánh dấu, sau đó đến model đã đánh dấu đầu tiên cho lệnh đó. Nếu chưa có model nào được đánh dấu, lệnh sẽ dùng mặc định đã lưu.
 
 ## Model quyết định
 <!-- anchor: decision-models -->
@@ -153,11 +166,11 @@ Nếu bạn không có phần cứng để lưu trữ các model của riêng m�
 |---|---|---|---|---|
 | Google | ✅ | ✅ | - | - |
 | OpenRouter | ✅ | ✅ | - | - |
-| NovelAI | ✅ | ✅ | ✅ | Có thể kết hợp với các nhà cung cấp khác |
-| NVIDIA | ✅ | - | - | Chỉ chuyển văn bản thành hình ảnh; hình ảnh tham khảo bị bỏ qua |
+| NovelAI | ✅ | ✅ | ✅ | Hỗ trợ ảnh tham chiếu và inpainting tùy thuộc vào [phiên bản model](/features/integrations/novelai/#image-generation). |
+| NVIDIA | ✅ | - | - | Chỉ chuyển văn bản thành hình ảnh |
 | Z.ai | ✅ | - | - | - |
 
-Đây là các giá trị mặc định mà model hình ảnh của nhà cung cấp bắt đầu từ đó. NovelAI chạy qua đường dẫn riêng của nó chứ không phải bảng này. Đăng ký model hình ảnh thông qua `/providers` cho phép bạn khai báo các chế độ riêng của model đó, đó là cách bạn kích hoạt tính năng inpainting trên quy trình công việc ComfyUI hoặc trên model nhà cung cấp có API hỗ trợ chỉnh sửa ẩn. Một model bạn không bao giờ khai báo sẽ tiếp tục tuân theo các giá trị mặc định ở trên. Chỉ khai báo những gì model hỗ trợ: TomoriBot chỉ cung cấp các công cụ cho các chế độ bạn chọn và các chế độ không được hỗ trợ sẽ không thành công tại thời điểm tạo.
+Đây là các tính năng mặc định. Trong `Tính năng hình ảnh`, chỉ đánh dấu các chế độ mà model và API của nó hỗ trợ. Những cài đặt này quyết định các tùy chọn mà Tomori có thể dùng với model đó.
 
 Đối với model tùy chỉnh tương thích OpenAI tạo hình ảnh qua `/chat/completions`, hãy chỉnh sửa model hình ảnh trong điểm cuối của nó tại `/providers` hoặc `/personal providers`. Đặt `Định dạng yêu cầu hình ảnh` thành `Chat Completions`. Định dạng Images API chuyển tỷ lệ đã chọn thành kích thước pixel, chẳng hạn `1024x1024` cho hình vuông. Endpoint có thể giới hạn các kích thước được chấp nhận.
 

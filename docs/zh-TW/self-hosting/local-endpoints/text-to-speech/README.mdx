@@ -10,11 +10,13 @@ import { CardGrid, LinkCard } from "@astrojs/starlight/components";
 
 直接在你的電腦上產生自然的語音訊息與角色語音，無需支付按字元計費的費用，也不必將音訊串流傳輸至第三方語音 API。
 
-TomoriBot 將語音視為自訂端點功能。本機引擎作為 HTTP 伺服器在 bot 外部執行並實作 `POST /synthesize`；聲音複製引擎接收文字以及設定的參考音訊樣本，而具備 VoiceDesign 功能的引擎亦可接收自然語言指示。
+本機語音引擎作為 HTTP 伺服器在 TomoriBot 外部執行。使用 `tts-clone` API 風格的引擎會實作 `POST /synthesize`；Breeze 則使用其原生語音 API。
 
 ## 可用引擎
 
 <CardGrid>
+  <LinkCard title="Breeze TTS 2 (C++)" href="/self-hosting/local-endpoints/text-to-speech/breeze/"
+    description="在原生 Vulkan 伺服器上提供英語與華語的聲音複製、語音設計與語音提示。" />
   <LinkCard title="Chatterbox TTS" href="/self-hosting/local-endpoints/text-to-speech/chatterbox/"
     description="支援事件標籤的英語聲音複製。預設為 Turbo；Nano 與 Standard 為選用變體。" />
   <LinkCard title="Qwen3-TTS" href="/self-hosting/local-endpoints/text-to-speech/qwen3tts/"
@@ -30,22 +32,22 @@ TomoriBot 將語音視為自訂端點功能。本機引擎作為 HTTP 伺服器�
   <LinkCard title="CosyVoice 3" href="/self-hosting/local-endpoints/text-to-speech/cosyvoice3/"
     description="0.5B 多語言零樣本與跨語言聲音複製，支援自然語言語氣指示。" />
   <LinkCard title="TTS 引擎比較" href="/self-hosting/local-endpoints/text-to-speech/comparison/"
-    description="所有 7 種引擎的實測合成耗時、音訊範例播放器與速度比較。" />
+    description="已測試引擎的合成耗時與音訊範例。" />
 </CardGrid>
 
 ## 設定流程
 
-1. 從上方卡片中選擇一個引擎，並從`servers/tts/`設定其包裝器。
-2. 在`/providers`中，選擇`+ 新增自訂端點`，API相容性選擇`tts-clone`。
-3. 選取已儲存的端點，並使用其模型下拉選單新增其語音模型、`語音來源模式`與`腳本標記風格`。
-4. 開啟`/config` > `模型` > `切換模型`，並在`TTS（語音設計）`或`TTS（語音複製）`底下選取該端點。自動端點會同時啟用這兩個選項；清除其中一個會保留另一個。
+1. 依照上方對應引擎的指南啟動伺服器。
+2. 在`/providers`中，選擇`+ 新增自訂端點`，並使用指南列出的API風格。
+3. 為已儲存的連線新增一個`語音`模型，並選擇其`語音來源模式`。
+4. 之後若要切換引擎，請開啟`/config` > `模型` > `切換模型`，選擇`TTS（語音設計）`或`TTS（語音複製）`。`自動`端點會同時啟用兩種模式。
 
 關於託管語音供應商與個人選擇，請參閱[語音：TTS與STT](/features/capabilities/media-generation/tts-and-stt/)。
 
 ## 網路存取
 {/* anchor: network-access */}
 
-每個TTS本機伺服器預設繫結到`127.0.0.1`。對於分開架設的生產環境bot，請保持該繫結設定，並依照[Cloudflare Tunnel指南的TTS設定檔](/self-hosting/local-endpoints/proxies-and-remote-access/cloudflare-tunnel/)操作。註冊其HTTPS通道URL時不要加上`/v1`，使用`tts-clone`，除非你另外加入了驗證閘道，否則驗證權杖請留空。該設定檔允許健康檢查以及語音複製與VoiceDesign的合成請求。文字與ComfyUI連線可與語音同時保持啟用。
+本機TTS伺服器預設繫結到`127.0.0.1`。若bot執行於分開的主機上，請保留該繫結設定，並依照[Cloudflare Tunnel指南的TTS設定檔](/self-hosting/local-endpoints/proxies-and-remote-access/cloudflare-tunnel/)操作。使用該引擎的API風格註冊HTTPS通道根網址。若是Breeze，請在設定檔中使用[原生路由](/self-hosting/local-endpoints/text-to-speech/breeze/#start-the-server)。
 
 對於位於Docker或受信任區域網路中的非生產環境bot，請設定`TOMORI_TTS_HOST=0.0.0.0`並註冊主機位址，例如`http://host.docker.internal:8015`。請透過主機防火牆限制該連接埠，並設定TomoriBot的`ALLOW_PRIVATE_NETWORK`以允許該主機與連接埠。
 

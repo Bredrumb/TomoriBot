@@ -378,8 +378,9 @@ describe("model drift", () => {
     expect(compiled.diagnostics).toHaveLength(0);
     expect(inserted).toContain(candidate.codename);
     expect(inserted).toContain(MODEL_DRIFT_TODO);
-    const draftStart = inserted.indexOf(`codename: "${candidate.codename}"`);
-    const draftEnd = inserted.indexOf("},", inserted.indexOf(`desc: "${MODEL_DRIFT_TODO}"`, draftStart));
+    const draftDesc = inserted.indexOf(`desc: "${MODEL_DRIFT_TODO}"`);
+    const draftStart = inserted.lastIndexOf(`codename: "${candidate.codename}"`, draftDesc);
+    const draftEnd = inserted.indexOf("},", draftDesc);
     expect(inserted.slice(draftStart, draftEnd)).not.toContain("i18n:");
     expect(inserted.slice(0, text.indexOf("export const imageSections"))).toBe(
       text.slice(0, text.indexOf("export const imageSections")),

@@ -1133,7 +1133,7 @@ export default {
       model_moved_heading: `Model Moved`,
       model_moved_detail: `That entry moved to the OpenRouter model registry. Register the codename you want, then pick it here.`,
       text_overrides_title: `Text model overrides`,
-      text_overrides_description: "These Text assignments replace the server default in narrower scopes.",
+      text_overrides_description: "Overrides the server's default text model for specific channels or personas.",
       text_overrides_more_summary: `and {count} more`,
       channel_overrides_label: `Channel overrides`,
       channel_overrides_hint: `Edit channel overrides under Channels.`,

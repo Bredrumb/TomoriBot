@@ -10,11 +10,13 @@ import { CardGrid, LinkCard } from "@astrojs/starlight/components";
 
 Genera mensajes de voz naturales y expresiones habladas de personajes directamente en tu máquina sin pagar tarifas por carácter ni transmitir audio a APIs de voz de terceros.
 
-TomoriBot trata la voz como una capacidad de punto de conexión personalizado. Los motores locales se ejecutan fuera del bot como servidores HTTP e implementan `POST /synthesize`; los motores de clonación reciben texto junto con la muestra de audio de referencia configurada, mientras que los motores con soporte para VoiceDesign también pueden recibir instrucciones en lenguaje natural.
+Los motores de voz locales se ejecutan fuera de TomoriBot como servidores HTTP. Los motores que usan el estilo de API `tts-clone` implementan `POST /synthesize`. Breeze usa su API de voz nativa.
 
 ## Motores disponibles
 
 <CardGrid>
+  <LinkCard title="Breeze TTS 2 (C++)" href="/self-hosting/local-endpoints/text-to-speech/breeze/"
+    description="Clonación en inglés y mandarín, diseño de voz e indicaciones vocales en un servidor Vulkan nativo." />
   <LinkCard title="Chatterbox TTS" href="/self-hosting/local-endpoints/text-to-speech/chatterbox/"
     description="Clonación de voz en inglés con etiquetas de eventos. Turbo es el valor predeterminado; Nano y Standard son variantes opcionales." />
   <LinkCard title="Qwen3-TTS" href="/self-hosting/local-endpoints/text-to-speech/qwen3tts/"
@@ -30,22 +32,22 @@ TomoriBot trata la voz como una capacidad de punto de conexión personalizado. L
   <LinkCard title="CosyVoice 3" href="/self-hosting/local-endpoints/text-to-speech/cosyvoice3/"
     description="Clonación multilingüe y cross-lingual de disparo cero (zero-shot) de 0.5B con instrucciones de entonación en lenguaje natural." />
   <LinkCard title="Comparación de motores TTS" href="/self-hosting/local-endpoints/text-to-speech/comparison/"
-    description="Tiempos empíricos de síntesis, reproductores de muestras de audio y comparaciones de velocidad entre los 7 motores." />
+    description="Tiempos de síntesis y muestras de audio para los motores probados." />
 </CardGrid>
 
 ## Flujo de configuración
 
-1. Elige un motor de las tarjetas anteriores y configura su contenedor desde `servers/tts/`.
-2. En `/providers`, elige `+ Agregar nuevo punto de conexión personalizado` y usa la Compatibilidad de API `tts-clone`.
-3. Selecciona el punto de conexión guardado y usa su menú desplegable de modelos para agregar su modelo de voz, modo de fuente de voz y marcado de script.
-4. Abre `/config` > Modelos > Cambiar modelos y selecciona el punto de conexión bajo `TTS (diseño de voz)` o `TTS (clonación de voz)`. Los puntos de conexión automáticos activan ambas selecciones; desactivar una conserva la otra.
+1. Sigue la guía de tu motor arriba para iniciar su servidor.
+2. En `/providers`, elige `+ Agregar nuevo punto de conexión personalizado` con el estilo de API indicado en la guía.
+3. Agrega un modelo de `Voz` a la conexión guardada y elige su `Modo de fuente de voz`.
+4. Para cambiar de motor más tarde, abre `/config` > `Modelos` > `Cambiar modelos` y elige `TTS (Diseño de voz)` o `TTS (Clon de voz)`. Un punto de conexión `Automático` activa ambos modos.
 
 Para proveedores de voz alojados y selecciones personales, consulta [Voz: TTS y STT](/features/capabilities/media-generation/tts-and-stt/).
 
 ## Acceso a la red
 {/* anchor: network-access */}
 
-Cada servidor local de TTS se vincula a `127.0.0.1` por defecto. Para el bot de producción alojado por separado, mantén esa vinculación y sigue el [perfil de TTS de la guía de Cloudflare Tunnel](/self-hosting/local-endpoints/proxies-and-remote-access/cloudflare-tunnel/). Registra su URL HTTPS del túnel sin `/v1`, usa `tts-clone` y deja el token de autenticación en blanco a menos que hayas agregado una puerta de enlace de autenticación. El perfil permite comprobaciones de estado y síntesis tanto para clonación de voz como para Diseño de voz. Las conexiones de texto y ComfyUI pueden permanecer activas junto con la voz.
+Los servidores locales de TTS se vinculan a `127.0.0.1` por defecto. Si el bot se ejecuta en un host separado, mantén esa vinculación y sigue el [perfil de TTS de la guía de Cloudflare Tunnel](/self-hosting/local-endpoints/proxies-and-remote-access/cloudflare-tunnel/). Registra la raíz HTTPS del túnel con el estilo de API del motor. Para Breeze, usa la [ruta nativa](/self-hosting/local-endpoints/text-to-speech/breeze/#start-the-server) en el perfil.
 
 Para un bot que no sea de producción en Docker o en una LAN de confianza, configura `TOMORI_TTS_HOST=0.0.0.0` y registra la dirección del host, por ejemplo `http://host.docker.internal:8015`. Restringe el puerto con el firewall del host y configura `ALLOW_PRIVATE_NETWORK` en TomoriBot para admitir ese host y puerto.
 

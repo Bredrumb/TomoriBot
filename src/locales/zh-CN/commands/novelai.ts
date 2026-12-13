@@ -38,7 +38,7 @@ export default {
         field_generation_time: `生成耗时`,
         field_orientation: `画面方向`,
         no_model_title: `需要 NovelAI 图像模型`,
-        no_model_description: `NovelAI 图像生成目前是关闭的。请先用 \`/config\` > 模型 > 切换模型 选择一个 NovelAI 图像模型。`,
+        no_model_description: `NovelAI 图像生成目前已关闭。请在 \`/config\` > 模型 > 切换模型 > 更改可用图像模型 中选择一个 NovelAI 模型。`,
         no_api_key_title: `需要 NovelAI API 密钥`,
         no_api_key_description: `这个服务器没有可用的 NovelAI 提供方凭据。请用 \`/providers\` 保存，或把主提供方切换为 NovelAI。`,
         invalid_reference_title: `角色参考无效`,
@@ -53,10 +53,7 @@ export default {
         rate_limit_error_title: `NovelAI 已触发速率限制`,
         rate_limit_error_description: `NovelAI 对这个图像请求做了速率限制。请稍等片刻再试。`,
         error_title: `NovelAI 图像生成失败`,
-        error_description: `NovelAI 无法生成这张图像。
-\`\`\`
-{error}
-\`\`\``,
+        error_description: `{error} 请检查提示词后再试。`,
       },
     },
   },
