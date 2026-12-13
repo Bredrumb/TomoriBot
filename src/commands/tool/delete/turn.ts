@@ -214,6 +214,7 @@ export async function execute(
             message: lastMessage,
             isFromQueue: false,
             isManuallyTriggered: true,
+            restartsPersonaChain: true,
             forceReason: false,
             selectedPersonaId: resolvedPersona.persona_id,
             isPersonaJob: false,

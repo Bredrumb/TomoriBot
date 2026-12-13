@@ -75,6 +75,7 @@ export const replyControlsInteractionRoute: GlobalInteractionRoute = {
       message,
       isFromQueue: false,
       isManuallyTriggered: true,
+      restartsPersonaChain: true,
       selectedPersonaId: selection.personaId,
       textQuotaTriggerKey: `fast-regeneration:${selection.request.replyId}`,
       textQuotaUserDiscId: interaction.user.id,

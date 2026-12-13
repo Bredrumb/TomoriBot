@@ -359,6 +359,7 @@ export async function execute(
       message: passportMessage as Message,
       isFromQueue: false,
       isManuallyTriggered: true,
+      restartsPersonaChain: true,
       forceReason,
       reasoningQuery: forceReason ? manualPrompt : undefined,
       llmOverrideCodename,

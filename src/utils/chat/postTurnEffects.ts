@@ -458,6 +458,7 @@ async function maybeScheduleEmptyResponseRetry(context: ChatTurnContext, result:
     conditioningInteraction: incoming.conditioningInteraction,
     borrowsTriggerMessage: incoming.borrowsTriggerMessage,
     suppressSelfReply: incoming.suppressSelfReply,
+    restartsPersonaChain: incoming.restartsPersonaChain,
     carriedExpressionDelivery: context.currentPersona.persona_id
       ? { personaId: context.currentPersona.persona_id, state: context.expressionDelivery }
       : undefined,
@@ -518,7 +519,7 @@ function updateSelfReplyBookkeeping(context: ChatTurnContext, result: Generation
 
   if (
     result.personaResponses.length > 0 &&
-    (!incoming.isManuallyTriggered || incoming.isPersonaJob) &&
+    (!incoming.isManuallyTriggered || incoming.isPersonaJob || incoming.restartsPersonaChain) &&
     !incoming.sceneTurn &&
     !incoming.reminderRecipientID &&
     !incoming.reminderData?.self_reminder

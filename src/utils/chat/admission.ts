@@ -106,6 +106,7 @@ export function normalizeChatInvocation(input: TomoriChatInput): ChatIncoming {
     nudgeSceneCatcherPersonaId: input.nudgeSceneCatcherPersonaId,
     borrowsTriggerMessage: input.borrowsTriggerMessage,
     suppressSelfReply: input.suppressSelfReply,
+    restartsPersonaChain: input.restartsPersonaChain,
     fastRegeneration: input.fastRegeneration,
     carriedExpressionDelivery: input.carriedExpressionDelivery,
     onGenerationResult: input.onGenerationResult,
