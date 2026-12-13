@@ -26,7 +26,11 @@ import { getCachedChannelLlm } from "@/utils/cache/channelLlmCache";
 import { getCachedChannelPrompt } from "@/utils/cache/channelPromptCache";
 import { getCachedActivePreset } from "@/utils/cache/stPresetCache";
 import { getCachedBlacklistStatus, getCachedPrivacyLevel, getCachedUserRow } from "@/utils/cache/userCache";
-import { formatTargetEmbedForCompletion, formatTargetEmbedForContext } from "@/utils/chat/contextEmbeds";
+import {
+  formatTargetEmbedForCompletion,
+  formatTargetEmbedForContext,
+  webNoticeForContext,
+} from "@/utils/chat/contextEmbeds";
 import {
   appendComponentMediaFromMessage,
   appendDocumentAttachmentsFromMessage,
@@ -555,6 +559,16 @@ export async function assemblePromptInspection(request: PromptInspectionRequest)
     let completionSpeaker: false | undefined;
     if (message.embeds.length > 0) {
       for (const embed of message.embeds) {
+        const webNotice = authorType === "persona" && webNoticeForContext(embed);
+        if (webNotice) {
+          embedTextSegments.push(webNotice);
+          completionSpeaker = false;
+          effectiveAuthorId = "system-embed";
+          authorName = "System";
+          authorType = "user";
+          personaName = null;
+          continue;
+        }
         const embedCheck = checkTargetEmbed(embed);
         if (embedCheck.isTarget && embed.description) {
           completionSegments.push(formatTargetEmbedForCompletion(embed.description, embedCheck.type));

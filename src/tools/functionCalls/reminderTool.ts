@@ -493,7 +493,7 @@ export async function createScheduledTask(args: Record<string, unknown>, context
       await sendTaskEmbedWithExpand(
         context,
         {
-          color: useRecurringTaskEmbed ? ColorCode.INFO : ColorCode.SUCCESS,
+          color: ColorCode.SUCCESS,
           titleKey: useRecurringTaskEmbed
             ? "reminders.recurring_task_set_title"
             : useOneTimeTaskEmbed

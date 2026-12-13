@@ -253,6 +253,8 @@ export default {
     },
     fetch: {
       fetch_url_title: `🌐 Webページを読み取り中...`,
+      reading_url_title: `🌐 \`{url}\` を読み取り中...`,
+      reading_url_title_page: `🌐 \`{url}\` を読み取り中（{page}ページ目）...`,
       fetch_failed_description: `そのページを取得できませんでした: {error}`,
       private_network_blocked_description: `そのページはプライベートまたは内部ネットワークのアドレスを指しているため取得できませんでした。TomoriBotは本番環境では、ホストが \`FETCH_URL_ALLOW_PRIVATE_NETWORK=true\` を設定しない限り、そのようなURLの取得をブロックします。{error}`,
       reading_title_page: `🌐 Webページを読み取り中（{page}ページ目）...`,

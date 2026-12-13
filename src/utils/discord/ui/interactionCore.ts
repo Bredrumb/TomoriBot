@@ -901,7 +901,7 @@ function standardOptionsToNotice(
 ): NoticeContainerOptions {
   return {
     locale,
-    color: options.color,
+    color: options.color ?? undefined,
     titleKey: options.titleKey,
     titleVars: options.titleVars,
     descriptionKey: descriptionOverride ? undefined : options.descriptionKey,

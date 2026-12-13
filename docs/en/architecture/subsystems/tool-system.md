@@ -137,6 +137,14 @@ Selected remote fetch/search servers are administrator-trusted network runtimes.
 
 ## Web tools and network security
 
+Minimal notices show a preview of the search query or the URL's origin and path. Fetch titles omit
+credentials, query strings, and fragments. Repeat reads include the page number. Guild MCP replacements
+use the same previews when they supply a string `query` or `url` for the selected tool family.
+
+On later turns, chat history includes visible search and webpage notices from Tomori as
+`[System: ...]` messages. They show what Tomori tried to look up. Only the tool result tells
+the model whether the lookup succeeded. Hidden notices stay out of the original channel's history.
+
 Web access tools enforce security boundaries before network dispatch:
 
 - `web_search`: Tries Brave, SearXNG, OpenRouter Search, and DuckDuckGo in that order and returns the first success. Engine-specific tool names stay hidden from the model. On OpenRouter turns with an active credential, `openrouterEngine.ts` makes a separate search request using the active model and the Exa web plugin. It returns citation excerpts and URLs for `fetch_url`, without fetching the result pages. OpenRouter also handles `news`, `papers`, and `code` calls after an earlier engine fails, with category-specific query hints and progress notices. It skips `image`, `video`, `files`, and `music`; if their configured engines fail, the model receives the localized category-unavailable result. The request shares `WEB_SEARCH_TIMEOUT_MS` and turn cancellation; credentials go only to OpenRouter's fixed endpoint, with redirects refused. Search uses OpenRouter credits even for free chat models. Failed text searches or unusable text citations fall through to DuckDuckGo without a Discord error embed. DuckDuckGo reads its fixed HTML results endpoint through the strict pinned fetcher, with a deadline and a 1 MiB cap, and sends no credentials. It unwraps result links without following them. A challenge, rate limit, or changed markup returns a failure, so the model cannot mistake a blocked search for zero results. Search results are untrusted model input.

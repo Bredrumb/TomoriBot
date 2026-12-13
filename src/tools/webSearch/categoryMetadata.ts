@@ -1,4 +1,5 @@
 import type { ToolNoticeKey } from "@/constants/toolNotices";
+import { toolNoticeParameter } from "@/utils/discord/toolProgressNotice";
 import { localizer } from "@/utils/text/localizer";
 import type { SearchCategory } from "./types";
 
@@ -39,6 +40,6 @@ export function getSearchNoticeTitleVars(
 ): Record<string, string> {
   return {
     category: getSearchCategoryLabel(locale, category),
-    query,
+    query: toolNoticeParameter(query),
   };
 }
