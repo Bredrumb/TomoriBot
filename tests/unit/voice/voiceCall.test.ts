@@ -88,6 +88,7 @@ import { isChannelProcessingLocked } from "@/utils/chat/channelQueue";
 import * as mentionHelper from "@/utils/discord/mentionHelper";
 import { createLocalTurnAnchor, isLocalTurnAnchor } from "@/utils/discord/turnAnchor";
 import { ContextItemTag, type StructuredContextItem } from "@/types/misc/context";
+import { UNPAIRED_SAMPLE_DIALOGUE_SENTINEL } from "@/types/preset/presetExport";
 import * as keyRotation from "@/utils/security/keyRotation";
 import * as crypto from "@/utils/security/crypto";
 import * as credentials from "@/utils/provider/credentialResolver";
@@ -133,6 +134,7 @@ import { configRepository } from "@/utils/db/repositories/ConfigRepository";
 import { conditioningMemoryRepository } from "@/utils/db/repositories/ConditioningMemoryRepository";
 import { personaRepository } from "@/utils/db/repositories/PersonaRepository";
 import { shortTermMemoryRepository } from "@/utils/db/repositories/ShortTermMemoryRepository";
+import { log } from "@/utils/misc/logger";
 import { hasLocaleKey, initializeLocalizer, localizer } from "@/utils/text/localizer";
 import {
   createVoiceAudioConsumer,
@@ -3183,6 +3185,7 @@ test("Live executes only admitted voice tools and correlates results and cancell
   );
   const request = (id: string, name: string, args = {}) =>
     receive({ toolCall: { functionCalls: [{ id, name, args }] } });
+  const warnings = spyOn(log, "warn").mockImplementation(() => {});
   request("early", "hang_up");
   await waitForStt(() => responses.some((response) => response.id === "early" && !!response.response.error));
   await f.say(f.speaker.user, "Remind me to water the fern in twenty minutes");
@@ -3194,6 +3197,15 @@ test("Live executes only admitted voice tools and correlates results and cancell
   expect(add.mock.calls[0]?.[0]).toMatchObject({ channel_disc_id: f.room.id, user_discord_id: f.speaker.id });
   request("unknown", "manage_message", { action: "delete" });
   await waitForStt(() => responses.some((response) => response.id === "unknown" && !!response.response.error));
+  const privateQuery = "private-search-input";
+  spyOn(ToolRegistry, "executeTool").mockRejectedValueOnce(new Error(privateQuery));
+  request("exception", "web_search", { query: privateQuery });
+  await waitForStt(() => responses.some((response) => response.id === "exception" && !!response.response.error));
+  expect(warnings.mock.calls.map(([, , context]) => context?.metadata)).toContainEqual({
+    tool: "web_search",
+    reason: "exception",
+  });
+  expect(JSON.stringify([warnings.mock.calls, responses])).not.toContain(privateQuery);
   const started = Promise.withResolvers<AbortSignal>();
   const searching = spyOn(search, "execute")
     .mockImplementationOnce(async (_args, context) => {
@@ -3203,11 +3215,18 @@ test("Live executes only admitted voice tools and correlates results and cancell
       await new Promise<void>((resolve) => signal.addEventListener("abort", () => resolve(), { once: true }));
       return { success: true, data: { summary: "obsolete" } };
     })
-    .mockResolvedValue({ success: true, data: { summary: "amber" } });
+    .mockImplementationOnce(async () => {
+      receive({ serverContent: { generationComplete: true } });
+      receive({ serverContent: { turnComplete: true } });
+      return { success: true, data: { summary: "amber" } };
+    });
   request("cancelled", "web_search", { query: "fern" });
   const signal = await started.promise;
   receive({ toolCallCancellation: { ids: ["cancelled"] } });
   expect(signal.aborted).toBe(true);
+  receive({ serverContent: { turnComplete: true } });
+  request("after_cancel", "hang_up");
+  await waitForStt(() => responses.some((response) => response.id === "after_cancel" && !!response.response.error));
   const session = getVoiceSession(guildId);
   if (!session) throw new Error("Live session missing");
   const speech = encodeVoicePcmToOpusFrames(Int16Array.from({ length: 960 * 12 }, (_, i) => 8000 * Math.sin(i / 40)));
@@ -3216,6 +3235,10 @@ test("Live executes only admitted voice tools and correlates results and cancell
   request("lookup", "web_search", { query: "lantern" });
   await waitForStt(() => responses.some((response) => response.id === "lookup" && response.response.text === "amber"));
   expect(responses.some((response) => response.id === "cancelled")).toBe(false);
+  receive({ serverContent: { turnComplete: true } });
+  request("late", "hang_up");
+  await waitForStt(() => responses.some((response) => response.id === "late" && !!response.response.error));
+  await f.say(f.speaker.user, "Search for a fern");
   f.persona.config.web_search_enabled = false;
   request("disabled", "web_search", { query: "fern" });
   await waitForStt(() => responses.some((response) => response.id === "disabled" && !!response.response.error));
@@ -3263,6 +3286,7 @@ test("Live declines stay before contacting Google", async () => {
 
 test.each([
   "the caller uses leave",
+  "the caller uses leave with a server key",
   "the caller refreshes and then leaves",
   "another speaker joins",
   "the shard disconnects",
@@ -3270,11 +3294,31 @@ test.each([
   "the payer changes",
   "Gemini reports quota exhaustion",
   "Gemini reports quota exhaustion and the caller has DMs closed",
+  "the private confirmation fails",
 ] as const)("Live streams admitted turns and closes when %s", async (reason) => {
   const diagnostics = reason === "the caller uses leave" || reason === "the shard disconnects";
+  const serverFunded = reason === "the caller uses leave with a server key";
   const providerFailure = reason.startsWith("Gemini");
   const dmsClosed = reason === "Gemini reports quota exhaustion and the caller has DMs closed";
   const fixture = await voiceJoinFixture({ mode: "live", withRoutes: false, diagnostics });
+  const refreshes = reason === "the caller refreshes and then leaves";
+  const soloReply = "Aye, steady as she goes.";
+  if (refreshes) {
+    fixture.persona.preset_lineage_id = 1770;
+    fixture.persona.preset_language = "zh-TW";
+    fixture.persona.gemini_live_voice_name = "aoede";
+    fixture.persona.naming_config.addressTerms.neutral = "mate";
+    fixture.persona.sample_dialogues_in = [
+      "Ready, {{char}}?",
+      "Too long ".repeat(500),
+      UNPAIRED_SAMPLE_DIALOGUE_SENTINEL,
+    ];
+    fixture.persona.sample_dialogues_out = [
+      "Aye, {user_term}. Welcome aboard, {user}!",
+      "Overboard ".repeat(400),
+      soloReply,
+    ];
+  }
   const dmSend = mock(async (_payload: MessageCreateOptions) => {
     if (dmsClosed)
       throw Object.assign(new Error("DMs closed"), { code: RESTJSONErrorCodes.CannotSendMessagesToThisUser });
@@ -3285,19 +3329,20 @@ test.each([
     client: fixture.client,
     send: dmSend,
   } as unknown as DMChannel);
-  const key = {
+  const key: geminiLive.GeminiLiveCredential = {
     apiKey: "fixture-google",
     ciphertext: Buffer.from("fixture"),
-    source: "personal" as const,
+    source: serverFunded ? "server" : "personal",
     serverId: fixture.persona.server_id,
     userId: 1,
   };
   const payer = spyOn(geminiLive, "resolveLiveCredential").mockResolvedValue(key);
+  if (serverFunded) spyOn(cooldownRepository, "setMessageTriggerCooldownWithWhitelist").mockResolvedValue(undefined);
   spyOn(credentialActivity, "loadCredentialActivityReferences").mockResolvedValue([]);
   spyOn(credentialActivity, "recordCredentialRequestAttempt").mockResolvedValue(undefined);
   spyOn(userCache, "getCachedUserRow").mockResolvedValue(createUserRow());
   const received: {
-    setup?: { model: string };
+    setup?: { model: string; systemInstruction: { parts: { text: string }[] } };
     realtimeInput?: { audio?: { data: string; mimeType: string }; activityEnd?: object };
     clientContent?: object;
   }[] = [];
@@ -3381,12 +3426,14 @@ test.each([
   });
   try {
     const notice = Promise.withResolvers<void>();
-    fixture.send.mockImplementationOnce(async () => {
+    const editReply = fixture.interaction.editReply;
+    const confirmation = spyOn(fixture.interaction, "editReply").mockImplementationOnce(async (...args) => {
       await notice.promise;
-      return { delete: mock() };
+      if (reason === "the private confirmation fails") throw new Error("Could not deliver join confirmation");
+      await editReply(...args);
     });
     const joining = fixture.run();
-    await waitForStt(() => fixture.send.mock.calls.length > 0);
+    await waitForStt(() => confirmation.mock.calls.length > 0);
     const session = getVoiceSession(guildId);
     if (!session) throw new Error("Live session missing");
     const speech = encodeVoicePcmToOpusFrames(
@@ -3396,11 +3443,23 @@ test.each([
     expect(received.map((m) => m.setup?.model)).toEqual(["models/gemini-4-live"]);
     notice.resolve();
     await joining;
-    const payerNotice = localizedCopy("en-US", "commands.voice.join.live_notice_personal");
+    expect(fixture.send).not.toHaveBeenCalled();
+    if (reason === "the private confirmation fails") {
+      await waitForStt(() => closed);
+      expect(getVoiceSession(guildId)).toBeUndefined();
+      expect(received.map((m) => m.setup?.model)).toEqual(["models/gemini-4-live"]);
+      return;
+    }
+    const payerNotice = localizedCopy(
+      "en-US",
+      serverFunded ? "commands.voice.join.live_notice_server" : "commands.voice.join.live_notice_personal",
+    );
+    const joined = localizedCopy("en-US", "commands.voice.join.success_description", { room: `<#${fixture.room.id}>` });
     const leaveHint = localizedCopy("en-US", "commands.voice.join.leave_hint");
     const reportHint = localizedCopy("en-US", "commands.voice.diagnostics.join_notice");
-    const expectedNotice = `${payerNotice} ${leaveHint}${diagnostics ? `\n\n- ${reportHint}` : ""}`;
-    expect(fixture.send.mock.calls[0][0].content).toBe(expectedNotice);
+    const expectedNotice = `${joined} ${leaveHint}\n\n- ${payerNotice}${diagnostics ? `\n- ${reportHint}` : ""}`;
+    expect(fixture.calls[0]).toMatchObject({ method: "deferReply", args: [{ flags: MessageFlags.Ephemeral }] });
+    expect(noticeText(fixture.calls.at(-1)?.args[0] as MessageCreateOptions)).toBe(expectedNotice);
     emitMicrophonePackets(session, fixture.speaker.id, speech);
     await waitForStt(() => received.some((m) => m.realtimeInput?.activityEnd));
     expect(received.some((m) => m.realtimeInput?.audio?.mimeType === "audio/pcm;rate=16000")).toBe(true);
@@ -3418,8 +3477,20 @@ test.each([
     }
     expect(fixture.transport).not.toHaveBeenCalled();
     expect(fixture.stream).not.toHaveBeenCalled();
-    expect(fixture.quota).not.toHaveBeenCalled();
-    if (reason === "the caller refreshes and then leaves") {
+    if (serverFunded) expect(fixture.quota).toHaveBeenCalled();
+    else expect(fixture.quota).not.toHaveBeenCalled();
+    if (refreshes) {
+      const instructions = received[0].setup?.systemInstruction.parts[0].text;
+      expect(instructions).toContain(`Ready, ${fixture.persona.persona_nickname}?`);
+      expect(instructions).toContain(`Aye, mate. Welcome aboard, ${fixture.speaker.displayName}!`);
+      expect(instructions).toContain(soloReply);
+      expect(instructions).not.toContain(UNPAIRED_SAMPLE_DIALOGUE_SENTINEL);
+      expect(instructions).not.toContain("Too long");
+      expect(instructions).not.toContain("Overboard");
+      expect(JSON.stringify(received.slice(1))).not.toContain(soloReply);
+      const updatedReply = "Let's sail at dawn.";
+      fixture.persona.sample_dialogues_in = ["When do we leave?"];
+      fixture.persona.sample_dialogues_out = [updatedReply];
       const clear = spyOn(stm, "deleteChannelShortTermMemory").mockResolvedValue(true);
       const beforeRefresh = received.length;
       const receipt = await fixture.control(refresh);
@@ -3428,14 +3499,23 @@ test.each([
       expect(JSON.stringify(receipt)).toContain(localizedCopy("en-US", "commands.voice.refresh.title"));
       await waitForStt(() => closed);
       expect(received.slice(beforeRefresh).map((message) => message.setup?.model)).toEqual(["models/gemini-4-live"]);
+      for (const index of [0, beforeRefresh]) {
+        expect(received[index].setup).toMatchObject({
+          generationConfig: {
+            speechConfig: { languageCode: "zh-TW", voiceConfig: { prebuiltVoiceConfig: { voiceName: "aoede" } } },
+          },
+        });
+      }
+      const refreshed = received[beforeRefresh].setup?.systemInstruction.parts[0].text;
+      expect(refreshed).toContain(updatedReply);
+      expect(refreshed).not.toContain(soloReply);
       closed = false;
       await fixture.say(fixture.speaker.user, "Fresh question");
       await waitForStt(() => received.length > beforeRefresh + 1);
       expect(received.at(-1)?.clientContent).toBeDefined();
     }
     const before = received.length;
-    if (reason === "the caller uses leave" || reason === "the caller refreshes and then leaves")
-      await fixture.control(leave);
+    if (reason === "the caller uses leave" || refreshes || serverFunded) await fixture.control(leave);
     else if (reason === "another speaker joins") await fixture.addSpeaker("555555555555555559", "Bau");
     else if (reason === "privacy changes") voicePrivacyChanged(fixture.speaker.id);
     else if (reason === "the shard disconnects") {
@@ -3453,7 +3533,7 @@ test.each([
     expect(session.player.state.status).toBe(AudioPlayerStatus.Idle);
     if (providerFailure) {
       const copy = localizedCopy("en-US", "commands.voice.turn.live_quota");
-      await waitForStt(() => dmSend.mock.calls.length > 0 && (!dmsClosed || fixture.send.mock.calls.length > 1));
+      await waitForStt(() => dmSend.mock.calls.length > 0 && (!dmsClosed || fixture.send.mock.calls.length > 0));
       expect(dmSend.mock.calls.map(([body]) => noticeText(body))).toEqual([copy]);
       expect(fixture.send.mock.calls.flatMap(([body]) => noticeText(body) ?? [])).toEqual(dmsClosed ? [copy] : []);
     } else {

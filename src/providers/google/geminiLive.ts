@@ -203,14 +203,15 @@ export class GeminiLiveSetupError extends Error {
 export async function openGeminiLive(
   credential: GeminiLiveCredential,
   instructions: string,
-  voice: string | undefined,
+  voice: { name: string; languageCode?: string } | undefined,
   signal: AbortSignal,
   events: {
     tools: Record<string, unknown>[];
     execute(call: LiveFunctionCall, signal: AbortSignal): Promise<Record<string, unknown>>;
+    toolFailed(name: string, reason: "timeout" | "exception"): void;
     audio(pcm: Buffer): void;
     interrupt(): void;
-    complete(status: GeminiLiveStatus, interrupted: boolean): void;
+    complete(endToolTurn: boolean): void;
     diagnostics?: {
       setup(model: string, connectingAt: number, socketOpenAt: number): void;
       generationComplete(): void;
@@ -275,7 +276,10 @@ export async function openGeminiLive(
           ...(events.tools.length && { tools: events.tools }),
           generationConfig: {
             responseModalities: ["AUDIO"],
-            ...(voice && { speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } }),
+            speechConfig: voice && {
+              voiceConfig: { prebuiltVoiceConfig: { voiceName: voice.name } },
+              languageCode: voice.languageCode,
+            },
           },
           realtimeInputConfig: { automaticActivityDetection: { disabled: true } },
         },
@@ -311,7 +315,10 @@ export async function openGeminiLive(
         });
       if (msg.usageMetadata) events.diagnostics?.usage(msg.usageMetadata);
       if (msg.goAway) events.diagnostics?.goAway(msg.goAway.timeLeft);
-      for (const id of msg.toolCallCancellation?.ids ?? []) pending.get(id)?.abort();
+      for (const id of msg.toolCallCancellation?.ids ?? []) {
+        pending.get(id)?.abort();
+        pending.delete(id);
+      }
       if (msg.toolCall) {
         callsSinceInput += msg.toolCall.functionCalls.length;
         if (callsSinceInput > MAX_TOOL_CALLS_PER_INPUT) return fail("Live tool call limit exceeded");
@@ -330,15 +337,20 @@ export async function openGeminiLive(
               if (controller.signal.aborted) continue;
               const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(TOOL_EXECUTION_TIMEOUT_MS)]);
               const cancelled = Promise.withResolvers<Record<string, unknown>>();
-              const onAbort = () =>
+              const onAbort = () => {
+                if (!controller.signal.aborted) events.toolFailed(call.name, "timeout");
                 cancelled.resolve({ error: "Tool execution interrupted. Verify before retrying an action." });
+              };
               signal.addEventListener("abort", onAbort, { once: true });
               const response = await Promise.race([events.execute(call, signal), cancelled.promise])
-                .catch(() => ({ error: "Tool execution failed." }))
+                .catch(() => {
+                  events.toolFailed(call.name, "exception");
+                  return { error: "Tool execution failed." };
+                })
                 .finally(() => signal.removeEventListener("abort", onAbort));
               responses.push({ id: call.id, name: call.name, response });
             }
-            const functionResponses = responses.filter(({ id }) => pending.get(id)?.signal.aborted === false);
+            const functionResponses = responses.filter(({ id }) => pending.has(id));
             if (!closed && functionResponses.length)
               socket.send(JSON.stringify({ toolResponse: { functionResponses } }));
           })
@@ -357,7 +369,7 @@ export async function openGeminiLive(
       if (content?.waitingForInput) events.diagnostics?.waitingForInput();
       if (content?.generationComplete) events.diagnostics?.generationComplete();
       if (content?.turnComplete) {
-        events.complete(content.interactionStatus, content.interrupted === true);
+        events.complete(!content.interrupted && content.interactionStatus !== "IN_PROGRESS" && pending.size === 0);
         events.diagnostics?.turnComplete(content.interactionStatus);
       }
     } catch {

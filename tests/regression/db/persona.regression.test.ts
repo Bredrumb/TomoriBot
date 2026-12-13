@@ -1060,6 +1060,22 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Persona — regression", () => {
     }
   });
 
+  it("seeds Live voices by persona and language and leaves unassigned voices null", async () => {
+    const voices = await testSql<{ preset: string; voice: string | null }[]>`
+      SELECT preset_lineage_id || ':' || preset_language AS preset, preset_gemini_live_voice_name AS voice
+      FROM persona_presets WHERE preset_lineage_id IS NOT NULL`;
+    expect(Object.fromEntries(voices.map(({ preset, voice }) => [preset, voice]))).toMatchObject({
+      "4:en-US": "zephyr",
+      "716:en-US": "leda",
+      "1770:en-US": "aoede",
+      "3585:en-US": "achernar",
+      "3585:ja": "ja-jp-commercial-3",
+      "50:en-US": "sulafat",
+      "666:en-US": "fr-fr-assistant-12",
+      "256:ja": null,
+    });
+  });
+
   it("pointer personas resolve preset_gemini_live_voice_name live, freeze on materialize, and restore on resync", async () => {
     const presetLineageId = 909_004;
     const presetName = "_rt_live_voice_pointer_preset";

@@ -103,16 +103,29 @@ owns this decision, while `src/utils/audio/audioAttachmentTranscription.ts` owns
 `/voice join mode:live` opens a Gemini Developer API session for the main persona and one speaker.
 Gemini handles the conversation and returns audio directly. An enabled personal Google text key
 takes priority. The server key is eligible when both the server and the caller allow server billing.
-The caller sees which key pays in the listening notice before microphone audio leaves the room.
+The private join confirmation shows which key pays before the bot sends microphone audio to Gemini.
 Each utterance and `/voice say` checks speaker access and the payer. Server-funded turns use the
 server's chat cooldown and text quota.
 
-The model receives the persona's name, prompt and attributes. The conversation stays on the socket
-until a participant runs `/voice refresh`. Refresh opens a fresh Gemini session on the same Discord connection.
-Live skips captions and post-call memory extraction.
+At setup, `liveVoiceRoom.ts` sends the persona's name, prompt, attributes and sample dialogues in
+Gemini's system instructions. The examples guide every turn without adding messages to the call
+history. Gemini [bills for active context on each turn](https://aistudio.google.com/docs/live-api/best-practices#session-context-window),
+so the bot includes up to 8,000 characters of complete examples in saved order, skipping any that
+do not fit. Name macros in examples use the caller's server display name and the persona's neutral
+forms of address.
+
+When the voice matches the preset's default, Live uses the preset language for
+[accent and pronunciation](https://aistudio.google.com/docs/live-api/capabilities#change-voice-and-language).
+The bot omits `speechConfig.languageCode` for English (Gemini's default) and for custom voice choices.
+
+`/voice refresh` opens a new Gemini session with the current persona instructions and an empty
+conversation on the same Discord connection. Live skips captions and post-call memory extraction.
 
 The socket declares the enabled built-in voice tools at setup. A tool call runs as the admitted
-speaker through the tool registry. Deliberate Tool Mode checks triggers against the current
+speaker through the tool registry. Gemini can send `turnComplete` before a tool returns. The room
+finishes the audio stream and keeps the speaker's turn open while calls are pending or Gemini
+reports `IN_PROGRESS`. The bot rechecks access before sending results to Gemini.
+Deliberate Tool Mode checks triggers against the current
 `/voice say` input because the bot receives no microphone transcript. Barge-in, Gemini cancellation
 and socket closure cancel pending calls. Channel reads return text. Their audience checks last
 until the socket closes because Gemini can recall a channel read in a later reply. A private read
@@ -341,8 +354,8 @@ Playback runs independently of caption delivery. The room can also receive servi
 
 The session holds recent conversation in memory independently of captions. The spoken prompt
 uses the configured speaker-turn window (six by default) and retains the persona's instructions.
-Live replies skip attachment and expression rosters, sample dialogues, and semantic memory recall.
-Neither warm-up nor live replies load reward or punishment conditioning. Voice
+Default and Minimal replies skip attachment and expression rosters, sample dialogues, and semantic memory recall.
+Neither warm-up nor spoken replies load reward or punishment conditioning. Voice
 turns offer the built-in web search and URL fetch tools when the server and model allow them.
 If an interruption cuts off the answer, the persona can still use the [lookup excerpt](/architecture/pipelines/tool-loop/#iteration-state)
 for five more triggers in that room. Each contributing speaker must still be eligible to appear

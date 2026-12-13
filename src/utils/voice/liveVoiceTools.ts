@@ -10,6 +10,7 @@ import { ToolRegistry } from "@/tools/toolRegistry";
 import { getCachedMainPersona } from "@/utils/cache/tomoriStateCache";
 import { getCachedUserRow } from "@/utils/cache/userCache";
 import { takeEnhancedContextItem } from "@/utils/chat/pendingEnhancedContext";
+import { log } from "@/utils/misc/logger";
 import { getDeliberateToolIntentResult, resolveDeliberateToolMode } from "@/utils/tools/deliberateToolMode";
 import { resolveToolsEnabled } from "@/utils/tools/toolUseGate";
 import { VOICE_TOOL_NAMES } from "@/utils/voice/voiceTurnRouting";
@@ -88,6 +89,18 @@ export async function createLiveVoiceTools(
       z.fromJSONSchema({ ...tool.parameters, additionalProperties: false } as z.core.JSONSchema.JSONSchema),
     ]),
   );
+  function logFailure(name: string, reason: string) {
+    log.warn(
+      "Gemini Live tool failed",
+      undefined,
+      {
+        serverId: persona.server_id,
+        errorType: "GeminiLiveToolFailed",
+        metadata: { tool: parameters.has(name) ? name : "unknown", reason },
+      },
+      { retain: true },
+    );
+  }
   return {
     declarations: tools.length
       ? [
@@ -105,6 +118,7 @@ export async function createLiveVoiceTools(
         ]
       : [],
     audienceAllowed,
+    logFailure,
     begin(check: () => Promise<boolean>, text?: string) {
       turn = { check, text, channelPost: {} };
     },
@@ -117,13 +131,17 @@ export async function createLiveVoiceTools(
     },
     async execute(call: LiveFunctionCall, signal: AbortSignal): Promise<Record<string, unknown>> {
       const source = turn;
-      const denied = { error: "Tool unavailable for this voice turn." };
+      const failed = (reason: string, error: unknown = "Tool unavailable for this voice turn.") => {
+        if (!signal.aborted) logFailure(call.name, reason);
+        return { error };
+      };
       const active = () => source === turn && !signal.aborted && current() && audienceAllowed();
-      if (!source || !active()) return denied;
+      if (!source || !active()) return failed("inactive_turn");
       const schema = parameters.get(call.name);
-      if (!schema) return denied;
-      if (!schema.safeParse(call.args).success) return { error: "Arguments do not match this tool's declaration." };
-      if (!(await source.check())) return denied;
+      if (!schema) return failed("undeclared_tool");
+      if (!schema.safeParse(call.args).success)
+        return failed("invalid_arguments", "Arguments do not match this tool's declaration.");
+      if (!(await source.check())) return failed("access_denied");
       const [latest, user] = await Promise.all([getCachedMainPersona(room.guild.id), getCachedUserRow(speakerId)]);
       if (
         !latest ||
@@ -131,7 +149,7 @@ export async function createLiveVoiceTools(
         latest.persona_id !== persona.persona_id ||
         !resolveToolsEnabled({ llm: { has_tools: true }, config: latest.config }, true)
       )
-        return denied;
+        return failed("configuration_changed");
       if (
         resolveDeliberateToolMode(latest.config.deliberate_tool_mode, user?.personal_deliberate_tool_mode ?? "follow")
       ) {
@@ -141,9 +159,9 @@ export async function createLiveVoiceTools(
           true,
         ).allowedToolNames;
         if (!allowed.includes(call.name) && !(call.name === "manage_task" && allowed.includes("create_task")))
-          return denied;
+          return failed("deliberate_tool_mode");
       }
-      if (!active()) return denied;
+      if (!active()) return failed("inactive_turn");
       const result = await ToolRegistry.executeTool(call.name, call.args, {
         ...context,
         tomoriState: latest,
@@ -161,7 +179,7 @@ export async function createLiveVoiceTools(
         },
       });
       if (call.name === "hang_up" && result.success && active()) hangUp();
-      if (!active() || !(await source.check()) || !active()) return denied;
+      if (!active() || !(await source.check()) || !active()) return failed("result_access_lost");
       if (
         call.name === "interact_with_channel" &&
         result.success &&
@@ -172,12 +190,13 @@ export async function createLiveVoiceTools(
       ) {
         const item = takeEnhancedContextItem(result.data.pending_context_key);
         const posts = item?.parts.flatMap((part) => (part.type === "text" ? [part.text] : []));
-        return posts?.length ? { posts } : denied;
+        return posts?.length ? { posts } : failed("missing_channel_text");
       }
       if (!result.success)
-        return call.name === "interact_with_channel" && result.data
-          ? { error: result.data }
-          : { error: "Tool execution failed." };
+        return failed(
+          "execution_failed",
+          call.name === "interact_with_channel" && result.data ? result.data : "Tool execution failed.",
+        );
       return getGoogleToolAdapter().convertResult(result);
     },
   };

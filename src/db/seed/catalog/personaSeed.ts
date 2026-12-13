@@ -1,5 +1,6 @@
 import type { SQL } from "bun";
 import { personaSections } from "./personas";
+import { presetLiveVoiceName } from "./personas/liveVoices";
 import { bool, desc, jsonb, str, textArray } from "./sql";
 import { PRESET_NATURAL_NUDGE_DEFAULTS, type PresetNaturalNudgeDefaults } from "./personas/naturalNudges";
 import type { PersonaInput } from "./types";
@@ -11,15 +12,6 @@ import {
 } from "@/modules/natural-nudges/db/types";
 
 const OFFICIAL_LINEAGE_IDS = new Set<number>([4, 256, 716, 1770, 3585, 50, 666]);
-
-const PRESET_GEMINI_LIVE_VOICE_DEFAULTS: Partial<Record<number, string>> = {
-  4: "ko-kr-commercial-9",
-  716: "pt-br-training-7",
-  1770: "it-it-assistant-4",
-  3585: "ja-jp-commercial-3",
-  50: "de-de-tutor-7",
-  666: "fr-fr-assistant-12",
-};
 
 const PERSONA_COLUMNS =
   "persona_preset_name, persona_preset_desc, preset_attribute_list, preset_attribute_public_flags, preset_sample_dialogues_in, preset_sample_dialogues_out, preset_language, preset_avatar_path, preset_trigger_words, preset_lineage_id, preset_naming_config, is_nsfw, natural_nudge_interests, natural_nudge_talkativeness, natural_nudge_idle_nudges, preset_gemini_live_voice_name";
@@ -71,7 +63,7 @@ function renderPersonaTuple(preset: PersonaInput): string {
     jsonb(naturalNudgeDefaults(preset).interests),
     String(naturalNudgeDefaults(preset).talkativeness),
     jsonb(naturalNudgeDefaults(preset).idleNudges),
-    desc(PRESET_GEMINI_LIVE_VOICE_DEFAULTS[preset.lineageId] ?? null),
+    desc(presetLiveVoiceName(preset.lineageId, preset.language)),
   ].join(", ");
 }
 

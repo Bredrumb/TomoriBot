@@ -15,7 +15,7 @@ The canonical preset catalog stores character definitions keyed by `(preset_line
 - `preset_attribute_public_flags` determines which attributes appear in conversation participant profiles. The seeder writes each preset's `attributePublicFlags` alongside its attributes. If omitted, only the first attribute is public.
 - `preset_avatar_shared_url` and `preset_avatar_hash`: Object storage reference and content hash for the bundled character avatar.
 - `preset_char_ref_shared_url`: Object storage reference for the bundled character reference image, used by reference-based image generation.
-- `preset_gemini_live_voice_name`: Default Gemini Live prebuilt voice ID for the preset lineage, resolved live by pointer personas until materialized or overridden in `persona_voice_configs`.
+- `preset_gemini_live_voice_name`: The default Gemini Live voice for this lineage and language. Pointer personas inherit it until they fork. A null value lets Gemini choose the voice.
 - `preset_naming_config`: Defines gendered and neutral address terms for the character.
 
 ### Pointer personas

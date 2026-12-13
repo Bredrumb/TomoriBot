@@ -29,6 +29,11 @@ Google key can pay when the server and your personal settings allow it. The payi
 access to Gemini 4 Live. To choose a preset for a persona, open `/config > Persona > Voice > Live voice`.
 Leave the name blank to use Google's default.
 
+The persona's sample dialogues guide every Live reply, whether you speak or type. Gemini counts
+the examples toward each turn's cost. Keep your favorite examples near the top of the list so
+they fit within the 8,000-character limit. If you edit them during a call, run `/voice refresh`
+to load the changes and clear the conversation.
+
 With tools enabled, you can ask Gemini to search the web, read a URL, set a reminder, read recent
 text from a Discord channel, post to a channel or hang up. The server's tool settings and Discord
 permissions apply. If you use Deliberate Tool Mode, type the request with `/voice say` so the bot

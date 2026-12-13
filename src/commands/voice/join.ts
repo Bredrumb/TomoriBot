@@ -224,14 +224,31 @@ export async function execute(
           locale,
           attemptSignal,
           canStart,
+          async (source) => {
+            const joined = localizer(locale, "commands.voice.join.success_description", { room: `<#${room.id}>` });
+            const leaveHint = localizer(locale, "commands.voice.join.leave_hint");
+            const details = [
+              localizer(
+                locale,
+                source === "server"
+                  ? "commands.voice.join.live_notice_server"
+                  : "commands.voice.join.live_notice_personal",
+              ),
+            ];
+            if (diagnostics) details.push(localizer(locale, "commands.voice.diagnostics.join_notice"));
+            await interaction.editReply({
+              embeds: [
+                createStandardEmbed(locale, {
+                  titleKey: "commands.voice.join.success_title",
+                  description: `${joined} ${leaveHint}\n\n${details.map((detail) => `- ${detail}`).join("\n")}`,
+                  color: ColorCode.SUCCESS,
+                }),
+              ],
+            });
+          },
           diagnostics ? startedAt : undefined,
         );
         if (result.length) return await warn(...result);
-        await replyInfoEmbed(interaction, locale, {
-          titleKey: "commands.voice.join.success_title",
-          descriptionKey: "commands.voice.join.leave_hint",
-          color: ColorCode.SUCCESS,
-        });
         return;
       }
       const initial = await check();
