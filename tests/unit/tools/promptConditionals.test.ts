@@ -392,7 +392,7 @@ describe("prompt macro resolver condition integration", () => {
       .find((row) => row.name === "Default + Image Generation Expert");
     const resolver = resolverForTools(["generate_image"]);
     const available = await loadTools("google", TOOL_STATE);
-    available.builtInTools[0].parameters.properties.orientation = { type: "string" };
+    available.builtInTools[0].parameters.properties.artist = { type: "string" };
 
     const expanded = await resolver.expand(preset?.promptText ?? "");
 

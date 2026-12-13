@@ -453,12 +453,8 @@ export class GenerateImageTool extends BaseTool {
     if (model.kind === "image-nai") {
       const refs = request.edit ? [] : await this.resolveReferences(references, context, "novelai");
       if (!Array.isArray(refs)) return refs;
-      const ratio = request.aspect_ratio?.split(":").map(Number);
-      const orientation =
-        request.orientation ??
-        (ratio ? (ratio[0] === ratio[1] ? "square" : ratio[0] > ratio[1] ? "landscape" : "portrait") : "portrait");
       return executeNaiImage(
-        { ...request, orientation },
+        request,
         context,
         refs.map((ref) => ({ ...ref, role: ref.role ?? "character" })),
         model,
@@ -481,10 +477,7 @@ export class GenerateImageTool extends BaseTool {
     const editMode = args.edit?.mode;
     const inpaint = !!args.edit;
     const outpaint = editMode === "outpaint";
-    const requestedAspectRatio =
-      args.aspect_ratio ??
-      (args.orientation ? { portrait: "2:3", landscape: "3:2", square: "1:1" }[args.orientation] : null);
-    let aspectRatio = requestedAspectRatio ?? "1:1";
+    let aspectRatio: string = args.aspect_ratio ?? "1:1";
     const maskPrompt = args.edit?.target ?? (outpaint ? "main foreground object" : null);
     const inpaintPreset = args.edit?.preset;
     const inpaintMode = editMode === "inpaint" ? "normal" : editMode;
@@ -567,7 +560,7 @@ export class GenerateImageTool extends BaseTool {
       const executionProvider = creds.provider;
       const referenceImages = await this.resolveReferences(references, context, inpaint ? "edit" : "standard");
       if (!Array.isArray(referenceImages)) return referenceImages;
-      if (inpaint && !requestedAspectRatio && referenceImages.length > 0) {
+      if (inpaint && !args.aspect_ratio && referenceImages.length > 0) {
         const referenceAspectRatio = await this.inferReferenceImageAspectRatio(referenceImages[0]);
         if (referenceAspectRatio) {
           aspectRatio = referenceAspectRatio;

@@ -155,7 +155,9 @@ export async function executeNaiImage(
   const userDiscId = context.userId || context.message?.author.id;
   if (!userDiscId)
     return { success: false, error: localizer(context.locale, "tools.generate_image_nai.model_not_configured") };
-  const { prompt, orientation = "portrait", characters = [], artist: artistRaw, location: locationRaw, edit } = args;
+  const { prompt, aspect_ratio = "2:3", characters = [], artist: artistRaw, location: locationRaw, edit } = args;
+  const [width, height] = aspect_ratio.split(":").map(Number);
+  const orientation = width === height ? "square" : width > height ? "landscape" : "portrait";
   const messageId = edit?.media_id;
   const editTarget = edit?.target;
   const isInpaintMode = Boolean(edit);

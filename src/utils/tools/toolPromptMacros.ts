@@ -290,7 +290,7 @@ async function loadToolPromptMacroAvailability(
         deliberateToolAllowedNames,
       });
       if (variant) {
-        if (variant.name === "generate_image" && variant.parameters.properties.orientation)
+        if (variant.name === "generate_image" && variant.parameters.properties.artist)
           filteredAvailableToolNames.add("generate_image_nai");
         for (const name of getAvailableToolSelectors(variant)) filteredAvailableToolNames.add(name);
       }

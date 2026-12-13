@@ -166,7 +166,6 @@ describe("hidden image planning credentials", () => {
         presetLabel: "Portrait",
         presetInstruction: "Portrait",
         aspectRatio: "1:1",
-        naiOrientation: "square",
       };
       const result = await runHiddenImageTurn(params);
       expect(result.success).toBe(true);

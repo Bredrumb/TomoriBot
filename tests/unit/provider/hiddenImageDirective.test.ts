@@ -5,7 +5,6 @@ const BASE = {
   presetLabel: "Character Focus",
   presetInstruction: "Frame the main character.",
   aspectRatio: "3:4",
-  naiOrientation: "portrait",
 } as const;
 
 describe("buildHiddenImageDirective", () => {
