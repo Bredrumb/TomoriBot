@@ -11,6 +11,11 @@ import { persona as brattyEs419 } from "./bratty/es-419";
 import { persona as brattyZhTw } from "./bratty/zh-TW";
 import { persona as mesugakiEn } from "./mesugaki/en-US";
 import { persona as mesugakiJa } from "./mesugaki/ja";
+import { persona as mesugakiPtBr } from "@/db/seed/catalog/personas/mesugaki/pt-BR";
+import { persona as mesugakiEs419 } from "@/db/seed/catalog/personas/mesugaki/es-419";
+import { persona as mesugakiZhTw } from "@/db/seed/catalog/personas/mesugaki/zh-TW";
+import { persona as mesugakiVi } from "@/db/seed/catalog/personas/mesugaki/vi";
+import { persona as mesugakiZhCn } from "@/db/seed/catalog/personas/mesugaki/zh-CN";
 import { persona as gloomyEn } from "./gloomy/en-US";
 import { persona as gloomyJa } from "./gloomy/ja";
 import { persona as gloomyPtBr } from "./gloomy/pt-BR";
@@ -56,37 +61,42 @@ export const personaSections: CatalogSection<PersonaInput>[] = [
   // The メスガキトモリ label moves from 716/ja to 256/ja, so the renamed row must seed first:
   // persona_preset_name is globally unique and rows apply in this order.
   { comment: "Tomori-chan (Japanese)", rows: [brattyJa] },
-  { comment: "オボニャ (Japanese)", rows: [mesugakiJa] },
+  { comment: "スーゼル (Japanese)", rows: [mesugakiJa] },
   { comment: "Tomori-san (Japanese)", rows: [gloomyJa] },
   { comment: "Shy Tomori (Lilya) Japanese Version", rows: [shyJa] },
   { comment: "ネリネ（廃盤モデル）(Japanese)", rows: [nerineJa] },
   { comment: "Unhinged Tomori (Japanese)", rows: [lockeJa] },
   { comment: "Tomori-kun (Brazilian Portuguese)", rows: [defaultPtBr] },
   { comment: "Tomori-chan (Brazilian Portuguese)", rows: [brattyPtBr] },
+  { comment: "Overlord Tomori (Brazilian Portuguese)", rows: [mesugakiPtBr] },
   { comment: "Tomori-san (Brazilian Portuguese)", rows: [gloomyPtBr] },
   { comment: "Shy Tomori (Lilya) Brazilian Portuguese Version", rows: [shyPtBr] },
   { comment: "Loyal Tomori (Brazilian Portuguese)", rows: [nerinePtBr] },
   { comment: "Unhinged Tomori (Brazilian Portuguese)", rows: [lockePtBr] },
   { comment: "Tomori-kun (Latin American Spanish)", rows: [defaultEs419] },
   { comment: "Tomori-chan (Latin American Spanish)", rows: [brattyEs419] },
+  { comment: "Overlord Tomori (Latin American Spanish)", rows: [mesugakiEs419] },
   { comment: "Tomori-san (Latin American Spanish)", rows: [gloomyEs419] },
   { comment: "Shy Tomori (Lilya) Latin American Spanish Version", rows: [shyEs419] },
   { comment: "Loyal Tomori (Latin American Spanish)", rows: [nerineEs419] },
   { comment: "Unhinged Tomori (Latin American Spanish)", rows: [lockeEs419] },
   { comment: "Tomori-kun (Traditional Chinese)", rows: [defaultZhTw] },
   { comment: "Tomori-chan (Traditional Chinese)", rows: [brattyZhTw] },
+  { comment: "Overlord Tomori (Traditional Chinese)", rows: [mesugakiZhTw] },
   { comment: "Tomori-san (Traditional Chinese)", rows: [gloomyZhTw] },
   { comment: "Shy Tomori (Lilya) Traditional Chinese Version", rows: [shyZhTw] },
   { comment: "Loyal Tomori (Traditional Chinese)", rows: [nerineZhTw] },
   { comment: "Unhinged Tomori (Traditional Chinese)", rows: [lockeZhTw] },
   { comment: "Tomori-kun (Vietnamese)", rows: [defaultVi] },
   { comment: "Tomori-chan (Vietnamese)", rows: [brattyVi] },
+  { comment: "Overlord Tomori (Vietnamese)", rows: [mesugakiVi] },
   { comment: "Tomori-san (Vietnamese)", rows: [gloomyVi] },
   { comment: "Shy Tomori (Lilya) Vietnamese Version", rows: [shyVi] },
   { comment: "Loyal Tomori (Vietnamese)", rows: [nerineVi] },
   { comment: "Unhinged Tomori (Vietnamese)", rows: [lockeVi] },
   { comment: "Tomori-kun (Simplified Chinese)", rows: [defaultZhCn] },
   { comment: "Tomori-chan (Simplified Chinese)", rows: [brattyZhCn] },
+  { comment: "Overlord Tomori (Simplified Chinese)", rows: [mesugakiZhCn] },
   { comment: "Tomori-san (Simplified Chinese)", rows: [gloomyZhCn] },
   { comment: "Shy Tomori (Lilya) Simplified Chinese Version", rows: [shyZhCn] },
   { comment: "Loyal Tomori (Simplified Chinese)", rows: [nerineZhCn] },
