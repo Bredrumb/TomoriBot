@@ -252,6 +252,7 @@ export default {
         source_persona_design_label: `使用人格的語音設計`,
         source_elevenlabs_label: `使用人格的 ElevenLabs 語音`,
         direction_label: `語氣指示（選填）`,
+        zonos_direction_description: `使用Zonos時，請輸入下方其中一種情緒。留空則使用一般語氣。`,
         direction_description: `只有在選用「語音設計」來源時才會使用；塑造語氣，但不會唸出來`,
         direction_placeholder: `例如：聽起來想睡又小聲、快哭出來、開朗又愛鬧`,
         transcript_label: `參考逐字稿（選填）`,

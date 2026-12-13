@@ -121,6 +121,8 @@ ElevenLabs cũng có thể đọc mẫu giọng đã lưu của persona. Gán m�
 
 Máy chủ giọng nói tương thích OpenAI có thể cung cấp giọng theo tên. Chọn endpoint đã đăng ký trong vị trí `TTS (Sao chép giọng đọc)`, rồi nhập tên giọng của máy chủ trong `/config` > `Persona` > `Giọng nói`.
 
+Với ZONOS3-Mini, chọn `openai-compatible-tts` trong `/providers`. TomoriBot nhận diện máy chủ khi bạn lưu kết nối. Bạn có thể đặt bất kỳ tên nào cho model giọng nói. Chọn mẫu tham chiếu trong `/config` > `Persona` > `Giọng nói`. TomoriBot đăng ký clip khi dùng lần đầu và dùng lại giọng đó cho các yêu cầu sau. Xem [hướng dẫn thiết lập ZONOS3-Mini](/self-hosting/local-endpoints/text-to-speech/zonos3-mini/). Cuộc gọi stream PCM từ ZONOS, còn tin nhắn thoại dùng WAV.
+
 ### Các engine clone giọng nói cục bộ (self-hosted)
 
 Trên các phiên bản self-hosting, bạn có thể chạy máy chủ sao chép giọng nói cục bộ. Quy trình làm việc: khởi động máy chủ, đăng ký kết nối và model của nó trong `/providers`, chọn nó trong `/providers`, rồi chọn **+ Thêm mẫu giọng** trong danh sách giọng dưới `/config` > `Persona` > `Giọng nói` để tải lên mẫu tham chiếu và gán cho persona đó trong một bước, hoặc quản lý toàn bộ thư viện dưới `/config` > `Model` > `Tham số & Giọng đọc TTS`. Mọi định dạng âm thanh đều được chấp nhận (tự động chuyển đổi sang WAV đơn âm); các clip dài 10 đến 20 giây không có nhạc nền là hiệu quả nhất.

@@ -228,7 +228,10 @@ export default {
       voice_page_provider_value: `Giọng ElevenLabs: {name}`,
       voice_page_server_voice_value: `Tên giọng: {name}`,
       live_voice_title: `Giọng Live`,
-      live_voice_browser: `[Nghe thử giọng Gemini Live trong Google AI Studio](https://aistudio.google.com/live?model=gemini-4-live)`,
+      live_voice_scope: "Cuộc gọi Gemini Live một đối một dùng giọng cài sẵn của persona chính.",
+      live_voice_default_value: "Giọng mặc định của Google",
+      live_voice_browser:
+        "Với `/voice join mode:live`, Gemini nghe bạn nói và trả lời trực tiếp trong vai persona chính. Thiết kế giọng đọc và sao chép giọng đọc dùng để tạo tin nhắn thoại và đọc lời đáp trong cuộc gọi ở chế độ Mặc định hoặc Tối giản.\n\n1. Mở [Gemini Live trong Google AI Studio](https://aistudio.google.com/live?model=gemini-4-live).\n2. Mở danh sách giọng, nghe thử rồi ghi lại tên giọng bạn thích.\n3. Quay lại Discord, nhập tên (ví dụ `Kore`) và gửi. Bạn có thể nhập chữ thường. Giọng mới sẽ được dùng từ cuộc gọi Live tiếp theo.",
       live_voice_label: `Tên preset`,
       live_voice_help: `Để trống để dùng giọng Gemini Live mặc định.`,
       live_voice_saved: `Các cuộc gọi Live mới sẽ dùng {name}.`,

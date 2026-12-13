@@ -1,14 +1,17 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, spyOn } from "bun:test";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
   addVoiceSample,
+  addVoiceSampleAudio,
   SPEECH_SAMPLE_MAX_DURATION_SECS,
   SPEECH_SAMPLE_MAX_MB,
   type VoiceSampleAddDependencies,
 } from "@/utils/speech/voiceSampleAddOperation";
+import * as voiceStorage from "@/utils/storage/voiceSampleStorage";
+import { createSpeechWav } from "../../helpers/speechAudio";
 
 const MODULE_PATH = resolve(import.meta.dir, "..", "..", "..", "src", "utils", "speech", "voiceSampleAddOperation.ts");
 
@@ -26,13 +29,14 @@ function makeDeps(durationSecs: number): { deps: VoiceSampleAddDependencies; wri
       },
       storeVoiceSample: async () => {
         writes.push("store");
-        return "data/voice-samples/7.wav";
+        return "data/voice-samples/1/7.wav";
       },
       updateVoiceSamplePath: async () => {
         writes.push("update-path");
       },
       deleteVoiceSample: async () => {
         writes.push("delete");
+        return false;
       },
     },
   };
@@ -85,6 +89,35 @@ describe("voice sample duration cap", () => {
 
     expect(result).toEqual({ status: "too-large" });
   });
+});
+
+it.each([
+  "attachment",
+  "import",
+] as const)("removes a staged %s WAV when publication and row cleanup fail", async (source) => {
+  const { deps } = makeDeps(0.2);
+  const unavailable = async (): Promise<never> => {
+    throw new Error("Database unavailable");
+  };
+  deps.updateVoiceSamplePath = unavailable;
+  deps.deleteVoiceSample = unavailable;
+  const deleteAudio = spyOn(voiceStorage, "deleteStoredVoiceSample").mockResolvedValue(true);
+  try {
+    const result = await addVoiceSampleAudio(
+      {
+        serverId: 1,
+        sampleName: "Mirri",
+        refText: null,
+        clips: [{ buffer: createSpeechWav(), contentType: "audio/wav" }],
+      },
+      source === "import" ? unavailable : undefined,
+      deps,
+    );
+    expect(result.status).toBe("write-failed");
+    expect(deleteAudio).toHaveBeenCalledWith("data/voice-samples/1/7.wav");
+  } finally {
+    deleteAudio.mockRestore();
+  }
 });
 
 // Tests run in a child process because the duration cap env var is read once at module load, so in-process assignment

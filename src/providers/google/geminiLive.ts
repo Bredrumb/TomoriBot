@@ -80,10 +80,7 @@ export interface GeminiLiveCredential {
   userId: number | null;
 }
 
-export async function resolveLiveCredential(
-  serverId: number,
-  userId: number | null,
-): Promise<GeminiLiveCredential | null> {
+async function loadLiveCredential(serverId: number, userId: number | null) {
   const [personal, policy] = await Promise.all([
     userId === null ? null : llmProviderRepo.loadUserSavedProviderConfig(userId, "google"),
     loadSpeechRoutingPolicy(serverId, userId),
@@ -94,11 +91,28 @@ export async function resolveLiveCredential(
     : policy.serverAllowed && policy.fallbackEnabled
       ? await llmProviderRepo.loadSavedProviderConfig(serverId, "google")
       : null;
-  if (!saved?.api_key) return null;
+  if (!saved?.api_key?.length) return null;
   return {
-    apiKey: await decryptApiKey(saved.api_key, saved.key_version),
     ciphertext: saved.api_key,
-    source: usePersonal ? "personal" : "server",
+    keyVersion: saved.key_version,
+    source: usePersonal ? ("personal" as const) : ("server" as const),
+  };
+}
+
+export async function hasLiveCredential(serverId: number, userId: number | null): Promise<boolean> {
+  return (await loadLiveCredential(serverId, userId)) !== null;
+}
+
+export async function resolveLiveCredential(
+  serverId: number,
+  userId: number | null,
+): Promise<GeminiLiveCredential | null> {
+  const saved = await loadLiveCredential(serverId, userId);
+  if (!saved) return null;
+  return {
+    apiKey: await decryptApiKey(saved.ciphertext, saved.keyVersion),
+    ciphertext: saved.ciphertext,
+    source: saved.source,
     serverId,
     userId,
   };

@@ -163,7 +163,6 @@ export interface StreamContext {
   suppressTextOutput?: boolean;
   providerProbe?: { onText?: (chunk: string) => void };
 
-  // Fed each delivered text chunk as it arrives, so a spoken reply plays its first clause before the turn finishes.
   spokenTextTap?: (chunk: string, final?: boolean) => string;
   canPublishSpokenText?: () => Promise<boolean>;
 

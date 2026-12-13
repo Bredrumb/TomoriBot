@@ -3,6 +3,7 @@ import type {
   CustomEndpointCapability,
   CustomEndpointConnectionRow,
   CustomEndpointRow,
+  SpeechEndpointDiscovery,
   PersonalProviderCapability,
   SavedProviderConfigUpsert,
   SavedProviderConfigRow,
@@ -12,7 +13,8 @@ import type {
   UserSavedProviderConfigRow,
   ErrorContext,
 } from "@/types/db/schema";
-import { log } from "@/utils/misc/logger";
+import { z } from "zod";
+import { containsCredential, log } from "@/utils/misc/logger";
 import { invalidateTomoriStateCache } from "@/utils/cache/tomoriStateCache";
 import { forgetCachedLlm } from "@/utils/cache/llmCacheStore";
 import { configRepository, llmModelRepo, llmProviderRepo } from "@/utils/db/repositories";
@@ -41,6 +43,7 @@ import { resolveLogitBiasEntriesForLlm } from "@/utils/provider/logitBiasResolve
 import { decryptApiKey, encryptApiKey } from "@/utils/security/crypto";
 import { getEndpointRemotePolicy } from "@/utils/security/remoteUrlSecurity";
 import { fetchUserRemoteUrl, RemoteUrlPolicyError } from "@/utils/security/userRemoteFetch";
+import { readBoundedResponse, ResponseSizeError } from "@/utils/security/boundedResponse";
 
 type RegistrationScope =
   | {
@@ -738,11 +741,108 @@ export async function resolveCustomTextEndpointTarget(tomoriState: TomoriState):
   };
 }
 
+type EndpointReachability =
+  | { ok: true; speech?: SpeechEndpointDiscovery }
+  | { ok: false; reason: string; credentialsWithheld?: true };
+
+const genericSpeech = {
+  ok: true,
+  speech: { zonos_model: null, zonos_mood_steering: false, zonos_reference_helper: false },
+} as const;
+const zonosMoodBundle = z.object({
+  sets: z.object({ mood: z.object({ modes: z.array(z.string()) }) }),
+  directions: z.object({ "mood.valence": z.object({}), "mood.arousal": z.object({}) }),
+});
+
+async function readSpeechDiscoveryJson(response: Response, signal: AbortSignal): Promise<unknown> {
+  try {
+    return JSON.parse((await readBoundedResponse(response, 256 * 1024, signal)).toString());
+  } catch (error) {
+    if (error instanceof SyntaxError || error instanceof ResponseSizeError) return null;
+    throw error;
+  }
+}
+
+async function probeOpenAICompatibleSpeech(
+  baseUrl: string,
+  headers: Record<string, string>,
+): Promise<EndpointReachability> {
+  const root = baseUrl.replace(/\/v1$/i, "");
+  const signal = AbortSignal.timeout(10_000);
+  const get = (url: string) => fetchUserRemoteUrl(url, { headers, signal }, getEndpointRemotePolicy());
+  const models = await get(`${root}/v1/models`);
+  if (models.ok) {
+    const list = z.object({ data: z.array(z.unknown()) }).safeParse(await readSpeechDiscoveryJson(models, signal));
+    if (list.success) {
+      const model = z
+        .tuple([z.object({ id: z.string().trim().min(1).max(256), owned_by: z.literal("zyphra") })])
+        .safeParse(list.data.data);
+      if (!model.success || containsCredential(model.data[0].id)) return genericSpeech;
+      const capabilities = await get(`${root}/v2/capabilities`);
+      if (capabilities.ok) {
+        const speaker = z
+          .object({
+            speaker_enabled: z.literal(true),
+            speaker_audio_upload: z.boolean(),
+            speaker_modes: z.array(z.string()).optional(),
+          })
+          .safeParse(await readSpeechDiscoveryJson(capabilities, signal));
+        if (!speaker.success) return genericSpeech;
+        const supportsReference = speaker.data.speaker_modes?.includes("reference");
+        if (!speaker.data.speaker_audio_upload && !supportsReference) return genericSpeech;
+        const controls = await get(`${root}/v2/controls`);
+        let moodSteering = false;
+        if (controls.ok) {
+          const bundle = zonosMoodBundle.safeParse(await readSpeechDiscoveryJson(controls, signal));
+          moodSteering =
+            bundle.success && ["embedding", "reference"].every((mode) => bundle.data.sets.mood.modes.includes(mode));
+        } else {
+          await controls.body?.cancel();
+        }
+        let referenceHelper = false;
+        if (supportsReference) {
+          try {
+            const helper = await fetchUserRemoteUrl(
+              `${root}/tomori/zonos/v1`,
+              { headers, signal, redirect: "error" },
+              getEndpointRemotePolicy(),
+            );
+            if (helper.ok) {
+              referenceHelper = z
+                .object({ protocol: z.literal("zonos-reference-v1") })
+                .safeParse(await readSpeechDiscoveryJson(helper, signal)).success;
+            } else await helper.body?.cancel();
+          } catch {
+            log.warn("Optional Zonos reference helper discovery failed");
+          }
+        }
+        if (!speaker.data.speaker_audio_upload && !referenceHelper) return genericSpeech;
+        return {
+          ok: true,
+          speech: {
+            zonos_model: model.data[0].id,
+            zonos_mood_steering: moodSteering,
+            zonos_reference_helper: referenceHelper,
+          },
+        };
+      }
+      await capabilities.body?.cancel();
+      if (capabilities.status === 404 || capabilities.status === 405) return genericSpeech;
+      return { ok: false, reason: `HTTP ${capabilities.status} ${capabilities.statusText}` };
+    }
+  } else {
+    await models.body?.cancel();
+  }
+  const health = await get(`${baseUrl}/health`);
+  await health.body?.cancel();
+  return health.ok ? genericSpeech : { ok: false, reason: `HTTP ${health.status} ${health.statusText}` };
+}
+
 export async function validateCustomEndpointReachability(params: {
   apiStyle: CustomEndpointApiStyle;
   endpointUrl: string;
   apiKey?: string | null;
-}): Promise<{ ok: true } | { ok: false; reason: string; credentialsWithheld?: true }> {
+}): Promise<EndpointReachability> {
   const headers: Record<string, string> = {};
   if (params.apiKey?.trim()) {
     headers.Authorization = `Bearer ${params.apiKey.trim()}`;
@@ -758,12 +858,10 @@ export async function validateCustomEndpointReachability(params: {
       return response.ok ? { ok: true } : { ok: false, reason: `HTTP ${response.status} ${response.statusText}` };
     }
 
+    if (params.apiStyle === "openai-compatible-tts") return await probeOpenAICompatibleSpeech(baseUrl, headers);
+
     // These speech and transcription servers expose /health at the root, outside the versioned API path.
-    if (
-      params.apiStyle === "tts-clone" ||
-      params.apiStyle === "openai-compatible-tts" ||
-      params.apiStyle === "parakeet-transcription"
-    ) {
+    if (params.apiStyle === "tts-clone" || params.apiStyle === "parakeet-transcription") {
       const response = await fetchUserRemoteUrl(`${baseUrl}/health`, { headers }, fetchOptions);
       return response.ok ? { ok: true } : { ok: false, reason: `HTTP ${response.status} ${response.statusText}` };
     }

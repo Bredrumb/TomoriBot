@@ -138,7 +138,6 @@ describe("voice audio helpers", () => {
   });
 
   it("encodes a tone that decodes back as that tone rather than as static", () => {
-    // White noise has energy too, so correlation must distinguish the input tone from static.
     const frames = encodeVoicePcmToOpusFrames(sineStereoPcm(960 * 25));
     const decoded = decodeOpusFramesToMonoPcm(frames);
 
@@ -168,14 +167,12 @@ describe("voice audio helpers", () => {
     const decoded = decodeOpusFramesToMonoPcm(frames);
     expect(decoded.length).toBe(960 * 5);
 
-    // Lossy coding changes the waveform, so assert signal presence rather than exact samples.
     let energy = 0;
     for (const sample of decoded) energy += sample * sample;
     expect(energy / decoded.length).toBeGreaterThan(1_000_000);
   });
 
   it("keeps every frame's audio in order instead of letting later frames overwrite earlier ones", () => {
-    // A silent final frame exposes sample-index resets that overwrite earlier decoded audio.
     const loud = sineStereoPcm(960 * 3);
     const quiet = new Int16Array(960 * 2 * 2);
     const frames = encodeVoicePcmToOpusFrames(Int16Array.from([...loud, ...quiet]));
@@ -194,7 +191,6 @@ describe("voice audio helpers", () => {
   });
 
   it("decodes mono packets (Discord mobile) through the stereo receive decoder", async () => {
-    // Discord mobile transmits mono, so the stereo receive decoder must upmix it.
     const OpusScript = (await import("opusscript")).default;
     const encoder = new OpusScript(48000, 1, OpusScript.Application.VOIP);
     const frames: Buffer[] = [];

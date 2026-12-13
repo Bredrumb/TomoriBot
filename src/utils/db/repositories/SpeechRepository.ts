@@ -13,10 +13,10 @@ import { customEndpointSchema, voiceSampleSchema } from "@/types/db/schema";
 import { invalidateTomoriStateCache } from "@/utils/cache/tomoriStateCacheStore";
 import { sql } from "@/utils/db/client";
 import { log } from "@/utils/misc/logger";
-import { deleteStoredVoiceSample } from "@/utils/storage/voiceSampleStorage";
+import { deleteStoredVoiceSample, writeZonosReference } from "@/utils/storage/voiceSampleStorage";
 import { supportsSpeechMode, type VoiceSourceMode } from "@/utils/speech/voiceSourceCapabilities";
 import type {} from "./IRepository";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 
 export type EndpointCredentialRow = {
   api_key: Buffer;
@@ -694,6 +694,7 @@ export async function loadActiveEndpoint(
         ce.model_ref_id,
         ce.num_ctx,
         cec.requires_auth,
+        cec.behavior,
         ce.extra_config,
         ce.has_tools,
         ce.sees_images,
@@ -824,6 +825,63 @@ export async function loadVoiceSamples(serverId: number): Promise<VoiceSampleRow
   }
 }
 
+export async function saveZonosReference(
+  serverId: number,
+  sampleId: number,
+  path: string,
+  scope: string,
+  data: Buffer,
+): Promise<boolean> {
+  if (/^https?:\/\//i.test(path)) {
+    // Commit the cleanup marker before writing the object so a failed transaction cannot hide a cloud reference.
+    await sql`UPDATE voice_samples SET has_zonos_references = TRUE
+      WHERE server_id = ${serverId} AND sample_id = ${sampleId} AND file_path = ${path} AND NOT has_zonos_references`;
+  }
+  return sql.begin(async (tx) => {
+    const [sample] =
+      await tx`SELECT 1 FROM voice_samples WHERE server_id = ${serverId} AND sample_id = ${sampleId} AND file_path = ${path} FOR SHARE`;
+    if (!sample) return false;
+    await writeZonosReference(path, scope, data);
+    return true;
+  });
+}
+
+export interface ZonosSampleSpeaker {
+  speaker_id: string;
+  session_id: string;
+  speaker_mode: "reference" | "embedding" | null;
+}
+
+export async function resolveZonosSampleSpeaker(
+  serverId: number,
+  sampleId: number,
+  connectionId: number,
+  endpointKey: string,
+  expiredSpeaker: string | undefined,
+  register: (path: string, sessionId: string, tx: SQL) => Promise<Omit<ZonosSampleSpeaker, "session_id">>,
+): Promise<ZonosSampleSpeaker | null> {
+  return sql.begin(async (tx) => {
+    const [sample] = await tx`SELECT file_path FROM voice_samples
+      WHERE server_id = ${serverId} AND sample_id = ${sampleId} AND file_path <> '' FOR SHARE`;
+    if (!sample) return null;
+    await tx`SELECT pg_advisory_xact_lock(${connectionId}::int, ${sampleId}::int)`;
+    const [saved] = await tx<
+      ZonosSampleSpeaker[]
+    >`SELECT session_id, speaker_id, speaker_mode FROM zonos_sample_speakers
+      WHERE sample_id = ${sampleId} AND connection_id = ${connectionId} AND endpoint_key = ${endpointKey}`;
+    if (saved && saved.speaker_id !== expiredSpeaker) {
+      return saved;
+    }
+    const sessionId = saved?.session_id ?? randomUUID();
+    const speaker = await register(sample.file_path, sessionId, tx);
+    await tx`INSERT INTO zonos_sample_speakers (sample_id, connection_id, endpoint_key, session_id, speaker_id, speaker_mode)
+      VALUES (${sampleId}, ${connectionId}, ${endpointKey}, ${sessionId}, ${speaker.speaker_id}, ${speaker.speaker_mode})
+      ON CONFLICT (sample_id, connection_id) DO UPDATE SET endpoint_key = EXCLUDED.endpoint_key,
+        session_id = EXCLUDED.session_id, speaker_id = EXCLUDED.speaker_id, speaker_mode = EXCLUDED.speaker_mode`;
+    return { ...speaker, session_id: sessionId };
+  });
+}
+
 export async function loadVoiceSampleById(sampleId: number): Promise<VoiceSampleRow | null> {
   try {
     const rows = await sql`
@@ -863,19 +921,25 @@ export async function updateVoiceSamplePath(sampleId: number, filePath: string):
   await sql`UPDATE voice_samples SET file_path = ${filePath} WHERE sample_id = ${sampleId}`;
 }
 
-export async function deleteVoiceSample(sampleId: number): Promise<void> {
-  const bindingIds = await sql.begin(async (tx) => {
-    await tx`SELECT 1 FROM voice_samples WHERE sample_id = ${sampleId} FOR UPDATE`;
+export async function deleteVoiceSample(sampleId: number): Promise<boolean> {
+  const { bindingIds, hasZonosReferences } = await sql.begin(async (tx) => {
+    const [sample] = await tx<{ has_zonos_references: boolean }[]>`
+      SELECT has_zonos_references FROM voice_samples WHERE sample_id = ${sampleId} FOR UPDATE
+    `;
     const bindings = await tx<{ speech_voice_binding_id: number }[]>`
       SELECT speech_voice_binding_id FROM speech_voice_bindings WHERE sample_id = ${sampleId}
     `;
     await tx`DELETE FROM voice_samples WHERE sample_id = ${sampleId}`;
-    return bindings.map((binding) => binding.speech_voice_binding_id);
+    return {
+      bindingIds: bindings.map((binding) => binding.speech_voice_binding_id),
+      hasZonosReferences: sample?.has_zonos_references ?? false,
+    };
   });
   if (bindingIds.length)
     await cleanupElevenLabsVoiceBindings({ bindingIds }).catch((error: unknown) =>
       log.error("ElevenLabs sample cleanup failed", error, { metadata: { sampleId } }),
     );
+  return hasZonosReferences;
 }
 
 export async function countPersonaVoiceSampleRefs(serverId: number, sampleId: number): Promise<number> {
@@ -946,13 +1010,12 @@ export async function removeVoiceSample(
   deps: VoiceSampleRemovalDeps = DEFAULT_REMOVAL_DEPS,
 ): Promise<VoiceSampleRemovalResult> {
   await deps.clearRefs(serverId, sampleId);
-  await deps.deleteRow(sampleId);
+  const hasZonosReferences = await deps.deleteRow(sampleId);
 
   deps.invalidateCache(serverDiscId);
 
   try {
-    await deps.deleteStoredFile(filePath);
-    return { storedFileRemoved: true };
+    return { storedFileRemoved: await deps.deleteStoredFile(filePath, hasZonosReferences) };
   } catch (error) {
     log.error(`SpeechRepository.removeVoiceSample: stored file cleanup failed for sample ${sampleId}`, error);
     return { storedFileRemoved: false };

@@ -517,10 +517,10 @@ export async function joinGeminiLiveRoom(
         ? "commands.voice.join.live_notice_server"
         : "commands.voice.join.live_notice_personal",
     );
+    const leaveHint = localizer(locale, "commands.voice.join.leave_hint");
+    const reportHint = diagnostics ? `\n\n- ${localizer(locale, "commands.voice.diagnostics.join_notice")}` : "";
     await room.send({
-      content: diagnostics
-        ? [notice, localizer(locale, "commands.voice.diagnostics.join_notice", { room: `<#${room.id}>` })].join("\n")
-        : notice,
+      content: `${notice} ${leaveHint}${reportHint}`,
       allowedMentions: { parse: [] },
     });
     if (!canListen() || !isVoiceRoomReady(call)) return ["setup_changed"];

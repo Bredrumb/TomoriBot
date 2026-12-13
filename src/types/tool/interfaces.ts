@@ -134,7 +134,6 @@ export interface StreamingContext {
   // The generation turn retries an interrupted stream on the same key when set, so its error stays unsurfaced.
   retryStreamInterruption?: boolean;
   disableAllTools?: boolean;
-  // The reply is played through a voice channel, so the turn drops media nobody can perceive and caps its output.
   spokenTurn?: SpokenTurn;
   voiceRelay?: import("@/utils/voice/voiceRelay").VoiceRelay;
   deliberateToolAllowedNames?: string[];

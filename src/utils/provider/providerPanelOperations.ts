@@ -47,6 +47,7 @@ import {
   type CustomEndpointConnectionsReadResult,
   type SavedProviderConfigsReadResult,
   type VramHandoffChange,
+  type SpeechDiscovery,
 } from "@/utils/db/repositories/LlmProviderRepository";
 import { detectVramHandoffBackend } from "@/utils/provider/textModelComfyUiHandoff";
 import { toolRepository, type BraveApiKeyStatusReadResult } from "@/utils/db/repositories/ToolRepository";
@@ -1308,6 +1309,7 @@ export async function addCustomEndpointConnection(
         apiStyle: input.apiStyle,
         endpointUrl,
         requiresAuth: authToken.length > 0,
+        speechDiscovery: reachable.speech,
       });
       if (!connectionId) throw new Error("Custom endpoint capability connection could not be saved");
       createdConnectionIds.push(connectionId);
@@ -2060,19 +2062,16 @@ async function editServerEndpoint(input: EditEndpointInput): Promise<EditEndpoin
     input.unloadDuringComfyUi !== undefined &&
     textConnections.length > 0 &&
     (input.unloadDuringComfyUi !== handoffEnabled || (input.unloadDuringComfyUi && Boolean(changesUrl)));
-  if (!changesUrl && !changesLabel && !authToken && !changesHandoff) {
-    return { status: "unchanged", entryId: input.entryId };
-  }
-
-  if (changesUrl) {
-    for (const connection of group) {
+  let speechDiscovery: SpeechDiscovery | undefined;
+  for (const connection of group) {
+    if (changesUrl || connection.api_style === "openai-compatible-tts") {
       const credential = authToken
         ? { apiKey: authToken, usageContext: undefined }
         : await loadCustomConnectionCredential(connection);
       const reachable = await withProviderUsageContext(credential?.usageContext, () =>
         validateCustomEndpointReachability({
           apiStyle: connection.api_style,
-          endpointUrl,
+          endpointUrl: endpointUrl || connection.endpoint_url,
           apiKey: credential?.apiKey,
         }),
       );
@@ -2086,7 +2085,19 @@ async function editServerEndpoint(input: EditEndpointInput): Promise<EditEndpoin
           credentialsWithheld: reachable.credentialsWithheld === true,
         };
       }
+      if (
+        reachable.speech &&
+        (changesUrl ||
+          reachable.speech.zonos_model !== connection.behavior?.zonos_model ||
+          reachable.speech.zonos_mood_steering !== connection.behavior?.zonos_mood_steering ||
+          Boolean(reachable.speech.zonos_reference_helper) !== Boolean(connection.behavior?.zonos_reference_helper))
+      ) {
+        speechDiscovery = { url: endpointUrl || connection.endpoint_url, behavior: reachable.speech };
+      }
     }
+  }
+  if (!changesUrl && !changesLabel && !authToken && !changesHandoff && !speechDiscovery) {
+    return { status: "unchanged", entryId: input.entryId };
   }
 
   let vramHandoff: VramHandoffChange | undefined;
@@ -2120,6 +2131,7 @@ async function editServerEndpoint(input: EditEndpointInput): Promise<EditEndpoin
     encryptedApiKey: encryption?.encrypted ?? undefined,
     keyVersion: encryption?.version,
     vramHandoff,
+    speechDiscovery,
   };
   const updated = personal
     ? await llmProviderRepo.updateUserCustomEndpointConnectionGroup({ userId: ownerId, ...update })

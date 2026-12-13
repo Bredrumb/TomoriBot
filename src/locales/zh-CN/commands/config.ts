@@ -203,7 +203,10 @@ export default {
       voice_page_provider_value: `ElevenLabs 语音：{name}`,
       voice_page_server_voice_value: `语音名称：{name}`,
       live_voice_title: `实时语音`,
-      live_voice_browser: `[在Google AI Studio中试听Gemini Live语音](https://aistudio.google.com/live?model=gemini-4-live)`,
+      live_voice_scope: "Gemini Live 一对一通话使用主人格的预设语音。",
+      live_voice_default_value: "Google 默认语音",
+      live_voice_browser:
+        "使用 `/voice join mode:live` 时，Gemini 会听你说话，并以主人格的身份直接回答。语音设计和声音克隆用于合成语音消息，以及默认和精简模式下的通话回复。\n\n1. 在 [Google AI Studio 中打开 Gemini Live](https://aistudio.google.com/live?model=gemini-4-live)。\n2. 打开语音列表，试听后记下喜欢的预设名称。\n3. 回到 Discord，输入名称（例如 `Kore`）并提交。名称可以用小写。下次 Live 通话时生效。",
       live_voice_label: `预设集名称`,
       live_voice_help: `留空则使用默认的Gemini Live语音。`,
       live_voice_saved: `新的Live通话将使用 {name}。`,

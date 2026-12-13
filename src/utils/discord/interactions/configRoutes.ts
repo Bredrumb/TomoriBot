@@ -537,7 +537,7 @@ const defaultDependencies: ConfigRouteDependencies = {
   getPersonaAvatarReferenceData: resolvePersonaPanelAvatarReference,
   getPersonaCharacterReferenceData: resolvePersonaPanelCharacterReference,
   loadPersonaMemoryView: loadConfigPersonaMemoryView,
-  loadPersonaVoiceView: (state) => loadConfigPersonaVoiceView(state),
+  loadPersonaVoiceView: loadConfigPersonaVoiceView,
   importElevenLabsVoice,
   loadElevenLabsImportChoices,
   resolveRegisteredElevenLabsTarget: (serverId) =>

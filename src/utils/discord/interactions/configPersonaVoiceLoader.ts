@@ -1,3 +1,5 @@
+import { hasLiveCredential } from "@/providers/google/geminiLive";
+import { isZonosEndpoint } from "@/utils/speech/voiceSourceCapabilities";
 import type { CustomEndpointRow, SpeechModelRow } from "@/types/db/schema";
 import { resolveVoiceSourceCandidates } from "@/utils/speech/voiceSourceResolution";
 import type { CustomEndpointApiStyle, TomoriState, VoiceSampleRow } from "@/types/db/schema";
@@ -20,9 +22,11 @@ type ConfigPersonaVoiceSampleView = Pick<VoiceSampleRow, "sample_id" | "name" | 
 export interface ConfigPersonaVoiceView {
   capability: ConfigPersonaVoiceCapabilityView;
   samples: ConfigPersonaVoiceSampleView[];
+  liveVoiceAvailable: boolean | null;
   elevenLabsAvailable?: boolean;
   effectiveSource?: "design" | "clone" | null;
   effectiveTarget?: string | null;
+  zonos?: boolean;
   hasTargets?: boolean;
   preferredUnavailableReason?: "target" | "input";
 }
@@ -35,6 +39,7 @@ export interface ConfigPersonaVoiceResolverDependencies {
 }
 
 export interface ConfigPersonaVoiceLoaderDependencies extends ConfigPersonaVoiceResolverDependencies {
+  hasLiveCredential: (serverId: number, userId: number) => Promise<boolean>;
   hasRegisteredElevenLabs?: (serverId: number) => Promise<boolean>;
   loadVoiceSamples: (serverId: number) => Promise<VoiceSampleRow[]>;
 }
@@ -46,6 +51,7 @@ const defaultResolverDependencies: ConfigPersonaVoiceResolverDependencies = {
 
 const defaultLoaderDependencies: ConfigPersonaVoiceLoaderDependencies = {
   ...defaultResolverDependencies,
+  hasLiveCredential,
   hasRegisteredElevenLabs: async (serverId) =>
     Boolean(await resolveRegisteredElevenLabsTarget({ kind: "server", ownerId: serverId })),
   loadVoiceSamples,
@@ -94,16 +100,22 @@ function projectVoiceSample(sample: VoiceSampleRow): ConfigPersonaVoiceSampleVie
 
 export async function loadConfigPersonaVoiceView(
   state: TomoriState,
+  userId: number,
   deps: ConfigPersonaVoiceLoaderDependencies = defaultLoaderDependencies,
 ): Promise<ConfigPersonaVoiceView> {
   const capability = await resolveActiveSpeechCapability(state.server_id, deps);
-  const [design, clone] = await Promise.all([
+  const [design, clone, liveVoiceAvailable] = await Promise.all([
     deps.loadActiveEndpoint(state.server_id, "design"),
     deps.loadActiveEndpoint(state.server_id, "clone"),
+    deps.hasLiveCredential(state.server_id, userId).catch(() => {
+      log.warn(`[PersonaVoice] Failed to check Gemini Live credentials for server ${state.server_id}`);
+      return null;
+    }),
   ]);
   const elevenLabsAvailable =
     (clone !== null && "speech_model_id" in clone && clone.provider === "elevenlabs") ||
     (await deps.hasRegisteredElevenLabs?.(state.server_id)) === true;
+  const zonos = isZonosEndpoint(clone);
   const source = resolveVoiceSourceCandidates({
     elevenLabsAvailable,
     targets: { design, clone },
@@ -129,9 +141,11 @@ export async function loadConfigPersonaVoiceView(
     const samples = await deps.loadVoiceSamples(state.server_id);
     return {
       capability,
+      liveVoiceAvailable,
       elevenLabsAvailable,
       samples: samples.map(projectVoiceSample),
       effectiveSource,
+      zonos,
       effectiveTarget,
       hasTargets,
       preferredUnavailableReason,
@@ -140,9 +154,11 @@ export async function loadConfigPersonaVoiceView(
     log.warn(`[PersonaVoice] Failed to load voice samples for server ${state.server_id}`);
     return {
       capability,
+      liveVoiceAvailable,
       elevenLabsAvailable,
       samples: [],
       effectiveSource,
+      zonos,
       effectiveTarget,
       hasTargets,
       preferredUnavailableReason,

@@ -254,6 +254,7 @@ export default {
         direction_label: `Chỉ dẫn diễn đạt (Tùy chọn)`,
         direction_description: `Chỉ dùng khi chọn nguồn Thiết kế giọng; định hình cách đọc, không đọc thành lời`,
         direction_placeholder: `vd: giọng ngái ngủ và thì thầm, nghẹn ngào, tươi vui trêu chọc`,
+        zonos_direction_description: `Với Zonos, nhập một tâm trạng bên dưới. Để trống để đọc bình thường.`,
         transcript_label: `Bản chép lời tham chiếu (Tùy chọn)`,
         transcript_description: `Nội dung đoạn âm thanh tải lên; model sao chép sẽ sao chép chính xác hơn`,
         transcript_placeholder: `vd: Chào buổi sáng! Bạn ngủ ngon không?`,

@@ -4,7 +4,7 @@ import { CooldownType, PrivacyLevel, type TomoriState } from "@/types/db/schema"
 import { prepareVoiceAdmission } from "@/utils/voice/voiceAdmission";
 import { voiceHistoryPrivacy } from "@/utils/voice/voicePrivacyGuard";
 import { getCachedBlacklistStatus } from "@/utils/cache/userCache";
-import { transcribeAudioBuffer } from "@/utils/audio/audioAttachmentTranscription";
+import { transcribeAudioBuffer, type AudioBufferTranscriptionResult } from "@/utils/audio/audioAttachmentTranscription";
 import { TranscriptionStreams, type StreamFinal, type TranscriptionProbe } from "@/utils/audio/transcriptionStream";
 import {
   checkTextQuotaForAdmission,
@@ -167,6 +167,12 @@ interface SegmentCapture {
   waiting: boolean;
   prepared: Promise<VoiceInput | undefined>;
   access: SegmentAccess;
+  opening: OpenStream;
+  earlyBatch?: {
+    controller: AbortController;
+    result: Promise<{ result: AudioBufferTranscriptionResult; startedAt: number; readyAt: number } | undefined>;
+    attempts: VoiceSegmentTiming["stt"];
+  };
   stream: ReturnType<typeof streamSegmentAudio>;
   overlap?: VoiceOverlap;
 }
@@ -779,7 +785,17 @@ export function attachVoiceTurnRunner(
         if (context && target && !access.signal.aborted) return openStream(turn, context, target, access);
       });
       const stream = streamSegmentAudio(frames, opening, access);
-      const waitingCapture = { turn, input, prepared, access, stream, longEnough: threshold, waiting: true, overlap };
+      const waitingCapture = {
+        turn,
+        input,
+        prepared,
+        access,
+        stream,
+        opening,
+        longEnough: threshold,
+        waiting: true,
+        overlap,
+      };
       void prepared.then((context) => {
         if (!context) {
           waitingCapture.waiting = false;
@@ -793,6 +809,7 @@ export function attachVoiceTurnRunner(
       capture = waitingCapture;
       captures.set(userId, capture);
     }
+    capture.earlyBatch?.controller.abort();
     if (longEnough) {
       capture.stream.update(frames.length);
       capture.longEnough.resolve(true);
@@ -812,6 +829,38 @@ export function attachVoiceTurnRunner(
         overlap.pausing = reply.pausedAt !== undefined;
       })
       .catch(() => {});
+  };
+
+  session.onTrailingSilence = (userId, frames, speechEnd) => {
+    const capture = captures.get(userId);
+    if (!capture || capture.earlyBatch) return;
+    const controller = new AbortController();
+    const signal = AbortSignal.any([controller.signal, capture.access.signal]);
+    const diagnostics = session.room.diagnostics;
+    const attempts: VoiceSegmentTiming["stt"] = [];
+    const result = Promise.all([capture.prepared, capture.opening])
+      .then(async ([prepared, stream]) => {
+        const target = prepared?.routes.transcription?.targets[0];
+        if (!prepared || !target || stream !== undefined || signal.aborted || !(await capture.access.canSend())) return;
+        if (signal.aborted || captures.get(userId) !== capture) return;
+        const startedAt = performance.now();
+        const result = await transcribeVoiceBatch(
+          prepared,
+          target,
+          opusFramesToSttWav(frames.slice(0, speechEnd)),
+          { canSend: capture.access.canSend, signal },
+          diagnostics && attempts,
+          diagnostics?.recordModel,
+          () => diagnostics?.trackEarlyBatch(controller.signal),
+        );
+        return { result, startedAt, readyAt: performance.now() };
+      })
+      .catch((error: unknown) => {
+        if (!signal.aborted)
+          log.warn("Early voice transcription failed", error, { metadata: { guildId: session.guildId } });
+        return undefined;
+      });
+    capture.earlyBatch = { controller, result, attempts };
   };
 
   session.onSegment = (segment) => {
@@ -954,7 +1003,16 @@ export function attachVoiceTurnRunner(
       .then(async (prepared) => {
         if (!prepared?.routes.transcription || access.signal.aborted) return;
 
-        turn.sttStartedAt ??= performance.now();
+        const startedAt = performance.now();
+        const early = capture?.earlyBatch;
+        const batch = early && !early.controller.signal.aborted ? await early.result : undefined;
+        if (access.signal.aborted) return;
+        turn.sttStartedAt = Math.min(turn.sttStartedAt ?? startedAt, batch?.startedAt ?? startedAt);
+        if (batch && early) {
+          timing?.stt.push(...early.attempts);
+          if (!batch.result.failureReason || batch.result.failureReason === "empty_transcript")
+            return { prepared, result: batch.result, arrivedAt: batch.readyAt };
+        }
         const result = await transcribeVoiceSegment(
           segment,
           prepared,
@@ -963,6 +1021,7 @@ export function attachVoiceTurnRunner(
           capture?.stream.final,
           timing,
           diagnostics?.recordModel,
+          batch?.result,
         );
         if (result) return { prepared, result, arrivedAt: performance.now() };
       })
@@ -1054,7 +1113,7 @@ export function attachVoiceTurnRunner(
           );
           turn.holdClass = completion.holdClass;
           turn.modelDecision = completion.modelDecision;
-          turn.deadline = segment.lastPacketAt + completion.holdMs;
+          turn.deadline = segment.lastSpeechPacketAt + completion.holdMs;
           considerBackchannel(prepared, completion.holdClass, transcript.text, turn.durationMs);
         };
         turn.holdSegment = input;
@@ -1329,12 +1388,14 @@ async function transcribeVoiceSegment(
   firstStream?: Promise<StreamAttempt>,
   timing?: VoiceSegmentTiming,
   recordModel?: RecordVoiceModel,
+  failedPrimary?: AudioBufferTranscriptionResult,
 ) {
   const { canSend, signal } = access;
-  let result: Awaited<ReturnType<typeof transcribeAudioBuffer>> | undefined;
+  let result = failedPrimary;
   let wav: Buffer | undefined;
   for (const [index, target] of (prepared.routes.transcription?.targets ?? []).entries()) {
     if (signal.aborted) return;
+    if (index === 0 && failedPrimary) continue;
     let attempt = index === 0 ? firstStream : undefined;
     if (!attempt && (await canSend())) {
       const stream = streamSegmentAudio(segment.frames, open(target), access);
@@ -1355,24 +1416,39 @@ async function transcribeVoiceSegment(
       timing?.stt.push({ provider: speechProviderDisplaySource(target), route: "stream", fallback: true });
     if (!(await canSend())) return;
     wav ??= opusFramesToSttWav(segment.frames);
-    result = await transcribeAudioBuffer({
-      serverId: prepared.mainPersona.server_id,
-      userId: prepared.userId ?? undefined,
-      targets: [target],
-      mayAttempt: canSend,
-      abortSignal: signal,
-      audioBuffer: wav,
-      filename: "voice-turn.wav",
-      mimeType: "audio/wav",
-      onAttempt: recordModel && ((attempt) => recordVoiceTranscriptionModel(recordModel, attempt)),
-      onAttemptTiming:
-        timing &&
-        ((target, elapsedMs) =>
-          timing.stt.push({ provider: speechProviderDisplaySource(target), route: "batch", elapsedMs })),
-    });
+    result = await transcribeVoiceBatch(prepared, target, wav, access, timing?.stt, recordModel);
     if (!result.failureReason || result.failureReason === "empty_transcript") return result;
   }
   return result;
+}
+
+function transcribeVoiceBatch(
+  prepared: VoiceInput,
+  target: TranscriptionTarget,
+  wav: Buffer,
+  access: SegmentAccess,
+  attempts?: VoiceSegmentTiming["stt"],
+  recordModel?: RecordVoiceModel,
+  onStart?: () => void,
+) {
+  return transcribeAudioBuffer({
+    serverId: prepared.mainPersona.server_id,
+    userId: prepared.userId ?? undefined,
+    targets: [target],
+    mayAttempt: access.canSend,
+    abortSignal: access.signal,
+    audioBuffer: wav,
+    filename: "voice-turn.wav",
+    mimeType: "audio/wav",
+    onAttempt: (attempt) => {
+      onStart?.();
+      if (recordModel) recordVoiceTranscriptionModel(recordModel, attempt);
+    },
+    onAttemptTiming:
+      attempts &&
+      ((target, elapsedMs) =>
+        attempts.push({ provider: speechProviderDisplaySource(target), route: "batch", elapsedMs })),
+  });
 }
 async function prepareVoiceInput(
   session: VoiceSession,

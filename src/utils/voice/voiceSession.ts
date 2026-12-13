@@ -110,6 +110,7 @@ export interface VoiceSession {
   onMemberLeave?: (userId: string) => void;
   onReminder?: (request: VoiceReminderRequest) => Promise<string | null | undefined>;
   onSegment?: (segment: VoiceSegment) => Promise<void>;
+  onTrailingSilence?: (userId: string, frames: Buffer[], speechEnd: number) => void;
   onShortSegment?: (userId: string) => void;
   onSpeechPacket?: (userId: string, frames: Buffer[], longEnough: boolean) => void;
   onReceiveReset?: (userId?: string) => void;
@@ -339,6 +340,7 @@ export function startVoiceSession(
         void session.onSegment?.(segment);
       },
       onShortSegment: (userId) => session.onShortSegment?.(userId),
+      onTrailingSilence: (userId, frames, speechEnd) => session.onTrailingSilence?.(userId, frames, speechEnd),
       onSpeechPacket: (userId, frames, longEnough) => session.onSpeechPacket?.(userId, frames, longEnough),
     }),
     channelId: voiceChannel.id,
@@ -898,7 +900,7 @@ export function playVoiceAudioFrames(
     return sent;
   };
   if (playback || clip || onPacketDispatched) {
-    // Discord reads packets one cycle before dispatch, and stopping overwrites the prepared packet.
+    // Discord reads packets one cycle before dispatch.
     const resourceRead = resource.read.bind(resource);
     const read = () => {
       if (!heldFirstPacket) return resourceRead();

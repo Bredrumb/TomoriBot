@@ -10,11 +10,13 @@ import { CardGrid, LinkCard } from "@astrojs/starlight/components";
 
 Genera mensajes de voz naturales y expresiones habladas de personajes directamente en tu máquina sin pagar tarifas por carácter ni transmitir audio a APIs de voz de terceros.
 
-TomoriBot trata la voz como una capacidad de punto de conexión personalizado. Los motores locales se ejecutan fuera del bot como servidores HTTP e implementan `POST /synthesize`; los motores de clonación reciben texto junto con la muestra de audio de referencia configurada, mientras que los motores con soporte para VoiceDesign también pueden recibir instrucciones en lenguaje natural.
+Los motores locales se ejecutan fuera del bot como servidores HTTP. Los contenedores incluidos implementan `POST /synthesize`. Los motores de clonación reciben texto y una grabación de referencia. Los motores de diseño de voz también pueden recibir instrucciones escritas.
 
 ## Motores disponibles
 
 <CardGrid>
+  <LinkCard title="ZONOS3-Mini" href="/self-hosting/local-endpoints/text-to-speech/zonos3-mini/"
+    description="Usa una muestra de referencia de la persona para mensajes de voz y llamadas en streaming." />
   <LinkCard title="Chatterbox TTS" href="/self-hosting/local-endpoints/text-to-speech/chatterbox/"
     description="Clonación de voz en inglés con etiquetas de eventos. Turbo es el valor predeterminado; Nano y Standard son variantes opcionales." />
   <LinkCard title="Qwen3-TTS" href="/self-hosting/local-endpoints/text-to-speech/qwen3tts/"
@@ -37,7 +39,9 @@ TomoriBot trata la voz como una capacidad de punto de conexión personalizado. L
 
 ## Flujo de configuración
 
-1. Elige un motor de las tarjetas anteriores y configura su contenedor desde `servers/tts/`.
+Para ZONOS3-Mini, sigue su guía. Para un contenedor incluido, sigue estos pasos.
+
+1. Elige un motor y configura su contenedor desde `servers/tts/`.
 2. En `/providers`, elige `+ Agregar nuevo punto de conexión personalizado` y usa la Compatibilidad de API `tts-clone`.
 3. Selecciona el punto de conexión guardado y usa su menú desplegable de modelos para agregar su modelo de voz, modo de fuente de voz y marcado de script.
 4. Abre `/config` > Modelos > Cambiar modelos y selecciona el punto de conexión bajo `TTS (diseño de voz)` o `TTS (clonación de voz)`. Los puntos de conexión automáticos activan ambas selecciones; desactivar una conserva la otra.

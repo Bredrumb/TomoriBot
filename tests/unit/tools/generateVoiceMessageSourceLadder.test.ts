@@ -446,7 +446,6 @@ describe("GenerateVoiceMessageTool source ladder", () => {
   });
 
   it("routes the persona voice name to the server-voice shape on an OpenAI-compatible TTS endpoint", async () => {
-    // Dispatching a server-registered voice name to ElevenLabs would use the wrong provider and credential.
     const { source, error } = await runTool({ ...SAMPLE, ...ELEVENLABS_VOICE }, OPENAI_TTS_ENDPOINT);
 
     expect(error).toBeNull();

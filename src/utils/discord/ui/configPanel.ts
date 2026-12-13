@@ -19,6 +19,7 @@ import {
   type ButtonComponentData,
   type ChannelSelectMenuComponentData,
   type ComponentInContainerData,
+  type SectionComponentData,
   type SelectMenuComponentOptionData,
   type StringSelectMenuComponentData,
   type TextDisplayComponentData,
@@ -352,8 +353,13 @@ function appendPersonaCreateHint(components: ComponentInContainerData[], locale:
     }
     return;
   }
-  if (lastComponent?.type === ComponentType.TextDisplay) {
-    const textDisplay = lastComponent as TextDisplayComponentData;
+  const textDisplay =
+    lastComponent?.type === ComponentType.Section
+      ? (lastComponent as SectionComponentData).components.at(-1)
+      : lastComponent?.type === ComponentType.TextDisplay
+        ? (lastComponent as TextDisplayComponentData)
+        : undefined;
+  if (textDisplay) {
     textDisplay.content = `${textDisplay.content}\n\n${content}`;
     return;
   }

@@ -15,7 +15,7 @@ import { CONFIG_VOICE_SAMPLE_ADD_VALUE } from "@/utils/discord/ui/configVoicesPa
 import { initializeLocalizer } from "@/utils/text/localizer";
 import { stubGlobalFetch } from "../../helpers/fetchStub";
 import { createPersona, type PersonaFixtureOverrides } from "../../helpers/fixtures";
-import { localizedCopy } from "../../helpers/localeCases";
+import { localizedCopy, localizedProse } from "../../helpers/localeCases";
 import { createRouteInteraction, type RouteInteraction } from "../../helpers/routeInteraction";
 
 beforeAll(async () => initializeLocalizer());
@@ -28,7 +28,7 @@ function makePersona(overrides: PersonaFixtureOverrides = {}): TomoriState {
   return createPersona({ persona_id: 55, server_id: 9, ...overrides });
 }
 
-type CloneTarget = "custom" | "elevenlabs" | "openai-compatible-tts";
+type CloneTarget = "custom" | "elevenlabs" | "openai-compatible-tts" | "zonos3";
 
 function makeEndpoint(cloneTarget: CloneTarget, supportsInstruct = false) {
   if (cloneTarget === "elevenlabs") {
@@ -43,7 +43,8 @@ function makeEndpoint(cloneTarget: CloneTarget, supportsInstruct = false) {
   return {
     kind: "custom-endpoint",
     endpoint: {
-      api_style: cloneTarget === "custom" ? "tts-clone" : cloneTarget,
+      api_style: cloneTarget === "custom" ? "tts-clone" : "openai-compatible-tts",
+      model_name: cloneTarget === "zonos3" ? cloneTarget : null,
       extra_config: { supports_instruct: supportsInstruct },
     },
     apiKey: "test-key",
@@ -107,6 +108,7 @@ function makeHarness(options: HarnessOptions = {}) {
       return { url: null, files: [] };
     },
     loadPersonaVoiceView: async (_state) => ({
+      liveVoiceAvailable: false,
       capability: {
         apiStyle: "tts-clone",
         assignable: true,
@@ -225,12 +227,17 @@ describe("Persona > Voice routes", () => {
       apiKey: "fixture",
       ciphertext: Buffer.from("fixture"),
     });
+    const available = spyOn(geminiLive, "hasLiveCredential").mockResolvedValueOnce(false).mockResolvedValue(true);
     const write = spyOn(personaRepository, "setLiveVoiceName").mockResolvedValue(true);
     try {
-      await harness.dispatch(
-        buildConfigRouteId({ action: "voice-live-open", locale: "en-US", personaId: 55 }),
-        "button",
+      const open = () =>
+        harness.dispatch(buildConfigRouteId({ action: "voice-live-open", locale: "en-US", personaId: 55 }), "button");
+      const refused = await open();
+      expect(harness.modals).toHaveLength(0);
+      expect(JSON.stringify(refused.replies)).toMatch(
+        localizedProse("en-US", "commands.config.panel.live_voice_provider_required"),
       );
+      await open();
       const modal = harness.modals[0] as { custom_id: string; components: unknown[] };
       expect(modal.components).toMatchObject([{ type: 10 }, { component: { value: "Puck", required: false } }]);
       const submit = (name: string) =>
@@ -250,6 +257,7 @@ describe("Persona > Voice routes", () => {
       lookup.mockRestore();
       refs.mockRestore();
       credential.mockRestore();
+      available.mockRestore();
       write.mockRestore();
     }
   });
@@ -359,6 +367,17 @@ describe("Persona > Voice routes", () => {
     ]);
     expect(harness.events.indexOf("write")).toBeLessThan(harness.events.indexOf("invalidate"));
     expect(harness.invalidations).toEqual(["guild-1"]);
+  });
+
+  it("replaces a previously selected Zonos speaker when assigning a reference clip", async () => {
+    const harness = makeHarness({
+      cloneTarget: "zonos3",
+      persona: makePersona({ speech_voice_id: "default_0123456789abcdef", speech_voice_sample_id: 101 }),
+    });
+    await harness.dispatch(buildConfigRouteId({ action: "voice-select", locale: "en-US", personaId: 55 }), "select", [
+      "0",
+    ]);
+    expect(harness.writes[0]?.voice).toMatchObject({ speech_voice_sample_id: 101, speech_voice_id: null });
   });
 
   it("acknowledges before fetching and writing a remote voice, then rechecks the endpoint", async () => {

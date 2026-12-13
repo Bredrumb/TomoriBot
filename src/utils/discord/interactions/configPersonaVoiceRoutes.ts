@@ -4,8 +4,9 @@ import {
   type SpeechTargetResult,
 } from "@/utils/provider/speechEndpointResolver";
 import { withProviderUsageContext } from "@/utils/provider/providerUsage";
-import { findLivePreset, resolveLiveCredential } from "@/providers/google/geminiLive";
+import { findLivePreset, hasLiveCredential, resolveLiveCredential } from "@/providers/google/geminiLive";
 import { personaRepository } from "@/utils/db/repositories/PersonaRepository";
+import { isZonosDefaultSpeaker, isZonosEndpoint } from "@/utils/speech/voiceSourceCapabilities";
 import { createHash } from "node:crypto";
 import { MAX_VOICE_DESIGN_PROMPT_LENGTH } from "@/constants/speech";
 import { TextInputStyle, type ModalSubmitInteraction } from "discord.js";
@@ -329,6 +330,18 @@ export async function handleConfigPersonaVoiceModalOpen(
   }
 
   if (route.action === "voice-live-open") {
+    if (!(await hasLiveCredential(persona.server_id, scope.userId))) {
+      await replyPanelReceipt(
+        interaction,
+        receipt(
+          route.locale,
+          "warning",
+          "commands.config.panel.live_voice_title",
+          "commands.config.panel.live_voice_provider_required",
+        ),
+      );
+      return true;
+    }
     const nonce = dependencies.createNonce();
     await dependencies.showModal(interaction, {
       custom_id: buildConfigRouteId({
@@ -378,6 +391,17 @@ export async function handleConfigPersonaVoiceModalOpen(
   return true;
 }
 
+async function providerVoiceAfterSampleChange(
+  persona: TomoriState,
+  dependencies: ConfigRouteDependencies,
+): Promise<string | null> {
+  if (isZonosDefaultSpeaker(persona.speech_voice_id)) {
+    const target = await dependencies.resolveActiveSpeechEndpoint(persona.server_id, "clone");
+    if (isZonosEndpoint(target?.endpoint)) return null;
+  }
+  return persona.speech_voice_id ?? null;
+}
+
 async function handleVoiceSelection(
   context: ConfigPersonaVoiceRouteContext,
   initialScope: ConfigScope,
@@ -410,7 +434,7 @@ async function handleVoiceSelection(
     }
     const updated = await context.dependencies.setPersonaVoiceConfig(persona.persona_id as number, {
       speech_voice_sample_id: sample.sample_id,
-      speech_voice_id: persona.speech_voice_id ?? null,
+      speech_voice_id: await providerVoiceAfterSampleChange(persona, context.dependencies),
       speech_voice_name: sample.name,
       speech_voice_design_prompt: persona.speech_voice_design_prompt ?? null,
       voice_source_priority: persona.voice_source_priority,
@@ -525,7 +549,9 @@ async function handleVoiceClear(context: ConfigPersonaVoiceRouteContext, clearPr
   }
   const updated = await context.dependencies.setPersonaVoiceConfig(current.persona.persona_id as number, {
     speech_voice_sample_id: clearProviderVoice ? (current.persona.speech_voice_sample_id ?? null) : null,
-    speech_voice_id: clearProviderVoice ? null : (current.persona.speech_voice_id ?? null),
+    speech_voice_id: clearProviderVoice
+      ? null
+      : await providerVoiceAfterSampleChange(current.persona, context.dependencies),
     speech_voice_name: null,
     speech_voice_design_prompt: current.persona.speech_voice_design_prompt ?? null,
     voice_source_priority: current.persona.voice_source_priority,
@@ -738,7 +764,7 @@ async function handleVoiceSampleAssignSubmit(context: ConfigPersonaVoiceRouteCon
   const updated = await context.dependencies.setPersonaVoiceConfig(current.persona.persona_id as number, {
     speech_voice_sample_id: result.sampleId,
     speech_voice_name: sampleName,
-    speech_voice_id: current.persona.speech_voice_id ?? null,
+    speech_voice_id: await providerVoiceAfterSampleChange(current.persona, context.dependencies),
     speech_voice_design_prompt: current.persona.speech_voice_design_prompt ?? null,
     voice_source_priority: current.persona.voice_source_priority,
   });
@@ -864,7 +890,8 @@ export async function handleConfigPersonaVoiceRoutes(context: ConfigPersonaVoice
     if (
       !voiceName ||
       voiceName.length > VOICE_NAME_MAX_LENGTH ||
-      active?.endpoint?.api_style !== "openai-compatible-tts"
+      active?.endpoint?.api_style !== "openai-compatible-tts" ||
+      isZonosEndpoint(active.endpoint)
     ) {
       await repaintVoice(context, scope, persona.persona_id ?? null, { receipt: staleReceipt(context.route.locale) });
       return true;

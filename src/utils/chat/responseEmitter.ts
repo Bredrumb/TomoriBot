@@ -166,8 +166,6 @@ async function resolveResponseTarget(context: ChatTurnContext): Promise<ChatResp
     return await createUserImpersonationTarget(context, webhookTargetChannel as TextChannel);
   }
 
-  // A voice channel's text chat has no native message-authoring path, so even the main persona
-  // answers there through the shared webhook.
   if (!currentPersona.is_alter && !isVoiceChannel) {
     return undefined;
   }

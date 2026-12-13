@@ -45,6 +45,7 @@ export interface VoiceMessageModalInput {
   scriptMarkup: string | undefined;
   designShapeAvailable: boolean;
   cloneInstructionsAvailable: boolean;
+  zonosMood?: boolean;
   uploadShapeSelected: boolean;
   expressiveness: ExpressivenessBackend | null;
   chatterboxDefaults: ChatterboxDefaults;
@@ -219,8 +220,12 @@ export function buildVoiceMessageModalComponents(input: VoiceMessageModalInput):
     components.push({
       customId: VOICE_MESSAGE_DIRECTION_INPUT_ID,
       labelKey: "commands.generate.voice-message.modal.direction_label",
-      descriptionKey: "commands.generate.voice-message.modal.direction_description",
-      placeholder: localizer(locale, "commands.generate.voice-message.modal.direction_placeholder"),
+      descriptionKey: input.zonosMood
+        ? "commands.generate.voice-message.modal.zonos_direction_description"
+        : "commands.generate.voice-message.modal.direction_description",
+      placeholder: input.zonosMood
+        ? ZONOS_MOODS.join(", ")
+        : localizer(locale, "commands.generate.voice-message.modal.direction_placeholder"),
       required: false,
       style: TextInputStyle.Paragraph,
       maxLength: VOICE_MESSAGE_SHORT_FIELD_MAX_LENGTH,
@@ -258,3 +263,4 @@ export function buildVoiceMessageModalComponents(input: VoiceMessageModalInput):
 
   return components;
 }
+import { ZONOS_MOODS } from "@/utils/speech/voiceSourceCapabilities";

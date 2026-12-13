@@ -10,11 +10,13 @@ import { CardGrid, LinkCard } from "@astrojs/starlight/components";
 
 直接在你的電腦上產生自然的語音訊息與角色語音，無需支付按字元計費的費用，也不必將音訊串流傳輸至第三方語音 API。
 
-TomoriBot 將語音視為自訂端點功能。本機引擎作為 HTTP 伺服器在 bot 外部執行並實作 `POST /synthesize`；聲音複製引擎接收文字以及設定的參考音訊樣本，而具備 VoiceDesign 功能的引擎亦可接收自然語言指示。
+本機引擎作為HTTP伺服器在bot外部執行。內附的包裝器實作`POST /synthesize`。語音複製引擎接收文字和參考錄音，語音設計引擎也能接收文字指示。
 
 ## 可用引擎
 
 <CardGrid>
+  <LinkCard title="ZONOS3-Mini" href="/self-hosting/local-endpoints/text-to-speech/zonos3-mini/"
+    description="使用人格的參考音訊生成語音訊息和串流通話。" />
   <LinkCard title="Chatterbox TTS" href="/self-hosting/local-endpoints/text-to-speech/chatterbox/"
     description="支援事件標籤的英語聲音複製。預設為 Turbo；Nano 與 Standard 為選用變體。" />
   <LinkCard title="Qwen3-TTS" href="/self-hosting/local-endpoints/text-to-speech/qwen3tts/"
@@ -37,7 +39,9 @@ TomoriBot 將語音視為自訂端點功能。本機引擎作為 HTTP 伺服器�
 
 ## 設定流程
 
-1. 從上方卡片中選擇一個引擎，並從`servers/tts/`設定其包裝器。
+ZONOS3-Mini請依照連結的指南設定。使用內附包裝器時，請依照下列步驟。
+
+1. 選擇引擎，並從`servers/tts/`設定其包裝器。
 2. 在`/providers`中，選擇`+ 新增自訂端點`，API相容性選擇`tts-clone`。
 3. 選取已儲存的端點，並使用其模型下拉選單新增其語音模型、`語音來源模式`與`腳本標記風格`。
 4. 開啟`/config` > `模型` > `切換模型`，並在`TTS（語音設計）`或`TTS（語音複製）`底下選取該端點。自動端點會同時啟用這兩個選項；清除其中一個會保留另一個。

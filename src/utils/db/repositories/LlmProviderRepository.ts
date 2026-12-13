@@ -21,6 +21,7 @@ import {
   type CustomEndpointCapability,
   type CustomEndpointConnectionRow,
   type CustomEndpointRow,
+  type SpeechEndpointDiscovery,
   type DiffusionModelRow,
   type EmbeddingModelRow,
   type FallbackModelRef,
@@ -77,6 +78,21 @@ export type CustomEndpointConnectionsReadResult =
 export interface VramHandoffChange {
   connectionIds: number[];
   backend: VramHandoffBackend | null;
+}
+
+export interface SpeechDiscovery {
+  url: string;
+  behavior: SpeechEndpointDiscovery;
+}
+
+async function applySpeechDiscovery(tx: SQL, connectionIds: number[], discovery?: SpeechDiscovery): Promise<void> {
+  if (!discovery) return;
+  await tx`
+    UPDATE custom_endpoint_connections
+    SET behavior = behavior || ${discovery.behavior}::jsonb
+    WHERE connection_id = ANY(${sql.array(connectionIds, "int4")})
+      AND api_style = 'openai-compatible-tts' AND endpoint_url = ${discovery.url}
+  `;
 }
 
 async function writeProviderCredential<T>(
@@ -868,6 +884,7 @@ class LlmProviderRepository implements IRepository<LlmProviderExportShape> {
           ce.model_ref_id,
           ce.num_ctx,
           cec.requires_auth,
+          cec.behavior,
           ce.extra_config,
           ce.has_tools,
           ce.sees_images,
@@ -935,6 +952,7 @@ class LlmProviderRepository implements IRepository<LlmProviderExportShape> {
           ce.model_ref_id,
           ce.num_ctx,
           cec.requires_auth,
+          cec.behavior,
           ce.extra_config,
           ce.has_tools,
           ce.sees_images,
@@ -991,6 +1009,7 @@ class LlmProviderRepository implements IRepository<LlmProviderExportShape> {
           ce.model_ref_id,
           ce.num_ctx,
           cec.requires_auth,
+          cec.behavior,
           ce.extra_config,
           ce.has_tools,
           ce.sees_images,
@@ -1058,6 +1077,7 @@ class LlmProviderRepository implements IRepository<LlmProviderExportShape> {
                 ce.model_ref_id,
                 ce.num_ctx,
                 cec.requires_auth,
+                cec.behavior,
                 ce.extra_config,
                 ce.has_tools,
                 ce.sees_images,
@@ -1093,6 +1113,7 @@ class LlmProviderRepository implements IRepository<LlmProviderExportShape> {
                 ce.model_ref_id,
                 ce.num_ctx,
                 cec.requires_auth,
+                cec.behavior,
                 ce.extra_config,
                 ce.has_tools,
                 ce.sees_images,
@@ -1160,6 +1181,7 @@ class LlmProviderRepository implements IRepository<LlmProviderExportShape> {
                 ce.model_ref_id,
                 ce.num_ctx,
                 cec.requires_auth,
+                cec.behavior,
                 ce.extra_config,
                 ce.has_tools,
                 ce.sees_images,
@@ -1195,6 +1217,7 @@ class LlmProviderRepository implements IRepository<LlmProviderExportShape> {
                 ce.model_ref_id,
                 ce.num_ctx,
                 cec.requires_auth,
+                cec.behavior,
                 ce.extra_config,
                 ce.has_tools,
                 ce.sees_images,
@@ -1268,6 +1291,7 @@ class LlmProviderRepository implements IRepository<LlmProviderExportShape> {
           ce.model_ref_id,
           ce.num_ctx,
           cec.requires_auth,
+          cec.behavior,
           ce.extra_config,
           ce.has_tools,
           ce.sees_images,
@@ -1314,6 +1338,7 @@ class LlmProviderRepository implements IRepository<LlmProviderExportShape> {
                 ce.model_ref_id,
                 ce.num_ctx,
                 cec.requires_auth,
+                cec.behavior,
                 ce.extra_config,
                 ce.has_tools,
                 ce.sees_images,
@@ -1348,6 +1373,7 @@ class LlmProviderRepository implements IRepository<LlmProviderExportShape> {
                 ce.model_ref_id,
                 ce.num_ctx,
                 cec.requires_auth,
+                cec.behavior,
                 ce.extra_config,
                 ce.has_tools,
                 ce.sees_images,
@@ -1400,36 +1426,40 @@ class LlmProviderRepository implements IRepository<LlmProviderExportShape> {
     apiStyle: CustomEndpointApiStyle;
     endpointUrl: string;
     requiresAuth: boolean;
+    speechDiscovery?: SpeechEndpointDiscovery;
   }): Promise<number | null> {
     const { serverId = null, userId = null, label, capability, apiStyle, endpointUrl, requiresAuth } = params;
+    const behavior = params.speechDiscovery ?? {};
     try {
       const rows =
         serverId !== null
           ? await sql<[{ connection_id: number }]>`
               INSERT INTO custom_endpoint_connections (
-                server_id, user_id, label, capability, api_style, endpoint_url, requires_auth
+                server_id, user_id, label, capability, api_style, endpoint_url, requires_auth, behavior
               ) VALUES (
-                ${serverId}, NULL, ${label}, ${capability}, ${apiStyle}, ${endpointUrl}, ${requiresAuth}
+                ${serverId}, NULL, ${label}, ${capability}, ${apiStyle}, ${endpointUrl}, ${requiresAuth}, ${behavior}
               )
               ON CONFLICT (server_id, label, capability) WHERE user_id IS NULL
               DO UPDATE SET
                 api_style = EXCLUDED.api_style,
                 endpoint_url = EXCLUDED.endpoint_url,
                 requires_auth = custom_endpoint_connections.requires_auth OR EXCLUDED.requires_auth,
+                behavior = custom_endpoint_connections.behavior || EXCLUDED.behavior,
                 updated_at = CURRENT_TIMESTAMP
               RETURNING connection_id
             `
           : await sql<[{ connection_id: number }]>`
               INSERT INTO custom_endpoint_connections (
-                server_id, user_id, label, capability, api_style, endpoint_url, requires_auth
+                server_id, user_id, label, capability, api_style, endpoint_url, requires_auth, behavior
               ) VALUES (
-                NULL, ${userId}, ${label}, ${capability}, ${apiStyle}, ${endpointUrl}, ${requiresAuth}
+                NULL, ${userId}, ${label}, ${capability}, ${apiStyle}, ${endpointUrl}, ${requiresAuth}, ${behavior}
               )
               ON CONFLICT (user_id, label, capability) WHERE server_id IS NULL
               DO UPDATE SET
                 api_style = EXCLUDED.api_style,
                 endpoint_url = EXCLUDED.endpoint_url,
                 requires_auth = custom_endpoint_connections.requires_auth OR EXCLUDED.requires_auth,
+                behavior = custom_endpoint_connections.behavior || EXCLUDED.behavior,
                 updated_at = CURRENT_TIMESTAMP
               RETURNING connection_id
             `;
@@ -1448,6 +1478,7 @@ class LlmProviderRepository implements IRepository<LlmProviderExportShape> {
     encryptedApiKey?: Buffer;
     keyVersion?: number;
     vramHandoff?: VramHandoffChange;
+    speechDiscovery?: SpeechDiscovery;
   }): Promise<boolean> {
     if (params.connectionIds.length === 0) return false;
     if (params.vramHandoff?.connectionIds.some((id) => !params.connectionIds.includes(id))) return false;
@@ -1489,6 +1520,7 @@ class LlmProviderRepository implements IRepository<LlmProviderExportShape> {
           WHERE connection_id = ANY(${sql.array(params.connectionIds, "int4")})
         `;
         await applyVramHandoffChange(tx, params.vramHandoff);
+        await applySpeechDiscovery(tx, params.connectionIds, params.speechDiscovery);
 
         if (params.encryptedApiKey) {
           for (const [provider, credential] of credentials) {
@@ -1519,6 +1551,7 @@ class LlmProviderRepository implements IRepository<LlmProviderExportShape> {
     encryptedApiKey?: Buffer;
     keyVersion?: number;
     vramHandoff?: VramHandoffChange;
+    speechDiscovery?: SpeechDiscovery;
   }): Promise<boolean> {
     if (params.connectionIds.length === 0) return false;
     if (params.vramHandoff?.connectionIds.some((id) => !params.connectionIds.includes(id))) return false;
@@ -1560,6 +1593,7 @@ class LlmProviderRepository implements IRepository<LlmProviderExportShape> {
           WHERE connection_id = ANY(${sql.array(params.connectionIds, "int4")})
         `;
         await applyVramHandoffChange(tx, params.vramHandoff);
+        await applySpeechDiscovery(tx, params.connectionIds, params.speechDiscovery);
 
         if (params.encryptedApiKey) {
           for (const [provider, credential] of credentials) {

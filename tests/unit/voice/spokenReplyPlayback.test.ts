@@ -48,6 +48,39 @@ describe("clause splitting", () => {
 });
 
 describe("spoken reply playback", () => {
+  it("carries a Zonos mood across speech chunks without putting it in the caption", async () => {
+    const endpoint = customEndpointSchema.parse({
+      connection_id: 1,
+      label: "studio",
+      capability: "speech",
+      api_style: "openai-compatible-tts",
+      endpoint_url: "http://localhost:1919",
+      behavior: { zonos_model: "zonos3", zonos_mood_steering: true },
+    });
+    const expression = resolveSpokenExpression({ endpoint, source: { kind: "clone", voiceSampleId: 1 } });
+    expect(spokenExpressionPrompt(expression)).toContain("[delivery: excited]");
+    const clauses: Array<[string, string | undefined]> = [];
+    const playback = createSpokenReplyPlayback(
+      async (clause, _emit, _signal, direction) => {
+        clauses.push([clause, direction]);
+        return audioFor(clause);
+      },
+      MAX_CHARS,
+      undefined,
+      ["Mirri"],
+      expression,
+    );
+    const output = collect(playback);
+    let caption = "";
+    for (const chunk of ["[deli", "very: excited] Mirri: ", "Really?! ", "Tell me more."])
+      caption += playback.push(chunk);
+    caption += playback.push("", true);
+    playback.end();
+    await output;
+    expect(caption.trim()).toBe("Really?! Tell me more.");
+    expect(clauses.map(([clause]) => clause).join(" ")).toBe(caption.trim());
+    expect(clauses.every(([, direction]) => direction === "excited")).toBe(true);
+  });
   it.each([
     [
       ["もちろ", "ん。", "進みましょう", "！", "準備はいい", "？"],

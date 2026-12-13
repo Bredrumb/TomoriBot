@@ -34,7 +34,11 @@ import {
   type SpeechTargetResult,
 } from "@/utils/provider/speechEndpointResolver";
 import { resolveVoiceSourceCandidates, type VoiceSourceCandidate } from "@/utils/speech/voiceSourceResolution";
-import { resolveVoiceSourceCapabilities } from "@/utils/speech/voiceSourceCapabilities";
+import {
+  resolveVoiceSourceCapabilities,
+  supportsZonosMoodSteering,
+  ZONOS_MOODS,
+} from "@/utils/speech/voiceSourceCapabilities";
 import { synthesizeVoiceMessage, type ResolvedVoiceSource } from "@/utils/speech/voiceMessageSynthesis";
 import { recordMinimalNoticeRef } from "@/utils/discord/minimalNoticeBodies";
 import { statRepository } from "@/utils/db/repositories";
@@ -95,7 +99,7 @@ function voiceSelectionSnapshot(target: SpeechTargetResult | null, candidate: Vo
 export function buildVoiceMessageToolVariant(
   tool: Tool,
   scriptMarkup: VoiceScriptMarkup,
-  options: { voiceInstructionsAvailable?: boolean } = {},
+  options: { voiceInstructionsAvailable?: boolean; zonosMood?: boolean } = {},
 ): Tool {
   const variant = VOICE_TOOL_VARIANTS[scriptMarkup] ?? VOICE_TOOL_VARIANTS["bracket-tags"];
   const voiceInstructionsAvailable = options.voiceInstructionsAvailable ?? scriptMarkup === "voice-design";
@@ -111,7 +115,9 @@ export function buildVoiceMessageToolVariant(
         ? {
             voice_instructions: {
               type: "string" as const,
-              description: VOICE_TOOL_VARIANTS["voice-design"].voiceInstructionsDescription,
+              ...(options.zonosMood
+                ? { description: "Optional mood for this message. Omit for ordinary delivery.", enum: ZONOS_MOODS }
+                : { description: VOICE_TOOL_VARIANTS["voice-design"].voiceInstructionsDescription }),
             },
           }
         : {}),
@@ -185,8 +191,10 @@ export class GenerateVoiceMessageTool extends BaseTool {
     if (context.state.speechToolState) {
       context.state.speechToolState.selection = voiceSelectionSnapshot(activeSpeechEndpoint, candidate);
     }
-    return buildVoiceMessageToolVariant(this, variant, {
+    const zonosMood = supportsZonosMoodSteering(activeSpeechEndpoint?.endpoint);
+    return buildVoiceMessageToolVariant(this, zonosMood ? "plain" : variant, {
       voiceInstructionsAvailable: voiceDesign || cloneInstructionsAvailable,
+      zonosMood,
     });
   }
 

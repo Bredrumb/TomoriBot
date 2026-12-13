@@ -228,8 +228,10 @@ export default {
       voice_page_provider_value: `Voz do ElevenLabs: {name}`,
       voice_page_server_voice_value: `Nome da voz: {name}`,
       live_voice_title: "Voz Live",
+      live_voice_scope: "As chamadas individuais do Gemini Live usam a voz predefinida da persona principal.",
+      live_voice_default_value: "Voz padrão do Google",
       live_voice_browser:
-        "[Ouça as vozes do Gemini Live no Google AI Studio](https://aistudio.google.com/live?model=gemini-4-live)",
+        "Com `/voice join mode:live`, o Gemini ouve você e responde em voz alta como a persona principal. O design e a clonagem de voz são usados para gerar mensagens de voz e responder em chamadas nos modos Padrão e Mínimo.\n\n1. Abra o [Gemini Live no Google AI Studio](https://aistudio.google.com/live?model=gemini-4-live).\n2. Abra o seletor de vozes, ouça as amostras e anote o nome da voz que preferir.\n3. Volte ao Discord, digite o nome (por exemplo, `Kore`) e envie o formulário. Você pode usar letras minúsculas. A voz será usada na próxima chamada do Live.",
       live_voice_label: "Nome da predefinição",
       live_voice_help: "Deixe em branco para usar a voz padrão do Gemini Live.",
       live_voice_saved: "Novas chamadas Live usarão {name}.",

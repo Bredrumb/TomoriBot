@@ -10,6 +10,8 @@ useEnvSandbox(["ALLOW_PRIVATE_NETWORK"]);
 test("streams ZONOS audio to Opus during synthesis and requests WAV for attachments", async () => {
   const releaseTail = Promise.withResolvers<void>();
   const formats: unknown[] = [];
+  const models: unknown[] = [];
+  const controls: unknown[] = [];
   const sampleRate = 44_100;
   const pcm = Buffer.alloc(sampleRate * 4);
   for (let sample = 0; sample < sampleRate; sample++) {
@@ -22,6 +24,9 @@ test("streams ZONOS audio to Opus during synthesis and requests WAV for attachme
     async fetch(request) {
       const body = await request.json();
       formats.push(body.response_format);
+      models.push(body.model);
+      controls.push(body.controls);
+      expect(body.input).toBe("Hello there.");
       if (body.response_format !== "pcm")
         return new Response(new Uint8Array(wav), { headers: { "Content-Type": "audio/wav" } });
       return new Response(
@@ -52,7 +57,8 @@ test("streams ZONOS audio to Opus during synthesis and requests WAV for attachme
     capability: "speech",
     api_style: "openai-compatible-tts",
     endpoint_url: server.url.origin,
-    model_name: "zonos3",
+    model_name: "voice studio",
+    behavior: { zonos_model: "zonos3", zonos_mood_steering: true },
   });
   const request = { endpoint, endpointApiKey: "", voiceName: "fixture-voice", script: "Hello there." };
   let audible = false;
@@ -65,16 +71,20 @@ test("streams ZONOS audio to Opus during synthesis and requests WAV for attachme
   try {
     const streamed = await synthesizeSpeechViaOpenAICompatibleTts({
       ...request,
+      voiceInstructions: "EXCITED",
       consumeAudio,
       abortSignal: AbortSignal.timeout(3_000),
     });
     const attachment = await synthesizeSpeechViaOpenAICompatibleTts(request);
     const other = await synthesizeSpeechViaOpenAICompatibleTts({
       ...request,
-      endpoint: { ...endpoint, model_name: "another-model" },
+      endpoint: { ...endpoint, model_name: "another-model", behavior: { zonos_model: null } },
+      voiceInstructions: "excited",
       consumeAudio,
     });
     expect(formats).toEqual(["pcm", "wav", "wav"]);
+    expect(models).toEqual(["zonos3", "zonos3", "another-model"]);
+    expect(controls).toEqual([{ "mood.valence": 3.2, "mood.arousal": 3.2 }, undefined, undefined]);
     expect(audible).toBe(true);
     expect(streamed.success).toBe(true);
     expect(streamed.audioBuffer).toBeUndefined();

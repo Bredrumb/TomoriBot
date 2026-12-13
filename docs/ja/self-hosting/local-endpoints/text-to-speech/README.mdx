@@ -10,11 +10,13 @@ import { CardGrid, LinkCard } from "@astrojs/starlight/components";
 
 キャラクターごとの料金を支払ったり、サードパーティの音声APIに音声をストリーミングしたりすることなく、マシン上で自然な音声メッセージやキャラクターの音声を直接生成します。
 
-TomoriBotは音声をカスタムエンドポイント機能として扱います。ローカルエンジンはボットの外部でHTTPサーバーとして動作し、`POST /synthesize` を実装します。クローンエンジンはテキストと設定された参照音声サンプルを受け取り、VoiceDesign対応エンジンは自然言語の指示も受け取ることができます。
+ローカルエンジンはボットの外部でHTTPサーバーとして動作します。同梱のラッパーは`POST /synthesize`を実装します。クローンエンジンはテキストと参照音声を受け取り、Voice Designエンジンは文章による指示も受け取れます。
 
 ## 利用可能なエンジン
 
 <CardGrid>
+  <LinkCard title="ZONOS3-Mini" href="/self-hosting/local-endpoints/text-to-speech/zonos3-mini/"
+    description="ペルソナの参照音声を使い、ボイスメッセージとストリーミング通話でZonosの声を生成します。" />
   <LinkCard title="Chatterbox TTS" href="/self-hosting/local-endpoints/text-to-speech/chatterbox/"
     description="イベントタグを使用した英語の音声クローン。Turboがデフォルトです。NanoとStandardはオプションのバリエーションです。" />
   <LinkCard title="Qwen3-TTS" href="/self-hosting/local-endpoints/text-to-speech/qwen3tts/"
@@ -36,6 +38,8 @@ TomoriBotは音声をカスタムエンドポイント機能として扱いま�
 </CardGrid>
 
 ## セットアップの流れ
+
+ZONOS3-Miniはリンク先のガイドに従ってください。同梱のラッパーは次の手順で設定します。
 
 1. 上記のカードからエンジンを1つ選択し、`servers/tts/` からそのラッパーをセットアップします。
 2. `/providers` で `+ 新しいカスタムエンドポイントを追加` を選択し、API互換性 `tts-clone` を使用します。

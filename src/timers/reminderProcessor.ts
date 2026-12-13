@@ -418,8 +418,6 @@ export class ReminderProcessor {
 
     log.info(`tomoriChat call completed for reminder ${reminder.reminder_id} (disposition: ${disposition})`);
 
-    // Defer rejected calls instead of deleting the row so transient ignored or blocked states never consume a
-    // reminder.
     if (disposition !== "run" && disposition !== "queued") {
       log.warn(`Reminder ${reminder.reminder_id} not executed (disposition: ${disposition}).`);
       await deliveryTracker.deferRetry(`admission_${disposition}`);

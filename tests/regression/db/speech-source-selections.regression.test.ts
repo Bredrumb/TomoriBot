@@ -1,6 +1,11 @@
 import { createPersona } from "../../helpers/fixtures";
+import { existsSync } from "node:fs";
 import { customEndpointModelName } from "@/utils/provider/customProviderUtils";
-import { saveProviderModel } from "@/utils/provider/providerPanelOperations";
+import {
+  addCustomEndpointConnection,
+  providerPanelOperations,
+  saveProviderModel,
+} from "@/utils/provider/providerPanelOperations";
 import { resetRepository } from "@/utils/db/repositories/ResetRepository";
 import path from "node:path";
 import { seedModelsFromCatalog } from "@/db/seed/catalog/modelSeed";
@@ -17,6 +22,7 @@ import * as remote from "@/utils/security/userRemoteFetch";
 import { resolveSpeechTargets } from "@/utils/provider/speechEndpointResolver";
 import { synthesizeVoiceMessage } from "@/utils/speech/voiceMessageSynthesis";
 import { createSpeechWav } from "../../helpers/speechAudio";
+import { storeVoiceSample, deleteStoredVoiceSample } from "@/utils/storage/voiceSampleStorage";
 import { resolveStoredVoiceSource, resolveVoiceSourceCandidates } from "@/utils/speech/voiceSourceResolution";
 import { DB_TESTS_AVAILABLE, executeTestSqlFile, setupTestDb, testSql } from "./setup/testDb";
 
@@ -98,6 +104,167 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Server speech source selections", () => {
       resolveVoiceSourceCandidates({ targets, persona: { speech_voice_design_prompt: "Warm voice" } })[0]?.shape,
     ).toBe("design");
     expect(resolveVoiceSourceCandidates({ targets, persona: { speech_voice_sample_id: 12 } })[0]?.shape).toBe("clone");
+  });
+
+  it("registers a Zonos sample once across concurrent calls and recovers an evicted speaker", async () => {
+    const state = createPersona({ server_id: serverId, persona_id: personaId });
+    const connection = {
+      state,
+      serverDiscId,
+      label: "local-studio",
+      apiStyle: "openai-compatible-tts" as const,
+      endpointUrl: "http://127.0.0.1:1919/v1",
+      authToken: "",
+    };
+    let steering = true;
+    const discovery = spyOn(remote, "fetchUserRemoteUrl").mockImplementation(async (url) => {
+      switch (new URL(String(url)).pathname) {
+        case "/v1/models":
+          return Response.json({ data: [{ id: "zonos3", owned_by: "zyphra" }] });
+        case "/v2/capabilities":
+          return Response.json({ speaker_enabled: true, speaker_audio_upload: true });
+        case "/v2/controls":
+          if (steering)
+            return Response.json({
+              sets: { mood: { modes: ["reference", "embedding"] } },
+              directions: { "mood.valence": {}, "mood.arousal": {} },
+            });
+      }
+      return new Response(null, { status: 404 });
+    });
+    let connectionId: number;
+    try {
+      const added = await addCustomEndpointConnection(connection);
+      if (added.status !== "success") throw Error("Missing speech connection");
+      const { entryId } = added;
+      connectionId = Number(entryId.slice("endpoint:".length));
+      expect(
+        (await saveProviderModel({ state, serverDiscId, entryId, capability: "speech", codeName: "studio-voice" }))
+          .status,
+      ).toBe("success");
+      for (const enabled of [false, true]) {
+        steering = enabled;
+        expect((await providerPanelOperations.editServerEndpoint({ ...connection, entryId })).status).toBe("success");
+        expect(
+          (await llmProviderRepo.loadCustomEndpointConnectionById(connectionId))?.behavior?.zonos_mood_steering,
+        ).toBe(enabled);
+      }
+    } finally {
+      discovery.mockRestore();
+    }
+    const [zonos] = await llmProviderRepo.loadCustomEndpointsByConnectionId(connectionId);
+    if (!zonos?.custom_endpoint_id) throw new Error("Missing Zonos fixture");
+    expect(await setSpeechEndpointSelection(serverId, zonos.custom_endpoint_id, "clone")).toBe(true);
+    const targets = await resolveSpeechTargets(serverId);
+    const [sample] = await testSql`INSERT INTO voice_samples (server_id, name, file_path, duration_ms)
+      VALUES (${serverId}, 'Test reference', '', 200) RETURNING sample_id`;
+    const audio = createSpeechWav();
+    const path = await storeVoiceSample({ serverId, sampleId: sample.sample_id, buffer: audio });
+    if (!path) throw new Error("Missing reference fixture");
+    await testSql`UPDATE voice_samples SET file_path = ${path} WHERE sample_id = ${sample.sample_id}`;
+    const selected = resolveStoredVoiceSource(targets, {
+      persona_id: personaId,
+      speech_voice_sample_id: sample.sample_id,
+    });
+    if (!selected) throw new Error("Sample did not resolve");
+    const request = { ...selected, endpoint: null, endpointApiKey: "", script: "Hello", voiceInstructions: "calm" };
+    let registrations = 0;
+    let session: string | null = null;
+    let speaker: string | null = null;
+    const send = spyOn(remote, "fetchUserRemoteUrl").mockImplementation(async (url, init) => {
+      const body = JSON.parse(String(init?.body));
+      const requestSession = new Headers(init?.headers).get("X-TTS-Session-ID");
+      expect(requestSession).toBeTruthy();
+      if (String(url).endsWith("/v2/speakers")) {
+        expect(body.speaker_audio_base64).toBe(audio.toString("base64"));
+        session = requestSession;
+        speaker = `spk_${++registrations}`;
+        return Response.json({ id: speaker, label: "reference", speaker_modes: ["embedding"] });
+      }
+      expect(new URL(String(url)).pathname).toBe("/v1/audio/speech");
+      expect(requestSession).toBe(session);
+      expect(body.speaker_mode).toBe("embedding");
+      expect(body.model).toBe("zonos3");
+      expect(body.input).toBe(request.script);
+      expect(body.controls["mood.arousal"]).toBeLessThan(0);
+      expect(body).not.toHaveProperty("speaker_audio_base64");
+      if (body.voice !== speaker) return Response.json({ detail: `unknown voice '${body.voice}'` }, { status: 400 });
+      return new Response(new Uint8Array(audio), { headers: { "Content-Type": "audio/wav" } });
+    });
+    try {
+      const results = await Promise.all([synthesizeVoiceMessage(request), synthesizeVoiceMessage(request)]);
+      expect(results.map((result) => result.success)).toEqual([true, true]);
+      expect(registrations).toBe(1);
+      speaker = null;
+      expect((await synthesizeVoiceMessage(request)).success).toBe(true);
+      expect(registrations).toBe(2);
+    } finally {
+      send.mockRestore();
+      await deleteStoredVoiceSample(path);
+    }
+  });
+
+  it("prepares an embedding-only sample, rejects malformed codes and reuses the saved reference", async () => {
+    const local = await llmProviderRepo.upsertCustomEndpoint({
+      serverId,
+      label: "Reference encoder",
+      capability: "speech",
+      apiStyle: "openai-compatible-tts",
+      endpointUrl: "http://127.0.0.1:1919/v1",
+      requiresAuth: false,
+      modelName: "zonos3",
+    });
+    if (!local) throw new Error("Missing speech endpoint");
+    const [sample] = await testSql`INSERT INTO voice_samples (server_id, name, file_path, duration_ms)
+      VALUES (${serverId}, 'Prepared reference', '', 200) RETURNING sample_id`;
+    const audio = createSpeechWav();
+    const file = await storeVoiceSample({ serverId, sampleId: sample.sample_id, buffer: audio });
+    if (!file) throw new Error("Missing sample file");
+    await testSql`UPDATE voice_samples SET file_path = ${file} WHERE sample_id = ${sample.sample_id}`;
+    await testSql`INSERT INTO zonos_sample_speakers (sample_id, connection_id, endpoint_key, session_id, speaker_id, speaker_mode)
+      VALUES (${sample.sample_id}, ${local.connection_id}, ${new Bun.CryptoHasher("sha256").update(JSON.stringify([local.endpoint_url, ""])).digest("hex")}, ${crypto.randomUUID()}, 'spk_existing', 'embedding')`;
+    const progress: boolean[] = [];
+    const request = {
+      endpoint: { ...local, behavior: { zonos_model: "zonos3", zonos_reference_helper: true } },
+      endpointApiKey: "",
+      script: "Oh!",
+      source: { kind: "clone" as const, voiceSampleId: Number(sample.sample_id) },
+      onReferencePreparation: async (active: boolean) => {
+        progress.push(active);
+      },
+    };
+    const codes = [Array.from({ length: 10 }, (_, index) => index)];
+    let valid = false;
+    let uploads = 0;
+    const job = "a".repeat(64);
+    const send = spyOn(remote, "fetchUserRemoteUrl").mockImplementation(async (url, init) => {
+      const route = new URL(String(url)).pathname;
+      expect(init?.redirect).toBe("error");
+      if (route.endsWith("/references")) {
+        uploads++;
+        expect(Buffer.from(init?.body as Uint8Array).equals(audio)).toBe(true);
+        return Response.json({ job }, { status: 202 });
+      }
+      if (route.endsWith(job)) return Response.json({ codes: valid ? codes : [[4096]] });
+      expect(route).toBe("/v1/audio/speech");
+      const payload = JSON.parse(String(init?.body));
+      expect(payload.speaker_reference_codes).toEqual(codes);
+      expect(payload.speaker_mode).toBe("reference");
+      expect(payload.voice).toBeUndefined();
+      return new Response(new Uint8Array(audio), { headers: { "Content-Type": "audio/wav" } });
+    });
+    try {
+      expect((await synthesizeVoiceMessage(request)).success).toBe(false);
+      valid = true;
+      expect((await synthesizeVoiceMessage(request)).success).toBe(true);
+      expect((await synthesizeVoiceMessage(request)).success).toBe(true);
+      expect(uploads).toBe(2);
+      expect(progress).toEqual([true, false, true, false]);
+    } finally {
+      send.mockRestore();
+      await deleteStoredVoiceSample(file);
+    }
+    expect(existsSync(`${file}.zonos`)).toBe(false);
   });
 
   it("selects a registered named-voice endpoint and sends its voice name only for the compatible shape", async () => {

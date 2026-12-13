@@ -99,7 +99,6 @@ export async function buildCustomMessages(params: {
   return messages;
 }
 
-// Match fetch_url's default maxTimeoutMs so a stalled upstream cannot hold the channel queue indefinitely.
 const CUSTOM_REQUEST_TIMEOUT_MS = 120000;
 
 export async function callCustomChatCompletions(params: {

@@ -70,6 +70,7 @@ import {
   selectDefaultVoiceSource,
   type VoiceSourceCandidate,
 } from "@/utils/speech/voiceSourceResolution";
+import { supportsZonosMoodSteering } from "@/utils/speech/voiceSourceCapabilities";
 import {
   buildVoiceMessageModalComponents,
   getExpressivenessPresets,
@@ -574,6 +575,7 @@ export async function execute(
       // clone candidates would render Delivery Direction only for the dispatcher to drop it.
       designShapeAvailable: anyDesignShape,
       cloneInstructionsAvailable,
+      zonosMood: supportsZonosMoodSteering(targets.clone?.endpoint),
       uploadShapeSelected: defaultSource?.id === "upload",
       expressiveness,
       chatterboxDefaults: {

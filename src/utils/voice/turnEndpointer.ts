@@ -18,6 +18,7 @@ interface ActiveSegment {
 }
 
 const MIN_SEGMENT_MS = 150;
+const EARLY_BATCH_SILENCE_FRAMES = 3;
 const MAX_SEGMENT_MS = 120_000;
 export const DISCORD_FRAME_MS = 20;
 export const OPUS_SILENCE_FRAME = Buffer.from([0xf8, 0xff, 0xfe]);
@@ -28,6 +29,7 @@ export class TurnEndpointer {
   constructor(
     private readonly options: {
       onSegment: (segment: VoiceSegment) => void;
+      onTrailingSilence?: (userId: string, frames: Buffer[], speechEnd: number) => void;
       onShortSegment?: (userId: string) => void;
       onSpeechPacket?: (userId: string, frames: Buffer[], longEnough: boolean) => void;
     },
@@ -55,6 +57,12 @@ export class TurnEndpointer {
     segment.lastPacketAt = now;
     if (silent) {
       segment.trailingSilenceFrames++;
+      if (
+        segment.trailingSilenceFrames === EARLY_BATCH_SILENCE_FRAMES &&
+        segment.speechFrames * DISCORD_FRAME_MS >= MIN_SEGMENT_MS
+      ) {
+        this.options.onTrailingSilence?.(userId, segment.frames, segment.frames.length - segment.trailingSilenceFrames);
+      }
     } else {
       segment.speechFrames++;
       segment.lastSpeechPacketAt = now;

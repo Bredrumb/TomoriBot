@@ -254,6 +254,8 @@ export default {
         direction_label: `Dirección de interpretación (opcional)`,
         direction_description: `Solo se usa con una fuente de diseño de voz; da forma a la interpretación, nunca se habla`,
         direction_placeholder: `p. ej. sonar soñoliento y callado, al borde del llanto, animado y juguetón`,
+        zonos_direction_description:
+          "Para Zonos, escribe un estado de ánimo de la lista. Déjalo en blanco para la interpretación normal.",
         transcript_label: `Transcripción de referencia (opcional)`,
         transcript_description: `Lo que dice el clip subido; los modelos de clonación lo copian con más precisión`,
         transcript_placeholder: `p. ej. ¡Buenos días! ¿Dormiste bien?`,

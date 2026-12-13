@@ -20,6 +20,18 @@ independent Voice Design target and Voice Clone target, each a custom endpoint o
 - `speech`: powers outbound voice message synthesis.
 
 Custom endpoints support local engines (such as `tts-clone` and `openai-compatible-transcription`).
+When an OpenAI-compatible speech server lists one Zyphra model, TomoriBot checks for native speaker
+uploads or reference conditioning with the optional encoder helper. It saves the reported model ID
+on supported connections. Synthesis uses that ID for every local
+model name on the connection. Older connections use the configured `zonos3` ID until their next edit.
+When the connection advertises the TomoriBot reference helper, the dispatcher submits a stored sample
+to the helper and polls for reference codes. It saves the codes beside the sample, scoped to the connection,
+URL, credential, model and helper protocol. Before writing codes to cloud storage, TomoriBot marks the
+sample in PostgreSQL so deletion only lists the reference prefix for samples that may have codes.
+Join gives first-use preparation its own deadline and restores the speech deadline for synthesis.
+Other Zonos connections register the sample in a private session and store
+the session and speaker IDs in `zonos_sample_speakers`. If Zonos loses that speaker, TomoriBot registers it again.
+One-off uploads go directly to synthesis.
 Hosted synthesis adapters support OpenRouter Fish cloning, ElevenLabs cloning, OpenRouter Seed Audio
 Voice Design, direct Gemini Voice Design, and standard Vertex Voice Design with a `global` location.
 Hosted transcription adapters support OpenRouter `/audio/transcriptions`, ElevenLabs Scribe, the
@@ -97,8 +109,8 @@ server's chat cooldown and text quota.
 
 The model receives the persona's name, prompt and attributes. The conversation stays on the socket
 until a participant runs `/voice refresh`. Refresh opens a fresh Gemini session on the same Discord connection. Live omits tools, captions and post-call memory extraction.
-Managers can choose a Google preset in `/config > Persona > Voice > Live voice`. A blank field
-uses the default on the next call. Another human joining, the speaker leaving, a room move or a
+Managers with an eligible Google key can choose a preset in `/config > Persona > Voice`. A blank
+field uses the default on the next call. Another human joining, the speaker leaving, a room move or a
 lost connection ends the call. Use `/voice join` again to start a fresh conversation.
 
 With `diagnostics:true`, Live times microphone admission, PCM uploads, the silence hold, incoming
@@ -198,11 +210,16 @@ Custom realtime URLs use the same remote endpoint policy as batch. The bot conne
 returned by validation and preserves the original Host and TLS server name. Upgrade redirects
 fail. Provider credentials travel in headers, and failure details are redacted before logging.
 
+After three consecutive Discord silence packets (60 ms), the runner can start batch transcription
+while the segment is still open. It uses the transcript only after the segment ends. If the speaker
+continues, the runner discards the early result and transcribes the whole segment at its end.
+A provider may charge for the discarded request.
+
 Batch requests can run concurrently for consecutive segments. The runner joins the transcripts in
 speech order while it waits for the turn to end. A complete cue commits once the transcripts are
 ready. Neutral endings wait 700 ms in English and 600 ms in Japanese. Incomplete phrases, including
 ones that end in fillers such as `ummm` or `えーっと`, wait 2.5 seconds. A request to wait allows up
-to ten seconds. The hold runs from the last packet and speech from the same speaker extends the turn.
+to ten seconds. The hold runs from the last non-silent packet. Speech from the same speaker extends the turn.
 Laughs and sighs can accompany a speaker's next words in the prompt. A segment with only sounds
 does not request a reply.
 
@@ -392,7 +409,9 @@ Microphone turns report the time to the first dispatched reply packet from both 
 packet and the last packet other than Discord's Opus silence frame. Both timestamps come from
 the final transcribed segment for that input. Discord voice pings measure round trips between the bot and Discord.
 It includes segment gaps, counts of trailing silence packets, STT routes and batch fallbacks,
-commit-to-final times, total socket open time, hold classes, and continuations. When the turn
+commit-to-final times, total socket open time, hold classes, and continuations. It counts early
+batch requests and how often the speaker resumed. An early STT request can have a negative offset
+from the last microphone packet. When the turn
 detector responds, the report includes its response times and the number of neutral turns it
 moved to complete or incomplete. The report counts
 started and discarded text attempts by their hold class at start. When text is ready before commit,

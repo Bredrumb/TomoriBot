@@ -117,9 +117,11 @@ El plan gratuito admite voces predefinidas y tiene límites de uso. Una selecci�
 
 Un servidor de voz compatible con OpenAI puede ofrecer voces con nombre. Selecciona su punto de conexión en la ranura `Clon de voz` y escribe el nombre de la voz en `/config` > `Persona` > `Voz`.
 
+Para ZONOS3-Mini, elige `openai-compatible-tts` en `/providers`. TomoriBot detecta el servidor al guardar la conexión y puedes dar cualquier nombre al modelo de voz. Elige una muestra de referencia en `/config` > `Persona` > `Voz`. TomoriBot registra el clip la primera vez y reutiliza la voz en solicitudes posteriores. Consulta la [guía de ZONOS3-Mini](/self-hosting/local-endpoints/text-to-speech/zonos3-mini/). Las llamadas transmiten PCM y los mensajes de voz usan WAV.
+
 ### Motores locales de clonación de voz (con autoalojamiento)
 
-En instancias autohospedadas, puedes ejecutar un servidor de clonación de voz local. Para ver la clonación de voz y el diseño de voz locales, consulta las [guías de texto a voz](/self-hosting/local-endpoints/text-to-speech/). La clonación local requiere una muestra de referencia. Elige **+ Añadir muestra** en la lista de voces en `/config` > `Persona` > `Voz` para subir una y asignársela a esa persona en un solo paso, o gestiona toda la biblioteca en `/config` > `Modelos` > `Parámetros y voces TTS`. Se acepta cualquier formato de audio (convertido automáticamente a mono WAV); los clips de 10 a 20 segundos sin música de fondo funcionan mejor.
+En instancias autohospedadas, puedes ejecutar un servidor de clonación de voz local. Para ver la clonación de voz y el diseño de voz locales, consulta las [guías de texto a voz](/self-hosting/local-endpoints/text-to-speech/). Para motores que clonan a partir de una muestra de referencia, elige `+ Añadir muestra` en la lista de voces en `/config` > `Persona` > `Voz` para subir una y asignársela a esa persona en un solo paso, o gestiona toda la biblioteca en `/config` > `Modelos` > `Parámetros y voces TTS`. Se acepta cualquier formato de audio (convertido automáticamente a mono WAV); los clips de 10 a 20 segundos sin música de fondo funcionan mejor.
 
 Cada motor tiene su propia guía de configuración:
 

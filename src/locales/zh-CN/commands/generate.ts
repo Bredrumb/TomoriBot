@@ -254,6 +254,7 @@ export default {
         direction_label: `表现指示（可选）`,
         direction_description: `只在选择语音设计来源时使用；影响表现方式，不会说出来`,
         direction_placeholder: `例如：听起来困倦而安静，快要哭出来，明亮又带点调侃`,
+        zonos_direction_description: `使用 Zonos 时，请输入下方显示的一种情绪。留空则使用普通语气。`,
         transcript_label: `参考文本（可选）`,
         transcript_description: `上传片段所说的内容；克隆模型照着它会更准确`,
         transcript_placeholder: `例如：早上好！你睡得好吗？`,

@@ -68,7 +68,6 @@ interface OpenAICompatibleMidStreamError extends DegradableErrorInput {
   type?: string;
 }
 
-// Match fetch_url's default maxTimeoutMs for headers only so stalled endpoints release the queue without limiting streams.
 const FIRST_BYTE_TIMEOUT_MS = 120000;
 
 export class OpenAICompatibleStreamAdapter extends BaseStreamAdapter {
@@ -399,7 +398,6 @@ export class OpenAICompatibleStreamAdapter extends BaseStreamAdapter {
             body: JSON.stringify(attempt.body),
             signal: currentController.signal,
           }).catch((error: unknown) => {
-            // Without the rewrite the failure reads as a user cancellation, not a stalled endpoint.
             if (firstByteElapsed) {
               throw new Error(
                 `${this.options.adapterName}: Endpoint did not begin responding within ${FIRST_BYTE_TIMEOUT_MS}ms`,

@@ -11,14 +11,21 @@ import {
 } from "@/utils/provider/providerUsage";
 import type { CustomEndpointRow } from "@/types/db/schema";
 import { synthesizeSpeechWithElevenLabs, type ElevenLabsTtsErrorKind } from "@/utils/audio/elevenLabsTts";
-import { synthesizeSpeechViaOpenAICompatibleTts } from "@/providers/custom/styles/ttsOpenAICompatibleAdapter";
+import {
+  synthesizeZonosSample,
+  synthesizeSpeechViaOpenAICompatibleTts,
+} from "@/providers/custom/styles/ttsOpenAICompatibleAdapter";
 import {
   synthesizeSpeechViaTtsClone,
   synthesizeSpeechViaTtsCloneBuffer,
   type TtsCloneErrorKind,
 } from "@/providers/custom/styles/ttsCloningAdapter";
 import { synthesizeSpeechViaTtsVoiceDesign } from "@/providers/custom/styles/ttsVoiceDesignAdapter";
-import { resolveVoiceSourceCapabilities, supportsVoiceSourceShape } from "@/utils/speech/voiceSourceCapabilities";
+import {
+  isZonosEndpoint,
+  resolveVoiceSourceCapabilities,
+  supportsVoiceSourceShape,
+} from "@/utils/speech/voiceSourceCapabilities";
 import { synthesizeOpenRouterSpeech } from "@/providers/openrouter/openrouterSpeech";
 import { createGoogleSpeechTransport } from "@/providers/google/googleSpeech";
 import { cleanupPendingGoogleVoices, synthesizeGoogleVoice } from "@/utils/speech/googleVoiceLifecycle";
@@ -149,6 +156,7 @@ export interface VoiceMessageSynthesisRequest {
   consumeAudio?: SpeechAudioConsumer;
   onModelAttempt?: (provider: ProviderDisplaySource, model: string) => void;
   spokenReply?: boolean;
+  onReferencePreparation?: (active: boolean) => Promise<void>;
 }
 
 function speechFailureOwner(
@@ -233,6 +241,26 @@ async function synthesizeLocalVoiceMessage(
       );
     }
 
+    if (isZonosEndpoint(endpoint)) {
+      const speech = {
+        endpoint,
+        endpointApiKey,
+        script,
+        abortSignal,
+        consumeAudio: request.consumeAudio,
+        voiceInstructions: request.voiceInstructions,
+        onReferencePreparation: request.onReferencePreparation,
+      };
+      const serverId = request.routing?.serverId ?? endpoint.server_id;
+      const result =
+        source.kind === "clone-buffer"
+          ? await synthesizeSpeechViaOpenAICompatibleTts({ ...speech, refAudio: source.refAudio })
+          : serverId != null
+            ? await synthesizeZonosSample(speech, source.voiceSampleId, serverId)
+            : failure("openai-compatible-tts", "Missing reference sample workspace.");
+      return { ...result, backendKey: "openai-compatible-tts" };
+    }
+
     const result =
       source.kind === "clone"
         ? await synthesizeSpeechViaTtsClone({
@@ -283,6 +311,7 @@ async function synthesizeLocalVoiceMessage(
       endpoint,
       endpointApiKey,
       voiceName: source.voiceName,
+      voiceInstructions: request.voiceInstructions,
       consumeAudio: request.consumeAudio,
       script,
       ...(abortSignal ? { abortSignal } : {}),

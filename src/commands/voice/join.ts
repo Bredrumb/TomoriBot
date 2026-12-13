@@ -51,8 +51,8 @@ export const configureSubcommand = (subcommand: SlashCommandSubcommandBuilder) =
         .setRequired(true)
         .addChoices(
           { name: localizer("en-US", "commands.voice.join.default_option"), value: "default" },
-          { name: localizer("en-US", "commands.voice.join.live_option"), value: "live" },
           { name: localizer("en-US", "commands.voice.join.minimal_option"), value: "minimal" },
+          { name: localizer("en-US", "commands.voice.join.live_option"), value: "live" },
         ),
     )
     .addChannelOption((option) =>
@@ -236,6 +236,21 @@ export async function execute(
           ? { locale: resolveSupportedLocale(locale), inviterActivity }
           : undefined,
         recordModel,
+        async () => {
+          try {
+            await interaction.editReply({
+              embeds: [
+                createStandardEmbed(locale, {
+                  titleKey: "commands.voice.join.warming_title",
+                  descriptionKey: "commands.voice.join.preparing_reference",
+                  color: ColorCode.INFO,
+                }),
+              ],
+            });
+          } catch (error) {
+            log.warn("Voice reference preparation notice failed", error, { metadata: { guildId: guild.id } });
+          }
+        },
       );
       const warmupMs = performance.now() - warmupStartedAt;
       if (!joinPending()) return await warn("room_changed");
@@ -317,18 +332,17 @@ export async function execute(
         localizer(locale, "commands.config.panel.speech_transcripts_title"),
       ].join(" > ");
       const joined = localizer(locale, "commands.voice.join.success_description", { room: `<#${room.id}>` });
+      const leaveHint = localizer(locale, "commands.voice.join.leave_hint");
       const details = [
-        `${joined} ${localizer(locale, "commands.voice.join.leave_hint")}`,
         localizer(locale, transcripts ? "commands.voice.join.transcripts_on" : "commands.voice.join.transcripts_off", {
           settings,
         }),
       ];
       if (minimal) details.push(localizer(locale, "commands.voice.join.minimal_notice"));
-      if (diagnostics)
-        details.push(localizer(locale, "commands.voice.diagnostics.join_notice", { room: `<#${room.id}>` }));
+      if (diagnostics) details.push(localizer(locale, "commands.voice.diagnostics.join_notice"));
       await replyInfoEmbed(interaction, locale, {
         titleKey: "commands.voice.join.success_title",
-        description: details.join("\n\n"),
+        description: `${joined} ${leaveHint}\n\n${details.map((detail) => `- ${detail}`).join("\n")}`,
         color: ColorCode.SUCCESS,
       });
     } finally {

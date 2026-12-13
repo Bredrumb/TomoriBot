@@ -2519,10 +2519,12 @@ CREATE TABLE IF NOT EXISTS voice_samples (
   ref_text TEXT,
   duration_ms INT DEFAULT 0,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+  has_zonos_references BOOLEAN NOT NULL DEFAULT false,
   FOREIGN KEY (server_id) REFERENCES servers(server_id) ON DELETE CASCADE
 );
 
 CREATE INDEX IF NOT EXISTS idx_voice_samples_server ON voice_samples(server_id);
+SELECT add_column_if_not_exists('voice_samples', 'has_zonos_references', 'BOOLEAN', 'false', 'NOT NULL');
 
 -- NULL uses the provider default.
 SELECT add_column_if_not_exists('saved_provider_configs', 'llm_max_output_tokens', 'INTEGER', 'NULL');
@@ -3622,6 +3624,16 @@ CREATE TRIGGER validate_hosted_speech_selections BEFORE INSERT OR UPDATE OF spee
 DROP TRIGGER IF EXISTS validate_hosted_speech_selections ON user_saved_provider_configs;
 CREATE TRIGGER validate_hosted_speech_selections BEFORE INSERT OR UPDATE OF speech_design_model_id, speech_clone_model_id, provider, api_key, assigned_capabilities, enabled_capabilities
   ON user_saved_provider_configs FOR EACH ROW EXECUTE FUNCTION validate_hosted_speech_selections();
+
+CREATE TABLE IF NOT EXISTS zonos_sample_speakers (
+  sample_id INT NOT NULL REFERENCES voice_samples(sample_id) ON DELETE CASCADE,
+  connection_id INT NOT NULL REFERENCES custom_endpoint_connections(connection_id) ON DELETE CASCADE,
+  endpoint_key TEXT NOT NULL,
+  session_id UUID NOT NULL,
+  speaker_id TEXT NOT NULL,
+  speaker_mode TEXT CHECK (speaker_mode IN ('reference','embedding')),
+  PRIMARY KEY (sample_id, connection_id)
+);
 
 CREATE TABLE IF NOT EXISTS speech_voice_bindings (
   speech_voice_binding_id SERIAL PRIMARY KEY,

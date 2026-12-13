@@ -7,13 +7,11 @@ import { convertAudioWithFfmpeg } from "@/utils/audio/ffmpegConvert";
 import { streamBoundedResponse } from "@/utils/security/boundedResponse";
 import type { SpeechAudioConsumer, SpeechAudioFormat } from "@/utils/speech/speechAudioResponse";
 
-// Discord voice requires 48 kHz stereo audio.
 const VOICE_SAMPLE_RATE = 48_000;
 const VOICE_CHANNELS = 2;
 // Discord voice frames contain 20 ms of audio per channel.
 const VOICE_FRAME_SAMPLES = VOICE_SAMPLE_RATE / 50;
 
-// Whisper-style endpoints expect 16 kHz mono audio.
 const STT_SAMPLE_RATE = 16_000;
 const VOICE_DECODE_TIMEOUT_MS = 30_000;
 const VOICE_PCM_ARGS = ["-vn", "-f", "s16le", "-ac", String(VOICE_CHANNELS), "-ar", String(VOICE_SAMPLE_RATE)];
@@ -137,7 +135,6 @@ export async function decodeAudioToVoicePcm(audioBuffer: Buffer, abortSignal?: A
   return new Int16Array(bytes.buffer, bytes.byteOffset, bytes.length / 2);
 }
 
-// Zero-pad a partial final frame because Discord playback expects complete 20 ms frames.
 export function encodeVoicePcmToOpusFrames(pcmStereo: Int16Array): Buffer[] {
   if (pcmStereo.length === 0) return [];
   const encoder = new OpusScript(VOICE_SAMPLE_RATE, VOICE_CHANNELS, OpusScript.Application.VOIP);

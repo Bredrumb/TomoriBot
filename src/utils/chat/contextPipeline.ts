@@ -303,7 +303,6 @@ async function resolvePromptPersona(
 const DEFAULT_SPOKEN_REPLY_SPEAKER_TURNS = 6;
 const MAX_SPOKEN_REPLY_SPEAKER_TURNS = 24;
 
-// Clamped because the column can also be edited with SQL.
 function spokenReplySpeakerTurns(value: number | undefined, isFromQueue: boolean): number {
   if (typeof value !== "number" || !Number.isFinite(value) || (isFromQueue && value === 0)) {
     return DEFAULT_SPOKEN_REPLY_SPEAKER_TURNS;
@@ -314,8 +313,6 @@ function spokenReplySpeakerTurns(value: number | undefined, isFromQueue: boolean
 export async function buildChatTurnContext(turn: ChatTurn): Promise<ChatTurnContext> {
   recordChatTurnConfiguration(turn.persona.llm.llm_provider, turn.persona.config);
   const incoming = turn.lockedTurn.admission.incoming;
-  // Attribution-only impersonation (spoken turns) keeps the speaker's user row and history naming, while every
-  // identity-bearing branch below treats the turn as a plain persona reply because the bot answers as itself.
   const identityImpersonation = isIdentityImpersonation(incoming);
   const { client, message } = incoming;
   const channel = message.channel;
@@ -2039,7 +2036,6 @@ function appendTailDirectives(args: {
   const contextItems = [...args.contextItems];
   const lowerPriority = [...args.lowerPriorityTailDirectives];
   const tail = [...args.tailDirectives];
-  // replyAsPersona keeps the persona's identity, so its emoji habits still apply.
   const identityImpersonation = isIdentityImpersonation(incoming);
   const emojiPenalty = getEmojiPenaltyDirective(
     contextItems,

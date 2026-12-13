@@ -267,6 +267,7 @@ export const voiceSampleSchema = z.object({
   ref_text: z.string().nullable().optional(),
   duration_ms: z.number().int().default(0),
   created_at: z.date().optional(),
+  has_zonos_references: z.boolean().optional(),
 });
 export type VoiceSampleRow = z.infer<typeof voiceSampleSchema>;
 
@@ -453,7 +454,14 @@ export type VramHandoffBackend = z.infer<typeof vramHandoffBackendSchema>;
 // strategy without guessing.
 const endpointBehaviorSchema = z.object({
   vram_handoff: vramHandoffBackendSchema.optional(),
+  zonos_model: z.string().min(1).max(256).nullable().optional(),
+  zonos_mood_steering: z.boolean().optional(),
+  zonos_reference_helper: z.boolean().optional(),
 });
+
+export type SpeechEndpointDiscovery = Required<
+  Pick<z.infer<typeof endpointBehaviorSchema>, "zonos_model" | "zonos_mood_steering" | "zonos_reference_helper">
+>;
 
 export const customEndpointConnectionSchema = z.object({
   connection_id: z.number().int().positive(),
@@ -464,8 +472,6 @@ export const customEndpointConnectionSchema = z.object({
   api_style: customEndpointApiStyleSchema,
   endpoint_url: z.string(),
   requires_auth: z.boolean().default(false),
-  // No default: most endpoint reads JOIN this table without selecting the column, and a default
-  // would make "not loaded" indistinguishable from "no behavior configured".
   behavior: endpointBehaviorSchema.optional(),
   created_at: z.coerce.date().optional(),
   updated_at: z.coerce.date().optional(),

@@ -254,6 +254,7 @@ export default {
         direction_label: `Direção de Entrega (Opcional)`,
         direction_description: `Usado apenas quando uma fonte de Design de Voz é escolhida; molda a entrega, nunca falado`,
         direction_placeholder: `ex. soar sonolento e quieto, quase chorando, brilhante e provocante`,
+        zonos_direction_description: `Para Zonos, informe um dos estados de ânimo abaixo. Deixe em branco para uma fala comum.`,
         transcript_label: `Transcrição de Referência (Opcional)`,
         transcript_description: `O que o clipe enviado diz; modelos de clone copiam com mais precisão`,
         transcript_placeholder: `ex. Bom dia! Você dormiu bem?`,

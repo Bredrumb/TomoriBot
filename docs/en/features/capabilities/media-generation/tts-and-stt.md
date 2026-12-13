@@ -251,8 +251,11 @@ Assign that sample to a persona to use it with another Clone model.
 An OpenAI-compatible speech server can supply named voices. Select its registered endpoint in the
 `Voice Clone` model slot, then enter the server's voice name under `/config` > `Persona` > `Voice`.
 
-For ZONOS3-Mini, use `openai-compatible-tts` and register the model ID `zonos3` in `/providers`.
-Enter the speaker ID from the server's `/v2/speakers` response as the persona's voice.
+For ZONOS3-Mini, choose `openai-compatible-tts` in `/providers`. TomoriBot detects the server
+when you save the connection. You can give the speech model any name.
+Choose a reference sample under `/config` > `Persona` > `Voice`. TomoriBot registers the clip
+on first use and reuses the speaker for later requests. See the
+[ZONOS3-Mini setup guide](/self-hosting/local-endpoints/text-to-speech/zonos3-mini/).
 Voice calls stream PCM from ZONOS, and voice messages use WAV.
 
 For local voice cloning and voice design, see the

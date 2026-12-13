@@ -2,6 +2,8 @@ import { safeSelectOptionText } from "@/utils/discord/ui/interactionCore";
 import {
   resolveVoiceSourceCapabilities,
   supportsVoiceSourceShape,
+  isZonosEndpoint,
+  isZonosDefaultSpeaker,
   type VoiceSourceTarget,
 } from "@/utils/speech/voiceSourceCapabilities";
 
@@ -80,6 +82,8 @@ export function resolveVoiceSourceCandidates(input: VoiceSourceResolutionInput):
 
   const stored: VoiceSourceCandidate[] = [];
   const personaSampleId = persona.speech_voice_sample_id ?? null;
+  const zonos = isZonosEndpoint(targets.clone);
+  const legacySpeaker = !personaSampleId && isZonosDefaultSpeaker(persona.speech_voice_id);
   if (personaSampleId && acceptsCloneShape) {
     stored.push({
       id: "persona-sample",
@@ -96,24 +100,30 @@ export function resolveVoiceSourceCandidates(input: VoiceSourceResolutionInput):
 
   // Gate named voices on style because the same column carries an ElevenLabs voice id on other endpoints.
   const serverVoiceName = persona.speech_voice_id?.trim() ?? "";
-  if (serverVoiceName && targets.clone && supportsVoiceSourceShape(targets.clone, "server-voice")) {
+  if (
+    serverVoiceName &&
+    (!zonos || legacySpeaker) &&
+    targets.clone &&
+    supportsVoiceSourceShape(targets.clone, "server-voice")
+  ) {
     stored.push({
       id: "server-voice",
       shape: "server-voice",
       voiceId: serverVoiceName,
-      displayText: serverVoiceName,
+      displayText: zonos ? undefined : serverVoiceName,
     });
   }
 
   const elevenLabsVoiceId = persona.speech_voice_id?.trim() ?? "";
-  const elevenLabsVoice: VoiceSourceCandidate | null = elevenLabsVoiceId
-    ? {
-        id: "elevenlabs",
-        shape: "elevenlabs",
-        voiceId: elevenLabsVoiceId,
-        displayText: persona.speech_voice_name?.trim() || undefined,
-      }
-    : null;
+  const elevenLabsVoice: VoiceSourceCandidate | null =
+    elevenLabsVoiceId && !isZonosDefaultSpeaker(elevenLabsVoiceId)
+      ? {
+          id: "elevenlabs",
+          shape: "elevenlabs",
+          voiceId: elevenLabsVoiceId,
+          displayText: persona.speech_voice_name?.trim() || undefined,
+        }
+      : null;
   const priority = persona.voice_source_priority ?? "design";
   stored.sort(
     (left, right) =>
@@ -122,7 +132,7 @@ export function resolveVoiceSourceCandidates(input: VoiceSourceResolutionInput):
   );
   if (elevenLabsClone && elevenLabsVoice) candidates.push(elevenLabsVoice);
   candidates.push(...stored);
-  if (!elevenLabsClone && elevenLabsVoice && input.elevenLabsAvailable) candidates.push(elevenLabsVoice);
+  if (!zonos && !elevenLabsClone && elevenLabsVoice && input.elevenLabsAvailable) candidates.push(elevenLabsVoice);
 
   return candidates;
 }

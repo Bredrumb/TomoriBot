@@ -98,6 +98,7 @@ function currentVoiceLines(input: ConfigVoicePanelInput, view: ConfigPersonaVoic
       }),
     );
   }
+  if (view.zonos) return lines;
   if (persona?.speech_voice_id?.trim()) {
     lines.push(
       view.capability.apiStyle === "openai-compatible-tts"
@@ -237,13 +238,6 @@ function buildVoiceActionRow(
       {
         type: ComponentType.Button,
         style: ButtonStyle.Secondary,
-        customId: buildConfigRouteId({ locale: input.locale, action: "voice-live-open", personaId }),
-        label: localizer(input.locale, "commands.config.panel.live_voice_title"),
-        disabled,
-      },
-      {
-        type: ComponentType.Button,
-        style: ButtonStyle.Secondary,
         customId: buildVoiceRoute(input, { action: "voice-design-open", personaId }),
         label: localizer(
           input.locale,
@@ -263,7 +257,7 @@ function buildVoiceActionRow(
     );
   }
 
-  if (!options.includeDesign) {
+  if (!options.includeDesign && !input.view?.zonos) {
     if (input.view?.capability.apiStyle === "openai-compatible-tts") {
       buttons.push({
         type: ComponentType.Button,
@@ -369,7 +363,6 @@ function buildRemoteChooser(
 function pushListControls(
   components: ComponentInContainerData[],
   pagination: ActionRowData<ButtonComponentData> | null,
-  notice: string,
   actions: ActionRowData<ButtonComponentData> | null,
 ): void {
   // A list's action buttons share its page row, because a separate row overflows Discord's 40-component limit on a fully loaded page.
@@ -378,7 +371,6 @@ function pushListControls(
       actions ? { ...pagination, components: [...pagination.components, ...actions.components] } : pagination,
     );
   }
-  components.push({ type: ComponentType.TextDisplay, content: notice });
   if (actions && !pagination) components.push(actions);
 }
 
@@ -386,9 +378,24 @@ export function buildConfigVoiceBody(input: ConfigVoicePanelInput): ComponentInC
   const view: ConfigPersonaVoiceView = input.view ?? {
     capability: { apiStyle: null, assignable: false, supportsVoiceDesign: false },
     samples: [],
+    liveVoiceAvailable: null,
   };
   const personaId = selectedPersonaId(input);
   const components: ComponentInContainerData[] = [];
+  const missingSourceNotice = view.effectiveSource
+    ? ""
+    : `**${localizer(input.locale, "commands.config.panel.capability_notice_title")}**\n${statusNote(
+        "error",
+        localizer(
+          input.locale,
+          view.hasTargets
+            ? "commands.config.panel.voice_page_no_usable_source"
+            : "commands.config.panel.voice_page_no_model_notice",
+          {
+            models: `${commandRegistry.getCommandMention("config")} > ${localizer(input.locale, "commands.config.panel.category_models")}`,
+          },
+        ),
+      )}`;
   const heading: TextDisplayComponentData = {
     type: ComponentType.TextDisplay,
     content: `### ${localizer(input.locale, "commands.config.panel.page_persona_voice")}\n${localizer(input.locale, "commands.config.panel.voice_page_description")}`,
@@ -415,10 +422,8 @@ export function buildConfigVoiceBody(input: ConfigVoicePanelInput): ComponentInC
         input.readStatus !== "fresh" || !input.actor.isManager,
       ),
     );
-    if (view.effectiveSource)
-      components.push({
-        type: ComponentType.TextDisplay,
-        content: `> ${localizer(
+    const sourceStatus = view.effectiveSource
+      ? `> ${localizer(
           input.locale,
           view.effectiveSource === priority
             ? "commands.config.panel.voice_priority_effect"
@@ -430,12 +435,12 @@ export function buildConfigVoiceBody(input: ConfigVoicePanelInput): ComponentInC
             source: localizer(input.locale, VOICE_PRIORITY_KEYS[view.effectiveSource]),
             target: view.effectiveTarget ?? localizer(input.locale, "commands.choices.none"),
           },
-        )}`,
-      });
+        )}`
+      : missingSourceNotice;
     const prompt = input.selectedPersona?.speech_voice_design_prompt?.trim();
     components.push({
       type: ComponentType.TextDisplay,
-      content: `**${localizer(input.locale, "commands.config.panel.voice_page_design_preview_title")}**\n${
+      content: `${sourceStatus}\n\n**${localizer(input.locale, "commands.config.panel.voice_page_design_preview_title")}**\n${
         prompt
           ? renderFencedPreview(input.locale, prompt, {
               actionLabel: localizer(input.locale, "commands.config.panel.voice_page_edit_design_button"),
@@ -446,7 +451,7 @@ export function buildConfigVoiceBody(input: ConfigVoicePanelInput): ComponentInC
     const designActions = buildVoiceActionRow(input, personaId, { includeDesign: true });
     if (designActions) components.push(designActions);
   }
-  components.push({
+  const cloneSummary: TextDisplayComponentData = {
     type: ComponentType.TextDisplay,
     content: `**${localizer(input.locale, "commands.config.panel.voice_priority_clone")}**\n${currentVoiceLines(
       input,
@@ -454,21 +459,25 @@ export function buildConfigVoiceBody(input: ConfigVoicePanelInput): ComponentInC
     )
       .map((line) => `> ${line}`)
       .join("\n")}`,
-  });
+  };
+  components.push(cloneSummary);
   if (input.remoteView) {
     const visibleView = applyRemotePageStart(input.remoteView, input.remotePageStart);
     const voiceCount = remoteCatalogOptions(visibleView).length;
+    cloneSummary.content += `\n> ${localizer(input.locale, "commands.config.panel.voice_page_provider_notice")}`;
     components.push(buildRemoteChooser(input, visibleView));
     pushListControls(
       components,
       buildVoicePagination(input, voiceCount, resolveSamplePage(input, voiceCount, visibleView.pageStart)),
-      `> ${localizer(input.locale, "commands.config.panel.voice_page_provider_notice")}`,
       personaId === null ? null : buildVoiceActionRow(input, personaId, { cancelChooser: true }),
     );
-  } else if (view.capability.apiStyle === "openai-compatible-tts") {
+  } else if (view.capability.apiStyle === "openai-compatible-tts" && !view.zonos) {
     const actions = personaId === null ? null : buildVoiceActionRow(input, personaId);
     if (actions) components.push(actions);
   } else {
+    cloneSummary.content += `\n> ${localizer(input.locale, "commands.config.panel.voice_page_reference_notice", {
+      page: localizer(input.locale, "commands.config.panel.page_models_voices"),
+    })}`;
     components.push(buildSampleSelector(input, view));
     pushListControls(
       components,
@@ -477,32 +486,39 @@ export function buildConfigVoiceBody(input: ConfigVoicePanelInput): ComponentInC
         view.samples.length,
         resolveSamplePage(input, view.samples.length, input.samplePageStart),
       ),
-      `> ${localizer(input.locale, "commands.config.panel.voice_page_reference_notice", {
-        page: localizer(input.locale, "commands.config.panel.page_models_voices"),
-      })}`,
       personaId === null
         ? null
         : buildVoiceActionRow(input, personaId, {
-            chooseProvider: view.elevenLabsAvailable,
+            chooseProvider: !view.zonos && view.elevenLabsAvailable,
           }),
     );
   }
-  if (!view.effectiveSource) {
-    components.push({
-      type: ComponentType.TextDisplay,
-      content: `**${localizer(input.locale, "commands.config.panel.capability_notice_title")}**\n${statusNote(
-        "error",
-        localizer(
-          input.locale,
-          view.hasTargets
-            ? "commands.config.panel.voice_page_no_usable_source"
-            : "commands.config.panel.voice_page_no_model_notice",
+  if (personaId !== null) {
+    const preset = input.selectedPersona?.gemini_live_voice_name;
+    const providerHint =
+      view.liveVoiceAvailable === false
+        ? `\n-# ${localizer(input.locale, "commands.config.panel.live_voice_provider_required")}`
+        : "";
+    components.push(
+      {
+        type: ComponentType.TextDisplay,
+        content: `**${localizer(input.locale, "commands.config.panel.live_voice_title")}**\n${localizer(input.locale, "commands.config.panel.live_voice_scope")}\n> ${preset ? escapeMarkdown(preset) : localizer(input.locale, "commands.config.panel.live_voice_default_value")}${providerHint}`,
+      },
+      {
+        type: ComponentType.ActionRow,
+        components: [
           {
-            models: `${commandRegistry.getCommandMention("config")} > ${localizer(input.locale, "commands.config.panel.category_models")}`,
+            type: ComponentType.Button,
+            style: ButtonStyle.Secondary,
+            customId: buildConfigRouteId({ locale: input.locale, action: "voice-live-open", personaId }),
+            label: localizer(input.locale, "commands.config.panel.live_voice_choose_button"),
+            disabled: view.liveVoiceAvailable !== true || input.readStatus !== "fresh" || !input.actor.isManager,
           },
-        ),
-      )}`,
-    });
+        ],
+      },
+    );
+  } else if (missingSourceNotice) {
+    components.push({ type: ComponentType.TextDisplay, content: missingSourceNotice });
   }
   return components;
 }

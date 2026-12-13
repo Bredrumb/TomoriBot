@@ -138,6 +138,7 @@ export class VoiceRoomDiagnostics {
   private omitted = 0;
   private omittedSegments = 0;
   private sttSocketOpenMs = 0;
+  private readonly earlyBatch = { started: 0, discarded: 0 };
   private readonly speculative = new Map<TurnHoldClass, { started: number; discarded: number }>();
   private readonly sttSockets = new Set<{ openedAt: number }>();
   private clipsPlayed = 0;
@@ -192,6 +193,11 @@ export class VoiceRoomDiagnostics {
     const counts = this.speculative.get(holdClass);
     if (counts) counts.started++;
     else this.speculative.set(holdClass, { started: 1, discarded: 0 });
+  }
+
+  trackEarlyBatch(resumed: AbortSignal): void {
+    this.earlyBatch.started++;
+    resumed.addEventListener("abort", () => this.earlyBatch.discarded++, { once: true });
   }
 
   recordSpeculativeDiscard(holdClass: TurnHoldClass): void {
@@ -415,6 +421,9 @@ export class VoiceRoomDiagnostics {
     const incomplete = turns.filter((turn) => turn.modelDecision === "incomplete").length;
     const hasTurnModelTimings = this.segments.some((segment) => segment.turnModelResponseMs !== undefined);
     report.push("", `## ${localizer(locale, "commands.voice.diagnostics.activity_heading")}`, "");
+    if (this.earlyBatch.started) {
+      report.push(`- ${localizer(locale, "commands.voice.diagnostics.early_batch_summary", this.earlyBatch)}`);
+    }
     if (hasTurnModelTimings || complete || incomplete) {
       report.push(`- ${localizer(locale, "commands.voice.diagnostics.turn_model_summary", { complete, incomplete })}`);
     }

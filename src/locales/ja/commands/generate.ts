@@ -253,6 +253,7 @@ export default {
         source_elevenlabs_label: `ペルソナの ElevenLabs ボイスを使う`,
         direction_label: `話し方の指示（任意）`,
         direction_description: `音声設計ソースを選んだときだけ使われます。話し方を調整し、読み上げはされません`,
+        zonos_direction_description: `Zonosでは下記の感情を1つ入力します。通常の話し方にするには空欄にしてください。`,
         direction_placeholder: `例：眠そうに静かに、泣きそうに、明るくからかうように`,
         transcript_label: `参照用の書き起こし（任意）`,
         transcript_description: `アップロードした音声の内容。複製モデルの精度が上がります`,

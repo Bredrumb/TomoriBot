@@ -1,5 +1,6 @@
 import type { GuildMember, VoiceChannel } from "discord.js";
 import { z } from "zod";
+import { ZONOS_PREPARATION_MS } from "@/providers/custom/styles/zonosReference";
 import { CooldownType, PrivacyLevel, type UserRow } from "@/types/db/schema";
 import { getCachedBlacklistStatus } from "@/utils/cache/userCache";
 import { evaluateChatAccess } from "@/utils/chat/admissionGuards";
@@ -277,28 +278,39 @@ async function runWarmupStage(
   ms: number,
   parent: AbortSignal,
   route: { serverId: number; targets: string[] },
-  run: (signal: AbortSignal) => Promise<void>,
+  run: (signal: AbortSignal, resetDeadline: (ms: number) => void) => Promise<void>,
 ): Promise<string | undefined> {
   if (parent.aborted) return "room_changed";
-  const deadline = AbortSignal.timeout(ms);
-  const signal = AbortSignal.any([parent, deadline]);
+  const deadline = new AbortController();
+  let timeoutMs = ms;
+  let timer = AbortSignal.timeout(ms);
+  const expire = () => deadline.abort(timer.reason);
+  timer.addEventListener("abort", expire, { once: true });
+  const resetDeadline = (value: number) => {
+    timer.removeEventListener("abort", expire);
+    timeoutMs = value;
+    timer = AbortSignal.timeout(value);
+    timer.addEventListener("abort", expire, { once: true });
+  };
+  const signal = AbortSignal.any([parent, deadline.signal]);
   const aborted = Promise.withResolvers<void>();
   const onAbort = () => aborted.reject(signal.reason);
   signal.addEventListener("abort", onAbort, { once: true });
   try {
-    await Promise.race([run(signal), aborted.promise]);
+    await Promise.race([run(signal, resetDeadline), aborted.promise]);
   } catch (error) {
     if (parent.aborted) return "room_changed";
-    if (deadline.aborted) {
+    if (deadline.signal.aborted) {
       log.warn("Voice warm-up stage timed out", undefined, {
         serverId: route.serverId,
-        metadata: { stage, timeoutMs: ms, targets: route.targets },
+        metadata: { stage, timeoutMs, targets: route.targets },
       });
       return `${stage}_timeout`;
     }
     if (error instanceof VoiceWarmupRefusal) return error.issue;
     throw error;
   } finally {
+    timer.removeEventListener("abort", expire);
     signal.removeEventListener("abort", onAbort);
   }
 }
@@ -312,6 +324,7 @@ export async function warmVoiceJoin(
   transcriptionProbe: TranscriptionProbe,
   greetingContext?: VoiceGreetingContext,
   recordModel?: RecordVoiceModel,
+  notifyPreparation?: () => Promise<void>,
 ): Promise<{ issue: string } | { text: WarmedVoiceTextRoute; greeting?: BufferedVoiceLine }> {
   const { persona, text, transcription, speech, userId } = ready;
   const serverId = persona.server_id;
@@ -391,59 +404,70 @@ export async function warmVoiceJoin(
   let greetingFrames: Buffer[] | undefined = greeting ? [] : undefined;
   let greetingAudible: VoicePcmAudibleRange | undefined;
   const speechRoute = { serverId, targets: [warmupTargetLabel(speech.target)] };
-  const speechIssue = await runWarmupStage("speech", SPEECH_WARMUP_MS, signal, speechRoute, async (stageSignal) => {
-    const result = await synthesizeVoiceMessage({
-      ...speech,
-      endpoint,
-      endpointApiKey: speech.target?.apiKey ?? "",
-      script: greeting ?? (japaneseSpeech ? "準備できたよ。" : "Ready."),
-      spokenReply: true,
-      onModelAttempt: recordModel && ((provider, model) => recordModel("tts", provider, model)),
-      abortSignal: stageSignal,
-      consumeAudio: createVoiceAudioConsumer(async (frame, _signal, audible) => {
-        if (!greetingFrames) return;
-        if (audible) {
-          greetingAudible ??= { start: greetingFrames.length, end: 0 };
-          greetingAudible.end = greetingFrames.length + 1;
+  const speechIssue = await runWarmupStage(
+    "speech",
+    SPEECH_WARMUP_MS,
+    signal,
+    speechRoute,
+    async (stageSignal, resetDeadline) => {
+      const result = await synthesizeVoiceMessage({
+        ...speech,
+        endpoint,
+        endpointApiKey: speech.target?.apiKey ?? "",
+        script: greeting ?? (japaneseSpeech ? "準備できたよ。" : "Ready."),
+        spokenReply: true,
+        onReferencePreparation: async (active) => {
+          stageSignal.throwIfAborted();
+          resetDeadline(active ? ZONOS_PREPARATION_MS : SPEECH_WARMUP_MS);
+          if (active) await notifyPreparation?.();
+        },
+        onModelAttempt: recordModel && ((provider, model) => recordModel("tts", provider, model)),
+        abortSignal: stageSignal,
+        consumeAudio: createVoiceAudioConsumer(async (frame, _signal, audible) => {
+          if (!greetingFrames) return;
+          if (audible) {
+            greetingAudible ??= { start: greetingFrames.length, end: 0 };
+            greetingAudible.end = greetingFrames.length + 1;
+          }
+          greetingFrames.push(frame);
+        }),
+      });
+      if (!result.success) {
+        if (speech.target?.endpoint) {
+          await reportProviderFailure({
+            summary: "Custom voice warm-up failed",
+            errorType: "VoiceSpeechWarmupFailed",
+            error: result.errorKind,
+            detail: result.details,
+            expected: result.errorKind !== "invalid_response",
+            serverId: persona.server_id,
+            userId,
+            dimensions: { provider: result.backendKey },
+            redactValues: [speech.target.apiKey],
+          });
         }
-        greetingFrames.push(frame);
-      }),
-    });
-    if (!result.success) {
-      if (speech.target?.endpoint) {
-        await reportProviderFailure({
-          summary: "Custom voice warm-up failed",
-          errorType: "VoiceSpeechWarmupFailed",
-          error: result.errorKind,
-          detail: result.details,
-          expected: result.errorKind !== "invalid_response",
-          serverId: persona.server_id,
-          userId,
-          dimensions: { provider: result.backendKey },
-          redactValues: [speech.target.apiKey],
-        });
+        throw new VoiceWarmupRefusal(
+          result.requestDenied
+            ? "speech_spend"
+            : isElevenLabsVoiceFailure(result.errorKind)
+              ? result.errorKind
+              : "speech_warm_failed",
+        );
       }
-      throw new VoiceWarmupRefusal(
-        result.requestDenied
-          ? "speech_spend"
-          : isElevenLabsVoiceFailure(result.errorKind)
-            ? result.errorKind
-            : "speech_warm_failed",
-      );
-    }
-    if (result.audioBuffer) {
-      try {
-        const pcm = await decodeAudioToVoicePcm(result.audioBuffer, stageSignal);
-        if (!pcm.length) throw new Error("Empty synthesis");
-        if (greeting) {
-          greetingAudible = voicePcmAudibleRange(pcm);
-          greetingFrames = greetingAudible ? encodeVoicePcmToOpusFrames(pcm) : undefined;
+      if (result.audioBuffer) {
+        try {
+          const pcm = await decodeAudioToVoicePcm(result.audioBuffer, stageSignal);
+          if (!pcm.length) throw new Error("Empty synthesis");
+          if (greeting) {
+            greetingAudible = voicePcmAudibleRange(pcm);
+            greetingFrames = greetingAudible ? encodeVoicePcmToOpusFrames(pcm) : undefined;
+          }
+        } catch {
+          throw new VoiceWarmupRefusal("speech_warm_failed");
         }
-      } catch {
-        throw new VoiceWarmupRefusal("speech_warm_failed");
       }
-    }
-  });
+    },
+  );
   if (speechIssue) return { issue: speechIssue };
   return {
     text: warmedText,

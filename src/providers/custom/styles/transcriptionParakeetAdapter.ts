@@ -4,7 +4,6 @@ import { fetchUserRemoteUrl } from "@/utils/security/userRemoteFetch";
 import { readBoundedResponse } from "@/utils/security/boundedResponse";
 import { redactProviderDetail } from "@/utils/provider/providerErrorMetrics";
 
-// Voice turns carry short clips, so a minute bounds stalled transcription requests.
 const PARAKEET_STT_TIMEOUT_MS = 60_000;
 
 type ParakeetTranscriptionErrorKind = "request_failed" | "timeout" | "invalid_response";

@@ -272,7 +272,6 @@ export async function buildContextNative(params: BuildContextParams): Promise<Na
     if (serverMemoryItem) contextItems.push(serverMemoryItem);
   }
 
-  // A spoken reply cannot attach an emoji or a sticker, so neither roster is offered to the turn.
   if (!replyWillBeSpoken) {
     await appendOptionalItem(
       contextItems,
@@ -316,7 +315,6 @@ export async function buildContextNative(params: BuildContextParams): Promise<Na
         customExpressions: stickerContext.customExpressions,
       }
     : null;
-  // A listener never sees the sprite roster, and offering it spends tokens on a choice that cannot be made.
   if (!replyWillBeSpoken) {
     await appendOptionalItem(
       contextItems,

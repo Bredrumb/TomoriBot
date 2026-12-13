@@ -10,6 +10,70 @@ const RUN_ENV_NAME = "RUN_ENV";
 describe("custom endpoint reachability", () => {
   useEnvSandbox([RUN_ENV_NAME]);
 
+  it("discovers a dedicated Zyphra speech server through its authenticated proxy prefix", async () => {
+    process.env[RUN_ENV_NAME] = "development";
+    let entries = [{ id: "studio-checkpoint", owned_by: "zyphra" }];
+    let upload = true;
+    let steering = true;
+    let healthOnly = false;
+    const server = Bun.serve({
+      hostname: "127.0.0.1",
+      port: 0,
+      fetch(request) {
+        if (request.headers.get("authorization") !== "Bearer fixture") return new Response(null, { status: 401 });
+        const path = new URL(request.url).pathname;
+        if (path === "/speech/v1/models" && !healthOnly) return Response.json({ data: entries });
+        if (path === "/speech/v2/capabilities")
+          return Response.json({
+            speaker_enabled: true,
+            speaker_audio_upload: upload,
+            speaker_modes: ["embedding", "reference"],
+          });
+        if (path === "/speech/tomori/zonos/v1" && steering) return Response.json({ protocol: "zonos-reference-v1" });
+        if (path === "/speech/v2/controls" && steering)
+          return Response.json({
+            sets: { mood: { modes: ["embedding", "reference"] } },
+            directions: { "mood.valence": {}, "mood.arousal": {} },
+          });
+        return new Response(null, { status: path === "/speech/health" ? 200 : 404 });
+      },
+    });
+    const probe = (suffix = "/v1") =>
+      validateCustomEndpointReachability({
+        apiStyle: "openai-compatible-tts",
+        endpointUrl: `${server.url.origin}/speech${suffix}`,
+        apiKey: "fixture",
+      });
+    try {
+      const generic = {
+        ok: true,
+        speech: { zonos_model: null, zonos_mood_steering: false, zonos_reference_helper: false },
+      } as const;
+      expect(await probe()).toEqual({
+        ok: true,
+        speech: { zonos_model: "studio-checkpoint", zonos_mood_steering: true, zonos_reference_helper: true },
+      });
+      steering = false;
+      expect(await probe()).toEqual({
+        ok: true,
+        speech: { zonos_model: "studio-checkpoint", zonos_mood_steering: false, zonos_reference_helper: false },
+      });
+      upload = false;
+      expect(await probe()).toEqual(generic);
+      steering = true;
+      expect(await probe()).toMatchObject({ ok: true, speech: { zonos_reference_helper: true } });
+      upload = true;
+      entries = [...entries, { id: "second", owned_by: "other" }];
+      expect(await probe()).toEqual(generic);
+      entries = [{ id: "zonos3", owned_by: "other" }];
+      expect(await probe()).toEqual(generic);
+      healthOnly = true;
+      expect(await probe("")).toEqual(generic);
+    } finally {
+      server.stop(true);
+    }
+  });
+
   it("uses Ollama's native model discovery route", async () => {
     process.env[RUN_ENV_NAME] = "development";
     const requestedPaths: string[] = [];

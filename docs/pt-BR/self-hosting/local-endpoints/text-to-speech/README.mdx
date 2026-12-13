@@ -10,11 +10,13 @@ import { CardGrid, LinkCard } from "@astrojs/starlight/components";
 
 Gere mensagens de voz naturais e fala de personagens diretamente na sua máquina, sem pagar tarifas por caractere ou transmitir áudio para APIs de voz de terceiros.
 
-O TomoriBot trata a fala como uma capacidade de endpoint personalizado. Motores locais rodam fora do bot como servidores HTTP e implementam `POST /synthesize`; motores de clonagem recebem texto mais a amostra de áudio de referência configurada, enquanto motores com suporte a VoiceDesign também podem receber instruções em linguagem natural.
+Motores locais rodam fora do bot como servidores HTTP. Os wrappers incluídos implementam `POST /synthesize`. Motores de clonagem recebem texto e uma gravação de referência. Motores de Design de Voz também podem receber instruções escritas.
 
 ## Motores disponíveis
 
 <CardGrid>
+  <LinkCard title="ZONOS3-Mini" href="/self-hosting/local-endpoints/text-to-speech/zonos3-mini/"
+    description="Use uma amostra de referência da persona em mensagens de voz e chamadas com streaming." />
   <LinkCard title="Chatterbox TTS" href="/self-hosting/local-endpoints/text-to-speech/chatterbox/"
     description="Clonagem de voz em inglês com tags de evento. Turbo é o padrão; Nano e Standard são variantes opcionais." />
   <LinkCard title="Qwen3-TTS" href="/self-hosting/local-endpoints/text-to-speech/qwen3tts/"
@@ -36,6 +38,8 @@ O TomoriBot trata a fala como uma capacidade de endpoint personalizado. Motores 
 </CardGrid>
 
 ## Fluxo de configuração
+
+Para ZONOS3-Mini, siga o guia acima. Para um wrapper incluído, siga estas etapas.
 
 1. Escolha um dos motores nos cards acima e configure seu wrapper a partir de `servers/tts/`.
 2. Em `/providers`, escolha `Adicionar Novo Endpoint Personalizado` e use a Compatibilidade de API `tts-clone`.

@@ -10,11 +10,13 @@ import { CardGrid, LinkCard } from "@astrojs/starlight/components";
 
 Tạo tin nhắn thoại tự nhiên và lời nói của nhân vật trực tiếp trên máy của bạn mà không phải trả phí cho mỗi ký tự hoặc truyền âm thanh tới API giọng nói của bên thứ ba.
 
-TomoriBot coi giọng nói như một tính năng endpoint tùy chỉnh. Các engine cục bộ chạy bên ngoài bot dưới dạng máy chủ HTTP và triển khai `POST /synthesize`; các engine nhân bản nhận văn bản kèm theo mẫu âm thanh tham chiếu đã cấu hình, trong khi các engine có khả năng VoiceDesign cũng có thể nhận hướng dẫn bằng ngôn ngữ tự nhiên.
+Các engine cục bộ chạy bên ngoài bot dưới dạng máy chủ HTTP. Các wrapper đi kèm triển khai `POST /synthesize`. Engine sao chép nhận văn bản và bản ghi tham chiếu. Engine thiết kế giọng đọc cũng có thể nhận chỉ dẫn bằng văn bản.
 
 ## Các engine khả dụng
 
 <CardGrid>
+  <LinkCard title="ZONOS3-Mini" href="/self-hosting/local-endpoints/text-to-speech/zonos3-mini/"
+    description="Dùng clip tham chiếu của persona với Zonos cho tin nhắn thoại và cuộc gọi streaming." />
   <LinkCard title="Chatterbox TTS" href="/self-hosting/local-endpoints/text-to-speech/chatterbox/"
     description="Nhân bản giọng nói tiếng Anh với tag sự kiện. Turbo là mặc định; Nano và Standard là các biến thể tùy chọn." />
   <LinkCard title="Qwen3-TTS" href="/self-hosting/local-endpoints/text-to-speech/qwen3tts/"
@@ -37,7 +39,9 @@ TomoriBot coi giọng nói như một tính năng endpoint tùy chỉnh. Các en
 
 ## Luồng thiết lập
 
-1. Chọn một engine từ các thẻ ở trên và thiết lập wrapper của nó từ `servers/tts/`.
+Với ZONOS3-Mini, hãy theo hướng dẫn được liên kết. Với wrapper đi kèm, hãy làm theo các bước sau.
+
+1. Chọn một engine và thiết lập wrapper của nó từ `servers/tts/`.
 2. Trong `/providers`, chọn `Thêm endpoint tùy chỉnh mới` và sử dụng API Compatibility `tts-clone`.
 3. Chọn endpoint đã lưu và sử dụng dropdown model của nó để thêm model `Giọng nói`, `Chế độ nguồn giọng đọc` và `Kiểu định dạng kịch bản`.
 4. Mở `/config` > `Model` > `Chuyển đổi model` và chọn endpoint dưới mục `TTS (Voice Design)` hoặc `TTS (Sao chép giọng đọc)`. Các endpoint `Tự động` sẽ kích hoạt cả hai lựa chọn; xóa một lựa chọn vẫn giữ nguyên lựa chọn còn lại.

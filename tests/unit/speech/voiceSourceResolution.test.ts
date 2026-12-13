@@ -234,9 +234,23 @@ describe("resolveVoiceSourceCandidates", () => {
     expect(ids(candidates)).toEqual(["server-voice"]);
   });
 
+  it("uses the saved clip before an older Zonos speaker or ElevenLabs voice", () => {
+    const targets = { design: null, clone: { ...makeEndpoint("openai-compatible-tts"), model_name: "zonos3" } };
+    const resolve = (id: string | null) =>
+      resolveVoiceSourceCandidates({
+        targets,
+        elevenLabsAvailable: true,
+        persona: { ...PERSONA_WITH_SAMPLE, speech_voice_id: id },
+      });
+    expect(ids(resolve("default_0123456789abcdef"))).toEqual(["persona-sample"]);
+    expect(
+      resolveVoiceSourceCandidates({ targets, persona: { speech_voice_id: "default_0123456789abcdef" } })[0]?.shape,
+    ).toBe("server-voice");
+    expect(resolve(null)[0]?.shape).toBe("clone");
+    expect(ids(resolve("elevenlabs-voice"))).toEqual(["persona-sample"]);
+  });
+
   it("prefers the server voice name over a sample the endpoint cannot take", () => {
-    // The endpoint accepts neither clone nor design shape, so a persona with both a sample and a
-    // voice name resolves to the voice name: the sample would be posted to a route that ignores it.
     const endpoint = makeEndpoint("openai-compatible-tts");
     const candidates = resolveVoiceSourceCandidates({
       targets: { design: endpoint, clone: endpoint },

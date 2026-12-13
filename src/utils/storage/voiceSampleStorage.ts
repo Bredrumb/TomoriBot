@@ -1,5 +1,12 @@
 import { Storage } from "@google-cloud/storage";
-import { DeleteObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import {
+  DeleteObjectCommand,
+  GetObjectCommand,
+  ListObjectsV2Command,
+  PutObjectCommand,
+  S3Client,
+} from "@aws-sdk/client-s3";
+import { randomUUID } from "node:crypto";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { safeDownload } from "@/utils/security/safeDownload";
@@ -16,7 +23,6 @@ type VoiceSampleStorageConfig =
   | { backend: "gcs"; bucket: string; prefix: string; publicBaseUrl: string }
   | { backend: "s3"; bucket: string; prefix: string; publicBaseUrl: string; region: string; endpoint?: string };
 
-const IS_PRODUCTION = process.env.RUN_ENV === "production";
 const LOCAL_VOICE_SAMPLE_BASE_DIR = path.resolve(process.cwd(), "data", "voice-samples");
 const LOCAL_VOICE_SAMPLE_ROOT_PREFIX = "data/voice-samples/";
 const SPEECH_SAMPLE_MAX_MB = Math.max(1, Number.parseInt(process.env.SPEECH_SAMPLE_MAX_MB ?? "10", 10) || 10);
@@ -26,7 +32,7 @@ let cachedS3Region: string | null = null;
 let cachedS3Endpoint: string | undefined;
 
 function getVoiceSampleStorageConfig(): VoiceSampleStorageConfig | null {
-  if (!IS_PRODUCTION) {
+  if (process.env.RUN_ENV !== "production") {
     return null;
   }
 
@@ -134,56 +140,52 @@ async function storeVoiceSampleLocally(options: VoiceSampleStoreOptions): Promis
 }
 
 export async function storeVoiceSample(options: VoiceSampleStoreOptions): Promise<string | null> {
-  if (IS_PRODUCTION) {
-    const config = getVoiceSampleStorageConfig();
-    if (config) {
-      const key = buildVoiceSampleObjectKey(config, options);
+  const config = getVoiceSampleStorageConfig();
+  if (!config) return storeVoiceSampleLocally(options);
 
-      if (config.backend === "gcs") {
-        try {
-          await getGcsStorage()
-            .bucket(config.bucket)
-            .file(key)
-            .save(options.buffer, {
-              contentType: "audio/wav",
-              metadata: { cacheControl: "public, max-age=31536000, immutable" },
-            });
-          const publicUrl = buildPublicUrl(config, key);
-          log.success(`[Voice Sample Storage] Uploaded voice sample to GCS (${publicUrl})`);
-          return publicUrl;
-        } catch (error) {
-          await log.error("[Voice Sample Storage] Failed to upload voice sample to GCS", error, {
-            errorType: "GcsUploadError",
-            metadata: { bucket: config.bucket, key },
-          });
-          return null;
-        }
-      }
+  const key = buildVoiceSampleObjectKey(config, options);
 
-      try {
-        await getS3Client(config.region, config.endpoint).send(
-          new PutObjectCommand({
-            Bucket: config.bucket,
-            Key: key,
-            Body: options.buffer,
-            ContentType: "audio/wav",
-            CacheControl: "public, max-age=31536000, immutable",
-          }),
-        );
-        const publicUrl = buildPublicUrl(config, key);
-        log.success(`[Voice Sample Storage] Uploaded voice sample to S3 (${publicUrl})`);
-        return publicUrl;
-      } catch (error) {
-        await log.error("[Voice Sample Storage] Failed to upload voice sample to S3", error, {
-          errorType: "S3UploadError",
-          metadata: { bucket: config.bucket, key },
+  if (config.backend === "gcs") {
+    try {
+      await getGcsStorage()
+        .bucket(config.bucket)
+        .file(key)
+        .save(options.buffer, {
+          contentType: "audio/wav",
+          metadata: { cacheControl: "public, max-age=31536000, immutable" },
         });
-        return null;
-      }
+      const publicUrl = buildPublicUrl(config, key);
+      log.success(`[Voice Sample Storage] Uploaded voice sample to GCS (${publicUrl})`);
+      return publicUrl;
+    } catch (error) {
+      await log.error("[Voice Sample Storage] Failed to upload voice sample to GCS", error, {
+        errorType: "GcsUploadError",
+        metadata: { bucket: config.bucket, key },
+      });
+      return null;
     }
   }
 
-  return storeVoiceSampleLocally(options);
+  try {
+    await getS3Client(config.region, config.endpoint).send(
+      new PutObjectCommand({
+        Bucket: config.bucket,
+        Key: key,
+        Body: options.buffer,
+        ContentType: "audio/wav",
+        CacheControl: "public, max-age=31536000, immutable",
+      }),
+    );
+    const publicUrl = buildPublicUrl(config, key);
+    log.success(`[Voice Sample Storage] Uploaded voice sample to S3 (${publicUrl})`);
+    return publicUrl;
+  } catch (error) {
+    await log.error("[Voice Sample Storage] Failed to upload voice sample to S3", error, {
+      errorType: "S3UploadError",
+      metadata: { bucket: config.bucket, key },
+    });
+    return null;
+  }
 }
 
 export async function loadStoredVoiceSampleBuffer(reference: string, signal?: AbortSignal): Promise<Buffer | null> {
@@ -222,17 +224,111 @@ export async function loadStoredVoiceSampleBuffer(reference: string, signal?: Ab
   }
 }
 
-export async function deleteStoredVoiceSample(reference: string): Promise<boolean> {
+function zonosReferenceDirectory(reference: string) {
+  if (/^https?:\/\//i.test(reference)) {
+    const config = getVoiceSampleStorageConfig();
+    const key = config && extractKeyFromVoiceSampleUrl(config, reference);
+    if (!config || !key) throw new Error("Unknown reference storage location");
+    return { config, directory: `${key}.zonos/` };
+  }
+  const local = resolveLocalVoiceSamplePath(reference);
+  if (!local || local === LOCAL_VOICE_SAMPLE_BASE_DIR) throw new Error("Invalid local reference storage location");
+  return { config: null, directory: `${local}.zonos/` };
+}
+
+export async function readZonosReference(reference: string, scope: string): Promise<Buffer | null> {
+  const { config, directory } = zonosReferenceDirectory(reference);
+  const key = `${directory}${scope}.json`;
+  const maxBytes = 64 * 1024;
+  try {
+    if (config?.backend === "gcs") {
+      const [data] = await getGcsStorage().bucket(config.bucket).file(key).download({ start: 0, end: maxBytes });
+      return data;
+    }
+    if (config?.backend === "s3") {
+      const object = await getS3Client(config.region, config.endpoint).send(
+        new GetObjectCommand({ Bucket: config.bucket, Key: key, Range: `bytes=0-${maxBytes}` }),
+      );
+      if (!object.Body) throw new Error("Empty Zonos reference object");
+      return Buffer.from(await object.Body.transformToByteArray());
+    }
+    return Buffer.from(
+      await Bun.file(key)
+        .slice(0, maxBytes + 1)
+        .arrayBuffer(),
+    );
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      (error.name === "NoSuchKey" || ("code" in error && (error.code === 404 || error.code === "ENOENT")))
+    )
+      return null;
+    throw error;
+  }
+}
+
+export async function writeZonosReference(reference: string, scope: string, data: Buffer): Promise<void> {
+  const { config, directory } = zonosReferenceDirectory(reference);
+  const key = `${directory}${scope}.json`;
+  if (config?.backend === "gcs") {
+    await getGcsStorage()
+      .bucket(config.bucket)
+      .file(key)
+      .save(data, { contentType: "application/json", metadata: { cacheControl: "private, no-store" } });
+  } else if (config?.backend === "s3") {
+    await getS3Client(config.region, config.endpoint).send(
+      new PutObjectCommand({
+        Bucket: config.bucket,
+        Key: key,
+        Body: data,
+        ContentType: "application/json",
+        CacheControl: "private, no-store",
+      }),
+    );
+  } else {
+    await fs.mkdir(directory, { recursive: true });
+    const pending = `${key}.${randomUUID()}.tmp`;
+    try {
+      await fs.writeFile(pending, data, { mode: 0o600 });
+      await fs.rename(pending, key);
+    } finally {
+      await fs.rm(pending, { force: true });
+    }
+  }
+}
+
+async function deleteZonosReferences(reference: string): Promise<void> {
+  const { config, directory } = zonosReferenceDirectory(reference);
+  if (!config) {
+    await fs.rm(directory, { recursive: true, force: true });
+  } else if (config.backend === "gcs") {
+    await getGcsStorage().bucket(config.bucket).deleteFiles({ prefix: directory, force: true });
+  } else {
+    const client = getS3Client(config.region, config.endpoint);
+    let token: string | undefined;
+    do {
+      const page = await client.send(
+        new ListObjectsV2Command({ Bucket: config.bucket, Prefix: directory, ContinuationToken: token }),
+      );
+      const results = await Promise.allSettled(
+        (page.Contents ?? []).map((object) =>
+          client.send(new DeleteObjectCommand({ Bucket: config.bucket, Key: object.Key })),
+        ),
+      );
+      const failed = results.find((result) => result.status === "rejected");
+      if (failed) throw failed.reason;
+      token = page.NextContinuationToken;
+    } while (token);
+  }
+}
+
+export async function deleteStoredVoiceSample(reference: string, hasZonosReferences = false): Promise<boolean> {
   const target = reference.trim();
   if (!target) {
     return false;
   }
 
   if (/^https?:\/\//i.test(target)) {
-    if (!IS_PRODUCTION) {
-      return false;
-    }
-
     const config = getVoiceSampleStorageConfig();
     if (!config) {
       return false;
@@ -243,32 +339,23 @@ export async function deleteStoredVoiceSample(reference: string): Promise<boolea
       return false;
     }
 
-    if (config.backend === "gcs") {
-      try {
-        await getGcsStorage().bucket(config.bucket).file(key).delete();
-        log.info(`[Voice Sample Storage] Deleted voice sample object ${key} from GCS`);
-        return true;
-      } catch (error) {
-        await log.error(`[Voice Sample Storage] Failed to delete voice sample object ${key} from GCS`, error, {
-          errorType: "GcsDeleteError",
-          metadata: { bucket: config.bucket, key },
-        });
-        return false;
-      }
-    }
-
+    const backend = config.backend === "gcs" ? "GCS" : "S3";
     try {
-      await getS3Client(config.region, config.endpoint).send(
-        new DeleteObjectCommand({
-          Bucket: config.bucket,
-          Key: key,
-        }),
-      );
-      log.info(`[Voice Sample Storage] Deleted voice sample object ${key} from S3`);
+      const results = await Promise.allSettled([
+        config.backend === "gcs"
+          ? getGcsStorage().bucket(config.bucket).file(key).delete()
+          : getS3Client(config.region, config.endpoint).send(
+              new DeleteObjectCommand({ Bucket: config.bucket, Key: key }),
+            ),
+        hasZonosReferences ? deleteZonosReferences(target) : undefined,
+      ]);
+      const failed = results.find((result) => result.status === "rejected");
+      if (failed) throw failed.reason;
+      log.info(`[Voice Sample Storage] Deleted voice sample object ${key} from ${backend}`);
       return true;
     } catch (error) {
-      await log.error(`[Voice Sample Storage] Failed to delete voice sample object ${key} from S3`, error, {
-        errorType: "S3DeleteError",
+      await log.error(`[Voice Sample Storage] Failed to clean up voice sample ${key} from ${backend}`, error, {
+        errorType: config.backend === "gcs" ? "GcsDeleteError" : "S3DeleteError",
         metadata: { bucket: config.bucket, key },
       });
       return false;
@@ -281,7 +368,9 @@ export async function deleteStoredVoiceSample(reference: string): Promise<boolea
   }
 
   try {
-    await fs.unlink(absolutePath);
+    const [wav, codes] = await Promise.allSettled([fs.unlink(absolutePath), deleteZonosReferences(target)]);
+    if (codes.status === "rejected") throw codes.reason;
+    if (wav.status === "rejected") throw wav.reason;
     log.info(`[Voice Sample Storage] Deleted local voice sample ${normalizeStoredPath(target)}`);
     return true;
   } catch (error) {

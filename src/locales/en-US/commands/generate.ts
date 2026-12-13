@@ -254,6 +254,7 @@ export default {
         direction_label: `Delivery Direction (Optional)`,
         direction_description: `Only used when a Voice Design source is picked; shapes delivery, never spoken`,
         direction_placeholder: `e.g. sound sleepy and quiet, near tears, bright and teasing`,
+        zonos_direction_description: `For Zonos, enter one of the moods shown below. Leave blank for ordinary delivery.`,
         transcript_label: `Reference Transcript (Optional)`,
         transcript_description: `What the uploaded clip says; clone models copy it more accurately`,
         transcript_placeholder: `e.g. Good morning! Did you sleep well?`,

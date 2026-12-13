@@ -119,9 +119,11 @@ Para importar um clone instantâneo existente, selecione um modelo ElevenLabs pa
 
 Um servidor de fala compatível com OpenAI pode fornecer vozes nomeadas. Selecione seu endpoint no espaço `Clone de Voz` e informe o nome da voz em `/config` > `Persona` > `Voz`.
 
+Para ZONOS3-Mini, escolha `openai-compatible-tts` em `/providers`. A TomoriBot detecta o servidor ao salvar a conexão, e você pode escolher qualquer nome para o modelo de fala. Escolha uma amostra de referência em `/config` > `Persona` > `Voz`. A TomoriBot registra o clipe no primeiro uso e reutiliza a voz nas solicitações seguintes. Consulte o [guia de configuração do ZONOS3-Mini](/self-hosting/local-endpoints/text-to-speech/zonos3-mini/). Chamadas transmitem áudio PCM e mensagens de voz usam WAV.
+
 ### Motores locais de clonagem de voz (hospedagem própria)
 
-Em instâncias auto-hospedadas, você pode executar um servidor local de clone de voz. O fluxo de trabalho: inicie o servidor, registre sua conexão e modelo em `/providers` e selecione-o em `/providers`. A clonagem local requer uma amostra de referência. Escolha **+ Adicionar Amostra** na lista de vozes em `/config` > `Persona` > `Voz` para enviar uma e atribuí-la a essa persona em uma única etapa, ou gerencie toda a biblioteca em `/config` > `Modelos` > `Parâmetros TTS e Vozes`. Qualquer formato de áudio é aceito (convertido automaticamente para WAV mono); Clipes de 10 a 20 segundos sem música de fundo funcionam melhor.
+Em instâncias auto-hospedadas, você pode executar um servidor local de clone de voz. O fluxo de trabalho: inicie o servidor, registre sua conexão e modelo em `/providers` e selecione-o em `/providers`. Para motores que clonam a partir de uma amostra de referência, envie uma amostra. Escolha **+ Adicionar Amostra** na lista de vozes em `/config` > `Persona` > `Voz` para enviar uma e atribuí-la a essa persona em uma única etapa, ou gerencie toda a biblioteca em `/config` > `Modelos` > `Parâmetros TTS e Vozes`. Qualquer formato de áudio é aceito (convertido automaticamente para WAV mono); Clipes de 10 a 20 segundos sem música de fundo funcionam melhor.
 
 Cada mecanismo tem seu próprio guia de configuração:
 

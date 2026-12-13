@@ -16,14 +16,13 @@ export default {
       live_solo: `Únete sin otras personas. Gemini Live termina si alguien más se une.`,
       live_move: `Termina la llamada con /voice leave antes de cambiar de canal o modo.`,
       live_stay: "Usa Predeterminado o Mínimo con `stay`.",
-      live_key: `Activa Google para la generación de texto personal o permite la facturación con una clave de Google del servidor.`,
+      live_key:
+        "Activa Google para generar texto en `/personal providers` o permite la facturación con una clave de Google registrada en `/providers`.",
       live_quota: `Se agotó la cuota de Live del proyecto de Google. Inténtalo cuando haya cuota disponible.`,
       live_access: `Revisa el acceso a Gemini 4 Live y el preajuste Live de la persona.`,
       live_failed: `Revisa el acceso a Live y la cuota de la clave de Google, y el preajuste de la persona.`,
-      live_notice_personal:
-        "Gemini Live está escuchando con tu clave personal de Google. Usa /voice leave para terminar la llamada.",
-      live_notice_server:
-        "Gemini Live está escuchando con la clave de Google del servidor. Usa /voice leave para terminar la llamada.",
+      live_notice_personal: "Gemini Live usa tu clave personal de Google.",
+      live_notice_server: "Gemini Live usa la clave de Google del servidor.",
       minimal_option: `Mínimo (más rápido, sin herramientas)`,
       channel_description: `Canal de voz para la llamada (por defecto, tu canal actual)`,
       diagnostics_description: `Publicar un informe de latencia de voz cuando el bot salga del canal`,
@@ -66,6 +65,7 @@ export default {
       warming_title: `Preparando el chat de voz`,
       move_warming_description: `Moveré la llamada cuando esté lista.`,
       warming_description: `Me estoy preparando para entrar al canal de voz.`,
+      preparing_reference: `Tu servidor de Zonos está codificando esta voz por primera vez. Puede tardar unos minutos. Entraré a la llamada cuando la voz esté lista.`,
       failed_description: `Revisa mis permisos en el canal e inténtalo de nuevo.`,
       move_restored: `La llamada volvió al canal original. Revisa mis permisos en el destino.`,
       move_failed: `Falló el traslado. Revisa mis permisos en el destino.`,
@@ -73,11 +73,11 @@ export default {
       success_description: `Estoy en {room}.`,
       leave_hint: `Termina la llamada con /voice leave.`,
       transcripts_on: `Publicaré transcripciones y respuestas escritas en el chat. Un administrador puede desactivarlas en {settings}.`,
-      transcripts_off: `Las transcripciones y respuestas escritas están desactivadas. Un administrador puede activarlas para la siguiente llamada en {settings}.`,
-      minimal_notice: `Las búsquedas y la creación de recordatorios están desactivadas en el modo mínimo.`,
+      transcripts_off: `Las transcripciones y las respuestas escritas están desactivadas. Un administrador puede activarlas para futuras llamadas en {settings}.`,
+      minimal_notice: `El modo mínimo desactiva las búsquedas y la creación de recordatorios.`,
     },
     diagnostics: {
-      join_notice: `El diagnóstico de latencia está activado. Publicaré un informe de tiempos en el chat de {room} cuando salga del canal.`,
+      join_notice: `Publicaré un informe de latencia en el chat del canal de voz cuando salga.`,
       title: `Informe de latencia de voz`,
       live: {
         title: "Informe de latencia de Gemini Live",
@@ -216,6 +216,8 @@ export default {
         "Llamadas a herramientas | Tiempo de herramientas (ms) | Clips de espera reproducidos | Clips de espera omitidos",
       speculative_summary:
         "**Espera {hold}** · {started} intentos de respuesta iniciados, {discarded} descartados antes de confirmar.",
+      early_batch_summary:
+        "La transcripción por lotes se adelantó en {started} segmentos. La persona volvió a hablar en {discarded} de ellos.",
       backchannel_summary:
         "Señales de escucha · {requests} solicitudes de clips, {kept} clips conservados, {played} reproducidos, {late} omitidos por llegar tarde.",
       turn_model_summary: `Entre los turnos mostrados, el detector cambió **{complete}** esperas neutrales a completas y **{incomplete}** a incompletas.`,
@@ -245,7 +247,7 @@ export default {
       description: `Participa en el chat de voz por escrito, sin usar el micrófono`,
       text_description: `Lo que quieres decir en el chat de voz activo`,
       unavailable_title: `Únete a la llamada`,
-      unavailable_description: `Inicia una llamada con /voice join si lo necesitas.`,
+      unavailable_description: "Únete a mi canal de voz o inicia una llamada con `/voice join`.",
       empty_title: `Mensaje vacío`,
       empty_description: `Escribe un mensaje para decir.`,
       success_title: `Mensaje enviado`,

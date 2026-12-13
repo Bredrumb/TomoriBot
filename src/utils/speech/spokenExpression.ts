@@ -7,6 +7,7 @@ import { IRODORI_SPAN, IRODORI_TAG_GUIDANCE, stripIrodoriMarkup } from "@/utils/
 import { createLineStartNameLabelFilter } from "@/utils/text/processors/llmOutputProcessor";
 import { hostedSpeechScriptMarkup, isElevenLabsTarget } from "@/utils/provider/speechEndpointResolver";
 import type { VoiceMessageSynthesisRequest } from "@/utils/speech/voiceMessageSynthesis";
+import { supportsZonosMoodSteering, ZONOS_MOODS } from "@/utils/speech/voiceSourceCapabilities";
 
 const FISH_TAGS = new Set(["happy", "sad", "angry", "excited", "calm", "nervous", "whisper", "laugh", "sigh"]);
 const ELEVEN_V3_TAGS = new Set(["whispers", "laughs", "sighs", "excited", "sarcastic", "curious"]);
@@ -27,18 +28,26 @@ export type SpokenExpression = {
   irodoriV5?: boolean;
   emoji?: boolean;
   direction?: boolean;
+  zonosMood?: boolean;
 };
 
-type SpeechSelection = Pick<VoiceMessageSynthesisRequest, "source" | "target" | "chatterbox">;
+type SpeechSelection = Pick<VoiceMessageSynthesisRequest, "source" | "target" | "chatterbox"> &
+  Partial<Pick<VoiceMessageSynthesisRequest, "endpoint">>;
 
-export function resolveSpokenExpression({ source, target, chatterbox }: SpeechSelection): SpokenExpression {
+export function resolveSpokenExpression({
+  source,
+  target,
+  endpoint: directEndpoint,
+  chatterbox,
+}: SpeechSelection): SpokenExpression {
   if (isElevenLabsTarget(target)) {
     return { tags: hostedSpeechScriptMarkup(target) === "bracket-tags" ? ELEVEN_V3_TAGS : undefined };
   }
   if (target?.kind === "hosted-model") {
     return { tags: hostedSpeechScriptMarkup(target) === "bracket-tags" ? FISH_TAGS : undefined, direction: true };
   }
-  const endpoint = target?.endpoint;
+  const endpoint = target?.endpoint ?? directEndpoint;
+  if (supportsZonosMoodSteering(endpoint)) return { direction: true, zonosMood: true };
   if (!endpoint || source.kind === "server-voice") return {};
   const markup = endpoint.extra_config.script_markup ?? "plain";
   const isDesign = source.kind === "design";
@@ -64,6 +73,11 @@ export function spokenExpressionPrompt(expression: SpokenExpression): string {
     "Reply as if speaking in a voice call. Write short, conversational sentences without Markdown, code, or descriptions of actions.",
   ];
   if (expression.irodoriV5) rules.push(IRODORI_TAG_GUIDANCE);
+  if (expression.zonosMood) {
+    rules.push(
+      `When the line calls for a distinct mood, begin with one cue such as [delivery: excited]. Choose from ${ZONOS_MOODS.join(", ")}. Omit the cue for ordinary conversation.`,
+    );
+  }
   if (expression.tags?.size) {
     const examples = [...expression.tags].map((tag) => `[${tag}]`).join(", ");
     rules.push(`You may add these delivery cues sparingly just before the words they affect: ${examples}.`);

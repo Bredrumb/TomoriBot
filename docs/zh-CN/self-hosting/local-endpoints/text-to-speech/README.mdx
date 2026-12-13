@@ -10,11 +10,13 @@ import { CardGrid, LinkCard } from "@astrojs/starlight/components";
 
 直接在你的计算机上生成自然的语音消息和人格语音，无需按字符付费，也无需将音频传输到第三方语音 API。
 
-TomoriBot 将语音视为自定义端点功能。本地引擎作为 HTTP 服务器在 bot 外部运行并实现 `POST /synthesize`；克隆引擎接收文本及配置的参考音频样本，支持 VoiceDesign 的引擎还可以接收自然语言指令。
+本地引擎作为 HTTP 服务器在 bot 外部运行。随附的包装脚本实现 `POST /synthesize`。克隆引擎接收文本和参考录音，语音设计引擎还可以接收文字指令。
 
 ## 可用引擎
 
 <CardGrid>
+  <LinkCard title="ZONOS3-Mini" href="/self-hosting/local-endpoints/text-to-speech/zonos3-mini/"
+    description="使用人格的参考音频，通过 Zonos 生成语音消息和流式通话。" />
   <LinkCard title="Chatterbox TTS" href="/self-hosting/local-endpoints/text-to-speech/chatterbox/"
     description="支持事件标签的英语语音克隆。Turbo 为默认版本；Nano 和 Standard 为可选变体。" />
   <LinkCard title="Qwen3-TTS" href="/self-hosting/local-endpoints/text-to-speech/qwen3tts/"
@@ -36,6 +38,8 @@ TomoriBot 将语音视为自定义端点功能。本地引擎作为 HTTP 服务�
 </CardGrid>
 
 ## 配置流程
+
+ZONOS3-Mini 请按其指南配置。随附包装脚本请按以下步骤配置。
 
 1. 从上方卡片中选择一个引擎，并配置其位于 `servers/tts/` 下的包装脚本。
 2. 在 `/providers` 中选择 `+ 添加新自定义端点`，API 兼容性选择 `tts-clone`。

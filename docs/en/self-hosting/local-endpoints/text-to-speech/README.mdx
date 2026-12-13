@@ -10,11 +10,13 @@ import { CardGrid, LinkCard } from "@astrojs/starlight/components";
 
 Generate natural voice messages and character speech directly on your machine without paying per-character fees or streaming audio to third-party voice APIs.
 
-TomoriBot treats speech as a custom endpoint capability. Local engines run outside the bot as HTTP servers and implement `POST /synthesize`; clone engines receive text plus the configured reference audio sample, while VoiceDesign-capable engines can also receive natural-language instructions.
+Local engines run outside the bot as HTTP servers. The bundled wrappers implement `POST /synthesize`. Clone engines receive text and a reference recording. Voice Design engines can also receive written instructions.
 
 ## Available engines
 
 <CardGrid>
+  <LinkCard title="ZONOS3-Mini" href="/self-hosting/local-endpoints/text-to-speech/zonos3-mini/"
+    description="Use a persona's reference clip with Zonos for voice messages and streaming calls." />
   <LinkCard title="Chatterbox TTS" href="/self-hosting/local-endpoints/text-to-speech/chatterbox/"
     description="English voice cloning with event tags. Turbo is the default; Nano and Standard are optional variants." />
   <LinkCard title="Qwen3-TTS" href="/self-hosting/local-endpoints/text-to-speech/qwen3tts/"
@@ -37,7 +39,9 @@ TomoriBot treats speech as a custom endpoint capability. Local engines run outsi
 
 ## Setup flow
 
-1. Pick one engine from the cards above and set up its wrapper from `servers/tts/`.
+For ZONOS3-Mini, follow its linked guide. For a bundled wrapper, use these steps.
+
+1. Pick an engine and set up its wrapper from `servers/tts/`.
 2. In `/providers`, choose `Add New Custom Endpoint` and use API Compatibility `tts-clone`.
 3. Select the saved endpoint and use its model dropdown to add its Speech model, Voice Source Mode, and Script Markup.
 4. Open `/config` > Models > Switch Models and select the endpoint under `TTS (Voice Design)` or `TTS (Voice Clone)`. Auto endpoints activate both selections; clearing one preserves the other.
