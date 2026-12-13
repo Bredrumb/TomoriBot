@@ -251,6 +251,8 @@ export default {
     },
     fetch: {
       fetch_url_title: `🌐  Đang đọc trang web...`,
+      reading_url_title: `🌐 Đang đọc \`{url}\`...`,
+      reading_url_title_page: `🌐 Đang đọc \`{url}\` (trang {page})...`,
       fetch_failed_description: `Mình không thể lấy trang đó: {error}`,
       private_network_blocked_description: `Mình không thể lấy trang đó vì nó trỏ đến một địa chỉ mạng riêng tư hoặc nội bộ. TomoriBot chặn những địa chỉ này trong môi trường production trừ khi máy chủ thiết lập \`FETCH_URL_ALLOW_PRIVATE_NETWORK=true\`. {error}`,
       reading_title_page: `🌐  Đang đọc trang web (trang {page})...`,

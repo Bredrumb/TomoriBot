@@ -4,6 +4,7 @@ import type { ReminderRow } from "@/types/db/schema";
 import { ManageTaskTool } from "@/tools/functionCalls/manageTaskTool";
 import { serverScheduleRepository, userRepository } from "@/utils/db/repositories";
 import * as expandableEmbedNotice from "@/utils/discord/expandableEmbedNotice";
+import { ColorCode } from "@/utils/misc/logger";
 import { initializeLocalizer, localizer } from "@/utils/text/localizer";
 import { formatTimeWithOffset } from "@/utils/text/timezoneHelper";
 import { createPersona, createUserRow } from "../../helpers/fixtures";
@@ -119,6 +120,8 @@ describe("manage_task create recurrence", () => {
     expect(reminder.result.success).toBeTrue();
     expect(reminder.row?.reminder_time.toISOString()).toBe("2030-06-10T12:00:00.000Z");
     expect(selfTask.result.success).toBeTrue();
+    expect(selfTask.notice?.color).toBe(ColorCode.SUCCESS);
+    expect(reminder.notice?.color).toBe(ColorCode.SUCCESS);
     const reminderFooter = localizer("en-US", reminder.notice?.footerKey ?? "", reminder.notice?.footerVars);
     const selfTaskBody = localizer("en-US", selfTask.notice?.descriptionKey ?? "", selfTask.notice?.descriptionVars);
     const cutoff = formatTimeWithOffset(new Date("2030-06-10T16:00:00Z"), 0, { month: "short" }, "en-US");

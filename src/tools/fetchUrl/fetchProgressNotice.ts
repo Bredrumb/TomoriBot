@@ -1,6 +1,6 @@
 import type { ToolContext } from "@/types/tool/interfaces";
-import { sendToolProgressNotice } from "@/utils/discord/toolProgressNotice";
-import { ColorCode } from "@/utils/misc/logger";
+import { sendToolProgressNotice, toolNoticeParameter } from "@/utils/discord/toolProgressNotice";
+import { redactLogString } from "@/utils/misc/logger";
 import { localizer } from "@/utils/text/localizer";
 
 const fetchPageTracker = new Map<string, { url: string; page: number }>();
@@ -22,6 +22,9 @@ export async function sendFetchProgressNotice(
   label: string,
   startIndex?: number,
 ): Promise<void> {
+  const target = URL.parse(url);
+  if (!target || (target.protocol !== "https:" && target.protocol !== "http:")) return;
+
   const channelId = context.channel.id;
   const tracked = fetchPageTracker.get(channelId);
   let page = 1;
@@ -31,8 +34,9 @@ export async function sendFetchProgressNotice(
   fetchPageTracker.set(channelId, { url, page });
   trimFetchPageTracker();
 
+  const address = target.origin + target.pathname;
   const baseDescription = localizer(context.locale, "tools.fetch.reading_description", {
-    url: url || "the requested page",
+    url: redactLogString(address + target.search + target.hash),
   });
   const offsetLine =
     startIndex && startIndex > 0
@@ -48,9 +52,12 @@ export async function sendFetchProgressNotice(
     {
       titleKey: page > 1 ? "tools.fetch.reading_title_page" : "tools.fetch.fetch_url_title",
       titleVars: page > 1 ? { page: String(page) } : undefined,
+      minimalTitle: {
+        titleKey: page > 1 ? "tools.fetch.reading_url_title_page" : "tools.fetch.reading_url_title",
+        titleVars: { page, url: toolNoticeParameter(address) },
+      },
       description,
       footerKey: "tools.fetch.reading_footer",
-      color: ColorCode.INFO,
     },
     label,
   );

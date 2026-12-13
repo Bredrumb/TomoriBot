@@ -1,5 +1,7 @@
 import { beforeAll, describe, expect, it } from "bun:test";
 import { EmbedBuilder, type Embed, type Message } from "discord.js";
+import { processEmbedsFromMessage } from "@/utils/chat/contextEmbeds";
+import { getSearchNoticeTitleVars } from "@/tools/webSearch/categoryMetadata";
 import {
   PROTOCOL_KEYS,
   buildProtocolLookup,
@@ -29,6 +31,53 @@ function withLegacyToken(embed: EmbedBuilder, kind: string): EmbedBuilder {
 }
 
 describe("embed protocol", () => {
+  it("replays visible search and fetch notices only from Tomori as system context", () => {
+    const failures: string[] = [];
+    const url = "https://example.org/tea";
+    for (const locale of getSupportedLocales()) {
+      for (const minimal of [true, false]) {
+        for (const titleKey of [
+          "tools.search.category_search_title",
+          minimal ? "tools.fetch.reading_url_title" : "tools.fetch.fetch_url_title",
+          minimal ? "tools.fetch.reading_url_title_page" : "tools.fetch.reading_title_page",
+        ]) {
+          const search = titleKey === "tools.search.category_search_title";
+          const embed = {
+            fields: [],
+            ...createStandardEmbed(locale, {
+              titleKey,
+              titleVars: search ? getSearchNoticeTitleVars(locale, "text", "teapot") : { url, page: "2" },
+              descriptionKey: search ? "tools.search.disclaimer_description" : "tools.fetch.reading_description",
+              descriptionVars: { url: `${url}?session=private#fragment` },
+              minimal,
+            }).toJSON(),
+          } as unknown as Embed;
+          const render = (isTomoriAuthoredMessage: boolean) =>
+            processEmbedsFromMessage({
+              embeds: [embed],
+              content: "",
+              imageAttachments: [],
+              isTomoriAuthoredMessage,
+              selfDebugEnabled: false,
+              tomoriNickname: "Mirri",
+            });
+          const result = render(true);
+          if (
+            !result.processedSystemEmbed ||
+            !result.content.startsWith("[System: ") ||
+            !result.content.includes(search ? "teapot" : url) ||
+            result.content.includes("private") ||
+            result.completionContent ||
+            render(false).processedSystemEmbed
+          ) {
+            failures.push(`${locale} ${titleKey} minimal=${minimal}`);
+          }
+        }
+      }
+    }
+    expect(failures).toEqual([]);
+  });
+
   it("recognizes historical localized titles without a marker", () => {
     const oldEmbed = new EmbedBuilder().setTitle(localizer("ja", "commands.refresh.title"));
     expect(classifyProtocolEmbed(oldEmbed.toJSON() as unknown as Embed)).toBe("reset");

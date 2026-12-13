@@ -247,6 +247,8 @@ export default {
     },
     fetch: {
       fetch_url_title: `🌐  Reading webpage...`,
+      reading_url_title: `🌐 Reading \`{url}\`...`,
+      reading_url_title_page: `🌐 Reading \`{url}\` (page {page})...`,
       fetch_failed_description: `I couldn't fetch that page: {error}`,
       private_network_blocked_description: `I couldn't fetch that page because it points to a private or internal network address, which TomoriBot blocks by default. To allow it, the host can add \`FETCH_URL_ALLOW_PRIVATE_NETWORK=true\` to \`.env\` and restart TomoriBot. {error}`,
       reading_title_page: `🌐  Reading webpage (page {page})...`,

@@ -243,6 +243,8 @@ export default {
     },
     fetch: {
       fetch_url_title: `🌐  正在讀取網頁...`,
+      reading_url_title: `🌐 正在讀取 \`{url}\`...`,
+      reading_url_title_page: `🌐 正在讀取 \`{url}\`（第 {page} 頁）...`,
       fetch_failed_description: `我沒辦法讀取那個頁面：{error}`,
       private_network_blocked_description: `我沒辦法讀取那個頁面，因為它指向私人或內部網路位址。除非主機設定 \`FETCH_URL_ALLOW_PRIVATE_NETWORK=true\`，否則 TomoriBot 在正式環境會阻擋這類位址。{error}`,
       reading_title_page: `🌐  正在讀取網頁（第 {page} 頁）...`,

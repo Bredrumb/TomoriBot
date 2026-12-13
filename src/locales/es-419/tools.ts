@@ -252,6 +252,8 @@ export default {
     },
     fetch: {
       fetch_url_title: `🌐  Leyendo página web...`,
+      reading_url_title: `🌐 Leyendo \`{url}\`...`,
+      reading_url_title_page: `🌐 Leyendo \`{url}\` (página {page})...`,
       fetch_failed_description: `No pude obtener esa página: {error}`,
       private_network_blocked_description: `No pude obtener esa página porque apunta a una dirección de red privada o interna. TomoriBot las bloquea en producción, a menos que el host establezca \`FETCH_URL_ALLOW_PRIVATE_NETWORK=true\`. {error}`,
       reading_title_page: `🌐  Leyendo página web (página {page})...`,

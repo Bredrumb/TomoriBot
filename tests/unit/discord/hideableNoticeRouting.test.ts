@@ -1,6 +1,6 @@
 import { stubAllShardOwnership } from "../../helpers/shardOwnership";
 stubAllShardOwnership();
-import { REST } from "discord.js";
+import { REST, resolveColor } from "discord.js";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, mock, spyOn } from "bun:test";
 import {
   ChannelType,
@@ -12,6 +12,8 @@ import {
 } from "discord.js";
 import { NOTICE_CONFIG_HINT_KEY, type NoticeVerbosity, type ToolNoticeKey } from "@/constants/toolNotices";
 import type { ToolContext } from "@/types/tool/interfaces";
+import { sendFetchProgressNotice } from "@/tools/fetchUrl/fetchProgressNotice";
+import { getSearchNoticeTitleVars } from "@/tools/webSearch/categoryMetadata";
 import { ManageLongTermMemoryTool } from "@/tools/functionCalls/manageLongTermMemoryTool";
 import { UpdateUserInfoTool } from "@/tools/functionCalls/updateUserInfoTool";
 import { sendUserBlockedNotice } from "@/tools/functionCalls/userBlockToolShared";
@@ -29,6 +31,7 @@ import {
 import { routeHiddenToolNotice, sendToolNotice } from "@/utils/discord/toolProgressNotice";
 import { sendThoughtLogEmbed } from "@/utils/discord/thoughtLog";
 import * as lifecycle from "@/utils/discord/webhook/lifecycle";
+import { ColorCode } from "@/utils/misc/logger";
 import { notifyProviderToolFailure, ProviderRequestDeniedError } from "@/utils/provider/providerUsage";
 import { initializeLocalizer } from "@/utils/text/localizer";
 import { createPersona, createUserRow } from "../../helpers/fixtures";
@@ -274,7 +277,7 @@ describe("hideable tool notices", () => {
     expect(conversation.sent[0]).toContain(footer);
   });
 
-  it("shrinks a visible progress notice to its title and drops the /kill hint", async () => {
+  it("shows the search query alone in a neutral Minimal title and drops the /kill hint", async () => {
     const conversation = fakeChannel("200");
     const context = buildContext({ hidden: [], conversation });
     context.showKillHint = true;
@@ -283,7 +286,7 @@ describe("hideable tool notices", () => {
       "web_search",
       {
         titleKey: "tools.search.category_search_title",
-        titleVars: { category: "Web", query: "tea" },
+        titleVars: getSearchNoticeTitleVars(context.locale, "text", "jasmine\n tea"),
         description: "Looking around",
       },
       "test",
@@ -291,10 +294,67 @@ describe("hideable tool notices", () => {
 
     expect(conversation.sent).toHaveLength(1);
     const [payload] = conversation.sent;
-    const searchTitle = { category: "Web", query: "tea" };
-    expect(payload).toContain(encoded(localizedCopy("en-US", "tools.search.category_search_title", searchTitle)));
+    const searchTitle = { category: localizedCopy("en-US", "tools.search.category_labels.text"), query: "jasmine tea" };
+    expect(JSON.parse(payload).embeds[0]).toEqual({
+      title: localizedCopy("en-US", "tools.search.category_search_title", searchTitle),
+    });
     expect(payload).not.toContain("Looking around");
     expect(payload).not.toContain(encoded(localizedCopy("en-US", "tools.tool_notice.kill_hint")));
+  });
+
+  it("keeps long queries within the embed title limit and inside one code span", async () => {
+    const conversation = fakeChannel("200");
+    const context = buildContext({ hidden: [], conversation });
+    const query = `tea \`$&\` https://example.org/?token=private ${"🍵".repeat(300)}`;
+    await sendToolNotice(
+      context,
+      "web_search",
+      {
+        titleKey: "tools.search.category_search_title",
+        titleVars: getSearchNoticeTitleVars(context.locale, "text", query),
+      },
+      "test",
+    );
+
+    const { title } = JSON.parse(conversation.sent[0]).embeds[0];
+    expect(title.length).toBeLessThanOrEqual(256);
+    expect(title.split("`")).toHaveLength(3);
+    expect(title).toContain("$&");
+    expect(title).toContain("…`");
+    expect(title).not.toContain("private");
+  });
+
+  it("shows the fetch address and page in Minimal while keeping details in the thought log", async () => {
+    const conversation = fakeChannel("201");
+    const thoughtLog = fakeChannel("900");
+    const context = buildContext({ hidden: [], conversation, thoughtLog });
+    const url = "https://example.org/tea";
+    const request = `${url}?sort=popular&token=private#details`;
+    await sendFetchProgressNotice(context, request, "test");
+    await sendFetchProgressNotice(context, request, "test", 500);
+
+    expect(conversation.sent.map((payload) => JSON.parse(payload).embeds[0])).toEqual([
+      { title: localizedCopy("en-US", "tools.fetch.reading_url_title", { url }) },
+      { title: localizedCopy("en-US", "tools.fetch.reading_url_title_page", { url, page: 2 }) },
+    ]);
+    const full = JSON.parse(thoughtLog.sent[1]).embeds[0];
+    expect(full.title).toBe(localizedCopy("en-US", "tools.fetch.reading_title_page", { page: 2 }));
+    expect(full.description).toContain(`${url}?sort=popular`);
+    expect(full.description).toContain(localizedCopy("en-US", "tools.fetch.reading_offset_line", { start_index: 500 }));
+    expect(full.description).not.toContain("private");
+    expect(full.color).toBeUndefined();
+  });
+
+  it("removes the informational accent from tool attempts and preserves warning colors", async () => {
+    const conversation = fakeChannel("200");
+    const context = buildContext({ hidden: [], conversation, verbosity: "verbose" });
+    const reading = { titleKey: "tools.document.reading_title", color: ColorCode.INFO };
+    const truncated = { titleKey: "tools.document.truncated_title", color: ColorCode.WARN };
+    await sendToolNotice(context, "document_reading", reading, "test");
+    await sendToolNotice(context, "document_reading", truncated, "test");
+
+    expect(JSON.parse(conversation.sent[0]).embeds[0].color).toBeUndefined();
+    expect(JSON.parse(conversation.sent[1]).embeds[0].color).toBe(resolveColor(ColorCode.WARN));
   });
 
   it("reroutes a hidden memory notice to the thought log with a link to its source message", async () => {

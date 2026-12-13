@@ -7,15 +7,28 @@ import {
   processLinkEmbed,
 } from "@/utils/discord/embedClassifier";
 import { extractNoticeTextFromComponents, hasMediaGallery } from "@/utils/discord/componentNoticeReader";
-import { ColorCode } from "@/utils/misc/logger";
+import { ColorCode, redactCredentialString } from "@/utils/misc/logger";
 import { classifyProtocolEmbed, isMinimalTitleKind, matchesProtocolTemplateKey } from "@/utils/discord/embedProtocol";
 import { escapeRegExp } from "@/utils/text/processors/regexUtils";
 import { truncateForSystemContext } from "@/utils/chat/contextDirectives";
+import { stripLeadingEmoji } from "@/utils/discord/ui/statusTitle";
 
 const SELF_DEBUG_ERROR_EMBED_MAX_DESCRIPTION_LENGTH = 1200;
 const SELF_DEBUG_ERROR_EMBED_MAX_FIELD_COUNT = 6;
 const SELF_DEBUG_ERROR_EMBED_MAX_FIELD_VALUE_LENGTH = 280;
 const ERROR_EMBED_COLOR_DECIMAL = Number.parseInt(ColorCode.ERROR.replace("#", ""), 16);
+
+export function webNoticeForContext(embed: Embed): string | null {
+  const kind = classifyProtocolEmbed(embed);
+  if (!embed.title || (kind !== "web_search" && kind !== "web_fetch")) return null;
+  const title = redactCredentialString(stripLeadingEmoji(embed.title));
+  if (kind === "web_fetch" && embed.description) {
+    const address = embed.description.match(/https?:\/\/[^\s?#]+/gi)?.at(-1);
+    const url = address && URL.parse(address);
+    if (url) return `[System: ${title} ${redactCredentialString(url.origin + url.pathname)}]`;
+  }
+  return `[System: ${title}]`;
+}
 
 export function processEmbedsFromMessage(args: {
   embeds: readonly Embed[];
@@ -36,6 +49,12 @@ export function processEmbedsFromMessage(args: {
   let processedSystemEmbed = false;
 
   for (const embed of args.embeds) {
+    const webNotice = args.isTomoriAuthoredMessage && webNoticeForContext(embed);
+    if (webNotice) {
+      content = content ? `${content}\n${webNotice}` : webNotice;
+      processedSystemEmbed = true;
+      continue;
+    }
     if (classifyProtocolEmbed(embed) === "unshared_dice_roll") continue;
     const embedCheck = checkTargetEmbed(embed);
     if (embedCheck.isTarget && embed.description) {

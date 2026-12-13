@@ -9,6 +9,7 @@ import { persona as brattyJa } from "./bratty/ja";
 import { persona as brattyPtBr } from "./bratty/pt-BR";
 import { persona as brattyEs419 } from "./bratty/es-419";
 import { persona as brattyZhTw } from "./bratty/zh-TW";
+import { persona as mesugakiEn } from "./mesugaki/en-US";
 import { persona as mesugakiJa } from "./mesugaki/ja";
 import { persona as gloomyEn } from "./gloomy/en-US";
 import { persona as gloomyJa } from "./gloomy/ja";
@@ -46,6 +47,7 @@ import { persona as lockeZhCn } from "./unhinged/zh-CN";
 export const personaSections: CatalogSection<PersonaInput>[] = [
   { comment: "Tomori-kun", rows: [defaultEn] },
   { comment: "Tomori-chan", rows: [brattyEn] },
+  { comment: "Overlord Tomori", rows: [mesugakiEn] },
   { comment: "Tomori-san", rows: [gloomyEn] },
   { comment: "Shy Tomori (Lilya)", rows: [shyEn] },
   { comment: "Nerine (Discontinued Model)", rows: [nerineEn] },

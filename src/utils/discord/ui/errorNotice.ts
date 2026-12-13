@@ -13,7 +13,7 @@ function logDeliveredError(label: string, metadata: Record<string, unknown>): vo
 
 export function logDiscordErrorNotice(
   locale: string,
-  notice: { color?: AccentColorInput; titleKey?: string; descriptionKey?: string },
+  notice: { color?: AccentColorInput | null; titleKey?: string; descriptionKey?: string },
   destination: { interactionId: string } | { channelDiscId: string },
 ): void {
   if (resolveStatusTone(notice.color) !== "error") return;

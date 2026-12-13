@@ -8,7 +8,7 @@ export interface StandardEmbedOptions {
   // Raw text takes precedence over descriptionKey when both are set.
   description?: string;
   descriptionVars?: Record<string, string | number | boolean>;
-  color?: ColorResolvable;
+  color?: ColorResolvable | null;
   footerKey?: string;
   footerVars?: Record<string, string | number | boolean>;
   configHint?: boolean;

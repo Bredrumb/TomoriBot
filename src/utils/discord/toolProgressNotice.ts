@@ -7,8 +7,9 @@ import { type ToolNoticeKey, TOOL_NOTICE_DEFINITIONS, VERBOSITY_EXEMPT_NOTICE_KE
 import { sendStandardEmbed, type WebhookEmbedContext } from "@/utils/discord/embedHelper";
 import { buildToolPersonaPostContext } from "@/utils/discord/webhook/toolPersonaDelivery";
 import { canMirrorToThoughtLog } from "@/utils/discord/thoughtLogAudience";
+import { truncateDiscordText } from "@/utils/text/discordTextLimits";
 import { localizer } from "@/utils/text/localizer";
-import { log } from "@/utils/misc/logger";
+import { ColorCode, log, redactCredentialString } from "@/utils/misc/logger";
 
 // Keyed on text instead of locale in case copy fell back to English, excluding Hangul because Korean ends
 // sentences with ASCII periods.
@@ -16,6 +17,13 @@ const FULL_WIDTH_SENTENCE_SCRIPT_END = /[぀-ヿ㐀-鿿豈-﫿＀-￯]$/;
 
 const KILL_HINT_FOOTER_KEY = "tools.tool_notice.kill_hint";
 const IMAGE_NOTICE_PROMPT_PREVIEW_LENGTH = 700;
+const TOOL_TITLE_PARAMETER_LIMIT = 160;
+
+export function toolNoticeParameter(value: string): string {
+  const preview = redactCredentialString(value).replaceAll("`", "ˋ").replace(/\s+/g, " ").trim();
+  const bounded = truncateDiscordText(preview, TOOL_TITLE_PARAMETER_LIMIT, "…", (text) => text.length);
+  return bounded.replaceAll("$", () => "$$");
+}
 
 function resolveDescription(locale: string, options: StandardEmbedOptions): string {
   const baseDescription = options.description
@@ -344,14 +352,19 @@ export async function routeToolNoticeToThoughtLog(
   return true;
 }
 
+interface ToolNoticeOptions extends StandardEmbedOptions {
+  minimalTitle?: Pick<StandardEmbedOptions, "titleKey" | "titleVars">;
+}
+
 export async function sendToolNotice(
   context: ToolContext,
   noticeKey: ToolNoticeKey,
-  options: StandardEmbedOptions,
+  { color = null, minimalTitle, ...notice }: ToolNoticeOptions,
   logLabel: string,
 ): Promise<void> {
   if (context.progressNoticeState?.attempted) return;
   if (context.progressNoticeState) context.progressNoticeState.attempted = true;
+  const options = { ...notice, color: color === ColorCode.INFO ? null : color };
   try {
     if (context.suppressProgressNotices) {
       if (context.mirrorSuppressedNotices) await routeToolNoticeToThoughtLog(context, options, logLabel);
@@ -362,7 +375,7 @@ export async function sendToolNotice(
     const isMinimal = isVisible && isMinimalNotice(config, noticeKey);
     if (isVisible) {
       const visibleOptions = isMinimal
-        ? { ...options, minimal: true }
+        ? { ...options, ...minimalTitle, minimal: true }
         : buildToolNoticeOptions(context.locale, options, undefined, context.showKillHint);
       await sendStandardEmbed(context.channel, context.locale, visibleOptions, getWebhookContext(context));
       if (!isMinimal) {
@@ -392,7 +405,7 @@ export async function routeHiddenToolNotice(
 export async function sendToolProgressNotice(
   context: ToolContext,
   noticeKey: ToolNoticeKey,
-  options: StandardEmbedOptions,
+  options: ToolNoticeOptions,
   logLabel: string,
 ): Promise<void> {
   await sendToolNotice(context, noticeKey, options, logLabel);
