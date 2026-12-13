@@ -48,6 +48,10 @@ export function supportsNaiPreciseReference(model: string, role?: NaiImageRefere
   );
 }
 
+export function supportsNaiCjkText(model: string): boolean {
+  return /nai-diffusion-5/.test(model);
+}
+
 export function supportsNaiInpainting(model: string): boolean {
   return /^nai-diffusion-4(?:-5)?-(?:full|curated)$/.test(model);
 }

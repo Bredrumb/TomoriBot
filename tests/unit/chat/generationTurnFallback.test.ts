@@ -1058,7 +1058,6 @@ describe("runGenerationTurn fallback behavior", () => {
       await runFailedTurn(true);
       expect(routeHiddenNotice).not.toHaveBeenCalled();
 
-      // The first route finds no log channel, so only the second is sent and the third is inside its cooldown.
       for (let turn = 0; turn < 3; turn++) await runFailedTurn(false);
       expect(routeHiddenNotice).toHaveBeenCalledTimes(2);
       for (const [, options] of routeHiddenNotice.mock.calls) {

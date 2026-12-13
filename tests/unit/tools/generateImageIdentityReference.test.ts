@@ -6,7 +6,6 @@ import type { ToolContext } from "@/types/tool/interfaces";
 import * as mediaQuotaGate from "@/utils/quota/mediaQuotaGate";
 import type { ResolvedAvatarData } from "@/utils/discord/avatarResolver";
 import * as imageModels from "@/tools/functionCalls/generateImageToolCapabilities";
-import { generationModelValue } from "@/utils/provider/generationModels";
 import { MessageIdMap } from "@/utils/text/messageIdMap";
 import { createPersona, createUserRow } from "../../helpers/fixtures";
 
@@ -95,7 +94,7 @@ describe("generate_image edit target", () => {
     outpaint: true,
     negativePrompt: true,
   };
-  const model = generationModelValue(choice);
+  const model = choice.name;
   function createEditContext(): ToolContext {
     spyOn(imageModels, "resolveImageToolModels").mockResolvedValue([choice]);
     const messageIdMap = new MessageIdMap();
@@ -125,10 +124,7 @@ describe("generate_image edit target", () => {
       );
       expect(result.success).toBe(false);
     }
-    expect(
-      (await tool.execute({ model: generationModelValue({ ...choice, source: "server" }), prompt: "hat" }, context))
-        .success,
-    ).toBe(false);
+    expect((await tool.execute({ model: `${choice.name}@server`, prompt: "hat" }, context)).success).toBe(false);
     expect(resolveCredentials).not.toHaveBeenCalled();
   });
 

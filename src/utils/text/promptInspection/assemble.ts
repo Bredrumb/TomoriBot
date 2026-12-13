@@ -396,6 +396,7 @@ export interface PromptInspection {
   capturedAt: string;
   contextItems: StructuredContextItem[];
   toolsData: Array<Record<string, unknown>> | null;
+  deliberateToolModeActive: boolean;
   mcpToolSchemaFraction: number;
   budget: ContextBudget | null;
   novelaiRequest?: PreparedNovelAIRequest;
@@ -888,6 +889,7 @@ export async function assemblePromptInspection(request: PromptInspectionRequest)
     contextItems: novelaiRequest?.contextItems ?? truncation?.truncated ?? resolvedContextItems,
     novelaiRequest,
     toolsData: tools?.data ?? null,
+    deliberateToolModeActive: snapshotToolFilter !== null,
     mcpToolSchemaFraction: tools?.mcpToolSchemaFraction ?? 0,
     budget: novelaiRequest
       ? {

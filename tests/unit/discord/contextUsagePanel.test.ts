@@ -43,6 +43,7 @@ describe("buildContextUsagePayload legend", () => {
         },
       ],
       toolsData: null,
+      deliberateToolModeActive: false,
       mcpToolSchemaFraction: 0,
       budget: { contextLength: 1_000_000, outputReserve: 8192 },
       truncation: null,
@@ -89,6 +90,7 @@ describe("buildContextUsagePayload legend", () => {
         },
       ],
       toolsData: null,
+      deliberateToolModeActive: false,
       mcpToolSchemaFraction: 0,
       budget: { contextLength: 1000, outputReserve: 100 },
       truncation: null,
@@ -139,6 +141,7 @@ it("shows definition costs and actual cuts on the panel and keeps cut history ou
     capturedAt: new Date(0).toISOString(),
     contextItems: truncated,
     toolsData: null,
+    deliberateToolModeActive: false,
     mcpToolSchemaFraction: 0,
     budget: { contextLength: 1000, outputReserve: 100 },
     truncation: report,
@@ -261,6 +264,7 @@ it("warns when tool schemas put a text prompt that fit over the input budget", (
     budget,
     truncation: report,
     toolsData,
+    deliberateToolModeActive: false,
     mcpToolSchemaFraction,
   };
   const locale = "en-US";
@@ -293,4 +297,54 @@ it("warns when tool schemas put a text prompt that fit over the input budget", (
   }
   expect(withoutTools).not.toContain(localizedCopy(locale, "commands.context.fit_title"));
   expect(withoutTools).not.toContain(localizedCopy(locale, "commands.context.segment_mcp_tools"));
+});
+
+it("shows the deliberate tool mode snapshot note only for JSON snapshots when deliberate tool mode is active", async () => {
+  const persona = createPersona();
+  const baseInspection: PromptInspection = {
+    selectedPersona: persona,
+    answeringState: persona,
+    providerName: "openrouter",
+    modelName: persona.llm.llm_codename,
+    channelId: "123456789012345678",
+    channelName: "general",
+    isRpChannel: false,
+    presetName: null,
+    capturedAt: new Date(0).toISOString(),
+    contextItems: [
+      {
+        role: "user",
+        metadataTag: ContextItemTag.DIALOGUE_HISTORY,
+        parts: [{ type: "text", text: "hello" }],
+      },
+    ],
+    toolsData: [{ type: "function", function: { name: "web_search" } }],
+    deliberateToolModeActive: false,
+    mcpToolSchemaFraction: 0,
+    budget: { contextLength: 8192, outputReserve: 1024 },
+    truncation: null,
+  };
+  const locale = "en-US";
+  const notePattern = localizedProse(locale, "commands.tool.prompt.snapshot.file_tools_filtering_note");
+
+  const renderCard = async (format: "text" | "json", overrides: Partial<PromptInspection>): Promise<string> => {
+    let card = "";
+    await deliverPromptSnapshot({
+      inspection: { ...baseInspection, ...overrides },
+      format,
+      guildId: "123456789012345679",
+      locale,
+      includeRerunHints: false,
+      async editReply(options) {
+        card = collectTextDisplays(options.components).join("\n");
+      },
+    });
+    return card;
+  };
+
+  expect(await renderCard("json", { deliberateToolModeActive: false })).not.toMatch(notePattern);
+  expect(await renderCard("json", { deliberateToolModeActive: true })).toMatch(notePattern);
+  expect(await renderCard("json", { deliberateToolModeActive: true, toolsData: [] })).toMatch(notePattern);
+  expect(await renderCard("json", { deliberateToolModeActive: true, toolsData: null })).not.toMatch(notePattern);
+  expect(await renderCard("text", { deliberateToolModeActive: true })).not.toMatch(notePattern);
 });

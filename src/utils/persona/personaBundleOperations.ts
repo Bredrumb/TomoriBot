@@ -69,7 +69,7 @@ export async function exportPersonaBundle(input: {
         ? [{ name: row.name, description: row.description, emotion_key: row.emotion_key, link: row.original_link }]
         : [],
     )
-    // An import holds at most the link cap, so a server already above it exports its oldest links.
+    // The manifest caps imported links, so export only the oldest links up to that limit.
     .slice(0, MAX_LINK_CUSTOM_EXPRESSIONS_PER_SERVER);
   return await buildPersonaBundle({
     preset: input.preset,

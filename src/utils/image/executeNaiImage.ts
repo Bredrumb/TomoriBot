@@ -35,6 +35,7 @@ import {
   classifyNaiImageError,
   generateNovelAiImage,
   naiReferencesEnabled,
+  supportsNaiCjkText,
   supportsNaiPreciseReference,
   supportsNaiInpainting,
   usesNaiStructuredPromptFormat,
@@ -274,7 +275,6 @@ export async function executeNaiImage(
       ...resolvedModelTags,
     ];
 
-    // NovelAI renders spoken lines via a final Text: block and always treats V4/V4.5 speech as English text.
     const spokenEntries: { index: number; text: string }[] = [];
     for (const [index, character] of characters.entries()) {
       if (character.spoken_text) spokenEntries.push({ index, text: character.spoken_text });
@@ -284,7 +284,7 @@ export async function executeNaiImage(
       normalizedTags.push("text");
       const requestedText = [manualTextBlock ?? "", ...spokenEntries.map(({ text }) => text)].join(" ");
       const containsCjkText = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(requestedText);
-      if (!/nai-diffusion-5/.test(baseModelCodename) || !containsCjkText) {
+      if (!supportsNaiCjkText(baseModelCodename) || !containsCjkText) {
         normalizedTags.push("english text");
       }
     }
@@ -303,6 +303,7 @@ export async function executeNaiImage(
     const renderedText = [manualTextBlock, ...spokenEntries.map(({ text }) => text)].filter(
       (text): text is string => text !== null && text.length > 0,
     );
+    // NovelAI expects rendered dialogue in a trailing Text: block.
     if (renderedText.length > 0) {
       normalizedPrompt += ` Text: ${renderedText.join("\n\n")}`;
     }
