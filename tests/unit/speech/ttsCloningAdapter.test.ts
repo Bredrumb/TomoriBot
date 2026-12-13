@@ -3,11 +3,14 @@ import type { CustomEndpointRow } from "@/types/db/schema";
 import * as realUserRemoteFetch from "@/utils/security/userRemoteFetch";
 import { synthesizeSpeechViaTtsCloneBuffer } from "@/providers/custom/styles/ttsCloningAdapter";
 import { synthesizeSpeechViaTtsVoiceDesign } from "@/providers/custom/styles/ttsVoiceDesignAdapter";
+import { streamBoundedResponse } from "@/utils/security/boundedResponse";
+import type { SpeechAudioConsumer } from "@/utils/speech/speechAudioResponse";
 import { createSpeechWav } from "../../helpers/speechAudio";
 import { createScopedModuleMocker } from "../../helpers/mockSurface";
 
 let requestBody: Record<string, unknown> | null = null;
 const expectedWav = createSpeechWav();
+const breezePcmHeaders = { "content-type": "audio/pcm", "x-sample-rate": "24000", "x-sample-format": "s16le" };
 const breezeRequests: { url: string; body: FormData }[] = [];
 const breezeReplies: (() => Response)[] = [];
 const fetchMock = mock(async (input: unknown, init?: RequestInit) => {
@@ -19,7 +22,7 @@ const fetchMock = mock(async (input: unknown, init?: RequestInit) => {
     const reply = breezeReplies.shift();
     if (reply) return reply();
     return new Response(new Uint8Array(expectedWav.subarray(44)), {
-      headers: { "content-type": "audio/pcm", "x-sample-rate": "24000", "x-sample-format": "s16le" },
+      headers: breezePcmHeaders,
     });
   }
   requestBody = JSON.parse(String(init?.body)) as Record<string, unknown>;
@@ -99,6 +102,58 @@ describe("Breeze speech transport", () => {
       }),
     ).toMatchObject({ success: false, errorKind: "reference_transcript_required" });
     expect(fetchMock.mock.calls).toHaveLength(requests);
+  });
+
+  it.each(["clone", "design"] as const)("hands %s PCM to the call consumer before the stream ends", async (mode) => {
+    const firstRead = Promise.withResolvers<void>();
+    const finish = Promise.withResolvers<void>();
+    const pcm = expectedWav.subarray(44);
+    breezeReplies.push(
+      () =>
+        new Response(
+          new ReadableStream({
+            start(controller) {
+              controller.enqueue(new Uint8Array(pcm.subarray(0, 3)));
+            },
+            async pull(controller) {
+              firstRead.resolve();
+              await finish.promise;
+              controller.enqueue(new Uint8Array(pcm.subarray(3)));
+              controller.close();
+            },
+          }),
+          { headers: breezePcmHeaders },
+        ),
+    );
+    const chunks: Uint8Array[] = [];
+    const consumeAudio = mock<SpeechAudioConsumer>(async (response, _format, maxBytes, signal) => {
+      for await (const chunk of streamBoundedResponse(response, maxBytes, signal)) chunks.push(chunk);
+    });
+    const request = { ...designRequest, consumeAudio };
+    const pending =
+      mode === "clone"
+        ? synthesizeSpeechViaTtsCloneBuffer({ ...request, refAudio: expectedWav, refText: "Reference words" })
+        : synthesizeSpeechViaTtsVoiceDesign(request);
+
+    try {
+      await Promise.race([firstRead.promise, pending]);
+      expect(consumeAudio.mock.calls[0]?.[1]).toEqual({ codec: "pcm16", sampleRate: 24_000 });
+    } finally {
+      finish.resolve();
+      await pending;
+    }
+    const result = await pending;
+    expect(result.success).toBe(true);
+    expect(result.audioBuffer).toBeUndefined();
+    expect(Buffer.concat(chunks).equals(pcm)).toBe(true);
+  });
+
+  it("ends call synthesis when Breeze stays busy past the two short retries", async () => {
+    breezeReplies.push(busy, busy, busy);
+    const consumeAudio = mock<SpeechAudioConsumer>();
+    const result = await synthesizeSpeechViaTtsVoiceDesign({ ...designRequest, consumeAudio });
+    expect(result).toMatchObject({ success: false, providerCode: "409" });
+    expect(consumeAudio).not.toHaveBeenCalled();
   });
 
   it("retries a busy response with the same speech request", async () => {

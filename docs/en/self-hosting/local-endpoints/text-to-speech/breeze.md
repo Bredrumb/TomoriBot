@@ -29,12 +29,14 @@ For a remote bot, put Breeze behind an authenticated reverse proxy. The server i
 
 For a server registration, adding the speech model activates the modes it supports. Switch engines under `/config` > `Models` > `Switch Models`. Assign a sample or a voice description under `Persona` > `Voice` for automatic voice replies.
 
+For a voice call, assign the sample or description to the main persona and follow the [voice call setup](/features/capabilities/media-generation/tts-and-stt/#talk-in-a-voice-channel). Breeze streams speech in `Default` and `Minimal` calls.
+
 For a personal registration, select the endpoint in the `model` option of `/generate voice-message` and provide `voice_sample` or `voice_design` in the same invocation. The server's stored persona voice materials stay with the server's configured speech target.
 
 ## Clone a voice and direct delivery
 
 Breeze uses a clean reference clip and its exact transcript. Enter the transcript when you add a sample to the server library or when the `/generate voice-message` form opens for an uploaded clip.
 
-If the saved sample has no transcript, TomoriBot uses the next available persona voice source. When Breeze is busy, TomoriBot retries for up to about 16 seconds.
+If the saved sample has no transcript, TomoriBot uses the next available persona voice source. When Breeze is busy, calls retry twice and voice messages retry for up to about 16 seconds.
 
 Use `[laugh]`, `[sigh]`, `[cough]`, or `[clears throat]` in an English script. In Mandarin, use `[笑]`, `[叹气]`, `[咳嗽]`, or `[清嗓子]`. For delivery across the whole line, use `Delivery Direction`. For example, enter `Whisper the whole sentence softly` there and put only the dialogue in the script.

@@ -520,8 +520,8 @@ request formats:
 Endpoints using `tts-clone` or `breeze-tts-2` declare a `voice_mode` of `clone`, `voice-design`, or
 `auto`. An `auto` endpoint accepts both shapes. Breeze uses multipart `POST /v1/audio/speech`. Voice
 source selection skips saved samples without a transcript when the Clone target is Breeze. The adapter
-retries `409` busy responses with bounded backoff and wraps the bounded PCM response in WAV for Discord
-delivery.
+passes Breeze's 24 kHz signed 16-bit PCM stream to the call player, which resamples and encodes it for
+Discord. Voice messages wrap the PCM in WAV. Call playback retries `409` busy responses twice.
 ElevenLabs models speak a saved voice ID or create a clone from a stored sample. The one-off upload
 option requires a model that accepts the audio with each request. ElevenLabs has no unspoken
 direction field, so its models offer no clone instructions.

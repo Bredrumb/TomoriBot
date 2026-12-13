@@ -48,6 +48,37 @@ describe("clause splitting", () => {
 });
 
 describe("spoken reply playback", () => {
+  it("preserves English and Mandarin Breeze cues for synthesis and omits them from captions", async () => {
+    const endpoint = customEndpointSchema.parse({
+      connection_id: 1,
+      label: "Studio Breeze",
+      capability: "speech",
+      api_style: "breeze-tts-2",
+      endpoint_url: "http://localhost:8137",
+    });
+    const expression = resolveSpokenExpression({ endpoint, source: { kind: "clone", voiceSampleId: 1 } });
+    expect(spokenExpressionPrompt(expression)).toContain("[咳嗽]");
+    const clauses: string[] = [];
+    const playback = createSpokenReplyPlayback(
+      async (clause) => {
+        clauses.push(formatSpokenScript(clause, expression));
+        return audioFor(clause);
+      },
+      MAX_CHARS,
+      undefined,
+      ["Mirri"],
+      expression,
+    );
+    const output = collect(playback);
+    const caption =
+      ["[cough] Hello there. ", "[咳", "嗽] 准备好了吗？"].map((chunk) => playback.push(chunk)).join("") +
+      playback.push("", true);
+    playback.end();
+    await output;
+    expect(clauses).toEqual(["[cough] Hello there.", "[咳嗽] 准备好了吗？"]);
+    expect(caption.replace(/\s+/g, " ").trim()).toBe("Hello there. 准备好了吗？");
+  });
+
   it("carries a Zonos mood across speech chunks without putting it in the caption", async () => {
     const endpoint = customEndpointSchema.parse({
       connection_id: 1,

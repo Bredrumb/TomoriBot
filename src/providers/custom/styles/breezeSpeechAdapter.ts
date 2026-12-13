@@ -11,13 +11,16 @@ import {
 import { readBoundedResponse, ResponseSizeError } from "@/utils/security/boundedResponse";
 import { getEndpointRemotePolicy } from "@/utils/security/remoteUrlSecurity";
 import { fetchUserRemoteUrl, RemoteUrlPolicyError } from "@/utils/security/userRemoteFetch";
+import type { SpeechAudioConsumer } from "@/utils/speech/speechAudioResponse";
 import { stripTtsUnsupportedEmojiAttempts } from "@/utils/text/emojiHelper";
 
 const SAMPLE_RATE = 24_000;
 const TTS_SYNTHESIZE_TIMEOUT_MS = resolveTtsSynthesizeTimeoutMs();
 const MAX_WAV_BYTES = 10 * 1024 * 1024;
+const MAX_PCM_BYTES = MAX_WAV_BYTES - MONO_PCM_WAV_HEADER_BYTES;
 const BREEZE_EXPRESSION_GUIDANCE = 2.5;
 const BUSY_RETRY_DELAYS_MS = [250, 500, 1_000, 2_000, 4_000, 4_000, 4_000] as const;
+const STREAMING_BUSY_RETRY_COUNT = 2;
 const INLINE_CUE = /\[([^\]\r\n]{1,40})\]|\(([^()\r\n]{1,40})\)/g;
 const VOCAL_EVENTS = new Map([
   ["laugh", "(laugh)"],
@@ -38,12 +41,17 @@ const VOCAL_EVENTS = new Map([
   ["清嗓子", "[清嗓子]"],
 ]);
 
+export const BREEZE_VOCAL_CUES: ReadonlySet<string> = new Set(
+  [...VOCAL_EVENTS.values()].map((event) => event.slice(1, -1)),
+);
+
 type BreezeSpeechRequest = {
   endpoint: CustomEndpointRow;
   script: string;
   apiKey: string;
   voiceInstructions?: string;
   abortSignal?: AbortSignal;
+  consumeAudio?: SpeechAudioConsumer;
 } & ({ designPrompt: string } | { refAudio: Buffer; refText: string | null });
 
 function prepareBreezeScript(script: string) {
@@ -74,7 +82,7 @@ function isBusyError(body: string): boolean {
 }
 
 export async function synthesizeSpeechViaBreeze(request: BreezeSpeechRequest): Promise<TtsCloneResult> {
-  const { endpoint, script, apiKey, abortSignal } = request;
+  const { endpoint, script, apiKey, abortSignal, consumeAudio } = request;
   const { text, caption, hasVocalEvents } = prepareBreezeScript(script);
   if (!text) return { success: false, errorKind: "invalid_request" };
 
@@ -128,6 +136,7 @@ export async function synthesizeSpeechViaBreeze(request: BreezeSpeechRequest): P
       signal,
     };
     const policy = getEndpointRemotePolicy();
+    const retryDelays = consumeAudio ? BUSY_RETRY_DELAYS_MS.slice(0, STREAMING_BUSY_RETRY_COUNT) : BUSY_RETRY_DELAYS_MS;
     let response: Response;
     for (let attempt = 0; ; attempt += 1) {
       signal.throwIfAborted();
@@ -135,7 +144,7 @@ export async function synthesizeSpeechViaBreeze(request: BreezeSpeechRequest): P
       if (response.ok) break;
       const errorBody = await readRawProviderErrorBody(response, signal);
       signal.throwIfAborted();
-      const delay = BUSY_RETRY_DELAYS_MS[attempt];
+      const delay = retryDelays[attempt];
       if (response.status === 409 && delay !== undefined && isBusyError(errorBody)) {
         await sleep(delay, undefined, { signal });
         continue;
@@ -162,7 +171,11 @@ export async function synthesizeSpeechViaBreeze(request: BreezeSpeechRequest): P
         response.status,
       );
     }
-    const pcm = await readBoundedResponse(response, MAX_WAV_BYTES - MONO_PCM_WAV_HEADER_BYTES, signal);
+    if (consumeAudio) {
+      await consumeAudio(response, { codec: "pcm16", sampleRate: SAMPLE_RATE }, MAX_PCM_BYTES, signal);
+      return { success: true, cleanedCaptionText: caption };
+    }
+    const pcm = await readBoundedResponse(response, MAX_PCM_BYTES, signal);
     if (pcm.length === 0 || pcm.length % 2 !== 0) {
       return await failure(
         "invalid_response",

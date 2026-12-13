@@ -1,3 +1,4 @@
+import { BREEZE_VOCAL_CUES } from "@/providers/custom/styles/breezeSpeechAdapter";
 import {
   CHATTERBOX_TURBO_TAGS,
   isChatterboxEndpoint,
@@ -11,7 +12,7 @@ import { supportsZonosMoodSteering, ZONOS_MOODS } from "@/utils/speech/voiceSour
 
 const FISH_TAGS = new Set(["happy", "sad", "angry", "excited", "calm", "nervous", "whisper", "laugh", "sigh"]);
 const ELEVEN_V3_TAGS = new Set(["whispers", "laughs", "sighs", "excited", "sarcastic", "curious"]);
-const KNOWN_TAGS = new Set([...CHATTERBOX_TURBO_TAGS, ...FISH_TAGS, ...ELEVEN_V3_TAGS, "pause"]);
+const KNOWN_TAGS = new Set([...CHATTERBOX_TURBO_TAGS, ...FISH_TAGS, ...ELEVEN_V3_TAGS, ...BREEZE_VOCAL_CUES, "pause"]);
 const BRACKET_TEXT = /\[([^\[\]\r\n]+)\]/gv;
 const SPEECH_EMOJI = /\p{RGI_Emoji}|\p{Extended_Pictographic}[\uFE0E\uFE0F]?/gv;
 const SPOKEN_CUE_SOURCE = `\\[[^\\S\\r\\n]*(${[...KNOWN_TAGS].join("|")})[^\\S\\r\\n]*\\]|(${SPEECH_EMOJI.source})`;
@@ -47,6 +48,7 @@ export function resolveSpokenExpression({
     return { tags: hostedSpeechScriptMarkup(target) === "bracket-tags" ? FISH_TAGS : undefined, direction: true };
   }
   const endpoint = target?.endpoint ?? directEndpoint;
+  if (endpoint?.api_style === "breeze-tts-2") return { tags: BREEZE_VOCAL_CUES, direction: true };
   if (supportsZonosMoodSteering(endpoint)) return { direction: true, zonosMood: true };
   if (!endpoint || source.kind === "server-voice") return {};
   const markup = endpoint.extra_config.script_markup ?? "plain";
