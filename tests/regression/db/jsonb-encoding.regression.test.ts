@@ -4,6 +4,9 @@ import { llmModelRepo, llmProviderRepo, serverRepository, userNamingRepository }
 import { DB_TESTS_AVAILABLE, setupTestDb, testSql } from "./setup/testDb";
 
 const PROBE_SERVER = "_jsonb_encoding_probe";
+const fallbackMigration = Bun.file(
+  new URL("../../../src/db/migrations/161_normalize_fallback_model_refs.sql", import.meta.url),
+);
 
 describe.skipIf(!DB_TESTS_AVAILABLE)("JSONB encoding", () => {
   let personaId: number;
@@ -47,7 +50,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("JSONB encoding", () => {
     expect(row.prefix_value).toBe("Chief");
   });
 
-  it("keeps a saved provider's fallback visible to model cleanup", async () => {
+  it("keeps saved and migrated legacy-only fallbacks visible to model cleanup", async () => {
     const [model] = await testSql<[{ llm_id: number }]>`
       INSERT INTO llms (llm_provider, llm_codename, is_scoped_registration)
       VALUES ('openrouter', '_rt_jsonb_fallback', true) RETURNING llm_id`;
@@ -72,7 +75,9 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("JSONB encoding", () => {
       ${[{ type: "custom_endpoint", id }, { type: "llm", id: id + 1 }]}
       WHERE server_id = ${serverId} AND provider = 'openrouter'`;
     expect(await llmModelRepo.isLlmStillReferenced(id)).toBe(false);
-    await testSql`INSERT INTO server_model_configs (server_id, fallback_llm_ids) VALUES (${serverId}, ${[id]})`;
+    await testSql`INSERT INTO server_model_configs (server_id, fallback_llm_ids)
+      VALUES (${serverId}, to_jsonb(${JSON.stringify([id])}::text))`;
+    await executeMigrationStatements(testSql, await fallbackMigration.text());
     expect(await llmModelRepo.isLlmStillReferenced(id)).toBe(true);
   });
 
@@ -88,9 +93,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("JSONB encoding", () => {
              (${serverId}, 'novelai', to_jsonb('[broken'::text))`;
     await testSql`INSERT INTO server_chat_configs (server_id, fallback_model_refs)
       VALUES (${serverId}, to_jsonb(${encoded}::text))`;
-    const migration = await Bun.file(
-      new URL("../../../src/db/migrations/161_normalize_fallback_model_refs.sql", import.meta.url),
-    ).text();
+    const migration = await fallbackMigration.text();
     await executeMigrationStatements(testSql, migration);
     await executeMigrationStatements(testSql, migration);
     const saved = await testSql<Array<{ fallback_model_refs: unknown }>>`
@@ -101,8 +104,10 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("JSONB encoding", () => {
     if (!backup?.chat) throw new Error("Missing chat config");
     expect(backup.chat.fallback_model_refs).toEqual(chain);
     expect(await serverRepository.fromExportShape(PROBE_SERVER, backup)).toBe(true);
-    const [restored] = await testSql`SELECT fallback_model_refs FROM server_chat_configs WHERE server_id = ${serverId}`;
+    const [restored] = await testSql`
+      SELECT fallback_model_refs, llm_logit_biases FROM server_chat_configs WHERE server_id = ${serverId}`;
     expect(restored.fallback_model_refs).toEqual(chain);
+    expect(restored.llm_logit_biases).toEqual(backup.chat.llm_logit_biases);
   });
 
   it("stores custom endpoint extra_config as a JSONB object", async () => {
