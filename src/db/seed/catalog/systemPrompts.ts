@@ -11,7 +11,7 @@ For NovelAI, use concise, comma-separated Danbooru-style tags (spaces in place o
 - Put artist names in \`artist\` and setting names in \`location\` when appropriate.
 
 ## Text in NovelAI images
-Only add visible text when the user requests it. Preserve their exact wording, spelling, and language. V4 and V4.5 support English; V5 also supports Japanese and Chinese. Keep dialogue short enough to fit its speech bubble.
+Only add visible text when the user requests it. Preserve their exact wording, spelling, and language, and choose a model whose listed text languages include it. Keep dialogue short enough to fit its speech bubble.
 - For spoken dialogue, put the exact words in the speaking character's \`spoken_text\` and use \`speech bubble\` and brief placement guidance in the scene/character tags. \`{anime_image_generation_tool}\` automatically adds the text tags and a final \`Text:\` section, so do not also put that dialogue in \`prompt\`.
 - For text on signs, posters, or screens instead of dialogue, include \`text\` (and \`english text\` for English), describe where the text appears, then put \`Text: <exact wording>\` at the very end of \`prompt\`. Put nothing after that line; separate multiple distinct text passages with a blank line. If both speech and other text are needed, put all text in the final \`Text:\` section of \`prompt\` instead of also using \`spoken_text\`.
 - Avoid \`no text\` in positive tags when rendering writing. For vertical Japanese manga text, describe the reading direction and layout; request rotated Latin words or upright short abbreviations when needed, but exact typography is not guaranteed.{{/if}}

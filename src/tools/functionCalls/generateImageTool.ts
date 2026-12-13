@@ -6,11 +6,12 @@ import {
   imageRequest,
   type ImageRequest,
   buildGenerateImageToolVariant,
+  imageModelAliases,
   unsupportedImageRequest,
   standardImagePrompt,
 } from "@/tools/functionCalls/imageToolSchema";
 import { executeNaiImage } from "@/utils/image/executeNaiImage";
-import { generationModelValue, GenerationModelUnavailableError } from "@/utils/provider/generationModels";
+import { GenerationModelUnavailableError } from "@/utils/provider/generationModels";
 import {
   getProviderContentRejectionCode,
   providerContentRejectionSchema,
@@ -399,24 +400,22 @@ export class GenerateImageTool extends BaseTool {
       context.tomoriState.server_id,
       context.internalUserId ?? null,
       context.streamContext?.imageToolState?.selection,
+      context.streamContext?.imageToolState?.hasImages,
     ).catch((error) => {
       log.error("Failed to load usable image models", error, { serverId: context.tomoriState.server_id });
       return [];
     });
     if (!models.length) return { success: false, error: localizer(context.locale, "tools.generate_image.unavailable") };
-    const model = models.find((candidate) => generationModelValue(candidate) === request.model);
+    const aliases = imageModelAliases(models);
+    const model = models[aliases.indexOf(request.model)];
     if (!model)
       return {
         success: false,
-        error: localizer(context.locale, "tools.generate_image.select_model", {
-          models: models.map(generationModelValue).join(", "),
-        }),
+        error: localizer(context.locale, "tools.generate_image.select_model", { models: aliases.join(", ") }),
       };
     const invalid = unsupportedImageRequest(request, model);
     if (invalid) {
-      const alternatives = models
-        .filter((candidate) => !unsupportedImageRequest(request, candidate))
-        .map(generationModelValue);
+      const alternatives = aliases.filter((_, index) => !unsupportedImageRequest(request, models[index]));
       return {
         success: false,
         error:

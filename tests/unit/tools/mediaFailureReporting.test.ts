@@ -1,5 +1,4 @@
 import * as imageCapabilities from "@/tools/functionCalls/generateImageToolCapabilities";
-import { generationModelValue } from "@/utils/provider/generationModels";
 import { afterEach, beforeAll, expect, it, mock, spyOn } from "bun:test";
 import type { Client } from "discord.js";
 import { PeekProfilePictureTool } from "@/tools/functionCalls/peekProfilePictureTool";
@@ -106,10 +105,7 @@ it("classifies real custom image HTTP failures without hiding malformed-request 
     errors.mockClear();
     warnings.mockClear();
     fetch.mockClear();
-    const result = await new GenerateImageTool().execute(
-      { model: generationModelValue(model), prompt: "fixture prompt" },
-      context,
-    );
+    const result = await new GenerateImageTool().execute({ model: model.name, prompt: "fixture prompt" }, context);
     expect(result.success).toBe(false);
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(result.failure?.code).toBe(String(status));

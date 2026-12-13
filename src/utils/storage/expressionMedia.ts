@@ -135,7 +135,7 @@ function parseExpressionUrl(source: string): URL {
   }
 }
 
-// Links are posted verbatim for Discord to unfurl, so the bot never fetches them and web pages are valid.
+// Web pages are valid because Discord unfurls links without the bot fetching them.
 async function linkExpressionMedia(url: URL): Promise<LinkExpressionMedia> {
   if (!(await validateRemoteUrl(url.toString())).valid) throw new ExpressionMediaError("url");
   return {

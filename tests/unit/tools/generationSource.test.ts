@@ -3,7 +3,6 @@ import { AttachmentBuilder, type Client, type Message } from "discord.js";
 import sharp from "sharp";
 import { GenerateImageTool } from "@/tools/functionCalls/generateImageTool";
 import * as imageCapabilities from "@/tools/functionCalls/generateImageToolCapabilities";
-import { generationModelValue } from "@/utils/provider/generationModels";
 import { GenerateVideoTool } from "@/tools/functionCalls/generateVideoTool";
 import { customEndpointSchema, userSavedProviderConfigSchema, videoGenerationModelSchema } from "@/types/db/schema";
 import type { ToolContext } from "@/types/tool/interfaces";
@@ -131,7 +130,7 @@ it("expands a style once for each image pipeline and keeps its body out of chat 
   const tool = new GenerateImageTool();
   for (const model of [custom, novelai]) {
     const result = await tool.execute(
-      { prompt: "station", model: generationModelValue(model), style_snippet: style.name.toLowerCase() },
+      { prompt: "station", model: model.name, style_snippet: style.name.toLowerCase() },
       context,
     );
     expect(result.success).toBe(true);
@@ -152,12 +151,40 @@ it("expands a style once for each image pipeline and keeps its body out of chat 
     expect(JSON.stringify(result)).not.toContain("watercolor");
   }
   styles.mockResolvedValue([]);
-  const stale = await tool.execute(
-    { prompt: "station", model: generationModelValue(custom), style_snippet: style.name },
-    context,
-  );
+  const stale = await tool.execute({ prompt: "station", model: custom.name, style_snippet: style.name }, context);
   expect(stale.success).toBe(false);
   expect(stale.error).toMatch(localizedProse("en-US", "tools.generate_image.style_unavailable"));
+  expect(generateStandard).toHaveBeenCalledTimes(1);
+});
+
+it("dispatches the advertised model name when a turn without images hides a same-named inpaint-only endpoint", async () => {
+  const { context, custom, generateStandard } = createGenerationFixture();
+  const inpaintOnly: imageCapabilities.ImageToolModel = {
+    ...custom,
+    provider: "custom:2",
+    modelId: 4,
+    textToImage: false,
+    imageToImage: false,
+    inpaint: true,
+  };
+  spyOn(imageCapabilities, "resolveImageToolModels").mockImplementation(
+    async (_server, _user, _pinned, hasImages = true) => (hasImages ? [custom, inpaintOnly] : [custom]),
+  );
+  spyOn(configRepository, "loadImageStyleSnippets").mockResolvedValue([]);
+  const imageToolState = { userId: 1, hasImages: false };
+  const tool = new GenerateImageTool();
+  const { server_id, llm, config } = context.tomoriState;
+  const assembled = await tool.assembleForContext({
+    provider: "openrouter",
+    state: { server_id: String(server_id), llm, config, activePersonaHasElevenlabsVoice: false, imageToolState },
+  });
+  const advertised = assembled?.parameters.properties.model.enum?.[0];
+  expect(advertised).toBe(custom.name);
+  const result = await tool.execute(
+    { prompt: "station", model: advertised },
+    { ...context, streamContext: { disableYouTubeProcessing: false, imageToolState } },
+  );
+  expect(result.success).toBe(true);
   expect(generateStandard).toHaveBeenCalledTimes(1);
 });
 
@@ -168,7 +195,7 @@ it("returns the resolved generation provider and model independently of the chat
     context.tomoriState.config.tool_notice_verbosity = verbosity;
     for (const model of [custom, novelai, null]) {
       const result = model
-        ? await new GenerateImageTool().execute({ prompt: "landscape", model: generationModelValue(model) }, context)
+        ? await new GenerateImageTool().execute({ prompt: "landscape", model: model.name }, context)
         : await new GenerateVideoTool().execute({ prompt: "landscape" }, context);
       expect(result.success).toBe(true);
       expect(result.data).toEqual(
@@ -198,7 +225,7 @@ it("returns the resolved generation provider and model independently of the chat
   ]);
   const oversized = await new GenerateImageTool().execute(
     {
-      model: generationModelValue(custom),
+      model: custom.name,
       prompt: "Landscape",
       references: Array.from({ length: 17 }, (_, i) => ({
         target: media.register(String(310000000000000000n + BigInt(i)), "media"),
@@ -210,7 +237,7 @@ it("returns the resolved generation provider and model independently of the chat
   expect(extract).not.toHaveBeenCalled();
   const referenced = await new GenerateImageTool().execute(
     {
-      model: generationModelValue(novelai),
+      model: novelai.name,
       prompt: "landscape",
       negative_prompt: "rain",
       characters: [{ x: "left", y: "middle", tags: "short hair", spoken_text: "春" }],
@@ -232,7 +259,7 @@ it("returns the resolved generation provider and model independently of the chat
   extract.mockClear();
   const combined = await new GenerateImageTool().execute(
     {
-      model: generationModelValue(novelai),
+      model: novelai.name,
       prompt: "portrait",
       references: [
         { target, role: "character" },
@@ -249,7 +276,7 @@ it("returns the resolved generation provider and model independently of the chat
   const roles: naiGeneration.NaiImageReference["role"][] = ["character", "style", "outfit", "style"];
   const four = await new GenerateImageTool().execute(
     {
-      model: generationModelValue(novelai),
+      model: novelai.name,
       prompt: "portrait",
       references: roles.map((role, i) => ({ target, index: i + 1, role })),
     },

@@ -99,7 +99,6 @@ interface GenerationPlan {
 }
 
 const OPENROUTER_LENGTH_EMPTY_RETRY_DROP_PAIRS = 2;
-// One notice per server in this window, so a dead model chain under autochat cannot flood the log channel.
 const SILENT_FAILURE_NOTICE_COOLDOWN_MS = 10 * 60_000;
 const silentFailureNoticeSentAt = new Map<number, number>();
 

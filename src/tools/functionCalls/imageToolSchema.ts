@@ -7,6 +7,7 @@ import type { ImageToolModel } from "@/tools/functionCalls/generateImageToolCapa
 import { generationModelValue } from "@/utils/provider/generationModels";
 import {
   type NaiImageReference,
+  supportsNaiCjkText,
   supportsNaiPreciseReference,
   usesNaiStructuredPromptFormat,
 } from "@/utils/image/naiImageGeneration";
@@ -96,7 +97,25 @@ function canReference(model: ImageToolModel, role: (typeof roles)[number]) {
   return model.imageToImage && (model.kind === "image" || supportsNaiPreciseReference(model.name, role));
 }
 
-function describeModel(model: ImageToolModel) {
+function countValues(values: readonly string[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1);
+  return counts;
+}
+
+export function imageModelAliases(models: readonly ImageToolModel[]): string[] {
+  const names = countValues(models.map(({ name }) => name));
+  // Provider IDs keep aliases stable when cached endpoint labels change between schema creation and execution.
+  const qualified = models.map((model) =>
+    names.get(model.name) === 1 ? model.name : `${model.name}@${model.provider}`,
+  );
+  const counts = countValues(qualified);
+  return models.map((model, index) =>
+    counts.get(qualified[index]) === 1 ? qualified[index] : `${model.name}@${generationModelValue(model)}`,
+  );
+}
+
+function describeModel(model: ImageToolModel, alias: string) {
   const nai = model.kind === "image-nai";
   const limit = imageReferenceLimit(model);
   const capabilities = [
@@ -107,11 +126,13 @@ function describeModel(model: ImageToolModel) {
     canReference(model, "outfit") ? "outfit" : "",
     model.negativePrompt ? "negatives" : "",
     ...editModes.filter((mode) => supportsMode(model, mode)),
+    nai && usesNaiStructuredPromptFormat(model.name)
+      ? `text in ${supportsNaiCjkText(model.name) ? "English/Japanese/Chinese" : "English"}`
+      : "",
   ].filter(Boolean);
   const purpose = model.purpose.replace(/\s+/g, " ").trim().slice(0, IMAGE_MODEL_PURPOSE_LENGTH);
-  const label = `${model.name} (${model.providerLabel})`;
   const guidance = purpose && purpose !== model.name ? ` ${JSON.stringify(purpose)}` : "";
-  return `${generationModelValue(model)} = ${label} [${capabilities.join(", ")}]${guidance}`;
+  return `${alias} (${model.providerLabel}) [${capabilities.join(", ")}]${guidance}`;
 }
 
 export function buildGenerateImageToolVariant(
@@ -133,10 +154,11 @@ export function buildGenerateImageToolVariant(
     },
   }) as unknown as ToolParameterSchema;
   const props = schema.properties;
+  const aliases = imageModelAliases(models);
   props.model = {
     type: "string",
-    enum: models.map(generationModelValue),
-    description: models.map(describeModel).join("\n"),
+    enum: aliases,
+    description: models.map((model, index) => describeModel(model, aliases[index])).join("\n"),
   };
   if (!styles.length) delete props.style_snippet;
   else {

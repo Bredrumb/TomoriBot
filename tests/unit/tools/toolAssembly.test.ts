@@ -14,6 +14,7 @@ import {
 } from "@/tools/functionCalls/danbooruTools";
 import {
   buildGenerateImageToolVariant,
+  imageModelAliases,
   standardImagePrompt,
   unsupportedImageRequest,
 } from "@/tools/functionCalls/imageToolSchema";
@@ -292,8 +293,13 @@ describe("tool schema assembly", () => {
     const textOnly = buildGenerateImageToolVariant(tool, [{ ...standard, provider: "zai", imageToImage: false }]);
     expect(getPropertyNames(textOnly as Tool)).toEqual(["aspect_ratio", "model", "nsfw", "prompt"]);
     const mixed = buildGenerateImageToolVariant(tool, [standard, nai])?.parameters;
-    expect(mixed?.properties.model.enum).toEqual([generationModelValue(standard), generationModelValue(nai)]);
+    expect(mixed?.properties.model.enum).toEqual([standard.name, nai.name]);
     expect(mixed?.properties.model.description).toContain(nai.purpose);
+    expect(mixed?.properties.model.description).toContain("Japanese");
+    const v45Model = buildGenerateImageToolVariant(tool, [{ ...nai, name: "nai-diffusion-4-5-full" }])?.parameters
+      .properties.model;
+    expect(v45Model?.description).toContain("English");
+    expect(v45Model?.description).not.toContain("Japanese");
     expect(mixed?.properties.characters).toBeDefined();
     expect(mixed?.properties.negative_prompt).toBeDefined();
     expect(mixed?.properties.edit).toBeUndefined();
@@ -307,9 +313,34 @@ describe("tool schema assembly", () => {
     expect(v45.items.properties.role.enum).toContain("style");
   });
 
+  it("names image models plainly and qualifies only names that collide", () => {
+    const vertex: ImageToolModel = { ...standard, provider: "vertex", providerLabel: "Vertex AI", modelId: 3 };
+    const labelled: ImageToolModel = {
+      ...standard,
+      provider: "custom:1",
+      providerLabel: "Custom Endpoint: Studio",
+      name: "gpt-image-2",
+      modelId: 5,
+    };
+    const named: ImageToolModel = { ...labelled, modelId: 6 };
+    const models = [standard, vertex, labelled, named, nai];
+    const aliases = imageModelAliases(models);
+    expect(aliases).toEqual([
+      "gemini-2.5-flash-image@google",
+      "gemini-2.5-flash-image@vertex",
+      `gpt-image-2@${generationModelValue(labelled)}`,
+      `gpt-image-2@${generationModelValue(named)}`,
+      nai.name,
+    ]);
+    const model = buildGenerateImageToolVariant(new GenerateImageTool(), models)?.parameters.properties.model;
+    expect(model?.enum).toEqual(aliases);
+    for (const [index, alias] of aliases.entries())
+      expect(model?.description).toContain(`${alias} (${models[index].providerLabel})`);
+  });
+
   it("translates numbered visual cues, character placement and dialogue, while requiring native hard controls", () => {
     const request = {
-      model: generationModelValue(standard),
+      model: standard.name,
       prompt: "picnic",
       references: [
         { target: "Mirri", role: "character" as const },

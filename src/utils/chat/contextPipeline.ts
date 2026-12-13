@@ -150,7 +150,7 @@ async function buildHistoryNamingProjection(params: {
   const targetIds = new Set<string>();
   for (const targetId of params.extraUserIds ?? []) targetIds.add(targetId);
   for (const message of params.messages) {
-    // A webhook ID is a snowflake too, and a users row once registered under one would rename every post through it.
+    // Exclude webhook IDs because a matching user record would override per-message display names.
     if (message.authorType === "user" && /^\d+$/u.test(message.authorId) && !params.webhookIds.has(message.authorId)) {
       targetIds.add(message.authorId);
       liveNames.set(message.authorId, message.authorName);
