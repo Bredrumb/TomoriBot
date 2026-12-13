@@ -58,6 +58,10 @@
       "reason": "ComfyUI HTTP API route in the self-hosting help page, not a Discord command."
     },
     {
+      "path": "responses",
+      "reason": "HTTP route for the Responses API on OpenAI-compatible text endpoints."
+    },
+    {
       "path": "subscribe",
       "reason": "Illustrative file-to-path example in the command-system guide (src/commands/subscribe.ts), not a real command."
     },
