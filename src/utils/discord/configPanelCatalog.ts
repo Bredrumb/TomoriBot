@@ -502,6 +502,7 @@ export type ConfigPanelRoute =
   | { action: "context-note-submit"; locale: string; personaId: number; nonce: string }
   | { action: "humanizer-open"; locale: string; personaId: number }
   | { action: "humanizer-submit"; locale: string; personaId: number; nonce: string }
+  | { action: "humanizer-clear"; locale: string; personaId: number }
   | { action: "text-override-open"; locale: string; personaId: number }
   | { action: "text-override-provider-select"; locale: string; personaId: number }
   | { action: "text-override-model-select"; locale: string; personaId: number; provider: string }
@@ -1098,6 +1099,7 @@ export const CONFIG_ROUTE_CODECS: ConfigRouteCodecs = {
   "context-note-submit": { wireToken: "context-submit", fields: [personaIdField, nonceField] },
   "humanizer-open": { wireToken: "humanizer-open", fields: [personaIdField] },
   "humanizer-submit": { wireToken: "humanizer-submit", fields: [personaIdField, nonceField] },
+  "humanizer-clear": { wireToken: "humanizer-clear", fields: [personaIdField] },
   "text-override-open": { wireToken: "text-override-open", fields: [personaIdField] },
   "text-override-provider-select": { wireToken: "text-override-provider-select", fields: [personaIdField] },
   "text-override-model-select": {

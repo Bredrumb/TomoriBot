@@ -1,5 +1,4 @@
 import { type HumanizerSettings, humanizerSettingsFromDegree } from "@/constants/humanizer";
-import { HUMANIZER_CUSTOM_VALUE } from "@/utils/discord/humanizerOptions";
 import { computePersonaNudgeFingerprint, computePersonaNudgeListFingerprint } from "@/modules/natural-nudges/db/types";
 import { beforeAll, describe, expect, it, spyOn } from "bun:test";
 import { randomBytes } from "node:crypto";
@@ -534,6 +533,7 @@ const WIRE_CONTRACT_V2: ReadonlyArray<readonly [string, ConfigPanelRoute]> = [
     "config:v2:humanizer-submit:en-US:55:nonce1234567",
     { action: "humanizer-submit", locale: "en-US", personaId: 55, nonce: "nonce1234567" },
   ],
+  ["config:v2:humanizer-clear:en-US:55", { action: "humanizer-clear", locale: "en-US", personaId: 55 }],
   ["config:v2:text-override-open:en-US:55", { action: "text-override-open", locale: "en-US", personaId: 55 }],
   [
     "config:v2:text-override-provider-select:en-US:55",
@@ -3834,7 +3834,7 @@ describe("config Persona Advanced routes", () => {
     );
   });
 
-  it("opens Humanizer as a modal with the persona override selected", async () => {
+  it("opens Humanizer as a modal with the persona override checked", async () => {
     const override = humanizerSettingsFromDegree(2);
     const persona = makePersona({ persona_id: 55, humanizer_override: override, config: override });
     const harness = makeHarness({
@@ -3853,9 +3853,7 @@ describe("config Persona Advanced routes", () => {
       components: Array<{ component: { options: Array<{ value: string; default?: boolean }> } }>;
     };
     expect(modal.custom_id).toContain("config:v2:humanizer-submit");
-    const [source, ...groups] = modal.components.map((label) => label.component.options);
-    expect(source.find((option) => option.default)?.value).toBe(HUMANIZER_CUSTOM_VALUE);
-    expect(groups).toHaveLength(3);
+    const groups = modal.components.map((label) => label.component.options);
     expect(
       groups
         .flat()
@@ -3905,23 +3903,15 @@ describe("config Persona Advanced routes", () => {
         },
       },
     });
-    humanizerHarness.dependencies.takeSelectValue = () => "inherit";
     await dispatch(
       humanizerHarness,
       makeInteraction({
-        customId: buildConfigRouteId({
-          action: "humanizer-submit",
-          locale: "en-US",
-          personaId: 55,
-          nonce: "nonce1234567",
-        }),
-        kind: "modal",
+        customId: buildConfigRouteId({ action: "humanizer-clear", locale: "en-US", personaId: 55 }),
         harness: humanizerHarness,
       }),
     );
     expect(humanizerValue).toBeNull();
 
-    humanizerHarness.dependencies.takeSelectValue = () => HUMANIZER_CUSTOM_VALUE;
     humanizerHarness.dependencies.takeCheckboxValues = () => [
       "humanizer_streaming_enabled",
       "humanizer_lowercase_enabled",

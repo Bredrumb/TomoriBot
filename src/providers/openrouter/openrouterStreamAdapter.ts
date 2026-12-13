@@ -59,16 +59,9 @@ import {
   type ProviderRequestHold,
 } from "@/utils/provider/providerRequestHook";
 import {
-  areDegradationBodiesEqual,
   createDegradationQueue,
-  buildImageStripAttempt,
-  buildTargetedAttempt,
+  formatSamplingParams,
   classifyDegradableError,
-  extractRejectedParams,
-  isMultimodalRejectionError,
-  MAX_TARGETED_DEGRADATION_ATTEMPTS,
-  planDegradationRetry,
-  stripImageBlocksWithNotice,
   type DegradableErrorInput,
 } from "@/providers/utils/paramDegradation";
 import type {
@@ -150,6 +143,7 @@ interface OpenrouterStreamChunk {
     | {
         code?: string | number;
         message?: string;
+        param?: string;
       }
     | ProviderError;
 }
@@ -229,10 +223,6 @@ export class OpenrouterStreamAdapter extends BaseStreamAdapter {
     return supportedParameters.has(param) || aliases.some((alias) => supportedParameters.has(alias));
   }
 
-  private stripImagesFromMessages(messages: Array<Record<string, unknown>>): Array<Record<string, unknown>> {
-    return stripImageBlocksWithNotice(messages);
-  }
-
   // Inline base64 data-URI image payloads are excluded because their serialized length does not map to multimodal
   // token usage.
   private estimateInputTokensForSafetyCap(messages: Array<Record<string, unknown>>): number {
@@ -298,6 +288,8 @@ export class OpenrouterStreamAdapter extends BaseStreamAdapter {
     return {
       statusCode: Number.isFinite(numericCode) ? numericCode : null,
       message: chunk.error.message ?? "OpenRouter API error",
+      param: "param" in chunk.error ? chunk.error.param : undefined,
+      code: typeof code === "string" ? code : undefined,
     };
   }
 
@@ -324,7 +316,8 @@ export class OpenrouterStreamAdapter extends BaseStreamAdapter {
     model: string | undefined,
     attemptLabel: string,
     videoDiagnostics?: StreamContext["videoRequestDiagnostics"],
-  ): { error: Error; errorMessage: string; statusCode: number } {
+  ): { error: Error; errorMessage: string; statusCode: number; param?: string; code?: string } {
+    let param: string | undefined;
     let errorMessage = errorText || responseStatusText;
     let errorCode: string | undefined;
     let rawErrorBodyFromMetadata: string | undefined;
@@ -336,17 +329,20 @@ export class OpenrouterStreamAdapter extends BaseStreamAdapter {
         error?: {
           message?: string;
           code?: string | number;
+          param?: string;
           metadata?: { raw?: string };
         };
         message?: string;
         detail?: unknown;
       };
       errorCode = errorData?.error?.code !== undefined ? String(errorData.error.code) : undefined;
-      rawErrorBodyFromMetadata = errorData?.error?.metadata?.raw;
+      param = typeof errorData?.error?.param === "string" ? errorData.error.param : undefined;
+      rawErrorBodyFromMetadata =
+        typeof errorData?.error?.metadata?.raw === "string" ? errorData.error.metadata.raw : undefined;
       errorMessage =
-        errorData?.error?.metadata?.raw ||
-        errorData?.error?.message ||
-        errorData?.message ||
+        rawErrorBodyFromMetadata ||
+        (typeof errorData?.error?.message === "string" && errorData.error.message) ||
+        (typeof errorData?.message === "string" && errorData.message) ||
         // Some upstream backends relay their own FastAPI-style `{"detail": "..."}` body unwrapped.
         (typeof errorData?.detail === "string" ? errorData.detail : "") ||
         errorText ||
@@ -369,6 +365,8 @@ export class OpenrouterStreamAdapter extends BaseStreamAdapter {
         { cause: readOpenRouterLimitError(responseStatus, responseHeaders, errorText) ?? undefined },
       ),
       errorMessage,
+      param,
+      code: errorCode,
       statusCode: responseStatus,
     };
   }
@@ -685,12 +683,6 @@ export class OpenrouterStreamAdapter extends BaseStreamAdapter {
         log.info(`OpenRouter: Temperature omitted due to model override for ${config.model}`);
       }
 
-      const effectiveTemperatureLabel = "temperature" in requestBody ? String(config.temperature) : "omitted";
-
-      log.info(
-        `Sampling params - temp: ${effectiveTemperatureLabel}, top_p: ${openrouterConfig.topP ?? "default"}, top_k: ${openrouterConfig.topK ?? "default"}, freq_penalty: ${openrouterConfig.frequencyPenalty ?? "default"}, pres_penalty: ${openrouterConfig.presencePenalty ?? "default"}, rep_penalty: ${openrouterConfig.repetitionPenalty ?? "default"}, min_p: ${openrouterConfig.minP ?? "default"}, logit_bias: ${Object.keys(openrouterConfig.logitBias ?? {}).length}`,
-      );
-
       const headers: Record<string, string> = {
         "Content-Type": "application/json",
         Accept: "text/event-stream",
@@ -711,70 +703,15 @@ export class OpenrouterStreamAdapter extends BaseStreamAdapter {
       const firstTokenTimeoutMs = Math.max(inactivityTimeoutMs, DISCORD_STREAMING_CONSTANTS.FIRST_TOKEN_TIMEOUT_MS);
       const mandatoryKeys = new Set(["model", "messages", "stream"]);
       if (requestBody.session_id) mandatoryKeys.add("session_id");
-      const { attempts, prepareAttempts } = createDegradationQueue(requestBody, {
+      if (requestBody.provider) mandatoryKeys.add("provider");
+      const { attempts, planRetry, commit } = createDegradationQueue(requestBody, {
         mandatoryKeys,
-        stripImages: (attemptMessages) =>
-          Array.isArray(attemptMessages)
-            ? this.stripImagesFromMessages(attemptMessages as Array<Record<string, unknown>>)
-            : attemptMessages,
+        provider: "openrouter",
+        model: config.model,
+        apiKey: config.apiKey,
       });
-      const attemptedBodies: Record<string, unknown>[] = [];
-      let targetedAttemptCount = 0;
-      const queueTargetedAttempt = (
-        currentIndex: number,
-        currentBody: Record<string, unknown>,
-        errorMessage: string,
-      ): boolean => {
-        if (targetedAttemptCount >= MAX_TARGETED_DEGRADATION_ATTEMPTS) {
-          return false;
-        }
 
-        const rejectedParams = extractRejectedParams(errorMessage, currentBody);
-        if (rejectedParams.length === 0) return false;
-
-        const targetedAttempt = buildTargetedAttempt(currentBody, rejectedParams);
-        if (attemptedBodies.some((body) => areDegradationBodiesEqual(body, targetedAttempt.body))) return false;
-
-        const duplicateIndex = attempts.findIndex(
-          (queuedAttempt, index) =>
-            index > currentIndex && areDegradationBodiesEqual(queuedAttempt.body, targetedAttempt.body),
-        );
-        if (duplicateIndex !== -1) {
-          attempts.splice(duplicateIndex, 1);
-        }
-        attempts.splice(currentIndex + 1, 0, targetedAttempt);
-        targetedAttemptCount += 1;
-        return true;
-      };
-      // Strip images immediately on multimodal rejections instead of probing samplers because text-only backends reject
-      // every image payload.
-      let imageStripAttemptQueued = false;
-      const queueImageStripAttempt = (
-        currentIndex: number,
-        currentBody: Record<string, unknown>,
-        errorMessage: string,
-      ): boolean => {
-        if (imageStripAttemptQueued || !isMultimodalRejectionError(errorMessage)) {
-          return false;
-        }
-
-        const imageStripAttempt = buildImageStripAttempt(currentBody);
-        if (!imageStripAttempt) return false;
-
-        if (attemptedBodies.some((body) => areDegradationBodiesEqual(body, imageStripAttempt.body))) return false;
-
-        const duplicateIndex = attempts.findIndex(
-          (queuedAttempt, index) =>
-            index > currentIndex && areDegradationBodiesEqual(queuedAttempt.body, imageStripAttempt.body),
-        );
-        if (duplicateIndex !== -1) {
-          attempts.splice(duplicateIndex, 1);
-        }
-        attempts.splice(currentIndex + 1, 0, imageStripAttempt);
-        imageStripAttemptQueued = true;
-        return true;
-      };
-
+      log.info(`OpenRouter: Sampling params - ${formatSamplingParams(attempts[0].body)}`);
       let completedAttempt = false;
       attemptLoop: for (let i = 0; i < attempts.length; i++) {
         const attempt = attempts[i];
@@ -786,7 +723,6 @@ export class OpenrouterStreamAdapter extends BaseStreamAdapter {
           videoDiagnostics.servingProvider = undefined;
         }
         const isRetry = i > 0;
-        attemptedBodies.push(attempt.body);
 
         if (isRetry) {
           log.warn(`OpenRouter request retry with degraded payload: ${attempt.label} (${config.model})`);
@@ -847,16 +783,12 @@ export class OpenrouterStreamAdapter extends BaseStreamAdapter {
               context.videoRequestDiagnostics,
             );
 
-            const retryPlan = planDegradationRetry({
-              prepareAttempts,
-              attempts,
-              attemptIndex: i,
-              body: attempt.body,
+            const retryPlan = planRetry(i, {
               statusCode: parsedError.statusCode,
               message: parsedError.errorMessage,
-              classifyOptions: { degradeOn502: true },
-              queueTargetedAttempt,
-              queueImageStripAttempt,
+              param: parsedError.param,
+              code: parsedError.code,
+              degradeOn502: true,
             });
             if (retryPlan) {
               log.warn(
@@ -964,16 +896,9 @@ export class OpenrouterStreamAdapter extends BaseStreamAdapter {
                 )
                   attemptFailed = true;
                 if (midStreamError && !committedToAttempt) {
-                  const retryPlan = planDegradationRetry({
-                    prepareAttempts,
-                    attempts,
-                    attemptIndex: i,
-                    body: attempt.body,
-                    statusCode: midStreamError.statusCode,
-                    message: midStreamError.message,
-                    classifyOptions: { degradeOn502: true },
-                    queueTargetedAttempt,
-                    queueImageStripAttempt,
+                  const retryPlan = planRetry(i, {
+                    ...midStreamError,
+                    degradeOn502: true,
                   });
                   if (retryPlan) {
                     log.warn(
@@ -996,13 +921,17 @@ export class OpenrouterStreamAdapter extends BaseStreamAdapter {
                   const spillGuardedChunk = this.applyReasoningContentSpillGuard(strippedChunk);
                   const deduplicatedChunk = this.deduplicateChunkTextAgainstRecentStream(spillGuardedChunk);
                   const guardResult = this.applySpeakerBoundaryFallbackGuard(deduplicatedChunk);
-                  const commitsStream = this.isMeaningfulCommitmentChunk(guardResult.chunk);
-                  if (commitsStream && !committedToAttempt) {
+                  const flushSpeakerTail = this.shouldFlushSpeakerGuardTailBeforeNonTextChunk(guardResult.chunk);
+                  if (
+                    !committedToAttempt &&
+                    (flushSpeakerTail || this.isMeaningfulCommitmentChunk(guardResult.chunk))
+                  ) {
                     committedToAttempt = true;
+                    if (!attemptFailed) commit();
                     logRecovery();
                   }
 
-                  if (this.shouldFlushSpeakerGuardTailBeforeNonTextChunk(guardResult.chunk)) {
+                  if (flushSpeakerTail) {
                     yield {
                       data: {
                         choices: [{ index: 0, delta: { content: this.speakerGuardPendingTail } }],
@@ -1078,6 +1007,7 @@ export class OpenrouterStreamAdapter extends BaseStreamAdapter {
             }
           }
 
+          if (!committedToAttempt && !attemptFailed && this.speakerGuardPendingTail) commit();
           logRecovery();
           attemptCompleted = !attemptFailed;
           completedAttempt = true;
@@ -1571,6 +1501,7 @@ export class OpenrouterStreamAdapter extends BaseStreamAdapter {
         error: {
           code: typeof codeValue === "string" || typeof codeValue === "number" ? codeValue : "unknown",
           message,
+          param: typeof errorObj.param === "string" ? errorObj.param : undefined,
         },
       };
     }

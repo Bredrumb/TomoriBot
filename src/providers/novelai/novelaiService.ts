@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { getNovelAIProfile } from "@/providers/novelai/modelProfiles";
+import { createParameterRecovery } from "@/providers/utils/paramDegradation";
 import { mergeStopStrings } from "@/providers/utils/stopStrings";
 import { log, redactLogString } from "@/utils/misc/logger";
 import {
@@ -206,11 +207,8 @@ export function convertToOpenAIParams(
 }
 
 async function* novelaiGenerateStreamOpenAI(
-  prompt: string,
-  model: string,
-  parameters: NovelAIParameters,
+  requestBody: OpenAICompletionRequest,
   config: ApiRequestConfig,
-  additionalStopStrings?: string[],
 ): AsyncGenerator<NovelAIStreamChunk, void, unknown> {
   const { apiKey, timeout = REQUEST_TIMEOUT } = config;
 
@@ -218,15 +216,6 @@ async function* novelaiGenerateStreamOpenAI(
     const url = `${NOVELAI_API_BASE_URL}/oa/v1/completions`;
 
     log.info("Starting NovelAI streaming generation (OpenAI-compatible API)");
-
-    const openaiParams = convertToOpenAIParams(parameters, additionalStopStrings);
-
-    const requestBody: OpenAICompletionRequest = {
-      model,
-      prompt,
-      stream: true,
-      ...openaiParams,
-    };
 
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), timeout);
@@ -252,6 +241,7 @@ async function* novelaiGenerateStreamOpenAI(
 
       const error: Error & { statusCode?: number } = new Error(
         `NovelAI API request failed with status ${response.status}: ${errorText}`,
+        { cause: errorText },
       );
       error.statusCode = response.status;
       throw error;
@@ -370,6 +360,7 @@ async function* novelaiGenerateStreamNative(
 
       const error: Error & { statusCode?: number } = new Error(
         `NovelAI API request failed with status ${response.status}: ${errorText}`,
+        { cause: errorText },
       );
       error.statusCode = response.status;
       throw error;
@@ -444,16 +435,44 @@ export async function* novelaiGenerateStream(
   request: NovelAIGenerationRequest,
   config: ApiRequestConfig,
 ): AsyncGenerator<NovelAIStreamChunk, void, unknown> {
-  if (usesOpenAIEndpoint(request.model)) {
-    yield* novelaiGenerateStreamOpenAI(
-      request.input,
-      request.model,
-      request.parameters,
-      config,
-      request.openAIStopStrings,
-    );
-  } else {
-    yield* novelaiGenerateStreamNative(request, config);
+  const openAI = usesOpenAIEndpoint(request.model);
+  const recovery = createParameterRecovery(
+    openAI ? convertToOpenAIParams(request.parameters, request.openAIStopStrings) : { ...request.parameters },
+    {
+      provider: "novelai",
+      model: request.model,
+      apiKey: config.apiKey,
+      endpoint: getNovelAIProfile(request.model).endpoint,
+    },
+    new Set(["max_tokens"]),
+  );
+  let parameters = recovery.initialBody;
+  let committed = false;
+  while (true) {
+    const stream = openAI
+      ? novelaiGenerateStreamOpenAI(
+          { model: request.model, prompt: request.input, stream: true, ...parameters },
+          config,
+        )
+      : novelaiGenerateStreamNative({ ...request, parameters }, config);
+    try {
+      for await (const chunk of stream) {
+        if (!committed && chunk.token) {
+          recovery.commit();
+          committed = true;
+        }
+        yield chunk;
+      }
+      return;
+    } catch (error) {
+      if (committed || !(error instanceof Error)) throw error;
+      const statusCode = "statusCode" in error && typeof error.statusCode === "number" ? error.statusCode : null;
+      const message = typeof error.cause === "string" ? error.cause : error.message;
+      const attempt = recovery.retry(parameters, { statusCode, message });
+      if (!attempt) throw error;
+      log.warn("NovelAI request retry with degraded payload", { label: attempt.label, statusCode });
+      parameters = attempt.body;
+    }
   }
 }
 

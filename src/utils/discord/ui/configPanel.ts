@@ -1587,6 +1587,13 @@ ${localizer(locale, "commands.config.panel.text_override_description")}
           label: localizer(locale, "commands.config.panel.edit_humanizer_button"),
           disabled: writesDisabled || humanizerState === "disabled",
         },
+        {
+          type: ComponentType.Button,
+          style: ButtonStyle.Secondary,
+          customId: buildConfigRouteId({ action: "humanizer-clear", locale, personaId }),
+          label: localizer(locale, "commands.config.panel.clear_override_button"),
+          disabled: writesDisabled || humanizerState === "disabled" || !humanizerValue,
+        },
       ],
     });
   }

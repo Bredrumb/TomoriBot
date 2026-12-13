@@ -38,19 +38,21 @@ an unsupported YouTube link cannot displace an earlier direct video.
 ## Shared parameter degradation
 <!-- anchor: shared-parameter-degradation -->
 
-OpenRouter and OpenAI-compatible adapters share request degradation: bounded retries that remove
-optional request fields or image input when an endpoint rejects the payload. Rejection can arrive as
-an HTTP failure or as an error event after an SSE stream opens with `200 OK`. The shared helpers
-build retry bodies and decide whether rejection justifies another attempt; each adapter owns fetching,
-response cleanup, and its per-attempt state.
+Chat stream adapters can retry an explicit rejection of an optional parameter before output begins.
+The failure can arrive over HTTP or in an error event after an SSE stream opens with `200 OK`.
+Each adapter owns transport and cleanup. Once the retry produces output or usage, the
+[parameter cache](/architecture/subsystems/caching/) applies the confirmed changes to later requests.
+The cache ignores fields dropped in response to a generic error.
 
-Retries can use the error message to remove named parameters together or remove rejected image input
-before trying other payloads. The static retry list is prepared only after a failure qualifies for
-recovery. Duplicate detection compares bodies directly and retains references to attempted bodies;
-each sent attempt is JSON-encoded once. This avoids allocating copies of inline media for unused
-retries. Additional targeted parameter retries are capped. Recovery applies only to the current
-stream: the next request starts with its normal payload because backend capabilities can change
-between requests.
+OpenRouter and OpenAI-compatible adapters also probe optional fields when an error gives no clear
+cause. Each named rejection updates the request that failed and discards pending probes, so later
+attempts keep earlier removals. When the endpoint requests `max_completion_tokens`, the adapter
+sends the current `max_tokens` limit under that name. The queue compares bodies directly to skip
+duplicates without copying inline media.
+
+Only a specific rejection of image input or tools can remove that input for the current stream.
+Generic probes keep both. On OpenRouter they also preserve the routing requirement that the backend
+support the requested parameters. The cache never records image or tool rejections.
 
 The Google and Vertex adapters share one media retry outside this ladder
 (`src/providers/utils/geminiMediaFallback.ts`). When Gemini says an image could not be decoded or a

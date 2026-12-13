@@ -89,6 +89,12 @@ Application caches are partitioned by domain ownership, lifetime, and storage ba
   scheduled catalog change refreshes this cache and clears cached model selections in persona state
   and channel overrides across processes.
 - **OpenRouter catalogs (`openrouterCatalog.ts`)**: separates models into text, embedding, image, and video catalogs (`openrouterCapabilityCache.ts`, `openrouterEmbeddingModelCache.ts`, `openrouterImageModelCache.ts`, `openrouterVideoModelCache.ts`). Keyed by lowercase model codename. Refreshed on misses and in the background via a 6-hour TTL. Collapses concurrent lookups into single network requests and enforces a 60-second minimum refresh interval. Excluded from emergency clearing to prevent chat traffic from blocking on provider discovery. Speech registration uses the same catalogue machinery in `openrouterSpeechModelCache.ts`, requires a successful fresh snapshot, and checks endpoint cloning flags separately. Speech targets and voice bindings are read from the database.
+- **The rejected parameter cache** (`rejectedParameterCache.ts`) stores the field names to omit or rename
+  after [stream recovery](/architecture/pipelines/provider/02-raw-chunk-generation/). Each process
+  keeps up to 1,024 entries keyed by a hash of the provider, model, endpoint, connection ID and
+  credential. Saving a custom text endpoint invalidates its connection across processes. Entries
+  expire after one hour, or ten minutes on OpenRouter because the serving backend can change.
+  Reads leave the expiry unchanged.
 - **Live model limits cache (`liveModelLimitsCache.ts`)**: keyed by `provider:codename` for Anthropic and Google models APIs. Successful lookups persist for 24 hours. Failed attempts cache a 10-minute retry interval while serving catalog defaults.
 - **NovelAI subscription cache (`novelaiSubscriptionCache.ts`)**: validated active-subscription facts cached for 24 hours by SHA-256 of the actual credential. Personal, DM, and rotation requests use their selected key. Model profiles derive allowances; inactive results and failed or malformed lookups remain uncached and fail preparation. Credential identities stay inside the cache and are omitted from logs and prompt exports.
 - **Guild MCP configuration cache (`guildMcpConfigCache.ts`)**: caches active MCP server registrations and discovered tool name snapshots.

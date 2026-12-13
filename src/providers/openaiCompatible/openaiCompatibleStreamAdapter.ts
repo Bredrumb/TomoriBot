@@ -17,15 +17,8 @@ import type {
   OpenAICompatibleToolCallDelta,
 } from "@/providers/openaiCompatible/openaiCompatibleTypes";
 import {
-  areDegradationBodiesEqual,
   createDegradationQueue,
-  buildImageStripAttempt,
-  buildTargetedAttempt,
-  extractRejectedParams,
-  isMultimodalRejectionError,
-  MAX_TARGETED_DEGRADATION_ATTEMPTS,
-  planDegradationRetry,
-  stripImageBlocksWithNotice,
+  formatSamplingParams,
   type DegradableErrorInput,
 } from "@/providers/utils/paramDegradation";
 import { ReasoningContentSpillGuard } from "@/providers/utils/reasoningContentSpillGuard";
@@ -256,100 +249,24 @@ export class OpenAICompatibleStreamAdapter extends BaseStreamAdapter {
         context,
       });
 
-      const effectiveTemperatureLabel = "temperature" in requestBody ? String(requestBody.temperature) : "omitted";
-      const effectiveTopPLabel = "top_p" in requestBody ? String(requestBody.top_p) : "omitted";
-      const effectiveTopKLabel = "top_k" in requestBody ? String(requestBody.top_k) : "omitted";
-      const effectiveFrequencyPenaltyLabel =
-        "frequency_penalty" in requestBody ? String(requestBody.frequency_penalty) : "omitted";
-      const effectivePresencePenaltyLabel =
-        "presence_penalty" in requestBody ? String(requestBody.presence_penalty) : "omitted";
-      const effectiveMinPLabel = "min_p" in requestBody ? String(requestBody.min_p) : "omitted";
-      log.info(
-        `${this.options.adapterName}: Sampling params - temp: ${effectiveTemperatureLabel}, top_p: ${effectiveTopPLabel}, top_k: ${effectiveTopKLabel}, freq_penalty: ${effectiveFrequencyPenaltyLabel}, pres_penalty: ${effectivePresencePenaltyLabel}, rep_penalty: ${openAICompatibleConfig.repetitionPenalty ?? "default"}, min_p: ${effectiveMinPLabel}, logit_bias: ${Object.keys(openAICompatibleConfig.logitBias ?? {}).length}`,
-      );
-
       const fetchImpl =
         this.options.providerName === "custom"
           ? (input: string, init: RequestInit) => fetchUserRemoteUrl(input, init, getEndpointRemotePolicy())
           : fetch;
-      const { attempts, prepareAttempts } = createDegradationQueue(requestBody, {
+      const { attempts, planRetry, commit } = createDegradationQueue(requestBody, {
+        provider: this.options.providerName,
+        model: config.model,
+        endpoint: apiUrl,
+        connectionId: openAICompatibleConfig.customConnectionId,
+        apiKey: config.apiKey,
         mandatoryKeys: new Set(["model", "messages", "stream", ...(this.options.mandatoryBodyKeys ?? [])]),
-        stripImages: (attemptMessages) =>
-          Array.isArray(attemptMessages)
-            ? stripImageBlocksWithNotice(attemptMessages as Array<Record<string, unknown>>)
-            : attemptMessages,
         priorityKeys: this.options.degradationPriorityKeys,
       });
-      const attemptedBodies: Record<string, unknown>[] = [];
-      let targetedAttemptCount = 0;
-      const queueTargetedAttempt = (
-        currentIndex: number,
-        currentBody: Record<string, unknown>,
-        errorMessage: string,
-        statusCode: number | null,
-      ): boolean => {
-        if (targetedAttemptCount >= MAX_TARGETED_DEGRADATION_ATTEMPTS) {
-          return false;
-        }
-
-        const rejectedParams = extractRejectedParams(errorMessage, currentBody);
-        const toolsRequireNoReasoning =
-          this.options.providerName === "custom" &&
-          (statusCode === 400 || statusCode === 422) &&
-          "tools" in currentBody &&
-          currentBody.reasoning_effort !== "none" &&
-          /\bfunction tools with reasoning_effort are not supported\b/i.test(errorMessage);
-        if (!toolsRequireNoReasoning && rejectedParams.length === 0) return false;
-
-        const targetedAttempt = toolsRequireNoReasoning
-          ? { label: "targeted_disable_reasoning", body: { ...currentBody, reasoning_effort: "none" } }
-          : buildTargetedAttempt(currentBody, rejectedParams);
-        if (attemptedBodies.some((body) => areDegradationBodiesEqual(body, targetedAttempt.body))) return false;
-
-        const duplicateIndex = attempts.findIndex(
-          (queuedAttempt, index) =>
-            index > currentIndex && areDegradationBodiesEqual(queuedAttempt.body, targetedAttempt.body),
-        );
-        if (duplicateIndex !== -1) {
-          attempts.splice(duplicateIndex, 1);
-        }
-        attempts.splice(currentIndex + 1, 0, targetedAttempt);
-        targetedAttemptCount += 1;
-        return true;
-      };
-      // Strip images immediately on multimodal 500s (such as vLLM without --enable-multimodal) instead of probing
-      // samplers first.
-      let imageStripAttemptQueued = false;
-      const queueImageStripAttempt = (
-        currentIndex: number,
-        currentBody: Record<string, unknown>,
-        errorMessage: string,
-      ): boolean => {
-        if (imageStripAttemptQueued || !isMultimodalRejectionError(errorMessage)) {
-          return false;
-        }
-
-        const imageStripAttempt = buildImageStripAttempt(currentBody);
-        if (!imageStripAttempt) return false;
-
-        if (attemptedBodies.some((body) => areDegradationBodiesEqual(body, imageStripAttempt.body))) return false;
-
-        const duplicateIndex = attempts.findIndex(
-          (queuedAttempt, index) =>
-            index > currentIndex && areDegradationBodiesEqual(queuedAttempt.body, imageStripAttempt.body),
-        );
-        if (duplicateIndex !== -1) {
-          attempts.splice(duplicateIndex, 1);
-        }
-        attempts.splice(currentIndex + 1, 0, imageStripAttempt);
-        imageStripAttemptQueued = true;
-        return true;
-      };
+      log.info(`${this.options.adapterName}: Sampling params - ${formatSamplingParams(attempts[0].body)}`);
       let completedAttempt = false;
       attemptLoop: for (let i = 0; i < attempts.length; i++) {
         const attempt = attempts[i];
         const isRetry = i > 0;
-        attemptedBodies.push(attempt.body);
 
         if (isRetry) {
           log.warn(
@@ -396,19 +313,11 @@ export class OpenAICompatibleStreamAdapter extends BaseStreamAdapter {
             const responseErrorText = await response.text();
             // `degradeOn502` stays off: a direct provider's 502 is an outage, not a parameter
             // incompatibility, and should fail fast into key/model fallback.
-            const retryPlan = planDegradationRetry({
-              prepareAttempts,
-              attempts,
-              attemptIndex: i,
-              body: attempt.body,
+            const retryPlan = planRetry(i, {
               statusCode: response.status,
               message: responseErrorText,
-              classifyOptions: {
-                extraClassifiers,
-                degradeOnOpaque5xx: this.options.degradeOnOpaque5xx,
-              },
-              queueTargetedAttempt,
-              queueImageStripAttempt,
+              extraClassifiers,
+              degradeOnOpaque5xx: this.options.degradeOnOpaque5xx,
             });
             if (retryPlan) {
               log.warn(
@@ -428,6 +337,7 @@ export class OpenAICompatibleStreamAdapter extends BaseStreamAdapter {
           }
 
           let committedToAttempt = false;
+          let attemptFailed = false;
           let recoveryLogged = false;
           const logRecovery = () => {
             if (!isRetry || recoveryLogged) return;
@@ -442,6 +352,7 @@ export class OpenAICompatibleStreamAdapter extends BaseStreamAdapter {
             }
 
             const midStreamError = this.getMidStreamError(chunk);
+            if (midStreamError || chunk.choices?.[0]?.finish_reason === "error") attemptFailed = true;
             if (midStreamError && !committedToAttempt) {
               // Log the raw SSE error before downstream classifiers narrow it so wire evidence survives.
               log.warn(`${this.options.adapterName}: Raw SSE error event before stream commitment`, {
@@ -452,19 +363,10 @@ export class OpenAICompatibleStreamAdapter extends BaseStreamAdapter {
                 errorMessage: midStreamError.message,
                 rawError: chunk.error,
               });
-              const retryPlan = planDegradationRetry({
-                prepareAttempts,
-                attempts,
-                attemptIndex: i,
-                body: attempt.body,
-                statusCode: midStreamError.statusCode,
-                message: midStreamError.message,
-                classifyOptions: {
-                  extraClassifiers,
-                  degradeOnOpaque5xx: this.options.degradeOnOpaque5xx,
-                },
-                queueTargetedAttempt,
-                queueImageStripAttempt,
+              const retryPlan = planRetry(i, {
+                ...midStreamError,
+                extraClassifiers,
+                degradeOnOpaque5xx: this.options.degradeOnOpaque5xx,
               });
               if (retryPlan) {
                 log.warn(
@@ -484,12 +386,14 @@ export class OpenAICompatibleStreamAdapter extends BaseStreamAdapter {
             for (const chunkToEmit of chunksToEmit) {
               const deduplicatedChunk = this.deduplicateChunkTextAgainstRecentStream(chunkToEmit);
               const guardResult = this.applySpeakerBoundaryFallbackGuard(deduplicatedChunk);
-              if (this.isMeaningfulCommitmentChunk(guardResult.chunk) && !committedToAttempt) {
+              const flushSpeakerTail = this.shouldFlushSpeakerGuardTailBeforeNonTextChunk(guardResult.chunk);
+              if (!committedToAttempt && (flushSpeakerTail || this.isMeaningfulCommitmentChunk(guardResult.chunk))) {
                 committedToAttempt = true;
+                if (!attemptFailed) commit();
                 logRecovery();
               }
 
-              if (this.shouldFlushSpeakerGuardTailBeforeNonTextChunk(guardResult.chunk)) {
+              if (flushSpeakerTail) {
                 yield this.wrapChunk(
                   {
                     choices: [
@@ -532,6 +436,7 @@ export class OpenAICompatibleStreamAdapter extends BaseStreamAdapter {
             }
           }
 
+          if (!committedToAttempt && !attemptFailed && this.speakerGuardPendingTail) commit();
           logRecovery();
           completedAttempt = true;
           break;
@@ -818,8 +723,13 @@ export class OpenAICompatibleStreamAdapter extends BaseStreamAdapter {
     const numericCode = typeof chunk.error.code === "number" ? chunk.error.code : Number(chunk.error.code);
     return {
       statusCode: Number.isFinite(numericCode) ? numericCode : null,
-      message: chunk.error.message || `${this.options.errorMessagePrefix}: provider API error`,
+      message:
+        typeof chunk.error.message === "string"
+          ? chunk.error.message
+          : `${this.options.errorMessagePrefix}: provider API error`,
       type: chunk.error.type,
+      param: typeof chunk.error.param === "string" ? chunk.error.param : undefined,
+      code: typeof chunk.error.code === "string" ? chunk.error.code : undefined,
     };
   }
 

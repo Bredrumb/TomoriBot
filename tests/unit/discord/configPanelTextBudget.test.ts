@@ -1290,11 +1290,11 @@ describe("Persona Advanced and Overrides component budgeting", () => {
     }
   });
 
-  it("keeps Overrides at 30 components with a receipt and rejects an extra row", () => {
+  it("keeps Overrides at 31 components with a receipt and rejects an extra row", () => {
     const payload = buildSplitPayload("overrides", true);
     const validation = validateComponentsV2MessageLimits(payload);
     expect(validation.valid, JSON.stringify(validation.violations)).toBe(true);
-    expect(countRenderedComponents(payload)).toBe(30);
+    expect(countRenderedComponents(payload)).toBe(31);
     const payloadWithExtraRow = {
       ...payload,
       components: [
@@ -1312,7 +1312,7 @@ describe("Persona Advanced and Overrides component budgeting", () => {
         },
       ],
     };
-    expect(countRenderedComponents(payloadWithExtraRow)).toBeGreaterThan(30);
+    expect(countRenderedComponents(payloadWithExtraRow)).toBeGreaterThan(31);
   });
 
   for (const page of ["advanced", "overrides"] as const) {

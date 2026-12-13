@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
+import { type ParameterChange, type ParameterScope, parameterMemory } from "@/utils/cache/rejectedParameterCache";
 
 // Adapters must not retry degradation attempts once the first meaningful chunk is yielded because restarting
 // mid-stream duplicates observed output.
@@ -16,10 +17,17 @@ const PARAM_DROP_PRIORITY = [
   "stop",
 ] as const;
 
-export const MAX_TARGETED_DEGRADATION_ATTEMPTS = 3;
+const EXPLICIT_ONLY_PARAMS = new Set(["reasoning_effort", "think", "tool_stream", "chat_template_kwargs", "reasoning"]);
 
 const REJECTABLE_PARAM_TOKENS = [
   ...PARAM_DROP_PRIORITY,
+  "max_completion_tokens",
+  "stop_sequences",
+  "stopSequences",
+  "topK",
+  "topP",
+  "frequencyPenalty",
+  "presencePenalty",
   "stream_options",
   "max_context_length",
   "options",
@@ -62,6 +70,8 @@ export type DegradableErrorKind =
 export interface DegradableErrorInput {
   statusCode: number | null;
   message: string;
+  param?: string;
+  code?: string;
 }
 
 type ExtraDegradationClassifier = (error: DegradableErrorInput) => boolean;
@@ -78,7 +88,6 @@ export interface ClassifyDegradableErrorOptions extends DegradableErrorInput {
 
 export interface BuildDegradationAttemptsOptions {
   mandatoryKeys: ReadonlySet<string>;
-  stripImages?: (messages: unknown) => unknown;
   // Only safe-to-drop adapter-injected keys belong here so they probe before samplers, while reply-shaping keys stay
   // in mandatoryKeys to prevent silent loss.
   priorityKeys?: readonly string[];
@@ -148,11 +157,12 @@ function isParameterRejectionError(message: string): boolean {
   );
 }
 
+function hasParameter(body: Record<string, unknown>, key: string): boolean {
+  return key === "cache_control" ? hasCacheControl(body) : Object.hasOwn(body, key) && body[key] !== undefined;
+}
+
 export function extractRejectedParams(errorMessage: string, requestBody: Record<string, unknown>): string[] {
-  return REJECTABLE_PARAM_TOKENS.filter((param) => {
-    if (param === "cache_control" ? !hasCacheControl(requestBody) : !(param in requestBody)) return false;
-    return errorNamesParam(errorMessage, param);
-  });
+  return REJECTABLE_PARAM_TOKENS.filter((key) => hasParameter(requestBody, key) && errorNamesParam(errorMessage, key));
 }
 
 export function errorMessageNamesRejectableParam(errorMessage: string): boolean {
@@ -210,45 +220,136 @@ function describeDegradationTrigger(kind: DegradableErrorKind | null, queuedImag
   return "an error naming request parameters";
 }
 
-export interface DegradationRetryPlanInput extends DegradableErrorInput {
-  attempts: DegradationAttempt[];
-  attemptIndex: number;
-  body: Record<string, unknown>;
-  classifyOptions?: Omit<ClassifyDegradableErrorOptions, "statusCode" | "message">;
-  prepareAttempts: () => void;
-  queueTargetedAttempt: (
-    attemptIndex: number,
-    body: Record<string, unknown>,
-    errorMessage: string,
-    statusCode: number | null,
-  ) => boolean;
-  queueImageStripAttempt: (attemptIndex: number, body: Record<string, unknown>, errorMessage: string) => boolean;
+type RequestBody = Record<string, unknown>;
+
+function readRejection(error: DegradableErrorInput): DegradableErrorInput {
+  if (!error.message.trimStart().startsWith("{")) return error;
+  try {
+    const parsed: unknown = JSON.parse(error.message);
+    if (!parsed || typeof parsed !== "object") return error;
+    const detail = "error" in parsed ? parsed.error : parsed;
+    if (!detail || typeof detail !== "object") return error;
+    return {
+      statusCode: error.statusCode,
+      message: "message" in detail && typeof detail.message === "string" ? detail.message : error.message,
+      param: "param" in detail && typeof detail.param === "string" ? detail.param : error.param,
+      code: "code" in detail && typeof detail.code === "string" ? detail.code : error.code,
+    };
+  } catch {
+    return error;
+  }
 }
 
-export interface DegradationRetryPlan {
-  trigger: string;
+function rejectedFields({ message, param, code }: DegradableErrorInput, body: RequestBody) {
+  const named = message.match(
+    /\b(?:unknown|unsupported|unrecognized) (?:parameter|field|name)\b\s*:?\s*['"`]?([\w.[\]]+)/i,
+  );
+  const unsupported = message.match(
+    /\b(?:property\s+)?['"`]?([\w.]+)['"`]? (?:is (?:unsupported|not supported)|cannot be used with this model)\b/i,
+  );
+  const namedField = (named?.[1] || unsupported?.[1])?.replace(/\.$/, "");
+  const field = param || namedField;
+  const explicit =
+    code === "unknown_parameter" ||
+    code === "unsupported_parameter" ||
+    (Boolean(namedField) && namedField === field) ||
+    /\bsampling parameters are not yet supported\b/i.test(message) ||
+    /\b(?:doesn't|does not) support (?:the )?stopSequences\b/i.test(message) ||
+    /\bcache_control: Extra inputs are not permitted/i.test(message);
+  const camelCaseField = field?.replace(/_([a-z])/g, (_, letter: string) => letter.toUpperCase());
+  const names: string[] = field
+    ? REJECTABLE_PARAM_TOKENS.filter(
+        (key) =>
+          (field === key || (key === "stop" && field === "stopSequences") || camelCaseField === key) &&
+          hasParameter(body, key),
+      )
+    : extractRejectedParams(message, body);
+  if (explicit && field && EXPLICIT_ONLY_PARAMS.has(field) && hasParameter(body, field)) names.push(field);
+  return { names, explicit, field };
 }
 
-// Queue callbacks run before the remaining-attempt check because queueing appends to attempts, allowing even the
-// final rung's failure to extend the ladder.
-export function planDegradationRetry(input: DegradationRetryPlanInput): DegradationRetryPlan | null {
-  const queuedTargeted = input.queueTargetedAttempt(input.attemptIndex, input.body, input.message, input.statusCode);
-  const queuedImageStrip = input.queueImageStripAttempt(input.attemptIndex, input.body, input.message);
-  const kind = classifyDegradableError({
-    statusCode: input.statusCode,
-    message: input.message,
-    ...input.classifyOptions,
-  });
+function applyChanges(body: RequestBody, changes: ReadonlyMap<string, ParameterChange>): RequestBody {
+  const result = cloneWithoutKeys(body, [...changes.keys()]);
+  if (changes.get("max_tokens") === "max_completion_tokens" && body.max_tokens !== undefined) {
+    result.max_completion_tokens = body.max_tokens;
+  }
+  return result;
+}
 
-  if (!kind && !queuedTargeted && !queuedImageStrip) return null;
-  input.prepareAttempts();
-  if (input.attemptIndex >= input.attempts.length - 1) return null;
-  return { trigger: describeDegradationTrigger(kind, queuedImageStrip) };
+export function createParameterRecovery(body: RequestBody, scope: ParameterScope, mandatoryKeys: ReadonlySet<string>) {
+  const memory = parameterMemory(scope);
+  const pending = new Map<string, ParameterChange>();
+  const initialBody = memory.changes ? applyChanges(body, memory.changes) : body;
+
+  function retry(
+    current: RequestBody,
+    error: DegradableErrorInput,
+    allowHeuristics = false,
+  ): DegradationAttempt | null {
+    const detail = readRejection(error);
+    const { statusCode, message } = detail;
+    if (statusCode !== null && statusCode !== 400 && statusCode !== 422 && statusCode !== 502) return null;
+    const { names, explicit, field } = rejectedFields(detail, current);
+    if (allowHeuristics && "tools" in current && !mandatoryKeys.has("tools")) {
+      if (
+        scope.provider === "custom" &&
+        (statusCode === 400 || statusCode === 422) &&
+        current.reasoning_effort !== "none" &&
+        /\bfunction tools with reasoning_effort are not supported\b/i.test(message)
+      ) {
+        return { label: "targeted_disable_reasoning", body: { ...current, reasoning_effort: "none" } };
+      }
+      if ((explicit && field === "tools") || /\b(?:does not support tools|tools are not supported)\b/i.test(message)) {
+        return buildTargetedAttempt(current, ["tools", ...("tool_stream" in current ? ["tool_stream"] : [])]);
+      }
+    }
+    const rejected = names.filter(
+      (key) => !mandatoryKeys.has(key) && (explicit || allowHeuristics || key === "cache_control"),
+    );
+    if (!rejected.length) return null;
+
+    const attempt = buildTargetedAttempt(current, rejected);
+    for (const key of rejected) {
+      if (key === "max_completion_tokens") {
+        pending.delete("max_tokens");
+        if (explicit && memory.changes?.delete("max_tokens")) {
+          attempt.body.max_tokens = current.max_completion_tokens;
+          attempt.label = "retry_max_tokens";
+        }
+      } else if (key === "max_tokens" && /\buse\s+['"`]?max_completion_tokens\b/i.test(message)) {
+        attempt.body.max_completion_tokens = current.max_tokens;
+        attempt.label = "targeted_use_max_completion_tokens";
+        if (explicit) pending.set(key, "max_completion_tokens");
+      } else if (explicit) {
+        pending.set(key, "omit");
+      }
+    }
+    return attempt;
+  }
+
+  const commit = () => memory.remember(pending);
+  return { initialBody, retry, commit };
+}
+
+export function formatSamplingParams(body: RequestBody): string {
+  const fields = [
+    "temperature",
+    "top_p",
+    "top_k",
+    "frequency_penalty",
+    "presence_penalty",
+    "repetition_penalty",
+    "min_p",
+  ];
+  return [
+    ...fields.map((key) => `${key}: ${body[key] ?? "omitted"}`),
+    `logit_bias: ${Object.keys(body.logit_bias ?? {}).length}`,
+  ].join(", ");
 }
 
 export function buildDegradationAttempts(
   baseBody: Record<string, unknown>,
-  { mandatoryKeys, stripImages, priorityKeys = [] }: BuildDegradationAttemptsOptions,
+  { mandatoryKeys, priorityKeys = [] }: BuildDegradationAttemptsOptions,
 ): DegradationAttempt[] {
   const attempts: DegradationAttempt[] = [];
   const addAttempt = (label: string, body: Record<string, unknown>) => {
@@ -275,28 +376,16 @@ export function buildDegradationAttempts(
   };
 
   const probeCandidateKeys = Object.keys(probeBaseline)
-    .filter((key) => !mandatoryKeys.has(key) && key !== "tools")
+    .filter((key) => !mandatoryKeys.has(key) && key !== "tools" && key !== "max_completion_tokens")
     .sort((a, b) => probeRank(a) - probeRank(b));
 
   for (const key of probeCandidateKeys) {
     addAttempt(`probe_drop_${key}`, cloneWithoutKeys(probeBaseline, [key]));
   }
 
-  let strippedMessages = probeBaseline.messages;
-  if (stripImages && "messages" in probeBaseline) {
-    strippedMessages = stripImages(probeBaseline.messages);
-    addAttempt("strip_images", { ...probeBaseline, messages: strippedMessages });
-  }
-
-  if ("tools" in probeBaseline) {
-    addAttempt("probe_drop_tools", cloneWithoutKeys(probeBaseline, ["tools"]));
-  }
-
   const minimalBody: Record<string, unknown> = {};
-  for (const key of mandatoryKeys) {
-    if (key in probeBaseline) {
-      minimalBody[key] = key === "messages" ? strippedMessages : probeBaseline[key];
-    }
+  for (const key of [...mandatoryKeys, "tools", "max_completion_tokens"]) {
+    if (key in probeBaseline) minimalBody[key] = probeBaseline[key];
   }
   addAttempt(
     "minimal_payload",
@@ -306,19 +395,34 @@ export function buildDegradationAttempts(
   return attempts;
 }
 
-export function createDegradationQueue(baseBody: Record<string, unknown>, options: BuildDegradationAttemptsOptions) {
-  const attempts: DegradationAttempt[] = [{ label: "default", body: baseBody }];
-  let prepared = false;
-  const prepareAttempts = () => {
-    if (prepared) return;
-    prepared = true;
-    for (const attempt of buildDegradationAttempts(baseBody, options).slice(1)) {
-      if (!attempts.some((queued) => areDegradationBodiesEqual(queued.body, attempt.body))) {
-        attempts.push(attempt);
+export function createDegradationQueue(
+  baseBody: RequestBody,
+  options: BuildDegradationAttemptsOptions & ParameterScope,
+) {
+  const recovery = createParameterRecovery(baseBody, options, options.mandatoryKeys);
+  const attempts: DegradationAttempt[] = [{ label: "default", body: recovery.initialBody }];
+  const planRetry = (index: number, error: ClassifyDegradableErrorOptions) => {
+    const current = attempts[index].body;
+    const kind = classifyDegradableError(error);
+    const targeted = recovery.retry(current, error, true);
+    const imageStrip = !targeted && isMultimodalRejectionError(error.message) ? buildImageStripAttempt(current) : null;
+    const next = targeted ?? imageStrip;
+    if (next) {
+      attempts.length = index + 1;
+      if (attempts.some((attempt) => areDegradationBodiesEqual(attempt.body, next.body))) return null;
+      attempts.push(next);
+    } else {
+      if (!kind) return null;
+      if (index === attempts.length - 1) {
+        for (const attempt of buildDegradationAttempts(current, options).slice(1)) {
+          if (!attempts.some((queued) => areDegradationBodiesEqual(queued.body, attempt.body))) attempts.push(attempt);
+        }
       }
     }
+    if (index >= attempts.length - 1) return null;
+    return { trigger: describeDegradationTrigger(kind, Boolean(imageStrip)) };
   };
-  return { attempts, prepareAttempts };
+  return { attempts, planRetry, commit: recovery.commit };
 }
 
 // Multimodal rejections are matched by message because vLLM without --enable-multimodal returns HTTP 500 and

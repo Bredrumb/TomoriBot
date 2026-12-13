@@ -272,10 +272,15 @@ export class VertexStreamAdapter extends BaseStreamAdapter {
     if (!context.holdResponseText) this.logSanitizedRequest(requestConfig, finalContents);
 
     try {
-      const stream = await generateGeminiStreamWithMediaFallback(
+      const stream = generateGeminiStreamWithMediaFallback(
         genAI,
         { model: config.model, contents: finalContents, config: requestConfig },
-        { adapterName: "VertexStreamAdapter", provider: this.providerName, channelId: context.channel.id },
+        {
+          adapterName: "VertexStreamAdapter",
+          provider: this.providerName,
+          apiKey: config.apiKey,
+          channelId: context.channel.id,
+        },
       );
 
       for await (const chunkResponse of stream) {
