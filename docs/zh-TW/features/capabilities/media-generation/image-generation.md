@@ -2,7 +2,6 @@
 title: "圖片生成"
 sidebar:
   order: 1
-aiGenerated: true
 ---
 
 TomoriBot 可以根據描述產生圖片或編輯參考圖片。在聊天中詢問她，或使用 `/generate image`。手動 [NovelAI](/features/integrations/novelai/#image-generation) 生成請使用 `/novelai generate image`。
@@ -36,6 +35,15 @@ TomoriBot 可以根據描述產生圖片或編輯參考圖片。在聊天中詢�
 - **`/config` > `人格` > 圖像產生詳細資訊**：所選人格的`外觀`標籤（她的外觀）。需要管理伺服器權限。
 - **`/personal config`**：你自己的外觀標籤，每當圖像生成引用你時就會套用。跟隨你穿越每台伺服器（請參閱[個人化](/zh-TW/features/knowledge/personalization/)）。
 - **`/config` > `模型` > 影像產生預設值**：使用`編輯正向`和`編輯負向`設定新增至每一代或遠離每一代的預設標籤。負標籤僅在後端支援負提示時適用。提交空框將重設為內建預設值。
+
+## 風格片段
+<!-- anchor: style-snippets -->
+
+你可以直接說出已儲存的風格名稱，例如「請用『雨天的午後』風格畫一座寧靜的車站。」TomoriBot也可以根據風格描述幫你挑選。她每次畫圖只會選用一個風格片段，加到伺服器的正向預設標籤中。在聊天時請她畫圖或讓她自動生成圖片，都能套用風格片段。
+
+伺服器管理員可以在`/config` > `模型` > `圖片生成預設`儲存最多24種風格，伺服器裡的每個人都能使用。儲存時會保留名稱原本的大小寫，使用時則不分大小寫，所以`Rainy Afternoon`和`rainy afternoon`指的是同一種風格。
+
+聊天模型只會看到每個片段的名稱和用途。圖片供應商會收到所選片段中的標籤或文字描述。伺服器管理員可以在編輯器和設定匯出檔中查看完整內容。
 
 ## 標籤查詢
 <!-- anchor: tag-lookup -->

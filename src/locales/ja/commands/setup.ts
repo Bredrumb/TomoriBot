@@ -97,9 +97,13 @@ export default {
       settings_system_prompt_description: `返信の基本方針となるシステムプロンプトを選択してください。`,
       settings_system_prompt_placeholder: `デフォルトのシステムプロンプトを選択...`,
       settings_features_label: `追加機能`,
-      settings_features_description: `使用しない機能のチェックを外してください。これらは後から /config で変更できます。`,
+      settings_features_description: `有効にする機能を選んでください。後から/configで変更できます。`,
       settings_features_invalid: `機能の選択内容が無効です。初期設定をもう一度開いてやり直してください。`,
       settings_features: {
+        response_drafting: {
+          label: `下書きレビュー`,
+          description: `返答を送信する前に毎回レビューします。レビューの分だけ時間がかかり、使用トークン数も増えます。`,
+        },
         expressions: {
           label: `表現機能を使用`,
           description: `返答での絵文字の使用、メッセージへの絵文字リアクション、サーバースタンプの送信を行います。`,

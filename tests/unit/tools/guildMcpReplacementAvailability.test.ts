@@ -10,6 +10,7 @@ import { ToolRegistry } from "@/tools/toolRegistry";
 import type { ToolContext, Tool } from "@/types/tool/interfaces";
 import * as guildMcpConfigCache from "@/utils/cache/guildMcpConfigCache";
 import * as dbClient from "@/utils/db/client";
+import * as embedHelper from "@/utils/discord/embedHelper";
 import { getGuildMcpManager } from "@/utils/mcp/guildMcpManager";
 import * as speechEndpointResolver from "@/utils/provider/speechEndpointResolver";
 import * as crypto from "@/utils/security/crypto";
@@ -274,6 +275,32 @@ describe("guild MCP replacement availability without a bundled MCP manager", () 
       (await ToolRegistry.executeTool("visit_site", { target: "http://169.254.169.254/latest" }, context())).success,
     ).toBe(false);
     expect(effects).toEqual([]);
+  });
+
+  it("previews only the selected web search query while preserving the remote arguments", async () => {
+    declarations.set("reader", ["lookup_topics"]);
+    schemas.set("lookup_topics", {
+      type: "object",
+      properties: { query: { type: "string" }, limit: { type: "integer" } },
+    });
+    enabledConfigs.mockResolvedValue({ status: "fresh", configs: [guildServer("reader", "web_search")] });
+    const current = context();
+    current.suppressProgressNotices = false;
+    const args = { query: "jasmine\ntea", limit: 3 };
+    const send = spyOn(embedHelper, "sendStandardEmbed").mockResolvedValue();
+    try {
+      await ToolRegistry.executeTool("lookup_topics", args, current);
+      const [, locale, options] = send.mock.calls[0];
+      expect(embedHelper.createStandardEmbed(locale, options).toJSON()).toEqual({
+        title: localizedCopy(locale, "tools.search.category_search_title", {
+          category: localizedCopy(locale, "tools.search.category_labels.text"),
+          query: "jasmine tea",
+        }),
+      });
+      expect(calledArguments).toEqual([args]);
+    } finally {
+      send.mockRestore();
+    }
   });
 
   it("preserves query and nested URL schemas without rewriting remote arguments", async () => {

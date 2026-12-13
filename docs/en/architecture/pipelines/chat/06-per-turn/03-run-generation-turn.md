@@ -119,6 +119,11 @@ attempt continues the reply from where the failed one stopped:
   handler schedules their report. The impersonation command keeps its safe error reply and skips a
   duplicate report; failures outside that stream path retain command-level error logging.
 - **Final emission**: if all attempts fail, only the terminal error is emitted to the response sink.
+- **Silent turn failures**: when every attempt fails on a turn that hides its errors (autochat, welcomes,
+  nudges, reminders) and nothing was delivered, the classified failure list goes to the thought log
+  instead, at most once per server every `SILENT_FAILURE_NOTICE_COOLDOWN_MS`. It carries the final
+  error's recovery tips and one full error modal that shows each viewer only the failures their
+  credential access rule admits (`buildFailureDetailModal`).
 
 ## Constraints and rationale
 
@@ -178,15 +183,20 @@ for the turn and permits current prose, while prior tool rejections remain block
 successful tool outcomes. `/kill`, follow-up interruption and abort discard held prose. Actual tools
 use the separate [pre-execution checkpoint](/architecture/pipelines/tool-loop/02-execute-tool-call/#actual-request-review).
 
-An optional rule checker is a tool on an owned `prose_linter` MCP registration whose only required
-input is a `text` string. Its output (structured content, JSON text or plain text, at most 32 KB) goes
-to the reviewer as `<prose_linter_report advisory="true">` and forces a detailed review. Raw output
-cannot reach author feedback, memory or logs. `getGuildMCPRouting` excludes `prose_linter`
-registrations, so the author never sees or dispatches their tools. Checker failure proceeds to review;
-an empty report cannot approve prose. A binding whose registration is disabled or removed acts as no
-checker: it logs no error and does not force review.
+Only reply candidates get rule checks. Built-in compares the draft locally with up to three admitted
+replies from the same persona. The reply target counts in chronological order even though the reviewer
+sees it separately. Quoted reply context, reactions and attachment notices are excluded. Turning off
+recent conversation leaves only the draft. A rewrite uses the original history window.
+The reviewer gets matching rule IDs and counts in `<prose_linter_report advisory="true">` when the
+report fits the remaining prompt budget.
+Only the reviewer can request a rewrite. None skips the check while retaining review.
 
-INFO traces describe outcomes and budgets without private packets. Reviewer transports retain
+A workspace checker receives the draft alone through an owned `prose_linter` MCP registration
+whose only required input is a `text` string. Its report can contain structured content, JSON text
+or plain text up to 32 KB. `getGuildMCPRouting` excludes these registrations from the author's tools.
+Checker failure or a disabled or removed registration still allows review without a report.
+
+INFO logs include the review prompt, including admitted dialogue and rule evidence. Reviewer transports retain
 scrubbed failure bodies and malformed output in private warning diagnostics, correlated with the
 review attempt. Unexpected exceptions retain safe metadata only because their messages can contain
 private draft or evidence text. Returned failures contain only safe metadata. Expected provider

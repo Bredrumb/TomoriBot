@@ -1,3 +1,4 @@
+import { openImageModelPicker } from "@/utils/discord/interactions/imageModelPicker";
 import type { StringSelectMenuInteraction } from "discord.js";
 import { PrivacyLevel } from "@/types/db/schema";
 import { loadFallbackSelectionOptions } from "@/utils/discord/interactions/personalConfigLoaders";
@@ -33,6 +34,26 @@ export async function handlePersonalConfigModalOpen(
   const { interaction, route, dependencies } = context;
 
   // Modal openings handle their own interaction response (they must not defer beforehand)
+  if (route.action === "image-models-open") {
+    if (!interaction.isButton()) throw new Error("Image model selection requires a button");
+    const scope = await dependencies.resolveScope(interaction, false);
+    if (!scope) {
+      await replyPanelReceipt(interaction, {
+        tone: "warning",
+        heading: localizer(route.locale, "general.panel_notice.unavailable_heading"),
+        detail: localizer(route.locale, "commands.personal.config.unavailable"),
+      });
+      return "handled";
+    }
+    await openImageModelPicker(
+      interaction,
+      route,
+      { kind: "personal", ownerId: scope.userId },
+      dependencies.createNonce(),
+    );
+    return "handled";
+  }
+
   if (route.action === "language-open") {
     if (!interaction.isButton()) throw new Error("language-open requires Button interaction");
     const cachedScope = await dependencies.resolveScope(interaction, false);
@@ -450,8 +471,6 @@ export async function handlePersonalConfigModalOpen(
         if (route.capability === "text") currentModelId = currentConfig.llm_id ?? null;
         else if (route.capability === "vision") currentModelId = currentConfig.vision_llm_id ?? null;
         else if (route.capability === "embedding") currentModelId = currentConfig.embedding_model_id ?? null;
-        else if (route.capability === "image") currentModelId = currentConfig.diffusion_model_id ?? null;
-        else if (route.capability === "image_nai") currentModelId = currentConfig.nai_diffusion_model_id ?? null;
         else if (route.capability === "video") currentModelId = currentConfig.video_model_id ?? null;
         else if (route.capability === "speech_design") currentModelId = currentConfig.speech_design_model_id ?? null;
         else if (route.capability === "speech_clone") currentModelId = currentConfig.speech_clone_model_id ?? null;

@@ -136,7 +136,7 @@ describe("idle nudge eligibility", () => {
   });
 
   it("accepts either image generator for the image prerequisite", () => {
-    const facts = { ...noFacts, availableTools: new Set(["generate_image_nai"]) };
+    const facts = { ...noFacts, availableTools: new Set(["generate_image"]) };
     expect(isIdleNudgeEligible(idleNudge(["tool:image"]), facts)).toBe(true);
     expect(isIdleNudgeEligible(idleNudge(["tool:image"]), noFacts)).toBe(false);
   });
@@ -174,7 +174,7 @@ describe("idle nudge blockers", () => {
       kind: "tool",
       tool: "web_search",
     });
-    expect(findIdleNudgeBlocker(both, facts(tools("web_search", "generate_image_nai")))).toBeNull();
+    expect(findIdleNudgeBlocker(both, facts(tools("web_search", "generate_image")))).toBeNull();
   });
 
   it("names the tool no persona has", () => {
@@ -358,7 +358,7 @@ describe("persona-authored idle nudges", () => {
 
     expect(findMissingIdleNudgeTool(search, new Set())).toBe("web_search");
     expect(findMissingIdleNudgeTool(search, new Set(["web_search"]))).toBeNull();
-    expect(findMissingIdleNudgeTool(image, new Set(["generate_image_nai"]))).toBeNull();
+    expect(findMissingIdleNudgeTool(image, new Set(["generate_image"]))).toBeNull();
   });
 });
 
@@ -375,11 +375,11 @@ describe("official persona nudge defaults", () => {
   const offeredLineages = [...new Set(personaSections.flatMap((section) => section.rows).map((row) => row.lineageId))];
 
   it.each([
-    [4, "cosplay-fit-check", ["web_search", "danbooru_search_tags", "generate_image_nai"]],
+    [4, "cosplay-fit-check", ["web_search", "danbooru_search_tags", "generate_image"]],
     [4, "design-breakdown", ["web_search", "danbooru_search_tags"]],
     [1770, "album-of-the-year", ["web_search"]],
     [1770, "album-rant", ["web_search"]],
-    [3585, "gunpla-building", ["generate_image_nai"]],
+    [3585, "gunpla-building", ["generate_image"]],
     [50, "book-pick", ["web_search"]],
   ] as const)("requires each tool used by preset %s nudge %s", (lineage, id, requiredTools) => {
     const config = personaConfig(OWNER_ID, { idle_nudges: PRESET_NATURAL_NUDGE_DEFAULTS[lineage].idleNudges });

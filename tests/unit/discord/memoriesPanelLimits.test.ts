@@ -271,8 +271,29 @@ describe("MemoriesPanel Limits & Boundary Sweeps", () => {
               buildMemoriesPanelPayload({
                 locale,
                 category: "stm",
-                selectedLineageId: 100,
-                personas: [createPersona({ persona_nickname: "Main Persona" })],
+                selectedLineageId: 26,
+                personas: Array.from({ length: 26 }, (_, i) =>
+                  createPersona({
+                    persona_id: i + 1,
+                    persona_nickname: `Persona ${i + 1}`,
+                    is_alter: i > 0,
+                  }),
+                ),
+                selectedPersonaAvatarUrl: "https://cdn.example.invalid/26.png",
+                channelScopeAvailable: true,
+                stmView: {
+                  personaId: 26,
+                  channelId: "12345678901234567",
+                  stmCategories: [{ server_id: 1, position: 0, label: "Summary", description: "Conversation summary" }],
+                  stmEntry: {
+                    messages: [],
+                    serverId: "12345678901234568",
+                    channelId: "12345678901234567",
+                    personaId: 26,
+                    summary: "`".repeat(1500),
+                    lastUpdated: Date.now(),
+                  },
+                },
                 memories: [],
                 stmCount: stmSize,
                 stmEntries,

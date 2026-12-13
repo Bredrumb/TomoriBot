@@ -12,6 +12,7 @@ import {
 } from "discord.js";
 import type { TextDisplayModalAccess } from "@/types/discord/embed";
 import { resolveUserLocale } from "@/utils/discord/interactionLocale";
+import { logDiscordErrorNotice } from "@/utils/discord/ui/errorNotice";
 import { localizedStatusTitle } from "@/utils/discord/ui/statusTitle";
 import { ColorCode, log } from "@/utils/misc/logger";
 import { localizer } from "@/utils/text/localizer";
@@ -32,7 +33,7 @@ interface TextDisplayModalCollectorOptions {
   message: Message;
   customId: string;
   // Anyone in the channel may press, so the modal is rendered per click in the presser's language.
-  render: (locale: string) => Pick<TextDisplayModalOptions, "title" | "content">;
+  render: (locale: string, viewer: ButtonInteraction) => Pick<TextDisplayModalOptions, "title" | "content">;
   timeoutMs: number;
   onExpire?: () => Promise<void>;
   logLabel: string;
@@ -92,18 +93,26 @@ export function attachTextDisplayModalCollector({
     try {
       const locale = await resolveUserLocale(interaction);
       if (access && !access.canOpen(interaction)) {
+        const options = {
+          titleKey: "general.errors.permission_denied_title",
+          descriptionKey: access.deniedKey,
+          color: ColorCode.ERROR,
+        };
         await interaction.reply({
           embeds: [
             new EmbedBuilder()
-              .setTitle(localizedStatusTitle(locale, "general.errors.permission_denied_title", ColorCode.ERROR))
-              .setDescription(localizer(locale, access.deniedKey))
-              .setColor(ColorCode.ERROR),
+              .setTitle(localizedStatusTitle(locale, options.titleKey, options.color))
+              .setDescription(localizer(locale, options.descriptionKey))
+              .setColor(options.color),
           ],
           flags: MessageFlags.Ephemeral,
         });
+        logDiscordErrorNotice(locale, options, { interactionId: interaction.id });
         return;
       }
-      await interaction.showModal(buildTextDisplayModal({ customId: `${customId}_modal`, ...render(locale) }));
+      await interaction.showModal(
+        buildTextDisplayModal({ customId: `${customId}_modal`, ...render(locale, interaction) }),
+      );
     } catch (error) {
       log.warn(`${logLabel} modal failed`, error as Error);
     }

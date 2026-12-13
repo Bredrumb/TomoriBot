@@ -27,6 +27,7 @@ import type { TomoriPresetRow, SystemPromptPresetRow } from "@/types/db/schema";
 import type { FallbackModelRef } from "@/types/db/schema";
 import { invalidateTomoriStateCache } from "@/utils/cache/tomoriStateCacheStore";
 import type { SqlParameterArray } from "@/types/db/sqlOperations";
+import { imageStyleSnippetsSchema, type ImageStyleSnippet } from "@/types/imageStyleSnippet";
 import { sql, withTransientDbRetry } from "@/utils/db/client";
 import { log } from "@/utils/misc/logger";
 import type { IRepository } from "./IRepository";
@@ -52,6 +53,7 @@ const TEXT_ARRAY_CONFIG_COLUMNS = new Set([
 ]);
 
 const JSONB_CONFIG_COLUMNS = new Set([
+  "image_style_snippets",
   "response_rule_checker_ref",
   "fallback_llm_ids",
   "fallback_model_refs",
@@ -85,6 +87,7 @@ export type ServerCapabilitiesConfigsRow = {
 
 export type ServerNovelaiImagegenConfigsRow = {
   nai_preset_name: string | null;
+  image_style_snippets: ImageStyleSnippet[];
   image_default_positive_tags: string[];
   image_default_negative_tags: string[];
   nai_sampler: string | null;
@@ -756,6 +759,32 @@ export class ConfigRepository implements IRepository<ConfigExportShape> {
     return this.executeUpdate("server_trigger_behavior_configs", serverId, patch);
   }
 
+  async loadImageStyleSnippets(serverId: number): Promise<ImageStyleSnippet[]> {
+    const [row] = await sql`
+      SELECT image_style_snippets FROM server_novelai_imagegen_configs WHERE server_id = ${serverId}
+    `;
+    return row ? imageStyleSnippetsSchema.parse(row.image_style_snippets) : [];
+  }
+
+  async replaceImageStyleSnippets(
+    serverId: number,
+    previous: readonly ImageStyleSnippet[],
+    next: readonly ImageStyleSnippet[],
+  ): Promise<"success" | "stale" | "write-failed"> {
+    try {
+      const [updated] = await sql`
+        UPDATE server_novelai_imagegen_configs
+        SET image_style_snippets = ${JSON.stringify(next)}::text::jsonb
+        WHERE server_id = ${serverId} AND image_style_snippets = ${JSON.stringify(previous)}::text::jsonb
+        RETURNING server_id
+      `;
+      return updated ? "success" : "stale";
+    } catch (error) {
+      log.error("Could not save image style snippets", error, { serverId });
+      return "write-failed";
+    }
+  }
+
   async updateNovelaiImagegenConfig(
     serverId: number,
     patch: Partial<ServerNovelaiImagegenConfigRow>,
@@ -921,7 +950,7 @@ export class ConfigRepository implements IRepository<ConfigExportShape> {
     }
 
     if (JSONB_CONFIG_COLUMNS.has(key)) {
-      setParts.push(`${key} = ${placeholder}::JSONB`);
+      setParts.push(`${key} = ${placeholder}::TEXT::JSONB`);
       values.push(value === null ? null : JSON.stringify(value));
       return;
     }
@@ -1006,12 +1035,16 @@ export class ConfigRepository implements IRepository<ConfigExportShape> {
   private async sqlLoadNovelaiImagegenConfigs(serverId: number): Promise<ServerNovelaiImagegenConfigsRow | null> {
     try {
       const [row] = await sql`
-        SELECT nai_preset_name, image_default_positive_tags, image_default_negative_tags, nai_sampler,
+        SELECT nai_preset_name, image_style_snippets, image_default_positive_tags, image_default_negative_tags, nai_sampler,
                nai_steps, nai_scale, nai_noise_schedule, nai_cfg_rescale, nai_diffusion_model_id
         FROM server_novelai_imagegen_configs
         WHERE server_id = ${serverId}
       `;
-      return row ? (row as unknown as ServerNovelaiImagegenConfigsRow) : null;
+      if (!row) return null;
+      return {
+        ...(row as unknown as ServerNovelaiImagegenConfigsRow),
+        image_style_snippets: imageStyleSnippetsSchema.parse(row.image_style_snippets),
+      };
     } catch (error) {
       log.error(`Error loading server_novelai_imagegen_configs for server ${serverId}:`, error);
       return null;
@@ -1102,17 +1135,19 @@ export class ConfigRepository implements IRepository<ConfigExportShape> {
   private async sqlUpsertNovelaiImagegenConfigs(serverId: number, row: ServerNovelaiImagegenConfigsRow): Promise<void> {
     await sql`
       INSERT INTO server_novelai_imagegen_configs (
-        server_id, nai_preset_name, image_default_positive_tags, image_default_negative_tags,
+        server_id, nai_preset_name, image_style_snippets, image_default_positive_tags, image_default_negative_tags,
         nai_sampler, nai_steps, nai_scale, nai_noise_schedule, nai_cfg_rescale,
         nai_diffusion_model_id
       ) VALUES (
-        ${serverId}, ${row.nai_preset_name}, ${sql.array(row.image_default_positive_tags, "TEXT")},
+        ${serverId}, ${row.nai_preset_name}, ${JSON.stringify(row.image_style_snippets)}::text::jsonb,
+        ${sql.array(row.image_default_positive_tags, "TEXT")},
         ${sql.array(row.image_default_negative_tags, "TEXT")}, ${row.nai_sampler}, ${row.nai_steps},
         ${row.nai_scale}, ${row.nai_noise_schedule}, ${row.nai_cfg_rescale},
         ${row.nai_diffusion_model_id}
       )
       ON CONFLICT (server_id) DO UPDATE SET
         nai_preset_name        = EXCLUDED.nai_preset_name,
+        image_style_snippets   = EXCLUDED.image_style_snippets,
         image_default_positive_tags         = EXCLUDED.image_default_positive_tags,
         image_default_negative_tags      = EXCLUDED.image_default_negative_tags,
         nai_sampler            = EXCLUDED.nai_sampler,

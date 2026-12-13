@@ -2,11 +2,14 @@ import { describe, expect, it } from "bun:test";
 import { compareRoots, parseDocumentedRoots } from "../../../scripts/checks/checkCommandRoots";
 
 describe("checkCommandRoots", () => {
-  it("parses documented roots from markdown section", () => {
+  it.each([
+    "## Current top-level categories",
+    "## Current Top-Level Categories",
+  ])("parses documented roots under %s", (heading) => {
     const markdown = [
       "# Overview",
       "",
-      "## Current Top-Level Categories",
+      heading,
       "",
       "- `comment`",
       "- `config`",

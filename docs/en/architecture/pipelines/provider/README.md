@@ -168,7 +168,9 @@ ownership still apply.
 
 Commands and streams render `getProviderRequestFailureCopy`. Tools use
 `notifyProviderToolFailure`, which returns the description and posts the same notice to the channel.
-`isUserImpersonation` or `suppressFailureNotices` returns the description without posting. Channel-send failures preserve the
+`isUserImpersonation` returns the description without posting. `suppressFailureNotices`, which chat sets on turns that hide
+their errors, keeps the notice out of the channel and sends it to the thought log when `mirrorSuppressedNotices` is set.
+Channel-send failures preserve the
 returned tool error. `StreamingContext` copies usage context through `buildStreamContext` so stream
 error handling sees the same owner as its caller.
 

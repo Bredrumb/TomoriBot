@@ -135,7 +135,7 @@ const setupPages: readonly HelpPageDefinition[] = [
         docsPath: DOCS_PATHS.CHATTING_TRIGGERS,
         sections: [],
         variables: (locale) => ({
-          moderationWhitelist: moderationPage(locale, "commands.help.breadcrumbs.moderation.whitelist"),
+          configTriggerAccess: configPage(locale, "commands.help.breadcrumbs.behavior.trigger-access"),
           configAutoTrigger: configPage(locale, "commands.help.breadcrumbs.channels.auto-trigger"),
           configBehaviorTrigger: configPage(locale, "commands.help.breadcrumbs.behavior.trigger"),
           respond: mention("respond"),
@@ -421,7 +421,7 @@ const featurePages: readonly HelpPageDefinition[] = [
         sections: [],
         footerKey: "commands.help.tons_of_tweakability.server_wide_settings.footer",
         variables: (locale) => ({
-          moderation: mention("moderation"),
+          configTriggerAccess: configPage(locale, "commands.help.breadcrumbs.behavior.trigger-access"),
           configAutoTrigger: configPage(locale, "commands.help.breadcrumbs.channels.auto-trigger"),
           configWelcome: configPage(locale, "commands.help.breadcrumbs.channels.destinations"),
           configChannelOverrides: configPage(locale, "commands.help.breadcrumbs.channels.overrides"),
@@ -548,8 +548,9 @@ const moderationPages: readonly HelpPageDefinition[] = [
     descriptionKey: "commands.help.server_moderation.description",
     docsPath: DOCS_PATHS.SERVER_MODERATION,
     sections: [],
-    variables: () => ({
+    variables: (locale) => ({
       moderation: mention("moderation"),
+      configTriggerAccess: configPage(locale, "commands.help.breadcrumbs.behavior.trigger-access"),
     }),
     variants: [
       {

@@ -1,3 +1,4 @@
+import type { TextRequestFormat } from "@/utils/provider/customTextEndpointSupport";
 import type { CustomEndpointApiStyle, CustomEndpointCapability, VramHandoffBackend } from "@/types/db/schema";
 import type { PanelReadStatus } from "@/types/discord/panel";
 import type { ImageEndpointSupports, ImageRequestFormat } from "@/utils/provider/customImageEndpointSupport";
@@ -24,6 +25,8 @@ export interface ProviderPanelModel {
   };
   decisionSettings?: { inputTokenLimit: number };
   imageSettings?: ImageEndpointSupports;
+  imagePurpose?: string;
+  textRequestFormat?: TextRequestFormat;
   imageRequestFormat?: ImageRequestFormat;
   speechSettings?: SpeechEndpointSettings;
   speechActiveModes?: ("design" | "clone")[];

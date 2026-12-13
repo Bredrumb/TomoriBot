@@ -200,7 +200,9 @@ flowchart TD
   - `server_notice_embeds_configs`: notice verbosity modes (`minimal` or `verbose`) and hidden notice filters.
   - `server_welcome_configs`: welcome greeting channels, prompts, and persona assignments.
   - `server_speech_configs`: independent Design and Clone hosted-model or endpoint selections, transcript behavior, and synthesizer parameters.
-  - `server_novelai_imagegen_configs`: NovelAI diffusion parameters and default prompt tags.
+  - `server_novelai_imagegen_configs` stores NovelAI diffusion parameters, default prompt tags and
+    server-wide style snippets. The image tool and editor load snippets separately to keep their
+    prompt text out of persona snapshots.
   - `server_nsfw_configs`: jailbreak toggles and content filters.
   - `server_byok_configs`: bring-your-own-key permissions.
   - `server_memory_configs`: memory retrieval limits and decay parameters.
@@ -267,14 +269,23 @@ set `delete_on_retire` to false so cleanup keeps the original voice in the provi
 - **`server_memories`**: shared server-wide long-term memories.
 - **`personal_memories`**: personal memories scoped by user ID and cross-server `persona_lineage_id`.
 - **`conditioning_history`**: behavioral reinforcement records from `/reward`, `/punish`, and `interact_with_target`, grouped by server, target persona lineage, conditioning type, action, and normalized reason. Each row has exactly one actor: `user_id` or `actor_persona_id`, with separate repeat counts per actor and cascading deletion when that actor is deleted. The tool's workspace capability, `conditioning_interactions_enabled`, defaults to true.
-- **`minimal_notice_refs`**: maps minimal memory and task notice message IDs to confirmed entity rows, allowing context rebuilders to restore full prompt bodies from live records; generation deliveries store provider/model snapshots so later model switches do not change their attribution, plus the full prompt in `generation_prompt` so later turns can read it. `voice` rows hold only a persona voice message's spoken text in `generation_prompt`, and are written only when no transcript caption is posted.
+- **`minimal_notice_refs`** maps Discord message IDs to details that history readers restore while
+  the message is in context. Minimal memory and task notices refer to live records. Minimal Danbooru
+  tag lookups store the rendered card body in `notice_body` because the tags have no live record.
+  Generated media keeps the original provider, model and prompt. For a styled image, the prompt
+  contains the scene and the snippet name. Voice messages without a transcript
+  caption store their spoken text in `generation_prompt`. All kinds share a 30-day retention period.
 - **`server_emojis` and `server_stickers`**: native Discord expression metadata synchronized on demand.
 - **`custom_expressions` and `custom_expression_personas`**: server-managed custom media registry. Supports unique UUID identities, delivery kinds, validated media limits (10 MiB ceiling), and persona membership scoping.
 
-Custom expression creation in `ServerRepository.saveCustomExpression` locks the owning server row
-before checking the per-server count and inserting. This enforces
-`MAX_CUSTOM_EXPRESSIONS_PER_SERVER` (default 20) across concurrent managers and all personas,
-including link expressions. Existing rows remain editable when the limit is reached or lowered.
+Custom expression writes in `ServerRepository.saveCustomExpression` lock the owning server row
+before counting and inserting, so the limits hold across concurrent managers and imports. Stored
+files (uploads and Discord attachment links) and posted links have separate pools:
+`MAX_CUSTOM_EXPRESSIONS_PER_SERVER` (default 20) caps stored files because they cost storage, and
+`MAX_LINK_CUSTOM_EXPRESSIONS_PER_SERVER` (40, in `src/constants/expressionLimits.ts`) caps links
+because each usable one is listed in every reply's prompt. A write counts against the pool of its
+`delivery_kind` when it creates a row or moves a row between pools. Other edits are never blocked,
+so rows stay editable when a limit is reached or lowered.
 
 ### Model catalog and custom endpoints
 
@@ -283,8 +294,22 @@ including link expressions. Existing rows remain editable when the limit is reac
 - **Decision primitives**: `decision_models.supported_primitives` lists the question types a model answers. Every Decision API style the bot calls accepts `predicate` and `choice`, so new rows default to both; the Active Nudge matcher needs `choice`.
 - **Token limits**: `context_window` and `max_output_tokens` record model ceilings. Runtime code queries them through `resolveModelLimits()`, where live provider responses take precedence.
 - **`custom_endpoint_connections`**: logical connection metadata scoped to either `server_id` or `user_id`, grouped by `(owner, label, capability)`.
-- **`custom_endpoints`**: model registrations under a connection, linking to synthetic catalog rows through `model_ref_id`. OpenAI-compatible image models store their request format in `extra_config.image_request_format`; rows without it use the Images API.
+- **`custom_endpoints`**: model registrations under a connection, linking to synthetic catalog rows through `model_ref_id`. OpenAI-compatible models store the request format per registration. `extra_config.text_request_format` accepts `chat-completions` (default) or `responses`. Image models use `extra_config.image_request_format` and default to the Images API. Missing keys use the defaults.
 - **`scoped_model_registrations`**: exclusive arc table mapping extra catalog rows under shared provider names to a specific `server_id` or `user_id`.
+- **`image_model_preferences`** stores each model's purpose and whether the bot may choose it. Each row belongs to one server or personal provider configuration, so two providers that share a catalog can have separate settings. Removing a provider, scoped registration, or custom endpoint deletes its preferences.
+
+Server fallback order lives in `server_chat_configs.fallback_model_refs`. Each entry identifies
+an LLM or a custom endpoint. The server also stores the LLM IDs in
+`server_model_configs.fallback_llm_ids` for use when no mixed chain resolves. Scoped model
+cleanup checks both lists, saved provider chains and personal chains with JSONB containment.
+Bind fallback arrays directly in Bun SQL. A JSON string can pass application decoding while
+hiding the reference from PostgreSQL.
+
+Migration 158 enables the previously selected standard and NovelAI image models for each server.
+For personal providers it carries over only enabled selections. Models registered later start
+unchecked. The bot reads these choices directly from the database and filters them against the
+available providers for each request. Rolling back drops the choices and purposes, leaving the
+original model slots intact.
 
 Migration 140 moves active server selections and saved server/personal selections from NVIDIA's
 `nv-embed-v1` to `nvidia/nemotron-3.5-embed-1b`, which is already the seeded default. Apply it with
@@ -363,8 +388,9 @@ registration removal.
 ## Response Drafting workspace settings
 
 The capability toggle defaults Off. Nullable fields in `server_chat_configs` store the reviewer,
-prompt override and checker binding. A null reviewer inherits the actual response model; other nulls
-mean default locale instructions and no checker.
+prompt override and checker binding. A null reviewer inherits the actual response model. A null prompt
+uses the locale instructions. A null checker selects Built-in, including on reset and in older exports.
+An explicit `{"scope":"none"}` disables rule evidence. Retired global references remain readable as unavailable.
 `response_review_items` stores the enabled context groups and tool-call review as a text array.
 It defaults to persona instructions, example dialogues and recent conversation; memories and other
 context, and tools, are opt-in. An empty array reviews the draft against only its trigger and reply

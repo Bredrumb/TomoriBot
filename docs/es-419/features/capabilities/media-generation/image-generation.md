@@ -2,7 +2,6 @@
 title: "Generación de imágenes"
 sidebar:
   order: 1
-aiGenerated: true
 ---
 
 TomoriBot puede generar imágenes a partir de una descripción o editando una imagen de referencia. Pregúntale en el chat o usa `/generate image`. Para la generación manual con [NovelAI](/features/integrations/novelai/#image-generation), usa `/novelai generate image`.
@@ -36,6 +35,23 @@ Cada fuente de etiqueta se puede editar en su lugar con un modal precargado:
 - **`/config` > `Persona` > `Detalles de generación de imágenes`**: las etiquetas `Apariencia Física` de la persona seleccionada (cómo se ve). Requiere el permiso Administrar servidor.
 - **`/personal config`**: tus propias etiquetas de apariencia, que se aplican cada vez que una generación de imágenes hace referencia a ti. Te sigue en todos los servidores (consulte [Personalización](/es-419/features/knowledge/personalization/)).
 - **`/config` > `Modelos` > `Valores de imagen`**: use `Editar positivo` y `Editar negativo` para configurar etiquetas predeterminadas agregadas o alejadas de cada generación. Las etiquetas negativas solo se aplican cuando el backend admite mensajes negativos. Al enviar un cuadro vacío se restablecen los valores predeterminados integrados.
+
+## Fragmentos de estilo
+<!-- anchor: style-snippets -->
+
+Pide un estilo guardado por su nombre. Por ejemplo, «Dibuja una estación tranquila con el estilo
+Tarde de lluvia». TomoriBot también puede elegir un estilo según su descripción. Usa un solo
+fragmento por imagen y lo añade a las etiquetas positivas predeterminadas del servidor. Esto
+funciona tanto en el chat como en la generación automática de imágenes.
+
+Los administradores del servidor pueden guardar hasta 24 estilos en `/config` > `Modelos` >
+`Valores de imagen`. Cualquier miembro del servidor puede usarlos. Los nombres conservan las
+mayúsculas y minúsculas originales, pero `Tarde de lluvia` y `tarde de lluvia` se refieren al
+mismo estilo.
+
+El modelo de chat ve el nombre de cada estilo y cuándo usarlo. El proveedor de imágenes recibe
+las etiquetas o el texto del fragmento elegido. Los administradores del servidor pueden leer el
+texto completo en el editor y en las exportaciones de configuración.
 
 ## Búsqueda de etiquetas
 <!-- anchor: tag-lookup -->

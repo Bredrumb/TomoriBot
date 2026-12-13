@@ -64,14 +64,14 @@ TomoriBot is a free and open-source personal AI assistant and role-playing syste
 
 ![Screenshots 1](assets/img/scs/1-agentic.png)
 <h3 align="center"><a href="https://docs.tomoribot.app/en/features/capabilities/tools-and-extensions/built-in-tools/">Agentic AI-Powered Conversation</a></h3>
-<p align="center">TomoriBot has lotsa tools that allows her to go beyond just chatting, such as searching the web, setting recurrent tasks/reminders, utilizing your server's emotes/stickers, image/video/voice generation, and persistent memory that allow her to remember context across channels and servers. </p>
+<p align="center">TomoriBot has lotsa tools that allows her to go beyond just chatting, such as searching the web, setting recurrent tasks/reminders, using your server's emotes/stickers, image/video/voice generation, and persistent memory that allow her to remember context across channels and servers. </p>
 
 <br />
 
 
 ![Screenshots 2](assets/img/scs/2-multipersona.png)
 <h3 align="center"><a href="https://docs.tomoribot.app/en/features/chatting-personality/multiple-personas/">Multi-Persona Support</a></h3>
-<p align="center">TomoriBot's in-server personality, behavior, and avatar can be easily changed, created, as well as exported for others as Personas (akin to shareable AI Character Cards). Import and even transform your favorite SillyTavern cards through <code>/persona generate</code>. You can have an unlimited amount of different personas in a single server, each having their own memories and agendas. You can also orchestrate them to work with each other to do work in your server (or just mess around with each other).</p>
+<p align="center">TomoriBot's in-server personality, behavior, and avatar can be easily changed, created, as well as exported for others as Personas (akin to shareable AI Character Cards). Import and even transform your favorite SillyTavern cards through <code>/persona generate</code>. You can have an unlimited amount of different personas in a single server, each having their own memories and agendas. You can also have them work together in your server (or just mess around with each other).</p>
 
 <br />
 
@@ -100,7 +100,7 @@ You can [invite the public TomoriBot](https://discord.com/oauth2/authorize?clien
 
 There are two easy ways to get TomoriBot running on your PC:
 
-### Option 1: Setup Wizard (Recommended)
+### Option 1: Setup wizard (recommended)
 
 1. **Prerequisites:**
    - [Bun](https://bun.sh/) v1.4.5+
@@ -132,7 +132,7 @@ There are two easy ways to get TomoriBot running on your PC:
    See the [Docker Compose guide](https://docs.tomoribot.app/en/self-hosting/docker-compose/) for Windows, Linux, and Mac steps (including Linux folder ownership).
 
 <!-- AFTER SETUP -->
-### After Inviting / Setup
+### After inviting / setup
 
 Simply mention the bot in a server or use the configured trigger words to start a conversation:
 ```

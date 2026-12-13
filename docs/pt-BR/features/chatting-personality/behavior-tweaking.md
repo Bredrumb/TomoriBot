@@ -4,7 +4,7 @@ sidebar:
   order: 3
 ---
 
-Você pode ajustar o que a TomoriBot pode fazer e como ela gera respostas em `/config`, incluindo a página de permissões. Para personalidade, veja [Múltiplas personas](/pt-BR/features/chatting-personality/multiple-personas/); para conhecimento, veja [Memória](/pt-BR/features/knowledge/memory/long-term-memory/). Esta página cobre as configurações mais comuns.
+Você pode ajustar o que a TomoriBot pode fazer e como ela gera respostas em `/config`, incluindo a página de permissões. Para personalidade, veja [Múltiplas personas](/pt-BR/features/chatting-personality/multiple-personas/); para conhecimento, veja [Memória](/pt-BR/features/knowledge/memory/long-term-memory/).
 
 ## Capacidades: O Que Ela Tem Permissão para Fazer
 <!-- anchor: capabilities-what-shes-allowed-to-do -->
@@ -19,19 +19,9 @@ O resumo automático da memória de curto prazo é alternado em `/config` > `Com
 ## Revisão de respostas
 <!-- anchor: response-drafting -->
 
-Abra `/config` > `Plugins` > `Revisão de respostas` para ativar a revisão. Ela inicia desativada e se aplica a todas as personas naquele servidor, incluindo respostas na fila e cenas geradas. Administradores do servidor alteram as configurações do servidor; suas DMs têm configurações próprias.
+Ative a `Revisão de respostas` durante o `/setup` ou em `/config` > `Plugins`. Ela vem desativada por padrão. Quem gerencia o servidor configura a revisão para todas as personas, inclusive para respostas na fila e cenas geradas. Suas DMs têm configurações próprias. Antes de a Tomori enviar a resposta, o revisor verifica se o rascunho combina com o jeito de falar do personagem e com a cena. Cada revisão leva mais tempo e consome mais tokens. O revisor pode pedir que a Tomori reescreva a resposta uma vez e depois confere a nova versão.
 
-Quando ativada, Tomori segura sua resposta enquanto um revisor verifica a voz do personagem e a coerência com a cena. O revisor pode solicitar uma revisão completa. `Itens a verificar` lista os itens de revisão com círculos verdes para itens ativados e círculos vermelhos para itens desativados. `Editar itens de revisão` abre uma lista de seleção: marque um item para ativá-lo ou desmarque-o para desativá-lo.
-
-Instruções da persona, diálogos de exemplo e conversa recente começam ativados. Memórias e outro contexto, e `Chamadas de ferramentas`, começam desativados. O rascunho, a mensagem disparadora e o destino da resposta são sempre incluídos. Ativar memórias e outro contexto adiciona memórias admitidas, documentos, detalhes dos participantes e outro contexto à revisão. Ativar `Chamadas de ferramentas` adiciona definições de ferramentas e resultados concluídos, e verifica solicitações antes de serem executadas; solicitações rejeitadas podem receber uma correção limitada. Ações bem-sucedidas são retidas enquanto a resposta é revisada. A revisão e as correções podem aumentar o tempo de resposta e o custo de tokens, especialmente com mais itens ativados.
-
-`Escolher Modelo Revisor` seleciona um modelo de texto registrado elegível. `Usar modelo de resposta atual` usa o modelo e as credenciais que realmente respondem, incluindo seu provedor pessoal ou um modelo de fallback. Um revisor fixado usa o registro e as credenciais salvos para aquele servidor ou DM. Autores de apenas texto e autores com o Uso de Ferramentas desativado ainda podem usar um revisor elegível. Um modelo herdado sem suporte exibe `Indisponível`; escolha um revisor com suporte para habilitar a revisão detalhada.
-
-`Definir Prompt` edita as instruções de revisão, até 4.000 caracteres. `Usar Padrão` restaura o padrão ciente da persona. `Escolher Verificador de Regras` seleciona um verificador MCP compatível já registrado, ou `Nenhum`. Suas conclusões vão de forma privada para o revisor, que decide se são relevantes para este personagem. O verificador não tem garantia de perfil ou idioma validada nesta versão.
-
-`Escolher Modelo de Decisões` salva um registro de decisão de `/providers`. A dispensa da revisão detalhada fica inativa até que cada modelo e rubrica de revisão tenham evidências de qualidade rotuladas. Uma seleção salva não faz solicitações de decisão pagas nesta versão. Prompts personalizados também mantêm a dispensa inativa. Limpar qualquer um dos modelos restaura a herança do revisor ou `Nenhum`; desativar mantém suas escolhas.
-
-A revisão é uma checagem de qualidade opcional. Uma recusa, modelo indisponível, tempo limite esgotado, evidência incompleta ou orçamento de revisão esgotado permite que uma resposta válida ou solicitação de ferramenta independente continue sob as regras normais do aplicativo. Ações rejeitadas anteriormente permanecem bloqueadas. `/kill` e interrupções de acompanhamento descartam o texto retido. Arquivos, voz e postagens remotas recebem revisão de seus argumentos de ferramentas propostos; suas mídias geradas ficam fora da revisão do texto retido. Geração oculta e representação de usuário mantêm seus caminhos existentes. O julgamento do provedor e a utilidade do verificador ainda precisam de avaliação humana. Veja [tratamento de dados de revisão](/pt-BR/features/knowledge/data-handling/#response-drafting-selections).
+Em `/config`, escolha o modelo revisor, as instruções e o que ele pode ver. Em `Verificações de Regras`, o verificador integrado analisa o texto localmente em busca de repetições. Com a opção `Conversa recente` ativada, ele pode comparar o rascunho com as respostas recentes da mesma persona. O relatório pode aumentar o consumo de tokens da revisão. Só o revisor decide se um padrão prejudica a resposta. Escolha `Nenhum` para pular as verificações durante a revisão ou selecione um verificador de texto do espaço de trabalho para enviar os rascunhos a ele.
 
 ## Expressões
 <!-- anchor: expressions -->
@@ -52,7 +42,7 @@ O link pode apontar para qualquer coisa. Ela o publica como foi salvo, e o Disco
 
 Os arquivos podem ser PNG, JPEG, WebP, GIF ou MP4, de até 10 MB.
 
-Cada servidor pode ter até 20 expressões personalizadas por padrão, compartilhadas entre todas as personas. Tanto arquivos quanto links contam; emojis e figurinhas nativos não. No limite, exclua uma expressão antes de adicionar outra. Expressões existentes ainda podem ser usadas e editadas. Bots auto-hospedados podem alterar esse limite em suas configurações de ambiente.
+Um servidor pode comportar 20 arquivos e 40 links por padrão. Um link de anexo do Discord conta como um arquivo, porque ela guarda uma cópia antes que o link do Discord expire.
 
 Todas as personas podem usar uma nova expressão personalizada. Para limitar o acesso a personas específicas, selecione a expressão e use `Adicionar Persona`. Remover a última persona da lista libera o acesso para todas novamente.
 

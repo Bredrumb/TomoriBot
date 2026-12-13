@@ -1,3 +1,9 @@
+import {
+  customTextBasePath,
+  readTextRequestFormat,
+  type TextRequestFormat,
+} from "@/utils/provider/customTextEndpointSupport";
+import { invalidateAllChannelLlmCacheForServer } from "@/utils/cache/channelLlmCacheStore";
 import type {
   CustomEndpointApiStyle,
   CustomEndpointCapability,
@@ -13,6 +19,7 @@ import type {
   ErrorContext,
 } from "@/types/db/schema";
 import { log } from "@/utils/misc/logger";
+import { invalidateConnectionParameters } from "@/utils/cache/rejectedParameterCache";
 import { invalidateTomoriStateCache } from "@/utils/cache/tomoriStateCache";
 import { forgetCachedLlm } from "@/utils/cache/llmCacheStore";
 import { configRepository, llmModelRepo, llmProviderRepo } from "@/utils/db/repositories";
@@ -68,12 +75,9 @@ export interface CustomEndpointRegistrationInput {
   seesImages?: boolean;
   seesVideos?: boolean;
   supportsStructOutput?: boolean;
-  // Text compatibility toggles synced to the synthetic llms row so runtime resolves them like built-in providers.
   strictRoleAlternation?: boolean;
   supportsPrefixCompletion?: boolean;
   supportsAssistantPrefill?: boolean;
-  // Per-model verbatim tool-calling opt-in: the runtime reads it from the synthetic llms row while
-  // the panel reads the endpoint row, so both must carry the same value.
   verbatimToolCalling?: boolean;
   extraConfig?: Record<string, unknown>;
   // Present only when editing an existing endpoint row in place rather than adding a new registration.
@@ -259,11 +263,12 @@ function getCapabilityModelId(
   }
 }
 
-function toPersonalModelCapability(capability: CustomEndpointCapability): PersonalProviderCapability | null {
+function toPersonalModelCapability(
+  capability: Exclude<CustomEndpointCapability, "image">,
+): PersonalProviderCapability | null {
   switch (capability) {
     case "text":
     case "embedding":
-    case "image":
     case "video":
       return capability;
     case "speech":
@@ -333,7 +338,7 @@ async function activateServerCustomTextModel(params: {
 async function activateServerCustomEndpointForCapability(params: {
   scope: Extract<RegistrationScope, { kind: "server" }>;
   endpoint: CustomEndpointRow;
-  capability: CustomEndpointCapability;
+  capability: Exclude<CustomEndpointCapability, "image">;
   modelId: number | null;
   savedConfig: SavedProviderConfigRow | SavedProviderConfigUpsert;
 }): Promise<boolean> {
@@ -357,9 +362,7 @@ async function activateServerCustomEndpointForCapability(params: {
   const updated =
     params.capability === "embedding"
       ? await configRepository.updateModelConfig(params.scope.ownerId, { embedding_model_id: params.modelId })
-      : params.capability === "image"
-        ? await configRepository.updateModelConfig(params.scope.ownerId, { diffusion_model_id: params.modelId })
-        : await configRepository.updateModelConfig(params.scope.ownerId, { video_model_id: params.modelId });
+      : await configRepository.updateModelConfig(params.scope.ownerId, { video_model_id: params.modelId });
 
   if (updated && params.scope.serverDiscId) {
     invalidateTomoriStateCache(params.scope.serverDiscId);
@@ -372,7 +375,7 @@ async function activatePersonalCustomEndpointForCapability(params: {
   userId: number;
   provider: string;
   endpoint: CustomEndpointRow;
-  capability: CustomEndpointCapability;
+  capability: Exclude<CustomEndpointCapability, "image">;
   modelId: number | null;
   seesImages: boolean;
 }): Promise<boolean> {
@@ -393,8 +396,6 @@ async function activatePersonalCustomEndpointForCapability(params: {
     switch (params.capability) {
       case "embedding":
         return { ...row, embedding_model_id: params.modelId };
-      case "image":
-        return { ...row, diffusion_model_id: params.modelId };
       case "video":
         return { ...row, video_model_id: params.modelId };
       case "text":
@@ -468,8 +469,6 @@ function capabilitiesClaimedByEndpoint(endpoint: {
       return endpoint.seesImages ? ["text", "vision"] : ["text"];
     case "embedding":
       return ["embedding"];
-    case "image":
-      return ["image"];
     case "video":
       return ["video"];
     default:
@@ -528,13 +527,23 @@ export async function registerCustomEndpoint(
   const provider = buildCustomProviderName(connectionId);
   const existingConfig = await getExistingSavedConfig(input.scope, provider);
 
-  // Keep activation semantics separate so edits preserve the selected row while additions claim the provider.
   const allEndpoints = await llmProviderRepo.loadCustomEndpointsByConnectionId(connectionId);
   const otherSiblings = allEndpoints.filter((endpoint) => endpoint.custom_endpoint_id !== input.editingEndpointId);
-  const shouldActivateNewRegistration = !isEdit && input.capability !== "decision";
+  const { capability } = input;
+  const shouldActivateNewRegistration = !isEdit && capability !== "decision" && capability !== "image";
   const shouldBeDefault = isEdit ? (editingRow?.is_default ?? false) : false;
 
-  const modelId = await writeSyntheticCapabilityModel(provider, input, editingRow?.model_ref_id ?? null);
+  const synthetic =
+    capability === "text" && input.extraConfig?.text_request_format === "responses"
+      ? {
+          ...input,
+          strictRoleAlternation: false,
+          supportsPrefixCompletion: false,
+          supportsAssistantPrefill: false,
+          verbatimToolCalling: false,
+        }
+      : input;
+  const modelId = await writeSyntheticCapabilityModel(provider, synthetic, editingRow?.model_ref_id ?? null);
 
   // Authentication belongs to the connection, so tokenless siblings inherit its credential requirement.
   const authSibling = editingRow ?? otherSiblings[0] ?? null;
@@ -573,12 +582,16 @@ export async function registerCustomEndpoint(
     return null;
   }
 
+  if (capability === "text") {
+    invalidateConnectionParameters(connectionId);
+    if (isEdit && serverScope) invalidateAllChannelLlmCacheForServer(serverScope.ownerId);
+  }
+
   const activationEndpointId = customEndpoint.custom_endpoint_id;
   if (shouldActivateNewRegistration && !activationEndpointId) {
     return null;
   }
 
-  // New registrations activate immediately, while edits keep the existing active slot when one is already set.
   const currentActive = existingConfig ? getCapabilityModelId(existingConfig, input.capability) : null;
   const activeId = shouldActivateNewRegistration ? modelId : (currentActive ?? modelId);
 
@@ -652,7 +665,7 @@ export async function registerCustomEndpoint(
       ? await activateServerCustomEndpointForCapability({
           scope: serverScope,
           endpoint: customEndpoint,
-          capability: input.capability,
+          capability,
           modelId,
           savedConfig: nextSavedConfig as SavedProviderConfigUpsert,
         })
@@ -660,7 +673,7 @@ export async function registerCustomEndpoint(
           userId: input.scope.ownerId,
           provider,
           endpoint: customEndpoint,
-          capability: input.capability,
+          capability,
           modelId,
           seesImages: input.seesImages ?? false,
         });
@@ -714,18 +727,12 @@ export async function resolveCustomEndpointForProvider(
   return await llmProviderRepo.loadCustomEndpointByConnection(parsed.connectionId, capability, activeModelId);
 }
 
-// Shared by the request builder and context budget so truncation matches the sent num_ctx; the config mirror wins
-// because fallback hops pin it there.
 export async function resolveCustomTextEndpointTarget(tomoriState: TomoriState): Promise<{
   endpointUrl: string | null;
   modelNameHint: string | null;
   numCtx: number | null;
+  textRequestFormat: TextRequestFormat;
 }> {
-  const mirroredUrl = tomoriState.config.custom_endpoint_url ?? null;
-  if (mirroredUrl) {
-    return { endpointUrl: mirroredUrl, modelNameHint: null, numCtx: tomoriState.config.custom_num_ctx ?? null };
-  }
-
   const textEndpoint = await resolveCustomEndpointForProvider(
     tomoriState.llm.llm_provider.toLowerCase(),
     "text",
@@ -734,7 +741,8 @@ export async function resolveCustomTextEndpointTarget(tomoriState: TomoriState):
   return {
     endpointUrl: textEndpoint?.endpoint_url ?? null,
     modelNameHint: textEndpoint?.model_name ?? null,
-    numCtx: tomoriState.config.custom_num_ctx ?? textEndpoint?.num_ctx ?? null,
+    numCtx: textEndpoint?.num_ctx ?? null,
+    textRequestFormat: textEndpoint ? readTextRequestFormat(textEndpoint) : "chat-completions",
   };
 }
 
@@ -758,8 +766,7 @@ export async function validateCustomEndpointReachability(params: {
       return response.ok ? { ok: true } : { ok: false, reason: `HTTP ${response.status} ${response.statusText}` };
     }
 
-    // tts-clone servers implement GET /health per the TomoriBot TTS spec.
-    if (params.apiStyle === "tts-clone") {
+    if (params.apiStyle === "tts-clone" || params.apiStyle === "breeze-tts-2") {
       const response = await fetchUserRemoteUrl(`${baseUrl}/health`, { headers }, fetchOptions);
       return response.ok ? { ok: true } : { ok: false, reason: `HTTP ${response.status} ${response.statusText}` };
     }
@@ -801,7 +808,9 @@ export async function validateCustomEndpointReachability(params: {
       );
       return ok ? { ok: true } : { ok: false, reason: `HTTP ${response.status}` };
     }
-    const response = await fetchUserRemoteUrl(`${baseUrl}/models`, { headers }, fetchOptions);
+    const discovery = new URL(baseUrl);
+    discovery.pathname = `${customTextBasePath(discovery.pathname)}/models`;
+    const response = await fetchUserRemoteUrl(discovery, { headers }, fetchOptions);
     return response.ok ? { ok: true } : { ok: false, reason: `HTTP ${response.status} ${response.statusText}` };
   } catch (error) {
     if (error instanceof RemoteUrlPolicyError && error.failureCode === "REDIRECT_CREDENTIALS_WITHHELD") {
@@ -840,6 +849,13 @@ export function normalizeCustomEndpointUrlForStorage(apiStyle: CustomEndpointApi
 
   try {
     const parsed = new URL(trimmed);
+    if (apiStyle === "openai-compatible") {
+      const path = customTextBasePath(parsed.pathname);
+      if (path && path !== parsed.pathname) {
+        parsed.pathname = path;
+        return parsed.toString();
+      }
+    }
     if (apiStyle === "system-one" || apiStyle === "openai-decisions") {
       parsed.pathname = parsed.pathname.replace(/\/+$/, "") || "/v1";
       return parsed.toString();

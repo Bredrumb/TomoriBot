@@ -1,3 +1,4 @@
+import type { TextRequestFormat } from "@/utils/provider/customTextEndpointSupport";
 import { storedCredentialUsageContext } from "@/utils/security/apiKeyRetention";
 import {
   findProviderRequestDeniedError,
@@ -290,6 +291,7 @@ export interface ProviderExpressionInitializationRequest {
   apiKey: string;
   model: string;
   endpointUrl?: string;
+  textRequestFormat?: TextRequestFormat;
   systemPrompt: string;
   userPrompt: string;
   images: Array<{ url: string; name: string }>;
@@ -302,6 +304,7 @@ export interface ProviderHistoryExtractionRequest {
   apiKey: string;
   model: string;
   endpointUrl?: string;
+  textRequestFormat?: TextRequestFormat;
   systemPrompt: string;
   userPrompt: string;
   temperature?: number;
@@ -362,6 +365,7 @@ export async function callExpressionInitializationForProvider(
       apiKey: request.apiKey,
       model: request.model,
       endpointUrl: request.endpointUrl,
+      textRequestFormat: request.textRequestFormat,
       systemPrompt: request.systemPrompt,
       userPrompt: request.userPrompt,
       images: request.images,
@@ -396,6 +400,7 @@ export async function extractHistoryWindowForProvider(
     apiKey: request.apiKey,
     model: request.model,
     endpointUrl: request.endpointUrl,
+    textRequestFormat: request.textRequestFormat,
     systemPrompt: request.systemPrompt,
     userPrompt: request.userPrompt,
     temperature: request.temperature,

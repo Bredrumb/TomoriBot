@@ -213,6 +213,11 @@ export default {
       synthesis_failed_description: `Endpoint giọng nói không trả về âm thanh. Lỗi: {error}`,
       script_too_long_title: `Kịch bản quá dài`,
       script_too_long_description: `Giọng đọc này dùng chung prompt giữa phần mô tả persona và kịch bản đọc. Hãy rút ngắn kịch bản của tin nhắn này và thử lại.`,
+      output_too_large_description: `Phản hồi của model giọng nói vượt quá giới hạn dung lượng. Hãy rút ngắn kịch bản hoặc thử một model giọng nói khác.`,
+      personal_endpoint_source_description:
+        "Để dùng endpoint Breeze cá nhân, hãy đính kèm mẫu giọng của bạn qua `voice_sample` hoặc mô tả giọng đọc qua `voice_design`.",
+      breeze_transcript_required_description:
+        "Breeze cần bản chép lời chính xác của đoạn âm thanh tham chiếu. Nếu tải tệp lên, hãy nhập nguyên văn lời thoại vào biểu mẫu tin nhắn thoại. Nếu dùng mẫu đã lưu, hãy thêm lại mẫu kèm bản chép lời rồi gán cho persona.",
       delivery_failed_title: `🔴 Gửi tin nhắn thất bại`,
       delivery_failed_description: `Âm thanh đã được tạo nhưng Discord từ chối tin nhắn thoại. Vui lòng thử lại.`,
       success_title: `🟢 Đã gửi tin nhắn thoại`,
@@ -233,6 +238,7 @@ export default {
         script_label: `Tin nhắn thoại`,
         script_description: `Lời thoại đọc to chính xác; thẻ định dạng là gợi ý biểu cảm, không đọc thành tiếng`,
         script_placeholder_bracket_tags: `[vui vẻ] Chào buổi sáng! [cười] Bạn ngủ ngon không?`,
+        script_placeholder_breeze: "Chào buổi sáng! [laugh] Bạn ngủ ngon không?",
         script_placeholder_emoji: `Chào buổi sáng! 😊 Bạn ngủ ngon không?`,
         script_placeholder_plain: `Chào buổi sáng! Bạn ngủ ngon không?`,
         voice_source_label: `Nguồn giọng đọc`,
@@ -247,9 +253,13 @@ export default {
         source_elevenlabs_label: `Dùng giọng ElevenLabs của persona`,
         direction_label: `Chỉ dẫn diễn đạt (Tùy chọn)`,
         direction_description: `Chỉ dùng khi chọn nguồn Thiết kế giọng; định hình cách đọc, không đọc thành lời`,
+        clone_direction_description: "Mô tả cách đọc lời thoại, chẳng hạn như thì thầm.",
         direction_placeholder: `vd: giọng ngái ngủ và thì thầm, nghẹn ngào, tươi vui trêu chọc`,
         transcript_label: `Bản chép lời tham chiếu (Tùy chọn)`,
+        transcript_required_label: "Bản chép lời tham chiếu",
         transcript_description: `Nội dung đoạn âm thanh tải lên; model sao chép sẽ sao chép chính xác hơn`,
+        breeze_transcript_description:
+          "Nhập nguyên văn lời thoại trong đoạn âm thanh đã tải lên để Breeze sao chép giọng đọc.",
         transcript_placeholder: `vd: Chào buổi sáng! Bạn ngủ ngon không?`,
         expressiveness_label: `Độ biểu cảm`,
         expressiveness_description: `Mức độ cảm xúc Chatterbox đưa vào giọng đọc`,

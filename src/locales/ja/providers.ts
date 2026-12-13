@@ -15,6 +15,9 @@ export default {
       missing_sample: `このリクエストには音声サンプルが設定されていません。`,
       sample_read_failed: `保存された音声サンプルを読み取れませんでした。`,
       script_too_long: `音声スクリプトが選択された音声モデルの長さ制限を超えています。`,
+      reference_transcript_required:
+        "Breezeには参照音声の正確な書き起こしが必要です。サーバー管理者に、書き起こしを添えてサンプルを追加し直し、ペルソナに割り当てるよう依頼してください。",
+      output_too_large: `音声モデルの応答がサイズ制限を超えました。`,
       cancelled: `このツールリクエストはキャンセルされました。`,
       model_error: `プロバイダーがこのツールリクエストで選択されたモデルを拒否しました。`,
       model_files_missing: `生成サーバーに、設定済みの次のモデルファイルがインストールされていません：{models}。`,
@@ -42,6 +45,9 @@ export default {
     fallback_used_full_error_heading: `{index}. {model} からのエラー全文`,
     fallback_used_details_button: `フォールバック使用`,
     fallback_used_personal_opt_out_footer: `\`/personal config\` > モデル > フォールバック で、サーバーモデルが個人のプロバイダーの失敗を補うのを止められます`,
+    silent_failure_title: `自動返信に失敗しました`,
+    silent_failure_description: `すべてのモデルが失敗したため、何も投稿されませんでした。自動返信は元のチャンネルにエラーを表示しないため、失敗内容をここに一覧表示します：
+{failure_list}`,
     markdown_table: {
       show_button: `マークダウンを表示`,
       source_expired_title: `テーブルソースの期限切れ`,
@@ -138,8 +144,8 @@ export default {
       endpoint_not_allowed: `\`/providers\` で公開HTTPSエンドポイントに切り替えるか、ローカルサーバーを許可できるかをこのホストの管理者に確認してください。`,
       endpoint_not_allowed_personal: `\`/personal providers\` で公開HTTPSエンドポイントに切り替えるか、ローカルサーバーを許可できるかをこのホストの管理者に確認してください。`,
       verify_api_key_expiry: `NVIDIA NIMのキーには有効期限があり、期限切れのキーは入力ミスのキーと同じエラーでNVIDIAに拒否されます。[build.nvidia.com](https://build.nvidia.com) で有効期限を確認し、期限が切れていれば新しいキーを生成してください。`,
-      nvidia_register_free_model: `NVIDIAはホスト型モデルを頻繁に終了します。[NVIDIAの無料エンドポイント](https://build.nvidia.com/models?filters=nimType%3Anim_type_preview)から現在提供されているモデルを選び、モデルID（例：\`deepseek-ai/deepseek-v4.1-flash\`）をコピーして、\`/providers\` > NVIDIA NIM > **+ 新しいテキストモデルを追加** から追加してください。`,
-      nvidia_register_free_model_personal: `NVIDIAはホスト型モデルを頻繁に終了します。[NVIDIAの無料エンドポイント](https://build.nvidia.com/models?filters=nimType%3Anim_type_preview)から現在提供されているモデルを選び、モデルID（例：\`deepseek-ai/deepseek-v4.1-flash\`）をコピーして、\`/personal providers\` > NVIDIA NIM > **+ 新しいテキストモデルを追加** から追加してください。`,
+      nvidia_register_free_model: `このモデルが繰り返し失敗する場合は、NVIDIAが提供を終了したか、無料キューが混雑している可能性があります。[NVIDIAの無料エンドポイント](https://build.nvidia.com/models?filters=nimType%3Anim_type_preview)から現在提供されているモデルを選び、モデルID（例：\`nvidia/nemotron-3.5-super-vl-120b-a12b\`）をコピーして、\`/providers\` > NVIDIA NIM > **+ 新しいテキストモデルを追加** から追加してください。`,
+      nvidia_register_free_model_personal: `このモデルが繰り返し失敗する場合は、NVIDIAが提供を終了したか、無料キューが混雑している可能性があります。[NVIDIAの無料エンドポイント](https://build.nvidia.com/models?filters=nimType%3Anim_type_preview)から現在提供されているモデルを選び、モデルID（例：\`nvidia/nemotron-3.5-super-vl-120b-a12b\`）をコピーして、\`/personal providers\` > NVIDIA NIM > **+ 新しいテキストモデルを追加** から追加してください。`,
       google_free_tier_daily: `このAPIキーは本日のGeminiの無料リクエスト枠を使い切りました。太平洋時間の午前0時にリセットされます。`,
       google_free_tier_minute: `このAPIキーはGeminiの無料プランで許可されている頻度を超えてリクエストを送信しています。1分待ってからもう一度お試しください。`,
       google_credential_type: `OAuthトークンまたはサービスアカウントの認証情報が使われているようです。\`google\` プロバイダーには [Google AI Studio](https://aistudio.google.com/apikey) の通常のAPIキーが必要です。Google Cloudの認証情報を使う場合は \`vertex\` プロバイダーを選んでください。`,
@@ -238,6 +244,7 @@ export default {
     },
     custom: {
       "402_default_message": `このエンドポイントのアカウント残高が不足しています`,
+      "404_default_message": `モデル名が利用可能なモデルと一致しているか、またベースURLとテキストリクエスト形式がエンドポイントと一致しているか確認してください。`,
       PRIVATE_NETWORK_BLOCKED_default_message: `このホストは、このエンドポイントのアドレスへのリクエストを許可していません。`,
       REDIRECT_CREDENTIALS_WITHHELD_default_message: `このエンドポイントは別のアドレスにリダイレクトされたため、TomoriBotはAPIキーを送信しませんでした。\`/providers\` でこのエンドポイントを管理している人は、URLをサーバーのリダイレクト先の最終アドレスに変更することで修正できます。`,
       unknown_default_message: `予期しないエラーが発生しました`,

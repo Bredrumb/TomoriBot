@@ -92,13 +92,14 @@ export async function generatePersonaInterests(
   if (resolution.kind === "unavailable") return { status: "unavailable" };
   const { resolved } = resolution;
 
-  const { model, endpointUrl, maxOutputTokens } = await resolveStructuredCallTarget(resolved);
+  const { model, endpointUrl, textRequestFormat, maxOutputTokens } = await resolveStructuredCallTarget(resolved);
   const result = await withProviderUsageContext(resolved.usageContext, () =>
     resolved.capability.callStructuredJSON(
       {
         apiKey: resolved.apiKey,
         model,
         endpointUrl,
+        textRequestFormat,
         systemPrompt: buildSystemPrompt(persona.persona_nickname, count),
         userPrompt: buildUserPrompt(persona, existing),
         temperature: resolved.state.config.llm_temperature,

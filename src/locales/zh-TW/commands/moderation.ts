@@ -1,6 +1,6 @@
 export default {
   moderation: {
-    description: `管理成員權限、黑名單、頻道與身分組白名單，以及額度設定。`,
+    description: `管理成員權限、黑名單和生成額度。`,
     page_description: `面板開啟時顯示的頁面。`,
     title: `伺服器管理`,
     outdated_panel: `這個管理面板已過期。請重新執行 /moderation。`,
@@ -13,7 +13,6 @@ export default {
 
     category_member_access: `成員存取`,
     category_user_blacklist: `使用者黑名單`,
-    category_whitelist: `白名單`,
     category_quotas: `額度`,
 
     member_access_title: `成員存取設定`,
@@ -88,7 +87,7 @@ export default {
     changed_receipt: `黑名單狀態已變更`,
     changed_receipt_detail: `那個項目已經不在黑名單中。面板現在顯示目前的狀態。`,
 
-    select_page_placeholder: `選擇白名單頁面...`,
+    select_page_placeholder: `選擇限制類型...`,
     page_channels: `頻道`,
     page_channels_description: `白名單頻道與冷卻覆寫`,
     page_personas: `人格`,
@@ -96,9 +95,9 @@ export default {
     page_roles: `身分組`,
     page_roles_description: `可觸發 bot 的白名單身分組`,
 
-    whitelist_channels_count: `白名單頻道 \`({count})\``,
+    whitelist_channels_count: `允許的頻道 \`({count})\``,
     whitelist_channels_description: `我只能由下列頻道觸發：`,
-    whitelist_channels_empty: "沒有白名單頻道。 bot 可以在任何有權限的頻道回應。",
+    whitelist_channels_empty: "我可以在任何有權限的頻道回應，但仍須遵守個別人格的限制。",
     cooldown_inherited: `沿用伺服器全域冷卻`,
     cooldown_custom: `冷卻：{type}，{length} 秒`,
     cooldown_instant: `冷卻：{type}，立即`,
@@ -155,9 +154,9 @@ export default {
     persona_channel_remove_success: `人格限制已更新`,
     persona_channel_remove_success_detail: `已移除 {count} 個人格頻道項目。`,
 
-    whitelist_roles_count: `白名單身分組 \`({count})\``,
+    whitelist_roles_count: `允許的身分組 \`({count})\``,
     whitelist_roles_description: `只有下列身分組可以觸發我：`,
-    whitelist_roles_empty: `沒有白名單身分組。任何成員都可以觸發 bot。`,
+    whitelist_roles_empty: `成員不需要特定身分組就能觸發我。`,
     add_role: `+ 新增身分組`,
     remove_role: `- 移除身分組`,
     whitelist_role_add_title: `新增白名單身分組`,
@@ -180,8 +179,8 @@ export default {
     whitelist_role_remove_failed: `身分組移除失敗`,
     whitelist_role_remove_failed_detail: `資料庫寫入失敗。請按重試以重新整理目前設定。`,
     remove_user_blacklist_group_title: `黑名單成員`,
-    remove_whitelist_channel_group_title: `白名單頻道`,
-    remove_whitelist_role_group_title: `白名單身分組`,
+    remove_whitelist_channel_group_title: `允許的頻道`,
+    remove_whitelist_role_group_title: `允許的身分組`,
     remove_persona_channel_group_title: `白名單人格`,
     remove_blacklist_group_description: `取消勾選後送出，即可移除黑名單項目`,
     remove_whitelist_group_description: `取消勾選後送出，即可移除白名單`,

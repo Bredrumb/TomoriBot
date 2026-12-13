@@ -465,6 +465,7 @@ export async function execute(
     message: latestMessage as Message,
     isFromQueue: false,
     isManuallyTriggered: true,
+    restartsPersonaChain: true,
     selectedPersonaId: sequence[0].personaId,
     triggeredPersonaIds: speakers.map((speaker) => speaker.personaId),
     textQuotaSource: "user",

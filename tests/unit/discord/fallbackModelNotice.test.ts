@@ -4,6 +4,7 @@ import type { LlmRow, TomoriState } from "@/types/db/schema";
 import type { ToolContext } from "@/types/tool/interfaces";
 import { CONFIG_FALLBACK_SLOT_COUNT } from "@/utils/discord/configPanelCatalog";
 import {
+  buildFailureDetailModal,
   type FallbackNotice,
   type FallbackNoticeAttempt,
   renderFallbackDetails,
@@ -19,14 +20,18 @@ beforeAll(initializeLocalizer);
 // A personal route and the server route each try a lead plus every fallback slot, and the model that answers is not a
 // failure.
 const WORST_CASE_FAILURES = 2 * (1 + CONFIG_FALLBACK_SLOT_COUNT) - 1;
-// Matches the codename cap /providers and /personal providers enforce when a model is added.
 const MAX_MODEL_CODENAME_CHARS = 200;
 
 function viewer(userId: string): ButtonInteraction {
   return { user: { id: userId } } as unknown as ButtonInteraction;
 }
 
-function failure(model: string, detail: string, ownerId: string): FallbackNoticeAttempt {
+function failure(
+  model: string,
+  detail: string,
+  ownerId: string,
+  deniedKey = "genai.error_detail.personal_only",
+): FallbackNoticeAttempt {
   return {
     modelCodename: model,
     errorDetail: "rate_limit (429)",
@@ -34,7 +39,7 @@ function failure(model: string, detail: string, ownerId: string): FallbackNotice
       detail,
       access: {
         canOpen: (interaction) => interaction.user.id === ownerId,
-        deniedKey: "genai.error_detail.personal_only",
+        deniedKey,
       },
     },
   };
@@ -42,6 +47,12 @@ function failure(model: string, detail: string, ownerId: string): FallbackNotice
 
 function notice(failures: FallbackNoticeAttempt[]): FallbackNotice {
   return { slot: 1, successModelCodename: "answering-model", failures, offerPersonalFallbackOptOut: true };
+}
+
+function silentFailureDetail(locale: string, failures: FallbackNoticeAttempt[], presser: string) {
+  const modal = buildFailureDetailModal(failures);
+  if (typeof modal?.content !== "function") throw new Error("Expected a per-viewer full error modal");
+  return { title: "Full Provider Error", content: modal.content(locale, viewer(presser)) };
 }
 
 function makeLlm(id: number, codename: string): LlmRow {
@@ -119,12 +130,16 @@ describe("fallback details modal", () => {
                 const failures = Array.from({ length: count }, (_, index) =>
                   failure(modelName(nameLength, index), detail, "owner"),
                 );
-                const sent = sentText(renderFallbackDetails(locale, notice(failures), viewer(presser)));
-
-                expect(getDiscordTextLength(sent)).toBeLessThanOrEqual(TEXT_DISPLAY_LIMIT);
-                expect(fenceCount(sent) % 2).toBe(0);
-                expect(sent).not.toMatch(LONE_SURROGATE);
-                expect(fenceCount(sent) > 0).toBe(presser === "owner");
+                for (const rendered of [
+                  renderFallbackDetails(locale, notice(failures), viewer(presser)),
+                  silentFailureDetail(locale, failures, presser),
+                ]) {
+                  const sent = sentText(rendered);
+                  expect(getDiscordTextLength(sent)).toBeLessThanOrEqual(TEXT_DISPLAY_LIMIT);
+                  expect(fenceCount(sent) % 2).toBe(0);
+                  expect(sent).not.toMatch(LONE_SURROGATE);
+                  expect(fenceCount(sent) > 0).toBe(presser === "owner");
+                }
               });
             }
           }
@@ -162,5 +177,27 @@ describe("fallback details modal", () => {
 
     expect(sent).toContain(shortDetail);
     expect(sent.slice(sent.indexOf("```json")).length).toBeGreaterThan(TEXT_DISPLAY_LIMIT / 2);
+  });
+});
+
+describe("silent failure details modal", () => {
+  it("shows each viewer only the full errors their credential rule admits and denies everyone else", () => {
+    const timedOut: FallbackNoticeAttempt = { modelCodename: "timed-out-model", errorDetail: "timeout" };
+    const failures = [
+      failure("personal-model", "personal-upstream-body", "owner"),
+      failure("server-model", "server-upstream-body", "manager", "genai.error_detail.manage_server_only"),
+      timedOut,
+    ];
+    const owner = silentFailureDetail("en-US", failures, "owner").content;
+    const manager = silentFailureDetail("en-US", failures, "manager").content;
+    const access = buildFailureDetailModal(failures)?.access;
+
+    expect(owner).toContain("personal-upstream-body");
+    expect(owner).not.toContain("server-upstream-body");
+    expect(manager).toContain("server-upstream-body");
+    expect(manager).not.toContain("personal-upstream-body");
+    expect(access?.canOpen(viewer("bystander"))).toBe(false);
+    expect(access?.deniedKey).toBe("genai.error_detail.manage_server_only");
+    expect(buildFailureDetailModal([timedOut])).toBeUndefined();
   });
 });

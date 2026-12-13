@@ -98,9 +98,13 @@ export default {
       settings_system_prompt_description: `選擇回覆的基礎指示。`,
       settings_system_prompt_placeholder: `選擇一個預設系統提示詞...`,
       settings_features_label: `選填功能`,
-      settings_features_description: `取消勾選你不需要的功能。你之後隨時可以在 /config 中變更。`,
+      settings_features_description: `勾選你想開啟的功能。之後也能用/config調整。`,
       settings_features_invalid: `功能選取無效。請重新開啟起始設定並重試。`,
       settings_features: {
+        response_drafting: {
+          label: `回覆審查`,
+          description: `每則回覆都會在送出前先經過審查。每次審查都需要額外的時間，也會消耗更多token。`,
+        },
         expressions: {
           label: `使用豐富表達`,
           description: `在回覆中使用表情符號，為訊息加上表情符號回應，並發送伺服器貼圖。`,

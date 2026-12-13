@@ -19,6 +19,7 @@ import {
   type PersonaNamingConfig,
 } from "@/types/personaNaming";
 import { DEFAULT_IMAGE_NEGATIVE_TAGS, DEFAULT_IMAGE_POSITIVE_TAGS } from "@/utils/image/tagDefaults";
+import { imageStyleSnippetsSchema } from "@/types/imageStyleSnippet";
 import { logitBiasEntrySchema, normalizeLogitBiasEntries } from "@/types/provider/logitBias";
 import {
   DEFAULT_NATURAL_NUDGE_TALKATIVENESS,
@@ -190,6 +191,7 @@ type MinimalNoticeRefKind = (typeof MINIMAL_NOTICE_REF_KINDS)[number];
 
 export type MinimalNoticeRef =
   | { kind: MinimalNoticeRefKind; id: number }
+  | { kind: "danbooru_tags"; body: string }
   | { kind: "generation"; source: GeneratedMediaSource; prompt: string }
   | { kind: "voice"; spokenText: string };
 
@@ -205,6 +207,13 @@ export const resolvedMinimalNoticeRefSchema = z.discriminatedUnion("ref_kind", [
     ref_id: z.number().int(),
     generation_source: z.null(),
     generation_prompt: z.null(),
+  }),
+  resolvedMinimalNoticeBaseSchema.extend({
+    ref_kind: z.literal("danbooru_tags"),
+    ref_id: z.null(),
+    generation_source: z.null(),
+    generation_prompt: z.null(),
+    notice_body: z.string(),
   }),
   resolvedMinimalNoticeBaseSchema.extend({
     ref_kind: z.literal("generation"),
@@ -437,6 +446,7 @@ export const customEndpointApiStyleSchema = z.enum([
   "comfyui",
   "ollama-native",
   "tts-clone",
+  "breeze-tts-2",
   "openai-compatible-transcription",
   "system-one",
   "openai-decisions",
@@ -824,6 +834,7 @@ const serverModelConfigSchema = z.object({
 export type ServerModelConfigRow = z.infer<typeof serverModelConfigSchema>;
 
 export const responseRuleCheckerRefSchema = z.discriminatedUnion("scope", [
+  z.object({ scope: z.literal("none") }).strict(),
   z
     .object({
       scope: z.literal("workspace"),
@@ -1034,6 +1045,7 @@ export type ServerTriggerBehaviorConfigRow = z.infer<typeof serverTriggerBehavio
 const serverNovelaiImagegenConfigSchema = z.object({
   server_id: z.number().int(),
   nai_preset_name: z.string().nullable().optional(),
+  image_style_snippets: imageStyleSnippetsSchema.default([]),
   image_default_positive_tags: z.array(z.string()).default([...DEFAULT_IMAGE_POSITIVE_TAGS]),
   image_default_negative_tags: z.array(z.string()).default([...DEFAULT_IMAGE_NEGATIVE_TAGS]),
   nai_sampler: z.string().nullable().optional(),
@@ -1133,7 +1145,7 @@ export const assembledServerConfigSchema = serverModelConfigSchema
   .merge(serverAutoTriggerConfigSchema.omit(_sharedOmit))
   .merge(serverChannelScopeConfigSchema.omit(_sharedOmit))
   .merge(serverTriggerBehaviorConfigSchema.omit(_sharedOmit))
-  .merge(serverNovelaiImagegenConfigSchema.omit(_sharedOmit))
+  .merge(serverNovelaiImagegenConfigSchema.omit({ ..._sharedOmit, image_style_snippets: true }))
   .merge(serverByokConfigSchema.omit(_sharedOmit))
   .merge(serverMemoryConfigSchema.omit(_sharedOmit))
   .extend({
@@ -1797,6 +1809,7 @@ export const SETUP_FEATURES = [
   "user_blocking",
   "user_info_updates",
   "short_term_memory",
+  "response_drafting",
 ] as const;
 
 export const setupFeaturesSchema = z

@@ -171,8 +171,8 @@ export const responseDraftingOperations: ResponseDraftingOperations = {
     if (reference !== null) {
       const parsed = responseRuleCheckerRefSchema.safeParse(reference);
       if (!parsed.success) return "invalid";
-      const choices = await loadDraftCheckerChoices(state.server_id);
-      if (!choices.some((choice) => JSON.stringify(choice.reference) === JSON.stringify(parsed.data))) return "stale";
+      if (!(await validateDraftingImportReferences(state.server_id, { response_rule_checker_ref: parsed.data })))
+        return "stale";
       reference = parsed.data;
     }
     return writeChat(state, workspaceId, { response_rule_checker_ref: reference });
@@ -188,7 +188,7 @@ export async function validateDraftingImportReferences(
     if (!reviewers.some((group) => group.models.some((model) => model.id === patch.response_reviewer_llm_id)))
       return false;
   }
-  if (patch.response_rule_checker_ref != null) {
+  if (patch.response_rule_checker_ref != null && patch.response_rule_checker_ref.scope !== "none") {
     const choices = await loadDraftCheckerChoices(serverId);
     if (!choices.some((choice) => JSON.stringify(choice.reference) === JSON.stringify(patch.response_rule_checker_ref)))
       return false;

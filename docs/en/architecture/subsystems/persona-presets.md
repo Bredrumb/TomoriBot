@@ -12,7 +12,7 @@ Official persona presets are seeded from typed catalog definitions under `src/db
 The canonical preset catalog stores character definitions keyed by `(preset_lineage_id, preset_language)`:
 
 - `preset_lineage_id`: Identifies the official character family across localized variants. Display names (`persona_preset_name`) can change in the catalog without altering lineage or requiring schema migrations. When listing presets for a user locale, `selectPresetsForLocale()` picks the highest-priority fallback language that has at least one preset on the requested NSFW side and returns only that language's rows, falling back to `en-US` only when the locale has none. A locale that has at least one preset on a side therefore never sees presets that exist only in a later fallback language. The selected rows come back in ascending `preset_lineage_id` order, so `/setup` and `/persona default` offer the same sequence in every locale.
-- `preset_attribute_public_flags`: Boolean array indicating which attributes are shared publicly in conversation participant profiles. Official presets mark their appearance attributes public; other seeded attributes stay private.
+- `preset_attribute_public_flags` determines which attributes appear in conversation participant profiles. The seeder writes each preset's `attributePublicFlags` alongside its attributes. If omitted, only the first attribute is public.
 - `preset_avatar_shared_url` and `preset_avatar_hash`: Object storage reference and content hash for the bundled character avatar.
 - `preset_char_ref_shared_url`: Object storage reference for the bundled character reference image, used by reference-based image generation.
 - `preset_naming_config`: Defines gendered and neutral address terms for the character.
@@ -92,6 +92,13 @@ The first local edit to prompt text, attributes, sprites, or naming forks the po
   avatar, sprites and their usage metadata, the character reference image, and the assigned voice
   reference sample and transcript; provider voice IDs and credentials stay excluded. `/persona import`
   and `/nsfw persona import` accept the ZIP for main and alter personas.
+  The manifest also lists the persona's link custom expressions: link rows whose persona access
+  includes it. Stored expression files and expressions open to every persona stay on the server.
+  Older bundles without the list still import, and older bot versions ignore it. Import revalidates
+  each link, reuses an existing expression with the same link by adding the persona to its access
+  list, and otherwise creates one limited to the persona. Links that fail validation or exceed the
+  link pool are skipped and counted in the import summary, because the persona and its media are
+  already saved by then.
   Bundle imports explicitly bypass official-preset pointer matching and restore independent copies,
   preserving preset provenance, naming settings, and the selected memory-lineage behavior.
   Export optimizes image copies without changing stored originals: it tries lossless PNG encoding,

@@ -429,15 +429,11 @@ export function buildQuickToggleModal(
   const textActive = Boolean(getActivePersonalProviderForCapability(savedProviders, "text"));
   const visionActive = Boolean(getActivePersonalProviderForCapability(savedProviders, "vision"));
   const embedActive = Boolean(getActivePersonalProviderForCapability(savedProviders, "embedding"));
-  const imageActive = Boolean(getActivePersonalProviderForCapability(savedProviders, "image"));
-  const imageNaiActive = Boolean(getActivePersonalProviderForCapability(savedProviders, "image_nai"));
   const videoActive = Boolean(getActivePersonalProviderForCapability(savedProviders, "video"));
 
   const textStored = getStoredPersonalProviderForCapability(savedProviders, "text");
   const visionStored = getStoredPersonalProviderForCapability(savedProviders, "vision");
   const embedStored = getStoredPersonalProviderForCapability(savedProviders, "embedding");
-  const imageStored = getStoredPersonalProviderForCapability(savedProviders, "image");
-  const imageNaiStored = getStoredPersonalProviderForCapability(savedProviders, "image_nai");
   const videoStored = getStoredPersonalProviderForCapability(savedProviders, "video");
 
   const getDesc = (stored: UserSavedProviderConfigRow | null): string =>
@@ -482,18 +478,6 @@ export function buildQuickToggleModal(
               label: safeSelectOptionText(localizer(locale, "commands.personal.config.routing_embedding"), 100),
               description: safeSelectOptionText(getDesc(embedStored), 100),
               default: embedActive,
-            },
-            {
-              value: "image",
-              label: safeSelectOptionText(localizer(locale, "commands.personal.config.routing_image_standard"), 100),
-              description: safeSelectOptionText(getDesc(imageStored), 100),
-              default: imageActive,
-            },
-            {
-              value: "image_nai",
-              label: safeSelectOptionText(localizer(locale, "commands.personal.config.routing_image_nai"), 100),
-              description: safeSelectOptionText(getDesc(imageNaiStored), 100),
-              default: imageNaiActive,
             },
             {
               value: "video",

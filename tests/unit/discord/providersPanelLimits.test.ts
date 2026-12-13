@@ -351,6 +351,13 @@ describe("Decision registration controls", () => {
       const personalCompatibility = personalModal.components.find(
         (component) => component.type === 18 && component.component?.type === 21,
       )?.component;
+      const breezeKey = "commands.providers.api_styles.breeze-tts-2";
+      const breezeChoice = expect.objectContaining({
+        value: "breeze-tts-2",
+        label: localizedCopy(hasLocaleKey(locale, breezeKey) ? locale : "en-US", breezeKey),
+      });
+      expect(compatibility?.options).toContainEqual(breezeChoice);
+      expect(personalCompatibility?.options).toContainEqual(breezeChoice);
       for (const style of ["system-one", "openai-decisions"]) {
         expect(compatibility?.options).toContainEqual(
           expect.objectContaining({

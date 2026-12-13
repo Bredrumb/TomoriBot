@@ -2,6 +2,7 @@ import { afterEach, beforeAll, describe, expect, it, spyOn } from "bun:test";
 import { REST, type Client } from "discord.js";
 import { supporterUsageStatisticsRepository } from "@/modules/supporter-billing/db/repositories";
 import { GenerateImageTool } from "@/tools/functionCalls/generateImageTool";
+import * as imageCapabilities from "@/tools/functionCalls/generateImageToolCapabilities";
 import { diffusionModelSchema } from "@/types/db/schema";
 import type { ToolContext } from "@/types/tool/interfaces";
 import { llmModelRepo, statRepository } from "@/utils/db/repositories";
@@ -11,13 +12,15 @@ import { createLlmRow, createPersona } from "../../../helpers/fixtures";
 import { localizedCopy } from "../../../helpers/localeCases";
 import { createSupporterCredentials, createSupporterFunding, createUnfundedCredentials } from "./fundingFixtures";
 
+const DIFFUSION_MODEL_ID = 12;
 const DIFFUSION_MODEL = diffusionModelSchema.parse({
-  diffusion_model_id: 12,
+  diffusion_model_id: DIFFUSION_MODEL_ID,
   provider: "openrouter",
   codename: "synthetic/image",
 });
 const ONE_PIXEL_PNG =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+const REQUEST = { model: DIFFUSION_MODEL.codename, prompt: "a fixture image" };
 
 function makeContext(overrides: Partial<ToolContext> = {}): ToolContext {
   return {
@@ -59,6 +62,25 @@ beforeAll(initializeLocalizer);
 
 describe("generate image tool billing guards", () => {
   function stubCredentials(creds: ReturnType<typeof createSupporterCredentials>): void {
+    spies.push(
+      spyOn(imageCapabilities, "resolveImageToolModels").mockResolvedValue([
+        {
+          modelId: DIFFUSION_MODEL_ID,
+          kind: "image",
+          provider: creds.usageContext?.supporterFunding ? "supporter" : "openrouter",
+          providerLabel: "OpenRouter",
+          source: "personal",
+          name: DIFFUSION_MODEL.codename,
+          purpose: "Portraits",
+          enabled: true,
+          textToImage: true,
+          imageToImage: false,
+          inpaint: false,
+          outpaint: false,
+          negativePrompt: false,
+        },
+      ]),
+    );
     spies.push(spyOn(credentials, "resolveCapabilityCredentials").mockResolvedValue(creds));
     spies.push(spyOn(llmModelRepo, "loadDiffusionModelById").mockResolvedValue(DIFFUSION_MODEL));
     spies.push(spyOn(statRepository, "recordStat").mockImplementation(() => undefined));
@@ -92,7 +114,7 @@ describe("generate image tool billing guards", () => {
     spies.push(record);
     const { channel } = noticeChannel();
 
-    const result = await new GenerateImageTool().execute({ prompt: "a fixture image" }, makeContext({ channel }));
+    const result = await new GenerateImageTool().execute(REQUEST, makeContext({ channel }));
 
     expect(result.success).toBe(true);
     expect(record.mock.calls).toHaveLength(1);
@@ -124,7 +146,7 @@ describe("generate image tool billing guards", () => {
     spies.push(record);
     const { channel } = noticeChannel();
 
-    const result = await new GenerateImageTool().execute({ prompt: "a fixture image" }, makeContext({ channel }));
+    const result = await new GenerateImageTool().execute(REQUEST, makeContext({ channel }));
 
     expect(result.success).toBe(true);
     expect(record).not.toHaveBeenCalled();
@@ -152,7 +174,7 @@ describe("generate image tool billing guards", () => {
     );
     const { channel, sends } = noticeChannel();
 
-    const result = await new GenerateImageTool().execute({ prompt: "a fixture image" }, makeContext({ channel }));
+    const result = await new GenerateImageTool().execute(REQUEST, makeContext({ channel }));
 
     expect(result.success).toBe(false);
     expect(result.error).toContain(localizedCopy("en-US", "commands.subscribe.request.scope.personal"));
@@ -182,10 +204,7 @@ describe("generate image tool billing guards", () => {
     );
     const { channel, sends } = noticeChannel();
 
-    const result = await new GenerateImageTool().execute(
-      { prompt: "a fixture image" },
-      makeContext({ channel, isUserImpersonation: true }),
-    );
+    const result = await new GenerateImageTool().execute(REQUEST, makeContext({ channel, isUserImpersonation: true }));
 
     expect(result.success).toBe(false);
     expect(result.error).toContain(localizedCopy("en-US", "commands.subscribe.request.scope.personal"));

@@ -111,6 +111,7 @@ export default {
       behavior: {
         general: `Behavior > General Behavior`,
         trigger: `Behavior > Trigger Behavior`,
+        "trigger-access": "Behavior > Trigger Access",
         memory: `Behavior > Advanced Memory`,
       },
       channels: {
@@ -146,7 +147,6 @@ export default {
       moderation: {
         "member-access": `Member Access`,
         "user-blacklist": `User Blacklist`,
-        whitelist: `Whitelist`,
         quotas: `Quotas`,
       },
     },
@@ -360,7 +360,7 @@ Enter \`{project_id}::{location}\` using {configSetup} or {configApikeySet}
       change_trigger_behavior: {
         title: `Change Trigger Behavior`,
         description:
-          "In servers, I answer by default when you say my name, @mention me, or reply to a persona's webhook message. When you reply to my bot account, keep the reply toggle set to `@ ON`. You can change when I answer per channel.\n\n**Where I am allowed to speak**\nYou can make me only reply in whitelisted channels. Add them under {moderationWhitelist}.\n> A channel that is not on the list stays quiet.\n\n**Speaking up on my own**\n{configAutoTrigger} lets me automatically send a message either every few messages or at random.\n\n**Trigger me with mentions only**\nDeliberate Trigger Mode prevents me from responding at a simple name call. Makes me wait for @mentions instead. Turn it on in {configBehaviorTrigger}.",
+          "In servers, I answer by default when you say my name, @mention me, or reply to a persona's webhook message. When you reply to my bot account, keep the reply toggle set to `@ ON`. You can change when I answer per channel.\n\n**Where I am allowed to speak**\nYou can make me only reply in whitelisted channels. Add them under {configTriggerAccess}.\n> A channel that is not on the list stays quiet.\n\n**Speaking up on my own**\n{configAutoTrigger} lets me automatically send a message either every few messages or at random.\n\n**Trigger me with mentions only**\nDeliberate Trigger Mode prevents me from responding at a simple name call. Makes me wait for @mentions instead. Turn it on in {configBehaviorTrigger}.",
       },
       create_first_persona: {
         title: `Create your First Persona`,
@@ -478,7 +478,7 @@ Enter \`{project_id}::{location}\` using {configSetup} or {configApikeySet}
       server_wide_settings: {
         title: `Server-wide Settings`,
         description:
-          "Boundaries that apply to everyone in this server. Managers only.\n> **Where I talk**: whitelisted channels, per-persona channel limits, and cooldowns, all under {moderation}.\n> **When I talk on my own**: {configAutoTrigger}.\n> **Who may trigger me**: whitelisted roles, also under {moderation}.\n> **Where my notes go**: {configWelcome} sets the log and welcome channels.",
+          "Boundaries that apply to everyone in this server. Managers only.\n> **Where I talk**: allowed channels, persona limits, and channel cooldowns under {configTriggerAccess}.\n> **When I talk on my own**: {configAutoTrigger}.\n> **Who may trigger me**: allowed roles under {configTriggerAccess}.\n> **Where my notes go**: {configWelcome} sets the log and welcome channels.",
         footer: "Channel-level overrides can give one channel its own model or rules. See {configChannelOverrides}.",
       },
       personal_settings: {
@@ -532,12 +532,12 @@ Enter \`{project_id}::{location}\` using {configSetup} or {configApikeySet}
     server_moderation: {
       title: `Server Moderation`,
       description:
-        "Everything about who may use me here, and where. All of it needs the Manage Server permission and lives in {moderation}.\n> **Member Access**: who may trigger me at all, and which models they may reach.\n> **Whitelist**: the channels, roles, and personas I am allowed to answer in.\n> **Quotas**: how much generation this server permits.\n> **User Blacklist**: individual members I must ignore.",
+        "With Manage Server, use {configTriggerAccess} to limit which channels, roles, and personas can trigger me. Use {moderation} for these server settings.\n> **Member Access**: what members may manage and which models they can use.\n> **Quotas**: how much generation this server permits.\n> **User Blacklist**: individual members I must ignore.",
       blacklisting: {
         title: `Blacklisting`,
         description:
           "I ignore a blacklisted member completely. They cannot trigger me in any channel or with any persona, their messages never reach my context, and I refuse the commands that would have me act for them, such as `/respond`, `/reward`, and `/punish`. They also cannot change server memories, attributes, or sample dialogues.\n\nAdd one in {moderationBlacklist}. The same page lists every current entry and removes them, one at a time or in bulk.\n> Blacklisting is about access, not deletion. Memories about that member stay until someone removes them.",
-        footer: "To silence a whole channel rather than a person, take the channel off the whitelist instead.",
+        footer: "To limit replies to specific channels, choose the channels where I may reply under Trigger Access.",
       },
     },
     quotas: {

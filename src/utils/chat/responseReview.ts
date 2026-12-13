@@ -32,6 +32,8 @@ import { localizer } from "@/utils/text/localizer";
 import { charsToTokensText, type TokenUsage } from "@/utils/text/tokenEstimate";
 import { redactToolParametersForStorage } from "@/utils/tools/toolParameterRedaction";
 import { checkResponseRules, type RuleCheckState } from "@/utils/chat/responseRuleCheck";
+import { recentPersonaReplies } from "@/utils/chat/proseRules";
+import type { DraftMeasurement } from "@/utils/chat/proseMetrics";
 import { sendStandardEmbed } from "@/utils/discord/embedHelper";
 import { ColorCode } from "@/utils/misc/logger";
 import { reportProviderFailure } from "@/utils/provider/providerErrorMetrics";
@@ -100,6 +102,7 @@ export interface ResponseReviewState {
   customPrompt: boolean;
   reviewItems: ResponseReviewItem[];
   rules: RuleCheckState;
+  draftMeasurements: DraftMeasurement[];
   responseReviews: number;
   revisions: number;
   toolReviews: number;
@@ -148,6 +151,7 @@ export function createResponseReviewState(context: ChatTurnContext): ResponseRev
     customPrompt: context.currentPersona.config.response_reviewer_prompt !== null,
     reviewItems: [...context.currentPersona.config.response_review_items],
     rules: { calls: 0 },
+    draftMeasurements: [],
     prompt:
       context.currentPersona.config.response_reviewer_prompt ??
       localizer(context.locale, "commands.config.drafting.default_prompt"),
@@ -303,6 +307,7 @@ export function buildReviewerPacket(
   const history = selectedItems.filter(
     (item) => item.metadataTag === ContextItemTag.DIALOGUE_HISTORY && item !== trigger && item !== replyTarget,
   );
+  const admittedHistory = new Set(history.slice(-2));
   const samples = selectedItems.filter((item) => item.metadataTag === ContextItemTag.DIALOGUE_SAMPLE);
   const required = selectedItems.filter(
     (item) =>
@@ -324,9 +329,10 @@ export function buildReviewerPacket(
     trigger: sanitizeCredentialPayload(projectItem(trigger)) as ProjectedItem,
     replyTarget: replyTarget ? (sanitizeCredentialPayload(projectItem(replyTarget)) as ProjectedItem) : null,
     requirementsAndEvidence: required.map((item) => sanitizeCredentialPayload(projectItem(item)) as ProjectedItem),
-    historicalDialogue: history
-      .slice(-2)
-      .map((item) => sanitizeCredentialPayload(projectItem(item)) as ReturnType<typeof projectItem>),
+    historicalDialogue: Array.from(
+      admittedHistory,
+      (item) => sanitizeCredentialPayload(projectItem(item)) as ProjectedItem,
+    ),
     representativeDialogues: [] as ReturnType<typeof projectItem>[],
     availableTools: sanitizeCredentialPayload(catalog) as ReviewerToolEntry[],
     tools: functionHistory.map((entry) => ({
@@ -346,7 +352,7 @@ export function buildReviewerPacket(
     },
     coverage: {
       reviewItems: state.reviewItems,
-      historyIncluded: Math.min(2, history.length),
+      historyIncluded: admittedHistory.size,
       historyTotal: items.filter(
         (item) => item.metadataTag === ContextItemTag.DIALOGUE_HISTORY && item !== trigger && item !== replyTarget,
       ).length,
@@ -384,7 +390,13 @@ export function buildReviewerPacket(
     if (!fits()) {
       packet.historicalDialogue.shift();
       packet.coverage.historyIncluded--;
-    }
+    } else admittedHistory.add(item);
+  }
+  if (!proposedCall && !state.rules.priorReplies) {
+    const dialogue = selectedItems.filter((item) => item === replyTarget || admittedHistory.has(item));
+    state.rules.priorReplies = sanitizeCredentialPayload(
+      recentPersonaReplies(dialogue, context.currentPersona.persona_id),
+    ) as string[];
   }
   return packet;
 }
@@ -615,6 +627,7 @@ async function reviewCandidate(
         .catch(() => undefined);
     });
   let requestScope: [context?: ProviderUsageContext] = [];
+  let measurement: DraftMeasurement | undefined;
   try {
     const resolved = await runUnderWatchdog(context.channel.id, () =>
       wait(
@@ -702,31 +715,35 @@ async function reviewCandidate(
       trace("exhausted");
       return { status: "pass" };
     }
+    const binding = context.currentPersona.config.response_rule_checker_ref;
     const rules = proposedCall
       ? { status: "disabled" as const }
       : await runUnderWatchdog(context.channel.id, () =>
-          wait(
-            checkResponseRules(
-              context.currentPersona.server_id,
-              context.currentPersona.config.response_rule_checker_ref,
-              candidate,
-              state.rules,
-              signal,
-            ),
-          ),
+          wait(checkResponseRules(context.currentPersona.server_id, binding, candidate, state.rules, signal)),
         );
     if (cancelled() || rules?.status === "cancelled") return { status: "cancelled" };
     if (timeout.aborted || !rules) return unavailable("timeout", "operation");
     const ruleEvidence = "evidence" in rules ? rules.evidence : undefined;
-    const userPrompt = renderReviewerPrompt(
+    let userPrompt = renderReviewerPrompt(
       packet,
       ruleEvidence === undefined ? undefined : sanitizeCredentialPayload(ruleEvidence, true),
     );
-    if (charsToTokensText(userPrompt.length) > inputTokens) return unavailable("rule_evidence_budget");
+    const omitted = rules.status === "report" && charsToTokensText(userPrompt.length) > inputTokens;
+    if (omitted && !binding) userPrompt = renderReviewerPrompt(packet);
     const identity = createHash("sha256")
       .update(JSON.stringify([modelId, provider, model, userPrompt, systemPrompt]))
       .digest("hex");
     if (state.verdict?.identity === identity) return state.verdict.result;
+    if (!proposedCall)
+      measurement = {
+        revision: state.revisions > 0,
+        checker: binding?.scope ?? "built_in",
+        status: rules.status,
+        hits: rules.status === "report" ? rules.builtInHits : undefined,
+        omitted,
+        verdict: "unavailable",
+      };
+    if (omitted && binding) return unavailable("rule_evidence_budget");
     if (proposedCall) state.toolReviews++;
     else state.responseReviews++;
     trace("start", {
@@ -751,6 +768,7 @@ async function reviewCandidate(
                 apiKey: resolved.apiKey,
                 model: resolved.state.llm.llm_codename,
                 endpointUrl: target?.endpointUrl ?? undefined,
+                textRequestFormat: target?.textRequestFormat,
                 systemPrompt,
                 userPrompt: prompt,
                 temperature: resolved.state.config.llm_temperature,
@@ -821,6 +839,11 @@ ${section("format_retry", formatStructuredRetryNote(result.malformed))}`,
     const validated = resultSchema.safeParse(result.data);
     if (!validated.success) return unavailable("malformed", "operation");
     state.verdict = { identity, result: validated.data };
+    if (measurement) {
+      measurement.verdict = validated.data.status;
+      if (validated.data.status === "revise")
+        measurement.categories = validated.data.findings.map((finding) => finding.category);
+    }
     trace(validated.data.status, { usage });
     if (validated.data.status === "unavailable") state.unavailable = true;
     return validated.data;
@@ -841,6 +864,10 @@ ${section("format_retry", formatStructuredRetryNote(result.malformed))}`,
     }
     return unavailable("operation", "operation");
   } finally {
+    if (measurement) {
+      if (cancelled()) measurement.verdict = "cancelled";
+      state.draftMeasurements.push(measurement);
+    }
     unobserve();
   }
 }

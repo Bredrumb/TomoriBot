@@ -238,6 +238,27 @@ describe("appendDialogueHistoryContext — identity macros in message bodies", (
 
 // Sample dialogues pass the real triggererName and keep "resolve" mode, so widening "preserve" must not break them.
 describe("buildSampleDialogueContextItems — identity macros still resolve", () => {
+  it("keeps a leading system notice verbatim on the user turn when dialogue is humanized", async () => {
+    const notice = "[System: Search `Mirri`]";
+    const [input, reply] = await buildSampleDialogueContextItems({
+      client: CLIENT,
+      guildId: "guild-1",
+      triggererName: "Juno",
+      botName: "Tomori",
+      tomoriState: createPersona({
+        sample_dialogues_in: [`${notice}\n{user}: STOP!`],
+        sample_dialogues_out: ["OK"],
+      }),
+      tomoriConfig: { ...makeConfig(), ...humanizerSettingsFromDegree(3) },
+      isUserImpersonation: false,
+      uncensorInputOptions: { unicodeSpacesEnabled: true, sanitizeEnabled: false },
+      convertMentions,
+    });
+    expect(input.role).toBe("user");
+    expect(input.parts[0]).toMatchObject({ text: expect.stringContaining(`${notice}\nJuno:`) });
+    expect(reply.role).toBe("model");
+  });
+
   async function buildSamples(inputs: string[], outputs: string[]): Promise<string[]> {
     const items = await buildSampleDialogueContextItems({
       client: CLIENT,

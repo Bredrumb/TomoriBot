@@ -56,6 +56,7 @@ async function capture(
     model?: string;
     history?: StreamContext["functionInteractionHistory"];
     reject?: boolean;
+    rejectSampler?: boolean;
     rejectStream?: "before" | "after" | "unterminated";
     strict?: boolean;
   } = {},
@@ -65,6 +66,14 @@ async function capture(
   const bodies: Body[] = [];
   const fetchStub = stubGlobalFetch((_input, init) => {
     bodies.push(JSON.parse(String(init?.body)) as Body);
+    if (options.rejectSampler) {
+      if (bodies.at(-1)?.temperature !== undefined) {
+        return Response.json({ error: { message: "Unsupported parameter: temperature" } }, { status: 400 });
+      }
+      return new Response(
+        'event: content_block_delta\ndata: {"type":"content_block_delta","delta":{"type":"text_delta","text":"answer"}}\n\n',
+      );
+    }
     if (options.reject && bodies.length === 1)
       return Response.json(
         { error: { message: "messages.0.content.0.cache_control: Extra inputs are not permitted" } },
@@ -85,7 +94,7 @@ async function capture(
   });
   const config: StreamConfig = {
     model,
-    apiKey: "test-key",
+    apiKey: options.rejectSampler ? "sampler-key" : "test-key",
     temperature: 0.8,
     maxOutputTokens: 1000,
     maxMessageLength: 2000,
@@ -136,6 +145,13 @@ function blocks(body: Body): Body[] {
 function breakpoints(body: Body): Body[] {
   return blocks(body).filter((block) => block.cache_control !== undefined);
 }
+
+it("remembers an unsupported Anthropic sampler without changing cache breakpoints or max_tokens", async () => {
+  const [original, retry] = await capture("anthropic", prompt(), { rejectSampler: true });
+  expect(original).toHaveProperty("temperature");
+  expect(retry).toEqual(buildTargetedAttempt(original, ["temperature"]).body);
+  expect(await capture("anthropic", prompt(), { rejectSampler: true })).toEqual([retry]);
+});
 
 for (const provider of ["openrouter", "anthropic"] as const) {
   describe(`${provider} explicit Anthropic cache`, () => {

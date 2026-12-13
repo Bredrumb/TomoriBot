@@ -1,3 +1,4 @@
+import { TEXT_REQUEST_FORMATS, type TextRequestFormat } from "@/utils/provider/customTextEndpointSupport";
 import { readApiKeyInactivityDays } from "@/utils/security/apiKeyRetention";
 import {
   ButtonStyle,
@@ -44,6 +45,7 @@ import {
   DISCORD_SELECT_OPTIONS_MAX,
 } from "@/utils/discord/ui/componentsV2Limits";
 import { safeSelectOptionText } from "@/utils/discord/ui/modals";
+import { IMAGE_MODEL_PURPOSE_LENGTH } from "@/utils/provider/providerImageCapabilities";
 import { measureFormattedPanelTextLength } from "@/utils/discord/ui/panelProse";
 import {
   IMAGE_REQUEST_FORMATS,
@@ -118,6 +120,10 @@ const API_STYLE_KEYS: Record<CustomEndpointApiStyle, { label: string; descriptio
   "tts-clone": {
     label: "commands.providers.api_styles.tts-clone",
     description: "commands.providers.api_style_descriptions.tts-clone",
+  },
+  "breeze-tts-2": {
+    label: "commands.providers.api_styles.breeze-tts-2",
+    description: "commands.providers.api_style_descriptions.breeze-tts-2",
   },
   "openai-compatible-transcription": {
     label: "commands.providers.api_styles.openai-compatible-transcription",
@@ -225,6 +231,17 @@ const SCRIPT_MARKUP_KEYS: Record<(typeof SPEECH_SCRIPT_MARKUPS)[number], { label
   emoji: {
     label: "commands.providers.script_markups.emoji",
     description: "commands.providers.script_markup_descriptions.emoji",
+  },
+};
+
+const TEXT_REQUEST_FORMAT_KEYS: Record<TextRequestFormat, { label: string; description: string }> = {
+  responses: {
+    label: "commands.providers.text_request_formats.responses",
+    description: "commands.providers.text_request_format_descriptions.responses",
+  },
+  "chat-completions": {
+    label: "commands.providers.text_request_formats.chat-completions",
+    description: "commands.providers.text_request_format_descriptions.chat-completions",
   },
 };
 
@@ -349,7 +366,7 @@ export const ENDPOINT_API_STYLES: Readonly<Record<CustomEndpointCapability, read
   embedding: ["openai-compatible", "ollama-native"],
   image: ["openai-compatible", "comfyui"],
   video: ["openai-compatible", "comfyui"],
-  speech: ["tts-clone"],
+  speech: ["tts-clone", "breeze-tts-2"],
   transcription: ["openai-compatible-transcription"],
   decision: ["system-one", "openai-decisions"],
 };
@@ -608,6 +625,8 @@ export type ProviderModelModalField =
   | "flags"
   | "compat"
   | "image-supports"
+  | "image-purpose"
+  | "text-request-format"
   | "image-request-format"
   | "voice-mode"
   | "script-markup"
@@ -654,6 +673,8 @@ const IMAGE_SUPPORT_FIELDS: ReadonlyArray<keyof ImageEndpointSupports> = [
 export interface ProviderModelModalDefaults {
   apiStyle?: CustomEndpointApiStyle;
   codeName?: string;
+  imagePurpose?: string;
+  textRequestFormat?: TextRequestFormat;
   text?: ProviderPanelModel["textSettings"];
   decision?: ProviderPanelModel["decisionSettings"];
   image?: { supports: ImageEndpointSupports; allowInpaint: boolean; requestFormat?: ImageRequestFormat };
@@ -735,6 +756,23 @@ export function buildProviderModelModal(
       },
     },
   ];
+  if (capability === "image") {
+    components.push({
+      type: 18,
+      label: safeSelectOptionText(localizer(locale, "commands.providers.model_image_purpose_label"), 45),
+      description: safeSelectOptionText(localizer(locale, "commands.providers.model_image_purpose_description"), 100),
+      component: {
+        type: ComponentType.TextInput,
+        custom_id: buildProviderModelModalFieldId("image-purpose", nonce),
+        style: TextInputStyle.Short,
+        placeholder: safeSelectOptionText(localizer(locale, "commands.providers.model_image_purpose_example"), 100),
+        min_length: 1,
+        max_length: IMAGE_MODEL_PURPOSE_LENGTH,
+        required: true,
+        value: defaults?.imagePurpose,
+      },
+    });
+  }
   if ((capability === "text" || capability === "decision") && entryKind === "endpoint") {
     components.push({
       type: 18,
@@ -767,6 +805,33 @@ export function buildProviderModelModal(
     });
   }
   if (capability === "text") {
+    if (entryKind === "endpoint" && defaults?.apiStyle === "openai-compatible") {
+      components.push({
+        type: 18,
+        label: safeSelectOptionText(localizer(locale, "commands.providers.model_text_request_format_label"), 45),
+        description: safeSelectOptionText(
+          localizer(locale, "commands.providers.model_text_request_format_description"),
+          100,
+        ),
+        component: {
+          type: 21,
+          custom_id: buildProviderModelModalFieldId("text-request-format", nonce),
+          required: true,
+          options: TEXT_REQUEST_FORMATS.map((format) => ({
+            value: format,
+            label: safeSelectOptionText(
+              localizer(locale, TEXT_REQUEST_FORMAT_KEYS[format].label),
+              DISCORD_SELECT_OPTION_LABEL_MAX,
+            ),
+            description: safeSelectOptionText(
+              localizer(locale, TEXT_REQUEST_FORMAT_KEYS[format].description),
+              DISCORD_SELECT_OPTION_DESCRIPTION_MAX,
+            ),
+            default: format === (defaults.textRequestFormat ?? "chat-completions"),
+          })),
+        },
+      });
+    }
     const storedFlags: Record<string, boolean | undefined> = {
       tools: defaults?.text?.hasTools,
       images: defaults?.text?.seesImages,
@@ -845,48 +910,57 @@ export function buildProviderModelModal(
         })),
       },
     });
-    components.push({
-      type: 18,
-      label: safeSelectOptionText(localizer(locale, "commands.providers.model_script_markup_label"), 45),
-      description: safeSelectOptionText(localizer(locale, "commands.providers.model_script_markup_description"), 100),
-      component: {
-        type: 21,
-        custom_id: buildProviderModelModalFieldId("script-markup", nonce),
-        required: true,
-        options: SPEECH_SCRIPT_MARKUPS.map((markup) => ({
-          value: markup,
-          label: safeSelectOptionText(localizer(locale, SCRIPT_MARKUP_KEYS[markup].label), 100),
-          description: safeSelectOptionText(localizer(locale, SCRIPT_MARKUP_KEYS[markup].description), 100),
-          default: markup === speech.settings.scriptMarkup,
-        })),
-      },
-    });
-    components.push({
-      type: 18,
-      label: safeSelectOptionText(localizer(locale, "commands.providers.model_supports_instruct_label"), 45),
-      description: safeSelectOptionText(
-        localizer(locale, "commands.providers.model_supports_instruct_description"),
-        100,
-      ),
-      component: {
-        type: 22,
-        custom_id: buildProviderModelModalFieldId("supports-instruct", nonce),
-        min_values: 0,
-        max_values: 1,
-        required: false,
-        options: [
-          {
-            value: "supports-instruct",
-            label: safeSelectOptionText(localizer(locale, "commands.providers.model_supports_instruct_option"), 100),
-            description: safeSelectOptionText(
-              localizer(locale, "commands.providers.model_supports_instruct_option_description"),
-              100,
-            ),
-            default: speech.settings.supportsInstruct,
+    if (defaults.apiStyle !== "breeze-tts-2")
+      components.push(
+        {
+          type: 18,
+          label: safeSelectOptionText(localizer(locale, "commands.providers.model_script_markup_label"), 45),
+          description: safeSelectOptionText(
+            localizer(locale, "commands.providers.model_script_markup_description"),
+            100,
+          ),
+          component: {
+            type: 21,
+            custom_id: buildProviderModelModalFieldId("script-markup", nonce),
+            required: true,
+            options: SPEECH_SCRIPT_MARKUPS.map((markup) => ({
+              value: markup,
+              label: safeSelectOptionText(localizer(locale, SCRIPT_MARKUP_KEYS[markup].label), 100),
+              description: safeSelectOptionText(localizer(locale, SCRIPT_MARKUP_KEYS[markup].description), 100),
+              default: markup === speech.settings.scriptMarkup,
+            })),
           },
-        ],
-      },
-    });
+        },
+        {
+          type: 18,
+          label: safeSelectOptionText(localizer(locale, "commands.providers.model_supports_instruct_label"), 45),
+          description: safeSelectOptionText(
+            localizer(locale, "commands.providers.model_supports_instruct_description"),
+            100,
+          ),
+          component: {
+            type: 22,
+            custom_id: buildProviderModelModalFieldId("supports-instruct", nonce),
+            min_values: 0,
+            max_values: 1,
+            required: false,
+            options: [
+              {
+                value: "supports-instruct",
+                label: safeSelectOptionText(
+                  localizer(locale, "commands.providers.model_supports_instruct_option"),
+                  100,
+                ),
+                description: safeSelectOptionText(
+                  localizer(locale, "commands.providers.model_supports_instruct_option_description"),
+                  100,
+                ),
+                default: speech.settings.supportsInstruct,
+              },
+            ],
+          },
+        },
+      );
   }
   if (
     entryKind === "endpoint" &&
@@ -906,8 +980,6 @@ export function buildProviderModelModal(
       },
     });
   }
-  // The caller omits `image` when nothing would store the declaration: a curated provider whose image
-  // path never consults these flags, such as NovelAI's own tool.
   if (capability === "image" && defaults?.image) {
     if (entryKind === "endpoint" && defaults.apiStyle === "openai-compatible") {
       components.push({

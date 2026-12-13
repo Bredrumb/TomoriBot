@@ -5,11 +5,8 @@ import {
   type HumanizerSettings,
   type HumanizerToggle,
 } from "@/constants/humanizer";
-import type { CheckboxGroupOption, RadioGroupOption } from "@/types/discord/modal";
+import type { CheckboxGroupOption } from "@/types/discord/modal";
 import { localizer } from "@/utils/text/localizer";
-
-export const HUMANIZER_INHERIT_VALUE = "inherit";
-export const HUMANIZER_CUSTOM_VALUE = "custom";
 
 const HUMANIZER_CHECKBOX_GROUPS = ["streaming", "requires_streaming", "other"] as const;
 export type HumanizerCheckboxGroup = (typeof HUMANIZER_CHECKBOX_GROUPS)[number];
@@ -97,23 +94,6 @@ export function readHumanizerCheckboxGroups(
     for (const value of values) checked.add(value);
   }
   return Object.fromEntries(HUMANIZER_TOGGLES.map((toggle) => [toggle, checked.has(toggle)])) as HumanizerSettings;
-}
-
-export function createHumanizerSourceOptions(locale: string, inherits: boolean): RadioGroupOption[] {
-  return [
-    {
-      value: HUMANIZER_INHERIT_VALUE,
-      label: localizer(locale, "commands.config.humanizer.choice_inherit"),
-      description: localizer(locale, "commands.config.humanizer.desc_inherit"),
-      default: inherits,
-    },
-    {
-      value: HUMANIZER_CUSTOM_VALUE,
-      label: localizer(locale, "commands.config.humanizer.choice_custom"),
-      description: localizer(locale, "commands.config.humanizer.desc_custom"),
-      default: !inherits,
-    },
-  ];
 }
 
 export function formatHumanizerSummary(locale: string, settings: HumanizerSettings | null): string {

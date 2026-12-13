@@ -21,6 +21,7 @@ import { type PersonaPostContext, recordPersonaDelivery, sendPersonaPost } from 
 import { resolveAuthoringWebhook } from "@/utils/discord/webhook/fallback";
 import { attachTextDisplayModalCollector, buildTextDisplayModalRow } from "./textDisplayModal";
 import { withStatusCircle } from "./ui/statusTitle";
+import { logDiscordErrorNotice } from "@/utils/discord/ui/errorNotice";
 import { resolveFooterLines } from "./ui/noticeFooter";
 import type { StandardEmbedOptions, SummaryEmbedOptions, TranslationEmbedOptions } from "../../types/discord/embed";
 import { TRANSLATOR_COLORS, TranslationProvider } from "../../types/discord/embed";
@@ -235,6 +236,7 @@ export async function sendStandardEmbed(
     });
   }
 
+  logDiscordErrorNotice(locale, options, { channelDiscId: channel.id });
   if (!sentMessage) return;
   const deliveredMessage = sentMessage;
 
@@ -297,9 +299,12 @@ export function prepareEmbedModalButtons(
         attachTextDisplayModalCollector({
           message,
           customId: ERROR_DETAIL_BUTTON_ID,
-          render: (viewerLocale) => ({
+          render: (viewerLocale, viewer) => ({
             title: localizer(viewerLocale, "genai.error_detail.title"),
-            content: restrictedDetail.content,
+            content:
+              typeof restrictedDetail.content === "function"
+                ? restrictedDetail.content(viewerLocale, viewer)
+                : restrictedDetail.content,
           }),
           timeoutMs: TIP_BUTTON_TIMEOUT_MS,
           logLabel: `${logLabel} detail`,

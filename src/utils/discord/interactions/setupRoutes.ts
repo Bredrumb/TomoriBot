@@ -116,7 +116,7 @@ import { escapeDiscordMarkdown } from "@/utils/text/discordMarkdown";
 import { recordPanelActionStat } from "@/utils/stats/panelActionMetrics";
 import { containsCredential, log, ColorCode } from "@/utils/misc/logger";
 import { replyInfoEmbed, replySummaryEmbed } from "@/utils/discord/interactionHelper";
-import { buildPanelReceiptMessage, replyPanelReceipt } from "@/utils/discord/ui/panel";
+import { editPanelReceipt, replyPanelReceipt } from "@/utils/discord/ui/panel";
 
 function parseNumCtxField(value: string | undefined): number | null {
   if (!value) return null;
@@ -1189,13 +1189,12 @@ export async function startSetupWizard(
     : !interaction.guildId || (interaction.memberPermissions?.has(PermissionsBitField.Flags.ManageGuild) ?? false);
 
   if (!isAuthorized) {
-    await interaction.editReply(
-      buildPanelReceiptMessage({
-        tone: "error",
-        heading: localizer(locale, "commands.config.panel.denied_heading"),
-        detail: localizer(locale, "commands.setup.wizard.permission_denied"),
-      }),
-    );
+    await editPanelReceipt(interaction, {
+      tone: "error",
+      reason: "setup_permission_denied",
+      heading: localizer(locale, "commands.config.panel.denied_heading"),
+      detail: localizer(locale, "commands.setup.wizard.permission_denied"),
+    });
     return;
   }
 

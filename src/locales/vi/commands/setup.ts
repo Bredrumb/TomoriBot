@@ -98,9 +98,13 @@ Hãy thử {model_text_command} để chỉ định model đang hoạt động, 
       settings_system_prompt_description: `Chọn hướng dẫn cơ bản cho các phản hồi.`,
       settings_system_prompt_placeholder: `Chọn system prompt mặc định...`,
       settings_features_label: `Tính năng tùy chọn`,
-      settings_features_description: `Bỏ chọn các tính năng bạn không muốn. Bạn có thể thay đổi sau trong /config.`,
+      settings_features_description: `Chọn các tính năng bạn muốn bật. Bạn có thể thay đổi sau trong /config.`,
       settings_features_invalid: `Lựa chọn tính năng không hợp lệ. Vui lòng mở lại Cài đặt ban đầu và thử lại.`,
       settings_features: {
+        response_drafting: {
+          label: `Duyệt phản hồi`,
+          description: `Duyệt từng phản hồi trước khi gửi. Mỗi lần duyệt tốn thêm thời gian và token.`,
+        },
         expressions: {
           label: `Dùng biểu cảm`,
           description: `Dùng emoji trong câu trả lời, thả biểu cảm emoji vào tin nhắn và gửi sticker máy chủ.`,

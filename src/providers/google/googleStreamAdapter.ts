@@ -334,12 +334,13 @@ export class GoogleStreamAdapter extends BaseStreamAdapter {
     };
     context.requestDiagnostics = diagnostics;
     try {
-      const stream = await generateGeminiStreamWithMediaFallback(
+      const stream = generateGeminiStreamWithMediaFallback(
         genAI,
         { model: config.model, contents: finalContents, config: requestConfig },
         {
           adapterName: "GoogleStreamAdapter",
           provider: "google",
+          apiKey: config.apiKey,
           channelId: context.channel.id,
           onFallback: (contents, removed, media) => {
             diagnostics.lastTurn = summarizeLastTurn(contents);
@@ -1011,6 +1012,7 @@ export class GoogleStreamAdapter extends BaseStreamAdapter {
                 } else {
                   geminiParts.push({
                     text: buildGifToolHint({
+                      mediaId: part.mediaId,
                       messageId: item.messageId,
                       messageIdMap,
                       subject: "a GIF",

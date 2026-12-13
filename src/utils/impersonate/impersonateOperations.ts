@@ -2,7 +2,9 @@ import type { ChatInputCommandInteraction, Client } from "discord.js";
 import { MessageFlags, EmbedBuilder, PermissionFlagsBits } from "discord.js";
 import { localizer } from "@/utils/text/localizer";
 import { ColorCode, log } from "@/utils/misc/logger";
+import { createStandardEmbed } from "@/utils/discord/embedHelper";
 import { replyInfoEmbed } from "@/utils/discord/ui/embeds";
+import { logDiscordErrorNotice } from "@/utils/discord/ui/errorNotice";
 import { personaRepository } from "@/utils/db/repositories";
 import { getOrCreateWebhook } from "@/utils/discord/webhook/lifecycle";
 import { resolvePersonaWebhookIdentity } from "@/utils/discord/webhook/identity";
@@ -516,6 +518,7 @@ export async function executeUserImpersonation(
       message: latestMessage,
       isFromQueue: false,
       isManuallyTriggered: true,
+      restartsPersonaChain: true,
       isPersonaJob: false,
       isUserImpersonation: true,
       impersonatedUserId,
@@ -562,25 +565,19 @@ export async function executeUserImpersonation(
     if (interaction.deferred || interaction.replied) {
       const isTimeoutError = error instanceof Error && /timed?\s*out|timeout/i.test(error.message);
       const isSkippedError = error instanceof UserImpersonationGenerationSkippedError;
-      const description = isTimeoutError
-        ? localizer(locale, "genai.error_stream_timeout_description")
+      const descriptionKey = isTimeoutError
+        ? "genai.error_stream_timeout_description"
         : isSkippedError
-          ? localizer(locale, "commands.impersonate.user_generation_skipped_description")
+          ? "commands.impersonate.user_generation_skipped_description"
           : // The error text can carry a provider response; the full error is logged above.
-            localizer(locale, "general.errors.generic_error_description");
-      const errorEmbed = new EmbedBuilder()
-        .setTitle(
-          localizedStatusTitle(
-            locale,
-            isTimeoutError ? "genai.error_stream_timeout_title" : "genai.generic_error_title",
-            ColorCode.ERROR,
-          ),
-        )
-        .setDescription(description)
-        .setColor(ColorCode.ERROR);
-      await interaction.editReply({
-        embeds: [errorEmbed],
-      });
+            "general.errors.generic_error_description";
+      const options = {
+        titleKey: isTimeoutError ? "genai.error_stream_timeout_title" : "genai.generic_error_title",
+        descriptionKey,
+        color: ColorCode.ERROR,
+      };
+      await interaction.editReply({ embeds: [createStandardEmbed(locale, options)] });
+      logDiscordErrorNotice(locale, options, { interactionId: interaction.id });
     }
   }
 }

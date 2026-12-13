@@ -206,5 +206,5 @@ and fonts bundled locally. Keep a plain-language explanation beside each equatio
 ## Prose
 
 Run `bun run audit-comments --docs <file>` on pages you write. It applies the calibrated slop-guard
-rules and the plain-word patterns from the `lint-prose` skill (`.agents/skills/lint-prose/SKILL.md`),
+rules and the repository patterns from the `lint-prose` skill (`.agents/skills/lint-prose/SKILL.md`),
 which lists the full rules. It is an on-demand check and not part of CI.

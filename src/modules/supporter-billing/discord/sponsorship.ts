@@ -24,7 +24,7 @@ import { invalidateTomoriStateCache } from "@/utils/cache/tomoriStateCacheStore"
 import { getCachedTomoriState } from "@/utils/cache/tomoriStateCache";
 import { getCachedUserRow } from "@/utils/cache/userCache";
 import { replyInfoEmbed } from "@/utils/discord/ui/embeds";
-import { configRepository, llmModelRepo, llmProviderRepo } from "@/utils/db/repositories";
+import { configRepository, imageModelRepo, llmModelRepo, llmProviderRepo } from "@/utils/db/repositories";
 import type { TomoriState } from "@/types/db/schema";
 import { SupporterRequestDeniedError } from "@/modules/supporter-billing/runtime/funding";
 import { validateSupporterModelRegistration } from "@/modules/supporter-billing/runtime/managedProvider";
@@ -226,6 +226,28 @@ async function selectSupporterDefault(
       ? { kind: "personal" as const, ownerId: target.userId }
       : { kind: "server" as const, ownerId: target.serverId };
   if (capability === "vision") return await selectSupporterVisionDefault(target, registryScope, codename);
+  if (capability === "image") {
+    try {
+      await validateSupporterModelRegistration({
+        scope:
+          target.kind === "personal"
+            ? { kind: "personal", userId: target.userId }
+            : { kind: "server", serverId: target.serverId },
+        capability,
+        modelCodename: codename,
+      });
+    } catch (error) {
+      if (error instanceof SupporterRequestDeniedError) return false;
+      throw error;
+    }
+    const registered = await registerOpenRouterModelForScope(registryScope, capability, codename);
+    if (registered.status === "invalid_model" || registered.status === "write_failed") return false;
+    await imageModelRepo.enableDefault(registryScope, {
+      provider: SUPPORTER_PROVIDER_VALUE,
+      modelId: registered.model.modelId,
+    });
+    return true;
+  }
   if (capability === "embedding") {
     const registered = await registerOpenRouterModelForScope(registryScope, "embedding", codename);
     if (registered.status === "invalid_model" || registered.status === "write_failed") return false;

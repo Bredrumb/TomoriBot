@@ -8,7 +8,7 @@ sidebar:
 
 TomoriBot可以透過你自己的[ComfyUI](https://github.com/comfyanonymous/ComfyUI)執行個體生成圖片與影片。它透過提交一份代入你的提示詞與尺寸的API格式工作流來驅動ComfyUI，接著輪詢ComfyUI的`/history`端點，直到輸出就緒。
 
-本指南涵蓋安裝、執行ComfyUI並註冊它。若要撰寫或編輯與TomoriBot相容的工作流（包含`{TOMORI_*}`佔位符），請使用GitHub上的[工作流README](https://github.com/Bredrumb/TomoriBot/tree/main/assets/comfyui-workflows)。
+若要撰寫或編輯與TomoriBot相容的工作流（包含`{TOMORI_*}`佔位符），請使用GitHub上的[工作流README](https://github.com/Bredrumb/TomoriBot/tree/main/assets/comfyui-workflows)。
 
 :::note[不需要環境變數]
 ComfyUI透過Discord斜線指令註冊，並加密儲存在資料庫中。請參閱[本機端點中心](/self-hosting/local-endpoints/)。
@@ -66,20 +66,22 @@ curl http://127.0.0.1:8188/system_stats
 
 ## 3.在Discord中註冊
 
-執行`/providers`（或`/personal providers`），選擇`+ 新增自訂端點`，並輸入：
+執行`/providers`或`/personal providers`，然後選擇`+ 新增自訂端點`。
 
 | 欄位 | ComfyUI的值 |
 |-------|-------------------|
-| `endpoint_label` | 你自訂的名稱，例如`home-comfy` |
-| API相容性 | `ComfyUI` |
-| `endpoint_url` | 同機bot：`http://127.0.0.1:8188`；生產環境通道：`https://engine.example.com`（根路徑，不含`/v1`） |
-| `auth_token` | 除非你的端點閘道需要用戶端金鑰，否則請留空 |
+| `端點標籤` | 你自訂的名稱，例如`home-comfy` |
+| `端點 URL` | 同機使用`http://127.0.0.1:8188`，或填寫你的通道URL，例如`https://engine.example.com`。請勿加上`/v1`。 |
+| `API 相容性` | `ComfyUI` |
+| `驗證權杖` | 除非你的端點閘道需要用戶端金鑰，否則請留空 |
 
-儲存連線後，選取該連線並從模型下拉選單中選擇`+ 新增圖片模型`或`+ 新增影片模型`。輸入檢查點的確切代號，並將步驟2下載的工作流`.json`上傳到`ComfyUI 工作流`中。模型功能必須與工作流相符（圖片工作流對應`圖片`，影片工作流對應`影片`）。
+選取已儲存的連線，並依照你的工作流選擇`+ 新增圖片模型`或`+ 新增影片模型`。輸入檢查點的確切代號，並將步驟2的`.json`工作流上傳到`ComfyUI 工作流`中。
+
+如果是圖片工作流，請填寫`用途／描述`，讓Tomori知道何時該選用這個工作流。例如，你可以把Anima turbo描述為「快速動漫草圖與服裝編輯」，把Anima detailed描述為「具備精細臉部與手部細節的成品動漫肖像」。
 
 對於Anima工作流，請在`圖片功能`底下勾選`文字生圖`、`參考圖片`與`局部重繪`。`參考圖片`可讓Tomori依據使用者或人格的角色參考圖片進行繪製。
 
-新增模型會自動讓它成為使用中的`圖片`／`影片`模型。直接在聊天中向Tomori提出請求即可觸發生成。若因某種原因未處於使用中狀態，請執行`/config` > `模型` > `切換模型`並選取你已註冊的ComfyUI端點。
+若是伺服器連線請開啟`/config`，若是個人連線請開啟`/personal config`。在`模型` > `切換模型` > `變更可用的圖片模型`底下，勾選每個可供Tomori在聊天中選用的工作流。若要測試特定工作流，請在`/generate image`中選取它的模型。新增的影片模型會自動啟用。
 
 ## 疑難排解
 

@@ -403,6 +403,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("subscription capability ownership", () => 
         client,
         message,
         channel,
+        locale: "en-US",
         simplifiedMessages: [],
         contextItems: [],
         streamingContext: {},

@@ -133,6 +133,7 @@ export default {
       "ollama-native": `Ollama`,
       comfyui: `ComfyUI`,
       "tts-clone": `Sao chép TTS`,
+      "breeze-tts-2": "Breeze TTS 2 (C++)",
       "openai-compatible-transcription": `Chép lời tương thích OpenAI`,
     },
     api_style_descriptions: {
@@ -142,6 +143,8 @@ export default {
       "ollama-native": `Dùng thư mục gốc Ollama thuần, chẳng hạn như http://localhost:11434.`,
       comfyui: `Dùng thư mục gốc ComfyUI, chẳng hạn như http://localhost:8188.`,
       "tts-clone": `Dùng gốc máy chủ TTS; /synthesize sẽ được tự động thêm vào.`,
+      "breeze-tts-2":
+        "Dùng URL gốc của breeze-server để sao chép, thiết kế giọng đọc và chèn thẻ biểu cảm vào lời thoại.",
       "openai-compatible-transcription": `Dùng gốc máy chủ; /v1/audio/transcriptions sẽ được tự động thêm vào.`,
     },
     endpoint_added: `Đã thêm endpoint tùy chỉnh`,
@@ -199,6 +202,26 @@ export default {
     },
     model_compat_label: `Tương thích Chat Completion`,
     model_compat_description: `Điều chỉnh định dạng và giao thức cho backend nghiêm ngặt. Để tắt trừ khi thật sự cần.`,
+    model_image_purpose_label: "Mục đích/mô tả",
+    model_image_purpose_description:
+      "Cho bot biết khi nào nên chọn model này. Model trò chuyện sẽ nhận được nội dung này.",
+    model_image_purpose_example: "Dùng để chỉnh sửa ảnh mà vẫn giữ nguyên khuôn mặt và trang phục.",
+    model_image_saved:
+      "Đã lưu {model}. Vào mục Model trong phần cấu hình để chọn các model mà bot được phép dùng để tạo ảnh.",
+    model_image_credential:
+      "Xóa mọi khóa API khỏi tên và mục đích của model. Chỉ nhập khóa vào trường khóa API của nhà cung cấp.",
+    model_text_request_format_label: `Định dạng yêu cầu văn bản`,
+    model_text_request_format_description: `Chọn API model này chấp nhận. Tương thích Chat Completion chỉ áp dụng cho Chat Completions.`,
+    model_text_request_format_invalid: `Hãy chọn Định dạng yêu cầu văn bản hợp lệ cho model và kết nối này.`,
+    text_request_formats: {
+      "chat-completions": `Chat Completions`,
+      responses: `Responses API`,
+    },
+    text_request_format_descriptions: {
+      "chat-completions": `Gửi tin nhắn tới /chat/completions (mặc định).`,
+      responses: `Gửi các mục đầu vào tới /responses. Hãy kiểm tra xem endpoint có hỗ trợ route này không.`,
+    },
+    text_route_unsupported: `Endpoint này đã từ chối {route} (HTTP {code}). Hãy kiểm tra URL cơ sở và Định dạng yêu cầu văn bản của model.`,
     model_image_request_format_label: `Định dạng yêu cầu hình ảnh`,
     model_image_request_format_description: `Khớp với định dạng API mà model hình ảnh này chấp nhận.`,
     image_request_formats: {

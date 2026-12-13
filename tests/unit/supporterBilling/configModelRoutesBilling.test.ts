@@ -15,6 +15,7 @@ import * as supporterFunding from "@/modules/supporter-billing/runtime/funding";
 import { configModelOperations } from "@/utils/discord/interactions/configModelOperations";
 import { loadConfigSwitchModelsView } from "@/utils/discord/interactions/configModelLoaders";
 import { initializeLocalizer } from "@/utils/text/localizer";
+import * as imageModels from "@/utils/provider/usableImageModels";
 
 beforeAll(async () => initializeLocalizer());
 useEnvSandbox(["RUN_ENV", "TOMORI_SUPPORTER_BILLING_ENABLED"]);
@@ -365,6 +366,7 @@ describe("config model subscription billing choices", () => {
     const speechEndpoints = spyOn(llmProviderRepo, "loadCustomEndpointsForServer").mockResolvedValue([]);
     const speechModels = spyOn(llmModelRepo, "loadAvailableSpeechModels").mockResolvedValue([]);
     const transcriptionModels = spyOn(llmModelRepo, "loadAvailableTranscriptionModels").mockResolvedValue([]);
+    const imageOptions = spyOn(imageModels, "loadImageModelOptions").mockResolvedValue([]);
     const channelOverrides = spyOn(llmOverrideRepo, "getAllChannelLlmOverridesForServer").mockResolvedValue([]);
     const personas = spyOn(tomoriStateCache, "getCachedAllPersonas").mockResolvedValue([] as unknown as TomoriState[]);
     const funding = spyOn(supporterFunding, "resolveSupporterFunding").mockResolvedValue({
@@ -394,6 +396,7 @@ describe("config model subscription billing choices", () => {
         speechEndpoints,
         speechModels,
         transcriptionModels,
+        imageOptions,
         channelOverrides,
         personas,
         funding,

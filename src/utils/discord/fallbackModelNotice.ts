@@ -1,5 +1,5 @@
 import type { ButtonInteraction } from "discord.js";
-import type { TextDisplayModalAccess } from "@/types/discord/embed";
+import type { RestrictedDetailModal, TextDisplayModalAccess } from "@/types/discord/embed";
 import type { LlmRow } from "@/types/db/schema";
 import type { ToolContext } from "@/types/tool/interfaces";
 import { truncateForEmbedDescription } from "@/utils/discord/embedHelper";
@@ -74,6 +74,12 @@ export function describeFallbackDetails(locale: string, notice: FallbackNotice):
   });
 }
 
+export function describeSilentFailure(locale: string, failures: FallbackNoticeAttempt[]): string {
+  return localizer(locale, "genai.silent_failure_description", {
+    failure_list: buildFailureList(locale, failures),
+  });
+}
+
 export function renderFallbackDetails(
   locale: string,
   notice: FallbackNotice,
@@ -86,7 +92,37 @@ export function renderFallbackDetails(
   ]
     .map((line) => `-# ${line}`)
     .join("\n");
-  const visible = notice.failures.flatMap((failure, index) =>
+  const budget = TEXT_DISPLAY_LIMIT - summary.length - footer.length - BLOCK_SEPARATOR.length;
+  return {
+    title: localizer(locale, "genai.fallback_used_title"),
+    content: [summary, ...renderVisibleFullErrors(locale, notice.failures, viewer, budget), footer].join(
+      BLOCK_SEPARATOR,
+    ),
+  };
+}
+
+export function buildFailureDetailModal(failures: FallbackNoticeAttempt[]): RestrictedDetailModal | undefined {
+  const accesses = failures.flatMap((failure) => (failure.fullError ? [failure.fullError.access] : []));
+  const lastAccess = accesses.at(-1);
+  if (!lastAccess) return undefined;
+  return {
+    content: (locale, viewer) =>
+      renderVisibleFullErrors(locale, failures, viewer, TEXT_DISPLAY_LIMIT).join(BLOCK_SEPARATOR),
+    access: {
+      canOpen: (viewer) => accesses.some((access) => access.canOpen(viewer)),
+      // A server route runs after any personal route, so the last failure's denial names the wider audience.
+      deniedKey: lastAccess.deniedKey,
+    },
+  };
+}
+
+function renderVisibleFullErrors(
+  locale: string,
+  failures: FallbackNoticeAttempt[],
+  viewer: ButtonInteraction,
+  budget: number,
+): string[] {
+  const visible = failures.flatMap((failure, index) =>
     failure.fullError?.access.canOpen(viewer)
       ? [
           {
@@ -99,14 +135,9 @@ export function renderFallbackDetails(
         ]
       : [],
   );
-  const budget = TEXT_DISPLAY_LIMIT - summary.length - footer.length - BLOCK_SEPARATOR.length;
-  return {
-    title: localizer(locale, "genai.fallback_used_title"),
-    content: [summary, ...buildFullErrorBlocks(visible, budget), footer].join(BLOCK_SEPARATOR),
-  };
+  return buildFullErrorBlocks(visible, budget);
 }
 
-// Short errors take only what they need so the rest of the shared modal budget goes to the longer ones.
 function buildFullErrorBlocks(errors: Array<{ heading: string; detail: string }>, budget: number): string[] {
   const sized = errors.map(({ heading, detail }) => {
     const full = formatProviderErrorDetail(detail);

@@ -629,6 +629,7 @@ describe("isConfigRouteAuthorized", () => {
   const personaOverridesRoutes: ConfigPanelRoute[] = [
     { action: "humanizer-open", locale: "en-US", personaId: 5 },
     { action: "humanizer-submit", locale: "en-US", personaId: 5, nonce: "nonce1234567" },
+    { action: "humanizer-clear", locale: "en-US", personaId: 5 },
     { action: "text-override-open", locale: "en-US", personaId: 5 },
     { action: "text-override-provider-select", locale: "en-US", personaId: 5 },
     { action: "text-override-model-select", locale: "en-US", personaId: 5, provider: "openrouter" },
@@ -784,15 +785,18 @@ describe("isConfigRouteAuthorized", () => {
     }
   });
 
-  it("authorizes provider-independent clear through the Models switch page", () => {
-    // The clear rides the switch page's provider select now, so that route carries its gate.
-    for (const capability of ["image", "nai-image"] as const) {
-      const route: ConfigPanelRoute = { action: "model-provider-select", locale: "en-US", capability };
+  it("limits image model selection to managers and DM owners", () => {
+    const routes: ConfigPanelRoute[] = [
+      { action: "image-models-open", locale: "en-US", start: 0 },
+      { action: "image-models-page", locale: "en-US", start: 1 },
+      { action: "image-models-submit", locale: "en-US", start: 0, fp: "abcd1234", nonce: "nonce1234567" },
+    ];
+    for (const route of routes) {
+      expect(MODELS_PAGE_BY_ROUTE[route.action]).toBe("switch");
       expect(isConfigRouteAuthorized(route, GUILD_MANAGER)).toBe(true);
       expect(isConfigRouteAuthorized(route, GUILD_MEMBER)).toBe(false);
       expect(isConfigRouteAuthorized(route, DM_OWNER)).toBe(true);
     }
-    expect(Object.keys(MODELS_PAGE_BY_ROUTE)).toContain("model-provider-select");
   });
 
   it("keeps the NovelAI preset selection manager-only and outside DM workspaces", () => {
@@ -954,6 +958,7 @@ describe("isConfigRouteAuthorized", () => {
       "context-note-submit",
       "humanizer-open",
       "humanizer-submit",
+      "humanizer-clear",
       "text-override-open",
       "text-override-provider-select",
       "text-override-model-select",

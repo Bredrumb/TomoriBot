@@ -1,9 +1,8 @@
 import type { TomoriState } from "@/types/db/schema";
-import { clearPersonaAppearances } from "@/utils/cache/personaAppearanceCacheStore";
 import { DatabaseUnavailableError } from "@/types/errors";
 import { TOMORI_STATE_CACHE_TTL_MS } from "@/constants/cacheTtl";
 import { personaRepository } from "@/utils/db/repositories";
-import { cache, lastDbError, invalidateTomoriStateCache } from "./tomoriStateCacheStore";
+import { cache, clearTomoriStateEntries, lastDbError, invalidateTomoriStateCache } from "./tomoriStateCacheStore";
 import { log } from "../misc/logger";
 
 // Kept as a re-export for existing callers; repositories must import tomoriStateCacheStore directly to avoid a
@@ -140,9 +139,7 @@ export async function getCachedTomoriState(serverDiscId: string): Promise<Tomori
 }
 
 export function clearTomoriStateCache(): void {
-  clearPersonaAppearances();
-  cache.clear();
-  lastDbError.clear();
+  clearTomoriStateEntries();
   cacheHits = 0;
   cacheMisses = 0;
 }

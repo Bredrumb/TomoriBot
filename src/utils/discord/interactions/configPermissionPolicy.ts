@@ -127,7 +127,8 @@ export function resolveConfigPageState(
     // Natural Nudges pages are omitted in DMs because every DM message already gets a reply.
     if (category === "persona" && (page === "triggers" || page === "nudges")) return "omitted";
     if (category === "plugins" && page === "natural-nudges") return "omitted";
-    if (category === "behavior") return page === "trigger" || page === "memory" ? "omitted" : "enabled";
+    if (category === "behavior")
+      return page === "trigger" || page === "trigger-access" || page === "memory" ? "omitted" : "enabled";
     if (category === "models") return page === "image" ? "omitted" : "enabled";
     return "enabled";
   }
@@ -303,6 +304,7 @@ export const PERSONA_OVERRIDES_ACTION_BY_ROUTE: Partial<
 > = {
   "humanizer-open": "humanizer",
   "humanizer-submit": "humanizer",
+  "humanizer-clear": "humanizer",
   "text-override-open": "text-override",
   "text-override-provider-select": "text-override",
   "text-override-model-select": "text-override",
@@ -665,6 +667,9 @@ export function resolveChannelsOverridesActionState(
 // Absorbed model handlers lack Manage Guild checks, so every route here must map to its owning page to keep
 // isConfigRouteAuthorized as their gate.
 export const MODELS_PAGE_BY_ROUTE: Partial<Record<ConfigPanelRoute["action"], ConfigPage>> = {
+  "image-models-open": "switch",
+  "image-models-submit": "switch",
+  "image-models-page": "switch",
   "model-provider-select": "switch",
   "model-modal-submit": "switch",
   "parameters-provider-select": "parameters",
@@ -691,6 +696,11 @@ export const MODELS_PAGE_BY_ROUTE: Partial<Record<ConfigPanelRoute["action"], Co
   "randomizer-set": "fallbacks",
   "image-tags-default-open": "image",
   "image-tags-default-submit": "image",
+  "image-style-select": "image",
+  "image-style-submit": "image",
+  "image-style-delete": "image",
+  "image-style-delete-select": "image",
+  "image-style-delete-confirm": "image",
   "nai-parameters-open": "image",
   "nai-parameters-submit": "image",
   "tts-parameters-open": "voices",

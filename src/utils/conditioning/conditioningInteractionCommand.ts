@@ -9,8 +9,7 @@ import type {
   TextChannel,
 } from "discord.js";
 import { MessageFlags, PermissionFlagsBits } from "discord.js";
-import { replyInfoEmbed } from "@/utils/discord/ui/embeds";
-import { createStandardEmbed } from "@/utils/discord/embedHelper";
+import { replyInfoEmbed, replyWithCommandError } from "@/utils/discord/ui/embeds";
 import { createUserImpersonationWebhook } from "@/utils/chat/webhookIdentity";
 import {
   isGuildMessageCommandChannel,
@@ -421,6 +420,7 @@ export function createConditioningInteractionCommand(
         message: interactionMessage,
         isFromQueue: false,
         isManuallyTriggered: true,
+        restartsPersonaChain: true,
         selectedPersonaId: selectedPersona.persona_id,
         conditioningInteraction: { actorType: "user", type, action: actionKey },
         injectedContextItems: [
@@ -454,20 +454,7 @@ export function createConditioningInteractionCommand(
       });
 
       try {
-        const errorOptions = {
-          titleKey: "general.errors.unknown_error_title",
-          descriptionKey: "general.errors.unknown_error_description",
-          color: ColorCode.ERROR,
-        };
-        // editReply would overwrite the public action embed when delivery fell back to the reply.
-        if (interaction.replied || interaction.deferred) {
-          await interaction.followUp({
-            embeds: [createStandardEmbed(locale, errorOptions)],
-            flags: MessageFlags.Ephemeral,
-          });
-        } else {
-          await replyInfoEmbed(interaction, locale, errorOptions);
-        }
+        await replyWithCommandError(interaction, locale);
       } catch (followUpError) {
         await log.error(`Failed to send error follow-up for ${type} ${actionKey} command`, followUpError, {
           errorType: `${type}_${actionKey}_command_error_followup`,

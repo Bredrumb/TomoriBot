@@ -119,6 +119,7 @@ export interface ProvidersRouteDependencies {
   ): Promise<void>;
   takeModelFlags(interactionId: string, nonce: string): string[] | undefined;
   takeImageSupports(interactionId: string, nonce: string): string[] | undefined;
+  takeTextRequestFormat(interactionId: string, nonce: string): string | undefined;
   takeImageRequestFormat(interactionId: string, nonce: string): string | undefined;
   takeCompatFlags(interactionId: string, nonce: string): string[] | undefined;
   takeVoiceMode(interactionId: string, nonce: string): string | undefined;
@@ -325,6 +326,7 @@ function modelReceipt(
   locale: string,
   result: SaveProviderModelResult,
   scopeKind: ProviderPanelScopeKind,
+  capability: ProviderPanelCapabilitySection["capability"],
 ): PanelReceipt {
   if (result.status === "success") {
     return {
@@ -335,7 +337,11 @@ function modelReceipt(
       ),
       detail: localizer(
         locale,
-        result.removed ? "commands.providers.decision_removed_detail" : "commands.providers.model_added_detail",
+        result.removed
+          ? "commands.providers.decision_removed_detail"
+          : capability === "image"
+            ? "commands.providers.model_image_saved"
+            : "commands.providers.model_added_detail",
         {
           model: result.codeName,
         },
@@ -353,8 +359,10 @@ function modelReceipt(
     };
   }
   const keys: Record<Exclude<SaveProviderModelResult["status"], "success" | "provider-denied">, string> = {
+    "invalid-text-format": "commands.providers.model_text_request_format_invalid",
     "invalid-model": "commands.providers.model_invalid",
-    "credential-in-model": "commands.providers.model_credential",
+    "credential-in-model":
+      capability === "image" ? "commands.providers.model_image_credential" : "commands.providers.model_credential",
     "unsupported-capability": "commands.providers.model_unsupported",
     "not-found": "commands.providers.model_not_found",
     "already-available": "commands.providers.model_already_available",
@@ -481,7 +489,7 @@ function speechModalDefaults(
 ): Pick<ProviderModelModalDefaults, "speech"> {
   if (capability !== "speech" || !section.apiStyle) return {};
 
-  return { speech: { settings: editing?.speechSettings ?? getDefaultSpeechEndpointSettings() } };
+  return { speech: { settings: editing?.speechSettings ?? getDefaultSpeechEndpointSettings(section.apiStyle) } };
 }
 
 function endpointEditContext(scope: LoadedProviderPanelScope, connectionId: number): EditEndpointModalContext | null {
@@ -650,6 +658,8 @@ export function createProvidersInteractionRoute(
       takeRawModalCheckboxGroupValues(interactionId, buildProviderModelModalFieldId("flags", nonce)),
     takeImageSupports: (interactionId, nonce) =>
       takeRawModalCheckboxGroupValues(interactionId, buildProviderModelModalFieldId("image-supports", nonce)),
+    takeTextRequestFormat: (interactionId, nonce) =>
+      takeRawModalSelectValue(interactionId, buildProviderModelModalFieldId("text-request-format", nonce)),
     takeImageRequestFormat: (interactionId, nonce) =>
       takeRawModalSelectValue(interactionId, buildProviderModelModalFieldId("image-request-format", nonce)),
     takeCompatFlags: (interactionId, nonce) =>
@@ -884,10 +894,13 @@ export function createProvidersInteractionRoute(
           selection.editingModelId,
           nonce,
           {
-            ...(route.entryKind === "endpoint" && (selection.capability === "image" || selection.capability === "video")
+            ...(route.entryKind === "endpoint" &&
+            (selection.capability === "image" || selection.capability === "video" || selection.capability === "text")
               ? { apiStyle: section.apiStyle }
               : {}),
             codeName: editing?.codeName,
+            imagePurpose: editing?.imagePurpose,
+            textRequestFormat: editing?.textRequestFormat,
             text: editing?.textSettings,
             decision: editing?.decisionSettings,
             ...imageModalDefaults(selection.capability, route.entryKind, route.entryKey, section, editing),
@@ -910,6 +923,8 @@ export function createProvidersInteractionRoute(
         route.action === "model-submit" ? (dependencies.takeModelFlags(interaction.id, route.nonce) ?? []) : [];
       const selectedImageSupports =
         route.action === "model-submit" ? dependencies.takeImageSupports(interaction.id, route.nonce) : undefined;
+      const selectedTextRequestFormat =
+        route.action === "model-submit" ? dependencies.takeTextRequestFormat(interaction.id, route.nonce) : undefined;
       const selectedImageRequestFormat =
         route.action === "model-submit" ? dependencies.takeImageRequestFormat(interaction.id, route.nonce) : undefined;
       const selectedCompatFlags =
@@ -1255,6 +1270,11 @@ export function createProvidersInteractionRoute(
               supportsAssistantPrefill: resolveCompatFlag("prefill", target?.textSettings?.supportsAssistantPrefill),
               verbatimToolCalling: resolveCompatFlag("verbatim-tools", target?.textSettings?.verbatimToolCalling),
               imageSupportValues: route.capability === "image" ? selectedImageSupports : undefined,
+              imagePurpose:
+                route.capability === "image"
+                  ? modal.fields.getTextInputValue(buildProviderModelModalFieldId("image-purpose", route.nonce)).trim()
+                  : undefined,
+              textRequestFormat: selectedTextRequestFormat,
               imageRequestFormat: route.capability === "image" ? selectedImageRequestFormat : undefined,
               speechVoiceMode: route.capability === "speech" ? selectedVoiceMode : undefined,
               speechScriptMarkup: route.capability === "speech" ? selectedScriptMarkup : undefined,
@@ -1277,7 +1297,7 @@ export function createProvidersInteractionRoute(
           nextScope,
           { kind: "entry", entryId },
           rangeForEntry(nextScope, entryId),
-          modelReceipt(route.locale, action.result, scope.scopeKind),
+          modelReceipt(route.locale, action.result, scope.scopeKind, route.capability),
         );
         return;
       }

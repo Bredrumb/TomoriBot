@@ -20,6 +20,7 @@ import type {
 } from "@/utils/discord/stPresetsPanelCatalog";
 import { normalizeTriggerWord } from "@/utils/text/triggerWords";
 import type { RandomTriggerRow } from "@/types/db/schema";
+import type { ImageStyleSnippet } from "@/types/imageStyleSnippet";
 import type { AddressingStyle } from "@/types/personaNaming";
 import { NOTICE_VERBOSITY_LEVELS, type NoticeVerbosity } from "@/constants/toolNotices";
 import {
@@ -44,7 +45,7 @@ type PersonaPage =
   | "voice"
   | "naming"
   | "nudges";
-type BehaviorPage = "general" | "trigger" | "experimental" | "notices" | "memory";
+type BehaviorPage = "general" | "trigger" | "trigger-access" | "experimental" | "notices" | "memory";
 type PluginsPage =
   | "response-drafting"
   | "natural-nudges"
@@ -73,7 +74,7 @@ export const CONFIG_PAGES_BY_CATEGORY: Record<ConfigCategory, readonly ConfigPag
     "overrides",
     "advanced",
   ],
-  behavior: ["general", "trigger", "notices", "experimental", "memory"],
+  behavior: ["general", "trigger", "trigger-access", "notices", "experimental", "memory"],
   plugins: [
     "available-tools",
     "context-additions",
@@ -286,8 +287,6 @@ export const CONFIG_MODEL_CAPABILITY_ORDER: readonly ConfigModelCapability[] = [
   "vision",
   "embedding",
   "decision",
-  "image",
-  "nai-image",
   "video",
   "tts-design",
   "tts-clone",
@@ -352,6 +351,13 @@ export const CONFIG_STOP_STRING_CAPACITY =
 export function computeStopStringFingerprint(serverId: number, stopStrings: readonly string[]): string {
   return createHash("sha256")
     .update(`config-stop-strings:${serverId}:${JSON.stringify(stopStrings)}`)
+    .digest("base64url")
+    .slice(0, 8);
+}
+
+export function computeImageStyleFingerprint(serverId: number, styles: readonly ImageStyleSnippet[]): string {
+  return createHash("sha256")
+    .update(`config-image-styles:${serverId}:${JSON.stringify(styles)}`)
     .digest("base64url")
     .slice(0, 8);
 }
@@ -496,6 +502,7 @@ export type ConfigPanelRoute =
   | { action: "context-note-submit"; locale: string; personaId: number; nonce: string }
   | { action: "humanizer-open"; locale: string; personaId: number }
   | { action: "humanizer-submit"; locale: string; personaId: number; nonce: string }
+  | { action: "humanizer-clear"; locale: string; personaId: number }
   | { action: "text-override-open"; locale: string; personaId: number }
   | { action: "text-override-provider-select"; locale: string; personaId: number }
   | { action: "text-override-model-select"; locale: string; personaId: number; provider: string }
@@ -520,6 +527,9 @@ export type ConfigPanelRoute =
   | { action: "sprite-import-open"; locale: string; personaId: number }
   | { action: "sprite-import-submit"; locale: string; personaId: number; nonce: string }
   | { action: "sprite-export"; locale: string; personaId: number }
+  | { action: "image-models-open"; locale: string; start: number }
+  | { action: "image-models-page"; locale: string; start: number }
+  | { action: "image-models-submit"; locale: string; start: number; fp: string; nonce: string }
   | { action: "model-provider-select"; locale: string; capability: ConfigModelCapability }
   | {
       action: "model-modal-submit";
@@ -552,6 +562,11 @@ export type ConfigPanelRoute =
   | { action: "randomizer-set"; locale: string; enabled: boolean }
   | { action: "image-tags-default-open"; locale: string; negative: boolean }
   | { action: "image-tags-default-submit"; locale: string; negative: boolean; nonce: string }
+  | { action: "image-style-select"; locale: string; fp: string }
+  | { action: "image-style-submit"; locale: string; index: number; fp: string; nonce: string }
+  | { action: "image-style-delete"; locale: string }
+  | { action: "image-style-delete-select"; locale: string; fp: string }
+  | { action: "image-style-delete-confirm"; locale: string; index: number; fp: string }
   | { action: "nai-parameters-open"; locale: string }
   | { action: "nai-parameters-submit"; locale: string; nonce: string }
   | { action: "tts-parameters-open"; locale: string }
@@ -1084,6 +1099,7 @@ export const CONFIG_ROUTE_CODECS: ConfigRouteCodecs = {
   "context-note-submit": { wireToken: "context-submit", fields: [personaIdField, nonceField] },
   "humanizer-open": { wireToken: "humanizer-open", fields: [personaIdField] },
   "humanizer-submit": { wireToken: "humanizer-submit", fields: [personaIdField, nonceField] },
+  "humanizer-clear": { wireToken: "humanizer-clear", fields: [personaIdField] },
   "text-override-open": { wireToken: "text-override-open", fields: [personaIdField] },
   "text-override-provider-select": { wireToken: "text-override-provider-select", fields: [personaIdField] },
   "text-override-model-select": {
@@ -1116,6 +1132,9 @@ export const CONFIG_ROUTE_CODECS: ConfigRouteCodecs = {
   "sprite-import-open": { wireToken: "sprite-import-open", fields: [personaIdField] },
   "sprite-import-submit": { wireToken: "sprite-import-sub", fields: [personaIdField, nonceField] },
   "sprite-export": { wireToken: "sprite-export", fields: [personaIdField] },
+  "image-models-open": { wireToken: "image-open", fields: [startField] },
+  "image-models-page": { wireToken: "image-page", fields: [startField] },
+  "image-models-submit": { wireToken: "image-submit", fields: [startField, fpField, nonceField] },
   "model-provider-select": { wireToken: "model-prov-select", fields: [capabilityField] },
   "model-modal-submit": { wireToken: "model-modal", fields: [capabilityField, providerField, nonceField] },
   "parameters-provider-select": { wireToken: "param-prov-select", fields: [] },
@@ -1142,6 +1161,11 @@ export const CONFIG_ROUTE_CODECS: ConfigRouteCodecs = {
   "randomizer-set": { wireToken: "randomizer-set", fields: [enabledField] },
   "image-tags-default-open": { wireToken: "img-tags-open", fields: [negativeField] },
   "image-tags-default-submit": { wireToken: "img-tags-sub", fields: [negativeField, nonceField] },
+  "image-style-select": { wireToken: "img-style", fields: [fpField] },
+  "image-style-submit": { wireToken: "img-style-save", fields: [indexField, fpField, nonceField] },
+  "image-style-delete": { wireToken: "img-style-delete", fields: [] },
+  "image-style-delete-select": { wireToken: "img-style-pick", fields: [fpField] },
+  "image-style-delete-confirm": { wireToken: "img-style-confirm", fields: [indexField, fpField] },
   "nai-parameters-open": { wireToken: "nai-params-open", fields: [] },
   "nai-parameters-submit": { wireToken: "nai-params-sub", fields: [nonceField] },
   "tts-parameters-open": { wireToken: "tts-params-open", fields: [] },

@@ -15,6 +15,7 @@ export default {
       missing_sample: `No voice sample is configured for this request.`,
       sample_read_failed: `The stored voice sample could not be read.`,
       script_too_long: `The voice script exceeds the selected speech model's length limit.`,
+      reference_transcript_required: `Breeze needs an exact transcript for the reference clip. Ask a server manager to add the sample again with its transcript and assign it to the persona.`,
       output_too_large: `The voice model's response exceeded the size limit.`,
       cancelled: `This tool request was cancelled.`,
       model_error: `The provider rejected the selected model for this tool request.`,
@@ -43,6 +44,9 @@ export default {
     fallback_used_full_error_heading: `{index}. Full error from {model}`,
     fallback_used_details_button: `Fallback Used`,
     fallback_used_personal_opt_out_footer: `Stop the server's model from covering your personal provider's failures in \`/personal config\` > Models > Fallbacks`,
+    silent_failure_title: `Automatic Reply Failed`,
+    silent_failure_description: `Every model failed, so nothing was posted. Automatic replies never show errors in their own channel, so the failures are listed here:
+{failure_list}`,
     markdown_table: {
       show_button: `Show Markdown`,
       source_expired_title: `Table Source Expired`,
@@ -140,8 +144,8 @@ export default {
       endpoint_not_allowed: `Switch to a public HTTPS endpoint with \`/providers\`, or ask whoever runs this host whether a local server can be allowed.`,
       endpoint_not_allowed_personal: `Switch to a public HTTPS endpoint with \`/personal providers\`, or ask whoever runs this host whether a local server can be allowed.`,
       verify_api_key_expiry: `NVIDIA NIM keys expire, and NVIDIA refuses an expired key with the same error as a mistyped one. Check its expiry on [build.nvidia.com](https://build.nvidia.com) and generate a new key if it has lapsed.`,
-      nvidia_register_free_model: `If this model keeps failing, NVIDIA may have retired it or its free queue may be backed up. Pick one it currently serves from [NVIDIA's free endpoints](https://build.nvidia.com/models?filters=nimType%3Anim_type_preview), copy its model ID (such as \`deepseek-ai/deepseek-v4.1-flash\`), then add it in \`/providers\` > NVIDIA NIM > **+ Add new Text Model**.`,
-      nvidia_register_free_model_personal: `If this model keeps failing, NVIDIA may have retired it or its free queue may be backed up. Pick one it currently serves from [NVIDIA's free endpoints](https://build.nvidia.com/models?filters=nimType%3Anim_type_preview), copy its model ID (such as \`deepseek-ai/deepseek-v4.1-flash\`), then add it in \`/personal providers\` > NVIDIA NIM > **+ Add new Text Model**.`,
+      nvidia_register_free_model: `If this model keeps failing, NVIDIA may have retired it or its free queue may be backed up. Pick one it currently serves from [NVIDIA's free endpoints](https://build.nvidia.com/models?filters=nimType%3Anim_type_preview), copy its model ID (such as \`nvidia/nemotron-3.5-super-vl-120b-a12b\`), then add it in \`/providers\` > NVIDIA NIM > **+ Add new Text Model**.`,
+      nvidia_register_free_model_personal: `If this model keeps failing, NVIDIA may have retired it or its free queue may be backed up. Pick one it currently serves from [NVIDIA's free endpoints](https://build.nvidia.com/models?filters=nimType%3Anim_type_preview), copy its model ID (such as \`nvidia/nemotron-3.5-super-vl-120b-a12b\`), then add it in \`/personal providers\` > NVIDIA NIM > **+ Add new Text Model**.`,
       google_free_tier_daily: `This API key used up Gemini's free requests for today. They reset at midnight Pacific time.`,
       google_free_tier_minute: `This API key is sending requests faster than Gemini's free plan allows. Wait a minute and try again.`,
       google_credential_type: `This looks like an OAuth or service account token. The \`google\` provider needs a plain API key from [Google AI Studio](https://aistudio.google.com/apikey); use the \`vertex\` provider for Google Cloud credentials.`,
@@ -239,6 +243,7 @@ The selected model requires allowing data for paid model training, but your Open
     },
     custom: {
       "402_default_message": `Your account with this endpoint has insufficient balance`,
+      "404_default_message": `Check that the model name matches an available model and that the base URL and Text Request Format match the endpoint.`,
       PRIVATE_NETWORK_BLOCKED_default_message: `This host does not allow requests to this endpoint's address.`,
       REDIRECT_CREDENTIALS_WITHHELD_default_message: `This endpoint redirected to a different address, so TomoriBot did not send its API key there. Whoever manages this endpoint in \`/providers\` can fix it by changing its URL to the final address the server redirects to.`,
       unknown_default_message: `An unexpected error occurred`,

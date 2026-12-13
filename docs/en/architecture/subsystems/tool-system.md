@@ -18,7 +18,7 @@ Filtering evaluates multiple layers:
 2. **Model capabilities:** The tool's `requiredModelCapabilities` must match active model flags in `ToolAvailabilityLlmState`.
 3. **Feature flags:** Tools requiring feature flags (`requiresFeatureFlag`) are evaluated against guild configuration via `configToFeatureFlags`.
 4. **Channel permissions:** Tools with `requiresPermissions` verify that the bot holds necessary Discord channel permissions (such as `SendMessages` or `UseExternalStickers`).
-5. **Backend slot availability:** Feature tools verify configured backend slots before admission. `generate_image` requires a standard diffusion model; `generate_image_nai` requires a NovelAI image slot; `generate_video` requires a video model slot; and `generate_voice_message` requires a saved persona source with a usable matching Design or Clone target for the triggering user.
+5. **Backend slot availability:** Assembly admits `generate_image` when at least one image model is usable. `generate_video` requires a video model slot. `generate_voice_message` requires a saved persona source with a usable matching Design or Clone target for the triggering user.
 6. **Streaming context filtering:** `applyStreamContextAvailability()` evaluates live-turn constraints (`isAvailableForContext`) before schema declaration. This removes tools whose turn eligibility has lapsed (such as per-turn deduplication flags) so unavailable tools are not advertised to the model.
 
 ## Dice rolling
@@ -48,7 +48,12 @@ Before provider serialization, tools pass through `assembleToolsForContext()` in
 - `web_search`: Narrows category enums to the active search backend. SearXNG exposes all categories; Brave exposes text, image, video, and news. With neither available, the schema advertises text search only, including on OpenRouter turns.
 - `manage_message` offers `pin`, `edit`, and `delete` with message management enabled. The emoji setting controls `react`, and queued reply turns suppress `reply`. Dispatch checks the selected action with refreshed settings. The handler checks Discord permissions and message ownership.
 - `manage_task` and `manage_long_term_memory` share `create`, `update`, and `delete` actions. Delete takes an ID and, for long-term memory, an explicit scope. Ordinary reminder delivery suppresses all task actions. Deliberate Tool Mode also suppresses task creation on self-task delivery.
-- `generate_image`: Prunes parameters to match active backend capabilities (text-to-image, reference image fields, and ComfyUI inpaint or outpaint controls). The optional `edit_mode` lists only the masked edits the active image backend can execute. The tool requires an explicit mode for edit controls and revalidates the resolved backend before generating.
+- `generate_image` lists the checked models available to the turn's credential owner. An explicit command selection pins one model. Each option is the model name, suffixed with `@<provider>` only when listed models share a name, or with the full selection key when that still collides. The schema includes a field when at least one listed model can use it. Masked edits also need an image in context. Dispatch reloads the choices, rebuilds the same names and checks the requested options against the selected model before calling a provider. The saved prompt selector `generate_image_nai` still tests for NovelAI availability and its macro expands to `generate_image`.
+- When the server has style snippets, `generate_image` offers their names and purposes through
+  `style_snippet`. Dispatch resolves the name against the current server list before reserving quota.
+  Both image pipelines expand the snippet in the provider request. History and prompt attachments
+  keep the scene and style name so later chat turns cannot recover the snippet from the saved prompt.
+- Image references share a size budget. The tool combines character and style requests for the same image before counting references. A host can set `IMAGE_REFERENCE_MAX_COUNT` to impose a count limit. Otherwise the selected endpoint sets the count limit. The tool rejects an oversized set so image numbers in the prompt still match the submitted images.
 - `generate_voice_message`: Resolves persona priority against independently inherited personal/server Design and Clone targets, then prunes markup and delivery controls for the selected target. Execution revalidates that source, target, and credential revision. Speech synthesis and delivery are shared with `/generate voice-message`; see [Voice System](/architecture/integrations/voice/).
 
 Assembly guards prevent the model from seeing unsupported parameters, while execution-time checks guard against stale configurations and crafted tool calls.
@@ -107,7 +112,7 @@ NovelAI inpainting reports the inpainting variant.
 
 Execution dispatch enforces the following rules:
 
-1. **Alias and opaque ID resolution:** Built-in aliases (`BUILTIN_TOOL_ALIASES`) resolve to canonical names. Opaque identifiers (`media_id`, `message_id`, `end_message_id`) resolve to Discord snowflakes via `MessageIdMap` before reaching tool code.
+1. **Alias and opaque ID resolution:** Built-in aliases (`BUILTIN_TOOL_ALIASES`) resolve to canonical names. Top-level media and message IDs resolve via `MessageIdMap` before dispatch. The image tool resolves nested IDs and selects the requested image within each message before downloading it.
 2. **Guild MCP dispatch:** Advertisement and dispatch use `getGuildMCPRouting()` for the actual workspace and exact enabled registration. Only explicit `url_fetcher` and `web_search` selections can replace their corresponding built-in family. `prose_linter` registrations are never routed; only Response Drafting's rule checker calls them. Dispatch checks the family's existing `web_search_enabled` switch again.
 3. **Built-in tool execution:** `executeBuiltInTool()` reuses the availability predicate for provider support, model capabilities, declared feature flags, live context, and declared bot permissions. Dispatch refreshes workspace feature switches before executing, including after asynchronous discovery. Unavailable or stale MCP configuration reads preserve unrelated built-ins and their aliases with those checks; remote calls and native fetch/search refuse because the current replacement selection cannot be verified. Tool code still owns target access, invoking-user authorization, quotas, and backend-specific validation. These checks preserve internal engine calls and do not create a new administrator restriction.
 4. **Execution history and redaction:** Parameters are sanitized via `redactToolParametersForStorage()` before recording in `ToolExecutionEvent` history.
@@ -131,6 +136,14 @@ Guilds manage remote MCP servers through `/config` > Plugins > MCP Servers (`src
 Selected remote fetch/search servers are administrator-trusted network runtimes. Where a discovered schema identifies a URL field, the bot checks that input through the existing fetch destination gate before calling the server. This preflight cannot control the server's DNS, redirects, subresources, or download bytes. The transport controls above govern the bot's connection to that server. The MCP registration panel explains this distinction before registration.
 
 ## Web tools and network security
+
+Minimal notices show a preview of the search query or the URL's origin and path. Fetch titles omit
+credentials, query strings, and fragments. Repeat reads include the page number. Guild MCP replacements
+use the same previews when they supply a string `query` or `url` for the selected tool family.
+
+On later turns, chat history includes visible search and webpage notices from Tomori as
+`[System: ...]` messages. They show what Tomori tried to look up. Only the tool result tells
+the model whether the lookup succeeded. Hidden notices stay out of the original channel's history.
 
 Web access tools enforce security boundaries before network dispatch:
 

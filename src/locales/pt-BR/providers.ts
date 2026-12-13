@@ -15,6 +15,9 @@ export default {
       missing_sample: `Nenhuma amostra de voz foi configurada para esta solicitação.`,
       sample_read_failed: `A amostra de voz armazenada não pôde ser lida.`,
       script_too_long: `O texto da voz excede o limite de comprimento do modelo de fala selecionado.`,
+      reference_transcript_required:
+        "O Breeze precisa da transcrição exata do áudio de referência. Peça a alguém com a permissão Gerenciar Servidor para adicionar a amostra de novo com a transcrição e atribuí-la à persona.",
+      output_too_large: `A resposta do modelo de voz excedeu o limite de tamanho.`,
       cancelled: `Esta solicitação de ferramenta foi cancelada.`,
       model_error: `O provedor rejeitou o modelo selecionado para esta solicitação de ferramenta.`,
       model_files_missing: `O servidor de geração não tem estes arquivos de modelo configurados instalados: {models}.`,
@@ -42,6 +45,9 @@ export default {
     fallback_used_full_error_heading: `{index}. Erro completo de {model}`,
     fallback_used_details_button: `Secundário Usado`,
     fallback_used_personal_opt_out_footer: `Impeça que o modelo do servidor cubra as falhas do seu provedor pessoal em \`/personal config\` > Modelos > Reservas`,
+    silent_failure_title: `Falha na Resposta Automática`,
+    silent_failure_description: `Todos os modelos falharam, portanto nada foi publicado. Respostas automáticas nunca mostram erros no próprio canal, então as falhas estão listadas aqui:
+{failure_list}`,
     markdown_table: {
       show_button: `Mostrar Markdown`,
       source_expired_title: `Origem da tabela expirada`,
@@ -138,8 +144,8 @@ export default {
       endpoint_not_allowed: `Mude para um endpoint HTTPS público com \`/providers\`, ou pergunte a quem administra este host se um servidor local pode ser permitido.`,
       endpoint_not_allowed_personal: `Mude para um endpoint HTTPS público com \`/personal providers\`, ou pergunte a quem administra este host se um servidor local pode ser permitido.`,
       verify_api_key_expiry: `As chaves do NVIDIA NIM expiram, e a NVIDIA recusa uma chave expirada com o mesmo erro de uma chave digitada errado. Confira a validade em [build.nvidia.com](https://build.nvidia.com) e gere uma nova chave se ela tiver vencido.`,
-      nvidia_register_free_model: `A NVIDIA aposenta modelos hospedados com frequência. Escolha um que ela esteja servindo no momento nos [endpoints gratuitos da NVIDIA](https://build.nvidia.com/models?filters=nimType%3Anim_type_preview), copie o ID do modelo (como \`deepseek-ai/deepseek-v4.1-flash\`) e depois adicione em \`/providers\` > NVIDIA NIM > **+ Adicionar novo Modelo de Texto**.`,
-      nvidia_register_free_model_personal: `A NVIDIA aposenta modelos hospedados com frequência. Escolha um que ela esteja servindo no momento nos [endpoints gratuitos da NVIDIA](https://build.nvidia.com/models?filters=nimType%3Anim_type_preview), copie o ID do modelo (como \`deepseek-ai/deepseek-v4.1-flash\`) e depois adicione em \`/personal providers\` > NVIDIA NIM > **+ Adicionar novo Modelo de Texto**.`,
+      nvidia_register_free_model: `Se este modelo continuar falhando, a NVIDIA pode tê-lo aposentado ou sua fila gratuita pode estar congestionada. Escolha um que ela esteja servindo no momento nos [endpoints gratuitos da NVIDIA](https://build.nvidia.com/models?filters=nimType%3Anim_type_preview), copie o ID do modelo (como \`nvidia/nemotron-3.5-super-vl-120b-a12b\`) e depois adicione em \`/providers\` > NVIDIA NIM > **+ Adicionar novo Modelo de Texto**.`,
+      nvidia_register_free_model_personal: `Se este modelo continuar falhando, a NVIDIA pode tê-lo aposentado ou sua fila gratuita pode estar congestionada. Escolha um que ela esteja servindo no momento nos [endpoints gratuitos da NVIDIA](https://build.nvidia.com/models?filters=nimType%3Anim_type_preview), copie o ID do modelo (como \`nvidia/nemotron-3.5-super-vl-120b-a12b\`) e depois adicione em \`/personal providers\` > NVIDIA NIM > **+ Adicionar novo Modelo de Texto**.`,
       google_free_tier_daily: `Esta chave de API esgotou as solicitações gratuitas do Gemini para hoje. Elas são redefinidas à meia-noite no Horário do Pacífico.`,
       google_free_tier_minute: `Esta chave de API está enviando solicitações mais rápido do que o plano gratuito do Gemini permite. Aguarde um minuto e tente novamente.`,
       google_credential_type: `Isso parece ser um token de conta de serviço ou OAuth. O provedor \`google\` precisa de uma chave de API simples do [Google AI Studio](https://aistudio.google.com/apikey); use o provedor \`vertex\` para credenciais do Google Cloud.`,
@@ -238,6 +244,7 @@ O modelo selecionado requer a permissão de dados para treinamento de modelo pag
     },
     custom: {
       "402_default_message": `Sua conta com este endpoint tem saldo insuficiente`,
+      "404_default_message": `Verifique se o nome do modelo corresponde a um modelo disponível e se a URL base e o Formato de Requisição de Texto correspondem ao endpoint.`,
       PRIVATE_NETWORK_BLOCKED_default_message: `Este host não permite solicitações para o endereço deste endpoint.`,
       REDIRECT_CREDENTIALS_WITHHELD_default_message: `Este endpoint redirecionou para um endereço diferente, por isso o TomoriBot não enviou sua chave de API para lá. Quem gerencia este endpoint em \`/providers\` pode corrigir isso alterando sua URL para o endereço final para o qual o servidor redireciona.`,
       unknown_default_message: `Ocorreu um erro inesperado`,

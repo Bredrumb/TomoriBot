@@ -1,15 +1,19 @@
 import { beforeAll, describe, expect, it, spyOn } from "bun:test";
-import { AttachmentBuilder, RESTJSONErrorCodes, type ModalSubmitInteraction } from "discord.js";
-import { replyInfoEmbed } from "@/utils/discord/ui/interactionCore";
-import { log } from "@/utils/misc/logger";
+import {
+  AttachmentBuilder,
+  MessageFlags,
+  RESTJSONErrorCodes,
+  type ChatInputCommandInteraction,
+  type ModalSubmitInteraction,
+} from "discord.js";
+import { replyInfoEmbed, replyWithCommandError } from "@/utils/discord/ui/interactionCore";
+import { ColorCode, log } from "@/utils/misc/logger";
 import { initializeLocalizer } from "@/utils/text/localizer";
 import { makeFakeInteraction } from "../../helpers/fakeInteraction";
 
-describe("replyInfoEmbed attachments", () => {
-  beforeAll(async () => {
-    await initializeLocalizer();
-  });
+beforeAll(initializeLocalizer);
 
+describe("replyInfoEmbed attachments", () => {
   it("uploads a recovery file with a deferred modal error reply", async () => {
     const file = new AttachmentBuilder(Buffer.from("prompt"), { name: "image_generation_input.txt" });
     let payload: unknown;
@@ -37,6 +41,19 @@ describe("replyInfoEmbed attachments", () => {
   });
 });
 
+it("logs a private command error without replacing an existing reply", async () => {
+  const { interaction, calls } = makeFakeInteraction({ replied: true });
+  const warnings = spyOn(log, "warn").mockImplementation(() => {});
+  try {
+    await replyWithCommandError(interaction as unknown as ChatInputCommandInteraction, "en-US");
+    expect(calls.map(({ method }) => method)).toEqual(["followUp"]);
+    expect(calls[0].args[0]).toMatchObject({ flags: MessageFlags.Ephemeral });
+    expect(warnings.mock.calls.filter((call) => call[2]?.errorType === "DiscordErrorNotice")).toHaveLength(1);
+  } finally {
+    warnings.mockRestore();
+  }
+});
+
 it("stops error embed delivery when Discord rejects the interaction token", async () => {
   const expired = Object.assign(new Error(), { code: RESTJSONErrorCodes.UnknownInteraction });
   const { interaction, calls } = makeFakeInteraction({
@@ -45,14 +62,68 @@ it("stops error embed delivery when Discord rejects the interaction token", asyn
     },
   });
   const errorSpy = spyOn(log, "error").mockResolvedValue(undefined);
+  const warnings = spyOn(log, "warn").mockImplementation(() => {});
   try {
     await replyInfoEmbed(interaction as unknown as ModalSubmitInteraction, "en-US", {
       titleKey: "general.errors.unknown_error_title",
       descriptionKey: "general.errors.unknown_error_description",
+      color: ColorCode.ERROR,
     });
     expect(calls.map(({ method }) => method)).not.toContain("webhook.send");
     expect(errorSpy).not.toHaveBeenCalled();
+    expect(warnings.mock.calls.some((call) => call[2]?.errorType === "DiscordErrorNotice")).toBe(false);
   } finally {
+    warnings.mockRestore();
     errorSpy.mockRestore();
+  }
+});
+
+it("retains one diagnostic after a fallback send without recording private embed content", async () => {
+  const { interaction, calls } = makeFakeInteraction({
+    deferred: true,
+    editReply: async () => {
+      throw new Error();
+    },
+  });
+  const warnings = spyOn(log, "warn").mockImplementation(() => {});
+  try {
+    const titleKey = "commands.generate.image.error_generation_failed_title";
+    const descriptionKey = "commands.generate.image.error_generation_failed_description";
+    await replyInfoEmbed(interaction as unknown as ModalSubmitInteraction, "en-US", {
+      titleKey,
+      descriptionKey,
+      descriptionVars: { error: "private-provider-response" },
+      files: [new AttachmentBuilder(Buffer.from("prompt"), { name: "private-prompt.txt" })],
+      color: ColorCode.ERROR,
+    });
+    expect(calls.map(({ method }) => method)).toContain("webhook.send");
+    const notices = warnings.mock.calls.filter((call) => call[2]?.errorType === "DiscordErrorNotice");
+    expect(notices).toHaveLength(1);
+    expect(notices[0]?.[2]?.metadata).toMatchObject({ titleKey, descriptionKey, interactionId: interaction.id });
+    expect(notices[0]?.[3]?.retain).toBe(true);
+    expect(JSON.stringify(notices)).not.toContain("private-");
+  } finally {
+    warnings.mockRestore();
+  }
+});
+
+it("keeps one delivered error when fetching its tip buttons fails", async () => {
+  const { interaction, calls } = makeFakeInteraction({
+    fetchReply: async () => {
+      throw new Error();
+    },
+  });
+  const warnings = spyOn(log, "warn").mockImplementation(() => {});
+  try {
+    await replyInfoEmbed(interaction as unknown as ModalSubmitInteraction, "en-US", {
+      titleKey: "genai.generic_error_title",
+      descriptionKey: "genai.stream.streaming_failed_description",
+      tipKeys: ["genai.tips.refresh_context"],
+      color: ColorCode.ERROR,
+    });
+    expect(calls.map(({ method }) => method)).toEqual(["reply"]);
+    expect(warnings.mock.calls.filter((call) => call[2]?.errorType === "DiscordErrorNotice")).toHaveLength(1);
+  } finally {
+    warnings.mockRestore();
   }
 });

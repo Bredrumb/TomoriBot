@@ -1,0 +1,1 @@
+-- Older readers accept arrays and re-encoding them would hide referenced models from cleanup.

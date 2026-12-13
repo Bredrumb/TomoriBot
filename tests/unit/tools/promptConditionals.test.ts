@@ -386,18 +386,20 @@ describe("prompt macro resolver condition integration", () => {
     expect(expanded).not.toMatch(/\n[^\S\n]*\n[^\S\n]*\n/);
   });
 
-  it("renders NovelAI image instructions only when its tool is available", async () => {
+  it("renders NovelAI instructions with the unified tool name when a NovelAI model is available", async () => {
     const preset = systemPromptSections
       .flatMap((section) => section.rows)
       .find((row) => row.name === "Default + Image Generation Expert");
-    const resolver = resolverForTools(["generate_image_nai"]);
+    const resolver = resolverForTools(["generate_image"]);
+    const available = await loadTools("google", TOOL_STATE);
+    available.builtInTools[0].parameters.properties.artist = { type: "string" };
 
     const expanded = await resolver.expand(preset?.promptText ?? "");
 
-    expect(expanded).toContain("`generate_image_nai`");
+    expect(expanded).not.toContain("generate_image_nai");
     expect(expanded).toContain("`spoken_text`");
     expect(expanded).toContain("`Text:`");
-    expect(expanded).not.toContain("`generate_image`");
+    expect(expanded).toContain("`generate_image`");
     expect(expanded).not.toContain("{{");
   });
 

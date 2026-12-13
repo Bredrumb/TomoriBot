@@ -26,7 +26,11 @@ import { getCachedChannelLlm } from "@/utils/cache/channelLlmCache";
 import { getCachedChannelPrompt } from "@/utils/cache/channelPromptCache";
 import { getCachedActivePreset } from "@/utils/cache/stPresetCache";
 import { getCachedBlacklistStatus, getCachedPrivacyLevel, getCachedUserRow } from "@/utils/cache/userCache";
-import { formatTargetEmbedForCompletion, formatTargetEmbedForContext } from "@/utils/chat/contextEmbeds";
+import {
+  formatTargetEmbedForCompletion,
+  formatTargetEmbedForContext,
+  webNoticeForContext,
+} from "@/utils/chat/contextEmbeds";
 import {
   appendComponentMediaFromMessage,
   appendDocumentAttachmentsFromMessage,
@@ -153,7 +157,7 @@ function getSnapshotRecentToolAffordanceNames(
         isSupportedImageAttachmentContentType(getEffectiveAttachmentContentType(attachment)),
       )
     ) {
-      toolNames.push("generate_image", "generate_image_nai");
+      toolNames.push("generate_image");
     }
 
     if (
@@ -173,7 +177,7 @@ function getSnapshotRecentToolAffordanceNames(
         componentVideoAttachments,
       );
       if (componentCounts.imageCount > 0) {
-        toolNames.push("generate_image", "generate_image_nai");
+        toolNames.push("generate_image");
       }
       if (componentCounts.videoCount > 0) {
         toolNames.push("generate_video");
@@ -313,8 +317,10 @@ async function fetchProviderTools(
       sees_youtube: activeLlm.sees_youtube,
       supports_structoutput: activeLlm.supports_structoutput,
     },
-    diffusion_model_id: persona.config.diffusion_model_id,
-    nai_diffusion_model_id: persona.config.nai_diffusion_model_id,
+    imageToolState: {
+      userId: userId ?? null,
+      hasImages: contextItems?.some((item) => item.mediaDescriptors?.some((media) => media.kind === "image")),
+    },
     video_model_id: persona.config.video_model_id,
     config: {
       emoji_usage_enabled: persona.config.emoji_usage_enabled,
@@ -394,6 +400,7 @@ export interface PromptInspection {
   capturedAt: string;
   contextItems: StructuredContextItem[];
   toolsData: Array<Record<string, unknown>> | null;
+  deliberateToolModeActive: boolean;
   mcpToolSchemaFraction: number;
   budget: ContextBudget | null;
   novelaiRequest?: PreparedNovelAIRequest;
@@ -552,6 +559,16 @@ export async function assemblePromptInspection(request: PromptInspectionRequest)
     let completionSpeaker: false | undefined;
     if (message.embeds.length > 0) {
       for (const embed of message.embeds) {
+        const webNotice = authorType === "persona" && webNoticeForContext(embed);
+        if (webNotice) {
+          embedTextSegments.push(webNotice);
+          completionSpeaker = false;
+          effectiveAuthorId = "system-embed";
+          authorName = "System";
+          authorType = "user";
+          personaName = null;
+          continue;
+        }
         const embedCheck = checkTargetEmbed(embed);
         if (embedCheck.isTarget && embed.description) {
           completionSegments.push(formatTargetEmbedForCompletion(embed.description, embedCheck.type));
@@ -886,6 +903,7 @@ export async function assemblePromptInspection(request: PromptInspectionRequest)
     contextItems: novelaiRequest?.contextItems ?? truncation?.truncated ?? resolvedContextItems,
     novelaiRequest,
     toolsData: tools?.data ?? null,
+    deliberateToolModeActive: snapshotToolFilter !== null,
     mcpToolSchemaFraction: tools?.mcpToolSchemaFraction ?? 0,
     budget: novelaiRequest
       ? {

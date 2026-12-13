@@ -31,7 +31,7 @@ facts and memories that each persona can hold, see [Memory](/features/knowledge/
 - `/persona import`: import a shared character card (Sillytavern, etc.) or a TomoriBot card as a Main persona or an Alter persona.
 - `/persona remove`: delete an alter persona.
 
-### Main and Alter Personas
+### Main and alter personas
 
 The **Main** persona is the bot's face in the server: the name and avatar in the member list, and the persona that answers when someone @mentions the bot directly. **Alter** personas let multiple characters coexist in one server:
 
@@ -93,7 +93,7 @@ members:
 - Personal overrides follow each user across servers; see
   [Personalization](/features/knowledge/personalization/).
 
-## Sprites (Emotion Avatars)
+## Sprites (emotion avatars)
 <!-- anchor: sprites-emotion-avatars -->
 
 Sprites are alternate avatars a persona switches to during conversation to reflect emotions
@@ -114,7 +114,7 @@ Manage sprites in `/config` > Persona > Sprites (requires Manage Server):
 The `Save as Identity` toggle displays the message author as `Label (Persona)` in Discord,
 useful for characters with multiple forms.
 
-## Per-Channel Persona Picks
+## Per-channel persona picks
 
 To choose which persona replies to you in a specific channel without changing server-wide
 settings, use Personal Spotlight; see

@@ -98,9 +98,13 @@ export default {
       settings_system_prompt_description: `选择回复的基础指令。`,
       settings_system_prompt_placeholder: `选择一个默认系统提示词...`,
       settings_features_label: `可选功能`,
-      settings_features_description: `取消勾选你不想要的功能。你之后随时可以在 /config 中修改。`,
+      settings_features_description: `勾选你想开启的功能。之后可以在 /config 中修改。`,
       settings_features_invalid: `这些功能选择无效。请重新打开初始设置并重试。`,
       settings_features: {
+        response_drafting: {
+          label: `回复起草`,
+          description: `每条回复都会在发送前接受审核。每次审核都要额外花时间，也会消耗更多词元。`,
+        },
         expressions: {
           label: `使用表情表达`,
           description: `在回复中使用表情符号，向消息添加表情反应，以及发送服务器贴纸。`,

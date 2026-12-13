@@ -13,7 +13,7 @@ The contributor `appendDialogueHistoryContext` in `src/utils/text/context/dialog
 flowchart TD
   hist["simplifiedMessageHistory"] --> win["Calculate media window & duplicate image indices"]
   win --> notes["Assemble active context notes<br/>(persona, channel, global, verbatim, reunion)"]
-  notes --> loop["For each message in history:<br/>1. Emit date spacer if day boundary crossed<br/>2. Emit active note if index matches note target depth<br/>3. Map role (user vs model) and sender metadata<br/>4. Attach capability-neutral mediaDescriptors (within window & image limits)<br/>5. Format text: author label (resolve) + content (preserve macros)<br/>6. Push item (tagged DIALOGUE_HISTORY)"]
+  notes --> loop["For each message in history:<br/>1. Emit date spacer if day boundary crossed<br/>2. Emit active note if index matches note target depth<br/>3. Map role (user vs model) and sender metadata<br/>4. Record media sources, indices and omissions in mediaDescriptors<br/>5. Format text: author label (resolve) + content (preserve macros)<br/>6. Push item (tagged DIALOGUE_HISTORY)"]
 ```
 
 ### Turn mapping and formatting
@@ -27,16 +27,13 @@ flowchart TD
   resolver, so the instruction to call `read_file` appears only when the turn exposes it; otherwise the
   hint says the contents are unavailable. The filename and media ID are filled in after expansion, so a
   filename is never parsed as a macro.
-- **Sticker hints**: a message carrying a sticker or custom expression gets a `[System: ...]` part
-  from `STICKER_HINT_TEMPLATE` that names it and `{sticker_tool}`, so the persona notices it can
-  answer in kind. Native stickers carry their name on the image attachment. History simplification
-  turns the bare sticker CDN link a persona webhook posts into that named image, so the persona never
-  sees its own sticker as a link to copy. Custom expressions are recognized from the sticker list's
-  expressions: stored media by its `expression-<id>` filename, link expressions by their exact link.
-  The native builder adds the hint only when the
-  [server sticker list](/architecture/pipelines/context-build/02-native-assembly/05-server-stickers/)
-  is in the prompt, which keeps it out of DMs, impersonation, and servers with nothing sendable.
-  Names fill in after macro expansion, so a sticker name is never parsed as a macro.
+- **Stickers** carry their name on the image attachment. History simplification converts a persona
+  webhook's bare sticker CDN link into that image so the persona never sees a link to copy.
+  For custom expressions, dialogue history matches stored images and videos by their
+  `expression-<id>` filename and shared links by exact URL. A link on its own gets no media ID.
+  Recognition requires the [server sticker list](/architecture/pipelines/context-build/02-native-assembly/05-server-stickers/)
+  in the prompt. The resolver expands the tool reminder before inserting sticker names so names
+  cannot trigger macros.
 - **Deterministic humanization**: When the Force Lowercase or Punctuation Splits toggle is on, model-role historical turns pass through `applyStableHumanizer`. It applies only the deterministic casing and semicolon normalization those toggles imply, never the randomized comma noise, preserving prefix stability for provider prompt caching.
 
 NovelAI reads the item's `completionText` projection. History simplification preserves original
@@ -46,14 +43,27 @@ narration free of a speaker label. Merging carries this projection alongside ord
 Other providers continue to use the annotated parts. NovelAI's fitter polishes and counts the
 projection separately; see [NovelAI limitations](/architecture/integrations/novelai/limitations/).
 
-### Media descriptor emission
+### Media hints
 
-Instead of adapting media to a specific model's vision capabilities during context build, this stage records capability-neutral `MediaDescriptor` objects:
+`appendDialogueHistoryContext` records a `MediaDescriptor` for each image or video. Each attachment
+keeps its source even when a reply includes both a quoted image and the sender's own sticker.
+The media ID identifies the message that tools can fetch. For forwards and cross-channel replies
+this can be the wrapper, so the ID alone cannot establish who sent an image.
 
-- **Media window**: Capped by `Math.min(memoryGuard.getMediaWindow(), configuredMessageFetchLimit)`.
-- **Rendered image limits**: Messages with counted images (attachments other than emojis or stickers) are limited to the most recent `MEDIA_IMAGE_MESSAGE_LIMIT` (default 3 messages). Images exceeding this limit emit a `[System: N image(s) omitted due to rendered-image limit]` note.
-- **Deduplication**: When an identical image appears multiple times within the window, earlier occurrences are omitted so only the latest occurrence renders.
-- **Per-attempt resolution**: Concrete adaptation runs later in `resolveMediaForModel` during each generation attempt. That stage determines whether a descriptor becomes provider image/video parts, a blind-model notice, or a notice that names `{image_analysis_tool}` only when that attempt's model and the turn's Deliberate Tool Mode allowlist expose it.
+Images from the same message share a media ID. `MessageIdMap` records their one-based indices before
+filtering. This lets `generate_image` find a selected upload after a message edit or reject the request
+if the upload disappeared.
+
+For each model attempt, `resolveMediaForModel` combines attribution, sticker names and visibility
+guidance into one hint. It labels grouped images next to their content and keeps the indices in the
+hint when the model cannot see them. Only tools available to the attempt and allowed by Deliberate
+Tool Mode appear in the hint. A persona's media and labels stay together in a user turn so providers
+that move assistant images cannot separate the labels from the images.
+
+The media window is the smaller of the memory guard's window and the configured message fetch limit.
+Within it, only the newest `MEDIA_IMAGE_MESSAGE_LIMIT` posts with counted images render those images
+(default 3). Native stickers and emojis do not count. Only the latest occurrence of a duplicate
+image renders. Omitted images retain their original references.
 
 ### Context note and spacer injection
 

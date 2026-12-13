@@ -1,8 +1,8 @@
 import type { OpenAICompatibleStreamChunk } from "@/providers/openaiCompatible/openaiCompatibleTypes";
 
-export async function* streamOpenAICompatibleSseChunks(
+export async function* streamOpenAICompatibleSseChunks<T = OpenAICompatibleStreamChunk>(
   response: Response,
-): AsyncGenerator<OpenAICompatibleStreamChunk, void, unknown> {
+): AsyncGenerator<T, void, unknown> {
   if (!response.body) {
     throw new Error("Response body is null");
   }
@@ -40,7 +40,7 @@ export async function* streamOpenAICompatibleSseChunks(
           continue;
         }
 
-        yield JSON.parse(data) as OpenAICompatibleStreamChunk;
+        yield JSON.parse(data) as T;
       }
     }
   } finally {

@@ -1,7 +1,7 @@
 import type { SlashCommandBuilder } from "discord.js";
 import type { ChatInputCommandInteraction, Client, Message } from "discord.js";
 import { DiscordAPIError, MessageFlags, PermissionFlagsBits, RESTJSONErrorCodes } from "discord.js";
-import { replyInfoEmbed } from "@/utils/discord/interactionHelper";
+import { replyInfoEmbed, replyWithCommandError } from "@/utils/discord/interactionHelper";
 import { handlePersonaAutocomplete } from "@/utils/discord/autocomplete/personaAutocomplete";
 import { sendCooldownDM } from "@/utils/discord/cooldownDM";
 import { ColorCode, log } from "@/utils/misc/logger";
@@ -359,6 +359,7 @@ export async function execute(
       message: passportMessage as Message,
       isFromQueue: false,
       isManuallyTriggered: true,
+      restartsPersonaChain: true,
       forceReason,
       reasoningQuery: forceReason ? manualPrompt : undefined,
       llmOverrideCodename,
@@ -395,16 +396,7 @@ export async function execute(
     });
 
     try {
-      await interaction.followUp({
-        embeds: [
-          createStandardEmbed(locale, {
-            titleKey: "general.errors.unknown_error_title",
-            descriptionKey: "general.errors.unknown_error_description",
-            color: ColorCode.ERROR,
-          }),
-        ],
-        flags: MessageFlags.Ephemeral,
-      });
+      await replyWithCommandError(interaction, locale);
     } catch (followUpError) {
       log.error("Failed to send error followup for respond command:", followUpError);
     }

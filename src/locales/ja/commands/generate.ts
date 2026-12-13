@@ -213,6 +213,11 @@ export default {
       synthesis_failed_description: `音声エンドポイントが音声を返しませんでした。エラー：{error}`,
       script_too_long_title: `セリフが長すぎます`,
       script_too_long_description: `この声はペルソナの説明と読み上げるセリフでプロンプトを共有しています。このメッセージのセリフを短くして、もう一度お試しください。`,
+      output_too_large_description: `音声モデルの応答がサイズ制限を超えました。セリフを短くするか、別の音声モデルをお試しください。`,
+      personal_endpoint_source_description:
+        "個人のBreezeエンドポイントを使うには、`voice_sample`に自分の音声を添付するか、`voice_design`に声の説明を入力してください。",
+      breeze_transcript_required_description:
+        "Breezeには参照音声の正確な書き起こしが必要です。音声をアップロードする場合は、ボイスメッセージのフォームに入力してください。保存済みのサンプルは書き起こしを添えて追加し直し、ペルソナに割り当ててください。",
       delivery_failed_title: `🔴 送信に失敗しました`,
       delivery_failed_description: `音声は生成されましたが、Discord がボイスメッセージを受け付けませんでした。もう一度お試しください。`,
       success_title: `🟢 ボイスメッセージを送信しました`,
@@ -233,6 +238,7 @@ export default {
         script_label: `ボイスメッセージ`,
         script_description: `実際に読み上げるセリフ。マークアップは発話ではなく話し方として扱われます`,
         script_placeholder_bracket_tags: `[happy] おはよう！[laughs] よく眠れた？`,
+        script_placeholder_breeze: "おはよう！[laugh] よく眠れた？",
         script_placeholder_emoji: `おはよう！😊 よく眠れた？`,
         script_placeholder_plain: `おはよう！よく眠れた？`,
         voice_source_label: `音声ソース`,
@@ -247,9 +253,13 @@ export default {
         source_elevenlabs_label: `ペルソナの ElevenLabs ボイスを使う`,
         direction_label: `話し方の指示（任意）`,
         direction_description: `音声設計ソースを選んだときだけ使われます。話し方を調整し、読み上げはされません`,
+        clone_direction_description: "「ささやくように」など、セリフの話し方を指定してください。",
         direction_placeholder: `例：眠そうに静かに、泣きそうに、明るくからかうように`,
         transcript_label: `参照用の書き起こし（任意）`,
+        transcript_required_label: "参照用の書き起こし",
         transcript_description: `アップロードした音声の内容。複製モデルの精度が上がります`,
+        breeze_transcript_description:
+          "Breezeで声を複製するため、アップロードした音声のセリフを一言一句そのまま入力してください。",
         transcript_placeholder: `例：おはよう！よく眠れた？`,
         expressiveness_label: `表現力`,
         expressiveness_description: `Chatterbox が読み上げに込める感情の強さ`,

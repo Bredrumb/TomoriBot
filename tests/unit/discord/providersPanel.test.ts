@@ -681,9 +681,11 @@ describe("providers panel rendering", () => {
 
   it("offers image capability checkboxes and gates inpainting on ComfyUI", () => {
     const comfyModal = buildProviderModelModal("en-US", "endpoint", "73", "image", null, "abcdefgh", {
+      apiStyle: "comfyui",
       image: { supports: { txt2img: true, img2img: true, inpaint: true, negative_prompt: false }, allowInpaint: true },
     });
     const genericModal = buildProviderModelModal("en-US", "endpoint", "73", "image", null, "abcdefgh", {
+      apiStyle: "openai-compatible",
       image: {
         supports: { txt2img: true, img2img: false, inpaint: false, negative_prompt: true },
         allowInpaint: false,
@@ -694,6 +696,11 @@ describe("providers panel rendering", () => {
       image: { supports: { txt2img: true, img2img: true, inpaint: false, negative_prompt: false }, allowInpaint: true },
     });
     const undeclarableModal = buildProviderModelModal("en-US", "provider", "novelai", "image", null, "abcdefgh");
+    for (const modal of [comfyModal, genericModal, curatedModal, undeclarableModal]) {
+      expect(modal.components.length).toBeLessThanOrEqual(5);
+      const purpose = modal.components.find((entry) => entry.component?.custom_id === "image-purpose_abcdefgh");
+      expect(purpose?.component).toMatchObject({ required: true, min_length: 1, max_length: 160 });
+    }
 
     const comfyField = comfyModal.components.find(
       (entry) => entry.component?.custom_id === "image-supports_abcdefgh",
@@ -737,6 +744,46 @@ describe("providers panel rendering", () => {
 
     // Nothing stores a declaration for a provider whose image path ignores it, so no section renders.
     expect(JSON.stringify(undeclarableModal)).not.toContain("image-supports_abcdefgh");
+  });
+
+  it("fits the required per-model text format after the context window in both scopes", () => {
+    expectForEveryLocale((locale) => {
+      for (const namespace of ["providers", PERSONAL_PROVIDERS_ROUTE_NAMESPACE] as const) {
+        for (const selected of [undefined, "responses"] as const) {
+          const modal = buildProviderModelModal(
+            locale,
+            "endpoint",
+            "73",
+            "text",
+            selected ? 42 : null,
+            "abcdefgh",
+            { apiStyle: "openai-compatible", textRequestFormat: selected },
+            namespace,
+          );
+          expect(validateRawModalLimits(modal).violations).toEqual([]);
+          expect(modal.components).toHaveLength(5);
+          const field = modal.components[2];
+          expect(field?.component).toMatchObject({
+            custom_id: "text-request-format_abcdefgh",
+            required: true,
+            type: 21,
+          });
+          expect(field?.component?.options?.map((option) => option.value)).toEqual(["chat-completions", "responses"]);
+          expect(field?.component?.options?.filter((option) => option.default).map((option) => option.value)).toEqual([
+            selected ?? "chat-completions",
+          ]);
+        }
+      }
+      for (const [kind, apiStyle] of [
+        ["endpoint", "ollama-native"],
+        ["provider", "openai-compatible"],
+      ] as const) {
+        const modal = buildProviderModelModal(locale, kind, "73", "text", null, "abcdefgh", { apiStyle });
+        expect(modal.components.some((field) => field.component?.custom_id === "text-request-format_abcdefgh")).toBe(
+          false,
+        );
+      }
+    });
   });
 
   it("offers localized image request formats only for custom OpenAI-compatible models", () => {

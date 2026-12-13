@@ -11,6 +11,8 @@ import {
 } from "@/utils/db/repositories";
 import { loadActiveEndpoint, setSpeechEndpointSelection } from "@/utils/db/repositories/SpeechRepository";
 import { resolveVoiceSourceCandidates } from "@/utils/speech/voiceSourceResolution";
+import { loadGenerationModelChoices, GenerationModelUnavailableError } from "@/utils/provider/generationModels";
+import { resolveSpeechTargets } from "@/utils/provider/speechEndpointResolver";
 import { DB_TESTS_AVAILABLE, executeTestSqlFile, setupTestDb, testSql } from "./setup/testDb";
 
 describe.skipIf(!DB_TESTS_AVAILABLE)("Server speech source selections", () => {
@@ -27,6 +29,8 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Server speech source selections", () => {
   const hostedDowngrade = path.join(process.cwd(), "src/db/migrations/102_hosted_speech_models.down.sql");
   const designMigration = path.join(process.cwd(), "src/db/migrations/109_openrouter_design_speech_models.sql");
   const decisionMigration = path.join(process.cwd(), "src/db/migrations/098_decision_models.sql");
+  const breezeMigration = path.join(process.cwd(), "src/db/migrations/157_breeze_speech_endpoints.sql");
+  const breezeDowngrade = path.join(process.cwd(), "src/db/migrations/157_breeze_speech_endpoints.down.sql");
 
   beforeAll(async () => {
     await setupTestDb();
@@ -47,6 +51,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Server speech source selections", () => {
   });
 
   afterAll(async () => {
+    await executeTestSqlFile(breezeMigration);
     await testSql.unsafe(reviseSpeechCredentials);
     await testSql`DELETE FROM servers WHERE server_disc_id IN (${serverDiscId}, ${otherDiscId})`;
   });
@@ -132,6 +137,51 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Server speech source selections", () => {
     `.execute(),
     ).rejects.toThrow();
     expect(await selections()).toEqual(before);
+  });
+
+  it("activates a server Breeze endpoint and restricts a personal registration to its owner's explicit selection", async () => {
+    await executeTestSqlFile(breezeMigration);
+    const [user] = await testSql`INSERT INTO users (user_disc_id) VALUES ('_speech_breeze_personal') RETURNING user_id`;
+    const userId: number = user.user_id;
+    try {
+      const connection = {
+        label: "Breeze",
+        capability: "speech",
+        apiStyle: "breeze-tts-2",
+        endpointUrl: "http://127.0.0.1:8137",
+        requiresAuth: false,
+      } as const;
+      const server = await llmProviderRepo.upsertCustomEndpoint({ ...connection, serverId });
+      const personal = await llmProviderRepo.upsertCustomEndpoint({ ...connection, userId });
+      if (!server?.custom_endpoint_id || !personal?.custom_endpoint_id) throw new Error("Missing Breeze fixtures");
+      expect(await setSpeechEndpointSelection(serverId, server.custom_endpoint_id)).toBe(true);
+      expect(await setSpeechEndpointSelection(serverId, personal.custom_endpoint_id)).toBe(false);
+      const defaults = await resolveSpeechTargets(serverId, userId);
+      expect(defaults.design?.endpoint?.custom_endpoint_id).toBe(server.custom_endpoint_id);
+      expect(defaults.clone?.endpoint?.custom_endpoint_id).toBe(server.custom_endpoint_id);
+
+      const choice = (await loadGenerationModelChoices(serverId, userId, "speech")).find(
+        (entry) => entry.modelId === personal.custom_endpoint_id && entry.kind === "speech-endpoint",
+      );
+      if (!choice) throw new Error("Personal Breeze choice unavailable");
+      const selected = await resolveSpeechTargets(serverId, userId, choice);
+      expect(selected.design?.owner).toEqual({ kind: "personal", ownerId: userId });
+      expect(selected.clone?.endpoint?.custom_endpoint_id).toBe(personal.custom_endpoint_id);
+      await expect(resolveSpeechTargets(serverId, undefined, choice)).rejects.toThrow(GenerationModelUnavailableError);
+
+      await expect(executeTestSqlFile(breezeDowngrade)).rejects.toThrow();
+      expect((await selections()).clone?.custom_endpoint_id).toBe(server.custom_endpoint_id);
+      expect(await setSpeechEndpointSelection(serverId, null, "design")).toBe(true);
+      expect(await setSpeechEndpointSelection(serverId, null, "clone")).toBe(true);
+      try {
+        await executeTestSqlFile(breezeDowngrade);
+      } finally {
+        await executeTestSqlFile(breezeMigration);
+      }
+      expect(await setSpeechEndpointSelection(serverId, server.custom_endpoint_id)).toBe(true);
+    } finally {
+      await testSql`DELETE FROM users WHERE user_id = ${userId}`;
+    }
   });
 
   it("clears only unsupported slots after mode edits, then clears references on endpoint and provider deletion", async () => {

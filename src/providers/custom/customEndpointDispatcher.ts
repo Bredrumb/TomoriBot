@@ -5,6 +5,7 @@ import { fetchUserRemoteUrl } from "@/utils/security/userRemoteFetch";
 import { getEndpointRemotePolicy } from "@/utils/security/remoteUrlSecurity";
 import {
   CustomImageChatCompletionsRequiredError,
+  IMAGE_EDIT_MAX_REFERENCES,
   readImageRequestFormat,
 } from "@/utils/provider/customImageEndpointSupport";
 import {
@@ -21,8 +22,6 @@ type GenerateCustomImageEndpointParams = Parameters<typeof generateComfyUiImageV
 const IMAGE_SHORT_EDGE_PIXELS = 1024;
 const IMAGE_MAX_EDGE_PIXELS = 2048;
 const IMAGE_SIZE_ALIGNMENT = 16;
-// Capped because OpenAI documents at most 16 images per /images/edits request, while IMAGE_REFERENCE_MAX_COUNT is unbounded.
-const IMAGE_EDIT_MAX_REFERENCES = 16;
 
 function formatImageSize(aspectRatio: string): string {
   const ratio = /^(\d+):(\d+)$/.exec(aspectRatio.trim());

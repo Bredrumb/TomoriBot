@@ -98,9 +98,13 @@ Tente {model_text_command} para atribuir um modelo funcional, ou {provider_add_c
       settings_system_prompt_description: `Escolha as instruções base para as respostas.`,
       settings_system_prompt_placeholder: `Escolha um prompt de sistema padrão...`,
       settings_features_label: `Recursos Opcionais`,
-      settings_features_description: `Desmarque os recursos que você não deseja. Você pode alterá-los mais tarde no /config.`,
+      settings_features_description: `Escolha os recursos que quer ativar. Você pode mudar essa escolha depois em /config.`,
       settings_features_invalid: `Essas seleções de recursos são inválidas. Reabra as Configurações Iniciais e tente novamente.`,
       settings_features: {
+        response_drafting: {
+          label: `Revisão de respostas`,
+          description: `Revisa cada resposta antes do envio. Cada revisão leva mais tempo e consome mais tokens.`,
+        },
         expressions: {
           label: `Usar Expressões`,
           description: `Usa emojis nas respostas, adiciona reações de emoji a mensagens e envia figurinhas do servidor.`,

@@ -51,32 +51,20 @@ describe("vision chat-completions transport coverage", () => {
   test("adds attribution only to OpenRouter requests and honors the opt-out setting", async () => {
     const image = { data: "aW1hZ2U=", mimeType: "image/png" };
 
+    const caption = (provider: string) =>
+      callOpenAiCompatibleVision({
+        creds: { provider, apiKey: "synthetic-key" },
+        model: "vision-model",
+        images: [image],
+        prompt: "Describe this image",
+        signal: AbortSignal.timeout(5_000),
+        maxTokens: 2048,
+      });
     delete process.env.OPENROUTER_APP_ATTRIBUTION_ENABLED;
-    await callOpenAiCompatibleVision(
-      "synthetic-key",
-      "vision-model",
-      "https://openrouter.ai/api/v1/chat/completions",
-      image,
-      "Describe this image",
-      AbortSignal.timeout(5_000),
-    );
-    await callOpenAiCompatibleVision(
-      "synthetic-key",
-      "vision-model",
-      "https://api.deepseek.com/chat/completions",
-      image,
-      "Describe this image",
-      AbortSignal.timeout(5_000),
-    );
+    await caption("openrouter");
+    await caption("deepseek");
     process.env.OPENROUTER_APP_ATTRIBUTION_ENABLED = "false";
-    await callOpenAiCompatibleVision(
-      "synthetic-key",
-      "vision-model",
-      "https://openrouter.ai/api/v1/chat/completions",
-      image,
-      "Describe this image",
-      AbortSignal.timeout(5_000),
-    );
+    await caption("openrouter");
 
     const headers = requests.map((call) => new Headers(call.headers));
     expect(headers[0].get("HTTP-Referer")).toBe("https://tomoribot.app");

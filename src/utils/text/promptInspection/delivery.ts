@@ -85,8 +85,15 @@ export async function deliverPromptSnapshot(delivery: PromptSnapshotDelivery): P
   const notes = [localizer(locale, "commands.tool.prompt.snapshot.file_scope_note")];
   if (format === "text") {
     notes.push(localizer(locale, "commands.tool.prompt.snapshot.file_txt_headers_note"));
-  } else if (toolsData) {
+  } else if (toolsData && inspection.deliberateToolModeActive) {
     notes.push(localizer(locale, "commands.tool.prompt.snapshot.file_tools_filtering_note"));
+  }
+  if (delivery.includeRerunHints) {
+    const hintKey =
+      format === "text"
+        ? "commands.tool.prompt.snapshot.file_hint_try_json"
+        : "commands.tool.prompt.snapshot.file_hint_try_text";
+    notes.push(localizer(locale, hintKey));
   }
   if (inspection.isRpChannel) {
     notes.push(statusNote("warning", localizer(locale, "commands.tool.prompt.snapshot.file_roleplay_channel_note")));
@@ -103,19 +110,11 @@ export async function deliverPromptSnapshot(delivery: PromptSnapshotDelivery): P
   const trimmingSummary = buildPromptTrimmingSummary(locale, inspection);
   if (trimmingSummary) sections.push(trimmingSummary);
   sections.push(statusNote("error", localizer(locale, "commands.tool.prompt.snapshot.file_privacy_warning")));
-  let body = sections.join("\n\n");
-  if (delivery.includeRerunHints) {
-    const hintKey =
-      format === "text"
-        ? "commands.tool.prompt.snapshot.file_hint_try_json"
-        : "commands.tool.prompt.snapshot.file_hint_try_text";
-    body += `\n-# ${localizer(locale, hintKey)}`;
-  }
 
   await delivery.editReply({
     components: buildSnapshotCard(
       localizer(locale, "commands.tool.prompt.snapshot.file_title"),
-      body,
+      sections.join("\n\n"),
       fileName,
       "info",
     ),

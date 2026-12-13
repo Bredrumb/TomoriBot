@@ -1,6 +1,6 @@
 export default {
   moderation: {
-    description: `管理成员权限、黑名单、频道与身份组白名单，以及配额设置。`,
+    description: `管理成员权限、黑名单和生成配额。`,
     page_description: `面板打开时显示的页面。`,
     title: `服务器管理`,
     outdated_panel: `这个管理面板已经过期。请重新运行 /moderation。`,
@@ -13,7 +13,6 @@ export default {
 
     category_member_access: `成员访问`,
     category_user_blacklist: `用户黑名单`,
-    category_whitelist: `白名单`,
     category_quotas: `配额`,
 
     member_access_title: `成员访问设置`,
@@ -88,7 +87,7 @@ export default {
     changed_receipt: `黑名单状态已变更`,
     changed_receipt_detail: `那个条目已不在黑名单里。面板现在显示的是当前状态。`,
 
-    select_page_placeholder: `选择白名单页面...`,
+    select_page_placeholder: `选择限制类型...`,
     page_channels: `频道`,
     page_channels_description: `白名单频道和冷却覆盖`,
     page_personas: `人格`,
@@ -96,9 +95,9 @@ export default {
     page_roles: `身份组`,
     page_roles_description: `可以触发 bot 的白名单身份组`,
 
-    whitelist_channels_count: `白名单频道 \`({count})\``,
+    whitelist_channels_count: `允许的频道 \`({count})\``,
     whitelist_channels_description: `我只能被以下频道触发：`,
-    whitelist_channels_empty: "没有频道被列入白名单。 我可以在任何能访问的频道里回复。",
+    whitelist_channels_empty: "我可以在任何能访问的频道里回复，除非某个人格另有单独限制。",
     cooldown_inherited: `继承服务器全局冷却`,
     cooldown_custom: `冷却：{type}，{length} 秒`,
     cooldown_instant: `冷却：{type}，立即`,
@@ -155,9 +154,9 @@ export default {
     persona_channel_remove_success: `人格限制已更新`,
     persona_channel_remove_success_detail: `已移除 {count} 条人格频道条目。`,
 
-    whitelist_roles_count: `白名单身份组 \`({count})\``,
+    whitelist_roles_count: `允许的身份组 \`({count})\``,
     whitelist_roles_description: `只有以下身份组才能触发我：`,
-    whitelist_roles_empty: `没有身份组被列入白名单。任何成员都能触发 bot。`,
+    whitelist_roles_empty: `成员不需要特定身份组就能触发我。`,
     add_role: `+ 添加身份组`,
     remove_role: `- 移除身份组`,
     whitelist_role_add_title: `添加白名单身份组`,
@@ -180,8 +179,8 @@ export default {
     whitelist_role_remove_failed: `移除身份组失败`,
     whitelist_role_remove_failed_detail: `数据库写入失败。请点「重试」刷新当前设置。`,
     remove_user_blacklist_group_title: `黑名单成员`,
-    remove_whitelist_channel_group_title: `白名单频道`,
-    remove_whitelist_role_group_title: `白名单身份组`,
+    remove_whitelist_channel_group_title: `允许的频道`,
+    remove_whitelist_role_group_title: `允许的身份组`,
     remove_persona_channel_group_title: `白名单人格`,
     remove_blacklist_group_description: `取消勾选后提交，即可移除黑名单条目`,
     remove_whitelist_group_description: `取消勾选后提交，即可移除白名单`,

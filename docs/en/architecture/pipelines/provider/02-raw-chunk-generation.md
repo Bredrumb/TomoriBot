@@ -35,22 +35,41 @@ reused by a fallback model. Unsupported video parts become a text notice. Direct
 does not imply YouTube support. The single-video limit selects the latest supported input, so
 an unsupported YouTube link cannot displace an earlier direct video.
 
+## Custom Responses API
+
+The connection and model ID select the request format, including on a personal override or fallback.
+A mirrored base URL cannot identify a model. Streaming, structured calls, captions, summaries and
+preset generation use the selected route. Learned parameter exclusions are scoped to its full URL.
+
+`CustomResponsesStreamAdapter` sends `store: false` and retains output items privately for the
+current attempt. Only a completed response can dispatch functions. The tool loop handles one call
+per pass, so the adapter returns any remaining calls before sending another request. It replays
+the output items once, including opaque reasoning, and pairs each result with its original
+`call_id`. Usage belongs to the upstream response and is counted on the first call only.
+
 ## Shared parameter degradation
 <!-- anchor: shared-parameter-degradation -->
 
-OpenRouter and OpenAI-compatible adapters share request degradation: bounded retries that remove
-optional request fields or image input when an endpoint rejects the payload. Rejection can arrive as
-an HTTP failure or as an error event after an SSE stream opens with `200 OK`. The shared helpers
-build retry bodies and decide whether rejection justifies another attempt; each adapter owns fetching,
-response cleanup, and its per-attempt state.
+Chat stream adapters can retry an explicit rejection of an optional parameter before output begins.
+The failure can arrive over HTTP or in an error event after an SSE stream opens with `200 OK`.
+Each adapter owns transport and cleanup. Once the retry produces output or usage, the
+[parameter cache](/architecture/subsystems/caching/) applies the confirmed changes to later requests.
+The cache ignores fields dropped in response to a generic error.
 
-Retries can use the error message to remove named parameters together or remove rejected image input
-before trying other payloads. The static retry list is prepared only after a failure qualifies for
-recovery. Duplicate detection compares bodies directly and retains references to attempted bodies;
-each sent attempt is JSON-encoded once. This avoids allocating copies of inline media for unused
-retries. Additional targeted parameter retries are capped. Recovery applies only to the current
-stream: the next request starts with its normal payload because backend capabilities can change
-between requests.
+OpenRouter and OpenAI-compatible adapters also probe optional fields when an error gives no clear
+cause. Each named rejection updates the request that failed and discards pending probes, so later
+attempts keep earlier removals. When the endpoint requests `max_completion_tokens`, the adapter
+sends the current `max_tokens` limit under that name. The queue compares bodies directly to skip
+duplicates without copying inline media.
+
+Custom Chat Completions also uses this rename for structured JSON, preset generation and
+conversation summaries. An explicit HTTP 400 or 422 rejection can trigger one retry with the
+same limit and all other fields intact. Private structured reviews use the learned name but
+make only one attempt. The Responses API uses `max_output_tokens` throughout.
+
+Only a specific rejection of image input or tools can remove that input for the current stream.
+Generic probes keep both. On OpenRouter they also preserve the routing requirement that the backend
+support the requested parameters. The cache never records image or tool rejections.
 
 The Google and Vertex adapters share one media retry outside this ladder
 (`src/providers/utils/geminiMediaFallback.ts`). When Gemini says an image could not be decoded or a
@@ -70,8 +89,10 @@ Error eligibility depends on the provider. OpenRouter permits degradation on a 5
 can select an incompatible backend. Direct OpenAI-compatible adapters do not treat a 502 alone as
 an incompatibility signal. NVIDIA also permits retries for opaque server errors, which its backend
 can use for unsupported input. The classifier and adapter options own the exact conditions.
-When a custom endpoint explicitly rejects reasoning with function tools, the adapter retries with
-reasoning disabled and keeps the tools in the request.
+When a custom Chat Completions endpoint rejects reasoning with function tools, the adapter retries with
+`reasoning_effort: "none"`. If that request succeeds with tools still present, later requests
+that include tools send the same override, even on `Auto`. Tool-free requests keep the configured
+thinking level.
 
 ## Stream commitment and failures
 <!-- anchor: stream-commitment-and-failures -->

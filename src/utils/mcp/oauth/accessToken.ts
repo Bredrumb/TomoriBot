@@ -139,8 +139,8 @@ async function replaceRejectedMcpAccessToken(
   return getMcpAccessToken(context);
 }
 
-// Requested scopes are merged with challengedScope because servers may omit prior scopes, ensuring Reconnect asks for
-// all needed scopes.
+// Requested scopes are merged with challengedScope because a challenge can omit earlier scopes that Reconnect must still
+// request.
 async function requireMcpReauthorization(context: McpOAuthGrantContext, challengedScope?: string): Promise<void> {
   coordinator.forget(tokenKey(context.guildMcpId));
   try {

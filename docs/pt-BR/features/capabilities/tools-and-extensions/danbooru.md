@@ -11,7 +11,9 @@ Com `Busca no Danbooru` ativada (`/config` > `Plugins` > `Ferramentas Disponíve
 - Nomes, apelidos e erros de digitação são resolvidos para a tag real (`ryza` se torna `reisalin stout`), com a contagem de postagens que a utilizam. Uma correspondência corrigida ou parcial pode representar algo diferente, então ela verifica isso.
 - Para um personagem ou um de seus trajes, ela também obtém as tags que mais frequentemente aparecem com ele, os trajes nomeados do personagem, a tag de cosplay e um breve resumo de wiki. Essas tags são extraídas apenas de postagens livres e sensíveis, em todos os canais.
 
-Cada busca envia um card de **Busca de tags no Danbooru** listando o que foi encontrado, com as tags do personagem em um bloco que você pode colar em um prompt manual de `/generate image`. O card permanece visível em qualquer nível de detalhes de aviso, e respostas posteriores podem reutilizar essas tags sem buscar novamente. Oculte-o em `/config` > Comportamento > Comportamento de Avisos como qualquer outro aviso. Quando a persona busca tags por conta própria, como durante um Natural Nudge ou um lembrete, o card vai apenas para o registro de pensamentos (se o seu servidor tiver um), então uma resposta posterior busca novamente quando precisar dessas tags.
+Por padrão, **Mínimo** mostra apenas o título **Busca de tags no Danbooru**. A TomoriBot salva a lista de tags por 30 dias para poder reutilizá-la enquanto o aviso ainda estiver no histórico da conversa. Escolha **Detalhado** para ver as tags e copiá-las para um prompt de `/generate image`.
+
+Você pode alterar o detalhamento ou ocultar **Buscas de Tags no Danbooru** em `/config` > Comportamento > Comportamento de Avisos. As buscas ocultas e as buscas que a persona inicia por conta própria, como durante um Natural Nudge ou um lembrete, vão apenas para o registro de pensamentos quando disponível. Ela pode precisar buscar essas tags novamente em uma resposta posterior.
 
 ### Busca de Arte e Leitura de Postagens
 <!-- anchor: art-search-and-post-reading -->

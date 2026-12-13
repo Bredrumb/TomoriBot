@@ -34,7 +34,7 @@ Cada proveedor tiene sus propios pasos de generación de claves. En `/help`, eli
 |---|---|---|
 | Google Géminis | Nivel gratuito, ejecuta todas las funciones. Primera configuración recomendada. | [Estudio de IA](https://aistudio.google.com/apikey) |
 | OpenRouter | Modelos de pago a través de una sola clave. | [Claves de OpenRouter](https://openrouter.ai/settings/keys) |
-| NovelAI | Suscripción; Narración sin censura y juegos de rol (solo texto). | [NovelAI](https://novelai.net/) |
+| NovelAI | Suscripción para narración, juegos de rol y generación de imágenes. | [NovelAI](https://novelai.net/) |
 | búsqueda profunda | Modelos de razonamiento de pago por uso. | [Búsqueda profunda](https://platform.deepseek.com/api_keys) |
 | NVIDIA NIM | Texto alojado, incrustaciones e imágenes. | [Construcción de NVIDIA](https://build.nvidia.com/) |
 | antrópico | Modelos Claude a través del API (no Claude Code). | [Antrópico](https://console.anthropic.com/) |
@@ -59,7 +59,7 @@ Brave Search es independiente de su proveedor de inteligencia artificial y mejor
 
 ## Elegir modelos
 
-Utilice `/providers` para administrar credenciales de servidor, catálogos de modelos y registros de terminales. Luego use `/config` > `Modelos` > Modelos de conmutador para seleccionar las asignaciones de capacidad compartida que utiliza cada miembro del servidor. Ambos comandos requieren permisos de administración del servidor.
+Usa `/providers` para administrar credenciales del servidor, catálogos de modelos y registros de puntos de conexión. Usa `/config` > `Modelos` > `Cambiar modelos` para establecer los valores predeterminados del servidor. Ambos comandos requieren permisos de administración del servidor.
 
 Los miembros individuales administran sus propias credenciales y catálogos con `/personal providers` y luego seleccionan modelos personales en `/personal config`. La configuración personal los sigue en todos los servidores donde usan TomoriBot. Consulta [Personalización](/es-419/features/knowledge/personalization/#your-own-providers) para la configuración del usuario.
 
@@ -67,14 +67,12 @@ Las nuevas configuraciones de OpenRouter usan DeepSeek Flash Latest para el chat
 
 Los paneles se titulan `Proveedores del servidor` y `Proveedores personales`, por lo que la propiedad queda clara al abrirlos.
 
-En `/config` > `Modelos` > Modelos de conmutador, puede asignar modelos y puntos finales en ocho ranuras de capacidad:
+La mayoría de las funciones usan un modelo a la vez. Para la [generación de imágenes](#choosing-image-models), puedes darle a Tomori varios modelos entre los cuales elegir.
 
 - **Texto**: el modelo de chat principal.
 - **Visión**: lee imágenes cuando el modelo de chat no puede.
 - **Incrustaciones**: potencia la [base de conocimiento de documentos](/es-419/features/knowledge/memory/documents/).
 - **Decisión**: un [modelo de decisión](#decision-models) registrado. [Natural Nudges](/features/chatting-personality/natural-nudges/#active-nudges) lo utiliza para decidir cuándo unirse a una conversación.
-- **Imagen estándar**: generación de imágenes estándar (consulte [Generación de imágenes](/es-419/features/capabilities/media-generation/image-generation/)).
-- **Imagen NovelAI**: [generación de imágenes de NovelAI](/features/integrations/novelai/#image-generation).
 - **Video**: generación de video.
 - **TTS (Diseño de voz)**: habla usando una descripción de voz guardada.
 - **TTS (Clon de voz)**: habla usando una muestra de referencia o una voz del proveedor.
@@ -85,6 +83,18 @@ La lista de modelos señala el modelo predeterminado de cada proveedor y muestra
 Las ranuras de voz seleccionan modelos alojados o puntos de conexión personalizados del servidor. En `/personal config` también puedes elegir modelos de voz y transcripción personales.
 
 También puede administrar claves de respaldo para conmutación por error automática y equilibrio de carga en `/providers`.
+
+### Elegir modelos de imagen
+<!-- anchor: choosing-image-models -->
+
+En `/config` o `/personal config`, abre `Modelos` > `Cambiar modelos` > `Cambiar modelos de imagen permitidos`.
+Marca los modelos que Tomori puede elegir para [imágenes en el chat](/features/capabilities/media-generation/image-generation/) y la generación automática. Si la lista abarca varias páginas, guardar una página deja las demás intactas.
+
+Las selecciones personales reemplazan las del servidor por separado para [NovelAI](/features/integrations/novelai/#image-generation) y todos los demás modelos de imagen. Por ejemplo, puedes usar tu propia clave de NovelAI y seguir usando los modelos de Google del servidor. Los servidores que requieren claves personales solo ofrecen tus propios modelos.
+
+Para registrar otro modelo, selecciona su proveedor o punto de conexión en `/providers` o `/personal providers` y elige `+ Agregar nuevo modelo de Imagen`. En `Uso y descripción`, explica cuándo elegirlo en hasta 160 caracteres, como "Úsalo para editar fotos manteniendo los rostros sin cambios". El modelo de chat recibe este texto, así que omite detalles privados y claves. Marca el nuevo modelo en `Cambiar modelos` cuando quieras que Tomori lo elija por su cuenta.
+
+La opción `model` en `/generate image` y `/novelai generate image` te permite usar un modelo registrado compatible una vez, aunque no esté marcado. La generación manual prefiere un modelo predeterminado marcado y, si no, el primer modelo marcado para ese comando. Si ninguno está marcado, usa el valor predeterminado guardado.
 
 ## Modelos de decisiones
 <!-- anchor: decision-models -->
@@ -128,6 +138,10 @@ El modo `Punto de conexión personalizado` de `/setup` realiza los mismos dos pa
 
 OpenCode Go (`https://opencode.ai/zen/go/v1`) y OpenCode Zen (`https://opencode.ai/zen/v1`) funcionan como puntos finales personalizados compatibles con OpenAI. TomoriBot les envía el ID de sesión por conversación que necesitan, derivado de un hash del canal y la persona, por lo que ningún ID de Discord sale del bot.
 
+Para un modelo de texto compatible con OpenAI, elige **Formato de solicitud de texto** al agregar o editar el modelo. **Chat Completions** (el valor predeterminado) envía las solicitudes a `/chat/completions`. **Responses API** usa `/responses`. Por ejemplo, dos modelos pueden compartir `https://gateway.example/v1` y una sola clave mientras usan formatos distintos. La lista de modelos por sí sola no puede indicar qué rutas funcionan. Verifica que tu servicio admita el formato seleccionado y la combinación de herramientas y razonamiento que necesitas. Tomori nunca cambia de formato para reintentar una solicitud.
+
+**Compatibilidades de finalización de chat** se mantiene guardado mientras usas Responses y vuelve a aplicarse si cambias de regreso. Configura el llamado de herramientas, la entrada de imagen y la salida estructurada por separado para cada formato.
+
 Para ver tutoriales completos sobre la ejecución de servidores locales, consulte:
 
 - [Configuración: LLM local](/es-419/self-hosting/local-endpoints/setup-local-llm/): Ollama, KoboldCPP, LM Studio, vLLM, LiteLLM.
@@ -160,11 +174,11 @@ Si no tiene el hardware para alojar sus propios modelos, TomoriBot admite una am
 |---|---|---|---|---|
 | Google | ✅ | ✅ | - | - |
 | OpenRouter | ✅ | ✅ | - | - |
-| NovelAI | ✅ | ✅ | ✅ | Se puede combinar con otros proveedores. |
-| Nvidia | ✅ | - | - | Sólo texto a imagen; las imágenes de referencia se ignoran |
+| NovelAI | ✅ | ✅ | ✅ | La compatibilidad con referencias e inpainting depende de la [versión del modelo](/features/integrations/novelai/#image-generation). |
+| Nvidia | ✅ | - | - | Solo texto a imagen |
 | Z.ai | ✅ | - | - | - |
 
-Estos son los valores predeterminados desde los que parten los modelos de imágenes de un proveedor. NovelAI se ejecuta a través de su propia canalización en lugar de esta tabla. Registrar un modelo de imagen a través de `/providers` le permite declarar los modos propios de ese modelo, que es la forma en que habilita la pintura en un flujo de trabajo ComfyUI o en un modelo de proveedor cuyo API admite la edición enmascarada. Un modelo que nunca declaras sigue los valores predeterminados anteriores. Declare solo lo que admite el modelo: TomoriBot ofrece herramientas solo para los modos que seleccione y los modos no admitidos fallarán en el momento de la generación.
+Estas son las capacidades predeterminadas. En `Capacidades de imagen`, marca solo los modos que admitan el modelo y su API. Estos ajustes determinan qué opciones puede usar Tomori con ese modelo.
 
 Para un modelo personalizado compatible con OpenAI que genera imágenes a través de `/chat/completions`, edita el modelo de imagen bajo su punto final en `/providers` o `/personal providers`. Establece `Formato de solicitud de imagen` en `Chat Completions`. El formato Images API convierte la proporción seleccionada en dimensiones en píxeles, como `1024x1024` para imágenes cuadradas. El punto final puede limitar los tamaños que acepta.
 

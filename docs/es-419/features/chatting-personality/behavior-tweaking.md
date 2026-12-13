@@ -4,7 +4,7 @@ sidebar:
   order: 3
 ---
 
-Puedes ajustar lo que TomoriBot puede hacer y cómo genera respuestas en `/config`, incluida la página de permisos. Para la personalidad, consulta [Múltiples personas](/es-419/features/chatting-personality/multiple-personas/); para el conocimiento, consulta [Memoria](/es-419/features/knowledge/memory/long-term-memory/). Esta página cubre los ajustes más comunes.
+Puedes ajustar lo que TomoriBot puede hacer y cómo genera respuestas en `/config`, incluida la página de permisos. Para la personalidad, consulta [Múltiples personas](/es-419/features/chatting-personality/multiple-personas/); para el conocimiento, consulta [Memoria](/es-419/features/knowledge/memory/long-term-memory/).
 
 ## Capacidades: lo que puede hacer
 <!-- anchor: capabilities-what-shes-allowed-to-do -->
@@ -19,19 +19,21 @@ El resumen automático de memoria a corto plazo se activa en `/config` > `Compor
 ## Revisión de respuestas
 <!-- anchor: response-drafting -->
 
-Abre `/config` > `Plugins` > `Revisión de respuestas` para activar la revisión. Comienza desactivada y se aplica a cada persona en ese servidor, incluidas las respuestas en cola y las escenas generadas. Los administradores del servidor modifican los ajustes del servidor; tu DM tiene sus propios ajustes.
+Activa `Revisión de respuestas` durante `/setup` o en `/config` > `Plugins`. Por defecto está
+desactivada. Los administradores del servidor la configuran para todas las personas. También se
+aplica a las respuestas en cola y a las escenas generadas. Tus mensajes directos tienen sus
+propios ajustes. Antes de que Tomori envíe una respuesta, un revisor comprueba si el borrador
+respeta la voz del personaje y encaja en la escena. Cada revisión toma más tiempo y consume más
+tokens. El revisor puede pedir una sola vez que se reescriba la respuesta y luego revisa la
+nueva versión.
 
-Cuando está activada, Tomori retiene su respuesta mientras un revisor comprueba la voz de su personaje y el encaje con la escena. El revisor puede solicitar una revisión completa. `Elementos a verificar` muestra los elementos de revisión con círculos verdes para los elementos habilitados y círculos rojos para los deshabilitados. `Editar elementos de revisión` abre una lista de casillas: marca un elemento para habilitarlo o desmárcalo para deshabilitarlo.
-
-Las instrucciones de la persona, los diálogos de ejemplo y la conversación reciente comienzan habilitados. Las memorias y otro contexto, así como `Llamadas a herramientas`, comienzan deshabilitados. El borrador, el mensaje que lo activó y el destino de la respuesta siempre se incluyen. Habilitar memorias y otro contexto agrega memorias admitidas, documentos, detalles de los participantes y otro contexto a la revisión. Habilitar `Llamadas a herramientas` agrega las definiciones de herramientas y los resultados completados, y comprueba las solicitudes antes de que se ejecuten; las solicitudes rechazadas pueden recibir una corrección acotada. Las acciones exitosas se conservan mientras se revisa la respuesta. La revisión y las correcciones pueden aumentar el tiempo de respuesta y el costo de tokens, especialmente con más elementos habilitados.
-
-`Elegir modelo revisor` selecciona un modelo de texto registrado elegible. `Usar el modelo de respuesta actual` utiliza el modelo y las credenciales que realmente responden, incluido tu proveedor personal o un modelo de respaldo. Un revisor fijado utiliza el registro y las credenciales guardados para ese servidor o DM. Los creadores de solo texto y los creadores con el uso de herramientas desactivado aún pueden utilizar un revisor elegible. Un modelo heredado no admitido muestra `No disponible`; elige un revisor admitido para habilitar la revisión detallada.
-
-`Establecer prompt` edita las instrucciones de revisión, hasta 4,000 caracteres. `Usar predeterminado` restaura el valor predeterminado adaptado a la persona. `Elegir verificador de reglas` selecciona un verificador MCP compatible ya registrado, o `Ninguno`. Sus observaciones se envían de forma privada al revisor, que decide si son relevantes para este personaje. El verificador no ofrece garantías validadas de idioma o perfil en esta versión.
-
-`Elegir modelo de decisiones` guarda un registro de decisión de `/providers`. La omisión de la revisión detallada permanece inactiva hasta que cada modelo y rúbrica de revisión cuente con evidencia de calidad etiquetada. Una selección guardada no realiza solicitudes de decisión de pago en esta versión. Los prompts personalizados también mantienen la omisión inactiva. Borrar cualquiera de los modelos restaura la herencia del revisor o `Ninguno`; desactivar la opción conserva tus elecciones.
-
-La revisión es un control de calidad opcional. Un rechazo, un modelo no disponible, un tiempo de espera agotado, evidencia incompleta o un presupuesto de revisión agotado permiten que una respuesta válida o una solicitud de herramienta independiente continúe bajo las reglas normales de la aplicación. Las acciones previamente rechazadas permanecen bloqueadas. `/kill` y las interrupciones posteriores descartan el texto retenido. Los archivos, la voz y las publicaciones remotas reciben una revisión de sus argumentos de herramientas propuestos; sus medios generados quedan fuera de la revisión del texto retenido. La generación oculta y la suplantación de usuario mantienen sus vías existentes. El criterio del proveedor y la utilidad del verificador aún requieren evaluación humana. Consulta el [manejo de datos de revisión](/es-419/features/knowledge/data-handling/#response-drafting-selections).
+En `/config`, elige el modelo revisor, las instrucciones y lo que verá el revisor. En
+`Comprobaciones de reglas`, el verificador integrado busca repeticiones de forma local. Si
+activas `Conversación reciente`, puede comparar el borrador con las respuestas recientes de la
+misma persona. El informe puede aumentar el consumo de tokens de la revisión. Solo el revisor
+decide si un patrón perjudica la respuesta. Elige `Ninguno` para omitir las comprobaciones
+durante la revisión o selecciona un verificador de estilo de tu espacio de trabajo para
+enviarle los borradores.
 
 ## Expresiones
 <!-- anchor: expressions -->
@@ -54,7 +56,8 @@ Un enlace puede apuntar a cualquier cosa. Lo publica exactamente como se guardó
 
 Los archivos pueden ser PNG, JPEG, WebP, GIF o MP4, de hasta 10 MB.
 
-Cada servidor puede tener hasta 20 expresiones personalizadas por defecto, compartidas entre todas las personas. Tanto los archivos como los enlaces cuentan; los emojis y stickers nativos no. Al llegar al límite, elimina una expresión antes de agregar otra. Las expresiones existentes aún se pueden usar y editar. Los bots autohospedados pueden cambiar este límite en sus ajustes de entorno.
+Un servidor puede guardar 20 archivos y 40 enlaces por defecto. Un enlace de archivo adjunto de
+Discord cuenta como archivo, porque guarda una copia antes de que el enlace de Discord expire.
 
 Cada persona puede usar una nueva expresión personalizada. Para guardarla para personas específicas, selecciónala y usa `Agregar persona`. Eliminar a la última persona de esa lista la abre a todos de nuevo.
 

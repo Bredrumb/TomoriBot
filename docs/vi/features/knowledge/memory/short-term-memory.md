@@ -30,8 +30,10 @@ Các kênh giới hạn quyền xem qua quyền Discord sẽ tự động là ri
 ## Quản lý bộ nhớ ngắn hạn
 <!-- anchor: managing-short-term-memory -->
 
-Bạn có thể xem hoặc chỉnh sửa bản tóm tắt của kênh hiện tại trong `/config` > `Persona` > `Memories`.
-Quản lý máy chủ có thể thay đổi tần suất cập nhật, đặt chỉ dẫn riêng cho công cụ tóm tắt hoặc tắt tóm tắt tự động trong `/config` > `Hành vi` > `Bộ nhớ nâng cao`. Họ có thể xem lại hoặc xóa các bản tóm tắt kênh đang hoạt động trong `/memories` > `Ngắn hạn`.
+Mở `/memories` > `Ngắn hạn` trong kênh bạn muốn chỉnh sửa. Chọn một persona rồi chọn `Sửa bộ nhớ ngắn hạn` để thêm hoặc sửa bản tóm tắt hay từng trường bộ nhớ. Bạn cũng có thể mở chính trình chỉnh sửa đó từ `/config` > `Persona` > `Bộ nhớ`. Việc chỉnh sửa trong máy chủ yêu cầu quyền Quản lý máy chủ. Bạn có thể tự chỉnh sửa cuộc trò chuyện trong DM của mình.
+
+Danh sách bên dưới trình chỉnh sửa cho phép người quản lý máy chủ xem lại hoặc xóa các mục đang hoạt động trên các kênh.
+Quản lý máy chủ có thể thay đổi tần suất cập nhật, đặt chỉ dẫn riêng cho công cụ tóm tắt hoặc tắt tóm tắt tự động trong `/config` > `Hành vi` > `Bộ nhớ nâng cao`.
 `/refresh` xóa bộ nhớ của kênh hiện tại.
 
 Dùng `{@userId}` trong bản tóm tắt hoặc danh mục để chèn biệt danh theo persona hiện tại của người đó khi TomoriBot gợi nhớ lại. Xem [Macro prompt](/features/prompt-macros/#refer-to-a-specific-discord-user).

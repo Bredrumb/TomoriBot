@@ -18,8 +18,7 @@ import {
   WebhookType,
 } from "discord.js";
 import sharp from "sharp";
-import { GenerateImageTool } from "@/tools/functionCalls/generateImageTool";
-import { GenerateImageNaiTool } from "@/tools/functionCalls/generateImageNaiTool";
+import { sendGeneratedImage } from "@/utils/discord/generatedImageMessage";
 import { GenerateVideoTool } from "@/tools/functionCalls/generateVideoTool";
 import { CreateThreadTool } from "@/tools/functionCalls/createThreadTool";
 import { consumePendingBoomerang } from "@/tools/functionCalls/crossChannelMessageTool";
@@ -248,7 +247,7 @@ const generatedSenders = [
   {
     name: "image",
     send: (context: ToolContext) =>
-      new GenerateImageTool()["sendGeneratedImage"](
+      sendGeneratedImage(
         context,
         new AttachmentBuilder(Buffer.from("image"), { name: "SPOILER_generated.png" }),
         "SPOILER_generated.png",
@@ -256,19 +255,6 @@ const generatedSenders = [
         { provider: "openrouter", model: "fixture/image-model" },
         "a lighthouse at dusk",
         ["Mirri"],
-        new AttachmentBuilder(Buffer.from("prompt"), { name: GENERATED_IMAGE_PROMPT_FILENAME }),
-      ),
-  },
-  {
-    name: "NovelAI image",
-    send: (context: ToolContext) =>
-      new GenerateImageNaiTool()["sendGeneratedImage"](
-        context,
-        new AttachmentBuilder(Buffer.from("image"), { name: "SPOILER_generated.png" }),
-        "SPOILER_generated.png",
-        1200,
-        { provider: "novelai", model: "nai-diffusion-4-5-full" },
-        "1girl, lighthouse, dusk",
         new AttachmentBuilder(Buffer.from("prompt"), { name: GENERATED_IMAGE_PROMPT_FILENAME }),
       ),
   },
@@ -462,8 +448,8 @@ describe("persona media delivery", () => {
           voiceMeta: { waveform: "AA==", durationSecs: 1.25 },
         });
         await postVoiceTranscriptCaption(f.target, "first line\nsecond line @everyone");
-        expect(f.requests).toHaveLength(7);
-        expect(f.receipts).toHaveLength(7);
+        expect(f.requests).toHaveLength(generatedSenders.length + 4);
+        expect(f.receipts).toHaveLength(f.requests.length);
         for (const request of f.requests) {
           expect(request.url.pathname).toContain(`/webhooks/${f.webhook.id}/`);
           expect(request.url.searchParams.get("thread_id")).toBe(f.channel.id);
@@ -487,12 +473,12 @@ describe("persona media delivery", () => {
         });
         expect(f.requests[0].url.searchParams.get("with_components")).toBe("true");
         expect(f.requests[0].payload.attachments).toHaveLength(2);
-        expect(f.requests[5].payload).toMatchObject({
+        expect(f.requests.at(-2)?.payload).toMatchObject({
           flags: 8192,
           attachments: [{ waveform: "AA==", duration_secs: 1.25 }],
         });
-        expect((f.requests[5].form?.get("files[0]") as Blob).type).toBe("audio/ogg");
-        expect(f.requests[6].payload.content).toBe("> first line\n> second line @everyone");
+        expect((f.requests.at(-2)?.form?.get("files[0]") as Blob).type).toBe("audio/ogg");
+        expect(f.requests.at(-1)?.payload.content).toBe("> first line\n> second line @everyone");
       }
   });
 

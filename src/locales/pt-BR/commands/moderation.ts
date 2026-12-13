@@ -1,6 +1,6 @@
 export default {
   moderation: {
-    description: `Gerencie permissões de membros, lista negra, lista branca de canais e cargos e cotas.`,
+    description: `Gerencie permissões de membros, a lista negra e as cotas de geração.`,
     page_description: `Página em que o painel será aberto.`,
     title: `Moderação do Servidor`,
     outdated_panel: `Este painel de moderação está desatualizado. Rode /moderation.`,
@@ -13,7 +13,6 @@ export default {
 
     category_member_access: `Acesso de Membros`,
     category_user_blacklist: `Lista Negra de Usuários`,
-    category_whitelist: `Lista Branca`,
     category_quotas: `Cotas`,
 
     member_access_title: `Configurações de Acesso de Membros`,
@@ -88,7 +87,7 @@ export default {
     changed_receipt: `Estado da lista negra alterado`,
     changed_receipt_detail: `Essa entrada não está mais na lista negra.`,
 
-    select_page_placeholder: `Escolha a página da lista branca...`,
+    select_page_placeholder: `Escolha um tipo de restrição...`,
     page_channels: `Canais`,
     page_channels_description: `Canais na lista branca e substituições de tempo de recarga`,
     page_personas: `Personas`,
@@ -96,9 +95,10 @@ export default {
     page_roles: `Cargos`,
     page_roles_description: `Cargos na lista branca para gatilhos do bot`,
 
-    whitelist_channels_count: `Canais na Lista Branca \`({count})\``,
+    whitelist_channels_count: `Canais Permitidos \`({count})\``,
     whitelist_channels_description: `Só posso ser ativada nos seguintes canais:`,
-    whitelist_channels_empty: "Nenhum canal na lista branca. O bot pode responder em qualquer canal acessível.",
+    whitelist_channels_empty:
+      "Posso responder em qualquer canal acessível, respeitando os limites individuais de cada persona.",
     cooldown_inherited: `Tempo de recarga global do servidor herdado`,
     cooldown_custom: `Recarga: {type}, {length}s`,
     cooldown_instant: `Recarga: {type}, Instantâneo`,
@@ -156,9 +156,9 @@ export default {
     persona_channel_remove_success: `Restrições de persona atualizadas`,
     persona_channel_remove_success_detail: `{count} entradas de canal de persona removidas.`,
 
-    whitelist_roles_count: `Cargos na Lista Branca \`({count})\``,
+    whitelist_roles_count: `Cargos Permitidos \`({count})\``,
     whitelist_roles_description: `Apenas os seguintes cargos podem me ativar:`,
-    whitelist_roles_empty: `Nenhum cargo na lista branca. Qualquer membro pode me ativar.`,
+    whitelist_roles_empty: `Os membros não precisam de nenhum cargo especial para me acionar.`,
     add_role: `+ Adicionar Cargo`,
     remove_role: `- Remover Cargo`,
     whitelist_role_add_title: `Adicionar Cargo na Lista Branca`,
@@ -181,8 +181,8 @@ export default {
     whitelist_role_remove_failed: `Remoção de cargo falhou`,
     whitelist_role_remove_failed_detail: `A escrita no banco falhou. Tente novamente para atualizar.`,
     remove_user_blacklist_group_title: `Membros na Lista Negra`,
-    remove_whitelist_channel_group_title: `Canais na Lista Branca`,
-    remove_whitelist_role_group_title: `Cargos na Lista Branca`,
+    remove_whitelist_channel_group_title: `Canais Permitidos`,
+    remove_whitelist_role_group_title: `Cargos Permitidos`,
     remove_persona_channel_group_title: `Personas na Lista Branca`,
     remove_blacklist_group_description: `Desmarque e envie para remover a entrada`,
     remove_whitelist_group_description: `Desmarque e envie para remover da lista branca`,

@@ -29,7 +29,7 @@ import { isValidEmotionKey } from "@/types/misc/emotions";
 import { normalizeStickerNameForLoose } from "@/utils/text/stickerNames";
 import { invalidateEmojiStickerCache } from "@/utils/cache/emojiStickerCache";
 import { nativeExpressionRevision } from "@/utils/text/expressionRevision";
-import { MAX_CUSTOM_EXPRESSIONS_PER_SERVER } from "@/constants/expressionLimits";
+import { customExpressionLimit } from "@/constants/expressionLimits";
 
 type CustomExpressionWrite = {
   name: string;
@@ -37,10 +37,13 @@ type CustomExpressionWrite = {
   emotion_key: string;
   media: CustomExpressionMedia;
   nativeStickerNames: string[];
+  allowedPersonaId?: number;
 };
 
 export class ExpressionWriteError extends Error {
-  constructor(public readonly code: "stale" | "collision" | "invalid" | "scope" | "limit") {
+  constructor(
+    public readonly code: "stale" | "collision" | "invalid" | "scope" | "limit" | "file_limit" | "link_limit",
+  ) {
     super(`Expression write rejected: ${code}`);
   }
 }
@@ -291,17 +294,20 @@ class ServerRepository implements IRepository<ServerExportShape> {
       const [server] = await tx`SELECT server_id FROM servers WHERE server_id = ${serverId} FOR UPDATE`;
       if (!server) throw new ExpressionWriteError("scope");
       const [current] = await tx`
-        SELECT revision FROM custom_expressions
+        SELECT revision, delivery_kind FROM custom_expressions
         WHERE server_id = ${serverId} AND custom_expression_id = ${id} FOR UPDATE
       `;
       if (expectedRevision === null ? current : !current || current.revision !== expectedRevision) {
         throw new ExpressionWriteError("stale");
       }
-      if (expectedRevision === null) {
+      if (expectedRevision === null || current.delivery_kind !== media.delivery_kind) {
         const [row] = await tx<Array<{ count: number }>>`
-          SELECT COUNT(*)::int AS count FROM custom_expressions WHERE server_id = ${serverId}
+          SELECT COUNT(*)::int AS count FROM custom_expressions
+          WHERE server_id = ${serverId} AND delivery_kind = ${media.delivery_kind}
         `;
-        if (row.count >= MAX_CUSTOM_EXPRESSIONS_PER_SERVER) throw new ExpressionWriteError("limit");
+        if (row.count >= customExpressionLimit(media.delivery_kind)) {
+          throw new ExpressionWriteError(media.delivery_kind === "link" ? "link_limit" : "file_limit");
+        }
       }
       const stickers = await tx<
         Array<{ sticker_name: string }>
@@ -322,13 +328,19 @@ class ServerRepository implements IRepository<ServerExportShape> {
         await tx`
           INSERT INTO custom_expressions (
             custom_expression_id, server_id, name, name_key, description, emotion_key,
-            source_kind, delivery_kind, original_link, storage_reference, mime_type, extension, byte_size
+            source_kind, delivery_kind, original_link, storage_reference, mime_type, extension, byte_size, restricted
           ) VALUES (
             ${id}, ${serverId}, ${name}, ${nameKey}, ${description}, ${input.emotion_key},
             ${media.source_kind}, ${media.delivery_kind}, ${media.original_link}, ${media.storage_reference},
-            ${media.mime_type}, ${media.extension}, ${media.byte_size}
+            ${media.mime_type}, ${media.extension}, ${media.byte_size}, ${input.allowedPersonaId !== undefined}
           )
         `;
+        if (input.allowedPersonaId !== undefined) {
+          await tx`
+            INSERT INTO custom_expression_personas (custom_expression_id, server_id, persona_id)
+            VALUES (${id}, ${serverId}, ${input.allowedPersonaId})
+          `;
+        }
       } else {
         await tx`
           UPDATE custom_expressions SET name = ${name}, name_key = ${nameKey},
@@ -1073,12 +1085,13 @@ class ServerRepository implements IRepository<ServerExportShape> {
           INSERT INTO server_capabilities_configs (
             server_id, emoji_usage_enabled, sticker_usage_enabled, conditioning_interactions_enabled,
             danbooru_enabled, dice_rolling_enabled, manage_message_enabled, thread_creation_enabled,
-            user_blocking_enabled, user_info_updates_enabled, short_term_memory_enabled
+            user_blocking_enabled, user_info_updates_enabled, short_term_memory_enabled, response_drafting_enabled
           ) VALUES (
             ${server.server_id}, ${features.has("expressions")}, ${features.has("expressions")},
             ${features.has("playful_interactions")}, ${features.has("danbooru")}, ${features.has("dice_rolls")},
             ${features.has("self_message_management")}, ${features.has("self_message_management")},
-            ${features.has("user_blocking")}, ${features.has("user_info_updates")}, ${features.has("short_term_memory")}
+            ${features.has("user_blocking")}, ${features.has("user_info_updates")}, ${features.has("short_term_memory")},
+            ${features.has("response_drafting")}
           ) ON CONFLICT (server_id) DO NOTHING
         `;
         if (
@@ -1926,8 +1939,6 @@ class ServerRepository implements IRepository<ServerExportShape> {
   }
 
   private async sqlUpsertChatConfigs(serverId: number, row: ServerChatConfigsRow): Promise<void> {
-    const logitBiasesJson = JSON.stringify(row.llm_logit_biases);
-    const fallbackRefsJson = JSON.stringify(row.fallback_model_refs);
     await sql`
       INSERT INTO server_chat_configs (
         server_id, humanizer_streaming_enabled, humanizer_pacing_enabled,
@@ -1950,7 +1961,7 @@ class ServerRepository implements IRepository<ServerExportShape> {
         ${sql.array(row.llm_stop_strings, "TEXT")}, ${row.llm_stop_speaker_pattern_enabled},
         ${row.llm_max_output_tokens}, ${row.llm_top_p}, ${row.llm_top_k},
         ${row.llm_frequency_penalty}, ${row.llm_presence_penalty}, ${row.llm_min_p},
-        ${logitBiasesJson}::JSONB, ${fallbackRefsJson}::JSONB
+        ${row.llm_logit_biases}, ${row.fallback_model_refs}
       )
       ON CONFLICT (server_id) DO UPDATE SET
         humanizer_streaming_enabled      = EXCLUDED.humanizer_streaming_enabled,

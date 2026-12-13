@@ -99,7 +99,6 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("message-proxy persistence regression", () 
     await testSql`INSERT INTO user_personalization_configs (user_id, user_nickname)
       VALUES (${host?.user_id}, ${"Juno"})
       ON CONFLICT (user_id) DO UPDATE SET user_nickname = EXCLUDED.user_nickname`;
-    // A saved nickname only admits users with evidence in the server, and a lineage-0 memory counts in every server.
     await testSql`INSERT INTO personal_memories (user_id, persona_lineage_id, content, tags)
       VALUES (${host?.user_id}, 0, '_rt_proxy_memory', ARRAY[]::TEXT[])`;
     await messageProxyRepository.persistAttestedIdentity({

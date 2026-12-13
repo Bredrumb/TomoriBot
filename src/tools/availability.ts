@@ -1,4 +1,4 @@
-import { resolveVoiceSourceCandidates } from "@/utils/speech/voiceSourceResolution";
+import { resolveAutomaticVoiceSource } from "@/utils/speech/voiceSourceResolution";
 import { type BaseGuildTextChannel, ChannelType, type Client } from "discord.js";
 import type { TomoriState } from "@/types/db/schema";
 import type {
@@ -9,7 +9,7 @@ import type {
   ToolContext,
 } from "@/types/tool/interfaces";
 import { assembleToolsForContext, createToolVariant } from "@/tools/assembly";
-import { sql, withTransientDbRetry } from "@/utils/db/client";
+import { configRepository } from "@/utils/db/repositories/ConfigRepository";
 import { getGuildMcpManager } from "@/utils/mcp/guildMcpManager";
 import { log } from "@/utils/misc/logger";
 import { resolveSpeechTargets, speechTargetSource } from "@/utils/provider/speechEndpointResolver";
@@ -239,8 +239,8 @@ export async function getAvailableToolsWithMCP(
         null,
         Boolean(stateForContext.activePersonaVoiceId),
       );
-      const hasSpeechProvider =
-        resolveVoiceSourceCandidates({
+      const hasSpeechProvider = Boolean(
+        await resolveAutomaticVoiceSource({
           targets: { design: speechTargetSource(targets.design), clone: speechTargetSource(targets.clone) },
           elevenLabsAvailable: Boolean(targets.elevenLabs),
           persona: {
@@ -249,43 +249,11 @@ export async function getAvailableToolsWithMCP(
             speech_voice_design_prompt: stateForContext.activePersonaVoiceDesignPrompt,
             voice_source_priority: stateForContext.activePersonaVoiceSourcePriority,
           },
-        }).length > 0;
-      const [toolConfigRow] = await withTransientDbRetry(
-        () => sql<
-          [{ diffusion_model_id: number | null; nai_diffusion_model_id: number | null; video_model_id: number | null }]
-        >`
-        SELECT smc.diffusion_model_id,
-               snic.nai_diffusion_model_id,
-               smc.video_model_id
-        FROM server_model_configs smc
-        LEFT JOIN server_novelai_imagegen_configs snic ON snic.server_id = smc.server_id
-        WHERE smc.server_id = ${serverIdNumber}
-        LIMIT 1
-        `,
-        "load tool model slots",
+        }),
       );
-
-      const hasStandardImageSlot =
-        stateForContext.diffusion_model_id != null || toolConfigRow?.diffusion_model_id != null;
-      const hasNaiImageSlot =
-        stateForContext.nai_diffusion_model_id != null || toolConfigRow?.nai_diffusion_model_id != null;
-      const hasVideoSlot = stateForContext.video_model_id != null || toolConfigRow?.video_model_id != null;
-
-      if (!hasNaiImageSlot) {
-        const beforeCount = builtInTools.length;
-        builtInTools = builtInTools.filter((tool) => tool.name !== "generate_image_nai");
-        if (builtInTools.length < beforeCount) {
-          log.info("Excluded generate_image_nai (no NovelAI image slot configured)");
-        }
-      }
-
-      if (!hasStandardImageSlot) {
-        const beforeCount = builtInTools.length;
-        builtInTools = builtInTools.filter((tool) => tool.name !== "generate_image");
-        if (builtInTools.length < beforeCount) {
-          log.info("Excluded generate_image (no standard image slot configured)");
-        }
-      }
+      const hasVideoSlot =
+        stateForContext.video_model_id != null ||
+        (await configRepository.loadModelCapabilityIds(serverIdNumber))?.video_model_id != null;
 
       if (!hasVideoSlot) {
         const beforeCount = builtInTools.length;
@@ -337,7 +305,9 @@ export async function getAvailableToolsWithMCP(
     log.error("Failed to get available tools with MCP:", error as Error);
 
     const builtInTools = getAvailableToolsForContext(tools, provider, stateForContext).filter(
-      (tool) => !stateForContext.server_id || (tool.name !== "web_search" && tool.name !== "fetch_url"),
+      (tool) =>
+        tool.name !== "generate_image" &&
+        (!stateForContext.server_id || (tool.name !== "web_search" && tool.name !== "fetch_url")),
     );
     return {
       builtInTools,

@@ -66,9 +66,12 @@ privadas; las exportaciones exitosas siempre se publican públicamente. `Exporta
 administradores del servidor desde `/config`. El ajuste del servidor no afecta a las exportaciones en mensajes directos.
 
 Elige `Paquete de TomoriBot` para obtener un ZIP con el avatar, sprites, referencia de personaje, ajustes de persona,
-y el audio de referencia de voz asignado con su transcripción. Todo esto se comparte públicamente con el ZIP, así que
-los miembros que pueden exportar personas también pueden publicar el audio de voz. Se excluyen los ID de voz del proveedor y las credenciales. Importa el ZIP
-con `/persona import` para restaurar la persona y su multimedia empaquetada en una sola carga.
+el audio de referencia de voz asignado con su transcripción y los enlaces de expresiones personalizadas cuyo
+`Acceso de personas` incluye esta persona (los archivos de expresión subidos permanecen en el servidor). Al importar el
+ZIP en un servidor, se agregan esos enlaces, limitados a la persona importada. Todo esto se comparte
+públicamente con el ZIP, así que los miembros que pueden exportar personas también pueden publicar la muestra de voz. Se excluyen
+los ID de voz del proveedor y las credenciales. Importa el ZIP con `/persona import` para restaurar la persona
+y su multimedia empaquetada en una sola carga.
 
 Las exportaciones de paquetes optimizan las copias de las imágenes y pueden reducir su resolución para ajustarse al límite por imagen;
 los originales guardados permanecen sin cambios. Si un paquete supera el límite de tamaño de carga o importación, se rechaza

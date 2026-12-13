@@ -96,7 +96,7 @@ async function summarizeIfDue(request: StmSummarizerRequest): Promise<void> {
   const {
     providerName,
     modelCodename,
-    providerConfig: { apiKey, model },
+    providerConfig: { apiKey, model, textRequestFormat },
     endpointUrl,
     activity,
     usageContext,
@@ -147,6 +147,7 @@ async function summarizeIfDue(request: StmSummarizerRequest): Promise<void> {
             deferFailureReport: true,
             apiKey,
             model,
+            textRequestFormat,
             endpointUrl,
             systemPrompt,
             userPrompt,

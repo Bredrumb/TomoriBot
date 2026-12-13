@@ -89,7 +89,11 @@ Maps to Z.ai's thinking flag:
 - **Ollama**: A hostname containing `ollama` or port `11434` selects the boolean `think` field. `none` sends `false`; every other explicit level sends `true`.
 - **Other OpenAI-compatible endpoints**, including CLIProxyAPI: Receive `reasoning_effort` for explicit levels. `minimal` maps to `low`; `none`, `low`, `medium`, `high`, and `xhigh` pass through. The endpoint must support the requested value; TomoriBot does not infer its upstream model's effort capabilities.
 
-The streaming and structured-output custom transports use the same helper. CLIProxyAPI model-name overrides such as `(medium)` take precedence over the body field, so use an unmodified model ID when TomoriBot should control effort.
+The streaming and structured-output custom transports use the same helper. For streaming requests
+with tools, [parameter recovery](/architecture/pipelines/provider/02-raw-chunk-generation/) can
+override any level, including `auto`, with `reasoning_effort: "none"` if the endpoint requires it.
+CLIProxyAPI model-name overrides such as `(medium)` take precedence over the body field, so use an
+unmodified model ID when TomoriBot should control effort.
 
 ### NVIDIA NIM
 

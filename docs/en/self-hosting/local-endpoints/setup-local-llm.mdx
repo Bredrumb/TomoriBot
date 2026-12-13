@@ -17,7 +17,7 @@ database. There's no `.env` setting for them.
 
 ## 1. Run your model server
 
-This guide walks through the process using Ollama as an example because it is the easiest to get started with, you can use anything you want especially if you're a more technical user already!
+Ollama is the easiest server to get started with, so the steps below use it. If you're more technical, any OpenAI-compatible server works.
 
 Install [Ollama](https://ollama.com). The examples below use Google's Gemma 4, but anything in [Ollama's library](https://ollama.com/library) works.
 
@@ -91,8 +91,10 @@ Run `/providers` (server-wide) or `/personal providers` (just you), choose `Add 
 
 :::tip[Pick the URL that matches the API compatibility]
 Both `OpenAI-Compatible` and `Ollama` accept the bare root and normalize it to the `/v1` base.
-`/chat/completions` is appended automatically, so do not add it. URLs that already carry a
-path, such as `https://openrouter.ai/api/v1` or a gateway prefix, are stored verbatim.
+Enter the base URL, including any gateway prefix. TomoriBot appends the model's request path.
+For OpenAI-compatible connections, you can also paste the full `/chat/completions` or `/responses`
+URL. TomoriBot replaces the suffix with the selected route. For a service that serves its API
+at the root, enter the full URL (for example, `https://gateway.example/responses`) to skip `/v1`.
 :::
 
 After saving the connection, select it and choose `+ Add new Text Model` from its model dropdown.
@@ -106,6 +108,10 @@ Fill in:
   own context settings. Use `ollama ps` after a reply to check the loaded model's context.
   See [Ollama's context settings](https://docs.ollama.com/context-length) and
   [OpenAI compatibility](https://docs.ollama.com/api/openai-compatibility#setting-the-local-context-size).
+- For **Text Request Format** on an OpenAI-compatible connection, keep **Chat Completions**
+  (`/chat/completions`) unless your model uses the **Responses API** (`/responses`).
+  Model discovery cannot verify either route. **Chat Completion Compatibilities** apply only to
+  Chat Completions.
 - **Toggles:** enable `Tool calling` if the model supports function calling; enable
   `Image input` only for a vision model; `Structured output` if the model handles JSON
   schemas well. For our example, Gemma 4 supports all of them, so tick them all.

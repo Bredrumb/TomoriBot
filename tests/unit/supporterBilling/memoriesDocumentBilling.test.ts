@@ -171,6 +171,9 @@ function createTestDependencies(overrides: Partial<MemoriesRouteDependencies> = 
     preWarmServerStm: async (workspaceId) => {
       calls.push(`preWarmServerStm:${workspaceId}`);
     },
+    loadPersonaStmView: async (interaction) => ({ channelId: interaction.channelId, stmCategories: [] }),
+    editStm: async () => ({ status: "success" }),
+    showStmEditModal: async () => {},
     operations: serverMemoriesOperations,
     documentOperations: serverDocumentsOperations,
     recordAction: () => {

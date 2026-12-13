@@ -191,11 +191,11 @@ Manage this server's default AI models.
 
 ## `/moderation`
 
-Manage member permissions, blacklist, channel and role whitelist, and quota settings.
+Manage member permissions, the user blacklist, and generation quotas.
 
 | Command | Summary |
 |---|---|
-| `/moderation` | Manage member permissions, blacklist, channel and role whitelist, and quota settings. |
+| `/moderation` | Manage member permissions, the user blacklist, and generation quotas. |
 
 ## `/novelai`
 

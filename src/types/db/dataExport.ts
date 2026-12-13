@@ -23,7 +23,9 @@ import { SUPPORTED_PARAM_VALUES } from "@/constants/supportedParams";
 import { DEFAULT_THINKING_LEVEL, THINKING_LEVEL_VALUES } from "@/constants/thinkingLevels";
 import { NOTICE_VERBOSITY_LEVELS } from "@/constants/toolNotices";
 import { getMemoryLimits } from "@/utils/misc/memoryLimits";
+import { containsCredential } from "@/utils/misc/logger";
 import { logitBiasEntrySchema } from "@/types/provider/logitBias";
+import { imageStyleSnippetsSchema } from "@/types/imageStyleSnippet";
 import { PrivacyLevel, deliberateToolTriggerEntrySchema } from "@/types/db/schema";
 import { addressingStyleSchema } from "@/types/personaNaming";
 import { renameLegacyCharRefKey } from "@/types/preset/presetExport";
@@ -280,6 +282,9 @@ const serverTriggerBehaviorConfigExportSchema = z.object({
 });
 
 const serverNovelaiImagegenConfigExportSchema = z.object({
+  image_style_snippets: imageStyleSnippetsSchema
+    .refine((styles) => !styles.some((style) => Object.values(style).some(containsCredential)))
+    .optional(),
   image_default_positive_tags: z.array(z.string()).optional(),
   image_default_negative_tags: z.array(z.string()).optional(),
   nai_sampler: z.string().nullable().optional(),

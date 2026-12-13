@@ -2362,6 +2362,40 @@ class PersonaRepository implements IRepository<PersonaExportShape> {
     } as TomoriRow & PersonaScopedConfigFields;
   }
 
+  private async loadFallbackChain(
+    refs: FallbackModelRef[],
+    legacyLlms: LlmRow[],
+  ): Promise<FallbackEntry[] | undefined> {
+    if (!refs.length) return undefined;
+
+    const models = new Map(legacyLlms.map((model) => [model.llm_id, model]));
+    const missingIds = refs.filter((ref) => ref.type === "llm" && !models.has(ref.id)).map((ref) => ref.id);
+    const endpointIds = refs.filter((ref) => ref.type === "custom_endpoint").map((ref) => ref.id);
+    const [remaining, endpoints] = await Promise.all([
+      missingIds.length ? llmModelRepo.getLlmsByIds(missingIds) : [],
+      endpointIds.length ? llmProviderRepo.loadCustomEndpointsByIds(endpointIds) : [],
+    ]);
+    for (const model of remaining) models.set(model.llm_id, model);
+    const endpointsById = new Map(endpoints.map((endpoint) => [endpoint.custom_endpoint_id, endpoint]));
+    const chain: FallbackEntry[] = [];
+    for (const ref of refs) {
+      if (ref.type === "llm") {
+        const model = models.get(ref.id);
+        if (model) {
+          chain.push({
+            kind: "llm",
+            model,
+            ...(ref.credentialProvider ? { credentialProvider: ref.credentialProvider } : {}),
+          });
+        }
+      } else {
+        const endpoint = endpointsById.get(ref.id);
+        if (endpoint) chain.push({ kind: "custom_endpoint", endpoint });
+      }
+    }
+    return chain.length ? chain : undefined;
+  }
+
   private async loadTomoriState(serverDiscId: string): Promise<TomoriState | null> {
     try {
       const tomoriRows = await withTransientDbRetry(
@@ -2554,39 +2588,7 @@ class PersonaRepository implements IRepository<PersonaExportShape> {
         );
       }
 
-      const modelRefs = configData.fallback_model_refs ?? [];
-      let fallbackChain: FallbackEntry[] | undefined;
-      if (modelRefs.length > 0) {
-        const llmRefIds = modelRefs
-          .filter((r: FallbackModelRef) => r.type === "llm")
-          .map((r: FallbackModelRef) => r.id);
-        const epRefIds = modelRefs
-          .filter((r: FallbackModelRef) => r.type === "custom_endpoint")
-          .map((r: FallbackModelRef) => r.id);
-        const [refLlms, refEndpoints] = await Promise.all([
-          llmRefIds.length > 0 ? llmModelRepo.getLlmsByIds(llmRefIds) : Promise.resolve([]),
-          epRefIds.length > 0 ? llmProviderRepo.loadCustomEndpointsByIds(epRefIds) : Promise.resolve([]),
-        ]);
-        const llmMap = new Map(refLlms.map((m) => [m.llm_id as number, m]));
-        const epMap = new Map(refEndpoints.map((e) => [e.custom_endpoint_id as number, e]));
-        const resolved = modelRefs
-          .map((ref: FallbackModelRef) => {
-            if (ref.type === "llm") {
-              const model = llmMap.get(ref.id);
-              return model
-                ? ({
-                    kind: "llm",
-                    model,
-                    ...(ref.credentialProvider ? { credentialProvider: ref.credentialProvider } : {}),
-                  } as FallbackEntry)
-                : null;
-            }
-            const endpoint = epMap.get(ref.id);
-            return endpoint ? ({ kind: "custom_endpoint", endpoint } as FallbackEntry) : null;
-          })
-          .filter((e): e is FallbackEntry => e !== null);
-        if (resolved.length > 0) fallbackChain = resolved;
-      }
+      const fallbackChain = await this.loadFallbackChain(configData.fallback_model_refs, fallbackLlms);
 
       let visionLlm: LlmRow | undefined;
       if (configData.vision_llm_id) {
@@ -2743,39 +2745,7 @@ class PersonaRepository implements IRepository<PersonaExportShape> {
           );
         }
 
-        const modelRefs = configData.fallback_model_refs ?? [];
-        let fallbackChain: FallbackEntry[] | undefined;
-        if (modelRefs.length > 0) {
-          const llmRefIds = modelRefs
-            .filter((r: FallbackModelRef) => r.type === "llm")
-            .map((r: FallbackModelRef) => r.id);
-          const epRefIds = modelRefs
-            .filter((r: FallbackModelRef) => r.type === "custom_endpoint")
-            .map((r: FallbackModelRef) => r.id);
-          const [refLlms, refEndpoints] = await Promise.all([
-            llmRefIds.length > 0 ? llmModelRepo.getLlmsByIds(llmRefIds) : Promise.resolve([]),
-            epRefIds.length > 0 ? llmProviderRepo.loadCustomEndpointsByIds(epRefIds) : Promise.resolve([]),
-          ]);
-          const llmMap = new Map(refLlms.map((m) => [m.llm_id as number, m]));
-          const epMap = new Map(refEndpoints.map((e) => [e.custom_endpoint_id as number, e]));
-          const resolved = modelRefs
-            .map((ref: FallbackModelRef) => {
-              if (ref.type === "llm") {
-                const model = llmMap.get(ref.id);
-                return model
-                  ? ({
-                      kind: "llm",
-                      model,
-                      ...(ref.credentialProvider ? { credentialProvider: ref.credentialProvider } : {}),
-                    } as FallbackEntry)
-                  : null;
-              }
-              const endpoint = epMap.get(ref.id);
-              return endpoint ? ({ kind: "custom_endpoint", endpoint } as FallbackEntry) : null;
-            })
-            .filter((e): e is FallbackEntry => e !== null);
-          if (resolved.length > 0) fallbackChain = resolved;
-        }
+        const fallbackChain = await this.loadFallbackChain(configData.fallback_model_refs, fallbackLlms);
 
         // BYOK-only servers may omit llm_id until a personal provider overlays.
         let llmData: LlmRow;

@@ -39,7 +39,7 @@ import {
 import { getEmojiPenaltyDirective } from "@/utils/text/emojiPenalty";
 import { buildContext, convertMentions, type SimplifiedMessageForContext } from "@/utils/text/contextBuilder";
 import { selectTurnPrefillText, type TurnPrefill } from "@/utils/chat/assistantPrefill";
-import type { MessageProxyConversationUser } from "@/utils/text/context/types";
+import type { MessageProxyConversationUser, RemoteMediaSource } from "@/utils/text/context/types";
 import { getCachedChannelPrompt } from "@/utils/cache/channelPromptCache";
 import { getCachedChannelContextNote } from "@/utils/cache/channelContextNoteCache";
 import { MessageIdMap } from "@/utils/text/messageIdMap";
@@ -139,6 +139,7 @@ async function buildHistoryNamingProjection(params: {
   guild: Message["guild"];
   personalizationEnabled: boolean;
   extraUserIds?: string[];
+  webhookIds: ReadonlySet<string>;
   requestScope: ParticipantRequestScope;
 }): Promise<{ userLabels: Map<string, string>; personaMentionLabels: Map<string, string> }> {
   const userLabels = new Map<string, string>();
@@ -149,7 +150,8 @@ async function buildHistoryNamingProjection(params: {
   const targetIds = new Set<string>();
   for (const targetId of params.extraUserIds ?? []) targetIds.add(targetId);
   for (const message of params.messages) {
-    if (message.authorType === "user" && /^\d+$/u.test(message.authorId)) {
+    // Exclude webhook IDs because a matching user record would override per-message display names.
+    if (message.authorType === "user" && /^\d+$/u.test(message.authorId) && !params.webhookIds.has(message.authorId)) {
       targetIds.add(message.authorId);
       liveNames.set(message.authorId, message.authorName);
     }
@@ -340,6 +342,12 @@ export async function buildChatTurnContext(turn: ChatTurn): Promise<ChatTurnCont
   const assets = await measureChatTurnStage("assets_ms", () => loadPersonaAssets(turn));
   const history = await measureChatTurnStage("history_build_ms", () => buildSimplifiedHistory(turn, messageIdMap));
 
+  streamingContext.imageToolState = {
+    userId: turn.personalRoutingUserId,
+    hasImages: history.simplifiedMessages.some((message) =>
+      message.imageAttachments.some((attachment) => !attachment.isEmoji),
+    ),
+  };
   let impersonatedUserNickname: string | undefined;
   let impersonatedUserPrompt: string | undefined;
   if (incoming.isUserImpersonation && incoming.impersonatedUserId) {
@@ -528,6 +536,7 @@ export async function buildChatTurnContext(turn: ChatTurn): Promise<ChatTurnCont
       guild: message.guild,
       personalizationEnabled: effectivePersona.config.personal_memories_enabled !== false,
       extraUserIds: incoming.impersonatedUserId ? [incoming.impersonatedUserId] : [],
+      webhookIds: new Set(history.rawMessages.flatMap((msg) => (msg.webhookId ? [msg.webhookId] : []))),
       requestScope: participantRequestScope,
     }),
   );
@@ -621,7 +630,11 @@ export async function buildChatTurnContext(turn: ChatTurn): Promise<ChatTurnCont
   let injectedContextItems = incoming.injectedContextItems;
   let builtContextItems = contextBuild.contextItems;
   if (incoming.conditioningInteraction && !incoming.isUserImpersonation) {
-    const resolver = createToolPromptMacroResolverForState(promptPersona, streamingContext.deliberateToolAllowedNames);
+    const resolver = createToolPromptMacroResolverForState(
+      promptPersona,
+      streamingContext.deliberateToolAllowedNames,
+      streamingContext.imageToolState,
+    );
     const hint = ["hug", "kiss"].includes(incoming.conditioningInteraction.action)
       ? await resolver.expand(CONDITIONING_INTERACTION_RESPONSE_TEMPLATE)
       : "";
@@ -830,7 +843,6 @@ async function warmHistoryVoiceTranscripts(messages: readonly Message[], serverI
     const author = await getCachedUserRow(msg.author.id);
     const result = await transcribeMessageAudioAttachment(msg, serverId, author?.user_id ?? null);
     if (!result.transcriptText) {
-      // Without this marker every later turn re-downloads and re-bills the attachment, waiting up to the STT timeout.
       setVoiceTranscriptUnavailable(msg.id);
       continue;
     }
@@ -1287,7 +1299,6 @@ async function simplifyMessage(
   const videoAttachments: SimplifiedMessageForContext["videoAttachments"] = [];
   const documentAttachments: NonNullable<SimplifiedMessageForContext["documentAttachments"]> = [];
   const mediaSourceMessageIds: string[] = [];
-  let remoteMediaSourceKind: SimplifiedMessageForContext["remoteMediaSourceKind"];
   let hasLocalMedia = false;
 
   if (replyContext.referencedMessage) {
@@ -1319,15 +1330,11 @@ async function simplifyMessage(
         msg.reference?.channelId && msg.reference.channelId !== msg.channelId
           ? msg.id
           : replyContext.referencedMessage.id;
-      tagNewMediaWithSource(
-        imageAttachments,
-        preRefImageCount,
-        videoAttachments,
-        preRefVideoCount,
-        mediaSourceMessageId,
-      );
+      tagNewMediaWithSource(imageAttachments, preRefImageCount, videoAttachments, preRefVideoCount, {
+        kind: "reply",
+        messageId: mediaSourceMessageId,
+      });
       mediaSourceMessageIds.push(mediaSourceMessageId);
-      remoteMediaSourceKind = "reply";
     }
   }
 
@@ -1420,11 +1427,16 @@ async function simplifyMessage(
   });
   content = forwardContext.content;
   completionContent = forwardContext.completionContent;
-  if (imageAttachments.length > preForwardImageCount || videoAttachments.length > preForwardVideoCount) {
-    tagNewMediaWithSource(imageAttachments, preForwardImageCount, videoAttachments, preForwardVideoCount, msg.id);
+  if (forwardContext.mediaSource) {
+    tagNewMediaWithSource(
+      imageAttachments,
+      preForwardImageCount,
+      videoAttachments,
+      preForwardVideoCount,
+      forwardContext.mediaSource,
+    );
+    mediaSourceMessageIds.push(forwardContext.mediaSource.messageId);
   }
-  mediaSourceMessageIds.push(...forwardContext.mediaSourceMessageIds);
-  remoteMediaSourceKind = forwardContext.remoteMediaSourceKind ?? remoteMediaSourceKind;
 
   const preLocalImageCount = imageAttachments.length;
   const preLocalVideoCount = videoAttachments.length;
@@ -1517,7 +1529,6 @@ async function simplifyMessage(
               ? mediaSourceMessageIds
               : undefined
           : undefined,
-      remoteMediaSourceKind: !hasLocalMedia && mediaSourceMessageIds.length > 0 ? remoteMediaSourceKind : undefined,
       imageAttachments,
       videoAttachments,
       ...(documentAttachments.length > 0 && { documentAttachments }),
@@ -1531,15 +1542,15 @@ function tagNewMediaWithSource(
   imageStartIndex: number,
   videoAttachments: SimplifiedMessageForContext["videoAttachments"],
   videoStartIndex: number,
-  sourceMessageId: string,
+  source: RemoteMediaSource,
 ): void {
   for (let index = imageStartIndex; index < imageAttachments.length; index++) {
     const attachment = imageAttachments[index];
-    if (attachment) attachment.sourceMessageId = sourceMessageId;
+    if (attachment) attachment.source = source;
   }
   for (let index = videoStartIndex; index < videoAttachments.length; index++) {
     const attachment = videoAttachments[index];
-    if (attachment) attachment.sourceMessageId = sourceMessageId;
+    if (attachment) attachment.source = source;
   }
 }
 

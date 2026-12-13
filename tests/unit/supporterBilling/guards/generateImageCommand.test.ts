@@ -6,6 +6,7 @@ import { personaRepository, llmModelRepo, statRepository } from "@/utils/db/repo
 import * as personalProviders from "@/utils/provider/personalProviderRuntime";
 import * as credentials from "@/utils/provider/credentialResolver";
 import * as modals from "@/utils/discord/ui/modals";
+import * as imageModels from "@/utils/provider/usableImageModels";
 import { diffusionModelSchema } from "@/types/db/schema";
 import { initializeLocalizer } from "@/utils/text/localizer";
 import { createLlmRow, createPersona, createUserRow } from "../../../helpers/fixtures";
@@ -72,6 +73,7 @@ function harness(): Harness {
     }),
   );
   spies.push(spyOn(llmModelRepo, "loadDiffusionModelById").mockResolvedValue(DIFFUSION_MODEL));
+  spies.push(spyOn(imageModels, "loadUsableImageModels").mockResolvedValue([]));
   spies.push(spyOn(statRepository, "recordStat").mockImplementation(() => undefined));
   spies.push(
     spyOn(modals, "promptWithRawModal").mockResolvedValue({

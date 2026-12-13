@@ -13,6 +13,7 @@ import { buildBotSpeakerLabelPattern } from "@/utils/text/processors/regexUtils"
 import { isExternalUserId } from "@/utils/externalIdentityUserId";
 import type { TomoriState, AssembledServerConfig } from "@/types/db/schema";
 import { DEFAULT_SYSTEM_PROMPT } from "@/utils/text/context/defaultSystemPrompt";
+import { splitLeadingSystemBlocks } from "@/utils/text/context/mentionNormalizer";
 
 export { DEFAULT_SYSTEM_PROMPT };
 
@@ -285,25 +286,30 @@ export async function buildSampleDialogueContextItems(params: {
     let userSampleText = tomoriState.sample_dialogues_in[i];
     const isUnpairedSample = userSampleText === UNPAIRED_SAMPLE_DIALOGUE_SENTINEL;
     if (!isUnpairedSample) {
-      userSampleText = applyStableHumanizer(userSampleText, params.tomoriConfig);
+      const { leadingSystemBlocks, remainingContent } = splitLeadingSystemBlocks(userSampleText);
+      userSampleText = applyStableHumanizer(
+        leadingSystemBlocks.length ? (remainingContent ?? "") : userSampleText,
+        params.tomoriConfig,
+      );
+      const dialogue = applyUncensorInputTransforms(
+        await params.convertMentions(
+          userSampleText,
+          params.client,
+          params.guildId,
+          params.triggererName,
+          params.botName,
+          params.tomoriConfig.personal_memories_enabled,
+          undefined,
+          "template",
+        ),
+        params.uncensorInputOptions,
+      );
       contextItems.push({
         role: "user",
         parts: [
           {
             type: "text",
-            text: applyUncensorInputTransforms(
-              await params.convertMentions(
-                userSampleText,
-                params.client,
-                params.guildId,
-                params.triggererName,
-                params.botName,
-                params.tomoriConfig.personal_memories_enabled,
-                undefined,
-                "template",
-              ),
-              params.uncensorInputOptions,
-            ),
+            text: [...leadingSystemBlocks, dialogue].filter(Boolean).join("\n"),
           },
         ],
         metadataTag: ContextItemTag.DIALOGUE_SAMPLE,

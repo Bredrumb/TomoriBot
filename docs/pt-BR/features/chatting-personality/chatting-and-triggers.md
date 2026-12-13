@@ -4,7 +4,7 @@ sidebar:
   order: 1
 ---
 
-TomoriBot responde quando convocado. Esta página aborda as maneiras como ela pode ser acionada, como ativar o bate-papo com viva-voz com acionamento automático e como evitar ativações acidentais com o modo de acionamento deliberado.
+TomoriBot responde quando convocado.
 
 ## Como Acioná-la
 <!-- anchor: how-to-trigger-her -->
@@ -37,7 +37,8 @@ Uma mensagem mais longa, como `wait, I meant tomorrow`, não a interrompe. Ela c
 ### Gerenciando Palavras-Gatilho
 <!-- anchor: managing-trigger-words -->
 
-Os gerentes de servidor usam `/config` > `Persona` > Gatilhos para adicionar ou remover palavras-gatilho para a persona ativa. Os membros sem o Manage Server podem visualizar os gatilhos existentes no modo somente leitura.
+Os gerentes de servidor usam `/config` > `Persona` > `Gatilhos` para adicionar ou remover palavras-gatilho para uma persona. A seção Restrições de acesso mostra quais canais e cargos podem acionar a persona selecionada.
+Altere esses limites em `/config` > `Comportamento` > [Acesso aos Gatilhos](/features/setup-administration/server-moderation/#trigger-access).
 
 ## Expressões & Reações
 <!-- anchor: expressions--reactions -->

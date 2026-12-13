@@ -14,14 +14,13 @@ export function buildInlineGifPlaceholder(): string {
 }
 
 export interface GifToolHintInput {
+  mediaId?: string;
   messageId?: string;
   messageIdMap?: StreamContext["messageIdMap"];
   subject: "a GIF" | "inline GIF data";
 }
 
-// URL is omitted so the model calls process_gif instead of guessing from a slug, and registering the ID here lets
-// that tool resolve the attachment.
-export function buildGifToolHint({ messageId, messageIdMap, subject }: GifToolHintInput): string {
-  const mediaMessageId = messageId ? (messageIdMap?.register(messageId, "media") ?? messageId) : "unknown";
-  return `[System: This message (ID: ${mediaMessageId}) contains ${subject}. Use process_gif tool with this message ID to process it if needed for context.]`;
+export function buildGifToolHint({ mediaId, messageId, messageIdMap, subject }: GifToolHintInput): string {
+  const id = mediaId ?? (messageId ? (messageIdMap?.register(messageId, "media") ?? messageId) : "unknown");
+  return `[System: This message contains ${subject} (${id}). Use process_gif with this media ID if needed for context.]`;
 }

@@ -19,7 +19,6 @@ import { listMemoriesPageDestinations } from "@/utils/discord/interactions/memor
 import { listModerationPageDestinations } from "@/utils/discord/interactions/moderationRoutes";
 import { listHelpPageDestinations } from "@/utils/discord/helpCatalog";
 import { MEMORIES_CATEGORIES } from "@/utils/discord/memoriesPanelCatalog";
-import { WHITELIST_PAGES } from "@/utils/discord/moderationPanelCatalog";
 import { listNudgeStudioPageDestinations } from "@/modules/natural-nudges/discord/studioRoutes";
 import { listStatusPageDestinations } from "@/utils/metrics/status/command";
 import { initializeLocalizer } from "@/utils/text/localizer";
@@ -85,12 +84,15 @@ describe("panel page autocomplete", () => {
     expect(resolvePanelPage(listMemoriesPageDestinations("en-US"), "lorebooks")?.category).toBe("lorebooks");
   });
 
-  it("lists only the paged category when its name is typed in a mixed panel", async () => {
-    const whitelistLabel = localizedCopy("en-US", "commands.moderation.category_whitelist");
-
-    const values = await suggest(listModerationPageDestinations("en-US"), whitelistLabel);
-
-    expect(values).toEqual(WHITELIST_PAGES.map((page) => `whitelist:${page}`));
+  it("offers trigger access to server managers under Behavior only", async () => {
+    const label = localizedCopy("en-US", "commands.config.panel.page_behavior_trigger_access");
+    expect(await suggest(listConfigPageDestinations("en-US", MANAGER), label)).toContain("behavior:trigger-access");
+    expect(
+      listConfigPageDestinations("en-US", { workspaceKind: "dm", isManager: true }).some(
+        ({ page }) => page === "trigger-access",
+      ),
+    ).toBe(false);
+    expect(listModerationPageDestinations("en-US").some(({ category }) => category === "whitelist")).toBe(false);
   });
 
   it("ranks the page whose name starts with the typed text first", async () => {
@@ -190,6 +192,7 @@ describe("/config page and persona options", () => {
       { page: request.page ?? null, persona: request.persona ?? null },
       {
         resolveScope: async () => makeScope(),
+        loadTriggerAccess: async () => ({ channels: [], roles: [], personaChannels: [] }),
         getPersonaAvatarData: async (_interaction, persona) => {
           avatarPersonaIds.push(persona.persona_id);
           return { url: null, files: [] };
@@ -202,6 +205,13 @@ describe("/config page and persona options", () => {
     );
     return { rendered: JSON.stringify(interaction.edits.at(-1)), mcpReads, avatarPersonaIds };
   }
+
+  it("opens Trigger Access on the channel editor with Behavior navigation", async () => {
+    const { rendered } = await open({ page: "behavior:trigger-access" });
+    expect(rendered).toContain("config:v2:page:en-US:behavior:trigger-access");
+    expect(rendered).toContain("moderation:v2:whitelist-channel-add-open:en-US");
+    expect(rendered).not.toContain("moderation:v2:category:");
+  });
 
   it("opens directly on the requested page", async () => {
     const { mcpReads } = await open({ page: "plugins:mcp-servers" });

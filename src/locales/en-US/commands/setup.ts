@@ -97,9 +97,13 @@ Try {model_text_command} to assign a working model, or {provider_add_command} to
       settings_system_prompt_description: `Choose the base instructions for replies.`,
       settings_system_prompt_placeholder: `Choose a default system prompt...`,
       settings_features_label: `Optional Features`,
-      settings_features_description: `Uncheck features you do not want. You can change these later in /config.`,
+      settings_features_description: `Choose which features to turn on. You can change these later in /config.`,
       settings_features_invalid: `Those feature selections are invalid. Reopen Starting Settings and try again.`,
       settings_features: {
+        response_drafting: {
+          label: `Response Drafting`,
+          description: `Review each reply before sending it. Each review takes extra time and costs more tokens.`,
+        },
         expressions: {
           label: `Use Expressions`,
           description: `Use emojis in replies, add emoji reactions to messages, and send server stickers.`,

@@ -31,7 +31,6 @@ import {
   parseModerationPanelRoute,
   parseWhitelistPage,
   MODERATION_CATEGORIES,
-  WHITELIST_PAGES,
   type ModerationCategory,
   type ModerationRemovalList,
   type QuotaType,
@@ -51,7 +50,6 @@ import {
   listModerationRemovalPage,
   listModerationRemovalValues,
   MODERATION_CATEGORY_LOCALE_KEYS,
-  MODERATION_WHITELIST_PAGE_LOCALE_KEYS,
   type ModerationRemovalOption,
 } from "@/utils/discord/ui/moderationPanel";
 import {
@@ -2391,19 +2389,13 @@ export type ModerationPanelPayloadOrTerminal =
   | ReturnType<typeof buildModerationPanelPayload>
   | InteractionEditReplyOptions;
 
-export function listModerationPageDestinations(
-  locale: string,
-): PanelPageDestination<ModerationCategory, WhitelistPage | null>[] {
-  return MODERATION_CATEGORIES.flatMap((category): PanelPageDestination<ModerationCategory, WhitelistPage | null>[] => {
-    const categoryLabel = localizer(locale, MODERATION_CATEGORY_LOCALE_KEYS[category]);
-    if (category !== "whitelist") return [{ category, page: null, categoryLabel, pageLabel: null }];
-    return WHITELIST_PAGES.map((page) => ({
-      category,
-      page,
-      categoryLabel,
-      pageLabel: localizer(locale, MODERATION_WHITELIST_PAGE_LOCALE_KEYS[page]),
-    }));
-  });
+export function listModerationPageDestinations(locale: string): PanelPageDestination<ModerationCategory, null>[] {
+  return MODERATION_CATEGORIES.map((category) => ({
+    category,
+    page: null,
+    categoryLabel: localizer(locale, MODERATION_CATEGORY_LOCALE_KEYS[category]),
+    pageLabel: null,
+  }));
 }
 
 export async function buildInitialModerationPanel(
@@ -2429,7 +2421,7 @@ export async function buildInitialModerationPanel(
   return buildModerationPanelPayload({
     locale,
     category: destination?.category ?? "member-access",
-    whitelistPage: destination?.page ?? "channels",
+    whitelistPage: "channels",
     rangeIndex: 0,
     data: scope,
     receipt: requestedPage && !destination ? panelPageNotFoundReceipt(locale) : undefined,

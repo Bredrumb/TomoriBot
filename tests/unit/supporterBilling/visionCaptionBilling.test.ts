@@ -25,14 +25,14 @@ describe("managed vision admission", () => {
     const admission = spyOn(supporterSpendGuard, "begin").mockRejectedValue(denied);
     try {
       await expect(
-        callOpenAiCompatibleVision(
-          "synthetic-member",
-          "vision-model",
-          "https://openrouter.ai/api/v1/chat/completions",
-          { data: "aW1hZ2U=", mimeType: "image/png" },
-          "Describe",
-          AbortSignal.timeout(5000),
-        ),
+        callOpenAiCompatibleVision({
+          creds: { provider: "openrouter", apiKey: "synthetic-member" },
+          model: "vision-model",
+          images: [{ data: "aW1hZ2U=", mimeType: "image/png" }],
+          prompt: "Describe",
+          signal: AbortSignal.timeout(5000),
+          maxTokens: 100,
+        }),
       ).rejects.toBe(denied);
       expect(admission.mock.calls[0]?.[0]).toBe("synthetic-member");
       expect(remoteFetch).not.toHaveBeenCalled();

@@ -7,7 +7,7 @@ sidebar:
 [MCP](https://modelcontextprotocol.io/) (Model Context Protocol) servers extend her with
 external tools you register yourself.
 
-### Adding an Online MCP
+### Adding an online MCP
 
 Use a provider's direct HTTPS endpoint supporting MCP Streamable HTTP or SSE:
 
@@ -41,7 +41,7 @@ shows `Reconnect`. Choose it and sign in again; the MCP keeps its name, type, an
 Sign-in works only when adding an MCP in a server, not in a DM. On a self-hosted bot, the host sets
 it up first; see [MCP Sign-In Setup](/self-hosting/mcp-servers/mcp-sign-in/).
 
-### Local MCP Servers
+### Local MCP servers
 
 Local MCP servers are supported on self-hosted instances only, because the public hosted bot
 requires HTTPS and blocks local/private addresses. If you run your own instance, see

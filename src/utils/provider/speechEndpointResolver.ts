@@ -49,7 +49,7 @@ export type HostedSpeechTarget = Omit<HostedSpeechSelection, "apiKey" | "keyVers
 };
 
 export type SpeechTargetResult =
-  | (SpeechEndpointResult & { kind: "custom-endpoint"; owner: { kind: "server"; ownerId: number } })
+  | (SpeechEndpointResult & { kind: "custom-endpoint"; owner: OpenRouterModelScope })
   | HostedSpeechTarget;
 
 export type ElevenLabsSpeechTarget = HostedSpeechTarget & { model: { provider: "elevenlabs" } };
@@ -268,8 +268,18 @@ export async function resolveSpeechTargets(
           : null;
     let target: SpeechTargetResult;
     if (modelSelection.kind === "speech-endpoint") {
-      const endpoint = (await llmProviderRepo.loadCustomEndpointsForServer(serverId)).find(
-        (entry) => entry.custom_endpoint_id === modelSelection.modelId,
+      const personal = modelSelection.source === "personal";
+      const ownerId = personal ? userId : serverId;
+      if (ownerId === undefined) throw new GenerationModelUnavailableError();
+      const endpoints = personal
+        ? await llmProviderRepo.loadCustomEndpointsForUser(ownerId)
+        : await llmProviderRepo.loadCustomEndpointsForServer(ownerId);
+      const endpoint = endpoints.find(
+        (entry) =>
+          entry.capability === "speech" &&
+          entry.custom_endpoint_id === modelSelection.modelId &&
+          buildCustomProviderName(entry.connection_id) === modelSelection.provider &&
+          (!personal || entry.api_style === "breeze-tts-2"),
       );
       if (!endpoint || (endpoint.requires_auth && !saved?.api_key)) throw new GenerationModelUnavailableError();
       const apiKey =
@@ -279,7 +289,7 @@ export async function resolveSpeechTargets(
         kind: "custom-endpoint",
         endpoint,
         apiKey,
-        owner: { kind: "server", ownerId: serverId },
+        owner: { kind: modelSelection.source, ownerId },
         usageContext: saved?.api_key && apiKey ? await storedCredentialUsageContext(saved.api_key, apiKey) : undefined,
       };
     } else {

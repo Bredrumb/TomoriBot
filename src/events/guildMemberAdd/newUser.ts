@@ -21,7 +21,8 @@ import { downloadImage } from "@/utils/image/avatarHelper";
 import { log } from "@/utils/misc/logger";
 import { decryptApiKey } from "@/utils/security/crypto";
 import { fetchUserRemoteUrl } from "@/utils/security/userRemoteFetch";
-import { resolveVisionApiModelName } from "@/utils/provider/visionCaption";
+import { isCustomProvider } from "@/utils/provider/customProviderUtils";
+import { analyzeImageWithVisionModel, resolveVisionApiModelName } from "@/utils/provider/visionCaption";
 import { buildOpenRouterAttributionHeaders } from "@/utils/provider/openrouterAttribution";
 import { ZAI_CODING_CHAT_COMPLETIONS_URL, ZAI_GENERAL_CHAT_COMPLETIONS_URL } from "@/providers/zai/zaiShared";
 import { waitForWelcomeGate } from "@/events/guildMemberAdd/helpers/welcomeGate";
@@ -117,6 +118,16 @@ async function getAvatarVisionDescription(member: GuildMember, persona: TomoriSt
   });
   const avatarBuffer = await downloadImage(avatarUrl);
   const base64Image = avatarBuffer.toString("base64");
+
+  if (isCustomProvider(visionLlm.llm_provider)) {
+    const result = await analyzeImageWithVisionModel({
+      serverId: persona.server_id,
+      cachedVisionLlm: visionLlm,
+      image: { data: base64Image, mimeType: "image/png" },
+      prompt: WELCOME_AVATAR_VISION_PROMPT,
+    });
+    return result.text ?? null;
+  }
 
   const keyVersion = persona.config.key_version || 1;
   const apiKey = await decryptApiKey(persona.config.api_key, keyVersion);
@@ -362,6 +373,7 @@ async function sendWelcome(params: {
   );
 
   const personaId = chosenPersona.persona_id;
+  const anchorMessageId = lastMessage.id;
   const welcomeReply = trackWelcomeReply(welcomeChannel, member.id, personaId, availablePersonas);
   let disposition: ChatAdmissionDisposition | undefined;
   try {
@@ -375,12 +387,13 @@ async function sendWelcome(params: {
       isPersonaJob: false,
       isUserImpersonation: false,
       textQuotaSource: "system",
-      textQuotaTriggerKey: `welcome:${member.guild.id}:${member.id}:${lastMessage.id}`,
+      textQuotaTriggerKey: `welcome:${member.guild.id}:${member.id}:${anchorMessageId}`,
       borrowsTriggerMessage: true,
       suppressSelfReply: true,
+      shouldSurfaceUserErrors: false,
       injectedContextItems: [welcomeContextItem],
       forcedMentions: forcedMentions.length > 0 ? forcedMentions : undefined,
-      onGenerationResult: (result, receipts) => {
+      onGenerationResult: async (result, receipts) => {
         const greeting = receipts?.find(
           (receipt) => receipt.channelId === welcomeChannel.id && receipt.messageId === result.firstDeliveredMessageId,
         );
@@ -389,25 +402,27 @@ async function sendWelcome(params: {
           greeting?.speaker?.personaId === personaId &&
           greeting.speaker.kind !== "copied"
         ) {
-          return welcomeReply.confirm(greeting.messageId);
+          await welcomeReply.confirm(greeting.messageId);
+        } else {
+          welcomeReply.cancel();
         }
-        welcomeReply.cancel();
+
+        if (result.personaResponses.length === 0 && !result.toolResponseDelivered) return;
+        await ensureDiscordUserMention({
+          client,
+          channel: welcomeChannel,
+          targetUserId: member.id,
+          afterMessageId: anchorMessageId,
+          triggerStartTime: welcomeStartTime,
+          contextLabel: `welcome for member ${member.id} in server ${member.guild.id}`,
+          fallbackSender: (content) => sendPersonaMention(welcomeChannel, chosenPersona, member.id, content),
+        });
       },
       onQueueDiscard: welcomeReply.cancel,
     });
   } finally {
     if (disposition !== "queued") welcomeReply.cancel();
   }
-
-  await ensureDiscordUserMention({
-    client,
-    channel: welcomeChannel,
-    targetUserId: member.id,
-    afterMessageId: lastMessage.id,
-    triggerStartTime: welcomeStartTime,
-    contextLabel: `welcome for member ${member.id} in server ${member.guild.id}`,
-    fallbackSender: (content) => sendPersonaMention(welcomeChannel, chosenPersona, member.id, content),
-  });
 }
 
 const handler = async (_client: Client, member: GuildMember): Promise<void> => {

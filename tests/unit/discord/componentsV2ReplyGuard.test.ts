@@ -22,11 +22,12 @@ import {
   markComponentsV2Reply,
   replyComponentsV2Status,
   replyInfoEmbed,
+  replySummaryEmbed,
   validateComponentsV2MessageLimits,
   type ComponentsV2MessagePayload,
   type GuardedPanelWorkflowController,
 } from "@/utils/discord/ui/interactionCore";
-import { log } from "@/utils/misc/logger";
+import { ColorCode, log } from "@/utils/misc/logger";
 import { parseInteractionRoute, type GlobalInteractionRoute } from "@/utils/discord/interactions/routeRegistry";
 import { initializeLocalizer } from "@/utils/text/localizer";
 import { useEnvSandbox } from "../../helpers/env";
@@ -96,6 +97,33 @@ const configMcpTerminalRoute: GlobalInteractionRoute = {
 };
 
 describe("Components V2 reply guard", () => {
+  it("logs each red notice on both reply formats and skips non-error colors", async () => {
+    const warnings = spyOn(log, "warn").mockImplementation(() => {});
+    try {
+      const interaction = makeReplyGuardInteraction(true);
+      for (const v2 of [false, true]) {
+        if (v2) markComponentsV2Reply(interaction);
+        warnings.mockClear();
+        await replyInfoEmbed(interaction, "en-US", { ...infoOptions, color: ColorCode.WARN });
+        await replyInfoEmbed(interaction, "en-US", { ...infoOptions, color: ColorCode.SUCCESS });
+        await replyInfoEmbed(interaction, "en-US", {
+          ...infoOptions,
+          color: Number.parseInt(infoOptions.color.slice(1), 16),
+        });
+        await replySummaryEmbed(interaction, "en-US", {
+          ...infoOptions,
+          fields: [{ name: "input", value: "private-summary-input" }],
+        });
+        const notices = warnings.mock.calls.filter((call) => call[2]?.errorType === "DiscordErrorNotice");
+        expect(notices).toHaveLength(2);
+        for (const call of notices) expect(call[2]?.metadata?.titleKey).toBe(infoOptions.titleKey);
+        expect(JSON.stringify(notices)).not.toContain("private-summary-input");
+      }
+    } finally {
+      warnings.mockRestore();
+    }
+  });
+
   it("emits a legacy embed when the interaction is NOT marked (control)", async () => {
     const interaction = makeReplyGuardInteraction(true);
 

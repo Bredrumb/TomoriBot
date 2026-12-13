@@ -255,23 +255,32 @@ CREATE INDEX IF NOT EXISTS idx_persona_sprite_messages_created
 
 CREATE TABLE IF NOT EXISTS minimal_notice_refs (
   message_disc_id TEXT PRIMARY KEY,
-  ref_kind TEXT NOT NULL CHECK (ref_kind IN ('server_memory', 'personal_memory', 'task', 'generation', 'voice')),
+  ref_kind TEXT NOT NULL CHECK (ref_kind IN ('server_memory', 'personal_memory', 'task', 'generation', 'voice', 'danbooru_tags')),
   ref_id INT,
   generation_source JSONB,
   generation_prompt TEXT,
+  notice_body TEXT,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT minimal_notice_refs_payload_check CHECK (
-    (ref_kind = 'generation' AND ref_id IS NULL AND generation_source IS NOT NULL)
-    OR (ref_kind = 'voice' AND ref_id IS NULL AND generation_source IS NULL AND generation_prompt IS NOT NULL)
+    (ref_kind = 'generation' AND ref_id IS NULL AND generation_source IS NOT NULL AND notice_body IS NULL)
     OR (
-      ref_kind NOT IN ('generation', 'voice')
-      AND ref_id IS NOT NULL AND generation_source IS NULL AND generation_prompt IS NULL
+      ref_kind = 'voice' AND ref_id IS NULL AND generation_source IS NULL
+      AND generation_prompt IS NOT NULL AND notice_body IS NULL
+    )
+    OR (
+      ref_kind = 'danbooru_tags' AND ref_id IS NULL AND generation_source IS NULL
+      AND generation_prompt IS NULL AND notice_body IS NOT NULL
+    )
+    OR (
+      ref_kind IN ('server_memory', 'personal_memory', 'task')
+      AND ref_id IS NOT NULL AND generation_source IS NULL AND generation_prompt IS NULL AND notice_body IS NULL
     )
   )
 );
 
 SELECT add_column_if_not_exists('minimal_notice_refs', 'generation_source', 'JSONB');
 SELECT add_column_if_not_exists('minimal_notice_refs', 'generation_prompt', 'TEXT');
+SELECT add_column_if_not_exists('minimal_notice_refs', 'notice_body', 'TEXT');
 
 CREATE INDEX IF NOT EXISTS idx_minimal_notice_refs_created
   ON minimal_notice_refs(created_at);
@@ -2487,6 +2496,21 @@ CREATE TRIGGER update_user_saved_provider_configs_timestamp
   BEFORE UPDATE ON user_saved_provider_configs
   FOR EACH ROW EXECUTE FUNCTION update_timestamp();
 
+CREATE TABLE IF NOT EXISTS image_model_preferences (
+  saved_config_id INT REFERENCES saved_provider_configs(saved_config_id) ON DELETE CASCADE,
+  user_saved_config_id INT REFERENCES user_saved_provider_configs(user_saved_config_id) ON DELETE CASCADE,
+  diffusion_model_id INT NOT NULL REFERENCES image_diffusion_models(diffusion_model_id) ON DELETE CASCADE,
+  scoped_model_registration_id INT REFERENCES scoped_model_registrations(scoped_model_registration_id) ON DELETE CASCADE,
+  custom_endpoint_id INT REFERENCES custom_endpoints(custom_endpoint_id) ON DELETE CASCADE,
+  purpose TEXT CHECK (char_length(btrim(purpose)) BETWEEN 1 AND 160),
+  enabled BOOLEAN NOT NULL DEFAULT false,
+  CHECK (num_nonnulls(saved_config_id, user_saved_config_id) = 1),
+  UNIQUE (saved_config_id, diffusion_model_id),
+  UNIQUE (user_saved_config_id, diffusion_model_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_image_model_preferences_model ON image_model_preferences(diffusion_model_id);
+
 CREATE TABLE IF NOT EXISTS voice_samples (
   sample_id SERIAL PRIMARY KEY,
   server_id INT NOT NULL,
@@ -2708,6 +2732,7 @@ CREATE TRIGGER update_server_capabilities_configs_timestamp
 CREATE TABLE IF NOT EXISTS server_novelai_imagegen_configs (
   server_id              INT       PRIMARY KEY REFERENCES servers(server_id) ON DELETE CASCADE,
   nai_preset_name        TEXT,
+  image_style_snippets   JSONB     NOT NULL DEFAULT '[]'::JSONB,
   image_default_positive_tags         TEXT[]    NOT NULL DEFAULT '{"absurdres","aesthetic","very aesthetic","masterpiece","best quality","good quality","newest"}',
   image_default_negative_tags      TEXT[]    NOT NULL DEFAULT '{"lowres","worst quality","low quality","bad quality","old","oldest","unfinished","scan artifacts","jpeg artifacts","jaggy lines","unclear","sketch","blurry","bad anatomy","very displeasing","displeasing","bad hands","bad fingers","missing fingers","bad proportions","bad perspective","bad eyes","bad pupils","multiple heads","extra faces","many arms","poorly drawn face","poorly drawn hands","fused hands","bad feet","too many legs","malformed limbs","extra arms","multiple ears","extra digits","fewer digits","twitter username","username","watermark","signature","2koma","4koma","comic"}',
   nai_sampler            TEXT,
@@ -2719,6 +2744,8 @@ CREATE TABLE IF NOT EXISTS server_novelai_imagegen_configs (
   created_at             TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at             TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+SELECT add_column_if_not_exists('server_novelai_imagegen_configs', 'image_style_snippets', 'JSONB', '''[]''::JSONB', 'NOT NULL');
 
 DROP TRIGGER IF EXISTS update_server_novelai_imagegen_configs_timestamp ON server_novelai_imagegen_configs;
 CREATE TRIGGER update_server_novelai_imagegen_configs_timestamp
@@ -3447,14 +3474,14 @@ BEGIN
     AND (TG_OP = 'INSERT' OR NEW.speech_design_endpoint_id IS DISTINCT FROM OLD.speech_design_endpoint_id) AND NOT EXISTS (
     SELECT 1 FROM custom_endpoints ce JOIN custom_endpoint_connections cec USING (connection_id)
     WHERE ce.custom_endpoint_id = NEW.speech_design_endpoint_id AND cec.server_id = NEW.server_id
-      AND cec.user_id IS NULL AND cec.capability = 'speech' AND cec.api_style = 'tts-clone'
-      AND ce.extra_config->>'voice_mode' IN ('voice-design', 'auto')
+      AND cec.user_id IS NULL AND cec.capability = 'speech' AND cec.api_style IN ('tts-clone', 'breeze-tts-2')
+      AND COALESCE(ce.extra_config->>'voice_mode', CASE WHEN cec.api_style = 'breeze-tts-2' THEN 'auto' ELSE 'clone' END) IN ('voice-design', 'auto')
   ) THEN RAISE EXCEPTION 'Invalid server Voice Design selection'; END IF;
   IF NEW.speech_clone_endpoint_id IS NOT NULL
     AND (TG_OP = 'INSERT' OR NEW.speech_clone_endpoint_id IS DISTINCT FROM OLD.speech_clone_endpoint_id) AND NOT EXISTS (
     SELECT 1 FROM custom_endpoints ce JOIN custom_endpoint_connections cec USING (connection_id)
     WHERE ce.custom_endpoint_id = NEW.speech_clone_endpoint_id AND cec.server_id = NEW.server_id
-      AND cec.user_id IS NULL AND cec.capability = 'speech' AND cec.api_style = 'tts-clone'
+      AND cec.user_id IS NULL AND cec.capability = 'speech' AND cec.api_style IN ('tts-clone', 'breeze-tts-2')
       AND COALESCE(ce.extra_config->>'voice_mode', 'clone') NOT IN ('voice-design')
   ) THEN RAISE EXCEPTION 'Invalid server Voice Clone selection'; END IF;
   RETURN NEW;
@@ -3479,13 +3506,13 @@ BEGIN
     speech_design_endpoint_id = CASE WHEN EXISTS (
       SELECT 1 FROM custom_endpoints ce JOIN custom_endpoint_connections cec USING (connection_id)
       WHERE ce.custom_endpoint_id = ssc.speech_design_endpoint_id AND cec.server_id = ssc.server_id
-        AND cec.user_id IS NULL AND cec.capability = 'speech' AND cec.api_style = 'tts-clone'
-        AND ce.extra_config->>'voice_mode' IN ('voice-design', 'auto')
+        AND cec.user_id IS NULL AND cec.capability = 'speech' AND cec.api_style IN ('tts-clone', 'breeze-tts-2')
+        AND COALESCE(ce.extra_config->>'voice_mode', CASE WHEN cec.api_style = 'breeze-tts-2' THEN 'auto' ELSE 'clone' END) IN ('voice-design', 'auto')
     ) THEN speech_design_endpoint_id END,
     speech_clone_endpoint_id = CASE WHEN EXISTS (
       SELECT 1 FROM custom_endpoints ce JOIN custom_endpoint_connections cec USING (connection_id)
       WHERE ce.custom_endpoint_id = ssc.speech_clone_endpoint_id AND cec.server_id = ssc.server_id
-        AND cec.user_id IS NULL AND cec.capability = 'speech' AND cec.api_style = 'tts-clone'
+        AND cec.user_id IS NULL AND cec.capability = 'speech' AND cec.api_style IN ('tts-clone', 'breeze-tts-2')
         AND COALESCE(ce.extra_config->>'voice_mode', 'clone') <> 'voice-design'
     ) THEN speech_clone_endpoint_id END
   WHERE speech_design_endpoint_id IN (

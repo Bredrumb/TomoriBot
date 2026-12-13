@@ -5,14 +5,14 @@ sidebar:
 ---
 
 TomoriBot keeps its adult-only `/nsfw` command category behind Discord's built-in age gate,
-hidden until you opt in. This page explains how to access it and where it works.
+hidden until you opt in.
 
 TomoriBot does not add a content filter to generated chat, images, or videos. What a model will
 generate depends on the provider and model. Image and video generation also depend on the server's
 capability settings; they are not gated by the `/nsfw` command category. Other features can have
 their own restrictions, such as [Danbooru search](/features/capabilities/tools-and-extensions/danbooru/).
 
-## Enabling Age-Restricted Commands
+## Enabling age-restricted commands
 
 1. In Discord, open `User Settings` > `Privacy & Safety`.
 2. Toggle on `Allow access to age-restricted commands in apps`. You must be 18 or older.

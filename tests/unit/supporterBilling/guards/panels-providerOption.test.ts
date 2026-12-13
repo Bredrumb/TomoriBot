@@ -14,6 +14,7 @@ import type { ProviderPanelEntry } from "@/types/discord/providerPanel";
 import { SETUP_DRAFT_SCHEMA_VERSION, type SetupDraftContext, type SetupDraftRecord } from "@/types/discord/setupWizard";
 import { isHostedPolicyEnvironment } from "@/utils/misc/hostedPolicy";
 import { findProviderOption } from "@/utils/provider/providerOptionRegistry";
+import * as imageModels from "@/utils/provider/usableImageModels";
 import { invalidateTomoriStateCache } from "@/utils/cache/tomoriStateCache";
 import {
   configRepository,
@@ -370,6 +371,7 @@ describe("config model subscription provider list", () => {
     const modelsSpy = spyOn(llmModelRepo, "loadAvailableModelsForProvider").mockResolvedValue([
       createLlmRow({ llm_id: 31, llm_codename: "fixture/subscription-model", is_scoped_registration: true }),
     ]);
+    const imageOptionsSpy = spyOn(imageModels, "loadImageModelOptions").mockResolvedValue([]);
     const subscriptionLabel = (locale: string) => localizedCopy(locale, "commands.providers.subscription_label");
     const renderSwitchModels = async (locale: string) => {
       const view = await loadConfigSwitchModelsView(state, workspaceKey, undefined);
@@ -422,6 +424,7 @@ describe("config model subscription provider list", () => {
       personasSpy.mockRestore();
       sponsorshipSpy.mockRestore();
       modelsSpy.mockRestore();
+      imageOptionsSpy.mockRestore();
     }
   });
 });

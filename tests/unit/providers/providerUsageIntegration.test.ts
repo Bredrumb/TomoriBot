@@ -311,6 +311,13 @@ describe("provider usage and denial request integration", () => {
     const failed = await new AnalyzeImageTool().execute({ media_id: "123456789012345678" }, context);
     expect(failed.success).toBe(false);
     expect(failed.error).not.toBe(localizedCopy(context.locale, "general.errors.api_key_error_description"));
+    expect(JSON.stringify(failed)).not.toContain(providerFailure.message);
+    providerFailure = undefined;
+    const detail = "private-upstream-detail";
+    providerResponse = Response.json({ error: { message: detail } }, { status: 400 });
+    const rejected = await new AnalyzeImageTool().execute({ media_id: "123456789012345678" }, context);
+    expect(rejected.success).toBe(false);
+    expect(JSON.stringify(rejected)).not.toContain(detail);
     expect(send).not.toHaveBeenCalled();
   });
 

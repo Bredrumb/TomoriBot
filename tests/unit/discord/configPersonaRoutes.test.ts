@@ -1,5 +1,4 @@
 import { type HumanizerSettings, humanizerSettingsFromDegree } from "@/constants/humanizer";
-import { HUMANIZER_CUSTOM_VALUE } from "@/utils/discord/humanizerOptions";
 import { computePersonaNudgeFingerprint, computePersonaNudgeListFingerprint } from "@/modules/natural-nudges/db/types";
 import { beforeAll, describe, expect, it, spyOn } from "bun:test";
 import { randomBytes } from "node:crypto";
@@ -280,6 +279,7 @@ function makeHarness(options: HarnessOptions = {}): Harness {
         scopeLoads.push(forceRefresh);
         return buildScope(forceRefresh);
       },
+      loadTriggerAccess: async () => ({ channels: [], roles: [], personaChannels: [] }),
       getPersonaAvatarData: async () => ({ url: null, files: [] }),
       getPersonaAvatarReferenceData: options.getPersonaAvatarReferenceData ?? (async () => ({ url: null, files: [] })),
       loadPersonaMemoryView: async () => options.personaMemoryView ?? makeMemoryView(),
@@ -533,6 +533,7 @@ const WIRE_CONTRACT_V2: ReadonlyArray<readonly [string, ConfigPanelRoute]> = [
     "config:v2:humanizer-submit:en-US:55:nonce1234567",
     { action: "humanizer-submit", locale: "en-US", personaId: 55, nonce: "nonce1234567" },
   ],
+  ["config:v2:humanizer-clear:en-US:55", { action: "humanizer-clear", locale: "en-US", personaId: 55 }],
   ["config:v2:text-override-open:en-US:55", { action: "text-override-open", locale: "en-US", personaId: 55 }],
   [
     "config:v2:text-override-provider-select:en-US:55",
@@ -651,6 +652,13 @@ const WIRE_CONTRACT_V2: ReadonlyArray<readonly [string, ConfigPanelRoute]> = [
     "config:v2:retry:en-US:persona:general:55",
     { action: "retry", locale: "en-US", category: "persona", page: "general", personaId: 55 },
   ],
+
+  ["config:v2:image-open:en-US:50", { action: "image-models-open", locale: "en-US", start: 50 }],
+  ["config:v2:image-page:en-US:1", { action: "image-models-page", locale: "en-US", start: 1 }],
+  [
+    "config:v2:image-submit:en-US:50:abcd1234:nonce1234567",
+    { action: "image-models-submit", locale: "en-US", start: 50, fp: "abcd1234", nonce: "nonce1234567" },
+  ],
   ["config:v2:model-prov-select:en-US:text", { action: "model-provider-select", locale: "en-US", capability: "text" }],
   ["config:v2:voice-priority-design:en-US:55", { action: "voice-priority-design", locale: "en-US", personaId: 55 }],
   ["config:v2:voice-priority-clone:en-US:55", { action: "voice-priority-clone", locale: "en-US", personaId: 55 }],
@@ -718,6 +726,17 @@ const WIRE_CONTRACT_V2: ReadonlyArray<readonly [string, ConfigPanelRoute]> = [
   [
     "config:v2:img-tags-sub:en-US:1:nonce1234567",
     { action: "image-tags-default-submit", locale: "en-US", negative: true, nonce: "nonce1234567" },
+  ],
+  ["config:v2:img-style:en-US:abcd1234", { action: "image-style-select", locale: "en-US", fp: "abcd1234" }],
+  [
+    "config:v2:img-style-save:en-US:2:abcd1234:nonce1234567",
+    { action: "image-style-submit", locale: "en-US", index: 2, fp: "abcd1234", nonce: "nonce1234567" },
+  ],
+  ["config:v2:img-style-delete:en-US", { action: "image-style-delete", locale: "en-US" }],
+  ["config:v2:img-style-pick:en-US:abcd1234", { action: "image-style-delete-select", locale: "en-US", fp: "abcd1234" }],
+  [
+    "config:v2:img-style-confirm:en-US:2:abcd1234",
+    { action: "image-style-delete-confirm", locale: "en-US", index: 2, fp: "abcd1234" },
   ],
   ["config:v2:nai-params-open:en-US", { action: "nai-parameters-open", locale: "en-US" }],
   [
@@ -3815,7 +3834,7 @@ describe("config Persona Advanced routes", () => {
     );
   });
 
-  it("opens Humanizer as a modal with the persona override selected", async () => {
+  it("opens Humanizer as a modal with the persona override checked", async () => {
     const override = humanizerSettingsFromDegree(2);
     const persona = makePersona({ persona_id: 55, humanizer_override: override, config: override });
     const harness = makeHarness({
@@ -3834,9 +3853,7 @@ describe("config Persona Advanced routes", () => {
       components: Array<{ component: { options: Array<{ value: string; default?: boolean }> } }>;
     };
     expect(modal.custom_id).toContain("config:v2:humanizer-submit");
-    const [source, ...groups] = modal.components.map((label) => label.component.options);
-    expect(source.find((option) => option.default)?.value).toBe(HUMANIZER_CUSTOM_VALUE);
-    expect(groups).toHaveLength(3);
+    const groups = modal.components.map((label) => label.component.options);
     expect(
       groups
         .flat()
@@ -3886,23 +3903,15 @@ describe("config Persona Advanced routes", () => {
         },
       },
     });
-    humanizerHarness.dependencies.takeSelectValue = () => "inherit";
     await dispatch(
       humanizerHarness,
       makeInteraction({
-        customId: buildConfigRouteId({
-          action: "humanizer-submit",
-          locale: "en-US",
-          personaId: 55,
-          nonce: "nonce1234567",
-        }),
-        kind: "modal",
+        customId: buildConfigRouteId({ action: "humanizer-clear", locale: "en-US", personaId: 55 }),
         harness: humanizerHarness,
       }),
     );
     expect(humanizerValue).toBeNull();
 
-    humanizerHarness.dependencies.takeSelectValue = () => HUMANIZER_CUSTOM_VALUE;
     humanizerHarness.dependencies.takeCheckboxValues = () => [
       "humanizer_streaming_enabled",
       "humanizer_lowercase_enabled",

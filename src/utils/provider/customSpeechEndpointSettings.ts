@@ -1,4 +1,4 @@
-import type { CustomEndpointRow } from "@/types/db/schema";
+import type { CustomEndpointApiStyle, CustomEndpointRow } from "@/types/db/schema";
 
 export const SPEECH_VOICE_MODES = ["clone", "voice-design", "auto"] as const;
 export const SPEECH_SCRIPT_MARKUPS = ["plain", "bracket-tags", "emoji"] as const;
@@ -19,8 +19,10 @@ const DEFAULT_SPEECH_ENDPOINT_SETTINGS: SpeechEndpointSettings = {
   supportsInstruct: false,
 };
 
-export function getDefaultSpeechEndpointSettings(): SpeechEndpointSettings {
-  return { ...DEFAULT_SPEECH_ENDPOINT_SETTINGS };
+export function getDefaultSpeechEndpointSettings(apiStyle?: CustomEndpointApiStyle): SpeechEndpointSettings {
+  return apiStyle === "breeze-tts-2"
+    ? { voiceMode: "auto", scriptMarkup: "bracket-tags", supportsInstruct: true }
+    : { ...DEFAULT_SPEECH_ENDPOINT_SETTINGS };
 }
 
 function readVoiceMode(value: unknown, fallback: SpeechVoiceMode): SpeechVoiceMode {
@@ -33,8 +35,14 @@ function readScriptMarkup(value: unknown, fallback: SpeechScriptMarkup): SpeechS
   return SPEECH_SCRIPT_MARKUPS.find((markup) => markup === candidate) ?? fallback;
 }
 
-export function readSpeechEndpointSettings(endpoint: Pick<CustomEndpointRow, "extra_config">): SpeechEndpointSettings {
+export function readSpeechEndpointSettings(
+  endpoint: Pick<CustomEndpointRow, "extra_config"> & Partial<Pick<CustomEndpointRow, "api_style">>,
+): SpeechEndpointSettings {
   const extraConfig = endpoint.extra_config as Record<string, unknown>;
+  if (endpoint.api_style === "breeze-tts-2") {
+    const defaults = getDefaultSpeechEndpointSettings(endpoint.api_style);
+    return { ...defaults, voiceMode: readVoiceMode(extraConfig.voice_mode, defaults.voiceMode) };
+  }
   const voiceMode = readVoiceMode(extraConfig.voice_mode, DEFAULT_SPEECH_ENDPOINT_SETTINGS.voiceMode);
 
   return {
@@ -54,7 +62,11 @@ export function speechEndpointSettingsFromSubmittedValues(
   submittedVoiceMode: string | undefined,
   submittedScriptMarkup: string | undefined,
   submittedInstructValues: string[] | undefined,
+  apiStyle?: CustomEndpointApiStyle,
 ): SpeechEndpointSettings {
+  if (apiStyle === "breeze-tts-2") {
+    return readSpeechEndpointSettings({ api_style: apiStyle, extra_config: { voice_mode: submittedVoiceMode } });
+  }
   const voiceMode = readVoiceMode(submittedVoiceMode, DEFAULT_SPEECH_ENDPOINT_SETTINGS.voiceMode);
 
   return {

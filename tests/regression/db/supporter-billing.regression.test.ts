@@ -29,6 +29,7 @@ import { sql as applicationSql, resetDatabaseConnection } from "@/utils/db/clien
 import {
   configRepository,
   exportRepository,
+  imageModelRepo,
   llmModelRepo,
   llmProviderRepo,
   personaRepository,
@@ -91,11 +92,19 @@ import { activatePersonalProviderTextModel } from "@/utils/provider/providerActi
 import { invalidateUserCache } from "@/utils/cache/userCache";
 import { loadConfigPersonaVoiceView } from "@/utils/discord/interactions/configPersonaVoiceLoader";
 import { buildModelSelectOption } from "@/utils/discord/ui/modelSelectOption";
-import { personalConfigOperations } from "@/utils/discord/interactions/personalConfigOperations";
+import { saveImageModelPicker } from "@/utils/discord/interactions/imageModelPicker";
+import {
+  IMAGE_GROUP_SIZE,
+  IMAGE_PAGE_SIZE,
+  imageModelGroupId,
+  imageModelPageFingerprint,
+} from "@/utils/discord/ui/imageModelPicker";
 import type { Client } from "discord.js";
 import type { ToolContext } from "@/types/tool/interfaces";
 import { GenerateImageTool } from "@/tools/functionCalls/generateImageTool";
-import { findProviderRequestDeniedError } from "@/utils/provider/providerUsage";
+import { findProviderRequestDeniedError, getProviderRequestFailureCopy } from "@/utils/provider/providerUsage";
+import { loadProviderModelChoices } from "@/utils/provider/modelCatalog";
+import { loadImageModelOptions } from "@/utils/provider/usableImageModels";
 import { initializeLocalizer } from "@/utils/text/localizer";
 import { openrouterProviderInfo } from "@/providers/openrouter/providerInfo";
 import { localizedCopy } from "../../helpers/localeCases";
@@ -367,7 +376,10 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Supporter billing — gated DB schema", ()
             `${provider} server ${serverSlot}`,
           ).toEqual(expected);
           if (personalSlot) {
-            const personal = await loadAvailableModelsForCapability(refs.userId, provider, personalSlot);
+            const personal =
+              personalSlot === "image"
+                ? await loadProviderModelChoices({ kind: "personal", ownerId: refs.userId }, "image", provider)
+                : await loadAvailableModelsForCapability(refs.userId, provider, personalSlot);
             expect(
               personal.map((model) => buildModelSelectOption("en-US", provider, model, null).label).sort(),
               `${provider} personal ${personalSlot}`,
@@ -1052,6 +1064,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Supporter billing — gated DB schema", ()
         entryId: "provider:supporter",
         capability: "image",
         codeName: "test/personal-image",
+        imagePurpose: "Portraits",
       });
       expect(registeredImage.status).toBe("success");
       expect(
@@ -1088,8 +1101,13 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Supporter billing — gated DB schema", ()
           (row) => row.id === videoBinding.modelId,
         ),
       ).toBe(true);
+      const imageSelection = (await loadImageModelOptions(personalScope, true)).find(
+        (row) => row.provider === "supporter" && row.name === "test/personal-image",
+      );
+      if (!imageSelection) throw new Error("Missing enabled Subscription image model");
       const imageBinding = await resolveCapabilityCredentials(refs.serverId, "image-standard", {
         userId: refs.userId,
+        modelSelection: imageSelection,
       });
       expect(imageBinding).toMatchObject({
         provider: "openrouter",
@@ -1098,11 +1116,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Supporter billing — gated DB schema", ()
           supporterFunding: { capability: "image", fundingScope: "personal", modelCodename: "test/personal-image" },
         },
       });
-      expect(
-        (await loadAvailableModelsForCapability(refs.userId, "supporter", "image")).some(
-          (row) => row.id === imageBinding.modelId,
-        ),
-      ).toBe(true);
+      expect(imageBinding.modelId).toBe(imageSelection.modelId);
       expect(
         (await loadUserSavedProvidersForCapability(refs.userId, "image")).some((row) => row.provider === "supporter"),
       ).toBe(true);
@@ -1175,7 +1189,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Supporter billing — gated DB schema", ()
         (server_id, llm_id, embedding_model_id, diffusion_model_id, video_model_id)
         VALUES (${refs.serverId}, ${personalModels.llm_id}, NULL, NULL, NULL),
           (${refs.serverId}, NULL, ${personalModels.embedding_model_id}, NULL, NULL),
-          (${refs.serverId}, NULL, NULL, ${personalModels.diffusion_model_id}, NULL),
+          (${refs.serverId}, NULL, NULL, ${imageSelection.modelId}, NULL),
           (${refs.serverId}, NULL, NULL, NULL, ${personalModels.video_model_id})
         ON CONFLICT DO NOTHING`;
       expect(
@@ -1185,13 +1199,13 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Supporter billing — gated DB schema", ()
             llm_id: personalModels.llm_id,
             vision_llm_id: personalModels.llm_id,
             embedding_model_id: personalModels.embedding_model_id,
-            diffusion_model_id: personalModels.diffusion_model_id,
+            diffusion_model_id: imageSelection.modelId,
             video_model_id: personalModels.video_model_id,
           },
           "supporter",
         ),
       ).toBe(true);
-      for (const capability of ["text", "vision", "embedding", "image-standard", "video"] as const) {
+      for (const capability of ["text", "vision", "embedding", "video"] as const) {
         const personal = await resolveCapabilityCredentials(refs.serverId, capability, { userId: refs.userId });
         const server = await resolveCapabilityCredentials(refs.serverId, capability);
         expect(personal.apiKey).toBe("synthetic-member-key");
@@ -1199,10 +1213,19 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Supporter billing — gated DB schema", ()
         expect(server.apiKey).toBe("synthetic-server-member-key");
         expect(server.usageContext?.supporterFunding?.fundingScope).toBe("server");
       }
+      expect(
+        await resolveCapabilityCredentials(refs.serverId, "image-standard", {
+          modelSelection: { ...imageSelection, source: "server" },
+        }),
+      ).toMatchObject({
+        apiKey: "synthetic-server-member-key",
+        usageContext: { supporterFunding: { capability: "image", fundingScope: "server" } },
+      });
       const pricingState = await personaRepository.loadState(FIXTURE_IDS.serverDiscId);
       if (!pricingState) throw new Error("Missing pricing validation workspace");
       for (const scopeKind of ["personal", "server"] as const) {
         const ownerId = scopeKind === "personal" ? refs.userId : refs.serverId;
+        const scope = { kind: scopeKind, ownerId };
         const register = (provider: string) =>
           saveProviderModel({
             serverDiscId: FIXTURE_IDS.serverDiscId,
@@ -1212,6 +1235,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Supporter billing — gated DB schema", ()
             entryId: `provider:${provider}`,
             capability: "image",
             codeName: "test/unpriced-image",
+            imagePurpose: "Portraits",
           });
         const before =
           scopeKind === "personal"
@@ -1244,28 +1268,36 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Supporter billing — gated DB schema", ()
         expect(await register("openrouter")).toMatchObject({ status: "success" });
         const model = await llmModelRepo.loadDiffusionModelByProviderAndCodename("openrouter", "test/unpriced-image");
         if (!model?.diffusion_model_id) throw new Error("Missing BYOK image registration");
-        const selected =
-          scopeKind === "personal"
-            ? await personalConfigOperations.setCapabilityModel({
-                userId: refs.userId,
-                userDiscId: FIXTURE_IDS.userDiscId,
-                capability: "image",
-                provider: "supporter",
-                modelId: model.diffusion_model_id,
-              })
-            : await configModelOperations.setCapabilityModel({
-                tomoriState: pricingState,
-                serverDiscId: FIXTURE_IDS.serverDiscId,
-                capability: "image",
-                provider: "supporter",
-                modelId: model.diffusion_model_id,
-              });
-        expect(selected).toMatchObject({ status: "provider-denied", denied: { reason: "pricing_unavailable" } });
+        const options = await loadImageModelOptions(scope);
+        const index = options.findIndex(
+          (option) => option.provider === "supporter" && option.modelId === model.diffusion_model_id,
+        );
+        if (index < 0) throw new Error("Missing Subscription image option");
+        const start = index - (index % IMAGE_PAGE_SIZE);
+        const page = options.slice(start, start + IMAGE_PAGE_SIZE);
+        const nonce = "pricing-test";
+        const preferences = await imageModelRepo.list(scope);
         await initializeLocalizer();
+        const selected = await saveImageModelPicker(
+          "pricing-interaction",
+          { action: "image-models-submit", locale: "en-US", start, fp: imageModelPageFingerprint(scope, page), nonce },
+          scope,
+          scopeKind === "personal" ? FIXTURE_IDS.userDiscId : FIXTURE_IDS.serverDiscId,
+          (_interactionId, groupId) =>
+            page.flatMap((option, offset) =>
+              groupId === imageModelGroupId(nonce, Math.floor(offset / IMAGE_GROUP_SIZE)) &&
+              (option.enabled || start + offset === index)
+                ? [String(offset)]
+                : [],
+            ),
+        );
+        const copy = getProviderRequestFailureCopy(refused.denied, "en-US");
+        expect(selected).toMatchObject({ tone: "error", detail: copy.description });
+        expect(await imageModelRepo.list(scope)).toEqual(preferences);
         const errors = spyOn(log, "error").mockResolvedValue(undefined);
         try {
           const result = await new GenerateImageTool().execute(
-            { prompt: "fixture pricing check" },
+            { model: model.codename, prompt: "fixture pricing check" },
             {
               channel: { id: "fixture-channel" } as ToolContext["channel"],
               client: {} as Client,
@@ -1277,11 +1309,15 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Supporter billing — gated DB schema", ()
               isUserImpersonation: true,
               streamContext: {
                 disableYouTubeProcessing: false,
-                imageModelSelection: {
-                  source: scopeKind,
-                  provider: "supporter",
-                  modelId: model.diffusion_model_id,
-                  kind: "image",
+                imageToolState: {
+                  userId: refs.userId,
+                  hasImages: false,
+                  selection: {
+                    source: scopeKind,
+                    provider: "supporter",
+                    modelId: model.diffusion_model_id,
+                    kind: "image",
+                  },
                 },
               },
             },
@@ -1530,7 +1566,10 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Supporter billing — gated DB schema", ()
       const personal = await llmProviderRepo.loadUserSavedProviderConfig(refs.userId, "supporter");
       const keptPersonal = await llmProviderRepo.loadUserSavedProviderConfig(refs.userId, "openrouter");
       expect(personal?.api_key).toBeNull();
-      expect(await codenames(personal)).toEqual({ text, vision, image, video, embedding });
+      expect(await codenames(personal)).toMatchObject({ text, vision, video, embedding });
+      expect(await loadImageModelOptions({ kind: "personal", ownerId: refs.userId }, true)).toContainEqual(
+        expect.objectContaining({ name: image, provider: "supporter" }),
+      );
       const [fish] = await testSql`SELECT speech_model_id FROM speech_models
         WHERE provider = 'openrouter' AND codename = ${clone}`;
       expect(personal?.speech_clone_model_id).toBe(fish.speech_model_id);
@@ -1538,12 +1577,13 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Supporter billing — gated DB schema", ()
         WHERE provider = 'openrouter' AND codename = ${design}`;
       expect(personal?.speech_design_model_id).toBe(seed.speech_model_id);
       expect(new Set(personal?.enabled_capabilities)).toEqual(
-        new Set(["text", "vision", "image", "video", "embedding", "speech_clone", "speech_design"]),
+        new Set(["text", "vision", "video", "embedding", "speech_clone", "speech_design"]),
       );
       expect(keptPersonal?.api_key?.equals(key.encrypted)).toBe(true);
       expect(keptPersonal?.llm_id).toBe(byokText.llm_id);
       expect(keptPersonal?.diffusion_model_id).toBe(personalByok.diffusion_model_id);
-      expect(keptPersonal?.enabled_capabilities).toEqual([]);
+      expect(keptPersonal?.enabled_capabilities).toContain("image");
+      expect(keptPersonal?.enabled_capabilities).not.toContain("text");
 
       config.tiers.test_tier.defaultModelByCapability.image = "test/unlisted-image";
       process.env.TOMORI_SUPPORTER_CONFIG_JSON = JSON.stringify(config);
@@ -1589,9 +1629,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Supporter billing — gated DB schema", ()
       for (const capability of ["text", "vision", "video", "tts-clone", "tts-design"] as const) {
         expect(sponsoredView.slots.find((slot) => slot.capability === capability)?.currentProvider).toBe("supporter");
       }
-      for (const capability of ["embedding", "image"] as const) {
-        expect(sponsoredView.slots.find((slot) => slot.capability === capability)?.currentProvider).toBe("openrouter");
-      }
+      expect(sponsoredView.slots.find((slot) => slot.capability === "embedding")?.currentProvider).toBe("openrouter");
       expect(await loadConfigModelProviders(refs.serverId, "tts-clone")).toContain("supporter");
       expect(await loadConfigModelChoices(refs.serverId, "tts-clone", "supporter")).toEqual(
         expect.arrayContaining([expect.objectContaining({ id: fish.speech_model_id })]),

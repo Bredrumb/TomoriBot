@@ -97,17 +97,28 @@ models, before token counting. Saved text and other providers are unchanged; gra
 ## Image generation
 <!-- anchor: image-generation -->
 
-Assign a model to the `NovelAI Image` slot under `/config` > `Models` > `Switch Models`. Members
-can generate images directly with `/novelai generate image`, or ask in chat when the active text
-provider supports tool calling.
+Choose NovelAI models under `/config` > `Models` > `Change Usable Image Models`. For your own
+provider, use `/personal config` instead. You can generate an image directly with
+`/novelai generate image` or ask in chat when the text model supports tools.
+
+In chat, tell TomoriBot which parts of a reference to use. For example, ask it to draw Mirri
+from her character sheet wearing the outfit in the second image of your post. You can also
+request an avatar. V4.5 and V5 can copy a character or an art style. Asking for both from
+the same image uses one reference. Outfits require V5.
+NovelAI [charges 5 extra Anlas per reference image](https://docs.novelai.net/en/image/precisereference/).
+Multiple character references blend together. For distinct people, describe each person separately.
+
+To redraw part of an image, name the area and describe what should replace it. This uses a server
+V4 or V4.5 model and sends the source image to Google Gemini to locate that area. The server
+needs Google credentials for this option. Leave out extra reference images when editing a region.
 
 The `Default + Image Generation Expert` preset uses imageboard-style tags for NovelAI, with short
 descriptions when needed for interactions or text placement. For scenes with multiple characters,
 TomoriBot keeps shared scenery and camera directions separate from each character's appearance and
 actions.
 
-For readable speech, ask TomoriBot to include the exact dialogue. The NovelAI image tool places
-character dialogue in a trailing `Text:` section automatically. V4 and V4.5 support English text;
+For readable speech, ask TomoriBot to include the exact dialogue. TomoriBot places
+character dialogue in a trailing `Text:` section automatically. V4 and V4.5 support English text.
 V5 also supports Japanese and Chinese. Text on signs or screens can be described in the shared
 scene prompt. Keep requested text short and avoid `no text` among positive tags. Placement and
 typography (including vertical Japanese writing) are suggestions rather than guarantees.

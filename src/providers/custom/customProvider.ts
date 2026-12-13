@@ -1,3 +1,4 @@
+import { CustomResponsesStreamAdapter } from "@/providers/custom/customResponsesStreamAdapter";
 import { pickHumanizerSettings } from "@/constants/humanizer";
 import { callCustomDecisions } from "@/providers/custom/customDecisions";
 import type { ProviderDecisionRequest, DecisionResult, SupportsDecisions } from "@/types/provider/featureInterfaces";
@@ -19,7 +20,6 @@ import {
 } from "@/providers/custom/customCompactGenerator";
 import { generatePresetFromPromptCustom } from "@/providers/custom/customPresetGenerator";
 import { callCustomStructuredJSON } from "@/providers/custom/customStructuredOutput";
-import { getEffectiveLlmModelName } from "@/utils/provider/modelDisplay";
 import { buildActiveSamplingParams, getActiveTemperature } from "@/utils/provider/samplingControl";
 import { fetchUserRemoteUrl } from "@/utils/security/userRemoteFetch";
 import { StreamOrchestrator } from "../../utils/discord/streamOrchestrator";
@@ -88,6 +88,7 @@ export interface CustomProviderConfig extends ProviderConfig {
   frequencyPenalty?: number;
   presencePenalty?: number;
   repetitionPenalty?: number;
+  responsesAdapter?: CustomResponsesStreamAdapter;
   numCtx?: number | null;
 }
 
@@ -197,9 +198,8 @@ export class CustomProvider
         activePersonaVoiceId: tomoriState.speech_voice_id,
         activePersonaVoiceSourcePriority: tomoriState.voice_source_priority,
         speechToolState: streamingContext?.speechToolState,
+        imageToolState: streamingContext?.imageToolState,
 
-        diffusion_model_id: tomoriState.config.diffusion_model_id,
-        nai_diffusion_model_id: tomoriState.config.nai_diffusion_model_id,
         video_model_id: tomoriState.config.video_model_id,
         llm: {
           llm_codename: tomoriState.llm.llm_codename,
@@ -320,8 +320,6 @@ export class CustomProvider
       activePersonaVoiceId: request.tomoriState.speech_voice_id,
       activePersonaVoiceSourcePriority: request.tomoriState.voice_source_priority,
 
-      diffusion_model_id: request.tomoriState.config.diffusion_model_id,
-      nai_diffusion_model_id: request.tomoriState.config.nai_diffusion_model_id,
       video_model_id: request.tomoriState.config.video_model_id,
       llm: {
         llm_codename: request.tomoriState.llm.llm_codename,
@@ -362,7 +360,9 @@ export class CustomProvider
   }
 
   async generatePreset(request: ProviderPresetGenerationRequest): Promise<PresetGenerationResult> {
-    const endpointUrl = request.tomoriState.config.custom_endpoint_url;
+    const { endpointUrl, modelNameHint, textRequestFormat } = await resolveCustomTextEndpointTarget(
+      request.tomoriState,
+    );
     if (!endpointUrl) {
       return {
         error: "Custom endpoint URL is not configured. Please register the custom endpoint again.",
@@ -370,11 +370,16 @@ export class CustomProvider
       };
     }
 
-    const tools = await this.getPresetGenerationTools(request);
-    const modelName = getEffectiveLlmModelName(request.tomoriState.llm, request.tomoriState.config.custom_model_name);
+    const tools =
+      textRequestFormat === "responses" && !resolveToolsEnabled(request.tomoriState, request.tomoriState.llm.has_tools)
+        ? undefined
+        : await this.getPresetGenerationTools(request);
+    const modelName = modelNameHint ?? request.tomoriState.llm.llm_codename;
 
     return await generatePresetFromPromptCustom(request.apiKey, request.params, request.locale, {
       endpointUrl,
+      textRequestFormat,
+      onUsage: request.onUsage,
       model: modelName,
       temperature: getActiveTemperature(request.tomoriState.config),
       tools,
@@ -386,6 +391,7 @@ export class CustomProvider
   async createConfig(tomoriState: TomoriState, apiKey: string): Promise<CustomProviderConfig> {
     const {
       endpointUrl,
+      textRequestFormat,
       modelNameHint: endpointModelNameHint,
       numCtx,
     } = await resolveCustomTextEndpointTarget(tomoriState);
@@ -396,9 +402,8 @@ export class CustomProvider
       );
     }
 
-    const modelName = tomoriState.config.custom_model_name || endpointModelNameHint || tomoriState.llm.llm_codename;
+    const modelName = endpointModelNameHint || tomoriState.llm.llm_codename;
 
-    log.info(`Custom provider: Using endpoint URL: ${endpointUrl}`);
     log.info(
       `Custom provider: Model name: ${modelName}${tomoriState.config.custom_model_name ? " (custom)" : " (default)"}`,
     );
@@ -419,6 +424,7 @@ export class CustomProvider
         modelMaxOutputTokens: null,
         contextWindow: numCtx,
       }),
+      textRequestFormat,
       endpointUrl: endpointUrl,
       customConnectionId: parseCustomProvider(tomoriState.llm.llm_provider)?.connectionId ?? null,
       seesImages: tomoriState.llm.sees_images,
@@ -507,9 +513,10 @@ export class CustomProvider
       });
 
       const orchestrator = new StreamOrchestrator();
-      const customAdapter = new CustomStreamAdapter();
-
-      log.info("CustomProvider: Delegating to StreamOrchestrator with CustomStreamAdapter");
+      if (customConfig.textRequestFormat === "responses") {
+        customConfig.responsesAdapter ??= new CustomResponsesStreamAdapter();
+      }
+      const customAdapter = customConfig.responsesAdapter ?? new CustomStreamAdapter();
       const result = await orchestrator.streamToDiscord(customAdapter, streamConfig, streamContext);
 
       log.info(`CustomProvider: Streaming completed with status: ${result.status}`);

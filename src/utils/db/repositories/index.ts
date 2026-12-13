@@ -58,3 +58,4 @@ export type { UnsyncedMainPointer } from "./PersonaRepository";
 export type { ReminderSelectionRow } from "./ServerScheduleRepository";
 
 export { memoryDecayRepository } from "./MemoryDecayRepository";
+export { imageModelRepo } from "./ImageModelRepository";

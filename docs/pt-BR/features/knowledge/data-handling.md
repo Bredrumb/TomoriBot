@@ -66,11 +66,13 @@ privadas; as exportações bem-sucedidas são sempre publicadas publicamente. `E
 administradores do servidor através de `/config`.
 A configuração do servidor não afeta exportações em DMs.
 
-Escolha `Pacote TomoriBot` para um ZIP com o avatar, sprites, referência de personagem, configurações da persona
-e o áudio de referência de voz atribuído com sua transcrição. Todos eles são compartilhados publicamente com o ZIP,
-então membros que podem exportar personas também podem publicar a amostra de voz. IDs de voz e credenciais de
-provedores são excluídos. Importe o ZIP com `/persona import` para restaurar a persona e sua mídia em pacote em um
-único envio.
+Escolha `Pacote TomoriBot` para um ZIP com o avatar, sprites, referência de personagem, configurações da persona,
+o áudio de referência de voz atribuído com sua transcrição e os links de expressões personalizadas cujo
+`Acesso de personas` inclui esta persona (arquivos de expressão enviados permanecem no servidor). Importar o
+ZIP em um servidor adiciona esses links, limitados à persona importada. Todos eles são compartilhados
+publicamente com o ZIP, então membros que podem exportar personas também podem publicar a amostra de voz. IDs de
+voz e credenciais de provedores são excluídos. Importe o ZIP com `/persona import` para restaurar a persona
+e sua mídia em pacote em um único envio.
 
 As exportações de pacote otimizam cópias de imagem e podem reduzir sua resolução para caber no orçamento por imagem;
 os originais armazenados permanecem inalterados. Um pacote que exceda o limite de tamanho de envio ou importação é recusado

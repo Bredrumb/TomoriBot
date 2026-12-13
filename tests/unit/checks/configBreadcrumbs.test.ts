@@ -113,13 +113,12 @@ describe("checkConfigBreadcrumbs", () => {
       "const vars = (locale: string) => ({",
       '  memberAccess: moderationPage(locale, "commands.help.breadcrumbs.moderation.member-access"),',
       '  userBlacklist: moderationPage(locale, "commands.help.breadcrumbs.moderation.user-blacklist"),',
-      '  whitelist: moderationPage(locale, "commands.help.breadcrumbs.moderation.whitelist"),',
       '  quotas: moderationPage(locale, "commands.help.breadcrumbs.moderation.quotas"),',
       "});",
     ].join("\n");
 
     const result = inspectSourceForBreadcrumbs(source);
-    expect(result.callCount).toBe(4);
+    expect(result.callCount).toBe(3);
     expect(result.findings).toHaveLength(0);
   });
 

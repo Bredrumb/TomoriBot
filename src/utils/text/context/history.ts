@@ -1,13 +1,5 @@
 import { type Activity, ActivityType, type Client, type PresenceStatus } from "discord.js";
-import {
-  ContextItemTag,
-  type ContextPart,
-  type MediaDescriptor,
-  type StructuredContextItem,
-} from "@/types/misc/context";
-import type { CustomExpressionRow } from "@/types/db/schema";
 import type { SimplifiedMessageForContext } from "./types";
-import { expressionIdFromAttachmentName } from "@/utils/discord/stickerCandidates";
 import { log } from "@/utils/misc/logger";
 import { fetchParticipantMember, type ParticipantRequestScope } from "@/utils/text/participants/preparation";
 
@@ -16,61 +8,8 @@ export const MEDIA_IMAGE_MESSAGE_LIMIT = (() => {
   return Number.isFinite(parsed) ? Math.max(0, parsed) : 3;
 })();
 
-export function buildMediaAttributionText(msg: SimplifiedMessageForContext, authorName: string): string {
-  const imageCount = msg.imageAttachments.length;
-  const videoCount = msg.videoAttachments.length;
-  const hasGif = msg.imageAttachments.some((att) => att.mimeType?.includes("gif"));
-  const isMixed = imageCount > 0 && videoCount > 0;
-
-  const mediaParts: string[] = [];
-
-  if (imageCount > 0) {
-    if (hasGif && imageCount === 1) {
-      mediaParts.push("this GIF");
-    } else if (hasGif) {
-      mediaParts.push(`these ${imageCount} images (including a GIF)`);
-    } else if (imageCount === 1) {
-      mediaParts.push("this image");
-    } else {
-      mediaParts.push(`these ${imageCount} images`);
-    }
-  }
-
-  if (videoCount > 0) {
-    if (isMixed) {
-      mediaParts.push(videoCount === 1 ? "a video" : `${videoCount} videos`);
-    } else {
-      mediaParts.push(videoCount === 1 ? "this video" : `these ${videoCount} videos`);
-    }
-  }
-
-  const mediaDescription = mediaParts.join(" and ") || "this media";
-  return `[System: ${authorName} sent ${mediaDescription}]`;
-}
-
 function isStickerImageAttachment(attachment: SimplifiedMessageForContext["imageAttachments"][number]): boolean {
   return attachment.proxyUrl.includes("/stickers/") || attachment.url.includes("/stickers/");
-}
-
-export function collectStickerNames(
-  msg: SimplifiedMessageForContext,
-  customExpressions: readonly CustomExpressionRow[],
-): string[] {
-  const names = msg.imageAttachments.flatMap((attachment) => (attachment.stickerName ? [attachment.stickerName] : []));
-  const words = msg.content?.split(/\s+/u) ?? [];
-  const expressionIds = new Set(
-    [...msg.imageAttachments, ...msg.videoAttachments].flatMap(
-      (attachment) => expressionIdFromAttachmentName(attachment.filename) ?? [],
-    ),
-  );
-  for (const expression of customExpressions) {
-    const wasSent =
-      expression.delivery_kind === "link"
-        ? expression.original_link !== null && words.includes(expression.original_link)
-        : expressionIds.has(expression.custom_expression_id);
-    if (wasSent) names.push(expression.name);
-  }
-  return names;
 }
 
 export function isCountedRenderedImageAttachment(
@@ -177,31 +116,6 @@ export function formatTimestampInline(createdAt: number): string {
 
 export function formatMessageTimestamp(createdAt: number): string {
   return `[System: Sent ${formatTimestampInline(createdAt)}]`;
-}
-
-export function pushDialogueHistoryContextItem(
-  contextItems: StructuredContextItem[],
-  role: "user" | "model",
-  parts: ContextPart[],
-  messageId: string,
-  metadataTag?: ContextItemTag,
-  sender?: StructuredContextItem["sender"],
-  mediaDescriptors?: MediaDescriptor[],
-  combinedMessageIds?: string[],
-): void {
-  if (parts.length === 0 && (!mediaDescriptors || mediaDescriptors.length === 0)) {
-    return;
-  }
-
-  contextItems.push({
-    role,
-    parts,
-    metadataTag: metadataTag ?? ContextItemTag.DIALOGUE_HISTORY,
-    messageId,
-    ...(combinedMessageIds && { combinedMessageIds }),
-    ...(sender && { sender }),
-    ...(mediaDescriptors && mediaDescriptors.length > 0 && { mediaDescriptors }),
-  });
 }
 
 export async function getUserPresenceDetails(

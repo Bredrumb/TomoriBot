@@ -288,11 +288,9 @@ function hiddenTurnParams(state: ReturnType<typeof createPersona>): HiddenImageT
     locale: "en-US",
     interactingUserId: "fixture-user",
     internalUserId: 1,
-    backend: "current_provider",
     presetLabel: "Portrait",
     presetInstruction: "A close portrait of the current speaker.",
     aspectRatio: "1:1",
-    naiOrientation: "square",
   };
 }
 

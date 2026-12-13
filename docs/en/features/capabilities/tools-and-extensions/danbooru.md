@@ -17,14 +17,16 @@ up tags before using her image-generation tool:
   them, the character's named outfits and cosplay tag, and a short wiki summary. These tags come
   only from general and sensitive posts, in every channel.
 
-Each lookup posts a **Danbooru Tag Lookup** card listing what was found, with the character's
-tags in a block you can paste into a manual `/generate image` prompt. The card stays visible at
-every notice verbosity, and later replies can reuse its tags without searching again. Hide it
-under `/config` > Behavior > Notices like any other notice. When the persona looks tags up on its
-own, such as during a Natural Nudge or a reminder, the card goes only to the thought log (if your
-server has one), so a later reply searches again when it needs those tags.
+By default, **Minimal** shows only the **Danbooru Tag Lookup** title. TomoriBot saves the tag
+list for 30 days so she can reuse it while the notice is still in the conversation history.
+Choose **Verbose** to see the tags and copy them into a `/generate image` prompt.
 
-### Art Search and Post Reading
+You can change the verbosity or hide **Danbooru Tag Lookups** under `/config` > Behavior >
+Notice Behavior. Hidden lookups and lookups the persona starts on her own, such as during a
+Natural Nudge or a reminder, go only to the thought log when available. She may need to look
+up those tags again in a later reply.
+
+### Art search and post reading
 <!-- anchor: art-search-and-post-reading -->
 
 The same toggle lets her share existing art and read a post's tags:

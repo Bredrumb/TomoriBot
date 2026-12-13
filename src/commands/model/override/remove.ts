@@ -6,7 +6,7 @@ import {
 } from "discord.js";
 import { localizer } from "@/utils/text/localizer";
 import { log, ColorCode } from "@/utils/misc/logger";
-import { replyInfoEmbed } from "@/utils/discord/ui/embeds";
+import { replyInfoEmbed, replyWithCommandError } from "@/utils/discord/ui/embeds";
 import { createStandardEmbed } from "@/utils/discord/embedHelper";
 import { showRoutedRawModal } from "@/utils/discord/ui/modals";
 import { getCachedTomoriState } from "@/utils/cache/tomoriStateCache";
@@ -117,24 +117,6 @@ export async function execute(
     };
     await log.error("Error in /model override remove", error as Error, context);
 
-    if (!interaction.replied && !interaction.deferred) {
-      await replyInfoEmbed(interaction, locale, {
-        titleKey: "general.errors.unknown_error_title",
-        descriptionKey: "general.errors.unknown_error_description",
-        color: ColorCode.ERROR,
-        flags: MessageFlags.Ephemeral,
-      });
-    } else {
-      await interaction.followUp({
-        embeds: [
-          createStandardEmbed(locale, {
-            titleKey: "general.errors.unknown_error_title",
-            descriptionKey: "general.errors.unknown_error_description",
-            color: ColorCode.ERROR,
-          }),
-        ],
-        flags: MessageFlags.Ephemeral,
-      });
-    }
+    await replyWithCommandError(interaction, locale);
   }
 }
