@@ -7,7 +7,7 @@ import { initializeSupporterBilling, type InitializeSupporterBillingOptions } fr
 import { SupporterBillingConfigError } from "@/modules/supporter-billing/config";
 import type { SupporterBillingSchemaInitializationResult } from "@/modules/supporter-billing/db";
 import type { PatreonReconcileJobHandle } from "@/modules/supporter-billing/patreon/reconcile";
-import { initSupporterBilling } from "@/init/supporterBilling";
+import { initReleaseFeatures } from "@/init/release";
 import { getProviderOptions } from "@/utils/provider/providerOptionRegistry";
 
 const CONFIG = {
@@ -180,10 +180,10 @@ describe("supporter billing startup requirements", () => {
   it("registers production request and option callbacks through the initializer before its disabled return", async () => {
     const result = await runSecretScenario(
       `
-      const { initSupporterBilling } = await import("./src/init/supporterBilling");
+      const { initReleaseFeatures } = await import("./src/init/release");
       const { hasProviderRequestHook } = await import("./src/utils/provider/providerRequestHook");
       const { getProviderOptions } = await import("./src/utils/provider/providerOptionRegistry");
-      await initSupporterBilling("development");
+      await initReleaseFeatures("development");
       console.log(JSON.stringify({ marker: "billing-secrets", requestRegistered: hasProviderRequestHook(),
         optionCount: getProviderOptions().filter((option) => option.value === "supporter").length }));
     `,
@@ -193,7 +193,7 @@ describe("supporter billing startup requirements", () => {
     expect(result.optionCount).toBe(1);
   });
   it("keeps one Subscription option however many times startup runs in a process", async () => {
-    for (let run = 0; run < 3; run++) expect(await initSupporterBilling("development")).toBeNull();
+    for (let run = 0; run < 3; run++) await initReleaseFeatures("development");
     expect(getProviderOptions().filter((option) => option.value === "supporter")).toHaveLength(1);
   });
   it("starts with the required keys alone and leaves optional tuning settings unset", async () => {

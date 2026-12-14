@@ -8,7 +8,7 @@ import { readApiKeyInactivityDays } from "@/utils/security/apiKeyRetention";
 
 // Registration is an import-time side effect because getAppSecrets() only loads names known before
 // it runs, and a name registered late would silently stay out of the loaded secret object.
-registerSecretEnvKeys([...SUPPORTER_SECRET_ENV_KEYS, "TOMORI_PUBLIC_BASE_URL"]);
+registerSecretEnvKeys([...SUPPORTER_SECRET_ENV_KEYS, "TOMORI_PUBLIC_BASE_URL", "TOPGG_TOKEN"]);
 
 // Secret loading must run before any module reads credentials from process.env because it assigns secrets into
 // process.env.

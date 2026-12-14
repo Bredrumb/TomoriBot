@@ -5,11 +5,18 @@ import {
   registerSupporterProviderExtensions,
 } from "@/modules/supporter-billing";
 import type { PatreonReconcileJobHandle } from "@/modules/supporter-billing/patreon/reconcile";
+import { registerTopggStatsReporter } from "@/modules/topgg/statsReporter";
 import type { AppEnvironment } from "@/types/config";
 import { log } from "@/utils/misc/logger";
 
+export async function initReleaseFeatures(environment: AppEnvironment, client?: Client): Promise<() => void> {
+  registerTopggStatsReporter();
+  const reconcileJob = await initSupporterBilling(environment, client);
+  return () => reconcileJob?.stop();
+}
+
 // Billing startup failures must propagate so shutdown releases shard leases.
-export async function initSupporterBilling(
+async function initSupporterBilling(
   environment: AppEnvironment,
   client?: Client,
 ): Promise<PatreonReconcileJobHandle | null> {
