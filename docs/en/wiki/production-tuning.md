@@ -22,7 +22,8 @@ PostgreSQL, helper services, the kernel, and page cache.
 label is `all`; subsets use `shards:<total>:<sorted IDs>`. Preserve stable groups across restarts
 so latest-per-label queries do not count an old process twice. Cluster guild totals require fresh,
 valid samples covering every shard without overlap; incomplete evidence suppresses the displayed
-count and delays Top.gg posting. See `src/utils/db/repositories/MetricSampleRepository.ts`.
+count and withholds it from server-count reporters such as the hosted bot's Top.gg poster. See
+`src/utils/db/repositories/MetricSampleRepository.ts`.
 
 Inspect every expected shard in each process's `/health` or `/healthz` response. Readiness requires
 all owned shards ready with acceptable ping, and scalar `websocketPing` reports the maximum

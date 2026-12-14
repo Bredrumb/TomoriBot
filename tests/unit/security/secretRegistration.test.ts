@@ -122,7 +122,7 @@ describe("registered application secret names", () => {
     expect(result.lateRegistrationRejected).toBe(true);
   });
 
-  it("loads a registered name from a mounted secret file", async () => {
+  it("copies a registered name from a mounted secret file into process.env", async () => {
     const secretDir = await mkdtemp(path.join(os.tmpdir(), "tomoribot-secret-file-"));
     const secretFile = path.join(secretDir, "secrets.json");
     try {
@@ -136,16 +136,17 @@ describe("registered application secret names", () => {
       );
 
       const result = await runScenario(
-        `import { getAppSecrets, registerSecretEnvKeys } from "./src/utils/security/secretsManager";
+        `import { registerSecretEnvKeys } from "./src/utils/security/secretsManager";
+         import { loadSecrets } from "./src/init/secrets";
          registerSecretEnvKeys(["${REGISTERED_NAME}"]);
-         const secrets = await getAppSecrets();
+         await loadSecrets("production");
          console.log(JSON.stringify({
            marker: "secret-registration",
-           value: secrets.${REGISTERED_NAME},
-           unregistered: secrets.${UNREGISTERED_NAME},
+           value: process.env.${REGISTERED_NAME},
+           unregistered: process.env.${UNREGISTERED_NAME},
          }));`,
         { ...BASE_DOTENV, RUN_ENV: "production", SECRET_FILE: secretFile },
-        ["GCP_SECRET_FILE", "TEST_PRODUCTION"],
+        ["GCP_SECRET_FILE", "TEST_PRODUCTION", REGISTERED_NAME, UNREGISTERED_NAME],
       );
 
       expect(result.value).toBe("from-secret-file");

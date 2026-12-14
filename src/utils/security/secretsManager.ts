@@ -38,7 +38,6 @@ export interface TomoriSecrets {
   MATRIX_SERVER_NAME?: string;
   MATRIX_HS_TOKEN?: string;
   MATRIX_APPSERVICE_PUBLIC_URL?: string;
-  TOPGG_TOKEN?: string;
   CONTAINER_MEMORY_LIMIT_MB?: string;
   [key: string]: string | undefined;
 }
@@ -69,7 +68,6 @@ const OPTIONAL_SECRET_FIELDS = [
   "MATRIX_SERVER_NAME",
   "MATRIX_HS_TOKEN",
   "MATRIX_APPSERVICE_PUBLIC_URL",
-  "TOPGG_TOKEN",
   "CONTAINER_MEMORY_LIMIT_MB",
   "VERTEX_ALLOWED_OWNERS",
   "API_KEY_INACTIVITY_DAYS",
@@ -86,6 +84,10 @@ export function registerSecretEnvKeys(names: readonly string[]): void {
   }
 
   for (const name of names) registeredSecretNames.add(name);
+}
+
+export function getRegisteredSecretEnvKeys(): readonly string[] {
+  return [...registeredSecretNames];
 }
 
 function optionalSecretFields(): string[] {

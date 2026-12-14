@@ -1,6 +1,6 @@
 import { initializeCredentialActivityFetch } from "@/utils/provider/providerRequestHook";
 import { log } from "@/utils/misc/logger";
-import { getAppSecrets } from "@/utils/security/secretsManager";
+import { getAppSecrets, getRegisteredSecretEnvKeys } from "@/utils/security/secretsManager";
 import { keyManager } from "@/utils/security/keyManager";
 import type { AppEnvironment } from "@/types/config";
 import { readApiKeyInactivityDays } from "@/utils/security/apiKeyRetention";
@@ -61,7 +61,6 @@ export async function loadSecrets(environment: AppEnvironment): Promise<void> {
   if (secrets.MATRIX_APPSERVICE_PUBLIC_URL)
     process.env.MATRIX_APPSERVICE_PUBLIC_URL = secrets.MATRIX_APPSERVICE_PUBLIC_URL;
 
-  if (secrets.TOPGG_TOKEN) process.env.TOPGG_TOKEN = secrets.TOPGG_TOKEN;
   // An empty list must survive loading because it admits no one, while dropping it would read as unset and admit everyone.
   if (secrets.VERTEX_ALLOWED_OWNERS !== undefined) process.env.VERTEX_ALLOWED_OWNERS = secrets.VERTEX_ALLOWED_OWNERS;
 
@@ -69,6 +68,11 @@ export async function loadSecrets(environment: AppEnvironment): Promise<void> {
   // memory.
   if (secrets.CONTAINER_MEMORY_LIMIT_MB && !process.env.CONTAINER_MEMORY_LIMIT_MB)
     process.env.CONTAINER_MEMORY_LIMIT_MB = secrets.CONTAINER_MEMORY_LIMIT_MB;
+
+  for (const name of getRegisteredSecretEnvKeys()) {
+    const value = secrets[name];
+    if (value) process.env[name] = value;
+  }
 
   if (secrets.API_KEY_INACTIVITY_DAYS !== undefined) {
     process.env.API_KEY_INACTIVITY_DAYS = secrets.API_KEY_INACTIVITY_DAYS;
