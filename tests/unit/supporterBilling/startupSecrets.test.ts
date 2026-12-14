@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, it, mock } from "bun:test";
+import { afterAll, describe, expect, it, mock, spyOn } from "bun:test";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -9,6 +9,8 @@ import type { SupporterBillingSchemaInitializationResult } from "@/modules/suppo
 import type { PatreonReconcileJobHandle } from "@/modules/supporter-billing/patreon/reconcile";
 import { initReleaseFeatures } from "@/init/release";
 import { getProviderOptions } from "@/utils/provider/providerOptionRegistry";
+import { reportServerCount } from "@/utils/discord/serverCountReporters";
+import { useEnvSandbox } from "../../helpers/env";
 
 const CONFIG = {
   patreon: {
@@ -262,5 +264,35 @@ describe("supporter billing startup requirements", () => {
     expect((error as SupporterBillingConfigError).issues.join(" ")).toContain(
       "TOMORI_SUPPORTER_OPENROUTER_MANAGEMENT_KEY must be set",
     );
+  });
+});
+
+describe("release feature startup", () => {
+  useEnvSandbox(["TOPGG_TOKEN", "TOMORI_SUPPORTER_BILLING_ENABLED"]);
+
+  it("posts Top.gg stats only from a production startup and stops with the release features", async () => {
+    process.env.TOPGG_TOKEN = "fixture-token";
+    delete process.env.TOMORI_SUPPORTER_BILLING_ENABLED;
+    const post = spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 503 }));
+    const report = { botUserId: "1200000000000000001", serverCount: 1750 };
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+    try {
+      const stopDevelopment = await initReleaseFeatures("development");
+      reportServerCount(report);
+      await settle();
+      expect(post).not.toHaveBeenCalled();
+      stopDevelopment();
+
+      const stopProduction = await initReleaseFeatures("production");
+      reportServerCount(report);
+      await settle();
+      expect(post).toHaveBeenCalledTimes(1);
+      stopProduction();
+      reportServerCount(report);
+      await settle();
+      expect(post).toHaveBeenCalledTimes(1);
+    } finally {
+      post.mockRestore();
+    }
   });
 });

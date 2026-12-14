@@ -10,9 +10,12 @@ import type { AppEnvironment } from "@/types/config";
 import { log } from "@/utils/misc/logger";
 
 export async function initReleaseFeatures(environment: AppEnvironment, client?: Client): Promise<() => void> {
-  registerTopggStatsReporter();
   const reconcileJob = await initSupporterBilling(environment, client);
-  return () => reconcileJob?.stop();
+  const unregisterTopgg = environment === "production" ? registerTopggStatsReporter() : () => {};
+  return () => {
+    reconcileJob?.stop();
+    unregisterTopgg();
+  };
 }
 
 // Billing startup failures must propagate so shutdown releases shard leases.

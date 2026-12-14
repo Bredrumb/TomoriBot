@@ -10,6 +10,7 @@ function isRetryableStatus(status: number): boolean {
 
 export function createTopggStatsReporter(token: string): ServerCountReporter {
   let nextPostAt = 0;
+  const logOptions = { retain: true, redactValues: [token] };
 
   return async ({ botUserId, serverCount }) => {
     if (Date.now() < nextPostAt) return;
@@ -27,21 +28,20 @@ export function createTopggStatsReporter(token: string): ServerCountReporter {
       }
       const retrying = isRetryableStatus(response.status);
       if (!retrying) nextPostAt = Date.now() + TOPGG_REFRESH_INTERVAL_MS;
-      log.warn(`Top.gg stats update failed: HTTP ${response.status}`, {
-        errorType: "TopggApiError",
-        metadata: { status: response.status, botUserId, serverCount, retrying },
-      });
+      log.warn(
+        `Top.gg stats update failed: HTTP ${response.status}`,
+        undefined,
+        { errorType: "TopggApiError", metadata: { status: response.status, botUserId, serverCount, retrying } },
+        logOptions,
+      );
     } catch (error) {
-      log.warn("Top.gg stats update failed", {
-        errorType: "TopggNetworkError",
-        metadata: { error },
-      });
+      log.warn("Top.gg stats update failed", error, { errorType: "TopggNetworkError" }, logOptions);
     }
   };
 }
 
-export function registerTopggStatsReporter(): void {
+export function registerTopggStatsReporter(): () => void {
   const token = process.env.TOPGG_TOKEN;
-  if (!token) return;
-  registerServerCountReporter(createTopggStatsReporter(token));
+  if (!token) return () => {};
+  return registerServerCountReporter(createTopggStatsReporter(token));
 }
