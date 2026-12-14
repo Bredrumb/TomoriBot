@@ -44,9 +44,9 @@ export const configureCommand = (command: SlashCommandBuilder) =>
         .setName("visibility")
         .setDescription(localizer("en-US", "commands.roll.visibility_description"))
         .addChoices(
+          { name: localizer("en-US", "commands.roll.shared_option"), value: "shared" },
           { name: localizer("en-US", "commands.roll.public_option"), value: "public" },
           { name: localizer("en-US", "commands.roll.hidden_option"), value: "hidden" },
-          { name: localizer("en-US", "commands.roll.shared_option"), value: "shared" },
         ),
     );
 
@@ -61,7 +61,7 @@ export async function execute(
     mode: interaction.options.getString("mode") ?? "normal",
     reason: interaction.options.getString("reason") ?? undefined,
   });
-  const visibility = interaction.options.getString("visibility") ?? "public";
+  const visibility = interaction.options.getString("visibility") ?? "shared";
   const rollVisibility = ROLL_VISIBILITIES.find((value) => value === visibility);
   if (!parsed.success || !rollVisibility) {
     const notice = {

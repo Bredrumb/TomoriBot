@@ -9,7 +9,7 @@ import { getMemoryLimits } from "@/utils/misc/memoryLimits";
 import { log } from "@/utils/misc/logger";
 import { resolvePersonaAvatarPublicUrl, uploadPersonaAvatarToStorage } from "@/utils/storage/avatarStorage";
 import { getAllBaseTriggerWords } from "@/utils/text/localizer";
-import { normalizeTriggerWord, selectUnclaimedTriggerWords } from "@/utils/text/triggerWords";
+import { claimAlterTriggerWords, type TakenTriggerWord } from "@/utils/persona/alterTriggerClaims";
 import type { PresetImportMode, PresetExportData } from "@/types/preset/presetExport";
 import { EMPTY_PERSONA_NAMING_CONFIG } from "@/types/personaNaming";
 import { naturalNudgeRepository } from "@/modules/natural-nudges/db/repositories";
@@ -38,12 +38,12 @@ export type ImportAlterPresetResult =
       skippedTriggers: string[];
       reusedLineage: boolean;
       usedMainAvatarFallback: boolean;
-      hasNoTriggers: boolean;
       mainPersonaNickname: string;
       fallbackAvatarDisplayUrl: string | null;
     }
   | { ok: false; reason: "limit_reached"; current: number; max: number }
   | { ok: false; reason: "name_conflict"; name: string }
+  | { ok: false; reason: "no_triggers"; taken: TakenTriggerWord[] }
   | { ok: false; reason: "no_main_persona" }
   | { ok: false; reason: "config_failed" }
   | { ok: false; reason: "insert_failed" };
@@ -91,30 +91,23 @@ export async function importAlterPreset(params: ImportAlterPresetParams): Promis
     return { ok: false, reason: "name_conflict", name: presetData.tomori_nickname };
   }
 
-  // Reserve base trigger words alongside existing alters' triggers because the loader keeps them on main.
-  const claimedTriggerWords = [
-    ...getAllBaseTriggerWords(),
-    ...allPersonas.flatMap((persona) => persona.trigger_words ?? []),
-  ];
-
-  // Persist only unclaimed triggers so custom and pointer alter imports match loader ownership at read time.
-  const importTriggers = presetData.trigger_words ?? [];
-  const uniqueTriggers = selectUnclaimedTriggerWords(importTriggers, claimedTriggerWords, { lowercase: false });
-  const keptTriggerKeys = new Set(uniqueTriggers.map((trigger) => normalizeTriggerWord(trigger)));
-  const skippedTriggers = importTriggers.filter((trigger) => {
-    const key = normalizeTriggerWord(trigger);
-    return key.length > 0 && !keptTriggerKeys.has(key);
-  });
-  const matchingOfficialPreset =
-    importMode === "bundle" ? null : await presetRepository.findMatchingOfficialPresetForImport(presetData);
-  const createdAsPointer = matchingOfficialPreset !== null;
-  const hasNoTriggers = uniqueTriggers.length === 0;
-
   // Alters copy structural config from the main persona, so it must exist.
   const mainPersona = allPersonas.find((persona) => !persona.is_alter);
   if (!mainPersona) {
     return { ok: false, reason: "no_main_persona" };
   }
+
+  // Persist only unclaimed triggers so custom and pointer alter imports match loader ownership at read time.
+  const { triggers: uniqueTriggers, taken } = claimAlterTriggerWords(presetData.trigger_words ?? [], allPersonas, {
+    nickname: mainPersona.persona_nickname,
+    baseTriggerWords: getAllBaseTriggerWords(),
+  });
+  if (uniqueTriggers.length === 0) {
+    return { ok: false, reason: "no_triggers", taken };
+  }
+  const matchingOfficialPreset =
+    importMode === "bundle" ? null : await presetRepository.findMatchingOfficialPresetForImport(presetData);
+  const createdAsPointer = matchingOfficialPreset !== null;
 
   // Keep raw paths for DB persistence because Discord embeds require resolved public URLs separately.
   const fallbackAvatarReference =
@@ -265,10 +258,9 @@ export async function importAlterPreset(params: ImportAlterPresetParams): Promis
     personaId: newTomoriId,
     nickname: presetData.tomori_nickname,
     triggers: uniqueTriggers,
-    skippedTriggers,
+    skippedTriggers: taken.map(({ trigger }) => trigger),
     reusedLineage: identityMode === "preserve" && (createdAsPointer || importedLineageId !== null),
     usedMainAvatarFallback,
-    hasNoTriggers,
     mainPersonaNickname: mainPersona.persona_nickname,
     fallbackAvatarDisplayUrl,
   };

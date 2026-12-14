@@ -24,9 +24,9 @@ it("rolls without loading tool configuration and makes only Hidden ephemeral", a
     const footerKey =
       visibility === "hidden"
         ? "commands.roll.footer_hidden"
-        : visibility === "shared"
-          ? "commands.roll.footer_shared"
-          : "commands.roll.footer_public";
+        : visibility === "public"
+          ? "commands.roll.footer_public"
+          : "commands.roll.footer_shared";
     expect(reply.embeds[0].data.footer?.text).toBe(localizedCopy("en-US", footerKey));
     expect(reply.embeds[0].data.description).toContain(visibility ? "3d4" : "1d20");
   }

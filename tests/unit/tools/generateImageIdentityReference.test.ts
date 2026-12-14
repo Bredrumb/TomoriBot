@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, mock, spyOn } from "bun:test";
+import { afterEach, beforeAll, describe, expect, it, mock, spyOn } from "bun:test";
 import type { Client } from "discord.js";
 import { GenerateImageTool, loadIdentityCharacterReference } from "@/tools/functionCalls/generateImageTool";
 import { customEndpointSchema, PrivacyLevel, userSavedProviderConfigSchema } from "@/types/db/schema";
@@ -7,7 +7,9 @@ import * as mediaQuotaGate from "@/utils/quota/mediaQuotaGate";
 import type { ResolvedAvatarData } from "@/utils/discord/avatarResolver";
 import * as imageModels from "@/tools/functionCalls/generateImageToolCapabilities";
 import { MessageIdMap } from "@/utils/text/messageIdMap";
+import { initializeLocalizer } from "@/utils/text/localizer";
 import { createPersona, createUserRow } from "../../helpers/fixtures";
+import { localizedCopy } from "../../helpers/localeCases";
 
 const GUILD_ID = "100000000000000001";
 const USER_DISC_ID = "200000000000000002";
@@ -191,5 +193,83 @@ describe("generate_image edit target", () => {
     expect(result.success).toBe(false);
     expect(resolveCredentials).toHaveBeenCalled();
     expect(resolveCredentials.mock.calls[0][7]).toEqual(choice);
+  });
+});
+
+describe("generate_image NovelAI character references", () => {
+  beforeAll(initializeLocalizer);
+  afterEach(() => mock.restore());
+
+  const naiModel: imageModels.ImageToolModel = {
+    provider: "novelai",
+    providerLabel: "NovelAI",
+    source: "server",
+    name: "nai-diffusion-5-full",
+    enabled: true,
+    purpose: "Anime",
+    modelId: 1,
+    kind: "image-nai",
+    textToImage: true,
+    imageToImage: true,
+    inpaint: false,
+    outpaint: false,
+    negativePrompt: true,
+  };
+
+  function createNaiContext(): ToolContext {
+    spyOn(imageModels, "resolveImageToolModels").mockResolvedValue([naiModel]);
+    return {
+      channel: { id: "fixture-channel" } as ToolContext["channel"],
+      client: {} as Client,
+      tomoriState: createPersona({ config: { imagegen_enabled: true } }),
+      locale: "en-US",
+      provider: "novelai",
+      userId: USER_DISC_ID,
+      internalUserId: 1,
+      guildId: GUILD_ID,
+      suppressProgressNotices: true,
+    };
+  }
+
+  function spyOnReferenceResolution() {
+    const tool = new GenerateImageTool();
+    const resolveReferences = spyOn(
+      tool as unknown as { resolveReferences: () => Promise<unknown> },
+      "resolveReferences",
+    ).mockResolvedValue({ success: false, error: "stopped after reference resolution" });
+    return { tool, resolveReferences };
+  }
+
+  it("asks for one person's reference instead of sending identities NovelAI would blend", async () => {
+    const context = createNaiContext();
+    const { tool, resolveReferences } = spyOnReferenceResolution();
+
+    for (const references of [
+      [{ target: "Mirri" }, { target: "Juno" }],
+      [{ target: "Mirri", role: "style" }, { target: "Mirri" }, { target: "Juno", role: "character" }],
+    ]) {
+      const result = await tool.execute({ model: naiModel.name, prompt: "2girls, park", references }, context);
+      expect(result).toEqual({
+        success: false,
+        error: localizedCopy("en-US", "tools.generate_image.nai_identity_blend"),
+      });
+    }
+    expect(resolveReferences).not.toHaveBeenCalled();
+  });
+
+  it("keeps several references that describe one person or only borrow style and outfit", async () => {
+    const context = createNaiContext();
+    const { tool, resolveReferences } = spyOnReferenceResolution();
+
+    for (const references of [
+      [
+        { target: "Mirri", source: "avatar" },
+        { target: "mirri", source: "sheet" },
+      ],
+      [{ target: "Mirri" }, { target: "Juno", role: "style" }, { target: "media_1", role: "outfit" }],
+    ]) {
+      await tool.execute({ model: naiModel.name, prompt: "1girl, park", references }, context);
+    }
+    expect(resolveReferences).toHaveBeenCalledTimes(2);
   });
 });

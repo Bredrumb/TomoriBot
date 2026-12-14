@@ -49,6 +49,8 @@ export default {
       references_too_large:
         "Các ảnh đã chọn vượt quá giới hạn dung lượng. Hãy giảm số lượng ảnh tham chiếu hoặc dùng ảnh nhỏ hơn.",
       reference_limit: "Dùng tối đa {count} ảnh tham chiếu.",
+      nai_identity_blend:
+        "NovelAI hòa trộn ảnh tham chiếu nhân vật của những người khác nhau thành một người. Hãy giữ ảnh tham chiếu nhân vật cho một người và mô tả những người còn lại bằng thẻ trong characters.",
       notice_mask: "Mặt nạ: `{target}`",
       quota_exceeded_generic: `Đã vượt quá hạn mức tạo ảnh.`,
       user_quota_exceeded: `Bạn đã đạt hạn mức tạo ảnh hàng ngày. {reset_info}`,

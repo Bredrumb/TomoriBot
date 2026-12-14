@@ -131,7 +131,11 @@ export default {
       alter_avatar_fallback_main: `🟡 這次匯入沒有包含頭像圖片，所以這個 alter 暫時使用 **{nickname}** 目前的主要人格頭像。你可以用 \`/config\` > 人格 > 一般來變更。`,
       alter_dm_not_allowed_title: `🔴 私訊不允許 alter 人格`,
       alter_dm_not_allowed_description: `alter 人格只能在伺服器匯入，不能在私訊匯入。請在伺服器執行這個指令。`,
-      alter_no_triggers_warning: `這個人格沒有任何觸發詞。在你用 \`/config\` > 人格 > 一般新增觸發詞之前，它不會回覆任何訊息。`,
+      alter_no_triggers_title: `沒有剩餘的觸發詞`,
+      alter_no_triggers_description: `這個人格沒有屬於自己的觸發詞，因此無論大家輸入什麼都無法呼叫它。沒有新增任何人格。`,
+      alter_no_triggers_taken: `已被其他人格使用：{triggers}`,
+      alter_no_triggers_taken_item: `{trigger}（{persona}）`,
+      alter_no_triggers_retry: `請搭配 \`triggers\` 選項重新執行指令，為它設定專屬的觸發詞，或先到 \`/config\` > 人格 > 觸發 從其他人格移除該觸發詞。`,
       alter_name_conflict_title: `🔴 人格名稱已存在`,
       alter_name_conflict_description: `這個伺服器已經有人格叫 **{name}**。每個人格的名稱都必須唯一。
 
@@ -214,6 +218,8 @@ export default {
     default: {
       description: `套用預設的人格設定`,
       type_description: `套用到主要／預設人格，或建立為 alter 人格`,
+      triggers_description: `選填的額外觸發詞，以逗號分隔（「,」或「、」）`,
+      triggers_invalid: `\`triggers\` 選項中的觸發詞太多，或其中有觸發詞過長。請縮短清單後再試一次。`,
       type_choice_default: `主要人格（取代目前的人格）`,
       type_choice_alter: `alter 人格`,
       no_permission_title: `🔴 權限不足`,
@@ -239,6 +245,7 @@ export default {
       imported: `已匯入`,
       already_imported_title: `🟡 已經匯入`,
       already_imported_description: `這個人格已經匯入過，或目前正在匯入中。`,
+      no_triggers_retry: `請下載附加的 PNG 並用 \`/persona import type:alter\` 匯入，同時搭配 \`triggers\` 選項為它設定專屬的觸發詞。你也可以先到 \`/config\` > 人格 > 觸發 從其他人格移除該觸發詞，再按一次「立刻匯入」。`,
     },
     generate: {
       description: `AI 生成人格（需要相容的供應商）`,

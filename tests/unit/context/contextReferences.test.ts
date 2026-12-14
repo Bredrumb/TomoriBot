@@ -22,6 +22,7 @@ import { buildDiscordUserAliases } from "@/utils/text/participants/aliases";
 import { resolveUniqueParticipantAliasReferences } from "@/utils/text/participants/referenceDiscovery";
 import { composeParticipantDiscoveryPlan } from "@/utils/text/participants/sources";
 import type { PublicPersonaProfile } from "@/utils/text/context/types";
+import { createLlmRow } from "../../helpers/fixtures";
 
 function resolveAliasReferences(
   historyText: string,
@@ -66,6 +67,7 @@ const persona = (id: number, nickname: string, triggers: string[]): TomoriState 
     trigger_words: triggers,
     persona_attributes: [],
     physical_appearance_tags: [],
+    llm: createLlmRow(),
   }) as unknown as TomoriState;
 
 async function participantSeeds(params: {
@@ -746,7 +748,7 @@ describe("persona task context", () => {
       options: { intents: { has: () => false } },
     } as unknown as Client;
     const activePersona = persona(7, "Active", ["active"]);
-    activePersona.config = { timezone_offset: 8 } as AssembledServerConfig;
+    activePersona.config = { timezone_offset: 8, task_management_enabled: true } as AssembledServerConfig;
     const originalGetPendingReminders = serverScheduleRepository.getPendingRemindersForUser;
     const calls: Array<Parameters<typeof serverScheduleRepository.getPendingRemindersForUser>> = [];
     serverScheduleRepository.getPendingRemindersForUser = async (...args) => {

@@ -10,9 +10,9 @@ Tùy chọn `visibility` quyết định ai nhận kết quả:
 
 | Lựa chọn | Hiển thị trong kênh | Ngữ cảnh trò chuyện của bot |
 |---|---|---|
-| `Công khai` (mặc định) | Mọi người | Không đưa vào |
+| `Công khai + Bot` (mặc định) | Mọi người | Đưa vào lịch sử gần đây |
+| `Công khai` | Mọi người | Không đưa vào |
 | `Ẩn` | Chỉ người tung | Không đưa vào |
-| `Công khai + Bot` | Mọi người | Đưa vào lịch sử gần đây |
 
 `Công khai + Bot` không bắt đầu phản hồi AI. Người dùng vẫn có thể tự báo cho bot kết quả của một lần tung không chia sẻ.
 

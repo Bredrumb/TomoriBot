@@ -12,9 +12,9 @@ The `visibility` option controls who receives the result:
 
 | Choice | Channel visibility | Bot chat context |
 |---|---|---|
-| `Public` (default) | Everyone | Excluded |
+| `Public + Bot` (default) | Everyone | Included in recent history |
+| `Public` | Everyone | Excluded |
 | `Hidden` | Only the person rolling | Excluded |
-| `Public + Bot` | Everyone | Included in recent history |
 
 `Public + Bot` does not start an AI reply. People can still tell the bot the
 result of an unshared roll themselves.

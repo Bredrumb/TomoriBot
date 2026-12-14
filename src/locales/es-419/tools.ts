@@ -49,6 +49,8 @@ export default {
       references_too_large:
         "Las imágenes seleccionadas superan el límite de tamaño. Prueba con menos referencias o con imágenes más pequeñas.",
       reference_limit: "Puedes usar hasta {count} imágenes de referencia.",
+      nai_identity_blend:
+        "NovelAI mezcla las referencias de personaje de distintas personas en una sola persona. Mantén la referencia de personaje para una persona y describe a las demás con etiquetas en characters.",
       notice_mask: "Máscara: `{target}`",
       quota_exceeded_generic: `Se agotó la cuota de generación de imágenes.`,
       user_quota_exceeded: `Alcanzaste tu cuota diaria de generación de imágenes. {reset_info}`,

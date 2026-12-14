@@ -10,7 +10,6 @@ head:
 description: "在同一個Discord伺服器裡跑多個AI夥伴。自訂人格各自擁有頭像、觸發詞與說話風格。"
 sidebar:
   order: 2
-aiGenerated: true
 ---
 
 TomoriBot的名稱、頭像、性格、說話風格與行為都保存在人格中。你可以同時使用多個人格，讓每個角色透過自己的觸發詞與網路鉤子頭像參與對話。這一頁介紹人格的行為；知識與記憶請見[記憶](/zh-TW/features/knowledge/memory/long-term-memory/)。
@@ -28,6 +27,7 @@ TomoriBot的名稱、頭像、性格、說話風格與行為都保存在人格�
 alter人格讓多個角色在同一個伺服器中共存：
 
 - 每個alter都有自己的性格、觸發詞與網路鉤子頭像，所以同一頻道裡的角色會以各自的名稱與圖片發文。
+- 新的alter需要至少一個沒有其他人格使用的觸發詞。如果它的所有觸發詞都已被使用，bot會拒絕新增，並列出每個觸發詞目前所屬的人格。可用`/persona default`或`/persona import`的`triggers`選項加上新的觸發詞。
 - 多個alter可以回覆同一則訊息，上限在`/config` > `行為` > `觸發行為`中設定。
 - 直接回覆網路鉤子訊息，就能繼續與該人格對話。
 - 使用`/persona import`並選擇alter選項來新增，再用`/persona`與`/persona remove`管理。

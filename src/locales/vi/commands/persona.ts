@@ -147,7 +147,11 @@ export default {
       alter_avatar_fallback_main: `🟡 Bản nhập này không có ảnh avatar, nên alter này sẽ dùng tạm avatar persona chính của **{nickname}**. Bạn có thể dùng \`/config\` > Persona > General để thay đổi.`,
       alter_dm_not_allowed_title: `🔴 Không cho phép persona alter trong DM`,
       alter_dm_not_allowed_description: `Persona alter chỉ có thể được nhập trong máy chủ, không hỗ trợ trong tin nhắn trực tiếp. Vui lòng chạy lệnh này trong một máy chủ.`,
-      alter_no_triggers_warning: `Persona này không có từ kích hoạt nào. Persona sẽ không phản hồi tin nhắn nào cho đến khi bạn thêm từ kích hoạt bằng \`/config\` > Persona > General.`,
+      alter_no_triggers_title: `Không còn từ kích hoạt nào`,
+      alter_no_triggers_description: `Persona này sẽ không có từ kích hoạt riêng nào, nên mọi người gõ gì cũng không thể gọi được nó. Chưa có persona nào được thêm.`,
+      alter_no_triggers_taken: `Đã được persona khác sử dụng: {triggers}`,
+      alter_no_triggers_taken_item: `{trigger} ({persona})`,
+      alter_no_triggers_retry: `Hãy chạy lại lệnh với tùy chọn \`triggers\` để đặt cho nó một từ kích hoạt riêng, hoặc xóa từ kích hoạt đó khỏi persona kia trước trong \`/config\` > Persona > Từ kích hoạt.`,
       alter_name_conflict_title: `🔴 Tên persona đã tồn tại`,
       alter_name_conflict_description: `Một persona có tên **{name}** đã tồn tại trên máy chủ này. Mỗi persona phải có một tên riêng biệt.
 
@@ -214,6 +218,8 @@ Vui lòng chỉnh sửa tệp nhập để dùng tên khác, hoặc xóa persona
     default: {
       description: `Áp dụng cấu hình preset persona`,
       type_description: `Nhắm vào persona chính/mặc định hoặc tạo làm persona alter`,
+      triggers_description: `Từ kích hoạt phụ tùy chọn, cách nhau bằng dấu phẩy ("," hoặc "、")`,
+      triggers_invalid: `Tùy chọn \`triggers\` có quá nhiều từ kích hoạt, hoặc một trong số đó quá dài. Hãy rút ngắn danh sách rồi thử lại.`,
       type_choice_default: `Persona chính (thay thế persona hiện tại)`,
       type_choice_alter: `Persona alter`,
       no_permission_title: `🔴 Không có quyền`,
@@ -239,6 +245,7 @@ Từ kích hoạt ({trigger_word_count}): {triggers}`,
       imported: `Đã nhập`,
       already_imported_title: `🟡 Đã được nhập`,
       already_imported_description: `Persona này đã được nhập rồi, hoặc một tiến trình nhập đang diễn ra.`,
+      no_triggers_retry: `Tải xuống tệp PNG đính kèm và nhập bằng \`/persona import type:alter\`, dùng tùy chọn \`triggers\` để đặt cho nó một từ kích hoạt riêng. Bạn cũng có thể xóa từ kích hoạt đó khỏi persona kia trong \`/config\` > Persona > Từ kích hoạt, rồi nhấn lại nút Nhập ngay.`,
     },
     generate: {
       description: `Tạo persona bằng AI (yêu cầu nhà cung cấp tương thích)`,

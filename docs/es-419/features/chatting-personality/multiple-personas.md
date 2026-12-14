@@ -12,7 +12,6 @@ head:
 description: "Run multiple AI companions in one Discord server. Custom personas with their own avatars, triggers, and speaking styles."
 sidebar:
   order: 2
-aiGenerated: true
 ---
 
 La personalidad de TomoriBot se guarda en una persona: su nombre, avatar, rasgos, forma de hablar y comportamiento. Puedes usar varias personas a la vez, cada una como un personaje distinto con sus propias palabras de activación y avatar de webhook. Esta página explica cómo se comportan las personas. Para hechos y recuerdos, consulta [Memoria](/es-419/features/knowledge/memory/long-term-memory/).
@@ -30,6 +29,7 @@ La personalidad de TomoriBot se guarda en una persona: su nombre, avatar, rasgos
 Las personas alter permiten que varios personajes convivan en un servidor:
 
 - Cada alter tiene su propia personalidad, palabras de activación y avatar de webhook, por lo que cada personaje publica con su nombre e imagen en el mismo canal.
+- Un alter nuevo necesita al menos una palabra de activación que ninguna otra persona use. Si todas sus palabras de activación están ocupadas, el bot se niega a agregarlo y nombra a la persona que ya usa cada una. Agrega una palabra nueva con la opción `triggers` de `/persona default` o `/persona import`.
 - Varios alters pueden responder a un mismo mensaje, hasta el límite configurado en `/config` > `Comportamiento` > `Comportamiento de activación`.
 - Responder directamente a un mensaje de webhook continúa la conversación con esa persona.
 - Agrega alters con `/persona import`, seleccionando la opción de alter, y adminístralos con `/persona` y `/persona remove`.

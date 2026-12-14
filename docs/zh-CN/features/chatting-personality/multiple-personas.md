@@ -12,7 +12,6 @@ head:
 description: "在一个Discord服务器里运行多个AI伙伴。每个人格都有自己的头像、触发设置和说话风格。"
 sidebar:
   order: 2
-aiGenerated: true
 ---
 
 TomoriBot的名称、头像、性格、说话风格与行为都保存在人格中。你可以同时使用多个人格，让每个角色通过自己的触发词与Webhook头像参与对话。这一页介绍人格的行为；知识与记忆请见[记忆](/zh-CN/features/knowledge/memory/long-term-memory/)。
@@ -30,6 +29,7 @@ TomoriBot的名称、头像、性格、说话风格与行为都保存在人格�
 副人格让多个角色在同一个服务器中共存：
 
 - 每个副人格都有自己的性格、触发词与Webhook头像，所以同一频道里的角色会以各自的名称与图像发言。
+- 新的副人格至少需要一个没有被其他人格使用的触发词。如果它的所有触发词都已被占用，bot会拒绝添加，并指出每个触发词已被哪个人格占用。使用`/persona default`或`/persona import`的`triggers`选项即可添加新的触发词。
 - 多个副人格可以回复同一条消息，上限在`/config` > `行为` > `触发行为`中设置。
 - 直接回复Webhook消息，就能继续与该人格对话。
 - 使用`/persona import`并选择副人格选项来添加，再用`/persona`与`/persona remove`管理。

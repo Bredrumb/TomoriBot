@@ -119,6 +119,7 @@ const COMMAND_LOCALIZATION_ALIASES: Record<string, string> = {
   "commands.nsfw.persona.default.type_description": "commands.persona.default.type_description",
   "commands.nsfw.persona.default.type_choice_default": "commands.persona.default.type_choice_default",
   "commands.nsfw.persona.default.type_choice_alter": "commands.persona.default.type_choice_alter",
+  "commands.nsfw.persona.default.triggers_description": "commands.persona.default.triggers_description",
   "commands.nsfw.persona.import.file_description": "commands.persona.import.file_description",
   "commands.nsfw.persona.import.type_description": "commands.persona.import.type_description",
   "commands.nsfw.persona.import.triggers_description": "commands.persona.import.triggers_description",

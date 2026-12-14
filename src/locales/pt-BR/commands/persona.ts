@@ -147,7 +147,11 @@ export default {
       alter_avatar_fallback_main: `🟡 Esta importação não incluiu uma imagem de avatar, então este alter está usando o avatar atual da persona principal de **{nickname}** como substituto. Você pode alterá-lo usando \`/config\` > Persona > Geral.`,
       alter_dm_not_allowed_title: `🔴 Alters Não Permitidos em DMs`,
       alter_dm_not_allowed_description: `Alters só podem ser importados em servidores, não em Mensagens Diretas. Por favor, execute este comando em um servidor.`,
-      alter_no_triggers_warning: `Esta persona não tem palavras-gatilho. Ela não responderá a nenhuma mensagem até que você adicione gatilhos usando \`/config\` > Persona > Geral.`,
+      alter_no_triggers_title: `Nenhuma Palavra-Gatilho Restante`,
+      alter_no_triggers_description: `Esta persona ficaria sem palavras-gatilho próprias, então nada do que alguém digitar poderia acioná-la. Nenhuma persona foi adicionada.`,
+      alter_no_triggers_taken: `Já usadas por outras personas: {triggers}`,
+      alter_no_triggers_taken_item: `{trigger} ({persona})`,
+      alter_no_triggers_retry: `Execute o comando novamente com a opção \`triggers\` para dar a ela uma palavra-gatilho própria, ou remova primeiro a palavra-gatilho da outra persona em \`/config\` > Persona > Gatilhos.`,
       alter_name_conflict_title: `🔴 Nome de Persona Já Existe`,
       alter_name_conflict_description: `Uma persona com o nome **{name}** já existe neste servidor. Cada persona deve ter um nome único.
 
@@ -214,6 +218,8 @@ Por favor, edite o arquivo de importação para usar um nome diferente, ou remov
     default: {
       description: `Aplicar uma predefinição de personalidade`,
       type_description: `Mirar na persona principal/padrão ou criar como alter`,
+      triggers_description: `Palavras-gatilho extras opcionais, separadas por vírgula ("," ou "、")`,
+      triggers_invalid: `A opção \`triggers\` tem muitas palavras-gatilho, ou uma delas é muito longa. Encurte a lista e tente novamente.`,
       type_choice_default: `Persona Principal (substitui a persona atual)`,
       type_choice_alter: `Alter`,
       no_permission_title: `🔴 Permissão Negada`,
@@ -239,6 +245,7 @@ Palavras-gatilho ({trigger_word_count}): {triggers}`,
       imported: `Importado`,
       already_imported_title: `🟡 Já Importado`,
       already_imported_description: `Esta persona já foi importada, ou uma importação está em andamento.`,
+      no_triggers_retry: `Baixe o PNG anexado e importe-o com \`/persona import type:alter\`, usando a opção \`triggers\` para dar à persona uma palavra-gatilho própria. Você também pode remover a palavra-gatilho da outra persona em \`/config\` > Persona > Gatilhos e pressionar Importar Agora novamente.`,
     },
     generate: {
       description: `Geração de personalidade baseada em IA (requer um provedor compatível)`,

@@ -75,7 +75,7 @@ Chọn các model NovelAI trong `/config` > `Model` > `Chọn model tạo ảnh 
 
 Trong cuộc trò chuyện, hãy cho TomoriBot biết cần dùng phần nào của ảnh tham chiếu. Ví dụ, yêu cầu vẽ Mirri theo bảng thiết kế nhân vật của cô ấy đang mặc trang phục ở ảnh thứ hai trong bài đăng của bạn. Bạn cũng có thể yêu cầu ảnh đại diện. V4.5 và V5 có thể sao chép nhân vật hoặc phong cách nghệ thuật. Yêu cầu cả hai từ cùng một ảnh vẫn chỉ tính một ảnh tham chiếu. Trang phục yêu cầu V5.
 NovelAI [tính thêm 5 Anlas cho mỗi ảnh tham chiếu](https://docs.novelai.net/en/image/precisereference/).
-Nhiều ảnh tham chiếu nhân vật sẽ hòa trộn lại với nhau. Để vẽ nhiều người tách biệt, hãy mô tả riêng từng người.
+NovelAI hòa trộn ảnh tham chiếu nhân vật của những người khác nhau thành một người, nên TomoriBot chỉ dùng ảnh tham chiếu nhân vật cho một người trong mỗi ảnh và vẽ những người còn lại theo mô tả của họ.
 
 Để vẽ lại một phần ảnh, hãy nêu tên vùng đó và mô tả nội dung cần thay thế. Thao tác này dùng một model V4 hoặc V4.5 của máy chủ và gửi ảnh gốc tới Google Gemini để xác định vị trí vùng đó. Máy chủ cần có thông tin xác thực Google cho tùy chọn này. Hãy bỏ qua các ảnh tham chiếu bổ sung khi chỉnh sửa một vùng.
 
