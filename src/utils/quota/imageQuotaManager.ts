@@ -129,8 +129,6 @@ export async function checkImageQuota(serverId: number, userDiscId: string): Pro
   }
 }
 
-// Atomic reservation across both counters throws QuotaUnavailableError on DB failure, so callers fail closed instead
-// of spending uncounted image quota.
 export async function reserveImageQuota(serverId: number, userDiscId: string): Promise<ImageQuotaClaim> {
   const read = await getImageConfigResult(serverId);
   if (read.status === "unavailable") throw new QuotaUnavailableError();

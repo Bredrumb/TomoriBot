@@ -20,6 +20,7 @@ import {
 } from "@/utils/discord/ui/statusComponents";
 import { validateAndFallbackPanelPayload } from "@/utils/discord/ui/interactionCore";
 import { ColorCode, log } from "@/utils/misc/logger";
+import { buildNoAlterTriggersRefusal } from "@/utils/persona/alterTriggerClaims";
 import { importAlterPreset } from "@/utils/persona/importAlterPreset";
 import { formatPersonaImportSummary } from "@/utils/persona/importSummary";
 import { localizer } from "@/utils/text/localizer";
@@ -63,9 +64,12 @@ export interface ImportNowCollectorParams {
 }
 
 function importErrorCopy(
+  locale: string,
   result: Exclude<Awaited<ReturnType<typeof importAlterPreset>>, { ok: true }>,
 ): StandardEmbedOptions {
   switch (result.reason) {
+    case "no_triggers":
+      return buildNoAlterTriggersRefusal(locale, result.taken, "commands.persona.import_now.no_triggers_retry");
     case "limit_reached":
       return {
         titleKey: "commands.persona.import.alter_limit_title",
@@ -172,7 +176,7 @@ export function attachImportNowCollector(params: ImportNowCollectorParams): void
 
     if (!result.ok) {
       consumed = false;
-      const options = { ...importErrorCopy(result), color: ColorCode.ERROR };
+      const options = { ...importErrorCopy(locale, result), color: ColorCode.ERROR };
       await interaction
         .followUp({ embeds: [createStandardEmbed(locale, options)], flags: MessageFlags.Ephemeral })
         .then(() => logDiscordErrorNotice(locale, options, { interactionId: interaction.id }))
@@ -194,7 +198,7 @@ export function attachImportNowCollector(params: ImportNowCollectorParams): void
       log.warn("Import Now: failed to disable button after import", error as Error);
     }
 
-    const followUpColor = result.hasNoTriggers || result.usedMainAvatarFallback ? ColorCode.WARN : ColorCode.SUCCESS;
+    const followUpColor = result.usedMainAvatarFallback ? ColorCode.WARN : ColorCode.SUCCESS;
     await interaction
       .followUp({
         embeds: [

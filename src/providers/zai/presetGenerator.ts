@@ -77,7 +77,6 @@ export async function generatePresetFromPromptZai(
       stream: false,
     };
 
-    // Omit temperature because Z.ai reasoning models reject it.
     if (!ZAI_REASONING_MODELS.includes(apiModel)) {
       body.temperature = options.temperature ?? 1.0;
     }

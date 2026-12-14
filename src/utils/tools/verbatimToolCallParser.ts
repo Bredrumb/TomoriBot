@@ -141,8 +141,7 @@ export class VerbatimToolCallParser {
     const callText = afterOpener.slice(0, closeParenIndex + 1);
     const functionCall = this.parseToolCall(callText);
     if (!functionCall) {
-      // Not a real call (e.g. invalid JSON args), so surface the raw text instead
-      // of silently dropping it, then resume scanning for a later anchor.
+      // An unparseable call is still model output and must not be dropped.
       return this.drainBuffer();
     }
 

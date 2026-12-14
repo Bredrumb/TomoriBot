@@ -34,7 +34,6 @@ export async function generateConversationSummaryZai(
       stream: false,
     };
 
-    // Omit temperature because Z.ai reasoning models reject it.
     if (!ZAI_REASONING_MODELS.includes(apiModel)) {
       body.temperature = request.temperature ?? 0.7;
     }

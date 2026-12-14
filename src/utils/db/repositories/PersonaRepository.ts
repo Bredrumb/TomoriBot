@@ -1330,6 +1330,7 @@ class PersonaRepository implements IRepository<PersonaExportShape> {
     useFreshLineage?: boolean;
     triggerWords?: string[];
     personaPrompt?: string | null;
+    preservedNamingConfig?: PersonaNamingConfig;
   }): Promise<TomoriRow | null> {
     const pointerLineageId = normalizeLineageId(params.preset.preset_lineage_id);
     if (pointerLineageId === null) {
@@ -1385,7 +1386,15 @@ class PersonaRepository implements IRepository<PersonaExportShape> {
         insertedRow.persona_id as number,
         params.triggerWords ?? resolvePresetTriggerWords(params.preset),
         params.personaPrompt ?? resolvePresetPersonaPrompt(params.preset),
+        params.preservedNamingConfig !== undefined,
       );
+      if (params.preservedNamingConfig) {
+        await userNamingRepository.savePersonaConfig(
+          insertedRow.persona_id as number,
+          params.preservedNamingConfig,
+          tx,
+        );
+      }
 
       return insertedRow;
     });

@@ -487,7 +487,7 @@ async function fetchAndFormatMessages(params: {
       return null;
     }
     messages = messages.slice(0, endIdx + 1);
-    // User-defined endpoint; channel may have more after it, so don't claim channel-end.
+    // Stopping at endMessageId says nothing about whether the channel continues after it.
     reachedEnd = false;
   }
 

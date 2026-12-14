@@ -69,11 +69,10 @@ describe("persona bundle import command", () => {
       ok: true,
       personaId: 8,
       nickname: "Juno",
-      triggers: [],
+      triggers: ["juno"],
       skippedTriggers: [],
       reusedLineage: true,
       usedMainAvatarFallback: false,
-      hasNoTriggers: true,
       mainPersonaNickname: "Mirri",
       fallbackAvatarDisplayUrl: null,
     });

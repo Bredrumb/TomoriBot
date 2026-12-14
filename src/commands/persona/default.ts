@@ -11,7 +11,7 @@ import { configRepository, personaRepository, personaSpriteRepository } from "@/
 import { setGuildBotAvatar } from "@/utils/discord/guildIdentity";
 import { invalidatePersonaSpriteCache } from "@/utils/cache/personaSpriteCache";
 import { getCachedTomoriState, invalidateTomoriStateCache } from "../../utils/cache/tomoriStateCache";
-import { localizer, getBaseTriggerWords, getDefaultBotName } from "../../utils/text/localizer";
+import { localizer, getAllBaseTriggerWords, getBaseTriggerWords, getDefaultBotName } from "../../utils/text/localizer";
 import { log, ColorCode } from "../../utils/misc/logger";
 import { replyInfoEmbed, promptWithRawModal, safeSelectOptionText } from "../../utils/discord/interactionHelper";
 import { type UserRow, type ErrorContext, tomoriSchema, type TomoriPresetRow } from "../../types/db/schema";
@@ -21,9 +21,11 @@ import { getCachedPresetAvatar, getPresetAvatarBuffer } from "../../utils/image/
 import { getMemoryLimits } from "@/utils/misc/memoryLimits";
 import { deletePersonaAvatarFromStorage, deletePersonaSpriteFromStorage } from "../../utils/storage/avatarStorage";
 import { deleteCharRef } from "@/utils/storage/charrefStorage";
-import { dedupeTriggerWords, normalizeTriggerWord, selectUnclaimedTriggerWords } from "@/utils/text/triggerWords";
-import { localizedStatusTitle, statusNote } from "@/utils/discord/ui/statusTitle";
-import { formatPersonaImportSummary } from "@/utils/persona/importSummary";
+import { dedupeTriggerWords, normalizeTriggerWord, parseTriggerWordListInput } from "@/utils/text/triggerWords";
+import { localizedStatusTitle } from "@/utils/discord/ui/statusTitle";
+import { formatPersonaImportSummary, formatTriggerList } from "@/utils/persona/importSummary";
+import { buildNoAlterTriggersRefusal, claimAlterTriggerWords } from "@/utils/persona/alterTriggerClaims";
+import { presetExportDataSchema } from "@/types/preset/presetExport";
 
 function isUniqueViolation(error: unknown): boolean {
   return (
@@ -123,32 +125,39 @@ export function resolvePresetLineageId(preset: TomoriPresetRow): number | null {
   return normalizePresetLineageId(preset.preset_lineage_id);
 }
 
-// Stays above addPresetTargetTypeOption: check-locales reads the first `.setName()` in a command file as the
+// Stays above addPresetDefaultOptions: check-locales reads the first `.setName()` in a command file as the
 // subcommand name, so the option's `type` name must not come first.
 export const configureSubcommand = (subcommand: SlashCommandSubcommandBuilder) =>
-  addPresetTargetTypeOption(
+  addPresetDefaultOptions(
     subcommand.setName("default").setDescription(localizer("en-US", "commands.persona.default.description")),
   );
 
 // Both default routes share this builder because the `/nsfw` route's option locale aliases assume identical option
 // names.
-export const addPresetTargetTypeOption = (subcommand: SlashCommandSubcommandBuilder) =>
-  subcommand.addStringOption((option) =>
-    option
-      .setName("type")
-      .setDescription(localizer("en-US", "commands.persona.default.type_description"))
-      .setRequired(true)
-      .addChoices(
-        {
-          name: localizer("en-US", "commands.persona.default.type_choice_default"),
-          value: "default",
-        },
-        {
-          name: localizer("en-US", "commands.persona.default.type_choice_alter"),
-          value: "alter",
-        },
-      ),
-  );
+export const addPresetDefaultOptions = (subcommand: SlashCommandSubcommandBuilder) =>
+  subcommand
+    .addStringOption((option) =>
+      option
+        .setName("type")
+        .setDescription(localizer("en-US", "commands.persona.default.type_description"))
+        .setRequired(true)
+        .addChoices(
+          {
+            name: localizer("en-US", "commands.persona.default.type_choice_default"),
+            value: "default",
+          },
+          {
+            name: localizer("en-US", "commands.persona.default.type_choice_alter"),
+            value: "alter",
+          },
+        ),
+    )
+    .addStringOption((option) =>
+      option
+        .setName("triggers")
+        .setDescription(localizer("en-US", "commands.persona.default.triggers_description"))
+        .setRequired(false),
+    );
 
 export async function execute(
   client: Client,
@@ -178,6 +187,18 @@ export async function applyPresetDefault(
   }
 
   const targetType = interaction.options.getString("type", true) as PersonaDefaultTargetType;
+  const additionalTriggerWords = parseTriggerWordListInput(interaction.options.getString("triggers") ?? "", {
+    lowercase: false,
+  });
+  if (!presetExportDataSchema.shape.trigger_words.safeParse(additionalTriggerWords).success) {
+    await replyInfoEmbed(interaction, locale, {
+      titleKey: "general.panel_notice.invalid_heading",
+      descriptionKey: "commands.persona.default.triggers_invalid",
+      color: ColorCode.ERROR,
+      flags: MessageFlags.Ephemeral,
+    });
+    return;
+  }
 
   if (targetType === "alter" && !interaction.guild) {
     await replyInfoEmbed(interaction, locale, {
@@ -280,6 +301,9 @@ export async function applyPresetDefault(
     const presetPersonaPrompt = selectedPreset.persona_preset_desc || null;
 
     const presetTriggerWords = resolvePresetTriggerWords(selectedPreset, locale);
+    const requestedTriggerWords = dedupeCaseInsensitive([...presetTriggerWords, ...additionalTriggerWords]);
+    // A pointer reads triggers live from its preset unless it preserves identity, so extra triggers need this flag.
+    const preservedNamingConfig = additionalTriggerWords.length > 0 ? selectedPreset.preset_naming_config : undefined;
     const defaultBotName = getDefaultBotName(locale);
     const resolvedLineageId = resolvePresetLineageId(selectedPreset);
     const shouldUseResolvedLineageId = resolvedLineageId !== null;
@@ -330,8 +354,9 @@ export async function applyPresetDefault(
         nickname: resolvedPersonaName,
         preset: selectedPreset,
         personaLineageId: shouldUseResolvedLineageId ? resolvedLineageId : undefined,
-        triggerWords: presetTriggerWords,
+        triggerWords: requestedTriggerWords,
         personaPrompt: presetPersonaPrompt,
+        preservedNamingConfig,
       });
 
       if (!updatedTomoriResult) {
@@ -423,13 +448,14 @@ export async function applyPresetDefault(
         }
       }
 
-      const triggerSummary = presetTriggerWords.length > 0 ? presetTriggerWords.join(", ") : "N/A";
+      const triggerSummary =
+        requestedTriggerWords.length > 0 ? formatTriggerList(locale, requestedTriggerWords) : "N/A";
       const detailedSuccessDescription = localizer(locale, "commands.persona.default.success_details_description", {
         preset_name: selectedPreset.persona_preset_name,
         nickname: resolvedPersonaName,
         attribute_count: selectedPreset.preset_attribute_list.length,
         dialogue_count: selectedPreset.preset_sample_dialogues_in.length,
-        trigger_word_count: presetTriggerWords.length,
+        trigger_word_count: requestedTriggerWords.length,
         triggers: triggerSummary,
       });
 
@@ -515,14 +541,17 @@ export async function applyPresetDefault(
 
     // Drops triggers already claimed by existing personas so the new alter stays unambiguous, matching the loader's
     // single-owner priority.
-    const claimedTriggerWords = [
-      ...getBaseTriggerWords(locale),
-      ...allPersonas.flatMap((persona) => persona.trigger_words ?? []),
-    ];
-    const uniqueAlterTriggers = selectUnclaimedTriggerWords(presetTriggerWords, claimedTriggerWords, {
-      lowercase: false,
+    const { triggers: uniqueAlterTriggers, taken } = claimAlterTriggerWords(requestedTriggerWords, allPersonas, {
+      nickname: mainPersona.persona_nickname,
+      baseTriggerWords: getAllBaseTriggerWords(),
     });
-    const hasNoTriggers = uniqueAlterTriggers.length === 0;
+    if (uniqueAlterTriggers.length === 0) {
+      await replyInfoEmbed(modalSubmitInteraction, locale, {
+        ...buildNoAlterTriggersRefusal(locale, taken, "commands.persona.import.alter_no_triggers_retry"),
+        color: ColorCode.ERROR,
+      });
+      return;
+    }
 
     const resolvedAlterName = resolveAlterPersonaName(
       defaultBotName,
@@ -547,6 +576,7 @@ export async function applyPresetDefault(
       personaLineageId: shouldUseResolvedLineageId ? resolvedLineageId : null,
       triggerWords: uniqueAlterTriggers,
       personaPrompt: presetPersonaPrompt,
+      preservedNamingConfig,
     });
     invalidateTomoriStateCache(serverDiscId);
 
@@ -588,24 +618,17 @@ export async function applyPresetDefault(
       return;
     }
 
-    const descriptionParts = [
-      formatPersonaImportSummary(locale, {
-        nickname: resolvedAlterName,
-        personaType: "alter",
-        triggers: uniqueAlterTriggers,
-      }),
-    ];
-    if (hasNoTriggers) {
-      descriptionParts.push(
-        `\n\n${statusNote("error", localizer(locale, "commands.persona.import.alter_no_triggers_warning"))}`,
-      );
-    }
-
-    const alterSuccessColor = hasNoTriggers ? ColorCode.WARN : ColorCode.SUCCESS;
     const successEmbed = new EmbedBuilder()
-      .setTitle(localizedStatusTitle(locale, "commands.persona.import.alter_success_title", alterSuccessColor))
-      .setDescription(descriptionParts.join(""))
-      .setColor(alterSuccessColor);
+      .setTitle(localizedStatusTitle(locale, "commands.persona.import.alter_success_title", ColorCode.SUCCESS))
+      .setDescription(
+        formatPersonaImportSummary(locale, {
+          nickname: resolvedAlterName,
+          personaType: "alter",
+          triggers: uniqueAlterTriggers,
+          skippedTriggers: taken.map(({ trigger }) => trigger),
+        }),
+      )
+      .setColor(ColorCode.SUCCESS);
 
     const presetAvatarBuffer = await getPresetAvatarBuffer(selectedPreset);
     let avatarAttachment: AttachmentBuilder | null = null;
@@ -648,7 +671,7 @@ export async function applyPresetDefault(
       titleKey: "commands.persona.import.alter_success_title",
       descriptionKey: "commands.persona.import.imported_confirmation",
       descriptionVars: { nickname: resolvedAlterName },
-      color: alterSuccessColor,
+      color: ColorCode.SUCCESS,
     });
   } catch (error) {
     if (isUniqueViolation(error)) {

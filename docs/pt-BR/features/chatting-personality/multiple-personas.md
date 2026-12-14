@@ -12,7 +12,6 @@ head:
 description: "Execute múltiplos companheiros de IA em um servidor Discord. Personas personalizadas com seus próprios avatares, gatilhos e estilos de fala."
 sidebar:
   order: 2
-aiGenerated: true
 ---
 
 A personalidade da TomoriBot fica em uma persona: nome, avatar, traços, jeito de falar e comportamento. Você pode usar várias personas ao mesmo tempo, cada uma como um personagem distinto com suas próprias palavras-gatilho e avatar de webhook. Esta página explica o comportamento das personas. Para fatos e memórias, veja [Memória](/pt-BR/features/knowledge/memory/long-term-memory/).
@@ -30,6 +29,10 @@ A personalidade da TomoriBot fica em uma persona: nome, avatar, traços, jeito d
 As personas alter permitem que vários personagens convivam em um servidor:
 
 - Cada alter tem personalidade, palavras-gatilho e avatar de webhook próprios, então cada personagem publica com seu nome e imagem no mesmo canal.
+- Um novo alter precisa de pelo menos uma palavra-gatilho que nenhuma outra persona use. Se todas as suas
+  palavras-gatilho já estiverem em uso, o bot se recusa a adicioná-lo e informa qual persona já
+  usa cada uma delas. Adicione uma nova palavra com a opção `triggers` de `/persona default` ou
+  `/persona import`.
 - Vários alters podem responder à mesma mensagem, até o limite definido em `/config` > `Comportamento` > `Comportamento de Gatilho`.
 - Responder diretamente a uma mensagem de webhook continua a conversa com aquela persona.
 - Adicione alters com `/persona import`, escolhendo a opção de alter, e gerencie-os com `/persona` e `/persona remove`.

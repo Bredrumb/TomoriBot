@@ -25,6 +25,7 @@ import {
   type ParticipantRequestScope,
   type PreparedParticipantContext,
 } from "@/utils/text/participants/preparation";
+import { createLlmRow } from "../../../helpers/fixtures";
 
 export const PARTICIPANT_FIXTURE_IDS = {
   guild: "100000000000000001",
@@ -122,6 +123,7 @@ function createPersona(id: number, nickname: string, triggerWords: string[], lin
     attribute_list: [],
     physical_appearance_tags: [],
     is_alter: true,
+    llm: createLlmRow(),
   } as unknown as TomoriState;
 }
 
@@ -230,6 +232,7 @@ export function createParticipantContextFixture(): ParticipantContextFixture {
     personal_memories_enabled: true,
     memory_tagging_enabled: true,
     channel_memory_enabled: true,
+    task_management_enabled: true,
     timezone_offset: 8,
   } as AssembledServerConfig;
   const activePersona = createPersona(

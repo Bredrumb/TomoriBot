@@ -95,7 +95,6 @@ function defineDocsLocale(definition: DocsLocaleDefinition): DocsLocaleDefinitio
 export const DOCS_LOCALES = [
   defineDocsLocale({
     id: "en",
-    // English is the default locale, so it is also the fallback every other locale resolves to.
     botLocaleCode: "en-US",
     lang: "en",
     label: "English",

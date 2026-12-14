@@ -4,6 +4,7 @@ import { Collection, type Client, type GuildMember, type User } from "discord.js
 import {
   PrivacyLevel,
   type AssembledServerConfig,
+  type LlmRow,
   type PersonalMemoryRow,
   type ReminderRow,
   type TomoriState,
@@ -28,7 +29,7 @@ import type { PersonaNamingConfig } from "@/types/personaNaming";
 import { getCachedUserRow, clearUserCache } from "@/utils/cache/userCache";
 import { userRepository } from "@/utils/db/repositories/UserRepository";
 import * as dbClient from "@/utils/db/client";
-import { createUserRow as createSharedUserRow } from "../../helpers/fixtures";
+import { createLlmRow, createUserRow as createSharedUserRow } from "../../helpers/fixtures";
 import { convertMentions } from "@/utils/text/context/mentionNormalizer";
 
 const GUILD_ID = "100000000000000001";
@@ -152,6 +153,8 @@ function createFixture(
     privacyByDiscordId?: Record<string, PrivacyLevel>;
     blacklistedDiscordIds?: readonly string[];
     namingConfig?: PersonaNamingConfig;
+    config?: Partial<AssembledServerConfig>;
+    llm?: Partial<LlmRow>;
   } = {},
 ): HydrationFixture {
   const userRow = options.userRow === undefined ? createUserRow() : options.userRow;
@@ -185,7 +188,9 @@ function createFixture(
   const config = {
     personal_memories_enabled: true,
     channel_memory_enabled: true,
+    task_management_enabled: true,
     timezone_offset: 8,
+    ...options.config,
   } as AssembledServerConfig;
   const params: ParticipantHydrationParams = {
     client,
@@ -200,6 +205,7 @@ function createFixture(
       is_alter: !activePersonaScope.isMainPersona,
       physical_appearance_tags: ["black hair"],
       naming_config: options.namingConfig,
+      llm: createLlmRow(options.llm),
     } as unknown as TomoriState,
     tomoriConfig: config,
     isDMChannel: false,
@@ -363,6 +369,42 @@ describe("participant hydration", () => {
     expect(normal.reminderReads).toEqual([{ discordId: BOT_ID, personaId: 7 }]);
     expect(impersonatedResult.personaTaskLines).toEqual([]);
     expect(impersonated.reminderReads).toEqual([]);
+  });
+
+  it("points schedule lists to the slash commands with the reason the model cannot call manage_task", async () => {
+    const cases = [
+      { name: "tools available", config: {}, llm: {}, slashCommandOnly: false },
+      { name: "task management off", config: { task_management_enabled: false }, llm: {}, slashCommandOnly: true },
+      { name: "model without tools", config: {}, llm: { has_tools: false }, slashCommandOnly: true },
+      {
+        name: "both unavailable",
+        config: { task_management_enabled: false },
+        llm: { has_tools: false },
+        slashCommandOnly: true,
+      },
+    ];
+    const failures: string[] = [];
+    const humanHeaders = new Map<string, string | undefined>();
+
+    for (const testCase of cases) {
+      const fixture = createFixture({ config: testCase.config, llm: testCase.llm });
+      const result = await hydrateParticipantProfiles(fixture.params, fixture.dependencies);
+      const headers = {
+        human: result.profiles[0]?.fields.find((candidate) => candidate.kind === "human_reminders")?.lines[0],
+        persona: result.personaTaskLines[0],
+      };
+      humanHeaders.set(testCase.name, headers.human);
+      for (const [list, header] of Object.entries(headers)) {
+        const namesCommands = header?.includes("/scheduled-task edit") && header.includes("/scheduled-task remove");
+        if (header === undefined || namesCommands !== testCase.slashCommandOnly) {
+          failures.push(`${testCase.name} (${list}): ${header}`);
+        }
+      }
+    }
+
+    expect(failures).toEqual([]);
+    expect(humanHeaders.get("task management off")).not.toBe(humanHeaders.get("model without tools"));
+    expect(humanHeaders.get("both unavailable")).toBe(humanHeaders.get("task management off"));
   });
 
   it("retains the participant when optional presence hydration fails", async () => {

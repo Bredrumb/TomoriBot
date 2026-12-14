@@ -10,9 +10,9 @@ A opção `visibility` controla quem recebe o resultado:
 
 | Escolha | Visibilidade no canal | Contexto de chat do bot |
 |---|---|---|
-| `Público` (padrão) | Todos | Excluído |
+| `Público + Bot` (padrão) | Todos | Incluído no histórico recente |
+| `Público` | Todos | Excluído |
 | `Oculto` | Apenas quem rolou | Excluído |
-| `Público + Bot` | Todos | Incluído no histórico recente |
 
 `Público + Bot` não inicia uma resposta da IA. As pessoas ainda podem informar ao bot o resultado de uma rolagem não compartilhada.
 

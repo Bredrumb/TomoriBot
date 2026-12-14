@@ -41,7 +41,6 @@ export function isTransientGatewayError(error: unknown): boolean {
 // Application flags are probed up front because requesting GuildPresences without Discord approval rejects the whole
 // gateway connection (close 4014).
 export async function resolvePresenceIntentEnabled(environment: AppEnvironment): Promise<boolean> {
-  // Legacy behavior is the safety net if we cannot reach Discord to probe.
   const legacyDefault = environment !== "production";
 
   const token = process.env.DISCORD_TOKEN;
@@ -61,7 +60,6 @@ export async function resolvePresenceIntentEnabled(environment: AppEnvironment):
     );
     return presenceApproved;
   } catch (error) {
-    // Probe failed, so degrade to the legacy default rather than risk a 4014.
     log.warn("Failed to probe Presence Intent approval; using default", error);
     return legacyDefault;
   }
@@ -84,7 +82,6 @@ export function createDiscordClient(
     GatewayIntentBits.GuildExpressions,
   ];
 
-  // GuildPresences is privileged, so request it only when approved by Discord or force-enabled.
   if (includePresences) {
     intents.push(GatewayIntentBits.GuildPresences);
   }
@@ -144,8 +141,6 @@ export function createDiscordClient(
     log.error("Discord client error occurred", error);
   });
 
-  // Rate-limit gateway errors per outage so repeated reconnect failures stay at warn level instead of flooding
-  // error_logs.
   const gatewayErrorReporter = createGatewayErrorReporter();
   client.on("shardError", (error, shardId) => {
     gatewayErrorReporter(error, shardId);
@@ -189,7 +184,6 @@ export function createDiscordClient(
 
   process.on("uncaughtException", (error) => {
     log.error("Uncaught exception occurred", error);
-    // Don't exit process for WebSocket errors, so let Discord.js reconnect
     if (error.message?.includes("error is not an Object")) {
       log.warn("WebSocket error caught - Discord.js will attempt to reconnect");
       return;

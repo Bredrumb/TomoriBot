@@ -106,7 +106,8 @@ from her character sheet wearing the outfit in the second image of your post. Yo
 request an avatar. V4.5 and V5 can copy a character or an art style. Asking for both from
 the same image uses one reference. Outfits require V5.
 NovelAI [charges 5 extra Anlas per reference image](https://docs.novelai.net/en/image/precisereference/).
-Multiple character references blend together. For distinct people, describe each person separately.
+NovelAI blends character references of different people into one person, so TomoriBot uses a
+character reference for only one person per image and draws everyone else from their descriptions.
 
 To redraw part of an image, name the area and describe what should replace it. This uses a server
 V4 or V4.5 model and sends the source image to Google Gemini to locate that area. The server

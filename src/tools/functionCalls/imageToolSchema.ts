@@ -33,7 +33,7 @@ const index = z
   .optional();
 const roles = ["character", "style", "outfit"] as const;
 const reference = z.strictObject({
-  target: text.describe("User or persona name, or media ID such as media_1."),
+  target: text.describe("self for yourself, a user or persona name, or a media ID such as media_1."),
   source: z
     .enum(["auto", "avatar", "sheet"])
     .describe("Names only. Auto prefers a saved sheet over an avatar.")
@@ -72,7 +72,7 @@ export const imageRequest = z.strictObject({
     .array(reference)
     .min(1)
     .describe(
-      "Ordered image references. Use character prompts for distinct people since NovelAI blends character references.",
+      "Ordered image references. Include self when you appear. Use character prompts for distinct people since NovelAI blends character references.",
     )
     .optional(),
   negative_prompt: text.describe("Exclude these features. Only for models with negatives.").optional(),
@@ -184,7 +184,8 @@ export function buildGenerateImageToolVariant(
   else if (props.references.type === "array" && props.references.items.type === "object") {
     props.references.items.properties.role.enum = allowedRoles;
     if (!hasNai) {
-      props.references.description = "Ordered images. Use names for known people and describe the desired changes.";
+      props.references.description =
+        "Ordered images. Use names for known people and self when you appear, then describe the desired changes.";
       props.references.items.properties.role.description =
         "What to copy. Repeat the same image with a different role to copy both.";
     }

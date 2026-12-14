@@ -147,7 +147,11 @@ export default {
       alter_avatar_fallback_main: `🟡 这次导入没有头像图片，所以这个副人格暂时使用 **{nickname}** 当前主人格的头像。你可以到 \`/config\` > 人格 > 常规 里更换。`,
       alter_dm_not_allowed_title: `🔴 私信里不能用副人格`,
       alter_dm_not_allowed_description: `副人格只能在服务器里导入，不能私信（DM）里导入。请在服务器里运行这条指令。`,
-      alter_no_triggers_warning: `这个人格没有触发词。在你用 \`/config\` > 人格 > 常规 添加触发词之前，它不会回复任何消息。`,
+      alter_no_triggers_title: `没有可用的触发词`,
+      alter_no_triggers_description: `这个人格将没有专属的触发词，因此无论大家输入什么都无法触发它。本次未添加人格。`,
+      alter_no_triggers_taken: `已被其他人格占用：{triggers}`,
+      alter_no_triggers_taken_item: `{trigger}（{persona}）`,
+      alter_no_triggers_retry: `请带上 \`triggers\` 选项重新运行这条指令，为它指定专属触发词；或者先在 \`/config\` > 人格 > 触发设置 中从其他人格移除该触发词。`,
       alter_name_conflict_title: `🔴 人格名称已存在`,
       alter_name_conflict_description: `这个服务器上已经有一个叫 **{name}** 的人格了。每个人格的名称都必须是唯一的。
 
@@ -214,6 +218,8 @@ export default {
     default: {
       description: `应用一套人格预设集`,
       type_description: `应用到主人格／默认人格，或创建为副人格`,
+      triggers_description: `可选的额外触发词，用逗号分隔（"," 或 "、"）`,
+      triggers_invalid: `\`triggers\` 选项中的触发词过多，或其中某个触发词过长。请精简列表后重试。`,
       type_choice_default: `主人格（替换当前人格）`,
       type_choice_alter: `副人格`,
       no_permission_title: `🔴 权限不足`,
@@ -239,6 +245,7 @@ export default {
       imported: `已导入`,
       already_imported_title: `🟡 已经导入过`,
       already_imported_description: `这个人格已经导入过了，或者正有一次导入在进行中。`,
+      no_triggers_retry: `请下载附加的 PNG 文件，并使用 \`/persona import type:alter\` 搭配 \`triggers\` 选项导入，为它指定专属触发词。你也可以先在 \`/config\` > 人格 > 触发设置 中从其他人格移除该触发词，再点击「立即导入」。`,
     },
     generate: {
       description: `用 AI 生成人格（需要兼容的提供方）`,

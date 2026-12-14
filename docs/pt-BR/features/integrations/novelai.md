@@ -104,7 +104,7 @@ a partir da ficha de personagem dela usando a roupa da segunda imagem da sua pos
 pedir um avatar. V4.5 e V5 podem copiar um personagem ou um estilo de arte. Pedir ambos a partir da
 mesma imagem usa uma única referência. Roupas exigem V5.
 A NovelAI [cobra 5 Anlas extras por imagem de referência](https://docs.novelai.net/en/image/precisereference/).
-Várias referências de personagem se misturam entre si. Para pessoas distintas, descreva cada uma separadamente.
+A NovelAI mistura referências de personagem de pessoas diferentes em uma única pessoa, então a TomoriBot usa uma referência de personagem para apenas uma pessoa por imagem e desenha todas as outras a partir de suas descrições.
 
 Para redesenhar parte de uma imagem, informe a área e descreva o que deve substituí-la. Isso usa um
 modelo V4 ou V4.5 do servidor e envia a imagem de origem ao Google Gemini para localizar essa área. O servidor

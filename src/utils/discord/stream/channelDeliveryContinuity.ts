@@ -6,8 +6,7 @@ import { toGroupBreakName } from "@/utils/text/groupBreakName";
 // Held outside per-call StreamState because Discord groups webhooks by webhook_id and username across turns, so all
 // webhook callers must record sends here.
 
-// Discord stops grouping consecutive same-author messages after a few minutes, so continuity
-// beyond that window is pointless, so an expired entry is equivalent to a fresh channel.
+// Discord stops grouping same-author messages after a few minutes, so an expired entry equals a fresh channel.
 const CONTINUITY_TTL_MS = 10 * 60 * 1000;
 
 // Sprite keys can never contain parentheses (validatePersonaSpriteName rejects them), so this key
@@ -112,8 +111,7 @@ export function advanceChannelSpriteGroupParity(
     entry.groupParity = false;
   }
 
-  // A null previous key means this sprite is the channel's first in the current window, so it
-  // stays on the clean name, so there is nothing before it to collide with.
+  // The window's first sprite keeps the clean name because nothing precedes it to collide with.
   if (entry.lastSpriteKey !== null && entry.lastSpriteKey !== spriteKey) {
     entry.groupParity = !entry.groupParity;
   }

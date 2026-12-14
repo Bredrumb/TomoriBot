@@ -79,7 +79,6 @@ const MAX_VIDEO_FPS = parsePositiveIntegerEnv(process.env.VIDEO_GEN_MAX_FPS) ?? 
 
 function parseModalInteger(raw: string | undefined, min: number, max: number): { value?: number; error?: true } {
   const trimmed = raw?.trim();
-  // Blank input is treated as "not provided", so callers decide if that's allowed.
   if (!trimmed) {
     return { value: undefined };
   }

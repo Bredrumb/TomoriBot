@@ -27,8 +27,6 @@ export async function getTextQuotaConfig(serverId: number): Promise<TextQuotaCon
   return getOrCreateTextConfig(serverId);
 }
 
-// Atomic reservation across both counters throws QuotaUnavailableError on DB failure, so callers fail closed instead
-// of spending uncounted text quota.
 export async function reserveTextQuota(serverId: number, userDiscId: string): Promise<TextQuotaClaim> {
   const read = await getTextConfigResult(serverId);
   if (read.status === "unavailable") throw new QuotaUnavailableError();
