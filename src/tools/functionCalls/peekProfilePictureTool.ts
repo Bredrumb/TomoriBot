@@ -158,7 +158,6 @@ export class PeekProfilePictureTool extends BaseTool {
       const targetTypeLabel =
         avatarData.sourceType === "persona" ? "persona" : avatarData.sourceType === "webhook" ? "webhook" : "user";
 
-      // Non-vision primary models cannot consume injected images, so redirect to vision_llm for a text description.
       if (!context.tomoriState.llm.sees_images && context.tomoriState.vision_llm) {
         return await this.redirectToVisionModel(
           preparedImages,
@@ -437,7 +436,7 @@ export class PeekProfilePictureTool extends BaseTool {
 
   private async fetchAndConvertImageToBase64(avatarUrl: string): Promise<string> {
     try {
-      // Data URIs (e.g. local preset avatars) are already base64-encoded, so decode directly.
+      // Local preset avatars skip the download because they arrive as data URIs.
       if (avatarUrl.startsWith("data:")) {
         const markerIndex = avatarUrl.indexOf("base64,");
         if (markerIndex === -1) {

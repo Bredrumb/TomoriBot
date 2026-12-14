@@ -251,7 +251,7 @@ export async function execute(
         color: ColorCode.ERROR,
       });
     } catch {
-      // Interaction may have already expired, so nothing we can do
+      // This reply can fail because the interaction may have expired by now.
     }
   } finally {
     releaseDeletion();

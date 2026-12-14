@@ -6,9 +6,6 @@ import {
   replyGenerationModelUnavailable,
 } from "@/utils/discord/autocomplete/generationModelAutocomplete";
 import { GenerationModelUnavailableError } from "@/utils/provider/generationModels";
-// Ad-hoc sample and design overrides stay ephemeral and never write to persona_voice_configs or voice_samples, so
-// test runs do not alter saved voices.
-
 import { MAX_VOICE_DESIGN_PROMPT_LENGTH } from "@/constants/speech";
 import {
   EmbedBuilder,
@@ -442,6 +439,8 @@ export async function execute(
     modelSelection,
     Boolean(persona.speech_voice_id),
   );
+  // Ad-hoc sample and design overrides stay ephemeral and never write to persona_voice_configs or voice_samples, so
+  // test runs do not alter saved voices.
   const uploadAttachment = interaction.options.getAttachment("voice_sample");
   if (uploadAttachment) {
     // Metadata-only validation: MIME and byte size, no network, so the 3-second pre-modal

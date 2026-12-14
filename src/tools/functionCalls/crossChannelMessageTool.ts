@@ -31,7 +31,7 @@ export interface PendingBoomerang {
   impersonatedUserId?: string;
   manualTriggerInvoker?: ManualTriggerInvoker;
   borrowsTriggerMessage: boolean;
-  // Ordered newest first, so callers formatting the boomerang prompt know the chronological direction.
+  // Ordered newest first.
   targetChannelMessages: Array<{
     author: string;
     content: string;

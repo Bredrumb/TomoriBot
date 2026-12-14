@@ -493,7 +493,6 @@ export async function deletePersonaAvatarFromStorage(reference: string): Promise
     return false;
   }
 
-  // Shared preset assets are immutable across pointer servers, so per-persona delete paths skip them silently.
   if (isSharedPresetAssetReference(target)) {
     log.info(`[Avatar Storage] Skipping delete of shared preset asset ${target}`);
     return false;

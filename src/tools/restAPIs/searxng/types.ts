@@ -9,7 +9,7 @@ export interface SearxngSearchParams {
   time_range?: "day" | "week" | "month" | "year";
   // SearXNG numeric safesearch levels: 0 means off, 1 means moderate, and 2 means strict.
   safesearch?: 0 | 1 | 2;
-  // SearXNG pagination is 1-based, so the first page is 1 rather than 0.
+  // SearXNG pagination is 1-based.
   pageno?: number;
 }
 

@@ -265,8 +265,7 @@ export const messageProxyIdentitySchema = z.object({
 });
 export type MessageProxyIdentityRow = z.infer<typeof messageProxyIdentitySchema>;
 
-// Supports both S3/CloudFront URLs in production and local data/voice-samples paths, so callers must handle either
-// location format.
+// Stores either an object-storage URL or a local data/voice-samples path, so callers must handle both.
 export const voiceSampleSchema = z.object({
   sample_id: z.number().optional(),
   server_id: z.number(),

@@ -132,8 +132,6 @@ export async function checkVideoQuota(serverId: number, userDiscId: string): Pro
   }
 }
 
-// Atomic reservation across both counters throws QuotaUnavailableError on DB failure, so callers fail closed instead
-// of spending uncounted video quota.
 export async function reserveVideoQuota(serverId: number, userDiscId: string): Promise<VideoQuotaClaim> {
   const read = await getVideoConfigResult(serverId);
   if (read.status === "unavailable") throw new QuotaUnavailableError();

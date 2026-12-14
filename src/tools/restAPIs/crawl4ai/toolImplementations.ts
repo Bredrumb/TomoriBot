@@ -49,7 +49,6 @@ export async function crawl4ai_fetch_url(args: Record<string, unknown>, context?
     const filterMode = resolveFilterMode(args);
     const request = { url: args.url.trim(), f: filterMode };
     const cookies = getCrawl4aiCookies();
-    // /md does not accept cookies, so cookie-configured fetches route through /crawl instead.
     const result =
       cookies.length > 0
         ? await crawl4aiCrawlWithCookies(request, cookies, { signal: context?.abortSignal })

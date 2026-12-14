@@ -62,6 +62,7 @@ import {
   resolveProviderFeatureImplementation,
 } from "@/utils/provider/providerInfoRegistry";
 import { ProviderFactory } from "@/utils/provider/providerFactory";
+import { ZAI_REASONING_MODELS } from "@/providers/zai/zaiShared";
 import {
   appendComponentMediaFromMessage,
   appendStickersFromMessage,
@@ -1050,10 +1051,6 @@ async function measureDeepseekInputTokens(
     outputPricePerMillion: pricing.output,
   };
 }
-
-// Z.ai reasoning models require omitting temperature from probe requests, so listed models skip the temperature
-// parameter.
-const ZAI_REASONING_MODELS = ["glm-5.1", "glm-5", "glm-4.7"];
 
 async function measureZaiInputTokens(
   providerName: "zai" | "zaicoding",
