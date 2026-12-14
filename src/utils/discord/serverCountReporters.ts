@@ -20,10 +20,7 @@ export function registerServerCountReporter(reporter: ServerCountReporter): () =
 export function reportServerCount(report: ServerCountReport): void {
   for (const reporter of reporters) {
     reporter(report).catch((error: unknown) => {
-      log.warn("Server count reporter failed", {
-        errorType: "ServerCountReporterError",
-        metadata: { error },
-      });
+      log.warn("Server count reporter failed", error, { errorType: "ServerCountReporterError" });
     });
   }
 }
