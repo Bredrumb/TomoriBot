@@ -5,6 +5,7 @@ import { log } from "@/utils/misc/logger";
 import { isPrimaryProcess } from "@/utils/cluster/shardLeases";
 import { getShardTopology } from "@/utils/discord/shardOwnership";
 import { metricSampleRepository } from "@/utils/db/repositories/MetricSampleRepository";
+import { reportServerCount } from "@/utils/discord/serverCountReporters";
 
 const CYCLE_DELAY = 60000;
 
@@ -15,41 +16,6 @@ const BIRTHDAY_DAY = 11;
 function isTomoriBirthday(): boolean {
   const now = new Date();
   return now.getMonth() === BIRTHDAY_MONTH && now.getDate() === BIRTHDAY_DAY;
-}
-
-async function postTopggStats(client: Client, serverCount: number): Promise<boolean> {
-  const isProduction = process.env.NODE_ENV === "production";
-  const topggToken = process.env.TOPGG_TOKEN;
-
-  if (!isProduction || !topggToken || !client.user || !isPrimaryProcess()) return false;
-
-  const botId = client.user.id;
-
-  try {
-    const response = await fetch(`https://top.gg/api/bots/${botId}/stats`, {
-      method: "POST",
-      headers: {
-        Authorization: topggToken,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ server_count: serverCount }),
-    });
-
-    if (!response.ok) {
-      log.warn(`Top.gg stats update failed: HTTP ${response.status}`, {
-        errorType: "TopggApiError",
-        metadata: { status: response.status, botId, serverCount },
-      });
-    } else {
-      log.info(`Top.gg stats updated: ${serverCount} server(s)`);
-    }
-  } catch (error) {
-    log.warn("Top.gg stats update failed (non-critical)", {
-      errorType: "TopggNetworkError",
-      metadata: { error },
-    });
-  }
-  return true;
 }
 
 const handler = async (client: Client): Promise<void> => {
@@ -67,7 +33,6 @@ const handler = async (client: Client): Promise<void> => {
     url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
   };
 
-  let topggPosted = false;
   let updating = false;
   async function updateStatus(): Promise<void> {
     if (!client.user || updating) return;
@@ -83,8 +48,8 @@ const handler = async (client: Client): Promise<void> => {
       const serverCount = topology.ownsAllShards()
         ? client.guilds.cache.size
         : await metricSampleRepository.getClusterGuildCount(topology);
-      if (!topggPosted && serverCount !== null && isPrimaryProcess()) {
-        topggPosted = await postTopggStats(client, serverCount);
+      if (serverCount !== null && isPrimaryProcess()) {
+        reportServerCount({ botUserId: client.user.id, serverCount });
       }
       if (isTomoriBirthday()) {
         client.user.setActivity(birthdayStatus);

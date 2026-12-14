@@ -92,8 +92,8 @@ second lane for a server, and graceful shutdown waits for running lanes inside t
 
 Subset status totals come from fresh `cache_sizes` samples covering every shard exactly once.
 Missing, stale, overlapping, or invalid peer evidence produces no total; status uses count-free
-activity and the primary defers Top.gg posting until a complete total exists. All-owner mode uses
-the client's guild count. Source owners are `src/init/timers.ts`,
+activity and the primary passes no count to server-count reporters until a complete total exists.
+All-owner mode uses the client's guild count. Source owners are `src/init/timers.ts`,
 `src/timers/scheduledWorkCoordinator.ts`, `src/events/clientReady/status.ts`, and
 `src/utils/db/repositories/MetricSampleRepository.ts`.
 

@@ -27,17 +27,24 @@ import * as imageCache from "@/utils/cache/openrouterImageModelCache";
 import * as embeddingCache from "@/utils/cache/openrouterEmbeddingModelCache";
 import * as mediaPricing from "@/utils/provider/openrouterMediaPricing";
 import * as events from "@/handlers/eventHandler";
+import { registerServerCountReporter, type ServerCountReport } from "@/utils/discord/serverCountReporters";
 import { useEnvSandbox } from "../../helpers/env";
 
-useEnvSandbox(["NODE_ENV", "TOPGG_TOKEN", "DISCORD_TOKEN"]);
+useEnvSandbox(["NODE_ENV", "DISCORD_TOKEN"]);
 let primary = true;
 let owned = true;
 let topology = ownership.parseShardTopology({ SHARD_COUNT: "4", SHARD_IDS: "0,1" });
 let intervals: Array<() => unknown> = [];
 let timeouts: Array<() => unknown> = [];
 let client: Client;
+let reports: ServerCountReport[] = [];
+let unregisterReporter: () => void = () => {};
 
 beforeEach(() => {
+  reports = [];
+  unregisterReporter = registerServerCountReporter(async (report) => {
+    reports.push(report);
+  });
   intervals = [];
   timeouts = [];
   primary = true;
@@ -64,6 +71,7 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
+  unregisterReporter();
   stopStmJanitor();
   stopMessageProxyIndexPruner();
   stopPresetArtReconciliation();
@@ -248,45 +256,37 @@ describe("singleton job dispatch", () => {
     expect(stamp).toHaveBeenCalledTimes(2);
   });
 
-  test("status waits for complete totals and only a live primary posts Top.gg", async () => {
+  test("status waits for complete totals and only a live primary reports the server count", async () => {
     process.env.NODE_ENV = "production";
-    process.env.TOPGG_TOKEN = "fixture-token";
     spyOn(Math, "random").mockReturnValue(0.99);
     const count = spyOn(metricSampleRepository, "getClusterGuildCount").mockResolvedValue(null);
     if (!client.user) throw new Error("Missing fixture user");
     const activity = spyOn(client.user, "setActivity").mockReturnValue(client.user.presence);
-    const post = spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 200 }));
     await status(client);
     expect(activity.mock.calls.at(-1)?.[0]).toMatchObject({ type: ActivityType.Playing });
-    expect(post).not.toHaveBeenCalled();
+    expect(reports).toEqual([]);
     count.mockResolvedValue(1750);
     primary = false;
     intervals[0]();
     await flush();
-    expect(post).not.toHaveBeenCalled();
+    expect(reports).toEqual([]);
     expect(activity.mock.calls.at(-1)?.[0]).toMatchObject({ name: expect.stringContaining("1750") });
     primary = true;
     intervals[0]();
     await flush();
-    expect(post).toHaveBeenCalledTimes(1);
-    expect(JSON.parse(String(post.mock.calls[0][1]?.body))).toEqual({ server_count: 1750 });
-    intervals[0]();
-    await flush();
-    expect(post).toHaveBeenCalledTimes(1);
+    expect(reports).toEqual([{ botUserId: client.user.id, serverCount: 1750 }]);
   });
 
-  test("a single process posts its joined guild cache count without needing samples", async () => {
+  test("a single process reports its joined guild cache count without needing samples", async () => {
     topology = ownership.parseShardTopology({ SHARD_COUNT: "1" });
     const id = "1200000000000000001";
     client.guilds.cache.set(id, Reflect.construct(Guild, [client, { id, name: "fixture" }]));
     process.env.NODE_ENV = "production";
-    process.env.TOPGG_TOKEN = "fixture-token";
     const count = spyOn(metricSampleRepository, "getClusterGuildCount");
     if (!client.user) throw new Error("Missing fixture user");
     spyOn(client.user, "setActivity").mockReturnValue(client.user.presence);
-    const post = spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 200 }));
     await status(client);
     expect(count).not.toHaveBeenCalled();
-    expect(JSON.parse(String(post.mock.calls[0][1]?.body))).toEqual({ server_count: 1 });
+    expect(reports).toEqual([{ botUserId: client.user.id, serverCount: 1 }]);
   });
 });
