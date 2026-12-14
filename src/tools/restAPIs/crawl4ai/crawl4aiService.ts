@@ -309,7 +309,7 @@ export async function crawl4aiCrawlWithCookies(
       signal: controller.signal,
       body: JSON.stringify({
         urls: [request.url],
-        // Playwright requires path alongside domain, so default to "/" when omitted.
+        // Playwright requires a path on any cookie that sets a domain.
         browser_config: { cookies: cookies.map((c) => ({ path: "/", ...c })) },
       } satisfies Crawl4aiCrawlRequest),
     });

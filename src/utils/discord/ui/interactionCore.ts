@@ -73,8 +73,8 @@ const modalStringSelectValues = new Map<string, Record<string, string[]>>();
 // Store resolved modal attachments because Discord.js omits them from submission objects.
 const modalResolvedAttachments = new Map<string, Record<string, APIAttachment>>();
 
-// Interactions acknowledged via raw REST are tracked here because Discord.js leaves replied and deferred stale,
-// causing already-acknowledged errors.
+// Discord.js leaves replied and deferred false after a raw REST acknowledgement, so followUp() throws and these
+// interactions must deliver through webhook.send().
 const rawModalAcknowledged = new WeakMap<Interaction, boolean>();
 
 const shutdownAcknowledged = new WeakSet<Interaction>();
@@ -798,7 +798,6 @@ export async function promptWithUnacknowledgedConfirmation(
             },
       );
     } else if (wasRawModalAcked) {
-      // Raw REST modals leave no reply to edit and replied/deferred false, so webhook.send() bypasses followUp()'s guard.
       message = (await interaction.webhook.send(
         useComponentsV2
           ? {
@@ -1009,7 +1008,6 @@ export async function replyInfoEmbed(
   const wasRawModalSent = rawModalAcknowledged.get(interaction as ChatInputCommandInteraction | ButtonInteraction);
 
   if (wasRawModalSent && !interaction.deferred && !interaction.replied) {
-    // Bypass followUp() via webhook.send() because raw REST modals leave Discord.js flags false so followUp throws.
     log.info(`Raw modal state desync detected for interaction ${interaction.id}, using webhook.send directly`);
     try {
       const message = await interaction.webhook.send({
@@ -1048,7 +1046,6 @@ export async function replyInfoEmbed(
       const errorMessage = error instanceof Error ? error.message : String(error);
 
       if (errorMessage.includes("has already been acknowledged")) {
-        // Raw REST modal acks skip followUp()'s replied check, so retry delivery through webhook.send().
         log.info("Attempting webhook.send due to acknowledgment conflict (raw REST desync)");
         const message = await interaction.webhook.send({
           embeds,
@@ -1148,7 +1145,6 @@ export async function replySummaryEmbed(
   const wasRawModalSent = rawModalAcknowledged.get(interaction as ChatInputCommandInteraction | ButtonInteraction);
 
   if (wasRawModalSent && !interaction.deferred && !interaction.replied) {
-    // Send via webhook.send() when a raw REST modal ran because Discord.js leaves replied=false on the client object.
     log.info(`Raw modal state desync detected for interaction ${interaction.id}, using webhook.send directly`);
     try {
       await interaction.webhook.send({
@@ -2776,7 +2772,6 @@ export async function promptWithPaginatedModal(
       components: [actionRow],
     });
   } else if (wasRawModalAcked) {
-    // Raw REST modals leave no reply to edit and block followUp(), so send the picker via webhook.send().
     pageSelectMessage = (await interaction.webhook.send({
       embeds: [pageSelectEmbed],
       components: [actionRow],
@@ -2811,7 +2806,6 @@ export async function promptWithPaginatedModal(
   }
 }
 
-// Raw REST modals acknowledge Discord without setting interaction.replied, so delivery checks wasRawModalAcked too.
 async function runComponentsV2RangeSelectorModal(
   interaction: ChatInputCommandInteraction | ButtonInteraction,
   locale: string,

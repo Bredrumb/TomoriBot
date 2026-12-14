@@ -40,8 +40,7 @@ export function initMediaProcessing(): void {
     );
 
     if (process.env.RUN_ENV === "production") {
-      // Production sets pino to error level, so emit log.metric to make applied libvips limits visible in
-      // TomoriBotMetrics_CL.
+      // Production sets pino to error level, so a metric is the only record of the applied libvips limits.
       log.metric("media_config", {
         sharp_concurrency: concurrency,
         sharp_cache_memory_mb: cacheMemoryMb,

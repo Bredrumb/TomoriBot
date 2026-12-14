@@ -88,7 +88,6 @@ export async function callZaiStructuredJSON<T>(
 
     const thinking = request.thinkingLevel === undefined ? undefined : buildZaiThinkingRequest(request.thinkingLevel);
     if (thinking?.thinking) body.thinking = thinking.thinking;
-    // Omit temperature because Z.ai reasoning models reject it.
     if (!ZAI_REASONING_MODELS.includes(apiModel) && !thinking?.omitSampling) {
       body.temperature = request.temperature ?? 1.0;
     }

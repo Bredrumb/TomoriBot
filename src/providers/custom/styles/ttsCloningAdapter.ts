@@ -145,8 +145,7 @@ export async function synthesizeSpeechViaTtsCloneBuffer(request: TtsCloneBufferR
   const preserveUnicodeEmojis =
     scriptMarkup === "emoji" || (scriptMarkup !== "irodori-v5" && isIrodoriTtsEndpoint(endpoint));
 
-  // Strip bracket tags except on Chatterbox Turbo (whitelisted) and bracket-tag/emoji engines, so unsupported tags are
-  // not spoken aloud.
+  // Unsupported bracket tags are stripped because TTS engines read them aloud.
   let processedScript: string;
   let captionText: string;
   // Gate tag rules by endpoint because callers attach default-on Chatterbox settings to non-Chatterbox engines like

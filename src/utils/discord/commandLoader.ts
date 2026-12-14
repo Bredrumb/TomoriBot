@@ -379,14 +379,13 @@ export function loadCommandData(): Promise<LoadCommandDataResult> {
   if (!cachedCommandDataPromise) {
     cachedCommandDataPromise = loadCommandDataUncached()
       .then((result) => {
-        // An empty execution map indicates a failed load, so drop the cached promise to allow a retry.
+        // An empty execution map means the load failed.
         if (result.executionMap.size === 0) {
           cachedCommandDataPromise = null;
         }
         return result;
       })
       .catch((error) => {
-        // Never persist a rejected load, so allow retries.
         cachedCommandDataPromise = null;
         throw error;
       });

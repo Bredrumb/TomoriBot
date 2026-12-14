@@ -167,8 +167,7 @@ export function humanizeString(
     );
   }
 
-  // Before span protection, so a semicolon inside a span is stripped the same way regardless of
-  // suppressPunctuationNoise, matching semicolon-stripping's original (span-unaware) global behavior.
+  // Runs before span protection, so a semicolon inside a span is stripped regardless of suppressPunctuationNoise.
   if (options.punctuation) {
     processedText = processedText.replace(/[;；]/g, "");
   }

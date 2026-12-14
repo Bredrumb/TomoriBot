@@ -47,7 +47,7 @@ import {
   getParticipantMemberMissCacheSize,
 } from "@/utils/text/participants/candidateSources";
 
-// Default interval is 5 minutes because it balances CloudWatch log volume against correlating cache growth with
+// Default interval is 5 minutes because it balances log volume against correlating cache growth with
 // observed 50% to 80% RSS drift.
 const DEFAULT_INTERVAL_MS = 5 * 60 * 1000;
 
@@ -235,7 +235,6 @@ async function emitHostSnapshot(): Promise<void> {
 
 /** @public Dynamically loaded by `src/init/timers.ts` on main and release. */
 export function initializeCacheMetricsLogger(client: Client, intervalMs?: number): void {
-  // Skip in non-production, so these snapshots are for CloudWatch, not local dev
   if (process.env.RUN_ENV !== "production") {
     return;
   }
@@ -250,7 +249,6 @@ export function initializeCacheMetricsLogger(client: Client, intervalMs?: number
 
   installMemoryPressureListener();
 
-  // Emit an immediate sample so CloudWatch has a baseline right after boot
   emitSnapshot(client);
 
   intervalId = setInterval(() => emitSnapshot(client), finalInterval);
