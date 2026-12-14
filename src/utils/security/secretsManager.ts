@@ -32,16 +32,14 @@ export interface TomoriSecrets {
   CHARREF_S3_REGION?: string;
   CHARREF_S3_PREFIX?: string;
   CHARREF_PUBLIC_BASE_URL?: string;
-  MATRIX_HOMESERVER_URL?: string; // e.g., http://localhost:8448 or https://your-hs.example.com
-  MATRIX_ACCESS_TOKEN?: string; // Appservice token (as_token) used to authenticate to the homeserver
-  MATRIX_BOT_USER_ID?: string; // e.g., @tomoribot:yourdomain.com
-  MATRIX_SERVER_NAME?: string; // Homeserver domain (e.g., localhost or yourdomain.com)
-  MATRIX_HS_TOKEN?: string; // Homeserver token (hs_token): homeserver sends this to verify its identity
-  MATRIX_APPSERVICE_PUBLIC_URL?: string; // Optional callback URL used in appservice registration for remote homeservers
-  TOPGG_TOKEN?: string; // Optional: Top.gg API token for posting server stats
-  CONTAINER_MEMORY_LIMIT_MB?: string; // Optional: Container memory limit in MB (default: 1024)
-  TOMORI_PUBLIC_BASE_URL?: string;
-  [key: string]: string | undefined; // Allow dynamic CRYPTO_SECRET_V* keys
+  MATRIX_HOMESERVER_URL?: string;
+  MATRIX_ACCESS_TOKEN?: string;
+  MATRIX_BOT_USER_ID?: string;
+  MATRIX_SERVER_NAME?: string;
+  MATRIX_HS_TOKEN?: string;
+  MATRIX_APPSERVICE_PUBLIC_URL?: string;
+  CONTAINER_MEMORY_LIMIT_MB?: string;
+  [key: string]: string | undefined;
 }
 
 const OPTIONAL_SECRET_FIELDS = [
@@ -70,7 +68,6 @@ const OPTIONAL_SECRET_FIELDS = [
   "MATRIX_SERVER_NAME",
   "MATRIX_HS_TOKEN",
   "MATRIX_APPSERVICE_PUBLIC_URL",
-  "TOPGG_TOKEN",
   "CONTAINER_MEMORY_LIMIT_MB",
   "VERTEX_ALLOWED_OWNERS",
   "API_KEY_INACTIVITY_DAYS",
@@ -87,6 +84,10 @@ export function registerSecretEnvKeys(names: readonly string[]): void {
   }
 
   for (const name of names) registeredSecretNames.add(name);
+}
+
+export function getRegisteredSecretEnvKeys(): readonly string[] {
+  return [...registeredSecretNames];
 }
 
 function optionalSecretFields(): string[] {
