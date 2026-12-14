@@ -23,6 +23,7 @@ Tên, avatar, đặc điểm, phong cách nói chuyện và hành vi của Tomor
 Persona alter cho phép nhiều nhân vật cùng hoạt động trong một máy chủ:
 
 - Mỗi alter có tính cách, từ kích hoạt và avatar webhook riêng, nên từng nhân vật gửi tin nhắn với tên và ảnh riêng trong cùng kênh.
+- Một alter mới cần ít nhất một từ kích hoạt chưa được persona nào khác sử dụng. Nếu tất cả từ kích hoạt của nó đều đã được dùng, bot sẽ từ chối thêm và nêu tên persona đang sử dụng từng từ. Hãy thêm từ mới bằng tùy chọn `triggers` của `/persona default` hoặc `/persona import`.
 - Nhiều alter có thể trả lời cùng một tin nhắn, trong giới hạn đặt tại `/config` > `Hành vi` > `Hành vi kích hoạt`.
 - Trả lời trực tiếp tin nhắn webhook sẽ tiếp tục cuộc trò chuyện với persona đó.
 - Thêm alter bằng `/persona import`, chọn tùy chọn alter, rồi quản lý bằng `/persona` và `/persona remove`.

@@ -44,8 +44,7 @@ export class PeekProfilePictureTool extends BaseTool {
     properties: {
       target_identity: {
         type: "string",
-        description:
-          "Use self for the active persona, an exact persona nickname, or a user name in context. Raw IDs also work.",
+        description: "Use self for yourself, an exact persona nickname, or a user name in context. Raw IDs also work.",
       },
     },
     required: [],

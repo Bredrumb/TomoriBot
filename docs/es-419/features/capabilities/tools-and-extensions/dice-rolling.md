@@ -10,9 +10,9 @@ La opción `visibility` controla quién recibe el resultado:
 
 | Opción | Visibilidad en el canal | Contexto de chat del bot |
 |---|---|---|
-| `Público` (predeterminado) | Todos | Excluido |
+| `Público + Bot` (predeterminado) | Todos | Incluido en el historial reciente |
+| `Público` | Todos | Excluido |
 | `Oculto` | Solo quien tira | Excluido |
-| `Público + Bot` | Todos | Incluido en el historial reciente |
 
 `Público + Bot` no inicia una respuesta de IA. Las personas también pueden comunicarle al bot el resultado de una tirada no compartida.
 

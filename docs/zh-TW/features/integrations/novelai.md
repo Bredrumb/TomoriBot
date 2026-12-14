@@ -73,7 +73,7 @@ NovelAI 的 [Chat Format 指南](https://docs.novelai.net/en/text/chatformat/) �
 
 請在 `/config` > `模型` > `變更可用的圖片模型` 底下選擇 NovelAI 模型。若要使用個人供應商，請改用 `/personal config`。你可以使用 `/novelai generate image` 直接生成圖片，或者在文字模型支援工具呼叫時直接在聊天中提出請求。
 
-在聊天中，你可以告訴 TomoriBot 要使用參考圖的哪些部分。例如，請她依照 Mirri 的角色設定圖，畫出穿著你貼文第二張圖片服裝的模樣；你也可以要求生成頭像。V4.5 與 V5 可以複製角色或畫風，對同一張圖片同時要求這兩項只會消耗一次參考次數；複製服裝則需要 V5。NovelAI [每張參考圖會額外收取 5 點 Anlas](https://docs.novelai.net/en/image/precisereference/)。多張角色參考圖會混合在一起；如果要畫出各自獨立的人物，請分別描述每個人。
+在聊天中，你可以告訴 TomoriBot 要使用參考圖的哪些部分。例如，請她依照 Mirri 的角色設定圖，畫出穿著你貼文第二張圖片服裝的模樣；你也可以要求生成頭像。V4.5 與 V5 可以複製角色或畫風，對同一張圖片同時要求這兩項只會消耗一次參考次數；複製服裝則需要 V5。NovelAI [每張參考圖會額外收取 5 點 Anlas](https://docs.novelai.net/en/image/precisereference/)。NovelAI 會將不同人的角色參考圖混合成同一個人，因此 TomoriBot 每張圖片只會對其中一人使用角色參考圖，其餘人物則根據描述來繪製。
 
 若要局部重繪圖片的某個部分，請說出要重繪的區域並描述替換內容。此功能會使用伺服器的 V4 或 V4.5 模型，並將原圖傳送給 Google Gemini 以定位該區域，因此伺服器需要設定 Google 憑證才能使用。編輯局部區域時，請勿附上額外的參考圖。
 

@@ -19,7 +19,7 @@ export interface PersonaImportSummary {
 
 const TRIGGER_LIST_MAX_CHARS = 300;
 
-function formatTriggerList(locale: string, triggers: readonly string[]): string {
+export function formatTriggerList(locale: string, triggers: readonly string[]): string {
   const shown: string[] = [];
   let length = 0;
   for (const trigger of triggers) {

@@ -13,7 +13,7 @@ import {
 export class BlockUserTool extends BaseTool {
   name = "block_user";
   readonly suppressTyping = true;
-  description = "Temporarily mute or block a user for the active persona. Stored memories stay intact.";
+  description = "Temporarily mute or block a user. It applies only to you, and stored memories stay intact.";
   category = "discord" as const;
   requiresFeatureFlag = "user_blocking";
 
@@ -108,7 +108,7 @@ export class BlockUserTool extends BaseTool {
 
     return {
       success: true,
-      message: `${target.displayLabel} was ${parsed.blockType === "mute" ? "muted" : "blocked"} for the active persona.`,
+      message: `${target.displayLabel} was ${parsed.blockType === "mute" ? "muted" : "blocked"} for you.`,
       data: {
         status: "user_block_created_successfully",
         user_disc_id: target.userDiscId,

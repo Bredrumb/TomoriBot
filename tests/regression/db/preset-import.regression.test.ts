@@ -441,7 +441,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Preset import - regression", () => {
         client: {} as Client,
         guild: null,
         serverDiscId: FIXTURE_IDS.serverDiscId,
-        presetData: { ...validated.data, tomori_nickname: `Juno ${index}` },
+        presetData: { ...validated.data, tomori_nickname: `Juno ${index}`, trigger_words: [`juno_${index}`] },
         identityMode: "fork",
         avatarImageBuffer: null,
       });
@@ -892,7 +892,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Preset import - regression", () => {
         client: {} as Client,
         guild: null,
         serverDiscId: FIXTURE_IDS.serverDiscId,
-        presetData: cardData("_rt_alter_without_nudges"),
+        presetData: cardData("_rt_alter_without_nudges", { trigger_words: ["_rt_alter_without_nudges"] }),
         identityMode: "fork",
         avatarImageBuffer: null,
       });
@@ -912,5 +912,26 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Preset import - regression", () => {
       }
       await resetMainPersona(refs.personaId);
     }
+  });
+
+  it("refuses an alter import whose triggers all belong to the main persona without inserting it", async () => {
+    await resetMainPersona(refs.personaId);
+    const personasBefore = await testSql`SELECT persona_id FROM personas WHERE server_id = ${refs.serverId}`;
+    const result = await importAlterPreset({
+      client: {} as Client,
+      guild: null,
+      serverDiscId: FIXTURE_IDS.serverDiscId,
+      presetData: cardData("_rt_alter_without_own_trigger", { trigger_words: ["_rt_trigger"] }),
+      identityMode: "fork",
+      avatarImageBuffer: null,
+    });
+    expect(result).toEqual({
+      ok: false,
+      reason: "no_triggers",
+      taken: [{ trigger: "_rt_trigger", ownerNickname: "_rt_persona" }],
+    });
+    expect(await testSql`SELECT persona_id FROM personas WHERE server_id = ${refs.serverId}`).toHaveLength(
+      personasBefore.length,
+    );
   });
 });

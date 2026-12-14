@@ -99,7 +99,7 @@ export class ConditioningInteractionTool extends BaseTool {
         (persona) => persona.persona_id === (context.activePersonaId ?? context.tomoriState.persona_id),
       );
       if (!actor?.persona_id || actor.server_id !== context.tomoriState.server_id) {
-        return { success: false, error: "The active persona is unavailable." };
+        return { success: false, error: "This interaction is unavailable for you right now." };
       }
       const spriteSelection = await resolveToolSpriteSelection(args, context, actor.persona_id);
       if (!spriteSelection.success) return spriteSelection;

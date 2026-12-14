@@ -123,7 +123,7 @@ function buildMessageDefinition(actions: string[]) {
     ),
     canPin && "Discord permissions govern pinning.",
     (canEdit || canDelete) && "Edit or delete only messages owned by you or another character.",
-    canReply && "Replies use the active persona.",
+    canReply && "Replies are sent as you.",
     "Use reveal_message_metadata for fresh refs or timestamps.",
   ]
     .filter(Boolean)
