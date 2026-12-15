@@ -32,7 +32,7 @@ Other Zonos connections register the sample in a private session and store
 the session and speaker IDs in `zonos_sample_speakers`. If Zonos loses that speaker, TomoriBot registers it again.
 One-off uploads go directly to synthesis.
 Hosted synthesis adapters support OpenRouter Fish cloning, ElevenLabs cloning, OpenRouter Seed Audio
-Voice Design, direct Gemini Voice Design, and standard Vertex Voice Design with a `global` location.
+and Qwen-Audio-3.1-TTS Next Voice Design, direct Gemini Voice Design, and standard Vertex Voice Design with a `global` location.
 Hosted transcription adapters support OpenRouter `/audio/transcriptions`, ElevenLabs Scribe, the
 Gemini Interactions API, and Vertex `generateContent` with a `global` location. Vertex Express has no admitted voice
 lifecycle transport.
@@ -174,7 +174,7 @@ default for each mode, using matching saved credentials. Google and Vertex repla
 OpenRouter's Design default is additive: it fills Design only when the owner has no Design target, so
 adding or re-keying OpenRouter never replaces a Gemini or Vertex design. Each mode is written in its own transaction, so a Design failure
 after a successful Clone leaves Clone set; retrying is idempotent. Schema upgrades preserve existing
-targets, so an existing OpenRouter owner's empty Design slot stays empty until they select Seed or
+targets, so an existing OpenRouter owner's empty Design slot stays empty until they select a Design model or
 add the OpenRouter key again, which reruns the defaults and fills it.
 Credentials saved before hosted speech existed receive the same defaults once, for each server and
 user with no speech target, registered speech endpoint, or personal speech assignment; each mode
@@ -265,15 +265,16 @@ smaller destination attachment limit. Reference audio uses the existing sample d
 conversion owners, with byte limits checked again after conversion. Oversized references are rejected
 without trimming. These limits do not establish a monetary cap.
 
-OpenRouter Clone requests inline reference bytes and MP3 output. Seed interprets `input` instead of
-reading it aloud and ignores `instructions`, so an OpenRouter Design request sends one composed prompt,
+OpenRouter Clone requests inline reference bytes and MP3 output. Seed and Qwen Next interpret `input`
+instead of reading it aloud and take no `instructions`, so an OpenRouter Design request sends one composed prompt,
 `Speaker (<description>) says, <direction>: "<script>"`, with inner double quotes turned into single
 quotes. `openrouterSpeechModels.ts` records each admitted model's request shape, Fish's bracket-tag
-script markup (other hosted models take plain scripts), Seed's
-2,048-character prompt ceiling (shared by the description, direction, and script), and a
-1,100-character script ceiling measured against OpenRouter's 120-second audio cap, which it enforces
-with a 400 before generating. Either overflow fails before any request as `script_too_long`, which shows a dedicated notice and does not start server
-fallback. Seed keeps no remote voice, so it samples the voice again for every message and never writes
+script markup (other hosted models take plain scripts), and each Design model's prompt ceiling (shared
+by the description, direction, and script) and script ceiling. Seed's ceilings are 2,048 and 1,100
+characters, the script measured against OpenRouter's 120-second audio cap, which it enforces with a
+400 before generating. Qwen Next publishes no limit, and both of its ceilings are 1,100 characters,
+because a longer measured prompt garbled and repeated the script. Either overflow fails before any request as `script_too_long`, which shows a dedicated notice and does not start server
+fallback. Neither Design model keeps a remote voice, so each samples the voice again for every message and never writes
 `speech_voice_bindings`. Selecting an OpenRouter model rechecks the live catalogue; Clone also requires
 an endpoint with `supports_voice_cloning`, while Design checks presence only because no endpoint flag
 describes text-prompted design. Gemini and Vertex requests keep the voice description, spoken text, and

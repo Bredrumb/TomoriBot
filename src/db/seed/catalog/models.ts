@@ -5064,6 +5064,13 @@ export const speechSections: ModelSection<SpeechInput>[] = [
         desc: "Voice Design with Seed Audio 1.0. Best in English and Chinese. Two-minute limit.",
         i18n: { ja: "Seed Audio 1.0 による音声デザイン。英語と中国語が最適。出力は2分まで。" },
       },
+      {
+        provider: "openrouter",
+        codename: "qwen/qwen-audio-3.1-tts-next",
+        voiceMode: "design",
+        desc: "Voice Design with Qwen-Audio-3.1-TTS Next. Best in English and Chinese.",
+        i18n: { ja: "Qwen-Audio-3.1-TTS Next による音声デザイン。英語と中国語が最適。" },
+      },
     ],
   },
   {
