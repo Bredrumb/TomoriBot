@@ -23,7 +23,7 @@ const CLIENT = {} as Client;
 type ConfigInteraction = Parameters<ReturnType<typeof createConfigInteractionRoute>["execute"]>[1];
 
 function makePersona(overrides: PersonaFixtureOverrides = {}): TomoriState {
-  return createPersona({ persona_id: 55, server_id: 9, ...overrides });
+  return createPersona({ persona_id: 55, server_id: 9, voice_source_priority: "design", ...overrides });
 }
 
 type CloneTarget = "custom" | "elevenlabs" | "openai-compatible-tts" | "zonos3";

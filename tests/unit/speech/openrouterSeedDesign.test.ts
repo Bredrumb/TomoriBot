@@ -1,6 +1,8 @@
 import { describe, expect, it } from "bun:test";
 import { buildSeedDesignPrompt } from "@/providers/openrouter/openrouterSpeech";
-import { findOpenRouterSpeechModel } from "@/providers/openrouter/openrouterSpeechModels";
+import { findOpenRouterSpeechModel, resolveOpenRouterSpeechSpec } from "@/providers/openrouter/openrouterSpeechModels";
+import { speechModelSchema } from "@/types/db/schema";
+import { speechModelScriptMarkup } from "@/utils/provider/speechEndpointResolver";
 
 describe("Seed design prompt", () => {
   it("composes the description, optional direction, and quoted script", () => {
@@ -23,6 +25,39 @@ describe("Seed design prompt", () => {
 });
 
 describe("OpenRouter speech model table", () => {
+  it("uses built-in specs ahead of scoped choices and only accepts unknown models with a registration", () => {
+    const clone = speechModelSchema.parse({
+      speech_model_id: 1,
+      provider: "openrouter",
+      voice_mode: "clone",
+      codename: "example/clone",
+      is_scoped_registration: true,
+      script_markup: "plain",
+    });
+    expect(resolveOpenRouterSpeechSpec({ ...clone, is_scoped_registration: false })).toBeNull();
+    expect(resolveOpenRouterSpeechSpec({ ...clone, script_markup: null })).toEqual({
+      shape: "clone",
+      scriptMarkup: "plain",
+    });
+    expect(speechModelScriptMarkup({ ...clone, script_markup: "bracket-tags" })).toBe("bracket-tags");
+    expect(speechModelScriptMarkup({ ...clone, codename: "fish-audio/s2.1-pro" })).toBe("bracket-tags");
+    const design = { ...clone, voice_mode: "design" as const, script_markup: null };
+    expect(resolveOpenRouterSpeechSpec(design)).toMatchObject({
+      shape: "design",
+      promptCharacters: 1_100,
+      scriptCharacters: 1_100,
+    });
+    expect(resolveOpenRouterSpeechSpec({ ...design, codename: "bytedance-seed/seed-audio-1-0" })).toMatchObject({
+      shape: "design",
+      promptCharacters: 2_048,
+    });
+    expect(findOpenRouterSpeechModel("qwen/qwen-audio-3.1-tts-next")).toMatchObject({
+      shape: "design",
+      promptCharacters: 1_100,
+      scriptCharacters: 1_100,
+    });
+  });
+
   it("normalizes lookups and returns null for unadmitted models", () => {
     expect(findOpenRouterSpeechModel("  ByteDance-Seed/Seed-Audio-1-0 ")).toEqual({
       shape: "design",

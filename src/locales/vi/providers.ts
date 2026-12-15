@@ -12,8 +12,8 @@ export default {
       invalid_request: `Nhà cung cấp không thể chấp nhận các tham số cho yêu cầu công cụ này.`,
       malformed_response: `Nhà cung cấp đã trả về phản hồi không hợp lệ hoặc chưa đầy đủ cho yêu cầu công cụ này.`,
       missing_voice: `Giọng đã chọn không còn khả dụng từ nhà cung cấp.`,
-      missing_sample: `Chưa có mẫu giọng nào được thiết lập cho yêu cầu này.`,
-      sample_read_failed: `Không thể đọc mẫu giọng đã lưu.`,
+      voice_sample_unavailable:
+        "TomoriBot không đọc được mẫu giọng đã lưu. Hãy tải lại đoạn ghi âm tham chiếu lên rồi gán cho persona.",
       script_too_long: `Kịch bản giọng nói vượt quá giới hạn độ dài của model giọng nói đã chọn.`,
       reference_transcript_required:
         "Breeze cần bản chép lời chính xác của đoạn âm thanh tham chiếu. Hãy nhờ người quản lý máy chủ thêm lại mẫu kèm bản chép lời rồi gán cho persona.",

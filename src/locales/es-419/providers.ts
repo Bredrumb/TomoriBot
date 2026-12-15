@@ -12,8 +12,8 @@ export default {
       invalid_request: `El proveedor no pudo aceptar los parámetros de esta solicitud de herramienta.`,
       malformed_response: `El proveedor devolvió una respuesta no válida o incompleta a esta solicitud de herramienta.`,
       missing_voice: `La voz seleccionada ya no está disponible en el proveedor.`,
-      missing_sample: `No hay ninguna muestra de voz configurada para esta solicitud.`,
-      sample_read_failed: `No se pudo leer la muestra de voz guardada.`,
+      voice_sample_unavailable:
+        "TomoriBot no pudo leer la muestra de voz guardada. Vuelve a subir el clip de referencia y asígnalo a la persona.",
       script_too_long: `El guión de voz supera el límite de longitud del modelo de voz seleccionado.`,
       reference_transcript_required:
         "Breeze necesita una transcripción exacta del clip de referencia. Pídele a un administrador del servidor que vuelva a añadir la muestra con su transcripción y la asigne a la persona.",

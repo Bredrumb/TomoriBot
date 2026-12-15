@@ -30,7 +30,7 @@ export default {
     model_price_image_tokens: `每 100 萬圖片 token {price}`,
     model_price_per_video_second: `每秒影片 {price}`,
     model_price_video_tokens: `每 100 萬影片 token {price}`,
-    model_price_characters: `每 100 萬字元 {price}`,
+    model_price_bytes: `每 100 萬 UTF-8 位元組 {price}`,
     model_price_per_audio_second: `每秒音訊 {price}`,
     model_default_label: `{model}（預設）`,
     entry_no_models: `這裡還沒有註冊任何模型。`,
@@ -227,6 +227,23 @@ export default {
       inpaint: `局部重繪`,
       negative_prompt: `負向提示詞`,
     },
+    speech_mode_label: "語音來源",
+    speech_mode_description: "請確認模型接受哪種語音來源。只接受台詞的模型可能會把語音描述也念出來。",
+    speech_modes: {
+      clone: "語音複製",
+      design: "語音設計",
+    },
+    speech_mode_descriptions: {
+      clone: "將台詞連同參考音訊及其逐字稿一起送出。",
+      design: "將語音描述、語氣指示和台詞合成一段提示詞送出。",
+    },
+    speech_markup_label: "腳本標記",
+    speech_markup_description: "僅適用於語音複製。若模型看到[laughs]會笑出聲，請選「方括號標籤」。",
+    speech_markups: {
+      plain: "純文字",
+      "bracket-tags": "方括號標籤",
+    },
+    speech_mode_mismatch: "這個模型使用「{mode}」。請選擇「{mode}」才能新增。",
     model_voice_mode_label: `語音來源模式`,
     model_voice_mode_description: `這個伺服器如何決定用哪個聲音說話。請配合你啟動它的方式。`,
     voice_modes: {

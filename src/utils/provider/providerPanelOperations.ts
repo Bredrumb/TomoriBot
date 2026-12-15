@@ -238,6 +238,7 @@ export interface AddCustomEndpointConnectionDependencies {
 }
 
 export type SaveProviderModelResult =
+  | { status: "speech-mode-mismatch"; mode: "clone" | "design" }
   | { status: "success"; entryId: string; codeName: string; removed?: boolean }
   | { status: "provider-denied"; denied: ProviderRequestDeniedError }
   | {
@@ -273,8 +274,6 @@ export type SaveProviderModelInput = ProviderPanelOwner & {
   imagePurpose?: string;
   textRequestFormat?: string;
   imageRequestFormat?: string;
-  // Raw modal values for the same reason: the resolved connection's api style decides whether the
-  // clone/VoiceDesign/Auto split applies at all.
   speechVoiceMode?: string;
   speechScriptMarkup?: string;
   speechInstructValues?: string[];
@@ -1511,12 +1510,26 @@ async function registerSharedProviderModel(
   if (input.capability === "speech") {
     const personal = input.scopeKind === "personal";
     const ownerId = personal ? input.ownerId : input.state.server_id;
+    let mode: "clone" | "design" | undefined;
+    let markup: "plain" | "bracket-tags" | undefined;
+    if (provider === "openrouter") {
+      if (input.speechVoiceMode !== "clone" && input.speechVoiceMode !== "design") return { status: "invalid-model" };
+      mode = input.speechVoiceMode;
+      if (mode === "clone") {
+        if (input.speechScriptMarkup !== "plain" && input.speechScriptMarkup !== "bracket-tags")
+          return { status: "invalid-model" };
+        markup = input.speechScriptMarkup;
+      }
+    }
     const result = await registerHostedSpeechModelForScope(
       personal ? { kind: "personal", ownerId: ownerId } : { kind: "server", ownerId: input.state.server_id },
       provider,
       input.codeName,
       input.editingModelId,
+      mode,
+      markup,
     );
+    if (result.status === "speech_mode_mismatch") return { status: "speech-mode-mismatch", mode: result.mode };
     if (result.status === "invalid_model") return { status: "invalid-model" };
     if (result.status === "write_failed") return { status: "write-failed" };
     return { status: "success", entryId: input.entryId, codeName: result.model.codename };

@@ -12,8 +12,8 @@ export default {
       invalid_request: `プロバイダーがこのツールリクエストのパラメーターを受け入れられませんでした。`,
       malformed_response: `プロバイダーがこのツールリクエストに対して無効または不完全な応答を返しました。`,
       missing_voice: `選択された音声はプロバイダーで利用できなくなりました。`,
-      missing_sample: `このリクエストには音声サンプルが設定されていません。`,
-      sample_read_failed: `保存された音声サンプルを読み取れませんでした。`,
+      voice_sample_unavailable:
+        "TomoriBotが保存済みの音声サンプルを読み取れませんでした。参照音声をもう一度アップロードして、ペルソナに割り当ててください。",
       script_too_long: `音声スクリプトが選択された音声モデルの長さ制限を超えています。`,
       reference_transcript_required:
         "Breezeには参照音声の正確な書き起こしが必要です。サーバー管理者に、書き起こしを添えてサンプルを追加し直し、ペルソナに割り当てるよう依頼してください。",

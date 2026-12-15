@@ -170,6 +170,7 @@ export default {
       routing_server: `Server speech model`,
       routing_personal: `Personal speech model`,
       routing_server_fallback: `Server speech model after personal provider failure`,
+      routing_source_fallback: `Used the persona's voice description because the reference clip failed.`,
       elevenlabs_sample_upload_description: `To use this clip with ElevenLabs, add it to the voice library in \`/config\` and assign it to the persona.`,
       incompatible_upload_title: `Voice Clone Model Required`,
       incompatible_upload_description: `Your \`voice_sample\` upload needs a compatible \`TTS (Voice Clone)\` model. Select one in \`/config\` > Models > Switch Models, or \`/personal config\` for your own models. To use Voice Design, remove the upload and enter a text description in \`voice_design\`.`,

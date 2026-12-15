@@ -38,6 +38,12 @@ let mp3: Buffer;
 let fetchSpy: ReturnType<typeof spyOn<typeof globalThis, "fetch">> | undefined;
 const originalAttributionSetting = process.env.OPENROUTER_APP_ATTRIBUTION_ENABLED;
 const signal = () => AbortSignal.timeout(5_000);
+const fish = speechModelSchema.parse({
+  speech_model_id: 1,
+  provider: "openrouter",
+  codename: "fish-audio/s2.1-pro",
+  voice_mode: "clone",
+});
 
 function stubFetch(handler: (url: string, init: RequestInit) => Promise<Response>) {
   fetchSpy = spyOn(globalThis, "fetch").mockImplementation(
@@ -442,7 +448,7 @@ describe("hosted speech transports", () => {
       expect(
         await synthesizeOpenRouterSpeech({
           shape: "clone",
-          model: "fish-audio/s2.1-pro-free:free",
+          model: { ...fish, codename: "fish-audio/s2.1-pro-free:free" },
           apiKey: "synthetic-fish",
           script: "Hello",
           direction: "Quietly",
@@ -503,7 +509,7 @@ describe("hosted speech transports", () => {
     stubFetch(async () => new Response(new Uint8Array(mp3), { headers: { "Content-Type": "audio/mpeg" } }));
     await synthesizeOpenRouterSpeech({
       shape: "clone",
-      model: "fish-audio/s2.1-pro",
+      model: fish,
       apiKey: "synthetic-fish",
       script: "Hello",
       reference: wav,
@@ -515,6 +521,58 @@ describe("hosted speech transports", () => {
     const headers = new Headers(fetchSpy?.mock.calls[0]?.[1]?.headers);
     expect(headers.has("HTTP-Referer")).toBe(false);
     expect(headers.has("X-OpenRouter-Title")).toBe(false);
+  });
+
+  it("uses the registered shape for the OpenRouter request and bounds the full Design prompt", async () => {
+    const bodies: unknown[] = [];
+    stubFetch(async (_url, init) => {
+      bodies.push(JSON.parse(String(init.body)));
+      return new Response(new Uint8Array(mp3), { headers: { "Content-Type": "audio/mpeg" } });
+    });
+    const common = {
+      apiKey: "synthetic",
+      signal: signal(),
+      maxBytes: HOSTED_SPEECH_LIMITS.outputBytes,
+      operations: [],
+      direction: "Softly",
+    };
+    const model = { ...fish, codename: "example/custom", is_scoped_registration: true };
+    const design = {
+      ...common,
+      shape: "design" as const,
+      model: { ...model, voice_mode: "design" as const },
+      description: "Warm",
+    };
+    const script = "x".repeat(1_100 - buildSeedDesignPrompt(design.description, "", common.direction).length);
+    await synthesizeOpenRouterSpeech({ ...design, script });
+    await expect(synthesizeOpenRouterSpeech({ ...design, script: `${script}x` })).rejects.toMatchObject({
+      kind: "script_too_long",
+    });
+    await synthesizeOpenRouterSpeech({
+      ...common,
+      shape: "clone",
+      model: { ...model, script_markup: "bracket-tags" },
+      script: "[laughs] Hi",
+      reference: wav,
+      transcript: "Hello",
+    });
+    expect(bodies).toEqual([
+      {
+        model: model.codename,
+        input: buildSeedDesignPrompt(design.description, script, common.direction),
+        response_format: "mp3",
+      },
+      {
+        model: model.codename,
+        input: "[laughs] Hi",
+        instructions: common.direction,
+        response_format: "mp3",
+        input_references: [
+          { type: "input_audio", input_audio: { data: `data:audio/wav;base64,${wav.toString("base64")}` } },
+          { type: "text", text: "Hello" },
+        ],
+      },
+    ]);
   });
 
   it("sends Seed design as one composed prompt and rejects over-budget or mismatched requests before fetch", async () => {
@@ -572,12 +630,12 @@ describe("hosted speech transports", () => {
     for (const call of [
       {
         shape: "clone" as const,
-        model: "bytedance-seed/seed-audio-1-0",
+        model: target.model,
         script: "Hi",
         reference: wav,
         transcript: null,
       },
-      { shape: "design" as const, model: "fish-audio/s2.1-pro", description: "Warm", script: "Hi" },
+      { shape: "design" as const, model: fish, description: "Warm", script: "Hi" },
     ]) {
       await expect(
         synthesizeOpenRouterSpeech({
@@ -603,7 +661,7 @@ describe("hosted speech transports", () => {
       await expect(
         synthesizeOpenRouterSpeech({
           shape: "clone",
-          model: "fish-audio/s2.1-pro",
+          model: fish,
           apiKey: "synthetic",
           script: "Hello",
           reference: wav,

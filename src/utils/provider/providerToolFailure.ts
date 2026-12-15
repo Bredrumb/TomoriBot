@@ -35,9 +35,8 @@ const TOOL_FAILURE_REASON_KEYS = {
   invalid_request: "genai.tool_failure.invalid_request",
   malformed_response: "genai.tool_failure.malformed_response",
   missing_voice: "genai.tool_failure.missing_voice",
-  missing_sample: "genai.tool_failure.missing_sample",
+  voice_sample_unavailable: "genai.tool_failure.voice_sample_unavailable",
   reference_transcript_required: "genai.tool_failure.reference_transcript_required",
-  sample_read_failed: "genai.tool_failure.sample_read_failed",
   script_too_long: "genai.tool_failure.script_too_long",
   output_too_large: "genai.tool_failure.output_too_large",
   cancelled: "genai.tool_failure.cancelled",
@@ -72,9 +71,8 @@ type FailureKind =
   | "cancelled"
   | "provider_error"
   | "request_failed"
-  | "missing_sample"
+  | "voice_sample_unavailable"
   | "reference_transcript_required"
-  | "sample_read_failed"
   | "invalid_response"
   | "missing_api_key"
   | "not_configured"
@@ -223,9 +221,7 @@ export function createProviderToolFailure(error: unknown, context: ProviderToolF
     ];
   else if (kind === "quota" && reasonKey === "quota") tipKeys = ["genai.tips.check_provider_quota"];
   else if (kind === "cancelled") tipKeys = [];
-  else if (
-    ["missing_voice", "missing_sample", "sample_read_failed", "model_error", "not_configured"].includes(reasonKey)
-  )
+  else if (["missing_voice", "voice_sample_unavailable", "model_error", "not_configured"].includes(reasonKey))
     tipKeys = ["genai.tips.check_tool_configuration"];
   else if (kind === "script_too_long" || kind === "output_too_large") tipKeys = ["genai.tips.shorten_message"];
   else if (["malformed_response", "provider_error"].includes(reasonKey)) tipKeys = ["genai.tips.wait_and_retry"];

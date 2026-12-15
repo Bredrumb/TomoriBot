@@ -20,7 +20,11 @@ Các lựa chọn cá nhân và nút bật/tắt nằm trong `/personal config` 
 
 Hãy dùng khóa API cho nhà cung cấp trong cùng phạm vi với lựa chọn. Chỉ đăng ký gói trò chuyện thôi thì chưa đủ quyền truy cập API. [Gói API miễn phí](https://ai.google.dev/gemini-api/docs/pricing) của Gemini có hạn mức dự án và các yêu cầu về điều kiện sử dụng; hãy kiểm tra quyền truy cập trong AI Studio. Fish miễn phí là một mã model riêng biệt, `fish-audio/s2.1-pro-free:free`, và phải được chọn rõ ràng. Sự cố với model miễn phí cá nhân vẫn có thể dự phòng sang lựa chọn trả phí của máy chủ khi bật "Dự phòng bằng model máy chủ".
 
-Trong `/config` > Persona > Giọng nói, chọn `Mô tả giọng đọc` để lưu phần mô tả tối đa 1.000 ký tự. Bạn có thể soạn trước khi chọn model. Để dùng Fish hoặc một model sao chép cục bộ, hãy thêm bản tham chiếu trong `/config` > Model > Tham số & Giọng đọc TTS rồi gán trên trang Giọng nói của persona. Cả hai dữ liệu đầu vào vẫn được lưu khi bạn đổi nhà cung cấp. Chọn `Thiết kế giọng đọc` hoặc `Sao chép giọng đọc` để đặt mức ưu tiên; nếu đầu vào ưu tiên không có model phù hợp hoặc giọng đọc khả dụng, dữ liệu đầu vào đã lưu còn lại có thể được sử dụng. Trang sẽ giải thích nguồn nào đang có hiệu lực đối với các lựa chọn của máy chủ.
+Trong `/config` > `Persona` > `Giọng nói`, chọn `Mô tả giọng đọc` để lưu phần mô tả tối đa 1.000 ký tự. Bạn có thể soạn trước khi chọn model. Để dùng Fish hoặc một model sao chép cục bộ, hãy thêm bản tham chiếu trong `/config` > `Model` > `Tham số & Giọng đọc TTS` rồi gán trên trang Giọng nói của persona. Cả hai nguồn giọng đọc vẫn được lưu khi bạn đổi nhà cung cấp.
+
+Mỗi nguồn cần một model tương thích. Khi cả hai nguồn đều dùng được, mặc định TomoriBot sẽ thử mẫu tham chiếu trước. Để ưu tiên phần mô tả, mở `/config` > `Persona` > `Giọng nói` > `Ưu tiên nguồn giọng đọc` rồi chọn `Thiết kế giọng đọc`. Thẻ persona xuất ra ở định dạng PNG hoặc JSON có cả phần mô tả và lựa chọn ưu tiên, nhưng không chứa bản ghi âm tham chiếu, thông tin gán mẫu hay mã giọng đọc tại nhà cung cấp.
+
+Nếu không đọc được mẫu tham chiếu hoặc nhà cung cấp dịch vụ sao chép giọng đọc gặp lỗi, TomoriBot có thể thử dùng phần mô tả đã lưu một lần. Nhà cung cấp có thể tính phí cả hai lần thử. Nếu bạn chỉ định nguồn giọng đọc hoặc model, TomoriBot sẽ không tự chuyển sang phần mô tả.
 
 Chạy `/generate voice-message` để nhập một kịch bản ngắn, hoặc yêu cầu persona gửi tin nhắn thoại. Lệnh này cũng chấp nhận mô tả một lần hoặc tải lên bản tham chiếu.
 
@@ -29,10 +33,10 @@ Các mục cá nhân hiển thị `(qua nhà cung cấp cá nhân)`. Lựa chọ
 rõ ràng sẽ không dự phòng sang model khác nếu quá trình tạo thất bại. Hãy để trống để định tuyến bình thường.
 
 Các phần mô tả đã lưu sẽ tái sử dụng danh tính giọng đọc Gemini; việc chỉnh sửa sẽ hủy danh tính đó. Phần mô tả dùng một lần tạo ra danh tính tạm thời mà bot sẽ xóa sau khi tạo xong. Quá trình dọn dẹp thất bại sẽ được thử lại khi sử dụng lại thông tin xác thực đó; quản trị viên có thể cần xóa các giọng đọc trong bảng điều khiển của nhà cung cấp sau sự cố hoặc lỗi hết thời gian chờ không rõ ràng.
-Các phần mô tả được đưa vào thẻ persona dạng PNG và JSON khi xuất; danh tính giọng đọc từ xa và việc gán tham chiếu sẽ bị loại trừ. Google lưu trữ danh tính đã thiết kế trong dự án API. Tính năng sao chép âm thanh tham chiếu của Gemini được hoãn lại cho đến khi bot có thể thu thập các bản ghi âm đồng ý.
+Google lưu trữ danh tính đã thiết kế trong dự án API. Tính năng sao chép âm thanh tham chiếu của Gemini được hoãn lại cho đến khi bot có thể thu thập các bản ghi âm đồng ý.
 
 Seed Audio hoạt động khác với Gemini. Nó xây dựng giọng đọc từ mô tả mỗi lần phát âm, vì vậy cùng một mô tả có thể nghe hơi khác nhau giữa các tin nhắn. Nếu bạn cần giọng đọc luôn giữ nguyên, hãy dùng Gemini hoặc mẫu tham chiếu. Seed hoạt động tốt nhất bằng tiếng Anh và tiếng Trung, đồng thời tạo tối đa hai phút âm thanh cho mỗi tin nhắn, do đó kịch bản của nó dừng ở mức 1.100 ký tự. Phần mô tả, chỉ dẫn đọc và kịch bản cũng dùng chung tổng cộng 2.048 ký tự, vì vậy mô tả dài sẽ để lại ít chỗ hơn cho kịch bản. Kịch bản không vừa sẽ bị từ chối trước khi gửi bất cứ điều gì, và bot sẽ yêu cầu bạn rút ngắn lại.
-OpenRouter tính phí Seed theo số giây âm thanh, với chi phí mỗi phút cao gấp khoảng mười lần so với Fish. Để chuyển sang Gemini hoặc xóa vị trí này, hãy dùng `/config` > Model > Chuyển đổi model.
+OpenRouter tính phí Fish theo số byte UTF-8, Seed theo số giây âm thanh và Qwen theo số token. Để chuyển sang Gemini hoặc xóa vị trí này, hãy dùng `/config` > Model > Chuyển đổi model.
 
 Các lỗi giọng nói cá nhân tuân theo cài đặt "Dự phòng bằng model máy chủ" và quyền hạn máy chủ. Lần chuyển dự phòng thành công sẽ xuất hiện trong biên nhận lệnh. Các nhà cung cấp có thể tính phí cho các tác vụ thất bại hoặc bị hủy; giới hạn kịch bản và âm thanh không đóng vai trò như mức trần chi tiêu.
 

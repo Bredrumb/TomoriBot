@@ -1015,6 +1015,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Persona — regression", () => {
         trigger_words: ["juno"],
         naming_config: naming,
         attribute_list: ["_rt_custom_trigger_attr"],
+        voice_source_priority: "clone",
       });
     } finally {
       if (alterPersonaId !== null) await testSql`DELETE FROM personas WHERE persona_id = ${alterPersonaId}`;

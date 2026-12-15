@@ -163,8 +163,10 @@ flowchart TD
 Speech selections reference either `custom_endpoints` or `speech_models` for each mode, with
 `ON DELETE SET NULL`. Database validation checks server ownership, model mode, scoped registration,
 and matching saved provider credentials. Endpoint mode edits and registration deletion clear affected
-selections in the same transaction. `persona_voice_configs.voice_source_priority` defaults to `design`
-independently of the target. Configuration exports include both mode selections; imports must satisfy
+selections in the same transaction. `persona_voice_configs.voice_source_priority` defaults to `clone`
+independently of the target. Migration 164 switches every existing `design` row to `clone` and
+records the affected persona IDs for rollback. Deleting a persona also removes its rollback record.
+Configuration exports include both mode selections. Imports must satisfy
 the receiving workspace's ownership and credential checks. Downgrades refuse selections or bindings
 that the older schema cannot preserve.
 
@@ -175,6 +177,11 @@ one personal owner. Activation locks the owner row and transfers supported modes
 Registration and activation failures roll back selections, assignments, and enabling together;
 repository callers invalidate cached state only after commit. Seed initialization adds catalogue
 models without assigning provider ownership or replacing existing speech targets.
+
+OpenRouter speech registrations share a `speech_models` row only when the codename, voice mode
+and script markup match. Changing the request shape replaces the owner's registration without
+changing another owner's selection. Removing the last registration deletes its scoped model.
+Seeded models remain unique by provider and codename.
 
 Hosted transcription follows the same pattern with one slot: `server_speech_configs` and
 `user_saved_provider_configs` each carry a `transcription_model_id`, and the personal capability is

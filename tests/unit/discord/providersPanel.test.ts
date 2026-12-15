@@ -978,6 +978,24 @@ describe("providers panel rendering", () => {
     expect(json).not.toContain(localizedCopy("en-US", "commands.providers.model_compat_label"));
   });
 
+  it("requires an explicit OpenRouter speech mode and preselects the registered mode and markup on edit", () => {
+    const add = buildProviderModelModal("en-US", "provider", "openrouter", "speech", null, "abcdefgh");
+    const edit = buildProviderModelModal("en-US", "provider", "openrouter", "speech", 91, "abcdefgh", {
+      speech: { settings: { voiceMode: "clone", scriptMarkup: "bracket-tags", supportsInstruct: true } },
+    });
+    const field = (modal: typeof add, name: string) =>
+      modal.components.find((entry) => entry.component?.custom_id === `${name}_abcdefgh`)?.component;
+    const mode = field(add, "speech-mode");
+    expect(mode).toMatchObject({ type: 21, required: true });
+    expect(mode?.options?.some((option) => option.default)).toBe(false);
+    expect(mode?.options?.map((option) => option.value)).toEqual(["clone", "design"]);
+    expect(field(add, "speech-markup")?.options?.map((option) => option.value)).toEqual(["plain", "bracket-tags"]);
+    expect(field(edit, "speech-mode")?.options?.find((option) => option.default)?.value).toBe("clone");
+    expect(field(edit, "speech-markup")?.options?.find((option) => option.default)?.value).toBe("bracket-tags");
+    const google = buildProviderModelModal("en-US", "provider", "google", "speech", null, "abcdefgh");
+    expect(field(google, "speech-mode")).toBeUndefined();
+  });
+
   it("asks a clone server for its voice mode, markup, and instruct support", () => {
     const modal = buildProviderModelModal("en-US", "endpoint", "73", "speech", null, "abcdefgh", {
       speech: {

@@ -1,3 +1,4 @@
+import { DEFAULT_VOICE_SOURCE_PRIORITY } from "@/constants/speech";
 import { RESPONSE_REVIEW_ITEM_VALUES, DEFAULT_RESPONSE_REVIEW_ITEMS } from "@/constants/responseReview";
 import { getDiscordTextLength } from "@/utils/text/discordTextLimits";
 import { StickerFormatType } from "discord.js";
@@ -145,7 +146,7 @@ const personaScopedConfigStateSchema = z.object({
   speech_voice_id: z.string().nullable().optional(),
   speech_voice_name: z.string().nullable().optional(),
   speech_voice_design_prompt: z.string().nullable().optional(),
-  voice_source_priority: z.enum(["design", "clone"]).default("design"),
+  voice_source_priority: z.enum(["design", "clone"]).default(DEFAULT_VOICE_SOURCE_PRIORITY),
 });
 type PersonaScopedConfigState = z.infer<typeof personaScopedConfigStateSchema>;
 
@@ -345,6 +346,7 @@ export const speechModelSchema = z.object({
   provider: z.enum(["google", "openrouter", "vertex", "elevenlabs"]),
   codename: z.string().min(1),
   voice_mode: z.enum(["design", "clone", "auto"]),
+  script_markup: z.enum(["plain", "bracket-tags"]).nullish(),
   descriptions: z.record(z.string(), z.string()).nullable().default(null),
   is_default: z.boolean().default(false),
   is_deprecated: z.boolean().default(false),

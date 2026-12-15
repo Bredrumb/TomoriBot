@@ -1,3 +1,4 @@
+import { DEFAULT_VOICE_SOURCE_PRIORITY } from "@/constants/speech";
 import { lorebookRepository } from "@/modules/lorebooks/db/repositories";
 import { lorebookEntryInputSchema, LOREBOOK_ENTRIES_PER_SCOPE_MAX } from "@/modules/lorebooks/db/types";
 
@@ -198,7 +199,7 @@ export async function importAlterPreset(params: ImportAlterPresetParams): Promis
       newTomoriId,
       {
         speech_voice_design_prompt: presetData.speech_voice_design_prompt ?? null,
-        voice_source_priority: presetData.voice_source_priority ?? "design",
+        voice_source_priority: presetData.voice_source_priority ?? DEFAULT_VOICE_SOURCE_PRIORITY,
         speech_voice_sample_id: null,
         speech_voice_id: null,
         speech_voice_name: null,

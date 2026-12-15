@@ -1,7 +1,11 @@
 import { createHash } from "node:crypto";
 import { resolveZonosReference, ZONOS_PREPARATION_MS } from "@/providers/custom/styles/zonosReference";
 import { z } from "zod";
-import { resolveZonosSampleSpeaker, type ZonosSampleSpeaker } from "@/utils/db/repositories/SpeechRepository";
+import {
+  resolveZonosSampleSpeaker,
+  VoiceSampleUnavailableError,
+  type ZonosSampleSpeaker,
+} from "@/utils/db/repositories/SpeechRepository";
 import { withStoredCredentialRequestsInTransaction } from "@/utils/security/apiKeyRetention";
 import { HostedSpeechError, HOSTED_SPEECH_LIMITS } from "@/utils/speech/hostedSpeech";
 import { zonosMoodControls } from "@/utils/speech/voiceSourceCapabilities";
@@ -111,7 +115,7 @@ export async function synthesizeZonosSample(
       expired,
       async (path, sessionId, tx) => {
         const audio = await loadStoredVoiceSampleBuffer(path, signal);
-        if (!audio) throw new Error("Zonos reference audio is unavailable");
+        if (!audio?.length) throw new VoiceSampleUnavailableError("Zonos reference audio is unavailable");
         return withStoredCredentialRequestsInTransaction(endpointApiKey, tx, () =>
           registerZonosSpeaker(endpoint, endpointApiKey, signal, audio, sessionId),
         );
@@ -128,7 +132,7 @@ export async function synthesizeZonosSample(
   try {
     if (useHelper) {
       const codes = await resolveZonosReference(endpoint, endpointApiKey, serverId, sampleId, signal);
-      if (!codes) return { success: false, errorKind: "missing_sample" };
+      if (!codes) return { success: false, errorKind: "voice_sample_unavailable" };
       return await synthesizeSpeechViaOpenAICompatibleTts({
         ...request,
         referenceCodes: codes,
@@ -136,12 +140,14 @@ export async function synthesizeZonosSample(
       });
     }
     const saved = await resolveSpeaker();
-    if (!saved) return { success: false, errorKind: "missing_sample" };
+    if (!saved) return { success: false, errorKind: "voice_sample_unavailable" };
     const result = await speak(saved);
     if (!result.unknownVoice || signal.aborted) return result;
     const replacement = await resolveSpeaker(saved.speaker_id);
-    return replacement ? await speak(replacement) : { success: false, errorKind: "missing_sample" };
+    return replacement ? await speak(replacement) : { success: false, errorKind: "voice_sample_unavailable" };
   } catch (error) {
+    if (error instanceof VoiceSampleUnavailableError && !signal.aborted)
+      return { success: false, errorKind: "voice_sample_unavailable" };
     const status = error instanceof HostedSpeechError ? error.providerStatus : undefined;
     const aborted = signal.aborted || (error instanceof Error && error.name === "TimeoutError");
     await reportProviderFailure({

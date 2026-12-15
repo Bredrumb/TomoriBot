@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { getDefaultOpenRouterVideoResolution } from "@/providers/openrouter/openrouterVideoRequest";
-import { openRouterPriceSchema } from "@/utils/cache/openrouterCatalog";
+import { normalizeOpenRouterCodename, openRouterPriceSchema } from "@/utils/cache/openrouterCatalog";
 import {
   getCachedOpenRouterImageEndpoints,
   getOrFetchOpenRouterImageEndpoints,
@@ -11,7 +11,7 @@ import {
 } from "@/utils/cache/openrouterSpeechModelCache";
 import { getCachedOpenRouterVideoModelCapabilities } from "@/utils/cache/openrouterVideoModelCache";
 import { llmModelRepo } from "@/utils/db/repositories";
-import type { MediaRate } from "@/utils/provider/modelPricing";
+import type { ChoicePricing, MediaRate } from "@/utils/provider/modelPricing";
 
 export type OpenRouterMediaKind = "image" | "video" | "speech";
 
@@ -33,7 +33,7 @@ const VIDEO_SECOND_SKUS = new Set([
 
 // Reads cached OpenRouter rates only because model pickers open modals inside Discord's 3-second ack window, while
 // warmOpenRouterMediaPricing fills them.
-export function cachedOpenRouterMediaRates(kind: OpenRouterMediaKind, codename: string): MediaRate[] | null {
+export function cachedOpenRouterMediaRates(kind: OpenRouterMediaKind, codename: string): ChoicePricing | null {
   switch (kind) {
     case "image": {
       const endpoints = getCachedOpenRouterImageEndpoints(codename);
@@ -45,7 +45,7 @@ export function cachedOpenRouterMediaRates(kind: OpenRouterMediaKind, codename: 
     }
     case "speech": {
       const model = getCachedOpenRouterSpeechModel(codename);
-      return model ? openRouterSpeechRates(model.pricing) : null;
+      return model ? openRouterSpeechRates(model.id, model.pricing) : null;
     }
   }
 }
@@ -106,11 +106,21 @@ export function openRouterVideoRates(codename: string, pricing: unknown): MediaR
   return perSecond === undefined ? null : [{ unit: "video_second", price: perSecond }];
 }
 
-export function openRouterSpeechRates(pricing: unknown): MediaRate[] | null {
+export function openRouterSpeechRates(codename: string, pricing: unknown): ChoicePricing | null {
   const parsed = speechRatesSchema.safeParse(pricing);
   if (!parsed.success) return null;
-  return [
-    { unit: "character", price: (parsed.data.prompt ?? 0) * 1_000_000 },
-    { unit: "audio_second", price: parsed.data.completion ?? 0 },
-  ];
+  const { prompt, completion } = parsed.data;
+  switch (normalizeOpenRouterCodename(codename)) {
+    case "qwen/qwen-audio-3.1-tts-next":
+      return prompt === undefined || completion === undefined
+        ? null
+        : { input: prompt * 1_000_000, output: completion * 1_000_000 };
+    case "bytedance-seed/seed-audio-1-0":
+      return completion === undefined ? null : [{ unit: "audio_second", price: completion }];
+    case "fish-audio/s2.1-pro":
+    case "fish-audio/s2.1-pro-free:free":
+      return prompt === undefined ? null : [{ unit: "byte", price: prompt * 1_000_000 }];
+    default:
+      return null;
+  }
 }

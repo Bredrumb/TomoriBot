@@ -32,7 +32,7 @@ export default {
     model_price_image_tokens: `{price} por 1M tokens de imagem`,
     model_price_per_video_second: `{price} por segundo de vídeo`,
     model_price_video_tokens: `{price} por 1M tokens de vídeo`,
-    model_price_characters: `{price} por 1M caracteres`,
+    model_price_bytes: `{price} por 1M de bytes UTF-8`,
     model_price_per_audio_second: `{price} por segundo de áudio`,
     model_default_label: `{model} (Padrão)`,
     entry_no_models: `Nenhum modelo foi registrado aqui ainda.`,
@@ -232,6 +232,25 @@ export default {
       inpaint: `Preenchimento (Inpaint)`,
       negative_prompt: `Prompt negativo`,
     },
+    speech_mode_label: "Fonte de Voz",
+    speech_mode_description:
+      "Veja como o modelo recebe a voz. Se ele espera só o roteiro, pode ler a descrição em voz alta.",
+    speech_modes: {
+      clone: "Clone de Voz",
+      design: "Design de Voz",
+    },
+    speech_mode_descriptions: {
+      clone: "Envie o roteiro com o áudio de referência e a transcrição desse áudio.",
+      design: "Envie a descrição da voz, as instruções de entonação e o roteiro em um único prompt.",
+    },
+    speech_markup_label: "Marcação do roteiro",
+    speech_markup_description:
+      "Só para Clone de Voz. Use Tags em Colchetes se o modelo interpretar indicações como [laughs].",
+    speech_markups: {
+      plain: "Simples",
+      "bracket-tags": "Tags em Colchetes",
+    },
+    speech_mode_mismatch: "Este modelo usa {mode}. Selecione {mode} para adicioná-lo.",
     model_voice_mode_label: `Modo de Fonte de Voz`,
     model_voice_mode_description: `Como o servidor decide com qual voz falar. Corresponda a como você o iniciou.`,
     voice_modes: {

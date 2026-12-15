@@ -250,12 +250,12 @@ describe("buildVoiceMessageModalComponents radio options", () => {
     expect(sourceField.options.map((option) => option.value)).toEqual([
       "upload",
       "typed-design",
-      "persona-design",
       "persona-sample",
+      "persona-design",
     ]);
     expect(sourceField.options.map((option) => option.default)).toEqual([true, false, false, false]);
     expect(sourceField.options[0]?.description).toBe("Clone | mesu.wav");
-    expect(sourceField.options[3]?.description).toBe("Clone | millie.wav");
+    expect(sourceField.options[2]?.description).toBe("Clone | millie.wav");
     expect(sourceField.options[1]?.description?.startsWith("Design | ")).toBe(true);
   });
 

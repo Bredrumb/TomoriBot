@@ -61,6 +61,7 @@ export interface SpeechOperation {
 export type HostedSpeechErrorKind =
   | "content_blocked"
   | "invalid_request"
+  | "voice_sample_unavailable"
   | "script_too_long"
   | "output_too_large"
   | "authentication"
@@ -93,6 +94,7 @@ export class HostedSpeechError extends Error {
 
 const EXPECTED_HOSTED_SPEECH_KINDS: ReadonlySet<HostedSpeechErrorKind> = new Set([
   "content_blocked",
+  "voice_sample_unavailable",
   "cancelled",
   "timeout",
   "script_too_long",

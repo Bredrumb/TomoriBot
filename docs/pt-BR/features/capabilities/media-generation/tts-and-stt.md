@@ -18,7 +18,15 @@ As seleções pessoais e seus controles de ligar/desligar ficam em `/personal co
 
 Use uma chave de API para o provedor no mesmo escopo da seleção. Uma assinatura de chat por si só não concede acesso à API. O [nível gratuito de API](https://ai.google.dev/gemini-api/docs/pricing) do Gemini possui cotas de projeto e requisitos de elegibilidade; verifique o acesso no AI Studio. O Fish gratuito é um código de modelo separado, `fish-audio/s2.1-pro-free:free`, e deve ser selecionado explicitamente. Uma falha no modelo gratuito pessoal ainda pode recorrer à seleção paga do servidor quando o Fallback com o Modelo do Servidor estiver ativado.
 
-Em `/config` > `Persona` > `Voz`, escolha `Descrever Voz` para salvar uma descrição de até 1.000 caracteres. Você pode redigi-la antes de escolher um modelo. Para usar o Fish ou um modelo de clonagem local, escolha **+ Adicionar Amostra** na lista de vozes em `/config` > `Persona` > `Voz` para enviar uma referência e atribuí-la à persona em uma única etapa, ou gerencie toda a biblioteca em `/config` > `Modelos` > `Parâmetros TTS e Vozes`. Ambas as entradas permanecem salvas ao trocar de provedor. Escolha `Design de Voz` ou `Clone de Voz` para definir a prioridade; se a entrada preferida não tiver um modelo correspondente ou uma voz utilizável, a outra entrada salva poderá ser usada. A página explica qual fonte é efetiva para as seleções do servidor.
+Em `/config` > `Persona` > `Voz`, escolha `Descrever Voz` para salvar uma descrição de até 1.000 caracteres. Você pode redigi-la antes de escolher um modelo. Para usar o Fish ou um modelo de clonagem local, escolha **+ Adicionar Amostra** na lista de vozes em `/config` > `Persona` > `Voz` para enviar uma referência e atribuí-la à persona em uma única etapa, ou gerencie toda a biblioteca em `/config` > `Modelos` > `Parâmetros TTS e Vozes`. Ambas as entradas permanecem salvas ao trocar de provedor.
+
+Cada fonte de voz precisa de um modelo compatível. Quando as duas estão disponíveis, a TomoriBot
+tenta usar o áudio de referência primeiro por padrão. Para dar preferência à descrição, abra
+`/config` > `Persona` > `Voz` > `Priorizar Fonte de Voz` e escolha `Design de Voz`.
+
+Se a TomoriBot não conseguir ler o áudio de referência ou se o provedor de clonagem falhar, ela pode
+tentar usar a descrição salva uma vez. Os provedores podem cobrar pelas duas tentativas. Se você
+escolher uma fonte ou um modelo explicitamente, a TomoriBot não fará essa troca.
 
 Execute `/generate voice-message` para inserir um roteiro curto, ou peça à persona para enviar uma mensagem de voz. O comando também aceita uma descrição única ou o upload de uma referência. Uma persona envia no máximo uma mensagem de voz por resposta.
 
@@ -27,10 +35,10 @@ Entradas pessoais mostram `(via provedor pessoal)`. Ele mantém seus padrões sa
 de modelo não recorre a outro modelo caso a geração falhe. Deixe em branco para o roteamento normal.
 
 Descrições salvas reutilizam uma identidade de voz do Gemini; edições a aposentam. Descrições avulsas criam uma identidade temporária que o bot exclui após a geração. Falhas na limpeza são tentadas novamente quando essas credenciais forem reutilizadas; os administradores podem precisar remover vozes no console do provedor após falhas ou tempos limite ambíguos.
-As descrições são incluídas em cartões de persona exportados em PNG e JSON; identidades de voz remotas e atribuições de referência são excluídas. O Google armazena a identidade projetada no projeto da API. A clonagem por áudio de referência do Gemini está adiada até que o bot possa coletar gravações de consentimento.
+Os cartões de persona exportados em PNG e JSON incluem a descrição e a prioridade da voz. As gravações de referência e as identidades de voz remotas ficam de fora. O Google armazena a identidade projetada no projeto da API. A clonagem por áudio de referência do Gemini está adiada até que o bot possa coletar gravações de consentimento.
 
 O Seed Audio funciona de forma diferente do Gemini. Ele constrói a voz a partir da descrição toda vez que fala, portanto a mesma descrição pode soar um pouco diferente de uma mensagem para outra. Se você precisa de uma voz que permaneça sempre idêntica, use o Gemini ou uma amostra de referência. O Seed funciona melhor em inglês e chinês e gera no máximo dois minutos de áudio por mensagem, então seus roteiros param em 1.100 caracteres. A descrição, quaisquer instruções de entonação e o roteiro também compartilham um total de 2.048 caracteres, de modo que uma descrição longa deixa menos espaço para o roteiro. Um roteiro que não couber será recusado antes do envio, e o bot solicitará que você o encurte.
-O OpenRouter cobra o Seed por segundo de áudio, o que custa cerca de dez vezes mais por minuto do que o Fish. Para mudar para o Gemini ou limpar o slot, use `/config` > Modelos > Trocar Modelos.
+No OpenRouter, a cobrança do Fish depende do número de bytes do texto em UTF-8. O Seed Audio é cobrado por segundo de áudio e o Qwen Next, por token. Para mudar para o Gemini ou limpar o slot, use `/config` > Modelos > Trocar Modelos.
 
 Falhas de fala pessoais seguem a configuração de Fallback com o Modelo do Servidor e as permissões do servidor. Um fallback bem-sucedido é informado no recibo do comando. Os provedores podem faturar trabalhos que falharam ou foram cancelados; limites de roteiro e áudio não definem um teto de gastos.
 

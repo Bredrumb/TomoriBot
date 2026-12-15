@@ -2,9 +2,12 @@ import type {
   DiffusionModelRow,
   EmbeddingModelRow,
   LlmRow,
+  SpeechModelRow,
   TranscriptionModelRow,
   VideoGenerationModelRow,
 } from "@/types/db/schema";
+import { findOpenRouterSpeechModel } from "@/providers/openrouter/openrouterSpeechModels";
+import type { VoiceSourceMode } from "@/utils/speech/voiceSourceCapabilities";
 import { getOpenRouterPricing, getOrFetchOpenRouterCapabilities } from "@/utils/cache/openrouterCapabilityCache";
 import { getOrFetchOpenRouterEmbeddingModel } from "@/utils/cache/openrouterEmbeddingModelCache";
 import { getOrFetchOpenRouterImageModel } from "@/utils/cache/openrouterImageModelCache";
@@ -264,11 +267,10 @@ async function loadOpenRouterBuiltInEntry(
 
 export async function registerOpenRouterModelForScope(
   scope: OpenRouterModelRegistryScope,
-  capability: OpenRouterModelCapability | "speech",
+  capability: OpenRouterModelCapability,
   modelName: string,
   imageSupports?: ImageEndpointSupports,
 ): Promise<RegisterOpenRouterModelResult> {
-  if (capability === "speech") return registerHostedSpeechModelForScope(scope, "openrouter", modelName);
   const normalizedModelName = normalizeModelCodename(modelName);
   if (!normalizedModelName) {
     return { status: "invalid_model" };
@@ -441,20 +443,36 @@ export async function registerHostedSpeechModelForScope(
   provider: string,
   modelName: string,
   replacedModelId?: number,
-): Promise<RegisterOpenRouterModelResult> {
+  speechMode?: VoiceSourceMode,
+  speechMarkup?: "plain" | "bracket-tags",
+): Promise<RegisterOpenRouterModelResult | { status: "speech_mode_mismatch"; mode: VoiceSourceMode }> {
   const catalogProvider = findProviderOption(provider)?.catalogProvider ?? provider;
   const codename = normalizeModelCodename(modelName);
-  if (catalogProvider === "openrouter" && !(await validateOpenRouterSpeechModel(codename)))
-    return { status: "invalid_model" };
-  const models = await llmModelRepo.loadAvailableSpeechModels(catalogProvider, scope);
-  const model = models.find((entry) => entry.codename === codename);
-  if (!model) return { status: "invalid_model" };
+  if (!codename || codename.length > 200) return { status: "invalid_model" };
+  const spec = catalogProvider === "openrouter" ? findOpenRouterSpeechModel(codename) : null;
+  if (provider === "openrouter" && speechMode && spec && spec.shape !== speechMode)
+    return { status: "speech_mode_mismatch", mode: spec.shape };
+  const registerScoped = provider === "openrouter" && !spec;
+  let model: SpeechModelRow | undefined;
+  if (!registerScoped) {
+    const models = await llmModelRepo.loadAvailableSpeechModels(catalogProvider, scope);
+    model = models.find((entry) => entry.codename === codename && (!spec || !entry.is_scoped_registration));
+  }
+  if (catalogProvider === "openrouter") {
+    const requestedMode = provider === "openrouter" ? speechMode : model?.voice_mode;
+    if (!requestedMode || requestedMode === "auto") return { status: "invalid_model" };
+    if (!(await validateOpenRouterSpeechModel(codename, requestedMode))) return { status: "invalid_model" };
+    if (registerScoped) model = await llmModelRepo.ensureSpeechModel(provider, codename, requestedMode, speechMarkup);
+  }
+  if (!model || model.is_deprecated) return { status: "invalid_model" };
+  const modelId = model.speech_model_id;
+  const mode = model.voice_mode === "auto" ? undefined : model.voice_mode;
   if (
-    !(await writeProviderSpeechSelection(
-      { scope, provider, modelId: model.speech_model_id, register: true, replacedModelId },
-      () => setHostedSpeechSelection(scope, model.speech_model_id, undefined, true, replacedModelId),
+    !(await writeProviderSpeechSelection({ scope, provider, modelId, mode, register: true, replacedModelId }, () =>
+      setHostedSpeechSelection(scope, modelId, mode, true, replacedModelId),
     ))
   ) {
+    if (model.is_scoped_registration) await llmModelRepo.deleteOrphanedSpeechModel(modelId);
     return { status: "write_failed" };
   }
   return {
@@ -462,7 +480,7 @@ export async function registerHostedSpeechModelForScope(
     model: {
       capability: "speech",
       codename,
-      modelId: model.speech_model_id,
+      modelId,
       description: resolveDescription(model.descriptions, "en-US"),
     },
   };

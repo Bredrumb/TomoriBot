@@ -174,6 +174,7 @@ export default {
       routing_server: `Modelo de voz del servidor`,
       routing_personal: `Modelo de voz personal`,
       routing_server_fallback: `Modelo de voz del servidor tras una falla del proveedor personal`,
+      routing_source_fallback: "Se usó la descripción de voz de la persona porque falló el clip de referencia.",
       elevenlabs_sample_upload_description: `Para usar este clip con ElevenLabs, agrégalo a la biblioteca de voces en \`/config\` y asígnalo a la persona.`,
       description: `Habla un mensaje con una voz que elijas`,
       persona_description: `Persona que habla el mensaje`,

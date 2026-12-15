@@ -390,7 +390,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Preset import - regression", () => {
   it("round-trips bounded voice descriptions and priority through PNG and JSON for main and alter imports", async () => {
     await personaRepository.setVoiceConfig(refs.personaId, {
       speech_voice_design_prompt: "Warm narration",
-      voice_source_priority: "clone",
+      voice_source_priority: "design",
       speech_voice_sample_id: null,
       speech_voice_id: "synthetic-provider-id",
       speech_voice_name: "Synthetic",
@@ -415,7 +415,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Preset import - regression", () => {
     const exported = await presetRepository.exportPresetData(FIXTURE_IDS.serverDiscId);
     if (!exported.success) throw new Error("Missing export");
     expect(exported.data.data.speech_voice_design_prompt).toBe("Warm narration");
-    expect(exported.data.data.voice_source_priority).toBe("clone");
+    expect(exported.data.data.voice_source_priority).toBe("design");
     for (const key of ["speech_voice_sample_id", "speech_voice_id", "speech_voice_bindings", "api_key"])
       expect(exported.data.data).not.toHaveProperty(key);
     expect(JSON.stringify(exported.data)).not.toContain("voice_original_card_identity");
@@ -452,7 +452,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Preset import - regression", () => {
         const [voice] = await testSql`SELECT * FROM persona_voice_configs WHERE persona_id = ${personaId}`;
         expect(voice).toMatchObject({
           speech_voice_design_prompt: "Warm narration",
-          voice_source_priority: "clone",
+          voice_source_priority: "design",
           speech_voice_sample_id: null,
           speech_voice_id: null,
         });
@@ -470,7 +470,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Preset import - regression", () => {
     delete legacy.voice_source_priority;
     expect((await presetRepository.importPresetData(FIXTURE_IDS.serverDiscId, legacy)).success).toBe(true);
     const [voice] = await testSql`SELECT * FROM persona_voice_configs WHERE persona_id = ${refs.personaId}`;
-    expect(voice).toMatchObject({ speech_voice_design_prompt: null, voice_source_priority: "design" });
+    expect(voice).toMatchObject({ speech_voice_design_prompt: null, voice_source_priority: "clone" });
   });
 
   it("imports normalized main-branch preset trigger words into persona_configs", async () => {

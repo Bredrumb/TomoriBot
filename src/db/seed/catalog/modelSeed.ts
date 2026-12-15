@@ -242,11 +242,10 @@ const speechSpec: TableSpec<SpeechInput> = {
       bool(m.isDefault),
       bool(m.isDeprecated),
     ].join(", "),
-  onConflict: `ON CONFLICT (provider, codename) DO UPDATE SET
+  onConflict: `ON CONFLICT (provider, codename) WHERE NOT is_scoped_registration DO UPDATE SET
     descriptions = EXCLUDED.descriptions, is_default = EXCLUDED.is_default,
     is_deprecated = EXCLUDED.is_deprecated, voice_mode = EXCLUDED.voice_mode,
-    updated_at = CURRENT_TIMESTAMP
-    WHERE COALESCE(speech_models.is_scoped_registration, false) = false`,
+    updated_at = CURRENT_TIMESTAMP`,
   hasSmartest: false,
   defaultGroup: (m) => `${m.provider}/${m.voiceMode}`,
   sections: speechSections,

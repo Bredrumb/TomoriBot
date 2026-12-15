@@ -200,7 +200,7 @@ describe("resolveVoiceSourceCandidates", () => {
       typedDesignPrompt: "Very happy and kind",
     });
 
-    expect(ids(candidates)).toEqual(["upload", "typed-design", "persona-design", "persona-sample"]);
+    expect(ids(candidates)).toEqual(["upload", "typed-design", "persona-sample", "persona-design"]);
   });
 
   it("offers only the single available source on an auto endpoint", () => {
@@ -342,14 +342,14 @@ describe("selectDefaultVoiceSource", () => {
     expect(selectDefaultVoiceSource(candidates)?.id).toBe("typed-design");
   });
 
-  it("pre-selects Design by default when both stored sources are usable", () => {
+  it("pre-selects Clone by default when both stored sources are usable", () => {
     const candidates = resolveVoiceSourceCandidates({
       targets: { design: makeEndpoint("tts-clone", "auto"), clone: makeEndpoint("tts-clone", "auto") },
       persona: PERSONA_WITH_BOTH,
       personaSampleName: "millie.wav",
     });
 
-    expect(selectDefaultVoiceSource(candidates)?.id).toBe("persona-design");
+    expect(selectDefaultVoiceSource(candidates)?.id).toBe("persona-sample");
   });
 
   it("returns null for an empty candidate list", () => {
