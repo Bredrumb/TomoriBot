@@ -1,4 +1,4 @@
-import { describe, expect, it, mock } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from "bun:test";
 import { speechModelSchema, type CustomEndpointRow } from "@/types/db/schema";
 import type { TtsCloneResult } from "@/providers/custom/styles/ttsCloningAdapter";
 import * as realElevenLabsTts from "@/utils/audio/elevenLabsTts";
@@ -9,6 +9,12 @@ import { createScopedModuleMocker } from "../../helpers/mockSurface";
 import { resolveVoiceSourceCapabilities } from "@/utils/speech/voiceSourceCapabilities";
 import { synthesizeVoiceMessage, type ResolvedVoiceSource } from "@/utils/speech/voiceMessageSynthesis";
 import type { ElevenLabsSpeechTarget } from "@/utils/provider/speechEndpointResolver";
+import * as speechTargets from "@/utils/provider/speechEndpointResolver";
+import * as speechRepository from "@/utils/db/repositories/SpeechRepository";
+import * as speechStorage from "@/utils/storage/voiceSampleStorage";
+import * as openrouter from "@/providers/openrouter/openrouterSpeech";
+import { HostedSpeechError } from "@/utils/speech/hostedSpeech";
+import { createSpeechWav } from "../../helpers/speechAudio";
 
 type VoiceMode = "clone" | "voice-design" | "auto";
 
@@ -308,6 +314,174 @@ describe("synthesizeVoiceMessage clone sources", () => {
 
     expect(calls).toEqual([]);
     expect(result.success).toBe(false);
+  });
+});
+
+describe("stored sample fallback", () => {
+  function hosted(mode: "clone" | "design", owner: "server" | "personal"): speechTargets.HostedSpeechTarget {
+    return {
+      ...elevenLabsTarget(),
+      owner: { kind: owner, ownerId: owner === "personal" ? 2 : 1 },
+      credentialProvider: "openrouter",
+      model: speechModelSchema.parse({
+        speech_model_id: mode === "clone" ? 1 : 2,
+        provider: "openrouter",
+        codename: mode === "clone" ? "fish-audio/s2.1-pro" : "qwen/qwen-audio-3.1-tts-next",
+        voice_mode: mode,
+      }),
+    };
+  }
+
+  const design = {
+    kind: "custom-endpoint",
+    endpoint: makeEndpoint({ voiceMode: "voice-design" }),
+    apiKey: "",
+    owner: { kind: "server", ownerId: 1 },
+  } as const;
+  const routing = {
+    serverId: 1,
+    userId: 2,
+    persona: { persona_id: 3, speech_voice_sample_id: 12, speech_voice_design_prompt: "Warm narration" },
+    sourceIsExplicit: false,
+  };
+  const input = {
+    target: hosted("clone", "server"),
+    source: CLONE_SOURCE,
+    script: "[laughs] Hello",
+    endpoint: null,
+    endpointApiKey: "",
+    routing,
+  };
+
+  beforeEach(() => {
+    designRequests.length = 0;
+    spyOn(speechRepository, "loadSpeechRoutingPolicy").mockResolvedValue({
+      serverAllowed: true,
+      fallbackEnabled: true,
+    });
+    spyOn(speechRepository, "loadVoiceSampleById").mockResolvedValue({
+      sample_id: 12,
+      server_id: 1,
+      name: "Sample",
+      duration_ms: 200,
+      file_path: "sample.wav",
+    });
+    spyOn(speechStorage, "loadStoredVoiceSampleBuffer").mockResolvedValue(createSpeechWav());
+    spyOn(speechTargets, "resolveSpeechTargets").mockResolvedValue({ clone: input.target, design });
+    spyOn(openrouter, "synthesizeOpenRouterSpeech").mockRejectedValue(new HostedSpeechError("provider_error", 503));
+  });
+  afterEach(() => mock.restore());
+
+  it("uses the description once after a clone outage and strips bracket cues for plain speech", async () => {
+    const result = await synthesizeVoiceMessage(input);
+    expect(result).toMatchObject({ success: true, usedSourceFallback: true, effectiveSource: "design" });
+    expect(result.attempts?.map(({ errorKind }) => errorKind)).toEqual(["provider_error", undefined]);
+    expect(designRequests).toHaveLength(1);
+    expect(designRequests[0]).toMatchObject({
+      script: "Hello",
+      designPrompt: routing.persona.speech_voice_design_prompt,
+    });
+  });
+
+  it("uses the description when the stored file is missing or unreadable", async () => {
+    for (const audio of [null, Buffer.alloc(0), Buffer.from("corrupt audio")]) {
+      spyOn(speechStorage, "loadStoredVoiceSampleBuffer").mockResolvedValue(audio);
+      const result = await synthesizeVoiceMessage(input);
+      expect(result).toMatchObject({ success: true, usedSourceFallback: true, effectiveSource: "design" });
+      expect(result.attempts?.[0].errorKind).toBe("voice_sample_unavailable");
+    }
+    expect(openrouter.synthesizeOpenRouterSpeech).not.toHaveBeenCalled();
+  });
+
+  it("keeps the original clone error when Design cannot fit the script", async () => {
+    spyOn(speechTargets, "resolveSpeechTargets").mockResolvedValue({
+      clone: input.target,
+      design: hosted("design", "personal"),
+    });
+    spyOn(openrouter, "synthesizeOpenRouterSpeech")
+      .mockRejectedValueOnce(new HostedSpeechError("quota", 429))
+      .mockRejectedValueOnce(new HostedSpeechError("script_too_long"));
+    const result = await synthesizeVoiceMessage({ ...input, script: "x".repeat(1100) });
+    expect(openrouter.synthesizeOpenRouterSpeech).toHaveBeenCalledTimes(2);
+    expect(result).toMatchObject({ success: false, errorKind: "quota", effectiveSource: "clone" });
+    expect(result.attempts?.at(-1)?.owner.kind).toBe("server");
+  });
+
+  it("never switches an explicit source or model, invalid script, missing description or cancelled request", async () => {
+    for (const overrides of [
+      { routing: { ...routing, sourceIsExplicit: true } },
+      { modelIsExplicit: true },
+      { script: "" },
+      { routing: { ...routing, persona: { ...routing.persona, speech_voice_design_prompt: null } } },
+    ]) {
+      const result = await synthesizeVoiceMessage({ ...input, ...overrides });
+      expect(result.success).toBe(false);
+      expect(result.attempts?.map(({ source }) => source)).toEqual(["clone"]);
+    }
+    const controller = new AbortController();
+    spyOn(openrouter, "synthesizeOpenRouterSpeech").mockImplementationOnce(async () => {
+      controller.abort();
+      throw new HostedSpeechError("provider_error", 503);
+    });
+    const cancelled = await synthesizeVoiceMessage({ ...input, abortSignal: controller.signal });
+    expect(cancelled.errorKind).toBe("cancelled");
+    expect(designRequests).toHaveLength(0);
+  });
+
+  it("tries the server clone before the personal description and respects server fallback opt-out", async () => {
+    const personal = { ...input, target: hosted("clone", "personal") };
+    spyOn(speechTargets, "resolveSpeechTargets").mockImplementation(async (_, userId) => ({
+      clone: userId ? personal.target : input.target,
+      design: userId ? hosted("design", "personal") : design,
+    }));
+    spyOn(openrouter, "synthesizeOpenRouterSpeech").mockImplementation(async (request) => {
+      if (request.shape === "clone") throw new HostedSpeechError("provider_error", 503);
+      return Buffer.from("audio");
+    });
+    const result = await synthesizeVoiceMessage(personal);
+    expect(result).toMatchObject({ success: true, usedSourceFallback: true, effectiveSource: "design" });
+    expect(result.attempts?.map(({ owner, source }) => [owner.kind, source])).toEqual([
+      ["personal", "clone"],
+      ["server", "clone"],
+      ["personal", "design"],
+    ]);
+    spyOn(speechRepository, "loadSpeechRoutingPolicy").mockResolvedValue({
+      serverAllowed: true,
+      fallbackEnabled: false,
+    });
+    spyOn(speechTargets, "resolveSpeechTargets").mockResolvedValue({ clone: personal.target, design });
+    const failed = await synthesizeVoiceMessage(personal);
+    expect(failed.success).toBe(false);
+    expect(failed.attempts?.map(({ owner }) => owner.kind)).toEqual(["personal"]);
+  });
+
+  it("can use server Design when the personal credential cannot resolve, unless BYOK forbids it", async () => {
+    const personal = { ...input, target: hosted("clone", "personal") };
+    spyOn(speechStorage, "loadStoredVoiceSampleBuffer").mockResolvedValue(null);
+    spyOn(speechTargets, "resolveSpeechTargets").mockImplementation(async (_, userId) => ({
+      clone: userId ? personal.target : null,
+      design: userId ? null : design,
+    }));
+    const result = await synthesizeVoiceMessage(personal);
+    expect(result).toMatchObject({ success: true, usedServerFallback: true, usedSourceFallback: true });
+    spyOn(speechRepository, "loadSpeechRoutingPolicy").mockResolvedValue({
+      serverAllowed: false,
+      fallbackEnabled: true,
+    });
+    const blocked = await synthesizeVoiceMessage(personal);
+    expect(blocked.errorKind).toBe("voice_sample_unavailable");
+    expect(designRequests).toHaveLength(1);
+  });
+
+  it("strips Irodori markup when switching to a plain Design target", async () => {
+    cloneMock.mockResolvedValueOnce({ success: false, errorKind: "request_failed" });
+    const result = await synthesizeVoiceMessage({
+      ...input,
+      target: { ...design, endpoint: makeEndpoint({ voiceMode: "clone", scriptMarkup: "irodori-v5" }) },
+      script: "[soft laugh] <whisper>Hello</whisper>",
+    });
+    expect(result.success).toBe(true);
+    expect(designRequests[0]?.script).toBe("Hello");
   });
 });
 

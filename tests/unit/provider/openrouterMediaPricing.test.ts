@@ -86,26 +86,30 @@ describe("OpenRouter media rates", () => {
     );
   });
 
-  it("prices speech per character and per output second", () => {
-    expect(openRouterSpeechRates({ prompt: "0.000015", completion: "0" })).toEqual([
-      { unit: "character", price: 15 },
-      { unit: "audio_second", price: 0 },
+  it("uses each known speech model's pricing units and omits unlabeled rates on registered models", () => {
+    expect(openRouterSpeechRates("fish-audio/s2.1-pro", { prompt: "0.000015", completion: "0" })).toEqual([
+      { unit: "byte", price: 15 },
     ]);
-    expect(openRouterSpeechRates({ prompt: "0", completion: "0.0025" })).toEqual([
-      { unit: "character", price: 0 },
+    expect(openRouterSpeechRates("bytedance-seed/seed-audio-1-0", { prompt: "0", completion: "0.0025" })).toEqual([
       { unit: "audio_second", price: 0.0025 },
     ]);
+    const pricing = { prompt: "0.00000093", completion: "0.00000187" };
+    expect(openRouterSpeechRates("qwen/qwen-audio-3.1-tts-next", pricing)).toEqual({
+      input: expect.closeTo(0.93),
+      output: expect.closeTo(1.87),
+    });
+    expect(openRouterSpeechRates("example/voice", pricing)).toBeNull();
   });
 
   it("formats billed media rates and calls zero-priced media free in every locale", () => {
     expectForEveryLocale((locale) => {
       expect(
         formatModelPricing(locale, [
-          { unit: "character", price: 15 },
+          { unit: "byte", price: 15 },
           { unit: "audio_second", price: 0 },
         ]),
-      ).toBe(localizedCopy(locale, "commands.providers.model_price_characters", { price: "$15.00" }));
-      expect(formatModelPricing(locale, [{ unit: "character", price: 0 }])).toBe(
+      ).toBe(localizedCopy(locale, "commands.providers.model_price_bytes", { price: "$15.00" }));
+      expect(formatModelPricing(locale, [{ unit: "byte", price: 0 }])).toBe(
         localizedCopy(locale, "commands.providers.model_price_free"),
       );
     });

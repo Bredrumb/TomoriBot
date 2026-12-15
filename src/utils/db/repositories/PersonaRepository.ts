@@ -1,3 +1,4 @@
+import { DEFAULT_VOICE_SOURCE_PRIORITY } from "@/constants/speech";
 import { withStoredCredentialUsage } from "@/utils/security/apiKeyRetention";
 import type { SQL } from "bun";
 import { HUMANIZER_TOGGLES, type HumanizerSettings } from "@/constants/humanizer";
@@ -2358,7 +2359,8 @@ class PersonaRepository implements IRepository<PersonaExportShape> {
       speech_voice_id: (row.split_speech_voice_id as string | null | undefined) ?? null,
       speech_voice_name: (row.split_speech_voice_name as string | null | undefined) ?? null,
       speech_voice_design_prompt: (row.split_speech_voice_design_prompt as string | null | undefined) ?? null,
-      voice_source_priority: (row.split_voice_source_priority as "design" | "clone" | undefined) ?? "design",
+      voice_source_priority:
+        (row.split_voice_source_priority as "design" | "clone" | undefined) ?? DEFAULT_VOICE_SOURCE_PRIORITY,
       physical_appearance_tags: Array.isArray(row.split_physical_appearance_tags)
         ? (row.split_physical_appearance_tags as string[])
         : [],

@@ -1,3 +1,4 @@
+import type { SpeechModelRow } from "@/types/db/schema";
 import { normalizeOpenRouterCodename } from "@/utils/cache/openrouterCatalog";
 
 // Maintained by hand from each provider's docs because OpenRouter publishes no model metadata field for direction,
@@ -21,4 +22,20 @@ const OPENROUTER_SPEECH_MODELS: ReadonlyMap<string, OpenRouterSpeechModelSpec> =
 
 export function findOpenRouterSpeechModel(codename: string): OpenRouterSpeechModelSpec | null {
   return OPENROUTER_SPEECH_MODELS.get(normalizeOpenRouterCodename(codename)) ?? null;
+}
+
+// Use the largest prompt measured clean across the built-in Design models until a model has its own limit.
+const REGISTERED_DESIGN_CHARACTERS = 1_100;
+
+export function resolveOpenRouterSpeechSpec(row: SpeechModelRow): OpenRouterSpeechModelSpec | null {
+  if (row.provider !== "openrouter") return null;
+  const spec = findOpenRouterSpeechModel(row.codename);
+  if (spec || !row.is_scoped_registration) return spec;
+  if (row.voice_mode === "clone") return { shape: "clone", scriptMarkup: row.script_markup ?? "plain" };
+  if (row.voice_mode !== "design") return null;
+  return {
+    shape: "design",
+    promptCharacters: REGISTERED_DESIGN_CHARACTERS,
+    scriptCharacters: REGISTERED_DESIGN_CHARACTERS,
+  };
 }

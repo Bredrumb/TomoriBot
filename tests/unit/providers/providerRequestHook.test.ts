@@ -1,6 +1,7 @@
 import { afterEach, beforeAll, describe, expect, it } from "bun:test";
 import { OpenrouterStreamAdapter, type OpenrouterStreamConfig } from "@/providers/openrouter/openrouterStreamAdapter";
 import { synthesizeOpenRouterSpeech } from "@/providers/openrouter/openrouterSpeech";
+import { speechModelSchema } from "@/types/db/schema";
 import { settleSpeechCostImmediately } from "../../helpers/speechCostSettlement";
 import { OpenrouterProvider } from "@/providers/openrouter/openrouterProvider";
 import { ProviderRequestDeniedError, findProviderRequestDeniedError } from "@/utils/provider/providerUsage";
@@ -110,7 +111,12 @@ async function drainStream(stream: AsyncIterable<unknown>): Promise<void> {
 function speechRequest(apiKey: string, signal: AbortSignal, operations: SpeechOperation[] = []) {
   return {
     shape: "design" as const,
-    model: SPEECH_MODEL,
+    model: speechModelSchema.parse({
+      speech_model_id: 1,
+      provider: "openrouter",
+      codename: SPEECH_MODEL,
+      voice_mode: "design",
+    }),
     apiKey,
     description: "fixture voice",
     script: "A fixture line",

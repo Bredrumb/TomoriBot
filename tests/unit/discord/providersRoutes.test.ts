@@ -34,7 +34,7 @@ import {
 import { createPersona } from "../../helpers/fixtures";
 import { createRouteInteraction } from "../../helpers/routeInteraction";
 import * as providerOptionRegistry from "@/utils/provider/providerOptionRegistry";
-import { localizedCopy } from "../../helpers/localeCases";
+import { localizedCopy, localizedProse } from "../../helpers/localeCases";
 import { initializeLocalizer, localizer } from "@/utils/text/localizer";
 import { ProviderRequestDeniedError } from "@/utils/provider/providerUsage";
 
@@ -1532,6 +1532,40 @@ describe("providers routes", () => {
         settings: { voiceMode: "auto", scriptMarkup: "emoji", supportsInstruct: true },
       },
     });
+  });
+
+  it("explains a built-in OpenRouter speech mode conflict and rejects unsupported clone markup", async () => {
+    const modal = buildProviderModelModal("en-US", "provider", "openrouter", "speech", null, "abcdefgh");
+    const entry: ProviderPanelEntry = {
+      id: "provider:openrouter",
+      kind: "provider",
+      provider: "openrouter",
+      displayName: "OpenRouter",
+      savedAt: null,
+      rotationKeyCount: 0,
+      capabilities: [{ capability: "speech", availability: "available", models: [] }],
+    };
+    for (const markup of ["plain", "emoji"]) {
+      const interaction = createRouteInteraction({
+        customId: modal.custom_id,
+        kind: "modal",
+        fields: { [buildProviderModelModalFieldId("code-name", "abcdefgh")]: "qwen/qwen-audio-3.1-tts-next" },
+      });
+      const route = createProvidersInteractionRoute({
+        resolveScope: async () => ({ ...scope, data: { ...scope.data, entries: [entry], initialEntryId: entry.id } }),
+        takeVoiceMode: (_id, _nonce, hosted) => (hosted ? "clone" : undefined),
+        takeScriptMarkup: (_id, _nonce, hosted) => (hosted ? markup : undefined),
+      });
+      await route.execute({} as Client, interaction as never, parsed(modal.custom_id));
+      expect(interaction.calls[0].method).toBe("deferUpdate");
+      expect(JSON.stringify(interaction.edits)).toMatch(
+        markup === "plain"
+          ? localizedProse("en-US", "commands.providers.speech_mode_mismatch", {
+              mode: localizedCopy("en-US", "commands.providers.speech_modes.design"),
+            })
+          : localizedProse("en-US", "commands.providers.model_invalid"),
+      );
+    }
   });
 
   it("carries the speech modal's stored behavior fields into the model write", async () => {

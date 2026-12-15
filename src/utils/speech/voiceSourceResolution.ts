@@ -1,3 +1,4 @@
+import { DEFAULT_VOICE_SOURCE_PRIORITY } from "@/constants/speech";
 import { safeSelectOptionText } from "@/utils/discord/ui/interactionCore";
 import { loadVoiceSampleById } from "@/utils/db/repositories/SpeechRepository";
 import {
@@ -134,7 +135,7 @@ export function resolveVoiceSourceCandidates(input: VoiceSourceResolutionInput):
           displayText: persona.speech_voice_name?.trim() || undefined,
         }
       : null;
-  const priority = persona.voice_source_priority ?? "design";
+  const priority = persona.voice_source_priority ?? DEFAULT_VOICE_SOURCE_PRIORITY;
   stored.sort(
     (left, right) =>
       Number((left.shape === "design" ? "design" : "clone") !== priority) -

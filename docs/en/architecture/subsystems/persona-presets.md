@@ -118,8 +118,8 @@ The first local edit to prompt text, attributes, sprites, or naming forks the po
   export succeeds. An input without an assistant reply fails validation.
 - **Import**: Re-establishes a live preset pointer only when attributes, public flags, dialogues, triggers, and prompt text exactly match the seeded preset and the card's idle nudge list, when it has one, equals the preset's. Deviations produce independent materialized copies. Importing an authored voice description also
   materializes the persona; older cards without it keep their pointer behavior. Main and alter
-  imports restore the description and priority, defaulting missing priority to Design, and need a
-  new reference assignment for Clone. Main imports retire previous Gemini bindings even when the
+  imports restore the description and priority. Cards without a priority default to Clone, which
+  requires a new reference assignment. Main imports retire previous Gemini bindings even when the
   imported description matches, so the imported persona creates its own identity lazily. Retired
   IDs stay pending for cleanup with the original credentials. Importing a card does not activate a
   speech provider or change the workspace's Design and Clone targets.

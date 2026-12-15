@@ -1,7 +1,8 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { z } from "zod";
 import { beginProviderRequest, type ProviderRequestHold } from "@/utils/provider/providerRequestHook";
-import { findOpenRouterSpeechModel } from "@/providers/openrouter/openrouterSpeechModels";
+import { resolveOpenRouterSpeechSpec } from "@/providers/openrouter/openrouterSpeechModels";
+import type { SpeechModelRow } from "@/types/db/schema";
 import { buildOpenRouterAttributionHeaders } from "@/utils/provider/openrouterAttribution";
 import { readBoundedResponse } from "@/utils/security/boundedResponse";
 import { readOpenRouterLimitError } from "@/providers/openrouter/openrouterLimit";
@@ -24,12 +25,21 @@ const generationCostSchema = z.object({
 
 export async function synthesizeOpenRouterSpeech(request: OpenRouterSpeechRequest): Promise<Buffer> {
   request.signal.throwIfAborted();
+  const spec = resolveOpenRouterSpeechSpec(request.model);
+  if (!spec || spec.shape !== request.shape) throw new HostedSpeechError("invalid_request");
+  const body = buildSpeechBody(request);
+  if (
+    spec.shape === "design" &&
+    (request.script.trim().length > spec.scriptCharacters || body.input.length > spec.promptCharacters)
+  ) {
+    throw new HostedSpeechError("script_too_long");
+  }
   const hold = await beginProviderRequest({
     apiKey: request.apiKey,
     path: "/audio/speech",
     body: {
-      model: request.model,
-      input: buildSpeechBody(request).input,
+      model: body.model,
+      input: body.input,
     },
   });
   let settling = false;
@@ -38,12 +48,12 @@ export async function synthesizeOpenRouterSpeech(request: OpenRouterSpeechReques
       hold?.reportCost(0);
       request.signal.throwIfAborted();
     }
-    const { audio, generationId } = await synthesizeSpeech(request, hold);
+    const { audio, generationId } = await synthesizeSpeech(request, body, hold);
     settling = true;
     // Capturing only the callback keeps a clone's reference WAV out of the settlement closure.
     const { onCostSettled } = request;
     // Settlement ignores the request signal because OpenRouter has already billed the audio by this point.
-    void settleOpenRouterSpeechCost(request.apiKey, request.model, generationId).then((cost) => {
+    void settleOpenRouterSpeechCost(request.apiKey, body.model, generationId).then((cost) => {
       if (cost !== undefined) hold?.reportCost(cost);
       hold?.release(true);
       onCostSettled?.(cost);
@@ -109,7 +119,7 @@ export function buildSeedDesignPrompt(description: string, script: string, direc
 }
 
 type OpenRouterSpeechRequest = {
-  model: string;
+  model: SpeechModelRow;
   apiKey: string;
   signal: AbortSignal;
   maxBytes: number;
@@ -120,16 +130,16 @@ type OpenRouterSpeechRequest = {
   | { shape: "design"; description: string; script: string; direction?: string }
 );
 
-function buildSpeechBody(request: OpenRouterSpeechRequest): Record<string, unknown> {
+function buildSpeechBody(request: OpenRouterSpeechRequest) {
   if (request.shape === "design") {
     return {
-      model: request.model,
+      model: request.model.codename,
       input: buildSeedDesignPrompt(request.description, request.script, request.direction),
       response_format: "mp3",
     };
   }
   return {
-    model: request.model,
+    model: request.model.codename,
     input: request.script,
     instructions: request.direction,
     response_format: "mp3",
@@ -166,18 +176,9 @@ export async function throwOpenRouterAudioError(
 
 async function synthesizeSpeech(
   request: OpenRouterSpeechRequest,
+  body: ReturnType<typeof buildSpeechBody>,
   hold?: ProviderRequestHold,
 ): Promise<{ audio: Buffer; generationId?: string }> {
-  const spec = findOpenRouterSpeechModel(request.model);
-  if (!spec || spec.shape !== request.shape) throw new HostedSpeechError("invalid_request");
-  if (
-    spec.shape === "design" &&
-    request.shape === "design" &&
-    (request.script.trim().length > spec.scriptCharacters ||
-      buildSeedDesignPrompt(request.description, request.script, request.direction).length > spec.promptCharacters)
-  ) {
-    throw new HostedSpeechError("script_too_long");
-  }
   request.signal.throwIfAborted();
   const operation: SpeechOperation = { operation: "synthesize", success: false };
   request.operations.push(operation);
@@ -190,7 +191,7 @@ async function synthesizeSpeech(
     },
     redirect: "error",
     signal: request.signal,
-    body: JSON.stringify(buildSpeechBody(request)),
+    body: JSON.stringify(body),
   });
   operation.status = response.status;
   const generationId = response.headers.get("X-Generation-Id");

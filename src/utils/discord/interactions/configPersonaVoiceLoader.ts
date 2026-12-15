@@ -1,3 +1,4 @@
+import { DEFAULT_VOICE_SOURCE_PRIORITY } from "@/constants/speech";
 import { isZonosEndpoint } from "@/utils/speech/voiceSourceCapabilities";
 import type { CustomEndpointRow, SpeechModelRow } from "@/types/db/schema";
 import { resolveVoiceSourceCandidates } from "@/utils/speech/voiceSourceResolution";
@@ -131,7 +132,7 @@ export async function loadConfigPersonaVoiceView(
         : clone && "speech_model_id" in clone
           ? clone.codename
           : clone?.label;
-  const priority = state.voice_source_priority ?? "design";
+  const priority = state.voice_source_priority ?? DEFAULT_VOICE_SOURCE_PRIORITY;
   const preferredTarget = priority === "design" ? design : clone;
   const hasTargets = Boolean(design || clone || elevenLabsAvailable);
   const preferredUnavailableReason = preferredTarget ? ("input" as const) : ("target" as const);

@@ -122,8 +122,8 @@ export interface ProvidersRouteDependencies {
   takeTextRequestFormat(interactionId: string, nonce: string): string | undefined;
   takeImageRequestFormat(interactionId: string, nonce: string): string | undefined;
   takeCompatFlags(interactionId: string, nonce: string): string[] | undefined;
-  takeVoiceMode(interactionId: string, nonce: string): string | undefined;
-  takeScriptMarkup(interactionId: string, nonce: string): string | undefined;
+  takeVoiceMode(interactionId: string, nonce: string, hosted: boolean): string | undefined;
+  takeScriptMarkup(interactionId: string, nonce: string, hosted: boolean): string | undefined;
   takeSupportsInstruct(interactionId: string, nonce: string): string[] | undefined;
   takeWorkflow(interactionId: string, nonce: string): ReturnType<typeof takeRawModalFileUpload>;
   loadWorkflow(url: string): Promise<Record<string, unknown> | null>;
@@ -358,7 +358,16 @@ function modelReceipt(
       action: resolveProviderPanelAction(scopeKind, "model.save"),
     };
   }
-  const keys: Record<Exclude<SaveProviderModelResult["status"], "success" | "provider-denied">, string> = {
+  if (result.status === "speech-mode-mismatch") {
+    return {
+      tone: "warning",
+      heading: localizer(locale, "commands.providers.model_save_failed"),
+      detail: localizer(locale, "commands.providers.speech_mode_mismatch", {
+        mode: localizer(locale, `commands.providers.speech_modes.${result.mode}`),
+      }),
+    };
+  }
+  const keys: Record<typeof result.status, string> = {
     "invalid-text-format": "commands.providers.model_text_request_format_invalid",
     "invalid-model": "commands.providers.model_invalid",
     "invalid-transcription-language": "commands.providers.model_transcription_language_invalid",
@@ -488,7 +497,7 @@ function speechModalDefaults(
   section: ProviderPanelCapabilitySection,
   editing: ProviderPanelModel | undefined,
 ): Pick<ProviderModelModalDefaults, "speech"> {
-  if (capability !== "speech" || !section.apiStyle) return {};
+  if (capability !== "speech" || (!section.apiStyle && !editing?.speechSettings)) return {};
 
   return { speech: { settings: editing?.speechSettings ?? getDefaultSpeechEndpointSettings(section.apiStyle) } };
 }
@@ -667,10 +676,16 @@ export function createProvidersInteractionRoute(
       takeRawModalCheckboxGroupValues(interactionId, buildProviderModelModalFieldId("compat", nonce)),
     takeEndpointBehavior: (interactionId, nonce) =>
       takeRawModalCheckboxGroupValues(interactionId, buildEditEndpointModalFieldId("behavior", nonce)),
-    takeVoiceMode: (interactionId, nonce) =>
-      takeRawModalSelectValue(interactionId, buildProviderModelModalFieldId("voice-mode", nonce)),
-    takeScriptMarkup: (interactionId, nonce) =>
-      takeRawModalSelectValue(interactionId, buildProviderModelModalFieldId("script-markup", nonce)),
+    takeVoiceMode: (interactionId, nonce, hosted) =>
+      takeRawModalSelectValue(
+        interactionId,
+        buildProviderModelModalFieldId(hosted ? "speech-mode" : "voice-mode", nonce),
+      ),
+    takeScriptMarkup: (interactionId, nonce, hosted) =>
+      takeRawModalSelectValue(
+        interactionId,
+        buildProviderModelModalFieldId(hosted ? "speech-markup" : "script-markup", nonce),
+      ),
     takeSupportsInstruct: (interactionId, nonce) =>
       takeRawModalCheckboxGroupValues(interactionId, buildProviderModelModalFieldId("supports-instruct", nonce)),
     takeWorkflow: (interactionId, nonce) =>
@@ -935,9 +950,13 @@ export function createProvidersInteractionRoute(
       const selectedCompatFlags =
         route.action === "model-submit" ? dependencies.takeCompatFlags(interaction.id, route.nonce) : undefined;
       const selectedVoiceMode =
-        route.action === "model-submit" ? dependencies.takeVoiceMode(interaction.id, route.nonce) : undefined;
+        route.action === "model-submit"
+          ? dependencies.takeVoiceMode(interaction.id, route.nonce, route.entryKind === "provider")
+          : undefined;
       const selectedScriptMarkup =
-        route.action === "model-submit" ? dependencies.takeScriptMarkup(interaction.id, route.nonce) : undefined;
+        route.action === "model-submit"
+          ? dependencies.takeScriptMarkup(interaction.id, route.nonce, route.entryKind === "provider")
+          : undefined;
       const selectedInstructValues =
         route.action === "model-submit" ? dependencies.takeSupportsInstruct(interaction.id, route.nonce) : undefined;
       const workflowAttachment =

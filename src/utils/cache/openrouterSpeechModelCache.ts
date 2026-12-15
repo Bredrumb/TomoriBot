@@ -6,7 +6,7 @@ import { readBoundedResponse } from "@/utils/security/boundedResponse";
 import type { VoiceSourceMode } from "@/utils/speech/voiceSourceCapabilities";
 
 const modelListSchema = z.object({
-  data: z.array(z.object({ id: z.string().min(1), pricing: z.unknown().optional() })),
+  data: z.array(z.object({ id: z.string().trim().min(1), pricing: z.unknown().optional() })),
 });
 const endpointsSchema = z.object({
   data: z.object({ endpoints: z.array(z.object({ supports_voice_cloning: z.boolean().optional() })) }),
@@ -15,8 +15,7 @@ const endpointsSchema = z.object({
 export function parseOpenRouterSpeechModelList(payload: unknown): { id: string; pricing?: unknown }[] {
   return modelListSchema
     .parse(payload)
-    .data.map(({ id, ...metadata }) => ({ id: normalizeOpenRouterCodename(id), ...metadata }))
-    .filter(({ id }) => findOpenRouterSpeechModel(id) !== null);
+    .data.map(({ id, ...metadata }) => ({ id: normalizeOpenRouterCodename(id), ...metadata }));
 }
 
 let catalogRevision = 0;
@@ -25,7 +24,7 @@ const speechCatalog = createOpenRouterCatalog({
   url: "https://openrouter.ai/api/v1/models?output_modalities=speech",
   parse: (payload) => {
     const models = parseOpenRouterSpeechModelList(payload);
-    if (models.length === 0) throw new Error("OpenRouter speech catalogue contains no admitted models");
+    if (models.length === 0) throw new Error("OpenRouter speech catalogue contains no models");
     catalogRevision += 1;
     return models;
   },
@@ -34,16 +33,16 @@ const speechCatalog = createOpenRouterCatalog({
 
 export const getOrFetchOpenRouterSpeechModel = speechCatalog.getOrFetch;
 
-export async function validateOpenRouterSpeechModel(codename: string, mode?: VoiceSourceMode): Promise<boolean> {
+export async function validateOpenRouterSpeechModel(codename: string, mode: VoiceSourceMode): Promise<boolean> {
   const normalized = normalizeOpenRouterCodename(codename);
   const spec = findOpenRouterSpeechModel(normalized);
-  if (!spec || (mode && spec.shape !== mode)) return false;
+  if (spec && spec.shape !== mode) return false;
   try {
     const revision = catalogRevision;
     const model = await speechCatalog.getOrFetch(normalized, { fresh: true });
     if (!model || revision === catalogRevision) return false;
     // No endpoint flag describes text-prompted design, so catalogue presence is all that can be checked.
-    if (spec.shape === "design") return true;
+    if (mode === "design") return true;
     const response = await fetch(`https://openrouter.ai/api/v1/models/${normalized}/endpoints`, {
       signal: AbortSignal.timeout(30_000),
       headers: { Accept: "application/json", ...buildOpenRouterAttributionHeaders() },

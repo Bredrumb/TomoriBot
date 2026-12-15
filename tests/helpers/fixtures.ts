@@ -1,3 +1,4 @@
+import { DEFAULT_VOICE_SOURCE_PRIORITY } from "@/constants/speech";
 import { DEFAULT_HUMANIZER_SETTINGS } from "@/constants/humanizer";
 import type { AssembledServerConfig, LlmRow, NaiPresetRow, TomoriState, UserRow } from "@/types/db/schema";
 import { naiPresetSections } from "@/db/seed/catalog/naiPresets";
@@ -171,7 +172,7 @@ export function createPersona(overrides: PersonaFixtureOverrides = {}): TomoriSt
     sample_dialogues_in: [],
     sample_dialogues_out: [],
     physical_appearance_tags: [],
-    voice_source_priority: "design",
+    voice_source_priority: DEFAULT_VOICE_SOURCE_PRIORITY,
     context_note_depth: 0,
     trigger_words: [],
     persona_prompt: null,

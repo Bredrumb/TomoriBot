@@ -12,8 +12,7 @@ export default {
       invalid_request: `提供方无法接受此工具请求的参数。`,
       malformed_response: `提供方对此工具请求返回了无效或不完整的响应。`,
       missing_voice: `所选声音已无法从提供方获取。`,
-      missing_sample: `未为此请求配置语音样本。`,
-      sample_read_failed: `无法读取存储的语音样本。`,
+      voice_sample_unavailable: "TomoriBot无法读取已保存的语音样本。请重新上传参考录音并将其分配给该人格。",
       script_too_long: `语音脚本超出了所选语音模型的长度上限。`,
       reference_transcript_required:
         "Breeze需要与参考片段里的原话逐字一致的文本。请让服务器管理员重新添加样本，附上参考文本，再把样本指定给该人格。",

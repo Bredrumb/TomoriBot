@@ -64,7 +64,7 @@ INSERT INTO speech_models (provider, codename, voice_mode, is_default) VALUES
   ('elevenlabs', 'eleven_v4_turbo', 'clone', false),
   ('elevenlabs', 'eleven_v3', 'clone', false),
   ('elevenlabs', 'eleven_multilingual_v2', 'clone', false)
-ON CONFLICT (provider, codename) DO NOTHING;
+ON CONFLICT DO NOTHING;
 INSERT INTO transcription_models (provider, codename, is_default) VALUES
   ('elevenlabs', 'scribe_v3', true),
   ('elevenlabs', 'scribe_v2', false)

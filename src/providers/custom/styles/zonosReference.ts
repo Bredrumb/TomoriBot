@@ -68,7 +68,7 @@ export async function resolveZonosReference(
     return { status: response.status, body: await readBoundedResponse(response, 64 * 1024, callSignal) };
   }
   const audio = await loadStoredVoiceSampleBuffer(sample.file_path, signal);
-  if (!audio) return null;
+  if (!audio?.length) return null;
   const submitted = await request(root, {
     method: "POST",
     headers: { "Content-Type": "audio/wav" },

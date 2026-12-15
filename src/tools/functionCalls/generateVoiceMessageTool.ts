@@ -412,12 +412,15 @@ export class GenerateVoiceMessageTool extends BaseTool {
 
     return {
       success: true,
-      message: "Voice message generated and sent to Discord.",
+      message: synthesisResult.usedSourceFallback
+        ? localizer(context.locale, "commands.generate.voice-message.routing_source_fallback")
+        : "Voice message generated and sent to Discord.",
       data: {
         source: synthesisResult.effectiveSource ?? source.kind,
         mode: (synthesisResult.effectiveSource ?? source.kind) === "design" ? "design" : "clone",
         target: synthesisResult.targetLabel ?? speechTargetLabel(speechEndpoint),
         usedServerFallback: synthesisResult.usedServerFallback ?? false,
+        usedSourceFallback: synthesisResult.usedSourceFallback ?? false,
         attempts: synthesisResult.attempts,
         cleanupPending: synthesisResult.cleanupPending,
       },

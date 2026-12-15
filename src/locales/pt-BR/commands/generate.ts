@@ -174,6 +174,7 @@ export default {
       routing_server: `Modelo de fala do servidor`,
       routing_personal: `Modelo de fala pessoal`,
       routing_server_fallback: `Modelo de fala do servidor após falha do provedor pessoal`,
+      routing_source_fallback: "O áudio de referência falhou, então a TomoriBot usou a descrição da voz da persona.",
       elevenlabs_sample_upload_description: `Para usar este clipe com ElevenLabs, adicione-o à biblioteca de vozes em \`/config\` e atribua-o à persona.`,
       description: `Fale uma mensagem com uma voz que você escolher`,
       persona_description: `Persona que fala a mensagem`,
