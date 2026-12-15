@@ -13,7 +13,7 @@ afterEach(() => {
 });
 
 describe("OpenRouter speech admission", () => {
-  it("admits only the verified Fish and Seed codenames from the speech catalogue", () => {
+  it("admits only the verified Fish, Seed, and Qwen codenames from the speech catalogue", () => {
     const models = parseOpenRouterSpeechModelList({
       data: [
         { id: "fish-audio/s2.1-pro" },
@@ -21,12 +21,15 @@ describe("OpenRouter speech admission", () => {
         { id: "fish-audio/s2-pro" },
         { id: "fish-audio/drama-3" },
         { id: "bytedance-seed/seed-audio-1-0" },
+        { id: "qwen/qwen-audio-3.1-tts-next" },
+        { id: "qwen/qwen-audio-3.1-tts-plus" },
       ],
     });
     expect(models.map((model) => model.id)).toEqual([
       "fish-audio/s2.1-pro",
       "fish-audio/s2.1-pro-free:free",
       "bytedance-seed/seed-audio-1-0",
+      "qwen/qwen-audio-3.1-tts-next",
     ]);
   });
 

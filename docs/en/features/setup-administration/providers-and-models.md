@@ -216,7 +216,7 @@ use reference images with this format.
 | Google Gemini | Voice Design | ✅ |
 | Vertex AI (standard, global) | Voice Design | ✅ |
 | OpenRouter Fish | Voice Clone | No |
-| OpenRouter Seed Audio | Voice Design | No |
+| OpenRouter Seed Audio, Qwen-Audio-3.1-TTS Next | Voice Design | No |
 | OpenRouter transcription models | No | ✅ |
 
 Local voice engines are covered under [Self-Hosting](/self-hosting/). For built-in web search and
