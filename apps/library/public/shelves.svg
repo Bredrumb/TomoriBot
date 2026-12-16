@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 220" fill="none">
+  <defs>
+    <g id="volumes">
+      <path fill="#3f2227" d="M1 17h18v77H1zM51 27h13v67H51zM142 18h19v76h-19zM197 22h14v72h-14z"/>
+      <path fill="#673237" d="M21 9h27v85H21zM68 21h20v73H68zM165 27h10v67h-10zM177 26h12v68h-12z"/>
+      <path fill="#a7584b" d="M2 22h16v2H2zM2 27h16v1H2zM21 18h26v3H21zM21 76h26v4H21zM21 83h26v2H21zM68 31h20v3H68zM68 81h20v6H68zM142 26h19v2h-19zM142 30h19v1h-19zM165 33h24v2h-24z"/>
+      <path stroke="#a7584b" stroke-width="2" d="m34 35 5 12-5 12-5-12zM77 45v26m73-28v30m-141-30v30"/>
+      <g transform="rotate(22 108 94)">
+        <path fill="#442527" d="M90 11h18v83H90z"/><path fill="#b05a46" d="M90 21h18v3H90zM90 81h18v2H90zM90 85h18v2H90z"/>
+      </g>
+    </g>
+    <pattern id="shelf" width="430" height="105" patternUnits="userSpaceOnUse">
+      <path fill="#301b20" d="M0 0h430v105H0z"/>
+      <use href="#volumes"/><use href="#volumes" transform="translate(430 0) scale(-1 1)"/>
+      <path fill="#331c1f" d="M0 94h430v11H0z"/><path fill="#8e493d" d="M0 94h430v3H0z"/>
+      <path fill="#2a171b" d="M0 0h13v105H0z"/><path fill="#683034" d="M13 0h4v105h-4z"/>
+    </pattern>
+  </defs>
+  <path fill="url(#shelf)" d="M0 0h960v220H0z"/>
+</svg>

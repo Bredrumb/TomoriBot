@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.env*
+*.local
+*.log
+public/portraits/*
+!public/portraits/temari.webp
+!public/portraits/rose.webp
+.local/

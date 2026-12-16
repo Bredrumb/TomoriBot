@@ -27,6 +27,7 @@ COPY --chown=tomori:tomori patches/ ./patches/
 # Workspace manifests are required for --frozen-lockfile resolution; their dev-only deps are
 # pruned by --production below.
 COPY --chown=tomori:tomori apps/docs/package.json ./apps/docs/package.json
+COPY --chown=tomori:tomori apps/library/package.json ./apps/library/package.json
 
 RUN bun install --frozen-lockfile --production
 
