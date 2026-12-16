@@ -1,7 +1,7 @@
 import type { PersonaBundle } from "@/utils/persona/personaBundleArchive";
 import { localizer } from "@/utils/text/localizer";
 
-export type ImportedMemories = { mode: "fresh" } | { mode: "kept"; serverCount: number };
+export type ImportedMemories = { mode: "fresh" } | { mode: "not_carried" } | { mode: "kept"; serverCount: number };
 export type ImportedExpressions = { restored: number; skipped: number };
 
 export interface PersonaImportSummary {
@@ -93,6 +93,8 @@ export function formatPersonaImportSummary(locale: string, summary: PersonaImpor
   }
   if (summary.memories?.mode === "fresh") {
     bullets.push(localizer(locale, "commands.persona.import.summary_memories_fresh"));
+  } else if (summary.memories?.mode === "not_carried") {
+    bullets.push(localizer(locale, "commands.persona.import.summary_memories_not_carried"));
   } else if (summary.memories) {
     bullets.push(
       localizer(locale, "commands.persona.import.summary_memories_kept", { count: summary.memories.serverCount }),

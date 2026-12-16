@@ -3,6 +3,7 @@ import {
   AttachmentBuilder,
   type ChatInputCommandInteraction,
   type Client,
+  type EmbedBuilder,
   MessageFlags,
   SlashCommandSubcommandBuilder,
 } from "discord.js";
@@ -21,6 +22,7 @@ import {
   serverRepository,
 } from "@/utils/db/repositories";
 import { readPersonaBundle } from "@/utils/persona/personaBundleArchive";
+import { signLineageProof } from "@/utils/persona/lineageProof";
 import * as avatarHelper from "@/utils/image/avatarHelper";
 import { extractMetadataFromPNG, extractSillyTavernMetadataFromPNG } from "@/utils/image/pngMetadata";
 import { initializeLocalizer } from "@/utils/text/localizer";
@@ -35,6 +37,11 @@ const preset: PresetExport = {
   exported_at: new Date().toISOString(),
   data: {
     tomori_nickname: persona.persona_nickname,
+    persona_lineage_id: persona.persona_lineage_id,
+    lineage_proof: signLineageProof(persona.persona_lineage_id, {
+      version: 1,
+      key: "test-persona-export-signing-key-01",
+    }),
     attribute_list: ["{bot} watches the stars 🌟.", "{{char}} knows {{user}} and {user}."],
     sample_dialogues_in: ["Hello, {char}.", UNPAIRED_SAMPLE_DIALOGUE_SENTINEL],
     sample_dialogues_out: ["Hello, {user}.", "星空 over {{bot}}."],
@@ -110,9 +117,11 @@ describe("persona export", () => {
             expect(calls.map((call) => call.method)).toEqual(
               manager ? ["deferReply", "editReply"] : ["deferReply", "editReply", "followUp"],
             );
-            const publicPayload = calls.at(-1)?.args[0] as { flags?: number; files: unknown[] };
+            const publicPayload = calls.at(-1)?.args[0] as { flags?: number; files: unknown[]; embeds: EmbedBuilder[] };
             expect(publicPayload.flags).toBeUndefined();
             expect(publicPayload.files.length).toBeGreaterThan(0);
+            const notice = localizedCopy("en-US", "commands.persona.export.memory_notice");
+            expect(publicPayload.embeds[0].data.description?.includes(notice)).toBe(format !== "sillytavern");
             if (manager) expect(calls[0]?.args[0]).toEqual({});
           }
         }
@@ -170,6 +179,8 @@ describe("persona export", () => {
     expect(card.data.first_mes).toBe("");
     expect(card.data.extensions).toEqual({});
     expect(card.data).not.toHaveProperty("trigger_words");
+    expect(card.data).not.toHaveProperty("persona_lineage_id");
+    expect(card.data).not.toHaveProperty("lineage_proof");
     expect(card.data.character_book?.entries[0]).toMatchObject({
       enabled: false,
       constant: false,
@@ -235,6 +246,8 @@ describe("persona export", () => {
         expect(attachment?.name).toEndWith(".zip");
         const bundle = await readPersonaBundle(bytes);
         expect(bundle.preset.data.tomori_nickname).toBe(preset.data.tomori_nickname);
+        expect(bundle.preset.data.persona_lineage_id).toBe(preset.data.persona_lineage_id);
+        expect(bundle.preset.data.lineage_proof).toBe(preset.data.lineage_proof);
         expect(bundle.voice).toBeNull();
         expect(await sharp(bundle.avatar).raw().toBuffer()).toEqual(await sharp(avatar).raw().toBuffer());
       } else {

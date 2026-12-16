@@ -311,10 +311,10 @@ function localizeError(locale: string, errorString: string): string {
 }
 
 async function summarizeImportedMemories(
-  reusedLineage: boolean,
+  outcome: ImportedMemories["mode"],
   persona: TomoriState | undefined,
 ): Promise<ImportedMemories | undefined> {
-  if (!reusedLineage) return { mode: "fresh" };
+  if (outcome !== "kept") return { mode: outcome };
   if (!persona) return undefined;
   const serverCounts = await serverMemoryRepository.memoryCountsByLineage(persona.server_id);
   return { mode: "kept", serverCount: serverCounts.get(persona.persona_lineage_id) ?? 0 };
@@ -953,7 +953,7 @@ export async function importPersona(
           bundle: resolvedImport.bundle,
           expressions: importedExpressions,
           lorebookEntryCount: presetData.lorebook_entries?.length,
-          memories: await summarizeImportedMemories(identityMode === "preserve", importedMain),
+          memories: await summarizeImportedMemories(importResult.lineageOutcome, importedMain),
         }),
       ];
       if (failedSpriteStorageDeletes > 0) {
@@ -1155,7 +1155,7 @@ export async function importPersona(
           bundle: resolvedImport.bundle,
           expressions: importedExpressions,
           lorebookEntryCount: presetData.lorebook_entries?.length,
-          memories: await summarizeImportedMemories(alterResult.reusedLineage, importedAlter),
+          memories: await summarizeImportedMemories(alterResult.lineageOutcome, importedAlter),
         }),
       ];
       if (alterResult.usedMainAvatarFallback) {

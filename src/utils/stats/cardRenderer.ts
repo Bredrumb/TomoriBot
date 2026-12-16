@@ -5,7 +5,8 @@ import type { VNode } from "@/utils/stats/statsInfographic";
 export async function renderCardToPng(node: VNode, width: number, height: number): Promise<Buffer> {
   const { regular, bold } = loadBundledFonts();
 
-  const svg = await satori(node, {
+  const element = { ...node, key: null };
+  const svg = await satori(element, {
     width,
     height,
     fonts: [
