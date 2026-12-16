@@ -4212,6 +4212,11 @@ export const imageSections: ModelSection<ImageInput>[] = [
           "zh-CN": "适合需要严格遵循指令的详细提示词；更慢、更贵。",
         },
       },
+      {
+        provider: "openrouter",
+        codename: "google/gemini-nano-banana-3",
+        desc: "Use for precise photo edits and consistent characters across revisions.",
+      },
     ],
   },
   {
