@@ -15,7 +15,8 @@ import { useEffect, useState } from "react";
 import { downloadCard } from "./download";
 import { Favorite, Tags } from "./gallery";
 import { type Persona, portrait } from "./model";
-import { Dialog } from "./ui";
+import { format, useCopy } from "./libraryCopy";
+import { Dialog, inline } from "./ui";
 
 function Pager({
   index,
@@ -26,22 +27,26 @@ function Pager({
   index: number;
   total: number;
   change: (index: number) => void;
-  label: string;
+  label: "image" | "greeting";
 }) {
+  const { copy, number } = useCopy();
   return (
     <div className="pager">
       <button
         type="button"
         className="round"
-        aria-label={`Previous ${label}`}
+        aria-label={label === "image" ? copy.previousImage : copy.previousGreeting}
         onClick={() => change((index + total - 1) % total)}
       >
         <ChevronLeft />
       </button>
-      <span>
-        {index + 1} / {total}
-      </span>
-      <button type="button" className="round" aria-label={`Next ${label}`} onClick={() => change((index + 1) % total)}>
+      <span>{format(copy.position, { index: number(index + 1), total: number(total) })}</span>
+      <button
+        type="button"
+        className="round"
+        aria-label={label === "image" ? copy.nextImage : copy.nextGreeting}
+        onClick={() => change((index + 1) % total)}
+      >
         <ChevronRight />
       </button>
     </div>
@@ -69,6 +74,7 @@ export function Details({
   browse?: (delta: number) => void;
   notify: (text: string) => void;
 }) {
+  const { copy, count } = useCopy();
   const [panel, setPanel] = useState<"art" | "download" | "report" | null>(null);
   const [cover, setCover] = useState(0);
   const [line, setLine] = useState(0);
@@ -87,7 +93,7 @@ export function Details({
   return (
     <Dialog title={person.name} close={close} variant="detail">
       <div className="showcase">
-        <button type="button" className="enlarge" onClick={() => setPanel("art")} aria-label="Enlarge artwork">
+        <button type="button" className="enlarge" onClick={() => setPanel("art")} aria-label={copy.enlarge}>
           <img alt={person.name} src={portrait(art[cover])} />
           <Maximize2 />
         </button>
@@ -95,7 +101,7 @@ export function Details({
         {onCurate && (
           <button type="button" className="button curator" aria-pressed={curated} onClick={onCurate}>
             <Star fill={curated ? "currentColor" : "none"} />
-            {curated ? "Remove from Curated" : "Add to Curated"}
+            {curated ? copy.removePick : copy.addPick}
           </button>
         )}
       </div>
@@ -104,25 +110,25 @@ export function Details({
           <div className="meta">
             {person.post ? (
               <a href={`https://botbooru.com/character/${person.post}`} target="_blank" rel="noreferrer">
-                {person.source} <ExternalLink />
+                {copy.sources[person.source]} <ExternalLink />
               </a>
             ) : (
               <span>
-                {person.source} {person.source === "TomoriBot" ? "Community" : "· Demo"}
+                {format(person.source === "TomoriBot" ? copy.community : copy.demo, {
+                  source: copy.sources[person.source],
+                })}
               </span>
             )}
-            <b>{person.rating}</b>
+            <b>{copy.ratings[person.rating]}</b>
             {curated && (
               <span className="star">
                 <Star fill="currentColor" />
-                Curated
+                {copy.curated}
               </span>
             )}
           </div>
           <h2>{person.name}</h2>
-          <p className="byline">
-            by <span>{person.creator}</span>
-          </p>
+          <p className="byline">{inline(copy.by, <span>{person.creator}</span>)}</p>
         </div>
         <div className="stats">
           <span>
@@ -131,7 +137,7 @@ export function Details({
           </span>
           <span>
             <Download />
-            {person.downloads.toLocaleString("en")} downloads
+            {count(copy.downloads, person.downloads)}
           </span>
         </div>
         <p>{person.summary}</p>
@@ -140,7 +146,7 @@ export function Details({
           <div className="between">
             <h3>
               <MessageSquareText />
-              Greeting
+              {copy.greeting}
             </h3>
             {person.greetings.length > 1 && (
               <Pager label="greeting" index={line} total={person.greetings.length} change={setLine} />
@@ -151,20 +157,22 @@ export function Details({
         <div className="actions">
           <button type="button" className="button primary" onClick={() => setPanel("download")}>
             <Download />
-            Download as…
+            {copy.downloadAs}
           </button>
           <Favorite person={person} saved={saved} onSave={onSave} />
           <button
             type="button"
             className="round"
-            title="Copy link"
-            aria-label="Copy link"
+            title={copy.copyLink}
+            aria-label={copy.copyLink}
             onClick={async () => {
               try {
-                await navigator.clipboard.writeText(window.location.href);
-                notify("Local link copied");
+                await navigator.clipboard.writeText(
+                  new URL(`/persona/${encodeURIComponent(person.id)}`, window.location.origin).href,
+                );
+                notify(copy.copied);
               } catch {
-                notify("Copy the link from your address bar");
+                notify(copy.copyHint);
               }
             }}
           >
@@ -174,16 +182,16 @@ export function Details({
         <div className="between">
           <button type="button" className="plain" onClick={() => setPanel("report")}>
             <Flag />
-            Report
+            {copy.report}
           </button>
           {browse && (
             <div className="actions">
               <button type="button" className="plain" onClick={() => browse(-1)}>
                 <ChevronLeft />
-                Previous
+                {copy.previous}
               </button>
               <button type="button" className="plain" onClick={() => browse(1)}>
-                Next
+                {copy.next}
                 <ChevronRight />
               </button>
             </div>
@@ -191,18 +199,15 @@ export function Details({
         </div>
       </div>
       {panel === "art" && (
-        <Dialog variant="lightbox" title="Artwork" close={dismiss}>
+        <Dialog variant="lightbox" title={copy.artwork} close={dismiss}>
           <img src={portrait(art[cover])} alt={person.name} />
           {pager}
         </Dialog>
       )}
       {panel === "download" && (
-        <Dialog title="Download as" close={dismiss}>
-          <h2>Download as…</h2>
-          <p>
-            These sample files contain the description and greetings for {person.name}. Artwork and private data are
-            excluded.
-          </p>
+        <Dialog title={copy.downloadAs} close={dismiss}>
+          <h2>{copy.downloadAs}</h2>
+          <p>{format(copy.downloadHint, { name: person.name })}</p>
           {(["tomoribot", "sillytavern"] as const).map((format) => (
             <button
               key={format}
@@ -211,56 +216,49 @@ export function Details({
               onClick={() => {
                 downloadCard(person, format);
                 dismiss();
-                notify("Download started");
+                notify(copy.downloaded);
               }}
             >
               <FileJson />
               <span>
-                {format === "tomoribot" ? "TomoriBot JSON" : "SillyTavern V2 JSON"}
-                <small>
-                  {format === "tomoribot"
-                    ? "Saves greetings as sample dialogue."
-                    : "Includes alternate greetings, creator and tags."}
-                </small>
+                {format === "tomoribot" ? copy.nativeFormat : copy.tavernFormat}
+                <small>{format === "tomoribot" ? copy.nativeHint : copy.tavernHint}</small>
               </span>
               <Download />
             </button>
           ))}
-          {person.rating !== "SFW" && (
-            <p>Choose TomoriBot JSON to keep the content rating when importing into TomoriBot.</p>
-          )}
+          {person.rating !== "SFW" && <p>{copy.ratingHint}</p>}
         </Dialog>
       )}
       {panel === "report" && (
-        <Dialog title="Report persona" close={dismiss}>
-          <h2>Report {person.name}</h2>
-          <p>This is a local preview. Reports stay in this tab.</p>
+        <Dialog title={format(copy.reportTitle, { name: person.name })} close={dismiss}>
+          <h2>{format(copy.reportTitle, { name: person.name })}</h2>
+          <p>{copy.reportHint}</p>
           <form
             className="stack"
             onSubmit={(e) => {
               e.preventDefault();
               dismiss();
-              notify("Report simulated. Nothing was sent.");
+              notify(copy.reported);
             }}
           >
             <label>
-              Reason
+              {copy.reason}
               <select required defaultValue="">
                 <option value="" disabled>
-                  Select a reason
+                  {copy.selectReason}
                 </option>
-                <option>Incorrect content rating</option>
-                <option>Attribution or ownership</option>
-                <option>Private information</option>
-                <option>Other</option>
+                {copy.reasons.map((reason) => (
+                  <option key={reason}>{reason}</option>
+                ))}
               </select>
             </label>
             <label>
-              Additional details
+              {copy.details}
               <textarea rows={3} maxLength={700} />
             </label>
             <button type="submit" className="button primary">
-              Simulate report
+              {copy.simulateReport}
             </button>
           </form>
         </Dialog>

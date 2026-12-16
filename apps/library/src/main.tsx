@@ -1,4 +1,3 @@
-import "@fontsource-variable/nunito";
 import {
   ArrowDownToLine,
   ChevronDown,
@@ -21,94 +20,106 @@ import {
   UserRound,
   X,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-import { createRoot } from "react-dom/client";
+import { useRouter } from "@tanstack/react-router";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Access, SignIn, Submissions } from "./account";
-import { catalog, draft, newest } from "./catalog";
 import { Details } from "./details";
 import { AppliedTags, Card, defaults, FilterPanel, type Filters, matches } from "./gallery";
-import type { Rating } from "./model";
-import { Dialog, Discord, Tomori, toggle } from "./ui";
-import "./style.css";
+import { changeSession, type getLibrary, type SessionAction } from "./library";
+import { format, useCopy } from "./libraryCopy";
+import { demoCreator, type RestrictedRating } from "./model";
+import { Dialog, Discord, inline, Tomori, toggle } from "./ui";
 
-const personas = [...catalog, draft];
 const sections = [
-  { name: "Explore", icon: Compass },
-  { name: "Favorites", icon: Heart },
-  { name: "My submissions", icon: FolderOpen },
+  { name: "explore", icon: Compass },
+  { name: "favorites", icon: Heart },
+  { name: "submissions", icon: FolderOpen },
 ] as const;
 const sorts = [
-  { name: "Trending", icon: Flame },
-  { name: "Newest", icon: Clock3 },
-  { name: "Most downloaded", icon: ArrowDownToLine },
-  { name: "Curated", icon: Star },
+  { name: "trending", icon: Flame },
+  { name: "newest", icon: Clock3 },
+  { name: "mostDownloaded", icon: ArrowDownToLine },
+  { name: "curated", icon: Star },
 ] as const;
 
 type Section = (typeof sections)[number]["name"];
 type Sort = (typeof sorts)[number]["name"];
 
-function savedIds(key: string, initial: string[] = []): string[] {
+function savedIds(key: string): string[] | null {
   try {
-    const value = localStorage.getItem(key);
-    if (value === null) return initial;
-    const ids: unknown = JSON.parse(value);
-    return Array.isArray(ids) ? personas.filter((p) => ids.includes(p.id)).map((p) => p.id) : [];
+    const ids: unknown = JSON.parse(localStorage.getItem(key) ?? "null");
+    return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === "string") : null;
   } catch {
-    return [];
+    return null;
   }
 }
 
-function App() {
-  const [section, setSection] = useState<Section>("Explore");
-  const [sort, setSort] = useState<Sort>("Trending");
+export function App({ library, id }: { library: Awaited<ReturnType<typeof getLibrary>>; id?: string }) {
+  const router = useRouter();
+  const { copy, count } = useCopy();
+  const { personas, newest, session } = library;
+  const { contributor, confirmed, ratings } = session;
+  const [section, setSection] = useState<Section>("explore");
+  const [sort, setSort] = useState<Sort>("trending");
   const [list, setList] = useState(false);
-  const [favoriteIds, setFavoriteIds] = useState(() => savedIds("favorites"));
-  const [curated, setCurated] = useState(() =>
-    savedIds(
-      "curated",
-      catalog.filter((p) => p.curated).map((p) => p.id),
-    ),
-  );
+  const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
+  const [curatedIds, setCurated] = useState<string[] | null>(null);
+  const curated = curatedIds ?? personas.filter((p) => p.curated).map((p) => p.id);
   const [admin, setAdmin] = useState(false);
-  const [light, setLight] = useState(() => localStorage.getItem("theme") === "light");
+  const [light, setLight] = useState(false);
   const [query, setQuery] = useState("");
   const [filters, setFilters] = useState(defaults);
   const [filterOpen, setFilterOpen] = useState(false);
-  const [signedIn, setSignedIn] = useState(false);
   const [login, setLogin] = useState<"account" | "submissions" | "rating" | null>(null);
   const [account, setAccount] = useState(false);
-  const [verified, setVerified] = useState(false);
-  const [access, setAccess] = useState<Rating | null>(null);
-  const [hidden, setHidden] = useState([draft.id]);
-  const [id, setId] = useState(location.hash.slice(1));
+  const [access, setAccess] = useState<RestrictedRating | null>(null);
+  const [publicationChanges, setPublicationChanges] = useState<string[]>([]);
+  const hidden = personas.filter((p) => !!p.unpublished !== publicationChanges.includes(p.id)).map((p) => p.id);
   const input = useRef<HTMLInputElement>(null);
   const toast = useRef<HTMLDivElement>(null);
   const timeout = useRef<number>(0);
-  const favorites = section === "Favorites";
-  const submissions = section === "My submissions";
+  const saving = useRef(false);
+  const favorites = section === "favorites";
+  const submissions = section === "submissions" && !!contributor;
+
+  useLayoutEffect(() => {
+    setFavoriteIds(savedIds("favorites") ?? []);
+    setCurated(savedIds("curated"));
+    setLight(document.documentElement.dataset.theme === "light");
+  }, []);
 
   useEffect(() => {
-    function listen() {
-      setId(location.hash.slice(1));
-    }
     function focusSearch(e: KeyboardEvent) {
       if (e.key === "/" && document.activeElement !== input.current && !document.querySelector("dialog[open]")) {
         e.preventDefault();
         input.current?.focus();
       }
     }
-    window.addEventListener("hashchange", listen);
     window.addEventListener("keydown", focusSearch);
-    return () => {
-      window.removeEventListener("hashchange", listen);
-      window.removeEventListener("keydown", focusSearch);
-    };
+    return () => window.removeEventListener("keydown", focusSearch);
   }, []);
 
-  useEffect(() => {
-    document.documentElement.dataset.theme = light ? "light" : "dark";
-    localStorage.setItem("theme", light ? "light" : "dark");
-  }, [light]);
+  function toggleTheme() {
+    const theme = light ? "dark" : "light";
+    document.documentElement.dataset.theme = theme;
+    localStorage.setItem("theme", theme);
+    setLight(!light);
+  }
+
+  async function updateSession(data: SessionAction) {
+    if (saving.current) return false;
+    saving.current = true;
+    try {
+      await changeSession({ data });
+      await router.invalidate({ sync: true });
+      return true;
+    } catch {
+      notify(copy.sessionError);
+      return false;
+    } finally {
+      saving.current = false;
+    }
+  }
 
   function notify(message: string) {
     const el = toast.current;
@@ -123,49 +134,50 @@ function App() {
     const next = toggle(favoriteIds, id);
     setFavoriteIds(next);
     localStorage.setItem("favorites", JSON.stringify(next));
-    notify(next.includes(id) ? "Added to favorites" : "Removed from favorites");
+    notify(next.includes(id) ? copy.addedFavorite : copy.removedFavorite);
   }
 
   function curate(id: string) {
     const next = toggle(curated, id);
     setCurated(next);
     localStorage.setItem("curated", JSON.stringify(next));
-    notify(next.includes(id) ? "Added to Curated" : "Removed from Curated");
+    notify(next.includes(id) ? copy.addedPick : copy.removedPick);
   }
 
-  function open(id: string) {
-    if (id && !location.hash) location.hash = id;
-    else history.replaceState(null, "", id ? `#${id}` : location.pathname);
-    setId(id);
+  function open(next: string) {
+    if (next) {
+      void router.navigate({ to: "/persona/$id", params: { id: next }, replace: !!id, resetScroll: false });
+    } else if (id) {
+      void router.navigate({ to: "/", replace: true, resetScroll: false });
+    }
   }
 
   function reset() {
+    if (ratings.length) void updateSession("reset");
     setFilters(defaults);
-    setSort("Trending");
+    setSort("trending");
     setQuery("");
   }
   function navigate(target: Section) {
-    if (target === "My submissions" && !signedIn) {
+    if (target === "submissions" && !contributor) {
       setLogin("submissions");
       return;
     }
     open("");
     setQuery("");
-    setFilters({ ...defaults, ratings: filters.ratings });
-    if (section !== target) setSort("Trending");
+    setFilters({ ...defaults, sfw: filters.sfw });
+    if (section !== target) setSort("trending");
     setSection(target);
     window.scrollTo(0, 0);
   }
 
-  const available = personas.filter(
-    (p) => !hidden.includes(p.id) && (p.rating === "SFW" || (verified && filters.ratings.includes(p.rating))),
-  );
+  const available = personas.filter((p) => !hidden.includes(p.id));
   const items = available.filter(
-    (p) => (!favorites || favoriteIds.includes(p.id)) && (sort !== "Curated" || curated.includes(p.id)),
+    (p) => (!favorites || favoriteIds.includes(p.id)) && (sort !== "curated" || curated.includes(p.id)),
   );
   const results = items.filter((p) => matches(p, query, filters));
-  if (sort === "Most downloaded") results.sort((a, b) => b.downloads - a.downloads);
-  if (sort === "Newest") results.sort((a, b) => newest.indexOf(a.id) - newest.indexOf(b.id));
+  if (sort === "mostDownloaded") results.sort((a, b) => b.downloads - a.downloads);
+  if (sort === "newest") results.sort((a, b) => newest.indexOf(a.id) - newest.indexOf(b.id));
   const current = available.find((p) => p.id === id);
   const index = results.findIndex((p) => p.id === id);
   const patch = (change: Partial<Filters>) => setFilters({ ...filters, ...change });
@@ -173,27 +185,29 @@ function App() {
   const filterProps = {
     filters,
     items,
-    verified,
+    verified: confirmed,
+    ratings,
     reset,
     update: patch,
-    requestAccess: (rating: Rating) => {
+    toggleRating: (rating: RestrictedRating) => {
+      if (confirmed) {
+        void updateSession(rating);
+        return;
+      }
       setAccess(rating);
-      if (!signedIn) setLogin("rating");
+      if (!contributor) setLogin("rating");
     },
   };
-  const count = `${results.length} ${results.length === 1 ? "persona" : "personas"}`;
-  const emptyFavorites = favorites && favoriteIds.length === 0;
+  const emptyFavorites = favorites && !available.some((p) => favoriteIds.includes(p.id));
   return (
     <>
       <header className="topbar">
         <div className="shell">
-          <button type="button" className="brand" onClick={() => navigate("Explore")} aria-label="Tomori Library home">
+          <button type="button" className="brand" onClick={() => navigate("explore")} aria-label={copy.home}>
             <Tomori />
-            <span>
-              Tomori<span>Library</span>
-            </span>
+            <span>{inline(copy.brand, <span>{copy.library}</span>)}</span>
           </button>
-          <nav aria-label="Library">
+          <nav aria-label={copy.library}>
             {sections.map(({ name, icon: Icon }) => (
               <button
                 type="button"
@@ -202,7 +216,7 @@ function App() {
                 onClick={() => navigate(name)}
               >
                 <Icon />
-                {name}
+                {copy[name]}
               </button>
             ))}
           </nav>
@@ -210,23 +224,21 @@ function App() {
             <button
               type="button"
               className="round theme"
-              aria-label={light ? "Use dark theme" : "Use light theme"}
-              onClick={() => setLight(!light)}
+              aria-label={light ? copy.dark : copy.light}
+              onClick={toggleTheme}
             >
               {light ? <Moon /> : <Sun />}
             </button>
-            {signedIn ? (
+            {contributor ? (
               <button type="button" className="button" onClick={() => setAccount(true)}>
                 <UserRound />
-                {admin ? "Admin" : "mirri"}
+                {admin ? copy.admin : contributor}
                 <ChevronDown />
               </button>
             ) : (
               <button type="button" className="button primary" onClick={() => setLogin("account")}>
                 <Discord />
-                <span>
-                  Sign in<span className="long"> with Discord</span>
-                </span>
+                <span>{inline(copy.signInButton, <span className="long">{copy.withDiscord}</span>)}</span>
               </button>
             )}
           </div>
@@ -234,14 +246,16 @@ function App() {
       </header>
       {submissions ? (
         <Submissions
-          mine={[draft, ...catalog.filter((p) => p.creator === "mirri")]}
+          mine={personas
+            .filter((p) => p.creator === contributor)
+            .sort((a, b) => Number(!!b.unpublished) - Number(!!a.unpublished))}
           hidden={hidden}
           toggle={(id) => {
-            setHidden(toggle(hidden, id));
-            notify(hidden.includes(id) ? "Published in demo" : "Listing withdrawn");
+            setPublicationChanges(toggle(publicationChanges, id));
+            notify(hidden.includes(id) ? copy.publishedToast : copy.withdrawn);
           }}
           view={open}
-          back={() => navigate("Explore")}
+          back={() => navigate("explore")}
         />
       ) : (
         <>
@@ -249,15 +263,9 @@ function App() {
             <div className="shell">
               <div className="hero-copy">
                 <h1>
-                  {favorites ? (
-                    <>
-                      Your <span>favorites</span>
-                    </>
-                  ) : (
-                    <>
-                      Discover <span>personas</span>
-                    </>
-                  )}
+                  {favorites
+                    ? inline(copy.favoritesHeading, <span>{copy.favoritesAccent}</span>)
+                    : inline(copy.discoverHeading, <span>{copy.discoverAccent}</span>)}
                   <span className="sparkles" aria-hidden="true" />
                 </h1>
                 <div className="search-row">
@@ -267,9 +275,9 @@ function App() {
                       ref={input}
                       type="text"
                       value={query}
-                      aria-label="Search personas"
+                      aria-label={copy.search}
                       autoComplete="off"
-                      placeholder="Search personas, creators, or tags…"
+                      placeholder={copy.searchHint}
                       onChange={(e) => setQuery(e.target.value)}
                       onKeyDown={(e) => {
                         if (e.key === "Escape") setQuery("");
@@ -279,7 +287,7 @@ function App() {
                       <button
                         type="button"
                         className="round"
-                        aria-label="Clear search"
+                        aria-label={copy.clearSearch}
                         onClick={() => {
                           setQuery("");
                           input.current?.focus();
@@ -288,18 +296,18 @@ function App() {
                         <X />
                       </button>
                     ) : (
-                      <kbd>/</kbd>
+                      <kbd>{copy.shortcut}</kbd>
                     )}
                   </div>
                   <button
                     type="button"
                     className="button random"
-                    aria-label="Random persona"
+                    aria-label={copy.randomPersona}
                     disabled={!results.length}
                     onClick={() => open(results[Math.floor(Math.random() * results.length)].id)}
                   >
                     <Dice5 />
-                    <span>Random</span>
+                    <span>{copy.random}</span>
                   </button>
                 </div>
               </div>
@@ -313,40 +321,42 @@ function App() {
               <div className="toolbar">
                 <button type="button" className="button mobile" onClick={() => setFilterOpen(true)}>
                   <SlidersHorizontal />
-                  Filters
+                  {copy.filters}
                 </button>
                 <div className="sorts">
                   {sorts.map(({ name, icon: Icon }) => (
                     <button type="button" key={name} aria-pressed={sort === name} onClick={() => setSort(name)}>
                       <Icon />
-                      {name}
+                      {copy[name]}
                     </button>
                   ))}
                 </div>
                 <div className="mobile select">
-                  <select aria-label="Browse personas" value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
+                  <select aria-label={copy.browse} value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
                     {sorts.map(({ name }) => (
-                      <option key={name}>{name}</option>
+                      <option key={name} value={name}>
+                        {copy[name]}
+                      </option>
                     ))}
                   </select>
                   <ChevronDown />
                 </div>
                 <span className="total" aria-live="polite">
-                  {count}
+                  {count(copy.personas, results.length)}
                 </span>
                 <div className="layouts">
-                  <button type="button" aria-label="Grid view" aria-pressed={!list} onClick={() => setList(false)}>
+                  <button type="button" aria-label={copy.grid} aria-pressed={!list} onClick={() => setList(false)}>
                     <LayoutGrid />
                   </button>
-                  <button type="button" aria-label="List view" aria-pressed={list} onClick={() => setList(true)}>
+                  <button type="button" aria-label={copy.list} aria-pressed={list} onClick={() => setList(true)}>
                     <List />
                   </button>
                 </div>
               </div>
-              {sort === "Curated" && (
+              {sort === "curated" && (
                 <p className="curation-note">
                   <Star />
-                  Selected by library admins
+                  {copy.curationNote}
                 </p>
               )}
               <AppliedTags tags={filters.tags} remove={tagClick} />
@@ -368,18 +378,14 @@ function App() {
               ) : (
                 <div className="empty">
                   {emptyFavorites ? <Heart /> : <SearchX />}
-                  <h2>{emptyFavorites ? "No favorites yet" : "No matching personas"}</h2>
-                  <p>
-                    {emptyFavorites
-                      ? "Tap the heart on a persona to save it here."
-                      : "Try a different search or change your filters."}
-                  </p>
+                  <h2>{emptyFavorites ? copy.noFavorites : copy.noMatches}</h2>
+                  <p>{emptyFavorites ? copy.favoritesHint : copy.noMatchesHint}</p>
                   <button
                     type="button"
                     className="button"
-                    onClick={() => (emptyFavorites ? navigate("Explore") : reset())}
+                    onClick={() => (emptyFavorites ? navigate("explore") : reset())}
                   >
-                    {emptyFavorites ? "Explore personas" : "Clear all filters"}
+                    {emptyFavorites ? copy.explorePersonas : copy.clearFilters}
                   </button>
                 </div>
               )}
@@ -388,56 +394,57 @@ function App() {
         </>
       )}
       <footer className="shell between">
-        <span>Tomori Library · Local prototype</span>
-        <span>Sample listings and download counts</span>
+        <span>{copy.footer}</span>
+        <span>{copy.samples}</span>
       </footer>
       {filterOpen && (
-        <Dialog variant="filter-dialog" title="Filters" close={() => setFilterOpen(false)}>
+        <Dialog variant="filter-dialog" title={copy.filters} close={() => setFilterOpen(false)}>
           <FilterPanel {...filterProps} dismiss={() => setFilterOpen(false)} />
         </Dialog>
       )}
       {account && (
-        <Dialog title="Account" close={() => setAccount(false)}>
-          <h2>mirri</h2>
-          <p>Demo account · {verified ? "Adult access simulated" : "Safe browsing"}</p>
+        <Dialog title={copy.account} close={() => setAccount(false)}>
+          <h2>{contributor}</h2>
+          <p>{confirmed ? copy.confirmed : copy.safe}</p>
           <button
             type="button"
             className="button"
             onClick={() => {
               setAdmin(!admin);
               setAccount(false);
-              notify(admin ? "Admin preview ended" : "Admin preview enabled");
+              notify(admin ? copy.adminEnded : copy.adminEnabled);
             }}
           >
             <ShieldCheck />
-            {admin ? "Exit admin preview" : "Preview as admin"}
+            {admin ? copy.exitAdmin : copy.previewAdmin}
           </button>
           <button
             type="button"
             className="button"
             onClick={() => {
               setAccount(false);
-              navigate("My submissions");
+              navigate("submissions");
             }}
           >
             <FolderOpen />
-            My submissions
+            {copy.submissions}
           </button>
           <button
             type="button"
             className="plain"
-            onClick={() => {
+            onClick={async () => {
+              if (!(await updateSession("signOut"))) return;
               setAccount(false);
-              setSignedIn(false);
               setAdmin(false);
-              setVerified(false);
-              navigate("Explore");
-              reset();
-              notify("Signed out");
+              setPublicationChanges([]);
+              navigate("explore");
+              setFilters(defaults);
+              setSort("trending");
+              notify(copy.signedOut);
             }}
           >
             <LogOut />
-            Sign out
+            {copy.signOut}
           </button>
         </Dialog>
       )}
@@ -447,14 +454,14 @@ function App() {
             setLogin(null);
             setAccess(null);
           }}
-          confirm={(asAdmin) => {
+          confirm={async (asAdmin) => {
+            if (!(await updateSession("signIn"))) return;
             setAdmin(asAdmin);
-            setSignedIn(true);
             if (login === "submissions") {
-              setSection("My submissions");
+              setSection("submissions");
               window.scrollTo(0, 0);
             }
-            if (login === "account") notify(asAdmin ? "Admin preview enabled" : "Signed in as mirri");
+            if (login === "account") notify(asAdmin ? copy.adminEnabled : format(copy.signedIn, { name: demoCreator }));
             setLogin(null);
           }}
         />
@@ -463,10 +470,10 @@ function App() {
         <Access
           rating={access}
           close={() => setAccess(null)}
-          confirm={() => {
-            setVerified(true);
-            patch({ ratings: toggle(filters.ratings, access) });
-            setAccess(null);
+          verified={confirmed}
+          confirm={async () => {
+            if (!confirmed) await updateSession("confirm");
+            else if (await updateSession(access)) setAccess(null);
           }}
         />
       )}
@@ -485,9 +492,9 @@ function App() {
               : undefined
           }
           select={(tag) => {
-            if (submissions) navigate("Explore");
+            if (submissions) navigate("explore");
             else open("");
-            setFilters({ ...defaults, ratings: filters.ratings, tags: [tag] });
+            setFilters({ ...defaults, sfw: filters.sfw, tags: [tag] });
             setQuery("");
             window.scrollTo(0, 0);
           }}
@@ -495,11 +502,11 @@ function App() {
         />
       )}
       {id && !current && (
-        <Dialog title="Unavailable" close={() => open("")}>
-          <h2>Persona unavailable</h2>
-          <p>This listing may be private or hidden by your content settings.</p>
+        <Dialog title={copy.unavailable} close={() => open("")}>
+          <h2>{copy.unavailable}</h2>
+          <p>{copy.unavailableHint}</p>
           <button type="button" className="button" onClick={() => open("")}>
-            Back to library
+            {copy.back}
           </button>
         </Dialog>
       )}
@@ -507,6 +514,3 @@ function App() {
     </>
   );
 }
-
-const root = document.getElementById("root");
-if (root) createRoot(root).render(<App />);

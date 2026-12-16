@@ -1,3 +1,4 @@
+import { useCopy } from "./libraryCopy";
 import { X } from "lucide-react";
 import { type ReactNode, useLayoutEffect, useRef } from "react";
 
@@ -12,6 +13,7 @@ export function Dialog({
   children: ReactNode;
   variant?: string;
 }) {
+  const { copy } = useCopy();
   const ref = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
     const dialog = ref.current;
@@ -32,7 +34,7 @@ export function Dialog({
       }}
     >
       <div className="dialog-body">
-        <button type="button" className="round close" aria-label="Close" onClick={close}>
+        <button type="button" className="round close" aria-label={copy.close} onClick={close}>
           <X />
         </button>
         {children}
@@ -49,8 +51,15 @@ export function Tomori() {
   return <span className="tomori" aria-hidden="true" />;
 }
 
-export function number(value: number) {
-  return Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(value).toLowerCase();
+export function inline(template: string, value: ReactNode) {
+  const [before, after] = template.split("{value}");
+  return (
+    <>
+      {before}
+      {value}
+      {after}
+    </>
+  );
 }
 
 export function toggle<T>(list: T[], item: T) {

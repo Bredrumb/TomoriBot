@@ -3,7 +3,12 @@ dist/
 .env*
 *.local
 *.log
-public/portraits/*
-!public/portraits/temari.webp
-!public/portraits/rose.webp
+public/portraits/
+artwork/*
+!artwork/temari.webp
+!artwork/rose.webp
 .local/
+.output/
+.tanstack/
+.nitro/
+src/routeTree.gen.ts

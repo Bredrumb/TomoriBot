@@ -1,5 +1,8 @@
 export type Rating = "SFW" | "NSFW" | "NSFL";
+export type RestrictedRating = Exclude<Rating, "SFW">;
 export type Source = "TomoriBot" | "BotBooru";
+
+export const demoCreator = "mirri";
 
 export interface Persona {
   id: string;
@@ -16,8 +19,9 @@ export interface Persona {
   artwork?: string[];
   post?: number;
   curated?: boolean;
+  unpublished?: boolean;
 }
 
 export function portrait(id: string) {
-  return `/portraits/${id}.webp`;
+  return `/portraits/${encodeURIComponent(id)}.webp`;
 }
