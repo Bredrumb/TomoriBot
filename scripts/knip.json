@@ -17,6 +17,9 @@
       "project": ["src/**/*.ts", "scripts/**/*.ts", "tests/**/*.ts"],
       "ignoreFiles": ["src/db/seed/catalog/personas/prideful/en-US.ts"]
     },
+    "apps/library": {
+      "entry": ["src/routes/**/*.{ts,tsx}"]
+    },
     "apps/docs": {
       "ignoreDependencies": ["@docs-locales"],
       "entry": ["src/components/FeatureCard.astro", "src/routeData.ts"],

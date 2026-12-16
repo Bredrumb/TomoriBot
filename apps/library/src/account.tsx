@@ -10,62 +10,66 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { useState } from "react";
-import { type Persona, portrait, type Rating } from "./model";
-import { Dialog, Discord } from "./ui";
+import { format, useCopy } from "./libraryCopy";
+import { demoCreator, type Persona, portrait, type RestrictedRating } from "./model";
+import { Dialog, Discord, inline } from "./ui";
 
 export function SignIn({ close, confirm }: { close: () => void; confirm: (asAdmin: boolean) => void }) {
+  const { copy } = useCopy();
   return (
-    <Dialog title="Sign in" close={close}>
+    <Dialog title={copy.signIn} close={close}>
       <span className="symbol">
         <Discord />
       </span>
-      <h2>Sign in with Discord</h2>
-      <p>
-        Try the library as <strong>mirri</strong>, a sample contributor. This demo doesn’t connect to Discord. Sign-in
-        lasts until you refresh.
-      </p>
+      <h2>{copy.signInTitle}</h2>
+      <p>{inline(copy.signInHint, <strong>{demoCreator}</strong>)}</p>
       <button type="button" className="button primary" onClick={() => confirm(false)}>
-        Continue as mirri
+        {format(copy.continueAs, { name: demoCreator })}
         <ChevronRight />
       </button>
       <button type="button" className="plain" onClick={() => confirm(true)}>
         <ShieldCheck />
-        Preview as admin
+        {copy.previewAdmin}
       </button>
     </Dialog>
   );
 }
 
-export function Access({ rating, close, confirm }: { rating: Rating; close: () => void; confirm: () => void }) {
-  const [verified, setVerified] = useState(false);
+export function Access({
+  rating,
+  verified,
+  close,
+  confirm,
+}: {
+  rating: RestrictedRating;
+  verified: boolean;
+  close: () => void;
+  confirm: () => void;
+}) {
+  const { copy } = useCopy();
+  const values = { rating: copy.ratings[rating] };
   return (
-    <Dialog title="Content settings" close={close}>
+    <Dialog title={copy.settings} close={close}>
       <span className="symbol">{verified ? <ShieldCheck /> : <LockKeyhole />}</span>
-      <h2>{verified ? `Show ${rating} personas?` : "Adult access"}</h2>
+      <h2>{verified ? format(copy.showRating, values) : copy.adult}</h2>
       {verified ? (
         <>
-          <p>
-            Only enable {rating} if you’re 18 or older. You can turn it off in Filters. The other content ratings stay
-            as they are.
-          </p>
+          <p>{format(copy.adultHint, values)}</p>
           <button type="button" className="button primary" onClick={confirm}>
-            Enable {rating}
+            {format(copy.enable, values)}
           </button>
         </>
       ) : (
         <>
-          <p>
-            In the proposed Discord flow, you’d run <code>/verify-age</code> in an age-restricted server channel with
-            the same account.
-          </p>
-          <p>This preview simulates that step locally. It can’t verify your age.</p>
-          <button type="button" className="button primary" onClick={() => setVerified(true)}>
-            Simulate confirmation
+          <p>{inline(copy.accessHint, <code>{copy.verifyCommand}</code>)}</p>
+          <p>{copy.simulated}</p>
+          <button type="button" className="button primary" onClick={confirm}>
+            {copy.confirm}
           </button>
         </>
       )}
       <button type="button" className="plain" onClick={close}>
-        Cancel
+        {copy.cancel}
       </button>
     </Dialog>
   );
@@ -84,6 +88,7 @@ export function Submissions({
   back: () => void;
   view: (id: string) => void;
 }) {
+  const { copy } = useCopy();
   const [current, setCurrent] = useState<Persona | null>(null);
   const [intro, setIntro] = useState(false);
   const publishing = current && hidden.includes(current.id);
@@ -92,19 +97,16 @@ export function Submissions({
     <main className="shell submissions stack">
       <button type="button" className="plain" onClick={back}>
         <ArrowLeft />
-        Explore personas
+        {copy.explorePersonas}
       </button>
       <div className="between">
-        <h1>My submissions</h1>
+        <h1>{copy.submissions}</h1>
         <button className="button primary" type="button" onClick={() => setIntro(true)}>
           <Plus />
-          Publish from Discord
+          {copy.publishDiscord}
         </button>
       </div>
-      <p>
-        Your library listings are snapshots. Changes in Discord stay private until you publish a new snapshot. This demo
-        resets on refresh.
-      </p>
+      <p>{copy.snapshots}</p>
       {mine.map((person) => {
         const unpublished = hidden.includes(person.id);
         return (
@@ -112,31 +114,28 @@ export function Submissions({
             <img src={portrait(person.id)} alt="" />
             <div>
               <h2>{person.name}</h2>
-              <small>{unpublished ? "Private" : "Published"}</small>
+              <small>{unpublished ? copy.private : copy.published}</small>
             </div>
             {!unpublished && (
               <button className="plain" type="button" onClick={() => view(person.id)}>
-                View
+                {copy.view}
               </button>
             )}
             <button type="button" className="button" onClick={() => setCurrent(person)}>
               {unpublished ? <FileText /> : <EyeOff />}
-              {unpublished ? "Review" : "Withdraw"}
+              {unpublished ? copy.review : copy.withdraw}
             </button>
           </article>
         );
       })}
       {intro && (
-        <Dialog title="Publish from Discord" close={() => setIntro(false)}>
+        <Dialog title={copy.publishDiscord} close={() => setIntro(false)}>
           <span className="symbol">
             <Discord />
           </span>
-          <h2>Publish from Discord</h2>
-          <p>
-            In the proposed flow, use <code>/persona publish</code> to choose a persona in Discord. Add tags and a
-            rating, then check the snapshot before you share it.
-          </p>
-          <p>The local demo uses a private sample persona. Nothing leaves your browser.</p>
+          <h2>{copy.publishDiscord}</h2>
+          <p>{inline(copy.publishHint, <code>{copy.publishCommand}</code>)}</p>
+          <p>{copy.demoHint}</p>
           {hidden.length ? (
             <button
               type="button"
@@ -146,24 +145,31 @@ export function Submissions({
                 setCurrent(mine.find((p) => hidden.includes(p.id)) ?? null);
               }}
             >
-              Preview sample <ChevronRight />
+              {copy.previewSample} <ChevronRight />
             </button>
           ) : (
-            <p>All your sample personas are already published.</p>
+            <p>{copy.allPublished}</p>
           )}
         </Dialog>
       )}
       {current && (
-        <Dialog title={publishing ? "Review snapshot" : "Withdraw listing"} close={close}>
+        <Dialog
+          title={publishing ? copy.reviewSnapshot : format(copy.withdrawTitle, { name: current.name })}
+          close={close}
+        >
           {publishing ? (
             <>
-              <h2>Review snapshot</h2>
+              <h2>{copy.reviewSnapshot}</h2>
               <div className="submission preview">
                 <img src={portrait(current.id)} alt="" />
                 <div>
                   <h3>{current.name}</h3>
                   <small>
-                    by {current.creator} · {current.language} · {current.rating}
+                    {format(copy.credit, {
+                      creator: current.creator,
+                      language: current.language,
+                      rating: copy.ratings[current.rating],
+                    })}
                   </small>
                 </div>
               </div>
@@ -176,12 +182,12 @@ export function Submissions({
                   </span>
                 ))}
               </div>
-              <p>Only the details above appear in this preview. Chat history and memories stay private.</p>
+              <p>{copy.privacy}</p>
             </>
           ) : (
             <>
-              <h2>Withdraw {current.name}?</h2>
-              <p>This hides the listing in the local gallery. You can publish it again from My submissions.</p>
+              <h2>{format(copy.withdrawTitle, { name: current.name })}</h2>
+              <p>{copy.withdrawHint}</p>
             </>
           )}
           <button
@@ -195,12 +201,12 @@ export function Submissions({
             {publishing ? (
               <>
                 <BookOpenCheck />
-                Publish in demo
+                {copy.publish}
               </>
             ) : (
               <>
                 <Check />
-                Confirm withdrawal
+                {copy.confirmWithdrawal}
               </>
             )}
           </button>
