@@ -144,8 +144,8 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Decision model persistence", () => {
     expect(seeds.every((model) => model.provider === "openrouter")).toBe(true);
   });
 
-  it("offers Google's seeded Decision model only to saved-key owners and executes with each scope's key", async () => {
-    const model = await llmModelRepo.loadDecisionModelByProviderAndCodename("google", "gemini-decision-1");
+  it("offers Google's seeded Decision models only to saved-key owners and executes with each scope's key", async () => {
+    const model = await llmModelRepo.loadDecisionModelByProviderAndCodename("google", "gemini-decision-2");
     expect(model).toMatchObject({
       is_default: true,
       is_scoped_registration: false,
@@ -182,7 +182,11 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Decision model persistence", () => {
           await testSql`INSERT INTO user_saved_provider_configs (user_id, provider, api_key, key_version)
             VALUES (${userId}, 'google', ${key.encrypted}, ${key.version})`;
         }
-        const selected = (await loadDecisionModelsForScope(scope)).find((entry) => entry.model.provider === "google");
+        const options = await loadDecisionModelsForScope(scope);
+        expect(options.map((entry) => entry.model)).toContainEqual(
+          expect.objectContaining({ provider: "google", codename: "gemini-decision-1", is_default: false }),
+        );
+        const selected = options.find((entry) => entry.model.provider === "google" && entry.model.is_default);
         expect(selected?.reference).toEqual({
           provider: "google",
           modelId: model.decision_model_id,
@@ -202,7 +206,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Decision model persistence", () => {
           }),
         ).toMatchObject({
           status: "completed",
-          actualModel: "gemini-decision-1",
+          actualModel: "gemini-decision-2",
           usage: { inputTokens: 10, outputTokens: 0 },
         });
         expect(calls.at(-1)).toEqual({
