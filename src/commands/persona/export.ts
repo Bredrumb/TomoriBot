@@ -108,8 +108,19 @@ export async function execute(
     }
 
     const presetData = exportResult.data;
+    const nickname = presetData.data.tomori_nickname;
+    const successEmbed = (descriptionKey: string) => {
+      const description = localizer(locale, descriptionKey, { nickname });
+      return new EmbedBuilder()
+        .setTitle(localizedStatusTitle(locale, "commands.persona.export.success_title", ColorCode.SUCCESS))
+        .setDescription(
+          outputFormat === "sillytavern"
+            ? description
+            : `${description}\n\n${localizer(locale, "commands.persona.export.memory_notice")}`,
+        )
+        .setColor(ColorCode.SUCCESS);
+    };
     if (outputFormat === "json") {
-      const nickname = presetData.data.tomori_nickname;
       const filename = buildExportFilename({
         kind: "preset",
         subject: { value: nickname, fallback: "persona" },
@@ -139,16 +150,7 @@ export async function execute(
       );
 
       await deliverExport({
-        embeds: [
-          new EmbedBuilder()
-            .setTitle(localizedStatusTitle(locale, "commands.persona.export.success_title", ColorCode.SUCCESS))
-            .setDescription(
-              localizer(locale, "commands.persona.export.success_description_json", {
-                nickname,
-              }),
-            )
-            .setColor(ColorCode.SUCCESS),
-        ],
+        embeds: [successEmbed("commands.persona.export.success_description_json")],
         files: [attachment],
       });
 
@@ -214,20 +216,11 @@ export async function execute(
         }
         const filename = buildExportFilename({
           kind: "preset",
-          subject: { value: presetData.data.tomori_nickname, fallback: "persona" },
+          subject: { value: nickname, fallback: "persona" },
           extension: "zip",
         });
         await deliverExport({
-          embeds: [
-            new EmbedBuilder()
-              .setTitle(localizedStatusTitle(locale, "commands.persona.export.success_title", ColorCode.SUCCESS))
-              .setDescription(
-                localizer(locale, "commands.persona.export.success_description_bundle", {
-                  nickname: presetData.data.tomori_nickname,
-                }),
-              )
-              .setColor(ColorCode.SUCCESS),
-          ],
+          embeds: [successEmbed("commands.persona.export.success_description_bundle")],
           files: [new AttachmentBuilder(buffer, { name: filename })],
         });
       } catch (error) {
@@ -266,7 +259,6 @@ export async function execute(
       return;
     }
 
-    const nickname = presetData.data.tomori_nickname;
     const filename = buildExportFilename({
       kind: "preset",
       subject: { value: nickname, fallback: "persona" },
@@ -279,21 +271,11 @@ export async function execute(
 
     await deliverExport({
       embeds: [
-        new EmbedBuilder()
-          .setTitle(localizedStatusTitle(locale, "commands.persona.export.success_title", ColorCode.SUCCESS))
-          .setDescription(
-            localizer(
-              locale,
-              outputFormat === "sillytavern"
-                ? "commands.persona.export.success_description_sillytavern"
-                : "commands.persona.export.success_description",
-              {
-                nickname: nickname,
-              },
-            ),
-          )
-          .setColor(ColorCode.SUCCESS)
-          .setImage(`attachment://${filename}`),
+        successEmbed(
+          outputFormat === "sillytavern"
+            ? "commands.persona.export.success_description_sillytavern"
+            : "commands.persona.export.success_description",
+        ).setImage(`attachment://${filename}`),
       ],
       files: [attachment],
     });

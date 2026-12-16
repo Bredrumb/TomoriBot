@@ -63,6 +63,7 @@ describe("persona bundle import command", () => {
     const mainImport = spyOn(presetRepository, "importPresetData").mockResolvedValue({
       success: true,
       mainPersonaIsPointer: false,
+      lineageOutcome: "not_carried",
       itemsImported: { nickname: "Juno", attributeCount: 0, dialogueCount: 0 },
     });
     const alterPreset = spyOn(alterImport, "importAlterPreset").mockResolvedValue({
@@ -71,7 +72,7 @@ describe("persona bundle import command", () => {
       nickname: "Juno",
       triggers: ["juno"],
       skippedTriggers: [],
-      reusedLineage: true,
+      lineageOutcome: "kept",
       usedMainAvatarFallback: false,
       mainPersonaNickname: "Mirri",
       fallbackAvatarDisplayUrl: null,
@@ -131,6 +132,12 @@ describe("persona bundle import command", () => {
           expect(mainImport.mock.calls[0]?.[3]).toBe("bundle");
           expect(mainImport.mock.calls[0]?.[1].char_ref_url).toBe(main.char_ref_url);
           expect(restore.mock.calls[0]?.[0].previousCharRef).toBe(main.char_ref_url);
+          if (type === "main") {
+            expect(posted[0]?.embeds[0]?.data.description).toContain(
+              localizedCopy("en-US", "commands.persona.import.summary_memories_not_carried"),
+            );
+            expect(serverMemories).not.toHaveBeenCalled();
+          }
         } else {
           expect(alterPreset.mock.calls[0]?.[0].importMode).toBe("bundle");
           expect(posted[0]?.embeds[0]?.data.description).toContain(

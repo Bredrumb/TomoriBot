@@ -9,8 +9,8 @@ commands. For service terms and privacy details for the [public deployed bot](ht
 `/legal privacy-policy`.
 
 :::note
-This page covers in-Discord user controls. On self-hosted instances, full database backups
-and restores are host-side operations; see [Maintenance & Backups](/self-hosting/maintenance/).
+For full database backups and restores on a self-hosted bot, see
+[Maintenance & Backups](/self-hosting/maintenance/).
 :::
 
 ## What she stores
@@ -64,10 +64,14 @@ retain all persona settings. `SillyTavern-compatible PNG` includes the avatar an
 fields, excluding TomoriBot-specific settings and lorebook channel limits.
 
 In servers, `/persona export` requires `Manage Server` unless a manager enables `Persona Exports`
-in `/moderation` > `Member Access` > `Edit Permissions`. This applies to every format. Denials are
-private; successful exports are always posted publicly. `Export Sprites` is available to server
-managers through `/config`.
-The server setting does not affect exports in DMs.
+in `/moderation` > `Member Access` > `Edit Permissions`. Enabling it lets members share the persona's
+memories outside the server. Anyone who imports a `TomoriBot Card`, `Raw JSON`, or `TomoriBot Bundle`
+on this bot can carry those memories to another server. The file doesn't contain the text of
+personal memories. When a user chats with the persona in the new server, it can recall those
+memories in replies other members can see. Server memories stay on the original server.
+
+The permission applies to every format. Denials are private and successful exports are public.
+Server managers can also use `Export Sprites` in `/config`. The server setting does not affect DMs.
 
 Choose `TomoriBot Bundle` for a ZIP with the avatar, sprites, character reference, persona settings,
 the assigned voice reference audio and transcript, and the custom expression links whose
@@ -103,6 +107,11 @@ Attach an exported file to restore it:
 - `/import personal memories`: personal memories. Merge or replace, and map personas.
 - `/persona import`: restore a persona. Also imports SillyTavern PNG cards, JSON cards, and `.charx`
   archives (see [SillyTavern Support](/features/integrations/sillytavern-support/)).
+
+By default, `/persona import` carries over a persona's memories only if this bot can verify its
+own export or this server still has a record of that persona, even if it was replaced. Otherwise the
+persona starts fresh or, if it matches an official preset, uses that preset's shared memories.
+Choose `No, start fresh user/server memories` to start fresh even with an official preset.
 
 An included lorebook replaces that scope's complete book, including entries added locally. This
 also applies when merging memories. An empty book clears it; a file without a lorebook keeps existing

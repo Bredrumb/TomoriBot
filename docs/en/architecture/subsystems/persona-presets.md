@@ -112,13 +112,31 @@ The first local edit to prompt text, attributes, sprites, or naming forks the po
   Main-persona imports retain the previous character reference until that media transaction succeeds,
   so failed imports keep the reference reachable for retry cleanup.
   Existing server voice samples and provider selections are preserved.
-- **Export**: Exports materialize pointer state into self-contained cards, tagging `preset_lineage_id` for character provenance. PNG and JSON exports carry the optional voice description (up to 1,000 characters) and Design/Clone priority. They also carry the effective authored idle nudges and the lineage's lorebook entries, including disabled entries. Local nudge availability, server custom nudges, local sample IDs, sample bytes, provider voice IDs, credentials, and Gemini bindings are excluded.
+- **Export** materializes pointer state into self-contained cards. `preset_lineage_id` identifies the
+  original character. For TomoriBot PNG, JSON, and bundle exports, `exportPresetData` signs the
+  decimal `persona_lineage_id` with HMAC-SHA256 using a dedicated HKDF key derived from the current
+  encryption key. The adjacent `lineage_proof` contains `v<key version>.` and the unpadded base64url
+  signature. Anyone with the file can reuse that lineage on this deployment, even after editing
+  the character. SillyTavern exports carry neither the memory lineage nor the proof.
+  TomoriBot PNG and JSON include the optional voice description (up to 1,000 characters), Design/Clone
+  priority, effective authored idle nudges, and lorebook entries, including disabled entries. They
+  exclude local nudge availability, server custom nudges, sample IDs and bytes, provider voice IDs,
+  credentials, and Gemini bindings.
   Assistant examples without matching user inputs receive the existing model-only dialogue marker
   in the exported copy; stored examples stay unchanged. Both formats pass import validation before
   export succeeds. An input without an assistant reply fails validation.
-- **Import**: Re-establishes a live preset pointer only when attributes, public flags, dialogues, triggers, and prompt text exactly match the seeded preset and the card's idle nudge list, when it has one, equals the preset's. Deviations produce independent materialized copies. Importing an authored voice description also
-  materializes the persona; older cards without it keep their pointer behavior. Main and alter
-  imports restore the description and priority. Cards without a priority default to Clone, which
+- **Import** with `memories:preserve` accepts a positive lineage ID for a main or alter persona if
+  the proof verifies or the destination server still has a persona or server-scoped record with
+  that lineage. Personal memories have no server ID, so they cannot establish server history.
+  Removing a key version from the environment invalidates its proofs. Those files follow the same
+  history check as unsigned backups. If neither check succeeds, the import reports that memories
+  did not carry over and assigns a new lineage or, for an official pointer, the preset's shared
+  lineage. Without a supplied ID, a custom main keeps its lineage, a custom alter gets a new one,
+  and a pointer uses the preset's. `fork` always assigns a new lineage.
+  Import restores a live pointer only when attributes, public flags, dialogues, triggers, and prompt
+  match the seeded preset. Any supplied nudge settings must match too. Differences or an authored
+  voice description produce an independent copy. Main and alter imports restore the description
+  and priority. Cards without a priority default to Clone, which
   requires a new reference assignment. Main imports retire previous Gemini bindings even when the
   imported description matches, so the imported persona creates its own identity lazily. Retired
   IDs stay pending for cleanup with the original credentials. Importing a card does not activate a

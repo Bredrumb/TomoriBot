@@ -16,6 +16,7 @@ import {
   type PresetExport,
   type ExportResult,
   type ImportResult,
+  type LineageOutcome,
   type ValidationResult,
   type PresetExportData,
   type PresetImportMode,
@@ -26,6 +27,7 @@ import { log } from "@/utils/misc/logger";
 import { invalidateStPresetCache } from "@/utils/cache/stPresetCache";
 import { validatePersonaConfigFields } from "@/utils/db/sqlSecurity";
 import { getMemoryLimits } from "@/utils/misc/memoryLimits";
+import { signLineageProof, verifyLineageProof } from "@/utils/persona/lineageProof";
 import type { SillyTavernCardMetadata } from "@/utils/image/pngMetadata";
 import { dedupeTriggerWords, normalizeTriggerWord, stripSurroundingTriggerQuotes } from "@/utils/text/triggerWords";
 import { personaRepository } from "@/utils/db/repositories/PersonaRepository";
@@ -471,6 +473,53 @@ class PresetRepository {
         );
       }) ?? null
     );
+  }
+
+  private async serverHasLineage(serverId: number, serverDiscId: string, lineageId: number): Promise<boolean> {
+    const [row] = await sql<Array<{ found: boolean }>>`
+      SELECT CASE
+        WHEN EXISTS (
+          SELECT 1 FROM personas WHERE server_id = ${serverId} AND persona_lineage_id = ${lineageId}
+        ) THEN true
+        WHEN EXISTS (
+          SELECT 1 FROM server_memories WHERE server_id = ${serverId} AND persona_lineage_id = ${lineageId}
+        ) THEN true
+        WHEN EXISTS (
+          SELECT 1 FROM persona_lorebook_entries WHERE server_id = ${serverId} AND persona_lineage_id = ${lineageId}
+        ) THEN true
+        WHEN EXISTS (
+          SELECT 1 FROM conditioning_history WHERE server_id = ${serverId} AND persona_lineage_id = ${lineageId}
+        ) THEN true
+        WHEN EXISTS (
+          SELECT 1 FROM stat_counters WHERE server_id = ${serverId} AND persona_lineage_id = ${lineageId}
+        ) THEN true
+        ELSE EXISTS (
+          SELECT 1 FROM short_term_memories
+          WHERE server_disc_id = ${serverDiscId} AND persona_lineage_id = ${lineageId}::bigint
+        )
+      END AS found
+    `;
+    return row.found;
+  }
+
+  async resolveImportLineage(
+    serverId: number,
+    serverDiscId: string,
+    data: PresetExportData,
+    identityMode: "preserve" | "fork",
+    target: "main" | "alter" | "pointer",
+  ): Promise<{ lineageId: number | null; outcome: LineageOutcome }> {
+    if (identityMode === "fork") return { lineageId: null, outcome: "fresh" };
+    const lineageId = data.persona_lineage_id;
+    if (lineageId === undefined) return { lineageId: null, outcome: target === "alter" ? "fresh" : "kept" };
+    if (
+      lineageId > 0 &&
+      (verifyLineageProof(lineageId, data.lineage_proof) ||
+        (await this.serverHasLineage(serverId, serverDiscId, lineageId)))
+    ) {
+      return { lineageId, outcome: "kept" };
+    }
+    return { lineageId: null, outcome: "not_carried" };
   }
 
   private async allocatePersonaLineageId(): Promise<number> {
@@ -928,6 +977,7 @@ class PresetRepository {
           voice_source_priority: presetData.voice_source_priority ?? DEFAULT_VOICE_SOURCE_PRIORITY,
           naming_config: exportedNamingConfig,
           persona_lineage_id: lineageId,
+          lineage_proof: signLineageProof(lineageId),
           ...(exportedPresetLineageId !== null ? { preset_lineage_id: exportedPresetLineageId } : {}),
           physical_appearance_tags: presetData.physical_appearance_tags || [],
           char_ref_url: presetData.char_ref_url ?? null,
@@ -1004,7 +1054,6 @@ class PresetRepository {
 
       const serverId = serverRows[0].server_id;
       const mainTomoriId = serverRows[0].persona_id;
-      const importedLineageId = validatedImportData.persona_lineage_id ?? null;
       const importedPresetLineageId = normalizeLineageId(validatedImportData.preset_lineage_id);
 
       const conflictingNameRows = await sql<Array<{ persona_id: number }>>`
@@ -1022,6 +1071,13 @@ class PresetRepository {
         };
       }
 
+      const lineage = await this.resolveImportLineage(
+        serverId,
+        serverDiscId,
+        validatedImportData,
+        identityMode,
+        matchingOfficialPreset ? "pointer" : "main",
+      );
       if (matchingOfficialPreset) {
         const pointerLineageId = normalizeLineageId(matchingOfficialPreset.preset_lineage_id);
         if (pointerLineageId === null) {
@@ -1029,9 +1085,7 @@ class PresetRepository {
         }
 
         const targetPersonaLineageId =
-          identityMode === "fork"
-            ? await this.allocatePersonaLineageId()
-            : (normalizeLineageId(importedLineageId) ?? pointerLineageId);
+          lineage.outcome === "fresh" ? await this.allocatePersonaLineageId() : (lineage.lineageId ?? pointerLineageId);
         const pointerRow = await personaRepository.applyPresetPointerToPersona({
           personaId: mainTomoriId,
           nickname: validatedImportData.tomori_nickname,
@@ -1083,6 +1137,7 @@ class PresetRepository {
             dialogueCount: validatedImportData.sample_dialogues_in.length,
           },
           mainPersonaIsPointer: !validatedImportData.speech_voice_design_prompt,
+          lineageOutcome: lineage.outcome,
         };
       }
 
@@ -1101,7 +1156,6 @@ class PresetRepository {
       const triggerWordsArrayLiteral = `{${validatedImportData.trigger_words
         .map((item: string) => `"${item.replace(/(["\\])/g, "\\$1")}"`)
         .join(",")}}`;
-      const shouldUseImportedLineage = identityMode === "preserve" && importedLineageId !== null;
 
       let resolvedLineageId: number | null = null;
       try {
@@ -1113,9 +1167,8 @@ class PresetRepository {
             sample_dialogues_in = ${dialoguesInArrayLiteral}::text[],
             sample_dialogues_out = ${dialoguesOutArrayLiteral}::text[],
             persona_lineage_id = CASE
-              WHEN ${identityMode} = 'fork' THEN nextval('persona_lineage_id_seq')
-              WHEN ${shouldUseImportedLineage} THEN ${importedLineageId}::bigint
-              ELSE persona_lineage_id
+              WHEN ${lineage.outcome === "kept"} THEN COALESCE(${lineage.lineageId}::bigint, persona_lineage_id)
+              ELSE nextval('persona_lineage_id_seq')
             END,
             is_pointer = false,
             preset_lineage_id = ${importedPresetLineageId},
@@ -1230,6 +1283,7 @@ class PresetRepository {
           dialogueCount: validatedImportData.sample_dialogues_in.length,
         },
         mainPersonaIsPointer: false,
+        lineageOutcome: lineage.outcome,
       };
     } catch (error) {
       log.error(`Error importing preset data for server ${serverDiscId}:`, error);
