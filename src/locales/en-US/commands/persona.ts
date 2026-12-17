@@ -135,7 +135,7 @@ export default {
       summary_more_triggers: `(+{count} more)`,
       summary_memories_kept: `Server memories kept: {count}`,
       summary_memories_fresh: `Memories: starting fresh`,
-      summary_memories_not_carried: `I couldn't verify this file or find a record of this persona here, so its memories didn't carry over.`,
+      summary_memories_not_carried: `This file seems to come from another TomoriBot or an older version of this one, so its memories didn't carry over.`,
       imported_confirmation: `**{nickname}** was imported. The details are posted in this channel.`,
       post_missing_permission: `Persona imported, but I could not post the public confirmation. Ask a server administrator to grant me {permission} in this channel.`,
       nickname_update_success: `Server nickname has been updated.`,
