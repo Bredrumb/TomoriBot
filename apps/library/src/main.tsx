@@ -276,7 +276,6 @@ export function App({ library, id }: { library: Awaited<ReturnType<typeof getLib
                   {favorites
                     ? inline(copy.favoritesHeading, <span>{copy.favoritesAccent}</span>)
                     : inline(copy.discoverHeading, <span>{copy.discoverAccent}</span>)}
-                  <span className="sparkles" aria-hidden="true" />
                 </h1>
                 <div className="search-row">
                   <div className="search-box">

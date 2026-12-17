@@ -353,17 +353,6 @@ nav button[aria-current]::after {
   display: flex;
   align-items: center;
 }
-.hero .shell::after {
-  content: "";
-  position: absolute;
-  inset: 0 0 0 68%;
-  background:
-    url("/glints.svg") no-repeat 4% 28% / 26px,
-    url("/glints.svg") no-repeat 87% 66% / 22px,
-    url("/glints.svg") no-repeat 49% 47% / 14px;
-  opacity: 0.69;
-  z-index: -1;
-}
 .hero-copy {
   width: min(65%, 875px);
   display: flex;
@@ -374,15 +363,6 @@ nav button[aria-current]::after {
   color: transparent;
   background: linear-gradient(100deg, #ff9589 12%, #ffb083);
   background-clip: text;
-}
-.sparkles {
-  display: inline-block;
-  vertical-align: top;
-  margin: 0 0 0 13px;
-  width: 0.87em;
-  height: 1em;
-  background: url("/glints.svg") center / contain no-repeat;
-  transform: rotate(9deg);
 }
 .search-row,
 .search-box {
@@ -626,10 +606,6 @@ footer {
   nav svg {
     height: 16px;
     width: 16px;
-  }
-  .sparkles {
-    margin-left: 6px;
-    width: 0.72em;
   }
   .brand {
     font-size: 21px;
