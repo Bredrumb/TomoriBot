@@ -23,11 +23,12 @@ import {
 import { useRouter } from "@tanstack/react-router";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Access, SignIn, Submissions } from "./account";
+import { type Curation, isCurated, parseCuratedOverrides } from "./curation";
 import { Details } from "./details";
 import { AppliedTags, Card, defaults, FilterPanel, type Filters, matches } from "./gallery";
 import { changeSession, type getLibrary, type SessionAction } from "./library";
 import { format, useCopy } from "./libraryCopy";
-import { demoCreator, type RestrictedRating } from "./model";
+import { demoCreator, type Persona, type RestrictedRating } from "./model";
 import { Dialog, Discord, inline, Tomori, toggle } from "./ui";
 
 const sections = [
@@ -45,13 +46,19 @@ const sorts = [
 type Section = (typeof sections)[number]["name"];
 type Sort = (typeof sorts)[number]["name"];
 
-function savedIds(key: string): string[] | null {
+const CURATED_OVERRIDES_KEY = "curatedOverrides";
+
+function savedValue(key: string): unknown {
   try {
-    const ids: unknown = JSON.parse(localStorage.getItem(key) ?? "null");
-    return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === "string") : null;
+    return JSON.parse(localStorage.getItem(key) ?? "null");
   } catch {
     return null;
   }
+}
+
+function savedIds(key: string): string[] | null {
+  const ids = savedValue(key);
+  return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === "string") : null;
 }
 
 export function App({ library, id }: { library: Awaited<ReturnType<typeof getLibrary>>; id?: string }) {
@@ -63,8 +70,7 @@ export function App({ library, id }: { library: Awaited<ReturnType<typeof getLib
   const [sort, setSort] = useState<Sort>("trending");
   const [list, setList] = useState(false);
   const [favoriteIds, setFavoriteIds] = useState<string[]>([]);
-  const [curatedIds, setCurated] = useState<string[] | null>(null);
-  const curated = curatedIds ?? personas.filter((p) => p.curated).map((p) => p.id);
+  const [curation, setCuration] = useState<Curation>(() => ({ legacyPicks: null, overrides: new Map() }));
   const [admin, setAdmin] = useState(false);
   const [light, setLight] = useState(false);
   const [query, setQuery] = useState("");
@@ -84,7 +90,10 @@ export function App({ library, id }: { library: Awaited<ReturnType<typeof getLib
 
   useLayoutEffect(() => {
     setFavoriteIds(savedIds("favorites") ?? []);
-    setCurated(savedIds("curated"));
+    setCuration({
+      legacyPicks: savedIds("curated"),
+      overrides: parseCuratedOverrides(savedValue(CURATED_OVERRIDES_KEY)),
+    });
     setLight(document.documentElement.dataset.theme === "light");
   }, []);
 
@@ -137,11 +146,12 @@ export function App({ library, id }: { library: Awaited<ReturnType<typeof getLib
     notify(next.includes(id) ? copy.addedFavorite : copy.removedFavorite);
   }
 
-  function curate(id: string) {
-    const next = toggle(curated, id);
-    setCurated(next);
-    localStorage.setItem("curated", JSON.stringify(next));
-    notify(next.includes(id) ? copy.addedPick : copy.removedPick);
+  function curate(person: Persona) {
+    const picked = !isCurated(person, curation);
+    const overrides = new Map(curation.overrides).set(person.id, picked);
+    setCuration({ ...curation, overrides });
+    localStorage.setItem(CURATED_OVERRIDES_KEY, JSON.stringify(Object.fromEntries(overrides)));
+    notify(picked ? copy.addedPick : copy.removedPick);
   }
 
   function open(next: string) {
@@ -173,7 +183,7 @@ export function App({ library, id }: { library: Awaited<ReturnType<typeof getLib
 
   const available = personas.filter((p) => !hidden.includes(p.id));
   const items = available.filter(
-    (p) => (!favorites || favoriteIds.includes(p.id)) && (sort !== "curated" || curated.includes(p.id)),
+    (p) => (!favorites || favoriteIds.includes(p.id)) && (sort !== "curated" || isCurated(p, curation)),
   );
   const results = items.filter((p) => matches(p, query, filters));
   if (sort === "mostDownloaded") results.sort((a, b) => b.downloads - a.downloads);
@@ -366,7 +376,7 @@ export function App({ library, id }: { library: Awaited<ReturnType<typeof getLib
                     <Card
                       key={p.id}
                       person={p}
-                      curated={curated.includes(p.id)}
+                      curated={isCurated(p, curation)}
                       open={() => open(p.id)}
                       saved={favoriteIds.includes(p.id)}
                       onSave={() => save(p.id)}
@@ -481,8 +491,8 @@ export function App({ library, id }: { library: Awaited<ReturnType<typeof getLib
         <Details
           key={current.id}
           person={current}
-          curated={curated.includes(current.id)}
-          onCurate={admin ? () => curate(current.id) : undefined}
+          curated={isCurated(current, curation)}
+          onCurate={admin ? () => curate(current) : undefined}
           close={() => open("")}
           saved={favoriteIds.includes(current.id)}
           onSave={() => save(current.id)}

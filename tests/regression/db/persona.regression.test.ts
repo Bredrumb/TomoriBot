@@ -15,7 +15,7 @@ import {
 } from "@/utils/db/repositories";
 import { splitSqlStatements } from "@/utils/db/sqlSplitter";
 import { FIXTURE_IDS, cleanupFixtures, insertFixtures, type FixtureRefs } from "./setup/fixtures";
-import { DB_TESTS_AVAILABLE, setupTestDb, testSql } from "./setup/testDb";
+import { DB_TESTS_AVAILABLE, executeTestSqlFile, setupTestDb, testSql } from "./setup/testDb";
 import { personaSpriteMessageRepository } from "@/utils/db/repositories/PersonaSpriteMessageRepository";
 import { log } from "@/utils/misc/logger";
 
@@ -36,6 +36,32 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Persona — regression", () => {
 
   afterAll(async () => {
     await cleanupFixtures(testSql);
+  });
+
+  it("allocates fresh lineage IDs above restored and retired IDs after schema replay", async () => {
+    const [sequence] = await testSql`SELECT last_value FROM persona_lineage_id_seq`;
+    const restoredLineageId = Number(sequence.last_value) + 1;
+    const restored = await personaRepository.createAlterPersona({
+      serverId: refs.serverId,
+      nickname: "_rt_restored_lineage",
+      attributes: [],
+      sampleDialoguesIn: [],
+      sampleDialoguesOut: [],
+      personaLineageId: restoredLineageId,
+    });
+    if (!restored?.persona_id) throw new Error("Expected a restored alter persona");
+    try {
+      await executeTestSqlFile("src/db/schema.sql");
+      const [allocated] = await testSql`SELECT nextval('persona_lineage_id_seq') AS lineage_id`;
+      expect(Number(allocated.lineage_id)).toBeGreaterThan(restoredLineageId);
+
+      expect(await personaRepository.removePersona(restored.persona_id)).toBe(true);
+      await executeTestSqlFile("src/db/schema.sql");
+      const [next] = await testSql`SELECT nextval('persona_lineage_id_seq') AS lineage_id`;
+      expect(Number(next.lineage_id)).toBeGreaterThan(Number(allocated.lineage_id));
+    } finally {
+      await testSql`DELETE FROM personas WHERE persona_id = ${restored.persona_id}`;
+    }
   });
 
   it("replaces bundle sprites and reference atomically and rolls them back when a staged voice disappears", async () => {

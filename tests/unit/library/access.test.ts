@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import { anonymous, canView, publicPreview, type Session } from "../../../apps/library/src/access";
+import { type Curation, isCurated, parseCuratedOverrides } from "../../../apps/library/src/curation";
 import type { Persona } from "../../../apps/library/src/model";
 
 const juno: Persona = {
@@ -17,6 +18,35 @@ const juno: Persona = {
 
 const signedIn: Session = { ...anonymous, contributor: juno.creator };
 const confirmed: Session = { ...signedIn, confirmed: true };
+
+test("curation changes apply alongside default picks that become visible later", () => {
+  const publicPick = { ...juno, id: "bau", curated: true };
+  const restrictedPick = { ...juno, id: "mirri", curated: true, rating: "NSFW" } satisfies Persona;
+  const catalog = [juno, publicPick, restrictedPick];
+  const initial: Curation = { legacyPicks: null, overrides: new Map() };
+  const visible = catalog.filter((person) => canView(person, confirmed));
+  expect(visible.filter((person) => isCurated(person, initial))).toEqual([publicPick]);
+
+  const reloaded: Curation = {
+    legacyPicks: null,
+    overrides: parseCuratedOverrides({ [juno.id]: true, [publicPick.id]: false }),
+  };
+  const allowed: Session = { ...confirmed, ratings: ["NSFW"] };
+  expect(catalog.filter((person) => canView(person, allowed) && isCurated(person, reloaded))).toEqual([
+    juno,
+    restrictedPick,
+  ]);
+});
+
+test("older saved Curated lists retain their picks and removals", () => {
+  const defaultPick = { ...juno, id: "bau", curated: true };
+  const saved: Curation = { legacyPicks: [juno.id], overrides: new Map() };
+  expect(isCurated(juno, saved)).toBe(true);
+  expect(isCurated(defaultPick, saved)).toBe(false);
+
+  const changed = { ...saved, overrides: parseCuratedOverrides({ [defaultPick.id]: true }) };
+  expect(isCurated(defaultPick, changed)).toBe(true);
+});
 
 test("each restricted rating requires sign-in, confirmation and its own opt-in", () => {
   expect(canView(juno, anonymous)).toBe(true);

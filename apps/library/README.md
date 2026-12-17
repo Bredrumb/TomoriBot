@@ -12,7 +12,7 @@ Run `bun run lint` and `bun run test tests/unit/library/access.test.ts` from the
 
 - Press `/` to search. Combine tags and filters, change the sort order or choose `Random`. Use the left and right arrows to browse matching cards in the detail view.
 - Open [a sample persona](http://127.0.0.1:5173/persona/temari) and choose `Copy link`. The server renders the details and preview tags. Only public SFW listings have a personalized link preview.
-- Choose `Sign in with Discord`, then `Preview as admin`. Open a persona and select `Add to Curated` or `Remove from Curated`. A gold star marks each pick. Picks, favorites and the theme stay in this browser, including picks and favorites hidden by content settings.
+- Choose `Sign in with Discord`, then `Preview as admin`. Open a persona and select `Add to Curated` or `Remove from Curated`. A gold star marks each pick. Your additions, removals, favorites and theme stay in this browser. When you re-enable a content rating, Curated shows its default picks with your changes applied. A browser with an older saved Curated list starts with those picks.
 - Open `My submissions` to review a private sample and publish or withdraw a snapshot. These changes affect only this tab and reset on refresh. Reports stay in the tab too.
 - Select a locked rating to try the simulated sign-in and adult confirmation. NSFW and NSFL start off and require separate opt-ins. Sign-in, confirmation and both choices survive refresh in an HTTP-only browser session cookie. Signing out clears them.
 - `Download as…` creates a text-only TomoriBot or SillyTavern V2 JSON sample in the browser. These files omit artwork, memories, lineage IDs and proofs. TomoriBot treats greetings as sample dialogue and reads content ratings from the native format.
