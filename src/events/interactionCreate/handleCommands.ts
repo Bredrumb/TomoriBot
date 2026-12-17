@@ -142,8 +142,6 @@ async function ensureCommandsLoaded(): Promise<LoadedCommandMaps | null> {
   cooldownMap = loadedData.cooldownMap;
   autocompleteMap = loadedData.autocompleteMap;
 
-  // No command module exports a cooldown today, so the loader map arrives empty and the
-  // module-level defaults are the only source of per-root durations.
   if (cooldownMap.size === 0) {
     for (const [category, duration] of COOLDOWN_MAP.entries()) {
       cooldownMap.set(category, duration);

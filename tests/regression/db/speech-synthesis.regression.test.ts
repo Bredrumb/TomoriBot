@@ -1013,6 +1013,55 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted speech synthesis lifecycle and fall
     }
   });
 
+  it("uses the personal description when a server ElevenLabs or custom clone loses its sample file", async () => {
+    await useElevenLabsServerFallback();
+    await setHostedSpeechSelection(personalScope(), null, "clone");
+    const endpoint = await llmProviderRepo.upsertCustomEndpoint({
+      serverId: refs.serverId,
+      label: "Synthetic Clone",
+      capability: "speech",
+      apiStyle: "tts-clone",
+      endpointUrl: CUSTOM_SPEECH_URL,
+      requiresAuth: false,
+      extraConfig: { voice_mode: "clone" },
+    });
+    if (!endpoint?.custom_endpoint_id) throw new Error("Missing Clone target");
+    const [sample] = await testSql`
+      INSERT INTO voice_samples (server_id, name, file_path, duration_ms)
+      VALUES (${refs.serverId}, 'Synthetic sample', 'missing.wav', 200) RETURNING sample_id
+    `;
+    try {
+      await testSql`UPDATE persona_voice_configs SET speech_voice_sample_id = ${sample.sample_id}, speech_voice_id = NULL, voice_source_priority = 'clone' WHERE persona_id = ${refs.personaId}`;
+      const route = routing();
+      route.persona = {
+        ...route.persona,
+        speech_voice_id: null,
+        speech_voice_sample_id: sample.sample_id,
+        voice_source_priority: "clone",
+      };
+      for (const provider of ["elevenlabs", "tts-clone"]) {
+        if (provider === "tts-clone")
+          expect(await setSpeechEndpointSelection(refs.serverId, endpoint.custom_endpoint_id, "clone")).toBe(true);
+        const target = (await resolveSpeechTargets(refs.serverId, refs.userId)).clone;
+        if (!target) throw new Error("Missing clone target");
+        const result = await synthesizeVoiceMessage({
+          target,
+          endpoint: target.endpoint,
+          endpointApiKey: target.apiKey,
+          script: "Hello",
+          source: { kind: "clone", voiceSampleId: sample.sample_id },
+          routing: route,
+        });
+        expect(result).toMatchObject({ success: true, effectiveSource: "design", usedSourceFallback: true });
+        expect(result.attempts?.[0]).toMatchObject({ provider, errorKind: "voice_sample_unavailable" });
+        expect(result.attempts?.at(-1)?.owner.kind).toBe("personal");
+      }
+      expect(requests.some(({ url }) => url.includes("elevenlabs") || url.startsWith(CUSTOM_SPEECH_URL))).toBe(false);
+    } finally {
+      await deleteVoiceSample(sample.sample_id);
+    }
+  });
+
   it("shares ElevenLabs clones by sample and credential and retires them with the sample or key", async () => {
     await useElevenLabsServerFallback();
     await registerPersonalElevenLabs("synthetic-personal-ivc");

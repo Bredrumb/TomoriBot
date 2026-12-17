@@ -5,7 +5,7 @@ import {
 } from "@/modules/lorebooks/db/types";
 
 import { z } from "zod";
-import { MAX_VOICE_DESIGN_PROMPT_LENGTH } from "@/constants/speech";
+import { DEFAULT_VOICE_SOURCE_PRIORITY, MAX_VOICE_DESIGN_PROMPT_LENGTH } from "@/constants/speech";
 import {
   naturalNudgeInterestsSchema,
   naturalNudgeTalkativenessSchema,
@@ -129,7 +129,7 @@ export const presetExportDataSchema = z.object({
   trigger_words: z.array(z.string().max(PRESET_MAX_STRING_LENGTH)).max(PRESET_MAX_TRIGGER_WORDS),
   persona_prompt: z.string().max(PRESET_MAX_PERSONA_PROMPT_LENGTH).nullable().optional(),
   speech_voice_design_prompt: z.string().max(MAX_VOICE_DESIGN_PROMPT_LENGTH).nullable().optional(),
-  voice_source_priority: z.enum(["design", "clone"]).default("design"),
+  voice_source_priority: z.enum(["design", "clone"]).default(DEFAULT_VOICE_SOURCE_PRIORITY),
   naming_config: personaNamingConfigSchema.default(EMPTY_PERSONA_NAMING_CONFIG),
   persona_lineage_id: z
     .preprocess((value) => {

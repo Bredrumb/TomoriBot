@@ -132,7 +132,7 @@ export class AnthropicToolAdapter implements MCPCapableToolAdapter {
                   description: declaration.description,
                 };
 
-                // Anthropic requires `input_schema` on every tool, so fall back to an empty object schema
+                // Anthropic rejects a tool without `input_schema`.
                 if ("parametersJsonSchema" in declaration) {
                   anthropicDeclaration.input_schema = declaration.parametersJsonSchema;
                 } else if ("parameters" in declaration) {

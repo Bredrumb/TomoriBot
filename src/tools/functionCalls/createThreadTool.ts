@@ -156,7 +156,7 @@ async function resolveTargetChannel(
 export class CreateThreadTool extends BaseTool {
   name = "create_thread";
   description =
-    "Create a public thread and send its first message as the active persona. Every new thread requires a separate, explicit user request.";
+    "Create a public thread and send its first message as yourself. Every new thread requires a separate, explicit user request.";
   category = "discord" as const;
   requiresFeatureFlag = "thread_creation";
 
@@ -430,10 +430,10 @@ export class CreateThreadTool extends BaseTool {
       if (!personaWebhook.webhook) {
         return {
           success: false,
-          error: `I could not get a webhook for channel \`${targetChannel.name}\` to send as the active persona.`,
+          error: `Could not get a webhook for channel \`${targetChannel.name}\` to post as you.`,
           data: {
             status: "create_thread_failed_webhook_unavailable",
-            reason: "Active persona identity requires a webhook in the target channel.",
+            reason: "Posting as you requires a webhook in the target channel.",
           },
         };
       }

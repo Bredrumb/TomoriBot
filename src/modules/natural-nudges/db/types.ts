@@ -358,7 +358,7 @@ export const personaScopeRowSchema = z.object({
   persona_ids: z.preprocess(parseJsonbText, z.array(z.number().int()).min(1)),
 });
 
-// Absent map keys leave the idle nudge open to every persona, so present keys restrict it to those persona IDs.
+// Key presence is the sentinel: a missing key opens the idle nudge to every persona, and a present key restricts it.
 export type IdleNudgePersonaScopes = ReadonlyMap<string, readonly number[]>;
 
 // Scope uses null to mean all current and future personas, because an explicit ID array would exclude personas

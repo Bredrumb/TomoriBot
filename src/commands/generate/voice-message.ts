@@ -6,9 +6,6 @@ import {
   replyGenerationModelUnavailable,
 } from "@/utils/discord/autocomplete/generationModelAutocomplete";
 import { GenerationModelUnavailableError } from "@/utils/provider/generationModels";
-// Ad-hoc sample and design overrides stay ephemeral and never write to persona_voice_configs or voice_samples, so
-// test runs do not alter saved voices.
-
 import { MAX_VOICE_DESIGN_PROMPT_LENGTH } from "@/constants/speech";
 import {
   EmbedBuilder,
@@ -442,6 +439,8 @@ export async function execute(
     modelSelection,
     Boolean(persona.speech_voice_id),
   );
+  // Ad-hoc sample and design overrides stay ephemeral and never write to persona_voice_configs or voice_samples, so
+  // test runs do not alter saved voices.
   const uploadAttachment = interaction.options.getAttachment("voice_sample");
   if (uploadAttachment) {
     // Metadata-only validation: MIME and byte size, no network, so the 3-second pre-modal
@@ -848,11 +847,13 @@ export async function execute(
             descriptionKey:
               synthesisResult.errorKind === "output_too_large"
                 ? "commands.generate.voice-message.output_too_large_description"
-                : synthesisResult.errorKind === "reference_transcript_required"
-                  ? "commands.generate.voice-message.breeze_transcript_required_description"
-                  : isElevenLabsVoiceFailure(synthesisResult.errorKind)
-                    ? elevenLabsVoiceErrorKey(synthesisResult.errorKind)
-                    : "commands.generate.voice-message.synthesis_failed_description",
+                : synthesisResult.errorKind === "voice_sample_unavailable"
+                  ? "genai.tool_failure.voice_sample_unavailable"
+                  : synthesisResult.errorKind === "reference_transcript_required"
+                    ? "commands.generate.voice-message.breeze_transcript_required_description"
+                    : isElevenLabsVoiceFailure(synthesisResult.errorKind)
+                      ? elevenLabsVoiceErrorKey(synthesisResult.errorKind)
+                      : "commands.generate.voice-message.synthesis_failed_description",
             descriptionVars: { error: synthesisResult.details ?? "unknown error" },
             color: ColorCode.ERROR,
             tipKeys: await recoveryTips(
@@ -925,7 +926,9 @@ export async function execute(
   const sourceDisplayText = resolveSourceDisplayText({
     locale,
     candidate:
-      synthesisResult.usedServerFallback && !sourceIsExplicit && synthesisResult.effectiveSource
+      (synthesisResult.usedServerFallback || synthesisResult.usedSourceFallback) &&
+      !sourceIsExplicit &&
+      synthesisResult.effectiveSource
         ? synthesisResult.effectiveSource === "design"
           ? { id: "persona-design", shape: "design", designPrompt: freshPersona?.speech_voice_design_prompt ?? "" }
           : synthesisResult.effectiveSource === "clone"
@@ -956,14 +959,19 @@ export async function execute(
     })
     .addFields({
       name: localizer(locale, "commands.generate.voice-message.success_routing_field"),
-      value: localizer(
-        locale,
-        synthesisResult.usedServerFallback
-          ? "commands.generate.voice-message.routing_server_fallback"
-          : synthesisResult.attempts?.at(-1)?.owner.kind === "personal"
-            ? "commands.generate.voice-message.routing_personal"
-            : "commands.generate.voice-message.routing_server",
-      ),
+      value: [
+        localizer(
+          locale,
+          synthesisResult.usedServerFallback
+            ? "commands.generate.voice-message.routing_server_fallback"
+            : synthesisResult.attempts?.at(-1)?.owner.kind === "personal"
+              ? "commands.generate.voice-message.routing_personal"
+              : "commands.generate.voice-message.routing_server",
+        ),
+        ...(synthesisResult.usedSourceFallback
+          ? [localizer(locale, "commands.generate.voice-message.routing_source_fallback")]
+          : []),
+      ].join("\n"),
     })
     .setColor(ColorCode.SUCCESS);
 

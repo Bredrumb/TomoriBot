@@ -23,7 +23,7 @@ The canonical preset catalog stores character definitions keyed by `(preset_line
 When a server adopts an official preset via `/setup` or `/persona default`, the database creates a pointer persona with `personas.is_pointer = true`:
 
 - **Live content resolution**: Runtime state loading resolves prompt text, attributes, public attribute flags, and sample dialogues directly from `persona_presets`.
-- **Trigger deduplication**: Trigger words normally resolve live from `persona_presets` and pass through `applyTriggerWordOwnership()` to prevent collisions on shared keywords (see [Multi-Persona System](/architecture/subsystems/multi-persona/)). Resynced pointers keep their local trigger words and naming habits through `persona_configs.preserve_preset_identity`.
+- **Trigger deduplication**: Trigger words normally resolve live from `persona_presets` and pass through `applyTriggerWordOwnership()` to prevent collisions on shared keywords (see [Multi-Persona System](/architecture/subsystems/multi-persona/)). Resynced pointers, and pointers created by `/persona default` with its `triggers` option, keep their local trigger words and naming habits through `persona_configs.preserve_preset_identity`. Adding an alter (`/persona default`, `/persona import`, or Import Now) is refused when every trigger it would use already belongs to another persona.
 - **Natural Nudges defaults**: Talkativeness, interests, and authored idle nudges resolve live from `persona_presets` until the persona has its own `persona_natural_nudge_configs` row. Editing them on the Nudges page writes that row without forking the pointer, which makes `Resync with Preset` available to delete just that row. The first idle nudge content edit copies the whole preset list into the row; switching an entry on or off only records local availability and copies nothing. `Restore Preset Nudges` returns just the list to live resolution. Materializing copies the preset values into the row, and re-pointing deletes it. See [Natural Nudges](/architecture/subsystems/natural-nudges/#pointer-personas).
 - **Lineage separation**: `preset_lineage_id` identifies the official preset row, while `persona_lineage_id` scopes server memories, personal memories, and conditioning history. Applying a preset stamps `persona_lineage_id` with the preset lineage, but memory updates never fork the pointer.
 
@@ -119,8 +119,8 @@ The first local edit to prompt text, attributes, sprites, naming, or the Gemini 
   export succeeds. An input without an assistant reply fails validation.
 - **Import**: Re-establishes a live preset pointer only when attributes, public flags, dialogues, triggers, and prompt text exactly match the seeded preset and the card's idle nudge list, when it has one, equals the preset's. Deviations produce independent materialized copies. Importing an authored voice description also
   materializes the persona; older cards without it keep their pointer behavior. Main and alter
-  imports restore the description and priority, defaulting missing priority to Design, and need a
-  new reference assignment for Clone. Main imports retire previous Gemini bindings even when the
+  imports restore the description and priority. Cards without a priority default to Clone, which
+  requires a new reference assignment. Main imports retire previous Gemini bindings even when the
   imported description matches, so the imported persona creates its own identity lazily. Retired
   IDs stay pending for cleanup with the original credentials. Importing a card does not activate a
   speech provider or change the workspace's Design and Clone targets.

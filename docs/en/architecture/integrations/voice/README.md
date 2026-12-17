@@ -32,8 +32,8 @@ Join gives first-use preparation its own deadline and restores the speech deadli
 Other Zonos connections register the sample in a private session and store
 the session and speaker IDs in `zonos_sample_speakers`. If Zonos loses that speaker, TomoriBot registers it again.
 One-off uploads go directly to synthesis.
-Hosted synthesis adapters support OpenRouter Fish cloning, ElevenLabs cloning, OpenRouter Seed Audio
-Voice Design, direct Gemini Voice Design, and standard Vertex Voice Design with a `global` location.
+Hosted synthesis supports OpenRouter cloning and prompt-based Voice Design, ElevenLabs cloning,
+direct Gemini Voice Design, and standard Vertex Voice Design with a `global` location.
 Hosted transcription adapters support OpenRouter `/audio/transcriptions`, ElevenLabs Scribe, the
 Gemini Interactions API, and Vertex `generateContent` with a `global` location. Vertex Express has no admitted voice
 lifecycle transport.
@@ -586,8 +586,8 @@ direction field, so its models offer no clone instructions.
 Server speech routing stores an independent Design target and Clone target in `server_speech_configs`.
 Each mode selects either a custom endpoint or a hosted `speech_models` row; database validation
 rejects selecting both. Design accepts local `voice-design` or `auto` endpoints, registered Gemini
-Design models, and admitted OpenRouter Design models. Clone accepts local `clone` or `auto` endpoints,
-ElevenLabs models, and admitted Fish models. Hosted rows are never `auto`, so a hosted selection fills one slot.
+Design models, and OpenRouter Design models. Clone accepts local `clone` or `auto` endpoints,
+ElevenLabs models, and OpenRouter Clone models. Hosted rows are never `auto`, so a hosted selection fills one slot.
 Transcription continues to use `is_default`.
 
 `speechEndpointResolver.ts` returns a discriminated hosted-model or custom-endpoint target with its
@@ -611,7 +611,7 @@ default for each mode, using matching saved credentials. Google and Vertex repla
 OpenRouter's Design default is additive: it fills Design only when the owner has no Design target, so
 adding or re-keying OpenRouter never replaces a Gemini or Vertex design. Each mode is written in its own transaction, so a Design failure
 after a successful Clone leaves Clone set; retrying is idempotent. Schema upgrades preserve existing
-targets, so an existing OpenRouter owner's empty Design slot stays empty until they select Seed or
+targets, so an existing OpenRouter owner's empty Design slot stays empty until they select a Design model or
 add the OpenRouter key again, which reruns the defaults and fills it.
 Credentials saved before hosted speech existed receive the same defaults once, for each server and
 user with no speech target, registered speech endpoint, or personal speech assignment; each mode
@@ -623,9 +623,9 @@ selections, and endpoint or connection deletion clears its references. The migra
 former default by `updated_at DESC, custom_endpoint_id DESC` and fills only its supported slots.
 
 Both generation callers resolve saved sources against selected custom or hosted targets before synthesis.
-A persona's `voice_source_priority` defaults to Design; if that saved source or its matching target
-is unavailable, the other usable pair wins. Existing Auto personas with a sample and no
-`VoiceDesign` marker migrate to Clone priority. Voice names are display text.
+A persona's `voice_source_priority` defaults to Clone. If the preferred source or its matching target
+is unavailable, the other usable pair wins. After an automatic clone fails with an unreadable sample
+or a retryable provider error, the dispatcher can try the saved description once. Voice names are display text.
 
 The command puts an uploaded reference first, then a typed description, then saved sources in persona
 priority order. Its source selection applies only to that invocation. Submission rechecks the target
@@ -635,7 +635,7 @@ resolved key and usage context. Managed synthesis revalidates the admitted payer
 option's credential callback immediately before provider work. Tool assembly records the selected
 source and target identity in the turn context; execution checks them against fresh selections and
 persona state before synthesis. Delivery direction and expressiveness apply
-to the selected target. Neither caller retries synthesis through the other slot after a failure.
+to the selected target. An explicit source or model prevents switching to the description.
 
 Persona > Voice keeps both source sections and priority controls available without an active target.
 The workspace exposes this page to server managers and the DM owner; non-manager guild views omit it.
@@ -702,18 +702,21 @@ smaller destination attachment limit. Reference audio uses the existing sample d
 conversion owners, with byte limits checked again after conversion. Oversized references are rejected
 without trimming. These limits do not establish a monetary cap.
 
-OpenRouter Clone requests inline reference bytes and MP3 output. Seed interprets `input` instead of
-reading it aloud and ignores `instructions`, so an OpenRouter Design request sends one composed prompt,
-`Speaker (<description>) says, <direction>: "<script>"`, with inner double quotes turned into single
-quotes. `openrouterSpeechModels.ts` records each admitted model's request shape, Fish's bracket-tag
-script markup (other hosted models take plain scripts), Seed's
-2,048-character prompt ceiling (shared by the description, direction, and script), and a
-1,100-character script ceiling measured against OpenRouter's 120-second audio cap, which it enforces
-with a 400 before generating. Either overflow fails before any request as `script_too_long`, which shows a dedicated notice and does not start server
-fallback. Seed keeps no remote voice, so it samples the voice again for every message and never writes
-`speech_voice_bindings`. Selecting an OpenRouter model rechecks the live catalogue; Clone also requires
-an endpoint with `supports_voice_cloning`, while Design checks presence only because no endpoint flag
-describes text-prompted design. Gemini and Vertex requests keep the voice description, spoken text, and
+Selecting an OpenRouter speech model rechecks the live speech catalogue. Clone also requires an
+endpoint with `supports_voice_cloning`. No flag identifies text-prompted design, so Design checks
+catalogue membership only. The built-in specifications in `openrouterSpeechModels.ts` take precedence
+over registrations. For other models the owner chooses the mode and, for Clone, plain or bracket-tag
+scripts. The same choice drives the voice tool's script format and the synthesis adapter.
+
+OpenRouter Clone sends the script in `input`, direction in `instructions`, and the reference WAV
+and optional transcript in `input_references`. Design sends one prompt in `input`,
+`Speaker (<description>) says, <direction>: "<script>"`, replacing inner double quotes with single
+quotes. Seed Audio 1.0 accepts a 2,048-character prompt with up to 1,100 script characters to stay
+within its 120-second audio cap. Qwen Next and registered Design models share a 1,100-character
+limit across the entire prompt. Overflow fails locally as `script_too_long`. Neither built-in Design
+model keeps a remote voice, so each message generates a fresh voice without a `speech_voice_bindings` row.
+
+Gemini and Vertex requests keep the voice description, spoken text, and
 direction separate and validate WAV output. Response reads are bounded
 before JSON/base64 allocation. Audio validation rejects empty, malformed, truncated, wrong-MIME, and
 oversized output. Gemini and Vertex synthesis report size-limit failures separately from malformed audio.
@@ -724,9 +727,11 @@ provider work already accepted.
 A request's `routing` context identifies the triggering user and whether its source was explicit.
 After a qualifying personal provider failure, the dispatcher may resolve fresh server targets once.
 The user's `personal_server_fallback_enabled` setting and the server's BYOK restriction both apply.
-Saved persona sources are resolved again against server targets in persona priority order; an explicit
-source stays fixed and requires a compatible target. Invalid input, cancellation, and successful
-synthesis do not start fallback. Delivery runs after synthesis and cannot initiate another generation.
+The dispatcher tries a compatible server source before falling back from a failed sample to the
+description. A missing or unreadable sample skips a second clone attempt. Description fallback
+prefers the personal Design target when available and respects server routing restrictions.
+Each provider call can incur a separate charge. Invalid input and cancellation stop retries.
+Delivery runs after synthesis and cannot initiate another generation.
 
 Results retain provider, model, credential scope, and operation usage for every attempt, including a
 failed personal attempt before server fallback. Creation and synthesis usage remain separate.
@@ -737,7 +742,7 @@ stays reserved until that lookup reports the cost and records usage. A lookup th
 a retained warning and leaves the cost unknown. The dispatcher reports synthesis success
 independently of Discord delivery. The command and tool own delivery and `audio_generated` metrics for their connected
 custom and hosted paths. Command receipts and tool results report the final source and target label,
-including server fallback: a custom endpoint's label or a hosted model's codename.
+including a switch to the server or to the persona's description.
 
 The dispatcher reports every failed hosted or ElevenLabs attempt through `reportProviderFailure`, so a
 failed personal attempt and its server fallback each produce a record. Provider 400 and 422 responses,

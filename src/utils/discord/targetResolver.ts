@@ -898,7 +898,7 @@ export async function resolveChannelTarget(
     if (fromGuild && isGuildTextTarget(fromGuild) && "guildId" in fromGuild && fromGuild.guildId === guild.id) {
       return fromGuild as GuildTextBasedChannel;
     }
-    // guild.channels.fetch does not return threads, so fall back to active thread list
+    // Threads need the active-thread lookup because guild.channels.fetch does not return them.
     const activeThreads = await getActiveThreadTargets(guild);
     return activeThreads.find((t) => t.id === id) ?? null;
   };

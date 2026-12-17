@@ -75,6 +75,8 @@ export default {
       references_too_large:
         "選んだ画像のサイズが上限を超えています。参照画像の枚数を減らすか、より小さな画像をお試しください。",
       reference_limit: "参照画像は{count}枚まで指定できます。",
+      nai_identity_blend:
+        "NovelAIは異なる人物のキャラクター参照を1人の人物に混ぜ合わせます。キャラクター参照は1人分だけにし、他の人物はcharactersでタグを使って描写してください。",
       notice_mask: "マスク：`{target}`",
       quota_exceeded_generic: `画像生成クォータを超過しました。`,
       user_quota_exceeded: `日次画像生成クォータに達しました。{reset_info}`,

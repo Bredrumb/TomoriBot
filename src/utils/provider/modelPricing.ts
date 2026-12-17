@@ -32,9 +32,9 @@ export function formatUsdRate(value: number): string {
   return `$${value.toFixed(2)}`;
 }
 
-// Token and character units are priced per million: other units are priced per single unit.
+// Token and byte units are priced per million: other units are priced per single unit.
 /** @public Release-only `src/modules/supporter-billing/discord/modelCosts.ts` imports this. */
-export type MediaPriceUnit = "image" | "image_token" | "video_second" | "video_token" | "character" | "audio_second";
+export type MediaPriceUnit = "image" | "image_token" | "video_second" | "video_token" | "byte" | "audio_second";
 
 export interface MediaRate {
   unit: MediaPriceUnit;
@@ -48,7 +48,7 @@ const MEDIA_RATE_KEYS: Record<MediaPriceUnit, string> = {
   image_token: "commands.providers.model_price_image_tokens",
   video_second: "commands.providers.model_price_per_video_second",
   video_token: "commands.providers.model_price_video_tokens",
-  character: "commands.providers.model_price_characters",
+  byte: "commands.providers.model_price_bytes",
   audio_second: "commands.providers.model_price_per_audio_second",
 };
 

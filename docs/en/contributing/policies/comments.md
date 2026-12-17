@@ -46,6 +46,9 @@ When unsure, omit the comment and make the name, type, or function boundary carr
 - Diff narration on a new guard, helper, or field, or copies of one domain rule across call sites.
   Put why a change happened in the commit message, and keep shared rationale on the shared helper.
 - Extra clauses added to an existing comment to cover new branches.
+- Narration joined by a reason word: `// Probe failed, so use the default` inside a `catch` that
+  returns the default. One half restates the branch condition and the other its body.
+- A branch-level copy of the enclosing function's rationale. The header comment already covers it.
 
 Keep each comment to one sentence with no semicolon-joined clauses. A new comment may wrap over two
 lines.
@@ -84,7 +87,9 @@ names the relationship between the two halves:
 | Term and definition | Colon | `` `large-v3`: ~4-5 GB VRAM `` |
 | Numeric range | Plain hyphen | `1-5 minutes` |
 
-If none fits, the sentence is doing two things; split it. Japanese text uses `：`, `。`, and `（）`.
+If none fits, the sentence is doing two things; split it. A replacement `, so` must join a real
+cause to its effect: when it joins a condition to the action that follows, delete the comment or
+keep only the cause. Japanese text uses `：`, `。`, and `（）`.
 A dash that is data stays: a CLI flag (`--no-build-isolation`), Discord's `-# ` marker, a URL, or
 quoted output from another system.
 
@@ -137,6 +142,11 @@ that the full report stays readable in one sitting. When it stops being readable
 delete rationale to shrink the count.
 
 ## Working through findings
+
+The heuristic rules only prove that a comment contains a reason word, so a passing audit is not a
+keep verdict. To judge a comment, name the fact a reader would lose without it. Delete it when an
+identifier, a nearby log or error string, the function's header comment, or the control flow already
+states that fact.
 
 Treat a finding as a prompt to review. For each one, read the whole block and
 the code it describes. Remove it only when the code already says everything in it; otherwise rewrite

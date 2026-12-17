@@ -192,8 +192,15 @@ OpenCode Go (`https://opencode.ai/zen/go/v1`) 和OpenCode Zen (`https://opencode
 | Google Gemini | 語音設計 | ✅ |
 | Vertex AI（標準、全域） | 語音設計 | ✅ |
 | OpenRouter Fish | 語音複製 | 否 |
-| OpenRouter Seed Audio | 語音設計 | 否 |
+| OpenRouter Seed Audio、Qwen-Audio-3.1-TTS Next | 語音設計 | 否 |
 | OpenRouter 轉錄模型 | 否 | ✅ |
+
+OpenRouter的語音設計預設使用Seed Audio 1.0。若要新增其他模型，請在`/providers`或`/personal providers`中開啟OpenRouter，選擇`+ 新增語音模型`，再輸入OpenRouter語音模型目錄中列出的完整模型ID。儲存後，你選擇的模式就會使用這個模型。
+
+- 若模型接受參考音訊，請選擇`語音複製`。若模型看得懂`[laughs]`這類提示，請選擇`方括號標籤`，否則請選擇`純文字`。
+- 若模型接受一段包含語音描述、語氣指示和台詞的提示詞，請選擇`語音設計`。需要指定預設語音的模型可能會把描述也念出來。使用Qwen Next或自行新增的模型時，整段提示詞最多可輸入1,100個字元。
+
+內建模型各有自己的腳本標記格式，且只能使用表中列出的模式。
 
 本機語音引擎包含在[自架](/zh-TW/self-hosting/) 中。內建的網路搜尋和URL讀取，請參閱[工具和擴充功能](/features/capabilities/tools-and-extensions/web-search/)。
 

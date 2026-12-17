@@ -71,6 +71,7 @@ export default {
       invalid_reference: `I couldn't use the requested image. Check the name, source, media ID and image number.`,
       references_too_large: `The selected images exceed the size limit. Try fewer or smaller references.`,
       reference_limit: `Use up to {count} image references.`,
+      nai_identity_blend: `NovelAI blends character references from different people into one person. Keep the character reference for one person and describe the others with tags in characters.`,
       notice_mask: `Mask: \`{target}\``,
       quota_exceeded_generic: `Image generation quota has been exceeded.`,
       user_quota_exceeded: `You have reached your daily image generation quota. {reset_info}`,

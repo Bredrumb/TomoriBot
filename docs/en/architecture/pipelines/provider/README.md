@@ -23,8 +23,8 @@ adapter to request "large-v3-turbo".
 
 ## Optional Decision capability
 
-`SupportsDecisions` extends the optional capability map and resolver. `OpenrouterProvider` and
-`CustomProvider` own its implementations; other providers remain unsupported.
+`SupportsDecisions` extends the optional capability map and resolver. `GoogleProvider`,
+`OpenrouterProvider`, and `CustomProvider` implement it.
 `loadDecisionModelsForScope(scope)` in `providerFeatureExecutors.ts` supplies model menus and execution
 validation with `DecisionModelOption` records. Managed options must pass availability and their
 `selection.validateModel` entitlement check; availability alone does not admit a model. The repository
@@ -73,9 +73,11 @@ byte count must fit its documented input-token ceiling. This conservative admiss
 otherwise fitting requests and never truncates evidence. Custom calls retain the SSRF gate and pinned
 fetch. Discovery checks explicit Decision output modality, finite prices, and documented input limits.
 Google and OpenRouter receive global seeds; seeding does not select a model or activate a drafting gate.
-Google defaults to `gemini-decision-1` with a 262,144-token input limit and paid-tier input pricing
-of $0.10 per million tokens. Its response omits the model ID and reports `total_input_tokens`,
-`total_output_tokens` (always zero), and `total_tokens`; the adapter retains the requested model ID.
+The Gemini Developer API defaults to `gemini-decision-2` in TomoriBot. The model has a 262,144-token
+input limit, a free tier, and a paid rate of $0.10 per million input tokens. Servers with a saved
+`gemini-decision-1` selection continue to use it. Google reports `total_input_tokens`,
+`total_output_tokens` (always zero), and `total_tokens`. The adapter retains the requested model ID
+because the response omits it.
 Google safety blocks arrive as HTTP 400 with a typed safety code and return `refused`.
 
 INFO traces contain protocol, numeric model/registration identities, correlation, counts, elapsed

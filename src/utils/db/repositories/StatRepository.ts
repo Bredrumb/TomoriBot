@@ -578,7 +578,7 @@ class StatRepository implements IRepository<null> {
   // Catalog rows stay space-joined to match stat_counters.metric_key, because Grafana LEFT JOINs here to report
   // unused commands.
   async syncCommandCatalog(entries: { commandName: string; category: string }[]): Promise<void> {
-    // Never prune against an empty set, so a failed load must not empty the catalog.
+    // Empty entries mean a failed command load, which must not prune the catalog.
     if (entries.length === 0) {
       log.warn("StatRepository.syncCommandCatalog: received no commands, leaving catalog untouched");
       return;

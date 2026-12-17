@@ -1,3 +1,4 @@
+import { DEFAULT_VOICE_SOURCE_PRIORITY } from "@/constants/speech";
 import { RESPONSE_REVIEW_ITEM_VALUES, DEFAULT_RESPONSE_REVIEW_ITEMS } from "@/constants/responseReview";
 import { getDiscordTextLength } from "@/utils/text/discordTextLimits";
 import { StickerFormatType } from "discord.js";
@@ -146,7 +147,7 @@ const personaScopedConfigStateSchema = z.object({
   speech_voice_name: z.string().nullable().optional(),
   gemini_live_voice_name: z.string().nullable().optional(),
   speech_voice_design_prompt: z.string().nullable().optional(),
-  voice_source_priority: z.enum(["design", "clone"]).default("design"),
+  voice_source_priority: z.enum(["design", "clone"]).default(DEFAULT_VOICE_SOURCE_PRIORITY),
 });
 type PersonaScopedConfigState = z.infer<typeof personaScopedConfigStateSchema>;
 
@@ -266,8 +267,7 @@ export const messageProxyIdentitySchema = z.object({
 });
 export type MessageProxyIdentityRow = z.infer<typeof messageProxyIdentitySchema>;
 
-// Supports both S3/CloudFront URLs in production and local data/voice-samples paths, so callers must handle either
-// location format.
+// Stores either an object-storage URL or a local data/voice-samples path, so callers must handle both.
 export const voiceSampleSchema = z.object({
   sample_id: z.number().optional(),
   server_id: z.number(),
@@ -347,6 +347,7 @@ export const speechModelSchema = z.object({
   provider: z.enum(["google", "openrouter", "vertex", "elevenlabs"]),
   codename: z.string().min(1),
   voice_mode: z.enum(["design", "clone", "auto"]),
+  script_markup: z.enum(["plain", "bracket-tags"]).nullish(),
   descriptions: z.record(z.string(), z.string()).nullable().default(null),
   is_default: z.boolean().default(false),
   is_deprecated: z.boolean().default(false),

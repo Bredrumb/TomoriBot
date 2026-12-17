@@ -274,6 +274,25 @@ describe("GenerateVoiceMessageTool source ladder", () => {
     }
   });
 
+  it("tells the persona when it used the description after a clone failed", async () => {
+    activeEndpoint = makeEndpoint("auto");
+    hostedTargets = null;
+    synthesisResultOverride = { usedSourceFallback: true, effectiveSource: "design", backendKey: "tts-voice-design" };
+    try {
+      const result = await new GenerateVoiceMessageTool().execute(
+        { title: "greeting", script: "Hello" },
+        makeContext({ ...SAMPLE, ...DESIGN_PROMPT, voice_source_priority: "clone" }),
+      );
+      expect(synthesisRequests.at(-1)?.source.kind).toBe("clone");
+      expect(result.message).toContain(
+        localizedCopy("en-US", "commands.generate.voice-message.routing_source_fallback"),
+      );
+      expect(result.data).toMatchObject({ source: "design", mode: "design", usedSourceFallback: true });
+    } finally {
+      synthesisResultOverride = {};
+    }
+  });
+
   it("returns the final target label instead of empty model metadata after fallback", async () => {
     activeEndpoint = makeEndpoint("voice-design");
     hostedTargets = null;
@@ -460,7 +479,6 @@ describe("GenerateVoiceMessageTool source ladder", () => {
   });
 
   it("uses Clone priority even when both sources exist", async () => {
-    // Even when a design prompt exists, the sample must stay selected unless the design-branch sentinel is set.
     const { source, error } = await runTool(
       { ...SAMPLE, ...DESIGN_PROMPT, speech_voice_name: "VoiceDesign", voice_source_priority: "clone" },
       makeEndpoint("auto"),
@@ -472,7 +490,7 @@ describe("GenerateVoiceMessageTool source ladder", () => {
 
   it("uses Design priority independently of the voice name", async () => {
     const { source, error } = await runTool(
-      { ...SAMPLE, ...DESIGN_PROMPT, speech_voice_name: "VoiceDesign" },
+      { ...SAMPLE, ...DESIGN_PROMPT, voice_source_priority: "design" },
       makeEndpoint("auto"),
     );
 
@@ -501,14 +519,14 @@ describe("GenerateVoiceMessageTool source ladder", () => {
     expect(source).toEqual({ kind: "elevenlabs", voiceId: "voice-abc" });
   });
 
-  it("uses the Design default when both sources exist", async () => {
+  it("uses the Clone default when both sources exist", async () => {
     const { source, error } = await runTool(
       { ...SAMPLE, ...DESIGN_PROMPT, speech_voice_name: "Millie" },
       makeEndpoint("auto"),
     );
 
     expect(error).toBeNull();
-    expect(source).toEqual({ kind: "design", designPrompt: "Warm and unhurried", personaId: 1 });
+    expect(source).toEqual({ kind: "clone", voiceSampleId: 12 });
   });
 });
 
@@ -557,7 +575,7 @@ describe("GenerateVoiceMessageTool refusals", () => {
       expect(Boolean(error)).toBe(true);
     }
   });
-  it("never retries the other slot after synthesis failure", async () => {
+  it("does not dispatch another request after the synthesis service reports failure", async () => {
     synthesizeMock.mockImplementationOnce(async (request) => {
       dispatchedSources.push(request.source);
       return {
@@ -574,9 +592,7 @@ describe("GenerateVoiceMessageTool refusals", () => {
     expect(failure?.code).toBe("provider_error");
     expect(error).toBe(expectedReason);
     expect(failure?.reason).toBe(expectedReason);
-    expect(dispatchedSources).toEqual([
-      { kind: "design", designPrompt: DESIGN_PROMPT.speech_voice_design_prompt, personaId: 1 },
-    ]);
+    expect(dispatchedSources).toEqual([{ kind: "clone", voiceSampleId: 12 }]);
   });
 });
 

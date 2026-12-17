@@ -9,7 +9,7 @@ import { createHash } from "node:crypto";
 import type { OpenRouterModelScope } from "@/utils/db/repositories/LlmModelRepository";
 import { elevenLabsScriptMarkup } from "@/utils/audio/elevenLabsShared";
 import type { CustomEndpointRow, SpeechModelRow } from "@/types/db/schema";
-import { findOpenRouterSpeechModel } from "@/providers/openrouter/openrouterSpeechModels";
+import { resolveOpenRouterSpeechSpec } from "@/providers/openrouter/openrouterSpeechModels";
 import {
   loadActiveEndpoint,
   loadElevenLabsSpeechSelection,
@@ -73,11 +73,9 @@ export function speechTargetSource(target: SpeechTargetResult | null | undefined
   return target?.kind === "hosted-model" ? target.model : (target?.endpoint ?? null);
 }
 
-export function speechModelScriptMarkup(
-  model: Pick<SpeechModelRow, "provider" | "codename">,
-): "plain" | "bracket-tags" {
+export function speechModelScriptMarkup(model: SpeechModelRow): "plain" | "bracket-tags" {
   if (model.provider === "elevenlabs") return elevenLabsScriptMarkup(model.codename);
-  const spec = model.provider === "openrouter" ? findOpenRouterSpeechModel(model.codename) : null;
+  const spec = resolveOpenRouterSpeechSpec(model);
   return spec?.shape === "clone" ? spec.scriptMarkup : "plain";
 }
 

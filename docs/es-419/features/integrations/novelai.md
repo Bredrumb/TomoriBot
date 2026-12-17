@@ -75,7 +75,7 @@ Elige modelos de NovelAI en `/config` > `Modelos` > `Cambiar modelos de imagen p
 
 En el chat, indícale a TomoriBot qué partes de una referencia debe usar. Por ejemplo, pídele que dibuje a Mirri a partir de su hoja de personaje usando el atuendo de la segunda imagen de tu publicación. También puedes solicitar un avatar. V4.5 y V5 pueden copiar un personaje o un estilo artístico. Pedir ambos a partir de la misma imagen usa una referencia. Los atuendos requieren V5.
 NovelAI [cobra 5 Anlas adicionales por imagen de referencia](https://docs.novelai.net/en/image/precisereference/).
-Varias referencias de personaje se mezclan entre sí. Para personas distintas, describe a cada persona por separado.
+NovelAI mezcla las referencias de personaje de distintas personas en una sola persona, así que TomoriBot usa una referencia de personaje para una sola persona por imagen y dibuja al resto a partir de sus descripciones.
 
 Para redibujar parte de una imagen, nombra el área y describe qué debe reemplazarla. Esto usa un modelo V4 o V4.5 del servidor y envía la imagen original a Google Gemini para ubicar esa área. El servidor necesita credenciales de Google para esta opción. Omite imágenes de referencia adicionales cuando edites una región.
 

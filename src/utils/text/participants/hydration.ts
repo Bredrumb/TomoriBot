@@ -302,6 +302,17 @@ export function formatPendingReminderForContext(
   return `${reminderIdPrefix}"${reminder.reminder_purpose}" (scheduled for ${formattedTime}${repeatText})`;
 }
 
+function scheduleListHeader(label: string, params: ParticipantHydrationParams): string {
+  const blockedReason = !params.tomoriConfig.task_management_enabled
+    ? "Scheduled Tasks is turned off in /config"
+    : !params.tomoriState?.llm.has_tools
+      ? "your current model cannot use tools"
+      : null;
+  return blockedReason
+    ? `${label} (${blockedReason}, so you cannot change these in chat; members can use /scheduled-task edit or /scheduled-task remove):`
+    : `${label}:`;
+}
+
 function field(
   owner: ParticipantKey,
   kind: ParticipantProfileFieldKind,
@@ -754,7 +765,7 @@ async function enrichHumanRemindersField(
   const lines =
     reminders.length > 0
       ? [
-          "- Reminders:",
+          scheduleListHeader("- Reminders", params),
           ...reminders.map(
             (reminder) => `  - ${formatPendingReminderForContext(reminder, params.tomoriConfig.timezone_offset ?? 0)}`,
           ),
@@ -1052,7 +1063,7 @@ async function hydratePersonaTaskLines(
   if (personaTasks.length === 0) return [];
   const timezoneOffset = params.tomoriConfig.timezone_offset ?? 0;
   return [
-    "Pending Tasks Assigned to You:",
+    scheduleListHeader("Pending Tasks Assigned to You", params),
     ...personaTasks.map((task) => {
       const destination = task.channel_disc_id ? ` (destination: <#${task.channel_disc_id}>)` : "";
       return `- ${formatPendingReminderForContext(task, timezoneOffset)}${destination}`;

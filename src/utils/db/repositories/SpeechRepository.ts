@@ -174,6 +174,15 @@ export async function setHostedSpeechSelection(
           throw new Error("Speech registration no longer owned");
         }
       }
+      if (register && model?.is_scoped_registration) {
+        await tx`
+          DELETE FROM scoped_model_registrations r USING speech_models m
+          WHERE r.speech_model_id = m.speech_model_id AND m.speech_model_id <> ${modelId}
+            AND m.provider = ${model.provider} AND m.codename = ${model.codename} AND m.is_scoped_registration
+            AND ((${scope.kind} = 'server' AND r.server_id = ${scope.ownerId})
+              OR (${scope.kind} = 'personal' AND r.user_id = ${scope.ownerId}))
+        `;
+      }
       if (scope.kind === "server") {
         await tx`INSERT INTO server_speech_configs (server_id) VALUES (${scope.ownerId}) ON CONFLICT DO NOTHING`;
         await tx`
@@ -420,6 +429,7 @@ export type SpeechBindingIdentity = Pick<
 >;
 
 export class SpeechBindingChangedError extends Error {}
+export class VoiceSampleUnavailableError extends SpeechBindingChangedError {}
 
 export async function loadSpeechVoiceBinding(identity: SpeechBindingIdentity): Promise<SpeechVoiceBindingRow | null> {
   const [row] = await sql`
@@ -510,7 +520,7 @@ export async function getOrCreateElevenLabsSampleBinding(
     const [sample] = await tx`
       SELECT * FROM voice_samples WHERE sample_id = ${sampleId} AND server_id = ${serverId} AND file_path <> '' FOR SHARE
     `;
-    if (!sample) throw new SpeechBindingChangedError("Voice sample changed");
+    if (!sample) throw new VoiceSampleUnavailableError("Voice sample changed");
     const [existing] = await tx`
       SELECT * FROM speech_voice_bindings WHERE sample_id = ${sampleId}
         AND saved_config_id IS NOT DISTINCT FROM ${serverKey}

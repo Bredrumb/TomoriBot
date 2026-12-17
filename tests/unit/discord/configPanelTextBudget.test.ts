@@ -2142,7 +2142,7 @@ describe("Persona Voice page text and component budgeting", () => {
               controls.find((control) => "customId" in control && control.customId?.includes(`:${action}:`)),
             ).toMatchObject({
               label: copy(`commands.config.panel.${key}`),
-              disabled: !isManager || action === "voice-priority-design",
+              disabled: !isManager || action === "voice-priority-clone",
             });
           }
         }

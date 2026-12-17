@@ -248,10 +248,14 @@ There are two TTS types:
 - **Voice design** creates a voice from a written description, such as "a warm, soft-spoken voice."
 - **Voice clone** uses a reference recording to create a voice that resembles the sample.
 
-Each type needs a compatible model. Save a description or assign a reference on the persona's Voice
-page, where you can also choose which type to prefer. If the preferred option is unavailable,
-TomoriBot can use the other saved option. Descriptions are included in exported persona cards; voice
-reference assignments are not.
+Each type needs a compatible model. When both are available, TomoriBot tries the reference first
+by default. To prefer the description, open `/config` > `Persona` > `Voice` > `Prioritize Voice Source`
+and choose `Voice Design`. Exported persona cards include the description and priority but leave
+out reference recordings.
+
+If the reference is unreadable or the clone provider fails, TomoriBot can try the saved description
+once. Providers may charge for both attempts. Choosing a source or model explicitly prevents this
+switch.
 
 :::tip
 Use `voice_design` or `voice_sample` on `/generate voice-message` to try a voice for one message

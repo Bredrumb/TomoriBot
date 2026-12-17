@@ -636,7 +636,6 @@ export async function buildChatTurnContext(turn: ChatTurn): Promise<ChatTurnCont
     streamingContext.impersonatedSpeakerLabel = impersonatedUserNickname;
   }
 
-  // Negative prompt overrides are cached, so DM lookups stay cheap without an `isDMChannel` branch.
   const channelPromptOverride = effectivePersona.server_id
     ? await getCachedChannelPrompt(effectivePersona.server_id, channel.id)
     : null;

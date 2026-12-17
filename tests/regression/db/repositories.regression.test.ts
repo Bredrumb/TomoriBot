@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
 import { PrivacyLevel } from "@/types/db/schema";
+import { forgetCachedLlm } from "@/utils/cache/llmCacheStore";
 import { clearUserCache, getCachedUserRow } from "@/utils/cache/userCache";
 import { configRepository, llmModelRepo, userRepository } from "@/utils/db/repositories";
 import { FIXTURE_IDS, cleanupFixtures, insertFixtures, type FixtureRefs } from "./setup/fixtures";
@@ -173,10 +174,11 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Repositories — delegation & cache regres
   });
 
   describe("LlmRepository.loadLlmById", () => {
-    it("returns the same row as the direct repository SQL call", async () => {
+    it("returns the same row as direct SQL on a cache miss", async () => {
       const allLlms = await llmModelRepo.loadAvailableLlms();
       if (!allLlms?.[0] || allLlms[0].llm_id === undefined) throw new Error("No seeded LLMs found");
       const id = allLlms[0].llm_id;
+      forgetCachedLlm(id);
 
       const direct = await testSql`SELECT * FROM llms WHERE llm_id = ${id} LIMIT 1`;
       const via = await llmModelRepo.loadById(id);

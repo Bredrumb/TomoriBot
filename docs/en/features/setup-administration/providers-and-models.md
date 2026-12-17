@@ -217,8 +217,20 @@ use reference images with this format.
 | Google Gemini | Voice Design | ✅ |
 | Vertex AI (standard, global) | Voice Design | ✅ |
 | OpenRouter Fish | Voice Clone | No |
-| OpenRouter Seed Audio | Voice Design | No |
+| OpenRouter Seed Audio, Qwen-Audio-3.1-TTS Next | Voice Design | No |
 | OpenRouter transcription models | No | ✅ |
+
+Seed Audio 1.0 is the default for OpenRouter Voice Design. To add another model, open OpenRouter
+in `/providers` or `/personal providers`, choose `+ Add new Speech Model`, and enter its exact ID
+from OpenRouter's speech catalog. Saving selects the model for the mode you choose.
+
+- Choose `Voice Clone` for models that accept a reference recording. Use `Bracket tags` if the
+  model understands cues like `[laughs]`. Otherwise choose `Plain`.
+- Choose `Voice Design` for models that take a voice description, directions, and script in one
+  prompt. A model that expects a preset voice may read the description aloud. Qwen Next and
+  models you add share a 1,100-character limit across the whole prompt.
+
+Built-in models use their own markup and require their listed mode.
 
 Local voice engines are covered under [Self-Hosting](/self-hosting/). For built-in web search and
 URL reading, see [Tools & Extensions](/features/capabilities/tools-and-extensions/web-search/).

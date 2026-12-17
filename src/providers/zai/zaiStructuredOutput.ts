@@ -86,7 +86,6 @@ export async function callZaiStructuredJSON<T>(
       stream: false,
     };
 
-    // Omit temperature because Z.ai reasoning models reject it.
     if (!ZAI_REASONING_MODELS.includes(apiModel)) {
       body.temperature = request.temperature ?? 1.0;
     }

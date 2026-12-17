@@ -299,6 +299,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("lorebook migration and transfer", () => {
       serverDiscId: FIXTURE_IDS.serverDiscId,
       presetData: card({
         tomori_nickname: "Juno",
+        trigger_words: ["juno"],
         persona_lineage_id: refs.personaLineageId + 99,
         lorebook_entries: [lore()],
       }),

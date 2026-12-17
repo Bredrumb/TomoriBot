@@ -30,7 +30,7 @@ export default {
     model_price_image_tokens: `每 100 万图片 token {price}`,
     model_price_per_video_second: `每秒视频 {price}`,
     model_price_video_tokens: `每 100 万视频 token {price}`,
-    model_price_characters: `每 100 万字符 {price}`,
+    model_price_bytes: `每 100 万 UTF-8 字节 {price}`,
     model_price_per_audio_second: `每秒音频 {price}`,
     model_default_label: `{model}（默认）`,
     entry_no_models: `这里还没有注册任何模型。`,
@@ -227,6 +227,23 @@ export default {
       inpaint: `局部重绘`,
       negative_prompt: `负面提示词`,
     },
+    speech_mode_label: "声音来源",
+    speech_mode_description: "请确认模型支持哪种声音来源。只接受台词的模型可能会把声音描述也读出来。",
+    speech_modes: {
+      clone: "声音克隆",
+      design: "语音设计",
+    },
+    speech_mode_descriptions: {
+      clone: "将台词、参考录音和录音对应的参考文本一起发送。",
+      design: "将声音描述、语气指示和台词合成一条提示词发送。",
+    },
+    speech_markup_label: "脚本标记",
+    speech_markup_description: "仅适用于声音克隆。如果模型能演绎[laughs]这类提示，请选择「方括号标签」。",
+    speech_markups: {
+      plain: "纯文本",
+      "bracket-tags": "方括号标签",
+    },
+    speech_mode_mismatch: "这个模型使用「{mode}」。请选择「{mode}」再添加。",
     model_voice_mode_label: `声音来源模式`,
     model_voice_mode_description: `这个服务器如何决定用哪种声音说话。请和你启动它的方式一致。`,
     voice_modes: {

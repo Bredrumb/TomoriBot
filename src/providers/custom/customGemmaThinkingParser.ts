@@ -83,7 +83,7 @@ export class GemmaThinkingParser {
     const remaining = this.thinkBuffer.slice(endIdx + END_TOKEN.length);
     this.reset();
 
-    // Gemma always emits a newline immediately after "thought", so trim it.
+    // Gemma always emits a newline immediately after the thought start token.
     if (content.startsWith("\n")) {
       content = content.slice(1);
     }

@@ -73,7 +73,7 @@ Hầu hết tính năng chỉ dùng một model tại một thời điểm. Đ�
 - **TTS (Sao chép giọng đọc)**: nói bằng mẫu tham chiếu hoặc giọng của nhà cung cấp.
 - **Speech to Text**: phiên âm tệp đính kèm âm thanh bằng một model phiên âm hosted hoặc một điểm cuối tùy chỉnh. Hãy chọn một nhà cung cấp, sau đó chọn model của nhà cung cấp đó; `- Không có model` sẽ dừng việc phiên âm bằng khóa của máy chủ.
 
-Danh sách model đánh dấu model mặc định của từng nhà cung cấp và hiển thị giá bằng đô la Mỹ. Các model Văn bản và Quyết định hiển thị giá trên mỗi 1 triệu token đầu vào và đầu ra. Các model hình ảnh, video và giọng nói của OpenRouter hiển thị đơn vị mà OpenRouter tính phí: theo từng ảnh hoặc mỗi 1 triệu token ảnh, theo từng giây video ở độ phân giải mặc định của TomoriBot, và mỗi 1 triệu ký tự hoặc từng giây âm thanh. Các model hình ảnh do bạn tự đăng ký sẽ không hiển thị giá. Model không có giá niêm yết là model không tính phí theo lượng dùng hoặc chưa có giá trong danh mục của TomoriBot, vì vậy hãy kiểm tra trang giá của nhà cung cấp trước khi dựa vào đó.
+Danh sách model đánh dấu model mặc định của từng nhà cung cấp và hiển thị giá bằng đô la Mỹ. Các model Văn bản và Quyết định hiển thị giá trên mỗi 1 triệu token đầu vào và đầu ra. OpenRouter tính phí hình ảnh theo từng ảnh hoặc mỗi 1 triệu token ảnh, còn video tính theo từng giây ở độ phân giải mặc định của TomoriBot. Giá giọng nói tính theo mỗi 1 triệu byte UTF-8 với Fish, mỗi giây âm thanh với Seed hoặc mỗi 1 triệu token với Qwen. Các model hình ảnh do bạn tự đăng ký sẽ không hiển thị giá. Model không có giá niêm yết là model không tính phí theo lượng dùng hoặc chưa có giá trong danh mục của TomoriBot, vì vậy hãy kiểm tra trang giá của nhà cung cấp trước khi dựa vào đó.
 
 Sáu vị trí đầu tiên chọn bản ghi danh mục model. Thay vào đó, các khe TTS và STT chọn điểm cuối trong phạm vi máy chủ, kích hoạt điểm cuối đã chọn thay vì ghi cột model. Đăng ký và chỉnh sửa các điểm cuối đó trong `/providers`. `/personal config` giữ lại sáu khe định tuyến model cá nhân và không bao gồm bộ chọn điểm cuối TTS/STT cá nhân.
 
@@ -198,7 +198,14 @@ Khi bật `Hình ảnh tham chiếu`, định dạng Images API gửi hình ản
 | Google Gemini | Thiết kế giọng đọc | ✅ |
 | Vertex AI (tiêu chuẩn, toàn cầu) | Thiết kế giọng đọc | ✅ |
 | OpenRouter Fish | Sao chép giọng đọc | Không |
-| OpenRouter Seed Audio | Thiết kế giọng đọc | Không |
+| OpenRouter Seed Audio, Qwen-Audio-3.1-TTS Next | Thiết kế giọng đọc | Không |
 | Các model phiên âm OpenRouter | Không | ✅ |
+
+Seed Audio 1.0 là model mặc định cho chế độ Thiết kế giọng đọc trên OpenRouter. Để thêm model khác, mở OpenRouter trong `/providers` hoặc `/personal providers`, chọn `+ Thêm model Giọng nói mới` rồi nhập chính xác ID của model trong danh mục giọng nói của OpenRouter. Khi bạn lưu, TomoriBot sẽ dùng model đó cho chế độ bạn chọn.
+
+- Chọn `Sao chép giọng đọc` nếu model nhận bản ghi âm tham chiếu. Nếu model hiểu các chỉ dẫn như `[laughs]`, chọn `Thẻ trong ngoặc vuông`. Nếu không, chọn `Văn bản thuần`.
+- Chọn `Thiết kế giọng đọc` nếu model nhận mô tả giọng đọc, chỉ dẫn cách đọc và kịch bản trong cùng một prompt. Model yêu cầu giọng có sẵn có thể đọc thành tiếng cả phần mô tả. Với Qwen Next và các model bạn tự thêm, toàn bộ prompt dài tối đa 1.100 ký tự.
+
+Các model tích hợp sẵn dùng định dạng kịch bản riêng và yêu cầu đúng chế độ ghi trong bảng.
 
 Công cụ giọng nói cục bộ được đề cập trong [Tự lưu trữ](/vi/self-hosting/). Để biết tính năng tìm kiếm trên web và đọc URL tích hợp, hãy xem [Công cụ & tiện ích mở rộng](/features/capabilities/tools-and-extensions/web-search/).

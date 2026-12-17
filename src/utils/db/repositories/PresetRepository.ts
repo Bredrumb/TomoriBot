@@ -1,3 +1,4 @@
+import { DEFAULT_VOICE_SOURCE_PRIORITY } from "@/constants/speech";
 import { lorebookRepository } from "@/modules/lorebooks/db/repositories";
 import { convertCharacterBook, extractCharacterBook } from "@/modules/lorebooks/imports";
 import { LOREBOOK_ENTRIES_PER_SCOPE_MAX, lorebookEntryToInput } from "@/modules/lorebooks/db/types";
@@ -924,7 +925,7 @@ class PresetRepository {
           trigger_words: triggerWords || [],
           persona_prompt: personaPrompt,
           speech_voice_design_prompt: presetData.speech_voice_design_prompt ?? null,
-          voice_source_priority: presetData.voice_source_priority ?? "design",
+          voice_source_priority: presetData.voice_source_priority ?? DEFAULT_VOICE_SOURCE_PRIORITY,
           naming_config: exportedNamingConfig,
           persona_lineage_id: lineageId,
           ...(exportedPresetLineageId !== null ? { preset_lineage_id: exportedPresetLineageId } : {}),
@@ -1059,7 +1060,7 @@ class PresetRepository {
             mainTomoriId,
             {
               speech_voice_design_prompt: validatedImportData.speech_voice_design_prompt ?? null,
-              voice_source_priority: validatedImportData.voice_source_priority ?? "design",
+              voice_source_priority: validatedImportData.voice_source_priority ?? DEFAULT_VOICE_SOURCE_PRIORITY,
               speech_voice_sample_id: null,
               speech_voice_id: null,
               speech_voice_name: null,
@@ -1199,7 +1200,7 @@ class PresetRepository {
       if (
         !(await personaRepository.setVoiceConfig(mainTomoriId, {
           speech_voice_design_prompt: validatedImportData.speech_voice_design_prompt ?? null,
-          voice_source_priority: validatedImportData.voice_source_priority ?? "design",
+          voice_source_priority: validatedImportData.voice_source_priority ?? DEFAULT_VOICE_SOURCE_PRIORITY,
           speech_voice_sample_id: null,
           speech_voice_id: null,
           speech_voice_name: null,

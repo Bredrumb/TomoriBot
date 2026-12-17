@@ -31,7 +31,7 @@ A `ParticipantRequestScope` attached to the turn caches discovery results across
 - **Discord member details**: Resolves display names, server roles, and live presence details (online status and current activity via `getUserPresenceDetails`).
 - **Privacy and moderation**: Checks cached user privacy levels and blacklist status. Users with `PrivacyLevel.FULL` have custom nicknames and personal memories hidden.
 - **Personal memories**: Loads persona-scoped personal memories from `personalMemoryRepository.loadForUserLineage`. When `memory_tagging_enabled` is active, memories are tag-filtered against `conversationCorpus`.
-- **User reminders and persona tasks**: Loads pending reminders for human participants matching the active persona. Independently loads pending self-reminders (`self_reminder = true`) assigned to the active `persona_id`.
+- **User reminders and persona tasks**: Loads pending reminders for human participants matching the active persona. Independently loads pending self-reminders (`self_reminder = true`) assigned to the active `persona_id`. When `task_management_enabled` is off or the model lacks tool support, both list headers tell the model why it cannot change these schedules in chat and name `/scheduled-task edit` and `/scheduled-task remove`. The disabled flag is the reason given when both apply.
 - **Mention handles**: Assembles alias catalogs (server nicknames, usernames, global names). Normalizes handles and detects collisions so that only unambiguous handles are recommended as ping handles.
 
 ### Prompt rendering

@@ -52,33 +52,33 @@ const MAX_VOICE_MESSAGES_PER_TURN = 1;
 // Keys match the speech target's script markup so the tool registry can proxy variants.
 export const VOICE_TOOL_VARIANTS = {
   "irodori-v5": {
-    toolDescription: "Send a voice message as the active persona. Adds a transcript if enabled.",
+    toolDescription: "Send a voice message as yourself. Adds a transcript if enabled.",
     scriptDescription: `Exact words to speak. ${IRODORI_TAG_GUIDANCE}`,
   },
   "bracket-tags": {
     toolDescription:
-      "Send a voice message as the active persona. Use when requested, required by the conversation, or helpful to the reply. Adds a transcript if enabled.",
+      "Send a voice message as yourself. Use when requested, required by the conversation, or helpful to the reply. Adds a transcript if enabled.",
     scriptDescription: "Exact words to speak. Use inline expression tags such as [happy] or [whispers].",
   },
   breeze: {
     toolDescription:
-      "Send a voice message as the active persona. Use when requested, required by the conversation, or helpful to the reply. Adds a transcript if enabled.",
+      "Send a voice message as yourself. Use when requested, required by the conversation, or helpful to the reply. Adds a transcript if enabled.",
     scriptDescription:
       "Exact words to speak in English or Mandarin. Use [laugh], [sigh], [cough], or [clears throat] for sounds. Use voice_instructions for delivery like whispering.",
   },
   plain: {
     toolDescription:
-      "Send a voice message as the active persona. Use when requested, required by the conversation, or helpful to the reply. Adds a transcript if enabled.",
+      "Send a voice message as yourself. Use when requested, required by the conversation, or helpful to the reply. Adds a transcript if enabled.",
     scriptDescription: "Plain text only. Write the exact words to speak.",
   },
   emoji: {
     toolDescription:
-      "Send a voice message as the active persona. Use when requested, required by the conversation, or helpful to the reply. Adds a transcript if enabled.",
+      "Send a voice message as yourself. Use when requested, required by the conversation, or helpful to the reply. Adds a transcript if enabled.",
     scriptDescription: "Exact words to speak, with inline emoji for emotion. Leave out bracketed tags.",
   },
   "voice-design": {
     toolDescription:
-      "Send a voice message with the active persona's voice design prompt. Use when requested, required by the conversation, or helpful to the reply. Adds a transcript if enabled.",
+      "Send a voice message with your voice design prompt. Use when requested, required by the conversation, or helpful to the reply. Adds a transcript if enabled.",
     scriptDescription:
       "Plain text only. Write the exact words to speak and put delivery direction in voice_instructions when available.",
     voiceInstructionsDescription:
@@ -412,12 +412,15 @@ export class GenerateVoiceMessageTool extends BaseTool {
 
     return {
       success: true,
-      message: "Voice message generated and sent to Discord.",
+      message: synthesisResult.usedSourceFallback
+        ? localizer(context.locale, "commands.generate.voice-message.routing_source_fallback")
+        : "Voice message generated and sent to Discord.",
       data: {
         source: synthesisResult.effectiveSource ?? source.kind,
         mode: (synthesisResult.effectiveSource ?? source.kind) === "design" ? "design" : "clone",
         target: synthesisResult.targetLabel ?? speechTargetLabel(speechEndpoint),
         usedServerFallback: synthesisResult.usedServerFallback ?? false,
+        usedSourceFallback: synthesisResult.usedSourceFallback ?? false,
         attempts: synthesisResult.attempts,
         cleanupPending: synthesisResult.cleanupPending,
       },

@@ -10,7 +10,7 @@ export class UnblockUserTool extends BaseTool {
   name = "unblock_user";
   readonly suppressTyping = true;
   description =
-    "Remove the active persona's mute or block. The user can trigger it again and future live messages are visible.";
+    "Remove your mute or block on a user. They can trigger you again and their future live messages are visible.";
   category = "discord" as const;
   requiresFeatureFlag = "user_blocking";
 
@@ -63,7 +63,7 @@ export class UnblockUserTool extends BaseTool {
     if (!removed) {
       return {
         success: true,
-        message: `${target.displayLabel} did not have an active mute/block for the active persona.`,
+        message: `You had no active mute or block on ${target.displayLabel}.`,
         data: {
           status: "user_unblock_no_active_block",
           user_disc_id: target.userDiscId,
@@ -81,7 +81,7 @@ export class UnblockUserTool extends BaseTool {
 
     return {
       success: true,
-      message: `${target.displayLabel} was unblocked for the active persona.`,
+      message: `${target.displayLabel} was unblocked for you.`,
       data: {
         status: "user_unblocked_successfully",
         user_disc_id: target.userDiscId,

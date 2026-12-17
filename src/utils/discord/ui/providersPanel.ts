@@ -641,6 +641,8 @@ export type ProviderModelModalField =
   | "image-purpose"
   | "text-request-format"
   | "image-request-format"
+  | "speech-mode"
+  | "speech-markup"
   | "voice-mode"
   | "script-markup"
   | "supports-instruct"
@@ -942,7 +944,63 @@ export function buildProviderModelModal(
       },
     });
   }
-  if (capability === "speech" && defaults?.speech) {
+  if (capability === "speech" && entryKind === "provider" && entryKey === "openrouter") {
+    const settings = defaults?.speech?.settings;
+    components.push(
+      {
+        type: 18,
+        label: safeSelectOptionText(localizer(locale, "commands.providers.speech_mode_label"), 45),
+        description: safeSelectOptionText(localizer(locale, "commands.providers.speech_mode_description"), 100),
+        component: {
+          type: 21,
+          custom_id: buildProviderModelModalFieldId("speech-mode", nonce),
+          required: true,
+          options: [
+            {
+              value: "clone",
+              label: safeSelectOptionText(localizer(locale, "commands.providers.speech_modes.clone"), 100),
+              description: safeSelectOptionText(
+                localizer(locale, "commands.providers.speech_mode_descriptions.clone"),
+                100,
+              ),
+              default: settings?.voiceMode === "clone",
+            },
+            {
+              value: "design",
+              label: safeSelectOptionText(localizer(locale, "commands.providers.speech_modes.design"), 100),
+              description: safeSelectOptionText(
+                localizer(locale, "commands.providers.speech_mode_descriptions.design"),
+                100,
+              ),
+              default: settings?.voiceMode === "voice-design",
+            },
+          ],
+        },
+      },
+      {
+        type: 18,
+        label: safeSelectOptionText(localizer(locale, "commands.providers.speech_markup_label"), 45),
+        description: safeSelectOptionText(localizer(locale, "commands.providers.speech_markup_description"), 100),
+        component: {
+          type: 21,
+          custom_id: buildProviderModelModalFieldId("speech-markup", nonce),
+          required: true,
+          options: [
+            {
+              value: "plain",
+              label: safeSelectOptionText(localizer(locale, "commands.providers.speech_markups.plain"), 100),
+              default: settings?.scriptMarkup !== "bracket-tags",
+            },
+            {
+              value: "bracket-tags",
+              label: safeSelectOptionText(localizer(locale, "commands.providers.speech_markups.bracket-tags"), 100),
+              default: settings?.scriptMarkup === "bracket-tags",
+            },
+          ],
+        },
+      },
+    );
+  } else if (capability === "speech" && entryKind === "endpoint" && defaults?.speech) {
     const speech = defaults.speech;
     components.push({
       type: 18,

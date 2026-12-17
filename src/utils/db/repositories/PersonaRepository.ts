@@ -1,3 +1,4 @@
+import { DEFAULT_VOICE_SOURCE_PRIORITY } from "@/constants/speech";
 import { withStoredCredentialUsage } from "@/utils/security/apiKeyRetention";
 import type { SQL } from "bun";
 import { HUMANIZER_TOGGLES, type HumanizerSettings } from "@/constants/humanizer";
@@ -1347,6 +1348,7 @@ class PersonaRepository implements IRepository<PersonaExportShape> {
     useFreshLineage?: boolean;
     triggerWords?: string[];
     personaPrompt?: string | null;
+    preservedNamingConfig?: PersonaNamingConfig;
   }): Promise<TomoriRow | null> {
     const pointerLineageId = normalizeLineageId(params.preset.preset_lineage_id);
     if (pointerLineageId === null) {
@@ -1402,7 +1404,15 @@ class PersonaRepository implements IRepository<PersonaExportShape> {
         insertedRow.persona_id as number,
         params.triggerWords ?? resolvePresetTriggerWords(params.preset),
         params.personaPrompt ?? resolvePresetPersonaPrompt(params.preset),
+        params.preservedNamingConfig !== undefined,
       );
+      if (params.preservedNamingConfig) {
+        await userNamingRepository.savePersonaConfig(
+          insertedRow.persona_id as number,
+          params.preservedNamingConfig,
+          tx,
+        );
+      }
 
       return insertedRow;
     });
@@ -2382,7 +2392,8 @@ class PersonaRepository implements IRepository<PersonaExportShape> {
       gemini_live_voice_name: (row.split_live_voice_name as string | null | undefined) ?? null,
       speech_voice_name: (row.split_speech_voice_name as string | null | undefined) ?? null,
       speech_voice_design_prompt: (row.split_speech_voice_design_prompt as string | null | undefined) ?? null,
-      voice_source_priority: (row.split_voice_source_priority as "design" | "clone" | undefined) ?? "design",
+      voice_source_priority:
+        (row.split_voice_source_priority as "design" | "clone" | undefined) ?? DEFAULT_VOICE_SOURCE_PRIORITY,
       physical_appearance_tags: Array.isArray(row.split_physical_appearance_tags)
         ? (row.split_physical_appearance_tags as string[])
         : [],

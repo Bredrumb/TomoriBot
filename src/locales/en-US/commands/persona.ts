@@ -147,7 +147,11 @@ export default {
       alter_avatar_fallback_main: `🟡 This import did not include an avatar image, so this alter is using **{nickname}**'s current main persona avatar as a fallback. You can use \`/config\` > Persona > General to change it.`,
       alter_dm_not_allowed_title: `Alter Personas Not Allowed in DMs`,
       alter_dm_not_allowed_description: `Alter personas can only be imported in servers, not in Direct Messages. Please run this command in a server.`,
-      alter_no_triggers_warning: `This persona has no trigger words. It won't respond to any messages until you add triggers using \`/config\` > Persona > General.`,
+      alter_no_triggers_title: `No Trigger Words Left`,
+      alter_no_triggers_description: `This persona would have no trigger words of its own, so nothing anyone types could summon it. No persona was added.`,
+      alter_no_triggers_taken: `Already used by other personas: {triggers}`,
+      alter_no_triggers_taken_item: `{trigger} ({persona})`,
+      alter_no_triggers_retry: `Run the command again with the \`triggers\` option to give it a trigger word of its own, or first remove the trigger word from the other persona in \`/config\` > Persona > Triggers.`,
       alter_name_conflict_title: `Persona Name Already Exists`,
       alter_name_conflict_description: `A persona with the name **{name}** already exists on this server. Each persona must have a unique name.
 
@@ -214,6 +218,8 @@ Please edit the import file to use a different name, or remove the existing pers
     default: {
       description: `Apply a preset personality configuration`,
       type_description: `Target main/default persona or create as alter persona`,
+      triggers_description: `Optional extra triggers, comma-separated ("," or "、")`,
+      triggers_invalid: `The \`triggers\` option has too many trigger words, or one of them is too long. Shorten the list and try again.`,
       type_choice_default: `Main Persona (replaces current persona)`,
       type_choice_alter: `Alter Persona`,
       no_permission_title: `Permission Denied`,
@@ -239,6 +245,7 @@ Trigger Words ({trigger_word_count}): {triggers}`,
       imported: `Imported`,
       already_imported_title: `Already Imported`,
       already_imported_description: `This persona has already been imported, or an import is currently in progress.`,
+      no_triggers_retry: `Download the attached PNG and import it with \`/persona import type:alter\`, using the \`triggers\` option to give it a trigger word of its own. You can also remove the trigger word from the other persona in \`/config\` > Persona > Triggers, then press Import Now again.`,
     },
     generate: {
       description: `AI-powered personality generation (requires a compatible provider)`,

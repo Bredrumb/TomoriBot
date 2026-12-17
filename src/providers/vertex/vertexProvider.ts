@@ -227,8 +227,7 @@ export class VertexProvider
       return [];
     }
 
-    // Vertex AI embedContent only processes one content per call (unlike Google AI which
-    // accepts a batch), so we call it once per input and collect results.
+    // Each input gets its own request because Vertex AI embedContent accepts one content per call.
     const genAI = this.buildClient(request.apiKey);
     const config = request.taskType ? { taskType: request.taskType } : undefined;
 

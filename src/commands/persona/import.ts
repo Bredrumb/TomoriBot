@@ -25,9 +25,10 @@ import { safeDownload } from "@/utils/security/safeDownload";
 import { dedupeTriggerWords, parseTriggerWordListInput } from "@/utils/text/triggerWords";
 import { uploadPersonaAvatarToStorage } from "../../utils/storage/avatarStorage";
 import { setGuildBotAvatar, setGuildBotNickname } from "@/utils/discord/guildIdentity";
+import { buildNoAlterTriggersRefusal } from "@/utils/persona/alterTriggerClaims";
 import { importAlterPreset } from "@/utils/persona/importAlterPreset";
 import { readCharxCard, type CharxReadFailureReason } from "@/utils/persona/charxArchive";
-import { localizedStatusTitle, statusNote } from "@/utils/discord/ui/statusTitle";
+import { localizedStatusTitle } from "@/utils/discord/ui/statusTitle";
 import {
   cleanupMainPersonaSpritesAfterImport,
   snapshotMainPersonaSprites,
@@ -1074,8 +1075,15 @@ export async function importPersona(
       });
 
       if (!alterResult.ok) {
-        let failureCopy: Pick<StandardEmbedOptions, "titleKey" | "descriptionKey" | "descriptionVars">;
+        let failureCopy: Pick<StandardEmbedOptions, "titleKey" | "descriptionKey" | "descriptionVars" | "description">;
         switch (alterResult.reason) {
+          case "no_triggers":
+            failureCopy = buildNoAlterTriggersRefusal(
+              locale,
+              alterResult.taken,
+              "commands.persona.import.alter_no_triggers_retry",
+            );
+            break;
           case "limit_reached":
             failureCopy = {
               titleKey: "commands.persona.import.alter_limit_title",
@@ -1133,7 +1141,7 @@ export async function importPersona(
       }
 
       const alterEmbedColor =
-        alterResult.hasNoTriggers || alterResult.usedMainAvatarFallback || (importedExpressions?.skipped ?? 0) > 0
+        alterResult.usedMainAvatarFallback || (importedExpressions?.skipped ?? 0) > 0
           ? ColorCode.WARN
           : ColorCode.SUCCESS;
       const alterDescriptionParts = [
@@ -1155,11 +1163,6 @@ export async function importPersona(
           `\n\n${localizer(locale, "commands.persona.import.alter_avatar_fallback_main", {
             nickname: alterResult.mainPersonaNickname,
           })}`,
-        );
-      }
-      if (alterResult.hasNoTriggers) {
-        alterDescriptionParts.push(
-          `\n\n${statusNote("error", localizer(locale, "commands.persona.import.alter_no_triggers_warning"))}`,
         );
       }
       if ((resolvedImport.ignoredAssetCount ?? 0) > 0) {

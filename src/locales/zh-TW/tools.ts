@@ -65,6 +65,8 @@ export default {
       invalid_reference: "我無法使用指定的圖片。請確認名稱、來源、媒體ID和圖片編號。",
       references_too_large: "所選圖片超過大小上限。請減少參考圖數量，或改用較小的圖片。",
       reference_limit: "最多可使用{count}張參考圖。",
+      nai_identity_blend:
+        "NovelAI會將不同人的角色參考圖混合成同一個人。請只為一人保留角色參考圖，其餘人物改在characters中用標籤描述。",
       notice_mask: "遮罩：`{target}`",
       quota_exceeded_generic: `圖片生成額度已用完。`,
       user_quota_exceeded: `你已經用完今天的圖片生成額度。{reset_info}`,

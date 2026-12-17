@@ -12,8 +12,8 @@ export default {
       invalid_request: `O provedor não pôde aceitar os parâmetros para esta solicitação de ferramenta.`,
       malformed_response: `O provedor retornou uma resposta inválida ou incompleta para esta solicitação de ferramenta.`,
       missing_voice: `A voz selecionada não está mais disponível no provedor.`,
-      missing_sample: `Nenhuma amostra de voz foi configurada para esta solicitação.`,
-      sample_read_failed: `A amostra de voz armazenada não pôde ser lida.`,
+      voice_sample_unavailable:
+        "A TomoriBot não conseguiu ler a amostra de voz salva. Envie o áudio de referência novamente e atribua-o à persona.",
       script_too_long: `O texto da voz excede o limite de comprimento do modelo de fala selecionado.`,
       reference_transcript_required:
         "O Breeze precisa da transcrição exata do áudio de referência. Peça a alguém com a permissão Gerenciar Servidor para adicionar a amostra de novo com a transcrição e atribuí-la à persona.",

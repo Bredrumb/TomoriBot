@@ -32,8 +32,7 @@ export type TtsCloneErrorKind =
   | "reference_transcript_required"
   | "cancelled"
   | "output_too_large"
-  | "missing_sample"
-  | "sample_read_failed"
+  | "voice_sample_unavailable"
   | "request_failed"
   | "timeout"
   | "invalid_response";
@@ -158,8 +157,7 @@ export async function synthesizeSpeechViaTtsCloneBuffer(request: TtsCloneBufferR
   const preserveUnicodeEmojis =
     scriptMarkup === "emoji" || (scriptMarkup !== "irodori-v5" && isIrodoriTtsEndpoint(endpoint));
 
-  // Strip bracket tags except on Chatterbox Turbo (whitelisted) and bracket-tag/emoji engines, so unsupported tags are
-  // not spoken aloud.
+  // Unsupported bracket tags are stripped because TTS engines read them aloud.
   let processedScript: string;
   let captionText: string;
   // Gate tag rules by endpoint because callers attach default-on Chatterbox settings to non-Chatterbox engines like
@@ -291,28 +289,10 @@ export async function synthesizeSpeechViaTtsCloneBuffer(request: TtsCloneBufferR
 export async function synthesizeSpeechViaTtsClone(request: TtsCloneRequest): Promise<TtsCloneResult> {
   const { endpoint, voiceSampleId, script, apiKey, voiceInstructions, chatterbox, abortSignal, consumeAudio } = request;
 
-  const voiceSample = await loadVoiceSampleById(voiceSampleId);
-
-  if (!voiceSample) {
-    log.warn(`[TtsClone] Voice sample ${voiceSampleId} not found in DB`);
-    return {
-      success: false,
-      errorKind: "missing_sample",
-      details: `Voice sample ${voiceSampleId} not found in database.`,
-    };
-  }
-
-  const sample = voiceSample;
-
-  const refAudioBuffer = await loadStoredVoiceSampleBuffer(sample.file_path, abortSignal);
-  if (!refAudioBuffer) {
-    log.warn(`[TtsClone] Failed to read voice sample ${voiceSampleId} from ${sample.file_path}`);
-    return {
-      success: false,
-      errorKind: "sample_read_failed",
-      details: `Could not read voice sample ${voiceSampleId} from storage.`,
-    };
-  }
+  const sample = await loadVoiceSampleById(voiceSampleId);
+  const refAudioBuffer = sample && (await loadStoredVoiceSampleBuffer(sample.file_path, abortSignal));
+  if (!sample || !refAudioBuffer?.length)
+    return { success: false, errorKind: abortSignal?.aborted ? "cancelled" : "voice_sample_unavailable" };
 
   return synthesizeSpeechViaTtsCloneBuffer({
     endpoint,

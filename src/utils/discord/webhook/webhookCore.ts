@@ -1194,7 +1194,7 @@ export async function sendUserTranscriptViaWebhook(
 ): Promise<Message | null> {
   if (isDraining() || signal?.aborted) return null;
   const assertOwned = captureDiscordOwnership(channel.guildId);
-  // Threads cannot own webhooks, so use the parent channel for creation/lookup
+  // Threads cannot own webhooks.
   const isThread = channel.isThread();
   const webhookTargetChannel = isThread ? (channel.parent as BaseGuildTextChannel | VoiceBasedChannel | null) : channel;
 

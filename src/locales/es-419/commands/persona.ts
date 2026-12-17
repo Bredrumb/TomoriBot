@@ -131,7 +131,11 @@ export default {
       alter_avatar_fallback_main: `🟡 Esta importación no incluía un avatar, así que este alter está usando el avatar principal actual de **{nickname}** como respaldo. Puedes cambiarlo en \`/config\` > Persona > General.`,
       alter_dm_not_allowed_title: `🔴 Alters no permitidos en MD`,
       alter_dm_not_allowed_description: `Los alters solo se pueden importar en servidores, no en Mensajes Directos. Por favor, ejecuta este comando en un servidor.`,
-      alter_no_triggers_warning: `Esta persona no tiene palabras de activación. No responderá a ningún mensaje hasta que agregues activaciones usando \`/config\` > Persona > General.`,
+      alter_no_triggers_title: `No quedan palabras de activación`,
+      alter_no_triggers_description: `Esta persona no tendría palabras de activación propias, así que nada de lo que alguien escriba podría llamarla. No se agregó ninguna persona.`,
+      alter_no_triggers_taken: `Ya usadas por otras personas: {triggers}`,
+      alter_no_triggers_taken_item: `{trigger} ({persona})`,
+      alter_no_triggers_retry: `Ejecuta el comando de nuevo con la opción \`triggers\` para darle una palabra de activación propia, o primero elimina la palabra de activación de la otra persona en \`/config\` > Persona > Activaciones.`,
       alter_name_conflict_title: `🔴 El nombre de la persona ya existe`,
       alter_name_conflict_description: `Ya existe una persona con el nombre **{name}** en este servidor. Cada persona debe tener un nombre único.
 
@@ -214,6 +218,8 @@ Por favor, edita el archivo de importación para usar un nombre diferente o elim
     default: {
       description: `Aplica una configuración de personalidad preajustada`,
       type_description: `Aplicar a la persona principal/predeterminada o crear como alter`,
+      triggers_description: `Palabras de activación adicionales opcionales, separadas por comas ("," o "、")`,
+      triggers_invalid: `La opción \`triggers\` tiene demasiadas palabras de activación, o una de ellas es demasiado larga. Acorta la lista e inténtalo de nuevo.`,
       type_choice_default: `Persona principal (reemplaza a la actual)`,
       type_choice_alter: `Alter`,
       no_permission_title: `🔴 Permiso denegado`,
@@ -239,6 +245,7 @@ Palabras de activación ({trigger_word_count}): {triggers}`,
       imported: `Importada`,
       already_imported_title: `🟡 Ya importada`,
       already_imported_description: `Esta persona ya ha sido importada, o hay una importación en curso en este momento.`,
+      no_triggers_retry: `Descarga el archivo PNG adjunto e impórtalo con \`/persona import type:alter\`, usando la opción \`triggers\` para darle una palabra de activación propia. También puedes eliminar la palabra de activación de la otra persona en \`/config\` > Persona > Activaciones y luego presionar Importar ahora otra vez.`,
     },
     generate: {
       description: `Generación de personalidad con IA (requiere un proveedor compatible)`,

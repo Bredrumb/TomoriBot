@@ -177,7 +177,6 @@ function scanTruncatedJson(input: string): RepairScan {
 
     if (char === ",") {
       const frame = currentFrame();
-      // A comma separates entries, so it may only follow a complete one.
       if (!frame || frame.state !== "separator") {
         markInvalid(i);
         return stop();
@@ -413,7 +412,6 @@ export function tryRepairIncompleteJson(raw: string): Record<string, unknown> | 
 
   const scan = scanTruncatedJson(raw);
   if (scan.scanComplete && scan.frames.length === 0) {
-    // The payload scanned cleanly, so whatever is wrong with it is not a truncation.
     return null;
   }
 

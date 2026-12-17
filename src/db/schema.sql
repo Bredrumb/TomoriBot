@@ -2301,18 +2301,25 @@ CREATE TABLE IF NOT EXISTS speech_models (
   provider TEXT NOT NULL CHECK (provider IN ('google', 'openrouter', 'vertex', 'elevenlabs')),
   codename TEXT NOT NULL,
   voice_mode TEXT NOT NULL CHECK (voice_mode IN ('design', 'clone', 'auto')),
+  script_markup TEXT CHECK (script_markup IN ('plain', 'bracket-tags')),
   descriptions JSONB,
   is_default BOOLEAN NOT NULL DEFAULT false,
   is_deprecated BOOLEAN NOT NULL DEFAULT false,
   is_scoped_registration BOOLEAN NOT NULL DEFAULT false,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  UNIQUE (provider, codename),
   CONSTRAINT speech_models_provider_mode CHECK (
     (provider = 'openrouter' AND voice_mode IN ('design', 'clone')) OR (provider = 'elevenlabs' AND voice_mode = 'clone')
       OR (provider IN ('google', 'vertex') AND voice_mode = 'design')
   )
 );
+
+SELECT add_column_if_not_exists('speech_models', 'script_markup', 'TEXT', NULL, 'CHECK (script_markup IN (''plain'', ''bracket-tags''))');
+ALTER TABLE speech_models DROP CONSTRAINT IF EXISTS speech_models_provider_codename_key;
+CREATE UNIQUE INDEX IF NOT EXISTS speech_models_seeded_codename
+  ON speech_models (provider, codename) WHERE NOT is_scoped_registration;
+CREATE UNIQUE INDEX IF NOT EXISTS speech_models_scoped_shape
+  ON speech_models (provider, codename, voice_mode, COALESCE(script_markup, 'plain')) WHERE is_scoped_registration;
 
 -- The model seed runs before numbered migrations, so provider checks without ElevenLabs must be replaced here or its catalogue rows fail to seed.
 DO $$
@@ -2914,13 +2921,14 @@ CREATE TABLE IF NOT EXISTS persona_voice_configs (
   speech_voice_name         TEXT,
   gemini_live_voice_name    TEXT,
   speech_voice_design_prompt TEXT,
-  voice_source_priority TEXT NOT NULL DEFAULT 'design' CHECK (voice_source_priority IN ('design', 'clone')),
+  voice_source_priority TEXT NOT NULL DEFAULT 'clone' CHECK (voice_source_priority IN ('design', 'clone')),
   created_at                TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at                TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 SELECT add_column_if_not_exists('persona_voice_configs', 'gemini_live_voice_name', 'TEXT', NULL);
-SELECT add_column_if_not_exists('persona_voice_configs', 'voice_source_priority', 'TEXT NOT NULL CHECK (voice_source_priority IN (''design'', ''clone''))', '''design''');
+SELECT add_column_if_not_exists('persona_voice_configs', 'voice_source_priority', 'TEXT NOT NULL CHECK (voice_source_priority IN (''design'', ''clone''))', '''clone''');
+ALTER TABLE persona_voice_configs ALTER COLUMN voice_source_priority SET DEFAULT 'clone';
 
 DROP TRIGGER IF EXISTS update_persona_voice_configs_timestamp ON persona_voice_configs;
 CREATE TRIGGER update_persona_voice_configs_timestamp
@@ -3773,6 +3781,27 @@ $$ LANGUAGE plpgsql;
 DROP TRIGGER IF EXISTS clear_hosted_speech_registration ON scoped_model_registrations;
 CREATE TRIGGER clear_hosted_speech_registration AFTER DELETE ON scoped_model_registrations
   FOR EACH ROW EXECUTE FUNCTION clear_hosted_speech_registration();
+
+CREATE OR REPLACE FUNCTION delete_orphaned_speech_model(model_id INT) RETURNS VOID AS $$
+BEGIN
+  PERFORM 1 FROM speech_models
+    WHERE speech_model_id = model_id AND provider = 'openrouter' AND is_scoped_registration FOR UPDATE;
+  IF FOUND THEN
+    DELETE FROM speech_models WHERE speech_model_id = model_id
+      AND NOT EXISTS (SELECT 1 FROM scoped_model_registrations WHERE speech_model_id = model_id);
+  END IF;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE OR REPLACE FUNCTION retire_scoped_speech_model() RETURNS TRIGGER AS $$
+BEGIN
+  PERFORM delete_orphaned_speech_model(OLD.speech_model_id);
+  RETURN OLD;
+END;
+$$ LANGUAGE plpgsql;
+DROP TRIGGER IF EXISTS retire_scoped_speech_model ON scoped_model_registrations;
+CREATE TRIGGER retire_scoped_speech_model AFTER DELETE ON scoped_model_registrations
+  FOR EACH ROW WHEN (OLD.speech_model_id IS NOT NULL) EXECUTE FUNCTION retire_scoped_speech_model();
 
 CREATE OR REPLACE FUNCTION validate_speech_voice_binding() RETURNS TRIGGER AS $$
 BEGIN

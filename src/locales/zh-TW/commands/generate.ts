@@ -174,6 +174,7 @@ export default {
       routing_server: `伺服器語音模型`,
       routing_personal: `個人語音模型`,
       routing_server_fallback: `個人供應商失敗後改用的伺服器語音模型`,
+      routing_source_fallback: "無法使用參考音訊，已改用人格的語音描述。",
       elevenlabs_sample_upload_description: `若要在 ElevenLabs 使用這段音訊，請在 \`/config\` 的語音庫新增樣本並指派給人格。`,
       description: `用你挑選的語音說出一則訊息`,
       persona_description: `說出這則訊息的人格`,

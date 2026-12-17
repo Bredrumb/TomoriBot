@@ -131,7 +131,11 @@ export default {
       alter_avatar_fallback_main: `🟡 このインポートにはアバター画像が含まれていなかったため、このオルタはフォールバックとして **{nickname}** の現在のメインペルソナアバターを使用します。変更したい場合は \`/config\` > ペルソナ > アイデンティティと性格 を使用できます。`,
       alter_dm_not_allowed_title: `🔴 DMではオルタペルソナは許可されていません`,
       alter_dm_not_allowed_description: `オルタペルソナはサーバーでのみインポートできます。ダイレクトメッセージではインポートできません。サーバーでこのコマンドを実行してください。`,
-      alter_no_triggers_warning: `このペルソナにはトリガーワードがありません。\`/config\` > ペルソナ > アイデンティティと性格を使用してトリガーを追加するまで、メッセージに応答しません。`,
+      alter_no_triggers_title: `トリガーワードが残っていません`,
+      alter_no_triggers_description: `このペルソナ固有のトリガーワードがなくなるため、誰が何を入力しても呼び出せなくなります。ペルソナは追加されませんでした。`,
+      alter_no_triggers_taken: `他のペルソナで既に使用されています：{triggers}`,
+      alter_no_triggers_taken_item: `{trigger}（{persona}）`,
+      alter_no_triggers_retry: `\`triggers\` オプションを指定してコマンドをもう一度実行し、このペルソナ固有のトリガーワードを設定するか、先に \`/config\` > ペルソナ > トリガー から他のペルソナのトリガーワードを削除してください。`,
       alter_name_conflict_title: `🔴 ペルソナ名が既に存在します`,
       alter_name_conflict_description: `**{name}** という名前のペルソナは既にこのサーバーに存在します。各ペルソナには固有の名前が必要です。
 
@@ -214,6 +218,8 @@ export default {
     default: {
       description: `人格設定のペルソナを適用します`,
       type_description: `適用先タイプ（デフォルトまたはオルタ）`,
+      triggers_description: `任意の追加トリガー（カンマ区切り: "," または "、"）`,
+      triggers_invalid: `\`triggers\` オプションのトリガーワードが多すぎるか、長すぎるものが含まれています。リストを短くしてもう一度お試しください。`,
       type_choice_default: `メインペルソナ（現在の人格を置き換え）`,
       type_choice_alter: `オルタペルソナ`,
       no_permission_title: `🔴 権限がありません`,
@@ -239,6 +245,7 @@ export default {
       imported: `インポート済み`,
       already_imported_title: `🟡 インポート済み`,
       already_imported_description: `このペルソナはすでにインポートされたか、現在インポート処理中です。`,
+      no_triggers_retry: `添付されたPNGをダウンロードし、\`triggers\` オプションで固有のトリガーワードを指定して \`/persona import type:alter\` でインポートしてください。または、\`/config\` > ペルソナ > トリガー から他のペルソナのトリガーワードを削除したあと、もう一度「今すぐインポート」を押してください。`,
     },
     generate: {
       description: `AIによる人格生成（対応プロバイダーが必要）`,

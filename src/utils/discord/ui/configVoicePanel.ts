@@ -1,3 +1,4 @@
+import { DEFAULT_VOICE_SOURCE_PRIORITY } from "@/constants/speech";
 import { commandRegistry } from "@/utils/discord/commandRegistry";
 import {
   ButtonStyle,
@@ -406,7 +407,7 @@ export function buildConfigVoiceBody(input: ConfigVoicePanelInput): ComponentInC
   components.push(buildOptionalThumbnailSection(heading, input.selectedPersonaAvatarUrl));
 
   if (personaId !== null) {
-    const priority = input.selectedPersona?.voice_source_priority ?? "design";
+    const priority = input.selectedPersona?.voice_source_priority ?? DEFAULT_VOICE_SOURCE_PRIORITY;
     components.push(
       buildStateControlRow(
         (["design", "clone"] as const).map((mode) => ({

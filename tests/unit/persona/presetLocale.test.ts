@@ -27,9 +27,9 @@ function preset(name: string, lineageId: number | null, language: string, isNsfw
 const tomoriEn = preset("Tomori-kun", 4, "en-US");
 const tomoriJa = preset("ともりくん", 4, "ja");
 const brattyEn = preset("Tomori-chan", 716, "en-US");
-const obonyaJa = preset("オボニャ", 256, "ja");
+const suzelJa = preset("スーゼル", 256, "ja");
 const lockeEn = preset("Locke", 666, "en-US", true);
-const catalog = [tomoriEn, tomoriJa, brattyEn, obonyaJa, lockeEn];
+const catalog = [tomoriEn, tomoriJa, brattyEn, suzelJa, lockeEn];
 
 const names = (rows: TomoriPresetRow[]) => rows.map((row) => row.persona_preset_name);
 
@@ -40,7 +40,7 @@ describe("selectPresetsForLocale", () => {
   });
 
   it("serves only the locale's own presets when the locale has at least one", () => {
-    expect(names(selectPresetsForLocale(catalog, "ja", { nsfw: false }))).toEqual(["ともりくん", "オボニャ"]);
+    expect(names(selectPresetsForLocale(catalog, "ja", { nsfw: false }))).toEqual(["ともりくん", "スーゼル"]);
     expect(names(selectPresetsForLocale(catalog, "en-US", { nsfw: false }))).toEqual(["Tomori-kun", "Tomori-chan"]);
   });
 

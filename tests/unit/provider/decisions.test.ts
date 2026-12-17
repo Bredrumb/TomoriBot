@@ -46,7 +46,7 @@ describe("Decision transports", () => {
     const googleRequest: ProviderDecisionRequest = {
       ...request,
       reference: { provider: "google", modelId: 7, registrationId: null, customEndpointId: null },
-      model: "gemini-decision-1",
+      model: "gemini-decision-2",
       apiStyle: "google-decisions",
       questions: [
         ...request.questions,
@@ -62,7 +62,7 @@ describe("Decision transports", () => {
       ],
     };
     const answers = {
-      criterion: { type: "noul", noul: 0.9, confidence: 0.9 },
+      criterion: { type: "noul", noul: 0.004, confidence: 0.996 },
       topic: { type: "choice", choice: "robots", probabilities: { robots: 0.8, other: 0.2 }, confidence: 0.8 },
     };
     const usage = { total_input_tokens: 100, total_output_tokens: 0, total_tokens: 100 };
@@ -78,7 +78,7 @@ describe("Decision transports", () => {
           expect(headers.get("x-goog-api-key")).toBe(request.apiKey);
           expect(headers.has("authorization")).toBe(false);
           expect(JSON.parse(String(init.body))).toEqual({
-            model: "gemini-decision-1",
+            model: "gemini-decision-2",
             input: request.evidence,
             questions: {
               criterion: { type: "noul", instructions: request.questions[0].instructions },
@@ -94,9 +94,9 @@ describe("Decision transports", () => {
       );
       expect(result).toMatchObject({
         status: "completed",
-        actualModel: "gemini-decision-1",
+        actualModel: "gemini-decision-2",
         answers: [
-          { type: "predicate", id: "criterion", probability: 0.9 },
+          { type: "predicate", id: "criterion", probability: 0.004 },
           { type: "choice", id: "topic", choice: "robots", probabilities: { robots: 0.8, other: 0.2 } },
         ],
         usage: { inputTokens: 100, outputTokens: 0, totalTokens: 100 },

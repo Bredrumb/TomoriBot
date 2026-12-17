@@ -110,6 +110,16 @@ function imageReferences(request: ImageRequest, novelAi: boolean): ReferenceRequ
   return [...distinct.values()];
 }
 
+// NovelAI merges every character reference into one subject instead of assigning each to a character prompt.
+function referencesSeveralNaiIdentities(references: readonly ReferenceRequest[]): boolean {
+  const targets = new Set(
+    references.flatMap(({ target, role }) =>
+      role === "character" || role === "character_style" ? [target.toLowerCase()] : [],
+    ),
+  );
+  return targets.size > 1;
+}
+
 type ImageReference = {
   mimeType: string;
   data: string;
@@ -451,6 +461,8 @@ export class GenerateImageTool extends BaseTool {
         error: localizer(context.locale, "tools.generate_image.reference_limit", { count: limit }),
       };
     if (model.kind === "image-nai") {
+      if (referencesSeveralNaiIdentities(references))
+        return { success: false, error: localizer(context.locale, "tools.generate_image.nai_identity_blend") };
       const refs = request.edit ? [] : await this.resolveReferences(references, context, "novelai");
       if (!Array.isArray(refs)) return refs;
       return executeNaiImage(

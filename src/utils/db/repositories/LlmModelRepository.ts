@@ -24,6 +24,7 @@ import { log } from "@/utils/misc/logger";
 import { isCustomProvider } from "@/utils/provider/customProviderUtils";
 import type { ImageEndpointSupports } from "@/utils/provider/customImageEndpointSupport";
 import type { DecisionModelOption } from "@/types/provider/featureInterfaces";
+import type { VoiceSourceMode } from "@/utils/speech/voiceSourceCapabilities";
 
 export type OpenRouterModelScope = { kind: "server"; ownerId: number } | { kind: "personal"; ownerId: number };
 
@@ -73,6 +74,30 @@ class LlmModelRepository {
       "load speech model by id",
     );
     return rows.length ? speechModelSchema.parse(rows[0]) : null;
+  }
+
+  async ensureSpeechModel(
+    provider: string,
+    codename: string,
+    voiceMode: VoiceSourceMode,
+    scriptMarkup: SpeechModelRow["script_markup"],
+  ): Promise<SpeechModelRow> {
+    const [seeded] = await sql`
+      SELECT * FROM speech_models WHERE provider = ${provider} AND codename = ${codename} AND NOT is_scoped_registration
+    `;
+    if (seeded) return speechModelSchema.parse(seeded);
+    const [row] = await sql`
+      INSERT INTO speech_models (provider, codename, voice_mode, script_markup, is_scoped_registration)
+      VALUES (${provider}, ${codename}, ${voiceMode}, ${voiceMode === "clone" ? (scriptMarkup ?? "plain") : null}, true)
+      ON CONFLICT (provider, codename, voice_mode, COALESCE(script_markup, 'plain')) WHERE is_scoped_registration
+        DO UPDATE SET updated_at = CURRENT_TIMESTAMP
+      RETURNING *
+    `;
+    return speechModelSchema.parse(row);
+  }
+
+  async deleteOrphanedSpeechModel(speechModelId: number): Promise<void> {
+    await sql`SELECT delete_orphaned_speech_model(${speechModelId})`;
   }
 
   async loadAvailableTranscriptionModels(

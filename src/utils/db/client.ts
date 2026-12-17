@@ -96,7 +96,7 @@ function createDatabaseClient(): SQL {
   const poolOptions = resolveProductionPoolOptions();
 
   if (isProduction) {
-    // The Cloud SQL Auth Proxy handles TLS, so its Unix socket connects without a second TLS layer.
+    // Socket paths skip TLS because PostgreSQL does not negotiate it over a Unix socket.
     if (host.startsWith("/")) {
       return new SQL({
         path: host,

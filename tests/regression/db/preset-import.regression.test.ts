@@ -390,7 +390,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Preset import - regression", () => {
   it("round-trips bounded voice descriptions and priority through PNG and JSON for main and alter imports", async () => {
     await personaRepository.setVoiceConfig(refs.personaId, {
       speech_voice_design_prompt: "Warm narration",
-      voice_source_priority: "clone",
+      voice_source_priority: "design",
       speech_voice_sample_id: null,
       speech_voice_id: "synthetic-provider-id",
       speech_voice_name: "Synthetic",
@@ -415,7 +415,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Preset import - regression", () => {
     const exported = await presetRepository.exportPresetData(FIXTURE_IDS.serverDiscId);
     if (!exported.success) throw new Error("Missing export");
     expect(exported.data.data.speech_voice_design_prompt).toBe("Warm narration");
-    expect(exported.data.data.voice_source_priority).toBe("clone");
+    expect(exported.data.data.voice_source_priority).toBe("design");
     for (const key of ["speech_voice_sample_id", "speech_voice_id", "speech_voice_bindings", "api_key"])
       expect(exported.data.data).not.toHaveProperty(key);
     expect(JSON.stringify(exported.data)).not.toContain("voice_original_card_identity");
@@ -441,7 +441,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Preset import - regression", () => {
         client: {} as Client,
         guild: null,
         serverDiscId: FIXTURE_IDS.serverDiscId,
-        presetData: { ...validated.data, tomori_nickname: `Juno ${index}` },
+        presetData: { ...validated.data, tomori_nickname: `Juno ${index}`, trigger_words: [`juno_${index}`] },
         identityMode: "fork",
         avatarImageBuffer: null,
       });
@@ -452,7 +452,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Preset import - regression", () => {
         const [voice] = await testSql`SELECT * FROM persona_voice_configs WHERE persona_id = ${personaId}`;
         expect(voice).toMatchObject({
           speech_voice_design_prompt: "Warm narration",
-          voice_source_priority: "clone",
+          voice_source_priority: "design",
           speech_voice_sample_id: null,
           speech_voice_id: null,
         });
@@ -470,7 +470,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Preset import - regression", () => {
     delete legacy.voice_source_priority;
     expect((await presetRepository.importPresetData(FIXTURE_IDS.serverDiscId, legacy)).success).toBe(true);
     const [voice] = await testSql`SELECT * FROM persona_voice_configs WHERE persona_id = ${refs.personaId}`;
-    expect(voice).toMatchObject({ speech_voice_design_prompt: null, voice_source_priority: "design" });
+    expect(voice).toMatchObject({ speech_voice_design_prompt: null, voice_source_priority: "clone" });
   });
 
   it("imports normalized main-branch preset trigger words into persona_configs", async () => {
@@ -892,7 +892,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Preset import - regression", () => {
         client: {} as Client,
         guild: null,
         serverDiscId: FIXTURE_IDS.serverDiscId,
-        presetData: cardData("_rt_alter_without_nudges"),
+        presetData: cardData("_rt_alter_without_nudges", { trigger_words: ["_rt_alter_without_nudges"] }),
         identityMode: "fork",
         avatarImageBuffer: null,
       });
@@ -912,5 +912,26 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Preset import - regression", () => {
       }
       await resetMainPersona(refs.personaId);
     }
+  });
+
+  it("refuses an alter import whose triggers all belong to the main persona without inserting it", async () => {
+    await resetMainPersona(refs.personaId);
+    const personasBefore = await testSql`SELECT persona_id FROM personas WHERE server_id = ${refs.serverId}`;
+    const result = await importAlterPreset({
+      client: {} as Client,
+      guild: null,
+      serverDiscId: FIXTURE_IDS.serverDiscId,
+      presetData: cardData("_rt_alter_without_own_trigger", { trigger_words: ["_rt_trigger"] }),
+      identityMode: "fork",
+      avatarImageBuffer: null,
+    });
+    expect(result).toEqual({
+      ok: false,
+      reason: "no_triggers",
+      taken: [{ trigger: "_rt_trigger", ownerNickname: "_rt_persona" }],
+    });
+    expect(await testSql`SELECT persona_id FROM personas WHERE server_id = ${refs.serverId}`).toHaveLength(
+      personasBefore.length,
+    );
   });
 });

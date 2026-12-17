@@ -989,6 +989,47 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Persona — regression", () => {
     }
   });
 
+  it("a pointer alter created with its own triggers keeps them and the preset's naming on load", async () => {
+    const presetName = "_rt_custom_trigger_pointer_preset";
+    const naming = { prefixes: { neutral: "Dear" }, suffixes: {}, addressTerms: {} };
+    let alterPersonaId: number | null = null;
+    try {
+      const [preset] = await testSql`
+        INSERT INTO persona_presets (
+          persona_preset_name, persona_preset_desc, preset_lineage_id, preset_attribute_list,
+          preset_attribute_public_flags, preset_language, preset_trigger_words, preset_naming_config
+        )
+        VALUES (
+          ${presetName}, '_rt_custom_trigger_prompt', 900_003, ARRAY['_rt_custom_trigger_attr']::TEXT[],
+          ARRAY[true]::BOOLEAN[], 'en-US', ARRAY['_rt_trigger']::TEXT[], ${naming}::jsonb
+        )
+        RETURNING *
+      `;
+      const alter = await personaRepository.createPresetPointerAlterPersona({
+        serverId: refs.serverId,
+        nickname: "Juno",
+        preset,
+        triggerWords: ["juno"],
+        preservedNamingConfig: naming,
+      });
+      alterPersonaId = alter?.persona_id ?? null;
+
+      const loaded = (await personaRepository.loadAllForServer(FIXTURE_IDS.serverDiscId)).find(
+        (persona) => persona.persona_id === alterPersonaId,
+      );
+      expect(loaded).toMatchObject({
+        is_pointer: true,
+        trigger_words: ["juno"],
+        naming_config: naming,
+        attribute_list: ["_rt_custom_trigger_attr"],
+        voice_source_priority: "clone",
+      });
+    } finally {
+      if (alterPersonaId !== null) await testSql`DELETE FROM personas WHERE persona_id = ${alterPersonaId}`;
+      await testSql`DELETE FROM persona_presets WHERE persona_preset_name = ${presetName}`;
+    }
+  });
+
   it("preset character references resolve live, freeze on fork, and clear on avatar change or re-point", async () => {
     const presetLineageId = 900_003;
     const presetName = "_rt_char_ref_pointer_preset";

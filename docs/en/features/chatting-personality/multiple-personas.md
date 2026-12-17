@@ -37,6 +37,10 @@ The **Main** persona is the bot's face in the server: the name and avatar in the
 
 - Each alter has its own personality, trigger words, and webhook avatar, so different
   characters post under their own name and image in the same channel.
+- A new alter needs at least one trigger word that no other persona uses. If all of its
+  trigger words are taken, the bot refuses to add it and names the persona that already
+  uses each one. Add a new word with the `triggers` option of `/persona default` or
+  `/persona import`.
 - Multiple alters can reply to a single message, up to the limit set in
   `/config` > Behavior > Trigger Behavior.
 - Replying directly to a webhook message continues the conversation with that specific persona.
