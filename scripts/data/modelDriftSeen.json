@@ -1216,5 +1216,19 @@
     "codename": "~perplexity/pplx-decider-latest:free",
     "releaseDate": null,
     "offeredAt": "2026-12-07"
+  },
+  {
+    "provider": "openrouter",
+    "table": "imageSections",
+    "codename": "google/gemini-nano-banana-3",
+    "releaseDate": "2026-12-08",
+    "offeredAt": "2026-12-14"
+  },
+  {
+    "provider": "openrouter",
+    "table": "decisionSections",
+    "codename": "cloudflare/clef-2",
+    "releaseDate": null,
+    "offeredAt": "2026-12-14"
   }
 ]
