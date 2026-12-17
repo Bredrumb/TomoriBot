@@ -3,7 +3,6 @@ import {
   AttachmentBuilder,
   type ChatInputCommandInteraction,
   type Client,
-  type EmbedBuilder,
   MessageFlags,
   SlashCommandSubcommandBuilder,
 } from "discord.js";
@@ -117,11 +116,9 @@ describe("persona export", () => {
             expect(calls.map((call) => call.method)).toEqual(
               manager ? ["deferReply", "editReply"] : ["deferReply", "editReply", "followUp"],
             );
-            const publicPayload = calls.at(-1)?.args[0] as { flags?: number; files: unknown[]; embeds: EmbedBuilder[] };
+            const publicPayload = calls.at(-1)?.args[0] as { flags?: number; files: unknown[] };
             expect(publicPayload.flags).toBeUndefined();
             expect(publicPayload.files.length).toBeGreaterThan(0);
-            const notice = localizedCopy("en-US", "commands.persona.export.memory_notice");
-            expect(publicPayload.embeds[0].data.description?.includes(notice)).toBe(format !== "sillytavern");
             if (manager) expect(calls[0]?.args[0]).toEqual({});
           }
         }

@@ -109,17 +109,11 @@ export async function execute(
 
     const presetData = exportResult.data;
     const nickname = presetData.data.tomori_nickname;
-    const successEmbed = (descriptionKey: string) => {
-      const description = localizer(locale, descriptionKey, { nickname });
-      return new EmbedBuilder()
+    const successEmbed = (descriptionKey: string) =>
+      new EmbedBuilder()
         .setTitle(localizedStatusTitle(locale, "commands.persona.export.success_title", ColorCode.SUCCESS))
-        .setDescription(
-          outputFormat === "sillytavern"
-            ? description
-            : `${description}\n\n${localizer(locale, "commands.persona.export.memory_notice")}`,
-        )
+        .setDescription(localizer(locale, descriptionKey, { nickname }))
         .setColor(ColorCode.SUCCESS);
-    };
     if (outputFormat === "json") {
       const filename = buildExportFilename({
         kind: "preset",

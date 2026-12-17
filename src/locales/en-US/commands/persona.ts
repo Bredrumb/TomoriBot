@@ -80,7 +80,6 @@ export default {
       permission_denied_title: `Persona Exports Disabled`,
       permission_denied_description: `This server has disabled persona exports for members without Manage Server. A server manager can enable Persona Exports in /moderation > Member Access > Edit Permissions. Please contact a server manager.`,
       public_delivery_notice: `Persona exports are posted publicly in this channel.`,
-      memory_notice: `Anyone who imports this file on this bot can take the persona's memories of users to another server.`,
       output_format_description: `File format for the exported persona`,
       tomoribot_option: `TomoriBot Card`,
       json_option: `Raw JSON`,
