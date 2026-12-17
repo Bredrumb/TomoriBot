@@ -30,7 +30,11 @@ export async function createLiveVoiceTools(
   const audienceAllowed = () => audiences.every((allows) => allows());
   let privateHistory = false;
   let turn:
-    | { check: () => Promise<boolean>; text?: string; channelPost: NonNullable<SpokenToolTurn["channelPost"]> }
+    | {
+        check: () => Promise<boolean>;
+        text: (signal: AbortSignal) => Promise<string | undefined>;
+        channelPost: NonNullable<SpokenToolTurn["channelPost"]>;
+      }
     | undefined;
   const spokenTurn: SpokenToolTurn = {
     minimal: false,
@@ -119,7 +123,7 @@ export async function createLiveVoiceTools(
       : [],
     audienceAllowed,
     logFailure,
-    begin(check: () => Promise<boolean>, text?: string) {
+    begin(check: () => Promise<boolean>, text: (signal: AbortSignal) => Promise<string | undefined>) {
       turn = { check, text, channelPost: {} };
     },
     end() {
@@ -154,7 +158,7 @@ export async function createLiveVoiceTools(
         resolveDeliberateToolMode(latest.config.deliberate_tool_mode, user?.personal_deliberate_tool_mode ?? "follow")
       ) {
         const allowed = getDeliberateToolIntentResult(
-          source.text,
+          await source.text(signal),
           latest.config.deliberate_tool_triggers,
           true,
         ).allowedToolNames;

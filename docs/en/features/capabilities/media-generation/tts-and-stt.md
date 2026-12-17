@@ -26,7 +26,7 @@ speaking. You can interrupt a reply or type with `/voice say`.
 
 Enable Google as your personal text provider to use your own Gemini Developer API key. A server
 Google key can pay when the server and your personal settings allow it. The paying project needs
-access to Gemini 4 Live. To choose a preset for a persona, open `/config > Persona > Voice > Live voice`.
+access to Gemini Live 1. To choose a preset for a persona, open `/config > Persona > Voice > Live voice`.
 Leave the name blank to use Google's default.
 
 The persona's sample dialogues guide every Live reply, whether you speak or type. Gemini counts
@@ -36,11 +36,13 @@ to load the changes and clear the conversation.
 
 With tools enabled, you can ask Gemini to search the web, read a URL, set a reminder, read recent
 text from a Discord channel, post to a channel or hang up. The server's tool settings and Discord
-permissions apply. If you use Deliberate Tool Mode, type the request with `/voice say` so the bot
-can match your tool trigger. After Gemini reads a private channel, use `/voice refresh` to clear
-that conversation before asking it to post elsewhere.
+permissions apply. Deliberate Tool Mode matches your tool trigger whether you say it or type it
+with `/voice say`. After Gemini reads a private channel, use `/voice refresh` to clear that
+conversation before asking it to post elsewhere.
 
-Live keeps the conversation on the connection. Captions and saved call memories are off.
+Live keeps the conversation on the connection. With `Speech Transcripts` on, your words and the part
+of each reply you heard appear in the room's chat. TomoriBot can save long-term memories from the
+call when its voice text model is paid the same way as Live, such as your own keys for both.
 Use `/voice leave` to finish. The call also ends if you leave, another person joins or the bot moves.
 
 For a timing report, give the bot `Attach Files` in the voice channel and start with
@@ -91,6 +93,19 @@ think?" or "ミリちゃん、どう思う？" You can follow up for about six s
 eight if she asked you a question. Say her name again if she misses a follow-up or you want her to
 use a tool. She can use side conversations as context during the call, even when she stays quiet.
 Muted listeners count toward the group. Deafened listeners don't.
+
+In Default and Minimal calls, the persona may start a topic during a pause. Anyone can answer
+right away without saying her name. She waits longer in groups and as the call goes on. After
+a lively exchange, she may speak up sooner and pick up the same topic. If nobody answers,
+she waits for someone to speak before trying again. Say "be quiet" to pause these nudges until
+you address her again.
+
+Set `nudges:false` in `/voice join` to turn off spontaneous topics for the call. Moves keep the
+setting unless you change it. Greetings and reminders still work.
+[`Talkativeness`](/features/chatting-personality/natural-nudges/) affects how long a persona waits
+and how often she speaks up. `Silent` turns off voice nudges.
+Nudges can use the last eligible speaker's or another listener's text and speech credits.
+They appear in the voice channel's chat when `Speech Transcripts` is on.
 
 You can also type with `/voice say` from inside the call. This addresses the bot you selected.
 While she's busy, the newest eligible request waits. Channel rules and server blocks apply.
@@ -190,9 +205,6 @@ the bot leaves after five minutes with only bots in the channel. Silent or muted
 count as participants. With either setting, TomoriBot can resume the conversation after a
 temporary network outage if Discord still shows it in the same room. It checks everyone's
 privacy again before listening.
-After an hour without conversation, the persona checks whether anyone is still there and checks
-again each hour if no one answers. Check-ins count toward text quota when they use the server's
-key. They appear in the voice channel's chat when `Speech Transcripts` is on.
 
 Use `/voice join diagnostics:true` to get a latency report. Give the bot `Attach Files` in the
 voice channel. When the bot moves or leaves, it posts one Markdown file in the room it just left,

@@ -65,6 +65,7 @@ import {
 } from "@/utils/voice/turnCompletion";
 import { BACKCHANNEL_LATEST_START_MS, BACKCHANNEL_TIMING, resolveVoiceWaitCue } from "@/utils/voice/voiceClipSet";
 import { VoiceConversation, type VoiceAddress } from "@/utils/voice/voiceConversation";
+import { chooseVoiceNudge } from "@/utils/voice/voiceNudges";
 import { TurnModelAudio } from "@/utils/voice/turnModelAudio";
 import { createTurnModelClient } from "@/utils/voice/turnModelClient";
 import {
@@ -86,6 +87,7 @@ import {
   type QueuedVoiceTurn,
   type VoiceSession,
   voiceCallParticipantNames,
+  voiceHumanListeners,
   voiceStmWriteSignal,
 } from "./voiceSession";
 
@@ -430,7 +432,7 @@ export function attachVoiceTurnRunner(
       } else {
         const reminder = reminders.shift();
         if (!reminder) {
-          if (canWelcomeNow()) {
+          if (canStartUnpromptedTurn()) {
             if (pendingRelay) pendingRelay.start();
             else scheduleMembershipReply();
           }
@@ -582,7 +584,7 @@ export function attachVoiceTurnRunner(
     }
   };
 
-  function canWelcomeNow(): boolean {
+  function canStartUnpromptedTurn(): boolean {
     return (
       isVoiceRoomReady(session) &&
       !running &&
@@ -613,15 +615,13 @@ export function attachVoiceTurnRunner(
   }
 
   function scheduleMembershipReply(): void {
-    if (membershipTimer || !(departures.size || newcomers.size) || !canWelcomeNow()) return;
+    if (membershipTimer || !(departures.size || newcomers.size) || !canStartUnpromptedTurn()) return;
     membershipTimer = setTimeout(() => {
       membershipTimer = undefined;
-      if (!canWelcomeNow() || !(departures.size || newcomers.size)) return;
+      if (!canStartUnpromptedTurn() || !(departures.size || newcomers.size)) return;
       const candidates = new Set(newcomers.keys());
       if (departures.size) {
-        for (const id of session.room.members.keys()) {
-          if (id !== session.room.peerBotId && isVoiceCallParticipant(session, id)) candidates.add(id);
-        }
+        for (const id of voiceHumanListeners(session)) candidates.add(id);
       }
       if (candidates.size) startNudge([...candidates], "membership");
     }, MEMBERSHIP_REPLY_DELAY_MS);
@@ -640,17 +640,16 @@ export function attachVoiceTurnRunner(
   };
 
   session.onSilence = () => {
-    if (!isVoiceRoomReady(session)) return;
     const room = session.room;
-    if (!running && !session.pendingTurn && !ready.length && !continuation.length && !reminders.length) {
-      const candidates = Array.from(room.members).flatMap(([id, level]) =>
-        typeof level === "number" && id !== room.peerBotId ? [id] : [],
-      );
+    if (!room.nudgesEnabled || !isVoiceRoomReady(session)) return;
+    if (canStartUnpromptedTurn() && !pendingRelay && !membershipTimer) {
+      const candidates = voiceHumanListeners(session);
       const lastSpeakerIndex = room.lastHumanSpeech ? candidates.indexOf(room.lastHumanSpeech.userId) : -1;
       if (lastSpeakerIndex > 0) {
         candidates.unshift(...candidates.splice(lastSpeakerIndex, 1));
       }
       if (candidates.length) {
+        session.nudgePacing.attempted();
         startNudge(candidates, "silence");
         return;
       }
@@ -667,7 +666,6 @@ export function attachVoiceTurnRunner(
     ) {
       room.lastHumanSpeech = { userId: segment.userId, at: segment.lastSpeechPacketAt };
     }
-    resetVoiceSilenceClock(session);
     if (running?.turns[0].kind === "nudge" && running.playback?.firstPacketAt === undefined) {
       running.controller.abort();
     }
@@ -753,7 +751,16 @@ export function attachVoiceTurnRunner(
       );
     }
     if (turn.address !== "solo") session.room.diagnostics?.recordGroupTurn(turn.address);
-    if (conversation.heard(turn.userId, turn.address, transcript, turn.inputAt)) yieldToConversation(turn);
+    if (
+      conversation.heard(
+        turn.userId,
+        turn.address,
+        transcript,
+        turn.inputAt,
+        turn.context?.mainPersona.persona_nickname,
+      )
+    )
+      yieldToConversation(turn);
     if (turn.address === "listen" || turn.address === "quiet") {
       if (running?.turns.includes(turn) && !running.controller.signal.aborted) discardHeldReply(running);
       continuation = continuation.filter((other) => other !== turn);
@@ -796,7 +803,7 @@ export function attachVoiceTurnRunner(
     }
     latestTypedInput = input;
     recordHumanActivity();
-    conversation.heard(turn.userId, "direct", turn.transcript, queuedAt);
+    conversation.heard(turn.userId, "direct", turn.transcript, queuedAt, admission.mainPersona.persona_nickname);
     yieldPeer();
     session.pendingTurn?.textSource?.outcome.resolve("replaced");
     session.pendingTurn = { ...turn, queuedAt };
@@ -1259,14 +1266,20 @@ export function attachVoiceTurnRunner(
           return;
         }
         const transcript = readSegmentTranscript(result, segment.durationMs);
-        if (transcript.parts.length) recordHumanActivity(segment);
+        const overlapClass = overlap && classifyVoiceOverlap(transcript.text, overlap.completedClause);
+        if (transcript.parts.length) {
+          recordHumanActivity(segment);
+          if (!transcript.text || userId === room.peerBotId || overlapClass === "backchannel") {
+            if (userId !== room.peerBotId) session.nudgePacing.heard("reaction", segment.lastSpeechPacketAt);
+            resetVoiceSilenceClock(session);
+          }
+        }
         if (!transcript.text) {
           if (transcript.parts.length)
             carriedSounds.set(userId, [...(carriedSounds.get(userId) ?? []), ...transcript.parts]);
           return;
         }
 
-        const overlapClass = overlap && classifyVoiceOverlap(transcript.text, overlap.completedClause);
         if (overlapClass === "backchannel") return;
         const peer = room.peerBotId;
         if (userId === peer) {
@@ -1570,7 +1583,10 @@ export function attachVoiceTurnRunner(
     backchannel = { controller };
     const signal = AbortSignal.any([session.room.controller.signal, controller.signal]);
     void playBufferedLine(greeting, persona, signal).finally(() => {
-      if (backchannel?.controller === controller) backchannel = undefined;
+      if (backchannel?.controller === controller) {
+        backchannel = undefined;
+        resetVoiceSilenceClock(session);
+      }
       drain();
     });
   };
@@ -1921,6 +1937,9 @@ async function processVoiceReply(
   const turnSeq = ++session.turnSeq;
   const room = session.room;
   const diagnostics = room.diagnostics;
+  const silence = turns[0].kind === "nudge" && turns[0].reason === "silence";
+  const nudge = silence ? await chooseVoiceNudge(session) : undefined;
+  if (silence && !nudge) return;
   const admittedArrivals: NonNullable<Awaited<ReturnType<typeof prepareVoiceAdmission>>>[] = [];
   const arrivalChecks = Promise.all(
     arrivals.map(async ([userId, visit]) => {
@@ -1953,7 +1972,7 @@ async function processVoiceReply(
   if (!primary || signal.aborted) return;
   const { turn, context, quotaKey: textQuotaTriggerKey } = primary;
   active.speaker = turn;
-  const checkIn = turn.kind === "nudge" && turn.reason === "silence";
+  if (nudge && nudge.personaId !== context.personaId) return;
   const reminder = turn.kind === "reminder" ? turn.request.reminder : undefined;
   const relay = turn.kind === "relay" ? turn.request : undefined;
   const unprompted = !hasSpeakerInput(turn);
@@ -2097,7 +2116,7 @@ async function processVoiceReply(
     | undefined;
   const channelLookAudiences: Array<() => boolean> = [];
   const canDispatch = () => {
-    if ((relay && !relay.canPlay()) || (membershipReply && !isVoiceCallParticipant(session, turn.userId))) {
+    if ((relay && !relay.canPlay()) || (turn.kind === "nudge" && !isVoiceCallParticipant(session, turn.userId))) {
       playbackController.abort();
       return false;
     }
@@ -2107,7 +2126,7 @@ async function processVoiceReply(
     return false;
   };
   const canShareLookupReply = () => !active.privateChannelReply && canDispatch();
-  const decision = optionalReply ? Promise.withResolvers<boolean>() : undefined;
+  const decision = optionalReply || nudge ? Promise.withResolvers<boolean>() : undefined;
   let listening = false;
   if (decision) signal.addEventListener("abort", () => decision.resolve(false), { once: true });
   const playback = createSpokenReplyPlayback(
@@ -2281,7 +2300,8 @@ async function processVoiceReply(
     if (!heard || heardReply || !canShareLookupReply()) return;
     const reply = appendSpokenPersonaHistory(session, mainPersona, captionId ?? `${trigger.id}-reply`, heard);
     heardReply = reply;
-    if (complete && inputs.length)
+    if (complete && nudge) conversation.answered(voiceHumanListeners(session), heard, true);
+    else if (complete && inputs.length)
       conversation.answered(
         inputs.map(({ turn }) => turn.userId),
         heard,
@@ -2418,14 +2438,7 @@ async function processVoiceReply(
               ]),
             ]
           : []),
-        ...(checkIn
-          ? [
-              systemContextItem([
-                "Nobody in the voice call has said anything for about an hour.",
-                `${mainPersona.persona_nickname} decides on their own to check whether anyone is still there.`,
-              ]),
-            ]
-          : []),
+        ...(nudge ? [nudge.instruction] : []),
       ],
       manualStreamingContextOverrides: {
         suppressTextOutput: !publishText || Boolean(textSource),
@@ -2542,10 +2555,11 @@ async function processVoiceReply(
             decision &&
             (async () => {
               decision.resolve(!listening);
-              if (!listening || !last || (await active.commit.promise) === undefined || !(await canTrigger()))
-                return false;
-              diagnostics?.recordGroupTurn("declined");
-              appendVoiceSessionHistory(session, last.utterance);
+              if (!listening || (await active.commit.promise) === undefined || !(await canTrigger())) return false;
+              if (last) {
+                diagnostics?.recordGroupTurn("declined");
+                appendVoiceSessionHistory(session, last.utterance);
+              }
               return true;
             }),
           waitForCommit: decision

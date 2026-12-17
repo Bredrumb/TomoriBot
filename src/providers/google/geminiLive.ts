@@ -12,7 +12,7 @@ import {
 } from "@/utils/provider/providerErrorMetrics";
 import { log } from "@/utils/misc/logger";
 
-const MODEL = "gemini-4-live";
+const MODEL = "gemini-live-1";
 const SOCKET_URL =
   "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent";
 const MAX_TOOL_CALLS_PER_INPUT = 100;
@@ -39,6 +39,7 @@ const usageSchema = z.object({
 export type GeminiLiveUsage = z.infer<typeof usageSchema>;
 const interactionStatus = z.enum(["IN_PROGRESS", "IDLE"]).optional().catch(undefined);
 export type GeminiLiveStatus = z.infer<typeof interactionStatus>;
+const transcription = z.object({ text: z.string() }).optional().catch(undefined);
 
 const liveFunctionCall = z.object({
   id: z.string().min(1).max(256),
@@ -59,6 +60,8 @@ const messageSchema = z.object({
       generationComplete: z.boolean().optional().catch(undefined),
       waitingForInput: z.boolean().optional().catch(undefined),
       interactionStatus,
+      inputTranscription: transcription,
+      outputTranscription: transcription,
       modelTurn: z
         .object({
           parts: z.array(z.object({ inlineData: z.object({ mimeType: z.string(), data: z.base64() }).optional() })),
@@ -204,12 +207,15 @@ export async function openGeminiLive(
   credential: GeminiLiveCredential,
   instructions: string,
   voice: { name: string; languageCode?: string } | undefined,
+  vocabulary: string[],
   signal: AbortSignal,
   events: {
     tools: Record<string, unknown>[];
     execute(call: LiveFunctionCall, signal: AbortSignal): Promise<Record<string, unknown>>;
     toolFailed(name: string, reason: "timeout" | "exception"): void;
     audio(pcm: Buffer): void;
+    inputTranscript(text: string): void;
+    outputTranscript(text: string): void;
     interrupt(): void;
     complete(endToolTurn: boolean): void;
     diagnostics?: {
@@ -282,6 +288,8 @@ export async function openGeminiLive(
             },
           },
           realtimeInputConfig: { automaticActivityDetection: { disabled: true } },
+          inputAudioTranscription: vocabulary.length ? { customVocabulary: vocabulary } : {},
+          outputAudioTranscription: {},
         },
       }),
     );
@@ -360,6 +368,8 @@ export async function openGeminiLive(
           });
       }
       const content = msg.serverContent;
+      if (content?.inputTranscription?.text) events.inputTranscript(content.inputTranscription.text);
+      if (content?.outputTranscription?.text) events.outputTranscript(content.outputTranscription.text);
       if (content?.interrupted) events.interrupt();
       for (const part of (content?.interrupted ? [] : content?.modelTurn?.parts) ?? []) {
         if (!part.inlineData) continue;

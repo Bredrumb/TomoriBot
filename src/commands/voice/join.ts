@@ -83,6 +83,9 @@ export const configureSubcommand = (subcommand: SlashCommandSubcommandBuilder) =
     .addBooleanOption((option) =>
       option.setName("stay").setDescription(localizer("en-US", "commands.voice.join.stay_description")),
     )
+    .addBooleanOption((option) =>
+      option.setName("nudges").setDescription(localizer("en-US", "commands.voice.join.nudges_description")),
+    )
     .addUserOption((option) =>
       option
         .setName("whitelist_bot")
@@ -142,6 +145,9 @@ export async function execute(
   const requestedStay = interaction.options.getBoolean("stay");
   if (mode === "live" && requestedStay === true) return warn("live_stay");
   const stay = requestedStay ?? origin?.stay ?? false;
+  const requestedNudges = interaction.options.getBoolean("nudges");
+  if (mode === "live" && requestedNudges) return warn("live_nudges");
+  const nudgesEnabled = requestedNudges ?? origin?.nudgesEnabled ?? true;
   const attempt = startVoiceJoinAttempt(guild.id, interaction.user.id, selectedChannelId ?? requestedChannelId);
   if (!attempt) return warn("already_starting");
 
@@ -209,6 +215,15 @@ export async function execute(
       };
       const privacy = await checkVoiceJoinPrivacy(room, member.id, peerBotId);
       if (privacy.issue) return await warn(privacy.issue);
+      const transcriptsNotice = (transcripts: boolean) =>
+        localizer(locale, transcripts ? "commands.voice.join.transcripts_on" : "commands.voice.join.transcripts_off", {
+          settings: [
+            "/config",
+            localizer(locale, "commands.config.panel.category_behavior"),
+            localizer(locale, "commands.config.panel.page_behavior_notices"),
+            localizer(locale, "commands.config.panel.speech_transcripts_title"),
+          ].join(" > "),
+        });
       if (mode === "live") {
         const result = await joinGeminiLiveRoom(
           room,
@@ -218,10 +233,11 @@ export async function execute(
           locale,
           attemptSignal,
           canStart,
-          async (source) => {
+          async (source, transcripts) => {
             const joined = localizer(locale, "commands.voice.join.success_description", { room: `<#${room.id}>` });
             const leaveHint = localizer(locale, "commands.voice.join.leave_hint");
             const details = [
+              transcriptsNotice(transcripts),
               localizer(
                 locale,
                 source === "server"
@@ -349,7 +365,7 @@ export async function execute(
           room,
           transcripts,
           locale,
-          { diagnosticsEnabled: diagnostics, minimal, stay, peerBotId, members: destination.levels },
+          { diagnosticsEnabled: diagnostics, minimal, stay, nudgesEnabled, peerBotId, members: destination.levels },
           roomSetup,
         );
         if (moved === "restored") return await warn("move_restored");
@@ -363,6 +379,7 @@ export async function execute(
           diagnosticsEnabled: diagnostics,
           minimal,
           stay,
+          nudgesEnabled,
           peerBotId,
           members: destination.levels,
         });
@@ -390,19 +407,9 @@ export async function execute(
         }
       }
 
-      const settings = [
-        "/config",
-        localizer(locale, "commands.config.panel.category_behavior"),
-        localizer(locale, "commands.config.panel.page_behavior_notices"),
-        localizer(locale, "commands.config.panel.speech_transcripts_title"),
-      ].join(" > ");
       const joined = localizer(locale, "commands.voice.join.success_description", { room: `<#${room.id}>` });
       const leaveHint = localizer(locale, "commands.voice.join.leave_hint");
-      const details = [
-        localizer(locale, transcripts ? "commands.voice.join.transcripts_on" : "commands.voice.join.transcripts_off", {
-          settings,
-        }),
-      ];
+      const details = [transcriptsNotice(transcripts)];
       const listeners = [...destination.levels.keys()].filter((id) => !guild.voiceStates.cache.get(id)?.deaf);
       details.push(
         localizer(
@@ -411,6 +418,7 @@ export async function execute(
         ),
       );
       if (minimal) details.push(localizer(locale, "commands.voice.join.minimal_notice"));
+      if (nudgesEnabled) details.push(localizer(locale, "commands.voice.join.nudges_notice"));
       if (diagnostics) details.push(localizer(locale, "commands.voice.diagnostics.join_notice"));
       await replyInfoEmbed(interaction, locale, {
         titleKey: "commands.voice.join.success_title",

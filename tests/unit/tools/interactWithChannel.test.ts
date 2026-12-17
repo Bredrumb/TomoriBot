@@ -252,8 +252,9 @@ test("Live returns channel text and preserves private read restrictions across s
   );
   const run = (args: Record<string, unknown>) =>
     live.execute({ id: crypto.randomUUID(), name: tool.name, args }, new AbortController().signal);
+  const noTranscript = async () => undefined;
   try {
-    live.begin(async () => true);
+    live.begin(async () => true, noTranscript);
     const args = { mode: "send", channel: general.name, message: "See you soon" };
     await run(args);
     expect(send).toHaveBeenCalledTimes(1);
@@ -261,7 +262,7 @@ test("Live returns channel text and preserves private read restrictions across s
     const read = await run({ mode: "read", channel: planning.name });
     expect(read.posts).toContainEqual(expect.stringContaining(entry.content));
     live.end();
-    live.begin(async () => true);
+    live.begin(async () => true, noTranscript);
     expect(await run(args)).toHaveProperty("error");
     expect(send).toHaveBeenCalledTimes(1);
     planning.denied.set(speaker.id, 0n);

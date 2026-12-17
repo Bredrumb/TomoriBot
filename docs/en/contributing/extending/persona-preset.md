@@ -77,7 +77,7 @@ boot.
 - **Character references** upload once to `presets/`, recording `preset_char_ref_shared_url`.
   Pointer personas resolve it live; a fork keeps it, and changing the avatar removes it.
 - **Gemini Live voices** come from `src/db/seed/catalog/personas/liveVoices.ts`. Choose a prebuilt
-  voice in [AI Studio](https://aistudio.google.com/live?model=gemini-4-live) and enter its ID under
+  voice in [AI Studio](https://aistudio.google.com/live?model=gemini-live-1) and enter its ID under
   the preset's lineage and language. Omit the entry to use Gemini's default. Pointer personas inherit
   the voice. Forking copies it into `persona_voice_configs`, and resyncing clears the local override.
 - The first local content edit, including changing the main avatar in `/config`, turns the pointer into an independent

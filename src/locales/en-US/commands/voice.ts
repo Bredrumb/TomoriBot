@@ -24,10 +24,11 @@ export default {
       live_solo: "Join alone. Gemini Live ends if someone else joins.",
       live_move: "End the call with `/voice leave` before switching rooms or modes.",
       live_stay: "Use Default or Minimal with `stay`.",
+      live_nudges: "Choose Default or Minimal to let me start conversations during pauses.",
       live_key:
         "Enable Google for text in `/personal providers`, or use a Google key added in `/providers` if both you and the server allow server billing.",
       live_quota: "The Google project's Live quota is exhausted. Try again when quota is available.",
-      live_access: "Check Gemini 4 Live access and the persona's Live preset.",
+      live_access: "Check Gemini Live 1 access and the persona's Live preset.",
       live_failed: "Check the Google key's Live access, quota, and persona preset.",
       live_notice_personal: "Gemini Live is using your personal Google key.",
       live_notice_server: "Gemini Live is using the server's Google key.",
@@ -35,6 +36,9 @@ export default {
       channel_description: `Voice channel to join (defaults to your current channel)`,
       diagnostics_description: `Post a voice latency report when the bot leaves the room`,
       stay_description: `Stay connected when everyone leaves (Default or Minimal)`,
+      nudges_description: "Let me start a topic when the call goes quiet (on by default in Default and Minimal)",
+      nudges_notice:
+        "I may bring up a topic during a pause. This can use text and speech credits. To turn off nudges, rejoin with `nudges:false`.",
       whitelist_bot_description: "Allow one other bot to speak to me during this call (Default or Minimal)",
       invalid_peer: "Choose another bot account for `whitelist_bot`.",
       group_notice:

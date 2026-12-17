@@ -80,12 +80,11 @@ export async function checkVoiceJoinAccess(
   user: UserRow,
   interactionId: string,
   diagnostics: boolean,
-  live: boolean,
 ) {
   const sendBlock = resolveBotSendBlock(room, room.guild.members.me);
   if (sendBlock && "until" in sendBlock) return { issues: [], sendBlock };
   const main = (await personaRepository.loadAllForServer(room.guild.id)).find((persona) => !persona.is_alter);
-  const transcripts = !live && (main?.config.voice_transcript_chat_mode ?? false);
+  const transcripts = main?.config.voice_transcript_chat_mode ?? false;
   const issues: string[] = [...getVoiceRoomIssues(room, caller, transcripts, diagnostics)];
   if (await getCachedBlacklistStatus(room.guild.id, caller.id)) issues.push("room_restricted");
   if (!main?.persona_id) return { issues: [...issues, "persona_missing"] };
@@ -133,14 +132,7 @@ export async function checkVoiceJoin(
   diagnostics: boolean,
   signal: AbortSignal,
 ) {
-  const { issues, context, sendBlock } = await checkVoiceJoinAccess(
-    room,
-    caller,
-    user,
-    interactionId,
-    diagnostics,
-    false,
-  );
+  const { issues, context, sendBlock } = await checkVoiceJoinAccess(room, caller, user, interactionId, diagnostics);
   if (!context) return { issues, sendBlock };
   const { persona, userId, serverRouteOnCooldown, transcripts } = context;
   const routes = await resolveVoiceTurnRoutes({

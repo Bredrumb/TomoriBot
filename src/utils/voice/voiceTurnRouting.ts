@@ -126,6 +126,10 @@ export async function resolveVoiceTurnRoutes(params: {
   };
 }
 
+export function resolveVoiceTextRoute(persona: TomoriState, channel: Message["channel"], userId: number | null) {
+  return resolveVoiceText(persona, channel, userId, persona.config.voice_llm_id, false);
+}
+
 export function resolveVoiceServerText(persona: TomoriState, channel: Message["channel"], overrideId?: number) {
   return resolveVoiceText(persona, channel, null, overrideId, true);
 }

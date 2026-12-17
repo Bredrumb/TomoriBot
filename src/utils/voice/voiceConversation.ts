@@ -1,7 +1,7 @@
 import type { TomoriState } from "@/types/db/schema";
 import { escapeRegExp } from "@/utils/text/processors/regexUtils";
 import { classifyVoiceOverlap } from "@/utils/voice/turnCompletion";
-import { isVoiceCallParticipant, type VoiceSession } from "@/utils/voice/voiceSession";
+import { isVoiceCallParticipant, resetVoiceSilenceClock, type VoiceSession } from "@/utils/voice/voiceSession";
 
 const FOLLOW_UP_MS = 6_000;
 const ANSWER_MS = 8_000;
@@ -31,6 +31,10 @@ function namesFor(name: string): string[] {
   const basic = normalize(name).replace(HONORIFIC, "").trim();
   const short = basic.replace(/[\s-]*\d+$/u, "").trim();
   return basic === short ? [basic] : [basic, short];
+}
+
+function withoutPunctuation(text: string): string {
+  return text.replace(/[.,!?、。]/gu, "").trim();
 }
 
 function addressScore(text: string, name: string): number {
@@ -75,7 +79,7 @@ function addressScore(text: string, name: string): number {
 }
 
 export class VoiceConversation {
-  private followUp?: { speakers: Set<string>; until: number; question: boolean; others: number };
+  private followUp?: { speakers: Set<string>; until: number; question: boolean; others: number; nudge: boolean };
   private peerReplies = 0;
   private deferToPeer = false;
   private lastBot?: string;
@@ -108,7 +112,7 @@ export class VoiceConversation {
     if (fromPeer && (!peer || !this.group || this.peerReplies >= PEER_REPLY_LIMIT || at <= this.quietAt))
       return "listen";
     const text = normalize(raw);
-    const plain = text.replace(/[.,!?、。]/gu, "").trim();
+    const plain = withoutPunctuation(text);
     if (!fromPeer && plain && QUIET.test(plain)) return "quiet";
     const guild = this.session.client.guilds.cache.get(this.session.guildId);
     const source = this.session.clips.aliasSource;
@@ -146,7 +150,7 @@ export class VoiceConversation {
     return "listen";
   }
 
-  heard(userId: string, address: VoiceAddress, raw: string, at: number): boolean {
+  heard(userId: string, address: VoiceAddress, raw: string, at: number, personaName: string | undefined): boolean {
     const peer = this.session.room.peerBotId;
     if (userId === peer) {
       this.lastBot = peer;
@@ -154,7 +158,21 @@ export class VoiceConversation {
       if (address === "peer") this.peerReplies++;
       return false;
     }
-    const groupCue = GROUP.test(normalize(raw));
+    const text = normalize(raw);
+    const groupCue = GROUP.test(text);
+    const plain = withoutPunctuation(text);
+    const name = personaName && normalize(personaName);
+    const quiet = QUIET.test(plain) || (name && plain.startsWith(name) && QUIET.test(plain.slice(name.length).trim()));
+    const reaction = classifyVoiceOverlap(raw, undefined) === "backchannel";
+    const window = this.followUp;
+    const following = window?.speakers.has(userId) && at <= window.until && address !== "listen" ? window : undefined;
+    const pacing = this.session.nudgePacing;
+    if (quiet) pacing.heard("quiet", at);
+    else if (reaction && !following?.question) pacing.heard("reaction", at);
+    else if (following?.nudge) pacing.heard("nudgeReply", at);
+    else if (following || address === "followup") pacing.heard("followup", at);
+    else pacing.heard(address === "listen" ? "side" : "direct", at);
+    resetVoiceSilenceClock(this.session);
     if (address === "quiet") {
       this.quietAt = at;
       this.peerReplies = PEER_REPLY_LIMIT;
@@ -166,17 +184,18 @@ export class VoiceConversation {
         this.followUp = undefined;
     }
     if (address === "listen") {
-      if (classifyVoiceOverlap(raw, undefined) !== "backchannel") this.otherTurns++;
+      if (!reaction) this.otherTurns++;
     } else this.otherTurns = 0;
     return this.otherTurns >= 2 || address === "quiet";
   }
 
-  answered(speakers: string[], text: string): void {
+  answered(speakers: string[], text: string, nudge = false): void {
     this.lastBot = this.session.client.user?.id;
     const question = QUESTION.test(text.trim());
     this.followUp = {
       speakers: new Set(speakers),
       question,
+      nudge,
       until: performance.now() + (question ? ANSWER_MS : FOLLOW_UP_MS),
       others: 0,
     };

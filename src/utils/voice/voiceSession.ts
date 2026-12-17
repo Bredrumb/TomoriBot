@@ -45,6 +45,7 @@ import { OPUS_SILENCE_FRAME, TurnEndpointer, type VoiceSegment } from "@/utils/v
 import { VoiceClipSet, type VoiceClipWarmup } from "@/utils/voice/voiceClipSet";
 import { extractVoiceCallMemories, VoiceMemoryTranscript } from "@/utils/voice/voiceMemoryExtraction";
 import { VoiceSessionReminders, type VoiceReminderRequest } from "@/utils/voice/voiceReminders";
+import { loadVoiceNudgePersona, VoiceNudgePacing } from "@/utils/voice/voiceNudges";
 
 export type VoiceTextOutcome =
   | "handled"
@@ -87,11 +88,13 @@ interface VoiceRoom {
   diagnosticsEnabled: boolean;
   minimal: boolean;
   stay: boolean;
+  nudgesEnabled: boolean;
+  nudgeTalkativeness: number;
   peerBotId?: string;
   diagnostics?: VoiceRoomDiagnostics;
 }
 
-type VoiceRoomSettings = Pick<VoiceRoom, "diagnosticsEnabled" | "minimal" | "stay" | "peerBotId">;
+type VoiceRoomSettings = Pick<VoiceRoom, "diagnosticsEnabled" | "minimal" | "stay" | "nudgesEnabled" | "peerBotId">;
 
 export interface VoiceSession {
   guildId: string;
@@ -128,6 +131,7 @@ export interface VoiceSession {
   reunionSpeakers: Set<string>;
   memoryTranscript: VoiceMemoryTranscript;
   reminders: VoiceSessionReminders;
+  nudgePacing: VoiceNudgePacing;
   clips: VoiceClipSet;
   destroyed: boolean;
 }
@@ -157,7 +161,6 @@ export function cancelVoiceStmWrites(guild: Guild, channelId: string): void {
 
 const MAX_SESSION_HISTORY_MESSAGES = 48;
 const VOICE_EMPTY_ROOM_MS = 5 * 60_000;
-const VOICE_SILENCE_CHECK_IN_MS = 60 * 60_000;
 const VOICE_CONNECT_MS = 30_000;
 const VOICE_RECONNECT_MS = 5_000;
 
@@ -255,6 +258,12 @@ export function isVoiceCallParticipant(session: VoiceSession, userId: string): b
   );
 }
 
+export function voiceHumanListeners(session: VoiceSession): string[] {
+  return Array.from(session.room.members.keys()).filter(
+    (id) => id !== session.room.peerBotId && isVoiceCallParticipant(session, id),
+  );
+}
+
 export function voiceCallParticipantNames(session: VoiceSession): string[] {
   const guild = session.client.guilds.cache.get(session.guildId);
   return Array.from(session.room.members.keys()).flatMap((id) => {
@@ -267,18 +276,26 @@ export function resetVoiceSilenceClock(session: VoiceSession): void {
   const room = session.room;
   clearTimeout(room.silenceTimer);
   room.silenceTimer = undefined;
-  if (!isVoiceRoomReady(session) || session.client.guilds.cache.get(session.guildId)?.members.me?.voice.serverMute)
+  if (
+    !room.nudgesEnabled ||
+    !isVoiceRoomReady(session) ||
+    session.client.guilds.cache.get(session.guildId)?.members.me?.voice.serverMute
+  )
     return;
+  const listeners = voiceHumanListeners(session);
+  if (!listeners.length) return;
+  const delay = session.nudgePacing.delayMs(listeners.length > 1, room.nudgeTalkativeness);
+  if (delay === undefined) return;
 
   room.silenceTimer = setTimeout(() => {
     room.silenceTimer = undefined;
     session.onSilence?.();
-  }, VOICE_SILENCE_CHECK_IN_MS);
+  }, delay);
 }
 
 function createVoiceRoom(
   channelId: string,
-  { diagnosticsEnabled, minimal, stay, peerBotId }: VoiceRoomSettings,
+  { diagnosticsEnabled, minimal, stay, nudgesEnabled, peerBotId }: VoiceRoomSettings,
   members?: Map<string, PrivacyLevel>,
 ): VoiceRoom {
   return {
@@ -294,6 +311,8 @@ function createVoiceRoom(
     diagnosticsEnabled,
     minimal,
     stay,
+    nudgesEnabled,
+    nudgeTalkativeness: 0,
   };
 }
 
@@ -360,6 +379,7 @@ export function startVoiceSession(
     reunionSpeakers: new Set(),
     memoryTranscript: new VoiceMemoryTranscript(),
     reminders: new VoiceSessionReminders(),
+    nudgePacing: new VoiceNudgePacing(),
     clips: new VoiceClipSet(),
     destroyed: false,
   };
@@ -692,7 +712,7 @@ async function activateVoiceRoom(
     await room.confirmed.promise;
     await entersState(session.connection, VoiceConnectionStatus.Ready, signal);
     signal.throwIfAborted();
-    await screenRoomMembers(session, channel);
+    await Promise.all([screenRoomMembers(session, channel), room.nudgesEnabled && loadVoiceNudgePersona(session)]);
     signal.throwIfAborted();
     if (Array.from(room.members.values()).includes(null)) return false;
     if (
@@ -789,6 +809,9 @@ export async function handleVoiceSessionState(client: Client, previous: VoiceSta
           : undefined;
       updateEmptyRoomTimer(session);
       await admission;
+      resetVoiceSilenceClock(session);
+    } else if (next.channelId === session.room.channelId && next.deaf !== previous.deaf) {
+      resetVoiceSilenceClock(session);
     }
     return;
   }

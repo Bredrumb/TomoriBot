@@ -119,17 +119,24 @@ When the voice matches the preset's default, Live uses the preset language for
 The bot omits `speechConfig.languageCode` for English (Gemini's default) and for custom voice choices.
 
 `/voice refresh` opens a new Gemini session with the current persona instructions and an empty
-conversation on the same Discord connection. Live skips captions and post-call memory extraction.
+conversation on the same Discord connection. It also clears the call's memory transcript.
+
+Setup requests input and output transcription, with the persona's name as custom vocabulary. The
+room adds the speaker's words and the heard part of each reply to the post-call memory transcript.
+With `Speech Transcripts` on, it also posts them in the room's chat. Gemini marks no input
+transcript as final and does not order it against replies. The speaker's line therefore settles
+when the reply ends, at the next input, or at teardown. The heard part comes from played Discord
+frames.
 
 The socket declares the enabled built-in voice tools at setup. A tool call runs as the admitted
 speaker through the tool registry. Gemini can send `turnComplete` before a tool returns. The room
 finishes the audio stream and keeps the speaker's turn open while calls are pending or Gemini
 reports `IN_PROGRESS`. The bot rechecks access before sending results to Gemini.
-Deliberate Tool Mode checks triggers against the current
-`/voice say` input because the bot receives no microphone transcript. Barge-in, Gemini cancellation
-and socket closure cancel pending calls. Channel reads return text. Their audience checks last
-until the socket closes because Gemini can recall a channel read in a later reply. A private read
-disables channel posting for the rest of that conversation.
+Deliberate Tool Mode checks triggers against the `/voice say` text or Gemini's transcript of the
+utterance. For speech, the check waits up to 1.5 seconds for transcript updates to pause.
+Barge-in, Gemini cancellation and socket closure cancel pending calls. Channel reads return text.
+Their audience checks last until the socket closes because Gemini can recall a channel read in a
+later reply. A private read disables channel posting for the rest of that conversation.
 Managers with an eligible Google key can choose a preset in `/config > Persona > Voice`. A blank
 field uses the default on the next call. Another human joining, the speaker leaving, a room move or a
 lost connection ends the call. Use `/voice join` again to start a fresh conversation.
@@ -351,13 +358,22 @@ the interrupted turn. Once the guild's shard is ready, the bot retries the voice
 Discord still places it in the same room. It checks room access and the current listeners' privacy
 before accepting audio again. Recovery preserves the empty-room deadline.
 
-A separate one-hour timer restarts after usable speech, including a laugh or sigh, after an admitted
-`/voice say`, and when persona playback ends. The runner uses the transcript it already has, so
-background voices can reset the timer. At expiry, the persona checks in with the room using the last
-eligible speaker or another eligible member. The turn uses text quota and skips microphone cooldown.
-If admission fails, the timer restarts. New speech cancels the check-in before its first audio packet.
-The local trigger supplies no user dialogue or caption, and the heard reply goes into the channel's
-short-term memory.
+Default and Minimal calls allow spontaneous topics unless the caller sets `nudges:false`.
+The room's silence timer restarts on usable speech (including laughs and sighs), admitted typed
+input and playback. The room reads the main persona's [talkativeness](/architecture/subsystems/natural-nudges/)
+at activation for timing and checks it again at expiry before generation. Each lull allows one
+attempt until a human speaks or types again. A request for quiet requires a direct address.
+
+`voiceNudges.ts` uses the runner's turn classifications and follow-up window to track engagement
+in the session. Responses to a spoken nudge count most. Engagement fades by half every five minutes.
+It can shorten the wait and the current cooldown, and makes a return to the recent topic more likely.
+Moves keep the cooldown and quiet requests. The runner chooses the topic direction locally and
+sends it alongside recent call history in a single spoken turn.
+The persona can return `<listen>`. The turn uses the last eligible speaker's or another eligible
+human listener's routes and text quota, skips microphone cooldown and has no tools. New speech
+cancels the nudge before its first audio packet. The local trigger supplies no user dialogue or
+caption. A heard reply enters channel short-term memory and opens the group follow-up window
+to all human listeners.
 
 `voiceTurnRouting.ts` uses the ordinary server and personal provider rules, including BYOK,
 fallback, and the main persona's model selection. The cached persona configuration supplies
@@ -437,7 +453,7 @@ confirmations already written by the voice turn. Task creation stays disabled on
 Spoken prompts in both modes use recent call history and skip saved short-term memory.
 Both use the names recorded with the dialogue. Only the current speaker's eligible personal memories
 enter the prompt. For a turn triggered by text, the author counts as the speaker. Greetings,
-check-ins and spoken reminders skip personal memory reads. Voice caches personal memories and naming
+voice nudges and spoken reminders skip personal memory reads. Voice caches personal memories and naming
 preferences by speaker and persona lineage, and lorebook entries by server and lineage. Edits evict
 affected entries across shards. Disabling personalization skips the speaker's naming lookup.
 Each turn applies its own channel and keyword filters. Voice skips guild participant searches,
@@ -455,7 +471,8 @@ the same channel counter.
 
 The session also keeps a bounded transcript of admitted speech and heard replies across room
 moves. At teardown, one background structured request uses the voice text route and its credential
-owner to extract long-term memories when automatic saving is enabled. The extractor excludes
+owner to extract long-term memories when automatic saving is enabled. A Live call adds lines only
+when that route bills the same payer as the Live key. The extractor excludes
 Partial and Full privacy speakers, shares the text tool's save path, and confirms saves only when
 the logs channel can receive a notice from every contributing room.
 

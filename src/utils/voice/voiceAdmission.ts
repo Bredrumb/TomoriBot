@@ -55,8 +55,7 @@ export async function prepareVoiceAdmission(session: VoiceSession, turn: VoiceAd
       : typeof room.members.get(turn.userId) === "number" && voiceChannel.id === speaker.voice.channel?.id) &&
     voiceChannel.id === session.channelId &&
     (!reminder || !speaker.voice.deaf) &&
-    (!(textSource || (turn.kind === "nudge" && turn.reason === "membership")) ||
-      isVoiceCallParticipant(session, turn.userId));
+    (!(textSource || turn.kind === "nudge") || isVoiceCallParticipant(session, turn.userId));
   if (!isInCurrentRoom()) return;
 
   const mainPersona = await getCachedMainPersona(session.guildId);
