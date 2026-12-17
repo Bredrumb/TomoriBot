@@ -57,7 +57,7 @@ Durante una llamada puedes pedirle que te recuerde estudiar en 20 minutos o que 
 
 Dirá el recordatorio en voz alta si sigue la misma llamada y estás allí y puedes escucharla. Si sales, te ensordeces o terminas la llamada antes de la entrega, llegará con una mención al chat del canal de voz. Una tarea para ella se ejecuta en voz alta si alguien en la llamada puede escucharla.
 
-Si no respondes a un recordatorio hablado, volverá a preguntar después de 10 segundos y luego de otros 30 segundos. Las comprobaciones posteriores se espacian 1, 3, 5, 10, 20 y 40 minutos. Habla o usa `/voice say` para detenerlas. Si sales o termina la llamada mientras espera, enviará una vez más el recordatorio con una mención al chat del canal original.
+Si no respondes a un recordatorio hablado, volverá a preguntar después de 10 segundos y luego de otros 30 segundos. Las comprobaciones posteriores se espacian 1, 3, 5, 10, 20 y 40 minutos. Habla o usa `/voice say` para detenerlas. Si sales o termina la llamada mientras espera, enviará una vez más el recordatorio como un mensaje de texto sencillo con una mención en el chat del canal original.
 
 ## Cómo se entregan
 

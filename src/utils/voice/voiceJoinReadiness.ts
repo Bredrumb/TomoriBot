@@ -156,7 +156,12 @@ export async function checkVoiceJoin(
     if (speech.failureReason === "missing_api_key") issues.push("speech_key");
     if (
       speech.failureReason === "no_voice" ||
-      !(persona.speech_voice_sample_id || persona.speech_voice_design_prompt?.trim() || persona.speech_voice_id?.trim())
+      !(
+        persona.speech_voice_sample_id ||
+        persona.speech_voice_preset_reference ||
+        persona.speech_voice_design_prompt?.trim() ||
+        persona.speech_voice_id?.trim()
+      )
     ) {
       issues.push("speech_voice");
     }

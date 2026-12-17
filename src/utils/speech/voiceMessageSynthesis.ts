@@ -1,4 +1,5 @@
 import { log } from "@/utils/misc/logger";
+import { convertAudioWithFfmpeg } from "@/utils/audio/ffmpegConvert";
 import { readSpeechEndpointSettings } from "@/utils/provider/customSpeechEndpointSettings";
 import { ElevenLabsCloneError, type ElevenLabsCloneErrorKind } from "@/utils/audio/elevenLabsVoiceClone";
 import { resolveElevenLabsSampleVoice } from "@/utils/speech/elevenLabsVoiceLifecycle";
@@ -91,12 +92,11 @@ type VoiceSynthesisErrorKind =
   | ElevenLabsCloneErrorKind
   | HostedSpeechErrorKind;
 
-// Clone sources carry either a sample ID or raw audio because ad-hoc `/generate voice-message` uploads have no
-// `voice_samples` row.
 export type ResolvedVoiceSource =
   | { kind: "design"; designPrompt: string; personaId?: number }
   | { kind: "clone"; voiceSampleId: number }
-  | { kind: "clone-buffer"; refAudio: Buffer; refText: string | null }
+  | { kind: "preset-clone"; reference: NonNullable<VoiceSourcePersona["speech_voice_preset_reference"]> }
+  | { kind: "clone-buffer"; refAudio: Buffer; refText: string | null; preserveReferenceTranscript?: true }
   | { kind: "server-voice"; voiceName: string }
   | { kind: "elevenlabs"; voiceId: string };
 
@@ -290,7 +290,7 @@ async function synthesizeLocalVoiceMessage(
             script,
             apiKey: endpointApiKey,
             consumeAudio: request.consumeAudio,
-            preserveReferenceTranscript: request.spokenReply,
+            preserveReferenceTranscript: source.preserveReferenceTranscript || request.spokenReply,
             ...(request.voiceInstructions ? { voiceInstructions: request.voiceInstructions } : {}),
             ...(chatterbox ? { chatterbox } : {}),
             ...(abortSignal ? { abortSignal } : {}),
@@ -663,14 +663,19 @@ async function synthesizeHostedVoiceMessage(
 function speechTargetAcceptsSource(target: SpeechTargetResult, source: ResolvedVoiceSource): boolean {
   const elevenLabs = isElevenLabsTarget(target);
   if (source.kind === "elevenlabs") return elevenLabs;
-  if (source.kind === "clone-buffer" && elevenLabs) return false;
+  const shape = source.kind === "preset-clone" ? "clone-buffer" : source.kind;
+  if (shape === "clone-buffer" && elevenLabs) return false;
   if (
     target.kind === "custom-endpoint" &&
     target.owner.kind === "personal" &&
     (source.kind === "clone" || (source.kind === "design" && source.personaId !== undefined))
   )
     return false;
-  return supportsVoiceSourceShape(target.kind === "hosted-model" ? target.model : target.endpoint, source.kind);
+  return supportsVoiceSourceShape(target.kind === "hosted-model" ? target.model : target.endpoint, shape);
+}
+
+function isPersonaClone(kind: ResolvedVoiceSource["kind"] | undefined): boolean {
+  return kind === "clone" || kind === "preset-clone";
 }
 
 const RETRYABLE_SPEECH_ERRORS: ReadonlySet<VoiceSynthesisErrorKind> = new Set([
@@ -707,6 +712,39 @@ export async function synthesizeVoiceMessage(
   const attempts: VoiceSynthesisAttempt[] = [];
   let streamingBodyAccepted = false;
   async function run(current: VoiceMessageSynthesisRequest): Promise<VoiceMessageSynthesisResult> {
+    const sourceKind = current.source.kind;
+    if (current.source.kind === "preset-clone") {
+      const { file, transcript } = current.source.reference;
+      try {
+        current.abortSignal?.throwIfAborted();
+        const storedAudio = Buffer.from(await Bun.file(file).arrayBuffer());
+        if (!storedAudio.length) throw new Error("Empty preset voice reference");
+        const audio =
+          file.endsWith(".flac") && current.target?.kind !== "hosted-model"
+            ? await convertAudioWithFfmpeg(
+                storedAudio,
+                { args: ["-c:a", "pcm_s16le", "-f", "wav"], extension: "wav" },
+                { signal: current.abortSignal, maxBytes: SPEECH_SAMPLE_MAX_MB * 1024 * 1024 },
+              )
+            : storedAudio;
+        current.abortSignal?.throwIfAborted();
+        current = {
+          ...current,
+          source: { kind: "clone-buffer", refAudio: audio, refText: transcript, preserveReferenceTranscript: true },
+        };
+      } catch (error) {
+        if (current.abortSignal?.aborted)
+          return { success: false, backendKey: "tts-clone", errorKind: "cancelled", attempts: [...attempts] };
+        log.error("Could not read preset voice reference", error, { metadata: { file } });
+        return {
+          success: false,
+          backendKey: "tts-clone",
+          errorKind: "voice_sample_unavailable",
+          effectiveSource: sourceKind,
+          attempts: [...attempts],
+        };
+      }
+    }
     if (current.spokenReply) {
       const expression = resolveSpokenExpression(current);
       current = {
@@ -723,7 +761,7 @@ export async function synthesizeVoiceMessage(
         target.kind === "hosted-model" ? (findProviderOption(target.credentialProvider)?.value ?? null) : null,
       model: target.kind === "hosted-model" ? target.model.codename : (target.endpoint.model_name ?? ""),
       owner: target.owner,
-      source: current.source.kind,
+      source: sourceKind,
       synthesisSuccess: false,
       operations: [],
     };
@@ -772,7 +810,7 @@ export async function synthesizeVoiceMessage(
     return {
       ...result,
       attempts: [...attempts],
-      effectiveSource: current.source.kind,
+      effectiveSource: sourceKind,
       targetLabel: speechTargetLabel(target),
     };
   }
@@ -824,7 +862,7 @@ export async function synthesizeVoiceMessage(
     if (originalMarkup === "bracket-tags" && targetMarkup !== originalMarkup)
       script = stripElevenLabsExpressionTags(script);
     const fallback = await run({ ...trackedRequest, target, source, script });
-    const usedSourceFallback = result.effectiveSource === "clone" && source.kind === "design";
+    const usedSourceFallback = isPersonaClone(result.effectiveSource) && source.kind === "design";
     if (usedSourceFallback && fallback.errorKind === "script_too_long") return result;
     return {
       ...fallback,
@@ -853,11 +891,13 @@ export async function synthesizeVoiceMessage(
           source: request.source,
           target: speechTargetForSource(
             targets,
-            request.source.kind === "clone-buffer" ? "clone" : request.source.kind,
+            request.source.kind === "clone-buffer" || request.source.kind === "preset-clone"
+              ? "clone"
+              : request.source.kind,
           ),
         }
       : await resolveStoredVoiceSource(targets, persona);
-    if (selection?.target && !(request.source.kind === "clone" && selection.source.kind === "design"))
+    if (selection?.target && !(isPersonaClone(request.source.kind) && selection.source.kind === "design"))
       result = await retry(selection.target, selection.source);
   }
 
@@ -867,8 +907,8 @@ export async function synthesizeVoiceMessage(
     audioCommitted(result) ||
     request.abortSignal?.aborted ||
     sourceIsExplicit ||
-    request.source.kind !== "clone" ||
-    result.effectiveSource !== "clone" ||
+    !isPersonaClone(request.source.kind) ||
+    !isPersonaClone(result.effectiveSource) ||
     !designPrompt
   )
     return result;

@@ -1,4 +1,5 @@
 import * as geminiLive from "@/providers/google/geminiLive";
+import { resolvePresetTtsVoice } from "@/db/seed/catalog/personas";
 import * as activity from "@/utils/db/repositories/ApiKeyRetentionRepository";
 import { currentProviderUsageContext } from "@/utils/provider/providerUsage";
 import { beforeAll, describe, expect, it, spyOn } from "bun:test";
@@ -12,6 +13,7 @@ import type { ConfigRouteDependencies, ConfigScope } from "@/utils/discord/inter
 import { InteractionRouteRegistry } from "@/utils/discord/interactions/routeRegistry";
 import { buildConfigRouteId } from "@/utils/discord/configPanelCatalog";
 import { CONFIG_VOICE_SAMPLE_ADD_VALUE } from "@/utils/discord/ui/configVoicesPanel";
+import { CONFIG_PRESET_VOICE_REFERENCE_VALUE } from "@/utils/discord/ui/configVoicePanel";
 import { initializeLocalizer } from "@/utils/text/localizer";
 import { stubGlobalFetch } from "../../helpers/fetchStub";
 import { createPersona, type PersonaFixtureOverrides } from "../../helpers/fixtures";
@@ -575,6 +577,33 @@ describe("Persona > Voice routes", () => {
       );
       expect(harness.events.indexOf("write")).toBeLessThan(harness.events.indexOf("invalidate"));
     }
+  });
+
+  it("switches to the named preset reference without writing its design as a custom description", async () => {
+    const preset = resolvePresetTtsVoice(50, "en-US");
+    if (!preset) throw new Error("Missing preset voice");
+    const harness = makeHarness({
+      persona: makePersona({
+        speech_voice_sample_id: 101,
+        speech_voice_design_prompt: preset.designPrompt,
+        speech_voice_design_is_inherited: true,
+        speech_voice_preset_reference: preset.reference,
+      }),
+    });
+    const interaction = await harness.dispatch(
+      buildConfigRouteId({ action: "voice-select", locale: "en-US", personaId: 55 }),
+      "select",
+      [CONFIG_PRESET_VOICE_REFERENCE_VALUE],
+    );
+    expect(harness.writes[0]?.voice).toMatchObject({
+      speech_voice_sample_id: null,
+      speech_voice_id: null,
+      speech_voice_design_prompt: null,
+    });
+    expect(harness.events.indexOf("write")).toBeLessThan(harness.events.indexOf("invalidate"));
+    expect(JSON.stringify(interaction.edits)).toContain(
+      localizedCopy("en-US", "commands.config.panel.voice_page_preset_reference", { name: preset.reference.name }),
+    );
   });
 
   it("clears stored voice state without an endpoint and invalidates after success", async () => {

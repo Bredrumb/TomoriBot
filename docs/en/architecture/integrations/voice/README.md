@@ -34,6 +34,8 @@ the session and speaker IDs in `zonos_sample_speakers`. If Zonos loses that spea
 One-off uploads go directly to synthesis.
 Hosted synthesis supports OpenRouter cloning and prompt-based Voice Design, ElevenLabs cloning,
 direct Gemini Voice Design, and standard Vertex Voice Design with a `global` location.
+Bundled persona references work with local engines that accept reference audio and OpenRouter clone
+models. ElevenLabs uses saved samples or voices registered to its credential.
 Hosted transcription adapters support OpenRouter `/audio/transcriptions`, ElevenLabs Scribe, the
 Gemini Interactions API, and Vertex `generateContent` with a `global` location. Vertex Express has no admitted voice
 lifecycle transport.
@@ -107,12 +109,18 @@ The private join confirmation shows which key pays before the bot sends micropho
 Each utterance and `/voice say` checks speaker access and the payer. Server-funded turns use the
 server's chat cooldown and text quota.
 
-At setup, `liveVoiceRoom.ts` sends the persona's name, prompt, attributes and sample dialogues in
-Gemini's system instructions. The examples guide every turn without adding messages to the call
-history. Gemini [bills for active context on each turn](https://aistudio.google.com/docs/live-api/best-practices#session-context-window),
+At setup, `liveVoiceRoom.ts` sends the persona's name, prompt, attributes, memories and sample
+dialogues in Gemini's system instructions. The examples guide every turn without adding messages to
+the call history. Gemini [bills for active context on each turn](https://aistudio.google.com/docs/live-api/best-practices#session-context-window),
 so the bot includes up to 8,000 characters of complete examples in saved order, skipping any that
 do not fit. Name macros in examples use the caller's server display name and the persona's neutral
 forms of address.
+
+Memories follow the spoken-reply rules for channel scope and privacy. The instructions include the
+server memories that apply in the voice channel, plus the caller's personal memories when personal
+memories are enabled and the caller's privacy level is Minimal. Live cannot recall memories per
+turn, so it also includes the dormant and tag-gated memories that text replies hold back until they
+become relevant. Only the memory limits bound their size.
 
 When the voice matches the preset's default, Live uses the preset language for
 [accent and pronunciation](https://aistudio.google.com/docs/live-api/capabilities#change-voice-and-language).

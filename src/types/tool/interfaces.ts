@@ -303,6 +303,7 @@ export interface ToolAssemblyState {
   activePersonaHasElevenlabsVoice: boolean;
   activePersonaVoiceDesignPrompt?: string | null;
   activePersonaVoiceSampleId?: number | null;
+  activePersonaPresetVoiceReference?: TomoriState["speech_voice_preset_reference"];
   activePersonaVoiceId?: string | null;
   activePersonaVoiceSourcePriority?: "design" | "clone";
   llm: ToolAvailabilityLlmState;

@@ -42,6 +42,16 @@ export const persona: PersonaInput = {
   ],
   language: "ja",
   avatarPath: "src/db/seed/catalog/personas/bratty",
+  ttsVoice: {
+    designPrompt:
+      "明るくて高めの、生意気で自信たっぷりなアニメ調の若い女性の声。小悪魔的でからかうような抑揚があり、早口で元気よく勝ち気に話す。",
+    reference: {
+      name: "テマリ",
+      file: "voice/ja.flac",
+      transcript:
+        "あ～ら、傷ついちゃった？そういうのが狙いなんだけど、バーカ。でも、まだこうしてあたしと話してるってことは、別に嫌じゃないんでしょ？ほらほら、言い返してきなさいよ。まさかそれでおしまい？ざぁこ～！",
+    },
+  },
   triggerWords: ["ともり", "テマリ", "トモリ", "てまり"],
   lineageId: 716,
   namingConfig: { prefixes: {}, suffixes: {}, addressTerms: {} },

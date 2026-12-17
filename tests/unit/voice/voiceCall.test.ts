@@ -3652,7 +3652,24 @@ test.each([
   const fixture = await voiceJoinFixture({ mode: "live", withRoutes: false, diagnostics });
   const refreshes = reason === "the caller refreshes and then leaves";
   const soloReply = "Aye, steady as she goes.";
+  const sharedMemory = "The crew sails every Friday.";
   if (refreshes) {
+    fixture.persona.server_memories = [sharedMemory];
+    spyOn(serverMemoryRepository, "loadServerMemoriesScoped").mockResolvedValue([
+      serverMemorySchema.parse({
+        server_id: fixture.persona.server_id,
+        persona_lineage_id: fixture.persona.persona_lineage_id,
+        content: sharedMemory,
+        user_id: 1,
+      }),
+    ]);
+    spyOn(personalMemoryRepository, "loadForUserLineage").mockResolvedValue([
+      personalMemorySchema.parse({
+        user_id: 1,
+        persona_lineage_id: fixture.persona.persona_lineage_id,
+        content: "{user} keeps bees.",
+      }),
+    ]);
     fixture.persona.preset_lineage_id = 1770;
     fixture.persona.preset_language = "zh-TW";
     fixture.persona.gemini_live_voice_name = "aoede";
@@ -3838,10 +3855,13 @@ test.each([
       expect(instructions).not.toContain(UNPAIRED_SAMPLE_DIALOGUE_SENTINEL);
       expect(instructions).not.toContain("Too long");
       expect(instructions).not.toContain("Overboard");
+      expect(instructions).toContain(sharedMemory);
+      expect(instructions).toContain(`${fixture.speaker.displayName} keeps bees.`);
       expect(JSON.stringify(received.slice(1))).not.toContain(soloReply);
       const updatedReply = "Let's sail at dawn.";
       fixture.persona.sample_dialogues_in = ["When do we leave?"];
       fixture.persona.sample_dialogues_out = [updatedReply];
+      spyOn(userRepository, "getPrivacyLevel").mockResolvedValueOnce(PrivacyLevel.PARTIAL);
       const clear = spyOn(stm, "deleteChannelShortTermMemory").mockResolvedValue(true);
       const beforeRefresh = received.length;
       const receipt = await fixture.control(refresh);
@@ -3860,6 +3880,8 @@ test.each([
       const refreshed = received[beforeRefresh].setup?.systemInstruction.parts[0].text;
       expect(refreshed).toContain(updatedReply);
       expect(refreshed).not.toContain(soloReply);
+      expect(refreshed).toContain(sharedMemory);
+      expect(refreshed).not.toContain("keeps bees");
       closed = false;
       await fixture.say(fixture.speaker.user, "Fresh question");
       await waitForStt(() => received.length > beforeRefresh + 1);

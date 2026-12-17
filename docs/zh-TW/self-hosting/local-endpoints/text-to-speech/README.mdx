@@ -18,7 +18,7 @@ import { CardGrid, LinkCard } from "@astrojs/starlight/components";
   <LinkCard title="Breeze TTS 2 (C++)" href="/self-hosting/local-endpoints/text-to-speech/breeze/"
     description="在原生 Vulkan 伺服器上提供英語與華語的聲音複製、語音設計與語音提示。" />
   <LinkCard title="ZONOS3-Mini" href="/self-hosting/local-endpoints/text-to-speech/zonos3-mini/"
-    description="使用人格的參考音訊生成語音訊息和串流通話。" />
+    description="使用人格的參考音訊生成語音訊息，並在通話中串流語音。" />
   <LinkCard title="Chatterbox TTS" href="/self-hosting/local-endpoints/text-to-speech/chatterbox/"
     description="支援事件標籤的英語聲音複製。預設為 Turbo；Nano 與 Standard 為選用變體。" />
   <LinkCard title="Qwen3-TTS" href="/self-hosting/local-endpoints/text-to-speech/qwen3tts/"
@@ -67,6 +67,6 @@ TomoriBot接受最長130秒的樣本，並將其轉換為單聲道WAV。預設�
 
 對於支援語音設計的引擎，請在`人格` > `語音`底下儲存語音描述。一個人格可以同時擁有描述與樣本；優先語音來源會決定先嘗試哪一個可用來源。支援的模式與腳本標記請參閱各引擎指南。
 
-在`/config` > `外掛` > `可用工具`啟用`語音訊息與語音聊天`，使用`/generate voice-message`測試儲存的語音。通話時請為主要人格儲存相容語音，並依照[語音聊天設定](/zh-TW/features/capabilities/media-generation/tts-and-stt/#talk-in-a-voice-channel)操作。
+在`/config` > `外掛` > `可用工具`啟用`語音訊息與語音聊天`，使用`/generate voice-message`測試儲存的語音。通話時請為主要人格儲存相容語音，並依照[語音聊天設定](/features/capabilities/media-generation/tts-and-stt/#talk-in-a-voice-channel)操作。
 
 串流及語氣提示支援情況請查看引擎指南。語音預熱失敗時，確認伺服器已就緒、bot可存取網址，且指派的參考樣本有引擎要求的逐字稿。回傳完整音訊檔的語音仍可用於通話。

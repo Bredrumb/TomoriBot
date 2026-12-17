@@ -2921,12 +2921,16 @@ CREATE TABLE IF NOT EXISTS persona_voice_configs (
   speech_voice_name         TEXT,
   gemini_live_voice_name    TEXT,
   speech_voice_design_prompt TEXT,
+  inherited_voice_design_prompt TEXT,
+  keep_preset_voice_reference BOOLEAN NOT NULL DEFAULT false,
   voice_source_priority TEXT NOT NULL DEFAULT 'clone' CHECK (voice_source_priority IN ('design', 'clone')),
   created_at                TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at                TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 SELECT add_column_if_not_exists('persona_voice_configs', 'gemini_live_voice_name', 'TEXT', NULL);
+SELECT add_column_if_not_exists('persona_voice_configs', 'inherited_voice_design_prompt', 'TEXT', NULL);
+SELECT add_column_if_not_exists('persona_voice_configs', 'keep_preset_voice_reference', 'BOOLEAN NOT NULL', 'false');
 SELECT add_column_if_not_exists('persona_voice_configs', 'voice_source_priority', 'TEXT NOT NULL CHECK (voice_source_priority IN (''design'', ''clone''))', '''clone''');
 ALTER TABLE persona_voice_configs ALTER COLUMN voice_source_priority SET DEFAULT 'clone';
 
@@ -3746,7 +3750,9 @@ CREATE TRIGGER revise_speech_credentials BEFORE UPDATE ON user_saved_provider_co
 
 CREATE OR REPLACE FUNCTION retire_persona_speech_bindings() RETURNS TRIGGER AS $$
 BEGIN
-  IF TG_OP = 'DELETE' OR NEW.speech_voice_design_prompt IS DISTINCT FROM OLD.speech_voice_design_prompt THEN
+  IF TG_OP = 'DELETE' OR
+    COALESCE(NEW.speech_voice_design_prompt, NEW.inherited_voice_design_prompt) IS DISTINCT FROM
+    COALESCE(OLD.speech_voice_design_prompt, OLD.inherited_voice_design_prompt) THEN
     UPDATE speech_voice_bindings SET pending_delete = true WHERE persona_id = OLD.persona_id
       AND EXISTS (SELECT 1 FROM personas WHERE persona_id = OLD.persona_id);
   END IF;
@@ -3754,7 +3760,7 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 DROP TRIGGER IF EXISTS retire_persona_speech_bindings ON persona_voice_configs;
-CREATE TRIGGER retire_persona_speech_bindings AFTER UPDATE OF speech_voice_design_prompt OR DELETE ON persona_voice_configs
+CREATE TRIGGER retire_persona_speech_bindings AFTER UPDATE OF speech_voice_design_prompt, inherited_voice_design_prompt OR DELETE ON persona_voice_configs
   FOR EACH ROW EXECUTE FUNCTION retire_persona_speech_bindings();
 
 CREATE OR REPLACE FUNCTION clear_hosted_speech_registration() RETURNS TRIGGER AS $$

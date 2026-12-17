@@ -177,30 +177,34 @@ export class LiveVoiceDiagnostics {
       return [header, header.replace(/[^|]+/g, " --- ")];
     };
     const inputToDispatch = (r: LiveReplyTiming) => elapsed(r.input?.lastPacket ?? r.input?.start, r.firstDispatch);
+    const session = (key: string, value?: number | string) => row(t(`session_rows.${key}`), value);
     const report = [
       `# ${t("title")}`,
       "",
-      t("setup", {
-        model: this.model ?? "-",
-        preflight: cell(offset(this.connectingAt)),
-        socket: cell(elapsed(this.connectingAt, this.socketOpenAt)),
-        setup: cell(elapsed(this.socketOpenAt, this.setupAt)),
-        recheck: cell(elapsed(this.setupAt, this.discordStart)),
-        discord: cell(elapsed(this.discordStart, this.discordReady)),
-        notice: cell(elapsed(this.discordReady, this.listeningAt)),
-        ready: cell(offset(this.listeningAt)),
-      }),
-      "",
-      t("clock"),
-      "",
+      ...table("session"),
+      session("model", this.model),
+      session("preflight", offset(this.connectingAt)),
+      session("socket", elapsed(this.connectingAt, this.socketOpenAt)),
+      session("setup", elapsed(this.socketOpenAt, this.setupAt)),
+      session("recheck", elapsed(this.setupAt, this.discordStart)),
+      session("discord", elapsed(this.discordStart, this.discordReady)),
+      session("notice", elapsed(this.discordReady, this.listeningAt)),
+      session("ready", offset(this.listeningAt)),
     ];
     if (this.shutdownNotice) {
       report.push(
-        t("go_away", { at: cell(offset(this.shutdownNotice.at)), remaining: cell(this.shutdownNotice.remainingMs) }),
-        "",
+        session("go_away", offset(this.shutdownNotice.at)),
+        session("go_away_remaining", this.shutdownNotice.remainingMs),
       );
     }
-    report.push(...table("summary"));
+    report.push(
+      session("inputs", this.inputCount),
+      session("replies", this.replyCount),
+      session("usage", this.snapshotCount),
+      session("limit", MAX_ROWS),
+      "",
+      ...table("summary"),
+    );
     const summary = (metric: string, values: (number | undefined)[]) => {
       const sorted = values.filter((v): v is number => v !== undefined && v >= 0).sort((a, b) => a - b);
       if (!sorted.length) return;
@@ -228,12 +232,7 @@ export class LiveVoiceDiagnostics {
     for (const kind of ["microphone", "typed"] as const) {
       summary(kind, this.replies.filter((r) => r.input?.kind === kind).map(inputToDispatch));
     }
-    report.push(
-      "",
-      t("retention", { limit: MAX_ROWS, inputs: this.inputCount, replies: this.replyCount, usage: this.snapshotCount }),
-      "",
-      ...table("inputs"),
-    );
+    report.push("", ...table("inputs"));
     for (const i of this.inputs) {
       report.push(
         row(

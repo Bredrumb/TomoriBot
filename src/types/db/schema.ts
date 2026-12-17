@@ -147,6 +147,11 @@ const personaScopedConfigStateSchema = z.object({
   speech_voice_name: z.string().nullable().optional(),
   gemini_live_voice_name: z.string().nullable().optional(),
   speech_voice_design_prompt: z.string().nullable().optional(),
+  speech_voice_design_is_inherited: z.boolean().optional(),
+  speech_voice_preset_reference: z
+    .object({ name: z.string(), file: z.string(), transcript: z.string() })
+    .nullable()
+    .optional(),
   voice_source_priority: z.enum(["design", "clone"]).default(DEFAULT_VOICE_SOURCE_PRIORITY),
 });
 type PersonaScopedConfigState = z.infer<typeof personaScopedConfigStateSchema>;

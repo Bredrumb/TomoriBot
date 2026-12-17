@@ -19,8 +19,6 @@ import { CardGrid, LinkCard } from "@astrojs/starlight/components";
     description="任何OpenAI相容的伺服器，例如Ollama、KoboldCPP、LM Studio、vLLM或LiteLLM，用於文字生成與嵌入。" />
   <LinkCard title="本機決策模型" href="/self-hosting/local-endpoints/setup-local-system-one/"
     description="執行小型開放式決策模型Kev，並將其註冊為System One端點。" />
-  <LinkCard title="語音回合偵測" href="/zh-TW/self-hosting/local-endpoints/turn-detection/"
-    description="偵測Discord語音聊天中發言者何時說完。" />
 </CardGrid>
 
 ## 圖片與影片
@@ -37,6 +35,8 @@ import { CardGrid, LinkCard } from "@astrojs/starlight/components";
     description="本機TTS引擎（Chatterbox、Qwen3-TTS、IrodoriTTS、Fish S2 Pro、VoxCPM2、CosyVoice 3），支援原生的Discord語音訊息、語音複製與VoiceDesign。" />
   <LinkCard title="語音轉文字" href="/self-hosting/local-endpoints/speech-to-text/"
     description="用WhisperX、whisper.cpp或KoboldCPP在本機轉錄音訊附件。" />
+  <LinkCard title="語音回合偵測" href="/self-hosting/local-endpoints/turn-detection/"
+    description="偵測Discord語音聊天中發言者何時說完。" />
 </CardGrid>
 
 ## 網頁搜尋與擷取
@@ -94,7 +94,7 @@ bun run launch --cosyvoice3
 bun run launch --help
 ```
 
-可用的旗標：`--searxng`、`--crawl4ai`、`--slopguard`（別名`--slop-guard`）、`--qwen3tts`、`--chatterbox`、`--irodoritts`、`--voxcpm2`、`--fishs2`、`--cosyvoice3`、`--moss`、`--whisperx`
+可用的旗標：`--searxng`、`--crawl4ai`、`--slopguard`（別名`--slop-guard`）、`--qwen3tts`、`--chatterbox`、`--irodoritts`、`--irodori5`、`--voxcpm2`、`--fishs2`、`--cosyvoice3`、`--moss`、`--whisperx`
 
 Docker容器（`--searxng`、`--crawl4ai`、`--slopguard`）會在第一次執行時建立，之後重複使用。Python的TTS與STT伺服器需要事先設定好它們的venv；請看[文字轉語音](/self-hosting/local-endpoints/text-to-speech/)與[語音轉文字](/self-hosting/local-endpoints/speech-to-text/)底下的個別設定指南。
 

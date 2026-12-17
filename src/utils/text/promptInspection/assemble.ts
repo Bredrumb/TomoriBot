@@ -1,3 +1,4 @@
+import { buildPersonaVoiceToolState } from "@/tools/personaVoiceState";
 import { applyPromptLayoutInserts } from "@/utils/text/context/promptLayout";
 import { applyAssistantPrefill } from "@/utils/chat/assistantPrefill";
 import { selectAnchoredHistory } from "@/utils/chat/historyWindow";
@@ -303,13 +304,7 @@ async function fetchProviderTools(
   const toolStateForContext: ToolStateForContext = {
     server_id: persona.server_id.toString(),
     speechToolState: { userId },
-    activePersonaHasElevenlabsVoice: Boolean(
-      persona.speech_voice_sample_id || persona.speech_voice_design_prompt?.trim() || persona.speech_voice_id?.trim(),
-    ),
-    activePersonaVoiceDesignPrompt: persona.speech_voice_design_prompt?.trim() || null,
-    activePersonaVoiceSampleId: persona.speech_voice_sample_id,
-    activePersonaVoiceId: persona.speech_voice_id,
-    activePersonaVoiceSourcePriority: persona.voice_source_priority,
+    ...buildPersonaVoiceToolState(persona),
 
     llm: {
       llm_codename: activeLlm.llm_codename,

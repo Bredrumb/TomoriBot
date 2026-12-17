@@ -31,6 +31,7 @@ import { localizer } from "@/utils/text/localizer";
 import { renderFencedPreview } from "@/utils/text/textPreview";
 
 export type PersonaVoiceList = "samples" | "remote";
+export const CONFIG_PRESET_VOICE_REFERENCE_VALUE = "preset:reference";
 
 export function personaVoicePageSize(list: PersonaVoiceList, hasSelection: boolean): number {
   return DISCORD_SELECT_OPTIONS_MAX - Number(list === "samples") - Number(hasSelection);
@@ -98,6 +99,12 @@ function currentVoiceLines(input: ConfigVoicePanelInput, view: ConfigPersonaVoic
         name: sample?.name ?? localizer(input.locale, "commands.config.panel.voice_page_unknown_sample"),
       }),
     );
+  } else if (persona?.speech_voice_preset_reference && !persona.speech_voice_id?.trim()) {
+    lines.push(
+      localizer(input.locale, "commands.config.panel.voice_page_preset_reference", {
+        name: persona.speech_voice_preset_reference.name,
+      }),
+    );
   }
   if (view.zonos) return lines;
   if (persona?.speech_voice_id?.trim()) {
@@ -119,7 +126,10 @@ function currentVoiceLines(input: ConfigVoicePanelInput, view: ConfigPersonaVoic
 function voicePageSize(input: ConfigVoicePanelInput): number {
   return input.remoteView
     ? personaVoicePageSize("remote", Boolean(input.selectedPersona?.speech_voice_id?.trim()))
-    : personaVoicePageSize("samples", input.selectedPersona?.speech_voice_sample_id != null);
+    : personaVoicePageSize(
+        "samples",
+        Boolean(input.selectedPersona?.speech_voice_sample_id || input.selectedPersona?.speech_voice_preset_reference),
+      );
 }
 
 function resolveSamplePage(
@@ -167,7 +177,15 @@ function buildSampleSelector(input: ConfigVoicePanelInput, view: ConfigPersonaVo
       value: CONFIG_VOICE_SAMPLE_ADD_VALUE,
     },
   ];
-  if (input.selectedPersona?.speech_voice_sample_id != null) {
+  if (input.selectedPersona?.speech_voice_preset_reference) {
+    options.push({
+      label: localizer(input.locale, "commands.config.panel.voice_page_preset_reference", {
+        name: input.selectedPersona.speech_voice_preset_reference.name,
+      }),
+      value: CONFIG_PRESET_VOICE_REFERENCE_VALUE,
+      default: !input.selectedPersona.speech_voice_sample_id && !input.selectedPersona.speech_voice_id?.trim(),
+    });
+  } else if (input.selectedPersona?.speech_voice_sample_id != null) {
     options.push({ label: localizer(input.locale, "commands.config.panel.none_label"), value: "none:reference" });
   }
   const visibleSamples = resolveRangeSelection(samples, start / voicePageSize(input), {
@@ -253,7 +271,7 @@ function buildVoiceActionRow(
         style: ButtonStyle.Secondary,
         customId: buildVoiceRoute(input, { action: "voice-design-remove", personaId }),
         label: localizer(input.locale, "commands.config.panel.voice_page_clear_design_button"),
-        disabled: disabled || !prompt,
+        disabled: disabled || !prompt || input.selectedPersona?.speech_voice_design_is_inherited === true,
       },
     );
   }

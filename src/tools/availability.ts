@@ -264,6 +264,7 @@ export async function getAvailableToolsWithMCP(
           elevenLabsAvailable: Boolean(targets.elevenLabs),
           persona: {
             speech_voice_sample_id: stateForContext.activePersonaVoiceSampleId,
+            speech_voice_preset_reference: stateForContext.activePersonaPresetVoiceReference,
             speech_voice_id: stateForContext.activePersonaVoiceId,
             speech_voice_design_prompt: stateForContext.activePersonaVoiceDesignPrompt,
             voice_source_priority: stateForContext.activePersonaVoiceSourcePriority,

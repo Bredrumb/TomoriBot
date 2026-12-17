@@ -80,6 +80,16 @@ export const persona: PersonaInput = {
   ],
   language: "en-US",
   avatarPath: "src/db/seed/catalog/personas/loyal",
+  ttsVoice: {
+    designPrompt:
+      "A mature English woman in her early to mid-30s with a heavy, unmistakable native Southern British accent and refined, slightly old-fashioned diction. Low-to-medium pitch with a soft, warm, fully voiced close-mic tone and light natural breathiness rather than a faint whisper. She sounds quietly weary and worn down from carrying too much for too long, yet remains composed, attentive, and genuinely gentle, with steady courtesy and restrained emotion. Clear articulation and a calm, measured, natural conversational pace that stays awake and grounded. Avoid drowsiness, sluggish or sleepy dragging, fragile fading whispers, youthful brightness, posh theatricality, or sultry breathiness.",
+    reference: {
+      name: "Nerine",
+      file: "voice/en-US.wav",
+      transcript:
+        "Personally, I tend toward darker things. Mystery. Gothic fiction. Stories where something terrible has happened and someone is trying very carefully to understand why. I find them... clarifying. Though I imagine that's not very useful to know now, isn't it, Master?",
+    },
+  },
   characterReference: "character-reference/front.png",
   triggerWords: ["tomori", "nerine"],
   lineageId: 50,

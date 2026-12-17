@@ -79,6 +79,16 @@ export const persona: PersonaInput = {
   ],
   language: "ja",
   avatarPath: "src/db/seed/catalog/personas/default",
+  ttsVoice: {
+    designPrompt:
+      "明るくて高めの、元気でボーイッシュな若い少女の声。テンポよく早口で、弾むように楽しげな調子で親しみやすく話す。",
+    reference: {
+      name: "ロゼ",
+      file: "voice/ja.flac",
+      transcript:
+        "は！？マジで！？どこの！？オーケー、着いたら絶対写真送れよ。レイヤー全員見たい。お前何のコスすんの？あと、絶対サークルは回れよ？あそこはガチでレア物見つかる神スポットだからな。",
+    },
+  },
   characterReference: "character-reference/front.png",
   triggerWords: ["ともり", "ロゼ", "トモリ", "ろせ"],
   lineageId: 4,

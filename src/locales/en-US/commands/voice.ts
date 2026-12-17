@@ -105,29 +105,39 @@ export default {
       title: `Voice latency report`,
       live: {
         title: "Gemini Live latency report",
-        setup:
-          "Model `{model}`. Join took {ready} ms. Checks before connecting took {preflight} ms, opening the Google socket took {socket} ms, and Gemini setup took {setup} ms. Final access checks took {recheck} ms, Discord connection and room checks took {discord} ms, and posting the listening notice took {notice} ms.",
-        go_away: "Gemini sent a disconnect notice at {at} ms with {remaining} ms left on the connection.",
-        clock:
-          "Event times are milliseconds since the join command started. The bot measures Gemini events when they arrive and Discord playback when it sends a reply packet. A dash marks an unavailable measurement. Replies without a clear matching input have no input ID.",
+        session: "| Session | Value |",
+        session_rows: {
+          model: "Model",
+          preflight: "Checks before connecting (ms)",
+          socket: "Opening the Google socket (ms)",
+          setup: "Gemini setup (ms)",
+          recheck: "Final access checks (ms)",
+          discord: "Discord connection and room checks (ms)",
+          notice: "Posting the listening notice (ms)",
+          ready: "Join total (ms)",
+          go_away: "Gemini disconnect notice (ms after join)",
+          go_away_remaining: "Connection time left at disconnect notice (ms)",
+          inputs: "Inputs observed",
+          replies: "Model turns observed",
+          usage: "Usage updates observed",
+          limit: "Latest rows kept per table",
+        },
         summary: "| Latency | Samples | Median (ms) | P95 (ms) |",
         hold: "Last microphone packet to activity end sent",
         response: "Committed input to first Gemini audio",
         playback: "First Gemini audio to first Discord packet sent",
         microphone: "Last microphone packet to first Discord packet sent",
         typed: "Typed input received by Live to first Discord packet sent",
-        retention:
-          "Observed {inputs} inputs, {replies} model turns and {usage} usage updates. Each table keeps its latest {limit} rows.",
         inputs:
-          "| Input | Source | Start (ms) | Admission delay (ms) | First upload delay (ms) | PCM uploads | Uploaded audio (ms) | End hold (ms) | Commit (ms) |",
+          "| Input | Source | Start (ms after join) | Admission delay (ms) | First upload delay (ms) | PCM uploads | Uploaded audio (ms) | End hold (ms) | Commit (ms after join) |",
         replies:
-          "| Reply | Input | First Gemini audio (ms) | Commit to audio (ms) | Audio to Discord (ms) | Input end to Discord (ms) | Generation complete (ms) | Turn complete (ms) | Interrupted (ms) | Waiting for input (ms) | Interaction status |",
+          "| Reply | Input | First Gemini audio (ms after join) | Commit to audio (ms) | Audio to Discord (ms) | Input end to Discord (ms) | Generation complete (ms after join) | Turn complete (ms after join) | Interrupted (ms after join) | Waiting for input (ms after join) | Interaction status |",
         audio:
-          "| Reply | Gemini audio chunks | Received audio (ms) | Longest chunk gap (ms) | Peak playback queue (ms) | Audio sent to Discord (ms) | Local barge-in stop (ms) | Stop to Gemini interruption (ms) | Discord UDP RTT (ms) | Discord WebSocket RTT (ms) |",
+          "| Reply | Gemini audio chunks | Received audio (ms) | Longest chunk gap (ms) | Peak playback queue (ms) | Audio sent to Discord (ms) | Local barge-in stop (ms after join) | Stop to Gemini interruption (ms) | Discord UDP RTT (ms) | Discord WebSocket RTT (ms) |",
         usage_note:
           "Each row shows the token counts Gemini supplied in one usage update. Updates can include conversation history. Adding the rows can count the same tokens more than once.",
         usage:
-          "| Update (ms) | Prompt | Response | Cached | Thinking | Total | Prompt audio | Prompt text | Response audio | Response text |",
+          "| Update (ms after join) | Prompt | Response | Cached | Thinking | Total | Prompt audio | Prompt text | Response audio | Response text |",
       },
       highlights_heading: "Key timings",
       highlights_header: "| Metric | Average (ms) | P95 (ms) | Samples |",

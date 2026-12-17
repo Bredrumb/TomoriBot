@@ -199,6 +199,7 @@ export default {
       voice_page_description: `Choose how this persona sounds.`,
       voice_page_unassigned: `No voice is assigned.`,
       voice_page_sample_value: `Reference sample: {name}`,
+      voice_page_preset_reference: `{name} (Preset)`,
       voice_page_unknown_sample: `Stored sample`,
       voice_page_provider_value: `ElevenLabs voice: {name}`,
       voice_page_server_voice_value: `Voice name: {name}`,

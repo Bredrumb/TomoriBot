@@ -59,6 +59,14 @@ The main persona uses Discord's guild member identity, which cannot live-resolve
 - PATCHes Discord guild member avatars only when content hashes differ, skipping unchanged servers.
 - Materialized (non-pointer) personas are skipped automatically.
 
+### TTS voices
+
+Synced personas read the voice design prompt and reference for their exact preset lineage and language.
+The clone reference points to a single audio file bundled with the bot. TomoriBot decodes FLAC to
+WAV for clone requests. A server's assigned voice takes priority, and the bundled reference
+remains available in the voice picker. Forking copies the design prompt and keeps the reference
+by pointer. Resync switches the bundled options to the selected language.
+
 ### Shared sprites (`preset_sprites`)
 
 Official sprite variations are uploaded once to immutable storage paths (`presets/{lineage}/sprites/{key}-{hash}.png`). `PersonaSpriteRepository.listForPersona()` reads from `preset_sprites` for pointer personas and from `persona_sprites` for materialized personas, exposing a uniform interface to prompts and render modifiers.

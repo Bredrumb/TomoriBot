@@ -1,4 +1,5 @@
 import type { SQL } from "bun";
+import { resolvePresetTtsVoice } from "@/db/seed/catalog/personas";
 import { cleanupElevenLabsVoiceBindings } from "@/utils/speech/elevenLabsVoiceLifecycle";
 import { DEFAULT_TTS_MODEL_ID, ELEVENLABS_SERVICE_NAME } from "@/utils/audio/elevenLabsShared";
 import type { CustomEndpointRow, VoiceSampleRow, SpeechModelRow, TranscriptionModelRow } from "@/types/db/schema";
@@ -451,15 +452,33 @@ export async function saveSpeechVoiceBinding(
 ): Promise<SpeechVoiceBindingRow> {
   return sql.begin(async (tx) => {
     if (identity.persona_id !== null) {
-      const [persona] =
-        await tx`SELECT speech_voice_design_prompt FROM persona_voice_configs WHERE persona_id = ${identity.persona_id} FOR UPDATE`;
+      const [persona] = await tx`
+        SELECT is_pointer, preset_lineage_id, preset_language
+        FROM personas WHERE persona_id = ${identity.persona_id} FOR UPDATE
+      `;
+      const [voice] = await tx`
+        SELECT speech_voice_design_prompt, inherited_voice_design_prompt
+        FROM persona_voice_configs WHERE persona_id = ${identity.persona_id} FOR UPDATE
+      `;
+      const inheritedPrompt = persona?.is_pointer
+        ? resolvePresetTtsVoice(Number(persona.preset_lineage_id), persona.preset_language)?.designPrompt
+        : voice?.inherited_voice_design_prompt;
+      const prompt = voice?.speech_voice_design_prompt ?? inheritedPrompt;
       if (
         !persona ||
         createHash("sha256")
-          .update(persona.speech_voice_design_prompt?.trim() ?? "")
+          .update(prompt?.trim() ?? "")
           .digest("hex") !== identity.prompt_hash
       )
         throw new SpeechBindingChangedError("Speech prompt changed during creation");
+      await tx`
+        UPDATE speech_voice_bindings SET pending_delete = TRUE
+        WHERE persona_id = ${identity.persona_id}
+          AND saved_config_id IS NOT DISTINCT FROM ${identity.saved_config_id}
+          AND user_saved_config_id IS NOT DISTINCT FROM ${identity.user_saved_config_id}
+          AND transport = ${identity.transport} AND project = ${identity.project} AND location = ${identity.location}
+          AND prompt_hash <> ${identity.prompt_hash} AND NOT pending_delete
+      `;
     }
     const [row] = await tx`
     INSERT INTO speech_voice_bindings (

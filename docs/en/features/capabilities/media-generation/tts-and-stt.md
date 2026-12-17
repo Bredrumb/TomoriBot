@@ -34,6 +34,10 @@ the examples toward each turn's cost. Keep your favorite examples near the top o
 they fit within the 8,000-character limit. If you edit them during a call, run `/voice refresh`
 to load the changes and clear the conversation.
 
+Live also knows the persona's server memories and your eligible personal memories, and they count
+toward each turn's cost too. Memories saved during a call load after `/voice refresh` or in your
+next call.
+
 With tools enabled, you can ask Gemini to search the web, read a URL, set a reminder, read recent
 text from a Discord channel, post to a channel or hang up. The server's tool settings and Discord
 permissions apply. Deliberate Tool Mode matches your tool trigger whether you say it or type it
@@ -242,6 +246,10 @@ Ask a persona to send a voice message or use `/generate voice-message`. The `Voi
 permission is under `/config` > `Plugins` > `Available Tools`. Set the persona's voice under
 `/config` > `Persona` > `Voice`.
 A persona sends at most one voice message per reply.
+
+Synced personas with a preset voice can speak as soon as you select a compatible TTS model.
+After assigning a custom reference, choose the character's preset reference in the voice picker
+to switch back.
 
 There are two TTS types:
 

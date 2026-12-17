@@ -60,6 +60,12 @@ covered in [Adding a Locale](/contributing/localization/new-locale/).
    drive Active Nudges, so idle nudges do not repeat them.
 5. Add or edit shared system prompt presets in `src/db/seed/catalog/systemPrompts.ts` if needed.
 6. Keep each image under 1 MiB; `bun run compress-media` shrinks oversized art.
+7. For a TTS voice reference, put the clip at `voice/<locale>.wav` or `voice/<locale>.flac` under
+   `avatarPath`. Use mono 16-bit audio at 16 kHz or higher and retain the original sample rate
+   where possible. WAV has a 1 MiB limit. Use lossless FLAC for larger clips up to 3 MiB.
+   Set `ttsVoice.designPrompt` and the reference's `name`, `file`, and
+   `transcript` in the matching locale file.
+   Transcribe the final clip and update the transcript if you trim the audio.
 
 ## How presets reach servers
 

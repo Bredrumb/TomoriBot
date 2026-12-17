@@ -225,14 +225,18 @@ export default {
       voice_page_description: `Escolha como esta persona soa.`,
       voice_page_unassigned: `Nenhuma voz atribuída.`,
       voice_page_sample_value: `Amostra de referência: {name}`,
+      voice_page_preset_reference: `{name} (Predefinição)`,
       voice_page_unknown_sample: `Amostra armazenada`,
       voice_page_provider_value: `Voz do ElevenLabs: {name}`,
       voice_page_server_voice_value: `Nome da voz: {name}`,
       live_voice_title: "Voz Live",
+      live_voice_choose_button: "Escolher Voz Live",
       live_voice_scope: "As chamadas individuais do Gemini Live usam a voz predefinida da persona principal.",
       live_voice_default_value: "Voz padrão do Google",
+      live_voice_provider_required:
+        "Adicione uma chave de API do Gemini em `/providers` e permita a cobrança pelo servidor, ou ative o Google para texto em `/personal providers`.",
       live_voice_browser:
-        "Com `/voice join mode:live`, o Gemini ouve você e responde em voz alta como a persona principal. O design e a clonagem de voz são usados para gerar mensagens de voz e responder em chamadas nos modos Padrão e Mínimo.\n\n1. Abra o [Gemini Live no Google AI Studio](https://aistudio.google.com/live?model=gemini-4-live).\n2. Abra o seletor de vozes, ouça as amostras e anote o nome da voz que preferir.\n3. Volte ao Discord, digite o nome (por exemplo, `Kore`) e envie o formulário. Você pode usar letras minúsculas. A voz será usada na próxima chamada do Live.",
+        "Com `/voice join mode:live`, o Gemini ouve você e responde em voz alta como a persona principal. O design e a clonagem de voz são usados para gerar mensagens de voz e responder em chamadas nos modos Padrão e Mínimo.\n\n1. Abra o [Gemini Live no Google AI Studio](https://aistudio.google.com/live?model=gemini-live-1).\n2. Abra o seletor de vozes, ouça as amostras e anote o nome da voz que preferir.\n3. Volte ao Discord, digite o nome (por exemplo, `Kore`) e envie o formulário. Você pode usar letras minúsculas. A voz será usada na próxima chamada do Live.",
       live_voice_label: "Nome da predefinição",
       live_voice_help: "Deixe em branco para usar a voz padrão do Gemini Live.",
       live_voice_saved: "Novas chamadas Live usarão {name}.",
@@ -948,6 +952,7 @@ export default {
       resync_sprites_diff: `Sprites adicionados por você: {count} serão removidos.`,
       resync_nudges_diff:
         "A loquacidade, os interesses, os toques ociosos criados e sua disponibilidade local no Natural Nudges voltarão aos padrões da predefinição.",
+      resync_live_voice_diff: `Chamadas Live usarão a voz da predefinição. Se ela não tiver voz, usarão a voz padrão do Google.`,
       resync_kept_detail: `Seu nome, palavras-gatilho, hábitos de nomenclatura, memórias, histórico e outras configurações da persona serão mantidos.`,
       resync_irreversible_detail: `Isso não pode ser desfeito.`,
       resync_success_heading: `Persona sincronizada com a predefinição`,

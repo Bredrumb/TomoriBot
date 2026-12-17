@@ -82,7 +82,7 @@ async function resolveReplyVoice(
   );
   const voice = await resolveStoredVoiceSource(targets, persona);
   if (!voice) return { failureReason: targets.failureReason ?? "no_voice" } as const;
-  let hasReferenceTranscript = false;
+  let hasReferenceTranscript = voice.source.kind === "preset-clone";
   if (voice.source.kind === "clone") {
     const sample = await loadVoiceSampleById(voice.source.voiceSampleId);
     if (sample?.server_id !== serverId) return { failureReason: "no_voice" } as const;

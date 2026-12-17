@@ -88,6 +88,7 @@ servers/tts/fishs2/.venv/bin/hf auth login
 
 :::caution[必須提供參考逐字稿]
 Fish S2 Pro需要參考音訊的確切逐字稿。請在`/config` > `模型` > `TTS 參數與語音`底下的`參考逐字稿`欄位中輸入；若缺少此資訊，包裝器會拒絕請求。
+請讓包裝伺服器的`/health`路徑保持可用，這樣`/voice join`才能辨認引擎，並在模型預熱前提示缺少的參考逐字稿。
 :::
 
 ## 在TomoriBot中註冊
@@ -189,5 +190,3 @@ INT8 CUDA量化針對Linux與Windows上的NVIDIA GPU，在Mac上未經測試。
 從相同的shell啟動`server.py`，或在啟動前設定相同的三個變數，讓包裝器載入INT8目錄而非預設的BF16。
 
 INT8檢查點將Transformer權重從約10.3GB縮減至約5.1GB，同時將音訊嵌入與編解碼器層保持在BF16，可容納於約10GB的總VRAM內。
-
-保持包裝伺服器的`/health`路徑可用，讓`/voice join`在模型預熱前辨認引擎並提示缺少的參考逐字稿。

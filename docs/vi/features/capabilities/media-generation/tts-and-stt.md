@@ -11,15 +11,23 @@ TomoriBot có thể trò chuyện trong kênh thoại máy chủ, gửi tin nh�
 
 Nếu persona bắt đầu lặp lại hoặc trả lời bất thường, bất kỳ ai trong cuộc gọi đều có thể dùng `/voice refresh`. Cô ấy quên hội thoại trước đó, kể cả lời chào đầu tiên, và đợi bạn nói hoặc gõ tiếp. Lệnh cũng xóa bộ nhớ ngắn hạn của kênh thoại, kể cả các cuộc trao đổi mà kênh văn bản khác có thể nhớ lại. Xác nhận xuất hiện công khai tại nơi bạn chạy lệnh.
 
-### Trò chuyện một-một với Gemini Live
+Danh sách chặn của máy chủ áp dụng cho cả `/voice refresh` và `/voice leave`, kể cả với người điều hành.
 
-Tự tham gia một kênh thoại và chọn `Live (Gemini, một người nói)` trong `/voice join`. Gemini nghe micro và trả lời bằng giọng persona chính. Bot cần bật `Tin nhắn thoại và trò chuyện thoại` cùng quyền xem, kết nối, nói và gửi tin nhắn trong phòng. Đợi thông báo đang nghe trước khi nói. Bạn có thể ngắt lời hoặc gõ bằng `/voice say`.
+### Trò chuyện riêng với Gemini Live
 
-Bật Google làm nhà cung cấp văn bản cá nhân để dùng khóa Gemini Developer API của bạn. Khóa Google của máy chủ có thể trả phí khi cài đặt máy chủ và cá nhân cho phép. Dự án trả phí cần quyền truy cập Gemini 4 Live. Chọn preset cho persona trong `/config` > `Persona` > `Giọng nói` > `Giọng Live`; để trống tên để dùng mặc định của Google.
+Vào kênh thoại một mình và chọn `Live (Gemini, một người nói)` trong `/voice join`. Gemini nghe micrô và trả lời bằng giọng persona chính. Bot cần bật `Tin nhắn thoại và trò chuyện thoại` cùng quyền xem, kết nối, nói và gửi tin nhắn trong kênh. Đợi thông báo đang nghe trước khi nói. Bạn có thể ngắt lời hoặc gõ bằng `/voice say`.
 
-Live giữ hội thoại trên kết nối; công cụ, bản chép lời và bộ nhớ cuộc gọi đã lưu đều tắt. Dùng `/voice leave` để kết thúc. Cuộc gọi cũng kết thúc khi bạn rời đi, người khác tham gia hoặc bot chuyển phòng.
+Bật Google làm nhà cung cấp văn bản cá nhân để dùng khóa Gemini Developer API của bạn. Có thể dùng khóa Google của máy chủ để trả phí nếu cả cài đặt máy chủ và cài đặt cá nhân đều cho phép. Dự án Google thanh toán cho cuộc gọi cần có quyền truy cập Gemini Live 1. Để chọn preset cho persona, mở `/config` > `Persona` > `Giọng nói` > `Giọng Live` rồi bấm `Chọn giọng Live`. Để trống tên để dùng giọng mặc định của Google.
 
-Để lấy báo cáo thời gian, cấp cho bot quyền `Attach Files` trong kênh thoại và bắt đầu bằng `/voice join mode:Live diagnostics:True`. Khi cuộc gọi kết thúc, tìm `voice-latency.md` trong phần trò chuyện của phòng. So sánh độ trễ sau gói micro cuối, thời gian đợi âm thanh đầu tiên từ Gemini và thời gian đến gói phản hồi đầu tiên bot gửi cho Discord. Báo cáo cũng có bộ đệm âm thanh, các lần ngắt lời và số token Gemini trả về. Chỉ client đang nghe mới đo được lúc từ đầu tiên đến loa.
+Hội thoại mẫu của persona hướng dẫn mọi câu trả lời trong Live, dù bạn nói hay gõ. Gemini tính các ví dụ vào chi phí mỗi lượt. Xếp các ví dụ bạn thích lên đầu để chúng nằm trong giới hạn 8.000 ký tự. Nếu chỉnh sửa trong lúc gọi, hãy chạy `/voice refresh` để tải thay đổi và xóa hội thoại trước đó.
+
+Live cũng dùng bộ nhớ máy chủ của persona và bộ nhớ cá nhân mà bạn cho phép sử dụng. Gemini tính cả các bộ nhớ này vào chi phí mỗi lượt. Bộ nhớ lưu trong cuộc gọi sẽ được tải sau khi chạy `/voice refresh` hoặc bắt đầu cuộc gọi mới.
+
+Khi đã bật công cụ, bạn có thể nhờ Gemini tìm trên web, đọc URL, đặt lời nhắc, đọc tin nhắn gần đây trong kênh Discord, đăng tin vào kênh hoặc ngắt máy. Cài đặt công cụ của máy chủ và quyền Discord vẫn áp dụng. `Chế độ công cụ có chủ đích` nhận ra cụm từ kích hoạt dù bạn nói hay gõ bằng `/voice say`. Sau khi Gemini đọc kênh riêng tư, dùng `/voice refresh` để xóa hội thoại đó trước khi nhờ đăng tin ở nơi khác.
+
+Live giữ hội thoại trên kết nối. Khi bật `Bản chép lời nói`, lời bạn nói và phần câu trả lời bạn đã nghe sẽ xuất hiện trong phần trò chuyện của kênh thoại. TomoriBot có thể lưu bộ nhớ dài hạn từ cuộc gọi nếu model văn bản dùng cho cuộc gọi có cùng cách thanh toán với Live, chẳng hạn cả hai đều dùng khóa cá nhân. Dùng `/voice leave` để kết thúc. Cuộc gọi cũng kết thúc khi bạn rời đi, người khác tham gia hoặc bot chuyển kênh.
+
+Để lấy báo cáo độ trễ, cấp cho bot quyền `Đính kèm tệp` trong kênh thoại rồi chạy `/voice join mode:Live diagnostics:True`. Khi cuộc gọi kết thúc, tìm `voice-latency.md` trong phần trò chuyện của kênh. So sánh độ trễ sau gói micrô cuối, thời gian chờ âm thanh đầu tiên từ Gemini và thời điểm bot gửi gói trả lời đầu tiên đến Discord. Báo cáo cũng ghi thời gian đệm âm thanh, các lần ngắt lời và số token Gemini trả về. Chỉ ứng dụng Discord đang nghe mới đo được lúc loa phát từ đầu tiên.
 
 ### Thiết lập máy chủ
 
@@ -28,7 +36,7 @@ Cuộc gọi Mặc định và Tối giản dùng các model riêng để phiên
 1. Trong `/providers`, thêm thông tin xác thực hoặc endpoint cần dùng. Trong `/config` > `Model` > `Chuyển đổi model`, chọn model trả lời, model `Chuyển giọng nói thành văn bản` hiểu ngôn ngữ của bạn và model `TTS (Thiết kế giọng đọc)` hoặc `TTS (Sao chép giọng đọc)` tương thích. Có thể kết hợp dịch vụ hosted và cục bộ.
 2. Trong `/config` > `Persona` > `Giọng nói`, chọn persona chính và lưu mô tả, mẫu tham chiếu hoặc tên giọng phù hợp với model. Persona chính trả lời theo cài đặt model thông thường, kể cả tùy chỉnh của persona.
 3. Trong `/config` > `Plugin` > `Công cụ khả dụng`, bật `Tin nhắn thoại và trò chuyện thoại`. Cài đặt này cho phép cả tin nhắn thoại lẫn cuộc gọi.
-4. Cấp cho bot quyền `View Channel`, `Connect`, `Speak` và `Send Messages` trong kênh thoại. Để có bản chép lời, cấp thêm `Manage Webhooks`.
+4. Cấp cho bot quyền `Xem kênh`, `Kết nối`, `Nói` và `Gửi tin nhắn` trong kênh thoại. Để có bản chép lời, cấp thêm `Quản lý webhook`.
 
 Thành viên có thể thêm nhà cung cấp cá nhân hỗ trợ trong `/personal providers` và chọn model trong `/personal config` > `Model`. TomoriBot kiểm tra model và khóa mỗi người nói có thể dùng. Nếu máy chủ yêu cầu khóa cá nhân, hãy thiết lập model cá nhân cần thiết trước khi tham gia. Khi máy chủ cho phép dùng khóa của mình, lỗi cá nhân có thể chuyển sang dự phòng theo cài đặt cá nhân.
 
@@ -38,9 +46,19 @@ Chọn `Mặc định (chậm hơn nhưng có thể tìm kiếm web, v.v.)` ho�
 
 Nếu mời TomoriBot vào kênh thoại khi dùng quyền riêng tư `Không`, lời chào đầu tiên có thể nhắc đến hoạt động Discord hai người cùng thấy, như bài Spotify hiện tại. Cô ấy kiểm tra một lần khi bạn bắt đầu cuộc gọi.
 
-Khi bot sẵn sàng, bạn có thể nói không cần từ kích hoạt hoặc gõ `/voice say` trong cuộc gọi. Khi bot bận, yêu cầu `/voice say` đủ điều kiện mới nhất sẽ chờ. Quy tắc kênh và chặn của máy chủ vẫn áp dụng.
+Khi chỉ có bạn và TomoriBot, cứ nói chuyện bình thường. Cô ấy có thể bắt đầu trả lời khi bạn ngừng một lát. Nếu cần thêm thời gian, hãy nói "hold on" hoặc "ちょっと待って".
 
-Khi có người tham gia cuộc gọi đang yên lặng, persona chào theo tên. Nếu bạn nói trước hoặc tham gia giữa cuộc trò chuyện, cô ấy có thể chào trong phản hồi tiếp theo. Bạn có thể ngắt lời chào như mọi phản hồi khác.
+Trong nhóm, hãy gọi tên persona ở đầu hoặc cuối câu hỏi. Thử nói "Mirri, what do you think?" hoặc "ミリちゃん、どう思う？" Bạn có khoảng sáu giây để nói tiếp sau câu trả lời, hoặc tám giây nếu cô ấy vừa đặt câu hỏi. Hãy gọi tên lần nữa nếu cô ấy bỏ lỡ câu hỏi tiếp theo hoặc nếu bạn muốn cô ấy dùng công cụ. Cô ấy có thể dựa vào cuộc trò chuyện giữa những người khác để hiểu ngữ cảnh dù đang im lặng. Người tắt micrô vẫn được tính vào nhóm, còn người tắt âm thanh thì không.
+
+Trong cuộc gọi Mặc định và Tối giản, persona có thể bắt chuyện khi mọi người im lặng. Ai cũng có thể trả lời ngay mà không cần gọi tên. Cô ấy đợi lâu hơn trong nhóm và khi cuộc gọi kéo dài. Sau một cuộc trao đổi sôi nổi, cô ấy có thể lên tiếng sớm hơn để tiếp tục chủ đề. Nếu không ai đáp, cô ấy đợi có người nói rồi mới thử lại. Hãy nói "be quiet" để tạm dừng tính năng tự bắt chuyện cho đến khi bạn gọi cô ấy lần nữa.
+
+Đặt `nudges:false` trong `/voice join` để tắt tính năng tự bắt chuyện cho cuộc gọi. Khi chuyển kênh, cài đặt được giữ nếu bạn không đổi. Lời chào và lời nhắc vẫn hoạt động. [`Độ hoạt ngôn`](/features/chatting-personality/natural-nudges/) ảnh hưởng đến thời gian chờ và tần suất persona bắt chuyện. Chọn `Im lặng` để persona không tự bắt chuyện. Tính năng này có thể dùng credit văn bản và giọng nói của người nói đủ điều kiện gần nhất hoặc một người nghe khác. Lời bắt chuyện xuất hiện trong phần trò chuyện của kênh thoại khi bật `Bản chép lời nói`.
+
+Bạn cũng có thể gõ bằng `/voice say` ngay trong cuộc gọi để nói với bot đã chọn. Khi bot bận, yêu cầu đủ điều kiện mới nhất sẽ chờ. Quy tắc kênh và danh sách chặn của máy chủ vẫn áp dụng.
+
+Để mời hai tài khoản TomoriBot, chạy `/voice join` cho mỗi bot và chọn tài khoản còn lại trong `whitelist_bot`. Chọn chế độ Mặc định hoặc Tối giản. Đặt tên khác nhau để gọi riêng từng bot. Mỗi bot có thể trả lời bot kia tối đa bốn lần trước khi đợi bạn nói. Chúng có thể đáp lại ngắn khi bot kia đang nói. Hãy nói "guys, stop" hoặc "二人とも待って" để tạm dừng. Gọi tên một bot để hỏi hoặc nói "go on" để chúng tiếp tục. Hai bot tự quyết định khi nào lên tiếng nên đôi lúc chúng có thể nói chồng lên nhau hoặc bỏ lỡ tín hiệu.
+
+Persona chào khi có người mới tham gia. Nếu ai đó rời kênh trong lúc mọi người đang nói, cô ấy nhận được thông tin ở lượt tiếp theo. Nếu cuộc gọi đang yên lặng, cô ấy có thể nói gì đó với những người còn lại. Bạn vẫn có thể ngắt lời như thường.
 
 Nếu ai trong phòng dùng quyền riêng tư `Đầy đủ`, TomoriBot từ chối cuộc gọi; nếu người đó tham gia cuộc gọi đang diễn ra, bot rời đi. Người dùng quyền riêng tư `Một phần` có thể tham gia. Hãy rời kênh thoại trước khi đổi mức riêng tư trong `/personal config`.
 
@@ -48,11 +66,11 @@ Nếu ai trong phòng dùng quyền riêng tư `Đầy đủ`, TomoriBot từ ch
 
 Khi nghe được cuộc gọi, hãy nhắc persona chính, trả lời cô ấy hoặc dùng từ kích hoạt trong bất kỳ kênh văn bản hay thread nào của máy chủ. Cô ấy trả lời bằng giọng và có thể xem ảnh, video, GIF trong tin nhắn của bạn và tin nhắn bạn trả lời nếu model hỗ trợ. Cô ấy biết bạn gõ ở đâu. Ở chế độ Mặc định, cô ấy còn có thể dùng bài gần đây trong kênh đó khi mọi người trong cuộc gọi đều đọc được. Khi bật `Bản chép lời nói`, câu trả lời xuất hiện trong phần trò chuyện kênh thoại trừ khi dùng lịch sử kênh bị hạn chế. Nếu không phát được, cô ấy trả lời trong kênh ban đầu. Người ngoài cuộc gọi vẫn có thể trò chuyện bằng văn bản; cô ấy có thể nói mình đang gọi mà không nêu tên phòng riêng tư hoặc người tham gia.
 
-Khi không ở trong kênh thoại nào của máy chủ, bạn có thể nhờ persona chính chuyển lời vào cuộc gọi, ví dụ: "Mirri, nói với mọi người trong cuộc gọi là bữa tối đã sẵn sàng." Tính năng này hoạt động trong cuộc gọi Mặc định và Tối giản khi bật nhắn tin giữa các kênh. Bạn cần quyền tham gia và nói trong phòng. Nếu phòng đang bận, cô ấy đợi đến lúc có khoảng trống. Câu trả lời bằng văn bản cho biết cô ấy đã nói xong chưa.
+Khi không ở trong kênh thoại nào của máy chủ, bạn có thể nhờ persona chính chuyển lời vào cuộc gọi. Ví dụ, hãy nhắn "Mirri, nói với mọi người trong cuộc gọi là bữa tối đã sẵn sàng." Cô ấy nhận được yêu cầu, tên hiển thị của bạn và tên kênh gửi nếu đó là kênh công khai. Cô ấy dựa vào hội thoại trong cuộc gọi để chọn cách chuyển lời. Tính năng này hoạt động trong cuộc gọi Mặc định và Tối giản khi bật `Nhắn tin liên kênh` và máy chủ có thể trả phí cho câu trả lời bằng giọng nói. Bạn cần quyền tham gia và nói trong kênh. Nếu mọi người đang nói, cô ấy đợi đến lúc có khoảng lặng. Câu trả lời bằng văn bản cho biết cô ấy đã nói xong chưa.
 
 Bạn có thể nhờ persona tìm thông tin khi máy chủ cho phép tìm web và model hỗ trợ công cụ. Cô ấy có thể tìm và đọc trang, đồng thời nói ngắn trong lúc tra cứu. Liên kết và trích dẫn có thể xuất hiện trong phản hồi văn bản. Thông báo tìm kiếm và đọc trang đến phần trò chuyện kênh thoại khi có bản chép lời; nếu không, chúng đến kênh nhật ký nếu đã thiết lập và quyền riêng tư cho phép.
 
-Khi bật nhắn tin giữa các kênh, bạn có thể nói vừa đăng ảnh mèo ở general. Persona có thể báo chờ rồi đọc tối đa 10 bài gần đây và phản ứng với ảnh hoặc video nếu model hỗ trợ. Nếu không nêu tên kênh, cô ấy có thể dùng bài mới nhất Discord còn lưu đệm. Nếu nhiều tên nghe giống nhau, cô ấy hỏi lại. Cô ấy chỉ đọc kênh riêng tư khi mọi người trong cuộc gọi đều đọc được, và không đưa câu trả lời vào bản chép lời hay bộ nhớ cuộc gọi. Hãy mở lại thread riêng tư đã lưu trữ trước khi tra cứu.
+Khi bật `Nhắn tin liên kênh`, bạn có thể nói vừa đăng ảnh mèo ở general. Persona có thể báo chờ rồi đọc tối đa 10 bài gần đây và phản ứng với ảnh hoặc video nếu model hỗ trợ. Nếu không nêu tên kênh, cô ấy có thể dùng bài mới nhất Discord còn lưu đệm. Nếu nhiều tên nghe giống nhau, cô ấy hỏi lại. Cô ấy chỉ đọc kênh riêng tư khi mọi người trong cuộc gọi đều đọc được, và giữ câu trả lời ngoài bản chép lời và bộ nhớ cuộc gọi. Hãy mở lại thread riêng tư đã lưu trữ trước khi tra cứu.
 
 Bạn cũng có thể nhờ gửi lời chào đến general. Persona có thể đăng trong kênh công khai hoặc thread công khai đang hoạt động mà cả hai đều có quyền gửi tin. Việc này hoạt động khi tắt bản chép lời. Nói "general" cho tên như ┣-️💬general.
 
@@ -60,15 +78,15 @@ Hãy yêu cầu [lời nhắc hoặc tác vụ](/features/capabilities/scheduled
 
 TomoriBot có thể lưu các phản hồi đã nghe vào bộ nhớ ngắn hạn của kênh thoại ngay cả khi `Bản chép lời nói` tắt. Sau cuộc gọi, bot có thể lưu [bộ nhớ dài hạn](/features/knowledge/memory/long-term-memory/) nếu máy chủ cho phép tự động lưu. Xác nhận được gửi đến kênh nhật ký nếu đã thiết lập và quyền riêng tư của các phòng cho phép.
 
-Dùng `/voice leave` để kết thúc. Để chuyển, chọn `channel` đích và `mode` trong `/voice join`. Khi bật công cụ thoại, bạn cũng có thể nhờ persona ngắt máy. Người đang tham gia có thể dùng các điều khiển này; người kiểm duyệt có `Move Members` trong phòng hiện tại hoặc `Manage Server` có thể dùng từ bên ngoài. Lần chuyển đủ điều kiện mang hội thoại gần đây sang phòng mới. Các kiểm tra phòng tương tự áp dụng khi người kiểm duyệt chuyển bot bằng điều khiển thoại Discord. Ngắt kết nối bot bằng Discord sẽ kết thúc cuộc gọi. Bản chép lời cũ ở lại phòng đã đăng; cuộc gọi mới sau khi rời đi hoặc khởi động lại bắt đầu với lịch sử mới. Nếu chuyển bằng lệnh thất bại, TomoriBot thử quay về phòng ban đầu và phản hồi riêng tư cho biết có thành công không.
+Dùng `/voice leave` để kết thúc. Để chuyển, chọn `channel` đích và `mode` trong `/voice join`. Khi bật công cụ thoại, bạn cũng có thể nhờ persona ngắt máy. Người đang tham gia có thể dùng các điều khiển này. Người điều hành có quyền `Di chuyển thành viên` trong kênh hiện tại hoặc `Quản lý máy chủ` có thể dùng chúng từ bên ngoài. Nếu đủ điều kiện chuyển, bot mang theo hội thoại gần đây sang kênh mới. Bot kiểm tra các điều kiện tương tự khi người điều hành chuyển bot qua giao diện Discord. Ngắt kết nối bot qua Discord sẽ kết thúc cuộc gọi. Bản chép lời cũ ở lại kênh đã đăng. Nếu bạn gọi lại sau khi bot rời kênh hoặc khởi động lại, cuộc gọi có lịch sử mới. Nếu chuyển bằng lệnh thất bại, TomoriBot thử quay về kênh ban đầu và báo kết quả trong phản hồi riêng tư.
 
 Ở chế độ Mặc định, model hỗ trợ công cụ có thể dùng các công cụ đã bật như tìm web. Chế độ Tối giản bỏ qua công cụ và tìm kiếm tài liệu máy chủ. Cả hai dùng hội thoại cuộc gọi gần đây, bỏ qua hồ sơ Discord, danh sách lời nhắc đang chờ và bộ nhớ ngắn hạn đã lưu khi trả lời bằng giọng. Khi bạn nói hoặc kích hoạt phản hồi giọng từ văn bản, chỉ bộ nhớ cá nhân đủ điều kiện của bạn được dùng. Hội thoại mẫu hướng dẫn lời chào và câu thoại chuẩn bị sẵn; phản hồi bằng giọng dùng lịch sử cuộc gọi không kèm ví dụ. Prompt thoại không dùng phần thưởng và hình phạt đã lưu.
 
 Ở cả hai chế độ, lời chào và phản hồi bằng giọng yêu cầu tắt suy nghĩ. Model bắt buộc suy nghĩ dùng mức thấp nhất; trò chuyện bằng văn bản vẫn dùng mức đã lưu.
 
-Dùng `stay:true` khi tham gia ở chế độ Mặc định hoặc Tối giản để TomoriBot giữ kết nối sau khi mọi người rời đi. Khi chuyển phòng, cài đặt được giữ trừ khi bạn đặt `stay` rõ ràng. Với mặc định `stay:false`, TomoriBot tự rời sau năm phút khi kênh chỉ còn bot. Người im lặng hoặc tắt micro vẫn được tính là người tham gia. Sau một giờ không có hội thoại, persona hỏi còn ai ở đó không và hỏi lại mỗi giờ nếu không ai trả lời. Các lần hỏi tính vào hạn mức văn bản khi dùng khóa máy chủ và xuất hiện trong phần trò chuyện kênh thoại nếu bật `Bản chép lời nói`.
+Dùng `stay:true` khi tham gia ở chế độ Mặc định hoặc Tối giản để TomoriBot giữ kết nối sau khi mọi người rời đi. Khi chuyển kênh, cài đặt được giữ trừ khi bạn chỉ định lại `stay`. Với mặc định `stay:false`, TomoriBot tự rời sau năm phút khi kênh chỉ còn bot. Người im lặng hoặc tắt micrô vẫn được tính là người tham gia. Với cả hai giá trị của `stay`, TomoriBot có thể tiếp tục hội thoại sau khi mất mạng tạm thời nếu Discord vẫn hiển thị bot trong cùng kênh. Bot kiểm tra lại quyền riêng tư của mọi người trước khi nghe.
 
-Dùng `/voice join diagnostics:true` để nhận báo cáo độ trễ và cấp cho bot `Attach Files` trong kênh thoại. Khi chuyển hoặc rời phòng, bot đăng một tệp Markdown trong phòng vừa rời, với tối đa 100 lượt gần đây. Trước hết xem thời gian từ gói micro cuối đến gói phản hồi đầu tiên bot gửi; để đo từ đầu tiên nghe được, dùng client Discord đang nghe. Báo cáo còn có model, thông lượng và chế độ tối giản, không có văn bản hội thoại hay tên người nói. Chẩn đoán mặc định tắt cho mỗi cuộc gọi mới; khi chuyển phòng, cài đặt được giữ trừ khi chọn giá trị khác trong `/voice join`.
+Dùng `/voice join diagnostics:true` để nhận báo cáo độ trễ. Cấp cho bot quyền `Đính kèm tệp` trong kênh thoại. Khi chuyển hoặc rời kênh, bot đăng một tệp Markdown trong kênh vừa rời, với tối đa 100 lượt gần đây. Báo cáo đo đến khi bot gửi gói trả lời đầu tiên, tính từ hai mốc là gói micrô cuối cùng và gói cuối trước chuỗi gói im lặng do Discord gửi. Dùng ứng dụng Discord đang nghe để đo lúc phát ra từ đầu tiên. Báo cáo chỉ ghi các chỉ số kỹ thuật như model, thông lượng và chế độ Tối giản. Chẩn đoán mặc định tắt cho mỗi cuộc gọi mới. Khi chuyển kênh, cài đặt được giữ trừ khi bạn chọn giá trị khác trong `/voice join`.
 
 ### Khắc phục cuộc gọi không bắt đầu hoặc không trả lời
 
@@ -85,6 +103,8 @@ Với bot tự host, xem [khắc phục sự cố thoại Docker](/self-hosting/
 Yêu cầu persona gửi tin nhắn thoại hoặc dùng `/generate voice-message`. Bật `Tin nhắn thoại và trò chuyện thoại` trong `/config` > `Plugin` > `Công cụ khả dụng`, rồi đặt giọng trong `/config` > `Persona` > `Giọng nói`.
 
 Một persona chỉ gửi tối đa một tin nhắn thoại cho mỗi phản hồi.
+
+Persona đồng bộ với preset có sẵn giọng có thể nói ngay khi bạn chọn model TTS tương thích. Sau khi gán mẫu tham chiếu tùy chỉnh, bạn có thể chọn lại mẫu của preset trong danh sách giọng.
 
 ### Giọng đọc Google và OpenRouter
 
@@ -126,6 +146,10 @@ ElevenLabs cũng có thể đọc mẫu giọng đã lưu của persona. Gán m�
 Máy chủ giọng nói tương thích OpenAI có thể cung cấp giọng theo tên. Chọn endpoint đã đăng ký trong vị trí `TTS (Sao chép giọng đọc)`, rồi nhập tên giọng của máy chủ trong `/config` > `Persona` > `Giọng nói`.
 
 Với ZONOS3-Mini, chọn `openai-compatible-tts` trong `/providers`. TomoriBot nhận diện máy chủ khi bạn lưu kết nối. Bạn có thể đặt bất kỳ tên nào cho model giọng nói. Chọn mẫu tham chiếu trong `/config` > `Persona` > `Giọng nói`. TomoriBot đăng ký clip khi dùng lần đầu và dùng lại giọng đó cho các yêu cầu sau. Xem [hướng dẫn thiết lập ZONOS3-Mini](/self-hosting/local-endpoints/text-to-speech/zonos3-mini/). Cuộc gọi stream PCM từ ZONOS, còn tin nhắn thoại dùng WAV.
+
+Nếu máy chủ hỗ trợ điều khiển tâm trạng, nhập một lựa chọn như `calm` hoặc `excited` vào `Chỉ dẫn diễn đạt (Tùy chọn)`.
+
+[Irodori v5 Small](/self-hosting/local-endpoints/text-to-speech/irodori5/) hỗ trợ sao chép và thiết kế giọng đọc tiếng Nhật. Chọn `Thẻ Irodori v5` để các chỉ dẫn diễn đạt không xuất hiện trong bản chép lời.
 
 ### Các engine clone giọng nói cục bộ (self-hosted)
 

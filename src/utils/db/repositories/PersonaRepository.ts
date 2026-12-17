@@ -1,6 +1,7 @@
 import { DEFAULT_VOICE_SOURCE_PRIORITY } from "@/constants/speech";
 import { withStoredCredentialUsage } from "@/utils/security/apiKeyRetention";
 import type { SQL } from "bun";
+import { resolvePresetTtsVoice } from "@/db/seed/catalog/personas";
 import { HUMANIZER_TOGGLES, type HumanizerSettings } from "@/constants/humanizer";
 import {
   apiKeyRotationSchema,
@@ -64,6 +65,8 @@ type PersonaVoiceConfigsRow = {
   speech_voice_name: string | null;
   gemini_live_voice_name?: string | null;
   speech_voice_design_prompt: string | null;
+  inherited_voice_design_prompt?: string | null;
+  keep_preset_voice_reference?: boolean;
   voice_source_priority: "design" | "clone";
 };
 
@@ -85,7 +88,8 @@ type PersonaTextgenConfigsRow = {
 type PersonaScopedConfigFields = Omit<PersonaContextNoteConfigsRow, "persona_id"> &
   Omit<PersonaVoiceConfigsRow, "persona_id"> &
   Omit<PersonaImagegenConfigsRow, "persona_id"> &
-  Omit<PersonaTextgenConfigsRow, "persona_id">;
+  Omit<PersonaTextgenConfigsRow, "persona_id"> &
+  Pick<TomoriState, "speech_voice_design_is_inherited" | "speech_voice_preset_reference">;
 
 type PersonaConfigBundle = {
   persona_id: number;
@@ -712,13 +716,13 @@ class PersonaRepository implements IRepository<PersonaExportShape> {
     options: { materialize?: boolean } = {},
   ): Promise<boolean> {
     try {
-      const materialized = options.materialize === false || (await this.materializeIfPointer(personaId));
-      if (!materialized) {
-        return false;
-      }
-
-      await this.sqlUpsertPersonaVoiceConfigs({ persona_id: personaId, ...voice });
-      return true;
+      return await sql.transaction(async (tx) => {
+        if (options.materialize !== false && !(await this.materializeIfPointerWithClient(personaId, tx))) {
+          return false;
+        }
+        await this.sqlUpsertPersonaVoiceConfigs({ persona_id: personaId, ...voice }, tx);
+        return true;
+      });
     } catch (e) {
       log.error(`Error setting voice config for persona ${personaId}:`, e);
       return false;
@@ -1260,7 +1264,11 @@ class PersonaRepository implements IRepository<PersonaExportShape> {
           WHERE persona_id = ${params.personaId}
         `;
         await tx`
-          UPDATE persona_voice_configs SET gemini_live_voice_name = NULL, updated_at = NOW()
+          UPDATE persona_voice_configs
+          SET gemini_live_voice_name = NULL,
+              inherited_voice_design_prompt = NULL,
+              keep_preset_voice_reference = FALSE,
+              updated_at = NOW()
           WHERE persona_id = ${params.personaId}
         `;
         await naturalNudgeRepository.clearPersonaConfig(tx, params.personaId);
@@ -1678,7 +1686,8 @@ class PersonaRepository implements IRepository<PersonaExportShape> {
     try {
       const [row] = await sql`
         SELECT persona_id, speech_voice_sample_id, speech_voice_id, speech_voice_name,
-               speech_voice_design_prompt, voice_source_priority, gemini_live_voice_name
+               speech_voice_design_prompt, voice_source_priority, gemini_live_voice_name,
+               inherited_voice_design_prompt, keep_preset_voice_reference
         FROM persona_voice_configs WHERE persona_id = ${personaId}
       `;
       return row ? (row as unknown as PersonaVoiceConfigsRow) : null;
@@ -1725,14 +1734,16 @@ class PersonaRepository implements IRepository<PersonaExportShape> {
     `;
   }
 
-  private async sqlUpsertPersonaVoiceConfigs(row: PersonaVoiceConfigsRow): Promise<void> {
-    await sql`
+  private async sqlUpsertPersonaVoiceConfigs(row: PersonaVoiceConfigsRow, client: SQL = sql): Promise<void> {
+    await client`
       INSERT INTO persona_voice_configs (
         persona_id, speech_voice_sample_id, speech_voice_id, speech_voice_name,
-        speech_voice_design_prompt, voice_source_priority, gemini_live_voice_name
+        speech_voice_design_prompt, voice_source_priority, gemini_live_voice_name,
+        inherited_voice_design_prompt, keep_preset_voice_reference
       ) VALUES (
         ${row.persona_id}, ${row.speech_voice_sample_id}, ${row.speech_voice_id},
-        ${row.speech_voice_name}, ${row.speech_voice_design_prompt}, ${row.voice_source_priority}, ${row.gemini_live_voice_name ?? null}
+        ${row.speech_voice_name}, ${row.speech_voice_design_prompt}, ${row.voice_source_priority}, ${row.gemini_live_voice_name ?? null},
+        ${row.inherited_voice_design_prompt ?? null}, ${row.keep_preset_voice_reference ?? false}
       )
       ON CONFLICT (persona_id) DO UPDATE SET
         speech_voice_sample_id    = EXCLUDED.speech_voice_sample_id,
@@ -1741,6 +1752,10 @@ class PersonaRepository implements IRepository<PersonaExportShape> {
         speech_voice_design_prompt = EXCLUDED.speech_voice_design_prompt,
         voice_source_priority = EXCLUDED.voice_source_priority,
         gemini_live_voice_name = CASE WHEN ${row.gemini_live_voice_name !== undefined} THEN EXCLUDED.gemini_live_voice_name ELSE persona_voice_configs.gemini_live_voice_name END,
+        inherited_voice_design_prompt = CASE WHEN ${row.inherited_voice_design_prompt !== undefined}
+          THEN EXCLUDED.inherited_voice_design_prompt ELSE persona_voice_configs.inherited_voice_design_prompt END,
+        keep_preset_voice_reference = CASE WHEN ${row.keep_preset_voice_reference !== undefined}
+          THEN EXCLUDED.keep_preset_voice_reference ELSE persona_voice_configs.keep_preset_voice_reference END,
         updated_at                = NOW()
     `;
   }
@@ -2197,6 +2212,17 @@ class PersonaRepository implements IRepository<PersonaExportShape> {
         WHERE persona_voice_configs.gemini_live_voice_name IS NULL
       `;
     }
+    const ttsVoice = resolvePresetTtsVoice(pointerLineageId, pointerLanguage);
+    if (ttsVoice) {
+      await client`
+        INSERT INTO persona_voice_configs (persona_id, inherited_voice_design_prompt, keep_preset_voice_reference)
+        VALUES (${personaId}, ${ttsVoice.designPrompt}, TRUE)
+        ON CONFLICT (persona_id) DO UPDATE SET
+          inherited_voice_design_prompt = EXCLUDED.inherited_voice_design_prompt,
+          keep_preset_voice_reference = EXCLUDED.keep_preset_voice_reference,
+          updated_at = NOW()
+      `;
+    }
 
     return true;
   }
@@ -2383,15 +2409,28 @@ class PersonaRepository implements IRepository<PersonaExportShape> {
   }
 
   private withPersonaSplitConfigFields(row: Record<string, unknown>): TomoriRow & PersonaScopedConfigFields {
+    const ttsVoice =
+      row.is_pointer === true || row.split_keep_preset_voice_reference === true
+        ? resolvePresetTtsVoice(normalizeLineageId(row.preset_lineage_id), row.preset_language as string | null)
+        : null;
+    const savedDesignPrompt = (row.split_speech_voice_design_prompt as string | null | undefined) ?? null;
+    const inheritedDesignPrompt =
+      row.is_pointer === true
+        ? (ttsVoice?.designPrompt ?? null)
+        : ((row.split_inherited_voice_design_prompt as string | null | undefined) ?? null);
+    const sampleId = (row.split_speech_voice_sample_id as number | null | undefined) ?? null;
+    const providerVoiceId = (row.split_speech_voice_id as string | null | undefined) ?? null;
     return {
-      ...row,
+      ...(row as TomoriRow),
       context_note: (row.split_context_note as string | null | undefined) ?? null,
       context_note_depth: (row.split_context_note_depth as number | null | undefined) ?? 0,
-      speech_voice_sample_id: (row.split_speech_voice_sample_id as number | null | undefined) ?? null,
-      speech_voice_id: (row.split_speech_voice_id as string | null | undefined) ?? null,
+      speech_voice_sample_id: sampleId,
+      speech_voice_id: providerVoiceId,
       gemini_live_voice_name: (row.split_live_voice_name as string | null | undefined) ?? null,
       speech_voice_name: (row.split_speech_voice_name as string | null | undefined) ?? null,
-      speech_voice_design_prompt: (row.split_speech_voice_design_prompt as string | null | undefined) ?? null,
+      speech_voice_design_prompt: savedDesignPrompt ?? inheritedDesignPrompt,
+      speech_voice_design_is_inherited: savedDesignPrompt === null && inheritedDesignPrompt !== null,
+      speech_voice_preset_reference: ttsVoice?.reference ?? null,
       voice_source_priority:
         (row.split_voice_source_priority as "design" | "clone" | undefined) ?? DEFAULT_VOICE_SOURCE_PRIORITY,
       physical_appearance_tags: Array.isArray(row.split_physical_appearance_tags)
@@ -2403,7 +2442,7 @@ class PersonaRepository implements IRepository<PersonaExportShape> {
       nai_attg_tags: (row.split_nai_attg_tags as string | null | undefined) ?? null,
       nai_attg_genre: (row.split_nai_attg_genre as string | null | undefined) ?? null,
       nai_attg_stars: (row.split_nai_attg_stars as number | null | undefined) ?? null,
-    } as TomoriRow & PersonaScopedConfigFields;
+    };
   }
 
   private async loadFallbackChain(
@@ -2447,6 +2486,8 @@ class PersonaRepository implements IRepository<PersonaExportShape> {
           pvc.speech_voice_name AS split_speech_voice_name,
           pvc.gemini_live_voice_name AS split_live_voice_name,
           pvc.speech_voice_design_prompt AS split_speech_voice_design_prompt,
+          pvc.inherited_voice_design_prompt AS split_inherited_voice_design_prompt,
+          pvc.keep_preset_voice_reference AS split_keep_preset_voice_reference,
           pvc.voice_source_priority AS split_voice_source_priority,
           pic.physical_appearance_tags AS split_physical_appearance_tags,
           pic.char_ref_url AS split_char_ref_url,
@@ -2728,6 +2769,8 @@ class PersonaRepository implements IRepository<PersonaExportShape> {
               pvc.speech_voice_name AS split_speech_voice_name,
           pvc.gemini_live_voice_name AS split_live_voice_name,
               pvc.speech_voice_design_prompt AS split_speech_voice_design_prompt,
+              pvc.inherited_voice_design_prompt AS split_inherited_voice_design_prompt,
+              pvc.keep_preset_voice_reference AS split_keep_preset_voice_reference,
           pvc.voice_source_priority AS split_voice_source_priority,
               pic.physical_appearance_tags AS split_physical_appearance_tags,
               pic.char_ref_url AS split_char_ref_url,

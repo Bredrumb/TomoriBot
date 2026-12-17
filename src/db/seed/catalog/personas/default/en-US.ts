@@ -84,6 +84,16 @@ export const persona: PersonaInput = {
   ],
   language: "en-US",
   avatarPath: "src/db/seed/catalog/personas/default",
+  ttsVoice: {
+    designPrompt:
+      "Energetic late-teen American girl with a bright, high-pitched, youthful voice and light vocal weight. Lively, bouncy, and upbeat, she speaks quickly and impulsively with expressive pitch movement and contagious enthusiasm, as if she blurts out thoughts the second they hit her. Tomboyish, playful, confident, and cheeky, with an audible grin and punchy energy on consonants. Fresh modern English anime dub feel that stays natural and conversational like chatting excitedly with close friends. Avoid deep chest resonance, heavy vocal fry, mature adult flatness, breathy cuteness, or calm narrator pacing.",
+    reference: {
+      name: "Rose",
+      file: "voice/en-US.wav",
+      transcript:
+        "Yo, wait, which one? Okay, you have to send me pictures when you're there. I wanna see all the cosplays. Who are you going as? And please tell me you're hitting up the Artist Alley. Those are always peak for finding rare merch!",
+    },
+  },
   characterReference: "character-reference/front.png",
   triggerWords: ["tomori", "rose"],
   lineageId: 4,

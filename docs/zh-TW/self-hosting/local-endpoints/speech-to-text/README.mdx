@@ -27,12 +27,12 @@ import { CardGrid, LinkCard } from "@astrojs/starlight/components";
 1. 從上面的引擎指南啟動一台STT伺服器。
 2. 在`/providers`中，選擇`+ 新增自訂端點`（或`Add New Custom Endpoint`）並選擇`openai-compatible-transcription`（OpenAI相容轉錄）。
 3. 選擇已儲存的端點並使用其模型下拉清單新增伺服器報告的模型代碼。
-4. 開啟`/config` > `模型` > 切換型號選擇並啟動已註冊的端點。
+4. 開啟`/config` > `模型` > `切換模型`，在`語音轉文字`選擇已註冊的端點。
 
 轉錄模型的選擇獨立於`TTS（語音設計）`及`TTS（語音複製）`。請選擇支援你所說語言的模型。端點若設定語言提示，TomoriBot會隨音訊一併傳送；支援情況請查看引擎指南。
 
 ## 轉錄流程
 
-先以音訊附件測試端點，再依[語音聊天設定](/zh-TW/features/capabilities/media-generation/tts-and-stt/#talk-in-a-voice-channel)使用麥克風。若`/voice join`報告轉錄錯誤，請確認伺服器已就緒且bot可連到註冊的網址。Docker或獨立主機上的bot請參閱[本機端點網路存取](/zh-TW/self-hosting/local-endpoints/proxies-and-remote-access/)。
+先以音訊附件測試端點，再依[語音聊天設定](/features/capabilities/media-generation/tts-and-stt/#talk-in-a-voice-channel)使用麥克風。若`/voice join`報告轉錄錯誤，請確認伺服器已就緒且bot可連到註冊的網址。Docker或獨立主機上的bot請參閱[本機端點網路存取](/self-hosting/local-endpoints/proxies-and-remote-access/)。
 
 ElevenLabs 使用者可在 `/providers` 中選擇 `新增供應商` 和 `ElevenLabs`。若尚未設定其他轉錄模型，其金鑰會選擇 `scribe_v3`。

@@ -1,3 +1,4 @@
+import { buildPersonaVoiceToolState } from "@/tools/personaVoiceState";
 import { ApplicationCommandOptionType, PermissionsBitField, type ApplicationCommandData } from "discord.js";
 import { isRoleplayToolChannel } from "@/tools/availability";
 import { ToolRegistry, type ToolStateForContext } from "@/tools/toolRegistry";
@@ -26,15 +27,7 @@ function buildToolAssemblyState(context: ToolContext): ToolStateForContext {
   const { config, llm } = context.tomoriState;
   return {
     server_id: context.tomoriState.server_id.toString(),
-    activePersonaHasElevenlabsVoice: Boolean(
-      context.tomoriState.speech_voice_sample_id ||
-        context.tomoriState.speech_voice_design_prompt?.trim() ||
-        context.tomoriState.speech_voice_id?.trim(),
-    ),
-    activePersonaVoiceDesignPrompt: context.tomoriState.speech_voice_design_prompt?.trim() || null,
-    activePersonaVoiceSampleId: context.tomoriState.speech_voice_sample_id,
-    activePersonaVoiceId: context.tomoriState.speech_voice_id,
-    activePersonaVoiceSourcePriority: context.tomoriState.voice_source_priority,
+    ...buildPersonaVoiceToolState(context.tomoriState),
     speechToolState: context.streamContext?.speechToolState ?? { userId: context.internalUserId },
 
     imageToolState: { userId: context.internalUserId ?? null },

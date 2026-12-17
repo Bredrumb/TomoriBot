@@ -13,7 +13,7 @@ export default {
       setup_live_solo:
         "Únete a un canal de voz sin otras personas, asegúrate de que el ensordecimiento esté desactivado y ejecuta `/voice join mode:live`.",
       setup_live_voice:
-        "Gemini se encarga de toda la llamada con una sola clave de Google. Para cambiar la voz, abre `/config` > Persona > Voz y selecciona Choose Live Voice.",
+        "Gemini se encarga de toda la llamada con una sola clave de Google. Para cambiar la voz, abre `/config` > Persona > Voz y selecciona Elegir voz de Live.",
       setup_pipeline_heading: "Predeterminado y Mínimo (llamadas grupales y voces personalizadas)",
       unsupported_room: `Únete a un canal de voz normal.`,
       already_starting: `Ya se está iniciando una llamada de voz.`,
@@ -24,10 +24,11 @@ export default {
       live_solo: `Únete sin otras personas. Gemini Live termina si alguien más se une.`,
       live_move: `Termina la llamada con /voice leave antes de cambiar de canal o modo.`,
       live_stay: "Usa Predeterminado o Mínimo con `stay`.",
+      live_nudges: "Elige Predeterminado o Mínimo para que pueda iniciar conversaciones durante las pausas.",
       live_key:
         "Activa Google para generar texto en `/personal providers` o usa una clave de Google registrada en `/providers` si el servidor acepta cubrir el costo y tú autorizas que se le cobre.",
       live_quota: `Se agotó la cuota de Live del proyecto de Google. Inténtalo cuando haya cuota disponible.`,
-      live_access: `Revisa el acceso a Gemini 4 Live y el preajuste Live de la persona.`,
+      live_access: `Revisa el acceso a Gemini Live 1 y el preajuste Live de la persona.`,
       live_failed: `Revisa el acceso a Live y la cuota de la clave de Google, y el preajuste de la persona.`,
       live_notice_personal: "Gemini Live usa tu clave personal de Google.",
       live_notice_server: "Gemini Live usa la clave de Google del servidor.",
@@ -35,13 +36,22 @@ export default {
       channel_description: `Canal de voz para la llamada (por defecto, tu canal actual)`,
       diagnostics_description: `Publicar un informe de latencia de voz cuando el bot salga del canal`,
       stay_description: "Mantener la conexión cuando todos salgan (Predeterminado o Mínimo)",
+      nudges_description: "Déjame iniciar un tema en las pausas (activo por defecto en Predeterminado y Mínimo)",
+      nudges_notice:
+        "Puedo sacar un tema durante una pausa. Esto puede consumir créditos de texto y de voz. Para desactivarlo, vuelve a unirte con `nudges:false`.",
+      whitelist_bot_description: "Permite que otro bot me hable en esta llamada (Predeterminado o Mínimo)",
+      invalid_peer: "Elige otra cuenta de bot para `whitelist_bot`.",
+      group_notice:
+        "Di mi nombre para llamar mi atención en el grupo. Puedes seguir hablando sin repetirlo. Si estamos a solas, te responderé con normalidad.",
+      solo_notice: "Puedes hablarme directamente. Si alguien más se une, di mi nombre para llamar mi atención.",
+      live_turn_options: "Elige Predeterminado o Mínimo para usar `whitelist_bot`.",
       move_forbidden: `Únete a la llamada o pide a un moderador que la mueva.`,
       caller_permissions: `Pide a un moderador Ver canal, Conectar y Hablar, y que quite cualquier silencio impuesto por el servidor.`,
       bot_voice_permissions: `Dame Ver canal, Conectar y Hablar. Quita cualquier silenciamiento de servidor que tenga.`,
-      bot_text_permissions: `Dame Enviar mensajes en Editar canal > Permisos para este canal.`,
-      bot_diagnostics_permissions: `En Editar canal > Permisos, dame Adjuntar archivos o desactiva diagnostics.`,
+      bot_text_permissions: `Dame el permiso Enviar mensajes en este canal.`,
+      bot_diagnostics_permissions: `Dame el permiso Adjuntar archivos o desactiva \`diagnostics\`.`,
       bot_caption_permissions: `Dame Administrar webhooks o desactiva Transcripciones de voz en /config > Comportamiento > Comportamiento de avisos.`,
-      room_full: `Este canal está lleno. Libera un lugar o aumenta su Límite de usuarios en Editar canal.`,
+      room_full: `Este canal está lleno. Libera un lugar o aumenta el Límite de usuarios.`,
       room_privacy: `Todas las personas en este canal deben permitir la entrada de voz.`,
       caller_privacy: `Permite la entrada de voz en /personal config > Privacidad.`,
       persona_missing: `Configura la persona principal en /config.`,
@@ -72,7 +82,7 @@ export default {
       room_changed: `Tu canal cambió. Ejecuta /voice join de nuevo.`,
       setup_changed: `La configuración cambió. Ejecuta /voice join de nuevo.`,
       warming_title: `Preparando el chat de voz`,
-      move_warming_description: `Moveré la llamada cuando esté lista.`,
+      move_warming_description: `Moveré la llamada cuando termine de prepararme.`,
       warming_description: `Me estoy preparando para entrar al canal de voz.`,
       preparing_reference: `Tu servidor de Zonos está codificando esta voz por primera vez. Puede tardar unos minutos. Entraré a la llamada cuando la voz esté lista.`,
       failed_description: `Revisa mis permisos en el canal e inténtalo de nuevo.`,
@@ -90,29 +100,39 @@ export default {
       title: `Informe de latencia de voz`,
       live: {
         title: "Informe de latencia de Gemini Live",
-        setup:
-          "Modelo `{model}`. La conexión tardó {ready} ms. Las comprobaciones previas tardaron {preflight} ms, abrir el socket de Google tardó {socket} ms y preparar Gemini tardó {setup} ms. Las comprobaciones finales de acceso tardaron {recheck} ms, la conexión a Discord y las comprobaciones del canal tardaron {discord} ms y publicar el aviso de escucha tardó {notice} ms.",
-        go_away: "Gemini envió un aviso de desconexión a los {at} ms, cuando quedaban {remaining} ms de conexión.",
-        clock:
-          "Los tiempos de eventos son milisegundos desde que comenzó el comando para unirse. El bot mide los eventos de Gemini al recibirlos y la reproducción de Discord al enviar un paquete de respuesta. Un guion indica una medición no disponible. Las respuestas sin una entrada correspondiente clara no tienen ID de entrada.",
+        session: "| Sesión | Valor |",
+        session_rows: {
+          model: "Modelo",
+          preflight: "Comprobaciones previas a la conexión (ms)",
+          socket: "Apertura del socket de Google (ms)",
+          setup: "Preparación de Gemini (ms)",
+          recheck: "Comprobaciones finales de acceso (ms)",
+          discord: "Conexión a Discord y comprobaciones del canal (ms)",
+          notice: "Publicación del aviso de escucha (ms)",
+          ready: "Tiempo total de conexión (ms)",
+          go_away: "Aviso de desconexión de Gemini (ms desde el inicio de /voice join)",
+          go_away_remaining: "Tiempo de conexión restante al recibir el aviso (ms)",
+          inputs: "Entradas observadas",
+          replies: "Turnos del modelo observados",
+          usage: "Actualizaciones de uso observadas",
+          limit: "Últimas filas conservadas por tabla",
+        },
         summary: "| Latencia | Muestras | Mediana (ms) | P95 (ms) |",
         hold: "Del último paquete del micrófono al envío del fin de actividad",
         response: "De la entrada confirmada al primer audio de Gemini",
         playback: "Del primer audio de Gemini al primer paquete de Discord enviado",
-        microphone: "Micrófono",
-        typed: "Escrito",
-        retention:
-          "Se observaron {inputs} entradas, {replies} turnos del modelo y {usage} actualizaciones de uso. Cada tabla conserva sus {limit} filas más recientes.",
+        microphone: "Del último paquete del micrófono al primer paquete enviado a Discord",
+        typed: "De la entrada escrita recibida por Live al primer paquete enviado a Discord",
         inputs:
-          "| Entrada | Fuente | Inicio (ms) | Retraso de admisión (ms) | Retraso de primera subida (ms) | Subidas PCM | Audio subido (ms) | Espera final (ms) | Confirmación (ms) |",
+          "| Entrada | Fuente | Inicio (ms desde el inicio de /voice join) | Retraso de admisión (ms) | Retraso de primera subida (ms) | Subidas PCM | Audio subido (ms) | Espera final (ms) | Confirmación (ms desde el inicio de /voice join) |",
         replies:
-          "| Respuesta | Entrada | Primer audio de Gemini (ms) | De confirmación a audio (ms) | De audio a Discord (ms) | De fin de entrada a Discord (ms) | Generación completa (ms) | Turno completo (ms) | Interrupción (ms) | Espera de entrada (ms) | Estado de interacción |",
+          "| Respuesta | Entrada | Primer audio de Gemini (ms desde el inicio de /voice join) | De confirmación a audio (ms) | De audio a Discord (ms) | De fin de entrada a Discord (ms) | Generación completa (ms desde el inicio de /voice join) | Turno completo (ms desde el inicio de /voice join) | Interrupción (ms desde el inicio de /voice join) | Espera de entrada (ms desde el inicio de /voice join) | Estado de interacción |",
         audio:
-          "| Respuesta | Fragmentos de audio de Gemini | Audio recibido (ms) | Mayor intervalo entre fragmentos (ms) | Máximo de cola de reproducción (ms) | Audio enviado a Discord (ms) | Detención local por interrupción (ms) | De detención a interrupción de Gemini (ms) | RTT UDP de Discord (ms) | RTT WebSocket de Discord (ms) |",
+          "| Respuesta | Fragmentos de audio de Gemini | Audio recibido (ms) | Mayor intervalo entre fragmentos (ms) | Máximo de cola de reproducción (ms) | Audio enviado a Discord (ms) | Detención local por interrupción (ms desde el inicio de /voice join) | De detención a interrupción de Gemini (ms) | RTT UDP de Discord (ms) | RTT WebSocket de Discord (ms) |",
         usage_note:
           "Cada fila muestra los tokens que Gemini informó en una actualización de uso. Las actualizaciones pueden incluir el historial de conversación. Al sumar las filas, los mismos tokens pueden contarse más de una vez.",
         usage:
-          "| Actualización (ms) | Prompt | Respuesta | En caché | Pensamiento | Total | Audio del prompt | Texto del prompt | Audio de respuesta | Texto de respuesta |",
+          "| Actualización (ms desde el inicio de /voice join) | Prompt | Respuesta | En caché | Pensamiento | Total | Audio del prompt | Texto del prompt | Audio de respuesta | Texto de respuesta |",
       },
       highlights_heading: "Tiempos principales",
       highlights_header: "| Métrica | Promedio (ms) | P95 (ms) | Muestras |",
@@ -227,6 +247,8 @@ export default {
         "**Espera {hold}** · {started} intentos de respuesta iniciados, {discarded} descartados antes de confirmar.",
       early_batch_summary:
         "La transcripción por lotes se adelantó en {started} segmentos. La persona volvió a hablar en {discarded} de ellos.",
+      group_summary:
+        "En el grupo hubo {direct} solicitudes directas, {followup} continuaciones, {peer} turnos de bots, {listen} turnos que escuché y {quiet} pausas. El modelo decidió omitir {declined} respuestas. La cola descartó {dropped} turnos.",
       backchannel_summary:
         "Señales de escucha · {requests} solicitudes de clips, {kept} clips conservados, {played} reproducidos, {late} omitidos por llegar tarde.",
       turn_model_summary: `Entre los turnos mostrados, el detector cambió **{complete}** esperas neutrales a completas y **{incomplete}** a incompletas.`,
@@ -264,12 +286,24 @@ export default {
     },
     turn: {
       unavailable_title: `Turno de voz no disponible`,
+      live_ended_title: "Llamada de Gemini Live terminada",
+      live_quota:
+        "Gemini Live alcanzó una cuota o un límite de solicitudes. Ejecuta `/voice join mode:live` cuando haya cuota disponible.",
+      live_access:
+        "Gemini Live rechazó el acceso. Revisa tu clave de Google o consulta con quien administra la clave del servidor antes de volver a unirte.",
+      live_failed: "Se cerró la conexión con Gemini Live. Ejecuta `/voice join mode:live` para iniciar otra llamada.",
       stt_setup: `Revisa el modelo de transcripción y sus credenciales en /config o /personal config.`,
       stt_failed: `No pude transcribir este turno. Prueba /voice say o revisa el proveedor de transcripción.`,
+      stt_quota:
+        "El proveedor de transcripción alcanzó una cuota o un límite de solicitudes. Puedes usar `/voice say`.",
       text_setup: `Revisa el modelo de respuesta y sus credenciales en /config o /personal config.`,
       text_failed: `No pude generar una respuesta. Vuelve a intentarlo o revisa el proveedor de respuestas.`,
+      text_quota:
+        "El proveedor de respuestas alcanzó una cuota, un límite de solicitudes o un límite de gasto. Inténtalo cuando vuelva a estar disponible.",
       speech_setup: `Revisa el modelo de voz y sus credenciales en /config o /personal config. La persona principal necesita una voz compatible en /config.`,
       speech_failed: `No pude decir la respuesta. Revisa el proveedor de voz y la voz de la persona principal.`,
+      speech_quota:
+        "El proveedor de voz alcanzó una cuota, un límite de solicitudes o un límite de gasto. Inténtalo cuando vuelva a estar disponible.",
     },
     leave: {
       description: `Termina la llamada activa como participante o moderador`,
