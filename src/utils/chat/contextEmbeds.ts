@@ -18,6 +18,7 @@ const SELF_DEBUG_ERROR_EMBED_MAX_FIELD_COUNT = 6;
 const SELF_DEBUG_ERROR_EMBED_MAX_FIELD_VALUE_LENGTH = 280;
 const ERROR_EMBED_COLOR_DECIMAL = Number.parseInt(ColorCode.ERROR.replace("#", ""), 16);
 
+/** @public Used by promptInspection/assemble.ts on release. */
 export function webNoticeForContext(embed: Embed): string | null {
   const kind = classifyProtocolEmbed(embed);
   if (!embed.title || (kind !== "web_search" && kind !== "web_fetch")) return null;
@@ -127,6 +128,7 @@ export function processEmbedsFromMessage(args: {
   return { content, completionContent: completionSegments.filter(Boolean).join("\n"), processedSystemEmbed };
 }
 
+/** @public Used by promptInspection/assemble.ts on release. */
 export function formatTargetEmbedForCompletion(
   description: string,
   embedType: ReturnType<typeof checkTargetEmbedTitle>["type"],
