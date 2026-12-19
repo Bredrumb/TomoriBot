@@ -63,6 +63,7 @@ export function extractEmojiImageAttachments(content: string): SimplifiedMessage
   return attachments;
 }
 
+/** @public Used by deliberateToolMode.ts and promptInspection/assemble.ts on release. */
 export function isSupportedImageAttachmentContentType(contentType: string | null | undefined): boolean {
   return (
     contentType?.startsWith("image/png") ||
@@ -93,6 +94,7 @@ function inferMimeTypeFromFilename(filename: string | null | undefined): string 
   return null;
 }
 
+/** @public Used by promptInspection/assemble.ts on release. */
 export function getEffectiveAttachmentContentType(attachment: Pick<Attachment, "contentType" | "name">): string | null {
   return attachment.contentType ?? inferMimeTypeFromFilename(attachment.name);
 }
