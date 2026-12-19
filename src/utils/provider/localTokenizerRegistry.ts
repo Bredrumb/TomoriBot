@@ -469,6 +469,10 @@ const NOVELAI_MAX_FRAGMENT_CODE_POINTS = 1024;
 const oversizedNovelaiFragment = new RegExp(`\\S{${NOVELAI_MAX_FRAGMENT_CODE_POINTS + 1}}`, "u");
 const novelaiDefinitions = new Map<NovelAITokenizerFamily, z.infer<typeof novelaiDefinitionSchema>>();
 
+export function exceedsNovelAIInputLimits(text: string): boolean {
+  return text.length > NOVELAI_MAX_INPUT_CHARACTERS || oversizedNovelaiFragment.test(text);
+}
+
 export function createNovelAITokenizerEncoder(family: NovelAITokenizerFamily): LocalTokenizerEncoder {
   let definition = novelaiDefinitions.get(family);
   if (!definition) {
@@ -490,8 +494,7 @@ export function createNovelAITokenizerEncoder(family: NovelAITokenizerFamily): L
   const encoder = new Encoder(definition.vocab, definition.merges, definition.specialTokens, definition.config);
   return (text) => {
     // Both caps bound the tokenizer's quadratic work until upstream supplies a bounded encoder.
-    if (text.length > NOVELAI_MAX_INPUT_CHARACTERS || oversizedNovelaiFragment.test(text))
-      throw new NovelAIPreparationError("input_complexity");
+    if (exceedsNovelAIInputLimits(text)) throw new NovelAIPreparationError("input_complexity");
     return encoder.encode(text);
   };
 }

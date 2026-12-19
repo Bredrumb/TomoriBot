@@ -100,6 +100,21 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("lorebook storage contracts", () => {
     }
   });
 
+  it("voice lore follows inserts, book visibility and deletion after an empty read", async () => {
+    const read = () => lorebookRepository.loadEnabledForScope(refs.serverId, lineage, true);
+    expect(await read()).toEqual([]);
+    const id = await add(null);
+    const [book] = (await lorebookRepository.listBooks(refs.serverId)) ?? [];
+    if (!book) throw new Error("Missing fixture book");
+    expect(await read()).toContainEqual(expect.objectContaining({ entry_id: id }));
+    expect(await lorebookRepository.setBookEnabled(refs.serverId, book.lorebook_id, false)).toBe(true);
+    expect(await read()).toEqual([]);
+    expect(await lorebookRepository.setBookEnabled(refs.serverId, book.lorebook_id, true)).toBe(true);
+    expect(await read()).toContainEqual(expect.objectContaining({ entry_id: id }));
+    await lorebookRepository.delete(refs.serverId, null, id);
+    expect(await read()).toEqual([]);
+  });
+
   it("isolates runtime and panel reads and counts disabled entries in each owned scope", async () => {
     const global = await add(null);
     const owned = await add(lineage, { channel_disc_ids: ["100000000000000001"], placement: 1 });

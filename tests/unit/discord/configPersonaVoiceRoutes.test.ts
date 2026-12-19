@@ -1,19 +1,23 @@
-import { personaRepository } from "@/utils/db/repositories";
+import * as geminiLive from "@/providers/google/geminiLive";
+import { resolvePresetTtsVoice } from "@/db/seed/catalog/personas";
+import * as activity from "@/utils/db/repositories/ApiKeyRetentionRepository";
 import { currentProviderUsageContext } from "@/utils/provider/providerUsage";
 import { beforeAll, describe, expect, it, spyOn } from "bun:test";
 import type { APIAttachment, Client } from "discord.js";
 import type { TomoriState } from "@/types/db/schema";
 import { fetchElevenLabsVoiceCatalog, type ElevenLabsVoiceCatalogEntry } from "@/utils/audio/elevenLabsVoiceCatalog";
+import { personaRepository } from "@/utils/db/repositories";
 import { buildConfigPersonaVoiceRemoteView } from "@/utils/discord/interactions/configPersonaVoiceRoutes";
 import { createConfigInteractionRoute } from "@/utils/discord/interactions/configRoutes";
 import type { ConfigRouteDependencies, ConfigScope } from "@/utils/discord/interactions/configRouteContext";
 import { InteractionRouteRegistry } from "@/utils/discord/interactions/routeRegistry";
 import { buildConfigRouteId } from "@/utils/discord/configPanelCatalog";
 import { CONFIG_VOICE_SAMPLE_ADD_VALUE } from "@/utils/discord/ui/configVoicesPanel";
+import { CONFIG_PRESET_VOICE_REFERENCE_VALUE } from "@/utils/discord/ui/configVoicePanel";
 import { initializeLocalizer } from "@/utils/text/localizer";
 import { stubGlobalFetch } from "../../helpers/fetchStub";
 import { createPersona, type PersonaFixtureOverrides } from "../../helpers/fixtures";
-import { localizedCopy } from "../../helpers/localeCases";
+import { localizedCopy, localizedProse } from "../../helpers/localeCases";
 import { createRouteInteraction, type RouteInteraction } from "../../helpers/routeInteraction";
 
 beforeAll(async () => initializeLocalizer());
@@ -106,6 +110,7 @@ function makeHarness(options: HarnessOptions = {}) {
       return { url: null, files: [] };
     },
     loadPersonaVoiceView: async (_state) => ({
+      liveVoiceAvailable: false,
       capability: {
         apiStyle: "tts-clone",
         assignable: true,
@@ -206,6 +211,122 @@ function makeHarness(options: HarnessOptions = {}) {
 }
 
 describe("Persona > Voice routes", () => {
+  it("preserves the inherited Live voice on unchanged or invalid submissions and saves voice changes", async () => {
+    const inheritedVoice = "ja-jp-commercial-3";
+    const harness = makeHarness({
+      persona: makePersona({
+        is_pointer: true,
+        preset_lineage_id: 3585,
+        preset_language: "en-US",
+        gemini_live_voice_name: inheritedVoice,
+      }),
+    });
+    const refs = spyOn(activity, "loadCredentialActivityReferences").mockResolvedValue([]);
+    const lookup = stubGlobalFetch((input, init) => {
+      const url = new URL(String(input));
+      expect(url.searchParams.get("type")).toBe("prebuilt");
+      expect(new Headers(init?.headers).get("x-goog-api-key")).toBe("fixture");
+      if (url.searchParams.get("language_code") === "ja-jp") {
+        return Response.json({ voices: [{ type: "prebuilt", id: inheritedVoice }] });
+      }
+      return Response.json({
+        voices: url.searchParams.get("search") === "kore" ? [{ type: "prebuilt", id: "Kore" }] : [],
+      });
+    });
+    const credential = spyOn(geminiLive, "resolveLiveCredential").mockResolvedValue({
+      serverId: 9,
+      userId: 1,
+      source: "personal",
+      apiKey: "fixture",
+      ciphertext: Buffer.from("fixture"),
+    });
+    const available = spyOn(geminiLive, "hasLiveCredential").mockResolvedValueOnce(false).mockResolvedValue(true);
+    const write = spyOn(personaRepository, "setLiveVoiceName").mockResolvedValue(true);
+    try {
+      const open = () =>
+        harness.dispatch(buildConfigRouteId({ action: "voice-live-open", locale: "en-US", personaId: 55 }), "button");
+      const refused = await open();
+      expect(harness.modals).toHaveLength(0);
+      expect(JSON.stringify(refused.replies)).toMatch(
+        localizedProse("en-US", "commands.config.panel.live_voice_provider_required"),
+      );
+      await open();
+      const modal = harness.modals[0] as { custom_id: string; components: unknown[] };
+      expect(modal.components).toMatchObject([{ type: 10 }, { component: { value: inheritedVoice, required: false } }]);
+      const submit = (name: string) =>
+        harness.dispatch(modal.custom_id, "modal", [], { voice_name_nonce1234567: name });
+      await submit("unknown");
+      expect(write).not.toHaveBeenCalled();
+      expect(harness.invalidations).toHaveLength(0);
+      const unchanged = await submit(inheritedVoice);
+      expect(write).not.toHaveBeenCalled();
+      expect(harness.invalidations).toHaveLength(0);
+      expect(JSON.stringify(unchanged.edits)).toMatch(
+        localizedProse("en-US", "commands.config.panel.live_voice_saved", { name: inheritedVoice }),
+      );
+      await submit("kore");
+      harness.refreshedPersona(makePersona({ gemini_live_voice_name: "Kore" }));
+      await submit("");
+      expect(write.mock.calls).toEqual([
+        [55, "Kore"],
+        [55, null],
+      ]);
+      expect(lookup).toHaveBeenCalledTimes(3);
+      expect(harness.invalidations).toHaveLength(2);
+    } finally {
+      lookup.mockRestore();
+      refs.mockRestore();
+      credential.mockRestore();
+      available.mockRestore();
+      write.mockRestore();
+    }
+  });
+
+  it("resolves locale-prefixed voice IDs and unique display names while rejecting ambiguous display names", async () => {
+    const refs = spyOn(activity, "loadCredentialActivityReferences").mockResolvedValue([]);
+    const requests: URL[] = [];
+    const lookup = stubGlobalFetch((input) => {
+      const url = new URL(String(input));
+      requests.push(url);
+      if (url.searchParams.get("language_code")?.toLowerCase() === "ja-jp") {
+        return Response.json({
+          voices: [{ type: "prebuilt", id: "ja-jp-commercial-3", display_name: "Commercial Voiceover 3" }],
+        });
+      }
+      if (url.searchParams.get("search") === "fola") {
+        return Response.json({
+          voices: [{ type: "prebuilt", id: "en-us-fola", display_name: "Fola" }],
+        });
+      }
+      if (url.searchParams.get("search") === "Commercial Voiceover 3") {
+        return Response.json({
+          voices: [
+            { type: "prebuilt", id: "en-gb-commercial-3", display_name: "Commercial Voiceover 3" },
+            { type: "prebuilt", id: "ja-jp-commercial-3", display_name: "Commercial Voiceover 3" },
+          ],
+        });
+      }
+      return Response.json({ voices: [] });
+    });
+    const credential = {
+      serverId: 9,
+      userId: 1,
+      source: "personal" as const,
+      apiKey: "fixture",
+      ciphertext: Buffer.from("fixture"),
+    };
+    try {
+      expect(await geminiLive.findLivePreset(credential, "JA-JP-COMMERCIAL-3")).toBe("ja-jp-commercial-3");
+      expect(await geminiLive.findLivePreset(credential, "fola")).toBe("en-us-fola");
+      expect(await geminiLive.findLivePreset(credential, "Commercial Voiceover 3")).toBeNull();
+      expect(requests[0]?.searchParams.get("language_code")).toBe("JA-JP");
+      expect(requests[0]?.searchParams.has("search")).toBe(false);
+    } finally {
+      lookup.mockRestore();
+      refs.mockRestore();
+    }
+  });
+
   it("opens and saves a named speech voice while the compatible target is selected", async () => {
     const harness = makeHarness({
       cloneTarget: "openai-compatible-tts",
@@ -456,6 +577,33 @@ describe("Persona > Voice routes", () => {
       );
       expect(harness.events.indexOf("write")).toBeLessThan(harness.events.indexOf("invalidate"));
     }
+  });
+
+  it("switches to the named preset reference without writing its design as a custom description", async () => {
+    const preset = resolvePresetTtsVoice(50, "en-US");
+    if (!preset) throw new Error("Missing preset voice");
+    const harness = makeHarness({
+      persona: makePersona({
+        speech_voice_sample_id: 101,
+        speech_voice_design_prompt: preset.designPrompt,
+        speech_voice_design_is_inherited: true,
+        speech_voice_preset_reference: preset.reference,
+      }),
+    });
+    const interaction = await harness.dispatch(
+      buildConfigRouteId({ action: "voice-select", locale: "en-US", personaId: 55 }),
+      "select",
+      [CONFIG_PRESET_VOICE_REFERENCE_VALUE],
+    );
+    expect(harness.writes[0]?.voice).toMatchObject({
+      speech_voice_sample_id: null,
+      speech_voice_id: null,
+      speech_voice_design_prompt: null,
+    });
+    expect(harness.events.indexOf("write")).toBeLessThan(harness.events.indexOf("invalidate"));
+    expect(JSON.stringify(interaction.edits)).toContain(
+      localizedCopy("en-US", "commands.config.panel.voice_page_preset_reference", { name: preset.reference.name }),
+    );
   });
 
   it("clears stored voice state without an endpoint and invalidates after success", async () => {

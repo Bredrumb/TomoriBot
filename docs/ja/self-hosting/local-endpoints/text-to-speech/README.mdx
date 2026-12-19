@@ -18,7 +18,7 @@ import { CardGrid, LinkCard } from "@astrojs/starlight/components";
   <LinkCard title="Breeze TTS 2 (C++)" href="/self-hosting/local-endpoints/text-to-speech/breeze/"
     description="ネイティブVulkanサーバー上で動作する、英語と中国語（北京語）の音声クローン、ボイスデザイン、発話表現指示に対応したエンジン。" />
   <LinkCard title="ZONOS3-Mini" href="/self-hosting/local-endpoints/text-to-speech/zonos3-mini/"
-    description="ペルソナの参照音声を使い、ボイスメッセージでZonosの声を生成します。" />
+    description="ペルソナの参照音声を使い、ボイスメッセージとストリーミング通話でZonosの声を生成します。" />
   <LinkCard title="Chatterbox TTS" href="/self-hosting/local-endpoints/text-to-speech/chatterbox/"
     description="イベントタグを使用した英語の音声クローン。Turboがデフォルトです。NanoとStandardはオプションのバリエーションです。" />
   <LinkCard title="Qwen3-TTS" href="/self-hosting/local-endpoints/text-to-speech/qwen3tts/"
@@ -67,4 +67,6 @@ TomoriBotは最大130秒までのサンプルを受け入れ、モノラルWAV�
 
 音声デザインをサポートするエンジンの場合、ペルソナ > 音声 で音声の説明を保存します。ペルソナは説明とサンプルの両方を持つことができます。音声ソースの優先度によって、どちらの使用可能なソースを最初に試すかが選択されます。サポートされているモードとスクリプトマークアップについては、各エンジンのガイドを参照してください。
 
-`/config` > 権限 で音声メッセージを有効にし、ペルソナに送信を依頼するか、`/generate voice-message` を使用して試してみてください。
+`/config` > `プラグイン` > `利用可能なツール`で`ボイスメッセージとボイスチャット`を有効にします。`/generate voice-message`で保存した音声を試せます。通話にはメインペルソナに互換性のある音声を保存し、[ボイスチャットの設定](/features/capabilities/media-generation/tts-and-stt/#talk-in-a-voice-channel)に従ってください。
+
+ストリーミングと発話指示の対応状況は各エンジンのガイドを確認してください。ウォームアップに失敗した場合は、ラッパーの準備、ボットからURLへの接続、参照に必要な文字起こしがあるかを確認します。完成した音声ファイルを返す音声も通話に使えます。

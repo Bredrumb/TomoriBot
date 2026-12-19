@@ -23,7 +23,7 @@ export default {
       imagegen_option: `Image Generation`,
       danbooru_option: `Danbooru Search`,
       videogen_option: `Video Generation`,
-      voicemessage_option: `Voice Messages`,
+      voicemessage_option: `Voice Message and Voice Chat`,
       selfteaching_desc: `Learn from server conversations`,
       personalization_desc: `Personal memories & nicknames`,
       userinfo_desc: `Allow personas to update structured user profiles`,
@@ -37,7 +37,7 @@ export default {
       imagegen_desc: `Generate images on request`,
       danbooru_desc: `Look up anime tags and share art from Danbooru`,
       videogen_desc: `Generate short videos on request`,
-      voicemessage_desc: `Send ElevenLabs TTS voice messages`,
+      voicemessage_desc: `Send spoken voice messages and join voice channels`,
     },
   },
 };

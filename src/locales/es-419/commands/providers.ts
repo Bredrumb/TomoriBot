@@ -104,7 +104,7 @@ export default {
     write_failed: `El proveedor no se pudo guardar ni activar. Inténtalo de nuevo.`,
     add_endpoint_modal_title: `Agregar punto de conexión personalizado`,
     endpoint_label_label: `Etiqueta del punto de conexión`,
-    endpoint_label_description: `Nombre mostrado para este punto de conexión en menús y grupos de modelos. No se envía al servicio.`,
+    endpoint_label_description: `Nombre en menús de modelos e informes de voz. Reutilízalo para agrupar registros relacionados.`,
     endpoint_label_placeholder: `p. ej. ollama, koboldcpp, vllm, comfyui`,
     endpoint_url_label: `URL del punto de conexión`,
     endpoint_url_description: `URL base con prefijo de versión o pasarela. El protocolo elegido agrega su ruta de solicitud.`,

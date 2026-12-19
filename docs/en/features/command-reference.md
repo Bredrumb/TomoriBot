@@ -11,7 +11,7 @@ sidebar:
 
 Every slash command currently registered by TomoriBot, generated from the same command builders and English locale descriptions used for Discord registration.
 
-Top-level command groups: **44**. Runnable slash commands: **91**.
+Top-level command groups: **45**. Runnable slash commands: **95**.
 
 ## `/booru`
 
@@ -411,3 +411,14 @@ View the latest TomoriBot release notes
 | Command | Summary |
 |---|---|
 | `/update` | View the latest TomoriBot release notes |
+
+## `/voice`
+
+Join a voice channel and talk with me by voice (experimental).
+
+| Command | Summary |
+|---|---|
+| `/voice join` | Start a voice call or move the active call |
+| `/voice leave` | End the active call as a participant or moderator |
+| `/voice refresh` | Clear the conversation history for your active voice call |
+| `/voice say` | Type a voice chat turn without using your microphone |

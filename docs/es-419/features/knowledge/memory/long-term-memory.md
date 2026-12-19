@@ -33,9 +33,9 @@ para ver la configuración y las limitaciones.
 
 ## Guardar memorias
 
-Puedes guardar memorias tú mismo, o TomoriBot puede decidir guardarlas durante una conversación. Cuando ella
-guarda una, publica un embed confirmando lo que aprendió. Sin esa confirmación, la información permanece
-en el historial de conversación en lugar de la memoria a largo plazo.
+Puedes guardar memorias tú mismo o TomoriBot puede decidir guardarlas durante una conversación de texto. Cuando guarda una en el chat de texto, publica un embed que confirma lo que aprendió.
+
+Después de una llamada, TomoriBot busca hechos y preferencias duraderos que se hayan expresado. Trata las preguntas casuales, los resultados de búsquedas y los recordatorios únicos como contexto de conversación. Se aplican las mismas reglas de privacidad y límites. Solo confirma los guardados en el canal de registros si existe y la privacidad de los canales de la llamada lo permite.
 
 Si quieres que guarde algo, pídele que lo recuerde o agrégalo tú mismo. Los administradores del servidor
 pueden desactivar el guardado automático en `/config` > `Permisos`.

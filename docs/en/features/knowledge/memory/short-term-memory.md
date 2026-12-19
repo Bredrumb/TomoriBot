@@ -17,6 +17,9 @@ summaries by default, with a summary every 10 replies. The summary runs in the b
 separate request to the same model, so your reply arrives without waiting for it. The extra request
 is billed to the same API key as the reply, including your personal key if you used one.
 
+Spoken replies use recent call history. They contribute to the voice channel's short-term memory
+for later text chats and refresh its summary half as often as typed replies.
+
 Automatic summaries work with Tool Use off and with models that cannot call tools. The provider
 must support conversation summaries. NovelAI can still recall short-term memory and use summaries
 you edit manually.

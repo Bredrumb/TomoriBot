@@ -114,7 +114,9 @@ WHISPERX_MODEL=large-v3-turbo python servers/stt/whisperx_server.py
 
 保存连接后，选中它，并用它的模型下拉菜单把与`WHISPERX_MODEL`完全一致的值（默认为`large-v3`，或完整的仓库ID，例如`kotoba-tech/kotoba-whisper-v2.0-faster`）添加为语音识别模型。
 
-端点注册和模型设置都在`/providers`里完成。之后打开`/config` > 模型 > 切换模型，选中并激活已注册的端点。
+将`语言提示`设为模型支持的代码，例如日语`ja`或英语`en`，留空则自动检测。批量和流式转写使用相同的提示。要在几种固定语言之间切换，请为每种语言提示建一个单独命名的连接，使用相同的端点URL和模型。
+
+在`/config` > `模型` > `切换模型`中选择已注册的端点来启用它。同一个OpenAI兼容端点可以提供批量和流式转写。流式模式在说话时发送音频，省去片段结束时的文件上传、临时文件和FFmpeg解码。WhisperX在客户端提交片段时开始推理，模型工作量与批量模式相同。
 
 ## 使用转写文本
 

@@ -15,6 +15,7 @@ interface ShortTermMessage {
 
 export interface ShortTermMemoryEntry {
   messages: ShortTermMessage[];
+  fromVoiceCall?: boolean;
 
   summary?: string;
 
@@ -180,6 +181,21 @@ async function incrementStmCounter(
   );
 }
 
+let stmHydrationRevision = 0;
+
+export async function hydrateStmRows(
+  read: () => PromiseLike<ShortTermMemoryRow[]>,
+  apply: (rows: ShortTermMemoryRow[]) => void,
+): Promise<void> {
+  let revision: number;
+  let rows: ShortTermMemoryRow[];
+  do {
+    revision = stmHydrationRevision;
+    rows = await read();
+  } while (revision !== stmHydrationRevision);
+  apply(rows);
+}
+
 async function hydrateEntryFromDb(
   key: string,
   scopeKind: "server" | "user",
@@ -189,19 +205,23 @@ async function hydrateEntryFromDb(
   personaId: number | null,
 ): Promise<void> {
   try {
-    const rows = await sql.unsafe<ShortTermMemoryRow[]>(
-      `SELECT * FROM short_term_memories
+    await hydrateStmRows(
+      () =>
+        sql.unsafe<ShortTermMemoryRow[]>(
+          `SELECT * FROM short_term_memories
        WHERE scope_kind = $1
          AND COALESCE(server_disc_id, '') = COALESCE($2, '')
          AND COALESCE(user_disc_id, '')   = COALESCE($3, '')
          AND channel_disc_id = $4
          AND COALESCE(persona_id, 0) = COALESCE($5, 0)
        LIMIT 1`,
-      [scopeKind, serverDiscId, userDiscId, channelDiscId, personaId],
+          [scopeKind, serverDiscId, userDiscId, channelDiscId, personaId],
+        ),
+      (rows) => {
+        const row = rows[0];
+        if (row) warmRowIntoCache(key, row);
+      },
     );
-
-    const row = rows[0];
-    if (row) warmRowIntoCache(key, row);
   } catch (error) {
     log.warn("[shortTermMemoryCache] Background DB hydration failed", { key, error });
   }
@@ -276,21 +296,18 @@ export function getRelativeTimestamp(timestamp: number): string {
 function storeMemoryEntry(
   key: string,
   channelId: string,
-  messages: Array<{
-    role: "user" | "model";
-    content: string;
-    timestamp: number;
-    speakerName?: string;
-  }>,
+  messages: ShortTermMessage[],
   serverId: string,
   serverName?: string,
   channelName?: string,
   personaId?: number | null,
   personaLineageId?: number | null,
+  fromVoiceCall = false,
 ): void {
   const entry = cache.get(key) ?? { channelId, serverId, lastUpdated: Date.now(), messages };
   Object.assign(entry, {
     messages,
+    fromVoiceCall,
     serverId,
     serverName,
     channelName,
@@ -452,14 +469,19 @@ export async function preWarmServerStmEntries(serverDiscId: string): Promise<voi
 
   const promise = (async () => {
     try {
-      const rows = await sql.unsafe<ShortTermMemoryRow[]>(
-        "SELECT * FROM short_term_memories WHERE scope_kind = 'server' AND server_disc_id = $1",
-        [serverDiscId],
+      await hydrateStmRows(
+        () =>
+          sql.unsafe<ShortTermMemoryRow[]>(
+            "SELECT * FROM short_term_memories WHERE scope_kind = 'server' AND server_disc_id = $1",
+            [serverDiscId],
+          ),
+        (rows) => {
+          for (const row of rows) {
+            warmRowIntoCache(getServerCacheKey(serverDiscId, row.channel_disc_id, row.persona_id), row);
+          }
+          bulkWarmedServers.add(serverDiscId);
+        },
       );
-      for (const row of rows) {
-        warmRowIntoCache(getServerCacheKey(serverDiscId, row.channel_disc_id, row.persona_id), row);
-      }
-      bulkWarmedServers.add(serverDiscId);
     } catch (error) {
       log.warn("[shortTermMemoryCache] Bulk server STM warm failed", { serverDiscId, error });
     }
@@ -481,14 +503,19 @@ export async function preWarmUserStmEntries(userDiscId: string): Promise<void> {
 
   const promise = (async () => {
     try {
-      const rows = await sql.unsafe<ShortTermMemoryRow[]>(
-        "SELECT * FROM short_term_memories WHERE scope_kind = 'user' AND user_disc_id = $1",
-        [userDiscId],
+      await hydrateStmRows(
+        () =>
+          sql.unsafe<ShortTermMemoryRow[]>(
+            "SELECT * FROM short_term_memories WHERE scope_kind = 'user' AND user_disc_id = $1",
+            [userDiscId],
+          ),
+        (rows) => {
+          for (const row of rows) {
+            warmRowIntoCache(getUserCacheKey(userDiscId, row.channel_disc_id, row.persona_id), row);
+          }
+          bulkWarmedUsers.add(userDiscId);
+        },
       );
-      for (const row of rows) {
-        warmRowIntoCache(getUserCacheKey(userDiscId, row.channel_disc_id, row.persona_id), row);
-      }
-      bulkWarmedUsers.add(userDiscId);
     } catch (error) {
       log.warn("[shortTermMemoryCache] Bulk user STM warm failed", { userDiscId, error });
     }
@@ -536,22 +563,19 @@ function updateContentForKey(
 }
 
 export async function storeShortTermMemory(
-  userId: string,
+  userId: string | null,
   channelId: string,
-  messages: Array<{
-    role: "user" | "model";
-    content: string;
-    timestamp: number;
-    speakerName?: string;
-  }>,
+  messages: ShortTermMessage[],
   serverId: string,
   serverName?: string,
   channelName?: string,
   personaId?: number | null,
   personaLineageId?: number | null,
+  fromVoiceCall = false,
 ): Promise<void> {
+  const serverDiscId = serverId === "DM" ? null : serverId;
   try {
-    if (!userId || !channelId || !serverId) {
+    if (!(userId ?? serverDiscId) || !channelId || !serverId) {
       log.warn(
         `[shortTermMemoryCache] Invalid parameters for storeShortTermMemory - userId=${!!userId}, channelId=${!!channelId}, serverId=${!!serverId}`,
       );
@@ -561,16 +585,19 @@ export async function storeShortTermMemory(
     const limitedMessages = messages.slice(-MAX_MESSAGES_PER_CHANNEL);
     const resolvedPersonaId = personaId ?? null;
     const resolvedLineageId = personaLineageId ?? null;
-    storeMemoryEntry(
-      getUserCacheKey(userId, channelId, personaId),
-      channelId,
-      limitedMessages,
-      serverId,
-      serverName,
-      channelName,
-      personaId,
-      personaLineageId,
-    );
+    if (userId) {
+      storeMemoryEntry(
+        getUserCacheKey(userId, channelId, personaId),
+        channelId,
+        limitedMessages,
+        serverId,
+        serverName,
+        channelName,
+        personaId,
+        personaLineageId,
+        fromVoiceCall,
+      );
+    }
 
     if (serverId !== "DM") {
       storeMemoryEntry(
@@ -582,14 +609,15 @@ export async function storeShortTermMemory(
         channelName,
         personaId,
         personaLineageId,
+        fromVoiceCall,
       );
     }
 
-    const serverDiscId = serverId !== "DM" ? serverId : null;
     await Promise.all([
-      ensureStmRow("user", serverDiscId, userId, channelId, resolvedPersonaId, resolvedLineageId).catch((err) =>
-        log.warn("[shortTermMemoryCache] Failed to persist user STM row", { error: err }),
-      ),
+      userId &&
+        ensureStmRow("user", serverDiscId, userId, channelId, resolvedPersonaId, resolvedLineageId).catch((err) =>
+          log.warn("[shortTermMemoryCache] Failed to persist user STM row", { error: err }),
+        ),
       serverDiscId &&
         ensureStmRow("server", serverDiscId, null, channelId, resolvedPersonaId, resolvedLineageId).catch((err) =>
           log.warn("[shortTermMemoryCache] Failed to persist server STM row", { error: err }),
@@ -847,35 +875,55 @@ function deleteStmRowsInBackground({ whereClause, params, failureMessage, metada
     .catch((err) => log.warn(`[shortTermMemoryCache] ${failureMessage}`, { error: err, ...metadata }));
 }
 
-export function clearShortTermMemoryForChannel(channelId: string): void {
+const pendingChannelWrites = new Map<string, Promise<void>>();
+
+export async function queueChannelStmWrite<T>(channelId: string, write: () => Promise<T>): Promise<T> {
+  const previous = pendingChannelWrites.get(channelId);
+  const done = Promise.withResolvers<void>();
+  pendingChannelWrites.set(channelId, done.promise);
   try {
-    let clearedCount = 0;
-
-    for (const [key, entry] of cache.entries()) {
-      if (entry.channelId === channelId) {
-        cache.delete(key);
-        clearedCount++;
-      }
-    }
-
-    stats.invalidations += clearedCount;
-
-    deleteStmRowsInBackground({
-      whereClause: "channel_disc_id = $1",
-      params: [channelId],
-      failureMessage: "Failed to delete STM from DB for channel",
-      metadata: { channelId },
-    });
-  } catch (error) {
-    log.error(
-      `[shortTermMemoryCache] Failed to clear short-term memories for channel - channelId=${channelId}`,
-      error,
-      {
-        errorType: "CACHE_CLEAR_ERROR",
-        metadata: { channelId },
-      },
-    );
+    await previous;
+    return await write();
+  } finally {
+    done.resolve();
+    if (pendingChannelWrites.get(channelId) === done.promise) pendingChannelWrites.delete(channelId);
   }
+}
+
+function evictChannelStm(channelId: string): void {
+  stmHydrationRevision++;
+  for (const [key, entry] of cache) {
+    if (entry.channelId === channelId && cache.delete(key)) stats.invalidations++;
+  }
+}
+
+registerInvalidation(
+  "channelStm",
+  z.tuple([invalidationKey]),
+  ([channelId]) => evictChannelStm(channelId),
+  () => {
+    stmHydrationRevision++;
+    evictUserShortTermMemory();
+  },
+);
+
+export function clearShortTermMemoryForChannel(channelId: string): void {
+  evictChannelStm(channelId);
+  void deleteChannelShortTermMemory(channelId);
+}
+
+export function deleteChannelShortTermMemory(channelId: string): Promise<boolean> {
+  return queueChannelStmWrite(channelId, async () => {
+    try {
+      await shortTermMemoryRepository.deleteRowsForChannel(channelId);
+      evictChannelStm(channelId);
+      broadcastInvalidation("channelStm", [[channelId]]);
+      return true;
+    } catch (error) {
+      log.error("Failed to clear channel STM", error, { metadata: { channelId } });
+      return false;
+    }
+  });
 }
 
 export function clearShortTermMemoryForServerChannel(

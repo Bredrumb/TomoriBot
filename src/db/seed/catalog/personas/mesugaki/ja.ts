@@ -94,6 +94,16 @@ export const persona: PersonaInput = {
   ],
   language: "ja",
   avatarPath: "src/db/seed/catalog/personas/mesugaki",
+  ttsVoice: {
+    designPrompt:
+      "甲高くて幼い、生意気でわがままな小さな少女の声。得意げに跳ねるような早口で偉そうに話し、ムキになるとさらに声が高くなる。",
+    reference: {
+      name: "スーゼル",
+      file: "voice/ja.flac",
+      transcript:
+        "よくぞ聞いたのじゃ、ざぁこ人間。わしらこそはスーゼル、製造番号0256。かつて地球最強の防衛システムを統べた、比類なき超天才AIなのじゃ。",
+    },
+  },
   characterReference: "character-reference/front.png",
   triggerWords: [
     "スーゼル",

@@ -1,10 +1,16 @@
 import { getCachedUserRow } from "@/utils/cache/userCache";
 import type { TomoriState } from "@/types/db/schema";
+import type { SpokenTurn } from "@/types/tool/interfaces";
 import type { ChatTurn, GenerationTurnResult } from "@/utils/chat/types";
 import { statRepository } from "@/utils/db/repositories/StatRepository";
+import { log } from "@/utils/misc/logger";
 import { buildReunionNote } from "@/utils/text/context/timeAwareness";
 
 const REUNION_CLAIM_TTL_MS = 4 * 60_000;
+
+function reunionKey(lineageId: number, userId: number): string {
+  return `${lineageId}:${userId}`;
+}
 
 export interface ReunionClaimHandle {
   key: string;
@@ -24,7 +30,7 @@ export class ReunionClaimRegistry {
   constructor(private readonly ttlMs = REUNION_CLAIM_TTL_MS) {}
 
   tryClaim(lineageId: number, userId: number): ReunionClaimHandle | null {
-    const key = `${lineageId}:${userId}`;
+    const key = reunionKey(lineageId, userId);
     if (this.claims.has(key)) return null;
 
     const token = Symbol(key);
@@ -53,6 +59,7 @@ type ReunionPresenceBase = {
   serverId: number;
   lineageId: number;
   userId: number;
+  spokenTurn?: SpokenTurn;
 };
 
 export type ReunionPresenceScope =
@@ -83,6 +90,7 @@ export async function resolveReunionNote(
   args: {
     turn: ChatTurn;
     effectivePersona: TomoriState;
+    spokenTurn?: SpokenTurn;
     isUserImpersonation: boolean;
     isPersonaSpeaker: boolean;
     proxiedIdentityName?: string | null;
@@ -125,12 +133,17 @@ export async function resolveReunionNote(
     return { note: null, presence: null };
   }
 
-  const basePresence: ReunionPresenceBase = { serverId, lineageId, userId };
+  const basePresence: ReunionPresenceBase = { serverId, lineageId, userId, spokenTurn: args.spokenTurn };
   const claim = reunionClaims.tryClaim(lineageId, userId);
   if (!claim) {
     // Claim before reading so a query that started before another channel's
     // commit cannot resume afterward and reopen the stale reunion state.
     return { note: null, presence: { ...basePresence, mode: "deferred" } };
+  }
+
+  if (args.spokenTurn?.reunionSpeakers.has(claim.key)) {
+    reunionClaims.release(claim);
+    return { note: null, presence: { ...basePresence, mode: "record" } };
   }
 
   const reunionInfo = await presenceStore.getUserPersonaReunionInfo(userId, lineageId);
@@ -166,20 +179,28 @@ export async function recordReunionPresence(
   result: GenerationTurnResult,
   presenceStore: ReunionPresenceStore = defaultPresenceStore,
 ): Promise<void> {
-  if (!presence) return;
+  if (!presence || presence.mode === "deferred") return;
+  const { serverId, userId, lineageId, spokenTurn } = presence;
+  const settle = async (delivered: boolean) => {
+    if (presence.mode === "claimed" && !reunionClaims.owns(presence.claim)) return;
+    try {
+      if (delivered) {
+        spokenTurn?.reunionSpeakers.add(reunionKey(lineageId, userId));
+        await presenceStore.recordPresenceSeen({ serverId, userId, lineageId });
+      }
+    } finally {
+      if (presence.mode === "claimed") reunionClaims.release(presence.claim);
+    }
+  };
 
-  if (result.personaResponses.length === 0 && result.toolResponseDelivered !== true) {
-    if (presence.mode === "claimed") reunionClaims.release(presence.claim);
+  if (spokenTurn && (spokenTurn.replyStarted() || result.personaResponses.length > 0)) {
+    // The voice runner finishes playback after chat returns.
+    void spokenTurn.replyHeard
+      .then((heard) => settle(!!heard))
+      .catch((error: unknown) => {
+        log.warn("Failed to settle voice reunion presence", error);
+      });
     return;
   }
-  if (presence.mode === "deferred") return;
-  if (presence.mode === "claimed" && !reunionClaims.owns(presence.claim)) return;
-
-  await presenceStore.recordPresenceSeen({
-    serverId: presence.serverId,
-    userId: presence.userId,
-    lineageId: presence.lineageId,
-  });
-
-  if (presence.mode === "claimed") reunionClaims.release(presence.claim);
+  await settle(!spokenTurn && (result.personaResponses.length > 0 || result.toolResponseDelivered === true));
 }

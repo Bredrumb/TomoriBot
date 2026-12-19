@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from "bun:test";
+import { parseBuffer } from "music-metadata";
+import { resolvePresetTtsVoice } from "@/db/seed/catalog/personas";
 import { speechModelSchema, type CustomEndpointRow } from "@/types/db/schema";
 import type { TtsCloneResult } from "@/providers/custom/styles/ttsCloningAdapter";
 import * as realElevenLabsTts from "@/utils/audio/elevenLabsTts";
@@ -270,6 +272,44 @@ describe("synthesizeVoiceMessage clone sources", () => {
 
     expect(calls).toEqual(["clone-buffer"]);
     expect(cloneRequests[0]).toMatchObject({ refText: "reference words" });
+  });
+
+  it("reads the bundled reference and preserves its transcript with delivery instructions", async () => {
+    const preset = resolvePresetTtsVoice(3585, "ja");
+    if (!preset) throw new Error("Missing Japanese preset voice");
+    const { reference } = preset;
+    const { calls, result } = await dispatch(
+      makeEndpoint({ voiceMode: "clone", supportsInstruct: true }),
+      { kind: "preset-clone", reference },
+      { voiceInstructions: "Speak softly" },
+    );
+    expect(result.success).toBe(true);
+    expect(calls).toEqual(["clone-buffer"]);
+    expect(cloneRequests[0]).toMatchObject({
+      refAudio: Buffer.from(await Bun.file(reference.file).arrayBuffer()),
+      refText: reference.transcript,
+      preserveReferenceTranscript: true,
+    });
+  });
+
+  it("decodes a bundled FLAC to PCM WAV at its original sample rate for a local clone", async () => {
+    const preset = resolvePresetTtsVoice(50, "ja");
+    if (!preset) throw new Error("Missing Nerine's Japanese preset voice");
+    const { reference } = preset;
+    const { result } = await dispatch(makeEndpoint({ voiceMode: "clone" }), { kind: "preset-clone", reference });
+    expect(result.success).toBe(true);
+    const request = cloneRequests[0];
+    const audio = request?.refAudio;
+    if (!Buffer.isBuffer(audio)) throw new Error("Expected reference audio");
+    const { format } = await parseBuffer(audio);
+    expect(format).toMatchObject({
+      container: "WAVE",
+      codec: "PCM",
+      numberOfChannels: 1,
+      bitsPerSample: 16,
+      sampleRate: 48_000,
+    });
+    expect(request?.refText).toBe(reference.transcript);
   });
 
   it("forwards clone delivery direction to the clone adapter", async () => {

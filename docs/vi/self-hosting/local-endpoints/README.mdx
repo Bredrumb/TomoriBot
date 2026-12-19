@@ -33,6 +33,8 @@ Hãy chọn một tính năng để thiết lập:
     description="Các công cụ TTS cục bộ (Chatterbox, Qwen3-TTS, IrodoriTTS, Fish S2 Pro, VoxCPM2, CosyVoice 3) cho tin nhắn thoại Discord gốc, sao chép giọng nói và VoiceDesign." />
   <LinkCard title="Chuyển giọng nói thành văn bản" href="/vi/self-hosting/local-endpoints/speech-to-text/"
     description="Chuyển âm thanh đính kèm thành văn bản cục bộ bằng WhisperX, whisper.cpp hoặc KoboldCPP." />
+  <LinkCard title="Phát hiện lượt nói" href="/self-hosting/local-endpoints/turn-detection/"
+    description="Nhận biết khi người nói kết thúc lượt trong trò chuyện thoại Discord." />
 </CardGrid>
 
 ## Tìm kiếm web và thu thập dữ liệu
@@ -90,7 +92,7 @@ bun run launch --cosyvoice3
 bun run launch --help
 ```
 
-Các cờ khả dụng: `--searxng`, `--crawl4ai`, `--slopguard` (bí danh `--slop-guard`), `--qwen3tts`, `--chatterbox`, `--irodoritts`, `--voxcpm2`, `--fishs2`, `--cosyvoice3`, `--moss`, `--whisperx`
+Các cờ khả dụng: `--searxng`, `--crawl4ai`, `--slopguard` (bí danh `--slop-guard`), `--qwen3tts`, `--chatterbox`, `--irodoritts`, `--irodori5`, `--voxcpm2`, `--fishs2`, `--cosyvoice3`, `--moss`, `--whisperx`
 
 Các máy chủ dựa trên Docker (`--searxng`, `--crawl4ai`, `--slopguard`) được tạo trong lần chạy đầu tiên và được tái sử dụng trong các lần chạy tiếp theo. Các máy chủ TTS/STT Python yêu cầu môi trường ảo venv phải được thiết lập một lần từ trước; xem các hướng dẫn thiết lập riêng lẻ trong [Chuyển văn bản thành giọng nói](/vi/self-hosting/local-endpoints/text-to-speech/) và [Chuyển giọng nói thành văn bản](/vi/self-hosting/local-endpoints/speech-to-text/).
 

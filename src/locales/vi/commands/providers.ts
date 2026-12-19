@@ -100,7 +100,7 @@ export default {
     write_failed: `Không thể lưu hoặc kích hoạt nhà cung cấp. Hãy thử lại.`,
     add_endpoint_modal_title: `Thêm endpoint tùy chỉnh`,
     endpoint_label_label: `Nhãn endpoint`,
-    endpoint_label_description: `Tên hiển thị cho endpoint này trong menu và nhóm model. Tên này không được gửi tới dịch vụ.`,
+    endpoint_label_description: `Tên hiển thị trong menu model và báo cáo thoại. Dùng cùng nhãn để nhóm các đăng ký liên quan.`,
     endpoint_label_placeholder: `vd: ollama, koboldcpp, vllm, comfyui`,
     endpoint_url_label: `URL endpoint`,
     endpoint_url_description: `URL cơ sở gồm tiền tố phiên bản hoặc gateway. Giao thức đã chọn sẽ thêm đường dẫn yêu cầu.`,

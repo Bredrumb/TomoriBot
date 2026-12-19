@@ -18,7 +18,7 @@ Các engine giọng nói cục bộ chạy bên ngoài TomoriBot dưới dạng 
   <LinkCard title="Breeze TTS 2 (C++)" href="/self-hosting/local-endpoints/text-to-speech/breeze/"
     description="Sao chép giọng đọc và thiết kế giọng đọc tiếng Anh và tiếng Quan Thoại cùng gợi ý âm thanh biểu cảm trên máy chủ Vulkan gốc." />
   <LinkCard title="ZONOS3-Mini" href="/self-hosting/local-endpoints/text-to-speech/zonos3-mini/"
-    description="Dùng clip tham chiếu của persona với Zonos cho tin nhắn thoại." />
+    description="Dùng clip tham chiếu của persona với Zonos cho tin nhắn thoại và cuộc gọi streaming." />
   <LinkCard title="Chatterbox TTS" href="/self-hosting/local-endpoints/text-to-speech/chatterbox/"
     description="Nhân bản giọng nói tiếng Anh với tag sự kiện. Turbo là mặc định; Nano và Standard là các biến thể tùy chọn." />
   <LinkCard title="Qwen3-TTS" href="/self-hosting/local-endpoints/text-to-speech/qwen3tts/"
@@ -67,4 +67,6 @@ TomoriBot chấp nhận các mẫu âm thanh lên đến 130 giây và chuyển 
 
 Đối với các engine hỗ trợ thiết kế giọng nói, hãy lưu mô tả giọng nói trong `Persona` > `Giọng nói`. Một persona có thể có cả mô tả và mẫu âm thanh; mức ưu tiên `Chế độ nguồn giọng đọc` sẽ chọn nguồn khả dụng nào để thử trước. Xem hướng dẫn của từng engine để biết các chế độ và kiểu định dạng kịch bản được hỗ trợ.
 
-Bật tin nhắn thoại trong `/config` > Permissions, sau đó yêu cầu một persona gửi tin nhắn thoại hoặc sử dụng `/generate voice-message` để dùng thử.
+Trong `/config` > `Plugin` > `Công cụ khả dụng`, bật `Tin nhắn thoại và trò chuyện thoại`. Dùng `/generate voice-message` để thử giọng đã lưu. Để gọi, lưu giọng tương thích cho persona chính và làm theo [hướng dẫn trò chuyện thoại](/features/capabilities/media-generation/tts-and-stt/#talk-in-a-voice-channel).
+
+Xem hướng dẫn engine để biết hỗ trợ streaming và chỉ dẫn cách đọc. Nếu khởi động nóng giọng nói thất bại, kiểm tra wrapper đã sẵn sàng, bot truy cập được URL và mẫu tham chiếu có bản chép lời theo yêu cầu của engine. Giọng trả về tệp âm thanh hoàn chỉnh vẫn có thể dùng trong cuộc gọi.

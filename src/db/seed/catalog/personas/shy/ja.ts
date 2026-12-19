@@ -76,6 +76,15 @@ export const persona: PersonaInput = {
   ],
   language: "ja",
   avatarPath: "src/db/seed/catalog/personas/shy",
+  ttsVoice: {
+    designPrompt:
+      "少し内気でおどおどした、囁くように柔らかくて消え入りそうな少女の声。控えめで丁寧、でも少し早口になりがち。",
+    reference: {
+      name: "リリャ",
+      file: "voice/ja.wav",
+      transcript: "ああ、アフェル先輩、それを見るのはダメです。それは、あの、私のプライベート日記なので……恥ずかしい。",
+    },
+  },
   characterReference: "character-reference/front.png",
   triggerWords: ["ともり", "リリャ", "トモリ", "りりゃ"],
   lineageId: 3585,

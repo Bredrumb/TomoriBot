@@ -15,6 +15,7 @@ The canonical preset catalog stores character definitions keyed by `(preset_line
 - `preset_attribute_public_flags` determines which attributes appear in conversation participant profiles. The seeder writes each preset's `attributePublicFlags` alongside its attributes. If omitted, only the first attribute is public.
 - `preset_avatar_shared_url` and `preset_avatar_hash`: Object storage reference and content hash for the bundled character avatar.
 - `preset_char_ref_shared_url`: Object storage reference for the bundled character reference image, used by reference-based image generation.
+- `preset_gemini_live_voice_name`: The default Gemini Live voice for this lineage and language. Pointer personas inherit it until they fork. A null value lets Gemini choose the voice.
 - `preset_naming_config`: Defines gendered and neutral address terms for the character.
 
 ### Pointer personas
@@ -58,6 +59,14 @@ The main persona uses Discord's guild member identity, which cannot live-resolve
 - PATCHes Discord guild member avatars only when content hashes differ, skipping unchanged servers.
 - Materialized (non-pointer) personas are skipped automatically.
 
+### TTS voices
+
+Synced personas read the voice design prompt and reference for their exact preset lineage and language.
+The clone reference points to a single audio file bundled with the bot. TomoriBot decodes FLAC to
+WAV for clone requests. A server's assigned voice takes priority, and the bundled reference
+remains available in the voice picker. Forking copies the design prompt and keeps the reference
+by pointer. Resync switches the bundled options to the selected language.
+
 ### Shared sprites (`preset_sprites`)
 
 Official sprite variations are uploaded once to immutable storage paths (`presets/{lineage}/sprites/{key}-{hash}.png`). `PersonaSpriteRepository.listForPersona()` reads from `preset_sprites` for pointer personas and from `persona_sprites` for materialized personas, exposing a uniform interface to prompts and render modifiers.
@@ -68,14 +77,14 @@ Official sprite variations are uploaded once to immutable storage paths (`preset
 
 ## Materialization and customization
 
-The first local edit to prompt text, attributes, sprites, or naming forks the pointer into an independent copy:
+The first local edit to prompt text, attributes, sprites, naming, or the Gemini Live voice forks the pointer into an independent copy:
 
 - `is_pointer` transitions to `false`.
-- The live preset state is copied into per-persona database tables (`personas`, `persona_attributes`, `persona_configs`, `persona_sprites`).
+- The live preset state is copied into per-persona database tables (`personas`, `persona_attributes`, `persona_configs`, `persona_sprites`, and `persona_voice_configs.gemini_live_voice_name` when unset).
 - `persona_lineage_id` is preserved so existing memories and conditioning history remain intact.
 - **Reference preservation**: Sprites, alter avatars, and the character reference copy shared `presets/` URLs by reference, avoiding byte duplication while retaining protection under storage deletion guards.
 - **Avatar customization exception**: Editing an avatar forks the persona and removes preset sprites referencing shared assets (`removePresetSpritesAfterAvatarChange`), preventing expressions from the previous character from persisting alongside the new face. It also clears a character reference that is still the preset image (`clearPresetCharacterReferenceAfterAvatarChange`), so generated images stop drawing the previous character; an uploaded reference stays.
-- **Pointer restoration**: A server manager can use `Resync with Preset` in `/config` > Persona > Identity & Personality for a forked main or alter persona. It restores the live preset's prompt, attributes, sample dialogues, avatar, and sprites while preserving `persona_lineage_id`, name, trigger words, naming habits, and other persona settings. Memories, conditioning, and stats keep their existing lineage. Custom avatars, own sprite rows, and the persona's character reference are removed; shared preset images remain protected. Main personas apply the guild avatar immediately; a failed PATCH leaves the avatar hash unset so the boot reconciler retries. `/persona default type: default` also restores a pointer, but only for the main persona and with the selected preset's lineage; `type: alter` creates another persona.
+- **Pointer restoration**: A server manager can use `Resync with Preset` in `/config` > Persona > Identity & Personality for a forked main or alter persona. It restores the live preset's prompt, attributes, sample dialogues, avatar, sprites, and Gemini Live voice while preserving `persona_lineage_id`, name, trigger words, naming habits, and other persona settings. Memories, conditioning, and stats keep their existing lineage. Custom avatars, own sprite rows, and the persona's character reference are removed; shared preset images remain protected. Main personas apply the guild avatar immediately; a failed PATCH leaves the avatar hash unset so the boot reconciler retries. `/persona default type: default` also restores a pointer, but only for the main persona and with the selected preset's lineage; `type: alter` creates another persona.
 
 ## Cards, imports, and vision generation
 

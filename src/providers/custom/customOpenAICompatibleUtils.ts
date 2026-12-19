@@ -141,6 +141,8 @@ export async function buildCustomMessages(params: {
   return messages;
 }
 
+const CUSTOM_REQUEST_TIMEOUT_MS = 120000;
+
 const responseEnvelope = z.object({
   status: z.string(),
   output: z.array(z.object({ type: z.string() }).passthrough()).optional(),
@@ -213,6 +215,11 @@ export async function callCustomText(params: {
     logSanitizedOpenAICompatibleRequest(params.logLabel, params.messagesForLog);
   }
 
+  const requestController = new AbortController();
+  const requestTimer = setTimeout(() => requestController.abort(), CUSTOM_REQUEST_TIMEOUT_MS);
+  const signal = params.abortSignal
+    ? AbortSignal.any([requestController.signal, params.abortSignal])
+    : requestController.signal;
   let usage: TokenUsage | null = null;
   try {
     const responses = format === "responses" ? responsesBody(params.body, params.replay, params.thinkingLevel) : null;
@@ -236,7 +243,7 @@ export async function callCustomText(params: {
           method: "POST",
           headers: buildCustomHeaders(params.apiKey),
           body: JSON.stringify(responses ?? { ...chatBody, ...limit }),
-          signal: params.abortSignal,
+          signal,
         },
         (input, init) => fetchUserRemoteUrl(input, init, getEndpointRemotePolicy()),
       );
@@ -329,17 +336,23 @@ export async function callCustomText(params: {
     if (error instanceof ResponsesRefusal) {
       return { success: true, data: { usage, choices: [{ message: { refusal: true } }] } };
     }
+    const timedOut = error instanceof Error && error.name === "AbortError" && !params.abortSignal?.aborted;
+    const errorBody =
+      params.privateOutput || error instanceof SyntaxError
+        ? "Request failed"
+        : timedOut
+          ? `Custom endpoint did not respond within ${CUSTOM_REQUEST_TIMEOUT_MS}ms.`
+          : redactProviderDetail(error instanceof Error ? error.message : String(error), params.apiKey);
     return {
       success: false,
       error: {
         status: 0,
-        statusText: "Request failed",
-        errorBody:
-          params.privateOutput || error instanceof SyntaxError
-            ? "Request failed"
-            : redactProviderDetail(error instanceof Error ? error.message : String(error), params.apiKey),
+        statusText: timedOut ? "Request timed out" : "Request failed",
+        errorBody,
       },
     };
+  } finally {
+    clearTimeout(requestTimer);
   }
 }
 

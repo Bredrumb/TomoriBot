@@ -1,3 +1,4 @@
+import { buildPersonaVoiceToolState } from "@/tools/personaVoiceState";
 import type { GuildTextBasedChannel } from "discord.js";
 import type { TomoriState } from "@/types/db/schema";
 import { getAvailableToolsWithMCP, type ToolStateForContext } from "@/tools/toolRegistry";
@@ -11,13 +12,7 @@ export async function loadAvailableToolNames(persona: TomoriState): Promise<Set<
   if (!resolveToolsEnabled(persona, persona.llm.has_tools)) return new Set();
   const state: ToolStateForContext = {
     server_id: persona.server_id.toString(),
-    activePersonaHasElevenlabsVoice: Boolean(
-      persona.speech_voice_sample_id || persona.speech_voice_design_prompt?.trim() || persona.speech_voice_id?.trim(),
-    ),
-    activePersonaVoiceDesignPrompt: persona.speech_voice_design_prompt?.trim() || null,
-    activePersonaVoiceSampleId: persona.speech_voice_sample_id,
-    activePersonaVoiceId: persona.speech_voice_id,
-    activePersonaVoiceSourcePriority: persona.voice_source_priority,
+    ...buildPersonaVoiceToolState(persona),
     video_model_id: persona.config.video_model_id,
     llm: {
       llm_codename: persona.llm.llm_codename,

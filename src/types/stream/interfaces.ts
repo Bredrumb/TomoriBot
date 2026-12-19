@@ -161,6 +161,10 @@ export interface StreamContext {
   holdResponseText?: boolean;
   pendingResponseLimit?: import("@/types/stream/pendingResponse").PendingResponseLimit;
   suppressTextOutput?: boolean;
+  providerProbe?: { onText?: (chunk: string) => void };
+
+  spokenTextTap?: (chunk: string, final?: boolean) => string;
+  canPublishSpokenText?: () => Promise<boolean>;
 
   abortSignal?: AbortSignal;
 

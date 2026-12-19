@@ -33,6 +33,8 @@ Escolha uma capacidade para configurar:
     description="Motores de TTS locais (Chatterbox, Qwen3-TTS, IrodoriTTS, Fish S2 Pro, VoxCPM2, CosyVoice 3) para mensagens de voz nativas no Discord, clonagem de voz e VoiceDesign." />
   <LinkCard title="Speech-to-Text" href="/pt-BR/self-hosting/local-endpoints/speech-to-text/"
     description="Transcreva anexos de áudio localmente com WhisperX, whisper.cpp ou KoboldCPP." />
+  <LinkCard title="Detecção de turno de voz" href="/self-hosting/local-endpoints/turn-detection/"
+    description="Detecte o fim da fala de uma pessoa no chat de voz do Discord." />
 </CardGrid>
 
 ## Pesquisa na Web e Extração (Web Search & Fetching)
@@ -90,7 +92,7 @@ bun run launch --cosyvoice3
 bun run launch --help
 ```
 
-Flags disponíveis: `--searxng`, `--crawl4ai`, `--slopguard` (alias `--slop-guard`), `--qwen3tts`, `--chatterbox`, `--irodoritts`, `--voxcpm2`, `--fishs2`, `--cosyvoice3`, `--moss`, `--whisperx`
+Flags disponíveis: `--searxng`, `--crawl4ai`, `--slopguard` (alias `--slop-guard`), `--qwen3tts`, `--chatterbox`, `--irodoritts`, `--irodori5`, `--voxcpm2`, `--fishs2`, `--cosyvoice3`, `--moss`, `--whisperx`
 
 Os servidores baseados em Docker (`--searxng`, `--crawl4ai`, `--slopguard`) são criados na primeira execução e reutilizados nas execuções subsequentes. Os servidores TTS/STT em Python exigem que seu venv seja configurado uma vez de antemão; veja os guias individuais de configuração em [Text-to-Speech](/pt-BR/self-hosting/local-endpoints/text-to-speech/) e [Speech-to-Text](/pt-BR/self-hosting/local-endpoints/speech-to-text/).
 

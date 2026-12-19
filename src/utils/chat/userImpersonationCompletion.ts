@@ -1,3 +1,4 @@
+import { isIdentityImpersonation } from "@/utils/chat/impersonationIdentity";
 import type { ChatIncoming, GenerationTurnResult, QueuedMessageDiscardReason } from "@/utils/chat/types";
 
 export class UserImpersonationGenerationSkippedError extends Error {
@@ -57,7 +58,7 @@ export function getUserImpersonationGenerationError(result: GenerationTurnResult
 // Promise tracking the real generation outcome across channel-lock queuing so the caller's catch edits the deferred
 // reply instead of reporting false success.
 export function installUserImpersonationCompletion(incoming: ChatIncoming): Promise<void> | null {
-  if (!incoming.isUserImpersonation) {
+  if (!isIdentityImpersonation(incoming)) {
     return null;
   }
 

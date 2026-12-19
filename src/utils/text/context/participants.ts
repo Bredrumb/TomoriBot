@@ -4,12 +4,73 @@ import { getCurrentTimeWithOffset, formatUTCOffset, getTimeOfDayPhrase } from "@
 import { ContextItemTag, type StructuredContextItem } from "@/types/misc/context";
 import type { AssembledServerConfig, TomoriState, UserRow } from "@/types/db/schema";
 import type { MentionConverter } from "./templates";
-import type { MessageProxyConversationUser, PublicPersonaProfile } from "./types";
+import type { MessageProxyConversationUser, PublicPersonaProfile, SimplifiedMessageForContext } from "./types";
 import { serializeParticipantKey, type ParticipantSeed } from "@/utils/text/participants/identity";
-import { hydrateParticipantProfiles } from "@/utils/text/participants/hydration";
+import {
+  hydrateParticipantProfiles,
+  hydratePersonalMemoryEntries,
+  type PersonalMemoryContext,
+} from "@/utils/text/participants/hydration";
 import { renderParticipantPrompt } from "@/utils/text/participants/renderer";
 import type { ParticipantProfileEnricherRegistry } from "@/utils/text/participants/profileEnrichers";
 import type { ParticipantRequestScope } from "@/utils/text/participants/preparation";
+import { personalMemoryRepository } from "@/utils/db/repositories/PersonalMemoryRepository";
+
+export async function buildVoiceParticipantContextItems(
+  params: PersonalMemoryContext & {
+    simplifiedMessageHistory: SimplifiedMessageForContext[];
+    personaLineageId: number;
+    speaker?: UserRow | null;
+    triggererFormattedName: string;
+  },
+): Promise<StructuredContextItem[]> {
+  const offset = params.tomoriConfig.timezone_offset ?? 0;
+  const roomAndTime: StructuredContextItem = {
+    role: "user",
+    metadataTag: ContextItemTag.KNOWLEDGE_CURRENT_CONTEXT,
+    parts: [
+      {
+        type: "text",
+        text: `[System: Voice call in #${params.channelName}. ${getCurrentTimeWithOffset(offset)} (${formatUTCOffset(offset)}).]`,
+      },
+    ],
+  };
+  const speaker = params.speaker;
+  if (
+    !params.tomoriConfig.personal_memories_enabled ||
+    !speaker ||
+    !params.simplifiedMessageHistory.some(
+      (entry) => entry.authorType === "user" && !entry.isSystemNotice && entry.authorId === speaker.user_disc_id,
+    )
+  )
+    return [roomAndTime];
+  const name = params.triggererFormattedName;
+  const entries = await hydratePersonalMemoryEntries(
+    speaker,
+    name,
+    params,
+    params.personaLineageId,
+    (userId, lineage) => personalMemoryRepository.loadForUserLineage(userId, lineage, true, "voice"),
+  );
+  if (!entries.length) return [roomAndTime];
+  const text = entries.map((entry) => entry.text).join("\n");
+  return [
+    {
+      role: "user",
+      metadataTag: ContextItemTag.KNOWLEDGE_USERS_IN_CONVERSATION,
+      parts: [{ type: "text", text: `Memories about ${name}:\n${text}` }],
+      personalMemoryItems: [
+        {
+          role: "system",
+          metadataTag: ContextItemTag.KNOWLEDGE_USER_MEMORIES,
+          parts: [{ type: "text", text }],
+          memoryEntries: entries.map(({ formattedText: _, ...entry }) => entry),
+        },
+      ],
+    },
+    roomAndTime,
+  ];
+}
 
 export { formatPendingReminderForContext } from "@/utils/text/participants/hydration";
 

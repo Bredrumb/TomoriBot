@@ -90,6 +90,8 @@ Trình cài đặt tải xuống runtime Fish Speech đã ghim và checkpoint BF
 Fish S2 Pro yêu cầu chính xác bản chép lời của đoạn âm thanh tham chiếu. Hãy nhập nội dung đó vào mục `Bản chép lời tham chiếu` trong `/config` > `Model` > `Tham số & Giọng đọc TTS`; wrapper sẽ từ chối các yêu cầu nếu thiếu nội dung này.
 :::
 
+Giữ route `/health` của wrapper khả dụng để `/voice join` nhận diện engine và báo thiếu bản chép lời tham chiếu trước khi khởi động nóng model.
+
 ## Đăng ký trong TomoriBot
 
 Trong `/providers`, chọn `Thêm endpoint tùy chỉnh mới` và cấu hình:

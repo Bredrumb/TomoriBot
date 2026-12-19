@@ -2,6 +2,7 @@ import { BaseTool, type ToolContext, type ToolResult, type ToolParameterSchema }
 import { serverRepository } from "@/utils/db/repositories/ServerRepository";
 import { projectStickerCandidates, type StickerCandidate } from "@/utils/discord/stickerCandidates";
 import { normalizeStickerNameForExact, normalizeStickerNameForLoose } from "@/utils/text/stickerNames";
+import { levenshteinDistance } from "@/utils/text/editDistance";
 import { log } from "@/utils/misc/logger";
 
 export class StickerTool extends BaseTool {
@@ -27,29 +28,13 @@ export class StickerTool extends BaseTool {
     required: ["sticker_name"],
   };
 
-  private static levenshteinDistance(a: string, b: string): number {
-    if (a === b) return 0;
-    if (!a.length) return b.length;
-    if (!b.length) return a.length;
-    const previous = Array.from({ length: b.length + 1 }, (_, i) => i);
-    const current = new Array<number>(b.length + 1);
-    for (let i = 1; i <= a.length; i++) {
-      current[0] = i;
-      for (let j = 1; j <= b.length; j++) {
-        current[j] = Math.min(previous[j] + 1, current[j - 1] + 1, previous[j - 1] + Number(a[i - 1] !== b[j - 1]));
-      }
-      for (let j = 0; j <= b.length; j++) previous[j] = current[j];
-    }
-    return previous[b.length];
-  }
-
   private static fuzzyScore(query: string, candidate: string): number {
     if (!query || !candidate) return 0;
     if (query === candidate) return 1;
     if (candidate.includes(query) || query.includes(candidate)) {
       return 0.9 + (Math.min(query.length, candidate.length) / Math.max(query.length, candidate.length)) * 0.08;
     }
-    return 1 - StickerTool.levenshteinDistance(query, candidate) / Math.max(query.length, candidate.length);
+    return 1 - levenshteinDistance(query, candidate) / Math.max(query.length, candidate.length);
   }
 
   protected isEnabled(context: ToolContext): boolean {

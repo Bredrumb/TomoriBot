@@ -117,7 +117,7 @@ let speechTargets: Awaited<ReturnType<typeof realSpeechEndpointResolver.resolveS
 scopedMock.module("@/utils/provider/speechEndpointResolver", () => ({
   ...realSpeechEndpointResolver,
   resolveSpeechTargets: async () => speechTargets,
-  resolveTranscriptionTargets: async () => [],
+  resolveConfiguredServerTranscriptionTarget: async () => null,
 }));
 scopedMock.module("@/utils/provider/customEndpointService", () => ({
   ...realCustomEndpointService,

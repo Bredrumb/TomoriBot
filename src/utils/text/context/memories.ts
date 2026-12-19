@@ -305,13 +305,14 @@ export async function buildShortTermMemoryContext(params: {
         const hasCategories = memory.categories && Object.keys(memory.categories).length > 0;
         const categoryContent = hasCategories ? formatCategoryLines(memory.categories as Record<string, string>) : null;
 
+        const source = memory.fromVoiceCall ? `${channelReference} (voice call)` : channelReference;
         const memoryPrefix = isSameServerSharedMemory
           ? params.isUserImpersonation
-            ? `[System: Recent conversation in ${channelReference} (${relativeTime}):\n`
-            : `[System: ${params.botName} remembers a recent conversation in ${channelReference} (${relativeTime}):\n`
+            ? `[System: Recent conversation in ${source} (${relativeTime}):\n`
+            : `[System: ${params.botName} remembers a recent conversation in ${source} (${relativeTime}):\n`
           : params.isUserImpersonation
-            ? `[System: Recent conversation with ${params.triggererName} in ${channelReference} (${relativeTime}):\n`
-            : `[System: ${params.botName} remembers a recent conversation with ${params.triggererName} in ${channelReference} (${relativeTime}):\n`;
+            ? `[System: Recent conversation with ${params.triggererName} in ${source} (${relativeTime}):\n`
+            : `[System: ${params.botName} remembers a recent conversation with ${params.triggererName} in ${source} (${relativeTime}):\n`;
         const crudeTurnPrefix = isSameServerSharedMemory
           ? params.isUserImpersonation
             ? `[System: Recent raw messages from ${channelReference}:\n`

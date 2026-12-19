@@ -2,6 +2,7 @@ import { resolveAutomaticVoiceSource } from "@/utils/speech/voiceSourceResolutio
 import { type BaseGuildTextChannel, ChannelType, type Client } from "discord.js";
 import type { TomoriState } from "@/types/db/schema";
 import type {
+  SpokenToolTurn,
   StreamingContext,
   Tool,
   ToolAssemblyState,
@@ -76,6 +77,7 @@ export function isRoleplayToolChannel(context: ToolContext): boolean {
 // Shared policy for declaration and dispatch because bot permissions do not authorize the invoking user.
 export function isBuiltInToolAvailable(tool: Tool, provider: string, context: ToolContext): boolean {
   return (
+    (!tool.voiceOnly || context.streamContext?.spokenTurn?.minimal === false) &&
     tool.isAvailableFor(provider) &&
     tool.isAvailableForContext?.(provider, context) !== false &&
     meetsModelCapabilityRequirements(tool, context.tomoriState.llm) &&
@@ -170,12 +172,20 @@ export function getAvailableToolsForContext(
   tools: Iterable<Tool>,
   provider: string,
   stateForContext: ToolStateForContext,
+  streamContext?: Pick<StreamingContext<SpokenToolTurn>, "spokenTurn" | "voiceRelay">,
 ): Tool[] {
   const availableTools: Tool[] = [];
 
   for (const tool of tools) {
     try {
-      if (!tool.isAvailableFor(provider)) {
+      if (
+        tool.name === "relay_to_vc" &&
+        (!streamContext?.voiceRelay?.available() ||
+          streamContext.spokenTurn ||
+          !stateForContext.config.voice_message_enabled)
+      )
+        continue;
+      if ((tool.voiceOnly && streamContext?.spokenTurn?.minimal !== false) || !tool.isAvailableFor(provider)) {
         continue;
       }
 
@@ -188,7 +198,15 @@ export function getAvailableToolsForContext(
       }
 
       const variant = applyToolActionAvailability(tool, stateForContext.config);
-      if (variant) availableTools.push(variant);
+      if (variant) {
+        availableTools.push(
+          tool.name === "relay_to_vc" && streamContext?.voiceRelay
+            ? createToolVariant(variant, {
+                description: `${variant.description} Your current voice channel is ${JSON.stringify(streamContext.voiceRelay.channelName)} (ID: ${streamContext.voiceRelay.channelId}).`,
+              })
+            : variant,
+        );
+      }
     } catch (error) {
       log.warn(`Error checking availability for tool ${tool.name}: ${(error as Error).message}`);
     }
@@ -205,15 +223,16 @@ export async function getAvailableToolsWithMCP(
   tools: Iterable<Tool>,
   provider: string,
   stateForContext: ToolStateForContext,
+  streamingContext?: Pick<StreamingContext<SpokenToolTurn>, "spokenTurn" | "voiceRelay">,
 ): Promise<AvailableToolsWithMCP> {
   try {
-    let builtInTools = getAvailableToolsForContext(tools, provider, stateForContext);
+    let builtInTools = getAvailableToolsForContext(tools, provider, stateForContext, streamingContext);
     let mcpFunctionNames: string[] = [];
     const mcpToolFamilies: Record<string, string> = {};
 
     const serverIdNum = stateForContext.server_id ? Number.parseInt(stateForContext.server_id, 10) : undefined;
     if (serverIdNum) {
-      const routing = await getGuildMcpManager().getGuildMCPRouting(serverIdNum);
+      const routing = await getGuildMcpManager().getGuildMCPRouting(serverIdNum, !streamingContext?.spokenTurn);
       for (const [name, route] of routing.routes) {
         if (route.config.server_type) mcpToolFamilies[name] = route.config.server_type;
       }
@@ -235,7 +254,7 @@ export async function getAvailableToolsWithMCP(
     if (serverIdNumber) {
       const targets = await resolveSpeechTargets(
         serverIdNumber,
-        stateForContext.speechToolState?.userId,
+        stateForContext.speechToolState?.userId ?? null,
         null,
         Boolean(stateForContext.activePersonaVoiceId),
       );
@@ -245,6 +264,7 @@ export async function getAvailableToolsWithMCP(
           elevenLabsAvailable: Boolean(targets.elevenLabs),
           persona: {
             speech_voice_sample_id: stateForContext.activePersonaVoiceSampleId,
+            speech_voice_preset_reference: stateForContext.activePersonaPresetVoiceReference,
             speech_voice_id: stateForContext.activePersonaVoiceId,
             speech_voice_design_prompt: stateForContext.activePersonaVoiceDesignPrompt,
             voice_source_priority: stateForContext.activePersonaVoiceSourcePriority,
@@ -304,7 +324,7 @@ export async function getAvailableToolsWithMCP(
   } catch (error) {
     log.error("Failed to get available tools with MCP:", error as Error);
 
-    const builtInTools = getAvailableToolsForContext(tools, provider, stateForContext).filter(
+    const builtInTools = getAvailableToolsForContext(tools, provider, stateForContext, streamingContext).filter(
       (tool) =>
         tool.name !== "generate_image" &&
         (!stateForContext.server_id || (tool.name !== "web_search" && tool.name !== "fetch_url")),

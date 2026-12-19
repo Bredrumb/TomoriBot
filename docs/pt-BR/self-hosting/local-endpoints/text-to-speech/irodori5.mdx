@@ -31,8 +31,8 @@ Em `/generate voice-message`, experimente este script:
 [soft laugh] おはよう。<whisper>まだ寝てる？</whisper>
 ```
 
-Escreva indicações curtas em inglês entre colchetes. Envolva um trecho em pares de tags `whisper`, `emphasis`, `soft`, `fast`, `slow`, `stress` ou `forceful` para controlar a fala. Para orientar a mensagem inteira, use o campo de instrução de fala. As legendas omitem as indicações.
+Escreva indicações curtas em inglês entre colchetes. Envolva um trecho em pares de tags `whisper`, `emphasis`, `soft`, `fast`, `slow`, `stress` ou `forceful` para controlar a fala. Para orientar a mensagem inteira, use o campo de instrução de fala. A ferramenta de geração de voz e o chat de voz ao vivo recebem instruções de tags quando esse modelo está selecionado. As legendas omitem as indicações.
 
-O servidor mantém em memória as vozes codificadas dos 32 clipes de referência usados mais recentemente. A primeira solicitação de um clipe após a reinicialização o codifica novamente.
+O chat de voz recebe um WAV completo por trecho. O servidor mantém em memória as vozes codificadas dos 32 clipes de referência usados mais recentemente. A primeira solicitação de um clipe após a reinicialização o codifica novamente.
 
 Uma geração cobre até 60 segundos. Para continuar uma gravação existente com sua transcrição, use a [interface de continuação do projeto original](https://github.com/Aratako/Irodori-TTS#quick-start).

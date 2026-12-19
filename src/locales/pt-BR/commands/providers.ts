@@ -101,7 +101,7 @@ export default {
     write_failed: `O provedor não pôde ser salvo ou ativado. Tente novamente.`,
     add_endpoint_modal_title: `Adicionar Endpoint Personalizado`,
     endpoint_label_label: `Rótulo do Endpoint`,
-    endpoint_label_description: `Nome mostrado para este endpoint em menus e grupos. Não é enviado ao serviço.`,
+    endpoint_label_description: `Nome nos menus de modelos e relatórios de voz. Repita o nome para agrupar registros relacionados.`,
     endpoint_label_placeholder: `ex: ollama, koboldcpp, vllm, comfyui`,
     endpoint_url_label: `URL do Endpoint`,
     endpoint_url_description: `URL base com prefixo de versão ou gateway. O protocolo escolhido adiciona a rota de requisição.`,

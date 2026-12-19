@@ -1,4 +1,5 @@
 import { stripIrodoriMarkup } from "@/utils/speech/irodoriMarkup";
+import { PCM_STREAM_MIME, readLocalSpeechAudio, type SpeechAudioConsumer } from "@/utils/speech/speechAudioResponse";
 import type { CustomEndpointRow } from "@/types/db/schema";
 import { stripElevenLabsExpressionTags } from "@/utils/audio/elevenLabsShared";
 import { fetchUserRemoteUrl } from "@/utils/security/userRemoteFetch";
@@ -28,6 +29,7 @@ export interface TtsVoiceDesignRequest {
   // Empty string indicates auth is omitted locally (no header).
   apiKey: string;
   abortSignal?: AbortSignal;
+  consumeAudio?: SpeechAudioConsumer;
 }
 
 function resolveExtensionFromContentType(contentType: string): string {
@@ -77,7 +79,7 @@ function prepareVoiceDesignText(
 // Voice-design synthesis stays separate from ttsCloningAdapter so persona prompts go as instruct without polluting
 // /config reference samples.
 export async function synthesizeSpeechViaTtsVoiceDesign(request: TtsVoiceDesignRequest): Promise<TtsCloneResult> {
-  const { endpoint, script, designPrompt, voiceInstructions, apiKey, abortSignal } = request;
+  const { endpoint, script, designPrompt, voiceInstructions, apiKey, abortSignal, consumeAudio } = request;
   if (endpoint.api_style === "breeze-tts-2") return synthesizeSpeechViaBreeze(request);
   const scriptMarkup = (endpoint.extra_config.script_markup as string | undefined) ?? "plain";
   const { processedScript, captionText } = prepareVoiceDesignText(script, scriptMarkup);
@@ -114,6 +116,7 @@ export async function synthesizeSpeechViaTtsVoiceDesign(request: TtsVoiceDesignR
 
   const endpointUrl = endpoint.endpoint_url.replace(/\/+$/, "");
   const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (consumeAudio) headers.Accept = PCM_STREAM_MIME;
   if (apiKey) {
     headers.Authorization = `Bearer ${apiKey}`;
   }
@@ -165,6 +168,7 @@ export async function synthesizeSpeechViaTtsVoiceDesign(request: TtsVoiceDesignR
     return {
       success: false,
       errorKind: "request_failed",
+      providerStatus: response.status,
       details: `HTTP ${response.status}`,
     };
   }
@@ -173,9 +177,10 @@ export async function synthesizeSpeechViaTtsVoiceDesign(request: TtsVoiceDesignR
   );
 
   const rawContentType = response.headers.get("content-type") ?? "audio/wav";
-  const contentType = rawContentType.split(";")[0].trim();
+  const contentType = rawContentType.split(";")[0].trim().toLowerCase();
 
-  if (!contentType.startsWith("audio/")) {
+  if (!contentType.startsWith("audio/") && !(consumeAudio && contentType === PCM_STREAM_MIME)) {
+    await response.body?.cancel();
     log.warn(`[TtsVoiceDesign] Unexpected content-type from /synthesize: ${rawContentType}`);
     return {
       success: false,
@@ -184,8 +189,14 @@ export async function synthesizeSpeechViaTtsVoiceDesign(request: TtsVoiceDesignR
     };
   }
 
-  const audioBuffer = Buffer.from(await response.arrayBuffer());
-  if (audioBuffer.length === 0) {
+  let audioBuffer: Buffer | undefined;
+  try {
+    audioBuffer = await readLocalSpeechAudio(response, contentType, signal, consumeAudio);
+  } catch (error) {
+    log.warn("Could not read synthesized audio", error);
+    return { success: false, errorKind: "invalid_response" };
+  }
+  if (audioBuffer?.length === 0) {
     return { success: false, errorKind: "invalid_response", details: "Empty audio response from TTS server." };
   }
 

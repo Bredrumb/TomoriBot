@@ -114,7 +114,9 @@ Execute `/providers`, escolha `+ Adicionar Novo Endpoint Personalizado` e use a 
 
 Depois de salvar a conexão, selecione-a e use o menu suspenso de modelos para adicionar o valor exato de `WHISPERX_MODEL` (`large-v3` por padrão, ou o ID completo do repositório, como `kotoba-tech/kotoba-whisper-v2.0-faster`) como um modelo de Transcrição.
 
-Use `/providers` para registro do endpoint e configuração do modelo. Em seguida, abra `/config` > Modelos > Trocar Modelos para selecionar e ativar o endpoint registrado.
+Defina `Idioma sugerido` com um código aceito pelo modelo, como `ja` para japonês ou `en` para inglês. Deixe em branco para detecção automática. O mesmo idioma é usado em lote e streaming. Para alternar entre idiomas fixos, crie uma conexão nomeada para cada idioma com a mesma URL e modelo.
+
+Abra `/config` > `Modelos` > `Trocar Modelos` para ativar o endpoint. O servidor oferece transcrição em lote e streaming pelo mesmo registro compatível com OpenAI. O streaming envia áudio durante a fala e evita o upload de arquivo, o arquivo temporário e a decodificação FFmpeg no fim do segmento. O WhisperX inicia a inferência quando o cliente confirma o segmento, com o mesmo trabalho de modelo do modo em lote.
 
 ## Usar transcrições
 

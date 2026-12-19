@@ -23,7 +23,9 @@ Os serviços de proxy de mensagens compatíveis permitem que a TomoriBot mantenh
 
 ## Salvando memórias
 
-Você pode salvar memórias por conta própria, ou a TomoriBot pode decidir salvá-las durante uma conversa. Quando ela salva uma memória, ela publica um embed confirmando o que aprendeu. Sem essa confirmação, a informação permanece no histórico de conversa em vez da memória de longo prazo.
+Você pode salvar memórias por conta própria, ou a TomoriBot pode decidir salvá-las durante uma conversa por texto. Nesse caso, ela publica um embed confirmando o que aprendeu.
+
+Após uma chamada de voz, a TomoriBot procura fatos e preferências duradouros mencionados na conversa. Perguntas casuais, resultados de pesquisa e lembretes pontuais são tratados como contexto da conversa. As mesmas regras de privacidade e limites se aplicam. Ela confirma os salvamentos apenas no canal de logs, se houver um e as configurações de privacidade dos canais permitirem.
 
 Se você quiser que ela salve algo, peça diretamente para ela se lembrar ou adicione você mesmo. Quem gerencia o servidor pode desativar o salvamento automático em `/config` > `Permissions`.
 

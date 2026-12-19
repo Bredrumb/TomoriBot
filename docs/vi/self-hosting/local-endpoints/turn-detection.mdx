@@ -1,0 +1,20 @@
+---
+title: "Phát hiện lượt nói cục bộ"
+sidebar:
+  order: 6
+aiGenerated: true
+---
+
+Bộ phát hiện lượt nói cục bộ nghe các dấu hiệu như ngữ điệu cuối câu. Nó giúp Tomori quyết định trả lời hay cho bạn thêm thời gian khi bản chép lời chưa rõ điều đó.
+
+## Chạy bộ phát hiện lượt nói
+
+Làm theo [hướng dẫn thiết lập Windows hoặc Linux](https://github.com/Bredrumb/TomoriBot/tree/main/servers/turn) để khởi động máy chủ. VoxTurn là mặc định và cần GPU NVIDIA tương thích. Chọn Smart Turn cho máy chỉ có CPU hoặc mục đích thương mại.
+
+Khi `http://127.0.0.1:8023/health` trả về 200, đặt biến sau trong môi trường TomoriBot rồi khởi động lại:
+
+```dotenv
+VOICE_TURN_DETECTOR_BASE_URL=http://127.0.0.1:8023
+```
+
+Dùng địa chỉ bot truy cập được nếu bot chạy trong container hoặc trên máy khác. Giữ endpoint trong mạng riêng vì nó nhận âm thanh trực tiếp mà không xác thực. Khi không đặt URL, cuộc gọi dùng quy tắc luân phiên nói thông thường của Tomori.

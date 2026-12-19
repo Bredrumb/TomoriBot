@@ -142,6 +142,47 @@ describe("NovelAI prompt fitting", () => {
     }
   });
 
+  it("keeps lookup excerpts above the conversation and drops them when the closing exchange cannot fit", () => {
+    const marker = "archipelago";
+    const source: StructuredContextItem = {
+      role: "user",
+      metadataTag: ContextItemTag.KNOWLEDGE_TOOL_RESULTS,
+      parts: [{ type: "text", text: `The ${marker} has seven islands. `.repeat(96) }],
+    };
+    const closing = history("trigger", "user", "Count the islands.");
+    for (const model of ["glm-4-6", "xialong-v1", "kayra-v1", "llama-3-erato-v1"]) {
+      const { prompt } = fit([source, closing], { model });
+      expect(prompt.indexOf(marker)).toBeGreaterThanOrEqual(0);
+      expect(prompt.indexOf(marker)).toBeLessThan(prompt.indexOf("Count the islands."));
+      const longUrl = { ...source, parts: [{ type: "text" as const, text: marker.repeat(300) }] };
+      const overLimit = fit([longUrl, closing], { model });
+      expect(overLimit.prompt).not.toContain(marker);
+      const tight = fit([source, closing], { model, window: 256, outputCap: 32 });
+      expect(tight.prompt).not.toContain(marker);
+      expect(tight.contextItems.some((item) => item.messageId === closing.messageId)).toBe(true);
+    }
+  });
+
+  it("renders the spoken directive before the closing exchange across profiles", () => {
+    const directive = "[System: Talk in short sentences.]";
+    const contextItems: StructuredContextItem[] = [
+      history("first", "user", "First question."),
+      history("previous", "model", "Previous answer."),
+      history("trigger", "user", "Closing question."),
+      {
+        role: "user",
+        metadataTag: ContextItemTag.SPOKEN_REPLY_INSTRUCTION,
+        parts: [{ type: "text", text: directive }],
+      },
+    ];
+    for (const model of ["glm-4-6", "xialong-v1", "kayra-v1", "llama-3-erato-v1"]) {
+      const { prompt } = fit(contextItems, { model });
+      expect(prompt.indexOf(directive)).toBeGreaterThan(prompt.indexOf("First question."));
+      expect(prompt.indexOf(directive)).toBeLessThan(prompt.indexOf("Previous answer."));
+      expect(prompt.indexOf("Previous answer.")).toBeLessThan(prompt.indexOf("Closing question."));
+    }
+  });
+
   it("drops extra examples before memories and old history, retaining the minimum example exchange", () => {
     const samples: StructuredContextItem[] = Array.from({ length: 3 }, (_, index) => [
       {

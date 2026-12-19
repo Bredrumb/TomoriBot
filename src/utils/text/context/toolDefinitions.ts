@@ -1,3 +1,4 @@
+import { buildPersonaVoiceToolState } from "@/tools/personaVoiceState";
 import { OpenAICompatibleToolAdapter } from "@/providers/openaiCompatible/openaiCompatibleToolAdapter";
 import { type ToolStateForContext, getAvailableToolsWithMCP } from "@/tools/toolRegistry";
 import { applyStreamContextAvailability } from "@/tools/availability";
@@ -27,15 +28,7 @@ async function buildVerbatimToolDefinitionsJson(
   const toolStateForContext: ToolStateForContext = {
     server_id: tomoriState.server_id.toString(),
     speechToolState: { userId },
-    activePersonaHasElevenlabsVoice: Boolean(
-      tomoriState.speech_voice_sample_id ||
-        tomoriState.speech_voice_design_prompt?.trim() ||
-        tomoriState.speech_voice_id?.trim(),
-    ),
-    activePersonaVoiceDesignPrompt: tomoriState.speech_voice_design_prompt?.trim() || null,
-    activePersonaVoiceSampleId: tomoriState.speech_voice_sample_id,
-    activePersonaVoiceId: tomoriState.speech_voice_id,
-    activePersonaVoiceSourcePriority: tomoriState.voice_source_priority,
+    ...buildPersonaVoiceToolState(tomoriState),
 
     llm: {
       llm_codename: tomoriState.llm.llm_codename,
@@ -70,6 +63,7 @@ async function buildVerbatimToolDefinitionsJson(
   const { builtInTools, mcpFunctionNames, mcpToolFamilies } = await getAvailableToolsWithMCP(
     provider,
     toolStateForContext,
+    streamContext,
   );
   const allowed = applyDeliberateToolAllowlist({
     providerLabel: provider,

@@ -251,6 +251,7 @@ export class DuckDuckGoEngine implements WebSearchEngine {
     return {
       success: true,
       message: summary,
+      lookupText: summary,
       data: {
         // Provider adapters serialize `summary` in preference to the rest of `data`.
         summary,

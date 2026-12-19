@@ -31,8 +31,8 @@ NVIDIA GPU可在啟動前於伺服器環境設定`IRODORI5_CUDA_GRAPHS=1`縮短�
 [soft laugh] おはよう。<whisper>まだ寝てる？</whisper>
 ```
 
-方括號中的簡短提示請用英文。用成對的`whisper`、`emphasis`、`soft`、`fast`、`slow`、`stress`或`forceful`標籤包住段落以控制語氣；整則訊息的指示可填入語氣指示欄位。字幕不包含提示。
+方括號中的簡短提示請用英文。用成對的`whisper`、`emphasis`、`soft`、`fast`、`slow`、`stress`或`forceful`標籤包住段落以控制語氣；整則訊息的指示可填入語氣指示欄位。選擇此模型時，語音生成工具與即時語音聊天都會收到標籤指示。字幕不包含提示。
 
-伺服器在記憶體中保留最近使用的32個參考片段編碼語音；重新啟動後首次使用片段時會重新編碼。
+語音聊天每個分句會收到完整WAV。伺服器在記憶體中保留最近使用的32個參考片段編碼語音；重新啟動後首次使用片段時會重新編碼。
 
 每次生成最長60秒。要以逐字稿延續現有錄音，請使用[上游延續介面](https://github.com/Aratako/Irodori-TTS#quick-start)。

@@ -92,6 +92,19 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Memory — regression", () => {
     expect(memory).toBeNull();
   });
 
+  it("voice recall sees a global memory added, edited and removed after an empty read", async () => {
+    const read = () => personalMemoryRepository.loadForUserLineage(altUserId, refs.personaLineageId, true, "voice");
+    expect(await read()).toEqual([]);
+    const memory = await personalMemoryRepository.add(altUserId, 0, "Plays the cello.");
+    if (!memory?.personal_memory_id) throw new Error("Missing fixture memory");
+    expect(await read()).toContainEqual(expect.objectContaining({ content: memory.content }));
+    const edited = "Plays the violin.";
+    expect(await personalMemoryRepository.edit(memory.personal_memory_id, edited)).toBe(true);
+    expect((await read()).map(({ content }) => content)).toEqual([edited]);
+    expect(await personalMemoryRepository.remove(memory.personal_memory_id)).toBe(true);
+    expect(await read()).toEqual([]);
+  });
+
   it("addPersonalMemoryByTomori inserts a personal memory", async () => {
     const memory = await personalMemoryRepository.add(
       altUserId,

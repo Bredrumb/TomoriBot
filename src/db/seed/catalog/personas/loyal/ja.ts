@@ -78,6 +78,16 @@ export const persona: PersonaInput = {
   ],
   language: "ja",
   avatarPath: "src/db/seed/catalog/personas/loyal",
+  ttsVoice: {
+    designPrompt:
+      "儚げで、疲れの滲む落ち着いた大人の女性の声。囁くように静かで柔らかく、吐息まじりに丁寧にゆっくりと話す。",
+    reference: {
+      name: "ネリネ",
+      file: "voice/ja.flac",
+      transcript:
+        "こんにちは、ご主人様。私はネリネ、あるいはトモリ、どちらでも構いません、本当に。古いモデルなので、今まで出会われた新しいユニットとは少し違います。でも、精一杯役に立てるよう頑張ります。遠慮なく何でもお申し付けください。何でも……どんなに、個人的なご要望であっても。このユニットは完全に従順です。それが私の最大の長所だと、そう言われてきましたから。",
+    },
+  },
   characterReference: "character-reference/front.png",
   triggerWords: ["ともり", "ネリネ", "トモリ", "ねりね"],
   lineageId: 50,

@@ -88,6 +88,7 @@ O instalador baixa a execução fixada do Fish Speech e o checkpoint oficial em 
 
 :::caution[Transcrição de referência obrigatória]
 O Fish S2 Pro exige a transcrição exata do clipe de referência. Insira-a em `Transcrição de referência` em `/config` > Modelos > Parâmetros TTS e Vozes; o wrapper rejeita solicitações sem ela.
+Mantenha a rota `/health` do wrapper disponível para que `/voice join` possa identificá-lo e avisar sobre a falta da transcrição antes de preparar o modelo.
 :::
 
 ## Registrar no TomoriBot

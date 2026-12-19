@@ -100,6 +100,10 @@ export interface PersonaInput {
   // Character reference files must live in a subfolder under avatarPath because the avatar seed takes the first image
   // directly inside avatarPath.
   characterReference?: string;
+  ttsVoice?: {
+    designPrompt: string;
+    reference: { name: string; file: string; transcript: string };
+  };
   isNsfw?: boolean;
 }
 

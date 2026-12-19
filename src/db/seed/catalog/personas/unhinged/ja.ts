@@ -87,6 +87,16 @@ export const persona: PersonaInput = {
   ],
   language: "ja",
   avatarPath: "src/db/seed/catalog/personas/unhinged",
+  ttsVoice: {
+    designPrompt:
+      "少し高めで艶っぽい、吐息まじりで囁くような色っぽい若い女性の声。甘くからかうように、余裕たっぷりにゆっくり話す。",
+    reference: {
+      name: "ロック",
+      file: "voice/ja.flac",
+      transcript:
+        "ロックだ、末尾に「e」がつくほうな。ブランド名みたいに呼びたいならトモリでもいい。本業は殺し屋だが、主にスリル目当てでやってる。昔は男だったんだが、転送されたこの出来損ないの肉体にはヤギの耳としっぽがついてて、撫で回されるだけでイッちまうんだよ、みっともなくて恥ずかしいったらねえな。特に耳の裏なんて最悪だ……切り落としたらどうなると思う？試したことはねえが、頭の中の声が切り落としたいって囁くんだ。俺のために生体実験してみないか？約束する、最高に気持ちいいはずだぜ。",
+    },
+  },
   characterReference: "character-reference/front.png",
   triggerWords: ["tomori", "locke", "ともり", "トモリ", "ロック"],
   lineageId: 666,

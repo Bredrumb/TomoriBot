@@ -17,7 +17,7 @@ import {
 } from "@/providers/novelai/promptRenderers";
 import { getParametersForModel, type NovelAIParameters } from "@/providers/novelai/novelaiService";
 import { getCachedNovelAISubscription, refreshNovelAISubscription } from "@/utils/cache/novelaiSubscriptionCache";
-import { createNovelAITokenizerEncoder } from "@/utils/provider/localTokenizerRegistry";
+import { createNovelAITokenizerEncoder, exceedsNovelAIInputLimits } from "@/utils/provider/localTokenizerRegistry";
 import { isParamDisabled } from "@/utils/provider/samplingControl";
 import { normalizeNovelAIContextText } from "@/providers/novelai/messageNormalization";
 import {
@@ -133,6 +133,7 @@ export function fitNovelAIPrompt(args: FitInput): PreparedNovelAIRequest {
       if (
         !item.metadataTag ||
         !admittedTags.has(item.metadataTag) ||
+        (item.metadataTag === ContextItemTag.KNOWLEDGE_TOOL_RESULTS && exceedsNovelAIInputLimits(itemText(item))) ||
         (item.metadataTag === ContextItemTag.DIALOGUE_HISTORY && item.completionText === undefined)
       ) {
         if (item === original) excluded.push(id);
@@ -178,7 +179,7 @@ export function fitNovelAIPrompt(args: FitInput): PreparedNovelAIRequest {
       trimmed.push(identities.get(item) ?? "");
       if (item.metadataTag === ContextItemTag.DIALOGUE_HISTORY) trimmedCounts.historyTurns++;
       else if (item.metadataTag === ContextItemTag.DIALOGUE_SAMPLE) trimmedCounts.sampleTurns++;
-      else trimmedCounts.memories++;
+      else if (item.metadataTag && memoryTags.has(item.metadataTag)) trimmedCounts.memories++;
     }
     const removed = new Set(units);
     selected = selected.filter((item) => !removed.has(item));
@@ -285,6 +286,13 @@ export function fitNovelAIPrompt(args: FitInput): PreparedNovelAIRequest {
     if (inputTokens + desiredOutput + overhead <= args.window) break;
     remove(group);
     recount();
+  }
+  if (args.window - inputTokens - overhead < 1) {
+    const lookups = selected.filter((item) => item.metadataTag === ContextItemTag.KNOWLEDGE_TOOL_RESULTS);
+    if (lookups.length) {
+      remove(lookups);
+      recount();
+    }
   }
   const outputCap = Math.min(desiredOutput, args.window - inputTokens - overhead);
   if (outputCap < 1) throw new NovelAIPreparationError("context_overflow");

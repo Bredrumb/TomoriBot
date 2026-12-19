@@ -11,7 +11,7 @@ sidebar:
 
 Tất cả các lệnh slash hiện được TomoriBot đăng ký, được tạo từ cùng trình xây dựng lệnh và mô tả tiếng Việt dùng để đăng ký trên Discord (mô tả chưa được dịch sẽ hiển thị bằng tiếng Anh).
 
-Các nhóm lệnh cấp cao nhất: **44**. Các lệnh slash có thể thực thi: **91**.
+Các nhóm lệnh cấp cao nhất: **45**. Các lệnh slash có thể thực thi: **95**.
 
 ## `/booru`
 
@@ -411,3 +411,14 @@ Xem ghi chú phát hành mới nhất của TomoriBot
 | Lệnh | Tóm tắt |
 |---|---|
 | `/update` | Xem ghi chú phát hành mới nhất của TomoriBot |
+
+## `/voice`
+
+Vào kênh thoại để trò chuyện với mình (thử nghiệm).
+
+| Lệnh | Tóm tắt |
+|---|---|
+| `/voice join` | Bắt đầu cuộc gọi thoại hoặc chuyển cuộc gọi đang diễn ra |
+| `/voice leave` | Kết thúc cuộc gọi nếu bạn đang tham gia hoặc có quyền điều hành |
+| `/voice refresh` | Xóa lịch sử hội thoại của cuộc gọi thoại hiện tại |
+| `/voice say` | Gõ lời thoại để trò chuyện mà không cần micrô |

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { resolvePresetTtsVoice } from "@/db/seed/catalog/personas";
 import { speechModelSchema, type CustomEndpointRow } from "@/types/db/schema";
 import { createPersona } from "../../helpers/fixtures";
 import {
@@ -102,6 +103,27 @@ describe("resolveVoiceSourceCapabilities", () => {
 });
 
 describe("resolveVoiceSourceCandidates", () => {
+  it("keeps the preset available while preferring the saved source in each lane", () => {
+    const voice = resolvePresetTtsVoice(50, "en-US");
+    if (!voice) throw new Error("Missing preset voice");
+    const targets = { design: makeEndpoint("tts-clone", "voice-design"), clone: makeEndpoint("tts-clone") };
+    const persona = createPersona({
+      speech_voice_design_prompt: voice.designPrompt,
+      speech_voice_preset_reference: voice.reference,
+    });
+    expect(resolveVoiceSourceCandidates({ targets, persona })[0]?.presetReference).toEqual(voice.reference);
+    expect(
+      resolveVoiceSourceCandidates({ targets, persona: { ...persona, voice_source_priority: "design" } })[0]
+        ?.designPrompt,
+    ).toBe(voice.designPrompt);
+    const overridden = { ...persona, speech_voice_sample_id: 12 };
+    const candidates = resolveVoiceSourceCandidates({ targets, persona: overridden });
+    expect(candidates[0]?.sampleId).toBe(12);
+    expect(candidates.find((candidate) => candidate.id === "preset-sample")?.presetReference).toEqual(voice.reference);
+    expect(ids(resolveVoiceSourceCandidates({ targets: { ...targets, clone: ELEVENLABS_MODEL }, persona }))).toEqual([
+      "persona-design",
+    ]);
+  });
   it("ranks standalone ElevenLabs voices after compatible samples and descriptions", () => {
     const persona = {
       speech_voice_id: "voice-id",

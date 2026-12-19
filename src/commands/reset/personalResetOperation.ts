@@ -1,3 +1,4 @@
+import { voicePrivacyChanged } from "@/utils/voice/voicePrivacyGuard";
 import { invalidatePersonalSpotlightCache } from "@/utils/cache/personalSpotlightCache";
 import { invalidateUserCache } from "@/utils/cache/userCache";
 import { type PersonalResetResult, resetRepository } from "@/utils/db/repositories/ResetRepository";
@@ -29,6 +30,7 @@ export async function executePersonalReset(
   if (!result) return null;
 
   deps.invalidateUserCache(result.userDiscId);
+  voicePrivacyChanged(result.userDiscId);
   for (const serverId of result.affectedServerIds) {
     deps.invalidatePersonalSpotlightCache(serverId, input.userId);
   }

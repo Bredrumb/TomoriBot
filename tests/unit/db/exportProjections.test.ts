@@ -51,6 +51,10 @@ const workspaceRow: Record<string, unknown> = {
   uncensor_unicode_space_enabled: false,
   uncensor_sanitize_enabled: true,
   self_debug_enabled: true,
+  voice_llm_id: 12,
+  voice_stt_connection_id: 34,
+  voice_tts_connection_id: 56,
+  voice_reply_speaker_turns: 24,
   voice_transcript_chat_mode: true,
   chatterbox_turbo_enabled: false,
   chatterbox_cfg_weight: 1.2,
@@ -152,6 +156,12 @@ describe("v2 config export projections", () => {
     expect(result.data.data.memory?.stm_categories).toEqual([
       { position: 0, label: "Facts", description: "Known facts" },
     ]);
+    expect(result.data.data.speech).toMatchObject({
+      voice_llm_id: 12,
+      voice_stt_connection_id: 34,
+      voice_tts_connection_id: 56,
+      voice_reply_speaker_turns: 24,
+    });
     expect(result.data.data.media).not.toHaveProperty("nai_preset_name");
     expect(result.data.data).not.toHaveProperty("model_randomizer_enabled");
   });

@@ -1,3 +1,4 @@
+import { voicePersonalMemoryRows } from "@/utils/cache/voiceContextRows";
 import type { TransactionSQL } from "bun";
 import { sql } from "@/utils/db/client";
 import { isRagAvailable } from "@/utils/db/ragAvailability";
@@ -134,8 +135,9 @@ class MemoryDecayRepository {
           for (const row of affected) servers.add(row.server_disc_id);
         }
       }
+      const users = new Set<number>();
       if (scored.personalMemoryIds.length || reinforced.personalMemoryIds.length) {
-        const rows = await tx<Array<{ id: number; previous_decay_days: number; decay_days: number }>>`
+        const rows = await tx<Array<{ id: number; user_id: number; previous_decay_days: number; decay_days: number }>>`
           WITH locked AS MATERIALIZED (
             SELECT personal_memory_id, decay_days FROM personal_memories
             WHERE personal_memory_id = ANY(${sql.array([...scored.personalMemoryIds, ...reinforced.personalMemoryIds], "INT")})
@@ -153,17 +155,19 @@ class MemoryDecayRepository {
             OR (NOT (m.personal_memory_id = ANY(${sql.array(reinforced.personalMemoryIds, "INT")}))
               AND (m.decay_counted_on IS NULL OR m.decay_counted_on < (CURRENT_TIMESTAMP AT TIME ZONE 'UTC')::date))
           )
-          RETURNING m.personal_memory_id AS id, old.decay_days AS previous_decay_days, m.decay_days
+          RETURNING m.personal_memory_id AS id, m.user_id, old.decay_days AS previous_decay_days, m.decay_days
         `;
-        for (const row of rows) {
+        for (const { user_id, ...row } of rows) {
+          users.add(user_id);
           if (row.previous_decay_days >= MEMORY_DORMANT_DAYS !== row.decay_days >= MEMORY_DORMANT_DAYS) {
             changes.push({ kind: "personal", ...row });
           }
         }
       }
-      return { changes, servers };
+      return { changes, servers, users };
     });
     for (const server of result.servers) invalidateTomoriStateCache(server);
+    voicePersonalMemoryRows.invalidateMany(result.users);
     return result.changes;
   }
 }

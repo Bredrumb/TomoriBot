@@ -13,6 +13,7 @@ import * as timers from "@/init/timers";
 import * as ownership from "@/utils/discord/shardOwnership";
 import * as leases from "@/utils/cluster/shardLeases";
 import * as busApi from "@/utils/cache/invalidationBus";
+import * as voicePrivacy from "@/utils/voice/voicePrivacyGuard";
 import * as shutdownState from "@/utils/misc/shutdownState";
 import { statRepository } from "@/utils/db/repositories/StatRepository";
 import { discordPresenceRetention } from "@/utils/cache/discordPresenceRetention";
@@ -55,6 +56,7 @@ function fixture(
     databaseFailure?: boolean;
     loginFailure?: boolean;
     subscriptionFailure?: boolean;
+    voicePrivacyFailure?: boolean;
     waitForBus?: Promise<void>;
     waitForDatabase?: Promise<void>;
     waitForBudget?: boolean;
@@ -188,6 +190,10 @@ function fixture(
     spyOn(busApi, "stopInvalidationBus").mockImplementation(async () => {
       await bus.stop();
     }),
+    spyOn(voicePrivacy, "startVoicePrivacyProbes").mockImplementation(async () => {
+      if (options.voicePrivacyFailure) throw new Error("Controlled voice privacy subscription failure");
+    }),
+    spyOn(voicePrivacy, "stopVoicePrivacyProbes").mockResolvedValue(undefined),
     spyOn(statRepository, "getPresenceRetentionPairs").mockImplementation(async (selected) => {
       expect(selected).toBe(topology);
       order.push("presence");
@@ -243,7 +249,7 @@ function fixture(
 
 describe("sharded startup", () => {
   it("all-owner mode warms and logs in without a lease query or listener", async () => {
-    const f = fixture({ all: true });
+    const f = fixture({ all: true, voicePrivacyFailure: true });
     await startBot();
     expect(f.order).toContain("login");
     expect(f.order.some((event) => event.startsWith("take:") || event === "subscribe")).toBe(false);
@@ -279,6 +285,7 @@ describe("sharded startup", () => {
   it.each([
     "databaseFailure",
     "subscriptionFailure",
+    "voicePrivacyFailure",
     "loginFailure",
   ] as const)("cleans partial startup on %s", async (failure) => {
     const f = fixture({ [failure]: true });

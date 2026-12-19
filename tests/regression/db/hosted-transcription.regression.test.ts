@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
 import { llmModelRepo, llmProviderRepo } from "@/utils/db/repositories";
 import { setHostedTranscriptionSelection } from "@/utils/db/repositories/SpeechRepository";
-import { resolveTranscriptionTargets } from "@/utils/provider/speechEndpointResolver";
+import { resolveTranscriptionRoute, resolveTranscriptionTargets } from "@/utils/provider/speechEndpointResolver";
 import { activateProviderTranscriptionDefault } from "@/utils/provider/providerActivation";
 import { encryptApiKey } from "@/utils/security/crypto";
 import { DB_TESTS_AVAILABLE, setupTestDb, testSql } from "./setup/testDb";
@@ -174,6 +174,30 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted transcription persistence", () => {
     expect(await serverSelection()).toBeNull();
   });
 
+  it("uses an eligible saved voice override without substituting the server model when it goes stale", async () => {
+    expect(await setHostedTranscriptionSelection(server(), googleId)).toBe(true);
+    const endpointId = await insertTranscriptionEndpoint(false);
+    const [endpoint] = await testSql`
+      SELECT ce.connection_id FROM custom_endpoints ce WHERE ce.custom_endpoint_id = ${endpointId}
+    `;
+    const selected = await resolveTranscriptionRoute(refs.serverId, refs.userId, endpoint.connection_id);
+    expect(selected.targets[0]).toMatchObject({
+      kind: "custom-endpoint",
+      endpoint: { custom_endpoint_id: endpointId },
+    });
+    await testSql`UPDATE custom_endpoint_connections SET requires_auth = true WHERE connection_id = ${endpoint.connection_id}`;
+    expect(await resolveTranscriptionRoute(refs.serverId, refs.userId, endpoint.connection_id)).toEqual({
+      targets: [],
+      failureReason: "missing_api_key",
+    });
+    await testSql`DELETE FROM custom_endpoints WHERE custom_endpoint_id = ${endpointId}`;
+    expect(await resolveTranscriptionRoute(refs.serverId, refs.userId, endpoint.connection_id)).toEqual({
+      targets: [],
+      failureReason: "no_endpoint",
+    });
+    expect((await resolveTranscriptionTargets(refs.serverId, refs.userId))[0]?.kind).toBe("hosted-model");
+  });
+
   it("orders the sender's personal model before the server's and honors routing policy", async () => {
     expect(await setHostedTranscriptionSelection(server(), googleId)).toBe(true);
     expect(await setHostedTranscriptionSelection(personal(), openRouterId)).toBe(true);
@@ -205,5 +229,9 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted transcription persistence", () => {
       WHERE user_id = ${refs.userId}
     `;
     expect(await owners()).toEqual([]);
+    expect(await resolveTranscriptionRoute(refs.serverId, null)).toEqual({
+      targets: [],
+      failureReason: "missing_api_key",
+    });
   });
 });

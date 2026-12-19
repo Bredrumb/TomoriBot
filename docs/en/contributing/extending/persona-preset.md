@@ -60,6 +60,12 @@ covered in [Adding a Locale](/contributing/localization/new-locale/).
    drive Active Nudges, so idle nudges do not repeat them.
 5. Add or edit shared system prompt presets in `src/db/seed/catalog/systemPrompts.ts` if needed.
 6. Keep each image under 1 MiB; `bun run compress-media` shrinks oversized art.
+7. For a TTS voice reference, put the clip at `voice/<locale>.wav` or `voice/<locale>.flac` under
+   `avatarPath`. Use mono 16-bit audio at 16 kHz or higher and retain the original sample rate
+   where possible. WAV has a 1 MiB limit. Use lossless FLAC for larger clips up to 3 MiB.
+   Set `ttsVoice.designPrompt` and the reference's `name`, `file`, and
+   `transcript` in the matching locale file.
+   Transcribe the final clip and update the transcript if you trim the audio.
 
 ## How presets reach servers
 
@@ -76,6 +82,10 @@ boot.
   `applied_avatar_hash != preset_avatar_hash`.
 - **Character references** upload once to `presets/`, recording `preset_char_ref_shared_url`.
   Pointer personas resolve it live; a fork keeps it, and changing the avatar removes it.
+- **Gemini Live voices** come from `src/db/seed/catalog/personas/liveVoices.ts`. Choose a prebuilt
+  voice in [AI Studio](https://aistudio.google.com/live?model=gemini-live-1) and enter its ID under
+  the preset's lineage and language. Omit the entry to use Gemini's default. Pointer personas inherit
+  the voice. Forking copies it into `persona_voice_configs`, and resyncing clears the local override.
 - The first local content edit, including changing the main avatar in `/config`, turns the pointer into an independent
   copy that keeps `persona_id` and `persona_lineage_id`. Memory writes do not. `/persona default`
   restores the pointer and discards local changes.

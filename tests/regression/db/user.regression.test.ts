@@ -82,6 +82,13 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("User — regression", () => {
     expect(updated?.privacy_level).toBe(PrivacyLevel.PARTIAL);
   });
 
+  it("batch privacy reads keep a registered user's level and default a newcomer to Minimal", async () => {
+    const newcomer = "_rt_voice_newcomer";
+    const levels = await userRepository.getPrivacyLevels([FIXTURE_IDS.regUserDiscId, newcomer]);
+    expect(levels.get(FIXTURE_IDS.regUserDiscId)).toBe(PrivacyLevel.PARTIAL);
+    expect(levels.get(newcomer)).toBe(PrivacyLevel.MINIMAL);
+  });
+
   it("loadUserRow reflects the privacy level change", async () => {
     const user = await userRepository.loadByDiscordId(FIXTURE_IDS.regUserDiscId);
     expect(user?.privacy_level).toBe(PrivacyLevel.PARTIAL);

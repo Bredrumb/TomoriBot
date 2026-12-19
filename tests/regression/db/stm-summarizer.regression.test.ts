@@ -1,6 +1,7 @@
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import {
+  deleteChannelShortTermMemory,
   getShortTermMemoryForServerChannel,
   getShortTermMemoryForUserChannel,
   incrementStmTurnCounter,
@@ -33,6 +34,31 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("STM summarizer storage", () => {
     invalidateShortTermMemory(scope.userId, scope.channelId, fixtures.personaId, scope.serverId);
     await testSql`DELETE FROM short_term_memories WHERE channel_disc_id = ${scope.channelId}`;
     await cleanupFixtures(testSql);
+  });
+
+  it("clears user and server STM only for the refreshed channel, including persisted summaries", async () => {
+    const otherChannel = "_rt_other_stm_refresh_room";
+    const { serverId, userId, channelId } = scope;
+    const { personaId } = fixtures;
+    const messages = [{ role: "model" as const, content: "The river is rising.", timestamp: Date.now() }];
+    try {
+      for (const id of [channelId, otherChannel]) {
+        await storeShortTermMemory(userId, id, messages, serverId, undefined, undefined, personaId);
+        await testSql`UPDATE short_term_memories SET summary = 'River report' WHERE channel_disc_id = ${id}`;
+      }
+      expect(await deleteChannelShortTermMemory(channelId)).toBe(true);
+      await preWarmStmEntry("server", serverId, channelId, personaId);
+      await preWarmStmEntry("user", userId, channelId, personaId);
+      expect(getShortTermMemoryForServerChannel(serverId, channelId, personaId)).toBeUndefined();
+      expect(getShortTermMemoryForUserChannel(userId, channelId, personaId)).toBeUndefined();
+      expect(getShortTermMemoryForServerChannel(serverId, otherChannel, personaId)?.messages).toEqual(messages);
+      expect(getShortTermMemoryForUserChannel(userId, otherChannel, personaId)?.messages).toEqual(messages);
+      const remaining = await testSql<{ channel_disc_id: string }[]>`SELECT channel_disc_id FROM short_term_memories
+        WHERE channel_disc_id IN (${channelId}, ${otherChannel})`;
+      expect(new Set(remaining.map((row) => row.channel_disc_id))).toEqual(new Set([otherChannel]));
+    } finally {
+      await deleteChannelShortTermMemory(otherChannel);
+    }
   });
 
   it("reverses the columns and cadence default and reapplies the cadence rewrite", async () => {

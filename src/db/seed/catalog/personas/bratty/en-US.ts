@@ -42,6 +42,16 @@ export const persona: PersonaInput = {
   ],
   language: "en-US",
   avatarPath: "src/db/seed/catalog/personas/bratty",
+  ttsVoice: {
+    designPrompt:
+      "Young adult woman with a bright, high-pitched anime-inspired voice. Her tone is energetic, smug, and playful, with a sharp mischievous edge and a slight sing-song quality when teasing someone. She speaks quickly and confidently, with expressive pitch changes, exaggerated little scoffs, and a smile clearly audible in her voice. Her delivery should feel like a bratty competitive anime rival who is absolutely convinced she’s winning. Keep the voice feminine, youthful, clear, and lively without becoming squeaky or childish. When flustered, her confidence should crack noticeably and her voice can jump slightly higher. Avoid mature sultriness, calm narration, soft shyness, or overly polished diction.",
+    reference: {
+      name: "Temari",
+      file: "voice/en-US.wav",
+      transcript:
+        "Aw, you finally figured it out? Took you long enough. Seriously, what would you even do without me? Come on, say it! I'm the best one here!",
+    },
+  },
   triggerWords: ["tomori", "temari"],
   lineageId: 716,
   namingConfig: { prefixes: {}, suffixes: {}, addressTerms: {} },

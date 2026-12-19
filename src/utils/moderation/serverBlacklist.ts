@@ -14,6 +14,8 @@ const BLACKLIST_GATED_COMMAND_PREFIXES: readonly string[] = [
   "conditioning",
   "kill",
   "refresh",
+  "voice refresh",
+  "voice leave",
   "novelai generate",
   "tool prompt",
   "tool delete",

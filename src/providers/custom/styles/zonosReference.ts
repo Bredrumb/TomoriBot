@@ -23,6 +23,7 @@ export async function resolveZonosReference(
   serverId: number,
   sampleId: number,
   signal: AbortSignal,
+  onPreparation?: (active: boolean) => Promise<void>,
 ): Promise<number[][] | null> {
   signal.throwIfAborted();
   const sample = await loadVoiceSampleById(sampleId);
@@ -67,25 +68,36 @@ export async function resolveZonosReference(
     }
     return { status: response.status, body: await readBoundedResponse(response, 64 * 1024, callSignal) };
   }
-  const audio = await loadStoredVoiceSampleBuffer(sample.file_path, signal);
-  if (!audio?.length) return null;
-  const submitted = await request(root, {
-    method: "POST",
-    headers: { "Content-Type": "audio/wav" },
-    body: new Uint8Array(audio),
-  });
-  if (submitted.status !== 202) throw new Error("Unexpected Zonos preparation status");
-  const { job } = jobSchema.parse(JSON.parse(submitted.body.toString()));
-  for (;;) {
-    const result = await request(`${root}/${job}`, { method: "GET" });
-    if (result.status === 200) {
-      const { codes } = z.object({ codes: codesSchema }).parse(JSON.parse(result.body.toString()));
-      signal.throwIfAborted();
-      return (await saveZonosReference(serverId, sampleId, sample.file_path, scope, Buffer.from(JSON.stringify(codes))))
-        ? codes
-        : null;
+  try {
+    await onPreparation?.(true);
+    const audio = await loadStoredVoiceSampleBuffer(sample.file_path, signal);
+    if (!audio?.length) return null;
+    const submitted = await request(root, {
+      method: "POST",
+      headers: { "Content-Type": "audio/wav" },
+      body: new Uint8Array(audio),
+    });
+    if (submitted.status !== 202) throw new Error("Unexpected Zonos preparation status");
+    const { job } = jobSchema.parse(JSON.parse(submitted.body.toString()));
+    for (;;) {
+      const result = await request(`${root}/${job}`, { method: "GET" });
+      if (result.status === 200) {
+        const { codes } = z.object({ codes: codesSchema }).parse(JSON.parse(result.body.toString()));
+        signal.throwIfAborted();
+        return (await saveZonosReference(
+          serverId,
+          sampleId,
+          sample.file_path,
+          scope,
+          Buffer.from(JSON.stringify(codes)),
+        ))
+          ? codes
+          : null;
+      }
+      if (result.status !== 202) throw new Error("Unexpected Zonos preparation status");
+      await delay(2000, undefined, { signal });
     }
-    if (result.status !== 202) throw new Error("Unexpected Zonos preparation status");
-    await delay(2000, undefined, { signal });
+  } finally {
+    await onPreparation?.(false);
   }
 }

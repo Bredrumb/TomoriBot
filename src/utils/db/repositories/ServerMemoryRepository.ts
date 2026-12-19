@@ -1,3 +1,4 @@
+import { voiceLorebookRows } from "@/utils/cache/voiceContextRows";
 import { memoryDecayRepository, type MemorySaveResult } from "@/utils/db/repositories/MemoryDecayRepository";
 import { MEMORY_DORMANT_DAYS, isMemoryDecayEnabled } from "@/utils/memory/memoryDecay";
 import { isRagAvailable } from "@/utils/db/ragAvailability";
@@ -806,7 +807,8 @@ class ServerMemoryRepository implements IRepository<ServerMemoryExportShape> {
     serverId: number,
     resolutions: ReadonlyArray<{ sourceTable: LegacyChannelScopeSource; rowId: number; channelDiscIds: string[] }>,
   ): Promise<void> {
-    await sql.transaction(async (tx) => {
+    const lorebookUpdated = await sql.transaction(async (tx) => {
+      let updated = false;
       for (const { sourceTable, rowId, channelDiscIds } of resolutions) {
         const [claimed] = await tx`
           UPDATE legacy_channel_scope_tags SET resolved_at = NOW()
@@ -820,6 +822,7 @@ class ServerMemoryRepository implements IRepository<ServerMemoryExportShape> {
             WHERE document_id = ${rowId} AND server_id = ${serverId}
           `;
         } else if (sourceTable === "persona_lorebook_entries") {
+          updated = true;
           await lorebookRepository.resolveLegacyChannelScope(tx, serverId, rowId, channelDiscIds);
         } else {
           await tx`
@@ -828,7 +831,9 @@ class ServerMemoryRepository implements IRepository<ServerMemoryExportShape> {
           `;
         }
       }
+      return updated;
     });
+    if (lorebookUpdated) voiceLorebookRows.invalidate(serverId);
   }
 
   async removeDocument(documentId: number, serverId: number, personaId: number | null): Promise<string | null> {

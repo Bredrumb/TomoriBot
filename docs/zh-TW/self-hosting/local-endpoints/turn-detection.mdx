@@ -1,0 +1,20 @@
+---
+title: "本機語音回合偵測"
+sidebar:
+  order: 6
+aiGenerated: true
+---
+
+本機回合偵測器會聆聽句尾語調等線索，協助Tomori在逐字稿無法明確判斷時，決定是否回答或多給你時間。
+
+## 執行回合偵測器
+
+依照[Windows或Linux設定指南](https://github.com/Bredrumb/TomoriBot/tree/main/servers/turn)啟動伺服器。預設的VoxTurn需要相容的NVIDIA GPU；僅有CPU的主機或商業用途請選擇Smart Turn。
+
+當`http://127.0.0.1:8023/health`回傳200後，在TomoriBot環境中設定以下變數並重新啟動：
+
+```dotenv
+VOICE_TURN_DETECTOR_BASE_URL=http://127.0.0.1:8023
+```
+
+bot在容器或其他主機執行時，請使用bot可存取的位址。端點會在沒有驗證的情況下接收即時語音，請將它留在私人網路。未設定網址時，通話使用Tomori平常的回合判斷規則。

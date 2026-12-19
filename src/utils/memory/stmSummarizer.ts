@@ -38,6 +38,7 @@ import { buildSlugMap } from "@/utils/text/slugifyLabel";
 import { charsToTokensText, type TokenUsage } from "@/utils/text/tokenEstimate";
 
 export const DEFAULT_STM_REFRESH_CADENCE = 10;
+const SPOKEN_STM_REFRESH_CADENCE_MULTIPLIER = 2;
 
 export const DEFAULT_STM_SUMMARIZER_INSTRUCTIONS = [
   "Maintain short-term memory for an ongoing Discord conversation.",
@@ -56,6 +57,8 @@ interface StmSummarizerRequest {
   triggererUserId: number | undefined;
   lineageId: number;
   enabled: boolean;
+  spoken: boolean;
+  signal?: AbortSignal;
   answeringAttempt: NonNullable<GenerationTurnResult["answeringAttempt"]>;
   history: readonly SimplifiedMessageForContext[];
   fetchedHistoryOldestTimestamp?: number;
@@ -104,7 +107,9 @@ async function summarizeIfDue(request: StmSummarizerRequest): Promise<void> {
 
   const turnsAfterIncrement = await request.ready;
   const config = await shortTermMemoryRepository.getStmConfig(internalServerId);
-  const cadence = config?.refresh_cadence ?? DEFAULT_STM_REFRESH_CADENCE;
+  const cadence =
+    (config?.refresh_cadence ?? DEFAULT_STM_REFRESH_CADENCE) *
+    (request.spoken ? SPOKEN_STM_REFRESH_CADENCE_MULTIPLIER : 1);
   if (turnsAfterIncrement === undefined || turnsAfterIncrement < cadence) return;
   const key = JSON.stringify([
     request.serverId ? "server" : "user",
@@ -118,6 +123,7 @@ async function summarizeIfDue(request: StmSummarizerRequest): Promise<void> {
   try {
     if (!(await resolveConversationCompactionCapability(providerName))) return;
     const categories = await shortTermMemoryRepository.getStmCategories(internalServerId);
+    if (request.signal?.aborted) return;
     const entry = getScopeMemory(request);
     if (!entry || (entry.turnsSinceRefresh ?? 0) < cadence) return;
 
@@ -132,7 +138,11 @@ async function summarizeIfDue(request: StmSummarizerRequest): Promise<void> {
     const previous = slugMap
       ? Object.fromEntries([...slugMap].map(([slug, label]) => [label, snapshot.categories[slug] ?? ""]))
       : (snapshot.summary ?? "");
-    const userPrompt = JSON.stringify({ previousMemory: previous, newMessages: messages });
+    const userPrompt = JSON.stringify({
+      previousMemory: previous,
+      source: request.spoken ? "voice call" : undefined,
+      newMessages: messages,
+    });
 
     const reportUsage = createProviderUsageRecorder(usageContext, modelCodename);
     let hasMeasuredUsage = false;
@@ -195,7 +205,7 @@ async function summarizeIfDue(request: StmSummarizerRequest): Promise<void> {
       return;
     }
     outcome = "discarded";
-    if (!hasStmSnapshot(getScopeMemory(request), snapshot)) return;
+    if (request.signal?.aborted || !hasStmSnapshot(getScopeMemory(request), snapshot)) return;
     outcome = "write_failed";
     const committed = await persistStmSummarization(request, snapshot, content, newestHistoryTimestamp, {
       serverId: internalServerId,

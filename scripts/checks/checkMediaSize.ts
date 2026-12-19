@@ -5,6 +5,7 @@ import {
   listInScopeMedia,
   listOversizedTrackedFiles,
   GATE_PREFIXES,
+  PERSONA_PREFIX,
   REPO_FILE_LIMIT_BYTES,
   SITE_MEDIA_PREFIXES,
 } from "../lib/media";
@@ -12,21 +13,23 @@ import {
 config({ quiet: true });
 
 function reportMediaOffenders(): boolean {
-  const limit = DEFAULT_LIMIT_BYTES;
-  const offenders = listInScopeMedia().filter((file) => file.size > limit);
+  const offenders = listInScopeMedia()
+    .map((file) => ({
+      ...file,
+      limit:
+        file.isPersona && /^[^/]+\/voice\/[^/]+\.flac$/.test(file.path.slice(PERSONA_PREFIX.length))
+          ? REPO_FILE_LIMIT_BYTES
+          : DEFAULT_LIMIT_BYTES,
+    }))
+    .filter((file) => file.size > file.limit);
   if (offenders.length === 0) return true;
 
   offenders.sort((a, b) => Number(b.isPersona) - Number(a.isPersona) || b.size - a.size);
-  console.error(
-    `[check-media-size] ${offenders.length} tracked media file(s) exceed the ${formatBytes(limit)} budget:`,
-  );
-  for (const { path, size, isPersona } of offenders) {
-    const tag = isPersona ? " (Default Persona art — ships to Discord)" : "";
-    console.error(`  - ${path} — ${formatBytes(size)}${tag}`);
+  console.error(`[check-media-size] ${offenders.length} media file(s) exceed their budget:`);
+  for (const { path, size, limit } of offenders) {
+    console.error(`  - ${path} — ${formatBytes(size)} (limit ${formatBytes(limit)})`);
   }
-  console.error(
-    "\n  Run `bun run compress-media` to shrink these in place (lossless re-encode, downscaling oversized art to fit).",
-  );
+  console.error("\n  Run `bun run compress-media` for art, or encode PCM WAV voice references as lossless FLAC.");
   if (offenders.some(({ path }) => SITE_MEDIA_PREFIXES.some((prefix) => path.startsWith(prefix)))) {
     console.error(
       "  compress-media skips docs and landing media: convert those to WebP or MP3, or resize them by hand.",
@@ -59,7 +62,7 @@ function main(): void {
   if (!mediaOk || !repoOk) process.exit(1);
 
   console.log(
-    `[check-media-size] all tracked media under ${formatBytes(DEFAULT_LIMIT_BYTES)} and all tracked files under ${formatBytes(REPO_FILE_LIMIT_BYTES)} OK`,
+    `[check-media-size] scoped media within budget and all tracked files within the ${formatBytes(REPO_FILE_LIMIT_BYTES)} ceiling`,
   );
 }
 

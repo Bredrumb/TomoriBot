@@ -139,15 +139,18 @@ describe("Persona > Voice speech capability loading", () => {
           speech_voice_sample_id: 5,
           voice_source_priority: "clone",
         }),
+        7,
         {
           loadActiveEndpoint: async (_serverId, mode) => (mode === "design" ? designTarget : cloneTarget),
           loadVoiceSamples: async () => samples,
+          hasLiveCredential: async (serverId, userId) => serverId === 42 && userId === 7,
         },
       );
       expect(view.samples.map((sample) => sample.sample_id)).toEqual([5]);
       expect(view.capability.apiStyle).not.toBe("elevenlabs");
       expect(view.effectiveSource).toBe(cloneTarget ? "clone" : designTarget ? "design" : null);
       expect(view.hasTargets).toBe(Boolean(designTarget || cloneTarget));
+      expect(view.liveVoiceAvailable).toBe(true);
     }
   });
 
@@ -164,13 +167,14 @@ describe("Persona > Voice speech capability loading", () => {
     let sampleLoadCalls = 0;
     const dependencies: ConfigPersonaVoiceLoaderDependencies = {
       ...resolverDependencies(endpoint("tts-clone", { supports_instruct: false })),
+      hasLiveCredential: async () => false,
       loadVoiceSamples: async () => {
         sampleLoadCalls += 1;
         return [sample];
       },
     };
 
-    const cloneView = await loadConfigPersonaVoiceView(state(), dependencies);
+    const cloneView = await loadConfigPersonaVoiceView(state(), 7, dependencies);
     expect(cloneView).toMatchObject({
       effectiveSource: null,
       effectiveTarget: null,
@@ -181,8 +185,9 @@ describe("Persona > Voice speech capability loading", () => {
     expect(JSON.stringify(cloneView)).not.toContain("secret.wav");
     expect(sampleLoadCalls).toBe(1);
 
-    const elevenLabsView = await loadConfigPersonaVoiceView(state(), {
+    const elevenLabsView = await loadConfigPersonaVoiceView(state(), 7, {
       ...resolverDependencies(ELEVENLABS_MODEL),
+      hasLiveCredential: async () => false,
       loadVoiceSamples: async () => {
         sampleLoadCalls += 1;
         return [sample];

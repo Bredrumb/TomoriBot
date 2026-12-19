@@ -9,11 +9,7 @@ aiGenerated: true
 
 import { CardGrid, LinkCard } from "@astrojs/starlight/components";
 
-Transcriba mensajes de voz y archivos adjuntos de audio localmente para que TomoriBot pueda entender el audio hablado en el chat sin enviar grabaciones a API en la nube de terceros.
-
-TomoriBot trata la conversión de voz a texto como la capacidad de punto final personalizado `transcription`. Los archivos adjuntos de audio se transcriben en segundo plano y se agregan al contexto de la conversación cuando existe un punto final de transcripción activo.
-
-La publicación de transcripciones visibles está separada. `/config` > Comportamiento > Comportamiento de avisos > `Transcripciones de voz` controla si las transcripciones aparecen en el chat. Cuando están desactivadas (de forma predeterminada), las transcripciones entrantes aún llegan al contexto de la conversación. Los controles de visibilidad de avisos afectan a los avisos de falla por separado.
+Transcribe archivos adjuntos de audio y la entrada del micrófono con un motor local de voz a texto.
 
 ## Motores disponibles
 
@@ -33,10 +29,10 @@ La publicación de transcripciones visibles está separada. `/config` > Comporta
 3. Selecciona el punto final guardado y use su menú desplegable de modelo para agregar el código de modelo informado por el servidor.
 4. Abre `/config` > `Modelos` > `Cambiar modelos` para seleccionar y activar el punto final registrado.
 
+La selección de transcripción es independiente de `TTS (Diseño de voz)` y `TTS (Clon de voz)`. Elige un modelo compatible con el idioma que hablarás. Si el punto de conexión tiene un idioma sugerido, TomoriBot lo envía con el audio. Consulta la guía del motor para verificar su compatibilidad.
+
 ## Flujo de transcripción
 
-Cuando un punto final de transcripción está activo, TomoriBot lee los archivos adjuntos de audio compatibles en segundo plano y agrega la transcripción al contexto del chat. No se necesita asignación de persona.
-
-Utilice `/config` > Motor > Avisos solo si también desea que esas transcripciones se publiquen de manera visible en el chat.
+Prueba el punto de conexión con un archivo adjunto de audio y sigue la [configuración del chat de voz](/features/capabilities/media-generation/tts-and-stt/#talk-in-a-voice-channel) para usar el micrófono. Si `/voice join` informa un error de transcripción, comprueba que el servidor esté listo y que el bot pueda acceder a la URL registrada. Para Docker o un bot alojado por separado, consulta el [acceso de red para puntos de conexión locales](/self-hosting/local-endpoints/proxies-and-remote-access/).
 
 Los usuarios de ElevenLabs deben elegir `Agregar nuevo proveedor` y `ElevenLabs` en `/providers`; su clave selecciona `scribe_v3` cuando aún no hay otro modelo de transcripción.
