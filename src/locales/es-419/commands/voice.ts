@@ -42,8 +42,9 @@ export default {
       whitelist_bot_description: "Permite que otro bot me hable en esta llamada (Predeterminado o Mínimo)",
       invalid_peer: "Elige otra cuenta de bot para `whitelist_bot`.",
       group_notice:
-        "Di mi nombre para llamar mi atención en el grupo. Puedes seguir hablando sin repetirlo. Si estamos a solas, te responderé con normalidad.",
-      solo_notice: "Puedes hablarme directamente. Si alguien más se une, di mi nombre para llamar mi atención.",
+        "Puedes hablarme sin decir mi nombre. Dilo para llamar mi atención. Decidir si respondo puede consumir créditos de texto aunque me quede en silencio.",
+      solo_notice:
+        "Háblame con naturalidad. Si se une alguien más, decir mi nombre me ayuda a saber que me hablas a mí.",
       live_turn_options: "Elige Predeterminado o Mínimo para usar `whitelist_bot`.",
       move_forbidden: `Únete a la llamada o pide a un moderador que la mueva.`,
       caller_permissions: `Pide a un moderador Ver canal, Conectar y Hablar, y que quite cualquier silencio impuesto por el servidor.`,
@@ -248,7 +249,7 @@ export default {
       early_batch_summary:
         "La transcripción por lotes se adelantó en {started} segmentos. La persona volvió a hablar en {discarded} de ellos.",
       group_summary:
-        "En el grupo hubo {direct} solicitudes directas, {followup} continuaciones, {peer} turnos de bots, {listen} turnos que escuché y {quiet} pausas. El modelo decidió omitir {declined} respuestas. La cola descartó {dropped} turnos.",
+        "En el grupo hubo {direct} solicitudes directas, {followup} continuaciones, {undirected} intervenciones sin destinatario claro, {peer} turnos de bots, {listen} turnos que escuché y {quiet} pausas. El modelo decidió omitir {declined} respuestas. La cola descartó {dropped} turnos.",
       backchannel_summary:
         "Señales de escucha · {requests} solicitudes de clips, {kept} clips conservados, {played} reproducidos, {late} omitidos por llegar tarde.",
       turn_model_summary: `Entre los turnos mostrados, el detector cambió **{complete}** esperas neutrales a completas y **{incomplete}** a incompletas.`,

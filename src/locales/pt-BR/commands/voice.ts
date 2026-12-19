@@ -42,8 +42,9 @@ export default {
       whitelist_bot_description: "Permita que outro bot fale comigo nesta chamada (Padrão ou Mínimo)",
       invalid_peer: "Escolha outra conta de bot para `whitelist_bot`.",
       group_notice:
-        "Em grupo, diga meu nome para chamar minha atenção. Depois, pode continuar sem repetir meu nome. Quando estivermos a sós, vou responder normalmente.",
-      solo_notice: "Pode falar comigo diretamente. Se alguém entrar, diga meu nome para chamar minha atenção.",
+        "Pode falar comigo sem dizer meu nome. Diga meu nome para chamar minha atenção. Decidir se vou responder pode consumir créditos de texto mesmo quando fico em silêncio.",
+      solo_notice:
+        "Fale comigo à vontade. Se mais alguém entrar, dizer meu nome me ajuda a saber que você está falando comigo.",
       live_turn_options: "Escolha Padrão ou Mínimo para usar `whitelist_bot`.",
       move_forbidden: `Entre na chamada ou peça à moderação para movê-la.`,
       caller_permissions: `Peça à moderação Ver canal, Conectar e Falar e a remoção de qualquer silenciamento de servidor.`,
@@ -234,7 +235,7 @@ export default {
       early_batch_summary:
         "A transcrição em lote começou mais cedo em {started} trechos. A pessoa voltou a falar em {discarded} deles.",
       group_summary:
-        "Nos turnos em grupo, houve {direct} pedidos diretos, {followup} continuações, {peer} turnos de outro bot, {listen} turnos de conversa paralela e {quiet} pausas. O modelo optou por não responder {declined} vezes. A fila descartou {dropped} turnos.",
+        "Nos turnos em grupo, houve {direct} pedidos diretos, {followup} continuações, {undirected} falas sem destinatário claro, {peer} turnos de outro bot, {listen} turnos de conversa paralela e {quiet} pausas. O modelo optou por não responder {declined} vezes. A fila descartou {dropped} turnos.",
       backchannel_summary: `Retorno de escuta · {requests} solicitações de clipe, {kept} clipes mantidos, {played} reproduzidos, {late} ignorados por atraso.`,
       turn_model_summary: `Entre os turnos exibidos, o detector de turno mudou **{complete}** esperas neutras para completas e **{incomplete}** para incompletas.`,
       stt_socket_time: `Os sockets STT ficaram abertos por um total de {time} ms.`,

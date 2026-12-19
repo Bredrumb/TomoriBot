@@ -398,7 +398,7 @@ export function createSpokenReplyPlayback(
   let replay: { clause: PlaybackClause; next: number } | undefined;
   let pending = "";
   let deliveryDirection: string | undefined;
-  let listening = false;
+  let sawListen = false;
   const filterSpokenText = createSpokenTextFilter(
     speakerNames,
     (direction) => {
@@ -407,10 +407,7 @@ export function createSpokenReplyPlayback(
     expression.irodoriV5,
     onListen &&
       (() => {
-        if (!speechChars && !pending.trim()) {
-          listening = true;
-          onListen();
-        }
+        sawListen = true;
       }),
   );
   let inputClosed = false;
@@ -566,7 +563,6 @@ export function createSpokenReplyPlayback(
   const push = (chunk: string, final = false): string => {
     if (inputClosed || signal.aborted) return "";
     const visible = filterSpokenText(chunk, final);
-    if (listening) return "";
     pending += visible;
     for (;;) {
       const cut = takeClause(pending, speechChars === 0, expression.irodoriV5);
@@ -577,6 +573,13 @@ export function createSpokenReplyPlayback(
     if (final && pending) {
       queueClause(pending);
       pending = "";
+    }
+    if (sawListen && !speechChars) {
+      if (final) {
+        sawListen = false;
+        onListen?.();
+      }
+      if (!pending.trim() && !visible.trim()) return "";
     }
     return spokenCaptionText(visible, expression);
   };

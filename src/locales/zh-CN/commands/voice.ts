@@ -39,8 +39,9 @@ export default {
       nudges_notice: "停顿时我可能会主动开启话题，这可能消耗文本和语音额度。要关闭搭话，请用`nudges:false`重新加入。",
       whitelist_bot_description: "允许另一个bot在本次通话中和我说话（默认或精简模式）",
       invalid_peer: "请为`whitelist_bot`选择另一个bot账号。",
-      group_notice: "多人通话时叫我的名字，我就会回应。接着问时可以省略名字。只有我们两个人时，我会照常回答。",
-      solo_notice: "你可以直接和我说话。如果有其他人加入，请叫我的名字，我就会回应。",
+      group_notice:
+        "不用叫我的名字也可以跟我说话。想引起我的注意时，可以叫我的名字。即使我没出声，判断是否要回复也可能消耗文本额度。",
+      solo_notice: "你可以直接跟我说话。如果有人加入，叫我的名字能让我知道你在跟我说话。",
       live_turn_options: "使用`whitelist_bot`时请选择默认或精简模式。",
       move_forbidden: "请加入通话或请管理员移动通话。",
       caller_permissions: "请管理员为你授予查看频道、连接和发言权限，并解除服务器静音。",
@@ -245,7 +246,7 @@ export default {
       speculative_summary: "**{hold}等待** · 已开始 {started} 次回复尝试，提交前丢弃 {discarded} 次。",
       early_batch_summary: "有 {started} 个片段提前开始批量转写，其中有 {discarded} 个片段的说话者随后继续发言。",
       group_summary:
-        "多人通话中有 {direct} 次直接提问、{followup} 次追问、{peer} 轮bot发言、{listen} 轮旁听和 {quiet} 次停顿。模型有 {declined} 次选择不回复，队列丢弃了 {dropped} 轮发言。",
+        "多人通话中有 {direct} 次直接提问、{followup} 次追问、{undirected} 次没有明确对象的发言、{peer} 轮bot发言、{listen} 轮旁听和 {quiet} 次停顿。模型有 {declined} 次选择不回复，队列丢弃了 {dropped} 轮发言。",
       backchannel_summary:
         "听众反馈 · 请求 {requests} 段音频，保留 {kept} 段，播放 {played} 段，因过迟跳过 {late} 段。",
       turn_model_summary:

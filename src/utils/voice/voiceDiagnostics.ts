@@ -141,7 +141,16 @@ export class VoiceRoomDiagnostics {
   private readonly earlyBatch = { started: 0, discarded: 0 };
   private readonly speculative = new Map<TurnHoldClass, { started: number; discarded: number }>();
   private readonly sttSockets = new Set<{ openedAt: number }>();
-  private readonly group = { direct: 0, followup: 0, peer: 0, listen: 0, quiet: 0, declined: 0, dropped: 0 };
+  private readonly group = {
+    direct: 0,
+    followup: 0,
+    undirected: 0,
+    peer: 0,
+    listen: 0,
+    quiet: 0,
+    declined: 0,
+    dropped: 0,
+  };
   private clipsPlayed = 0;
   private clipsLate = 0;
   private readonly reminders = { spoken: 0, fallback: 0, checkUp: 0, answered: 0, abandoned: 0 };

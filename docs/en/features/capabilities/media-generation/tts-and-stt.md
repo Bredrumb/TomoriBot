@@ -92,11 +92,14 @@ when you start the call.
 When you're alone with TomoriBot, talk without a wake word. She may start answering during a
 brief pause. If you need more time, say "hold on" or "ちょっと待って".
 
-In a group, say the persona's name at the start or end of your question. Try "Mirri, what do you
-think?" or "ミリちゃん、どう思う？" You can follow up for about six seconds after her reply, or
-eight if she asked you a question. Say her name again if she misses a follow-up or you want her to
-use a tool. She can use side conversations as context during the call, even when she stays quiet.
-Muted listeners count toward the group. Deafened listeners don't.
+In a group, you can talk without saying the persona's name. She uses the conversation to decide
+when to answer. If several people are on the call, she's more likely to stay quiet when she's
+unsure. She can use side conversations as context. Deciding whether to answer can use text credits
+even when she stays quiet. Muted listeners count toward the group. Deafened listeners don't.
+
+To get her attention or ask her to use a tool in Default mode, say her name at the start or end
+of your question. Try "Mirri, what do you think?" or "ミリちゃん、どう思う？" She treats your next
+turn as a follow-up for about six seconds after her reply, or eight if she asked you a question.
 
 In Default and Minimal calls, the persona may start a topic during a pause. Anyone can answer
 right away without saying her name. She waits longer in groups and as the call goes on. After
@@ -116,8 +119,12 @@ While she's busy, the newest eligible request waits. Channel rules and server bl
 
 To invite two TomoriBot accounts, run `/voice join` on each one and select the other account
 in `whitelist_bot`. Choose `Default` or `Minimal`. Give them distinct names so you can address
-one at a time. Each can answer the other up to four times before waiting for you. They may
-react briefly while the other speaks. Say "guys, stop" or "二人とも待って" to pause the exchange.
+one at a time. If you're the only person, the bots can answer you even when you leave out their
+names. They take turns leading new open questions. You can ask a follow-up or name the bot
+you want to hear from. Each can answer the other up to four times before waiting for you.
+A bot that has been listening for two turns may jump in with a short reply. If you speak over
+it, it can keep talking for up to three seconds while it listens to you.
+Say "guys, stop" or "二人とも待って" to pause the exchange.
 Call one by name to ask a question or say "go on" to let them continue. The bots decide
 independently, so they can still talk over each other or miss a cue.
 

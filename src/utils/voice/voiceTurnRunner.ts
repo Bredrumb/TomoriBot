@@ -103,6 +103,7 @@ const EARLY_REPLY_HOLD_MS = 450;
 const EARLY_REPLY_CHANCE = 0.2;
 const EARLY_REPLY_SPACING_TURNS = 2;
 const OVERLAP_PAUSE_MS = 600;
+const INTERJECTION_WINDOW_MS = 3_000;
 const MEMBERSHIP_REPLY_DELAY_MS = 1_000;
 const OPENING_GRACE_MS = 1_000;
 const INTERRUPTION_BACKCHANNEL_CHANCE = 0.25;
@@ -197,6 +198,7 @@ interface SegmentCapture {
 
 interface RunningVoiceReply {
   turns: ReplyTurn[];
+  interjection: boolean;
   controller: AbortController;
   commit: PromiseWithResolvers<number | undefined>;
   committedAt?: number;
@@ -345,6 +347,17 @@ export function attachVoiceTurnRunner(
     active.commit.resolve(active.committedAt);
   }
 
+  function protectsInterjection(reply: RunningVoiceReply): boolean {
+    if (
+      !reply.interjection ||
+      reply.committedAt === undefined ||
+      reply.playbackEnded ||
+      reply.controller.signal.aborted
+    )
+      return false;
+    return performance.now() - (reply.playback?.firstReplyPacketAt ?? reply.committedAt) < INTERJECTION_WINDOW_MS;
+  }
+
   function discardHeldReply(active: RunningVoiceReply): void {
     active.controller.abort();
     for (const turn of active.turns) {
@@ -397,6 +410,7 @@ export function attachVoiceTurnRunner(
     const canSpeculate = (turn: MicrophoneTurn) =>
       turn.address !== "listen" &&
       turn.address !== "quiet" &&
+      turn.address !== "undirected" &&
       turn.deadline !== undefined &&
       !turn.pending &&
       !session.endpointer.hasActiveSegment(turn.userId);
@@ -465,6 +479,13 @@ export function attachVoiceTurnRunner(
     requestSignal?.addEventListener("abort", onRequestAbort, { once: true });
     const active: RunningVoiceReply = {
       turns,
+      interjection:
+        turns.length === 1 &&
+        first.kind === "mic" &&
+        conversation.group &&
+        (first.address === "peer" || (first.address === "undirected" && !conversation.peerLeads)) &&
+        session.history.at(-1)?.authorType === "user" &&
+        session.history.at(-2)?.authorType === "user",
       controller,
       commit: Promise.withResolvers<number | undefined>(),
       playbackEnded: false,
@@ -491,7 +512,7 @@ export function attachVoiceTurnRunner(
           conversation,
           arrivals,
           departureIds: leaves.map(([id]) => id),
-          canStart: () => !hasSegmentsToSettle(),
+          canStart: () => protectsInterjection(active) || !hasSegmentsToSettle(),
           waitForOverlap: () => waitForSegments(signal, () => active.overlaps.size > 0),
         });
         if (!unprompted && !textSource && active.playback?.firstPacketAt === undefined) {
@@ -677,7 +698,8 @@ export function attachVoiceTurnRunner(
     dropWaiting((turn) => turn.userId === peer);
     const pending = openTurns.get(peer);
     if (pending) pending.address = "listen";
-    if (running?.turns.some((turn) => turn.userId === peer)) running.controller.abort();
+    if (running?.turns.some((turn) => turn.userId === peer) && !protectsInterjection(running))
+      running.controller.abort();
   }
 
   function yieldToConversation(turn: MicrophoneTurn): void {
@@ -687,7 +709,12 @@ export function attachVoiceTurnRunner(
       newcomers.clear();
       departures.clear();
     }
-    if (quiet || running?.turns.every((other) => other.kind === "mic" && other.inputAt <= turn.inputAt)) {
+    if (
+      quiet ||
+      (running &&
+        !protectsInterjection(running) &&
+        running.turns.every((other) => other.kind === "mic" && other.inputAt <= turn.inputAt))
+    ) {
       running?.controller.abort();
     }
     for (const other of openTurns.values()) {
@@ -812,7 +839,10 @@ export function attachVoiceTurnRunner(
 
   function turnForSegment(userId: string, inputAt: number): MicrophoneTurn {
     const unheard =
-      running && running.playback?.firstPacketAt === undefined && !running.controller.signal.aborted
+      running &&
+      running.playback?.firstPacketAt === undefined &&
+      !running.controller.signal.aborted &&
+      !protectsInterjection(running)
         ? running.turns
         : [];
     const sameSpeaker = (turn: ReplyTurn): turn is MicrophoneTurn => turn.kind === "mic" && turn.userId === userId;
@@ -842,6 +872,7 @@ export function attachVoiceTurnRunner(
     const graceTurn =
       (speaker?.kind === "mic" || (speaker?.kind === "typed" && !speaker.textSource)) &&
       speaker.userId === userId &&
+      !protectsInterjection(reply) &&
       inputAt - firstPacketAt < OPENING_GRACE_MS
         ? speaker
         : undefined;
@@ -1023,9 +1054,9 @@ export function attachVoiceTurnRunner(
       .then((allowed) => {
         if (!allowed) return;
         const reply = overlap.reply;
-        if (reply.controller.signal.aborted || !reply.overlaps.has(overlap)) return;
+        if (reply.controller.signal.aborted || !reply.overlaps.has(overlap) || protectsInterjection(reply)) return;
         if (userId === session.room.peerBotId) {
-          if (session.client.user && session.client.user.id > userId) reply.controller.abort();
+          if (conversation.peerLeads) reply.controller.abort();
           return;
         }
         if (reply.pausedAt === undefined && session.player.pause(true)) reply.pausedAt = performance.now();
@@ -1117,7 +1148,7 @@ export function attachVoiceTurnRunner(
     ) => {
       if (input !== latestSpeechInput || backchannelSettled || turn.address === "listen" || turn.address === "quiet")
         return;
-      if (conversation.group && !turn.address) return;
+      if (turn.address === "undirected" || (conversation.group && !turn.address)) return;
       cancelBackchannel();
       if ((holdClass !== "incomplete" && holdClass !== "wait") || !transcript) return;
       if (turn.interruptionBackchannelPending) {
@@ -1321,6 +1352,7 @@ export function attachVoiceTurnRunner(
           segment.durationMs < OVERLAP_PAUSE_MS;
         if (
           interrupted &&
+          (turn.address === "quiet" || overlapClass === "stop" || !protectsInterjection(interrupted)) &&
           !interrupted.controller.signal.aborted &&
           interrupted.playback &&
           !waitForSpeaker &&
@@ -1426,7 +1458,12 @@ export function attachVoiceTurnRunner(
         }
 
         if (listening) return;
-        if (running && running.playback?.firstPacketAt === undefined && !running.controller.signal.aborted) {
+        if (
+          running &&
+          running.playback?.firstPacketAt === undefined &&
+          !running.controller.signal.aborted &&
+          !protectsInterjection(running)
+        ) {
           if (
             turn.address !== "solo" &&
             !running.turns.includes(turn) &&
@@ -1976,8 +2013,11 @@ async function processVoiceReply(
   const reminder = turn.kind === "reminder" ? turn.request.reminder : undefined;
   const relay = turn.kind === "relay" ? turn.request : undefined;
   const unprompted = !hasSpeakerInput(turn);
+  const undirected = turn.kind === "mic" && turn.address === "undirected";
   const optionalReply =
-    turn.kind === "mic" && (turn.address === "followup" || turn.address === "peer") && prepared.length === 1;
+    undirected ||
+    (turn.kind === "mic" && (turn.address === "followup" || turn.address === "peer") && prepared.length === 1);
+  const shareFloor = optionalReply && turn.userId !== room.peerBotId && conversation.peer;
   const canUseTools = !unprompted && !room.minimal && !optionalReply && turn.userId !== room.peerBotId;
   if (unprompted) {
     active.turns = [turn];
@@ -2406,15 +2446,32 @@ async function processVoiceReply(
         {
           ...systemContextItem([
             spokenExpressionPrompt(expression),
-            conversation.group && !unprompted
-              ? "Keep group replies to one or two short sentences. Speak to the people you are answering."
-              : "",
+            active.interjection
+              ? "You've been listening for a while. Jump in with one short sentence if you have a point to add. Let the speaker finish if you don't."
+              : conversation.group && !unprompted
+                ? "Keep group replies to one or two short sentences. Speak to the people you are answering."
+                : "",
             inputs.length > 1 ? "Answer the speakers together. Use their names when switching between them." : "",
             turn.userId === room.peerBotId
-              ? "You are talking with another participant in the room. React to their last point in character. Vary your pace and let the conversation end naturally."
+              ? Math.random() < PEER_REACTION_CHANCE
+                ? "React to the other participant in character. If it fits, tease them gently or offer a quick opinion of your own."
+                : "Respond to the other participant's last point in character. Let the conversation end naturally."
               : "",
             optionalReply
-              ? "If this is side talk, a closing, or you have nothing to add, output only <listen>. Otherwise start speaking directly. For example, listen when two other people discuss their plans. Answer a follow-up about your last point."
+              ? shareFloor
+                ? "Start speaking directly. If you have nothing to add, output only <listen>."
+                : "Output only <listen> for side talk, a passing mention, a closing or an unfinished thought, or if you have nothing to add. Otherwise start speaking directly."
+              : "",
+            turn.kind === "mic" && turn.address === "followup"
+              ? "You just spoke to this person. Answer a follow-up about your last point."
+              : "",
+            undirected && voiceHumanListeners(session).length > 1
+              ? "Several people are on the call. Default to <listen> unless the speaker clearly wants your input or invites the whole room to answer."
+              : "",
+            shareFloor
+              ? conversation.peerLeads
+                ? "Give the other participant room to answer new open questions. Speak up for follow-ups to your point or when addressed, even if your name was misheard."
+                : "Take the lead on new open questions and share your perspective, even if your name was missing or misheard. Leave follow-ups to the person being asked."
               : "",
             cutOff === "" ? "You were cut off before a complete word was heard." : "",
           ]),

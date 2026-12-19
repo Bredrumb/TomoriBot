@@ -42,8 +42,9 @@ export default {
       whitelist_bot_description: "この通話で別のボット1体が私に話しかけることを許可（デフォルトまたは最小）",
       invalid_peer: "`whitelist_bot`には、私以外のボットアカウントを選んでください。",
       group_notice:
-        "グループ通話で私に話しかけるときは名前を呼んでください。話の続きを伝えるときは名前を省けます。2人だけならそのまま話しかけてください。",
-      solo_notice: "そのまま私に話しかけてください。ほかの人が参加したら、私の名前を呼んでください。",
+        "名前を呼ばなくても話しかけられます。私に答えてほしいときは名前を呼んでください。返事をしないときも、応答するかどうかの判断にテキスト生成のクレジットを使うことがあります。",
+      solo_notice:
+        "そのまま私に話しかけてください。ほかの人が参加したら、名前を呼んでもらえると私への呼びかけだとわかります。",
       live_turn_options: "`whitelist_bot`を使うには、デフォルトか最小モードを選んでください。",
       move_forbidden: `通話に参加するか、モデレーターに移動を依頼してください。`,
       caller_permissions: `モデレーターに「チャンネルを見る」「接続」「発言」の権限とサーバーミュートの解除を依頼してください。`,
@@ -229,7 +230,7 @@ export default {
       early_batch_summary:
         "バッチ文字起こしを早めに開始した区間は{started}件で、そのうち{discarded}件で話者が発話を再開しました。",
       group_summary:
-        "グループ通話での直接の呼びかけは{direct}件、続けての発言は{followup}件、ほかのボットの発言は{peer}件、聞き取った会話は{listen}件、会話の途切れは{quiet}件でした。モデルが応答を見送ったのは{declined}件、キューから削除されたのは{dropped}件でした。",
+        "グループ通話での直接の呼びかけは{direct}件、続けての発言は{followup}件、誰に向けたか不明な発言は{undirected}件、ほかのボットの発言は{peer}件、聞き取った会話は{listen}件、会話の途切れは{quiet}件でした。モデルが応答を見送ったのは{declined}件、キューから削除されたのは{dropped}件でした。",
       backchannel_summary: `相づち：クリップの要求{requests}件、保持{kept}件、再生{played}件、遅延によるスキップ{late}件。`,
       turn_model_summary: `表示したターンのうち、ターン検出器は中立の待機を完了に**{complete}**件、未完了に**{incomplete}**件変更しました。`,
       stt_socket_time: `STTソケットの接続時間は合計{time} msでした。`,

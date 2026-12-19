@@ -43,8 +43,9 @@ export default {
         "通話安靜時，我可能會主動開話題。這可能會用到文字和語音額度。若要關閉，請用`nudges:false`重新加入。",
       whitelist_bot_description: "允許另一個機器人在這場通話中跟我說話（預設或精簡模式）",
       invalid_peer: "請為`whitelist_bot`選擇另一個機器人帳號。",
-      group_notice: "多人通話時，叫我的名字就能引起我的注意，接著追問時可以省略。只有你和我時，我會照常回覆。",
-      solo_notice: "你可以直接跟我說話。如果有人加入，叫我的名字就能引起我的注意。",
+      group_notice:
+        "不用叫我的名字也可以跟我說話。想引起我的注意時，可以叫我的名字。即使我沒出聲，判斷是否要回話也可能用到文字額度。",
+      solo_notice: "你可以直接跟我說話。如果有人加入，叫我的名字能讓我知道你在跟我說話。",
       live_turn_options: "若要使用`whitelist_bot`，請選擇預設或精簡模式。",
       move_forbidden: "請加入通話，或請管理員協助移動。",
       caller_permissions: "請管理員給你「查看頻道」、「連線」和「說話」權限，並解除伺服器靜音。",
@@ -274,7 +275,7 @@ export default {
       speculative_summary: "**{hold}等待** · 開始{started}次回覆嘗試，提交前捨棄{discarded}次。",
       early_batch_summary: "有 {started} 個片段提前開始批次轉錄，其中有 {discarded} 個片段的說話者隨後繼續發言。",
       group_summary:
-        "多人通話回合包含直接提問{direct}次、追問{followup}次、其他機器人發言{peer}次、旁聽發言{listen}次及停頓{quiet}次。模型略過{declined}次回覆，佇列捨棄{dropped}個回合。",
+        "多人通話回合包含直接提問{direct}次、追問{followup}次、對象不明的發言{undirected}次、其他機器人發言{peer}次、旁聽發言{listen}次及停頓{quiet}次。模型略過{declined}次回覆，佇列捨棄{dropped}個回合。",
       backchannel_summary: "聆聽回饋 · 請求{requests}個音訊片段，保留{kept}個，播放{played}個，因太晚而略過{late}個。",
       turn_model_summary:
         "在顯示的回合中，回合偵測器將**{complete}**次中性等待改為完整，將**{incomplete}**次改為未完成。",

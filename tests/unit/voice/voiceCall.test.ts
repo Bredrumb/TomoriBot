@@ -1598,9 +1598,9 @@ test.each([
   expect(generate).not.toHaveBeenCalled();
 });
 
-test("a voice nudge can choose silence without audio, a retry, or invented dialogue", async () => {
+test("a silence nudge omits <listen> and ignores an unsolicited marker without retrying", async () => {
   const clock = nudgeClock();
-  const { session, stream, transport, caption } = await textInCallFixture();
+  const { session, stream, transport, caption, promptText } = await textInCallFixture();
   clock.advance(1000);
   await waitForVoiceTurn(session);
   const history = [...session.history];
@@ -1616,6 +1616,7 @@ test("a voice nudge can choose silence without audio, a retry, or invented dialo
   clock.advance(60 * MINUTE_MS);
   await waitForVoiceTurn(session);
   expect(stream).toHaveBeenCalledTimes(1);
+  expect(promptText()).not.toContain("<listen>");
   expect(transport).not.toHaveBeenCalled();
   expect(caption).not.toHaveBeenCalled();
   expect(session.history).toEqual(history);
@@ -1665,6 +1666,7 @@ test.each([
   await speak(request);
   generate.mockClear();
   await speak("Neri, have you finished?");
+  await speak("Has anyone seen my keys?");
   clock.advance(GROUP_PAUSE_MS);
   await waitForVoiceTurn(f.session);
   expect(generate).not.toHaveBeenCalled();
@@ -5762,7 +5764,7 @@ test("the personal memory setting prevents post-call personal reads and writes",
 test.each([
   "default",
   "minimal",
-] as const)("group follow-ups can stay silent without publishing or retrying in %s", async (mode) => {
+] as const)("unnamed group speech and follow-ups can stay silent without publishing or retrying in %s", async (mode) => {
   const f = await textInCallFixture({ mode });
   const { session, speaker, second, transport, stream, caption } = f;
   const clock = turnHoldClock(1000);
@@ -5782,29 +5784,42 @@ test.each([
   expect(stream).toHaveBeenCalledTimes(1);
   expect(session.history.at(-1)?.authorType).toBe("persona");
   expect(f.promptText()).toContain(aside);
+  expect(f.promptText()).not.toContain("<listen>");
   session.memoryTranscript.take();
   caption.mockClear();
   transport.mockClear();
-  await say(second.id, "Where were we?");
-  expect(stream).toHaveBeenCalledTimes(1);
-  const followUp = "What time was it?";
+  const decline = async (userId: string, text: string) => {
+    stream.mockClear().mockImplementationOnce(async (...args) => {
+      const spoken = args[10]?.spokenTurn;
+      expect(spoken?.textTap("Mirri: <li")).toBe("");
+      expect(spoken?.textTap("sten>")).toBe("");
+      expect(spoken?.textTap("", true)).toBe("");
+      return { status: "completed", accumulatedText: "" };
+    });
+    await say(userId, text);
+    expect(stream).toHaveBeenCalledTimes(1);
+    expect(stream.mock.calls[0]?.[10]?.spokenTurn?.toolNames).toEqual([]);
+    expect(f.promptText()).toContain("<listen>");
+    expect(session.history.at(-1)).toMatchObject({ authorType: "user", content: text });
+    expect(session.memoryTranscript.take()).toHaveLength(0);
+    expect(caption).not.toHaveBeenCalled();
+  };
+  await decline(second.id, "Where were we?");
+  clock.advance(4_000);
+  await decline(speaker.id, "What time was it?");
+  expect(transport.mock.calls.every(([url]) => String(url).endsWith("/transcriptions"))).toBe(true);
+  const reply = "え、わたしがお姉さん？";
   stream.mockImplementationOnce(async (...args) => {
     const spoken = args[10]?.spokenTurn;
-    expect(spoken?.toolNames).toEqual([]);
-    expect(spoken?.textTap("Mirri: <li")).toBe("");
-    expect(spoken?.textTap("sten>")).toBe("");
-    expect(spoken?.textTap("", true)).toBe("");
-    return { status: "completed", accumulatedText: "" };
+    const accumulatedText = ["<li", "sten>", "\n", reply].map((chunk) => spoken?.textTap(chunk)).join("");
+    spoken?.textTap("", true);
+    expect(accumulatedText.trim()).toBe(reply);
+    return { status: "completed", accumulatedText };
   });
-  clock.advance(4_000);
-  await say(speaker.id, followUp);
-  expect(stream).toHaveBeenCalledTimes(2);
-  expect(session.history.at(-1)).toMatchObject({ authorType: "user", content: followUp });
-  expect(session.memoryTranscript.take()).toHaveLength(0);
-  expect(caption).not.toHaveBeenCalled();
-  expect(transport.mock.calls.every(([url]) => String(url).endsWith("/transcriptions"))).toBe(true);
   await say(speaker.id, "And then?");
   expect(stream).toHaveBeenCalledTimes(2);
+  expect(session.history.at(-1)).toMatchObject({ authorType: "persona", content: reply });
+  expect(f.hasSpeechPackets()).toBe(true);
 });
 
 test("group addresses use spoken spellings, honorifics and the joined transcript without changing text triggers", async () => {
@@ -5825,20 +5840,29 @@ test("group addresses use spoken spellings, honorifics and the joined transcript
     await session.onSegment?.({ userId: speaker.id, ...voiceSegmentAudio() });
     await waitForVoiceTurn(session);
   };
-  for (const text of [
+  await speak("Neri, have you met Mirri?");
+  expect(generate).not.toHaveBeenCalled();
+  const mentions = [
     "Where did Mirri go?",
-    "Neri, have you met Mirri?",
     "ミリの話を聞いた？",
     "Miriam?",
     "Should we continue the game?",
     "She told everyone about lunch.",
-  ])
-    await speak(text);
+  ];
+  for (const text of mentions) await speak(text);
   clock.advance(700);
-  expect(generate).not.toHaveBeenCalled();
+  await waitForVoiceTurn(session);
+  expect(generate.mock.calls.map(([input]) => input.message.content)).toEqual(mentions);
+  for (const [input] of generate.mock.calls) {
+    expect(input.manualStreamingContextOverrides?.spokenTurn?.finishListening).toBeDefined();
+  }
+  generate.mockClear();
   const calls = ["みりちゃん、聞こえる？", "美里さん、どう思う？", "Hey Miri, are you there?", "Can you check, Mirri?"];
   for (const text of calls) await speak(text);
   expect(generate.mock.calls.map(([input]) => input.message.content)).toEqual(calls);
+  for (const [input] of generate.mock.calls) {
+    expect(input.manualStreamingContextOverrides?.spokenTurn?.finishListening).toBeUndefined();
+  }
   expect(f.persona.trigger_words).toEqual([]);
   await speak("I was wondering if");
   clock.advance(250);
@@ -5849,8 +5873,56 @@ test("group addresses use spoken spellings, honorifics and the joined transcript
   expect(generate.mock.calls.at(-1)?.[0].message.content).toBe("Are you there?");
 });
 
-test("an invited bot gets a bounded exchange, yields to a human and waits through the other bot's answer", async () => {
+test("one human and a selected bot can resume after the peer limit without a name or a nudge", async () => {
   const peer = { id: "444444444444444445", bot: true };
+  const f = await joinFromTextChannel({ peer, nudges: false, mode: "minimal" });
+  const clock = turnHoldClock(1000);
+  spyOn(userCache, "getCachedUserRow").mockResolvedValue(null);
+  const generate = spyOn(chat, "tomoriChat").mockImplementation(async (input) => {
+    const spoken = input.manualStreamingContextOverrides?.spokenTurn;
+    spoken?.textTap("It was the cloud.", true);
+    return "run";
+  });
+  const say = async (userId: string, text: string) => {
+    f.transport.mockResolvedValueOnce(Response.json({ text }));
+    await f.session.onSegment?.({ userId, ...voiceSegmentAudio() });
+    await waitForVoiceTurn(f.session);
+    clock.advance(10_000);
+  };
+  f.transport.mockResolvedValueOnce(Response.json({ text: "Give me a second." }));
+  await f.session.onSegment?.({ userId: f.speaker.id, ...voiceSegmentAudio() });
+  clock.advance(10_000);
+  await waitForVoiceTurn(f.session);
+  await f.addSpeaker(peer.id, "Neri", { bot: true });
+  generate.mockClear();
+  for (let i = 0; i < 5; i++) await say(peer.id, "Who do you blame?");
+  expect(generate).toHaveBeenCalledTimes(4);
+  generate.mockClear();
+  const question = "ミリーちゃんの気分はどう？";
+  await say(f.speaker.id, question);
+  const request = generate.mock.calls[0]?.[0];
+  expect(request?.message.content).toBe(question);
+  expect(request?.manualStreamingContextOverrides?.spokenTurn?.finishListening).toBeDefined();
+  expect(f.session.history.at(-1)?.authorType).toBe("persona");
+  await say(peer.id, "Why me?");
+  expect(generate).toHaveBeenCalledTimes(2);
+  const instruction = () =>
+    generate.mock.calls
+      .at(-1)?.[0]
+      .injectedContextItems?.find((item) => item.metadataTag === ContextItemTag.SPOKEN_REPLY_INSTRUCTION)?.parts;
+  await say(f.speaker.id, "Whose fault is it?");
+  expect(generate.mock.calls.at(-1)?.[0].message.author.id).toBe(f.speaker.id);
+  const withPeer = instruction();
+  const other = await f.addSpeaker("444444444444444446", "Jade");
+  await say(f.speaker.id, "Whose fault is it?");
+  expect(instruction()).not.toEqual(withPeer);
+  await f.moveSpeaker(other, null);
+  await say(f.speaker.id, "Whose fault is it?");
+  expect(instruction()).toEqual(withPeer);
+});
+
+test("an invited bot gets a bounded exchange, yields to a human and waits through the other bot's answer", async () => {
+  const peer = { id: "444444444444444450", bot: true };
   const f = await joinFromTextChannel({ peer });
   const { session, speaker, transport } = f;
   await f.addSpeaker(peer.id, "Neri", { bot: true });
@@ -5879,20 +5951,27 @@ test("an invited bot gets a bounded exchange, yields to a human and waits throug
   await say(speaker.id, "Guys, stop talking.");
   await say(peer.id, "Mirri, one last thing?");
   expect(generate).toHaveBeenCalledTimes(6);
+  await say(speaker.id, "続けて？");
+  expect(generate).toHaveBeenCalledTimes(7);
+  await say(speaker.id, "2人とも待って。");
   await f.say(speaker.user, "Go on.");
   await waitForVoiceTurn(session);
   await say(peer.id, "Mirri, how about now?");
-  expect(generate).toHaveBeenCalledTimes(8);
+  expect(generate).toHaveBeenCalledTimes(9);
 });
 
 test("a group question extends only its speaker's follow-up and a closing ends it", async () => {
   const peer = { id: "444444444444444446", bot: true };
-  const f = await joinFromTextChannel({ peer });
+  const f = await joinFromTextChannel({ peer, diagnostics: true });
+  const diagnostics = f.session.room.diagnostics;
+  if (!diagnostics) throw new Error("Expected voice diagnostics");
+  const group = spyOn(diagnostics, "recordGroupTurn");
   const clock = turnHoldClock(1000);
   const other = await f.addSpeaker("444444444444444445", "Neri");
   spyOn(userCache, "getCachedUserRow").mockResolvedValue(createUserRow());
   let reply = "Will you be there?";
-  const generate = spyOn(chat, "tomoriChat").mockImplementation(async (input) => {
+  spyOn(chat, "tomoriChat").mockImplementation(async (input) => {
+    if (input.message.author.id === other.id) return "run";
     input.manualStreamingContextOverrides?.spokenTurn?.textTap(reply, true);
     return "run";
   });
@@ -5904,30 +5983,33 @@ test("a group question extends only its speaker's follow-up and a closing ends i
   await say("Mirri, can you ask me something?");
   clock.advance(7_000);
   await say("Where?", other.id);
-  expect(generate).toHaveBeenCalledTimes(1);
+  expect(group).toHaveBeenLastCalledWith("undirected");
   reply = "Over there.";
   await say("Which day?");
-  expect(generate).toHaveBeenCalledTimes(2);
+  expect(group).toHaveBeenLastCalledWith("followup");
   clock.advance(7_000);
   await say("Where?");
-  expect(generate).toHaveBeenCalledTimes(2);
+  expect(group).toHaveBeenLastCalledWith("undirected");
   await say("Mirri, where?");
   await say("Thanks!");
   clock.advance(700);
+  expect(group).toHaveBeenLastCalledWith("listen");
   await say("When?");
-  expect(generate).toHaveBeenCalledTimes(3);
+  expect(group).toHaveBeenLastCalledWith("undirected");
 
   await f.addSpeaker(peer.id, "Bau", { bot: true });
   await say("What do you both think?");
-  expect(generate).toHaveBeenCalledTimes(4);
+  expect(group).toHaveBeenLastCalledWith("listen");
   clock.advance(1_000);
   await say("Thanks!", peer.id);
   clock.advance(1_000);
   expect(f.session.history.at(-1)?.authorId).toBe(peer.id);
-  await say("Guys, did you agree?");
-  expect(generate).toHaveBeenCalledTimes(4);
+  await say("2人とも、どう思う？");
+  expect(group).toHaveBeenLastCalledWith("direct");
+  await say("Everyone, any other ideas?");
+  expect(group).toHaveBeenLastCalledWith("listen");
   await say("Mirri, how about you?");
-  expect(generate).toHaveBeenCalledTimes(5);
+  expect(group).toHaveBeenLastCalledWith("direct");
 });
 
 test("a busy group keeps two speakers in order, replaces their own requests and drops stale turns", async () => {
@@ -5988,6 +6070,60 @@ test("a busy group keeps two speakers in order, replaces their own requests and 
   } finally {
     hold.resolve();
   }
+});
+
+test.each([
+  "pending",
+  "queue",
+  "peer",
+  "stop",
+  "expire",
+] as const)("a bot that missed two turns can interject briefly (%s)", async (outcome) => {
+  const peer = { id: "444444444444444445", bot: true };
+  const f = await joinFromTextChannel({ peer, nudges: false, mode: "minimal" });
+  const { session, speaker, transport } = f;
+  await f.addSpeaker(peer.id, "Neri", { bot: true });
+  const clock = turnHoldClock(1000);
+  spyOn(userCache, "getCachedUserRow").mockResolvedValue(null);
+  const lines = ["Neri, do you have a lantern?", "I have one spare.", "Which trail should we take?"];
+  const next = outcome === "stop" ? "Guys, stop!" : "Mirri, is that safe?";
+  transport.mockImplementation(async (url) =>
+    String(url).endsWith("/transcriptions")
+      ? Response.json({ text: lines.shift() ?? next })
+      : new Response(new Uint8Array(createSpeechWav(0.5)), { headers: { "content-type": "audio/wav" } }),
+  );
+  const release = Promise.withResolvers<void>();
+  const generate = spyOn(chat, "tomoriChat").mockImplementation(async (input) => {
+    const spoken = input.manualStreamingContextOverrides?.spokenTurn;
+    if (outcome === "pending") await release.promise;
+    spoken?.textTap("Take the east trail.", true);
+    if (input.message.content !== next) await release.promise;
+    return "run";
+  });
+  const packets = spyOn(session.connection, "prepareAudioPacket");
+  try {
+    for (const userId of [speaker.id, peer.id, speaker.id]) {
+      clock.advance(1_000);
+      await session.onSegment?.({ userId, ...voiceSegmentAudio() });
+      clock.advance(700);
+    }
+    if (outcome === "pending") await waitForStt(() => generate.mock.calls.length > 0);
+    else await waitForStt(() => packets.mock.calls.some(([frame]) => !frame.equals(Buffer.from([0xf8, 0xff, 0xfe]))));
+    const signal = generate.mock.calls[0]?.[0].manualStreamingContextOverrides?.abortSignal;
+    expect(generate).toHaveBeenCalledTimes(1);
+    if (outcome === "expire") clock.advance(3_001);
+    const userId = outcome === "peer" ? peer.id : speaker.id;
+    const audio = voiceSegmentAudio(35);
+    if (outcome === "peer") emitMicrophonePackets(session, userId, audio.frames);
+    await session.onSegment?.({ userId, ...audio });
+    clock.advance(700);
+    expect(signal?.aborted).toBe(outcome === "expire" || outcome === "stop");
+  } finally {
+    release.resolve();
+  }
+  await waitForVoiceTurn(session);
+  expect(generate).toHaveBeenCalledTimes(outcome === "stop" || outcome === "peer" ? 1 : 2);
+  if (outcome === "pending" || outcome === "queue") expect(generate.mock.calls[1]?.[0].message.content).toBe(next);
 });
 
 test("a peer can hear a short reaction during ongoing speech and a human can silence the exchange", async () => {

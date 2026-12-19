@@ -239,19 +239,37 @@ trigger words work immediately. The background clip request also asks for Englis
 spellings. These stay in the call and never become text triggers. The runner compares opening
 and closing names with other participants' display names. Typed requests bypass this check.
 
-A heard reply opens a short follow-up window for the speakers it answered. A closing or two
-other human turns end the window early. For a possible follow-up or a peer turn, the same
-streaming request can return `<listen>` instead of dialogue. These requests have tools disabled.
-The speech filter recognizes the marker across chunks. The chat pipeline settles usage without
-retrying an empty reply. Overheard speech stays in the recent call history and skips captions,
-short-term memory writes and post-call extraction. Normal privacy checks still apply on reuse.
+The runner skips generation for speech clearly addressed to someone else, closings and short
+acknowledgments. A group request for quiet pauses the conversation until a direct address or a
+group cue. A heard reply opens a short follow-up window for the speakers it answered. A closing
+or two other human turns end the window early.
+
+When the addressee is unclear, the runner waits for the turn to finish before asking the model
+to speak or return `<listen>`. With multiple human listeners the prompt favors silence when unsure.
+With a selected bot, the bot that spoke last gives the other the lead on new open questions.
+A follow-up stays with the bot that was answering. Either bot can still recognize a misheard
+name from context. A peer reply can invite a playful reaction at random.
+
+These turns, follow-ups and peer turns use one streaming request with tools disabled. The speech
+filter recognizes `<listen>` across chunks and waits until the end to treat it as silence.
+If the stream also contains dialogue, playback starts as soon as a clause is ready. The chat
+pipeline settles usage without retrying a declined turn. Overheard speech stays in the recent call history and skips captions, short-term
+memory writes and post-call extraction. Normal privacy checks still apply on reuse.
 
 Two nearby direct requests can share a reply before playback. The waiting microphone queue keeps
 one turn per speaker for up to two speakers in arrival order. A newer request replaces that
-speaker's waiting turn. Stale requests expire after 15 seconds. Two side turns clear the queue.
-Human speech takes priority over the selected bot. Each instance accepts up to four autonomous
-peer turns before it needs a human cue. A group question favors the last bot heard, with Discord
-IDs breaking a tie. Separate instances can disagree when they hear different transcripts.
+speaker's waiting turn. Stale requests expire after 15 seconds. Two turns addressed to others
+clear the queue. Each instance accepts up to four autonomous peer turns before it needs a human cue.
+
+After two consecutive turns from others in the call history, a bot can interject on the next
+eligible peer turn or open question it leads. It uses the normal transcript and asks for one
+short sentence. For up to three seconds after commit and again after speech starts, ordinary
+overlap can queue a human turn without cutting off the interjection. A request for quiet still
+stops it. Otherwise human speech takes priority over the selected bot.
+
+For an explicit group cue, only the lead bot answers.
+At the start and when resuming after a request for quiet, the lower Discord ID goes first.
+This lets both instances resume even if they disagree about who spoke last.
 
 ### Microphone timing
 
@@ -310,9 +328,9 @@ transcript cue, the runner uses the neutral hold. Requests to wait keep their ho
 uses text cues alone when the detector is disabled, fails, or has yet to answer when the hold
 expires.
 
-Text generation starts when the transcript arrives, including during an unfinished phrase or a
-request to wait. The hold releases speech synthesis, written replies, speaker captions, call
-history, text quota settlement, and tool execution. New speech from the same speaker before commit
+Except for group speech with no clear addressee, text generation can start when the transcript
+arrives, even during an unfinished phrase. The hold releases speech synthesis, written replies,
+speaker captions, call history, text quota settlement, and tool execution. New speech from the same speaker before commit
 cancels the attempt and releases its text quota reservation. The next transcript starts a reply
 to the joined segments. A hosted provider may charge for work done before cancellation.
 
@@ -329,8 +347,8 @@ speech route synthesizes the clips. After trimming silence, the call keeps liste
 
 The runner can play a clip in an incomplete or asked-to-wait pause. While a selected bot
 speaks continuously, the listener can also play a short acknowledgment. A peer's overlapping
-acknowledgment never starts a new reply. If two bots talk over each other for 600 ms, the one
-with the higher Discord ID yields. An early incomplete score can
+acknowledgment never starts a new reply. If two bots talk over each other for 600 ms, the bot
+without the lead yields outside its interjection window. An early incomplete score can
 trigger playback while STT runs if a previous segment in the turn established its script. English
 and Japanese use different minimum speech lengths, delays, and spacing. A clip must start within
 one second of the last packet. New speech stops the clip and follows the normal turn continuation
@@ -375,10 +393,11 @@ attempt until a human speaks or types again. A request for quiet requires a dire
 `voiceNudges.ts` uses the runner's turn classifications and follow-up window to track engagement
 in the session. Responses to a spoken nudge count most. Engagement fades by half every five minutes.
 It can shorten the wait and the current cooldown, and makes a return to the recent topic more likely.
-Moves keep the cooldown and quiet requests. The runner chooses the topic direction locally and
-sends it alongside recent call history in a single spoken turn.
-The persona can return `<listen>`. The turn uses the last eligible speaker's or another eligible
-human listener's routes and text quota, skips microphone cooldown and has no tools. New speech
+Moves keep the cooldown and quiet requests. The runner appends a topic suggestion after recent
+call history and asks for one or two spoken sentences. Only optional group replies offer
+`<listen>`. If the model returns it during a nudge, the runner skips playback without retrying.
+The turn uses the last eligible speaker's or another eligible human listener's routes and text
+quota, skips microphone cooldown and has no tools. New speech
 cancels the nudge before its first audio packet. The local trigger supplies no user dialogue or
 caption. A heard reply enters channel short-term memory and opens the group follow-up window
 to all human listeners.

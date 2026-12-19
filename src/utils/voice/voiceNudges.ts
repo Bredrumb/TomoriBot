@@ -117,7 +117,6 @@ export async function chooseVoiceNudge(session: VoiceSession) {
       `${persona.name} feels like starting a conversation on their own.`,
       direction,
       "Speak casually in one or two short sentences. Avoid repeating yourself, commenting on the silence or asking a question just to get a reply.",
-      "If this would interrupt the mood or you have nothing to add, output only <listen>.",
     ]),
   };
 }

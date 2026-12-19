@@ -15,11 +15,12 @@ const GROUP =
   /^(?:(?:hey|ok|okay)[, ]+)?(?:everyone|guys|go on|continue|carry on|resume)\b|\b(?:you (?:two|both|guys)|both of you)\b|[,!?] (?:guys|everyone)[.!?]*$|^(?:みんな|二人とも|ふたりとも|続けて)/iu;
 const HONORIFIC = /(?:[- ](?:chan|san|kun|sama)|ちゃん|さん|くん|様)$/u;
 
-export type VoiceAddress = "solo" | "direct" | "followup" | "peer" | "listen" | "quiet";
+export type VoiceAddress = "solo" | "direct" | "followup" | "undirected" | "peer" | "listen" | "quiet";
 
 function normalize(text: string): string {
   return text
     .normalize("NFKC")
+    .replace(/^2人とも/u, "二人とも")
     .toLowerCase()
     .replace(/[ァ-ヶ]/gu, (char) => String.fromCharCode(char.charCodeAt(0) - 96))
     .replace(/[ー〜～]/gu, "")
@@ -83,7 +84,7 @@ export class VoiceConversation {
   private peerReplies = 0;
   private deferToPeer = false;
   private lastBot?: string;
-  private quietAt = -Infinity;
+  private paused = false;
   private otherTurns = 0;
 
   constructor(private readonly session: VoiceSession) {}
@@ -102,15 +103,21 @@ export class VoiceConversation {
   }
 
   get canReactToPeer(): boolean {
-    return this.peerReplies < PEER_REPLY_LIMIT && !this.deferToPeer;
+    return !this.paused && this.peerReplies < PEER_REPLY_LIMIT && !this.deferToPeer;
+  }
+
+  get peerLeads(): boolean {
+    const me = this.session.client.user?.id;
+    const peer = this.peer;
+    if (!peer || !me) return false;
+    return this.lastBot && !this.paused ? this.lastBot === me : BigInt(me) > BigInt(peer);
   }
 
   decide(userId: string, raw: string, persona: TomoriState, at: number, replyingTo?: string): VoiceAddress {
     const peer = this.peer;
     const fromPeer = userId === this.session.room.peerBotId;
     if (!fromPeer && !this.group) return "solo";
-    if (fromPeer && (!peer || !this.group || this.peerReplies >= PEER_REPLY_LIMIT || at <= this.quietAt))
-      return "listen";
+    if (fromPeer && (!peer || !this.group || this.paused || this.peerReplies >= PEER_REPLY_LIMIT)) return "listen";
     const text = normalize(raw);
     const plain = withoutPunctuation(text);
     if (!fromPeer && plain && QUIET.test(plain)) return "quiet";
@@ -141,19 +148,17 @@ export class VoiceConversation {
     const following = window?.speakers.has(userId) && at <= window.until;
     if (classifyVoiceOverlap(raw, undefined) === "backchannel" && !(following && window?.question)) return "listen";
     if (fromPeer) return this.deferToPeer ? "listen" : "peer";
-    if (GROUP.test(text)) {
-      const me = this.session.client.user?.id;
-      if (peer && me && (this.lastBot ? this.lastBot !== me : me > peer)) return "listen";
-      return "direct";
-    }
+    if (GROUP.test(text)) return this.peerLeads ? "listen" : "direct";
+    if (this.paused) return "listen";
     if (replyingTo === userId || following) return "followup";
-    return "listen";
+    return "undirected";
   }
 
   heard(userId: string, address: VoiceAddress, raw: string, at: number, personaName: string | undefined): boolean {
     const peer = this.session.room.peerBotId;
     if (userId === peer) {
       this.lastBot = peer;
+      this.followUp = undefined;
       this.deferToPeer = false;
       if (address === "peer") this.peerReplies++;
       return false;
@@ -171,13 +176,14 @@ export class VoiceConversation {
     else if (reaction && !following?.question) pacing.heard("reaction", at);
     else if (following?.nudge) pacing.heard("nudgeReply", at);
     else if (following || address === "followup") pacing.heard("followup", at);
-    else pacing.heard(address === "listen" ? "side" : "direct", at);
+    else pacing.heard(address === "listen" || address === "undirected" ? "side" : "direct", at);
     resetVoiceSilenceClock(this.session);
-    if (address === "quiet") {
-      this.quietAt = at;
-      this.peerReplies = PEER_REPLY_LIMIT;
-    } else if (address !== "listen" || groupCue) this.peerReplies = 0;
-    this.deferToPeer = (address === "listen" && !groupCue) || address === "quiet";
+    if (address !== "listen" || groupCue) {
+      if (this.paused) this.lastBot = undefined;
+      this.paused = !!quiet && this.group;
+      this.peerReplies = 0;
+    }
+    this.deferToPeer = address === "listen" && !groupCue;
     if (this.followUp) {
       if (!this.followUp.speakers.has(userId)) this.followUp.others++;
       if (this.followUp.speakers.has(userId) || this.followUp.others >= 2 || address === "quiet")
@@ -190,7 +196,7 @@ export class VoiceConversation {
   }
 
   answered(speakers: string[], text: string, nudge = false): void {
-    this.lastBot = this.session.client.user?.id;
+    this.lastBot = this.peer ? this.session.client.user?.id : undefined;
     const question = QUESTION.test(text.trim());
     this.followUp = {
       speakers: new Set(speakers),

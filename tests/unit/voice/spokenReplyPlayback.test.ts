@@ -48,6 +48,32 @@ describe("clause splitting", () => {
 });
 
 describe("spoken reply playback", () => {
+  it("only declines a turn when a listen marker has no spoken words", async () => {
+    const words = "I have an idea.";
+    for (const chunks of [["<listen>"], ["<li", "sten>", "\n", words], [`<listen>\n${words}`], [words, "<listen>"]]) {
+      let declines = 0;
+      const playback = createSpokenReplyPlayback(
+        async (clause) => audioFor(clause),
+        MAX_CHARS,
+        undefined,
+        [],
+        {},
+        () => {
+          declines++;
+        },
+      );
+      const output = collect(playback);
+      const caption = chunks.map((chunk) => playback.push(chunk)).join("");
+      expect(declines).toBe(0);
+      playback.push("", true);
+      playback.end();
+      const silent = chunks.join("") === "<listen>";
+      expect(await output).toEqual(silent ? [] : framesFor(words).map(String));
+      expect(caption.trim()).toBe(silent ? "" : words);
+      expect(declines).toBe(silent ? 1 : 0);
+    }
+  });
+
   it("preserves English and Mandarin Breeze cues for synthesis and omits them from captions", async () => {
     const endpoint = customEndpointSchema.parse({
       connection_id: 1,

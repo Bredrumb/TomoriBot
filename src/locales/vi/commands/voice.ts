@@ -41,9 +41,9 @@ export default {
       whitelist_bot_description: "Cho phép một bot khác nói chuyện với mình (Mặc định hoặc Tối giản)",
       invalid_peer: "Hãy chọn một tài khoản bot khác cho `whitelist_bot`.",
       group_notice:
-        "Hãy gọi tên mình khi muốn nói với mình trong nhóm. Bạn có thể hỏi tiếp mà không cần gọi tên. Khi chỉ có hai ta, mình sẽ trả lời bình thường.",
+        "Bạn có thể nói chuyện với mình mà không cần gọi tên. Hãy gọi tên mình khi bạn muốn mình chú ý. Việc quyết định có trả lời hay không có thể tốn credit văn bản ngay cả khi mình im lặng.",
       solo_notice:
-        "Bạn có thể nói trực tiếp với mình. Nếu có người khác tham gia, hãy gọi tên mình khi muốn nói với mình.",
+        "Bạn cứ nói chuyện tự nhiên. Nếu có người khác tham gia, gọi tên mình sẽ giúp mình biết bạn đang nói với mình.",
       live_turn_options: "Chọn chế độ Mặc định hoặc Tối giản để dùng `whitelist_bot`.",
       move_forbidden: `Hãy tham gia cuộc gọi hoặc nhờ người điều hành chuyển cuộc gọi.`,
       caller_permissions: `Hãy nhờ người điều hành cấp quyền Xem kênh, Kết nối và Nói, đồng thời bỏ tắt tiếng máy chủ cho bạn.`,
@@ -234,7 +234,7 @@ export default {
       early_batch_summary:
         "Quá trình chép lời theo lô bắt đầu sớm ở {started} đoạn. Người nói tiếp tục nói ở {discarded} đoạn trong số đó.",
       group_summary:
-        "Cuộc gọi nhóm có {direct} lượt gọi trực tiếp, {followup} lượt hỏi tiếp, {peer} lượt từ bot, {listen} lượt nghe người khác trò chuyện và {quiet} khoảng lặng. Model từ chối trả lời {declined} lượt. Hàng đợi bỏ qua {dropped} lượt.",
+        "Cuộc gọi nhóm có {direct} lượt gọi trực tiếp, {followup} lượt hỏi tiếp, {undirected} lượt chưa rõ người nghe, {peer} lượt từ bot, {listen} lượt nghe người khác trò chuyện và {quiet} khoảng lặng. Model từ chối trả lời {declined} lượt. Hàng đợi bỏ qua {dropped} lượt.",
       backchannel_summary: `Phản hồi người nghe · {requests} yêu cầu đoạn âm thanh, {kept} đoạn được giữ, {played} đoạn đã phát, {late} đoạn bỏ qua vì muộn.`,
       turn_model_summary: `Trong các lượt hiển thị, bộ phát hiện lượt đã đổi **{complete}** lần chờ trung lập thành hoàn tất và **{incomplete}** lần thành chưa hoàn tất.`,
       stt_socket_time: `Socket STT đã mở tổng cộng {time} ms.`,

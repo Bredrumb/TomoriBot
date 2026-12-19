@@ -42,8 +42,8 @@ export default {
       whitelist_bot_description: "Allow one other bot to speak to me during this call (Default or Minimal)",
       invalid_peer: "Choose another bot account for `whitelist_bot`.",
       group_notice:
-        "Use my name to get my attention in a group. You can follow up without it. When we're alone, I'll answer normally.",
-      solo_notice: "You can talk to me directly. If someone else joins, use my name to get my attention.",
+        "You can talk to me without saying my name. Say it to get my attention. Deciding whether to reply can use text credits even when I stay quiet.",
+      solo_notice: "Talk to me naturally. If someone else joins, saying my name helps me know you're talking to me.",
       live_turn_options: "Choose Default or Minimal to use `whitelist_bot`.",
       move_forbidden: `Join the call or ask a moderator to move it.`,
       caller_permissions: `Ask a moderator for View Channel, Connect, and Speak. Ask them to lift any server mute.`,
@@ -251,7 +251,7 @@ export default {
       early_batch_summary:
         "Batch transcription started early on {started} segments. Speech resumed on {discarded} of them.",
       group_summary:
-        "Group turns included {direct} direct requests, {followup} follow-ups, {peer} bot turns, {listen} overheard turns and {quiet} pauses. The model declined {declined} replies. The queue dropped {dropped} turns.",
+        "Group turns included {direct} direct requests, {followup} follow-ups, {undirected} turns with no clear addressee, {peer} bot turns, {listen} overheard turns and {quiet} pauses. The model declined {declined} replies. The queue dropped {dropped} turns.",
       backchannel_summary:
         "Listener feedback · {requests} clip requests, {kept} clips kept, {played} played, {late} skipped as late.",
       turn_model_summary: `Among turns shown, the turn detector changed **{complete}** neutral holds to complete and **{incomplete}** to incomplete.`,
