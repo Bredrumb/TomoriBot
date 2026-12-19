@@ -123,7 +123,7 @@ Compose ghim `RUN_ENV=development` trong định nghĩa dịch vụ của nó đ
 ## Khắc phục sự cố giọng nói
 {/* anchor: voice-troubleshooting */}
 
-Thiết lập model trả lời, phiên âm và giọng nói của máy chủ trong Discord, rồi làm theo [hướng dẫn trò chuyện thoại](/features/capabilities/media-generation/tts-and-stt/#talk-in-a-voice-channel). Image có FFmpeg và codec Opus mà bot sử dụng. Kiểm tra codec bằng `docker compose exec tomoribot ffmpeg -version`.
+Thiết lập model trả lời, phiên âm và giọng nói của máy chủ trong Discord, rồi làm theo [hướng dẫn trò chuyện thoại](/features/capabilities/voice-chat/setup/). Image có FFmpeg và codec Opus mà bot sử dụng. Kiểm tra codec bằng `docker compose exec tomoribot ffmpeg -version`.
 
 Với engine trên máy chủ vật lý, đăng ký endpoint `http://host.docker.internal:<port>`. Cho mỗi engine lắng nghe trên địa chỉ container truy cập được và cho phép máy chủ cùng cổng đó trong `ALLOW_PRIVATE_NETWORK`. Bên trong container bot, `127.0.0.1` trỏ đến chính container. Nếu dịch vụ cục bộ còn tải model, đợi health check trước khi chạy lại `/voice join`. Xem hướng dẫn [STT cục bộ](/self-hosting/local-endpoints/speech-to-text/) và [TTS cục bộ](/self-hosting/local-endpoints/text-to-speech/).
 

@@ -25,8 +25,6 @@ import { CardGrid, LinkCard } from "@astrojs/starlight/components";
     description="支持克隆与 VoiceDesign 模式的多语言本地 TTS。" />
   <LinkCard title="MOSS-TTS" href="/self-hosting/local-endpoints/text-to-speech/moss/"
     description="试验性自动端点：4B 多语言语音克隆，或通过文本描述的英语/中文语音设计。" />
-  <LinkCard title="Irodori v5 Small" href="/self-hosting/local-endpoints/text-to-speech/irodori5/"
-    description="日语语音克隆和语音设计，支持行内表达提示和作用域标签。" />
   <LinkCard title="IrodoriTTS v4.1" href="/self-hosting/local-endpoints/text-to-speech/irodoritts/"
     description="专注于日语的语音克隆与 VoiceDesign，支持 Unicode 表情标记进行情绪控制。" />
   <LinkCard title="Fish Audio S2 Pro" href="/self-hosting/local-endpoints/text-to-speech/fishs2/"
@@ -67,6 +65,6 @@ TomoriBot 支持最长 130 秒的样本，并会自动将其转换为单声道 W
 
 对于支持语音设计的引擎，在人格 > 语音下保存自然语言语音描述。一个人格可以同时拥有描述和语音样本；语音源优先级决定优先尝试哪种可用源。支持的模式和脚本标记请参见具体引擎的指南。
 
-在`/config` > `插件` > `可用工具`中启用`语音消息和语音聊天`。使用`/generate voice-message`测试保存的声音。通话时，请为主人格保存兼容的声音，并按[语音聊天设置](/features/capabilities/media-generation/tts-and-stt/#talk-in-a-voice-channel)操作。
+在`/config` > `插件` > `可用工具`中启用`语音消息和语音聊天`。使用`/generate voice-message`测试保存的声音。通话时，请为主人格保存兼容的声音，并按[语音聊天设置](/features/capabilities/voice-chat/setup/)操作。
 
 请查阅引擎指南，确认流式播放和表达提示的支持情况。如果语音预热失败，请检查包装服务器是否就绪、bot能否访问其URL，以及所分配的参考音频是否带有引擎要求的参考文本。返回完整音频文件的声音也可以用于通话。

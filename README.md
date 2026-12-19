@@ -87,9 +87,15 @@ TomoriBot is a free and open-source personal AI assistant and role-playing syste
 
 <br />
 
-![Screenshots 5](assets/img/scs/5-features.png)
+![Screenshots 5](assets/img/scs/5-voice-chat.webp)
+<h3 align="center"><a href="https://docs.tomoribot.app/en/features/capabilities/voice-chat/setup/">Real-Time Voice Chat</a></h3>
+<p align="center">Use <code>/voice join</code> to put her in a VC. She supports multiple people (humans or other TomoriBots) and can use tools, all with optimized latency. TomoriBot also occasionally interrupts, stays silent, and starts conversations on her own, which captures more of that "human" feel than a simple turn-by-turn chatbot.</p>
+
+<br />
+
+![Screenshots 6](assets/img/scs/6-features.png)
 <h3 align="center"><a href="https://docs.tomoribot.app/en/features/">Lots of More Features, and Counting!</a></h3>
-<p align="center">A bunch of fun features ranging from practical automatic greetings for new server members, voice chat, and usage stats, to proactive DMs and role-play ones like dice rolls and actions. New ones are constantly in development, so please report through GitHub issues or the official Discord for any bugs (or to share any fun suggestions).</p>
+<p align="center">A bunch of fun features ranging from practical automatic greetings for new server members and usage stats, to proactive DMs and role-play ones like dice rolls and actions. New ones are constantly in development, so please report through GitHub issues or the official Discord for any bugs (or to share any fun suggestions).</p>
 
 <!-- GETTING STARTED -->
 # Getting Started

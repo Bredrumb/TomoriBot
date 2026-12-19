@@ -15,7 +15,7 @@ ZONOS3-Mini使用参考录音的声音说话。TomoriBot可以把同一份人格
 
 使用`/generate voice-message`试用人格保存的样本。在未启用编码服务的服务器上，TomoriBot首次使用时会把录音发给Zonos，并保存声音ID供后续消息和通话复用。启用编码服务时，TomoriBot会保存编码后的声音。指令中临时附上的录音只用于该条消息。
 
-通话时，请将样本分配给主人格，并按[语音聊天配置](/features/capabilities/media-generation/tts-and-stt/#talk-in-a-voice-channel)操作。首次通话预热时 Zonos 需要处理片段，可能耗时较长。通话使用流式 PCM 音频，消息请求 WAV 格式。
+通话时，请将样本分配给主人格，并按[语音聊天配置](/features/capabilities/voice-chat/setup/)操作。首次通话预热时 Zonos 需要处理片段，可能耗时较长。通话使用流式 PCM 音频，消息请求 WAV 格式。
 
 ## 编码完整的参考音频
 

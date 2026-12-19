@@ -25,10 +25,8 @@ Local speech engines run outside TomoriBot as HTTP servers. Engines using the `t
     description="Multilingual local TTS with clone and VoiceDesign modes." />
   <LinkCard title="MOSS-TTS" href="/self-hosting/local-endpoints/text-to-speech/moss/"
     description="Trial auto endpoint: 4B multilingual voice cloning or text-described English/Chinese voice design." />
-  <LinkCard title="Irodori v5 Small" href="/self-hosting/local-endpoints/text-to-speech/irodori5/"
-    description="Japanese voice cloning and Voice Design with inline delivery cues and scoped tags." />
-  <LinkCard title="IrodoriTTS v4.1" href="/self-hosting/local-endpoints/text-to-speech/irodoritts/"
-    description="Japanese-focused voice cloning and VoiceDesign with Unicode emoji markup for emotion control." />
+  <LinkCard title="IrodoriTTS" href="/self-hosting/local-endpoints/text-to-speech/irodoritts/"
+    description="Japanese voice cloning and Voice Design. v5 Small takes inline delivery cues; v4.1 takes emoji and larger checkpoints." />
   <LinkCard title="Fish Audio S2 Pro" href="/self-hosting/local-endpoints/text-to-speech/fishs2/"
     description="High-quality multilingual voice cloning with fine-grained bracket expression controls. Defaults to the official BF16 weights, with an optional INT8 checkpoint for smaller GPUs." />
   <LinkCard title="VoxCPM2" href="/self-hosting/local-endpoints/text-to-speech/voxcpm2/"
@@ -69,7 +67,7 @@ For engines that support voice design, save a voice description under Persona > 
 
 Under `/config` > `Plugins` > `Available Tools`, enable `Voice Message and Voice Chat`.
 Use `/generate voice-message` to try the saved voice. For a call, save a compatible voice on
-the main persona and follow the [voice chat setup](/features/capabilities/media-generation/tts-and-stt/#talk-in-a-voice-channel).
+the main persona and follow the [voice chat setup](/features/capabilities/voice-chat/setup/).
 
 Use the engine guide to check support for streaming and delivery cues. If voice warm-up fails,
 check that the wrapper is ready, the bot can reach its URL, and the assigned reference has any

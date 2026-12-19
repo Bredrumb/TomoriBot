@@ -1,0 +1,45 @@
+---
+title: "Voice Chat Troubleshooting"
+sidebar:
+  label: "Troubleshooting"
+  order: 4
+aiGenerated: true
+---
+
+Fix a call that will not start, a persona that will not answer, or replies that arrive slowly.
+
+## Reset the conversation
+<!-- anchor: reset-the-conversation -->
+
+If the persona repeats herself or gives odd replies, run `/voice refresh` while you are in the call.
+She forgets the call so far, including her greeting and the voice channel's short-term memory, then
+waits for you to speak or type. The command posts a public confirmation. The server blacklist blocks
+`/voice refresh` and `/voice leave`, even for moderators.
+
+## Fix a call that will not start or answer
+<!-- anchor: fix-a-call-that-will-not-start-or-answer -->
+
+- **`/voice join` lists missing settings.** Follow the private warning. Check that the channel has
+  room and that neither you nor the bot is server-muted.
+- **A model fails during warm-up.** Check the selected model, its key, and your remaining quota or
+  credit. For a reference voice, check the engine's sample and transcript requirements. Start local
+  engines and wait until they are ready. A failed warm-up leaves a running call in place.
+- **Typing works but your microphone does not.** Use `/voice say` meanwhile. Check that Discord
+  detects your microphone, your privacy setting allows listening, and your speech-to-text model
+  supports your language.
+- **She starts speaking late.** Choose a voice that
+  [streams in calls](/features/capabilities/voice-chat/setup/#local-text-to-speech). Other voices
+  finish each phrase before it plays.
+
+For a bot you host in Docker, see [Docker voice troubleshooting](/self-hosting/docker-compose/#voice-troubleshooting).
+
+## Latency report
+<!-- anchor: latency-report -->
+
+Give the bot `Attach Files` in the voice channel and start with `/voice join diagnostics:true`.
+When the call ends or moves, she posts `voice-latency.md` in that room's chat. It times each step
+from the end of your speech to her first reply audio, and lists the models used. It leaves out what
+was said and who said it.
+
+The report cannot measure when her first word reaches your speakers. Measure that from a Discord
+client in the call.

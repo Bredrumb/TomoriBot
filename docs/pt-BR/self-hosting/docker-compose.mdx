@@ -121,7 +121,7 @@ O Compose fixa `RUN_ENV=development` na definição de serviço para que os segr
 ## Solução de problemas de voz
 {/* anchor: voice-troubleshooting */}
 
-Configure no Discord os modelos de resposta, transcrição e fala do servidor e siga o [guia de chat de voz](/features/capabilities/media-generation/tts-and-stt/#talk-in-a-voice-channel). A imagem inclui FFmpeg e o codec Opus usados pelo bot. Para verificar o codec, execute `docker compose exec tomoribot ffmpeg -version`.
+Configure no Discord os modelos de resposta, transcrição e fala do servidor e siga o [guia de chat de voz](/features/capabilities/voice-chat/setup/). A imagem inclui FFmpeg e o codec Opus usados pelo bot. Para verificar o codec, execute `docker compose exec tomoribot ffmpeg -version`.
 
 Para motores no host, registre `http://host.docker.internal:<port>` como endpoint. Configure cada motor para escutar em um endereço acessível ao contêiner e permita o host e a porta em `ALLOW_PRIVATE_NETWORK`. Dentro do contêiner do bot, `127.0.0.1` aponta para o próprio contêiner. Se um serviço local ainda estiver carregando o modelo, aguarde a verificação de integridade antes de tentar `/voice join` novamente. Consulte os guias de [STT local](/self-hosting/local-endpoints/speech-to-text/) e [TTS local](/self-hosting/local-endpoints/text-to-speech/).
 

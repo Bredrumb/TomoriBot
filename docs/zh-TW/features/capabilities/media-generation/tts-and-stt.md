@@ -144,7 +144,7 @@ OpenAI相容語音伺服器可提供具名語音。在`語音複製`模型欄位
 
 如果伺服器支援情緒控制，可在`語氣指示（選填）`輸入`calm`或`excited`等一種情緒。
 
-[Irodori v5 Small](/self-hosting/local-endpoints/text-to-speech/irodori5/)支援日語語音複製和語音設計。使用Irodori v5標記設定可讓字幕省略語氣提示。
+[Irodori v5 Small](/self-hosting/local-endpoints/text-to-speech/irodoritts/)支援日語語音複製和語音設計。使用Irodori v5標記設定可讓字幕省略語氣提示。
 
 ### 本機語音複製引擎（自架）
 

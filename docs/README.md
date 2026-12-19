@@ -45,6 +45,7 @@ Pages are bucketed into task-based sub-categories:
   - [`tools-and-extensions/`](./en/features/capabilities/tools-and-extensions/): built-in tools, web search, MCP servers, and tool settings
   - [`scheduled-tasks.md`](./en/features/capabilities/scheduled-tasks/)
   - [`media-generation/`](./en/features/capabilities/media-generation/): image, video, and voice generation
+  - [`voice-chat/`](./en/features/capabilities/voice-chat/): voice channel setup, calls, Gemini Live, and troubleshooting
 - **Setup & Administration**:
   - [`providers-and-models.md`](./en/features/setup-administration/providers-and-models/)
   - [`server-moderation.md`](./en/features/setup-administration/server-moderation/)
@@ -76,7 +77,7 @@ source open to follow these.
   - [`local-endpoints/text-to-speech/`](./en/self-hosting/local-endpoints/text-to-speech/README.mdx): local TTS engines
     - [`Breeze TTS 2 (C++)`](./en/self-hosting/local-endpoints/text-to-speech/breeze.md): English and Mandarin cloning, voice design, and vocal cues
     - [ZONOS3-Mini](./en/self-hosting/local-endpoints/text-to-speech/zonos3-mini.md)
-    - [Irodori v5 Small](./en/self-hosting/local-endpoints/text-to-speech/irodori5.mdx)
+    - [IrodoriTTS](./en/self-hosting/local-endpoints/text-to-speech/irodoritts.mdx): Japanese cloning and voice design (v5 Small and v4.1)
     - [`comparison.md`](./en/self-hosting/local-endpoints/text-to-speech/comparison.md): empirical benchmarks, audio sample playback, and speed comparisons
     - [`MOSS-TTS`](./en/self-hosting/local-endpoints/text-to-speech/moss.mdx): experimental clone and voice-design auto endpoint
   - [`local-endpoints/speech-to-text/`](./en/self-hosting/local-endpoints/speech-to-text/README.mdx): local STT engines

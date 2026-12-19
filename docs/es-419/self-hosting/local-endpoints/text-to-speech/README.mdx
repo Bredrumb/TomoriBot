@@ -25,8 +25,6 @@ Los motores de voz locales se ejecutan fuera de TomoriBot como servidores HTTP. 
     description="TTS local multilingüe con modos de clonación y VoiceDesign." />
   <LinkCard title="MOSS-TTS" href="/self-hosting/local-endpoints/text-to-speech/moss/"
     description="Punto de conexión automático de prueba: clonación de voz multilingüe de 4B o diseño de voz en inglés y chino descrito por texto." />
-  <LinkCard title="Irodori v5 Small" href="/self-hosting/local-endpoints/text-to-speech/irodori5/"
-    description="Clonación y diseño de voz en japonés con indicaciones y etiquetas de entonación." />
   <LinkCard title="IrodoriTTS v4.1" href="/self-hosting/local-endpoints/text-to-speech/irodoritts/"
     description="Clonación de voz y VoiceDesign enfocados en japonés con marcado de emojis Unicode para control emocional." />
   <LinkCard title="Fish Audio S2 Pro" href="/self-hosting/local-endpoints/text-to-speech/fishs2/"
@@ -67,6 +65,6 @@ TomoriBot admite muestras de hasta 130 segundos y las convierte a WAV mono. El l
 
 Para los motores compatibles con diseño de voz, guarda una descripción de voz en Persona > Voz. Una persona puede tener tanto una descripción como una muestra; la prioridad de fuente de voz determina qué fuente utilizable se prueba primero. Consulta las guías de cada motor para conocer los modos compatibles y el marcado de script.
 
-Activa `Mensajes y chat de voz` en `/config` > `Plugins` > `Herramientas disponibles`. Usa `/generate voice-message` para probar la voz guardada. Para una llamada, guarda una voz compatible en la persona principal y sigue la [configuración del chat de voz](/features/capabilities/media-generation/tts-and-stt/#talk-in-a-voice-channel).
+Activa `Mensajes y chat de voz` en `/config` > `Plugins` > `Herramientas disponibles`. Usa `/generate voice-message` para probar la voz guardada. Para una llamada, guarda una voz compatible en la persona principal y sigue la [configuración del chat de voz](/features/capabilities/voice-chat/setup/).
 
 Consulta la guía del motor para verificar la compatibilidad con streaming e indicaciones de entonación. Si falla la preparación, comprueba que el servidor esté listo, que el bot pueda acceder a su URL y que la referencia asignada tenga la transcripción requerida por el motor. Una voz que devuelve un archivo completo también puede funcionar en llamadas.

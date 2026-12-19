@@ -5,188 +5,164 @@ aiGenerated: true
 
 import { Tabs, TabItem } from "@astrojs/starlight/components";
 
-Generate natural Japanese speech with voice cloning, caption-based VoiceDesign, and expressive emoji markup using [Irodori-TTS v4.1](https://github.com/Aratako/Irodori-TTS).
+[Irodori-TTS](https://github.com/Aratako/Irodori-TTS) speaks Japanese in the voice of a reference clip
+(voice cloning) or from a written description (voice design). TomoriBot includes local servers for
+two versions. Each installs separately and uses its own port, so both can run at once.
 
-Irodori-TTS v4.1 is a Japanese-focused text-to-speech model supporting both voice cloning and text-described VoiceDesign within a single checkpoint. TomoriBot connects to Irodori through the local FastAPI wrapper in `servers/tts/irodoritts/`, defaulting to `Aratako/Irodori-TTS-v4.1-Small`.
+| | v5 Small | v4.1 |
+|---|---|---|
+| Delivery cues | Bracketed English cues and paired tags | Unicode emoji |
+| `Script Markup Style` | `Irodori v5 Tags` | `Emoji` |
+| Default URL | `http://127.0.0.1:8019` | `http://127.0.0.1:8013` |
+| Start with the bot | `bun run launch --irodori5` | `bun run launch --irodoritts` |
+| Checkpoints | [v5 Small](https://huggingface.co/Aratako/Irodori-TTS-v5-Small) | Small, Large, quantized Large, community fine-tunes |
+| Longest generation | 60 seconds | Long text is split into chunks |
 
-Compatible Hugging Face checkpoints can be selected with `IRODORI_TTS_MODEL_ID`, including community fine-tunes such as `phasefield-audio/Irodori-TTS-v4.1-Anime`.
+## Install v5 Small
+{/* anchor: install-v5-small */}
 
-## Setup
+From the TomoriBot root, install with [uv](https://docs.astral.sh/uv/) and Python 3.12. For NVIDIA
+CUDA 12.8, run:
 
-Irodori uses [uv](https://docs.astral.sh/uv/) for dependency and PyTorch backend management. The server maintains its own `pyproject.toml` with pinned Irodori and `dacvae` dependencies for reproducible installations. Install `uv` first, then run the setup script from the TomoriBot repository root:
+```sh
+uv sync --project servers/tts/irodori5 --python 3.12 --locked --extra cu128
+uv run --project servers/tts/irodori5 --no-sync python servers/tts/irodori5/server.py
+```
+
+Use `--extra cpu` for a CPU installation. The first start downloads the model and codec. Check
+`http://127.0.0.1:8019/health` for the loaded model name.
+
+On NVIDIA GPUs, set `IRODORI5_CUDA_GRAPHS=1` in the server's environment before starting it to
+reduce synthesis time. Graph replay uses additional GPU memory. Check that `/health` reports
+`"cuda_graphs": true`. The default is `0`.
+
+## Install v4.1
+{/* anchor: install-v41 */}
+
+Install [uv](https://docs.astral.sh/uv/) first, then run the setup script from the TomoriBot root:
 
 <Tabs syncKey="operating-system">
 <TabItem label="Windows">
-
-For NVIDIA GPUs (`cu128`):
 
 ```powershell
 .\servers\tts\irodoritts\install-irodori.ps1 cu128
 .\servers\tts\irodoritts\.venv\Scripts\python.exe servers\tts\irodoritts\server.py
 ```
 
-Other supported Windows backends are `cpu` and `xpu` (Intel Arc).
-
 </TabItem>
 <TabItem label="Linux">
-
-For NVIDIA GPUs (`cu128`):
 
 ```bash
 bash servers/tts/irodoritts/install-irodori.sh cu128
 servers/tts/irodoritts/.venv/bin/python servers/tts/irodoritts/server.py
 ```
 
-Other supported Linux backends are `rocm` (AMD ROCm), `xpu` (Intel Arc), and `cpu`.
-
 </TabItem>
 <TabItem label="Mac">
-
-Install with the `cpu` extra (`uv` resolves standard PyPI PyTorch wheels on macOS):
 
 ```bash
 bash servers/tts/irodoritts/install-irodori.sh cpu
 servers/tts/irodoritts/.venv/bin/python servers/tts/irodoritts/server.py
 ```
 
-With `IRODORI_MODEL_DEVICE=auto`, the upstream runtime picks Apple Silicon `mps` when available or `cpu` otherwise, and non-CUDA defaults `IRODORI_MODEL_PRECISION` to `fp32`. `cu128`, `rocm`, `xpu`, and CUDA low-latency compilation modes (`IRODORI_COMPILE_MODE`) are unavailable on Mac.
+With `IRODORI_MODEL_DEVICE=auto`, the upstream runtime picks Apple Silicon `mps` when available or
+`cpu` otherwise, and non-CUDA defaults `IRODORI_MODEL_PRECISION` to `fp32`.
 
 </TabItem>
 </Tabs>
 
-The setup scripts create `servers/tts/irodoritts/.venv`, so `bun run launch --irodoritts` continues to work after installation.
-
-Available installer backends:
+Replace `cu128` with the backend for your hardware:
 
 - `cu128`: NVIDIA CUDA 12.8 on Windows and Linux
-- `cpu`: CPU-only on Windows and Linux, or macOS CPU/MPS through standard PyPI wheels
+- `cpu`: CPU-only on Windows and Linux, or macOS CPU/MPS
 - `rocm`: AMD ROCm on Linux and WSL2
-- `xpu`: Intel XPU on Windows and Linux
+- `xpu`: Intel Arc on Windows and Linux
 
-The default endpoint URL is `http://127.0.0.1:8013`.
+### Choose a v4.1 checkpoint
+{/* anchor: choose-a-v41-checkpoint */}
 
-## Using a different checkpoint
-
-The default model is `Aratako/Irodori-TTS-v4.1-Small`. You can select other official checkpoints (including the 3.29B parameter Large model and its quantized variants), community fine-tunes, or local checkpoint files through environment variables.
-
-### Checkpoints and variants
-
-| Model / `IRODORI_TTS_MODEL_ID` | Parameters | Checkpoint size | Recommended VRAM | Notes |
+| `IRODORI_TTS_MODEL_ID` | Parameters | Checkpoint size | Recommended VRAM | Notes |
 |---|---|---|---|---|
-| `Aratako/Irodori-TTS-v4.1-Small` | 766M | 1.5 GB | 4-6 GB | Default model: fast inference and low memory use. |
+| `Aratako/Irodori-TTS-v4.1-Small` | 766M | 1.5 GB | 4-6 GB | Default: fast inference and low memory use. |
 | `Aratako/Irodori-TTS-v4-Large` | 3.29B | 12.25 GB | 10-14 GB | Full unquantized Large model with T5Gemma 2 text backbone. |
-| `Aratako/Irodori-TTS-v4-Large-Quantized/float8-weight-only` | 3.29B | 3.58 GB | 6-8 GB | FP8 weights with BF16 activations: recommended for NVIDIA Ada (RTX 40-series) and newer. |
-| `Aratako/Irodori-TTS-v4-Large-Quantized/int8-weight-only` | 3.29B | 3.58 GB | 6-8 GB | General-purpose INT8 weights with BF16 compute on NVIDIA CUDA. |
+| `Aratako/Irodori-TTS-v4-Large-Quantized/float8-weight-only` | 3.29B | 3.58 GB | 6-8 GB | Recommended for NVIDIA Ada (RTX 40-series) and newer. |
+| `Aratako/Irodori-TTS-v4-Large-Quantized/int8-weight-only` | 3.29B | 3.58 GB | 6-8 GB | General-purpose INT8 on NVIDIA CUDA. |
 | `Aratako/Irodori-TTS-v4-Large-Quantized/int4-weight-only` | 3.29B | 2.75 GB | 5-6 GB | Smallest Large variant: requires NVIDIA Ampere (RTX 30-series) or newer. |
-| `phasefield-audio/Irodori-TTS-v4.1-Anime` | 766M | 1.5 GB | 4-6 GB | Community fine-tune for anime-style speech delivery. |
+| `phasefield-audio/Irodori-TTS-v4.1-Anime` | 766M | 1.5 GB | 4-6 GB | Community fine-tune for anime-style delivery. |
 
-For voice cloning, Small offers similar quality with faster inference. Large has a stronger text encoder and follows VoiceDesign descriptions more closely. Quantized Large checkpoints target NVIDIA CUDA rather than CPU or Mac MPS.
+For voice cloning, Small sounds about as good and runs faster. Large follows voice descriptions more
+closely. Quantized Large checkpoints need NVIDIA CUDA.
 
-The server reads the repository root `.env` or a local `servers/tts/irodoritts/.env`.
-
-### Via `.env` (persistent)
-
-Add to your `.env` in the TomoriBot root:
+Set the checkpoint in the `.env` at the TomoriBot root or in `servers/tts/irodoritts/.env`:
 
 ```dotenv
 IRODORI_TTS_MODEL_ID="phasefield-audio/Irodori-TTS-v4.1-Anime"
 ```
 
-### Via environment variable per session
-
-<Tabs syncKey="operating-system">
-<TabItem label="Windows">
-
-```powershell
-$env:IRODORI_TTS_MODEL_ID = "phasefield-audio/Irodori-TTS-v4.1-Anime"
-.\servers\tts\irodoritts\.venv\Scripts\python.exe servers\tts\irodoritts\server.py
-```
-
-</TabItem>
-<TabItem label="Linux">
-
-```bash
-IRODORI_TTS_MODEL_ID=phasefield-audio/Irodori-TTS-v4.1-Anime \
-  servers/tts/irodoritts/.venv/bin/python servers/tts/irodoritts/server.py
-```
-
-</TabItem>
-<TabItem label="Mac">
-
-```bash
-IRODORI_TTS_MODEL_ID=phasefield-audio/Irodori-TTS-v4.1-Anime \
-  servers/tts/irodoritts/.venv/bin/python servers/tts/irodoritts/server.py
-```
-
-</TabItem>
-</Tabs>
-
-### Using a local checkpoint file
-
-If you have downloaded a checkpoint file (`.pt` or `.safetensors`) locally, set `IRODORI_TTS_CHECKPOINT` to its path:
-
-```dotenv
-IRODORI_TTS_CHECKPOINT="/path/to/custom_checkpoint.pt"
-```
-
-Current Irodori downloads the checkpoint together with any tokenizer assets bundled in the Hugging Face repo. Hugging Face subfolder variants are also supported by `IRODORI_TTS_MODEL_ID` when the model repo provides them.
+For a downloaded `.pt` or `.safetensors` file, set `IRODORI_TTS_CHECKPOINT="/path/to/checkpoint.pt"`
+instead.
 
 ## Register in TomoriBot
+{/* anchor: register-in-tomoribot */}
 
-Run `/providers`, choose `Add New Custom Endpoint`, and use the speech API compatibility:
+For a development bot on the same machine, add the server's host and port (such as
+`127.0.0.1:8019`) to `ALLOW_PRIVATE_NETWORK` and restart the bot.
 
-- API Compatibility: `tts-clone`
-- `endpoint_url`: `http://127.0.0.1:8013`
-
-After saving the connection, select it and use its model dropdown to add a Speech model. For v4.1, the recommended settings are:
-
-- `Voice Source Mode`: `Auto`
-- `Script Markup Style`: `Emoji`
-
-`Auto` lets the same Irodori endpoint support both TomoriBot voice modes, so emotion cues survive the send:
-
-- Personas with a voice sample assigned under Persona > Voice send a stored reference clip for voice cloning.
-- Personas with a VoiceDesign prompt set under Persona > Voice send the saved natural-language prompt as Irodori caption conditioning.
-
-You can still choose `Voice Clone` as the Voice Source Mode if you only want reference-audio voice cloning.
-
-Use `/providers` for endpoint registration and model setup. Then open `/config` > Models > Switch Models to select and activate the registered endpoint.
+1. In `/providers`, choose `Add New Custom Endpoint` with API compatibility `tts-clone` and the
+   version's default URL.
+2. Add a `Speech` model with `Voice Source Mode` set to `Auto` and the version's `Script Markup Style`.
+   `Auto` lets one endpoint serve both voice cloning and voice design. Choose `Voice Clone` to use
+   reference clips only.
+3. In `/config` > `Models` > `Switch Models`, select it for `TTS (Voice Clone)`, `TTS (Voice Design)`, or both.
 
 ## Set up persona voices
+{/* anchor: set-up-persona-voices */}
 
-### Voice cloning
+**Voice cloning:** upload a clean Japanese clip of one speaker with no background music under
+`/config` > `Models` > `TTS Parameters & Voices`, then assign it under `Persona` > `Voice`. About 30
+seconds is enough. v4.1 trims clips past 120 seconds; change that with `IRODORI_MAX_REF_SECONDS`.
 
-1. Prepare a clean Japanese voice clip with one speaker and no background music. Around 30 seconds is already enough: past that point the extra audio buys little timbre fidelity while costing upload size and inference time.
-2. Open `/config` under Models > TTS Parameters & Voices and upload the clip.
-3. Open `/config` under Persona > Voice, then choose the persona and the voice sample.
+**Voice design:** save a description of the voice and its delivery under `Persona` > `Voice`. No
+reference clip is needed.
 
-Irodori defaults to a 120-second reference limit and trims longer clips. Set `IRODORI_MAX_REF_SECONDS` to change the limit.
+Both servers encode a clip once and reuse it. v5 Small keeps the 32 most recent clips in memory
+and encodes them again after a restart. v4.1 saves them in `servers/tts/irodoritts/reference-cache/`;
+delete that folder to clear old entries.
 
-The server encodes each reference clip once and keeps the result in `servers/tts/irodoritts/reference-cache/`, so repeat requests skip that step. Replacing a persona's clip creates a new entry, and old entries stay until you delete the folder.
+### Direct the delivery
+{/* anchor: direct-the-delivery */}
 
-### VoiceDesign
+With v5 Small, try this script in `/generate voice-message`:
 
-1. Open `/config` under Persona > Voice.
-2. Choose the persona.
-3. Enter a natural-language description of the desired voice and delivery.
+```text
+[soft laugh] おはよう。<whisper>まだ寝てる？</whisper>
+```
 
-TomoriBot sends this prompt as `instruct`; the Irodori wrapper maps it to the v4.1 `caption` condition. VoiceDesign requests do not require a stored reference clip.
+Write short bracketed cues in English. Wrap a passage in paired `whisper`, `emphasis`, `soft`,
+`fast`, `slow`, `stress`, or `forceful` tags. For a direction across the whole message, use the
+delivery instruction field. Captions leave the cues out. In voice chat, v5 Small sends a complete
+WAV for each clause. To extend an existing recording, use the
+[upstream continuation interface](https://github.com/Aratako/Irodori-TTS#quick-start).
 
-TomoriBot strips Discord custom emoji syntax before sending text to TTS. With `script_markup: emoji`, Unicode emojis are preserved for Irodori's text conditioning.
+With v4.1, Unicode emoji in the text act as style cues. See the
+[upstream emoji annotations](https://huggingface.co/Aratako/Irodori-TTS-v4.1-Small/blob/main/EMOJI_ANNOTATIONS.md)
+for what each one does. TomoriBot removes Discord custom emoji before sending text.
 
-### Emoji style controls
+## Tune v4.1
+{/* anchor: tune-v41 */}
 
-IrodoriTTS supports emoji annotations in input text to influence sound effects, speaking styles, and emotional expressions. With TomoriBot's `Script Markup Style` set to `Emoji`, these Unicode emojis are preserved and sent to Irodori.
+### Long voice messages
+{/* anchor: long-voice-messages */}
 
-For supported emoji and their meanings, see the [upstream emoji annotations](https://huggingface.co/Aratako/Irodori-TTS-v4.1-Small/blob/main/EMOJI_ANNOTATIONS.md). Emoji are style cues and results can vary.
+Long text is split into chunks and returned as one voice message. Long requests can exceed the
+default 240-second timeout; raise `TTS_SYNTHESIZE_TIMEOUT_MS` if needed. Set
+`IRODORI_CHUNKING_ENABLED=false` to disable chunking or `IRODORI_CHUNK_MIN_CHARS` to change where it splits.
 
-## Long voice messages
+### Faster inference with sway sampling
+{/* anchor: faster-inference-with-sway-sampling */}
 
-Long text is split into chunks and returned as one voice message. Long requests can exceed the default 240-second timeout; adjust `TTS_SYNTHESIZE_TIMEOUT_MS` if needed. Set `IRODORI_CHUNKING_ENABLED=false` to disable chunking or `IRODORI_CHUNK_MIN_CHARS` to adjust the split threshold.
-
-## Faster inference with sway sampling
-
-The default remains Irodori's higher-quality 40-step linear sampling. For lower latency on any device, try Sway Sampling with fewer steps:
+The default is 40-step linear sampling. For lower latency on any device, use fewer steps with
+sway sampling, and listen to a few lines before keeping it:
 
 <Tabs syncKey="operating-system">
 <TabItem label="Windows">
@@ -221,32 +197,32 @@ servers/tts/irodoritts/.venv/bin/python servers/tts/irodoritts/server.py
 </TabItem>
 </Tabs>
 
-This is an inference quality and speed tradeoff, so test it with your chosen checkpoint and voices before making it permanent.
+### Low-latency mode (NVIDIA)
+{/* anchor: low-latency-mode-nvidia */}
 
-## Low-latency mode (NVIDIA)
-
-Low-latency mode makes each sentence about 3-4x faster on an NVIDIA GPU with the same 40 steps and voice settings, so it does not trade away quality the way Sway Sampling does. Turn it on in `.env`:
+Low-latency mode makes each sentence about 3-4x faster on an NVIDIA GPU with the same 40 steps, so
+it keeps the default quality. Turn it on in `.env`:
 
 ```dotenv
 IRODORI_COMPILE_MODE="cudagraphs"
 ```
 
-`cudagraphs` is the fastest mode. `compile` is about 2x faster than the default; try it if `cudagraphs` misbehaves on your GPU. Both need the `cu128` backend, and the server refuses to start with either mode on other backends.
+`compile` is about 2x faster than the default; try it if `cudagraphs` misbehaves on your GPU. Both
+need the `cu128` backend, and the server refuses to start with either mode on other backends.
 
-What to expect on NVIDIA `cu128`:
-
-- The server warms up before it reports ready. The first start takes about 2-4 minutes; later starts take about 1-2 minutes because the compiled kernels are cached on disk. `bun run launch --irodoritts` waits up to 5 minutes; on a slower GPU, raise that limit with `TOMORI_TTS_STARTUP_TIMEOUT_MS` (in milliseconds).
-- The first request with a new sentence length or a new voice clip adds a fraction of a second, once.
-- VRAM use goes down slightly.
-- The audio is not bit-identical to the default mode for the same seed. In testing it sounded equivalent, so listen to a few lines with your own voices before relying on it.
+- The first start takes about 2-4 minutes while kernels compile; later starts take about 1-2 minutes.
+  `bun run launch --irodoritts` waits up to 5 minutes; raise that with `TOMORI_TTS_STARTUP_TIMEOUT_MS`
+  (in milliseconds).
+- The first request with a new sentence length or voice clip adds a fraction of a second, once.
+- The audio is not bit-identical to the default mode for the same seed, so listen to a few lines first.
 
 <Tabs syncKey="operating-system">
 <TabItem label="Windows">
 
-On Windows, low-latency mode also needs the Microsoft C++ compiler (`cl.exe`):
+Low-latency mode also needs the Microsoft C++ compiler (`cl.exe`):
 
 1. Install [Visual Studio Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) with the **Desktop development with C++** workload.
-2. Rerun `.\servers\tts\irodoritts\install-irodori.ps1 cu128` so the Windows Triton package is installed.
+2. Rerun `.\servers\tts\irodoritts\install-irodori.ps1 cu128` to install the Windows Triton package.
 3. Start the server (or `bun run launch --irodoritts`) from **Developer PowerShell for VS**, or load the compiler into an ordinary PowerShell first:
 
 ```powershell
@@ -262,17 +238,20 @@ If the compiler or Triton is missing, the server stops at startup and says which
 </TabItem>
 <TabItem label="Linux">
 
-Make sure the environment was synced with `cu128` (`bash servers/tts/irodoritts/install-irodori.sh cu128`) and a C compiler (`gcc` / `build-essential`) is installed for kernel compilation.
+Install with `cu128` (`bash servers/tts/irodoritts/install-irodori.sh cu128`) and make sure a C
+compiler (`gcc` / `build-essential`) is installed.
 
 </TabItem>
 <TabItem label="Mac">
 
-Not supported on Mac. `compile` and `cudagraphs` require the `cu128` NVIDIA backend and Triton; leave `IRODORI_COMPILE_MODE` at `off` on Mac and use [Sway Sampling](#faster-inference-with-sway-sampling) instead to lower step count.
+Not supported on Mac. Leave `IRODORI_COMPILE_MODE` at `off` and use
+[sway sampling](#faster-inference-with-sway-sampling) instead.
 
 </TabItem>
 </Tabs>
 
-## Environment variables
+### v4.1 environment variables
+{/* anchor: v41-environment-variables */}
 
 | Variable | Default | Purpose |
 |---|---|---|
@@ -289,8 +268,8 @@ Not supported on Mac. `compile` and `cudagraphs` require the `cu128` NVIDIA back
 | `IRODORI_T_SCHEDULE_MODE` | `linear` | Sampling schedule (`linear` or `sway`) |
 | `IRODORI_SWAY_COEFF` | `-1.0` | Sway coefficient when using the `sway` schedule |
 | `IRODORI_CFG_SCALE_TEXT` | `3.0` | Text guidance scale |
-| `IRODORI_CFG_SCALE_CAPTION` | `3.0` | Caption / VoiceDesign guidance scale |
+| `IRODORI_CFG_SCALE_CAPTION` | `3.0` | Voice design guidance scale |
 | `IRODORI_CFG_SCALE_SPEAKER` | `5.0` | Reference-speaker guidance scale |
 | `IRODORI_MAX_REF_SECONDS` | checkpoint default | Optional cap on reference audio duration |
-| `IRODORI_CHUNKING_ENABLED` | `true` | Split long text at eligible punctuation boundaries and concatenate the generated chunks |
-| `IRODORI_CHUNK_MIN_CHARS` | `80` | Minimum non-whitespace characters before strong sentence boundaries split; commas are fallback boundaries at about 1.5x this value |
+| `IRODORI_CHUNKING_ENABLED` | `true` | Split long text at punctuation and join the generated chunks |
+| `IRODORI_CHUNK_MIN_CHARS` | `80` | Minimum non-whitespace characters before a sentence boundary splits; commas split at about 1.5x this value |

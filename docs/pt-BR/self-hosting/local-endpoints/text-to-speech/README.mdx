@@ -25,8 +25,6 @@ Motores locais de fala rodam fora do TomoriBot como servidores HTTP. Motores que
     description="TTS local multilíngue com modos de clonagem e VoiceDesign." />
   <LinkCard title="MOSS-TTS" href="/self-hosting/local-endpoints/text-to-speech/moss/"
     description="Endpoint auto de teste: clonagem de voz multilíngue de 4B ou design de voz descrito em texto para inglês/chinês." />
-  <LinkCard title="Irodori v5 Small" href="/self-hosting/local-endpoints/text-to-speech/irodori5/"
-    description="Clonagem e design de voz em japonês com indicações e tags para controlar a fala." />
   <LinkCard title="IrodoriTTS v4.1" href="/self-hosting/local-endpoints/text-to-speech/irodoritts/"
     description="Clonagem de voz e VoiceDesign focados em japonês com marcação de emojis Unicode para controle de emoções." />
   <LinkCard title="Fish Audio S2 Pro" href="/self-hosting/local-endpoints/text-to-speech/fishs2/"
@@ -67,6 +65,6 @@ O TomoriBot aceita amostras de até 130 segundos e as converte para WAV mono. O 
 
 Para motores que suportam design de voz, salve uma descrição de voz em Persona > Voz. Uma persona pode ter tanto uma descrição quanto uma amostra; a prioridade de Origem de Voz seleciona qual fonte utilizável testar primeiro. Consulte os guias dos motores para conferir os modos suportados e a marcação de script.
 
-Em `/config` > `Plugins` > `Ferramentas Disponíveis`, ative `Mensagens e Chat de Voz`. Use `/generate voice-message` para testar a voz salva. Para uma chamada, salve uma voz compatível na persona principal e siga a [configuração do chat de voz](/features/capabilities/media-generation/tts-and-stt/#talk-in-a-voice-channel).
+Em `/config` > `Plugins` > `Ferramentas Disponíveis`, ative `Mensagens e Chat de Voz`. Use `/generate voice-message` para testar a voz salva. Para uma chamada, salve uma voz compatível na persona principal e siga a [configuração do chat de voz](/features/capabilities/voice-chat/setup/).
 
 Consulte o guia do motor para saber se ele suporta streaming e indicações de fala. Se a preparação falhar, confira se o wrapper está pronto, se o bot pode acessar sua URL e se a referência tem a transcrição exigida pelo motor. Uma voz que retorna um arquivo de áudio completo também pode funcionar em chamadas.

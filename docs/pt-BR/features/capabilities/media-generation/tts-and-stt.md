@@ -150,7 +150,7 @@ Para ZONOS3-Mini, escolha `openai-compatible-tts` em `/providers`. A TomoriBot d
 
 Se o servidor aceitar controle de humor, informe um humor como `calm` ou `excited` em `Direção de Entrega (Opcional)`.
 
-O [Irodori v5 Small](/self-hosting/local-endpoints/text-to-speech/irodori5/) oferece clonagem e design de voz em japonês. Use a configuração de marcação do Irodori v5 para manter as instruções de entonação fora das legendas.
+O [Irodori v5 Small](/self-hosting/local-endpoints/text-to-speech/irodoritts/) oferece clonagem e design de voz em japonês. Use a configuração de marcação do Irodori v5 para manter as instruções de entonação fora das legendas.
 
 ### Motores locais de clonagem de voz (hospedagem própria)
 

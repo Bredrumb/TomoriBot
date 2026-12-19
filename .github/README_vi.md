@@ -87,9 +87,15 @@ TomoriBot là một trợ lý AI cá nhân và hệ thống nhập vai mã ngu�
 
 <br />
 
-![Screenshots 5](../assets/img/scs/5-features.png)
+![Screenshots 5](../assets/img/scs/5-voice-chat.webp)
+<h3 align="center"><a href="https://docs.tomoribot.app/vi/features/capabilities/voice-chat/setup/">Trò chuyện thoại thời gian thực</a></h3>
+<p align="center">Dùng <code>/voice join</code> để đưa bot vào kênh thoại. Bot hỗ trợ nhiều người cùng lúc (người thật hoặc các TomoriBot khác) và có thể sử dụng công cụ, với độ trễ được tối ưu hóa. TomoriBot đôi khi còn chen ngang, giữ im lặng và tự bắt chuyện, mang lại cảm giác "con người" hơn thay vì chỉ là một chatbot hỏi đáp theo lượt.</p>
+
+<br />
+
+![Screenshots 6](../assets/img/scs/6-features.png)
 <h3 align="center"><a href="https://docs.tomoribot.app/vi/features/">Nhiều tính năng hơn nữa, và còn tiếp tục tăng!</a></h3>
-<p align="center">Hàng loạt tính năng thú vị từ thực tế như tự động chào mừng thành viên mới và trò chuyện thoại, đến các tính năng nhập vai như đổ xúc xắc và các hành động tương tác. Các tính năng mới liên tục được phát triển, vì vậy vui lòng báo cáo qua GitHub issues hoặc Discord chính thức nếu gặp bất kỳ lỗi nào (hoặc để chia sẻ những đề xuất thú vị).</p>
+<p align="center">Hàng loạt tính năng thú vị từ thực tế như tự động chào mừng thành viên mới, đến các tính năng nhập vai như đổ xúc xắc và các hành động tương tác. Các tính năng mới liên tục được phát triển, vì vậy vui lòng báo cáo qua GitHub issues hoặc Discord chính thức nếu gặp bất kỳ lỗi nào (hoặc để chia sẻ những đề xuất thú vị).</p>
 
 <!-- GETTING STARTED -->
 # Bắt đầu

@@ -87,9 +87,15 @@ TomoriBot 是一套免费开源的 Discord 个人 AI 助理与角色扮演系统
 
 <br />
 
-![Screenshots 5](../assets/img/scs/5-features.png)
+![Screenshots 5](../assets/img/scs/5-voice-chat.webp)
+<h3 align="center"><a href="https://docs.tomoribot.app/zh-CN/features/capabilities/voice-chat/setup/">实时语音聊天</a></h3>
+<p align="center">使用 <code>/voice join</code> 即可让她加入语音频道。她支持多人对话（真人或其他 TomoriBot），也能使用工具，并且延迟经过优化。TomoriBot 还会偶尔插话、保持沉默，或主动发起话题，带来更有“真人感”的体验，而不只是简单的一问一答式聊天机器人。</p>
+
+<br />
+
+![Screenshots 6](../assets/img/scs/6-features.png)
 <h3 align="center"><a href="https://docs.tomoribot.app/zh-CN/features/">更多丰富功能，持续更新中！</a></h3>
-<p align="center">包含众多有趣功能：从实用的新成员自动欢迎与语音聊天，到掷骰子和互动动作等角色扮演玩法。新功能持续开发中，遇到任何 Bug（或有任何有趣的建议），欢迎通过 GitHub issues 或官方 Discord 提交反馈。</p>
+<p align="center">包含众多有趣功能：从实用的新成员自动欢迎，到掷骰子和互动动作等角色扮演玩法。新功能持续开发中，遇到任何 Bug（或有任何有趣的建议），欢迎通过 GitHub issues 或官方 Discord 提交反馈。</p>
 
 <!-- GETTING STARTED -->
 # 快速上手
