@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it, mock, spyOn } from "bun:test";
+import { Client } from "discord.js";
 import { assembleToolsForContext } from "@/tools/assembly";
 import { UseSkillTool } from "@/tools/functionCalls/useSkillTool";
 import { skillRepository } from "@/utils/db/repositories/SkillRepository";
@@ -11,6 +12,7 @@ import { applyStreamContextAvailability, getAvailableToolsForContext } from "@/t
 import { ConditioningInteractionTool } from "@/tools/functionCalls/conditioningInteractionTool";
 import { CreateThreadTool } from "@/tools/functionCalls/createThreadTool";
 import { createPersona } from "../../helpers/fixtures";
+import { createGuildTextChannel } from "../../helpers/discordChannels";
 import {
   DanbooruGetPostTool,
   DanbooruSearchPostsTool,
@@ -31,7 +33,14 @@ import {
 import { buildVoiceMessageToolVariant, GenerateVoiceMessageTool } from "@/tools/functionCalls/generateVoiceMessageTool";
 import { buildWebSearchToolVariant, WebSearchTool } from "@/tools/webSearch/webSearchTool";
 import type { SearchCategory } from "@/tools/webSearch/types";
-import type { Tool, ToolAssemblyContext, ToolAssemblyState, ToolContext, ToolResult } from "@/types/tool/interfaces";
+import type {
+  StreamingContext,
+  Tool,
+  ToolAssemblyContext,
+  ToolAssemblyState,
+  ToolContext,
+  ToolResult,
+} from "@/types/tool/interfaces";
 import { customEndpointSchema, type CustomEndpointRow } from "@/types/db/schema";
 import * as realSpeechEndpointResolver from "@/utils/provider/speechEndpointResolver";
 import { createScopedModuleMocker } from "../../helpers/mockSurface";
@@ -166,13 +175,16 @@ describe("tool schema assembly", () => {
     const tool = new UseSkillTool();
     const option = { skill_id: 7, name: "Recap", purpose: "Catch up on a conversation" };
     const skill = { ...option, prompt: "Summarize {input}" };
-    const context = {
+    const streamContext: StreamingContext = { disableYouTubeProcessing: false };
+    const context: ToolContext = {
       provider: "google",
       locale: "en-US",
       guildId: "guild",
+      channel: createGuildTextChannel("fixture-channel", { guildId: "guild" }),
+      client: new Client({ intents: [] }),
       tomoriState: createPersona({ server_id: 1 }),
-      streamContext: { disableYouTubeProcessing: false },
-    } as ToolContext;
+      streamContext,
+    };
     const options = spyOn(skillRepository, "options").mockResolvedValueOnce([]).mockResolvedValue([option]);
     const find = spyOn(skillRepository, "findByName")
       .mockResolvedValueOnce({ ...skill, purpose: "" })
@@ -200,7 +212,7 @@ describe("tool schema assembly", () => {
           provider: context.provider,
           builtInTools: [assembled],
           tomoriState: context.tomoriState,
-          streamContext: context.streamContext,
+          streamContext,
         }),
       ).toEqual([]);
     } finally {
