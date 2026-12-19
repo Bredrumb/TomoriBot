@@ -11,6 +11,7 @@ aiGenerated: true
 ## Initialization files
 
 - `src/index.ts`: Startup coordinator. Resolves environment, executes initialization steps in order, and connects to Discord.
+- `src/init/assets.ts` verifies preset artwork, voice clips and fonts against `assets.manifest.json` before seeding.
 - `src/init/backup.ts`: Non-production automatic data backup gate before database schema initialization.
 - `src/init/healthServer.ts`: Lightweight HTTP health server for production liveness and readiness probes, which also serves OAuth callbacks.
 - `src/init/secrets.ts`: Secret resolution and initialization of `keyManager` encryption helpers.
@@ -41,7 +42,9 @@ return 400, and failed handlers return 500 or close the response if headers have
 
 1. Load dotenv, resolve the environment, and validate the private-network policy. In production,
    bind the HTTP health server before other initialization; it returns 503 until gateway readiness.
-2. Load secrets and initialize shard topology before importing cache consumers. Reject subset
+2. Check the assets before loading secrets. Production rejects missing or mismatched files without
+   downloading anything. Development tries to install missing bundles and logs a warning on failure.
+   Load secrets and initialize shard topology before importing cache consumers. Reject subset
    processes with schema management enabled or a fully configured Matrix bridge. Topology comes
    from configuration independently of the runtime environment.
 3. When schema management is enabled, run the non-production startup backup gate. Register optional

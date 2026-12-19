@@ -233,7 +233,7 @@ bun run check-locale-lengths                       # Discord 45/100 code-point c
 bun run find-stale-translations --locale=<code>    # review queue
 bun run check-intent-packs --locale=<code> --requests=<file.json>
 bun run check-seed-catalogs                        # i18n shape, persona and catalog invariants
-bun run check-media-size                           # new avatar or sprite art
+bun run check-media-size                           # site media and tracked file sizes
 bun run check
 bun run lint:ci
 bun run test

@@ -36,7 +36,9 @@ Palette extraction occurs in the gatherer via `src/utils/stats/cardColor.ts` (`e
 
 Card rasterization in `src/utils/stats/cardRenderer.ts` coordinates satori and `@resvg/resvg-js`:
 
-- **Bundled fonts:** `src/utils/image/bundledFonts.ts` owns the static `Noto Sans JP` Regular and Bold files. Satori receives them as buffers cached for the process lifetime, and resvg loads them by path with system fonts disabled, so the fontless Alpine production image renders no tofu.
+- `bun run setup:assets` installs the static Noto Sans JP Regular and Bold files. Satori uses
+  cached buffers and resvg loads both files by path with system fonts disabled. Without the
+  fonts, stats commands explain how to restore them and Markdown tables use text delivery.
 - **SVG gradient limitation:** Satori cannot parse CSS `conic-gradient()`. The `Donut` chart primitive generates an SVG arc string directly and embeds it as a base64 `data:image/svg+xml;base64,...` image URI, which resvg rasterizes.
 - **Height coordination:** The command caller and card renderer share the same `getXxxCardHeight(data)` calculator so canvas boundaries match rendered content.
 

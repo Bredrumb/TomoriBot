@@ -142,6 +142,8 @@ export default {
 
     generate: {
       description: `Generate a shareable stats image card.`,
+      fonts_missing_title: `Stats Card Unavailable`,
+      fonts_missing_description: `The bot is missing the fonts it needs to draw stats cards. Ask the host to run \`bun run setup:assets\`.`,
       personal: {
         description: `Generate your Personal Wrapped card.`,
         timeframe_description: `The time window to summarize.`,

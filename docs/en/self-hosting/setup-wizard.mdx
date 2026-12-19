@@ -89,7 +89,11 @@ Once you run the command, you'll pick one of two paths:
 | Path | Use When | What It Does |
 |---|---|---|
 | Full Install | You want the recommended setup with lightweight extras. | Runs Base Install, then attempts the extras below. |
-| Base Install | You want only the minimum working bot. | Creates/configures `.env`, Discord token, PostgreSQL, and dependencies. |
+| Base Install | You want only the minimum working bot. | Configures `.env`, Discord and PostgreSQL, installs dependencies and downloads preset artwork, voice clips and fonts. |
+
+Both paths download the artwork, voice clips and fonts from GitHub. To retry just this step, run
+`bun run setup:assets`. If you edit the local images, keep a copy of your work before
+switching asset versions.
 
 ### Private networks
 {/* anchor: private-networks */}

@@ -1,7 +1,8 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, spyOn } from "bun:test";
+import * as fonts from "@/utils/image/bundledFonts";
 import sharp from "sharp";
 import { BUNDLED_FONT_NAME, rasterizeSvgWithBundledFonts } from "@/utils/image/bundledFonts";
-import { layoutMarkdownTable } from "@/utils/image/markdownTableRenderer";
+import { layoutMarkdownTable, renderMarkdownTableToPng } from "@/utils/image/markdownTableRenderer";
 import { extractMarkdownTableSegments, type ParsedMarkdownTable } from "@/utils/text/markdownTable";
 
 const CANVAS_WIDTH = 2000;
@@ -25,6 +26,16 @@ async function inkWidth(line: string, fontSize: number, fontWeight: number): Pro
   }
   return rightmost + 1;
 }
+
+it("falls back to text delivery when the fonts are missing", async () => {
+  const availability = spyOn(fonts, "hasBundledFonts").mockReturnValue(false);
+  try {
+    const table = parseTable("| Key | Value |\n|---|---|\n| A | B |");
+    expect(await renderMarkdownTableToPng(table)).toBeNull();
+  } finally {
+    availability.mockRestore();
+  }
+});
 
 describe("layoutMarkdownTable", () => {
   it("wraps Japanese cells within their column content width", async () => {

@@ -1,4 +1,5 @@
 #!/usr/bin/env bun
+import { ensureAssets } from "@/init/assets";
 import { randomBytes } from "node:crypto";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -615,6 +616,9 @@ async function runBaseInstall(scan: PrereqScan, options: BaseInstallOptions = {}
     await maybeStartDockerDatabase(scan);
   }
 
+  log.section("Persona artwork, voice clips and fonts");
+  await ensureAssets("setup");
+
   if (options.showCompletion ?? true) {
     printSetupComplete("Base Install Complete");
   }
@@ -662,7 +666,7 @@ async function runInteractiveMenu(scan: PrereqScan): Promise<void> {
     {
       id: "base",
       label: "Base Install",
-      description: "Required first run only: .env, Discord token, PostgreSQL, dependencies.",
+      description: "Configure .env, Discord and PostgreSQL, then install persona artwork, voice clips and fonts.",
     },
   ]);
 

@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, posix } from "node:path";
 import { parseFile } from "music-metadata";
+import manifest from "../../assets.manifest.json";
 import { MAX_VOICE_DESIGN_PROMPT_LENGTH } from "../../src/constants/speech";
 import { personaSections } from "../../src/db/seed/catalog/personas";
 import { validateNaiPresets } from "../../src/db/seed/catalog/naiSeed";
@@ -90,6 +91,27 @@ function validatePresetCharacterReferences(): string[] {
   );
 }
 
+function validatePresetMedia(): string[] {
+  const paths = new Set(Object.keys(manifest.personas.files).map((name) => `${manifest.personas.target}/${name}`));
+  const avatars = new Set(
+    [...paths].map((path) => posix.dirname(path)).filter((dir) => posix.dirname(dir) === manifest.personas.target),
+  );
+  const missing = new Set<string>();
+  for (const { rows } of personaSections) {
+    for (const persona of rows) {
+      if (!avatars.has(persona.avatarPath)) missing.add(persona.avatarPath);
+      const files = persona.sprites?.map((sprite) => sprite.file) ?? [];
+      if (persona.characterReference) files.push(persona.characterReference);
+      if (persona.ttsVoice) files.push(persona.ttsVoice.reference.file);
+      for (const file of files) {
+        const path = `${persona.avatarPath}/${file}`;
+        if (!paths.has(path)) missing.add(path);
+      }
+    }
+  }
+  return Array.from(missing, (path) => `Missing preset media in assets.manifest.json for ${path}`);
+}
+
 async function validatePresetTtsVoices(): Promise<string[]> {
   const errors: string[] = [];
   for (const persona of personaSections.flatMap((section) => section.rows)) {
@@ -141,6 +163,7 @@ const violations = [
   ...validatePersonas(),
   ...validatePresetSprites(),
   ...validatePresetCharacterReferences(),
+  ...validatePresetMedia(),
   ...(await validatePresetTtsVoices()),
   ...validateSystemPrompts(),
   ...validateNaiPresets(),

@@ -1,4 +1,4 @@
-import { BUNDLED_FONT_NAME, rasterizeSvgWithBundledFonts } from "@/utils/image/bundledFonts";
+import { BUNDLED_FONT_NAME, hasBundledFonts, rasterizeSvgWithBundledFonts } from "@/utils/image/bundledFonts";
 import type { ParsedMarkdownTable, MarkdownTableAlignment } from "@/utils/text/markdownTable";
 import { log } from "@/utils/misc/logger";
 
@@ -183,6 +183,7 @@ export function layoutMarkdownTable(table: ParsedMarkdownTable): MarkdownTableLa
 }
 
 export async function renderMarkdownTableToPng(table: ParsedMarkdownTable): Promise<Buffer | null> {
+  if (!hasBundledFonts()) return null;
   const maxHeight = MARKDOWN_TABLE_RENDER_MAX_HEIGHT;
   const { columnContentWidths, wrappedHeader, wrappedRows } = layoutMarkdownTable(table);
   const columnWidths = columnContentWidths.map((width) => Math.ceil(width + CELL_PADDING_X * 2));

@@ -29,6 +29,11 @@ When a server adopts an official preset via `/setup` or `/persona default`, the 
 
 ## Shared assets and reconciliation
 
+TomoriAssets supplies preset images and voice clips through the release pinned in `assets.manifest.json`.
+Setup and Docker builds install the media alongside the catalog files. The seed catalog check
+compares avatar directories, sprite files, character references and voice clips with the manifest, so a new
+media declaration and its bundle must land together.
+
 Preset media is stored once and shared across servers:
 
 ```mermaid
@@ -62,8 +67,8 @@ The main persona uses Discord's guild member identity, which cannot live-resolve
 ### TTS voices
 
 Synced personas read the voice design prompt and reference for their exact preset lineage and language.
-The clone reference points to a single audio file bundled with the bot. TomoriBot decodes FLAC to
-WAV for clone requests. A server's assigned voice takes priority, and the bundled reference
+The clone reference points to an installed audio file. TomoriBot decodes FLAC to WAV for local
+clone requests and sends the original audio to hosted models. A server's assigned voice takes priority, and the bundled reference
 remains available in the voice picker. Forking copies the design prompt and keeps the reference
 by pointer. Resync switches the bundled options to the selected language.
 

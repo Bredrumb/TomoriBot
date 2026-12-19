@@ -17,6 +17,13 @@ export async function startBot(): Promise<void> {
   const { startHealthServer } = await import("@/init/healthServer");
   const healthPort = Number.parseInt(process.env.PORT ?? "8080", 10);
   if (environment === "production") startHealthServer(healthPort);
+  const { ensureAssets } = await import("@/init/assets");
+  try {
+    await ensureAssets(environment);
+  } catch (error) {
+    if (environment === "production") throw error;
+    log.warn("Persona artwork, voice clips or fonts may be unavailable. Run bun run setup:assets to retry.", error);
+  }
   await loadSecrets(environment);
   const topology = initializeShardTopology();
   const { isDatabaseSchemaManagementEnabled, initDatabase } = await import("@/init/database");

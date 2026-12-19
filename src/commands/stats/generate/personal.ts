@@ -12,7 +12,7 @@ import { log, ColorCode } from "@/utils/misc/logger";
 import { DEFAULT_TIMEFRAME, type StatsScope, type Timeframe, TIMEFRAME_VALUES } from "@/utils/stats/statsDashboard";
 import { gatherPersonalCardData } from "@/utils/stats/personalCardGatherer";
 import { renderPersonalCard, CARD_W, getPersonalCardHeight } from "@/utils/stats/statsInfographic";
-import { renderCardToPng } from "@/utils/stats/cardRenderer";
+import { checkCardFonts, renderCardToPng } from "@/utils/stats/cardRenderer";
 
 export const configureSubcommand = (subcommand: SlashCommandSubcommandBuilder) =>
   subcommand
@@ -57,6 +57,7 @@ export async function execute(
   }
 
   try {
+    if (!(await checkCardFonts(interaction, locale))) return;
     const timeframe = (interaction.options.getString("timeframe") ?? DEFAULT_TIMEFRAME) as Timeframe;
     const scope = (interaction.options.getString("scope") ?? "this_server") as StatsScope;
 

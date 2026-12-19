@@ -10,7 +10,7 @@ import { log, ColorCode } from "@/utils/misc/logger";
 import { DEFAULT_TIMEFRAME, type Timeframe, TIMEFRAME_VALUES } from "@/utils/stats/statsDashboard";
 import { gatherServerCardData } from "@/utils/stats/serverCardGatherer";
 import { renderServerCard, CARD_W, getServerCardHeight } from "@/utils/stats/statsInfographic";
-import { renderCardToPng } from "@/utils/stats/cardRenderer";
+import { checkCardFonts, renderCardToPng } from "@/utils/stats/cardRenderer";
 
 export const configureSubcommand = (subcommand: SlashCommandSubcommandBuilder) =>
   subcommand
@@ -43,6 +43,7 @@ export async function execute(
   }
 
   try {
+    if (!(await checkCardFonts(interaction, locale))) return;
     const timeframe = (interaction.options.getString("timeframe") ?? DEFAULT_TIMEFRAME) as Timeframe;
 
     const tomoriState = await getCachedTomoriState(guild.id);
