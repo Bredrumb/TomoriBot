@@ -30,18 +30,22 @@ COPY --chown=tomori:tomori apps/docs/package.json ./apps/docs/package.json
 
 RUN bun install --frozen-lockfile --production
 
+# Alpine ships no system fonts, so satori and resvg load bundled buffers from here
+# (see assets/fonts/README.md).
+COPY --chown=tomori:tomori assets/fonts/ ./assets/fonts/
+# The asset installer and every file it imports copy ahead of src/ so code edits keep the download cached.
+COPY --chown=tomori:tomori assets.manifest.json ./
+COPY --chown=tomori:tomori src/init/assets.ts ./src/init/assets.ts
+COPY --chown=tomori:tomori src/utils/security/ ./src/utils/security/
+COPY --chown=tomori:tomori scripts/devtools/downloadAssets.ts ./scripts/devtools/downloadAssets.ts
+RUN bun run setup:assets
+
 COPY --chown=tomori:tomori src/ ./src/
 
 # Shipped so Docker Compose users can run backup and restore inside the container without host Bun.
 COPY --chown=tomori:tomori scripts/ ./scripts/
 
 COPY --chown=tomori:tomori assets/img/ ./assets/img/
-
-# Alpine ships no system fonts, so satori and resvg load bundled buffers from here
-# (see assets/fonts/README.md).
-COPY --chown=tomori:tomori assets/fonts/ ./assets/fonts/
-COPY --chown=tomori:tomori assets.manifest.json ./
-RUN bun run setup:assets
 
 COPY --chown=tomori:tomori tokenizers/ ./tokenizers/
 

@@ -17,7 +17,7 @@ function printHelp(): void {
 ${pc.bold("bun run update")} - backup-first TomoriBot updater
 
 ${pc.bold("Usage:")}
-  bun run update                  Backup, git pull, bun install --frozen-lockfile
+  bun run update                  Backup, git pull, bun install --frozen-lockfile, bun run setup:assets
   bun run update --build          Also run bun run build after install
   bun run update --docker         Docker backup, git pull, docker compose build, docker compose up -d
   bun run update --skip-backup    Skip the pre-update backup step
@@ -200,6 +200,10 @@ async function main(): Promise<void> {
 
     log.section("Install dependencies");
     await run("bun", ["install", "--frozen-lockfile"]);
+
+    log.section("Persona artwork, voice clips and fonts");
+    // Spawned so the freshly pulled installer and manifest schema run, not the copy loaded before git pull.
+    await run("bun", ["run", "setup:assets"]);
 
     if (build) {
       log.section("Build");
