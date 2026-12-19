@@ -12,6 +12,7 @@ describe("unused locale-key audit", () => {
       "commands.generate.voice-message.upload_invalid_format_title",
       "commands.voice.join.bot_caption_permissions",
       "commands.voice.turn.stt_failed",
+      "commands.voice.diagnostics.live.session_rows.go_away_remaining",
       "commands.stats.infographic.total_spent",
       "tools.search.category_labels.text",
       "tools.intent_packs.deliberate.image",

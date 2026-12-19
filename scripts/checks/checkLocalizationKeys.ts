@@ -1437,6 +1437,7 @@ const DYNAMIC_KEY_PATTERNS = [
   /^commands\.persona\.import\.error_/,
   /^commands\.voice\.(?:join|turn)\.[a-z_]+$/,
   /^commands\.voice\.diagnostics\.(?:reminder_reason|channel_look_reason|text_handoff_reason|model_stage|metric_unit|metric|live)\.[a-z_]+$/,
+  /^commands\.voice\.diagnostics\.live\.session_rows\.[a-z_]+$/,
   /^commands\.voice\.diagnostics\.(?:hold_(?:complete|neutral|incomplete|wait)|stt_(?:batch|stream))$/,
   /^tools\.interact_with_channel\.[a-z_]+$/,
   /^tools\.intent_packs\./,
