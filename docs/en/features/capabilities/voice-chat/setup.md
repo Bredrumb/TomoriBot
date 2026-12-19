@@ -1,0 +1,78 @@
+---
+title: "Set Up Voice Chat"
+sidebar:
+  label: "Setup"
+  order: 1
+aiGenerated: true
+---
+
+TomoriBot can join a server voice channel, listen to everyone in it, and answer aloud as the main
+persona. A call uses three models: one hears you, one writes the reply, and one speaks it. Each can
+be a hosted service or run on your own machine.
+
+To talk one-on-one with Gemini instead, see [Gemini Live](/features/capabilities/voice-chat/gemini-live/).
+
+## Set up the server
+<!-- anchor: set-up-the-server -->
+
+1. In `/providers`, add the keys or endpoints you plan to use.
+2. In `/config` > `Models` > `Switch Models`, select a reply model, a `Speech to Text` model that
+   understands your language, and a `TTS (Voice Design)` or `TTS (Voice Clone)` model.
+3. In `/config` > `Persona` > `Voice`, choose the main persona and save a voice its speech model
+   can use: a written description, a reference sample, or a named voice.
+4. In `/config` > `Plugins` > `Available Tools`, check `Voice Message and Voice Chat`.
+5. Give the bot `View Channel`, `Connect`, `Speak`, and `Send Messages` in the voice channel. Add
+   `Manage Webhooks` if you want written transcripts.
+
+Members can use their own keys in `/personal providers` and pick models in `/personal config` >
+`Models`. If the server requires personal keys, set them up before joining.
+
+## Choose speech models
+<!-- anchor: choose-speech-models -->
+
+Google, OpenRouter, ElevenLabs, and Vertex AI offer hosted speech models. See
+[Voice: TTS & STT](/features/capabilities/media-generation/tts-and-stt/#text-to-speech) for what
+each one offers.
+
+Local engines run on your own computer with no per-use fees. An engine that streams starts
+speaking before the whole line is ready, so replies sound sooner.
+
+### Local text-to-speech
+<!-- anchor: local-text-to-speech -->
+
+| Engine | Voice clone | Voice design | Languages | Streams in calls |
+|---|---|---|---|---|
+| [Breeze TTS 2](/self-hosting/local-endpoints/text-to-speech/breeze/) | Yes | Yes | English, Mandarin | Yes |
+| [ZONOS3-Mini](/self-hosting/local-endpoints/text-to-speech/zonos3-mini/) | Yes | No | [See upstream](https://github.com/Zyphra/ZONOS3-Mini#readme) | Yes |
+| [Qwen3-TTS](/self-hosting/local-endpoints/text-to-speech/qwen3tts/) | Yes | Yes | Multilingual | NVIDIA only |
+| [VoxCPM2](/self-hosting/local-endpoints/text-to-speech/voxcpm2/) | Yes | Yes | 30 languages | Yes |
+| [Fish Audio S2 Pro](/self-hosting/local-endpoints/text-to-speech/fishs2/) | Yes | No | Multilingual | Yes |
+| [CosyVoice 3](/self-hosting/local-endpoints/text-to-speech/cosyvoice3/) | Yes | No | 9 languages | Opt-in |
+| [MOSS-TTS](/self-hosting/local-endpoints/text-to-speech/moss/) | Yes | English, Chinese | Multilingual | No |
+| [Chatterbox](/self-hosting/local-endpoints/text-to-speech/chatterbox/) | Yes | No | English | No |
+| [IrodoriTTS](/self-hosting/local-endpoints/text-to-speech/irodoritts/) (v5 Small, v4.1) | Yes | Yes | Japanese | No |
+
+Hear samples and compare speeds in the [TTS Engine Comparison](/self-hosting/local-endpoints/text-to-speech/comparison/).
+
+### Local speech-to-text
+<!-- anchor: local-speech-to-text -->
+
+| Engine | Languages | Transcribes while you speak |
+|---|---|---|
+| [WhisperX](/self-hosting/local-endpoints/speech-to-text/whisperx/) | Multilingual | Yes |
+| [whisper.cpp](/self-hosting/local-endpoints/speech-to-text/whispercpp/) | Multilingual | No, after you pause |
+| [KoboldCPP](/self-hosting/local-endpoints/speech-to-text/koboldcpp/) | Multilingual | No, after you pause |
+
+If you host the bot yourself, a [local turn detector](/self-hosting/local-endpoints/turn-detection/)
+helps it tell when you have finished speaking.
+
+To use your own engines with the hosted bot, register an address it can reach over public HTTPS,
+such as a [Cloudflare Tunnel](/self-hosting/local-endpoints/proxies-and-remote-access/cloudflare-tunnel/).
+
+## Start your first call
+<!-- anchor: start-your-first-call -->
+
+Join a voice channel and run `/voice join`. TomoriBot warms up all three models, and the private
+reply tells you when she is ready. See
+[Talking in a Call](/features/capabilities/voice-chat/talking-in-a-call/) for what to do next, or
+[Troubleshooting](/features/capabilities/voice-chat/troubleshooting/) if she does not answer.

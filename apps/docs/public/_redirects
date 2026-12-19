@@ -337,6 +337,22 @@
 /zh-CN/self-hosting/local-endpoints/setup-local-mcp/ /zh-CN/self-hosting/mcp-servers/setup-local-mcp/ 301
 /vi/self-hosting/local-endpoints/setup-local-mcp /vi/self-hosting/mcp-servers/setup-local-mcp/ 301
 /vi/self-hosting/local-endpoints/setup-local-mcp/ /vi/self-hosting/mcp-servers/setup-local-mcp/ 301
+/self-hosting/local-endpoints/text-to-speech/irodori5 /en/self-hosting/local-endpoints/text-to-speech/irodoritts/ 301
+/self-hosting/local-endpoints/text-to-speech/irodori5/ /en/self-hosting/local-endpoints/text-to-speech/irodoritts/ 301
+/en/self-hosting/local-endpoints/text-to-speech/irodori5 /en/self-hosting/local-endpoints/text-to-speech/irodoritts/ 301
+/en/self-hosting/local-endpoints/text-to-speech/irodori5/ /en/self-hosting/local-endpoints/text-to-speech/irodoritts/ 301
+/ja/self-hosting/local-endpoints/text-to-speech/irodori5 /ja/self-hosting/local-endpoints/text-to-speech/irodoritts/ 301
+/ja/self-hosting/local-endpoints/text-to-speech/irodori5/ /ja/self-hosting/local-endpoints/text-to-speech/irodoritts/ 301
+/pt-BR/self-hosting/local-endpoints/text-to-speech/irodori5 /pt-BR/self-hosting/local-endpoints/text-to-speech/irodoritts/ 301
+/pt-BR/self-hosting/local-endpoints/text-to-speech/irodori5/ /pt-BR/self-hosting/local-endpoints/text-to-speech/irodoritts/ 301
+/es-419/self-hosting/local-endpoints/text-to-speech/irodori5 /es-419/self-hosting/local-endpoints/text-to-speech/irodoritts/ 301
+/es-419/self-hosting/local-endpoints/text-to-speech/irodori5/ /es-419/self-hosting/local-endpoints/text-to-speech/irodoritts/ 301
+/zh-TW/self-hosting/local-endpoints/text-to-speech/irodori5 /zh-TW/self-hosting/local-endpoints/text-to-speech/irodoritts/ 301
+/zh-TW/self-hosting/local-endpoints/text-to-speech/irodori5/ /zh-TW/self-hosting/local-endpoints/text-to-speech/irodoritts/ 301
+/zh-CN/self-hosting/local-endpoints/text-to-speech/irodori5 /zh-CN/self-hosting/local-endpoints/text-to-speech/irodoritts/ 301
+/zh-CN/self-hosting/local-endpoints/text-to-speech/irodori5/ /zh-CN/self-hosting/local-endpoints/text-to-speech/irodoritts/ 301
+/vi/self-hosting/local-endpoints/text-to-speech/irodori5 /vi/self-hosting/local-endpoints/text-to-speech/irodoritts/ 301
+/vi/self-hosting/local-endpoints/text-to-speech/irodori5/ /vi/self-hosting/local-endpoints/text-to-speech/irodoritts/ 301
 
 # Bare pre-/en/ routes: a new top-level docs section needs its root pair here and its splat below.
 /architecture/introduction /en/introduction/ 301

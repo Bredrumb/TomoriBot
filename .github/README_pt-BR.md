@@ -87,9 +87,15 @@ TomoriBot é um assistente pessoal de IA e sistema de RPG gratuito e de código 
 
 <br />
 
-![Screenshots 5](../assets/img/scs/5-features.png)
+![Screenshots 5](../assets/img/scs/5-voice-chat.webp)
+<h3 align="center"><a href="https://docs.tomoribot.app/pt-BR/features/capabilities/voice-chat/setup/">Chat de Voz em Tempo Real</a></h3>
+<p align="center">Use <code>/voice join</code> para colocá-la em um canal de voz. Ela suporta várias pessoas (humanos ou outras TomoriBots) e pode usar ferramentas, tudo com latência otimizada. A TomoriBot também interrompe de vez em quando, fica em silêncio e puxa conversa por conta própria, trazendo aquela sensação mais "humana" em vez de um simples chatbot de turnos.</p>
+
+<br />
+
+![Screenshots 6](../assets/img/scs/6-features.png)
 <h3 align="center"><a href="https://docs.tomoribot.app/pt-BR/features/">Muitos Outros Recursos, e Contando!</a></h3>
-<p align="center">Uma série de recursos divertidos que vão desde saudações automáticas práticas para novos membros do servidor e chat de voz, até elementos de role-play como rolagem de dados e ações. Novos recursos estão constantemente em desenvolvimento, então por favor reporte através das issues do GitHub ou no Discord oficial para relatar bugs (ou compartilhar sugestões divertidas).</p>
+<p align="center">Uma série de recursos divertidos que vão desde saudações automáticas práticas para novos membros do servidor, até elementos de role-play como rolagem de dados e ações. Novos recursos estão constantemente em desenvolvimento, então por favor reporte através das issues do GitHub ou no Discord oficial para relatar bugs (ou compartilhar sugestões divertidas).</p>
 
 <!-- GETTING STARTED -->
 # Como Começar

@@ -149,7 +149,7 @@ Với ZONOS3-Mini, chọn `openai-compatible-tts` trong `/providers`. TomoriBot 
 
 Nếu máy chủ hỗ trợ điều khiển tâm trạng, nhập một lựa chọn như `calm` hoặc `excited` vào `Chỉ dẫn diễn đạt (Tùy chọn)`.
 
-[Irodori v5 Small](/self-hosting/local-endpoints/text-to-speech/irodori5/) hỗ trợ sao chép và thiết kế giọng đọc tiếng Nhật. Chọn `Thẻ Irodori v5` để các chỉ dẫn diễn đạt không xuất hiện trong bản chép lời.
+[Irodori v5 Small](/self-hosting/local-endpoints/text-to-speech/irodoritts/) hỗ trợ sao chép và thiết kế giọng đọc tiếng Nhật. Chọn `Thẻ Irodori v5` để các chỉ dẫn diễn đạt không xuất hiện trong bản chép lời.
 
 ### Các engine clone giọng nói cục bộ (self-hosted)
 

@@ -144,7 +144,7 @@ OpenAI兼容语音服务器可提供命名声音。在`声音克隆`模型槽位
 
 如果服务器支持情绪控制，可以在`表现指示（可选）`中输入一种情绪，例如`calm`或`excited`。
 
-[Irodori v5 Small](/self-hosting/local-endpoints/text-to-speech/irodori5/)支持日语声音克隆和语音设计。选择`Irodori v5标签`后，字幕会省略表达提示。
+[Irodori v5 Small](/self-hosting/local-endpoints/text-to-speech/irodoritts/)支持日语声音克隆和语音设计。选择`Irodori v5标签`后，字幕会省略表达提示。
 
 ### 本地语音克隆引擎（自部署）
 

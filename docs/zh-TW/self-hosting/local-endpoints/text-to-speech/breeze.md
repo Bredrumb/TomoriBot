@@ -30,7 +30,7 @@ title: "Breeze TTS 2 (C++)"
 
 若是伺服器註冊，新增語音模型後就會啟用它支援的模式。可在`/config` > `模型` > `切換模型`底下切換引擎。在`人格` > `語音`底下指派樣本或語音描述，即可用於自動語音回覆。
 
-若要通話，請將樣本或語音描述指派給主要人格，再依照[語音聊天設定](/features/capabilities/media-generation/tts-and-stt/#talk-in-a-voice-channel)操作。Breeze在`預設`和`精簡`通話中會串流語音。
+若要通話，請將樣本或語音描述指派給主要人格，再依照[語音聊天設定](/features/capabilities/voice-chat/setup/)操作。Breeze在`預設`和`精簡`通話中會串流語音。
 
 若是個人註冊，請在`/generate voice-message`的`model`選項中選取該端點，並在同一次呼叫中提供`voice_sample`或`voice_design`。伺服器上已儲存的人格語音素材仍只供伺服器設定的語音目標使用。
 

@@ -25,8 +25,6 @@ Các engine giọng nói cục bộ chạy bên ngoài TomoriBot dưới dạng 
     description="TTS cục bộ đa ngôn ngữ với các chế độ nhân bản và VoiceDesign." />
   <LinkCard title="MOSS-TTS" href="/self-hosting/local-endpoints/text-to-speech/moss/"
     description="Endpoint tự động dùng thử: nhân bản giọng nói đa ngôn ngữ 4B hoặc thiết kế giọng nói tiếng Anh/tiếng Trung được mô tả bằng văn bản." />
-  <LinkCard title="Irodori v5 Small" href="/self-hosting/local-endpoints/text-to-speech/irodori5/"
-    description="Sao chép và thiết kế giọng tiếng Nhật với chỉ dẫn trong câu và thẻ theo đoạn." />
   <LinkCard title="IrodoriTTS v4.1" href="/self-hosting/local-endpoints/text-to-speech/irodoritts/"
     description="Nhân bản giọng nói tập trung vào tiếng Nhật và VoiceDesign với markup emoji Unicode để kiểm soát cảm xúc." />
   <LinkCard title="Fish Audio S2 Pro" href="/self-hosting/local-endpoints/text-to-speech/fishs2/"
@@ -67,6 +65,6 @@ TomoriBot chấp nhận các mẫu âm thanh lên đến 130 giây và chuyển 
 
 Đối với các engine hỗ trợ thiết kế giọng nói, hãy lưu mô tả giọng nói trong `Persona` > `Giọng nói`. Một persona có thể có cả mô tả và mẫu âm thanh; mức ưu tiên `Chế độ nguồn giọng đọc` sẽ chọn nguồn khả dụng nào để thử trước. Xem hướng dẫn của từng engine để biết các chế độ và kiểu định dạng kịch bản được hỗ trợ.
 
-Trong `/config` > `Plugin` > `Công cụ khả dụng`, bật `Tin nhắn thoại và trò chuyện thoại`. Dùng `/generate voice-message` để thử giọng đã lưu. Để gọi, lưu giọng tương thích cho persona chính và làm theo [hướng dẫn trò chuyện thoại](/features/capabilities/media-generation/tts-and-stt/#talk-in-a-voice-channel).
+Trong `/config` > `Plugin` > `Công cụ khả dụng`, bật `Tin nhắn thoại và trò chuyện thoại`. Dùng `/generate voice-message` để thử giọng đã lưu. Để gọi, lưu giọng tương thích cho persona chính và làm theo [hướng dẫn trò chuyện thoại](/features/capabilities/voice-chat/setup/).
 
 Xem hướng dẫn engine để biết hỗ trợ streaming và chỉ dẫn cách đọc. Nếu khởi động nóng giọng nói thất bại, kiểm tra wrapper đã sẵn sàng, bot truy cập được URL và mẫu tham chiếu có bản chép lời theo yêu cầu của engine. Giọng trả về tệp âm thanh hoàn chỉnh vẫn có thể dùng trong cuộc gọi.

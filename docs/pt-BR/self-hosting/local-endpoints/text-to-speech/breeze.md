@@ -30,7 +30,7 @@ Para um bot remoto, coloque o Breeze atrás de um proxy reverso autenticado. O s
 
 Para um registro do servidor, adicionar o modelo de fala ativa os modos suportados por ele. Troque de mecanismo em `/config` > `Modelos` > `Trocar Modelos`. Atribua uma amostra ou uma descrição de voz em `Persona` > `Voz` para respostas automáticas por voz.
 
-Para uma chamada, atribua a amostra ou a descrição à persona principal e siga a [configuração do chat de voz](/features/capabilities/media-generation/tts-and-stt/#talk-in-a-voice-channel). O Breeze transmite áudio à medida que gera a fala nas chamadas nos modos Padrão e Mínimo.
+Para uma chamada, atribua a amostra ou a descrição à persona principal e siga a [configuração do chat de voz](/features/capabilities/voice-chat/setup/). O Breeze transmite áudio à medida que gera a fala nas chamadas nos modos Padrão e Mínimo.
 
 Para um registro pessoal, selecione o endpoint na opção `model` de `/generate voice-message` e forneça `voice_sample` ou `voice_design` na mesma execução. Os materiais de voz de persona armazenados no servidor permanecem com o destino de fala configurado do servidor.
 

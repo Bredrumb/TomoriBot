@@ -121,7 +121,7 @@ docker compose up      # bot + database
 ## 音声のトラブルシューティング
 {/* anchor: voice-troubleshooting */}
 
-Discordでサーバーの応答、文字起こし、音声モデルを設定し、[ボイスチャットのガイド](/features/capabilities/media-generation/tts-and-stt/#talk-in-a-voice-channel)に従ってください。イメージにはFFmpegとボットが使うOpusコーデックが含まれます。`docker compose exec tomoribot ffmpeg -version`で確認できます。
+Discordでサーバーの応答、文字起こし、音声モデルを設定し、[ボイスチャットのガイド](/features/capabilities/voice-chat/setup/)に従ってください。イメージにはFFmpegとボットが使うOpusコーデックが含まれます。`docker compose exec tomoribot ffmpeg -version`で確認できます。
 
 ホスト上のエンジンは`http://host.docker.internal:<port>`で登録します。コンテナーから到達できるアドレスにバインドし、`ALLOW_PRIVATE_NETWORK`でホストとポートを許可してください。ボットのコンテナー内では`127.0.0.1`はコンテナー自身を指します。モデルの読み込み中はヘルスチェックの準備完了を待ってから`/voice join`を再試行します。[ローカルSTT](/self-hosting/local-endpoints/speech-to-text/)と[ローカルTTS](/self-hosting/local-endpoints/text-to-speech/)のガイドも参照してください。
 

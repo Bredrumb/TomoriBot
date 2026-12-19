@@ -87,9 +87,15 @@ TomoriBotは、SillyTavernとDiscordの廃止されたClydeにインスパイア
 
 <br />
 
-![Screenshots 5](../assets/img/scs/ja/5-features.png)
+![Screenshots 5](../assets/img/scs/5-voice-chat.webp)
+<h3 align="center"><a href="https://docs.tomoribot.app/ja/features/capabilities/voice-chat/setup/">リアルタイムボイスチャット</a></h3>
+<p align="center"><code>/voice join</code>でVCに呼べます。複数人（人間でも他のTomoriBotでも）での会話やツールの使用に対応し、レイテンシーも最適化されています。さらに、TomoriBotはときどき話に割り込んだり、あえて黙ったり、自分から話題を振ったりするので、単純なターン制のチャットボットよりも「人間らしい」会話を楽しめます。</p>
+
+<br />
+
+![Screenshots 6](../assets/img/scs/ja/6-features.png)
 <h3 align="center"><a href="https://docs.tomoribot.app/ja/features/">さらに多くの機能が続々追加中！</a></h3>
-<p align="center">新メンバーへの実用的な自動挨拶、ボイスチャット、利用統計から、自発的なDMやダイスロール、アクションなどのロールプレイ向け機能まで、楽しい機能が盛りだくさんです。新機能は常に開発中ですので、バグ（や楽しい提案）はGitHub Issuesまたは公式Discordでお気軽にお知らせください。</p>
+<p align="center">新メンバーへの実用的な自動挨拶や利用統計から、自発的なDMやダイスロール、アクションなどのロールプレイ向け機能まで、楽しい機能が盛りだくさんです。新機能は常に開発中ですので、バグ（や楽しい提案）はGitHub Issuesまたは公式Discordでお気軽にお知らせください。</p>
 
 <!-- GETTING STARTED -->
 # はじめに

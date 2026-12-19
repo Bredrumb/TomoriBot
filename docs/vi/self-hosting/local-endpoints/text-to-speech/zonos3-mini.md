@@ -15,7 +15,7 @@ ZONOS3-Mini nói bằng giọng của bản ghi tham chiếu. TomoriBot có th�
 
 Dùng `/generate voice-message` với mẫu đã lưu của persona. Với máy chủ Zonos mặc định, TomoriBot gửi mẫu trong lần dùng đầu và lưu ID giọng cho các tin nhắn và cuộc gọi sau. Nếu đã cài dịch vụ hỗ trợ mã hóa, TomoriBot lưu giọng đã mã hóa. Mẫu đính kèm trực tiếp vào lệnh chỉ áp dụng cho tin nhắn đó.
 
-Để gọi, gán mẫu cho persona chính và làm theo [hướng dẫn trò chuyện thoại](/features/capabilities/media-generation/tts-and-stt/#talk-in-a-voice-channel). Cuộc gọi đầu có thể lâu hơn vì Zonos xử lý clip khi khởi động nóng. Cuộc gọi stream âm thanh PCM, còn tin nhắn yêu cầu WAV.
+Để gọi, gán mẫu cho persona chính và làm theo [hướng dẫn trò chuyện thoại](/features/capabilities/voice-chat/setup/). Cuộc gọi đầu có thể lâu hơn vì Zonos xử lý clip khi khởi động nóng. Cuộc gọi stream âm thanh PCM, còn tin nhắn yêu cầu WAV.
 
 ## Mã hóa đầy đủ mẫu giọng tham chiếu
 

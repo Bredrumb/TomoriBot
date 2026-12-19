@@ -33,6 +33,6 @@ import { CardGrid, LinkCard } from "@astrojs/starlight/components";
 
 ## 轉錄流程
 
-先以音訊附件測試端點，再依[語音聊天設定](/features/capabilities/media-generation/tts-and-stt/#talk-in-a-voice-channel)使用麥克風。若`/voice join`報告轉錄錯誤，請確認伺服器已就緒且bot可連到註冊的網址。Docker或獨立主機上的bot請參閱[本機端點網路存取](/self-hosting/local-endpoints/proxies-and-remote-access/)。
+先以音訊附件測試端點，再依[語音聊天設定](/features/capabilities/voice-chat/setup/)使用麥克風。若`/voice join`報告轉錄錯誤，請確認伺服器已就緒且bot可連到註冊的網址。Docker或獨立主機上的bot請參閱[本機端點網路存取](/self-hosting/local-endpoints/proxies-and-remote-access/)。
 
 ElevenLabs 使用者可在 `/providers` 中選擇 `新增供應商` 和 `ElevenLabs`。若尚未設定其他轉錄模型，其金鑰會選擇 `scribe_v3`。

@@ -35,6 +35,6 @@ import { CardGrid, LinkCard } from "@astrojs/starlight/components";
 
 ## 转录流程
 
-先用音频附件测试端点，再按照[语音聊天设置](/features/capabilities/media-generation/tts-and-stt/#talk-in-a-voice-channel)使用麦克风。如果`/voice join`报告转写错误，请检查服务器是否就绪以及bot是否能访问注册的URL。Docker或独立托管的bot请参阅[本地端点网络访问](/self-hosting/local-endpoints/proxies-and-remote-access/)。
+先用音频附件测试端点，再按照[语音聊天设置](/features/capabilities/voice-chat/setup/)使用麦克风。如果`/voice join`报告转写错误，请检查服务器是否就绪以及bot是否能访问注册的URL。Docker或独立托管的bot请参阅[本地端点网络访问](/self-hosting/local-endpoints/proxies-and-remote-access/)。
 
 ElevenLabs用户应在`/providers`中选择`添加新提供方`和`ElevenLabs`； 没有其他转写模型时，该密钥会选择 `scribe_v3`。

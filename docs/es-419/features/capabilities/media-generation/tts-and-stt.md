@@ -145,7 +145,7 @@ Un servidor de voz compatible con OpenAI puede ofrecer voces con nombre. Selecci
 
 Para ZONOS3-Mini, elige `openai-compatible-tts` en `/providers`. TomoriBot detecta el servidor al guardar la conexión y puedes dar cualquier nombre al modelo de voz. Elige una muestra de referencia en `/config` > `Persona` > `Voz`. TomoriBot registra el clip la primera vez y reutiliza la voz en solicitudes posteriores. Consulta la [guía de ZONOS3-Mini](/self-hosting/local-endpoints/text-to-speech/zonos3-mini/). Las llamadas transmiten PCM y los mensajes de voz usan WAV. Si tu servidor admite controlar el estado de ánimo de la voz, escribe uno, como `calm` o `excited`, en el campo de interpretación.
 
-[Irodori v5 Small](/self-hosting/local-endpoints/text-to-speech/irodori5/) admite la clonación y el diseño de voces en japonés. Elige `Etiquetas Irodori v5` para que las indicaciones de interpretación queden fuera de las transcripciones.
+[Irodori v5 Small](/self-hosting/local-endpoints/text-to-speech/irodoritts/) admite la clonación y el diseño de voces en japonés. Elige `Etiquetas Irodori v5` para que las indicaciones de interpretación queden fuera de las transcripciones.
 
 ### Motores locales de clonación de voz (con autoalojamiento)
 

@@ -1,0 +1,81 @@
+---
+interface Props {
+  alt: string;
+}
+
+const { alt } = Astro.props;
+---
+
+<div class="art">
+  <svg class="backdrop" aria-hidden="true" viewBox="0 0 960 960">
+    <defs>
+      <linearGradient id="sunshine" x1="0.6" y1="0" x2="0.3" y2="1">
+        <stop stop-color="#ffe482" />
+        <stop offset="1" stop-color="#ffb331" />
+      </linearGradient>
+      <pattern id="dots" width="17" height="17" patternUnits="userSpaceOnUse">
+        <circle cx="8" cy="8" r="3.3" fill="white" />
+      </pattern>
+      <linearGradient id="screen" x2="0.65" y2="0.6">
+        <stop stop-color="#fff" />
+        <stop offset="0.75" />
+        <stop offset="1" stop-color="#aaa" />
+      </linearGradient>
+      <mask id="fade">
+        <circle cx="460" cy="566" r="430" fill="url(#screen)" />
+      </mask>
+    </defs>
+    <circle cx="460" cy="566" r="430" fill="url(#sunshine)" />
+    <circle cx="460" cy="566" r="430" fill="url(#dots)" mask="url(#fade)" />
+    <path d="M-9 574C-20 80 613-78 854 318M892 375q17 37 22 78" fill="none"
+      stroke="var(--gold)" stroke-width="4" stroke-linecap="round" stroke-dasharray="15 18" />
+  </svg>
+  <img src="/img/tomori-wink.webp" alt={alt} width="960" height="1088" fetchpriority="high" />
+  <svg class="accents" aria-hidden="true" viewBox="0 0 960 960">
+    <g fill="var(--red)">
+      <path d="M37 126Q-12 89 0 79Q14 67 37 126M15 145Q-46 145-44 130Q-39 115 15 145M55 102Q34 44 50 43Q64 43 55 102" />
+      <path d="M754 380q-22-50-7-52t7 52m-13 13q-50-21-36-31 9-8 36 31m-6 23q-40 17-41 5t41-5" />
+    </g>
+    <g stroke="#352324" stroke-width="5" stroke-linejoin="round">
+      <path fill="#ffcb32" d="M24 547Q31 595 72 601Q31 607 24 660Q17 608-23 601Q18 595 24 547Z" />
+      <path fill="#fff" d="M-15 653Q-11 677 8 681Q-11 685-15 709Q-18 685-38 681Q-18 677-15 653Z" />
+      <path fill="#ffcb32" d="M915 164Q920 199 951 204Q921 209 915 244Q908 209 879 204Q908 199 915 164Z" />
+    </g>
+    <g transform="translate(625 37) rotate(10)">
+      <path fill="#372425" d="M58 131C-21 105-2 1 98 1s132 123 2 137l-60 34Z" />
+      <path fill="white" stroke="#372425" stroke-width="6" stroke-linejoin="round"
+        d="M52 122C-27 96-8-5 92-5s132 120 2 134l-60 34Z" />
+      <path fill="#ed3e36" d="M90 102C74 90 45 69 47 49C49 26 77 22 90 46C110 17 138 33 132 56Q128 75 90 102Z" />
+    </g>
+  </svg>
+</div>
+
+<style>
+  .art {
+    position: relative;
+    align-self: end;
+    aspect-ratio: 1;
+    width: 100%;
+    margin-top: 2.25rem;
+  }
+
+  .art > * {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+  }
+
+  .art img {
+    filter: drop-shadow(0 0.45rem 0 rgb(75 30 0 / 12%));
+  }
+
+  @media (max-width: 48rem) {
+    .art {
+      width: min(87%, 25rem);
+      margin: 2rem auto 0;
+      aspect-ratio: 1.15;
+    }
+  }
+</style>

@@ -134,7 +134,7 @@ ZONOS3-Miniでは`/providers`で`openai-compatible-tts`を選択します。接�
 
 Zonosサーバーが感情の指定に対応している場合は、`話し方の指示（任意）`に`calm`や`excited`のような感情を1つ入力できます。
 
-[Irodori v5 Small](/self-hosting/local-endpoints/text-to-speech/irodori5/)は、日本語のボイスクローンとボイスデザインに対応しています。`Irodori v5タグ`を選ぶと、話し方の指示が字幕に表示されません。
+[Irodori v5 Small](/self-hosting/local-endpoints/text-to-speech/irodoritts/)は、日本語のボイスクローンとボイスデザインに対応しています。`Irodori v5タグ`を選ぶと、話し方の指示が字幕に表示されません。
 
 ローカルのボイスクローンとボイスデザインについては、[テキスト読み上げのガイド](/self-hosting/local-endpoints/text-to-speech/)を参照してください。参照サンプルから声を作るエンジンでは、`/config` > `ペルソナ` > `音声`の一覧で`+ サンプルを追加`を選ぶと、アップロードしたサンプルをその場でペルソナに割り当てられます。ライブラリ全体は`/config` > `モデル` > `TTSパラメーターと音声`で管理できます。
 

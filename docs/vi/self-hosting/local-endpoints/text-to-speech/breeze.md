@@ -30,7 +30,7 @@ Máy chủ dựng sẵn sử dụng Vulkan trên các GPU NVIDIA, AMD và Intel 
 
 Đối với đăng ký cấp máy chủ, việc thêm model giọng nói sẽ kích hoạt các chế độ mà nó hỗ trợ. Chuyển đổi engine trong `/config` > `Model` > `Chuyển đổi model`. Gán mẫu giọng hoặc mô tả giọng đọc trong `Persona` > `Giọng nói` để bật phản hồi giọng nói tự động.
 
-Để dùng trong cuộc gọi, gán mẫu hoặc mô tả giọng cho persona chính rồi làm theo [hướng dẫn thiết lập cuộc gọi](/features/capabilities/media-generation/tts-and-stt/#talk-in-a-voice-channel). Breeze phát âm thanh ngay trong lúc tổng hợp ở chế độ Mặc định và Tối giản.
+Để dùng trong cuộc gọi, gán mẫu hoặc mô tả giọng cho persona chính rồi làm theo [hướng dẫn thiết lập cuộc gọi](/features/capabilities/voice-chat/setup/). Breeze phát âm thanh ngay trong lúc tổng hợp ở chế độ Mặc định và Tối giản.
 
 Đối với đăng ký cá nhân, hãy chọn endpoint ở tùy chọn `model` của `/generate voice-message` và cung cấp `voice_sample` hoặc `voice_design` trong cùng lần gọi lệnh. Các tư liệu giọng nói của persona được lưu trên máy chủ vẫn gắn với đích giọng nói đã cấu hình của máy chủ.
 

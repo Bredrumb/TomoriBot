@@ -16,6 +16,11 @@ if (!/<link[^>]+rel="canonical"[^>]+href="https:\/\/tomoribot\.app\/"/i.test(roo
   throw new Error("The product root must carry a self-referencing canonical URL");
 }
 
+const introduction = readRequired("en/introduction/index.html");
+if (!/<meta[^>]+http-equiv="refresh"[^>]+content="\d+;url=\/"/i.test(introduction)) {
+  throw new Error("The introduction path on the landing host must lead to the homepage");
+}
+
 for (const locale of publishedLocales) {
   const html = readRequired(landingPath(locale.id));
   const canonicalUrl = landingUrl(locale.id);

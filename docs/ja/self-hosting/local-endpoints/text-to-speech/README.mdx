@@ -25,8 +25,6 @@ import { CardGrid, LinkCard } from "@astrojs/starlight/components";
     description="クローンモードとVoiceDesignモードを備えた多言語ローカルTTS。" />
   <LinkCard title="MOSS-TTS" href="/self-hosting/local-endpoints/text-to-speech/moss/"
     description="トライアル自動エンドポイント：4B多言語音声クローンまたはテキストで指定された英語/中国語の音声デザイン。" />
-  <LinkCard title="Irodori v5 Small" href="/self-hosting/local-endpoints/text-to-speech/irodori5/"
-    description="発話指示と範囲指定タグに対応する日本語の音声クローンとボイスデザイン。" />
   <LinkCard title="IrodoriTTS v4.1" href="/self-hosting/local-endpoints/text-to-speech/irodoritts/"
     description="感情制御のためのUnicode絵文字マークアップを備えた、日本語に特化した音声クローンおよびVoiceDesign。" />
   <LinkCard title="Fish Audio S2 Pro" href="/self-hosting/local-endpoints/text-to-speech/fishs2/"
@@ -67,6 +65,6 @@ TomoriBotは最大130秒までのサンプルを受け入れ、モノラルWAV�
 
 音声デザインをサポートするエンジンの場合、ペルソナ > 音声 で音声の説明を保存します。ペルソナは説明とサンプルの両方を持つことができます。音声ソースの優先度によって、どちらの使用可能なソースを最初に試すかが選択されます。サポートされているモードとスクリプトマークアップについては、各エンジンのガイドを参照してください。
 
-`/config` > `プラグイン` > `利用可能なツール`で`ボイスメッセージとボイスチャット`を有効にします。`/generate voice-message`で保存した音声を試せます。通話にはメインペルソナに互換性のある音声を保存し、[ボイスチャットの設定](/features/capabilities/media-generation/tts-and-stt/#talk-in-a-voice-channel)に従ってください。
+`/config` > `プラグイン` > `利用可能なツール`で`ボイスメッセージとボイスチャット`を有効にします。`/generate voice-message`で保存した音声を試せます。通話にはメインペルソナに互換性のある音声を保存し、[ボイスチャットの設定](/features/capabilities/voice-chat/setup/)に従ってください。
 
 ストリーミングと発話指示の対応状況は各エンジンのガイドを確認してください。ウォームアップに失敗した場合は、ラッパーの準備、ボットからURLへの接続、参照に必要な文字起こしがあるかを確認します。完成した音声ファイルを返す音声も通話に使えます。

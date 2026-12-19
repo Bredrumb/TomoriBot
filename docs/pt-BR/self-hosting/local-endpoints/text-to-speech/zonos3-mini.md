@@ -15,7 +15,7 @@ O ZONOS3-Mini fala com a voz de uma gravação de referência. A TomoriBot pode 
 
 Use `/generate voice-message` com a amostra salva da persona. Em um servidor Zonos padrão, a TomoriBot envia o clipe no primeiro uso e salva o ID da voz para reutilizá-lo em outras mensagens e chamadas. Com o serviço auxiliar, ela salva a voz codificada. Um clipe anexado ao comando vale apenas para aquela mensagem.
 
-Para uma chamada, atribua a amostra à persona principal e siga a [configuração do chat de voz](/features/capabilities/media-generation/tts-and-stt/#talk-in-a-voice-channel). A primeira chamada pode demorar mais enquanto o Zonos processa o clipe na preparação. Chamadas transmitem áudio PCM e mensagens solicitam WAV.
+Para uma chamada, atribua a amostra à persona principal e siga a [configuração do chat de voz](/features/capabilities/voice-chat/setup/). A primeira chamada pode demorar mais enquanto o Zonos processa o clipe na preparação. Chamadas transmitem áudio PCM e mensagens solicitam WAV.
 
 ## Prepare vozes de referência completas
 
