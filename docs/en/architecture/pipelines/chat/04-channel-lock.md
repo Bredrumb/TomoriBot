@@ -66,8 +66,9 @@ Channel locks coordinate two forms of turn interruption:
    interrupt an active stream via `StreamOrchestrator.requestFollowUp()`, up to `MAX_FOLLOW_UP_INTERRUPTS` (3).
    If the active turn is executing a tool (`isInToolCallChain`), the message is enqueued as the latest follow-up
    without interrupting the stream, protecting tool completion.
-   Both paths preserve the active persona when replaying the follow-up. An incoming impersonation
-   target takes precedence over the active turn's impersonation identity; ordinary follow-ups retain it.
+   Both paths preserve the active persona when replaying the follow-up. Ordinary follow-ups inherit the
+   active turn's impersonation settings, so a spoken turn's follow-up still answers as the persona.
+   A follow-up that specifies an impersonation identity uses its own settings.
 2. **Hard cancellation**: `killChannelProcessing()` serves both `/kill` and a
    [stop phrase](/architecture/pipelines/chat/02-evaluate-admission/#admission-queue-and-trigger-gating)
    from the active turn's speaker. It clears pending turns with `clearChannelProcessingQueue()`,

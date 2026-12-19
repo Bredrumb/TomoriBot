@@ -105,7 +105,7 @@ export class OpenAICompatibleToolAdapter implements MCPCapableToolAdapter {
         log.info(`${this.providerName} adapter: Converted ${builtInTools.length} built-in tools`);
       }
 
-      if (serverId && allowedMCPFunctions) {
+      if (serverId && allowedMCPFunctions?.length) {
         try {
           const guildMcpManager = getGuildMcpManager();
           const guildTools = await guildMcpManager.getGuildMCPTools(serverId);

@@ -114,7 +114,9 @@ WHISPERX_MODEL=large-v3-turbo python servers/stt/whisperx_server.py
 
 儲存連線後，選取它並使用其模型下拉選單選擇`+ 新增轉錄模型`，將`WHISPERX_MODEL`的確切值（預設為`large-v3`，或是完整的存放庫ID，如`kotoba-tech/kotoba-whisper-v2.0-faster`）新增為轉錄模型。
 
-端點註冊與模型設定請使用`/providers`。接著開啟`/config` > `模型` > `切換模型`，選取並啟用已註冊的端點。
+在`語言提示`填入模型支援的代碼，例如日語`ja`或英語`en`。留空時會自動偵測。批次與串流使用相同提示。若要在指定語言之間切換，請用相同的端點URL和模型，為每種語言提示建立各自的具名連線。
+
+在`/config` > `模型` > `切換模型`啟用端點。同一個OpenAI相容端點支援批次及串流轉錄。串流會在說話時傳送音訊，省去片段結束時的檔案上傳、暫存檔和FFmpeg解碼。WhisperX在用戶端提交片段時開始推論，模型工作量與批次相同。
 
 ## 使用逐字稿
 

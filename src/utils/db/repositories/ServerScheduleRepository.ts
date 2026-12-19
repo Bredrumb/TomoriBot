@@ -6,6 +6,7 @@ import {
   reminderSchema,
 } from "@/types/db/schema";
 import { sql, withTransientDbRetry } from "@/utils/db/client";
+import { clusterHolderId } from "@/utils/cluster/shardLeases";
 import { ownedServersOnly } from "@/utils/db/repositories/shardFilter";
 import type { ShardTopology } from "@/utils/discord/shardOwnership";
 import { emitScheduledWorkNudge } from "@/timers/scheduledWorkSignals";
@@ -135,6 +136,22 @@ function reminderRecurrenceAssignments(
     repetition_anchor_day = ${keepAnchorDayOnSameLocalDate(reminderTime)}
   `;
 }
+
+function reminderRescheduleAssignments(
+  next: ReminderOccurrence & { consumeRepeatCount?: boolean },
+  failedOccurrenceCount: number,
+) {
+  return sql`
+    reminder_time = ${next.time},
+    repetition_anchor_day = ${next.anchorDay},
+    repeat_remaining_count = repeat_remaining_count - ${next.consumeRepeatCount ? 1 : 0},
+    next_attempt_at = NULL,
+    delivery_retry_count = 0,
+    failed_occurrence_count = ${failedOccurrenceCount},
+    updated_at = CURRENT_TIMESTAMP
+  `;
+}
+
 interface RandomTriggerData {
   serverId: number;
   channelDiscId: string;
@@ -149,12 +166,86 @@ interface RandomTriggerData {
 }
 
 class ServerScheduleRepository implements IRepository<ServerScheduleExportShape> {
-  async getDueReminders(topology?: ShardTopology): Promise<ReminderRow[] | null> {
-    return this.sqlGetDueReminders(topology);
+  async getDueReminders(topology?: ShardTopology, ownerId = clusterHolderId): Promise<ReminderRow[] | null> {
+    return this.sqlGetDueReminders(topology, ownerId);
   }
 
-  async getNextReminderTime(topology?: ShardTopology, excludedServerIds: readonly number[] = []): Promise<Date | null> {
-    return this.sqlGetNextReminderTime(topology, excludedServerIds);
+  async getNextReminderTime(
+    topology?: ShardTopology,
+    excludedServerIds: readonly number[] = [],
+    ownerId = clusterHolderId,
+  ): Promise<Date | null> {
+    return this.sqlGetNextReminderTime(topology, excludedServerIds, ownerId);
+  }
+
+  async settleSpokenReminder(
+    reminderId: number,
+    reminderTime: Date,
+    next: (ReminderOccurrence & { consumeRepeatCount?: boolean }) | null,
+    ownerId: string,
+  ): Promise<boolean> {
+    const occurrence = sql`reminder_id = ${reminderId} AND reminder_time = ${reminderTime}`;
+    const settle = next
+      ? sql`UPDATE reminders SET ${reminderRescheduleAssignments(next, 0)} WHERE ${occurrence}`
+      : sql`DELETE FROM reminders WHERE ${occurrence}`;
+    const [checkUp] = await sql`
+      WITH spoken AS (
+        ${settle}
+        RETURNING reminder_id, server_id, channel_disc_id, user_discord_id, user_nickname,
+                  reminder_purpose, created_by_user_id
+      )
+      INSERT INTO voice_reminder_check_ups (
+        reminder_id, reminder_time, server_id, owner_id, channel_disc_id, user_discord_id, user_nickname,
+        reminder_purpose, created_by_user_id
+      )
+      SELECT reminder_id, ${reminderTime}, server_id, ${ownerId}, channel_disc_id, user_discord_id, user_nickname,
+             reminder_purpose, created_by_user_id
+      FROM spoken
+      ON CONFLICT (reminder_id, reminder_time) DO NOTHING
+      RETURNING check_up_id
+    `;
+    if (checkUp) emitScheduledWorkNudge(`reminder-spoken:${reminderId}`);
+    return Boolean(checkUp);
+  }
+
+  async finishSpokenReminderCheckUp(
+    reminderId: number,
+    reminderTime: Date,
+    ownerId: string,
+    fallback: boolean,
+  ): Promise<void> {
+    const pending = sql`
+      reminder_id = ${reminderId} AND reminder_time = ${reminderTime}
+      AND owner_id = ${ownerId} AND next_attempt_at IS NULL
+    `;
+    if (fallback) {
+      const changed = await sql`
+        UPDATE voice_reminder_check_ups SET next_attempt_at = CURRENT_TIMESTAMP WHERE ${pending}
+      `;
+      if (changed.count) emitScheduledWorkNudge(`reminder-check-up:${reminderId}`);
+    } else {
+      await sql`DELETE FROM voice_reminder_check_ups WHERE ${pending}`;
+    }
+  }
+
+  async claimVoiceReminderCheckUp(id: string, ownerId: string, retryDelayMs: number): Promise<number | undefined> {
+    const [claim] = await sql<{ delivery_retry_count: number }[]>`
+      UPDATE voice_reminder_check_ups
+      SET delivery_retry_count = delivery_retry_count + 1,
+          next_attempt_at = CURRENT_TIMESTAMP + ${retryDelayMs} * INTERVAL '1 millisecond'
+      WHERE check_up_id = ${id}
+        AND (owner_id <> ${ownerId} OR next_attempt_at IS NOT NULL)
+        AND (next_attempt_at IS NULL OR next_attempt_at <= CURRENT_TIMESTAMP)
+      RETURNING delivery_retry_count
+    `;
+    return claim?.delivery_retry_count;
+  }
+
+  async completeVoiceReminderCheckUp(id: string, attempt: number): Promise<void> {
+    await sql`
+      DELETE FROM voice_reminder_check_ups
+      WHERE check_up_id = ${id} AND delivery_retry_count = ${attempt}
+    `;
   }
 
   async getReminderById(reminderId: number): Promise<ReminderRow | null> {
@@ -294,7 +385,10 @@ class ServerScheduleRepository implements IRepository<ServerScheduleExportShape>
     return this.sqlRescheduleRandomTrigger(triggerId, timerHours, randomOffsetRange, consecutiveFailures);
   }
 
-  private async sqlGetDueReminders(topology?: ShardTopology): Promise<ReminderRow[] | null> {
+  private async sqlGetDueReminders(
+    topology: ShardTopology | undefined,
+    ownerId: string,
+  ): Promise<ReminderRow[] | null> {
     try {
       return await withTransientDbRetry(async () => {
         const reminderData = await sql`
@@ -312,18 +406,32 @@ class ServerScheduleRepository implements IRepository<ServerScheduleExportShape>
             AND ${ownedServersOnly(topology)}
           ORDER BY COALESCE(r.next_attempt_at, r.reminder_time) ASC
         `;
+        const checkUpData = await sql`
+          SELECT
+            q.*,
+            q.check_up_id::text AS voice_check_up_id,
+            s.server_disc_id,
+            s.is_dm_channel AS server_is_dm_channel,
+            creator.user_disc_id AS created_by_user_disc_id
+          FROM voice_reminder_check_ups q
+          JOIN servers s ON s.server_id = q.server_id
+          LEFT JOIN users creator ON creator.user_id = q.created_by_user_id
+          WHERE (q.owner_id <> ${ownerId} OR q.next_attempt_at IS NOT NULL)
+            AND (q.next_attempt_at IS NULL OR q.next_attempt_at <= CURRENT_TIMESTAMP)
+            AND ${ownedServersOnly(topology)}
+        `;
 
         if (!reminderData) {
           log.warn("Reminders data was unexpectedly null when fetching due reminders");
           return [];
         }
 
-        if (reminderData.length === 0) {
+        if (reminderData.length === 0 && checkUpData.length === 0) {
           return [];
         }
 
         const validatedReminders: ReminderRow[] = [];
-        for (const reminder of reminderData) {
+        for (const reminder of [...reminderData, ...checkUpData]) {
           const parsed = reminderSchema.safeParse(reminder);
           if (parsed.success) {
             validatedReminders.push(parsed.data);
@@ -346,16 +454,23 @@ class ServerScheduleRepository implements IRepository<ServerScheduleExportShape>
   private async sqlGetNextReminderTime(
     topology: ShardTopology | undefined,
     excludedServerIds: readonly number[],
+    ownerId: string,
   ): Promise<Date | null> {
     try {
       return await withTransientDbRetry(async () => {
         const [result] = await sql<{ next_reminder_time: Date | string | null }[]>`
-          SELECT COALESCE(r.next_attempt_at, r.reminder_time) AS next_reminder_time
-          FROM reminders r
-          JOIN servers s ON s.server_id = r.server_id
+          SELECT due.next_reminder_time
+          FROM (
+            SELECT r.server_id, COALESCE(r.next_attempt_at, r.reminder_time) AS next_reminder_time FROM reminders r
+            UNION ALL
+            SELECT q.server_id, COALESCE(q.next_attempt_at, CURRENT_TIMESTAMP)
+            FROM voice_reminder_check_ups q
+            WHERE q.owner_id <> ${ownerId} OR q.next_attempt_at IS NOT NULL
+          ) due
+          JOIN servers s ON s.server_id = due.server_id
           WHERE ${ownedServersOnly(topology)}
-            AND NOT (r.server_id = ANY(${sql.array([...excludedServerIds], "INT")}))
-          ORDER BY COALESCE(r.next_attempt_at, r.reminder_time) ASC
+            AND NOT (due.server_id = ANY(${sql.array([...excludedServerIds], "INT")}))
+          ORDER BY due.next_reminder_time ASC
           LIMIT 1
         `;
 
@@ -730,13 +845,7 @@ class ServerScheduleRepository implements IRepository<ServerScheduleExportShape>
     try {
       const [updatedReminder] = await sql`
         UPDATE reminders
-        SET reminder_time = ${nextReminderTime},
-            repetition_anchor_day = ${nextOccurrence.anchorDay},
-            repeat_remaining_count = repeat_remaining_count - ${nextOccurrence.consumeRepeatCount ? 1 : 0},
-            next_attempt_at = NULL,
-            delivery_retry_count = 0,
-            failed_occurrence_count = ${failedOccurrenceCount},
-            updated_at = CURRENT_TIMESTAMP
+        SET ${reminderRescheduleAssignments(nextOccurrence, failedOccurrenceCount)}
         WHERE reminder_id = ${reminderId}
         RETURNING *
       `;

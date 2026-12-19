@@ -10,7 +10,7 @@ const RETIRED_TASK_ARGUMENTS = {
   days_from_now: "minutes_from_now",
 } as const;
 
-function buildTaskDefinition(actions: string[]) {
+function buildTaskDefinition(actions: string[], spoken = false) {
   const canCreate = actions.includes("create");
   const canUpdate = actions.includes("update");
   const canDelete = actions.includes("delete");
@@ -37,17 +37,19 @@ function buildTaskDefinition(actions: string[]) {
   const parameters: ToolParameterSchema = {
     type: "object",
     required: [
-      "action",
+      ...(!spoken ? ["action"] : []),
       ...(!canCreate ? ["reminder_id"] : []),
       ...(canSchedule && !canDelete ? ["reminder_purpose"] : []),
     ],
-    properties: {
-      action: {
-        type: "string",
-        enum: actions,
-        ...(canDelete && canSchedule ? { description: "Delete takes only reminder_id." } : {}),
-      },
-    },
+    properties: spoken
+      ? {}
+      : {
+          action: {
+            type: "string",
+            enum: actions,
+            ...(canDelete && canSchedule ? { description: "Delete takes only reminder_id." } : {}),
+          },
+        },
   };
   if (canUpdate || canDelete) {
     parameters.properties.reminder_id = {
@@ -66,15 +68,17 @@ function buildTaskDefinition(actions: string[]) {
     Object.assign(parameters.properties, {
       reminder_purpose: {
         type: "string",
-        description:
-          purposeRequirement +
-          (canUpdate ? "Supply full replacement text for update. " : "") +
-          "In 2-4 sentences, record what to do, why, and the details needed later. Leave out IDs and metadata.",
+        description: spoken
+          ? "One sentence describing what to do."
+          : purposeRequirement +
+            (canUpdate ? "Supply full replacement text for update. " : "") +
+            "In 2-4 sentences, record what to do, why, and the details needed later. Leave out IDs and metadata.",
       },
       reminder_time: {
         type: "string",
-        description:
-          "Absolute trigger in YYYY-MM-DD_HH:MM. Copy the user's wall-clock time. Uses the server timezone unless utc_offset is set. Overrides relative timing.",
+        description: spoken
+          ? "YYYY-MM-DD_HH:MM in the server timezone."
+          : "Absolute trigger in YYYY-MM-DD_HH:MM. Copy the user's wall-clock time. Uses the server timezone unless utc_offset is set. Overrides relative timing.",
       },
       utc_offset: {
         type: "number",
@@ -83,7 +87,7 @@ function buildTaskDefinition(actions: string[]) {
       },
       minutes_from_now: {
         type: "number",
-        description: "Elapsed minutes to the trigger (60 per hour, 1440 per day).",
+        description: spoken ? "Minutes until due." : "Elapsed minutes to the trigger (60 per hour, 1440 per day).",
       },
       months_from_now: {
         type: "number",
@@ -132,7 +136,9 @@ function buildTaskDefinition(actions: string[]) {
       },
       self_reminder: {
         type: "boolean",
-        description: "Set true for a task you will execute yourself. Suppresses user mentions.",
+        description: spoken
+          ? "True for a task you perform."
+          : "Set true for a task you will execute yourself. Suppresses user mentions.",
       },
     } satisfies ToolParameterSchema["properties"]);
   }
@@ -142,6 +148,14 @@ function buildTaskDefinition(actions: string[]) {
       description: "Clear the remaining delivery count or cutoff.",
     };
     parameters.properties.clear_daily_window = { type: "boolean", description: "Clear the daily active window." };
+  }
+  if (spoken) {
+    // Calls use server time until callers need absolute times in other timezones.
+    const { reminder_purpose, minutes_from_now, reminder_time, self_reminder } = parameters.properties;
+    return {
+      description: "Set a reminder for the speaker or schedule a task for yourself. Give a delay or time.",
+      parameters: { ...parameters, properties: { reminder_purpose, minutes_from_now, reminder_time, self_reminder } },
+    };
   }
   return { description, parameters };
 }
@@ -155,19 +169,20 @@ export class ManageTaskTool extends BaseTool {
   description = fullDefinition.description;
   parameters = fullDefinition.parameters;
 
-  withActions(actions: string[]): this {
-    return createToolVariant(this, buildTaskDefinition(actions));
+  withActions(actions: string[], spoken = false): this {
+    return createToolVariant(this, buildTaskDefinition(actions, spoken));
   }
 
   async execute(args: Record<string, unknown>, context: ToolContext): Promise<ToolResult> {
-    const action = args.action;
+    const spoken = context.streamContext?.spokenTurn;
+    const action = spoken ? "create" : args.action;
     if (action !== "create" && action !== "update" && action !== "delete") {
       return invalidToolActionArguments(this, context);
     }
     const actionFailure = unavailableToolAction(this, action, context);
     if (actionFailure) return actionFailure;
 
-    if (action !== "delete") {
+    if (!spoken && action !== "delete") {
       for (const [argument, replacement] of Object.entries(RETIRED_TASK_ARGUMENTS)) {
         if (args[argument] != null) {
           return {
@@ -179,17 +194,18 @@ export class ManageTaskTool extends BaseTool {
       }
     }
 
-    const variant = this.withActions([action]);
+    const variant = this.withActions([action], spoken !== undefined);
     if (
       !variant.validateParameters(args).isValid ||
       Object.entries(args).some(
-        ([key, value]) => value != null && !Object.hasOwn(variant.parameters.properties, key),
+        ([key, value]) => (spoken || value != null) && !Object.hasOwn(variant.parameters.properties, key),
       ) ||
       (action !== "delete" && !String(args.reminder_purpose).trim())
     ) {
       return invalidToolActionArguments(this, context);
     }
 
-    return action === "create" ? createScheduledTask(args, context) : changeScheduledTask(args, context);
+    if (action !== "create") return changeScheduledTask(args, context);
+    return createScheduledTask(args, context);
   }
 }

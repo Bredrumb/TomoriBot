@@ -273,6 +273,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Scoped model registrations (Migration D)",
       await executeMigration("139_api_key_activity.sql");
       await executeMigration("151_elevenlabs_provider.sql");
       await executeMigration("158_image_model_preferences.sql");
+      await executeMigration("162_zonos_voice_samples.sql");
       await executeMigration("163_scoped_speech_models.sql");
       await seedModelsFromCatalog(testSql);
     }

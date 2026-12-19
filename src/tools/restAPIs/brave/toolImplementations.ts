@@ -83,15 +83,7 @@ function createToolResult(
   };
 }
 
-export async function brave_web_search(
-  args: Record<string, unknown>,
-  context?: ToolContext,
-): Promise<{
-  success: boolean;
-  message: string;
-  data?: unknown;
-  error?: string;
-}> {
+export async function brave_web_search(args: Record<string, unknown>, context?: ToolContext): Promise<ToolResult> {
   const startTime = Date.now();
   try {
     if (!args.query || typeof args.query !== "string") {
@@ -137,30 +129,35 @@ export async function brave_web_search(
 
     log.info(`Enhanced web search response with fetch capability reminder - Found ${enhancedResults.urlsFound} URLs`);
 
-    return createToolResult(true, "Web search completed successfully", {
-      source: "http",
-      functionName: "brave_web_search",
-      serverName: "http-brave-search",
-      rawResult: {
-        functionResponse: {
-          name: "brave_web_search",
-          response: {
-            content: [
-              {
-                type: "text",
-                text: enhancedResults.enhancedMessage,
-              },
-            ],
-            isError: false,
+    return {
+      success: true,
+      message: "Web search completed successfully",
+      lookupText: formattedResults,
+      data: {
+        source: "http",
+        functionName: "brave_web_search",
+        serverName: "http-brave-search",
+        rawResult: {
+          functionResponse: {
+            name: "brave_web_search",
+            response: {
+              content: [
+                {
+                  type: "text",
+                  text: enhancedResults.enhancedMessage,
+                },
+              ],
+              isError: false,
+            },
           },
         },
+        executionTime: Date.now() - startTime,
+        urlsFound: enhancedResults.urlsFound,
+        fetchCapabilityReminder: true,
+        agentInstructions: enhancedResults.fetchReminder,
+        status: "completed",
       },
-      executionTime: Date.now() - startTime,
-      urlsFound: enhancedResults.urlsFound,
-      fetchCapabilityReminder: true,
-      agentInstructions: enhancedResults.fetchReminder,
-      status: "completed",
-    });
+    };
   } catch (error) {
     log.error("Error in brave_web_search:", error as Error);
     return createToolResult(false, "An unexpected error occurred during web search", (error as Error).message);
@@ -214,7 +211,7 @@ export async function brave_image_search(args: Record<string, unknown>, context?
       log.warn(`Skipped ${skippedUrls.length} unsupported AVIF image(s).`);
     }
 
-    if (imageUrls.length > 0 && context?.channel) {
+    if (imageUrls.length > 0 && context?.channel && !context.streamContext?.spokenTurn) {
       const attachments: import("discord.js").AttachmentBuilder[] = [];
       const failedUrls: string[] = [];
       const validatedUrls: string[] = [];
@@ -552,25 +549,22 @@ export async function brave_image_search(args: Record<string, unknown>, context?
     }
 
     const formattedResults = formatBraveSearchResults(result.data, "image");
-    return createToolResult(true, "Image search completed", {
-      results: formattedResults,
-      status: "completed",
-    });
+    return {
+      success: true,
+      message: "Image search completed",
+      lookupText: formattedResults,
+      data: {
+        results: formattedResults,
+        status: "completed",
+      },
+    };
   } catch (error) {
     log.error("Error in brave_image_search:", error as Error);
     return createToolResult(false, "An unexpected error occurred during image search", (error as Error).message);
   }
 }
 
-export async function brave_video_search(
-  args: Record<string, unknown>,
-  context?: ToolContext,
-): Promise<{
-  success: boolean;
-  message: string;
-  data?: unknown;
-  error?: string;
-}> {
+export async function brave_video_search(args: Record<string, unknown>, context?: ToolContext): Promise<ToolResult> {
   try {
     if (!args.query || typeof args.query !== "string") {
       return createToolResult(false, "Invalid or missing query parameter", "Query is required and must be a string");
@@ -611,25 +605,22 @@ export async function brave_video_search(
 
     const formattedResults = formatBraveSearchResults(result.data, "video", searchParams.count);
 
-    return createToolResult(true, "Video search completed successfully", {
-      results: formattedResults,
-      status: "completed",
-    });
+    return {
+      success: true,
+      message: "Video search completed successfully",
+      lookupText: formattedResults,
+      data: {
+        results: formattedResults,
+        status: "completed",
+      },
+    };
   } catch (error) {
     log.error("Error in brave_video_search:", error as Error);
     return createToolResult(false, "An unexpected error occurred during video search", (error as Error).message);
   }
 }
 
-export async function brave_news_search(
-  args: Record<string, unknown>,
-  context?: ToolContext,
-): Promise<{
-  success: boolean;
-  message: string;
-  data?: unknown;
-  error?: string;
-}> {
+export async function brave_news_search(args: Record<string, unknown>, context?: ToolContext): Promise<ToolResult> {
   try {
     if (!args.query || typeof args.query !== "string") {
       return createToolResult(false, "Invalid or missing query parameter", "Query is required and must be a string");
@@ -669,10 +660,15 @@ export async function brave_news_search(
 
     const formattedResults = formatBraveSearchResults(result.data, "news", searchParams.count);
 
-    return createToolResult(true, "News search completed successfully", {
-      results: formattedResults,
-      status: "completed",
-    });
+    return {
+      success: true,
+      message: "News search completed successfully",
+      lookupText: formattedResults,
+      data: {
+        results: formattedResults,
+        status: "completed",
+      },
+    };
   } catch (error) {
     log.error("Error in brave_news_search:", error as Error);
     return createToolResult(false, "An unexpected error occurred during news search", (error as Error).message);

@@ -40,14 +40,17 @@ export type QueuedMessage = {
   forceReason?: boolean;
   reasoningQuery?: string;
   llmOverrideCodename?: string;
+  llmOverrideProvider?: string;
   // Stored separately from message.author.id because verified proxy reposts are authored by the proxy service
   // webhook.
   followUpUserDiscId?: string;
   selectedPersonaId?: number;
   triggeredPersonaIds?: number[];
+  personaAnsweredInVoiceId?: number;
   isPersonaJob?: boolean;
   isUserImpersonation?: boolean;
   impersonatedUserId?: string;
+  replyAsPersona?: boolean;
   textQuotaSource?: TextQuotaSource;
   textQuotaTriggerKey?: string;
   textQuotaUserDiscId?: string;
@@ -63,7 +66,14 @@ export type QueuedMessage = {
   restartsPersonaChain?: boolean;
   manualStreamingContextOverrides?: Pick<
     StreamingContext,
-    "disableCrossChannelMessage" | "disableRecentMessageReplyTool" | "disableReminderTool"
+    | "disableCrossChannelMessage"
+    | "disableRecentMessageReplyTool"
+    | "disableReminderTool"
+    | "disableTaskCreation"
+    | "disableConditioningInteraction"
+    | "spokenTurn"
+    | "abortSignal"
+    | "suppressTextOutput"
   >;
   sceneTurn?: SceneTurnMetadata;
   naturalNudge?: NaturalNudgeTurn;
@@ -94,6 +104,7 @@ export interface ChannelLockEntry {
   nudgeInterrupted?: boolean;
   activeIsUserImpersonation?: boolean;
   activeImpersonatedUserId?: string;
+  activeReplyAsPersona?: boolean;
   followUpEligible?: boolean;
   isInToolCallChain?: boolean;
   activeToolName?: string;
@@ -162,7 +173,12 @@ export async function runWithChannelLock<T>(
 
   const serverDiscId = admission.serverDiscId ?? channelId;
   const lockEntry = getOrCreateChannelLockEntry(channelId, serverDiscId);
-  if (admission.incoming.fastRegeneration && hasPendingChannelWork(lockEntry)) return;
+  if (
+    (admission.incoming.fastRegeneration ||
+      admission.incoming.manualStreamingContextOverrides?.spokenTurn?.unprompted) &&
+    hasPendingChannelWork(lockEntry)
+  )
+    return;
   releaseStaleChannelLockIfExpired(channelId, lockEntry);
 
   const userDiscId = admission.userDiscId ?? admission.message.author.id;
@@ -305,6 +321,7 @@ export function releaseStaleChannelLockIfExpired(channelId: string, lockEntry: C
   lockEntry.activeSuppressSelfReply = undefined;
   lockEntry.activeIsUserImpersonation = undefined;
   lockEntry.activeImpersonatedUserId = undefined;
+  lockEntry.activeReplyAsPersona = undefined;
   lockEntry.followUpEligible = false;
   lockEntry.isInToolCallChain = false;
   lockEntry.activeToolName = undefined;
@@ -345,6 +362,7 @@ export function acquireChannelLockForTurn(
   lockEntry.nudgeInterrupted = false;
   lockEntry.activeIsUserImpersonation = undefined;
   lockEntry.activeImpersonatedUserId = undefined;
+  lockEntry.activeReplyAsPersona = undefined;
   lockEntry.followUpEligible = false;
   lockEntry.isInToolCallChain = false;
   lockEntry.activeToolName = undefined;
@@ -363,6 +381,7 @@ export function setActiveChannelTurnState(
     followUpEligible: boolean;
     isUserImpersonation?: boolean;
     impersonatedUserId?: string;
+    replyAsPersona?: boolean;
   },
 ): void {
   lockEntry.activePersonaId = args.activePersonaId;
@@ -370,6 +389,7 @@ export function setActiveChannelTurnState(
   lockEntry.followUpEligible = args.followUpEligible;
   lockEntry.activeIsUserImpersonation = args.isUserImpersonation || undefined;
   lockEntry.activeImpersonatedUserId = args.impersonatedUserId;
+  lockEntry.activeReplyAsPersona = args.replyAsPersona || undefined;
 }
 
 export function resetChannelFollowUpCount(channelId: string): void {
@@ -411,6 +431,7 @@ export function queuePersonaJobsAtFront(args: {
   forceReason?: boolean;
   reasoningQuery?: string;
   llmOverrideCodename?: string;
+  llmOverrideProvider?: string;
   textQuotaSource: TextQuotaSource;
   textQuotaTriggerKey: string;
   textQuotaUserDiscId: string;
@@ -430,6 +451,7 @@ export function queuePersonaJobsAtFront(args: {
       forceReason: args.forceReason,
       reasoningQuery: args.reasoningQuery,
       llmOverrideCodename: args.llmOverrideCodename,
+      llmOverrideProvider: args.llmOverrideProvider,
       selectedPersonaId: queuedPersona.selectedPersonaId,
       triggeredPersonaIds: args.triggeredPersonaIds,
       isPersonaJob: true,
@@ -467,6 +489,7 @@ export function queueScenePersonaJobsAtFront(args: {
   forceReason?: boolean;
   reasoningQuery?: string;
   llmOverrideCodename?: string;
+  llmOverrideProvider?: string;
   textQuotaSource: TextQuotaSource;
   textQuotaUserDiscId: string;
   shouldSurfaceUserErrors?: boolean;
@@ -485,6 +508,7 @@ export function queueScenePersonaJobsAtFront(args: {
       forceReason: args.forceReason,
       reasoningQuery: args.reasoningQuery,
       llmOverrideCodename: args.llmOverrideCodename,
+      llmOverrideProvider: args.llmOverrideProvider,
       selectedPersonaId: queuedSceneJob.selectedPersonaId,
       triggeredPersonaIds: args.triggeredPersonaIds,
       isPersonaJob: true,
@@ -520,6 +544,7 @@ export function queueFollowUpForLockedTurn(args: {
   verifiedProxySenderDiscId?: string;
   isUserImpersonation?: boolean;
   impersonatedUserId?: string;
+  replyAsPersona?: boolean;
   textQuotaSource: TextQuotaSource;
   textQuotaTriggerKey: string;
   textQuotaUserDiscId: string;
@@ -562,6 +587,8 @@ export function queueFollowUpForLockedTurn(args: {
     triggeredPersonaIds: args.lockEntry.activeTriggeredPersonaIds,
     isUserImpersonation: args.isUserImpersonation || args.lockEntry.activeIsUserImpersonation,
     impersonatedUserId: args.isUserImpersonation ? args.impersonatedUserId : args.lockEntry.activeImpersonatedUserId,
+    // Follow-ups must inherit replyAsPersona so a voice transcript cannot make the bot write as the speaker.
+    replyAsPersona: args.isUserImpersonation ? args.replyAsPersona : args.lockEntry.activeReplyAsPersona,
     textQuotaSource: args.textQuotaSource,
     textQuotaTriggerKey: args.textQuotaTriggerKey,
     textQuotaUserDiscId: args.textQuotaUserDiscId,

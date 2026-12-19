@@ -99,7 +99,7 @@ export default {
     write_failed: `プロバイダーを保存または有効化できませんでした。もう一度お試しください。`,
     add_endpoint_modal_title: `カスタムエンドポイントを追加`,
     endpoint_label_label: `エンドポイントのラベル`,
-    endpoint_label_description: `メニューやモデルグループに表示される名前です。サービスには送信されません。`,
+    endpoint_label_description: `モデルメニューと音声レポートに表示される名前です。関連する登録をまとめるには同じラベルを使ってください。`,
     endpoint_label_placeholder: `例: ollama、koboldcpp、vllm、comfyui`,
     endpoint_url_label: `エンドポイントURL`,
     endpoint_url_description: `バージョンやゲートウェイの接頭辞を含むベースURL。選択したプロトコルに応じてリクエストパスが付加されます。`,

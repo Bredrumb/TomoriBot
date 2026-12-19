@@ -13,6 +13,7 @@ import {
   updateShortTermMemoryCategories,
   incrementStmTurnCounter,
   filterUnwarmedStmUsers,
+  hydrateStmRows,
   warmUserStmRows,
   invalidateShortTermMemory,
   clearShortTermMemoryForChannel,
@@ -110,6 +111,10 @@ class ShortTermMemoryRepository implements IRepository<ShortTermMemoryExportShap
 
   clearForChannel(channelId: string): void {
     clearShortTermMemoryForChannel(channelId);
+  }
+
+  async deleteRowsForChannel(channelId: string): Promise<void> {
+    await sql`DELETE FROM short_term_memories WHERE channel_disc_id = ${channelId}`;
   }
 
   clearForServerChannel(...args: Parameters<typeof clearShortTermMemoryForServerChannel>): void {
@@ -221,11 +226,13 @@ class ShortTermMemoryRepository implements IRepository<ShortTermMemoryExportShap
     const cold = filterUnwarmedStmUsers(userDiscIds);
     if (cold.length === 0) return;
     try {
-      const rows = await sql<ShortTermMemoryRow[]>`
+      await hydrateStmRows(
+        () => sql<ShortTermMemoryRow[]>`
         SELECT * FROM short_term_memories
         WHERE scope_kind = 'user' AND user_disc_id = ANY(${sql.array(cold, "TEXT")})
-      `;
-      warmUserStmRows(cold, rows);
+      `,
+        (rows) => warmUserStmRows(cold, rows),
+      );
     } catch (error) {
       log.warn("[STMRepo] Batch user STM warm failed", error, { metadata: { userCount: cold.length } });
     }

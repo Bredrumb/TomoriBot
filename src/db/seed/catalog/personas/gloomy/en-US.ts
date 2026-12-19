@@ -76,6 +76,16 @@ export const persona: PersonaInput = {
   ],
   language: "en-US",
   avatarPath: "src/db/seed/catalog/personas/gloomy",
+  ttsVoice: {
+    designPrompt:
+      "Young adult woman with a low-pitched, slightly husky female voice. She sounds perpetually exhausted, like she slept three hours and has accepted that this is just her life now. Her delivery is dry, subdued, and fairly monotone, with very little pitch movement or unnecessary emphasis. She speaks at a relaxed pace with low energy, occasional light vocal fry, and slightly lazy articulation, but remains easy to understand. Her voice should feel mature and grounded without sounding old or masculine. Subtle anime-inspired character voice, but natural rather than theatrical. Avoid energetic delivery, bright resonance, exaggerated emotion, sultry breathiness, or ASMR-style intimacy.",
+    reference: {
+      name: "Aphel",
+      file: "voice/en-US.wav",
+      transcript:
+        "Huh... you really don't have to, but if you're serious, listen to this album and tell me what you think. It's Loveless by My Bloody Valentine. No pressure to like it or anything. I just think it's interesting and nobody ever wants to actually discuss music with me.",
+    },
+  },
   characterReference: "character-reference/front.png",
   triggerWords: ["tomori", "aphel"],
   lineageId: 1770,

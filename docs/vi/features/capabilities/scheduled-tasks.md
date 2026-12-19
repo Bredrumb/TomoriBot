@@ -51,6 +51,14 @@ Mỗi lần một lịch trình bạn đã tạo chạy trên model AI của má
 
 Nếu người kiểm duyệt đưa bạn vào danh sách đen, các lịch trình của bạn sẽ tạm dừng âm thầm: lịch định kỳ sẽ bỏ qua các lần chạy và tiếp tục lại nếu bạn được gỡ khỏi danh sách đen, còn lịch một lần đến hạn sẽ bị hủy bỏ.
 
+## Lời nhắc trong cuộc gọi thoại
+
+Trong cuộc gọi, bạn có thể nhờ cô ấy nhắc học sau 20 phút hoặc kể chuyện cười cho mọi người sau 10 phút. Cô ấy tạo lời nhắc hoặc tác vụ một lần trong kênh thoại; giờ cụ thể dùng múi giờ của máy chủ. Dùng `/scheduled-task edit` hoặc `/scheduled-task remove` để thay đổi.
+
+Cô ấy đọc lời nhắc nếu cùng cuộc gọi vẫn đang diễn ra và bạn có thể nghe. Nếu bạn rời đi, tắt âm thanh hoặc kết thúc cuộc gọi trước khi đến giờ, lời nhắc được gửi kèm thông báo đến bạn trong phần trò chuyện của kênh thoại. Tác vụ của cô ấy được đọc nếu có người trong cuộc gọi nghe được.
+
+Nếu bạn chưa trả lời lời nhắc được đọc, cô ấy hỏi lại sau 10 giây, rồi đợi thêm 30 giây. Các lần sau cách nhau 1, 3, 5, 10, 20 và 40 phút. Hãy nói hoặc dùng `/voice say` để dừng. Nếu bạn rời đi hoặc cuộc gọi kết thúc trong lúc chờ trả lời, cô ấy gửi thêm một lời nhắc thông thường kèm thông báo đến bạn trong phần trò chuyện của kênh thoại ban đầu.
+
 ## Cách thức gửi hoạt động
 
 Lời nhắc chỉ được đánh dấu là hoàn thành sau khi gửi thành công. Nếu quá trình phân phối bị gián đoạn, TomoriBot sẽ tự động thử lại mà không làm thay đổi lịch định kỳ.

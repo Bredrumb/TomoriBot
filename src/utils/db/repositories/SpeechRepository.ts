@@ -1,4 +1,5 @@
 import type { SQL } from "bun";
+import { resolvePresetTtsVoice } from "@/db/seed/catalog/personas";
 import { cleanupElevenLabsVoiceBindings } from "@/utils/speech/elevenLabsVoiceLifecycle";
 import { DEFAULT_TTS_MODEL_ID, ELEVENLABS_SERVICE_NAME } from "@/utils/audio/elevenLabsShared";
 import type { CustomEndpointRow, VoiceSampleRow, SpeechModelRow, TranscriptionModelRow } from "@/types/db/schema";
@@ -49,7 +50,6 @@ export async function loadHostedSpeechSelection(
         AND ${capability} = ANY(c.assigned_capabilities)
     `;
     if (row) {
-      if (!row.api_key) return null;
       return {
         model: speechModelSchema.parse(row),
         owner: { kind: "personal", ownerId: userId },
@@ -66,7 +66,7 @@ export async function loadHostedSpeechSelection(
     FROM server_speech_configs s JOIN speech_models m
       ON m.speech_model_id = CASE WHEN ${mode} = 'design' THEN s.speech_design_model_id ELSE s.speech_clone_model_id END
     JOIN saved_provider_configs c ON c.server_id = s.server_id AND c.provider = m.provider
-    WHERE s.server_id = ${serverId}
+    WHERE s.server_id = ${serverId} AND NOT m.is_deprecated
   `;
   if (!row?.api_key) return null;
   return {
@@ -243,7 +243,7 @@ export interface HostedTranscriptionSelection {
   credentialId: number;
   credentialRevision: number;
   credentialProvider: string;
-  apiKey: Buffer;
+  apiKey: Buffer | null;
   keyVersion: number;
 }
 
@@ -251,14 +251,14 @@ function parseTranscriptionSelection(
   row: Record<string, unknown> | undefined,
   owner: OpenRouterModelScope,
 ): HostedTranscriptionSelection | null {
-  if (!row?.api_key) return null;
+  if (!row) return null;
   return {
     model: transcriptionModelSchema.parse(row),
     owner,
     credentialId: row.credential_id as number,
     credentialRevision: row.credential_revision as number,
     credentialProvider: row.credential_provider as string,
-    apiKey: row.api_key as Buffer,
+    apiKey: row.api_key as Buffer | null,
     keyVersion: row.key_version as number,
   };
 }
@@ -275,7 +275,7 @@ export async function loadHostedTranscriptionSelections(
           FROM user_saved_provider_configs c JOIN transcription_models m
             ON m.transcription_model_id = c.transcription_model_id AND m.provider = c.provider
           WHERE c.user_id = ${userId} AND 'transcription' = ANY(c.enabled_capabilities)
-            AND 'transcription' = ANY(c.assigned_capabilities) AND NOT m.is_deprecated
+            AND 'transcription' = ANY(c.assigned_capabilities)
         `;
   const [serverRow] = await sql`
     SELECT m.*, c.provider AS credential_provider, c.saved_config_id AS credential_id, c.credential_revision, c.api_key, c.key_version
@@ -452,15 +452,33 @@ export async function saveSpeechVoiceBinding(
 ): Promise<SpeechVoiceBindingRow> {
   return sql.begin(async (tx) => {
     if (identity.persona_id !== null) {
-      const [persona] =
-        await tx`SELECT speech_voice_design_prompt FROM persona_voice_configs WHERE persona_id = ${identity.persona_id} FOR UPDATE`;
+      const [persona] = await tx`
+        SELECT is_pointer, preset_lineage_id, preset_language
+        FROM personas WHERE persona_id = ${identity.persona_id} FOR UPDATE
+      `;
+      const [voice] = await tx`
+        SELECT speech_voice_design_prompt, inherited_voice_design_prompt
+        FROM persona_voice_configs WHERE persona_id = ${identity.persona_id} FOR UPDATE
+      `;
+      const inheritedPrompt = persona?.is_pointer
+        ? resolvePresetTtsVoice(Number(persona.preset_lineage_id), persona.preset_language)?.designPrompt
+        : voice?.inherited_voice_design_prompt;
+      const prompt = voice?.speech_voice_design_prompt ?? inheritedPrompt;
       if (
         !persona ||
         createHash("sha256")
-          .update(persona.speech_voice_design_prompt?.trim() ?? "")
+          .update(prompt?.trim() ?? "")
           .digest("hex") !== identity.prompt_hash
       )
         throw new SpeechBindingChangedError("Speech prompt changed during creation");
+      await tx`
+        UPDATE speech_voice_bindings SET pending_delete = TRUE
+        WHERE persona_id = ${identity.persona_id}
+          AND saved_config_id IS NOT DISTINCT FROM ${identity.saved_config_id}
+          AND user_saved_config_id IS NOT DISTINCT FROM ${identity.user_saved_config_id}
+          AND transport = ${identity.transport} AND project = ${identity.project} AND location = ${identity.location}
+          AND prompt_hash <> ${identity.prompt_hash} AND NOT pending_delete
+      `;
     }
     const [row] = await tx`
     INSERT INTO speech_voice_bindings (
@@ -687,7 +705,8 @@ export async function deleteSpeechVoiceBinding(bindingId: number, db: SQL = sql)
 
 export async function loadActiveEndpoint(
   serverId: number,
-  capability: "transcription" | VoiceSourceMode,
+  capability: "speech" | "transcription" | VoiceSourceMode,
+  connectionId?: number,
 ): Promise<CustomEndpointRow | null> {
   try {
     const rows = await sql`
@@ -723,9 +742,15 @@ export async function loadActiveEndpoint(
         AND cec.capability = ${capability === "transcription" ? "transcription" : "speech"}
         AND cec.user_id IS NULL
         AND (
-          (${capability} = 'transcription' AND ce.is_default = true)
-          OR (${capability} = 'design' AND ce.custom_endpoint_id = ssc.speech_design_endpoint_id)
-          OR (${capability} = 'clone' AND ce.custom_endpoint_id = ssc.speech_clone_endpoint_id)
+          (${connectionId ?? null}::int IS NOT NULL AND ce.connection_id = ${connectionId ?? null}::int)
+          OR (
+            ${connectionId ?? null}::int IS NULL
+            AND (
+              (${capability} IN ('transcription', 'speech') AND ce.is_default = true)
+              OR (${capability} = 'design' AND ce.custom_endpoint_id = ssc.speech_design_endpoint_id)
+              OR (${capability} = 'clone' AND ce.custom_endpoint_id = ssc.speech_clone_endpoint_id)
+            )
+          )
         )
       ORDER BY ce.updated_at DESC, ce.custom_endpoint_id DESC
       LIMIT 1

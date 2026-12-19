@@ -53,6 +53,14 @@ Cada vez que um agendamento criado por você é executado no modelo de IA do ser
 
 Se um moderador colocar você na lista negra, seus agendamentos serão pausados silenciosamente: os recorrentes pulam suas execuções e são retomados se a lista negra for removida, e os únicos que vencerem durante esse período são descartados.
 
+## Lembretes em chamadas de voz
+
+Durante uma chamada, peça para ela lembrar você de estudar em 20 minutos ou contar uma piada para todos em 10 minutos. Ela cria um lembrete ou tarefa única no canal de voz. Horários usam o fuso do servidor. Use `/scheduled-task edit` ou `/scheduled-task remove` para alterá-los.
+
+Ela fala o lembrete se a mesma chamada ainda estiver ativa e você estiver nela e puder ouvir. Se você sair, ensurdecer ou encerrar a chamada antes do horário, o lembrete chega com uma menção no chat do canal de voz. Uma tarefa da própria persona é executada em voz alta se alguém puder ouvir.
+
+Sem resposta a um lembrete falado, ela verifica novamente após 10 segundos e depois de mais 30 segundos. As verificações seguintes ocorrem após 1, 3, 5, 10, 20 e 40 minutos. Fale ou use `/voice say` para interrompê-las. Se você sair ou a chamada terminar enquanto ela aguarda, ela envia o lembrete mais uma vez no chat original, como lembrete simples com menção.
+
 ## Como Funciona a Entrega
 
 Os lembretes só são marcados como concluídos após a entrega ser bem-sucedida. Se a entrega for interrompida, TomoriBot tenta novamente automaticamente sem alterar a programação recorrente.

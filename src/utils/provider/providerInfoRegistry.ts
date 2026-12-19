@@ -99,7 +99,10 @@ export function getStaticProviderInfo(providerName: string): ProviderInfo | null
   return providerInfoByCanonicalName.get(canonicalName) ?? null;
 }
 
-export function getProviderDisplayName(providerName: string, locale = "en-US"): string {
+export type ProviderDisplaySource = string | { label: string };
+
+export function getProviderDisplayName(providerName: ProviderDisplaySource, locale = "en-US"): string {
+  if (typeof providerName !== "string") return providerName.label;
   const optionName = providerOptionDisplayName(providerName, locale);
   if (optionName) return optionName;
   if (isCustomProvider(providerName)) {

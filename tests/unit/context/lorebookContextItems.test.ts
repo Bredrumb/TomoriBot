@@ -124,7 +124,7 @@ describe("lorebook context items", () => {
 
     const items = await buildItems(rows, { messages: ["We reach the harbor and the tower."] });
 
-    expect(loadSpy).toHaveBeenCalledWith(SERVER_ID, LINEAGE_ID);
+    expect(loadSpy).toHaveBeenCalledWith(SERVER_ID, LINEAGE_ID, undefined);
     expect(items.map((item) => item.metadataTag)).toEqual([
       ContextItemTag.KNOWLEDGE_LOREBOOK_BEFORE,
       ContextItemTag.KNOWLEDGE_LOREBOOK_BEFORE,

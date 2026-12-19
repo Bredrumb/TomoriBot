@@ -98,7 +98,7 @@ export default {
     write_failed: `提供方无法保存或启用。请再试一次。`,
     add_endpoint_modal_title: `添加自定义端点`,
     endpoint_label_label: `端点标签`,
-    endpoint_label_description: `在菜单和模型分组里显示的名称。不会发送给服务。`,
+    endpoint_label_description: `在模型菜单和语音报告中显示的名称。使用相同标签可将相关注册分组。`,
     endpoint_label_placeholder: `例如 ollama、koboldcpp、vllm、comfyui`,
     endpoint_url_label: `端点 URL`,
     endpoint_url_description: `包含任何版本或网关前缀的基础 URL。所选协议会自动添加其请求路由。`,

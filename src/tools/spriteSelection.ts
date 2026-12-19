@@ -1,4 +1,5 @@
 import { ContextItemTag, type StructuredContextItem } from "@/types/misc/context";
+import { isIdentityImpersonation } from "@/utils/chat/impersonationIdentity";
 import type { ToolContext } from "@/types/tool/interfaces";
 import { getCachedPersonaSprites } from "@/utils/cache/personaSpriteCache";
 import type { PersonaPostAppearance } from "@/utils/discord/webhook/personaPost";
@@ -23,7 +24,7 @@ export async function resolveToolSpriteSelection(
   if (args.sprite === undefined) return { success: true };
   const roster = getToolSpriteRoster(context.contextItems, personaId);
   if (
-    context.isUserImpersonation ||
+    isIdentityImpersonation(context) ||
     context.deliveryMode === "user_impersonation" ||
     context.streamContext?.deliveryMode === "user_impersonation" ||
     !roster?.spriteKeys.length

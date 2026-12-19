@@ -18,7 +18,7 @@ Motores locais de fala rodam fora do TomoriBot como servidores HTTP. Motores que
   <LinkCard title="Breeze TTS 2 (C++)" href="/self-hosting/local-endpoints/text-to-speech/breeze/"
     description="Clonagem e design de voz em inglês e mandarim com marcações vocais em um servidor Vulkan nativo." />
   <LinkCard title="ZONOS3-Mini" href="/self-hosting/local-endpoints/text-to-speech/zonos3-mini/"
-    description="Use uma amostra de referência da persona em mensagens de voz." />
+    description="Use uma amostra de referência da persona em mensagens de voz e chamadas com streaming." />
   <LinkCard title="Chatterbox TTS" href="/self-hosting/local-endpoints/text-to-speech/chatterbox/"
     description="Clonagem de voz em inglês com tags de evento. Turbo é o padrão; Nano e Standard são variantes opcionais." />
   <LinkCard title="Qwen3-TTS" href="/self-hosting/local-endpoints/text-to-speech/qwen3tts/"
@@ -67,4 +67,6 @@ O TomoriBot aceita amostras de até 130 segundos e as converte para WAV mono. O 
 
 Para motores que suportam design de voz, salve uma descrição de voz em Persona > Voz. Uma persona pode ter tanto uma descrição quanto uma amostra; a prioridade de Origem de Voz seleciona qual fonte utilizável testar primeiro. Consulte os guias dos motores para conferir os modos suportados e a marcação de script.
 
-Habilite mensagens de voz em `/config` > Permissões, e então peça para uma persona enviar uma ou use `/generate voice-message` para testar.
+Em `/config` > `Plugins` > `Ferramentas Disponíveis`, ative `Mensagens e Chat de Voz`. Use `/generate voice-message` para testar a voz salva. Para uma chamada, salve uma voz compatível na persona principal e siga a [configuração do chat de voz](/features/capabilities/media-generation/tts-and-stt/#talk-in-a-voice-channel).
+
+Consulte o guia do motor para saber se ele suporta streaming e indicações de fala. Se a preparação falhar, confira se o wrapper está pronto, se o bot pode acessar sua URL e se a referência tem a transcrição exigida pelo motor. Uma voz que retorna um arquivo de áudio completo também pode funcionar em chamadas.

@@ -118,6 +118,15 @@ Para inicios posteriores, `docker compose up` por sí solo es suficiente a menos
 
 Compose fija `RUN_ENV=development` en su definición de servicio para que funcionen los secretos de `.env` y los puntos de conexión HTTP locales. Los puntos de conexión locales como `http://host.docker.internal:11434` necesitan `ALLOW_PRIVATE_NETWORK` para permitirlos (`true`, o una lista que contenga `host.docker.internal:11434`); Docker Desktop proporciona `host.docker.internal` en Windows y Mac, y `docker-compose.yaml` también lo mapea a la puerta de enlace del host en Linux. Después de cambiar `.env`, ejecuta `docker compose up -d` para que el contenedor lo vuelva a leer. La comprobación de estado del contenedor informa si el proceso del bot está ejecutándose; no prueba la conectividad con la puerta de enlace de Discord.
 
+## Solución de problemas de voz
+{/* anchor: voice-troubleshooting */}
+
+Configura los modelos de respuesta, transcripción y voz del servidor en Discord y sigue la [guía de chat de voz](/features/capabilities/media-generation/tts-and-stt/#talk-in-a-voice-channel). La imagen incluye FFmpeg y el códec Opus. Para comprobar el códec, ejecuta `docker compose exec tomoribot ffmpeg -version`.
+
+Para motores en el host, registra `http://host.docker.internal:<port>` como punto de conexión. Vincula cada motor a una dirección accesible desde el contenedor y permite ese host y puerto en `ALLOW_PRIVATE_NETWORK`. Dentro del contenedor del bot, `127.0.0.1` se refiere al propio contenedor. Si un servicio local aún carga el modelo, espera a que pase su comprobación de estado antes de repetir `/voice join`. Consulta las guías de [STT local](/self-hosting/local-endpoints/speech-to-text/) y [TTS local](/self-hosting/local-endpoints/text-to-speech/).
+
+Si la preparación funciona pero el bot no se conecta o no escuchas audio, comprueba que la red del contenedor permita tráfico de voz de Discord por UDP. Consulta los errores con `docker compose logs tomoribot`. La comprobación de estado del contenedor solo confirma que el proceso está en ejecución.
+
 ## Configuración opcional de shards en un solo host
 
 Deja `SHARD_COUNT` y `SHARD_IDS` sin definir para el comportamiento predeterminado: un solo proceso es dueño de todos los shards recomendados por Discord al iniciar. Las instalaciones pequeñas normalmente reciben un solo shard. Este modo no usa leases de shards ni escucha de invalidación de caché. Varios shards pueden compartir el mismo proceso.

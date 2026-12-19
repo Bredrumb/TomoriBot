@@ -500,6 +500,7 @@ export class CreateThreadTool extends BaseTool {
         personaId: context.activePersonaId ?? context.tomoriState.persona_id ?? undefined,
         isUserImpersonation: context.isUserImpersonation === true,
         impersonatedUserId: context.impersonatedUserId,
+        replyAsPersona: context.replyAsPersona === true,
         borrowsTriggerMessage: context.borrowsTriggerMessage === true,
         manualTriggerInvoker:
           !context.borrowsTriggerMessage && context.userId && invokingMember

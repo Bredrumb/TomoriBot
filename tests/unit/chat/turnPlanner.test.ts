@@ -252,6 +252,15 @@ describe("text credential admission", () => {
 });
 
 describe("per-persona planning", () => {
+  it("uses the Discord display name without reading naming preferences when personalization is off", async () => {
+    const turn = lockedTurn();
+    turn.admission.tomoriState = createPersona({ config: { personal_memories_enabled: false } });
+    resolutions.push(resolved("server"), resolved("server"));
+    const plan = await planChatTurns(turn);
+    expect(plan.turns[0]?.triggererFormattedName).toBe(turn.admission.message.author.username);
+    expect(userNamingRepository.loadPreferences).not.toHaveBeenCalled();
+  });
+
   it.each(["resolve", "reject"])("plans without waiting for the direct-chat activity write (%s)", async (outcome) => {
     const write = Promise.withResolvers<Date>();
     let activity: Promise<void> | undefined;

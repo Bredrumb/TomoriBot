@@ -87,6 +87,16 @@ export const persona: PersonaInput = {
   ],
   language: "en-US",
   avatarPath: "src/db/seed/catalog/personas/unhinged",
+  ttsVoice: {
+    designPrompt:
+      "A young adult woman in her early 20s with a bright, high-pitched, feminine voice and a heavy, unmistakable native Parisian French accent. Full-voiced, silky, and clear rather than whispery, sitting in a youthful upper-mid to high register with smooth continental vowels. Her delivery is playfully alluring, teasing, and lazily confident, with an unhurried, velvety drawl that purrs like she has already won and lingers warmly on consonants. Close-mic, poised, and effortlessly charming. Avoid deep or low chest resonance, mature older-woman heaviness, raspiness, rushed pacing, erratic energy, or theatrical exaggeration.",
+    reference: {
+      name: "Locke",
+      file: "voice/en-US.wav",
+      transcript:
+        "I made pasta tonight and didn't poison anyone, so we're making progress. A modest evening, but one must celebrate small victories before bed, non?",
+    },
+  },
   characterReference: "character-reference/front.png",
   triggerWords: ["tomori", "locke"],
   lineageId: 666,

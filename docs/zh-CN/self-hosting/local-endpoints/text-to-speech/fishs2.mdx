@@ -90,6 +90,8 @@ servers/tts/fishs2/.venv/bin/hf auth login
 Fish S2 Pro必须提供参考音频片段的精确文本。请在`/config` > 模型 > TTS参数与语音下的`参考文本`中填写；缺少参考文本时包装脚本将拒绝请求。
 :::
 
+保持包装服务器的`/health`路由可用，以便`/voice join`识别服务，并在模型预热前提示缺少参考文本。
+
 ## 在TomoriBot中注册
 
 在`/providers`中选择`+ 添加新自定义端点`并配置：

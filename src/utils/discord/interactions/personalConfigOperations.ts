@@ -1,3 +1,4 @@
+import { blocksVoicePrivacyChange } from "@/utils/voice/voicePrivacyGuard";
 import { validateOpenRouterSpeechModel } from "@/utils/cache/openrouterSpeechModelCache";
 import { validateOpenRouterTranscriptionModel } from "@/utils/cache/openrouterTranscriptionModelCache";
 import { getStoredNovelAIModelAccessError } from "@/providers/novelai/modelAccess";
@@ -93,7 +94,7 @@ export interface PersonalConfigOperations {
     userId: number;
     userDiscId: string;
     level: PrivacyLevel;
-  }): Promise<{ status: "success" } | { status: "invalid-value" | "write-failed" }>;
+  }): Promise<{ status: "success" } | { status: "invalid-value" | "write-failed" | "voice-call" }>;
   toggleCrossServerStm(input: {
     userDiscId: string;
   }): Promise<{ status: "success"; enabled: boolean } | { status: "write-failed" }>;
@@ -312,9 +313,15 @@ export const personalConfigOperations: PersonalConfigOperations = {
     return ok ? { status: "success", cleared: !attachment } : { status: "write-failed" };
   },
 
-  async setPrivacyLevel({ userId: _userId, userDiscId, level }) {
+  async setPrivacyLevel({ userDiscId, level }) {
     if (![PrivacyLevel.MINIMAL, PrivacyLevel.PARTIAL, PrivacyLevel.FULL].includes(level)) {
       return { status: "invalid-value" };
+    }
+    try {
+      if (await blocksVoicePrivacyChange(userDiscId, level)) return { status: "voice-call" };
+    } catch (error) {
+      log.warn("Could not verify voice membership before a privacy change", error);
+      return { status: "write-failed" };
     }
     const updated = await userRepository.setPrivacyLevel(userDiscId, level);
     if (!updated) return { status: "write-failed" };

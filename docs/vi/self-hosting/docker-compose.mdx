@@ -120,6 +120,15 @@ Cho các lần khởi động sau, chỉ cần `docker compose up` là đủ tr�
 
 Compose ghim `RUN_ENV=development` trong định nghĩa dịch vụ của nó để các bí mật trong `.env` và các HTTP endpoint cục bộ có thể hoạt động. Các endpoint cục bộ như `http://host.docker.internal:11434` cần `ALLOW_PRIVATE_NETWORK` để cho phép chúng (`true`, hoặc một danh sách chứa `host.docker.internal:11434`); Docker Desktop cung cấp `host.docker.internal` trên Windows và Mac, và `docker-compose.yaml` cũng ánh xạ tên đó tới host gateway trên Linux. Sau khi thay đổi `.env`, hãy chạy `docker compose up -d` để container đọc lại tệp. Healthcheck của container chỉ báo xem tiến trình bot có đang chạy hay không; nó không kiểm tra khả năng kết nối tới Discord gateway.
 
+## Khắc phục sự cố giọng nói
+{/* anchor: voice-troubleshooting */}
+
+Thiết lập model trả lời, phiên âm và giọng nói của máy chủ trong Discord, rồi làm theo [hướng dẫn trò chuyện thoại](/features/capabilities/media-generation/tts-and-stt/#talk-in-a-voice-channel). Image có FFmpeg và codec Opus mà bot sử dụng. Kiểm tra codec bằng `docker compose exec tomoribot ffmpeg -version`.
+
+Với engine trên máy chủ vật lý, đăng ký endpoint `http://host.docker.internal:<port>`. Cho mỗi engine lắng nghe trên địa chỉ container truy cập được và cho phép máy chủ cùng cổng đó trong `ALLOW_PRIVATE_NETWORK`. Bên trong container bot, `127.0.0.1` trỏ đến chính container. Nếu dịch vụ cục bộ còn tải model, đợi health check trước khi chạy lại `/voice join`. Xem hướng dẫn [STT cục bộ](/self-hosting/local-endpoints/speech-to-text/) và [TTS cục bộ](/self-hosting/local-endpoints/text-to-speech/).
+
+Nếu khởi động nóng thành công nhưng bot không kết nối được hoặc không có âm thanh, kiểm tra mạng container cho phép lưu lượng thoại Discord qua UDP. Xem lỗi bằng `docker compose logs tomoribot`. Health check của container chỉ xác nhận tiến trình đang chạy.
+
 ## Cấu hình shard tùy chọn trên một máy chủ
 
 Để trống `SHARD_COUNT` và `SHARD_IDS` để dùng cấu hình mặc định: một tiến trình sở hữu toàn bộ các shard được Discord khuyến nghị khi khởi động. Các bản cài đặt nhỏ thường nhận một shard. Chế độ này không dùng shard lease hay trình lắng nghe vô hiệu hóa bộ nhớ đệm. Nhiều shard có thể dùng chung một tiến trình.

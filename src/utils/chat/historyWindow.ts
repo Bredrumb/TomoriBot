@@ -1,5 +1,6 @@
 import { ChannelType, GatewayIntentBits, LimitedCollection, type Message } from "discord.js";
 import { channelLocks } from "@/utils/chat/channelQueue";
+import { clearTextLookupResults } from "@/utils/chat/recentLookupResults";
 import { historyWindowStride, MAX_MESSAGE_FETCH_LIMIT } from "@/utils/discord/messageFetchLimit";
 import { measureChatTurnStage, recordChatTurnHistory } from "@/utils/chat/turnLatency";
 import { log } from "@/utils/misc/logger";
@@ -144,6 +145,7 @@ export function recordHistoryWindowDelivery(channelId: string, messageId: string
 }
 
 export function setHistoryWindowGatewayConnected(shardId: number, connected: boolean): void {
+  clearTextLookupResults();
   historyAnchors.clear();
   if (connected) disconnectedShards.delete(shardId);
   else disconnectedShards.add(shardId);

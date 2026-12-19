@@ -16,7 +16,7 @@ import { getOrCreateWebhook } from "@/utils/discord/webhook/lifecycle";
 import { invalidateWebhookCache } from "@/utils/discord/webhook/cache";
 import { dispatchWebhookWithIdentity } from "@/utils/discord/webhook/personaDispatch";
 import { resolveAuthoringWebhook } from "@/utils/discord/webhook/fallback";
-import type { ResolvedWebhookIdentity } from "@/utils/discord/webhook/identity";
+import { resolvePersonaWebhookIdentity, type ResolvedWebhookIdentity } from "@/utils/discord/webhook/identity";
 import { recordPersonaDelivery, type PersonaDeliveryReceipt } from "@/utils/discord/webhook/personaPost";
 import {
   classifyDiscordDeliveryFailure,
@@ -193,6 +193,7 @@ export class StreamUiUpdater {
     } = payload;
     const textForAccumulation = `${accumulatedTextPrefix ?? ""}${textForState}`;
     const strictUserImpersonation = isUserImpersonationStreamContext(context);
+    const voiceSignal = context.spokenTextTap ? context.abortSignal : undefined;
     let replyNoticeMessage: Message | null = null;
     const threadId = resolveWebhookThreadId(context.channel);
     const restrictedMentions = context.mentionableUserIds
@@ -211,6 +212,7 @@ export class StreamUiUpdater {
     if (
       context.deliveryState?.unconfirmed ||
       context.holdResponseText ||
+      context.suppressTextOutput ||
       context.abortSignal?.aborted ||
       this.deps.hasStopRequest(context.channel.id)
     ) {
@@ -254,6 +256,17 @@ export class StreamUiUpdater {
     }
 
     try {
+      if (context.canPublishSpokenText && !context.webhook) {
+        const allowed = await context.canPublishSpokenText();
+        if (context.abortSignal?.aborted) return null;
+        if (!allowed || !("guild" in context.channel) || !(await this.resolveStreamWebhook(context))) {
+          context.suppressTextOutput = true;
+          return null;
+        }
+        const identity = await resolvePersonaWebhookIdentity(context.tomoriState, context.channel.guild);
+        context.personaUsername = identity.username ?? context.tomoriState.persona_nickname;
+        context.personaAvatarUrl = identity.avatarDataUri ?? identity.avatarUrl;
+      }
       if (strictUserImpersonation && !context.webhook) {
         throw new Error("User impersonation requires a temporary webhook, but none is available.");
       }
@@ -264,9 +277,7 @@ export class StreamUiUpdater {
       let deliveredWebhookIdentity: ResolvedWebhookIdentity | undefined;
       let deliveredWebhookId: string | undefined;
       let deliveredSpeaker: DeliveredSpeaker | undefined;
-      const webhookForIdentity = identityOverride
-        ? await this.resolveWebhookForIdentityOverride(context)
-        : context.webhook;
+      const webhookForIdentity = identityOverride ? await this.resolveStreamWebhook(context) : context.webhook;
       const shouldUseWebhook =
         Boolean(identityOverride && webhookForIdentity) || Boolean(context.webhook && context.personaUsername);
 
@@ -334,8 +345,11 @@ export class StreamUiUpdater {
           this.assertCanDispatch(context);
           if (noticePayload) {
             try {
-              replyNoticeMessage = await sendSelectedWebhookMessageOnce(selected, noticePayload, () =>
-                this.assertCanDispatch(context),
+              replyNoticeMessage = await sendSelectedWebhookMessageOnce(
+                selected,
+                noticePayload,
+                () => this.beforePost(context),
+                voiceSignal,
               );
               this.commitDelivery(
                 context,
@@ -361,7 +375,8 @@ export class StreamUiUpdater {
               allowedMentions: webhookAllowedMentions,
               ...(threadId ? { threadId } : {}),
             },
-            () => this.assertCanDispatch(context),
+            () => this.beforePost(context),
+            voiceSignal,
           );
         });
 
@@ -388,7 +403,8 @@ export class StreamUiUpdater {
             ...(target.reply ? { reply: target.reply } : {}),
             allowedMentions: regularAllowedMentions,
           },
-          () => this.assertCanDispatch(context),
+          () => this.beforePost(context),
+          voiceSignal,
         );
         state.hasRepliedToOriginalMessage = true;
       } else {
@@ -401,7 +417,8 @@ export class StreamUiUpdater {
             ...(discordPayload.components?.length ? { components: discordPayload.components } : {}),
             allowedMentions: regularAllowedMentions,
           },
-          () => this.assertCanDispatch(context),
+          () => this.beforePost(context),
+          voiceSignal,
         );
       }
 
@@ -442,6 +459,10 @@ export class StreamUiUpdater {
       );
       if (recoveredMessage) {
         return recoveredMessage;
+      }
+      if (context.spokenTextTap) {
+        context.suppressTextOutput = true;
+        return null;
       }
 
       let terminalError: unknown = discordError;
@@ -591,9 +612,7 @@ export class StreamUiUpdater {
     log.info(`Stream Send: Sent message (${state.messageSentCount}): "${logPreview}"`);
   }
 
-  private async resolveWebhookForIdentityOverride(
-    context: StreamContext,
-  ): Promise<import("discord.js").Webhook | null> {
+  private async resolveStreamWebhook(context: StreamContext): Promise<import("discord.js").Webhook | null> {
     if (context.webhook) {
       return context.webhook;
     }
@@ -616,11 +635,20 @@ export class StreamUiUpdater {
     if (
       context.deliveryState?.unconfirmed ||
       context.holdResponseText ||
+      context.suppressTextOutput ||
       context.abortSignal?.aborted ||
       this.deps.hasStopRequest(context.channel.id)
     ) {
       throw new DiscordDeliveryError("pre_dispatch", new Error("Stream delivery withheld or cancelled"));
     }
+  }
+
+  private beforePost(context: StreamContext): void | Promise<void> {
+    this.assertCanDispatch(context);
+    return context.canPublishSpokenText?.().then((allowed) => {
+      if (!allowed) context.suppressTextOutput = true;
+      this.assertCanDispatch(context);
+    });
   }
 
   private commitDelivery(
@@ -701,7 +729,8 @@ export class StreamUiUpdater {
             allowedMentions: webhookAllowedMentions,
             ...(recoveredThreadId ? { threadId: recoveredThreadId } : {}),
           },
-          () => this.assertCanDispatch(context),
+          () => this.beforePost(context),
+          context.spokenTextTap ? context.abortSignal : undefined,
         );
       });
       const recoveredReplyMessage = delivery.result;
@@ -773,7 +802,7 @@ export class StreamUiUpdater {
           ...(target.reply ? { reply: target.reply } : {}),
           allowedMentions: regularAllowedMentions,
         },
-        () => this.assertCanDispatch(context),
+        () => this.beforePost(context),
       );
 
       state.hasRepliedToOriginalMessage = true;

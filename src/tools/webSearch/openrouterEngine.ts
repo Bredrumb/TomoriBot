@@ -168,6 +168,7 @@ export class OpenRouterEngine implements WebSearchEngine {
       return {
         success: true,
         message: summary,
+        lookupText: formatted,
         data: {
           summary,
           source: "http",

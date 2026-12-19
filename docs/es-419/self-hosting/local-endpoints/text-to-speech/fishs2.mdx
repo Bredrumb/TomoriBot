@@ -86,6 +86,7 @@ El instalador descarga el entorno de ejecución fijado de Fish Speech y el check
 
 ## Transcripción de referencia obligatoria
 
+Mantén disponible la ruta `/health` del servidor para que `/voice join` pueda identificarlo y detectar la falta de una transcripción de referencia antes de preparar el modelo.
 :::caution[Transcripción de referencia obligatoria]
 Fish S2 Pro requiere la transcripción exacta del clip de referencia. Ingrésala en `Transcripción de referencia` bajo `/config` > Modelos > Parámetros y voces TTS; el contenedor rechazará las solicitudes que no la incluyan.
 :::

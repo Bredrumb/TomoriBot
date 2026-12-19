@@ -1444,6 +1444,33 @@ describe("personalConfigRoutes interaction handling and telemetry", () => {
     expect(telemetry).toContain("personal-config.personal.naming.set");
   });
 
+  it("tells a caller to leave voice before changing privacy", async () => {
+    const { dependencies, telemetry } = makeDependencies([], {
+      operations: { ...personalConfigOperations, setPrivacyLevel: async () => ({ status: "voice-call" }) },
+    });
+    const customId = buildPersonalConfigRouteId({
+      action: "privacy-level-submit",
+      locale: "en-US",
+      nonce: "nonce123456",
+    });
+    const interaction = makePersonalInteraction({ kind: "modal", customId });
+    const modals = await import("@/utils/discord/ui/modals");
+    const selection = spyOn(modals, "takeRawModalSelectValue").mockReturnValue(String(PrivacyLevel.FULL));
+    try {
+      await createPersonalConfigInteractionRoute(dependencies).execute(
+        {} as Client,
+        interaction,
+        requireRoute(customId),
+      );
+      expect(collectTextDisplays(interaction.edits.at(-1)).join("\n")).toMatch(
+        localizedProse("en-US", "commands.personal.config.privacy_voice_call"),
+      );
+      expect(telemetry).not.toContain("personal-config.personal.privacy.set");
+    } finally {
+      selection.mockRestore();
+    }
+  });
+
   it("emits crossserver-stm telemetry on toggle", async () => {
     const calls: string[] = [];
     const { dependencies, telemetry } = makeDependencies(calls);

@@ -118,6 +118,15 @@ docker compose up      # bot + database
 
 `.env`シークレットとローカルHTTPエンドポイントが機能するように、サービス定義で`RUN_ENV=development`が固定されています。`http://host.docker.internal:11434`などのローカルエンドポイントを許可するには`ALLOW_PRIVATE_NETWORK`の設定が必要です（`true`、または`host.docker.internal:11434`を含むリスト）。WindowsおよびMacではDocker Desktopが`host.docker.internal`を提供し、Linuxでも`docker-compose.yaml`がホストゲートウェイへマップします。`.env`を変更した後は、コンテナーが再読み込みするように`docker compose up -d`を実行してください。コンテナーのヘルスチェックはボットプロセスが実行されているかどうかを報告しますが、Discordゲートウェイ接続はテストされません。
 
+## 音声のトラブルシューティング
+{/* anchor: voice-troubleshooting */}
+
+Discordでサーバーの応答、文字起こし、音声モデルを設定し、[ボイスチャットのガイド](/features/capabilities/media-generation/tts-and-stt/#talk-in-a-voice-channel)に従ってください。イメージにはFFmpegとボットが使うOpusコーデックが含まれます。`docker compose exec tomoribot ffmpeg -version`で確認できます。
+
+ホスト上のエンジンは`http://host.docker.internal:<port>`で登録します。コンテナーから到達できるアドレスにバインドし、`ALLOW_PRIVATE_NETWORK`でホストとポートを許可してください。ボットのコンテナー内では`127.0.0.1`はコンテナー自身を指します。モデルの読み込み中はヘルスチェックの準備完了を待ってから`/voice join`を再試行します。[ローカルSTT](/self-hosting/local-endpoints/speech-to-text/)と[ローカルTTS](/self-hosting/local-endpoints/text-to-speech/)のガイドも参照してください。
+
+ウォームアップ後に接続できない、または音が聞こえない場合は、コンテナーのネットワークがDiscordのUDP音声通信を許可しているか確認します。`docker compose logs tomoribot`でエラーを確認できます。コンテナーのヘルスチェックはプロセスの稼働のみを確認します。
+
 ## 単一ホストでのオプションのシャード設定
 
 デフォルトの動作では、`SHARD_COUNT` と `SHARD_IDS` を未設定のままにします。起動時にDiscordから推奨されたすべてのシャードを1つのプロセスが担当します。小規模な環境では通常1つのシャードが割り当てられます。このモードではシャードリースやキャッシュ無効化リスナーは使用されません。複数のシャードが同じプロセスを共有できます。

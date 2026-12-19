@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import type { CatalogSection, PersonaInput } from "../types";
 import { persona as defaultEn } from "./default/en-US";
 import { persona as defaultJa } from "./default/ja";
@@ -102,3 +103,18 @@ export const personaSections: CatalogSection<PersonaInput>[] = [
   { comment: "Loyal Tomori (Simplified Chinese)", rows: [nerineZhCn] },
   { comment: "Unhinged Tomori (Simplified Chinese)", rows: [lockeZhCn] },
 ];
+
+const presetsWithTtsVoice = personaSections.flatMap((section) => section.rows).filter((preset) => preset.ttsVoice);
+
+export function resolvePresetTtsVoice(lineageId: number | null, language: string | null | undefined) {
+  const preset = presetsWithTtsVoice.find((entry) => entry.lineageId === lineageId && entry.language === language);
+  if (!preset?.ttsVoice) return null;
+  return {
+    designPrompt: preset.ttsVoice.designPrompt,
+    reference: {
+      name: preset.ttsVoice.reference.name,
+      file: join(preset.avatarPath, preset.ttsVoice.reference.file),
+      transcript: preset.ttsVoice.reference.transcript,
+    },
+  };
+}

@@ -1,3 +1,4 @@
+import { buildPersonaVoiceToolState } from "@/tools/personaVoiceState";
 import { pickHumanizerSettings } from "@/constants/humanizer";
 import { resolveRequestMaxOutputTokens } from "@/utils/provider/modelLimits";
 import type {
@@ -165,15 +166,7 @@ export class ZaicodingProvider
       }
       const toolStateForContext: ToolStateForContext = {
         server_id: tomoriState.server_id.toString(),
-        activePersonaHasElevenlabsVoice: Boolean(
-          tomoriState.speech_voice_sample_id ||
-            tomoriState.speech_voice_design_prompt?.trim() ||
-            tomoriState.speech_voice_id?.trim(),
-        ),
-        activePersonaVoiceDesignPrompt: tomoriState.speech_voice_design_prompt?.trim() || null,
-        activePersonaVoiceSampleId: tomoriState.speech_voice_sample_id,
-        activePersonaVoiceId: tomoriState.speech_voice_id,
-        activePersonaVoiceSourcePriority: tomoriState.voice_source_priority,
+        ...buildPersonaVoiceToolState(tomoriState),
         speechToolState: streamingContext?.speechToolState,
         imageToolState: streamingContext?.imageToolState,
 
@@ -211,7 +204,7 @@ export class ZaicodingProvider
         mcpFunctionNames: availableMcpFunctionNames,
         mcpToolFamilies,
         totalCount,
-      } = await getAvailableToolsWithMCP("zaicoding", toolStateForContext);
+      } = await getAvailableToolsWithMCP("zaicoding", toolStateForContext, streamingContext);
 
       let finalBuiltInTools = applyStreamContextAvailability({
         providerLabel: "Z.ai Coding provider",
@@ -252,7 +245,11 @@ export class ZaicodingProvider
     return DEFAULT_ZAI_CODING_MODEL;
   }
 
-  async createConfig(tomoriState: TomoriState, apiKey: string): Promise<ZaicodingProviderConfig> {
+  async createConfig(
+    tomoriState: TomoriState,
+    apiKey: string,
+    streamingContext?: StreamingContext,
+  ): Promise<ZaicodingProviderConfig> {
     const samplingParams = buildActiveSamplingParams(tomoriState.config);
     const config: ZaicodingProviderConfig = {
       model: tomoriState.llm.llm_codename,
@@ -272,7 +269,7 @@ export class ZaicodingProvider
     }
 
     if (resolveToolsEnabled(tomoriState, tomoriState.llm.has_tools)) {
-      config.tools = await this.getTools(tomoriState);
+      config.tools = await this.getTools(tomoriState, streamingContext);
     }
 
     return config;
@@ -378,15 +375,7 @@ export class ZaicodingProvider
 
     const toolStateForContext: ToolStateForContext = {
       server_id: request.tomoriState.server_id.toString(),
-      activePersonaHasElevenlabsVoice: Boolean(
-        request.tomoriState.speech_voice_sample_id ||
-          request.tomoriState.speech_voice_design_prompt?.trim() ||
-          request.tomoriState.speech_voice_id?.trim(),
-      ),
-      activePersonaVoiceDesignPrompt: request.tomoriState.speech_voice_design_prompt?.trim() || null,
-      activePersonaVoiceSampleId: request.tomoriState.speech_voice_sample_id,
-      activePersonaVoiceId: request.tomoriState.speech_voice_id,
-      activePersonaVoiceSourcePriority: request.tomoriState.voice_source_priority,
+      ...buildPersonaVoiceToolState(request.tomoriState),
 
       video_model_id: request.tomoriState.config.video_model_id,
       llm: {

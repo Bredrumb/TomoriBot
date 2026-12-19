@@ -34,13 +34,17 @@ import {
   speechTargetLabel,
   type SpeechTargetResult,
 } from "@/utils/provider/speechEndpointResolver";
-import { resolveAutomaticVoiceSource, type VoiceSourceCandidate } from "@/utils/speech/voiceSourceResolution";
+import {
+  resolveAutomaticVoiceSource,
+  resolveVoiceCandidateSource,
+  type VoiceSourceCandidate,
+} from "@/utils/speech/voiceSourceResolution";
 import {
   resolveVoiceSourceCapabilities,
   supportsZonosMoodSteering,
   ZONOS_MOODS,
 } from "@/utils/speech/voiceSourceCapabilities";
-import { synthesizeVoiceMessage, type ResolvedVoiceSource } from "@/utils/speech/voiceMessageSynthesis";
+import { synthesizeVoiceMessage } from "@/utils/speech/voiceMessageSynthesis";
 import { recordMinimalNoticeRef } from "@/utils/discord/minimalNoticeBodies";
 import { statRepository } from "@/utils/db/repositories";
 import { log } from "@/utils/misc/logger";
@@ -98,6 +102,7 @@ function voiceSelectionSnapshot(target: SpeechTargetResult | null, candidate: Vo
     candidate.id,
     candidate.shape,
     candidate.sampleId,
+    candidate.presetReference,
     candidate.designPrompt,
     candidate.voiceId,
   ]);
@@ -163,7 +168,7 @@ export class GenerateVoiceMessageTool extends BaseTool {
     const targets: SpeechTargets = Number.isInteger(serverId)
       ? await resolveSpeechTargets(
           serverId,
-          context.state.speechToolState?.userId,
+          context.state.speechToolState?.userId ?? null,
           null,
           Boolean(context.state.activePersonaVoiceId),
         )
@@ -173,6 +178,7 @@ export class GenerateVoiceMessageTool extends BaseTool {
       elevenLabsAvailable: Boolean(targets.elevenLabs),
       persona: {
         speech_voice_sample_id: context.state.activePersonaVoiceSampleId,
+        speech_voice_preset_reference: context.state.activePersonaPresetVoiceReference,
         speech_voice_id: context.state.activePersonaVoiceId,
         speech_voice_design_prompt: context.state.activePersonaVoiceDesignPrompt,
         voice_source_priority: context.state.activePersonaVoiceSourcePriority,
@@ -253,7 +259,7 @@ export class GenerateVoiceMessageTool extends BaseTool {
       return { success: false, error: localizer(context.locale, "tools.generate_voice_message.persona_missing") };
     const targets = await resolveSpeechTargets(
       context.tomoriState.server_id,
-      userId,
+      userId ?? null,
       null,
       Boolean(persona.speech_voice_id),
     );
@@ -274,14 +280,10 @@ export class GenerateVoiceMessageTool extends BaseTool {
       };
     }
     const activeEndpoint = speechEndpoint?.endpoint ?? null;
-    const source: ResolvedVoiceSource =
-      candidate.shape === "design"
-        ? { kind: "design", designPrompt: candidate.designPrompt ?? "", personaId: persona.persona_id }
-        : candidate.shape === "server-voice"
-          ? { kind: "server-voice", voiceName: candidate.voiceId ?? "" }
-          : candidate.id === "persona-sample"
-            ? { kind: "clone", voiceSampleId: candidate.sampleId ?? 0 }
-            : { kind: "elevenlabs", voiceId: candidate.voiceId ?? "" };
+    const source = resolveVoiceCandidateSource(candidate, persona.persona_id);
+    if (!source) {
+      return { success: false, error: localizer(context.locale, "tools.generate_voice_message.stale") };
+    }
     const endpointApiKey = speechEndpoint?.apiKey ?? "";
     if ((context.streamContext?.voiceMessagesSynthesized ?? 0) >= MAX_VOICE_MESSAGES_PER_TURN) {
       return { success: false, error: localizer(context.locale, "tools.generate_voice_message.turn_limit") };

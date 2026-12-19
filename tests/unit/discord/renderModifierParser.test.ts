@@ -310,6 +310,7 @@ describe("plain own-name label detection (sprite revert)", () => {
     expect(hasLeadingPlainOwnNameLabel("  lockie: hi", sourceNames)).toBe(true);
     expect(hasLeadingPlainOwnNameLabel("**Locke:** hi", sourceNames)).toBe(true);
     expect(hasLeadingPlainOwnNameLabel("**Locke**: hi", sourceNames)).toBe(true);
+    expect(hasLeadingPlainOwnNameLabel("**ミリ：** こんにちは。", ["ミリ"])).toBe(true);
   });
 
   it("ignores decorated labels, mid-line labels, other names, and code fences", () => {

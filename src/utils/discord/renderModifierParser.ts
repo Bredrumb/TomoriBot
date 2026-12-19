@@ -1,6 +1,6 @@
 import type { TomoriState } from "@/types/db/schema";
 import { normalizeUserTargetInput } from "@/utils/discord/targetResolver";
-import { escapeRegExp } from "@/utils/text/processors/regexUtils";
+import { escapeRegExp, plainSpeakerLabelForms } from "@/utils/text/processors/regexUtils";
 
 const WEBHOOK_USERNAME_LIMIT = 80;
 const RENDER_MODIFIER_LIMIT = 64;
@@ -140,15 +140,12 @@ export function parseLeadingRenderModifier(
   return null;
 }
 
-// Only ASCII colons are matched because stripLeakedOwnNameLabels only strips ASCII colons and full-width colons would
-// leak into output.
 export function hasLeadingPlainOwnNameLabel(text: string, sourceNames: readonly string[]): boolean {
   if (!text.trim() || text.trimStart().startsWith("```")) return false;
 
-  const labelForms = collectRenderModifierSourceNames("", sourceNames).flatMap((sourceName) => {
-    const escaped = escapeRegExp(sourceName);
-    return [`\\*\\*${escaped}:\\*\\*`, `\\*\\*${escaped}\\*\\*:`, `${escaped}:`];
-  });
+  const labelForms = collectRenderModifierSourceNames("", sourceNames)
+    .flatMap(plainSpeakerLabelForms)
+    .map(escapeRegExp);
   if (labelForms.length === 0) return false;
 
   return new RegExp(`^\\s*(?:${labelForms.join("|")})`, "iu").test(text);

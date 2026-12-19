@@ -30,12 +30,14 @@ Para um bot remoto, coloque o Breeze atrás de um proxy reverso autenticado. O s
 
 Para um registro do servidor, adicionar o modelo de fala ativa os modos suportados por ele. Troque de mecanismo em `/config` > `Modelos` > `Trocar Modelos`. Atribua uma amostra ou uma descrição de voz em `Persona` > `Voz` para respostas automáticas por voz.
 
+Para uma chamada, atribua a amostra ou a descrição à persona principal e siga a [configuração do chat de voz](/features/capabilities/media-generation/tts-and-stt/#talk-in-a-voice-channel). O Breeze transmite áudio à medida que gera a fala nas chamadas nos modos Padrão e Mínimo.
+
 Para um registro pessoal, selecione o endpoint na opção `model` de `/generate voice-message` e forneça `voice_sample` ou `voice_design` na mesma execução. Os materiais de voz de persona armazenados no servidor permanecem com o destino de fala configurado do servidor.
 
 ## Clone uma voz e oriente a entrega
 
 O Breeze usa um clipe de referência limpo e sua transcrição exata. Insira a transcrição ao adicionar uma amostra à biblioteca do servidor ou quando o formulário de `/generate voice-message` abrir para um clipe enviado.
 
-Se a amostra salva não tiver transcrição, o TomoriBot usa a próxima fonte de voz disponível da persona. Quando o Breeze estiver ocupado, o TomoriBot tenta novamente por até cerca de 16 segundos.
+Se a amostra salva não tiver transcrição, a TomoriBot usa a próxima fonte de voz disponível da persona. Quando o Breeze estiver ocupado, a TomoriBot faz até duas novas tentativas em chamadas. Para mensagens de voz, ela tenta novamente por até cerca de 16 segundos.
 
 Use `[laugh]`, `[sigh]`, `[cough]` ou `[clears throat]` em um roteiro em inglês. Em mandarim, use `[笑]`, `[叹气]`, `[咳嗽]` ou `[清嗓子]`. Para a entrega de toda a fala, use `Direção de Entrega (Opcional)`. Por exemplo, insira `Whisper the whole sentence softly` lá e coloque apenas o diálogo no roteiro.

@@ -314,7 +314,7 @@ describe("permissions mapping and modal", () => {
 });
 
 describe("permissions routes", () => {
-  it("opens the manage modal without pre-deferring and filters Voice Message", async () => {
+  it("lets managers edit the shared voice permission without an ElevenLabs key", async () => {
     const key = spyOn(llmProviderRepo, "loadSavedProviderConfig").mockResolvedValue(null);
     try {
       const harness = makeHarness({ includeElevenLabs: false });
@@ -326,9 +326,13 @@ describe("permissions routes", () => {
 
       expect(interaction.deferred).toBe(false);
       expect(harness.modals).toHaveLength(1);
-      const modal = harness.modals[0] as { components: Array<{ component: { type: number; options: unknown[] } }> };
+      const modal = harness.modals[0] as {
+        components: Array<{ component: { type: number; options: { value: string }[] } }>;
+      };
       expect(modal.components.map((component) => component.component.type)).toEqual([22, 22]);
-      expect(modal.components.reduce((count, component) => count + component.component.options.length, 0)).toBe(14);
+      expect(modal.components.flatMap(({ component }) => component.options).map(({ value }) => value)).toContain(
+        "voicemessage",
+      );
     } finally {
       key.mockRestore();
     }

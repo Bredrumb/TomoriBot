@@ -1,4 +1,5 @@
 import { DEFAULT_VOICE_SOURCE_PRIORITY } from "@/constants/speech";
+import type { TomoriState } from "@/types/db/schema";
 import { safeSelectOptionText } from "@/utils/discord/ui/interactionCore";
 import { loadVoiceSampleById } from "@/utils/db/repositories/SpeechRepository";
 import {
@@ -23,6 +24,7 @@ export type VoiceSourceId =
   | "upload"
   | "typed-design"
   | "persona-sample"
+  | "preset-sample"
   | "persona-design"
   | "server-voice"
   | "elevenlabs";
@@ -36,6 +38,7 @@ export interface VoiceSourceCandidate {
   id: VoiceSourceId;
   shape: VoiceSourceShape;
   sampleId?: number;
+  presetReference?: NonNullable<TomoriState["speech_voice_preset_reference"]>;
   designPrompt?: string;
   voiceId?: string;
   displayText?: string;
@@ -44,6 +47,7 @@ export interface VoiceSourceCandidate {
 // Narrowed to only the persona fields read here so tests and callers can pass plain partial objects.
 export interface VoiceSourcePersona {
   speech_voice_sample_id?: number | null;
+  speech_voice_preset_reference?: TomoriState["speech_voice_preset_reference"];
   speech_voice_design_prompt?: string | null;
   speech_voice_id?: string | null;
   speech_voice_name?: string | null;
@@ -103,7 +107,6 @@ export function resolveVoiceSourceCandidates(input: VoiceSourceResolutionInput):
       displayText: input.personaSampleName?.trim() || undefined,
     });
   }
-
   const personaDesignPrompt = persona.speech_voice_design_prompt?.trim() ?? "";
   if (personaDesignPrompt && acceptsDesignShape) {
     stored.push({ id: "persona-design", shape: "design", designPrompt: personaDesignPrompt });
@@ -135,6 +138,12 @@ export function resolveVoiceSourceCandidates(input: VoiceSourceResolutionInput):
           displayText: persona.speech_voice_name?.trim() || undefined,
         }
       : null;
+  const presetReference = acceptsCloneShape && !elevenLabsClone ? persona.speech_voice_preset_reference : null;
+  const presetCandidate: VoiceSourceCandidate | null = presetReference
+    ? { id: "preset-sample", shape: "clone", presetReference }
+    : null;
+  const standaloneElevenLabs = !zonos && !elevenLabsClone && elevenLabsVoice && input.elevenLabsAvailable;
+  if (presetCandidate && !standaloneElevenLabs) stored.push(presetCandidate);
   const priority = persona.voice_source_priority ?? DEFAULT_VOICE_SOURCE_PRIORITY;
   stored.sort(
     (left, right) =>
@@ -143,7 +152,10 @@ export function resolveVoiceSourceCandidates(input: VoiceSourceResolutionInput):
   );
   if (elevenLabsClone && elevenLabsVoice) candidates.push(elevenLabsVoice);
   candidates.push(...stored);
-  if (!zonos && !elevenLabsClone && elevenLabsVoice && input.elevenLabsAvailable) candidates.push(elevenLabsVoice);
+  if (standaloneElevenLabs) {
+    candidates.push(elevenLabsVoice);
+    if (presetCandidate) candidates.push(presetCandidate);
+  }
 
   return candidates;
 }
@@ -173,24 +185,32 @@ export async function resolveStoredVoiceSource(
     persona,
   });
   if (!candidate) return null;
+  const source = resolveVoiceCandidateSource(candidate, persona.persona_id);
+  return source ? { target: speechTargetForSource(targets, candidate.shape) ?? undefined, source } : null;
+}
+
+export function resolveVoiceCandidateSource(
+  candidate: VoiceSourceCandidate,
+  personaId?: number,
+): ResolvedVoiceSource | null {
   if (candidate.shape === "design" && candidate.designPrompt) {
     return {
-      target: targets.design ?? undefined,
-      source: { kind: "design", designPrompt: candidate.designPrompt, personaId: persona.persona_id },
+      kind: "design",
+      designPrompt: candidate.designPrompt,
+      ...(candidate.id === "persona-design" ? { personaId } : {}),
     };
   }
-  const target = targets.clone ?? undefined;
+  if (candidate.id === "preset-sample" && candidate.presetReference) {
+    return { kind: "preset-clone", reference: candidate.presetReference };
+  }
   if (candidate.shape === "clone" && candidate.sampleId) {
-    return { target, source: { kind: "clone", voiceSampleId: candidate.sampleId } };
+    return { kind: "clone", voiceSampleId: candidate.sampleId };
   }
   if (candidate.shape === "server-voice" && candidate.voiceId) {
-    return { target, source: { kind: "server-voice", voiceName: candidate.voiceId } };
+    return { kind: "server-voice", voiceName: candidate.voiceId };
   }
   if (candidate.shape === "elevenlabs" && candidate.voiceId) {
-    return {
-      target: speechTargetForSource(targets, "elevenlabs") ?? undefined,
-      source: { kind: "elevenlabs", voiceId: candidate.voiceId },
-    };
+    return { kind: "elevenlabs", voiceId: candidate.voiceId };
   }
   return null;
 }

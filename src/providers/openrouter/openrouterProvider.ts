@@ -1,3 +1,4 @@
+import { buildPersonaVoiceToolState } from "@/tools/personaVoiceState";
 import { pickHumanizerSettings } from "@/constants/humanizer";
 import { HTTPClient } from "@openrouter/sdk/lib/http";
 import { fetchWithProviderRequest } from "@/utils/provider/providerRequestHook";
@@ -349,15 +350,7 @@ export class OpenrouterProvider
 
     const toolStateForContext: ToolStateForContext = {
       server_id: request.tomoriState.server_id.toString(),
-      activePersonaHasElevenlabsVoice: Boolean(
-        request.tomoriState.speech_voice_sample_id ||
-          request.tomoriState.speech_voice_design_prompt?.trim() ||
-          request.tomoriState.speech_voice_id?.trim(),
-      ),
-      activePersonaVoiceDesignPrompt: request.tomoriState.speech_voice_design_prompt?.trim() || null,
-      activePersonaVoiceSampleId: request.tomoriState.speech_voice_sample_id,
-      activePersonaVoiceId: request.tomoriState.speech_voice_id,
-      activePersonaVoiceSourcePriority: request.tomoriState.voice_source_priority,
+      ...buildPersonaVoiceToolState(request.tomoriState),
 
       video_model_id: request.tomoriState.config.video_model_id,
       llm: {
@@ -439,15 +432,7 @@ export class OpenrouterProvider
       }
       const toolStateForContext: ToolStateForContext = {
         server_id: tomoriState.server_id.toString(),
-        activePersonaHasElevenlabsVoice: Boolean(
-          tomoriState.speech_voice_sample_id ||
-            tomoriState.speech_voice_design_prompt?.trim() ||
-            tomoriState.speech_voice_id?.trim(),
-        ),
-        activePersonaVoiceDesignPrompt: tomoriState.speech_voice_design_prompt?.trim() || null,
-        activePersonaVoiceSampleId: tomoriState.speech_voice_sample_id,
-        activePersonaVoiceId: tomoriState.speech_voice_id,
-        activePersonaVoiceSourcePriority: tomoriState.voice_source_priority,
+        ...buildPersonaVoiceToolState(tomoriState),
         speechToolState: streamingContext?.speechToolState,
         imageToolState: streamingContext?.imageToolState,
 
@@ -485,7 +470,7 @@ export class OpenrouterProvider
         mcpFunctionNames: availableMcpFunctionNames,
         mcpToolFamilies,
         totalCount,
-      } = await getAvailableToolsWithMCP("openrouter", toolStateForContext);
+      } = await getAvailableToolsWithMCP("openrouter", toolStateForContext, streamingContext);
 
       let finalBuiltInTools = applyStreamContextAvailability({
         providerLabel: "OpenRouter provider",
@@ -526,7 +511,11 @@ export class OpenrouterProvider
     return await getDefaultOpenrouterModel();
   }
 
-  async createConfig(tomoriState: TomoriState, apiKey: string): Promise<OpenrouterProviderConfig> {
+  async createConfig(
+    tomoriState: TomoriState,
+    apiKey: string,
+    streamingContext?: StreamingContext,
+  ): Promise<OpenrouterProviderConfig> {
     let effectiveHasTools = tomoriState.llm.has_tools;
     let effectiveSeesImages = tomoriState.llm.sees_images;
     let effectiveSeesVideos = tomoriState.llm.sees_videos;
@@ -653,7 +642,8 @@ export class OpenrouterProvider
     }
 
     // Re-apply resolveToolsEnabled after catalog overrides because effectiveHasTools can re-enable disabled tools.
-    if (resolveToolsEnabled(tomoriState, effectiveHasTools)) config.tools = await this.getTools(tomoriState);
+    if (resolveToolsEnabled(tomoriState, effectiveHasTools))
+      config.tools = await this.getTools(tomoriState, streamingContext);
 
     return config;
   }

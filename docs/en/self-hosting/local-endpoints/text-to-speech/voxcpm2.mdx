@@ -149,7 +149,8 @@ For a persona that should clone an existing speaker:
 4. Open `/config` under Persona > Voice, choose the persona, and assign the saved sample.
 
 If no transcript is stored, VoxCPM2 still performs normal reference-audio cloning.
-The server keeps the 32 most recently used reference prompts in memory so it can reuse them across voice messages.
+
+The server keeps the 32 most recently used clone prompts in memory. The voice-call greeting prepares the reference for later phrases that use the same clip and cloning mode. Editing the reference transcript prepares a new Ultimate Cloning prompt. Restarting the server clears the cache.
 
 ## Persona voice design
 

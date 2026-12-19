@@ -2,6 +2,10 @@ export function escapeRegExp(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+export function plainSpeakerLabelForms(name: string): string[] {
+  return [":", "："].flatMap((colon) => [`${name}${colon}`, `**${name}${colon}**`, `**${name}**${colon}`]);
+}
+
 export function buildBotSpeakerLabelPattern(botName: string): RegExp {
   return new RegExp(
     `^\\s*(?:${escapeRegExp(botName)}|\\{\\{?char\\}\\}?|\\{\\{?bot\\}\\}?)((?:\\s*\\([^)]+\\))?)\\s*[:：]\\s*`,

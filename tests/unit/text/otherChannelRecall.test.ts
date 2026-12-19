@@ -109,6 +109,21 @@ describe("other-channel short-term recall", () => {
     expect(text).toContain(`Chat quoted ${macro}.`);
   });
 
+  it("marks a voice call once beside the source channel", async () => {
+    const timestamp = Date.now();
+    const messages = [{ role: "user" as const, speakerName: "Juno", content: "Map?", timestamp }];
+    for (const summary of [undefined, "The route north."]) {
+      otherChannelEntries = [
+        hydratedEntry("channel-a", timestamp, { messages, summary, fromVoiceCall: true }),
+        hydratedEntry("channel-b", timestamp, { messages, summary }),
+      ];
+      const text = (await recallText()).join("\n");
+      expect(text).toContain("<#channel-a> (voice call)");
+      expect(text.match(/\(voice call\)/g)).toHaveLength(1);
+      expect(text).toContain('Juno: "Map?"');
+    }
+  });
+
   it("admits STM into private destinations but keeps private sources from leaving unless sharing is allowed", async () => {
     spyOn(shortTermMemoryRepository, "getStmConfig").mockResolvedValue(null);
     spyOn(shortTermMemoryRepository, "getStmCategories").mockResolvedValue([]);

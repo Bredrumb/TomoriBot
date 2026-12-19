@@ -124,6 +124,7 @@ export class Crawl4aiEngine implements FetchEngine {
     return {
       success: true,
       message,
+      lookupText: message,
       data: {
         source: "http",
         functionName: "crawl4ai_fetch_url",

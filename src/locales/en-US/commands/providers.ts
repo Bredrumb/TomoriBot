@@ -98,7 +98,7 @@ export default {
     write_failed: `The provider could not be saved or activated. Try again.`,
     add_endpoint_modal_title: `Add Custom Endpoint`,
     endpoint_label_label: `Endpoint Label`,
-    endpoint_label_description: `Name shown for this endpoint in menus and model groups. It is not sent to the service.`,
+    endpoint_label_description: `Name shown in model menus and voice reports. Use the same label to group related registrations.`,
     endpoint_label_placeholder: `e.g. ollama, koboldcpp, vllm, comfyui`,
     endpoint_url_label: `Endpoint URL`,
     endpoint_url_description: `Base URL including any version or gateway prefix. The selected protocol adds its request route.`,

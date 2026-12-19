@@ -1,3 +1,4 @@
+import { buildPersonaVoiceToolState } from "@/tools/personaVoiceState";
 import { applyPromptLayoutInserts } from "@/utils/text/context/promptLayout";
 import { applyAssistantPrefill } from "@/utils/chat/assistantPrefill";
 import { selectAnchoredHistory } from "@/utils/chat/historyWindow";
@@ -5,6 +6,8 @@ import { NovelAIPreparationError } from "@/providers/novelai/preparationError";
 import { prepareNovelAIRequest, type PreparedNovelAIRequest } from "@/providers/novelai/promptFitting";
 import { verifyMessageWebhook } from "@/utils/chat/webhookIdentity";
 import type { Client, Guild, Message, TextBasedChannel, User } from "discord.js";
+import { peekTextLookupResults } from "@/utils/chat/recentLookupResults";
+import { getCachedActiveBlocksForPersona } from "@/utils/cache/personaUserBlockCache";
 import { PrivacyLevel, type TomoriState, type UserRow } from "@/types/db/schema";
 import { ContextItemTag, type StructuredContextItem } from "@/types/misc/context";
 import type { MCPCapableToolAdapter } from "@/types/tool/interfaces";
@@ -301,13 +304,7 @@ async function fetchProviderTools(
   const toolStateForContext: ToolStateForContext = {
     server_id: persona.server_id.toString(),
     speechToolState: { userId },
-    activePersonaHasElevenlabsVoice: Boolean(
-      persona.speech_voice_sample_id || persona.speech_voice_design_prompt?.trim() || persona.speech_voice_id?.trim(),
-    ),
-    activePersonaVoiceDesignPrompt: persona.speech_voice_design_prompt?.trim() || null,
-    activePersonaVoiceSampleId: persona.speech_voice_sample_id,
-    activePersonaVoiceId: persona.speech_voice_id,
-    activePersonaVoiceSourcePriority: persona.voice_source_priority,
+    ...buildPersonaVoiceToolState(persona),
 
     llm: {
       llm_codename: activeLlm.llm_codename,
@@ -753,7 +750,25 @@ export async function assemblePromptInspection(request: PromptInspectionRequest)
     preference: canUsePersonalizedNaming ? snapshotNamingPreference : null,
   });
 
+  const lookups = peekTextLookupResults(textChannel.id);
+  const personaId = answeringState.persona_id;
+  const lookupResults =
+    lookups &&
+    personaId != null &&
+    answeringState.config.web_search_enabled &&
+    userData.privacy_level !== PrivacyLevel.FULL
+      ? await lookups.forPrompt(personaId, undefined, {
+          guildId: guild.id,
+          blocks: await getCachedActiveBlocksForPersona(answeringState.server_id, personaId),
+          textHistory: {
+            channel: textChannel,
+            messages: messagesArray,
+            resetMessageId: allMessagesArray[markerIndex]?.id,
+          },
+        })
+      : undefined;
   const contextBuild = await buildContext({
+    lookupResults,
     guildId: guild.id,
     serverName: guild.name,
     serverDescription: guild.description || null,

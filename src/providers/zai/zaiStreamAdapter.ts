@@ -1,7 +1,7 @@
 import { OpenAICompatibleStreamAdapter } from "@/providers/openaiCompatible/openaiCompatibleStreamAdapter";
 import type { OpenAICompatibleStreamConfig } from "@/providers/openaiCompatible/openaiCompatibleTypes";
 import { normalizeZaiRequestSamplingParams } from "@/providers/zai/zaiRequestParams";
-import { buildZaiThinkingRequest } from "@/utils/provider/thinkingControl";
+import { applyZaiThinkingRequest } from "@/utils/provider/thinkingControl";
 
 export interface ZaiStreamConfig extends OpenAICompatibleStreamConfig {
   endpointUrl: string;
@@ -22,16 +22,12 @@ export class ZaiStreamAdapter extends OpenAICompatibleStreamAdapter {
         return config.endpointUrl;
       },
       mutateRequestBody: ({ requestBody, config, context }) => {
-        const thinkingRequest = buildZaiThinkingRequest(context.tomoriState.config.thinking_level, config.forceReason);
-        if (thinkingRequest.thinking) {
-          requestBody.thinking = thinkingRequest.thinking;
-        }
-        if (thinkingRequest.omitSampling) {
-          delete requestBody.temperature;
-          delete requestBody.top_p;
-          delete requestBody.presence_penalty;
-          delete requestBody.frequency_penalty;
-        }
+        applyZaiThinkingRequest(
+          requestBody,
+          config.model,
+          context.tomoriState.config.thinking_level,
+          config.forceReason,
+        );
         normalizeZaiRequestSamplingParams(requestBody);
 
         if (Array.isArray(requestBody.tools) && requestBody.tools.length > 0) {

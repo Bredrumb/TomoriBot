@@ -10,6 +10,7 @@ import {
   getAttachmentDeliberateToolIntentResult,
   getAutonomousDeliberateToolNames,
   getDeliberateToolAllowedNames,
+  getDeliberateToolIntentResult,
   matchesLocaleDeliberateToolPack,
   resolveDeliberateToolContextTurns,
 } from "@/utils/tools/deliberateToolMode";
@@ -19,6 +20,44 @@ import { createPersona } from "../../helpers/fixtures";
 const ALL_PACK_KEYS = Object.values(DELIBERATE_TOOL_PACK_KEYS);
 
 describe("deliberate tool mode", () => {
+  it("admits spoken channel reads and sends", () => {
+    for (const content of [
+      "Read #garden",
+      "Yo Mirri can you send a message to general saying hi?",
+      "Look at the garden channel",
+      "Read the latest posts in garden",
+      "Check where I last posted",
+      "雑談チャンネルを見て。",
+      "さっき投稿したものを読んで。",
+    ]) {
+      expect(getDeliberateToolIntentResult(content, undefined, true).allowedToolNames).toContain(
+        "interact_with_channel",
+      );
+      expect(getDeliberateToolIntentResult(content).allowedToolNames).not.toContain("interact_with_channel");
+    }
+    for (const [content, channelName] of [
+      ["Look at garden, please.", "garden"],
+      ["Hi Mirri, look at general, and see what they are talking about", "general"],
+      ["雑談を見て。", "雑談"],
+      ["雑談の最近の投稿を読んで。", "雑談"],
+    ]) {
+      const isKnownChannel = (name: string) => name === channelName;
+      expect(getDeliberateToolIntentResult(content, undefined, true, isKnownChannel).allowedToolNames).toContain(
+        "interact_with_channel",
+      );
+      expect(getDeliberateToolIntentResult(content, undefined, false, isKnownChannel).allowedToolNames).not.toContain(
+        "interact_with_channel",
+      );
+    }
+    expect(getDeliberateToolIntentResult("Post hello in #garden", undefined, true).allowedToolNames).toContain(
+      "interact_with_channel",
+    );
+    expect(
+      getDeliberateToolIntentResult("find the garden notes", { "cross-channel": ["find the garden notes"] }, true)
+        .allowedToolNames,
+    ).toContain("interact_with_channel");
+  });
+
   it("admits spontaneous stickers while retaining task restrictions", () => {
     const state = createPersona({ config: { sticker_usage_enabled: true, conditioning_interactions_enabled: false } });
     for (const prompt of ["hello", "search the web for cats"]) {

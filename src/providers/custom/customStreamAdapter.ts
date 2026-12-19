@@ -1,6 +1,6 @@
 import { customTextUrl } from "@/utils/provider/customTextEndpointSupport";
 import { localizer } from "@/utils/text/localizer";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { OpenAICompatibleStreamAdapter } from "@/providers/openaiCompatible/openaiCompatibleStreamAdapter";
 import type { OpenAICompatibleStreamConfig } from "@/providers/openaiCompatible/openaiCompatibleTypes";
 import { GemmaToolCallParser } from "@/providers/custom/customGemmaToolParser";
@@ -15,7 +15,11 @@ import type {
 import type { ThoughtLogEntry } from "@/types/provider/interfaces";
 import { log } from "@/utils/misc/logger";
 import { buildCustomThinkingRequest } from "@/utils/provider/thinkingControl";
-import { acquireTextModelLease } from "@/utils/provider/textModelComfyUiHandoff";
+import {
+  abortKoboldCppGeneration,
+  acquireTextModelLease,
+  isKoboldCppEndpoint,
+} from "@/utils/provider/textModelComfyUiHandoff";
 import { VerbatimToolCallParser, getVerbatimToolCallMaxBufferChars } from "@/utils/tools/verbatimToolCallParser";
 import { resolveToolsEnabled } from "@/utils/tools/toolUseGate";
 import { buildCustomProviderName, parseCustomProvider } from "@/utils/provider/customProviderUtils";
@@ -32,6 +36,7 @@ export const CUSTOM_PROVIDER_PLACEHOLDER_API_KEY = "custom-endpoint-configured";
 export class CustomStreamAdapter extends OpenAICompatibleStreamAdapter {
   private readonly gemmaThinkingParser = new GemmaThinkingParser();
   private readonly gemmaParser = new GemmaToolCallParser();
+  private koboldGenkey?: string;
   private verbatimParser: VerbatimToolCallParser | null = null;
 
   constructor() {
@@ -41,6 +46,7 @@ export class CustomStreamAdapter extends OpenAICompatibleStreamAdapter {
       localeNamespace: ["genai", "custom"].join("."),
       errorMessagePrefix: "Custom endpoint error",
       placeholderApiKey: CUSTOM_PROVIDER_PLACEHOLDER_API_KEY,
+      mandatoryBodyKeys: ["genkey"],
       // Some endpoints emit "\n{persona}:" right after </think>, so omit the request stop string for the local guard.
       includePersonaSpeakerStop: false,
       resolveApiUrl: (config) => customTextUrl((config as CustomStreamConfig).endpointUrl, "chat-completions"),
@@ -73,6 +79,7 @@ export class CustomStreamAdapter extends OpenAICompatibleStreamAdapter {
       },
       mutateRequestBody: ({ requestBody, config, context }) => {
         const customConfig = config as CustomStreamConfig;
+        if (this.koboldGenkey) requestBody.genkey = this.koboldGenkey;
         if (customConfig.numCtx != null) {
           // Send both options.num_ctx and max_context_length because degradation drops whichever a server rejects.
           requestBody.options = {
@@ -116,15 +123,28 @@ export class CustomStreamAdapter extends OpenAICompatibleStreamAdapter {
     context: StreamContext,
   ): AsyncGenerator<RawStreamChunk, void, unknown> {
     // Hold the lease per stream round so early function-call returns release it before a ComfyUI tool runs.
-    const releaseModel = await acquireTextModelLease(
-      (config as CustomStreamConfig).customConnectionId,
-      context.abortSignal,
-    );
-    this.configureVerbatimToolCallParser(config, context);
+    const { customConnectionId, endpointUrl, apiKey } = config as CustomStreamConfig;
+    const signal = context.abortSignal;
+    const releaseModel = await acquireTextModelLease(customConnectionId, signal);
+    let abortRequest: Promise<void> | undefined;
+    const cancelGeneration = () => {
+      if (this.koboldGenkey) abortRequest = abortKoboldCppGeneration(endpointUrl, apiKey, this.koboldGenkey);
+    };
     try {
+      if (context.spokenTextTap && signal && (await isKoboldCppEndpoint(endpointUrl, apiKey, signal))) {
+        signal.throwIfAborted();
+        // KoboldCpp aborts by generation key so a cancelled voice turn cannot stop another user's request.
+        this.koboldGenkey = randomUUID();
+        signal.addEventListener("abort", cancelGeneration, { once: true });
+      }
+      signal?.throwIfAborted();
+      this.configureVerbatimToolCallParser(config, context);
       yield* super.startStream(config, context);
     } finally {
+      signal?.removeEventListener("abort", cancelGeneration);
+      await abortRequest;
       releaseModel();
+      this.koboldGenkey = undefined;
       this.verbatimParser = null;
     }
   }

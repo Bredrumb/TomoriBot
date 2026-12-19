@@ -33,6 +33,12 @@ export function getTextQuotaRefusalReason(triggerKey: string): TextQuotaRefusalR
   return refusedTextQuotaTriggers.get(triggerKey)?.reason;
 }
 
+export function takeTextQuotaRefusalReason(triggerKey: string): TextQuotaRefusalReason | undefined {
+  const reason = getTextQuotaRefusalReason(triggerKey);
+  refusedTextQuotaTriggers.delete(triggerKey);
+  return reason;
+}
+
 const reportedCredentialRefusals = new Map<string, number>();
 
 export function claimCredentialRefusalNotice(triggerKey: string): boolean {

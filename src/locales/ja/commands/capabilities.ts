@@ -21,7 +21,7 @@ export default {
       imagegen_option: `画像生成`,
       danbooru_option: `Danbooru検索`,
       videogen_option: `動画生成`,
-      voicemessage_option: `ボイスメッセージ（ElevenLabs）`,
+      voicemessage_option: `ボイスメッセージとボイスチャット`,
       selfteaching_desc: `サーバーの会話から学習する`,
       personalization_desc: `個人記憶とニックネーム`,
       userinfo_desc: `ペルソナによる構造化ユーザープロフィールの更新を許可`,
@@ -37,7 +37,7 @@ export default {
       imagegen_desc: `リクエストに応じて画像生成`,
       danbooru_desc: `Danbooruからアニメタグを検索し、イラストを共有`,
       videogen_desc: `リクエストに応じて短い動画を生成`,
-      voicemessage_desc: `ElevenLabs TTSボイスメッセージを送信`,
+      voicemessage_desc: `ボイスメッセージを送り、ボイスチャンネルで会話する`,
     },
   },
 };

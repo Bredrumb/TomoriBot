@@ -18,7 +18,9 @@ Các dịch vụ proxy tin nhắn được hỗ trợ cho phép TomoriBot giữ 
 
 ## Lưu bộ nhớ
 
-Bạn có thể tự lưu bộ nhớ, hoặc TomoriBot có thể quyết định lưu chúng trong cuộc trò chuyện. Khi bot lưu một bộ nhớ, bot sẽ gửi một embed xác nhận những gì mình đã học được. Nếu không có xác nhận đó, thông tin vẫn chỉ nằm trong lịch sử trò chuyện thay vì bộ nhớ dài hạn.
+Bạn có thể tự lưu bộ nhớ, hoặc TomoriBot có thể quyết định lưu chúng trong cuộc trò chuyện văn bản. Khi lưu trong trò chuyện văn bản, bot gửi một embed xác nhận những gì đã học được.
+
+Sau cuộc gọi thoại, TomoriBot tìm những thông tin và sở thích có giá trị lâu dài mà người tham gia đã nói. Câu hỏi thông thường, kết quả tra cứu và lời nhắc một lần được dùng làm ngữ cảnh hội thoại. Các quy tắc quyền riêng tư và giới hạn vẫn áp dụng. TomoriBot chỉ xác nhận việc lưu trong kênh nhật ký nếu kênh đã được thiết lập và quyền riêng tư của các kênh liên quan cho phép.
 
 Nếu bạn muốn bot lưu điều gì đó, hãy bảo bot ghi nhớ hoặc tự thêm vào. Quản lý máy chủ có thể tắt tính năng tự động lưu trong `/config` > `Permissions`.
 

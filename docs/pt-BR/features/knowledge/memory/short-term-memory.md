@@ -12,6 +12,8 @@ A TomoriBot lê mensagens recentes no canal ativo. A memória de curto prazo (ST
 
 A TomoriBot mantém memória de curto prazo das conversas das quais participa. A configuração do servidor ativa resumos automáticos por padrão, com um resumo a cada 10 respostas. O resumo é gerado em segundo plano, em uma solicitação separada ao mesmo modelo, sem atrasar a resposta. A solicitação adicional é cobrada da mesma chave de API usada na resposta, inclusive sua chave pessoal, se você usou uma.
 
+As respostas faladas usam o histórico recente da chamada. Elas contribuem para a memória de curto prazo do canal de voz em conversas posteriores por texto e atualizam o resumo com metade da frequência das respostas digitadas.
+
 Os resumos automáticos funcionam com o uso de ferramentas desativado e com modelos que não podem chamá-las. O provedor precisa oferecer suporte a resumos de conversa. O NovelAI ainda pode recordar a memória de curto prazo e usar resumos editados manualmente.
 
 A memória de curto prazo expira após um período de inatividade. Se você optar por não participar em `/personal config`, suas mensagens serão excluídas dela.

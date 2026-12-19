@@ -43,6 +43,7 @@ const CONTEXT_SEGMENT_CIRCLES: Readonly<Record<ContextSegmentId, string>> = {
 
 const TAG_SEGMENTS: Readonly<Record<ContextItemTag, ContextSegmentId>> = {
   [ContextItemTag.SYSTEM_INSTRUCTION_BLOCK]: "instructions",
+  [ContextItemTag.SPOKEN_REPLY_INSTRUCTION]: "instructions",
   [ContextItemTag.SYSTEM_HUMANIZER_RULES]: "instructions",
   [ContextItemTag.SYSTEM_CHANNEL_PROMPT]: "instructions",
   [ContextItemTag.SYSTEM_FUNCTION_GUIDE]: "instructions",
@@ -62,6 +63,7 @@ const TAG_SEGMENTS: Readonly<Record<ContextItemTag, ContextSegmentId>> = {
   [ContextItemTag.KNOWLEDGE_LOREBOOK_AFTER]: "memory",
   [ContextItemTag.KNOWLEDGE_USER_MEMORIES]: "memory",
   [ContextItemTag.KNOWLEDGE_SHORT_TERM_MEMORY]: "memory",
+  [ContextItemTag.KNOWLEDGE_TOOL_RESULTS]: "tools",
   [ContextItemTag.KNOWLEDGE_PERSONA_USER_BLOCKS]: "people",
   [ContextItemTag.KNOWLEDGE_USER_STATUS]: "people",
   [ContextItemTag.KNOWLEDGE_CURRENT_CONTEXT]: "people",

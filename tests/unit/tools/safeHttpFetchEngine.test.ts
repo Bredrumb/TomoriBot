@@ -204,6 +204,8 @@ describe("safe HTTP fetch engine", () => {
       const second = await engine.fetch(url, { maxLength: 10, startIndex: firstData.nextIndex }, context);
       const secondData = second.data as { summary: string; nextIndex?: number; startIndex: number };
       expect(secondData.summary).toContain("klmnopqrst");
+      expect(second.lookupText).toContain("klmnopqrst");
+      expect(second.lookupText).not.toContain("abcdefghij");
       expect(secondData.startIndex).toBe(10);
       expect(secondData.nextIndex).toBe(20);
     } finally {

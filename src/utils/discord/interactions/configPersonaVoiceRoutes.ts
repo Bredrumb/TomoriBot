@@ -4,6 +4,8 @@ import {
   type SpeechTargetResult,
 } from "@/utils/provider/speechEndpointResolver";
 import { withProviderUsageContext } from "@/utils/provider/providerUsage";
+import { findLivePreset, hasLiveCredential, resolveLiveCredential } from "@/providers/google/geminiLive";
+import { personaRepository } from "@/utils/db/repositories/PersonaRepository";
 import { isZonosDefaultSpeaker, isZonosEndpoint } from "@/utils/speech/voiceSourceCapabilities";
 import { createHash } from "node:crypto";
 import { MAX_VOICE_DESIGN_PROMPT_LENGTH } from "@/constants/speech";
@@ -21,6 +23,7 @@ import {
   type ConfigScope,
 } from "@/utils/discord/interactions/configRouteContext";
 import {
+  CONFIG_PRESET_VOICE_REFERENCE_VALUE,
   personaVoicePageSize,
   type ConfigPersonaVoiceRemoteView,
   type PersonaVoiceList,
@@ -50,6 +53,7 @@ const CONFIG_PERSONA_VOICE_ACTIONS = new Set<ConfigPanelRoute["action"]>([
   "voice-chooser-cancel",
   "voice-provider-clear",
   "voice-name-submit",
+  "voice-live-submit",
   "voice-design-open",
   "voice-design-submit",
   "voice-design-remove",
@@ -298,7 +302,13 @@ export async function handleConfigPersonaVoiceModalOpen(
   submittedValue: string | null,
 ): Promise<boolean> {
   const opensSampleUpload = route.action === "voice-select" && submittedValue === CONFIG_VOICE_SAMPLE_ADD_VALUE;
-  if (route.action !== "voice-design-open" && route.action !== "voice-name-open" && !opensSampleUpload) return false;
+  if (
+    route.action !== "voice-design-open" &&
+    route.action !== "voice-live-open" &&
+    route.action !== "voice-name-open" &&
+    !opensSampleUpload
+  )
+    return false;
   if (!isConfigRouteAuthorized(route, actor)) {
     await replyPanelReceipt(interaction, deniedReceipt(route.locale));
     return true;
@@ -320,6 +330,47 @@ export async function handleConfigPersonaVoiceModalOpen(
     return true;
   }
 
+  if (route.action === "voice-live-open") {
+    if (!(await hasLiveCredential(persona.server_id, scope.userId))) {
+      await replyPanelReceipt(
+        interaction,
+        receipt(
+          route.locale,
+          "warning",
+          "commands.config.panel.live_voice_title",
+          "commands.config.panel.live_voice_provider_required",
+        ),
+      );
+      return true;
+    }
+    const nonce = dependencies.createNonce();
+    await dependencies.showModal(interaction, {
+      custom_id: buildConfigRouteId({
+        action: "voice-live-submit",
+        locale: route.locale,
+        personaId: route.personaId,
+        nonce,
+      }),
+      title: localizer(route.locale, "commands.config.panel.live_voice_title"),
+      components: [
+        { type: 10, content: localizer(route.locale, "commands.config.panel.live_voice_browser") },
+        {
+          type: 18,
+          label: localizer(route.locale, "commands.config.panel.live_voice_label"),
+          description: localizer(route.locale, "commands.config.panel.live_voice_help"),
+          component: {
+            type: 4,
+            style: TextInputStyle.Short,
+            custom_id: buildConfigModalFieldId(VOICE_NAME_FIELD, nonce),
+            max_length: VOICE_NAME_MAX_LENGTH,
+            required: false,
+            value: persona.gemini_live_voice_name ?? undefined,
+          },
+        },
+      ],
+    });
+    return true;
+  }
   if (route.action === "voice-name-open") {
     await dependencies.showModal(
       interaction,
@@ -350,6 +401,10 @@ async function providerVoiceAfterSampleChange(
     if (isZonosEndpoint(target?.endpoint)) return null;
   }
   return persona.speech_voice_id ?? null;
+}
+
+function savedVoiceDesignPrompt(persona: TomoriState): string | null {
+  return persona.speech_voice_design_is_inherited ? null : (persona.speech_voice_design_prompt ?? null);
 }
 
 async function handleVoiceSelection(
@@ -386,7 +441,7 @@ async function handleVoiceSelection(
       speech_voice_sample_id: sample.sample_id,
       speech_voice_id: await providerVoiceAfterSampleChange(persona, context.dependencies),
       speech_voice_name: sample.name,
-      speech_voice_design_prompt: persona.speech_voice_design_prompt ?? null,
+      speech_voice_design_prompt: savedVoiceDesignPrompt(persona),
       voice_source_priority: persona.voice_source_priority,
     });
     if (!updated) {
@@ -453,7 +508,7 @@ async function handleVoiceSelection(
     speech_voice_id: chosenVoice.voiceId,
     speech_voice_name: chosenVoice.name ?? (persona.speech_voice_design_prompt?.trim() ? "VoiceDesign" : null),
     speech_voice_sample_id: persona.speech_voice_sample_id ?? null,
-    speech_voice_design_prompt: persona.speech_voice_design_prompt ?? null,
+    speech_voice_design_prompt: savedVoiceDesignPrompt(persona),
     voice_source_priority: persona.voice_source_priority,
   });
   if (!updated) {
@@ -481,7 +536,10 @@ async function handleVoiceSelection(
   });
 }
 
-async function handleVoiceClear(context: ConfigPersonaVoiceRouteContext, clearProviderVoice: boolean): Promise<void> {
+async function handleVoiceClear(
+  context: ConfigPersonaVoiceRouteContext,
+  selection: "provider" | "reference" | "preset",
+): Promise<void> {
   const current = await freshPersona(context);
   if (!current) {
     await repaintVoice(context, context.scope, null, { receipt: staleReceipt(context.route.locale) });
@@ -497,13 +555,23 @@ async function handleVoiceClear(context: ConfigPersonaVoiceRouteContext, clearPr
     });
     return;
   }
+  const presetReference = current.persona.speech_voice_preset_reference;
+  if (selection === "preset" && !presetReference) {
+    await repaintVoice(context, current.scope, current.persona.persona_id ?? null, {
+      receipt: staleReceipt(context.route.locale),
+    });
+    return;
+  }
+  if (selection === "preset" && !current.persona.speech_voice_sample_id && !current.persona.speech_voice_id) {
+    await repaintVoice(context, current.scope, current.persona.persona_id ?? null);
+    return;
+  }
   const updated = await context.dependencies.setPersonaVoiceConfig(current.persona.persona_id as number, {
-    speech_voice_sample_id: clearProviderVoice ? (current.persona.speech_voice_sample_id ?? null) : null,
-    speech_voice_id: clearProviderVoice
-      ? null
-      : await providerVoiceAfterSampleChange(current.persona, context.dependencies),
+    speech_voice_sample_id: selection === "provider" ? (current.persona.speech_voice_sample_id ?? null) : null,
+    speech_voice_id:
+      selection === "reference" ? await providerVoiceAfterSampleChange(current.persona, context.dependencies) : null,
     speech_voice_name: null,
-    speech_voice_design_prompt: current.persona.speech_voice_design_prompt ?? null,
+    speech_voice_design_prompt: savedVoiceDesignPrompt(current.persona),
     voice_source_priority: current.persona.voice_source_priority,
   });
   if (!updated) {
@@ -520,13 +588,27 @@ async function handleVoiceClear(context: ConfigPersonaVoiceRouteContext, clearPr
   context.dependencies.invalidatePersonaVoiceCache(current.scope.serverDiscId);
   const refreshedScope = (await context.dependencies.resolveScope(context.interaction, true)) ?? current.scope;
   await repaintVoice(context, refreshedScope, current.persona.persona_id ?? null, {
-    receipt: receipt(
-      context.route.locale,
-      "success",
-      "commands.config.panel.voice_assign.cleared_title",
-      "commands.config.panel.voice_assign.cleared_description",
-      { persona: current.persona.persona_nickname },
-    ),
+    receipt:
+      selection === "preset" && presetReference
+        ? receipt(
+            context.route.locale,
+            "success",
+            "commands.config.panel.voice_assign.success_title",
+            "commands.config.panel.voice_assign.success_description",
+            {
+              persona: current.persona.persona_nickname,
+              voice: localizer(context.route.locale, "commands.config.panel.voice_page_preset_reference", {
+                name: presetReference.name,
+              }),
+            },
+          )
+        : receipt(
+            context.route.locale,
+            "success",
+            "commands.config.panel.voice_assign.cleared_title",
+            "commands.config.panel.voice_assign.cleared_description",
+            { persona: current.persona.persona_nickname },
+          ),
   });
 }
 
@@ -609,7 +691,7 @@ async function handleVoiceDesignRemove(context: ConfigPersonaVoiceRouteContext):
     });
     return;
   }
-  if (!current.persona.speech_voice_design_prompt?.trim()) {
+  if (!current.persona.speech_voice_design_prompt?.trim() || current.persona.speech_voice_design_is_inherited) {
     await repaintVoice(context, current.scope, current.persona.persona_id ?? null, {
       receipt: receipt(
         context.route.locale,
@@ -715,7 +797,7 @@ async function handleVoiceSampleAssignSubmit(context: ConfigPersonaVoiceRouteCon
     speech_voice_sample_id: result.sampleId,
     speech_voice_name: sampleName,
     speech_voice_id: await providerVoiceAfterSampleChange(current.persona, context.dependencies),
-    speech_voice_design_prompt: current.persona.speech_voice_design_prompt ?? null,
+    speech_voice_design_prompt: savedVoiceDesignPrompt(current.persona),
     voice_source_priority: current.persona.voice_source_priority,
   });
   if (!updated) {
@@ -762,7 +844,7 @@ export async function handleConfigPersonaVoiceRoutes(context: ConfigPersonaVoice
     return true;
   }
   if (context.route.action === "voice-provider-clear") {
-    await handleVoiceClear(context, true);
+    await handleVoiceClear(context, "provider");
     return true;
   }
 
@@ -784,6 +866,53 @@ export async function handleConfigPersonaVoiceRoutes(context: ConfigPersonaVoice
   const scope = current.scope;
   const persona = current.persona;
 
+  if (context.route.action === "voice-live-submit") {
+    const { locale, nonce, personaId } = context.route;
+    const name = (context.interaction as ModalSubmitInteraction).fields
+      .getTextInputValue(buildConfigModalFieldId(VOICE_NAME_FIELD, nonce))
+      .trim();
+    const credential =
+      name && name.length <= VOICE_NAME_MAX_LENGTH
+        ? await resolveLiveCredential(persona.server_id, scope.userId)
+        : null;
+    const preset = name && credential ? await findLivePreset(credential, name) : null;
+    if (name && !preset) {
+      await repaintVoice(context, scope, personaId, {
+        receipt: receipt(
+          locale,
+          "warning",
+          "commands.config.panel.live_voice_title",
+          "commands.config.panel.live_voice_invalid",
+        ),
+      });
+      return true;
+    }
+    const latest = await freshPersona(context);
+    const changed = (latest?.persona.gemini_live_voice_name ?? null) !== preset;
+    if (
+      !latest ||
+      !isConfigRouteAuthorized(context.route, latest.scope.actor) ||
+      (changed && !(await personaRepository.setLiveVoiceName(personaId, preset)))
+    ) {
+      await repaintVoice(context, scope, personaId, { receipt: staleReceipt(locale) });
+      return true;
+    }
+    let updatedScope = latest.scope;
+    if (changed) {
+      context.dependencies.invalidatePersonaVoiceCache(latest.scope.serverDiscId);
+      updatedScope = (await context.dependencies.resolveScope(context.interaction, true)) ?? latest.scope;
+    }
+    await repaintVoice(context, updatedScope, personaId, {
+      receipt: receipt(
+        locale,
+        "success",
+        "commands.config.panel.live_voice_title",
+        preset ? "commands.config.panel.live_voice_saved" : "commands.config.panel.live_voice_default",
+        { name: preset ?? "" },
+      ),
+    });
+    return true;
+  }
   if (context.route.action === "voice-name-submit") {
     const modal = context.interaction as ModalSubmitInteraction;
     const voiceName = modal.fields
@@ -803,7 +932,7 @@ export async function handleConfigPersonaVoiceRoutes(context: ConfigPersonaVoice
       speech_voice_id: voiceName,
       speech_voice_name: voiceName,
       speech_voice_sample_id: persona.speech_voice_sample_id ?? null,
-      speech_voice_design_prompt: persona.speech_voice_design_prompt ?? null,
+      speech_voice_design_prompt: savedVoiceDesignPrompt(persona),
       voice_source_priority: persona.voice_source_priority,
     });
     if (updated) context.dependencies.invalidatePersonaVoiceCache(scope.serverDiscId);
@@ -836,7 +965,7 @@ export async function handleConfigPersonaVoiceRoutes(context: ConfigPersonaVoice
       speech_voice_sample_id: persona.speech_voice_sample_id ?? null,
       speech_voice_id: persona.speech_voice_id ?? null,
       speech_voice_name: persona.speech_voice_name ?? null,
-      speech_voice_design_prompt: persona.speech_voice_design_prompt ?? null,
+      speech_voice_design_prompt: savedVoiceDesignPrompt(persona),
       voice_source_priority: context.route.action === "voice-priority-design" ? "design" : "clone",
     });
     if (updated) context.dependencies.invalidatePersonaVoiceCache(scope.serverDiscId);
@@ -898,7 +1027,12 @@ export async function handleConfigPersonaVoiceRoutes(context: ConfigPersonaVoice
   if (context.route.action === "voice-page") {
     const samples = await context.dependencies.loadVoiceSamples(persona.server_id);
     if (
-      !isValidVoicePageStart(context.route.start, samples.length, "samples", persona.speech_voice_sample_id != null)
+      !isValidVoicePageStart(
+        context.route.start,
+        samples.length,
+        "samples",
+        Boolean(persona.speech_voice_sample_id || persona.speech_voice_preset_reference),
+      )
     ) {
       await repaintVoice(context, scope, persona.persona_id ?? null, {
         personaVoicePageStart: 0,
@@ -915,9 +1049,14 @@ export async function handleConfigPersonaVoiceRoutes(context: ConfigPersonaVoice
   const submittedValue = context.interaction.isStringSelectMenu() ? (context.interaction.values[0] ?? null) : null;
   if (
     context.route.action === "voice-select" &&
-    (submittedValue === "none:reference" || submittedValue === "none:provider")
+    (submittedValue === "none:reference" ||
+      submittedValue === "none:provider" ||
+      submittedValue === CONFIG_PRESET_VOICE_REFERENCE_VALUE)
   ) {
-    await handleVoiceClear(context, submittedValue === "none:provider");
+    await handleVoiceClear(
+      context,
+      submittedValue === "none:provider" ? "provider" : submittedValue === "none:reference" ? "reference" : "preset",
+    );
     return true;
   }
   if (context.route.action === "voice-provider-open" || (context.route.action === "voice-select" && !submittedValue)) {

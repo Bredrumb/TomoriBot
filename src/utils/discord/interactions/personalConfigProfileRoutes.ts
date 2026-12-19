@@ -617,7 +617,12 @@ export async function handlePersonalConfigProfileWrites(context: PersonalConfigP
       panelReceipt: {
         tone: "error",
         heading: localizer(route.locale, "commands.personal.config.write_failed_heading"),
-        detail: localizer(route.locale, "commands.personal.config.write_failed_detail"),
+        detail: localizer(
+          route.locale,
+          result.status === "voice-call"
+            ? "commands.personal.config.privacy_voice_call"
+            : "commands.personal.config.write_failed_detail",
+        ),
       },
       dependencies,
     });

@@ -122,7 +122,7 @@ is currently busy:
 
 ## Source pointers
 
-- `src/utils/chat/admission.ts`: `evaluateChatAdmission()`, channel scope resolution, and the stop phrase list.
-- `src/utils/chat/admissionQueue.ts`: `evaluateAdmissionQueueAndTriggerGate()` and busy-channel decision tree.
+- `src/utils/chat/admission.ts`: `evaluateChatAdmission()` and channel scope resolution.
+- `src/utils/chat/admissionQueue.ts`: `evaluateAdmissionQueueAndTriggerGate()`, stop phrase matching, and busy-channel decisions.
 - `src/utils/discord/stream/sendFailureCache.ts`: refusal tracking preventing wasted generation turns.
 - `src/utils/chat/triggerProcessor.ts`: trigger matching.

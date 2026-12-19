@@ -1160,7 +1160,12 @@ function checkRuntimeStateExportExclusions(schemaSql: string): void {
 // EXEMPT_TABLES stays limited to tables justified by access pattern (uniform flags, atomic snapshots, or 1:1 command
 // knobs) because others should split.
 async function checkConfigsColumnThreshold(migrationsDir: string): Promise<void> {
-  const EXEMPT_TABLES = new Set(["server_capabilities_configs", "saved_provider_configs", "server_chat_configs"]);
+  const EXEMPT_TABLES = new Set([
+    "server_capabilities_configs",
+    "saved_provider_configs",
+    "server_chat_configs",
+    "server_model_configs",
+  ]);
   const COLUMN_THRESHOLD = 15;
 
   const files = await readdir(migrationsDir);

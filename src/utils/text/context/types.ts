@@ -18,7 +18,7 @@ export type MessageProxyConversationUser = {
   senderDiscId: string;
 };
 
-export type RemoteMediaSource = { kind: "reply" | "forwarded"; messageId: string };
+export type RemoteMediaSource = { kind: "sender" | "reply" | "forwarded"; messageId: string };
 
 export type SimplifiedMessageForContext = {
   id: string;
@@ -71,12 +71,16 @@ export type PublicPersonaProfile = {
   imageAppearanceTags: string[];
 };
 
+export type SpokenOutput = "reply" | "warmup";
+
 export interface BuildContextParams {
+  lookupResults?: string;
+  spokenTextContext?: StructuredContextItem;
   guildId: string;
   serverName: string;
   serverDescription: string | null;
   simplifiedMessageHistory: SimplifiedMessageForContext[];
-  preparedParticipantContext: PreparedParticipantContext;
+  preparedParticipantContext: PreparedParticipantContext | null;
   channelDesc: string | null;
   channelName: string;
   channelId: string;
@@ -109,6 +113,7 @@ export interface BuildContextParams {
   preloadedStickers?: ServerStickerRow[] | null;
   preloadedCustomExpressions?: CustomExpressionRow[] | null;
   isUserImpersonation?: boolean;
+  spokenOutput?: SpokenOutput;
   impersonatedUserId?: string;
   shortTermMemoryUserId?: string;
   impersonatedUserNickname?: string;

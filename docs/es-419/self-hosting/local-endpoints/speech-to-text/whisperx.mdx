@@ -114,7 +114,9 @@ Ejecuta `/providers`, elige `+ Agregar nuevo punto de conexión personalizado` y
 
 Después de guardar la conexión, selecciónala y usa su menú desplegable de modelos para agregar el valor exacto de `WHISPERX_MODEL` (`large-v3` por defecto, o el ID de repositorio completo como `kotoba-tech/kotoba-whisper-v2.0-faster`) como un modelo de `Transcripción`.
 
-Usa `/providers` para el registro del punto de conexión y la configuración del modelo. Luego abre `/config` > Modelos > Cambiar modelos para seleccionar y activar el punto de conexión registrado.
+En `Idioma sugerido`, introduce un código compatible con el modelo, como `ja` para japonés o `en` para inglés. Déjalo vacío para detectar el idioma automáticamente. La transcripción por lotes y por streaming usan la misma indicación. Para cambiar entre idiomas fijos, crea una conexión con nombre para cada indicación usando la misma URL y modelo.
+
+Abre `/config` > `Modelos` > `Cambiar modelos` para activar el punto de conexión registrado. El servidor ofrece transcripción por lotes y por streaming con el mismo registro compatible con OpenAI. El streaming envía audio mientras hablas y evita la subida de archivo, el archivo temporal y la decodificación con FFmpeg al final del segmento. WhisperX inicia la inferencia cuando el cliente confirma el segmento, con el mismo trabajo de modelo que por lotes.
 
 ## Usar transcripciones
 

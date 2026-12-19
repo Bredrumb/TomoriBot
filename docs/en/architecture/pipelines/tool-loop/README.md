@@ -68,6 +68,14 @@ The loop retains tool call/response history and provider-native assistant parts 
 
 Provider results accumulate for final text, usage, and thought-log attribution. Error counters bound repeated tool failures. The exact state shape belongs to `runToolLoop` and `ToolHistoryEntry`.
 
+Built-in web searches and URL reads return excerpts in `ToolResult.lookupText`. The persona can use
+the three most recent excerpts for the next five distinct triggers in that text channel or voice
+room. Each excerpt holds up to 4,000 characters. They sit together in a fixed reference block above
+dialogue, including after the original request scrolls out of the prompt. The block changes when
+a result arrives, expires or loses access. The excerpts live in process memory. Voice counts a
+trigger when the speaker's turn commits and releases its excerpts when the room session ends.
+Captions, short-term memory and post-call memory use the original dialogue.
+
 ## Termination conditions and policy
 <!-- anchor: termination-conditions-and-policy -->
 

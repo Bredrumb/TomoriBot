@@ -234,11 +234,15 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Server speech source selections", () => {
     await testSql`UPDATE voice_samples SET file_path = ${file} WHERE sample_id = ${sample.sample_id}`;
     await testSql`INSERT INTO zonos_sample_speakers (sample_id, connection_id, endpoint_key, session_id, speaker_id, speaker_mode)
       VALUES (${sample.sample_id}, ${local.connection_id}, ${new Bun.CryptoHasher("sha256").update(JSON.stringify([local.endpoint_url, ""])).digest("hex")}, ${crypto.randomUUID()}, 'spk_existing', 'embedding')`;
+    const progress: boolean[] = [];
     const request = {
       endpoint: { ...local, behavior: { zonos_model: "zonos3", zonos_reference_helper: true } },
       endpointApiKey: "",
       script: "Oh!",
       source: { kind: "clone" as const, voiceSampleId: Number(sample.sample_id) },
+      onReferencePreparation: async (active: boolean) => {
+        progress.push(active);
+      },
     };
     const codes = [Array.from({ length: 10 }, (_, index) => index)];
     let valid = false;
@@ -266,6 +270,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Server speech source selections", () => {
       expect((await synthesizeVoiceMessage(request)).success).toBe(true);
       expect((await synthesizeVoiceMessage(request)).success).toBe(true);
       expect(uploads).toBe(2);
+      expect(progress).toEqual([true, false, true, false]);
     } finally {
       send.mockRestore();
       await deleteStoredVoiceSample(file);
@@ -292,7 +297,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Server speech source selections", () => {
         customEndpointId: endpoint.custom_endpoint_id,
       }),
     ).toBe(true);
-    const targets = await resolveSpeechTargets(serverId);
+    const targets = await resolveSpeechTargets(serverId, null);
     expect(targets.clone?.endpoint?.custom_endpoint_id).toBe(endpoint.custom_endpoint_id);
 
     const voice = await resolveStoredVoiceSource(targets, {

@@ -31,8 +31,8 @@ NVIDIA GPU用户可在启动服务器前设置`IRODORI5_CUDA_GRAPHS=1`以缩短�
 [soft laugh] おはよう。<whisper>まだ寝てる？</whisper>
 ```
 
-用英语写简短的方括号提示。用成对的`whisper`、`emphasis`、`soft`、`fast`、`slow`、`stress`或`forceful`标签包围一段文字，可控制该段演绎。对整条消息的指示请使用演绎指令字段。字幕会省略提示。
+用英语写简短的方括号提示。用成对的`whisper`、`emphasis`、`soft`、`fast`、`slow`、`stress`或`forceful`标签包围一段文字，可控制该段演绎。对整条消息的指示请使用演绎指令字段。选择该模型时，语音生成工具和实时语音聊天都会收到标签指令。字幕会省略提示。
 
-服务器在内存中保存最近使用的32段参考音频的编码声音。重启后首次请求某段音频时会重新编码。
+语音聊天的每个分句收到一个完整WAV。服务器在内存中保存最近使用的32段参考音频的编码声音。重启后首次请求某段音频时会重新编码。
 
 单次生成最长60秒。要使用转写文本续接已有录音，请使用[上游续接接口](https://github.com/Aratako/Irodori-TTS#quick-start)。

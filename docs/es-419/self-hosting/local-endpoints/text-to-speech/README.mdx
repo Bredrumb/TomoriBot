@@ -18,7 +18,7 @@ Los motores de voz locales se ejecutan fuera de TomoriBot como servidores HTTP. 
   <LinkCard title="Breeze TTS 2 (C++)" href="/self-hosting/local-endpoints/text-to-speech/breeze/"
     description="Clonación en inglés y mandarín, diseño de voz e indicaciones vocales en un servidor Vulkan nativo." />
   <LinkCard title="ZONOS3-Mini" href="/self-hosting/local-endpoints/text-to-speech/zonos3-mini/"
-    description="Usa una muestra de referencia de la persona para mensajes de voz." />
+    description="Usa una muestra de referencia de la persona para mensajes de voz y llamadas en streaming." />
   <LinkCard title="Chatterbox TTS" href="/self-hosting/local-endpoints/text-to-speech/chatterbox/"
     description="Clonación de voz en inglés con etiquetas de eventos. Turbo es el valor predeterminado; Nano y Standard son variantes opcionales." />
   <LinkCard title="Qwen3-TTS" href="/self-hosting/local-endpoints/text-to-speech/qwen3tts/"
@@ -67,4 +67,6 @@ TomoriBot admite muestras de hasta 130 segundos y las convierte a WAV mono. El l
 
 Para los motores compatibles con diseño de voz, guarda una descripción de voz en Persona > Voz. Una persona puede tener tanto una descripción como una muestra; la prioridad de fuente de voz determina qué fuente utilizable se prueba primero. Consulta las guías de cada motor para conocer los modos compatibles y el marcado de script.
 
-Habilita los mensajes de voz en `/config` > Permisos, y luego pídele a una persona que envíe uno o usa `/generate voice-message` para probarlo.
+Activa `Mensajes y chat de voz` en `/config` > `Plugins` > `Herramientas disponibles`. Usa `/generate voice-message` para probar la voz guardada. Para una llamada, guarda una voz compatible en la persona principal y sigue la [configuración del chat de voz](/features/capabilities/media-generation/tts-and-stt/#talk-in-a-voice-channel).
+
+Consulta la guía del motor para verificar la compatibilidad con streaming e indicaciones de entonación. Si falla la preparación, comprueba que el servidor esté listo, que el bot pueda acceder a su URL y que la referencia asignada tenga la transcripción requerida por el motor. Una voz que devuelve un archivo completo también puede funcionar en llamadas.

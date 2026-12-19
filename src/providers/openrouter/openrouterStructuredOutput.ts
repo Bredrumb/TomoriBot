@@ -87,7 +87,7 @@ export async function callOpenrouterStructuredJSON<T>(
       // `require_parameters` turns an unsupported `reasoning` into a 404 for the whole request, and a
       // schema-honoring reply matters more than reasoning control, so it is sent only when advertised.
       ...(request.thinkingLevel !== undefined && getOpenRouterSupportedParameters(request.model)?.has("reasoning")
-        ? buildOpenRouterReasoningRequest(request.thinkingLevel)
+        ? buildOpenRouterReasoningRequest(request.model, request.thinkingLevel)
         : {}),
     };
 

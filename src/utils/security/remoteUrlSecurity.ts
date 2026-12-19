@@ -129,8 +129,16 @@ function normalizeResolvedAddress(address: string): string {
   return normalized;
 }
 
+// Docker maps this host-gateway alias to the container's host, so self-hosted endpoints share the localhost trust boundary.
+const DOCKER_HOST_GATEWAY_HOSTNAME = "host.docker.internal";
+
 function isExplicitLocalHost(hostname: string): boolean {
-  return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1";
+  return (
+    hostname === "localhost" ||
+    hostname === "127.0.0.1" ||
+    hostname === "::1" ||
+    hostname === DOCKER_HOST_GATEWAY_HOSTNAME
+  );
 }
 
 function classifyIpv4Address(address: string): {
@@ -337,7 +345,8 @@ function getHttpProtocolFailure(
       valid: false,
       failureCode: "REMOTE_HTTP_FORBIDDEN",
       hostname,
-      details: "HTTP is only allowed for localhost in development. Use HTTPS for remote hosts.",
+      details:
+        "HTTP is only allowed for localhost and the Docker host gateway in development. Use HTTPS for remote hosts.",
     };
   }
 

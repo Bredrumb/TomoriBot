@@ -61,6 +61,8 @@ interface OpenAICompatibleMidStreamError extends DegradableErrorInput {
   type?: string;
 }
 
+const FIRST_BYTE_TIMEOUT_MS = 120000;
+
 export class OpenAICompatibleStreamAdapter extends BaseStreamAdapter {
   private static readonly SPEAKER_GUARD_HOLDBACK_CHARS = 32;
   private static readonly STREAM_TEXT_TAIL_CHARS = 4096;
@@ -304,6 +306,11 @@ export class OpenAICompatibleStreamAdapter extends BaseStreamAdapter {
         } else {
           context.abortSignal?.addEventListener("abort", externalAbortListener, { once: true });
         }
+        let firstByteElapsed = false;
+        const firstByteTimer = setTimeout(() => {
+          firstByteElapsed = true;
+          currentController.abort();
+        }, FIRST_BYTE_TIMEOUT_MS);
 
         try {
           const response = await fetchImpl(apiUrl, {
@@ -311,6 +318,14 @@ export class OpenAICompatibleStreamAdapter extends BaseStreamAdapter {
             headers,
             body: JSON.stringify(attempt.body),
             signal: currentController.signal,
+          }).catch((error: unknown) => {
+            if (firstByteElapsed) {
+              throw new Error(
+                `${this.options.adapterName}: Endpoint did not begin responding within ${FIRST_BYTE_TIMEOUT_MS}ms`,
+                { cause: error },
+              );
+            }
+            throw error;
           });
 
           if (!response.ok) {
@@ -445,6 +460,7 @@ export class OpenAICompatibleStreamAdapter extends BaseStreamAdapter {
           completedAttempt = true;
           break;
         } finally {
+          clearTimeout(firstByteTimer);
           context.abortSignal?.removeEventListener("abort", externalAbortListener);
         }
       }
