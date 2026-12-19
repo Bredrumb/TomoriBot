@@ -48,13 +48,14 @@ export async function validateSupporterImagePricing(modelCodename: string): Prom
 export async function estimateSupporterRequestCost(path: string, body: Record<string, unknown>): Promise<number> {
   const model = z.string().min(1).parse(body.model);
   if (path.endsWith("/audio/speech")) {
-    const entry = await getOrFetchOpenRouterSpeechModel(model);
-    const rates = ratesSchema.parse(entry?.pricing);
+    // OpenRouter omits speech billing units, so only built-in specifications can price a supporter request.
     const spec = findOpenRouterSpeechModel(model);
     if (!spec) throw new Error("Unsupported speech price");
+    const entry = await getOrFetchOpenRouterSpeechModel(model);
+    const rates = ratesSchema.parse(entry?.pricing);
     const inputCost = priceSchema.parse(rates.prompt) * Buffer.byteLength(z.string().parse(body.input));
     if (spec.shape === "design")
-      return inputCost + priceSchema.parse(rates.completion) * spec.maxDurationSeconds + (rates.request ?? 0);
+      return inputCost + priceSchema.parse(rates.completion) * spec.maxOutput.amount + (rates.request ?? 0);
     if ((rates.completion ?? 0) > 0) throw new Error("Unsupported clone output price");
     return inputCost + (rates.request ?? 0);
   }

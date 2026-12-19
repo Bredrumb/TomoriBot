@@ -34,6 +34,7 @@ export default {
       capacity: `{scope} está temporariamente indisponível porque o serviço de assinatura do TomoriBot atingiu a capacidade máxima. Sua cota não foi afetada. {retry} {fallback}\n\nVocê também pode usar outro provedor de IA em {providers}.`,
       capacity_unavailable: `{scope} está indisponível porque o serviço de assinatura do TomoriBot está sem capacidade, e tentar de novo não adiantará até que seja restaurado. Sua cota não foi afetada. {fallback}\n\nVocê pode usar outro provedor de IA em {providers} enquanto isso.`,
       unsupported: `{scope} não pode usar este modelo de {capability}. Escolha um modelo suportado ou outro provedor de IA em {providers}.`,
+      voice_pricing_unavailable: `Este modelo de fala não tem preço confirmado para uso com créditos da assinatura. Use sua própria chave do OpenRouter em {providers} ou escolha outro modelo em {config}.`,
       pricing_unavailable: `O TomoriBot não conseguiu verificar o custo deste modelo de {capability}, portanto a solicitação não foi enviada. Tente novamente mais tarde ou escolha outro modelo em {config}.`,
     },
     tiers: {

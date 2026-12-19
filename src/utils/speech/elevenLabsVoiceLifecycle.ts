@@ -78,7 +78,7 @@ export async function resolveElevenLabsSampleVoice(
         withStoredCredentialRequestsInTransaction(target.apiKey, tx, async () => {
           await cleanupElevenLabsVoiceBindings({ owner: target.owner, credentialId: target.credentialId }, tx);
           const audio = await loadStoredVoiceSampleBuffer(sample.file_path, signal);
-          if (!audio) throw new speechRepo.SpeechBindingChangedError("Voice sample audio is missing");
+          if (!audio?.length) throw new speechRepo.VoiceSampleUnavailableError("Voice sample audio is missing");
           const created = await createElevenLabsVoice(target.apiKey, sample.name, audio, signal);
           createdVoiceId = created.voiceId;
           return created;

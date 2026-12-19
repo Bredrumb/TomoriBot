@@ -34,6 +34,7 @@ export default {
       capacity: `{scope} no está disponible temporalmente porque el servicio de suscripción de TomoriBot está al máximo de su capacidad. Tu cuota no se ve afectada. {retry} {fallback}\n\nTambién puedes usar otro proveedor de IA a través de {providers}.`,
       capacity_unavailable: `{scope} no está disponible porque el servicio de suscripción de TomoriBot no tiene capacidad y reintentar no servirá hasta que se restablezca. Tu cuota no se ve afectada. {fallback}\n\nPuedes usar otro proveedor de IA a través de {providers} mientras tanto.`,
       unsupported: `{scope} no puede usar este modelo de {capability}. Elige un modelo compatible u otro proveedor de IA a través de {providers}.`,
+      voice_pricing_unavailable: `Este modelo de voz no tiene un precio verificado para el uso de créditos de suscripción. Usa tu propia clave de OpenRouter en {providers} o elige otro modelo en {config}.`,
       pricing_unavailable: `TomoriBot no pudo verificar el costo de este modelo de {capability}, por lo que la solicitud no fue enviada. Inténtalo de nuevo más tarde o elige otro modelo en {config}.`,
     },
     tiers: {

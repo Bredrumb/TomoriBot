@@ -1,4 +1,10 @@
 nul
+
+/.tomori-assets.json
+/assets/fonts/*.ttf
+/src/db/seed/catalog/personas/**/*.png
+/src/db/seed/catalog/personas/*/voice/*.wav
+/src/db/seed/catalog/personas/*/voice/*.flac
 .venv*
 
 # Temp/scratch folders dropped in the repo root by local tooling (e.g. ollama scratch dirs).

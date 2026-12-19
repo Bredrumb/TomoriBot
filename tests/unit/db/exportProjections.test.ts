@@ -5,9 +5,11 @@ import { V2_CONFIG_EXCLUSIONS, personalConfigExportSchema, workspaceConfigExport
 import { ExportRepository } from "@/utils/db/repositories/ExportRepository";
 
 const queryLog: string[] = [];
+const skills = [{ name: "Recap", purpose: "", prompt: "Recap {input}" }];
 
 const workspaceRow: Record<string, unknown> = {
   server_id: 42,
+  skills,
   llm_temperature: 0.7,
   thinking_level: "medium",
   llm_disabled_params: ["temperature"],
@@ -51,6 +53,10 @@ const workspaceRow: Record<string, unknown> = {
   uncensor_unicode_space_enabled: false,
   uncensor_sanitize_enabled: true,
   self_debug_enabled: true,
+  voice_llm_id: 12,
+  voice_stt_connection_id: 34,
+  voice_tts_connection_id: 56,
+  voice_reply_speaker_turns: 24,
   voice_transcript_chat_mode: true,
   chatterbox_turbo_enabled: false,
   chatterbox_cfg_weight: 1.2,
@@ -146,12 +152,20 @@ describe("v2 config export projections", () => {
       "speech",
       "access",
       "nudges",
+      "skills",
     ]);
+    expect(result.data.data.skills?.entries).toEqual(skills);
     expect(result.data.data.chat?.system_prompt).toBe("Portable system prompt");
     expect(result.data.data.capabilities?.self_debug_enabled).toBe(true);
     expect(result.data.data.memory?.stm_categories).toEqual([
       { position: 0, label: "Facts", description: "Known facts" },
     ]);
+    expect(result.data.data.speech).toMatchObject({
+      voice_llm_id: 12,
+      voice_stt_connection_id: 34,
+      voice_tts_connection_id: 56,
+      voice_reply_speaker_turns: 24,
+    });
     expect(result.data.data.media).not.toHaveProperty("nai_preset_name");
     expect(result.data.data).not.toHaveProperty("model_randomizer_enabled");
   });

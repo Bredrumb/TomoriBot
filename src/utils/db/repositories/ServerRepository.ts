@@ -1,3 +1,4 @@
+import { voiceLorebookRows } from "@/utils/cache/voiceContextRows";
 import { lorebookRepository } from "@/modules/lorebooks/db/repositories";
 import { type HumanizerSettings, humanizerSettingsFromDegree } from "@/constants/humanizer";
 import type { Guild, GuildEmoji, Sticker } from "discord.js";
@@ -7,6 +8,8 @@ import { naturalNudgeRepository } from "@/modules/natural-nudges/db/repositories
 import { toolRepository } from "@/utils/db/repositories/ToolRepository";
 import { userRepository } from "@/utils/db/repositories/UserRepository";
 import { configRepository } from "./ConfigRepository";
+import { skillRepository } from "./SkillRepository";
+import { getStarterSkills } from "@/utils/skills/starterSkills";
 import { sql, withTransientDbRetry } from "@/utils/db/client";
 import { log } from "@/utils/misc/logger";
 import { normalizeCustomEndpointUrlForStorage } from "@/utils/provider/customEndpointService";
@@ -1173,6 +1176,10 @@ class ServerRepository implements IRepository<ServerExportShape> {
           `;
         }
 
+        if (!isDMChannel && !existingServer) {
+          await skillRepository.replace(server.server_id, getStarterSkills(validConfig.locale), tx);
+        }
+
         const emojis = [];
         if (!isDMChannel && guild) {
           const emojiValues = Array.from(guild.emojis.cache.values()).map((e) => ({
@@ -2169,6 +2176,7 @@ class ServerRepository implements IRepository<ServerExportShape> {
     "server_speech_configs",
     "server_byok_configs",
     "server_memory_configs",
+    "server_skills",
     "channel_whitelist",
     "role_whitelist",
     "channel_persona_whitelist",
@@ -2187,6 +2195,7 @@ class ServerRepository implements IRepository<ServerExportShape> {
     "saved_provider_configs",
     "conditioning_history",
     "reminders",
+    "voice_reminder_check_ups",
     "random_triggers",
     "matrix_channel_links",
     "channel_llm_overrides",
@@ -2284,6 +2293,7 @@ class ServerRepository implements IRepository<ServerExportShape> {
         return { deleted: totalDeleted > 0, media };
       });
       if (result.deleted) {
+        voiceLorebookRows.invalidate(serverId);
         invalidateEmojiStickerCache(serverId);
         for (const media of result.media) {
           await deleteExpressionMedia(media.storage_reference, serverId, media.custom_expression_id);

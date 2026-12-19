@@ -118,6 +118,7 @@ const SOURCE_LABEL_KEYS: Record<VoiceSourceId, string> = {
   upload: "commands.generate.voice-message.modal.source_upload_label",
   "typed-design": "commands.generate.voice-message.modal.source_typed_design_label",
   "persona-sample": "commands.generate.voice-message.modal.source_persona_sample_label",
+  "preset-sample": "commands.config.panel.voice_page_preset_reference",
   "persona-design": "commands.generate.voice-message.modal.source_persona_design_label",
   "server-voice": "commands.generate.voice-message.modal.source_server_voice_label",
   elevenlabs: "commands.generate.voice-message.modal.source_elevenlabs_label",
@@ -134,7 +135,8 @@ function formatSourceDescription(locale: string, candidate: VoiceSourceCandidate
   const body =
     candidate.shape === "design"
       ? (candidate.designPrompt ?? "")
-      : (candidate.displayText ??
+      : (candidate.presetReference?.transcript ??
+        candidate.displayText ??
         localizer(
           locale,
           candidate.shape === "elevenlabs"
@@ -167,7 +169,7 @@ function buildVoiceSourceField(locale: string, candidates: readonly VoiceSourceC
     required: true,
     options: candidates.map((candidate) => ({
       value: candidate.id,
-      label: localizer(locale, SOURCE_LABEL_KEYS[candidate.id]),
+      label: localizer(locale, SOURCE_LABEL_KEYS[candidate.id], { name: candidate.presetReference?.name ?? "" }),
       description: formatSourceDescription(locale, candidate),
       default: candidate.id === defaultSource?.id,
     })),

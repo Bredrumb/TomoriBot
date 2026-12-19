@@ -26,6 +26,7 @@ import { naturalNudgeRepository } from "@/modules/natural-nudges/db/repositories
 
 interface WorkspaceConfigProjectionRow {
   server_id: number;
+  skills: unknown;
   llm_temperature: number;
   thinking_level: string;
   llm_disabled_params: string[];
@@ -91,6 +92,10 @@ interface WorkspaceConfigProjectionRow {
   speech_design_model_id: number | null;
   speech_clone_model_id: number | null;
   transcription_model_id: number | null;
+  voice_llm_id: number | null;
+  voice_stt_connection_id: number | null;
+  voice_tts_connection_id: number | null;
+  voice_reply_speaker_turns: number;
   voice_transcript_chat_mode: boolean;
   chatterbox_turbo_enabled: boolean;
   chatterbox_cfg_weight: number;
@@ -387,6 +392,10 @@ export class ExportRepository {
           ssc.speech_design_model_id AS speech_design_model_id,
           ssc.speech_clone_model_id AS speech_clone_model_id,
           ssc.transcription_model_id AS transcription_model_id,
+          ssc.voice_llm_id AS voice_llm_id,
+          ssc.voice_stt_connection_id AS voice_stt_connection_id,
+          ssc.voice_tts_connection_id AS voice_tts_connection_id,
+          COALESCE(ssc.voice_reply_speaker_turns, 6) AS voice_reply_speaker_turns,
           COALESCE(ssc.voice_transcript_chat_mode, false)           AS voice_transcript_chat_mode,
           COALESCE(ssc.chatterbox_turbo_enabled, true)              AS chatterbox_turbo_enabled,
           COALESCE(ssc.chatterbox_cfg_weight, 0.5)                  AS chatterbox_cfg_weight,
@@ -597,6 +606,10 @@ export class ExportRepository {
             speech_design_model_id: configData.speech_design_model_id,
             speech_clone_model_id: configData.speech_clone_model_id,
             transcription_model_id: configData.transcription_model_id,
+            voice_llm_id: configData.voice_llm_id,
+            voice_stt_connection_id: configData.voice_stt_connection_id,
+            voice_tts_connection_id: configData.voice_tts_connection_id,
+            voice_reply_speaker_turns: configData.voice_reply_speaker_turns,
             voice_transcript_chat_mode: configData.voice_transcript_chat_mode,
             chatterbox_turbo_enabled: configData.chatterbox_turbo_enabled,
             chatterbox_cfg_weight: configData.chatterbox_cfg_weight,
@@ -732,6 +745,10 @@ export class ExportRepository {
       const configRows = await this.database<Array<WorkspaceConfigProjectionRow>>`
         SELECT
           s.server_id AS server_id,
+          CASE WHEN NOT s.is_dm_channel THEN (
+            SELECT COALESCE(jsonb_agg(jsonb_build_object('name', name, 'purpose', purpose, 'prompt', prompt)
+              ORDER BY skill_id), '[]'::jsonb) FROM server_skills WHERE server_id = s.server_id
+          ) END AS skills,
           COALESCE(smc.llm_temperature, 1.0) AS llm_temperature,
           COALESCE(smc.thinking_level, 'auto') AS thinking_level,
           COALESCE(smc.llm_disabled_params, ARRAY[]::TEXT[]) AS llm_disabled_params,
@@ -797,6 +814,10 @@ export class ExportRepository {
           ssc.speech_design_model_id AS speech_design_model_id,
           ssc.speech_clone_model_id AS speech_clone_model_id,
           ssc.transcription_model_id AS transcription_model_id,
+          ssc.voice_llm_id AS voice_llm_id,
+          ssc.voice_stt_connection_id AS voice_stt_connection_id,
+          ssc.voice_tts_connection_id AS voice_tts_connection_id,
+          COALESCE(ssc.voice_reply_speaker_turns, 6) AS voice_reply_speaker_turns,
           COALESCE(ssc.voice_transcript_chat_mode, false) AS voice_transcript_chat_mode,
           COALESCE(ssc.chatterbox_turbo_enabled, true) AS chatterbox_turbo_enabled,
           COALESCE(ssc.chatterbox_cfg_weight, 0.5) AS chatterbox_cfg_weight,
@@ -976,6 +997,10 @@ export class ExportRepository {
           speech_design_model_id: configData.speech_design_model_id,
           speech_clone_model_id: configData.speech_clone_model_id,
           transcription_model_id: configData.transcription_model_id,
+          voice_llm_id: configData.voice_llm_id,
+          voice_stt_connection_id: configData.voice_stt_connection_id,
+          voice_tts_connection_id: configData.voice_tts_connection_id,
+          voice_reply_speaker_turns: configData.voice_reply_speaker_turns,
           voice_transcript_chat_mode: configData.voice_transcript_chat_mode,
           chatterbox_turbo_enabled: configData.chatterbox_turbo_enabled,
           chatterbox_cfg_weight: configData.chatterbox_cfg_weight,
@@ -985,6 +1010,7 @@ export class ExportRepository {
           user_byok_mode: configData.user_byok_mode,
         },
         nudges: await this.loadNudgesSection(configData.server_id),
+        ...(configData.skills === null ? {} : { skills: { entries: configData.skills } }),
       };
 
       const exportCandidate = {

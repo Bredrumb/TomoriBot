@@ -78,7 +78,7 @@ Brave Search与你的AI提供商分开，并通过图像、视频和新闻结果
 - **TTS（声音克隆）**：使用参考样本或提供方语音进行朗读。
 - **语音识别**：通过托管转写模型或自定义端点转写音频附件。先选择提供方，再选择其模型；`- 无模型` 会停止使用服务器密钥进行转写。
 
-模型列表会标出各提供方的默认模型，并以美元显示价格。文本和判定模型显示每 100 万输入和输出 token 的价格。OpenRouter 图像、视频和语音模型显示 OpenRouter 的计费单位：每张图片或每 100 万图片 token、按 TomoriBot 默认分辨率计算的每秒视频，以及每 100 万字符或每秒音频。自己注册的图像模型不显示价格。未列出价格的模型可能不按量计费，或未收录在 TomoriBot 的目录中，在使用前请查看提供方的定价页面。
+模型列表会标出各提供方的默认模型，并以美元显示价格。文本和判定模型显示每 100 万输入和输出 token 的价格。OpenRouter图像模型显示每张图片或每 100 万图片token的价格，视频模型显示TomoriBot默认分辨率下每秒视频的价格。OpenRouter语音模型的计费单位各不相同。Fish按每 100 万UTF-8字节计费，Seed按音频秒数计费，Qwen按每 100 万输入和输出token分别计费。自己注册的图像模型不显示价格。未列出价格的模型可能不按量计费，或未收录在 TomoriBot 的目录中，在使用前请查看提供方的定价页面。
 
 前六个槽选择模型目录记录。TTS和STT插槽改为选择服务器范围的端点，激活选定的端点而不是编写模型列。在`/providers`中注册并编辑这些端点。`/personal config`保留6个个人模型路由插槽，不包括个人TTS/STT端点选择器。
 
@@ -118,7 +118,7 @@ OpenRouter 是受支持的原生提供商。保存其密钥，打开其模型下
 - **服务器范围**：打开`/providers`注册和编辑服务器端点。
 - **个人范围**：打开`/personal providers`获取个人模型目录（参见[个性化](/zh-CN/features/knowledge/personalization/#your-own-providers)）。个人语音端点不是从`/personal config`中选择的。
 
-标签是面向用户的菜单名称，当它们共享一个端点URL时，会将功能分组到一个捆绑包中。它永远不会发送到远程服务。从不同URL提供的功能需要不同的标签。
+为端点设置一个便于在模型菜单和语音报告中识别的标签。相关注册可使用相同标签分组；共享端点URL的模型可以归入同一连接。例如，将WhisperX服务器标记为`whisperx`，选择OpenAI兼容转写，再输入它提供的模型，例如`large-v3-turbo`。
 
 添加自定义端点：
 
@@ -197,7 +197,14 @@ OpenCode Go (`https://opencode.ai/zen/go/v1`) 和OpenCode Zen (`https://opencode
 | Google Gemini | 语音设计 | ✅ |
 | Vertex AI（标准、全局） | 语音设计 | ✅ |
 | OpenRouter Fish | 声音克隆 | 否 |
-| OpenRouter Seed Audio | 语音设计 | 否 |
+| OpenRouter Seed Audio、Qwen-Audio-3.1-TTS Next | 语音设计 | 否 |
 | OpenRouter 转写模型 | 否 | ✅ |
+
+OpenRouter的语音设计默认使用Seed Audio 1.0。要添加其他模型，请在`/providers`或`/personal providers`中打开OpenRouter，选择`+ 添加新的语音合成模型`，再从OpenRouter的语音模型目录中复制并填入完整的模型ID。保存后，你选择的模式就会使用这个模型。
+
+- 如果模型接受参考录音，请选择`声音克隆`。如果模型能演绎`[laughs]`这类提示，请选择`方括号标签`，否则请选择`纯文本`。
+- 如果模型接受一条包含声音描述、语气指示和台词的提示词，请选择`语音设计`。需要指定预设音色的模型可能会把声音描述也读出来。使用Qwen Next或你自己添加的模型时，整条提示词最多可写 1,100 个字符。
+
+内置模型使用各自的脚本标记，只能选择表中列出的模式。
 
 本地语音引擎包含在[自部署](/zh-CN/self-hosting/) 中。对于内置的网络搜索和URL读取，请参阅[工具和扩展](/features/capabilities/tools-and-extensions/web-search/)。

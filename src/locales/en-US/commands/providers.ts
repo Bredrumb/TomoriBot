@@ -47,7 +47,7 @@ export default {
     model_price_image_tokens: `{price} per 1M image tokens`,
     model_price_per_video_second: `{price} per second of video`,
     model_price_video_tokens: `{price} per 1M video tokens`,
-    model_price_characters: `{price} per 1M characters`,
+    model_price_bytes: `{price} per 1M UTF-8 bytes`,
     model_price_per_audio_second: `{price} per second of audio`,
     model_default_label: `{model} (Default)`,
     entry_no_models: `No models are registered here yet.`,
@@ -114,7 +114,7 @@ export default {
     write_failed: `The provider could not be saved or activated. Try again.`,
     add_endpoint_modal_title: `Add Custom Endpoint`,
     endpoint_label_label: `Endpoint Label`,
-    endpoint_label_description: `Name shown for this endpoint in menus and model groups. It is not sent to the service.`,
+    endpoint_label_description: `Name shown in model menus and voice reports. Use the same label to group related registrations.`,
     endpoint_label_placeholder: `e.g. ollama, koboldcpp, vllm, comfyui`,
     endpoint_url_label: `Endpoint URL`,
     endpoint_url_description: `Base URL including any version or gateway prefix. The selected protocol adds its request route.`,
@@ -243,6 +243,24 @@ export default {
       inpaint: `Inpainting`,
       negative_prompt: `Negative prompt`,
     },
+    speech_mode_label: "Voice Source",
+    speech_mode_description:
+      "Check how the model takes a voice. A model that expects a script may read a description aloud.",
+    speech_modes: {
+      clone: "Voice Clone",
+      design: "Voice Design",
+    },
+    speech_mode_descriptions: {
+      clone: "Send the script with a reference recording and its transcript.",
+      design: "Send the voice description, delivery directions, and script together as one prompt.",
+    },
+    speech_markup_label: "Script Markup",
+    speech_markup_description: "Voice Clone only. Choose Bracket tags if the model acts out cues like [laughs].",
+    speech_markups: {
+      plain: "Plain",
+      "bracket-tags": "Bracket tags",
+    },
+    speech_mode_mismatch: "This model uses {mode}. Select {mode} to add it.",
     model_voice_mode_label: `Voice Source Mode`,
     model_voice_mode_description: `How this server decides which voice to speak in. Match how you started it.`,
     voice_modes: {

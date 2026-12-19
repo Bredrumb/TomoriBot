@@ -64,6 +64,7 @@ import {
 } from "@/utils/speech/voiceSampleAddOperation";
 import {
   requiresVoiceCloneTranscript,
+  resolveVoiceCandidateSource,
   resolveVoiceSourceCapabilities,
   resolveVoiceSourceCandidates,
   selectDefaultVoiceSource,
@@ -238,6 +239,11 @@ function resolveSourceDisplayText(input: {
   }
   if (candidate.id === "persona-sample") {
     return input.personaSampleName ?? localizer(locale, "commands.generate.voice-message.source_sample_fallback");
+  }
+  if (candidate.presetReference) {
+    return localizer(locale, "commands.config.panel.voice_page_preset_reference", {
+      name: candidate.presetReference.name,
+    });
   }
   if (candidate.shape === "design") {
     // Bare, without the radio's `Design | ` prefix: this field is titled "Voice Used", so the mode
@@ -435,7 +441,7 @@ export async function execute(
   if (modelSelection === false) return;
   const targets = await resolveSpeechTargets(
     mainPersona.server_id,
-    userData.user_id,
+    userData.user_id ?? null,
     modelSelection,
     Boolean(persona.speech_voice_id),
   );
@@ -646,7 +652,7 @@ export async function execute(
   try {
     freshTargets = await resolveSpeechTargets(
       mainPersona.server_id,
-      userData.user_id,
+      userData.user_id ?? null,
       modelSelection,
       Boolean(freshPersona?.speech_voice_id),
     );
@@ -682,6 +688,8 @@ export async function execute(
   }
   if (
     originalSource?.sampleId !== selectedSource?.sampleId ||
+    originalSource?.presetReference?.file !== selectedSource?.presetReference?.file ||
+    originalSource?.presetReference?.transcript !== selectedSource?.presetReference?.transcript ||
     originalSource?.designPrompt !== selectedSource?.designPrompt ||
     originalSource?.voiceId !== selectedSource?.voiceId ||
     speechTargetFingerprint(originalTarget) !== speechTargetFingerprint(speechEndpoint) ||
@@ -719,7 +727,7 @@ export async function execute(
 
   const uploadAttachmentFromModal = selectedSource.id === "upload" ? uploadAttachment : null;
 
-  let voiceSource: ResolvedVoiceSource;
+  let voiceSource: ResolvedVoiceSource | null;
   if (selectedSource.id === "upload" && uploadAttachmentFromModal) {
     const loaded = await loadUploadedReferenceAudio(uploadAttachmentFromModal);
     if (!loaded.ok) {
@@ -727,19 +735,10 @@ export async function execute(
       return;
     }
     voiceSource = { kind: "clone-buffer", refAudio: loaded.refAudio, refText: referenceTranscript };
-  } else if (selectedSource.shape === "design") {
-    voiceSource = {
-      kind: "design",
-      designPrompt: selectedSource.designPrompt ?? "",
-      ...(selectedSource.id === "persona-design" ? { personaId: persona.persona_id } : {}),
-    };
-  } else if (selectedSource.id === "persona-sample" && selectedSource.sampleId) {
-    voiceSource = { kind: "clone", voiceSampleId: selectedSource.sampleId };
-  } else if (selectedSource.shape === "server-voice" && selectedSource.voiceId) {
-    voiceSource = { kind: "server-voice", voiceName: selectedSource.voiceId };
-  } else if (selectedSource.id === "elevenlabs" && selectedSource.voiceId) {
-    voiceSource = { kind: "elevenlabs", voiceId: selectedSource.voiceId };
   } else {
+    voiceSource = resolveVoiceCandidateSource(selectedSource, persona.persona_id);
+  }
+  if (!voiceSource) {
     await replyInfoEmbed(modalInteraction, locale, {
       titleKey: "commands.generate.voice-message.no_voice_source_title",
       descriptionKey: "commands.generate.voice-message.no_voice_source_description",
@@ -847,11 +846,13 @@ export async function execute(
             descriptionKey:
               synthesisResult.errorKind === "output_too_large"
                 ? "commands.generate.voice-message.output_too_large_description"
-                : synthesisResult.errorKind === "reference_transcript_required"
-                  ? "commands.generate.voice-message.breeze_transcript_required_description"
-                  : isElevenLabsVoiceFailure(synthesisResult.errorKind)
-                    ? elevenLabsVoiceErrorKey(synthesisResult.errorKind)
-                    : "commands.generate.voice-message.synthesis_failed_description",
+                : synthesisResult.errorKind === "voice_sample_unavailable"
+                  ? "genai.tool_failure.voice_sample_unavailable"
+                  : synthesisResult.errorKind === "reference_transcript_required"
+                    ? "commands.generate.voice-message.breeze_transcript_required_description"
+                    : isElevenLabsVoiceFailure(synthesisResult.errorKind)
+                      ? elevenLabsVoiceErrorKey(synthesisResult.errorKind)
+                      : "commands.generate.voice-message.synthesis_failed_description",
             descriptionVars: { error: synthesisResult.details ?? "unknown error" },
             color: ColorCode.ERROR,
             tipKeys: await recoveryTips(
@@ -924,14 +925,18 @@ export async function execute(
   const sourceDisplayText = resolveSourceDisplayText({
     locale,
     candidate:
-      synthesisResult.usedServerFallback && !sourceIsExplicit && synthesisResult.effectiveSource
+      (synthesisResult.usedServerFallback || synthesisResult.usedSourceFallback) &&
+      !sourceIsExplicit &&
+      synthesisResult.effectiveSource
         ? synthesisResult.effectiveSource === "design"
           ? { id: "persona-design", shape: "design", designPrompt: freshPersona?.speech_voice_design_prompt ?? "" }
           : synthesisResult.effectiveSource === "clone"
             ? { id: "persona-sample", shape: "clone" }
-            : synthesisResult.effectiveSource === "elevenlabs"
-              ? { id: "elevenlabs", shape: "elevenlabs", voiceId: freshPersona?.speech_voice_id ?? "" }
-              : selectedSource
+            : synthesisResult.effectiveSource === "preset-clone" && freshPersona?.speech_voice_preset_reference
+              ? { id: "preset-sample", shape: "clone", presetReference: freshPersona.speech_voice_preset_reference }
+              : synthesisResult.effectiveSource === "elevenlabs"
+                ? { id: "elevenlabs", shape: "elevenlabs", voiceId: freshPersona?.speech_voice_id ?? "" }
+                : selectedSource
         : selectedSource,
     personaSampleName,
     uploadFilename: uploadAttachment?.name ?? null,
@@ -955,14 +960,19 @@ export async function execute(
     })
     .addFields({
       name: localizer(locale, "commands.generate.voice-message.success_routing_field"),
-      value: localizer(
-        locale,
-        synthesisResult.usedServerFallback
-          ? "commands.generate.voice-message.routing_server_fallback"
-          : synthesisResult.attempts?.at(-1)?.owner.kind === "personal"
-            ? "commands.generate.voice-message.routing_personal"
-            : "commands.generate.voice-message.routing_server",
-      ),
+      value: [
+        localizer(
+          locale,
+          synthesisResult.usedServerFallback
+            ? "commands.generate.voice-message.routing_server_fallback"
+            : synthesisResult.attempts?.at(-1)?.owner.kind === "personal"
+              ? "commands.generate.voice-message.routing_personal"
+              : "commands.generate.voice-message.routing_server",
+        ),
+        ...(synthesisResult.usedSourceFallback
+          ? [localizer(locale, "commands.generate.voice-message.routing_source_fallback")]
+          : []),
+      ].join("\n"),
     })
     .setColor(ColorCode.SUCCESS);
 

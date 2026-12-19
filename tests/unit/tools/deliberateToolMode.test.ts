@@ -1,3 +1,4 @@
+import { Collection, ComponentType, type Message } from "discord.js";
 import { beforeAll, describe, expect, it } from "bun:test";
 import { getLocaleStringList, getSupportedLocales, initializeLocalizer } from "@/utils/text/localizer";
 import {
@@ -9,7 +10,10 @@ import {
   applyDeliberateToolAllowlist,
   getAttachmentDeliberateToolIntentResult,
   getAutonomousDeliberateToolNames,
+  getFollowUpToolAllowedNames,
+  getRecentToolAffordanceNames,
   getDeliberateToolAllowedNames,
+  getDeliberateToolIntentResult,
   matchesLocaleDeliberateToolPack,
   resolveDeliberateToolContextTurns,
 } from "@/utils/tools/deliberateToolMode";
@@ -19,6 +23,68 @@ import { createPersona } from "../../helpers/fixtures";
 const ALL_PACK_KEYS = Object.values(DELIBERATE_TOOL_PACK_KEYS);
 
 describe("deliberate tool mode", () => {
+  it("offers another generation for a persona attachment without MIME or a component gallery", async () => {
+    await initializeLocalizer();
+    for (const [message, tool] of [
+      [
+        { attachments: new Collection([["23", { name: "picture.png", contentType: null }]]), components: [] },
+        "generate_image",
+      ],
+      [
+        {
+          attachments: new Collection(),
+          components: [
+            { type: ComponentType.MediaGallery, items: [{ media: { url: "https://example.org/clip.mp4" } }] },
+          ],
+        },
+        "generate_video",
+      ],
+    ] as const) {
+      const post = { ...message, id: "21", author: { id: "10", bot: true }, content: "" } as unknown as Message;
+      const recent = getRecentToolAffordanceNames([post], "22", null, "10");
+      expect(getFollowUpToolAllowedNames("make another one", recent)).toContain(tool);
+      expect(getRecentToolAffordanceNames([post], "22", null, "11")).toEqual([]);
+    }
+  });
+
+  it("admits spoken channel reads and sends", () => {
+    for (const content of [
+      "Read #garden",
+      "Yo Mirri can you send a message to general saying hi?",
+      "Look at the garden channel",
+      "Read the latest posts in garden",
+      "Check where I last posted",
+      "雑談チャンネルを見て。",
+      "さっき投稿したものを読んで。",
+    ]) {
+      expect(getDeliberateToolIntentResult(content, undefined, true).allowedToolNames).toContain(
+        "interact_with_channel",
+      );
+      expect(getDeliberateToolIntentResult(content).allowedToolNames).not.toContain("interact_with_channel");
+    }
+    for (const [content, channelName] of [
+      ["Look at garden, please.", "garden"],
+      ["Hi Mirri, look at general, and see what they are talking about", "general"],
+      ["雑談を見て。", "雑談"],
+      ["雑談の最近の投稿を読んで。", "雑談"],
+    ]) {
+      const isKnownChannel = (name: string) => name === channelName;
+      expect(getDeliberateToolIntentResult(content, undefined, true, isKnownChannel).allowedToolNames).toContain(
+        "interact_with_channel",
+      );
+      expect(getDeliberateToolIntentResult(content, undefined, false, isKnownChannel).allowedToolNames).not.toContain(
+        "interact_with_channel",
+      );
+    }
+    expect(getDeliberateToolIntentResult("Post hello in #garden", undefined, true).allowedToolNames).toContain(
+      "interact_with_channel",
+    );
+    expect(
+      getDeliberateToolIntentResult("find the garden notes", { "cross-channel": ["find the garden notes"] }, true)
+        .allowedToolNames,
+    ).toContain("interact_with_channel");
+  });
+
   it("admits spontaneous stickers while retaining task restrictions", () => {
     const state = createPersona({ config: { sticker_usage_enabled: true, conditioning_interactions_enabled: false } });
     for (const prompt of ["hello", "search the web for cats"]) {
@@ -136,6 +202,12 @@ describe("deliberate tool mode", () => {
 
   it("ignores obsolete stored sticker triggers", () => {
     expect(getDeliberateToolAllowedNames("hello", { sticker: ["^"] })).not.toContain("select_sticker_for_response");
+  });
+
+  it("allows server skills after an explicit request or a configured phrase", () => {
+    expect(getDeliberateToolAllowedNames("Run the recap skill")).toContain("use_skill");
+    expect(getDeliberateToolAllowedNames("Catch me up", { skill: ["catch me up"] })).toContain("use_skill");
+    expect(getDeliberateToolAllowedNames("I improved my skills")).not.toContain("use_skill");
   });
 
   it("allows the unified web_search tool for web-search intent", () => {

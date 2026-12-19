@@ -173,7 +173,7 @@ describe("native lorebook placement", () => {
       snapshot: { tomoriState: persona },
     });
 
-    expect(loadSpy).toHaveBeenCalledWith(SERVER_ID, LINEAGE_ID);
+    expect(loadSpy).toHaveBeenCalledWith(SERVER_ID, LINEAGE_ID, false);
     applyPromptLayoutInserts(result.contextItems, []);
     const tags = result.contextItems.map((item) => item.metadataTag);
     const documentsIndex = tags.indexOf(ContextItemTag.KNOWLEDGE_SERVER_DOCUMENTS);

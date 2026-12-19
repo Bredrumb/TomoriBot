@@ -29,7 +29,7 @@ describe("OpenRouter live token estimate billing admission", () => {
     const denied = new SupporterRequestDeniedError("allowance_exhausted");
     const admission = spyOn(supporterSpendGuard, "begin").mockRejectedValue(denied);
     try {
-      await expect(measureOpenRouterInputTokens(createPersona(), "synthetic-member", [])).rejects.toBe(denied);
+      await expect(measureOpenRouterInputTokens(createPersona(), "synthetic-member", [], [])).rejects.toBe(denied);
       expect(admission.mock.calls[0]?.[0]).toBe("synthetic-member");
       expect(fetchSpy).not.toHaveBeenCalled();
     } finally {

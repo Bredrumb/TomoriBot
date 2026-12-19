@@ -215,7 +215,7 @@ export interface LLMProvider {
 
   getDefaultModel(): Promise<string>;
 
-  createConfig(tomoriState: TomoriState, apiKey: string): Promise<ProviderConfig>;
+  createConfig(tomoriState: TomoriState, apiKey: string, streamingContext?: StreamingContext): Promise<ProviderConfig>;
 }
 
 export abstract class BaseLLMProvider implements LLMProvider {
@@ -250,7 +250,11 @@ export abstract class BaseLLMProvider implements LLMProvider {
     prefixStrippingName?: string,
   ): Promise<StreamResult>;
   abstract getDefaultModel(): Promise<string>;
-  abstract createConfig(tomoriState: TomoriState, apiKey: string): Promise<ProviderConfig>;
+  abstract createConfig(
+    tomoriState: TomoriState,
+    apiKey: string,
+    streamingContext?: StreamingContext,
+  ): Promise<ProviderConfig>;
 
   protected supportsModel(modelCodename: string): boolean {
     return this.getInfo().supportedModels.includes(modelCodename);

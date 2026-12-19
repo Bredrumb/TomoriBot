@@ -24,7 +24,10 @@ describe("speech request ownership after preflight", () => {
   });
   it("uses fresh preflight funding for a spend refusal and preserves unscoped credential refusals", async () => {
     const harness = installSpendHarness();
-    const key = harness.register({ appliedLimit: 0, funding: createServerFunding({ capability: "voice" }) });
+    const key = harness.register({
+      appliedLimit: 0,
+      funding: createServerFunding({ capability: "voice", modelCodename: "bytedance-seed/seed-audio-1-0" }),
+    });
     const originalFunding = { ...key.funding };
     const target: Extract<SpeechTargetResult, { kind: "hosted-model" }> = {
       kind: "hosted-model",
@@ -38,7 +41,7 @@ describe("speech request ownership after preflight", () => {
       model: speechModelSchema.parse({
         speech_model_id: 5,
         provider: "openrouter",
-        codename: "fixture/voice",
+        codename: key.funding.modelCodename,
         voice_mode: "design",
       }),
     };

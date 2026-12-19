@@ -1,5 +1,8 @@
-import { beforeAll, describe, expect, it } from "bun:test";
-import { renderCardToPng } from "@/utils/stats/cardRenderer";
+import { beforeAll, describe, expect, it, spyOn } from "bun:test";
+import * as fonts from "@/utils/image/bundledFonts";
+import { makeFakeInteraction } from "../../helpers/fakeInteraction";
+import { localizedCopy } from "../../helpers/localeCases";
+import { checkCardFonts, renderCardToPng } from "@/utils/stats/cardRenderer";
 import type { ServerCardData } from "@/utils/stats/statsInfographic";
 import {
   CARD_W,
@@ -74,6 +77,21 @@ describe("getServerBarLayout", () => {
     expect(compact.width).toBeGreaterThan(Math.round(600 * (24_160 / 77_900)));
     expect(compact.width).toBeLessThan(600);
   });
+});
+
+it("acknowledges a card request with a localized explanation if the fonts are missing", async () => {
+  const availability = spyOn(fonts, "hasBundledFonts").mockReturnValue(false);
+  try {
+    const { interaction, calls } = makeFakeInteraction({ guildId: "123", guild: { id: "123" } });
+    expect(await checkCardFonts(interaction as never, "en-US")).toBeFalse();
+    expect(calls.map(({ method }) => method)).toEqual(["reply"]);
+    const reply = calls[0].args[0] as { embeds: Array<{ data: { description: string } }> };
+    expect(reply.embeds[0].data.description).toBe(
+      localizedCopy("en-US", "commands.stats.generate.fonts_missing_description"),
+    );
+  } finally {
+    availability.mockRestore();
+  }
 });
 
 describe("renderServerCard PNG", () => {

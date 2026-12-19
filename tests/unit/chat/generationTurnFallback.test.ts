@@ -38,6 +38,7 @@ import { computeSafeInputBudget } from "@/utils/text/contextTruncator";
 import { sumTurnUsage } from "@/utils/text/tokenEstimate";
 import { STREAM_INTERRUPTED_CODE } from "@/utils/provider/providerErrorClassification";
 import { runChatStream } from "../../helpers/chatStream";
+import { createSpokenTurn } from "../../helpers/fixtures";
 import { stubAllShardOwnership } from "../../helpers/shardOwnership";
 
 stubAllShardOwnership();
@@ -717,6 +718,33 @@ async function runWithFixedRandom(leadFraction: number, run: () => Promise<void>
 }
 
 describe("runGenerationTurn fallback behavior", () => {
+  it.each([
+    false,
+    true,
+  ])("uses the main persona model and applies effort across fallback attempts (spoken=%s)", async (spoken) => {
+    const server = makeLlm(1, "server-default");
+    const persona = makeLlm(2, "main-persona-model");
+    const fallback = makeLlm(3, "fallback");
+    const config = spyOn(fakeProvider, "createConfig");
+    try {
+      const context = makeContext(server, fallback);
+      context.currentPersona.persona_llm = persona;
+      context.currentPersona.config.thinking_level = "high";
+      context.isUserImpersonation = spoken;
+      context.replyAsPersona = spoken || undefined;
+      context.streamingContext.spokenTurn = spoken ? createSpokenTurn() : undefined;
+      context.streamingContext.disableAllTools = spoken;
+      queuedResults.push(personalRouteFailure(), successfulReply());
+      const { runGenerationTurn } = await import("@/utils/chat/generationTurn");
+      await runGenerationTurn(context, collectingSink());
+      expect(toolLoopCalls.map((call) => call.model)).toEqual([persona.llm_codename, fallback.llm_codename]);
+      const expected = spoken ? "none" : "high";
+      expect(config.mock.calls.map(([state]) => state.config.thinking_level)).toEqual([expected, expected]);
+      expect(context.currentPersona.config.thinking_level).toBe("high");
+    } finally {
+      config.mockRestore();
+    }
+  });
   afterEach(() => fetchStub.mockRestore());
 
   it("keeps personal success and failure outside an enabled server rotation pool", async () => {

@@ -111,7 +111,7 @@ describe("subscription model cost ratios", () => {
           id: 7,
           name: "fish-audio/s2.1-pro",
           pricing: [
-            { unit: "character", price: 15 },
+            { unit: "byte", price: 15 },
             { unit: "audio_second", price: 0 },
           ],
         },
@@ -119,7 +119,7 @@ describe("subscription model cost ratios", () => {
           id: 8,
           name: "fish-audio/drama-3",
           pricing: [
-            { unit: "character", price: 2 },
+            { unit: "byte", price: 2 },
             { unit: "audio_second", price: 0 },
           ],
         },
@@ -140,7 +140,7 @@ describe("subscription model cost ratios", () => {
     expect(unitCost("bytedance/seedance-1-5-pro", [{ unit: "video_token", price: 2.4 }])?.unit).toBe("video_second");
     expect(
       unitCost("mixed/speech", [
-        { unit: "character", price: 15 },
+        { unit: "byte", price: 15 },
         { unit: "audio_second", price: 0.002 },
       ]),
     ).toBeNull();

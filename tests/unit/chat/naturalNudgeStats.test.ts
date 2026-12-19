@@ -196,7 +196,7 @@ describe("Natural Nudges turns stay out of engagement stats", () => {
   });
 
   it("stores short-term memory for human turns without treating generated exchanges as human relationships", async () => {
-    const stored: string[] = [];
+    const stored: (string | null)[] = [];
     const storeSpy = spyOn(shortTermMemoryCache, "storeShortTermMemory").mockImplementation(async (userDiscId) => {
       stored.push(userDiscId);
     });

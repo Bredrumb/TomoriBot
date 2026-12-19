@@ -12,8 +12,7 @@ export default {
       invalid_request: `供應商無法接受此工具請求的參數。`,
       malformed_response: `供應商對此工具請求回傳了無效或不完整的回應。`,
       missing_voice: `所選語音已無法從供應商取得。`,
-      missing_sample: `未為此請求設定語音樣本。`,
-      sample_read_failed: `無法讀取儲存的語音樣本。`,
+      voice_sample_unavailable: "TomoriBot無法讀取已儲存的語音樣本。請重新上傳參考音訊，並指派給人格。",
       script_too_long: `語音腳本超出所選語音模型的長度上限。`,
       reference_transcript_required:
         "Breeze需要參考音訊的完整逐字稿。請伺服器管理員把樣本連同逐字稿再新增一次，並指派給人格。",
@@ -262,6 +261,8 @@ export default {
       unknown_default_message: `發生未預期的錯誤`,
     },
     self_teach: {
+      voice_memories_title: "{persona_nickname}儲存了通話中的記憶",
+      voice_memories_attachment: "請查看附件，了解這次通話儲存的記憶。",
       memory_forgotten_description: `已遺忘一則休眠記憶以騰出空間：
 \`\`\`
 {forgotten_content}

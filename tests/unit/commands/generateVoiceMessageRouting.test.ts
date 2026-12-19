@@ -230,7 +230,7 @@ async function run(
     speech_voice_sample_id: options.elevenLabs || options.sourceOnly === "design" ? null : 12,
     speech_voice_design_prompt: options.elevenLabs || options.sourceOnly === "clone" ? null : "Warm voice",
     speech_voice_id: options.elevenLabs ? "voice-initial" : null,
-    voice_source_priority: options.priority ?? "design",
+    ...(options.priority && { voice_source_priority: options.priority }),
     config: { voice_message_enabled: true },
   });
   modal = makeFakeInteraction();
@@ -376,6 +376,23 @@ describe("Voice message command routing", () => {
     expect(requests[0]?.source).toEqual({ kind: "design", designPrompt: "Quiet voice" });
   });
 
+  it("shows the effective description and explains when a reference failed", async () => {
+    const calls = await run({
+      priority: "clone",
+      synthesisResult: { backendKey: "tts-voice-design", usedSourceFallback: true, effectiveSource: "design" },
+    });
+    expect(requests[0]?.source.kind).toBe("clone");
+    const receipt = JSON.stringify(calls.findLast((call) => call.method === "editReply"));
+    expect(receipt).toContain(localizedCopy("en-US", "commands.generate.voice-message.routing_source_fallback"));
+    expect(receipt).toContain(persona.speech_voice_design_prompt ?? "missing description");
+    const failure = await run({
+      sourceOnly: "clone",
+      synthesisFailure: true,
+      synthesisResult: { errorKind: "voice_sample_unavailable" },
+    });
+    expect(JSON.stringify(failure)).toContain(localizedCopy("en-US", "genai.tool_failure.voice_sample_unavailable"));
+  });
+
   it("renders the final target label after server fallback even when its model name is empty", async () => {
     const targetLabel = "Server fallback speech";
     const calls = await run({
@@ -466,12 +483,12 @@ describe("Voice message command routing", () => {
     }
   });
   it("honors an invocation source without changing persona priority", async () => {
-    await run({ source: "persona-sample" });
+    await run({ source: "persona-sample", priority: "design" });
     expect(requests[0]?.endpoint?.custom_endpoint_id).toBe(2);
     expect(persona.voice_source_priority).toBe("design");
   });
   it("rejects a target changed while the modal was open", async () => {
-    const calls = await run({ stale: true });
+    const calls = await run({ stale: true, priority: "design" });
     expect(requests).toHaveLength(0);
     expect(JSON.stringify(calls)).toContain(
       localizedCopy("en-US", "commands.generate.voice-message.stale_description"),
@@ -509,7 +526,7 @@ describe("Voice message command routing", () => {
     for (const options of [{ synthesisFailure: true }, { deliveryFailure: true }]) {
       await run(options);
       expect(requests).toHaveLength(1);
-      expect(requests[0]?.endpoint?.custom_endpoint_id).toBe(1);
+      expect(requests[0]?.endpoint?.custom_endpoint_id).toBe(2);
     }
   });
 

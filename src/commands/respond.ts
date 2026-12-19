@@ -3,15 +3,19 @@ import type { ChatInputCommandInteraction, Client, Message } from "discord.js";
 import { DiscordAPIError, MessageFlags, PermissionFlagsBits, RESTJSONErrorCodes } from "discord.js";
 import { replyInfoEmbed, replyWithCommandError } from "@/utils/discord/interactionHelper";
 import { handlePersonaAutocomplete } from "@/utils/discord/autocomplete/personaAutocomplete";
+import { resolveSelectedSkill } from "@/utils/discord/autocomplete/skillAutocomplete";
+import type { CommandExecuteFunction } from "@/utils/discord/commandLoader";
 import { sendCooldownDM } from "@/utils/discord/cooldownDM";
 import { ColorCode, log } from "@/utils/misc/logger";
 import { createStandardEmbed } from "@/utils/discord/embedHelper";
 import { statusNote } from "@/utils/discord/ui/statusTitle";
 import { localizer } from "@/utils/text/localizer";
 import type { LlmRow, UserRow } from "@/types/db/schema";
+import { renderServerSkill } from "@/types/serverSkill";
 import { ASSISTANT_PREFILL_MAX_LENGTH, resolvePrefillBlocker, resolvePrefillMode } from "@/utils/chat/assistantPrefill";
 import { tomoriChat } from "@/events/messageCreate/tomoriChat";
 import { llmModelRepo, personaRepository } from "@/utils/db/repositories";
+import { skillRepository } from "@/utils/db/repositories/SkillRepository";
 import { getCachedWhitelistStatus } from "@/utils/cache/channelWhitelistCache";
 import { getCachedPersonalSpotlightStatus } from "@/utils/cache/personalSpotlightCache";
 import { getCachedActiveBlocksForUser } from "@/utils/cache/personaUserBlockCache";
@@ -60,12 +64,26 @@ export const configureCommand = (command: SlashCommandBuilder) =>
         .setRequired(false),
     );
 
-export async function execute(
+export const execute: CommandExecuteFunction = (client, interaction, userData, locale) =>
+  executeManualResponse(client, interaction, userData, locale, "respond");
+
+export async function executeManualResponse(
   client: Client,
   interaction: ChatInputCommandInteraction,
   userData: UserRow,
   locale: string,
+  command: "respond" | "skill",
 ): Promise<void> {
+  if (command === "skill" && !interaction.guildId) {
+    await replyInfoEmbed(interaction, locale, {
+      titleKey: "commands.skills.server_only_title",
+      descriptionKey: "commands.skills.server_only_description",
+      color: ColorCode.WARN,
+      flags: MessageFlags.Ephemeral,
+    });
+    return;
+  }
+
   if (!interaction.channel || !("messages" in interaction.channel)) {
     await replyInfoEmbed(interaction, locale, {
       titleKey: "general.errors.guild_only_title",
@@ -156,7 +174,8 @@ export async function execute(
     if (cooldownResult.blockedByWhitelist) {
       await replyInfoEmbed(interaction, locale, {
         titleKey: "general.message_cooldown_title",
-        descriptionKey: "commands.respond.channel_not_whitelisted",
+        descriptionKey:
+          command === "skill" ? "commands.skill.channel_not_whitelisted" : "commands.respond.channel_not_whitelisted",
         color: ColorCode.WARN,
       });
       return;
@@ -167,7 +186,7 @@ export async function execute(
       interaction.user,
       locale,
       "general.message_cooldown_title",
-      "commands.respond.cooldown_active",
+      command === "skill" ? "commands.skill.cooldown_active" : "commands.respond.cooldown_active",
       {
         seconds: cooldownResult.remainingSeconds.toString(),
         botName: tomoriState.persona_nickname,
@@ -200,7 +219,8 @@ export async function execute(
   if (availablePersonas.length === 0) {
     await replyInfoEmbed(interaction, locale, {
       titleKey: "general.message_cooldown_title",
-      descriptionKey: "commands.respond.persona_access_blocked",
+      descriptionKey:
+        command === "skill" ? "commands.skill.persona_access_blocked" : "commands.respond.persona_access_blocked",
       color: ColorCode.WARN,
       flags: MessageFlags.Ephemeral,
     });
@@ -216,6 +236,35 @@ export async function execute(
       color: ColorCode.WARN,
     });
     return;
+  }
+
+  let manualPrompt: string | undefined;
+  if (command === "skill") {
+    const skills = await skillRepository.list(tomoriState.server_id);
+    const skill = resolveSelectedSkill(skills, interaction.options.getString("skill", true));
+    if (!skill) {
+      await replyInfoEmbed(interaction, locale, {
+        titleKey: skills.length ? "commands.skills.stale_title" : "commands.skills.empty_title",
+        descriptionKey: skills.length ? "commands.skills.stale_description" : "commands.skills.empty_description",
+        color: ColorCode.WARN,
+      });
+      return;
+    }
+
+    const input = interaction.options.getString("input")?.trim();
+    manualPrompt = renderServerSkill(skill, input);
+    if (!manualPrompt) {
+      await replyInfoEmbed(interaction, locale, {
+        titleKey: input ? "commands.skill.prompt_too_long_title" : "commands.skill.input_required_title",
+        descriptionKey: input
+          ? "commands.skill.prompt_too_long_description"
+          : "commands.skill.input_required_description",
+        color: ColorCode.INFO,
+      });
+      return;
+    }
+  } else {
+    manualPrompt = interaction.options.getString("prompt")?.trim() || undefined;
   }
 
   const fetchedMessages = await interaction.channel.messages
@@ -241,10 +290,11 @@ export async function execute(
   const latestMessage = fetchedMessages.first();
 
   if (!latestMessage) {
-    log.warn(`No messages found in channel ${interaction.channel.id} for manual respond command.`);
+    log.warn(`No messages found in channel ${interaction.channel.id} for /${command}.`);
     await replyInfoEmbed(interaction, locale, {
       titleKey: "commands.respond.no_messages_title",
-      descriptionKey: "commands.respond.no_messages_description",
+      descriptionKey:
+        command === "skill" ? "commands.skill.no_messages_description" : "commands.respond.no_messages_description",
       color: ColorCode.WARN,
       flags: MessageFlags.Ephemeral,
     });
@@ -282,7 +332,10 @@ export async function execute(
       await replyInfoEmbed(interaction, locale, {
         titleKey: "commands.respond.persona_blocked_title",
         titleVars: blockVars,
-        descriptionKey: "commands.respond.persona_blocked_description",
+        descriptionKey:
+          command === "skill"
+            ? "commands.skill.persona_blocked_description"
+            : "commands.respond.persona_blocked_description",
         descriptionVars: { ...blockVars, time: `<t:${Math.floor(personaBlock.expires_at.getTime() / 1000)}:R>` },
         color: ColorCode.WARN,
       });
@@ -291,13 +344,13 @@ export async function execute(
   }
 
   const hideEmbed = !isNoticeEmbedVisible(tomoriState.config, "respond_embed");
-  const manualPrompt = interaction.options.getString("prompt")?.trim() || undefined;
-  const manualPrefill = interaction.options.getString("prefill")?.trim() || undefined;
+  const manualPrefill =
+    command === "respond" ? interaction.options.getString("prefill")?.trim() || undefined : undefined;
   let forceReason: boolean | undefined;
   let llmOverrideCodename: string | undefined;
   let reasoningModel: LlmRow | undefined;
 
-  if (interaction.options.getBoolean("reasoning")) {
+  if (command === "respond" && interaction.options.getBoolean("reasoning")) {
     const currentProvider = tomoriState.llm.llm_provider;
     const smartestModel = await llmModelRepo.loadSmartestModel(currentProvider);
 
@@ -326,9 +379,12 @@ export async function execute(
           forceReason,
         ),
       ) === "instruction";
-    const successDescription = localizer(locale, "commands.respond.success_description");
+    const successDescription = localizer(
+      locale,
+      command === "skill" ? "commands.skill.success_description" : "commands.respond.success_description",
+    );
     const successEmbedOptions = {
-      titleKey: "commands.respond.success_title",
+      titleKey: command === "skill" ? "commands.skill.success_title" : "commands.respond.success_title",
       description: prefillBecomesInstruction
         ? `${successDescription}\n${statusNote("warning", localizer(locale, "commands.respond.prefill_instruction_notice"))}`
         : successDescription,
@@ -346,17 +402,13 @@ export async function execute(
       });
     }
 
-    // Replays the latest message rather than synthesizing one so tomoriChat treats a bot-authored tail as a
-    // continuation trigger.
-    const passportMessage = latestMessage;
-
     log.info(
-      `Manual respond command triggered by ${interaction.user.id} in channel ${interaction.channel.id} for message ${latestMessage.id}`,
+      `/${command} triggered by ${interaction.user.id} in channel ${interaction.channel.id} for message ${latestMessage.id}`,
     );
 
     await tomoriChat({
       client,
-      message: passportMessage as Message,
+      message: latestMessage as Message,
       isFromQueue: false,
       isManuallyTriggered: true,
       restartsPersonaChain: true,
@@ -367,7 +419,8 @@ export async function execute(
       textQuotaSource: "user",
       textQuotaTriggerKey: interaction.id,
       textQuotaUserDiscId: interaction.user.id,
-      manualSystemPrompt: manualPrompt || undefined,
+      manualSystemPrompt: manualPrompt,
+      manualSkill: command === "skill",
       manualPrefill,
       manualTriggerInvoker: {
         userDiscId: interaction.user.id,
@@ -386,8 +439,8 @@ export async function execute(
       invokingMember,
     );
   } catch (error) {
-    log.error("Error in respond command:", error, {
-      errorType: "RespondCommandError",
+    log.error(`Error in /${command}`, error, {
+      errorType: command === "skill" ? "SkillCommandError" : "RespondCommandError",
       metadata: {
         userId: interaction.user.id,
         guildId: interaction.guild?.id ?? interaction.user.id,
@@ -398,7 +451,7 @@ export async function execute(
     try {
       await replyWithCommandError(interaction, locale);
     } catch (followUpError) {
-      log.error("Failed to send error followup for respond command:", followUpError);
+      log.error(`Failed to send error followup for /${command}`, followUpError);
     }
   }
 }

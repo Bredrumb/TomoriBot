@@ -1,11 +1,15 @@
 import { createOpenRouterCatalog } from "@/utils/cache/openrouterCatalog";
 
+const ENABLED_REASONING_EFFORTS = ["minimal", "low", "medium", "high", "xhigh", "max"] as const;
+export type OpenRouterReasoningEffort = "none" | (typeof ENABLED_REASONING_EFFORTS)[number];
+
 interface OpenRouterModel {
   id: string;
   name: string;
   description?: string;
   context_length?: number;
   supported_parameters?: string[];
+  reasoning?: unknown;
   pricing?: {
     prompt?: string | number;
     completion?: string | number;
@@ -43,6 +47,7 @@ export interface OpenRouterModelMetadata {
   id: string;
   capabilities: ModelCapabilities;
   supportedParameters: ReadonlySet<string>;
+  minimumReasoningEffort?: OpenRouterReasoningEffort;
   tokenizer: string | undefined;
   tokenLimits: ModelTokenLimits;
   pricing: ModelPricing | undefined;
@@ -105,6 +110,17 @@ function buildModelMetadata(model: OpenRouterModel): OpenRouterModelMetadata {
   const promptPricePerMillion = parseUsdPerMillion(model.pricing?.prompt);
   const completionPricePerMillion = parseUsdPerMillion(model.pricing?.completion);
   const tokenizer = model.architecture?.tokenizer?.trim();
+  const supportedParameters = new Set(model.supported_parameters ?? []);
+  let minimumReasoningEffort: OpenRouterReasoningEffort | undefined;
+  if (supportedParameters.has("reasoning")) {
+    minimumReasoningEffort = "none";
+    if (isRecord(model.reasoning) && model.reasoning.mandatory === true) {
+      const efforts = model.reasoning.supported_efforts;
+      minimumReasoningEffort = ENABLED_REASONING_EFFORTS.find(
+        (effort) => Array.isArray(efforts) && efforts.includes(effort),
+      );
+    }
+  }
 
   return {
     id: model.id,
@@ -114,7 +130,8 @@ function buildModelMetadata(model: OpenRouterModel): OpenRouterModelMetadata {
       seesVideos: detectVideoSupport(model),
       supportsStructuredOutput: detectStructuredOutputSupport(model),
     },
-    supportedParameters: new Set(model.supported_parameters ?? []),
+    supportedParameters,
+    minimumReasoningEffort,
     tokenizer: tokenizer && tokenizer.length > 0 ? tokenizer : undefined,
     tokenLimits: {
       contextLength: model.context_length ?? 0,
@@ -166,6 +183,11 @@ export function getOpenRouterCapabilities(modelCodename: string): ModelCapabilit
 
 export function getOpenRouterSupportedParameters(modelCodename: string): ReadonlySet<string> | undefined {
   return textCatalog.get(modelCodename)?.supportedParameters;
+}
+
+export function getOpenRouterMinimumReasoningEffort(modelCodename: string): OpenRouterReasoningEffort | undefined {
+  const model = textCatalog.get(modelCodename);
+  return model ? model.minimumReasoningEffort : "none";
 }
 
 export function getOpenRouterTokenizer(modelCodename: string): string | undefined {

@@ -34,6 +34,7 @@ export default {
       capacity: `由于TomoriBot的订阅服务负载已满，{scope}暂时不可用。你的配额未受影响。{retry} {fallback}\n\n你也可以通过{providers}使用其他AI提供方。`,
       capacity_unavailable: `由于TomoriBot的订阅服务容量耗尽，{scope}不可用，且在服务恢复前重试无效。你的配额未受影响。{fallback}\n\n在此期间，你可以通过{providers}使用其他AI提供方。`,
       unsupported: `{scope}无法使用此{capability}模型。请选择受支持的模型，或通过{providers}使用其他AI提供方。`,
+      voice_pricing_unavailable: `这个语音模型的价格尚未核实，暂时无法使用订阅额度。请在{providers}中使用你自己的OpenRouter密钥，或在{config}中选择其他模型。`,
       pricing_unavailable: `TomoriBot无法查询此{capability}模型的费用，因此未发送请求。请稍后重试，或在{config}中选择其他模型。`,
     },
     tiers: {

@@ -3,6 +3,7 @@ import type { StreamResult } from "@/types/provider/interfaces";
 import type {
   StreamOrchestrator as IStreamOrchestrator,
   ProcessedChunk,
+  ProviderError,
   StreamConfig,
   StreamContext,
   StreamProvider,
@@ -94,20 +95,23 @@ export class StreamOrchestrator implements IStreamOrchestrator {
   }
 
   async streamToDiscord(provider: StreamProvider, config: StreamConfig, context: StreamContext): Promise<StreamResult> {
+    if (context.providerProbe) return this.probeProvider(provider, config, context);
     log.section("Universal Stream Orchestrator Started");
     log.info(
       `Starting stream to channel ${context.channel.id} (server: ${"guild" in context.channel ? context.channel.guild.id : "DM"}) using provider: ${provider.getProviderInfo().name}`,
     );
 
     const result = await this.executeStream(provider, config, context);
+    const isEmpty = context.suppressTextOutput
+      ? !!context.spokenTextTap && !result.accumulatedText?.trim()
+      : wasEmptyStreamResponse(result);
     // An empty prefix at the held ceiling is not an empty reply: rescheduling would regenerate the
     // same oversized output.
     if (
       result.status === "completed" &&
       !result.pendingResponse?.truncation &&
       !result.pendingResponse?.text.trim() &&
-      wasEmptyStreamResponse(result) &&
-      !context.suppressTextOutput
+      isEmpty
     ) {
       log.info("Empty response detected. Returning empty_response status for retry at tomoriChat level.");
       return {
@@ -117,6 +121,49 @@ export class StreamOrchestrator implements IStreamOrchestrator {
     }
 
     return result;
+  }
+
+  private async probeProvider(
+    provider: StreamProvider,
+    config: StreamConfig,
+    context: StreamContext,
+  ): Promise<StreamResult> {
+    let usage: StreamResult["usage"];
+    let answered = false;
+    let streamError: ProviderError | undefined;
+    try {
+      context.abortSignal?.throwIfAborted();
+      for await (const raw of provider.startStream(config, context)) {
+        context.abortSignal?.throwIfAborted();
+        const chunk = provider.processChunk(raw);
+        if (chunk.metadata?.usage) usage = normalizeProviderUsage(chunk.metadata.usage) ?? usage;
+        if (chunk.type === "error" && chunk.error) {
+          streamError = chunk.error;
+          throw streamError;
+        }
+        if (chunk.type === "text" && chunk.content) context.providerProbe?.onText?.(chunk.content);
+        if (chunk.type === "text" || chunk.type === "done") answered = true;
+      }
+      return { status: answered ? "completed" : "empty_response", usage };
+    } catch (error) {
+      const providerError = streamError ?? provider.handleProviderError(error);
+      const denied = findProviderRequestDeniedError(error, context.usageContext);
+      void reportStreamProviderFailure({
+        providerError,
+        providerName: provider.getProviderInfo().name,
+        context,
+        requestApiKey: config.apiKey,
+        denied: denied !== null,
+        surfaced: false,
+      });
+      return {
+        status: "error",
+        data: denied ?? error,
+        usage,
+        answeredBeforeStop: answered,
+        providerFailureReported: true,
+      };
+    }
   }
 
   private async executeStream(

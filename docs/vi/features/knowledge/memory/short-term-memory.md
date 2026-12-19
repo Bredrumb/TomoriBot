@@ -12,6 +12,8 @@ TomoriBot đọc các tin nhắn gần đây trong kênh đang hoạt động. B
 
 TomoriBot giữ bộ nhớ ngắn hạn cho các cuộc trò chuyện có bot tham gia. Theo mặc định, thiết lập máy chủ bật tóm tắt tự động sau mỗi 10 phản hồi. Bản tóm tắt chạy ngầm bằng một yêu cầu riêng tới cùng model, nên phản hồi không phải chờ. Yêu cầu bổ sung được tính phí vào cùng API key với phản hồi, kể cả key cá nhân nếu bạn dùng key đó.
 
+Khi trả lời bằng giọng nói, TomoriBot dựa vào lịch sử cuộc gọi gần đây. Các câu trả lời này góp vào bộ nhớ ngắn hạn của kênh thoại để bot có thể nhớ lại trong những cuộc trò chuyện văn bản sau. Bot cập nhật bản tóm tắt từ câu trả lời bằng giọng nói với tần suất bằng một nửa so với câu trả lời bằng văn bản.
+
 Tóm tắt tự động hoạt động khi Tool Use tắt và với model không thể gọi công cụ. Nhà cung cấp phải hỗ trợ tóm tắt cuộc trò chuyện. NovelAI vẫn có thể gợi nhớ bộ nhớ ngắn hạn và dùng các bản tóm tắt bạn chỉnh sửa thủ công.
 
 Bộ nhớ ngắn hạn hết hạn sau một thời gian không hoạt động. Nếu bạn từ chối tham gia trong `/personal config`, tin nhắn của bạn sẽ bị loại khỏi bộ nhớ ngắn hạn.

@@ -27,7 +27,14 @@ PostgreSQL schema, `pgcrypto`, seeds, and migrations initialize automatically on
 git clone https://github.com/Bredrumb/TomoriBot.git
 cd TomoriBot
 bun install --frozen-lockfile
+bun run setup:assets
 ```
+
+`bun run setup:assets` downloads the preset artwork, voice clips and fonts pinned in `assets.manifest.json`
+from GitHub. After an update, a local development launch checks for missing or outdated files
+and tries to install them. If that fails, run `bun run setup:assets` again when GitHub is
+reachable. With `RUN_ENV=production`, install the files before starting the bot. Docker builds
+include them automatically.
 
 ## 2. Configure
 

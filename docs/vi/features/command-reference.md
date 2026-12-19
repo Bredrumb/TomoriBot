@@ -11,7 +11,7 @@ sidebar:
 
 Tất cả các lệnh slash hiện được TomoriBot đăng ký, được tạo từ cùng trình xây dựng lệnh và mô tả tiếng Việt dùng để đăng ký trên Discord (mô tả chưa được dịch sẽ hiển thị bằng tiếng Anh).
 
-Các nhóm lệnh cấp cao nhất: **44**. Các lệnh slash có thể thực thi: **91**.
+Các nhóm lệnh cấp cao nhất: **47**. Các lệnh slash có thể thực thi: **99**.
 
 ## `/booru`
 
@@ -357,6 +357,24 @@ Bắt đầu quá trình thiết lập ban đầu. Cấu hình nhà cung cấp A
 |---|---|
 | `/setup` | Bắt đầu quá trình thiết lập ban đầu. Cấu hình nhà cung cấp AI và tính cách. |
 
+## `/skill`
+
+Chạy kỹ năng đã lưu trên máy chủ cho đoạn trò chuyện gần đây.
+
+| Lệnh | Tóm tắt |
+|---|---|
+| `/skill` | Chạy kỹ năng đã lưu trên máy chủ cho đoạn trò chuyện gần đây. |
+
+## `/skills`
+
+Quản lý các prompt đã lưu cho máy chủ này. Cần quyền Quản lý máy chủ.
+
+| Lệnh | Tóm tắt |
+|---|---|
+| `/skills add` | Lưu kỹ năng mới cho máy chủ này. |
+| `/skills edit` | Đổi tên, prompt hoặc điều kiện để mình dùng kỹ năng. |
+| `/skills remove` | Chọn các kỹ năng cần xóa khỏi máy chủ. |
+
 ## `/stats`
 
 Xem thống kê sử dụng
@@ -411,3 +429,14 @@ Xem ghi chú phát hành mới nhất của TomoriBot
 | Lệnh | Tóm tắt |
 |---|---|
 | `/update` | Xem ghi chú phát hành mới nhất của TomoriBot |
+
+## `/voice`
+
+Vào kênh thoại để trò chuyện với mình (thử nghiệm).
+
+| Lệnh | Tóm tắt |
+|---|---|
+| `/voice join` | Bắt đầu cuộc gọi thoại hoặc chuyển cuộc gọi đang diễn ra |
+| `/voice leave` | Kết thúc cuộc gọi nếu bạn đang tham gia hoặc có quyền điều hành |
+| `/voice refresh` | Xóa lịch sử hội thoại của cuộc gọi thoại hiện tại |
+| `/voice say` | Gõ lời thoại để trò chuyện mà không cần micrô |

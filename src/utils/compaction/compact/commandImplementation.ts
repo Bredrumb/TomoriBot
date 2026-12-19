@@ -156,7 +156,12 @@ export async function executeCompactCommand(
   }
 
   try {
-    const context = await buildConversationContext(channel as TextBasedChannel, modalSelection.analyzeImages);
+    const context = await buildConversationContext(
+      channel as TextBasedChannel,
+      modalSelection.analyzeImages,
+      tomoriState.persona_nickname,
+      tomoriState.config.voice_transcript_chat_mode ?? false,
+    );
     const supplementaryContext = await buildSupplementaryContext({
       serverDiscId,
       userIds: context.userIds,

@@ -64,6 +64,10 @@ const SECTION_LOCALE_KEYS: Record<ConfigSectionName, { label: string; descriptio
     label: "commands.transfer.section_nudges_label",
     description: "commands.transfer.section_nudges_description",
   },
+  skills: {
+    label: "commands.transfer.section_skills_label",
+    description: "commands.transfer.section_skills_description",
+  },
   profile: {
     label: "commands.transfer.section_profile_label",
     description: "commands.transfer.section_profile_description",
@@ -277,7 +281,7 @@ export function buildConfigSectionChecklistModal(input: {
             label: sectionLabel(input.locale, section),
             value: section,
             description: sectionDescription(input.locale, section),
-            default: true,
+            default: section !== "skills",
           })),
         },
       },

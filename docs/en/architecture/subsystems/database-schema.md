@@ -208,11 +208,24 @@ flowchart TD
   - `server_memory_configs`: memory retrieval limits and decay parameters.
   - `server_stm_configs`: STM render mode, refresh cadence, injection depth, and summarizer instructions override.
 
+`server_skills` holds editable prompts shared by a guild's personas. Names are unique per guild
+after normalization and lowercasing. The repository locks the server row before checking the
+50-skill limit or applying edits and removals against the versions shown in a modal. Model discovery
+reads only names and purposes for skills with a purpose. Invocation reads the current prompt.
+
+First-time guild setup copies starter skills in the setup transaction. Migration 160 gives existing
+guilds with a main persona and no skills a one-time copy. Neither path enables model invocation
+for the starters. `/reset config` and `/nuke` clear all skills even when personas are preserved.
+An empty list stays empty until a manager adds or imports skills, or runs a fresh setup after a
+full wipe. Rolling back the migration keeps the table if it contains skills.
+
 Speech selections reference either `custom_endpoints` or `speech_models` for each mode, with
 `ON DELETE SET NULL`. Database validation checks server ownership, model mode, scoped registration,
 and matching saved provider credentials. Endpoint mode edits and registration deletion clear affected
-selections in the same transaction. `persona_voice_configs.voice_source_priority` defaults to `design`
-independently of the target. Configuration exports include both mode selections; imports must satisfy
+selections in the same transaction. `persona_voice_configs.voice_source_priority` defaults to `clone`
+independently of the target. Migration 164 switches every existing `design` row to `clone` and
+records the affected persona IDs for rollback. Deleting a persona also removes its rollback record.
+Configuration exports include both mode selections. Imports must satisfy
 the receiving workspace's ownership and credential checks. Downgrades refuse selections or bindings
 that the older schema cannot preserve.
 
@@ -231,6 +244,11 @@ one personal owner. Activation locks the owner row and transfers supported modes
 Registration and activation failures roll back selections, assignments, and enabling together;
 repository callers invalidate cached state only after commit. Seed initialization adds catalogue
 models without assigning provider ownership or replacing existing speech targets.
+
+OpenRouter speech registrations share a `speech_models` row only when the codename, voice mode
+and script markup match. Changing the request shape replaces the owner's registration without
+changing another owner's selection. Removing the last registration deletes its scoped model.
+Seeded models remain unique by provider and codename.
 
 Hosted transcription follows the same pattern with one slot: `server_speech_configs` and
 `user_saved_provider_configs` each carry a `transcription_model_id`, and the personal capability is
@@ -356,13 +374,13 @@ Natural Nudges stores events and derives its meters on read
   through `tomoriState`. A missing row means the column defaults, and `idle_nudges_enabled` defaults
   to true, so the timer enumerates servers from recent `stat_counters` activity instead of from
   these rows. `active_nudges_enabled` defaults to true as well, and each mode's `idle_nudge_frequency` or
-  `active_nudge_frequency` (0-3) selects that mode's daily cap from constants in `runtime/tuning.ts`;
-  the idle nudge category weights are constants there too, not columns. An empty `channel_disc_ids`
+  `active_nudge_frequency` (0-3) selects that mode's daily cap from constants in `runtime/tuning.ts`.
+  The same file defines the idle nudge category weights. An empty `channel_disc_ids`
   means automatic channels, and a null `llm_id` means the server's chat model. Reset restores it;
   the workspace export carries it without `channel_disc_ids`, and import checks `llm_id` against
   the target workspace's structured-output models.
-- **`server_natural_nudge_custom_idle_nudges`**: custom idle nudges, at most 25 per server. Prerequisite IDs are
-  checked against the code registry on write and import, not by a CHECK. Reset deletes them.
+- **`server_natural_nudge_custom_idle_nudges`**: custom idle nudges, at most 25 per server. Writes and imports
+  validate prerequisite IDs against the code registry. Reset deletes the custom nudges.
 - **`server_natural_nudge_persona_scopes`**: the personas one idle nudge is limited to, keyed by
   `(server_id, idle_nudge_key)`. `persona_ids` is a JSONB array without a foreign key, so deleted
   personas leave stale IDs that readers filter. Excluded from export; reset deletes them.
@@ -430,8 +448,8 @@ Sensitive provider credentials are encrypted using PostgreSQL `pgcrypto` (`pgp_s
 The reset subsystem in `src/utils/db/repositories/ResetRepository.ts` categorizes tables into distinct reset scopes:
 
 - **Server singletons restored to DDL defaults (19 tables)**: `server_chat_configs`, `server_model_configs`, `server_member_permissions_configs`, `server_capabilities_configs`, `server_notice_embeds_configs`, `server_nsfw_configs`, `server_speech_configs`, `server_auto_trigger_configs`, `server_channel_scope_configs`, `server_trigger_behavior_configs`, `server_novelai_imagegen_configs`, `server_byok_configs`, `server_memory_configs`, `server_stm_configs`, `server_welcome_configs`, `image_quota_configs`, `text_quota_configs`, `video_quota_configs`, `server_natural_nudge_configs`.
-- **Preserved server configuration**: active model foreign keys, credentials, custom endpoint parameters, and the cached Other-model identity/capabilities in `server_model_configs`, plus active NovelAI diffusion model identity (`nai_diffusion_model_id`). `SERVER_SINGLETON_RESET_TABLES` owns the exact preserved columns.
-- **Cleared server collections (13 tables)**: `server_auto_trigger_persona_overrides`, `stm_categories`, `random_triggers`, `channel_llm_overrides`, `channel_prompt_overrides`, `channel_context_notes`, `personalization_blacklist`, `persona_user_blocks`, `channel_whitelist`, `role_whitelist`, `channel_persona_whitelist`, `server_natural_nudge_custom_idle_nudges`, `server_natural_nudge_persona_scopes`.
+- **Preserved server configuration**: active model foreign keys, credentials, custom endpoint parameters, and the cached Other-model identity/capabilities in `server_model_configs`. The reset also preserves the active NovelAI diffusion model and voice conversation model and endpoint selections. `SERVER_SINGLETON_RESET_TABLES` owns the exact preserved columns.
+- **Cleared server collections (14 tables)** include `server_skills`, `server_auto_trigger_persona_overrides`, `stm_categories`, `random_triggers`, `channel_llm_overrides`, `channel_prompt_overrides`, `channel_context_notes`, `personalization_blacklist`, `persona_user_blocks`, `channel_whitelist`, `role_whitelist`, `channel_persona_whitelist`, `server_natural_nudge_custom_idle_nudges`, `server_natural_nudge_persona_scopes`.
 - **Preserved server domains**: personas and persona settings, server memories, short-term memories, expressions (emojis, stickers, and custom expressions), recorded quota consumption, saved provider configurations, and external integrations (Matrix, MCP, and message-proxy instances).
 - **Personal reset**: restores `users.language_pref` ('en-US') and `users.privacy_level` (0), restores every configuration column in `user_personalization_configs` to its schema default except `natural_nudge_opt_out`, which a reset must never silently turn back on, deletes `user_persona_naming_preferences`, and removes all `personal_spotlights` (cascading to `personal_spotlight_personas`). Preserves user account identity, message-proxy selection and host links, personal memories, saved provider credentials, custom endpoints, and scheduled reminders.
 

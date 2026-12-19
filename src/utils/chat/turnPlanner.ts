@@ -1,10 +1,12 @@
 import type { GenerationModelSelection } from "@/types/provider/generationModels";
+import { isIdentityImpersonation } from "@/utils/chat/impersonationIdentity";
 import { resolveServerTextModel, resolveTextCredentialState } from "@/utils/provider/textModelSelection";
 import { GenerationModelUnavailableError } from "@/utils/provider/generationModels";
 import type { Guild, GuildMember, Message } from "discord.js";
 import type { TomoriState, UserRow } from "@/types/db/schema";
 import { PrivacyLevel } from "@/types/db/schema";
 import { DatabaseUnavailableError } from "@/types/errors";
+import { voiceHistoryPrivacy } from "@/utils/voice/voicePrivacyGuard";
 import { getCachedUserRow, getCachedBlacklistStatus, getCachedPrivacyLevel } from "@/utils/cache/userCache";
 import { getCachedAllPersonas } from "@/utils/cache/tomoriStateCache";
 import { userRepository, whitelistRepository } from "@/utils/db/repositories";
@@ -268,6 +270,9 @@ export async function planChatTurns(lockedTurn: LockedChatTurn): Promise<ChatTur
     personalSpotlightStatus: accessState.personalSpotlightStatus,
     userRow,
   });
+  if (incoming.personaAnsweredInVoiceId !== undefined) {
+    personasToRespond = personasToRespond.filter((persona) => persona.persona_id !== incoming.personaAnsweredInVoiceId);
+  }
 
   if (personasToRespond.length === 0) {
     log.info(`No personas matched trigger for message ${message.id} in server ${serverDiscId}`);
@@ -312,6 +317,8 @@ export async function planChatTurns(lockedTurn: LockedChatTurn): Promise<ChatTur
       isDMChannel,
       shouldSurfaceUserErrors,
       llmOverrideCodename: incoming.llmOverrideCodename,
+      llmOverrideProvider: incoming.llmOverrideProvider,
+      replyAsPersona: incoming.replyAsPersona,
       refusalNoticeKey,
       modelSelection: incoming.sceneTurn?.modelSelection,
     });
@@ -373,6 +380,7 @@ export async function planChatTurns(lockedTurn: LockedChatTurn): Promise<ChatTur
       followUpEligible: personasToRespond[0]?.persona_id !== undefined,
       isUserImpersonation: incoming.isUserImpersonation,
       impersonatedUserId: incoming.impersonatedUserId,
+      replyAsPersona: incoming.replyAsPersona,
     });
   }
 
@@ -409,6 +417,7 @@ export async function planChatTurns(lockedTurn: LockedChatTurn): Promise<ChatTur
         forceReason: incoming.forceReason,
         reasoningQuery: incoming.reasoningQuery,
         llmOverrideCodename: incoming.llmOverrideCodename,
+        llmOverrideProvider: incoming.llmOverrideProvider,
         textQuotaSource: incoming.textQuotaSource,
         textQuotaUserDiscId: incoming.textQuotaUserDiscId ?? cooldownUserDiscId,
         shouldSurfaceUserErrors,
@@ -436,6 +445,7 @@ export async function planChatTurns(lockedTurn: LockedChatTurn): Promise<ChatTur
       forceReason: incoming.forceReason,
       reasoningQuery: incoming.reasoningQuery,
       llmOverrideCodename: incoming.llmOverrideCodename,
+      llmOverrideProvider: incoming.llmOverrideProvider,
       textQuotaSource: incoming.textQuotaSource,
       textQuotaTriggerKey: textQuota.triggerKey,
       textQuotaUserDiscId: incoming.textQuotaUserDiscId ?? cooldownUserDiscId,
@@ -445,13 +455,23 @@ export async function planChatTurns(lockedTurn: LockedChatTurn): Promise<ChatTur
     });
   }
 
+  const invoker = incoming.manualTriggerInvoker?.member;
+  const spokenTurn = incoming.manualStreamingContextOverrides?.spokenTurn;
+  const triggererPrivacyLevel = spokenTurn
+    ? await voiceHistoryPrivacy(serverDiscId, userDiscId)
+    : await getCachedPrivacyLevel(userDiscId);
   const requestSnapshot = {
     tomoriState,
     triggererUserRow: userRow,
     isTriggererBlacklisted: await getCachedBlacklistStatus(serverDiscId, userDiscId),
-    isTriggererOptedOut: (await getCachedPrivacyLevel(userDiscId)) === PrivacyLevel.FULL,
-    triggererPrivacyLevel: await getCachedPrivacyLevel(userDiscId),
-    preloadedMember: !isDMChannel && guild ? await guild.members.fetch(userDiscId).catch(() => null) : null,
+    isTriggererOptedOut: triggererPrivacyLevel === PrivacyLevel.FULL,
+    triggererPrivacyLevel,
+    preloadedMember:
+      invoker?.id === userDiscId && invoker.guild === guild
+        ? invoker
+        : !isDMChannel && guild
+          ? await guild.members.fetch(userDiscId).catch(() => null)
+          : null,
   };
   const naming = await resolveNamingSubject({
     incoming,
@@ -473,14 +493,16 @@ export async function planChatTurns(lockedTurn: LockedChatTurn): Promise<ChatTur
       ? displayName
       : namingRow.user_nickname;
   const canUsePersonalizedNaming = !naming.blacklisted && tomoriState.config.personal_memories_enabled !== false;
-  const namingPreferences = namingRow.user_id
-    ? await userNamingRepository.loadPreferences(
-        personasToRespond.map((persona) => ({
-          userId: namingRow.user_id as number,
-          personaLineageId: persona.persona_lineage_id,
-        })),
-      )
-    : new Map();
+  const namingPreferences =
+    canUsePersonalizedNaming && namingRow.user_id
+      ? await userNamingRepository.loadPreferences(
+          personasToRespond.map((persona) => ({
+            userId: namingRow.user_id as number,
+            personaLineageId: persona.persona_lineage_id,
+          })),
+          spokenTurn ? "voice" : undefined,
+        )
+      : new Map();
 
   // After turn 0, resolve {{user}} (`triggererName`) to the previous scene speaker so each persona responds to
   // the prior persona rather than the invoker.
@@ -662,6 +684,8 @@ export async function resolveTextCredentialPolicy(params: {
   isDMChannel: boolean;
   shouldSurfaceUserErrors: boolean;
   llmOverrideCodename?: string;
+  llmOverrideProvider?: string;
+  replyAsPersona?: boolean;
   refusalNoticeKey?: string;
   dependencies?: Partial<TextCredentialPolicyDependencies>;
   modelSelection?: GenerationModelSelection;
@@ -692,6 +716,9 @@ export async function resolveTextCredentialPolicy(params: {
   };
 
   try {
+    if (params.replyAsPersona && personalRoutingUserId === null && params.tomoriState.config.user_byok_mode) {
+      throw new PersonalProviderRequiredError("text");
+    }
     if (params.modelSelection) {
       const textCreds = await dependencies.resolveCapabilityCredentials(params.tomoriState.server_id, "text", {
         userId: personalRoutingUserId,
@@ -723,7 +750,11 @@ export async function resolveTextCredentialPolicy(params: {
       return { source: "personal", personalRoutingUserId, personalTextProvider: "supporter", supporterFunding: null };
     }
     if (personalCredentials) {
-      if (!getSupporterFundingFromUsageContext(personalCredentials.usageContext) || !params.llmOverrideCodename) {
+      if (
+        params.replyAsPersona ||
+        !getSupporterFundingFromUsageContext(personalCredentials.usageContext) ||
+        !params.llmOverrideCodename
+      ) {
         return buildCredentialPolicyFromCredentials(personalCredentials, personalRoutingUserId);
       }
       const funding = await dependencies.resolveSupporterFunding({
@@ -740,8 +771,10 @@ export async function resolveTextCredentialPolicy(params: {
     const effectiveModel = await dependencies.resolveServerTextModel(
       params.tomoriState,
       params.channel,
-      params.isUserImpersonation,
+      isIdentityImpersonation(params),
       params.llmOverrideCodename,
+      params.llmOverrideProvider,
+      params.replyAsPersona,
     );
     const textCreds = await dependencies.resolveCapabilityCredentials(params.tomoriState.server_id, "text", {
       userId: personalRoutingUserId,
@@ -897,6 +930,14 @@ function selectPersonasForTurn(args: {
   const selectedPersona = incoming.selectedPersonaId
     ? (args.allPersonas.find((persona) => persona.persona_id === incoming.selectedPersonaId) ?? args.fallbackPersona)
     : args.fallbackPersona;
+  if (
+    incoming.manualStreamingContextOverrides?.spokenTurn &&
+    (!args.mainPersona?.persona_id ||
+      selectedPersona?.persona_id !== args.mainPersona.persona_id ||
+      selectedPersona.persona_id !== incoming.selectedPersonaId)
+  ) {
+    return [];
+  }
   const isAllowedByAccessState = (persona: TomoriState | null | undefined): persona is TomoriState =>
     Boolean(
       persona &&
@@ -1030,7 +1071,14 @@ async function enforceTurnGuards(
     if (!rateLimitAllowed) return false;
   }
 
-  if (!incoming.isPersonaJob && !isSelfMessage && textCredentialSource !== "personal") {
+  if (
+    !incoming.isPersonaJob &&
+    !isSelfMessage &&
+    textCredentialSource !== "personal" &&
+    !incoming.manualStreamingContextOverrides?.spokenTurn?.unprompted &&
+    !incoming.manualStreamingContextOverrides?.spokenTurn?.continuing
+  ) {
+    const spokenSource = incoming.manualStreamingContextOverrides?.spokenTurn?.textSource;
     const cooldownAllowed = await enforceServerTriggerCooldownForAdmission({
       serverDiscId,
       cooldownUserDiscId: admission.cooldownUserDiscId ?? userDiscId,
@@ -1038,6 +1086,9 @@ async function enforceTurnGuards(
       tomoriState,
       locale: admission.locale,
       notifyUser: shouldSurfaceUserErrors,
+      waitForCommit: spokenSource
+        ? async () => !spokenSource.hasOtherTextReplies && (await spokenSource.outcome.promise) === "handled"
+        : incoming.manualStreamingContextOverrides?.spokenTurn?.waitForCommit,
     });
     if (!cooldownAllowed) return false;
   }

@@ -1,3 +1,4 @@
+import { DEFAULT_VOICE_SOURCE_PRIORITY } from "@/constants/speech";
 import { RESPONSE_REVIEW_ITEM_VALUES, DEFAULT_RESPONSE_REVIEW_ITEMS } from "@/constants/responseReview";
 import { getDiscordTextLength } from "@/utils/text/discordTextLimits";
 import { StickerFormatType } from "discord.js";
@@ -144,8 +145,14 @@ const personaScopedConfigStateSchema = z.object({
   speech_voice_sample_id: z.number().int().nullable().optional(),
   speech_voice_id: z.string().nullable().optional(),
   speech_voice_name: z.string().nullable().optional(),
+  gemini_live_voice_name: z.string().nullable().optional(),
   speech_voice_design_prompt: z.string().nullable().optional(),
-  voice_source_priority: z.enum(["design", "clone"]).default("design"),
+  speech_voice_design_is_inherited: z.boolean().optional(),
+  speech_voice_preset_reference: z
+    .object({ name: z.string(), file: z.string(), transcript: z.string() })
+    .nullable()
+    .optional(),
+  voice_source_priority: z.enum(["design", "clone"]).default(DEFAULT_VOICE_SOURCE_PRIORITY),
 });
 type PersonaScopedConfigState = z.infer<typeof personaScopedConfigStateSchema>;
 
@@ -345,6 +352,7 @@ export const speechModelSchema = z.object({
   provider: z.enum(["google", "openrouter", "vertex", "elevenlabs"]),
   codename: z.string().min(1),
   voice_mode: z.enum(["design", "clone", "auto"]),
+  script_markup: z.enum(["plain", "bracket-tags"]).nullish(),
   descriptions: z.record(z.string(), z.string()).nullable().default(null),
   is_default: z.boolean().default(false),
   is_deprecated: z.boolean().default(false),
@@ -995,9 +1003,13 @@ const serverSpeechConfigSchema = z.object({
   transcription_model_id: z.number().int().nullable().default(null),
   server_id: z.number().int(),
   voice_transcript_chat_mode: z.boolean().default(false),
+  voice_reply_speaker_turns: z.number().int().optional(),
   chatterbox_turbo_enabled: z.boolean().default(true),
   chatterbox_cfg_weight: z.number().default(0.5),
   chatterbox_exaggeration: z.number().default(0.5),
+  voice_llm_id: z.number().int().nullable().optional(),
+  voice_stt_connection_id: z.number().int().nullable().optional(),
+  voice_tts_connection_id: z.number().int().nullable().optional(),
   created_at: z.date().optional(),
   updated_at: z.date().optional(),
 });
@@ -1242,6 +1254,7 @@ const tomoriPresetSchema = z.object({
   preset_avatar_shared_url: z.string().nullable().optional(),
   preset_avatar_hash: z.string().nullable().optional(),
   preset_char_ref_shared_url: z.string().nullable().optional(),
+  preset_gemini_live_voice_name: z.string().nullable().optional(),
   preset_trigger_words: z.array(z.string()).default([]),
   preset_naming_config: z.preprocess((value) => {
     if (typeof value !== "string") return value;
@@ -1501,6 +1514,7 @@ export interface ErrorContext {
 
 export const reminderSchema = z.object({
   reminder_id: z.number().optional(),
+  voice_check_up_id: z.string().optional(),
   server_id: z.number(),
   server_disc_id: z.string().optional(),
   server_is_dm_channel: z.boolean().optional(),

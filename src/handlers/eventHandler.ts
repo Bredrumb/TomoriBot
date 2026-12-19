@@ -24,6 +24,7 @@ const eventFolderMap: Record<string, string> = {
   guildMemberAdd: "guildMemberAdd",
   guildMemberUpdate: "guildMemberUpdate",
   guildMemberRemove: "guildMemberRemove",
+  voiceStateUpdate: "voiceStateUpdate",
   interactionCreate: "interactionCreate",
   messageCreate: "messageCreate",
   messageDelete: "messageDelete",

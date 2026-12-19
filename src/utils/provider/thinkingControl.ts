@@ -1,5 +1,10 @@
 import { ThinkingLevel, type ThinkingConfig } from "@google/genai";
 import { toDeepseekApiModelName } from "@/providers/deepseek/deepseekShared";
+import { toZaiApiModelName } from "@/providers/zai/zaiShared";
+import {
+  getOpenRouterMinimumReasoningEffort,
+  type OpenRouterReasoningEffort,
+} from "@/utils/cache/openrouterCapabilityCache";
 import {
   DEFAULT_THINKING_LEVEL,
   THINKING_LEVEL_LOCALIZER_KEYS,
@@ -25,11 +30,11 @@ export interface AnthropicThinkingRequest {
 
 export interface OpenRouterReasoningRequest {
   reasoning?: {
-    effort: "none" | "low" | "medium" | "high" | "xhigh";
+    effort: OpenRouterReasoningEffort;
   };
 }
 
-export interface ThinkingModeRequest {
+interface ThinkingModeRequest {
   thinking?: {
     type: "enabled" | "disabled";
   };
@@ -135,6 +140,7 @@ function resolveAnthropicThinkingProfile(model: string): AnthropicThinkingProfil
 
 // API names (after `toDeepseekApiModelName`) that accept the `thinking` switch.
 const DEEPSEEK_THINKING_TOGGLE_MODELS = new Set(["deepseek-flash", "deepseek-v4-pro"]);
+const ZAI_MANDATORY_REASONING_MODELS = new Set(["glm-5.3", "glm-5.3-flash", "glm-5.3-flashx", "glm-5.4"]);
 
 function looksLikeOllamaEndpoint(endpointUrl: string): boolean {
   try {
@@ -289,6 +295,7 @@ export function buildAnthropicThinkingRequest(
 }
 
 export function buildOpenRouterReasoningRequest(
+  model: string,
   configuredLevel: string | null | undefined,
   forceReason?: boolean,
 ): OpenRouterReasoningRequest {
@@ -297,11 +304,11 @@ export function buildOpenRouterReasoningRequest(
     return {};
   }
 
-  return {
-    reasoning: {
-      effort: toProviderReasoningEffortLevel(effectiveLevel),
-    },
-  };
+  const effort =
+    effectiveLevel === "none"
+      ? getOpenRouterMinimumReasoningEffort(model)
+      : toProviderReasoningEffortLevel(effectiveLevel);
+  return effort ? { reasoning: { effort } } : {};
 }
 
 export function buildDeepSeekThinkingRequest(
@@ -331,27 +338,27 @@ export function buildDeepSeekThinkingRequest(
   };
 }
 
-export function buildZaiThinkingRequest(
+export function applyZaiThinkingRequest(
+  body: Record<string, unknown>,
+  model: string,
   configuredLevel: string | null | undefined,
   forceReason?: boolean,
-): ThinkingModeRequest {
+): void {
   const effectiveLevel = resolveEffectiveThinkingLevel(configuredLevel, forceReason);
-
-  if (effectiveLevel === "auto") {
-    return { omitSampling: false };
-  }
+  if (effectiveLevel === "auto") return;
 
   if (effectiveLevel === "none") {
-    return {
-      thinking: { type: "disabled" },
-      omitSampling: false,
-    };
+    if (!ZAI_MANDATORY_REASONING_MODELS.has(normalizeModel(toZaiApiModelName(model)))) {
+      body.thinking = { type: "disabled" };
+      return;
+    }
+    body.reasoning_effort = "low";
   }
-
-  return {
-    thinking: { type: "enabled" },
-    omitSampling: true,
-  };
+  body.thinking = { type: "enabled" };
+  delete body.temperature;
+  delete body.top_p;
+  delete body.presence_penalty;
+  delete body.frequency_penalty;
 }
 
 export function buildCustomThinkingRequest(
@@ -364,12 +371,10 @@ export function buildCustomThinkingRequest(
     return {};
   }
 
-  // Ollama supports a boolean think toggle only (no budget levels).
-  if (endpointUrl && looksLikeOllamaEndpoint(endpointUrl)) {
-    return { think: effectiveLevel !== "none" };
+  if (effectiveLevel !== "none" && endpointUrl && looksLikeOllamaEndpoint(endpointUrl)) {
+    return { think: true };
   }
 
-  // Non-Ollama OpenAI-compatible servers (vLLM, etc.) may support reasoning_effort.
   return { reasoning_effort: toProviderReasoningEffortLevel(effectiveLevel) };
 }
 

@@ -174,6 +174,7 @@ export default {
       routing_server: `Model giọng nói của máy chủ`,
       routing_personal: `Model giọng nói cá nhân`,
       routing_server_fallback: `Model giọng nói của máy chủ sau khi nhà cung cấp cá nhân gặp lỗi`,
+      routing_source_fallback: "Mình đã dùng mô tả giọng đọc của persona vì không dùng được mẫu tham chiếu.",
       elevenlabs_sample_upload_description: `Để dùng clip này với ElevenLabs, hãy thêm vào thư viện giọng trong \`/config\` và gán cho persona.`,
       description: `Nói tin nhắn bằng giọng đọc bạn chọn`,
       persona_description: `Persona sẽ đọc tin nhắn`,

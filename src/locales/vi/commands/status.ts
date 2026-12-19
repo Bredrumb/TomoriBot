@@ -93,7 +93,7 @@ export default {
     field_personalization: `Bộ nhớ cá nhân`,
     field_self_teach: `Tự dạy`,
     field_manage_message: `Công cụ quản lý tin nhắn`,
-    field_hide_respond_embed: `Ẩn embed phản hồi`,
+    field_hide_respond_embed: `Thông báo riêng tư cho /respond và /skill`,
     field_self_debug: `Embed lỗi tự gỡ lỗi`,
     field_model_randomizer: `Trình chọn ngẫu nhiên model`,
     field_blacklisted_members: `Thành viên trong danh sách đen`,

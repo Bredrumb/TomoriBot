@@ -93,7 +93,7 @@ export default {
     field_personalization: `個人記憶`,
     field_self_teach: `自我教導`,
     field_manage_message: `訊息管理工具`,
-    field_hide_respond_embed: `隱藏 Respond 嵌入`,
+    field_hide_respond_embed: "`/respond`和`/skill`的通知僅限執行者查看",
     field_self_debug: `自我除錯錯誤嵌入`,
     field_model_randomizer: `模型隨機化`,
     field_blacklisted_members: `黑名單成員`,

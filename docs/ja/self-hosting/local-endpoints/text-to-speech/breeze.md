@@ -8,7 +8,7 @@ title: "Breeze TTS 2 (C++)"
 <!-- anchor: start-the-server -->
 
 1. [リリースページ](https://github.com/HoppouAI/Breeze-TTS-2.cpp/releases)からWindowsまたはLinuxのVulkanビルドをダウンロードし、展開して `breeze-server` が入っているフォルダーを開きます。
-2. [GGUFファイル](https://huggingface.co/BreezeBlue/Breeze-TTS-2.cpp/tree/main)から `breeze-tts-2-q4_k.gguf` を同じフォルダーにダウンロードします。公式ガイドの目安では、Q4_Kで約3 GB、Q8_0で約4 GBのVRAMが必要です。
+2. [GGUFファイル](https://huggingface.co/HoppouAI/Breeze-TTS-2.cpp/tree/main)から`breeze-tts-2-q4_k.gguf`を同じフォルダーにダウンロードします。公式ガイドの目安では、Q4_Kで約3 GB、Q8_0で約4 GBのVRAMが必要です。
 3. そのフォルダーでサーバーを起動します。
 
 ```powershell
@@ -30,12 +30,14 @@ title: "Breeze TTS 2 (C++)"
 
 サーバー登録の場合、音声モデルを追加すると、そのモデルが対応しているモードが有効になります。エンジンを切り替えるには `/config` > `モデル` > `モデルの切り替え` を開きます。自動音声返信を行うには、`ペルソナ` > `音声` で音声サンプルまたは声の説明を割り当ててください。
 
+通話で使うには、メインペルソナにサンプルか声の説明を割り当て、[ボイスチャットの設定](/features/capabilities/media-generation/tts-and-stt/#talk-in-a-voice-channel)に従ってください。Breezeはデフォルトか最小モードの通話で音声をストリーミングします。
+
 個人登録の場合、`/generate voice-message` の `model` オプションでエンドポイントを選択し、同じ実行時に `voice_sample` または `voice_design` を指定してください。サーバーに保存されているペルソナの音声素材は、サーバーに設定された音声出力先で使われます。
 
 ## 声をクローンして話し方を指示する
 
 Breezeでは、ノイズのない参照音声クリップとその正確な書き起こしを使用します。サーバーのライブラリにサンプルを追加するとき、またはアップロードしたクリップ用に `/generate voice-message` のフォームが開いたときに書き起こしを入力してください。
 
-保存されたサンプルに書き起こしがない場合、TomoriBotは次に利用可能なペルソナの音声ソースを使用します。Breezeが処理中でビジー状態のときは、TomoriBotは最大約16秒間リトライします。
+保存済みのサンプルに書き起こしがない場合、TomoriBotはペルソナの次に利用できる音声ソースを使います。Breezeがほかの処理で使用中の場合は、通話では2回、ボイスメッセージでは最大約16秒間再試行します。
 
 英語のセリフでは `[laugh]`、`[sigh]`、`[cough]`、`[clears throat]` を使用できます。中国語（北京語）では `[笑]`、`[叹气]`、`[咳嗽]`、`[清嗓子]` を使用します。セリフ全体の話し方を指定するには `話し方の指示（任意）` を使用してください。たとえば、そこに `Whisper the whole sentence softly` と入力し、セリフ欄には読み上げるセリフだけを入力します。

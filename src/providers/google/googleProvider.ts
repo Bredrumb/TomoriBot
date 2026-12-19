@@ -1,3 +1,4 @@
+import { buildPersonaVoiceToolState } from "@/tools/personaVoiceState";
 import { pickHumanizerSettings } from "@/constants/humanizer";
 import { ApiError, GoogleGenAI, type HarmBlockThreshold, type HarmCategory } from "@google/genai";
 import { MODEL_LOOKUP_TIMEOUT_MS, reportModelLookupFailure } from "@/utils/provider/modelCatalogLookup";
@@ -362,15 +363,7 @@ export class GoogleProvider
       }
       const toolStateForContext: ToolStateForContext = {
         server_id: tomoriState.server_id.toString(),
-        activePersonaHasElevenlabsVoice: Boolean(
-          tomoriState.speech_voice_sample_id ||
-            tomoriState.speech_voice_design_prompt?.trim() ||
-            tomoriState.speech_voice_id?.trim(),
-        ),
-        activePersonaVoiceDesignPrompt: tomoriState.speech_voice_design_prompt?.trim() || null,
-        activePersonaVoiceSampleId: tomoriState.speech_voice_sample_id,
-        activePersonaVoiceId: tomoriState.speech_voice_id,
-        activePersonaVoiceSourcePriority: tomoriState.voice_source_priority,
+        ...buildPersonaVoiceToolState(tomoriState),
         speechToolState: streamingContext?.speechToolState,
         imageToolState: streamingContext?.imageToolState,
 
@@ -408,7 +401,7 @@ export class GoogleProvider
         mcpFunctionNames: availableMcpFunctionNames,
         mcpToolFamilies,
         totalCount,
-      } = await getAvailableToolsWithMCP("google", toolStateForContext);
+      } = await getAvailableToolsWithMCP("google", toolStateForContext, streamingContext);
 
       let finalBuiltInTools = applyStreamContextAvailability({
         providerLabel: "Google provider",
@@ -449,7 +442,11 @@ export class GoogleProvider
     return await getDefaultGoogleModel();
   }
 
-  async createConfig(tomoriState: TomoriState, apiKey: string): Promise<GoogleProviderConfig> {
+  async createConfig(
+    tomoriState: TomoriState,
+    apiKey: string,
+    streamingContext?: StreamingContext,
+  ): Promise<GoogleProviderConfig> {
     // Shared with the context truncator so the reserve and the request never drift.
     const maxOutputTokens = await resolveRequestMaxOutputTokens(tomoriState);
     const modelCodename = tomoriState.llm.llm_codename;
@@ -538,7 +535,7 @@ export class GoogleProvider
 
     // Omit tools when unsupported because models such as gemma-3-27b-it return HTTP 400.
     if (resolveToolsEnabled(tomoriState, tomoriState.llm.has_tools)) {
-      config.tools = await this.getTools(tomoriState);
+      config.tools = await this.getTools(tomoriState, streamingContext);
     }
 
     return config;

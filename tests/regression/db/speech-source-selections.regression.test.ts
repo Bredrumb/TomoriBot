@@ -45,6 +45,8 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Server speech source selections", () => {
   const breezeDowngrade = path.join(process.cwd(), "src/db/migrations/157_breeze_speech_endpoints.down.sql");
 
   const namedSpeechMigration = path.join(process.cwd(), "src/db/migrations/162_zonos_voice_samples.sql");
+  const priorityMigration = "src/db/migrations/164_clone_voice_priority.sql";
+  const priorityDowngrade = "src/db/migrations/164_clone_voice_priority.down.sql";
 
   beforeAll(async () => {
     await setupTestDb();
@@ -67,6 +69,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Server speech source selections", () => {
 
   afterAll(async () => {
     await executeTestSqlFile(namedSpeechMigration);
+    await executeTestSqlFile(priorityMigration);
     await testSql.unsafe(reviseSpeechCredentials);
     await testSql`DELETE FROM servers WHERE server_disc_id IN (${serverDiscId}, ${otherDiscId})`;
   });
@@ -232,11 +235,15 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Server speech source selections", () => {
     await testSql`UPDATE voice_samples SET file_path = ${file} WHERE sample_id = ${sample.sample_id}`;
     await testSql`INSERT INTO zonos_sample_speakers (sample_id, connection_id, endpoint_key, session_id, speaker_id, speaker_mode)
       VALUES (${sample.sample_id}, ${local.connection_id}, ${new Bun.CryptoHasher("sha256").update(JSON.stringify([local.endpoint_url, ""])).digest("hex")}, ${crypto.randomUUID()}, 'spk_existing', 'embedding')`;
+    const progress: boolean[] = [];
     const request = {
       endpoint: { ...local, behavior: { zonos_model: "zonos3", zonos_reference_helper: true } },
       endpointApiKey: "",
       script: "Oh!",
       source: { kind: "clone" as const, voiceSampleId: Number(sample.sample_id) },
+      onReferencePreparation: async (active: boolean) => {
+        progress.push(active);
+      },
     };
     const codes = [Array.from({ length: 10 }, (_, index) => index)];
     let valid = false;
@@ -264,6 +271,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Server speech source selections", () => {
       expect((await synthesizeVoiceMessage(request)).success).toBe(true);
       expect((await synthesizeVoiceMessage(request)).success).toBe(true);
       expect(uploads).toBe(2);
+      expect(progress).toEqual([true, false, true, false]);
     } finally {
       send.mockRestore();
       await deleteStoredVoiceSample(file);
@@ -290,7 +298,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Server speech source selections", () => {
         customEndpointId: endpoint.custom_endpoint_id,
       }),
     ).toBe(true);
-    const targets = await resolveSpeechTargets(serverId);
+    const targets = await resolveSpeechTargets(serverId, null);
     expect(targets.clone?.endpoint?.custom_endpoint_id).toBe(endpoint.custom_endpoint_id);
 
     const voice = await resolveStoredVoiceSource(targets, {
@@ -568,6 +576,39 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Server speech source selections", () => {
     }
   });
 
+  it("switches existing Design priorities to Clone and restores only those personas on rollback", async () => {
+    const [design, clone, erased] = await testSql`
+      INSERT INTO personas (server_id, persona_nickname, is_alter)
+      VALUES (${serverId}, 'Juno', true), (${serverId}, 'Kiri', true), (${serverId}, 'Ember', true)
+      RETURNING persona_id
+    `;
+    const priorities = () => testSql`
+      SELECT voice_source_priority FROM persona_voice_configs
+      WHERE persona_id IN (${design.persona_id}, ${clone.persona_id}) ORDER BY persona_id
+    `;
+    try {
+      await testSql`INSERT INTO persona_voice_configs (persona_id) VALUES (${clone.persona_id})`;
+      await executeTestSqlFile(priorityDowngrade);
+      await testSql`
+        INSERT INTO persona_voice_configs (persona_id) VALUES (${design.persona_id}), (${erased.persona_id})
+      `;
+      expect(await priorities()).toEqual([{ voice_source_priority: "design" }, { voice_source_priority: "clone" }]);
+      await executeTestSqlFile(priorityMigration);
+      expect(await priorities()).toEqual([{ voice_source_priority: "clone" }, { voice_source_priority: "clone" }]);
+      await testSql`DELETE FROM personas WHERE persona_id = ${erased.persona_id}`;
+      const recorded = await testSql`
+        SELECT persona_id FROM voice_source_priority_clone_flip
+        WHERE persona_id IN (${design.persona_id}, ${clone.persona_id}, ${erased.persona_id})
+      `;
+      expect(recorded).toEqual([{ persona_id: design.persona_id }]);
+      await executeTestSqlFile(priorityDowngrade);
+      expect(await priorities()).toEqual([{ voice_source_priority: "design" }, { voice_source_priority: "clone" }]);
+    } finally {
+      await testSql`DELETE FROM personas WHERE persona_id IN (${design.persona_id}, ${clone.persona_id}, ${erased.persona_id})`;
+      await executeTestSqlFile(priorityMigration);
+    }
+  });
+
   it("refuses a lossy downgrade and restores legacy selections after Decision migration replay", async () => {
     const transcription = await llmProviderRepo.upsertCustomEndpoint({
       serverId,
@@ -593,6 +634,8 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Server speech source selections", () => {
     await setSpeechEndpointSelection(serverId, clone.custom_endpoint_id ?? null);
     try {
       await executeTestSqlFile(decisionMigration);
+      await executeTestSqlFile(priorityDowngrade);
+      await executeTestSqlFile("src/db/migrations/163_scoped_speech_models.down.sql");
       await executeTestSqlFile("src/db/migrations/151_elevenlabs_provider.down.sql");
       await executeTestSqlFile(hostedDowngrade);
       await expect(executeTestSqlFile(downgrade)).rejects.toThrow();
@@ -622,6 +665,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Server speech source selections", () => {
       await executeTestSqlFile("src/db/migrations/133_hosted_transcription_models.sql");
       await executeTestSqlFile("src/db/migrations/139_api_key_activity.sql");
       await executeTestSqlFile("src/db/migrations/151_elevenlabs_provider.sql");
+      await executeTestSqlFile("src/db/migrations/163_scoped_speech_models.sql");
       await executeTestSqlFile(subscriptionMigration);
       await executeTestSqlFile("src/db/migrations/903_subscription_credential_retention.sql");
       await seedModelsFromCatalog(testSql);

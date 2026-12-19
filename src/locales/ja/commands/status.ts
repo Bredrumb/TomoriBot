@@ -95,7 +95,7 @@ export default {
     field_personalization: `個人の記憶`,
     field_self_teach: `自己学習`,
     field_manage_message: `メッセージ管理ツール`,
-    field_hide_respond_embed: `応答埋め込みを非表示`,
+    field_hide_respond_embed: `/respondと/skillの通知を実行者だけに表示`,
     field_self_debug: `セルフデバッグエラー埋め込み`,
     field_model_randomizer: `モデルランダマイザー`,
     field_blacklisted_members: `ブラックリスト登録済みメンバー`,

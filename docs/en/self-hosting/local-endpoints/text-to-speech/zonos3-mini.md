@@ -3,7 +3,7 @@ title: "ZONOS3-Mini"
 ---
 
 ZONOS3-Mini speaks in the voice of a reference recording. TomoriBot can use the same persona sample
-for voice messages.
+for voice messages and for Default and Minimal voice calls. Gemini Live uses its own voice preset.
 
 ## Connect the server
 
@@ -24,15 +24,19 @@ for voice messages.
 ## Try the voice
 
 Use `/generate voice-message` with the persona's saved sample. On a stock server, TomoriBot sends the clip
-to Zonos on first use and saves the speaker ID for later messages. With the reference helper,
+to Zonos on first use and saves the speaker ID for later messages and calls. With the reference helper,
 TomoriBot saves the encoded voice instead. A one-off clip applies only to the message you attach it to.
+
+For a call, assign the sample to the main persona and follow the [voice chat setup](/features/capabilities/media-generation/tts-and-stt/#talk-in-a-voice-channel).
+The first call can take longer while Zonos processes the clip during warm-up. Calls stream PCM
+audio, and messages request WAV.
 
 ## Prepare full reference voices
 
 If short phrases sound like gibberish with an uploaded sample, enable reference encoding on the Zonos host.
 The optional TomoriBot helper uses `zac-encoder-cli`, `zac-encoder.gguf`, and `ssl-teacher.gguf`.
 It encodes up to the first 60 seconds of a saved sample. TomoriBot keeps the codes with the sample for that connection.
-Voice messages can then use the voice after a Zonos restart.
+Calls and voice messages can then use the voice after a Zonos restart.
 
 1. Use a Zonos image containing `zac-encoder-cli`. From the TomoriBot checkout, build the helper with that image:
    ```sh
@@ -52,8 +56,8 @@ Voice messages can then use the voice after a Zonos restart.
    If your base URL is `https://tts.example.com/speech`, route `https://tts.example.com/speech/tomori/zonos/v1`
    and its subpaths to the helper. Strip the `speech` prefix before forwarding.
    For a Cloudflare Tunnel, put the helper path rule before the general speech rule. Keep authentication on both.
-4. Edit and save the connection in `/providers` with its token. Generate a voice message with a saved sample.
-   The first use uploads the WAV and polls the helper. The helper processes one distinct clip at a time.
+4. Edit and save the connection in `/providers` with its token. Use `/voice join` or generate a voice message with a saved sample.
+   The first use uploads the WAV and polls the helper. A call shows a preparation notice. The helper processes one distinct clip at a time.
    If it is busy with another voice, try again once that voice is ready.
 
 Local codes live under `data/voice-samples/` beside the WAV. For S3 or GCS, grant the bot permission to read, write, list, and delete objects under the voice-sample prefix.

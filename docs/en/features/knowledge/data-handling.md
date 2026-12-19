@@ -50,7 +50,8 @@ Settings and memory exports are delivered to your DMs as a JSON file, so your DM
 later. If TomoriBot can't DM you, the file is attached to a private reply instead; save it before
 the reply disappears.
 
-- `/export config`: server configuration values (excludes API keys and credentials).
+- `/export config` includes server settings and [skills](/features/chatting-personality/chatting-and-triggers/#server-skills).
+  API keys and credentials are excluded.
 - `/export personal config`: personal profile settings (privacy, appearance tags, naming).
 - `/export memories`: server memories and persona lorebooks, scoped to the main persona, one persona,
   or all personas, plus Serverwide lore. Channel limits are included.
@@ -104,6 +105,10 @@ Attach an exported file to restore it:
 - `/persona import`: restore a persona. Also imports SillyTavern PNG cards, JSON cards, and `.charx`
   archives (see [SillyTavern Support](/features/integrations/sillytavern-support/)).
 
+In `/import config`, **Server Skills** starts unchecked. Selecting it replaces all saved skills
+with the ones in the file, including their **When to Use** settings. An empty list clears all
+skills. Leaving it unchecked keeps your current skills.
+
 An included lorebook replaces that scope's complete book, including entries added locally. This
 also applies when merging memories. An empty book clears it; a file without a lorebook keeps existing
 lore. Older server backups with keyword-tagged memories convert those memories into persona lore.
@@ -119,10 +124,11 @@ These actions permanently remove or reset stored data:
   require `Manage Server`. With member teaching enabled, members can view, edit, or remove their
   own server memories. When disabled, viewing and managing server memories requires `Manage Server`.
 - `/personal nuke`: permanently deletes all personal data across servers.
-- `/nuke`: wipes server data, including custom expressions and persona access rules. Set
+- `/nuke` wipes server data, including skills, custom expressions and persona access rules. Set
   `preserve_personas: true` to keep personas while removing custom expressions and media. Server
   settings then return to their defaults, and providers and API keys must be added again.
-- `/reset config`: restores server configuration to database defaults.
+- `/reset config` restores server configuration to database defaults and clears all skills.
+  Neither this reset nor a wipe that keeps personas brings back starter skills.
   - **Preserves**: active model assignments, API keys, custom endpoints, personas, server
     memories, and integrations.
   - **Clears**: channel overrides, auto-trigger rules, user blacklists, and channel whitelists.

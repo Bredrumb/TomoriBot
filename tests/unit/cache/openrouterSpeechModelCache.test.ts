@@ -13,21 +13,12 @@ afterEach(() => {
 });
 
 describe("OpenRouter speech admission", () => {
-  it("admits only the verified Fish and Seed codenames from the speech catalogue", () => {
-    const models = parseOpenRouterSpeechModelList({
-      data: [
-        { id: "fish-audio/s2.1-pro" },
-        { id: "fish-audio/s2.1-pro-free:free" },
-        { id: "fish-audio/s2-pro" },
-        { id: "fish-audio/drama-3" },
-        { id: "bytedance-seed/seed-audio-1-0" },
-      ],
-    });
-    expect(models.map((model) => model.id)).toEqual([
-      "fish-audio/s2.1-pro",
-      "fish-audio/s2.1-pro-free:free",
-      "bytedance-seed/seed-audio-1-0",
-    ]);
+  it("keeps unregistered models and their pricing in the normalized speech catalogue", () => {
+    expect(
+      parseOpenRouterSpeechModelList({
+        data: [{ id: " Example/Voice ", pricing: { prompt: "0.01" } }, { id: "qwen/qwen-audio-3.1-tts-next" }],
+      }),
+    ).toEqual([{ id: "example/voice", pricing: { prompt: "0.01" } }, { id: "qwen/qwen-audio-3.1-tts-next" }]);
   });
 
   it("requires current catalogue membership and a typed endpoint cloning flag", async () => {
@@ -46,26 +37,26 @@ describe("OpenRouter speech admission", () => {
         { preconnect: () => undefined },
       ),
     );
-    expect(await validateOpenRouterSpeechModel("fish-audio/s2-pro")).toBe(false);
-    expect(requests).toBe(0);
-    expect(await validateOpenRouterSpeechModel("fish-audio/s2.1-pro")).toBe(true);
+    expect(await validateOpenRouterSpeechModel("fish-audio/s2-pro", "clone")).toBe(false);
+    expect(requests).toBe(1);
+    expect(await validateOpenRouterSpeechModel("fish-audio/s2.1-pro", "clone")).toBe(true);
     const endpointCall = calls.find((call) => call.url.endsWith("/endpoints"));
     const endpointHeaders = new Headers(endpointCall?.init.headers);
     expect(endpointHeaders.get("HTTP-Referer")).toBe("https://tomoribot.app");
     expect(endpointHeaders.get("X-OpenRouter-Title")).toBe("TomoriBot");
     for (const flag of [false, "true", undefined]) {
       endpoints = { data: { endpoints: [{ supports_voice_cloning: flag }] } };
-      expect(await validateOpenRouterSpeechModel("fish-audio/s2.1-pro")).toBe(false);
+      expect(await validateOpenRouterSpeechModel("fish-audio/s2.1-pro", "clone")).toBe(false);
     }
     endpoints = { data: { endpoints: [{ supports_voice_cloning: true }] } };
     catalogue = { data: [{ id: "fish-audio/s2.1-pro-free:free" }] };
-    expect(await validateOpenRouterSpeechModel("fish-audio/s2.1-pro")).toBe(false);
+    expect(await validateOpenRouterSpeechModel("fish-audio/s2.1-pro", "clone")).toBe(false);
     catalogue = { data: [{ id: "fish-audio/s2.1-pro" }] };
-    expect(await validateOpenRouterSpeechModel("fish-audio/s2.1-pro")).toBe(true);
+    expect(await validateOpenRouterSpeechModel("fish-audio/s2.1-pro", "clone")).toBe(true);
     catalogue = { invalid: [] };
-    expect(await validateOpenRouterSpeechModel("fish-audio/s2.1-pro")).toBe(false);
+    expect(await validateOpenRouterSpeechModel("fish-audio/s2.1-pro", "clone")).toBe(false);
     catalogue = { data: [] };
-    expect(await validateOpenRouterSpeechModel("fish-audio/s2.1-pro")).toBe(false);
+    expect(await validateOpenRouterSpeechModel("fish-audio/s2.1-pro", "clone")).toBe(false);
   });
 
   it("checks each slot against the model's shape and validates Seed design by catalogue presence", async () => {
@@ -86,9 +77,7 @@ describe("OpenRouter speech admission", () => {
     expect(await validateOpenRouterSpeechModel("bytedance-seed/seed-audio-1-0", "clone")).toBe(false);
     expect(await validateOpenRouterSpeechModel("fish-audio/s2.1-pro", "design")).toBe(false);
     expect(calls).toEqual([]);
-    for (const mode of ["design", undefined] as const) {
-      expect(await validateOpenRouterSpeechModel("bytedance-seed/seed-audio-1-0", mode)).toBe(true);
-    }
+    expect(await validateOpenRouterSpeechModel("bytedance-seed/seed-audio-1-0", "design")).toBe(true);
     expect(calls.some((url) => url.endsWith("/endpoints"))).toBe(false);
     expect(await validateOpenRouterSpeechModel("fish-audio/s2.1-pro", "clone")).toBe(true);
     expect(calls.some((url) => url.endsWith("/endpoints"))).toBe(true);

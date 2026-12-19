@@ -520,14 +520,18 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted speech synthesis lifecycle and fall
     process.env.TOMORI_SUPPORTER_BILLING_ENABLED = "true";
     const [text] =
       await testSql`INSERT INTO llms (llm_provider, llm_codename, is_scoped_registration) VALUES ('openrouter', 'synthetic/removal-text', true) RETURNING llm_id`;
-    const [speech] =
-      await testSql`INSERT INTO speech_models (provider, codename, voice_mode, is_scoped_registration) VALUES ('openrouter', 'synthetic/removal-speech', 'clone', true) RETURNING speech_model_id`;
     const [decision] =
       await testSql`INSERT INTO decision_models (provider, codename, input_token_limit, is_scoped_registration) VALUES ('openrouter', 'synthetic/removal-decision', 8192, true) RETURNING decision_model_id`;
     const key = await encryptApiKey("synthetic-removal-key");
     try {
       for (const scope of [serverScope(), personalScope()]) {
         for (const first of ["openrouter", "supporter"]) {
+          const speech = await llmModelRepo.ensureSpeechModel(
+            "openrouter",
+            "synthetic/removal-speech",
+            "clone",
+            "plain",
+          );
           const serverId = scope.kind === "server" ? scope.ownerId : null;
           const userId = scope.kind === "personal" ? scope.ownerId : null;
           for (const provider of ["openrouter", "supporter"]) {
@@ -606,6 +610,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted speech synthesis lifecycle and fall
             const [registered] =
               await testSql`SELECT COUNT(*)::int AS count FROM scoped_model_registrations WHERE server_id IS NOT DISTINCT FROM ${serverId} AND user_id IS NOT DISTINCT FROM ${userId} AND (llm_id = ${text.llm_id} OR speech_model_id = ${speech.speech_model_id} OR decision_model_id = ${decision.decision_model_id})`;
             expect(registered.count).toBe(preserved ? 3 : 0);
+            expect(Boolean(await llmModelRepo.loadSpeechModelById(speech.speech_model_id))).toBe(preserved);
             if (serverId) {
               const [pins] =
                 await testSql`SELECT response_reviewer_llm_id, decision_model_id, speech_clone_model_id FROM server_chat_configs JOIN server_model_configs USING (server_id) JOIN server_speech_configs USING (server_id) WHERE server_id = ${serverId}`;
@@ -625,7 +630,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted speech synthesis lifecycle and fall
     } finally {
       await testSql`UPDATE server_chat_configs SET fallback_model_refs = '[]'::jsonb WHERE server_id = ${refs.serverId}`;
       await testSql`DELETE FROM llms WHERE llm_id = ${text.llm_id}`;
-      await testSql`DELETE FROM speech_models WHERE speech_model_id = ${speech.speech_model_id}`;
+      await testSql`DELETE FROM speech_models WHERE codename = 'synthetic/removal-speech'`;
       await testSql`DELETE FROM decision_models WHERE decision_model_id = ${decision.decision_model_id}`;
     }
   });

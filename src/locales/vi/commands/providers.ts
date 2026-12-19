@@ -47,7 +47,7 @@ export default {
     model_price_image_tokens: `{price} mỗi 1M token ảnh`,
     model_price_per_video_second: `{price} mỗi giây video`,
     model_price_video_tokens: `{price} mỗi 1M token video`,
-    model_price_characters: `{price} mỗi 1M ký tự`,
+    model_price_bytes: `{price} mỗi 1M byte UTF-8`,
     model_price_per_audio_second: `{price} mỗi giây âm thanh`,
     model_default_label: `{model} (Mặc định)`,
     entry_no_models: `Chưa có model nào được đăng ký tại đây.`,
@@ -116,7 +116,7 @@ export default {
     write_failed: `Không thể lưu hoặc kích hoạt nhà cung cấp. Hãy thử lại.`,
     add_endpoint_modal_title: `Thêm endpoint tùy chỉnh`,
     endpoint_label_label: `Nhãn endpoint`,
-    endpoint_label_description: `Tên hiển thị cho endpoint này trong menu và nhóm model. Tên này không được gửi tới dịch vụ.`,
+    endpoint_label_description: `Tên hiển thị trong menu model và báo cáo thoại. Dùng cùng nhãn để nhóm các đăng ký liên quan.`,
     endpoint_label_placeholder: `vd: ollama, koboldcpp, vllm, comfyui`,
     endpoint_url_label: `URL endpoint`,
     endpoint_url_description: `URL cơ sở gồm tiền tố phiên bản hoặc gateway. Giao thức đã chọn sẽ thêm đường dẫn yêu cầu.`,
@@ -249,6 +249,24 @@ export default {
       inpaint: `Inpainting`,
       negative_prompt: `Negative prompt`,
     },
+    speech_mode_label: "Nguồn giọng đọc",
+    speech_mode_description: "Kiểm tra cách model nhận giọng đọc. Model chỉ nhận kịch bản có thể đọc cả phần mô tả.",
+    speech_modes: {
+      clone: "Sao chép giọng đọc",
+      design: "Thiết kế giọng đọc",
+    },
+    speech_mode_descriptions: {
+      clone: "Gửi kịch bản kèm bản ghi âm tham chiếu và bản chép lời của đoạn ghi âm đó.",
+      design: "Gửi mô tả giọng đọc, chỉ dẫn cách đọc và kịch bản trong cùng một prompt.",
+    },
+    speech_markup_label: "Định dạng kịch bản",
+    speech_markup_description:
+      "Chỉ khi sao chép giọng đọc. Chọn Thẻ trong ngoặc vuông nếu model làm theo chỉ dẫn như [laughs].",
+    speech_markups: {
+      plain: "Văn bản thuần",
+      "bracket-tags": "Thẻ trong ngoặc vuông",
+    },
+    speech_mode_mismatch: "Model này dùng chế độ {mode}. Chọn {mode} để thêm model.",
     model_voice_mode_label: `Chế độ nguồn giọng đọc`,
     model_voice_mode_description: `Cách máy chủ này chọn giọng để nói. Khớp với cách bạn đã khởi chạy dịch vụ.`,
     voice_modes: {

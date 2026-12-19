@@ -1645,7 +1645,7 @@ describe("voices page text and component budgeting", () => {
     const validation = validateComponentsV2MessageLimits(payload);
     expect(validation.valid, `Violations: ${JSON.stringify(validation.violations)}`).toBe(true);
     expect(getPayloadTextTotal(payload)).toBeLessThanOrEqual(DISCORD_MESSAGE_TEXT_DISPLAY_TOTAL_MAX);
-    expect(countRenderedComponents(payload)).toBeLessThanOrEqual(29);
+    expect(countRenderedComponents(payload)).toBeLessThanOrEqual(31);
   };
 
   const expectForEveryLocaleAndReceipt = (check: (locale: string, receipt: boolean) => void): void => {
@@ -1747,18 +1747,18 @@ describe("voices page text and component budgeting", () => {
       );
     }));
 
-  it("observes the 28-component receipt and deep-page ceiling from the rendered payload", () => {
+  it("observes the 31-component receipt and deep-page ceiling from the rendered payload", () => {
     const payload = buildVoicePayload("en-US", true, VOICE_SAMPLES.slice(24, 48), VOICE_SAMPLES.length, 24);
     expectValidVoicePayload(payload);
 
     const observedCount = countRenderedComponents(payload);
-    expect(observedCount).toBe(28);
+    expect(observedCount).toBe(31);
 
     const payloadWithOverGenerousReserve = {
       ...payload,
       components: [...payload.components, { type: ComponentType.TextDisplay, content: "Reserve" }],
     };
-    expect(countRenderedComponents(payloadWithOverGenerousReserve)).toBeGreaterThan(28);
+    expect(countRenderedComponents(payloadWithOverGenerousReserve)).toBeGreaterThan(31);
   });
 });
 
@@ -1769,6 +1769,7 @@ describe("Persona Voice page text and component budgeting", () => {
     supportsVoiceDesign = false,
   ): ConfigPersonaVoiceView => ({
     capability: { apiStyle, assignable: apiStyle !== null, supportsVoiceDesign },
+    liveVoiceAvailable: false,
     samples: samples.map(({ sample_id, name, ref_text, duration_ms }) => ({
       sample_id,
       name,
@@ -1820,7 +1821,7 @@ describe("Persona Voice page text and component budgeting", () => {
   ];
 
   const expectedLocalMaximum = (receipt: boolean, avatarPresent: boolean): number =>
-    34 + (receipt ? 2 : 0) + (avatarPresent ? 2 : 0);
+    35 + (receipt ? 2 : 0) + (avatarPresent ? 2 : 0);
 
   const makePrompt = (length: number, runLength: number): string => {
     const seed = `${"`".repeat(runLength)} 🌸✨ warm, unhurried voice. `;
@@ -1886,7 +1887,7 @@ describe("Persona Voice page text and component budgeting", () => {
           personas: maximumPersonaSet(prompt),
           selectedPersonaAvatarUrl: "https://cdn.example/avatar.png",
         });
-        assertValid(payload, 38);
+        assertValid(payload, 39);
         const promptDisplay = getTextDisplays(payload).find((text) =>
           text.includes(localizedCopy("en-US", "commands.config.panel.voice_page_design_preview_title")),
         );
@@ -2025,16 +2026,74 @@ describe("Persona Voice page text and component budgeting", () => {
     cases.expectNoFailures();
   });
 
-  it("ends unsupported capability views with their notice so the persona hint remains absorbed", () => {
+  it("places Choose Live Voice below the preset and requires a Google key regardless of TTS setup", () => {
+    const setupHint = localizedProse("en-US", "commands.config.panel.live_voice_provider_required");
     for (const personaVoiceView of [
       makePersonaVoiceView(null),
       makePersonaVoiceView("tts-clone", VOICE_SAMPLES, false),
       elevenLabsVoiceView(),
     ]) {
-      const payload = buildVoicePayload("en-US", false, { personaVoiceView });
-      const finalTextDisplay = getTextDisplays(payload).at(-1);
-      expect(finalTextDisplay).toContain("-#");
-      assertValid(payload);
+      for (const liveVoiceAvailable of [false, true]) {
+        const preset = liveVoiceAvailable ? null : "Kore";
+        const payload = buildVoicePayload("en-US", false, {
+          personaVoiceView: { ...personaVoiceView, liveVoiceAvailable },
+          personas: [makePersona({ persona_id: 55, gemini_live_voice_name: preset })],
+        });
+        assertValid(payload);
+        const components = (payload.components as Array<{ components?: unknown[] }>).flatMap(
+          (container) => container.components ?? [],
+        );
+        const rowIndex = components.findIndex((component) => JSON.stringify(component).includes(":voice-live-open:"));
+        expect(components[rowIndex]).toMatchObject({
+          type: ComponentType.ActionRow,
+          components: [
+            expect.objectContaining({
+              type: ComponentType.Button,
+              label: localizedCopy("en-US", "commands.config.panel.live_voice_choose_button"),
+              disabled: !liveVoiceAvailable,
+            }),
+          ],
+        });
+        const liveText = JSON.stringify(components[rowIndex - 1]);
+        expect(components[rowIndex - 1]).toMatchObject({
+          type: ComponentType.TextDisplay,
+          content: expect.stringContaining(
+            `> ${preset ?? localizedCopy("en-US", "commands.config.panel.live_voice_default_value")}`,
+          ),
+        });
+        if (liveVoiceAvailable) expect(liveText).not.toMatch(setupHint);
+        else expect(liveText).toMatch(setupHint);
+      }
+    }
+  });
+
+  it("shows only the selected reference clip and sample picker for Zonos", () => {
+    const persona = makePersona({
+      persona_id: 55,
+      speech_voice_id: "default_0123456789abcdef",
+      speech_voice_sample_id: VOICE_SAMPLES[0]?.sample_id,
+    });
+    const payload = buildVoicePayload("en-US", true, {
+      personas: [persona],
+      personaVoiceView: {
+        ...makePersonaVoiceView("openai-compatible-tts", VOICE_SAMPLES),
+        zonos: true,
+        elevenLabsAvailable: true,
+      },
+    });
+    assertValid(payload);
+    expect(getTextDisplays(payload).join("\n")).toMatch(
+      localizedProse("en-US", "commands.config.panel.voice_page_sample_value", { name: VOICE_SAMPLES[0].name }),
+    );
+    expect(getStringSelectMenus(payload).some((menu) => String(menu.customId).includes(":voice-select:"))).toBe(true);
+    const panel = JSON.stringify(payload);
+    for (const hidden of [
+      ":voice-name-open:",
+      ":voice-provider-clear:",
+      ":voice-provider-open:",
+      persona.speech_voice_id ?? "",
+    ]) {
+      expect(panel).not.toContain(hidden);
     }
   });
 
@@ -2083,7 +2142,7 @@ describe("Persona Voice page text and component budgeting", () => {
               controls.find((control) => "customId" in control && control.customId?.includes(`:${action}:`)),
             ).toMatchObject({
               label: copy(`commands.config.panel.${key}`),
-              disabled: !isManager || action === "voice-priority-design",
+              disabled: !isManager || action === "voice-priority-clone",
             });
           }
         }
@@ -2129,7 +2188,7 @@ describe("Persona Voice page text and component budgeting", () => {
                   personaVoiceRemoteView: remoteView,
                   receipt: receipt ? { tone: "success", heading: "Saved", detail: "Voice saved." } : undefined,
                 });
-                assertValid(payload, 35 + (receipt ? 2 : 0) + (avatarPresent ? 2 : 0));
+                assertValid(payload, 36 + (receipt ? 2 : 0) + (avatarPresent ? 2 : 0));
                 const pageRow = (payload.components as unknown[])
                   .flatMap((container) => ((container as { components?: unknown[] }).components ?? []) as unknown[])
                   .find((component) => JSON.stringify(component).includes(":voice-provider-page:")) as
@@ -2820,6 +2879,7 @@ describe("config pages for a workspace with nothing configured", () => {
     const personaVoiceView: ConfigPersonaVoiceView = {
       capability: { apiStyle: null, assignable: false, supportsVoiceDesign: false },
       samples: [],
+      liveVoiceAvailable: false,
     };
     const responseDraftingView: ResponseDraftingView = {
       reviewers: [],

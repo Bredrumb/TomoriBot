@@ -96,6 +96,16 @@ export const persona: PersonaInput = {
   ],
   language: "en-US",
   avatarPath: "src/db/seed/catalog/personas/mesugaki",
+  ttsVoice: {
+    designPrompt:
+      "A tiny, spoilt girl with a high, squeaky voice and quick, springy phrasing. She starts with a smug lilt, then shoots up in pitch when offended and snaps the last command",
+    reference: {
+      name: "Suzel",
+      file: "voice/en-US.wav",
+      transcript:
+        "Who said you could look down on us? Put that footstool back. We can see the board perfectly well. Now make your move, primate! And if you call us Susie one more time, we're promoting the footstool to prime minister!",
+    },
+  },
   characterReference: "character-reference/front.png",
   triggerWords: ["Suzel", "Suzy", "Queen", "Your Majesty", "Her Majesty", "Tomori", "スーゼル"],
   lineageId: 256,

@@ -36,7 +36,11 @@ import {
 import { cleanupPendingGoogleVoices } from "@/utils/speech/googleVoiceLifecycle";
 import { log } from "@/utils/misc/logger";
 import { isElevenLabsTarget, resolveSpeechTargets } from "@/utils/provider/speechEndpointResolver";
+import { resolveVoiceTurnRoutes } from "@/utils/voice/voiceTurnRouting";
+import { setChannelLlmCache } from "@/utils/cache/channelLlmCache";
 import { synthesizeVoiceMessage, type VoiceMessageSynthesisRequest } from "@/utils/speech/voiceMessageSynthesis";
+import { resolveStoredVoiceSource } from "@/utils/speech/voiceSourceResolution";
+import type { TomoriPresetRow } from "@/types/db/schema";
 import { encryptApiKey } from "@/utils/security/crypto";
 import { createSpeechWav, createSpeechMp3 } from "../../helpers/speechAudio";
 import { DB_TESTS_AVAILABLE, setupTestDb, testSql } from "./setup/testDb";
@@ -183,6 +187,44 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted speech synthesis lifecycle and fall
       source: { kind: "design", designPrompt: "Warm narration", ...(temporary ? {} : { personaId: refs.personaId }) },
     };
   }
+
+  it("resolves a hosted voice turn locally and charges only an opted-out speaker's speech key", async () => {
+    const serverText = (await llmModelRepo.loadAvailableModelsForProvider("google"))?.find(
+      (model) => model.llm_id !== undefined,
+    );
+    if (!serverText) throw new Error("Missing text fixture");
+    const persona = {
+      ...createPersona({ server_id: refs.serverId, llm: serverText, speech_voice_design_prompt: "Warm narration" }),
+      persona_id: refs.personaId,
+    };
+    const channel = { id: "channel-voice", isThread: () => false } as Parameters<
+      typeof resolveVoiceTurnRoutes
+    >[0]["channel"];
+    setChannelLlmCache(refs.serverId, channel.id, null);
+    await testSql`UPDATE user_personalization_configs SET personal_server_fallback_enabled = false WHERE user_id = ${refs.userId}`;
+    const routes = await resolveVoiceTurnRoutes({ persona, channel, userId: refs.userId, needsTranscription: false });
+    expect(requests).toHaveLength(0);
+    expect(routes.text.state?.llm.llm_id).toBe(serverText.llm_id);
+    const speech = routes.speech;
+    if (speech.failureReason) throw new Error("Missing eligible voice");
+    expect(speech.target?.owner).toEqual(personalScope());
+    expect(speech.source).toMatchObject({ kind: "design", personaId: refs.personaId });
+    synthesisStatuses.push(503);
+    const result = await synthesizeVoiceMessage({
+      ...speech,
+      endpoint: null,
+      endpointApiKey: "",
+      script: "Hello",
+    });
+    expect(result.success).toBe(false);
+    expect(result.attempts?.map((attempt) => attempt.owner)).toEqual([personalScope()]);
+    expect(
+      requests.some(({ init }) => new Headers(init.headers).get("x-goog-api-key") === "synthetic-server-google"),
+    ).toBe(false);
+    expect(
+      requests.some(({ init }) => new Headers(init.headers).get("x-goog-api-key") === "synthetic-personal-google"),
+    ).toBe(true);
+  });
 
   it("uses the speech credential context for Google requests inside a different text turn", async () => {
     const speech = await request(false, true);
@@ -574,6 +616,34 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted speech synthesis lifecycle and fall
     expect(first.attempts?.[0].operations[0].usage?.total_input_tokens).toBe(11);
     expect(second.attempts?.[0].model).toBe("gemini-3.8-flash-lite-tts");
     expect(await testSql`SELECT * FROM speech_voice_bindings WHERE NOT pending_delete`).toHaveLength(1);
+  });
+
+  it("reuses the hosted design voice for a synced preset without a server voice config", async () => {
+    const [preset] = await testSql<TomoriPresetRow[]>`
+      SELECT * FROM persona_presets WHERE preset_lineage_id = 3585 AND preset_language = 'ja'
+    `;
+    if (!preset) throw new Error("Missing Japanese preset");
+    const pointer = await personaRepository.createPresetPointerAlterPersona({
+      serverId: refs.serverId,
+      nickname: preset.persona_preset_name,
+      preset,
+    });
+    const personaId = pointer?.persona_id;
+    if (!personaId) throw new Error("Missing pointer persona");
+    try {
+      const personas = await personaRepository.loadAllForServer(FIXTURE_IDS.serverDiscId);
+      const persona = personas.find((entry) => entry.persona_id === personaId);
+      if (!persona) throw new Error("Missing loaded persona");
+      const targets = await resolveSpeechTargets(refs.serverId);
+      const voice = await resolveStoredVoiceSource(targets, { ...persona, persona_id: personaId });
+      if (!voice) throw new Error("Missing preset voice source");
+      const input = { ...(await request()), ...voice };
+      expect((await synthesizeVoiceMessage(input)).success).toBe(true);
+      expect((await synthesizeVoiceMessage(input)).success).toBe(true);
+      expect(created).toBe(1);
+    } finally {
+      await testSql`DELETE FROM personas WHERE persona_id = ${personaId}`;
+    }
   });
 
   it("retains one binding under concurrent creation and deletes the surplus identity", async () => {
@@ -970,6 +1040,55 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted speech synthesis lifecycle and fall
       expect(targets.elevenLabs?.model.codename).toBe("eleven_v4");
     } finally {
       callers.restore();
+    }
+  });
+
+  it("uses the personal description when a server ElevenLabs or custom clone loses its sample file", async () => {
+    await useElevenLabsServerFallback();
+    await setHostedSpeechSelection(personalScope(), null, "clone");
+    const endpoint = await llmProviderRepo.upsertCustomEndpoint({
+      serverId: refs.serverId,
+      label: "Synthetic Clone",
+      capability: "speech",
+      apiStyle: "tts-clone",
+      endpointUrl: CUSTOM_SPEECH_URL,
+      requiresAuth: false,
+      extraConfig: { voice_mode: "clone" },
+    });
+    if (!endpoint?.custom_endpoint_id) throw new Error("Missing Clone target");
+    const [sample] = await testSql`
+      INSERT INTO voice_samples (server_id, name, file_path, duration_ms)
+      VALUES (${refs.serverId}, 'Synthetic sample', 'missing.wav', 200) RETURNING sample_id
+    `;
+    try {
+      await testSql`UPDATE persona_voice_configs SET speech_voice_sample_id = ${sample.sample_id}, speech_voice_id = NULL, voice_source_priority = 'clone' WHERE persona_id = ${refs.personaId}`;
+      const route = routing();
+      route.persona = {
+        ...route.persona,
+        speech_voice_id: null,
+        speech_voice_sample_id: sample.sample_id,
+        voice_source_priority: "clone",
+      };
+      for (const provider of ["elevenlabs", "tts-clone"]) {
+        if (provider === "tts-clone")
+          expect(await setSpeechEndpointSelection(refs.serverId, endpoint.custom_endpoint_id, "clone")).toBe(true);
+        const target = (await resolveSpeechTargets(refs.serverId, refs.userId)).clone;
+        if (!target) throw new Error("Missing clone target");
+        const result = await synthesizeVoiceMessage({
+          target,
+          endpoint: target.endpoint,
+          endpointApiKey: target.apiKey,
+          script: "Hello",
+          source: { kind: "clone", voiceSampleId: sample.sample_id },
+          routing: route,
+        });
+        expect(result).toMatchObject({ success: true, effectiveSource: "design", usedSourceFallback: true });
+        expect(result.attempts?.[0]).toMatchObject({ provider, errorKind: "voice_sample_unavailable" });
+        expect(result.attempts?.at(-1)?.owner.kind).toBe("personal");
+      }
+      expect(requests.some(({ url }) => url.includes("elevenlabs") || url.startsWith(CUSTOM_SPEECH_URL))).toBe(false);
+    } finally {
+      await deleteVoiceSample(sample.sample_id);
     }
   });
 

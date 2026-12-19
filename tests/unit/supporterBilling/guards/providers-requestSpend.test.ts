@@ -10,9 +10,11 @@ import * as videoModelCache from "@/utils/cache/openrouterVideoModelCache";
 import { HOSTED_SPEECH_LIMITS } from "@/utils/speech/hostedSpeech";
 import { createPersona } from "../../../helpers/fixtures";
 import { stubGlobalFetch } from "../../../helpers/fetchStub";
-import { createSpeechMp3 } from "../../../helpers/speechAudio";
+import { createSpeechMp3, createSpeechWav } from "../../../helpers/speechAudio";
+import { speechModelSchema } from "@/types/db/schema";
+import * as speechCatalog from "@/utils/cache/openrouterSpeechModelCache";
 import { settleSpeechCostImmediately } from "../../../helpers/speechCostSettlement";
-import { installSpendHarness, type SpendHarness } from "./utils-fundingFixtures";
+import { createServerFunding, installSpendHarness, type SpendHarness } from "./utils-fundingFixtures";
 
 const FIXTURE_ESTIMATE = 0.05;
 const SPEECH_MODEL = "bytedance-seed/seed-audio-1-0";
@@ -47,7 +49,12 @@ afterEach(() => {
 function speechRequest(apiKey: string, signal: AbortSignal) {
   return {
     shape: "design" as const,
-    model: SPEECH_MODEL,
+    model: speechModelSchema.parse({
+      speech_model_id: 1,
+      provider: "openrouter",
+      codename: SPEECH_MODEL,
+      voice_mode: "design",
+    }),
     apiKey,
     description: "fixture voice",
     script: "A fixture line",
@@ -128,6 +135,65 @@ async function drainStream(stream: AsyncIterable<unknown>): Promise<void> {
 }
 
 describe("synthesizeOpenRouterSpeech spend guard", () => {
+  it("reserves token-priced Qwen output through the generation timeout even if it repeats a script", async () => {
+    estimateSpy?.mockRestore();
+    estimateSpy = undefined;
+    const model = "qwen/qwen-audio-3.1-tts-next";
+    const catalog = spyOn(speechCatalog, "getOrFetchOpenRouterSpeechModel").mockResolvedValue({
+      id: model,
+      pricing: { prompt: "0.00000093", completion: "0.00000187" },
+    });
+    try {
+      const estimate = await spendEstimates.estimateSupporterRequestCost("/audio/speech", {
+        model,
+        input: "x".repeat(1_100),
+      });
+      expect(estimate).toBeGreaterThanOrEqual(0.0343);
+      expect(estimate).toBeCloseTo(1_100 * 0.00000093 + 52_000 * 0.00000187, 8);
+    } finally {
+      catalog.mockRestore();
+    }
+  });
+
+  it("denies registered speech on supporter credit before sending audio for either request shape", async () => {
+    estimateSpy?.mockRestore();
+    estimateSpy = undefined;
+    const fetchStub = stubGlobalFetch(() => speechAudioResponse());
+    try {
+      for (const mode of ["design", "clone"] as const) {
+        const codename = `example/${mode}`;
+        const key = harness.register({
+          funding: createServerFunding({ capability: "voice", modelCodename: codename }),
+        });
+        const model = speechModelSchema.parse({
+          speech_model_id: 2,
+          provider: "openrouter",
+          codename,
+          voice_mode: mode,
+          script_markup: mode === "clone" ? "bracket-tags" : null,
+          is_scoped_registration: true,
+        });
+        const request = { ...speechRequest(key.apiKey, AbortSignal.timeout(5_000)), model };
+        await expect(
+          synthesizeOpenRouterSpeech(
+            mode === "design"
+              ? request
+              : {
+                  ...request,
+                  shape: "clone",
+                  reference: createSpeechWav(),
+                  transcript: "A fixture line",
+                },
+          ),
+        ).rejects.toMatchObject({ reason: "pricing_unavailable", capability: "voice" });
+        expect(harness.pending(key.identityId)).toBe(0);
+      }
+      expect(fetchStub).not.toHaveBeenCalled();
+    } finally {
+      fetchStub.mockRestore();
+    }
+  });
+
   it("holds spend before the provider call and reports the generation cost once it settles", async () => {
     const key = harness.register();
     const settlement = settleSpeechCostImmediately();

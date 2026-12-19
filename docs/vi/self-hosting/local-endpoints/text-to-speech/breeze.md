@@ -25,10 +25,12 @@ Máy chủ dựng sẵn sử dụng Vulkan trên các GPU NVIDIA, AMD và Intel 
 
 ## Đăng ký Breeze
 
-1. Trong `/providers` hoặc `/personal providers`, chọn `Thêm endpoint tùy chỉnh mới`. Nhập URL gốc của máy chủ và chọn `Breeze TTS 2 (C++)` ở mục `Độ tương thích API`.
+1. Trong `/providers` hoặc `/personal providers`, chọn `+ Thêm endpoint tùy chỉnh mới`. Nhập URL gốc của máy chủ và chọn `Breeze TTS 2 (C++)` ở mục `Độ tương thích API`.
 2. Trên kết nối đó, thêm một model `Giọng nói`. Để `Chế độ nguồn giọng đọc` ở `Tự động` để dùng cả sao chép giọng đọc và thiết kế giọng đọc, hoặc chọn một chế độ riêng để dành chế độ còn lại cho engine khác.
 
 Đối với đăng ký cấp máy chủ, việc thêm model giọng nói sẽ kích hoạt các chế độ mà nó hỗ trợ. Chuyển đổi engine trong `/config` > `Model` > `Chuyển đổi model`. Gán mẫu giọng hoặc mô tả giọng đọc trong `Persona` > `Giọng nói` để bật phản hồi giọng nói tự động.
+
+Để dùng trong cuộc gọi, gán mẫu hoặc mô tả giọng cho persona chính rồi làm theo [hướng dẫn thiết lập cuộc gọi](/features/capabilities/media-generation/tts-and-stt/#talk-in-a-voice-channel). Breeze phát âm thanh ngay trong lúc tổng hợp ở chế độ Mặc định và Tối giản.
 
 Đối với đăng ký cá nhân, hãy chọn endpoint ở tùy chọn `model` của `/generate voice-message` và cung cấp `voice_sample` hoặc `voice_design` trong cùng lần gọi lệnh. Các tư liệu giọng nói của persona được lưu trên máy chủ vẫn gắn với đích giọng nói đã cấu hình của máy chủ.
 
@@ -36,6 +38,6 @@ Máy chủ dựng sẵn sử dụng Vulkan trên các GPU NVIDIA, AMD và Intel 
 
 Breeze cần một đoạn âm thanh tham chiếu sạch cùng bản chép lời chính xác của đoạn đó. Hãy nhập bản chép lời khi bạn thêm mẫu vào thư viện máy chủ hoặc khi biểu mẫu `/generate voice-message` mở ra cho đoạn âm thanh tải lên.
 
-Nếu mẫu đã lưu không có bản chép lời, TomoriBot sẽ dùng nguồn giọng nói khả dụng tiếp theo của persona. Khi Breeze đang bận, TomoriBot sẽ thử lại tối đa khoảng 16 giây.
+Nếu mẫu đã lưu không có bản chép lời, TomoriBot sẽ dùng nguồn giọng nói khả dụng tiếp theo của persona. Khi Breeze bận, TomoriBot thử lại hai lần trong cuộc gọi và thử lại trong tối đa khoảng 16 giây với tin nhắn thoại.
 
-Dùng `[laugh]`, `[sigh]`, `[cough]` hoặc `[clears throat]` trong kịch bản tiếng Anh. Với tiếng Quan Thoại, dùng `[笑]`, `[叹气]`, `[咳嗽]` hoặc `[清嗓子]`. Để chỉ dẫn diễn đạt cho toàn bộ câu thoại, hãy dùng `Chỉ dẫn diễn đạt`. Ví dụ, nhập `Whisper the whole sentence softly` vào đó và chỉ đặt phần lời thoại vào kịch bản.
+Dùng `[laugh]`, `[sigh]`, `[cough]` hoặc `[clears throat]` trong kịch bản tiếng Anh. Với tiếng Quan Thoại, dùng `[笑]`, `[叹气]`, `[咳嗽]` hoặc `[清嗓子]`. Để chỉ dẫn diễn đạt cho toàn bộ câu thoại, hãy dùng `Chỉ dẫn diễn đạt (Tùy chọn)`. Ví dụ, nhập `Whisper the whole sentence softly` vào đó và chỉ đặt phần lời thoại vào kịch bản.

@@ -58,6 +58,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("ElevenLabs provider", () => {
   });
 
   afterAll(async () => {
+    await executeTestSqlFile("src/db/migrations/162_zonos_voice_samples.sql");
     await testSql`DELETE FROM servers WHERE server_disc_id IN ${testSql(serverDiscIds)}`;
     await testSql`DELETE FROM users WHERE user_disc_id IN ${testSql(userDiscIds)}`;
   });

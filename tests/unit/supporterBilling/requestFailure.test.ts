@@ -30,6 +30,22 @@ describe("subscription request failures", () => {
           }),
         );
         expect(copy.description).not.toMatch(/\{\w+\}/);
+        const voice = getSupporterRequestFailureCopy(
+          new SupporterRequestDeniedError("pricing_unavailable", undefined, "voice", scope),
+          locale,
+        );
+        expect(voice.description).toBe(
+          localizedCopy(locale, "commands.subscribe.request.voice_pricing_unavailable", {
+            providers:
+              scope === "personal"
+                ? commandRegistry.getCommandMention("personal", "providers", undefined, true)
+                : commandRegistry.getCommandMention("providers", undefined, undefined, true),
+            config:
+              scope === "personal"
+                ? commandRegistry.getCommandMention("personal", "config", undefined, true)
+                : commandRegistry.getCommandMention("config", undefined, undefined, true),
+          }),
+        );
       }
     });
   });

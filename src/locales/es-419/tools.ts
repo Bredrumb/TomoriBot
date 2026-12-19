@@ -6,6 +6,12 @@ export default {
       delivery_unconfirmed:
         "Discord no confirmó si se publicó el contenido multimedia. Termina este turno y revisa el canal antes de generarlo o publicarlo de nuevo, ya que otro intento podría duplicarlo.",
     },
+    use_skill: {
+      unavailable: "Esa habilidad del servidor no está disponible para esta respuesta.",
+      invalid_input:
+        "Revisa el nombre de la habilidad y prueba con un texto más corto. Si la habilidad necesita texto, inclúyelo.",
+      read_failed: "No pude cargar la habilidad del servidor.",
+    },
     roll_dice: {
       missing_permissions:
         "El bot necesita permisos para ver este canal, enviar mensajes e insertar enlaces para publicar una tirada de dados.",
@@ -21,6 +27,30 @@ export default {
       private_channel_target:
         "Las herramientas entre canales no pueden tener como objetivo canales privados ni canales cuya visibilidad no se pueda verificar. Pídemelo en ese canal en su lugar.",
       unavailable: `La herramienta \`{tool}\` no está disponible con la configuración actual, las capacidades del modelo o los permisos del bot.`,
+    },
+    relay_to_vc: {
+      unavailable: "No puedo transmitir un mensaje a esa llamada ahora.",
+      wrong_room: "Ese canal no identifica de forma única mi canal de voz actual.",
+      interrupted: "La reproducción no terminó. Es posible que hayan escuchado parte del mensaje.",
+      attempted: "Ya intenté transmitir un mensaje para esta solicitud.",
+    },
+    interact_with_channel: {
+      channel_not_found: "No encontré un canal con ese nombre. ¿Cómo se llamaba?",
+      similar_channels: "Hay varios canales con nombres parecidos. ¿A cuál te refieres?",
+      similar_choices: "Hay varios canales con nombres parecidos. Encontré {channels}. ¿A cuál te refieres?",
+      speaker_no_permission: "No tienes acceso para leer los mensajes de ese canal.",
+      bot_no_permission: "No tengo acceso para leer los mensajes de ese canal.",
+      private_to_call: "Solo puedo leer ese canal si todas las personas en la llamada tienen acceso.",
+      nothing_recent: "No encontré publicaciones recientes que pueda leer.",
+      no_cached_channel: "No sé con certeza dónde publicaste por última vez. ¿En qué canal debo buscar?",
+      blocked_channel: "Ese canal está bloqueado para solicitudes entre canales.",
+      history_unavailable: "No pude obtener las publicaciones recientes en este momento.",
+      unavailable: "La interacción con canales no está disponible en esta llamada.",
+      send_unavailable: "Solo puedo publicar en un canal público donde tú y yo podamos enviar mensajes.",
+      already_attempted:
+        "Ya se intentó publicar en un canal para esta solicitud. Revisa el resultado antes de pedirlo de nuevo.",
+      send_unconfirmed: "Discord no confirmó la entrega. Revisa el canal antes de enviar de nuevo.",
+      send_failed: "No pude publicar el mensaje.",
     },
     sprite_selection: {
       unavailable: "La selección de sprite no está disponible para esta persona o turno. Omite el parámetro sprite.",
@@ -266,6 +296,7 @@ export default {
     intent_packs: {
       deliberate: {
         dice: ["dados", "tirada"],
+        skill: ["usa la habilidad", "ejecuta la habilidad"],
         image: [
           "genera un*",
           "genera una*",

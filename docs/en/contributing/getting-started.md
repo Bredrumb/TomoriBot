@@ -20,6 +20,7 @@ How to run TomoriBot locally with Bun and PostgreSQL for development.
 git clone --filter=blob:none https://github.com/Bredrumb/TomoriBot.git
 cd TomoriBot
 bun install --frozen-lockfile
+bun run setup:assets
 cp .env.example .env
 ```
 
@@ -91,13 +92,11 @@ Quick checks: `/ping`, `/status`, and mentioning the bot in chat. If commands do
 | `bun run vl` | Every gate, one verdict each (see [Development Tasks](/contributing/development-tasks/)) |
 | `bun run check-locales`, `bun run check-limits` | Locale keys and Discord limits |
 | `bun run check-runtime-imports` | Runtime dependencies load, and `bun.lock` keeps compatible transitive versions. Fatal in `vl` and CI |
-| `bun run check-media-size` | Fails on tracked media over 1 MiB in `src/db/seed/catalog/personas/**`, `assets/img/**`, `apps/docs/public/**` and `apps/landing/public/**`, and on any tracked file over 3 MiB unless `LARGE_FILE_ALLOWLIST` in `scripts/lib/media.ts` names it |
-| `bun run compress-media` | Fixes persona and `assets/img/` files (not docs or landing media): lossless re-encode first, then a downscale to 768 px on the long edge if still too big. `--dry-run` previews; a path substring targets one file |
+| `bun run setup:assets` | Download and verify the preset artwork, voice clips and fonts pinned in `assets.manifest.json` |
+| `bun run check-media-size` | Check the 1 MiB media limit in `assets/img/`, `apps/docs/public/` and `apps/landing/public/` and the 3 MiB limit for tracked files |
 | `bun run nuke-db`, `bun run backup` | Reset or back up the local database |
 | `bun run purge-commands` | Remove registered slash commands |
 
-Persona PNGs are already well compressed, so meeting the budget usually needs the downscale; Discord
-shows avatars at 128 px or less. On a `release` checkout, `compress-media` also converts static release
-cards in `.github/release/**` to WebP (quality 90) and rewrites `release-notes.md` references. GIF cards
-stay GIF and are replaced only by a smaller re-encode. For a release already published, update its body
-with `gh release edit` afterwards.
+For new preset art, follow [Adding a Persona Preset](/contributing/extending/persona-preset/).
+The [TomoriAssets repository](https://github.com/Bredrumb/TomoriAssets) contains the artwork, voice clips,
+compression tools and bundle instructions.

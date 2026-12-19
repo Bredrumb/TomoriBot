@@ -38,7 +38,7 @@ const IMAGE_TOKENS_PER_IMAGE: Readonly<Record<string, number>> = {
 const VIDEO_TOKENS_PER_SECOND = (1280 * 720 * 24) / 1024;
 
 interface UnitCost {
-  unit: "reply" | "image" | "video_second" | "character" | "audio_second";
+  unit: "reply" | "image" | "video_second" | "byte" | "audio_second";
   value: number;
 }
 
@@ -167,8 +167,8 @@ function toUnit(unit: MediaPriceUnit): UnitCost["unit"] {
     case "video_second":
     case "video_token":
       return "video_second";
-    case "character":
-      return "character";
+    case "byte":
+      return "byte";
     case "audio_second":
       return "audio_second";
   }

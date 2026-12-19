@@ -14,6 +14,8 @@ un contexto de trabajo temporal:
 
 TomoriBot conserva memoria a corto plazo de las conversaciones en las que participa. La configuración del servidor habilita los resúmenes automáticos de forma predeterminada, con un resumen cada 10 respuestas. El resumen se ejecuta en segundo plano como una solicitud separada al mismo modelo, por lo que tu respuesta llega sin esperarlo. La solicitud adicional se factura a la misma clave de API que la respuesta, incluida tu clave personal si la usaste.
 
+Las respuestas habladas usan el historial reciente de la llamada. Contribuyen a la memoria a corto plazo del canal de voz para chats de texto posteriores y actualizan su resumen con la mitad de frecuencia que las respuestas escritas.
+
 Los resúmenes automáticos funcionan con el uso de herramientas desactivado y con modelos que no pueden llamar herramientas. El proveedor debe admitir resúmenes de conversación. NovelAI aún puede recordar la memoria a corto plazo y usar resúmenes que edites manualmente.
 
 La memoria a corto plazo caduca tras un periodo de inactividad. Si optas por no participar en `/personal config`, tus mensajes quedan excluidos de ella.

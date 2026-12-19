@@ -174,6 +174,7 @@ export default {
       routing_server: `サーバーの音声モデル`,
       routing_personal: `個人の音声モデル`,
       routing_server_fallback: `個人のプロバイダーが失敗した後のサーバーの音声モデル`,
+      routing_source_fallback: "参照音声を使えなかったため、ペルソナに保存した声の説明を使いました。",
       elevenlabs_sample_upload_description: `このクリップをElevenLabsで使うには、\`/config\`の音声ライブラリに追加してペルソナに割り当ててください。`,
       description: `選んだ声でメッセージを読み上げます`,
       persona_description: `メッセージを読み上げるペルソナ`,

@@ -1,5 +1,10 @@
-import { describe, expect, it, mock } from "bun:test";
+import { beforeAll, describe, expect, it, mock, spyOn } from "bun:test";
+import { Client } from "discord.js";
 import { assembleToolsForContext } from "@/tools/assembly";
+import { UseSkillTool } from "@/tools/functionCalls/useSkillTool";
+import { skillRepository } from "@/utils/db/repositories/SkillRepository";
+import { initializeLocalizer } from "@/utils/text/localizer";
+import { SERVER_SKILL_LENGTHS } from "@/types/serverSkill";
 import { ManageMessageTool } from "@/tools/functionCalls/manageMessageTool";
 import { ManageTaskTool } from "@/tools/functionCalls/manageTaskTool";
 import { ManageLongTermMemoryTool } from "@/tools/functionCalls/manageLongTermMemoryTool";
@@ -7,6 +12,7 @@ import { applyStreamContextAvailability, getAvailableToolsForContext } from "@/t
 import { ConditioningInteractionTool } from "@/tools/functionCalls/conditioningInteractionTool";
 import { CreateThreadTool } from "@/tools/functionCalls/createThreadTool";
 import { createPersona } from "../../helpers/fixtures";
+import { createGuildTextChannel } from "../../helpers/discordChannels";
 import {
   DanbooruGetPostTool,
   DanbooruSearchPostsTool,
@@ -27,7 +33,14 @@ import {
 import { buildVoiceMessageToolVariant, GenerateVoiceMessageTool } from "@/tools/functionCalls/generateVoiceMessageTool";
 import { buildWebSearchToolVariant, WebSearchTool } from "@/tools/webSearch/webSearchTool";
 import type { SearchCategory } from "@/tools/webSearch/types";
-import type { Tool, ToolAssemblyContext, ToolAssemblyState, ToolResult } from "@/types/tool/interfaces";
+import type {
+  StreamingContext,
+  Tool,
+  ToolAssemblyContext,
+  ToolAssemblyState,
+  ToolContext,
+  ToolResult,
+} from "@/types/tool/interfaces";
 import { customEndpointSchema, type CustomEndpointRow } from "@/types/db/schema";
 import * as realSpeechEndpointResolver from "@/utils/provider/speechEndpointResolver";
 import { createScopedModuleMocker } from "../../helpers/mockSurface";
@@ -156,6 +169,58 @@ function getPropertyNames(tool: Tool): string[] {
 }
 
 describe("tool schema assembly", () => {
+  beforeAll(initializeLocalizer);
+
+  it("offers only skill names and purposes and rechecks bot access before using one skill per reply", async () => {
+    const tool = new UseSkillTool();
+    const option = { skill_id: 7, name: "Recap", purpose: "Catch up on a conversation" };
+    const skill = { ...option, prompt: "Summarize {input}" };
+    const streamContext: StreamingContext = { disableYouTubeProcessing: false };
+    const context: ToolContext = {
+      provider: "google",
+      locale: "en-US",
+      guildId: "guild",
+      channel: createGuildTextChannel("fixture-channel", { guildId: "guild" }),
+      client: new Client({ intents: [] }),
+      tomoriState: createPersona({ server_id: 1 }),
+      streamContext,
+    };
+    const options = spyOn(skillRepository, "options").mockResolvedValueOnce([]).mockResolvedValue([option]);
+    const find = spyOn(skillRepository, "findByName")
+      .mockResolvedValueOnce({ ...skill, purpose: "" })
+      .mockResolvedValue(skill);
+    try {
+      expect(await tool.assembleForContext(createAssemblyContext())).toBeNull();
+      const [assembled] = await assembleToolsForContext([tool], createAssemblyContext());
+      expect(getEnum(assembled, "name")).toEqual([skill.name]);
+      expect(assembled.parameters.properties.name.description).toContain(skill.purpose);
+      const args = { name: skill.name, input: "the last game" };
+      expect(
+        (await tool.execute({ ...args, input: "x".repeat(SERVER_SKILL_LENGTHS.input + 1) }, context)).success,
+      ).toBe(false);
+      expect(find).not.toHaveBeenCalled();
+      expect((await tool.execute(args, context)).success).toBe(false);
+      expect(find).toHaveBeenCalledWith(context.tomoriState.server_id, skill.name);
+      expect(await tool.execute(args, context)).toMatchObject({
+        success: true,
+        data: { name: skill.name, instructions: skill.prompt.replace("{input}", args.input) },
+      });
+      expect((await tool.execute(args, context)).success).toBe(false);
+      expect(
+        applyStreamContextAvailability({
+          providerLabel: "fixture",
+          provider: context.provider,
+          builtInTools: [assembled],
+          tomoriState: context.tomoriState,
+          streamContext,
+        }),
+      ).toEqual([]);
+    } finally {
+      options.mockRestore();
+      find.mockRestore();
+    }
+  });
+
   it("hides message mutations and reactions independently of text replies", () => {
     const tool = new ManageMessageTool();
     const persona = createPersona({ config: { manage_message_enabled: false, emoji_usage_enabled: false } });

@@ -53,6 +53,9 @@ export default {
     section_access_label: "Quyền truy cập",
     section_access_description: "Cài đặt quyền hạn và truy cập máy chủ.",
     section_nudges_label: "Natural Nudges",
+    section_skills_label: "Kỹ năng của máy chủ",
+    section_skills_description:
+      "Thay thế mọi kỹ năng đã lưu, bao gồm cả prompt và điều kiện để mình dùng từng kỹ năng.",
     section_nudges_description:
       "Cài đặt Natural Nudges và gợi ý nhàn rỗi tùy chỉnh, không bao gồm danh sách kênh được phép.",
     section_profile_label: "Hồ sơ",

@@ -46,10 +46,11 @@ dist/
 tmp/
 temp/
 
-# Stat infographic fonts: ship only the static instances actually loaded by the
-# renderer; the source variable font is kept in-repo for provenance but is dead
-# weight (~9.5 MB) in the image and is never loaded (satori cannot parse its fvar).
-assets/fonts/*-VF.ttf
+assets/fonts/*.ttf
+src/db/seed/catalog/personas/**/*.png
+src/db/seed/catalog/personas/*/voice/*.wav
+src/db/seed/catalog/personas/*/voice/*.flac
+.tomori-assets.json
 
 # Throwaway dev tooling / outputs.
 .spike-output/

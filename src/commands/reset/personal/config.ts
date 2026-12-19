@@ -1,8 +1,9 @@
 import type { ChatInputCommandInteraction, Client, SlashCommandSubcommandBuilder } from "discord.js";
 import { ButtonStyle, MessageFlags } from "discord.js";
+import { blocksVoicePrivacyChange } from "@/utils/voice/voicePrivacyGuard";
 import { executePersonalReset, type PersonalResetOperationInput } from "@/commands/reset/personalResetOperation";
 import type { ConfirmationOptions, ConfirmationResult, StandardEmbedOptions } from "@/types/discord/embed";
-import type { UserRow } from "@/types/db/schema";
+import { PrivacyLevel, type UserRow } from "@/types/db/schema";
 import type { PersonalResetResult } from "@/utils/db/repositories/ResetRepository";
 import { commandRegistry } from "@/utils/discord/commandRegistry";
 import { promptWithConfirmation } from "@/utils/discord/ui/confirmation";
@@ -77,6 +78,15 @@ export async function execute(
       return;
     }
 
+    if (await blocksVoicePrivacyChange(interaction.user.id, PrivacyLevel.MINIMAL)) {
+      await deps.replyInfoEmbed(interaction, locale, {
+        titleKey: "commands.personal.config.write_failed_heading",
+        descriptionKey: "commands.personal.config.privacy_voice_call",
+        color: ColorCode.WARN,
+        flags: MessageFlags.Ephemeral,
+      });
+      return;
+    }
     const result = await deps.executePersonalReset({ userId: userData.user_id });
     if (!result) {
       await deps.replyInfoEmbed(interaction, locale, {

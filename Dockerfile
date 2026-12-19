@@ -40,6 +40,8 @@ COPY --chown=tomori:tomori assets/img/ ./assets/img/
 # Alpine ships no system fonts, so satori and resvg load bundled buffers from here
 # (see assets/fonts/README.md).
 COPY --chown=tomori:tomori assets/fonts/ ./assets/fonts/
+COPY --chown=tomori:tomori assets.manifest.json ./
+RUN bun run setup:assets
 
 COPY --chown=tomori:tomori tokenizers/ ./tokenizers/
 

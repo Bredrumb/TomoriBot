@@ -8,6 +8,19 @@ aiGenerated: true
 How to add an official persona preset to the seed catalog. Locale variants of an existing preset are
 covered in [Adding a Locale](/contributing/localization/new-locale/).
 
+## Prepare the media
+
+For new or changed images or voice clips, open a PR in [TomoriAssets](https://github.com/Bredrumb/TomoriAssets)
+first. Put PNGs in `personas/<name>/`, using one avatar at the top level and subfolders for
+sprites and character references. Each PNG can be up to 1 MiB. Run `bun run compress-media`
+and `bun run check-media-size` in that repository.
+
+To test before publication, run `bun run setup:assets` in TomoriBot, then copy your media into
+`src/db/seed/catalog/personas/<name>/`. Git ignores those copies. Keep your originals in TomoriAssets.
+Once a maintainer publishes the bundle, copy its `assets.manifest.json` to the TomoriBot root
+and run `bun run setup:assets` again. Include that manifest in the TomoriBot PR. Changes to
+prompts, locales or sprite instructions alone need only the TomoriBot PR.
+
 ## Steps
 
 1. Create `src/db/seed/catalog/personas/<name>/` with one file per language (`en-US.ts`, `ja.ts`),
@@ -26,8 +39,8 @@ covered in [Adding a Locale](/contributing/localization/new-locale/).
    - Optional `isNsfw: true` hides the preset from `/persona default` and `/setup`; the
      age-restricted `/nsfw persona default` lists only NSFW presets. Personas created from it copy the flag, and only
      `/nsfw persona import` accepts a file that carries it.
-2. Put the avatar image in the folder and set `avatarPath` to the folder; the first image
-   alphabetically is used.
+2. Set `avatarPath` to `src/db/seed/catalog/personas/<name>`. The seeder picks the first image
+   alphabetically in this folder.
 3. Optionally add sprites under `sprites/` and list them per locale file:
 
    ```ts
@@ -59,7 +72,12 @@ covered in [Adding a Locale](/contributing/localization/new-locale/).
    Entries add to the built-in and server nudges and share their frequency and daily limit. Interests
    drive Active Nudges, so idle nudges do not repeat them.
 5. Add or edit shared system prompt presets in `src/db/seed/catalog/systemPrompts.ts` if needed.
-6. Keep each image under 1 MiB; `bun run compress-media` shrinks oversized art.
+6. In TomoriAssets, put each voice clip in `personas/<name>/voice/` as `<locale>.wav` or
+   `<locale>.flac`. Use mono 16-bit audio at 16 kHz or higher and retain the original sample rate
+   where possible. WAV has a 1 MiB limit. Use lossless FLAC for larger clips up to 3 MiB.
+   Set `ttsVoice.designPrompt` and the reference's `name`, `file`, and
+   `transcript` in the matching locale file.
+   Transcribe the final clip and update the transcript if you trim the audio.
 
 ## How presets reach servers
 
@@ -76,6 +94,10 @@ boot.
   `applied_avatar_hash != preset_avatar_hash`.
 - **Character references** upload once to `presets/`, recording `preset_char_ref_shared_url`.
   Pointer personas resolve it live; a fork keeps it, and changing the avatar removes it.
+- **Gemini Live voices** come from `src/db/seed/catalog/personas/liveVoices.ts`. Choose a prebuilt
+  voice in [AI Studio](https://aistudio.google.com/live?model=gemini-live-1) and enter its ID under
+  the preset's lineage and language. Omit the entry to use Gemini's default. Pointer personas inherit
+  the voice. Forking copies it into `persona_voice_configs`, and resyncing clears the local override.
 - The first local content edit, including changing the main avatar in `/config`, turns the pointer into an independent
   copy that keeps `persona_id` and `persona_lineage_id`. Memory writes do not. `/persona default`
   restores the pointer and discards local changes.
@@ -86,7 +108,6 @@ boot.
 
 ```bash
 bun run check-seed-catalogs   # names, paired dialogues, attributes, sprite files, prompts, nudge defaults
-bun run check-media-size
 bun run check
 bun run lint
 bun run test tests/unit/naturalNudges/idleNudges.test.ts

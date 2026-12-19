@@ -34,6 +34,7 @@ export default {
       capacity: `{scope} tạm thời không khả dụng vì dịch vụ đăng ký của TomoriBot đang quá tải. Hạn mức của bạn không bị ảnh hưởng. {retry} {fallback}\n\nBạn cũng có thể dùng nhà cung cấp AI khác qua {providers}.`,
       capacity_unavailable: `{scope} không khả dụng vì dịch vụ đăng ký của TomoriBot đã hết công suất, việc thử lại sẽ không có tác dụng cho đến khi dịch vụ được phục hồi. Hạn mức của bạn không bị ảnh hưởng. {fallback}\n\nTrong lúc đó, bạn có thể dùng nhà cung cấp AI khác qua {providers}.`,
       unsupported: `{scope} không thể dùng model {capability} này. Hãy chọn một model được hỗ trợ hoặc nhà cung cấp AI khác qua {providers}.`,
+      voice_pricing_unavailable: `Model giọng nói này chưa có mức giá được xác minh để tính phí bằng tín dụng của gói đăng ký. Hãy dùng khóa OpenRouter của riêng bạn trong {providers} hoặc chọn model khác trong {config}.`,
       pricing_unavailable: `TomoriBot không thể kiểm tra chi phí của model {capability} này, vì vậy yêu cầu chưa được gửi. Hãy thử lại sau hoặc chọn model khác trong {config}.`,
     },
     tiers: {

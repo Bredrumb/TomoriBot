@@ -1,7 +1,8 @@
 import type { Client, GuildTextBasedChannel, Message } from "discord.js";
 import { canRunScheduledWork, canSettleScheduledWork, type ScheduledWorkContext } from "@/timers/scheduledWorkContext";
 import type { TomoriState } from "@/types/db/schema";
-import { ContextItemTag, type StructuredContextItem } from "@/types/misc/context";
+import type { StructuredContextItem } from "@/types/misc/context";
+import { systemContextItem } from "@/utils/text/context/systemContextItem";
 import { naturalNudgeRepository } from "@/modules/natural-nudges/db/repositories";
 import { readNaturalNudgeGate } from "@/modules/natural-nudges/runtime/configCache";
 import { isFailureStopped } from "@/modules/natural-nudges/runtime/failureStop";
@@ -182,14 +183,6 @@ async function recheckBeforeSend(
   if (!isWithinWakingHours(attempt.awake, now, attempt.serverId)) return "waking_hours_ended";
   if (isChannelProcessingLocked(target.channel.id)) return "channel_busy";
   return null;
-}
-
-export function systemContextItem(sentences: readonly string[]): StructuredContextItem {
-  return {
-    role: "user",
-    metadataTag: ContextItemTag.DIALOGUE_HISTORY,
-    parts: [{ type: "text", text: `[System: ${sentences.filter(Boolean).join(" ")}]` }],
-  };
 }
 
 // Leads avoid "nobody asked" (which personas echoed) while marking the turn unprompted, because it borrows the

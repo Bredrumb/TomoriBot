@@ -2,6 +2,7 @@
 // migrations.
 
 import type { SQL } from "bun";
+import { voiceNamingPreferences } from "@/utils/cache/voiceContextRows";
 import { sql } from "@/utils/db/client";
 
 // Identity columns stay untouched and updated_at is excluded from DEFAULT because reset sets it to the current time
@@ -133,6 +134,7 @@ export const SERVER_SINGLETON_RESET_TABLES: readonly SingletonResetClassificatio
     table: "server_speech_configs",
     reset: [
       "voice_transcript_chat_mode",
+      "voice_reply_speaker_turns",
       "chatterbox_turbo_enabled",
       "chatterbox_cfg_weight",
       "chatterbox_exaggeration",
@@ -143,6 +145,9 @@ export const SERVER_SINGLETON_RESET_TABLES: readonly SingletonResetClassificatio
       "speech_design_model_id",
       "speech_clone_model_id",
       "transcription_model_id",
+      "voice_llm_id",
+      "voice_stt_connection_id",
+      "voice_tts_connection_id",
     ],
   },
   {
@@ -255,6 +260,7 @@ export const SERVER_SINGLETON_RESET_TABLES: readonly SingletonResetClassificatio
 // server_auto_trigger_persona_overrides belongs in the delete list rather than singletons because it is a channel
 // junction table cleared by deletion.
 export const SERVER_COLLECTION_RESET_TABLES = [
+  "server_skills",
   "server_auto_trigger_persona_overrides",
   "stm_categories",
   "random_triggers",
@@ -415,6 +421,7 @@ class ResetRepository {
         INSERT INTO server_speech_configs (server_id) VALUES (${serverId})
         ON CONFLICT (server_id) DO UPDATE SET
           voice_transcript_chat_mode = DEFAULT,
+          voice_reply_speaker_turns = DEFAULT,
           chatterbox_turbo_enabled = DEFAULT,
           chatterbox_cfg_weight = DEFAULT,
           chatterbox_exaggeration = DEFAULT,
@@ -554,6 +561,7 @@ class ResetRepository {
           updated_at = NOW()
       `;
 
+      await tx`DELETE FROM server_skills WHERE server_id = ${serverId}`;
       await tx`DELETE FROM server_auto_trigger_persona_overrides WHERE server_id = ${serverId}`;
       // Delete category definitions only because persisted short_term_memories carry their own categories payload.
       await tx`DELETE FROM stm_categories WHERE server_id = ${serverId}`;
@@ -571,10 +579,8 @@ class ResetRepository {
     });
   }
 
-  // Deliberately omits cache invalidation: callers use the returned user Discord ID and spotlight server IDs to
-  // invalidate caches after commit.
   async resetPersonalConfiguration(userId: number): Promise<PersonalResetResult | null> {
-    return await sql.begin(async (tx: SQL) => {
+    const result = await sql.begin(async (tx: SQL) => {
       const [user] = await tx<Array<{ user_disc_id: string }>>`
         UPDATE users
         SET
@@ -623,6 +629,8 @@ class ResetRepository {
         affectedServerIds,
       };
     });
+    if (result) voiceNamingPreferences.invalidate(userId);
+    return result;
   }
 }
 

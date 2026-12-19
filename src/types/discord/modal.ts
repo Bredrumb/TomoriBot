@@ -32,7 +32,7 @@ export interface ModalSelectField {
 }
 
 // Radio Group fields (`value`, `label`, `description`) cap at 100 chars by Discord API and do not support emojis.
-export interface RadioGroupOption {
+interface RadioGroupOption {
   value: string;
   label: string;
   description?: string;
@@ -184,6 +184,7 @@ export interface ModalOptions {
   modalTitleKey: string;
   modalCustomId: string;
   components: ModalComponent[];
+  textDisplayKey?: string;
   // Applies only past 25 options (<=25 opens a direct modal) and defaults to "legacy" so existing callers stay
   // unchanged unless they opt in.
   selectorStyle?: "legacy" | "componentsV2";

@@ -11,7 +11,7 @@ sidebar:
 
 Every slash command currently registered by TomoriBot, generated from the same command builders and English locale descriptions used for Discord registration.
 
-Top-level command groups: **44**. Runnable slash commands: **91**.
+Top-level command groups: **47**. Runnable slash commands: **99**.
 
 ## `/booru`
 
@@ -357,6 +357,24 @@ Start the initial setup process. Configure AI provider and personality.
 |---|---|
 | `/setup` | Start the initial setup process. Configure AI provider and personality. |
 
+## `/skill`
+
+Run a saved server skill on the recent conversation.
+
+| Command | Summary |
+|---|---|
+| `/skill` | Run a saved server skill on the recent conversation. |
+
+## `/skills`
+
+Manage saved prompts for this server. Requires Manage Server.
+
+| Command | Summary |
+|---|---|
+| `/skills add` | Save a new skill for this server. |
+| `/skills edit` | Change a skill's name, prompt, or when I can use it. |
+| `/skills remove` | Choose server skills to delete. |
+
 ## `/stats`
 
 View usage statistics
@@ -411,3 +429,14 @@ View the latest TomoriBot release notes
 | Command | Summary |
 |---|---|
 | `/update` | View the latest TomoriBot release notes |
+
+## `/voice`
+
+Join a voice channel and talk with me by voice (experimental).
+
+| Command | Summary |
+|---|---|
+| `/voice join` | Start a voice call or move the active call |
+| `/voice leave` | End the active call as a participant or moderator |
+| `/voice refresh` | Clear the conversation history for your active voice call |
+| `/voice say` | Type a voice chat turn without using your microphone |

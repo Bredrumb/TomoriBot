@@ -15,6 +15,7 @@ import { getOrFetchOpenRouterVideoModelCapabilities } from "@/utils/cache/openro
 import { getOrFetchOpenRouterImageModel } from "@/utils/cache/openrouterImageModelCache";
 import { llmModelRepo } from "@/utils/db/repositories";
 import { validateOpenRouterSpeechModel } from "@/utils/cache/openrouterSpeechModelCache";
+import { findOpenRouterSpeechModel } from "@/providers/openrouter/openrouterSpeechModels";
 import { supporterSpendGuard } from "@/modules/supporter-billing/runtime/spendGuard";
 import { validateSupporterImagePricing } from "@/modules/supporter-billing/runtime/spendEstimates";
 import { reportProviderFailure } from "@/utils/provider/providerErrorMetrics";
@@ -129,22 +130,29 @@ export async function validateSupporterModelRegistration(params: {
   if (!funding.ok)
     throw new SupporterRequestDeniedError(funding.reason, undefined, params.capability, params.scope.kind);
   const codename = funding.context.modelCodename;
-  const model =
-    params.capability === "voice"
-      ? (await validateOpenRouterSpeechModel(codename))
-        ? { id: codename }
-        : undefined
-      : params.capability === "video"
-        ? await getOrFetchOpenRouterVideoModelCapabilities(codename)
-        : params.capability === "decision"
-          ? await getOrFetchOpenRouterDecisionModel(codename)
-          : params.capability === "image"
-            ? await getOrFetchOpenRouterImageModel(codename)
-            : params.capability === "embedding"
-              ? await getOrFetchOpenRouterEmbeddingModel(codename)
-              : (await getOrFetchOpenRouterCapabilities(codename))
-                ? { id: codename }
-                : undefined;
+  const speechSpec = params.capability === "voice" ? findOpenRouterSpeechModel(codename) : null;
+  if (params.capability === "voice" && !speechSpec)
+    throw new SupporterRequestDeniedError(
+      "pricing_unavailable",
+      { modelCodename: codename },
+      "voice",
+      params.scope.kind,
+    );
+  const model = speechSpec
+    ? (await validateOpenRouterSpeechModel(codename, speechSpec.shape))
+      ? { id: codename }
+      : undefined
+    : params.capability === "video"
+      ? await getOrFetchOpenRouterVideoModelCapabilities(codename)
+      : params.capability === "decision"
+        ? await getOrFetchOpenRouterDecisionModel(codename)
+        : params.capability === "image"
+          ? await getOrFetchOpenRouterImageModel(codename)
+          : params.capability === "embedding"
+            ? await getOrFetchOpenRouterEmbeddingModel(codename)
+            : (await getOrFetchOpenRouterCapabilities(codename))
+              ? { id: codename }
+              : undefined;
   if (!model)
     throw new SupporterRequestDeniedError("model_unavailable", undefined, params.capability, params.scope.kind);
   if (params.capability === "image") {

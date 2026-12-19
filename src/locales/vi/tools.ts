@@ -1,11 +1,40 @@
 export default {
   tools: {
+    relay_to_vc: {
+      unavailable: `Hiện tại mình không thể chuyển lời đến cuộc gọi đó.`,
+      wrong_room: `Tên đó không xác định duy nhất kênh thoại hiện tại của mình.`,
+      interrupted: `Phát lại chưa hoàn tất. Mọi người trong phòng có thể đã nghe một phần tin nhắn.`,
+      attempted: `Mình đã thử chuyển lời cho yêu cầu này rồi.`,
+    },
+    interact_with_channel: {
+      channel_not_found: `Mình không tìm thấy kênh có tên đó. Kênh đó tên gì vậy?`,
+      similar_channels: `Có vài kênh có tên giống vậy. Bạn muốn nói đến kênh nào?`,
+      similar_choices: `Có vài kênh có tên giống vậy. Mình tìm thấy {channels}. Bạn muốn nói đến kênh nào?`,
+      speaker_no_permission: `Bạn không có quyền đọc tin nhắn trong kênh đó.`,
+      bot_no_permission: `Mình không có quyền đọc tin nhắn trong kênh đó.`,
+      private_to_call: `Mình chỉ có thể đọc kênh đó nếu mọi người trong cuộc gọi đều có quyền truy cập.`,
+      nothing_recent: `Mình không tìm thấy bài đăng gần đây nào có thể đọc.`,
+      no_cached_channel: `Mình không chắc bạn đăng bài gần nhất ở đâu. Mình nên xem kênh nào?`,
+      blocked_channel: `Kênh đó bị chặn đối với yêu cầu giữa các kênh.`,
+      history_unavailable: `Hiện tại mình không thể lấy các bài đăng gần đây.`,
+      unavailable: `Không thể tương tác với kênh trong cuộc gọi này.`,
+      send_unavailable: `Mình chỉ có thể đăng trong kênh công khai mà cả bạn và mình đều có thể gửi tin nhắn.`,
+      already_attempted: `Đã thử đăng lên kênh cho yêu cầu này. Hãy kiểm tra kết quả trước khi yêu cầu lại.`,
+      send_unconfirmed: `Discord chưa xác nhận tin nhắn đã được gửi. Hãy kiểm tra kênh trước khi gửi lại.`,
+      send_failed: `Mình không thể đăng tin nhắn.`,
+    },
     media: {
       generation_source_line: "Nhà cung cấp: {provider} · Model: {model}",
       delivery_failed:
         "Discord không gửi được nội dung đa phương tiện. Không có lượt gửi thành công nào được ghi nhận.",
       delivery_unconfirmed:
         "Discord chưa xác nhận nội dung đa phương tiện đã được đăng hay chưa. Hãy kết thúc lượt này và kiểm tra kênh trước khi tạo hoặc đăng lại, vì thử lại có thể tạo bản trùng lặp.",
+    },
+    use_skill: {
+      unavailable: "Mình không thể dùng kỹ năng đó của máy chủ cho lần trả lời này.",
+      invalid_input:
+        "Kiểm tra tên kỹ năng và thử nhập nội dung ngắn hơn. Nếu kỹ năng yêu cầu nội dung đầu vào, hãy nhập nội dung đó.",
+      read_failed: "Mình không tải được kỹ năng của máy chủ.",
     },
     roll_dice: {
       missing_permissions: "Bot cần quyền xem kênh này, gửi tin nhắn và chèn liên kết để đăng kết quả tung xúc xắc.",
@@ -265,6 +294,7 @@ export default {
     intent_packs: {
       deliberate: {
         dice: ["xúc xắc", "tung xúc xắc"],
+        skill: ["dùng kỹ năng", "chạy kỹ năng"],
         image: [
           "vẽ*",
           "ve giup*",

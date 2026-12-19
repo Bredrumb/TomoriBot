@@ -100,7 +100,9 @@ function getSupporterRequestFailureMessage(
           ? "commands.subscribe.request.capacity_unavailable"
           : "commands.subscribe.request.capacity"
         : error.reason === "pricing_unavailable"
-          ? "commands.subscribe.request.pricing_unavailable"
+          ? error.capability === "voice"
+            ? "commands.subscribe.request.voice_pricing_unavailable"
+            : "commands.subscribe.request.pricing_unavailable"
           : error.reason === "model_not_allowed" ||
               error.reason === "model_unavailable" ||
               error.reason === "unsupported_capability"

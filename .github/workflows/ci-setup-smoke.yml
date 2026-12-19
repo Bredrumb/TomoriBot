@@ -8,6 +8,9 @@ on:
       - "bun.lock"
       - "apps/*/package.json"
       - "scripts/devtools/setup.ts"
+      - "scripts/devtools/downloadAssets.ts"
+      - "src/init/assets.ts"
+      - "assets.manifest.json"
       - "src/db/**"
       - "Dockerfile"
       - "docker-compose.yaml"
@@ -98,6 +101,7 @@ jobs:
               throw "Full Install did not attempt $module."
             }
           }
+          if (-not (Test-Path .tomori-assets.json)) { throw 'Persona artwork, voice clips and fonts were not installed.' }
           if (-not (Test-Path node_modules)) { throw 'Dependencies were not installed.' }
           if (-not (Select-String -Path .env -Pattern '^CRYPTO_SECRET=[A-Za-z0-9_-]{32}$' -Quiet)) {
             throw 'The wizard did not generate a valid CRYPTO_SECRET.'

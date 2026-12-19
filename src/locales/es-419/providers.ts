@@ -12,8 +12,8 @@ export default {
       invalid_request: `El proveedor no pudo aceptar los parámetros de esta solicitud de herramienta.`,
       malformed_response: `El proveedor devolvió una respuesta no válida o incompleta a esta solicitud de herramienta.`,
       missing_voice: `La voz seleccionada ya no está disponible en el proveedor.`,
-      missing_sample: `No hay ninguna muestra de voz configurada para esta solicitud.`,
-      sample_read_failed: `No se pudo leer la muestra de voz guardada.`,
+      voice_sample_unavailable:
+        "TomoriBot no pudo leer la muestra de voz guardada. Vuelve a subir el clip de referencia y asígnalo a la persona.",
       script_too_long: `El guión de voz supera el límite de longitud del modelo de voz seleccionado.`,
       reference_transcript_required:
         "Breeze necesita una transcripción exacta del clip de referencia. Pídele a un administrador del servidor que vuelva a añadir la muestra con su transcripción y la asigne a la persona.",
@@ -267,6 +267,8 @@ El modelo seleccionado requiere permitir datos para el entrenamiento del modelo 
       unknown_default_message: `Ocurrió un error inesperado`,
     },
     self_teach: {
+      voice_memories_title: "{persona_nickname} guardó memorias de la llamada",
+      voice_memories_attachment: "Consulta el archivo adjunto para ver las memorias guardadas de esta llamada.",
       memory_forgotten_description: `Olvidó una memoria en reposo para hacer espacio:
 \`\`\`
 {forgotten_content}

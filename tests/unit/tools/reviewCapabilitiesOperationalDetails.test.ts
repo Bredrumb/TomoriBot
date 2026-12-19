@@ -58,6 +58,15 @@ async function operationalDetailsVisible(context: ToolContext): Promise<boolean>
 }
 
 describe("review capabilities settings operational details", () => {
+  it("shows skills management only to managers while keeping the member command discoverable", async () => {
+    for (const permissions of [0n, PermissionFlagsBits.ManageGuild]) {
+      const context = settingsContext({ userId: "member", message: anchoredOn("member", permissions) });
+      const result = await new ReviewCapabilitiesTool().execute({ capability_type: "commands" }, context);
+      expect(result.message).toContain("**/skill**");
+      expect(result.message?.includes("**/skills add**")).toBe(permissions !== 0n);
+    }
+  });
+
   it("redacts a borrowed turn anchored on the bot's own message", async () => {
     const context = settingsContext({
       userId: "member",

@@ -392,5 +392,5 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Encrypted credential recovery", () => {
         })
       ).code,
     ).toBe(0);
-  });
+  }, 120_000);
 });

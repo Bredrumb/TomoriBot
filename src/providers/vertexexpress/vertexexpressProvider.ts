@@ -1,3 +1,4 @@
+import { buildPersonaVoiceToolState } from "@/tools/personaVoiceState";
 import { pickHumanizerSettings } from "@/constants/humanizer";
 import { resolveRequestMaxOutputTokens } from "@/utils/provider/modelLimits";
 import type { ZodType } from "zod";
@@ -274,15 +275,7 @@ export class VertexexpressProvider
       }
       const toolStateForContext: ToolStateForContext = {
         server_id: tomoriState.server_id.toString(),
-        activePersonaHasElevenlabsVoice: Boolean(
-          tomoriState.speech_voice_sample_id ||
-            tomoriState.speech_voice_design_prompt?.trim() ||
-            tomoriState.speech_voice_id?.trim(),
-        ),
-        activePersonaVoiceDesignPrompt: tomoriState.speech_voice_design_prompt?.trim() || null,
-        activePersonaVoiceSampleId: tomoriState.speech_voice_sample_id,
-        activePersonaVoiceId: tomoriState.speech_voice_id,
-        activePersonaVoiceSourcePriority: tomoriState.voice_source_priority,
+        ...buildPersonaVoiceToolState(tomoriState),
         speechToolState: streamingContext?.speechToolState,
         imageToolState: streamingContext?.imageToolState,
 
@@ -320,7 +313,7 @@ export class VertexexpressProvider
         mcpFunctionNames: availableMcpFunctionNames,
         mcpToolFamilies,
         totalCount,
-      } = await getAvailableToolsWithMCP("vertexexpress", toolStateForContext);
+      } = await getAvailableToolsWithMCP("vertexexpress", toolStateForContext, streamingContext);
 
       let finalBuiltInTools = applyStreamContextAvailability({
         providerLabel: "Vertex AI Express provider",
@@ -361,7 +354,11 @@ export class VertexexpressProvider
     return await getDefaultVertexexpressModel();
   }
 
-  async createConfig(tomoriState: TomoriState, apiKey: string): Promise<VertexexpressProviderConfig> {
+  async createConfig(
+    tomoriState: TomoriState,
+    apiKey: string,
+    streamingContext?: StreamingContext,
+  ): Promise<VertexexpressProviderConfig> {
     const maxOutputTokens = await resolveRequestMaxOutputTokens(tomoriState);
     const disabledParams = tomoriState.config.llm_disabled_params ?? [];
     const temperature = getActiveTemperature(tomoriState.config);
@@ -410,7 +407,7 @@ export class VertexexpressProvider
     };
 
     if (resolveToolsEnabled(tomoriState, tomoriState.llm.has_tools)) {
-      config.tools = await this.getTools(tomoriState);
+      config.tools = await this.getTools(tomoriState, streamingContext);
     }
 
     return config;

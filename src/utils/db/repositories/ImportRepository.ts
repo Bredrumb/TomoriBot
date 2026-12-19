@@ -1,3 +1,4 @@
+import { voicePersonalMemoryRows, voiceLorebookRows, voiceNamingPreferences } from "@/utils/cache/voiceContextRows";
 import { lorebookRepository } from "@/modules/lorebooks/db/repositories";
 import { taggedMemoryToLorebook, splitLegacyMemoryTags } from "@/modules/lorebooks/imports";
 import {
@@ -8,6 +9,7 @@ import {
 import { validateDraftingImportReferences } from "@/utils/discord/interactions/responseDraftingOperations";
 import { loadStructuredOutputModelGroups } from "@/utils/discord/interactions/configModelOperations";
 import { naturalNudgeRepository } from "@/modules/natural-nudges/db/repositories";
+import { skillRepository } from "@/utils/db/repositories/SkillRepository";
 import { supportsCheckerChoice } from "@/modules/natural-nudges/db/types";
 import { invalidateNaturalNudgeConfigCache } from "@/modules/natural-nudges/runtime/configCache";
 import { isKnownPrerequisite, isNudgeToolName } from "@/modules/natural-nudges/runtime/idleNudges";
@@ -48,6 +50,7 @@ import {
 import { getMemoryLimits, validateMemoryContent } from "@/utils/misc/memoryLimits";
 import { validateTomoriConfigFields } from "@/utils/db/sqlSecurity";
 import { invalidateTomoriStateCache } from "@/utils/cache/tomoriStateCacheStore";
+import { blocksVoicePrivacyChange, voicePrivacyChanged } from "@/utils/voice/voicePrivacyGuard";
 import { invalidateUserCache } from "@/utils/cache/userCache";
 import { configRepository } from "@/utils/db/repositories/ConfigRepository";
 import { shortTermMemoryRepository } from "@/utils/db/repositories/ShortTermMemoryRepository";
@@ -145,6 +148,7 @@ interface PreparedConfigImport {
   tablePatches: ConfigTablePatch[];
   stmCategories?: Array<{ position: number; label: string; description: string }>;
   nudges?: NonNullable<WorkspaceConfigExportData["nudges"]>;
+  skills?: NonNullable<WorkspaceConfigExportData["skills"]>;
   configFieldsCount: number;
 }
 
@@ -285,6 +289,10 @@ const WORKSPACE_SECTION_TABLES: Record<WorkspaceConfigSection, readonly SectionT
         "speech_design_model_id",
         "speech_clone_model_id",
         "transcription_model_id",
+        "voice_llm_id",
+        "voice_stt_connection_id",
+        "voice_tts_connection_id",
+        "voice_reply_speaker_turns",
         "voice_transcript_chat_mode",
         "chatterbox_turbo_enabled",
         "chatterbox_cfg_weight",
@@ -295,6 +303,7 @@ const WORKSPACE_SECTION_TABLES: Record<WorkspaceConfigSection, readonly SectionT
   access: [{ tableName: "server_byok_configs", fields: ["user_byok_mode"] }],
   // Written by its own upsert, because a server that never opened the page has no row to update.
   nudges: [],
+  skills: [],
 };
 
 const PERSONAL_SECTION_TABLES: Record<PersonalConfigSection, readonly SectionTableDefinition[]> = {
@@ -498,6 +507,7 @@ class ImportRepository {
     const tablePatches: ConfigTablePatch[] = [];
     let stmCategories: PreparedConfigImport["stmCategories"];
     let nudges: PreparedConfigImport["nudges"];
+    const skills = selected.includes("skills") ? data.skills : undefined;
     let configFieldsCount = 0;
 
     for (const section of presentSections) {
@@ -530,7 +540,8 @@ class ImportRepository {
       }
     }
 
-    return { success: true, prepared: { tablePatches, stmCategories, nudges, configFieldsCount } };
+    if (skills) configFieldsCount++;
+    return { success: true, prepared: { tablePatches, stmCategories, nudges, skills, configFieldsCount } };
   }
 
   private preparePersonalConfig(
@@ -837,7 +848,7 @@ class ImportRepository {
       const preparedResult = this.prepareWorkspaceConfig(input, selectedSections);
       if (!preparedResult.success) return preparedResult;
       const { prepared } = preparedResult;
-      if (prepared.tablePatches.length === 0 && prepared.stmCategories === undefined && prepared.nudges === undefined) {
+      if (prepared.tablePatches.length === 0 && !prepared.stmCategories && !prepared.nudges && !prepared.skills) {
         return { success: true, itemsImported: { configFieldsCount: 0 } };
       }
 
@@ -861,7 +872,9 @@ class ImportRepository {
       }
       const tablePatches = prepared.tablePatches.map((tablePatch) => ({ ...tablePatch, id: serverId }));
       await sql.begin(async (tx: SQL) => {
-        if (prepared.stmCategories !== undefined) {
+        if (prepared.skills) {
+          await skillRepository.replace(serverId, prepared.skills.entries, tx);
+        } else if (prepared.stmCategories !== undefined) {
           await tx`SELECT server_id FROM servers WHERE server_id = ${serverId} FOR NO KEY UPDATE`;
         }
         await this.writeImportedSelectionPayers(tx, serverId, tablePatches, prepared.nudges);
@@ -892,6 +905,10 @@ class ImportRepository {
         return { success: true, itemsImported: { configFieldsCount: 0 } };
       }
 
+      const privacy = prepared.tablePatches.find(({ patch }) => Object.hasOwn(patch, "privacy_level"))?.patch
+        .privacy_level;
+      if (typeof privacy === "number" && (await blocksVoicePrivacyChange(userDiscId, privacy)))
+        return { success: false, error: "commands.personal.config.privacy_voice_call" };
       const userId = await this.validatePersonalConfigTarget(userDiscId, prepared.tablePatches);
       if (!userId) return { success: false, error: "commands.data.import.error_update_failed" };
 
@@ -901,6 +918,7 @@ class ImportRepository {
       });
 
       invalidateUserCache(userDiscId);
+      if (typeof privacy === "number") voicePrivacyChanged(userDiscId);
       return { success: true, itemsImported: { configFieldsCount: prepared.configFieldsCount } };
     } catch (error) {
       log.error(`Error importing personal config for user ${userDiscId}:`, error);
@@ -994,18 +1012,21 @@ class ImportRepository {
         return { success: false, error: "commands.data.import.error_update_failed" };
       }
 
-      await sql`
-        DELETE FROM personal_memories
-        WHERE user_id = ${targetUserId}
-          AND persona_lineage_id = ${personaLineageId}
-      `;
-
-      for (const memory of memories) {
-        await sql`
-          INSERT INTO personal_memories (user_id, persona_lineage_id, content, tags)
-            VALUES (${targetUserId}, ${personaLineageId}, ${memory.content}, ${sql.array(memory.tags, "TEXT")})
+      await sql.begin(async (tx) => {
+        await tx`
+          DELETE FROM personal_memories
+          WHERE user_id = ${targetUserId}
+            AND persona_lineage_id = ${personaLineageId}
         `;
-      }
+
+        for (const memory of memories) {
+          await tx`
+            INSERT INTO personal_memories (user_id, persona_lineage_id, content, tags)
+              VALUES (${targetUserId}, ${personaLineageId}, ${memory.content}, ${sql.array(memory.tags, "TEXT")})
+          `;
+        }
+      });
+      voicePersonalMemoryRows.invalidate(targetUserId);
 
       return { success: true, itemsImported: { memoriesCount: memories.length } };
     } catch (error) {
@@ -1019,6 +1040,11 @@ class ImportRepository {
     importData: PersonalSettingsExportData,
   ): Promise<ImportResult> {
     try {
+      if (
+        importData.privacy_level !== undefined &&
+        (await blocksVoicePrivacyChange(userDiscId, importData.privacy_level))
+      )
+        return { success: false, error: "commands.personal.config.privacy_voice_call" };
       const physicalAppearanceTags = importData.physical_appearance_tags ?? [];
       const charRefUrl = importData.char_ref_url ?? null;
       const impersonationPrompt = importData.impersonation_prompt ?? null;
@@ -1141,7 +1167,9 @@ class ImportRepository {
         return { success: false, error: "commands.data.import.error_update_failed" };
       }
 
+      if (importData.persona_naming_preferences?.length) voiceNamingPreferences.invalidate(updateResult[0].user_id);
       invalidateUserCache(userDiscId);
+      if (importData.privacy_level !== undefined) voicePrivacyChanged(userDiscId);
 
       let fieldsCount = 2;
       if (impersonationPrompt) fieldsCount++;
@@ -1329,6 +1357,10 @@ class ImportRepository {
         config.speech_design_model_id !== undefined ||
         config.speech_clone_model_id !== undefined ||
         config.transcription_model_id !== undefined ||
+        config.voice_llm_id !== undefined ||
+        config.voice_stt_connection_id !== undefined ||
+        config.voice_tts_connection_id !== undefined ||
+        config.voice_reply_speaker_turns !== undefined ||
         config.voice_transcript_chat_mode !== undefined ||
         config.chatterbox_turbo_enabled !== undefined ||
         config.chatterbox_cfg_weight !== undefined ||
@@ -1348,6 +1380,16 @@ class ImportRepository {
               }),
               ...(config.transcription_model_id !== undefined && {
                 transcription_model_id: config.transcription_model_id,
+              }),
+              ...(config.voice_llm_id !== undefined && { voice_llm_id: config.voice_llm_id }),
+              ...(config.voice_stt_connection_id !== undefined && {
+                voice_stt_connection_id: config.voice_stt_connection_id,
+              }),
+              ...(config.voice_tts_connection_id !== undefined && {
+                voice_tts_connection_id: config.voice_tts_connection_id,
+              }),
+              ...(config.voice_reply_speaker_turns !== undefined && {
+                voice_reply_speaker_turns: config.voice_reply_speaker_turns,
               }),
               ...(config.voice_transcript_chat_mode !== undefined && {
                 voice_transcript_chat_mode: config.voice_transcript_chat_mode,
@@ -1555,6 +1597,7 @@ class ImportRepository {
         for (const memory of plain)
           await insertImportedServerMemory(tx, serverId, insertTomoriId, targetPersonaLineageId, null, memory);
       });
+      voiceLorebookRows.invalidate(serverId);
       return { success: true, itemsImported: { memoriesCount: memories.length } };
     } catch (error) {
       log.error(`Error importing server memories for server ${serverDiscId}:`, error);
@@ -1797,6 +1840,7 @@ class ImportRepository {
         }
       });
 
+      voiceLorebookRows.invalidate(serverId);
       invalidateTomoriStateCache(serverDiscId);
       return {
         success: true,
@@ -1904,6 +1948,7 @@ class ImportRepository {
         }
       });
 
+      voicePersonalMemoryRows.invalidate(userId);
       invalidateUserCache(userDiscId);
       return {
         success: true,

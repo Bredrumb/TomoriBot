@@ -1,7 +1,7 @@
 // Renderers load these files directly because the Alpine prod image installs no system fonts, so fontconfig lookups
 // render every glyph as tofu.
 import { Resvg } from "@resvg/resvg-js";
-import { readFileSync } from "node:fs";
+import { statSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 export const BUNDLED_FONT_NAME = "Noto Sans JP";
@@ -10,6 +10,13 @@ const FONT_BOLD_PATH = resolve("assets/fonts/NotoSansJP-Bold.ttf");
 
 let cachedRegular: Buffer | null = null;
 let cachedBold: Buffer | null = null;
+
+export function hasBundledFonts(): boolean {
+  return [FONT_REGULAR_PATH, FONT_BOLD_PATH].every((path) => {
+    const file = statSync(path, { throwIfNoEntry: false });
+    return file?.isFile() && file.size > 0;
+  });
+}
 
 export function loadBundledFonts(): { regular: Buffer; bold: Buffer } {
   if (!cachedRegular) cachedRegular = readFileSync(FONT_REGULAR_PATH);

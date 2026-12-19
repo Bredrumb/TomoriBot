@@ -47,6 +47,7 @@ import { resetOpenRouterCapabilityCache } from "@/utils/cache/openrouterCapabili
 import { estimateSupporterRequestCost } from "@/modules/supporter-billing/runtime/spendEstimates";
 import { validateOpenRouterSpeechModel } from "@/utils/cache/openrouterSpeechModelCache";
 import { synthesizeOpenRouterSpeech } from "@/providers/openrouter/openrouterSpeech";
+import { speechModelSchema } from "@/types/db/schema";
 import { OpenrouterProvider } from "@/providers/openrouter/openrouterProvider";
 import { findSupporterRequestDeniedError } from "@/modules/supporter-billing/runtime/funding";
 import { getOrFetchOpenRouterVideoModelCapabilities } from "@/utils/cache/openrouterVideoModelCache";
@@ -808,7 +809,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Supporter member-key lifecycle", () => {
       ),
     );
     try {
-      expect(await validateOpenRouterSpeechModel("fish-audio/s2.1-pro")).toBe(true);
+      expect(await validateOpenRouterSpeechModel("fish-audio/s2.1-pro", "clone")).toBe(true);
       const hold = await guard.begin(key.key, () =>
         estimateSupporterRequestCost("/audio/speech", { model: "fish-audio/s2.1-pro", input: "Juno🎵" }),
       );
@@ -819,7 +820,12 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Supporter member-key lifecycle", () => {
       await expect(
         synthesizeOpenRouterSpeech({
           shape: "clone",
-          model: "fish-audio/s2.1-pro",
+          model: speechModelSchema.parse({
+            speech_model_id: 1,
+            provider: "openrouter",
+            codename: "fish-audio/s2.1-pro",
+            voice_mode: "clone",
+          }),
           apiKey: key.key,
           script: "A script that exceeds the remaining allowance",
           reference: Buffer.alloc(0),

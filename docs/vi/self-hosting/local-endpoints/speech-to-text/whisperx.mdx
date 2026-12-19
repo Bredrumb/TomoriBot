@@ -116,6 +116,10 @@ Sau khi lưu kết nối, chọn nó và dùng dropdown model để thêm chính
 
 Dùng `/providers` để đăng ký endpoint và thiết lập model. Sau đó mở `/config` > `Model` > `Chuyển đổi model` để chọn và kích hoạt endpoint đã đăng ký.
 
+Đặt `Gợi ý ngôn ngữ` thành mã model hỗ trợ, ví dụ `ja` cho tiếng Nhật hoặc `en` cho tiếng Anh. Để trống để tự phát hiện. Phiên âm theo lô và streaming dùng cùng gợi ý. Để chuyển giữa các ngôn ngữ cố định, tạo một kết nối có tên cho mỗi gợi ý với cùng URL endpoint và model.
+
+Mở `/config` > `Model` > `Chuyển đổi model` để kích hoạt endpoint. Máy chủ cung cấp phiên âm theo lô và streaming qua cùng đăng ký tương thích OpenAI. Streaming gửi âm thanh trong lúc nói và bỏ qua bước tải tệp, tệp tạm và giải mã FFmpeg cuối đoạn. WhisperX bắt đầu suy luận khi client chốt đoạn, với cùng lượng xử lý model như theo lô.
+
 ## Sử dụng bản chép lời
 
 Sau khi đăng ký, TomoriBot sẽ tự động phiên âm các tệp âm thanh đính kèm ở chế độ nền và đưa văn bản vào ngữ cảnh trò chuyện. Chỉ mở `/config` > `Hành vi` > `Hành vi thông báo` nếu bạn muốn các bản chép lời cũng được đăng hiển thị công khai trong cuộc trò chuyện.

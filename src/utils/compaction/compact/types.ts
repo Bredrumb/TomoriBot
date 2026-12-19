@@ -8,6 +8,7 @@ export type ImageReference = {
 };
 
 export type ConversationContext = {
+  existingSummary?: string;
   conversationText: string;
   imageReferences: ImageReference[];
   userIds: string[];

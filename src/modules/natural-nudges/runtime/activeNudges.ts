@@ -29,7 +29,8 @@ import {
   serverDayStart,
   underdogBoost,
 } from "@/modules/natural-nudges/runtime/meters";
-import { isGenerationFailure, systemContextItem, type AttemptResult } from "@/modules/natural-nudges/runtime/runner";
+import { isGenerationFailure, type AttemptResult } from "@/modules/natural-nudges/runtime/runner";
+import { systemContextItem } from "@/utils/text/context/systemContextItem";
 import { recordActiveNudgeSample, type ActiveNudgeSample } from "@/modules/natural-nudges/runtime/telemetry";
 import {
   ACTIVE_NUDGE_DAILY_CAPS,

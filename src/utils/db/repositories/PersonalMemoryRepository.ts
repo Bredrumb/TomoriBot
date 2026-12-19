@@ -3,6 +3,7 @@ import { MEMORY_DORMANT_DAYS, isMemoryDecayEnabled } from "@/utils/memory/memory
 import { isRagAvailable } from "@/utils/db/ragAvailability";
 import type { ErrorContext, PersonalMemoryRow } from "@/types/db/schema";
 import { personalMemorySchema } from "@/types/db/schema";
+import { voicePersonalMemoryRows } from "@/utils/cache/voiceContextRows";
 import { sql } from "@/utils/db/client";
 import { type MemoryValidationResult, getMemoryLimits, validateMemoryContent } from "@/utils/misc/memoryLimits";
 import { log } from "@/utils/misc/logger";
@@ -18,8 +19,9 @@ class PersonalMemoryRepository implements IRepository<PersonalMemoryExportShape>
     userId: number,
     personaLineageId: number,
     includeGlobalMemories = true,
+    cache?: "voice",
   ): Promise<PersonalMemoryRow[]> {
-    try {
+    const load = async () => {
       const rows =
         includeGlobalMemories && personaLineageId !== 0
           ? await sql`
@@ -51,6 +53,11 @@ class PersonalMemoryRepository implements IRepository<PersonalMemoryExportShape>
       }
 
       return parsedRows;
+    };
+    try {
+      return cache === "voice" && includeGlobalMemories
+        ? await voicePersonalMemoryRows.read(userId, personaLineageId, load)
+        : await load();
     } catch (error) {
       log.error(`Error loading personal memories for user ${userId} and lineage ${personaLineageId}:`, error);
       return [];
@@ -124,16 +131,16 @@ class PersonalMemoryRepository implements IRepository<PersonalMemoryExportShape>
     options?: { manuallyWritten: true },
   ): Promise<boolean> {
     try {
-      return await sql.transaction(async (tx) => {
+      const owner = await sql.transaction(async (tx) => {
         const [previous] =
           await tx`SELECT content FROM personal_memories WHERE personal_memory_id = ${personalMemoryId} FOR UPDATE`;
-        if (!previous) return false;
-        const [updated] = await tx`
+        if (!previous) return null;
+        const [updated] = await tx<Array<{ user_id: number }>>`
         UPDATE personal_memories
         SET content = ${content}, tags = ${sql.array(tags, "TEXT")},
           manually_written = manually_written OR ${options?.manuallyWritten ?? false}, updated_at = NOW()
         WHERE personal_memory_id = ${personalMemoryId}
-        RETURNING personal_memory_id
+        RETURNING user_id
       `;
         if (updated)
           await memoryDecayRepository.deleteVectorsForEdit(
@@ -142,8 +149,10 @@ class PersonalMemoryRepository implements IRepository<PersonalMemoryExportShape>
             previous.content,
             content,
           );
-        return !!updated;
+        return updated?.user_id;
       });
+      if (owner != null) voicePersonalMemoryRows.invalidate(owner);
+      return owner != null;
     } catch (error) {
       log.error(`Error editing personal memory ${personalMemoryId}:`, error);
       return false;
@@ -155,8 +164,9 @@ class PersonalMemoryRepository implements IRepository<PersonalMemoryExportShape>
       const [deleted] = await sql`
         DELETE FROM personal_memories
         WHERE personal_memory_id = ${personalMemoryId}
-        RETURNING personal_memory_id
+        RETURNING user_id
       `;
+      if (deleted) voicePersonalMemoryRows.invalidate(deleted.user_id);
       return !!deleted;
     } catch (error) {
       log.error(`Error removing personal memory ${personalMemoryId}:`, error);
@@ -179,6 +189,7 @@ class PersonalMemoryRepository implements IRepository<PersonalMemoryExportShape>
         )
       RETURNING personal_memory_id, content
     `;
+    if (row) voicePersonalMemoryRows.invalidate(userId);
     return row
       ? {
           personal_memory_id: row.personal_memory_id as number,
@@ -193,7 +204,7 @@ class PersonalMemoryRepository implements IRepository<PersonalMemoryExportShape>
     userId: number,
     personaLineageId: number,
   ): Promise<{ personal_memory_id: number; content: string } | null> {
-    return await sql.transaction(async (tx) => {
+    const updated = await sql.transaction(async (tx) => {
       const [previous] =
         await tx`SELECT content FROM personal_memories WHERE personal_memory_id = ${memoryId} FOR UPDATE`;
       if (!previous) return null;
@@ -222,6 +233,8 @@ class PersonalMemoryRepository implements IRepository<PersonalMemoryExportShape>
           }
         : null;
     });
+    if (updated) voicePersonalMemoryRows.invalidate(userId);
+    return updated;
   }
 
   async addBatch(
@@ -242,6 +255,7 @@ class PersonalMemoryRepository implements IRepository<PersonalMemoryExportShape>
           `;
         }
       });
+      voicePersonalMemoryRows.invalidate(userId);
       return true;
     } catch (error) {
       const context: ErrorContext = {
@@ -301,6 +315,7 @@ class PersonalMemoryRepository implements IRepository<PersonalMemoryExportShape>
         return null;
       }
 
+      voicePersonalMemoryRows.invalidate(userId);
       const validatedMemory = personalMemorySchema.safeParse(insertedMemory);
       if (!validatedMemory.success) {
         const context: ErrorContext = {
@@ -438,6 +453,7 @@ class PersonalMemoryRepository implements IRepository<PersonalMemoryExportShape>
         VALUES (${userId}, ${personaLineageId}, ${content}, ${sql.array(tags, "TEXT")}, false) RETURNING *`;
       return { status: "saved", memory: personalMemorySchema.parse(inserted), evicted };
     });
+    if (result.status === "saved") voicePersonalMemoryRows.invalidate(userId);
     return result;
   }
 }

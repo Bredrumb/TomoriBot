@@ -6,6 +6,11 @@ export default {
       delivery_unconfirmed:
         "Discord 未确认媒体是否已发布。请结束本轮，并在重新生成或发布前检查频道，因为再次尝试可能造成重复。",
     },
+    use_skill: {
+      unavailable: "这次回复无法使用这个服务器技能。",
+      invalid_input: "请检查技能名称，并缩短输入的文本。如果技能需要输入文本，请务必填写。",
+      read_failed: "我没能加载这个服务器技能。",
+    },
     roll_dice: {
       missing_permissions: "机器人需要查看此频道、发送消息和嵌入链接的权限才能发送掷骰结果。",
       disabled: "掷骰功能已禁用。请通过 `/config` > 插件 > 可用工具启用它。",
@@ -18,6 +23,29 @@ export default {
       channel_history_unavailable: "发起请求的用户和我都需要读取目标频道历史消息的权限。",
       private_channel_target: "跨频道工具无法以私密频道或可见性无法验证的频道为目标。请改在那个频道里向我提问。",
       unavailable: `在当前设置、模型能力或 bot 权限下，工具 \`{tool}\` 不可用。`,
+    },
+    relay_to_vc: {
+      unavailable: "我现在无法向该通话传话。",
+      wrong_room: "该频道无法唯一匹配我当前的语音频道。",
+      interrupted: "播放未完成，频道里的人可能听到了部分消息。",
+      attempted: "我已经尝试为此请求传话。",
+    },
+    interact_with_channel: {
+      channel_not_found: "我找不到这个名字的频道。它叫什么？",
+      similar_channels: "有几个频道的名字听起来差不多。你指的是哪一个？",
+      similar_choices: "有几个频道的名字听起来差不多。我找到了 {channels}。你指的是哪一个？",
+      speaker_no_permission: "你没有读取该频道消息的权限。",
+      bot_no_permission: "我没有读取该频道消息的权限。",
+      private_to_call: "只有通话中的所有人都有权访问该频道时，我才能读取其中的消息。",
+      nothing_recent: "我没有找到可以读取的近期消息。",
+      no_cached_channel: "我不确定你上次在哪里发过消息。我应该查看哪个频道？",
+      blocked_channel: "该频道已被禁止用于跨频道请求。",
+      history_unavailable: "我现在无法获取近期消息。",
+      unavailable: "本次通话无法与频道交互。",
+      send_unavailable: "我只能在你和我都能发送消息的公开频道中发消息。",
+      already_attempted: "已尝试为此请求发送频道消息。请先检查结果，再次提出请求。",
+      send_unconfirmed: "Discord未确认消息是否已发送。请先检查频道，再重新发送。",
+      send_failed: "我无法发送消息。",
     },
     sprite_selection: {
       unavailable: "当前人格或本轮无法选择立绘。请省略 sprite 参数。",
@@ -257,6 +285,7 @@ export default {
     intent_packs: {
       deliberate: {
         dice: ["骰子", "掷骰"],
+        skill: ["使用技能", "执行技能"],
         image: ["画一", "画一张", "画个", "生成图", "做图", "来张图", "生成一张", "改图", "修图", "重绘", "图片"],
         video: ["视频", "生成视频", "做个视频", "来段视频", "动图", "短视频", "视频生成", "剪辑"],
         voice: ["语音", "朗读", "念出来", "念一下", "配音", "语音合成", "转写", "语音识别", "说出", "读出来"],

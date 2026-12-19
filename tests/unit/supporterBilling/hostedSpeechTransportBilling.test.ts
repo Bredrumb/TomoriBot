@@ -3,8 +3,15 @@ import { synthesizeOpenRouterSpeech } from "@/providers/openrouter/openrouterSpe
 import { HOSTED_SPEECH_LIMITS, HostedSpeechError } from "@/utils/speech/hostedSpeech";
 import { findOpenRouterLimitError } from "@/providers/openrouter/openrouterLimit";
 import { createSpeechWav } from "../../helpers/speechAudio";
+import { speechModelSchema } from "@/types/db/schema";
 
 const wav = createSpeechWav();
+const fish = speechModelSchema.parse({
+  speech_model_id: 1,
+  provider: "openrouter",
+  codename: "fish-audio/s2.1-pro",
+  voice_mode: "clone",
+});
 let fetchSpy: ReturnType<typeof spyOn<typeof globalThis, "fetch">> | undefined;
 const originalAttributionSetting = process.env.OPENROUTER_APP_ATTRIBUTION_ENABLED;
 const signal = () => AbortSignal.timeout(5_000);
@@ -31,7 +38,7 @@ describe("hosted speech transports", () => {
       stubFetch(async () => Response.json({ error: { message: `PROVIDER_DETAIL_CANARY ${apiKey}` } }, { status }));
       const failure = await synthesizeOpenRouterSpeech({
         shape: "clone",
-        model: "fish-audio/s2.1-pro",
+        model: fish,
         apiKey,
         script: "Hello",
         reference: wav,
@@ -61,7 +68,7 @@ describe("hosted speech transports", () => {
       stubFetch(async () => response);
       const failure = await synthesizeOpenRouterSpeech({
         shape: "clone",
-        model: "fish-audio/s2.1-pro",
+        model: fish,
         apiKey: "synthetic",
         script: "Hello",
         reference: wav,

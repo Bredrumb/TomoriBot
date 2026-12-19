@@ -1,4 +1,5 @@
 import learn from "./commands/learn";
+import voice from "./commands/voice";
 import choices from "./commands/choices";
 import stPreset from "./commands/st-preset";
 import stPresets from "./commands/st-presets";
@@ -45,6 +46,8 @@ import refresh from "./commands/refresh";
 import expressions from "./commands/expressions";
 import matrix from "./commands/matrix";
 import respond from "./commands/respond";
+import skill from "./commands/skill";
+import skills from "./commands/skills";
 import shared from "./commands/shared";
 import nuke from "./commands/nuke";
 import setup from "./commands/setup";
@@ -116,10 +119,13 @@ export default {
     ...expressions,
     ...matrix,
     ...respond,
+    ...skill,
+    ...skills,
     ...shared,
     ...nuke,
     ...setup,
     ...compact,
     ...context,
+    ...voice,
   },
 };

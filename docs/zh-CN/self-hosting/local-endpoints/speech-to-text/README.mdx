@@ -9,11 +9,9 @@ aiGenerated: true
 
 import { CardGrid, LinkCard } from "@astrojs/starlight/components";
 
-在本地转录语音消息和音频附件，以便TomoriBot可以理解聊天中的语音，而无需将录音发送到第三方云API。
+使用本地语音识别引擎转写音频附件和麦克风输入。
 
-TomoriBot将语音转文本视为`transcription`自定义端点功能。当活动转录端点存在时，音频附件在后台转录并添加到对话上下文中。
 
-公开显示语音转写是单独控制的。`/config` > 行为 > 提示行为 > `语音转写` 控制是否将转写文本发到聊天中。关闭时（默认设置），收到的语音转写依然会进入对话上下文。提示可见性设置则单独控制失败提示。
 
 ## 可用发动机
 
@@ -33,10 +31,10 @@ TomoriBot将语音转文本视为`transcription`自定义端点功能。当活�
 3. 选择保存的端点并使用其模型下拉列表添加服务器报告的模型代码。
 4. 打开`/config` > `模型` > 切换型号选择并激活已注册的端点。
 
+转写选择独立于`TTS（语音设计）`和`TTS（声音克隆）`。选择支持你所说语言的模型。如果端点配置了语言提示，TomoriBot会随音频发送该提示；支持情况请查阅引擎指南。
+
 ## 转录流程
 
-当转录端点处于活动状态时，TomoriBot在后台读取支持的音频附件并将转录添加到聊天上下文中。不需要人格分配。
-
-仅当你还希望这些记录在聊天中可见时，才使用`/config` > 引擎 > 通知。
+先用音频附件测试端点，再按照[语音聊天设置](/features/capabilities/media-generation/tts-and-stt/#talk-in-a-voice-channel)使用麦克风。如果`/voice join`报告转写错误，请检查服务器是否就绪以及bot是否能访问注册的URL。Docker或独立托管的bot请参阅[本地端点网络访问](/self-hosting/local-endpoints/proxies-and-remote-access/)。
 
 ElevenLabs用户应在`/providers`中选择`添加新提供方`和`ElevenLabs`； 没有其他转写模型时，该密钥会选择 `scribe_v3`。

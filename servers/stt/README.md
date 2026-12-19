@@ -1,17 +1,22 @@
 # TomoriBot Reference STT Server
 
-`whisperx_server.py` is the Phase 4 reference local STT endpoint. It exposes:
+`whisperx_server.py` is TomoriBot's reference local transcription server.
 
 - `GET /health`
 - `GET /v1/models`
-- `POST /v1/audio/transcriptions`
+- `POST /v1/audio/transcriptions` for batch transcription
+- `GET /v1/realtime?intent=transcription` for streaming over WebSocket
+
+The streaming route accepts up to 120 seconds of 24 kHz mono PCM16 per segment and returns a final
+transcript after each manual commit. Streaming skips the per-request file upload, temporary file,
+and FFmpeg decode. The model starts transcription at commit and runs the same inference as batch.
 
 ## Prerequisites
 
 - **Python 3.10+**: used to create the virtual environment
 - **FFmpeg**: required by WhisperX for audio decoding; install it system-wide
   (e.g. `winget install Gyan.FFmpeg.Shared` on Windows, `brew install ffmpeg` on macOS, or your distro package manager)
-- **CUDA 12.x + drivers** *(optional)*: required for GPU acceleration; without it the server falls back to CPU (significantly slower).
+- **CUDA 12.x + drivers** *(optional)*: required for GPU acceleration. The server uses the CPU without them.
   On Windows, CTranslate2 needs the cuBLAS 12 and cuDNN 12 DLLs (`cublas64_12.dll`) on `PATH`. Without
   them the server logs `GPU found but unusable` at startup and falls back to CPU, or stops at startup
   when `WHISPERX_DEVICE=cuda` is set explicitly.
@@ -67,7 +72,7 @@ text on very short or near-silent clips.
 
 ## Registering in TomoriBot
 
-After the server is running, register it with:
+In TomoriBot, register the server in `/providers`. Batch and streaming use the same registration.
 
 - `capability = transcription`
 - `api_style = openai-compatible-transcription`

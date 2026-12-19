@@ -44,7 +44,9 @@ appearance, and receipt contract.
 
 `StreamingContext.deliveryMode` explicitly identifies `persona` or `user_impersonation` delivery.
 Context construction and generation entry set it from the turn's impersonation flag, including
-manual turns. Every provider copies it through `buildStreamContext()`. A username, avatar, or
+manual turns. A turn that only attributes its transcript to the speaker while replying as itself
+(`replyAsPersona`, set by spoken turns) stays on `persona` delivery. Every provider copies it through
+`buildStreamContext()`. A username, avatar, or
 webhook on a main persona does not imply user impersonation. The same streaming context carries
 the receipt array and terminal delivery state across provider attempts. An unconfirmed Discord POST
 stops the turn before another provider attempt or recovery notice; held drafts are discarded.

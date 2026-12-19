@@ -3,6 +3,8 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it, spyOn } from "bun:test";
 import { forkPointerForAvatarChange } from "@/utils/persona/pointerFork";
 import type { TomoriPresetRow } from "@/types/db/schema";
+import { resolvePresetTtsVoice } from "@/db/seed/catalog/personas";
+import { loadVoiceSamples } from "@/utils/db/repositories/SpeechRepository";
 import { configPersonaOperations } from "@/utils/discord/interactions/configPersonaOperations";
 import {
   configRepository,
@@ -223,6 +225,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Persona — regression", () => {
   it("loadTomoriState and loadAllPersonasForServer read persona config from split tables", async () => {
     try {
       await personaRepository.setContextNote(refs.personaId, "_rt_note_from_setter", 4);
+      expect(await personaRepository.setLiveVoiceName(refs.personaId, "Kore")).toBe(true);
       await personaRepository.setVoiceConfig(refs.personaId, {
         speech_voice_sample_id: null,
         speech_voice_id: "_rt_voice_from_setter",
@@ -286,6 +289,12 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Persona — regression", () => {
       const personas = await personaRepository.loadAllForServer(FIXTURE_IDS.serverDiscId);
       const loaded = personas.find((persona) => persona.persona_id === refs.personaId);
       expect(loaded?.context_note).toBe("_rt_note_from_split");
+      expect(loaded?.gemini_live_voice_name).toBe("Kore");
+      expect(state?.gemini_live_voice_name).toBe("Kore");
+      expect(await personaRepository.setLiveVoiceName(refs.personaId, null)).toBe(true);
+      const cleared = await personaRepository.loadState(FIXTURE_IDS.serverDiscId);
+      expect(cleared?.gemini_live_voice_name).toBeNull();
+      expect(cleared?.speech_voice_id).toBe(loaded?.speech_voice_id);
       expect(loaded?.speech_voice_id).toBe("_rt_voice_from_split");
       expect(loaded?.physical_appearance_tags).toEqual(["_rt_tag_from_split"]);
       expect(loaded?.nai_attg_author).toBe("_rt_author_from_split");
@@ -1015,6 +1024,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Persona — regression", () => {
         trigger_words: ["juno"],
         naming_config: naming,
         attribute_list: ["_rt_custom_trigger_attr"],
+        voice_source_priority: "clone",
       });
     } finally {
       if (alterPersonaId !== null) await testSql`DELETE FROM personas WHERE persona_id = ${alterPersonaId}`;
@@ -1090,6 +1100,148 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Persona — regression", () => {
         await testSql`DELETE FROM personas WHERE server_id = ${refs.serverId} AND persona_nickname = ${alterName}`;
       }
       await testSql`DELETE FROM persona_presets WHERE persona_preset_name = ${presetName}`;
+    }
+  });
+
+  it("seeds Live voices by persona and language and leaves unassigned voices null", async () => {
+    const voices = await testSql<{ preset: string; voice: string | null }[]>`
+      SELECT preset_lineage_id || ':' || preset_language AS preset, preset_gemini_live_voice_name AS voice
+      FROM persona_presets WHERE preset_lineage_id IS NOT NULL`;
+    expect(Object.fromEntries(voices.map(({ preset, voice }) => [preset, voice]))).toMatchObject({
+      "4:en-US": "zephyr",
+      "716:en-US": "leda",
+      "1770:en-US": "aoede",
+      "3585:en-US": "achernar",
+      "3585:ja": "ja-jp-commercial-3",
+      "50:en-US": "sulafat",
+      "666:en-US": "fr-fr-assistant-12",
+      "256:ja": null,
+    });
+  });
+
+  it("pointer personas resolve preset_gemini_live_voice_name live, freeze on materialize, and restore on resync", async () => {
+    const presetLineageId = 909_004;
+    const presetName = "_rt_live_voice_pointer_preset";
+    const alterName = `_rt_live_voice_pointer_alter_${Date.now()}`;
+    let alterPersonaId: number | null = null;
+
+    const loadLiveVoice = async () => {
+      const personas = await personaRepository.loadAllForServer(FIXTURE_IDS.serverDiscId);
+      return personas.find((item) => item.persona_id === alterPersonaId)?.gemini_live_voice_name ?? null;
+    };
+    const setPresetVoice = (voice: string | null) => testSql`
+      UPDATE persona_presets SET preset_gemini_live_voice_name = ${voice}
+      WHERE persona_preset_name = ${presetName}
+    `;
+
+    try {
+      const [preset] = await testSql<TomoriPresetRow[]>`
+        INSERT INTO persona_presets (
+          persona_preset_name, persona_preset_desc, preset_lineage_id, preset_language, preset_gemini_live_voice_name
+        )
+        VALUES (${presetName}, '_rt_live_voice_prompt', ${presetLineageId}, 'en-US', 'ja-jp-commercial-3')
+        ON CONFLICT (persona_preset_name) DO UPDATE SET
+          preset_lineage_id = EXCLUDED.preset_lineage_id,
+          preset_gemini_live_voice_name = EXCLUDED.preset_gemini_live_voice_name
+        RETURNING *
+      `;
+      const alter = await personaRepository.createPresetPointerAlterPersona({
+        serverId: refs.serverId,
+        nickname: alterName,
+        preset,
+        personaLineageId: presetLineageId,
+      });
+      alterPersonaId = alter?.persona_id ?? null;
+      if (alterPersonaId === null) throw new Error("Expected pointer alter persona to exist.");
+      expect(await loadLiveVoice()).toBe("ja-jp-commercial-3");
+
+      await setPresetVoice("ko-kr-commercial-9");
+      expect(await loadLiveVoice()).toBe("ko-kr-commercial-9");
+
+      expect(await personaRepository.materializeIfPointer(alterPersonaId)).toBe(true);
+      await setPresetVoice("fr-fr-assistant-12");
+      expect(await loadLiveVoice()).toBe("ko-kr-commercial-9");
+
+      expect(await personaRepository.setLiveVoiceName(alterPersonaId, null)).toBe(true);
+      expect(await loadLiveVoice()).toBeNull();
+
+      expect(await personaRepository.setLiveVoiceName(alterPersonaId, "kore")).toBe(true);
+      expect(await loadLiveVoice()).toBe("kore");
+
+      const [currentPreset] = await testSql<TomoriPresetRow[]>`
+        SELECT * FROM persona_presets WHERE persona_preset_name = ${presetName}
+      `;
+      await personaRepository.applyPresetPointerToPersona({
+        personaId: alterPersonaId,
+        nickname: alterName,
+        preset: currentPreset,
+      });
+      expect(await loadLiveVoice()).toBe("fr-fr-assistant-12");
+    } finally {
+      if (alterPersonaId !== null) {
+        await testSql`DELETE FROM personas WHERE persona_id = ${alterPersonaId}`;
+      } else {
+        await testSql`DELETE FROM personas WHERE server_id = ${refs.serverId} AND persona_nickname = ${alterName}`;
+      }
+      await testSql`DELETE FROM persona_presets WHERE persona_preset_name = ${presetName}`;
+    }
+  });
+
+  it("shares preset voices for the main persona and keeps the reference through custom designs and resync", async () => {
+    const presets = await testSql<TomoriPresetRow[]>`
+      SELECT * FROM persona_presets WHERE preset_lineage_id = 3585 AND preset_language IN ('ja', 'en-US')
+    `;
+    const japanese = presets.find((preset) => preset.preset_language === "ja");
+    const english = presets.find((preset) => preset.preset_language === "en-US");
+    const japaneseVoice = resolvePresetTtsVoice(3585, "ja");
+    const englishVoice = resolvePresetTtsVoice(3585, "en-US");
+    if (!japanese || !english || !japaneseVoice || !englishVoice) throw new Error("Missing Lilya presets");
+    const originalSamples = await loadVoiceSamples(refs.serverId);
+    const pointTo = (preset: TomoriPresetRow) =>
+      personaRepository.applyPresetPointerToPersona({
+        personaId: refs.personaId,
+        nickname: preset.persona_preset_name,
+        preset,
+        personaLineageId: refs.personaLineageId,
+      });
+    const loadMain = () => personaRepository.loadState(FIXTURE_IDS.serverDiscId);
+    try {
+      expect(await pointTo(japanese)).not.toBeNull();
+      expect(await loadMain()).toMatchObject({
+        is_pointer: true,
+        speech_voice_sample_id: null,
+        speech_voice_design_prompt: japaneseVoice.designPrompt,
+        speech_voice_preset_reference: japaneseVoice.reference,
+      });
+
+      const custom = {
+        speech_voice_sample_id: null,
+        speech_voice_id: null,
+        speech_voice_name: null,
+        speech_voice_design_prompt: "Measured, warm and clear",
+        voice_source_priority: "design" as const,
+      };
+      expect(await personaRepository.setVoiceConfig(refs.personaId, custom)).toBe(true);
+      expect(await loadMain()).toMatchObject({
+        is_pointer: false,
+        speech_voice_design_prompt: custom.speech_voice_design_prompt,
+        speech_voice_preset_reference: japaneseVoice.reference,
+      });
+      expect(
+        await personaRepository.setVoiceConfig(refs.personaId, { ...custom, speech_voice_design_prompt: null }),
+      ).toBe(true);
+      expect((await loadMain())?.speech_voice_design_prompt).toBe(japaneseVoice.designPrompt);
+
+      expect(await pointTo(english)).not.toBeNull();
+      expect(await loadMain()).toMatchObject({
+        is_pointer: true,
+        speech_voice_design_prompt: englishVoice.designPrompt,
+        speech_voice_preset_reference: englishVoice.reference,
+      });
+      expect(await loadVoiceSamples(refs.serverId)).toEqual(originalSamples);
+    } finally {
+      await testSql`DELETE FROM persona_sprites WHERE persona_id = ${refs.personaId}`;
+      await insertFixtures(testSql);
     }
   });
 

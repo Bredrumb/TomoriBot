@@ -3,46 +3,67 @@ title: "Prompt Snapshot"
 aiGenerated: true
 ---
 
-The prompt snapshot subsystem reconstructs a prompt for the current channel history, persona, and configuration. It includes system instructions and request parameters, but does not capture an earlier generation request. It powers two surfaces sharing a single assembler (`assemblePromptInspection()`):
+`assemblePromptInspection()` reconstructs the prompt for a manual text reply using the current channel
+history, persona and settings. It powers three commands.
 
-- `/tool prompt snapshot`: Exports the reconstructed prompt and sampling parameters to a file.
-- `/context`: Visualizes context window consumption in an interactive usage grid with snapshot export buttons.
+- `/tool prompt snapshot` exports the reconstructed prompt and sampling parameters.
+- `/context` shows context usage and offers snapshot downloads.
+- `/tool estimate cost` counts the prompt and available tool schemas for the main persona.
 
 ## Permission model and privacy
 
-Prompt inspection separates aggregate token measurements from raw prompt content:
+Snapshot downloads and `/context` require a server. Any server member can see token counts and
+segment proportions in `/context`. Downloads contain server prompts and participant memories, so
+`canViewPromptText()` in `src/utils/text/promptInspection/delivery.ts` requires `ManageGuild` or the
+`prompt_snapshot_enabled` member permission.
 
-- **Guild-only execution**: Both commands require server context and cannot execute in direct messages.
-- **Access tiers**: The `/context` panel shows token counts and segment proportions, open to all server members. Prompt text (the snapshot file and `/context` download buttons) contains server prompts and participant memories, so access requires the `ManageGuild` permission or the `prompt_snapshot_enabled` member permission setting (`canViewPromptText()` in `src/utils/text/promptInspection/delivery.ts`).
-- **Privacy filters**: Messages from users configured with `FULL` privacy levels are excluded from the fetched message history, matching live chat execution.
+Cost estimates also work in DMs, where the invoker's Discord ID identifies the configuration.
+They never return prompt text.
+
+The shared author filter excludes messages from users with Full privacy, server-blacklisted users
+and users the persona has blocked. It also excludes their linked proxy posts. A persona block can
+leave a notice with the member's display name.
 
 ## Faithfulness to runtime execution
 
-Prompt assembly mirrors the production `messageCreate → tomoriChat` pipeline through `assemblePromptInspection()` in `src/utils/text/promptInspection/assemble.ts`:
+The invoker supplies the name, personal provider, tool settings and short-term memory for the turn.
+The latest visible message supplies the tool trigger. Inspection reconstructs what the persona
+would see now. It cannot recover a previous request.
 
-- **Context construction**: Invokes `buildContext()` to assemble instructions, server memories, conditioning logs, SillyTavern preset reordering, and depth-injected `/context-note` content.
-- **Layout**: uses the shared registry's system routing and positional inserts, including the tail
-  slot after native or preset assembly.
-- **Participant discovery**: Calls `prepareParticipantContext()`, matching live chat profiles, synthetic identity mappings, and attribution logic.
-- **Message boundary processing**: Respects conversation resets (`sliceMessagesAtResetMarker()`), link previews, stickers, and system-produced notice blocks (`extractNoticeTextFromComponents`).
-- **History truncation**: Uses `resolveContextBudget()` for ordinary providers. NovelAI selects, renders, and fits its native context through the same preparation function as generation.
-- **UI exclusion**: Diagnostic embeds and internal debug notices are omitted because they represent interface elements rather than model prompt input.
-- **Hidden agendas**: A Natural Nudges agenda renders above its opener only when the answering persona owns it and it is that persona's newest one in history, as in live context building, so the snapshot shows what that persona sees.
+Live chat and inspection use `historySimplifier.ts` for reset boundaries, reply targets, forwarded
+messages, reactions, speaker names, date changes, media and system notices. Both restore saved
+generation prompts and persona speech. Self-debug notices follow the persona's setting. A Natural
+Nudges agenda appears only for the answering persona's newest opener.
 
-Inspection fetches raw history independently, then uses the live channel's history anchor after
-reset slicing. This read does not create, advance, invalidate, or renew the anchor. Budget
-truncation shares the live stride rule and preserves the tail-slot facts and their prefix boundary.
+Both paths resolve the planned model and Deliberate Tool Mode scope before `buildContext()`. They
+share participant resolution, channel notes, roleplay restrictions, prompt layout, manual
+continuation and server prefill. For ordinary providers, media resolution precedes history
+truncation, which reserves room for the prefill or trailing directive. NovelAI uses its native fitter.
 
-Inspection uses cached model limits and subscription facts, so opening a snapshot does not send authenticated provider lookups or renew credential activity. A cold NovelAI subscription cache makes fitted inspection unavailable until a normal request populates it. Both commands and the snapshot buttons explain this when fitting is unavailable.
+Inspection has no active generation or voice call.
+
+- It fetches a fresh Discord window and reads the channel anchor without changing it. It uses cached
+  voice transcripts only. It omits voice-call history, spoken instructions and relay tools.
+- It reads reunion information without claiming a greeting or recording presence. It peeks at
+  existing text lookup results without advancing their lifetime or creating a channel entry.
+- It has no queue, regeneration anchor, borrowed trigger, reminder, conditioning interaction,
+  co-responder list, manual system override or retry state. It does not simulate tool-loop restarts,
+  fallback models, retry trimming or key rotation.
+
+Inspection uses cached model limits and subscription facts. Opening a snapshot does not renew
+credential activity or fetch authenticated model limits. A cold NovelAI subscription cache makes
+fitted inspection unavailable until a normal request populates it. The snapshot and context commands
+explain when fitting is unavailable.
+Cost estimates skip subscription fitting for NovelAI because it has no usage charge. For metered
+providers the cost command verifies the model and provider against the counting credential.
+Both provider probes and character estimates use the assembled tool schemas.
 
 NovelAI inspection uses native context captured before preset reassembly, the resolved personal or
 server credential, and the saved response prefill. It runs the provider's allowlist, renderer, and
 exact fitter without selecting a rotation key. Both formats include the final flat prompt and a
 report of included, excluded, and trimmed identities, before and after input counts, the window, and
 the requested and fitted output caps.
-A snapshot reconstructs that credential's current request; it cannot reproduce a previous rotated
-request. Credential identities are omitted from both formats. Missing credentials or required
-tokenizer assets fail inspection instead of producing an approximate request.
+Both formats omit credential identities. Missing credentials or tokenizer assets prevent inspection.
 
 GLM and Xialong JSON exports use `prompt` with completion parameters; Kayra and Erato use `input`
 with native `parameters`. The `fitting` report accompanies each request. Its section identities
@@ -89,6 +110,10 @@ Exports include provider sampling parameters constructed by `buildRequestConfig(
 - Includes provider-specific thinking configurations (such as Anthropic adaptive thinking or Gemini thinking budgets).
 - Notes explicitly disabled parameters (`disabled_params`) and tool availability.
 
+Request configuration is reconstructed separately from streaming. NVIDIA thinking settings use the
+live builder. Provider-specific transport flags, Z.ai sampling normalization and custom endpoint
+options can differ. A provider without a registered tool adapter uses the OpenRouter schema format.
+
 ### Delivery
 
 `deliverPromptSnapshot()` answers on the deferred ephemeral reply rather than by DM, because a snapshot is a one-time debugging view and not a backup. It sends a Components V2 card: Discord draws plain attachments above embeds, so the file is a File component placed after the text, which keeps it at the bottom. The card ends with a warning not to share the file, since it can contain memories and chat text.
@@ -111,6 +136,7 @@ The `/context` command renders a 10x20 emoji grid where each cell represents 0.5
 ## Source pointers
 
 - `src/commands/tool/prompt/snapshot.ts`: Snapshot export command.
+- `src/commands/tool/estimate/cost.ts` supplies the counting transports and pricing.
 - `src/commands/context.ts`: Context usage command.
 - `src/utils/text/promptInspection/assemble.ts`: Shared prompt inspection assembly (`assemblePromptInspection`).
 - `src/utils/text/promptInspection/delivery.ts`: Permission validation (`canViewPromptText`) and file delivery.

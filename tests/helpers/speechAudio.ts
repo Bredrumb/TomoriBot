@@ -20,10 +20,10 @@ export function createSpeechWav(durationSeconds = 0.2): Buffer {
   return audio;
 }
 
-export async function createSpeechMp3(): Promise<Buffer> {
+export async function createSpeechMp3(durationSeconds?: number): Promise<Buffer> {
   if (!ffmpegPath) throw new Error("Missing bundled audio converter");
   const proc = Bun.spawn([ffmpegPath, "-hide_banner", "-loglevel", "error", "-i", "pipe:0", "-f", "mp3", "pipe:1"], {
-    stdin: new Blob([new Uint8Array(createSpeechWav())]),
+    stdin: new Blob([new Uint8Array(createSpeechWav(durationSeconds))]),
     stdout: "pipe",
     stderr: "pipe",
   });

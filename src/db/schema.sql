@@ -86,6 +86,16 @@ BEFORE UPDATE ON servers
 FOR EACH ROW
 EXECUTE FUNCTION update_timestamp();
 
+CREATE TABLE IF NOT EXISTS server_skills (
+  skill_id SERIAL PRIMARY KEY,
+  server_id INT NOT NULL REFERENCES servers(server_id) ON DELETE CASCADE,
+  name TEXT NOT NULL CHECK (char_length(name) BETWEEN 1 AND 64),
+  name_key TEXT NOT NULL,
+  purpose TEXT NOT NULL DEFAULT '' CHECK (char_length(purpose) <= 160),
+  prompt TEXT NOT NULL CHECK (char_length(prompt) BETWEEN 1 AND 2000),
+  UNIQUE (server_id, name_key)
+);
+
 CREATE TABLE IF NOT EXISTS personas (
   persona_id SERIAL PRIMARY KEY,
   server_id INT NOT NULL,
@@ -591,6 +601,7 @@ CREATE TABLE IF NOT EXISTS persona_presets (
   preset_sample_dialogues_in TEXT[] DEFAULT '{}', -- Array index is the soft id of each sample dialogue pair.
   preset_sample_dialogues_out TEXT[] DEFAULT '{}',
   preset_language TEXT NOT NULL,
+  preset_gemini_live_voice_name TEXT,
   preset_trigger_words TEXT[] DEFAULT '{}',
   preset_naming_config JSONB NOT NULL DEFAULT '{"prefixes":{},"suffixes":{},"addressTerms":{}}'::JSONB,
   is_nsfw BOOLEAN NOT NULL DEFAULT false,
@@ -609,6 +620,7 @@ SELECT add_column_if_not_exists('persona_presets', 'preset_attribute_public_flag
 SELECT add_column_if_not_exists('persona_presets', 'preset_avatar_shared_url', 'TEXT');
 SELECT add_column_if_not_exists('persona_presets', 'preset_avatar_hash', 'TEXT');
 SELECT add_column_if_not_exists('persona_presets', 'preset_char_ref_shared_url', 'TEXT');
+SELECT add_column_if_not_exists('persona_presets', 'preset_gemini_live_voice_name', 'TEXT');
 SELECT add_column_if_not_exists('persona_presets', 'preset_naming_config', 'JSONB', '''{"prefixes":{},"suffixes":{},"addressTerms":{}}''::JSONB', 'NOT NULL');
 -- Hidden from `/persona default`, which only `/nsfw persona default` lists.
 SELECT add_column_if_not_exists('persona_presets', 'is_nsfw', 'BOOLEAN', 'false', 'NOT NULL');
@@ -1547,6 +1559,29 @@ CREATE INDEX IF NOT EXISTS idx_reminders_effective_due_time
 -- Reminder writes set updated_at explicitly, so this table does not need a general update trigger.
 DROP TRIGGER IF EXISTS update_reminders_timestamp ON reminders;
 
+CREATE TABLE IF NOT EXISTS voice_reminder_check_ups (
+  check_up_id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  reminder_id INT NOT NULL,
+  reminder_time TIMESTAMP WITH TIME ZONE NOT NULL,
+  server_id INT NOT NULL REFERENCES servers(server_id) ON DELETE CASCADE,
+  owner_id UUID NOT NULL,
+  channel_disc_id TEXT NOT NULL,
+  user_discord_id TEXT NOT NULL,
+  user_nickname TEXT NOT NULL,
+  reminder_purpose TEXT NOT NULL,
+  created_by_user_id INT REFERENCES users(user_id) ON DELETE SET NULL,
+  next_attempt_at TIMESTAMP WITH TIME ZONE,
+  delivery_retry_count INT NOT NULL DEFAULT 0,
+  UNIQUE (reminder_id, reminder_time)
+);
+
+CREATE INDEX IF NOT EXISTS idx_voice_reminder_check_ups_server_id
+  ON voice_reminder_check_ups (server_id);
+CREATE INDEX IF NOT EXISTS idx_voice_reminder_check_ups_creator
+  ON voice_reminder_check_ups (created_by_user_id);
+CREATE INDEX IF NOT EXISTS idx_voice_reminder_check_ups_recipient
+  ON voice_reminder_check_ups (user_discord_id);
+
 SELECT drop_column_if_exists('users', 'tomocoins_held');
 SELECT drop_column_if_exists('users', 'tomocoins_deposited');
 
@@ -2276,18 +2311,25 @@ CREATE TABLE IF NOT EXISTS speech_models (
   provider TEXT NOT NULL CHECK (provider IN ('google', 'openrouter', 'vertex', 'elevenlabs')),
   codename TEXT NOT NULL,
   voice_mode TEXT NOT NULL CHECK (voice_mode IN ('design', 'clone', 'auto')),
+  script_markup TEXT CHECK (script_markup IN ('plain', 'bracket-tags')),
   descriptions JSONB,
   is_default BOOLEAN NOT NULL DEFAULT false,
   is_deprecated BOOLEAN NOT NULL DEFAULT false,
   is_scoped_registration BOOLEAN NOT NULL DEFAULT false,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  UNIQUE (provider, codename),
   CONSTRAINT speech_models_provider_mode CHECK (
     (provider = 'openrouter' AND voice_mode IN ('design', 'clone')) OR (provider = 'elevenlabs' AND voice_mode = 'clone')
       OR (provider IN ('google', 'vertex') AND voice_mode = 'design')
   )
 );
+
+SELECT add_column_if_not_exists('speech_models', 'script_markup', 'TEXT', NULL, 'CHECK (script_markup IN (''plain'', ''bracket-tags''))');
+ALTER TABLE speech_models DROP CONSTRAINT IF EXISTS speech_models_provider_codename_key;
+CREATE UNIQUE INDEX IF NOT EXISTS speech_models_seeded_codename
+  ON speech_models (provider, codename) WHERE NOT is_scoped_registration;
+CREATE UNIQUE INDEX IF NOT EXISTS speech_models_scoped_shape
+  ON speech_models (provider, codename, voice_mode, COALESCE(script_markup, 'plain')) WHERE is_scoped_registration;
 
 -- The model seed runs before numbered migrations, so provider checks without ElevenLabs must be replaced here or its catalogue rows fail to seed.
 DO $$
@@ -2772,7 +2814,11 @@ CREATE TABLE IF NOT EXISTS server_speech_configs (
   server_id                  INT     PRIMARY KEY REFERENCES servers(server_id) ON DELETE CASCADE,
   speech_design_endpoint_id INT REFERENCES custom_endpoints(custom_endpoint_id) ON DELETE SET NULL,
   speech_clone_endpoint_id INT REFERENCES custom_endpoints(custom_endpoint_id) ON DELETE SET NULL,
+  voice_llm_id INT REFERENCES llms(llm_id) ON DELETE SET NULL,
+  voice_stt_connection_id INT REFERENCES custom_endpoint_connections(connection_id) ON DELETE SET NULL,
+  voice_tts_connection_id INT REFERENCES custom_endpoint_connections(connection_id) ON DELETE SET NULL,
   voice_transcript_chat_mode BOOLEAN NOT NULL DEFAULT false,
+  voice_reply_speaker_turns  INT     NOT NULL DEFAULT 6,
   chatterbox_turbo_enabled   BOOLEAN NOT NULL DEFAULT true,
   chatterbox_cfg_weight      REAL    NOT NULL DEFAULT 0.5,
   chatterbox_exaggeration    REAL    NOT NULL DEFAULT 0.5,
@@ -2783,6 +2829,11 @@ CREATE TABLE IF NOT EXISTS server_speech_configs (
 SELECT add_column_if_not_exists('server_speech_configs', 'speech_design_endpoint_id', 'INT REFERENCES custom_endpoints(custom_endpoint_id) ON DELETE SET NULL');
 SELECT add_column_if_not_exists('server_speech_configs', 'speech_clone_endpoint_id', 'INT REFERENCES custom_endpoints(custom_endpoint_id) ON DELETE SET NULL');
 ALTER TABLE server_speech_configs ALTER COLUMN voice_transcript_chat_mode SET DEFAULT false;
+
+SELECT add_column_if_not_exists('server_speech_configs', 'voice_llm_id', 'INT REFERENCES llms(llm_id) ON DELETE SET NULL');
+SELECT add_column_if_not_exists('server_speech_configs', 'voice_stt_connection_id', 'INT REFERENCES custom_endpoint_connections(connection_id) ON DELETE SET NULL');
+SELECT add_column_if_not_exists('server_speech_configs', 'voice_tts_connection_id', 'INT REFERENCES custom_endpoint_connections(connection_id) ON DELETE SET NULL');
+SELECT add_column_if_not_exists('server_speech_configs', 'voice_reply_speaker_turns', 'INT', '6');
 
 DROP TRIGGER IF EXISTS update_server_speech_configs_timestamp ON server_speech_configs;
 CREATE TRIGGER update_server_speech_configs_timestamp
@@ -2878,13 +2929,20 @@ CREATE TABLE IF NOT EXISTS persona_voice_configs (
   speech_voice_sample_id    INT REFERENCES voice_samples(sample_id) ON DELETE SET NULL,
   speech_voice_id           TEXT,
   speech_voice_name         TEXT,
+  gemini_live_voice_name    TEXT,
   speech_voice_design_prompt TEXT,
-  voice_source_priority TEXT NOT NULL DEFAULT 'design' CHECK (voice_source_priority IN ('design', 'clone')),
+  inherited_voice_design_prompt TEXT,
+  keep_preset_voice_reference BOOLEAN NOT NULL DEFAULT false,
+  voice_source_priority TEXT NOT NULL DEFAULT 'clone' CHECK (voice_source_priority IN ('design', 'clone')),
   created_at                TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at                TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
-SELECT add_column_if_not_exists('persona_voice_configs', 'voice_source_priority', 'TEXT NOT NULL CHECK (voice_source_priority IN (''design'', ''clone''))', '''design''');
+SELECT add_column_if_not_exists('persona_voice_configs', 'gemini_live_voice_name', 'TEXT', NULL);
+SELECT add_column_if_not_exists('persona_voice_configs', 'inherited_voice_design_prompt', 'TEXT', NULL);
+SELECT add_column_if_not_exists('persona_voice_configs', 'keep_preset_voice_reference', 'BOOLEAN NOT NULL', 'false');
+SELECT add_column_if_not_exists('persona_voice_configs', 'voice_source_priority', 'TEXT NOT NULL CHECK (voice_source_priority IN (''design'', ''clone''))', '''clone''');
+ALTER TABLE persona_voice_configs ALTER COLUMN voice_source_priority SET DEFAULT 'clone';
 
 DROP TRIGGER IF EXISTS update_persona_voice_configs_timestamp ON persona_voice_configs;
 CREATE TRIGGER update_persona_voice_configs_timestamp
@@ -3702,7 +3760,9 @@ CREATE TRIGGER revise_speech_credentials BEFORE UPDATE ON user_saved_provider_co
 
 CREATE OR REPLACE FUNCTION retire_persona_speech_bindings() RETURNS TRIGGER AS $$
 BEGIN
-  IF TG_OP = 'DELETE' OR NEW.speech_voice_design_prompt IS DISTINCT FROM OLD.speech_voice_design_prompt THEN
+  IF TG_OP = 'DELETE' OR
+    COALESCE(NEW.speech_voice_design_prompt, NEW.inherited_voice_design_prompt) IS DISTINCT FROM
+    COALESCE(OLD.speech_voice_design_prompt, OLD.inherited_voice_design_prompt) THEN
     UPDATE speech_voice_bindings SET pending_delete = true WHERE persona_id = OLD.persona_id
       AND EXISTS (SELECT 1 FROM personas WHERE persona_id = OLD.persona_id);
   END IF;
@@ -3710,7 +3770,7 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 DROP TRIGGER IF EXISTS retire_persona_speech_bindings ON persona_voice_configs;
-CREATE TRIGGER retire_persona_speech_bindings AFTER UPDATE OF speech_voice_design_prompt OR DELETE ON persona_voice_configs
+CREATE TRIGGER retire_persona_speech_bindings AFTER UPDATE OF speech_voice_design_prompt, inherited_voice_design_prompt OR DELETE ON persona_voice_configs
   FOR EACH ROW EXECUTE FUNCTION retire_persona_speech_bindings();
 
 CREATE OR REPLACE FUNCTION clear_hosted_speech_registration() RETURNS TRIGGER AS $$
@@ -3737,6 +3797,27 @@ $$ LANGUAGE plpgsql;
 DROP TRIGGER IF EXISTS clear_hosted_speech_registration ON scoped_model_registrations;
 CREATE TRIGGER clear_hosted_speech_registration AFTER DELETE ON scoped_model_registrations
   FOR EACH ROW EXECUTE FUNCTION clear_hosted_speech_registration();
+
+CREATE OR REPLACE FUNCTION delete_orphaned_speech_model(model_id INT) RETURNS VOID AS $$
+BEGIN
+  PERFORM 1 FROM speech_models
+    WHERE speech_model_id = model_id AND provider = 'openrouter' AND is_scoped_registration FOR UPDATE;
+  IF FOUND THEN
+    DELETE FROM speech_models WHERE speech_model_id = model_id
+      AND NOT EXISTS (SELECT 1 FROM scoped_model_registrations WHERE speech_model_id = model_id);
+  END IF;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE OR REPLACE FUNCTION retire_scoped_speech_model() RETURNS TRIGGER AS $$
+BEGIN
+  PERFORM delete_orphaned_speech_model(OLD.speech_model_id);
+  RETURN OLD;
+END;
+$$ LANGUAGE plpgsql;
+DROP TRIGGER IF EXISTS retire_scoped_speech_model ON scoped_model_registrations;
+CREATE TRIGGER retire_scoped_speech_model AFTER DELETE ON scoped_model_registrations
+  FOR EACH ROW WHEN (OLD.speech_model_id IS NOT NULL) EXECUTE FUNCTION retire_scoped_speech_model();
 
 CREATE OR REPLACE FUNCTION validate_speech_voice_binding() RETURNS TRIGGER AS $$
 BEGIN

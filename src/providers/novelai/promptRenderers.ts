@@ -37,7 +37,10 @@ function collectChatTurns(contextItems: StructuredContextItem[]) {
       else turns.push({ role: "system", content, item });
     } else if (
       (item.role === "user" || item.role === "model") &&
-      (item.metadataTag === ContextItemTag.DIALOGUE_SAMPLE || item.metadataTag === ContextItemTag.DIALOGUE_HISTORY)
+      (item.metadataTag === ContextItemTag.DIALOGUE_SAMPLE ||
+        item.metadataTag === ContextItemTag.KNOWLEDGE_TOOL_RESULTS ||
+        item.metadataTag === ContextItemTag.DIALOGUE_HISTORY ||
+        item.metadataTag === ContextItemTag.SPOKEN_REPLY_INSTRUCTION)
     ) {
       turns.push({ role: item.role, content, item });
     }
@@ -105,7 +108,12 @@ export function assembleNovelAIPrompt(
     const isDialogue =
       (item.role === "user" || item.role === "model") &&
       (item.metadataTag === ContextItemTag.DIALOGUE_SAMPLE || item.metadataTag === ContextItemTag.DIALOGUE_HISTORY);
-    if (isDialogue || isActivatedLore(item)) {
+    if (
+      isDialogue ||
+      isActivatedLore(item) ||
+      item.metadataTag === ContextItemTag.SPOKEN_REPLY_INSTRUCTION ||
+      item.metadataTag === ContextItemTag.KNOWLEDGE_TOOL_RESULTS
+    ) {
       if (!dialogueBlocks.length || (isDialogue && dialogueTag && dialogueTag !== item.metadataTag)) {
         dialogueBlocks.push([]);
       }

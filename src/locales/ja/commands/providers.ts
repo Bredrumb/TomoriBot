@@ -47,7 +47,7 @@ export default {
     model_price_image_tokens: `100万画像トークンあたり{price}`,
     model_price_per_video_second: `動画1秒あたり{price}`,
     model_price_video_tokens: `100万動画トークンあたり{price}`,
-    model_price_characters: `100万文字あたり{price}`,
+    model_price_bytes: `100万UTF-8バイトあたり{price}`,
     model_price_per_audio_second: `音声1秒あたり{price}`,
     model_default_label: `{model}（デフォルト）`,
     entry_no_models: `ここにはまだモデルが登録されていません。`,
@@ -115,7 +115,7 @@ export default {
     write_failed: `プロバイダーを保存または有効化できませんでした。もう一度お試しください。`,
     add_endpoint_modal_title: `カスタムエンドポイントを追加`,
     endpoint_label_label: `エンドポイントのラベル`,
-    endpoint_label_description: `メニューやモデルグループに表示される名前です。サービスには送信されません。`,
+    endpoint_label_description: `モデルメニューと音声レポートに表示される名前です。関連する登録をまとめるには同じラベルを使ってください。`,
     endpoint_label_placeholder: `例: ollama、koboldcpp、vllm、comfyui`,
     endpoint_url_label: `エンドポイントURL`,
     endpoint_url_description: `バージョンやゲートウェイの接頭辞を含むベースURL。選択したプロトコルに応じてリクエストパスが付加されます。`,
@@ -247,6 +247,25 @@ export default {
       inpaint: `インペインティング`,
       negative_prompt: `ネガティブプロンプト`,
     },
+    speech_mode_label: "音声ソース",
+    speech_mode_description:
+      "モデルに合った声の指定方法を選んでください。セリフだけを受け付けるモデルは、声の説明まで読み上げることがあります。",
+    speech_modes: {
+      clone: "ボイスクローン",
+      design: "ボイスデザイン",
+    },
+    speech_mode_descriptions: {
+      clone: "セリフと一緒に、参照音声とその書き起こしを送信します。",
+      design: "声の説明、読み上げ方の指示、セリフを1つのプロンプトにまとめて送信します。",
+    },
+    speech_markup_label: "スクリプトのマークアップ形式",
+    speech_markup_description:
+      "ボイスクローン専用です。[laughs]のような演技指示に対応するモデルでは「ブラケットタグ」を選んでください。",
+    speech_markups: {
+      plain: "プレーン",
+      "bracket-tags": "ブラケットタグ",
+    },
+    speech_mode_mismatch: "このモデルは「{mode}」用です。追加するには「{mode}」を選んでください。",
     model_voice_mode_label: `音声ソースモード`,
     model_voice_mode_description: `このサーバーがどの声で話すかを決める方法です。起動時の設定に合わせてください。`,
     voice_modes: {

@@ -248,7 +248,7 @@ export interface ConfigRouteDependencies {
     scope: ConfigScope,
     persona: TomoriState,
   ): Promise<ConfigPersonaMemoryView>;
-  loadPersonaVoiceView(state: TomoriState, locale: string): Promise<ConfigPersonaVoiceView>;
+  loadPersonaVoiceView(state: TomoriState, userId: number): Promise<ConfigPersonaVoiceView>;
   resolveActiveSpeechEndpoint(serverId: number, mode: "design" | "clone"): Promise<SpeechTargetResult | null>;
   loadElevenLabsImportChoices: typeof import("@/utils/speech/elevenLabsVoiceImport").loadElevenLabsImportChoices;
   importElevenLabsVoice: typeof import("@/utils/speech/elevenLabsVoiceImport").importElevenLabsVoice;
@@ -582,7 +582,7 @@ export async function repaint(
         );
       }
       if (page === "voice" && !personaVoiceView) {
-        personaVoiceView = await dependencies.loadPersonaVoiceView(persona, options.locale);
+        personaVoiceView = await dependencies.loadPersonaVoiceView(persona, scope.userId);
       }
     }
   }

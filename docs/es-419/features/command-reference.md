@@ -11,7 +11,7 @@ sidebar:
 
 Todos los comandos de barra que TomoriBot tiene registrados actualmente, generados a partir de los mismos constructores de comandos y descripciones en español que se usan para el registro en Discord (las descripciones sin traducir aparecen en inglés).
 
-Grupos de comandos de nivel superior: **44**. Comandos de barra ejecutables: **91**.
+Grupos de comandos de nivel superior: **47**. Comandos de barra ejecutables: **99**.
 
 ## `/booru`
 
@@ -357,6 +357,24 @@ Inicia el proceso de configuración inicial. Configura el proveedor de IA y la p
 |---|---|
 | `/setup` | Inicia el proceso de configuración inicial. Configura el proveedor de IA y la personalidad. |
 
+## `/skill`
+
+Aplica una habilidad guardada en el servidor a la conversación reciente.
+
+| Comando | Resumen |
+|---|---|
+| `/skill` | Aplica una habilidad guardada en el servidor a la conversación reciente. |
+
+## `/skills`
+
+Administra los prompts guardados del servidor. Se requiere el permiso Gestionar servidor.
+
+| Comando | Resumen |
+|---|---|
+| `/skills add` | Guarda una nueva habilidad para este servidor. |
+| `/skills edit` | Cambia el nombre o el prompt de una habilidad, o indica cuándo puedo usarla. |
+| `/skills remove` | Elige las habilidades del servidor que quieres eliminar. |
+
 ## `/stats`
 
 Ve las estadísticas de uso
@@ -411,3 +429,14 @@ Mira las últimas notas de la versión de TomoriBot
 | Comando | Resumen |
 |---|---|
 | `/update` | Mira las últimas notas de la versión de TomoriBot |
+
+## `/voice`
+
+Únete a un canal de voz y habla conmigo (experimental).
+
+| Comando | Resumen |
+|---|---|
+| `/voice join` | Inicia una llamada de voz o mueve la llamada activa |
+| `/voice leave` | Termina la llamada activa como participante o moderador |
+| `/voice refresh` | Borra el historial de conversación de tu llamada de voz activa |
+| `/voice say` | Participa en el chat de voz por escrito, sin usar el micrófono |

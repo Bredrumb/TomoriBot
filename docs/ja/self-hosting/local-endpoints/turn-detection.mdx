@@ -1,0 +1,20 @@
+---
+title: "ローカル発話ターン検出"
+sidebar:
+  order: 6
+aiGenerated: true
+---
+
+ローカルのターン検出器は文のイントネーションなどを聞き取り、文字起こしだけでは不明な場合に、Tomoriが返答するか、もう少し待つかを判断する助けになります。
+
+## ターン検出器の実行
+
+[WindowsまたはLinuxのセットアップ](https://github.com/Bredrumb/TomoriBot/tree/main/servers/turn)に従ってサーバーを起動します。デフォルトのVoxTurnには対応するNVIDIA GPUが必要です。CPUのみのホストや商用利用にはSmart Turnを選んでください。
+
+`http://127.0.0.1:8023/health`が200を返したら、TomoriBotの環境変数に次を設定して再起動します。
+
+```dotenv
+VOICE_TURN_DETECTOR_BASE_URL=http://127.0.0.1:8023
+```
+
+ボットがコンテナーや別ホストで動作する場合は、ボットから到達できるアドレスを使います。エンドポイントは認証なしで通話音声を受け取るため、プライベートネットワーク内に置いてください。URLを設定しない場合、通話にはTomoriの通常の発話交代ルールが使われます。

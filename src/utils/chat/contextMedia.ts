@@ -1,3 +1,5 @@
+import type { TomoriState } from "@/types/db/schema";
+import type { StructuredContextItem } from "@/types/misc/context";
 import type { Attachment, Embed, Message } from "discord.js";
 import { ComponentType, MessageReferenceType } from "discord.js";
 import { getCachedVoiceTranscript } from "@/utils/audio/voiceTranscriptCache";
@@ -61,6 +63,7 @@ export function extractEmojiImageAttachments(content: string): SimplifiedMessage
   return attachments;
 }
 
+/** @public Used by deliberateToolMode.ts and promptInspection/assemble.ts on release. */
 export function isSupportedImageAttachmentContentType(contentType: string | null | undefined): boolean {
   return (
     contentType?.startsWith("image/png") ||
@@ -91,6 +94,7 @@ function inferMimeTypeFromFilename(filename: string | null | undefined): string 
   return null;
 }
 
+/** @public Used by promptInspection/assemble.ts on release. */
 export function getEffectiveAttachmentContentType(attachment: Pick<Attachment, "contentType" | "name">): string | null {
   return attachment.contentType ?? inferMimeTypeFromFilename(attachment.name);
 }
@@ -571,4 +575,17 @@ export function appendYouTubeVideosFromContent(
     });
     return;
   }
+}
+
+export function applySpokenMediaConstraints(
+  llm: TomoriState["llm"],
+  pointedMedia?: readonly StructuredContextItem[],
+): TomoriState["llm"] {
+  const hasPointedMedia = pointedMedia?.some(
+    (item) =>
+      item.mediaDescriptors?.length || item.parts.some((part) => part.type === "image" || part.type === "video"),
+  );
+  return hasPointedMedia || (!llm.sees_images && !llm.sees_videos)
+    ? llm
+    : { ...llm, sees_images: false, sees_videos: false };
 }

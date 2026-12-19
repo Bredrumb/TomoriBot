@@ -99,7 +99,11 @@ Application caches are partitioned by domain ownership, lifetime, and storage ba
   or ten minutes on OpenRouter because the serving backend can change.
   Reads leave the expiry unchanged.
 - **Live model limits cache (`liveModelLimitsCache.ts`)**: keyed by `provider:codename` for Anthropic and Google models APIs. Successful lookups persist for 24 hours. Failed attempts cache a 10-minute retry interval while serving catalog defaults.
-- **NovelAI subscription cache (`novelaiSubscriptionCache.ts`)**: validated active-subscription facts cached for 24 hours by SHA-256 of the actual credential. Personal, DM, and rotation requests use their selected key. Model profiles derive allowances; inactive results and failed or malformed lookups remain uncached and fail preparation. Credential identities stay inside the cache and are omitted from logs and prompt exports.
+- **NovelAI subscription cache (`novelaiSubscriptionCache.ts`)** stores validated active subscriptions
+  for 24 hours. It identifies credentials with HMAC-SHA-256 and a process-local key. Personal, DM,
+  and rotation requests use their selected credential. Model profiles derive allowances. Inactive
+  subscriptions and failed or malformed lookups stay uncached and fail preparation. Credential
+  identities stay inside the cache and never appear in logs or prompt exports.
 - **Guild MCP configuration cache (`guildMcpConfigCache.ts`)**: caches active MCP server registrations and discovered tool name snapshots.
 
 ### Ephemeral workflow sessions

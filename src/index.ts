@@ -17,6 +17,13 @@ export async function startBot(): Promise<void> {
   const { startHealthServer } = await import("@/init/healthServer");
   const healthPort = Number.parseInt(process.env.PORT ?? "8080", 10);
   if (environment === "production") startHealthServer(healthPort);
+  const { ensureAssets } = await import("@/init/assets");
+  try {
+    await ensureAssets(environment);
+  } catch (error) {
+    if (environment === "production") throw error;
+    log.warn("Persona artwork, voice clips or fonts may be unavailable. Run bun run setup:assets to retry.", error);
+  }
   await loadSecrets(environment);
   const topology = initializeShardTopology();
   const { isDatabaseSchemaManagementEnabled, initDatabase } = await import("@/init/database");
@@ -48,6 +55,7 @@ export async function startBot(): Promise<void> {
     { healthTracker },
     { acquireShardLeases, hasShardLeaseOwnership, releaseShardLeases },
     { startInvalidationBus, stopInvalidationBus },
+    { startVoicePrivacyProbes, stopVoicePrivacyProbes },
     { abortChannelTurns },
     { sql },
   ] = await Promise.all([
@@ -60,6 +68,7 @@ export async function startBot(): Promise<void> {
     import("@/utils/misc/healthTracker"),
     import("@/utils/cluster/shardLeases"),
     import("@/utils/cache/invalidationBus"),
+    import("@/utils/voice/voicePrivacyGuard"),
     import("@/utils/chat/channelQueue"),
     import("@/utils/db/client"),
   ]);
@@ -81,7 +90,7 @@ export async function startBot(): Promise<void> {
       await Promise.all([getGuildMcpManager().cleanup(), stopBridges()]);
     },
     cleanupCoordination: async () => {
-      const results = await Promise.allSettled([stopInvalidationBus(), releaseShardLeases()]);
+      const results = await Promise.allSettled([stopInvalidationBus(), stopVoicePrivacyProbes(), releaseShardLeases()]);
       for (const result of results) if (result.status === "rejected") throw result.reason;
     },
   });
@@ -109,6 +118,7 @@ export async function startBot(): Promise<void> {
     if (!acquired) throw new Error("Could not acquire every selected shard lease; Discord login refused");
     lifetime.signal.throwIfAborted();
     await startInvalidationBus(sql, topology);
+    if (!topology.ownsAllShards()) await startVoicePrivacyProbes(sql);
     lifetime.signal.throwIfAborted();
 
     const { getOAuthPublicBaseUrl } = await import("@/utils/oauth/settings");

@@ -8,7 +8,7 @@ import type { z } from "zod";
 import type { ProviderStructuredJsonRequest, StructuredOutputResult } from "@/types/provider/featureInterfaces";
 import { log } from "@/utils/misc/logger";
 import { readProviderErrorBody } from "@/utils/provider/providerErrorMetrics";
-import { buildZaiThinkingRequest } from "@/utils/provider/thinkingControl";
+import { applyZaiThinkingRequest } from "@/utils/provider/thinkingControl";
 import {
   toZaiApiModelName,
   ZAI_GENERAL_CHAT_COMPLETIONS_URL,
@@ -86,11 +86,10 @@ export async function callZaiStructuredJSON<T>(
       stream: false,
     };
 
-    const thinking = request.thinkingLevel === undefined ? undefined : buildZaiThinkingRequest(request.thinkingLevel);
-    if (thinking?.thinking) body.thinking = thinking.thinking;
-    if (!ZAI_REASONING_MODELS.includes(apiModel) && !thinking?.omitSampling) {
+    if (!ZAI_REASONING_MODELS.includes(apiModel)) {
       body.temperature = request.temperature ?? 1.0;
     }
+    applyZaiThinkingRequest(body, apiModel, request.thinkingLevel);
 
     const response = await fetch(request.endpointUrl || ZAI_GENERAL_CHAT_COMPLETIONS_URL, {
       method: "POST",

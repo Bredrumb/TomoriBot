@@ -12,7 +12,7 @@ import { resolveSelectedPersona } from "@/utils/persona/personaOptionValue";
 import { DEFAULT_TIMEFRAME, type Timeframe, TIMEFRAME_VALUES } from "@/utils/stats/statsDashboard";
 import { gatherPersonaCardData } from "@/utils/stats/personaCardGatherer";
 import { renderPersonaCard, CARD_W, getPersonaCardHeight } from "@/utils/stats/statsInfographic";
-import { renderCardToPng } from "@/utils/stats/cardRenderer";
+import { checkCardFonts, renderCardToPng } from "@/utils/stats/cardRenderer";
 
 export const configureSubcommand = (subcommand: SlashCommandSubcommandBuilder) =>
   subcommand
@@ -54,6 +54,7 @@ export async function execute(
   }
 
   try {
+    if (!(await checkCardFonts(interaction, locale))) return;
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
     const tomoriState = await getCachedTomoriState(guild.id);

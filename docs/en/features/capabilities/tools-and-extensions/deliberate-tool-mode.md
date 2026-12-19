@@ -42,6 +42,10 @@ without a request. Normal permissions and restrictions still apply.
 Server managers can enable the mode and add custom tool triggers under `/config` > `Behavior` >
 `Experimental Behavior`. Users can override the mode for themselves in `/personal config`.
 
+To let the bot choose a skill, fill in **When to Use** with `/skills edit`. In Deliberate Tool Mode,
+ask "Run the Catch Me Up skill" or add a **Server skills** trigger such as "catch me up".
+You can also pick a skill directly with `/skill` without setting a trigger.
+
 :::tip
 If a phrase you use often does not trigger a tool, add it as a custom trigger. A trailing `*` on a
 literal phrase matches words that start with it: `remind*` matches both `reminder` and `reminding`.

@@ -1,4 +1,8 @@
 import { readFileSync } from "node:fs";
+import { join, posix } from "node:path";
+import { parseFile } from "music-metadata";
+import manifest from "../../assets.manifest.json";
+import { MAX_VOICE_DESIGN_PROMPT_LENGTH } from "../../src/constants/speech";
 import { personaSections } from "../../src/db/seed/catalog/personas";
 import { validateNaiPresets } from "../../src/db/seed/catalog/naiSeed";
 import { validatePersonas } from "../../src/db/seed/catalog/personaSeed";
@@ -87,6 +91,69 @@ function validatePresetCharacterReferences(): string[] {
   );
 }
 
+function validatePresetMedia(): string[] {
+  const paths = new Set(Object.keys(manifest.personas.files).map((name) => `${manifest.personas.target}/${name}`));
+  const avatars = new Set(
+    [...paths].map((path) => posix.dirname(path)).filter((dir) => posix.dirname(dir) === manifest.personas.target),
+  );
+  const missing = new Set<string>();
+  for (const { rows } of personaSections) {
+    for (const persona of rows) {
+      if (!avatars.has(persona.avatarPath)) missing.add(persona.avatarPath);
+      const files = persona.sprites?.map((sprite) => sprite.file) ?? [];
+      if (persona.characterReference) files.push(persona.characterReference);
+      if (persona.ttsVoice) files.push(persona.ttsVoice.reference.file);
+      for (const file of files) {
+        const path = `${persona.avatarPath}/${file}`;
+        if (!paths.has(path)) missing.add(path);
+      }
+    }
+  }
+  return Array.from(missing, (path) => `Missing preset media in assets.manifest.json for ${path}`);
+}
+
+async function validatePresetTtsVoices(): Promise<string[]> {
+  const errors: string[] = [];
+  for (const persona of personaSections.flatMap((section) => section.rows)) {
+    if (!persona.ttsVoice) continue;
+    const { designPrompt, reference } = persona.ttsVoice;
+    const label = `persona_presets/${persona.name}: TTS voice`;
+    if (!designPrompt.trim() || designPrompt.length > MAX_VOICE_DESIGN_PROMPT_LENGTH) {
+      errors.push(`${label} design prompt must have 1-${MAX_VOICE_DESIGN_PROMPT_LENGTH} characters`);
+    }
+    if (!reference.transcript.trim()) {
+      errors.push(`${label} reference needs a transcript`);
+    }
+    if (!reference.name.trim()) {
+      errors.push(`${label} reference needs a display name`);
+    }
+    const stem = `voice/${persona.language}`;
+    if (reference.file !== `${stem}.wav` && reference.file !== `${stem}.flac`) {
+      errors.push(`${label} reference file must be ${stem}.wav or ${stem}.flac`);
+      continue;
+    }
+    const file = join(persona.avatarPath, reference.file);
+    try {
+      const { format } = await parseFile(file);
+      const flac = reference.file.endsWith(".flac");
+      if (
+        format.container !== (flac ? "FLAC" : "WAVE") ||
+        format.codec !== (flac ? "FLAC" : "PCM") ||
+        format.numberOfChannels !== 1 ||
+        format.bitsPerSample !== 16 ||
+        !format.sampleRate ||
+        format.sampleRate < 16_000 ||
+        !format.duration
+      ) {
+        errors.push(`${label} reference must contain mono 16-bit PCM WAV or FLAC audio at 16 kHz or higher: ${file}`);
+      }
+    } catch {
+      errors.push(`${label} reference could not be read: ${file}`);
+    }
+  }
+  return errors;
+}
+
 // CI defers drift review to its last step so a drift PR still runs lifecycle and tests first.
 const deferDriftReview = process.argv.includes("--defer-drift-review");
 
@@ -96,6 +163,8 @@ const violations = [
   ...validatePersonas(),
   ...validatePresetSprites(),
   ...validatePresetCharacterReferences(),
+  ...validatePresetMedia(),
+  ...(await validatePresetTtsVoices()),
   ...validateSystemPrompts(),
   ...validateNaiPresets(),
   ...validateStartupSeedOrder(),

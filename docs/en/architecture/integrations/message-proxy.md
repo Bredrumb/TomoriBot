@@ -180,8 +180,9 @@ what later prompts read. Context building uses the in-process adapter cache firs
 database read, and never calls a service API while rebuilding context. That covers both the dialogue
 history and a reply annotation whose referenced message falls outside the fetched history window, so
 both name a verified member from its stored member name and saved nickname instead of the service's
-configurable webhook veneer. Confirmed misses use a bounded negative cache; a successful identity
-transaction invalidates a prior miss only after the write commits.
+webhook name. A failed index read stops history assembly because the sender's privacy cannot be
+checked. Only confirmed misses enter the bounded negative cache. A successful identity transaction
+invalidates a prior miss after the write commits.
 
 ## Configuration
 

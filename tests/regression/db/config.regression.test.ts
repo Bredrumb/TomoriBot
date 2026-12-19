@@ -6,6 +6,7 @@ import {
   personaRepository,
   exportRepository,
   serverRepository,
+  skillRepository,
   importRepository,
 } from "@/utils/db/repositories";
 import { updateMemberPermissions } from "@/utils/moderation/moderationOperations";
@@ -173,6 +174,102 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Config — regression", () => {
     expect(row.rp_channel_ids).toEqual(["_rt_rp_1", "_rt_rp_2"]);
     expect(row.private_channel_ids).toEqual(["_rt_private_1"]);
     expect(row.crosschannel_blocklist_ids).toEqual(["_rt_blocked_1"]);
+  });
+
+  it("round-trips voice stage selections and speaker windows through backups and both public exports", async () => {
+    const [llm] = await testSql`SELECT llm_id FROM llms WHERE NOT is_deprecated ORDER BY llm_id LIMIT 1`;
+    const [stt] = await testSql`
+      INSERT INTO custom_endpoint_connections (server_id, label, capability, api_style, endpoint_url)
+      VALUES (${refs.serverId}, '_rt_voice_stt', 'transcription', 'openai-compatible-transcription', 'http://127.0.0.1:9')
+      RETURNING connection_id
+    `;
+    const [tts] = await testSql`
+      INSERT INTO custom_endpoint_connections (server_id, label, capability, api_style, endpoint_url)
+      VALUES (${refs.serverId}, '_rt_voice_tts', 'speech', 'openai-compatible-tts', 'http://127.0.0.1:9')
+      RETURNING connection_id
+    `;
+    const selection = {
+      voice_llm_id: llm.llm_id as number,
+      voice_stt_connection_id: stt.connection_id as number,
+      voice_tts_connection_id: tts.connection_id as number,
+      voice_reply_speaker_turns: 12,
+    };
+    const cleared = {
+      voice_llm_id: null,
+      voice_stt_connection_id: null,
+      voice_tts_connection_id: null,
+      voice_reply_speaker_turns: 6,
+    };
+    try {
+      expect(await configRepository.updateSpeechConfig(refs.serverId, selection)).toBe(true);
+      expect((await personaRepository.loadState(FIXTURE_IDS.serverDiscId))?.config).toMatchObject(selection);
+      const personas = await personaRepository.loadAllForServer(FIXTURE_IDS.serverDiscId);
+      expect(personas.find(({ persona_id }) => persona_id === refs.personaId)?.config).toMatchObject(selection);
+      const backup = await configRepository.toExportShape(FIXTURE_IDS.serverDiscId);
+      expect(backup?.speech).toMatchObject(selection);
+      if (!backup?.speech) throw new Error("Expected configuration backup");
+      expect(await configRepository.updateSpeechConfig(refs.serverId, cleared)).toBe(true);
+      expect(await configRepository.fromExportShape(FIXTURE_IDS.serverDiscId, backup)).toBe(true);
+      expect(await configRepository.getSpeechConfig(refs.serverId)).toMatchObject(selection);
+
+      const portable = await exportRepository.exportWorkspaceConfig(FIXTURE_IDS.serverDiscId);
+      if (!portable.success || portable.data?.type !== "workspace_config")
+        throw new Error("Expected configuration export");
+      expect(portable.data.data.speech).toMatchObject(selection);
+      expect(await configRepository.updateSpeechConfig(refs.serverId, cleared)).toBe(true);
+      expect(
+        (await importRepository.importWorkspaceConfig(FIXTURE_IDS.serverDiscId, portable.data, ["speech"])).success,
+      ).toBe(true);
+      expect(await configRepository.getSpeechConfig(refs.serverId)).toMatchObject(selection);
+
+      const full = await exportRepository.exportServerData(FIXTURE_IDS.serverDiscId, refs.personaId);
+      if (!full.success || full.data?.type !== "server") throw new Error("Expected full server export");
+      expect(full.data.data.config).toMatchObject(selection);
+      expect(await configRepository.updateSpeechConfig(refs.serverId, cleared)).toBe(true);
+      expect((await importRepository.importServerData(FIXTURE_IDS.serverDiscId, full.data.data)).success).toBe(true);
+      expect(await configRepository.getSpeechConfig(refs.serverId)).toMatchObject(selection);
+
+      const olderSpeech = { ...backup.speech };
+      delete olderSpeech.voice_llm_id;
+      delete olderSpeech.voice_stt_connection_id;
+      delete olderSpeech.voice_tts_connection_id;
+      delete olderSpeech.voice_reply_speaker_turns;
+      expect(await configRepository.fromExportShape(FIXTURE_IDS.serverDiscId, { ...backup, speech: olderSpeech })).toBe(
+        true,
+      );
+      expect(await configRepository.getSpeechConfig(refs.serverId)).toMatchObject(cleared);
+    } finally {
+      await configRepository.updateSpeechConfig(refs.serverId, cleared);
+      await testSql`DELETE FROM custom_endpoint_connections WHERE connection_id IN (${stt.connection_id}, ${tts.connection_id})`;
+    }
+  });
+
+  it("exports portable skills and replaces them only when their section is selected", async () => {
+    const { serverId } = refs;
+    const { serverDiscId } = FIXTURE_IDS;
+    const entries = [
+      { name: "Scene", purpose: "", prompt: "Continue the scene.\n{input}" },
+      { name: "Hint", purpose: "When asked for a hint", prompt: "Suggest one next step." },
+    ];
+    await testSql.begin((tx) => skillRepository.replace(serverId, entries, tx));
+    const exported = await exportRepository.exportWorkspaceConfig(serverDiscId);
+    if (!exported.success || exported.data?.type !== "workspace_config") throw new Error("Expected workspace export");
+    expect(exported.data.data.skills).toEqual({ entries });
+
+    const localOnly = { name: "Local", purpose: "", prompt: "Tell a local story." };
+    await testSql.begin((tx) => skillRepository.replace(serverId, [localOnly], tx));
+    const before = await skillRepository.list(serverId);
+    expect((await importRepository.importWorkspaceConfig(serverDiscId, exported.data, ["access"])).success).toBe(true);
+    const invalid = { skills: { entries: [entries[0], { ...entries[0], name: "SCENE" }] } };
+    expect((await importRepository.importWorkspaceConfig(serverDiscId, invalid, ["skills"])).success).toBe(false);
+    expect(await skillRepository.list(serverId)).toEqual(before);
+    expect((await importRepository.importWorkspaceConfig(serverDiscId, exported.data, ["skills"])).success).toBe(true);
+    const restored = await skillRepository.list(serverId);
+    expect(restored.map(({ name, purpose, prompt }) => ({ name, purpose, prompt }))).toEqual(entries);
+    expect(
+      (await importRepository.importWorkspaceConfig(serverDiscId, { skills: { entries: [] } }, ["skills"])).success,
+    ).toBe(true);
+    expect(await skillRepository.list(serverId)).toBeEmpty();
   });
 
   it("preserves style snippets through media transfer and refuses stale replacements", async () => {

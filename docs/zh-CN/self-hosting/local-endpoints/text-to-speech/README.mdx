@@ -18,7 +18,7 @@ import { CardGrid, LinkCard } from "@astrojs/starlight/components";
   <LinkCard title="Breeze TTS 2（C++）" href="/self-hosting/local-endpoints/text-to-speech/breeze/"
     description="在原生 Vulkan 服务器上运行中英文声音克隆、语音设计与人声标记。" />
   <LinkCard title="ZONOS3-Mini" href="/self-hosting/local-endpoints/text-to-speech/zonos3-mini/"
-    description="使用人格的参考音频，通过 Zonos 生成语音消息。" />
+    description="使用人格的参考音频，通过 Zonos 生成语音消息和流式通话。" />
   <LinkCard title="Chatterbox TTS" href="/self-hosting/local-endpoints/text-to-speech/chatterbox/"
     description="支持事件标签的英语语音克隆。Turbo 为默认版本；Nano 和 Standard 为可选变体。" />
   <LinkCard title="Qwen3-TTS" href="/self-hosting/local-endpoints/text-to-speech/qwen3tts/"
@@ -67,4 +67,6 @@ TomoriBot 支持最长 130 秒的样本，并会自动将其转换为单声道 W
 
 对于支持语音设计的引擎，在人格 > 语音下保存自然语言语音描述。一个人格可以同时拥有描述和语音样本；语音源优先级决定优先尝试哪种可用源。支持的模式和脚本标记请参见具体引擎的指南。
 
-在 `/config` > 权限下启用语音消息，然后直接请求人格发送语音消息，或使用 `/generate voice-message` 进行体验。
+在`/config` > `插件` > `可用工具`中启用`语音消息和语音聊天`。使用`/generate voice-message`测试保存的声音。通话时，请为主人格保存兼容的声音，并按[语音聊天设置](/features/capabilities/media-generation/tts-and-stt/#talk-in-a-voice-channel)操作。
+
+请查阅引擎指南，确认流式播放和表达提示的支持情况。如果语音预热失败，请检查包装服务器是否就绪、bot能否访问其URL，以及所分配的参考音频是否带有引擎要求的参考文本。返回完整音频文件的声音也可以用于通话。

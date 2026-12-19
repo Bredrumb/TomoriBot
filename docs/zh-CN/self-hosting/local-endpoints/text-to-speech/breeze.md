@@ -30,12 +30,14 @@ title: "Breeze TTS 2（C++）"
 
 在服务器级注册中，添加语音合成模型会自动启用它支持的模式。之后可在 `/config` > `模型` > `切换模型` 中切换引擎。在 `人格` > `语音` 下指定参考样本或语音描述，即可用于自动语音回复。
 
+要在通话中使用Breeze，请将样本或描述分配给主人格，再按[语音通话设置指南](/features/capabilities/media-generation/tts-and-stt/#talk-in-a-voice-channel)操作。Breeze会在默认和精简通话中流式输出语音。
+
 在个人级注册中，请在 `/generate voice-message` 的 `model` 选项中选择该端点，并在同一次调用中提供 `voice_sample` 或 `voice_design`。服务器保存的人格语音材料仍归服务器配置的语音目标使用。
 
 ## 克隆声音与表现指示
 
 Breeze 需要一段清晰的参考片段及其逐字一致的参考文本。在向服务器库添加样本时，或者在为上传片段打开 `/generate voice-message` 表单时，填写该参考文本。
 
-如果已保存的样本没有参考文本，TomoriBot 会改用下一个可用的人格声音来源。当 Breeze 繁忙时，TomoriBot 会最多重试约 16 秒。
+如果已保存的样本没有参考文本，TomoriBot会改用下一个可用的人格声音来源。Breeze繁忙时，通话中的请求会重试两次，语音消息则最多重试约16秒。
 
-英文台词中可使用 `[laugh]`、`[sigh]`、`[cough]` 或 `[clears throat]`。中文台词中可使用 `[笑]`、`[叹气]`、`[咳嗽]` 或 `[清嗓子]`。如需控制整句台词的演绎方式，请使用 `表现指示`。例如在那里填写 `Whisper the whole sentence softly`，而台词正文中只写要说的话。
+英文台词中可使用 `[laugh]`、`[sigh]`、`[cough]` 或 `[clears throat]`。中文台词中可使用 `[笑]`、`[叹气]`、`[咳嗽]` 或 `[清嗓子]`。如需控制整句台词的演绎方式，请使用 `表现指示（可选）`。例如在那里填写 `Whisper the whole sentence softly`，而台词正文中只写要说的话。

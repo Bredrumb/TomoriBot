@@ -1638,11 +1638,11 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Supporter billing — gated DB schema", ()
       expect(keptServer?.api_key?.equals(key.encrypted)).toBe(true);
       expect(keptServer?.llm_id).toBe(byokText.llm_id);
       await llmProviderRepo.deleteSavedProviderConfig(refs.serverId, "openrouter");
-      const voiceView = await loadConfigPersonaVoiceView(state);
+      const voiceView = await loadConfigPersonaVoiceView(state, refs.userId);
       expect(voiceView.hasTargets).toBe(true);
       expect(voiceView.capability.assignable).toBe(true);
       process.env.TOMORI_SUPPORTER_BILLING_ENABLED = "false";
-      expect((await loadConfigPersonaVoiceView(state)).hasTargets).toBe(false);
+      expect((await loadConfigPersonaVoiceView(state, refs.userId)).hasTargets).toBe(false);
       process.env.TOMORI_SUPPORTER_BILLING_ENABLED = "true";
       await llmProviderRepo.deleteUserSavedProviderConfig(refs.userId, "supporter");
       await revokeServerSponsorships(refs.serverId);

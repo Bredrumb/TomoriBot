@@ -1,3 +1,4 @@
+import { buildPersonaVoiceToolState } from "@/tools/personaVoiceState";
 import { ApplicationCommandOptionType, PermissionsBitField, type ApplicationCommandData } from "discord.js";
 import { isRoleplayToolChannel } from "@/tools/availability";
 import { ToolRegistry, type ToolStateForContext } from "@/tools/toolRegistry";
@@ -28,15 +29,7 @@ function buildToolAssemblyState(context: ToolContext): ToolStateForContext {
   const { config, llm } = context.tomoriState;
   return {
     server_id: context.tomoriState.server_id.toString(),
-    activePersonaHasElevenlabsVoice: Boolean(
-      context.tomoriState.speech_voice_sample_id ||
-        context.tomoriState.speech_voice_design_prompt?.trim() ||
-        context.tomoriState.speech_voice_id?.trim(),
-    ),
-    activePersonaVoiceDesignPrompt: context.tomoriState.speech_voice_design_prompt?.trim() || null,
-    activePersonaVoiceSampleId: context.tomoriState.speech_voice_sample_id,
-    activePersonaVoiceId: context.tomoriState.speech_voice_id,
-    activePersonaVoiceSourcePriority: context.tomoriState.voice_source_priority,
+    ...buildPersonaVoiceToolState(context.tomoriState),
     speechToolState: context.streamContext?.speechToolState ?? { userId: context.internalUserId },
 
     imageToolState: { userId: context.internalUserId ?? null },
@@ -83,7 +76,11 @@ async function loadToolSnapshot(context: ToolContext): Promise<ToolSnapshot> {
     ...context,
     streamContext: context.streamContext && { ...context.streamContext, deliberateToolAllowedNames: undefined },
   });
-  const assembled = await ToolRegistry.getAvailableToolsWithMCP(context.provider, buildToolAssemblyState(context));
+  const assembled = await ToolRegistry.getAvailableToolsWithMCP(
+    context.provider,
+    buildToolAssemblyState(context),
+    context.streamContext,
+  );
   const assembledBuiltInNames = new Set(assembled.builtInTools.map((tool) => tool.name));
 
   return {
@@ -219,7 +216,7 @@ export class ReviewCapabilitiesTool extends BaseTool {
         case "chat":
           return await this.getChatCapabilities(context);
         case "commands":
-          return await this.getSlashCommands();
+          return await this.getSlashCommands(context);
         case "settings":
           return await this.getSettingsCapabilities(context);
         default:
@@ -420,9 +417,16 @@ export class ReviewCapabilitiesTool extends BaseTool {
     };
   }
 
-  private async getSlashCommands(): Promise<ToolResult> {
+  private async getSlashCommands(context: ToolContext): Promise<ToolResult> {
     const { registrationData } = await loadCommandData();
-    const formatted = formatCommandCapabilities(registrationData);
+    const manager = (await resolveRequestingMember(context))?.permissions.has(PermissionsBitField.Flags.ManageGuild);
+    const formatted = formatCommandCapabilities(
+      registrationData.filter(({ name }) => {
+        if (name === "skills") return manager;
+        if (name === "skill") return Boolean(context.guildId);
+        return true;
+      }),
+    );
     log.success(`Generated slash command documentation from ${formatted.totalCommands} registered command paths`);
 
     return {

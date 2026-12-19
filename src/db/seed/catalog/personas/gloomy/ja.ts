@@ -73,6 +73,16 @@ export const persona: PersonaInput = {
   ],
   language: "ja",
   avatarPath: "src/db/seed/catalog/personas/gloomy",
+  ttsVoice: {
+    designPrompt:
+      "気だるげで反抗的な、ダウナー系の女子高生の声。眠そうで覇気がなく、ため息まじりに投げやりでそっけなく話す。",
+    reference: {
+      name: "アフェル",
+      file: "voice/ja.flac",
+      transcript:
+        "奇遇ですね。ようこそ。ジャケットはありませんよ、作るのが面倒だったので。あの、言っておきますけど、薄っぺらい励ましとか、全部うまくいくみたいな嘘は言いませんよ。人生、クソな時もありますから。でも、もし何が本当にあなたを悩ませてるのかを整理したいなら、現実的な次の一手を考えるのは手伝えます。ここでは誰もジャッジしませんから。",
+    },
+  },
   characterReference: "character-reference/front.png",
   triggerWords: ["ともり", "アフェル", "トモリ", "あふぇる"],
   lineageId: 1770,

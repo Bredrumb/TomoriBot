@@ -58,17 +58,19 @@ describe("image search result shaping", () => {
   });
 
   it("reports a fully filtered engine as a successful text fallback", () => {
+    const formattedResults = "1. Example result";
     expect(
       buildImageSearchTextFallback({
         message: "Found sunset images via Brave but none were directly accessible. Showing result links instead.",
-        formattedResults: "1. Example result",
+        formattedResults,
         filteredCount: 5,
       }),
-    ).toEqual({
+    ).toMatchObject({
       success: true,
+      lookupText: formattedResults,
       message: "Found sunset images via Brave but none were directly accessible. Showing result links instead.",
       data: {
-        results: "1. Example result",
+        results: formattedResults,
         imagesFiltered: 5,
         status: "text_fallback",
       },

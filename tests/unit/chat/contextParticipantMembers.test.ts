@@ -117,6 +117,7 @@ describe("participant member request scope", () => {
       spyOn(blockCache, "getCachedActiveBlocksForPersona").mockResolvedValue([]),
       spyOn(log, "info").mockImplementation(() => {}),
       spyOn(contextBuilder, "buildContext").mockImplementation(async (params) => {
+        if (!params.preparedParticipantContext) throw new Error("Expected text participant discovery");
         const scope = params.preparedParticipantContext.requestScope;
         expect(scope).toBeDefined();
         expect(params.historyUserLabels?.get(USER_ID)).toBe(member.displayName);

@@ -31,6 +31,7 @@ describe("history reply context", () => {
     "queued-missing",
     "queued-deleted",
     "older-reply-control",
+    "manual-skill",
     "reply-controls-row",
     "literal-system",
     "merged",
@@ -217,6 +218,9 @@ describe("history reply context", () => {
       Object.assign(messages[0], { id: "100", author: { ...client.user, bot: true }, reference: null });
       messages[1].id = "101";
     }
+    if (scenario === "manual-skill") {
+      Object.assign(messages[0], { author: { ...client.user, bot: true }, reference: null });
+    }
     const fetchReference = mock(async () => messages[1]);
     if (forwardedThread) {
       Object.assign(messages[0], {
@@ -290,6 +294,21 @@ describe("history reply context", () => {
     });
     const metric = spyOn(log, "metric").mockImplementation(() => {});
     try {
+      if (scenario === "manual-skill") {
+        incoming.isManuallyTriggered = true;
+        incoming.manualSystemPrompt = "Recap this conversation.";
+        incoming.manualTriggerInvoker = { userDiscId: turn.userDiscId, username: turn.triggererName };
+        const ordinary = await buildChatTurnContext(turn);
+        expect(ordinary.simplifiedMessages.at(-1)?.authorType).toBe("persona");
+        turn.lockedTurn.admission.incoming = normalizeChatInvocation({ ...incoming, manualSkill: true });
+        const result = await buildChatTurnContext(turn);
+        expect(result.streamingContext.disableSkill).toBe(true);
+        expect(result.contextItems.at(-1)?.parts).toEqual([
+          { type: "text", text: `[System: ${incoming.manualSystemPrompt}]` },
+        ]);
+        expect(result.contextItems).not.toEqual(ordinary.contextItems);
+        return;
+      }
       if (windowScenario) {
         if (scenario === "reused") {
           const baseline = await buildChatTurnContext(turn);

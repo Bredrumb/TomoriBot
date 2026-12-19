@@ -1,3 +1,4 @@
+import { buildPersonaVoiceToolState } from "@/tools/personaVoiceState";
 import { CustomResponsesStreamAdapter } from "@/providers/custom/customResponsesStreamAdapter";
 import { pickHumanizerSettings } from "@/constants/humanizer";
 import { callCustomDecisions } from "@/providers/custom/customDecisions";
@@ -188,15 +189,7 @@ export class CustomProvider
       }
       const toolStateForContext: ToolStateForContext = {
         server_id: tomoriState.server_id.toString(),
-        activePersonaHasElevenlabsVoice: Boolean(
-          tomoriState.speech_voice_sample_id ||
-            tomoriState.speech_voice_design_prompt?.trim() ||
-            tomoriState.speech_voice_id?.trim(),
-        ),
-        activePersonaVoiceDesignPrompt: tomoriState.speech_voice_design_prompt?.trim() || null,
-        activePersonaVoiceSampleId: tomoriState.speech_voice_sample_id,
-        activePersonaVoiceId: tomoriState.speech_voice_id,
-        activePersonaVoiceSourcePriority: tomoriState.voice_source_priority,
+        ...buildPersonaVoiceToolState(tomoriState),
         speechToolState: streamingContext?.speechToolState,
         imageToolState: streamingContext?.imageToolState,
 
@@ -234,7 +227,7 @@ export class CustomProvider
         mcpFunctionNames: availableMcpFunctionNames,
         mcpToolFamilies,
         totalCount,
-      } = await getAvailableToolsWithMCP("custom", toolStateForContext);
+      } = await getAvailableToolsWithMCP("custom", toolStateForContext, streamingContext);
 
       let finalBuiltInTools = applyStreamContextAvailability({
         providerLabel: "Custom provider",
@@ -310,15 +303,7 @@ export class CustomProvider
 
     const toolStateForContext: ToolStateForContext = {
       server_id: request.tomoriState.server_id.toString(),
-      activePersonaHasElevenlabsVoice: Boolean(
-        request.tomoriState.speech_voice_sample_id ||
-          request.tomoriState.speech_voice_design_prompt?.trim() ||
-          request.tomoriState.speech_voice_id?.trim(),
-      ),
-      activePersonaVoiceDesignPrompt: request.tomoriState.speech_voice_design_prompt?.trim() || null,
-      activePersonaVoiceSampleId: request.tomoriState.speech_voice_sample_id,
-      activePersonaVoiceId: request.tomoriState.speech_voice_id,
-      activePersonaVoiceSourcePriority: request.tomoriState.voice_source_priority,
+      ...buildPersonaVoiceToolState(request.tomoriState),
 
       video_model_id: request.tomoriState.config.video_model_id,
       llm: {
@@ -388,7 +373,11 @@ export class CustomProvider
     });
   }
 
-  async createConfig(tomoriState: TomoriState, apiKey: string): Promise<CustomProviderConfig> {
+  async createConfig(
+    tomoriState: TomoriState,
+    apiKey: string,
+    streamingContext?: StreamingContext,
+  ): Promise<CustomProviderConfig> {
     const {
       endpointUrl,
       textRequestFormat,
@@ -435,7 +424,7 @@ export class CustomProvider
     };
 
     if (resolveToolsEnabled(tomoriState, tomoriState.llm.has_tools)) {
-      config.tools = await this.getTools(tomoriState);
+      config.tools = await this.getTools(tomoriState, streamingContext);
     }
 
     return config;

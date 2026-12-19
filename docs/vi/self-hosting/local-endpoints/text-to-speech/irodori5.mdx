@@ -31,8 +31,8 @@ Thử kịch bản sau trong `/generate voice-message`:
 [soft laugh] おはよう。<whisper>まだ寝てる？</whisper>
 ```
 
-Viết chỉ dẫn ngắn bằng tiếng Anh trong ngoặc vuông. Bọc đoạn văn bằng cặp thẻ `whisper`, `emphasis`, `soft`, `fast`, `slow`, `stress` hoặc `forceful` để điều khiển cách đọc. Để chỉ dẫn toàn bộ tin nhắn, dùng trường chỉ dẫn cách đọc. Bản chép lời bỏ các chỉ dẫn này.
+Viết chỉ dẫn ngắn bằng tiếng Anh trong ngoặc vuông. Bọc đoạn văn bằng cặp thẻ `whisper`, `emphasis`, `soft`, `fast`, `slow`, `stress` hoặc `forceful` để điều khiển cách đọc. Để chỉ dẫn toàn bộ tin nhắn, dùng trường chỉ dẫn cách đọc. Khi chọn model này, cả công cụ tạo giọng và trò chuyện thoại đều nhận chỉ dẫn thẻ. Bản chép lời bỏ các chỉ dẫn này.
 
-Máy chủ giữ giọng đã mã hóa của 32 clip tham chiếu dùng gần nhất trong bộ nhớ. Yêu cầu đầu tiên cho clip sau khi khởi động lại sẽ mã hóa lại clip.
+Trò chuyện thoại nhận một tệp WAV hoàn chỉnh cho mỗi mệnh đề. Máy chủ giữ giọng đã mã hóa của 32 clip tham chiếu dùng gần nhất trong bộ nhớ. Yêu cầu đầu tiên cho clip sau khi khởi động lại sẽ mã hóa lại clip.
 
 Mỗi lần tạo dài tối đa 60 giây. Để nối dài bản ghi cùng bản chép lời của nó, dùng [giao diện nối dài upstream](https://github.com/Aratako/Irodori-TTS#quick-start).

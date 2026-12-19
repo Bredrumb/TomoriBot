@@ -6,6 +6,11 @@ export default {
       delivery_unconfirmed:
         "Discord 未確認媒體是否已發布。請結束這一輪，並在重新產生或發布前檢查頻道，因為再次嘗試可能造成重複。",
     },
+    use_skill: {
+      unavailable: "這次回覆無法使用這個伺服器技能。",
+      invalid_input: "請檢查技能名稱並縮短輸入內容。如果這個技能需要輸入內容，請記得填寫。",
+      read_failed: "我無法載入這個伺服器技能。",
+    },
     roll_dice: {
       missing_permissions: "機器人需要檢視此頻道、傳送訊息與嵌入連結的權限才能傳送擲骰結果。",
       disabled: "擲骰功能已停用。請透過 `/config` > 外掛程式 > 可用工具啟用它。",
@@ -18,6 +23,29 @@ export default {
       channel_history_unavailable: "提出請求的使用者與我都需要有讀取目標頻道訊息歷史紀錄的權限。",
       private_channel_target: "跨頻道工具無法以私人頻道或無法驗證可見度的頻道為目標。請改在該頻道中詢問我。",
       unavailable: `在目前的設定、模型功能或 bot 權限下，工具 \`{tool}\` 無法使用。`,
+    },
+    relay_to_vc: {
+      unavailable: "我目前無法轉達訊息到該通話。",
+      wrong_room: "該頻道無法唯一對應我目前所在的語音頻道。",
+      interrupted: "播放未完成，頻道中的人可能聽到部分訊息。",
+      attempted: "我已嘗試轉達這個請求。",
+    },
+    interact_with_channel: {
+      channel_not_found: "我找不到這個名稱的頻道。它叫什麼名字？",
+      similar_channels: "有幾個頻道的名稱聽起來很像。你指的是哪一個？",
+      similar_choices: "有幾個頻道的名稱聽起來很像。我找到了{channels}。你指的是哪一個？",
+      speaker_no_permission: "你沒有讀取那個頻道訊息的權限。",
+      bot_no_permission: "我沒有讀取那個頻道訊息的權限。",
+      private_to_call: "通話中的所有人都有權存取時，我才能讀取那個頻道。",
+      nothing_recent: "我沒有找到可以讀取的近期貼文。",
+      no_cached_channel: "我不確定你上次在哪裡發文。我該查看哪個頻道？",
+      blocked_channel: "那個頻道已封鎖跨頻道請求。",
+      history_unavailable: "我目前無法取得近期貼文。",
+      unavailable: "這次通話無法使用頻道互動。",
+      send_unavailable: "我只能在你和我都能傳送訊息的公開頻道發文。",
+      already_attempted: "這項請求已經嘗試在頻道發文。請先確認結果再重新要求。",
+      send_unconfirmed: "Discord未確認是否送達。請在重新傳送前檢查頻道。",
+      send_failed: "我無法發布訊息。",
     },
     sprite_selection: {
       unavailable: "目前人格或此輪無法選擇立繪。請省略 sprite 參數。",
@@ -259,6 +287,7 @@ export default {
       // 不用「記」「存」「畫」這種單字動詞，否則會在無關的要求上誤開工具。
       deliberate: {
         dice: ["骰子", "擲骰"],
+        skill: ["使用技能", "執行技能"],
         image: [
           "畫一張",
           "畫張",

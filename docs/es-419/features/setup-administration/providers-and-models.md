@@ -78,7 +78,7 @@ La mayoría de las funciones usan un modelo a la vez. Para la [generación de im
 - **TTS (Clon de voz)**: habla usando una muestra de referencia o una voz del proveedor.
 - **Voz a texto**: transcribe archivos adjuntos de audio con un modelo de transcripción alojado o un endpoint personalizado. Elige un proveedor y luego su modelo; `- Ningún modelo` detiene la transcripción con la clave del servidor.
 
-La lista de modelos señala el modelo predeterminado de cada proveedor y muestra los precios en dólares estadounidenses. Los modelos de Texto y de Decisión muestran el precio por cada millón de tokens de entrada y salida. Los modelos de imagen, video y voz de OpenRouter muestran la unidad que factura OpenRouter: por imagen o por millón de tokens de imagen, por segundo de video en la resolución predeterminada de TomoriBot, y por millón de caracteres o por segundo de audio. Los modelos de imagen que registres tú mismo no muestran ningún precio. Un modelo sin precio indicado no tiene medición de uso o no tiene precio en el catálogo de TomoriBot, así que consulta la página de precios de tu proveedor antes de depender de él.
+La lista de modelos señala el modelo predeterminado de cada proveedor y muestra los precios en dólares estadounidenses. Los modelos de Texto y de Decisión muestran el precio por cada millón de tokens de entrada y salida. OpenRouter cobra por imagen o por millón de tokens de imagen y por segundo de video en la resolución predeterminada de TomoriBot. Para voz, muestra el precio de Fish por millón de bytes UTF-8, el de Seed Audio por segundo de audio y el de Qwen Next por millón de tokens de entrada y salida. Los modelos de imagen que registres tú mismo no muestran ningún precio. Un modelo sin precio indicado no tiene medición de uso o no tiene precio en el catálogo de TomoriBot, así que consulta la página de precios de tu proveedor antes de depender de él.
 
 Las ranuras de voz seleccionan modelos alojados o puntos de conexión personalizados del servidor. En `/personal config` también puedes elegir modelos de voz y transcripción personales.
 
@@ -119,7 +119,7 @@ Los puntos finales personalizados le permiten registrar servicios autohospedados
 - **Alcance del servidor**: abra `/providers` para registrar y editar los puntos finales del servidor.
 - **Ámbito personal**: abra `/personal providers` para catálogos de modelos personales (consulte [Personalización](/es-419/features/knowledge/personalization/#your-own-providers)). Los puntos finales de voz personal no se seleccionan de `/personal config`.
 
-Una etiqueta es el nombre del menú de cara al usuario y las capacidades de los grupos en un paquete cuando comparten una URL de punto final. Nunca se envía al servicio remoto. Las capacidades ofrecidas desde diferentes URL necesitan etiquetas distintas.
+Elige una etiqueta que reconozcas en los menús y los informes de voz. Por ejemplo, llama `whisperx` a un servidor WhisperX, elige la transcripción compatible con OpenAI y registra el modelo que ofrece, como `large-v3-turbo`. Una conexión puede agrupar modelos que comparten la misma URL. Los puntos de conexión personalizados de voz y transcripción solo se configuran a nivel del servidor.
 
 Para agregar un punto final personalizado:
 
@@ -200,7 +200,20 @@ Con `Imagen de referencia` activada, el formato API de imágenes envía las imá
 | Google Gemini | Diseño de voz | ✅ |
 | Vertex AI (estándar, global) | Diseño de voz | ✅ |
 | OpenRouter Fish | Clon de voz | No |
-| OpenRouter Seed Audio | Diseño de voz | No |
+| OpenRouter Seed Audio, Qwen-Audio-3.1-TTS Next | Diseño de voz | No |
 | Modelos de transcripción de OpenRouter | No | ✅ |
+
+Seed Audio 1.0 es el modelo predeterminado de OpenRouter para Diseño de voz. Para agregar otro modelo,
+abre OpenRouter en `/providers` o `/personal providers`, elige `+ Agregar nuevo modelo de Voz` e ingresa
+el ID exacto que aparece en el catálogo de voz de OpenRouter. Al guardar, el modelo queda seleccionado
+para el modo que elegiste.
+
+- Elige `Clon de voz` para los modelos que aceptan una grabación de referencia. Usa `Etiquetas entre corchetes`
+  si el modelo interpreta indicaciones como `[laughs]`. De lo contrario, elige `Plano`.
+- Elige `Diseño de voz` para los modelos que reciben la descripción de la voz, las indicaciones de entonación
+  y el guion en un solo prompt. Si el modelo espera una voz predefinida, podría leer la descripción en voz alta.
+  En Qwen Next y en los modelos que agregues, el prompt completo tiene un límite de 1,100 caracteres.
+
+Los modelos integrados usan su propio marcado y requieren el modo indicado en la tabla.
 
 Los motores de voz locales están cubiertos en [Autoalojamiento](/self-hosting/). Para búsqueda web integrada y lectura de URL, consulta [Herramientas y extensiones](/features/capabilities/tools-and-extensions/web-search/).

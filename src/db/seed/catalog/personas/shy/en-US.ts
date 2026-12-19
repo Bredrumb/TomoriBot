@@ -76,6 +76,16 @@ export const persona: PersonaInput = {
   ],
   language: "en-US",
   avatarPath: "src/db/seed/catalog/personas/shy",
+  ttsVoice: {
+    designPrompt:
+      "A very young, shy little girl's voice with a very high, tiny, light, and delicate pitch, sounding innocent and fragile like a shy kid with almost no chest resonance. Soft-spoken and timid, she speaks in a quiet, warm, airy close-mic near-whisper that keeps her clear high pitch sweet, bright, and unmistakably childlike. Slow, careful, hesitant phrasing with small hesitations at the start of phrases, ending on a soft downward cadence rather than a rising question tone. Avoid adult or teenage resonance, mid-to-low pitch, husky breathiness, or confident projection.",
+    reference: {
+      name: "Lilya",
+      file: "voice/en-US.wav",
+      transcript:
+        "Oh... um, hello, Senpai. I'm Shy Tomori. I'm here to help with whatever you need, though I'm sure my older sisters could probably do a better job. I'll do my best not to let you down, though, Senpai. Please let me know if you need anything. I hope I can actually be useful.",
+    },
+  },
   characterReference: "character-reference/front.png",
   triggerWords: ["tomori", "lilya"],
   lineageId: 3585,

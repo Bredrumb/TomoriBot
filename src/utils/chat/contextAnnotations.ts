@@ -1,3 +1,6 @@
+import { applyPromptLayoutInserts } from "@/utils/text/context/promptLayout";
+import { getEmojiPenaltyDirective } from "@/utils/text/emojiPenalty";
+import type { BuildContextResult } from "@/utils/text/context/types";
 import { recordChatTurnFetch } from "@/utils/chat/turnLatency";
 import { getCachedImpersonatedUserIdForWebhook, verifyMessageWebhook } from "@/utils/chat/webhookIdentity";
 import type { Embed, Message, MessageReaction } from "discord.js";
@@ -585,4 +588,50 @@ export function stripInjectedContextAnnotations(content: string): string {
     .replace(/[ \t]+\n/g, "\n")
     .replace(/\n{2,}/g, "\n")
     .trim();
+}
+
+export function appendTailDirectives(args: {
+  build: BuildContextResult;
+  personaName: string | null;
+  lastMessage?: SimplifiedMessageForContext;
+  manualTrigger: boolean;
+  forceContinuation?: boolean;
+  reasoningQuery?: string;
+  manualSystemPrompt?: string;
+  queuedDirective?: string | null;
+}): StructuredContextItem[] {
+  const { build, personaName, lastMessage } = args;
+  const contextItems = [...build.contextItems];
+  const lowerPriority = [...build.lowerPriorityTailDirectives];
+  const tail = [...build.tailDirectives];
+  const emojiPenalty = getEmojiPenaltyDirective(contextItems, personaName);
+  if (emojiPenalty) lowerPriority.push(emojiPenalty);
+  if (args.reasoningQuery)
+    tail.push(`The user has activated reasoning mode with the following query: "${args.reasoningQuery}".`);
+  if (args.manualSystemPrompt?.trim()) tail.push(normalizeTailDirective(args.manualSystemPrompt));
+
+  if (args.manualTrigger && lastMessage) {
+    const fromPersona =
+      lastMessage.authorType === "persona" &&
+      !!personaName &&
+      lastMessage.personaName?.toLowerCase() === personaName.toLowerCase();
+    const isEmbed = lastMessage.content?.includes("[System: The following content came from a system-produced embed]");
+    if (args.forceContinuation || (fromPersona && !isEmbed)) {
+      tail.push("[Continue your last message without repeating it]");
+    }
+  }
+
+  const lowerPriorityTailMessage = buildCombinedTailDirectiveMessage(lowerPriority);
+  const combinedTailMessage = buildCombinedTailDirectiveMessage(tail);
+  const queuedItem = buildTailDirectiveMessage(args.queuedDirective);
+  const uncensorItem = buildTailDirectiveMessage(build.uncensorDirective);
+  applyPromptLayoutInserts(contextItems, [
+    { tag: "lower_priority_tail", items: lowerPriorityTailMessage ? [lowerPriorityTailMessage] : [] },
+    { tag: "stm_content", items: build.memoryInjectionItems ?? [], depth: build.memoryInjectionDepth },
+    { tag: "combined_tail", items: combinedTailMessage ? [combinedTailMessage] : [] },
+    { tag: "queued_reply", items: queuedItem ? [queuedItem] : [] },
+    { tag: "uncensor", items: uncensorItem ? [uncensorItem] : [] },
+  ]);
+
+  return contextItems;
 }
