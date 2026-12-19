@@ -1,9 +1,11 @@
-import { createHash } from "node:crypto";
+import { createHmac, generateKeySync } from "node:crypto";
 import { requestNovelAISubscription } from "@/providers/novelai/novelaiService";
 import { z } from "zod";
 import { broadcastInvalidation, registerInvalidation } from "@/utils/cache/invalidationBus";
 
 const SUBSCRIPTION_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+const CREDENTIAL_IDENTITY_KEY_BITS = 256;
+const credentialIdentityKey = generateKeySync("hmac", { length: CREDENTIAL_IDENTITY_KEY_BITS });
 
 interface CachedSubscriptionEntry {
   tier: number;
@@ -15,7 +17,7 @@ interface CachedSubscriptionEntry {
 const subscriptionCache = new Map<string, CachedSubscriptionEntry>();
 
 function credentialIdentity(apiKey: string): string {
-  return createHash("sha256").update(apiKey).digest("hex");
+  return createHmac("sha256", credentialIdentityKey).update(apiKey).digest("hex");
 }
 
 export function getCachedNovelAISubscription(apiKey: string): { tier: number; active: boolean } | undefined {
