@@ -5,14 +5,12 @@ import { supporterUsageStatisticsRepository } from "@/modules/supporter-billing/
 import { OpenrouterProvider, type OpenrouterProviderConfig } from "@/providers/openrouter/openrouterProvider";
 import { OpenrouterStreamAdapter } from "@/providers/openrouter/openrouterStreamAdapter";
 import * as stateCache from "@/utils/cache/tomoriStateCache";
-import { llmModelRepo, personaRepository } from "@/utils/db/repositories";
-import * as channelPromptCache from "@/utils/cache/channelPromptCache";
+import * as channelLlm from "@/utils/cache/channelLlmCache";
+import * as assembly from "@/utils/text/promptInspection/assemble";
 import * as openrouterCache from "@/utils/cache/openrouterCapabilityCache";
-import * as contextBudget from "@/utils/provider/contextBudget";
-import * as personalProviders from "@/utils/provider/personalProviderRuntime";
 import * as credentials from "@/utils/provider/credentialResolver";
 import { initializeLocalizer } from "@/utils/text/localizer";
-import { createLlmRow, createPersona, createUserRow } from "../../../helpers/fixtures";
+import { createLlmRow, createPersona, createPromptInspection, createUserRow } from "../../../helpers/fixtures";
 import { makeFakeInteraction } from "../../../helpers/fakeInteraction";
 import { localizedCopy } from "../../../helpers/localeCases";
 import {
@@ -62,17 +60,9 @@ function harness(): {
     }),
   });
   spies.push(spyOn(stateCache, "getCachedTomoriState").mockResolvedValue(persona));
-  spies.push(spyOn(personaRepository, "loadState").mockResolvedValue(persona));
-  spies.push(spyOn(llmModelRepo, "loadById").mockResolvedValue(persona.llm));
+  spies.push(spyOn(channelLlm, "getCachedChannelLlm").mockResolvedValue(null));
   spies.push(spyOn(stateCache, "getCachedAllPersonas").mockResolvedValue([persona]));
-  spies.push(
-    spyOn(personalProviders, "applyPersonalProviderSelectionsToTomoriState").mockResolvedValue({
-      tomoriState: persona,
-      activeConfigs: {},
-    }),
-  );
-  spies.push(spyOn(channelPromptCache, "getCachedChannelPrompt").mockResolvedValue(null));
-  spies.push(spyOn(contextBudget, "applyProviderContextTruncation").mockImplementation(async (items) => items));
+  spies.push(spyOn(assembly, "assemblePromptInspection").mockResolvedValue(createPromptInspection(persona)));
   spies.push(
     spyOn(openrouterCache, "getOpenRouterPricing").mockReturnValue({
       promptPricePerMillion: 1,

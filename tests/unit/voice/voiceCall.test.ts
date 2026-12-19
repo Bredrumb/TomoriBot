@@ -455,7 +455,10 @@ async function voiceJoinFixture(
     createPersona({
       persona_llm: model,
       speech_voice_design_prompt: "A gentle voice",
-      ...(options.transcripts !== undefined ? { config: { voice_transcript_chat_mode: options.transcripts } } : {}),
+      config: {
+        api_key: Buffer.from("fixture-key"),
+        ...(options.transcripts !== undefined ? { voice_transcript_chat_mode: options.transcripts } : {}),
+      },
     });
   spyOn(personaRepository, "loadAllForServer").mockResolvedValue([persona]);
   spyOn(naturalNudgeRepository, "loadPersonaConfigs").mockImplementation(
@@ -2255,6 +2258,7 @@ test.each([
     persona_llm: llm,
     speech_voice_design_prompt: "A gentle voice",
     config: {
+      api_key: Buffer.from("fixture-key"),
       web_search_enabled: enabled,
       deliberate_tool_mode: deliberate,
       manage_message_enabled: true,
@@ -2341,6 +2345,7 @@ async function textInCallFixture({
     trigger_words: ["Mirri"],
     speech_voice_design_prompt: "A gentle voice",
     config: {
+      api_key: Buffer.from("fixture-key"),
       voice_transcript_chat_mode: transcripts,
       deliberate_tool_mode: deliberateTools,
       short_term_memory_enabled: false,
@@ -4117,7 +4122,7 @@ test.each(["default", "minimal"] as const)("spoken requests and the join reply r
     sample_dialogues_in: [sampleIn],
     sample_dialogues_out: [sampleOut],
     speech_voice_design_prompt: "A gentle voice",
-    config: { web_search_enabled: true, thinking_level: "high" },
+    config: { api_key: Buffer.from("fixture-key"), web_search_enabled: true, thinking_level: "high" },
   });
   const fixture = await joinFromTextChannel({
     persona,
@@ -5387,7 +5392,7 @@ test.each([
   const persona = createPersona({
     persona_llm: createLlmRow({ llm_id: 14, llm_codename: "fixture-warmup-model" }),
     speech_voice_design_prompt: "A gentle voice",
-    config: { voice_transcript_chat_mode: true, short_term_memory_enabled: true },
+    config: { api_key: Buffer.from("fixture-key"), voice_transcript_chat_mode: true, short_term_memory_enabled: true },
   });
   const { session, speaker, room, stream, transport, moveBot, destination, moveRoom } = await joinFromTextChannel({
     persona,
@@ -8163,7 +8168,11 @@ test.each([true, false])("voice turns use only the call chat with transcripts=%p
     persona_nickname: "Mirri",
     persona_llm: createLlmRow({ llm_id: 14, llm_codename: "fixture-warmup-model" }),
     speech_voice_design_prompt: "A gentle voice",
-    config: { voice_transcript_chat_mode: transcripts, short_term_memory_enabled: false },
+    config: {
+      api_key: Buffer.from("fixture-key"),
+      voice_transcript_chat_mode: transcripts,
+      short_term_memory_enabled: false,
+    },
   });
   const fixture = await joinFromTextChannel({ persona, captionsAllowed: transcripts }, true);
   const { session, speaker, stream, transport, send, room, channel } = fixture;

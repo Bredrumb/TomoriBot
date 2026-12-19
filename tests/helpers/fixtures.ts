@@ -9,6 +9,31 @@ import { customIdleNudgeRowSchema, type CustomIdleNudgeRow } from "@/modules/nat
 import { EMPTY_PERSONA_NAMING_CONFIG } from "@/types/personaNaming";
 import { DEFAULT_IMAGE_NEGATIVE_TAGS, DEFAULT_IMAGE_POSITIVE_TAGS } from "@/utils/image/tagDefaults";
 import type { SpokenTurn } from "@/types/tool/interfaces";
+import type { PromptInspection } from "@/utils/text/promptInspection/assemble";
+
+export function createPromptInspection(answeringState: TomoriState): PromptInspection {
+  return {
+    answeringState,
+    selectedPersona: answeringState,
+    providerName: answeringState.llm.llm_provider,
+    modelName: answeringState.llm.llm_codename,
+    channelId: "fixture-channel",
+    channelName: "Fixture",
+    isRpChannel: false,
+    presetName: null,
+    capturedAt: new Date().toISOString(),
+    contextItems: [
+      { role: "user", parts: [{ type: "text", text: "Roll a die." }] },
+      { role: "model", parts: [{ type: "text", text: "The result is 3." }] },
+      { role: "user", parts: [{ type: "text", text: "Try again." }] },
+    ],
+    toolsData: [{ type: "function", function: { name: "roll_dice" } }],
+    deliberateToolModeActive: false,
+    mcpToolSchemaFraction: 0,
+    budget: null,
+    truncation: null,
+  };
+}
 
 export function createSpokenTurn(overrides: Partial<SpokenTurn> = {}): SpokenTurn {
   return {

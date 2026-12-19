@@ -5,11 +5,11 @@ import { OpenrouterProvider, type OpenrouterProviderConfig } from "@/providers/o
 import { OpenrouterStreamAdapter } from "@/providers/openrouter/openrouterStreamAdapter";
 import { DeepseekProvider } from "@/providers/deepseek/deepseekProvider";
 import { useEnvSandbox } from "../../helpers/env";
-import { createLlmRow, createPersona, createUserRow } from "../../helpers/fixtures";
+import { createLlmRow, createPersona, createPromptInspection, createUserRow } from "../../helpers/fixtures";
 import { makeFakeInteraction } from "../../helpers/fakeInteraction";
 import { stubGlobalFetch } from "../../helpers/fetchStub";
 import { localizedCopy } from "../../helpers/localeCases";
-import { savedProviderConfigSchema, type TomoriState, userSavedProviderConfigSchema } from "@/types/db/schema";
+import { savedProviderConfigSchema, userSavedProviderConfigSchema } from "@/types/db/schema";
 import * as credentials from "@/utils/provider/credentialResolver";
 import * as providerErrors from "@/utils/provider/providerErrorMetrics";
 import * as stateCache from "@/utils/cache/tomoriStateCache";
@@ -28,30 +28,6 @@ let messagesSpy: ReturnType<typeof spyOn<OpenrouterStreamAdapter, "buildProbeMes
 useEnvSandbox(["OPENROUTER_APP_ATTRIBUTION_ENABLED"]);
 beforeAll(initializeLocalizer);
 
-function inspection(answeringState: TomoriState): assembly.PromptInspection {
-  return {
-    answeringState,
-    selectedPersona: answeringState,
-    providerName: answeringState.llm.llm_provider,
-    modelName: answeringState.llm.llm_codename,
-    channelId: "fixture-channel",
-    channelName: "Fixture",
-    isRpChannel: false,
-    presetName: null,
-    capturedAt: new Date().toISOString(),
-    contextItems: [
-      { role: "user", parts: [{ type: "text", text: "Roll a die." }] },
-      { role: "model", parts: [{ type: "text", text: "The result is 3." }] },
-      { role: "user", parts: [{ type: "text", text: "Try again." }] },
-    ],
-    toolsData: [{ type: "function", function: { name: "roll_dice" } }],
-    deliberateToolModeActive: false,
-    mcpToolSchemaFraction: 0,
-    budget: null,
-    truncation: null,
-  };
-}
-
 afterEach(() => {
   fetchSpy?.mockRestore();
   configSpy?.mockRestore();
@@ -69,7 +45,7 @@ describe("Inspected cost estimates", () => {
       output_price_per_million: 2,
     });
     const base = isDm ? createPersona({ llm: model }) : createPersona();
-    const prompt = inspection({ ...base, llm: model });
+    const prompt = createPromptInspection({ ...base, llm: model });
     const fake = makeFakeInteraction({
       guild: isDm ? null : { id: "fixture-guild" },
       channel: { id: "fixture-channel", isTextBased: () => true, isThread: () => false, messages: {} },
@@ -158,7 +134,7 @@ describe("DeepSeek live token estimate", () => {
         messages: { fetch: async () => new Map() },
       },
     });
-    const prompt = inspection(state);
+    const prompt = createPromptInspection(state);
     const report = spyOn(providerErrors, "reportProviderFailure").mockResolvedValue(undefined);
     const probe = stubGlobalFetch((_input, init) => {
       const body = JSON.parse(String(init?.body));
@@ -289,7 +265,7 @@ describe("OpenRouter live token estimate attribution", () => {
           llm: selected,
           config: { llm_temperature: 0.42, llm_max_output_tokens: 123, custom_endpoint_url: null },
         });
-        return inspection(request.costCredentialSource === "personal" ? personal : state);
+        return createPromptInspection(request.costCredentialSource === "personal" ? personal : state);
       }),
       spyOn(openrouterCache, "getOpenRouterPricing").mockReturnValue({
         promptPricePerMillion: 1,
