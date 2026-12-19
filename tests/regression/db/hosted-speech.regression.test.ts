@@ -96,6 +96,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted speech persistence", () => {
   afterAll(async () => {
     await testSql.unsafe(reviseSpeechCredentials);
     await executeTestSqlFile("src/db/migrations/151_elevenlabs_provider.sql");
+    await executeTestSqlFile("src/db/migrations/162_zonos_voice_samples.sql");
     await cleanupFixtures(testSql);
     await testSql`DELETE FROM servers WHERE server_id = ${foreignServerId}`;
   });
