@@ -51,6 +51,9 @@ export function classifyOpenAICompatibleStatus(
 
   const code = String(statusCode);
 
+  if (statusCode === 400 && message.includes("DEGRADED function cannot be invoked")) {
+    return { type: "provider_overloaded", code, retryable: true };
+  }
   if (statusCode === 401 || statusCode === 403 || statusCode === 400 || statusCode === 404) {
     return { type: "api_error", code, retryable: false };
   }

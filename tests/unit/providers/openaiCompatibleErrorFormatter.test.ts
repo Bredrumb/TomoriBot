@@ -15,6 +15,26 @@ describe("openAI-compatible provider error formatting", () => {
     await initializeLocalizer();
   });
 
+  it("distinguishes a degraded NVIDIA function from invalid function arguments on HTTP 400", () => {
+    const options = { errorMessagePrefix: "NVIDIA API error" };
+    const detail = "Function id 'example': DEGRADED function cannot be invoked";
+    const failure = createOpenAICompatibleHttpError(400, "Bad Request", JSON.stringify({ detail }));
+    const error = normalizeOpenAICompatibleProviderError(failure, options);
+
+    expect(error).toMatchObject({ code: "400", type: "provider_overloaded", retryable: true });
+    expect(isOperatorActionableProviderError(error)).toBe(false);
+    const description = createOpenAICompatibleErrorDescription(error, "en-US", {
+      localeNamespace: "genai.nvidia",
+      fallbackMessage: "",
+    });
+    expect(description).toContain(localizedCopy("en-US", "genai.stream.provider_overloaded_description"));
+    expect(description).not.toContain(detail);
+
+    const badInput = normalizeOpenAICompatibleProviderError(new Error("HTTP 400: Invalid function arguments"), options);
+    expect(badInput).toMatchObject({ code: "400", type: "api_error", retryable: false });
+    expect(isOperatorActionableProviderError(badInput)).toBe(true);
+  });
+
   it("extracts FastAPI detail text from HTTP errors", () => {
     const error = createOpenAICompatibleHttpError(
       400,
