@@ -66,31 +66,6 @@ export default {
         prompt:
           "Hãy phản biện luận điểm chính đang được thảo luận. Chỉ ra giả định thiếu cơ sở nhất, đưa ra lý lẽ phản bác hợp lý và thuyết phục nhất rồi gợi ý cách cải thiện ý tưởng ban đầu. Luôn giữ đúng vai.",
       },
-      settle: {
-        name: "Phân xử giúp mình",
-        prompt:
-          "Cân nhắc công bằng lý lẽ của từng bên trong cuộc tranh luận hiện tại. Đưa ra phán quyết theo đúng tính cách nhân vật và giải thích điều gì khiến bạn nghiêng về một bên. Nếu chưa thể quyết định, hãy nói rõ còn thiếu thông tin gì.",
-      },
-      hot_take: {
-        name: "Ý kiến trái chiều",
-        prompt:
-          "Nêu một quan điểm bất ngờ, phù hợp với tính cách của bạn. Đưa ra lý lẽ ngắn gọn để bảo vệ quan điểm ấy. Dùng chủ đề bên dưới. Nếu để trống, hãy chọn chủ đề mọi người đang bàn.\n\n{input}",
-      },
-      previously: {
-        name: "Ở tập trước...",
-        prompt:
-          "Kể lại những chuyện vừa xảy ra như lời dẫn mở đầu một tập phim truyền hình. Kết thúc ở một tình tiết gây hồi hộp dựa trên những gì thực sự đã xảy ra.",
-      },
-      twist: {
-        name: "Bước ngoặt bất ngờ",
-        prompt:
-          "Thêm một diễn biến bất ngờ nhưng hợp lý vào cảnh nhập vai hiện tại. Giữ mạch truyện nhất quán và để người tham gia tự quyết định cách phản ứng.",
-      },
-      quest: {
-        name: "Nhiệm vụ phụ",
-        prompt:
-          "Nghĩ ra một thử thách ngắn và vui lấy cảm hứng từ cuộc trò chuyện này. Đặt tên cho nhiệm vụ, đưa ra một mục tiêu để cả nhóm cùng thử sức và nghĩ ra một phần thưởng tưởng tượng.",
-      },
     },
   },
 };

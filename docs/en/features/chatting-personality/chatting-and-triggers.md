@@ -86,8 +86,8 @@ uncheck **/respond and /skill notices** to show the notice only to the person wh
 command. The persona's reply stays public. When a persona chooses a skill on its own,
 there's no separate start notice.
 
-New servers start with **Catch Me Up**, **Explain Like I'm Five**, **Devil's Advocate**,
-**Settle This**, **Hot Take**, **Previously On...**, **Plot Twist**, and **Side Quest**.
+New servers start with **Catch Me Up**, **Explain Like I'm Five**, **Devil's Advocate**, and
+**Fact Check**.
 You can edit or remove any of them.
 
 With **Manage Server**, you can save up to 50 skills, including the starters.

@@ -16,16 +16,8 @@ WITH starters (position, name, name_key, prompt) AS (
       E'Explain the topic below, or the current conversation topic if blank. Use everyday words, one familiar analogy and a concrete example. Assume no prior knowledge.\n\n{input}'),
     (3, 'Devil''s Advocate', 'devil''s advocate',
       'Challenge the main argument being discussed. Identify its weakest assumption, give the strongest reasonable counterargument and suggest how to improve the original idea. Stay in character.'),
-    (4, 'Settle This', 'settle this',
-      'Give each side of the current disagreement a fair hearing. Deliver your own verdict in character and explain what tipped the balance. Say what information is missing if you cannot decide.'),
-    (5, 'Hot Take', 'hot take',
-      E'Give a surprising opinion that fits your personality. Defend it briefly. Use the topic below or, if blank, the current conversation.\n\n{input}'),
-    (6, 'Previously On...', 'previously on...',
-      'Recap recent events like the opening narration of a TV episode. End on a cliffhanger grounded in what actually happened.'),
-    (7, 'Plot Twist', 'plot twist',
-      'Introduce one unexpected but plausible development into the current roleplay scene. Preserve continuity and leave the participants free to decide how they react.'),
-    (8, 'Side Quest', 'side quest',
-      'Invent a short, amusing challenge inspired by this conversation. Give it a quest title, an objective the group can try together and a fictional reward.')
+    (4, 'Fact Check', 'fact check',
+      E'Check the claim below, or the most recent factual claim in the conversation if blank. Search the web first if you can. Say whether it is accurate, misleading or false, explain why in a few sentences and say how confident you are. Stay in character.\n\n{input}')
 )
 INSERT INTO server_skills (server_id, name, name_key, prompt)
 SELECT s.server_id, starter.name, starter.name_key, starter.prompt

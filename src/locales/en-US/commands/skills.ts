@@ -66,30 +66,10 @@ export default {
         prompt:
           "Challenge the main argument being discussed. Identify its weakest assumption, give the strongest reasonable counterargument and suggest how to improve the original idea. Stay in character.",
       },
-      settle: {
-        name: "Settle This",
+      fact_check: {
+        name: "Fact Check",
         prompt:
-          "Give each side of the current disagreement a fair hearing. Deliver your own verdict in character and explain what tipped the balance. Say what information is missing if you cannot decide.",
-      },
-      hot_take: {
-        name: "Hot Take",
-        prompt:
-          "Give a surprising opinion that fits your personality. Defend it briefly. Use the topic below or, if blank, the current conversation.\n\n{input}",
-      },
-      previously: {
-        name: "Previously On...",
-        prompt:
-          "Recap recent events like the opening narration of a TV episode. End on a cliffhanger grounded in what actually happened.",
-      },
-      twist: {
-        name: "Plot Twist",
-        prompt:
-          "Introduce one unexpected but plausible development into the current roleplay scene. Preserve continuity and leave the participants free to decide how they react.",
-      },
-      quest: {
-        name: "Side Quest",
-        prompt:
-          "Invent a short, amusing challenge inspired by this conversation. Give it a quest title, an objective the group can try together and a fictional reward.",
+          "Check the claim below, or the most recent factual claim in the conversation if blank. Search the web first if you can. Say whether it is accurate, misleading or false, explain why in a few sentences and say how confident you are. Stay in character.\n\n{input}",
       },
     },
   },
