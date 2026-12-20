@@ -15,6 +15,7 @@ De forma predeterminada, ella responde cuando tú:
 - **Responder** con `@ ON` a un mensaje de la cuenta del bot, o responder al mensaje de webhook de una persona
 - **Utilice una palabra de activación**: cualquier palabra de activación registrada en cualquier parte de un mensaje.
 - **Utilice `/respond`**: solicite una respuesta manualmente
+- **Usa `/skill`** para ejecutar un prompt guardado del servidor
 
 Responder con `@ OFF` solo la mantiene en silencio en los mensajes de la cuenta del bot. Los alters y las publicaciones de sprites se envían mediante un webhook, y Discord no informa el ajuste de `@ ON`/`@ OFF` en los mensajes de webhook, así que cualquier respuesta a ellos activa a esa persona. Comienza la respuesta con `!` para responder sin activar a nadie.
 
@@ -39,6 +40,43 @@ Un mensaje más largo, como `wait, I meant tomorrow`, no la detiene. Lo trata co
 
 Los administradores de servidores usan `/config` > `Persona` > `Activaciones` para agregar o eliminar palabras de activación para una persona. La sección `Restricciones de acceso` muestra qué canales y roles pueden activar a la persona seleccionada.
 Cambia esos límites en `/config` > `Comportamiento` > [Acceso a la activación](/features/setup-administration/server-moderation/#trigger-access).
+
+## Habilidades del servidor
+<!-- anchor: server-skills -->
+
+Cualquier miembro de un servidor puede usar `/skill`. Elige una habilidad, opcionalmente elige una
+persona e ingresa `input` si quieres darle un tema o algún texto a la habilidad. Por ejemplo, prueba
+`/skill skill:Opinión polémica input:piña en la pizza` con dos personas diferentes.
+La habilidad guía una respuesta pública en el canal actual. Se aplican las mismas reglas de canal,
+restricciones de persona, enfriamientos y cuotas que con `/respond`.
+
+De forma predeterminada, todos en el canal ven un aviso cuando alguien ejecuta `/respond` o `/skill`.
+En `/config`, abre **Comportamiento** > **Comportamiento de avisos** > **Editar visibilidad de avisos**
+y desmarca **Avisos de /respond y /skill** para mostrar el aviso solo a quien ejecutó el comando.
+La respuesta de la persona sigue siendo pública. Cuando una persona elige una habilidad por su cuenta,
+no hay un aviso de inicio separado.
+
+Los servidores nuevos comienzan con **Ponme al día**, **Explícamelo como si tuviera cinco años**,
+**Abogado del diablo** y **Verificación de datos**.
+Puedes editar o eliminar cualquiera de ellas.
+
+Con **Administrar servidor**, puedes guardar hasta 50 habilidades, incluidas las iniciales.
+
+- Usa `/skills add` para darle a una habilidad un nombre único y un prompt. Por ejemplo, llámala
+  **Traductor** e ingresa `Traduce {input} al inglés. Conserva el tono original.`
+  Al ejecutar `/skill skill:Traductor input:bonjour`, se coloca `bonjour` donde escribiste `{input}`.
+  Si omites el texto de entrada, el marcador queda vacío. Si el prompt no incluye el marcador,
+  el texto de entrada se añade después del prompt.
+- Deja **Cuándo usarla** en blanco para que la habilidad sea solo manual. Complétalo para permitir
+  que la persona la elija durante una respuesta, por ejemplo, `Cuando alguien pida una traducción al inglés.`
+  Esto requiere un modelo con herramientas habilitadas. El [Modo de herramientas deliberado](/features/capabilities/tools-and-extensions/deliberate-tool-mode/)
+  puede restringir aún más cuándo está disponible la herramienta. Cada respuesta puede usar una sola habilidad.
+- Usa `/skills edit` para actualizar una habilidad. Usa `/skills remove` para desmarcar las habilidades
+  que quieras eliminar, revisar sus nombres y confirmar.
+
+El prompt y el texto de entrada pueden tener hasta 2000 caracteres cada uno. Si repites `{input}`,
+el prompt completo no debe superar los 4000 caracteres. No incluyas secretos en las habilidades ni
+en los textos de entrada. El modelo recibe las instrucciones y puede incluirlas en su respuesta.
 
 ## Expresiones y reacciones
 <!-- anchor: expressions--reactions -->

@@ -67,6 +67,11 @@ export default {
         prompt:
           "Cuestiona el argumento principal del debate. Identifica su supuesto más débil, presenta el contraargumento razonable más sólido y sugiere cómo mejorar la idea original. Mantente en personaje.",
       },
+      fact_check: {
+        name: "Verificación de datos",
+        prompt:
+          "Verifica la afirmación que aparece a continuación o, si está en blanco, la afirmación factual más reciente de la conversación. Busca primero en la web si puedes. Di si es precisa, engañosa o falsa, explica por qué en pocas oraciones e indica tu nivel de certeza. Mantente en personaje.\n\n{input}",
+      },
     },
   },
 };

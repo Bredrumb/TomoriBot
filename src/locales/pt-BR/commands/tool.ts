@@ -21,6 +21,7 @@ export default {
         current_estimated_footer: `Este provedor não tem API de contagem ao vivo, então os tokens de entrada são aproximados pela contagem de caracteres. Trate-os como um valor aproximado, especialmente para contextos com muito JSON ou em japonês. Contagens de tokens de saída também são estimadas. A faixa "Média da Persona" combina as respostas de diálogo de exemplo da persona e turnos recentes da persona neste canal. Recorre a uma estimativa típica quando nenhuma fonte está disponível.`,
         no_cost_provider_description: `O provedor atual não tem custos`,
         unavailable_description: `Estimativa de custo ao vivo não está disponível para o provedor atual (**{provider}**).`,
+        live_estimate_failed_description: `Não consegui obter uma estimativa de custo ao vivo para **{model}**.`,
         fallback_notice_title: `Contagem Ao Vivo Indisponível`,
         fallback_notice_value: `A contagem de tokens ao vivo do provedor não pôde ser usada para sua configuração atual, então esta visualização é uma estimativa alternativa aproximada.`,
         minimum_scenario_title: `Cenário Mínimo (Uso Leve)`,

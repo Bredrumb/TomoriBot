@@ -66,6 +66,11 @@ export default {
         prompt:
           "Hãy phản biện luận điểm chính đang được thảo luận. Chỉ ra giả định thiếu cơ sở nhất, đưa ra lý lẽ phản bác hợp lý và thuyết phục nhất rồi gợi ý cách cải thiện ý tưởng ban đầu. Luôn giữ đúng vai.",
       },
+      fact_check: {
+        name: "Kiểm chứng thông tin",
+        prompt:
+          "Kiểm chứng nhận định bên dưới. Nếu để trống, hãy kiểm chứng nhận định về sự thật gần nhất trong cuộc trò chuyện. Tìm kiếm trên web trước nếu có thể. Cho biết nhận định đó chính xác, gây hiểu lầm hay sai sự thật, giải thích lý do trong vài câu và nêu mức độ chắc chắn của bạn. Luôn giữ đúng vai.\n\n{input}",
+      },
     },
   },
 };

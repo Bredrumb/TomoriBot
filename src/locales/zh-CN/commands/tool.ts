@@ -24,6 +24,7 @@ export default {
         current_estimated_footer: `这个提供方没有实时统计的 API，所以输入词元是按字符数近似的。请把它当成粗略数字，对日语或 JSON 密集的上下文尤其如此。输出词元数同样是估算值。「人格平均值」区间由这个人格的示例对话回复，以及它在这个频道里最近的对话轮次合并而来。两个来源都没有时，会退回典型估算值。`,
         no_cost_provider_description: `当前提供方没有费用`,
         unavailable_description: `当前提供方（**{provider}**）不支持实时费用估算。`,
+        live_estimate_failed_description: `我没能获取 **{model}** 的实时费用估算。`,
         fallback_notice_title: `实时统计不可用`,
         fallback_notice_value: `你当前的设置无法使用提供方的实时词元统计，所以这里显示的是粗略的兜底估算值。`,
         minimum_scenario_title: `最低场景（轻度使用）`,

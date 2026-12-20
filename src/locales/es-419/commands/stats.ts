@@ -142,6 +142,8 @@ export default {
 
     generate: {
       description: `Genera una tarjeta de estadísticas compartible.`,
+      fonts_missing_title: `Tarjeta de estadísticas no disponible`,
+      fonts_missing_description: `Al bot le faltan las fuentes necesarias para dibujar tarjetas de estadísticas. Pídele al anfitrión que ejecute \`bun run setup:assets\`.`,
       personal: {
         description: `Genera tu tarjeta de Resumen Personal.`,
         timeframe_description: `La ventana de tiempo a resumir.`,

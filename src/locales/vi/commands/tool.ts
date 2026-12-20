@@ -24,6 +24,7 @@ export default {
         current_estimated_footer: `Nhà cung cấp này không có API đếm trực tiếp, nên token đầu vào được ước lượng từ số ký tự. Hãy xem đây là số liệu sơ bộ, đặc biệt đối với ngữ cảnh tiếng Nhật hoặc nhiều JSON. Token đầu ra cũng là ước tính. Dải "Trung bình persona" kết hợp phản hồi đối thoại mẫu của persona và các lượt gần đây của persona trong kênh này. Sẽ chuyển về ước tính thông thường khi không có nguồn nào khả dụng.`,
         no_cost_provider_description: `Nhà cung cấp hiện tại không tốn chi phí`,
         unavailable_description: `Ước tính chi phí trực tiếp không khả dụng cho nhà cung cấp hiện tại (**{provider}**).`,
+        live_estimate_failed_description: `Mình không thể lấy ước tính chi phí trực tiếp cho **{model}**.`,
         fallback_notice_title: `Không thể đếm trực tiếp`,
         fallback_notice_value: `Không thể đếm token trực tiếp từ nhà cung cấp cho cấu hình hiện tại của bạn, nên phần hiển thị này là ước tính dự phòng sơ bộ.`,
         minimum_scenario_title: `Kịch bản tối thiểu (Sử dụng nhẹ)`,

@@ -142,6 +142,8 @@ export default {
 
     generate: {
       description: `シェアできる統計画像カードを生成します。`,
+      fonts_missing_title: `統計カードを利用できません`,
+      fonts_missing_description: `統計カードの描画に必要なフォントがボットにありません。ホストに\`bun run setup:assets\`の実行を依頼してください。`,
       personal: {
         description: `あなたの個人まとめカードを生成します。`,
         timeframe_description: `集計する期間。`,

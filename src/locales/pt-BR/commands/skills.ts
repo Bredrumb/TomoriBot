@@ -66,6 +66,11 @@ export default {
         prompt:
           "Questione o argumento central da discussão. Aponte a premissa mais frágil, apresente o contra-argumento mais forte que faça sentido e sugira como melhorar a ideia original. Não saia do personagem.",
       },
+      fact_check: {
+        name: "Checagem de fatos",
+        prompt:
+          "Verifique a afirmação abaixo ou, se o campo estiver em branco, a afirmação factual mais recente na conversa. Pesquise na web primeiro, se puder. Diga se ela é precisa, enganosa ou falsa, explique o motivo em poucas frases e informe o seu nível de confiança. Não saia do personagem.\n\n{input}",
+      },
     },
   },
 };
