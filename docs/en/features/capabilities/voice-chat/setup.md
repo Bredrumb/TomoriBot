@@ -12,6 +12,21 @@ be a hosted service or run on your own machine.
 
 To talk one-on-one with Gemini instead, see [Gemini Live](/features/capabilities/voice-chat/gemini-live/).
 
+## Live demo
+<!-- anchor: live-demo -->
+
+<iframe
+  src="https://www.youtube-nocookie.com/embed/aT7w9wrhPQ8"
+  title="TomoriBot Voice Chat live demo"
+  style="display: block; width: 100%; aspect-ratio: 16/9; border: 0; border-radius: 12px;"
+  loading="lazy"
+  referrerpolicy="strict-origin-when-cross-origin"
+  allow="encrypted-media; picture-in-picture; fullscreen"
+  allowfullscreen
+></iframe>
+
+[Watch the live demo on YouTube](https://youtu.be/aT7w9wrhPQ8)
+
 ## Set up the server
 <!-- anchor: set-up-the-server -->
 
