@@ -42,8 +42,10 @@ interface GeminiSamplingParams {
 const GEMINI_VERSION_PATTERN = /^gemini-(\d+)(?:\.(\d+))?(?:-|$)/;
 
 export function geminiIgnoresSampling(model: string): boolean {
-  const match = GEMINI_VERSION_PATTERN.exec(model.trim().toLowerCase());
-  if (!match) return false;
+  const normalized = model.trim().toLowerCase();
+  const match = GEMINI_VERSION_PATTERN.exec(normalized);
+  // Versionless codenames (gemini-helium) postdate 3.6, and omitting sampling never fails a request that accepts it.
+  if (!match) return normalized.startsWith("gemini-");
   const major = Number(match[1]);
   const minor = Number(match[2] ?? 0);
   if (major !== GEMINI_FIXED_SAMPLING_FLOOR.major) return major > GEMINI_FIXED_SAMPLING_FLOOR.major;

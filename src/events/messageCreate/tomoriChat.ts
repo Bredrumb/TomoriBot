@@ -51,7 +51,7 @@ export async function tomoriChat(input: TomoriChatInput): Promise<ChatAdmissionD
   const receivedAt = Date.now();
   const incoming = normalizeChatInvocation(input);
   const latencyInvocation = createChatLatencyInvocation(
-    incoming.message.createdTimestamp,
+    incoming.isManuallyTriggered ? null : incoming.message.createdTimestamp,
     sourceOf(incoming).source,
     startedAt,
     receivedAt,

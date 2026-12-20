@@ -28,6 +28,7 @@ import { getSelfReplyChainState } from "@/utils/chat/selfReplyState";
 import { statRepository } from "@/utils/db/repositories";
 import * as shortTermMemory from "@/utils/cache/shortTermMemoryCache";
 import * as stmSummarizer from "@/utils/memory/stmSummarizer";
+import * as thoughtLogDelivery from "@/utils/discord/thoughtLog";
 
 const emptyResponseResult: GenerationTurnResult = {
   status: "empty_response",
@@ -688,6 +689,39 @@ describe("persona chain bookkeeping", () => {
         chain.triggerCount = 0;
       }
     }
+  });
+});
+
+describe("thought log generation time", () => {
+  const restores: Array<{ mockRestore(): void }> = [];
+  afterEach(() => {
+    for (const restore of restores.splice(0)) restore.mockRestore();
+  });
+
+  it("measures from the turn start rather than a borrowed trigger message's age", async () => {
+    const sendThoughtLog = spyOn(thoughtLogDelivery, "sendThoughtLogEmbed").mockResolvedValue(undefined);
+    restores.push(
+      sendThoughtLog,
+      spyOn(statRepository, "recordStat").mockImplementation(() => {}),
+      spyOn(shortTermMemory, "storeShortTermMemory").mockResolvedValue(undefined),
+    );
+    const { context } = makeContext({ shouldSurfaceUserErrors: false });
+    const turnMs = 5_000;
+    const borrowedMessageAgeMs = 2 * 60 * 60 * 1000;
+    Object.assign(context.message, { createdTimestamp: Date.now() - borrowedMessageAgeMs });
+    context.turn.lockedTurn.lockedAt = Date.now() - turnMs;
+    context.tomoriState.config.thought_log_channel_disc_id = "thought_log_channel";
+
+    await runPostTurnEffects(context, {
+      status: "completed",
+      streamResults: [{ status: "completed", accumulatedText: "Hello" }],
+      personaResponses: [{ personaName: context.currentPersona.persona_nickname, text: "Hello" }],
+      thoughtLog: { raw: "planning the opener" },
+    });
+
+    const duration = sendThoughtLog.mock.calls[0]?.[0].thoughtLog.generationDurationMs;
+    expect(duration).toBeGreaterThanOrEqual(turnMs);
+    expect(duration).toBeLessThan(borrowedMessageAgeMs);
   });
 });
 

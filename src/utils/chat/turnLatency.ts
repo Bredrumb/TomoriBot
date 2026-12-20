@@ -88,12 +88,16 @@ interface TurnLatencyScope {
 const scope = new AsyncLocalStorage<TurnLatencyScope>();
 
 export function createChatLatencyInvocation(
-  createdTimestamp: number,
+  triggerCreatedTimestamp: number | null,
   source: ChatInvocationSource,
   startedAt = performance.now(),
   receivedAt = Date.now(),
 ): ChatLatencyInvocation {
-  return { startedAt, gatewayMs: receivedAt - createdTimestamp, source };
+  return {
+    startedAt,
+    gatewayMs: triggerCreatedTimestamp === null ? -1 : receivedAt - triggerCreatedTimestamp,
+    source,
+  };
 }
 
 export async function runWithChatTurnLatency<T>(

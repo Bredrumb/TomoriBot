@@ -3,7 +3,7 @@ import { geminiIgnoresSampling, omitGeminiSampling } from "@/utils/provider/samp
 
 describe("Gemini fixed sampling", () => {
   it("drops sampling only from Gemini 3.6 onward", () => {
-    for (const model of ["gemini-3.6-flash", "gemini-3.8-flash", "gemini-4-pro", "Gemini-3.7-Flash"]) {
+    for (const model of ["gemini-3.6-flash", "gemini-3.8-flash", "gemini-4-pro", "Gemini-3.7-Flash", "gemini-helium"]) {
       expect(geminiIgnoresSampling(model)).toBe(true);
     }
     for (const model of [

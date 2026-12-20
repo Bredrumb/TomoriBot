@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
-import type { Client } from "discord.js";
+import { ActivityType, type Client } from "discord.js";
 import { createDiscordClient } from "@/init/discord";
 import { DiscordPresenceRetention } from "@/utils/cache/discordPresenceRetention";
 import { parseShardTopology } from "@/utils/discord/shardOwnership";
@@ -168,6 +168,46 @@ describe("createDiscordClient users sweeper", () => {
     client.sweepers.sweepUsers(sweepFilter);
 
     expect([...client.users.cache.keys()].sort()).toEqual(["1", "2"]);
+  });
+
+  it("keeps a retained presence's user so an id-only update still clears its activity", () => {
+    const guildId = "100000000000000001";
+    const userId = "200000000000000001";
+    const retention = new DiscordPresenceRetention();
+    retention.retain(guildId, userId);
+    client = createDiscordClient(true, retention);
+    gatewayCache(client.guilds)._add({
+      id: guildId,
+      name: "Guild",
+      roles: [],
+      channels: [],
+      emojis: [],
+      members: [{ user: rawUser(userId), roles: [], joined_at: new Date(0).toISOString(), deaf: false, mute: false }],
+    });
+    const guild = client.guilds.cache.get(guildId);
+    if (!guild) throw new Error("Gateway guild fixture was not cached");
+    const actions = (client as unknown as { actions: { PresenceUpdate: { handle(data: unknown): void } } }).actions;
+    const update = (activities: unknown[]) => {
+      actions.PresenceUpdate.handle({
+        guild_id: guildId,
+        user: { id: userId },
+        status: "online",
+        activities,
+        client_status: {},
+      });
+    };
+    update([{ name: "Spotify", type: ActivityType.Listening, details: "Track", state: "Artist" }]);
+    expect(guild.presences.cache.get(userId)?.activities).toHaveLength(1);
+
+    guild.members.cache.delete(userId);
+    const userSweep = client.options.sweepers?.users;
+    if (!userSweep || !("filter" in userSweep) || !userSweep.filter) throw new Error("users sweeper must use a filter");
+    const sweepFilter = userSweep.filter();
+    if (!sweepFilter) throw new Error("users sweeper filter must return a predicate");
+    client.sweepers.sweepUsers(sweepFilter);
+    update([]);
+
+    expect(guild.presences.cache.get(userId)?.activities).toHaveLength(0);
   });
 });
 

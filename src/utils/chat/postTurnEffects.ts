@@ -741,7 +741,7 @@ async function emitThoughtLog(context: ChatTurnContext, result: GenerationTurnRe
   const attributionLine = attributionLines.length > 0 ? attributionLines.join("\n") : undefined;
 
   if (thoughtLog && hasThoughtLogContent(thoughtLog)) {
-    thoughtLog.generationDurationMs = Date.now() - context.message.createdTimestamp;
+    thoughtLog.generationDurationMs = Date.now() - context.turn.lockedTurn.lockedAt;
     await sendThoughtLogEmbed({
       client: context.client,
       locale: context.locale,

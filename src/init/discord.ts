@@ -119,11 +119,13 @@ export function createDiscordClient(
       users: {
         interval: 3600,
         filter: () => {
-          const memberIds = new Set<string>();
+          const keptIds = new Set<string>();
           for (const guild of client.guilds.cache.values()) {
-            for (const memberId of guild.members.cache.keys()) memberIds.add(memberId);
+            for (const memberId of guild.members.cache.keys()) keptIds.add(memberId);
+            // discord.js drops an id-only presence update for an uncached user, which would freeze a retained presence.
+            for (const presenceUserId of guild.presences.cache.keys()) keptIds.add(presenceUserId);
           }
-          return (user) => user.id !== client.user?.id && !memberIds.has(user.id);
+          return (user) => user.id !== client.user?.id && !keptIds.has(user.id);
         },
       },
       // Presences have no REST fallback, so only sweep offline entries with no activities (rendered identically when

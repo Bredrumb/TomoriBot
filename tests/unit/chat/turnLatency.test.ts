@@ -178,6 +178,50 @@ describe("chat turn latency", () => {
     expect(failed[0][1].dispatch_ms).toBe(-1);
   });
 
+  test("leaves gateway time unmeasured for manual triggers, whose message can be old", async () => {
+    const metric = spyOn(log, "metric").mockImplementation(() => {});
+    const triggerAgeMs = 2 * 60 * 60 * 1000;
+    const message = {
+      id: "1750000000000000081",
+      channelId: "1750000000000000082",
+      guildId: "1750000000000000083",
+      createdTimestamp: Date.now() - triggerAgeMs,
+      webhookId: "1750000000000000084",
+      author: { id: "1750000000000000085", bot: true },
+    } as Message;
+    const persona = createPersona();
+    spies.push(
+      metric,
+      spyOn(admission, "evaluateChatAdmission").mockImplementation(
+        async (incoming) =>
+          ({ incoming, disposition: "run", client: incoming.client, message, locale: "en-US" }) as ChatAdmission,
+      ),
+      spyOn(channelQueue, "runWithChannelLock").mockImplementation(async (admitted, callback) => {
+        return await callback({ admission: admitted } as Parameters<typeof callback>[0]);
+      }),
+      spyOn(planner, "planChatTurns").mockImplementation(async (lockedTurn) => ({
+        lockedTurn,
+        turns: [{ lockedTurn, persona, personaIndex: 0, totalPersonas: 1 } as ChatTurn],
+      })),
+      spyOn(contextPipeline, "buildChatTurnContext").mockImplementation(async (turn) => ({ turn }) as ChatTurnContext),
+      spyOn(emitter, "createChatResponseSink").mockReturnValue({} as never),
+      spyOn(generation, "runGenerationTurn").mockResolvedValue({
+        status: "completed",
+        streamResults: [],
+        personaResponses: [],
+      }),
+      spyOn(postTurn, "runPostTurnEffects").mockResolvedValue(undefined),
+    );
+
+    for (const isManuallyTriggered of [false, true]) {
+      metric.mockClear();
+      await tomoriChat({ client: {} as Client, message, isFromQueue: false, isManuallyTriggered });
+      const [sample] = metric.mock.calls.filter(([name]) => name === "chat_turn_latency").map(([, fields]) => fields);
+      if (isManuallyTriggered) expect(sample.gateway_ms).toBe(-1);
+      else expect(sample.gateway_ms).toBeGreaterThanOrEqual(triggerAgeMs);
+    }
+  });
+
   test("isolates overlapping turns and ignores work that settles after a turn ends", async () => {
     const metric = spyOn(log, "metric").mockImplementation(() => {});
     spies.push(metric);
