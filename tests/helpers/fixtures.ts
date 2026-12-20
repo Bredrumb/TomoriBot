@@ -1,5 +1,6 @@
 import { DEFAULT_VOICE_SOURCE_PRIORITY } from "@/constants/speech";
 import { DEFAULT_HUMANIZER_SETTINGS } from "@/constants/humanizer";
+import { DEFAULT_MESSAGE_FETCH_LIMIT } from "@/utils/discord/messageFetchLimit";
 import type { AssembledServerConfig, LlmRow, NaiPresetRow, TomoriState, UserRow } from "@/types/db/schema";
 import { naiPresetSections } from "@/db/seed/catalog/naiPresets";
 import { PrivacyLevel } from "@/types/db/schema";
@@ -47,7 +48,7 @@ const BASE_CONFIG: AssembledServerConfig = {
   other_model_capabilities: null,
   hide_respond_embed: false,
   ...DEFAULT_HUMANIZER_SETTINGS,
-  message_fetch_limit: 80,
+  message_fetch_limit: DEFAULT_MESSAGE_FETCH_LIMIT,
   send_message_limit: 0,
   match_limit: 3,
   cascade_limit: 3,

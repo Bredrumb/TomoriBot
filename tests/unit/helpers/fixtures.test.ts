@@ -127,7 +127,7 @@ describe("shared fixture factories", () => {
 
     expect(persona.config.llm_temperature).toBe(0.4);
     expect(persona.config.llm_id).toBe(1);
-    expect(persona.config.message_fetch_limit).toBe(80);
+    expect(persona.config.message_fetch_limit).toBe(40);
   });
 
   it("applies identity overrides without disturbing the remaining defaults", () => {

@@ -24,11 +24,11 @@ many messages. In a short conversation, TomoriBot counts back into adjacent samp
 available. Short-term memory can sit closer to the latest message if you configured a shallower depth.
 Empty optional blocks cost no tokens.
 
-Recent messages grow within a range, then drop older messages in a batch. The batch is 30% of your
-message limit, rounded down to an even number. With the default limit of 80, the batch is 24: a full
-window keeps its starting message while new messages arrive, then advances by 24 when it would exceed
-80. A typical two-message exchange leaves 58 messages after that advance. Short conversations,
-refreshes, and the model's available space can leave fewer messages.
+The default limit is 40 messages. Existing servers keep their saved limit. When new messages
+would push the conversation over the limit, TomoriBot drops the oldest messages in batches of
+30% of the limit, rounded down to an even number. At 40, a new two-message exchange drops the
+oldest 12 messages and leaves 30. Short conversations, refreshes, and the model's available
+space can leave fewer messages.
 
 A context note placed earlier than the changing-information group moves through older history on
 every bot response and makes prompt caching less effective. Keeping it near the latest message

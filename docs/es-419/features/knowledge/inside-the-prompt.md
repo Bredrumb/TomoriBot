@@ -24,11 +24,11 @@ muchos mensajes. En una conversación corta, TomoriBot cuenta hacia atrás en di
 estén disponibles. La memoria a corto plazo puede ubicarse más cerca del mensaje más reciente si configuraste una profundidad menor.
 Los bloques opcionales vacíos no cuestan tokens.
 
-Los mensajes recientes crecen dentro de un rango y luego descartan los mensajes más antiguos en un lote. El lote es el 30% de tu
-límite de mensajes, redondeado hacia abajo a un número par. Con el límite predeterminado de 80, el lote es de 24: una ventana
-completa mantiene su mensaje inicial mientras llegan nuevos mensajes, y luego avanza 24 cuando superaría los
-80. Un intercambio típico de dos mensajes deja 58 mensajes después de ese avance. Las conversaciones cortas,
-las actualizaciones y el espacio disponible del modelo pueden dejar menos mensajes.
+El límite predeterminado es de 40 mensajes. Los servidores existentes conservan el límite que
+tienen guardado. Cuando llegan mensajes que superarían el límite, TomoriBot descarta los más
+antiguos en lotes del 30% del límite, redondeado hacia abajo a un número par. Si ya hay 40 mensajes
+y llegan dos más, descarta los 12 más antiguos y quedan 30. Las conversaciones cortas, el uso de
+`/refresh` y el espacio disponible del modelo pueden dejar menos mensajes.
 
 Una nota de contexto ubicada antes del grupo de información cambiante se desplaza a través del historial más antiguo en
 cada respuesta del bot y hace que el almacenamiento en caché del prompt sea menos eficaz. Mantenerla cerca del mensaje más reciente

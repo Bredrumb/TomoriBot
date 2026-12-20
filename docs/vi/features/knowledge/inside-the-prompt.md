@@ -17,7 +17,7 @@ TomoriBot gom nhóm các chỉ dẫn và bộ nhớ ở phía trên cuộc trò 
 
 Một lượt người nói (speaker turn) nhóm các tin nhắn liên tiếp từ một người hoặc một persona. Bốn lượt người nói có thể chứa nhiều tin nhắn. Trong một cuộc trò chuyện ngắn, TomoriBot sẽ đếm lùi sang các hội thoại mẫu liền kề nếu có. Bộ nhớ ngắn hạn có thể nằm gần tin nhắn mới nhất hơn nếu bạn cấu hình độ sâu nông hơn. Các khối tùy chọn khi để trống sẽ không tốn token.
 
-Tin nhắn gần đây tăng dần trong một phạm vi, sau đó loại bỏ các tin nhắn cũ hơn theo từng đợt. Mỗi đợt chiếm 30% giới hạn tin nhắn của bạn, làm tròn xuống số chẵn. Với giới hạn mặc định là 80, mỗi đợt là 24: một cửa sổ đầy sẽ giữ nguyên tin nhắn bắt đầu trong khi các tin nhắn mới tiếp tục đến, rồi tiến thêm 24 khi vượt quá 80. Một lượt tương tác hai tin nhắn thông thường sẽ để lại 58 tin nhắn sau lần tiến đó. Các cuộc trò chuyện ngắn, việc làm mới (/refresh) và dung lượng khả dụng của model có thể để lại ít tin nhắn hơn.
+Giới hạn mặc định là 40 tin nhắn. Các máy chủ hiện có giữ nguyên giới hạn đã lưu. Khi tin nhắn mới khiến số tin nhắn vượt quá giới hạn, TomoriBot bỏ các tin nhắn cũ nhất theo từng đợt. Mỗi đợt bằng 30% giới hạn, làm tròn xuống số chẵn. Nếu đã đủ 40 tin nhắn và có thêm hai tin nhắn mới, TomoriBot bỏ 12 tin nhắn cũ nhất và giữ lại 30 tin nhắn. Số tin nhắn có thể ít hơn nếu cuộc trò chuyện ngắn, bạn dùng `/refresh` hoặc mô hình còn ít dung lượng.
 
 Ghi chú ngữ cảnh được đặt trước nhóm thông tin hay thay đổi sẽ di chuyển qua lịch sử cũ hơn sau mỗi phản hồi của bot và làm giảm hiệu quả lưu bộ nhớ đệm (cache) prompt. Giữ ghi chú này gần tin nhắn mới nhất sẽ tránh được sự gián đoạn bộ nhớ đệm không đáng có đó.
 

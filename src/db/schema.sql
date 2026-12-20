@@ -2583,7 +2583,7 @@ CREATE TABLE IF NOT EXISTS server_chat_configs (
   humanizer_sentence_split_enabled     BOOLEAN NOT NULL DEFAULT false,
   humanizer_lowercase_enabled          BOOLEAN NOT NULL DEFAULT false,
   humanizer_punctuation_split_enabled  BOOLEAN NOT NULL DEFAULT false,
-  message_fetch_limit              INT         NOT NULL DEFAULT 80,
+  message_fetch_limit              INT         NOT NULL DEFAULT 40,
   send_message_limit               INT         NOT NULL DEFAULT 0, -- Caps sent messages (0 means unlimited) rather than tokens, so cutoffs land on complete chunks.
   match_limit                      INT         NOT NULL DEFAULT 3,
   cascade_limit                    INT         NOT NULL DEFAULT 3, -- Cascade limit 0 allows only the first trigger.

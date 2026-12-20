@@ -1,6 +1,6 @@
 export const MIN_MESSAGE_FETCH_LIMIT = 20;
 export const MAX_MESSAGE_FETCH_LIMIT = 100;
-export const DEFAULT_MESSAGE_FETCH_LIMIT = 80;
+export const DEFAULT_MESSAGE_FETCH_LIMIT = 40;
 
 // Round the 30% stride down to an even count so jumps preserve two-message exchanges.
 export function historyWindowStride(limit: number): number {

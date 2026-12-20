@@ -1,6 +1,7 @@
 import { DEFAULT_VOICE_SOURCE_PRIORITY } from "@/constants/speech";
 import { RESPONSE_REVIEW_ITEM_VALUES, DEFAULT_RESPONSE_REVIEW_ITEMS } from "@/constants/responseReview";
 import { getDiscordTextLength } from "@/utils/text/discordTextLimits";
+import { DEFAULT_MESSAGE_FETCH_LIMIT } from "@/utils/discord/messageFetchLimit";
 import { StickerFormatType } from "discord.js";
 import { z } from "zod";
 import { generatedMediaSourceSchema, type GeneratedMediaSource } from "@/types/provider/generationModels";
@@ -885,7 +886,7 @@ const serverChatConfigSchema = z.object({
   humanizer_sentence_split_enabled: z.boolean().default(false),
   humanizer_lowercase_enabled: z.boolean().default(false),
   humanizer_punctuation_split_enabled: z.boolean().default(false),
-  message_fetch_limit: z.number().int().default(80),
+  message_fetch_limit: z.number().int().default(DEFAULT_MESSAGE_FETCH_LIMIT),
   send_message_limit: z.number().int().default(0),
   match_limit: z.number().int().default(3),
   cascade_limit: z.number().int().default(3),

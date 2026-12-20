@@ -1,6 +1,7 @@
 import { LorebookRepository, lorebookRepository } from "@/modules/lorebooks/db/repositories";
 import { lorebookEntryToInput, type LorebookEntryInput } from "@/modules/lorebooks/db/types";
 import { sql } from "@/utils/db/client";
+import { DEFAULT_MESSAGE_FETCH_LIMIT } from "@/utils/discord/messageFetchLimit";
 import { log } from "@/utils/misc/logger";
 import type { NoticeVerbosity } from "@/constants/toolNotices";
 import {
@@ -332,7 +333,7 @@ export class ExportRepository {
           COALESCE(scc.humanizer_punctuation_split_enabled, false)  AS humanizer_punctuation_split_enabled,
           COALESCE(smc.thinking_level, 'auto')                      AS thinking_level,
           COALESCE(scc.timezone_offset, 0)                          AS timezone_offset,
-          COALESCE(scc.message_fetch_limit, 80)                     AS message_fetch_limit,
+          COALESCE(scc.message_fetch_limit, ${DEFAULT_MESSAGE_FETCH_LIMIT}) AS message_fetch_limit,
           scc.system_prompt                                          AS system_prompt,
           COALESCE(smpc.server_memteaching_enabled, false)          AS server_memteaching_enabled,
           COALESCE(smpc.self_teaching_enabled, true)                AS self_teaching_enabled,
@@ -767,7 +768,7 @@ export class ExportRepository {
           COALESCE(scc.humanizer_lowercase_enabled, false) AS humanizer_lowercase_enabled,
           COALESCE(scc.humanizer_punctuation_split_enabled, false) AS humanizer_punctuation_split_enabled,
           COALESCE(scc.timezone_offset, 0) AS timezone_offset,
-          COALESCE(scc.message_fetch_limit, 80) AS message_fetch_limit,
+          COALESCE(scc.message_fetch_limit, ${DEFAULT_MESSAGE_FETCH_LIMIT}) AS message_fetch_limit,
           scc.system_prompt AS system_prompt,
           COALESCE(scc.cascade_limit, 3) AS cascade_limit,
           COALESCE(scc.match_limit, 3) AS match_limit,

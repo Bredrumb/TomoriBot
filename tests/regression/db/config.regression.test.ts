@@ -33,11 +33,29 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Config — regression", () => {
   it("loadTomoriState config has expected default values", async () => {
     const state = await personaRepository.loadState(FIXTURE_IDS.serverDiscId);
     expect(state?.config).not.toBeNull();
-    expect(state?.config.message_fetch_limit).toBe(80);
+    expect(state?.config.message_fetch_limit).toBe(40);
     expect(state && pickHumanizerSettings(state.config)).toEqual(humanizerSettingsFromDegree(1));
     expect(state?.config.server_memteaching_enabled).toBe(false);
     expect(state?.config.persona_export_enabled).toBe(false);
     expect(state?.config.tool_use_enabled ?? true).toBe(true);
+  });
+
+  it("keeps an existing 80-message limit on upgrade until the setting is reset", async () => {
+    const base = "../../../src/db/migrations/167_message_fetch_limit_default";
+    const up = await Bun.file(new URL(`${base}.sql`, import.meta.url)).text();
+    const down = await Bun.file(new URL(`${base}.down.sql`, import.meta.url)).text();
+    await testSql.begin(async (tx) => {
+      await tx.unsafe(down);
+      const [before] = await tx`UPDATE server_chat_configs SET message_fetch_limit = DEFAULT
+        WHERE server_id = ${refs.serverId} RETURNING message_fetch_limit`;
+      expect(before.message_fetch_limit).toBe(80);
+      await tx.unsafe(up);
+      const [saved] = await tx`SELECT message_fetch_limit FROM server_chat_configs WHERE server_id = ${refs.serverId}`;
+      expect(saved.message_fetch_limit).toBe(80);
+      const [reset] = await tx`UPDATE server_chat_configs SET message_fetch_limit = DEFAULT
+        WHERE server_id = ${refs.serverId} RETURNING message_fetch_limit`;
+      expect(reset.message_fetch_limit).toBe(40);
+    });
   });
 
   it("retires legacy persona teaching columns without changing the remaining member permissions", async () => {
