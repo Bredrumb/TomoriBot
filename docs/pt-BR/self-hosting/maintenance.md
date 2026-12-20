@@ -14,7 +14,7 @@ O TomoriBot aplica migrações de banco de dados pendentes na inicialização. A
 | Comando | Descrição |
 |---|---|
 | `bun run setup` | Abre o assistente de configuração para instalação base e módulos opcionais. |
-| `bun run update` | Faz backup primeiro, depois puxa o código mais recente e instala as dependências. |
+| `bun run update` | Faz backup primeiro, depois puxa o código mais recente e instala dependências, artes de predefinições, clipes de voz e fontes. |
 | `bun run backup` | Cria um pacote em `backups/` com o dump do seu banco de dados e os metadatos de versão de criptografia necessários. Os segredos ficam separados. |
 | `bun run restore-backup` | Restaura o banco de dados usando chaves de criptografia provisionadas separadamente (`--latest` ou `--from backups/<dir>`). |
 | `bun run backup:personas` | Exporta APENAS personas (com memórias do servidor) em todos os servidores; reimporte via `/persona import`. |
@@ -89,7 +89,7 @@ Pare o bot em execução primeiro e depois use o atualizador com backup prévio:
 bun run update
 ```
 
-O atualizador faz backup do banco de dados, puxa o código e instala dependências. Use `--build` se você executar a partir de `dist/`. Para o Compose, consulte [Docker Compose](/self-hosting/docker-compose/#maintenance-updating-and-backups). Faça backup de mídias e chaves de criptografia separadamente.
+O atualizador faz backup do banco de dados, puxa o código e instala dependências e recursos. Use `--build` se você executar a partir de `dist/`. Para o Compose, consulte [Docker Compose](/self-hosting/docker-compose/#maintenance-updating-and-backups). Faça backup de mídias e chaves de criptografia separadamente.
 
 Use um banco de dados separado para testar branches: alternar de volta não desfaz migrações. Se uma migração falhar, mantenha o bot parado, verifique os logs e siga as etapas de recuperação acima antes de retornar à versão anterior. Registre o commit atual com `git rev-parse HEAD` antes de atualizar para ajudar na recuperação.
 

@@ -64,6 +64,17 @@ export default {
         message: `Sua assinatura do Patreon foi vinculada. Retorne ao Discord e selecione Verificar Assinatura no painel de configuração ou assinatura.`,
         linked_account: `Conta do Discord vinculada: {account}`,
       },
+      confirm: {
+        title: `Confirmar vinculação do Patreon`,
+        message: `Vincular esta assinatura do Patreon à conta do Discord {account}?`,
+        warning: `Continue apenas se esta for a sua conta do Discord. Alguém que enviou este link para você receberia a sua cota de Assinatura.`,
+        link: `Vincular assinatura`,
+        cancel: `Cancelar`,
+      },
+      link_cancelled: {
+        title: `Vinculação do Patreon cancelada`,
+        message: `Nada foi vinculado. Para vincular sua assinatura, execute /subscribe a partir da sua própria conta do Discord.`,
+      },
       authorization_denied: {
         title: `Vinculação do Patreon cancelada`,
         message: `O Patreon não autorizou a vinculação. Retorne ao Discord e selecione Vincular Assinatura do Patreon no painel de configuração ou assinatura para tentar novamente.`,

@@ -64,6 +64,17 @@ export default {
         message: `Tư cách thành viên Patreon của bạn đã được liên kết. Hãy quay lại Discord và chọn Xác minh tư cách thành viên trong bảng thiết lập hoặc đăng ký.`,
         linked_account: `Tài khoản Discord đã liên kết: {account}`,
       },
+      confirm: {
+        title: `Xác nhận liên kết Patreon`,
+        message: `Liên kết tư cách thành viên Patreon này với tài khoản Discord {account}?`,
+        warning: `Chỉ tiếp tục nếu đây là tài khoản Discord của bạn. Người gửi liên kết này cho bạn sẽ nhận được hạn mức gói đăng ký của bạn.`,
+        link: `Liên kết tư cách thành viên`,
+        cancel: `Hủy`,
+      },
+      link_cancelled: {
+        title: `Đã hủy liên kết Patreon`,
+        message: `Chưa có gì được liên kết. Để liên kết tư cách thành viên của bạn, hãy chạy /subscribe từ tài khoản Discord của chính bạn.`,
+      },
       authorization_denied: {
         title: `Đã hủy liên kết Patreon`,
         message: `Patreon không ủy quyền cho liên kết này. Hãy quay lại Discord và chọn Liên kết tư cách thành viên Patreon trong bảng thiết lập hoặc đăng ký để thử lại.`,

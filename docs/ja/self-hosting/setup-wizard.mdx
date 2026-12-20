@@ -136,4 +136,4 @@ bun run launch --searxng --crawl4ai  # ボットとローカルサーバー（bu
 
 バックアップ優先のアップデーターコマンドである `bun run update` を使用してください。
 
-これにより、`bun run backup` が実行され、続いて `git pull --rebase --autostash`、そして `bun install --frozen-lockfile` が実行されます。`dist/` から実行する場合は `--build` を、Composeデプロイメントの場合は `--docker` を追加してください。詳細については [メンテナンスとバックアップ](/self-hosting/maintenance/) ページを参照してください。
+これにより、`bun run backup` が実行され、続いて `git pull --rebase --autostash`、`bun install --frozen-lockfile`、そして `bun run setup:assets` が実行されます。`dist/` から実行する場合は `--build` を、Composeデプロイメントの場合は `--docker` を追加してください。詳細については [メンテナンスとバックアップ](/self-hosting/maintenance/) ページを参照してください。

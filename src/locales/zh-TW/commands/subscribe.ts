@@ -64,6 +64,17 @@ export default {
         message: `你的Patreon會員資格已連結。請返回Discord並在設定或訂閱面板中選擇「驗證會員資格」。`,
         linked_account: `已連結的Discord帳號：{account}`,
       },
+      confirm: {
+        title: `確認Patreon連結`,
+        message: `要將此Patreon會員資格連結至Discord帳號{account}嗎？`,
+        warning: `請僅在這是你的Discord帳號時繼續。傳送此連結給你的人將會取得你的訂閱配額。`,
+        link: `連結會員資格`,
+        cancel: `取消`,
+      },
+      link_cancelled: {
+        title: `Patreon連結已取消`,
+        message: `未進行任何連結。若要連結你的會員資格，請從你自己的Discord帳號執行/subscribe。`,
+      },
       authorization_denied: {
         title: `Patreon連結已取消`,
         message: `Patreon未授權本次連結。請返回Discord並在設定或訂閱面板中選擇「連結Patreon會員資格」以重試。`,

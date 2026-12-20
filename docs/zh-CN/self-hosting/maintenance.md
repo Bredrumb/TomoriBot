@@ -14,7 +14,7 @@ TomoriBot 会在启动时应用待处理的数据库迁移。部分迁移可能�
 | 指令 | 说明 |
 |---|---|
 | `bun run setup` | 打开安装向导，用于基础安装与可选模块。 |
-| `bun run update` | 先备份，再拉取最新代码并安装依赖。 |
+| `bun run update` | 先备份，再拉取最新代码并安装依赖、预设集插画、语音片段和字体。 |
 | `bun run backup` | 在 `backups/` 中创建包含数据库转储与所需加密版本元数据的备份包。密钥单独保留。 |
 | `bun run restore-backup` | 使用单独配置的加密密钥恢复数据库（`--latest` 或 `--from backups/<dir>`）。 |
 | `bun run backup:personas` | 仅导出所有服务器上的人格（含服务器记忆）；通过 `/persona import` 重新导入。 |
@@ -79,7 +79,7 @@ API_KEY_INACTIVITY_DAYS=90
 bun run update
 ```
 
-更新程序会先备份数据库，然后拉取代码并安装依赖。如果你从 `dist/` 运行，请使用 `--build`。对于 Compose，请参见 [Docker Compose](/self-hosting/docker-compose/#maintenance-updating-and-backups)。媒体文件和加密密钥请单独备份。
+更新程序会先备份数据库，然后拉取代码并安装依赖和资源文件。如果你从 `dist/` 运行，请使用 `--build`。对于 Compose，请参见 [Docker Compose](/self-hosting/docker-compose/#maintenance-updating-and-backups)。媒体文件和加密密钥请单独备份。
 
 使用单独的数据库测试分支：切回分支不会撤销数据库迁移。如果迁移失败，请保持 bot 处于停止状态，检查日志，并按照上述恢复步骤操作，然后再返回之前的版本。更新前请使用 `git rev-parse HEAD` 记录当前提交哈希，以便于恢复。
 

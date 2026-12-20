@@ -56,7 +56,7 @@ const handler = async (client: Client): Promise<void> => {
       } else {
         const normalStatus: ActivityOptions[] = [
           {
-            name: "Optimized! /update",
+            name: "Voice Chat! /update",
             type: ActivityType.Playing,
           },
         ];

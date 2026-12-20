@@ -64,6 +64,17 @@ export default {
         message: `你的Patreon会员资格已关联。请返回Discord并在设置或订阅面板中选择「验证会员资格」。`,
         linked_account: `已关联的Discord账号：{account}`,
       },
+      confirm: {
+        title: `确认Patreon关联`,
+        message: `要将此Patreon会员资格关联到Discord账号{account}吗？`,
+        warning: `请仅在这是你自己的Discord账号时继续。发给你此链接的人会获得你的订阅配额。`,
+        link: `关联会员资格`,
+        cancel: `取消`,
+      },
+      link_cancelled: {
+        title: `Patreon关联已取消`,
+        message: `未进行任何关联。如需关联你的会员资格，请从你自己的Discord账号运行/subscribe。`,
+      },
       authorization_denied: {
         title: `Patreon关联已取消`,
         message: `Patreon未授权本次关联。请返回Discord并在设置或订阅面板中选择「关联Patreon会员资格」以重试。`,

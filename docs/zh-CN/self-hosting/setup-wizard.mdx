@@ -135,4 +135,4 @@ bun run launch --searxng --crawl4ai  # bot + local servers (see bun run launch -
 
 使用优先备份的更新指令：`bun run update`
 
-这会运行`bun run backup`，然后执行`git pull --rebase --autostash`，最后执行`bun install --frozen-lockfile`。如果你从`dist/`运行，请添加`--build`；如果是Compose部署，请添加`--docker`。完整说明请参见[维护与备份](/self-hosting/maintenance/)页面。
+这会运行`bun run backup`，然后执行`git pull --rebase --autostash`、`bun install --frozen-lockfile`和`bun run setup:assets`。如果你从`dist/`运行，请添加`--build`；如果是Compose部署，请添加`--docker`。完整说明请参见[维护与备份](/self-hosting/maintenance/)页面。

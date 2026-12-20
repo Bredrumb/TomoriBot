@@ -134,4 +134,4 @@ Khi bot đã trực tuyến, hãy chạy `/setup` trong Discord. Lệnh này s�
 
 Hãy dùng lệnh cập nhật sao lưu trước: `bun run update`
 
-Lệnh này chạy `bun run backup`, sau đó `git pull --rebase --autostash`, rồi `bun install --frozen-lockfile`. Thêm `--build` nếu bạn chạy từ `dist/`, hoặc `--docker` cho bản triển khai Compose. Xem chi tiết đầy đủ tại trang [Bảo trì & Sao lưu](/self-hosting/maintenance/).
+Lệnh này chạy `bun run backup`, sau đó `git pull --rebase --autostash`, `bun install --frozen-lockfile` và `bun run setup:assets`. Thêm `--build` nếu bạn chạy từ `dist/`, hoặc `--docker` cho bản triển khai Compose. Xem chi tiết đầy đủ tại trang [Bảo trì & Sao lưu](/self-hosting/maintenance/).
