@@ -134,4 +134,4 @@ Quando o bot estiver online, execute `/setup` no Discord. Ele orientará você n
 
 Use o comando atualizador que faz backup primeiro: `bun run update`
 
-Ele executa `bun run backup`, depois `git pull --rebase --autostash` e então `bun install --frozen-lockfile`. Adicione `--build` se você executar a partir de `dist/`, ou `--docker` para uma implantação com Compose. Detalhes completos na página [Manutenção e Backups](/self-hosting/maintenance/).
+Ele executa `bun run backup`, depois `git pull --rebase --autostash`, `bun install --frozen-lockfile` e `bun run setup:assets`. Adicione `--build` se você executar a partir de `dist/`, ou `--docker` para uma implantação com Compose. Detalhes completos na página [Manutenção e Backups](/self-hosting/maintenance/).

@@ -14,7 +14,7 @@ TomoriBot會在啟動時套用擱置的資料庫遷移。部分遷移可能會�
 | 指令 | 說明 |
 |---|---|
 | `bun run setup` | 開啟設定精靈，進行基礎安裝與選用模組。 |
-| `bun run update` | 先備份，再拉取最新程式碼並安裝相依套件。 |
+| `bun run update` | 先備份，再拉取最新程式碼並安裝相依套件、預設集美術圖、語音片段與字型。 |
 | `bun run backup` | 在`backups/`中建立包含資料庫傾印與所需加密版本中繼資料的套件。秘密資訊分開保存。 |
 | `bun run restore-backup` | 使用分開佈建的加密金鑰還原資料庫（`--latest`或`--from backups/<dir>`）。 |
 | `bun run backup:personas` | 僅匯出所有伺服器上的人格（含伺服器記憶）；透過`/persona import`重新匯入。 |
@@ -80,7 +80,7 @@ API_KEY_INACTIVITY_DAYS=90
 bun run update
 ```
 
-更新程式會備份資料庫、拉取程式碼並安裝相依套件。若你從`dist/`執行，請使用`--build`。關於Compose，請參閱[Docker Compose](/self-hosting/docker-compose/#maintenance-updating-and-backups)。媒體與加密金鑰請分開備份。
+更新程式會備份資料庫、拉取程式碼並安裝相依套件與資產。若你從`dist/`執行，請使用`--build`。關於Compose，請參閱[Docker Compose](/self-hosting/docker-compose/#maintenance-updating-and-backups)。媒體與加密金鑰請分開備份。
 
 使用獨立的資料庫來測試分支：切換回去並不會復原遷移。若遷移失敗，請保持bot停止狀態、檢查記錄，並在返回先前的版本前遵循上述復原步驟。更新前使用`git rev-parse HEAD`記錄目前的提交，以協助復原。
 

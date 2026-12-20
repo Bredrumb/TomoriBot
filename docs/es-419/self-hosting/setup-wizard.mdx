@@ -135,4 +135,4 @@ Cuando el bot esté en línea, ejecuta `/setup` en Discord. Te guiará para cone
 
 Usa el comando de actualización con copia de seguridad previa: `bun run update`
 
-Esto ejecuta `bun run backup`, luego `git pull --rebase --autostash` y finalmente `bun install --frozen-lockfile`. Agrega `--build` si ejecutas desde `dist/`, o `--docker` para una implementación con Compose. Detalles completos en la página de [Mantenimiento y copias de seguridad](/self-hosting/maintenance/).
+Esto ejecuta `bun run backup`, luego `git pull --rebase --autostash`, `bun install --frozen-lockfile` y `bun run setup:assets`. Agrega `--build` si ejecutas desde `dist/`, o `--docker` para una implementación con Compose. Detalles completos en la página de [Mantenimiento y copias de seguridad](/self-hosting/maintenance/).

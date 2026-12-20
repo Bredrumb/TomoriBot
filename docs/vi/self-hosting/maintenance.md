@@ -14,7 +14,7 @@ TomoriBot áp dụng các migration cơ sở dữ liệu đang chờ xử lý kh
 | Lệnh | Mô tả |
 |---|---|
 | `bun run setup` | Mở trình hướng dẫn thiết lập cho bản cài đặt cơ bản và các module tùy chọn. |
-| `bun run update` | Sao lưu trước, sau đó kéo code mới nhất và cài đặt các phần phụ thuộc. |
+| `bun run update` | Sao lưu trước, sau đó kéo code mới nhất và cài đặt các phần phụ thuộc, hình ảnh preset, đoạn giọng nói và phông chữ. |
 | `bun run backup` | Tạo một bundle trong `backups/` chứa bản dump cơ sở dữ liệu và siêu dữ liệu phiên bản mã hóa bắt buộc. Các secret được giữ riêng biệt. |
 | `bun run restore-backup` | Khôi phục cơ sở dữ liệu bằng các khóa mã hóa được cung cấp riêng biệt (`--latest` hoặc `--from backups/<dir>`). |
 | `bun run backup:personas` | CHỈ xuất các persona (kèm theo bộ nhớ máy chủ) trên tất cả các máy chủ: nhập lại qua `/persona import`. |
@@ -89,7 +89,7 @@ Trước tiên hãy dừng bot đang chạy, sau đó sử dụng trình cập n
 bun run update
 ```
 
-Trình cập nhật sẽ sao lưu cơ sở dữ liệu, kéo code và cài đặt các phần phụ thuộc. Sử dụng `--build` nếu bạn chạy từ `dist/`. Đối với Compose, hãy xem [Docker Compose](/self-hosting/docker-compose/#maintenance-updating-and-backups). Sao lưu riêng media và khóa mã hóa.
+Trình cập nhật sẽ sao lưu cơ sở dữ liệu, kéo code và cài đặt các phần phụ thuộc và tài nguyên. Sử dụng `--build` nếu bạn chạy từ `dist/`. Đối với Compose, hãy xem [Docker Compose](/self-hosting/docker-compose/#maintenance-updating-and-backups). Sao lưu riêng media và khóa mã hóa.
 
 Sử dụng một cơ sở dữ liệu riêng biệt để thử nghiệm các nhánh: chuyển đổi ngược lại không hoàn tác các migration. Nếu một migration thất bại, hãy giữ bot ở trạng thái dừng, kiểm tra log và làm theo các bước khôi phục ở trên trước khi quay về phiên bản trước. Hãy ghi lại commit hiện tại bằng `git rev-parse HEAD` trước khi cập nhật để hỗ trợ khôi phục.
 

@@ -14,7 +14,7 @@ TomoriBot aplica las migraciones de base de datos pendientes al iniciar. Algunas
 | Comando | Descripción |
 |---|---|
 | `bun run setup` | Abre el asistente de configuración para la instalación base y los módulos opcionales. |
-| `bun run update` | Hace una copia de seguridad primero, luego descarga el código más reciente e instala las dependencias. |
+| `bun run update` | Hace una copia de seguridad primero, luego descarga el código más reciente e instala las dependencias, ilustraciones de preajustes, clips de voz y fuentes. |
 | `bun run backup` | Crea un paquete en `backups/` con el volcado de tu base de datos y los metadatos de versiones de cifrado requeridos. Los secretos se mantienen separados. |
 | `bun run restore-backup` | Restaura la base de datos utilizando claves de cifrado aprovisionadas por separado (`--latest` o `--from backups/<dir>`). |
 | `bun run backup:personas` | Exporta SOLO personas (con memorias del servidor) en todos los servidores; se reimporta mediante `/persona import`. |
@@ -92,7 +92,7 @@ Detén el bot en ejecución primero, luego usa el actualizador que realiza una c
 bun run update
 ```
 
-El actualizador realiza una copia de seguridad de la base de datos, descarga el código e instala las dependencias. Usa `--build` si ejecutas desde `dist/`. Para Compose, consulta [Docker Compose](/self-hosting/docker-compose/#maintenance-updating-and-backups). Haz una copia de seguridad de los archivos multimedia y las claves de cifrado por separado.
+El actualizador realiza una copia de seguridad de la base de datos, descarga el código e instala las dependencias y los recursos. Usa `--build` si ejecutas desde `dist/`. Para Compose, consulta [Docker Compose](/self-hosting/docker-compose/#maintenance-updating-and-backups). Haz una copia de seguridad de los archivos multimedia y las claves de cifrado por separado.
 
 Usa una base de datos independiente para probar ramas: volver atrás no deshace las migraciones. Si una migración falla, mantén el bot detenido, revisa los registros y sigue los pasos de recuperación anteriores antes de regresar a la versión previa. Registra el commit actual con `git rev-parse HEAD` antes de actualizar para facilitar la recuperación.
 
