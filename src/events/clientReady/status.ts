@@ -56,7 +56,7 @@ const handler = async (client: Client): Promise<void> => {
       } else {
         const normalStatus: ActivityOptions[] = [
           {
-            name: "Optimized! /update",
+            name: "What's new? /update",
             type: ActivityType.Playing,
           },
         ];
