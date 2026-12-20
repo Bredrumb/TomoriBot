@@ -1,29 +1,34 @@
 export default {
   skills: {
     description: "管理这个服务器里已保存的提示词。需要「管理服务器」权限。",
+    manage: {
+      description: "查看、添加、编辑或移除这个服务器的技能。",
+      title:
+        "[服务器技能](https://docs.tomoribot.app/zh-CN/features/chatting-personality/chatting-and-triggers/#server-skills)",
+      select: "选择一个技能来预览提示词，或添加新技能。",
+      full: "选择一个技能来预览提示词。要添加新技能，请先移除一个技能。",
+      empty: "添加一个技能，成员就能用`/skill`运行它。",
+      add: "+ 添加技能",
+      manual: "只能用`/skill`手动运行。",
+      unchanged: "这个技能的设置没有变化。",
+      stale: "技能列表已更改或表单已过期。请重新选择技能。",
+      unavailable: "我没能加载这个服务器的技能。请重试。",
+      retry: "重试",
+    },
     add: {
-      description: "为这个服务器保存一个新技能。",
       title: "添加技能",
     },
     edit: {
-      description: "更改技能名称、提示词或我可以使用这个技能的时机。",
-      skill_description: "选择要编辑的技能。",
       title: "编辑技能",
     },
     remove: {
-      description: "选择要删除的服务器技能。",
       title: "移除技能",
-      label: "要保留的技能",
-      instructions: "取消勾选要移除的技能。删除前可以再核对一次。",
-      confirm_title: "确定要删除这些技能吗？",
+      confirm_title: "确定要移除`{name}`吗？",
       confirm_description:
-        "删除后，这个服务器里的所有人都将无法使用这些技能。你可以导入之前导出的配置文件来恢复它们。\n\n{names}",
-      confirm: "删除技能",
+        "移除后，这个服务器里的所有人都将无法使用这个技能。要恢复它，你需要一份包含这个技能的配置导出文件。",
       cancel: "取消",
-      unchanged_title: "没有更改",
-      unchanged_description: "你保留了所有技能。",
       success_title: "技能已移除",
-      success_description: "已从这个服务器移除以下技能。如需恢复，请导入包含这些技能的配置文件。\n\n{names}",
+      success_description: "已移除`{name}`。如需恢复，请导入包含这个技能的配置文件。",
     },
     name: "技能名称",
     name_placeholder: "翻译助手",
@@ -42,9 +47,9 @@ export default {
     invalid_title: "请检查技能设置",
     invalid_description: "请填写名称和提示词。名称和使用时机各限一行。`skill:123`这类名称是系统保留的。",
     limit_title: "技能数量已达上限",
-    limit_description: "这个服务器最多可保存 {limit} 个技能。请先用`/skills remove`移除一个，再添加新技能。",
+    limit_description: "这个服务器最多可保存 {limit} 个技能。请先移除一个，再添加新技能。",
     duplicate_title: "名称已被占用",
-    duplicate_description: "请换个名字，或用`/skills edit`更新这个技能。",
+    duplicate_description: "请换个名字，或编辑已有的同名技能。",
     saved_title: "技能已保存",
     saved_description: "成员现在可以用`/skill`运行`{name}`了。",
     starters: {

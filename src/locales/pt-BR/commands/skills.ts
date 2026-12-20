@@ -1,30 +1,35 @@
 export default {
   skills: {
     description: "Gerencie os prompts salvos neste servidor. Requer a permissão Gerenciar Servidor.",
+    manage: {
+      description: "Veja, adicione, edite ou remova habilidades deste servidor.",
+      title:
+        "[Habilidades do servidor](https://docs.tomoribot.app/pt-BR/features/chatting-personality/chatting-and-triggers/#server-skills)",
+      select: "Escolha uma habilidade para ver uma prévia do prompt ou adicione uma nova.",
+      full: "Escolha uma habilidade para ver uma prévia do prompt. Remova uma para dar lugar a outra.",
+      empty: "Adicione uma habilidade para os membros executarem com `/skill`.",
+      add: "+ Adicionar habilidade",
+      manual: "Só para uso manual com `/skill`.",
+      unchanged: "Esta habilidade já tem essas configurações.",
+      stale: "A lista mudou ou o formulário expirou. Escolha a habilidade de novo.",
+      unavailable: "Não consegui carregar as habilidades deste servidor. Tente novamente.",
+      retry: "Tentar Novamente",
+    },
     add: {
-      description: "Salve uma nova habilidade para este servidor.",
       title: "Adicionar habilidade",
     },
     edit: {
-      description: "Altere o nome ou o prompt de uma habilidade ou defina quando posso usá-la.",
-      skill_description: "Escolha a habilidade que quer editar.",
       title: "Editar habilidade",
     },
     remove: {
-      description: "Escolha quais habilidades do servidor quer excluir.",
-      title: "Remover habilidades",
-      label: "Habilidades que quer manter",
-      instructions: "Desmarque as habilidades que quer remover. Você pode rever a seleção antes de excluir.",
-      confirm_title: "Excluir estas habilidades?",
+      title: "Remover habilidade",
+      confirm_title: "Remover `{name}`?",
       confirm_description:
-        "Todos neste servidor vão perder o acesso a essas habilidades. Você pode restaurá-las com uma cópia exportada das configurações.\n\n{names}",
-      confirm: "Excluir habilidades",
+        "Todos neste servidor vão perder o acesso a esta habilidade. Você pode restaurá-la com um arquivo de configuração exportado que a inclua.",
       cancel: "Cancelar",
-      unchanged_title: "Nenhuma alteração",
-      unchanged_description: "Você manteve todas as habilidades.",
-      success_title: "Habilidades removidas",
+      success_title: "Habilidade removida",
       success_description:
-        "Removi estas habilidades do servidor. Para restaurá-las, importe um arquivo de configuração que as inclua.\n\n{names}",
+        "Removi `{name}`. Para restaurar a habilidade, importe um arquivo de configuração exportado que a inclua.",
     },
     name: "Nome da habilidade",
     name_placeholder: "Tradutor",
@@ -44,10 +49,9 @@ export default {
     invalid_description:
       "Informe um nome e um prompt. O nome e a dica de uso devem ter uma linha cada. Nomes como `skill:123` são reservados.",
     limit_title: "Limite de habilidades atingido",
-    limit_description:
-      "Este servidor aceita até {limit} habilidades. Remova uma com `/skills remove` antes de adicionar outra.",
+    limit_description: "Este servidor aceita até {limit} habilidades. Remova uma antes de adicionar outra.",
     duplicate_title: "Nome já em uso",
-    duplicate_description: "Escolha outro nome ou atualize a habilidade com `/skills edit`.",
+    duplicate_description: "Escolha outro nome ou edite a habilidade existente.",
     saved_title: "Habilidade salva",
     saved_description: "Agora os membros podem executar `{name}` com `/skill`.",
     starters: {

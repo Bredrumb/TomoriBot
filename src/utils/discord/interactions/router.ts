@@ -22,6 +22,7 @@ import {
 } from "@/utils/discord/interactions/providersRoutes";
 import { replyControlsInteractionRoute } from "@/utils/discord/interactions/replyControlsRoute";
 import { setupInteractionRoute } from "@/utils/discord/interactions/setupRoutes";
+import { skillsInteractionRoute } from "@/utils/discord/interactions/skillsRoutes";
 import { statusInteractionRoute } from "@/utils/discord/interactions/statusRoutes";
 import { statsInteractionRoute } from "@/utils/discord/interactions/statsRoutes";
 import { modelOverrideInteractionRoute } from "@/utils/discord/interactions/modelOverrideRoutes";
@@ -52,6 +53,7 @@ const registry = new InteractionRouteRegistry([
   providersInteractionRoute,
   replyControlsInteractionRoute,
   setupInteractionRoute,
+  skillsInteractionRoute,
   statusInteractionRoute,
   statsInteractionRoute,
   transferInteractionRoute,
@@ -102,7 +104,9 @@ export async function dispatchGlobalInteraction(
                     ? "/model override remove"
                     : namespace === "transfer"
                       ? "/import"
-                      : `/${namespace}`;
+                      : namespace === "skills"
+                        ? "/skills manage"
+                        : `/${namespace}`;
       const locale = await resolveUserLocale(interaction);
       await replyPanelReceipt(interaction, {
         tone: "warning",

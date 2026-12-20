@@ -32,6 +32,8 @@ La selección de stickers puede permanecer disponible para respuestas espontáne
 
 Los administradores del servidor pueden habilitar el modo y agregar activadores personalizados en `/config` > `Comportamiento` > `Comportamiento experimental`. Los usuarios pueden cambiar el modo para sí mismos en `/personal config`.
 
+Para que el bot pueda elegir una habilidad, abre `/skills manage`, selecciona la habilidad y completa el campo `Cuándo usarla` en `Editar habilidad`. En el modo de herramientas deliberado, pídele «Ejecuta la habilidad Ponme al día» o agrega un activador para `Habilidades del servidor`, como «ponme al día». También puedes elegir una habilidad directamente con `/skill` sin configurar un activador.
+
 :::tip
 Si una frase que usas con frecuencia no activa una herramienta, agrégala como activador personalizado. Un `*` al final de una frase literal coincide con palabras que empiezan con ella: `remind*` coincide tanto con `reminder` como con `reminding`. Los activadores personalizados también pueden usar expresiones regulares.
 :::

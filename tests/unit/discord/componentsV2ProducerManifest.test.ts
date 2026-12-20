@@ -20,6 +20,11 @@ export type ProducerManifestEntry = FixturedProducerManifestEntry | DeclaredProd
 
 export const COMPONENTS_V2_PRODUCER_MANIFEST: readonly ProducerManifestEntry[] = [
   {
+    modulePath: "src/utils/discord/ui/skillsPanel.ts",
+    builderName: "buildSkillsPanelPayload",
+    coverage: { kind: "suite", suites: ["tests/unit/commands/skills.test.ts"] },
+  },
+  {
     modulePath: "src/utils/discord/ui/expressionsPanel.ts",
     builderName: "buildExpressionsPanelPayload",
     coverage: { kind: "suite", suites: ["tests/unit/discord/expressionsPanel.test.ts"] },

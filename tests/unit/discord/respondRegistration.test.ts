@@ -83,9 +83,8 @@ describe("server skill registration", () => {
     expect(skills?.contexts).toEqual([InteractionContextType.Guild]);
     expect(skills?.default_member_permissions).toBe(String(PermissionFlagsBits.ManageGuild));
     const paths = getCommandCatalogEntries(executionMap).map((entry) => entry.commandName);
-    for (const path of ["skill", "skills add", "skills edit", "skills remove"]) {
-      expect(paths).toContain(path);
-    }
+    expect(paths).toContain("skill");
+    expect(paths.filter((path) => path.startsWith("skills "))).toEqual(["skills manage"]);
   });
 
   it("requires a skill and offers a persona picker and bounded input", async () => {

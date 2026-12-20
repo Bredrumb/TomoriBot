@@ -32,6 +32,8 @@ A seleção de figurinhas pode continuar disponível para respostas espontâneas
 
 Quem gerencia o servidor pode ativar o modo e adicionar gatilhos personalizados em `/config` > `Comportamento` > `Comportamento Experimental`. Usuários podem substituir o modo para si em `/personal config`.
 
+Para que a TomoriBot possa escolher uma habilidade, abra `/skills manage`, selecione a habilidade e clique em `Editar habilidade`. Preencha o campo `Quando usar`. No Modo de Ferramenta Deliberada, peça "Execute a habilidade Me põe a par" ou adicione um gatilho como "me põe a par" em `Habilidades do servidor`. Você também pode escolher uma habilidade diretamente com `/skill`, sem definir um gatilho.
+
 :::tip
 Se uma frase que você usa com frequência não acionar uma ferramenta, adicione-a como gatilho personalizado. Um `*` no final de uma frase literal corresponde a palavras que começam com ela: `remind*` corresponde a `reminder` e `reminding`. Gatilhos personalizados também podem usar expressões regulares.
 :::

@@ -32,6 +32,8 @@ Công cụ chọn sticker vẫn có thể khả dụng cho phản hồi tự ph�
 
 Người quản lý máy chủ có thể bật chế độ và thêm từ kích hoạt công cụ tùy chỉnh trong `/config` > `Hành vi` > `Hành vi thử nghiệm`. Người dùng có thể tùy chỉnh chế độ cho mình trong `/personal config`.
 
+Để bot có thể tự chọn kỹ năng, hãy mở `/skills manage`, chọn kỹ năng rồi điền mục `Khi nào nên dùng` trong `Sửa kỹ năng`. Trong Chế độ công cụ có chủ ý, bạn có thể nhắn "Chạy kỹ năng Kể mình nghe với" hoặc thêm cụm từ kích hoạt như "kể mình nghe với" cho `Kỹ năng của máy chủ`. Bạn cũng có thể chọn trực tiếp một kỹ năng bằng `/skill` mà không cần đặt từ kích hoạt.
+
 :::tip
 Nếu cụm từ thường dùng không kích hoạt công cụ, hãy thêm cụm từ đó làm từ kích hoạt tùy chỉnh. Dấu `*` ở cuối cụm từ khớp các từ bắt đầu bằng cụm đó: `remind*` khớp cả `reminder` và `reminding`. Từ kích hoạt tùy chỉnh cũng có thể dùng biểu thức chính quy.
 :::

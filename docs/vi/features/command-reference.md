@@ -11,7 +11,7 @@ sidebar:
 
 Tất cả các lệnh slash hiện được TomoriBot đăng ký, được tạo từ cùng trình xây dựng lệnh và mô tả tiếng Việt dùng để đăng ký trên Discord (mô tả chưa được dịch sẽ hiển thị bằng tiếng Anh).
 
-Các nhóm lệnh cấp cao nhất: **47**. Các lệnh slash có thể thực thi: **99**.
+Các nhóm lệnh cấp cao nhất: **47**. Các lệnh slash có thể thực thi: **97**.
 
 ## `/booru`
 
@@ -371,9 +371,7 @@ Quản lý các prompt đã lưu cho máy chủ này. Cần quyền Quản lý m
 
 | Lệnh | Tóm tắt |
 |---|---|
-| `/skills add` | Lưu kỹ năng mới cho máy chủ này. |
-| `/skills edit` | Đổi tên, prompt hoặc điều kiện để mình dùng kỹ năng. |
-| `/skills remove` | Chọn các kỹ năng cần xóa khỏi máy chủ. |
+| `/skills manage` | Xem, thêm, sửa hoặc xóa kỹ năng của máy chủ này. |
 
 ## `/stats`
 

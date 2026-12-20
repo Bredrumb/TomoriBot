@@ -38,7 +38,11 @@ import {
   type ExpressionsPanelData,
   type ExpressionPanelPreview,
 } from "@/utils/discord/ui/expressionsPanel";
-import { beginPanelInteraction, deliverGuardedPanel } from "@/utils/discord/interactions/panelController";
+import {
+  beginPanelInteraction,
+  deliverGuardedPanel,
+  loadForPanelModal,
+} from "@/utils/discord/interactions/panelController";
 import type { GlobalInteractionRoute, GlobalRoutableInteraction } from "@/utils/discord/interactions/routeRegistry";
 import { createNonce } from "@/utils/discord/panelRouteTokens";
 import { showRoutedRawModal, takeRawModalFileUploads, takeRawModalSelectValue } from "@/utils/discord/ui/modals";
@@ -173,25 +177,6 @@ const defaults: ExpressionsRouteDependencies = {
   recordAction: recordPanelActionStat,
   nonce: createNonce,
 };
-
-// Leave time for the modal acknowledgement before Discord's three-second deadline.
-const MODAL_LOAD_DEADLINE_MS = 2_000;
-
-async function loadForModal(interaction: ExpressionInteraction, deps: ExpressionsRouteDependencies) {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const elapsed = typeof interaction.createdTimestamp === "number" ? Date.now() - interaction.createdTimestamp : 0;
-  const remaining = Math.max(0, MODAL_LOAD_DEADLINE_MS - Math.max(0, elapsed));
-  try {
-    return await Promise.race([
-      deps.load(interaction, false),
-      new Promise<never>((_resolve, reject) => {
-        timer = setTimeout(() => reject(new Error("Expression modal load deadline exceeded")), remaining);
-      }),
-    ]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
 
 const ERROR_DETAIL_KEYS: Record<ExpressionWriteError["code"] | ExpressionMediaError["code"] | "write", string> = {
   stale: "commands.expressions.manage.error_stale",
@@ -403,7 +388,7 @@ export function createExpressionsInteractionRoute(
         if (!(await deps.authorize(interaction, false)))
           return deny(interaction, route.locale, "general.errors.permission_denied_description");
         try {
-          data = await loadForModal(interaction, deps);
+          data = await loadForPanelModal(interaction, () => deps.load(interaction, false));
         } catch {
           return deny(interaction, route.locale, "commands.expressions.manage.unavailable");
         }

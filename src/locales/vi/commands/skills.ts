@@ -1,30 +1,34 @@
 export default {
   skills: {
     description: "Quản lý các prompt đã lưu cho máy chủ này. Cần quyền Quản lý máy chủ.",
+    manage: {
+      description: "Xem, thêm, sửa hoặc xóa kỹ năng của máy chủ này.",
+      title:
+        "[Kỹ năng của máy chủ](https://docs.tomoribot.app/vi/features/chatting-personality/chatting-and-triggers/#server-skills)",
+      select: "Chọn một kỹ năng để xem trước prompt hoặc thêm kỹ năng mới.",
+      full: "Chọn một kỹ năng để xem trước prompt. Bạn cần xóa bớt một kỹ năng trước khi thêm kỹ năng mới.",
+      empty: "Thêm kỹ năng để thành viên có thể chạy bằng `/skill`.",
+      add: "+ Thêm kỹ năng",
+      manual: "Chỉ chạy thủ công bằng `/skill`.",
+      unchanged: "Kỹ năng này đã có các cài đặt đó.",
+      stale: "Danh sách đã thay đổi hoặc biểu mẫu đã hết hạn. Hãy chọn lại kỹ năng.",
+      unavailable: "Mình không tải được danh sách kỹ năng của máy chủ này. Bạn thử lại nhé.",
+      retry: "Thử lại",
+    },
     add: {
-      description: "Lưu kỹ năng mới cho máy chủ này.",
       title: "Thêm kỹ năng",
     },
     edit: {
-      description: "Đổi tên, prompt hoặc điều kiện để mình dùng kỹ năng.",
-      skill_description: "Chọn kỹ năng cần sửa.",
       title: "Sửa kỹ năng",
     },
     remove: {
-      description: "Chọn các kỹ năng cần xóa khỏi máy chủ.",
       title: "Xóa kỹ năng",
-      label: "Kỹ năng cần giữ lại",
-      instructions: "Bỏ chọn những kỹ năng bạn muốn xóa. Bạn có thể xem lại lựa chọn trước khi xóa.",
-      confirm_title: "Xóa các kỹ năng này?",
+      confirm_title: "Xóa `{name}`?",
       confirm_description:
-        "Mọi người trên máy chủ này sẽ mất quyền dùng các kỹ năng sau. Bạn có thể khôi phục chúng từ tệp xuất cấu hình đã lưu.\n\n{names}",
-      confirm: "Xóa kỹ năng",
+        "Sau khi xóa, không ai trên máy chủ còn dùng được kỹ năng này. Bạn có thể khôi phục từ tệp xuất cấu hình có chứa kỹ năng đó.",
       cancel: "Hủy",
-      unchanged_title: "Không có thay đổi nào",
-      unchanged_description: "Bạn đã giữ lại tất cả kỹ năng.",
       success_title: "Đã xóa kỹ năng",
-      success_description:
-        "Đã xóa các kỹ năng sau khỏi máy chủ này. Để khôi phục, hãy nhập tệp xuất cấu hình có chứa các kỹ năng này.\n\n{names}",
+      success_description: "Đã xóa `{name}`. Để khôi phục, hãy nhập tệp xuất cấu hình có chứa kỹ năng này.",
     },
     name: "Tên kỹ năng",
     name_placeholder: "Biên dịch viên",
@@ -45,9 +49,9 @@ export default {
       "Nhập tên và prompt. Viết tên và gợi ý sử dụng mỗi mục trên một dòng. Các tên dạng `skill:123` dành riêng cho hệ thống.",
     limit_title: "Đã đạt giới hạn số kỹ năng",
     limit_description:
-      "Máy chủ này lưu được tối đa {limit} kỹ năng. Hãy dùng `/skills remove` để xóa bớt một kỹ năng trước khi thêm kỹ năng mới.",
+      "Máy chủ này lưu được tối đa {limit} kỹ năng. Hãy xóa bớt một kỹ năng trước khi thêm kỹ năng mới.",
     duplicate_title: "Tên đã được sử dụng",
-    duplicate_description: "Chọn tên khác hoặc cập nhật kỹ năng này bằng `/skills edit`.",
+    duplicate_description: "Chọn tên khác hoặc sửa kỹ năng đã có.",
     saved_title: "Đã lưu kỹ năng",
     saved_description: "Giờ đây thành viên có thể chạy `{name}` bằng `/skill`.",
     starters: {

@@ -90,19 +90,20 @@ New servers start with **Catch Me Up**, **Explain Like I'm Five**, **Devil's Adv
 **Fact Check**.
 You can edit or remove any of them.
 
-With **Manage Server**, you can save up to 50 skills, including the starters.
+With `Manage Server`, open `/skills manage` to preview saved prompts and manage up to 50 skills,
+including the starters.
 
-- Use `/skills add` to give a skill a unique name and a prompt. For example, name it
+- Choose `+ Add Skill` in the menu and give the skill a unique name and a prompt. For example, name it
   **Translator** and enter `Translate {input} into English. Keep the original tone.`
   Running `/skill skill:Translator input:bonjour` puts `bonjour` where you wrote `{input}`.
   If you skip the input, the placeholder becomes empty. If the prompt has no placeholder,
   the input goes after the prompt.
-- Leave **When to Use** blank to keep a skill manual. Fill it in to let the persona choose
+- Leave `When to Use` blank to keep a skill manual. Fill it in to let the persona choose
   it during a reply, for example, `When someone asks for an English translation.`
   This requires a model with tools enabled. [Deliberate Tool Mode](/features/capabilities/tools-and-extensions/deliberate-tool-mode/)
   can further restrict when the tool is available. A reply can use one skill.
-- Use `/skills edit` to update a skill. Use `/skills remove` to uncheck skills you want
-  to delete, review their names, and confirm.
+- `Remove Skill` asks for confirmation before removing the selected skill for everyone.
+  To restore it later, you need a configuration export that includes it.
 
 Prompts and inputs can each be up to 2,000 characters. If you repeat `{input}`, the filled
 prompt must fit in 4,000 characters. Keep secrets out of skills and inputs. The model receives
