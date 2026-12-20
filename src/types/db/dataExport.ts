@@ -23,6 +23,11 @@ import { SUPPORTED_PARAM_VALUES } from "@/constants/supportedParams";
 import { DEFAULT_THINKING_LEVEL, THINKING_LEVEL_VALUES } from "@/constants/thinkingLevels";
 import { NOTICE_VERBOSITY_LEVELS } from "@/constants/toolNotices";
 import { getMemoryLimits } from "@/utils/misc/memoryLimits";
+import {
+  DEFAULT_MESSAGE_FETCH_LIMIT,
+  MAX_MESSAGE_FETCH_LIMIT,
+  MIN_MESSAGE_FETCH_LIMIT,
+} from "@/utils/discord/messageFetchLimit";
 import { containsCredential } from "@/utils/misc/logger";
 import { logitBiasEntrySchema } from "@/types/provider/logitBias";
 import { imageStyleSnippetsSchema } from "@/types/imageStyleSnippet";
@@ -192,7 +197,12 @@ const serverChatConfigExportSchema = z.object({
   // Exports written before the toggles existed carry this instead; resolveImportedHumanizer maps it.
   humanizer_degree: z.number().int().min(0).max(3).optional(),
   timezone_offset: utcOffsetSchema,
-  message_fetch_limit: z.number().int().min(20).max(100).default(80),
+  message_fetch_limit: z
+    .number()
+    .int()
+    .min(MIN_MESSAGE_FETCH_LIMIT)
+    .max(MAX_MESSAGE_FETCH_LIMIT)
+    .default(DEFAULT_MESSAGE_FETCH_LIMIT),
   system_prompt: z.string().nullable().default(null),
   cascade_limit: z.number().int().min(0).max(10).optional(),
   match_limit: z.number().int().min(1).max(10).optional(),

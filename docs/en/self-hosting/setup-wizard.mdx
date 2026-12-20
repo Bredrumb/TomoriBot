@@ -139,4 +139,4 @@ When the bot is online, run `/setup` in Discord. It walks you through connecting
 
 Use the backup-first updater command: `bun run update`
 
-This runs `bun run backup`, then `git pull --rebase --autostash`, then `bun install --frozen-lockfile`. Add `--build` if you run from `dist/`, or `--docker` for a Compose deployment. Full details on the [Maintenance & Backups](/self-hosting/maintenance/) page.
+This runs `bun run backup`, then `git pull --rebase --autostash`, `bun install --frozen-lockfile` and `bun run setup:assets`. Add `--build` if you run from `dist/`, or `--docker` for a Compose deployment. Full details on the [Maintenance & Backups](/self-hosting/maintenance/) page.

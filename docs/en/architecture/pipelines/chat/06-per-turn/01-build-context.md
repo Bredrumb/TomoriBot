@@ -49,7 +49,7 @@ Spoken turns use the call's history and speaker limits instead.
 - **Anchored selection**: after queued-trigger add-back, proxy filtering, and reset/compact-refresh
   slicing, `selectAnchoredHistory()` in `historyWindow.ts` retains a start ID until the window would
   exceed the normalized message limit. It advances by `historyWindowStride(limit)`: 30% rounded down
-  to an even number (24 at 80). With enough history, selection holds between `limit - stride` and
+  to an even number (12 at the default of 40). With enough history, selection holds between `limit - stride` and
   `limit` Discord messages before simplification. Resets take precedence; a required queued trigger
   remains included. ID-only anchors survive idle release for five minutes; gateway reconnects,
   boundary deletions, changed limits, and unavailable starts can force a new anchor.

@@ -19,7 +19,7 @@ instruções salvas.
 
 Um turno de fala agrupa mensagens consecutivas de uma pessoa ou persona. Quatro turnos de fala podem conter muitas mensagens. Em uma conversa curta, a TomoriBot faz a contagem incluindo diálogos de exemplo adjacentes, quando disponíveis. A memória de curto prazo pode ficar mais próxima da mensagem mais recente se você configurou uma profundidade menor. Blocos opcionais vazios não consomem tokens.
 
-Mensagens recentes crescem dentro de um intervalo e depois descartam mensagens mais antigas em lote. O lote corresponde a 30% do seu limite de mensagens, arredondado para baixo para um número par. Com o limite padrão de 80, o lote é 24: uma janela cheia mantém sua mensagem inicial enquanto novas mensagens chegam e avança 24 mensagens quando ultrapassaria 80. Uma troca típica de duas mensagens deixa 58 mensagens após esse avanço. Conversas curtas, atualizações e o espaço disponível no modelo podem deixar menos mensagens.
+O limite padrão é de 40 mensagens. Servidores existentes mantêm o limite salvo. Quando novas mensagens ultrapassariam o limite, a TomoriBot descarta as mais antigas em lotes de 30% do limite, arredondando para baixo até um número par. Com o limite de 40 já atingido, quando chegam mais duas mensagens, ela descarta as 12 mais antigas e ficam 30. Conversas curtas, o uso de `/refresh` e o espaço disponível no modelo podem deixar menos mensagens.
 
 Uma nota de contexto colocada antes do grupo de informações dinâmicas se desloca pelo histórico mais antigo a cada resposta do bot, tornando o cache de prompt menos eficiente. Mantê-la perto da mensagem mais recente evita essa interrupção extra no cache.
 

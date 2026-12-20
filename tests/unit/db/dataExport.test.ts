@@ -214,6 +214,7 @@ describe("v2 section semantics", () => {
     expect(Object.hasOwn(omitted.data, "chat")).toBe(false);
     expect(Object.hasOwn(present.data, "chat")).toBe(true);
     expect(present.data.chat?.llm_top_p).toBe(0.95);
+    expect(present.data.chat?.message_fetch_limit).toBe(40);
   });
 
   it("covers every v1 table field exactly once or records it as excluded", () => {

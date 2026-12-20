@@ -254,7 +254,8 @@ function getTimeSpent(startTimestamp?: Date | null | number, endTimestamp?: Date
   const endTime =
     endTimestamp instanceof Date ? endTimestamp.getTime() : typeof endTimestamp === "number" ? endTimestamp : now;
 
-  const timeDiff = endTime - startTime;
+  // Discord's end timestamp is when the activity will finish (a Spotify track's end), not how long it has run.
+  const timeDiff = Math.min(now, endTime) - startTime;
   const seconds = Math.floor((timeDiff / 1000) % 60);
   const minutes = Math.floor((timeDiff / (1000 * 60)) % 60);
   const hours = Math.floor(timeDiff / (1000 * 60 * 60));

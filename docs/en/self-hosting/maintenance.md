@@ -14,7 +14,7 @@ TomoriBot applies pending database migrations on startup. Some can remove data a
 | Command | Description |
 |---|---|
 | `bun run setup` | Open the setup wizard for base install and optional modules. |
-| `bun run update` | Back up first, then pull latest code and install dependencies. |
+| `bun run update` | Back up first, then pull latest code and install dependencies, preset artwork, voice clips and fonts. |
 | `bun run backup` | Create a bundle in `backups/` with your database dump and required encryption-version metadata. Secrets stay separate. |
 | `bun run restore-backup` | Restore the database using separately provisioned encryption keys (`--latest` or `--from backups/<dir>`). |
 | `bun run backup:personas` | Export ONLY personas (with server memories) across all servers; re-import via `/persona import`. |
@@ -102,8 +102,8 @@ Stop the running bot first, then use the backup-first updater:
 bun run update
 ```
 
-The updater backs up the database, pulls the code, and installs dependencies. Use `--build` if you
-run from `dist/`. For Compose, see [Docker Compose](/self-hosting/docker-compose/#maintenance-updating-and-backups).
+The updater backs up the database, pulls the code, and installs dependencies and assets. Use `--build`
+if you run from `dist/`. For Compose, see [Docker Compose](/self-hosting/docker-compose/#maintenance-updating-and-backups).
 Back up media and encryption keys separately.
 
 Use a separate database to test branches: switching back does not undo migrations. If a migration fails, keep the bot stopped, check the logs, and follow the recovery steps above before returning to the previous version. Record the current commit with `git rev-parse HEAD` before updating to help recovery.

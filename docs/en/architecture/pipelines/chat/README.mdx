@@ -96,7 +96,7 @@ overlap and must not be added to reconstruct total latency.
 
 | Number | Meaning |
 |---|---|
-| `gateway_ms` | Invocation entry wall time minus Discord's trigger `createdTimestamp`; includes upstream delay and clock skew and can be negative. |
+| `gateway_ms` | Invocation entry wall time minus Discord's trigger `createdTimestamp`; includes upstream delay and clock skew and can be negative. `-1` for manually triggered invocations (commands, tools, retries, persona jobs, nudges, reminders), whose trigger can be an older channel message. |
 | `admission_ms` | Time in `evaluateChatAdmission`. |
 | `plan_ms` | Time in `planChatTurns`. |
 | `context_ms` | This persona's full context build, including intent preflight. |

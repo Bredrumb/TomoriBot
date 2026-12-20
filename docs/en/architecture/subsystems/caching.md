@@ -45,7 +45,7 @@ Scheduled sweepers in the same file prune client collections periodically:
 
 - **Messages**: hourly sweep with a 30-minute lifetime.
 - **Guild members**: hourly sweep. Excludes the client's own member (required for synchronous permission checks) and any user currently in a voice channel (read synchronously by audio handlers).
-- **Users**: hourly sweep of every user with no cached member in any guild, except the client user. A cached member holds its own user reference, so only these orphans free memory; most arrive through presence updates. `historyFormatter` resolves mentions from each message's own mention list, so a swept user still renders by name.
+- **Users**: hourly sweep of every user with no cached member or cached presence in any guild, except the client user. A cached member holds its own user reference, so only these orphans free memory; most arrive through presence updates. Users with a cached presence stay because discord.js drops an ID-only presence update for an uncached user, which would freeze that presence. `historyFormatter` resolves mentions from each message's own mention list, so a swept user still renders by name.
 
 ## Active cache layers
 
