@@ -8,6 +8,7 @@ export default {
     prefill_instruction_notice: `此模型無法接著前綴繼續寫，因此我改為將其作為指示傳入。`,
     success_title: `已手動觸發回應`,
     success_description: `以最後一個人格身分回應這個頻道的最新訊息...`,
+    notice_footer: `由 {user} 發起`,
     invalid_persona_description: `請從自動完成中選擇可用的人格，或輸入其完整名稱。`,
     no_smart_model_title: `找不到推理模型`,
     no_smart_model_description: `你目前的 AI 供應商沒有可用的推理模型。請用 \`/config\` > 模型 > 切換模型改用支援推理模型的供應商。`,

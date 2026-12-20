@@ -8,6 +8,7 @@ export default {
     prefill_instruction_notice: `Model này không thể tiếp tục prefill, vì vậy mình đã chuyển nó thành một hướng dẫn thay thế.`,
     success_title: `Đã kích hoạt phản hồi thủ công`,
     success_description: `Đang phản hồi tin nhắn mới nhất trong kênh này bằng persona gần nhất...`,
+    notice_footer: `Bắt đầu bởi {user}`,
     invalid_persona_description: `Chọn một persona khả dụng từ gợi ý tự động hoặc nhập tên đầy đủ của persona.`,
     no_smart_model_title: `Không tìm thấy model suy luận`,
     no_smart_model_description: `Không tìm thấy model suy luận nào cho nhà cung cấp AI hiện tại. Dùng \`/config\` > Model > Đổi model để chuyển sang nhà cung cấp hỗ trợ model suy luận.`,
