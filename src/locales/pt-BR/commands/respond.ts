@@ -8,6 +8,7 @@ export default {
     prefill_instruction_notice: `Este modelo não pode continuar um preenchimento, então passei como uma instrução.`,
     success_title: `Resposta Manual Acionada`,
     success_description: `Respondendo à última mensagem neste canal como a última persona...`,
+    notice_footer: `Iniciado por {user}`,
     invalid_persona_description: `Escolha uma persona disponível no autocompletar ou digite o nome completo dela.`,
     no_smart_model_title: `Nenhum Modelo de Raciocínio Encontrado`,
     no_smart_model_description: `Nenhum modelo de raciocínio encontrado para seu provedor de IA atual. Use \`/config\` > Modelos > Mudar Modelos para mudar para um provedor que suporte modelos de raciocínio.`,

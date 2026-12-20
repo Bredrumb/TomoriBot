@@ -141,6 +141,8 @@ export default {
 
     generate: {
       description: `Tạo thẻ ảnh thống kê có thể chia sẻ.`,
+      fonts_missing_title: `Thẻ thống kê không khả dụng`,
+      fonts_missing_description: `Bot đang thiếu phông chữ cần thiết để vẽ thẻ thống kê. Hãy nhờ người vận hành chạy \`bun run setup:assets\`.`,
       personal: {
         description: `Tạo thẻ Tổng kết cá nhân của bạn.`,
         timeframe_description: `Khoảng thời gian cần tổng hợp.`,

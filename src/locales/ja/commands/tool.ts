@@ -24,6 +24,7 @@ export default {
         current_estimated_footer: `このプロバイダーはライブ計測APIに対応していないため、入力トークンは文字数からの概算です。特に日本語やJSONが多いコンテキストではおおよその目安として扱ってください。出力トークンも推定値です。「ペルソナ平均」バンドは、ペルソナのサンプルダイアログ返信とこのチャンネルの直近ペルソナ発言を合算して平均します。どちらも存在しない場合は、標準の推定値にフォールバックします。`,
         no_cost_provider_description: `現在のプロバイダーには費用がありません`,
         unavailable_description: `現在のプロバイダー（**{provider}**）ではライブ費用見積もりを利用できません。`,
+        live_estimate_failed_description: `**{model}**のライブ費用見積もりを取得できませんでした。`,
         fallback_notice_title: `ライブ計測を利用できません`,
         fallback_notice_value: `現在の設定ではライブのプロバイダートークン計測を利用できなかったため、この表示はおおまかな代替推定です。`,
         minimum_scenario_title: `最小シナリオ（軽量使用）`,

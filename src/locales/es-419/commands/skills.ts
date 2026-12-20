@@ -67,30 +67,10 @@ export default {
         prompt:
           "Cuestiona el argumento principal del debate. Identifica su supuesto más débil, presenta el contraargumento razonable más sólido y sugiere cómo mejorar la idea original. Mantente en personaje.",
       },
-      settle: {
-        name: "Resuelve el debate",
+      fact_check: {
+        name: "Verificación de datos",
         prompt:
-          "Considera con imparcialidad los argumentos de ambas partes en el desacuerdo actual. Sin salirte del personaje, da tu veredicto y explica qué inclinó la balanza. Si no puedes decidir, di qué información te falta.",
-      },
-      hot_take: {
-        name: "Opinión polémica",
-        prompt:
-          "Da una opinión sorprendente que encaje con tu personalidad y defiéndela en pocas palabras. Usa el tema que aparece a continuación o, si está en blanco, el de la conversación actual.\n\n{input}",
-      },
-      previously: {
-        name: "En capítulos anteriores...",
-        prompt:
-          "Resume los acontecimientos recientes como si narraras el inicio de un episodio de una serie. Deja al público en suspenso con algo que realmente haya pasado.",
-      },
-      twist: {
-        name: "Giro inesperado",
-        prompt:
-          "Introduce un suceso inesperado pero creíble en la escena de rol actual. Respeta la continuidad de la historia y deja que los participantes decidan cómo reaccionar.",
-      },
-      quest: {
-        name: "Misión secundaria",
-        prompt:
-          "Inventa un reto breve y divertido inspirado en esta conversación. Dale un título de misión, un objetivo que el grupo pueda intentar cumplir en equipo y una recompensa ficticia.",
+          "Verifica la afirmación que aparece a continuación o, si está en blanco, la afirmación factual más reciente de la conversación. Busca primero en la web si puedes. Di si es precisa, engañosa o falsa, explica por qué en pocas oraciones e indica tu nivel de certeza. Mantente en personaje.\n\n{input}",
       },
     },
   },

@@ -141,6 +141,8 @@ export default {
 
     generate: {
       description: `生成可分享的統計圖片卡。`,
+      fonts_missing_title: `無法使用統計卡`,
+      fonts_missing_description: `我缺少繪製統計卡所需的字型。請主機管理員執行\`bun run setup:assets\`。`,
       personal: {
         description: `生成你的個人回顧卡。`,
         timeframe_description: `要彙整的時間範圍。`,

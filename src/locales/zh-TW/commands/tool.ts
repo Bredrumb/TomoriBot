@@ -24,6 +24,7 @@ export default {
         current_estimated_footer: `這個供應商沒有即時計算 API，因此輸入 token 是以字元數推算。請把這些數字當成粗略參考，尤其是日文或充滿 JSON 的脈絡。輸出 token 同樣是估算值。「人格平均」區間會綜合這個人格的範例對話回覆，以及在這個頻道最近的發言。兩個來源都沒有的時候，會退回一般情況的估算。`,
         no_cost_provider_description: `目前的供應商沒有費用資料`,
         unavailable_description: `目前的供應商（**{provider}**）無法使用即時費用估算。`,
+        live_estimate_failed_description: `我無法取得**{model}**的即時費用估算。`,
         fallback_notice_title: `無法即時計算`,
         fallback_notice_value: `你目前的設定無法使用供應商的即時 token 計算，因此這個檢視只是粗略的備援估算。`,
         minimum_scenario_title: `最低情境（輕度使用）`,

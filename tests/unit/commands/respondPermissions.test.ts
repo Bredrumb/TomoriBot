@@ -2,6 +2,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, mock, spyOn } f
 import {
   Collection,
   DiscordAPIError,
+  escapeMarkdown,
   type EmbedBuilder,
   MessageFlags,
   PermissionFlagsBits,
@@ -27,10 +28,12 @@ import {
   userRepository,
   whitelistRepository,
 } from "@/utils/db/repositories";
+import { getStarterSkills } from "@/utils/skills/starterSkills";
+import { getDiscordTextLength } from "@/utils/text/discordTextLimits";
 import { initializeLocalizer } from "@/utils/text/localizer";
 import { createLlmRow, createPersona, createUserRow } from "../../helpers/fixtures";
 import { makeFakeInteraction, type FakeCall } from "../../helpers/fakeInteraction";
-import { localizedCopy } from "../../helpers/localeCases";
+import { expectForEveryLocale, localizedCopy, RUNTIME_LOCALES } from "../../helpers/localeCases";
 
 const guildId = "100000000000000001";
 const channelId = "100000000000000002";
@@ -215,17 +218,14 @@ describe("/respond and /skill invocation options", () => {
     const respond = mock(async (_choices: { name: string; value: string }[]) => {});
     const picker = {
       guildId,
+      locale: "en-US",
       options: { getFocused: (full: boolean) => (full ? { name: "skill" } : "CATCH UP") },
       respond,
     } as unknown as AutocompleteInteraction;
     await completeSkill(client, picker);
     const choices = respond.mock.calls[0][0];
     expect(choices).toHaveLength(25);
-    expect(choices[0].name).toBe(skill.name);
-    for (const choice of choices) {
-      expect(choice.name.length).toBeLessThanOrEqual(100);
-      expect(choice.name).not.toContain(skill.prompt);
-    }
+    expect(choices[0].value).toBe(`skill:${skill.skill_id}`);
 
     list.mockResolvedValue([{ ...skill, skill_id: 99 }]);
     const { interaction, calls, fetch } = responseInvocation({ skill: choices[0].value });
@@ -233,6 +233,43 @@ describe("/respond and /skill invocation options", () => {
     expect(description(calls)).toBe(localizedCopy("en-US", "commands.skills.stale_description"));
     expect(fetch).not.toHaveBeenCalled();
     expect(chat.tomoriChat).not.toHaveBeenCalled();
+  });
+
+  it("starts each skill choice with its name and prompt within Discord's choice limit in every locale", async () => {
+    spyOn(personaCache, "getCachedTomoriState").mockResolvedValue(persona);
+    const longest: ServerSkill = {
+      skill_id: 99,
+      name: "名".repeat(SERVER_SKILL_LENGTHS.name),
+      purpose: "",
+      prompt: `{input}\n\n${"語".repeat(SERVER_SKILL_LENGTHS.prompt - 9)}`,
+    };
+    const list = spyOn(skillRepository, "list");
+    const choicesByLocale = new Map<string, { name: string; value: string }[]>();
+    for (const locale of RUNTIME_LOCALES) {
+      const starters = getStarterSkills(locale).map((starter, i) => ({ ...starter, skill_id: i + 1 }));
+      list.mockResolvedValue([...starters, longest]);
+      const respond = mock(async (_choices: { name: string; value: string }[]) => {});
+      const picker = {
+        guildId,
+        locale,
+        options: { getFocused: (full: boolean) => (full ? { name: "skill" } : "") },
+        respond,
+      } as unknown as AutocompleteInteraction;
+      await completeSkill(client, picker);
+      choicesByLocale.set(locale, respond.mock.calls[0][0]);
+    }
+
+    expectForEveryLocale((locale) => {
+      const separator = localizedCopy(locale, "commands.skill.choice_separator");
+      const skills = [...getStarterSkills(locale), longest];
+      const choices = choicesByLocale.get(locale) ?? [];
+      expect(choices).toHaveLength(skills.length);
+      for (const [i, choice] of choices.entries()) {
+        expect(getDiscordTextLength(choice.name)).toBeLessThanOrEqual(100);
+        expect(choice.name.startsWith(`${skills[i].name}${separator}`)).toBe(true);
+        expect(choice.name).not.toMatch(/\{input\}|\n/);
+      }
+    });
   });
 
   it("runs the saved prompt with the invoker's quota, optional input and selected or automatic persona", async () => {
@@ -353,7 +390,8 @@ describe("/respond and /skill invocation options", () => {
   ])("uses automatic persona selection and the shared notice setting for /%s", async (command) => {
     const loadSmartestModel = spyOn(llmModelRepo, "loadSmartestModel");
     spyOn(personaRepository, "loadAllForServer").mockResolvedValue([persona, alter]);
-    spyOn(skillRepository, "list").mockResolvedValue([skill]);
+    const marked = { ...skill, name: "Catch $& *Up*" };
+    spyOn(skillRepository, "list").mockResolvedValue([marked]);
     const run = command === "skill" ? executeSkill : execute;
 
     for (const hidden of [false, true]) {
@@ -363,7 +401,7 @@ describe("/respond and /skill invocation options", () => {
         }),
       );
       const { interaction, calls, deleteReply } = responseInvocation(
-        command === "skill" ? { skill: skill.name } : { prompt: "  ", prefill: "  " },
+        command === "skill" ? { skill: marked.name } : { prompt: "  ", prefill: "  " },
         false,
       );
 
@@ -390,10 +428,18 @@ describe("/respond and /skill invocation options", () => {
         embeds: EmbedBuilder[];
         flags?: number;
       };
-      expect(notice.embeds[0].toJSON().description).toBe(
-        localizedCopy("en-US", `commands.${command}.success_description`),
-      );
-      if (!hidden) expect(notice.flags).toBe(MessageFlags.SuppressNotifications);
+      const embed = notice.embeds[0].toJSON();
+      if (command === "skill") expect(embed.description).toContain(escapeMarkdown(marked.name));
+      else expect(embed.description).toBe(localizedCopy("en-US", "commands.respond.success_description"));
+      if (hidden) {
+        expect(embed.footer).toBeUndefined();
+      } else {
+        expect(notice.flags).toBe(MessageFlags.SuppressNotifications);
+        expect(embed.footer?.text).toStartWith(
+          localizedCopy("en-US", "commands.respond.notice_footer", { user: interaction.user.username }),
+        );
+        expect(embed.footer?.icon_url).toBe(interaction.user.displayAvatarURL());
+      }
       expect(deleteReply.mock.calls.length > 0).toBe(!hidden);
       expect(cooldownRepository.setMessageTriggerCooldownWithWhitelist).toHaveBeenCalled();
     }

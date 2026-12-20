@@ -66,30 +66,10 @@ export default {
         prompt:
           "Questione o argumento central da discussão. Aponte a premissa mais frágil, apresente o contra-argumento mais forte que faça sentido e sugira como melhorar a ideia original. Não saia do personagem.",
       },
-      settle: {
-        name: "Desempata essa",
+      fact_check: {
+        name: "Checagem de fatos",
         prompt:
-          "Considere os dois lados da discussão com imparcialidade. Dê seu veredito sem sair do personagem e explique o que mais pesou na decisão. Se não conseguir decidir, diga quais informações faltam.",
-      },
-      hot_take: {
-        name: "Opinião polêmica",
-        prompt:
-          "Dê uma opinião surpreendente que combine com sua personalidade e defenda seu ponto de vista em poucas palavras. Use o assunto abaixo ou, se o campo estiver em branco, o da conversa atual.\n\n{input}",
-      },
-      previously: {
-        name: "Nos capítulos anteriores...",
-        prompt:
-          "Recapitule os acontecimentos recentes como se estivesse narrando a abertura de um episódio de série. Termine com um momento de suspense baseado no que realmente aconteceu.",
-      },
-      twist: {
-        name: "Reviravolta",
-        prompt:
-          "Introduza um acontecimento inesperado, mas plausível, na cena atual de roleplay. Mantenha a continuidade da história e deixe cada participante decidir como reagir.",
-      },
-      quest: {
-        name: "Missão secundária",
-        prompt:
-          "Invente um desafio curto e divertido inspirado nesta conversa. Dê um título à missão, proponha um objetivo que o grupo possa tentar alcançar em conjunto e invente uma recompensa fictícia.",
+          "Verifique a afirmação abaixo ou, se o campo estiver em branco, a afirmação factual mais recente na conversa. Pesquise na web primeiro, se puder. Diga se ela é precisa, enganosa ou falsa, explique o motivo em poucas frases e informe o seu nível de confiança. Não saia do personagem.\n\n{input}",
       },
     },
   },

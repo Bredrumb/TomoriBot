@@ -24,6 +24,7 @@ export default {
         current_estimated_footer: `Este proveedor no tiene una API de conteo en vivo, por lo que los tokens de entrada se aproximan a partir del conteo de caracteres. Trátalos como una cifra aproximada, especialmente para contextos en japonés o con mucho JSON. Los tokens de salida también se estiman. La banda "Promedio de la persona" combina las respuestas de los diálogos de ejemplo de la persona y sus turnos recientes en este canal. Vuelve a una estimación típica cuando ninguna fuente está disponible.`,
         no_cost_provider_description: `El proveedor actual no tiene costos`,
         unavailable_description: `La estimación de costos en vivo no está disponible para el proveedor actual (**{provider}**).`,
+        live_estimate_failed_description: `No pude obtener una estimación de costos en vivo para **{model}**.`,
         fallback_notice_title: `Conteo en vivo no disponible`,
         fallback_notice_value: `El conteo de tokens en vivo del proveedor no se pudo usar para tu configuración actual, por lo que esta vista es una estimación de respaldo aproximada.`,
         minimum_scenario_title: `Escenario mínimo (uso ligero)`,

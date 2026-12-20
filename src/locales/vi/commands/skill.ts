@@ -2,6 +2,7 @@ export default {
   skill: {
     description: "Chạy kỹ năng đã lưu trên máy chủ cho đoạn trò chuyện gần đây.",
     skill_description: "Chọn kỹ năng đã lưu trên máy chủ này hoặc nhập đầy đủ tên kỹ năng.",
+    choice_separator: ": ",
     persona_description: "Chọn một persona hoặc để trống để tự động chọn.",
     input_description: "Nhập văn bản để kỹ năng xử lý hoặc chỉ dẫn thêm cho lần trả lời này.",
     input_required_title: "Kỹ năng này cần nội dung đầu vào",
@@ -10,7 +11,7 @@ export default {
     prompt_too_long_description:
       "Hãy nhập nội dung ngắn hơn. Prompt đã lưu chèn nội dung bạn nhập nhiều lần nên tổng độ dài vượt quá 4.000 ký tự.",
     success_title: "Đã bắt đầu chạy kỹ năng",
-    success_description: "Đang chạy kỹ năng đã chọn cho đoạn trò chuyện gần đây.",
+    success_description: "Đang chạy **{skill}** cho đoạn trò chuyện gần đây.",
     no_messages_description: "Hãy gửi một tin nhắn trong kênh này trước khi chạy `/skill`.",
     cooldown_active: "Hãy đợi **{seconds}** giây trước khi dùng lại `/skill`. Tin nhắn cũng dùng chung cooldown này.",
     channel_not_whitelisted:

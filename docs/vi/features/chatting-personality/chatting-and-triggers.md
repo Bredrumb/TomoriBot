@@ -15,6 +15,7 @@ Theo mặc định, cô ấy sẽ trả lời khi bạn:
 - **Trả lời** với `@ ON` tới tin nhắn từ tài khoản bot, hoặc trả lời tin nhắn webhook của một persona
 - **Sử dụng từ kích hoạt**: mọi từ kích hoạt đã đăng ký ở bất kỳ đâu trong tin nhắn
 - **Sử dụng `/respond`**: yêu cầu phản hồi theo cách thủ công
+- **Sử dụng `/skill`** để chạy một prompt đã lưu của máy chủ
 
 Việc trả lời với `@ OFF` chỉ giữ cho cô ấy im lặng đối với tin nhắn từ tài khoản bot. Các persona alter và bài đăng sprite được gửi qua webhook, và Discord không cung cấp cài đặt `@ ON`/`@ OFF` cho tin nhắn webhook, nên mọi lượt trả lời tới các tin nhắn đó đều kích hoạt persona tương ứng. Hãy bắt đầu câu trả lời bằng `!` để trả lời mà không kích hoạt ai.
 
@@ -39,6 +40,23 @@ Tin nhắn dài hơn như `wait, I meant tomorrow` không dừng bot. Bot coi đ
 
 Người quản lý máy chủ dùng `/config` > `Persona` > `Từ kích hoạt` để thêm hoặc xóa từ kích hoạt cho một persona. Mục `Giới hạn truy cập` hiển thị những kênh và vai trò nào có thể kích hoạt persona đang chọn.
 Bạn có thể đổi các giới hạn đó trong `/config` > `Hành vi` > [Quyền kích hoạt](/features/setup-administration/server-moderation/#trigger-access).
+
+## Kỹ năng của máy chủ
+<!-- anchor: server-skills -->
+
+Bất kỳ ai trong máy chủ đều có thể dùng `/skill`. Chọn một kỹ năng, có thể chọn thêm persona và nhập `input` nếu bạn muốn đưa chủ đề hoặc đoạn văn bản cho kỹ năng đó. Ví dụ, hãy thử `/skill skill:Ý kiến trái chiều input:dứa trên pizza` với hai persona khác nhau. Kỹ năng sẽ định hướng một phản hồi công khai trong kênh hiện tại. Các quy tắc kênh, giới hạn persona, cooldown và hạn mức đều áp dụng giống như với `/respond`.
+
+Theo mặc định, mọi người trong kênh đều thấy thông báo khi có ai đó chạy `/respond` hoặc `/skill`. Trong `/config`, mở **Hành vi** > **Hành vi thông báo** > **Sửa hiển thị thông báo** rồi bỏ chọn **Thông báo /respond và /skill** để chỉ hiển thị thông báo cho người chạy lệnh. Phản hồi của persona vẫn hiển thị công khai. Khi một persona tự chọn kỹ năng, sẽ không có thông báo bắt đầu riêng.
+
+Các máy chủ mới có sẵn **Kể mình nghe với**, **Giải thích cho bé năm tuổi**, **Thử phản biện** và **Kiểm chứng thông tin**. Bạn có thể sửa hoặc xóa bất kỳ kỹ năng nào trong số này.
+
+Với quyền **Quản lý máy chủ**, bạn có thể lưu tối đa 50 kỹ năng, bao gồm cả các kỹ năng có sẵn.
+
+- Dùng `/skills add` để đặt tên riêng và prompt cho một kỹ năng. Ví dụ, đặt tên là **Biên dịch viên** và nhập `Dịch {input} sang tiếng Anh. Giữ nguyên giọng điệu của bản gốc.` Khi chạy `/skill skill:Biên dịch viên input:bonjour`, từ `bonjour` sẽ được điền vào vị trí bạn viết `{input}`. Nếu bạn bỏ qua phần nhập, phần `{input}` sẽ để trống. Nếu prompt không có `{input}`, nội dung nhập sẽ được thêm vào sau prompt.
+- Để trống **Khi nào nên dùng** nếu muốn giữ kỹ năng ở chế độ thủ công. Điền mục này để cho phép persona tự chọn kỹ năng trong lúc trả lời, ví dụ: `Khi có người nhờ dịch sang tiếng Anh.` Tính năng này cần một model có bật công cụ. [Chế độ công cụ có chủ ý](/features/capabilities/tools-and-extensions/deliberate-tool-mode/) có thể giới hạn thêm thời điểm công cụ khả dụng. Mỗi phản hồi có thể dùng một kỹ năng.
+- Dùng `/skills edit` để cập nhật một kỹ năng. Dùng `/skills remove` để bỏ chọn những kỹ năng bạn muốn xóa, kiểm tra lại tên của chúng rồi xác nhận.
+
+Mỗi prompt và nội dung nhập đều có thể dài tối đa 2.000 ký tự. Nếu bạn lặp lại `{input}`, prompt sau khi điền phải nằm trong giới hạn 4.000 ký tự. Đừng đưa thông tin bí mật vào kỹ năng và nội dung nhập. Model sẽ nhận được các hướng dẫn này và có thể đưa chúng vào phản hồi.
 
 ## Biểu cảm & cảm xúc phản hồi
 <!-- anchor: expressions--reactions -->

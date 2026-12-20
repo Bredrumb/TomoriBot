@@ -1,6 +1,6 @@
 import type { SlashCommandBuilder } from "discord.js";
 import type { ChatInputCommandInteraction, Client, Message } from "discord.js";
-import { DiscordAPIError, MessageFlags, PermissionFlagsBits, RESTJSONErrorCodes } from "discord.js";
+import { DiscordAPIError, MessageFlags, PermissionFlagsBits, RESTJSONErrorCodes, escapeMarkdown } from "discord.js";
 import { replyInfoEmbed, replyWithCommandError } from "@/utils/discord/interactionHelper";
 import { handlePersonaAutocomplete } from "@/utils/discord/autocomplete/personaAutocomplete";
 import { resolveSelectedSkill } from "@/utils/discord/autocomplete/skillAutocomplete";
@@ -239,6 +239,7 @@ export async function executeManualResponse(
   }
 
   let manualPrompt: string | undefined;
+  let skillName: string | undefined;
   if (command === "skill") {
     const skills = await skillRepository.list(tomoriState.server_id);
     const skill = resolveSelectedSkill(skills, interaction.options.getString("skill", true));
@@ -251,6 +252,7 @@ export async function executeManualResponse(
       return;
     }
 
+    skillName = skill.name;
     const input = interaction.options.getString("input")?.trim();
     manualPrompt = renderServerSkill(skill, input);
     if (!manualPrompt) {
@@ -379,10 +381,13 @@ export async function executeManualResponse(
           forceReason,
         ),
       ) === "instruction";
-    const successDescription = localizer(
-      locale,
-      command === "skill" ? "commands.skill.success_description" : "commands.respond.success_description",
-    );
+    const successDescription =
+      skillName === undefined
+        ? localizer(locale, "commands.respond.success_description")
+        : localizer(locale, "commands.skill.success_description", {
+            // The localizer substitutes with String.replace, so `$` patterns in a skill name must be escaped.
+            skill: escapeMarkdown(skillName).replaceAll("$", "$$$$"),
+          });
     const successEmbedOptions = {
       titleKey: command === "skill" ? "commands.skill.success_title" : "commands.respond.success_title",
       description: prefillBecomesInstruction
@@ -396,10 +401,20 @@ export async function executeManualResponse(
     } else {
       // Discord keeps a deferred reply's visibility on its first follow-up, so delete the private defer before posting publicly.
       await interaction.deleteReply();
-      await interaction.followUp({
-        embeds: [createStandardEmbed(locale, successEmbedOptions)],
-        flags: MessageFlags.SuppressNotifications,
+      const notice = createStandardEmbed(locale, {
+        ...successEmbedOptions,
+        footerKey: "commands.respond.notice_footer",
+        footerVars: { user: interaction.user.username },
       });
+      notice.setFooter({
+        text: notice.data.footer?.text ?? "",
+        iconURL: (invokingMember ?? interaction.user).displayAvatarURL({
+          size: 64,
+          extension: "png",
+          forceStatic: true,
+        }),
+      });
+      await interaction.followUp({ embeds: [notice], flags: MessageFlags.SuppressNotifications });
     }
 
     log.info(

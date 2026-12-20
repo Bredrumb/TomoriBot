@@ -141,6 +141,8 @@ export default {
 
     generate: {
       description: `Gere um cartão de imagem de estatísticas compartilhável.`,
+      fonts_missing_title: `Cartão de Estatísticas Indisponível`,
+      fonts_missing_description: `O bot está sem as fontes necessárias para desenhar cartões de estatísticas. Peça ao host para executar \`bun run setup:assets\`.`,
       personal: {
         description: `Gere seu cartão de Retrospectiva Pessoal.`,
         timeframe_description: `A janela de tempo para resumir.`,

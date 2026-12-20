@@ -3,6 +3,12 @@ import { type ServerSkill, serverSkillNameKey } from "@/types/serverSkill";
 import { getCachedTomoriState } from "@/utils/cache/tomoriStateCache";
 import { skillRepository } from "@/utils/db/repositories/SkillRepository";
 import { safeSelectOptionText } from "@/utils/discord/ui/interactionCore";
+import { localizer } from "@/utils/text/localizer";
+
+function skillChoiceName(skill: ServerSkill, separator: string): string {
+  const summary = skill.prompt.replaceAll("{input}", " ").replace(/\s+/g, " ").trim();
+  return summary ? safeSelectOptionText(`${skill.name}${separator}${summary}`) : skill.name;
+}
 
 export function resolveSelectedSkill(skills: readonly ServerSkill[], option: string): ServerSkill | undefined {
   const key = serverSkillNameKey(option);
@@ -29,9 +35,10 @@ export async function respondWithSkillChoices(interaction: AutocompleteInteracti
     );
   }
 
+  const separator = localizer(interaction.locale, "commands.skill.choice_separator");
   await interaction.respond(
     matches.slice(0, 25).map((skill) => ({
-      name: skill.purpose ? safeSelectOptionText(`${skill.name} (${skill.purpose})`) : skill.name,
+      name: skillChoiceName(skill, separator),
       value: `skill:${skill.skill_id}`,
     })),
   );

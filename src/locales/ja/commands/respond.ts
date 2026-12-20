@@ -8,6 +8,7 @@ export default {
     prefill_instruction_notice: `このモデルはプリフィルの続きを生成できないため、代わりに指示として渡しました。`,
     success_title: `手動応答がトリガーされました`,
     success_description: `このチャンネルの最新メッセージに応答しています...`,
+    notice_footer: `{user}が実行`,
     invalid_persona_description: `オートコンプリートから利用可能なペルソナを選択するか、正式名を入力してください。`,
     no_smart_model_title: `推論モデルが見つかりません`,
     no_smart_model_description: `現在のAIプロバイダーに推論モデルが見つかりませんでした。\`/config\` > モデル > モデルの切り替えを使用して、推論モデルをサポートするプロバイダーに切り替えてください。`,

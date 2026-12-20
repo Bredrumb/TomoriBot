@@ -141,6 +141,8 @@ export default {
 
     generate: {
       description: `生成一张可分享的统计图像卡片。`,
+      fonts_missing_title: `统计卡片不可用`,
+      fonts_missing_description: `我缺少绘制统计卡片所需的字体。请让主机管理员运行\`bun run setup:assets\`。`,
       personal: {
         description: `生成你的个人年度回顾卡片。`,
         timeframe_description: `要统计的时间范围。`,
