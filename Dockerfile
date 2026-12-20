@@ -1,10 +1,21 @@
-FROM oven/bun:1.4.5-alpine@sha256:da816670775f4c2b4e990b6b1847cf5540dcdc721a42033dd331ce7a88ba6a3b AS base
+FROM oven/bun:1.4.5-alpine@sha256:da816670775f4c2b4e990b6b1847cf5540dcdc721a42033dd331ce7a88ba6a3b AS bun
+
+# Return to the Bun base once Alpine 3.24 on ARM64 ships BusyBox 1.37.0-r35 or newer.
+FROM alpine:3.23@sha256:469c9ea410b9215eaee7976ba6c0639039b444be8e5d638f7abbada189971eb2 AS base
+
+COPY --from=bun /usr/local/bin/ /usr/local/bin/
+COPY --from=bun /usr/local/bun-node-fallback-bin/ /usr/local/bun-node-fallback-bin/
+ENV PATH="${PATH}:/usr/local/bun-node-fallback-bin" \
+    BUN_RUNTIME_TRANSPILER_CACHE_PATH=0 \
+    BUN_INSTALL_BIN=/usr/local/bin
+ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
 
 WORKDIR /app
 
-# Upgrade Alpine packages so OpenSSL security patches apply; curl is required by the health check below.
-RUN apk update && apk upgrade && \
+RUN apk --no-cache upgrade && \
     apk add --no-cache \
+    libgcc \
+    libstdc++ \
     ca-certificates \
     tzdata \
     curl \
