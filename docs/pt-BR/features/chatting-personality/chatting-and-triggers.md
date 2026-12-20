@@ -53,11 +53,11 @@ Em `/config`, abra **Comportamento** > **Comportamento de Avisos** > **Editar Vi
 Novos servidores já vêm com **Me põe a par**, **Explica como se eu tivesse cinco anos**, **Advogado do diabo** e **Checagem de fatos**.
 Você pode editar ou remover qualquer uma delas.
 
-Com a permissão **Gerenciar Servidor**, você pode salvar até 50 habilidades, incluindo as iniciais.
+Se você tem a permissão `Gerenciar Servidor`, use `/skills manage` para ver uma prévia dos prompts salvos e gerenciar até 50 habilidades, incluindo as iniciais.
 
-- Use `/skills add` para dar à habilidade um nome único e um prompt. Por exemplo, dê o nome **Tradutor** e digite `Traduza {input} para o inglês. Preserve o tom original.` Executar `/skill skill:Tradutor input:bonjour` coloca `bonjour` onde você escreveu `{input}`. Se você deixar `input` em branco, o marcador fica vazio. Se o prompt não tiver marcador, o texto de `input` vai depois do prompt.
-- Deixe **Quando usar** em branco para manter a habilidade manual. Preencha esse campo para deixar a persona escolhê-la durante uma resposta, por exemplo, `Quando alguém pedir uma tradução para o inglês.` Isso requer um modelo com ferramentas ativadas. O [Modo de Ferramenta Deliberada](/features/capabilities/tools-and-extensions/deliberate-tool-mode/) pode restringir ainda mais quando a ferramenta fica disponível. Uma resposta pode usar apenas uma habilidade.
-- Use `/skills edit` para atualizar uma habilidade. Use `/skills remove` para desmarcar as habilidades que você quer excluir, revisar os nomes e confirmar.
+- Escolha `+ Adicionar habilidade` no menu e dê à habilidade um nome único e um prompt. Por exemplo, dê o nome **Tradutor** e digite `Traduza {input} para o inglês. Preserve o tom original.` Executar `/skill skill:Tradutor input:bonjour` coloca `bonjour` onde você escreveu `{input}`. Se você deixar `input` em branco, o marcador fica vazio. Se o prompt não tiver marcador, o texto de `input` vai depois do prompt.
+- Deixe `Quando usar` em branco para usar a habilidade só com `/skill`. Preencha esse campo para deixar a persona escolhê-la durante uma resposta, por exemplo, `Quando alguém pedir uma tradução para o inglês.` Isso requer um modelo com ferramentas ativadas. O [Modo de Ferramenta Deliberada](/features/capabilities/tools-and-extensions/deliberate-tool-mode/) pode restringir ainda mais quando a ferramenta fica disponível. Uma resposta pode usar apenas uma habilidade.
+- Ao clicar em `Remover habilidade`, você precisa confirmar que quer remover a habilidade selecionada para todos no servidor. Para restaurá-la depois, importe um arquivo de configuração exportado que a inclua.
 
 Cada prompt e cada `input` pode ter até 2.000 caracteres. Se você repetir `{input}`, o prompt preenchido precisa caber em 4.000 caracteres. Não coloque segredos nas habilidades nem no `input`. O modelo recebe as instruções e pode incluí-las na resposta.
 

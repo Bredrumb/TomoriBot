@@ -53,6 +53,28 @@ export async function acknowledgePanelInteraction(
   }
 }
 
+// Leave time for the modal acknowledgement before Discord's three-second deadline.
+const MODAL_LOAD_DEADLINE_MS = 2_000;
+
+export async function loadForPanelModal<T>(
+  interaction: { createdTimestamp: number },
+  load: () => Promise<T>,
+): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const elapsed = typeof interaction.createdTimestamp === "number" ? Date.now() - interaction.createdTimestamp : 0;
+  const remaining = Math.max(0, MODAL_LOAD_DEADLINE_MS - Math.max(0, elapsed));
+  try {
+    return await Promise.race([
+      load(),
+      new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => reject(new Error("Panel modal load deadline exceeded")), remaining);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function beginPanelInteraction<T>(
   interaction: DeferredPanelInteraction,
   steps: PanelInteractionStart<T>,

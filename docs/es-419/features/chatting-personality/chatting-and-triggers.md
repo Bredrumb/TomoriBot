@@ -60,19 +60,20 @@ Los servidores nuevos comienzan con **Ponme al día**, **Explícamelo como si tu
 **Abogado del diablo** y **Verificación de datos**.
 Puedes editar o eliminar cualquiera de ellas.
 
-Con **Administrar servidor**, puedes guardar hasta 50 habilidades, incluidas las iniciales.
+Con el permiso `Administrar servidor`, abre `/skills manage` para ver los prompts guardados y
+administrar hasta 50 habilidades, incluidas las iniciales.
 
-- Usa `/skills add` para darle a una habilidad un nombre único y un prompt. Por ejemplo, llámala
+- Elige `+ Añadir habilidad` en el menú y escribe un nombre único y un prompt. Por ejemplo, llámala
   **Traductor** e ingresa `Traduce {input} al inglés. Conserva el tono original.`
   Al ejecutar `/skill skill:Traductor input:bonjour`, se coloca `bonjour` donde escribiste `{input}`.
   Si omites el texto de entrada, el marcador queda vacío. Si el prompt no incluye el marcador,
   el texto de entrada se añade después del prompt.
-- Deja **Cuándo usarla** en blanco para que la habilidad sea solo manual. Complétalo para permitir
-  que la persona la elija durante una respuesta, por ejemplo, `Cuando alguien pida una traducción al inglés.`
+- Deja el campo `Cuándo usarla` en blanco para que la habilidad solo se pueda ejecutar con `/skill`.
+  Para que la persona pueda elegirla al responder, escribe algo como `Cuando alguien pida una traducción al inglés.`
   Esto requiere un modelo con herramientas habilitadas. El [Modo de herramientas deliberado](/features/capabilities/tools-and-extensions/deliberate-tool-mode/)
   puede restringir aún más cuándo está disponible la herramienta. Cada respuesta puede usar una sola habilidad.
-- Usa `/skills edit` para actualizar una habilidad. Usa `/skills remove` para desmarcar las habilidades
-  que quieras eliminar, revisar sus nombres y confirmar.
+- Si eliges `Eliminar habilidad`, tendrás que confirmar que quieres eliminar la habilidad seleccionada
+  para todos los miembros del servidor. Para recuperarla, necesitarás una configuración exportada que la incluya.
 
 El prompt y el texto de entrada pueden tener hasta 2000 caracteres cada uno. Si repites `{input}`,
 el prompt completo no debe superar los 4000 caracteres. No incluyas secretos en las habilidades ni

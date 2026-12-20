@@ -226,7 +226,7 @@ function isValidLocalizationKey(key: string): boolean {
     /\b(?:SELECT|INSERT|UPDATE|DELETE)\b[\s\S]*\b(?:FROM|WHERE|INTO|SET)\b/i,
     // Anchor panel telemetry surfaces explicitly so "workspace|personal" never exempts real commands.personal.* keys;
     // omitted new surfaces fail loudly as missing keys.
-    /^(?:mcps|st-presets|providers|moderation|expressions|nudge-studio|personal-memories|personal-config|server-config|memories|setup)\.(?:workspace|personal)\.[a-z0-9-]+\.[a-z0-9-]+$/,
+    /^(?:mcps|st-presets|providers|moderation|expressions|skills|nudge-studio|personal-memories|personal-config|server-config|memories|setup)\.(?:workspace|personal)\.[a-z0-9-]+\.[a-z0-9-]+$/,
   ];
 
   for (const pattern of falsePositives) {

@@ -42,7 +42,8 @@ without a request. Normal permissions and restrictions still apply.
 Server managers can enable the mode and add custom tool triggers under `/config` > `Behavior` >
 `Experimental Behavior`. Users can override the mode for themselves in `/personal config`.
 
-To let the bot choose a skill, fill in **When to Use** with `/skills edit`. In Deliberate Tool Mode,
+To let the bot choose a skill, open `/skills manage`, select the skill, and fill in `When to Use`
+under `Edit Skill`. In Deliberate Tool Mode,
 ask "Run the Catch Me Up skill" or add a **Server skills** trigger such as "catch me up".
 You can also pick a skill directly with `/skill` without setting a trigger.
 

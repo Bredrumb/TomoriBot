@@ -1,30 +1,34 @@
 export default {
   skills: {
     description: "Manage saved prompts for this server. Requires Manage Server.",
+    manage: {
+      description: "View, add, edit, or remove skills for this server.",
+      title:
+        "[Server skills](https://docs.tomoribot.app/en/features/chatting-personality/chatting-and-triggers/#server-skills)",
+      select: "Choose a skill to preview its prompt, or add a new one.",
+      full: "Choose a skill to preview its prompt. Remove a skill to make room for another.",
+      empty: "Add a skill for members to run with `/skill`.",
+      add: "+ Add Skill",
+      manual: "Manual only. Run it with `/skill`.",
+      unchanged: "This skill already has those settings.",
+      stale: "The list changed or the form expired. Choose the skill again.",
+      unavailable: "I couldn't load the skills for this server. Please try again.",
+      retry: "Retry",
+    },
     add: {
-      description: "Save a new skill for this server.",
       title: "Add a Skill",
     },
     edit: {
-      description: "Change a skill's name, prompt, or when I can use it.",
-      skill_description: "Choose the skill to edit.",
-      title: "Edit a Skill",
+      title: "Edit Skill",
     },
     remove: {
-      description: "Choose server skills to delete.",
-      title: "Remove Skills",
-      label: "Skills to keep",
-      instructions: "Uncheck skills to remove them. You can review your choices before deleting.",
-      confirm_title: "Delete these skills?",
+      title: "Remove Skill",
+      confirm_title: "Remove `{name}`?",
       confirm_description:
-        "Everyone on this server will lose access to these skills. You can restore them from a saved configuration export.\n\n{names}",
-      confirm: "Delete skills",
+        "Everyone on this server will lose access to this skill. You can restore it from a configuration export that includes it.",
       cancel: "Cancel",
-      unchanged_title: "No changes",
-      unchanged_description: "You kept all the skills.",
-      success_title: "Skills removed",
-      success_description:
-        "Removed the following skills from this server. To restore them, import a configuration export that includes them.\n\n{names}",
+      success_title: "Skill removed",
+      success_description: "Removed `{name}`. To restore it, import a configuration export that includes it.",
     },
     name: "Skill Name",
     name_placeholder: "Translator",
@@ -44,10 +48,9 @@ export default {
     invalid_description:
       "Enter a name and prompt. Keep the name and usage hint on one line each. Names like `skill:123` are reserved.",
     limit_title: "Skill limit reached",
-    limit_description:
-      "This server has room for {limit} skills. Remove one with `/skills remove` before adding another.",
+    limit_description: "This server can have up to {limit} skills. Remove one before adding another.",
     duplicate_title: "Name already in use",
-    duplicate_description: "Choose a different name or update this skill with `/skills edit`.",
+    duplicate_description: "Choose a different name or edit the existing skill.",
     saved_title: "Skill saved",
     saved_description: "Members can now run `{name}` with `/skill`.",
     starters: {

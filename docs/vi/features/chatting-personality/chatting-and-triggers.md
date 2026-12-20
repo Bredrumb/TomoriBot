@@ -50,11 +50,11 @@ Theo mặc định, mọi người trong kênh đều thấy thông báo khi có
 
 Các máy chủ mới có sẵn **Kể mình nghe với**, **Giải thích cho bé năm tuổi**, **Thử phản biện** và **Kiểm chứng thông tin**. Bạn có thể sửa hoặc xóa bất kỳ kỹ năng nào trong số này.
 
-Với quyền **Quản lý máy chủ**, bạn có thể lưu tối đa 50 kỹ năng, bao gồm cả các kỹ năng có sẵn.
+Nếu có quyền `Quản lý máy chủ`, bạn có thể mở `/skills manage` để xem trước các prompt đã lưu và quản lý tối đa 50 kỹ năng, kể cả các kỹ năng có sẵn.
 
-- Dùng `/skills add` để đặt tên riêng và prompt cho một kỹ năng. Ví dụ, đặt tên là **Biên dịch viên** và nhập `Dịch {input} sang tiếng Anh. Giữ nguyên giọng điệu của bản gốc.` Khi chạy `/skill skill:Biên dịch viên input:bonjour`, từ `bonjour` sẽ được điền vào vị trí bạn viết `{input}`. Nếu bạn bỏ qua phần nhập, phần `{input}` sẽ để trống. Nếu prompt không có `{input}`, nội dung nhập sẽ được thêm vào sau prompt.
-- Để trống **Khi nào nên dùng** nếu muốn giữ kỹ năng ở chế độ thủ công. Điền mục này để cho phép persona tự chọn kỹ năng trong lúc trả lời, ví dụ: `Khi có người nhờ dịch sang tiếng Anh.` Tính năng này cần một model có bật công cụ. [Chế độ công cụ có chủ ý](/features/capabilities/tools-and-extensions/deliberate-tool-mode/) có thể giới hạn thêm thời điểm công cụ khả dụng. Mỗi phản hồi có thể dùng một kỹ năng.
-- Dùng `/skills edit` để cập nhật một kỹ năng. Dùng `/skills remove` để bỏ chọn những kỹ năng bạn muốn xóa, kiểm tra lại tên của chúng rồi xác nhận.
+- Chọn `+ Thêm kỹ năng` trong menu, đặt tên không trùng với tên kỹ năng khác rồi nhập prompt. Ví dụ, đặt tên là **Biên dịch viên** và nhập `Dịch {input} sang tiếng Anh. Giữ nguyên giọng điệu của bản gốc.` Khi chạy `/skill skill:Biên dịch viên input:bonjour`, từ `bonjour` sẽ được điền vào vị trí bạn viết `{input}`. Nếu bạn bỏ qua phần nhập, phần `{input}` sẽ để trống. Nếu prompt không có `{input}`, nội dung nhập sẽ được thêm vào sau prompt.
+- Để trống `Khi nào nên dùng` nếu bạn chỉ muốn chạy kỹ năng theo cách thủ công. Để persona có thể tự chọn kỹ năng khi trả lời, hãy điền vào mục này, chẳng hạn `Khi có người nhờ dịch sang tiếng Anh.` Tính năng này cần một model có bật công cụ. [Chế độ công cụ có chủ ý](/features/capabilities/tools-and-extensions/deliberate-tool-mode/) có thể giới hạn thêm thời điểm công cụ khả dụng. Mỗi phản hồi có thể dùng một kỹ năng.
+- Khi bạn chọn `Xóa kỹ năng`, bot sẽ yêu cầu bạn xác nhận trước khi xóa kỹ năng đã chọn cho cả máy chủ. Để khôi phục sau này, bạn cần có tệp xuất cấu hình chứa kỹ năng đó.
 
 Mỗi prompt và nội dung nhập đều có thể dài tối đa 2.000 ký tự. Nếu bạn lặp lại `{input}`, prompt sau khi điền phải nằm trong giới hạn 4.000 ký tự. Đừng đưa thông tin bí mật vào kỹ năng và nội dung nhập. Model sẽ nhận được các hướng dẫn này và có thể đưa chúng vào phản hồi.
 

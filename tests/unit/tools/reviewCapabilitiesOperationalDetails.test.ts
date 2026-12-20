@@ -63,7 +63,7 @@ describe("review capabilities settings operational details", () => {
       const context = settingsContext({ userId: "member", message: anchoredOn("member", permissions) });
       const result = await new ReviewCapabilitiesTool().execute({ capability_type: "commands" }, context);
       expect(result.message).toContain("**/skill**");
-      expect(result.message?.includes("**/skills add**")).toBe(permissions !== 0n);
+      expect(result.message?.includes("**/skills manage**")).toBe(permissions !== 0n);
     }
   });
 

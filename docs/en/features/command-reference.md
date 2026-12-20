@@ -11,7 +11,7 @@ sidebar:
 
 Every slash command currently registered by TomoriBot, generated from the same command builders and English locale descriptions used for Discord registration.
 
-Top-level command groups: **47**. Runnable slash commands: **99**.
+Top-level command groups: **47**. Runnable slash commands: **97**.
 
 ## `/booru`
 
@@ -371,9 +371,7 @@ Manage saved prompts for this server. Requires Manage Server.
 
 | Command | Summary |
 |---|---|
-| `/skills add` | Save a new skill for this server. |
-| `/skills edit` | Change a skill's name, prompt, or when I can use it. |
-| `/skills remove` | Choose server skills to delete. |
+| `/skills manage` | View, add, edit, or remove skills for this server. |
 
 ## `/stats`
 

@@ -11,7 +11,7 @@ sidebar:
 
 Todos os comandos de barra (slash commands) atualmente registrados pela TomoriBot, gerados a partir dos mesmos construtores de comando e descrições em português usados para o registro no Discord (descrições ainda não traduzidas aparecem em inglês).
 
-Grupos de comandos de nível superior: **47**. Comandos de barra executáveis: **99**.
+Grupos de comandos de nível superior: **47**. Comandos de barra executáveis: **97**.
 
 ## `/booru`
 
@@ -371,9 +371,7 @@ Gerencie os prompts salvos neste servidor. Requer a permissão Gerenciar Servido
 
 | Comando | Resumo |
 |---|---|
-| `/skills add` | Salve uma nova habilidade para este servidor. |
-| `/skills edit` | Altere o nome ou o prompt de uma habilidade ou defina quando posso usá-la. |
-| `/skills remove` | Escolha quais habilidades do servidor quer excluir. |
+| `/skills manage` | Veja, adicione, edite ou remova habilidades deste servidor. |
 
 ## `/stats`
 
