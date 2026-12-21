@@ -71,20 +71,37 @@ const features = [
 ] as const;
 const structuredData = JSON.stringify({
   "@context": "https://schema.org",
-  "@type": "SoftwareApplication",
-  name: "TomoriBot",
-  url: pageUrl,
-  image: "https://tomoribot.app/img/social-banner.png",
-  description: copy.description,
-  applicationCategory: "CommunicationApplication",
-  operatingSystem: "Web",
-  isAccessibleForFree: true,
-  offers: {
-    "@type": "Offer",
-    price: "0",
-    priceCurrency: "USD",
-  },
-  sameAs: ["https://github.com/Bredrumb/TomoriBot", "https://discord.gg/bjCfHm9QsB"],
+  "@graph": [
+    {
+      "@type": "WebSite",
+      name: "TomoriBot",
+      alternateName: "Tomori Bot",
+      url: landingUrl("en"),
+      inLanguage: locale.lang,
+    },
+    {
+      "@type": "SoftwareApplication",
+      name: "TomoriBot",
+      url: pageUrl,
+      image: "https://tomoribot.app/img/social-banner.png",
+      description: copy.description,
+      applicationCategory: "CommunicationApplication",
+      operatingSystem: "Web",
+      isAccessibleForFree: true,
+      offers: {
+        "@type": "Offer",
+        price: "0",
+        priceCurrency: "USD",
+      },
+      sameAs: [
+        "https://github.com/Bredrumb/TomoriBot",
+        "https://discord.gg/bjCfHm9QsB",
+        "https://discord.com/discovery/applications/841644102059556915",
+        "https://top.gg/bot/841644102059556915",
+        "https://www.patreon.com/cw/tomoribot",
+      ],
+    },
+  ],
 });
 ---
 
