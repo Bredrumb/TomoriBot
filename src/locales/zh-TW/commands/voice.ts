@@ -54,12 +54,21 @@ export default {
       bot_diagnostics_permissions: "請給我「附加檔案」權限，或關閉`diagnostics`。",
       bot_caption_permissions: "請給我「管理網路鉤子」權限，或在`/config` > 行為 > 通知行為關閉語音逐字稿。",
       room_full: "這個頻道已滿。請空出位置或提高使用者上限。",
-      room_privacy: "這個頻道的所有人都必須允許語音輸入。",
-      caller_privacy: "請在`/personal config` > 隱私允許語音輸入。",
+      room_privacy: "通話中的每個人都必須在 `/personal config` > 隱私中選擇「部分」或「無」。",
+      caller_privacy:
+        "你的隱私等級為「完整」。若要使用語音聊天，請在 `/personal config` > 隱私中選擇「部分」或「無」。",
       persona_missing: "請先在`/config`設定主要人格。",
       permission_disabled: "請伺服器管理員在`/config` > 外掛 > 可用工具啟用語音訊息和語音聊天。",
-      room_restricted: "請使用允許聊天觸發的語音頻道。管理員可在`/moderation`檢查存取權限。",
-      persona_restricted: "請管理員檢查這個頻道的人格存取權限。",
+      room_restricted: "我無法加入這個語音頻道。請伺服器管理員檢查你的權限。",
+      access_unavailable: "我無法確認你的伺服器權限。請稍後再試一次 `/voice join`。",
+      channel_restricted: "請伺服器管理員在 `/config` > 行為 > 觸發權限 > 頻道中允許這個語音頻道。",
+      role_restricted: "你需要持有 `/config` > 行為 > 觸發權限 > 身分組中列出的其中一個身分組。請聯絡伺服器管理員。",
+      channel_and_role_restricted:
+        "請伺服器管理員在 `/config` > 行為 > 觸發權限中允許這個語音頻道和你的其中一個身分組。",
+      persona_restricted: "請伺服器管理員在 `/config` > 行為 > 觸發權限 > 人格中，將這個語音頻道加入主人格的清單。",
+      caller_blacklisted: "你已被列入伺服器黑名單。請伺服器管理員查看 `/moderation` > 使用者黑名單 > 伺服器黑名單。",
+      persona_blocked:
+        "你因禁言或封鎖而無法與主人格通話。請伺服器管理員查看 `/moderation` > 使用者黑名單 > 人格使用者封鎖。",
       text_model:
         "請在`/config` > 模型 > 切換模型或`/personal config` > 模型選擇回覆模型，並在`/config` > 人格 > 覆寫檢查覆寫設定。",
       text_key: "請在`/providers`或`/personal providers`新增回覆模型憑證。若有要求，請使用自己的供應商。",
@@ -73,7 +82,7 @@ export default {
       text_endpoint: "請在`/providers`或`/personal providers`確認我能連上回覆端點。",
       stt_endpoint: "請在`/providers`確認我能連上語音轉文字端點。",
       speech_endpoint: "請在`/providers`確認我能連上語音端點。",
-      caller_cooldown: "請等伺服器的聊天冷卻時間結束後再試。",
+      caller_cooldown: "伺服器聊天冷卻中。請在 {seconds} 秒後再試。",
       text_spend: "請檢查回覆供應商的支出上限或伺服器文字配額。",
       speech_spend: "請檢查語音供應商的預算和憑證。",
       text_warm_failed: "請檢查回覆模型及供應商憑證。",
@@ -291,6 +300,8 @@ export default {
       typed: "文字輸入",
     },
     turn: {
+      cooldown_title: "語音聊天冷卻中",
+      cooldown: "伺服器聊天正在冷卻，我略過了這次發言。請於 {retry} 再試。",
       unavailable_title: "無法處理語音回合",
       live_ended_title: "Gemini Live通話已結束",
       live_quota: "Gemini Live已達到配額或速率上限。請等配額可用時再執行`/voice join mode:live`。",

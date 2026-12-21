@@ -5,7 +5,7 @@ sidebar:
 aiGenerated: true
 ---
 
-Gerencie sua instância autohospedada do TomoriBot usando scripts de manutenção CLI para atualizar código, fazer backup ou restaurar dados, rotacionar chaves de criptografia e inspecionar variáveis de ambiente. Execute esses comandos no terminal do seu host ou ambiente Docker. Para exportações e exclusões de dados no Discord, consulte [Manipulação de dados](/features/knowledge/data-handling/).
+Gerencie sua instância do TomoriBot com hospedagem própria usando scripts de manutenção CLI para atualizar código, fazer backup ou restaurar dados, rotacionar chaves de criptografia e inspecionar variáveis de ambiente. Execute esses comandos no terminal do seu host ou ambiente Docker. Para exportações e exclusões de dados no Discord, consulte [Manipulação de dados](/features/knowledge/data-handling/).
 
 O TomoriBot aplica migrações de banco de dados pendentes na inicialização. Algumas podem remover dados e não são revertidas automaticamente, portanto faça backup antes de atualizar ou alternar entre branches.
 

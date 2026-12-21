@@ -13,11 +13,11 @@ Los datos que ella aprende o recuerda sobre ti te siguen entre servidores. Admin
 
 ## Perfil y nombres conscientes de la persona
 
-Configura cómo TomoriBot se dirige y se refiere a usted en todos los servidores en `/personal config` > `Perfil`.
+Configura cómo TomoriBot se dirige y se refiere a ti en todos los servidores en `/personal config` > `Perfil`.
 
 ### Detalles del perfil
 
-En `/personal config` > `Perfil` > Preferencias generales, la sección **Acerca de usted** almacena tres preferencias opcionales e independientes:
+En `/personal config` > `Perfil` > Preferencias generales, la sección **Acerca de ti** almacena tres preferencias opcionales e independientes:
 
 - **Identidad de género**: tu descripción de género.
 - **Pronombres**: tus pronombres preferidos.
@@ -54,17 +54,17 @@ Los proveedores personales permiten que sus propias solicitudes utilicen sus pro
 Hay dos alcances disponibles:
 
 - **Predeterminado del servidor**: credenciales compartidas y modelos configurados en `/providers` y `/model` por los administradores del servidor. Se aplica a todos en el servidor.
-- **Anulación personal**: credenciales y modelos configurados en `/personal providers` y `/personal config`. Se aplica solo a sus solicitudes en todos los servidores donde utiliza TomoriBot.
+- **Ajuste personal**: credenciales y modelos configurados en `/personal providers` y `/personal config`. Se aplica solo a tus solicitudes en todos los servidores donde usas TomoriBot.
 
 ### Configuración
 
 1. Ejecuta `/personal providers` para guardar un proveedor (su clave API está cifrada). Guardar un proveedor permite que su texto personal se anule inmediatamente con el modelo predeterminado de ese proveedor.
-2. Ejecuta `/personal config` > `Modelos` > `Cambiar modelos` para seleccionar un modelo diferente para su anulación de texto personal.
-3. Regrese a `/personal providers` siempre que necesite actualizar credenciales, administrar puntos finales personalizados o agregar registros de modelos personalizados.
+2. Ejecuta `/personal config` > `Modelos` > `Cambiar modelos` para seleccionar un modelo diferente para tu ajuste personal de texto.
+3. Regrese a `/personal providers` siempre que necesite actualizar credenciales, administrar puntos de conexión personalizados o agregar registros de modelos personalizados.
 
-Al cambiar una capacidad del valor predeterminado del servidor a una anulación personal se muestra un mensaje de confirmación antes de guardar. Al actualizar las credenciales de un proveedor que ya utiliza, se omite la confirmación.
+Al cambiar una capacidad del valor predeterminado del servidor a un ajuste personal se muestra un mensaje de confirmación antes de guardar. Al actualizar las credenciales de un proveedor que ya usas, se omite la confirmación.
 
-Los registros de pensamiento le atribuyen turnos utilizando su clave personal. Puede ajustar los parámetros personales de su modelo (temperatura, topp, límites de token) en `/personal config` > `Modelos` > Samplers & Parameters. Para registrar puntos finales personalizados privados, consulte [Puntos finales personalizados](/es-419/features/setup-administration/providers-and-models/#custom-endpoints).
+Los registros de pensamiento te atribuyen los turnos que usan tu clave personal. Puedes ajustar los parámetros de tu modelo personal (temperatura, top-p, límites de tokens) en `/personal config` > `Modelos` > Samplers & Parameters. Para registrar puntos de conexión personalizados privados, consulta [Puntos de conexión personalizados](/es-419/features/setup-administration/providers-and-models/#custom-endpoints).
 
 ### Manejo de errores y respaldo
 
@@ -82,29 +82,29 @@ Un servidor puede requerir que los miembros proporcionen sus propias claves API 
 
 ## Otros ajustes personales
 
-Utilice `/personal config` para personalizar funciones adicionales:
+Usa `/personal config` para personalizar funciones adicionales:
 
-- **Apariencia** (`Perfil` > `Apariencia`): guarde las etiquetas de apariencia de estilo booru que se utilizan cada vez que una [generación de imagen](/es-419/features/capabilities/media-generation/image-generation/#tag-customization) hace referencia a usted. Envíe un cuadro vacío para borrarlos.
+- **Apariencia** (`Perfil` > `Apariencia`): guarda las etiquetas de apariencia de estilo booru que se utilizan cada vez que una [generación de imagen](/es-419/features/capabilities/media-generation/image-generation/#tag-customization) hace referencia a ti. Envía un cuadro vacío para borrarlas.
 - **Controles de privacidad** (`Privacidad` > `Controles de privacidad`): elige tu nivel de visibilidad (`Ninguno`, `Parcial` o `Completo`), activa o desactiva la memoria a corto plazo compartida entre servidores, o desactiva las [Menciones de personas](/features/chatting-personality/natural-nudges/#ping-user) para que las personas nunca te mencionen para iniciar una conversación.
-- **Modos de respuesta** (`Avanzado` > `Modos de Respuesta`): alterna tu anulación personal para [Modo de activación deliberada](/es-419/features/chatting-personality/chatting-and-triggers/#deliberate-trigger-mode).
-- **Suplantación** (`Avanzado` > `Imitación`): establece un mensaje reutilizable que se utilizará cuando alguien invoque `/impersonate user` por usted.
+- **Modos de respuesta** (`Avanzado` > `Modos de Respuesta`): alterna tu ajuste personal para [Modo de activación deliberada](/es-419/features/chatting-personality/chatting-and-triggers/#deliberate-trigger-mode).
+- **Suplantación** (`Avanzado` > `Imitación`): establece un mensaje reutilizable que se utilizará cuando alguien invoque `/impersonate user` por ti.
 
-## Destacado personal
+## Enfoque personal
 <!-- anchor: personal-spotlight -->
 
-Personal Spotlight limita qué personas puede activar en un canal específico y, opcionalmente, asigna una persona alternativa de activación automática para sus mensajes allí. Está dirigido a usted y a un canal: no afecta a nadie más en el servidor.
+El enfoque personal limita qué personas puedes activar en un canal específico y, opcionalmente, asigna una persona alternativa de activación automática para tus mensajes allí. Se limita a ti y a un canal: no afecta a nadie más en el servidor.
 
-Para configurar un foco en `/personal config` > `Avanzado` > Foco Personal:
+Para configurar un enfoque en `/personal config` > `Avanzado` > `Enfoque personal`:
 
-1. Selecciona una duración en horas (ingrese `0` para mantenerla activa hasta que se elimine manualmente).
+1. Selecciona una duración en horas (ingresa `0` para mantenerla activa hasta que se elimine manualmente).
 2. Elige el canal de destino.
-3. Selecciona las personas que desea permitir en su centro de atención.
-4. Opcionalmente, elija una de esas personas como su **persona personal de activación automática** (el respondedor predeterminado para sus mensajes en ese canal). Las menciones explícitas aún pueden apuntar a cualquier persona permitida. Presione `Guardar enfoque` para omitir la configuración de una persona de activación automática.
+3. Selecciona las personas que quieres permitir en tu enfoque personal.
+4. Opcionalmente, elige una de esas personas como tu **persona personal de activación automática** (la que responde de forma predeterminada a tus mensajes en ese canal). Las menciones explícitas aún pueden apuntar a cualquier persona permitida. Presiona `Guardar enfoque` para omitir la configuración de una persona de activación automática.
 
-### Reglas destacadas
+### Reglas del enfoque personal
 
-- Spotlight solo limita el acceso: no puedes activar personas excluidas de tu lista de Spotlight.
+- El enfoque personal solo limita el acceso: no puedes activar personas excluidas de tu lista.
 - Respeta los permisos personales a nivel de servidor configurados en `/moderation`.
-- Las transferencias de proxy de persona están restringidas a personas incluidas en su lista destacada.
+- Las transferencias de proxy de persona están restringidas a personas incluidas en tu lista del enfoque personal.
 
-Administre o elimine focos en `/personal config` > `Avanzado` > Personal Spotlight (desmarque las entradas para eliminarlas; los focos cronometrados caducan automáticamente). En `/help`, elija `Avanzado` > `Enfoque personal` para obtener un resumen rápido.
+Administra o elimina enfoques en `/personal config` > `Avanzado` > `Enfoque personal` (desmarca las entradas para eliminarlas; los enfoques con duración caducan automáticamente). En `/help`, elige `Avanzado` > `Enfoque personal` para obtener un resumen rápido.

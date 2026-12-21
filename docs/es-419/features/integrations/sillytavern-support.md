@@ -42,18 +42,18 @@ Elige `Tarjeta de TomoriBot` o `JSON sin procesar` para conservar los ajustes de
 ## Preajustes de prompt
 <!-- anchor: prompt-presets -->
 
-Un ajuste preestablecido del Administrador de mensajes SillyTavern controla el orden y el diseño del mensaje enviado al modelo. Abre `/config` > `Plugins` > SillyTavern Presets para importar ajustes preestablecidos, alternar nodos individuales, cambiar ajustes preestablecidos activos o restaurar el formato predeterminado.
+Un preajuste del Prompt Manager de SillyTavern controla el orden y el diseño del prompt enviado al modelo. Abre `/config` > `Plugins` > `Preajustes de SillyTavern` para importar preajustes, alternar nodos individuales, cambiar preajustes activos o restaurar el formato predeterminado.
 
 ### Qué controla un preajuste
 
-- Pedido rápido y colocación de marcadores.
-- Nodos de aviso personalizados
+- Orden del prompt y colocación de marcadores.
+- Nodos de prompt personalizados
 - Nodos posteriores a la historia y de inyección profunda.
 - Estado inicial habilitado para nodos importados
 
-### Lo que un preset no reemplaza
+### Lo que un preajuste no reemplaza
 
-Un diseño de aviso de estructuras preestablecidas; no reemplaza las fuentes de texto que lo completan:
+Un preajuste estructura el diseño del prompt; no reemplaza las fuentes de texto que lo completan:
 
 - Instrucciones del sistema y campos de persona: `/config` > `Comportamiento` > `Comportamiento general`, `/config` > `Persona` > Avanzado y `/config` > `Persona` > `Identidad y personalidad`.
 - Historial de chat en vivo y contexto del documento recuperado.
@@ -93,4 +93,4 @@ instrucciones según un valor, como si la persona tiene una descripción.
 - Las inyecciones posteriores al historial se fusionan con el historial de conversaciones existente en lugar de enviarse como mensajes independientes.
 - No se admiten el posprocesamiento de expresiones regulares, los parámetros de muestreo predefinidos (temperatura, top-p) ni los ajustes preestablecidos en capas. Los ajustes preestablecidos de finalización de texto heredados se importan con bloques solo ST eliminados.
 
-En `/help`, elija `Plugins`, luego `Preajustes de SillyTavern`, para la guía Discord. Para el procesamiento interno preestablecido, consulte la [arquitectura del sistema preestablecido](/en/architecture/integrations/sillytavern/preset-system/).
+En `/help`, elige `Plugins`, luego `Preajustes de SillyTavern`, para ver la guía en Discord. Para el procesamiento interno de preajustes, consulta la [arquitectura del sistema de preajustes](/en/architecture/integrations/sillytavern/preset-system/).

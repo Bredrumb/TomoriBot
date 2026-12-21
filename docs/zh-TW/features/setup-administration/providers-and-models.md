@@ -14,37 +14,37 @@ TomoriBot連接到外部AI供應商，而不是託管內建模型。你可以連
 ## API金鑰
 <!-- anchor: api-keys -->
 
-在首次設定期間使用`/setup`新增供應商金鑰，或稍後透過選擇`+ Add new Provider`從`/providers`新增供應商金鑰。金鑰在靜態時進行加密，因此任何人（包括伺服器管理員）都無法讀回它們。
+在首次設定期間使用`/setup`新增供應商金鑰，或稍後透過選擇`+ 新增供應商`從`/providers`新增供應商金鑰。金鑰在靜態時進行加密，因此任何人（包括伺服器管理員）都無法讀回它們。
 
 `/setup`詢問回覆應該如何先到達模型，答案決定它收集的內容：
 
 | 模式 | 它收集什麼 |
 |---|---|
 | 人工智慧供應商（推薦） | 目錄中的供應商及其API金鑰，已作為草稿進行驗證和加密。|
-| 自訂端點 | 端點連接和一個文字模型，在嚮導內註冊。請參閱[自訂端點](#custom-endpoints)。|
-| 使用者BYOK（僅限伺服器） | 什麼都沒有：伺服器不保留自己的供應商，因此會員必須提供個人供應商。|
+| 自訂端點 | 端點連接和一個文字模型，在設定精靈內註冊。請參閱[自訂端點](#custom-endpoints)。|
+| 使用者BYOK（僅限伺服器） | 什麼都沒有：伺服器不保留自己的供應商，因此成員必須提供個人供應商。|
 
-在你按`完成設定`之前，不會將任何內容寫入資料庫。廢棄或過期的嚮導不會影響伺服器的現有提供程序行。若要取代現有金鑰，請使用`/providers`，因為`/setup`不會在已設定的伺服器上執行。
+在你按`完成設定`之前，不會將任何內容寫入資料庫。中途放棄或過期的設定精靈不會影響伺服器現有的供應商資料列。若要取代現有金鑰，請使用`/providers`，因為`/setup`不會在已設定的伺服器上執行。
 
 替換供應商的金鑰會保留其儲存的取樣設定，包括輸出詞元上限。
 
 每個供應商都有自己的密鑰產生步驟。在`/help`中，選擇`設定`，然後選擇`取得API金鑰`，然後選擇你的供應商進行逐步演練，或使用以下起點：
 
-| 供應商 | 筆記 | 取得鑰匙 |
+| 供應商 | 備註 | 取得金鑰 |
 |---|---|---|
-| Google雙子座 | 免費套餐，運行所有功能。建議先設定。| [AI工作室](https://aistudio.google.com/apikey) |
+| Google Gemini | 免費方案即可使用所有功能。建議先設定。| [Google AI Studio](https://aistudio.google.com/apikey) |
 | OpenRouter | 透過單一金鑰存取付費模型。| [OpenRouter金鑰](https://openrouter.ai/settings/keys) |
 | NovelAI | 訂閱制，支援故事創作、角色扮演與圖片生成。| [NovelAI](https://novelai.net/) |
-| 深度搜尋 | 即用即付推理模型。| [DeepSeek](https://platform.deepseek.com/api_keys) |
-| NVIDIA NIM | 託管文字、嵌入和圖像。| [NVIDIA建置](https://build.nvidia.com/) |
-| 人擇 | 透過API進行克勞德模型（不是克勞德代碼）。| [人擇](https://console.anthropic.com/) |
-| Z.ai | GLM家族。🟡 ToS將使用限制於編碼和代理場景。| [Z.ai](https://z.ai/) |
-| Vertex AI | 透過`gcloud` ADC的Google雲端（最適合本地運行或開發設定）。| 見下文 |
-| Vertex AI Express | Google雲端API-金鑰BYOK（預覽版，Gemini子集）。| [快速模式](https://console.cloud.google.com/expressmode) |
-| 風俗 | 任何OpenAI相容端點（Ollama、vLLM、LiteLLM，...）。| 請參閱[自訂端點](#custom-endpoints) |
+| DeepSeek | 即用即付推理模型。| [DeepSeek](https://platform.deepseek.com/api_keys) |
+| NVIDIA NIM | 託管文字、嵌入和圖像。| [NVIDIA Build](https://build.nvidia.com/) |
+| Anthropic | 透過API使用Claude模型（不是Claude Code）。| [Anthropic](https://console.anthropic.com/) |
+| Z.ai | GLM系列。🟡 ToS僅允許用於程式設計和代理情境。| [Z.ai](https://z.ai/) |
+| Vertex AI | 透過`gcloud` ADC的Google Cloud（最適合本地運行或開發設定）。| 見下文 |
+| Vertex AI Express | 以Google Cloud API金鑰BYOK（預覽版，部分Gemini模型）。| [Express Mode](https://console.cloud.google.com/expressmode) |
+| 自訂 | 任何OpenAI相容端點（Ollama、vLLM、LiteLLM，...）。| 請參閱[自訂端點](#custom-endpoints) |
 
 :::caution
-切勿與其他人分享你的API金鑰。從`/providers`中的`編輯端點`操作新增或取代自訂端點的承載身分驗證令牌。
+切勿與其他人分享你的API金鑰。從`/providers`中的`編輯端點`操作新增或取代自訂端點的Bearer 身分驗證權杖。
 :::
 
 維運者可以啟用未使用 API 金鑰的自動移除功能。若已儲存的設定遺失了金鑰，可在 `/providers` 或 `/personal providers` 中使用**編輯**重新新增。已儲存的模型設定將會保留。移除已儲存的金鑰並不會向供應商撤銷該金鑰，也不會抹除備份中的複本。
@@ -100,15 +100,15 @@ Brave Search與你的AI供應商分開，並透過圖像、影片和新聞結果
 
 判定模型是 `/providers` 與 `/personal providers` 中的一個獨立類別。它們以機率形式回答具型別的問題（是或否，或從多個選項中選擇一個）。註冊不會改變進行中的聊天模型。在 `/config` > `模型` > `切換模型` 中選擇伺服器的判定模型。除非在 `/config` > `外掛` > `Natural Nudges` 中選擇了其他檢查模型，否則 [Natural Nudges](/features/chatting-personality/natural-nudges/#active-nudges) 會將其用作主動搭話檢查模型，以判斷對話是否切合某個人格的興趣。
 
-OpenRouter 是受支援的原生提供商。儲存其金鑰，開啟其模型下拉選單，然後選擇 `+ 新增判定模型`。從其已驗證的判定目錄中輸入 ID。全域目錄保留了一份滿足不同需求的精選清單：Decider Flash V1.2（預設，快速且低成本）、Jev 1.14（更高精準度）、GPT-6 Luna Decisions（最大輸入）以及 Mercury Decide Free（實驗用途）。這些角色遵循記載的能力；精準度與閾值需要針對你自己的問題進行測試。每週目錄檢查會提供新項目以供審查。其他註冊歸屬於其伺服器或個人擁有者。原生探索提供記載的輸入限制與價格。聊天目錄無法建立判定支援。
+OpenRouter 是受支援的原生供應商。儲存其金鑰，開啟其模型下拉選單，然後選擇 `+ 新增判定模型`。從其已驗證的判定目錄中輸入 ID。全域目錄保留了一份滿足不同需求的精選清單：Decider Flash V1.2（預設，快速且低成本）、Jev 1.14（更高精準度）、GPT-6 Luna Decisions（最大輸入）以及 Mercury Decide Free（實驗用途）。這些角色遵循記載的能力；精準度與閾值需要針對你自己的問題進行測試。每週目錄檢查會提供新項目以供審查。其他註冊歸屬於其伺服器或個人擁有者。原生探索提供記載的輸入限制與價格。聊天目錄無法建立判定支援。
 
 若為自訂服務，選擇 `新增自訂端點`，然後在 `API 相容性` 中選擇 `相容 System One` 或 `相容 OpenAI Decisions`。儲存 API 基底 URL 與選用的 Bearer 憑證。其模型下拉選單提供 `+ 新增判定模型` 並繼承該通訊協定。輸入記載的模型 ID 與輸入 token 限制（至少 512）。Jev、Laya 和 Kev 使用 System One 相容性。現有的聊天相容與 Ollama 原生端點不提供此操作。
 
 裸來源標準化為 `/v1`。明確的版本與閘道前置詞保持不變：`https://decision.example.invalid/gateway/v1` 在 System One 下呼叫 `/gateway/v1/systemone`，在 OpenAI Decisions 下呼叫 `/gateway/v1/decisions`。可達性檢查使用 `GET <stored-base>/models` 且不傳送對話資料；它不證明模型能力。當自動探索無法建立必要的能力中繼資料時，自訂模型將根據其服務文件手動註冊。
 
-開啟已儲存的判定註冊即可對其進行編輯。自訂編輯會保留其確切的模型與端點身分。在 `註冊操作` 下選擇 `刪除此判定註冊` 可以在保留連線與憑證的同時將其移除。移除其父提供商或端點會移除該擁有者的註冊。其他擁有者保留共用項目。模型列表在達到 18 個可編輯註冊後使用現有頁面控制項進行分頁。
+開啟已儲存的判定註冊即可對其進行編輯。自訂編輯會保留其確切的模型與端點身分。在 `註冊操作` 下選擇 `刪除此判定註冊` 可以在保留連線與憑證的同時將其移除。移除其父供應商或端點會移除該擁有者的註冊。其他擁有者保留共用項目。模型列表在達到 18 個可編輯註冊後使用現有頁面控制項進行分頁。
 
-提供商註冊與憑證保留在預設/設定匯出與匯入之外。重設設定會保留儲存的註冊；刪除父項會明確清理它們。
+供應商註冊與憑證保留在預設/設定匯出與匯入之外。重設設定會保留儲存的註冊；刪除父項會明確清理它們。
 
 ## 自訂端點
 <!-- anchor: custom-endpoints -->
@@ -122,18 +122,18 @@ OpenRouter 是受支援的原生提供商。儲存其金鑰，開啟其模型下
 
 新增自訂端點：
 
-1. 在`/providers`中，選擇`Add New Custom Endpoint`。
+1. 在`/providers`中，選擇`+ 新增自訂端點`。
 2. 選擇API相容性並儲存連線。保存準備該協議支援的功能，而無需註冊任何模型。
-3. 選擇新端點並使用其模型下拉清單來註冊準確的模型程式碼和功能。添加模型會啟動它的該功能。
+3. 選擇新端點並使用其模型下拉清單來註冊準確的模型程式碼和功能。新增模型會啟動它的該功能。
 4. 使用相同的下拉式選單附加更多模型或編輯現有註冊。文字模型以這種形式聲明自己的功能，圖像模型聲明它們支援哪些請求模式。
 
-對於TTS和STT，在`/providers`中註冊終端機及其型號，然後在`/config` > `模型` > 切換型號中選擇並啟動終端。這些語音槽選擇端點而不是模型目錄條目。
+對於TTS和STT，在`/providers`中註冊端點及其模型，然後在`/config` > `模型` > `切換模型`中選擇並啟用端點。這些語音槽選擇端點而不是模型目錄條目。
 
 API相容性決定了服務實現的請求路徑和有效負載，因此它也決定了連線準備哪些功能槽。為這些插槽註冊確切的模型是一個單獨的步驟，因為無法僅從端點URL可靠地推斷出協定。
 
-`/setup`的`自訂端點`模式在精靈中執行相同的兩個步驟：`設定連線`在可達性檢查後面保存API相容性、標籤、URL和可選的身份驗證令牌，`設定文字模型`註冊確切的文字模型及其功能聲明。模型按鈕保持停用狀態，直到連線驗證為止，重新儲存連線會清除模型聲明，因為聲明取決於API相容性。當你按`完成設定`時，精靈會同時建立連線、已儲存的供應商、模型和活動模型行。此嚮導僅註冊文字模型；圖像、視訊、TTS和STT功能註冊在`/providers`中。
+`/setup`的`自訂端點`模式在精靈中執行相同的兩個步驟：`設定連線`在可達性檢查後面保存API相容性、標籤、URL和可選的身分驗證權杖，`設定文字模型`註冊確切的文字模型及其功能聲明。模型按鈕保持停用狀態，直到連線驗證為止，重新儲存連線會清除模型聲明，因為聲明取決於API相容性。當你按`完成設定`時，精靈會同時建立連線、已儲存的供應商、模型和活動模型行。此設定精靈僅註冊文字模型；圖像、視訊、TTS和STT功能註冊在`/providers`中。
 
-OpenCode Go (`https://opencode.ai/zen/go/v1`) 和OpenCode Zen (`https://opencode.ai/zen/v1`) 作為OpenAI相容的自訂端點。TomoriBot向它們發送所需的每次對話會話ID，該ID源自通道和人格的雜湊值，因此Discord ID不會離開機器人。
+OpenCode Go (`https://opencode.ai/zen/go/v1`) 和OpenCode Zen (`https://opencode.ai/zen/v1`) 作為OpenAI相容的自訂端點。TomoriBot向它們發送所需的每次對話會話ID，該ID源自頻道和人格的雜湊值，因此Discord ID不會離開機器人。
 
 對於 OpenAI 相容的文字模型，請在新增或編輯模型時選擇 **文字請求格式**。**Chat Completions**（預設）會將請求傳送到 `/chat/completions`，**Responses API** 則使用 `/responses`。舉例來說，兩個模型可以共用 `https://gateway.example/v1` 與同一組金鑰，並使用不同的格式。單看模型清單無法判斷哪些路徑可用，請確認你的服務支援所選的格式，以及你需要的工具與推理功能組合。Tomori 絕不會為了重試請求而切換格式。
 
@@ -152,22 +152,22 @@ OpenCode Go (`https://opencode.ai/zen/go/v1`) 和OpenCode Zen (`https://opencode
 
 ### LLM供應商
 
-| 供應商 | 串流媒體 | 工具調用 | 影像輸入 | 嵌入 | 筆記 |
+| 供應商 | 串流 | 工具呼叫 | 影像輸入 | 嵌入 | 備註 |
 |---|---|---|---|---|---|
-| Google雙子座 | ✅ | ✅ | ✅ | ✅ | 提供免費模型 |
+| Google Gemini | ✅ | ✅ | ✅ | ✅ | 提供免費模型 |
 | OpenRouter | ✅ | ✅ | ✅ | ✅ | 消耗 OpenRouter 額度 |
-| 人擇 (API) | ✅ | ✅ | ✅ | - | 不是克勞德·代碼 |
+| Anthropic (API) | ✅ | ✅ | ✅ | - | 不是Claude Code |
 | NovelAI | ✅ | - | - | - | 文字模型無法使用工具；請參閱 [NovelAI](/features/integrations/novelai/) |
 | NVIDIA NIM | ✅ | ✅ | ✅ | ✅ | 提供免費模型 |
-| 深度搜尋 | ✅ | ✅ | - | - | - |
+| DeepSeek | ✅ | ✅ | - | - | - |
 | Z.ai | ✅ | ✅ | ✅ | - | 免費模型； 🟡 ToS = 僅限編碼和代理使用 |
-| Z.ai編碼 | ✅ | ✅ | - | - | 認購計劃 |
+| Z.ai Coding | ✅ | ✅ | - | - | 訂閱方案 |
 | Google Vertex AI | ✅ | ✅ | ✅ | ✅ | 包括「免費」Express版本 |
 | Codex CLI（透過ChatMock） | ✅ | ✅ | ✅ | - | [設定](/zh-TW/self-hosting/local-endpoints/proxies-and-remote-access/setup-chatmock/) |
 
 ### 圖片生成
 
-| 供應商 | 文字轉圖像 | 影像到影像 | 修復 | 筆記 |
+| 供應商 | 文字轉圖像 | 影像到影像 | 局部重繪 | 備註 |
 |---|---|---|---|---|
 | Google | ✅ | ✅ | - | - |
 | OpenRouter | ✅ | ✅ | - | - |
@@ -183,7 +183,7 @@ OpenCode Go (`https://opencode.ai/zen/go/v1`) 和OpenCode Zen (`https://opencode
 
 ### 影片生成
 
-| 供應商 | 文字轉視頻 | 影像轉視頻 | 筆記 |
+| 供應商 | 文字轉影片 | 影像轉影片 | 備註 |
 |---|---|---|---|
 | Google | ✅ | ✅ | 非同步輪詢工作流程 |
 | OpenRouter | ✅ | ✅ | 非同步輪詢工作流程 |

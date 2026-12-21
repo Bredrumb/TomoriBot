@@ -49,13 +49,13 @@ python servers/tts/moss/server.py
 </TabItem>
 </Tabs>
 
-El comando de precarga descarga el modelo de clonación, VoiceGenerator y los tokenizadores de audio en tu caché de Hugging Face antes de iniciar el servidor. Si el espacio en disco es limitado, define `HF_HOME` hacia una partición más amplia. Para descargar únicamente un modelo, añade `--mode clone` o `--mode voice-design`.
+El comando de precarga descarga el modelo de clonación, VoiceGenerator y los tokenizadores de audio en tu caché de Hugging Face antes de iniciar el servidor. Si el espacio en disco es limitado, define `HF_HOME` hacia una partición más amplia. Para descargar únicamente un modelo, agrega `--mode clone` o `--mode voice-design`.
 
 El punto de conexión predeterminado es `http://127.0.0.1:8018`. Ejecuta `bun run launch --moss` para iniciar el servidor junto con TomoriBot. El modo automático precalienta el modelo de clonación desde la caché local. Define `MOSS_TTS_WARM_MODE=voice-design` para precalentar VoiceGenerator en su lugar, o `MOSS_TTS_WARM_MODE=none` para una inicialización diferida. Consulta `GET /health` para verificar los valores activos de `warm_mode`, `active_mode` y `model_id`. El contenedor utiliza Hugging Face `trust_remote_code=True`, por lo que se recomienda revisar el código de origen antes de actualizar.
 
 ## Registro en TomoriBot
 
-En `/providers`, elige `+ Agregar nuevo punto de conexión personalizado`, define la Compatibilidad de API en `tts-clone` y usa la URL de punto de conexión `http://127.0.0.1:8018`. Añade un modelo de voz con el `Modo de fuente de voz` en `Automático` y el `Estilo de marcado del guion` en `Plano`. Actívalo en `/config` > Modelos > Cambiar modelos.
+En `/providers`, elige `+ Agregar nuevo punto de conexión personalizado`, define la Compatibilidad de API en `tts-clone` y usa la URL de punto de conexión `http://127.0.0.1:8018`. Agrega un modelo de voz con el `Modo de fuente de voz` en `Automático` y el `Estilo de marcado del guion` en `Plano`. Actívalo en `/config` > Modelos > Cambiar modelos.
 
 Para la clonación de voz, sube un clip de referencia limpio en `/config` > Modelos > Parámetros y voces TTS y asígnalo en Persona > Voz. Los clips de audio limpios y más cortos ofrecen resultados más consistentes. Para el diseño de voz, guarda una descripción en lenguaje natural en Persona > Voz. Ten presente que MOSS-VoiceGenerator está diseñado para inglés y chino. Aunque el modelo de clonación de 4B admite japonés, las etiquetas de idioma explícitas mejoran la claridad de la síntesis.
 

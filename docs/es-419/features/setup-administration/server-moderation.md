@@ -12,7 +12,7 @@ TomoriBot proporciona a los administradores de servidores un control detallado s
 La generación cuesta dinero, ya sea que la paguen desde su cuenta de proveedor o sus miembros. Uso del límite de cuotas por usuario y en todo el servidor:
 
 - **Configurar límites**: en `/moderation` > `Cuotas`, configure límites diarios por usuario y grupos de restablecimiento en todo el servidor para la generación de texto, imágenes y videos. Establece un límite por usuario en `0` de forma ilimitada.
-- **Restablecimientos manuales**: ejecute `/quota reset user` para borrar el uso diario de un miembro, o `/quota reset global` para restablecer todo el grupo del servidor.
+- **Restablecimientos manuales**: ejecuta `/quota reset user` para borrar el uso diario de un miembro, o `/quota reset global` para restablecer todo el grupo del servidor.
 
 Los grupos de todo el servidor se restablecen automáticamente en un intervalo configurable en días.
 
@@ -86,4 +86,4 @@ En `/config` > `Canales` > Registros y bienvenida, configure saludos automatizad
 
 ## Expresiones
 
-Ejecuta `/expressions initialize` para indexar los emojis y stickers personalizados de su servidor para que las personas puedan usarlos con precisión en la conversación. Para saber cómo las personas usan emojis, stickers y reacciones, consulte [Expresiones y reacciones](/features/chatting-personality/chatting-and-triggers/#expressions--reactions).
+Ejecuta `/expressions initialize` para indexar los emojis y stickers personalizados de tu servidor para que las personas puedan usarlos con precisión en la conversación. Para saber cómo las personas usan emojis, stickers y reacciones, consulta [Expresiones y reacciones](/features/chatting-personality/chatting-and-triggers/#expressions--reactions).

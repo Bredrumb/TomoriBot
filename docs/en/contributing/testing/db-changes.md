@@ -55,8 +55,9 @@ is one `bun test` process.
 Bun applies `mock.module()` to the whole process and never undoes it, so two mocking files in one
 process break each other with errors like `X is not a function`. The runner detects `mock.module` in
 the source and isolates those files. Regression files share one database with fixed-id fixtures, so
-they stay in one lane; `setupTestDb()` initializes the schema once per process. Output is printed per
-lane (`unit`, `unit-isolated`, `db`) after all lanes finish.
+they stay in one lane. `setupTestDb()` initializes the schema once per process. The encryption recovery
+suite runs alone at the end of the DB lane because a failed restore can leave the schema empty.
+Output is printed per lane (`unit`, `unit-isolated`, `db`) after all lanes finish.
 
 Before each suite, `setupTestDb()` replaces the application and fixture SQL pools so schema restores
 cannot leave stale prepared-statement metadata. Construct repositories with the shared `testSql`

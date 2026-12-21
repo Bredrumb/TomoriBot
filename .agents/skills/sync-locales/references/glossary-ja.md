@@ -38,3 +38,22 @@
 | preset | プリセット | Standard technical term. |
 | lineage | 派生元 | Meaning "origin" or "lineage" in context of presets/personas. "系譜" or "Lineage" could be used. Unconfirmed by a native speaker. |
 | deliberate (trigger/tool mode) | 明示的 | Matches the shipped UI labels 明示的トリガーモード and 明示的ツールモード; docs follow the UI. |
+
+## Machine-translation traps
+
+These wrong renderings shipped in the docs and were corrected. Never reintroduce them.
+
+| English | Use | Never |
+|---|---|---|
+| engine (TTS, STT, search) | エンジン | 発動機 |
+| character (a persona or card) | キャラクター | 文字 |
+| prompt / prompt ordering | プロンプト / プロンプトの順序 | 即時 / 即時注文 |
+| a reminder fires | 指定の時刻になる | 起動する |
+| memory | 記憶 | メモリ, 思い出 |
+| transcript, transcription | 文字起こし | トランスクリプト, オーディオトランスクリプション |
+| Manage Server (Discord permission) | `サーバー管理` | `サーバーの管理` |
+| Personal Spotlight | 個人スポットライト | Personal Spotlight (left in English) |
+| Matrix (protocol) | Matrix | マトリックス |
+| Node.js | Node.js | ノード |
+| katakana compounds | トリガーワード, プロバイダーキー | トリガー ワード (no space inside a compound) |
+| admonition titles (`:::note[...]`) | translated title | English title left untranslated |

@@ -7,7 +7,7 @@ aiGenerated: true
 
 Chạy tính năng chuyển giọng nói thành văn bản nhẹ, hiệu suất cao cho TomoriBot bằng cách sử dụng [whisper.cpp](https://github.com/ggerganov/whisper.cpp).
 
-TomoriBot kết nối với thì thầm.cpp thông qua điểm cuối phiên mã âm thanh tương thích với OpenAI (`POST /v1/audio/transcriptions`).
+TomoriBot kết nối với whisper.cpp thông qua endpoint phiên âm âm thanh tương thích với OpenAI (`POST /v1/audio/transcriptions`).
 
 ## Cài đặt
 
@@ -30,8 +30,8 @@ Chạy `/providers`, chọn `Thêm endpoint tùy chỉnh mới`, và sử dụng
 Sau khi lưu kết nối, hãy chọn kết nối đó và sử dụng menu thả xuống model để thêm tên model mà
 máy chủ của bạn báo cáo dưới dạng model Transcription.
 
-Sử dụng `/providers` để đăng ký endpoint và thiết lập model. Sau đó mở `/config` > Models > Switch Models để chọn và kích hoạt endpoint đã đăng ký.
+Sử dụng `/providers` để đăng ký endpoint và thiết lập model. Sau đó mở `/config` > `Model` > `Chuyển đổi model` để chọn và kích hoạt endpoint đã đăng ký.
 
-## Sử dụng bản ghi
+## Sử dụng bản chép lời
 
-Sau khi đăng ký, TomoriBot sẽ chép lại các tệp đính kèm âm thanh ở chế độ nền và thêm văn bản vào ngữ cảnh trò chuyện. Chỉ sử dụng `/config` > Hành vi > Hành vi thông báo nếu bạn cũng muốn bản ghi được đăng rõ ràng trong cuộc trò chuyện.
+Sau khi đăng ký, TomoriBot sẽ phiên âm các tệp đính kèm âm thanh ở chế độ nền và thêm văn bản vào ngữ cảnh trò chuyện. Chỉ dùng `/config` > `Hành vi` > `Hành vi thông báo` nếu bạn cũng muốn bản chép lời được đăng rõ ràng trong cuộc trò chuyện.

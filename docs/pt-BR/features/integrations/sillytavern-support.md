@@ -53,11 +53,11 @@ atribuído. Este ZIP é um formato da TomoriBot; use o PNG compatível com Silly
 ## Predefinições de Prompt
 <!-- anchor: prompt-presets -->
 
-Uma predefinição do Prompt Manager SillyTavern controla a ordem e o layout do prompt enviado ao modelo. Abra `/config` > `Plug-ins` > SillyTavern Predefinições para importar predefinições, alternar nós individuais, alternar predefinições ativas ou restaurar a formatação padrão.
+Uma predefinição do Prompt Manager SillyTavern controla a ordem e o layout do prompt enviado ao modelo. Abra `/config` > `Plugins` > `Predefinições do SillyTavern` para importar predefinições, alternar nós individuais, alternar predefinições ativas ou restaurar a formatação padrão.
 
 ### O Que uma Predefinição Controla
 
-- Pedido imediato e colocação de marcadores
+- Ordem do prompt e colocação de marcadores
 - Nós de prompt personalizados
 - Nós de pós-histórico e injeção de profundidade
 - Estado inicial habilitado para nós importados
@@ -99,7 +99,7 @@ instruções com base em um valor, como se a persona tem uma descrição.
 
 ### Notas de Compatibilidade
 
-- Os nós desabilitados em `prompt_order` permanecem inativos até serem habilitados em `/config` > `Plug-ins` > SillyTavern Predefinições. Nós vazios e somente comentários nunca são enviados.
+- Os nós desabilitados em `prompt_order` permanecem inativos até serem habilitados em `/config` > `Plugins` > `Predefinições do SillyTavern`. Nós vazios e somente comentários nunca são enviados.
 - A ordem dos marcadores é literal: colocar `chatHistory` à frente de `dialogueExamples` coloca o histórico de conversa primeiro. Marcadores de world info posicionam o lore Always On; lore ativado, documentos recuperados, presença e o relógio ficam perto dos quatro turnos de fala mais recentes. A memória de curto prazo recente ou entre canais também fica perto dessas mensagens, ou mais perto se configurada.
 - As injeções pós-histórico se fundem no histórico de conversas existente, em vez de serem enviadas como mensagens independentes.
 - Pós-processamento Regex, parâmetros de amostragem predefinidos (temperatura, top-p) e predefinições em camadas não são suportados. Importação de predefinições legadas de conclusão de texto com blocos somente ST eliminados.

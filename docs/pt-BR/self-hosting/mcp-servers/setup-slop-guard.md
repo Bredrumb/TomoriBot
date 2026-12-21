@@ -39,7 +39,7 @@ Isso compila a imagem, inicia um contêiner `slop-guard` em `127.0.0.1:8765`, ag
 
 `Corretor de prosa` mantém as ferramentas do servidor isoladas da própria Tomori. O slop-guard também possui o `check_slop_file`, que lê um caminho de arquivo dentro do contêiner; o verificador de regras nunca o oferece porque ele não recebe o texto da resposta.
 
-Endereços locais funcionam porque o TomoriBot auto-hospedado roda com `RUN_ENV=development` (o Compose fixa isso). Com `RUN_ENV=production`, o TomoriBot recusa URLs de MCP que resolvem para endereços privados ou de loopback.
+Endereços locais funcionam porque o TomoriBot com hospedagem própria roda com `RUN_ENV=development` (o Compose fixa isso). Com `RUN_ENV=production`, o TomoriBot recusa URLs de MCP que resolvem para endereços privados ou de loopback.
 
 ## Configurações
 

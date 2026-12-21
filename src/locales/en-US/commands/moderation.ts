@@ -148,7 +148,7 @@ export default {
     persona_channel_add_persona_label: `Persona`,
     persona_channel_add_persona_description: `Choose the persona to restrict.`,
     persona_channel_add_channel_label: `Channel`,
-    persona_channel_add_channel_description: `Choose up to 25 allowed text channels for this persona.`,
+    persona_channel_add_channel_description: "Choose up to 25 text or voice channels for this persona.",
     persona_channel_add_success: `Persona restriction updated`,
     persona_channel_add_success_detail: `Added {channel} to **{persona}**.`,
     persona_channel_add_success_count_detail: `Added {count} channels to **{persona}**.`,

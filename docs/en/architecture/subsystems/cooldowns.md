@@ -31,6 +31,12 @@ Message-triggered conversations pass through admission gating in `src/utils/chat
    - If the channel is whitelisted without an override, or is unwhitelisted on a server with open access, settings inherit from global `server_trigger_behavior_configs.cooldown_type` and `cooldown_length`.
 5. **Cooldown execution**: on admission rejection, the bot sends an optional DM notice to the user (`sendCooldownDM`) using localized keys (`general.message_cooldown_title`, `general.message_cooldown`) and the cooldown type footer key.
 
+Voice Chat uses the stored expiry time for both the retry timestamp and notice cleanup.
+The microphone check and any later server model fallback report a blocked turn through the
+same handler. The room shows one warning per cooldown window, keyed by speaker for per-user
+limits. A queued `/voice say` turn can hit a cooldown after submission, so its handler updates
+the private command reply.
+
 ### Cooldown types
 
 The `CooldownType` enum in `src/types/db/schema.ts` defines six operational modes:

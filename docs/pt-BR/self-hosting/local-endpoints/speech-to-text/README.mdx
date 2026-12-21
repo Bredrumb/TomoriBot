@@ -19,13 +19,15 @@ Transcreva anexos de áudio e entrada do microfone com um motor local de fala pa
   <LinkCard title="whisper.cpp" href="/self-hosting/local-endpoints/speech-to-text/whispercpp/"
     description="Use um servidor HTTP whisper.cpp leve ao expor um endpoint de transcrição compatível com OpenAI." />
   <LinkCard title="KoboldCPP" href="/self-hosting/local-endpoints/speech-to-text/koboldcpp/"
-    description="Use KoboldCPP STT baseado em Whisper quando sua construção expõe a transcrição de áudio compatível com OpenAI." />
+    description="Use KoboldCPP STT baseado em Whisper quando sua build expõe a transcrição de áudio compatível com OpenAI." />
+  <LinkCard title="Cohere Transcribe" href="/self-hosting/local-endpoints/speech-to-text/cohere-transcribe/"
+    description="Transcrição rápida em 14 idiomas com o Cohere Transcribe 2 Nano, servido pelo vLLM em uma GPU NVIDIA." />
 </CardGrid>
 
 ## Fluxo de configuração
 
-1. Inicie um servidor STT a partir dos guias do mecanismo acima.
-2. Em `/providers`, escolha `+ Adicionar Novo Endpoint Personalizado` (ou `Add New Custom Endpoint`) e selecione `openai-compatible-transcription` (transcrição compatível com OpenAI).
+1. Inicie um servidor STT a partir dos guias de motor acima.
+2. Em `/providers`, escolha `+ Adicionar Novo Endpoint Personalizado` e selecione `openai-compatible-transcription` (transcrição compatível com OpenAI).
 3. Selecione o endpoint salvo e use o menu suspenso do modelo para adicionar o código do modelo relatado pelo servidor.
 4. Abra `/config` > `Modelos` > `Trocar Modelos` para selecionar e ativar o endpoint registrado.
 

@@ -3,6 +3,7 @@ import { Collection, type Attachment, type Message } from "discord.js";
 import type { TranscriptionModelRow } from "@/types/db/schema";
 import { transcribeAudioBuffer, transcribeMessageAudioAttachment } from "@/utils/audio/audioAttachmentTranscription";
 import * as ffmpegConvert from "@/utils/audio/ffmpegConvert";
+import { statRepository } from "@/utils/db/repositories/StatRepository";
 import { log } from "@/utils/misc/logger";
 import * as speechEndpointResolver from "@/utils/provider/speechEndpointResolver";
 import type { TranscriptionTarget } from "@/utils/provider/speechEndpointResolver";
@@ -137,6 +138,44 @@ describe("Hosted transcription", () => {
       model: "gemini-3.5-transcribe",
       input: [{ type: "audio", data: MP3.toString("base64"), mime_type: "audio/mp3" }],
     });
+  });
+
+  it("counts each answered request once under its surface and model", async () => {
+    const stats = spyOn(statRepository, "recordStat").mockImplementation(() => undefined);
+    spies.push(
+      stats,
+      spyOn(speechEndpointResolver, "resolveTranscriptionTargets").mockResolvedValue([
+        hostedTarget("openrouter", "openai/whisper-large-v3-turbo", "personal"),
+        hostedTarget("google", "gemini-3.5-transcribe", "server"),
+      ]),
+    );
+    respond = (url) =>
+      url.startsWith("https://openrouter.ai")
+        ? Response.json({ error: { message: "upstream unavailable" } }, { status: 503 })
+        : Response.json({
+            status: "completed",
+            steps: [{ type: "model_output", content: [{ type: "text", text: "server transcript" }] }],
+          });
+    await transcribeMessageAudioAttachment(audioMessage(), SERVER_ID, USER_ID);
+    respond = () => Response.json({ text: "  " });
+    await transcribeAudioBuffer({
+      serverId: SERVER_ID,
+      userId: USER_ID,
+      filename: "voice-turn.wav",
+      mimeType: "audio/wav",
+      audioBuffer: Buffer.from("voice-clip"),
+      targets: [hostedTarget("openrouter", "openai/whisper-large-v3-turbo", "personal")],
+    });
+
+    expect(stats.mock.calls.flatMap(([input]) => (input.metric === "speech_transcribed" ? [input] : []))).toEqual([
+      { serverId: SERVER_ID, userId: USER_ID, metric: "speech_transcribed", metricKey: "text:gemini-3.5-transcribe" },
+      {
+        serverId: SERVER_ID,
+        userId: USER_ID,
+        metric: "speech_transcribed",
+        metricKey: "voice_call:openai/whisper-large-v3-turbo",
+      },
+    ]);
   });
 
   it("treats an empty transcript as final instead of retrying the server model", async () => {

@@ -76,7 +76,8 @@ the appropriate prompt style.
 
 ## Setup and providers
 
-Enable image generation under `/config` > `Permissions`. Open `Models` > `Switch Models` >
+Turn on `Image Generation` under
+`/config` > `Plugins` > `Available Tools`. Open `Models` > `Switch Models` >
 `Change Usable Image Models` in `/config` or `/personal config` and check the models TomoriBot can
 choose from. She uses each model's purpose and supported features to pick one for your request.
 See [Choosing image models](/features/setup-administration/providers-and-models/#choosing-image-models)

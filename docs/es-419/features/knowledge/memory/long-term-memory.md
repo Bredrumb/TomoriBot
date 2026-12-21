@@ -38,7 +38,7 @@ Puedes guardar memorias tú mismo o TomoriBot puede decidir guardarlas durante u
 Después de una llamada, TomoriBot busca hechos y preferencias duraderos que se hayan expresado. Trata las preguntas casuales, los resultados de búsquedas y los recordatorios únicos como contexto de conversación. Se aplican las mismas reglas de privacidad y límites. Solo confirma los guardados en el canal de registros si existe y la privacidad de los canales de la llamada lo permite.
 
 Si quieres que guarde algo, pídele que lo recuerde o agrégalo tú mismo. Los administradores del servidor
-pueden desactivar el guardado automático en `/config` > `Permisos`.
+pueden desactivar el guardado automático apagando `Autoaprendizaje` en `/config` > `Plugins` > `Herramientas disponibles`.
 
 Usa `{@userId}` en una memoria personal o del servidor para referirte a alguien por el apodo que la persona activa
 usa para esa persona. TomoriBot completa el nombre cuando recuerda la memoria.

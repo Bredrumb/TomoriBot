@@ -5,9 +5,9 @@ sidebar:
 aiGenerated: true
 ---
 
-Utilice su instancia [KoboldCPP](https://github.com/LostRuins/koboldcpp) existente para transcribir archivos adjuntos de audio y mensajes de voz en TomoriBot.
+Usa tu instancia de [KoboldCPP](https://github.com/LostRuins/koboldcpp) existente para transcribir archivos adjuntos de audio y mensajes de voz en TomoriBot.
 
-KoboldCPP incluye conversión de voz a texto basada en Whisper. TomoriBot se conecta a KoboldCPP utilizando su punto final de transcripción de audio compatible con OpenAI (`POST /v1/audio/transcriptions`).
+KoboldCPP incluye conversión de voz a texto basada en Whisper. TomoriBot se conecta a KoboldCPP utilizando su punto de conexión de transcripción de audio compatible con OpenAI (`POST /v1/audio/transcriptions`).
 
 ## Configuración
 
@@ -31,4 +31,4 @@ Usa `/providers` para el registro del endpoint y la configuración del modelo. L
 
 ## Usar transcripciones
 
-Después del registro, TomoriBot transcribe los archivos adjuntos de audio en segundo plano y agrega el texto al contexto del chat. Utilice `/config` > Comportamiento > Comportamiento de avisos solo si también desea que las transcripciones se publiquen de manera visible en el chat.
+Después del registro, TomoriBot transcribe los archivos adjuntos de audio en segundo plano y agrega el texto al contexto del chat. Usa `/config` > `Comportamiento` > `Comportamiento de avisos` solo si también quieres que las transcripciones se publiquen de manera visible en el chat.

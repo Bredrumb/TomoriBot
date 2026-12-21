@@ -28,7 +28,7 @@ Para um bot remoto, coloque o Breeze atrás de um proxy reverso autenticado. O s
 1. Em `/providers` ou `/personal providers`, escolha `Adicionar Novo Endpoint Personalizado`. Insira a URL raiz do servidor e escolha `Breeze TTS 2 (C++)` em `Compatibilidade de API`.
 2. Nessa conexão, adicione um modelo de `Fala`. Deixe `Modo de Fonte de Voz` em `Automático` para usar clonagem e design de voz, ou escolha um único modo para reservar o outro para outro mecanismo.
 
-Para um registro do servidor, adicionar o modelo de fala ativa os modos suportados por ele. Troque de mecanismo em `/config` > `Modelos` > `Trocar Modelos`. Atribua uma amostra ou uma descrição de voz em `Persona` > `Voz` para respostas automáticas por voz.
+Para um registro do servidor, adicionar o modelo de fala ativa os modos suportados por ele. Troque de motor em `/config` > `Modelos` > `Trocar Modelos`. Atribua uma amostra ou uma descrição de voz em `Persona` > `Voz` para respostas automáticas por voz.
 
 Para uma chamada, atribua a amostra ou a descrição à persona principal e siga a [configuração do chat de voz](/features/capabilities/voice-chat/setup/). O Breeze transmite áudio à medida que gera a fala nas chamadas nos modos Padrão e Mínimo.
 

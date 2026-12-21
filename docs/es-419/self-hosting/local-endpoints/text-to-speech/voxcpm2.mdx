@@ -57,7 +57,7 @@ El instalador de PowerShell se ejecuta de forma nativa (no se requiere WSL) e in
 .\servers\tts\voxcpm2\.venv\Scripts\python.exe servers\tts\voxcpm2\server.py
 ```
 
-En una máquina exclusivamente con CPU sin GPU NVIDIA, añade `-Cpu`:
+En una máquina exclusivamente con CPU sin GPU NVIDIA, agrega `-Cpu`:
 
 ```powershell
 .\servers\tts\voxcpm2\install-voxcpm2.ps1 -Cpu
@@ -145,7 +145,7 @@ Para una persona que deba clonar a un hablante existente:
 
 1. Prepara un clip de referencia limpio con un solo hablante y poco o ningún fondo musical. En origen se considera práctico el rango de 5 a 30 segundos.
 2. Abre `/config` en Modelos > Parámetros y voces TTS y sube el clip.
-3. Añade la transcripción exacta del clip de referencia cuando esté disponible. VoxCPM2 la utiliza para Ultimate Cloning y logra reproducir con mayor fidelidad el ritmo, emoción y estilo de referencia.
+3. Agrega la transcripción exacta del clip de referencia cuando esté disponible. VoxCPM2 la utiliza para Ultimate Cloning y logra reproducir con mayor fidelidad el ritmo, emoción y estilo de referencia.
 4. Abre `/config` en Persona > Voz, elige la persona y asigna la muestra guardada.
 
 Si no se guarda ninguna transcripción, VoxCPM2 realiza la clonación normal por audio de referencia.

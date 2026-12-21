@@ -4,7 +4,7 @@ sidebar:
   order: 3
 ---
 
-TomoriBot có thể trò chuyện trong kênh thoại máy chủ, gửi tin nhắn thoại và phiên âm tệp âm thanh. Chuyển văn bản thành giọng nói (TTS) cho persona giọng nói; chuyển lời nói thành văn bản (STT) biến âm thanh của bạn thành lời để persona trả lời.
+TomoriBot có thể trò chuyện trong kênh thoại máy chủ, gửi tin nhắn thoại và phiên âm tệp âm thanh. Chuyển văn bản thành giọng nói (TTS) cho persona giọng nói; chuyển giọng nói thành văn bản (STT) biến âm thanh của bạn thành lời để persona trả lời.
 
 ## Trò chuyện trong kênh thoại
 <!-- anchor: talk-in-a-voice-channel -->
@@ -155,7 +155,7 @@ Nếu máy chủ hỗ trợ điều khiển tâm trạng, nhập một lựa ch�
 
 Trên các phiên bản self-hosting, bạn có thể chạy máy chủ sao chép giọng nói cục bộ. Quy trình làm việc: khởi động máy chủ, đăng ký kết nối và model của nó trong `/providers`, chọn nó trong `/providers`, rồi chọn **+ Thêm mẫu giọng** trong danh sách giọng dưới `/config` > `Persona` > `Giọng nói` để tải lên mẫu tham chiếu và gán cho persona đó trong một bước, hoặc quản lý toàn bộ thư viện dưới `/config` > `Model` > `Tham số & Giọng đọc TTS`. Mọi định dạng âm thanh đều được chấp nhận (tự động chuyển đổi sang WAV đơn âm); các clip dài 10 đến 20 giây không có nhạc nền là hiệu quả nhất.
 
-Mỗi động cơ có hướng dẫn thiết lập riêng:
+Mỗi engine có hướng dẫn thiết lập riêng:
 
 - [Chatterbox-Turbo/Nano](/vi/self-hosting/local-endpoints/text-to-speech/chatterbox/): nhân bản giọng nói tiếng Anh nhanh chóng với các thẻ cảm xúc như `[laugh]`.
 - [Qwen3-TTS](/vi/self-hosting/local-endpoints/text-to-speech/qwen3tts/): đa ngôn ngữ (10 ngôn ngữ) cộng với chế độ VoiceDesign ngôn ngữ tự nhiên.

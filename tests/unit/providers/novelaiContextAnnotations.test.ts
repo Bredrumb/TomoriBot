@@ -87,16 +87,21 @@ describe("NovelAI conversation annotations", () => {
 
   it("preserves localized gesture descriptions as actions and omits administrative notices", async () => {
     const cases = collectCaseFailures();
+    const gestures: SimplifiedMessageForContext[] = [];
+    const actors = new Map<string, string>();
     for (const locale of RUNTIME_LOCALES) {
       for (const [type, actionKey] of [
         ["reward", "hug"],
         ["punish", "bonk"],
       ] as const) {
+        const label = `${locale}:${actionKey}`;
+        const actorLabel = `Bau${String(gestures.length).padStart(2, "0")}`;
+        actors.set(label, actorLabel);
         const embed = buildConditioningInteractionEmbed({
           locale,
           type,
           actionKey,
-          actorLabel: "Bau",
+          actorLabel,
           targetName: "Juno",
           reasonText: "being kind",
           footerKey: null,
@@ -109,34 +114,22 @@ describe("NovelAI conversation annotations", () => {
           selfDebugEnabled: false,
           tomoriNickname: "Juno",
         });
-        const items = await history([
-          {
-            id: "gesture",
-            authorId: "system-embed",
-            authorName: "System",
-            authorType: "user",
-            content: result.content,
-            completionContent: result.completionContent,
-            completionSpeaker: false,
-            imageAttachments: [],
-            videoAttachments: [],
-          },
-        ]);
-        cases.check(`${locale}:${actionKey}`, () => {
+        gestures.push({
+          id: label,
+          authorId: "system-embed",
+          authorName: "System",
+          authorType: "user",
+          content: result.content,
+          completionContent: result.completionContent,
+          completionSpeaker: false,
+          imageAttachments: [],
+          videoAttachments: [],
+        });
+        cases.check(label, () => {
           expect(result.content).toStartWith("[System:");
           expect(result.completionContent).toStartWith("_");
-          expect(result.completionContent).toContain("Bau");
+          expect(result.completionContent).toContain(actorLabel);
           expect(result.completionContent).toContain("Juno");
-          for (const model of ["glm-4-6", "xialong-v1", "kayra-v1", "llama-3-erato-v1"]) {
-            const prepared = fitNovelAIPrompt({
-              contextItems: items,
-              tomoriState: createPersona({ persona_nickname: "Juno" }),
-              profile: getNovelAIProfile(model),
-              window: 4096,
-            });
-            expect(prepared.prompt).not.toContain("System:");
-            expect(prepared.prompt).toContain("Bau");
-          }
         });
       }
       cases.check(`${locale}:admin`, () => {
@@ -158,6 +151,19 @@ describe("NovelAI conversation annotations", () => {
         expect(result.processedSystemEmbed).toBe(true);
         expect(result.completionContent).toBe("");
       });
+    }
+    const items = await history(gestures);
+    for (const model of ["glm-4-6", "xialong-v1", "kayra-v1", "llama-3-erato-v1"]) {
+      const { prompt } = fitNovelAIPrompt({
+        contextItems: items,
+        tomoriState: createPersona({ persona_nickname: "Juno" }),
+        profile: getNovelAIProfile(model),
+        window: 4096,
+      });
+      cases.check(model, () => expect(prompt).not.toContain("System:"));
+      for (const [label, actor] of actors) {
+        cases.check(`${model}:${label}`, () => expect(prompt).toContain(actor));
+      }
     }
     cases.expectNoFailures();
   });

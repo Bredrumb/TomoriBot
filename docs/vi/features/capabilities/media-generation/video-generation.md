@@ -14,4 +14,4 @@ Video lớn hơn 25 MB không thể đăng. Nếu video vượt giới hạn, h�
 
 ## Thiết lập và nhà cung cấp
 
-Chọn model video trong `/config` > `Model` > `Chuyển đổi model` và bật tạo video trong `/config` > `Quyền hạn`. Google, OpenRouter và Z.ai hỗ trợ tạo video; xem [Nhà cung cấp và model](/features/setup-administration/providers-and-models/#supported-providers). Để tạo video cục bộ, xem [Thiết lập ComfyUI](/self-hosting/local-endpoints/setup-comfyui/).
+Chọn model video trong `/config` > `Model` > `Chuyển đổi model` và bật `Tạo video` trong `/config` > `Plugin` > `Công cụ khả dụng`. Google, OpenRouter và Z.ai hỗ trợ tạo video; xem [Nhà cung cấp và model](/features/setup-administration/providers-and-models/#supported-providers). Để tạo video cục bộ, xem [Thiết lập ComfyUI](/self-hosting/local-endpoints/setup-comfyui/).

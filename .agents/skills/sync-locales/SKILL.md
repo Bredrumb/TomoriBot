@@ -79,7 +79,8 @@ English file layout, so a key lives at the same path in every tree.
   bot shows (`Finish Setup`, `Add MCP`) holds that locale's UI text, copied from the value of the same
   key in `src/locales/<locale>/`, never your own translation and never the English with a gloss.
   Search the English file for the label to find its key. Discord's own labels (`Manage Server`) use
-  the Discord client's wording in that language.
+  the Discord client's wording in that language. When the English names a menu path that has no
+  matching key, the English page is wrong: report it instead of translating it.
 
 ## Shared rules
 
@@ -90,6 +91,11 @@ or pages already use for it.
 
 Keep these byte-for-byte: placeholders (`{user_nickname}`), slash commands, option names, code,
 external URLs, environment variable names, product names, and Discord markers (`-# `, `> `, fenced blocks).
+Product names include brands, protocols, and tools such as Gemini, Anthropic, Claude Code, DeepSeek,
+Google Cloud, Matrix, whisper.cpp, and Node.js, plus repository paths such as `servers/stt`. Machine
+translation has rendered each of these as an ordinary word, so compare every capitalized name and
+path with the English after drafting. Each glossary's "Machine-translation traps" table lists wrong
+renderings that already shipped; never reintroduce one.
 Use the docs link rules above for links to TomoriBot documentation.
 
 Locale prose follows the repository dash rule. In `ja`, use `：`, `。`, and `（）` instead of dashes;

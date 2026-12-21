@@ -59,12 +59,12 @@ Hai phạm vi có sẵn:
 ### Cài đặt
 
 1. Chạy `/personal providers` để lưu nhà cung cấp (khóa API của bạn được mã hóa). Việc lưu nhà cung cấp sẽ cho phép ghi đè văn bản cá nhân của bạn ngay lập tức bằng model mặc định của nhà cung cấp đó.
-2. Chạy `/personal config` > `Model` > Chuyển model để chọn một model khác để ghi đè văn bản cá nhân của bạn.
-3. Quay lại `/personal providers` bất cứ khi nào bạn cần cập nhật thông tin xác thực, quản lý điểm cuối tùy chỉnh hoặc thêm đăng ký model tùy chỉnh.
+2. Chạy `/personal config` > `Model` > `Chuyển đổi model` để chọn một model khác để ghi đè văn bản cá nhân của bạn.
+3. Quay lại `/personal providers` bất cứ khi nào bạn cần cập nhật thông tin xác thực, quản lý endpoint tùy chỉnh hoặc thêm đăng ký model tùy chỉnh.
 
 Việc chuyển một khả năng từ mặc định của máy chủ sang tùy chỉnh cá nhân sẽ hiển thị lời nhắc xác nhận trước khi lưu. Cập nhật thông tin xác thực cho nhà cung cấp mà bạn đã sử dụng sẽ bỏ qua xác nhận.
 
-Thuộc tính nhật ký suy nghĩ lần lượt sử dụng khóa cá nhân của bạn cho bạn. Bạn có thể điều chỉnh các thông số model cá nhân của mình (nhiệt độ, top-p, giới hạn mã thông báo) trong `/personal config` > `Model` > Bộ lấy mẫu & Thông số. Để đăng ký điểm cuối tùy chỉnh riêng tư, hãy xem [Điểm cuối tùy chỉnh](/vi/features/setup-administration/providers-and-models/#custom-endpoints).
+Thuộc tính nhật ký suy nghĩ lần lượt sử dụng khóa cá nhân của bạn cho bạn. Bạn có thể điều chỉnh các thông số model cá nhân của mình (nhiệt độ, top-p, giới hạn mã thông báo) trong `/personal config` > `Model` > Bộ lấy mẫu & Thông số. Để đăng ký endpoint tùy chỉnh riêng tư, hãy xem [Endpoint tùy chỉnh](/vi/features/setup-administration/providers-and-models/#custom-endpoints).
 
 ### Xử lý lỗi và dự phòng
 

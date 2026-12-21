@@ -41,7 +41,8 @@ Identity & Personality. When the User Info Updates capability is enabled, person
 update your profile details when requested during conversation.
 
 Restrictive privacy levels prevent automatic additions and edits, but you can still clear existing
-data. Server managers control this feature with `User Info Updates` under `/config` > `Permissions`.
+data. Server managers control this feature with `Automatic User Info Updates` under
+`/config` > `Plugins` > `Available Tools`.
 
 ## Your own providers
 <!-- anchor: your-own-providers -->

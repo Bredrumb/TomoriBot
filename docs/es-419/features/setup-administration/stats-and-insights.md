@@ -38,4 +38,4 @@ Las tarjetas usan datos de `Desde el principio` salvo que elijas un periodo. Eli
 
 Los usuarios con su nivel de privacidad establecido en `Completo` en `/personal config` no pueden generar tarjetas de estadísticas personales.
 
-Para obtener detalles sobre cómo se componen y representan las tarjetas, consulte el [subsistema de infografía de estadísticas](/en/architecture/subsystems/stats-infographic/).
+Para obtener detalles sobre cómo se componen y representan las tarjetas, consulta el [subsistema de infografía de estadísticas](/en/architecture/subsystems/stats-infographic/).

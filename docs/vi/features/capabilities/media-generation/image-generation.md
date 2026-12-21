@@ -24,7 +24,7 @@ tùy chọn này chọn model tạo ảnh trong khi model lập kế hoạch pro
 Đặt `nsfw` thành `true` để ẩn hình ảnh đã tạo sau spoiler Discord, trong cả hai chế độ. Điều này chỉ
 thay đổi cách Discord hiển thị ảnh; nó không thay đổi việc tạo ảnh hay bộ lọc nội dung của nhà cung cấp.
 
-Chế độ chỉnh sửa nào khả dụng tùy thuộc vào chương trình phụ trợ đang hoạt động. Tính năng chuyển văn bản thành hình ảnh và hình ảnh thành hình ảnh hoạt động trên các nhà cung cấp đám mây (Google, Vertex, OpenRouter). Inpainting và outpainting được hỗ trợ bởi các điểm cuối tùy chỉnh [ComfyUI](/vi/self-hosting/local-endpoints/setup-comfyui/) cục bộ và phụ thuộc vào khả năng được khai báo của điểm cuối đó. Các chế độ mà thiết lập của bạn không hỗ trợ sẽ tự động bị ẩn khỏi model.
+Chế độ chỉnh sửa nào khả dụng tùy thuộc vào chương trình phụ trợ đang hoạt động. Tính năng chuyển văn bản thành hình ảnh và hình ảnh thành hình ảnh hoạt động trên các nhà cung cấp đám mây (Google, Vertex, OpenRouter). Inpainting và outpainting được hỗ trợ bởi các endpoint tùy chỉnh [ComfyUI](/vi/self-hosting/local-endpoints/setup-comfyui/) cục bộ và phụ thuộc vào khả năng được khai báo của endpoint đó. Các chế độ mà thiết lập của bạn không hỗ trợ sẽ tự động bị ẩn khỏi model.
 
 Khi cô ấy tạo một hình ảnh, cô ấy kết hợp các thẻ xuất hiện của cá nhân bạn với các thẻ tích cực và tiêu cực trên toàn máy chủ (nếu được hỗ trợ). Kết quả xuất hiện dưới dạng thư viện phương tiện Discord với các chi tiết về thế hệ, bao gồm mọi người dùng hoặc cá tính được tham chiếu.
 
@@ -64,8 +64,8 @@ Mình sẽ tra cứu thẻ đáng tin cậy hơn với preset chỉ dẫn hệ t
 
 ## Thiết lập
 
-1. Định cấu hình model hình ảnh với `/config` > `Model` > Chuyển model.
-2. Bật tạo hình ảnh trong `/config` > `Quyền hạn` (`imagegen_enabled`).
+1. Định cấu hình model hình ảnh với `/config` > `Model` > `Chuyển đổi model`.
+2. Bật `Tạo hình ảnh` trong `/config` > `Plugin` > `Công cụ khả dụng`.
 3. Hỏi cô ấy trong phần trò chuyện hoặc chạy `/generate image`.
 
 ## Hỗ trợ nhà cung cấp

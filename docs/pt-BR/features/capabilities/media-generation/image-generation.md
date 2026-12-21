@@ -62,8 +62,8 @@ Ela busca tags de forma mais confiável com a predefinição de prompt do sistem
 
 ## Configuração
 
-1. Configure um modelo de imagem com `/config` > `Modelos` > Switch Models.
-2. Habilite a geração de imagem em `/config` > `Permissões` (`imagegen_enabled`).
+1. Configure um modelo de imagem com `/config` > `Modelos` > `Trocar Modelos`.
+2. Ative `Geração de Imagens` em `/config` > `Plugins` > `Ferramentas Disponíveis`.
 3. Pergunte a ela no chat ou execute `/generate image`.
 
 ## Suporte de Provedores

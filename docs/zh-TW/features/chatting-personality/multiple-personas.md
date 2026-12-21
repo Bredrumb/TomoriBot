@@ -17,7 +17,7 @@ TomoriBot的名稱、頭像、性格、說話風格與行為都保存在人格�
 ## 建立人格
 
 - `/persona create`：從頭開始建立自訂人格。
-- `/persona generate`：讓人工智慧根據提示和影像產生人格（需要支援結構化輸出的供應商）。你也可以提供現有的TomoriBot預設集集或SillyTavern角色卡（請參閱[SillyTavern支援](/zh-TW/features/integrations/sillytavern-support/)）。
+- `/persona generate`：讓人工智慧根據提示和影像產生人格（需要支援結構化輸出的供應商）。你也可以提供現有的TomoriBot預設集或SillyTavern角色卡（請參閱[SillyTavern支援](/zh-TW/features/integrations/sillytavern-support/)）。
 - `/persona default`：切換到內建預設角色之一。
 - `/persona export`和`/persona import`：備份或共用人格檔案。匯入時可以新增alter人格，並設定其觸發詞與網路鉤子頭像。
 - `/persona remove`：刪除alter人格。
@@ -84,20 +84,20 @@ alter人格讓多個角色在同一個伺服器中共存：
 ## 立繪（表情頭像）
 <!-- anchor: sprites-emotion-avatars -->
 
-精靈是人格在對話期間切換的替代化身，以反映情緒（例如`happy`、`mad`或`embarrassed`）。
+立繪是人格在對話期間切換的替代化身，以反映情緒（例如`happy`、`mad`或`embarrassed`）。
 
-回覆時，她會選擇符合她情緒的精靈。要使用其中一個，她以`PersonaName (label):`開始回覆行，然後Discord傳遞帶有匹配精靈頭像的訊息。如果沒有合適的精靈，她會用預設頭像回覆。
+回覆時，她會選擇符合她情緒的立繪。要使用其中一個，她以`PersonaName (label):`開始回覆行，然後Discord傳遞帶有匹配立繪頭像的訊息。如果沒有合適的立繪，她會用預設頭像回覆。
 
 在`/config` > `人格` > Sprites中管理sprites（需要管理伺服器）：
 
 - **新增或取代**：選擇人格，提供標籤，上傳圖像（PNG、JPG或GIF），並可選擇撰寫描述何時顯示它的使用說明。
-- **編輯**：更新現有精靈的標籤、圖像或說明。
-- **刪除**：刪除不再需要的精靈。
-- **匯出和匯入**：將人格的完整精靈包共用或備份為檔案。
+- **編輯**：更新現有立繪的標籤、圖像或說明。
+- **刪除**：刪除不再需要的立繪。
+- **匯出和匯入**：將人格的完整立繪包共用或備份為檔案。
 
 `儲存為身分`切換將訊息作者顯示為Discord中的`Label (Persona)`，這對於具有多種形式的字元非常有用。
 
-替換預設人格的頭像會清除其內建精靈，因為它們描繪的是原始人格。你自己添加的精靈保持不變。運行`/persona default`會恢復內建精靈。
+替換預設人格的頭像會清除其內建立繪，因為它們描繪的是原始人格。你自己新增的立繪保持不變。運行`/persona default`會恢復內建立繪。
 
 ## 各頻道的人格選擇
 

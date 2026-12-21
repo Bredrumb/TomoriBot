@@ -34,6 +34,7 @@ import {
   buildWhitelistRoleAddModalFieldId,
   MODERATION_ROUTE_NAMESPACE,
   MODERATION_ROUTE_VERSION,
+  PERSONA_WHITELIST_CHANNEL_TYPES,
   parseModerationPanelRoute,
   parseWhitelistPage,
   MODERATION_CATEGORIES,
@@ -2002,7 +2003,7 @@ export function createModerationInteractionRoute(
           scope.readStatus !== "fresh" ||
           !scope.whitelist.personaNames.has(personaId) ||
           channels.length === 0 ||
-          channels.some((channel) => !channel || channel.type !== ChannelType.GuildText)
+          channels.some((channel) => !channel || !PERSONA_WHITELIST_CHANNEL_TYPES.includes(channel.type))
         ) {
           await interaction.editReply(
             terminalPayload(route.locale, scope ? "commands.moderation.unavailable" : "commands.moderation.not_setup"),

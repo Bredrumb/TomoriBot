@@ -53,13 +53,26 @@ export default {
       bot_caption_permissions:
         "Give me Manage Webhooks or turn off Speech Transcripts in `/config` > Behavior > Notice Behavior.",
       room_full: `This channel is full. Free a spot or raise its User Limit.`,
-      room_privacy: `Everyone in this channel must allow voice input.`,
-      caller_privacy: "Allow voice input in `/personal config` > Privacy.",
+      room_privacy: "Everyone in the call needs a privacy level of None or Partial in `/personal config` > Privacy.",
+      caller_privacy:
+        "Your privacy level is Full. To use Voice Chat, choose Partial or None in `/personal config` > Privacy.",
       persona_missing: "Set up the main persona in `/config`.",
       permission_disabled:
         "Ask a server manager to enable Voice Message and Voice Chat in `/config` > Plugins > Available Tools.",
-      room_restricted: "Use a voice channel that allows chat triggers. Moderators can check access in `/moderation`.",
-      persona_restricted: `Ask a moderator to check persona access for this channel.`,
+      room_restricted: "I can't join this voice channel. Ask a server manager to check your access.",
+      access_unavailable: "I couldn't check your server access. Try `/voice join` again in a moment.",
+      channel_restricted:
+        "Ask a server manager to allow this voice channel in `/config` > Behavior > Trigger Access > Channels.",
+      role_restricted:
+        "You need one of the roles listed in `/config` > Behavior > Trigger Access > Roles. Ask a server manager for access.",
+      channel_and_role_restricted:
+        "Ask a server manager to allow this voice channel and one of your roles in `/config` > Behavior > Trigger Access.",
+      persona_restricted:
+        "Ask a server manager to add this voice channel to the main persona's list in `/config` > Behavior > Trigger Access > Personas.",
+      caller_blacklisted:
+        "You're on this server's blacklist. Ask a server manager to review your entry in `/moderation` > User Blacklist > Server Blacklist.",
+      persona_blocked:
+        "A mute or block prevents you from calling the main persona. Ask a server manager to check `/moderation` > User Blacklist > Persona User Blocks.",
       text_model:
         "Select a reply model in `/config` > Models > Switch Models or `/personal config` > Models. Check for an override in `/config` > Persona > Overrides.",
       text_key:
@@ -75,7 +88,7 @@ export default {
       text_endpoint: "Check that I can reach the reply endpoint in `/providers` or `/personal providers`.",
       stt_endpoint: "Check that I can reach the Speech to Text endpoint in `/providers`.",
       speech_endpoint: "Check that I can reach the speech endpoint in `/providers`.",
-      caller_cooldown: `Try again after the server's chat cooldown.`,
+      caller_cooldown: "The server's chat cooldown is active. Try again in {seconds}s.",
       text_spend: `Check the reply provider's spending limit or the server's text quota.`,
       speech_spend: `Check the speech provider's budget and credentials.`,
       text_warm_failed: `Check the reply model and its provider credentials.`,
@@ -287,6 +300,8 @@ export default {
       submitted_description: `Replies play aloud in the call.`,
     },
     turn: {
+      cooldown_title: "Voice Chat Cooldown",
+      cooldown: "I skipped that turn because of the server's chat cooldown. Try again {retry}.",
       unavailable_title: `Voice Turn Unavailable`,
       live_ended_title: "Gemini Live Call Ended",
       live_quota: "Gemini Live reached a quota or rate limit. Run `/voice join mode:live` when quota is available.",

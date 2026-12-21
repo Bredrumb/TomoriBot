@@ -25,10 +25,10 @@ import {
 import { Readable } from "node:stream";
 import { getOwnerWorkSignal, hasShardLeaseOwnership } from "@/utils/cluster/shardLeases";
 import { userRepository } from "@/utils/db/repositories/UserRepository";
+import type { ActiveCooldown } from "@/utils/db/repositories/CooldownRepository";
 import { personaRepository } from "@/utils/db/repositories/PersonaRepository";
 import { voicePrivacyRooms } from "@/utils/voice/voicePrivacyGuard";
 import { getCachedWhitelistStatus } from "@/utils/cache/channelWhitelistCache";
-import { isAutochatOverrideChannel } from "@/utils/chat/triggerProcessor";
 import { resolveBotSendBlock } from "@/utils/discord/botSendBlock";
 import { getShardTopology } from "@/utils/discord/shardOwnership";
 import { isDraining } from "@/utils/misc/shutdownState";
@@ -68,7 +68,13 @@ export interface VoiceTextSource {
   outcome: PromiseWithResolvers<VoiceTextOutcome>;
 }
 
-export type VoiceTurn = { userId: string; transcript: string; durationMs: 0; textSource?: VoiceTextSource };
+export type VoiceTurn = {
+  userId: string;
+  transcript: string;
+  durationMs: 0;
+  textSource?: VoiceTextSource;
+  onCooldown?: (cooldown: ActiveCooldown) => void;
+};
 export type QueuedVoiceTurn = VoiceTurn & { queuedAt: number };
 
 interface VoiceRoom {
@@ -106,7 +112,7 @@ export interface VoiceSession {
     speakerId: string;
     refresh(): Promise<boolean>;
     packet(frame: Buffer): void;
-    say(text: string): Promise<boolean>;
+    say(text: string): Promise<boolean | ActiveCooldown>;
   };
   onTurn?: (turn: VoiceTurn) => Promise<void>;
   onRelay?: (request: VoiceRelayRequest) => Promise<VoiceRelayOutcome>;
@@ -864,10 +870,7 @@ async function activateEligibleVoiceRoom(
     ) {
       const access = await getCachedWhitelistStatus(session.guildId, channel.id);
       if (epoch.controller.signal.aborted) return false;
-      if (
-        (access.isTriggerAllowed || isAutochatOverrideChannel(main.config, channel.id)) &&
-        isPersonaAllowedForTrigger(access, null, main.persona_id)
-      ) {
+      if (access.isTriggerAllowed && isPersonaAllowedForTrigger(access, null, main.persona_id)) {
         return await activateVoiceRoom(
           session,
           channel,

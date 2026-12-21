@@ -11,15 +11,17 @@ import { CardGrid, LinkCard } from "@astrojs/starlight/components";
 
 使用本機語音轉文字引擎轉錄音訊附件及麥克風輸入。
 
-## 可用發動機
+## 可用引擎
 
 <CardGrid>
   <LinkCard title="WhisperX" href="/zh-TW/self-hosting/local-endpoints/speech-to-text/whisperx/"
     description="使用servers/stt下的參考WhisperX伺服器進行初學者友善的本地轉錄。" />
-  <LinkCard title="耳語.cpp" href="/zh-TW/self-hosting/local-endpoints/speech-to-text/whispercpp/"
-    description="當公開OpenAI相容的轉錄端點時，使用輕量級的tweet.cpp HTTP伺服器。" />
+  <LinkCard title="whisper.cpp" href="/zh-TW/self-hosting/local-endpoints/speech-to-text/whispercpp/"
+    description="當公開OpenAI相容的轉錄端點時，使用輕量級的whisper.cpp HTTP伺服器。" />
   <LinkCard title="KoboldCPP" href="/zh-TW/self-hosting/local-endpoints/speech-to-text/koboldcpp/"
     description="當你的建置公開與OpenAI相容的音訊轉錄時，請使用基於Whisper的KoboldCPP STT。" />
+  <LinkCard title="Cohere Transcribe" href="/self-hosting/local-endpoints/speech-to-text/cohere-transcribe/"
+    description="以Cohere Transcribe 2 Nano快速轉錄14種語言，在NVIDIA GPU上由vLLM提供服務。" />
 </CardGrid>
 
 ## 設定流程

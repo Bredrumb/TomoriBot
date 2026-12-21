@@ -150,7 +150,7 @@ export default {
     persona_channel_add_persona_label: `Persona`,
     persona_channel_add_persona_description: `Elige la persona a restringir.`,
     persona_channel_add_channel_label: `Canal`,
-    persona_channel_add_channel_description: `Elige hasta 25 canales de texto permitidos para esta persona.`,
+    persona_channel_add_channel_description: "Elige hasta 25 canales de texto o de voz para esta persona.",
     persona_channel_add_success: `Restricción de persona actualizada`,
     persona_channel_add_success_detail: `Se agregó {channel} a **{persona}**.`,
     persona_channel_add_success_count_detail: `Se agregaron {count} canales a **{persona}**.`,

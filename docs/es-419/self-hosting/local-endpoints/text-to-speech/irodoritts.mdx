@@ -86,7 +86,7 @@ El servidor lee el archivo `.env` en la raíz del repositorio o un `.env` local 
 
 ### Vía `.env` (persistente)
 
-Añade a tu archivo `.env` en la raíz de TomoriBot:
+Agrega a tu archivo `.env` en la raíz de TomoriBot:
 
 ```dotenv
 IRODORI_TTS_MODEL_ID="phasefield-audio/Irodori-TTS-v4.1-Anime"
@@ -236,7 +236,7 @@ IRODORI_COMPILE_MODE="cudagraphs"
 Qué esperar en NVIDIA `cu128`:
 
 - El servidor realiza un precalentamiento antes de reportarse listo. El primer inicio tarda entre 2 y 4 minutos; los inicios posteriores tardan entre 1 y 2 minutos porque los kernels compilados se guardan en caché en el disco. `bun run launch --irodoritts` espera hasta 5 minutos; en una GPU más lenta, aumenta ese límite con `TOMORI_TTS_STARTUP_TIMEOUT_MS` (en milisegundos).
-- La primera solicitud con una nueva longitud de oración o un nuevo clip de voz añade una fracción de segundo, una sola vez.
+- La primera solicitud con una nueva longitud de oración o un nuevo clip de voz agrega una fracción de segundo, una sola vez.
 - El uso de VRAM disminuye ligeramente.
 - El audio no es idéntico a nivel de bits al del modo predeterminado para la misma semilla. En las pruebas sonó equivalente, así que escucha algunas frases con tus propias voces antes de depender de él.
 

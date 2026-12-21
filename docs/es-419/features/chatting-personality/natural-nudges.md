@@ -77,7 +77,7 @@ Una persona puede tener intervenciones espontáneas que correspondan a su carác
 
 Abre `/config` > `Persona` > `Intervenciones`. `Intervenciones espontáneas` se ubica debajo de `Intereses`:
 
-- `Selecciona o añade una intervención espontánea...` añade una con `+ Añadir <categoría>` o edita una existente. Las cuatro categorías están disponibles, con los mismos campos que una intervención del servidor. Una persona admite hasta 20, independientemente de las 25 del servidor.
+- `Selecciona o agrega una intervención espontánea...` agrega una con `+ Añadir <categoría>` o edita una existente. Las cuatro categorías están disponibles, con los mismos campos que una intervención del servidor. Una persona admite hasta 20, independientemente de las 25 del servidor.
 - `Alternar disponibilidad...` activa o desactiva entradas individuales para esta persona.
 - `Eliminar intervenciones espontáneas` elimina las entradas que desmarques.
 - `Restaurar intervenciones del preajuste` aparece para una persona que sigue un preajuste oficial y tiene su propia copia de la lista.
@@ -148,7 +148,7 @@ Cada persona tiene su propia página de **Intervenciones** en `/config` > Person
 - **Intereses**: hasta 8 temas que a la persona le gusta plantear y sobre los que le gusta opinar, cada uno con una breve descripción y ejemplos (por ejemplo, **anime de mechas**: ficción sobre robots gigantes tripulados, como Gundam).
 - **Intervenciones espontáneas**: hasta 20 intervenciones que solo esta persona usa, descritas en [Intervenciones espontáneas de persona](#persona-idle-nudges).
 
-Los preajustes oficiales vienen con estos ajustes. `/persona generate` sugiere intereses para nuevas personas; `Generar intereses` añade nuevos a través de tu modelo de texto actual. Las exportaciones de personas en formato `Tarjeta de TomoriBot` o `JSON sin procesar`, así como los paquetes ZIP, incluyen los tres; `PNG compatible con SillyTavern` excluye los ajustes de intervenciones.
+Los preajustes oficiales vienen con estos ajustes. `/persona generate` sugiere intereses para nuevas personas; `Generar intereses` agrega nuevos a través de tu modelo de texto actual. Las exportaciones de personas en formato `Tarjeta de TomoriBot` o `JSON sin procesar`, así como los paquetes ZIP, incluyen los tres; `PNG compatible con SillyTavern` excluye los ajustes de intervenciones.
 
 ## Cuándo se activan las intervenciones
 
@@ -189,10 +189,10 @@ Para un Heat efectivo `H` de al menos 1, tu nivel de frecuencia proporciona los 
 
 | Frecuencia | Divisor espontáneo D | Límite diario espontáneo C | Multiplicador activo M |
 |---|---|---|---|
-| `Rare` | 175 | 1 | 2 |
-| `Gentle` | 25 | 2 | 1 |
+| `Rara` | 175 | 1 | 2 |
+| `Suave` | 25 | 2 | 1 |
 | `Normal` | 15 | 3 | 0.6 |
-| `Lively` | 8 | 6 | 0.35 |
+| `Animada` | 8 | 6 | 0.35 |
 
 Las intervenciones espontáneas estimadas por día `R` aumentan con el Heat hasta alcanzar el límite diario:
 
@@ -210,7 +210,7 @@ $$
 
 El objetivo de mensajes de una comprobación se elige al azar entre `max(1, round(15 × s))` y `max(1, round(40 × s))`, inclusive. El redondeo usa el mensaje entero más cercano, redondeando las mitades hacia arriba. Los hilos comparten el contador de su canal principal. Los enfriamientos y límites diarios siguen aplicándose, y el comprobador solo invita a una persona a hablar cuando la conversación coincide con un interés. Estas fórmulas controlan los tiempos; una comprobación puede no producir respuesta.
 
-Por ejemplo, con ambas frecuencias en `Gentle`:
+Por ejemplo, con ambas frecuencias en `Suave`:
 
 | Heat efectivo | Intervenciones espontáneas estimadas por semana | Mensajes humanos entre comprobaciones activas |
 |---|---|---|
@@ -221,7 +221,7 @@ Por ejemplo, con ambas frecuencias en `Gentle`:
 | 45 | Aprox. 12.6 | 8-20 |
 | 50 | Hasta 14 | 8-20 |
 
-Las comprobaciones activas alcanzan su intervalo más rápido con Heat 30. Las intervenciones espontáneas alcanzan sus límites diarios con Heat 50 para `Gentle`, 45 para `Normal` y 48 para `Lively`. `Rare` alcanza unas dos intervenciones espontáneas estimadas por semana con Heat 50, con a lo sumo una por día. Su estimación semanal es una guía de ritmo; los tiempos aleatorios y las verificaciones de idoneidad afectan la entrega real. Un Heat superior a 50 no añade velocidad de programación.
+Las comprobaciones activas alcanzan su intervalo más rápido con Heat 30. Las intervenciones espontáneas alcanzan sus límites diarios con Heat 50 para `Suave`, 45 para `Normal` y 48 para `Animada`. `Rara` alcanza unas dos intervenciones espontáneas estimadas por semana con Heat 50, con a lo sumo una por día. Su estimación semanal es una guía de ritmo; los tiempos aleatorios y las verificaciones de idoneidad afectan la entrega real. Un Heat superior a 50 no agrega velocidad de programación.
 
 ## Qué se almacena
 

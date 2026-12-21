@@ -2059,14 +2059,14 @@ describe("moderation bulk and persona modals", () => {
     }
   });
 
-  it("builds persona add with a persona String Select and native text-channel select", () => {
+  it("allows text and regular voice channels in the persona channel picker", () => {
     const modal = buildPersonaChannelAddModal("en-US", "nonce_persona", new Map([[7, "Mirri"]]));
     expect(modal.custom_id).toBe("moderation:v2:persona-channel-add-submit:en-US:nonce_persona");
     const serialized = JSON.stringify(modal);
     expect(serialized).toContain('"type":3');
     expect(serialized).toContain('"value":"7"');
     expect(serialized).toContain('"type":8');
-    expect(serialized).toContain(`"channel_types":[${ChannelType.GuildText}]`);
+    expect(serialized).toContain(`"channel_types":[${ChannelType.GuildText},${ChannelType.GuildVoice}]`);
   });
 });
 

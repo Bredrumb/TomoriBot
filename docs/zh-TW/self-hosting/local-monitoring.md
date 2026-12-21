@@ -5,7 +5,7 @@ sidebar:
 aiGenerated: true
 ---
 
-使用預先建置的Grafana儀表板監控本機TomoriBot實例，以追蹤記憶體使用量、快取大小、令牌消耗和命令流量。
+使用預先建置的Grafana儀表板監控本機TomoriBot實例，以追蹤記憶體使用量、快取大小、Token消耗和指令流量。
 
 在`.env`中加入Grafana密碼。Grafana的資料庫連線可以存取你的所有資料，所以沒有密碼時Compose會拒絕執行監控指令：
 
@@ -31,7 +31,7 @@ Grafana只接受來自執行Docker的那台電腦的連線。要從另一台電�
 
 ## 佈建好的儀表板
 
-TomoriBot概述儀表板自動加載，無需手動配置。其面板顯示進程記憶體、快取條目計數、每小時錯誤、模型的令牌使用情況、每小時活動、頂級命令、使用者區域設定、情緒雲以及活動預設和模型。
+TomoriBot概述儀表板自動載入，無需手動配置。其面板顯示處理程序記憶體、快取條目計數、每小時錯誤、模型的Token使用情況、每小時活動、熱門指令、使用者區域設定、情緒雲以及活動預設和模型。
 
 每個面板都會查詢所有安裝中存在的標準表，從而允許相同的儀表板佈局在本地和雲端環境中工作。
 
@@ -39,7 +39,7 @@ TomoriBot概述儀表板自動加載，無需手動配置。其面板顯示進�
 
 | 控制板 | 需求 |
 |---|---|
-| 進程記憶體、快取條目 | 每個`CACHE_METRICS_INTERVAL_MS`寫入`metric_samples`行。收集器僅在`RUN_ENV=production`時運行，因此開發實例此處不顯示任何資料。|
+| 處理程序記憶體、快取條目 | 每個`CACHE_METRICS_INTERVAL_MS`寫入`metric_samples`行。收集器僅在`RUN_ENV=production`時運行，因此開發實例此處不顯示任何資料。|
 | 按類型劃分的每小時錯誤數 | `ERROR_DB_LOGGING_ENABLED`（預設啟用）。事件期間的平線可能表示資料庫斷路器已打開，而不是錯誤已停止。|
 | 主機記憶體和交換層、主機壓力 (PSI) 和換入率 | Linux主機。這些內容為`/proc/meminfo`、`/proc/pressure/*`、`/proc/swaps`和`/sys/block/zram0`，因此它們在macOS和Windows上保持為空。zram系列需要配置zram交換設備；沒有zram的主機仍會報告一般記憶體和壓力指標。|
 

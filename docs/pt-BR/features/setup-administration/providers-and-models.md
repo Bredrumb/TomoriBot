@@ -126,7 +126,7 @@ Registros e credenciais de provedores permanecem fora das exportações e import
 ## Endpoints Personalizados
 <!-- anchor: custom-endpoints -->
 
-Endpoints personalizados permitem registrar serviços auto-hospedados ou apoiados por proxy (Ollama, LM Studio, LiteLLM, vLLM, ComfyUI, TTS/STT local) como pacotes de provedores rotulados.
+Endpoints personalizados permitem registrar serviços com hospedagem própria ou apoiados por proxy (Ollama, LM Studio, LiteLLM, vLLM, ComfyUI, TTS/STT local) como pacotes de provedores rotulados.
 
 - **Escopo do servidor**: abra `/providers` para registrar e editar os endpoints do servidor.
 - **Escopo pessoal**: abra `/personal providers` para catálogos de modelos pessoais (consulte [Personalização](/pt-BR/features/knowledge/personalization/#your-own-providers)). Endpoints personalizados de fala e transcrição estão disponíveis apenas no servidor.
@@ -137,12 +137,12 @@ Dê ao endpoint um nome que você reconheça nos menus e relatórios de voz. Por
 
 Para adicionar um endpoint personalizado:
 
-1. Em `/providers`, escolha `Add New Custom Endpoint`.
+1. Em `/providers`, escolha `+ Adicionar Novo Endpoint Personalizado`.
 2. Selecione a compatibilidade API e salve a conexão. Salvar prepara os recursos suportados por esse protocolo sem registrar nenhum modelo.
 3. Selecione o novo endpoint e use seu menu suspenso de modelo para registrar um código e capacidade de modelo exatos. Adicionar um modelo ativa esse recurso.
 4. Use o mesmo menu suspenso para anexar mais modelos ou editar registros existentes. Os modelos de texto declaram seus próprios recursos nesse formato, e os modelos de imagem declaram quais modos de solicitação eles suportam.
 
-Para TTS e STT, registre o endpoint e seus modelos em `/providers` e, em seguida, escolha e ative o endpoint em `/config` > `Modelos` > Switch Models. Esses slots de fala selecionam um terminal em vez de uma entrada de catálogo de modelo.
+Para TTS e STT, registre o endpoint e seus modelos em `/providers` e, em seguida, escolha e ative o endpoint em `/config` > `Modelos` > `Trocar Modelos`. Esses slots de fala selecionam um endpoint em vez de uma entrada de catálogo de modelo.
 
 A compatibilidade API determina os caminhos de solicitação e as cargas que o serviço implementa, portanto, também determina quais slots de capacidade a conexão prepara. O registro de modelos exatos para esses slots é uma etapa separada, porque o protocolo não pode ser inferido de forma confiável apenas a partir do URL do terminal.
 
@@ -230,4 +230,4 @@ seleciona o modelo para o modo escolhido.
 
 Os modelos integrados usam marcação própria e exigem o modo indicado na tabela.
 
-Os mecanismos de voz locais são cobertos por [Auto-hospedagem](/pt-BR/self-hosting/). Para pesquisa na web integrada e leitura de URL, consulte [Ferramentas e extensões](/features/capabilities/tools-and-extensions/web-search/).
+Os motores de voz locais são cobertos por [Hospedagem Própria](/pt-BR/self-hosting/). Para pesquisa na web integrada e leitura de URL, consulte [Ferramentas e extensões](/features/capabilities/tools-and-extensions/web-search/).

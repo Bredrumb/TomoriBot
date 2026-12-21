@@ -104,11 +104,11 @@ Những hành động này sẽ xóa vĩnh viễn hoặc đặt lại dữ liệ
 - `/personal nuke`: xóa vĩnh viễn tất cả dữ liệu cá nhân trên các máy chủ.
 - `/nuke`: xóa sạch dữ liệu máy chủ, bao gồm biểu cảm tùy chỉnh và quy tắc truy cập persona. Đặt `preserve_personas: true` để giữ lại persona trong khi xóa các biểu cảm và phương tiện tùy chỉnh. Cài đặt máy chủ sau đó sẽ trở về mặc định, và bạn phải thêm lại nhà cung cấp cùng khóa API.
 - `/reset config`: khôi phục cấu hình máy chủ về mặc định cơ sở dữ liệu.
-  - **Bảo tồn**: gán model đang hoạt động, khóa API, điểm cuối tùy chỉnh, cá tính, bộ nhớ máy chủ và tích hợp.
+  - **Bảo tồn**: gán model đang hoạt động, khóa API, endpoint tùy chỉnh, cá tính, bộ nhớ máy chủ và tích hợp.
   - **Xóa**: ghi đè kênh, quy tắc tự động kích hoạt, danh sách đen của người dùng và danh sách trắng của kênh.
   - Yêu cầu quyền Quản lý máy chủ trong máy chủ; cũng có sẵn trong DM.
 - `/reset personal config`: khôi phục cài đặt hồ sơ cá nhân và tiêu điểm kênh về mặc định.
-  - **Bảo tồn**: danh tính người dùng, ký ức cá nhân, khóa API của nhà cung cấp đã lưu, điểm cuối tùy chỉnh và tác vụ đã lên lịch.
+  - **Bảo tồn**: danh tính người dùng, ký ức cá nhân, khóa API của nhà cung cấp đã lưu, endpoint tùy chỉnh và tác vụ đã lên lịch.
   - **Xóa**: ghi đè biệt hiệu, thẻ xuất hiện, đại từ, kiểu xưng hô và tiêu điểm kênh.
   - Có sẵn cho tất cả người dùng trong máy chủ và DM.
 
@@ -117,6 +117,6 @@ Những hành động này sẽ xóa vĩnh viễn hoặc đặt lại dữ liệ
 ## Từ chối tham gia
 
 - `/personal config`: kiểm soát mức hiển thị của bạn, đến mức ẩn hoàn toàn (không tham gia vào ngữ cảnh bộ nhớ), và tắt [Persona tag bạn](/features/chatting-personality/natural-nudges/#ping-user), những gợi ý nhàn rỗi mà persona tag bạn để bắt đầu cuộc trò chuyện.
-- `/config` > `Quyền hạn`: người quản lý máy chủ có thể tắt các tính năng tự học và bộ nhớ.
+- `/config` > `Plugin` > `Công cụ khả dụng`: người quản lý máy chủ có thể tắt `Tự học` để bot không tự lưu bộ nhớ nữa.
 
 Xem [Bộ nhớ](/features/knowledge/memory/long-term-memory/) để biết cách quản lý bộ nhớ hàng ngày.

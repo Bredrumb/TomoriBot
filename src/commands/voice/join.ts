@@ -34,6 +34,7 @@ import { applyVoiceTranscriptionProbe, attachVoiceTurnRunner } from "@/utils/voi
 import {
   checkVoiceJoin,
   checkVoiceJoinPrivacy,
+  type VoiceJoinIssue,
   voiceJoinSelection,
   warmVoiceJoin,
 } from "@/utils/voice/voiceJoinReadiness";
@@ -41,7 +42,7 @@ import { joinGeminiLiveRoom } from "@/utils/voice/liveVoiceRoom";
 import { getVoiceRoomIssues, isSoloVoiceCaller, voiceRoomParticipantIds } from "@/utils/voice/voiceRoom";
 import type { RecordVoiceModel, VoiceJoinTiming } from "@/utils/voice/voiceDiagnostics";
 
-const VOICE_SETUP_ISSUES = new Set([
+const VOICE_SETUP_ISSUES = new Set<VoiceJoinIssue>([
   "bot_caption_permissions",
   "text_model",
   "text_key",
@@ -107,12 +108,15 @@ export async function execute(
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   }
 
-  const issueText = (issue: string) =>
-    localizer(
+  const issueText = (issue: VoiceJoinIssue) => {
+    if (typeof issue !== "string")
+      return localizer(locale, `commands.voice.join.${issue.key}`, { seconds: issue.seconds });
+    return localizer(
       locale,
       isElevenLabsVoiceFailure(issue) ? elevenLabsVoiceErrorKey(issue) : `commands.voice.join.${issue}`,
     );
-  const issueList = (issues: string[]) => issues.map((issue) => `- ${issueText(issue)}`).join("\n");
+  };
+  const issueList = (issues: VoiceJoinIssue[]) => issues.map((issue) => `- ${issueText(issue)}`).join("\n");
   const replyWarning = async (titleKey: string, description: string) => {
     await interaction.editReply({
       embeds: [
@@ -124,7 +128,8 @@ export async function execute(
       ],
     });
   };
-  const warn = (...issues: string[]) => replyWarning("commands.voice.join.unavailable_title", issueList(issues));
+  const warn = (...issues: VoiceJoinIssue[]) =>
+    replyWarning("commands.voice.join.unavailable_title", issueList(issues));
   const warnSendBlocked = async (block: BotSendBlock) => {
     await interaction.editReply({
       embeds: [createStandardEmbed(locale, { ...botSendBlockNotice(block), color: ColorCode.WARN })],

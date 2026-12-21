@@ -160,7 +160,8 @@ text breakdowns when available. The room posts the report on teardown after a su
 ## Voice channel conversation
 
 The command dispatcher acknowledges `/voice join` privately before command loading and database
-checks. For Default and Minimal calls, the join handler validates the caller, main persona, room permissions and eligible routes
+checks. Voice joins, moves and turns enforce Trigger Access even when Always Reply is on.
+For Default and Minimal calls, the join handler validates the caller, main persona, room permissions and eligible routes
 before warm-up. The bot rechecks the shared `Voice Message and Voice Chat` permission before each
 probe, which uses normal provider accounting. On a fresh join with a human in the destination, the text probe uses the persona's
 sample dialogues to write a greeting for the room. The prompt identifies the member
@@ -230,6 +231,18 @@ voice room. In Default mode it quotes text from up to ten posts before the trigg
 sender and call audience can read the history. Minimal skips that history fetch. The excerpt follows channel blocklist, author privacy, and refresh
 rules and stays out of call history. In other channels, the main persona's text prompt records the ongoing call and
 omits the room and participants when the room is private.
+
+`stat_counters` records `voice_turn` by call mode. Default and Minimal keep the usual text stats
+and count a voice turn once playback confirms that the room heard speech. Live counts one
+`voice_turn` and one `model_used` when the interaction finishes and Discord has sent reply audio.
+Intermediate tool responses share that count. Gemini's last usage update at each turn ending or
+session close supplies token counts independently of playback.
+
+Each answered transcription and successful synthesis records `speech_transcribed` or
+`speech_synthesized` per request, including warm-up requests and individual reply clauses.
+The key combines `text` or `voice_call` with the model codename, separated by a colon. Custom
+endpoints use their API style because user-entered model names can contain pasted keys.
+Relay synthesis counts toward the sender's stats while using the server's credentials.
 
 ### Group conversations
 

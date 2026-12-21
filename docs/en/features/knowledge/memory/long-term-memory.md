@@ -40,7 +40,7 @@ The same privacy rules and limits apply. She confirms saves only in the logs cha
 and the call's rooms allow it.
 
 If you want her to save something, ask her to remember it or add it yourself. Server managers can
-disable automatic saving under `/config` > `Permissions`.
+disable automatic saving by turning off `Self-Teaching` under `/config` > `Plugins` > `Available Tools`.
 
 Use `{@userId}` in a personal or server memory to refer to someone by the nickname the active
 persona uses for them. TomoriBot fills in the name when she recalls the memory.

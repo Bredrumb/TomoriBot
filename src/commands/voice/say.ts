@@ -6,9 +6,10 @@ import {
 } from "discord.js";
 import type { UserRow } from "@/types/db/schema";
 import { replyInfoEmbed } from "@/utils/discord/ui/interactionCore";
-import { ColorCode } from "@/utils/misc/logger";
+import { ColorCode, log } from "@/utils/misc/logger";
 import { localizer } from "@/utils/text/localizer";
 import { getVoiceSession, isVoiceRoomReady } from "@/utils/voice/voiceSession";
+import { voiceCooldownNotice } from "@/utils/voice/voiceFailureNotice";
 
 export const configureSubcommand = (subcommand: SlashCommandSubcommandBuilder) =>
   subcommand
@@ -71,7 +72,9 @@ export async function execute(
   }
 
   if (session.live) {
-    if (interaction.user.id !== session.live.speakerId || !(await session.live.say(transcript))) {
+    const result = interaction.user.id === session.live.speakerId && (await session.live.say(transcript));
+    if (typeof result === "object") return replyInfoEmbed(interaction, locale, voiceCooldownNotice(result));
+    if (!result) {
       await replyInfoEmbed(interaction, locale, {
         titleKey: "commands.voice.say.unavailable_title",
         descriptionKey: "commands.voice.say.unavailable_description",
@@ -79,10 +82,23 @@ export async function execute(
       });
       return;
     }
-  } else await session.onTurn?.({ userId: interaction.user.id, transcript, durationMs: 0 });
-  await replyInfoEmbed(interaction, locale, {
+  }
+  const receipt = replyInfoEmbed(interaction, locale, {
     titleKey: "commands.voice.say.success_title",
     descriptionKey: "commands.voice.say.submitted_description",
     color: ColorCode.SUCCESS,
   });
+  if (!session.live) {
+    await session.onTurn?.({
+      userId: interaction.user.id,
+      transcript,
+      durationMs: 0,
+      onCooldown: (cooldown) => {
+        void receipt
+          .then(() => replyInfoEmbed(interaction, locale, voiceCooldownNotice(cooldown)))
+          .catch((error) => log.warn("Could not update voice cooldown reply", error));
+      },
+    });
+  }
+  await receipt;
 }

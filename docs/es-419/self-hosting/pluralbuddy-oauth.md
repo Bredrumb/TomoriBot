@@ -32,7 +32,7 @@ no necesitas completar esta configuración en el lado del host. Selecciona Plura
 
 El asistente lee la configuración de la base de datos y las claves de cifrado desde `.env` o desde un paquete JSON en `SECRET_FILE`. Mantén el paquete fuera del repositorio y realiza una copia de seguridad de la clave de cifrado. Ingresa el secreto del cliente en la solicitud de la terminal en lugar de guardarlo en `.env` o pasarlo como argumento. Si PluralBuddy revoca la conexión, repite la autorización con el mismo ID de instancia.
 
-## Añade una instancia aprobada
+## Agrega una instancia aprobada
 
 Usa un origen HTTPS público sin ruta, consulta ni fragmento. La instancia debe ejecutar tanto un bot proxy como su API correspondiente.
 

@@ -1080,6 +1080,7 @@ async function enforceTurnGuards(
   ) {
     const spokenSource = incoming.manualStreamingContextOverrides?.spokenTurn?.textSource;
     const cooldownAllowed = await enforceServerTriggerCooldownForAdmission({
+      onCooldown: incoming.manualStreamingContextOverrides?.spokenTurn?.onCooldown,
       serverDiscId,
       cooldownUserDiscId: admission.cooldownUserDiscId ?? userDiscId,
       message,

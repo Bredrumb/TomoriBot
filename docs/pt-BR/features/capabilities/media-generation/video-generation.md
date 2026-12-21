@@ -14,4 +14,4 @@ Vídeos maiores que 25 MB não podem ser publicados. Se um clipe ultrapassar o l
 
 ## Configuração e provedores
 
-Selecione um modelo de vídeo em `/config` > `Modelos` > `Trocar Modelos` e ative a geração de vídeo em `/config` > `Permissões`. Google, OpenRouter e Z.ai oferecem suporte à geração de vídeo; consulte [Provedores e Modelos](/features/setup-administration/providers-and-models/#supported-providers). Para geração local, veja [Configuração: ComfyUI](/self-hosting/local-endpoints/setup-comfyui/).
+Selecione um modelo de vídeo em `/config` > `Modelos` > `Trocar Modelos` e ative `Geração de Vídeos` em `/config` > `Plugins` > `Ferramentas Disponíveis`. Google, OpenRouter e Z.ai oferecem suporte à geração de vídeo; consulte [Provedores e Modelos](/features/setup-administration/providers-and-models/#supported-providers). Para geração local, veja [Configuração: ComfyUI](/self-hosting/local-endpoints/setup-comfyui/).

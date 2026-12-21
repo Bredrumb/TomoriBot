@@ -4,7 +4,7 @@ sidebar:
   order: 1
 ---
 
-TomoriBot se conecta a proveedores de IA externos en lugar de alojar un modelo integrado. Puede conectar servicios alojados como Google Gemini, OpenRouter y NovelAI, o dirigirla a puntos finales autohospedados locales. Necesitas al menos un proveedor para empezar a chatear.
+TomoriBot se conecta a proveedores de IA externos en lugar de alojar un modelo integrado. Puede conectar servicios alojados como Google Gemini, OpenRouter y NovelAI, o dirigirla a puntos de conexión autohospedados locales. Necesitas al menos un proveedor para empezar a chatear.
 
 ## Suscripción
 
@@ -21,14 +21,14 @@ Agrega una clave de proveedor durante la configuración inicial con `/setup`, o 
 | Modo | lo que recoge |
 |---|---|
 | Proveedor de IA (recomendado) | Un proveedor del catálogo más su clave API, validada y cifrada como borrador. |
-| Punto de conexión personalizado | La conexión del punto final y un modelo de texto, registrados dentro del asistente. Consulta [Puntos finales personalizados](#custom-endpoints). |
+| Punto de conexión personalizado | La conexión del punto de conexión y un modelo de texto, registrados dentro del asistente. Consulta [Puntos de conexión personalizados](#custom-endpoints). |
 | Usuario BYOK (solo gremios) | Nada: el servidor no cuenta con ningún proveedor propio, por lo que los miembros deberán suministrar uno personal. |
 
-No se escribe nada en la base de datos hasta que presione `Finalizar configuración`. Un asistente abandonado o caducado deja intactas las filas de proveedores existentes del servidor. Para reemplazar una clave existente, use `/providers`, porque `/setup` no se ejecutará en un servidor ya configurado.
+No se escribe nada en la base de datos hasta que presiones `Finalizar configuración`. Un asistente abandonado o caducado deja intactas las filas de proveedores existentes del servidor. Para reemplazar una clave existente, usa `/providers`, porque `/setup` no se ejecutará en un servidor ya configurado.
 
 Reemplazar la clave de un proveedor conserva sus configuraciones de muestreo guardadas, incluido el límite de tokens de salida.
 
-Cada proveedor tiene sus propios pasos de generación de claves. En `/help`, elija `Configuración`, luego `Obtener una clave de API` y elija su proveedor para un tutorial paso a paso, o utilice estos puntos de partida:
+Cada proveedor tiene sus propios pasos de generación de claves. En `/help`, elige `Configuración`, luego `Obtener una clave de API` y elige tu proveedor para ver un tutorial paso a paso, o usa estos puntos de partida:
 
 | Proveedora | Notas | obtener una clave |
 |---|---|---|
@@ -41,10 +41,10 @@ Cada proveedor tiene sus propios pasos de generación de claves. En `/help`, eli
 | Z.ai | Familia GLM. 🟡 ToS restringe el uso a escenarios de codificación y agentes. | [Z.ai](https://z.ai/) |
 | Vertex AI | Google Cloud a través de `gcloud` ADC (mejor para configuraciones de desarrollo o ejecutadas localmente). | vea abajo |
 | Vertex AI Express | Google Cloud API-key BYOK (Vista previa, subconjunto Gemini). | [Modo exprés](https://console.cloud.google.com/expressmode) |
-| Costumbre | Cualquier punto final compatible con OpenAI (Ollama, vLLM, LiteLLM,…). | consulte [Puntos finales personalizados](#custom-endpoints) |
+| Personalizado | Cualquier punto de conexión compatible con OpenAI (Ollama, vLLM, LiteLLM,…). | consulta [Puntos de conexión personalizados](#custom-endpoints) |
 
 :::caution
-Nunca compartas tu clave API con nadie más. Agrega o reemplace el token de autenticación de portador de un punto final personalizado desde su acción `Editar punto de conexión` en `/providers`.
+Nunca compartas tu clave API con nadie más. Agrega o reemplaza el token de autenticación Bearer de un punto de conexión personalizado desde su acción `Editar punto de conexión` en `/providers`.
 :::
 
 El operador puede habilitar la eliminación automática de claves de API no utilizadas. Si una configuración guardada pierde su clave, usa **Editar** en `/providers` o `/personal providers` para agregarla de nuevo. Los ajustes de modelos guardados se conservan. Eliminar una clave almacenada no la revoca en el proveedor ni borra copias en las copias de seguridad.
@@ -114,35 +114,35 @@ Los registros y credenciales del proveedor permanecen fuera de las exportaciones
 ## Endpoints personalizados
 <!-- anchor: custom-endpoints -->
 
-Los puntos finales personalizados le permiten registrar servicios autohospedados o respaldados por proxy (Ollama, LM Studio, LiteLLM, vLLM, ComfyUI, TTS/STT local) como paquetes de proveedores etiquetados.
+Los puntos de conexión personalizados le permiten registrar servicios autohospedados o respaldados por proxy (Ollama, LM Studio, LiteLLM, vLLM, ComfyUI, TTS/STT local) como paquetes de proveedores etiquetados.
 
-- **Alcance del servidor**: abra `/providers` para registrar y editar los puntos finales del servidor.
-- **Ámbito personal**: abra `/personal providers` para catálogos de modelos personales (consulte [Personalización](/es-419/features/knowledge/personalization/#your-own-providers)). Los puntos finales de voz personal no se seleccionan de `/personal config`.
+- **Alcance del servidor**: abre `/providers` para registrar y editar los puntos de conexión del servidor.
+- **Ámbito personal**: abre `/personal providers` para catálogos de modelos personales (consulta [Personalización](/es-419/features/knowledge/personalization/#your-own-providers)). Los puntos de conexión de voz personal no se seleccionan de `/personal config`.
 
 Elige una etiqueta que reconozcas en los menús y los informes de voz. Por ejemplo, llama `whisperx` a un servidor WhisperX, elige la transcripción compatible con OpenAI y registra el modelo que ofrece, como `large-v3-turbo`. Una conexión puede agrupar modelos que comparten la misma URL. Los puntos de conexión personalizados de voz y transcripción solo se configuran a nivel del servidor.
 
-Para agregar un punto final personalizado:
+Para agregar un punto de conexión personalizado:
 
-1. En `/providers`, elija `Add New Custom Endpoint`.
-2. Selecciona la compatibilidad API y guarde la conexión. Guardar prepara las capacidades soportadas por ese protocolo sin registrar ningún modelo.
-3. Selecciona el nuevo punto final y use su menú desplegable de modelo para registrar una capacidad y un código de modelo exactos. Agregar un modelo lo activa para esa capacidad.
-4. Utilice el mismo menú desplegable para adjuntar más modelos o editar registros existentes. Los modelos de texto declaran sus propias capacidades en esa forma y los modelos de imágenes declaran qué modos de solicitud admiten.
+1. En `/providers`, elige `+ Agregar nuevo punto de conexión personalizado`.
+2. Selecciona la compatibilidad de API y guarda la conexión. Guardar prepara las capacidades soportadas por ese protocolo sin registrar ningún modelo.
+3. Selecciona el nuevo punto de conexión y usa su menú desplegable de modelo para registrar una capacidad y un código de modelo exactos. Agregar un modelo lo activa para esa capacidad.
+4. Usa el mismo menú desplegable para adjuntar más modelos o editar registros existentes. Los modelos de texto declaran sus propias capacidades en esa forma y los modelos de imágenes declaran qué modos de solicitud admiten.
 
 Los puntos de conexión personalizados de voz y transcripción solo están disponibles para el servidor.
 
-Para TTS y STT, registre el terminal y sus modelos en `/providers`, luego elija y active el terminal en `/config` > `Modelos` > Switch Models. Esas ranuras de voz seleccionan un punto final en lugar de una entrada de catálogo de modelo.
+Para TTS y STT, registra el punto de conexión y sus modelos en `/providers`, luego elige y activa el punto de conexión en `/config` > `Modelos` > `Cambiar modelos`. Esas ranuras de voz seleccionan un punto de conexión en lugar de una entrada de catálogo de modelo.
 
-La compatibilidad API determina las rutas de solicitud y las cargas útiles que implementa el servicio, por lo que también determina qué ranuras de capacidad prepara la conexión. Registrar modelos exactos para esas ranuras es un paso aparte, porque el protocolo no se puede inferir de manera confiable únicamente a partir de la URL del punto final.
+La compatibilidad API determina las rutas de solicitud y las cargas útiles que implementa el servicio, por lo que también determina qué ranuras de capacidad prepara la conexión. Registrar modelos exactos para esas ranuras es un paso aparte, porque el protocolo no se puede inferir de manera confiable únicamente a partir de la URL del punto de conexión.
 
 El modo `Punto de conexión personalizado` de `/setup` realiza los mismos dos pasos dentro del asistente: `Configurar conexión` guarda la compatibilidad, la etiqueta, la URL y el token de autenticación opcional de API detrás de una verificación de accesibilidad, y `Configurar modelo de texto` registra el modelo de texto exacto y sus declaraciones de capacidad. El botón de modelo permanece deshabilitado hasta que se valida la conexión y al volver a guardar la conexión se borra la declaración del modelo porque las declaraciones dependen de la compatibilidad de API. El asistente crea las filas de conexión, proveedor guardado, modelo y modelo activo juntas cuando presiona `Finalizar configuración`. El asistente registra únicamente modelos de texto; Las capacidades de imagen, video, TTS y STT están registradas en `/providers`.
 
-OpenCode Go (`https://opencode.ai/zen/go/v1`) y OpenCode Zen (`https://opencode.ai/zen/v1`) funcionan como puntos finales personalizados compatibles con OpenAI. TomoriBot les envía el ID de sesión por conversación que necesitan, derivado de un hash del canal y la persona, por lo que ningún ID de Discord sale del bot.
+OpenCode Go (`https://opencode.ai/zen/go/v1`) y OpenCode Zen (`https://opencode.ai/zen/v1`) funcionan como puntos de conexión personalizados compatibles con OpenAI. TomoriBot les envía el ID de sesión por conversación que necesitan, derivado de un hash del canal y la persona, por lo que ningún ID de Discord sale del bot.
 
 Para un modelo de texto compatible con OpenAI, elige **Formato de solicitud de texto** al agregar o editar el modelo. **Chat Completions** (el valor predeterminado) envía las solicitudes a `/chat/completions`. **Responses API** usa `/responses`. Por ejemplo, dos modelos pueden compartir `https://gateway.example/v1` y una sola clave mientras usan formatos distintos. La lista de modelos por sí sola no puede indicar qué rutas funcionan. Verifica que tu servicio admita el formato seleccionado y la combinación de herramientas y razonamiento que necesitas. Tomori nunca cambia de formato para reintentar una solicitud.
 
 **Compatibilidades de finalización de chat** se mantiene guardado mientras usas Responses y vuelve a aplicarse si cambias de regreso. Configura el llamado de herramientas, la entrada de imagen y la salida estructurada por separado para cada formato.
 
-Para ver tutoriales completos sobre la ejecución de servidores locales, consulte:
+Para ver tutoriales completos sobre la ejecución de servidores locales, consulta:
 
 - [Configuración: LLM local](/es-419/self-hosting/local-endpoints/setup-local-llm/): Ollama, KoboldCPP, LM Studio, vLLM, LiteLLM.
 - [Configuración: ComfyUI](/es-419/self-hosting/local-endpoints/setup-comfyui/): generación de imagen y video local.
@@ -180,7 +180,7 @@ Si no tiene el hardware para alojar sus propios modelos, TomoriBot admite una am
 
 Estas son las capacidades predeterminadas. En `Capacidades de imagen`, marca solo los modos que admitan el modelo y su API. Estos ajustes determinan qué opciones puede usar Tomori con ese modelo.
 
-Para un modelo personalizado compatible con OpenAI que genera imágenes a través de `/chat/completions`, edita el modelo de imagen bajo su punto final en `/providers` o `/personal providers`. Establece `Formato de solicitud de imagen` en `Chat Completions`. El formato Images API convierte la proporción seleccionada en dimensiones en píxeles, como `1024x1024` para imágenes cuadradas. El punto final puede limitar los tamaños que acepta.
+Para un modelo personalizado compatible con OpenAI que genera imágenes a través de `/chat/completions`, edita el modelo de imagen bajo su punto de conexión en `/providers` o `/personal providers`. Establece `Formato de solicitud de imagen` en `Chat Completions`. El formato Images API convierte la proporción seleccionada en dimensiones en píxeles, como `1024x1024` para imágenes cuadradas. El punto de conexión puede limitar los tamaños que acepta.
 
 Con `Imagen de referencia` activada, el formato API de imágenes envía las imágenes de referencia a `/images/edits` como JSON, al igual que OpenAI. Un servidor que solo acepta imágenes de referencia como archivos subidos no puede usar imágenes de referencia con este formato.
 

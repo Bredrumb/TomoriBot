@@ -40,3 +40,15 @@
 | preset | predefinição (f) | A saved configuration of a personality or prompt. |
 | lineage | linhagem (f) | The history or derivation path of a character or preset. |
 
+## Machine-translation traps
+
+These wrong renderings shipped in the docs and were corrected. Never reintroduce them.
+
+| English | Use | Never |
+|---|---|---|
+| prompt / prompt ordering | prompt / ordem do prompt | pedido imediato |
+| build (of a program) | build | construção |
+| engine (TTS, STT) | motor | mecanismo (fine only for search engines: mecanismos de pesquisa) |
+| self-hosted | com hospedagem própria | auto-hospedado, autohospedado |
+| Personal Spotlight | Destaque Pessoal | Spotlight, Foco Pessoal, holofote |
+| Plugins (`/config` category) | `Plugins` | `Plug-ins` (that spelling is only the `/help` label) |

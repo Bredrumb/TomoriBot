@@ -98,3 +98,26 @@
 - 斜線指令路徑、選項名、環境變數、URL、模型代號、供應商名稱保持英文。
 - 基礎觸發詞 `tomori`、`tomo` 保持英文小寫，翻譯時不得改為中文字。
 
+## Machine-translation traps
+
+These wrong renderings shipped in the docs and were corrected. Never reintroduce them.
+
+| English | Use | Never |
+|---|---|---|
+| engine | 引擎 | 發動機 |
+| endpoint | 端點 | 終端機, 終端 |
+| model | 模型 | 型號 |
+| member | 成員 | 會員 |
+| sprite | 立繪 | 精靈 (精靈 is the setup wizard, 設定精靈) |
+| setup wizard | 設定精靈 | 嚮導 |
+| Custom (provider) | 自訂 | 風俗 |
+| transcript | 轉錄文字 | 成績單, 文字記錄 |
+| coding | 程式設計 | 編碼 |
+| channel | 頻道 | 通道 (通道 is only a Cloudflare tunnel) |
+| shard | 分片 | 分區 |
+| token (model usage) | Token | 令牌 |
+| auth token | 權杖 | 令牌 |
+| command | 指令 | 命令 (命令列 for command line is fine) |
+| reply | 回覆 | 回复 (Simplified character) |
+| disable / add / details | 停用 / 新增 / 詳細資訊 | 禁用 / 添加 / 詳細信息 |
+| Matrix (protocol) | Matrix | 矩陣 |

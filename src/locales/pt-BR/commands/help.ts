@@ -141,7 +141,7 @@ export default {
           switch: `Modelos > Trocar Modelos`,
         },
         advanced: {
-          spotlight: `Avançado > Foco Pessoal`,
+          spotlight: `Avançado > Destaque Pessoal`,
         },
       },
       moderation: {
@@ -488,9 +488,9 @@ Digite \`{project_id}::{location}\` usando {configSetup} ou {configApikeySet}
       personal_settings: {
         title: `Configurações Pessoais`,
         description:
-          "Suas preferências, que secretamente substituem as do servidor para as respostas que você aciona.\n> **Quem eu acho que você é**: apelido, pronomes e privacidade, em {personalProfile}.\n> **O que te responde**: seu provedor e modelo, em {personalProviders}.\n> **Como te trato**: modos de resposta e Foco Pessoal, em {personalConfig}.\n\nTudo isso viaja com você entre os servidores.",
+          "Suas preferências, que secretamente substituem as do servidor para as respostas que você aciona.\n> **Quem eu acho que você é**: apelido, pronomes e privacidade, em {personalProfile}.\n> **O que te responde**: seu provedor e modelo, em {personalProviders}.\n> **Como te trato**: modos de resposta e Destaque Pessoal, em {personalConfig}.\n\nTudo isso viaja com você entre os servidores.",
         footer:
-          "O Foco Pessoal permite que uma persona te trate como o seu foco principal, e é configurado em {personalSpotlight}.",
+          "O Destaque Pessoal permite que uma persona te trate como o seu foco principal, e é configurado em {personalSpotlight}.",
       },
     },
     memory_catalog: {

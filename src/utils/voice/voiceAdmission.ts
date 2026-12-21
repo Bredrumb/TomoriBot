@@ -2,7 +2,6 @@ import { ChannelType } from "discord.js";
 import { getCachedMainPersona } from "@/utils/cache/tomoriStateCache";
 import { getCachedBlacklistStatus, getCachedUserRow } from "@/utils/cache/userCache";
 import { evaluateChatAccess } from "@/utils/chat/admissionGuards";
-import { isAutochatOverrideChannel } from "@/utils/chat/triggerProcessor";
 import { resolveBotSendBlock } from "@/utils/discord/botSendBlock";
 import { log } from "@/utils/misc/logger";
 import { isPersonaAllowedForTrigger } from "@/utils/persona/personaAccess";
@@ -82,7 +81,6 @@ export async function prepareVoiceAdmission(session: VoiceSession, turn: VoiceAd
     isInCurrentRoom() &&
     getVoiceRoomIssues(voiceChannel, reminder ? null : speaker, false).length === 0 &&
     !resolveBotSendBlock(voiceChannel, guild.members.me);
-  const isAutochatOverride = isAutochatOverrideChannel(mainPersona.config, voiceChannel.id);
   const canTrigger = async (): Promise<boolean> => {
     if (!isCurrentSpeaker()) return false;
     const latest = await getCachedMainPersona(session.guildId);
@@ -99,7 +97,7 @@ export async function prepareVoiceAdmission(session: VoiceSession, turn: VoiceAd
       isDMChannel: false,
       isManuallyTriggered: true,
       isSelfMessage: false,
-      isAutochatOverride: isAutochatOverrideChannel(latest.config, voiceChannel.id),
+      isAutochatOverride: false,
       guildDiscId: session.guildId,
       fallbackUserDiscId: turn.userId,
       message: { id: tag, channelId: voiceChannel.id },
@@ -140,7 +138,6 @@ export async function prepareVoiceAdmission(session: VoiceSession, turn: VoiceAd
     mainPersona,
     personaId,
     voiceChannel,
-    isAutochatOverride,
     isCurrentSpeaker,
     canTrigger,
     canPublish,

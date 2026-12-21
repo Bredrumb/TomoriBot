@@ -53,12 +53,26 @@ export default {
       bot_diagnostics_permissions: `Dame el permiso Adjuntar archivos o desactiva \`diagnostics\`.`,
       bot_caption_permissions: `Dame Administrar webhooks o desactiva Transcripciones de voz en /config > Comportamiento > Comportamiento de avisos.`,
       room_full: `Este canal está lleno. Libera un lugar o aumenta el Límite de usuarios.`,
-      room_privacy: `Todas las personas en este canal deben permitir la entrada de voz.`,
-      caller_privacy: `Permite la entrada de voz en /personal config > Privacidad.`,
+      room_privacy: "Todos en la llamada deben elegir Parcial o Ninguno en `/personal config` > Privacidad.",
+      caller_privacy:
+        "Tu nivel de privacidad es Completo. Para usar el chat de voz, elige Parcial o Ninguno en `/personal config` > Privacidad.",
       persona_missing: `Configura la persona principal en /config.`,
       permission_disabled: `Pide a un administrador del servidor que active Mensajes y chat de voz en /config > Plugins > Herramientas disponibles.`,
-      room_restricted: `Usa un canal de voz que permita activaciones de chat. Los moderadores pueden revisar el acceso en /moderation.`,
-      persona_restricted: `Pide a un moderador que revise el acceso de la persona a este canal.`,
+      room_restricted:
+        "No puedo entrar a este canal de voz. Pide a un administrador del servidor que revise tu acceso.",
+      access_unavailable: "No pude verificar tu acceso al servidor. Vuelve a intentar `/voice join` en un momento.",
+      channel_restricted:
+        "Pide a un administrador que permita este canal de voz en `/config` > Comportamiento > Acceso a la activación > Canales.",
+      role_restricted:
+        "Necesitas uno de los roles de `/config` > Comportamiento > Acceso a la activación > Roles. Pide acceso a un administrador.",
+      channel_and_role_restricted:
+        "Pide a un administrador que permita este canal de voz y uno de tus roles en `/config` > Comportamiento > Acceso a la activación.",
+      persona_restricted:
+        "Pide a un administrador que agregue este canal de voz a la lista de la persona principal en `/config` > Comportamiento > Acceso a la activación > Personas.",
+      caller_blacklisted:
+        "Estás en la lista negra del servidor. Pide a un administrador que revise tu caso en `/moderation` > Lista negra de usuarios > Lista negra del servidor.",
+      persona_blocked:
+        "Un silencio o bloqueo te impide llamar a la persona principal. Pide a un administrador que revise `/moderation` > Lista negra de usuarios > Bloqueos de usuario por persona.",
       text_model: `Elige un modelo de respuesta en /config > Modelos > Cambiar modelos o /personal config > Modelos. Revisa las excepciones en /config > Persona > Excepciones.`,
       text_key: `Agrega credenciales del modelo de respuesta en /providers o /personal providers. Usa tu propio proveedor si es necesario.`,
       stt_model: `Elige un modelo de voz a texto en /config > Modelos > Cambiar modelos o /personal config > Modelos.`,
@@ -71,7 +85,7 @@ export default {
       text_endpoint: `Comprueba que pueda acceder al punto de conexión de respuesta en /providers o /personal providers.`,
       stt_endpoint: `Comprueba que pueda acceder al punto de conexión de voz a texto en /providers.`,
       speech_endpoint: `Comprueba que pueda acceder al punto de conexión de voz en /providers.`,
-      caller_cooldown: `Inténtalo después del enfriamiento de chat del servidor.`,
+      caller_cooldown: "El chat del servidor está en tiempo de espera. Vuelve a intentarlo en {seconds} s.",
       text_spend: `Revisa el límite de gasto del proveedor de respuesta o la cuota de texto del servidor.`,
       speech_spend: `Revisa el presupuesto y las credenciales del proveedor de voz.`,
       text_warm_failed: `Revisa el modelo de respuesta y las credenciales de su proveedor.`,
@@ -286,6 +300,8 @@ export default {
       submitted_description: `Las respuestas se escuchan en la llamada.`,
     },
     turn: {
+      cooldown_title: "Tiempo de espera del chat de voz",
+      cooldown: "Omití ese turno por el tiempo de espera del chat del servidor. Vuelve a intentarlo {retry}.",
       unavailable_title: `Turno de voz no disponible`,
       live_ended_title: "Llamada de Gemini Live terminada",
       live_quota:

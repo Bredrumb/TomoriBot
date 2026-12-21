@@ -1,3 +1,4 @@
+import { ChannelType } from "discord.js";
 import { buildInteractionRouteId, type ParsedInteractionRoute } from "@/utils/discord/interactions/routeRegistry";
 import {
   buildRouteSegments,
@@ -20,6 +21,7 @@ export type ModerationCategory = (typeof MODERATION_CATEGORIES)[number] | "white
 
 const WHITELIST_PAGES = ["channels", "persona-channels", "roles"] as const;
 export type WhitelistPage = (typeof WHITELIST_PAGES)[number];
+export const PERSONA_WHITELIST_CHANNEL_TYPES: readonly ChannelType[] = [ChannelType.GuildText, ChannelType.GuildVoice];
 
 const QUOTA_TYPES = ["image", "text", "video"] as const;
 export type QuotaType = (typeof QUOTA_TYPES)[number];

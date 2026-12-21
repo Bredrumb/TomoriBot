@@ -29,6 +29,9 @@ const STAT_METRICS = [
   "image_generated",
   "video_generated",
   "audio_generated",
+  "speech_synthesized",
+  "speech_transcribed",
+  "voice_turn",
   "provider_error",
   "panel_action",
 ] as const;
@@ -42,4 +45,6 @@ export const PERSONA_AGNOSTIC_METRICS = new Set<StatMetric>([
   "provider_error",
   "panel_action",
   "channel_turn",
+  "speech_synthesized",
+  "speech_transcribed",
 ]);

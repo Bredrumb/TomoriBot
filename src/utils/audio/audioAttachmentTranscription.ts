@@ -22,6 +22,7 @@ import {
   type HostedSpeechErrorKind,
   type SpeechOperation,
 } from "@/utils/speech/hostedSpeech";
+import { recordSpeechRequest, type SpeechSurface } from "@/utils/stats/speechMetrics";
 
 const AUDIO_EXTENSION_REGEX = /\.(aac|flac|m4a|mp3|mpga|oga|ogg|opus|wav)$/i;
 
@@ -231,6 +232,7 @@ async function transcribeThroughTargets(
   context: {
     serverId: number;
     userId?: number;
+    surface: SpeechSurface;
     mayAttempt?: () => boolean | Promise<boolean>;
     onAttempt?: (target: TranscriptionTarget) => void;
     onAttemptTiming?: (target: TranscriptionTarget, elapsedMs: number) => void;
@@ -260,7 +262,10 @@ async function transcribeThroughTargets(
           : await transcribeWithHostedModel(target, mp3, context),
     );
     context.onAttemptTiming?.(target, performance.now() - startedAt);
-    if (attempt.status !== "failed") return attempt;
+    if (attempt.status !== "failed") {
+      recordSpeechRequest("speech_transcribed", context.surface, target, context);
+      return attempt;
+    }
     failure = attempt;
   }
   return failure;
@@ -310,6 +315,7 @@ export async function transcribeMessageAudioAttachment(
   const attempt = await transcribeThroughTargets(targets, attachment, downloadResult.buffer, {
     serverId,
     userId: senderUserId ?? undefined,
+    surface: "text",
   });
   if (attempt.status === "success") return { ...base, transcriptText: attempt.transcriptText };
   if (attempt.status === "empty") return { ...base, transcriptText: null, failureReason: "empty_transcript" };
@@ -341,7 +347,7 @@ export async function transcribeAudioBuffer(params: {
     params.targets,
     { name: params.filename, contentType: params.mimeType ?? null },
     params.audioBuffer,
-    params,
+    { ...params, surface: "voice_call" },
   );
   if (attempt.status === "success") {
     const { transcriptText, detectedLanguage, words } = attempt;

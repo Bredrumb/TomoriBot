@@ -53,12 +53,26 @@ export default {
       bot_diagnostics_permissions: `私に「ファイルを添付」権限を付与するか、diagnosticsをオフにしてください。`,
       bot_caption_permissions: `私に「ウェブフックの管理」権限を付与するか、/config の「動作」>「通知動作」で「音声の文字起こし」をオフにしてください。`,
       room_full: `このチャンネルは満員です。空きを作るか、ユーザー数の上限を引き上げてください。`,
-      room_privacy: `このチャンネルの全員が音声入力を許可する必要があります。`,
-      caller_privacy: `/personal config の「プライバシー」で音声入力を許可してください。`,
+      room_privacy:
+        "通話に参加する全員が `/personal config` >「プライバシー」で「部分的」か「なし」を選ぶ必要があります。",
+      caller_privacy:
+        "プライバシーが「完全」です。ボイスチャットを使うには `/personal config` >「プライバシー」で「部分的」か「なし」を選んでください。",
       persona_missing: `/configでメインペルソナを設定してください。`,
       permission_disabled: `サーバー管理者に/config の「プラグイン」>「利用可能なツール」でボイスメッセージとボイスチャットを有効にするよう依頼してください。`,
-      room_restricted: `チャットトリガーが許可されているボイスチャンネルを使ってください。モデレーターは/moderationでアクセスを確認できます。`,
-      persona_restricted: `モデレーターにこのチャンネルのペルソナへのアクセスを確認してもらってください。`,
+      room_restricted: "このボイスチャンネルに参加できません。サーバー管理者に権限の確認を依頼してください。",
+      access_unavailable: "サーバーでの権限を確認できませんでした。少し待ってから `/voice join` をやり直してください。",
+      channel_restricted:
+        "サーバー管理者に `/config` >「動作」>「トリガーの制限」>「チャンネル」でこのボイスチャンネルを許可してもらってください。",
+      role_restricted:
+        "`/config` >「動作」>「トリガーの制限」>「ロール」にあるロールが1つ必要です。サーバー管理者に相談してください。",
+      channel_and_role_restricted:
+        "サーバー管理者に `/config` >「動作」>「トリガーの制限」でこのボイスチャンネルとあなたのロールのいずれかを許可してもらってください。",
+      persona_restricted:
+        "サーバー管理者に `/config` >「動作」>「トリガーの制限」>「ペルソナ」でメインペルソナのリストにこのボイスチャンネルを追加してもらってください。",
+      caller_blacklisted:
+        "このサーバーのブラックリストに登録されています。サーバー管理者に `/moderation` >「ユーザーブラックリスト」>「サーバーブラックリスト」の確認を依頼してください。",
+      persona_blocked:
+        "ミュートまたはブロックによりメインペルソナと通話できません。サーバー管理者に `/moderation` >「ユーザーブラックリスト」>「ペルソナのユーザーブロック」の確認を依頼してください。",
       text_model: `/configの「モデル」>「モデルの切り替え」または/personal configの「モデル」で応答モデルを選択してください。/configの「ペルソナ」>「上書き設定」でモデルの上書き設定も確認してください。`,
       text_key: `/providersまたは/personal providersで応答モデルの認証情報を追加してください。このサーバーで個人プロバイダーが必要な場合は、自分のプロバイダーを使用してください。`,
       stt_model: `/config の「モデル」>「モデルの切り替え」または/personal config の「モデル」で音声認識モデルを選択してください。`,
@@ -71,7 +85,7 @@ export default {
       text_endpoint: `/providersまたは/personal providersで、私が応答エンドポイントに接続できるか確認してください。`,
       stt_endpoint: `/providersで、私が音声認識エンドポイントに接続できるか確認してください。`,
       speech_endpoint: `/providersで、私が音声エンドポイントに接続できるか確認してください。`,
-      caller_cooldown: `サーバーのチャットクールダウンが終わってから再試行してください。`,
+      caller_cooldown: "サーバーのチャットはクールダウン中です。{seconds}秒後にもう一度お試しください。",
       text_spend: `応答プロバイダーの利用上限またはサーバーのテキスト使用枠を確認してください。`,
       speech_spend: `音声プロバイダーの予算と認証情報を確認してください。`,
       text_warm_failed: `応答モデルとプロバイダーの認証情報を確認してください。`,
@@ -265,6 +279,9 @@ export default {
       submitted_description: `通話内で音声で応答します。`,
     },
     turn: {
+      cooldown_title: "ボイスチャットのクールダウン",
+      cooldown:
+        "サーバーのチャットがクールダウン中のため、今回の発言をスキップしました。{retry}にもう一度お試しください。",
       unavailable_title: `音声での発言を処理できません`,
       live_ended_title: "Gemini Live通話が終了しました",
       live_quota:

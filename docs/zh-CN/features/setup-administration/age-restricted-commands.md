@@ -13,9 +13,9 @@ TomoriBot不会为生成的聊天、图像或视频添加内容过滤。模型�
 
 1. 在Discord中，打开`User Settings` > `Privacy & Safety`。
 2. 切换至`Allow access to age-restricted commands in apps`。你必须年满18岁。
-3. 在标记为`Age-Restricted Channel`的通道中运行年龄限制的命令。要标记频道，请右键单击该频道，选择`Edit Channel`，然后打开`Age-Restricted Channel`（需要管理频道权限）。
+3. 在标记为`Age-Restricted Channel`的频道中运行年龄限制的命令。要标记频道，请右键单击该频道，选择`Edit Channel`，然后打开`Age-Restricted Channel`（需要管理频道权限）。
 
-如果命令受到限制并且通道未标记年龄限制，则Discord将不会显示或允许运行该命令。
+如果命令受到限制并且频道未标记年龄限制，则Discord将不会显示或允许运行该命令。
 
 :::tip
 `/nsfw`默认仅限管理员使用，其中也包括NSFW人格指令。`/nsfw persona default`列出NSFW预设集，`/nsfw persona import`接受标记为NSFW的人格；普通的`/persona`指令会隐藏或拒绝它们。

@@ -13,8 +13,8 @@ De forma predeterminada, ella responde cuando tú:
 
 - **Mencionarla**: `@TomoriBot`
 - **Responder** con `@ ON` a un mensaje de la cuenta del bot, o responder al mensaje de webhook de una persona
-- **Utilice una palabra de activación**: cualquier palabra de activación registrada en cualquier parte de un mensaje.
-- **Utilice `/respond`**: solicite una respuesta manualmente
+- **Usa una palabra de activación**: cualquier palabra de activación registrada en cualquier parte de un mensaje.
+- **Usa `/respond`**: solicita una respuesta manualmente
 - **Usa `/skill`** para ejecutar un prompt guardado del servidor
 
 Responder con `@ OFF` solo la mantiene en silencio en los mensajes de la cuenta del bot. Los alters y las publicaciones de sprites se envían mediante un webhook, y Discord no informa el ajuste de `@ ON`/`@ OFF` en los mensajes de webhook, así que cualquier respuesta a ellos activa a esa persona. Comienza la respuesta con `!` para responder sin activar a nadie.
@@ -67,7 +67,7 @@ administrar hasta 50 habilidades, incluidas las iniciales.
   **Traductor** e ingresa `Traduce {input} al inglés. Conserva el tono original.`
   Al ejecutar `/skill skill:Traductor input:bonjour`, se coloca `bonjour` donde escribiste `{input}`.
   Si omites el texto de entrada, el marcador queda vacío. Si el prompt no incluye el marcador,
-  el texto de entrada se añade después del prompt.
+  el texto de entrada se agrega después del prompt.
 - Deja el campo `Cuándo usarla` en blanco para que la habilidad solo se pueda ejecutar con `/skill`.
   Para que la persona pueda elegirla al responder, escribe algo como `Cuando alguien pida una traducción al inglés.`
   Esto requiere un modelo con herramientas habilitadas. El [Modo de herramientas deliberado](/features/capabilities/tools-and-extensions/deliberate-tool-mode/)
@@ -111,11 +111,11 @@ El estado de actividad requiere la intención `Guild Presences` de Discord y res
 
 La activación automática permite a TomoriBot unirse a conversaciones sin ser mencionado directamente:
 
-- `/config` > `Canales` > Auto-Trigger (o `/server autotrigger channels`): elige canales donde responda de forma autónoma.
+- `/config` > `Canales` > `Activación automática` (o `/server autotrigger channels`): elige canales donde responda de forma autónoma.
 - `/config` > `Canales` > Activación automática (o `/server autotrigger threshold`): establece cuántos mensajes deben acumularse antes de que ella se una a la conversación.
-- `/config` > `Comportamiento` > Comportamiento del disparador: configura disparadores aleatorios basados en temporizador para un canal.
+- `/config` > `Comportamiento` > `Comportamiento de activación`: configura activaciones aleatorias basados en temporizador para un canal.
 
-Utilice la activación automática en canales casuales dedicados donde desee que el bot participe de forma natural.
+Usa la activación automática en canales casuales dedicados donde quieras que el bot participe de forma natural.
 
 ## Modo de activación deliberada
 <!-- anchor: deliberate-trigger-mode -->
@@ -138,7 +138,7 @@ Cuando DTM está activa:
   - `follow`: sigue la configuración del servidor
   - `on`: siempre requiere invocación deliberada
 
-En `/help`, elija `Comportamiento` y luego `Modo de Activación Deliberada` para obtener el resumen de Discord.
+En `/help`, elige `Comportamiento` y luego `Modo de Activación Deliberada` para obtener el resumen de Discord.
 
 :::note
 El modo de activación deliberada (esta página) controla cuándo responde. El modo de herramienta deliberada controla qué herramientas se presentan al modelo en un turno. Ambos se abrevian "DTM" en Discord; consulte [Herramientas y extensiones](/features/capabilities/tools-and-extensions/deliberate-tool-mode/).

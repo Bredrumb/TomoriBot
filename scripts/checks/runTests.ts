@@ -189,8 +189,13 @@ export async function planLanes(files: string[]): Promise<Lane[]> {
 
   const shared: Record<"unit" | "db", string[]> = { unit: [], db: [] };
   const isolated: Record<"unit" | "db", string[]> = { unit: [], db: [] };
+  const schemaRestores: Batch[] = [];
 
   for (const [index, file] of files.entries()) {
+    if (file === "tests/regression/db/encryption-recovery.regression.test.ts") {
+      schemaRestores.push({ files: [file] });
+      continue;
+    }
     const group = file.includes("/regression/") ? "db" : "unit";
     (mockFlags[index] ? isolated : shared)[group].push(file);
   }
@@ -203,9 +208,11 @@ export async function planLanes(files: string[]): Promise<Lane[]> {
     lanes.push({ id: "unit-isolated", batches: isolated.unit.map((file) => ({ files: [file] })) });
   }
 
-  // Shared batches first, then any mock-using regression file on its own: all
-  // sequential within the single DB lane.
-  const dbBatches: Batch[] = [...buildFileBatches(shared.db), ...isolated.db.map((file) => ({ files: [file] }))];
+  const dbBatches: Batch[] = [
+    ...buildFileBatches(shared.db),
+    ...isolated.db.map((file) => ({ files: [file] })),
+    ...schemaRestores,
+  ];
   if (dbBatches.length > 0) lanes.push({ id: "db", batches: dbBatches });
 
   return lanes;

@@ -10,8 +10,6 @@ TomoriBot can join a server voice channel, listen to everyone in it, and answer 
 persona. A call uses three models: one hears you, one writes the reply, and one speaks it. Each can
 be a hosted service or run on your own machine.
 
-To talk one-on-one with Gemini instead, see [Gemini Live](/features/capabilities/voice-chat/gemini-live/).
-
 ## Live demo
 <!-- anchor: live-demo -->
 
@@ -39,8 +37,21 @@ To talk one-on-one with Gemini instead, see [Gemini Live](/features/capabilities
 5. Give the bot `View Channel`, `Connect`, `Speak`, and `Send Messages` in the voice channel. Add
    `Manage Webhooks` if you want written transcripts.
 
-Members can use their own keys in `/personal providers` and pick models in `/personal config` >
-`Models`. If the server requires personal keys, set them up before joining.
+To talk one-on-one with Gemini instead, see [Gemini Live](/features/capabilities/voice-chat/gemini-live/).
+
+## Set up for your own use
+<!-- anchor: set-up-for-your-own-use -->
+
+Once the server is set up, any member can use their own keys for their part of the call. TomoriBot
+uses your models when she hears and answers you, while everyone else keeps their own settings. If
+the server requires members to bring their own keys, do this before you join.
+
+1. In `/personal providers`, add your keys or endpoints.
+2. In `/personal config` > `Models` > `Switch Models`, select a reply model, a `Speech to Text`
+   model, and a `TTS (Voice Design)` or `TTS (Voice Clone)` model. Any model you skip uses the
+   server's, unless the server requires your own keys.
+3. In `/personal config` > `Models` > `Fallbacks`, choose under `Server Model Fallback` whether the
+   server's model takes over when your provider fails.
 
 ## Choose speech models
 <!-- anchor: choose-speech-models -->
@@ -77,6 +88,7 @@ Hear samples and compare speeds in the [TTS Engine Comparison](/self-hosting/loc
 | [WhisperX](/self-hosting/local-endpoints/speech-to-text/whisperx/) | Multilingual | Yes |
 | [whisper.cpp](/self-hosting/local-endpoints/speech-to-text/whispercpp/) | Multilingual | No, after you pause |
 | [KoboldCPP](/self-hosting/local-endpoints/speech-to-text/koboldcpp/) | Multilingual | No, after you pause |
+| [Cohere Transcribe](/self-hosting/local-endpoints/speech-to-text/cohere-transcribe/) | 14 languages | No, after you pause |
 
 If you host the bot yourself, a [local turn detector](/self-hosting/local-endpoints/turn-detection/)
 helps it tell when you have finished speaking.

@@ -7,7 +7,7 @@ aiGenerated: true
 
 Execute fala em texto leve e de alto desempenho para TomoriBot usando [whisper.cpp](https://github.com/ggerganov/whisper.cpp).
 
-TomoriBot se conecta a Whisper.cpp por meio de seu endpoint de transcrição de áudio compatível com OpenAI (`POST /v1/audio/transcriptions`).
+TomoriBot se conecta ao whisper.cpp por meio de seu endpoint de transcrição de áudio compatível com OpenAI (`POST /v1/audio/transcriptions`).
 
 ## Configuração
 
@@ -24,12 +24,12 @@ Se a sua versão do whisper.cpp expuser uma estrutura de endpoint diferente, col
 
 Execute `/providers`, escolha `Adicionar Novo Endpoint Personalizado` e use a compatibilidade da API de transcrição:
 
-- API Compatibility: `openai-compatible-transcription`
+- Compatibilidade de API: `openai-compatible-transcription`
 - `endpoint_url`: a raiz do servidor do seu whisper.cpp
 
 Após salvar a conexão, selecione-a e use o menu suspenso do modelo para adicionar o nome do modelo que seu servidor relata como um modelo de Transcrição.
 
-Use `/providers` para o registro do endpoint e configuração do modelo. Em seguida, abra `/config` > Models > Switch Models para selecionar e ativar o endpoint registrado.
+Use `/providers` para o registro do endpoint e configuração do modelo. Em seguida, abra `/config` > `Modelos` > `Trocar Modelos` para selecionar e ativar o endpoint registrado.
 
 ## Usar transcrições
 

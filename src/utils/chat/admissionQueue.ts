@@ -360,6 +360,7 @@ async function evaluateLockedChannelAdmission(
     const tempUserRow = await getCachedUserRow(userDiscId);
     const cooldownLocale = tempUserRow?.language_pref ?? channelScope.guild?.preferredLocale ?? "en-US";
     const rejectedByCooldown = await rejectOnMessageTriggerCooldown({
+      onCooldown: spokenTurn?.onCooldown,
       serverDiscId: channelScope.serverDiscId,
       userDiscId: cooldownUserDiscId,
       channelId: message.channelId,

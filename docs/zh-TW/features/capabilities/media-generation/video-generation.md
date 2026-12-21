@@ -14,4 +14,4 @@ TomoriBot 可以根據描述生成短片或讓圖片動起來。在聊天中提�
 
 ## 設定與供應商
 
-在 `/config` > `模型` > `切換模型` 選擇影片模型，並在 `/config` > `權限` 啟用影片生成。Google、OpenRouter 和 Z.ai 支援影片生成；請參閱[供應商與模型](/features/setup-administration/providers-and-models/#supported-providers)。如需本機生成，請參閱[設定 ComfyUI](/self-hosting/local-endpoints/setup-comfyui/)。
+在 `/config` > `模型` > `切換模型` 選擇影片模型，並在 `/config` > `外掛` > `可用工具` 開啟`影片生成`。Google、OpenRouter 和 Z.ai 支援影片生成；請參閱[供應商與模型](/features/setup-administration/providers-and-models/#supported-providers)。如需本機生成，請參閱[設定 ComfyUI](/self-hosting/local-endpoints/setup-comfyui/)。

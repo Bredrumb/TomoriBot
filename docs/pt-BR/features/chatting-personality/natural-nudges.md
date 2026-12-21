@@ -189,10 +189,10 @@ Para um Heat efetivo `H` de pelo menos 1, seu nível de frequência fornece este
 
 | Frequência | Divisor ocioso D | Limite diário ocioso C | Multiplicador ativo M |
 |---|---|---|---|
-| `Rare` | 175 | 1 | 2 |
-| `Gentle` | 25 | 2 | 1 |
+| `Rara` | 175 | 1 | 2 |
+| `Suave` | 25 | 2 | 1 |
 | `Normal` | 15 | 3 | 0.6 |
-| `Lively` | 8 | 6 | 0.35 |
+| `Animada` | 8 | 6 | 0.35 |
 
 Os toques ociosos estimados por dia `R` aumentam com o Heat até atingirem o limite diário:
 
@@ -210,7 +210,7 @@ $$
 
 A meta de mensagens de uma verificação é sorteada aleatoriamente entre `max(1, round(15 × s))` e `max(1, round(40 × s))`, inclusive. O arredondamento usa a mensagem inteira mais próxima, arredondando metades para cima. Tópicos compartilham o contador do canal pai. Os tempos de recarga e limites diários continuam em vigor, e o verificador só convida uma persona a falar quando a conversa coincide com um interesse. Essas fórmulas controlam o momento; uma verificação pode não produzir resposta.
 
-Por exemplo, com ambas as frequências definidas como `Gentle`:
+Por exemplo, com ambas as frequências definidas como `Suave`:
 
 | Heat efetivo | Toques ociosos estimados por semana | Mensagens humanas entre verificações ativas |
 |---|---|---|
@@ -221,7 +221,7 @@ Por exemplo, com ambas as frequências definidas como `Gentle`:
 | 45 | Cerca de 12.6 | 8-20 |
 | 50 | Até 14 | 8-20 |
 
-As verificações ativas atingem seu intervalo mais rápido no Heat 30. Os toques ociosos atingem seus limites diários no Heat 50 para `Gentle`, 45 para `Normal` e 48 para `Lively`. `Rare` atinge cerca de dois toques ociosos estimados por semana no Heat 50, com no máximo um por dia. Sua estimativa semanal é um guia de ritmo; momentos aleatórios e verificações de elegibilidade afetam o envio real. Heat acima de 50 não aumenta a velocidade de agendamento.
+As verificações ativas atingem seu intervalo mais rápido no Heat 30. Os toques ociosos atingem seus limites diários no Heat 50 para `Suave`, 45 para `Normal` e 48 para `Animada`. `Rara` atinge cerca de dois toques ociosos estimados por semana no Heat 50, com no máximo um por dia. Sua estimativa semanal é um guia de ritmo; momentos aleatórios e verificações de elegibilidade afetam o envio real. Heat acima de 50 não aumenta a velocidade de agendamento.
 
 ## O Que É Armazenado
 

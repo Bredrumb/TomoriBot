@@ -146,7 +146,7 @@ export default {
     persona_channel_add_persona_label: `人格`,
     persona_channel_add_persona_description: `選擇要限制的人格。`,
     persona_channel_add_channel_label: `頻道`,
-    persona_channel_add_channel_description: `為這個人格選擇最多 25 個允許的文字頻道。`,
+    persona_channel_add_channel_description: "為這個人格選擇最多 25 個文字或語音頻道。",
     persona_channel_add_success: `人格限制已更新`,
     persona_channel_add_success_detail: `已將 {channel} 加入 **{persona}**。`,
     persona_channel_add_success_count_detail: `已為 **{persona}** 加入 {count} 個頻道。`,

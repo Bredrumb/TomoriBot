@@ -10,7 +10,7 @@ Conecte TomoriBot a servidores Model Context Protocol ([MCP](https://modelcontex
 Para servidores HTTPS remotos, consulte [Ferramentas e extensões](/features/capabilities/tools-and-extensions/mcp-servers/). Os endpoints MCP locais exigem uma instância auto-hospedada:
 
 :::caution[Self-hosting only]
-Os servidores locais MCP são suportados apenas em instâncias auto-hospedadas. O bot hospedado público requer HTTPS e bloqueia endereços locais/privados para segurança, portanto, não pode acessar um servidor em `localhost` ou sua LAN.
+Os servidores locais MCP são suportados apenas em instâncias com hospedagem própria. O bot hospedado público requer HTTPS e bloqueia endereços locais/privados para segurança, portanto, não pode acessar um servidor em `localhost` ou sua LAN.
 :::
 
 ## 1. Execute um servidor MCP local
@@ -25,7 +25,7 @@ O comando exato depende do servidor que você está executando. Observe o URL e 
 
 ## 2. Registre-o no Discord
 
-Abra `/config` > `Plug-ins` > Servidores MCP, escolha `+ Adicionar MCP`, defina o campo `URL do Servidor` para seu endpoint local e mantenha `Tipo de Servidor` em sua configuração `Propósito Geral` padrão:
+Abra `/config` > `Plugins` > Servidores MCP, escolha `+ Adicionar MCP`, defina o campo `URL do Servidor` para seu endpoint local e mantenha `Tipo de Servidor` em sua configuração `Propósito Geral` padrão:
 
 ```text
 http://localhost:3000/sse

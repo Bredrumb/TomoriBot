@@ -19,7 +19,7 @@ La personalidad de TomoriBot se guarda en una persona: su nombre, avatar, rasgos
 ## Crear una persona
 
 - `/persona create`: crea una persona personalizada desde cero.
-- `/persona generate`: haga que la IA genere una persona a partir de un mensaje y una imagen (requiere un proveedor que admita resultados estructurados). También puede proporcionar una tarjeta TomoriBot preestablecida o SillyTavern existente (consulte [Soporte SillyTavern](/es-419/features/integrations/sillytavern-support/)).
+- `/persona generate`: haz que la IA genere una persona a partir de un prompt y una imagen (requiere un proveedor que admita salida estructurada). También puedes proporcionar un preajuste de TomoriBot o una tarjeta de SillyTavern existente (consulta [Soporte SillyTavern](/es-419/features/integrations/sillytavern-support/)).
 - `/persona default`: cambia a uno de los caracteres predeterminados integrados.
 - `/persona export` y `/persona import`: realice copias de seguridad o comparta archivos personales. La importación admite la adición de un personaje como personaje alternativo con sus propios activadores y avatar de webhook.
 - `/persona remove`: eliminar una alter persona.
@@ -65,8 +65,8 @@ Consulta [Macros de prompt](/features/prompt-macros/#names).
 
 Consejos para ejemplos de diálogos eficaces:
 
-- Escriba intercambios naturales que muestren en lugar de contar.
-- Demuestre el tono y el vocabulario que desea que utilice.
+- Escribe intercambios naturales que muestren en lugar de contar.
+- Muestra el tono y el vocabulario que quieres que use.
 - Agrega variedad en varios ejemplos para que pueda generalizar bien.
 
 ### Nombre y avatar
@@ -75,15 +75,15 @@ Abre `/config` > `Persona` > `Identidad y personalidad` para configurar cómo se
 
 Para una persona integrada personalizada, los administradores del servidor pueden elegir `Resincronizar con preajuste` en esta página. La confirmación muestra qué prompt, atributos, diálogos de muestra, avatar y sprites cambiarán. La resincronización sigue las futuras actualizaciones del preajuste y descarta esas ediciones locales. Mantiene el nombre de la persona, las palabras de activación, los hábitos de nombramiento, las memorias, el historial y otros ajustes. Una persona que ya sigue su preajuste muestra `Sincronizada con preajuste`; las personas personalizadas no tienen botón de resincronización.
 
-También puede configurar un mensaje de sistema personalizado en `/config` > `Comportamiento` > `Comportamiento general`; consulte [Ajustes de comportamiento](/es-419/features/chatting-personality/behavior-tweaking/).
+También puedes configurar un prompt de sistema personalizado en `/config` > `Comportamiento` > `Comportamiento general`; consulta [Ajustes de comportamiento](/es-419/features/chatting-personality/behavior-tweaking/).
 
 ### Hábitos de nomenclatura
 
-Los administradores de servidores pueden abrir `/config` > `Persona` > Naming Habits para establecer cómo una persona se dirige a los miembros:
+Los administradores de servidores pueden abrir `/config` > `Persona` > `Hábitos de nombramiento` para establecer cómo una persona se dirige a los miembros:
 
 - Configura prefijos, sufijos y términos de dirección masculinos, femeninos y neutros separados.
 - Diferentes personas pueden dirigirse al mismo usuario con diferentes títulos (como uno que lo llama "Capitán" y otro que lo llama "Senpai").
-- Las anulaciones personales siguen a cada usuario a través de los servidores; consulte [Personalización](/es-419/features/knowledge/personalization/).
+- Los ajustes personales siguen a cada usuario a través de los servidores; consulta [Personalización](/es-419/features/knowledge/personalization/).
 
 ## Sprites (avatares de emoción)
 <!-- anchor: sprites-emotion-avatars -->
@@ -94,7 +94,7 @@ Al responder, elige el objeto que coincide con su emoción. Para usar uno, comie
 
 Administrar sprites en `/config` > `Persona` > Sprites (requiere Administrar servidor):
 
-- **Agregar o reemplazar**: seleccione la persona, proporcione una etiqueta, cargue una imagen (PNG, JPG o GIF) y, opcionalmente, escriba instrucciones de uso que describan cuándo mostrarla.
+- **Agregar o reemplazar**: selecciona la persona, proporciona una etiqueta, carga una imagen (PNG, JPG o GIF) y, opcionalmente, escribe instrucciones de uso que describan cuándo mostrarla.
 - **Editar**: actualiza la etiqueta, imagen o instrucciones de un objeto existente.
 - **Eliminar**: elimina los sprites que ya no deseas.
 - **Exportar e importar**: comparte o haz una copia de seguridad del paquete completo de sprites de la persona como un archivo.
@@ -105,4 +105,4 @@ Reemplazar el avatar de una persona predeterminada borra sus sprites incorporado
 
 ## Elección de persona por canal
 
-Para elegir qué persona le responde en un canal específico sin cambiar la configuración de todo el servidor, utilice Personal Spotlight; consulte [Personalización](/es-419/features/knowledge/personalization/#personal-spotlight).
+Para elegir qué persona te responde en un canal específico sin cambiar la configuración de todo el servidor, usa el enfoque personal; consulta [Personalización](/es-419/features/knowledge/personalization/#personal-spotlight).

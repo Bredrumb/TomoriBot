@@ -13,6 +13,18 @@ interface CooldownCheckResult {
   whitelistBlockReason?: WhitelistBlockReason;
 }
 
+export interface ActiveCooldown {
+  cooldownType: CooldownType;
+  expiresAt: number;
+}
+
+type TriggerCooldownResult = CooldownCheckResult &
+  (
+    | { isOnCooldown: false }
+    | { isOnCooldown: true; blockedByWhitelist: true }
+    | (ActiveCooldown & { isOnCooldown: true; blockedByWhitelist?: false })
+  );
+
 interface CooldownsCleanupResult {
   success: boolean;
   deletedCount: number;
@@ -82,7 +94,7 @@ class CooldownRepository {
     channelId: string,
     cooldownType: CooldownType,
     member: GuildMember | null = null,
-  ): Promise<CooldownCheckResult> {
+  ): Promise<TriggerCooldownResult> {
     if (cooldownType === CooldownType.OFF) {
       log.info(`[Cooldown Check] Cooldown type is OFF - skipping cooldown check`);
       return { isOnCooldown: false, remainingSeconds: 0, cooldownType };
@@ -131,12 +143,13 @@ class CooldownRepository {
         return { isOnCooldown: false, remainingSeconds: 0, cooldownType };
       }
 
-      const remainingMs = Number(cooldown.expiry_time) - now;
+      const expiresAt = Number(cooldown.expiry_time);
+      const remainingMs = expiresAt - now;
       const remainingSeconds = Math.ceil(remainingMs / 1000);
       log.info(
         `[Cooldown Check] FOUND active cooldown - ${remainingSeconds}s remaining (expires: ${cooldown.expiry_time})`,
       );
-      return { isOnCooldown: true, remainingSeconds, cooldownType };
+      return { isOnCooldown: true, remainingSeconds, cooldownType, expiresAt };
     } catch (error) {
       log.warn("Failed to check cooldown", {
         cooldownType,
@@ -219,7 +232,7 @@ class CooldownRepository {
     globalCooldownType: CooldownType,
     member: GuildMember | null = null,
     bypassWhitelistGate = false,
-  ): Promise<CooldownCheckResult> {
+  ): Promise<TriggerCooldownResult> {
     const memberRoleDiscIds = member ? member.roles.cache.map((role) => role.id) : undefined;
     const channel = member?.guild.channels.cache.get(channelId);
     const isThread = channel && "isThread" in channel && typeof channel.isThread === "function" && channel.isThread();

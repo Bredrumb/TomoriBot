@@ -5,11 +5,11 @@ sidebar:
 aiGenerated: true
 ---
 
-TomoriBot可以記住你在與她共享的每台伺服器上追蹤你的個人詳細資訊、自訂名稱和AI供應商憑證。你可以使用`/personal`命令管理這些設置，而無需更改任何伺服器的共用配置。
+TomoriBot可以記住你在與她共享的每台伺服器上追蹤你的個人詳細資訊、自訂名稱和AI供應商憑證。你可以使用`/personal`指令管理這些設置，而無需更改任何伺服器的共用配置。
 
 ## 個人記憶
 
-她了解到或記住的有關你的事實會在伺服器之間跟隨你。[記憶體](/zh-TW/features/knowledge/memory/long-term-memory/#personal-vs-server-memories) 頁面介紹了管理它們（新增、刪除、匯出或清除上下文）。
+她了解到或記住的有關你的事實會在伺服器之間跟隨你。[記憶體](/zh-TW/features/knowledge/memory/long-term-memory/#personal-vs-server-memories) 頁面介紹了管理它們（新增、刪除、匯出或清除脈絡）。
 
 ## 個人檔案與人格感知稱呼
 
@@ -23,7 +23,7 @@ TomoriBot可以記住你在與她共享的每台伺服器上追蹤你的個人�
 - **代名詞**：你喜歡的代名詞。
 - **稱呼風格**：選擇人格的男性、女性或中性命名變體。中性是預設值。
 
-TomoriBot永遠不會從一個欄位推斷另一個欄位。空白欄位將被清除並從提示上下文中省略。只有當你的隱私等級設定為`無`時，原始個人資料欄位才會向AI公開。
+TomoriBot永遠不會從一個欄位推斷另一個欄位。空白欄位將被清除並從提示脈絡中省略。只有當你的隱私等級設定為`無`時，原始個人資料欄位才會向AI公開。
 
 **介面**部分可讓你設定數值 UTC 位移（-12 到 +14）或匹配伺服器預設值。半小時與一刻鐘也同樣支援：印度可以輸入 `5:30` 或 `5.5`，尼泊爾可以輸入 `5:45`。TomoriBot 僅儲存此數值位移，而不儲存地理位置或 IANA 時區，因此不會自動跟隨日光節約時間調整。
 
@@ -64,11 +64,11 @@ TomoriBot永遠不會從一個欄位推斷另一個欄位。空白欄位將被�
 
 將功能從伺服器預設切換為個人覆蓋範圍會在儲存前顯示確認提示。更新你已使用的供應商的憑證會跳過確認。
 
-思想日誌屬性將使用你的個人金鑰轉給你。你可以在`/personal config` > `模型` > 採樣器和參數中調整你的個人模型參數（溫度、top-p、令牌上限）。若要註冊私有自訂端點，請參閱[自訂端點](/zh-TW/features/setup-administration/providers-and-models/#custom-endpoints)。
+思想日誌屬性將使用你的個人金鑰轉給你。你可以在`/personal config` > `模型` > 採樣器和參數中調整你的個人模型參數（溫度、top-p、Token上限）。若要註冊私有自訂端點，請參閱[自訂端點](/zh-TW/features/setup-administration/providers-and-models/#custom-endpoints)。
 
 ### 錯誤處理和回退
 
-如果在使用你的個人供應商時請求失敗，錯誤提示會將你引導至你的個人命令（`/personal providers`、`/personal config`），而不是伺服器設定。
+如果在使用你的個人供應商時請求失敗，錯誤提示會將你引導至你的個人指令（`/personal providers`、`/personal config`），而不是伺服器設定。
 
 在`/personal config` > `模型` > `備援`中，你最多可以列出五個備援模型。它們可以來自你儲存的任何供應商，並在你的個人文字模型失敗時依序嘗試。切換你的個人文字模型會保留此清單，但如果新模型已在清單中，則會將其從中移除。
 
@@ -86,13 +86,13 @@ TomoriBot永遠不會從一個欄位推斷另一個欄位。空白欄位將被�
 
 - **外觀** (`個人檔案` > `外觀`)：儲存每當[影像產生](/zh-TW/features/capabilities/media-generation/image-generation/#tag-customization)引用你時使用的booru風格外觀標籤。提交一個空框以清除它們。
 - **隱私控制** (`隱私` > `隱私控制`)：選擇你的可見性等級（`無`、`部分`或`完整`）、切換跨伺服器短期記憶共用，或關閉[來自人格的標註](/features/chatting-personality/natural-nudges/#ping-user)以使人格絕不主動 @標註 你發起對話。
-- **回應模式** (`進階` > `回應模式`)：切換你的個人覆蓋[故意觸發模式](/zh-TW/features/chatting-personality/chatting-and-triggers/#deliberate-trigger-mode)。
+- **回應模式** (`進階` > `回應模式`)：切換你的個人覆蓋[明確觸發模式](/zh-TW/features/chatting-personality/chatting-and-triggers/#deliberate-trigger-mode)。
 - **模擬**（`進階` > `模擬他人`）：設定當有人為你呼叫`/impersonate user`時所使用的可重複使用的提示。
 
-## 個人焦點
+## 個人聚光燈
 <!-- anchor: personal-spotlight -->
 
-Personal Spotlight縮小了你可以在特定頻道中觸發的人格範圍，並可以選擇為你的訊息指派後備自動觸發人格。它的範圍僅限於你和一個通道：它不會影響伺服器中的其他任何人。
+個人聚光燈縮小了你可以在特定頻道中觸發的人格範圍，並可以選擇為你的訊息指派後備自動觸發人格。它的範圍僅限於你和一個頻道：它不會影響伺服器中的其他任何人。
 
 若要在`/personal config` > `進階` > 個人聚光燈中設定聚光燈：
 
