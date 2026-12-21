@@ -1230,5 +1230,110 @@
     "codename": "cloudflare/clef-2",
     "releaseDate": null,
     "offeredAt": "2026-12-14"
+  },
+  {
+    "provider": "openrouter",
+    "table": "llmSections",
+    "codename": "~moonshotai/kimi-latest:tee",
+    "releaseDate": "2026-04-27",
+    "offeredAt": "2026-12-21"
+  },
+  {
+    "provider": "openrouter",
+    "table": "llmSections",
+    "codename": "~google/gemini-helium-latest",
+    "releaseDate": "2026-12-18",
+    "offeredAt": "2026-12-21"
+  },
+  {
+    "provider": "openrouter",
+    "table": "decisionSections",
+    "codename": "levanto/sage2",
+    "releaseDate": null,
+    "offeredAt": "2026-12-21"
+  },
+  {
+    "provider": "openrouter",
+    "table": "decisionSections",
+    "codename": "typesafe/jev-1.16",
+    "releaseDate": null,
+    "offeredAt": "2026-12-21"
+  },
+  {
+    "provider": "openrouter",
+    "table": "decisionSections",
+    "codename": "langchain/raven-1:free",
+    "releaseDate": null,
+    "offeredAt": "2026-12-21"
+  },
+  {
+    "provider": "openrouter",
+    "table": "decisionSections",
+    "codename": "perplexity/guardian-1-decider",
+    "releaseDate": null,
+    "offeredAt": "2026-12-21"
+  },
+  {
+    "provider": "openrouter",
+    "table": "decisionSections",
+    "codename": "nvidia/nemotron-3.5-decision-8b",
+    "releaseDate": null,
+    "offeredAt": "2026-12-21"
+  },
+  {
+    "provider": "openrouter",
+    "table": "decisionSections",
+    "codename": "nvidia/nemotron-3.5-decision-8b:free",
+    "releaseDate": null,
+    "offeredAt": "2026-12-21"
+  },
+  {
+    "provider": "openrouter",
+    "table": "decisionSections",
+    "codename": "~perplexity/guardian-decider-latest",
+    "releaseDate": null,
+    "offeredAt": "2026-12-21"
+  },
+  {
+    "provider": "openrouter",
+    "table": "decisionSections",
+    "codename": "google/gemini-decision-2",
+    "releaseDate": null,
+    "offeredAt": "2026-12-21"
+  },
+  {
+    "provider": "openrouter",
+    "table": "decisionSections",
+    "codename": "~google/gemini-decision-latest",
+    "releaseDate": null,
+    "offeredAt": "2026-12-21"
+  },
+  {
+    "provider": "openrouter",
+    "table": "decisionSections",
+    "codename": "liquid/d1.3",
+    "releaseDate": null,
+    "offeredAt": "2026-12-21"
+  },
+  {
+    "provider": "openrouter",
+    "table": "decisionSections",
+    "codename": "nace-ai/drex-max-v2",
+    "releaseDate": null,
+    "offeredAt": "2026-12-21"
+  },
+  {
+    "provider": "openrouter",
+    "table": "decisionSections",
+    "codename": "morph/prism",
+    "releaseDate": null,
+    "offeredAt": "2026-12-21"
+  },
+  {
+    "provider": "openrouter",
+    "table": "decisionSections",
+    "codename": "celeris/celeris-1.1-decision",
+    "releaseDate": null,
+    "offeredAt": "2026-12-21"
   }
 ]
