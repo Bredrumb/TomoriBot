@@ -15,23 +15,28 @@ aiGenerated: true
 ---
 
 TomoriBot可以从 [SillyTavern](https://github.com/SillyTavern/SillyTavern) 导入资源：
-提示管理器预设（控制提示词结构）、角色卡（角色定义）以及世界书（内嵌的角色书或独立的世界设定文件）。
+提示管理器预设集（控制提示词结构）、角色卡（角色定义）以及世界书（内嵌的角色书或独立的世界设定文件）。
 如果你从未使用过SillyTavern，可以放心地跳过此页面。
 
 ## 角色卡导入
 
-使用 `/persona import` 将现有的SillyTavern角色带入Discord。它支持：
+使用`/persona import`将现有的SillyTavern角色带入Discord，导入时会自动转换卡片。如果想根据该角色创建一个全新的人格，请把卡片传给`/persona generate`。
 
-- 内嵌 `chara` 或 `char` 元数据的 **PNG卡片**。
-- 具有根级属性的 **v2格式JSON** 卡片（`name`、`description`、`first_mes`）。
-- **v3 JSON** 卡片（带有嵌套 `data` 对象的 `spec: "chara_card_v3"`）。
-- **`.charx`归档**（角色卡V3包）。
+| 格式 | 识别依据 |
+|---|---|
+| PNG卡片 | 内嵌的`chara`或`char`元数据 |
+| v2格式JSON | 根级的`name`、`description`、`first_mes` |
+| v3 JSON | 带有嵌套`data`对象的`spec: "chara_card_v3"` |
+| `.charx`（角色卡V3包） | 包含`card.json`的ZIP压缩包。捆绑的图标、立绘、音频和视频会被跳过；请在`/config` > `人格` > `身份与性格`中设置头像，在`/config` > `人格` > `立绘`中添加立绘 |
 
-`.charx`文件是包含 `card.json` 定义的ZIP压缩包。TomoriBot从 `card.json` 导入角色文本，并跳过捆绑的资源文件（图标、立绘、音频、视频）。你可以在 `/config` > `人格` > `身份与性格` 中设置头像，在 `/config` > `人格` > `立绘` 中添加立绘。
+| 导入的字段 | 默认上限 |
+|---|---|
+| 每个文本字段 | 5,000个字符 |
+| 属性 | 200 |
+| 示例对话 | 每侧100条 |
+| 触发词 | 100 |
 
-如果上传的文件是不带TomoriBot元数据的有效SillyTavern卡片，导入时会自动进行转换。你还可以将卡片传给 `/persona generate`，以创建受该角色启发的新人格。
-
-导入在保存前会进行校验（默认限制：每个文本字段5,000个字符、200个属性、每侧100对示例对话、100个触发词）。有关字段映射和转换机制，请参阅[卡片支持架构](/architecture/integrations/sillytavern/card-support/)。
+有关字段映射和转换，请参阅[卡片支持架构](/architecture/integrations/sillytavern/card-support/)。
 
 :::tip
 卡片中的角色书会成为该人格的[世界书](/features/knowledge/memory/lorebooks/)。已停用的条目会保持停用状态。重新导入卡片会替换该人格的整本世界书，包括你自己添加的条目。
@@ -39,9 +44,15 @@ TomoriBot可以从 [SillyTavern](https://github.com/SillyTavern/SillyTavern) 导
 
 ## 角色卡导出
 
-使用 `/persona export` 并将 `output_format` 设为 `兼容 SillyTavern 的 PNG`，即可将人格带入 SillyTavern。导出的角色卡包含头像、性格、示例对话、人格提示词和人格世界书。卡片不包含开场白；开始聊天前请在 SillyTavern 中自行添加。
+使用`/persona export`并选择一个`output_format`：
 
-触发设置、搭话、语音设置以及世界书频道限制等 TomoriBot 专属设置不会包含在内。选择 `TomoriBot 卡片` 或 `原始 JSON` 可保留 TomoriBot 人格设置。`TomoriBot 压缩包` 还会携带立绘与角色参考媒体，以及已指定的语音参考音频。这个 ZIP 是 TomoriBot 格式；用于 SillyTavern 时请使用 `兼容 SillyTavern 的 PNG`。
+| 格式 | 打开位置 | 包含内容 |
+|---|---|---|
+| `兼容 SillyTavern 的 PNG` | SillyTavern | 头像、性格、示例对话、人格提示词和人格世界书。不含触发设置、搭话、语音设置和世界书频道限制 |
+| `TomoriBot 卡片`、`原始 JSON` | TomoriBot | 全部TomoriBot人格设置 |
+| `TomoriBot 压缩包`（ZIP） | TomoriBot | 人格设置，外加立绘、角色参考媒体和已指定的语音参考音频 |
+
+SillyTavern卡片不包含开场白，开始聊天前请在SillyTavern中自行添加。
 
 ## 提示词预设集
 <!-- anchor: prompt-presets -->
@@ -69,18 +80,17 @@ SillyTavern提示管理器预设集控制发送给模型的提示词顺序和布
 
 ### 原生区块如何映射
 
-原生区块直接映射到TomoriBot的提示词组件：
-
-- `main`：配置时的频道提示词覆盖
-- `charDescription`：`/config` > `人格` > `高级`
-- `charPersonality`：`/config` > `人格` > `身份与性格`
-- `dialogueExamples`：`/config` > `人格` > `身份与性格`
-- `chatHistory`：实时的频道消息历史
-- `worldInfoBefore` 与 `worldInfoAfter`：对应插入位置的世界书条目，其后紧跟检索到的文档上下文
+| 原生区块 | 内容来源 |
+|---|---|
+| `main` | 配置时的频道提示词覆盖 |
+| `charDescription` | `/config` > `人格` > `高级` |
+| `charPersonality`、`dialogueExamples` | `/config` > `人格` > `身份与性格` |
+| `chatHistory` | 实时的频道消息历史 |
+| `worldInfoBefore`、`worldInfoAfter` | 对应插入位置的世界书条目，其后是检索到的文档上下文 |
 
 ### 系统提示词规则
 
-当导入的预设集处于生效状态时，它将完全控制系统提示词。TomoriBot的内置提示词以及来自 `/config` > `行为` > `常规行为` 的自定义提示词均不会发送，该处的系统提示词按钮也会被锁定。你的自定义提示词仍会保留，当你在 `/config` > `插件` > `SillyTavern 预设集` 中关闭该预设集时，自定义提示词将恢复生效。
+生效中的导入预设集会完全控制系统提示词。TomoriBot的内置提示词以及你在`/config` > `行为` > `常规行为`中设置的自定义提示词都不会发送，该处的系统提示词按钮也会被锁定。关闭该预设集后，你的自定义提示词会恢复生效。
 
 ### 预设集宏
 <!-- anchor: preset-macros -->

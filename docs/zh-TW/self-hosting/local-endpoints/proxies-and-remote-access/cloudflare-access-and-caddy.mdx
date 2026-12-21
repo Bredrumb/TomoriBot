@@ -21,11 +21,11 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 | 金鑰意外在TomoriBot外部洩漏 | 有效的引擎金鑰可直接呼叫通道 | 單靠引擎金鑰無法呼叫受保護的通道，但仍可呼叫公開中繼 |
 | 移除中繼的存取權限 | 輪換引擎金鑰以撤銷該金鑰 | 獨立於引擎金鑰之外撤銷其Access服務權杖 |
 
-這不會變更TomoriBot的伺服器或個人權限，也不會對bot維運者隱藏端點設定。Caddy金鑰持有者仍可直接使用其允許的路由。ComfyUI工作流依然能夠執行已安裝的節點；路由限制不會對它們進行沙盒隔離，也不會隔離使用者。
+這不會變更TomoriBot的權限，也不會對bot維運者隱藏端點設定；Caddy金鑰持有者仍可直接呼叫其允許的路由。
 
-你需要第二個公開HTTPS主機名稱（例如`relay.example.net`），以及一台可以執行[Caddy](https://caddyserver.com/docs/install)的主機。它可以與bot共用同一台伺服器，或使用你控制的另一台伺服器。Azure與Hetzner工作流不會自動部署此中繼。Caddy會增加一個處理程序與額外的網路跳點；負載取決於使用該中繼的請求量。
+TomoriBot只會傳送Bearer金鑰，因此由Caddy檢查該金鑰並加上Access標頭。請將Access憑證保留在Caddy上，只在TomoriBot中儲存用戶端金鑰。
 
-TomoriBot的端點面板會傳送Bearer金鑰，但無法新增Access服務權杖標頭。Caddy會檢查該金鑰並加上標頭。請將Access憑證保留在Caddy上；只在TomoriBot中儲存用戶端金鑰。
+你需要第二個公開HTTPS主機名稱（例如`relay.example.net`），以及一台執行[Caddy](https://caddyserver.com/docs/install)的主機，可以是bot的伺服器，或你控制的另一台伺服器。
 
 ## 1.保護通道主機名稱
 
@@ -36,7 +36,7 @@ TomoriBot的端點面板會傳送Bearer金鑰，但無法新增Access服務權�
 3. 新增一條動作為`Service Auth`的政策，以及一條類型為`Service Token`的`Include`規則，僅選取你的權杖。移除寬鬆的`Allow`或`Bypass`政策，並檢查是否有其他更具體的應用程式繞過保護。
 4. 儲存應用程式。記下它的Application Audience (AUD)標籤與你的Cloudflare One團隊名稱，以便填入下方YAML。
 
-請在發布通道DNS之前部署好Access保護。服務權杖放在Caddy上；接下來建立的通道憑證JSON則放在你的本機電腦上。
+服務權杖放在Caddy上。接下來建立的通道憑證JSON則留在你的本機電腦上。
 
 ## 2.在通道中要求Access驗證
 
@@ -56,7 +56,7 @@ TomoriBot的端點面板會傳送Bearer金鑰，但無法新增Access服務權�
           - YOUR_APPLICATION_AUD
 ```
 
-保留基礎指南中的頂層通道、憑證欄位與最後的404規則。若是ComfyUI或TTS，請保留該引擎的`path`與`service`。[連接器Access檢查](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/configure-tunnels/origin-parameters/#access)即使在其邊緣保護意外遭到移除時，仍會在本機要求應用程式的JWT。
+保留基礎指南中的頂層通道欄位與最後的404規則；若是ComfyUI或TTS，也請保留該引擎的`path`與`service`。即使邊緣保護不小心遭到移除，[連接器Access檢查](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/configure-tunnels/origin-parameters/#access)仍會要求應用程式的權杖。
 
 依照基礎指南所示驗證連入規則、發布通道DNS並啟動連接器。沒有Access憑證的請求現在必須被拒絕。
 
@@ -113,7 +113,7 @@ fi
 
 將`relay.example.net`指向中繼伺服器的HTTPS入口。獨立運行的Caddy需要連入連接埠443與憑證驗證連線（通常為連接埠80與443）。中繼紀錄請使用僅限DNS（DNS-only）的紀錄，避免觸發第二層Cloudflare代理逾時。如果你的部署另行終止TLS，請保持Caddy的後端接聽器私密。
 
-隨附檔案會檢查用戶端金鑰、限制路由與方法，並隱藏上游錯誤內容。其管理API已停用，因此在變更設定或密鑰後請重新啟動Caddy。請將其環境與持續保存的設定保持私密，並保持關閉除錯與標頭紀錄。
+隨附檔案會檢查用戶端金鑰、限制路由與方法，並隱藏上游錯誤內容。其管理API已關閉，因此在變更設定或密鑰後請重新啟動Caddy。請保持關閉除錯與標頭紀錄。
 
 ## 4.驗證Access與中繼驗證
 {/* anchor: validate-each-authentication-check */}
@@ -128,12 +128,12 @@ fi
 | 中繼URL，缺少或錯誤的用戶端金鑰 | 中繼回傳401 |
 | 中繼URL，正確的金鑰但錯誤的方法或管理路徑 | 中繼回傳404 |
 
-Access拒絕回應可能是401、403或登入重新導向。請確認成功回應包含引擎JSON；即使狀態碼為200，HTML登入頁面仍屬於失敗。通過Access驗證後，直接通道上的管理路徑也必須回傳404。
+Access拒絕回應可能是401、403或登入重新導向。即使狀態碼為200，HTML登入頁面仍屬於失敗。通過Access驗證後，直接通道上的管理路徑也必須回傳404。
 
 <details>
 <summary>驗證檢查指令</summary>
 
-在已載入三個密鑰且停用文字記錄與追蹤的情況下，從中繼主機執行。這些指令會印出狀態碼與內容類型，不會跟隨重新導向，也不會印出憑證。
+在已載入三個密鑰且停用工作階段紀錄與追蹤的情況下，從中繼主機執行。這些指令會印出狀態碼與內容類型，不會跟隨重新導向，也不會印出憑證。
 
 若是ComfyUI或TTS，請使用其主機名稱與密鑰、移除`/v1`，並將`/models`替換為`/system_stats`或`/health`。只有當該引擎沒有驗證時才略過來源金鑰檢查。
 
@@ -259,9 +259,9 @@ tts-relay.example.net {
 | ComfyUI | 相容性`ComfyUI`、基礎URL `https://comfy-relay.example.net`、該站台的用戶端金鑰 | 圖片生成、參考圖片上傳、輸出下載與取消；影片請另外測試 |
 | 本機TTS | 相容性`tts-clone`、基礎URL `https://tts-relay.example.net`、該站台的用戶端金鑰 | 短句合成並回傳可播放音訊；若支援請測試語音設計 |
 
-模型與工作流請依照[ComfyUI設定](/self-hosting/local-endpoints/setup-comfyui/)或[TTS設定](/self-hosting/local-endpoints/text-to-speech/)操作。這些連線不使用`/v1`後綴。請測試每個主機名稱的路由與驗證，ComfyUI使用`/system_stats`，TTS使用`/health`。
+模型與工作流程請依照[ComfyUI設定](/self-hosting/local-endpoints/setup-comfyui/)或[TTS設定](/self-hosting/local-endpoints/text-to-speech/)操作。這些連線不使用`/v1`後綴。請測試每個主機名稱的路由與驗證，ComfyUI使用`/system_stats`，TTS使用`/health`。
 
-請讓沒有內建驗證的引擎保持繫結在回環位址。只有當來源端點有強制要求金鑰時，其錯誤金鑰檢查才會生效；每個中繼仍會要求其用戶端金鑰。ComfyUI工作流未經沙盒隔離：金鑰持有者可執行已安裝的節點、讀取透過`/view`公開的檔案、取消工作並卸載模型。請使用專用的執行個體。
+請讓沒有內建驗證的引擎保持繫結在回環位址。只有當來源端點有強制要求金鑰時，其錯誤金鑰檢查才會生效；每個中繼仍會要求其用戶端金鑰。ComfyUI工作流程未經沙盒隔離：金鑰持有者可執行已安裝的節點、讀取透過`/view`公開的檔案、取消工作並卸載模型。請使用專用的執行個體。
 
 隨附的設定檔僅公開API路由。ComfyUI使用工作輪詢，因此不需要WebSocket路由。TTS僅允許`GET /health`與`POST /synthesize`；其他語音或轉錄API需要各自的路由。KoboldCPP的卸載路由已被排除，因此透過聊天設定檔無法使用自動文字與ComfyUI VRAM切換釋放功能。
 

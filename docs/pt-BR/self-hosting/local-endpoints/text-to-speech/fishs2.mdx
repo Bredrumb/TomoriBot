@@ -7,15 +7,11 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 
 Sintetize falas de personagens multilíngues altamente expressivas com tags de emoção refinadas usando o [Fish Audio S2 Pro](https://github.com/fishaudio/fish-speech).
 
-O Fish Audio S2 Pro é um modelo de conversão de texto em fala multilíngue com 4B de parâmetros desenvolvido para clonagem de voz de alta fidelidade. O TomoriBot conecta-se ao modelo por meio do wrapper local em `servers/tts/fishs2/`. Ele usa por padrão os pesos oficiais em BF16 (`fishaudio/s2-pro`), com um checkpoint quantizado em INT8 opcional (`Imagilux/fishaudio-s2-pro`) para GPUs com 8 a 12 GB de VRAM.
-
-O Fish S2 Pro suporta tags de expressão entre colchetes, como `[whisper]`, `[excited]` e `[angry]`. Configure o endpoint com a marcação `Tags em Colchetes` para que o TomoriBot preserve esses controles nos scripts de voz gerados.
+O Fish Audio S2 Pro é um modelo de clonagem de voz com 4B de parâmetros. O TomoriBot o acessa por meio do wrapper em `servers/tts/fishs2/`, que usa por padrão os pesos oficiais em BF16 (`fishaudio/s2-pro`), ou um [checkpoint INT8](#low-vram-option-int8-quantization) para GPUs com 8 a 12 GB de VRAM.
 
 ## Licença
 
-O código do Fish Speech e os pesos do modelo S2 Pro são distribuídos sob a Fish Audio Research License. A pesquisa e o uso não comercial são permitidos sob seus termos; o uso comercial exige uma licença separada da Fish Audio.
-
-O TomoriBot não redistribui os pesos do modelo. Cada usuário de hospedagem própria baixa o Fish S2 Pro diretamente do Hugging Face e é responsável por cumprir a Fish Audio Research License. A atribuição obrigatória é: Built with Fish Audio.
+O código do Fish Speech e os pesos do S2 Pro usam a Fish Audio Research License, que permite pesquisa e uso não comercial. O uso comercial exige uma licença separada da Fish Audio. Você mesmo baixa os pesos do Hugging Face e deve seguir a licença, incluindo a atribuição "Built with Fish Audio".
 
 ## Hardware e sistemas operacionais
 
@@ -37,14 +33,14 @@ A partir da raiz do repositório do TomoriBot:
 <Tabs syncKey="operating-system">
 <TabItem label="Windows">
 
-O Windows nativo é fornecido apenas para avaliação. Como a latência de envio do driver no modo eager não compilado é alta no Windows, a geração pode levar cerca de 8 a 10 minutos por clipe:
+O Windows nativo serve apenas para avaliação, porque roda sem compilação:
 
 ```powershell
 .\servers\tts\fishs2\install-fishs2.ps1
 .\servers\tts\fishs2\.venv\Scripts\python.exe servers\tts\fishs2\server.py
 ```
 
-O instalador em PowerShell tem como alvo padrão CUDA (`cu124`). Para instalar em uma máquina apenas com CPU sem GPU NVIDIA, passe `-Cpu`:
+O instalador tem como alvo CUDA (`cu124`). Em uma máquina sem GPU NVIDIA, passe `-Cpu`:
 
 ```powershell
 .\servers\tts\fishs2\install-fishs2.ps1 -Cpu
@@ -56,7 +52,7 @@ Se o PyTorch no Windows precisar ser reinstalado com suporte a CUDA:
 .\servers\tts\fishs2\.venv\Scripts\pip.exe install --force-reinstall torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu124
 ```
 
-O TomoriBot para de aguardar uma mensagem de voz após `TTS_SYNTHESIZE_TIMEOUT_MS` (padrão de 240000 ms), que é menor do que o tempo que um clipe no Windows nativo leva. Aumente esse valor no `.env` do TomoriBot (por exemplo, `TTS_SYNTHESIZE_TIMEOUT_MS=900000`) durante a avaliação no Windows nativo.
+O `TTS_SYNTHESIZE_TIMEOUT_MS` do TomoriBot (padrão de 240000 ms) é menor do que o tempo que um clipe no Windows nativo leva. Aumente-o no `.env` do TomoriBot, por exemplo para `900000`, durante a avaliação.
 
 </TabItem>
 <TabItem label="Linux">
@@ -77,12 +73,12 @@ servers/tts/fishs2/.venv/bin/hf auth login
 </TabItem>
 <TabItem label="Mac">
 
-**Sem testes no Mac.** `install-fishs2.sh` tem como alvo o fork fixado `Imagilux/fish-speech` feito para hosts Linux e CUDA (`FISH_S2_COMPILE=1` não está disponível no macOS, e o checkpoint BF16 de 4B exige cerca de 16-18 GB de memória). Execute o Fish S2 Pro em um host NVIDIA Linux ou Windows atrás de um [túnel remoto autenticado](/self-hosting/local-endpoints/proxies-and-remote-access/cloudflare-tunnel/), ou use [VoxCPM2](/self-hosting/local-endpoints/text-to-speech/voxcpm2/) ou [IrodoriTTS](/self-hosting/local-endpoints/text-to-speech/irodoritts/) localmente no Mac.
+**Sem testes no Mac.** O fork fixado `Imagilux/fish-speech` do instalador tem como alvo Linux e CUDA, `FISH_S2_COMPILE=1` não está disponível no macOS, e o checkpoint BF16 precisa de cerca de 16-18 GB de memória. Execute o Fish S2 Pro em um host NVIDIA Linux ou Windows atrás de um [túnel remoto autenticado](/self-hosting/local-endpoints/proxies-and-remote-access/cloudflare-tunnel/), ou use [VoxCPM2](/self-hosting/local-endpoints/text-to-speech/voxcpm2/) ou [IrodoriTTS](/self-hosting/local-endpoints/text-to-speech/irodoritts/) no Mac.
 
 </TabItem>
 </Tabs>
 
-O instalador baixa a execução fixada do Fish Speech e o checkpoint oficial em BF16. Defina `FISH_S2_MODEL_REVISION` com uma revisão imutável para garantir downloads reproduzíveis do modelo. No Windows, se o Hugging Face solicitar autenticação, execute `.\servers\tts\fishs2\.venv\Scripts\hf.exe auth login` após aceitar a licença e depois execute o instalador novamente.
+O instalador baixa a execução fixada do Fish Speech e o checkpoint em BF16. Defina `FISH_S2_MODEL_REVISION` com uma revisão fixa para downloads reproduzíveis. No Windows, se o Hugging Face solicitar autenticação, execute `.\servers\tts\fishs2\.venv\Scripts\hf.exe auth login` após aceitar a licença e depois execute o instalador novamente.
 
 ## Transcrição de referência obrigatória
 
@@ -106,13 +102,11 @@ Em seguida, adicione a entrada de modelo do endpoint e ative-a em `/config` em M
 
 ## Adicionar vozes de persona
 
-1. Prepare um clipe de referência limpo de 10 a 20 segundos com apenas um locutor e pouco ou nenhum ruído de fundo.
+1. Prepare um clipe limpo de um único locutor com pouco ruído de fundo. O projeto upstream recomenda de 10 a 30 segundos.
 2. Em `/config`, abra Modelos > Parâmetros TTS e Vozes e envie a amostra de voz.
 3. **Insira a transcrição exata** falada no clipe de referência no campo de texto de referência.
 4. Em `/config`, abra Persona > Voz e atribua a amostra à persona.
-5. Gere uma mensagem de voz com `/generate voice-message` ou deixe o TomoriBot gerar uma por meio da ferramenta de mensagem de voz.
-
-O projeto upstream recomenda amostras de referência de 10 a 30 segundos.
+5. Teste com `/generate voice-message`.
 
 ## Controles de expressão
 
@@ -122,7 +116,7 @@ O Fish S2 Pro consegue variar a entonação dentro de uma mesma fala usando tags
 [whisper] Keep your voice down. [excited] Wait, you actually found it?
 ```
 
-Como o endpoint usa a marcação `Tags em Colchetes`, o TomoriBot preserva essas tags em vez de removê-las antes da síntese.
+A configuração de marcação `Tags em Colchetes` mantém essas tags no script em vez de removê-las.
 
 ## Configuração
 
@@ -151,11 +145,12 @@ Lidas por `install-fishs2.sh` e `install-fishs2.ps1`. Registre qualquer valor qu
 | `FISH_S2_MODEL_ID` | `fishaudio/s2-pro` | Repositório do Hugging Face para download |
 | `FISH_S2_MODEL_REVISION` | `main` | Revisão do Hugging Face para download |
 
-O áudio de referência deve ser um arquivo PCM RIFF/WAVE descompactado, não vazio e com no máximo 10 MB decodificado. O limite é validado antes da inferência para impedir que uma solicitação em base64 com tamanho excessivo consuma memória indefinidamente, e comporta cerca de 237 segundos do WAV mono a 22,05 kHz enviado pelo TomoriBot.
+O áudio de referência deve ser um WAV PCM descompactado, não vazio e com no máximo 10 MB decodificado, cerca de 237 segundos do áudio mono a 22,05 kHz que o TomoriBot envia.
 
 ## Opção de baixo consumo de VRAM (quantização INT8)
+{/* anchor: low-vram-option-int8-quantization */}
 
-Usuários rodando em GPUs com restrição de VRAM (por exemplo, 8 a 12 GB) que não comportam o checkpoint oficial em BF16 podem optar pelo modelo quantizado em INT8 (`Imagilux/fishaudio-s2-pro`):
+Em GPUs com 8 a 12 GB de VRAM, use o checkpoint INT8 (`Imagilux/fishaudio-s2-pro`). Ele reduz os pesos do transformer de cerca de 10,3 GB para 5,1 GB, mantém os embeddings de áudio e as camadas de codec em BF16 e cabe em cerca de 10 GB de VRAM. Ele tem como alvo GPUs NVIDIA no Linux e no Windows e não foi testado no Mac.
 
 <Tabs syncKey="operating-system">
 <TabItem label="Windows">
@@ -182,11 +177,7 @@ bash servers/tts/fishs2/install-fishs2.sh
 </TabItem>
 <TabItem label="Mac">
 
-A quantização CUDA em INT8 visa GPUs NVIDIA no Linux e no Windows e não foi testada no Mac.
-
 </TabItem>
 </Tabs>
 
 Inicie `server.py` a partir do mesmo shell, ou defina as mesmas três variáveis antes de iniciá-lo, para que o wrapper carregue o diretório INT8 em vez do padrão BF16.
-
-O checkpoint em INT8 reduz os pesos do transformer de ~10,3 GB para ~5,1 GB enquanto mantém os embeddings de áudio e as camadas de codec em BF16, cabendo dentro de aproximadamente 10 GB de VRAM total.

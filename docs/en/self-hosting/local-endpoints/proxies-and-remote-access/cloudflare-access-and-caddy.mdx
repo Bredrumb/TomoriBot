@@ -21,11 +21,11 @@ Add a second authentication check to a [Cloudflare Tunnel](/self-hosting/local-e
 | Key accidentally disclosed outside TomoriBot | A valid engine key can call the tunnel directly | The engine key alone cannot call the protected tunnel, but it can still call the public relay |
 | Removing a relay's access | Rotate the engine key to revoke that key | Revoke its Access service token independently of the engine key |
 
-This does not change TomoriBot's server/personal permissions or hide endpoint settings from the bot operator. Caddy key holders can still use its allowed routes directly. ComfyUI workflows remain capable of running installed nodes; route restrictions do not sandbox them or isolate users.
+It does not change TomoriBot's permissions or hide endpoint settings from the bot operator, and Caddy key holders can still call its allowed routes directly.
 
-You need a second public HTTPS hostname, such as `relay.example.net`, and a host where you can run [Caddy](https://caddyserver.com/docs/install). It can share the bot's server or use another server you control. The Azure/Hetzner workflows do not deploy this relay automatically. Caddy adds a process and an extra network hop; load depends on requests using the relay.
+TomoriBot sends only a Bearer key, so Caddy checks that key and adds the Access headers. Keep the Access credentials on Caddy and save only the client key in TomoriBot.
 
-TomoriBot's endpoint panel sends a Bearer key and cannot add the Access service-token headers. Caddy checks that key and adds the headers. Keep the Access credentials on Caddy; save only the client key in TomoriBot.
+You need a second public HTTPS hostname, such as `relay.example.net`, and a host for [Caddy](https://caddyserver.com/docs/install), either the bot's server or another one you control.
 
 ## 1. Protect the tunnel hostname
 
@@ -36,7 +36,7 @@ In the Cloudflare One dashboard:
 3. Add a policy with action `Service Auth` and an `Include` rule of type `Service Token`, selecting only your token. Remove broad `Allow` or `Bypass` policies and check for more-specific applications that bypass protection.
 4. Save the application. Record its Application Audience (AUD) tag and your Cloudflare One team name for the YAML below.
 
-Keep Access protection in place before publishing tunnel DNS. The service token belongs on Caddy; the tunnel credential JSON created next belongs on your local computer.
+The service token belongs on Caddy. The tunnel credential JSON created next stays on your local computer.
 
 ## 2. Require Access in the tunnel
 
@@ -56,7 +56,7 @@ Add this `originRequest` block to each engine's hostname rule, replacing the tea
           - YOUR_APPLICATION_AUD
 ```
 
-Keep the top-level tunnel/credential fields and final 404 rule from the basic guide. For ComfyUI or TTS, retain that engine's `path` and `service`. The [connector Access check](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/configure-tunnels/origin-parameters/#access) requires the application's JWT locally even if its edge protection is accidentally removed.
+Keep the top-level tunnel fields and final 404 rule from the basic guide, and for ComfyUI or TTS keep that engine's `path` and `service`. The [connector Access check](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/configure-tunnels/origin-parameters/#access) still requires the application's token if edge protection is removed by mistake.
 
 Validate the ingress rules, publish tunnel DNS, and start the connector as shown in the basic guide. A request without Access credentials must now be denied.
 
@@ -113,7 +113,7 @@ For unattended startup, use Caddy's [systemd service](https://caddyserver.com/do
 
 Point `relay.example.net` at the relay server's HTTPS ingress. Standalone Caddy needs inbound 443 and certificate-challenge connectivity, normally ports 80/443. Use a DNS-only relay record to avoid a second Cloudflare proxy timeout. If your deployment terminates TLS separately, keep Caddy's backend listener private.
 
-The supplied file checks the client key, limits routes and methods, and hides upstream error bodies. Its admin API is disabled, so restart Caddy after changing configuration or secrets. Keep its environment and persisted configuration private and leave debug/header logging off.
+The supplied file checks the client key, limits routes and methods, and hides upstream error bodies. Its admin API is off, so restart Caddy after changing configuration or secrets. Leave debug and header logging off.
 
 
 ## 4. Verify Access and relay authentication
@@ -129,7 +129,7 @@ From the Caddy host, verify these checks before saving the relay endpoint:
 | Relay URL, missing or wrong client key | Relay returns 401 |
 | Relay URL, correct key but wrong method or management path | Relay returns 404 |
 
-Access denial may be 401, 403, or a login redirect. Check that successful responses contain engine JSON; an HTML login page is a failure even with status 200. Direct tunnel management paths must also return 404 after Access authentication.
+Access denial may be 401, 403, or a login redirect. An HTML login page is a failure even with status 200. Direct tunnel management paths must also return 404 after Access authentication.
 
 <details>
 <summary>Authentication-check commands</summary>

@@ -48,6 +48,14 @@ TomoriBot可以加入伺服器的語音頻道，聽裡面每個人說話，並�
 
 Google、OpenRouter、ElevenLabs和Vertex AI都提供託管語音模型。想知道各家提供哪些功能，請參閱[語音：TTS與STT](/features/capabilities/media-generation/tts-and-stt/#text-to-speech)。
 
+| 語音轉文字模型 | 通話中 |
+|---|---|
+| ElevenLabs Scribe v3和v2、Google Gemini 3.5 Transcribe | 邊說邊轉錄，由所用金鑰的擁有者支付即時費率 |
+| 支援手動即時轉錄的OpenAI相容自訂端點 | 邊說邊轉錄 |
+| Vertex AI、OpenRouter、其他自訂端點 | 等你停頓後逐段轉錄 |
+
+串流請求失敗時，TomoriBot會改用單次請求轉錄已儲存的片段。
+
 本機引擎在你自己的電腦上執行，不會按次收費。支援串流的引擎不必等整句準備好就能開始播放，讓你更快聽到回覆。
 
 ### 本機文字轉語音

@@ -6,24 +6,30 @@ head:
 description: "Nhập thẻ nhân vật và preset prompt SillyTavern vào Discord với TomoriBot. Mang các nhân vật có sẵn vào máy chủ của bạn."
 sidebar:
   order: 2
+aiGenerated: true
 ---
 
 TomoriBot có thể nhập các tài nguyên từ [SillyTavern](https://github.com/SillyTavern/SillyTavern): preset Trình quản lý prompt (điều khiển cấu trúc prompt), thẻ nhân vật (định nghĩa nhân vật) và lorebook (Character Book đính kèm hoặc tệp world info độc lập). Nếu bạn chưa từng sử dụng SillyTavern, bạn có thể yên tâm bỏ qua trang này.
 
 ## Nhập thẻ nhân vật
 
-Đưa nhân vật SillyTavern hiện có vào Discord bằng `/persona import`. Lệnh này chấp nhận:
+Đưa nhân vật SillyTavern hiện có vào Discord bằng `/persona import`, lệnh này sẽ tự động chuyển đổi thẻ. Nếu muốn tạo một persona mới lấy cảm hứng từ nhân vật đó, hãy truyền thẻ vào `/persona generate`.
 
-- **Thẻ PNG** có siêu dữ liệu `chara` hoặc `char` được nhúng.
-- **Thẻ JSON kiểu v2** có thuộc tính cấp cơ sở (`name`, `description`, `first_mes`).
-- **Thẻ JSON v3** (`spec: "chara_card_v3"` với đối tượng `data` lồng nhau).
-- **Kho lưu trữ `.charx`** (Gói Thẻ nhân vật V3).
+| Định dạng | Nhận diện qua |
+|---|---|
+| Thẻ PNG | Siêu dữ liệu `chara` hoặc `char` được nhúng |
+| JSON kiểu v2 | `name`, `description`, `first_mes` ở cấp gốc |
+| JSON v3 | `spec: "chara_card_v3"` với đối tượng `data` lồng nhau |
+| `.charx` (Gói Thẻ nhân vật V3) | Tệp ZIP chứa `card.json`. Biểu tượng, sprite, âm thanh và video đi kèm bị bỏ qua; hãy thêm avatar trong `/config` > Persona > Danh tính & Tính cách và sprite trong `/config` > Persona > Sprite |
 
-Tệp `.charx` là tệp lưu trữ ZIP chứa định nghĩa `card.json`. TomoriBot nhập văn bản nhân vật từ `card.json` và bỏ qua các tệp tài nguyên đi kèm (biểu tượng, sprite, âm thanh, video). Bạn có thể đặt avatar trong `/config` > Persona > Identity & Personality và thêm sprite trong `/config` > Persona > Sprites.
+| Trường được nhập | Giới hạn mặc định |
+|---|---|
+| Mỗi trường văn bản | 5.000 ký tự |
+| Thuộc tính | 200 |
+| Hội thoại mẫu | 100 mỗi bên |
+| Từ kích hoạt | 100 |
 
-Nếu tệp đã tải lên là thẻ SillyTavern hợp lệ không có siêu dữ liệu TomoriBot thì quá trình nhập sẽ tự động chuyển đổi tệp đó. Bạn cũng có thể truyền thẻ vào `/persona generate` để tạo một persona mới lấy cảm hứng từ nhân vật đó.
-
-Quá trình nhập được xác thực trước khi lưu (giới hạn mặc định: 5.000 ký tự cho mỗi trường văn bản, 200 thuộc tính, 100 đoạn hội thoại mẫu mỗi bên, 100 từ kích hoạt). Để biết cơ chế chuyển đổi và ánh xạ trường, hãy xem [kiến trúc hỗ trợ thẻ](/architecture/integrations/sillytavern/card-support/).
+Để biết cách ánh xạ trường và chuyển đổi, hãy xem [kiến trúc hỗ trợ thẻ](/architecture/integrations/sillytavern/card-support/).
 
 :::tip
 Character Book của thẻ sẽ trở thành [lorebook](/features/knowledge/memory/lorebooks/) của persona đó. Các mục đã tắt vẫn sẽ ở trạng thái tắt. Việc nhập lại thẻ sẽ thay thế toàn bộ lorebook của persona, bao gồm cả các mục bạn tự thêm.
@@ -31,19 +37,20 @@ Character Book của thẻ sẽ trở thành [lorebook](/features/knowledge/memo
 
 ## Xuất thẻ nhân vật
 
-Dùng `/persona export` với `output_format` đặt thành `PNG tương thích SillyTavern` để đưa một persona
-vào SillyTavern. Thẻ bao gồm avatar, tính cách, hội thoại mẫu, prompt của persona
-và lorebook của persona. Thẻ không có lời chào mở đầu; hãy thêm một lời chào trong SillyTavern trước khi bắt đầu trò chuyện.
+Dùng `/persona export` và chọn một `output_format`:
 
-Các cài đặt riêng của TomoriBot, như từ kích hoạt, gợi ý, cài đặt giọng nói và giới hạn kênh của lorebook,
-bị loại trừ. Hãy chọn `Thẻ TomoriBot` hoặc `JSON thuần` để giữ lại cài đặt persona của TomoriBot.
-`Gói TomoriBot` còn mang theo sprite và ảnh tham chiếu nhân vật, cộng thêm mọi âm thanh giọng tham chiếu
-đã được gán. Tệp ZIP này là định dạng của TomoriBot; hãy dùng `PNG tương thích SillyTavern` cho SillyTavern.
+| Định dạng | Mở trong | Bao gồm |
+|---|---|---|
+| `PNG tương thích SillyTavern` | SillyTavern | Avatar, tính cách, hội thoại mẫu, prompt của persona và lorebook của persona. Không có từ kích hoạt, gợi ý, cài đặt giọng nói hay giới hạn kênh của lorebook |
+| `Thẻ TomoriBot`, `JSON thuần` | TomoriBot | Toàn bộ cài đặt persona của TomoriBot |
+| `Gói TomoriBot` (ZIP) | TomoriBot | Cài đặt persona cùng sprite, ảnh tham chiếu nhân vật và âm thanh giọng tham chiếu đã được gán |
+
+Thẻ SillyTavern không có lời chào mở đầu, nên hãy thêm một lời chào trong SillyTavern trước khi bắt đầu trò chuyện.
 
 ## Preset prompt
 <!-- anchor: prompt-presets -->
 
-Preset Trình quản lý prompt SillyTavern kiểm soát thứ tự và bố cục của prompt gửi đến model. Mở `/config` > Plugin > SillyTavern Presets để nhập preset, bật tắt từng node riêng lẻ, chuyển đổi preset đang hoạt động hoặc khôi phục định dạng mặc định.
+Preset Trình quản lý prompt SillyTavern kiểm soát thứ tự và bố cục của prompt gửi đến model. Mở `/config` > Plugin > Preset SillyTavern để nhập preset, bật tắt từng node riêng lẻ, chuyển đổi preset đang hoạt động hoặc khôi phục định dạng mặc định.
 
 :::tip
 Nhập một preset có tên đã tồn tại sẽ thay thế preset đó, bao gồm các node bạn đã bật hoặc tắt, đồng thời kích hoạt preset mới. Hãy đặt cho mỗi biến thể một tên khác nếu bạn muốn giữ lại cả hai.
@@ -66,18 +73,17 @@ Một preset định hình bố cục prompt; nó không thay thế các nguồn
 
 ### Cách các khối mặc định ánh xạ
 
-Các khối gốc ánh xạ trực tiếp tới các thành phần prompt của TomoriBot:
-
-- `main`: ghi đè prompt kênh, khi được cấu hình
-- `charDescription`: `/config` > Persona > Nâng cao
-- `charPersonality`: `/config` > Persona > Danh tính & Tính cách
-- `dialogueExamples`: `/config` > Persona > Danh tính & Tính cách
-- `chatHistory`: lịch sử tin nhắn kênh trực tiếp
-- `worldInfoBefore` và `worldInfoAfter`: các mục lorebook cho vị trí đặt đó, sau đó là ngữ cảnh tài liệu được truy xuất
+| Khối gốc | Lấy nội dung từ |
+|---|---|
+| `main` | Prompt tùy chỉnh của kênh, khi được cấu hình |
+| `charDescription` | `/config` > Persona > Nâng cao |
+| `charPersonality`, `dialogueExamples` | `/config` > Persona > Danh tính & Tính cách |
+| `chatHistory` | Lịch sử tin nhắn kênh trực tiếp |
+| `worldInfoBefore`, `worldInfoAfter` | Các mục lorebook cho vị trí đặt đó, sau đó là ngữ cảnh tài liệu được truy xuất |
 
 ### Quy tắc prompt hệ thống
 
-Khi một preset đã nhập đang hoạt động, nó sẽ kiểm soát hoàn toàn prompt hệ thống. Prompt tích hợp của TomoriBot và bất kỳ prompt tùy chỉnh nào từ `/config` > Hành vi > Hành vi chung đều không được gửi, và các nút prompt hệ thống ở đó sẽ bị khóa. Prompt tùy chỉnh của bạn vẫn được giữ lại và sẽ hoạt động trở lại khi bạn tắt preset trong `/config` > Plugin > SillyTavern Presets.
+Preset đã nhập khi đang hoạt động sẽ kiểm soát hoàn toàn prompt hệ thống. Prompt tích hợp của TomoriBot và prompt tùy chỉnh của bạn từ `/config` > Hành vi > Hành vi chung đều không được gửi, và các nút prompt hệ thống ở đó sẽ bị khóa. Prompt tùy chỉnh của bạn sẽ hoạt động trở lại khi bạn tắt preset.
 
 ### Macro preset
 <!-- anchor: preset-macros -->
@@ -91,7 +97,7 @@ Dùng [điều kiện preset](/features/prompt-macros/#preset-conditionals) đ�
 
 ### Lưu ý về độ tương thích
 
-- Các node bị tắt trong `prompt_order` vẫn không hoạt động cho đến khi được bật trong `/config` > Plugin > SillyTavern Presets. Các node trống và chỉ có nhận xét không bao giờ được gửi.
+- Các node bị tắt trong `prompt_order` vẫn không hoạt động cho đến khi được bật trong `/config` > Plugin > Preset SillyTavern. Các node trống và chỉ có nhận xét không bao giờ được gửi.
 - Thứ tự marker là nguyên văn: đặt `chatHistory` trước `dialogueExamples` sẽ đặt lịch sử trò chuyện lên trước. Marker world info định vị lore Luôn bật (Always On); lore được kích hoạt, tài liệu truy xuất, thông tin hiện diện và đồng hồ nằm gần bốn lượt người nói mới nhất. Bộ nhớ ngắn hạn mới hoặc từ kênh khác cũng nằm gần các tin nhắn đó, hoặc gần hơn nếu được cấu hình.
 - Nội dung chèn sau lịch sử sẽ hợp nhất vào lịch sử hội thoại hiện có thay vì gửi dưới dạng tin nhắn độc lập.
 - Không hỗ trợ xử lý hậu kỳ Regex, các tham số lấy mẫu do preset định nghĩa (nhiệt độ, top-p) và preset phân lớp. Nhập các preset hoàn thành văn bản cũ sẽ bị loại bỏ các khối chỉ dành riêng cho ST.

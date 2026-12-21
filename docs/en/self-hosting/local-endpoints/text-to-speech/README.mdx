@@ -59,7 +59,9 @@ The servers have no authentication: anyone who can reach them directly or throug
 
 ## Persona voices
 
-For voice cloning, upload a clean, single-speaker sample under `/config` > Models > TTS Parameters & Voices, then assign it under Persona > Voice. Check the engine guide for recommended clip length and transcript requirements.
+For voice cloning, choose `+ Add Sample` in the voice list under `/config` > Persona > Voice to upload a clean, single-speaker sample and assign it in one step. Manage the whole library under `/config` > Models > TTS Parameters & Voices. Check the engine guide for recommended clip length and transcript requirements.
+
+An OpenAI-compatible speech server can supply named voices instead. Select its endpoint for `TTS (Voice Clone)`, then enter the server's voice name under Persona > Voice.
 
 TomoriBot accepts samples up to 130 seconds and converts them to mono WAV. The upload size limit is 10 MB by default; `SPEECH_SAMPLE_MAX_MB` changes it. A compressed format such as FLAC can help a long clip fit.
 

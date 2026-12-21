@@ -7,11 +7,13 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 
 Sintetize vozes naturais e multilíngues de personagens com entonação emocional orientada por instruções usando o [CosyVoice 3](https://github.com/QwenAudio/CosyVoice) do Alibaba.
 
-O CosyVoice 3 oferece clonagem de voz zero-shot e cross-lingual em 9 idiomas e mais de 18 dialetos chineses. O TomoriBot envolve a execução oficial em `servers/tts/cosyvoice3/` para expor a interface padrão de fala `POST /synthesize`. O instalador integrado usa por padrão o modelo oficial sem quantização `FunAudioLLM/Fun-CosyVoice3-0.5B-2512`, rodando confortavelmente dentro de 16 GB de VRAM.
+O CosyVoice 3 clona vozes em 9 idiomas e mais de 18 dialetos chineses. O wrapper em `servers/tts/cosyvoice3/` executa o modelo oficial sem quantização `FunAudioLLM/Fun-CosyVoice3-0.5B-2512` dentro de 16 GB de VRAM. Se a pronúncia em japonês soar ruim, o projeto upstream recomenda converter o texto para katakana.
 
-O CosyVoice suporta nove idiomas e dialetos chineses. Se a pronúncia em japonês soar ruim, o projeto upstream recomenda converter o texto para katakana.
-
-Use a marcação de script `Simples` e forneça a direção de entonação via `voice_instructions`. Uma transcrição de referência correspondente habilita a clonagem zero-shot; sem ela, o servidor adota a clonagem cross-lingual. Instruções utilizam o áudio de referência sem a sua transcrição.
+| A solicitação contém | Modo de clonagem |
+|---|---|
+| Uma transcrição de referência correspondente | Zero-shot |
+| Nenhuma transcrição | Cross-lingual, permitindo que a referência esteja em outro idioma |
+| Instruções de entonação (`voice_instructions`) | Usa o áudio de referência sem a sua transcrição |
 
 ## Hardware
 
@@ -24,16 +26,14 @@ Hardware recomendado:
 - `ffmpeg` para normalização de amostras de voz
 - `sox` e `libsox-dev` no Linux caso surjam problemas de compatibilidade de áudio
 
-O modelo de 0,5B parâmetros cabe facilmente em 16 GB de VRAM sem quantização. O download do checkpoint inclui modelos de fluxo, tokenizadores de fala, modelos de texto e pesos de aprendizado por reforço, exigindo aproximadamente 10 GB de espaço em disco além das dependências em Python.
-
-Embora a inferência em CPU seja tecnicamente suportada pelo upstream, ela é lenta demais para interações de voz no Discord.
+O checkpoint precisa de cerca de 10 GB de espaço em disco além das dependências em Python. O upstream oferece suporte a inferência em CPU, mas ela é lenta demais para voz no Discord.
 
 ## Instalação
 
 <Tabs syncKey="operating-system">
 <TabItem label="Windows">
 
-O Windows nativo é fornecido como caminho de melhor esforço. **O WSL2 com Ubuntu/Linux é altamente recomendado** para configurações com GPU NVIDIA: os requisitos upstream instalam o ONNX Runtime apenas para CPU no Windows, enquanto Linux e WSL2 instalam pacotes com aceleração por GPU. No Windows isso torna a primeira solicitação com cada voz cerca de 1,5 segundo mais lenta enquanto o servidor codifica o clipe; solicitações posteriores reutilizam esse resultado até que o servidor seja reiniciado.
+O Windows nativo é de melhor esforço; **use WSL2 ou Linux** com uma GPU NVIDIA. No Windows, o upstream instala um ONNX Runtime apenas para CPU, então a primeira solicitação com cada voz leva cerca de 1,5 segundo a mais até que o servidor seja reiniciado.
 
 Certifique-se de que o Python 3.10 esteja no `PATH` e execute a partir da raiz do repositório do TomoriBot:
 
@@ -58,12 +58,12 @@ Ou inicie o servidor configurado junto com o TomoriBot:
 bun run launch --cosyvoice3
 ```
 
-Os requisitos upstream instalam o PyTorch 2.3.1 com pacotes para CUDA 12.1, pacotes do ONNX Runtime para CUDA 12 no Linux e pacotes do TensorRT 10.13 no Linux. Se sua GPU exigir uma versão mais recente do PyTorch, instale uma compilação compatível dentro do ambiente virtual após o término da configuração.
+O upstream instala o PyTorch 2.3.1 com CUDA 12.1, além do ONNX Runtime para CUDA 12 e do TensorRT 10.13 no Linux. Se a sua GPU precisar de um PyTorch mais recente, instale-o dentro do ambiente virtual após a configuração.
 
 </TabItem>
 <TabItem label="Mac">
 
-**Sem suporte pelo instalador incluído.** O CosyVoice 3 fixa dependências upstream em Python 3.10 que puxam pacotes de CUDA 12.1, TensorRT e ONNX Runtime de GPU sem caminho de compilação para macOS em `install-cosyvoice3.sh`. Execute o CosyVoice 3 em uma máquina NVIDIA Linux ou Windows atrás de um [túnel remoto autenticado](/self-hosting/local-endpoints/proxies-and-remote-access/cloudflare-tunnel/), ou use um motor compatível com Mac como [VoxCPM2](/self-hosting/local-endpoints/text-to-speech/voxcpm2/) ou [IrodoriTTS](/self-hosting/local-endpoints/text-to-speech/irodoritts/).
+**Sem suporte.** As dependências fixadas exigem CUDA 12.1, TensorRT e ONNX Runtime de GPU, que não possuem build para macOS. Execute o CosyVoice 3 em uma máquina NVIDIA Linux ou Windows atrás de um [túnel remoto autenticado](/self-hosting/local-endpoints/proxies-and-remote-access/cloudflare-tunnel/), ou use um motor compatível com Mac como [VoxCPM2](/self-hosting/local-endpoints/text-to-speech/voxcpm2/) ou [IrodoriTTS](/self-hosting/local-endpoints/text-to-speech/irodoritts/).
 
 </TabItem>
 </Tabs>
@@ -79,28 +79,22 @@ Execute `/providers`, escolha `+ Adicionar Novo Endpoint Personalizado` e config
 - URL do Endpoint: `http://127.0.0.1:8017`
 - Modo de Fonte de Voz: `Clone de Voz`
 - Estilo de Marcação de Script: `Simples`
-- Suporte a Instrução: `Sim`
+- Suporte a Instrução: marque `Aceita uma instrução junto com o script`
 
-Depois de salvar a conexão, selecione-a e adicione um modelo de Fala. Um código de modelo claro é `Fun-CosyVoice3-0.5B-2512`.
-
-Em seguida, abra `/config` > Modelos > Trocar Modelos e ative o endpoint de fala do CosyVoice 3.
+Depois de salvar, selecione a conexão e adicione um modelo de Fala como `Fun-CosyVoice3-0.5B-2512`. Em seguida, selecione-o em `/config` > Modelos > Trocar Modelos.
 
 ## Atribuir a voz de uma persona
 
-Para clonagem de voz zero-shot:
-
 1. Prepare um clipe de áudio limpo de 3 a 30 segundos com apenas um locutor e ruído de fundo mínimo.
 2. Abra `/config` em Modelos > Parâmetros TTS e Vozes e envie a amostra.
-3. Insira a transcrição correspondente quando disponível. O CosyVoice 3 tokeniza essa transcrição como prefixo de prompt para clonagem zero-shot; ela deve descrever os primeiros 30 segundos do áudio.
+3. Insira a transcrição dos primeiros 30 segundos, se você a tiver, para clonagem zero-shot.
 4. Abra `/config` em Persona > Voz e atribua a amostra à persona.
 
-O wrapper trunca o áudio de referência para os primeiros 30 segundos. A clonagem cross-lingual pode usar uma referência falada em um idioma diferente daquele do texto gerado.
+O wrapper usa apenas os primeiros 30 segundos de uma referência.
 
 ## Testar com `/generate voice-message`
 
-Use `/generate voice-message` para testar a síntese sem aguardar um gatilho automático no chat. Você pode testar com a amostra atribuída à persona ou enviar um clipe avulso com sua transcrição.
-
-Para orientar emoção e entonação, insira a direção no modal ou deixe o prompt da persona fornecer `voice_instructions`. Mantenha o texto falado como diálogo simples; tags de estilo embutidas são removidas antes da síntese.
+Teste com a amostra da persona ou envie um clipe avulso com a transcrição dele. Para orientar emoção e entonação, insira a direção no modal ou deixe a persona fornecer `voice_instructions`. Tags de estilo embutidas são removidas, então mantenha o texto falado simples.
 
 ## Variáveis de ambiente
 
@@ -111,12 +105,12 @@ Para orientar emoção e entonação, insira a direção no modal ou deixe o pro
 | `COSYVOICE3_PORT` | `8017` | Porta do wrapper |
 | `COSYVOICE3_UPSTREAM_STREAM` | `0` | Habilita o gerador de streaming interno do CosyVoice |
 | `COSYVOICE3_SPEED` | `1.0` | Multiplicador numérico global de velocidade repassado à inferência upstream |
-| `COSYVOICE3_DEFAULT_INSTRUCT` | vazio | Instrução opcional adicionada caso a solicitação não forneça uma |
+| `COSYVOICE3_DEFAULT_INSTRUCT` | vazio | Instrução opcional adicionada quando uma solicitação não fornece uma |
 | `COSYVOICE3_FP16` | `0` | Solicita à execução oficial que use seu modo fp16 |
 | `COSYVOICE3_LOAD_TRT` | `0` | Habilita o carregamento do TensorRT upstream quando devidamente preparado |
 | `COSYVOICE3_LOAD_VLLM` | `0` | Habilita o carregamento do vLLM upstream quando suas dependências separadas estiverem instaladas |
 
-Por padrão, TensorRT, vLLM e fp16 permanecem desativados. Em uma placa RTX série 40 de 16 GB, fp16 não foi mais rápido e usou mais VRAM, portanto deixe desativado a menos que você o esteja medindo na sua própria GPU. A execução padrão do PyTorch roda com tranquilidade em GPUs de 16 GB sem dependências adicionais de execução.
+TensorRT, vLLM e fp16 ficam desativados por padrão. Em uma placa RTX série 40 de 16 GB, fp16 não foi mais rápido e usou mais VRAM.
 
 ## Variantes de modelo
 
@@ -126,4 +120,4 @@ Para testar os pesos de RL incluídos, copie o diretório do modelo, renomeie `l
 
 A base de código do CosyVoice e os pesos `FunAudioLLM/Fun-CosyVoice3-0.5B-2512` são publicados sob a licença Apache-2.0.
 
-O card upstream do modelo observa que os materiais de demonstração destinam-se à avaliação acadêmica. O TomoriBot não distribui pesos de modelos. Revise o licenciamento e os termos do upstream para o seu caso de uso específico antes de implantar comercialmente.
+O card do modelo upstream marca seus materiais de demonstração como para avaliação acadêmica. Revise os termos do upstream antes do uso comercial.

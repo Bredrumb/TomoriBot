@@ -60,6 +60,14 @@ Google, OpenRouter, ElevenLabs, and Vertex AI offer hosted speech models. See
 [Voice: TTS & STT](/features/capabilities/media-generation/tts-and-stt/#text-to-speech) for what
 each one offers.
 
+| Speech-to-text model | In a call |
+|---|---|
+| ElevenLabs Scribe v3 and v2, Google Gemini 3.5 Transcribe | Transcribes while you speak, billed at the realtime rate to the owner of the key in use |
+| OpenAI-compatible custom endpoints with manual realtime transcription | Transcribes while you speak |
+| Vertex AI, OpenRouter, other custom endpoints | Transcribes each segment after you pause |
+
+If a streaming request fails, TomoriBot transcribes the saved segment in one request instead.
+
 Local engines run on your own computer with no per-use fees. An engine that streams starts
 speaking before the whole line is ready, so replies sound sooner.
 

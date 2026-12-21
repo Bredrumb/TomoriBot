@@ -7,11 +7,11 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 
 使用OpenBMB的[VoxCPM2](https://github.com/OpenBMB/VoxCPM)文字轉語音模型，合成跨30種語言的富有表現力的48kHz語音。
 
-VoxCPM2是一個2B參數的多語言語音模型，支援聲音複製、逐字稿輔助的Ultimate Cloning與自然語言Voice Design。TomoriBot透過`servers/tts/voxcpm2/`中的伺服器連接至官方`voxcpm` Python函式庫，在16GB VRAM內舒適執行官方未量化的`openbmb/VoxCPM2` BF16檢查點。
+VoxCPM2是一個2B參數的模型，支援聲音複製、逐字稿輔助的Ultimate Cloning，以及根據書面描述進行的Voice Design。`servers/tts/voxcpm2/`中的伺服器會以官方`voxcpm`函式庫執行未量化的BF16 `openbmb/VoxCPM2`檢查點，可在16GB VRAM內執行。
 
 ## 授權條款
 
-VoxCPM2程式碼與模型權重均在Apache-2.0授權條款下發布，包含遵循條款的商業用途。TomoriBot不重新散布模型權重；安裝程式會直接從官方Hugging Face存放庫下載。
+VoxCPM2程式碼與權重採用Apache-2.0授權，允許在條款範圍內商業使用。安裝程式會從官方Hugging Face存放庫下載權重。
 
 官方上游資源：
 
@@ -21,11 +21,11 @@ VoxCPM2程式碼與模型權重均在Apache-2.0授權條款下發布，包含遵
 
 ## 支援語言
 
-VoxCPM2官方支援30種語言且不需要指定語言標籤：
+VoxCPM2會從文字中偵測語言，因此不需要語言標籤。它支援30種語言：
 
 阿拉伯語、緬甸語、中文、丹麥語、荷蘭語、英語、芬蘭語、法語、德語、希臘語、希伯來語、印地語、印尼語、義大利語、日語、高棉語、韓語、寮語、馬來語、挪威語、波蘭語、葡萄牙語、俄語、西班牙語、史瓦希里語、瑞典語、他加祿語、泰語、土耳其語與越南語。
 
-OpenBMB亦記錄了多種中文方言。TomoriBot仍可能為了符合通用的TTS協定而發送`language`欄位，但VoxCPM2會從合成文字中偵測語言，且包裝器不會強制加上語言標籤。
+OpenBMB亦記錄了多種中文方言。伺服器會忽略TomoriBot發送的`language`欄位。
 
 ## 語音模式
 
@@ -39,18 +39,22 @@ OpenBMB亦記錄了多種中文方言。TomoriBot仍可能為了符合通用的T
 - 官方BF16執行時期建議配備8GB VRAM或以上的NVIDIA GPU（12到16GB具備舒適的餘裕），或具備足夠統一記憶體執行2B模型的Apple Silicon
 - 支援CPU作為備援，但速度大幅放緩
 
-在CUDA上執行時，預設的`VOXCPM2_OPTIMIZE=1`會使用`torch.compile`與Triton編譯模型：首次啟動需要約2到3分鐘讓PyTorch編譯模型，後續啟動由於已快取編譯好的kernel只需不到一分鐘，合成速度則比未編譯時快約2.5到3倍，同時會多消耗約2GB系統記憶體。若CUDA環境缺少Triton，請重新執行安裝程式或設定`VOXCPM2_OPTIMIZE=0`。
+在CUDA上，預設的`VOXCPM2_OPTIMIZE=1`會使用`torch.compile`與Triton編譯模型：
 
-在非CUDA裝置（CPU與Apple Silicon `mps`）上，包裝器會讓`VOXCPM2_OPTIMIZE`的Triton防護保持停用，因此啟動時不需要Triton，且`VOXCPM2_LOAD_DENOISER=0`會預設停用受限於CPU的降噪器。
+- 首次啟動：PyTorch編譯期間約需2到3分鐘。
+- 後續啟動：使用已快取的kernel，不到一分鐘。
+- 合成：比未編譯時快約2.5到3倍，會多消耗約2GB系統記憶體。
+
+若CUDA環境缺少Triton，請重新執行安裝程式或設定`VOXCPM2_OPTIMIZE=0`。在CPU與Apple Silicon `mps`上，啟動時不需要Triton，且`VOXCPM2_LOAD_DENOISER=0`會預設關閉受限於CPU的降噪器。
 
 ## 安裝
 
-伺服器固定目前的穩定版`voxcpm` 2.0.3套件，並將`openbmb/VoxCPM2`下載至一般的Hugging Face快取中。從TomoriBot存放庫根目錄執行對應作業系統的安裝程式：
+伺服器固定使用`voxcpm` 2.0.3，並將`openbmb/VoxCPM2`下載至Hugging Face快取中。從TomoriBot根目錄執行對應作業系統的安裝程式：
 
 <Tabs syncKey="operating-system">
 <TabItem label="Windows">
 
-PowerShell安裝程式會原生執行（不需要WSL），並安裝支援CUDA的PyTorch 2.10（`cu128`）與`triton-windows`，供`VOXCPM2_OPTIMIZE=1`使用：
+PowerShell安裝程式不需要WSL即可執行，並會安裝CUDA PyTorch 2.10（`cu128`）與`triton-windows`：
 
 ```powershell
 .\servers\tts\voxcpm2\install-voxcpm2.ps1
@@ -63,7 +67,7 @@ PowerShell安裝程式會原生執行（不需要WSL），並安裝支援CUDA的
 .\servers\tts\voxcpm2\install-voxcpm2.ps1 -Cpu
 ```
 
-若原生Windows PyTorch需要手動重新安裝CUDA支援或重新對齊驅動程式：
+若要手動重新安裝CUDA PyTorch（例如更換驅動程式後）：
 
 ```powershell
 .\servers\tts\voxcpm2\.venv\Scripts\pip.exe install --force-reinstall torch==2.10.0 torchaudio==2.10.0 --index-url https://download.pytorch.org/whl/cu128
@@ -78,7 +82,7 @@ bash servers/tts/voxcpm2/install-voxcpm2.sh
 servers/tts/voxcpm2/.venv/bin/python servers/tts/voxcpm2/server.py
 ```
 
-標準Linux PyPI `torch` wheel已包含CUDA支援與供`VOXCPM2_OPTIMIZE=1`使用的Triton。若要以未編譯模式或在CPU上執行，請在啟動`server.py`前設定`VOXCPM2_OPTIMIZE=0`。
+Linux PyPI `torch` wheel已包含CUDA與Triton。若要以未編譯模式或在CPU上執行，請在啟動`server.py`前設定`VOXCPM2_OPTIMIZE=0`。
 
 </TabItem>
 <TabItem label="Mac">
@@ -90,12 +94,12 @@ bash servers/tts/voxcpm2/install-voxcpm2.sh
 servers/tts/voxcpm2/.venv/bin/python servers/tts/voxcpm2/server.py
 ```
 
-設定`VOXCPM2_DEVICE=auto`時，上游`voxcpm`會在可用時使用Apple Silicon `mps`，否則使用`cpu`。若你在目前的macOS/PyTorch版本上遇到不支援的MPS運算子，請改用`VOXCPM2_DEVICE=cpu`（較慢）或`VOXCPM2_OPTIMIZE=0`啟動。若環境中的音訊工具要求，你可能需要執行`brew install ffmpeg`。
+設定`VOXCPM2_DEVICE=auto`時，`voxcpm`會在可用時使用Apple Silicon `mps`，否則使用`cpu`。若遇到不支援的MPS運算子，請改用`VOXCPM2_DEVICE=cpu`（較慢）或`VOXCPM2_OPTIMIZE=0`啟動。若音訊工具要求，請執行`brew install ffmpeg`。
 
 </TabItem>
 </Tabs>
 
-首次設定會下載數GB的模型權重。若要僅安裝Python環境而不預先擷取模型（讓`voxcpm`改在伺服器首次啟動時下載檢查點），請設定`VOXCPM2_PREFETCH=0`：
+設定時會下載數GB的權重。若要略過這一步，改在伺服器首次啟動時下載，請設定`VOXCPM2_PREFETCH=0`：
 
 <Tabs syncKey="operating-system">
 <TabItem label="Windows">
@@ -133,34 +137,24 @@ VOXCPM2_PREFETCH=0 bash servers/tts/voxcpm2/install-voxcpm2.sh
 - `端點 URL`：`http://127.0.0.1:8016`
 - `語音來源模式`：`自動`
 - `腳本標記風格`：`純文字`
-- `指令支援`：`可接受腳本之外的指示`（是）
+- `指令支援`：勾選`可接受腳本之外的指示`
 
-儲存連線後，選取它並使用其模型下拉選單選擇`+ 新增語音模型`。接著開啟`/config` > `模型` > `切換模型`並選取VoxCPM2語音模型。
-
-建議使用`自動`，因為同一伺服器支援參考音訊複製與Voice Design。你不需要為兩種模式啟動各自獨立的VoxCPM2行程。
+儲存後，選取該連線並從其模型下拉選單選擇`+ 新增語音模型`。接著在`/config` > `模型` > `切換模型`選取它。使用`自動`時，同一個伺服器可以同時處理聲音複製與Voice Design。
 
 ## 人格聲音複製
 
-適用於需要複製既有講者的人格：
-
 1. 準備一段乾淨的參考音訊，單一講者且背景音樂極少或無背景音樂。上游將5到30秒視為實用範圍。
 2. 在`/config`的`模型` > `TTS 參數與語音`底下上傳該音訊。
-3. 若有對應的`參考逐字稿`請一併加入。VoxCPM2會將其用於Ultimate Cloning，並能重現更多參考音訊的節奏、情緒與風格。
+3. 若有該音訊的確切逐字稿，請一併加入。Ultimate Cloning會用它複製更多講者的節奏、情緒與風格。沒有逐字稿時，VoxCPM2仍會根據音訊進行複製。
 4. 在`/config`的`人格` > `語音`底下選擇人格並指派已儲存的樣本。
 
-若未儲存逐字稿，VoxCPM2仍會執行一般的參考音訊複製。
-
-伺服器會在記憶體中保留最近使用的32個複製提示。通話開場問候會先準備好參考資料，供後續使用同一音訊及複製模式的句子重用。編輯參考逐字稿會產生新的Ultimate Cloning提示。重新啟動伺服器會清除快取。
+伺服器會在記憶體中快取最近使用的32段音訊，直到重新啟動為止。通話的開場問候會先為後續台詞準備好該音訊，編輯逐字稿則會準備新的Ultimate Cloning提示。
 
 ## 人格語音設計
-
-適用於從書面語音描述而非音訊樣本建立的人格：
 
 1. 開啟`/config`底下的`人格` > `語音`，並選擇VoiceDesign。
 2. 選擇人格。
 3. 輸入自然語言描述，例如`Young adult woman, soft warm voice, relaxed pace, slightly playful delivery`。
-
-對於已複製的語音，單次的發音風格指示優先於參考逐字稿。
 
 ## 環境變數
 

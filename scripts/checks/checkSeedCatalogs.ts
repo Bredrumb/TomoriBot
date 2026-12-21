@@ -91,6 +91,24 @@ function validatePresetCharacterReferences(): string[] {
   );
 }
 
+// The picker lists one language per NSFW side, so a lineage without a language that side uses vanishes for its locale.
+function validatePresetLanguageCoverage(): string[] {
+  const personas = personaSections.flatMap((section) => section.rows);
+  const errors: string[] = [];
+  for (const nsfw of [false, true]) {
+    const side = personas.filter((persona) => (persona.isNsfw ?? false) === nsfw);
+    const languages = new Set(side.map((persona) => persona.language));
+    for (const lineageId of new Set(side.map((persona) => persona.lineageId))) {
+      const variants = side.filter((persona) => persona.lineageId === lineageId);
+      const missing = [...languages].filter((language) => !variants.some((persona) => persona.language === language));
+      if (missing.length > 0) {
+        errors.push(`persona_presets/${variants[0]?.name}: lineage ${lineageId} has no ${missing.join(", ")} variant`);
+      }
+    }
+  }
+  return errors;
+}
+
 function validatePresetMedia(): string[] {
   const paths = new Set(Object.keys(manifest.personas.files).map((name) => `${manifest.personas.target}/${name}`));
   const avatars = new Set(
@@ -163,6 +181,7 @@ const violations = [
   ...validatePersonas(),
   ...validatePresetSprites(),
   ...validatePresetCharacterReferences(),
+  ...validatePresetLanguageCoverage(),
   ...validatePresetMedia(),
   ...(await validatePresetTtsVoices()),
   ...validateSystemPrompts(),

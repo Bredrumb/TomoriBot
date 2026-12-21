@@ -31,7 +31,7 @@ Spotify. Cô ấy bỏ qua lời chào nếu không có người nghe.
 
 Dùng `/voice leave` để kết thúc cuộc gọi hoặc nhờ cô ấy ngắt máy. Bất kỳ ai trong cuộc gọi đều
 có thể chuyển kênh hoặc kết thúc cuộc gọi. Người điều hành có quyền `Di chuyển thành viên`
-hoặc `Quản lý phòng` có thể làm việc đó từ bên ngoài. Ngắt kết nối cô ấy qua Discord cũng kết
+hoặc `Quản lý máy chủ` có thể làm việc đó từ bên ngoài. Ngắt kết nối cô ấy qua Discord cũng kết
 thúc cuộc gọi. Nếu mạng chỉ gián đoạn trong chốc lát, cô ấy tiếp tục cuộc trò chuyện đang dở.
 
 ## Nói chuyện với cô ấy
@@ -50,10 +50,10 @@ thúc cuộc gọi. Nếu mạng chỉ gián đoạn trong chốc lát, cô ấy
 
 Cô ấy chào người mới tham gia và nhận ra khi có người rời đi.
 
-Nếu cooldown trò chuyện của máy chủ chặn lượt nói, cảnh báo trong phần trò chuyện của kênh
-thoại sẽ cho biết khi nào bạn có thể thử lại. Trong cuộc gọi nhóm, cảnh báo hiện tên hiển thị
-của bạn mà không gửi thông báo nhắc tên. Cảnh báo biến mất ít lâu sau khi hết cooldown. Nếu bạn
-gõ bằng `/voice say`, cảnh báo xuất hiện trong phản hồi riêng tư của lệnh.
+Nếu cooldown trò chuyện của máy chủ chặn bạn, cảnh báo trong phần trò chuyện của kênh thoại sẽ
+cho biết khi nào có thể thử lại và biến mất sau khi hết cooldown. Trong cuộc gọi nhóm, cảnh báo
+hiện tên hiển thị của bạn mà không gửi thông báo nhắc tên. Với `/voice say`, cảnh báo xuất hiện
+trong phản hồi riêng tư của lệnh.
 
 ### Tự bắt chuyện
 <!-- anchor: spontaneous-topics -->

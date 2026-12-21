@@ -21,7 +21,7 @@ Only the runtime strings are required. Everything optional falls back to English
 | `general.language_name`, `general.defaults.bot_name`, `general.defaults.base_trigger_words` | Required | The locale code, the env default, the English trigger list |
 | `tools.intent_packs` | Recommended | The union of the other locales' packs |
 | Seed `i18n` descriptions | Optional | English description |
-| Persona voice variants | Optional per locale | English presets |
+| Persona voice variants | Optional per locale, but all presets or none | English presets |
 | `docs/{locale}/**`, `.github/README_{code}.md` | Optional | English, with `noindex` |
 
 A change to `en-US` may leave translations behind. Catching up is welcome but never blocks a merge;
@@ -200,6 +200,8 @@ translated.
 
 Persona variants live in `src/db/seed/catalog/personas/{preset}/{code}.ts`, each exporting one
 `persona: PersonaInput`, registered by hand in `personas/index.ts`. An unregistered file does not seed.
+The picker shows only one language, so once a locale has any SFW preset it needs a variant of every
+SFW preset, and the same holds for NSFW. `bun run check-seed-catalogs` reports the missing ones.
 Write each variant the way a native speaker would write an original character: same identity, same
 relationship to the user, same register, different words. A translated persona reads like a foreigner
 playing the part.

@@ -59,7 +59,9 @@ Các máy chủ không có xác thực: bất kỳ ai kết nối được trự
 
 ## Giọng nói của persona
 
-Để nhân bản giọng nói, hãy tải lên một mẫu âm thanh rõ ràng, đơn giọng trong `/config` > `Model` > `Tham số & Giọng đọc TTS`, sau đó gán mẫu đó trong `Persona` > `Giọng nói`. Hãy kiểm tra hướng dẫn của engine để biết độ dài clip được khuyến nghị và yêu cầu bản chép lời.
+Để nhân bản giọng nói, chọn `+ Thêm mẫu giọng` trong danh sách giọng ở `/config` > `Persona` > `Giọng nói` để tải lên một mẫu âm thanh rõ ràng, đơn giọng và gán mẫu đó trong một bước. Quản lý toàn bộ thư viện trong `/config` > `Model` > `Tham số & Giọng đọc TTS`. Hãy kiểm tra hướng dẫn của engine để biết độ dài clip được khuyến nghị và yêu cầu bản chép lời.
+
+Máy chủ giọng nói tương thích OpenAI cũng có thể cung cấp giọng theo tên thay cho mẫu. Chọn endpoint của máy chủ cho `TTS (Sao chép giọng đọc)`, rồi nhập tên giọng của máy chủ trong `Persona` > `Giọng nói`.
 
 TomoriBot chấp nhận các mẫu âm thanh lên đến 130 giây và chuyển đổi chúng thành WAV đơn âm (mono). Giới hạn dung lượng tải lên mặc định là 10 MB; `SPEECH_SAMPLE_MAX_MB` có thể thay đổi giá trị này. Một định dạng nén như FLAC có thể giúp clip dài vừa vặn với dung lượng giới hạn.
 

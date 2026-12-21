@@ -10,14 +10,30 @@ NovelAI kết nối các model văn bản (`GLM 4.6`, `Xialong`, `Kayra`, `Erato
 ## Model văn bản và gói thuê bao
 <!-- anchor: text-models-and-subscription -->
 
-`GLM 4.6` là model văn bản mặc định. `Xialong` và `Erato` yêu cầu gói thuê bao Opus đang hoạt động. Việc chọn `Xialong` sẽ kiểm tra key máy chủ hoặc cá nhân đã lưu của bạn; nếu bạn chọn trước khi thêm key, quá trình kiểm tra sẽ chạy khi bạn thêm key. Gói thuê bao của key đang phục vụ quyết định hạn ngạch ngữ cảnh cho phép. Quản lý máy chủ có thể kiểm tra hạn ngạch tạo lượt của Opus bằng `/novelai usage`.
+| Model | Ghi chú |
+|---|---|
+| `GLM 4.6` | Mặc định |
+| `Xialong` | Cần gói Opus. Khi chọn, TomoriBot kiểm tra key đã lưu của bạn hoặc key bạn thêm tiếp theo |
+| `Erato` | Cần gói Opus |
+| `Kayra` | |
+
+Gói thuê bao của key đang phục vụ quyết định hạn ngạch ngữ cảnh cho phép. Quản lý máy chủ có thể kiểm tra hạn ngạch tạo lượt của Opus bằng `/novelai usage`.
 
 [Hướng dẫn định dạng chat](https://docs.novelai.net/en/text/chatformat/) của NovelAI mô tả cách tiếp cận theo phong cách cốt truyện được dùng cho `Kayra` và `Erato`; `GLM 4.6` và `Xialong` dùng các mẫu chat riêng biệt. Việc lọc và trau chuốt dưới đây là các điều chỉnh của TomoriBot.
 
 ## Preset lấy mẫu
 <!-- anchor: sampling-presets -->
 
-Việc chuyển đổi model văn bản sẽ tải `Carefree-Kayra`, `Erato-Shosetsu` hoặc `Default-Xialong` cho model đã chọn; `GLM 4.6` sử dụng các giá trị mặc định riêng. Thao tác chuyển đổi đặt lại temperature, top-k, top-p và min-p, đồng thời bật các bộ lấy mẫu đó cho cả việc chuyển đổi model của máy chủ lẫn cá nhân. Hãy thay đổi preset hoặc bộ lấy mẫu trong `/config` > `Model` > `Bộ lấy mẫu & Tham số văn bản`; các chỉnh sửa sau đó vẫn duy trì hoạt động và việc thay thế key trên cùng một model sẽ giữ nguyên chúng.
+Khi chuyển model văn bản, cho máy chủ hoặc cho riêng bạn, TomoriBot tải preset của model đó và bật temperature, top-k, top-p và min-p với giá trị của preset.
+
+| Model | Preset |
+|---|---|
+| `Kayra` | `Carefree-Kayra` |
+| `Erato` | `Erato-Shosetsu` |
+| `Xialong` | `Default-Xialong` |
+| `GLM 4.6` | Giá trị mặc định riêng |
+
+Hãy thay đổi preset hoặc bộ lấy mẫu trong `/config` > `Model` > `Bộ lấy mẫu & Tham số văn bản`. Các chỉnh sửa của bạn được giữ cho đến khi bạn chuyển model, kể cả khi bạn thay key.
 
 ## Ngữ cảnh và cài đặt
 <!-- anchor: context-and-settings -->
@@ -56,29 +72,51 @@ Thuộc tính persona, siêu dữ liệu ATTG và lượt hiện tại cũng đ�
 ## Trau chuốt văn bản và gửi tới Discord
 <!-- anchor: text-polishing-and-discord-delivery -->
 
-Việc trau chuốt chỉ thay đổi bản sao của lịch sử, bộ nhớ, lore và đoạn hội thoại mẫu gửi tới cả bốn model NovelAI trước khi đếm token. Văn bản đã lưu và các nhà cung cấp khác không bị thay đổi; ngữ pháp không bị viết lại.
+Các model NovelAI viết theo phong cách của prompt, nên TomoriBot chỉnh gọn bản sao của lịch sử, bộ nhớ, lore và đoạn hội thoại mẫu gửi tới chúng. Văn bản đã lưu, các nhà cung cấp khác và ngữ pháp không bị thay đổi.
 
-- **Văn bản được viết hoa đúng cách**: các từ đầu câu và đầu dòng bằng chữ cái Latinh được viết hoa; tên persona đã biết sử dụng kiểu viết hoa/thường đã cấu hình.
-- **Các dòng văn xuôi nhận dấu câu**: dấu chấm cuối dòng bị thiếu sẽ được thêm vào trong khi dấu câu hiện có, ngắt dòng và dòng trống vẫn được giữ nguyên.
-- **Văn xuôi có định dạng được trau chuốt**: `*kisses juno*` trở thành `*Kisses Juno.*`. Chữ đậm, gạch dưới, gạch ngang và spoiler tuân theo cùng quy tắc; nhấn mạnh nội dòng giữ nguyên kiểu chữ ngoại trừ tên riêng.
-- **Mã nguồn và định dạng đánh dấu được bảo toàn**: mã nguồn, URL, lượt nhắc tới (@mention), định dạng Discord, danh sách, tiêu đề, trích dẫn, bảng và đường phân cách giữ nguyên nội dung hoặc cấu trúc.
-- **Tôn trọng phần bắt đầu và kết thúc không phải văn xuôi**: các dòng bắt đầu bằng khối mã, URL, lượt nhắc tới, emoji hoặc ký tự không phải Latinh sẽ bỏ qua định dạng câu. Phần kết thúc bằng emoji, kaomoji, mã nguồn và liên kết không bị thêm dấu chấm.
-- **Bộ nhớ dài hạn dùng nội dung thuần túy**: nhãn chủ sở hữu, ID cơ sở dữ liệu và tiền tố thẻ bổ sung bị lược bỏ; tên đã phân giải được giữ lại.
-- **Xóa chú thích lịch sử được tạo**: lược bỏ tham chiếu câu trả lời, siêu dữ liệu cảm xúc và thông báo quản trị. Cử chỉ trở thành hành động; phân cảnh và tóm tắt mất phần vỏ bọc hệ thống. Văn bản nguyên văn của người dùng chứa `System:` được giữ lại.
-- **Prefill được giữ chính xác**: prefill phản hồi rõ ràng và các phân đoạn tiếp nối không bị thay đổi.
-- **Gửi tới Discord tuân theo cài đặt của bạn**: humanizer vẫn kiểm soát kiểu viết hoa, dấu câu và việc tách tin nhắn. Lịch sử sau đó được trau chuốt lại; dấu câu bị mất không thể khôi phục hoàn toàn chính xác.
+| Được chỉnh gọn | Giữ nguyên |
+|---|---|
+| Đầu câu và đầu dòng được viết hoa, tên persona dùng kiểu viết hoa đã cấu hình | Mã nguồn, URL, lượt nhắc tới (@mention), định dạng Discord, danh sách, tiêu đề, trích dẫn, bảng và đường phân cách |
+| Dấu chấm cuối bị thiếu được thêm vào: `*kisses juno*` trở thành `*Kisses Juno.*` | Các dòng bắt đầu bằng mã, URL, lượt nhắc tới, emoji hoặc ký tự không phải Latinh |
+| Bộ nhớ bỏ nhãn chủ sở hữu, ID và tiền tố thẻ | Phần kết thúc bằng emoji, kaomoji, mã hoặc liên kết không bị thêm dấu chấm |
+| Tham chiếu câu trả lời, cảm xúc và thông báo quản trị bị xóa. Cử chỉ trở thành hành động | Văn bản nguyên văn của người dùng chứa `System:` |
+| | Prefill phản hồi và các phân đoạn tiếp nối |
+
+Cài đặt humanizer của bạn vẫn kiểm soát kiểu viết hoa, dấu câu và việc tách tin nhắn trên Discord.
 
 ## Tạo hình ảnh
 <!-- anchor: image-generation -->
 
-Chọn các model NovelAI trong `/config` > `Model` > `Chọn model tạo ảnh được phép dùng`. Nếu dùng nhà cung cấp của riêng bạn, hãy dùng `/personal config` thay thế. Bạn có thể tạo ảnh trực tiếp bằng `/novelai generate image` hoặc yêu cầu trong cuộc trò chuyện khi model văn bản hỗ trợ gọi công cụ.
+Chọn các model NovelAI trong `/config` > `Model` > `Chọn model tạo ảnh được phép dùng`, hoặc trong `/personal config` cho nhà cung cấp của riêng bạn. Tạo ảnh trực tiếp bằng `/novelai generate image`, hoặc yêu cầu trong cuộc trò chuyện khi model văn bản hỗ trợ gọi công cụ.
 
-Trong cuộc trò chuyện, hãy cho TomoriBot biết cần dùng phần nào của ảnh tham chiếu. Ví dụ, yêu cầu vẽ Mirri theo bảng thiết kế nhân vật của cô ấy đang mặc trang phục ở ảnh thứ hai trong bài đăng của bạn. Bạn cũng có thể yêu cầu ảnh đại diện. V4.5 và V5 có thể sao chép nhân vật hoặc phong cách nghệ thuật. Yêu cầu cả hai từ cùng một ảnh vẫn chỉ tính một ảnh tham chiếu. Trang phục yêu cầu V5.
-NovelAI [tính thêm 5 Anlas cho mỗi ảnh tham chiếu](https://docs.novelai.net/en/image/precisereference/).
-NovelAI hòa trộn ảnh tham chiếu nhân vật của những người khác nhau thành một người, nên TomoriBot chỉ dùng ảnh tham chiếu nhân vật cho một người trong mỗi ảnh và vẽ những người còn lại theo mô tả của họ.
+### Ảnh tham chiếu
+<!-- anchor: references -->
 
-Để vẽ lại một phần ảnh, hãy nêu tên vùng đó và mô tả nội dung cần thay thế. Thao tác này dùng một model V4 hoặc V4.5 của máy chủ và gửi ảnh gốc tới Google Gemini để xác định vị trí vùng đó. Máy chủ cần có thông tin xác thực Google cho tùy chọn này. Hãy bỏ qua các ảnh tham chiếu bổ sung khi chỉnh sửa một vùng.
+Hãy cho TomoriBot biết cần dùng phần nào của ảnh tham chiếu, ví dụ: vẽ Mirri theo bảng thiết kế nhân vật của cô ấy, mặc trang phục ở ảnh thứ hai trong bài đăng của bạn. Bạn cũng có thể yêu cầu ảnh đại diện.
 
-Preset `Default + Image Generation Expert` sử dụng các thẻ theo phong cách imageboard cho NovelAI, kèm theo mô tả ngắn khi cần thiết cho các tương tác hoặc vị trí đặt văn bản. Đối với các phân cảnh có nhiều nhân vật, TomoriBot tách biệt bối cảnh chung và chỉ hướng góc quay khỏi ngoại hình cùng hành động của từng nhân vật.
+| Sao chép từ ảnh tham chiếu | Model |
+|---|---|
+| Nhân vật hoặc phong cách nghệ thuật (lấy cả hai từ một ảnh vẫn tính là một ảnh tham chiếu) | V4.5, V5 |
+| Trang phục | V5 |
 
-Để có lời thoại rõ ràng, hãy yêu cầu TomoriBot đưa vào đoạn hội thoại chính xác. TomoriBot sẽ tự động đặt lời thoại của nhân vật vào phần `Text:` ở cuối. V4 và V4.5 hỗ trợ văn bản tiếng Anh. V5 hỗ trợ thêm tiếng Nhật và tiếng Trung. Văn bản trên biển hiệu hoặc màn hình có thể được mô tả trong prompt phân cảnh chung. Hãy giữ văn bản được yêu cầu ngắn gọn và tránh đặt `no text` trong các thẻ tích cực. Vị trí và kiểu chữ (bao gồm cả chữ viết tiếng Nhật dọc) chỉ là gợi ý chứ không được đảm bảo.
+- NovelAI [tính thêm 5 Anlas cho mỗi ảnh tham chiếu](https://docs.novelai.net/en/image/precisereference/).
+- NovelAI hòa trộn ảnh tham chiếu của những người khác nhau thành một người, nên TomoriBot chỉ dùng ảnh tham chiếu nhân vật cho một người trong mỗi ảnh và vẽ những người còn lại theo mô tả của họ.
+
+### Vẽ lại một phần ảnh
+<!-- anchor: redraw-part-of-an-image -->
+
+Hãy nêu tên vùng đó và mô tả nội dung cần thay thế, không kèm ảnh tham chiếu bổ sung. Thao tác này dùng một model V4 hoặc V4.5 của máy chủ và gửi ảnh gốc tới Google Gemini để tìm vùng đó, nên máy chủ cần có thông tin xác thực Google.
+
+### Prompt và chữ trong ảnh
+<!-- anchor: prompts-and-text-in-images -->
+
+Preset `Default + Image Generation Expert` viết thẻ theo phong cách imageboard, kèm mô tả ngắn cho các tương tác hoặc vị trí đặt chữ. Trong phân cảnh nhóm, bối cảnh chung và chỉ hướng góc quay được tách khỏi ngoại hình và hành động của từng nhân vật.
+
+Để có lời thoại đọc được, hãy yêu cầu TomoriBot đưa vào đoạn hội thoại chính xác. Lời thoại được đặt trong phần `Text:` ở cuối, còn biển hiệu hoặc màn hình có thể được mô tả trong prompt phân cảnh.
+
+| Model | Ngôn ngữ của chữ |
+|---|---|
+| V4, V4.5 | Tiếng Anh |
+| V5 | Tiếng Anh, tiếng Nhật, tiếng Trung |
+
+Hãy giữ chữ được yêu cầu ngắn gọn và tránh đặt `no text` trong các thẻ tích cực. Vị trí và kiểu chữ, bao gồm cả chữ viết tiếng Nhật dọc, chỉ là gợi ý chứ không được đảm bảo.

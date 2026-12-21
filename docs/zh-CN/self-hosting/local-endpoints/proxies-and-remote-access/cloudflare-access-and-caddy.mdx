@@ -21,11 +21,11 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 | 密钥意外在TomoriBot之外泄露 | 有效的引擎密钥可直接调用隧道 | 仅靠引擎密钥无法调用受保护隧道，但仍可调用公网中继 |
 | 撤销某个中继的访问权限 | 需要轮换引擎密钥以撤销 | 可独立于引擎密钥单独吊销其Access服务令牌 |
 
-此方案不会改变TomoriBot的服务器或个人权限，也不会向bot运维人员隐藏端点设置。持有Caddy密钥的人仍然可以直接使用其允许的路由。ComfyUI工作流依然可以运行已安装的节点；路由限制不会对其沙盒化，也不会隔离用户。
+此方案不会改变TomoriBot的权限，也不会向bot运维人员隐藏端点设置；持有Caddy密钥的人仍然可以直接调用其允许的路由。
 
-你需要第二个公网HTTPS主机名（例如`relay.example.net`）以及一台可运行[Caddy](https://caddyserver.com/docs/install)的主机。它可以与bot共用同一台服务器，或部署在你控制的另一台服务器上。Azure和Hetzner部署工作流不会自动部署此中继。Caddy会增加一个进程和额外一次网络跳转；负载取决于经过中继的请求量。
+TomoriBot只发送Bearer密钥，所以由Caddy检查该密钥并添加Access请求头。请将Access凭据保存在Caddy上，在TomoriBot中只保存客户端密钥。
 
-TomoriBot的端点面板仅发送Bearer密钥，无法附加Access服务令牌请求头。Caddy会检查该密钥并添加这些请求头。请将Access凭据保存在Caddy上；在TomoriBot中只保存客户端密钥。
+你需要第二个公网HTTPS主机名（例如`relay.example.net`），以及一台运行[Caddy](https://caddyserver.com/docs/install)的主机，可以是bot所在的服务器，也可以是你控制的另一台服务器。
 
 ## 1. 保护隧道主机名
 
@@ -36,7 +36,7 @@ TomoriBot的端点面板仅发送Bearer密钥，无法附加Access服务令牌�
 3. 添加一条策略，操作选`Service Auth`，并添加一条类型为`Service Token`的`Include`规则，仅选中你刚创建的令牌。移除宽泛的`Allow`或`Bypass`策略，并检查是否存在绕过保护的更具体应用规则。
 4. 保存该应用程序。记下它的Application Audience（AUD）标签与你的Cloudflare One团队名称，用于下方的YAML配置。
 
-在发布隧道DNS之前务必先让Access保护就位。服务令牌放在Caddy上；下一步创建的隧道凭据JSON放在你的本地电脑上。
+服务令牌放在Caddy上。下一步创建的隧道凭据JSON保留在你的本地电脑上。
 
 ## 2. 在隧道中强制要求Access
 
@@ -56,7 +56,7 @@ TomoriBot的端点面板仅发送Bearer密钥，无法附加Access服务令牌�
           - YOUR_APPLICATION_AUD
 ```
 
-保留基础指南中的顶层隧道与凭据字段以及末尾的404规则。对于ComfyUI或TTS，保留对应引擎的`path`与`service`。即使边缘保护被意外移除，[连接器Access检查](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/configure-tunnels/origin-parameters/#access)仍会在本地强制要求验证该应用的JWT。
+保留基础指南中的顶层隧道字段以及末尾的404规则；对于ComfyUI或TTS，保留对应引擎的`path`与`service`。即使边缘保护被误删，[连接器Access检查](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/configure-tunnels/origin-parameters/#access)仍会要求该应用的令牌。
 
 按基础指南中的步骤校验入站规则、发布隧道DNS并启动连接器。此时不携带Access凭据的请求必须被拒绝。
 
@@ -113,7 +113,7 @@ fi
 
 将`relay.example.net`指向中继服务器的HTTPS入口。独立运行的Caddy需要入站443端口以及证书签发验证连通性（通常为80/443端口）。请为中继记录使用仅DNS（DNS-only）模式，避免产生第二层Cloudflare代理超时。如果你的部署单独终止TLS，请保持Caddy的后端监听私有。
 
-仓库提供的配置会校验客户端密钥、限制路由与方法，并隐藏上游错误响应体。其管理API处于禁用状态，因此修改配置或密钥后需要重启Caddy。请保持其环境变量与持久化配置私有，并保持调试和请求头日志关闭。
+仓库提供的配置会校验客户端密钥、限制路由与方法，并隐藏上游错误响应体。其管理API处于关闭状态，因此修改配置或密钥后需要重启Caddy。请保持调试和请求头日志关闭。
 
 ## 4. 验证Access与中继身份验证
 {/* anchor: validate-each-authentication-check */}
@@ -128,7 +128,7 @@ fi
 | 中继URL，缺失或错误的客户端密钥 | 中继返回401 |
 | 中继URL，密钥正确但请求方法或管理路径错误 | 中继返回404 |
 
-Access拒绝请求可能返回401、403或登录重定向。请确认成功响应包含的是引擎JSON；即使状态码为200，HTML登录页也算验证失败。通过Access身份验证后，直接请求隧道的管理路径也必须返回404。
+Access拒绝请求可能返回401、403或登录重定向。即使状态码为200，HTML登录页也算验证失败。通过Access身份验证后，直接请求隧道的管理路径也必须返回404。
 
 <details>
 <summary>身份验证检查命令</summary>

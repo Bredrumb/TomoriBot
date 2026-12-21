@@ -63,7 +63,7 @@ Use `/providers` para gerenciar credenciais do servidor, catálogos de modelos e
 Use `/config` > `Modelos` > `Trocar Modelos` para definir os padrões do servidor. Ambos os comandos exigem
 permissões de gerenciamento do servidor.
 
-Membros individuais gerenciam suas próprias credenciais e catálogos com `/personal providers` e depois selecionam modelos pessoais em `/personal config`. As configurações pessoais os seguem em todos os servidores onde usam TomoriBot. Consulte [Personalização](/pt-BR/features/knowledge/personalization/#your-own-providers) para configuração do usuário.
+Membros individuais gerenciam suas próprias credenciais e catálogos com `/personal providers` e depois selecionam modelos pessoais em `/personal config`. As configurações pessoais os seguem em todos os servidores onde usam TomoriBot. Consulte [Personalização](/features/knowledge/personalization/#your-own-providers) para configuração do usuário.
 
 Novas configurações do OpenRouter usam DeepSeek Flash Latest para chat e Gemini 3.1 Flash Lite para a alternativa de visão. Ambos usam créditos do OpenRouter. A substituição de uma chave preserva sua seleção de visão, incluindo `- No Model`.
 
@@ -74,7 +74,7 @@ dar à Tomori vários modelos para escolher.
 
 - **Texto**: o modelo de chat principal.
 - **Visão**: lê imagens quando o modelo de chat não consegue.
-- **Incorporações**: alimenta a [base de conhecimento de documentos](/pt-BR/features/knowledge/memory/documents/).
+- **Incorporações**: alimenta a [base de conhecimento de documentos](/features/knowledge/memory/documents/).
 - **Decisão**: um [modelo de Decisão](#decision-models) registrado. O [Natural Nudges](/features/chatting-personality/natural-nudges/#active-nudges) o utiliza para decidir quando entrar em uma conversa.
 - **Vídeo**: geração de vídeo.
 - **TTS (Design de Voz)**: fala usando uma descrição de voz salva.
@@ -129,7 +129,7 @@ Registros e credenciais de provedores permanecem fora das exportações e import
 Endpoints personalizados permitem registrar serviços com hospedagem própria ou apoiados por proxy (Ollama, LM Studio, LiteLLM, vLLM, ComfyUI, TTS/STT local) como pacotes de provedores rotulados.
 
 - **Escopo do servidor**: abra `/providers` para registrar e editar os endpoints do servidor.
-- **Escopo pessoal**: abra `/personal providers` para catálogos de modelos pessoais (consulte [Personalização](/pt-BR/features/knowledge/personalization/#your-own-providers)). Endpoints personalizados de fala e transcrição estão disponíveis apenas no servidor.
+- **Escopo pessoal**: abra `/personal providers` para catálogos de modelos pessoais (consulte [Personalização](/features/knowledge/personalization/#your-own-providers)). Endpoints personalizados de fala e transcrição estão disponíveis apenas no servidor.
 
 Um rótulo é o nome do menu voltado para o usuário e agrupa recursos em um pacote quando eles compartilham um URL de terminal. Nunca é enviado para o serviço remoto. Os recursos atendidos por URLs diferentes precisam de rótulos distintos.
 
@@ -156,9 +156,9 @@ Para um modelo de texto compatível com OpenAI, escolha **Formato de Requisiçã
 
 Para instruções completas sobre a execução de servidores locais, consulte:
 
-- [Configuração: LLM local](/pt-BR/self-hosting/local-endpoints/setup-local-llm/): Ollama, KoboldCPP, LM Studio, vLLM, LiteLLM.
-- [Configuração: ComfyUI](/pt-BR/self-hosting/local-endpoints/setup-comfyui/): geração local de imagem e vídeo.
-- [Configuração: ChatMock](/pt-BR/self-hosting/local-endpoints/proxies-and-remote-access/setup-chatmock/): conta ChatGPT ou Codex CLI.
+- [Configuração: LLM local](/self-hosting/local-endpoints/setup-local-llm/): Ollama, KoboldCPP, LM Studio, vLLM, LiteLLM.
+- [Configuração: ComfyUI](/self-hosting/local-endpoints/setup-comfyui/): geração local de imagem e vídeo.
+- [Configuração: ChatMock](/self-hosting/local-endpoints/proxies-and-remote-access/setup-chatmock/): conta ChatGPT ou Codex CLI.
 
 ## Provedores Suportados
 <!-- anchor: supported-providers -->
@@ -178,7 +178,7 @@ Se você não possui hardware para hospedar seus próprios modelos, o TomoriBot 
 | Z.ai | ✅ | ✅ | ✅ | - | Modelos gratuitos; 🟡 ToS = apenas codificação e uso do agente |
 | Codificação Z.ai | ✅ | ✅ | - | - | Plano de assinatura |
 | Google Vertex AI | ✅ | ✅ | ✅ | ✅ | Inclui versão Express 'gratuita' |
-| CLI do Codex (via ChatMock) | ✅ | ✅ | ✅ | - | [Configuração](/pt-BR/self-hosting/local-endpoints/proxies-and-remote-access/setup-chatmock/) |
+| CLI do Codex (via ChatMock) | ✅ | ✅ | ✅ | - | [Configuração](/self-hosting/local-endpoints/proxies-and-remote-access/setup-chatmock/) |
 
 ### Geração de Imagem
 
@@ -206,6 +206,7 @@ Com `Imagem de referência` ativado, o formato da API de Imagens envia imagens d
 | Z.ai | ✅ | ✅ | Fluxo de trabalho de pesquisa assíncrona |
 
 ### Voz & Áudio
+<!-- anchor: voice-and-audio -->
 
 | Provedor | Conversão de texto para fala | Fala para texto |
 |---|---|---|
@@ -230,4 +231,35 @@ seleciona o modelo para o modo escolhido.
 
 Os modelos integrados usam marcação própria e exigem o modo indicado na tabela.
 
-Os motores de voz locais são cobertos por [Hospedagem Própria](/pt-BR/self-hosting/). Para pesquisa na web integrada e leitura de URL, consulte [Ferramentas e extensões](/features/capabilities/tools-and-extensions/web-search/).
+#### ElevenLabs
+<!-- anchor: elevenlabs -->
+
+O ElevenLabs oferece vozes na nuvem e transcrição. Adicionar a chave em `/providers` seleciona
+`eleven_v4` para Clone de Voz e `scribe_v3` para Fala para Texto quando nenhum outro modelo estiver transcrevendo.
+
+| Modelo | Uso |
+|---|---|
+| `eleven_v4` | Padrão, interpreta instruções entre colchetes como `[whispers]` |
+| `eleven_v4_turbo` | Mais rápido e com metade dos créditos por caractere |
+| `eleven_v3` | Interpreta instruções entre colchetes |
+| `eleven_multilingual_v2` | Vozes ajustadas antes do v3. Remove as instruções entre colchetes antes de falar |
+
+| Para | Faça isto |
+|---|---|
+| Dar uma voz ElevenLabs a uma persona | Atribua a voz em `/config` > `Persona` > `Voz` |
+| Clonar uma amostra de voz salva | Atribua a amostra da biblioteca de vozes e selecione ElevenLabs para Clone de Voz |
+| Importar um clone instantâneo existente | Selecione um modelo de Clone de Voz do ElevenLabs e abra `/config` > `Modelos` > `Parâmetros TTS e Vozes` > `Importar do ElevenLabs` |
+| Usar sua própria conta | Adicione uma chave em `/personal providers` e escolha os modelos em `/personal config` |
+| Interromper solicitações na conta do servidor | Remova a chave em `/providers` |
+
+Ao clonar uma amostra, a primeira solicitação cria uma voz na conta da chave usada. Isso exige
+clonagem instantânea de voz (Instant Voice Cloning) e um espaço de voz livre. Personas que compartilham uma amostra reutilizam o clone,
+e a pessoa proprietária da conta pode baixar o clipe no ElevenLabs. Uma importação exige um clone
+que pertença à conta ElevenLabs do espaço de trabalho e une os clipes dele em uma única amostra da biblioteca,
+que outros modelos de Clone de Voz também podem usar.
+
+Uma voz de persona de outra conta usa a chave do servidor quando o fallback do servidor está ativado. Depois que você
+troca para outro modelo de Clone de Voz, as personas mantêm a voz ElevenLabs se o novo modelo não
+puder usar a amostra ou a descrição delas.
+
+Os motores de voz locais são cobertos por [Hospedagem Própria](/self-hosting/). Para pesquisa na web integrada e leitura de URL, consulte [Ferramentas e extensões](/features/capabilities/tools-and-extensions/web-search/).

@@ -7,11 +7,11 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 
 Tổng hợp giọng nói nhân vật đa ngôn ngữ độ chính xác cao bằng [Qwen3-TTS](https://github.com/QwenAudio/Qwen3-TTS) ở cả hai chế độ nhân bản giọng nói và VoiceDesign mô tả bằng văn bản.
 
-Qwen3-TTS 12Hz 1.7B cung cấp tổng hợp giọng nói cục bộ độ chính xác cao. Khi chạy `servers/tts/qwen3tts/server.py` ở chế độ `auto` mặc định, máy chủ sẽ tự động chọn model nhân bản giọng nói Base hoặc model VoiceDesign tùy theo từng yêu cầu gửi tới.
+Máy chủ trong `servers/tts/qwen3tts/` chạy Qwen3-TTS 12Hz 1.7B. Ở chế độ tự động mặc định, máy chủ chọn model nhân bản giọng nói hoặc VoiceDesign cho từng yêu cầu.
 
 ## Thiết lập
 
-Chạy các lệnh sau từ thư mục gốc repo TomoriBot, tức thư mục nơi bạn đã clone TomoriBot:
+Chạy các lệnh sau từ thư mục gốc TomoriBot:
 
 <Tabs syncKey="operating-system">
 <TabItem label="Windows">
@@ -44,7 +44,7 @@ Trên GPU NVIDIA, backend `cuda-graphs` mặc định sẽ tự chạy. Trên CP
 </TabItem>
 <TabItem label="Mac">
 
-Cài đặt `sox` qua Homebrew trước, sau đó tạo môi trường ảo và khởi động máy chủ với backend `transformers` tiêu chuẩn (`cuda-graphs` yêu cầu GPU NVIDIA CUDA, và `pip` sẽ dùng các wheel PyTorch PyPI tiêu chuẩn trên macOS):
+Cài đặt `sox` qua Homebrew, sau đó khởi động máy chủ với backend `transformers` tiêu chuẩn vì `cuda-graphs` cần GPU NVIDIA:
 
 ```bash
 brew install sox
@@ -55,20 +55,31 @@ python -m pip install -r servers/tts/qwen3tts/requirements.txt
 QWEN3TTS_BACKEND=transformers python servers/tts/qwen3tts/server.py
 ```
 
-Mặc định khi không có CUDA, máy chủ chạy trên `cpu` ở dạng `float32`. Trên Apple Silicon bạn cũng có thể thử `QWEN3TTS_DEVICE_MAP=mps` kèm `QWEN3TTS_DTYPE=float32`, dù thông lượng PyTorch MPS tiêu chuẩn chậm hơn nhiều so với NVIDIA CUDA và không nằm trong phạm vi kiểm thử của repo.
+Khi không có CUDA, máy chủ chạy trên `cpu` ở dạng `float32`. Trên Apple Silicon bạn có thể thử `QWEN3TTS_DEVICE_MAP=mps` kèm `QWEN3TTS_DTYPE=float32`, nhưng chậm hơn nhiều so với CUDA và chưa được kiểm thử.
 
 </TabItem>
 </Tabs>
 
-Giữ cửa sổ terminal đó mở trong khi TomoriBot đang dùng Qwen3-TTS (hoặc khởi động sau bằng `bun run launch --qwen3tts`). URL endpoint chế độ tự động mặc định là `http://127.0.0.1:8012`; đặt `QWEN3TTS_PORT` để dùng cổng khác. Bạn cũng có thể chỉ định rõ chế độ tự động với `--mode auto`.
+Giữ cửa sổ terminal đó mở trong khi TomoriBot đang dùng Qwen3-TTS, hoặc khởi động cả hai bằng `bun run launch --qwen3tts`.
 
-Chế độ tự động kiểm tra từng yêu cầu `/synthesize`: các yêu cầu có `ref_audio` dùng model nhân bản, còn các yêu cầu có `instruct` dùng model VoiceDesign. Máy chủ chỉ giữ một model được nạp tại một thời điểm và hoán đổi model khi loại yêu cầu thay đổi, nên yêu cầu đầu tiên sau khi hoán đổi có thể chậm hơn.
+| Chế độ | Cờ | URL mặc định | Phục vụ |
+|---|---|---|---|
+| Tự động (mặc định) | `--mode auto` | `http://127.0.0.1:8012` (`QWEN3TTS_PORT`) | Yêu cầu có `ref_audio` dùng model nhân bản, còn yêu cầu có `instruct` dùng VoiceDesign |
+| Chỉ VoiceDesign | `--mode voice-design` | `http://127.0.0.1:8014` | [Chỉ VoiceDesign](#optional-voicedesign-only-server) |
+
+Chế độ tự động chỉ giữ một model được nạp tại một thời điểm và hoán đổi khi loại yêu cầu thay đổi, nên yêu cầu đầu tiên sau khi hoán đổi có thể chậm hơn.
 
 ## Backend CUDA tốc độ cao
 
-Mặc định máy chủ sử dụng [faster-qwen3-tts](https://github.com/andimarafioti/faster-qwen3-tts) đã có sẵn trong danh sách cài đặt. Trên GPU NVIDIA, backend này tổng hợp nhanh hơn khoảng 6x so với backend tiêu chuẩn, giúp tạo giọng nói nhanh hơn thời gian thực thay vì chậm hơn khoảng hai lần. Nó không cần thiết lập thêm, nhưng chỉ chạy trên GPU NVIDIA: trên CPU, Mac hoặc GPU AMD, máy chủ sẽ dừng lúc khởi động và báo bạn chuyển backend.
+Backend mặc định, [faster-qwen3-tts](https://github.com/andimarafioti/faster-qwen3-tts), được cài đặt sẵn cùng các gói yêu cầu.
 
-Backend này dành sẵn dung lượng cho một lượng giọng nói cố định mỗi yêu cầu, chia sẻ giữa đoạn tham chiếu và âm thanh được tạo (tổng cộng khoảng 170 giây). Với clip 10-20 giây thì vẫn còn dư hơn hai phút thoại. Nếu một yêu cầu không đủ chỗ, máy chủ sẽ trả về lỗi thay vì cắt ngắn âm thanh; hãy dùng clip ngắn hơn, văn bản ngắn hơn hoặc dùng backend tiêu chuẩn.
+| | `cuda-graphs` (mặc định) | `transformers` |
+|---|---|---|
+| Phần cứng | Chỉ GPU NVIDIA. Trên phần cứng khác, máy chủ dừng lúc khởi động và yêu cầu bạn chuyển đổi | Bất kỳ |
+| Tốc độ trên NVIDIA | Nhanh hơn khoảng 6x, nhanh hơn thời gian thực | Chậm hơn khoảng hai lần so với thời gian thực |
+| Độ dài mỗi yêu cầu | Khoảng 170 giây chia sẻ giữa đoạn tham chiếu và đầu ra. Yêu cầu dài hơn trả về lỗi | Không có giới hạn cố định |
+
+Với clip 10-20 giây, `cuda-graphs` vẫn còn dư hơn hai phút thoại. Nếu một yêu cầu không đủ chỗ, hãy dùng clip hoặc văn bản ngắn hơn, hoặc dùng backend tiêu chuẩn.
 
 Để dùng backend tiêu chuẩn thay thế, hãy đặt `QWEN3TTS_BACKEND=transformers` trước khi khởi động máy chủ:
 
@@ -99,38 +110,29 @@ QWEN3TTS_BACKEND=transformers python servers/tts/qwen3tts/server.py
 
 ## Đăng ký trong TomoriBot
 
-Với hầu hết người dùng, hãy đăng ký máy chủ chế độ tự động để một endpoint duy nhất có thể hỗ trợ cả hai loại persona nhân bản giọng nói và VoiceDesign.
-
-Chạy `/providers`, chọn `Thêm endpoint tùy chỉnh mới`, và dùng độ tương thích API giọng nói:
+Đăng ký máy chủ chế độ tự động để một endpoint phục vụ cả persona nhân bản giọng nói lẫn VoiceDesign. Chạy `/providers`, chọn `+ Thêm endpoint tùy chỉnh mới`, và nhập:
 
 - Độ tương thích API: `tts-clone`
 - `endpoint_url`: `http://127.0.0.1:8012`
 
-Sau khi lưu kết nối, chọn nó và dùng dropdown model để thêm một model `Giọng nói`. Biểu mẫu model sẽ hỏi `Chế độ nguồn giọng đọc` và `Kiểu định dạng kịch bản`; hãy chọn `Tự động` và `Thuần văn bản` cho máy chủ chế độ tự động.
-
-Dùng `/providers` để đăng ký endpoint và thiết lập model. Sau đó mở `/config` > `Model` > `Chuyển đổi model` để chọn và kích hoạt endpoint đã đăng ký.
+Sau khi lưu, chọn kết nối và thêm một model `Giọng nói` với `Chế độ nguồn giọng đọc` đặt là `Tự động` và `Kiểu định dạng kịch bản` đặt là `Thuần văn bản`. Sau đó chọn model đó trong `/config` > `Model` > `Chuyển đổi model`.
 
 ## Thiết lập giọng nói persona
 
 ### Nhân bản giọng nói
 
-Dùng tùy chọn này cho các persona cần bắt chước một đoạn âm thanh tham chiếu:
-
-1. Chuẩn bị một đoạn giọng nói sạch dài 10-20 giây chỉ có một người nói và không có nhạc nền.
+1. Chuẩn bị một đoạn giọng nói sạch dài 10-20 giây chỉ có một người nói và không có nhạc nền. Các đoạn ngắn tới 3 giây vẫn hoạt động.
 2. Mở `/config`, vào `Model` > `Tham số & Giọng đọc TTS` và tải đoạn âm thanh lên.
 3. Mở `/config`, vào `Persona` > `Giọng nói`, sau đó chọn persona và mẫu giọng nói.
 
-Qwen3-TTS hỗ trợ các đoạn tham chiếu ngắn tới 3 giây.
-
 ### VoiceDesign
-
-Dùng tùy chọn này cho các persona cần dùng mô tả giọng nói bằng văn bản thay vì mẫu âm thanh:
 
 1. Mở `/config`, vào `Persona` > `Giọng nói` và chọn `VoiceDesign`.
 2. Chọn persona.
-3. Nhập prompt giọng nói bằng ngôn ngữ tự nhiên, chẳng hạn độ tuổi, âm sắc, giọng vùng miền và cách nói của nhân vật.
+3. Nhập prompt giọng nói bằng ngôn ngữ tự nhiên, chẳng hạn độ tuổi, âm sắc, giọng vùng miền và cách nói của người nói.
 
 ## Tùy chọn: máy chủ chỉ dùng VoiceDesign
+{/* anchor: optional-voicedesign-only-server */}
 
 Khởi động cùng máy chủ đó ở chế độ VoiceDesign khi phục vụ `Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign` (thêm `QWEN3TTS_BACKEND=transformers` trên phần cứng không dùng NVIDIA):
 
@@ -162,6 +164,4 @@ QWEN3TTS_BACKEND=transformers TOMORI_TTS_MODE=voice-design python servers/tts/qw
 </TabItem>
 </Tabs>
 
-Bạn cũng có thể truyền `--mode voice-design` thay vì đặt `TOMORI_TTS_MODE`. URL endpoint mặc định cho chế độ chỉ VoiceDesign là `http://127.0.0.1:8014`.
-
-Đăng ký tương tự như chế độ tự động, nhưng dùng URL endpoint `http://127.0.0.1:8014` và chọn `VoiceDesign` làm `Chế độ nguồn giọng đọc` trên model `Giọng nói`.
+Bạn có thể truyền `--mode voice-design` thay vì đặt `TOMORI_TTS_MODE`. Đăng ký tương tự như chế độ tự động, với `http://127.0.0.1:8014` và chọn `VoiceDesign` làm `Chế độ nguồn giọng đọc`.

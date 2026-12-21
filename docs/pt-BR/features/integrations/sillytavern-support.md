@@ -5,7 +5,7 @@ title: "Suporte ao SillyTavern"
 # keep the plain title.
 head:
   - tag: title
-    content: "TomoriBot | Use SillyTavern Character Cards in Discord"
+    content: "TomoriBot | Use Cards de Personagem do SillyTavern no Discord"
 # Hand-written search snippet; overrides the auto-derived description from
 # routeData.ts middleware.
 description: "Importe cards de personagem e predefinições de prompt do SillyTavern no Discord com a TomoriBot. Traga seus personagens existentes para o seu servidor."
@@ -21,18 +21,26 @@ Se você nunca usou o SillyTavern, pode pular esta página com segurança.
 
 ## Importação de Cards de Personagem
 
-Traga um personagem SillyTavern existente para Discord com `/persona import`. Aceita:
+Traga um personagem existente do SillyTavern para o Discord com `/persona import`, que converte o
+card automaticamente. Para criar uma nova persona inspirada no personagem, passe o card para
+`/persona generate`.
 
-- **Cartões PNG** com metadados `chara` ou `char` integrados.
-- **Cartões JSON estilo v2** com propriedades de nível raiz (`name`, `description`, `first_mes`).
-- Cartões **v3 JSON** (`spec: "chara_card_v3"` com um objeto `data` aninhado).
-- **Arquivos `.charx`** (pacotes de cartões de personagem V3).
+| Formato | Reconhecido por |
+|---|---|
+| Card PNG | Metadados `chara` ou `char` incorporados |
+| JSON estilo v2 | `name`, `description`, `first_mes` no nível raiz |
+| JSON v3 | `spec: "chara_card_v3"` com um objeto `data` aninhado |
+| `.charx` (pacote Character Card V3) | Um ZIP com `card.json`. Ícones, sprites, áudio e vídeo incluídos são ignorados; adicione um avatar em `/config` > `Persona` > `Identidade e Personalidade` e sprites em `/config` > `Persona` > `Sprites` |
 
-Um arquivo `.charx` é um arquivo ZIP que contém uma definição `card.json`. TomoriBot importa o texto do caractere de `card.json` e ignora os arquivos de ativos agrupados (ícones, sprites, áudio, vídeo). Você pode definir um avatar em `/config` > `Persona` > `Identidade e Personalidade` e adicionar sprites em `/config` > `Persona` > Sprites.
+| Campo importado | Limite padrão |
+|---|---|
+| Cada campo de texto | 5.000 caracteres |
+| Atributos | 200 |
+| Diálogos de exemplo | 100 por lado |
+| Palavras-gatilho | 100 |
 
-Se um arquivo carregado for um cartão SillyTavern válido sem metadados TomoriBot, a importação o converterá automaticamente. Você também pode passar um cartão para `/persona generate` para criar uma nova personalidade inspirada no personagem.
-
-As importações são validadas antes de serem salvas (limites padrão: 5.000 caracteres por campo de texto, 200 atributos, 100 exemplos de diálogos por lado, 100 palavras de gatilho). Para mapeamento de campo e mecânica de conversão, consulte [arquitetura de suporte de cartão](/architecture/integrations/sillytavern/card-support/).
+Para mapeamento de campos e conversão, consulte a
+[arquitetura de suporte a cards](/architecture/integrations/sillytavern/card-support/).
 
 :::tip
 O Character Book de um card se torna o [lorebook](/features/knowledge/memory/lorebooks/) dessa persona. Entradas desativadas permanecem desativadas. Importar o card novamente substitui todo o lorebook da persona, incluindo as entradas que você adicionou.
@@ -41,19 +49,24 @@ O Character Book de um card se torna o [lorebook](/features/knowledge/memory/lor
 ## Exportação de Cards de Personagem
 <!-- anchor: character-card-export -->
 
-Use `/persona export` com `output_format` definido como `PNG compatível com SillyTavern` para levar uma persona
-para o SillyTavern. O card inclui o avatar, personalidade, diálogos de exemplo, prompt da persona
-e lorebook da persona. Ele não possui saudação inicial; adicione uma no SillyTavern antes de iniciar um chat.
+Use `/persona export` e escolha um `output_format`:
 
-Configurações específicas da TomoriBot, como gatilhos, toques, configurações de voz e limites de canal do lorebook,
-são excluídas. Escolha `Cartão TomoriBot` ou `JSON Bruto` para preservar as configurações de persona da TomoriBot.
-`Pacote TomoriBot` também inclui sprites e mídia de referência de personagem, além de qualquer áudio de referência de voz
-atribuído. Este ZIP é um formato da TomoriBot; use o PNG compatível com SillyTavern para o SillyTavern.
+| Formato | Abre em | Inclui |
+|---|---|---|
+| `PNG compatível com SillyTavern` | SillyTavern | Avatar, personalidade, diálogos de exemplo, prompt da persona e lorebook da persona. Sem gatilhos, toques, configurações de voz ou limites de canal do lorebook |
+| `Cartão TomoriBot`, `JSON Bruto` | TomoriBot | Todas as configurações de persona do TomoriBot |
+| `Pacote TomoriBot` (ZIP) | TomoriBot | Configurações de persona, mais sprites, mídia de referência de personagem e áudio de referência de voz atribuído |
+
+O card do SillyTavern não possui saudação inicial, então adicione uma no SillyTavern antes de iniciar um chat.
 
 ## Predefinições de Prompt
 <!-- anchor: prompt-presets -->
 
-Uma predefinição do Prompt Manager SillyTavern controla a ordem e o layout do prompt enviado ao modelo. Abra `/config` > `Plugins` > `Predefinições do SillyTavern` para importar predefinições, alternar nós individuais, alternar predefinições ativas ou restaurar a formatação padrão.
+Uma predefinição do Prompt Manager do SillyTavern controla a ordem e o layout do prompt enviado ao modelo. Abra `/config` > `Plugins` > `Predefinições do SillyTavern` para importar predefinições, alternar nós individuais, alternar predefinições ativas ou restaurar a formatação padrão.
+
+:::tip
+Importar uma predefinição com um nome que já existe substitui essa predefinição, incluindo os nós que você ativou ou desativou, e ativa a nova. Dê um nome diferente a cada variante se quiser manter ambas.
+:::
 
 ### O Que uma Predefinição Controla
 
@@ -64,26 +77,25 @@ Uma predefinição do Prompt Manager SillyTavern controla a ordem e o layout do 
 
 ### O que uma predefinição não substitui
 
-Um layout de prompt de estruturas predefinidas; não substitui as fontes de texto que o preenchem:
+Uma predefinição estrutura o layout do prompt; ela não substitui as fontes de texto que o preenchem:
 
-- Instruções do sistema e campos de persona: `/config` > `Comportamento` > `Comportamento Geral`, `/config` > `Persona` > Avançado e `/config` > `Persona` > `Identidade e Personalidade`.
+- Instruções do sistema e campos de persona: `/config` > `Comportamento` > `Comportamento Geral`, `/config` > `Persona` > `Avançado` e `/config` > `Persona` > `Identidade e Personalidade`.
 - Histórico de chat ao vivo, contexto de documentos recuperados e entradas de lorebook ativadas.
 - Contexto automático: memórias do servidor, dados de emojis e figurinhas, listas de participantes e memórias de curto prazo.
 
 ### Como os Blocos Nativos São Mapeados
 
-Os blocos nativos são mapeados diretamente para os componentes do prompt TomoriBot:
-
-- `main`: a substituição de prompt do canal, quando configurada
-- `charDescription`: `/config` > `Persona` > Avançado
-- `charPersonality`: `/config` > `Persona` > `Identidade e Personalidade`
-- `dialogueExamples`: `/config` > `Persona` > `Identidade e Personalidade`
-- `chatHistory`: histórico de mensagens do canal ao vivo
-- `worldInfoBefore` e `worldInfoAfter`: entradas de lorebook para esse posicionamento, seguidas pelo contexto de documentos recuperados
+| Bloco nativo | Preenchido a partir de |
+|---|---|
+| `main` | A substituição de prompt do canal, quando configurada |
+| `charDescription` | `/config` > `Persona` > `Avançado` |
+| `charPersonality`, `dialogueExamples` | `/config` > `Persona` > `Identidade e Personalidade` |
+| `chatHistory` | Histórico de mensagens do canal ao vivo |
+| `worldInfoBefore`, `worldInfoAfter` | Entradas de lorebook para esse posicionamento, seguidas pelo contexto de documentos recuperados |
 
 ### Regra do Prompt de Sistema
 
-Quando uma predefinição importada está ativa, ela controla totalmente o prompt do sistema. O prompt integrado do TomoriBot e qualquer prompt personalizado de `/config` > `Comportamento` > `Comportamento Geral` não são enviados, e os botões do prompt do sistema nessa página ficam bloqueados. Seu prompt personalizado é mantido e volta a funcionar quando você desativa a predefinição em `/config` > `Plugins` > `Predefinições do SillyTavern`.
+Uma predefinição importada ativa controla totalmente o prompt do sistema. O prompt integrado do TomoriBot e seu prompt personalizado de `/config` > `Comportamento` > `Comportamento Geral` não são enviados, e os botões do prompt do sistema nessa página ficam bloqueados. Seu prompt personalizado volta quando você desativa a predefinição.
 
 ### Macros de predefinição
 <!-- anchor: preset-macros -->
@@ -102,6 +114,6 @@ instruções com base em um valor, como se a persona tem uma descrição.
 - Os nós desabilitados em `prompt_order` permanecem inativos até serem habilitados em `/config` > `Plugins` > `Predefinições do SillyTavern`. Nós vazios e somente comentários nunca são enviados.
 - A ordem dos marcadores é literal: colocar `chatHistory` à frente de `dialogueExamples` coloca o histórico de conversa primeiro. Marcadores de world info posicionam o lore Always On; lore ativado, documentos recuperados, presença e o relógio ficam perto dos quatro turnos de fala mais recentes. A memória de curto prazo recente ou entre canais também fica perto dessas mensagens, ou mais perto se configurada.
 - As injeções pós-histórico se fundem no histórico de conversas existente, em vez de serem enviadas como mensagens independentes.
-- Pós-processamento Regex, parâmetros de amostragem predefinidos (temperatura, top-p) e predefinições em camadas não são suportados. Importação de predefinições legadas de conclusão de texto com blocos somente ST eliminados.
+- Pós-processamento Regex, parâmetros de amostragem definidos pela predefinição (temperatura, top-p) e predefinições em camadas não são suportados. Predefinições legadas de completação de texto são importadas com os blocos exclusivos do SillyTavern removidos.
 
-Em `/help`, escolha `Plug-ins` e depois `Predefinições do SillyTavern` para o guia Discord. Para processamento interno de predefinições, consulte [arquitetura do sistema predefinido](/en/architecture/integrations/sillytavern/preset-system/).
+Em `/help`, escolha `Plug-ins` e depois `Predefinições do SillyTavern` para o guia no Discord. Para processamento interno de predefinições, consulte a [arquitetura do sistema de predefinições](/architecture/integrations/sillytavern/preset-system/).

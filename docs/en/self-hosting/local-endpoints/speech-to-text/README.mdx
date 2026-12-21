@@ -31,9 +31,12 @@ Transcribe audio attachments and microphone input with a local speech-to-text en
 3. Select the saved endpoint and use its model dropdown to add the model code reported by the server.
 4. Open `/config` > Models > Switch Models and select the registered endpoint under `Speech to Text`.
 
+For a Parakeet Shadow server, choose `parakeet-transcription` in step 2 and register the server root.
+
 The transcription selection is independent of `TTS (Voice Design)` and `TTS (Voice Clone)`.
-Choose a model that supports the language you plan to speak. If your endpoint has a language
-hint configured, TomoriBot sends it with the audio. Check your engine's guide for support.
+Choose a model that supports the language you plan to speak. For an OpenAI-compatible server, you
+can set a `Language Hint` when you add the model: a two-letter code such as `ja` or `en`, or blank
+for automatic detection. TomoriBot sends it with the audio. Check your engine's guide for support.
 
 ## Transcript flow
 

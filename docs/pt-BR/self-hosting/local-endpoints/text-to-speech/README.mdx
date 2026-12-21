@@ -59,7 +59,9 @@ Os servidores não possuem autenticação: qualquer pessoa que possa alcançá-l
 
 ## Vozes da persona
 
-Para clonagem de voz, envie uma amostra limpa com apenas uma pessoa falando em `/config` > Modelos > Parâmetros de TTS e Vozes, e então atribua-a em Persona > Voz. Consulte o guia do motor para ver a duração recomendada do clipe e requisitos de transcrição.
+Para clonagem de voz, escolha `+ Adicionar Amostra` na lista de vozes em `/config` > Persona > Voz para enviar uma amostra limpa com apenas uma pessoa falando e atribuí-la em uma única etapa. Gerencie toda a biblioteca em `/config` > Modelos > Parâmetros TTS e Vozes. Consulte o guia do motor para ver a duração recomendada do clipe e requisitos de transcrição.
+
+Em vez disso, um servidor de fala compatível com OpenAI pode fornecer vozes nomeadas. Selecione o endpoint dele em `TTS (Clone de Voz)` e informe o nome da voz do servidor em Persona > Voz.
 
 O TomoriBot aceita amostras de até 130 segundos e as converte para WAV mono. O limite de tamanho de upload é de 10 MB por padrão; `SPEECH_SAMPLE_MAX_MB` permite alterá-lo. Um formato comprimido como FLAC pode ajudar clipes longos a caberem no limite.
 

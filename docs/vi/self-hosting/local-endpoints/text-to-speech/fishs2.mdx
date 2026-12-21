@@ -7,15 +7,11 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 
 Tổng hợp giọng nói nhân vật đa ngôn ngữ giàu biểu cảm với các thẻ cảm xúc chi tiết bằng [Fish Audio S2 Pro](https://github.com/fishaudio/fish-speech).
 
-Fish Audio S2 Pro là model text-to-speech đa ngôn ngữ 4B tham số được xây dựng cho việc nhân bản giọng nói độ trung thực cao. TomoriBot kết nối với model thông qua wrapper cục bộ trong `servers/tts/fishs2/`. Wrapper mặc định dùng trọng số BF16 chính thức (`fishaudio/s2-pro`), kèm tùy chọn checkpoint lượng hóa INT8 (`Imagilux/fishaudio-s2-pro`) cho các GPU có từ 8 đến 12 GB VRAM.
-
-Fish S2 Pro hỗ trợ các thẻ biểu cảm trong ngoặc vuông như `[whisper]`, `[excited]` và `[angry]`. Hãy cấu hình endpoint với kiểu định dạng `Thẻ trong ngoặc vuông` để TomoriBot giữ lại các thẻ điều khiển này trong kịch bản giọng nói được tạo ra.
+Fish Audio S2 Pro là model nhân bản giọng nói 4B tham số. TomoriBot kết nối với model thông qua wrapper trong `servers/tts/fishs2/`, mặc định dùng trọng số BF16 chính thức (`fishaudio/s2-pro`), hoặc một [checkpoint INT8](#low-vram-option-int8-quantization) cho các GPU có từ 8 đến 12 GB VRAM.
 
 ## Giấy phép
 
-Mã nguồn Fish Speech và trọng số model S2 Pro được phân phối theo Fish Audio Research License. Việc sử dụng cho nghiên cứu và phi thương mại được cho phép theo các điều khoản của giấy phép; mục đích thương mại yêu cầu giấy phép Fish Audio riêng.
-
-TomoriBot không tái phân phối trọng số model. Mỗi người dùng self-hosting tải trực tiếp Fish S2 Pro từ Hugging Face và tự chịu trách nhiệm tuân thủ Fish Audio Research License. Dòng ghi công bắt buộc là: `Built with Fish Audio`.
+Mã nguồn Fish Speech và trọng số S2 Pro dùng Fish Audio Research License, cho phép sử dụng cho nghiên cứu và phi thương mại. Mục đích thương mại cần giấy phép Fish Audio riêng. Bạn tự tải trọng số từ Hugging Face và phải tuân thủ giấy phép, bao gồm dòng ghi công "Built with Fish Audio".
 
 ## Phần cứng và hệ điều hành
 
@@ -37,14 +33,14 @@ Từ thư mục gốc kho lưu trữ TomoriBot:
 <Tabs syncKey="operating-system">
 <TabItem label="Windows">
 
-Windows gốc chỉ được cung cấp để đánh giá thử. Do độ trễ điều phối driver ở chế độ eager chưa biên dịch trên Windows rất cao, quá trình tạo giọng có thể mất khoảng 8-10 phút mỗi clip:
+Windows gốc chỉ dùng để đánh giá thử vì chạy ở chế độ không biên dịch:
 
 ```powershell
 .\servers\tts\fishs2\install-fishs2.ps1
 .\servers\tts\fishs2\.venv\Scripts\python.exe servers\tts\fishs2\server.py
 ```
 
-Trình cài đặt PowerShell mặc định nhắm tới CUDA (`cu124`). Để cài đặt trên máy chỉ có CPU không có GPU NVIDIA, hãy truyền `-Cpu`:
+Trình cài đặt nhắm tới CUDA (`cu124`). Trên máy không có GPU NVIDIA, hãy truyền `-Cpu`:
 
 ```powershell
 .\servers\tts\fishs2\install-fishs2.ps1 -Cpu
@@ -56,7 +52,7 @@ Nếu cần cài đặt lại PyTorch trên Windows với hỗ trợ CUDA:
 .\servers\tts\fishs2\.venv\Scripts\pip.exe install --force-reinstall torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu124
 ```
 
-TomoriBot ngừng chờ tin nhắn thoại sau `TTS_SYNTHESIZE_TIMEOUT_MS` (mặc định 240000 ms), ngắn hơn thời gian tạo một clip trên Windows gốc. Hãy tăng giá trị này trong `.env` của TomoriBot (ví dụ `TTS_SYNTHESIZE_TIMEOUT_MS=900000`) trong khi thử nghiệm trên Windows gốc.
+`TTS_SYNTHESIZE_TIMEOUT_MS` của TomoriBot (mặc định 240000 ms) ngắn hơn thời gian tạo một clip trên Windows gốc. Hãy tăng giá trị này trong `.env` của TomoriBot, ví dụ lên `900000`, trong khi đánh giá thử.
 
 </TabItem>
 <TabItem label="Linux">
@@ -77,24 +73,23 @@ servers/tts/fishs2/.venv/bin/hf auth login
 </TabItem>
 <TabItem label="Mac">
 
-**Chưa được kiểm thử trên Mac.** `install-fishs2.sh` nhắm tới nhánh fork `Imagilux/fish-speech` đã ghim, được thiết kế cho Linux và máy chủ CUDA (`FISH_S2_COMPILE=1` không khả dụng trên macOS, và checkpoint 4B BF16 cần khoảng 16-18 GB bộ nhớ). Hãy chạy Fish S2 Pro trên máy chủ NVIDIA dùng Linux hoặc Windows phía sau một [tunnel từ xa có xác thực](/self-hosting/local-endpoints/proxies-and-remote-access/cloudflare-tunnel/), hoặc sử dụng [VoxCPM2](/self-hosting/local-endpoints/text-to-speech/voxcpm2/) hay [IrodoriTTS](/self-hosting/local-endpoints/text-to-speech/irodoritts/) cục bộ trên Mac.
+**Chưa được kiểm thử trên Mac.** Nhánh fork `Imagilux/fish-speech` đã ghim của trình cài đặt nhắm tới Linux và CUDA, `FISH_S2_COMPILE=1` không khả dụng trên macOS, và checkpoint BF16 cần khoảng 16-18 GB bộ nhớ. Hãy chạy Fish S2 Pro trên máy chủ NVIDIA dùng Linux hoặc Windows phía sau một [tunnel từ xa có xác thực](/self-hosting/local-endpoints/proxies-and-remote-access/cloudflare-tunnel/), hoặc sử dụng [VoxCPM2](/self-hosting/local-endpoints/text-to-speech/voxcpm2/) hay [IrodoriTTS](/self-hosting/local-endpoints/text-to-speech/irodoritts/) trên Mac.
 
 </TabItem>
 </Tabs>
 
-Trình cài đặt tải xuống runtime Fish Speech đã ghim và checkpoint BF16 chính thức. Đặt `FISH_S2_MODEL_REVISION` thành một mã sửa đổi bất biến để tái lập quá trình tải model nhất quán. Trên Windows, nếu Hugging Face yêu cầu xác thực, hãy chạy `.\servers\tts\fishs2\.venv\Scripts\hf.exe auth login` sau khi chấp nhận giấy phép, rồi chạy lại trình cài đặt.
+Trình cài đặt tải xuống runtime Fish Speech đã ghim và checkpoint BF16. Đặt `FISH_S2_MODEL_REVISION` thành một mã sửa đổi cố định để tái lập quá trình tải model nhất quán. Trên Windows, nếu Hugging Face yêu cầu xác thực, hãy chạy `.\servers\tts\fishs2\.venv\Scripts\hf.exe auth login` sau khi chấp nhận giấy phép, rồi chạy lại trình cài đặt.
 
 ## Yêu cầu bắt buộc bản chép lời tham chiếu
 
 :::caution[Bắt buộc phải có bản chép lời tham chiếu]
 Fish S2 Pro yêu cầu chính xác bản chép lời của đoạn âm thanh tham chiếu. Hãy nhập nội dung đó vào mục `Bản chép lời tham chiếu` trong `/config` > `Model` > `Tham số & Giọng đọc TTS`; wrapper sẽ từ chối các yêu cầu nếu thiếu nội dung này.
+Giữ route `/health` của wrapper khả dụng để `/voice join` có thể nhận diện và báo thiếu bản chép lời tham chiếu trước khi khởi động nóng model.
 :::
-
-Giữ route `/health` của wrapper khả dụng để `/voice join` nhận diện engine và báo thiếu bản chép lời tham chiếu trước khi khởi động nóng model.
 
 ## Đăng ký trong TomoriBot
 
-Trong `/providers`, chọn `Thêm endpoint tùy chỉnh mới` và cấu hình:
+Trong `/providers`, chọn `+ Thêm endpoint tùy chỉnh mới` và cấu hình:
 
 - Tính năng: `Giọng nói`
 - Độ tương thích API: `tts-clone`
@@ -107,13 +102,11 @@ Sau đó thêm mục model của endpoint rồi kích hoạt qua `/config` trong
 
 ## Thêm giọng nói cho persona
 
-1. Chuẩn bị một đoạn âm thanh tham chiếu sạch dài 10-20 giây với một người nói và ít hoặc không có tiếng ồn nền.
+1. Chuẩn bị một đoạn âm thanh sạch của một người nói với ít tiếng ồn nền. Dự án gốc khuyến nghị 10-30 giây.
 2. Trong `/config`, mở `Model` > `Tham số & Giọng đọc TTS` và tải mẫu giọng nói lên.
 3. **Nhập chính xác bản chép lời** được nói trong đoạn tham chiếu vào trường văn bản tham chiếu.
 4. Trong `/config`, mở `Persona` > `Giọng nói` và gán mẫu đó cho persona.
-5. Tạo tin nhắn thoại bằng `/generate voice-message` hoặc để TomoriBot tạo thông qua công cụ tin nhắn thoại.
-
-Dự án gốc khuyến nghị các mẫu tham chiếu dài 10-30 giây.
+5. Thử nghiệm bằng `/generate voice-message`.
 
 ## Điều khiển biểu cảm
 
@@ -123,7 +116,7 @@ Fish S2 Pro có thể thay đổi cách đọc trong cùng một câu thoại b�
 [whisper] Keep your voice down. [excited] Wait, you actually found it?
 ```
 
-Vì endpoint sử dụng kiểu định dạng `Thẻ trong ngoặc vuông`, TomoriBot giữ nguyên các thẻ này thay vì lược bỏ chúng trước khi tổng hợp.
+Cài đặt định dạng `Thẻ trong ngoặc vuông` giữ lại các thẻ này trong kịch bản thay vì xóa chúng.
 
 ## Cấu hình
 
@@ -152,11 +145,12 @@ Vì endpoint sử dụng kiểu định dạng `Thẻ trong ngoặc vuông`, Tom
 | `FISH_S2_MODEL_ID` | `fishaudio/s2-pro` | Kho lưu trữ Hugging Face cần tải |
 | `FISH_S2_MODEL_REVISION` | `main` | Phiên bản sửa đổi trên Hugging Face cần tải |
 
-Âm thanh tham chiếu phải là tệp PCM RIFF/WAVE không nén, không rỗng và có dung lượng giải mã tối đa 10 MB. Giới hạn này được kiểm tra trước khi suy luận để một yêu cầu base64 quá lớn không thể chiếm dụng bộ nhớ vô hạn, và mức này chứa được khoảng 237 giây âm thanh WAV đơn âm 22.05 kHz mà TomoriBot gửi đi.
+Âm thanh tham chiếu phải là tệp PCM WAV không nén, không rỗng và có dung lượng giải mã tối đa 10 MB, tương đương khoảng 237 giây âm thanh đơn âm 22.05 kHz mà TomoriBot gửi đi.
 
 ## Tùy chọn VRAM thấp (lượng hóa INT8)
+{/* anchor: low-vram-option-int8-quantization */}
 
-Người dùng chạy trên các GPU có VRAM hạn chế (ví dụ 8-12 GB) không đủ chứa checkpoint BF16 chính thức có thể chọn dùng model lượng hóa INT8 (`Imagilux/fishaudio-s2-pro`):
+Trên các GPU có 8-12 GB VRAM, hãy dùng checkpoint INT8 (`Imagilux/fishaudio-s2-pro`). Checkpoint này giảm trọng số transformer từ khoảng 10.3 GB xuống 5.1 GB, giữ các lớp audio embedding và codec ở BF16, và vừa gọn trong khoảng 10 GB VRAM. Tùy chọn này nhắm tới GPU NVIDIA trên Linux và Windows, chưa được kiểm thử trên Mac.
 
 <Tabs syncKey="operating-system">
 <TabItem label="Windows">
@@ -183,11 +177,7 @@ bash servers/tts/fishs2/install-fishs2.sh
 </TabItem>
 <TabItem label="Mac">
 
-Lượng hóa INT8 CUDA nhắm tới GPU NVIDIA trên Linux và Windows và chưa được kiểm thử trên Mac.
-
 </TabItem>
 </Tabs>
 
 Hãy khởi động `server.py` từ cùng shell đó, hoặc đặt ba biến giống hệt như vậy trước khi khởi chạy để wrapper nạp thư mục INT8 thay vì mặc định BF16.
-
-Checkpoint INT8 giúp giảm trọng số transformer từ khoảng 10.3 GB xuống khoảng 5.1 GB trong khi vẫn giữ các lớp audio embedding và codec ở BF16, vừa gọn trong khoảng 10 GB tổng VRAM.

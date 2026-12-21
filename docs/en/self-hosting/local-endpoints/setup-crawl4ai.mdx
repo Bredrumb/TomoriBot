@@ -10,35 +10,40 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 
 Render JavaScript-heavy web pages into clean Markdown for TomoriBot using a local [Crawl4AI](https://github.com/unclecode/crawl4ai) server.
 
-The built-in `fetch_url` tool uses the lightweight `safe_http` engine by default. Crawl4AI adds an optional headless Playwright browser that executes client-side scripts and extracts page content before returning Markdown to the bot.
+The built-in `fetch_url` tool uses the lightweight `safe_http` engine by default. Crawl4AI adds a headless Playwright browser that runs page scripts before extracting Markdown.
 
-Because Crawl4AI follows redirects outside TomoriBot's guarded HTTP client, it is only admitted where private-network fetching is permitted, which requires `FETCH_URL_ALLOW_PRIVATE_NETWORK=true` in every `RUN_ENV`. That setting also lets `fetch_url` read localhost and LAN pages, so enable it only on an instance whose members you trust.
+Crawl4AI follows redirects outside TomoriBot's guarded HTTP client, so it needs `FETCH_URL_ALLOW_PRIVATE_NETWORK=true` in every `RUN_ENV`. That setting also lets `fetch_url` read localhost and LAN pages, so enable it only on an instance whose members you trust.
 
 :::caution[What TomoriBot can and cannot check]
-TomoriBot refuses a URL whose hostname does not resolve, or resolves to a cloud metadata address, before it asks Crawl4AI to open it. It cannot control what the browser does next: Crawl4AI resolves the name again, follows redirects, and loads images and scripts on its own. TomoriBot's always-on metadata block does not cover those requests.
-
-The pinned image (`unclecode/crawl4ai:0.9.4`) sends its browser through its own proxy, which blocks private, loopback, and metadata addresses on every request and redirect. Leave `CRAWL4AI_ALLOW_INTERNAL_URLS` unset: setting it to `true` turns that proxy off, metadata included.
+- TomoriBot refuses a URL whose hostname does not resolve or resolves to a cloud metadata address.
+- After that, the browser acts on its own: it resolves the name again, follows redirects, and loads images and scripts. TomoriBot's metadata block does not cover those requests.
+- The pinned image (`unclecode/crawl4ai:0.9.4`) routes its browser through a proxy that blocks private, loopback, and metadata addresses on every request and redirect. Leave `CRAWL4AI_ALLOW_INTERNAL_URLS` unset, because `true` turns that proxy off, metadata included.
 :::
 
-Crawl4AI 0.9.4 needs an API token before it accepts connections from outside its own container. Generate a random token (for example with `openssl rand -hex 32` or `docker run --rm alpine:3.22 sh -c "head -c 24 /dev/urandom | base64"`) and save it as `CRAWL4AI_TOKEN` in `.env` for every setup path below. Without it, the container starts but TomoriBot cannot reach it and falls back to `safe_http`.
+## Choose a setup path
 
-Choose a setup path:
+| Path | Use when | `CRAWL4AI_BASE_URL` |
+|---|---|---|
+| A: Compose stack | TomoriBot runs in the repo's Compose stack | `http://crawl4ai:11235/` |
+| B: Standalone container | You run TomoriBot with `bun run dev` | `http://localhost:11235/` |
+| C: No browser rendering | You only need `safe_http` | Unset |
 
-### Option A: Docker Compose (when TomoriBot runs in Docker)
+Paths A and B also need these in `.env`:
 
-Use this path if you run TomoriBot with the repo's Docker Compose stack. First, set `CRAWL4AI_BASE_URL=http://crawl4ai:11235/`, `CRAWL4AI_TOKEN`, and `FETCH_URL_ALLOW_PRIVATE_NETWORK=true` in `.env`.
+- `FETCH_URL_ALLOW_PRIVATE_NETWORK=true`
+- `CRAWL4AI_TOKEN`, a random token such as the output of `openssl rand -hex 32` or `docker run --rm alpine:3.22 sh -c "head -c 24 /dev/urandom | base64"`. Crawl4AI 0.9.4 refuses outside connections without one, and TomoriBot falls back to `safe_http`.
 
-Then start with:
+### Option A: Compose stack
 
 ```sh
 docker compose --profile fetch-crawl4ai up -d
 ```
 
-This starts the Compose stack with the Crawl4AI container on TomoriBot's Docker network. Compose passes `CRAWL4AI_TOKEN` to the container as `CRAWL4AI_API_TOKEN`, and TomoriBot sends it as a bearer token. Port 11235 is published on `127.0.0.1` only, for local debugging; TomoriBot itself connects over the Docker network.
+- The container joins TomoriBot's Docker network, and TomoriBot connects over it.
+- Compose passes `CRAWL4AI_TOKEN` to the container as `CRAWL4AI_API_TOKEN`, and TomoriBot sends it as a bearer token.
+- Port 11235 is published on `127.0.0.1` only, for local debugging.
 
-If you run TomoriBot directly with `bun run dev`, use the standalone path below instead.
-
-If you also want SearXNG, chain the profiles:
+To add SearXNG, chain the profiles:
 
 ```sh
 docker compose --profile searxng --profile fetch-crawl4ai up -d
@@ -46,23 +51,21 @@ docker compose --profile searxng --profile fetch-crawl4ai up -d
 
 ---
 
-### Option B: Standalone Docker (when running `bun run dev`)
+### Option B: Standalone container
 
-First, set `CRAWL4AI_BASE_URL=http://localhost:11235/`, `CRAWL4AI_TOKEN`, and `FETCH_URL_ALLOW_PRIVATE_NETWORK=true` in `.env` so the bot connects to the container port published on `127.0.0.1`.
-
-Then, instead of running TomoriBot directly with `bun run dev`, use `bun run launch --crawl4ai`. This handles the container lifecycle automatically and waits for the server to be healthy before starting the bot. It stops with an error if `CRAWL4AI_TOKEN` is missing:
+Start the bot with `bun run launch --crawl4ai` instead of `bun run dev`. It starts the container, waits until it is healthy, then starts the bot. It stops with an error if `CRAWL4AI_TOKEN` is missing.
 
 ```sh
 bun run launch --crawl4ai
 ```
 
-If you also want SearXNG:
+To add SearXNG:
 
 ```sh
 bun run launch --searxng --crawl4ai
 ```
 
-If you prefer to manage the container yourself, keep `CRAWL4AI_BASE_URL=http://localhost:11235/` in `.env` and start the container with the matching token stored in `CRAWL4AI_API_TOKEN` without putting the secret in shell history:
+To manage the container yourself, start it with the same token in `CRAWL4AI_API_TOKEN`. These commands keep the secret out of shell history:
 
 <Tabs syncKey="operating-system">
 <TabItem label="Windows">
@@ -110,7 +113,7 @@ Then run `bun run dev` once the container is healthy (`docker ps` shows `(health
 
 ---
 
-### Option C: No browser-rendering server
+### Option C: No browser rendering
 
 Leave `CRAWL4AI_BASE_URL` unset. The `fetch_url` tool uses the guarded `safe_http` engine.
 
@@ -118,9 +121,7 @@ Leave `CRAWL4AI_BASE_URL` unset. The `fetch_url` tool uses the guarded `safe_htt
 
 ## Starting order
 
-TomoriBot probes server health on the first `fetch_url` call after startup and caches the result for 60 seconds. If the container is not ready when that first probe fires, the bot treats it as unavailable for the next minute.
-
-For standalone Docker, start your Crawl4AI container before starting TomoriBot. `bun run launch --crawl4ai` already does this for you.
+TomoriBot checks Crawl4AI's health on the first `fetch_url` call and caches the result for 60 seconds. If the container is not ready then, the bot skips it for the next minute. Start the container before TomoriBot; `bun run launch --crawl4ai` already does.
 
 ### First-time setup
 
@@ -202,7 +203,7 @@ For standalone Docker, start your Crawl4AI container before starting TomoriBot. 
 
 ### Upgrading from `latest`
 
-An existing `crawl4ai` container keeps the image it was created from, so `docker start` does not upgrade it. Remove it once, then use your setup path again:
+An existing `crawl4ai` container keeps its original image, so `docker start` does not upgrade it. Remove it once, then follow your setup path again:
 
 ```sh
 docker rm -f crawl4ai
@@ -212,25 +213,23 @@ With Compose, `docker compose --profile fetch-crawl4ai up -d` recreates the cont
 
 ### Returning after a restart
 
-If the container already exists from a previous run, use `docker start` instead of `docker run` to avoid a naming conflict:
+If the container already exists, use `docker start` instead of `docker run` to avoid a naming conflict:
 
 ```sh
 docker start crawl4ai
 docker ps
 ```
 
-Then start TomoriBot as normal. Restarting `bun run dev` resets the in-memory health cache, so as long as the container is ready first the correct engine will be picked up immediately.
+Then start TomoriBot. Restarting the bot clears the health cache, so a ready container is used right away.
 
 ---
 
 ## Cookie injection
 
-Crawl4AI supports injecting browser-level cookies so the headless browser appears already logged in when fetching a page. This is useful for sites that require a session to view content (e.g. paywalled news, private forums, login-gated dashboards).
-
-The `safe_http` fallback does not support cookie injection. Cookies only apply when Crawl4AI is active.
+Crawl4AI can inject cookies so the browser fetches pages as a logged-in user, such as paywalled news, private forums, or dashboards. Cookies apply only while Crawl4AI is active, not to the `safe_http` fallback.
 
 :::note[Bot detection limits]
-Cookie injection bypasses login walls but not bot fingerprinting. Sites with aggressive anti-bot detection (notably Twitter/X) detect headless Playwright via canvas/WebGL fingerprinting and serve empty pages even with valid session cookies. Cookie injection works well for sites that gate on authentication alone.
+Cookies get past login walls but not bot fingerprinting. Sites such as X detect headless Playwright and serve empty pages even with valid session cookies.
 :::
 
 ### Getting your cookies
@@ -247,7 +246,7 @@ Set `CRAWL4AI_COOKIES_JSON` in `.env` as a JSON array:
 CRAWL4AI_COOKIES_JSON=[{"name":"session","value":"YOUR_SESSION_TOKEN","domain":".example.com"}]
 ```
 
-When this is set, `fetch_url` automatically switches from the `/md` endpoint to `/crawl` with `browser_config.cookies`. `/md` does not support cookie injection.
+When this is set, `fetch_url` switches from `/md`, which cannot take cookies, to `/crawl` with `browser_config.cookies`.
 
 ### Cookie object fields
 
@@ -259,7 +258,7 @@ When this is set, `fetch_url` automatically switches from the `/md` endpoint to 
 | `path` | No | Path scope. Defaults to `/` if omitted. |
 
 :::caution[Protect session tokens]
-Cookie values are sensitive, so treat them like passwords. They grant full session access to your account. Do not commit `.env` to version control.
+Treat cookie values like passwords: they grant full access to your session. Never commit `.env`.
 :::
 
 ---

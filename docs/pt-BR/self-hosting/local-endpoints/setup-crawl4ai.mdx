@@ -10,35 +10,40 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 
 Renderize páginas web com uso intenso de JavaScript em Markdown limpo para o TomoriBot usando um servidor local do [Crawl4AI](https://github.com/unclecode/crawl4ai).
 
-A ferramenta integrada `fetch_url` usa o motor leve `safe_http` por padrão. O Crawl4AI adiciona um navegador Playwright headless opcional que executa scripts no lado do cliente e extrai o conteúdo da página antes de retornar o Markdown para o bot.
+A ferramenta integrada `fetch_url` usa o motor leve `safe_http` por padrão. O Crawl4AI adiciona um navegador Playwright headless que executa os scripts da página antes de extrair o Markdown.
 
-Como o Crawl4AI segue redirecionamentos fora do cliente HTTP protegido do TomoriBot, ele só é admitido quando a busca em rede privada é permitida, o que exige `FETCH_URL_ALLOW_PRIVATE_NETWORK=true` em todos os `RUN_ENV`. Essa configuração também permite que o `fetch_url` leia páginas de localhost e da LAN, portanto ative-a apenas em uma instância cujos membros sejam confiáveis.
+O Crawl4AI segue redirecionamentos fora do cliente HTTP protegido do TomoriBot, então ele exige `FETCH_URL_ALLOW_PRIVATE_NETWORK=true` em todos os `RUN_ENV`. Essa configuração também permite que o `fetch_url` leia páginas de localhost e da LAN, portanto ative-a apenas em uma instância cujos membros sejam confiáveis.
 
 :::caution[O que o TomoriBot consegue e não consegue verificar]
-O TomoriBot recusa uma URL cujo nome de host não resolve, ou resolve para um endereço de metadados de nuvem, antes de pedir ao Crawl4AI que a abra. Ele não consegue controlar o que o navegador faz em seguida: o Crawl4AI resolve o nome novamente, segue redirecionamentos e carrega imagens e scripts por conta própria. O bloqueio permanente de metadados do TomoriBot não cobre essas solicitações.
-
-A imagem fixada (`unclecode/crawl4ai:0.9.4`) envia o navegador por meio de seu próprio proxy, que bloqueia endereços privados, de loopback e de metadados em toda solicitação e redirecionamento. Deixe `CRAWL4AI_ALLOW_INTERNAL_URLS` sem definição: defini-la como `true` desativa esse proxy, inclusive para metadados.
+- O TomoriBot recusa uma URL cujo nome de host não resolve ou resolve para um endereço de metadados de nuvem.
+- Depois disso, o navegador age por conta própria: resolve o nome novamente, segue redirecionamentos e carrega imagens e scripts. O bloqueio de metadados do TomoriBot não cobre essas solicitações.
+- A imagem fixada (`unclecode/crawl4ai:0.9.4`) encaminha o navegador por um proxy que bloqueia endereços privados, de loopback e de metadados em toda solicitação e redirecionamento. Deixe `CRAWL4AI_ALLOW_INTERNAL_URLS` sem definição, porque `true` desativa esse proxy, inclusive para metadados.
 :::
 
-O Crawl4AI 0.9.4 exige um token de API antes de aceitar conexões de fora do próprio contêiner. Gere um token aleatório (por exemplo com `openssl rand -hex 32` ou `docker run --rm alpine:3.22 sh -c "head -c 24 /dev/urandom | base64"`) e salve-o como `CRAWL4AI_TOKEN` no `.env` em todos os caminhos de configuração abaixo. Sem ele, o contêiner inicia, mas o TomoriBot não consegue alcançá-lo e faz fallback para `safe_http`.
+## Escolha um caminho de configuração
 
-Escolha um caminho de configuração:
+| Caminho | Use quando | `CRAWL4AI_BASE_URL` |
+|---|---|---|
+| A: Pilha do Compose | O TomoriBot roda na pilha do Compose do repositório | `http://crawl4ai:11235/` |
+| B: Contêiner autônomo | Você executa o TomoriBot com `bun run dev` | `http://localhost:11235/` |
+| C: Sem renderização por navegador | Você só precisa do `safe_http` | Sem definição |
 
-### Opção A: Docker Compose (quando o TomoriBot roda no Docker)
+Os caminhos A e B também precisam destes valores no `.env`:
 
-Use este caminho se você executa o TomoriBot com a pilha Docker Compose do repositório. Primeiro, defina `CRAWL4AI_BASE_URL=http://crawl4ai:11235/`, `CRAWL4AI_TOKEN` e `FETCH_URL_ALLOW_PRIVATE_NETWORK=true` no `.env`.
+- `FETCH_URL_ALLOW_PRIVATE_NETWORK=true`
+- `CRAWL4AI_TOKEN`, um token aleatório, como a saída de `openssl rand -hex 32` ou `docker run --rm alpine:3.22 sh -c "head -c 24 /dev/urandom | base64"`. O Crawl4AI 0.9.4 recusa conexões externas sem ele, e o TomoriBot faz fallback para `safe_http`.
 
-Em seguida, inicie com:
+### Opção A: Pilha do Compose
 
 ```sh
 docker compose --profile fetch-crawl4ai up -d
 ```
 
-Isso inicia a pilha do Compose com o contêiner do Crawl4AI na rede Docker do TomoriBot. O Compose repassa `CRAWL4AI_TOKEN` ao contêiner como `CRAWL4AI_API_TOKEN`, e o TomoriBot envia esse valor como token bearer. A porta 11235 é publicada apenas em `127.0.0.1`, para depuração local; o próprio TomoriBot se conecta pela rede Docker.
+- O contêiner entra na rede Docker do TomoriBot, e o TomoriBot se conecta por ela.
+- O Compose repassa `CRAWL4AI_TOKEN` ao contêiner como `CRAWL4AI_API_TOKEN`, e o TomoriBot envia esse valor como token bearer.
+- A porta 11235 é publicada apenas em `127.0.0.1`, para depuração local.
 
-Se você executa o TomoriBot diretamente com `bun run dev`, use o caminho autônomo abaixo.
-
-Se você também quiser o SearXNG, encadeie os perfis:
+Para adicionar o SearXNG, encadeie os perfis:
 
 ```sh
 docker compose --profile searxng --profile fetch-crawl4ai up -d
@@ -46,23 +51,21 @@ docker compose --profile searxng --profile fetch-crawl4ai up -d
 
 ---
 
-### Opção B: Docker autônomo (ao executar `bun run dev`)
+### Opção B: Contêiner autônomo
 
-Primeiro, defina `CRAWL4AI_BASE_URL=http://localhost:11235/`, `CRAWL4AI_TOKEN` e `FETCH_URL_ALLOW_PRIVATE_NETWORK=true` no `.env` para que o bot se conecte à porta do contêiner publicada em `127.0.0.1`.
-
-Depois, em vez de executar o TomoriBot diretamente com `bun run dev`, use `bun run launch --crawl4ai`. Isso gerencia o ciclo de vida do contêiner automaticamente e aguarda o servidor ficar saudável antes de iniciar o bot. Ele para com um erro se `CRAWL4AI_TOKEN` estiver ausente:
+Inicie o bot com `bun run launch --crawl4ai` em vez de `bun run dev`. Ele inicia o contêiner, aguarda até que fique saudável e então inicia o bot. Ele para com um erro se `CRAWL4AI_TOKEN` estiver ausente.
 
 ```sh
 bun run launch --crawl4ai
 ```
 
-Se você também quiser o SearXNG:
+Para adicionar o SearXNG:
 
 ```sh
 bun run launch --searxng --crawl4ai
 ```
 
-Se você preferir gerenciar o contêiner manualmente, mantenha `CRAWL4AI_BASE_URL=http://localhost:11235/` no `.env` e inicie o contêiner com o token correspondente armazenado em `CRAWL4AI_API_TOKEN`, sem colocar o segredo no histórico do shell:
+Para gerenciar o contêiner você mesmo, inicie-o com o mesmo token em `CRAWL4AI_API_TOKEN`. Estes comandos mantêm o segredo fora do histórico do shell:
 
 <Tabs syncKey="operating-system">
 <TabItem label="Windows">
@@ -110,7 +113,7 @@ Em seguida, execute `bun run dev` assim que o contêiner estiver saudável (`doc
 
 ---
 
-### Opção C: Sem servidor de renderização por navegador
+### Opção C: Sem renderização por navegador
 
 Deixe `CRAWL4AI_BASE_URL` sem definição. A ferramenta `fetch_url` usará o motor protegido `safe_http`.
 
@@ -118,9 +121,7 @@ Deixe `CRAWL4AI_BASE_URL` sem definição. A ferramenta `fetch_url` usará o mot
 
 ## Ordem de inicialização
 
-O TomoriBot verifica a integridade do servidor na primeira chamada de `fetch_url` após a inicialização e armazena o resultado em cache por 60 segundos. Se o contêiner não estiver pronto quando essa primeira verificação ocorrer, o bot o tratará como indisponível pelo minuto seguinte.
-
-Para Docker autônomo, inicie o contêiner do Crawl4AI antes de iniciar o TomoriBot. `bun run launch --crawl4ai` já faz isso para você.
+O TomoriBot verifica a integridade do Crawl4AI na primeira chamada de `fetch_url` e armazena o resultado em cache por 60 segundos. Se o contêiner não estiver pronto nesse momento, o bot o ignora pelo minuto seguinte. Inicie o contêiner antes do TomoriBot; `bun run launch --crawl4ai` já faz isso.
 
 ### Configuração pela primeira vez
 
@@ -202,7 +203,7 @@ Para Docker autônomo, inicie o contêiner do Crawl4AI antes de iniciar o Tomori
 
 ### Atualizando a partir de `latest`
 
-Um contêiner `crawl4ai` existente mantém a imagem a partir da qual foi criado, portanto `docker start` não o atualiza. Remova-o uma vez e depois use seu caminho de configuração novamente:
+Um contêiner `crawl4ai` existente mantém sua imagem original, portanto `docker start` não o atualiza. Remova-o uma vez e depois siga seu caminho de configuração novamente:
 
 ```sh
 docker rm -f crawl4ai
@@ -212,25 +213,23 @@ Com o Compose, `docker compose --profile fetch-crawl4ai up -d` recria o contêin
 
 ### Retornando após uma reinicialização
 
-Se o contêiner já existir de uma execução anterior, use `docker start` em vez de `docker run` para evitar conflito de nome:
+Se o contêiner já existir, use `docker start` em vez de `docker run` para evitar conflito de nome:
 
 ```sh
 docker start crawl4ai
 docker ps
 ```
 
-Depois inicie o TomoriBot normalmente. Reiniciar `bun run dev` limpa o cache de integridade em memória, então, desde que o contêiner esteja pronto antes, o motor correto será selecionado imediatamente.
+Depois inicie o TomoriBot. Reiniciar o bot limpa o cache de integridade, então um contêiner pronto é usado imediatamente.
 
 ---
 
 ## Injeção de cookies
 
-O Crawl4AI suporta injetar cookies no navegador para que o navegador headless apareça já autenticado ao buscar uma página. Isso é útil para sites que exigem sessão para visualizar o conteúdo (ex.: notícias com paywall, fóruns privados, painéis restritos por login).
-
-O fallback `safe_http` não suporta injeção de cookies. Os cookies só são aplicados quando o Crawl4AI está ativo.
+O Crawl4AI pode injetar cookies para que o navegador busque páginas como um usuário autenticado, como notícias com paywall, fóruns privados ou painéis. Os cookies só se aplicam enquanto o Crawl4AI está ativo, não ao fallback `safe_http`.
 
 :::note[Limites da detecção de bots]
-A injeção de cookies contorna barreiras de login, mas não fingerprinting de bots. Sites com detecção agressiva contra bots (notavelmente Twitter/X) detectam o Playwright headless via fingerprinting de canvas/WebGL e retornam páginas vazias mesmo com cookies de sessão válidos. A injeção de cookies funciona bem para sites que restringem apenas por autenticação.
+Cookies passam por barreiras de login, mas não por fingerprinting de bots. Sites como o X detectam o Playwright headless e retornam páginas vazias mesmo com cookies de sessão válidos.
 :::
 
 ### Obtendo seus cookies
@@ -247,7 +246,7 @@ Defina `CRAWL4AI_COOKIES_JSON` no `.env` como um array JSON:
 CRAWL4AI_COOKIES_JSON=[{"name":"session","value":"YOUR_SESSION_TOKEN","domain":".example.com"}]
 ```
 
-Quando essa variável está definida, `fetch_url` alterna automaticamente do endpoint `/md` para `/crawl` com `browser_config.cookies`. O `/md` não suporta injeção de cookies.
+Quando essa variável está definida, `fetch_url` troca o `/md`, que não aceita cookies, pelo `/crawl` com `browser_config.cookies`.
 
 ### Campos do objeto de cookie
 
@@ -259,7 +258,7 @@ Quando essa variável está definida, `fetch_url` alterna automaticamente do end
 | `path` | Não | Escopo de caminho. Usa `/` por padrão se omitido. |
 
 :::caution[Proteja tokens de sessão]
-Valores de cookies são sensíveis, portanto trate-os como senhas. Eles concedem acesso total de sessão à sua conta. Não envie o `.env` para o controle de versão.
+Trate valores de cookies como senhas: eles concedem acesso total à sua sessão. Nunca faça commit do `.env`.
 :::
 
 ---

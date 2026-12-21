@@ -61,7 +61,7 @@ Brave SearchはAIプロバイダーとは別のもので、画像、ビデオ、
 
 `/providers`を使用して、サーバー資格情報、モデルカタログ、エンドポイント登録を管理します。`/config` > `モデル` > `モデルの切り替え` を使用してサーバーデフォルトを設定します。どちらのコマンドにもサーバー管理権限が必要です。
 
-個々のメンバーは、`/personal providers`で自分の認証情報とカタログを管理し、`/personal config`で個人モデルを選択します。個人設定は、TomoriBotを使用するすべてのサーバーに適用されます。ユーザー設定については、[個人設定](/ja/features/knowledge/personalization/#your-own-providers)を参照してください。
+個々のメンバーは、`/personal providers`で自分の認証情報とカタログを管理し、`/personal config`で個人モデルを選択します。個人設定は、TomoriBotを使用するすべてのサーバーに適用されます。ユーザー設定については、[個人設定](/features/knowledge/personalization/#your-own-providers)を参照してください。
 
 新規のOpenRouter設定では、チャットにDeepSeek Flash Latest、ビジョンのフォールバックにGemini 3.1 Flash Liteが使用されます。どちらもOpenRouterクレジットを使用します。キーを置き換えても、`- No Model`を含めビジョンの選択は維持されます。
 
@@ -71,7 +71,7 @@ Brave SearchはAIプロバイダーとは別のもので、画像、ビデオ、
 
 - **テキスト**: メインのチャットモデル。
 - **ビジョン**: チャットモデルが画像を読み取ることができない場合に画像を読み取ります。
-- **埋め込み**: [ドキュメントナレッジベース](/ja/features/knowledge/memory/documents/) を強化します。
+- **埋め込み**: [ドキュメントナレッジベース](/features/knowledge/memory/documents/) を強化します。
 - **判定**: 登録済みの [判定モデル](#decision-models)。[Natural Nudges](/features/chatting-personality/natural-nudges/#active-nudges) が会話に参加するタイミングを決定するために使用します。
 - **動画**: 動画の生成。
 - **TTS（ボイスデザイン）**: 保存された音声の説明を使用して話します。
@@ -116,7 +116,7 @@ OpenRouterはサポートされているネイティブプロバイダーです�
 カスタムエンドポイントを使用すると、セルフホステッドサービスまたはプロキシバックドサービス (Ollama、LM Studio、LiteLLM、vLLM、ComfyUI、ローカルTTS/STT) をラベル付きプロバイダーバンドルとして登録できます。
 
 - **サーバースコープ**: サーバーエンドポイントの登録と編集のために`/providers`を開きます。
-- **個人のスコープ**: 個人モデルカタログの`/personal providers`を開きます ([パーソナライゼーション](/ja/features/knowledge/personalization/#your-own-providers) を参照)。カスタム音声と文字起こしのエンドポイントはサーバー専用です。
+- **個人のスコープ**: 個人モデルカタログの`/personal providers`を開きます ([パーソナライゼーション](/features/knowledge/personalization/#your-own-providers) を参照)。カスタム音声と文字起こしのエンドポイントはサーバー専用です。
 
 メニューや音声レポートで識別しやすいラベルをエンドポイントに付けてください。例えばWhisperXサーバーに`whisperx`と付け、`OpenAI互換（文字起こし）`を選び、`large-v3-turbo`など提供するモデルを入力します。
 
@@ -143,9 +143,9 @@ OpenAI互換のテキストモデルでは、モデルを追加または編集�
 
 ローカルサーバーの実行に関する完全なチュートリアルについては、以下を参照してください。
 
-- [セットアップ: ローカルLLM](/ja/self-hosting/local-endpoints/setup-local-llm/): Ollama、KoboldCPP、LM Studio、vLLM、LiteLLM。
-- [セットアップ: ComfyUI](/ja/self-hosting/local-endpoints/setup-comfyui/): ローカルの画像とビデオの生成。
-- [セットアップ: ChatMock](/ja/self-hosting/local-endpoints/proxies-and-remote-access/setup-chatmock/): ChatGPTアカウントまたはCodex CLI。
+- [セットアップ: ローカルLLM](/self-hosting/local-endpoints/setup-local-llm/): Ollama、KoboldCPP、LM Studio、vLLM、LiteLLM。
+- [セットアップ: ComfyUI](/self-hosting/local-endpoints/setup-comfyui/): ローカルの画像とビデオの生成。
+- [セットアップ: ChatMock](/self-hosting/local-endpoints/proxies-and-remote-access/setup-chatmock/): ChatGPTアカウントまたはCodex CLI。
 
 ## サポートされているプロバイダー
 <!-- anchor: supported-providers -->
@@ -165,7 +165,7 @@ OpenAI互換のテキストモデルでは、モデルを追加または編集�
 | Z.ai | ✅ | ✅ | ✅ | - | 無料モデル。🟡 ToS = コーディングとエージェントのみの使用 |
 | Z.aiコーディング | ✅ | ✅ | - | - | 定期購入プラン |
 | Google Vertex AI | ✅ | ✅ | ✅ | ✅ | 「無料」Expressバージョンが含まれています |
-| Codex CLI (ChatMock経由) | ✅ | ✅ | ✅ | - | [セットアップ](/ja/self-hosting/local-endpoints/proxies-and-remote-access/setup-chatmock/) |
+| Codex CLI (ChatMock経由) | ✅ | ✅ | ✅ | - | [セットアップ](/self-hosting/local-endpoints/proxies-and-remote-access/setup-chatmock/) |
 
 ### 画像生成
 
@@ -192,6 +192,7 @@ OpenAI互換のテキストモデルでは、モデルを追加または編集�
 | Z.ai | ✅ | ✅ | 非同期ポーリングのワークフロー |
 
 ### 音声とオーディオ
+<!-- anchor: voice-and-audio -->
 
 | プロバイダー | テキスト読み上げ | 音声認識 |
 |---|---|---|
@@ -209,4 +210,28 @@ OpenRouterのボイスデザインでは、デフォルトでSeed Audio 1.0を�
 
 組み込みモデルでは、モデルごとに決まったマークアップ形式を使います。モードは上の表に記載されているものを選んでください。
 
-ローカル音声エンジンは、[セルフホスティング](/ja/self-hosting/) でカバーされています。組み込みのWeb検索とURL読み取りについては、[ツールと拡張機能](/features/capabilities/tools-and-extensions/web-search/) を参照してください。
+#### ElevenLabs
+<!-- anchor: elevenlabs -->
+
+ElevenLabsはクラウド音声と文字起こしを提供します。`/providers`でキーを追加すると、ボイスクローンに`eleven_v4`が選ばれます。文字起こしモデルが未設定の場合は、音声認識に`scribe_v3`も選ばれます。
+
+| モデル | 用途 |
+|---|---|
+| `eleven_v4` | デフォルト。`[whispers]`のような角括弧内の指示を表現します |
+| `eleven_v4_turbo` | より高速で、文字あたりのクレジットが半分です |
+| `eleven_v3` | 角括弧内の指示を表現します |
+| `eleven_multilingual_v2` | v3以前に調整された声向け。読み上げ前に角括弧内の指示を除去します |
+
+| やりたいこと | 手順 |
+|---|---|
+| ペルソナにElevenLabsの声を設定する | `/config` > `ペルソナ` > `音声`で声を割り当てます |
+| 保存した音声サンプルをクローンする | 音声ライブラリからサンプルを割り当て、ボイスクローンにElevenLabsを選びます |
+| 既存のInstant Voice Cloneを取り込む | ボイスクローンにElevenLabsモデルを選び、`/config` > `モデル` > `TTSパラメーターと音声` > `ElevenLabsからインポート`を開きます |
+| 自分のアカウントを使う | `/personal providers`でキーを追加し、`/personal config`でモデルを選びます |
+| サーバーアカウントへのリクエストを止める | `/providers`でキーを削除します |
+
+サンプルをクローンすると、最初のリクエストで、使用中のキーのアカウントに声が作成されます。Instant Voice Cloningと空きの声枠が必要です。同じサンプルを共有するペルソナはそのクローンを使い回します。アカウントの所有者はElevenLabsからクリップをダウンロードできます。インポートするクローンは、ワークスペースのElevenLabsアカウントが所有している必要があります。インポートしたクリップは1つのライブラリサンプルにまとめられ、ほかのボイスクローンモデルでも使えます。
+
+別のアカウントのペルソナの声は、サーバーフォールバックが有効ならサーバーのキーを使います。別のボイスクローンモデルに切り替えても、新しいモデルがサンプルや説明を読み上げられない場合、ペルソナはElevenLabsの声を使い続けます。
+
+ローカル音声エンジンは、[セルフホスティング](/self-hosting/) でカバーされています。組み込みのWeb検索とURL読み取りについては、[ツールと拡張機能](/features/capabilities/tools-and-extensions/web-search/) を参照してください。

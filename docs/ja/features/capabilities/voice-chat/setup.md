@@ -48,6 +48,14 @@ Geminiと1対1で話すには、[Gemini Live](/features/capabilities/voice-chat/
 
 Google、OpenRouter、ElevenLabs、Vertex AIはホスト型の音声モデルを提供しています。それぞれの対応範囲は[音声：TTSとSTT](/features/capabilities/media-generation/tts-and-stt/#text-to-speech)を参照してください。
 
+| 音声認識モデル | 通話での動作 |
+|---|---|
+| ElevenLabs Scribe v3・v2、Google Gemini 3.5 Transcribe | 話している間に文字起こしします。使用中のキーの所有者にリアルタイム料金が請求されます |
+| 手動リアルタイム文字起こしに対応したOpenAI互換のカスタムエンドポイント | 話している間に文字起こしします |
+| Vertex AI、OpenRouter、その他のカスタムエンドポイント | 話が途切れるたびに、その区間を文字起こしします |
+
+ストリーミングのリクエストが失敗した場合、TomoriBotは保存済みの区間を1回のリクエストで文字起こしします。
+
 ローカルエンジンは自分のコンピューターで動き、使うたびに料金がかかることはありません。ストリーミング対応のエンジンは、返答の音声がすべてできあがる前に読み上げを始めるため、返答が早く聞こえます。
 
 ### ローカルのテキスト読み上げ

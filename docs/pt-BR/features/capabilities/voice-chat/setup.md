@@ -63,6 +63,14 @@ as suas antes de entrar.
 Google, OpenRouter, ElevenLabs e Vertex AI oferecem modelos de fala hospedados. Veja o que cada um
 oferece em [Voz: TTS & STT](/features/capabilities/media-generation/tts-and-stt/#text-to-speech).
 
+| Modelo de fala para texto | Em uma chamada |
+|---|---|
+| ElevenLabs Scribe v3 e v2, Google Gemini 3.5 Transcribe | Transcreve enquanto você fala, com cobrança pela tarifa de tempo real para quem possui a chave usada |
+| Endpoints personalizados compatíveis com OpenAI com transcrição manual em tempo real | Transcreve enquanto você fala |
+| Vertex AI, OpenRouter, outros endpoints personalizados | Transcreve cada segmento depois que você faz uma pausa |
+
+Se uma solicitação com streaming falhar, a TomoriBot transcreve o segmento salvo em uma única solicitação.
+
 Motores locais rodam no seu computador sem cobrança pelo uso. Um motor com streaming começa a
 falar enquanto ainda gera a frase. Assim, você ouve a resposta mais cedo.
 
