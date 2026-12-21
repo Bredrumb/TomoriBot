@@ -50,10 +50,9 @@ parou.
 
 Ela cumprimenta quem entra e percebe quando alguém sai.
 
-Se o tempo de recarga do chat do servidor impedir sua fala, um aviso no chat do canal de voz
-diz quando você pode tentar de novo. Em chamadas em grupo, o aviso mostra seu nome de exibição
-sem marcar você. O aviso some logo depois que o tempo de recarga acaba. Se você digitou com
-`/voice say`, o aviso aparece na resposta privada do comando.
+Se o tempo de recarga do chat do servidor bloquear você, um aviso no chat do canal de voz diz
+quando tentar de novo e some depois do tempo de recarga. Em chamadas em grupo, ele mostra seu nome
+de exibição sem marcar você. Com `/voice say`, ele aparece na resposta privada do comando.
 
 ### Assuntos espontâneos
 <!-- anchor: spontaneous-topics -->

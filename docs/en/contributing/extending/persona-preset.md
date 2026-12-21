@@ -23,12 +23,14 @@ prompts, locales or sprite instructions alone need only the TomoriBot PR.
 
 ## Steps
 
-1. Create `src/db/seed/catalog/personas/<name>/` with one file per language (`en-US.ts`, `ja.ts`),
-   each exporting `persona: PersonaInput`, and register each in `personas/index.ts`. There is no
-   directory scan. Required fields:
+1. Create `src/db/seed/catalog/personas/<name>/` with one file per catalog language (`en-US.ts`,
+   `ja.ts`, `pt-BR.ts`, `es-419.ts`, `zh-TW.ts`, `vi.ts`, `zh-CN.ts`), each exporting
+   `persona: PersonaInput`, and register each in `personas/index.ts`. There is no directory scan.
+   Required fields:
    - Use the same `lineageId` in every language variant so they share a `persona_lineage_id`, which
-     scopes the persona's memories. The picker uses one language for the whole list. Register a
-     variant for each supported language where the preset should appear.
+     scopes the persona's memories. The picker shows one language for the whole list and falls back
+     to English only when that language has no presets, so a missing variant hides the preset in
+     that locale. `bun run check-seed-catalogs` fails until every language is covered.
    - `name`, `desc`, `attributes`, paired `sampleDialoguesIn` / `sampleDialoguesOut`, `language`,
      `avatarPath`, `triggerWords`.
    - By default, only the first attribute is public. To choose which attributes other personas can see,

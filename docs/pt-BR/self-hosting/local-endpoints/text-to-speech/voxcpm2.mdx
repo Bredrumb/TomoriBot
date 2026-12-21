@@ -7,11 +7,11 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 
 Sintetize fala expressiva a 48 kHz em 30 idiomas usando o modelo de conversão de texto em fala [VoxCPM2](https://github.com/OpenBMB/VoxCPM) da OpenBMB.
 
-O VoxCPM2 é um modelo de fala multilíngue de 2B de parâmetros que suporta clonagem de voz, Ultimate Cloning assistida por transcrição e Voice Design em linguagem natural. O TomoriBot conecta-se à biblioteca oficial `voxcpm` em Python por meio do servidor em `servers/tts/voxcpm2/`, executando o checkpoint oficial em BF16 sem quantização `openbmb/VoxCPM2` confortavelmente dentro de 16 GB de VRAM.
+O VoxCPM2 é um modelo de 2B de parâmetros com clonagem de voz, Ultimate Cloning assistida por transcrição e Voice Design a partir de uma descrição escrita. O servidor em `servers/tts/voxcpm2/` executa a biblioteca oficial `voxcpm` com o checkpoint BF16 sem quantização `openbmb/VoxCPM2`, que cabe em 16 GB de VRAM.
 
 ## Licença
 
-O código e os pesos do modelo VoxCPM2 são lançados sob a licença Apache-2.0, incluindo uso comercial sujeito aos termos da licença. O TomoriBot não redistribui os pesos; o instalador os baixa do repositório oficial do Hugging Face.
+O código e os pesos do VoxCPM2 estão sob Apache-2.0, que permite uso comercial conforme seus termos. O instalador baixa os pesos do repositório oficial do Hugging Face.
 
 Recursos oficiais do projeto upstream:
 
@@ -21,11 +21,11 @@ Recursos oficiais do projeto upstream:
 
 ## Idiomas suportados
 
-O VoxCPM2 suporta oficialmente 30 idiomas sem exigir uma tag de idioma:
+O VoxCPM2 detecta o idioma a partir do texto, então nenhuma tag de idioma é necessária. Ele suporta 30 idiomas:
 
 Árabe, birmanês, chinês, dinamarquês, holandês, inglês, finlandês, francês, alemão, grego, hebraico, híndi, indonésio, italiano, japonês, khmer, coreano, laosiano, malaio, norueguês, polonês, português, russo, espanhol, suaíli, sueco, tagalo, tailandês, turco e vietnamita.
 
-A OpenBMB também documenta vários dialetos chineses. O TomoriBot ainda pode enviar um campo `language` para compatibilidade com o contrato comum de TTS, mas o VoxCPM2 detecta o idioma a partir do texto de síntese e o wrapper não impõe uma tag de idioma.
+A OpenBMB também documenta vários dialetos chineses. O servidor ignora o campo `language` que o TomoriBot envia.
 
 ## Modos de voz
 
@@ -39,18 +39,22 @@ Ponto de partida recomendado:
 - GPU NVIDIA com 8 GB de VRAM ou mais para o ambiente oficial em BF16 (12 a 16 GB dão folga confortável), ou Apple Silicon com memória unificada suficiente para o modelo 2B
 - O uso de CPU é suportado como fallback, mas é substancialmente mais lento
 
-Ao rodar em CUDA, `VOXCPM2_OPTIMIZE=1` (o padrão) compila o modelo com `torch.compile` e Triton: a primeira inicialização leva cerca de 2-3 minutos enquanto o PyTorch compila o modelo, inicializações posteriores levam menos de um minuto com os kernels em cache, e a síntese fica cerca de 2,5-3x mais rápida do que sem compilação usando cerca de 2 GB a mais de memória do sistema. Se o Triton estiver ausente em uma configuração CUDA, execute o instalador novamente ou defina `VOXCPM2_OPTIMIZE=0`.
+Em CUDA, `VOXCPM2_OPTIMIZE=1` (o padrão) compila o modelo com `torch.compile` e Triton:
 
-Em dispositivos sem CUDA (CPU e Apple Silicon `mps`), o wrapper mantém inativa a verificação do Triton de `VOXCPM2_OPTIMIZE` para que a inicialização não exija o Triton, e `VOXCPM2_LOAD_DENOISER=0` mantém o redutor de ruído dependente de CPU desativado por padrão.
+- Primeira inicialização: cerca de 2-3 minutos enquanto o PyTorch compila.
+- Inicializações posteriores: menos de um minuto, com os kernels em cache.
+- Síntese: cerca de 2,5-3x mais rápida do que sem compilação, usando cerca de 2 GB a mais de memória do sistema.
+
+Se o Triton estiver ausente em uma configuração CUDA, execute o instalador novamente ou defina `VOXCPM2_OPTIMIZE=0`. Em CPU e Apple Silicon `mps`, a inicialização não precisa do Triton, e `VOXCPM2_LOAD_DENOISER=0` mantém o redutor de ruído dependente de CPU desativado por padrão.
 
 ## Instalação
 
-O servidor fixa o pacote estável `voxcpm` 2.0.3 atual e baixa `openbmb/VoxCPM2` para o cache normal do Hugging Face. Execute o instalador do seu sistema operacional a partir da raiz do repositório do TomoriBot:
+O servidor fixa o `voxcpm` 2.0.3 e baixa `openbmb/VoxCPM2` para o cache do Hugging Face. Execute o instalador do seu sistema operacional a partir da raiz do TomoriBot:
 
 <Tabs syncKey="operating-system">
 <TabItem label="Windows">
 
-O instalador em PowerShell roda nativamente (WSL não é obrigatório) e instala o PyTorch 2.10 com suporte a CUDA (`cu128`) mais `triton-windows` para `VOXCPM2_OPTIMIZE=1`:
+O instalador em PowerShell roda sem WSL e instala o PyTorch 2.10 com CUDA (`cu128`) mais `triton-windows`:
 
 ```powershell
 .\servers\tts\voxcpm2\install-voxcpm2.ps1
@@ -63,7 +67,7 @@ Em uma máquina apenas com CPU sem GPU NVIDIA, passe `-Cpu`:
 .\servers\tts\voxcpm2\install-voxcpm2.ps1 -Cpu
 ```
 
-Se o PyTorch nativo do Windows precisar de reinstalação manual do CUDA ou realinhamento de drivers:
+Para reinstalar manualmente o PyTorch com CUDA, por exemplo após uma troca de driver:
 
 ```powershell
 .\servers\tts\voxcpm2\.venv\Scripts\pip.exe install --force-reinstall torch==2.10.0 torchaudio==2.10.0 --index-url https://download.pytorch.org/whl/cu128
@@ -78,7 +82,7 @@ bash servers/tts/voxcpm2/install-voxcpm2.sh
 servers/tts/voxcpm2/.venv/bin/python servers/tts/voxcpm2/server.py
 ```
 
-Os pacotes padrão de `torch` no PyPI para Linux incluem suporte a CUDA e Triton para `VOXCPM2_OPTIMIZE=1`. Defina `VOXCPM2_OPTIMIZE=0` antes de iniciar `server.py` se você rodar sem compilação ou na CPU.
+Os pacotes de `torch` do PyPI para Linux incluem CUDA e Triton. Defina `VOXCPM2_OPTIMIZE=0` antes de iniciar `server.py` para rodar sem compilação ou na CPU.
 
 </TabItem>
 <TabItem label="Mac">
@@ -90,12 +94,12 @@ bash servers/tts/voxcpm2/install-voxcpm2.sh
 servers/tts/voxcpm2/.venv/bin/python servers/tts/voxcpm2/server.py
 ```
 
-Com `VOXCPM2_DEVICE=auto`, o `voxcpm` upstream usa `mps` do Apple Silicon quando disponível ou `cpu` caso contrário. Se você encontrar um operador MPS sem suporte na sua versão de macOS/PyTorch, inicie com `VOXCPM2_DEVICE=cpu` (mais lento) ou `VOXCPM2_OPTIMIZE=0`. Pode ser necessário executar `brew install ffmpeg` se as ferramentas de áudio no ambiente solicitarem.
+Com `VOXCPM2_DEVICE=auto`, o `voxcpm` usa `mps` do Apple Silicon quando disponível, caso contrário `cpu`. Se você encontrar um operador MPS sem suporte, inicie com `VOXCPM2_DEVICE=cpu` (mais lento) ou `VOXCPM2_OPTIMIZE=0`. Execute `brew install ffmpeg` se as ferramentas de áudio solicitarem.
 
 </TabItem>
 </Tabs>
 
-A primeira configuração baixa vários gigabytes de pesos do modelo. Para instalar o ambiente Python sem pré-baixar o modelo (de modo que o `voxcpm` baixe o checkpoint na primeira inicialização do servidor), defina `VOXCPM2_PREFETCH=0`:
+A configuração baixa vários gigabytes de pesos. Para pular isso e baixar na primeira inicialização do servidor, defina `VOXCPM2_PREFETCH=0`:
 
 <Tabs syncKey="operating-system">
 <TabItem label="Windows">
@@ -133,34 +137,24 @@ Execute `/providers`, escolha `+ Adicionar Novo Endpoint Personalizado` e config
 - URL do Endpoint: `http://127.0.0.1:8016`
 - Modo de Fonte de Voz: `Automático`
 - Estilo de Marcação de Script: `Simples`
-- Suporte a Instrução: `Sim`
+- Suporte a Instrução: marque `Aceita uma instrução junto com o script`
 
-Depois de salvar a conexão, selecione-a e use o menu suspenso de modelos para adicionar um modelo de Fala. Em seguida, abra `/config` > Modelos > Trocar Modelos e selecione o modelo de fala VoxCPM2.
-
-`Automático` é recomendado porque o mesmo servidor suporta clonagem por áudio de referência e Voice Design. Você não precisa de processos separados do VoxCPM2 para os dois modos.
+Depois de salvar, selecione a conexão e adicione um modelo de Fala pelo menu suspenso de modelos. Em seguida, selecione-o em `/config` > Modelos > Trocar Modelos. Com `Automático`, um único servidor cuida tanto da clonagem quanto do Voice Design.
 
 ## Clonagem de voz de persona
 
-Para uma persona que deve clonar uma voz existente:
-
 1. Prepare um clipe de referência limpo com apenas um locutor e pouca ou nenhuma música de fundo. O projeto upstream trata 5 a 30 segundos como a faixa prática.
 2. Abra `/config` em Modelos > Parâmetros TTS e Vozes e envie o clipe.
-3. Adicione a transcrição exata do clipe de referência quando disponível. O VoxCPM2 a utiliza para o Ultimate Cloning e pode reproduzir com mais fidelidade o ritmo, a emoção e o estilo da referência.
+3. Adicione a transcrição exata do clipe, se você a tiver. O Ultimate Cloning a usa para copiar mais do ritmo, da emoção e do estilo do locutor. Sem ela, o VoxCPM2 ainda clona a partir do áudio.
 4. Abra `/config` em Persona > Voz, escolha a persona e atribua a amostra salva.
 
-Se nenhuma transcrição for armazenada, o VoxCPM2 ainda realiza a clonagem comum por áudio de referência.
-
-O servidor mantém em memória os 32 prompts de clonagem usados mais recentemente. A saudação da chamada prepara a referência para frases posteriores com o mesmo clipe e modo de clonagem. Editar a transcrição prepara um novo prompt de Ultimate Cloning. Reiniciar o servidor limpa o cache.
+O servidor mantém em cache na memória os 32 clipes usados mais recentemente até ser reiniciado. A saudação de uma chamada prepara o clipe para as falas seguintes, e editar a transcrição prepara um novo prompt de Ultimate Cloning.
 
 ## Voice Design de persona
-
-Para uma persona que deve ser criada a partir de uma descrição escrita de voz em vez de uma amostra:
 
 1. Abra `/config` em Persona > Voz e escolha `VoiceDesign`.
 2. Escolha a persona.
 3. Insira uma descrição em linguagem natural como `Young adult woman, soft warm voice, relaxed pace, slightly playful delivery`.
-
-Para uma voz clonada, instruções pontuais de entonação têm precedência sobre a transcrição de referência.
 
 ## Variáveis de ambiente
 

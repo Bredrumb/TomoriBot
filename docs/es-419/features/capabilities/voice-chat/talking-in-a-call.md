@@ -49,11 +49,9 @@ breve de red, la persona retoma la conversación donde la dejó.
 
 Saluda a quienes se unen y se da cuenta cuando alguien se va.
 
-Si el enfriamiento del chat del servidor te impide hablar, un aviso en el chat del canal de
-voz te indica cuándo puedes volver a intentarlo. En una llamada grupal, el aviso de cada
-participante muestra su nombre visible sin mencionarlo. El aviso desaparece poco después de que
-termine el enfriamiento. Si escribiste con `/voice say`, el aviso aparece en tu respuesta privada
-al comando.
+Si el enfriamiento del chat del servidor te bloquea, un aviso en el chat del canal de voz indica
+cuándo volver a intentarlo y desaparece al terminar el enfriamiento. En llamadas grupales muestra
+tu nombre visible sin mencionarte. Con `/voice say`, aparece en tu respuesta privada al comando.
 
 ### Temas de conversación espontáneos
 <!-- anchor: spontaneous-topics -->

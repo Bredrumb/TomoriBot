@@ -5,9 +5,12 @@ sidebar:
 aiGenerated: true
 ---
 
-Manage your self-hosted TomoriBot instance using CLI maintenance scripts to update code, back up or restore data, rotate encryption keys, and inspect environment variables. Run these commands from your host terminal or Docker environment. For in-Discord data exports and deletions, see [Data Handling](/features/knowledge/data-handling/).
+Manage your self-hosted TomoriBot instance with CLI scripts that update code, back up or restore data,
+rotate encryption keys, and check your settings. Run them from your host terminal or Docker
+environment. For in-Discord data exports and deletions, see [Data Handling](/features/knowledge/data-handling/).
 
-TomoriBot applies pending database migrations on startup. Some can remove data and do not roll back automatically, so back up before updating or switching branches.
+TomoriBot applies pending database migrations on startup. Some can remove data and do not roll back
+automatically, so back up before updating or switching branches.
 
 ## Maintenance scripts
 
@@ -17,65 +20,111 @@ TomoriBot applies pending database migrations on startup. Some can remove data a
 | `bun run update` | Back up first, then pull latest code and install dependencies, preset artwork, voice clips and fonts. |
 | `bun run backup` | Create a bundle in `backups/` with your database dump and required encryption-version metadata. Secrets stay separate. |
 | `bun run restore-backup` | Restore the database using separately provisioned encryption keys (`--latest` or `--from backups/<dir>`). |
-| `bun run backup:personas` | Export ONLY personas (with server memories) across all servers; re-import via `/persona import`. |
+| `bun run backup:personas` | Export only personas, with server memories, across all servers. Re-import them with `/persona import`. It cannot restore a database. |
 | `bun run nuke-db` | Drop all tables (start the bot afterward to reinitialize). |
 | `bun run purge-commands` | Clear all registered Discord slash commands. |
 | `bun run rotate-keys --bot-stopped` | Re-encrypt all encrypted fields to the current key version. |
 | `bun run env-doctor` | Read-only check of your configuration: lists `.env` entries that nothing reads (names only, never values) and where each variable is used. |
 
-Host `bun run backup` needs `pg_dump`, and host `bun run restore-backup` needs `psql` in your PATH. `bun run update` needs `pg_dump` for its backup. The `--docker` update path runs the backup in the container, so it needs host Bun, Git, and Docker but no host PostgreSQL tools.
+| Command | Needs on the host |
+|---|---|
+| `bun run backup`, `bun run update` | `pg_dump` in your PATH |
+| `bun run restore-backup` | `psql` in your PATH |
+| `bun run update --docker` | Bun, Git, and Docker. The backup runs in the container, so no PostgreSQL tools |
 
-For local avatars, keep TomoriBot's managed webhooks: deleting them prevents the bot from editing older webhook messages.
+For local avatars, keep TomoriBot's managed webhooks. Deleting them stops the bot from editing older
+webhook messages.
 
-## Inactive API key cleanup
+## Updating
 
-Set `API_KEY_INACTIVITY_DAYS` to a positive integer and restart the bot to enable database credential
-cleanup. Leave it unset to disable deletion. For example:
+Stop the running bot, record the current commit with `git rev-parse HEAD`, then run the backup-first
+updater:
 
-```dotenv
-API_KEY_INACTIVITY_DAYS=90
+```sh
+bun run update
 ```
 
-Keys expire after that many days without an authenticated request. Failed provider responses count as
-activity. Never-used keys age from insertion or replacement; existing keys receive a full grace period
-when activity tracking is first installed. Tracking continues with deletion disabled, so enabling the
-policy later can immediately remove already-dormant keys. Cleanup runs at startup and hourly in bounded
-batches on the primary process.
+- It backs up the database, pulls the code, and installs dependencies and assets. Back up media and
+  encryption keys separately.
+- Add `--build` if you run from `dist/`. For Compose, see
+  [Docker Compose](/self-hosting/docker-compose/#maintenance-updating-and-backups).
+- Test branches on a separate database, because switching back does not undo migrations.
+- If a migration fails, keep the bot stopped, check the logs, and follow the
+  [restore steps](#database-backups-and-recovery-keys) before returning to the previous version.
 
-The policy covers server, personal, additional rotation and optional-service API keys. Saved model
-settings remain. An eligible extra rotation key can replace an expired primary automatically. Re-enter a removed key through `/providers` or `/personal providers` to restore service;
-speech selections may also need to be selected again. Host credentials, including Vertex ADC, remain
-under the operator's control.
+### Environment changes
 
-Database removal does not revoke a key at its provider or erase retained backups. Revoke compromised
-keys through the provider console. Provider-side resources such as created voices can also require
-manual removal after their stored key is cleared. Configure backup retention separately.
+- Run `bun run env-doctor` to find unused settings in `.env`.
+- Command cooldowns use `COMMAND_COOLDOWN_SCALE` (default `1`; `0` disables cooldowns).
+- Local TTS servers no longer accept the former bearer-token settings, and each engine uses its own
+  port setting. Review [Network access](/self-hosting/local-endpoints/text-to-speech/#network-access)
+  before exposing them beyond your machine.
+
+## Backups
+
+```sh
+bun run backup
+```
+
+Bundles go to `backups/` or `TOMORI_BACKUP_DIR`. With Docker Compose:
+
+```sh
+docker compose stop tomoribot
+docker compose run --rm tomoribot bun run backup
+docker compose start tomoribot
+```
+
+Compose mounts the host `backups/` directory into the container, so bundles land on the host.
+
+| Data | In a database bundle | How to back it up |
+|---|---|---|
+| Database and required encryption versions | Yes | `bun run backup` |
+| `.env` and encryption keys | No | Keep every key version in protected storage. Credentials encrypted with a lost key cannot be recovered |
+| Local media in `data/` (avatars, voice samples, `data/custom-expressions/`) | No | Copy the directory and restore it to the same paths |
+| GCS or S3 expressions | No | Back up the `custom-expressions/` objects and restore them to the same bucket |
+| Linked expressions | No | They depend on their external hosts |
+
+Bundles contain private data, so protect them. Older bundles can contain secrets in `config.env`.
+Restore does not load it: review it privately and supply the keys through your normal secret source.
+
+### Automatic backups
+
+Outside production, startup creates a backup when the bot version changes or the latest backup is
+older than the interval. Docker Compose does this inside the app container.
+
+| Variable | Default | Effect |
+|---|---|---|
+| `TOMORI_AUTO_BACKUP_ENABLED` | `true` | `false` turns automatic backups off |
+| `TOMORI_AUTO_BACKUP_INTERVAL_HOURS` | `24` | Minimum age of the latest backup before a new one |
+| `TOMORI_AUTO_BACKUP_MAX` | `5` | Backups kept |
+
+Automatic backups do not include media or encryption keys.
 
 ## Database backups and recovery keys
-
-Database bundles contain private data and an inventory of required encryption versions. They do not
-contain `.env` or media. Protect the bundle and keep every required encryption key separately;
-without an old key, credentials encrypted with it cannot be recovered.
+<!-- anchor: database-backups-and-recovery-keys -->
 
 To restore a trusted backup:
 
 1. Stop every bot instance. Configure the target database, Discord token, and original encryption keys.
 2. Install `psql` and the required database extensions, including `pgvector`. The database account
    must be able to enable `pgcrypto`, or an administrator must enable it first.
-3. Run `bun run restore-backup --latest` or `bun run restore-backup --from backups/<bundle-directory>`.
+3. Run `bun run restore-backup --latest` or `bun run restore-backup --from "backups/<bundle-directory>"`.
    Check the target and confirm the prompts. Restore checks the keys before destructive SQL.
 4. Run `bun run audit-keys` and `bun run rotate-keys --dry-run` before restarting. If credentials need
-   migration, run `bun run rotate-keys --bot-stopped` and audit again. If restore fails, keep the bot
-   stopped: earlier SQL statements may already have changed the database.
+   migration, run `bun run rotate-keys --bot-stopped` and audit again.
 
-Back up the local `data/` directory separately, including avatars, voice samples, and `data/custom-expressions/`. Restore files to the same paths. For GCS or S3 expressions, back up `custom-expressions/` objects and restore their keys to the same configured bucket. Linked expressions depend on their external hosts.
+If restore fails, keep the bot stopped: earlier SQL statements may already have changed the database.
 
-In non-production environments, startup creates a database backup when the bot version changes or the latest backup is at least `TOMORI_AUTO_BACKUP_INTERVAL_HOURS` old (24 hours by default). It retains `TOMORI_AUTO_BACKUP_MAX` backups (5 by default); set `TOMORI_AUTO_BACKUP_ENABLED=false` to disable this. These backups do not include media or encryption keys.
+With Docker Compose:
 
-Older bundles can contain secrets in `config.env`. Restore does not load it; review it privately and
-supply the required keys through your normal secret source.
+```sh
+docker compose stop tomoribot
+docker compose run --rm tomoribot bun run restore-backup --latest
+docker compose up -d
+```
 
 ## Rotating encryption keys
+<!-- anchor: rotating-encryption-keys -->
 
 1. Back up the database and keep all existing keys in protected storage. Test recovery on a
    disposable database before retiring any key.
@@ -94,63 +143,32 @@ supply the required keys through your normal secret source.
 `--bot-stopped` records your confirmation; it cannot detect another running instance or clear its
 credential cache.
 
-## Updating
+## Inactive API key cleanup
+<!-- anchor: inactive-api-key-cleanup -->
 
-Stop the running bot first, then use the backup-first updater:
+Set `API_KEY_INACTIVITY_DAYS` to a positive integer and restart the bot to delete stored API keys
+that go unused. Leave it unset to keep them.
 
-```sh
-bun run update
+```dotenv
+API_KEY_INACTIVITY_DAYS=90
 ```
 
-The updater backs up the database, pulls the code, and installs dependencies and assets. Use `--build`
-if you run from `dist/`. For Compose, see [Docker Compose](/self-hosting/docker-compose/#maintenance-updating-and-backups).
-Back up media and encryption keys separately.
+- **What counts as use:** any authenticated request, including failed provider responses. Never-used
+  keys age from when they were added or replaced. Existing keys got a full grace period when tracking
+  was first installed.
+- **Turning it on later:** tracking runs even while deletion is off, so enabling the setting can
+  immediately remove keys that are already dormant.
+- **When it runs:** at startup and hourly, in bounded batches on the primary process.
+- **What it covers:** server, personal, extra rotation, and optional-service API keys. Saved model
+  settings remain, and an eligible extra rotation key can replace an expired primary. Host
+  credentials such as Vertex ADC are not touched.
+- **Restoring service:** re-enter the key in `/providers` or `/personal providers`. Speech models may
+  need to be selected again.
 
-Use a separate database to test branches: switching back does not undo migrations. If a migration fails, keep the bot stopped, check the logs, and follow the recovery steps above before returning to the previous version. Record the current commit with `git rev-parse HEAD` before updating to help recovery.
-
-### Environment changes
-
-Run `bun run env-doctor` to find unused settings in `.env`. Command cooldowns use
-`COMMAND_COOLDOWN_SCALE` (default `1`; `0` disables cooldowns).
-
-Local TTS servers no longer authenticate requests with the former bearer-token settings. Review
-[Network access](/self-hosting/local-endpoints/text-to-speech/#network-access) before exposing them
-beyond your machine. Each engine uses its own port setting.
-
-## Backups and restore
-
-```sh
-bun run backup
-bun run restore-backup --latest
-# Or choose a bundle:
-bun run restore-backup --from "backups/<bundle-directory>"
-```
-
-Bundles are stored in `backups/` or `TOMORI_BACKUP_DIR`. Follow the
-[recovery steps](#database-backups-and-recovery-keys) before restoring. `bun run backup:personas`
-exports personas and server memories for `/persona import`; it cannot restore a database.
-
-## Docker Compose backups
-
-Docker Compose supports automatic startup backups inside the app container. Bundles are written to the host `backups/` directory because Compose mounts it into the container.
-
-For a manual Docker backup:
-
-```sh
-docker compose stop tomoribot
-docker compose run --rm tomoribot bun run backup
-docker compose start tomoribot
-```
-
-For a Docker restore:
-
-```sh
-docker compose stop tomoribot
-docker compose run --rm tomoribot bun run restore-backup --latest
-docker compose up -d
-```
+Deletion does not revoke a key at its provider or erase it from retained backups. Revoke compromised
+keys in the provider console, and remove provider-side resources such as created voices by hand.
 
 ## Clean reinstall
 
-`bun run nuke-db` drops all tables; starting the bot afterward reinitializes the schema, seeds, and migrations from scratch. Use it together with a fresh `bun run backup` when you want a clean slate you can still roll back from: never run it without a current backup.
-
+`bun run nuke-db` drops all tables. Starting the bot afterward rebuilds the schema, seeds, and
+migrations from scratch. Never run it without a fresh `bun run backup`, so you can still roll back.

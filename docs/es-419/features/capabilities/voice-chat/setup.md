@@ -65,6 +65,14 @@ Google, OpenRouter, ElevenLabs y Vertex AI ofrecen modelos de voz alojados. Cons
 [Voz: TTS y STT](/features/capabilities/media-generation/tts-and-stt/#text-to-speech) para ver qué
 ofrece cada uno.
 
+| Modelo de voz a texto | En una llamada |
+|---|---|
+| ElevenLabs Scribe v3 y v2, Google Gemini 3.5 Transcribe | Transcribe mientras hablas y se cobra con la tarifa en tiempo real al propietario de la clave en uso |
+| Puntos de conexión personalizados compatibles con OpenAI que admiten transcripción manual en tiempo real | Transcribe mientras hablas |
+| Vertex AI, OpenRouter, otros puntos de conexión personalizados | Transcribe cada segmento después de que haces una pausa |
+
+Si falla una solicitud de transmisión, TomoriBot transcribe el segmento guardado en una sola solicitud.
+
 Los motores locales se ejecutan en tu propia computadora y no tienen cargos por uso. Un motor
 con transmisión en tiempo real empieza a hablar antes de tener lista toda la frase, así que
 escuchas la respuesta antes.

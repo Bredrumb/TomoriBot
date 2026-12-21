@@ -21,11 +21,11 @@ Agrega una segunda comprobación de autenticación a un [Cloudflare Tunnel](/sel
 | Clave divulgada accidentalmente fuera de TomoriBot | Una clave de motor válida puede llamar directamente al túnel | La clave del motor por sí sola no puede llamar al túnel protegido, pero aún puede llamar al relé público |
 | Quitar el acceso de un relé | Rota la clave del motor para revocar esa clave | Revoca su token de servicio de Access de forma independiente de la clave del motor |
 
-Esto no cambia los permisos de servidor ni personales de TomoriBot, ni oculta los ajustes del punto de conexión al operador del bot. Quienes tengan la clave de Caddy aún pueden usar directamente sus rutas permitidas. Los flujos de trabajo de ComfyUI siguen pudiendo ejecutar los nodos instalados; las restricciones de ruta no los aíslan en un entorno controlado ni separan a los usuarios.
+Esto no cambia los permisos de TomoriBot ni oculta los ajustes del punto de conexión al operador del bot, y quienes tengan la clave de Caddy aún pueden llamar directamente a sus rutas permitidas.
 
-Necesitas un segundo nombre de host HTTPS público, como `relay.example.net`, y un host donde puedas ejecutar [Caddy](https://caddyserver.com/docs/install). Puede compartir el servidor del bot o usar otro servidor que controles. Los flujos de trabajo de Azure/Hetzner no despliegan este relé automáticamente. Caddy agrega un proceso y un salto de red adicional; la carga depende de las solicitudes que usen el relé.
+TomoriBot solo envía una clave Bearer, así que Caddy comprueba esa clave y agrega los encabezados de Access. Mantén las credenciales de Access en Caddy y guarda únicamente la clave de cliente en TomoriBot.
 
-El panel de puntos de conexión de TomoriBot envía una clave Bearer y no puede agregar los encabezados del token de servicio de Access. Caddy comprueba esa clave y agrega los encabezados. Mantén las credenciales de Access en Caddy; guarda únicamente la clave de cliente en TomoriBot.
+Necesitas un segundo nombre de host HTTPS público, como `relay.example.net`, y un host para [Caddy](https://caddyserver.com/docs/install), ya sea el servidor del bot u otro que controles.
 
 ## 1. Proteger el nombre de host del túnel
 
@@ -36,7 +36,7 @@ En el panel de Cloudflare One:
 3. Agrega una política con acción `Service Auth` y una regla `Include` de tipo `Service Token`, seleccionando únicamente tu token. Elimina políticas amplias de `Allow` o `Bypass` y verifica que no haya aplicaciones más específicas que omitan la protección.
 4. Guarda la aplicación. Anota su etiqueta Application Audience (AUD) y el nombre de tu equipo de Cloudflare One para el YAML a continuación.
 
-Mantén activa la protección de Access antes de publicar el DNS del túnel. El token de servicio pertenece a Caddy; el JSON de credenciales del túnel creado a continuación pertenece a tu computadora local.
+El token de servicio pertenece a Caddy. El JSON de credenciales del túnel creado a continuación se queda en tu computadora local.
 
 ## 2. Exigir Access en el túnel
 
@@ -56,7 +56,7 @@ Agrega este bloque `originRequest` a la regla de nombre de host de cada motor, r
           - YOUR_APPLICATION_AUD
 ```
 
-Conserva los campos de túnel y credenciales de nivel superior y la regla 404 final de la guía básica. Para ComfyUI o TTS, conserva el `path` y `service` de ese motor. La [comprobación de Access en el conector](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/configure-tunnels/origin-parameters/#access) exige el JWT de la aplicación localmente incluso si su protección perimetral se elimina por accidente.
+Conserva los campos de túnel de nivel superior y la regla 404 final de la guía básica, y para ComfyUI o TTS conserva el `path` y `service` de ese motor. La [comprobación de Access en el conector](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/configure-tunnels/origin-parameters/#access) sigue exigiendo el token de la aplicación si la protección perimetral se elimina por error.
 
 Valida las reglas de entrada, publica el DNS del túnel e inicia el conector como se muestra en la guía básica. Una solicitud sin credenciales de Access ahora debe ser denegada.
 
@@ -113,7 +113,7 @@ Para inicio desatendido, usa el [servicio systemd](https://caddyserver.com/docs/
 
 Apunta `relay.example.net` al ingreso HTTPS del servidor del relé. Caddy independiente necesita conectividad entrante al puerto 443 y para el desafío de certificado, normalmente puertos 80/443. Usa un registro solo DNS para el relé a fin de evitar un segundo tiempo de espera del proxy de Cloudflare. Si tu despliegue termina TLS por separado, mantén privado el receptor de backend de Caddy.
 
-El archivo incluido comprueba la clave de cliente, limita rutas y métodos y oculta los cuerpos de error ascendentes. Su API de administración está desactivada, así que reinicia Caddy después de cambiar la configuración o los secretos. Mantén su entorno y configuración persistida en privado y deja apagado el registro de depuración y de encabezados.
+El archivo incluido comprueba la clave de cliente, limita rutas y métodos y oculta los cuerpos de error ascendentes. Su API de administración está desactivada, así que reinicia Caddy después de cambiar la configuración o los secretos. Deja apagado el registro de depuración y de encabezados.
 
 
 ## 4. Verificar la autenticación de Access y del relé
@@ -129,7 +129,7 @@ Desde el host de Caddy, verifica estas comprobaciones antes de guardar el punto 
 | URL del relé, clave de cliente faltante o incorrecta | El relé devuelve 401 |
 | URL del relé, clave correcta pero método o ruta de administración incorrectos | El relé devuelve 404 |
 
-La denegación de Access puede ser 401, 403 o una redirección de inicio de sesión. Comprueba que las respuestas exitosas contengan JSON del motor; una página HTML de inicio de sesión es un fallo incluso con estado 200. Las rutas directas de administración del túnel también deben devolver 404 después de la autenticación de Access.
+La denegación de Access puede ser 401, 403 o una redirección de inicio de sesión. Una página HTML de inicio de sesión es un fallo incluso con estado 200. Las rutas directas de administración del túnel también deben devolver 404 después de la autenticación de Access.
 
 <details>
 <summary>Comandos de comprobación de autenticación</summary>

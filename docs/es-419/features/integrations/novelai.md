@@ -10,14 +10,33 @@ NovelAI conecta modelos de texto (`GLM 4.6`, `Xialong`, `Kayra`, `Erato`) y gene
 ## Modelos de texto y suscripción
 <!-- anchor: text-models-and-subscription -->
 
-`GLM 4.6` es el modelo de texto predeterminado. `Xialong` y `Erato` requieren una suscripción activa a Opus. Al seleccionar `Xialong`, se comprueba tu clave guardada del servidor o personal; si lo seleccionas antes de agregar una clave, la comprobación se ejecuta al agregar la clave. La suscripción de la clave utilizada determina el espacio de contexto permitido. Los administradores del servidor pueden comprobar la cuota de generación de Opus con `/novelai usage`.
+| Modelo | Notas |
+|---|---|
+| `GLM 4.6` | Predeterminado |
+| `Xialong` | Requiere Opus. Al seleccionarlo se comprueba tu clave guardada o la clave que agregues después |
+| `Erato` | Requiere Opus |
+| `Kayra` | |
+
+La suscripción de la clave utilizada determina el espacio de contexto permitido. Los administradores
+del servidor pueden comprobar la cuota de generación de Opus con `/novelai usage`.
 
 La [guía de formato de chat](https://docs.novelai.net/en/text/chatformat/) de NovelAI describe el enfoque de estilo historia utilizado para `Kayra` y `Erato`; `GLM 4.6` y `Xialong` utilizan plantillas de chat independientes. El filtrado y el pulido a continuación son las adaptaciones de TomoriBot.
 
 ## Preajustes de muestreo
 <!-- anchor: sampling-presets -->
 
-Cambiar de modelo de texto carga `Carefree-Kayra`, `Erato-Shosetsu` o `Default-Xialong` para el modelo seleccionado; `GLM 4.6` utiliza sus propios valores predeterminados. El cambio restablece la temperatura, top-k, top-p y min-p, y habilita esos muestreadores tanto para cambios de modelo del servidor como personales. Cambia los preajustes o muestreadores en `/config` > `Modelos` > `Muestreadores de texto y parámetros`; las modificaciones posteriores permanecen activas, y reemplazar una clave en el mismo modelo las conserva.
+Cambiar de modelo de texto, para el servidor o para ti, carga el preajuste de ese modelo y habilita
+la temperatura, top-k, top-p y min-p con los valores del preajuste.
+
+| Modelo | Preajuste |
+|---|---|
+| `Kayra` | `Carefree-Kayra` |
+| `Erato` | `Erato-Shosetsu` |
+| `Xialong` | `Default-Xialong` |
+| `GLM 4.6` | Sus propios valores predeterminados |
+
+Cambia los preajustes o muestreadores en `/config` > `Modelos` > `Muestreadores de texto y parámetros`.
+Tus cambios se mantienen hasta que cambies de modelo, aunque reemplaces la clave.
 
 ## Contexto y configuración
 <!-- anchor: context-and-settings -->
@@ -56,29 +75,67 @@ Los atributos de la persona, los metadatos de ATTG y el turno actual también pe
 ## Pulido de texto y entrega en Discord
 <!-- anchor: text-polishing-and-discord-delivery -->
 
-El pulido cambia únicamente la copia del historial, las memorias, el lore y los diálogos de ejemplo enviados a los cuatro modelos de NovelAI, antes del conteo de tokens. El texto guardado y los demás proveedores no cambian; la gramática no se reescribe.
+Los modelos de NovelAI escriben al estilo de su prompt, así que TomoriBot ordena la copia del
+historial, las memorias, el lore y los diálogos de ejemplo que les envía. El texto guardado, los demás
+proveedores y la gramática no se modifican.
 
-- **El texto se escribe con mayúsculas correctamente**: los inicios de oraciones y líneas en alfabeto latino se ponen en mayúscula; los nombres de personas conocidos usan sus mayúsculas y minúsculas configuradas.
-- **Las líneas de prosa reciben puntuación**: se añaden puntos de conexión ausentes mientras la puntuación existente, los saltos de línea y las líneas en blanco se mantienen.
-- **La prosa formateada se pule**: `*kisses juno*` se convierte en `*Kisses Juno.*`. Las negritas, subrayados, tachados y spoilers siguen las mismas reglas; el énfasis dentro de una línea mantiene sus mayúsculas y minúsculas excepto para los nombres.
-- **El código y el marcado se conservan**: el código, las URL, las menciones, el formato de Discord, las listas, los encabezados, las citas, las tablas y los separadores conservan su contenido o estructura.
-- **Se respetan los inicios y finales que no son prosa**: las líneas que comienzan con bloques de código, URL, menciones, emojis o letras no latinas omiten el formato de oraciones. Los finales con emojis, kaomojis, código o enlaces no reciben un punto adicional.
-- **Las memorias a largo plazo usan contenido sin formato**: las etiquetas de propietario añadidas, los ID de base de datos y los prefijos de etiquetas se omiten; los nombres resueltos se conservan.
-- **Se eliminan las anotaciones de historial generadas**: se omiten las referencias de respuesta, los metadatos de reacciones y los avisos administrativos. Los gestos se convierten en acciones; las escenas y los resúmenes pierden su envoltorio del sistema. El texto literal del usuario que contiene `System:` se conserva.
-- **Los prellenados se mantienen exactos**: los prellenados de respuesta explícitos y los fragmentos de continuación no se modifican.
-- **La entrega en Discord sigue tu configuración**: el humanizador sigue controlando las mayúsculas, la puntuación y la división de mensajes. El historial posterior se vuelve a pulir; la puntuación perdida no se puede recuperar con exactitud.
+| Se ordena | Se deja igual |
+|---|---|
+| Los inicios de oraciones y líneas van en mayúscula, y los nombres de personas usan sus mayúsculas y minúsculas configuradas | Código, URL, menciones, formato de Discord, listas, encabezados, citas, tablas y separadores |
+| Se agregan los puntos finales que faltan: `*kisses juno*` se convierte en `*Kisses Juno.*` | Líneas que comienzan con código, URL, menciones, emojis o letras no latinas |
+| Las memorias pierden las etiquetas de propietario, los ID y los prefijos de etiquetas | Los finales con emojis, kaomojis, código o enlaces no reciben punto |
+| Se eliminan las referencias de respuesta, las reacciones y los avisos administrativos. Los gestos se convierten en acciones | Texto literal del usuario que contiene `System:` |
+| | Prellenados de respuesta y fragmentos de continuación |
+
+Tu configuración del humanizador sigue controlando las mayúsculas, la puntuación y la división de
+mensajes en Discord.
 
 ## Generación de imágenes
 <!-- anchor: image-generation -->
 
-Elige modelos de NovelAI en `/config` > `Modelos` > `Cambiar modelos de imagen permitidos`. Para tu propio proveedor, usa `/personal config` en su lugar. Puedes generar una imagen directamente con `/novelai generate image` o pedirla en el chat cuando el modelo de texto admita herramientas.
+Elige modelos de NovelAI en `/config` > `Modelos` > `Cambiar modelos de imagen permitidos`, o en
+`/personal config` para tu propio proveedor. Genera directamente con `/novelai generate image`, o
+pídelo en el chat cuando el modelo de texto admita herramientas.
 
-En el chat, indícale a TomoriBot qué partes de una referencia debe usar. Por ejemplo, pídele que dibuje a Mirri a partir de su hoja de personaje usando el atuendo de la segunda imagen de tu publicación. También puedes solicitar un avatar. V4.5 y V5 pueden copiar un personaje o un estilo artístico. Pedir ambos a partir de la misma imagen usa una referencia. Los atuendos requieren V5.
-NovelAI [cobra 5 Anlas adicionales por imagen de referencia](https://docs.novelai.net/en/image/precisereference/).
-NovelAI mezcla las referencias de personaje de distintas personas en una sola persona, así que TomoriBot usa una referencia de personaje para una sola persona por imagen y dibuja al resto a partir de sus descripciones.
+### Referencias
+<!-- anchor: references -->
 
-Para redibujar parte de una imagen, nombra el área y describe qué debe reemplazarla. Esto usa un modelo V4 o V4.5 del servidor y envía la imagen original a Google Gemini para ubicar esa área. El servidor necesita credenciales de Google para esta opción. Omite imágenes de referencia adicionales cuando edites una región.
+Indícale a TomoriBot qué partes de una referencia debe usar, por ejemplo: dibuja a Mirri a partir de
+su hoja de personaje con el atuendo de la segunda imagen de mi publicación. También puedes solicitar
+un avatar.
 
-El preajuste `Default + Image Generation Expert` utiliza etiquetas de estilo imageboard para NovelAI, con descripciones breves cuando sea necesario para interacciones o ubicación de texto. Para escenas con múltiples personajes, TomoriBot mantiene el escenario compartido y las indicaciones de cámara separados de la apariencia y las acciones de cada personaje.
+| Copiar de una referencia | Modelos |
+|---|---|
+| Personaje o estilo artístico (ambos de una misma imagen cuentan como una referencia) | V4.5, V5 |
+| Atuendo | V5 |
 
-Para un diálogo legible, pídele a TomoriBot que incluya el diálogo exacto. TomoriBot coloca el diálogo del personaje en una sección final `Text:` automáticamente. V4 y V4.5 admiten texto en inglés. V5 también admite japonés y chino. El texto en letreros o pantallas se puede describir en el prompt del escenario compartido. Mantén breve el texto solicitado y evita `no text` entre las etiquetas positivas. La ubicación y la tipografía (incluida la escritura vertical en japonés) son sugerencias y no garantías.
+- NovelAI [cobra 5 Anlas adicionales por imagen de referencia](https://docs.novelai.net/en/image/precisereference/).
+- NovelAI mezcla las referencias de distintas personas en una sola persona, así que TomoriBot usa una
+  referencia de personaje para una sola persona por imagen y dibuja al resto a partir de sus
+  descripciones.
+
+### Redibujar parte de una imagen
+<!-- anchor: redraw-part-of-an-image -->
+
+Nombra el área y describe qué debe reemplazarla, sin imágenes de referencia adicionales. Esto usa un
+modelo V4 o V4.5 del servidor y envía la imagen original a Google Gemini para ubicar el área, así que
+el servidor necesita credenciales de Google.
+
+### Prompts y texto en imágenes
+<!-- anchor: prompts-and-text-in-images -->
+
+El preajuste `Default + Image Generation Expert` escribe etiquetas de estilo imageboard, con
+descripciones breves para interacciones o ubicación de texto. En escenas grupales, el escenario
+compartido y las indicaciones de cámara se mantienen separados de la apariencia y las acciones de
+cada personaje.
+
+Para un diálogo legible, pídele a TomoriBot que incluya el diálogo exacto. Va en una sección final
+`Text:`, y los letreros o pantallas se pueden describir en el prompt de la escena.
+
+| Modelo | Idiomas del texto |
+|---|---|
+| V4, V4.5 | Inglés |
+| V5 | Inglés, japonés, chino |
+
+Mantén breve el texto solicitado y evita `no text` entre las etiquetas positivas. La ubicación y la
+tipografía, incluida la escritura vertical en japonés, son sugerencias y no garantías.

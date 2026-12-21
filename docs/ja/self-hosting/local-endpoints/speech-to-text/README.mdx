@@ -14,11 +14,11 @@ import { CardGrid, LinkCard } from "@astrojs/starlight/components";
 ## 利用可能なエンジン
 
 <CardGrid>
-  <LinkCard title="WhisperX" href="/ja/self-hosting/local-endpoints/speech-to-text/whisperx/"
+  <LinkCard title="WhisperX" href="/self-hosting/local-endpoints/speech-to-text/whisperx/"
     description="初心者向けのローカル文字起こし。servers/sttにある参照WhisperXサーバーを使用します。" />
-  <LinkCard title="whisper.cpp" href="/ja/self-hosting/local-endpoints/speech-to-text/whispercpp/"
+  <LinkCard title="whisper.cpp" href="/self-hosting/local-endpoints/speech-to-text/whispercpp/"
     description="OpenAI互換の文字起こしエンドポイントを公開する場合は、軽量のwhisper.cpp HTTPサーバーを使用します。" />
-  <LinkCard title="KoboldCPP" href="/ja/self-hosting/local-endpoints/speech-to-text/koboldcpp/"
+  <LinkCard title="KoboldCPP" href="/self-hosting/local-endpoints/speech-to-text/koboldcpp/"
     description="ビルドがOpenAI互換のオーディオトランスクリプションを公開する場合は、KoboldCPP WhisperベースのSTTを使用します。" />
   <LinkCard title="Cohere Transcribe" href="/self-hosting/local-endpoints/speech-to-text/cohere-transcribe/"
     description="Cohere Transcribe 2 Nanoで14言語を高速に文字起こしします。NVIDIA GPU上のvLLMで動かします。" />
@@ -29,9 +29,11 @@ import { CardGrid, LinkCard } from "@astrojs/starlight/components";
 1. 上記のエンジンガイドから1つのSTTサーバーを起動します。
 2. `/providers`で、`+ 新しいカスタムエンドポイントを追加`を選択し、`openai-compatible-transcription` (OpenAI互換文字起こし) を選択します。
 3. 保存されたエンドポイントを選択し、そのモデルドロップダウンを使用して、サーバーによって報告されたモデルコードを追加します。
-4. `/config` > `モデル` > `モデルの切り替え` を開き、登録されたエンドポイントを選択してアクティブ化します。
+4. `/config` > `モデル` > `モデルの切り替え` を開き、`音声認識` から登録したエンドポイントを選択します。
 
-文字起こしモデルの選択は`TTS（ボイスデザイン）`や`TTS（ボイスクローン）`とは独立しています。話す言語に対応したモデルを選んでください。エンドポイントに言語ヒントを設定すると音声と一緒に送信されます。対応状況はエンジンのガイドを確認してください。
+Parakeet Shadowサーバーの場合は、手順2で`parakeet-transcription`を選び、サーバーのルートURLを登録します。
+
+文字起こしモデルの選択は`TTS（ボイスデザイン）`や`TTS（ボイスクローン）`とは独立しています。話す言語に対応したモデルを選んでください。OpenAI互換サーバーでは、モデルを追加するときに`言語のヒント`を設定できます。`ja`や`en`などの2文字のコードを入力するか、空欄にすると自動で判定します。TomoriBotはこのヒントを音声と一緒に送信します。対応状況はエンジンのガイドを確認してください。
 
 ## 文字起こしを試す
 

@@ -126,7 +126,7 @@ export default {
       },
       models: {
         switch: `Modelos > Trocar Modelos`,
-        voices: `Modelos > Parâmetros de TTS e Vozes`,
+        voices: `Modelos > Parâmetros TTS e Vozes`,
         image: `Modelos > Padrões de Geração de Imagem`,
         parameters: `Modelos > Samplers de Texto e Parâmetros`,
       },

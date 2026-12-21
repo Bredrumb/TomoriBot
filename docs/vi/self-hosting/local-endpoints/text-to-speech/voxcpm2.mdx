@@ -7,11 +7,11 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 
 Tổng hợp giọng nói 48 kHz giàu biểu cảm trên 30 ngôn ngữ bằng model text-to-speech [VoxCPM2](https://github.com/OpenBMB/VoxCPM) của OpenBMB.
 
-VoxCPM2 là model giọng nói đa ngôn ngữ 2B tham số hỗ trợ nhân bản giọng nói, Ultimate Cloning có hỗ trợ bản chép lời và Voice Design bằng ngôn ngữ tự nhiên. TomoriBot kết nối tới thư viện Python `voxcpm` chính thức thông qua máy chủ trong `servers/tts/voxcpm2/`, chạy checkpoint BF16 `openbmb/VoxCPM2` chưa lượng hóa một cách thoải mái trong 16 GB VRAM.
+VoxCPM2 là model 2B tham số có nhân bản giọng nói, Ultimate Cloning có hỗ trợ bản chép lời và Voice Design từ mô tả bằng văn bản. Máy chủ trong `servers/tts/voxcpm2/` chạy thư viện `voxcpm` chính thức với checkpoint BF16 `openbmb/VoxCPM2` chưa lượng hóa, vừa trong 16 GB VRAM.
 
 ## Giấy phép
 
-Mã nguồn và trọng số model VoxCPM2 được phát hành theo giấy phép Apache-2.0, bao gồm sử dụng thương mại tuân theo các điều khoản của giấy phép. TomoriBot không tái phân phối trọng số; trình cài đặt tải chúng từ kho lưu trữ Hugging Face chính thức.
+Mã nguồn và trọng số VoxCPM2 theo giấy phép Apache-2.0, cho phép sử dụng thương mại theo các điều khoản của giấy phép. Trình cài đặt tải trọng số từ kho lưu trữ Hugging Face chính thức.
 
 Tài nguyên gốc chính thức:
 
@@ -21,11 +21,11 @@ Tài nguyên gốc chính thức:
 
 ## Ngôn ngữ hỗ trợ
 
-VoxCPM2 hỗ trợ chính thức 30 ngôn ngữ mà không cần thẻ ngôn ngữ:
+VoxCPM2 tự nhận diện ngôn ngữ từ văn bản, nên không cần thẻ ngôn ngữ. Model hỗ trợ 30 ngôn ngữ:
 
-tiếng Ả Rập, tiếng Miến Điện, tiếng Trung, tiếng Đan Mạch, tiếng Hà Lan, tiếng Anh, tiếng Phần Lan, tiếng Pháp, tiếng Đức, tiếng Hy Lạp, tiếng Do Thái, tiếng Hindi, tiếng Indonesia, tiếng Ý, tiếng Nhật, tiếng Khmer, tiếng Hàn, tiếng Lào, tiếng Mã Lai, tiếng Na Uy, tiếng Ba Lan, tiếng Bồ Đào Nha, tiếng Nga, tiếng Tây Ban Nha, tiếng Swahili, tiếng Thụy Điển, tiếng Tagalog, tiếng Thái, tiếng Thổ Nhĩ Kỳ và tiếng Việt.
+Tiếng Ả Rập, tiếng Miến Điện, tiếng Trung, tiếng Đan Mạch, tiếng Hà Lan, tiếng Anh, tiếng Phần Lan, tiếng Pháp, tiếng Đức, tiếng Hy Lạp, tiếng Do Thái, tiếng Hindi, tiếng Indonesia, tiếng Ý, tiếng Nhật, tiếng Khmer, tiếng Hàn, tiếng Lào, tiếng Mã Lai, tiếng Na Uy, tiếng Ba Lan, tiếng Bồ Đào Nha, tiếng Nga, tiếng Tây Ban Nha, tiếng Swahili, tiếng Thụy Điển, tiếng Tagalog, tiếng Thái, tiếng Thổ Nhĩ Kỳ và tiếng Việt.
 
-OpenBMB cũng ghi nhận hỗ trợ một số phương ngữ tiếng Trung. TomoriBot vẫn có thể gửi trường `language` để tương thích với giao diện TTS chung, nhưng VoxCPM2 tự nhận diện ngôn ngữ từ văn bản cần tổng hợp và wrapper không ép buộc thẻ ngôn ngữ.
+OpenBMB cũng ghi nhận hỗ trợ một số phương ngữ tiếng Trung. Máy chủ bỏ qua trường `language` mà TomoriBot gửi.
 
 ## Chế độ giọng nói
 
@@ -39,18 +39,22 @@ Mức cấu hình khởi điểm khuyến nghị:
 - GPU NVIDIA có 8 GB VRAM trở lên cho runtime BF16 chính thức (12-16 GB giúp dư dả thoải mái), hoặc Apple Silicon đủ bộ nhớ hợp nhất cho model 2B
 - CPU được hỗ trợ làm phương án dự phòng nhưng chậm hơn đáng kể
 
-Khi chạy trên CUDA, `VOXCPM2_OPTIMIZE=1` (mặc định) biên dịch model bằng `torch.compile` và Triton: lần khởi động đầu mất khoảng 2-3 phút trong khi PyTorch biên dịch model, các lần sau mất dưới một phút nhờ kernel đã lưu đệm, và quá trình tổng hợp chạy nhanh hơn khoảng 2.5-3x so với không biên dịch trong khi dùng thêm khoảng 2 GB RAM hệ thống. Nếu thiếu Triton trên máy CUDA, hãy chạy lại trình cài đặt hoặc đặt `VOXCPM2_OPTIMIZE=0`.
+Trên CUDA, `VOXCPM2_OPTIMIZE=1` (mặc định) biên dịch model bằng `torch.compile` và Triton:
 
-Trên các thiết bị không dùng CUDA (CPU và Apple Silicon `mps`), wrapper tắt bộ bảo vệ Triton của `VOXCPM2_OPTIMIZE` để lúc khởi động không đòi hỏi Triton, và `VOXCPM2_LOAD_DENOISER=0` mặc định giữ tắt bộ khử nhiễu chạy trên CPU.
+- Lần khởi động đầu: khoảng 2-3 phút trong khi PyTorch biên dịch.
+- Các lần khởi động sau: dưới một phút, nhờ kernel đã lưu đệm.
+- Tổng hợp: nhanh hơn khoảng 2.5-3x so với không biên dịch, dùng thêm khoảng 2 GB RAM hệ thống.
+
+Nếu thiếu Triton trên máy CUDA, hãy chạy lại trình cài đặt hoặc đặt `VOXCPM2_OPTIMIZE=0`. Trên CPU và Apple Silicon `mps`, lúc khởi động không cần Triton, và `VOXCPM2_LOAD_DENOISER=0` mặc định giữ tắt bộ khử nhiễu chạy trên CPU.
 
 ## Cài đặt
 
-Máy chủ ghim gói `voxcpm` 2.0.3 ổn định hiện tại và tải `openbmb/VoxCPM2` vào bộ nhớ đệm Hugging Face thông thường. Chạy trình cài đặt cho hệ điều hành của bạn từ thư mục gốc kho lưu trữ TomoriBot:
+Máy chủ ghim `voxcpm` 2.0.3 và tải `openbmb/VoxCPM2` vào bộ nhớ đệm Hugging Face. Chạy trình cài đặt cho hệ điều hành của bạn từ thư mục gốc TomoriBot:
 
 <Tabs syncKey="operating-system">
 <TabItem label="Windows">
 
-Trình cài đặt PowerShell chạy trực tiếp trên Windows (không cần WSL) và cài đặt PyTorch 2.10 hỗ trợ CUDA (`cu128`) kèm `triton-windows` cho `VOXCPM2_OPTIMIZE=1`:
+Trình cài đặt PowerShell chạy không cần WSL và cài đặt PyTorch 2.10 bản CUDA (`cu128`) kèm `triton-windows`:
 
 ```powershell
 .\servers\tts\voxcpm2\install-voxcpm2.ps1
@@ -63,7 +67,7 @@ Trên máy chỉ có CPU không có GPU NVIDIA, hãy truyền `-Cpu`:
 .\servers\tts\voxcpm2\install-voxcpm2.ps1 -Cpu
 ```
 
-Nếu PyTorch trên Windows gốc cần cài lại CUDA thủ công hoặc đồng bộ driver:
+Để tự cài lại PyTorch bản CUDA, ví dụ sau khi thay đổi driver:
 
 ```powershell
 .\servers\tts\voxcpm2\.venv\Scripts\pip.exe install --force-reinstall torch==2.10.0 torchaudio==2.10.0 --index-url https://download.pytorch.org/whl/cu128
@@ -78,7 +82,7 @@ bash servers/tts/voxcpm2/install-voxcpm2.sh
 servers/tts/voxcpm2/.venv/bin/python servers/tts/voxcpm2/server.py
 ```
 
-Các wheel `torch` PyPI tiêu chuẩn trên Linux đã bao gồm hỗ trợ CUDA và Triton cho `VOXCPM2_OPTIMIZE=1`. Đặt `VOXCPM2_OPTIMIZE=0` trước khi khởi động `server.py` nếu bạn chạy không biên dịch hoặc chạy trên CPU.
+Các wheel `torch` PyPI trên Linux đã bao gồm CUDA và Triton. Đặt `VOXCPM2_OPTIMIZE=0` trước khi khởi động `server.py` để chạy không biên dịch hoặc chạy trên CPU.
 
 </TabItem>
 <TabItem label="Mac">
@@ -90,12 +94,12 @@ bash servers/tts/voxcpm2/install-voxcpm2.sh
 servers/tts/voxcpm2/.venv/bin/python servers/tts/voxcpm2/server.py
 ```
 
-Với `VOXCPM2_DEVICE=auto`, thư viện `voxcpm` gốc dùng Apple Silicon `mps` khi khả dụng hoặc `cpu` trong trường hợp ngược lại. Nếu gặp toán tử MPS không được hỗ trợ trên phiên bản macOS/PyTorch của bạn, hãy khởi động với `VOXCPM2_DEVICE=cpu` (chậm hơn) hoặc `VOXCPM2_OPTIMIZE=0`. Bạn có thể cần `brew install ffmpeg` nếu công cụ xử lý âm thanh trong môi trường yêu cầu.
+Với `VOXCPM2_DEVICE=auto`, `voxcpm` dùng Apple Silicon `mps` khi khả dụng, nếu không thì dùng `cpu`. Nếu gặp toán tử MPS không được hỗ trợ, hãy khởi động với `VOXCPM2_DEVICE=cpu` (chậm hơn) hoặc `VOXCPM2_OPTIMIZE=0`. Chạy `brew install ffmpeg` nếu công cụ âm thanh yêu cầu.
 
 </TabItem>
 </Tabs>
 
-Lần thiết lập đầu tiên sẽ tải xuống vài gigabyte trọng số model. Để cài môi trường Python mà chưa tải trước model (để `voxcpm` tải checkpoint trong lần khởi động máy chủ đầu tiên), hãy đặt `VOXCPM2_PREFETCH=0`:
+Quá trình thiết lập tải xuống vài gigabyte trọng số. Để bỏ qua bước này và tải trong lần khởi động máy chủ đầu tiên, hãy đặt `VOXCPM2_PREFETCH=0`:
 
 <Tabs syncKey="operating-system">
 <TabItem label="Windows">
@@ -126,41 +130,31 @@ Sau khi thiết lập xong, `bun run launch --voxcpm2` sẽ khởi động máy 
 
 ## Đăng ký trong TomoriBot
 
-Chạy `/providers`, chọn `Thêm endpoint tùy chỉnh mới`, và cấu hình endpoint `Giọng nói`:
+Chạy `/providers`, chọn `+ Thêm endpoint tùy chỉnh mới`, và cấu hình endpoint `Giọng nói`:
 
 - Tính năng: `Giọng nói`
 - Độ tương thích API: `tts-clone`
 - URL endpoint: `http://127.0.0.1:8016`
 - Chế độ nguồn giọng đọc: `Tự động`
 - Kiểu định dạng kịch bản: `Thuần văn bản`
-- Hỗ trợ chỉ dẫn: `Có`
+- Hỗ trợ chỉ dẫn: đánh dấu `Chấp nhận chỉ dẫn kèm theo kịch bản`
 
-Sau khi lưu kết nối, chọn nó và dùng dropdown model để thêm một model `Giọng nói`. Sau đó mở `/config` > `Model` > `Chuyển đổi model` và chọn model giọng nói VoxCPM2.
-
-`Tự động` được khuyên dùng vì cùng một máy chủ hỗ trợ cả nhân bản từ âm thanh tham chiếu lẫn Voice Design. Bạn không cần chạy hai tiến trình VoxCPM2 riêng cho hai chế độ.
+Sau khi lưu, chọn kết nối và thêm một model `Giọng nói` từ dropdown model của nó. Sau đó chọn model đó trong `/config` > `Model` > `Chuyển đổi model`. Với `Tự động`, một máy chủ xử lý cả nhân bản lẫn Voice Design.
 
 ## Nhân bản giọng nói cho persona
 
-Đối với persona cần nhân bản một người nói có sẵn:
-
 1. Chuẩn bị một đoạn âm thanh tham chiếu sạch chỉ có một người nói và ít hoặc không có nhạc nền. Dự án gốc xem 5 đến 30 giây là khoảng thời lượng thực tế phù hợp.
 2. Mở `/config`, vào `Model` > `Tham số & Giọng đọc TTS` và tải clip lên.
-3. Thêm chính xác bản chép lời của đoạn tham chiếu khi có. VoxCPM2 dùng nội dung này cho Ultimate Cloning và có thể tái tạo tốt hơn nhịp điệu, cảm xúc và phong cách của mẫu tham chiếu.
+3. Thêm chính xác bản chép lời của clip nếu bạn có. Ultimate Cloning dùng nội dung này để tái tạo tốt hơn nhịp điệu, cảm xúc và phong cách của người nói. Nếu không có, VoxCPM2 vẫn nhân bản từ âm thanh.
 4. Mở `/config`, vào `Persona` > `Giọng nói`, chọn persona và gán mẫu đã lưu.
 
-Nếu không lưu bản chép lời, VoxCPM2 vẫn thực hiện nhân bản giọng nói từ âm thanh tham chiếu như bình thường.
-
-Máy chủ giữ 32 prompt sao chép được dùng gần đây nhất trong bộ nhớ. Lời chào cuộc gọi chuẩn bị mẫu tham chiếu cho các câu sau dùng cùng clip và chế độ sao chép. Chỉnh sửa bản chép lời tham chiếu chuẩn bị prompt Ultimate Cloning mới. Khởi động lại máy chủ sẽ xóa bộ nhớ đệm.
+Máy chủ lưu đệm 32 clip được dùng gần đây nhất trong bộ nhớ cho đến khi khởi động lại. Lời chào của cuộc gọi chuẩn bị clip cho các câu sau, và chỉnh sửa bản chép lời sẽ chuẩn bị prompt Ultimate Cloning mới.
 
 ## Thiết kế giọng nói cho persona
-
-Đối với persona được tạo từ mô tả giọng nói bằng văn bản thay vì mẫu âm thanh:
 
 1. Mở `/config`, vào `Persona` > `Giọng nói` và chọn `VoiceDesign`.
 2. Chọn persona.
 3. Nhập mô tả bằng ngôn ngữ tự nhiên, ví dụ `Young adult woman, soft warm voice, relaxed pace, slightly playful delivery`.
-
-Với giọng nhân bản, chỉ dẫn cách đọc riêng cho từng lần tạo sẽ được ưu tiên hơn bản chép lời tham chiếu.
 
 ## Biến môi trường
 

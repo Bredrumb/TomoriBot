@@ -210,6 +210,7 @@ use reference images with this format.
 | Z.ai | ✅ | ✅ | Async polling workflow |
 
 ### Voice & Audio
+<!-- anchor: voice-and-audio -->
 
 | Provider | Text-to-Speech | Speech-to-Text |
 |---|---|---|
@@ -231,6 +232,37 @@ from OpenRouter's speech catalog. Saving selects the model for the mode you choo
   models you add share a 1,100-character limit across the whole prompt.
 
 Built-in models use their own markup and require their listed mode.
+
+#### ElevenLabs
+<!-- anchor: elevenlabs -->
+
+ElevenLabs provides cloud voices and transcription. Adding its key in `/providers` selects
+`eleven_v4` for Voice Clone, and `scribe_v3` for Speech to Text when nothing else transcribes.
+
+| Model | Use |
+|---|---|
+| `eleven_v4` | Default, acts out bracket cues such as `[whispers]` |
+| `eleven_v4_turbo` | Faster and half the credits per character |
+| `eleven_v3` | Acts out bracket cues |
+| `eleven_multilingual_v2` | Voices tuned before v3. Removes bracket cues before speaking |
+
+| To | Do this |
+|---|---|
+| Give a persona an ElevenLabs voice | Assign the voice under `/config` > `Persona` > `Voice` |
+| Clone a saved voice sample | Assign the sample from the voice library and select ElevenLabs for Voice Clone |
+| Import an existing Instant Voice Clone | Select an ElevenLabs Voice Clone model, then open `/config` > `Models` > `TTS Parameters & Voices` > `Import from ElevenLabs` |
+| Use your own account | Add a key in `/personal providers` and choose models in `/personal config` |
+| Stop requests on the server account | Remove the key in `/providers` |
+
+Cloning a sample creates a voice in the account whose key is in use on the first request. That needs
+Instant Voice Cloning and a free voice slot. Personas that share a sample reuse the clone, and the
+account owner can download the clip from ElevenLabs. An import needs a clone owned by the workspace's
+ElevenLabs account and joins its clips into one library sample, which other Voice Clone models can
+also use.
+
+A persona voice from another account uses the server key when server fallback is on. After you
+switch to another Voice Clone model, personas keep their ElevenLabs voice if the new model cannot
+speak their sample or description.
 
 Local voice engines are covered under [Self-Hosting](/self-hosting/). For built-in web search and
 URL reading, see [Tools & Extensions](/features/capabilities/tools-and-extensions/web-search/).

@@ -29,9 +29,11 @@ Transcreva anexos de áudio e entrada do microfone com um motor local de fala pa
 1. Inicie um servidor STT a partir dos guias de motor acima.
 2. Em `/providers`, escolha `+ Adicionar Novo Endpoint Personalizado` e selecione `openai-compatible-transcription` (transcrição compatível com OpenAI).
 3. Selecione o endpoint salvo e use o menu suspenso do modelo para adicionar o código do modelo relatado pelo servidor.
-4. Abra `/config` > `Modelos` > `Trocar Modelos` para selecionar e ativar o endpoint registrado.
+4. Abra `/config` > `Modelos` > `Trocar Modelos` e selecione o endpoint registrado em `Fala para Texto`.
 
-A seleção de transcrição é independente de `TTS (Design de Voz)` e `TTS (Clone de Voz)`. Escolha um modelo compatível com o idioma que você pretende falar. Se o endpoint tiver um idioma sugerido configurado, a TomoriBot o envia com o áudio. Consulte o guia do motor para verificar o suporte.
+Para um servidor Parakeet Shadow, escolha `parakeet-transcription` na etapa 2 e registre a URL raiz do servidor.
+
+A seleção de transcrição é independente de `TTS (Design de Voz)` e `TTS (Clone de Voz)`. Escolha um modelo compatível com o idioma que você pretende falar. Em um servidor compatível com OpenAI, você pode definir `Idioma sugerido` ao adicionar o modelo: um código de duas letras, como `ja` ou `en`, ou em branco para detecção automática. A TomoriBot o envia com o áudio. Consulte o guia do motor para verificar o suporte.
 
 ## Fluxo de transcrição
 

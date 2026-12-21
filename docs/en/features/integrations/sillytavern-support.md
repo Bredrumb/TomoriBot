@@ -21,25 +21,25 @@ If you have never used SillyTavern, you can safely skip this page.
 
 ## Character card import
 
-Bring an existing SillyTavern character into Discord with `/persona import`. It accepts:
+Bring an existing SillyTavern character into Discord with `/persona import`, which converts the
+card automatically. To create a fresh persona inspired by the character instead, pass the card to
+`/persona generate`.
 
-- **PNG cards** with embedded `chara` or `char` metadata.
-- **v2-style JSON** cards with root-level properties (`name`, `description`, `first_mes`).
-- **v3 JSON** cards (`spec: "chara_card_v3"` with a nested `data` object).
-- **`.charx` archives** (Character Card V3 packages).
+| Format | Recognized by |
+|---|---|
+| PNG card | Embedded `chara` or `char` metadata |
+| v2-style JSON | Root-level `name`, `description`, `first_mes` |
+| v3 JSON | `spec: "chara_card_v3"` with a nested `data` object |
+| `.charx` (Character Card V3 package) | A ZIP with `card.json`. Bundled icons, sprites, audio, and video are skipped; add an avatar in `/config` > Persona > Identity & Personality and sprites in `/config` > Persona > Sprites |
 
-A `.charx` file is a ZIP archive containing a `card.json` definition. TomoriBot imports the
-character text from `card.json` and skips bundled asset files (icons, sprites, audio, video).
-You can set an avatar in `/config` > Persona > Identity & Personality and add sprites in
-`/config` > Persona > Sprites.
+| Imported field | Default limit |
+|---|---|
+| Each text field | 5,000 characters |
+| Attributes | 200 |
+| Sample dialogues | 100 per side |
+| Trigger words | 100 |
 
-If an uploaded file is a valid SillyTavern card without TomoriBot metadata, the import
-converts it automatically. You can also pass a card to `/persona generate` to create a fresh
-persona inspired by the character.
-
-Imports are validated before saving (default limits: 5,000 characters per text field, 200
-attributes, 100 sample dialogues per side, 100 trigger words). For field mapping and
-conversion mechanics, see the
+For field mapping and conversion, see the
 [card-support architecture](/architecture/integrations/sillytavern/card-support/).
 
 :::tip
@@ -48,14 +48,15 @@ A card's Character Book becomes that persona's [lorebook](/features/knowledge/me
 
 ## Character card export
 
-Use `/persona export` with `output_format` set to `SillyTavern-compatible PNG` to take a persona
-into SillyTavern. The card includes the avatar, personality, sample dialogues, persona prompt,
-and persona lorebook. It has no opening greeting; add one in SillyTavern before starting a chat.
+Use `/persona export` and choose an `output_format`:
 
-TomoriBot-specific settings, such as triggers, nudges, voice settings, and lorebook channel limits,
-are excluded. Choose `TomoriBot Card` or `Raw JSON` to preserve TomoriBot persona settings.
-`TomoriBot Bundle` also carries sprites and character reference media, plus any assigned voice
-reference audio. This ZIP is a TomoriBot format; use the SillyTavern-compatible PNG for SillyTavern.
+| Format | Opens in | Includes |
+|---|---|---|
+| `SillyTavern-compatible PNG` | SillyTavern | Avatar, personality, sample dialogues, persona prompt, and persona lorebook. No triggers, nudges, voice settings, or lorebook channel limits |
+| `TomoriBot Card`, `Raw JSON` | TomoriBot | All TomoriBot persona settings |
+| `TomoriBot Bundle` (ZIP) | TomoriBot | Persona settings plus sprites, character reference media, and assigned voice reference audio |
+
+The SillyTavern card has no opening greeting, so add one in SillyTavern before starting a chat.
 
 ## Prompt Presets
 <!-- anchor: prompt-presets -->
@@ -87,21 +88,19 @@ A preset structures prompt layout; it does not replace the text sources that fil
 
 ### How native blocks map
 
-Native blocks map directly to TomoriBot prompt components:
-
-- `main`: the channel prompt override, when configured
-- `charDescription`: `/config` > Persona > Advanced
-- `charPersonality`: `/config` > Persona > Identity & Personality
-- `dialogueExamples`: `/config` > Persona > Identity & Personality
-- `chatHistory`: live channel message history
-- `worldInfoBefore` and `worldInfoAfter`: lorebook entries for that placement, then retrieved document context
+| Native block | Filled from |
+|---|---|
+| `main` | The channel prompt override, when configured |
+| `charDescription` | `/config` > Persona > Advanced |
+| `charPersonality`, `dialogueExamples` | `/config` > Persona > Identity & Personality |
+| `chatHistory` | Live channel message history |
+| `worldInfoBefore`, `worldInfoAfter` | Lorebook entries for that placement, then retrieved document context |
 
 ### System prompt rule
 
-When an imported preset is active, it fully controls the system prompt. TomoriBot's built-in
-prompt and any custom prompt from `/config` > Behavior > General Behavior are not sent, and the
-system prompt buttons there are locked. Your custom prompt is kept, and it comes back when you turn
-the preset off in `/config` > Plugins > SillyTavern Presets.
+An active imported preset fully controls the system prompt. TomoriBot's built-in prompt and your
+custom prompt from `/config` > Behavior > General Behavior are not sent, and the system prompt
+buttons there are locked. Your custom prompt returns when you turn the preset off.
 
 ### Preset macros
 <!-- anchor: preset-macros -->

@@ -63,6 +63,14 @@ Google, OpenRouter, ElevenLabs và Vertex AI cung cấp model giọng nói chạ
 Xem [Giọng nói: TTS & STT](/features/capabilities/media-generation/tts-and-stt/#text-to-speech)
 để biết mỗi nhà cung cấp có những lựa chọn nào.
 
+| Model chuyển giọng nói thành văn bản | Trong cuộc gọi |
+|---|---|
+| ElevenLabs Scribe v3 và v2, Google Gemini 3.5 Transcribe | Phiên âm trong lúc bạn nói, tính giá realtime cho chủ của khóa đang dùng |
+| Endpoint tùy chỉnh tương thích OpenAI hỗ trợ phiên âm realtime thủ công | Phiên âm trong lúc bạn nói |
+| Vertex AI, OpenRouter, các endpoint tùy chỉnh khác | Phiên âm từng đoạn sau khi bạn ngừng nói |
+
+Nếu yêu cầu streaming thất bại, TomoriBot phiên âm đoạn đã lưu trong một yêu cầu duy nhất.
+
 Engine cục bộ chạy trên máy bạn và không tính phí theo lượt dùng. Engine hỗ trợ streaming có
 thể phát giọng khi câu còn đang được tổng hợp, nên bạn nghe câu trả lời sớm hơn.
 

@@ -21,11 +21,11 @@ Adicione uma segunda verificação de autenticação a um [Cloudflare Tunnel](/s
 | Chave divulgada acidentalmente fora do TomoriBot | Uma chave de motor válida pode chamar o túnel diretamente | A chave de motor sozinha não consegue chamar o túnel protegido, mas ainda pode chamar o relay público |
 | Remover o acesso de um relay | Faça a rotação da chave do motor para revogar essa chave | Revogue o token de serviço do Access independentemente da chave do motor |
 
-Isso não altera as permissões de servidor/pessoais do TomoriBot nem oculta configurações de endpoint do operador do bot. Portadores da chave do Caddy ainda podem usar as rotas permitidas diretamente. Os fluxos de trabalho do ComfyUI continuam capazes de executar nós instalados; restrições de rota não os colocam em sandbox nem isolam usuários.
+Isso não altera as permissões do TomoriBot nem oculta configurações de endpoint do operador do bot, e portadores da chave do Caddy ainda podem chamar as rotas permitidas diretamente.
 
-Você precisa de um segundo hostname HTTPS público, como `relay.example.net`, e de um host onde possa executar o [Caddy](https://caddyserver.com/docs/install). Ele pode compartilhar o servidor do bot ou usar outro servidor que você controle. Os fluxos de trabalho Azure/Hetzner não implantam esse relay automaticamente. O Caddy adiciona um processo e um salto extra de rede; a carga depende das requisições que usam o relay.
+O TomoriBot envia apenas uma chave Bearer, então o Caddy verifica essa chave e adiciona os cabeçalhos do Access. Mantenha as credenciais do Access no Caddy e salve apenas a chave de cliente no TomoriBot.
 
-O painel de endpoints do TomoriBot envia uma chave Bearer e não consegue adicionar os cabeçalhos de token de serviço do Access. O Caddy verifica essa chave e adiciona os cabeçalhos. Mantenha as credenciais do Access no Caddy; salve apenas a chave de cliente no TomoriBot.
+Você precisa de um segundo hostname HTTPS público, como `relay.example.net`, e de um host para o [Caddy](https://caddyserver.com/docs/install), seja o servidor do bot ou outro que você controle.
 
 ## 1. Proteja o hostname do túnel
 
@@ -36,7 +36,7 @@ No painel do Cloudflare One:
 3. Adicione uma política com ação `Service Auth` e uma regra `Include` do tipo `Service Token`, selecionando apenas o seu token. Remova políticas amplas de `Allow` ou `Bypass` e verifique se há aplicativos mais específicos que contornem a proteção.
 4. Salve o aplicativo. Anote a tag Application Audience (AUD) e o nome da sua equipe do Cloudflare One para o YAML abaixo.
 
-Mantenha a proteção do Access ativa antes de publicar o DNS do túnel. O token de serviço pertence ao Caddy; o JSON de credenciais do túnel criado a seguir pertence ao seu computador local.
+O token de serviço pertence ao Caddy. O JSON de credenciais do túnel criado a seguir fica no seu computador local.
 
 ## 2. Exija o Access no túnel
 
@@ -56,7 +56,7 @@ Adicione este bloco `originRequest` a cada regra de hostname do motor, substitui
           - YOUR_APPLICATION_AUD
 ```
 
-Mantenha os campos de túnel/credencial de nível superior e a regra 404 final do guia básico. Para ComfyUI ou TTS, preserve o `path` e o `service` daquele motor. A [verificação de Access do conector](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/configure-tunnels/origin-parameters/#access) exige o JWT do aplicativo localmente mesmo que a proteção de borda dele seja removida por acidente.
+Mantenha os campos de túnel de nível superior e a regra 404 final do guia básico e, para ComfyUI ou TTS, preserve o `path` e o `service` daquele motor. A [verificação de Access do conector](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/configure-tunnels/origin-parameters/#access) continua exigindo o token do aplicativo se a proteção de borda for removida por engano.
 
 Valide as regras de ingress, publique o DNS do túnel e inicie o conector conforme mostrado no guia básico. Uma requisição sem credenciais do Access agora deve ser negada.
 
@@ -113,7 +113,7 @@ Para inicialização sem supervisão, use o [serviço systemd](https://caddyserv
 
 Aponte `relay.example.net` para a entrada HTTPS do servidor de relay. O Caddy autônomo precisa da porta 443 de entrada e de conectividade para desafio de certificado, normalmente portas 80/443. Use um registro somente DNS (DNS-only) para o relay para evitar um segundo timeout do proxy do Cloudflare. Se a sua implantação terminar TLS separadamente, mantenha o listener de backend do Caddy privado.
 
-O arquivo fornecido verifica a chave de cliente, limita rotas e métodos e oculta corpos de erro do upstream. A API de administração dele é desativada, portanto reinicie o Caddy após alterar a configuração ou os segredos. Mantenha o ambiente e a configuração persistida privados e deixe o log de depuração/cabeçalhos desativado.
+O arquivo fornecido verifica a chave de cliente, limita rotas e métodos e oculta corpos de erro do upstream. A API de administração dele fica desativada, portanto reinicie o Caddy após alterar a configuração ou os segredos. Deixe o log de depuração e de cabeçalhos desativado.
 
 
 ## 4. Verifique a autenticação do Access e do relay
@@ -129,7 +129,7 @@ A partir do host do Caddy, verifique estas checagens antes de salvar o endpoint 
 | URL do relay, chave de cliente ausente ou errada | O relay retorna 401 |
 | URL do relay, chave correta, mas método ou caminho de gerenciamento errado | O relay retorna 404 |
 
-A negação do Access pode ser 401, 403 ou um redirecionamento de login. Verifique se respostas bem-sucedidas contêm JSON do motor; uma página HTML de login é uma falha mesmo com status 200. Caminhos de gerenciamento direto no túnel também devem retornar 404 após a autenticação do Access.
+A negação do Access pode ser 401, 403 ou um redirecionamento de login. Uma página HTML de login é uma falha mesmo com status 200. Caminhos de gerenciamento direto no túnel também devem retornar 404 após a autenticação do Access.
 
 <details>
 <summary>Comandos de verificação de autenticação</summary>

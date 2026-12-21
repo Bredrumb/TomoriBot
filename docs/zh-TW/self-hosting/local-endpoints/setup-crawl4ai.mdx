@@ -10,35 +10,40 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 
 使用本機[Crawl4AI](https://github.com/unclecode/crawl4ai)伺服器，將大量使用JavaScript的網頁渲染為乾淨的Markdown供TomoriBot使用。
 
-內建的`fetch_url`工具預設使用輕量級的`safe_http`引擎。Crawl4AI新增了一個選用的無頭Playwright瀏覽器，在將Markdown回傳給bot之前先執行用戶端指令碼並擷取頁面內容。
+內建的`fetch_url`工具預設使用輕量級的`safe_http`引擎。Crawl4AI新增一個無頭Playwright瀏覽器，會先執行頁面指令碼再擷取Markdown。
 
-由於Crawl4AI會在TomoriBot受保護的HTTP用戶端之外跟隨重新導向，因此只有在允許私人網路擷取時才能使用它，這需要在任何`RUN_ENV`中都設定`FETCH_URL_ALLOW_PRIVATE_NETWORK=true`。該設定也會讓`fetch_url`讀取localhost與區域網路頁面，因此請僅在成員皆受信任的執行個體上啟用。
+Crawl4AI會在TomoriBot受保護的HTTP用戶端之外跟隨重新導向，因此需要在每個`RUN_ENV`中設定`FETCH_URL_ALLOW_PRIVATE_NETWORK=true`。該設定也會讓`fetch_url`讀取localhost與區域網路頁面，因此請僅在成員皆受信任的執行個體上啟用。
 
 :::caution[TomoriBot能檢查與不能檢查的範圍]
-在要求Crawl4AI開啟網址之前，TomoriBot會拒絕主機名稱無法解析，或解析為雲端中繼資料位址的網址。但它無法控制瀏覽器接下來的行為：Crawl4AI會自行重新解析網域名稱、跟隨重新導向並載入圖片與指令碼。TomoriBot的全時啟用中繼資料封鎖機制不涵蓋這些請求。
-
-固定映像檔（`unclecode/crawl4ai:0.9.4`）會讓其瀏覽器透過自身的代理發送請求，該代理會在每次請求與重新導向時封鎖私人、回環與中繼資料位址。請保持`CRAWL4AI_ALLOW_INTERNAL_URLS`未設定：將其設為`true`會關閉該代理，包含中繼資料封鎖。
+- TomoriBot會拒絕主機名稱無法解析，或解析為雲端中繼資料位址的網址。
+- 之後瀏覽器會自行運作：重新解析網域名稱、跟隨重新導向並載入圖片與指令碼。TomoriBot的中繼資料封鎖不涵蓋這些請求。
+- 固定映像檔（`unclecode/crawl4ai:0.9.4`）會讓瀏覽器透過代理發送請求，該代理會在每次請求與重新導向時封鎖私人、回環與中繼資料位址。請保持`CRAWL4AI_ALLOW_INTERNAL_URLS`未設定，因為設為`true`會關閉該代理，包含中繼資料封鎖。
 :::
 
-Crawl4AI 0.9.4在接受來自其容器外部的連線前需要API權杖。請產生一組隨機權杖（例如使用`openssl rand -hex 32`或`docker run --rm alpine:3.22 sh -c "head -c 24 /dev/urandom | base64"`），並在下方每條設定路徑的`.env`中將其儲存為`CRAWL4AI_TOKEN`。沒有它時容器雖可啟動，但TomoriBot無法連線並會改回使用`safe_http`。
+## 選擇設定路徑
 
-選擇設定路徑：
+| 路徑 | 適用情況 | `CRAWL4AI_BASE_URL` |
+|---|---|---|
+| A：Compose堆疊 | TomoriBot在存放庫的Compose堆疊中執行 | `http://crawl4ai:11235/` |
+| B：獨立容器 | 你使用`bun run dev`執行TomoriBot | `http://localhost:11235/` |
+| C：無瀏覽器渲染 | 你只需要`safe_http` | 未設定 |
 
-### 選項A：Docker Compose（當TomoriBot在Docker中執行時）
+路徑A與B還需要在`.env`中設定：
 
-若你使用存放庫的Docker Compose堆疊執行TomoriBot，請使用此路徑。首先在`.env`中設定`CRAWL4AI_BASE_URL=http://crawl4ai:11235/`、`CRAWL4AI_TOKEN`與`FETCH_URL_ALLOW_PRIVATE_NETWORK=true`。
+- `FETCH_URL_ALLOW_PRIVATE_NETWORK=true`
+- `CRAWL4AI_TOKEN`，一組隨機權杖，例如`openssl rand -hex 32`或`docker run --rm alpine:3.22 sh -c "head -c 24 /dev/urandom | base64"`的輸出。沒有權杖時，Crawl4AI 0.9.4會拒絕外部連線，TomoriBot則會改回使用`safe_http`。
 
-接著執行以下指令啟動：
+### 選項A：Compose堆疊
 
 ```sh
 docker compose --profile fetch-crawl4ai up -d
 ```
 
-這會在TomoriBot的Docker網路上連同Crawl4AI容器一起啟動Compose堆疊。Compose會將`CRAWL4AI_TOKEN`作為`CRAWL4AI_API_TOKEN`傳遞給容器，而TomoriBot會將其作為Bearer權杖傳送。連接埠11235僅發布在`127.0.0.1`上供本機除錯；TomoriBot本身透過Docker網路進行連線。
+- 容器會加入TomoriBot的Docker網路，TomoriBot透過該網路連線。
+- Compose會將`CRAWL4AI_TOKEN`作為`CRAWL4AI_API_TOKEN`傳遞給容器，TomoriBot則將其作為Bearer權杖傳送。
+- 連接埠11235僅發布在`127.0.0.1`上，供本機除錯。
 
-若你是直接使用`bun run dev`執行TomoriBot，請改用下方的獨立Docker路徑。
-
-若你也想要SearXNG，請串接設定檔：
+若要加入SearXNG，請串接設定檔：
 
 ```sh
 docker compose --profile searxng --profile fetch-crawl4ai up -d
@@ -46,23 +51,21 @@ docker compose --profile searxng --profile fetch-crawl4ai up -d
 
 ---
 
-### 選項B：獨立Docker（執行`bun run dev`時）
+### 選項B：獨立容器
 
-首先在`.env`中設定`CRAWL4AI_BASE_URL=http://localhost:11235/`、`CRAWL4AI_TOKEN`與`FETCH_URL_ALLOW_PRIVATE_NETWORK=true`，讓bot連線到發布在`127.0.0.1`上的容器連接埠。
-
-接著不要直接執行`bun run dev`啟動TomoriBot，改用`bun run launch --crawl4ai`。它會自動處理容器生命週期，並在啟動bot前等待伺服器就緒。若缺少`CRAWL4AI_TOKEN`，它會報錯並停止：
+改用`bun run launch --crawl4ai`取代`bun run dev`啟動bot。它會啟動容器、等待容器就緒，然後再啟動bot。若缺少`CRAWL4AI_TOKEN`，它會報錯並停止。
 
 ```sh
 bun run launch --crawl4ai
 ```
 
-若你也想要SearXNG：
+若要加入SearXNG：
 
 ```sh
 bun run launch --searxng --crawl4ai
 ```
 
-如果你偏好自行管理容器，請將`CRAWL4AI_BASE_URL=http://localhost:11235/`保留在`.env`中，並使用儲存在`CRAWL4AI_API_TOKEN`中的對應權杖啟動容器，避免將秘密資訊留在shell紀錄中：
+若要自行管理容器，請使用相同的權杖設定`CRAWL4AI_API_TOKEN`後啟動容器。以下指令可避免將秘密資訊留在shell紀錄中：
 
 <Tabs syncKey="operating-system">
 <TabItem label="Windows">
@@ -110,7 +113,7 @@ unset CRAWL4AI_API_TOKEN
 
 ---
 
-### 選項C：無瀏覽器渲染伺服器
+### 選項C：無瀏覽器渲染
 
 讓`CRAWL4AI_BASE_URL`保持未設定。`fetch_url`工具會使用受保護的`safe_http`引擎。
 
@@ -118,9 +121,7 @@ unset CRAWL4AI_API_TOKEN
 
 ## 啟動順序
 
-TomoriBot在啟動後的第一次`fetch_url`呼叫時會探測伺服器健康狀態，並將結果快取60秒。若首次探測時容器尚未就緒，bot在接下來一分鐘內都會將它視為不可用。
-
-使用獨立Docker時，請先啟動Crawl4AI容器再啟動TomoriBot。`bun run launch --crawl4ai`已經為你處理好這一點。
+TomoriBot會在第一次`fetch_url`呼叫時檢查Crawl4AI的健康狀態，並將結果快取60秒。若當時容器尚未就緒，bot在接下來一分鐘內都會略過它。請先啟動容器再啟動TomoriBot；`bun run launch --crawl4ai`已經會這樣做。
 
 ### 首次設定
 
@@ -202,7 +203,7 @@ TomoriBot在啟動後的第一次`fetch_url`呼叫時會探測伺服器健康狀
 
 ### 從`latest`升級
 
-既有的`crawl4ai`容器會保留建立它時使用的映像檔，因此`docker start`不會升級它。請先移除它一次，然後重新使用你的設定路徑：
+既有的`crawl4ai`容器會保留原本的映像檔，因此`docker start`不會升級它。請先移除它一次，然後重新依照你的設定路徑操作：
 
 ```sh
 docker rm -f crawl4ai
@@ -212,25 +213,23 @@ docker rm -f crawl4ai
 
 ### 重新啟動後恢復運作
 
-若先前的容器已經存在，請使用`docker start`取代`docker run`以避免命名衝突：
+若容器已經存在，請使用`docker start`取代`docker run`以避免命名衝突：
 
 ```sh
 docker start crawl4ai
 docker ps
 ```
 
-接著照常啟動TomoriBot。重新啟動`bun run dev`會重設記憶體中的健康狀態快取，因此只要容器先就緒，就能立即選用正確的引擎。
+接著啟動TomoriBot。重新啟動bot會清除健康狀態快取，因此已就緒的容器會立即被使用。
 
 ---
 
 ## Cookie注入
 
-Crawl4AI支援注入瀏覽器層級的Cookie，讓無頭瀏覽器在擷取頁面時處於已登入狀態。這對於需要工作階段才能檢視內容的網站很有幫助（例如付費牆新聞、私人論壇、需要登入的儀表板）。
-
-`safe_http`備援不支援Cookie注入。Cookie僅在Crawl4AI作用中時套用。
+Crawl4AI可以注入Cookie，讓瀏覽器以已登入使用者的身分擷取頁面，例如付費牆新聞、私人論壇或儀表板。Cookie只在Crawl4AI作用中時套用，不適用於`safe_http`備援。
 
 :::note[機器人偵測限制]
-Cookie注入可繞過登入牆，但無法繞過bot指紋辨識。採用積極反機器人偵測的網站（特別是Twitter/X）會透過Canvas或WebGL指紋辨識偵測無頭Playwright，即使持有有效工作階段Cookie仍會回傳空白頁面。Cookie注入在僅透過身分驗證把關的網站上效果良好。
+Cookie可以通過登入牆，但無法繞過bot指紋辨識。X等網站會偵測無頭Playwright，即使持有有效的工作階段Cookie仍會回傳空白頁面。
 :::
 
 ### 取得你的Cookie
@@ -247,7 +246,7 @@ Cookie注入可繞過登入牆，但無法繞過bot指紋辨識。採用積極�
 CRAWL4AI_COOKIES_JSON=[{"name":"session","value":"YOUR_SESSION_TOKEN","domain":".example.com"}]
 ```
 
-設定此項目後，`fetch_url`會自動從`/md`端點切換為搭配`browser_config.cookies`的`/crawl`。`/md`不支援Cookie注入。
+設定此項目後，`fetch_url`會從無法接收Cookie的`/md`切換為搭配`browser_config.cookies`的`/crawl`。
 
 ### Cookie物件欄位
 
@@ -259,7 +258,7 @@ CRAWL4AI_COOKIES_JSON=[{"name":"session","value":"YOUR_SESSION_TOKEN","domain":"
 | `path` | 否 | 路徑範圍。省略時預設為`/`。 |
 
 :::caution[保護工作階段權杖]
-Cookie值屬於敏感資訊，請像密碼一樣妥善保管。它們能授予帳號的完整工作階段存取權。切勿將`.env`提交至版本控制。
+請像密碼一樣保管Cookie值：它們能授予你工作階段的完整存取權。切勿提交`.env`。
 :::
 
 ---

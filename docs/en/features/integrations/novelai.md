@@ -11,10 +11,15 @@ You can use NovelAI for both, or pair its image generation with another chat pro
 ## Text models and subscription
 <!-- anchor: text-models-and-subscription -->
 
-`GLM 4.6` is the default text model. `Xialong` and `Erato` require an active Opus subscription.
-Selecting `Xialong` checks your saved server or personal key; if you select it before adding a key,
-the check runs when you add the key. The serving key's subscription determines the context
-allowance. Server managers can check Opus generation allowance with `/novelai usage`.
+| Model | Notes |
+|---|---|
+| `GLM 4.6` | Default |
+| `Xialong` | Needs Opus. Selecting it checks your saved key, or the key you add next |
+| `Erato` | Needs Opus |
+| `Kayra` | |
+
+The serving key's subscription sets the context allowance. Server managers can check Opus generation
+allowance with `/novelai usage`.
 
 NovelAI's [Chat Format guide](https://docs.novelai.net/en/text/chatformat/) describes the
 story-style approach used for `Kayra` and `Erato`; `GLM 4.6` and `Xialong` use separate chat
@@ -23,11 +28,18 @@ templates. The filtering and polishing below are TomoriBot's adaptations.
 ## Sampling presets
 <!-- anchor: sampling-presets -->
 
-Switching text models loads `Carefree-Kayra`, `Erato-Shosetsu`, or `Default-Xialong` for the
-selected model; `GLM 4.6` uses its own defaults. Switching resets temperature, top-k, top-p, and
-min-p and enables those samplers for both server and personal model switches. Change presets or
-samplers in `/config` > `Models` > `Text Samplers & Parameters`; later edits stay active, and
-replacing a key on the same model preserves them.
+Switching text models, for the server or for yourself, loads that model's preset and turns on
+temperature, top-k, top-p, and min-p with the preset's values.
+
+| Model | Preset |
+|---|---|
+| `Kayra` | `Carefree-Kayra` |
+| `Erato` | `Erato-Shosetsu` |
+| `Xialong` | `Default-Xialong` |
+| `GLM 4.6` | Its own defaults |
+
+Change presets or samplers in `/config` > `Models` > `Text Samplers & Parameters`. Your edits stay
+until you switch models, even if you replace the key.
 
 ## Context and settings
 <!-- anchor: context-and-settings -->
@@ -71,55 +83,63 @@ protected context cannot fit. Trimming leaves saved memories, lore, and messages
 ## Text polishing and Discord delivery
 <!-- anchor: text-polishing-and-discord-delivery -->
 
-Polishing changes only the copy of history, memories, lore, and sample dialogue sent to all four NovelAI
-models, before token counting. Saved text and other providers are unchanged; grammar is not rewritten.
+NovelAI models write in the style of their prompt, so TomoriBot tidies the copy of history,
+memories, lore, and sample dialogue it sends to them. Saved text, other providers, and grammar are
+left alone.
 
-- **Text is properly capitalized**: Latin sentence and line starts are capitalized; known persona
-  names use their configured casing.
-- **Prose lines receive punctuation**: Missing final periods are added while existing punctuation,
-  line breaks, and blank lines stay in place.
-- **Formatted prose is polished**: `*kisses juno*` becomes `*Kisses Juno.*`. Bold, underline,
-  strikeout, and spoilers follow the same rules; inline emphasis keeps its casing except for names.
-- **Code and markup are preserved**: Code, URLs, mentions, Discord markup, lists, headings,
-  blockquotes, tables, and separators keep their contents or structure.
-- **Non-prose starts and endings are respected**: Lines starting with code fences, URLs, mentions,
-  emoji, or non-Latin letters skip sentence formatting. Emoji, kaomoji, code, and link endings gain
-  no extra period.
-- **Long-term memories use plain contents**: Added owner labels, database IDs, and tag prefixes are
-  omitted; resolved names remain.
-- **Generated history annotations are removed**: Reply references, reaction metadata, and
-  administrative notices are omitted. Gestures become actions; scenes and summaries lose their
-  system wrapper. Literal user text containing `System:` is retained.
-- **Prefills stay exact**: Explicit response prefills and continuation fragments are unchanged.
-- **Discord delivery follows your settings**: The humanizer still controls casing, punctuation,
-  and message splitting. Later history is polished again; lost punctuation cannot be recovered exactly.
+| Tidied | Left as is |
+|---|---|
+| Sentence and line starts are capitalized, and persona names use their configured casing | Code, URLs, mentions, Discord markup, lists, headings, quotes, tables, and separators |
+| Missing final periods are added: `*kisses juno*` becomes `*Kisses Juno.*` | Lines starting with code, URLs, mentions, emoji, or non-Latin letters |
+| Memories drop owner labels, IDs, and tag prefixes | Endings with emoji, kaomoji, code, or links get no period |
+| Reply references, reactions, and admin notices are removed. Gestures become actions | Literal user text containing `System:` |
+| | Response prefills and continuation fragments |
+
+Your humanizer settings still control casing, punctuation, and message splitting in Discord.
 
 ## Image generation
 <!-- anchor: image-generation -->
 
-Choose NovelAI models under `/config` > `Models` > `Change Usable Image Models`. For your own
-provider, use `/personal config` instead. You can generate an image directly with
-`/novelai generate image` or ask in chat when the text model supports tools.
+Choose NovelAI models under `/config` > `Models` > `Change Usable Image Models`, or under
+`/personal config` for your own provider. Generate directly with `/novelai generate image`, or ask in
+chat when the text model supports tools.
 
-In chat, tell TomoriBot which parts of a reference to use. For example, ask it to draw Mirri
-from her character sheet wearing the outfit in the second image of your post. You can also
-request an avatar. V4.5 and V5 can copy a character or an art style. Asking for both from
-the same image uses one reference. Outfits require V5.
-NovelAI [charges 5 extra Anlas per reference image](https://docs.novelai.net/en/image/precisereference/).
-NovelAI blends character references of different people into one person, so TomoriBot uses a
-character reference for only one person per image and draws everyone else from their descriptions.
+### References
+<!-- anchor: references -->
 
-To redraw part of an image, name the area and describe what should replace it. This uses a server
-V4 or V4.5 model and sends the source image to Google Gemini to locate that area. The server
-needs Google credentials for this option. Leave out extra reference images when editing a region.
+Tell TomoriBot which parts of a reference to use, for example: draw Mirri from her character sheet
+wearing the outfit in the second image of my post. You can also request an avatar.
 
-The `Default + Image Generation Expert` preset uses imageboard-style tags for NovelAI, with short
-descriptions when needed for interactions or text placement. For scenes with multiple characters,
-TomoriBot keeps shared scenery and camera directions separate from each character's appearance and
-actions.
+| Copy from a reference | Models |
+|---|---|
+| Character or art style (both from one image count as one reference) | V4.5, V5 |
+| Outfit | V5 |
 
-For readable speech, ask TomoriBot to include the exact dialogue. TomoriBot places
-character dialogue in a trailing `Text:` section automatically. V4 and V4.5 support English text.
-V5 also supports Japanese and Chinese. Text on signs or screens can be described in the shared
-scene prompt. Keep requested text short and avoid `no text` among positive tags. Placement and
-typography (including vertical Japanese writing) are suggestions rather than guarantees.
+- NovelAI [charges 5 extra Anlas per reference image](https://docs.novelai.net/en/image/precisereference/).
+- NovelAI blends references of different people into one person, so TomoriBot uses a character
+  reference for one person per image and draws everyone else from their descriptions.
+
+### Redraw part of an image
+<!-- anchor: redraw-part-of-an-image -->
+
+Name the area and describe what should replace it, without extra reference images. This uses a
+server V4 or V4.5 model and sends the source image to Google Gemini to find the area, so the server
+needs Google credentials.
+
+### Prompts and text in images
+<!-- anchor: prompts-and-text-in-images -->
+
+The `Default + Image Generation Expert` preset writes imageboard-style tags, with short descriptions
+for interactions or text placement. In group scenes, shared scenery and camera directions stay
+separate from each character's appearance and actions.
+
+For readable speech, ask TomoriBot to include the exact dialogue. It goes in a trailing `Text:`
+section, and signs or screens can be described in the scene prompt.
+
+| Model | Text languages |
+|---|---|
+| V4, V4.5 | English |
+| V5 | English, Japanese, Chinese |
+
+Keep requested text short and avoid `no text` among positive tags. Placement and typography,
+including vertical Japanese writing, are suggestions rather than guarantees.

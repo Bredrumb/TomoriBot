@@ -48,6 +48,14 @@ TomoriBot可以加入服务器的语音频道，听大家说话，再以主人�
 
 Google、OpenRouter、ElevenLabs和Vertex AI提供托管语音模型。想了解各家提供哪些模型，请参阅[语音：TTS与STT](/features/capabilities/media-generation/tts-and-stt/#text-to-speech)。
 
+| 语音识别模型 | 通话中 |
+|---|---|
+| ElevenLabs Scribe v3和v2、Google Gemini 3.5 Transcribe | 边说边转写，按实时费率向所用密钥的所有者计费 |
+| 支持手动实时转写的OpenAI兼容自定义端点 | 边说边转写 |
+| Vertex AI、OpenRouter、其他自定义端点 | 在你停顿后逐段转写 |
+
+如果流式请求失败，TomoriBot会改为用一次请求转写保存的片段。
+
 本地引擎在你自己的电脑上运行，不按次收费。支持流式输出的引擎可以边合成边播放，你就能更早听到回复。
 
 ### 本地文本转语音

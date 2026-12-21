@@ -21,11 +21,11 @@ Bổ sung bước kiểm tra xác thực thứ hai cho [Cloudflare Tunnel](/self
 | Khóa vô tình bị lộ ra ngoài TomoriBot | Một engine key hợp lệ có thể gọi thẳng tới tunnel | Chỉ riêng engine key không thể gọi tunnel đã được bảo vệ, nhưng vẫn có thể gọi tới relay công khai |
 | Thu hồi quyền truy cập của một relay | Xoay vòng engine key để thu hồi khóa đó | Thu hồi Access service token của nó độc lập với engine key |
 
-Thiết lập này không thay đổi quyền máy chủ hay quyền cá nhân trong TomoriBot và cũng không ẩn cài đặt endpoint khỏi người vận hành bot. Người giữ khóa Caddy vẫn có thể dùng trực tiếp các route mà nó cho phép. Các quy trình ComfyUI vẫn chạy được các node đã cài đặt; giới hạn route không cô lập sandbox cho quy trình hay tách biệt người dùng.
+Thiết lập này không thay đổi quyền trong TomoriBot hay ẩn cài đặt endpoint khỏi người vận hành bot, và người giữ khóa Caddy vẫn có thể gọi trực tiếp các route mà nó cho phép.
 
-Bạn cần một hostname HTTPS công khai thứ hai, chẳng hạn `relay.example.net`, cùng một máy chủ nơi bạn có thể chạy [Caddy](https://caddyserver.com/docs/install). Máy chủ này có thể dùng chung với máy chạy bot hoặc là một máy chủ khác do bạn kiểm soát. Quy trình Azure/Hetzner không tự động triển khai relay này. Caddy bổ sung thêm một tiến trình và một chặng mạng trung gian; tải xử lý phụ thuộc vào các yêu cầu đi qua relay.
+TomoriBot chỉ gửi Bearer key, nên Caddy kiểm tra khóa đó và gắn thêm các header của Access. Hãy giữ thông tin xác thực Access trên Caddy và chỉ lưu client key trong TomoriBot.
 
-Bảng cấu hình endpoint của TomoriBot chỉ gửi Bearer key và không thể thêm các header của Access service token. Caddy sẽ kiểm tra khóa đó rồi gắn thêm các header. Hãy giữ thông tin xác thực Access trên Caddy và chỉ lưu client key trong TomoriBot.
+Bạn cần một hostname HTTPS công khai thứ hai, chẳng hạn `relay.example.net`, và một máy để chạy [Caddy](https://caddyserver.com/docs/install): máy chủ của bot hoặc một máy chủ khác do bạn kiểm soát.
 
 ## 1. Bảo vệ hostname của tunnel
 
@@ -36,7 +36,7 @@ Trong bảng điều khiển Cloudflare One:
 3. Thêm một chính sách với hành động `Service Auth` và quy tắc `Include` loại `Service Token`, chỉ chọn token của bạn. Xóa các chính sách `Allow` hoặc `Bypass` rộng hơn và kiểm tra xem có ứng dụng cụ thể hơn nào đang bỏ qua lớp bảo vệ hay không.
 4. Lưu ứng dụng. Ghi lại thẻ Application Audience (AUD) và tên team Cloudflare One của bạn cho phần YAML bên dưới.
 
-Hãy đảm bảo lớp bảo vệ Access đã được bật trước khi xuất bản DNS của tunnel. Service token nằm trên Caddy; tệp JSON chứng chỉ tunnel tạo ở bước sau nằm trên máy tính cục bộ của bạn.
+Service token nằm trên Caddy. Tệp JSON chứng chỉ tunnel tạo ở bước sau được giữ trên máy tính cục bộ của bạn.
 
 ## 2. Bắt buộc kiểm tra Access trong tunnel
 
@@ -56,7 +56,7 @@ Thêm khối `originRequest` này vào từng quy tắc hostname của engine, t
           - YOUR_APPLICATION_AUD
 ```
 
-Giữ nguyên các trường tunnel và chứng chỉ ở đầu tệp cùng quy tắc 404 cuối cùng từ hướng dẫn cơ bản. Với ComfyUI hoặc TTS, giữ nguyên `path` và `service` của engine đó. Bước [kiểm tra Access trên trình kết nối](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/configure-tunnels/origin-parameters/#access) sẽ kiểm tra JWT của ứng dụng ngay tại máy cục bộ ngay cả khi lớp bảo vệ ở edge vô tình bị gỡ bỏ.
+Giữ nguyên các trường tunnel ở đầu tệp cùng quy tắc 404 cuối cùng từ hướng dẫn cơ bản, và với ComfyUI hoặc TTS, giữ nguyên `path` và `service` của engine đó. Bước [kiểm tra Access trên trình kết nối](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/configure-tunnels/origin-parameters/#access) vẫn yêu cầu token của ứng dụng nếu lớp bảo vệ ở edge bị gỡ bỏ do nhầm lẫn.
 
 Kiểm tra tính hợp lệ của các quy tắc ingress, xuất bản DNS của tunnel và khởi động trình kết nối như trong hướng dẫn cơ bản. Yêu cầu không có thông tin xác thực Access giờ đây phải bị từ chối.
 
@@ -113,7 +113,7 @@ fi
 
 Trỏ `relay.example.net` về cổng vào HTTPS của máy chủ relay. Caddy chạy độc lập cần mở port đến 443 và kết nối kiểm tra chứng chỉ, thường là các port 80/443. Hãy dùng bản ghi DNS-only cho relay để tránh phát sinh thêm một ngưỡng timeout proxy của Cloudflare. Nếu bản triển khai của bạn kết thúc TLS ở lớp riêng, hãy giữ trình lắng nghe backend của Caddy ở mạng riêng tư.
 
-Tệp cấu hình đi kèm sẽ kiểm tra client key, giới hạn các route và phương thức, đồng thời ẩn phần thân lỗi từ thượng nguồn. API quản trị của Caddy đã bị tắt, vì vậy hãy khởi động lại Caddy sau khi thay đổi cấu hình hoặc bí mật. Giữ riêng tư môi trường cùng cấu hình lưu trữ của Caddy và tắt ghi nhật ký gỡ lỗi hoặc header.
+Tệp cấu hình đi kèm sẽ kiểm tra client key, giới hạn các route và phương thức, đồng thời ẩn phần thân lỗi từ thượng nguồn. API quản trị của Caddy đã bị tắt, vì vậy hãy khởi động lại Caddy sau khi thay đổi cấu hình hoặc bí mật. Hãy tắt ghi nhật ký gỡ lỗi và header.
 
 ## 4. Xác minh Access và xác thực relay
 {/* anchor: validate-each-authentication-check */}
@@ -128,7 +128,7 @@ Từ máy chủ Caddy, hãy kiểm tra toàn bộ các trường hợp sau trư�
 | URL relay, thiếu hoặc sai client key | Relay trả về 401 |
 | URL relay, đúng khóa nhưng sai phương thức hoặc trỏ vào đường dẫn quản lý | Relay trả về 404 |
 
-Việc Access từ chối có thể trả về 401, 403 hoặc chuyển hướng đăng nhập. Hãy kiểm tra để chắc chắn phản hồi thành công chứa JSON của engine; một trang đăng nhập HTML vẫn là thất bại kể cả khi trả về mã trạng thái 200. Các đường dẫn quản lý trực tiếp qua tunnel cũng phải trả về 404 sau khi vượt qua xác thực Access.
+Việc Access từ chối có thể trả về 401, 403 hoặc chuyển hướng đăng nhập. Một trang đăng nhập HTML vẫn là thất bại kể cả khi trả về mã trạng thái 200. Các đường dẫn quản lý trực tiếp qua tunnel cũng phải trả về 404 sau khi vượt qua xác thực Access.
 
 <details>
 <summary>Các lệnh kiểm tra xác thực</summary>
@@ -261,9 +261,9 @@ Cung cấp đủ ba biến của mỗi site cho Caddy, đưa chúng vào bước
 
 Làm theo [thiết lập ComfyUI](/self-hosting/local-endpoints/setup-comfyui/) hoặc [thiết lập TTS](/self-hosting/local-endpoints/text-to-speech/) để cấu hình model và quy trình làm việc. Các kết nối này không có hậu tố `/v1`. Kiểm thử định tuyến và xác thực của từng hostname bằng `/system_stats` cho ComfyUI và `/health` cho TTS.
 
-Giữ các engine không có xác thực riêng luôn liên kết trên loopback. Bước kiểm tra khóa sai tại origin chỉ áp dụng nếu engine đó có bắt buộc khóa; mọi relay vẫn luôn yêu cầu client key của nó. Các quy trình ComfyUI không được chạy trong sandbox: người giữ khóa có thể chạy các node đã cài đặt, đọc tệp được mở qua `/view`, hủy tác vụ và gỡ mô hình. Hãy dùng một instance chuyên dụng riêng.
+Giữ các engine không có xác thực riêng luôn liên kết trên loopback. Bước kiểm tra khóa sai tại origin chỉ áp dụng nếu engine đó có bắt buộc khóa; mọi relay vẫn luôn yêu cầu client key của nó. Các quy trình ComfyUI không được chạy trong sandbox: người giữ khóa có thể chạy các node đã cài đặt, đọc tệp được mở qua `/view`, hủy tác vụ và gỡ model. Hãy dùng một instance chuyên dụng riêng.
 
-Các hồ sơ đi kèm chỉ mở các route API. ComfyUI dùng cơ chế thăm dò tác vụ nên không cần route WebSocket. TTS chỉ cho phép `GET /health` và `POST /synthesize`; các API giọng nói hay phiên âm khác cần route riêng của chúng. Route gỡ mô hình của KoboldCPP đã bị loại trừ, nên tính năng tự động nhường VRAM giữa văn bản và ComfyUI không khả dụng qua hồ sơ chat.
+Các hồ sơ đi kèm chỉ mở các route API. ComfyUI dùng cơ chế thăm dò tác vụ nên không cần route WebSocket. TTS chỉ cho phép `GET /health` và `POST /synthesize`; các API giọng nói hay phiên âm khác cần route riêng của chúng. Route gỡ model của KoboldCPP đã bị loại trừ, nên tính năng tự động nhường VRAM giữa văn bản và ComfyUI không khả dụng qua hồ sơ chat.
 
 </details>
 

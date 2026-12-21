@@ -10,35 +10,42 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 
 使用本地[Crawl4AI](https://github.com/unclecode/crawl4ai)服务器将JavaScript密集型网页渲染为干净的Markdown提供给TomoriBot。
 
-内置的`fetch_url`工具默认使用轻量级的`safe_http`引擎。Crawl4AI则增添了一个可选的无头Playwright浏览器，在将Markdown返回给bot之前先执行客户端脚本并提取页面内容。
+内置的`fetch_url`工具默认使用轻量级的`safe_http`引擎。Crawl4AI则增添了一个无头Playwright浏览器，先运行页面脚本，再提取Markdown。
 
-由于Crawl4AI会在TomoriBot受保护的HTTP客户端之外跟踪重定向，因此只有在允许私有网络抓取时才可使用它，这要求在所有`RUN_ENV`下均设置`FETCH_URL_ALLOW_PRIVATE_NETWORK=true`。该设置同时会允许`fetch_url`读取localhost和局域网页面，因此请仅在成员受信任的实例上启用。
+Crawl4AI会在TomoriBot受保护的HTTP客户端之外跟踪重定向，因此需要在所有`RUN_ENV`下设置`FETCH_URL_ALLOW_PRIVATE_NETWORK=true`。该设置同时会允许`fetch_url`读取localhost和局域网页面，因此请仅在成员受信任的实例上启用。
 
 :::caution[TomoriBot能检查与不能检查的内容]
-在请求Crawl4AI打开URL之前，TomoriBot会拒绝主机名无法解析或解析到云元数据地址的URL。但它无法控制浏览器接下来的行为：Crawl4AI会自行重新解析域名、跟踪重定向，并自主加载图片和脚本。TomoriBot始终开启的元数据屏蔽并不覆盖浏览器内部发出的这些请求。
-
-固定镜像（`unclecode/crawl4ai:0.9.4`）会让其浏览器通过自身内置代理发起访问，并在每次请求与重定向时屏蔽私有地址、回环地址和元数据地址。请保持`CRAWL4AI_ALLOW_INTERNAL_URLS`处于未设置状态：将其设为`true`会关闭该代理，元数据地址也不再受拦截。
+- TomoriBot会拒绝主机名无法解析或解析到云元数据地址的URL。
+- 在那之后，浏览器自行行动：它会重新解析域名、跟踪重定向，并加载图片和脚本。TomoriBot的元数据屏蔽不覆盖这些请求。
+- 固定镜像（`unclecode/crawl4ai:0.9.4`）会让其浏览器经由一个代理访问，该代理在每次请求与重定向时屏蔽私有地址、回环地址和元数据地址。请保持`CRAWL4AI_ALLOW_INTERNAL_URLS`未设置，因为设为`true`会关闭该代理，元数据地址也不再受拦截。
 :::
 
-Crawl4AI 0.9.4在接受来自容器外部的连接之前必须配置API令牌。请生成一个随机令牌（例如使用`openssl rand -hex 32`或`docker run --rm alpine:3.22 sh -c "head -c 24 /dev/urandom | base64"`），并在下方所有安装路径中将其作为`CRAWL4AI_TOKEN`写入`.env`。如果不配置该令牌，容器虽然能够启动，但TomoriBot无法连接，只能回退至`safe_http`。
+## 选择安装路径
+{/* anchor: choose-a-setup-path */}
 
-选择一条安装路径：
+| 路径 | 适用情况 | `CRAWL4AI_BASE_URL` |
+|---|---|---|
+| A：Compose栈 | TomoriBot运行在本仓库的Compose栈中 | `http://crawl4ai:11235/` |
+| B：独立容器 | 你用`bun run dev`运行TomoriBot | `http://localhost:11235/` |
+| C：不使用浏览器渲染 | 你只需要`safe_http` | 未设置 |
 
-### 选项A：Docker Compose（当TomoriBot运行在Docker中时）
+路径A和B还需要在`.env`中设置：
 
-如果你使用本仓库的Docker Compose容器栈运行TomoriBot，请选择此路径。首先在`.env`中设置`CRAWL4AI_BASE_URL=http://crawl4ai:11235/`、`CRAWL4AI_TOKEN`以及`FETCH_URL_ALLOW_PRIVATE_NETWORK=true`。
+- `FETCH_URL_ALLOW_PRIVATE_NETWORK=true`
+- `CRAWL4AI_TOKEN`，一个随机令牌，例如`openssl rand -hex 32`或`docker run --rm alpine:3.22 sh -c "head -c 24 /dev/urandom | base64"`的输出。Crawl4AI 0.9.4没有令牌时会拒绝外部连接，TomoriBot会回退至`safe_http`。
 
-随后运行以下命令启动：
+### 选项A：Compose栈
+{/* anchor: option-a-compose-stack */}
 
 ```sh
 docker compose --profile fetch-crawl4ai up -d
 ```
 
-这会在TomoriBot的Docker网络中启动带有Crawl4AI容器的Compose栈。Compose会将`CRAWL4AI_TOKEN`作为`CRAWL4AI_API_TOKEN`传入容器，而TomoriBot则将其作为Bearer令牌发送。端口11235仅发布在`127.0.0.1`上供本地调试；TomoriBot本身通过Docker网络进行通信。
+- 容器加入TomoriBot的Docker网络，TomoriBot通过该网络连接。
+- Compose会将`CRAWL4AI_TOKEN`作为`CRAWL4AI_API_TOKEN`传入容器，TomoriBot则将其作为Bearer令牌发送。
+- 端口11235仅发布在`127.0.0.1`上，供本地调试。
 
-如果你直接使用`bun run dev`运行TomoriBot，请改用下方的独立容器路径。
-
-如果你同时还需要SearXNG，可以串联多个profile：
+如需加上SearXNG，可以串联多个profile：
 
 ```sh
 docker compose --profile searxng --profile fetch-crawl4ai up -d
@@ -46,23 +53,22 @@ docker compose --profile searxng --profile fetch-crawl4ai up -d
 
 ---
 
-### 选项B：独立Docker（使用`bun run dev`运行时）
+### 选项B：独立容器
+{/* anchor: option-b-standalone-container */}
 
-首先在`.env`中设置`CRAWL4AI_BASE_URL=http://localhost:11235/`、`CRAWL4AI_TOKEN`以及`FETCH_URL_ALLOW_PRIVATE_NETWORK=true`，让bot连接发布在`127.0.0.1`上的容器端口。
-
-然后，不要直接运行`bun run dev`，而是使用`bun run launch --crawl4ai`。它会自动管理容器生命周期，并等待服务器达到健康状态后再启动bot。如果缺少`CRAWL4AI_TOKEN`，它会直接报错停止：
+用`bun run launch --crawl4ai`代替`bun run dev`启动bot。它会启动容器，等到容器健康后再启动bot。如果缺少`CRAWL4AI_TOKEN`，它会报错停止。
 
 ```sh
 bun run launch --crawl4ai
 ```
 
-如果你同时还需要SearXNG：
+如需加上SearXNG：
 
 ```sh
 bun run launch --searxng --crawl4ai
 ```
 
-如果你想自己手动管理容器，请在`.env`中保留`CRAWL4AI_BASE_URL=http://localhost:11235/`，并按以下方式把与`CRAWL4AI_TOKEN`一致的令牌写入`CRAWL4AI_API_TOKEN`后启动容器，避免把密钥留在shell历史记录中：
+如果想自己管理容器，请把同一个令牌写入`CRAWL4AI_API_TOKEN`后启动容器。以下命令不会把密钥留在shell历史记录中：
 
 <Tabs syncKey="operating-system">
 <TabItem label="Windows">
@@ -110,7 +116,8 @@ unset CRAWL4AI_API_TOKEN
 
 ---
 
-### 选项C：不使用浏览器渲染服务器
+### 选项C：不使用浏览器渲染
+{/* anchor: option-c-no-browser-rendering */}
 
 保持`CRAWL4AI_BASE_URL`未设置即可。`fetch_url`工具会使用受保护的`safe_http`引擎。
 
@@ -118,9 +125,7 @@ unset CRAWL4AI_API_TOKEN
 
 ## 启动顺序
 
-TomoriBot会在启动后首次调用`fetch_url`时探测服务器健康状态，并将结果缓存60秒。如果首次探测发出时容器尚未就绪，bot会在接下来一分钟内将其视为不可用。
-
-对于独立Docker模式，请先启动Crawl4AI容器，再启动TomoriBot。`bun run launch --crawl4ai`已经自动帮你按这个顺序处理好了。
+TomoriBot会在首次调用`fetch_url`时检查Crawl4AI的健康状态，并将结果缓存60秒。如果容器那时尚未就绪，bot会在接下来一分钟内跳过它。请先启动容器，再启动TomoriBot；`bun run launch --crawl4ai`已经会这样做。
 
 ### 首次配置
 
@@ -202,7 +207,7 @@ TomoriBot会在启动后首次调用`fetch_url`时探测服务器健康状态，
 
 ### 从`latest`标签升级
 
-已有的`crawl4ai`容器会沿用创建时所使用的镜像，因此`docker start`不会升级它。只需删除一次旧容器，然后重新按上面的安装路径创建即可：
+已有的`crawl4ai`容器会沿用原来的镜像，因此`docker start`不会升级它。删除一次旧容器，然后重新按你的安装路径操作：
 
 ```sh
 docker rm -f crawl4ai
@@ -212,25 +217,23 @@ docker rm -f crawl4ai
 
 ### 重启后恢复运行
 
-如果先前运行创建的容器已经存在，请使用`docker start`而不是`docker run`，避免容器名冲突：
+如果容器已经存在，请使用`docker start`而不是`docker run`，避免容器名冲突：
 
 ```sh
 docker start crawl4ai
 docker ps
 ```
 
-随后按正常方式启动TomoriBot。重启`bun run dev`会清空内存中的健康状态缓存，因此只要容器提前准备就绪，bot就会立即选用正确的抓取引擎。
+随后启动TomoriBot。重启bot会清空健康状态缓存，因此已就绪的容器会被立即使用。
 
 ---
 
 ## Cookie注入
 
-Crawl4AI支持注入浏览器级cookie，使无头浏览器在抓取页面时处于已登录状态。这适用于需要登录会话才能查看内容的网站（例如付费新闻、私密论坛、需要登录的仪表板）。
-
-`safe_http`回退引擎不支持cookie注入。Cookie仅在Crawl4AI启用时生效。
+Crawl4AI可以注入cookie，让浏览器以已登录用户的身份抓取页面，例如付费新闻、私密论坛或仪表板。Cookie仅在Crawl4AI启用时生效，不适用于`safe_http`回退引擎。
 
 :::note[反爬虫检测的局限性]
-Cookie注入可以绕过登录墙，但无法绕过浏览器指纹识别。采用激进反爬虫检测的网站（尤其是Twitter/X）会通过Canvas/WebGL指纹识别无头Playwright，即便携带有效的会话cookie也只返回空白页面。Cookie注入主要适用于仅靠身份验证拦截访问的网站。
+Cookie可以绕过登录墙，但无法绕过浏览器指纹识别。X等网站会识别出无头Playwright，即便携带有效的会话cookie也只返回空白页面。
 :::
 
 ### 获取cookie
@@ -247,7 +250,7 @@ Cookie注入可以绕过登录墙，但无法绕过浏览器指纹识别。采�
 CRAWL4AI_COOKIES_JSON=[{"name":"session","value":"YOUR_SESSION_TOKEN","domain":".example.com"}]
 ```
 
-设置该变量后，`fetch_url`会自动从`/md`端点切换为带`browser_config.cookies`参数的`/crawl`端点。`/md`端点不支持cookie注入。
+设置该变量后，`fetch_url`会从不支持cookie的`/md`切换为带`browser_config.cookies`的`/crawl`。
 
 ### Cookie对象字段说明
 
@@ -259,7 +262,7 @@ CRAWL4AI_COOKIES_JSON=[{"name":"session","value":"YOUR_SESSION_TOKEN","domain":"
 | `path` | 否 | 作用路径。省略时默认为`/`。 |
 
 :::caution[妥善保管会话令牌]
-Cookie值属于敏感凭据，请像密码一样妥善对待。它们赋予他人对你的账号的完整会话访问权限。切勿将`.env`提交到版本控制。
+请像对待密码一样对待cookie值：它们能完整访问你的会话。切勿提交`.env`。
 :::
 
 ---

@@ -56,7 +56,7 @@ Brave Search与你的AI提供方分开，并通过图像、视频和新闻结果
 
 使用 `/providers` 管理服务器凭据、模型目录和端点注册。使用 `/config` > `模型` > `切换模型` 设置服务器默认模型。这两个命令都需要管理服务器权限。
 
-个人成员使用`/personal providers`管理自己的凭据和目录，然后在`/personal config`中选择个人模型。个人设置遵循他们使用TomoriBot的每台服务器。用户设置请参见[个性化](/zh-CN/features/knowledge/personalization/#your-own-providers)。
+个人成员使用`/personal providers`管理自己的凭据和目录，然后在`/personal config`中选择个人模型。个人设置遵循他们使用TomoriBot的每台服务器。用户设置请参见[个性化](/features/knowledge/personalization/#your-own-providers)。
 
 新的 OpenRouter 配置使用 DeepSeek Flash Latest 作为聊天模型，Gemini 3.1 Flash Lite 作为视觉备用模型。两者均消耗 OpenRouter 积分。更换密钥时会保留你的视觉模型选择，包括 `- No Model`。
 
@@ -111,7 +111,7 @@ OpenRouter 是受支持的原生提供方。保存其密钥，打开其模型下
 自定义端点允许你将自部署或代理支持的服务（Ollama、LM Studio、LiteLLM、vLLM、ComfyUI、本地TTS/STT）注册为标记的提供方捆绑包。自定义语音合成和语音识别端点仅供服务器使用。
 
 - **服务器范围**：打开`/providers`注册和编辑服务器端点。
-- **个人范围**：打开`/personal providers`获取个人模型目录（参见[个性化](/zh-CN/features/knowledge/personalization/#your-own-providers)）。个人语音端点不是从`/personal config`中选择的。
+- **个人范围**：打开`/personal providers`获取个人模型目录（参见[个性化](/features/knowledge/personalization/#your-own-providers)）。个人语音端点不是从`/personal config`中选择的。
 
 为端点设置一个便于在模型菜单和语音报告中识别的标签。相关注册可使用相同标签分组；共享端点URL的模型可以归入同一连接。例如，将WhisperX服务器标记为`whisperx`，选择OpenAI兼容转写，再输入它提供的模型，例如`large-v3-turbo`。
 
@@ -136,9 +136,9 @@ OpenCode Go (`https://opencode.ai/zen/go/v1`) 和OpenCode Zen (`https://opencode
 
 有关运行本地服务器的完整演练，请参阅：
 
-- [设置：本地LLM](/zh-CN/self-hosting/local-endpoints/setup-local-llm/)：Ollama、KoboldCPP、LM Studio、vLLM、LiteLLM。
-- [Setup: ComfyUI](/zh-CN/self-hosting/local-endpoints/setup-comfyui/)：本地图像和视频生成。
-- [设置：ChatMock](/zh-CN/self-hosting/local-endpoints/proxies-and-remote-access/setup-chatmock/)：ChatGPT帐户或Codex CLI。
+- [设置：本地LLM](/self-hosting/local-endpoints/setup-local-llm/)：Ollama、KoboldCPP、LM Studio、vLLM、LiteLLM。
+- [Setup: ComfyUI](/self-hosting/local-endpoints/setup-comfyui/)：本地图像和视频生成。
+- [设置：ChatMock](/self-hosting/local-endpoints/proxies-and-remote-access/setup-chatmock/)：ChatGPT帐户或Codex CLI。
 
 ## 支持的提供方
 <!-- anchor: supported-providers -->
@@ -158,7 +158,7 @@ OpenCode Go (`https://opencode.ai/zen/go/v1`) 和OpenCode Zen (`https://opencode
 | Z.ai | ✅ | ✅ | ✅ | - | 免费模型； 🟡 ToS = 仅限编码和代理使用 |
 | Z.ai Coding | ✅ | ✅ | - | - | 订阅方案 |
 | Google Vertex AI | ✅ | ✅ | ✅ | ✅ | 包括“免费”Express版本 |
-| Codex CLI（通过ChatMock） | ✅ | ✅ | ✅ | - | [设置](/zh-CN/self-hosting/local-endpoints/proxies-and-remote-access/setup-chatmock/) |
+| Codex CLI（通过ChatMock） | ✅ | ✅ | ✅ | - | [设置](/self-hosting/local-endpoints/proxies-and-remote-access/setup-chatmock/) |
 
 ### 图像生成
 
@@ -185,6 +185,7 @@ OpenCode Go (`https://opencode.ai/zen/go/v1`) 和OpenCode Zen (`https://opencode
 | Z.ai | ✅ | ✅ | 异步轮询工作流程 |
 
 ### 语音与音频
+<!-- anchor: voice-and-audio -->
 
 | 提供方 | 文本转语音 | 语音识别 |
 |---|---|---|
@@ -202,4 +203,28 @@ OpenRouter的语音设计默认使用Seed Audio 1.0。要添加其他模型，�
 
 内置模型使用各自的脚本标记，只能选择表中列出的模式。
 
-本地语音引擎包含在[自部署](/zh-CN/self-hosting/) 中。对于内置的网络搜索和URL读取，请参阅[工具和扩展](/features/capabilities/tools-and-extensions/web-search/)。
+#### ElevenLabs
+<!-- anchor: elevenlabs -->
+
+ElevenLabs提供云端声音和语音转写。在`/providers`中添加它的密钥后，会将`eleven_v4`选为声音克隆模型；如果还没有其他转写模型，也会将`scribe_v3`选为语音识别模型。
+
+| 模型 | 用途 |
+|---|---|
+| `eleven_v4` | 默认模型，会演绎`[whispers]`这类方括号提示 |
+| `eleven_v4_turbo` | 速度更快，每个字符消耗一半额度 |
+| `eleven_v3` | 会演绎方括号提示 |
+| `eleven_multilingual_v2` | 适用于v3之前调好的声音，朗读前会移除方括号提示 |
+
+| 目标 | 操作 |
+|---|---|
+| 给人格分配ElevenLabs声音 | 在`/config` > `人格` > `语音`中分配声音 |
+| 克隆已保存的语音样本 | 从语音库分配样本，并为声音克隆选择ElevenLabs |
+| 导入现有的即时语音克隆 | 先选择ElevenLabs的声音克隆模型，再打开`/config` > `模型` > `TTS 参数与语音` > `从 ElevenLabs 导入` |
+| 使用你自己的账号 | 在`/personal providers`中添加密钥，并在`/personal config`中选择模型 |
+| 停止使用服务器账号发送请求 | 在`/providers`中移除密钥 |
+
+克隆样本时，首次请求会在所用密钥对应的账号中创建声音，需要即时语音克隆（Instant Voice Cloning）功能和空余声音槽位。共享同一样本的人格会复用该克隆声音，账号所有者可以从ElevenLabs下载这段音频。导入的克隆声音必须属于工作区的ElevenLabs账号，导入时会将其音频合并为一个语音库样本，其他声音克隆模型也可以使用这个样本。
+
+开启服务器备用后，来自其他账号的人格声音会使用服务器密钥。切换到其他声音克隆模型后，如果新模型无法使用人格的样本或描述，人格仍会保留各自的ElevenLabs声音。
+
+本地语音引擎包含在[自部署](/self-hosting/) 中。对于内置的网络搜索和URL读取，请参阅[工具和扩展](/features/capabilities/tools-and-extensions/web-search/)。

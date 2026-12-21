@@ -7,11 +7,17 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 
 Nhân bản giọng nói tiếng Anh kèm các thẻ cảm xúc bằng máy chủ text-to-speech cục bộ [Chatterbox](https://github.com/resemble-ai/chatterbox).
 
-Chatterbox chạy cục bộ qua `servers/tts/chatterbox/server.py`. Máy chủ mặc định dùng model Chatterbox-Turbo nhanh (350M tham số) với các thẻ sự kiện cảm xúc nội tuyến như `[laugh]` và `[sigh]`. Bạn cũng có thể cấu hình model nhẹ Chatterbox-Nano (110M tham số) cho máy dùng CPU hoặc model tiêu chuẩn 0.5B để tinh chỉnh classifier-free guidance (`cfg_weight`) và độ biểu cảm (`exaggeration`). Wrapper này không nạp Chatterbox Multilingual V3.
+Máy chủ trong `servers/tts/chatterbox/` nạp một trong ba model tiếng Anh. Máy chủ này không nạp Chatterbox Multilingual V3.
+
+| Model | Kích thước | Phù hợp nhất cho | Thẻ sự kiện như `[laugh]` | Tinh chỉnh |
+|---|---|---|---|---|
+| Turbo (mặc định) | 350M | Tốc độ | Có | Không |
+| [Nano](#optional-use-chatterbox-nano) | 110M | Máy chạy CPU | Có | Không |
+| [Tiêu chuẩn](#standard-chatterbox) | 0.5B | Tinh chỉnh chi tiết | Không | `cfg_weight`, `exaggeration` |
 
 ## Thiết lập
 
-Chạy các lệnh sau từ thư mục gốc của kho lưu trữ TomoriBot, tức thư mục nơi bạn đã clone TomoriBot (`numpy` phải được cài đặt trước `requirements.txt` vì `pkuseg` import nó trong quá trình build):
+Chạy các lệnh sau từ thư mục gốc TomoriBot. `numpy` được cài đặt trước vì `pkuseg` cần nó để build:
 
 <Tabs syncKey="operating-system">
 <TabItem label="Windows">
@@ -53,16 +59,17 @@ python -m pip install -r servers/tts/chatterbox/requirements.txt
 python servers/tts/chatterbox/server.py
 ```
 
-Python 3.11 (có cài sẵn Xcode Command Line Tools để build `pkuseg` nếu không có wheel nhị phân phù hợp) hoạt động ổn định nhất trên Mac. Vì `--extra-index-url https://download.pytorch.org/whl/cu124` trong `requirements.txt` không có bản dựng cho macOS, `pip` sẽ dùng các wheel PyPI tiêu chuẩn. Wrapper đi kèm chọn `cpu` khi không có CUDA (các đường dẫn `torch.load` phía upstream có giả định giải tuần tự CUDA trên MPS, nên CPU an toàn hơn và Chatterbox-Nano bên dưới giúp tăng tốc trên CPU).
+Python 3.11 hoạt động ổn định nhất trên Mac. Hãy cài đặt Xcode Command Line Tools nếu `pkuseg` phải build từ mã nguồn. Máy chủ chạy trên CPU vì quá trình nạp của dự án gốc có sự cố đã biết trên MPS; Nano giúp cải thiện tốc độ trên CPU.
 
 </TabItem>
 </Tabs>
 
-Giữ cửa sổ terminal đó mở trong khi TomoriBot đang sử dụng Chatterbox. URL endpoint mặc định là `http://127.0.0.1:8011`; đặt `CHATTERBOX_PORT` để dùng cổng khác.
+Giữ cửa sổ terminal đó mở trong khi TomoriBot đang sử dụng Chatterbox. URL mặc định là `http://127.0.0.1:8011`; `CHATTERBOX_PORT` thay đổi cổng.
 
 ### Tùy chọn: dùng Chatterbox-Nano
+{/* anchor: optional-use-chatterbox-nano */}
 
-Nano cần một bản dựng Chatterbox có tùy chọn nạp `nano=True`. Sau khi hoàn tất thiết lập thông thường ở trên, hãy cài đặt bản sửa đổi upstream đã ghim trong cùng môi trường ảo đó. Mã hash commit cố định phiên bản mã nguồn tương thích; đây không phải bảo đảm bảo mật. Lệnh này yêu cầu `git` và giữ nguyên các dependency runtime đã cài trước đó:
+Nano cần một bản dựng Chatterbox mới hơn. Sau khi hoàn tất thiết lập ở trên, hãy cài đặt commit upstream đã ghim trong cùng môi trường ảo đó. Lệnh này yêu cầu `git` và giữ nguyên các dependency đã cài:
 
 ```sh
 python -m pip install --no-deps --force-reinstall "git+https://github.com/resemble-ai/chatterbox.git@5de7a54aa4e5e2baadb0182dde554908b48b85c2"
@@ -95,37 +102,37 @@ CHATTERBOX_FAST_MODEL=nano python servers/tts/chatterbox/server.py
 </TabItem>
 </Tabs>
 
-Phản hồi từ `/health` sẽ trả về `fast_model` để bạn xác nhận lựa chọn đang nạp. Nano và Turbo dùng chung định dạng yêu cầu nhân bản và các thẻ sự kiện được hỗ trợ. Cả hai chỉ hỗ trợ tiếng Anh.
-
-Nút bật/tắt model nhanh trong `/config` phải luôn được bật để dùng Nano hoặc Turbo. Tắt tùy chọn đó sẽ chọn model Chatterbox 0.5B tiêu chuẩn để tinh chỉnh `cfg_weight` và `exaggeration`.
+`/health` báo model đang nạp trong trường `fast_model`. Giữ `Model nhanh Chatterbox` bật trong `/config` để dùng Nano hoặc Turbo.
 
 ### Chatterbox tiêu chuẩn
+{/* anchor: standard-chatterbox */}
 
-Để dùng model tiêu chuẩn, hãy tắt `Model nhanh Chatterbox` trong `/config` > `Model` > `Tham số & Giọng đọc TTS`. Bản tiêu chuẩn hỗ trợ tinh chỉnh `cfg_weight` và `exaggeration`, nhưng không hỗ trợ thẻ sự kiện trong ngoặc vuông.
+Tắt `Model nhanh Chatterbox` trong `/config` > `Model` > `Tham số & Giọng đọc TTS`.
 
 ## Đăng ký trong TomoriBot
 
-Hãy đưa từ `Chatterbox` vào nhãn endpoint hoặc tên model. TomoriBot chỉ nhận diện endpoint Chatterbox dựa trên tên đó (hoặc URL endpoint có chứa nó), vì vậy danh sách thẻ hợp lệ của Turbo, bước lọc thẻ ở bản tiêu chuẩn và các tùy chọn Chatterbox trong `/generate voice-message` chỉ áp dụng khi có tên này.
+Đưa `Chatterbox` vào nhãn endpoint, tên model hoặc URL. TomoriBot chỉ áp dụng cách xử lý thẻ của Chatterbox và các tùy chọn trong `/generate voice-message` khi có tên này.
 
-Chạy `/providers`, chọn `Thêm endpoint tùy chỉnh mới`, và dùng độ tương thích API giọng nói:
+Chạy `/providers`, chọn `+ Thêm endpoint tùy chỉnh mới`, và nhập:
 
-- `Độ tương thích API`: `tts-clone`
+- Độ tương thích API: `tts-clone`
 - `endpoint_url`: `http://127.0.0.1:8011`
 
-Sau khi lưu kết nối, chọn nó và chọn `+ Thêm model Giọng nói mới` từ dropdown model. Chọn `Sao chép giọng đọc` cho `Chế độ nguồn giọng đọc` và `Thẻ trong ngoặc vuông` cho `Kiểu định dạng kịch bản` để các thẻ diễn đạt được giữ nguyên khi gửi.
-
-Dùng `/providers` để đăng ký endpoint và thiết lập model. Sau đó mở `/config` > `Model` > `Chuyển đổi model` để chọn và kích hoạt endpoint đã đăng ký.
+Sau khi lưu, chọn kết nối và chọn `+ Thêm model Giọng nói mới`. Đặt `Chế độ nguồn giọng đọc` là `Sao chép giọng đọc` và `Kiểu định dạng kịch bản` là `Thẻ trong ngoặc vuông` để giữ lại các thẻ diễn đạt. Sau đó chọn model đó trong `/config` > `Model` > `Chuyển đổi model`.
 
 ## Thiết lập giọng nói persona
 
-1. Chuẩn bị một đoạn giọng nói sạch dài khoảng 10 giây chỉ có một người nói và không có nhạc nền.
+1. Chuẩn bị một đoạn giọng nói sạch của một người nói và không có nhạc nền. Đoạn âm thanh phải dài hơn 5 giây; khoảng 10 giây là tốt nhất vì các đoạn dài hơn chỉ được dùng một phần.
 2. Mở `/config`, vào `Model` > `Tham số & Giọng đọc TTS` và tải đoạn âm thanh lên.
 3. Mở `/config`, vào `Persona` > `Giọng nói`, sau đó chọn persona và mẫu giọng nói đó.
 
-Chatterbox cần hơn 5 giây âm thanh. Hãy nhắm tới khoảng 10 giây; model chỉ sử dụng một phần giới hạn của các clip dài hơn để làm điều kiện tham chiếu.
-
 ## Tinh chỉnh tùy chọn
 
-Trong `/config` > `Model` > `Tham số & Giọng đọc TTS`, điều chỉnh `cfg_weight` và `exaggeration` cho model tiêu chuẩn. Cả hai mặc định là `0.5`; giá trị cao hơn lần lượt giúp bám sát giọng tham chiếu hơn và tăng mức độ biểu cảm.
+Đối với model tiêu chuẩn, điều chỉnh các thông số sau trong `/config` > `Model` > `Tham số & Giọng đọc TTS`:
+
+| Cài đặt | Mặc định | Giá trị cao hơn |
+|---|---|---|
+| `cfg_weight` | `0.5` | Bám sát giọng tham chiếu hơn |
+| `exaggeration` | `0.5` | Nghe giàu biểu cảm hơn |
 
 Các thẻ sự kiện được Turbo/Nano hỗ trợ là `[clear throat]`, `[sigh]`, `[shush]`, `[cough]`, `[groan]`, `[sniff]`, `[gasp]`, `[chuckle]` và `[laugh]`. Các từ mô tả không được hỗ trợ như `[excited]`, `[whisper]` hoặc `[smiles]` sẽ bị lược bỏ thay vì gửi sang TTS.

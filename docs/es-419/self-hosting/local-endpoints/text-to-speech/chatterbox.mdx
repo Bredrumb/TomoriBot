@@ -7,11 +7,17 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 
 Clona voces en inglés con etiquetas de emociones utilizando el servidor local de texto a voz [Chatterbox](https://github.com/resemble-ai/chatterbox).
 
-Chatterbox se ejecuta localmente mediante `servers/tts/chatterbox/server.py`. Utiliza por defecto el modelo rápido Chatterbox-Turbo (350 millones de parámetros) con etiquetas de eventos de emoción en línea como `[laugh]` y `[sigh]`. También puedes configurar el modelo ligero Chatterbox-Nano (110 millones de parámetros) para entornos en CPU, o el modelo estándar de 0.5B para sintonización de guía libre de clasificador (`cfg_weight`) y exageración emocional (`exaggeration`). Este contenedor no carga Chatterbox Multilingual V3.
+El servidor en `servers/tts/chatterbox/` carga uno de tres modelos en inglés. No carga Chatterbox Multilingual V3.
+
+| Modelo | Tamaño | Ideal para | Etiquetas de eventos como `[laugh]` | Ajuste |
+|---|---|---|---|---|
+| Turbo (predeterminado) | 350M | Velocidad | Sí | No |
+| [Nano](#optional-use-chatterbox-nano) | 110M | Configuraciones en CPU | Sí | No |
+| [Estándar](#standard-chatterbox) | 0.5B | Control preciso | No | `cfg_weight`, `exaggeration` |
 
 ## Configuración
 
-Ejecuta estos comandos desde la raíz del repositorio de TomoriBot, la carpeta donde clonaste TomoriBot (`numpy` debe instalarse antes que `requirements.txt` porque `pkuseg` lo importa durante la compilación):
+Ejecuta estos comandos desde la carpeta raíz de TomoriBot. `numpy` se instala primero porque `pkuseg` lo necesita para compilar:
 
 <Tabs syncKey="operating-system">
 <TabItem label="Windows">
@@ -53,22 +59,23 @@ python -m pip install -r servers/tts/chatterbox/requirements.txt
 python servers/tts/chatterbox/server.py
 ```
 
-Python 3.11 (con Xcode Command Line Tools instalado para compilar `pkuseg` si no coincide ningún wheel binario) funciona de forma más confiable en Mac. Como `--extra-index-url https://download.pytorch.org/whl/cu124` en `requirements.txt` no tiene compilaciones para macOS, `pip` usa los wheels estándar de PyPI. El contenedor incluido selecciona `cpu` cuando CUDA no está disponible (las rutas `torch.load` de origen tienen suposiciones conocidas de deserialización CUDA bajo MPS, por lo que usar CPU es más seguro y Chatterbox-Nano a continuación ayuda con la velocidad en CPU).
+Python 3.11 funciona de forma más confiable en Mac. Instala Xcode Command Line Tools si `pkuseg` tiene que compilar desde el código fuente. El servidor se ejecuta en CPU, porque la carga en origen tiene problemas conocidos bajo MPS; Nano ayuda con la velocidad en CPU.
 
 </TabItem>
 </Tabs>
 
-Mantén esa terminal abierta mientras TomoriBot utilice Chatterbox. La URL del punto de conexión predeterminado es `http://127.0.0.1:8011`; define `CHATTERBOX_PORT` para usar otro puerto.
+Mantén esa terminal abierta mientras TomoriBot utilice Chatterbox. La URL predeterminada es `http://127.0.0.1:8011`; `CHATTERBOX_PORT` cambia el puerto.
 
 ### Opcional: usar Chatterbox-Nano
+{/* anchor: optional-use-chatterbox-nano */}
 
-Nano requiere una compilación de Chatterbox con la opción de cargador `nano=True`. Tras la configuración normal anterior, instala la revisión fijada de origen en el mismo entorno virtual. El hash de commit fija la versión compatible del código fuente; no constituye una garantía de seguridad. Este comando requiere `git` y conserva las dependencias de ejecución ya instaladas:
+Nano necesita una compilación más reciente de Chatterbox. Tras la configuración anterior, instala el commit fijado de origen en el mismo entorno virtual. Necesita `git` y conserva las dependencias instaladas:
 
 ```sh
 python -m pip install --no-deps --force-reinstall "git+https://github.com/resemble-ai/chatterbox.git@5de7a54aa4e5e2baadb0182dde554908b48b85c2"
 ```
 
-Luego define `CHATTERBOX_FAST_MODEL=nano` antes de iniciar el servidor (deja la variable sin definir para Turbo):
+Luego define `CHATTERBOX_FAST_MODEL=nano` antes de iniciar el servidor (déjala sin definir para Turbo):
 
 <Tabs syncKey="operating-system">
 <TabItem label="Windows">
@@ -95,37 +102,37 @@ CHATTERBOX_FAST_MODEL=nano python servers/tts/chatterbox/server.py
 </TabItem>
 </Tabs>
 
-La respuesta de `/health` informa `fast_model` para que puedas verificar la opción cargada. Nano y Turbo utilizan la misma solicitud de clonación y las mismas etiquetas de eventos admitidas. Ambos admiten únicamente inglés.
-
-El interruptor de modelo rápido en `/config` debe permanecer activado para usar Nano o Turbo. Al desactivarlo, se selecciona el modelo estándar Chatterbox de 0.5B para la sintonización de peso CFG y exageración.
+`/health` informa el modelo cargado como `fast_model`. Mantén activado `Modelo rápido de Chatterbox` en `/config` para usar Nano o Turbo.
 
 ### Chatterbox estándar
+{/* anchor: standard-chatterbox */}
 
-Para usar el modelo estándar, desactiva `Modelo rápido (Turbo)` en `/config` > Modelos > Parámetros y voces TTS. El modelo estándar admite la sintonización de `cfg_weight` y `exaggeration`, pero no las etiquetas de eventos entre corchetes.
+Desactiva `Modelo rápido de Chatterbox` en `/config` > Modelos > Parámetros y voces TTS.
 
 ## Registro en TomoriBot
 
-Incluye `Chatterbox` en la etiqueta del punto de conexión o en el nombre del modelo. TomoriBot reconoce un punto de conexión de Chatterbox únicamente por ese nombre (o por una URL de punto de conexión que lo contenga), por lo que la lista de etiquetas permitidas de Turbo, la eliminación de etiquetas del modelo estándar y las opciones de Chatterbox en `/generate voice-message` solo se aplican cuando está presente.
+Incluye `Chatterbox` en la etiqueta del punto de conexión, el nombre del modelo o la URL. TomoriBot aplica su manejo de etiquetas de Chatterbox y las opciones de `/generate voice-message` únicamente cuando el nombre está presente.
 
-Ejecuta `/providers`, elige `+ Agregar nuevo punto de conexión personalizado` y usa la compatibilidad de API de voz:
+Ejecuta `/providers`, elige `+ Agregar nuevo punto de conexión personalizado` e ingresa:
 
 - Compatibilidad de API: `tts-clone`
 - `endpoint_url`: `http://127.0.0.1:8011`
 
-Tras guardar la conexión, selecciónala y elige `+ Agregar nuevo modelo de voz` en el menú desplegable de modelos. Elige `Clon de voz` como `Modo de fuente de voz` y `Etiquetas entre corchetes` como `Estilo de marcado del guion` para que las etiquetas de entonación se conserven al enviar.
-
-Usa `/providers` para el registro del punto de conexión y la configuración del modelo. Luego abre `/config` > Modelos > Cambiar modelos para seleccionar y activar el punto de conexión registrado.
+Tras guardar, selecciona la conexión y elige `+ Agregar nuevo modelo de Voz`. Define `Modo de fuente de voz` en `Clon de voz` y `Estilo de marcado del guion` en `Etiquetas entre corchetes` para conservar las etiquetas de entonación. Luego selecciónalo en `/config` > Modelos > Cambiar modelos.
 
 ## Configurar una voz de persona
 
-1. Prepara un clip de voz limpio de 10 segundos con un solo hablante y sin música de fondo.
+1. Prepara un clip limpio de un solo hablante sin música de fondo. Debe durar más de 5 segundos; alrededor de 10 es lo ideal, porque los clips más largos solo se usan en parte.
 2. Abre `/config` en Modelos > Parámetros y voces TTS y sube el clip.
 3. Abre `/config` en Persona > Voz, y elige la persona y la muestra de voz.
 
-Chatterbox requiere más de 5 segundos de audio. Procura que dure 10 segundos; el modelo utiliza una porción limitada de los clips más largos para el acondicionamiento.
-
 ## Sintonización opcional
 
-En `/config` > Modelos > Parámetros y voces TTS, ajusta `cfg_weight` y `exaggeration` para el modelo estándar. Ambos tienen un valor predeterminado de `0.5`; valores más altos siguen la referencia con mayor precisión y aumentan la expresividad, respectivamente.
+Para el modelo Estándar, ajusta esto en `/config` > Modelos > Parámetros y voces TTS:
+
+| Ajuste | Predeterminado | Valores más altos |
+|---|---|---|
+| `cfg_weight` | `0.5` | Siguen la referencia con mayor precisión |
+| `exaggeration` | `0.5` | Suenan más expresivos |
 
 Las etiquetas de eventos admitidas para Turbo/Nano son `[clear throat]`, `[sigh]`, `[shush]`, `[cough]`, `[groan]`, `[sniff]`, `[gasp]`, `[chuckle]` y `[laugh]`. Los descriptores no admitidos, como `[excited]`, `[whisper]` o `[smiles]`, se eliminan en lugar de enviarse a TTS.

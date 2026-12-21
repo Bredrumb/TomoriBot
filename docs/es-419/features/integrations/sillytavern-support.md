@@ -13,18 +13,26 @@ TomoriBot puede importar recursos desde [SillyTavern](https://github.com/SillyTa
 
 ## Importación de tarjetas de personaje
 
-Trae un personaje SillyTavern existente a Discord con `/persona import`. Acepta:
+Trae un personaje de SillyTavern existente a Discord con `/persona import`, que convierte la tarjeta
+automáticamente. Para crear en su lugar una nueva persona inspirada en el personaje, pasa la tarjeta a
+`/persona generate`.
 
-- **Tarjetas PNG** con metadatos `chara` o `char` integrados.
-- Tarjetas **JSON estilo v2** con propiedades de nivel raíz (`name`, `description`, `first_mes`).
-- Tarjetas **v3 JSON** (`spec: "chara_card_v3"` con un objeto `data` anidado).
-- **Archivos `.charx`** (paquetes de Character Card V3).
+| Formato | Se reconoce por |
+|---|---|
+| Tarjeta PNG | Metadatos `chara` o `char` integrados |
+| JSON estilo v2 | `name`, `description`, `first_mes` en el nivel raíz |
+| JSON v3 | `spec: "chara_card_v3"` con un objeto `data` anidado |
+| `.charx` (paquete de Character Card V3) | Un ZIP con `card.json`. Se omiten los iconos, sprites, audio y video incluidos; agrega un avatar en `/config` > `Persona` > `Identidad y personalidad` y sprites en `/config` > `Persona` > `Sprites` |
 
-Un archivo `.charx` es un archivo ZIP que contiene una definición de `card.json`. TomoriBot importa el texto de caracteres de `card.json` y omite los archivos de activos incluidos (iconos, sprites, audio, video). Puedes configurar un avatar en `/config` > `Persona` > `Identidad y personalidad` y agregar sprites en `/config` > `Persona` > Sprites.
+| Campo importado | Límite predeterminado |
+|---|---|
+| Cada campo de texto | 5000 caracteres |
+| Atributos | 200 |
+| Diálogos de ejemplo | 100 por lado |
+| Palabras de activación | 100 |
 
-Si un archivo cargado es una tarjeta SillyTavern válida sin metadatos TomoriBot, la importación lo convierte automáticamente. También puedes pasar una tarjeta a `/persona generate` para crear una nueva personalidad inspirada en el personaje.
-
-Las importaciones se validan antes de guardar (límites predeterminados: 5000 caracteres por campo de texto, 200 atributos, 100 diálogos de muestra por lado, 100 palabras de activación). Para conocer la mecánica de conversión y mapeo de campos, consulte la [arquitectura de soporte de tarjeta](/en/architecture/integrations/sillytavern/card-support/).
+Para el mapeo de campos y la conversión, consulta la
+[arquitectura de soporte de tarjetas](/architecture/integrations/sillytavern/card-support/).
 
 :::tip
 El Character Book de una tarjeta se convierte en el [lorebook](/features/knowledge/memory/lorebooks/) de esa persona. Las entradas desactivadas permanecen desactivadas. Reimportar la tarjeta reemplaza todo el lorebook de la persona, incluidas las entradas que hayas agregado tú.
@@ -32,17 +40,25 @@ El Character Book de una tarjeta se convierte en el [lorebook](/features/knowled
 
 ## Exportación de tarjetas de personaje
 
-Usa `/persona export` con `output_format` establecido en `PNG compatible con SillyTavern` para llevar una persona
-a SillyTavern. La tarjeta incluye el avatar, la personalidad, los diálogos de ejemplo, el prompt de la persona
-y el lorebook de la persona. No tiene saludo inicial; agrega uno en SillyTavern antes de iniciar un chat.
+Usa `/persona export` y elige un `output_format`:
 
-Se excluyen los ajustes específicos de TomoriBot, como activaciones, intervenciones, ajustes de voz y límites de canal del lorebook.
-Elige `Tarjeta de TomoriBot` o `JSON sin procesar` para conservar los ajustes de persona de TomoriBot. `Paquete de TomoriBot` también incluye sprites y multimedia de referencia de personaje, además de cualquier audio de referencia de voz asignado. Este ZIP es un formato de TomoriBot; usa el `PNG compatible con SillyTavern` para SillyTavern.
+| Formato | Se abre en | Incluye |
+|---|---|---|
+| `PNG compatible con SillyTavern` | SillyTavern | Avatar, personalidad, diálogos de ejemplo, prompt de la persona y lorebook de la persona. Sin activaciones, intervenciones, ajustes de voz ni límites de canal del lorebook |
+| `Tarjeta de TomoriBot`, `JSON sin procesar` | TomoriBot | Todos los ajustes de persona de TomoriBot |
+| `Paquete de TomoriBot` (ZIP) | TomoriBot | Ajustes de persona más sprites, multimedia de referencia de personaje y audio de referencia de voz asignado |
+
+La tarjeta de SillyTavern no tiene saludo inicial, así que agrega uno en SillyTavern antes de iniciar
+un chat.
 
 ## Preajustes de prompt
 <!-- anchor: prompt-presets -->
 
 Un preajuste del Prompt Manager de SillyTavern controla el orden y el diseño del prompt enviado al modelo. Abre `/config` > `Plugins` > `Preajustes de SillyTavern` para importar preajustes, alternar nodos individuales, cambiar preajustes activos o restaurar el formato predeterminado.
+
+:::tip
+Importar un preajuste con un nombre que ya existe reemplaza ese preajuste, incluidos los nodos que habías activado o desactivado, y activa el nuevo. Dale a cada variante un nombre distinto si quieres conservar ambas.
+:::
 
 ### Qué controla un preajuste
 
@@ -55,24 +71,26 @@ Un preajuste del Prompt Manager de SillyTavern controla el orden y el diseño de
 
 Un preajuste estructura el diseño del prompt; no reemplaza las fuentes de texto que lo completan:
 
-- Instrucciones del sistema y campos de persona: `/config` > `Comportamiento` > `Comportamiento general`, `/config` > `Persona` > Avanzado y `/config` > `Persona` > `Identidad y personalidad`.
-- Historial de chat en vivo y contexto del documento recuperado.
+- Instrucciones del sistema y campos de persona: `/config` > `Comportamiento` > `Comportamiento general`, `/config` > `Persona` > `Avanzado` y `/config` > `Persona` > `Identidad y personalidad`.
+- Historial de chat en vivo, contexto del documento recuperado y entradas de lorebook activadas.
 - Contexto automático: memorias del servidor, datos de emojis y stickers, listas de participantes y memorias a corto plazo.
 
 ### Cómo se mapean los bloques nativos
 
-Los bloques nativos se asignan directamente a los componentes del mensaje TomoriBot:
-
-- `main`: el indicador del sistema activo (`/config` > `Comportamiento` > `Comportamiento general`, o el respaldo predeterminado)
-- `charDescription`: `/config` > `Persona` > Avanzado
-- `charPersonality`: `/config` > `Persona` > `Identidad y personalidad`
-- `dialogueExamples`: `/config` > `Persona` > `Identidad y personalidad`
-- `chatHistory`: historial de mensajes del canal en vivo
-- `worldInfoBefore` y `worldInfoAfter`: contexto del documento recuperado (no libros de historia de SillyTavern)
+| Bloque nativo | Se completa desde |
+|---|---|
+| `main` | La excepción de prompt del canal, cuando está configurada |
+| `charDescription` | `/config` > `Persona` > `Avanzado` |
+| `charPersonality`, `dialogueExamples` | `/config` > `Persona` > `Identidad y personalidad` |
+| `chatHistory` | Historial de mensajes del canal en vivo |
+| `worldInfoBefore`, `worldInfoAfter` | Entradas del lorebook para esa ubicación y, después, el contexto del documento recuperado |
 
 ### Regla del prompt del sistema
 
-Cuando un preajuste importado está activo, este controla por completo el prompt del sistema. El prompt integrado de TomoriBot y cualquier prompt personalizado de `/config` > `Comportamiento` > `Comportamiento general` no se envían, y los botones del prompt del sistema allí quedan bloqueados. Tu prompt personalizado se conserva y vuelve a aplicarse cuando desactivas el preajuste en `/config` > `Plugins` > `Preajustes de SillyTavern`.
+Un preajuste importado activo controla por completo el prompt del sistema. El prompt integrado de
+TomoriBot y tu prompt personalizado de `/config` > `Comportamiento` > `Comportamiento general` no se
+envían, y los botones del prompt del sistema allí quedan bloqueados. Tu prompt personalizado vuelve
+cuando desactivas el preajuste.
 
 ### Macros de preajuste
 <!-- anchor: preset-macros -->
@@ -88,9 +106,9 @@ instrucciones según un valor, como si la persona tiene una descripción.
 
 ### Notas de compatibilidad
 
-- Los nodos deshabilitados en `prompt_order` permanecen inactivos hasta que se habilitan en `/config` > `Plugins` > SillyTavern Presets. Los nodos vacíos y de solo comentarios nunca se envían.
+- Los nodos deshabilitados en `prompt_order` permanecen inactivos hasta que se habilitan en `/config` > `Plugins` > `Preajustes de SillyTavern`. Los nodos vacíos y de solo comentarios nunca se envían.
 - El orden de los marcadores es literal: colocar `chatHistory` delante de `dialogueExamples` coloca el historial de chat primero. Los marcadores de world info posicionan el lore de Always On; el lore activado, los documentos recuperados, la presencia y el reloj permanecen cerca de los cuatro turnos de diálogo más recientes. La memoria a corto plazo reciente o entre canales también permanece cerca de esos mensajes, o más cerca si está configurado.
 - Las inyecciones posteriores al historial se fusionan con el historial de conversaciones existente en lugar de enviarse como mensajes independientes.
-- No se admiten el posprocesamiento de expresiones regulares, los parámetros de muestreo predefinidos (temperatura, top-p) ni los ajustes preestablecidos en capas. Los ajustes preestablecidos de finalización de texto heredados se importan con bloques solo ST eliminados.
+- No se admiten el posprocesamiento de expresiones regulares, los parámetros de muestreo definidos en el preajuste (temperatura, top-p) ni los preajustes en capas. Los preajustes de finalización de texto heredados se importan con los bloques exclusivos de ST eliminados.
 
-En `/help`, elige `Plugins`, luego `Preajustes de SillyTavern`, para ver la guía en Discord. Para el procesamiento interno de preajustes, consulta la [arquitectura del sistema de preajustes](/en/architecture/integrations/sillytavern/preset-system/).
+En `/help`, elige `Plugins`, luego `Preajustes de SillyTavern`, para ver la guía en Discord. Para el procesamiento interno de preajustes, consulta la [arquitectura del sistema de preajustes](/architecture/integrations/sillytavern/preset-system/).

@@ -14,11 +14,11 @@ Phiên âm tệp âm thanh và đầu vào micro bằng engine chuyển giọng 
 ## Engine có sẵn
 
 <CardGrid>
-  <LinkCard title="WhisperX" href="/vi/self-hosting/local-endpoints/speech-to-text/whisperx/"
+  <LinkCard title="WhisperX" href="/self-hosting/local-endpoints/speech-to-text/whisperx/"
     description="Phiên âm cục bộ thân thiện với người mới bắt đầu bằng cách sử dụng máy chủ WhisperX tham chiếu trong servers/stt." />
-  <LinkCard title="whisper.cpp" href="/vi/self-hosting/local-endpoints/speech-to-text/whispercpp/"
+  <LinkCard title="whisper.cpp" href="/self-hosting/local-endpoints/speech-to-text/whispercpp/"
     description="Sử dụng máy chủ HTTP whisper.cpp nhẹ khi nó hiển thị endpoint phiên âm tương thích với OpenAI." />
-  <LinkCard title="KoboldCPP" href="/vi/self-hosting/local-endpoints/speech-to-text/koboldcpp/"
+  <LinkCard title="KoboldCPP" href="/self-hosting/local-endpoints/speech-to-text/koboldcpp/"
     description="Dùng STT dựa trên Whisper của KoboldCPP khi bản dựng của bạn cung cấp phiên âm tương thích OpenAI." />
   <LinkCard title="Cohere Transcribe" href="/self-hosting/local-endpoints/speech-to-text/cohere-transcribe/"
     description="Phiên âm nhanh 14 ngôn ngữ với Cohere Transcribe 2 Nano, chạy bằng vLLM trên GPU NVIDIA." />
@@ -29,9 +29,11 @@ Phiên âm tệp âm thanh và đầu vào micro bằng engine chuyển giọng 
 1. Khởi động một máy chủ STT từ hướng dẫn công cụ ở trên.
 2. Trong `/providers`, chọn `+ Thêm endpoint tùy chỉnh mới` và chọn `openai-compatible-transcription` (Phiên âm tương thích OpenAI).
 3. Chọn endpoint đã lưu và sử dụng model thả xuống của nó để thêm mã model được máy chủ báo cáo.
-4. Mở `/config` > `Model` > `Chuyển đổi model` để chọn và kích hoạt endpoint đã đăng ký.
+4. Mở `/config` > `Model` > `Chuyển đổi model` và chọn endpoint đã đăng ký trong mục `Chuyển giọng nói thành văn bản`.
 
-Việc chọn model phiên âm độc lập với `TTS (Thiết kế giọng đọc)` và `TTS (Sao chép giọng đọc)`. Chọn model hỗ trợ ngôn ngữ bạn định nói. Nếu endpoint có gợi ý ngôn ngữ, TomoriBot gửi gợi ý cùng âm thanh; kiểm tra hướng dẫn engine để biết hỗ trợ.
+Với máy chủ Parakeet Shadow, chọn `parakeet-transcription` ở bước 2 và đăng ký URL gốc của máy chủ.
+
+Việc chọn model phiên âm độc lập với `TTS (Thiết kế giọng đọc)` và `TTS (Sao chép giọng đọc)`. Chọn model hỗ trợ ngôn ngữ bạn định nói. Với máy chủ tương thích OpenAI, bạn có thể đặt `Gợi ý ngôn ngữ` khi thêm model: mã hai chữ cái như `ja` hoặc `en`, hoặc để trống để tự động nhận diện. TomoriBot gửi gợi ý này cùng âm thanh. Kiểm tra hướng dẫn engine để biết hỗ trợ.
 
 ## Luồng bản chép lời
 

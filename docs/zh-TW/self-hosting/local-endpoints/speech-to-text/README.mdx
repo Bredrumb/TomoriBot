@@ -14,11 +14,11 @@ import { CardGrid, LinkCard } from "@astrojs/starlight/components";
 ## 可用引擎
 
 <CardGrid>
-  <LinkCard title="WhisperX" href="/zh-TW/self-hosting/local-endpoints/speech-to-text/whisperx/"
+  <LinkCard title="WhisperX" href="/self-hosting/local-endpoints/speech-to-text/whisperx/"
     description="使用servers/stt下的參考WhisperX伺服器進行初學者友善的本地轉錄。" />
-  <LinkCard title="whisper.cpp" href="/zh-TW/self-hosting/local-endpoints/speech-to-text/whispercpp/"
+  <LinkCard title="whisper.cpp" href="/self-hosting/local-endpoints/speech-to-text/whispercpp/"
     description="當公開OpenAI相容的轉錄端點時，使用輕量級的whisper.cpp HTTP伺服器。" />
-  <LinkCard title="KoboldCPP" href="/zh-TW/self-hosting/local-endpoints/speech-to-text/koboldcpp/"
+  <LinkCard title="KoboldCPP" href="/self-hosting/local-endpoints/speech-to-text/koboldcpp/"
     description="當你的建置公開與OpenAI相容的音訊轉錄時，請使用基於Whisper的KoboldCPP STT。" />
   <LinkCard title="Cohere Transcribe" href="/self-hosting/local-endpoints/speech-to-text/cohere-transcribe/"
     description="以Cohere Transcribe 2 Nano快速轉錄14種語言，在NVIDIA GPU上由vLLM提供服務。" />
@@ -31,7 +31,9 @@ import { CardGrid, LinkCard } from "@astrojs/starlight/components";
 3. 選擇已儲存的端點並使用其模型下拉清單新增伺服器報告的模型代碼。
 4. 開啟`/config` > `模型` > `切換模型`，在`語音轉文字`選擇已註冊的端點。
 
-轉錄模型的選擇獨立於`TTS（語音設計）`及`TTS（語音複製）`。請選擇支援你所說語言的模型。端點若設定語言提示，TomoriBot會隨音訊一併傳送；支援情況請查看引擎指南。
+若使用Parakeet Shadow伺服器，請在步驟2選擇`parakeet-transcription`，並註冊伺服器的根網址。
+
+轉錄模型的選擇獨立於`TTS（語音設計）`及`TTS（語音複製）`。請選擇支援你所說語言的模型。使用OpenAI相容伺服器時，可以在新增模型時設定`語言提示`：填入`ja`或`en`等兩個字母的語言代碼，或留空以自動偵測。TomoriBot會隨音訊一併傳送；支援情況請查看引擎指南。
 
 ## 轉錄流程
 

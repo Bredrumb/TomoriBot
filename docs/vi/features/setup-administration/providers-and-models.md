@@ -56,7 +56,7 @@ Brave Search tách biệt với nhà cung cấp AI của bạn và nâng cao kh�
 
 Dùng `/providers` để quản lý thông tin xác thực máy chủ, danh mục model và đăng ký endpoint. Dùng `/config` > `Model` > `Chuyển đổi model` để đặt mặc định của máy chủ. Cả hai lệnh đều yêu cầu quyền quản lý máy chủ.
 
-Các thành viên cá nhân quản lý thông tin xác thực và danh mục của riêng họ bằng `/personal providers`, sau đó chọn các mẫu cá nhân trong `/personal config`. Cài đặt cá nhân tuân theo họ trên mọi máy chủ nơi họ sử dụng TomoriBot. Xem [Cá nhân hóa](/vi/features/knowledge/personalization/#your-own-providers) để biết thiết lập của người dùng.
+Các thành viên cá nhân quản lý thông tin xác thực và danh mục của riêng họ bằng `/personal providers`, sau đó chọn các mẫu cá nhân trong `/personal config`. Cài đặt cá nhân tuân theo họ trên mọi máy chủ nơi họ sử dụng TomoriBot. Xem [Cá nhân hóa](/features/knowledge/personalization/#your-own-providers) để biết thiết lập của người dùng.
 
 Cấu hình OpenRouter mới sử dụng DeepSeek Flash Latest cho trò chuyện và Gemini 3.1 Flash Lite làm phương án dự phòng thị giác. Cả hai đều dùng tín dụng OpenRouter. Việc thay thế API key sẽ giữ nguyên lựa chọn thị giác của bạn, bao gồm cả `- No Model`.
 
@@ -66,7 +66,7 @@ Hầu hết tính năng chỉ dùng một model tại một thời điểm. Đ�
 
 - **Văn bản**: model trò chuyện chính.
 - **Thị giác**: đọc hình ảnh khi model trò chuyện không thể đọc được.
-- **Embedding**: hỗ trợ [cơ sở kiến thức tài liệu](/vi/features/knowledge/memory/documents/).
+- **Embedding**: hỗ trợ [cơ sở kiến thức tài liệu](/features/knowledge/memory/documents/).
 - **Quyết định**: một [model quyết định](#decision-models) đã đăng ký. [Natural Nudges](/features/chatting-personality/natural-nudges/#active-nudges) sử dụng nó để quyết định thời điểm tham gia cuộc trò chuyện.
 - **Video**: tạo video.
 - **TTS (Thiết kế giọng đọc)**: nói bằng mô tả giọng đọc đã lưu.
@@ -115,7 +115,7 @@ Mở đăng ký Quyết định đã lưu để chỉnh sửa. Các chỉnh sử
 Endpoint tùy chỉnh cho phép bạn đăng ký các dịch vụ self-hosting hoặc hỗ trợ proxy (Ollama, LM Studio, LiteLLM, vLLM, ComfyUI, TTS/STT cục bộ) dưới dạng gói nhà cung cấp được gắn nhãn.
 
 - **Phạm vi máy chủ**: mở `/providers` để đăng ký và chỉnh sửa các endpoint máy chủ.
-- **Phạm vi cá nhân**: mở `/personal providers` để xem danh mục mẫu cá nhân (xem [Cá nhân hóa](/vi/features/knowledge/personalization/#your-own-providers)). Endpoint lời nói cá nhân không được chọn từ `/personal config`.
+- **Phạm vi cá nhân**: mở `/personal providers` để xem danh mục mẫu cá nhân (xem [Cá nhân hóa](/features/knowledge/personalization/#your-own-providers)). Endpoint lời nói cá nhân không được chọn từ `/personal config`.
 
 Nhãn là tên menu giao diện người dùng và nhóm các khả năng trong một gói khi chúng chia sẻ một URL endpoint. Nó không bao giờ được gửi đến dịch vụ từ xa. Khả năng được phân phát từ các URL khác nhau cần có nhãn riêng biệt.
 
@@ -140,9 +140,9 @@ Các cài đặt **Tương thích Chat Completion** vẫn được lưu giữ tr
 
 Để biết hướng dẫn đầy đủ về cách chạy máy chủ cục bộ, hãy xem:
 
-- [Thiết lập: LLM cục bộ](/vi/self-hosting/local-endpoints/setup-local-llm/): Ollama, KoboldCPP, LM Studio, vLLM, LiteLLM.
-- [Thiết lập: ComfyUI](/vi/self-hosting/local-endpoints/setup-comfyui/): tạo hình ảnh và video cục bộ.
-- [Thiết lập: ChatMock](/vi/self-hosting/local-endpoints/proxies-and-remote-access/setup-chatmock/): Tài khoản ChatGPT hoặc Codex CLI.
+- [Thiết lập: LLM cục bộ](/self-hosting/local-endpoints/setup-local-llm/): Ollama, KoboldCPP, LM Studio, vLLM, LiteLLM.
+- [Thiết lập: ComfyUI](/self-hosting/local-endpoints/setup-comfyui/): tạo hình ảnh và video cục bộ.
+- [Thiết lập: ChatMock](/self-hosting/local-endpoints/proxies-and-remote-access/setup-chatmock/): Tài khoản ChatGPT hoặc Codex CLI.
 
 Đặt nhãn endpoint dễ nhận biết trong menu và báo cáo cuộc gọi thoại. Ví dụ, đặt nhãn máy chủ WhisperX là `whisperx`, chọn phiên âm tương thích OpenAI và nhập model máy chủ cung cấp, chẳng hạn `large-v3-turbo`. Một kết nối có thể nhóm các model dùng chung URL endpoint. Endpoint giọng nói và phiên âm tùy chỉnh chỉ dành cho máy chủ.
 
@@ -164,7 +164,7 @@ Nếu bạn không có phần cứng để lưu trữ các model của riêng m�
 | Z.ai | ✅ | ✅ | ✅ | - | Model miễn phí; 🟡 ToS = chỉ dùng cho lập trình và tác nhân |
 | Z.ai Coding | ✅ | ✅ | - | - | Gói đăng ký |
 | Google Vertex AI | ✅ | ✅ | ✅ | ✅ | Bao gồm phiên bản Express 'miễn phí' |
-| Codex CLI (thông qua ChatMock) | ✅ | ✅ | ✅ | - | [Thiết lập](/vi/self-hosting/local-endpoints/proxies-and-remote-access/setup-chatmock/) |
+| Codex CLI (thông qua ChatMock) | ✅ | ✅ | ✅ | - | [Thiết lập](/self-hosting/local-endpoints/proxies-and-remote-access/setup-chatmock/) |
 
 ### Tạo hình ảnh
 
@@ -191,6 +191,7 @@ Khi bật `Hình ảnh tham chiếu`, định dạng Images API gửi hình ản
 | Z.ai | ✅ | ✅ | Thăm dò kết quả không đồng bộ |
 
 ### Giọng nói và âm thanh
+<!-- anchor: voice-and-audio -->
 
 | Nhà cung cấp | Chuyển văn bản thành giọng nói | Chuyển giọng nói thành văn bản |
 |---|---|---|
@@ -208,4 +209,34 @@ Seed Audio 1.0 là model mặc định cho chế độ Thiết kế giọng đ�
 
 Các model tích hợp sẵn dùng định dạng kịch bản riêng và yêu cầu đúng chế độ ghi trong bảng.
 
-Công cụ giọng nói cục bộ được đề cập trong [Tự lưu trữ](/vi/self-hosting/). Để biết tính năng tìm kiếm trên web và đọc URL tích hợp, hãy xem [Công cụ & tiện ích mở rộng](/features/capabilities/tools-and-extensions/web-search/).
+#### ElevenLabs
+<!-- anchor: elevenlabs -->
+
+ElevenLabs cung cấp giọng đọc trên đám mây và phiên âm. Thêm khóa trong `/providers` sẽ chọn
+`eleven_v4` cho Sao chép giọng đọc, và `scribe_v3` cho Chuyển giọng nói thành văn bản khi chưa có model nào khác phiên âm.
+
+| Model | Công dụng |
+|---|---|
+| `eleven_v4` | Mặc định, thể hiện chỉ dẫn trong ngoặc như `[whispers]` |
+| `eleven_v4_turbo` | Nhanh hơn và dùng một nửa số credit mỗi ký tự |
+| `eleven_v3` | Thể hiện chỉ dẫn trong ngoặc |
+| `eleven_multilingual_v2` | Cho giọng được tinh chỉnh trước v3. Xóa chỉ dẫn trong ngoặc trước khi đọc |
+
+| Để | Làm như sau |
+|---|---|
+| Cho persona dùng giọng ElevenLabs | Gán giọng trong `/config` > `Persona` > `Giọng nói` |
+| Sao chép một mẫu giọng đã lưu | Gán mẫu từ thư viện giọng và chọn ElevenLabs cho Sao chép giọng đọc |
+| Nhập một Instant Voice Clone có sẵn | Chọn một model Sao chép giọng đọc của ElevenLabs, rồi mở `/config` > `Model` > `Tham số & Giọng đọc TTS` > `Nhập từ ElevenLabs` |
+| Dùng tài khoản của riêng bạn | Thêm khóa trong `/personal providers` và chọn model trong `/personal config` |
+| Dừng yêu cầu trên tài khoản máy chủ | Xóa khóa trong `/providers` |
+
+Khi sao chép một mẫu, yêu cầu đầu tiên sẽ tạo một giọng trên tài khoản có khóa đang được dùng. Việc này cần
+Instant Voice Cloning và một vị trí giọng trống. Các persona dùng chung mẫu sẽ dùng lại giọng sao chép đó, và
+chủ tài khoản có thể tải clip từ ElevenLabs. Việc nhập cần một giọng sao chép thuộc tài khoản ElevenLabs của
+máy chủ và ghép các clip của nó thành một mẫu thư viện mà các model Sao chép giọng đọc khác cũng dùng được.
+
+Giọng persona thuộc tài khoản khác dùng khóa máy chủ khi bật dự phòng máy chủ. Sau khi bạn chuyển sang
+model Sao chép giọng đọc khác, persona vẫn giữ giọng ElevenLabs nếu model mới không đọc được mẫu hoặc mô tả
+của persona.
+
+Công cụ giọng nói cục bộ được đề cập trong [Tự lưu trữ](/self-hosting/). Để biết tính năng tìm kiếm trên web và đọc URL tích hợp, hãy xem [Công cụ & tiện ích mở rộng](/features/capabilities/tools-and-extensions/web-search/).

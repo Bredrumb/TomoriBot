@@ -25,7 +25,7 @@ export default {
       review_history: "Conversa recente",
       review_context: "Memórias e outros contextos",
       review_tools: "Chamadas de ferramentas",
-      models_title: "Alternar Modelos",
+      models_title: "Trocar Modelos",
       models_description: "Escolha quem revisa meus rascunhos.",
       reviewer_button: "Escolher Modelo Revisor",
       reviewer_label: "Revisor",

@@ -56,7 +56,7 @@ Brave Search與你的AI供應商分開，並透過圖像、影片和新聞結果
 
 使用`/providers`管理伺服器憑證、模型目錄和端點註冊。使用`/config` > `模型` > `切換模型`來設定伺服器預設值。這兩個指令都需要伺服器管理權限。
 
-個人成員使用`/personal providers`管理自己的憑證和目錄，然後在`/personal config`中選擇個人模型。個人設定遵循他們使用TomoriBot的每台伺服器。使用者設定請參考[個人化](/zh-TW/features/knowledge/personalization/#your-own-providers)。
+個人成員使用`/personal providers`管理自己的憑證和目錄，然後在`/personal config`中選擇個人模型。個人設定遵循他們使用TomoriBot的每台伺服器。使用者設定請參考[個人化](/features/knowledge/personalization/#your-own-providers)。
 
 新的 OpenRouter 設定使用 DeepSeek Flash Latest 進行聊天，並以 Gemini 3.1 Flash Lite 作為視覺備用模型。兩者皆消耗 OpenRouter 額度。更換金鑰時會保留你的視覺模型選用，包含 `- No Model`。
 
@@ -66,7 +66,7 @@ Brave Search與你的AI供應商分開，並透過圖像、影片和新聞結果
 
 - **文字**：主要聊天模型。
 - **視覺**：當聊天模型無法讀取影像時。
-- **嵌入**：為[文件知識庫](/zh-TW/features/knowledge/memory/documents/)提供支援。
+- **嵌入**：為[文件知識庫](/features/knowledge/memory/documents/)提供支援。
 - **判定**：已註冊的[判定模型](#decision-models)。[Natural Nudges](/features/chatting-personality/natural-nudges/#active-nudges)使用它來決定何時加入對話。
 - **影片**：影片產生。
 - **TTS（語音設計）**：使用已儲存的語音描述發聲。
@@ -111,7 +111,7 @@ OpenRouter 是受支援的原生供應商。儲存其金鑰，開啟其模型下
 自訂端點可讓你將自架或代理支援的服務（Ollama、LM Studio、LiteLLM、vLLM、ComfyUI、本機TTS/STT）註冊為標記的供應商捆綁包。
 
 - **伺服器範圍**：開啟`/providers`註冊和編輯伺服器端點。
-- **個人範圍**：開啟`/personal providers`以取得個人模型目錄（請參閱[個人化](/zh-TW/features/knowledge/personalization/#your-own-providers)）。自訂語音與轉錄端點僅限伺服器使用。
+- **個人範圍**：開啟`/personal providers`以取得個人模型目錄（請參閱[個人化](/features/knowledge/personalization/#your-own-providers)）。自訂語音與轉錄端點僅限伺服器使用。
 
 標籤是面向使用者的選單名稱，當它們共用一個端點URL時，會將功能分組到一個捆綁包中。它永遠不會發送到遠端服務。從不同URL提供的功能需要不同的標籤。
 
@@ -136,9 +136,9 @@ OpenCode Go (`https://opencode.ai/zen/go/v1`) 和OpenCode Zen (`https://opencode
 
 有關運行本機伺服器的完整演練，請參閱：
 
-- [設定：本機LLM](/zh-TW/self-hosting/local-endpoints/setup-local-llm/)：Ollama、KoboldCPP、LM Studio、vLLM、LiteLLM。
-- [Setup: ComfyUI](/zh-TW/self-hosting/local-endpoints/setup-comfyui/)：本機影像與影片產生。
-- [設定：ChatMock](/zh-TW/self-hosting/local-endpoints/proxies-and-remote-access/setup-chatmock/)：ChatGPT帳戶或Codex CLI。
+- [設定：本機LLM](/self-hosting/local-endpoints/setup-local-llm/)：Ollama、KoboldCPP、LM Studio、vLLM、LiteLLM。
+- [Setup: ComfyUI](/self-hosting/local-endpoints/setup-comfyui/)：本機影像與影片產生。
+- [設定：ChatMock](/self-hosting/local-endpoints/proxies-and-remote-access/setup-chatmock/)：ChatGPT帳戶或Codex CLI。
 
 ## 支援的供應商
 <!-- anchor: supported-providers -->
@@ -158,7 +158,7 @@ OpenCode Go (`https://opencode.ai/zen/go/v1`) 和OpenCode Zen (`https://opencode
 | Z.ai | ✅ | ✅ | ✅ | - | 免費模型； 🟡 ToS = 僅限編碼和代理使用 |
 | Z.ai Coding | ✅ | ✅ | - | - | 訂閱方案 |
 | Google Vertex AI | ✅ | ✅ | ✅ | ✅ | 包括「免費」Express版本 |
-| Codex CLI（透過ChatMock） | ✅ | ✅ | ✅ | - | [設定](/zh-TW/self-hosting/local-endpoints/proxies-and-remote-access/setup-chatmock/) |
+| Codex CLI（透過ChatMock） | ✅ | ✅ | ✅ | - | [設定](/self-hosting/local-endpoints/proxies-and-remote-access/setup-chatmock/) |
 
 ### 圖片生成
 
@@ -185,6 +185,7 @@ OpenCode Go (`https://opencode.ai/zen/go/v1`) 和OpenCode Zen (`https://opencode
 | Z.ai | ✅ | ✅ | 非同步輪詢工作流程 |
 
 ### 語音與音訊
+<!-- anchor: voice-and-audio -->
 
 | 供應商 | 文字轉語音 | 語音轉文字 |
 |---|---|---|
@@ -202,6 +203,30 @@ OpenRouter的語音設計預設使用Seed Audio 1.0。若要新增其他模型�
 
 內建模型各有自己的腳本標記格式，且只能使用表中列出的模式。
 
-本機語音引擎包含在[自架](/zh-TW/self-hosting/) 中。內建的網路搜尋和URL讀取，請參閱[工具和擴充功能](/features/capabilities/tools-and-extensions/web-search/)。
+#### ElevenLabs
+<!-- anchor: elevenlabs -->
+
+ElevenLabs提供雲端語音和轉錄。在`/providers`新增它的金鑰，會為語音複製選擇`eleven_v4`；若沒有其他模型負責轉錄，也會為語音轉文字選擇`scribe_v3`。
+
+| 模型 | 用途 |
+|---|---|
+| `eleven_v4` | 預設模型，會演出`[whispers]`等方括號提示 |
+| `eleven_v4_turbo` | 速度較快，每個字元消耗一半點數 |
+| `eleven_v3` | 會演出方括號提示 |
+| `eleven_multilingual_v2` | 適合v3之前調整的語音。發聲前會移除方括號提示 |
+
+| 目的 | 做法 |
+|---|---|
+| 為人格設定ElevenLabs語音 | 在`/config` > `人格` > `語音`指派語音 |
+| 複製已儲存的語音樣本 | 從語音庫指派樣本，並為語音複製選擇ElevenLabs |
+| 匯入現有的Instant Voice Clone | 選擇ElevenLabs語音複製模型，再開啟`/config` > `模型` > `TTS 參數與語音` > `從 ElevenLabs 匯入` |
+| 使用你自己的帳號 | 在`/personal providers`新增金鑰，並在`/personal config`選擇模型 |
+| 停止透過伺服器帳號發送請求 | 在`/providers`移除金鑰 |
+
+複製樣本時，第一次請求會在所用金鑰的帳號中建立語音，需要Instant Voice Cloning和空的語音欄位。共用樣本的人格會重用同一個複製語音，帳號擁有者可以從ElevenLabs下載音訊。匯入的複製語音必須屬於工作區的ElevenLabs帳號，匯入時會把它的音訊合併為一個語音庫樣本，其他語音複製模型也能使用。
+
+開啟伺服器備援時，來自其他帳號的人格語音會使用伺服器金鑰。切換到其他語音複製模型後，若新模型無法使用人格的樣本或描述，人格仍會保留原本的ElevenLabs語音。
+
+本機語音引擎包含在[自架](/self-hosting/) 中。內建的網路搜尋和URL讀取，請參閱[工具和擴充功能](/features/capabilities/tools-and-extensions/web-search/)。
 
 為自訂端點取一個能在選單和語音報告中辨認的標籤。例如將WhisperX伺服器標為`whisperx`，選擇OpenAI相容轉錄，並輸入它提供的模型，例如`large-v3-turbo`。自訂語音及轉錄端點僅限伺服器使用。
