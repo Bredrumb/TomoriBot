@@ -1,0 +1,37 @@
+# yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
+
+name: "Deploy: IndexNow"
+
+# Cloudflare Pages deploys outside Actions and reports one check run per project. GitHub reads
+# check_run workflows from the default branch only, so this file lives on main.
+on:
+  check_run:
+    types: [completed]
+
+permissions:
+  contents: read
+
+jobs:
+  submit:
+    if: >-
+      github.event.check_run.app.slug == 'cloudflare-workers-and-pages' &&
+      github.event.check_run.conclusion == 'success' &&
+      github.event.check_run.check_suite.head_branch == 'release' &&
+      contains(fromJSON('["Cloudflare Pages: tomoribot", "Cloudflare Pages: tomoribot-landing"]'), github.event.check_run.name)
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout deployed commit
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          ref: ${{ github.event.check_run.head_sha }}
+          fetch-depth: 0
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+
+      # The check suite's before is the previous pushed tip, so commits pushed together diff as one deploy.
+      - name: Submit changed pages
+        env:
+          BEFORE: ${{ github.event.check_run.check_suite.before }}
+          HOST: "${{ github.event.check_run.name == 'Cloudflare Pages: tomoribot-landing' && 'tomoribot.app' || 'docs.tomoribot.app' }}"
+        run: bun run scripts/devtools/submitIndexNow.ts --host "$HOST" --since "$BEFORE"
