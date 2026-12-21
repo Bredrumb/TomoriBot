@@ -13,6 +13,7 @@ import { synthesizeVoiceMessage, type ResolvedVoiceSource } from "@/utils/speech
 import type { ElevenLabsSpeechTarget } from "@/utils/provider/speechEndpointResolver";
 import * as speechTargets from "@/utils/provider/speechEndpointResolver";
 import * as speechRepository from "@/utils/db/repositories/SpeechRepository";
+import { statRepository } from "@/utils/db/repositories/StatRepository";
 import * as speechStorage from "@/utils/storage/voiceSampleStorage";
 import * as openrouter from "@/providers/openrouter/openrouterSpeech";
 import { HostedSpeechError } from "@/utils/speech/hostedSpeech";
@@ -421,6 +422,20 @@ describe("stored sample fallback", () => {
       script: "Hello",
       designPrompt: routing.persona.speech_voice_design_prompt,
     });
+  });
+
+  it("counts only the attempt that produced speech, under the caller's surface", async () => {
+    const stats = spyOn(statRepository, "recordStat").mockImplementation(() => undefined);
+    for (const [spokenReply, surface] of [
+      [false, "text"],
+      [true, "voice_call"],
+    ] as const) {
+      stats.mockClear();
+      expect(await synthesizeVoiceMessage({ ...input, spokenReply })).toMatchObject({ success: true });
+      expect(stats.mock.calls.flatMap(([entry]) => (entry.metric === "speech_synthesized" ? [entry] : []))).toEqual([
+        { serverId: 1, userId: 2, metric: "speech_synthesized", metricKey: `${surface}:tts-clone` },
+      ]);
+    }
   });
 
   it("uses the description when the stored file is missing or unreadable", async () => {

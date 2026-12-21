@@ -19,7 +19,7 @@ TomoriBot的名称、头像、性格、说话风格与行为都保存在人格�
 ## 创建人格
 
 - `/persona create`：从头开始构建自定义人格。
-- `/persona generate`：让人工智能根据提示和图像生成人格（需要支持结构化输出的提供者）。你还可以提供现有的TomoriBot预设集集或SillyTavern角色卡（请参阅[SillyTavern支持](/zh-CN/features/integrations/sillytavern-support/)）。
+- `/persona generate`：让人工智能根据提示和图像生成人格（需要支持结构化输出的提供方）。你还可以提供现有的TomoriBot预设集或SillyTavern角色卡（请参阅[SillyTavern支持](/zh-CN/features/integrations/sillytavern-support/)）。
 - `/persona default`：切换到内置默认角色之一。
 - `/persona export`和`/persona import`：备份或共享人格文件。导入支持添加人格作为具有自己的触发器和webhook头像的副人格。
 - `/persona remove`：删除副人格。
@@ -103,4 +103,4 @@ TomoriBot的名称、头像、性格、说话风格与行为都保存在人格�
 
 ## 按频道指定人格
 
-要选择在特定渠道中回复你的人格而不更改服务器范围的设置，请使用Personal Spotlight； 参见[个性化](/zh-CN/features/knowledge/personalization/#personal-spotlight)。
+要选择在特定频道中回复你的人格而不更改服务器范围的设置，请使用个人聚焦； 参见[个性化](/zh-CN/features/knowledge/personalization/#personal-spotlight)。

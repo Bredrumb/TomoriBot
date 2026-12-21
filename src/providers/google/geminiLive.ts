@@ -12,7 +12,7 @@ import {
 } from "@/utils/provider/providerErrorMetrics";
 import { log } from "@/utils/misc/logger";
 
-const MODEL = "gemini-live-1";
+export const GEMINI_LIVE_MODEL = "gemini-live-1";
 const SOCKET_URL =
   "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent";
 const MAX_TOOL_CALLS_PER_INPUT = 100;
@@ -218,6 +218,7 @@ export async function openGeminiLive(
     outputTranscript(text: string): void;
     interrupt(): void;
     complete(endToolTurn: boolean): void;
+    turnUsage(usage: GeminiLiveUsage): void;
     diagnostics?: {
       setup(model: string, connectingAt: number, socketOpenAt: number): void;
       generationComplete(): void;
@@ -244,6 +245,12 @@ export async function openGeminiLive(
   const seen = new Set<string>();
   let callsSinceInput = 0;
   let toolQueue = Promise.resolve();
+  // Gemini does not document how often it sends usage, so each turn reports only its last update.
+  let turnUsage: GeminiLiveUsage | undefined;
+  function settleTurnUsage() {
+    if (turnUsage) events.turnUsage(turnUsage);
+    turnUsage = undefined;
+  }
   function cancelTools() {
     for (const controller of pending.values()) controller.abort();
     pending.clear();
@@ -258,6 +265,7 @@ export async function openGeminiLive(
     signal.removeEventListener("abort", abort);
     socket.close();
     ready.reject(new Error("Live session closed"));
+    settleTurnUsage();
     events.closed(issue);
   }
   const abort = () => close();
@@ -277,7 +285,7 @@ export async function openGeminiLive(
     socket.send(
       JSON.stringify({
         setup: {
-          model: `models/${MODEL}`,
+          model: `models/${GEMINI_LIVE_MODEL}`,
           systemInstruction: { parts: [{ text: instructions }] },
           ...(events.tools.length && { tools: events.tools }),
           generationConfig: {
@@ -311,7 +319,7 @@ export async function openGeminiLive(
       const msg = messageSchema.parse(JSON.parse(typeof data === "string" ? data : Buffer.from(data).toString()));
       if (msg.error) return fail(msg.error.message, msg.error.code);
       if (msg.setupComplete) {
-        events.diagnostics?.setup(MODEL, connectingAt, socketOpenAt);
+        events.diagnostics?.setup(GEMINI_LIVE_MODEL, connectingAt, socketOpenAt);
         clearTimeout(timeout);
         ready.resolve();
       }
@@ -321,7 +329,10 @@ export async function openGeminiLive(
           payer: credential.source,
           reportedTotalTokens: msg.usageMetadata.totalTokenCount,
         });
-      if (msg.usageMetadata) events.diagnostics?.usage(msg.usageMetadata);
+      if (msg.usageMetadata) {
+        events.diagnostics?.usage(msg.usageMetadata);
+        turnUsage = msg.usageMetadata;
+      }
       if (msg.goAway) events.diagnostics?.goAway(msg.goAway.timeLeft);
       for (const id of msg.toolCallCancellation?.ids ?? []) {
         pending.get(id)?.abort();
@@ -379,6 +390,7 @@ export async function openGeminiLive(
       if (content?.waitingForInput) events.diagnostics?.waitingForInput();
       if (content?.generationComplete) events.diagnostics?.generationComplete();
       if (content?.turnComplete) {
+        settleTurnUsage();
         events.complete(!content.interrupted && content.interactionStatus !== "IN_PROGRESS" && pending.size === 0);
         events.diagnostics?.turnComplete(content.interactionStatus);
       }

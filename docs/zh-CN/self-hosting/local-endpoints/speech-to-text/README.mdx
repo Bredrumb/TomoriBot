@@ -13,15 +13,17 @@ import { CardGrid, LinkCard } from "@astrojs/starlight/components";
 
 
 
-## 可用发动机
+## 可用引擎
 
 <CardGrid>
   <LinkCard title="WhisperX" href="/zh-CN/self-hosting/local-endpoints/speech-to-text/whisperx/"
     description="使用servers/stt下的参考WhisperX服务器进行初学者友好的本地转录。" />
-  <LinkCard title="耳语.cpp" href="/zh-CN/self-hosting/local-endpoints/speech-to-text/whispercpp/"
-    description="当公开OpenAI兼容的转录端点时，使用轻量级的tweet.cpp HTTP服务器。" />
+  <LinkCard title="whisper.cpp" href="/zh-CN/self-hosting/local-endpoints/speech-to-text/whispercpp/"
+    description="当公开OpenAI兼容的转录端点时，使用轻量级的whisper.cpp HTTP服务器。" />
   <LinkCard title="KoboldCPP" href="/zh-CN/self-hosting/local-endpoints/speech-to-text/koboldcpp/"
     description="当你的构建公开与OpenAI兼容的音频转录时，请使用基于Whisper的KoboldCPP STT。" />
+  <LinkCard title="Cohere Transcribe" href="/self-hosting/local-endpoints/speech-to-text/cohere-transcribe/"
+    description="使用Cohere Transcribe 2 Nano快速转写14种语言，在NVIDIA GPU上由vLLM提供服务。" />
 </CardGrid>
 
 ## 设置流程
@@ -29,7 +31,7 @@ import { CardGrid, LinkCard } from "@astrojs/starlight/components";
 1. 从上面的引擎指南启动一台STT服务器。
 2. 在`/providers`中，选择`+ 添加新自定义端点`（或`Add New Custom Endpoint`）并选择`openai-compatible-transcription`（OpenAI兼容转录）。
 3. 选择保存的端点并使用其模型下拉列表添加服务器报告的模型代码。
-4. 打开`/config` > `模型` > 切换型号选择并激活已注册的端点。
+4. 打开`/config` > `模型` > `切换模型`选择并激活已注册的端点。
 
 转写选择独立于`TTS（语音设计）`和`TTS（声音克隆）`。选择支持你所说语言的模型。如果端点配置了语言提示，TomoriBot会随音频发送该提示；支持情况请查阅引擎指南。
 

@@ -7,7 +7,7 @@ sidebar:
 Exporta, respalda, importa o elimina tus ajustes, recuerdos y personas con los comandos de barra de Discord. Para conocer las condiciones del servicio y la privacidad, consulta `/legal terms-of-service` y `/legal privacy-policy`.
 
 :::note
-Esta página cubre los controles de usuario en-Discord. En instancias autohospedadas, las copias de seguridad y restauraciones completas de la base de datos son operaciones del lado del host; consulte [Mantenimiento y copias de seguridad](/es-419/self-hosting/maintenance/).
+Esta página cubre los controles de usuario dentro de Discord. En instancias autohospedadas, las copias de seguridad y restauraciones completas de la base de datos son operaciones del lado del host; consulta [Mantenimiento y copias de seguridad](/es-419/self-hosting/maintenance/).
 :::
 
 ## Lo que ella almacena
@@ -79,7 +79,7 @@ sin omitir recursos. Si eso ocurre, asigna una muestra de voz más corta o usa u
 separado. Conserva el ZIP si la importación informa un fallo al restaurar la multimedia: es posible que los ajustes de la
 persona ya se hayan guardado, y si se importó un alter debes eliminarlo antes de reintentar.
 
-Los medios de expresión cargados se almacenan en el host del servidor y están fuera de estas exportaciones JSON. Los autohospedadores deben realizar copias de seguridad del almacenamiento de la base de datos y de los activos multimedia juntos; consulte [copias de seguridad de medios personalizados](/self-hosting/maintenance/#database-backups-and-recovery-keys).
+Los medios de expresiones cargados se almacenan en el host del servidor y están fuera de estas exportaciones JSON. Quienes autohospedan deben realizar copias de seguridad del almacenamiento de la base de datos y de los activos multimedia juntos; consulte [copias de seguridad de medios personalizados](/self-hosting/maintenance/#database-backups-and-recovery-keys).
 
 ## Importa tus datos
 
@@ -89,7 +89,7 @@ Adjunte un archivo exportado para restaurarlo:
 - `/import personal config`: configuración personal. Elige qué secciones detectadas aplicar.
 - `/import memories`: memorias del servidor (requiere Manage Server). Fusionar o reemplazar y asignar personas.
 - `/import personal memories`: recuerdos personales. Fusionar o reemplazar y asignar personas.
-- `/persona import`: restaurar una persona. También importa tarjetas SillyTavern PNG, tarjetas JSON y archivos `.charx` (consulte [Soporte SillyTavern](/es-419/features/integrations/sillytavern-support/)).
+- `/persona import`: restaurar una persona. También importa tarjetas SillyTavern PNG, tarjetas JSON y archivos `.charx` (consulta [Soporte SillyTavern](/es-419/features/integrations/sillytavern-support/)).
 
 ## Elimina tus datos
 
@@ -102,19 +102,19 @@ Estas acciones eliminan o restablecen permanentemente los datos almacenados:
 - `/personal nuke`: elimina permanentemente todos los datos personales en los servidores.
 - `/nuke`: borra los datos del servidor, incluidas las expresiones personalizadas y las reglas de acceso de personas. Configura `preserve_personas: true` para conservar las personas y al mismo tiempo eliminar expresiones y archivos multimedia personalizados. Después, los ajustes del servidor vuelven a sus valores predeterminados, y los proveedores y las claves de API deben agregarse de nuevo.
 - `/reset config`: restaura la configuración del servidor a los valores predeterminados de la base de datos.
-  - **Conservas**: asignaciones de modelos activos, claves API, puntos finales personalizados, personas, memorias de servidor e integraciones.
-  - **Borrar**: anulaciones de canales, reglas de activación automática, listas negras de usuarios y listas blancas de canales.
+  - **Conservas**: asignaciones de modelos activos, claves API, puntos de conexión personalizados, personas, memorias de servidor e integraciones.
+  - **Borrar**: excepciones de canal, reglas de activación automática, listas negras de usuarios y listas blancas de canales.
   - Requiere el permiso Administrar servidor en servidores; también disponible en DM.
 - `/reset personal config`: restaura la configuración del perfil personal y los focos del canal a los valores predeterminados.
-  - **Conserva**: identidad del usuario, recuerdos personales, claves API del proveedor guardadas, puntos finales personalizados y tareas programadas.
-  - **Se borra**: anulación de apodos, etiquetas de apariencia, pronombres, estilo de dirección y aspectos destacados del canal.
+  - **Conserva**: identidad del usuario, recuerdos personales, claves API del proveedor guardadas, puntos de conexión personalizados y tareas programadas.
+  - **Se borra**: ajuste de apodos, etiquetas de apariencia, pronombres, estilo de dirección y aspectos destacados del canal.
   - Disponible para todos los usuarios en servidores y DM.
 
-Para obtener tablas de bases de datos exactas y listas de columnas conservadas, consulte [arquitectura de esquema de base de datos](/en/architecture/subsystems/database-schema/#reset-domain-classifications).
+Para obtener tablas de bases de datos exactas y listas de columnas conservadas, consulta [arquitectura de esquema de base de datos](/en/architecture/subsystems/database-schema/#reset-domain-classifications).
 
 ## Optar por no participar
 
 - `/personal config`: controla tu visibilidad, hasta la invisibilidad total (excluirte del contexto de memoria), y desactiva las [Menciones de personas](/features/chatting-personality/natural-nudges/#ping-user), las intervenciones espontáneas donde una persona te menciona para iniciar una conversación.
-- `/config` > `Permisos`: los administradores del servidor pueden desactivar las funciones de memoria y autoaprendizaje.
+- `/config` > `Plugins` > `Herramientas disponibles`: los administradores del servidor pueden apagar `Autoaprendizaje` para que deje de guardar memorias por su cuenta.
 
 Consulta [Memoria](/features/knowledge/memory/long-term-memory/) para conocer la administración de la memoria diaria.

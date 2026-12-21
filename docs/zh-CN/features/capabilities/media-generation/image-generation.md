@@ -23,7 +23,7 @@ TomoriBot 可以根据描述生成图像，或编辑参考图像。在聊天中�
 
 在任一模式下，将 `nsfw` 设置为 `true` 即可将生成的图像隐藏在 Discord 防剧透遮罩后。这只会更改 Discord 显示图像的方式；不会更改生成内容或提供方的内容过滤器。
 
-可用的编辑模式取决于活动后端。文本到图像和图像到图像在云提供商（Google、Vertex、OpenRouter）上工作。本地 [ComfyUI](/zh-CN/self-hosting/local-endpoints/setup-comfyui/) 自定义端点支持修复和修复，并且取决于该端点声明的功能。你的设置不支持的模式会自动从模型中隐藏。
+可用的编辑模式取决于活动后端。文本到图像和图像到图像在云提供方（Google、Vertex、OpenRouter）上工作。本地 [ComfyUI](/zh-CN/self-hosting/local-endpoints/setup-comfyui/) 自定义端点支持修复和修复，并且取决于该端点声明的功能。你的设置不支持的模式会自动从模型中隐藏。
 
 当她生成图像时，她会将你的人格的外观标签与服务器范围的正面和负面标签（如果支持）结合起来。结果以Discord媒体库的形式出现，其中包含生成详细信息，包括任何引用的用户或人格。
 
@@ -55,11 +55,11 @@ TomoriBot 可以根据描述生成图像，或编辑参考图像。在聊天中�
 ## 设置
 
 1. 通过`/config` > `模型` > `切换模型`配置图像模型。
-2. 在`/config` > `权限` (`imagegen_enabled`) 中启用图像生成。
+2. 在`/config` > `插件` > `可用工具`中开启`图像生成`。
 3. 在聊天中询问她，或者运行`/generate image`。
 
 ## 提供方支持
 
-本机图像生成可在Google、Vertex AI、Vertex AI Express、OpenRouter、Z.ai、NVIDIA NIM和NovelAI（动漫风格）上使用。有关完整的提供商矩阵，请参阅[提供商和模型](/zh-CN/features/setup-administration/providers-and-models/#supported-providers)。
+本机图像生成可在Google、Vertex AI、Vertex AI Express、OpenRouter、Z.ai、NVIDIA NIM和NovelAI（动漫风格）上使用。有关完整的提供方矩阵，请参阅[提供方和模型](/zh-CN/features/setup-administration/providers-and-models/#supported-providers)。
 
 对于通过ComfyUI在你自己的硬件上进行本地生成，请参阅[设置：ComfyUI](/zh-CN/self-hosting/local-endpoints/setup-comfyui/)。

@@ -32,6 +32,7 @@ import {
 import { synthesizeOpenRouterSpeech } from "@/providers/openrouter/openrouterSpeech";
 import { createGoogleSpeechTransport } from "@/providers/google/googleSpeech";
 import { cleanupPendingGoogleVoices, synthesizeGoogleVoice } from "@/utils/speech/googleVoiceLifecycle";
+import { recordSpeechRequest } from "@/utils/stats/speechMetrics";
 import {
   HOSTED_SPEECH_LIMITS,
   HostedSpeechError,
@@ -162,6 +163,7 @@ export interface VoiceMessageSynthesisRequest {
   consumeAudio?: SpeechAudioConsumer;
   onModelAttempt?: (provider: ProviderDisplaySource, model: string) => void;
   spokenReply?: boolean;
+  statsUserId?: number;
   onReferencePreparation?: (active: boolean) => Promise<void>;
 }
 
@@ -806,6 +808,11 @@ export async function synthesizeVoiceMessage(
     attempt.synthesisSuccess =
       result.success ||
       attempt.operations.some((operation) => operation.operation === "synthesize" && operation.success);
+    if (attempt.synthesisSuccess && current.routing)
+      recordSpeechRequest("speech_synthesized", current.spokenReply ? "voice_call" : "text", target, {
+        serverId: current.routing.serverId,
+        userId: current.statsUserId ?? current.routing.userId,
+      });
     attempt.errorKind = result.errorKind;
     return {
       ...result,

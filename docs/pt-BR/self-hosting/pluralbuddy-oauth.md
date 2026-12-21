@@ -1,11 +1,11 @@
 ---
 title: "Configuração do OAuth do PluralBuddy"
-description: "Autorize seu TomoriBot autohospedado a verificar mensagens de instâncias aprovadas do PluralBuddy."
+description: "Autorize seu TomoriBot com hospedagem própria a verificar mensagens de instâncias aprovadas do PluralBuddy."
 sidebar:
   order: 7
 ---
 
-Um TomoriBot autohospedado precisa de um aplicativo autorizado do PluralBuddy para o serviço oficial e para cada instância personalizada aprovada.
+Um TomoriBot com hospedagem própria precisa de um aplicativo autorizado do PluralBuddy para o serviço oficial e para cada instância personalizada aprovada.
 
 Se você usa o [bot público implantado](https://discord.com/oauth2/authorize?client_id=841644102059556915),
 não precisa concluir esta configuração do lado do host. Selecione o PluralBuddy com

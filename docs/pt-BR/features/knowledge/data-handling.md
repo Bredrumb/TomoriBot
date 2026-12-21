@@ -7,7 +7,7 @@ sidebar:
 Exporte, faça backup, importe ou exclua suas configurações, memórias e personas usando comandos de barra Discord. Para termos de serviço e detalhes de privacidade, consulte `/legal terms-of-service` e `/legal privacy-policy`.
 
 :::note
-Esta página aborda os controles do usuário no Discord. Em instâncias auto-hospedadas, os backups e restaurações completos do banco de dados são operações do lado do host; consulte [Manutenção e backups](/pt-BR/self-hosting/maintenance/).
+Esta página aborda os controles do usuário no Discord. Em instâncias com hospedagem própria, os backups e restaurações completos do banco de dados são operações do lado do host; consulte [Manutenção e backups](/pt-BR/self-hosting/maintenance/).
 :::
 
 ## O que ela armazena
@@ -116,6 +116,6 @@ Para tabelas exatas de banco de dados e listas de colunas preservadas, consulte 
 ## Optando por Sair
 
 - `/personal config`: controle sua visibilidade, até a invisibilidade total (optando por sair do contexto de memória), e desative as [Menções de Personas](/features/chatting-personality/natural-nudges/#ping-user), os toques ociosos em que uma persona menciona você para iniciar uma conversa.
-- `/config` > `Permissões`: os gerenciadores de servidores podem desativar os recursos de autoaprendizado e memória.
+- `/config` > `Plugins` > `Ferramentas Disponíveis`: quem gerencia o servidor pode desligar `Autoaprendizado` para que ela pare de salvar memórias por conta própria.
 
 Consulte [Memória](/features/knowledge/memory/long-term-memory/) para gerenciamento diário de memória.

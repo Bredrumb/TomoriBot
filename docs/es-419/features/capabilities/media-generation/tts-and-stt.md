@@ -117,7 +117,7 @@ o un modelo de forma explícita, TomoriBot no cambia de fuente.
 
 Ejecuta `/generate voice-message` para ingresar un guion corto, o pídele a la persona que envíe un mensaje de voz. El comando también acepta una descripción única o la carga de una referencia.
 
-El parámetro opcional `model` elige un modelo de voz compatible o un punto final del servidor para este mensaje.
+El parámetro opcional `model` elige un modelo de voz compatible o un punto de conexión del servidor para este mensaje.
 Las entradas personales muestran `(vía proveedor personal)`. Mantiene tus valores predeterminados guardados, y una selección
 explícita de modelo no recurre a otro modelo si la generación falla. Déjalo en blanco para el enrutamiento normal.
 

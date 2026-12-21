@@ -4,39 +4,39 @@ sidebar:
   order: 1
 ---
 
-TomoriBot连接到外部AI提供商，而不是托管内置模型。你可以连接Google Gemini、OpenRouter和NovelAI等托管服务，或将其指向本地自部署端点。你至少需要一位提供商才能开始聊天。
+TomoriBot连接到外部AI提供方，而不是托管内置模型。你可以连接Google Gemini、OpenRouter和NovelAI等托管服务，或将其指向本地自部署端点。你至少需要一位提供方才能开始聊天。
 
 ## API密钥
 <!-- anchor: api-keys -->
 
-在首次设置期间使用`/setup`添加提供商密钥，或者稍后通过选择`+ Add new Provider`从`/providers`添加提供商密钥。密钥在静态时进行加密，因此任何人（包括服务器管理员）都无法读回它们。
+在首次设置期间使用`/setup`添加提供方密钥，或者稍后通过选择`+ 添加新提供方`从`/providers`添加提供方密钥。密钥在静态时进行加密，因此任何人（包括服务器管理员）都无法读回它们。
 
 `/setup`询问回复应该如何首先到达模型，答案决定它收集的内容：
 
 | 模式 | 它收集什么 |
 |---|---|
-| 人工智能提供商（推荐） | 目录中的提供者及其API密钥，已作为草稿进行验证和加密。|
+| 人工智能提供方（推荐） | 目录中的提供方及其API密钥，已作为草稿进行验证和加密。|
 | 自定义端点 | 端点连接和一个文本模型，在向导内注册。请参阅[自定义端点](#custom-endpoints)。|
-| 用户BYOK（仅限服务器） | 什么都没有：服务器不保留自己的提供者，因此成员必须提供个人提供者。|
+| 用户BYOK（仅限服务器） | 什么都没有：服务器不保留自己的提供方，因此成员必须提供个人提供方。|
 
-在你按`完成设置`之前，不会将任何内容写入数据库。废弃或过期的向导不会影响服务器的现有提供程序行。要替换现有密钥，请使用`/providers`，因为`/setup`不会在已配置的服务器上运行。
+在你按`完成设置`之前，不会将任何内容写入数据库。废弃或过期的向导不会影响服务器现有的提供方数据行。要替换现有密钥，请使用`/providers`，因为`/setup`不会在已配置的服务器上运行。
 
 替换提供方的密钥会保留其保存的采样设置，包括输出词元上限。
 
-每个提供商都有自己的密钥生成步骤。在`/help`中，选择`设置`，然后选择`获取API密钥`，然后选择你的提供商进行分步演练，或使用以下起点：
+每个提供方都有自己的密钥生成步骤。在`/help`中，选择`设置`，然后选择`获取API密钥`，然后选择你的提供方进行分步演练，或使用以下起点：
 
-| 提供者 | 笔记 | 获取钥匙 |
+| 提供方 | 备注 | 获取密钥 |
 |---|---|---|
-| Google双子座 | 免费套餐，运行所有功能。建议首先设置。| [AI工作室](https://aistudio.google.com/apikey) |
+| Google Gemini | 免费套餐即可使用所有功能。建议首先设置。| [Google AI Studio](https://aistudio.google.com/apikey) |
 | OpenRouter | 各种付费模型，一键搞定。| [OpenRouter 密钥](https://openrouter.ai/settings/keys) |
 | NovelAI | 用于故事创作、角色扮演和图像生成的订阅服务。| [NovelAI](https://novelai.net/) |
-| 深度搜索 | 即用即付推理模型。| [DeepSeek](https://platform.deepseek.com/api_keys) |
-| NVIDIA NIM | 托管文本、嵌入和图像。| [NVIDIA构建](https://build.nvidia.com/) |
-| 人择 | 通过API进行克劳德模型（不是克劳德代码）。| [人择](https://console.anthropic.com/) |
-| Z.ai | GLM家族。🟡 ToS将使用限制于编码和代理场景。| [Z.ai](https://z.ai/) |
-| Vertex AI | 通过`gcloud` ADC的Google云（最适合本地运行或开发设置）。| 见下文 |
-| Vertex AI Express | Google云API-密钥BYOK（预览版，Gemini子集）。| [快速模式](https://console.cloud.google.com/expressmode) |
-| 风俗 | 任何OpenAI兼容端点（Ollama、vLLM、LiteLLM，...）。| 请参阅[自定义端点](#custom-endpoints) |
+| DeepSeek | 即用即付推理模型。| [DeepSeek](https://platform.deepseek.com/api_keys) |
+| NVIDIA NIM | 托管文本、嵌入和图像。| [NVIDIA Build](https://build.nvidia.com/) |
+| Anthropic | 通过API使用Claude模型（不是Claude Code）。| [Anthropic](https://console.anthropic.com/) |
+| Z.ai | GLM系列。🟡 ToS仅允许用于编程和智能体场景。| [Z.ai](https://z.ai/) |
+| Vertex AI | 通过`gcloud` ADC的Google Cloud（最适合本地运行或开发设置）。| 见下文 |
+| Vertex AI Express | 使用Google Cloud API密钥的BYOK（预览版，部分Gemini模型）。| [Express Mode](https://console.cloud.google.com/expressmode) |
+| 自定义 | 任何OpenAI兼容端点（Ollama、vLLM、LiteLLM，...）。| 请参阅[自定义端点](#custom-endpoints) |
 
 :::caution
 切勿与其他人共享你的API密钥。从`/providers`中的`编辑端点`操作添加或替换自定义端点的承载身份验证令牌。
@@ -50,7 +50,7 @@ Google Gemini 与 Vertex AI 的配置通过已认证的模型列表端点来验�
 
 ### 可选：Brave Search密钥
 
-Brave Search与你的AI提供商分开，并通过图像、视频和新闻结果增强网络搜索。设置为`/providers`。🟡 Brave包含每月5美元的免费信用，因此请在Brave仪表板中设置5美元的使用限额，以避免意外收费。
+Brave Search与你的AI提供方分开，并通过图像、视频和新闻结果增强网络搜索。设置为`/providers`。🟡 Brave包含每月5美元的免费信用，因此请在Brave仪表板中设置5美元的使用限额，以避免意外收费。
 
 ## 选择模型
 
@@ -95,20 +95,20 @@ Brave Search与你的AI提供商分开，并通过图像、视频和新闻结果
 
 判定模型是 `/providers` 和 `/personal providers` 中的一个独立类别。它们以概率形式回答具类型的问题（是或否，或从多个选项中选择一个）。注册不会改变活动的聊天模型。在 `/config` > `模型` > `切换模型` 中选择服务器的判定模型。除非在 `/config` > `插件` > `Natural Nudges` 中选择了其他检查模型，否则 [Natural Nudges](/features/chatting-personality/natural-nudges/#active-nudges) 会将其用作主动搭话检查模型，以判断对话是否契合某个人格的兴趣。
 
-OpenRouter 是受支持的原生提供商。保存其密钥，打开其模型下拉菜单，然后选择 `+ 添加判定模型`。从其已验证的判定目录中输入 ID。全局目录保留了一份满足不同需求的精选列表：Decider Flash V1.2（默认，快速且低成本）、Jev 1.14（更高精度）、GPT-6 Luna Decisions（最大输入）以及 Mercury Decide Free（实验用途）。这些角色遵循记录在案的功能；准确率与阈值需要针对你自己的问题进行测试。每周目录检查会提供新条目以供审查。其他注册归属于其服务器或个人所有者。原生发现提供记录在案的输入限制和价格。聊天目录无法建立判定支持。
+OpenRouter 是受支持的原生提供方。保存其密钥，打开其模型下拉菜单，然后选择 `+ 添加判定模型`。从其已验证的判定目录中输入 ID。全局目录保留了一份满足不同需求的精选列表：Decider Flash V1.2（默认，快速且低成本）、Jev 1.14（更高精度）、GPT-6 Luna Decisions（最大输入）以及 Mercury Decide Free（实验用途）。这些角色遵循记录在案的功能；准确率与阈值需要针对你自己的问题进行测试。每周目录检查会提供新条目以供审查。其他注册归属于其服务器或个人所有者。原生发现提供记录在案的输入限制和价格。聊天目录无法建立判定支持。
 
 对于自定义服务，选择 `添加新的自定义端点`，然后在 `API 兼容性` 中选择 `兼容 System One` 或 `兼容 OpenAI Decisions`。保存 API 基础 URL 和可选的 Bearer 凭据。其模型下拉菜单提供 `+ 添加判定模型` 并继承该协议。输入记录在案的模型 ID 和输入 token 限制（至少 512）。Jev、Laya 和 Kev 使用 System One 兼容性。现有的聊天兼容和 Ollama 原生端点不提供此操作。
 
 裸源规范化为 `/v1`。显式版本和网关前缀保持不变：`https://decision.example.invalid/gateway/v1` 在 System One 下调用 `/gateway/v1/systemone`，在 OpenAI Decisions 下调用 `/gateway/v1/decisions`。可达性检查使用 `GET <stored-base>/models` 且不发送对话数据；它不证明模型功能。当自动发现无法建立必要的功能元数据时，自定义模型将根据其服务文档手动注册。
 
-打开已保存的判定注册即可对其进行编辑。自定义编辑会保留其确切的模型和端点身份。在 `注册操作` 下选择 `删除此判定注册` 可以在保留连接和凭据的同时将其删除。删除其父提供商或端点会移除该所有者的注册。其他所有者保留共享条目。模型列表在达到 18 个可编辑注册后使用现有页面控件进行分页。
+打开已保存的判定注册即可对其进行编辑。自定义编辑会保留其确切的模型和端点身份。在 `注册操作` 下选择 `删除此判定注册` 可以在保留连接和凭据的同时将其删除。删除其父提供方或端点会移除该所有者的注册。其他所有者保留共享条目。模型列表在达到 18 个可编辑注册后使用现有页面控件进行分页。
 
-提供商注册和凭据保留在预设/配置导出和导入之外。重置配置会保留保存的注册；删除父项会显式清理它们。
+提供方注册和凭据保留在预设/配置导出和导入之外。重置配置会保留保存的注册；删除父项会显式清理它们。
 
 ## 自定义端点
 <!-- anchor: custom-endpoints -->
 
-自定义端点允许你将自部署或代理支持的服务（Ollama、LM Studio、LiteLLM、vLLM、ComfyUI、本地TTS/STT）注册为标记的提供商捆绑包。自定义语音合成和语音识别端点仅供服务器使用。
+自定义端点允许你将自部署或代理支持的服务（Ollama、LM Studio、LiteLLM、vLLM、ComfyUI、本地TTS/STT）注册为标记的提供方捆绑包。自定义语音合成和语音识别端点仅供服务器使用。
 
 - **服务器范围**：打开`/providers`注册和编辑服务器端点。
 - **个人范围**：打开`/personal providers`获取个人模型目录（参见[个性化](/zh-CN/features/knowledge/personalization/#your-own-providers)）。个人语音端点不是从`/personal config`中选择的。
@@ -117,18 +117,18 @@ OpenRouter 是受支持的原生提供商。保存其密钥，打开其模型下
 
 添加自定义端点：
 
-1. 在`/providers`中，选择`Add New Custom Endpoint`。
+1. 在`/providers`中，选择`+ 添加新自定义端点`。
 2. 选择API兼容性并保存连接。保存准备该协议支持的功能，而无需注册任何模型。
 3. 选择新端点并使用其模型下拉列表来注册准确的模型代码和功能。添加模型会激活它的该功能。
 4. 使用相同的下拉菜单附加更多模型或编辑现有注册。文本模型以这种形式声明自己的功能，图像模型声明它们支持哪些请求模式。
 
-对于TTS和STT，在`/providers`中注册终端及其型号，然后在`/config` > `模型` > 切换型号中选择并激活终端。这些语音槽选择端点而不是模型目录条目。
+对于TTS和STT，在`/providers`中注册端点及其模型，然后在`/config` > `模型` > `切换模型`中选择并激活端点。这些语音槽选择端点而不是模型目录条目。
 
 API兼容性决定了服务实现的请求路径和有效负载，因此它也决定了连接准备哪些功能槽。为这些插槽注册确切的模型是一个单独的步骤，因为无法仅从端点URL可靠地推断出协议。
 
-`/setup`的`自定义端点`模式在向导中执行相同的两个步骤：`配置连接`在可达性检查后面保存API兼容性、标签、URL和可选的身份验证令牌，`配置文本模型`注册确切的文本模型及其功能声明。模型按钮保持禁用状态，直到连接验证为止，重新保存连接会清除模型声明，因为声明取决于API兼容性。当你按`完成设置`时，向导会同时创建连接、已保存的提供程序、模型和活动模型行。该向导仅注册文本模型； 图像、视频、TTS和STT功能注册在`/providers`中。
+`/setup`的`自定义端点`模式在向导中执行相同的两个步骤：`配置连接`在可达性检查后面保存API兼容性、标签、URL和可选的身份验证令牌，`配置文本模型`注册确切的文本模型及其功能声明。模型按钮保持禁用状态，直到连接验证为止，重新保存连接会清除模型声明，因为声明取决于API兼容性。当你按`完成设置`时，向导会同时创建连接、已保存的提供方、模型和活动模型行。该向导仅注册文本模型； 图像、视频、TTS和STT功能注册在`/providers`中。
 
-OpenCode Go (`https://opencode.ai/zen/go/v1`) 和OpenCode Zen (`https://opencode.ai/zen/v1`) 作为OpenAI兼容的自定义端点。TomoriBot向它们发送所需的每次对话会话ID，该ID源自通道和人格的哈希值，因此Discord ID不会离开机器人。
+OpenCode Go (`https://opencode.ai/zen/go/v1`) 和OpenCode Zen (`https://opencode.ai/zen/v1`) 作为OpenAI兼容的自定义端点。TomoriBot向它们发送所需的每次对话会话ID，该ID源自频道和人格的哈希值，因此Discord ID不会离开机器人。
 
 对于OpenAI兼容的文本模型，请在添加或编辑模型时选择**文本请求格式**。**聊天补全**（默认）会将请求发送至 `/chat/completions`。**Responses API** 会使用 `/responses`。例如，两个模型可以共用 `https://gateway.example/v1` 和同一把密钥，同时使用不同的格式。仅凭模型列表无法判断哪些路由可用。请确认你的服务支持所选格式，以及你需要的工具和推理组合。Tomori 绝不会为了重试请求而切换格式。
 
@@ -143,26 +143,26 @@ OpenCode Go (`https://opencode.ai/zen/go/v1`) 和OpenCode Zen (`https://opencode
 ## 支持的提供方
 <!-- anchor: supported-providers -->
 
-如果你没有硬件来托管自己的模型，TomoriBot支持广泛的云服务。并非每个提供商都提供所有功能。
+如果你没有硬件来托管自己的模型，TomoriBot支持广泛的云服务。并非每个提供方都提供所有功能。
 
 ### LLM提供方
 
-| 提供者 | 流媒体 | 工具调用 | 图像输入 | 嵌入 | 笔记 |
+| 提供方 | 流式输出 | 工具调用 | 图像输入 | 嵌入 | 备注 |
 |---|---|---|---|---|---|
-| Google双子座 | ✅ | ✅ | ✅ | ✅ | 提供免费模型 |
+| Google Gemini | ✅ | ✅ | ✅ | ✅ | 提供免费模型 |
 | OpenRouter | ✅ | ✅ | ✅ | ✅ | 消耗 OpenRouter 积分 |
-| 人择 (API) | ✅ | ✅ | ✅ | - | 不是克劳德·代码 |
+| Anthropic (API) | ✅ | ✅ | ✅ | - | 不是Claude Code |
 | NovelAI | ✅ | - | - | - | 文本模型无法使用工具；参见 [NovelAI](/features/integrations/novelai/) |
 | NVIDIA NIM | ✅ | ✅ | ✅ | ✅ | 提供免费模型 |
-| 深度搜索 | ✅ | ✅ | - | - | - |
+| DeepSeek | ✅ | ✅ | - | - | - |
 | Z.ai | ✅ | ✅ | ✅ | - | 免费模型； 🟡 ToS = 仅限编码和代理使用 |
-| Z.ai编码 | ✅ | ✅ | - | - | 认购计划 |
+| Z.ai Coding | ✅ | ✅ | - | - | 订阅方案 |
 | Google Vertex AI | ✅ | ✅ | ✅ | ✅ | 包括“免费”Express版本 |
 | Codex CLI（通过ChatMock） | ✅ | ✅ | ✅ | - | [设置](/zh-CN/self-hosting/local-endpoints/proxies-and-remote-access/setup-chatmock/) |
 
 ### 图像生成
 
-| 提供者 | 文本转图像 | 图像到图像 | 修复 | 笔记 |
+| 提供方 | 文本转图像 | 图像到图像 | 局部重绘 | 备注 |
 |---|---|---|---|---|
 | Google | ✅ | ✅ | - | - |
 | OpenRouter | ✅ | ✅ | - | - |
@@ -178,7 +178,7 @@ OpenCode Go (`https://opencode.ai/zen/go/v1`) 和OpenCode Zen (`https://opencode
 
 ### 视频生成
 
-| 提供者 | 文本转视频 | 图像转视频 | 笔记 |
+| 提供方 | 文本转视频 | 图像转视频 | 备注 |
 |---|---|---|---|
 | Google | ✅ | ✅ | 异步轮询工作流程 |
 | OpenRouter | ✅ | ✅ | 异步轮询工作流程 |

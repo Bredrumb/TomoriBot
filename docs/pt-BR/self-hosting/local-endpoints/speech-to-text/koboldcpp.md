@@ -22,12 +22,12 @@ Mantenha o KoboldCPP rodando enquanto o TomoriBot estiver utilizando-o. Se a sua
 
 Execute `/providers`, escolha `Adicionar Novo Endpoint Personalizado` e use a compatibilidade da API de transcrição:
 
-- API Compatibility: `openai-compatible-transcription`
+- Compatibilidade de API: `openai-compatible-transcription`
 - `endpoint_url`: a raiz do servidor do seu KoboldCPP
 
 Após salvar a conexão, selecione-a e use o menu suspenso de modelo para adicionar o nome do modelo que o seu servidor reporta como um modelo de transcrição.
 
-Use `/providers` para registro de endpoint e configuração do modelo. Depois, abra `/config` > Models > Switch Models para selecionar e ativar o endpoint registrado.
+Use `/providers` para registro de endpoint e configuração do modelo. Depois, abra `/config` > `Modelos` > `Trocar Modelos` para selecionar e ativar o endpoint registrado.
 
 ## Usar transcrições
 

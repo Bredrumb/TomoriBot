@@ -5,11 +5,11 @@ sidebar:
 aiGenerated: true
 ---
 
-TomoriBot可以记住你在与她共享的每台服务器上跟踪你的个人详细信息、自定义名称和AI提供商凭据。你可以使用`/personal`命令管理这些设置，而无需更改任何服务器的共享配置。
+TomoriBot可以记住你在与她共享的每台服务器上跟踪你的个人详细信息、自定义名称和AI提供方凭据。你可以使用`/personal`命令管理这些设置，而无需更改任何服务器的共享配置。
 
 ## 个人记忆
 
-她了解到或记住的有关你的事实会在服务器之间跟随你。[内存](/zh-CN/features/knowledge/memory/long-term-memory/#personal-vs-server-memories) 页面介绍了管理它们（添加、删除、导出或清除上下文）。
+她了解到或记住的有关你的事实会在服务器之间跟随你。[记忆](/zh-CN/features/knowledge/memory/long-term-memory/#personal-vs-server-memories) 页面介绍了管理它们（添加、删除、导出或清除上下文）。
 
 ## 资料与人格感知称呼
 
@@ -46,10 +46,10 @@ TomoriBot永远不会从一个字段推断另一个字段。空白字段将被�
 
 服务器管理员在`/config` > `人格` > 身份和个性下配置服务器范围的人格默认值。启用`用户信息更新`功能后，人格还可以根据对话期间的请求更新你的个人资料详细信息。
 
-## 你自己的提供商
+## 你自己的提供方
 <!-- anchor: your-own-providers -->
 
-个人提供商让你自己的请求使用你自己的API密钥和模型，而不是服务器的默认值。这是个人用户级别的自带密钥 (BYOK)。
+个人提供方让你自己的请求使用你自己的API密钥和模型，而不是服务器的默认值。这是个人用户级别的自带密钥 (BYOK)。
 
 有两个范围可供选择：
 
@@ -58,17 +58,17 @@ TomoriBot永远不会从一个字段推断另一个字段。空白字段将被�
 
 ### 设置
 
-1. 运行`/personal providers`以保存提供程序（你的API密钥已加密）。保存提供程序可以使你的个人文本立即覆盖该提供程序的默认模型。
+1. 运行`/personal providers`以保存提供方（你的API密钥已加密）。保存提供方可以使你的个人文本立即覆盖该提供方的默认模型。
 2. 运行`/personal config` > `模型` > `切换模型`来为你的个人文本覆盖选择不同的模型。
 3. 每当你需要更新凭证、管理自定义端点或添加自定义模型注册时，请返回`/personal providers`。
 
-将功能从服务器默认值切换到个人覆盖会在保存前显示确认提示。更新你已使用的提供商的凭据会跳过确认。
+将功能从服务器默认值切换到个人覆盖会在保存前显示确认提示。更新你已使用的提供方的凭据会跳过确认。
 
-思想日志属性将使用你的个人密钥转给你。你可以在`/personal config` > `模型` > 采样器和参数中调整你的个人模型参数（温度、top-p、令牌上限）。要注册私有自定义端点，请参阅[自定义端点](/zh-CN/features/setup-administration/providers-and-models/#custom-endpoints)。
+思考日志属性将使用你的个人密钥转给你。你可以在`/personal config` > `模型` > 采样器和参数中调整你的个人模型参数（温度、top-p、令牌上限）。要注册私有自定义端点，请参阅[自定义端点](/zh-CN/features/setup-administration/providers-and-models/#custom-endpoints)。
 
 ### 错误处理和回退
 
-如果在使用你的个人提供程序时请求失败，错误提示会将你引导至你的个人命令（`/personal providers`、`/personal config`），而不是服务器设置。
+如果在使用你的个人提供方时请求失败，错误提示会将你引导至你的个人命令（`/personal providers`、`/personal config`），而不是服务器设置。
 
 在`/personal config` > `模型` > `备用模型`中，你最多可以列出五个备用模型。它们可以来自你保存的任意提供方，并在你的个人文本模型失败时按顺序尝试。切换你的个人文本模型会保留该列表，但如果新模型已在该列表中，则会将其从中移除。
 
@@ -77,7 +77,7 @@ TomoriBot永远不会从一个字段推断另一个字段。空白字段将被�
 你可以在`/personal config` > `模型` > `服务器模型备用`下的回退中禁用服务器回退。该设置适用于帐户范围并默认启用。
 
 :::note[BYOK-required servers]
-服务器可以要求成员通过用户BYOK模式提供自己的API密钥（[服务器审核](/zh-CN/features/setup-administration/server-moderation/#user-byok-bring-your-own-key)）。启用后，你的消息需要先配置个人提供商，然后TomoriBot才会响应，并且失败的个人路由不会回退到服务器凭据。
+服务器可以要求成员通过用户BYOK模式提供自己的API密钥（[服务器审核](/zh-CN/features/setup-administration/server-moderation/#user-byok-bring-your-own-key)）。启用后，你的消息需要先配置个人提供方，然后TomoriBot才会响应，并且失败的个人路由不会回退到服务器凭据。
 :::
 
 ## 其他个人设置
@@ -86,15 +86,15 @@ TomoriBot永远不会从一个字段推断另一个字段。空白字段将被�
 
 - **外观** (`个人资料` > `外观`)：保存每当[图像生成](/zh-CN/features/capabilities/media-generation/image-generation/#tag-customization)引用你时使用的booru风格外观标签。提交一个空框以清除它们。
 - **隐私控制** (`隐私` > `隐私控制`)：选择你的可见性级别（`无`、`部分`或`完全`）、切换跨服务器短期记忆共享，或关闭[来自人格的提及](/features/chatting-personality/natural-nudges/#ping-user)以使人格绝不主动 @提及 你发起对话。
-- **响应模式** (`高级` > `回复模式`)：切换你的个人覆盖[故意触发模式](/zh-CN/features/chatting-personality/chatting-and-triggers/#deliberate-trigger-mode)。
+- **响应模式** (`高级` > `回复模式`)：切换你的个人覆盖[明确触发模式](/zh-CN/features/chatting-personality/chatting-and-triggers/#deliberate-trigger-mode)。
 - **模拟**（`高级` > `扮演`）：设置当有人为你调用`/impersonate user`时使用的可重复使用的提示。
 
-## 个人焦点
+## 个人聚焦
 <!-- anchor: personal-spotlight -->
 
-Personal Spotlight缩小了你可以在特定渠道中触发的人格范围，并可以选择为你的消息分配后备自动触发人格。它的范围仅限于你和一个通道：它不会影响服务器中的其他任何人。
+个人聚焦缩小了你可以在特定频道中触发的人格范围，并可以选择为你的消息分配后备自动触发人格。它的范围仅限于你和一个频道：它不会影响服务器中的其他任何人。
 
-要在`/personal config` > `高级` > 个人聚光灯中配置聚光灯：
+要在`/personal config` > `高级` > `个人聚焦`中配置聚光灯：
 
 1. 选择持续时间（以小时为单位）（输入`0`以使其保持活动状态，直至手动删除）。
 2. 选择目标频道。
@@ -107,4 +107,4 @@ Personal Spotlight缩小了你可以在特定渠道中触发的人格范围，�
 - 它尊重`/moderation`下配置的服务器级人格权限。
 - 人格代理移交仅限于你的聚光灯列表中包含的人格。
 
-在`/personal config` > `高级` > 个人聚光灯中管理或删除聚光灯（取消选中条目以将其删除；定时聚光灯自动过期）。在`/help`中，选择`高级` > `个人聚焦`进行快速摘要。
+在`/personal config` > `高级` > `个人聚焦`中管理或删除聚光灯（取消选中条目以将其删除；定时聚光灯自动过期）。在`/help`中，选择`高级` > `个人聚焦`进行快速摘要。

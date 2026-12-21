@@ -9,7 +9,7 @@ TomoriBotは、組み込みモデルをホストするのではなく、外部AI
 ## APIキー
 <!-- anchor: api-keys -->
 
-初回セットアップ中に`/setup`を使用してプロバイダー キーを追加するか、後で`/providers`から`+ Add new Provider`を選択してプロバイダー キーを追加します。キーは保存時に暗号化されるため、サーバー管理者を含む誰もキーを読み取ることはできません。
+初回セットアップ中に`/setup`を使用してプロバイダーキーを追加するか、後で`/providers`から`+ 新しいプロバイダーを追加`を選択してプロバイダーキーを追加します。キーは保存時に暗号化されるため、サーバー管理者を含む誰もキーを読み取ることはできません。
 
 `/setup`は、他の何よりも先に応答がどのようにモデルに到達するかを尋ね、その答えによって収集されるものが決まります。
 
@@ -27,15 +27,15 @@ TomoriBotは、組み込みモデルをホストするのではなく、外部AI
 
 | プロバイダー | 注意事項 | 鍵を入手する |
 |---|---|---|
-| Googleジェミニ | 無料利用枠では、すべての機能が実行されます。最初のセットアップを推奨します。| [AIスタジオ](https://aistudio.google.com/apikey) |
+| Google Gemini | 無料利用枠ですべての機能を使えます。最初のセットアップにおすすめです。| [Google AI Studio](https://aistudio.google.com/apikey) |
 | OpenRouter | 1つのキーで利用できる有料モデル。| [OpenRouterキー](https://openrouter.ai/settings/keys) |
 | NovelAI | ストーリーテリング、ロールプレイ、画像生成向けのサブスクリプション。| [NovelAI](https://novelai.net/) |
-| ディープシーク | 従量課金制推論モデル。| [ディープシーク](https://platform.deepseek.com/api_keys) |
-| NVIDIA NIM | ホストされたテキスト、埋め込み、および画像。| [NVIDIAビルド](https://build.nvidia.com/) |
-| 人間的 | クロードモデルはAPI (クロードコードではありません) を介して作成されます。| [人外](https://console.anthropic.com/) |
+| DeepSeek | 従量課金制の推論モデル。| [DeepSeek](https://platform.deepseek.com/api_keys) |
+| NVIDIA NIM | ホストされたテキスト、埋め込み、および画像。| [NVIDIA Build](https://build.nvidia.com/) |
+| Anthropic | ClaudeモデルをAPI経由で利用します（Claude Codeではありません）。| [Anthropic](https://console.anthropic.com/) |
 | Z.ai | GLMファミリー。🟡 ToSにより、使用はコーディングとエージェントのシナリオに制限されます。| [Z.ai](https://z.ai/) |
-| Vertex AI | `gcloud` ADC経由のGoogleクラウド (ローカルで実行または開発セットアップに最適)。| 以下を参照してください |
-| Vertex AI Express | GoogleクラウドAPI-キー BYOK (プレビュー、Geminiサブセット)。| [エクスプレスモード](https://console.cloud.google.com/expressmode) |
+| Vertex AI | `gcloud` ADC経由のGoogle Cloud (ローカルで実行または開発セットアップに最適)。| 以下を参照してください |
+| Vertex AI Express | Google CloudのAPIキーによるBYOK（プレビュー、Geminiの一部モデル）。| [Express Mode](https://console.cloud.google.com/expressmode) |
 | カスタム | 任意のOpenAI互換エンドポイント (Ollama、vLLM、LiteLLMなど)。| [カスタムエンドポイント](#custom-endpoints) を参照してください。|
 
 :::caution
@@ -44,7 +44,7 @@ APIキーを他の人と決して共有しないでください。`/providers`�
 
 オペレーターは、未使用のAPIキーの自動削除を有効にすることができます。保存された設定からキーが失われた場合は、`/providers` または `/personal providers` の **編集** を使用して再度追加してください。保存済みのモデル設定は維持されます。保存されたキーを削除しても、プロバイダー側でキーが無効化されたり、バックアップ内のコピーが消去されたりすることはありません。
 
-Vertex AIは、保存されたシークレットではなく、アプリケーションのデフォルト認証情報 (ADC) を使用して認証します。ローカルホスティングの場合、ADCは`gcloud`から取得できます。ホスト型展開では、ワークロードIDまたはサービスアカウントを使用する必要があります。AI Studio APIキーだけでは完全なVertex AIを認証しません。選択したGoogleクラウドプロジェクトには課金とVertex AI APIが有効になっている必要があり、ホストIDにはVertexアクセスが必要です。TomoriBotのホスト管理者は、Vertex AIの利用を特定のサーバーやユーザーに制限できます。それ以外のサーバーやユーザーは、別のプロバイダーを選択するよう求められます。セットアップガイドは、`/help`の`API Keys`ページのGoogle Vertex AIから入手できます。
+Vertex AIは、保存されたシークレットではなく、アプリケーションのデフォルト認証情報 (ADC) を使用して認証します。ローカルホスティングの場合、ADCは`gcloud`から取得できます。ホスト型展開では、ワークロードIDまたはサービスアカウントを使用する必要があります。AI Studio APIキーだけでは完全なVertex AIを認証しません。選択したGoogle Cloudプロジェクトには課金とVertex AI APIが有効になっている必要があり、ホストIDにはVertexアクセスが必要です。TomoriBotのホスト管理者は、Vertex AIの利用を特定のサーバーやユーザーに制限できます。それ以外のサーバーやユーザーは、別のプロバイダーを選択するよう求められます。セットアップガイドは、`/help`の`API Keys`ページのGoogle Vertex AIから入手できます。
 
 Google GeminiとVertex AIのセットアップは認証済みのモデル一覧エンドポイントを通じて認証情報を検証し、Vertex AI ExpressはAPIキーを`countTokens`で検証するため、セットアップでテキストが生成されることはありません。
 
@@ -108,9 +108,9 @@ OpenRouterはサポートされているネイティブプロバイダーです�
 ## カスタムエンドポイント
 <!-- anchor: custom-endpoints -->
 
-カスタムエンドポイントを使用すると、セルフホステッドサービスまたはプロキシバックドサービス (Ollama、LM Studio、LiteLLM、vLLM、ComfyUI、ローカルTTS/STT) をラベル付きプロバイダー バンドルとして登録できます。
+カスタムエンドポイントを使用すると、セルフホステッドサービスまたはプロキシバックドサービス (Ollama、LM Studio、LiteLLM、vLLM、ComfyUI、ローカルTTS/STT) をラベル付きプロバイダーバンドルとして登録できます。
 
-- **サーバー スコープ**: サーバーエンドポイントの登録と編集のために`/providers`を開きます。
+- **サーバースコープ**: サーバーエンドポイントの登録と編集のために`/providers`を開きます。
 - **個人のスコープ**: 個人モデルカタログの`/personal providers`を開きます ([パーソナライゼーション](/ja/features/knowledge/personalization/#your-own-providers) を参照)。カスタム音声と文字起こしのエンドポイントはサーバー専用です。
 
 メニューや音声レポートで識別しやすいラベルをエンドポイントに付けてください。例えばWhisperXサーバーに`whisperx`と付け、`OpenAI互換（文字起こし）`を選び、`large-v3-turbo`など提供するモデルを入力します。
@@ -119,7 +119,7 @@ OpenRouterはサポートされているネイティブプロバイダーです�
 
 カスタムエンドポイントを追加するには:
 
-1. `/providers`で、`Add New Custom Endpoint`を選択します。
+1. `/providers`で、`+ 新しいカスタムエンドポイントを追加`を選択します。
 2. API互換性を選択し、接続を保存します。保存すると、モデルを登録せずに、そのプロトコルでサポートされる機能が準備されます。
 3. 新しいエンドポイントを選択し、そのモデルドロップダウンを使用して正確なモデルコードと機能を登録します。モデルを追加すると、その機能が有効になります。
 4. 同じドロップダウンを使用して、さらにモデルを接続したり、既存の登録を編集したりできます。テキストモデルはその形式で独自の機能を宣言し、イメージモデルはサポートする要求モードを宣言します。
@@ -151,12 +151,12 @@ OpenAI互換のテキストモデルでは、モデルを追加または編集�
 
 | プロバイダー | ストリーミング | ツール呼び出し | 画像入力 | 埋め込み | 注意事項 |
 |---|---|---|---|---|---|
-| Googleジェミニ | ✅ | ✅ | ✅ | ✅ | 無料モデルが利用可能 |
+| Google Gemini | ✅ | ✅ | ✅ | ✅ | 無料モデルが利用可能 |
 | OpenRouter | ✅ | ✅ | ✅ | ✅ | OpenRouterクレジットを使用 |
-| 人間性 (API) | ✅ | ✅ | ✅ | - | クロード・コードではない |
+| Anthropic (API) | ✅ | ✅ | ✅ | - | Claude Codeではありません |
 | NovelAI | ✅ | - | - | - | テキストモデルはツールを使用できません。[NovelAI](/features/integrations/novelai/) を参照 |
 | NVIDIA NIM | ✅ | ✅ | ✅ | ✅ | 無料モデルが利用可能 |
-| ディープシーク | ✅ | ✅ | - | - | - |
+| DeepSeek | ✅ | ✅ | - | - | - |
 | Z.ai | ✅ | ✅ | ✅ | - | 無料モデル。🟡 ToS = コーディングとエージェントのみの使用 |
 | Z.aiコーディング | ✅ | ✅ | - | - | 定期購入プラン |
 | Google Vertex AI | ✅ | ✅ | ✅ | ✅ | 「無料」Expressバージョンが含まれています |
@@ -169,7 +169,7 @@ OpenAI互換のテキストモデルでは、モデルを追加または編集�
 | Google | ✅ | ✅ | - | - |
 | OpenRouter | ✅ | ✅ | - | - |
 | NovelAI | ✅ | ✅ | ✅ | 参照画像とインペインティングの対応は[モデルバージョン](/features/integrations/novelai/#image-generation)によって異なります。 |
-| エヌビディア | ✅ | - | - | テキストから画像への生成のみ |
+| NVIDIA | ✅ | - | - | テキストから画像への生成のみ |
 | Z.ai | ✅ | - | - | - |
 
 これらはデフォルトの機能です。`画像機能` では、そのモデルとAPIが実際に対応するモードのみにチェックを入れてください。この設定により、Tomoriがそのモデルでどのオプションを使用できるかが決まります。

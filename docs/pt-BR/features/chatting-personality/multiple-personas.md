@@ -82,7 +82,7 @@ Você também pode definir um prompt de sistema personalizado em `/config` > `Co
 
 ### Hábitos de nomenclatura
 
-Os gerentes de servidor podem abrir `/config` > `Persona` > Naming Habits para definir como uma persona se dirige aos membros:
+Os gerentes de servidor podem abrir `/config` > `Persona` > `Hábitos de Nomenclatura` para definir como uma persona se dirige aos membros:
 
 - Configure prefixos, sufixos e termos de endereço masculinos, femininos e neutros separados.
 - Personas diferentes podem se dirigir ao mesmo usuário com títulos diferentes (como uma chamando-o de “Capitão” e outra chamando-o de “Senpai”).
@@ -108,4 +108,4 @@ Substituir o avatar de uma persona padrão limpa seus sprites integrados, porque
 
 ## Escolha de Persona por Canal
 
-Para escolher qual persona responderá a você em um canal específico sem alterar as configurações de todo o servidor, use o Personal Spotlight; consulte [Personalização](/pt-BR/features/knowledge/personalization/#personal-spotlight).
+Para escolher qual persona responderá a você em um canal específico sem alterar as configurações de todo o servidor, use o Destaque Pessoal; consulte [Personalização](/pt-BR/features/knowledge/personalization/#personal-spotlight).

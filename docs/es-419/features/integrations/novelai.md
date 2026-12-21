@@ -59,7 +59,7 @@ Los atributos de la persona, los metadatos de ATTG y el turno actual también pe
 El pulido cambia únicamente la copia del historial, las memorias, el lore y los diálogos de ejemplo enviados a los cuatro modelos de NovelAI, antes del conteo de tokens. El texto guardado y los demás proveedores no cambian; la gramática no se reescribe.
 
 - **El texto se escribe con mayúsculas correctamente**: los inicios de oraciones y líneas en alfabeto latino se ponen en mayúscula; los nombres de personas conocidos usan sus mayúsculas y minúsculas configuradas.
-- **Las líneas de prosa reciben puntuación**: se añaden puntos finales ausentes mientras la puntuación existente, los saltos de línea y las líneas en blanco se mantienen.
+- **Las líneas de prosa reciben puntuación**: se añaden puntos de conexión ausentes mientras la puntuación existente, los saltos de línea y las líneas en blanco se mantienen.
 - **La prosa formateada se pule**: `*kisses juno*` se convierte en `*Kisses Juno.*`. Las negritas, subrayados, tachados y spoilers siguen las mismas reglas; el énfasis dentro de una línea mantiene sus mayúsculas y minúsculas excepto para los nombres.
 - **El código y el marcado se conservan**: el código, las URL, las menciones, el formato de Discord, las listas, los encabezados, las citas, las tablas y los separadores conservan su contenido o estructura.
 - **Se respetan los inicios y finales que no son prosa**: las líneas que comienzan con bloques de código, URL, menciones, emojis o letras no latinas omiten el formato de oraciones. Los finales con emojis, kaomojis, código o enlaces no reciben un punto adicional.

@@ -7,7 +7,7 @@ sidebar:
 
 Kết nối các máy chủ TomoriBot với Model Context Protocol ([MCP](https://modelcontextprotocol.io/)) chạy trên máy cục bộ hoặc mạng riêng của bạn để cung cấp các công cụ cục bộ tùy chỉnh.
 
-Đối với máy chủ HTTPS từ xa, hãy xem [Công cụ & tiện ích mở rộng](/features/capabilities/tools-and-extensions/mcp-servers/). Điểm cuối MCP cục bộ yêu cầu phiên bản self-hosting:
+Đối với máy chủ HTTPS từ xa, hãy xem [Công cụ & tiện ích mở rộng](/features/capabilities/tools-and-extensions/mcp-servers/). Endpoint MCP cục bộ yêu cầu phiên bản self-hosting:
 
 :::caution[Self-hosting only]
 Máy chủ MCP cục bộ chỉ được hỗ trợ trên các phiên bản self-hosting. Bot được lưu trữ công khai yêu cầu HTTPS và chặn các địa chỉ cục bộ/riêng tư để bảo mật, do đó, nó không thể truy cập máy chủ trên `localhost` hoặc mạng LAN của bạn.
@@ -25,7 +25,7 @@ Lệnh chính xác phụ thuộc vào máy chủ bạn đang chạy. Lưu ý URL
 
 ## 2. Đăng ký trong Discord
 
-Mở `/config` > `Plugin` > Máy chủ MCP, chọn `+ Thêm MCP`, đặt trường `URL máy chủ` thành điểm cuối cục bộ của bạn và giữ `Loại máy chủ` ở cài đặt `Mục đích chung` mặc định của nó:
+Mở `/config` > `Plugin` > Máy chủ MCP, chọn `+ Thêm MCP`, đặt trường `URL máy chủ` thành endpoint cục bộ của bạn và giữ `Loại máy chủ` ở cài đặt `Mục đích chung` mặc định của nó:
 
 ```text
 http://localhost:3000/sse

@@ -59,3 +59,19 @@
 | preset | preset | A saved configuration that can be imported or applied. |
 | lineage | nguồn gốc | The origin and version history of a persona or preset. `phả hệ` was proposed once and reads as biological genealogy. |
 
+## Machine-translation traps
+
+These wrong renderings shipped in the docs and were corrected. Never reintroduce them.
+
+| English | Use | Never |
+|---|---|---|
+| endpoint | endpoint | điểm cuối |
+| engine | engine | động cơ |
+| Custom (provider) | Tùy chỉnh | Phong tục |
+| coding | lập trình | mã hóa (that means encryption) |
+| transcribe / transcript | phiên âm / bản chép lời | phiên mã, chép lại, bản ghi |
+| speech to text | chuyển giọng nói thành văn bản | chuyển lời nói thành văn bản |
+| polling | thăm dò | bỏ phiếu |
+| inpainting | Inpainting | Sơn trong |
+| Gemini, Anthropic, DeepSeek | Gemini, Anthropic, DeepSeek | Song Tử, Nhân loại, tìm kiếm sâu |
+| repository paths | `servers/stt` | máy chủ/stt |

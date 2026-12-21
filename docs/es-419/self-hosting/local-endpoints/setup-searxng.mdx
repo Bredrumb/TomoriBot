@@ -16,7 +16,7 @@ Elige una ruta de instalación:
 
 ### Opción A: Docker Compose (cuando TomoriBot se ejecuta en Docker)
 
-Utilice esta ruta si ejecuta TomoriBot con la pila Docker Compose del repositorio. Luego ejecute con el perfil `searxng`:
+Usa esta ruta si ejecutas TomoriBot con la pila Docker Compose del repositorio. Luego ejecuta con el perfil `searxng`:
 
 ```sh
 docker compose --profile searxng up -d
@@ -24,7 +24,7 @@ docker compose --profile searxng up -d
 
 Configura `SEARXNG_BASE_URL=http://searxng:8080/` en `.env` antes de iniciar este perfil. El bot usa esa dirección para llegar al servicio `searxng`. Deja la variable sin configurar cuando el perfil esté desactivado.
 
-Si ejecuta TomoriBot directamente con `bun run dev`, utilice la ruta independiente a continuación.
+Si ejecutas TomoriBot directamente con `bun run dev`, usa la ruta independiente a continuación.
 
 Establece `SEARXNG_SECRET` en `.env` en un valor aleatorio separado para la clave de firma del contenedor.
 
@@ -40,7 +40,7 @@ Luego, en lugar de ejecutar TomoriBot directamente con `bun run dev`, use `bun r
 bun run launch --searxng
 ```
 
-Si prefiere administrar el contenedor usted mismo, mantenga `SEARXNG_BASE_URL=http://localhost:8080/` en `.env`. Primero cree la imagen del repositorio para que cargue la configuración de búsqueda JSON y sustituya la clave de firma:
+Si prefieres administrar el contenedor tú mismo, mantén `SEARXNG_BASE_URL=http://localhost:8080/` en `.env`. Primero crea la imagen del repositorio para que cargue la configuración de búsqueda JSON y sustituya la clave de firma:
 
 ```sh
 docker build -t tomoribot-searxng:latest -f servers/searxng/Dockerfile servers/searxng

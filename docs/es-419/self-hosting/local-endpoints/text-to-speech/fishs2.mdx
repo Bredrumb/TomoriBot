@@ -44,7 +44,7 @@ La ejecución nativa en Windows se proporciona únicamente para evaluación. Deb
 .\servers\tts\fishs2\.venv\Scripts\python.exe servers\tts\fishs2\server.py
 ```
 
-El instalador de PowerShell apunta a la aceleración por GPU CUDA (`cu124`) de forma predeterminada. Para instalar en una máquina que disponga solo de CPU sin GPU NVIDIA, añade `-Cpu`:
+El instalador de PowerShell apunta a la aceleración por GPU CUDA (`cu124`) de forma predeterminada. Para instalar en una máquina que disponga solo de CPU sin GPU NVIDIA, agrega `-Cpu`:
 
 ```powershell
 .\servers\tts\fishs2\install-fishs2.ps1 -Cpu
@@ -102,7 +102,7 @@ En `/providers`, elige `+ Agregar nuevo punto de conexión personalizado` y conf
 - Estilo de marcado del guion: `Etiquetas entre corchetes`
 - Clave de API: déjala vacía. El contenedor carece de autenticación; consulta [Acceso a la red](/self-hosting/local-endpoints/text-to-speech/#network-access).
 
-Luego añade la entrada del modelo del punto de conexión y actívala mediante `/config` bajo Modelos > Cambiar modelos.
+Luego agrega la entrada del modelo del punto de conexión y actívala mediante `/config` bajo Modelos > Cambiar modelos.
 
 ## Agregar voces de personas
 

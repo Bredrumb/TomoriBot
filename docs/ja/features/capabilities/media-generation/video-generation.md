@@ -14,4 +14,4 @@ TomoriBotは説明から短い動画を生成したり、画像を動かした�
 
 ## セットアップとプロバイダー
 
-`/config` > `モデル` > `モデルの切り替え`で動画モデルを選択し、`/config` > `権限`で動画生成を有効にします。Google、OpenRouter、Z.aiが動画生成に対応しています。[プロバイダーとモデル](/features/setup-administration/providers-and-models/#supported-providers)を参照してください。ローカルでの生成については[ComfyUIのセットアップ](/self-hosting/local-endpoints/setup-comfyui/)を参照してください。
+`/config` > `モデル` > `モデルの切り替え`で動画モデルを選択し、`/config` > `プラグイン` > `利用可能なツール`で`動画生成`をオンにします。Google、OpenRouter、Z.aiが動画生成に対応しています。[プロバイダーとモデル](/features/setup-administration/providers-and-models/#supported-providers)を参照してください。ローカルでの生成については[ComfyUIのセットアップ](/self-hosting/local-endpoints/setup-comfyui/)を参照してください。

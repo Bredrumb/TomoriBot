@@ -7,7 +7,7 @@ aiGenerated: true
 
 使用 [whisper.cpp](https://github.com/ggerganov/whisper.cpp) 為TomoriBot運行高效能、輕量級的語音轉文字。
 
-TomoriBot透過其與OpenAI相容的音訊轉錄端點 (`POST /v1/audio/transcriptions`) 連接到tweet.cpp。
+TomoriBot透過其與OpenAI相容的音訊轉錄端點 (`POST /v1/audio/transcriptions`) 連接到whisper.cpp。
 
 ## 設定
 
@@ -24,13 +24,13 @@ TomoriBot透過其與OpenAI相容的音訊轉錄端點 (`POST /v1/audio/transcri
 
 執行`/providers`，選擇`新增自訂端點`，並使用轉錄API相容性：
 
-- API Compatibility：`openai-compatible-transcription`
+- API 相容性：`openai-compatible-transcription`
 - `endpoint_url`：你的whisper.cpp伺服器根路徑
 
-儲存連線之後，選取它並用它的模型下拉選單加入你的伺服器回報為Transcription模型的模型名稱。
+儲存連線之後，選取它並用它的模型下拉選單加入你的伺服器回報的轉錄模型名稱。
 
 端點註冊與模型設定請用`/providers`。接著開啟`/config` > 模型 > `切換模型`，選取並啟用註冊好的端點。
 
-## 使用成績單
+## 使用轉錄文字
 
-註冊後，TomoriBot在後台轉錄音訊附件並將文字新增至聊天上下文。只有當你也希望在聊天中可見地發布文字記錄時，才使用`/config` > 行為 > 通知行為。
+註冊後，TomoriBot會在背景轉錄音訊附件，並將文字加入聊天脈絡。只有當你也希望在聊天中顯示轉錄文字時，才使用`/config` > 行為 > 通知行為。

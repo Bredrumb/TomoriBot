@@ -41,6 +41,7 @@ describe("/voice say", () => {
       userId: interaction.user.id,
       transcript: "Hello from the keyboard",
       durationMs: 0,
+      onCooldown: expect.any(Function),
     });
   });
 

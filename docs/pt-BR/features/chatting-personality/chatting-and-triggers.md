@@ -93,9 +93,9 @@ O status da atividade requer a intenção `Guild Presences` de Discord e respeit
 
 O acionamento automático permite que TomoriBot participe de conversas sem ser mencionado diretamente:
 
-- `/config` > `Canais` > Auto-Trigger (ou `/server autotrigger channels`): escolha os canais onde ela responde de forma autônoma.
-- `/config` > `Canais` > Auto-Trigger (ou `/server autotrigger threshold`): defina quantas mensagens devem ser acumuladas antes que ela entre na conversa.
-- `/config` > `Comportamento` > Comportamento do gatilho: configure gatilhos aleatórios baseados em temporizador para um canal.
+- `/config` > `Canais` > `Gatilho Automático` (ou `/server autotrigger channels`): escolha os canais onde ela responde de forma autônoma.
+- `/config` > `Canais` > `Gatilho Automático` (ou `/server autotrigger threshold`): defina quantas mensagens devem ser acumuladas antes que ela entre na conversa.
+- `/config` > `Comportamento` > `Comportamento de Gatilho`: configure gatilhos aleatórios baseados em temporizador para um canal.
 
 Use o acionamento automático em canais casuais dedicados onde você deseja que o bot participe naturalmente.
 
@@ -106,7 +106,7 @@ Se o nome de uma pessoa for usado com frequência em conversas regulares, palavr
 
 Quando DTM está ativo:
 
-- `@{trigger}` (a palavra acionadora prefixada com `@`) aciona uma resposta
+- `@{trigger}` (a palavra-gatilho prefixada com `@`) aciona uma resposta
 - Discord menciona que `@TomoriBot` ainda aciona uma resposta
 - [Respostas que a acionam](#how-to-trigger-her) ainda funcionam
 - `/respond` ainda funciona

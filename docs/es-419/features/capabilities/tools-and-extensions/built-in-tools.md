@@ -19,7 +19,7 @@ Si una capacidad no parece estar disponible, pregúntale por qué. Puede informa
 | Mensaje multicanal | `{cross_channel_tool}` | `cross_channel_messaging_enabled` + el solicitante puede publicar allí | Actúa en otro canal o hilo, con informe opcional. |
 | Crear hilo | `{create_thread_tool}` | `thread_creation_enabled` + permisos de hilo (también los del solicitante, para otro canal) | Abre un hilo público y publica su mensaje inicial. |
 | Lanzar dados | - | `dice_rolling_enabled` | Lanza dados públicamente y usa el resultado obtenido en el juego de rol. |
-| Seleccionar sticker | `{sticker_tool}` | `sticker_usage_enabled` | Añade un sticker coincidente del servidor o una expresión personalizada a una respuesta. |
+| Seleccionar sticker | `{sticker_tool}` | `sticker_usage_enabled` | Agrega un sticker coincidente del servidor o una expresión personalizada a una respuesta. |
 | Administrar mensaje | `{manage_message_tool}` | `manage_message_enabled` | Fija, edita o elimina mensajes recientes (fijar necesita `Administrar mensajes`). |
 | Bloquear / desbloquear usuario | `{block_user_tool}` / `{unblock_user_tool}` | `user_blocking_enabled` | Silencio/bloqueo de un usuario en el ámbito de la persona (no toca las memorias). |
 | Interactuar con mensaje reciente | `{message_interaction_tool}` | - | Reacciona o envía una respuesta breve a un mensaje reciente. |

@@ -89,22 +89,22 @@ Use `/personal config` para personalizar recursos adicionais:
 - **Modos de resposta** (`Avançado` > `Modos de Resposta`): alterne sua substituição pessoal para [Modo de disparo deliberado](/pt-BR/features/chatting-personality/chatting-and-triggers/#deliberate-trigger-mode).
 - **Personificação** (`Avançado` > `Personificação`): defina um prompt reutilizável usado quando alguém invoca `/impersonate user` para você.
 
-## Destaque pessoal
+## Destaque Pessoal
 <!-- anchor: personal-spotlight -->
 
-O Personal Spotlight restringe quais personas você pode acionar em um canal específico e, opcionalmente, atribui uma persona substituta de acionamento automático para suas mensagens nesse canal. O escopo é seu e de um canal: não afeta mais ninguém no servidor.
+O Destaque Pessoal restringe quais personas você pode acionar em um canal específico e, opcionalmente, atribui uma persona substituta de acionamento automático para suas mensagens nesse canal. O escopo é seu e de um canal: não afeta mais ninguém no servidor.
 
-Para configurar um Spotlight em `/personal config` > `Avançado` > Spotlight Pessoal:
+Para configurar um destaque em `/personal config` > `Avançado` > `Destaque Pessoal`:
 
 1. Selecione uma duração em horas (insira `0` para mantê-lo ativo até ser removido manualmente).
 2. Escolha o canal de destino.
 3. Selecione as personas que você deseja permitir em seu destaque.
 4. Opcionalmente, escolha uma dessas personas como sua **persona pessoal de acionamento automático** (a resposta padrão para suas mensagens nesse canal). As menções explícitas ainda podem ter como alvo qualquer pessoa permitida. Pressione `Salvar Destaque` para pular a configuração de uma persona de acionamento automático.
 
-### Regras em destaque
+### Regras do Destaque Pessoal
 
-- O Spotlight apenas restringe o acesso: você não pode acionar personas excluídas da sua lista de destaque.
+- O Destaque Pessoal apenas restringe o acesso: você não pode acionar personas excluídas da sua lista de destaque.
 - Ele respeita as permissões pessoais no nível do servidor configuradas em `/moderation`.
 - As transferências de proxy de persona são restritas às personas incluídas em sua lista de destaque.
 
-Gerencie ou remova destaques em `/personal config` > `Avançado` > Destaque pessoal (desmarque as entradas para removê-los; os holofotes cronometrados expiram automaticamente). Em `/help`, escolha `Avançado` > `Destaque Pessoal` para um resumo rápido.
+Gerencie ou remova destaques em `/personal config` > `Avançado` > `Destaque Pessoal` (desmarque as entradas para removê-los; os destaques temporários expiram automaticamente). Em `/help`, escolha `Avançado` > `Destaque Pessoal` para um resumo rápido.

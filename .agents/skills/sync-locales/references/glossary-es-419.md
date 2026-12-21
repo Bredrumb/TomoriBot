@@ -58,3 +58,16 @@
 * Cooldown: tiempo de espera replaced by enfriamiento, because tiempo de espera means timeout.
 * Trigger word: palabra desencadenante replaced by palabra de activación, matching modo de activación.
 
+## Machine-translation traps
+
+These wrong renderings shipped in the docs and were corrected. Never reintroduce them.
+
+| English | Use | Never |
+|---|---|---|
+| prompt | prompt | pedido, aviso, mensaje |
+| prompt injection | inyección de prompts | inyectar rápidamente |
+| endpoint | punto de conexión | punto final, terminal |
+| Custom (provider) | Personalizado | Costumbre |
+| add | agregar | añadir |
+| you (form of address) | tú | usted (never mix forms within a page) |
+| Personal Spotlight | Enfoque personal | Personal Spotlight, foco, centro de atención, destacado |

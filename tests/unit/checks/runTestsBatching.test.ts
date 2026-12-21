@@ -51,6 +51,16 @@ describe("runTests batching", () => {
     expect(dbLane?.batches.flatMap((batch) => batch.files)).toEqual(dbFiles);
   });
 
+  it("runs the schema restore alone after every other database batch", async () => {
+    const recovery = "tests/regression/db/encryption-recovery.regression.test.ts";
+    const stats = "tests/regression/db/stat.regression.test.ts";
+    const refresh = "tests/regression/db/pluralbuddy-oauth-refresh.regression.test.ts";
+    const lanes = await planLanes([recovery, stats, refresh]);
+    const batches = lanes.find((lane) => lane.id === "db")?.batches;
+    expect(batches?.slice(0, -1).flatMap((batch) => batch.files)).toEqual([stats, refresh]);
+    expect(batches?.at(-1)?.files).toEqual([recovery]);
+  });
+
   it("keeps an oversized single path in its own batch without looping or dropping files", () => {
     const oversized = `tests/unit/${"a".repeat(MAX_TEST_BATCH_ARG_CHARS)}.test.ts`;
     const normal = "tests/unit/small.test.ts";

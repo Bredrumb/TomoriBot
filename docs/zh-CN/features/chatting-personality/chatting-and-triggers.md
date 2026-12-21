@@ -89,16 +89,16 @@ TomoriBot被召唤时响应。
 
 自动触发让TomoriBot加入对话而无需直接提及：
 
-- `/config` > `频道` > 自动触发（或`/server autotrigger channels`）：选择她自主响应的通道。
+- `/config` > `频道` > 自动触发（或`/server autotrigger channels`）：选择她自主响应的频道。
 - `/config` > `频道` > 自动触发（或`/server autotrigger threshold`）：设置她在加入对话前必须累积多少条消息。
-- `/config` > `行为` > 触发行为：为通道配置基于定时器的随机触发。
+- `/config` > `行为` > 触发行为：为频道配置基于定时器的随机触发。
 
 在你希望机器人自然参与的专用休闲频道中使用自动触发。
 
 ## 明确触发模式
 <!-- anchor: deliberate-trigger-mode -->
 
-如果在日常对话中经常使用人格的名字，简单的触发词可能会意外激活她。故意触发模式 (DTM) 通过忽略未经修饰的触发字来防止意外激活。
+如果在日常对话中经常使用人格的名字，简单的触发词可能会意外激活她。明确触发模式 (DTM) 通过忽略未经修饰的触发字来防止意外激活。
 
 当DTM有效时：
 
@@ -114,10 +114,10 @@ TomoriBot被召唤时响应。
 - `/personal config`：各个成员覆盖他们自己的消息的设置：
   - `off`：始终允许普通触发词
   - `follow`：遵循服务器设置
-  - `on`：总是需要刻意调用
+  - `on`：总是需要明确调用
 
 在`/help`中，选择`行为`，然后选择`明确触发模式`，作为Discord摘要。
 
 :::note
-故意触发模式（本页）控制她何时回复。明确工具模式控制在转弯时向模型呈现哪些工具。两者均简写为Discord中的“DTM”； 请参阅[工具和扩展](/features/capabilities/tools-and-extensions/deliberate-tool-mode/)。
+明确触发模式（本页）控制她何时回复。明确工具模式控制每一轮向模型提供哪些工具。两者均简写为Discord中的“DTM”； 请参阅[工具和扩展](/features/capabilities/tools-and-extensions/deliberate-tool-mode/)。
 :::

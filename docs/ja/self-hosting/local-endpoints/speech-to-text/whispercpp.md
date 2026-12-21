@@ -7,7 +7,7 @@ aiGenerated: true
 
 [whisper.cpp](https://github.com/ggerganov/whisper.cpp) を使用して、TomoriBot向けの高性能かつ軽量の音声認識を実行します。
 
-TomoriBotは、OpenAI互換のオーディオトランスクリプションエンドポイント (`POST /v1/audio/transcriptions`) を介してWhisper.cppに接続します。
+TomoriBotは、OpenAI互換の音声文字起こしエンドポイント (`POST /v1/audio/transcriptions`) を介してwhisper.cppに接続します。
 
 ## セットアップ
 
@@ -31,6 +31,6 @@ whisper.cppのビルドが異なるエンドポイント形式を公開してい
 
 エンドポイントの登録とモデルのセットアップには`/providers`を使用してください。その後、`/config` > モデル > モデルの切り替えを開き、登録したエンドポイントを選択して有効化します。
 
-## トランスクリプトを使用する
+## 文字起こしを使う
 
-登録後、TomoriBotはバックグラウンドで音声添付ファイルを文字起こしし、テキストをチャットコンテキストに追加します。トランスクリプトをチャットに視覚的に投稿したい場合にのみ、「`/config`」>「動作」>「通知動作」を使用します。
+登録後、TomoriBotはバックグラウンドで音声添付ファイルを文字起こしし、テキストをチャットコンテキストに追加します。文字起こしをチャットにも表示したい場合にのみ、`/config` > 動作 > 通知動作を使用します。

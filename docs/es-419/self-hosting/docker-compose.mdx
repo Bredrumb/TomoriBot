@@ -131,7 +131,7 @@ Si la preparación funciona pero el bot no se conecta o no escuchas audio, compr
 
 Deja `SHARD_COUNT` y `SHARD_IDS` sin definir para el comportamiento predeterminado: un solo proceso es dueño de todos los shards recomendados por Discord al iniciar. Las instalaciones pequeñas normalmente reciben un solo shard. Este modo no usa leases de shards ni escucha de invalidación de caché. Varios shards pueden compartir el mismo proceso.
 
-Para ejecutar cuatro shards en el servicio existente, añade `SHARD_COUNT=4` a `.env` y deja `SHARD_IDS` sin definir. Añade esta anulación de servicio en `compose.override.yaml` para permitir que el apagado acotado termine de forma limpia:
+Para ejecutar cuatro shards en el servicio existente, agrega `SHARD_COUNT=4` a `.env` y deja `SHARD_IDS` sin definir. Agrega esta anulación de servicio en `compose.override.yaml` para permitir que el apagado acotado termine de forma limpia:
 
 ```yaml
 services:

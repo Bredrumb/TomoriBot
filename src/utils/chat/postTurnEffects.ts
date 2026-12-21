@@ -238,6 +238,19 @@ async function recordUsageStats(context: ChatTurnContext, result: GenerationTurn
       });
     }
     statRepository.recordStat({ serverId, userId, lineageId: primaryLineage, metric: "text_generated" });
+    const spokenTurn = context.streamingContext.spokenTurn;
+    if (spokenTurn) {
+      void spokenTurn.replyHeard.then((heard) => {
+        if (!heard) return;
+        statRepository.recordStat({
+          serverId,
+          userId,
+          lineageId: primaryLineage,
+          metric: "voice_turn",
+          metricKey: spokenTurn.minimal ? "minimal" : "default",
+        });
+      });
+    }
 
     // Record target ID in metric_key while keeping actor user_id and primaryLineage so impersonation stays
     // queryable without altering card reads.

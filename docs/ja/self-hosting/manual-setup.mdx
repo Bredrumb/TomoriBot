@@ -66,7 +66,7 @@ cp .env.example .env
 - `ALLOW_PRIVATE_NETWORK`：`true`、`false`、または`host:port`のリストです。選択方法は[プライベートネットワーク](/self-hosting/setup-wizard/#private-networks)を参照してください。
 
 データベースのバックアップとは別に、暗号化シークレットの保護されたコピーを保管してください。新しいバックアップには `.env` が含まれません。ローテーションには、`CRYPTO_SECRET_V1`、`CRYPTO_SECRET_V2`、またはそれ以降の正の整数バージョンを使用し、オプションで `CRYPTO_SECRET_CURRENT` を選択できます。
-:::note[No native PostgreSQL?]
+:::note[PostgreSQLを直接インストールできない場合]
 コンテナー内でデータベースのみを実行し、そのデータベースに`POSTGRES_*`値を指定します。
 
 ```sh

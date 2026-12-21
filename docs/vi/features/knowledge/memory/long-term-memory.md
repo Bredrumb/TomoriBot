@@ -22,7 +22,7 @@ Bạn có thể tự lưu bộ nhớ, hoặc TomoriBot có thể quyết định
 
 Sau cuộc gọi thoại, TomoriBot tìm những thông tin và sở thích có giá trị lâu dài mà người tham gia đã nói. Câu hỏi thông thường, kết quả tra cứu và lời nhắc một lần được dùng làm ngữ cảnh hội thoại. Các quy tắc quyền riêng tư và giới hạn vẫn áp dụng. TomoriBot chỉ xác nhận việc lưu trong kênh nhật ký nếu kênh đã được thiết lập và quyền riêng tư của các kênh liên quan cho phép.
 
-Nếu bạn muốn bot lưu điều gì đó, hãy bảo bot ghi nhớ hoặc tự thêm vào. Quản lý máy chủ có thể tắt tính năng tự động lưu trong `/config` > `Permissions`.
+Nếu bạn muốn bot lưu điều gì đó, hãy bảo bot ghi nhớ hoặc tự thêm vào. Quản lý máy chủ có thể tắt tính năng tự động lưu bằng cách tắt `Tự học` trong `/config` > `Plugin` > `Công cụ khả dụng`.
 
 Dùng `{@userId}` trong bộ nhớ cá nhân hoặc bộ nhớ máy chủ để gọi tên một người bằng biệt danh mà persona đang hoạt động dùng cho họ. TomoriBot sẽ điền tên vào khi gợi nhớ bộ nhớ đó.
 Xem [Macro prompt](/features/prompt-macros/#refer-to-a-specific-discord-user).

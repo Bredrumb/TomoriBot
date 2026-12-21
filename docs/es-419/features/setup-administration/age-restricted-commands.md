@@ -7,13 +7,13 @@ sidebar:
 TomoriBot mantiene su categoría de comandos exclusivos para adultos `/nsfw` detrás de la
 barrera de edad integrada de Discord, oculta hasta que decides activarla.
 
-TomoriBot no añade un filtro de contenido al chat, las imágenes ni los videos generados. Lo que un modelo puede generar depende del proveedor y del modelo. La generación de imágenes y video también depende de los ajustes de capacidad del servidor; no está limitada por la categoría `/nsfw`. Otras funciones pueden tener sus propias restricciones, como la [búsqueda de Danbooru](/features/capabilities/tools-and-extensions/danbooru/).
+TomoriBot no agrega un filtro de contenido al chat, las imágenes ni los videos generados. Lo que un modelo puede generar depende del proveedor y del modelo. La generación de imágenes y video también depende de los ajustes de capacidad del servidor; no está limitada por la categoría `/nsfw`. Otras funciones pueden tener sus propias restricciones, como la [búsqueda de Danbooru](/features/capabilities/tools-and-extensions/danbooru/).
 
 ## Activar comandos con restricción de edad
 
-1. En Discord, abra `User Settings` > `Privacy & Safety`.
+1. En Discord, abre `User Settings` > `Privacy & Safety`.
 2. Activa `Allow access to age-restricted commands in apps`. Debes tener 18 años o más.
-3. Ejecuta comandos con restricción de edad en canales marcados como `Age-Restricted Channel`. Para marcar un canal, haga clic derecho en él, seleccione `Edit Channel` y active `Age-Restricted Channel` (requiere permiso para administrar canales).
+3. Ejecuta comandos con restricción de edad en canales marcados como `Age-Restricted Channel`. Para marcar un canal, haz clic derecho en él, selecciona `Edit Channel` y activa `Age-Restricted Channel` (requiere permiso para administrar canales).
 
 Si un comando está restringido y el canal no está marcado como restringido por edad, Discord no mostrará ni permitirá ejecutar el comando.
 

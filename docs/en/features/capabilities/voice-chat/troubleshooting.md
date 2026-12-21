@@ -38,11 +38,25 @@ waits for you to speak or type. The command posts a public confirmation. The ser
 - **Typing works but your microphone does not.** Use `/voice say` meanwhile. Check that Discord
   detects your microphone, your privacy setting allows listening, and your speech-to-text model
   supports your language.
-- **She starts speaking late.** Choose a voice that
-  [streams in calls](/features/capabilities/voice-chat/setup/#local-text-to-speech). Other voices
-  finish each phrase before it plays.
 
 For a bot you host in Docker, see [Docker voice troubleshooting](/self-hosting/docker-compose/#voice-troubleshooting).
+
+## Replies are too slow
+<!-- anchor: replies-are-too-slow -->
+
+The reply model usually takes the longest, so start there. A [latency report](#latency-report)
+shows which step is slow.
+
+- **Pick a fast reply model.** Small, fast models such as DeepSeek Flash on DeepSeek or Claude Haiku
+  on Anthropic answer sooner than larger ones. Spoken replies already skip thinking.
+- **Run the reply model yourself.** A [local model](/self-hosting/local-endpoints/setup-local-llm/)
+  on a strong GPU skips the trip to a hosted service.
+- **Choose a voice that streams.** A voice that
+  [streams in calls](/features/capabilities/voice-chat/setup/#local-text-to-speech) starts speaking
+  before the whole line is ready. Other voices finish each phrase before it plays.
+- **Transcribe while you speak.** A
+  [speech-to-text engine](/features/capabilities/voice-chat/setup/#local-speech-to-text) that
+  transcribes as you talk saves the wait after you stop.
 
 ## Latency report
 <!-- anchor: latency-report -->

@@ -151,3 +151,22 @@ Manage Server 与 Manage Webhooks 是 Discord 权限名而不是面板标签，�
 - 基础触发词 `tomori`、`tomo` 保持英文小写，翻译时不得改成中文。
 - `STM`、`DTM`、`BYOK`、`TTS`、`STT`、`NSFW`、`MCP`、`RAG` 等缩写保留英文，顺序统一为中文在前、缩写括注在后，例如「短期记忆（STM）」「明确触发模式（DTM）」。首次出现之后用哪一个，逐个词在术语表里写明：「短期记忆」按术语表用中文，「STM 分类」「STM 参数」等固定搭配用缩写，不在同一段里两种混用。
 
+## Machine-translation traps
+
+These wrong renderings shipped in the docs and were corrected. Never reintroduce them.
+
+| English | Use | Never |
+|---|---|---|
+| engine | 引擎 | 发动机 |
+| endpoint | 端点 | 终端 |
+| model | 模型 | 型号 |
+| member | 成员 | 会员 |
+| Custom (provider) | 自定义 | 风俗 |
+| transcript | 转写文本 | 成绩单, 文字记录 |
+| coding | 编程 | 编码 |
+| channel | 频道 | 通道, 渠道 |
+| token | 令牌 | 代币 |
+| memory | 记忆 | 内存 |
+| provider | 提供方 | 提供商, 提供者, 提供程序 |
+| Personal Spotlight | 个人聚焦 | 个人焦点, 个人聚光灯, Personal Spotlight |
+| Matrix (protocol) | Matrix | 矩阵 |

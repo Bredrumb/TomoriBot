@@ -8,7 +8,7 @@ import { runPostTurnEffects } from "@/utils/chat/postTurnEffects";
 import * as nudgeCache from "@/modules/natural-nudges/runtime/configCache";
 import { normalizeChatInvocation } from "@/utils/chat/admission";
 import { initializeLocalizer } from "@/utils/text/localizer";
-import { createPersona } from "../../helpers/fixtures";
+import { createPersona, createSpokenTurn } from "../../helpers/fixtures";
 
 const recorded: RecordStatInput[] = [];
 const recordStatSpy = spyOn(statRepository, "recordStat").mockImplementation((input: RecordStatInput) => {
@@ -181,9 +181,41 @@ describe("Natural Nudges turns stay out of engagement stats", () => {
 
     expect(metrics()).toContain("message_sent");
     expect(metrics()).toContain("active_hour");
+    expect(metrics()).not.toContain("voice_turn");
     expect(recorded.filter((entry) => entry.metric === "channel_turn").map((entry) => entry.metricKey)).toEqual([
       context.channel.id,
     ]);
+  });
+
+  it("counts a spoken reply once under its call mode after playback", async () => {
+    for (const minimal of [false, true]) {
+      recorded.length = 0;
+      const context = makeContext(false);
+      const playback = Promise.withResolvers<string | null>();
+      context.streamingContext.spokenTurn = createSpokenTurn({ minimal, replyHeard: playback.promise });
+      await runPostTurnEffects(context, completed);
+      expect(metrics()).not.toContain("voice_turn");
+      playback.resolve("hello");
+      await playback.promise;
+
+      expect(recorded.filter((entry) => entry.metric === "voice_turn")).toEqual([
+        {
+          serverId: 7,
+          userId: 42,
+          lineageId: LINEAGE_ID,
+          metric: "voice_turn",
+          metricKey: minimal ? "minimal" : "default",
+        },
+      ]);
+    }
+  });
+
+  it("keeps generation usage without a voice turn when synthesis fails", async () => {
+    const context = makeContext(false);
+    context.streamingContext.spokenTurn = createSpokenTurn({ replyHeard: Promise.resolve(null) });
+    await runPostTurnEffects(context, completed);
+    expect(metrics()).toContain("model_used");
+    expect(metrics()).not.toContain("voice_turn");
   });
 
   it("records a thread turn under its parent channel", async () => {

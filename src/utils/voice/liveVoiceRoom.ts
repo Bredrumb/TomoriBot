@@ -6,6 +6,7 @@ import { presetLiveVoiceName } from "@/db/seed/catalog/personas/liveVoices";
 import { CooldownType, PrivacyLevel, type TomoriState, type UserRow } from "@/types/db/schema";
 import { UNPAIRED_SAMPLE_DIALOGUE_SENTINEL } from "@/types/preset/presetExport";
 import {
+  GEMINI_LIVE_MODEL,
   type GeminiLiveCredential,
   GeminiLiveSetupError,
   openGeminiLive,
@@ -13,6 +14,7 @@ import {
 } from "@/providers/google/geminiLive";
 import { enforceGlobalRateLimit } from "@/utils/chat/admissionGuards";
 import { cooldownRepository } from "@/utils/db/repositories/CooldownRepository";
+import { statRepository } from "@/utils/db/repositories/StatRepository";
 import { createLocalTurnAnchor } from "@/utils/discord/turnAnchor";
 import { sendPersonaPost } from "@/utils/discord/webhook/personaPost";
 import { reserveTextQuota, releaseTextQuota } from "@/utils/quota/textQuotaManager";
@@ -75,6 +77,16 @@ interface LiveReply {
   resource?: AudioResource;
   ended: boolean;
   settled: boolean;
+}
+
+interface LivePlaybackTurn {
+  dispatched: boolean;
+  onDispatch?: () => void;
+}
+
+interface LiveFrameOwner {
+  turn: LivePlaybackTurn;
+  timing?: LiveReplyTiming;
 }
 
 function liveVoice(persona: TomoriState) {
@@ -182,38 +194,43 @@ class LivePlayback {
   private tail = Buffer.alloc(0);
 
   private playingReply?: LiveReplyTiming;
-  private frameOwners?: WeakMap<Buffer, LiveReplyTiming>;
+  private turn?: LivePlaybackTurn;
+  private frameOwners = new WeakMap<Buffer, LiveFrameOwner>();
   private restoreDispatch?: () => void;
 
   constructor(
     private session: VoiceSession,
     canPlay: () => boolean,
-    diagnostics?: LiveVoiceDiagnostics,
   ) {
-    const owners = new WeakMap<Buffer, LiveReplyTiming>();
-    if (diagnostics) this.frameOwners = owners;
     const connection = session.connection;
     const prepare = connection.prepareAudioPacket;
     const dispatch = connection.dispatchAudio;
-    let prepared: LiveReplyTiming | undefined;
+    let prepared: LiveFrameOwner | undefined;
     const onPrepare = (packet: Buffer) => {
-      prepared = owners.get(packet);
+      prepared = this.frameOwners.get(packet);
       return prepare.call(connection, packet);
     };
     const onDispatch = () => {
       if (!canPlay()) return false;
       const sent = dispatch.call(connection);
       if (sent && prepared) {
-        if (prepared.firstDispatch === undefined) {
-          prepared.firstDispatch = performance.now();
-          prepared.ping = connection.ping;
+        const { turn, timing } = prepared;
+        if (!turn.dispatched) {
+          turn.dispatched = true;
+          turn.onDispatch?.();
         }
-        prepared.dispatchedFrames++;
+        if (timing) {
+          if (timing.firstDispatch === undefined) {
+            timing.firstDispatch = performance.now();
+            timing.ping = connection.ping;
+          }
+          timing.dispatchedFrames++;
+        }
       }
       prepared = undefined;
       return sent;
     };
-    if (diagnostics) connection.prepareAudioPacket = onPrepare;
+    connection.prepareAudioPacket = onPrepare;
     connection.dispatchAudio = onDispatch;
     this.restoreDispatch = () => {
       if (connection.prepareAudioPacket === onPrepare) connection.prepareAudioPacket = prepare;
@@ -230,13 +247,15 @@ class LivePlayback {
       this.session.player.play(this.resource);
     }
     const pcm = Buffer.concat([this.tail, data]);
+    this.turn ??= { dispatched: false };
+    const owner = { turn: this.turn, timing: reply };
     let offset = 0;
     while (offset + LIVE_FRAME_BYTES <= pcm.length) {
       if (stream.readableLength >= MAX_QUEUED_OUTPUT_FRAMES) throw new Error("Live playback queue full");
       const packet = Buffer.from(
         this.encoder.encode(pcm.subarray(offset, offset + LIVE_FRAME_BYTES), LIVE_FRAME_SAMPLES),
       );
-      if (reply) this.frameOwners?.set(packet, reply);
+      if (reply || !owner.turn.dispatched) this.frameOwners.set(packet, owner);
       stream.push(packet);
       if (reply) reply.queuedFrames = Math.max(reply.queuedFrames, stream.readableLength);
       offset += LIVE_FRAME_BYTES;
@@ -245,10 +264,15 @@ class LivePlayback {
     return this.resource;
   }
 
-  finish(reply?: LiveReplyTiming) {
+  finish(reply?: LiveReplyTiming, onSpoken?: () => void) {
     if (this.tail.length) this.append(Buffer.alloc(LIVE_FRAME_BYTES - this.tail.length), reply);
     this.stream?.push(null);
     this.stream = undefined;
+    if (onSpoken && this.turn) {
+      if (this.turn.dispatched) onSpoken();
+      else this.turn.onDispatch = onSpoken;
+      this.turn = undefined;
+    }
   }
 
   interrupt(bargeIn = false) {
@@ -256,6 +280,7 @@ class LivePlayback {
       this.playingReply.localStop = performance.now();
     }
     this.playingReply = undefined;
+    this.turn = undefined;
     stopVoicePlayback(this.session);
     this.stream?.destroy();
     this.stream = undefined;
@@ -513,6 +538,19 @@ export async function joinGeminiLiveRoom(
   };
   const openConversation = async (socketSignal: AbortSignal, conversationPersona = persona) => {
     let socket: LiveSocket | undefined;
+    const scope =
+      userId === null
+        ? null
+        : {
+            serverId: conversationPersona.server_id,
+            userId,
+            lineageId: conversationPersona.persona_lineage_id ?? 0,
+          };
+    const recordSpokenTurn = () => {
+      if (!scope) return;
+      statRepository.recordStat({ ...scope, metric: "voice_turn", metricKey: "live" });
+      statRepository.recordStat({ ...scope, metric: "model_used", metricKey: GEMINI_LIVE_MODEL });
+    };
     const [memories, tools] = await Promise.all([
       liveMemories(conversationPersona, member, user, room),
       createLiveVoiceTools(
@@ -571,8 +609,18 @@ export async function joinGeminiLiveRoom(
         modelSpeaking = false;
         discardModelTurn = false;
         if (endToolTurn) tools.end();
-        playback?.finish(diagnostics?.activeReply);
+        playback?.finish(diagnostics?.activeReply, endToolTurn ? recordSpokenTurn : undefined);
         endReply();
+      },
+      turnUsage: (usage) => {
+        if (!scope) return;
+        for (const [metric, delta] of [
+          ["tokens_in", usage.promptTokenCount],
+          ["tokens_out", (usage.responseTokenCount ?? 0) + (usage.thoughtsTokenCount ?? 0)],
+          ["cache_read_tokens", usage.cachedContentTokenCount],
+        ] as const) {
+          if (delta) statRepository.recordStat({ ...scope, metric, metricKey: GEMINI_LIVE_MODEL, delta });
+        }
       },
       closed: (issue) => {
         tools.close();
@@ -626,15 +674,11 @@ export async function joinGeminiLiveRoom(
     });
     session = call;
     const decoder = createVoiceOpusDecoder();
-    playback = new LivePlayback(
-      call,
-      () => {
-        if (live.tools.audienceAllowed()) return true;
-        stop();
-        return false;
-      },
-      diagnostics,
-    );
+    playback = new LivePlayback(call, () => {
+      if (live.tools.audienceAllowed()) return true;
+      stop();
+      return false;
+    });
     let pause: ReturnType<typeof setTimeout> | undefined;
     type Burst = {
       timing?: ReturnType<LiveVoiceDiagnostics["startInput"]>;

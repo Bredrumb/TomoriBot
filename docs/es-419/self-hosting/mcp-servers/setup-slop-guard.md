@@ -32,7 +32,7 @@ Esto compila la imagen, inicia un contenedor `slop-guard` en `127.0.0.1:8765`, e
 
 ## Registrarlo
 
-1. Abre `/config` > Plugins > Servidores MCP y selecciona `+ Añadir MCP`.
+1. Abre `/config` > Plugins > Servidores MCP y selecciona `+ Agregar MCP`.
 2. Establece `URL del servidor` en `http://slop-guard:8765/mcp` (Opción A) o `http://localhost:8765/mcp` (Opción B). Deja `Token de autenticación` vacío.
 3. Establece `Tipo de servidor` en `Corrector de prosa`.
 4. Abre `/config` > Plugins > Revisión de respuestas y elige `<nombre del servidor> / check_slop` en `Comprobaciones de reglas`.
@@ -47,7 +47,7 @@ Las direcciones locales funcionan porque TomoriBot autoalojado se ejecuta con `R
 |---|---|---|
 | `SLOP_GUARD_CONFIG` | reglas empaquetadas | Ruta dentro del contenedor a una configuración de reglas JSONL. Monta el archivo y apunta esta variable hacia él. |
 | `SLOP_GUARD_PORT` | `8765` | Puerto de escucha. |
-| `SLOP_GUARD_ALLOWED_HOSTS` | `slop-guard:*,localhost:*,127.0.0.1:*` | Valores de encabezado `Host` que acepta el servidor. Añade el nombre de host que pusiste en `URL del servidor` si no está en esta lista; cualquier otro host recibe HTTP 421. |
+| `SLOP_GUARD_ALLOWED_HOSTS` | `slop-guard:*,localhost:*,127.0.0.1:*` | Valores de encabezado `Host` que acepta el servidor. Agrega el nombre de host que pusiste en `URL del servidor` si no está en esta lista; cualquier otro host recibe HTTP 421. |
 
 Las reglas predeterminadas de slop-guard están dirigidas a la prosa generada en documentación y artículos. Las respuestas informales de juego de rol activan algunas de ellas, como las comprobaciones de viñetas o listas de tres elementos, por lo que el informe es meramente consultivo: el revisor decide si una coincidencia es relevante para la persona. Menciona el informe en tu prompt de revisor si deseas que el revisor lo pondere de una manera particular. La herramienta `sg-fit` de slop-guard puede ajustar una configuración de reglas a tus propios ejemplos buenos y malos.
 

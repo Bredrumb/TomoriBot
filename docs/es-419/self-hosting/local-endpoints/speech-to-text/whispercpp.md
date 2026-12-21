@@ -7,7 +7,7 @@ aiGenerated: true
 
 Ejecuta conversión de voz a texto liviana y de alto rendimiento para TomoriBot usando [whisper.cpp](https://github.com/ggerganov/whisper.cpp).
 
-TomoriBot se conecta a Whisper.cpp a través de su punto final de transcripción de audio compatible con OpenAI (`POST /v1/audio/transcriptions`).
+TomoriBot se conecta a whisper.cpp a través de su punto de conexión de transcripción de audio compatible con OpenAI (`POST /v1/audio/transcriptions`).
 
 ## Configuración
 
@@ -34,4 +34,4 @@ Usa `/providers` para registrar el endpoint y configurar el modelo. Luego abre `
 
 ## Usar transcripciones
 
-Después del registro, TomoriBot transcribe los archivos adjuntos de audio en segundo plano y agrega el texto al contexto del chat. Utilice `/config` > Comportamiento > Comportamiento de avisos solo si también desea que las transcripciones se publiquen de manera visible en el chat.
+Después del registro, TomoriBot transcribe los archivos adjuntos de audio en segundo plano y agrega el texto al contexto del chat. Usa `/config` > `Comportamiento` > `Comportamiento de avisos` solo si también quieres que las transcripciones se publiquen de manera visible en el chat.

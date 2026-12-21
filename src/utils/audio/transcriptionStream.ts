@@ -5,6 +5,7 @@ import { createElevenLabsSttProtocol } from "@/utils/audio/elevenLabsSttStream";
 import type { AudioBufferTranscriptionResult } from "@/utils/audio/audioAttachmentTranscription";
 import { redactProviderDetail, reportProviderFailure } from "@/utils/provider/providerErrorMetrics";
 import type { TranscriptionTarget } from "@/utils/provider/speechEndpointResolver";
+import { recordSpeechRequest } from "@/utils/stats/speechMetrics";
 
 const STREAM_SETUP_TIMEOUT_MS = 3_000;
 const STREAM_FINAL_TIMEOUT_MS = 1_000;
@@ -376,7 +377,11 @@ export class TranscriptionStreams {
       this.speakers.set(speaker, entry);
     }
     const segment = await entry.session.begin(canSend);
-    return segment ? { segment, sampleRate: protocol.sampleRate } : null;
+    if (!segment) return null;
+    void segment.final.then((final) => {
+      if (final) recordSpeechRequest("speech_transcribed", "voice_call", target, context);
+    });
+    return { segment, sampleRate: protocol.sampleRate };
   }
 
   close(speaker?: string): void {

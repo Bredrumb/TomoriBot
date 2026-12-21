@@ -1,33 +1,35 @@
 ---
-title: "Chuyển lời nói thành văn bản (Engine cục bộ)"
+title: "Chuyển giọng nói thành văn bản (Engine cục bộ)"
 sidebar:
   label: "Tổng quan"
-  groupLabel: "Chuyển lời nói thành văn bản"
+  groupLabel: "Chuyển giọng nói thành văn bản"
   order: 7
 aiGenerated: true
 ---
 
 import { CardGrid, LinkCard } from "@astrojs/starlight/components";
 
-Phiên âm tệp âm thanh và đầu vào micro bằng engine chuyển lời nói thành văn bản cục bộ.
+Phiên âm tệp âm thanh và đầu vào micro bằng engine chuyển giọng nói thành văn bản cục bộ.
 
-## Động cơ có sẵn
+## Engine có sẵn
 
 <CardGrid>
   <LinkCard title="WhisperX" href="/vi/self-hosting/local-endpoints/speech-to-text/whisperx/"
-    description="Phiên âm cục bộ thân thiện với người mới bắt đầu bằng cách sử dụng máy chủ WhisperX tham chiếu trong máy chủ/stt." />
-  <LinkCard title="thì thầm.cpp" href="/vi/self-hosting/local-endpoints/speech-to-text/whispercpp/"
-    description="Sử dụng máy chủ HTTP thì thầm nhẹ khi nó hiển thị điểm cuối phiên âm tương thích với OpenAI." />
+    description="Phiên âm cục bộ thân thiện với người mới bắt đầu bằng cách sử dụng máy chủ WhisperX tham chiếu trong servers/stt." />
+  <LinkCard title="whisper.cpp" href="/vi/self-hosting/local-endpoints/speech-to-text/whispercpp/"
+    description="Sử dụng máy chủ HTTP whisper.cpp nhẹ khi nó hiển thị endpoint phiên âm tương thích với OpenAI." />
   <LinkCard title="KoboldCPP" href="/vi/self-hosting/local-endpoints/speech-to-text/koboldcpp/"
-    description="Sử dụng STT dựa trên KoboldCPP STT dựa trên Whisper khi bản dựng của bạn hiển thị bản ghi âm tương thích với OpenAI." />
+    description="Dùng STT dựa trên Whisper của KoboldCPP khi bản dựng của bạn cung cấp phiên âm tương thích OpenAI." />
+  <LinkCard title="Cohere Transcribe" href="/self-hosting/local-endpoints/speech-to-text/cohere-transcribe/"
+    description="Phiên âm nhanh 14 ngôn ngữ với Cohere Transcribe 2 Nano, chạy bằng vLLM trên GPU NVIDIA." />
 </CardGrid>
 
 ## Luồng thiết lập
 
 1. Khởi động một máy chủ STT từ hướng dẫn công cụ ở trên.
-2. Trong `/providers`, chọn `+ Thêm endpoint tùy chỉnh mới` (hoặc `Add New Custom Endpoint`) và chọn `openai-compatible-transcription` (Phiên âm tương thích OpenAI).
-3. Chọn điểm cuối đã lưu và sử dụng model thả xuống của nó để thêm mã model được máy chủ báo cáo.
-4. Mở `/config` > `Model` > Chuyển model để chọn và kích hoạt điểm cuối đã đăng ký.
+2. Trong `/providers`, chọn `+ Thêm endpoint tùy chỉnh mới` và chọn `openai-compatible-transcription` (Phiên âm tương thích OpenAI).
+3. Chọn endpoint đã lưu và sử dụng model thả xuống của nó để thêm mã model được máy chủ báo cáo.
+4. Mở `/config` > `Model` > `Chuyển đổi model` để chọn và kích hoạt endpoint đã đăng ký.
 
 Việc chọn model phiên âm độc lập với `TTS (Thiết kế giọng đọc)` và `TTS (Sao chép giọng đọc)`. Chọn model hỗ trợ ngôn ngữ bạn định nói. Nếu endpoint có gợi ý ngôn ngữ, TomoriBot gửi gợi ý cùng âm thanh; kiểm tra hướng dẫn engine để biết hỗ trợ.
 

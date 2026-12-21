@@ -1034,6 +1034,7 @@ test.each([
 
 test("a stream close and a final timeout fall back with complete audio and disable the route", async () => {
   const { session, speaker, sockets, transport } = await joinFromTextChannel({ realtimeStt: true });
+  const stats = spyOn(statRepository, "recordStat").mockImplementation(() => {});
   spyOn(userCache, "getCachedUserRow").mockResolvedValue(createUserRow());
   const clip = voiceSegmentAudio(20).frames;
   const uploads: Buffer[] = [];
@@ -1064,12 +1065,14 @@ test("a stream close and a final timeout fall back with complete audio and disab
   emitMicrophonePackets(session, speaker.id, clip);
   session.connection.receiver.speaking.emit("end", speaker.id);
   await waitForStt(() => uploads.length === 3);
+  await waitForStt(() => stats.mock.calls.filter(([entry]) => entry.metric === "speech_transcribed").length === 3);
   expect(sockets).toHaveLength(3);
   expect(session.history).toEqual([]);
 });
 
 test("the caller's realtime segments retain capture order when finals arrive out of order", async () => {
   const { session, speaker, sockets, transport } = await joinFromTextChannel({ realtimeStt: true });
+  const stats = spyOn(statRepository, "recordStat").mockImplementation(() => {});
   spyOn(userCache, "getCachedUserRow").mockResolvedValue(createUserRow());
   transport.mockClear();
   const admitted = Promise.withResolvers<string>();
@@ -1084,9 +1087,12 @@ test("the caller's realtime segments retain capture order when finals arrive out
   microphoneTurn(session, speaker.id);
   await waitForStt(() => socket.messages.filter(({ type }) => type === "input_audio_buffer.commit").length === 2);
   socket.receive({ type: "input_audio_buffer.committed", item_id: "item_second" });
+  expect(stats.mock.calls.some(([entry]) => entry.metric === "speech_transcribed")).toBe(false);
   socket.complete("item_second", "Where do we go?");
   socket.complete("item_first", "It looks like rain, but");
   expect(await admitted.promise).toBe("It looks like rain, but Where do we go?");
+  const keys = stats.mock.calls.flatMap(([entry]) => (entry.metric === "speech_transcribed" ? [entry.metricKey] : []));
+  expect(keys).toEqual(["voice_call:openai-compatible-transcription", "voice_call:openai-compatible-transcription"]);
   expect(transport).not.toHaveBeenCalled();
 });
 
@@ -2550,6 +2556,10 @@ test("a text relay is offered outside voice and speaks once in the matched room"
     return { status: "completed", accumulatedText: answer };
   });
   const synthesis = spyOn(voiceSynthesis, "synthesizeVoiceMessage");
+  const stats = spyOn(statRepository, "recordStat").mockImplementation(() => {});
+  spyOn(userCache, "getCachedUserRow").mockImplementation(async (id) =>
+    createUserRow({ user_disc_id: id, user_id: id === f.outside.id ? 3 : 1 }),
+  );
   const policy = spyOn(speechRepo, "loadSpeechRoutingPolicy").mockClear();
   const personalText = spyOn(credentials, "resolvePersonalCapabilityCredentials").mockClear();
   expect((await send("Loung")).data).toEqual({ status: "spoken" });
@@ -2568,6 +2578,16 @@ test("a text relay is offered outside voice and speaks once in the matched room"
   expect(policy).toHaveBeenCalledWith(f.persona.server_id, null);
   expect(personalText.mock.calls.some(([, capability]) => capability === "text")).toBe(false);
   expect(synthesis.mock.calls.map(([params]) => params.script).join(" ")).toBe(answer);
+  expect(synthesis.mock.calls.every(([params]) => params.routing?.userId === null)).toBe(true);
+  const synthesized = stats.mock.calls.flatMap(([entry]) => (entry.metric === "speech_synthesized" ? [entry] : []));
+  expect(synthesized).toEqual(
+    synthesis.mock.calls.map(() => ({
+      serverId: f.persona.server_id,
+      userId: 3,
+      metric: "speech_synthesized",
+      metricKey: "voice_call:tts-clone",
+    })),
+  );
   expect(f.session.history.at(-1)?.content).toBe(answer);
   expect(f.session.history.some((entry) => entry.authorType === "user" && entry.content === request)).toBe(false);
   expect((await send(f.room.id)).data).toEqual({ status: "attempted" });
@@ -3372,6 +3392,11 @@ test("Live executes only admitted voice tools and correlates results and cancell
   );
   spyOn(taskNotices, "sendTaskEmbedWithExpand").mockResolvedValue(undefined);
   const responses: { id: string; response: { text?: string; error?: unknown } }[] = [];
+  const stats = spyOn(statRepository, "recordStat").mockImplementation(() => {});
+  const spoken = () =>
+    stats.mock.calls.flatMap(([entry]) =>
+      entry.metric === "voice_turn" || entry.metric === "model_used" ? [entry.metric] : [],
+    );
   let microphoneCommitted = false;
   let declarations: { name: string; parameters?: { properties: object } }[] = [];
   let receive!: (message: object) => void;
@@ -3437,8 +3462,13 @@ test("Live executes only admitted voice tools and correlates results and cancell
       return { success: true, data: { summary: "obsolete" } };
     })
     .mockImplementationOnce(async () => {
+      const data = Buffer.alloc(9600).toString("base64");
+      receive({
+        serverContent: { modelTurn: { parts: [{ inlineData: { mimeType: "audio/pcm;rate=24000", data } }] } },
+      });
+      receive({ usageMetadata: { promptTokenCount: 5 } });
       receive({ serverContent: { generationComplete: true } });
-      receive({ serverContent: { turnComplete: true } });
+      receive({ serverContent: { turnComplete: true }, usageMetadata: { promptTokenCount: 10 } });
       return { success: true, data: { summary: "amber" } };
     });
   request("cancelled", "web_search", { query: "fern" });
@@ -3456,7 +3486,16 @@ test("Live executes only admitted voice tools and correlates results and cancell
   request("lookup", "web_search", { query: "lantern" });
   await waitForStt(() => responses.some((response) => response.id === "lookup" && response.response.text === "amber"));
   expect(responses.some((response) => response.id === "cancelled")).toBe(false);
+  await waitForStt(
+    () => session.player.state.status === AudioPlayerStatus.Playing && session.player.state.playbackDuration >= 60,
+  );
+  receive({
+    serverContent: { turnComplete: true, interactionStatus: "IN_PROGRESS" },
+    usageMetadata: { promptTokenCount: 20 },
+  });
+  expect(spoken()).toEqual([]);
   receive({ serverContent: { turnComplete: true } });
+  expect(spoken()).toEqual(["voice_turn", "model_used"]);
   request("late", "hang_up");
   await waitForStt(() => responses.some((response) => response.id === "late" && !!response.response.error));
   await f.say(f.speaker.user, "Search for a fern");
@@ -3474,8 +3513,13 @@ test("Live executes only admitted voice tools and correlates results and cancell
   await waitForStt(() => responses.some((response) => response.id === "untranscribed" && !!response.response.error));
   receive({ serverContent: { inputTranscription: { text: "Please" } } });
   receive({ serverContent: { inputTranscription: { text: " hang up" } } });
+  receive({ usageMetadata: { promptTokenCount: 30 } });
   request("end", "hang_up");
   await waitForStt(() => getVoiceSession(guildId) === undefined);
+  expect(spoken()).toEqual(["voice_turn", "model_used"]);
+  expect(stats.mock.calls.flatMap(([entry]) => (entry.metric === "tokens_in" ? [entry.delta] : []))).toEqual([
+    10, 20, 30,
+  ]);
 });
 
 test.each([
@@ -3483,6 +3527,7 @@ test.each([
   "personal",
 ] as const)("Live captions heard turns in order and keeps call memories only when the text route matches a %s payer", async (source) => {
   const f = await voiceJoinFixture({ mode: "live", transcripts: true, structuredMemoryModel: true });
+  const stats = spyOn(statRepository, "recordStat").mockImplementation(() => {});
   spyOn(geminiLive, "resolveLiveCredential").mockResolvedValue({
     apiKey: "fixture",
     ciphertext: Buffer.from("fixture"),
@@ -3560,6 +3605,7 @@ test.each([
   receive({ serverContent: { inputTranscription: { text: " every summer." } } });
   reply("Then let's talk about wind.", 10, true);
   await waitForStt(() => posts.length === 2);
+  expect(stats.mock.calls.filter(([entry]) => entry.metric === "voice_turn")).toHaveLength(1);
   await f.say(f.speaker.user, "Count to ten");
   const counting = "One two three four five six seven eight nine ten.";
   reply(counting, 100, false);
@@ -3585,6 +3631,7 @@ test.each([
   await f.control(leave);
   expect(getVoiceSession(guildId)).toBeUndefined();
   expect(posts).toHaveLength(4);
+  expect(stats.mock.calls.filter(([entry]) => entry.metric === "voice_turn")).toHaveLength(1);
   const lines = extraction.mock.calls.flatMap(([, , transcript]) =>
     transcript.map(({ kind, content }) => [kind, content]),
   );
@@ -3706,6 +3753,7 @@ test.each([
     userId: 1,
   };
   const payer = spyOn(geminiLive, "resolveLiveCredential").mockResolvedValue(key);
+  const stats = spyOn(statRepository, "recordStat").mockImplementation(() => {});
   if (serverFunded) spyOn(cooldownRepository, "setMessageTriggerCooldownWithWhitelist").mockResolvedValue(undefined);
   spyOn(credentialActivity, "loadCredentialActivityReferences").mockResolvedValue([]);
   spyOn(credentialActivity, "recordCredentialRequestAttempt").mockResolvedValue(undefined);
@@ -3871,6 +3919,7 @@ test.each([
     emitMicrophonePackets(session, fixture.speaker.id, speech);
     clock?.advance(500);
     await waitForStt(() => microphoneReplyCompleted);
+    await waitForStt(() => stats.mock.calls.some(([entry]) => entry.metric === "voice_turn"));
     await fixture.say(fixture.speaker.user, "Hello again");
     await waitForStt(() => typedRepliesDelivered === 1);
     if (diagnostics) {
@@ -3957,6 +4006,19 @@ test.each([
     } else {
       expect(dmSend).not.toHaveBeenCalled();
     }
+    const scope = {
+      serverId: fixture.persona.server_id,
+      userId: 1,
+      lineageId: fixture.persona.persona_lineage_id ?? 0,
+    };
+    expect(
+      stats.mock.calls.flatMap(([entry]) =>
+        entry.metric === "voice_turn" || entry.metric === "model_used" ? [entry] : [],
+      ),
+    ).toEqual([
+      { ...scope, metric: "voice_turn", metricKey: "live" },
+      { ...scope, metric: "model_used", metricKey: geminiLive.GEMINI_LIVE_MODEL },
+    ]);
     const files = fixture.send.mock.calls.flatMap(([body]) => body.files ?? []);
     if (!diagnostics) {
       expect(files).toHaveLength(0);
@@ -4007,6 +4069,18 @@ test.each([
       ["50", "6", "-", "0", "56", "38", "12", "6", "-"],
       ["-", "-", "-", "-", "0", "-", "-", "-", "-"],
       ["-", "-", "-", "-", "0", "-", "-", "-", "-"],
+    ]);
+    expect(
+      stats.mock.calls.flatMap(([entry]) =>
+        entry.metricKey === geminiLive.GEMINI_LIVE_MODEL && entry.metric.startsWith("tokens_")
+          ? [[entry.metric, entry.delta]]
+          : [],
+      ),
+    ).toEqual([
+      ["tokens_in", 50],
+      ["tokens_out", 6],
+      ["tokens_in", 50],
+      ["tokens_out", 6],
     ]);
     for (const secret of [
       key.apiKey,

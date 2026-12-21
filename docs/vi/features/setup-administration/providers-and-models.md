@@ -4,19 +4,19 @@ sidebar:
   order: 1
 ---
 
-TomoriBot kết nối với các nhà cung cấp AI bên ngoài thay vì lưu trữ model tích hợp sẵn. Bạn có thể kết nối các dịch vụ được lưu trữ như Google Gemini, OpenRouter và NovelAI hoặc trỏ cô ấy đến các điểm cuối self-hosting cục bộ. Bạn cần ít nhất một nhà cung cấp để bắt đầu trò chuyện.
+TomoriBot kết nối với các nhà cung cấp AI bên ngoài thay vì lưu trữ model tích hợp sẵn. Bạn có thể kết nối các dịch vụ được lưu trữ như Google Gemini, OpenRouter và NovelAI hoặc trỏ cô ấy đến các endpoint self-hosting cục bộ. Bạn cần ít nhất một nhà cung cấp để bắt đầu trò chuyện.
 
 ## API key
 <!-- anchor: api-keys -->
 
-Thêm khóa nhà cung cấp trong lần thiết lập đầu tiên với `/setup` hoặc sau này từ `/providers` bằng cách chọn `+ Add new Provider`. Khóa được mã hóa ở trạng thái lưu trữ nên không ai, kể cả quản trị viên máy chủ, có thể đọc lại chúng.
+Thêm khóa nhà cung cấp trong lần thiết lập đầu tiên với `/setup` hoặc sau này từ `/providers` bằng cách chọn `+ Thêm nhà cung cấp mới`. Khóa được mã hóa ở trạng thái lưu trữ nên không ai, kể cả quản trị viên máy chủ, có thể đọc lại chúng.
 
 `/setup` hỏi làm thế nào các câu trả lời sẽ tiếp cận một model trước bất kỳ điều gì khác và câu trả lời sẽ quyết định những gì nó thu thập:
 
 | Cách thức | Những gì nó thu thập |
 |---|---|
 | Nhà cung cấp AI (Được khuyến nghị) | Một nhà cung cấp từ danh mục cộng với khóa API của nó, được xác thực và mã hóa dưới dạng bản nháp. |
-| Endpoint tùy chỉnh | Kết nối điểm cuối và một model văn bản, được đăng ký bên trong trình hướng dẫn. Xem [Điểm cuối tùy chỉnh](#custom-endpoints). |
+| Endpoint tùy chỉnh | Kết nối endpoint và một model văn bản, được đăng ký bên trong trình hướng dẫn. Xem [Endpoint tùy chỉnh](#custom-endpoints). |
 | Người dùng BYOK (chỉ dành cho máy chủ) | Không có gì: máy chủ không có nhà cung cấp riêng, vì vậy các thành viên phải cung cấp nhà cung cấp cá nhân. |
 
 Không có gì được ghi vào cơ sở dữ liệu cho đến khi bạn nhấn `Hoàn tất thiết lập`. Trình hướng dẫn bị bỏ rơi hoặc đã hết hạn sẽ giữ nguyên các hàng nhà cung cấp hiện có của máy chủ. Để thay thế khóa hiện có, hãy sử dụng `/providers`, vì `/setup` sẽ không chạy trên máy chủ đã được định cấu hình.
@@ -25,21 +25,21 @@ Việc thay thế API key của nhà cung cấp vẫn giữ nguyên các cài đ
 
 Mỗi nhà cung cấp có các bước tạo khóa riêng. Trong `/help`, chọn `Thiết lập`, sau đó là `Lấy API key` và chọn nhà cung cấp của bạn để xem hướng dẫn từng bước hoặc sử dụng các điểm bắt đầu sau:
 
-| nhà cung cấp | Ghi chú | Nhận chìa khóa |
+| Nhà cung cấp | Ghi chú | Lấy khóa |
 |---|---|---|
-| Google Song Tử | Cấp miễn phí, chạy mọi tính năng. Khuyến nghị thiết lập đầu tiên. | [AI Studio](https://aistudio.google.com/apikey) |
+| Google Gemini | Gói miễn phí, dùng được mọi tính năng. Khuyến nghị thiết lập đầu tiên. | [AI Studio](https://aistudio.google.com/apikey) |
 | OpenRouter | Các model trả phí thông qua một API key. | [Key OpenRouter](https://openrouter.ai/settings/keys) |
 | NovelAI | Gói đăng ký để kể chuyện, nhập vai và tạo hình ảnh. | [NovelAI](https://novelai.net/) |
-| tìm kiếm sâu | Model lý luận trả tiền khi bạn đi. | [Tìm sâu](https://platform.deepseek.com/api_keys) |
-| NVIDIA NIM | Lưu trữ văn bản, nội dung nhúng và hình ảnh. | [Bản dựng NVIDIA](https://build.nvidia.com/) |
-| nhân loại | Model Claude thông qua API (không phải Mã Claude). | [Nhân loại](https://console.anthropic.com/) |
-| Z.ai | Gia đình GLM. 🟡 ToS hạn chế sử dụng trong các tình huống mã hóa và tác nhân. | [Z.ai](https://z.ai/) |
-| Vertex AI | Đám mây Google thông qua `gcloud` ADC (tốt nhất cho thiết lập nhà phát triển hoặc chạy cục bộ). | xem bên dưới |
-| Vertex AI Express | Google Đám mây API-key BYOK (Xem trước, tập hợp con Gemini). | [Chế độ tốc hành](https://console.cloud.google.com/expressmode) |
-| Phong tục | Bất kỳ điểm cuối tương thích OpenAI nào (Ollama, vLLM, LiteLLM,…). | xem [Điểm cuối tùy chỉnh](#custom-endpoints) |
+| DeepSeek | Model suy luận trả theo mức sử dụng. | [DeepSeek](https://platform.deepseek.com/api_keys) |
+| NVIDIA NIM | Lưu trữ văn bản, nội dung nhúng và hình ảnh. | [NVIDIA Build](https://build.nvidia.com/) |
+| Anthropic | Model Claude thông qua API (không phải Claude Code). | [Anthropic](https://console.anthropic.com/) |
+| Z.ai | Dòng GLM. 🟡 ToS chỉ cho phép dùng cho lập trình và tác nhân. | [Z.ai](https://z.ai/) |
+| Vertex AI | Google Cloud thông qua `gcloud` ADC (tốt nhất cho thiết lập nhà phát triển hoặc chạy cục bộ). | xem bên dưới |
+| Vertex AI Express | BYOK bằng API key Google Cloud (Xem trước, một phần model Gemini). | [Express Mode](https://console.cloud.google.com/expressmode) |
+| Tùy chỉnh | Bất kỳ endpoint tương thích OpenAI nào (Ollama, vLLM, LiteLLM,…). | xem [Endpoint tùy chỉnh](#custom-endpoints) |
 
 :::caution
-Không bao giờ chia sẻ khóa API của bạn với bất kỳ ai khác. Thêm hoặc thay thế mã thông báo xác thực Bearer của điểm cuối tùy chỉnh từ hành động `Sửa endpoint` của nó trong `/providers`.
+Không bao giờ chia sẻ khóa API của bạn với bất kỳ ai khác. Thêm hoặc thay thế mã thông báo xác thực Bearer của endpoint tùy chỉnh từ hành động `Sửa endpoint` của nó trong `/providers`.
 :::
 
 Người vận hành có thể bật tính năng tự động xóa các API key không sử dụng. Nếu cấu hình đã lưu bị mất khóa, hãy dùng **Sửa** trong `/providers` hoặc `/personal providers` để thêm lại. Cài đặt model đã lưu vẫn được giữ nguyên. Việc xóa khóa đã lưu không thu hồi khóa đó tại nhà cung cấp hoặc xóa các bản sao trong bản sao lưu.
@@ -65,17 +65,17 @@ Các bảng này có tiêu đề `Nhà cung cấp của máy chủ` và `Nhà cu
 Hầu hết tính năng chỉ dùng một model tại một thời điểm. Đối với [tạo hình ảnh](#choosing-image-models), bạn có thể cung cấp cho Tomori nhiều model để lựa chọn.
 
 - **Văn bản**: model trò chuyện chính.
-- **Tầm nhìn**: đọc hình ảnh khi model trò chuyện không thể đọc được.
-- **Phần nhúng**: hỗ trợ [cơ sở kiến thức tài liệu](/vi/features/knowledge/memory/documents/).
+- **Thị giác**: đọc hình ảnh khi model trò chuyện không thể đọc được.
+- **Embedding**: hỗ trợ [cơ sở kiến thức tài liệu](/vi/features/knowledge/memory/documents/).
 - **Quyết định**: một [model quyết định](#decision-models) đã đăng ký. [Natural Nudges](/features/chatting-personality/natural-nudges/#active-nudges) sử dụng nó để quyết định thời điểm tham gia cuộc trò chuyện.
 - **Video**: tạo video.
 - **TTS (Thiết kế giọng đọc)**: nói bằng mô tả giọng đọc đã lưu.
 - **TTS (Sao chép giọng đọc)**: nói bằng mẫu tham chiếu hoặc giọng của nhà cung cấp.
-- **Speech to Text**: phiên âm tệp đính kèm âm thanh bằng một model phiên âm hosted hoặc một điểm cuối tùy chỉnh. Hãy chọn một nhà cung cấp, sau đó chọn model của nhà cung cấp đó; `- Không có model` sẽ dừng việc phiên âm bằng khóa của máy chủ.
+- **Chuyển giọng nói thành văn bản**: phiên âm tệp đính kèm âm thanh bằng một model phiên âm được lưu trữ hoặc một endpoint tùy chỉnh. Hãy chọn một nhà cung cấp, sau đó chọn model của nhà cung cấp đó; `- Không có model` sẽ dừng việc phiên âm bằng khóa của máy chủ.
 
 Danh sách model đánh dấu model mặc định của từng nhà cung cấp và hiển thị giá bằng đô la Mỹ. Các model Văn bản và Quyết định hiển thị giá trên mỗi 1 triệu token đầu vào và đầu ra. OpenRouter tính phí hình ảnh theo từng ảnh hoặc mỗi 1 triệu token ảnh, còn video tính theo từng giây ở độ phân giải mặc định của TomoriBot. Giá giọng nói tính theo mỗi 1 triệu byte UTF-8 với Fish, mỗi giây âm thanh với Seed hoặc mỗi 1 triệu token với Qwen. Các model hình ảnh do bạn tự đăng ký sẽ không hiển thị giá. Model không có giá niêm yết là model không tính phí theo lượng dùng hoặc chưa có giá trong danh mục của TomoriBot, vì vậy hãy kiểm tra trang giá của nhà cung cấp trước khi dựa vào đó.
 
-Sáu vị trí đầu tiên chọn bản ghi danh mục model. Thay vào đó, các khe TTS và STT chọn điểm cuối trong phạm vi máy chủ, kích hoạt điểm cuối đã chọn thay vì ghi cột model. Đăng ký và chỉnh sửa các điểm cuối đó trong `/providers`. `/personal config` giữ lại sáu khe định tuyến model cá nhân và không bao gồm bộ chọn điểm cuối TTS/STT cá nhân.
+Sáu vị trí đầu tiên chọn bản ghi danh mục model. Thay vào đó, các khe TTS và STT chọn endpoint trong phạm vi máy chủ, kích hoạt endpoint đã chọn thay vì ghi cột model. Đăng ký và chỉnh sửa các endpoint đó trong `/providers`. `/personal config` giữ lại sáu khe định tuyến model cá nhân và không bao gồm bộ chọn endpoint TTS/STT cá nhân.
 
 Bạn cũng có thể quản lý các khóa dự phòng để tự động chuyển đổi dự phòng và cân bằng tải trong `/providers`.
 
@@ -112,27 +112,27 @@ Mở đăng ký Quyết định đã lưu để chỉnh sửa. Các chỉnh sử
 ## Endpoint tùy chỉnh
 <!-- anchor: custom-endpoints -->
 
-Điểm cuối tùy chỉnh cho phép bạn đăng ký các dịch vụ self-hosting hoặc hỗ trợ proxy (Ollama, LM Studio, LiteLLM, vLLM, ComfyUI, TTS/STT cục bộ) dưới dạng gói nhà cung cấp được gắn nhãn.
+Endpoint tùy chỉnh cho phép bạn đăng ký các dịch vụ self-hosting hoặc hỗ trợ proxy (Ollama, LM Studio, LiteLLM, vLLM, ComfyUI, TTS/STT cục bộ) dưới dạng gói nhà cung cấp được gắn nhãn.
 
-- **Phạm vi máy chủ**: mở `/providers` để đăng ký và chỉnh sửa các điểm cuối máy chủ.
-- **Phạm vi cá nhân**: mở `/personal providers` để xem danh mục mẫu cá nhân (xem [Cá nhân hóa](/vi/features/knowledge/personalization/#your-own-providers)). Điểm cuối lời nói cá nhân không được chọn từ `/personal config`.
+- **Phạm vi máy chủ**: mở `/providers` để đăng ký và chỉnh sửa các endpoint máy chủ.
+- **Phạm vi cá nhân**: mở `/personal providers` để xem danh mục mẫu cá nhân (xem [Cá nhân hóa](/vi/features/knowledge/personalization/#your-own-providers)). Endpoint lời nói cá nhân không được chọn từ `/personal config`.
 
-Nhãn là tên menu giao diện người dùng và nhóm các khả năng trong một gói khi chúng chia sẻ một URL điểm cuối. Nó không bao giờ được gửi đến dịch vụ từ xa. Khả năng được phân phát từ các URL khác nhau cần có nhãn riêng biệt.
+Nhãn là tên menu giao diện người dùng và nhóm các khả năng trong một gói khi chúng chia sẻ một URL endpoint. Nó không bao giờ được gửi đến dịch vụ từ xa. Khả năng được phân phát từ các URL khác nhau cần có nhãn riêng biệt.
 
-Để thêm điểm cuối tùy chỉnh:
+Để thêm endpoint tùy chỉnh:
 
-1. Trong `/providers`, chọn `Add New Custom Endpoint`.
+1. Trong `/providers`, chọn `+ Thêm endpoint tùy chỉnh mới`.
 2. Chọn khả năng tương thích API và lưu kết nối. Việc lưu chuẩn bị các khả năng được giao thức đó hỗ trợ mà không cần đăng ký bất kỳ model nào.
-3. Chọn điểm cuối mới và sử dụng model thả xuống của nó để đăng ký mã và khả năng chính xác của model. Việc thêm một model sẽ kích hoạt nó cho khả năng đó.
+3. Chọn endpoint mới và sử dụng model thả xuống của nó để đăng ký mã và khả năng chính xác của model. Việc thêm một model sẽ kích hoạt nó cho khả năng đó.
 4. Sử dụng cùng một danh sách thả xuống để đính kèm nhiều model hơn hoặc chỉnh sửa các đăng ký hiện có. Các model văn bản khai báo các khả năng của chính chúng ở dạng đó và các model hình ảnh khai báo các chế độ yêu cầu mà chúng hỗ trợ.
 
-Đối với TTS và STT, hãy đăng ký điểm cuối và các model của nó trong `/providers`, sau đó chọn và kích hoạt điểm cuối trong `/config` > `Model` > `Chuyển đổi model`. Endpoint giọng nói và phiên âm tùy chỉnh chỉ dành cho máy chủ.
+Đối với TTS và STT, hãy đăng ký endpoint và các model của nó trong `/providers`, sau đó chọn và kích hoạt endpoint trong `/config` > `Model` > `Chuyển đổi model`. Endpoint giọng nói và phiên âm tùy chỉnh chỉ dành cho máy chủ.
 
-Khả năng tương thích của API xác định đường dẫn yêu cầu và tải trọng mà dịch vụ triển khai, do đó, nó cũng xác định khe cắm khả năng nào mà kết nối chuẩn bị. Việc đăng ký model chính xác cho các vị trí đó là một bước riêng biệt vì giao thức không thể được suy ra một cách đáng tin cậy chỉ từ URL điểm cuối.
+Khả năng tương thích của API xác định đường dẫn yêu cầu và tải trọng mà dịch vụ triển khai, do đó, nó cũng xác định khe cắm khả năng nào mà kết nối chuẩn bị. Việc đăng ký model chính xác cho các vị trí đó là một bước riêng biệt vì giao thức không thể được suy ra một cách đáng tin cậy chỉ từ URL endpoint.
 
 Chế độ `Endpoint tùy chỉnh` của `/setup` thực hiện hai bước tương tự bên trong trình hướng dẫn: `Cấu hình kết nối` lưu khả năng tương thích, nhãn, URL và mã thông báo xác thực tùy chọn của API đằng sau kiểm tra khả năng tiếp cận và `Cấu hình model văn bản` đăng ký model văn bản chính xác và các khai báo khả năng của nó. Nút model vẫn bị tắt cho đến khi kết nối xác thực và việc lưu lại kết nối sẽ xóa phần khai báo model vì các phần khai báo phụ thuộc vào khả năng tương thích API. Trình hướng dẫn tạo các hàng kết nối, nhà cung cấp đã lưu, model và model hoạt động cùng nhau khi bạn nhấn `Hoàn tất thiết lập`. Trình hướng dẫn chỉ đăng ký các mẫu văn bản; Các khả năng hình ảnh, video, TTS và STT được đăng ký trong `/providers`.
 
-OpenCode Go (`https://opencode.ai/zen/go/v1`) và OpenCode Zen (`https://opencode.ai/zen/v1`) hoạt động như các điểm cuối tùy chỉnh tương thích với OpenAI. TomoriBot gửi cho họ ID phiên cho mỗi cuộc trò chuyện mà họ yêu cầu, bắt nguồn từ hàm băm của kênh và cá nhân, vì vậy không có ID Discord nào rời khỏi bot.
+OpenCode Go (`https://opencode.ai/zen/go/v1`) và OpenCode Zen (`https://opencode.ai/zen/v1`) hoạt động như các endpoint tùy chỉnh tương thích với OpenAI. TomoriBot gửi cho họ ID phiên cho mỗi cuộc trò chuyện mà họ yêu cầu, bắt nguồn từ hàm băm của kênh và cá nhân, vì vậy không có ID Discord nào rời khỏi bot.
 
 Đối với model văn bản tương thích OpenAI, hãy chọn **Định dạng yêu cầu văn bản** khi thêm hoặc sửa model. **Chat Completions** (mặc định) gửi yêu cầu tới `/chat/completions`. **Responses API** dùng `/responses`. Ví dụ, hai model có thể dùng chung `https://gateway.example/v1` và một khóa nhưng sử dụng định dạng khác nhau. Riêng danh sách model không thể cho bạn biết route nào hoạt động. Hãy kiểm tra xem dịch vụ của bạn có hỗ trợ định dạng đã chọn cùng sự kết hợp giữa công cụ và khả năng suy luận mà bạn cần hay không. Tomori không bao giờ tự chuyển định dạng để thử lại yêu cầu.
 
@@ -153,22 +153,22 @@ Nếu bạn không có phần cứng để lưu trữ các model của riêng m�
 
 ### Nhà cung cấp LLM
 
-| nhà cung cấp | Truyền phát | Gọi công cụ | Nhập hình ảnh | Nhúng | Ghi chú |
+| Nhà cung cấp | Truyền phát | Gọi công cụ | Nhập hình ảnh | Nhúng | Ghi chú |
 |---|---|---|---|---|---|
-| Google Song Tử | ✅ | ✅ | ✅ | ✅ | Có sẵn các mẫu miễn phí |
+| Google Gemini | ✅ | ✅ | ✅ | ✅ | Có sẵn các mẫu miễn phí |
 | OpenRouter | ✅ | ✅ | ✅ | ✅ | Dùng tín dụng OpenRouter |
-| Nhân loại (API) | ✅ | ✅ | ✅ | - | Không phải mã Claude |
+| Anthropic (API) | ✅ | ✅ | ✅ | - | Không phải Claude Code |
 | NovelAI | ✅ | - | - | - | Model văn bản không thể sử dụng công cụ; xem [NovelAI](/features/integrations/novelai/) |
 | NVIDIA NIM | ✅ | ✅ | ✅ | ✅ | Có sẵn các mẫu miễn phí |
-| tìm kiếm sâu | ✅ | ✅ | - | - | - |
-| Z.ai | ✅ | ✅ | ✅ | - | Model miễn phí; 🟡 ToS = chỉ sử dụng mã hóa và tác nhân |
-| Mã hóa Z.ai | ✅ | ✅ | - | - | Gói đăng ký |
+| DeepSeek | ✅ | ✅ | - | - | - |
+| Z.ai | ✅ | ✅ | ✅ | - | Model miễn phí; 🟡 ToS = chỉ dùng cho lập trình và tác nhân |
+| Z.ai Coding | ✅ | ✅ | - | - | Gói đăng ký |
 | Google Vertex AI | ✅ | ✅ | ✅ | ✅ | Bao gồm phiên bản Express 'miễn phí' |
 | Codex CLI (thông qua ChatMock) | ✅ | ✅ | ✅ | - | [Thiết lập](/vi/self-hosting/local-endpoints/proxies-and-remote-access/setup-chatmock/) |
 
 ### Tạo hình ảnh
 
-| nhà cung cấp | Chuyển văn bản thành hình ảnh | Chuyển hình ảnh thành hình ảnh | Sơn trong | Ghi chú |
+| Nhà cung cấp | Chuyển văn bản thành hình ảnh | Chuyển hình ảnh thành hình ảnh | Inpainting | Ghi chú |
 |---|---|---|---|---|
 | Google | ✅ | ✅ | - | - |
 | OpenRouter | ✅ | ✅ | - | - |
@@ -178,17 +178,17 @@ Nếu bạn không có phần cứng để lưu trữ các model của riêng m�
 
 Đây là các tính năng mặc định. Trong `Tính năng hình ảnh`, chỉ đánh dấu các chế độ mà model và API của nó hỗ trợ. Những cài đặt này quyết định các tùy chọn mà Tomori có thể dùng với model đó.
 
-Đối với model tùy chỉnh tương thích OpenAI tạo hình ảnh qua `/chat/completions`, hãy chỉnh sửa model hình ảnh trong điểm cuối của nó tại `/providers` hoặc `/personal providers`. Đặt `Định dạng yêu cầu hình ảnh` thành `Chat Completions`. Định dạng Images API chuyển tỷ lệ đã chọn thành kích thước pixel, chẳng hạn `1024x1024` cho hình vuông. Endpoint có thể giới hạn các kích thước được chấp nhận.
+Đối với model tùy chỉnh tương thích OpenAI tạo hình ảnh qua `/chat/completions`, hãy chỉnh sửa model hình ảnh trong endpoint của nó tại `/providers` hoặc `/personal providers`. Đặt `Định dạng yêu cầu hình ảnh` thành `Chat Completions`. Định dạng Images API chuyển tỷ lệ đã chọn thành kích thước pixel, chẳng hạn `1024x1024` cho hình vuông. Endpoint có thể giới hạn các kích thước được chấp nhận.
 
 Khi bật `Hình ảnh tham chiếu`, định dạng Images API gửi hình ảnh tham chiếu tới `/images/edits` dưới dạng JSON, theo cách của OpenAI. Máy chủ chỉ chấp nhận hình ảnh tham chiếu dưới dạng tệp tải lên không thể dùng hình ảnh tham chiếu với định dạng này.
 
 ### Tạo video
 
-| nhà cung cấp | Chuyển văn bản thành video | Chuyển hình ảnh thành video | Ghi chú |
+| Nhà cung cấp | Chuyển văn bản thành video | Chuyển hình ảnh thành video | Ghi chú |
 |---|---|---|---|
-| Google | ✅ | ✅ | Quy trình bỏ phiếu không đồng bộ |
-| OpenRouter | ✅ | ✅ | Quy trình bỏ phiếu không đồng bộ |
-| Z.ai | ✅ | ✅ | Quy trình bỏ phiếu không đồng bộ |
+| Google | ✅ | ✅ | Thăm dò kết quả không đồng bộ |
+| OpenRouter | ✅ | ✅ | Thăm dò kết quả không đồng bộ |
+| Z.ai | ✅ | ✅ | Thăm dò kết quả không đồng bộ |
 
 ### Giọng nói và âm thanh
 

@@ -2183,6 +2183,7 @@ async function processVoiceReply(
         script: clause,
         voiceInstructions: direction,
         spokenReply: true,
+        statsUserId: relay ? (context.userId ?? undefined) : undefined,
         abortSignal: signal,
         consumeAudio: createVoiceAudioConsumer(emit, markTtsAudio),
         onModelAttempt: diagnostics && ((provider, model) => diagnostics.recordModel("tts", provider, model)),

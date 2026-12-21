@@ -14,4 +14,4 @@ TomoriBot可以根据描述生成短视频，或让图像动起来。你可以�
 
 ## 设置与提供方
 
-在`/config` > `模型` > `切换模型`中选择视频模型，并在`/config` > `权限`中启用视频生成。Google、OpenRouter和Z.ai支持视频生成，详见[提供方与模型](/features/setup-administration/providers-and-models/#supported-providers)。本地生成请参阅[设置：ComfyUI](/self-hosting/local-endpoints/setup-comfyui/)。
+在`/config` > `模型` > `切换模型`中选择视频模型，并在`/config` > `插件` > `可用工具`中开启`视频生成`。Google、OpenRouter和Z.ai支持视频生成，详见[提供方与模型](/features/setup-administration/providers-and-models/#supported-providers)。本地生成请参阅[设置：ComfyUI](/self-hosting/local-endpoints/setup-comfyui/)。

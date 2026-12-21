@@ -27,7 +27,7 @@ Você pode salvar memórias por conta própria, ou a TomoriBot pode decidir salv
 
 Após uma chamada de voz, a TomoriBot procura fatos e preferências duradouros mencionados na conversa. Perguntas casuais, resultados de pesquisa e lembretes pontuais são tratados como contexto da conversa. As mesmas regras de privacidade e limites se aplicam. Ela confirma os salvamentos apenas no canal de logs, se houver um e as configurações de privacidade dos canais permitirem.
 
-Se você quiser que ela salve algo, peça diretamente para ela se lembrar ou adicione você mesmo. Quem gerencia o servidor pode desativar o salvamento automático em `/config` > `Permissions`.
+Se você quiser que ela salve algo, peça diretamente para ela se lembrar ou adicione você mesmo. Quem gerencia o servidor pode desativar o salvamento automático desligando `Autoaprendizado` em `/config` > `Plugins` > `Ferramentas Disponíveis`.
 
 Use `{@userId}` em uma memória pessoal ou do servidor para se referir a alguém pelo apelido que a persona
 ativa usa para essa pessoa. A TomoriBot preenche o nome quando recorda a memória.
@@ -56,7 +56,7 @@ As memórias ativas são incluídas quando seu proprietário e escopo correspond
 ### Tags de memórias pessoais
 <!-- anchor: keyword-tags -->
 
-As memórias pessoais podem conter tags de palavras-chave ou `#canal`. Ative a marcação em `/config` > `Behavior` > `Advanced Memory`. Quando ativada, uma memória pessoal marcada só aparece quando uma de suas palavras-chave estiver na conversa, e uma memória sem tags continua ativa. Uma tag `#canal` a limita àquele canal. Use `/tool prompt snapshot` para ver quais memórias estão ativas.
+As memórias pessoais podem conter tags de palavras-chave ou `#canal`. Ative a marcação em `/config` > `Comportamento` > `Memória Avançada`. Quando ativada, uma memória pessoal marcada só aparece quando uma de suas palavras-chave estiver na conversa, e uma memória sem tags continua ativa. Uma tag `#canal` a limita àquele canal. Use `/tool prompt snapshot` para ver quais memórias estão ativas.
 
 As memórias do servidor não usam mais tags de palavras-chave. As informações criadas para elas pertencem aos [Lorebooks](/features/knowledge/memory/lorebooks/), onde as palavras-chave e a opção Sempre Ativa são configuradas por entrada.
 
@@ -71,7 +71,7 @@ Tags `#canal` antigas de memórias do servidor e documentos foram convertidas em
 
 O condicionamento orienta o comportamento de uma persona em um servidor. Recompensas e punições dadas a uma persona com um motivo se tornam condicionamento sobre o qual ela pode agir. Interações sem um motivo são contabilizadas, mas não aparecem em seu prompt. Revise ou limpe o condicionamento com `/conditioning`.
 
-Interações divertidas também podem permitir que personas recompensem ou punam usuários e outras personas. Interações com usuários não salvam condicionamento; interações com personas podem incentivá-las a responder. Quem gerencia o servidor pode desativar a ferramenta em `/config` > `Plugins` > `Available Tools`.
+Interações divertidas também podem permitir que personas recompensem ou punam usuários e outras personas. Interações com usuários não salvam condicionamento; interações com personas podem incentivá-las a responder. Quem gerencia o servidor pode desativar a ferramenta em `/config` > `Plugins` > `Ferramentas Disponíveis`.
 
 ## Privacidade
 

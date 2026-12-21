@@ -25,8 +25,8 @@ hosted models can use provider quota or credit.
 | `diagnostics` | Posts a [latency report](/features/capabilities/voice-chat/troubleshooting/#latency-report) when the call ends. |
 
 A move keeps `stay`, `nudges`, and `diagnostics` unless you change them, and brings recent
-conversation into the new room. In `Minimal` privacy, her greeting can mention a Discord activity
-you share, such as your Spotify track. She skips the greeting when no humans are listening.
+conversation into the new room. With privacy set to `None`, her greeting can mention a Discord
+activity you share, such as your Spotify track. She skips the greeting when no humans are listening.
 
 Use `/voice leave` to end the call, or ask her to hang up. Anyone in the call can move or end it.
 Moderators with `Move Members` or `Manage Server` can do it from outside. Disconnecting her through

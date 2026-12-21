@@ -232,6 +232,18 @@ sender and call audience can read the history. Minimal skips that history fetch.
 rules and stays out of call history. In other channels, the main persona's text prompt records the ongoing call and
 omits the room and participants when the room is private.
 
+`stat_counters` records `voice_turn` by call mode. Default and Minimal keep the usual text stats
+and count a voice turn once playback confirms that the room heard speech. Live counts one
+`voice_turn` and one `model_used` when the interaction finishes and Discord has sent reply audio.
+Intermediate tool responses share that count. Gemini's last usage update at each turn ending or
+session close supplies token counts independently of playback.
+
+Each answered transcription and successful synthesis records `speech_transcribed` or
+`speech_synthesized` per request, including warm-up requests and individual reply clauses.
+The key combines `text` or `voice_call` with the model codename, separated by a colon. Custom
+endpoints use their API style because user-entered model names can contain pasted keys.
+Relay synthesis counts toward the sender's stats while using the server's credentials.
+
 ### Group conversations
 
 With two or more admitted, undeafened participants, including the selected bot,

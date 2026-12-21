@@ -232,7 +232,7 @@ Crawl4AIはブラウザレベルのCookieの挿入をサポートしているた
 
 `safe_http`フォールバックはCookieインジェクションをサポートしていません。Cookieは、Crawl4AIがアクティブな場合にのみ適用されます。
 
-:::note[Bot detection limits]
+:::note[ボット検出の限界]
 Cookieインジェクションはログインウォールをバイパスしますが、ボットのフィンガープリンティングはバイパスしません。積極的なアンチボット検出を備えたサイト (特にTwitter/X) は、キャンバス/WebGLフィンガープリンティングを介してヘッドレスPlaywrightを検出し、有効なセッションCookieがある場合でも空のページを提供します。Cookieインジェクションは、認証のみをゲートするサイトに適しています。
 :::
 
@@ -261,7 +261,7 @@ CRAWL4AI_COOKIES_JSON=[{"name":"session","value":"YOUR_SESSION_TOKEN","domain":"
 | `domain` | いいえ | ドメインスコープ (例: `.x.com`)。正確さのために推奨されます。|
 | `path` | いいえ | パスのスコープ。省略した場合のデフォルトは`/`です。|
 
-:::caution[Protect session tokens]
+:::caution[セッショントークンを保護する]
 Cookieの値は機密性が高いため、パスワードと同様に扱ってください。これらにより、アカウントへの完全なセッションアクセスが許可されます。`.env`をバージョン管理にコミットしないでください。
 :::
 
@@ -276,4 +276,4 @@ Cookieの値は機密性が高いため、パスワードと同様に扱って�
 | `FETCH_URL_TIMEOUT_MS` | `15000` | Crawl4AIおよびその他のURLフェッチエンジンのエンジンごとのリクエストタイムアウト。|
 | `FETCH_URL_MAX_CONTENT_LENGTH` | `50000` | 継続が必要になる前に1回のフェッチ呼び出しで返される最大文字数。|
 | `FETCH_URL_ALLOW_PRIVATE_NETWORK` | `false` | 本番環境のみのオプトイン。運用環境外 (`RUN_ENV` != `production`) では、SSRFガードが自動的に緩和されるため、localhost/private/internalフェッチとCrawl4AIディスパッチはセットアップなしで機能します。`true`は、信頼できる運用環境でプライベートネットワークのフェッチを許可するようにのみ設定します。|
-| `FETCH_URL_FILTER_MODE` | `fit` | Crawl4AI `/md`フィルター モード。`fit`は、LLMの使用のためにマークダウンをクリーンに保ちます。`fetch_url(..., raw=true)`はリクエストごとにこれをオーバーライドします。|
+| `FETCH_URL_FILTER_MODE` | `fit` | Crawl4AI `/md`フィルターモード。`fit`は、LLMの使用のためにマークダウンをクリーンに保ちます。`fetch_url(..., raw=true)`はリクエストごとにこれをオーバーライドします。|
