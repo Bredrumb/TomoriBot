@@ -172,6 +172,13 @@ must match in `apps/docs/astro.config.mts` and `apps/docs/public/_redirects`.
 The two hosts are separate Cloudflare Pages projects: `apps/landing/dist` and the docs build. Never
 attach the apex hostname to the docs project, because the same pages on two hosts are duplicate URLs.
 
+Both `public/` folders serve the same IndexNow key file, which must match `INDEXNOW_KEY` in
+`scripts/devtools/submitIndexNow.ts`. After each successful Cloudflare Pages deployment of `release`,
+`.github/workflows/indexnow.yml` sends that host's changed sitemap URLs to Bing and other IndexNow
+engines. A change under the site's app folder or to `src/constants/docsLocales.ts` resubmits the whole
+host. `bun run submit-indexnow` with no options sends every sitemap URL from both hosts by hand. Google
+does not read IndexNow, so it relies on the submitted sitemaps.
+
 `llms.txt` and its siblings are English only: `starlight-llms-txt` reads the default locale.
 `apps/docs/scripts/checkLlmsOutput.ts` runs in the docs build and fails on a non-English URL in those
 files, on a fallback route that emits `hreflang`, on a translated pair missing its full set and

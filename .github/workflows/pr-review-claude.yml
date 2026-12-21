@@ -84,7 +84,7 @@ jobs:
             PROJECT CONTEXT — this is TomoriBot, a Discord AI chatbot (TypeScript + Bun,
             multi-provider LLM, PostgreSQL, localized en-US/ja). Beyond general correctness,
             treat the following project-specific rules as first-class review criteria; they are
-            frequently violated and a generic reviewer misses them. Read ./CLAUDE.md and the cited
+            frequently violated and a generic reviewer misses them. Read ./AGENTS.md and the cited
             ./docs/ pages before deciding severity, and only flag a real violation in the diff —
             do not lecture on rules the PR already follows.
 
@@ -158,7 +158,7 @@ jobs:
                queries use Bun SQL template literals. (development-tasks.md, database-schema.md)
             8. Docs-maintenance rule — a behavior/flow/schema/config change must update the matching
                ./docs/ page (and docs/README.md if pages are added/renamed) in the same PR. Flag stale
-               docs left behind by the change. (CLAUDE.md)
+               docs left behind by the change. (AGENTS.md)
             9. Logging & errors — use `log` from src/utils/misc/logger.ts with context metadata
                (errorType, IDs, action), and distinguish startup-critical from recoverable failures.
                (development-tasks.md)
