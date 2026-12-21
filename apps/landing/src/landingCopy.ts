@@ -118,7 +118,7 @@ export const landingCopyByLocale: Record<string, LandingCopy> = {
   ja: {
     title: "TomoriBot | Discord向けオープンソースAIエージェント＆ロールプレイボット",
     description:
-      "TomoriBotは、永続メモリ、複数のペルソナ、エージェントツール、メディア生成、クラウドまたはローカルAIモデルへの対応を備えた無料のオープンソースDiscordボットです。",
+      "TomoriBotは、無料でオープンソースのDiscord向けAIパートナーです。永続メモリで大切なことを覚え、1つのサーバーで複数のペルソナが個性豊かに話します。Web検索やMCPツール、画像・動画・音声の生成に対応し、クラウドのAIモデルでもローカルモデルでも動かせます。",
     heading: "DiscordのAIパートナー",
     tagline: [
       "TomoriBotでサーバーに個性豊かなキャラクターを迎えよう。",
@@ -170,7 +170,7 @@ export const landingCopyByLocale: Record<string, LandingCopy> = {
   },
   "zh-TW": {
     title: "TomoriBot | Discord 開源 AI 代理與角色扮演機器人",
-    description: "TomoriBot 是免費、開源的 Discord 機器人，具備持久記憶、多個角色、代理工具、媒體生成，以及託管與本機 AI 模型支援。",
+    description: "TomoriBot 是免費、開源的 Discord AI 夥伴。持久記憶讓她跨對話記住重要內容，同一伺服器還能擁有多個個性各異的角色。可搜尋網路、使用 MCP 工具、生成圖片、短片與語音，並支援雲端 AI 模型與自行託管的本機模型。",
     heading: "Discord 的 AI 夥伴",
     tagline: [
       "用 TomoriBot 為伺服器打造各具個性的角色。這款",
@@ -222,7 +222,7 @@ export const landingCopyByLocale: Record<string, LandingCopy> = {
   },
   "zh-CN": {
     title: "TomoriBot | 面向 Discord 的开源 AI 智能体与角色扮演机器人",
-    description: "TomoriBot 是免费、开源的 Discord 机器人，具备持久记忆、多个角色、智能体工具、媒体生成，以及托管和本地 AI 模型支持。",
+    description: "TomoriBot 是免费、开源的 Discord AI 伙伴。持久记忆让她跨对话记住重要内容，同一服务器还能拥有多个个性各异的角色。可搜索网络、使用 MCP 工具、生成图片、短视频和语音，并支持云端 AI 模型与自行托管的本地模型。",
     heading: "Discord 的 AI 伙伴",
     tagline: [
       "用 TomoriBot 为服务器创建个性各异的角色。这款",
