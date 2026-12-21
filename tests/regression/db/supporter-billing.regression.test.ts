@@ -491,6 +491,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Supporter billing — gated DB schema", ()
           for (const change of [
             `REVOKE INSERT ON supporter_webhook_events FROM ${role}`,
             `REVOKE USAGE ON SEQUENCE supporter_identities_supporter_identity_id_seq FROM ${role}`,
+            "ALTER TABLE supporter_usage_statistics DROP COLUMN surface",
             "ALTER TABLE supporter_usage_statistics DROP COLUMN input_tokens",
             "ALTER TABLE supporter_usage_statistics DROP COLUMN cache_read_tokens",
             "ALTER TABLE supporter_usage_statistics DROP COLUMN cache_write_tokens",
@@ -2002,24 +2003,31 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Supporter billing — gated DB schema", ()
     expect(duplicateReceipt.event.webhook_event_id).toBe(firstReceipt.event.webhook_event_id);
   });
 
-  it("adds unknown cache counts to existing usage without changing stored spend", async () => {
+  it("keeps historical surfaces and cache counts unknown without changing stored spend", async () => {
     await initializeSupporterBillingSchema(testSql);
     const identity = await createSupporterFixture(`cache_upgrade_${Date.now()}`);
     const rollback = new Error("rollback cache column upgrade");
     try {
       await expect(
         testSql.begin(async (tx) => {
-          await tx`ALTER TABLE supporter_usage_statistics DROP COLUMN cache_read_tokens, DROP COLUMN cache_write_tokens`;
+          await tx`ALTER TABLE supporter_usage_statistics DROP COLUMN surface, DROP COLUMN cache_read_tokens, DROP COLUMN cache_write_tokens`;
           await tx`INSERT INTO supporter_usage_statistics (
             supporter_identity_id, funding_scope, capability, model_codename, cost_usd, input_tokens, output_tokens
           ) VALUES (${identity.supporter_identity_id}, 'personal', 'text', 'example/legacy-model', 0.25, 100, 5)`;
           await initializeSupporterBillingSchema(tx);
           await initializeSupporterBillingSchema(tx);
-          const rows = await tx`SELECT cost_usd, input_tokens::float8 AS input_tokens,
+          const rows = await tx`SELECT cost_usd, surface, input_tokens::float8 AS input_tokens,
             output_tokens::float8 AS output_tokens, cache_read_tokens, cache_write_tokens
             FROM supporter_usage_statistics WHERE supporter_identity_id = ${identity.supporter_identity_id}`;
           expect(rows).toEqual([
-            { cost_usd: 0.25, input_tokens: 100, output_tokens: 5, cache_read_tokens: null, cache_write_tokens: null },
+            {
+              cost_usd: 0.25,
+              surface: null,
+              input_tokens: 100,
+              output_tokens: 5,
+              cache_read_tokens: null,
+              cache_write_tokens: null,
+            },
           ]);
           expect(
             await new SupporterUsageStatisticsRepository(tx).totalSince(identity.supporter_identity_id, new Date(0)),
@@ -2072,13 +2080,14 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Supporter billing — gated DB schema", ()
         );
       recordSupporterUsage(
         { ...funding, capability: "text" },
-        { modelCodename: "example/text-model", costUsd: 0.001 },
+        { modelCodename: "example/text-model", costUsd: 0.001, surface: "text" },
         repository,
       );
       recordSupporterUsage(
         { ...funding, capability: "text" },
         {
           modelCodename: "example/text-model",
+          surface: "voice_call",
           costUsd: 0.001,
           inputTokens: 10,
           outputTokens: 1,
@@ -2089,7 +2098,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Supporter billing — gated DB schema", ()
       );
       const readRows = async () =>
         testSql`
-          SELECT funding_scope, server_id, capability, model_codename, cost_usd, provider_request_id,
+          SELECT funding_scope, server_id, capability, surface, model_codename, cost_usd, provider_request_id,
             input_tokens::float8 AS input_tokens, output_tokens::float8 AS output_tokens,
             cache_read_tokens::float8 AS cache_read_tokens, cache_write_tokens::float8 AS cache_write_tokens
           FROM supporter_usage_statistics
@@ -2102,6 +2111,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Supporter billing — gated DB schema", ()
           funding_scope: "server",
           server_id: server.server_id,
           capability: "video",
+          surface: null,
           model_codename: "example/video-model",
           cost_usd: 0.25,
           provider_request_id: jobId,
@@ -2114,6 +2124,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Supporter billing — gated DB schema", ()
           funding_scope: "server",
           server_id: server.server_id,
           capability: "text",
+          surface: "text",
           model_codename: "example/text-model",
           cost_usd: 0.001,
           provider_request_id: null,
@@ -2126,6 +2137,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Supporter billing — gated DB schema", ()
           funding_scope: "server",
           server_id: server.server_id,
           capability: "text",
+          surface: "voice_call",
           model_codename: "example/text-model",
           cost_usd: 0.001,
           provider_request_id: null,

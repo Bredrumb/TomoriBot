@@ -4,6 +4,7 @@ import { keyManager } from "@/utils/security/keyManager";
 import type { OAuthTokenStore } from "@/utils/oauth/refreshCoordinator";
 import type { SQL } from "bun";
 import { sql as defaultSql } from "@/utils/db/client";
+import type { ProviderUsageSurface } from "@/utils/provider/providerUsage";
 import type { SubscriptionCapability } from "@/types/db/schema";
 import {
   supporterEntitlementSchema,
@@ -765,6 +766,7 @@ export class SupporterWebhookEventRepository {
 }
 
 export interface RecordSupporterUsageParams {
+  surface?: ProviderUsageSurface;
   supporterIdentityId: number;
   fundingScope: "personal" | "server";
   serverId: number | null;
@@ -852,6 +854,7 @@ export class SupporterUsageStatisticsRepository {
         funding_scope,
         server_id,
         capability,
+        surface,
         model_codename,
         cost_usd,
         provider_request_id,
@@ -864,6 +867,7 @@ export class SupporterUsageStatisticsRepository {
         ${params.fundingScope},
         ${params.serverId},
         ${params.capability},
+        ${params.surface ?? null},
         ${params.modelCodename},
         ${params.costUsd},
         ${params.providerRequestId},

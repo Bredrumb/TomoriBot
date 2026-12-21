@@ -109,6 +109,11 @@ The supporter-billing module owns its schema in `src/modules/supporter-billing/d
 Privileged initialization applies its additive upgrades; runtime startup checks the required columns
 without changing the schema.
 
+`supporter_usage_statistics.surface` distinguishes ordinary chat and voice messages (`text`) from
+Voice Chat (`voice_call`). Call usage includes spoken replies, warm-up requests, prepared clips and
+post-call memory extraction. Historical rows and requests without a known surface keep `NULL`.
+The surface does not affect funding, spending limits or cost totals.
+
 Managed-key accounting belongs to the stable Patreon user and campaign. It keeps the highest funded
 allowance and paid-period dates across unlinking, Discord-account transfers, and key replacement.
 A paid upgrade adds only the difference above that period's highest funded tier. Only a confirmed

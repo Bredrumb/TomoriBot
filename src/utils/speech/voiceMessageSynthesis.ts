@@ -10,6 +10,7 @@ import {
   findProviderRequestDeniedError,
   type ProviderRequestDeniedError,
   type ProviderUsageContext,
+  type ProviderUsageSurface,
   reportProviderUsage,
 } from "@/utils/provider/providerUsage";
 import type { CustomEndpointRow } from "@/types/db/schema";
@@ -423,9 +424,11 @@ function openRouterCostReporter(
   usageContext: ProviderUsageContext | null | undefined,
   modelCodename: string,
   operations: SpeechOperation[],
+  surface: ProviderUsageSurface,
 ): (costUsd: number | undefined) => void {
   return (costUsd) =>
     reportProviderUsage(usageContext, {
+      surface,
       modelCodename,
       costUsd,
       providerRequestId: operations.find((operation) => operation.operation === "synthesize")?.generationId,
@@ -442,6 +445,7 @@ async function synthesizeHostedVoiceMessage(
   attempt: VoiceSynthesisAttempt,
 ): Promise<VoiceMessageSynthesisResult> {
   const backendKey = speechBackendKey(target);
+  const surface = request.spokenReply ? "voice_call" : "text";
   const source = request.source;
   const signal = AbortSignal.any([
     AbortSignal.timeout(HOSTED_SPEECH_LIMITS.generationTimeoutMs),
@@ -510,7 +514,7 @@ async function synthesizeHostedVoiceMessage(
           maxBytes,
           operations: attempt.operations,
           consumeAudio: request.consumeAudio,
-          onCostSettled: openRouterCostReporter(usageContext, target.model.codename, attempt.operations),
+          onCostSettled: openRouterCostReporter(usageContext, target.model.codename, attempt.operations, surface),
         }),
       );
     } else if (target.model.provider === "openrouter") {
@@ -555,7 +559,7 @@ async function synthesizeHostedVoiceMessage(
           maxBytes,
           operations: attempt.operations,
           consumeAudio: request.consumeAudio,
-          onCostSettled: openRouterCostReporter(usageContext, target.model.codename, attempt.operations),
+          onCostSettled: openRouterCostReporter(usageContext, target.model.codename, attempt.operations, surface),
         }),
       );
     } else {

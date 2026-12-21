@@ -408,7 +408,7 @@ describe("hosted speech usage recording", () => {
     process.env.RUN_ENV = "production";
     process.env.TOMORI_SUPPORTER_BILLING_ENABLED = "true";
   });
-  it("records one usage row for a funded speech success", async () => {
+  it.each(["text", "voice_call"] as const)("records one funded speech request on the %s surface", async (surface) => {
     const funding = createServerFunding({ capability: "voice", modelCodename: VOICE_MODEL_CODENAME });
     const resolved = createResolvedCredentials(funding);
     const capture = captureUsageRecords();
@@ -421,7 +421,10 @@ describe("hosted speech usage recording", () => {
     );
     const { fetchSpy, settlement } = installVoiceHttp();
 
-    const result = await synthesizeVoiceMessage(createVoiceRequest(createVoiceTarget(resolved.apiKey, funding)));
+    const result = await synthesizeVoiceMessage({
+      ...createVoiceRequest(createVoiceTarget(resolved.apiKey, funding)),
+      spokenReply: surface === "voice_call",
+    });
     await settlement.settled();
     await settleUsage();
 
@@ -438,6 +441,7 @@ describe("hosted speech usage recording", () => {
       fundingScope: "server",
       serverId: funding.serverId,
       capability: "voice",
+      surface,
       modelCodename: VOICE_MODEL_CODENAME,
       costUsd: 0.03,
       providerRequestId: "fixture-generation",

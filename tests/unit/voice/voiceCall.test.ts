@@ -4553,7 +4553,6 @@ test.each(["personal", "server"] as const)("clip usage follows the successful wa
       return { en: [], ja: [] };
     },
   });
-  const usage = spyOn(providerUsage, "reportProviderUsage");
   const server = await credentials.resolveCapabilityCredentials(1, "text");
   const personal = userSavedProviderConfigSchema.parse({
     ...server.savedConfig,
@@ -4576,12 +4575,21 @@ test.each(["personal", "server"] as const)("clip usage follows the successful wa
   });
   if (owner === "server") fixture.stream.mockResolvedValueOnce({ status: "empty_response" });
 
-  await fixture.run();
-  await waitForStt(() => usage.mock.calls.length > 0);
+  const usage = mock<providerUsage.ProviderUsageReporter>(() => {});
+  const restoreReporter = providerUsage.registerProviderUsageReporter(usage);
+  try {
+    await fixture.run();
+    await waitForStt(() => usage.mock.calls.length > 0);
+  } finally {
+    restoreReporter();
+  }
   const request = fixture.clipRequest.mock.calls[0]?.[0];
   const successfulProbe = fixture.stream.mock.calls.at(-1)?.[3];
   expect(request).toMatchObject({ model: successfulProbe?.model, apiKey: successfulProbe?.apiKey });
-  expect(usage).toHaveBeenCalledWith({ credentialScope: owner }, expect.objectContaining({ costUsd: 0.01 }));
+  expect(usage).toHaveBeenCalledWith(
+    { credentialScope: owner },
+    expect.objectContaining({ costUsd: 0.01, surface: "voice_call" }),
+  );
   expect(fixture.quota).toHaveBeenCalledTimes(owner === "server" ? 2 : 0);
 });
 
@@ -5579,7 +5587,6 @@ async function voiceMemoryFixture(
     limit: 100,
   });
   spyOn(statRepository, "recordStat").mockImplementation(() => {});
-  const reportUsage = spyOn(providerUsage, "createProviderUsageRecorder").mockReturnValue(mock());
   const failure = spyOn(providerErrors, "reportProviderFailure").mockResolvedValue(undefined);
   const request = mock(
     async (_input: ProviderStructuredJsonRequest) =>
@@ -5635,7 +5642,6 @@ async function voiceMemoryFixture(
     shared,
     privacy,
     failure,
-    reportUsage,
   };
 }
 
@@ -5644,14 +5650,22 @@ test.each([
   "empty room",
 ] as const)("post-call memory runs once after %s and uses only the logs channel", async (end) => {
   const fixture = await voiceMemoryFixture({ logs: true });
+  const server = await credentials.resolveCapabilityCredentials(1, "text");
+  fixture.textCredentials.mockResolvedValue({ ...server, usageContext: { credentialScope: "server" } });
   await fixture.speak();
   expect(fixture.request).not.toHaveBeenCalled();
-  if (end === "leave") await fixture.control(leave);
-  else {
-    await fixture.moveRoom(null);
-    fixture.clock.advance(300_000);
+  const usage = mock<providerUsage.ProviderUsageReporter>(() => {});
+  const restoreReporter = providerUsage.registerProviderUsageReporter(usage);
+  try {
+    if (end === "leave") await fixture.control(leave);
+    else {
+      await fixture.moveRoom(null);
+      fixture.clock.advance(300_000);
+    }
+    await fixture.finish();
+  } finally {
+    restoreReporter();
   }
-  await fixture.finish();
 
   expect(stopVoiceSession(guildId, fixture.session)).toBe(false);
   expect(fixture.extraction).toHaveBeenCalledTimes(1);
@@ -5660,7 +5674,15 @@ test.each([
   expect(request).toMatchObject({ apiKey: "fixture-key", model: "fixture-warmup-model", privateOutput: true });
   expect(request?.userPrompt).toContain(fixture.existing);
   expect(request?.userPrompt).toContain(fixture.shared);
-  expect(fixture.reportUsage).toHaveBeenCalledWith(undefined, "fixture-warmup-model");
+  expect(usage).toHaveBeenCalledWith(
+    { credentialScope: "server" },
+    expect.objectContaining({
+      modelCodename: "fixture-warmup-model",
+      surface: "voice_call",
+      inputTokens: 100,
+      outputTokens: 18,
+    }),
+  );
   expect(statRepository.recordStat).toHaveBeenCalledWith(
     expect.objectContaining({ userId: 7, metric: "tokens_out", delta: 18 }),
   );

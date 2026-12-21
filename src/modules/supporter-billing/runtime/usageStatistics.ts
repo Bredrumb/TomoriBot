@@ -22,6 +22,7 @@ export function recordSupporterUsage(
       fundingScope: funding.fundingScope,
       serverId: funding.serverId,
       capability: funding.capability,
+      surface: report.surface,
       modelCodename: report.modelCodename,
       costUsd,
       providerRequestId: report.providerRequestId ?? null,

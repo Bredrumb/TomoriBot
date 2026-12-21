@@ -1,5 +1,5 @@
 import * as retention from "@/utils/db/repositories/ApiKeyRetentionRepository";
-import { createLlmRow, createPersona } from "../../helpers/fixtures";
+import { createLlmRow, createPersona, createSpokenTurn } from "../../helpers/fixtures";
 import * as memberCredentials from "@/modules/supporter-billing/runtime/managedProvider";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, mock, spyOn } from "bun:test";
 import { stubGlobalFetch } from "../../helpers/fetchStub";
@@ -1156,7 +1156,10 @@ describe("runGenerationTurn fallback behavior", () => {
     expect(subscriptionNotices).toEqual([]);
   });
 
-  it("records each attempt's reported cost and tokens under the funding that paid for it", async () => {
+  it.each([
+    "text",
+    "voice_call",
+  ] as const)("records each %s attempt under the funding that paid for it", async (surface) => {
     setSupporterEnv();
     const primary = makeOpenRouterLlm(101, "openrouter/allowed-primary");
     const byokFallback = makeLlm(103, "byok-fallback");
@@ -1164,6 +1167,11 @@ describe("runGenerationTurn fallback behavior", () => {
     const context = makeContext(primary, byokFallback);
     context.textCredentialSource = "supporter";
     context.supporterFunding = makeSupporterFunding();
+    if (surface === "voice_call") {
+      const spokenTurn = createSpokenTurn();
+      context.streamingContext.spokenTurn = spokenTurn;
+      context.turn.lockedTurn.admission.incoming.manualStreamingContextOverrides = { spokenTurn };
+    }
     queuedResults.push(
       {
         status: "error",
@@ -1188,9 +1196,17 @@ describe("runGenerationTurn fallback behavior", () => {
       ),
     ).toEqual([10, undefined]);
     expect(usageRecords.filter((record) => record.costUsd !== undefined)).toEqual([
-      { sponsorIdentityId: 10, modelCodename: primary.llm_codename, costUsd: 0.001, inputTokens: 10, outputTokens: 2 },
+      {
+        sponsorIdentityId: 10,
+        surface,
+        modelCodename: primary.llm_codename,
+        costUsd: 0.001,
+        inputTokens: 10,
+        outputTokens: 2,
+      },
       {
         sponsorIdentityId: null,
+        surface,
         modelCodename: byokFallback.llm_codename,
         costUsd: 0.5,
         inputTokens: 5,

@@ -34,7 +34,10 @@ export function currentStoredCredentialActivity(): StoredCredentialActivity | un
   return requestUsageContext.getStore()?.activity;
 }
 
+export type ProviderUsageSurface = "text" | "voice_call";
+
 export interface ProviderUsageReport {
+  surface?: ProviderUsageSurface;
   modelCodename: string;
   costUsd: number | null | undefined;
   inputTokens?: number | null;
@@ -76,9 +79,10 @@ export function reportProviderUsage(
 export function createProviderUsageRecorder(
   context: ProviderUsageContext | null | undefined,
   modelCodename: string,
+  surface?: ProviderUsageSurface,
 ): ((usage: TokenUsage) => void) | undefined {
   return context
-    ? (usage) => reportProviderUsage(context, { modelCodename, ...usage, costUsd: usage.costUsd })
+    ? (usage) => reportProviderUsage(context, { modelCodename, ...usage, costUsd: usage.costUsd, surface })
     : undefined;
 }
 

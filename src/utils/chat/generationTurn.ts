@@ -2,9 +2,10 @@ import { readTextRequestFormat } from "@/utils/provider/customTextEndpointSuppor
 import { applySpokenMediaConstraints } from "@/utils/chat/contextMedia";
 import {
   findProviderRequestDeniedError,
-  reportProviderUsage,
+  createProviderUsageRecorder,
   withProviderUsageContext,
   type ProviderUsageContext,
+  type ProviderUsageSurface,
 } from "@/utils/provider/providerUsage";
 import type { GuildMember, VoiceChannel } from "discord.js";
 import { storedCredentialUsageContext, type StoredCredentialActivity } from "@/utils/security/apiKeyRetention";
@@ -320,11 +321,7 @@ export async function probeVoiceTextRoute(params: {
           attempt.activity,
         );
         if (result.usage)
-          reportProviderUsage(requestUsage, {
-            modelCodename: attempt.tomoriState.llm.llm_codename,
-            ...result.usage,
-            costUsd: result.usage.costUsd,
-          });
+          createProviderUsageRecorder(requestUsage, attempt.tomoriState.llm.llm_codename, "voice_call")?.(result.usage);
         answered ||= result.status === "completed" || result.answeredBeforeStop === true || result.usage !== undefined;
         if (result.status === "completed") {
           return {
@@ -565,7 +562,7 @@ async function runGenerationAttempts(
           result = { ...result, status: "completed" };
         }
 
-        recordAttemptUsage(attempt, result);
+        recordAttemptUsage(attempt, result, spokenTurn ? "voice_call" : "text");
         if (context.streamingContext.deliveryState.unconfirmed) break;
 
         if (result.status !== "error") {
@@ -788,9 +785,14 @@ function findAttemptSupporterFailure(
   return null;
 }
 
-function recordAttemptUsage(attempt: GenerationAttempt, result: GenerationTurnResult): void {
+function recordAttemptUsage(
+  attempt: GenerationAttempt,
+  result: GenerationTurnResult,
+  surface: ProviderUsageSurface,
+): void {
   for (const entry of result.streamResults) {
     recordSupporterUsage(attempt.funding, {
+      surface,
       modelCodename: attempt.tomoriState.llm.llm_codename,
       costUsd: entry.usage?.costUsd,
       inputTokens: entry.usage?.inputTokens,

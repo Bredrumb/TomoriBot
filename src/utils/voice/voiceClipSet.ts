@@ -7,7 +7,7 @@ import { getGuildMcpManager } from "@/utils/mcp/guildMcpManager";
 import { reportProviderFailure } from "@/utils/provider/providerErrorMetrics";
 import {
   findProviderRequestDeniedError,
-  reportProviderUsage,
+  createProviderUsageRecorder,
   withProviderUsageContext,
 } from "@/utils/provider/providerUsage";
 import { QuotaUnavailableError } from "@/utils/quota/quotaErrors";
@@ -307,6 +307,7 @@ export class VoiceClipSet {
         speechExamples: persona.sample_dialogues_out.join("\n").slice(0, CLIP_PERSONA_MAX_CHARS),
       });
       this.preparation.requests++;
+      const reportUsage = createProviderUsageRecorder(usageContext, model, "voice_call");
       const result = await withProviderUsageContext(
         usageContext,
         () =>
@@ -327,7 +328,7 @@ export class VoiceClipSet {
               abortSignal: signal,
               onUsage: (usage) => {
                 answered = true;
-                reportProviderUsage(usageContext, { modelCodename: model, ...usage, costUsd: usage.costUsd });
+                reportUsage?.(usage);
               },
             },
             clipJsonSchema(waitTools, includeFarewell),

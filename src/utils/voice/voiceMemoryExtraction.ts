@@ -286,7 +286,7 @@ export async function extractVoiceCallMemories(
     const current = await getCachedMainPersona(guildId);
     if (!mayExtract(current) || current.persona_id !== persona.persona_id || current.persona_lineage_id !== lineageId)
       return;
-    const reportUsage = createProviderUsageRecorder(usageContext, modelCodename);
+    const reportUsage = createProviderUsageRecorder(usageContext, modelCodename, "voice_call");
     let measured = false;
     const result = await withProviderUsageContext(
       usageContext,
