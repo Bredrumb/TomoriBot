@@ -44,6 +44,7 @@ import { moderationOperations, type ModerationScopeData } from "@/utils/moderati
 import { initializeLocalizer } from "@/utils/text/localizer";
 import { localizedCopy, localizedProse } from "../../helpers/localeCases";
 import { collectTextDisplays } from "../../helpers/panelLimits";
+import { createRouteInteraction } from "../../helpers/routeInteraction";
 
 function serializedPanelProse(markdown: string): string {
   return JSON.stringify(formatPanelProse(markdown)).slice(1, -1);
@@ -2518,6 +2519,43 @@ describe("moderation interaction routes", () => {
       expect(JSON.stringify(editReplies[0])).toMatch(
         localizedProse("en-US", "commands.moderation.whitelist_channel_add_invalid_channel"),
       );
+    });
+
+    it.each([
+      ChannelType.GuildVoice,
+      ChannelType.GuildStageVoice,
+    ])("validates every channel before saving a mixed persona whitelist (channel type %s)", async (type) => {
+      const scope = createScopeData();
+      scope.whitelist.personaNames.set(7, "Mirri");
+      const textId = "111222333444555666";
+      const voiceId = "111222333444555777";
+      const modal = createRouteInteraction({
+        kind: "modal",
+        customId: "moderation:v2:persona-channel-add-submit:en-US:nonce12345678",
+        channelCache: new Map([
+          [textId, { name: "general", type: ChannelType.GuildText }],
+          [voiceId, { name: "lounge", type }],
+        ]),
+      });
+      const saved: string[][] = [];
+      const route = createModerationInteractionRoute({
+        resolveScope: async () => scope,
+        takePersonaChannelPersonaValue: () => "7",
+        takePersonaChannelChannelValues: () => [textId, voiceId],
+        operations: {
+          ...moderationOperations,
+          replacePersonaChannelWhitelist: async ({ selectedChannelIds }) => {
+            saved.push([...selectedChannelIds]);
+            return { status: "success", channelIds: [...selectedChannelIds] };
+          },
+        },
+      });
+      await route.execute({} as Client, modal as unknown as ModalSubmitInteraction, {
+        namespace: "moderation",
+        version: "v2",
+        segments: ["persona-channel-add-submit", "en-US", "nonce12345678"],
+      });
+      expect(saved).toEqual(type === ChannelType.GuildVoice ? [[textId, voiceId]] : []);
     });
 
     it("whitelists voice and stage channels, which host voice chat replies", async () => {

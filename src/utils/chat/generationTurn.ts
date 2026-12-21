@@ -832,6 +832,7 @@ async function admitServerRouteCooldown(context: ChatTurnContext): Promise<boole
   }
 
   const allowed = await enforceServerTriggerCooldownForAdmission({
+    onCooldown: incoming.manualStreamingContextOverrides?.spokenTurn?.onCooldown,
     serverDiscId: context.serverDiscId,
     cooldownUserDiscId: context.turn.lockedTurn.admission.cooldownUserDiscId ?? context.userDiscId,
     message: context.message,

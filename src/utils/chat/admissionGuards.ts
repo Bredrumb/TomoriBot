@@ -29,6 +29,7 @@ import {
   isRealUserLikeMessage,
 } from "@/utils/chat/triggerProcessor";
 import type { ChatIncoming } from "@/utils/chat/types";
+import type { SpokenTurn } from "@/types/tool/interfaces";
 import {
   buildTextQuotaResetInfo,
   textQuotaTriggerStates,
@@ -117,6 +118,7 @@ export async function enforceGlobalRateLimit(params: {
 }
 
 export async function rejectOnMessageTriggerCooldown(params: {
+  onCooldown?: SpokenTurn["onCooldown"];
   serverDiscId: string;
   userDiscId: string;
   channelId: string;
@@ -141,7 +143,9 @@ export async function rejectOnMessageTriggerCooldown(params: {
     return false;
   }
 
-  if (params.notifyUser !== false) {
+  if (!cooldownResult.blockedByWhitelist && params.onCooldown) {
+    params.onCooldown(cooldownResult);
+  } else if (params.notifyUser !== false) {
     const footerKey = cooldownRepository.getCooldownTypeFooterKey(cooldownResult.cooldownType);
     await sendCooldownDM(
       params.author,
@@ -197,6 +201,7 @@ export function resolveChannelScope(message: Message): { effectiveChannelId: str
 // Server fallback routes from personal turns must also call this, because otherwise a failing personal provider
 // bypasses cooldown and drains server quota.
 export async function enforceServerTriggerCooldownForAdmission(params: {
+  onCooldown?: SpokenTurn["onCooldown"];
   serverDiscId: string;
   cooldownUserDiscId: string;
   message: Message;
@@ -207,6 +212,7 @@ export async function enforceServerTriggerCooldownForAdmission(params: {
 }): Promise<boolean> {
   const cooldownType = params.tomoriState.config.cooldown_type ?? CooldownType.OFF;
   const rejectedByCooldown = await rejectOnMessageTriggerCooldown({
+    onCooldown: params.onCooldown,
     serverDiscId: params.serverDiscId,
     userDiscId: params.cooldownUserDiscId,
     channelId: params.message.channelId,

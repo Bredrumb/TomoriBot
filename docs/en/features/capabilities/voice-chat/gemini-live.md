@@ -23,6 +23,11 @@ Pick the persona's voice under `/config` > `Persona` > `Voice` > `Live voice`, o
 Google's default. You can interrupt a reply or type with `/voice say`. The call ends when you run
 `/voice leave`, leave the room, or someone else joins.
 
+When the server pays for the call, its chat cooldown applies. If you start speaking during
+the cooldown, the call stays open, but Gemini won't hear that turn. Check the voice channel's
+chat for the retry time, then pause and repeat what you said. With `/voice say`, only you
+see the warning.
+
 ## What Gemini knows
 <!-- anchor: what-gemini-knows -->
 

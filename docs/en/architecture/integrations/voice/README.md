@@ -160,7 +160,8 @@ text breakdowns when available. The room posts the report on teardown after a su
 ## Voice channel conversation
 
 The command dispatcher acknowledges `/voice join` privately before command loading and database
-checks. For Default and Minimal calls, the join handler validates the caller, main persona, room permissions and eligible routes
+checks. Voice joins, moves and turns enforce Trigger Access even when Always Reply is on.
+For Default and Minimal calls, the join handler validates the caller, main persona, room permissions and eligible routes
 before warm-up. The bot rechecks the shared `Voice Message and Voice Chat` permission before each
 probe, which uses normal provider accounting. On a fresh join with a human in the destination, the text probe uses the persona's
 sample dialogues to write a greeting for the room. The prompt identifies the member

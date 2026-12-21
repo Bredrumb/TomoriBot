@@ -52,12 +52,27 @@ export default {
       bot_diagnostics_permissions: `Hãy cấp cho mình quyền Đính kèm tệp hoặc tắt \`diagnostics\`.`,
       bot_caption_permissions: `Hãy cấp cho mình quyền Quản lý webhook hoặc tắt Bản chép lời nói trong /config > Hành vi > Hành vi thông báo.`,
       room_full: `Kênh đã đầy. Hãy để trống một chỗ hoặc tăng Giới hạn người dùng.`,
-      room_privacy: `Mọi người trong kênh này cần cho phép đầu vào bằng giọng nói.`,
-      caller_privacy: `Hãy cho phép đầu vào bằng giọng nói trong /personal config > Quyền riêng tư.`,
+      room_privacy: "Mọi người trong cuộc gọi cần chọn Một phần hoặc Không trong `/personal config` > Quyền riêng tư.",
+      caller_privacy:
+        "Quyền riêng tư của bạn đang ở mức Đầy đủ. Để trò chuyện bằng giọng nói, hãy chọn Một phần hoặc Không trong `/personal config` > Quyền riêng tư.",
       persona_missing: `Hãy thiết lập persona chính trong /config.`,
       permission_disabled: `Hãy nhờ người quản lý máy chủ bật Tin nhắn thoại và Trò chuyện thoại trong /config > Plugin > Công cụ khả dụng.`,
-      room_restricted: `Hãy dùng kênh thoại cho phép kích hoạt trò chuyện. Người điều hành có thể kiểm tra quyền truy cập trong /moderation.`,
-      persona_restricted: `Hãy nhờ người điều hành kiểm tra quyền truy cập persona trong kênh này.`,
+      room_restricted:
+        "Mình không thể tham gia kênh thoại này. Hãy nhờ quản trị viên máy chủ kiểm tra quyền truy cập của bạn.",
+      access_unavailable:
+        "Mình không kiểm tra được quyền truy cập của bạn trên máy chủ. Hãy thử lại `/voice join` sau ít phút.",
+      channel_restricted:
+        "Hãy nhờ quản trị viên cho phép kênh thoại này trong `/config` > Hành vi > Quyền kích hoạt > Kênh.",
+      role_restricted:
+        "Bạn cần có một trong các vai trò ở `/config` > Hành vi > Quyền kích hoạt > Vai trò. Hãy liên hệ quản trị viên để xin quyền.",
+      channel_and_role_restricted:
+        "Hãy nhờ quản trị viên cho phép kênh thoại này và một vai trò của bạn trong `/config` > Hành vi > Quyền kích hoạt.",
+      persona_restricted:
+        "Hãy nhờ quản trị viên thêm kênh thoại này vào danh sách của persona chính trong `/config` > Hành vi > Quyền kích hoạt > Persona.",
+      caller_blacklisted:
+        "Bạn đang nằm trong blacklist của máy chủ. Hãy nhờ quản trị viên kiểm tra `/moderation` > Blacklist người dùng > Blacklist máy chủ.",
+      persona_blocked:
+        "Bạn bị tắt tiếng hoặc bị chặn nên không thể gọi cho persona chính. Hãy nhờ quản trị viên kiểm tra `/moderation` > Blacklist người dùng > Chặn người dùng theo persona.",
       text_model: `Hãy chọn model trả lời trong /config > Model > Chuyển đổi model hoặc /personal config > Model. Kiểm tra tùy chỉnh model của persona chính trong /config > Persona > Tùy chỉnh.`,
       text_key: `Hãy thêm thông tin xác thực cho model trả lời trong /providers hoặc /personal providers. Nếu máy chủ yêu cầu nhà cung cấp cá nhân, hãy dùng nhà cung cấp của bạn.`,
       stt_model: `Hãy chọn model chuyển giọng nói thành văn bản trong /config > Model > Chuyển đổi model hoặc /personal config > Model.`,
@@ -70,7 +85,7 @@ export default {
       text_endpoint: `Hãy kiểm tra mình có thể truy cập endpoint trả lời trong /providers hoặc /personal providers.`,
       stt_endpoint: `Hãy kiểm tra mình có thể truy cập endpoint chuyển giọng nói thành văn bản trong /providers.`,
       speech_endpoint: `Hãy kiểm tra mình có thể truy cập endpoint giọng nói trong /providers.`,
-      caller_cooldown: `Hãy thử lại sau cooldown trò chuyện của máy chủ.`,
+      caller_cooldown: "Máy chủ đang áp dụng thời gian chờ trò chuyện. Hãy thử lại sau {seconds} giây.",
       text_spend: `Hãy kiểm tra giới hạn chi tiêu của nhà cung cấp trả lời hoặc hạn mức văn bản của máy chủ.`,
       speech_spend: `Hãy kiểm tra ngân sách và thông tin xác thực của nhà cung cấp giọng nói.`,
       text_warm_failed: `Hãy kiểm tra model trả lời và thông tin xác thực của nhà cung cấp.`,
@@ -268,6 +283,8 @@ export default {
       submitted_description: `Câu trả lời sẽ được phát trong cuộc gọi.`,
     },
     turn: {
+      cooldown_title: "Thời gian chờ trò chuyện thoại",
+      cooldown: "Mình đã bỏ qua lượt này vì máy chủ đang áp dụng thời gian chờ trò chuyện. Hãy thử lại {retry}.",
       unavailable_title: `Không thể xử lý lượt nói`,
       live_ended_title: "Cuộc gọi Gemini Live đã kết thúc",
       live_quota:

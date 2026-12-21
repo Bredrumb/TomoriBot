@@ -76,6 +76,7 @@ interface ImageToolState {
 }
 
 export interface SpokenTurn {
+  onCooldown?: (cooldown: import("@/utils/db/repositories/CooldownRepository").ActiveCooldown) => void;
   peerBotId?: string;
   reunionSpeakers: Set<string>;
   lookups?: {

@@ -53,12 +53,27 @@ export default {
       bot_diagnostics_permissions: `Conceda-me Anexar arquivos ou desative diagnostics.`,
       bot_caption_permissions: `Conceda-me Gerenciar webhooks ou desative Transcrições de Fala em /config > Comportamento > Comportamento de Avisos.`,
       room_full: `Este canal está cheio. Libere uma vaga ou aumente o Limite de usuários.`,
-      room_privacy: `Todas as pessoas neste canal devem permitir entrada de voz.`,
-      caller_privacy: `Permita entrada de voz em /personal config > Privacidade.`,
+      room_privacy: "Todos na chamada precisam escolher Parcial ou Nenhum em `/personal config` > Privacidade.",
+      caller_privacy:
+        "Seu nível de privacidade é Completo. Para usar o chat de voz, escolha Parcial ou Nenhum em `/personal config` > Privacidade.",
       persona_missing: `Configure a persona principal em /config.`,
       permission_disabled: `Peça à administração para ativar Mensagens e Chat de Voz em /config > Plugins > Ferramentas Disponíveis.`,
-      room_restricted: `Use um canal de voz que permita gatilhos de chat. A moderação pode conferir o acesso em /moderation.`,
-      persona_restricted: `Peça à moderação para conferir o acesso da persona a este canal.`,
+      room_restricted:
+        "Não consigo entrar neste canal de voz. Peça a um administrador do servidor para verificar seu acesso.",
+      access_unavailable:
+        "Não consegui verificar seu acesso ao servidor. Tente usar `/voice join` novamente em instantes.",
+      channel_restricted:
+        "Peça a um administrador para permitir este canal de voz em `/config` > Comportamento > Acesso aos Gatilhos > Canais.",
+      role_restricted:
+        "Você precisa de um dos cargos listados em `/config` > Comportamento > Acesso aos Gatilhos > Cargos. Peça acesso a um administrador.",
+      channel_and_role_restricted:
+        "Peça a um administrador para permitir este canal de voz e um dos seus cargos em `/config` > Comportamento > Acesso aos Gatilhos.",
+      persona_restricted:
+        "Peça a um administrador para adicionar este canal de voz à lista da persona principal em `/config` > Comportamento > Acesso aos Gatilhos > Personas.",
+      caller_blacklisted:
+        "Você está na lista negra do servidor. Peça a um administrador para conferir seu registro em `/moderation` > Lista Negra de Usuários > Lista Negra do Servidor.",
+      persona_blocked:
+        "Um silenciamento ou bloqueio impede que você ligue para a persona principal. Peça a um administrador para verificar `/moderation` > Lista Negra de Usuários > Bloqueios de Usuário de Persona.",
       text_model: `Selecione um modelo de resposta em /config > Modelos > Trocar Modelos ou /personal config > Modelos. Confira a substituição em /config > Persona > Substituições.`,
       text_key: `Adicione credenciais do modelo de resposta em /providers ou /personal providers. Use seu próprio provedor se necessário.`,
       stt_model: `Selecione um modelo de fala para texto em /config > Modelos > Trocar Modelos ou /personal config > Modelos.`,
@@ -71,7 +86,7 @@ export default {
       text_endpoint: `Confira se consigo acessar o endpoint de resposta em /providers ou /personal providers.`,
       stt_endpoint: `Confira se consigo acessar o endpoint de fala para texto em /providers.`,
       speech_endpoint: `Confira se consigo acessar o endpoint de fala em /providers.`,
-      caller_cooldown: `Tente novamente após o tempo de recarga do chat do servidor.`,
+      caller_cooldown: "O chat do servidor está em recarga. Tente de novo em {seconds} s.",
       text_spend: `Confira o limite de gastos do provedor de resposta ou a cota de texto do servidor.`,
       speech_spend: `Confira o orçamento e as credenciais do provedor de fala.`,
       text_warm_failed: `Confira o modelo de resposta e as credenciais do provedor.`,
@@ -269,6 +284,8 @@ export default {
       submitted_description: `As respostas são reproduzidas em voz alta na chamada.`,
     },
     turn: {
+      cooldown_title: "Recarga do chat de voz",
+      cooldown: "Pulei essa fala porque o chat do servidor está em recarga. Tente de novo {retry}.",
       unavailable_title: `Fala indisponível`,
       live_ended_title: "Chamada Gemini Live encerrada",
       live_quota:

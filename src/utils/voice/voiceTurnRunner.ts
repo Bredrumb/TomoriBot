@@ -75,7 +75,8 @@ import {
   type VoiceTurnTiming,
 } from "@/utils/voice/voiceDiagnostics";
 import { sumTurnUsage } from "@/utils/text/tokenEstimate";
-import { sendVoiceFailureNotice } from "@/utils/voice/voiceFailureNotice";
+import { claimVoiceNotice, sendVoiceCooldownNotice, sendVoiceFailureNotice } from "@/utils/voice/voiceFailureNotice";
+import type { ActiveCooldown } from "@/utils/db/repositories/CooldownRepository";
 import { createVoiceAudioConsumer, createVoiceOpusDecoder, downsampleVoicePcm, opusFramesToSttWav } from "./audio";
 import {
   appendVoiceSessionHistory,
@@ -1813,7 +1814,6 @@ async function prepareVoiceInput(
     mainPersona,
     personaId,
     voiceChannel,
-    isAutochatOverride,
     isCurrentSpeaker,
     canTrigger,
     canPublish,
@@ -1862,12 +1862,7 @@ async function prepareVoiceInput(
     const recipient = route?.source === "personal" ? speaker.user : undefined;
     if (recipient?.bot) return;
     const key = JSON.stringify([reason, route?.route, recipient?.id]);
-    const now = performance.now();
-    for (const [previous, expires] of room.failureNotices) {
-      if (expires <= now) room.failureNotices.delete(previous);
-    }
-    if (room.failureNotices.has(key)) return;
-    room.failureNotices.set(key, now + FAILURE_NOTICE_COOLDOWN_MS);
+    if (!claimVoiceNotice(room, key, FAILURE_NOTICE_COOLDOWN_MS)) return;
     await sendVoiceFailureNotice({
       room: voiceChannel,
       locale,
@@ -1901,22 +1896,28 @@ async function prepareVoiceInput(
     return;
   }
 
+  const onCooldown = (cooldown: ActiveCooldown) => {
+    if (!isCurrentSpeaker()) return;
+    if (turn.kind === "mic") void sendVoiceCooldownNotice(session, voiceChannel, speaker, locale, cooldown);
+    else if (turn.kind === "typed") turn.onCooldown?.(cooldown);
+  };
   if (microphone && text.credentials.source === "server") {
-    const onCooldown =
+    const rejected =
       !admission.admittedServerText &&
       (await rejectOnMessageTriggerCooldown({
+        onCooldown,
         serverDiscId: session.guildId,
         userDiscId: turn.userId,
         channelId: voiceChannel.id,
         cooldownType: mainPersona.config.cooldown_type ?? CooldownType.OFF,
         member: speaker,
-        isAutochatOverride,
+        isAutochatOverride: false,
         author: speaker.user,
         locale,
         botName: mainPersona.persona_nickname,
         notifyUser: false,
       }));
-    if (onCooldown) return;
+    if (rejected) return;
     const quota = await checkTextQuotaForAdmission({
       shouldApplyTextQuota: true,
       isPersonaJob: false,
@@ -1935,6 +1936,7 @@ async function prepareVoiceInput(
     speaker,
     userId,
     locale,
+    onCooldown,
     isCurrentSpeaker,
     canTrigger,
     canPublish,
@@ -2501,6 +2503,7 @@ async function processVoiceReply(
         suppressTextOutput: !publishText || Boolean(textSource),
         abortSignal: signal,
         spokenTurn: {
+          onCooldown: context.onCooldown,
           reunionSpeakers: session.reunionSpeakers,
           peerBotId: room.peerBotId,
           minimal: room.minimal,

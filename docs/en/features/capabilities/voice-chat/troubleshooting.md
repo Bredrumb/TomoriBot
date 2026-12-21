@@ -24,8 +24,14 @@ waits for you to speak or type. The command posts a public confirmation. The ser
 - **Trigger Access blocks the call.** Ask a server manager to open `/config` > `Behavior` >
   [Trigger Access](/features/setup-administration/server-moderation/#trigger-access). If the server
   limits channels, the list must include the voice channel even when you run `/voice join` in an
-  allowed text channel. If the server limits roles, you need one of those roles yourself.
-  Giving the role to the bot alone won't work.
+  allowed text channel. If the main persona has its own list under `Personas`, add the voice
+  channel there too. If the server limits roles, you need one of those roles yourself.
+  These limits apply even with Always Reply on.
+- **Only your account is blocked.** Ask a server manager to check `/moderation` > `User Blacklist`
+  for a server blacklist entry or a mute or block for the main persona.
+- **Privacy blocks the call.** Everyone in the call needs `Partial` or `None` in
+  `/personal config` > `Privacy`. Anyone who wants to keep `Full` privacy can leave the voice
+  channel before the call starts.
 - **A model fails during warm-up.** Check the selected model, its key, and your remaining quota or
   credit. For a reference voice, check the engine's sample and transcript requirements. Start local
   engines and wait until they are ready. A failed warm-up leaves a running call in place.

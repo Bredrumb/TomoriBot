@@ -126,6 +126,7 @@ import {
 import * as ragAvailability from "@/utils/db/ragAvailability";
 import { setChannelLlmCache } from "@/utils/cache/channelLlmCache";
 import * as whitelistCache from "@/utils/cache/channelWhitelistCache";
+import * as spotlightCache from "@/utils/cache/personalSpotlightCache";
 import { memoryGuard } from "@/utils/security/rateLimiter";
 import { personalConfigOperations } from "@/utils/discord/interactions/personalConfigOperations";
 import { resolveVoiceTurnRoutes } from "@/utils/voice/voiceTurnRouting";
@@ -479,6 +480,7 @@ async function voiceJoinFixture(
   );
   spyOn(getGuildMcpManager(), "getGuildMCPRouting").mockResolvedValue({ routes: new Map(), replaced: new Set() });
   spyOn(userCache, "getCachedBlacklistStatus").mockResolvedValue(false);
+  spyOn(userCache, "getCachedBlacklistStatusOrThrow").mockResolvedValue(false);
   spyOn(userRepository, "getPrivacyLevel").mockImplementation((id) => userCache.getCachedPrivacyLevel(id));
   spyOn(userRepository, "getPrivacyLevels").mockImplementation(
     async (ids) =>
@@ -495,15 +497,8 @@ async function voiceJoinFixture(
     hasChannelCooldownOverride: false,
   });
   spyOn(userCache, "getCachedPrivacyLevel").mockResolvedValue(PrivacyLevel.MINIMAL);
-  spyOn(access, "evaluateChatAccess").mockImplementation(async (input) => ({
-    rejectedByWhitelist: false,
-    whitelistStatus: null,
-    personalSpotlightStatus: null,
-    allowedPersonaIds: (await userCache.getCachedBlacklistStatus(input.guildDiscId, input.fallbackUserDiscId))
-      ? new Set<number>()
-      : null,
-    blockedPersonaIds: new Set(),
-  }));
+  spyOn(spotlightCache, "getCachedPersonalSpotlightStatus").mockResolvedValue(null);
+  spyOn(personaBlocks, "getCachedActiveBlocksForUser").mockResolvedValue([]);
   spyOn(configRepository, "getSpeechConfig").mockResolvedValue(null);
   setChannelLlmCache(persona.server_id, room.id, null);
   setChannelLlmCache(persona.server_id, destination.id, null);
@@ -615,7 +610,6 @@ async function voiceJoinFixture(
       return false;
     });
     spyOn(cooldownRepository, "setCommandCategoryCooldown").mockResolvedValue(undefined);
-    spyOn(userCache, "getCachedBlacklistStatusOrThrow").mockResolvedValue(false);
     spyOn(userRepository, "loadByDiscordId").mockResolvedValue(createUserRow({ user_disc_id: userId }));
     spyOn(serverRepository, "loadServerIdByDiscId").mockResolvedValue(null);
     return handleCommands(
@@ -994,19 +988,14 @@ test.each([
   "whitelist",
 ] as const)("an open transcription stream stops when speaker %s changes", async (policy) => {
   process.env.VOICE_TURN_DETECTOR_BASE_URL = "http://127.0.0.1:8023";
-  const { session, speaker, sockets, transport } = await joinFromTextChannel({ realtimeStt: true });
+  const { session, speaker, sockets, transport, persona, roomAccess } = await joinFromTextChannel({
+    realtimeStt: true,
+  });
+  persona.config.always_reply_enabled = true;
   const detector = stubGlobalFetch(() => Response.json({ probability: 0.5 }));
   spyOn(userCache, "getCachedUserRow").mockResolvedValue(createUserRow());
   const blacklist = spyOn(userCache, "getCachedBlacklistStatus");
-  const guard = spyOn(access, "evaluateChatAccess");
-  const setWhitelist = (allowed: boolean) =>
-    guard.mockResolvedValue({
-      rejectedByWhitelist: !allowed,
-      whitelistStatus: null,
-      personalSpotlightStatus: null,
-      allowedPersonaIds: null,
-      blockedPersonaIds: new Set(),
-    });
+  const permitted = await roomAccess(guildId, session.channelId);
   const segment = spyOn(session, "onSegment");
   const { frames } = voiceSegmentAudio();
   transport.mockClear();
@@ -1015,13 +1004,21 @@ test.each([
   const messages = [...sockets[1].messages];
 
   if (policy === "blacklist") blacklist.mockResolvedValue(true);
-  if (policy === "whitelist") setWhitelist(false);
+  if (policy === "whitelist") {
+    roomAccess.mockResolvedValue({
+      ...permitted,
+      hasActiveWhitelist: true,
+      hasActiveRoleWhitelist: true,
+      isTriggerAllowed: false,
+      blockReason: "role",
+    });
+  }
   emitMicrophonePackets(session, speaker.id, frames.slice(8));
   await waitForStt(() => sockets[1].closed);
   expect(sockets[1].messages).toEqual(messages);
 
   blacklist.mockResolvedValue(false);
-  setWhitelist(true);
+  roomAccess.mockResolvedValue(permitted);
   session.connection.receiver.speaking.emit("end", speaker.id);
   const revoked = segment.mock.results[0]?.value;
   const eligibleFrames = 12;
@@ -3639,6 +3636,7 @@ test("Live declines stay before contacting Google", async () => {
 test.each([
   "the caller uses leave",
   "the caller uses leave with a server key",
+  "access is revoked after a cooldown",
   "the caller refreshes and then leaves",
   "another speaker joins",
   "the shard disconnects",
@@ -3649,10 +3647,12 @@ test.each([
   "the private confirmation fails",
 ] as const)("Live streams admitted turns and closes when %s", async (reason) => {
   const diagnostics = reason === "the caller uses leave" || reason === "the shard disconnects";
-  const serverFunded = reason === "the caller uses leave with a server key";
+  const cooldownCase = reason === "access is revoked after a cooldown";
+  const serverFunded = reason === "the caller uses leave with a server key" || cooldownCase;
   const providerFailure = reason.startsWith("Gemini");
   const dmsClosed = reason === "Gemini reports quota exhaustion and the caller has DMs closed";
   const fixture = await voiceJoinFixture({ mode: "live", withRoutes: false, diagnostics });
+  if (cooldownCase) fixture.persona.config.cooldown_type = CooldownType.PER_USER;
   const refreshes = reason === "the caller refreshes and then leaves";
   const soloReply = "Aye, steady as she goes.";
   const sharedMemory = "The crew sails every Friday.";
@@ -3836,7 +3836,40 @@ test.each([
     await waitForStt(
       () => session.player.state.status === AudioPlayerStatus.Playing && session.player.state.playbackDuration >= 80,
     );
+    const clock = cooldownCase ? voiceRoomClock([500]) : undefined;
+    if (clock) {
+      const before = received.length;
+      fixture.quota.mockClear();
+      const cooldown = spyOn(cooldownRepository, "checkMessageTriggerCooldownWithWhitelist").mockClear();
+      const blocked = {
+        isOnCooldown: true,
+        cooldownType: CooldownType.PER_USER,
+        remainingSeconds: 1,
+        expiresAt: Date.now() + 1000,
+      } as const;
+      cooldown.mockResolvedValueOnce(blocked);
+      emitMicrophonePackets(session, fixture.speaker.id, speech);
+      await waitForStt(() => cooldown.mock.calls.length > 0);
+      expect(getVoiceSession(guildId)).toBe(session);
+      emitMicrophonePackets(session, fixture.speaker.id, speech);
+      clock.advance(500);
+      await Bun.sleep(0);
+      expect(cooldown).toHaveBeenCalledTimes(1);
+      expect(fixture.quota).not.toHaveBeenCalled();
+      expect(received).toHaveLength(before);
+      const copy = localizedCopy("en-US", "commands.voice.turn.cooldown", {
+        retry: `<t:${Math.ceil(blocked.expiresAt / 1000)}:R>`,
+      });
+      expect(noticeText(fixture.send.mock.calls[0]?.[0])).toBe(copy);
+      cooldown.mockResolvedValueOnce(blocked);
+      const receipts = await fixture.say(fixture.speaker.user, "Still waiting");
+      expect(receipts[0]).toMatchObject({ method: "deferReply", args: [{ flags: MessageFlags.Ephemeral }] });
+      expect(noticeText(receipts.at(-1)?.args[0] as MessageCreateOptions)).toBe(copy);
+      expect(fixture.send).toHaveBeenCalledTimes(1);
+      expect(getVoiceSession(guildId)).toBe(session);
+    }
     emitMicrophonePackets(session, fixture.speaker.id, speech);
+    clock?.advance(500);
     await waitForStt(() => microphoneReplyCompleted);
     await fixture.say(fixture.speaker.user, "Hello again");
     await waitForStt(() => typedRepliesDelivered === 1);
@@ -3891,7 +3924,16 @@ test.each([
       expect(received.at(-1)?.clientContent).toBeDefined();
     }
     const before = received.length;
-    if (reason === "the caller uses leave" || refreshes || serverFunded) await fixture.control(leave);
+    if (cooldownCase) {
+      spyOn(cooldownRepository, "checkMessageTriggerCooldownWithWhitelist").mockResolvedValueOnce({
+        isOnCooldown: true,
+        cooldownType: CooldownType.OFF,
+        blockedByWhitelist: true,
+        whitelistBlockReason: "role",
+        remainingSeconds: 0,
+      });
+      emitMicrophonePackets(session, fixture.speaker.id, speech);
+    } else if (reason === "the caller uses leave" || refreshes || serverFunded) await fixture.control(leave);
     else if (reason === "another speaker joins") await fixture.addSpeaker("555555555555555559", "Bau");
     else if (reason === "privacy changes") voicePrivacyChanged(fixture.speaker.id);
     else if (reason === "the shard disconnects") {
@@ -4034,6 +4076,77 @@ test.each([
   expect(send.mock.calls.flatMap(([body]) => noticeText(body) ?? [])).toEqual(fallback === "fails" ? [notice] : []);
   expect(joinerDm).not.toHaveBeenCalled();
   expect(getVoiceSession(guildId)).toBe(session);
+});
+
+test.each([
+  { mode: "default", cooldownType: CooldownType.PER_USER },
+  { mode: "minimal", cooldownType: CooldownType.PER_CHANNEL },
+  { mode: "default", cooldownType: CooldownType.SERVER_WIDE },
+] as const)("microphone warnings in $mode follow cooldown scope $cooldownType and expire", async ({
+  mode,
+  cooldownType,
+}) => {
+  const { session, speaker, second, send, stream, transport } = await textInCallFixture({ mode });
+  const clock = voiceRoomClock([15_000]);
+  const now = Date.now();
+  spyOn(Date, "now").mockReturnValue(now);
+  const expiresAt = now + 10_000;
+  spyOn(cooldownRepository, "checkMessageTriggerCooldownWithWhitelist").mockResolvedValue({
+    cooldownType,
+    isOnCooldown: true,
+    remainingSeconds: 10,
+    expiresAt,
+  });
+  const remove = mock();
+  send.mockClear().mockResolvedValue({ delete: remove });
+  for (const member of [speaker, speaker, second]) {
+    await session.onSegment?.({ userId: member.id, ...voiceSegmentAudio() });
+    await waitForVoiceTurn(session);
+  }
+  const expectedNames =
+    cooldownType === CooldownType.PER_USER ? [speaker.displayName, second.displayName] : [undefined];
+  expect(
+    send.mock.calls.map(([body]) => {
+      const embed = body.embeds?.[0];
+      const data = embed && "toJSON" in embed ? embed.toJSON() : embed;
+      expect(body.allowedMentions).toEqual({ parse: [] });
+      expect(data?.description).toBe(
+        localizedCopy("en-US", "commands.voice.turn.cooldown", {
+          retry: `<t:${Math.ceil(expiresAt / 1000)}:R>`,
+        }),
+      );
+      expect(data?.footer?.text).toBe(
+        localizedCopy("en-US", cooldownRepository.getCooldownTypeFooterKey(cooldownType)),
+      );
+      return data?.author?.name;
+    }),
+  ).toEqual(expectedNames);
+  expect(transport).not.toHaveBeenCalled();
+  expect(stream).not.toHaveBeenCalled();
+  clock.advance(10_000);
+  expect(remove).not.toHaveBeenCalled();
+  clock.advance(5_000);
+  expect(remove).toHaveBeenCalledTimes(expectedNames.length);
+});
+
+test("a queued voice say cooldown updates the private receipt without a room notice", async () => {
+  const { session, speaker, say, send, stream } = await textInCallFixture();
+  const expiresAt = Date.now() + 7_000;
+  spyOn(cooldownRepository, "checkMessageTriggerCooldownWithWhitelist").mockResolvedValue({
+    cooldownType: CooldownType.PER_USER,
+    isOnCooldown: true,
+    remainingSeconds: 7,
+    expiresAt,
+  });
+  send.mockClear();
+  const receipts = await say(speaker.user, "Please repeat that");
+  await waitForVoiceTurn(session);
+  expect(receipts[0]).toMatchObject({ method: "deferReply", args: [{ flags: MessageFlags.Ephemeral }] });
+  expect(noticeText(receipts.at(-1)?.args[0] as MessageCreateOptions)).toBe(
+    localizedCopy("en-US", "commands.voice.turn.cooldown", { retry: `<t:${Math.ceil(expiresAt / 1000)}:R>` }),
+  );
+  expect(send).not.toHaveBeenCalled();
+  expect(stream).not.toHaveBeenCalled();
 });
 
 test("a reply provider rate limit warns once and keeps the call open", async () => {
@@ -6474,9 +6587,13 @@ test.each([
   const destroy = spyOn(fixture.session.connection, "destroy");
   if (reason === "permissions") fixture.deniedPermissions.add(PermissionFlagsBits.Speak);
   if (reason === "policy") {
+    fixture.persona.config.always_reply_enabled = true;
     fixture.roomAccess.mockResolvedValueOnce({
       ...(await fixture.roomAccess(guildId, fixture.destination.id)),
+      hasActiveWhitelist: true,
+      hasActiveChannelWhitelist: true,
       isTriggerAllowed: false,
+      blockReason: "channel",
     });
   }
   const destination =
@@ -7110,7 +7227,9 @@ test.each([
     id === visitor.id ? level : PrivacyLevel.MINIMAL,
   );
   await f.run();
-  expect(JSON.stringify(f.calls)).toContain(localizedCopy("en-US", "commands.voice.join.room_privacy"));
+  expect(noticeText(f.calls.at(-1)?.args[0] as MessageCreateOptions)).toBe(
+    `- ${localizedCopy("en-US", "commands.voice.join.room_privacy")}`,
+  );
   expect(f.sendPayload).not.toHaveBeenCalled();
   expect(f.transport).not.toHaveBeenCalled();
 
@@ -7444,6 +7563,7 @@ test.each([
   blockReason,
 }) => {
   const fixture = await voiceJoinFixture({ mode });
+  fixture.persona.config.always_reply_enabled = true;
   const whitelistStatus = {
     ...(await fixture.roomAccess(guildId, fixture.room.id)),
     hasActiveWhitelist: true,
@@ -7453,14 +7573,6 @@ test.each([
     blockReason,
   };
   fixture.roomAccess.mockResolvedValue(whitelistStatus);
-  spyOn(cooldownRepository, "checkMessageTriggerCooldownWithWhitelist").mockRestore();
-  spyOn(access, "evaluateChatAccess").mockResolvedValue({
-    rejectedByWhitelist: true,
-    whitelistStatus,
-    personalSpotlightStatus: null,
-    allowedPersonaIds: null,
-    blockedPersonaIds: new Set(),
-  });
   await fixture.run();
   expect(noticeText(fixture.calls.at(-1)?.args[0] as MessageCreateOptions)).toBe(
     `- ${localizedCopy("en-US", `commands.voice.join.${blockReason}_restricted`)}`,
@@ -7471,7 +7583,55 @@ test.each([
 });
 
 test.each([
+  { restriction: "blacklist", issues: ["caller_blacklisted"] },
+  { restriction: "lookup failure", issues: ["access_unavailable"] },
+  { restriction: "mute", issues: ["persona_blocked"] },
+  { restriction: "block", issues: ["persona_blocked"] },
+  { restriction: "persona list", issues: ["persona_restricted"] },
+  { restriction: "combined lists", issues: ["channel_and_role_restricted", "persona_restricted"] },
+] as const)("voice join explains $restriction before checking missing models", async ({ restriction, issues }) => {
+  const personaId = 7;
+  const fixture = await voiceJoinFixture({ withRoutes: false, persona: createPersona({ persona_id: personaId }) });
+  const blacklist = spyOn(userCache, "getCachedBlacklistStatusOrThrow");
+  if (restriction === "lookup failure") blacklist.mockRejectedValue(new Error("unavailable"));
+  else blacklist.mockResolvedValue(restriction === "blacklist");
+  spyOn(personaBlocks, "getCachedActiveBlocksForUser").mockResolvedValue(
+    restriction === "mute" || restriction === "block"
+      ? [
+          {
+            server_id: fixture.persona.server_id,
+            persona_id: personaId,
+            user_disc_id: fixture.speaker.id,
+            block_type: restriction,
+            reason: "",
+            expires_at: new Date(Date.now() + 60_000),
+          },
+        ]
+      : [],
+  );
+  const serverRestricted = restriction !== "persona list";
+  fixture.roomAccess.mockResolvedValue({
+    ...(await fixture.roomAccess(guildId, fixture.room.id)),
+    hasActiveWhitelist: true,
+    hasActiveChannelWhitelist: serverRestricted,
+    hasActiveRoleWhitelist: serverRestricted,
+    isTriggerAllowed: !serverRestricted,
+    blockReason: serverRestricted ? "channel_and_role" : undefined,
+    hasActivePersonaWhitelist: true,
+    restrictedPersonaIds: [personaId],
+    whitelistedPersonaIds: [],
+  });
+  await fixture.run();
+  expect(noticeText(fixture.calls.at(-1)?.args[0] as MessageCreateOptions)).toBe(
+    issues.map((issue) => `- ${localizedCopy("en-US", `commands.voice.join.${issue}`)}`).join("\n"),
+  );
+  expect(fixture.stream).not.toHaveBeenCalled();
+  expect(fixture.sendPayload).not.toHaveBeenCalled();
+});
+
+test.each([
   {
+    mode: "default",
     issue: "role_restricted",
     result: {
       blockedByWhitelist: true,
@@ -7480,18 +7640,39 @@ test.each([
       remainingSeconds: 0,
     },
   },
-  { issue: "caller_cooldown", result: { cooldownType: CooldownType.PER_USER, remainingSeconds: 5 } },
-] as const)("voice join reports $issue when the server route check blocks warm-up", async ({ issue, result }) => {
-  const fixture = await voiceJoinFixture();
+  {
+    mode: "minimal",
+    issue: "caller_cooldown",
+    result: { cooldownType: CooldownType.PER_USER, remainingSeconds: 5, expiresAt: Date.now() + 5_000 },
+  },
+  {
+    mode: "live",
+    issue: "caller_cooldown",
+    result: { cooldownType: CooldownType.PER_CHANNEL, remainingSeconds: 17, expiresAt: Date.now() + 17_000 },
+  },
+] as const)("voice join reports $issue when the server route blocks $mode", async ({ mode, issue, result }) => {
+  const fixture = await voiceJoinFixture({ mode });
+  if (mode === "live") {
+    spyOn(geminiLive, "resolveLiveCredential").mockResolvedValue({
+      apiKey: "fixture",
+      ciphertext: Buffer.from("fixture"),
+      source: "server",
+      serverId: fixture.persona.server_id,
+      userId: 1,
+    });
+  }
+  fixture.persona.config.always_reply_enabled = true;
   spyOn(cooldownRepository, "checkMessageTriggerCooldownWithWhitelist").mockResolvedValue({
     isOnCooldown: true,
     ...result,
   });
   await fixture.run();
   expect(noticeText(fixture.calls.at(-1)?.args[0] as MessageCreateOptions)).toBe(
-    `- ${localizedCopy("en-US", `commands.voice.join.${issue}`)}`,
+    `- ${localizedCopy("en-US", `commands.voice.join.${issue}`, { seconds: result.remainingSeconds })}`,
   );
   expect(fixture.stream).not.toHaveBeenCalled();
+  expect(fixture.sockets).toHaveLength(0);
+  expect(fixture.sendPayload).not.toHaveBeenCalled();
 });
 
 test("missing settings and caption permissions are listed together with no provider requests", async () => {

@@ -29,6 +29,7 @@ import {
   MODERATION_REMOVAL_MODAL_CAPACITY,
   MODERATION_ROUTE_NAMESPACE,
   MODERATION_ROUTE_VERSION,
+  PERSONA_WHITELIST_CHANNEL_TYPES,
   type ModerationCategory,
   type ModerationRemovalList,
   type QuotaType,
@@ -1308,7 +1309,7 @@ export function buildPersonaChannelAddModal(
         component: {
           type: 8,
           custom_id: buildPersonaChannelAddModalFieldId(nonce, "channel"),
-          channel_types: [ChannelType.GuildText],
+          channel_types: [...PERSONA_WHITELIST_CHANNEL_TYPES],
           min_values: 1,
           max_values: DISCORD_SELECT_VALUES_MAX,
           required: true,

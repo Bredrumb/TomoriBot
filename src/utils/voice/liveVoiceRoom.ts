@@ -11,7 +11,7 @@ import {
   openGeminiLive,
   resolveLiveCredential,
 } from "@/providers/google/geminiLive";
-import { enforceGlobalRateLimit, rejectOnMessageTriggerCooldown } from "@/utils/chat/admissionGuards";
+import { enforceGlobalRateLimit } from "@/utils/chat/admissionGuards";
 import { cooldownRepository } from "@/utils/db/repositories/CooldownRepository";
 import { createLocalTurnAnchor } from "@/utils/discord/turnAnchor";
 import { sendPersonaPost } from "@/utils/discord/webhook/personaPost";
@@ -21,8 +21,8 @@ import { replaceTemplateVariables } from "@/utils/text/processors/mentionProcess
 import { formatUserName } from "@/utils/text/userNaming";
 import { createVoiceOpusDecoder, downsample48To16 } from "@/utils/voice/audio";
 import { heardCaptionPrefix } from "@/utils/voice/spokenReplyPlayback";
-import { sendVoiceFailureNotice } from "@/utils/voice/voiceFailureNotice";
-import { checkVoiceJoinAccess, checkVoiceJoinPrivacy } from "@/utils/voice/voiceJoinReadiness";
+import { sendVoiceCooldownNotice, sendVoiceFailureNotice } from "@/utils/voice/voiceFailureNotice";
+import { checkVoiceJoinAccess, checkVoiceJoinPrivacy, type VoiceJoinIssue } from "@/utils/voice/voiceJoinReadiness";
 import { isSoloVoiceCaller } from "@/utils/voice/voiceRoom";
 import {
   isVoiceRoomReady,
@@ -292,7 +292,7 @@ async function admitLiveInput(
     return false;
   }
   if (!current()) return false;
-  const { guild, speaker: member, voiceChannel: room, mainPersona: persona, locale } = access;
+  const { guild, speaker: member, voiceChannel: room, mainPersona: persona } = access;
   const ok = await enforceGlobalRateLimit({
     userDiscId: speakerId,
     serverDiscId: guild.id,
@@ -305,21 +305,15 @@ async function admitLiveInput(
   if (!ok) return false;
   if (credential.source === "personal") return (await access.canTrigger()) && current() && send(access);
   const cooldownType = access.mainPersona.config.cooldown_type ?? CooldownType.OFF;
-  if (
-    await rejectOnMessageTriggerCooldown({
-      serverDiscId: guild.id,
-      userDiscId: speakerId,
-      channelId: room.id,
-      cooldownType,
-      member,
-      isAutochatOverride: access.isAutochatOverride,
-      author: member.user,
-      locale,
-      botName: persona.persona_nickname,
-      notifyUser: false,
-    })
-  )
-    return false;
+  const cooldown = await cooldownRepository.checkMessageTriggerCooldownWithWhitelist(
+    guild.id,
+    speakerId,
+    room.id,
+    cooldownType,
+    member,
+  );
+  if (cooldown.blockedByWhitelist) return false;
+  if (cooldown.isOnCooldown) return cooldown;
   const quota = await reserveTextQuota(persona.server_id, speakerId);
   if (!quota.allowed) return false;
   let sent = false;
@@ -351,7 +345,7 @@ export async function joinGeminiLiveRoom(
   canStart: () => boolean,
   confirmJoin: (source: GeminiLiveCredential["source"], transcripts: boolean) => Promise<void>,
   diagnosticsStartedAt?: number,
-): Promise<string[]> {
+): Promise<VoiceJoinIssue[]> {
   const diagnostics =
     diagnosticsStartedAt === undefined ? undefined : new LiveVoiceDiagnostics(room, locale, diagnosticsStartedAt);
   const guild = room.guild;
@@ -605,11 +599,11 @@ export async function joinGeminiLiveRoom(
   }
   try {
     const latest = await check();
+    if (latest.issues.length) return latest.issues;
     const privacy = await checkVoiceJoinPrivacy(room, member.id);
     if (privacy.issue) return [privacy.issue];
     if (
       latest.sendBlock ||
-      latest.issues.length ||
       latest.context?.persona.persona_id !== persona.persona_id ||
       latest.context.persona.gemini_live_voice_name !== persona.gemini_live_voice_name ||
       liveVoice(latest.context.persona)?.languageCode !== voice?.languageCode ||
@@ -650,7 +644,7 @@ export async function joinGeminiLiveRoom(
       ended: boolean;
       flushing: boolean;
     };
-    let input: Burst | undefined;
+    let input: Burst | "cooldown" | undefined;
     let admitting: LiveSocket | undefined;
     let refreshing = false;
     const startUtterance = (access: LiveAdmission, spoken: LiveUtterance) => {
@@ -722,6 +716,10 @@ export async function joinGeminiLiveRoom(
       }
     };
     const endInput = () => {
+      if (input === "cooldown") {
+        input = undefined;
+        return;
+      }
       if (!input) return;
       input.ended = true;
       void flush(input);
@@ -780,6 +778,7 @@ export async function joinGeminiLiveRoom(
         if (!current() || (admitting && !input) || frame.equals(OPUS_SILENCE_FRAME)) return;
         clearTimeout(pause);
         pause = setTimeout(endInput, INPUT_PAUSE_MS);
+        if (input === "cooldown") return;
         if (input) {
           input.ended = false;
           if (input.pending.length >= MAX_PENDING_PACKETS) return stop();
@@ -807,12 +806,16 @@ export async function joinGeminiLiveRoom(
           burst.pending.length = 0;
           if (burst.ended) endInput();
           return true;
-        }).then((ok) => {
-          if (!ok && input === burst) stop();
+        }).then((result) => {
+          if (input !== burst) return;
+          if (typeof result === "object") {
+            input = burst.ended ? undefined : "cooldown";
+            if (current()) void sendVoiceCooldownNotice(call, room, member, locale, result);
+          } else if (!result) stop();
         });
       },
-      say: (text) => {
-        if (input) return Promise.resolve(false);
+      async say(text) {
+        if (input && input !== "cooldown") return false;
         const timing = diagnostics?.startInput("typed");
         return admit((access) => {
           if (timing) timing.admitted = performance.now();

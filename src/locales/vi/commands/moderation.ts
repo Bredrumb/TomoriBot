@@ -149,7 +149,7 @@ export default {
     persona_channel_add_persona_label: `Persona`,
     persona_channel_add_persona_description: `Chọn persona cần giới hạn.`,
     persona_channel_add_channel_label: `Kênh`,
-    persona_channel_add_channel_description: `Chọn tối đa 25 kênh văn bản được phép cho persona này.`,
+    persona_channel_add_channel_description: "Chọn tối đa 25 kênh văn bản hoặc kênh thoại cho persona này.",
     persona_channel_add_success: `Đã cập nhật giới hạn persona`,
     persona_channel_add_success_detail: `Đã thêm {channel} cho **{persona}**.`,
     persona_channel_add_success_count_detail: `Đã thêm {count} kênh cho **{persona}**.`,

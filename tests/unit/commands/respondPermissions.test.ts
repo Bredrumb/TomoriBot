@@ -537,6 +537,7 @@ describe("/respond and /skill invocation options", () => {
     spyOn(cooldownRepository, "checkMessageTriggerCooldownWithWhitelist").mockResolvedValue({
       isOnCooldown: true,
       remainingSeconds: 3,
+      expiresAt: Date.now() + 3_000,
       cooldownType: 1,
     });
     for (const dmFails of [false, true]) {

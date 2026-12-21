@@ -45,6 +45,11 @@ Discord also ends the call. After a short network outage she picks up where she 
 
 She greets people who join and notices when someone leaves.
 
+If the server's chat cooldown blocks your speech, a warning in the voice channel's chat tells
+you when to try again. In group calls, a per-user warning shows your display name without
+pinging you. The warning disappears shortly after the cooldown ends. If you typed with
+`/voice say`, the warning appears in your private command reply.
+
 ### Spontaneous topics
 <!-- anchor: spontaneous-topics -->
 

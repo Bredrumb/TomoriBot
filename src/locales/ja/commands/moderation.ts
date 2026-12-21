@@ -149,7 +149,8 @@ export default {
     persona_channel_add_persona_label: `ペルソナ`,
     persona_channel_add_persona_description: `制限するペルソナを選択してください。`,
     persona_channel_add_channel_label: `チャンネル`,
-    persona_channel_add_channel_description: `このペルソナに許可するテキストチャンネルを最大25件まで選択してください。`,
+    persona_channel_add_channel_description:
+      "このペルソナに許可するテキストチャンネルまたはボイスチャンネルを最大25件選んでください。",
     persona_channel_add_success: `ペルソナの制限を更新しました`,
     persona_channel_add_success_detail: `**{persona}** に {channel} を追加しました。`,
     persona_channel_add_success_count_detail: `**{persona}** に {count} 件のチャンネルを追加しました。`,
