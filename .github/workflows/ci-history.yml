@@ -1,0 +1,65 @@
+# yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
+
+name: "CI: History Guards"
+
+# Ruleset protection covers main and release, so a required check that skips either branch leaves its PRs waiting forever.
+on:
+  pull_request:
+    branches: [main, release]
+  push:
+    branches: [main, release]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  history-root:
+    name: History descends from the rewrite
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          fetch-depth: 0
+          filter: tree:0
+          persist-credentials: false
+
+      - name: Assert the only root is the rewrite root
+        env:
+          # Root of the rewritten public history: any other root means commits from before the rewrite.
+          ALLOWED_ROOT: 5f1e1f0e15ea08362ef769942403e1307c40a051
+        run: |
+          set -euo pipefail
+          roots="$(git rev-list --max-parents=0 "$GITHUB_SHA")"
+          if [ "$roots" != "$ALLOWED_ROOT" ]; then
+            echo "::error::This history contains commits from before the public rewrite. Start a new branch from current main and cherry-pick only your own commits onto it."
+            exit 1
+          fi
+
+  commit-attribution:
+    name: Check commit attribution
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+      - name: Inspect authors, committers and co-author trailers
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --filter=tree:0 origin "$BASE_SHA" "$HEAD_SHA"
+          git log --format='%h%x09%an <%ae>%x09%cn <%ce>%x09%(trailers:key=Co-authored-by,valueonly,unfold,separator=%x09)' "$BASE_SHA..$HEAD_SHA" |
+            awk -F '\t' '{
+              for (i = 2; i <= NF; i++) {
+                author = tolower($i)
+                if (author ~ /^claude[[:space:]]*(<|$)/ ||
+                    author ~ /^claude (code|opus|sonnet|haiku)([[:space:]]|$)/ ||
+                    author ~ /(^|<)noreply@anthropic[.]com>?$/) {
+                  print "::error::Remove the Claude credit (author, committer or Co-authored-by trailer) from commit " $1 " and push the amended history."
+                  failed = 1
+                  break
+                }
+              }
+            } END { exit failed }'
