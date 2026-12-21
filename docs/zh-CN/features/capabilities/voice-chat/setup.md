@@ -8,8 +8,6 @@ aiGenerated: true
 
 TomoriBot可以加入服务器的语音频道，听大家说话，再以主人格的身份开口回答。通话需要三个模型，分别负责转写语音、撰写回复和念出回复。每个模型都可以用托管服务，也可以在你自己的电脑上运行。
 
-如果想和Gemini一对一通话，请参阅[Gemini Live](/features/capabilities/voice-chat/gemini-live/)。
-
 ## 实际通话演示
 <!-- anchor: live-demo -->
 
@@ -33,6 +31,8 @@ TomoriBot可以加入服务器的语音频道，听大家说话，再以主人�
 3. 在`/config` > `人格` > `语音`中选择主人格，并保存语音模型支持的一种声音来源，可以是文字描述、参考样本或有名称的声音。
 4. 在`/config` > `插件` > `可用工具`中勾选`语音消息和语音聊天`。
 5. 在语音频道中授予bot`查看频道`、`连接`、`讲话`和`发送消息`权限。要在频道里显示转写文本，请再授予`管理 webhook`权限。
+
+如果想和Gemini一对一通话，请参阅[Gemini Live](/features/capabilities/voice-chat/gemini-live/)。
 
 ## 配置个人模型
 <!-- anchor: set-up-for-your-own-use -->

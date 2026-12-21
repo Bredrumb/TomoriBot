@@ -11,8 +11,6 @@ voz alta como a persona principal. Uma chamada usa três modelos. Um ouve você,
 resposta e o terceiro fala. Você pode usar um serviço hospedado para cada modelo ou executá-lo no
 seu computador.
 
-Para conversar a sós com o Gemini, veja [Gemini Live](/features/capabilities/voice-chat/gemini-live/).
-
 ## Demonstração ao vivo
 <!-- anchor: live-demo -->
 
@@ -40,6 +38,8 @@ Para conversar a sós com o Gemini, veja [Gemini Live](/features/capabilities/vo
 4. Em `/config` > `Plugins` > `Ferramentas Disponíveis`, marque `Mensagens e Chat de Voz`.
 5. Conceda ao bot as permissões `Ver canal`, `Conectar`, `Falar` e `Enviar mensagens` no canal
    de voz. Para ter transcrições escritas, conceda também `Gerenciar webhooks`.
+
+Para conversar a sós com o Gemini, veja [Gemini Live](/features/capabilities/voice-chat/gemini-live/).
 
 ## Configure para uso pessoal
 <!-- anchor: set-up-for-your-own-use -->

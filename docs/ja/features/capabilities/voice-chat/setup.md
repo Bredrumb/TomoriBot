@@ -8,8 +8,6 @@ aiGenerated: true
 
 TomoriBotはサーバーのボイスチャンネルに参加し、参加者全員の話を聞いて、メインペルソナとして音声で答えます。通話では、聞き取り、返答の作成、読み上げにそれぞれ1つずつ、合計3つのモデルを使います。どのモデルも、ホスト型サービスを使うか、自分のコンピューターで動かせます。
 
-Geminiと1対1で話すには、[Gemini Live](/features/capabilities/voice-chat/gemini-live/)を参照してください。
-
 ## 実演
 <!-- anchor: live-demo -->
 
@@ -33,6 +31,8 @@ Geminiと1対1で話すには、[Gemini Live](/features/capabilities/voice-chat/
 3. `/config` > `ペルソナ` > `音声`でメインペルソナを選び、音声モデルが使える声を保存します。声の説明、参照音声、名前付き音声のいずれかを使えます。
 4. `/config` > `プラグイン` > `利用可能なツール`で`ボイスメッセージとボイスチャット`にチェックを入れます。
 5. ボイスチャンネルでボットに`チャンネルを見る`、`接続`、`発言`、`メッセージを送信`の権限を付与します。文字起こしを表示する場合は`ウェブフックの管理`も付与します。
+
+Geminiと1対1で話すには、[Gemini Live](/features/capabilities/voice-chat/gemini-live/)を参照してください。
 
 ## 自分のキーで使うための設定
 <!-- anchor: set-up-for-your-own-use -->

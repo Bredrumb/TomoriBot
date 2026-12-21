@@ -10,8 +10,6 @@ TomoriBot can join a server voice channel, listen to everyone in it, and answer 
 persona. A call uses three models: one hears you, one writes the reply, and one speaks it. Each can
 be a hosted service or run on your own machine.
 
-To talk one-on-one with Gemini instead, see [Gemini Live](/features/capabilities/voice-chat/gemini-live/).
-
 ## Live demo
 <!-- anchor: live-demo -->
 
@@ -38,6 +36,8 @@ To talk one-on-one with Gemini instead, see [Gemini Live](/features/capabilities
 4. In `/config` > `Plugins` > `Available Tools`, check `Voice Message and Voice Chat`.
 5. Give the bot `View Channel`, `Connect`, `Speak`, and `Send Messages` in the voice channel. Add
    `Manage Webhooks` if you want written transcripts.
+
+To talk one-on-one with Gemini instead, see [Gemini Live](/features/capabilities/voice-chat/gemini-live/).
 
 ## Set up for your own use
 <!-- anchor: set-up-for-your-own-use -->

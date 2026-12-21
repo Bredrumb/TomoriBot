@@ -10,8 +10,6 @@ TomoriBot có thể tham gia kênh thoại của máy chủ, nghe mọi người
 giọng nói của persona chính. Cuộc gọi dùng ba model: một để nghe, một để viết câu trả lời, và
 một để đọc câu trả lời. Bạn có thể dùng dịch vụ của nhà cung cấp hoặc chạy từng model trên máy mình.
 
-Để trò chuyện riêng với Gemini, xem [Gemini Live](/features/capabilities/voice-chat/gemini-live/).
-
 ## Trình diễn trực tiếp
 <!-- anchor: live-demo -->
 
@@ -39,6 +37,8 @@ một để đọc câu trả lời. Bạn có thể dùng dịch vụ của nh�
 4. Trong `/config` > `Plugin` > `Công cụ khả dụng`, bật `Tin nhắn thoại và trò chuyện thoại`.
 5. Cấp cho bot quyền `Xem Kênh`, `Kết nối`, `Nói` và `Gửi tin nhắn` trong kênh thoại.
    Cấp thêm quyền `Quản lý Webhook` nếu bạn muốn có bản chép lời.
+
+Để trò chuyện riêng với Gemini, xem [Gemini Live](/features/capabilities/voice-chat/gemini-live/).
 
 ## Thiết lập để dùng riêng
 <!-- anchor: set-up-for-your-own-use -->

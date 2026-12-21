@@ -8,8 +8,6 @@ aiGenerated: true
 
 TomoriBot可以加入伺服器的語音頻道，聽裡面每個人說話，並以主要人格的身分開口回覆。一場通話會用到三個模型：一個聽你說話，一個寫回覆，一個把回覆說出來。每個模型都能使用託管服務，也能在你自己的電腦上執行。
 
-如果想和Gemini一對一交談，請參閱[Gemini Live](/features/capabilities/voice-chat/gemini-live/)。
-
 ## 實際示範
 <!-- anchor: live-demo -->
 
@@ -33,6 +31,8 @@ TomoriBot可以加入伺服器的語音頻道，聽裡面每個人說話，並�
 3. 在`/config` > `人格` > `語音`選擇主要人格，並儲存語音模型可以使用的一種聲音設定：文字描述、參考樣本或具名語音。
 4. 在`/config` > `外掛` > `可用工具`勾選`語音訊息與語音聊天`。
 5. 在語音頻道授予bot`檢視頻道`、`連接`、`說話`和`發送訊息`權限。如果想顯示轉錄文字，再授予`管理 Webhooks`權限。
+
+如果想和Gemini一對一交談，請參閱[Gemini Live](/features/capabilities/voice-chat/gemini-live/)。
 
 ## 設定個人模型
 <!-- anchor: set-up-for-your-own-use -->
