@@ -68,6 +68,7 @@ import { configureSubcommand as configureJoin, execute as join } from "@/command
 import { naturalNudgeRepository } from "@/modules/natural-nudges/db/repositories";
 import { VoiceNudgePacing } from "@/utils/voice/voiceNudges";
 import {
+  CooldownType,
   customEndpointSchema,
   embeddingModelSchema,
   personalMemorySchema,
@@ -7432,6 +7433,65 @@ test.each([
       expect(history?.[0]?.content).not.toContain("keepers");
     }
   }
+});
+
+test.each([
+  { mode: "default", blockReason: "channel" },
+  { mode: "minimal", blockReason: "role" },
+  { mode: "live", blockReason: "channel_and_role" },
+] as const)("voice join in $mode mode explains the trigger restriction before warm-up", async ({
+  mode,
+  blockReason,
+}) => {
+  const fixture = await voiceJoinFixture({ mode });
+  const whitelistStatus = {
+    ...(await fixture.roomAccess(guildId, fixture.room.id)),
+    hasActiveWhitelist: true,
+    hasActiveChannelWhitelist: blockReason !== "role",
+    hasActiveRoleWhitelist: blockReason !== "channel",
+    isTriggerAllowed: false,
+    blockReason,
+  };
+  fixture.roomAccess.mockResolvedValue(whitelistStatus);
+  spyOn(cooldownRepository, "checkMessageTriggerCooldownWithWhitelist").mockRestore();
+  spyOn(access, "evaluateChatAccess").mockResolvedValue({
+    rejectedByWhitelist: true,
+    whitelistStatus,
+    personalSpotlightStatus: null,
+    allowedPersonaIds: null,
+    blockedPersonaIds: new Set(),
+  });
+  await fixture.run();
+  expect(noticeText(fixture.calls.at(-1)?.args[0] as MessageCreateOptions)).toBe(
+    `- ${localizedCopy("en-US", `commands.voice.join.${blockReason}_restricted`)}`,
+  );
+  expect(fixture.stream).not.toHaveBeenCalled();
+  expect(fixture.transport).not.toHaveBeenCalled();
+  expect(fixture.sendPayload).not.toHaveBeenCalled();
+});
+
+test.each([
+  {
+    issue: "role_restricted",
+    result: {
+      blockedByWhitelist: true,
+      whitelistBlockReason: "role",
+      cooldownType: CooldownType.OFF,
+      remainingSeconds: 0,
+    },
+  },
+  { issue: "caller_cooldown", result: { cooldownType: CooldownType.PER_USER, remainingSeconds: 5 } },
+] as const)("voice join reports $issue when the server route check blocks warm-up", async ({ issue, result }) => {
+  const fixture = await voiceJoinFixture();
+  spyOn(cooldownRepository, "checkMessageTriggerCooldownWithWhitelist").mockResolvedValue({
+    isOnCooldown: true,
+    ...result,
+  });
+  await fixture.run();
+  expect(noticeText(fixture.calls.at(-1)?.args[0] as MessageCreateOptions)).toBe(
+    `- ${localizedCopy("en-US", `commands.voice.join.${issue}`)}`,
+  );
+  expect(fixture.stream).not.toHaveBeenCalled();
 });
 
 test("missing settings and caption permissions are listed together with no provider requests", async () => {

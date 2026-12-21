@@ -365,7 +365,8 @@ export async function joinGeminiLiveRoom(
   const credential = await resolveLiveCredential(persona.server_id, userId);
   if (!credential) return ["live_key"];
   if (credential.source === "server") {
-    if (await initial.context.serverRouteOnCooldown()) return ["caller_cooldown"];
+    const issue = await initial.context.serverRouteIssue();
+    if (issue) return [issue];
     const quota = await reserveTextQuota(persona.server_id, member.id);
     if (!quota.allowed) return ["text_spend"];
     if (quota.reservation) await releaseTextQuota(persona.server_id, member.id, quota.reservation);

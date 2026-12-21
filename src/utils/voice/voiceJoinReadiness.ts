@@ -2,6 +2,7 @@ import type { GuildMember, VoiceChannel } from "discord.js";
 import { z } from "zod";
 import { ZONOS_PREPARATION_MS } from "@/providers/custom/styles/zonosReference";
 import { CooldownType, PrivacyLevel, type UserRow } from "@/types/db/schema";
+import type { WhitelistBlockReason } from "@/types/misc/channelWhitelist";
 import { getCachedBlacklistStatus } from "@/utils/cache/userCache";
 import { evaluateChatAccess } from "@/utils/chat/admissionGuards";
 import { probeVoiceTextRoute, type VoiceGreetingContext, type WarmedVoiceTextRoute } from "@/utils/chat/generationTurn";
@@ -74,6 +75,10 @@ export async function checkVoiceJoinPrivacy(room: VoiceChannel, callerId: string
   return { levels } as const;
 }
 
+function triggerAccessIssue(reason: WhitelistBlockReason | undefined) {
+  return reason ? `${reason}_restricted` : "room_restricted";
+}
+
 export async function checkVoiceJoinAccess(
   room: VoiceChannel,
   caller: GuildMember,
@@ -107,21 +112,24 @@ export async function checkVoiceJoinAccess(
     userId,
     allPersonas: [main],
   });
-  if (main.config.thought_log_channel_disc_id === room.id || access.rejectedByWhitelist) issues.push("room_restricted");
+  if (access.rejectedByWhitelist)
+    return { issues: [...issues, triggerAccessIssue(access.whitelistStatus?.blockReason)] };
+  if (main.config.thought_log_channel_disc_id === room.id) issues.push("room_restricted");
   if (access.allowedPersonaIds && !access.allowedPersonaIds.has(persona.persona_id)) issues.push("persona_restricted");
 
-  const serverRouteOnCooldown = async () =>
-    !isAutochatOverride &&
-    (
-      await cooldownRepository.checkMessageTriggerCooldownWithWhitelist(
-        room.guild.id,
-        caller.id,
-        room.id,
-        main.config.cooldown_type ?? CooldownType.OFF,
-        caller,
-      )
-    ).isOnCooldown;
-  return { issues, context: { persona, userId, serverRouteOnCooldown, transcripts } };
+  const serverRouteIssue = async () => {
+    if (isAutochatOverride) return;
+    const result = await cooldownRepository.checkMessageTriggerCooldownWithWhitelist(
+      room.guild.id,
+      caller.id,
+      room.id,
+      main.config.cooldown_type ?? CooldownType.OFF,
+      caller,
+    );
+    if (result.blockedByWhitelist) return triggerAccessIssue(result.whitelistBlockReason);
+    if (result.isOnCooldown) return "caller_cooldown";
+  };
+  return { issues, context: { persona, userId, serverRouteIssue, transcripts } };
 }
 
 export async function checkVoiceJoin(
@@ -134,7 +142,7 @@ export async function checkVoiceJoin(
 ) {
   const { issues, context, sendBlock } = await checkVoiceJoinAccess(room, caller, user, interactionId, diagnostics);
   if (!context) return { issues, sendBlock };
-  const { persona, userId, serverRouteOnCooldown, transcripts } = context;
+  const { persona, userId, serverRouteIssue, transcripts } = context;
   const routes = await resolveVoiceTurnRoutes({
     persona,
     channel: room,
@@ -197,7 +205,10 @@ export async function checkVoiceJoin(
     issues.push("speech_reference_transcript");
   }
 
-  if (text.credentials?.source === "server" && (await serverRouteOnCooldown())) issues.push("caller_cooldown");
+  if (text.credentials?.source === "server") {
+    const issue = await serverRouteIssue();
+    if (issue) issues.push(issue);
+  }
   if (!text.invocation || !transcription || transcription.failureReason || speech.failureReason)
     return { issues, context };
   return {
@@ -213,7 +224,7 @@ export async function checkVoiceJoin(
             transcripts,
             textOverrideId: routes.textOverrideId,
             userId,
-            serverRouteOnCooldown,
+            serverRouteIssue,
           }
         : undefined,
   };
@@ -356,7 +367,8 @@ export async function warmVoiceJoin(
     ) {
       const policy = await loadSpeechRoutingPolicy(persona.server_id, userId);
       if (policy.serverAllowed && policy.fallbackEnabled) {
-        if (await ready.serverRouteOnCooldown()) throw new VoiceWarmupRefusal("caller_cooldown");
+        const issue = await ready.serverRouteIssue();
+        if (issue) throw new VoiceWarmupRefusal(issue);
         const fallback = await resolveVoiceServerText(persona, room, ready.textOverrideId);
         if (fallback.invocation && (await canRequest())) result = await probe(fallback);
       }

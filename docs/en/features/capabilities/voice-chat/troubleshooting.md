@@ -21,6 +21,11 @@ waits for you to speak or type. The command posts a public confirmation. The ser
 
 - **`/voice join` lists missing settings.** Follow the private warning. Check that the channel has
   room and that neither you nor the bot is server-muted.
+- **Trigger Access blocks the call.** Ask a server manager to open `/config` > `Behavior` >
+  [Trigger Access](/features/setup-administration/server-moderation/#trigger-access). If the server
+  limits channels, the list must include the voice channel even when you run `/voice join` in an
+  allowed text channel. If the server limits roles, you need one of those roles yourself.
+  Giving the role to the bot alone won't work.
 - **A model fails during warm-up.** Check the selected model, its key, and your remaining quota or
   credit. For a reference voice, check the engine's sample and transcript requirements. Start local
   engines and wait until they are ready. A failed warm-up leaves a running call in place.

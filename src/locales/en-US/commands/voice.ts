@@ -58,7 +58,13 @@ export default {
       persona_missing: "Set up the main persona in `/config`.",
       permission_disabled:
         "Ask a server manager to enable Voice Message and Voice Chat in `/config` > Plugins > Available Tools.",
-      room_restricted: "Use a voice channel that allows chat triggers. Moderators can check access in `/moderation`.",
+      room_restricted: "I can't join this voice channel. Ask a server manager to check your access.",
+      channel_restricted:
+        "Ask a server manager to allow this voice channel in `/config` > Behavior > Trigger Access > Channels.",
+      role_restricted:
+        "You need one of the roles listed in `/config` > Behavior > Trigger Access > Roles. Ask a server manager for access.",
+      channel_and_role_restricted:
+        "Ask a server manager to allow this voice channel and one of your roles in `/config` > Behavior > Trigger Access.",
       persona_restricted: `Ask a moderator to check persona access for this channel.`,
       text_model:
         "Select a reply model in `/config` > Models > Switch Models or `/personal config` > Models. Check for an override in `/config` > Persona > Overrides.",
