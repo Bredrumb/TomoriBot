@@ -37,6 +37,7 @@ SELECT add_column_if_not_exists('user_saved_provider_configs', 'speech_design_mo
 SELECT add_column_if_not_exists('user_saved_provider_configs', 'speech_clone_model_id', 'INT REFERENCES speech_models(speech_model_id) ON DELETE SET NULL');
 SELECT add_column_if_not_exists('saved_provider_configs', 'credential_revision', 'INT NOT NULL', '1');
 SELECT add_column_if_not_exists('user_saved_provider_configs', 'credential_revision', 'INT NOT NULL', '1');
+SELECT add_column_if_not_exists('persona_voice_configs', 'inherited_voice_design_prompt', 'TEXT', NULL);
 
 CREATE OR REPLACE FUNCTION validate_hosted_speech_selections() RETURNS TRIGGER AS $$
 DECLARE selected RECORD;
