@@ -2,8 +2,9 @@ import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import type { TransactionSQL } from "bun";
+import { SQL, type TransactionSQL } from "bun";
 import { executeMigrationStatements, markAllMigrationsApplied, runMigrations } from "@/db/migrationRunner";
+import { initializeDatabase } from "@/utils/db/initializeDatabase";
 import { DB_TESTS_AVAILABLE, setupTestDb, testSql } from "./setup/testDb";
 
 const ROLLBACK = new Error("rollback");
@@ -14,6 +15,9 @@ const BAND_MIGRATIONS = [
   "900_deployment_first",
   "901_deployment_second",
 ] as const;
+
+// Earlier migrations read columns that later versions dropped, so they cannot replay on the current schema.
+const OLDEST_REPLAYABLE_MIGRATION = "084";
 
 async function inRolledBackTransaction(body: (tx: TransactionSQL) => Promise<void>): Promise<void> {
   try {
@@ -38,6 +42,20 @@ async function recordedMigrations(tx: TransactionSQL): Promise<string[]> {
 async function recordedSteps(tx: TransactionSQL): Promise<string[]> {
   const rows = await tx<{ step: string }[]>`SELECT step FROM deployment_band_log ORDER BY seq`;
   return rows.map(({ step }) => step);
+}
+
+async function functionsAndTriggers(client: SQL): Promise<Array<{ name: string; definition: string }>> {
+  return client<{ name: string; definition: string }[]>`
+    SELECT p.oid::regprocedure::text AS name, pg_get_functiondef(p.oid) AS definition
+    FROM pg_proc p
+    JOIN pg_language l ON l.oid = p.prolang
+    WHERE p.pronamespace = 'public'::regnamespace AND l.lanname IN ('plpgsql', 'sql')
+    UNION ALL
+    SELECT tgrelid::regclass::text || '.' || tgname, pg_get_triggerdef(oid)
+    FROM pg_trigger
+    WHERE NOT tgisinternal
+    ORDER BY name
+  `;
 }
 
 describe.skipIf(!DB_TESTS_AVAILABLE)("deployment migration band", () => {
@@ -113,6 +131,25 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("deployment migration band", () => {
       expect(await recordedSteps(tx)).toEqual(["899", "900", "901"]);
       expect(await recordedMigrations(tx)).toEqual([...BAND_MIGRATIONS]);
     });
+  });
+
+  it("gives an upgraded database the same functions and triggers as a fresh install", async () => {
+    const { database, hostname, port, username, password } = testSql.options;
+    const upgradeDatabase = `${database}_upgrade`;
+    const upgradeSql = new SQL({ database: upgradeDatabase, hostname, port, username, password });
+    await testSql`CREATE DATABASE ${testSql(upgradeDatabase)}`;
+    try {
+      await initializeDatabase({ client: upgradeSql, includeRag: false });
+      const fresh = await functionsAndTriggers(upgradeSql);
+      await upgradeSql`DELETE FROM schema_migrations WHERE name >= ${OLDEST_REPLAYABLE_MIGRATION}`;
+
+      await runMigrations(upgradeSql);
+
+      expect(await functionsAndTriggers(upgradeSql)).toEqual(fresh);
+    } finally {
+      await upgradeSql.close();
+      await testSql`DROP DATABASE ${testSql(upgradeDatabase)} WITH (FORCE)`;
+    }
   });
 
   it("rolls back a failed explicit migration transaction on its reserved connection", async () => {

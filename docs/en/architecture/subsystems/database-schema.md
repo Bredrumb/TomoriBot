@@ -34,6 +34,7 @@ Startup schema execution is coordinated by `src/utils/db/initializeDatabase.ts`:
 - Numbered migrations must follow `NNN_description.sql` (three-digit zero-padded integer) paired with a matching `NNN_description.down.sql` rollback file.
 - `bun run check-migrations` verifies migration naming and rollback pairing during continuous integration.
 - Deterministic apply ordering uses integer versions first, with file stem code-point comparison breaking ties. Sibling migrations sharing a number must be mutually order-independent.
+- An upgrade runs `schema.sql` before its pending migrations. When you change a function or trigger there, make the same change in the newest migration that defines it. Otherwise that migration puts the older version back, and it stays until the next boot.
 - Versions 900 and above are reserved for deployment-specific migrations. A clean installation executes that band after the base schema instead of recording it as applied, so `schema.sql` stays free of deployment-specific DDL.
 
 ## Document heading paths

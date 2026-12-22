@@ -142,9 +142,12 @@ DROP TRIGGER IF EXISTS revise_speech_credentials ON user_saved_provider_configs;
 CREATE TRIGGER revise_speech_credentials BEFORE UPDATE ON user_saved_provider_configs
   FOR EACH ROW EXECUTE FUNCTION revise_speech_credentials();
 
+-- An upgrade runs schema.sql first, so this copy must match it or the older trigger stays until the next boot.
 CREATE OR REPLACE FUNCTION retire_persona_speech_bindings() RETURNS TRIGGER AS $$
 BEGIN
-  IF TG_OP = 'DELETE' OR NEW.speech_voice_design_prompt IS DISTINCT FROM OLD.speech_voice_design_prompt THEN
+  IF TG_OP = 'DELETE' OR
+    COALESCE(NEW.speech_voice_design_prompt, NEW.inherited_voice_design_prompt) IS DISTINCT FROM
+    COALESCE(OLD.speech_voice_design_prompt, OLD.inherited_voice_design_prompt) THEN
     UPDATE speech_voice_bindings SET pending_delete = true WHERE persona_id = OLD.persona_id
       AND EXISTS (SELECT 1 FROM personas WHERE persona_id = OLD.persona_id);
   END IF;
@@ -152,7 +155,7 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 DROP TRIGGER IF EXISTS retire_persona_speech_bindings ON persona_voice_configs;
-CREATE TRIGGER retire_persona_speech_bindings AFTER UPDATE OF speech_voice_design_prompt OR DELETE ON persona_voice_configs
+CREATE TRIGGER retire_persona_speech_bindings AFTER UPDATE OF speech_voice_design_prompt, inherited_voice_design_prompt OR DELETE ON persona_voice_configs
   FOR EACH ROW EXECUTE FUNCTION retire_persona_speech_bindings();
 
 CREATE OR REPLACE FUNCTION clear_hosted_speech_registration() RETURNS TRIGGER AS $$
