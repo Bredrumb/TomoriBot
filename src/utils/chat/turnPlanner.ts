@@ -285,9 +285,6 @@ export async function planChatTurns(lockedTurn: LockedChatTurn): Promise<ChatTur
   for (const persona of personasToRespond) {
     const policy = await resolveTextCredentialPolicy({
       tomoriState: persona,
-      isSelfMessage,
-      isPersonaJob: incoming.isPersonaJob,
-      isManuallyTriggered: incoming.isManuallyTriggered,
       isUserImpersonation: incoming.isUserImpersonation,
       borrowsTriggerMessage: incoming.borrowsTriggerMessage === true,
       borrowedTurnOwnerUserId: incoming.reminderData?.created_by_user_id,
@@ -337,10 +334,8 @@ export async function planChatTurns(lockedTurn: LockedChatTurn): Promise<ChatTur
     await releaseTextQuotaForTrigger(refusalNoticeKey);
     return { lockedTurn, turns: [] };
   }
-  if (incoming.restartsPersonaChain) {
-    updateSelfReplyChainState(channel.id, false);
-    setSelfReplyChainOriginUser(channel.id, userDiscId);
-  }
+  if (incoming.restartsPersonaChain) updateSelfReplyChainState(channel.id, false);
+  setSelfReplyChainOriginUser(channel.id, incoming.borrowsTriggerMessage ? null : userDiscId);
 
   const triggeredPersonaIds =
     incoming.triggeredPersonaIds ??
@@ -635,9 +630,6 @@ function isRealUserMessage(message: Message): boolean {
 
 export async function resolveTextCredentialPolicy(params: {
   tomoriState: TomoriState;
-  isSelfMessage: boolean;
-  isPersonaJob: boolean;
-  isManuallyTriggered?: boolean;
   isUserImpersonation: boolean;
   borrowsTriggerMessage: boolean;
   borrowedTurnOwnerUserId?: number | null;
@@ -660,9 +652,7 @@ export async function resolveTextCredentialPolicy(params: {
   // A borrowed trigger's author is whoever spoke last, so a personal key there would bill a bystander.
   const personalRoutingUserId = params.borrowsTriggerMessage
     ? (params.borrowedTurnOwnerUserId ?? null)
-    : params.isSelfMessage && !params.isPersonaJob && !params.isManuallyTriggered && !params.isUserImpersonation
-      ? null
-      : (params.userRow.user_id ?? null);
+    : (params.userRow.user_id ?? null);
   const sendFailureNotice = async (options: Parameters<typeof sendStandardEmbed>[2]): Promise<void> => {
     if (params.refusalNoticeKey && !claimCredentialRefusalNotice(params.refusalNoticeKey)) return;
     await sendStandardEmbed(params.channel as SendableChannel, params.locale, options);

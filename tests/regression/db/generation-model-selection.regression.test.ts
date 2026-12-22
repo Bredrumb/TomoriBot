@@ -217,8 +217,6 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Invocation model selection", () => {
     });
     const policy = await resolveTextCredentialPolicy({
       tomoriState: persona,
-      isSelfMessage: false,
-      isPersonaJob: false,
       isUserImpersonation: false,
       borrowsTriggerMessage: false,
       userRow: createUserRow({ user_id: refs.userId }),

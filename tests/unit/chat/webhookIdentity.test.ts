@@ -167,6 +167,57 @@ describe("verified managed webhook identity", () => {
     }
   });
 
+  it("credits a persona chain to its starter while others chat and when its post is admitted again", async () => {
+    const channel = { id: "fixture-chain-channel", type: ChannelType.PublicThread, isThread: () => false };
+    const post = Object.assign(webhookMessage("Mirri"), {
+      channelId: channel.id,
+      channel,
+      guild: { id: "fixture-guild", members: { me: null } },
+    });
+    const chatter = {
+      ...post,
+      webhookId: null,
+      author: { id: "fixture-bystander", bot: false },
+      attachments: new Map(),
+      mentions: { users: new Map() },
+    } as unknown as Message;
+    const spies = [
+      spyOn(stateCache, "getCachedAllPersonas").mockResolvedValue(personas),
+      spyOn(userCache, "getCachedPrivacyLevel").mockResolvedValue(PrivacyLevel.MINIMAL),
+      spyOn(userCache, "getCachedBlacklistStatus").mockResolvedValue(false),
+      spyOn(userCache, "getCachedUserRow").mockResolvedValue(null),
+      spyOn(blockCache, "getCachedActiveBlocksForUser").mockResolvedValue([]),
+    ];
+    const admit = (message: Message, replay = {}) =>
+      evaluateChatAdmission(
+        normalizeChatInvocation({ client: message.client, message, skipLock: true, isFromQueue: false, ...replay }),
+      );
+    const creditedUser = async (replay = {}) => {
+      const admission = await admit(post, replay);
+      return admission.disposition === "run" ? admission.userDiscId : admission.reason;
+    };
+    const personaJob = { isManuallyTriggered: true, isPersonaJob: true };
+    setSelfReplyChainOriginUser(channel.id, "fixture-origin");
+    try {
+      expect((await admit(chatter)).disposition).toBe("ignore");
+      expect(await creditedUser()).toBe("fixture-origin");
+      setSelfReplyChainOriginUser(channel.id, "fixture-bystander");
+      expect({
+        busyChannelReplay: await creditedUser({ isFromQueue: true }),
+        secondPersona: await creditedUser({ isFromQueue: true, ...personaJob }),
+        emptyReplyRetry: await creditedUser({ retryCount: 1, ...personaJob }),
+        nudgeReply: await creditedUser({ isFromQueue: true, borrowsTriggerMessage: true, ...personaJob }),
+      }).toEqual({
+        busyChannelReplay: "fixture-origin",
+        secondPersona: "fixture-origin",
+        emptyReplyRetry: "fixture-origin",
+        nudgeReply: "fixture-bot",
+      });
+    } finally {
+      for (const spy of spies) spy.mockRestore();
+    }
+  });
+
   it("credits a system turn anchored on any webhook post to the bot account, not the webhook", async () => {
     const read = spyOn(stateCache, "getCachedAllPersonas").mockResolvedValue(personas);
     const privacy = spyOn(userCache, "getCachedPrivacyLevel").mockResolvedValue(PrivacyLevel.MINIMAL);
