@@ -1,4 +1,5 @@
 import { describe, expect, spyOn, test } from "bun:test";
+import { llmSections } from "@/db/seed/catalog/models";
 import type { Client } from "discord.js";
 import { MessageIdMap } from "@/utils/text/messageIdMap";
 import { appendDialogueHistoryContext, DOCUMENT_HINT_TEMPLATE } from "@/utils/text/context/dialogueHistory";
@@ -192,6 +193,28 @@ describe("resolveMediaForModel", () => {
         expect(hint.includes("reply")).toBe(viewable);
         expect(hint).not.toContain("analyze_image");
       }
+    }
+  });
+
+  test("keeps images and captions on Google Gemma and reserves whole videos for a capable fallback", async () => {
+    const base = history(image, video);
+    const models = llmSections.flatMap((section) => section.rows).filter((model) => model.provider === "google");
+    for (const codename of ["gemma-4-31b-it", "gemma-4-26b-a4b-it", "gemini-3.5-flash-lite"]) {
+      const model = models.find((row) => row.codename === codename);
+      if (!model) throw new Error(`Missing Google model ${codename}`);
+      const state = createPersona({
+        llm: createLlmRow({
+          llm_provider: model.provider,
+          llm_codename: codename,
+          sees_images: model.seesImages ?? false,
+          sees_videos: model.seesVideos ?? false,
+        }),
+      });
+      const [resolved] = await resolveMediaForModel([base], state);
+      expect(resolved.parts.some((part) => part.type === "video")).toBe(codename === "gemini-3.5-flash-lite");
+      expect(resolved.parts).toContainEqual(expect.objectContaining({ type: "image", uri: image.uri }));
+      expect(resolved.parts.at(-1)).toEqual(base.parts[0]);
+      expect(mediaHint(resolved)).toContain(video.mediaId);
     }
   });
 
