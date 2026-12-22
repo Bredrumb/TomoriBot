@@ -52,6 +52,13 @@ const imagePost = () => ({
   components: buildGeneratedImageComponentsV2Payload("a.png", 33100, "en-US", [], false, false, SOURCE).components,
 });
 
+const videoPost = (name: string) => ({
+  id: "generated",
+  author: BOT,
+  attachments: file(name),
+  components: buildGeneratedVideoComponentsV2Payload(name, 33100, "en-US", false, SOURCE).components,
+});
+
 async function readHistory(post: object, sanitizeEnabled = false) {
   const persona = createPersona({
     persona_id: 1,
@@ -144,16 +151,8 @@ describe("persona media posts in later turns", () => {
 
   it.each<[string, () => object, string[]]>([
     ["image", imagePost, ["33.1", SOURCE.model, "lighthouse", "red scarf"]],
-    [
-      "video",
-      () => ({
-        id: "generated",
-        author: BOT,
-        attachments: file("a.mp4"),
-        components: buildGeneratedVideoComponentsV2Payload("a.mp4", 33100, "en-US", false, SOURCE).components,
-      }),
-      ["33.1", SOURCE.model, "lighthouse", "red scarf"],
-    ],
+    ["video", () => videoPost("a.mp4"), ["33.1", SOURCE.model, "lighthouse", "red scarf"]],
+    ["unrecognized video format", () => videoPost("a.mkv"), ["33.1", SOURCE.model, "lighthouse", "red scarf"]],
     [
       "plain attachment",
       () => ({
