@@ -25,6 +25,7 @@ import { createSpeechWav } from "../../helpers/speechAudio";
 import { storeVoiceSample, deleteStoredVoiceSample } from "@/utils/storage/voiceSampleStorage";
 import { resolveStoredVoiceSource, resolveVoiceSourceCandidates } from "@/utils/speech/voiceSourceResolution";
 import { loadGenerationModelChoices, GenerationModelUnavailableError } from "@/utils/provider/generationModels";
+import { replayDeploymentMigrations } from "./setup/deploymentMigrations";
 import { DB_TESTS_AVAILABLE, executeTestSqlFile, setupTestDb, testSql } from "./setup/testDb";
 
 describe.skipIf(!DB_TESTS_AVAILABLE)("Server speech source selections", () => {
@@ -665,6 +666,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Server speech source selections", () => {
       await executeTestSqlFile("src/db/migrations/139_api_key_activity.sql");
       await executeTestSqlFile("src/db/migrations/151_elevenlabs_provider.sql");
       await executeTestSqlFile("src/db/migrations/163_scoped_speech_models.sql");
+      await replayDeploymentMigrations();
       await seedModelsFromCatalog(testSql);
     }
     expect((await selections()).design?.custom_endpoint_id).toBe(auto.custom_endpoint_id);

@@ -23,6 +23,7 @@ import { saveProviderModel } from "@/utils/provider/providerPanelOperations";
 import { cache } from "@/utils/cache/tomoriStateCacheStore";
 import { initializeDatabase } from "@/utils/db/initializeDatabase";
 import { createPersona } from "../../helpers/fixtures";
+import { replayDeploymentMigrations } from "./setup/deploymentMigrations";
 import { DB_TESTS_AVAILABLE, executeTestSqlFile, setupTestDb, testSql } from "./setup/testDb";
 import { insertFixtures, cleanupFixtures, FIXTURE_IDS, type FixtureRefs } from "./setup/fixtures";
 
@@ -115,6 +116,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted speech persistence", () => {
     expect(google.some((model) => model.codename === "gemini-3.8-flash-lite-tts" && !model.is_default)).toBe(true);
     await executeTestSqlFile(migration);
     await executeTestSqlFile(transcriptionMigration);
+    await replayDeploymentMigrations();
     for (const userId of [undefined, refs.userId])
       expect(await resolveSpeechTargets(refs.serverId, userId)).toMatchObject({ design: null, clone: null });
     const personalCredentials = await llmProviderRepo.loadUserSavedProviderConfigs(refs.userId);
@@ -250,6 +252,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted speech persistence", () => {
     expect(state?.config.speech_clone_model_id).toBe(fishId);
     await executeTestSqlFile(migration);
     await executeTestSqlFile(transcriptionMigration);
+    await replayDeploymentMigrations();
     expect((await resolveSpeechTargets(refs.serverId)).clone?.apiKey).toBe("test-server-openrouter-speech");
     const models = {
       design: targets.design?.kind === "hosted-model" ? targets.design.model : null,
@@ -273,6 +276,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted speech persistence", () => {
     expect(targets.clone?.endpoint?.custom_endpoint_id).toBe(auto.custom_endpoint_id);
     await executeTestSqlFile(migration);
     await executeTestSqlFile(transcriptionMigration);
+    await replayDeploymentMigrations();
     expect((await resolveSpeechTargets(refs.serverId)).clone?.endpoint?.custom_endpoint_id).toBe(
       auto.custom_endpoint_id,
     );

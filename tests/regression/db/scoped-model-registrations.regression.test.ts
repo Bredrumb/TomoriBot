@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { seedModelsFromCatalog } from "@/db/seed/catalog/modelSeed";
 import { llmModelRepo, llmProviderRepo } from "@/utils/db/repositories";
 import { executeMigrationStatements } from "@/db/migrationRunner";
+import { replayDeploymentMigrations } from "./setup/deploymentMigrations";
 import { DB_TESTS_AVAILABLE, setupTestDb, testSql } from "./setup/testDb";
 
 const SERVER_A = "_scoped_registration_server_a";
@@ -275,6 +276,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Scoped model registrations (Migration D)",
       await executeMigration("158_image_model_preferences.sql");
       await executeMigration("162_zonos_voice_samples.sql");
       await executeMigration("163_scoped_speech_models.sql");
+      await replayDeploymentMigrations();
       await seedModelsFromCatalog(testSql);
     }
     for (const provider of ["google", "openrouter", "vertex"]) {

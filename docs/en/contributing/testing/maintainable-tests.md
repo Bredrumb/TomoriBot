@@ -27,6 +27,10 @@ unknown option keys, asserting copy by key) live next to the helpers in
 
 - **Restore schema and catalogs after migration tests.** DB suites share one disposable database.
   A down-and-forward test must restore the current schema and reseed dropped catalogs in `finally`.
+  `release` redefines some hosted speech functions in migrations 900 and above. After the last replay of
+  `schema.sql` or of a migration that defines one of them, restore them with
+  `replayDeploymentMigrations()` from `tests/regression/db/setup/deploymentMigrations.ts`. It replays
+  the files that `release` lists there and does nothing on `main`.
   Assert that the restored defaults are usable before leaving the test, so failures do not depend on
   which suite runs next.
 - **Table a family of route cases.** Put build and parse round trips, arity, wire contracts, and rejections
