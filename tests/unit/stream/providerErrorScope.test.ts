@@ -207,6 +207,22 @@ describe("provider error tips resolve against the credential source", () => {
     await initializeLocalizer();
   });
 
+  it.each(["server", "personal"] as const)("orders filter recovery actions for %s credentials", async (scope) => {
+    const tips = await renderTips(
+      { type: "content_blocked", code: "content_filter", message: "Blocked", retryable: false },
+      scope,
+    );
+    const actions = [
+      "genai.tips.revise_filtered_message",
+      "genai.tips.review_messages",
+      "genai.tips.review_memories",
+      "genai.tips.nsfw_jailbreaks",
+      scope === "personal" ? "genai.tips.switch_model_provider_personal" : "genai.tips.switch_filtered_model",
+      "genai.tips.support_server",
+    ];
+    expect(tips).toBe(actions.map((key) => `- ${localizedCopy("en-US", key)}`).join("\n"));
+  });
+
   it("keeps recommending server commands when the server's credentials failed", async () => {
     const tips = await renderTips(MODEL_ERROR, "server");
 
@@ -314,6 +330,25 @@ describe("error embeds name where the failure came from", () => {
     for (const { source, inGuild, key } of cases) {
       expect(await renderFooter(providerFailure, source, inGuild)).toBe(localizedCopy("en-US", key, vars));
     }
+  });
+
+  it.each([
+    "server",
+    "personal",
+  ] as const)("omits the provider footer for a host refusal on a %s route", async (source) => {
+    const error: ProviderError = {
+      type: "api_error",
+      code: "PRIVATE_NETWORK_BLOCKED",
+      message: "Blocked by the host",
+      retryable: false,
+    };
+    expect(
+      await renderFooter(
+        (ui, context) => ui.handleProviderError(error, makeProvider("custom"), context, "fixture-key"),
+        source,
+        true,
+      ),
+    ).toBeUndefined();
   });
 
   it("attributes unhandled stream failures to TomoriBot", async () => {

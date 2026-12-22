@@ -1,4 +1,3 @@
-import { providerContentRejectionSchema } from "@/utils/provider/providerErrorClassification";
 import { createProviderToolFailure } from "@/utils/provider/providerToolFailure";
 import { withProviderUsageContext } from "@/utils/provider/providerUsage";
 import {
@@ -481,6 +480,19 @@ export class GenerateVideoTool extends BaseTool {
           costUsd: result.costUsd,
           providerRequestId: result.providerRequestId,
         });
+        if (result.downloadFailed) {
+          quotaSpent = true;
+          const reason = localizer(context.locale, "commands.generate.video.download_failed_description");
+          return {
+            success: false,
+            error: reason,
+            failure: {
+              code: "download_failed",
+              reason,
+              suggestedActions: [localizer(context.locale, "genai.tips.check_media_delivery")],
+            },
+          };
+        }
         videoData = result.videoData;
         videoFilename = result.filename ?? videoFilename;
       } else if (videoImplementation === "zai") {
@@ -613,9 +625,7 @@ export class GenerateVideoTool extends BaseTool {
           errorType: "VideoGenerationFailed",
           error,
           expected:
-            providerContentRejectionSchema.safeParse(toolFailure.failure?.code).success ||
-            isExpectedVideoFailure(errorMessage, toolFailure.failure?.code) ||
-            classifySendFailure(error) !== null,
+            isExpectedVideoFailure(errorMessage, toolFailure.failure?.code) || classifySendFailure(error) !== null,
           serverId: context.tomoriState.server_id,
           userId: context.internalUserId ?? null,
           dimensions: { operation: "video-generation", provider: failureProvider ?? "unknown" },

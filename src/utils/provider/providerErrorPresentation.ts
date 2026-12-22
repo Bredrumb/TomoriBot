@@ -165,11 +165,11 @@ export function resolveProviderErrorPresentation(
       return {
         titleKey: "genai.stream.content_blocked_title",
         tipKeys: [
-          "genai.tips.nsfw_jailbreaks",
+          "genai.tips.revise_filtered_message",
           "genai.tips.review_messages",
           "genai.tips.review_memories",
-          "genai.tips.blacklist_member",
-          scoped("genai.tips.switch_model_provider"),
+          "genai.tips.nsfw_jailbreaks",
+          isPersonal ? "genai.tips.switch_model_provider_personal" : "genai.tips.switch_filtered_model",
         ],
         color: ColorCode.ERROR,
       };

@@ -747,6 +747,33 @@ describe("runToolLoop — contract tests", () => {
     expect(JSON.stringify(history)).not.toContain("PRIVATE_FAILURE_DATA");
   });
 
+  it.each([
+    "same",
+    "mixed causes",
+    "mixed tools",
+  ])("reports only repeated tool authentication failures (%s)", async (scenario) => {
+    await initializeLocalizer();
+    const { runToolLoop, MAX_CONSECUTIVE_TOOL_ERRORS } = await import("@/utils/chat/toolLoop");
+    const { provider } = makeProvider(
+      Array.from({ length: MAX_CONSECUTIVE_TOOL_ERRORS }, (_, index) => {
+        const status = index === 1 && scenario === "mixed causes" ? 500 : 401;
+        toolExecuteQueue.push(
+          createProviderToolFailure({ status, message: "PRIVATE_BODY" }, { locale: "en-US", provider: "google" }),
+        );
+        return makeFunctionCallResult(index === 1 && scenario === "mixed tools" ? "other" : "lookup");
+      }),
+    );
+    const context = makeContext();
+    context.shouldSurfaceUserErrors = true;
+    await runToolLoop(makeParams(context, provider));
+    const notice = standardEmbedCalls.find((options) => options.titleKey === "genai.tool_error_loop_title");
+    expect(notice?.descriptionKey).toBe(
+      scenario === "same" ? "genai.tool_failure.authentication" : "genai.tool_error_loop_description",
+    );
+    expect(notice?.tipKeys).toContain(scenario === "same" ? "genai.tips.check_tool_key" : "genai.tips.refresh_context");
+    expect(JSON.stringify(notice)).not.toContain("PRIVATE_BODY");
+  });
+
   it("consecutive tool errors: loop exits with 'error' after MAX_CONSECUTIVE_TOOL_ERRORS failures", async () => {
     const { runToolLoop, MAX_CONSECUTIVE_TOOL_ERRORS } = await import("@/utils/chat/toolLoop");
 

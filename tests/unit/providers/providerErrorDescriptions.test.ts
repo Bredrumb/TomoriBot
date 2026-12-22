@@ -111,6 +111,17 @@ describe("public provider error descriptions", () => {
     failures.expectNoFailures();
   });
 
+  it("distinguishes an OpenRouter filter from a permission denial", () => {
+    const adapter = new OpenrouterStreamAdapter();
+    const error = { code: "403", message: "Blocked", retryable: false };
+    expect(adapter.createErrorDescription({ ...error, type: "content_blocked" }, "en-US")).toContain(
+      localizedCopy("en-US", "genai.openrouter.content_blocked_default_message"),
+    );
+    expect(adapter.createErrorDescription({ ...error, type: "api_error" }, "en-US")).toContain(
+      localizedCopy("en-US", "genai.openrouter.403_default_message"),
+    );
+  });
+
   it("never repeat upstream text, echoed credentials or injected mentions", () => {
     const leaks: string[] = [];
     for (const [name, describe] of describers) {

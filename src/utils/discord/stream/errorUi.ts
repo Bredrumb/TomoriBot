@@ -107,11 +107,14 @@ export class StreamErrorUi {
     }
 
     const restrictedDetail = providerDetail ? buildRestrictedErrorDetail(providerDetail, context) : undefined;
-    const sourceFooter = resolveProviderErrorFooter({
-      providerName: context.tomoriState.llm.llm_provider,
-      textCredentialSource: context.textCredentialSource,
-      isDM: isDirectMessageChannel(context.channel),
-    });
+    const sourceFooter =
+      providerError.code === "PRIVATE_NETWORK_BLOCKED"
+        ? undefined
+        : resolveProviderErrorFooter({
+            providerName: context.tomoriState.llm.llm_provider,
+            textCredentialSource: context.textCredentialSource,
+            isDM: isDirectMessageChannel(context.channel),
+          });
 
     if (providerDescription) {
       const { titleKey, tipKeys, color } = denialCopy

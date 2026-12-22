@@ -5,6 +5,7 @@ import {
   generateOpenRouterNativeVideo,
   openRouterVideoJobSchema,
 } from "@/providers/openrouter/openrouterVideoGeneration";
+import { log } from "@/utils/misc/logger";
 import { stubGlobalFetch } from "../../helpers/fetchStub";
 
 describe("OpenRouter video response boundaries", () => {
@@ -53,8 +54,12 @@ describe("OpenRouter video response boundaries", () => {
     const replies = [
       { id: "fixture-job", status: "pending", polling_url: "/api/v1/videos/fixture-job" },
       { id: "fixture-job", status: "failed", error: `Rejected ${apiKey}` },
+      { id: "fixture-job", status: "pending", polling_url: "/api/v1/videos/fixture-job" },
+      { id: "fixture-job", status: "completed", usage: { cost: 0.25 } },
     ];
+    const errors = spyOn(log, "error").mockResolvedValue(undefined);
     const spawn = spyOn(Bun, "spawn").mockImplementation(() => {
+      if (!replies.length) throw new Error("Video download disconnected");
       const body = JSON.stringify(replies.shift());
       const output =
         process.platform === "win32"
@@ -79,8 +84,21 @@ describe("OpenRouter video response boundaries", () => {
       }
       expect(failure).toBeInstanceOf(Error);
       expect(String(failure)).not.toContain(apiKey);
+      const result = await generateOpenRouterNativeVideo({
+        apiKey,
+        model: "test/video-model",
+        prompt: "Fixture video",
+      });
+      expect(result).toMatchObject({
+        downloadFailed: true,
+        videoData: null,
+        providerRequestId: "fixture-job",
+        costUsd: 0.25,
+      });
+      expect(errors.mock.lastCall?.[2]?.errorType).toBe("VideoDownloadFailed");
       expect(replies).toHaveLength(0);
     } finally {
+      errors.mockRestore();
       spawn.mockRestore();
       fetchStub.mockRestore();
     }

@@ -1,5 +1,7 @@
 import { fetchOpenRouterVideoApi } from "@/providers/openrouter/openrouterVideoGeneration";
 import { describe, expect, it, spyOn } from "bun:test";
+import { initializeLocalizer } from "@/utils/text/localizer";
+import { localizedCopy } from "../../helpers/localeCases";
 import { GenerateVideoTool } from "@/tools/functionCalls/generateVideoTool";
 import type { ToolContext } from "@/types/tool/interfaces";
 import * as credentialResolver from "@/utils/provider/credentialResolver";
@@ -95,6 +97,14 @@ describe("OpenRouter stable video request", () => {
           });
         }
       }
+      await initializeLocalizer();
+      generate.mockResolvedValue({ videoData: null, mimeType: null, downloadFailed: true });
+      const failed = await tool.execute({ prompt: "A moon rising" }, context);
+      expect(failed.failure).toMatchObject({
+        code: "download_failed",
+        reason: localizedCopy("en-US", "commands.generate.video.download_failed_description"),
+        suggestedActions: [localizedCopy("en-US", "genai.tips.check_media_delivery")],
+      });
     } finally {
       generate.mockRestore();
       loadModel.mockRestore();

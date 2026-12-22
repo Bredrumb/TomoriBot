@@ -73,6 +73,28 @@ async function collectRawChunks(adapter: OpenrouterStreamAdapter): Promise<RawSt
   return chunks;
 }
 
+it.each([null, "withheld text"])("reports a content filter and drops its terminal delta %s", async (content) => {
+  const fetchStub = stubGlobalFetch(() =>
+    makeSseResponse([
+      { choices: [{ delta: { content }, finish_reason: "content_filter" }], usage: { total_tokens: 18 } },
+      "[DONE]",
+    ]),
+  );
+  try {
+    const adapter = new OpenrouterStreamAdapter();
+    const processed = (await collectRawChunks(adapter)).map((chunk) => adapter.processChunk(chunk));
+    expect(processed).toHaveLength(1);
+    expect(processed[0]).toMatchObject({
+      type: "error",
+      error: { type: "content_blocked", retryable: false, code: "content_filter" },
+      metadata: { usage: { totalTokens: 18 } },
+    });
+    expect(processed[0]?.content).toBeUndefined();
+  } finally {
+    fetchStub.mockRestore();
+  }
+});
+
 it("sends extra-high effort through OpenRouter's reasoning field", async () => {
   const bodies: Array<Record<string, unknown>> = [];
   const fetchStub = stubGlobalFetch((_input, init) => {

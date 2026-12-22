@@ -23,6 +23,7 @@ import { getToolSpriteRoster } from "@/tools/spriteSelection";
 import { statRepository } from "@/utils/db/repositories";
 import { StreamOrchestrator } from "@/utils/discord/streamOrchestrator";
 import { withProviderOptionCopy } from "@/utils/provider/providerOptionRegistry";
+import { isCredentialRejection } from "@/utils/provider/providerErrorClassification";
 import { sendStandardEmbed } from "@/utils/discord/embedHelper";
 import { isDirectMessageChannel, resolveProviderErrorFooter } from "@/utils/discord/stream/errorUi";
 import { mergeThoughtLogPayloads } from "@/utils/discord/stream/thoughtLog";
@@ -106,6 +107,7 @@ export async function runToolLoop(params: ToolLoopParams): Promise<GenerationTur
   let finalText = "";
   let detailsText = "";
   let consecutiveToolErrors = 0;
+  let failedAuthTool: string | undefined;
   let thoughtLog: GenerationTurnResult["thoughtLog"];
   // An expression an earlier attempt of this turn delivered is still visible, so it still counts.
   let toolResponseDelivered = params.context.expressionDelivery.delivered !== null;
@@ -421,9 +423,12 @@ export async function runToolLoop(params: ToolLoopParams): Promise<GenerationTur
         if (toolOutcome.success) {
           consecutiveToolErrors = 0;
         } else if (toolOutcome.reviewStatus !== "rejected") {
+          if (consecutiveToolErrors === 0) failedAuthTool = toolOutcome.functionName;
+          if (!toolOutcome.authenticationFailed || failedAuthTool !== toolOutcome.functionName)
+            failedAuthTool = undefined;
           consecutiveToolErrors += 1;
           if (consecutiveToolErrors >= MAX_CONSECUTIVE_TOOL_ERRORS) {
-            await emitToolErrorLoop(params.context);
+            await emitToolErrorLoop(params.context, failedAuthTool !== undefined);
             return buildResult(
               "error",
               params.context,
@@ -797,6 +802,7 @@ async function executeToolCall(
       kind: "history";
       functionName: string;
       success: boolean;
+      authenticationFailed?: boolean;
       reviewStatus?: "rejected" | "reused";
       endTurn: boolean;
       responseDelivered: boolean;
@@ -1245,6 +1251,7 @@ async function executeToolCall(
     kind: "history",
     functionName,
     success: toolResult.success,
+    authenticationFailed: toolResult.failure?.code === "authentication" || isCredentialRejection(toolResult.failure),
     endTurn: toolResult.endTurn === true,
     responseDelivered: toolResult.success && toolResult.responseDelivered === true,
     historyEntry: {
@@ -1422,7 +1429,7 @@ function shouldAbortToolCallForStopRequest(channelId: string): boolean {
   return false;
 }
 
-async function emitToolErrorLoop(context: ChatTurnContext): Promise<void> {
+async function emitToolErrorLoop(context: ChatTurnContext, authenticationFailed: boolean): Promise<void> {
   if (context.isUserImpersonation) {
     throw new Error("User impersonation aborted: model failed too many tool calls in a row.");
   }
@@ -1436,20 +1443,23 @@ async function emitToolErrorLoop(context: ChatTurnContext): Promise<void> {
     {
       color: ColorCode.ERROR,
       titleKey: "genai.tool_error_loop_title",
-      descriptionKey: "genai.tool_error_loop_description",
-      tipKeys: await withProviderOptionCopy(["genai.tips.refresh_context"], {
-        surface: "recovery",
-        managedProvider: context.usageContext?.credentialProvider ?? null,
-        userDiscId: context.userDiscId,
-        serverId: context.tomoriState.server_id,
-        credentialScope:
-          context.usageContext?.credentialScope ??
-          (context.textCredentialSource === "personal"
-            ? "personal"
-            : context.textCredentialSource === "server"
-              ? "server"
-              : undefined),
-      }),
+      descriptionKey: authenticationFailed ? "genai.tool_failure.authentication" : "genai.tool_error_loop_description",
+      tipKeys: await withProviderOptionCopy(
+        [authenticationFailed ? "genai.tips.check_tool_key" : "genai.tips.refresh_context"],
+        {
+          surface: "recovery",
+          managedProvider: context.usageContext?.credentialProvider ?? null,
+          userDiscId: context.userDiscId,
+          serverId: context.tomoriState.server_id,
+          credentialScope:
+            context.usageContext?.credentialScope ??
+            (context.textCredentialSource === "personal"
+              ? "personal"
+              : context.textCredentialSource === "server"
+                ? "server"
+                : undefined),
+        },
+      ),
     },
     buildChatPersonaPostContext(context),
   );
