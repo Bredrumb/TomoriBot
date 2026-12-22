@@ -49,6 +49,7 @@ const unusedViewer = {} as ButtonInteraction;
 
 let png: Buffer;
 let modal: ReturnType<typeof makeFakeInteraction>;
+const referenceUrl = "https://cdn.discordapp.com/attachments/1/2/reference.png";
 
 async function submitModal(): Promise<ModalSubmitInteraction> {
   const { interaction } = modal;
@@ -137,20 +138,7 @@ beforeEach(() => {
   spyOn(llmModelRepo, "loadVideoGenerationModelById").mockResolvedValue(
     videoGenerationModelSchema.parse({ video_model_id: 2, provider: "custom:1", codename: "video-model" }),
   );
-  spyOn(modals, "promptWithRawModal").mockImplementation(async () => {
-    return {
-      outcome: "submit",
-      interaction: await submitModal(),
-      values: {
-        nai_image_prompt: "fixture prompt",
-        nai_image_orientation: "portrait",
-        prompt_input: "fixture prompt",
-        aspect_ratio_select: "1:1",
-        duration_input: "5",
-      },
-      attachments: {},
-    };
-  });
+  mockGenerationModal();
   spyOn(dispatcher, "generateCustomImageViaEndpoint").mockImplementation(async () => ({
     imageData: png.toString("base64"),
     mimeType: "image/png",
@@ -170,10 +158,40 @@ beforeEach(() => {
 });
 afterEach(() => mock.restore());
 
+function mockGenerationModal(referenceField?: string) {
+  const reference = {
+    id: "2",
+    filename: "reference.png",
+    url: referenceUrl,
+    proxy_url: referenceUrl,
+    content_type: "image/png",
+    size: png.length,
+  };
+  spyOn(modals, "promptWithRawModal").mockImplementation(async () => ({
+    outcome: "submit",
+    interaction: await submitModal(),
+    values: {
+      nai_image_prompt: "fixture prompt",
+      nai_image_orientation: "portrait",
+      prompt_input: "fixture prompt",
+      aspect_ratio_select: "1:1",
+      duration_input: "5",
+    },
+    attachments: referenceField ? { [referenceField]: reference } : {},
+  }));
+}
+
 describe("Generation command spoilers", () => {
   it("spoils image and video attachments only when requested and keeps the flag out of generation requests", async () => {
-    for (const command of [image, video, naiImage]) {
+    spyOn(downloads, "safeDownload").mockResolvedValue({ success: true, buffer: png, contentType: "image/png" });
+    for (const [command, field] of [
+      [image, "image_upload_1"],
+      [video, undefined],
+      [naiImage, "nai_image_character_reference"],
+    ] as const) {
       for (const spoiler of [null, false, true]) {
+        const referenceField = spoiler === false ? undefined : field;
+        mockGenerationModal(referenceField);
         modal = makeFakeInteraction();
         const { interaction } = makeFakeInteraction({
           channel: {},
@@ -188,7 +206,12 @@ describe("Generation command spoilers", () => {
           .map((call) => call.args[0] as { files?: AttachmentBuilder[]; embeds?: EmbedBuilder[] });
         const output = payloads.find((payload) => payload.files?.length);
         expect(output?.files?.[0].spoiler).toBe(spoiler === true);
-        if (command !== video) expect(Boolean(output?.embeds?.[0].data.image)).toBe(spoiler !== true);
+        if (command !== video) {
+          expect(output?.files?.filter((file) => file.name?.endsWith(".png"))).toHaveLength(1);
+          expect(output?.embeds).toHaveLength(1);
+          expect(output?.embeds?.[0].data.image).toBeUndefined();
+          expect(output?.embeds?.[0].data.thumbnail?.url).toBe(referenceField && !spoiler ? referenceUrl : undefined);
+        }
       }
     }
     for (const method of [
@@ -229,23 +252,7 @@ describe("Media generation failures", () => {
       const generate =
         provider === "nvidia" ? spyOn(nvidia, "generateNvidiaNativeImage") : spyOn(zai, "generateZaiNativeImage");
       generate.mockResolvedValue({ imageData: png.toString("base64"), mimeType: "image/png" });
-      spyOn(modals, "promptWithRawModal").mockImplementation(async () => {
-        return {
-          outcome: "submit",
-          interaction: await submitModal(),
-          values: { prompt_input: "fixture prompt", aspect_ratio_select: "1:1" },
-          attachments: {
-            image_upload_1: {
-              id: "fixture-upload",
-              filename: "reference.png",
-              url: "https://cdn.example.com/reference.png",
-              proxy_url: "https://cdn.example.com/reference.png",
-              content_type: "image/png",
-              size: png.length,
-            },
-          },
-        };
-      });
+      mockGenerationModal("image_upload_1");
       const originalFollowUp = mock(async () => {
         throw new Error("Original command interaction was not acknowledged");
       });

@@ -10,20 +10,25 @@ import { buildDanbooruGalleryPayload } from "@/utils/discord/danbooruGalleryMess
 import { buildGeneratedImageComponentsV2Payload } from "@/utils/discord/generatedImageMessage";
 import { buildGeneratedMediaSourceLine } from "@/utils/discord/generatedMediaMetadata";
 import { buildGeneratedVideoComponentsV2Payload } from "@/utils/discord/generatedVideoMessage";
+import { collectImageUrlsFromMessage } from "@/utils/image/imageExtractor";
 import * as proxyHistory from "@/utils/messageProxy/historyAttribution";
 import { appendDialogueHistoryContext, DOCUMENT_HINT_TEMPLATE } from "@/utils/text/context/dialogueHistory";
+import { MEDIA_IMAGE_MESSAGE_LIMIT } from "@/utils/text/context/history";
 import { resolveMediaForModel } from "@/utils/text/context/mediaResolver";
 import { initializeLocalizer } from "@/utils/text/localizer";
 import { MessageIdMap } from "@/utils/text/messageIdMap";
-import { createPersona } from "../../helpers/fixtures";
+import { createLlmRow, createPersona } from "../../helpers/fixtures";
+import { localizedCopy } from "../../helpers/localeCases";
 
 const BOT = { id: "100000000000000001", username: "Mirri", bot: true };
 const USER = { id: "200000000000000001", username: "Juno", bot: false };
+const INVOKER = { id: "300000000000000001", username: "Linden", bot: false };
 const SOURCE = { provider: "openrouter", model: "fixture/model" };
 const PROMPT = "a damn fine lighthouse,\nred scarf";
 const SPOKEN = "There you go.";
 const DETAILS = [SOURCE.model, "lighthouse", "red scarf"];
 const CDN = "https://cdn.discordapp.com/attachments/1/2/";
+const GENERATED_URL = `${CDN}generated.png`;
 
 const base = {
   channelId: "channel",
@@ -60,22 +65,63 @@ const videoPost = (name: string) => ({
   components: received(buildGeneratedVideoComponentsV2Payload(name, 33100, "en-US", false, SOURCE).components),
 });
 
+const attachment = (name: string, contentType: string | null = null) =>
+  new Collection([["2", { id: "2", name, url: CDN + name, proxyURL: CDN + name, contentType }]]);
+
 const plainPost = (name: string) => ({
   id: "generated",
   author: BOT,
-  attachments: new Collection([["2", { id: "2", name, url: CDN + name, proxyURL: CDN + name, contentType: null }]]),
+  attachments: attachment(name),
   content: buildGeneratedMediaSourceLine("en-US", SOURCE),
 });
 
-async function readHistory(post: object, sanitizeEnabled = false) {
+const manualPost = () => ({
+  ...base,
+  id: "generated",
+  author: BOT,
+  attachments: attachment("generated.png", "image/png"),
+  type: MessageType.ChatInputCommand,
+  interactionMetadata: { user: INVOKER },
+  embeds: [
+    {
+      title: localizedCopy("en-US", "commands.generate.image.success_title"),
+      fields: [],
+      thumbnail: { url: `${CDN}reference.png` },
+    },
+  ],
+});
+
+const outsideReply = () => ({
+  id: "question",
+  author: USER,
+  type: MessageType.Reply,
+  content: "What color is it?",
+  reference: { type: MessageReferenceType.Default, messageId: "generated", channelId: base.channelId },
+  channel: { id: base.channelId, messages: { cache: new Map(), fetch: async () => manualPost() } },
+});
+
+async function readHistory(
+  post: object,
+  {
+    sanitizeEnabled = false,
+    seesImages = true,
+    earlier = [],
+  }: {
+    sanitizeEnabled?: boolean;
+    seesImages?: boolean;
+    earlier?: object[];
+  } = {},
+) {
   const persona = createPersona({
     persona_id: 1,
     persona_nickname: BOT.username,
+    llm: createLlmRow({ sees_images: seesImages }),
     config: { time_awareness_enabled: false },
   });
   const messages = [
     { ...base, id: "request", author: USER, content: "show me" },
     { ...base, id: "before", author: BOT, content: SPOKEN },
+    ...earlier.map((message) => ({ ...base, ...message })),
     { ...base, ...post },
     { ...base, id: "reply", author: BOT, content: SPOKEN },
   ] as unknown as Message[];
@@ -118,6 +164,9 @@ async function readHistory(post: object, sanitizeEnabled = false) {
   const textOf = (item: StructuredContextItem) =>
     item.parts.flatMap((part) => (part.type === "text" ? [part.text] : []));
   return {
+    images: items.flatMap((item) => item.parts.flatMap((part) => (part.type === "image" ? [part.uri] : []))),
+    messageIdMap,
+    visible: prepared.visibleRawMessages,
     personaWords: [
       ...simplifiedMessages
         .filter((message) => message.authorType === "persona")
@@ -137,8 +186,9 @@ describe("persona media posts in later turns", () => {
     spyOn(userCache, "getCachedBlacklistStatus").mockResolvedValue(false);
     spyOn(blockCache, "getCachedActiveBlocksForPersona").mockResolvedValue([]);
     spyOn(proxyHistory, "resolveMessageProxyMessageIdentitiesForHistory").mockResolvedValue(new Map());
-    spyOn(minimalNoticeRefRepository, "resolveByMessageIds").mockResolvedValue(
-      new Map([
+    spyOn(minimalNoticeRefRepository, "resolveByMessageIds").mockImplementation(async (ids) => {
+      if (!ids.includes("generated")) return new Map();
+      return new Map([
         [
           "generated",
           {
@@ -152,8 +202,8 @@ describe("persona media posts in later turns", () => {
             reminder_purpose: null,
           },
         ],
-      ]),
-    );
+      ]);
+    });
   });
 
   afterEach(() => mock.restore());
@@ -209,8 +259,82 @@ describe("persona media posts in later turns", () => {
     expect(note).not.toContain("\n");
   });
 
+  it.each([true, false])("keeps manual generation details in one user note (vision: %j)", async (seesImages) => {
+    const { images, notes, personaWords, messageIdMap } = await readHistory(manualPost(), { seesImages });
+    expect(images).toEqual(seesImages ? [GENERATED_URL] : []);
+    expect(messageIdMap.getImages("generated")).toEqual([GENERATED_URL]);
+    const mediaId = messageIdMap.getOpaque("generated", "media");
+    const mediaNotes = notes.filter((note) => mediaId && note.includes(mediaId));
+    expect(mediaNotes).toHaveLength(1);
+    expect(mediaNotes[0]).toStartWith("[System:");
+    for (const fact of DETAILS) {
+      expect(mediaNotes[0]).toContain(fact);
+      expect(personaWords).not.toContain(fact);
+    }
+  });
+
+  it("keeps the manual result first for image tools when its generation record expires", async () => {
+    spyOn(minimalNoticeRefRepository, "resolveByMessageIds").mockResolvedValue(new Map());
+    const { images, notes, visible } = await readHistory(manualPost());
+    expect(images).toEqual([GENERATED_URL]);
+    expect(notes.join("\n")).not.toContain("lighthouse");
+    const post = visible.find((message) => message.id === "generated");
+    if (!post) throw new Error("Missing command reply");
+    expect((await collectImageUrlsFromMessage(post))[0].url).toBe(GENERATED_URL);
+  });
+
+  it("recovers an older reply target without copying the prompt", async () => {
+    const { images, notes, personaWords, messageIdMap } = await readHistory(outsideReply());
+    expect(images).toEqual([GENERATED_URL]);
+    expect(messageIdMap.getImages("generated")).toEqual(images);
+    expect([...notes, personaWords].join("\n")).not.toContain("lighthouse");
+  });
+
+  it.each([
+    "full privacy",
+    "blacklist",
+    "persona block",
+  ])("filters the invoker on direct and quoted results: %s", async (rule) => {
+    if (rule === "full privacy") {
+      spyOn(userCache, "getCachedPrivacyLevel").mockImplementation(async (id) =>
+        id === INVOKER.id ? PrivacyLevel.FULL : PrivacyLevel.MINIMAL,
+      );
+    } else if (rule === "blacklist") {
+      spyOn(userCache, "getCachedBlacklistStatus").mockImplementation(async (_, id) => id === INVOKER.id);
+    } else {
+      spyOn(blockCache, "getCachedActiveBlocksForPersona").mockResolvedValue([
+        {
+          server_id: 1,
+          persona_id: 1,
+          user_disc_id: INVOKER.id,
+          block_type: "block",
+          reason: "fixture",
+          expires_at: new Date(Date.now() + 60000),
+        },
+      ]);
+    }
+    for (const post of [manualPost(), outsideReply()]) {
+      const { images, notes, personaWords, messageIdMap } = await readHistory(post);
+      expect(images).toEqual([]);
+      expect(messageIdMap.getImages("generated")).toBeUndefined();
+      expect([...notes, personaWords].join("\n")).not.toContain("lighthouse");
+    }
+  });
+
+  it("counts manual results against the same image budget as member uploads", async () => {
+    const earlier = Array.from({ length: MEDIA_IMAGE_MESSAGE_LIMIT }, (_, i) => ({
+      id: `upload-${i}`,
+      author: USER,
+      attachments: attachment(`upload-${i}.png`, "image/png"),
+    }));
+    const { images } = await readHistory(manualPost(), { earlier });
+    expect(images).toHaveLength(MEDIA_IMAGE_MESSAGE_LIMIT);
+    expect(images).toContain(GENERATED_URL);
+    expect(images).not.toContain(`${CDN}upload-0.png`);
+  });
+
   it("applies the server's word filter to the stored prompt", async () => {
-    const { notes } = await readHistory(imagePost(), true);
+    const { notes } = await readHistory(imagePost(), { sanitizeEnabled: true });
 
     expect(notes.join("\n")).toContain("lighthouse");
     expect(notes.join("\n")).not.toContain("damn");

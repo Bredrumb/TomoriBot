@@ -39,6 +39,9 @@ describe("/learn history learner", () => {
       { id: "captioned", attachments: audio, content: "already shown" },
       {
         id: "image",
+        type: MessageType.ChatInputCommand,
+        interactionMetadata: { user: { id: "member" } },
+        embeds: [{ title: localizedCopy("en-US", "commands.novelai.generate.image.success_title") }],
         attachments: new Map([["file", { name: "image.png", contentType: "image/png" }]]),
         author: client.user,
       },
@@ -129,6 +132,7 @@ describe("/learn history learner", () => {
       expect(result?.firstMessage.id).toBe("private");
       expect(result?.lastMessage.id).toBe("banned-proxy");
       expect(media.mock.calls[0]?.[0]).not.toContain("private");
+      expect(media.mock.calls[0]?.[0]).toContain("image");
       const text = result?.formattedResult.text ?? "";
       for (const value of ["Iris: member post", "stored speech", "user speech", "a silver tree", "forwarded post"]) {
         expect(text).toContain(value);
