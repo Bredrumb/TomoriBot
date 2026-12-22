@@ -17,11 +17,10 @@ import {
 } from "@/utils/chat/triggerProcessor";
 import {
   cancelNaturalStopTurn,
+  checkChannelLockForAdmission,
   enqueueBusyChannelMessage,
   getOrCreateChannelLockEntry,
-  hasPendingChannelWork,
   queueFollowUpForLockedTurn,
-  releaseStaleChannelLockIfExpired,
 } from "@/utils/chat/channelQueue";
 import {
   canAdvanceAutochatCounter,
@@ -35,7 +34,6 @@ import {
 import { shouldBotReply } from "@/utils/chat/replyDecision";
 import { applyWelcomeHandoff } from "@/utils/chat/welcomeHandoff";
 import { shouldSurfaceChatUserErrors } from "@/utils/chat/errorVisibility";
-import { StreamOrchestrator } from "@/utils/discord/streamOrchestrator";
 import type { ChatIncoming, NonRunnableChatAdmission } from "@/utils/chat/types";
 import type { MessageProxyMessageRecord } from "@/utils/messageProxy/proxyExpectation";
 import { normalizeTriggerWord } from "@/utils/text/triggerWords";
@@ -222,17 +220,6 @@ async function evaluateLockedChannelAdmission(
 
   const channelId = message.channel.id;
   const lockEntry = getOrCreateChannelLockEntry(channelId, channelScope.serverDiscId);
-  if (incoming.manualStreamingContextOverrides?.spokenTurn?.unprompted && hasPendingChannelWork(lockEntry)) {
-    return { incoming, disposition: "ignore", locale: "en-US", reason: "locked_unprompted_spoken_turn" };
-  }
-  if (incoming.fastRegeneration && hasPendingChannelWork(lockEntry)) {
-    return { incoming, disposition: "ignore", locale: "en-US", reason: "locked_fast_regeneration" };
-  }
-  releaseStaleChannelLockIfExpired(channelId, lockEntry);
-  if (!lockEntry.isLocked) {
-    return null;
-  }
-
   const ignored = (reason: string): NonRunnableChatAdmission => ({
     incoming,
     disposition: "ignore",
@@ -240,14 +227,9 @@ async function evaluateLockedChannelAdmission(
     reason,
   });
 
-  // A queued nudge would speak after the turn that made the channel busy, so it is dropped instead.
-  if (incoming.naturalNudge) {
-    return ignored("locked_natural_nudge");
-  }
-
-  if (StreamOrchestrator.hasStopRequest(channelId) && !StreamOrchestrator.isFollowUpRequest(channelId)) {
-    return ignored("locked_stop_requested");
-  }
+  const rejection = checkChannelLockForAdmission(channelId, lockEntry, incoming);
+  if (rejection) return ignored(rejection);
+  if (!lockEntry.isLocked) return null;
 
   const textQuotaTriggerKey = incoming.textQuotaTriggerKey ?? message.id;
   const textQuotaUserDiscId = incoming.textQuotaUserDiscId ?? cooldownUserDiscId;
@@ -378,6 +360,7 @@ async function evaluateLockedChannelAdmission(
     }
   }
 
+  if (!lockEntry.isLocked) return null;
   if (!applyWelcomeHandoff(incoming, userDiscId)) {
     return ignored("answered_by_welcome");
   }
@@ -421,6 +404,7 @@ async function evaluateLockedChannelAdmission(
       onQueueDiscard: incoming.onQueueDiscard,
       sceneTurn: incoming.sceneTurn,
       nudgeSceneCatcherPersonaId: incoming.nudgeSceneCatcherPersonaId,
+      autochatCounterSnapshot: incoming.autochatCounterSnapshot,
       manualStreamingContextOverrides: incoming.manualStreamingContextOverrides
         ? {
             ...(incoming.manualStreamingContextOverrides.disableCrossChannelMessage

@@ -109,6 +109,7 @@ export function normalizeChatInvocation(input: TomoriChatInput): ChatIncoming {
     suppressSelfReply: input.suppressSelfReply,
     restartsPersonaChain: input.restartsPersonaChain,
     fastRegeneration: input.fastRegeneration,
+    autochatCounterSnapshot: input.autochatCounterSnapshot,
     carriedExpressionDelivery: input.carriedExpressionDelivery,
     onGenerationResult: input.onGenerationResult,
     onQueueDiscard: input.onQueueDiscard,

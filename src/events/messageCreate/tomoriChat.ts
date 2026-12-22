@@ -19,7 +19,12 @@ import {
 } from "@/utils/chat/diagnosticTimeline";
 import { createChatLatencyInvocation, measureChatTurnStage, runWithChatTurnLatency } from "@/utils/chat/turnLatency";
 import { runGenerationTurn } from "@/utils/chat/generationTurn";
-import type { ChatAdmissionDisposition, ChatIncoming, TomoriChatInput } from "@/utils/chat/types";
+import type {
+  ChatAdmissionDisposition,
+  ChatIncoming,
+  NonRunnableChatAdmission,
+  TomoriChatInput,
+} from "@/utils/chat/types";
 import { installUserImpersonationCompletion } from "@/utils/chat/userImpersonationCompletion";
 import { enrichErrorContext, runWithErrorContext } from "@/utils/misc/errorContextStore";
 import {
@@ -104,7 +109,7 @@ async function runAdmittedChatTurn(
   recordChatDiagnostic({ kind: "admission", disposition: admission.disposition });
 
   const isNudgeTurn = Boolean(incoming.naturalNudge);
-  if (admission.disposition !== "run") {
+  const finishWithoutTurn = async (admission: NonRunnableChatAdmission) => {
     // The queue only advances when a lock is released, so a rejected nudge turn would strand the rest.
     if (isNudgeTurn) clearQueuedNudgeWork(incoming.message.channelId);
     await handleChatDisposition(admission);
@@ -115,7 +120,8 @@ async function runAdmittedChatTurn(
     }
     recordChatDiagnostic({ kind: "invocation_finished", disposition: admission.disposition });
     return admission.disposition;
-  }
+  };
+  if (admission.disposition !== "run") return finishWithoutTurn(admission);
 
   // Admission is where the Discord snowflakes become database rows, so upgrade the ambient
   // identity here: everything downstream (providers, tools, humanizer) logs with real IDs.
@@ -280,12 +286,14 @@ async function runAdmittedChatTurn(
           naturalNudge: queued.naturalNudge,
           conditioningInteraction: queued.conditioningInteraction,
           nudgeSceneCatcherPersonaId: queued.nudgeSceneCatcherPersonaId,
+          autochatCounterSnapshot: queued.autochatCounterSnapshot,
           onGenerationResult: queued.onGenerationResult,
           onQueueDiscard: queued.onQueueDiscard,
         }).then(() => {}),
     },
   );
 
+  if (replyControls && "disposition" in replyControls) return finishWithoutTurn(replyControls);
   await replyControls?.publication;
   recordChatDiagnostic({ kind: "invocation_finished", disposition: "run" });
   return "run";

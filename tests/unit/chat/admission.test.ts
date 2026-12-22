@@ -1,6 +1,8 @@
 import { stubAllShardOwnership } from "../../helpers/shardOwnership";
 stubAllShardOwnership();
 import { afterEach, beforeEach, afterAll, describe, expect, it, mock, spyOn } from "bun:test";
+import { tomoriChat } from "@/events/messageCreate/tomoriChat";
+import * as guards from "@/utils/chat/admissionGuards";
 import * as shutdownState from "@/utils/misc/shutdownState";
 import type { EmbedBuilder, Message } from "discord.js";
 import { ChannelType, DMChannel, Locale } from "discord.js";
@@ -30,7 +32,7 @@ import {
   setActiveChannelTurnState,
   type QueuedMessage,
 } from "@/utils/chat/channelQueue";
-import { planChatTurns } from "@/utils/chat/turnPlanner";
+import * as planner from "@/utils/chat/turnPlanner";
 import { personaRepository } from "@/utils/db/repositories";
 import { messageProxyRepository } from "@/utils/db/repositories/MessageProxyRepository";
 import { messageProxyInstanceRepository } from "@/utils/db/repositories/MessageProxyInstanceRepository";
@@ -195,7 +197,7 @@ describe("pre-setup chat notices", () => {
           failures.check(label, () => expect(admission).toMatchObject({ disposition: "run" }));
           continue;
         }
-        const plan = await planChatTurns({
+        const plan = await planner.planChatTurns({
           admission,
           channelId,
           lockedAt: Date.now(),
@@ -1092,7 +1094,7 @@ describe("evaluateChatAdmission verified proxy follow-ups", () => {
   });
 });
 
-describe("evaluateChatAdmission natural stop", () => {
+describe("channel turn ownership", () => {
   const channelId = "natural-stop-channel";
   const guildId = "300000000000000071";
   const speakerId = "100000000000000071";
@@ -1208,6 +1210,92 @@ describe("evaluateChatAdmission natural stop", () => {
   function reasonOf(admission: Awaited<ReturnType<typeof evaluateChatAdmission>>) {
     return admission.disposition === "run" ? "run" : admission.reason;
   }
+
+  it("queues simultaneous admissions without replacing the active turn and replays them once in order", async () => {
+    personas = [createPersona()];
+    const release = Promise.withResolvers<void>();
+    const planned: [string, boolean, string | undefined][] = [];
+    spies.push(
+      spyOn(planner, "planChatTurns").mockImplementation(async (lockedTurn) => {
+        const { message, isFromQueue } = lockedTurn.admission.incoming;
+        planned.push([message.id, isFromQueue, lockedTurn.admission.userDiscId]);
+        await release.promise;
+        return { lockedTurn, turns: [] };
+      }),
+    );
+    const ids = ["first", "second", "third"];
+    const replayed = Promise.withResolvers<void>();
+    const completed: string[] = [];
+    const discarded = mock(() => {});
+    const requests = ids.map((id) => {
+      const message = channelMessage({ id, authorId: speakerId, content: "Hi Mirri" });
+      return tomoriChat({
+        client: message.client,
+        message,
+        isFromQueue: false,
+        isManuallyTriggered: true,
+        restartsPersonaChain: true,
+        manualTriggerInvoker: { userDiscId: otherMemberId, username: "Juno" },
+        onGenerationResult: () => {
+          completed.push(id);
+          if (id === ids.at(-1)) replayed.resolve();
+        },
+        onQueueDiscard: discarded,
+      });
+    });
+
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    const entry = channelLocks.get(channelId);
+    const active = entry?.currentMessageId;
+    const pending = entry?.messageQueue.map(({ message, textQuotaUserDiscId }) => [message.id, textQuotaUserDiscId]);
+    release.resolve();
+    const dispositions = await Promise.all(requests);
+
+    expect(active).toBe("first");
+    expect(pending).toEqual(ids.slice(1).map((id) => [id, otherMemberId]));
+    expect(dispositions).toEqual(["run", "queued", "queued"]);
+    await replayed.promise;
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    expect(entry?.isLocked).toBe(false);
+    expect(planned).toEqual(ids.map((id) => [id, id !== "first", otherMemberId]));
+    expect(completed).toEqual(ids);
+    expect(discarded).not.toHaveBeenCalled();
+  });
+
+  it("runs a contender when the owner finishes during the busy channel checks", async () => {
+    personas = [createPersona()];
+    const lockEntry = getOrCreateChannelLockEntry(channelId, guildId);
+    acquireChannelLockForTurn(lockEntry, {
+      messageId: "active-turn",
+      userDiscId: speakerId,
+      isPersonaJob: false,
+      isCommandTriggered: false,
+    });
+    spies.push(
+      spyOn(guards, "evaluateChatAccess").mockResolvedValue({
+        whitelistStatus: null,
+        personalSpotlightStatus: null,
+        allowedPersonaIds: null,
+        blockedPersonaIds: new Set(),
+        rejectedByWhitelist: false,
+      }),
+      spyOn(guards, "rejectOnMessageTriggerCooldown").mockImplementation(async () => {
+        releaseChannelLockAndReplayQueue({
+          channelId,
+          lockEntry,
+          completedMessageId: "active-turn",
+          processQueuedMessage: async () => {},
+        });
+        return false;
+      }),
+    );
+    const message = channelMessage({ id: "next-turn", authorId: otherMemberId, content: "Hi Mirri" });
+    const admission = await evaluateChatAdmission(
+      normalizeChatInvocation({ client: message.client, message, isFromQueue: false, isManuallyTriggered: true }),
+    );
+    expect(admission.disposition).toBe("run");
+    expect(lockEntry.messageQueue).toHaveLength(0);
+  });
 
   it("kills the speaker's turn on a standalone stop phrase, clears the queue, and replays nothing", async () => {
     personas = [

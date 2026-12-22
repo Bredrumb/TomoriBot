@@ -148,6 +148,7 @@ export interface TomoriChatInput {
   // A member asked for this turn, so it starts a fresh persona chain when it runs instead of obeying the cascade limit.
   restartsPersonaChain?: boolean;
   fastRegeneration?: FastRegenerationRequest;
+  autochatCounterSnapshot?: ChatIncoming["autochatCounterSnapshot"];
   carriedExpressionDelivery?: CarriedExpressionDelivery;
   onGenerationResult?: ChatGenerationResultHandler;
   onQueueDiscard?: QueuedMessageDiscardHandler;
