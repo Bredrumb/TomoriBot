@@ -380,12 +380,16 @@ class GuildMcpManager {
       return this.processDefaultResult(functionName, mcpResult, conn.name, executionStartTime, context);
     } catch (error) {
       const executionTime = Date.now() - executionStartTime;
-      log.error(`[GuildMcpManager] Guild MCP execution failed: ${functionName}`, error);
-
+      log.error(`[GuildMcpManager] Guild MCP execution failed: ${functionName}`, error, {
+        errorType: "GuildMcpExecutionError",
+        serverId,
+        metadata: { functionName },
+      });
+      const message = localizer(context?.locale ?? "en-US", "tools.mcp.execution_failed");
       return {
         success: false,
-        message: error instanceof Error ? error.message : "Guild MCP execution failed",
-        error: error instanceof Error ? error.message : String(error),
+        message,
+        error: message,
         data: {
           source: "mcp",
           functionName,

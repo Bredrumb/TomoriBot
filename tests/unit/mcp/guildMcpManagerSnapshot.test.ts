@@ -8,6 +8,8 @@ import { log } from "@/utils/misc/logger";
 import { createGuildMcpFetch } from "@/utils/mcp/guildMcpFetch";
 import * as remotePolicy from "@/utils/security/remoteUrlSecurity";
 import { ResponseSizeError } from "@/utils/security/boundedResponse";
+import { initializeLocalizer } from "@/utils/text/localizer";
+import { localizedCopy } from "../../helpers/localeCases";
 import { stubGlobalFetch } from "../../helpers/fetchStub";
 
 interface TestableGuildMcpManager {
@@ -291,7 +293,7 @@ function config(id: number, name: string): GuildMcpServerRow {
   };
 }
 
-function sessionFixture(withSession = true) {
+function sessionFixture(withSession = true, invalidOutput = false) {
   const manager = getGuildMcpManager();
   const row = { ...config(930, "session-recovery"), url: "https://mcp.example.org/mcp" };
   const validation = spyOn(remotePolicy, "validateRemoteUrl").mockResolvedValue({
@@ -335,13 +337,21 @@ function sessionFixture(withSession = true) {
         { headers: withSession ? { "mcp-session-id": `session-${initializes}` } : {} },
       );
     }
+    const tool = {
+      name: "check_slop",
+      inputSchema: { type: "object" },
+      ...(invalidOutput && { outputSchema: { type: "object", additionalProperties: false } }),
+    };
     return Response.json({
       jsonrpc: "2.0",
       id: rpc.id,
       result:
         rpc.method === "tools/list"
-          ? { tools: [{ name: "check_slop", inputSchema: { type: "object" } }] }
-          : { content: [{ type: "text", text: "accepted" }] },
+          ? { tools: [tool] }
+          : {
+              content: [{ type: "text", text: "accepted" }],
+              ...(invalidOutput && { structuredContent: { extra: "private" } }),
+            },
     });
   });
   return {
@@ -357,6 +367,24 @@ function sessionFixture(withSession = true) {
     },
   };
 }
+
+it("keeps MCP output validation errors out of tool results without replaying the request", async () => {
+  await initializeLocalizer();
+  const fixture = sessionFixture(true, true);
+  try {
+    const result = await fixture.manager.executeGuildMCPFunction(fixture.row.server_id, "check_slop", {});
+    const failure = localizedCopy("en-US", "tools.mcp.execution_failed");
+    expect(result).toMatchObject({ success: false, message: failure, error: failure, data: { status: "failed" } });
+    expect(fixture.requests.filter(({ method }) => method === "tools/call")).toHaveLength(1);
+    expect(log.error).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ code: -32602 }),
+      expect.objectContaining({ serverId: fixture.row.server_id }),
+    );
+  } finally {
+    await fixture.restore();
+  }
+});
 
 describe("guild MCP session recovery", () => {
   it.each([
