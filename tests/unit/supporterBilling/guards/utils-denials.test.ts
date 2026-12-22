@@ -331,9 +331,6 @@ describe("supporter denial rendering guards", () => {
 
     const result = await resolveTextCredentialPolicy({
       tomoriState: createPersona(),
-      isSelfMessage: false,
-      isPersonaJob: false,
-      isManuallyTriggered: true,
       isUserImpersonation: false,
       borrowsTriggerMessage: false,
       userRow: createUserRow({ user_id: 42, user_disc_id: "user-42" }),

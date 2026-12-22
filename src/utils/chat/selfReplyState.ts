@@ -27,14 +27,19 @@ export function getSelfReplyChainState(channelId: string): SelfReplyChainState {
   return fresh;
 }
 
+export function resetSelfReplyChainBudget(channelId: string): void {
+  const state = getSelfReplyChainState(channelId);
+  state.triggerCount = 0;
+  state.lastWasSelf = false;
+  state.lastRespondedPersonaId = null;
+}
+
 export function updateSelfReplyChainState(channelId: string, isSelfMessage: boolean): SelfReplyChainState {
   const state = getSelfReplyChainState(channelId);
   state.updatedAt = Date.now();
 
   if (!isSelfMessage) {
-    state.triggerCount = 0;
-    state.lastWasSelf = false;
-    state.lastRespondedPersonaId = null;
+    resetSelfReplyChainBudget(channelId);
     state.originUserDiscId = null;
     return state;
   }

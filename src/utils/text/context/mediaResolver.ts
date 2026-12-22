@@ -24,7 +24,7 @@ export async function resolveMediaForModel(
   let stickerReminder: string | undefined;
   let imageGuidance: string | undefined;
 
-  for (const { mediaDescriptors = [], linkedStickerNames = [], ...item } of contextItems) {
+  for (const { mediaDescriptors = [], linkedStickerNames = [], mediaDetails, ...item } of contextItems) {
     const original: PromptLayoutItem = { ...item, parts: item.parts.map((part) => ({ ...part })) };
     const hasStickers = linkedStickerNames.length > 0 || mediaDescriptors.some((media) => media.stickerName);
     if (hasStickers) stickerReminder ??= await tools.expand(STICKER_REMINDER);
@@ -72,6 +72,7 @@ export async function resolveMediaForModel(
     if (visible.length < mediaDescriptors.length) {
       sentences.push("You can still use media IDs with tools that accept media references.");
     }
+    if (mediaDetails) sentences.push(mediaDetails);
 
     const mediaParts = materializeMedia(visible, indexed);
     const parts: ContextPart[] = [{ type: "text", text: `[System: ${sentences.join(" ")}]` }, ...mediaParts];

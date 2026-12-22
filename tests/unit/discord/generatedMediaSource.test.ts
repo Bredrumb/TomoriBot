@@ -15,7 +15,7 @@ beforeAll(initializeLocalizer);
 afterEach(() => mock.restore());
 
 describe("generated media source captions", () => {
-  test("keeps detailed captions localized and readable in later model and completion history", () => {
+  test("moves detailed captions out of the persona's own text in every locale", () => {
     expectForEveryLocale((locale) => {
       const source = { provider: "openrouter", model: "fixture/model" };
       const payloads = [
@@ -38,8 +38,9 @@ describe("generated media source captions", () => {
           provider: "OpenRouter",
           model: "`fixture/model`",
         });
-        expect(result.content).toContain(sourceLine);
-        expect(result.completionContent).toContain(sourceLine);
+        expect(result.mediaDetails).toContain(sourceLine);
+        expect(result.content).toBe("");
+        expect(result.completionContent).toBe("");
         expect(result.processedSystemEmbed).toBe(false);
         const restored = processEmbedsFromMessage({
           embeds: [],
@@ -54,24 +55,18 @@ describe("generated media source captions", () => {
           selfDebugEnabled: false,
           tomoriNickname: "Mirri",
         });
-        expect(restored.content.match(/fixture\/model/g)).toHaveLength(1);
-        expect(restored.completionContent.match(/fixture\/model/g)).toHaveLength(1);
-        expect(restored.content).toBe(result.content);
-        expect(restored.completionContent).toBe(result.completionContent);
+        expect(restored.mediaDetails?.match(/fixture\/model/g)).toHaveLength(1);
+        expect(restored).toEqual(result);
         const footerLines = [
           localizedCopy(locale, "tools.image.generated_after_seconds_line", { seconds: "1.0" }),
           localizedCopy(locale, "commands.generate.image.prompt_attached_footer"),
           localizedCopy(locale, "tools.image.referenced_identities_line", { names: "Mirri, Juno" }),
         ];
         if (payload === payloads[0]) {
-          for (const line of footerLines) {
-            expect(restored.content).toContain(line);
-            expect(restored.completionContent).toContain(line);
-          }
+          for (const line of footerLines) expect(restored.mediaDetails).toContain(line);
         } else {
           const timingLine = localizedCopy(locale, "tools.video.generated_after_seconds_line", { seconds: "1.0" });
-          expect(restored.content).toContain(timingLine);
-          expect(restored.completionContent).toContain(timingLine);
+          expect(restored.mediaDetails).toContain(timingLine);
         }
       }
     });
@@ -83,13 +78,14 @@ describe("generated media source captions", () => {
         provider: "OpenRouter",
         model: "`fixture/model`",
       });
+      const storedLine = localizedCopy("en-US", "tools.media.generation_source_line", {
+        provider: "OpenRouter",
+        model: "`fixture/model`",
+      });
       const result = processEmbedsFromMessage({
         embeds: [],
         components: [],
-        minimalNoticeBody: localizedCopy("en-US", "tools.media.generation_source_line", {
-          provider: "OpenRouter",
-          model: "`fixture/model`",
-        }),
+        minimalNoticeBody: storedLine,
         content: sourceLine,
         completionContent: sourceLine,
         imageAttachments: [],
@@ -97,8 +93,9 @@ describe("generated media source captions", () => {
         selfDebugEnabled: false,
         tomoriNickname: "Mirri",
       });
-      expect(result.content).toBe(sourceLine);
-      expect(result.completionContent).toBe(sourceLine);
+      expect(result.mediaDetails).toBe(storedLine);
+      expect(result.content).toBe("");
+      expect(result.completionContent).toBe("");
       expect(result.processedSystemEmbed).toBe(false);
     });
   });
@@ -146,8 +143,9 @@ describe("generated media source captions", () => {
         selfDebugEnabled: false,
         tomoriNickname: "Mirri",
       });
-      expect(result.content).toContain(sourceLine);
-      expect(result.completionContent).toContain(sourceLine);
+      expect(result.mediaDetails).toContain(sourceLine);
+      expect(result.content).toBe("");
+      expect(result.completionContent).toBe("");
       expect(result.processedSystemEmbed).toBe(false);
     }
   });
@@ -172,6 +170,7 @@ describe("generated media source captions", () => {
       });
       expect(result.content).toBe("");
       expect(result.completionContent).toBe("");
+      expect(result.mediaDetails).toBeFalsy();
     }
   });
 });
@@ -184,7 +183,7 @@ describe("generated media prompts", () => {
     spyOn(minimalNoticeRefRepository, "resolveByMessageIds").mockResolvedValue(new Map([[row.message_disc_id, row]]));
   }
 
-  test("restores the full prompt whether or not the source line is visible, outside completion text", async () => {
+  test("restores the full prompt whether or not the source line is visible, outside the persona's own text", async () => {
     const prompt = `1girl, lighthouse, dusk, ${"detailed background, ".repeat(60)}`;
     stubStoredRow({
       ...unusedColumns,
@@ -213,8 +212,9 @@ describe("generated media prompts", () => {
         tomoriNickname: "Mirri",
       });
 
-      expect(result.content).toContain(prompt);
-      expect(result.completionContent).not.toContain("lighthouse");
+      expect(result.mediaDetails).toContain(prompt.trim());
+      expect(result.content).toBe("");
+      expect(result.completionContent).toBe("");
     }
   });
 
@@ -268,6 +268,7 @@ describe("generated media prompts", () => {
 
       expect(embedResult.content).toBe("");
       expect(embedResult.completionContent).toBe("");
+      expect(embedResult.mediaDetails).toBeFalsy();
       for (const chatMode of [false, true]) {
         const { hints, completions } = readVoiceMessage(chatMode, body?.spokenText);
         expect(hints).toHaveLength(1);

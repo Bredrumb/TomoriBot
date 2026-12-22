@@ -50,7 +50,7 @@ import {
 } from "@/utils/messageProxy/proxyExpectation";
 import {
   getSelfReplyChainOriginUser,
-  setSelfReplyChainOriginUser,
+  resetSelfReplyChainBudget,
   updateSelfReplyChainState,
 } from "@/utils/chat/selfReplyState";
 import type { ChatAdmission, ChatIncoming, NonRunnableChatAdmission, TomoriChatInput } from "@/utils/chat/types";
@@ -126,6 +126,8 @@ const BASE_TRIGGER_WORDS = process.env.BASE_TRIGGER_WORDS?.split(",").map((word)
   "ともり",
 ];
 const audioTranscriptionHandledMessages = new WeakSet<Message>();
+// A queued or retried persona post is admitted again, possibly after another member's turn took over the channel.
+const personaChainOrigins = new WeakMap<Message, string>();
 
 export async function evaluateChatAdmission(incoming: ChatIncoming): Promise<ChatAdmission> {
   if (isDraining()) {
@@ -228,7 +230,7 @@ export async function evaluateChatAdmission(incoming: ChatIncoming): Promise<Cha
   }
 
   if (isRealUserMessage && !incoming.isPersonaJob) {
-    updateSelfReplyChainState(channel.id, false);
+    resetSelfReplyChainBudget(channel.id);
     // Before every gate below, so a member the trigger checks would ignore still ends the scene.
     if (!incoming.isManuallyTriggered && !incoming.isFromQueue) {
       incoming.nudgeSceneCatcherPersonaId = interruptNudgeScene(channel.id);
@@ -268,7 +270,10 @@ export async function evaluateChatAdmission(incoming: ChatIncoming): Promise<Cha
   }
 
   const chainOriginUserDiscId =
-    !incoming.isManuallyTriggered && isLikelySelfMessage ? getSelfReplyChainOriginUser(channel.id) : null;
+    isLikelySelfMessage && incoming.isPersonaJob && !incoming.borrowsTriggerMessage
+      ? (personaChainOrigins.get(message) ?? getSelfReplyChainOriginUser(channel.id))
+      : null;
+  if (chainOriginUserDiscId) personaChainOrigins.set(message, chainOriginUserDiscId);
   if (!incoming.isManuallyTriggered && isLikelySelfMessage && !chainOriginUserDiscId) {
     // No person is behind this chain to credit, and late gateway echoes of nudge output also land here.
     return ignored("persona_chain_without_origin");
@@ -294,10 +299,6 @@ export async function evaluateChatAdmission(incoming: ChatIncoming): Promise<Cha
     authorFallbackDiscId;
   const matrixRelayUserId = isMatrixRelay ? extractBridgeUserId(message.author.username) : undefined;
   const cooldownUserDiscId = matrixRelayUserId ?? userDiscId;
-
-  if (incoming.isManuallyTriggered || !isLikelySelfMessage) {
-    setSelfReplyChainOriginUser(channel.id, userDiscId);
-  }
 
   if (!incoming.isManuallyTriggered && !incoming.reminderRecipientID && !incoming.reminderData?.self_reminder) {
     const userPrivacyLevel = await getCachedPrivacyLevel(userDiscId);

@@ -66,7 +66,7 @@ export async function buildConversationContext(
       tomoriNickname,
       selfDebugEnabled: false,
     });
-    const parts = [notice.content];
+    const parts = [notice.content, notice.mediaDetails && `[System: ${notice.mediaDetails}]`];
     const images: SimplifiedMessageForContext["imageAttachments"] = [];
     appendDirectMediaFromMessage({
       message: msg,

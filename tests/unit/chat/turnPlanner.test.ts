@@ -164,9 +164,6 @@ function policyParams() {
     channel: turn.admission.channel,
     locale: "en-US",
     isDMChannel: false,
-    isSelfMessage: false,
-    isPersonaJob: false,
-    isManuallyTriggered: false,
     isUserImpersonation: false,
     borrowsTriggerMessage: false,
     shouldSurfaceUserErrors: true,
@@ -186,22 +183,12 @@ describe("text credential admission", () => {
     }
   });
 
-  it("suppresses personal routing for self replies but keeps it for deliberate jobs", async () => {
-    for (const job of [false, true]) {
-      resolutions.push(resolved("server"));
-      expect(
-        await resolveTextCredentialPolicy({ ...policyParams(), isSelfMessage: true, isPersonaJob: job }),
-      ).toMatchObject({ personalRoutingUserId: job ? user.user_id : null });
-    }
-  });
-
   it("bills a borrowed trigger's owner, never the anchor message's author", async () => {
     for (const owner of [77, null]) {
       resolutions.push(resolved("server"));
       expect(
         await resolveTextCredentialPolicy({
           ...policyParams(),
-          isManuallyTriggered: true,
           borrowsTriggerMessage: true,
           borrowedTurnOwnerUserId: owner,
         }),
@@ -362,6 +349,30 @@ describe("per-persona planning", () => {
       expect(chain).toMatchObject({ triggerCount: 0, originUserDiscId: user.user_disc_id });
     } finally {
       chain.triggerCount = 0;
+      chain.originUserDiscId = null;
+    }
+  });
+
+  it.each([
+    ["goes to the member whose message starts a turn", {}, true, user.user_disc_id],
+    [
+      "goes to nobody when a turn borrows its trigger",
+      { borrowsTriggerMessage: true, isManuallyTriggered: true, selectedPersonaId: 2, textQuotaSource: "system" },
+      true,
+      null,
+    ],
+    ["stays with its starter when a message starts no turn", {}, false, "fixture-earlier-origin"],
+  ])("persona chain ownership %s", async (_case, input, startsTurn, owner) => {
+    const turn = lockedTurn();
+    Object.assign(turn.admission.incoming, input);
+    restores.push(spyOn(replyDecision, "shouldBotReply").mockReturnValue(startsTurn));
+    const chain = getSelfReplyChainState(turn.channelId);
+    chain.originUserDiscId = "fixture-earlier-origin";
+    try {
+      resolutions.push(resolved("server"), resolved("server"));
+      expect((await planChatTurns(turn)).turns.length > 0).toBe(startsTurn);
+      expect(chain).toMatchObject({ originUserDiscId: owner });
+    } finally {
       chain.originUserDiscId = null;
     }
   });

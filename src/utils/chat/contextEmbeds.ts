@@ -10,7 +10,7 @@ import { extractNoticeTextFromComponents, hasMediaGallery } from "@/utils/discor
 import { ColorCode, redactCredentialString } from "@/utils/misc/logger";
 import { classifyProtocolEmbed, isMinimalTitleKind, matchesProtocolTemplateKey } from "@/utils/discord/embedProtocol";
 import { escapeRegExp } from "@/utils/text/processors/regexUtils";
-import { truncateForSystemContext } from "@/utils/chat/contextDirectives";
+import { compactWhitespace, truncateForSystemContext } from "@/utils/chat/contextDirectives";
 import { stripLeadingEmoji } from "@/utils/discord/ui/statusTitle";
 
 const SELF_DEBUG_ERROR_EMBED_MAX_DESCRIPTION_LENGTH = 1200;
@@ -44,8 +44,9 @@ export function processEmbedsFromMessage(args: {
   isTomoriAuthoredMessage: boolean;
   selfDebugEnabled: boolean;
   tomoriNickname: string | null | undefined;
-}): { content: string; completionContent: string; processedSystemEmbed: boolean } {
+}): { content: string; completionContent: string; processedSystemEmbed: boolean; mediaDetails?: string } {
   let content = args.content;
+  let mediaDetails: string | undefined;
   const completionSegments = [args.completionContent ?? args.content];
   let processedSystemEmbed = false;
 
@@ -100,16 +101,26 @@ export function processEmbedsFromMessage(args: {
   // components separately.
   const notice = extractNoticeTextFromComponents(args.components);
   if (args.isTomoriAuthoredMessage && !notice?.title && (hasMediaGallery(args.components) || args.minimalNoticeBody)) {
-    const footer = notice?.footer ?? "";
-    const hasVisibleSource = [args.content, footer].some((text) =>
-      text.split("\n").some((line) => matchesProtocolTemplateKey("tools.media.generation_source_line", line.trim())),
+    const isSourceLine = (line: string) =>
+      matchesProtocolTemplateKey("tools.media.generation_source_line", line.trim());
+    const withoutSourceLine = (text: string) =>
+      text
+        .split("\n")
+        .filter((line) => !isSourceLine(line))
+        .join("\n");
+    const footerLines = notice?.footer?.split("\n") ?? [];
+    // Kept out of the persona's own text because models repeat the wording of their past turns.
+    content = withoutSourceLine(content);
+    completionSegments[0] = withoutSourceLine(completionSegments[0]);
+    mediaDetails = compactWhitespace(
+      [
+        ...footerLines,
+        ...(footerLines.some(isSourceLine) ? [] : [args.minimalNoticeBody]),
+        args.generationPrompt && `Generation prompt: ${args.generationPrompt}`,
+      ]
+        .filter(Boolean)
+        .join(" · "),
     );
-    const caption = [footer, ...(hasVisibleSource ? [] : [args.minimalNoticeBody])].filter(Boolean).join("\n");
-    const promptHint = args.generationPrompt
-      ? `[System: This was generated from the following prompt.]\n${args.generationPrompt}`
-      : "";
-    content = [content, caption, promptHint].filter(Boolean).join("\n");
-    completionSegments.push(caption);
   }
   if (notice?.title) {
     const noticeCheck = checkTargetEmbedTitle(notice.title);
@@ -125,7 +136,12 @@ export function processEmbedsFromMessage(args: {
     }
   }
 
-  return { content, completionContent: completionSegments.filter(Boolean).join("\n"), processedSystemEmbed };
+  return {
+    content,
+    completionContent: completionSegments.filter(Boolean).join("\n"),
+    processedSystemEmbed,
+    mediaDetails,
+  };
 }
 
 /** @public Used by promptInspection/assemble.ts on release. */

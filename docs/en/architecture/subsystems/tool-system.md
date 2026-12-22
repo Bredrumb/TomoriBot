@@ -103,16 +103,18 @@ model paired with its credentials when their turn's cached settings predate a mo
 
 Successful image and video generation tools return `data.provider` and `data.model` from the
 resolved generation route. Detailed media captions show the source; Minimal captions keep only
-their existing timing and reference details. Both modes store the provider and model in
+their existing timing and reference details. Both modes store the provider, model and full prompt in
 `minimal_notice_refs`, including plain attachment fallback deliveries, so history assembly can
-restore the source as persona text after a model switch or restart. These snapshots share the
-notice table's 30-day retention. History preserves visible caption text and restores the stored
-source only when the content and footer lack a source line in any authored locale. The record also
-holds the full prompt the media was generated from. History adds it as a system hint whether or not
-the source line is visible, and leaves it out of completion text. The `/generate image`,
-`/generate video`, and `/novelai generate image` commands record their replies the same way.
-Custom endpoints report their configured model name when present;
+restore them after a model switch or restart. These snapshots share the notice table's 30-day
+retention. The `/generate image`, `/generate video`, and `/novelai generate image` commands record
+their replies the same way. Custom endpoints report their configured model name when present;
 NovelAI inpainting reports the inpainting variant.
+
+History adds the caption, source and prompt to the `[System: ...]` note that introduces the image or
+video in a user turn. It uses the stored source only when the caption lacks a source line in any
+authored locale. The persona's own turn and completion text contain none of these, because a model
+that repeats the wording of its past turns would post the prompt in chat. Danbooru gallery captions
+follow the same rule.
 
 Execution dispatch enforces the following rules:
 
