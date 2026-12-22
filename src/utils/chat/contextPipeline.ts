@@ -192,6 +192,7 @@ export async function buildChatTurnContext(turn: ChatTurn): Promise<ChatTurnCont
     buildSimplifiedHistory(turn, messageIdMap, spokenTurn),
   );
 
+  streamingContext.speechToolState = { userId: turn.personalRoutingUserId ?? undefined };
   streamingContext.imageToolState = {
     userId: turn.personalRoutingUserId,
     hasImages: history.simplifiedMessages.some((message) =>
@@ -534,7 +535,8 @@ export async function buildChatTurnContext(turn: ChatTurn): Promise<ChatTurnCont
       triggererAddressTerm: turn.triggererAddressTerm,
       historyUserLabels: historyNaming?.userLabels,
       historyPersonaMentionLabels: historyNaming?.personaMentionLabels,
-      triggererUserId: turn.userRow.user_id,
+      // This id pays for memory search, so a borrowed trigger's author must not reach it.
+      triggererUserId: turn.personalRoutingUserId ?? undefined,
       emojiStrings: assets.emojiStrings,
       tomoriNickname: effectivePersona.persona_nickname,
       tomoriAttributes: effectivePersona.attribute_list,

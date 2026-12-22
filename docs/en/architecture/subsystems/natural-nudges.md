@@ -228,9 +228,11 @@ activity still controls dormancy.
   it also pauses the server's checks like an HTTP 429.
 - **The borrowed trigger lends no identity.** Phase C passes the channel's newest message to
   `tomoriChat` as its trigger, but its author is a bystander. `borrowsTriggerMessage` (shared with
-  reminders and random triggers) means the server text key only (a reminder bills its creator's
-  personal key instead), and no blacklist, role-whitelist, spotlight, or user-block gate from that
-  author (only the persona channel whitelist applies). A guild turn uses the guild locale and the
+  reminders and random triggers) means the server's keys pay for text, images, voice messages and
+  memory search (a reminder bills its creator's personal keys instead), and no blacklist,
+  role-whitelist, spotlight, or user-block gate from that author (only the persona channel whitelist
+  applies). Code that can spend a personal key reads the payer from `personalRoutingUserId`, because
+  `triggererUserId` still names that author for usage stats. A guild turn uses the guild locale and the
   server's Deliberate Tool Mode, ignoring that author's language and personal override. Their name
   still fills `{user}`, except in a Ping User nudge (below). Every borrowed turn skips the reunion
   note and presence write, and nudge turns also skip the "continue your last message" directive. Deliberate Tool Mode admits the idle nudge's tools from
@@ -295,8 +297,8 @@ target rather than quoting their name, so a crafted nickname or activity cannot 
 The Phase C turn carries `naturalNudge.targetUserDiscId`, which changes these things and nothing else:
 
 - **Naming.** `resolveNamingSubject` (`turnPlanner.ts`) fills `{user}` and the triggerer name from the
-  target's row, live name, and per-persona naming. Credentials, quotas, and stats stay with the
-  borrowed trigger's author.
+  target's row, live name, and per-persona naming. The server still pays, and usage stats stay with
+  the borrowed trigger's author.
 - **Short-term memory and tools.** The opener reads the target's short-term memory
   (`shortTermMemoryUserId`), and tool calls act for the target (`toolLoop.ts`), so a reminder or memory
   the opener creates defaults to them rather than to a bystander.

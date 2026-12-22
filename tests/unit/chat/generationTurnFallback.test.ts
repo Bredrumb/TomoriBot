@@ -2511,14 +2511,15 @@ describe("runGenerationTurn fallback behavior", () => {
     });
 
     it.each([
-      { triggererUserId: 4, offered: true },
-      { triggererUserId: 5, offered: false },
-    ])("offers a verbatim fallback the voice tool only for the member who owns the voice provider: %j", async ({
-      triggererUserId,
+      { payer: 4, offered: true },
+      { payer: null, offered: false },
+    ])("offers a verbatim fallback the voice tool only when the member who owns the voice provider pays: %j", async ({
+      payer,
       offered,
     }) => {
       const context = makeContext(makeLlm(1, "primary-model"), makeLlm(2, "unused-fallback"));
-      context.streamingContext.triggererUserId = triggererUserId;
+      context.streamingContext.triggererUserId = 4;
+      context.personalRoutingUserId = payer;
       context.currentPersona.speech_voice_design_prompt = "Low and calm";
       context.currentPersona.config.voice_message_enabled = true;
       context.currentPersona.config.video_model_id = 1;

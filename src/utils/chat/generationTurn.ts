@@ -406,7 +406,7 @@ async function runGenerationAttempts(
           ? (context.nativeContextItems ?? baseContextItems)
           : baseContextItems,
         isUserImpersonation: context.isUserImpersonation,
-        userId: context.streamingContext.triggererUserId,
+        userId: context.personalRoutingUserId ?? undefined,
         tomoriState: attempt.tomoriState,
         streamContext: context.streamingContext,
       });

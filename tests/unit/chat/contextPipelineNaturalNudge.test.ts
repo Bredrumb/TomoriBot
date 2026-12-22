@@ -22,6 +22,7 @@ import { initializeLocalizer } from "@/utils/text/localizer";
 import { localizedCopy } from "../../helpers/localeCases";
 
 const BOT_ID = "fixture-bot";
+const TRIGGER_AUTHOR_ID = 1;
 beforeAll(initializeLocalizer);
 
 async function buildTurnContext(
@@ -35,11 +36,13 @@ async function buildTurnContext(
     borrowsTriggerMessage?: boolean;
     nativeContext?: boolean;
     agenda?: string;
+    personalRoutingUserId?: number | null;
   } = {},
 ): Promise<{
   context: ChatTurnContext;
   reunionCalls: number;
   interactionEvent?: StructuredContextItem;
+  memorySearchUserId?: number;
 }> {
   const persona = createPersona({
     persona_nickname: "Tomori",
@@ -127,7 +130,8 @@ async function buildTurnContext(
     tomoriState: persona,
     mainPersona: persona,
     allPersonas: [persona],
-    userRow: createUserRow({ personal_deliberate_tool_mode: "follow" }),
+    userRow: createUserRow({ user_id: TRIGGER_AUTHOR_ID, personal_deliberate_tool_mode: "follow" }),
+    personalRoutingUserId: options.personalRoutingUserId ?? null,
     userDiscId: BOT_ID,
     serverDiscId: "fixture-guild",
     isDMChannel: false,
@@ -139,6 +143,7 @@ async function buildTurnContext(
       admission: { incoming, client, message: trigger, channel, locale: "en-US" },
     },
   } as unknown as ChatTurn;
+  let memorySearchUserId: number | undefined;
   const spies = [
     spyOn(ToolRegistry, "getAvailableToolsWithMCP").mockImplementation(async (provider, state) => {
       const tools = getAvailableToolsForContext([new ConditioningInteractionTool()], provider, state);
@@ -153,6 +158,7 @@ async function buildTurnContext(
       options.agenda ? new Map([["persona-last", options.agenda]]) : new Map(),
     ),
     spyOn(contextBuilder, "buildContext").mockImplementation(async (params) => {
+      memorySearchUserId = params.triggererUserId;
       const contextItems =
         options.conditioningInteraction || options.gestureHistory
           ? params.simplifiedMessageHistory
@@ -178,7 +184,8 @@ async function buildTurnContext(
   ];
   const reunion = spyOn(reunionPresence, "resolveReunionNote").mockResolvedValue({ note: null, presence: null });
   try {
-    return { context: await buildChatTurnContext(turn), reunionCalls: reunion.mock.calls.length, interactionEvent };
+    const context = await buildChatTurnContext(turn);
+    return { context, reunionCalls: reunion.mock.calls.length, interactionEvent, memorySearchUserId };
   } finally {
     for (const spy of [...spies, reunion]) spy.mockRestore();
   }
@@ -220,6 +227,17 @@ describe("Natural Nudges turn context", () => {
   it("skips the anchor author's reunion for every borrowed-trigger turn, such as a reminder", async () => {
     const reminder = await buildTurnContext(undefined, { borrowsTriggerMessage: true });
     expect(reminder.reunionCalls).toBe(0);
+  });
+
+  it("never spends the anchor author's voice or memory search key on a turn they did not ask for", async () => {
+    for (const payer of [TRIGGER_AUTHOR_ID, null]) {
+      const { context, memorySearchUserId } = await buildTurnContext(undefined, {
+        borrowsTriggerMessage: payer === null,
+        personalRoutingUserId: payer,
+      });
+      expect(context.streamingContext.speechToolState).toEqual({ userId: payer ?? undefined });
+      expect(memorySearchUserId).toBe(payer ?? undefined);
+    }
   });
 
   it("lets a Ping User nudge ping only its target, and leaves other nudges unrestricted", async () => {
