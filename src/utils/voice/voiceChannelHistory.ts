@@ -230,14 +230,16 @@ async function authorizeCallAudience(
 function collectMessageMedia(message: Message) {
   const images: SimplifiedMessageForContext["imageAttachments"] = [];
   const videos: SimplifiedMessageForContext["videoAttachments"] = [];
-  appendSupportedMediaFromMessage(message, images, videos);
+  const { imageCount } = appendSupportedMediaFromMessage(message, images, videos);
+  const hasCommandImage =
+    imageCount > 0 && message.author.id === message.client.user.id && !!message.interactionMetadata;
   appendComponentMediaFromMessage(message, images, videos);
   appendStickersFromMessage(message, images);
   appendYouTubeVideosFromContent(message.content, videos);
   for (const embed of message.embeds) {
     const preview = processLinkEmbed(embed);
     if (preview.imageInfo) images.push(preview.imageInfo);
-    if (preview.thumbnailInfo) images.push(preview.thumbnailInfo);
+    if (preview.thumbnailInfo && !hasCommandImage) images.push(preview.thumbnailInfo);
   }
   return { images, videos };
 }

@@ -66,7 +66,7 @@ async function compact(messages: CompactMessage[], includeImages = true, transcr
   return await buildConversationContext(channel, includeImages, bot.username, transcriptChatMode);
 }
 
-it("keeps speech, table text, forwards, notices and both generated captions without reattaching reply targets", async () => {
+it("keeps speech, table text, forwards, notices and generated captions without reattaching reply targets", async () => {
   const source = { provider: "google", model: "image-model" };
   const caption = buildGeneratedMediaSourceLine("en-US", source);
   const base = { ref_id: null, memory_content: null, memory_tags: null, reminder_purpose: null };
@@ -75,6 +75,7 @@ it("keeps speech, table text, forwards, notices and both generated captions with
     new Map<string, ResolvedMinimalNoticeRefRow>([
       ["minimal", { ...generation, message_disc_id: "minimal", generation_prompt: "copper dragon" }],
       ["verbose", { ...generation, message_disc_id: "verbose", generation_prompt: "silver fox" }],
+      ["manual", { ...generation, message_disc_id: "manual", generation_prompt: "golden owl" }],
       [
         "speech",
         {
@@ -96,6 +97,11 @@ it("keeps speech, table text, forwards, notices and both generated captions with
   const gallery = (url: string) => ({ type: ComponentType.MediaGallery, items: [{ media: { url } }] });
   const messages: CompactMessage[] = [
     { id: "minimal", file: "minimal.png", components: [gallery("attachment://minimal.png")] },
+    {
+      id: "manual",
+      file: "manual.png",
+      embeds: [{ title: localizedCopy("en-US", "commands.generate.image.success_title") }],
+    },
     {
       id: "reply",
       author: user,
@@ -143,6 +149,7 @@ it("keeps speech, table text, forwards, notices and both generated captions with
     for (const marker of [
       "copper dragon",
       "silver fox",
+      "golden owl",
       "persona speech",
       "cached audio",
       "| copper | silver |",
@@ -153,9 +160,9 @@ it("keeps speech, table text, forwards, notices and both generated captions with
       expect(conversationText).toContain(marker);
     }
     expect(conversationText).not.toContain("diagnostic text");
-    expect(conversationText.split(caption).length - 1).toBe(2);
+    expect(conversationText.split(caption).length - 1).toBe(3);
     expect(imageReferences.map((image) => image.url.split("/").pop())).toEqual(
-      includeImages ? ["minimal.png", "verbose.png"] : [],
+      includeImages ? ["minimal.png", "manual.png", "verbose.png"] : [],
     );
   }
 });

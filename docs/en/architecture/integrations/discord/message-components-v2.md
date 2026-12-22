@@ -66,6 +66,12 @@ Tool outputs for generated images (`buildGeneratedImageComponentsV2Payload` in `
 - **Webhook delivery:** Webhook executions in discord.js require `withComponents: true` when sending or editing Components V2 messages.
 - **Reverse discovery:** Re-reading images from message context (for vision analysis, image-to-image generation, or inpainting) cannot inspect top-level attachments alone because Discord leaves a file out of `attachments` when an embed or component references it. `collectImageUrlsFromMessage` in `src/utils/image/imageExtractor.ts` delegates to `appendComponentMediaFromMessage` in `src/utils/chat/contextMedia.ts` to extract media from `MediaGallery`, `Thumbnail`, and `File` components.
 
+Manual `/generate image` and `/novelai generate image` replies keep the generated file in
+`attachments` alongside the success embed. Setting the embed image to `attachment://<filename>`
+would hide the file from chat history, reply targets and `/compact`. Chat uses the message ID to
+look up the saved prompt and source for the user-role media note. The optional thumbnail shows
+the input reference, so voice channel reads skip it when the command reply has an image attachment.
+
 ## Source pointers
 
 - `src/utils/discord/ui/componentsV2Limits.ts`: Limit constants and `validateComponentsV2MessageLimits`.

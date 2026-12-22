@@ -502,8 +502,6 @@ export async function execute(
         },
       ]);
 
-    if (!spoiler) successEmbed.setImage(`attachment://${filename}`);
-
     if (characterReference?.url && !spoiler) {
       successEmbed.setThumbnail(characterReference.url);
     }

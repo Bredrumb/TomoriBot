@@ -10,9 +10,11 @@ import {
 } from "@discordjs/voice";
 import {
   ApplicationCommandOptionType,
+  type APIEmbed,
   Attachment,
   ActivityType,
   GatewayIntentBits,
+  InteractionType,
   ChannelType,
   Client,
   Collection,
@@ -2445,6 +2447,8 @@ async function textInCallFixture({
     content = "Mirri, look at this cat",
     reference,
     media = [],
+    embeds = [],
+    invoker,
     mention = false,
   }: {
     channel?: TextChannel | VoiceChannel | DMChannel;
@@ -2452,6 +2456,8 @@ async function textInCallFixture({
     content?: string;
     reference?: Message;
     media?: { id: string; filename: string; content_type: string; url: string }[];
+    embeds?: APIEmbed[];
+    invoker?: typeof speaker.user;
     mention?: boolean;
   } = {}) {
     const message: Message = Reflect.construct(Message, [
@@ -2460,11 +2466,17 @@ async function textInCallFixture({
         id: String(nextId++),
         channel_id: channel.id,
         guild_id: "guild" in channel ? room.guild.id : undefined,
-        type: reference ? MessageType.Reply : MessageType.Default,
+        type: invoker ? MessageType.ChatInputCommand : reference ? MessageType.Reply : MessageType.Default,
+        interaction_metadata: invoker && {
+          id: String(nextId++),
+          type: InteractionType.ModalSubmit,
+          user: invoker.toJSON(),
+          authorizing_integration_owners: { "0": room.guild.id },
+        },
         content,
-        author: author.toJSON(),
+        author: invoker ? { id: client.user?.id, username: "Mirri", bot: true } : author.toJSON(),
         attachments: media.map((entry) => ({ ...entry, proxy_url: entry.url, size: 1024 })),
-        embeds: [],
+        embeds,
         components: [],
         mentions: mention ? [{ id: client.user?.id, username: "Mirri", bot: true }] : [],
         mention_roles: [],
@@ -2945,7 +2957,15 @@ test.each([
     permissionOverwrites: { cache: new Collection() },
   });
   const content = "I posted this photo and video.";
-  f.text({ content, media: [pointedImage, pointedVideo] });
+  const preview = "https://example.org/preview.png";
+  const reference = "https://example.org/reference.png";
+  f.text({ content, media: [pointedVideo], embeds: [{ url: preview, thumbnail: { url: preview } }] });
+  f.text({
+    invoker: speaker.user,
+    content: "",
+    media: [pointedImage],
+    embeds: [{ title: "Cat portrait", thumbnail: { url: reference } }],
+  });
   const spokenReply = "That's a very cozy cat.";
   stream
     .mockResolvedValueOnce({
@@ -3007,6 +3027,8 @@ test.each([
   expect(stream.mock.calls[1]?.[2].llm).toMatchObject({ sees_images: true, sees_videos: true });
   const followUp = stream.mock.calls[1]?.[4].flatMap((item) => item.parts);
   expect(followUp).toContainEqual(expect.objectContaining({ type: "image", uri: pointedImage.url }));
+  expect(followUp).toContainEqual(expect.objectContaining({ type: "image", uri: preview }));
+  expect(followUp).not.toContainEqual(expect.objectContaining({ type: "image", uri: reference }));
   expect(followUp).toContainEqual(expect.objectContaining({ type: "video", uri: pointedVideo.url }));
   expect(JSON.stringify(followUp)).toContain(content);
   expect(session.history.find((entry) => entry.authorType === "persona")?.content).toBe(
@@ -3019,7 +3041,7 @@ test.each([
   const report = send.mock.calls.flatMap(([payload]) => payload.files ?? []).at(-1);
   const markdown = (report as { attachment?: Buffer } | undefined)?.attachment?.toString();
   expect(markdown).toContain(
-    localizedCopy("en-US", "commands.voice.diagnostics.channel_looks", { looks: 1, images: 1, videos: 1 }),
+    localizedCopy("en-US", "commands.voice.diagnostics.channel_looks", { looks: 1, images: 2, videos: 1 }),
   );
   expect(markdown).not.toContain(content);
 });
