@@ -25,6 +25,11 @@ import {
 } from "@/utils/db/repositories/SpeechRepository";
 import { log } from "@/utils/misc/logger";
 import { buildCustomProviderName } from "@/utils/provider/customProviderUtils";
+import {
+  isIrodoriV5Endpoint,
+  readSpeechEndpointSettings,
+  type SpeechScriptMarkup,
+} from "@/utils/provider/customSpeechEndpointSettings";
 import { decryptApiKey } from "@/utils/security/crypto";
 import { storedCredentialUsageContext } from "@/utils/security/apiKeyRetention";
 import type { GenerationModelSelection } from "@/types/provider/generationModels";
@@ -76,14 +81,20 @@ export function speechTargetSource(target: SpeechTargetResult | null | undefined
   return target?.kind === "hosted-model" ? target.model : (target?.endpoint ?? null);
 }
 
-export function speechModelScriptMarkup(model: SpeechModelRow): "plain" | "bracket-tags" {
+export function speechModelScriptMarkup(model: SpeechModelRow): SpeechScriptMarkup {
   if (model.provider === "elevenlabs") return elevenLabsScriptMarkup(model.codename);
   const spec = resolveOpenRouterSpeechSpec(model);
   return spec?.shape === "clone" ? spec.scriptMarkup : "plain";
 }
 
-export function hostedSpeechScriptMarkup(target: HostedSpeechTarget): "plain" | "bracket-tags" {
+export function hostedSpeechScriptMarkup(target: HostedSpeechTarget): SpeechScriptMarkup {
   return speechModelScriptMarkup(target.model);
+}
+
+export function speechScriptVariant(target: SpeechTargetResult): SpeechScriptMarkup | "breeze" | "irodori" {
+  if (target.kind === "hosted-model") return hostedSpeechScriptMarkup(target);
+  if (target.endpoint.api_style === "breeze-tts-2") return "breeze";
+  return isIrodoriV5Endpoint(target.endpoint) ? "irodori" : readSpeechEndpointSettings(target.endpoint).scriptMarkup;
 }
 
 export function speechTargetFingerprint(target: SpeechTargetResult | null | undefined): string {

@@ -1,10 +1,10 @@
 import type { CustomEndpointApiStyle, CustomEndpointRow } from "@/types/db/schema";
 
 export const SPEECH_VOICE_MODES = ["clone", "voice-design", "auto"] as const;
-export const SPEECH_SCRIPT_MARKUPS = ["plain", "bracket-tags", "irodori-v5", "emoji"] as const;
+export const SPEECH_SCRIPT_MARKUPS = ["plain", "bracket-tags", "paired-tags", "emoji"] as const;
 
 type SpeechVoiceMode = (typeof SPEECH_VOICE_MODES)[number];
-type SpeechScriptMarkup = (typeof SPEECH_SCRIPT_MARKUPS)[number];
+export type SpeechScriptMarkup = (typeof SPEECH_SCRIPT_MARKUPS)[number];
 
 export interface SpeechEndpointSettings {
   voiceMode: SpeechVoiceMode;
@@ -50,6 +50,17 @@ export function readSpeechEndpointSettings(
     scriptMarkup: readScriptMarkup(extraConfig.script_markup, DEFAULT_SPEECH_ENDPOINT_SETTINGS.scriptMarkup),
     supportsInstruct: deriveSupportsInstruct(voiceMode, extraConfig.supports_instruct === true),
   };
+}
+
+export function isIrodoriTtsEndpoint(endpoint: CustomEndpointRow): boolean {
+  if (endpoint.extra_config.irodori_v5 === true) return true;
+  return [endpoint.label, endpoint.model_name, endpoint.endpoint_url].some((value) =>
+    value?.toLowerCase().includes("irodori"),
+  );
+}
+
+export function isIrodoriV5Endpoint(endpoint: CustomEndpointRow): boolean {
+  return endpoint.extra_config.script_markup === "paired-tags" && isIrodoriTtsEndpoint(endpoint);
 }
 
 // VoiceDesign and Auto always send the voice prompt as an instruct field, so they imply instruct support regardless

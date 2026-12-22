@@ -545,9 +545,10 @@ diagnostics count attempts, refusal statuses, and media attached.
 ### Spoken reply playback
 
 The text-generation prompt places the spoken reply instructions before the last two speaker turns.
-The instructions describe the delivery cues supported by the selected voice. Irodori v5 accepts
-bracketed cues and paired tags. Playback closes and reopens active tags at clause boundaries.
-Call history stores the words heard on v5 and retains supported emoji or fixed bracket cues on other engines.
+The instructions describe the delivery cues supported by the selected voice. For models with
+`paired-tags`, including Fish S3 Pro and Irodori v5, playback closes and reopens active tags
+at clause boundaries. Call history keeps only the spoken words for these models and retains
+supported emoji or fixed bracket cues on other engines.
 Captions show the spoken words. Playback strips the persona's speaker labels at the start of each
 line, including after a delivery cue. The next prompt uses the same rule before adding the speaker's
 name to each persona reply. The speech filter also removes hidden reasoning, code, URLs, and citation
@@ -650,12 +651,12 @@ seconds for Seed Audio or 52,000 audio tokens for Qwen Next. It rejects other sp
 `pricing_unavailable` before synthesis. Each retry gets its own estimate.
 
 The catalogue keeps one default per provider and voice mode: Flash TTS for Google and Vertex Design,
-Seed Audio 1.0 for OpenRouter Design, paid Fish S2.1 Pro for OpenRouter Clone, and `eleven_v4` for
-ElevenLabs Clone. `speechModelScriptMarkup` in `speechEndpointResolver.ts` tells the script prompt
-whether a hosted model performs bracket cues; ElevenLabs strips them before `eleven_multilingual_v2`
-speaks. Replacing a live ElevenLabs key keeps the Clone choice, while re-adding an expired key selects
-`eleven_v4` again. Flash-Lite and free
-Fish require explicit selection. Adding a provider, including the one chosen in `/setup`, applies its
+Seed Audio 1.0 for OpenRouter Design, paid Fish S3 Pro for OpenRouter Clone, and `eleven_v4` for
+ElevenLabs Clone. Migration 171 moves server and personal S2.1 Pro selections to the matching
+paid or free S3 Pro model. It replaces scoped S3 Pro Clone registrations with the built-in models
+and clears incompatible S3 Pro Design registrations. Replacing a live ElevenLabs key keeps the
+Clone choice, while re-adding an expired key selects `eleven_v4` again. Flash-Lite and free Fish
+require explicit selection. Adding a provider, including the one chosen in `/setup`, applies its
 default for each mode, using matching saved credentials. Google and Vertex replace the Design slot.
 OpenRouter's Design default is additive: it fills Design only when the owner has no Design target, so
 adding or re-keying OpenRouter never replaces a Gemini or Vertex design. Each mode is written in its own transaction, so a Design failure
@@ -754,8 +755,15 @@ without trimming. These limits do not establish a monetary cap.
 Selecting an OpenRouter speech model rechecks the live speech catalogue. Clone also requires an
 endpoint with `supports_voice_cloning`. No flag identifies text-prompted design, so Design checks
 catalogue membership only. The built-in specifications in `openrouterSpeechModels.ts` take precedence
-over registrations. For other models the owner chooses the mode and, for Clone, plain or bracket-tag
-scripts. The same choice drives the voice tool's script format and the synthesis adapter.
+over registrations. For other Clone models the owner chooses the same script markup as for
+custom endpoints. The voice tool, command examples, call playback and synthesis all use this
+choice. For `paired-tags`, synthesis keeps free-form bracket cues and the seven
+[Fish S3 Pro tags](https://docs.fish.audio/developer-guide/models-pricing/models/s3-pro)
+out of captions and strips them on fallback to a different markup.
+
+Only Irodori v5 uses Japanese examples and a separate `style_caption` for Voice Design.
+TomoriBot recognizes Irodori by the endpoint label, model name or URL. Migration 170 marks
+existing v5 endpoints in `extra_config` so they still work under unrelated names.
 
 OpenRouter Clone sends the script in `input`, direction in `instructions`, and the reference WAV
 and optional transcript in `input_references`. Design sends one prompt in `input`,

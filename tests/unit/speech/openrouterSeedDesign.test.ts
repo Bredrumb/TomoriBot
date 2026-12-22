@@ -39,8 +39,13 @@ describe("OpenRouter speech model table", () => {
       shape: "clone",
       scriptMarkup: "plain",
     });
-    expect(speechModelScriptMarkup({ ...clone, script_markup: "bracket-tags" })).toBe("bracket-tags");
+    for (const script_markup of ["bracket-tags", "paired-tags", "emoji"] as const) {
+      expect(speechModelScriptMarkup(speechModelSchema.parse({ ...clone, script_markup }))).toBe(script_markup);
+    }
     expect(speechModelScriptMarkup({ ...clone, codename: "fish-audio/s2.1-pro" })).toBe("bracket-tags");
+    for (const codename of ["fish-audio/s3-pro", "fish-audio/s3-pro:free"]) {
+      expect(speechModelScriptMarkup({ ...clone, codename })).toBe("paired-tags");
+    }
     const design = { ...clone, voice_mode: "design" as const, script_markup: null };
     expect(resolveOpenRouterSpeechSpec(design)).toMatchObject({
       shape: "design",

@@ -87,8 +87,13 @@ describe("OpenRouter media rates", () => {
   });
 
   it("uses each known speech model's pricing units and omits unlabeled rates on registered models", () => {
-    expect(openRouterSpeechRates("fish-audio/s2.1-pro", { prompt: "0.000015", completion: "0" })).toEqual([
-      { unit: "byte", price: 15 },
+    for (const model of ["fish-audio/s2.1-pro", "fish-audio/s3-pro"]) {
+      expect(openRouterSpeechRates(model, { prompt: "0.000015", completion: "0" })).toEqual([
+        { unit: "byte", price: 15 },
+      ]);
+    }
+    expect(openRouterSpeechRates("fish-audio/s3-pro:free", { prompt: "0", completion: "0" })).toEqual([
+      { unit: "byte", price: 0 },
     ]);
     expect(openRouterSpeechRates("bytedance-seed/seed-audio-1-0", { prompt: "0", completion: "0.0025" })).toEqual([
       { unit: "audio_second", price: 0.0025 },

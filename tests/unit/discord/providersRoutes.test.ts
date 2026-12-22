@@ -1545,7 +1545,7 @@ describe("providers routes", () => {
       rotationKeyCount: 0,
       capabilities: [{ capability: "speech", availability: "available", models: [] }],
     };
-    for (const markup of ["plain", "emoji"]) {
+    for (const markup of ["plain", "paired-tags", "emoji", "unknown"]) {
       const interaction = createRouteInteraction({
         customId: modal.custom_id,
         kind: "modal",
@@ -1559,11 +1559,11 @@ describe("providers routes", () => {
       await route.execute({} as Client, interaction as never, parsed(modal.custom_id));
       expect(interaction.calls[0].method).toBe("deferUpdate");
       expect(JSON.stringify(interaction.edits)).toMatch(
-        markup === "plain"
-          ? localizedProse("en-US", "commands.providers.speech_mode_mismatch", {
+        markup === "unknown"
+          ? localizedProse("en-US", "commands.providers.model_invalid")
+          : localizedProse("en-US", "commands.providers.speech_mode_mismatch", {
               mode: localizedCopy("en-US", "commands.providers.speech_modes.design"),
-            })
-          : localizedProse("en-US", "commands.providers.model_invalid"),
+            }),
       );
     }
   });

@@ -2,8 +2,10 @@ import { resetRepository } from "@/utils/db/repositories/ResetRepository";
 import path from "node:path";
 import { createHash } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, spyOn } from "bun:test";
+import { seedModelsFromCatalog } from "@/db/seed/catalog/modelSeed";
 import { llmModelRepo, llmProviderRepo, configRepository, personaRepository } from "@/utils/db/repositories";
 import {
+  loadActiveEndpoint,
   loadHostedSpeechSelection,
   setHostedSpeechSelection,
   setSpeechEndpointSelection,
@@ -37,10 +39,21 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted speech persistence", () => {
   let foreignServerId: number;
   let reviseSpeechCredentials: string;
   const migration = path.join(process.cwd(), "src/db/migrations/102_hosted_speech_models.sql");
+  const fishMigration = "src/db/migrations/171_fish_s3_pro_default.sql";
+  const fishDowngrade = "src/db/migrations/171_fish_s3_pro_default.down.sql";
   // Replaying 102 restores its older scoped_model_registrations check, so the later 133 must follow it.
   const transcriptionMigration = path.join(process.cwd(), "src/db/migrations/133_hosted_transcription_models.sql");
   const scope = () => ({ kind: "server" as const, ownerId: refs.serverId });
   const personal = () => ({ kind: "personal" as const, ownerId: refs.userId });
+
+  async function restoreFishCatalog() {
+    await seedModelsFromCatalog(testSql);
+    await executeTestSqlFile(fishMigration);
+    const rows = await llmModelRepo.loadAvailableSpeechModels("openrouter", scope());
+    const defaults = rows.filter((model) => model.voice_mode === "clone" && model.is_default);
+    expect(defaults.map((model) => model.codename)).toEqual(["fish-audio/s3-pro"]);
+    fishId = defaults[0].speech_model_id;
+  }
 
   function mockSpeechCatalog(codenames: string[], supportsCloning = true) {
     return spyOn(globalThis, "fetch").mockImplementation(
@@ -108,11 +121,11 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted speech persistence", () => {
     expect(google.find((model) => model.is_default)?.codename).toBe("gemini-3.8-flash-tts");
     expect(fish.filter((model) => model.is_default).map(({ codename, voice_mode }) => [voice_mode, codename])).toEqual(
       expect.arrayContaining([
-        ["clone", "fish-audio/s2.1-pro"],
+        ["clone", "fish-audio/s3-pro"],
         ["design", "bytedance-seed/seed-audio-1-0"],
       ]),
     );
-    expect(fish.some((model) => model.codename === "fish-audio/s2.1-pro-free:free" && !model.is_default)).toBe(true);
+    expect(fish.some((model) => model.codename === "fish-audio/s3-pro:free" && !model.is_default)).toBe(true);
     expect(google.some((model) => model.codename === "gemini-3.8-flash-lite-tts" && !model.is_default)).toBe(true);
     await executeTestSqlFile(migration);
     await executeTestSqlFile(transcriptionMigration);
@@ -162,6 +175,100 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted speech persistence", () => {
     ).rejects.toThrow();
   });
 
+  it("keeps paid and free Clone selections, personal activation and Design across a Fish upgrade", async () => {
+    const models = await llmModelRepo.loadAvailableSpeechModels("openrouter", scope());
+    const freeModel = models.find((model) => model.codename === "fish-audio/s3-pro:free");
+    if (!freeModel) throw new Error("Missing free Fish model");
+    expect(await setHostedSpeechSelection(scope(), googleId)).toBe(true);
+    expect(await setHostedSpeechSelection(scope(), fishId, "clone", true)).toBe(true);
+    expect(await setHostedSpeechSelection(personal(), freeModel.speech_model_id)).toBe(true);
+    expect(await setPersonalCapabilityEnabled(refs.userId, "speech_clone", false)).toBe(true);
+    const checkSelections = async (paid: string, free: string) => {
+      expect((await loadHostedSpeechSelection(refs.serverId, "clone"))?.model).toMatchObject({
+        codename: paid,
+        is_default: true,
+      });
+      expect((await loadHostedSpeechSelection(refs.serverId, "design"))?.model.speech_model_id).toBe(googleId);
+      const [personalClone] = await testSql`
+        SELECT m.codename, m.is_default, c.assigned_capabilities, c.enabled_capabilities
+        FROM user_saved_provider_configs c JOIN speech_models m ON m.speech_model_id = c.speech_clone_model_id
+        WHERE c.user_id = ${refs.userId} AND c.provider = 'openrouter'
+      `;
+      expect(personalClone).toMatchObject({ codename: free, is_default: false });
+      expect(personalClone.assigned_capabilities).toContain("speech_clone");
+      expect(personalClone.enabled_capabilities).not.toContain("speech_clone");
+    };
+    try {
+      await executeTestSqlFile(fishDowngrade);
+      await checkSelections("fish-audio/s2.1-pro", "fish-audio/s2.1-pro-free:free");
+      await executeTestSqlFile(fishMigration);
+      await checkSelections("fish-audio/s3-pro", "fish-audio/s3-pro:free");
+    } finally {
+      await restoreFishCatalog();
+    }
+  });
+
+  it("promotes scoped Fish S3 Pro clones and clears incompatible Design registrations after seeding", async () => {
+    try {
+      await executeTestSqlFile(fishDowngrade);
+      const clone = await llmModelRepo.ensureSpeechModel("openrouter", "fish-audio/s3-pro", "clone", "bracket-tags");
+      const design = await llmModelRepo.ensureSpeechModel("openrouter", "fish-audio/s3-pro:free", "design", null);
+      expect(await setHostedSpeechSelection(personal(), clone.speech_model_id, "clone", true)).toBe(true);
+      expect(await setHostedSpeechSelection(personal(), design.speech_model_id, "design", true)).toBe(true);
+      await seedModelsFromCatalog(testSql);
+      await executeTestSqlFile(fishMigration);
+      expect((await loadHostedSpeechSelection(refs.serverId, "clone", refs.userId))?.model).toMatchObject({
+        codename: "fish-audio/s3-pro",
+        is_scoped_registration: false,
+      });
+      const configs = await llmProviderRepo.loadUserSavedProviderConfigs(refs.userId);
+      const config = configs.find((row) => row.provider === "openrouter");
+      expect(config?.speech_design_model_id).toBeNull();
+      expect(config?.assigned_capabilities).not.toContain("speech_design");
+      expect(config?.enabled_capabilities).not.toContain("speech_design");
+      expect(await llmModelRepo.loadSpeechModelById(design.speech_model_id)).toBeNull();
+      expect(await llmModelRepo.loadSpeechModelById(clone.speech_model_id)).toBeNull();
+    } finally {
+      await restoreFishCatalog();
+    }
+  });
+
+  it("renames Irodori markup in place without losing endpoint settings or selections", async () => {
+    const endpoint = await llmProviderRepo.upsertCustomEndpoint({
+      serverId: refs.serverId,
+      label: "Japanese speech",
+      capability: "speech",
+      apiStyle: "tts-clone",
+      endpointUrl: "http://127.0.0.1:9000",
+      requiresAuth: false,
+      extraConfig: { voice_mode: "auto", script_markup: "irodori-v5", supports_instruct: true },
+    });
+    if (!endpoint?.custom_endpoint_id) throw new Error("Missing speech endpoint");
+    expect(await setSpeechEndpointSelection(refs.serverId, endpoint.custom_endpoint_id)).toBe(true);
+    const upgrade = "src/db/migrations/170_paired_tag_markup.sql";
+    const downgrade = "src/db/migrations/170_paired_tag_markup.down.sql";
+    try {
+      await executeTestSqlFile(upgrade);
+      expect((await loadActiveEndpoint(refs.serverId, "clone"))?.extra_config).toEqual({
+        ...endpoint.extra_config,
+        script_markup: "paired-tags",
+        irodori_v5: true,
+      });
+      await executeTestSqlFile(downgrade);
+      expect((await loadActiveEndpoint(refs.serverId, "design"))?.extra_config).toEqual(endpoint.extra_config);
+      await testSql`
+        UPDATE custom_endpoints SET extra_config = jsonb_set(extra_config, '{script_markup}', '"paired-tags"')
+        WHERE custom_endpoint_id = ${endpoint.custom_endpoint_id}
+      `;
+      await expect(executeTestSqlFile(downgrade)).rejects.toThrow();
+      await testSql`UPDATE custom_endpoints SET model_name = 'Irodori' WHERE custom_endpoint_id = ${endpoint.custom_endpoint_id}`;
+      await executeTestSqlFile(downgrade);
+      expect((await loadActiveEndpoint(refs.serverId, "design"))?.extra_config).toEqual(endpoint.extra_config);
+    } finally {
+      await executeTestSqlFile(upgrade);
+    }
+  });
+
   it("fills only the selected Seed or Fish slot and rejects each in the other mode", async () => {
     expect(await setHostedSpeechSelection(scope(), fishId)).toBe(true);
     expect(await setHostedSpeechSelection(scope(), seedId)).toBe(true);
@@ -182,7 +289,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted speech persistence", () => {
   });
 
   it("activates OpenRouter defaults per mode and fills Design only when it is empty", async () => {
-    const fetchSpy = mockSpeechCatalog(["fish-audio/s2.1-pro", "bytedance-seed/seed-audio-1-0"]);
+    const fetchSpy = mockSpeechCatalog(["fish-audio/s3-pro", "bytedance-seed/seed-audio-1-0"]);
     const [server] =
       await testSql`INSERT INTO servers (server_disc_id) VALUES ('_rt_speech_seed_defaults') RETURNING server_id`;
     const [user] =
@@ -313,7 +420,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted speech persistence", () => {
   });
 
   it("applies provider defaults only to their supported modes and preserves persona sources", async () => {
-    const fetchSpy = mockSpeechCatalog(["fish-audio/s2.1-pro", "fish-audio/s2.1-pro-free:free"]);
+    const fetchSpy = mockSpeechCatalog(["fish-audio/s3-pro", "fish-audio/s3-pro:free"]);
     try {
       const sampleId = await insertVoiceSample(
         refs.serverId,
@@ -340,14 +447,14 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted speech persistence", () => {
         const result = await registerHostedSpeechModelForScope(
           owner,
           "openrouter",
-          "fish-audio/s2.1-pro-free:free",
+          "fish-audio/s3-pro:free",
           undefined,
           "clone",
           "plain",
         );
         expect(result.status).toBe("registered");
         expect((await loadHostedSpeechSelection(refs.serverId, "clone", userId))?.model).toMatchObject({
-          codename: "fish-audio/s2.1-pro-free:free",
+          codename: "fish-audio/s3-pro:free",
           is_scoped_registration: false,
           script_markup: null,
         });
@@ -436,14 +543,14 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted speech persistence", () => {
         "_rt/speech",
         undefined,
         "clone",
-        "bracket-tags",
+        "paired-tags",
       );
       if (clone.status !== "registered") throw new Error(clone.status);
       const cloneId = clone.model.modelId;
       expect((await loadHostedSpeechSelection(refs.serverId, "clone", refs.userId))?.model).toMatchObject({
         speech_model_id: cloneId,
         voice_mode: "clone",
-        script_markup: "bracket-tags",
+        script_markup: "paired-tags",
       });
       expect((await loadHostedSpeechSelection(refs.serverId, "design"))?.model.speech_model_id).toBe(designId);
 
@@ -453,7 +560,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted speech persistence", () => {
       expect(await testSql`SELECT 1 FROM speech_models WHERE codename = '_rt/other'`).toHaveLength(0);
       expect((await loadHostedSpeechSelection(refs.serverId, "design"))?.model.speech_model_id).toBe(designId);
       expect(
-        await registerHostedSpeechModelForScope(scope(), "openrouter", "_rt/speech", designId, "clone", "bracket-tags"),
+        await registerHostedSpeechModelForScope(scope(), "openrouter", "_rt/speech", designId, "clone", "paired-tags"),
       ).toMatchObject({
         status: "registered",
         model: { modelId: cloneId },
@@ -461,17 +568,18 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted speech persistence", () => {
       expect(await llmModelRepo.loadSpeechModelById(designId)).toBeNull();
       expect(await loadHostedSpeechSelection(refs.serverId, "design")).toBeNull();
 
-      const plain = await registerHostedSpeechModelForScope(
+      const emoji = await registerHostedSpeechModelForScope(
         scope(),
         "openrouter",
         "_rt/speech",
         undefined,
         "clone",
-        "plain",
+        "emoji",
       );
-      if (plain.status !== "registered") throw new Error(plain.status);
-      expect(await visible(scope())).toMatchObject([{ script_markup: "plain" }]);
-      expect(await visible(personal())).toMatchObject([{ script_markup: "bracket-tags" }]);
+      if (emoji.status !== "registered") throw new Error(emoji.status);
+      expect(await visible(scope())).toMatchObject([{ script_markup: "emoji" }]);
+      expect(await visible(personal())).toMatchObject([{ script_markup: "paired-tags" }]);
+      await expect(executeTestSqlFile("src/db/migrations/170_paired_tag_markup.down.sql")).rejects.toThrow();
       expect((await loadHostedSpeechSelection(refs.serverId, "clone", refs.userId))?.model.speech_model_id).toBe(
         cloneId,
       );
@@ -479,11 +587,11 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted speech persistence", () => {
         scope(),
         "openrouter",
         "_rt/other",
-        plain.model.modelId,
+        emoji.model.modelId,
         "design",
       );
       if (other.status !== "registered") throw new Error(other.status);
-      expect(await llmModelRepo.loadSpeechModelById(plain.model.modelId)).toBeNull();
+      expect(await llmModelRepo.loadSpeechModelById(emoji.model.modelId)).toBeNull();
       await deleteSpeechModelRegistration(scope(), other.model.modelId);
       await deleteSpeechModelRegistration(personal(), cloneId);
       expect(await llmModelRepo.loadSpeechModelById(other.model.modelId)).toBeNull();

@@ -255,8 +255,9 @@ video, embedding, Decision, and both `voice.clone` and `voice.design` use the ac
 name an active OpenRouter model with image input. A model codename pins that slot to a specific model.
 Omit subscription capabilities a tier does not fund. Omit a voice mode to leave its initial slot empty.
 
-After a deploy, new activations use the inherited defaults and existing selections stay saved. The
-Supporter picker compares usage against the tier default even when the picker filters it out. Paid
+New activations use the inherited defaults. A change to the default leaves existing selections
+in place unless a migration moves them. Migration 171 moves both server and personal Fish S2.1 Pro
+selections to S3 Pro without changing who pays. The Supporter picker compares usage against the tier default even when the picker filters it out. Paid
 ratios require a priced default and comparable units.
 
 `src/utils/provider/providerOptionRegistry.ts` owns the optional extra entries the provider panels,

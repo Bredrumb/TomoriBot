@@ -241,6 +241,7 @@ export default {
         script_label: `ボイスメッセージ`,
         script_description: `実際に読み上げるセリフ。マークアップは発話ではなく話し方として扱われます`,
         script_placeholder_irodori_v5: `[soft laugh] おはよう。<whisper>まだ寝てる？</whisper>`,
+        script_placeholder_paired_tags: `[soft laugh] おはよう！<whisper>よく眠れた？</whisper>`,
         script_placeholder_bracket_tags: `[happy] おはよう！[laughs] よく眠れた？`,
         script_placeholder_breeze: "おはよう！[laugh] よく眠れた？",
         script_placeholder_emoji: `おはよう！😊 よく眠れた？`,

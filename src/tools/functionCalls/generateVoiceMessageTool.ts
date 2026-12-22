@@ -1,6 +1,5 @@
-import { IRODORI_TAG_GUIDANCE } from "@/utils/speech/irodoriMarkup";
+import { IRODORI_TAG_GUIDANCE, PAIRED_TAG_GUIDANCE } from "@/utils/speech/pairedTagMarkup";
 import { createProviderToolFailure } from "@/utils/provider/providerToolFailure";
-import { readSpeechEndpointSettings } from "@/utils/provider/customSpeechEndpointSettings";
 import { buildToolPersonaPostContext } from "@/utils/discord/webhook/toolPersonaDelivery";
 import { localizer } from "@/utils/text/localizer";
 import { HOSTED_SPEECH_LIMITS } from "@/utils/speech/hostedSpeech";
@@ -25,8 +24,8 @@ import {
   type VoiceDeliveryTarget,
 } from "@/utils/discord/webhook/voiceMessageDelivery";
 import {
-  hostedSpeechScriptMarkup,
   resolveSpeechTargets,
+  speechScriptVariant,
   speechTargetSource,
   speechTargetForSource,
   type SpeechTargets,
@@ -53,11 +52,15 @@ import { notifyProviderToolFailure } from "@/utils/provider/providerUsage";
 // One per reply because text quota counts replies while each synthesis is billed on its own.
 const MAX_VOICE_MESSAGES_PER_TURN = 1;
 
-// Keys match the speech target's script markup so the tool registry can proxy variants.
 export const VOICE_TOOL_VARIANTS = {
-  "irodori-v5": {
+  irodori: {
     toolDescription: "Send a voice message as yourself. Adds a transcript if enabled.",
     scriptDescription: `Exact words to speak. ${IRODORI_TAG_GUIDANCE}`,
+  },
+  "paired-tags": {
+    toolDescription:
+      "Send a voice message as yourself. Use when requested, required by the conversation, or helpful to the reply. Adds a transcript if enabled.",
+    scriptDescription: `Exact words to speak. ${PAIRED_TAG_GUIDANCE}`,
   },
   "bracket-tags": {
     toolDescription:
@@ -186,25 +189,15 @@ export class GenerateVoiceMessageTool extends BaseTool {
     });
     if (!candidate) return null;
     const activeSpeechEndpoint = speechTargetForSource(targets, candidate.shape);
-    const customEndpoint = activeSpeechEndpoint?.endpoint;
-    const scriptMarkup =
-      activeSpeechEndpoint?.kind === "hosted-model"
-        ? hostedSpeechScriptMarkup(activeSpeechEndpoint)
-        : customEndpoint
-          ? readSpeechEndpointSettings(customEndpoint).scriptMarkup
-          : "plain";
+    const scriptVariant = activeSpeechEndpoint ? speechScriptVariant(activeSpeechEndpoint) : "plain";
     const voiceDesign = candidate.shape === "design";
     const cloneInstructionsAvailable = resolveVoiceSourceCapabilities(
       speechTargetSource(activeSpeechEndpoint),
     ).cloneInstructionsAvailable;
     const variant =
-      customEndpoint?.api_style === "breeze-tts-2"
-        ? "breeze"
-        : voiceDesign && scriptMarkup !== "irodori-v5"
-          ? "voice-design"
-          : scriptMarkup in VOICE_TOOL_VARIANTS
-            ? (scriptMarkup as VoiceScriptMarkup)
-            : "plain";
+      voiceDesign && (scriptVariant === "plain" || scriptVariant === "bracket-tags" || scriptVariant === "emoji")
+        ? "voice-design"
+        : scriptVariant;
 
     if (context.state.speechToolState) {
       context.state.speechToolState.selection = voiceSelectionSnapshot(activeSpeechEndpoint, candidate);

@@ -802,16 +802,16 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Supporter member-key lifecycle", () => {
           return Response.json(
             String(input).endsWith("/endpoints")
               ? { data: { endpoints: [{ supports_voice_cloning: true }] } }
-              : { data: [{ id: "fish-audio/s2.1-pro", pricing: { prompt: "0.000015", completion: "0" } }] },
+              : { data: [{ id: "fish-audio/s3-pro", pricing: { prompt: "0.000015", completion: "0" } }] },
           );
         },
         { preconnect: fetch.preconnect },
       ),
     );
     try {
-      expect(await validateOpenRouterSpeechModel("fish-audio/s2.1-pro", "clone")).toBe(true);
+      expect(await validateOpenRouterSpeechModel("fish-audio/s3-pro", "clone")).toBe(true);
       const hold = await guard.begin(key.key, () =>
-        estimateSupporterRequestCost("/audio/speech", { model: "fish-audio/s2.1-pro", input: "Juno🎵" }),
+        estimateSupporterRequestCost("/audio/speech", { model: "fish-audio/s3-pro", input: "Juno🎵" }),
       );
       expect(guard.pendingSpend(id)).toBeCloseTo(0.00012, 8);
       hold?.release(true);
@@ -823,7 +823,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Supporter member-key lifecycle", () => {
           model: speechModelSchema.parse({
             speech_model_id: 1,
             provider: "openrouter",
-            codename: "fish-audio/s2.1-pro",
+            codename: "fish-audio/s3-pro",
             voice_mode: "clone",
           }),
           apiKey: key.key,

@@ -21,7 +21,7 @@ import { reportProviderFailure } from "@/utils/provider/providerErrorMetrics";
 import { resolveBotSendBlock } from "@/utils/discord/botSendBlock";
 import { collectPersonaNameAliases } from "@/utils/discord/stream/textConfig";
 import { log } from "@/utils/misc/logger";
-import { isIrodoriTtsEndpoint } from "@/providers/custom/styles/ttsCloningAdapter";
+import { isIrodoriTtsEndpoint } from "@/utils/provider/customSpeechEndpointSettings";
 import {
   createVoiceAudioConsumer,
   decodeAudioToVoicePcm,

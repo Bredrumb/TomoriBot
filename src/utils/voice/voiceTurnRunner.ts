@@ -2093,14 +2093,14 @@ async function processVoiceReply(
   });
   callHistory.push(...updates.values());
   const historyById = new Map(callHistory.map((entry) => [entry === last?.utterance ? trigger.id : entry.id, entry]));
-  const filterHistoryLabels = createSpokenNameLabelFilter(speakerNames, expression.irodoriV5);
+  const filterHistoryLabels = createSpokenNameLabelFilter(speakerNames, expression.pairedTags);
   const promptHistory = callHistory.flatMap((entry) => {
     if (entry.id === last?.utterance.id) return [];
     if (entry.authorType !== "persona" || !entry.content || !/[:ï¼š]/u.test(entry.content)) return [entry];
     const filter =
       entry.authorName === mainPersona.persona_nickname
         ? filterHistoryLabels
-        : createSpokenNameLabelFilter([entry.authorName], expression.irodoriV5);
+        : createSpokenNameLabelFilter([entry.authorName], expression.pairedTags);
     const content = filter(entry.content, true);
     if (!content.trim()) return [];
     return [content === entry.content ? entry : { ...entry, content }];

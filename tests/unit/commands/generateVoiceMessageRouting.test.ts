@@ -2,6 +2,7 @@ import { beforeAll, afterEach, describe, expect, it, mock, spyOn } from "bun:tes
 import { ChannelType, type ChatInputCommandInteraction, type Client } from "discord.js";
 import { execute } from "@/commands/generate/voice-message";
 import { speechModelSchema, type CustomEndpointRow } from "@/types/db/schema";
+import type { ModalOptions } from "@/types/discord/modal";
 import { personaRepository, statRepository } from "@/utils/db/repositories";
 import { cooldownRepository } from "@/utils/db/repositories/CooldownRepository";
 import * as realTargets from "@/utils/provider/speechEndpointResolver";
@@ -72,7 +73,7 @@ function hostedTarget(mode: "design" | "clone", personal = false): realTargets.S
       speech_model_id: mode === "design" ? 1 : 2,
       provider: mode === "design" ? "google" : "openrouter",
       voice_mode: mode,
-      codename: mode === "design" ? "gemini-3.8-flash-tts" : "fish-audio/s2.1-pro",
+      codename: mode === "design" ? "gemini-3.8-flash-tts" : "fish-audio/s3-pro",
     }),
   };
 }
@@ -105,6 +106,7 @@ let failDelivery = false;
 let unconfirmedDelivery = false;
 let onSubmit: (() => void) | null = null;
 let modal: ReturnType<typeof makeFakeInteraction>;
+let scriptPlaceholder: string | undefined;
 const requests: realSynthesis.VoiceMessageSynthesisRequest[] = [];
 let synthesisResultOverride: Partial<realSynthesis.VoiceMessageSynthesisResult> = {};
 
@@ -172,7 +174,9 @@ scoped.module("@/utils/audio/voiceMessageMetadata", () => ({
 }));
 scoped.module("@/utils/discord/ui/modals", () => ({
   ...realModals,
-  promptWithRawModal: async () => {
+  promptWithRawModal: async (_interaction: unknown, _locale: string, options: ModalOptions) => {
+    const script = options.components.find((field) => field.customId === "voice_message_script");
+    scriptPlaceholder = script && "placeholder" in script ? script.placeholder : undefined;
     onSubmit?.();
     await modal.interaction.deferReply();
     return {
@@ -234,6 +238,7 @@ async function run(
     config: { voice_message_enabled: true },
   });
   modal = makeFakeInteraction();
+  scriptPlaceholder = undefined;
   onSubmit = () => {
     options.changeHosted?.();
     if (options.stale) changeTarget = true;
@@ -424,6 +429,22 @@ describe("Voice message command routing", () => {
       )?.value,
     ).toBe(targetLabel);
     expect(fields?.every((field) => field.value.trim().length > 0)).toBe(true);
+  });
+
+  it("shows the paired tag example for Fish and the Japanese example for Irodori v5", async () => {
+    await run({ targets: { clone: hostedTarget("clone"), design: null }, sourceOnly: "clone" });
+    expect(scriptPlaceholder).toBe(
+      localizedCopy("en-US", "commands.generate.voice-message.modal.script_placeholder_paired_tags"),
+    );
+
+    const irodori = customTarget({
+      ...clone,
+      extra_config: { voice_mode: "clone", script_markup: "paired-tags", irodori_v5: true },
+    });
+    await run({ targets: { clone: irodori, design: null }, sourceOnly: "clone" });
+    expect(scriptPlaceholder).toBe(
+      localizedCopy("en-US", "commands.generate.voice-message.modal.script_placeholder_irodori_v5"),
+    );
   });
 
   it("passes independently owned hosted targets and saved source identity through opening and submission", async () => {

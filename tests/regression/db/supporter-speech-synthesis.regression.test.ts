@@ -105,7 +105,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted speech synthesis lifecycle and fall
             return Response.json(
               url.endsWith("/endpoints")
                 ? { data: { endpoints: [{ supports_voice_cloning: true }] } }
-                : { data: [{ id: "fish-audio/s2.1-pro", pricing: { prompt: "0.000015", completion: "0" } }] },
+                : { data: [{ id: "fish-audio/s3-pro", pricing: { prompt: "0.000015", completion: "0" } }] },
             );
           if (url.endsWith("/audio/speech"))
             return new Response(new Uint8Array(mp3), { headers: { "Content-Type": "audio/mpeg" } });
@@ -226,7 +226,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted speech synthesis lifecycle and fall
           displayNameKey: "supporter.tiers.test",
           patreonTierIds: ["test"],
           monthlyBudgetMicros: 100000,
-          defaultModelByCapability: { text: "example/text", voice: { clone: "fish-audio/s2.1-pro" } },
+          defaultModelByCapability: { text: "example/text", voice: { clone: "openrouter-default" } },
         },
       },
     });
@@ -264,7 +264,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted speech synthesis lifecycle and fall
               state: persona,
               entryId: "provider:supporter",
               capability: "speech",
-              codeName: "fish-audio/s2.1-pro",
+              codeName: "fish-audio/s3-pro",
             }),
           ).toMatchObject({ status: "success" });
           for (const mode of ["design", "clone"] as const) {
@@ -300,7 +300,8 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted speech synthesis lifecycle and fall
               config: persona.config,
             });
             expect(available.builtInTools.map((entry) => entry.name)).toContain("generate_voice_message");
-            const result = await tool.execute({ title: "test", script: "Hello" }, {
+            const script = mode === "clone" ? "[soft laugh] <whisper>Hello</whisper>" : "Hello";
+            const result = await tool.execute({ title: "test", script }, {
               tomoriState: persona,
               channel,
               internalUserId: refs.userId,
@@ -311,6 +312,10 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted speech synthesis lifecycle and fall
             const speechRequests = requests.slice(before).filter(({ url }) => url.endsWith("/audio/speech"));
             if (mode === "clone") {
               expect(speechRequests).toHaveLength(2);
+              expect(JSON.parse(String(speechRequests[1].init.body))).toMatchObject({
+                model: "fish-audio/s3-pro",
+                input: script,
+              });
               for (const { init } of speechRequests)
                 expect(new Headers(init.headers).get("Authorization")).toBe(
                   `Bearer synthetic-${personal ? "personal" : "server"}-member`,
@@ -321,7 +326,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted speech synthesis lifecycle and fall
             }
             expect(result.data).toMatchObject({
               mode,
-              target: mode === "design" ? "gemini-3.8-flash-tts" : "fish-audio/s2.1-pro",
+              target: mode === "design" ? "gemini-3.8-flash-tts" : "fish-audio/s3-pro",
             });
           }
         }
@@ -344,7 +349,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted speech synthesis lifecycle and fall
           state: persona,
           entryId: "provider:supporter",
           capability: "speech",
-          codeName: "fish-audio/s2.1-pro",
+          codeName: "fish-audio/s3-pro",
         }),
       ).toMatchObject({ status: "success" });
       process.env.TOMORI_SUPPORTER_BILLING_ENABLED = "false";
@@ -429,13 +434,13 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted speech synthesis lifecycle and fall
           displayNameKey: "supporter.tiers.test",
           patreonTierIds: ["test"],
           monthlyBudgetMicros: 100000,
-          defaultModelByCapability: { text: "example/text", voice: { clone: "fish-audio/s2.1-pro" } },
+          defaultModelByCapability: { text: "example/text", voice: { clone: "openrouter-default" } },
         },
       },
     });
     await initializeSupporterBillingSchema(testSql);
     const fish = (await llmModelRepo.loadAvailableSpeechModels("openrouter", serverScope())).find(
-      (model) => model.codename === "fish-audio/s2.1-pro",
+      (model) => model.codename === "fish-audio/s3-pro",
     );
     if (!fish) throw new Error("Missing Fish speech model");
     const identity = await new SupporterIdentityRepository(testSql).upsertIdentity({

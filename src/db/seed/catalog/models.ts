@@ -5108,9 +5108,24 @@ export const speechSections: ModelSection<SpeechInput>[] = [
     rows: [
       {
         provider: "openrouter",
-        codename: "fish-audio/s2.1-pro",
+        codename: "fish-audio/s3-pro",
         voiceMode: "clone",
         isDefault: true,
+        desc: "Voice cloning with Fish S3 Pro.",
+        i18n: { ja: "Fish S3 Pro による音声クローン。" },
+      },
+      {
+        provider: "openrouter",
+        codename: "fish-audio/s3-pro:free",
+        voiceMode: "clone",
+        desc: "Free Fish S3 Pro voice cloning when available.",
+        i18n: { ja: "利用可能な場合に使える無料版 Fish S3 Pro の音声クローン。" },
+      },
+      // Deprecating S2.1 Pro clears its selections in the seed, which runs before migration 171 can move them.
+      {
+        provider: "openrouter",
+        codename: "fish-audio/s2.1-pro",
+        voiceMode: "clone",
         desc: "Voice cloning with Fish S2.1 Pro.",
         i18n: { ja: "Fish S2.1 Pro による音声クローン。" },
       },

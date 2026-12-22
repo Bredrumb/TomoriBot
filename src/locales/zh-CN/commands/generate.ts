@@ -241,6 +241,7 @@ export default {
         script_label: `语音消息`,
         script_description: `实际说出口的原文；标记会按表现方式处理，不会被读出来`,
         script_placeholder_irodori_v5: `[soft laugh] おはよう。<whisper>まだ寝てる？</whisper>`,
+        script_placeholder_paired_tags: `[soft laugh] 早上好！<whisper>你睡得好吗？</whisper>`,
         script_placeholder_bracket_tags: `[开心] 早上好！[笑] 你睡得好吗？`,
         script_placeholder_breeze: "早上好！[laugh] 你睡得好吗？",
         script_placeholder_emoji: `早上好！😊 你睡得好吗？`,

@@ -204,13 +204,15 @@ Con `Imagen de referencia` activada, el formato API de imágenes envía las imá
 | OpenRouter Seed Audio, Qwen-Audio-3.1-TTS Next | Diseño de voz | No |
 | Modelos de transcripción de OpenRouter | No | ✅ |
 
-Seed Audio 1.0 es el modelo predeterminado de OpenRouter para Diseño de voz. Para agregar otro modelo,
-abre OpenRouter en `/providers` o `/personal providers`, elige `+ Agregar nuevo modelo de Voz` e ingresa
-el ID exacto que aparece en el catálogo de voz de OpenRouter. Al guardar, el modelo queda seleccionado
-para el modo que elegiste.
+De forma predeterminada, OpenRouter usa Fish S3 Pro para `Clon de voz` y Seed Audio 1.0 para
+`Diseño de voz`. Para agregar otro modelo, abre OpenRouter en `/providers` o `/personal providers`,
+elige `+ Agregar nuevo modelo de Voz` e ingresa el ID exacto que aparece en el catálogo de voz
+de OpenRouter. Al guardar, el modelo queda seleccionado para el modo que elegiste.
 
-- Elige `Clon de voz` para los modelos que aceptan una grabación de referencia. Usa `Etiquetas entre corchetes`
-  si el modelo interpreta indicaciones como `[laughs]`. De lo contrario, elige `Plano`.
+- Elige `Clon de voz` para los modelos que aceptan una grabación de referencia. Usa
+  `Etiquetas entre corchetes` para indicaciones como `[laughs]` o `Corchetes + etiquetas pareadas`
+  si el modelo también acepta `<whisper>just these words</whisper>`. Elige `Emoji` para dar
+  indicaciones con emojis o `Plano` para quitar todas las indicaciones.
 - Elige `Diseño de voz` para los modelos que reciben la descripción de la voz, las indicaciones de entonación
   y el guion en un solo prompt. Si el modelo espera una voz predefinida, podría leer la descripción en voz alta.
   En Qwen Next y en los modelos que agregues, el prompt completo tiene un límite de 1,100 caracteres.

@@ -228,7 +228,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Subscription speech upgrade regressions", 
           displayNameKey: "supporter.tiers.synthetic",
           patreonTierIds: ["synthetic"],
           monthlyBudgetMicros: 100000,
-          defaultModelByCapability: { text: "example/text", voice: { clone: "fish-audio/s2.1-pro" } },
+          defaultModelByCapability: { text: "example/text", voice: { clone: "openrouter-default" } },
         },
       },
     });
@@ -308,21 +308,29 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Subscription speech upgrade regressions", 
       await replaySql`DELETE FROM saved_provider_configs WHERE saved_config_id = ${scenario.openrouterConfigId}`;
       await replaySql`UPDATE server_model_configs SET subscription_capabilities = ARRAY['speech_clone']
         WHERE server_id = ${scenario.serverId}`;
-      await replaySql`UPDATE server_speech_configs SET speech_clone_model_id = ${scenario.cloneModelId}
+      const [previous] = await replaySql<{ speech_model_id: number }[]>`
+        SELECT speech_model_id FROM speech_models WHERE provider = 'openrouter'
+          AND codename = 'fish-audio/s2.1-pro' AND NOT is_scoped_registration
+      `;
+      await replaySql`UPDATE server_speech_configs SET speech_clone_model_id = ${previous.speech_model_id}
         WHERE server_id = ${scenario.serverId}`;
-      expect(await readSelection(replaySql, scenario.serverId)).toBe(scenario.cloneModelId);
-      expect(await readCapabilities(replaySql, scenario.serverId)).toContain("speech_clone");
-
       await replaySql`UPDATE user_saved_provider_configs
-        SET speech_clone_model_id = ${scenario.cloneModelId},
+        SET speech_clone_model_id = ${previous.speech_model_id},
           assigned_capabilities = ARRAY['speech_clone'], enabled_capabilities = ARRAY['speech_clone']
         WHERE user_saved_config_id = ${scenario.personalConfigId}`;
-      const [personal] = await replaySql<{ speech_clone_model_id: number | null; assigned_capabilities: string[] }[]>`
-        SELECT speech_clone_model_id, assigned_capabilities FROM user_saved_provider_configs
+      await replaySql`DELETE FROM schema_migrations WHERE name = '171_fish_s3_pro_default'`;
+      await initializeDatabase({ client: replaySql, includeRag: false });
+      expect(await readSelection(replaySql, scenario.serverId)).toBe(scenario.cloneModelId);
+      expect(await readCapabilities(replaySql, scenario.serverId)).toContain("speech_clone");
+      const [personal] = await replaySql`
+        SELECT speech_clone_model_id, assigned_capabilities, enabled_capabilities FROM user_saved_provider_configs
         WHERE user_saved_config_id = ${scenario.personalConfigId}
       `;
-      expect(personal.speech_clone_model_id).toBe(scenario.cloneModelId);
-      expect(personal.assigned_capabilities).toContain("speech_clone");
+      expect(personal).toMatchObject({
+        speech_clone_model_id: scenario.cloneModelId,
+        assigned_capabilities: ["speech_clone"],
+        enabled_capabilities: ["speech_clone"],
+      });
 
       await insertOpenRouterKey(replaySql, scenario.serverId, "upgrade");
       await replaySql`UPDATE saved_provider_configs SET api_key = NULL

@@ -201,9 +201,9 @@ OpenCode Go (`https://opencode.ai/zen/go/v1`) 和OpenCode Zen (`https://opencode
 | OpenRouter Seed Audio、Qwen-Audio-3.1-TTS Next | 語音設計 | 否 |
 | OpenRouter 轉錄模型 | 否 | ✅ |
 
-OpenRouter的語音設計預設使用Seed Audio 1.0。若要新增其他模型，請在`/providers`或`/personal providers`中開啟OpenRouter，選擇`+ 新增語音模型`，再輸入OpenRouter語音模型目錄中列出的完整模型ID。儲存後，你選擇的模式就會使用這個模型。
+OpenRouter的語音複製預設使用Fish S3 Pro，語音設計預設使用Seed Audio 1.0。若要新增其他模型，請在`/providers`或`/personal providers`中開啟OpenRouter，選擇`+ 新增語音模型`，再輸入OpenRouter語音模型目錄中列出的完整模型ID。儲存後，你選擇的模式就會使用這個模型。
 
-- 若模型接受參考音訊，請選擇`語音複製`。若模型看得懂`[laughs]`這類提示，請選擇`方括號標籤`，否則請選擇`純文字`。
+- 若模型接受參考音訊，請選擇`語音複製`。若模型支援`[laughs]`這類語氣提示，請選擇`方括號標籤`。若模型也支援`<whisper>just these words</whisper>`這類寫法，請選擇`方括號+成對標籤`。用表情符號提示語氣時，請選擇`表情符號`。若要移除所有語氣提示，請選擇`純文字`。
 - 若模型接受一段包含語音描述、語氣指示和台詞的提示詞，請選擇`語音設計`。需要指定預設語音的模型可能會把描述也念出來。使用Qwen Next或自行新增的模型時，整段提示詞最多可輸入1,100個字元。
 
 內建模型各有自己的腳本標記格式，且只能使用表中列出的模式。

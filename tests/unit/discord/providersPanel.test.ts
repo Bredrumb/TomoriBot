@@ -18,6 +18,7 @@ import {
 } from "@/utils/discord/ui/providersPanel";
 import { DISCORD_SELECT_OPTIONS_MAX, validateRawModalLimits } from "@/utils/discord/ui/componentsV2Limits";
 import { initializeLocalizer, hasLocaleKey } from "@/utils/text/localizer";
+import { SPEECH_SCRIPT_MARKUPS } from "@/utils/provider/customSpeechEndpointSettings";
 import * as localizerModule from "@/utils/text/localizer";
 import { localizedCopy, localizedProse } from "../../helpers/localeCases";
 import { expectForEveryLocale } from "../../helpers/localeCases";
@@ -981,7 +982,7 @@ describe("providers panel rendering", () => {
   it("requires an explicit OpenRouter speech mode and preselects the registered mode and markup on edit", () => {
     const add = buildProviderModelModal("en-US", "provider", "openrouter", "speech", null, "abcdefgh");
     const edit = buildProviderModelModal("en-US", "provider", "openrouter", "speech", 91, "abcdefgh", {
-      speech: { settings: { voiceMode: "clone", scriptMarkup: "bracket-tags", supportsInstruct: true } },
+      speech: { settings: { voiceMode: "clone", scriptMarkup: "paired-tags", supportsInstruct: true } },
     });
     const field = (modal: typeof add, name: string) =>
       modal.components.find((entry) => entry.component?.custom_id === `${name}_abcdefgh`)?.component;
@@ -989,9 +990,15 @@ describe("providers panel rendering", () => {
     expect(mode).toMatchObject({ type: 21, required: true });
     expect(mode?.options?.some((option) => option.default)).toBe(false);
     expect(mode?.options?.map((option) => option.value)).toEqual(["clone", "design"]);
-    expect(field(add, "speech-markup")?.options?.map((option) => option.value)).toEqual(["plain", "bracket-tags"]);
+    const markup = field(add, "speech-markup")?.options;
+    expect(markup?.map((option) => option.value)).toEqual([...SPEECH_SCRIPT_MARKUPS]);
+    expect(markup?.find((option) => option.default)?.value).toBe("plain");
+    expect(markup?.find((option) => option.value === "paired-tags")).toMatchObject({
+      label: localizedCopy("en-US", "commands.providers.script_markups.paired-tags"),
+      description: localizedCopy("en-US", "commands.providers.script_markup_descriptions.paired-tags"),
+    });
     expect(field(edit, "speech-mode")?.options?.find((option) => option.default)?.value).toBe("clone");
-    expect(field(edit, "speech-markup")?.options?.find((option) => option.default)?.value).toBe("bracket-tags");
+    expect(field(edit, "speech-markup")?.options?.find((option) => option.default)?.value).toBe("paired-tags");
     const google = buildProviderModelModal("en-US", "provider", "google", "speech", null, "abcdefgh");
     expect(field(google, "speech-mode")).toBeUndefined();
   });
@@ -1012,6 +1019,7 @@ describe("providers panel rendering", () => {
       "auto",
     ]);
     expect(field("voice-mode_abcdefgh")?.options?.find((option) => option.default)?.value).toBe("auto");
+    expect(field("script-markup_abcdefgh")?.options?.map((option) => option.value)).toEqual([...SPEECH_SCRIPT_MARKUPS]);
     expect(field("script-markup_abcdefgh")?.options?.find((option) => option.default)?.value).toBe("emoji");
     expect(field("supports-instruct_abcdefgh")?.options?.[0]?.default).toBe(true);
 

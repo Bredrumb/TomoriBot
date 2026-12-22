@@ -1,12 +1,11 @@
-import { stripIrodoriMarkup } from "@/utils/speech/irodoriMarkup";
+import { prepareSpeechScript } from "@/utils/speech/pairedTagMarkup";
 import { PCM_STREAM_MIME, readLocalSpeechAudio, type SpeechAudioConsumer } from "@/utils/speech/speechAudioResponse";
 import { log } from "@/utils/misc/logger";
+import { isIrodoriTtsEndpoint, readSpeechEndpointSettings } from "@/utils/provider/customSpeechEndpointSettings";
 import { readProviderErrorBody } from "@/utils/provider/providerErrorMetrics";
 import type { CustomEndpointRow } from "@/types/db/schema";
-import { stripElevenLabsExpressionTags } from "@/utils/audio/elevenLabsShared";
 import { loadStoredVoiceSampleBuffer } from "@/utils/storage/voiceSampleStorage";
 import { fetchUserRemoteUrl } from "@/utils/security/userRemoteFetch";
-import { stripTtsUnsupportedEmojiAttempts } from "@/utils/text/emojiHelper";
 import { loadVoiceSampleById } from "@/utils/db/repositories/SpeechRepository";
 import { resolveTtsSynthesizeTimeoutMs } from "@/providers/custom/styles/ttsSynthesizeTimeout";
 import { getEndpointRemotePolicy } from "@/utils/security/remoteUrlSecurity";
@@ -77,36 +76,9 @@ function resolveExtensionFromContentType(contentType: string): string {
   return "mp3";
 }
 
-function stripAllBracketTags(text: string): string {
-  return text
-    .replace(ANY_BRACKET_TAG_REGEX, "")
-    .replace(/[ \t]+\n/g, "\n")
-    .replace(/\n{3,}/g, "\n\n")
-    .replace(/[^\S\n]+/g, " ")
-    .trim();
-}
-
-function normalizeTtsWhitespace(text: string): string {
-  return text
-    .replace(/[ \t]+\n/g, "\n")
-    .replace(/\n{3,}/g, "\n\n")
-    .replace(/[^\S\n]+/g, " ")
-    .trim();
-}
-
 function stripUnsupportedChatterboxTurboTags(text: string): string {
-  return normalizeTtsWhitespace(
-    text.replace(ANY_BRACKET_TAG_REGEX, (match, rawTag: string) => {
-      const normalizedTag = rawTag.trim().toLowerCase();
-      return CHATTERBOX_TURBO_TAGS.has(normalizedTag) ? match : "";
-    }),
-  );
-}
-
-export function isIrodoriTtsEndpoint(endpoint: CustomEndpointRow): boolean {
-  if (endpoint.extra_config.script_markup === "irodori-v5") return true;
-  return [endpoint.label, endpoint.model_name, endpoint.endpoint_url].some((value) =>
-    value?.toLowerCase().includes("irodori"),
+  return text.replace(ANY_BRACKET_TAG_REGEX, (match, rawTag: string) =>
+    CHATTERBOX_TURBO_TAGS.has(rawTag.trim().toLowerCase()) ? match : "",
   );
 }
 
@@ -152,31 +124,18 @@ export async function synthesizeSpeechViaTtsCloneBuffer(request: TtsCloneBufferR
     request;
   if (endpoint.api_style === "breeze-tts-2") return synthesizeSpeechViaBreeze(request);
 
-  const scriptMarkup = (endpoint.extra_config.script_markup as string | undefined) ?? "plain";
-  const supportsInstruct = Boolean(endpoint.extra_config.supports_instruct);
-  const preserveUnicodeEmojis =
-    scriptMarkup === "emoji" || (scriptMarkup !== "irodori-v5" && isIrodoriTtsEndpoint(endpoint));
-
-  // Unsupported bracket tags are stripped because TTS engines read them aloud.
-  let processedScript: string;
-  let captionText: string;
-  // Gate tag rules by endpoint because callers attach default-on Chatterbox settings to non-Chatterbox engines like
-  // Fish S2 Pro.
+  const { scriptMarkup, supportsInstruct } = readSpeechEndpointSettings(endpoint);
   const chatterboxTagRules = isChatterboxEndpoint(endpoint) ? chatterbox : undefined;
-  const shouldStripBracketTagsForTts = scriptMarkup === "plain" || chatterboxTagRules?.turboEnabled === false;
-  if (shouldStripBracketTagsForTts) {
-    processedScript = stripAllBracketTags(script);
-    captionText = processedScript;
-  } else if (chatterboxTagRules?.turboEnabled === true) {
-    processedScript = stripUnsupportedChatterboxTurboTags(script);
-    captionText = stripElevenLabsExpressionTags(processedScript);
-  } else {
-    processedScript = script;
-    captionText = scriptMarkup === "irodori-v5" ? stripIrodoriMarkup(script) : stripElevenLabsExpressionTags(script);
-  }
-
-  processedScript = stripTtsUnsupportedEmojiAttempts(processedScript, { preserveUnicodeEmojis });
-  captionText = stripTtsUnsupportedEmojiAttempts(captionText, { preserveUnicodeEmojis });
+  const markup =
+    chatterboxTagRules?.turboEnabled === false
+      ? "plain"
+      : scriptMarkup !== "paired-tags" && isIrodoriTtsEndpoint(endpoint)
+        ? "emoji"
+        : scriptMarkup;
+  const { processedScript, captionText } = prepareSpeechScript(
+    chatterboxTagRules?.turboEnabled ? stripUnsupportedChatterboxTurboTags(script) : script,
+    markup,
+  );
 
   if (!processedScript) {
     return {

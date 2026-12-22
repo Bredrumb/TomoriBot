@@ -2311,7 +2311,7 @@ CREATE TABLE IF NOT EXISTS speech_models (
   provider TEXT NOT NULL CHECK (provider IN ('google', 'openrouter', 'vertex', 'elevenlabs')),
   codename TEXT NOT NULL,
   voice_mode TEXT NOT NULL CHECK (voice_mode IN ('design', 'clone', 'auto')),
-  script_markup TEXT CHECK (script_markup IN ('plain', 'bracket-tags')),
+  script_markup TEXT CHECK (script_markup IN ('plain', 'bracket-tags', 'paired-tags', 'emoji')),
   descriptions JSONB,
   is_default BOOLEAN NOT NULL DEFAULT false,
   is_deprecated BOOLEAN NOT NULL DEFAULT false,
@@ -2324,7 +2324,7 @@ CREATE TABLE IF NOT EXISTS speech_models (
   )
 );
 
-SELECT add_column_if_not_exists('speech_models', 'script_markup', 'TEXT', NULL, 'CHECK (script_markup IN (''plain'', ''bracket-tags''))');
+SELECT add_column_if_not_exists('speech_models', 'script_markup', 'TEXT', NULL, 'CHECK (script_markup IN (''plain'', ''bracket-tags'', ''paired-tags'', ''emoji''))');
 ALTER TABLE speech_models DROP CONSTRAINT IF EXISTS speech_models_provider_codename_key;
 CREATE UNIQUE INDEX IF NOT EXISTS speech_models_seeded_codename
   ON speech_models (provider, codename) WHERE NOT is_scoped_registration;

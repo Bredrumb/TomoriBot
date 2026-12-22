@@ -667,6 +667,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Server speech source selections", () => {
       await executeTestSqlFile("src/db/migrations/151_elevenlabs_provider.sql");
       await executeTestSqlFile("src/db/migrations/163_scoped_speech_models.sql");
       await replayDeploymentMigrations();
+      await executeTestSqlFile("src/db/migrations/170_paired_tag_markup.sql");
       await seedModelsFromCatalog(testSql);
     }
     expect((await selections()).design?.custom_endpoint_id).toBe(auto.custom_endpoint_id);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { createSpokenReplyPlayback, takeClause } from "@/utils/voice/spokenReplyPlayback";
-import { customEndpointSchema } from "@/types/db/schema";
+import { customEndpointSchema, speechModelSchema } from "@/types/db/schema";
 import { formatSpokenScript, resolveSpokenExpression, spokenExpressionPrompt } from "@/utils/speech/spokenExpression";
 
 const MAX_CHARS = 2000;
@@ -297,8 +297,42 @@ describe("spoken reply playback", () => {
     expect(prompt).not.toContain("[delivery:");
   });
 
-  it("balances Irodori spans across streamed clauses and hides delivery cues from captions", async () => {
-    const expression = { irodoriV5: true };
+  it.each([
+    "Fish S3 Pro",
+    "Irodori v5",
+  ])("balances %s tags across streamed clauses and keeps only spoken words in captions and history", async (label) => {
+    const source = { kind: "clone", voiceSampleId: 1 } as const;
+    const expression =
+      label === "Fish S3 Pro"
+        ? resolveSpokenExpression({
+            source,
+            target: {
+              kind: "hosted-model",
+              owner: { kind: "server", ownerId: 1 },
+              endpoint: null,
+              credentialId: 1,
+              credentialRevision: 1,
+              credentialProvider: "openrouter",
+              apiKey: "synthetic-key",
+              model: speechModelSchema.parse({
+                speech_model_id: 1,
+                provider: "openrouter",
+                voice_mode: "clone",
+                codename: "fish-audio/s3-pro",
+              }),
+            },
+          })
+        : resolveSpokenExpression({
+            source,
+            endpoint: customEndpointSchema.parse({
+              connection_id: 1,
+              label,
+              capability: "speech",
+              api_style: "tts-clone",
+              endpoint_url: "http://localhost:8010",
+              extra_config: { voice_mode: "clone", script_markup: "paired-tags" },
+            }),
+          });
     const scripts: string[] = [];
     const playback = createSpokenReplyPlayback(
       async (clause) => {
@@ -313,10 +347,16 @@ describe("spoken reply playback", () => {
     const line = "ミリ：[calm, measured]<whisper>ミリ:こんにちは。\nミリ：ミリ:元気？</whisper>";
     const caption = [...line].map((char) => playback.push(char)).join("") + playback.push("", true);
     playback.end();
-    await collect(playback);
+    for await (const packet of playback) {
+      playback.readPacket(() => packet);
+      playback.packetDispatched(true);
+    }
     expect(scripts).toEqual(["[calm, measured]<whisper>こんにちは。</whisper>", "<whisper>元気？</whisper>"]);
     expect(caption.trim()).toBe("こんにちは。\n元気？");
-    expect(spokenExpressionPrompt(expression)).toContain("<whisper>");
+    expect(playback.spokenText).toBe("こんにちは。 元気？");
+    const prompt = spokenExpressionPrompt(expression);
+    expect(prompt).toContain("<whisper>");
+    expect(/\p{Script=Hiragana}/u.test(prompt)).toBe(label === "Irodori v5");
   });
 
   it("removes URLs and citation markers that arrive across speech chunks", async () => {

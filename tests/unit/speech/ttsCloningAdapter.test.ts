@@ -229,7 +229,7 @@ describe("bracket tag handling", () => {
   it("preserves Irodori directions in speech and omits them from both types of caption", async () => {
     const endpoint = {
       ...bracketTagEndpoint("Irodori v5"),
-      extra_config: { script_markup: "irodori-v5" as const, supports_instruct: true },
+      extra_config: { voice_mode: "auto", script_markup: "paired-tags", supports_instruct: true },
     };
     const script = "[soft laugh] <whisper>Hello</whisper>";
     const request = { endpoint, script, apiKey: "", voiceInstructions: "Quietly" };
@@ -239,6 +239,24 @@ describe("bracket tag handling", () => {
 
     const design = await synthesizeSpeechViaTtsVoiceDesign({ ...request, designPrompt: "A clear voice" });
     expect(requestBody).toMatchObject({ text: script, instruct: "A clear voice", style_caption: "Quietly" });
+    expect(design.cleanedCaptionText).toBe("Hello");
+  });
+
+  it("keeps directions in the design prompt for other endpoints that support paired tags", async () => {
+    const endpoint = {
+      ...bracketTagEndpoint("Studio"),
+      extra_config: { voice_mode: "voice-design", script_markup: "paired-tags", supports_instruct: true },
+    };
+    const script = "[soft, measured] <slow>Hello</slow>";
+    const design = await synthesizeSpeechViaTtsVoiceDesign({
+      endpoint,
+      script,
+      apiKey: "",
+      designPrompt: "A clear voice",
+      voiceInstructions: "Quietly",
+    });
+    expect(requestBody).toMatchObject({ text: script, instruct: expect.stringMatching(/A clear voice.*Quietly/s) });
+    expect(requestBody).not.toHaveProperty("style_caption");
     expect(design.cleanedCaptionText).toBe("Hello");
   });
 

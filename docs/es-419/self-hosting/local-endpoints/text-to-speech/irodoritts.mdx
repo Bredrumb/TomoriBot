@@ -133,15 +133,18 @@ La versión actual de Irodori descarga el checkpoint junto con los recursos del 
 
 ## Registro en TomoriBot
 
-Ejecuta `/providers`, elige `+ Agregar nuevo punto de conexión personalizado` y usa la compatibilidad de API de voz:
+En `/providers`, elige `+ Agregar nuevo punto de conexión personalizado`. Selecciona `tts-clone` en
+`Compatibilidad de API` e ingresa la URL de tu versión. Incluye `Irodori` en la etiqueta del punto
+de conexión para que TomoriBot salude en japonés y, con v5, envíe por separado la descripción de
+la voz y las indicaciones de interpretación.
 
-- Compatibilidad de API: `tts-clone`
-- `endpoint_url`: `http://127.0.0.1:8013`
+Guarda la conexión, selecciónala y agrega un modelo de `Voz`. Elige `Automático` en
+`Modo de fuente de voz` y el estilo de marcado que corresponda a tu versión.
 
-Tras guardar la conexión, selecciónala y usa su menú desplegable de modelos para agregar un modelo de voz. Para v4.1, la configuración recomendada es:
-
-- `Modo de fuente de voz`: `Automático`
-- `Estilo de marcado del guion`: `Emoji`
+| Versión | `URL del punto de conexión` | `Estilo de marcado del guion` |
+|---|---|---|
+| v5 Small | `http://127.0.0.1:8019` | `Corchetes + etiquetas pareadas` |
+| v4.1 | `http://127.0.0.1:8013` | `Emoji` |
 
 `Automático` permite que el mismo punto de conexión de Irodori admita ambos modos de voz de TomoriBot, conservando las indicaciones emocionales al enviar:
 

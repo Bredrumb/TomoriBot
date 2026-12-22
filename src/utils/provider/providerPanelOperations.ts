@@ -65,7 +65,9 @@ import {
 } from "@/utils/provider/customImageEndpointSupport";
 import {
   readSpeechEndpointSettings,
+  SPEECH_SCRIPT_MARKUPS,
   speechEndpointSettingsFromSubmittedValues,
+  type SpeechScriptMarkup,
 } from "@/utils/provider/customSpeechEndpointSettings";
 import {
   curatedImageSupportsFromSubmittedValues,
@@ -1511,14 +1513,13 @@ async function registerSharedProviderModel(
     const personal = input.scopeKind === "personal";
     const ownerId = personal ? input.ownerId : input.state.server_id;
     let mode: "clone" | "design" | undefined;
-    let markup: "plain" | "bracket-tags" | undefined;
+    let markup: SpeechScriptMarkup | undefined;
     if (provider === "openrouter") {
       if (input.speechVoiceMode !== "clone" && input.speechVoiceMode !== "design") return { status: "invalid-model" };
       mode = input.speechVoiceMode;
       if (mode === "clone") {
-        if (input.speechScriptMarkup !== "plain" && input.speechScriptMarkup !== "bracket-tags")
-          return { status: "invalid-model" };
-        markup = input.speechScriptMarkup;
+        markup = SPEECH_SCRIPT_MARKUPS.find((value) => value === input.speechScriptMarkup);
+        if (!markup) return { status: "invalid-model" };
       }
     }
     const result = await registerHostedSpeechModelForScope(
@@ -1827,6 +1828,7 @@ async function registerEndpointModel(input: SaveProviderModelInput): Promise<Sav
           connection.api_style,
         )
       : null;
+  if (speechSettings && speechSettings.scriptMarkup !== "paired-tags") delete endpointConfig.irodori_v5;
   const extraConfig =
     input.capability === "image"
       ? {
@@ -1837,7 +1839,7 @@ async function registerEndpointModel(input: SaveProviderModelInput): Promise<Sav
       : speechSettings
         ? {
             // Merge over the stored row so an edit never drops a key the modal did not present.
-            ...(editingEndpoint?.extra_config ?? {}),
+            ...endpointConfig,
             voice_mode: speechSettings.voiceMode,
             script_markup: speechSettings.scriptMarkup,
             supports_instruct: speechSettings.supportsInstruct,
