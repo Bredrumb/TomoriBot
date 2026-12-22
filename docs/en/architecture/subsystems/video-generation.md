@@ -69,14 +69,21 @@ server limits default to unlimited (`0`); a configured server limit uses a 365-d
 
 Server-funded generation reserves quota after the modal is validated and before submission. Personal-provider
 selections bypass server quota accounting. The reservation is a conditional increment on both counters in one
-transaction, so concurrent requests cannot all pass the same preflight. A failed, cancelled, or undelivered
-generation releases the unit it reserved; a delivered video keeps it. Tool cancellation checks the turn
-signal before delivery, but a submitted provider job may still run or incur charges. When the counters
-cannot be read or claimed, the command and tool refuse with a localized quota-unavailable notice instead
-of generating uncounted. The quota reset boundary belongs to the reservation: a release matches the
-reserved day and serverwide period, so a job that finishes after a reset leaves the new window untouched.
+transaction, so concurrent requests cannot all pass the same preflight. If the counters are unavailable,
+the command and tool stop before submission. A refund applies to the reserved day and serverwide
+period so a late refund leaves the new window untouched.
+
+The command and tool release the reservation if the provider rejects the request. Once generation
+finishes, both keep the unit even if Discord rejects the upload. OpenRouter also returns the job ID
+and available cost when the completed video cannot be downloaded. Both callers record that usage,
+keep the reservation and warn that generating again may cost more. Cancelling the tool after
+submission keeps the unit because the remote job can still run.
 
 ## Discord delivery constraints
+
+The image and video commands report a rejected Discord upload by editing the deferred reply.
+If Discord leaves delivery uncertain, they send an ephemeral follow-up so a successful upload
+stays visible. Neither path resubmits the generation request.
 
 Generated videos must satisfy Discord attachment limits:
 
