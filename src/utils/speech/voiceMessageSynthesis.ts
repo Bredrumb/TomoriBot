@@ -75,7 +75,7 @@ import { ZodError } from "zod";
 import { ResponseSizeError } from "@/utils/security/boundedResponse";
 import { reportProviderFailure } from "@/utils/provider/providerErrorMetrics";
 import type { SpeechAudioConsumer } from "@/utils/speech/speechAudioResponse";
-import { stripIrodoriMarkup } from "@/utils/speech/irodoriMarkup";
+import { prepareSpeechScript } from "@/utils/speech/pairedTagMarkup";
 import { formatSpokenScript, resolveSpokenExpression } from "@/utils/speech/spokenExpression";
 
 export type VoiceBackendKey =
@@ -470,6 +470,7 @@ async function synthesizeHostedVoiceMessage(
       !!source.designPrompt.trim() &&
       source.designPrompt.length <= HOSTED_SPEECH_LIMITS.descriptionCharacters;
     let audio: Buffer | undefined;
+    let cleanedCaptionText: string | undefined;
     const option = findProviderOption(target.credentialProvider);
     if (option || target.credentialProvider !== target.model.provider) {
       const capability = target.model.voice_mode === "clone" ? "speech-clone" : "speech-design";
@@ -517,6 +518,12 @@ async function synthesizeHostedVoiceMessage(
       );
     } else if (target.model.provider === "openrouter") {
       if (source.kind !== "clone" && source.kind !== "clone-buffer") throw new HostedSpeechError("invalid_request");
+      const { processedScript: script, captionText } = prepareSpeechScript(
+        request.script,
+        hostedSpeechScriptMarkup(target),
+      );
+      cleanedCaptionText = captionText;
+      if (!script) throw new HostedSpeechError("invalid_request");
       const sample = source.kind === "clone" ? await loadVoiceSampleById(source.voiceSampleId) : null;
       const reference =
         source.kind === "clone-buffer"
@@ -549,7 +556,7 @@ async function synthesizeHostedVoiceMessage(
           shape: "clone",
           model: target.model,
           apiKey: target.apiKey,
-          script: request.script,
+          script,
           direction: request.voiceInstructions,
           reference: wav,
           transcript,
@@ -599,7 +606,7 @@ async function synthesizeHostedVoiceMessage(
       audioBuffer: audio,
       contentType: target.model.provider === "openrouter" ? "audio/mpeg" : "audio/wav",
       extension: target.model.provider === "openrouter" ? "mp3" : "wav",
-      cleanedCaptionText: stripElevenLabsExpressionTags(request.script),
+      cleanedCaptionText: cleanedCaptionText ?? stripElevenLabsExpressionTags(request.script),
       backendKey,
       cleanupPending,
     };
@@ -864,10 +871,10 @@ export async function synthesizeVoiceMessage(
   async function retry(target: SpeechTargetResult, source: ResolvedVoiceSource): Promise<VoiceMessageSynthesisResult> {
     if (request.abortSignal?.aborted || !speechTargetAcceptsSource(target, source)) return result;
     const targetMarkup = scriptMarkup(target);
-    let script = request.script;
-    if (originalMarkup === "irodori-v5" && targetMarkup !== originalMarkup) script = stripIrodoriMarkup(script).trim();
-    if (originalMarkup === "bracket-tags" && targetMarkup !== originalMarkup)
-      script = stripElevenLabsExpressionTags(script);
+    const script =
+      originalMarkup === targetMarkup || originalMarkup === "plain"
+        ? request.script
+        : prepareSpeechScript(request.script, "plain").processedScript;
     const fallback = await run({ ...trackedRequest, target, source, script });
     const usedSourceFallback = isPersonaClone(result.effectiveSource) && source.kind === "design";
     if (usedSourceFallback && fallback.errorKind === "script_too_long") return result;

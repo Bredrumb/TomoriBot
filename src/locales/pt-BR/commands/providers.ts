@@ -244,12 +244,7 @@ export default {
       design: "Envie a descrição da voz, as instruções de entonação e o roteiro em um único prompt.",
     },
     speech_markup_label: "Marcação do roteiro",
-    speech_markup_description:
-      "Só para Clone de Voz. Use Tags em Colchetes se o modelo interpretar indicações como [laughs].",
-    speech_markups: {
-      plain: "Simples",
-      "bracket-tags": "Tags em Colchetes",
-    },
+    speech_markup_description: "Só para Clone de Voz. Escolha as indicações que este modelo entende.",
     speech_mode_mismatch: "Este modelo usa {mode}. Selecione {mode} para adicioná-lo.",
     model_voice_mode_label: `Modo de Fonte de Voz`,
     model_voice_mode_description: `Como o servidor decide com qual voz falar. Corresponda a como você o iniciou.`,
@@ -266,14 +261,14 @@ export default {
     model_script_markup_label: `Estilo de Marcação de Script`,
     model_script_markup_description: `O que faço com sinais de entrega antes de enviar. Escolha o que o servidor entende.`,
     script_markups: {
-      "irodori-v5": `Tags Irodori v5`,
+      "paired-tags": `Colchetes + Pares de Tags`,
       plain: `Simples`,
       "bracket-tags": `Tags em Colchetes`,
       emoji: `Emoji`,
     },
     script_markup_descriptions: {
-      "irodori-v5": `Use [soft laugh] para uma indicação ou <whisper>palavras</whisper> para um trecho.`,
-      plain: `Remova todos os sinais. Escolha se o servidor os leria em voz alta.`,
+      "paired-tags": `Preserve [soft laugh] e <whisper>palavras</whisper>, como esperam o Fish S3 Pro e o Irodori v5.`,
+      plain: `Remova todas as indicações. Use esta opção se o modelo as ler em voz alta.`,
       "bracket-tags": `Mantenha sinais como [excited] ou [whisper] intactos.`,
       emoji: `Mantenha sinais de emoji como um sorriso ou um choro intactos.`,
     },

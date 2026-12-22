@@ -2,6 +2,7 @@ import { DEFAULT_VOICE_SOURCE_PRIORITY } from "@/constants/speech";
 import { RESPONSE_REVIEW_ITEM_VALUES, DEFAULT_RESPONSE_REVIEW_ITEMS } from "@/constants/responseReview";
 import { getDiscordTextLength } from "@/utils/text/discordTextLimits";
 import { DEFAULT_MESSAGE_FETCH_LIMIT } from "@/utils/discord/messageFetchLimit";
+import { SPEECH_SCRIPT_MARKUPS } from "@/utils/provider/customSpeechEndpointSettings";
 import { StickerFormatType } from "discord.js";
 import { z } from "zod";
 import { generatedMediaSourceSchema, type GeneratedMediaSource } from "@/types/provider/generationModels";
@@ -353,7 +354,7 @@ export const speechModelSchema = z.object({
   provider: z.enum(["google", "openrouter", "vertex", "elevenlabs"]),
   codename: z.string().min(1),
   voice_mode: z.enum(["design", "clone", "auto"]),
-  script_markup: z.enum(["plain", "bracket-tags"]).nullish(),
+  script_markup: z.enum(SPEECH_SCRIPT_MARKUPS).nullish(),
   descriptions: z.record(z.string(), z.string()).nullable().default(null),
   is_default: z.boolean().default(false),
   is_deprecated: z.boolean().default(false),

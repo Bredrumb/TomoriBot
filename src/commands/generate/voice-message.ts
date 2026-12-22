@@ -44,11 +44,10 @@ import {
 import { setCachedVoiceTranscript } from "@/utils/audio/voiceTranscriptCache";
 import { generateVoiceMessageMetadata } from "@/utils/audio/voiceMessageMetadata";
 import { isChatterboxEndpoint } from "@/providers/custom/styles/ttsCloningAdapter";
-import { readSpeechEndpointSettings } from "@/utils/provider/customSpeechEndpointSettings";
 import {
-  hostedSpeechScriptMarkup,
   isElevenLabsTarget,
   resolveSpeechTargets,
+  speechScriptVariant,
   speechTargetSource,
   speechTargetForSource,
   speechTargetFingerprint,
@@ -564,8 +563,7 @@ export async function execute(
   }
 
   const defaultSource = selectDefaultVoiceSource(candidates);
-  let speechEndpoint = speechTargetForSource(targets, defaultSource?.shape);
-  let effectiveEndpoint = speechEndpoint?.endpoint ?? null;
+  const defaultTarget = speechTargetForSource(targets, defaultSource?.shape);
 
   const anyDesignShape = candidates.some((candidate) => candidate.shape === "design");
   const cloneInstructionsAvailable = resolveVoiceSourceCapabilities(
@@ -582,14 +580,7 @@ export async function execute(
     modalComponents = buildVoiceMessageModalComponents({
       locale,
       candidates,
-      scriptMarkup:
-        speechEndpoint?.kind === "hosted-model"
-          ? hostedSpeechScriptMarkup(speechEndpoint)
-          : effectiveEndpoint?.api_style === "breeze-tts-2"
-            ? "breeze"
-            : effectiveEndpoint
-              ? readSpeechEndpointSettings(effectiveEndpoint).scriptMarkup
-              : undefined,
+      scriptMarkup: defaultTarget ? speechScriptVariant(defaultTarget) : undefined,
       // Requires a design-shaped candidate rather than a design-capable endpoint, because an auto endpoint with only
       // clone candidates would render Delivery Direction only for the dispatcher to drop it.
       designShapeAvailable: anyDesignShape,
@@ -674,8 +665,7 @@ export async function execute(
       })
     : [];
   const selectedSource = freshCandidates.find((candidate) => candidate.id === selectedSourceId);
-  speechEndpoint = speechTargetForSource(freshTargets, selectedSource?.shape);
-  effectiveEndpoint = speechEndpoint?.endpoint ?? null;
+  const speechEndpoint = speechTargetForSource(freshTargets, selectedSource?.shape);
   const originalTarget = speechTargetForSource(targets, selectedSource?.shape);
   const originalSource = candidates.find((candidate) => candidate.id === selectedSourceId);
   const freshDenial = freshTargets.denials?.[originalSource?.shape === "design" ? "design" : "clone"];
@@ -811,7 +801,7 @@ export async function execute(
           },
         }
       : {}),
-    endpoint: effectiveEndpoint,
+    endpoint: speechEndpoint?.endpoint ?? null,
     endpointApiKey: speechEndpoint?.apiKey ?? "",
     source: voiceSource,
     script,

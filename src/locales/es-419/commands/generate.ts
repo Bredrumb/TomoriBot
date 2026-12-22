@@ -240,6 +240,7 @@ export default {
         title: `Mensaje de voz`,
         script_label: `Mensaje de voz`,
         script_placeholder_irodori_v5: `[soft laugh] おはよう。<whisper>まだ寝てる？</whisper>`,
+        script_placeholder_paired_tags: `[soft laugh] ¡Buenos días! <whisper>¿Dormiste bien?</whisper>`,
         script_description: `Las palabras exactas que se hablarán; el marcado se interpreta como interpretación, no como habla`,
         script_placeholder_bracket_tags: `[feliz] ¡Buenos días! [ríe] ¿Dormiste bien?`,
         script_placeholder_breeze: "¡Buenos días! [laugh] ¿Dormiste bien?",

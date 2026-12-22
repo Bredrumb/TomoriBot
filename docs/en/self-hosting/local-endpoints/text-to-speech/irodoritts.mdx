@@ -12,7 +12,7 @@ two versions. Each installs separately and uses its own port, so both can run at
 | | v5 Small | v4.1 |
 |---|---|---|
 | Delivery cues | Bracketed English cues and paired tags | Unicode emoji |
-| `Script Markup Style` | `Irodori v5 Tags` | `Emoji` |
+| `Script Markup Style` | `Bracket + Paired Tags` | `Emoji` |
 | Default URL | `http://127.0.0.1:8019` | `http://127.0.0.1:8013` |
 | Start with the bot | `bun run launch --irodori5` | `bun run launch --irodoritts` |
 | Checkpoints | [v5 Small](https://huggingface.co/Aratako/Irodori-TTS-v5-Small) | Small, Large, quantized Large, community fine-tunes |
@@ -108,8 +108,9 @@ instead.
 For a development bot on the same machine, add the server's host and port (such as
 `127.0.0.1:8019`) to `ALLOW_PRIVATE_NETWORK` and restart the bot.
 
-1. In `/providers`, choose `Add New Custom Endpoint` with API compatibility `tts-clone` and the
-   version's default URL.
+1. In `/providers`, choose `+ Add New Custom Endpoint` with `API Compatibility` set to `TTS Clone` and the
+   version's default URL. Include `Irodori` in the `Endpoint Label` so TomoriBot uses Japanese
+   greetings and sends v5 delivery instructions separately from the voice description.
 2. Add a `Speech` model with `Voice Source Mode` set to `Auto` and the version's `Script Markup Style`.
    `Auto` lets one endpoint serve both voice cloning and voice design. Choose `Voice Clone` to use
    reference clips only.

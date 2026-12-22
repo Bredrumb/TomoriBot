@@ -56,6 +56,7 @@ import {
   SPEECH_SCRIPT_MARKUPS,
   SPEECH_VOICE_MODES,
   type SpeechEndpointSettings,
+  type SpeechScriptMarkup,
 } from "@/utils/provider/customSpeechEndpointSettings";
 import {
   getAllProviderChoices,
@@ -227,7 +228,7 @@ const VOICE_MODE_KEYS: Record<(typeof SPEECH_VOICE_MODES)[number], { label: stri
   },
 };
 
-const SCRIPT_MARKUP_KEYS: Record<(typeof SPEECH_SCRIPT_MARKUPS)[number], { label: string; description: string }> = {
+const SCRIPT_MARKUP_KEYS: Record<SpeechScriptMarkup, { label: string; description: string }> = {
   plain: {
     label: "commands.providers.script_markups.plain",
     description: "commands.providers.script_markup_descriptions.plain",
@@ -236,9 +237,9 @@ const SCRIPT_MARKUP_KEYS: Record<(typeof SPEECH_SCRIPT_MARKUPS)[number], { label
     label: "commands.providers.script_markups.bracket-tags",
     description: "commands.providers.script_markup_descriptions.bracket-tags",
   },
-  "irodori-v5": {
-    label: "commands.providers.script_markups.irodori-v5",
-    description: "commands.providers.script_markup_descriptions.irodori-v5",
+  "paired-tags": {
+    label: "commands.providers.script_markups.paired-tags",
+    description: "commands.providers.script_markup_descriptions.paired-tags",
   },
   emoji: {
     label: "commands.providers.script_markups.emoji",
@@ -745,6 +746,15 @@ function removalRouteFields(entry: ProviderPanelEntry): {
   return { entryKind: "brave", entryKey: "brave" };
 }
 
+function buildScriptMarkupOptions(locale: string, selected: SpeechScriptMarkup) {
+  return SPEECH_SCRIPT_MARKUPS.map((markup) => ({
+    value: markup,
+    label: safeSelectOptionText(localizer(locale, SCRIPT_MARKUP_KEYS[markup].label), 100),
+    description: safeSelectOptionText(localizer(locale, SCRIPT_MARKUP_KEYS[markup].description), 100),
+    default: markup === selected,
+  }));
+}
+
 export function buildProviderModelModal(
   locale: string,
   entryKind: "provider" | "endpoint",
@@ -985,18 +995,7 @@ export function buildProviderModelModal(
           type: 21,
           custom_id: buildProviderModelModalFieldId("speech-markup", nonce),
           required: true,
-          options: [
-            {
-              value: "plain",
-              label: safeSelectOptionText(localizer(locale, "commands.providers.speech_markups.plain"), 100),
-              default: settings?.scriptMarkup !== "bracket-tags",
-            },
-            {
-              value: "bracket-tags",
-              label: safeSelectOptionText(localizer(locale, "commands.providers.speech_markups.bracket-tags"), 100),
-              default: settings?.scriptMarkup === "bracket-tags",
-            },
-          ],
+          options: buildScriptMarkupOptions(locale, settings?.scriptMarkup ?? "plain"),
         },
       },
     );
@@ -1031,12 +1030,7 @@ export function buildProviderModelModal(
             type: 21,
             custom_id: buildProviderModelModalFieldId("script-markup", nonce),
             required: true,
-            options: SPEECH_SCRIPT_MARKUPS.map((markup) => ({
-              value: markup,
-              label: safeSelectOptionText(localizer(locale, SCRIPT_MARKUP_KEYS[markup].label), 100),
-              description: safeSelectOptionText(localizer(locale, SCRIPT_MARKUP_KEYS[markup].description), 100),
-              default: markup === speech.settings.scriptMarkup,
-            })),
+            options: buildScriptMarkupOptions(locale, speech.settings.scriptMarkup),
           },
         },
         {

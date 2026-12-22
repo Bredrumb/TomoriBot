@@ -133,17 +133,16 @@ Irodori hiện tải checkpoint cùng mọi tài nguyên tokenizer đi kèm tron
 
 ## Đăng ký trong TomoriBot
 
-Chạy `/providers`, chọn `Thêm endpoint tùy chỉnh mới`, và dùng độ tương thích API giọng nói:
+Trong `/providers`, chọn `+ Thêm endpoint tùy chỉnh mới` và đặt `Độ tương thích API` thành `Sao chép TTS`. Thêm `Irodori` vào `Nhãn endpoint` để TomoriBot dùng lời chào bằng tiếng Nhật. Với v5, TomoriBot cũng sẽ gửi riêng chỉ dẫn cách đọc và phần mô tả giọng đọc.
 
-- Độ tương thích API: `tts-clone`
-- `endpoint_url`: `http://127.0.0.1:8013`
+Nhập `URL endpoint` mặc định của phiên bản bạn dùng. Sau khi lưu kết nối, chọn kết nối đó và thêm model `Giọng nói` từ menu thả xuống. Đặt `Chế độ nguồn giọng đọc` thành `Tự động` và chọn `Kiểu định dạng kịch bản` theo bảng sau.
 
-Sau khi lưu kết nối, chọn nó và dùng dropdown model để thêm một model `Giọng nói`. Với bản v4.1, cấu hình khuyên dùng là:
+| Phiên bản | `URL endpoint` mặc định | `Kiểu định dạng kịch bản` |
+|---|---|---|
+| v5 Small | `http://127.0.0.1:8019` | `Thẻ trong ngoặc vuông + thẻ đôi` |
+| v4.1 | `http://127.0.0.1:8013` | `Emoji` |
 
-- `Chế độ nguồn giọng đọc`: `Tự động`
-- `Kiểu định dạng kịch bản`: `Emoji`
-
-`Tự động` giúp cùng một endpoint Irodori hỗ trợ cả hai chế độ giọng nói của TomoriBot để các dấu hiệu cảm xúc được giữ nguyên khi gửi:
+Với `Tự động`, một endpoint Irodori có thể hỗ trợ cả hai chế độ giọng nói của TomoriBot.
 
 - Các persona đã gán mẫu giọng nói trong `Persona` > `Giọng nói` sẽ gửi đoạn âm thanh tham chiếu đã lưu để nhân bản giọng nói.
 - Các persona đã đặt mô tả VoiceDesign trong `Persona` > `Giọng nói` sẽ gửi prompt ngôn ngữ tự nhiên đã lưu làm điều kiện `caption` cho Irodori.

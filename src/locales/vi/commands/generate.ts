@@ -240,6 +240,7 @@ export default {
         title: `Tin nhắn thoại`,
         script_label: `Tin nhắn thoại`,
         script_placeholder_irodori_v5: `[soft laugh] おはよう。<whisper>まだ寝てる？</whisper>`,
+        script_placeholder_paired_tags: `[soft laugh] Chào buổi sáng! <whisper>Bạn ngủ ngon không?</whisper>`,
         script_description: `Lời thoại đọc to chính xác; thẻ định dạng là gợi ý biểu cảm, không đọc thành tiếng`,
         script_placeholder_bracket_tags: `[vui vẻ] Chào buổi sáng! [cười] Bạn ngủ ngon không?`,
         script_placeholder_breeze: "Chào buổi sáng! [laugh] Bạn ngủ ngon không?",

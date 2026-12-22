@@ -128,7 +128,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted speech synthesis lifecycle and fall
             return Response.json(
               url.endsWith("/endpoints")
                 ? { data: { endpoints: [{ supports_voice_cloning: true }] } }
-                : { data: [{ id: "fish-audio/s2.1-pro" }] },
+                : { data: [{ id: "fish-audio/s3-pro" }] },
             );
           if (url.endsWith("/audio/speech"))
             return new Response(new Uint8Array(mp3), { headers: { "Content-Type": "audio/mpeg" } });
@@ -355,7 +355,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted speech synthesis lifecycle and fall
             }
             expect(result.data).toMatchObject({
               mode,
-              target: mode === "design" ? "gemini-3.8-flash-tts" : "fish-audio/s2.1-pro",
+              target: mode === "design" ? "gemini-3.8-flash-tts" : "fish-audio/s3-pro",
             });
           }
         }

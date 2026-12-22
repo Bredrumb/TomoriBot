@@ -244,12 +244,7 @@ export default {
       design: "Gửi mô tả giọng đọc, chỉ dẫn cách đọc và kịch bản trong cùng một prompt.",
     },
     speech_markup_label: "Định dạng kịch bản",
-    speech_markup_description:
-      "Chỉ khi sao chép giọng đọc. Chọn Thẻ trong ngoặc vuông nếu model làm theo chỉ dẫn như [laughs].",
-    speech_markups: {
-      plain: "Văn bản thuần",
-      "bracket-tags": "Thẻ trong ngoặc vuông",
-    },
+    speech_markup_description: "Chỉ khi sao chép giọng đọc. Chọn kiểu gợi ý biểu cảm mà model này hiểu.",
     speech_mode_mismatch: "Model này dùng chế độ {mode}. Chọn {mode} để thêm model.",
     model_voice_mode_label: `Chế độ nguồn giọng đọc`,
     model_voice_mode_description: `Cách máy chủ này chọn giọng để nói. Khớp với cách bạn đã khởi chạy dịch vụ.`,
@@ -266,14 +261,14 @@ export default {
     model_script_markup_label: `Kiểu định dạng kịch bản`,
     model_script_markup_description: `Cách mình xử lý gợi ý biểu cảm trước khi gửi câu thoại. Chọn kiểu máy chủ này hiểu.`,
     script_markups: {
-      "irodori-v5": `Thẻ Irodori v5`,
+      "paired-tags": `Thẻ trong ngoặc vuông + thẻ đôi`,
       plain: `Thuần văn bản`,
       "bracket-tags": `Thẻ trong ngoặc vuông`,
       emoji: `Emoji`,
     },
     script_markup_descriptions: {
-      "irodori-v5": `Dùng [soft laugh] làm gợi ý hoặc <whisper>words</whisper> cho một đoạn.`,
-      plain: `Lược bỏ mọi gợi ý. Chọn tùy chọn này nếu máy chủ sẽ đọc thành lời cả gợi ý.`,
+      "paired-tags": `Giữ nguyên [soft laugh] và <whisper>words</whisper>. Dành cho Fish S3 Pro và Irodori v5.`,
+      plain: `Bỏ mọi gợi ý biểu cảm. Chọn mục này nếu model đọc cả gợi ý thành tiếng.`,
       "bracket-tags": `Giữ nguyên các gợi ý như [excited] hoặc [whisper].`,
       emoji: `Giữ nguyên các gợi ý emoji như nụ cười hoặc tiếng khóc.`,
     },

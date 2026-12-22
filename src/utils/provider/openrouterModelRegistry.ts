@@ -16,6 +16,7 @@ import { getOrFetchOpenRouterDecisionModel } from "@/utils/cache/openrouterDecis
 import { log } from "@/utils/misc/logger";
 import { llmModelRepo, llmProviderRepo } from "@/utils/db/repositories";
 import type { ImageEndpointSupports } from "@/utils/provider/customImageEndpointSupport";
+import type { SpeechScriptMarkup } from "@/utils/provider/customSpeechEndpointSettings";
 import { isOpenRouterGeminiModelCodename } from "@/utils/provider/openrouterModelCapabilities";
 import { resolveDescription } from "@/utils/text/localizer";
 import { validateOpenRouterSpeechModel } from "@/utils/cache/openrouterSpeechModelCache";
@@ -444,7 +445,7 @@ export async function registerHostedSpeechModelForScope(
   modelName: string,
   replacedModelId?: number,
   speechMode?: VoiceSourceMode,
-  speechMarkup?: "plain" | "bracket-tags",
+  speechMarkup?: SpeechScriptMarkup,
 ): Promise<RegisterOpenRouterModelResult | { status: "speech_mode_mismatch"; mode: VoiceSourceMode }> {
   const catalogProvider = findProviderOption(provider)?.catalogProvider ?? provider;
   const codename = normalizeModelCodename(modelName);

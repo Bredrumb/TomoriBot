@@ -248,11 +248,7 @@ export default {
     },
     speech_markup_label: "Marcado del guion",
     speech_markup_description:
-      "Solo para Clon de voz. Elige Etiquetas entre corchetes si el modelo interpreta [laughs].",
-    speech_markups: {
-      plain: "Plano",
-      "bracket-tags": "Etiquetas entre corchetes",
-    },
+      "Solo para Clon de voz. Elige las indicaciones de interpretación que entiende este modelo.",
     speech_mode_mismatch: "Este modelo usa {mode}. Selecciona {mode} para agregarlo.",
     model_voice_mode_label: `Modo de fuente de voz`,
     model_voice_mode_description: `Cómo decide este servidor con qué voz hablar. Hazlo coincidir con la forma en que lo iniciaste.`,
@@ -269,14 +265,14 @@ export default {
     model_script_markup_label: `Estilo de marcado del guion`,
     model_script_markup_description: `Qué hago con las indicaciones de interpretación al enviar. Elige lo que este servidor entiende.`,
     script_markups: {
-      "irodori-v5": `Etiquetas Irodori v5`,
+      "paired-tags": `Corchetes + etiquetas pareadas`,
       plain: `Plano`,
       "bracket-tags": `Etiquetas entre corchetes`,
       emoji: `Emoji`,
     },
     script_markup_descriptions: {
-      "irodori-v5": `Usa [soft laugh] como indicación o <whisper>words</whisper> para un fragmento.`,
-      plain: `Quita todas las indicaciones. Elige esto si el servidor las leería en voz alta.`,
+      "paired-tags": `Conserva [soft laugh] y <whisper>words</whisper> sin cambios, como piden Fish S3 Pro e Irodori v5.`,
+      plain: `Quita todas las indicaciones. Elige esto si el modelo las leería en voz alta.`,
       "bracket-tags": `Conserva indicaciones como [emocionado] o [susurro] intactas.`,
       emoji: `Conserva indicaciones con emoji, como una sonrisa o un sollozo, intactas.`,
     },

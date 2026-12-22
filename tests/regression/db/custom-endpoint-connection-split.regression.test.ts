@@ -566,6 +566,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Custom Endpoint connection and model split
       await executeTestSqlFile("src/db/migrations/163_scoped_speech_models.sql");
       await executeTestSqlFile("src/db/migrations/164_clone_voice_priority.sql");
       await replayDeploymentMigrations();
+      await executeTestSqlFile("src/db/migrations/170_paired_tag_markup.sql");
       await seedModelsFromCatalog(testSql);
       await testSql`DROP INDEX IF EXISTS idx_custom_endpoint_connections_server_unique`;
       await testSql`DROP INDEX IF EXISTS idx_custom_endpoint_connections_user_unique`;

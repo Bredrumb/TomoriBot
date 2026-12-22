@@ -117,6 +117,8 @@ export function openRouterSpeechRates(codename: string, pricing: unknown): Choic
         : { input: prompt * 1_000_000, output: completion * 1_000_000 };
     case "bytedance-seed/seed-audio-1-0":
       return completion === undefined ? null : [{ unit: "audio_second", price: completion }];
+    case "fish-audio/s3-pro":
+    case "fish-audio/s3-pro:free":
     case "fish-audio/s2.1-pro":
     case "fish-audio/s2.1-pro-free:free":
       return prompt === undefined ? null : [{ unit: "byte", price: prompt * 1_000_000 }];

@@ -149,7 +149,8 @@ function formatSourceDescription(locale: string, candidate: VoiceSourceCandidate
 }
 
 function resolveScriptPlaceholderKey(scriptMarkup: string | undefined): string {
-  if (scriptMarkup === "irodori-v5") return "commands.generate.voice-message.modal.script_placeholder_irodori_v5";
+  if (scriptMarkup === "irodori") return "commands.generate.voice-message.modal.script_placeholder_irodori_v5";
+  if (scriptMarkup === "paired-tags") return "commands.generate.voice-message.modal.script_placeholder_paired_tags";
   if (scriptMarkup === "breeze") return "commands.generate.voice-message.modal.script_placeholder_breeze";
   if (scriptMarkup === "bracket-tags") return "commands.generate.voice-message.modal.script_placeholder_bracket_tags";
   if (scriptMarkup === "emoji") return "commands.generate.voice-message.modal.script_placeholder_emoji";

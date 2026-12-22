@@ -202,9 +202,9 @@ Khi bật `Hình ảnh tham chiếu`, định dạng Images API gửi hình ản
 | OpenRouter Seed Audio, Qwen-Audio-3.1-TTS Next | Thiết kế giọng đọc | Không |
 | Các model phiên âm OpenRouter | Không | ✅ |
 
-Seed Audio 1.0 là model mặc định cho chế độ Thiết kế giọng đọc trên OpenRouter. Để thêm model khác, mở OpenRouter trong `/providers` hoặc `/personal providers`, chọn `+ Thêm model Giọng nói mới` rồi nhập chính xác ID của model trong danh mục giọng nói của OpenRouter. Khi bạn lưu, TomoriBot sẽ dùng model đó cho chế độ bạn chọn.
+Trên OpenRouter, model mặc định là Fish S3 Pro cho chế độ `Sao chép giọng đọc` và Seed Audio 1.0 cho chế độ `Thiết kế giọng đọc`. Để thêm model khác, mở OpenRouter trong `/providers` hoặc `/personal providers`, chọn `+ Thêm model Giọng nói mới` rồi nhập chính xác ID của model trong danh mục giọng nói của OpenRouter. Khi bạn lưu, TomoriBot sẽ dùng model đó cho chế độ bạn chọn.
 
-- Chọn `Sao chép giọng đọc` nếu model nhận bản ghi âm tham chiếu. Nếu model hiểu các chỉ dẫn như `[laughs]`, chọn `Thẻ trong ngoặc vuông`. Nếu không, chọn `Văn bản thuần`.
+- Chọn `Sao chép giọng đọc` nếu model nhận bản ghi âm tham chiếu. Chọn `Thẻ trong ngoặc vuông` cho các gợi ý biểu cảm như `[laughs]`. Nếu model còn hỗ trợ cú pháp như `<whisper>just these words</whisper>`, chọn `Thẻ trong ngoặc vuông + thẻ đôi`. Chọn `Emoji` nếu model dùng emoji để biểu đạt cảm xúc hoặc `Thuần văn bản` để bỏ mọi gợi ý.
 - Chọn `Thiết kế giọng đọc` nếu model nhận mô tả giọng đọc, chỉ dẫn cách đọc và kịch bản trong cùng một prompt. Model yêu cầu giọng có sẵn có thể đọc thành tiếng cả phần mô tả. Với Qwen Next và các model bạn tự thêm, toàn bộ prompt dài tối đa 1.100 ký tự.
 
 Các model tích hợp sẵn dùng định dạng kịch bản riêng và yêu cầu đúng chế độ ghi trong bảng.

@@ -413,6 +413,45 @@ describe("stored sample fallback", () => {
   });
   afterEach(() => mock.restore());
 
+  it.each([
+    ["fish-audio/s3-pro", "[soft, measured] <whisper>Hello</whisper>", "Hello"],
+    ["paired-tags", "[soft, measured] <whisper>Hello</whisper>", "Hello"],
+    ["bracket-tags", "[soft, measured] Hello", "Hello"],
+    ["plain", "Hello", "Hello"],
+    ["emoji", "😊 Hello", "😊 Hello"],
+  ] as const)("sends supported OpenRouter cues for %s and cleans its caption", async (selection, sent, caption) => {
+    const script_markup = selection === "fish-audio/s3-pro" ? null : selection;
+    const codename = script_markup ? "example/clone" : selection;
+    const model = { ...input.target.model, codename, script_markup, is_scoped_registration: script_markup !== null };
+    const synthesize = spyOn(openrouter, "synthesizeOpenRouterSpeech").mockResolvedValue(Buffer.from("audio"));
+    const result = await synthesizeVoiceMessage({
+      ...input,
+      target: { ...input.target, model },
+      script: "[soft, measured] 😊 <whisper>Hello</whisper>",
+      voiceInstructions: "Quietly",
+    });
+    const request = synthesize.mock.calls[0]?.[0];
+    expect(request?.script).toBe(sent);
+    expect(request?.direction).toBe("Quietly");
+    expect(result).toMatchObject({ success: true, cleanedCaptionText: caption });
+  });
+
+  it("rejects a plain OpenRouter script with only delivery cues before requesting speech", async () => {
+    const model = {
+      ...input.target.model,
+      codename: "example/clone",
+      script_markup: "plain" as const,
+      is_scoped_registration: true,
+    };
+    const result = await synthesizeVoiceMessage({
+      ...input,
+      target: { ...input.target, model },
+      script: "[soft, measured] 😊",
+    });
+    expect(result).toMatchObject({ success: false, errorKind: "invalid_request" });
+    expect(openrouter.synthesizeOpenRouterSpeech).not.toHaveBeenCalled();
+  });
+
   it("uses the description once after a clone outage and strips bracket cues for plain speech", async () => {
     const result = await synthesizeVoiceMessage(input);
     expect(result).toMatchObject({ success: true, usedSourceFallback: true, effectiveSource: "design" });
@@ -528,12 +567,16 @@ describe("stored sample fallback", () => {
     expect(designRequests).toHaveLength(1);
   });
 
-  it("strips Irodori markup when switching to a plain Design target", async () => {
+  it.each([
+    ["paired-tags", "[soft laugh] <whisper>Hello</whisper>"],
+    ["emoji", "😊 Hello"],
+    ["bracket-tags", "[soft, measured] Hello"],
+  ] as const)("strips %s cues when switching to a plain Design target", async (scriptMarkup, script) => {
     cloneMock.mockResolvedValueOnce({ success: false, errorKind: "request_failed" });
     const result = await synthesizeVoiceMessage({
       ...input,
-      target: { ...design, endpoint: makeEndpoint({ voiceMode: "clone", scriptMarkup: "irodori-v5" }) },
-      script: "[soft laugh] <whisper>Hello</whisper>",
+      target: { ...design, endpoint: makeEndpoint({ voiceMode: "clone", scriptMarkup }) },
+      script,
     });
     expect(result.success).toBe(true);
     expect(designRequests[0]?.script).toBe("Hello");

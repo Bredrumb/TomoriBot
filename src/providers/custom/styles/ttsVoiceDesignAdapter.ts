@@ -1,10 +1,9 @@
-import { stripIrodoriMarkup } from "@/utils/speech/irodoriMarkup";
+import { prepareSpeechScript } from "@/utils/speech/pairedTagMarkup";
 import { PCM_STREAM_MIME, readLocalSpeechAudio, type SpeechAudioConsumer } from "@/utils/speech/speechAudioResponse";
 import type { CustomEndpointRow } from "@/types/db/schema";
-import { stripElevenLabsExpressionTags } from "@/utils/audio/elevenLabsShared";
 import { fetchUserRemoteUrl } from "@/utils/security/userRemoteFetch";
-import { stripTtsUnsupportedEmojiAttempts } from "@/utils/text/emojiHelper";
 import { log } from "@/utils/misc/logger";
+import { isIrodoriV5Endpoint, readSpeechEndpointSettings } from "@/utils/provider/customSpeechEndpointSettings";
 import { readProviderErrorBody } from "@/utils/provider/providerErrorMetrics";
 import type { TtsCloneErrorKind, TtsCloneResult } from "@/providers/custom/styles/ttsCloningAdapter";
 import { resolveTtsSynthesizeTimeoutMs } from "@/providers/custom/styles/ttsSynthesizeTimeout";
@@ -18,8 +17,6 @@ function isEnabledEnv(value: string | undefined): boolean {
 const TTS_SYNTHESIZE_TIMEOUT_MS = resolveTtsSynthesizeTimeoutMs();
 const TTS_VOICE_DESIGN_LOG_PAYLOADS = isEnabledEnv(process.env.TTS_VOICE_DESIGN_LOG_PAYLOADS);
 const TTS_VOICE_DESIGN_LOG_PREVIEW_CHARS = 240;
-
-const ANY_BRACKET_TAG_REGEX = /\[([^\]\r\n]{1,40})\]/g;
 
 export interface TtsVoiceDesignRequest {
   endpoint: CustomEndpointRow;
@@ -39,41 +36,10 @@ function resolveExtensionFromContentType(contentType: string): string {
   return "mp3";
 }
 
-function normalizeTtsWhitespace(text: string): string {
-  return text
-    .replace(/[ \t]+\n/g, "\n")
-    .replace(/\n{3,}/g, "\n\n")
-    .replace(/[^\S\n]+/g, " ")
-    .trim();
-}
-
 function previewForLog(text: string): string {
   const escaped = text.replace(/\r/g, "\\r").replace(/\n/g, "\\n");
   if (TTS_VOICE_DESIGN_LOG_PAYLOADS || escaped.length <= TTS_VOICE_DESIGN_LOG_PREVIEW_CHARS) return escaped;
   return `${escaped.slice(0, TTS_VOICE_DESIGN_LOG_PREVIEW_CHARS)}...`;
-}
-
-function prepareVoiceDesignText(
-  script: string,
-  scriptMarkup: string,
-): { processedScript: string; captionText: string } {
-  const preserveUnicodeEmojis = scriptMarkup === "emoji";
-  const withoutBracketTags =
-    scriptMarkup === "bracket-tags" || scriptMarkup === "irodori-v5"
-      ? script
-      : normalizeTtsWhitespace(script.replace(ANY_BRACKET_TAG_REGEX, ""));
-
-  const processedScript = stripTtsUnsupportedEmojiAttempts(withoutBracketTags, { preserveUnicodeEmojis });
-  const captionText = stripTtsUnsupportedEmojiAttempts(
-    scriptMarkup === "irodori-v5"
-      ? stripIrodoriMarkup(withoutBracketTags)
-      : stripElevenLabsExpressionTags(withoutBracketTags),
-    {
-      preserveUnicodeEmojis,
-    },
-  );
-
-  return { processedScript, captionText };
 }
 
 // Voice-design synthesis stays separate from ttsCloningAdapter so persona prompts go as instruct without polluting
@@ -81,8 +47,8 @@ function prepareVoiceDesignText(
 export async function synthesizeSpeechViaTtsVoiceDesign(request: TtsVoiceDesignRequest): Promise<TtsCloneResult> {
   const { endpoint, script, designPrompt, voiceInstructions, apiKey, abortSignal, consumeAudio } = request;
   if (endpoint.api_style === "breeze-tts-2") return synthesizeSpeechViaBreeze(request);
-  const scriptMarkup = (endpoint.extra_config.script_markup as string | undefined) ?? "plain";
-  const { processedScript, captionText } = prepareVoiceDesignText(script, scriptMarkup);
+  const { scriptMarkup } = readSpeechEndpointSettings(endpoint);
+  const { processedScript, captionText } = prepareSpeechScript(script, scriptMarkup);
   const cleanedDesignPrompt = designPrompt.trim();
   const cleanedVoiceInstructions = voiceInstructions?.trim() ?? "";
 
@@ -102,8 +68,9 @@ export async function synthesizeSpeechViaTtsVoiceDesign(request: TtsVoiceDesignR
     };
   }
 
+  const irodoriV5 = isIrodoriV5Endpoint(endpoint);
   const instruct =
-    cleanedVoiceInstructions && scriptMarkup !== "irodori-v5"
+    cleanedVoiceInstructions && !irodoriV5
       ? `${cleanedDesignPrompt}\n\nFor this message only: ${cleanedVoiceInstructions}`
       : cleanedDesignPrompt;
   const body: Record<string, unknown> = {
@@ -111,7 +78,7 @@ export async function synthesizeSpeechViaTtsVoiceDesign(request: TtsVoiceDesignR
     // Omit ref_audio and ref_text because FastAPI wrappers can reject null strings and rely on their absence for auto
     // mode.
     instruct,
-    ...(scriptMarkup === "irodori-v5" && cleanedVoiceInstructions ? { style_caption: cleanedVoiceInstructions } : {}),
+    ...(irodoriV5 && cleanedVoiceInstructions ? { style_caption: cleanedVoiceInstructions } : {}),
   };
 
   const endpointUrl = endpoint.endpoint_url.replace(/\/+$/, "");

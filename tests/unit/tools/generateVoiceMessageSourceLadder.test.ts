@@ -42,7 +42,7 @@ function hostedTarget(mode: "design" | "clone"): realSpeechEndpointResolver.Spee
       speech_model_id: 1,
       voice_mode: mode,
       provider: mode === "design" ? "google" : "openrouter",
-      codename: mode === "design" ? "gemini-3.8-flash-tts" : "fish-audio/s2.1-pro",
+      codename: mode === "design" ? "gemini-3.8-flash-tts" : "fish-audio/s3-pro",
     }),
   };
 }
@@ -356,7 +356,7 @@ describe("GenerateVoiceMessageTool source ladder", () => {
       synthesisRequests.length = 0;
       const assembled = await tool.assembleForContext({ provider: "google", state });
       expect(assembled?.parameters.properties.script?.description).toBe(
-        VOICE_TOOL_VARIANTS[mode === "design" ? "voice-design" : "bracket-tags"].scriptDescription,
+        VOICE_TOOL_VARIANTS[mode === "design" ? "voice-design" : "paired-tags"].scriptDescription,
       );
       const context = {
         ...makeContext(mode === "design" ? DESIGN_PROMPT : SAMPLE),
@@ -401,10 +401,14 @@ describe("GenerateVoiceMessageTool source ladder", () => {
     expect(synthesisRequests[0]).toMatchObject({ routing: { userId: null }, statsUserId: 77 });
   });
 
-  it("offers v5 inline cues and separate delivery instructions for both persona voice sources", async () => {
+  it.each([
+    ["Irodori v5", "irodori"],
+    ["Studio", "paired-tags"],
+  ] as const)("offers %s inline cues and separate delivery instructions for both persona voice sources", async (label, variant) => {
     hostedTargets = null;
     activeEndpoint = makeEndpoint("auto");
-    activeEndpoint.extra_config = { voice_mode: "auto", script_markup: "irodori-v5", supports_instruct: true };
+    activeEndpoint.label = label;
+    activeEndpoint.extra_config = { voice_mode: "auto", script_markup: "paired-tags", supports_instruct: true };
     for (const fields of [SAMPLE, DESIGN_PROMPT]) {
       const persona = createPersona(fields);
       const assembled = await new GenerateVoiceMessageTool().assembleForContext({
@@ -418,7 +422,7 @@ describe("GenerateVoiceMessageTool source ladder", () => {
           activePersonaVoiceDesignPrompt: persona.speech_voice_design_prompt,
         },
       });
-      expect(assembled?.parameters.properties.script.description).toContain("<whisper>");
+      expect(assembled?.parameters.properties.script.description).toBe(VOICE_TOOL_VARIANTS[variant].scriptDescription);
       expect(assembled?.parameters.properties.voice_instructions).toBeDefined();
     }
   });

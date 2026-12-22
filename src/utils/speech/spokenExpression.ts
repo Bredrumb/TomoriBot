@@ -1,11 +1,13 @@
 import { BREEZE_VOCAL_CUES } from "@/providers/custom/styles/breezeSpeechAdapter";
+import { CHATTERBOX_TURBO_TAGS, isChatterboxEndpoint } from "@/providers/custom/styles/ttsCloningAdapter";
 import {
-  CHATTERBOX_TURBO_TAGS,
-  isChatterboxEndpoint,
-  isIrodoriTtsEndpoint,
-} from "@/providers/custom/styles/ttsCloningAdapter";
-import { IRODORI_SPAN, IRODORI_TAG_GUIDANCE, stripIrodoriMarkup } from "@/utils/speech/irodoriMarkup";
+  IRODORI_TAG_GUIDANCE,
+  PAIRED_TAG,
+  PAIRED_TAG_GUIDANCE,
+  stripPairedTagMarkup,
+} from "@/utils/speech/pairedTagMarkup";
 import { createLineStartNameLabelFilter } from "@/utils/text/processors/llmOutputProcessor";
+import { isIrodoriTtsEndpoint } from "@/utils/provider/customSpeechEndpointSettings";
 import { hostedSpeechScriptMarkup, isElevenLabsTarget } from "@/utils/provider/speechEndpointResolver";
 import type { VoiceMessageSynthesisRequest } from "@/utils/speech/voiceMessageSynthesis";
 import { supportsZonosMoodSteering, ZONOS_MOODS } from "@/utils/speech/voiceSourceCapabilities";
@@ -18,14 +20,15 @@ const SPEECH_EMOJI = /\p{RGI_Emoji}|\p{Extended_Pictographic}[\uFE0E\uFE0F]?/gv;
 const SPOKEN_CUE_SOURCE = `\\[[^\\S\\r\\n]*(${[...KNOWN_TAGS].join("|")})[^\\S\\r\\n]*\\]|(${SPEECH_EMOJI.source})`;
 const SPOKEN_CUE = new RegExp(SPOKEN_CUE_SOURCE, "giv");
 const LEADING_CUE = new RegExp(`^[ \\t]*(?:${SPOKEN_CUE_SOURCE})[ \\t]*`, "iv");
-const LEADING_IRODORI_CUE = new RegExp(
-  `^[ \\t]*(?:${BRACKET_TEXT.source}|${IRODORI_SPAN.source}|${SPEECH_EMOJI.source})[ \\t]*`,
+const LEADING_PAIRED_TAG_CUE = new RegExp(
+  `^[ \\t]*(?:${BRACKET_TEXT.source}|${PAIRED_TAG.source}|${SPEECH_EMOJI.source})[ \\t]*`,
   "iv",
 );
 const SPOKEN_HISTORY_TOKEN = new RegExp(`${SPOKEN_CUE_SOURCE}|(\\S)|\\s+`, "giv");
 
 export type SpokenExpression = {
   tags?: ReadonlySet<string>;
+  pairedTags?: boolean;
   irodoriV5?: boolean;
   emoji?: boolean;
   direction?: boolean;
@@ -45,7 +48,13 @@ export function resolveSpokenExpression({
     return { tags: hostedSpeechScriptMarkup(target) === "bracket-tags" ? ELEVEN_V3_TAGS : undefined };
   }
   if (target?.kind === "hosted-model") {
-    return { tags: hostedSpeechScriptMarkup(target) === "bracket-tags" ? FISH_TAGS : undefined, direction: true };
+    const markup = hostedSpeechScriptMarkup(target);
+    return {
+      tags: markup === "bracket-tags" ? FISH_TAGS : undefined,
+      pairedTags: markup === "paired-tags",
+      emoji: markup === "emoji",
+      direction: true,
+    };
   }
   const endpoint = target?.endpoint ?? directEndpoint;
   if (endpoint?.api_style === "breeze-tts-2") return { tags: BREEZE_VOCAL_CUES, direction: true };
@@ -53,8 +62,12 @@ export function resolveSpokenExpression({
   if (!endpoint || source.kind === "server-voice") return {};
   const markup = endpoint.extra_config.script_markup ?? "plain";
   const isDesign = source.kind === "design";
-  if (markup === "irodori-v5")
-    return { irodoriV5: true, direction: isDesign || Boolean(endpoint.extra_config.supports_instruct) };
+  if (markup === "paired-tags")
+    return {
+      pairedTags: true,
+      irodoriV5: isIrodoriTtsEndpoint(endpoint),
+      direction: isDesign || Boolean(endpoint.extra_config.supports_instruct),
+    };
   const tags =
     !isDesign && isChatterboxEndpoint(endpoint)
       ? markup !== "plain" && chatterbox?.turboEnabled
@@ -74,7 +87,7 @@ export function spokenExpressionPrompt(expression: SpokenExpression): string {
   const rules = [
     "Reply as if speaking in a voice call. Write short, conversational sentences without Markdown, code, or descriptions of actions.",
   ];
-  if (expression.irodoriV5) rules.push(IRODORI_TAG_GUIDANCE);
+  if (expression.pairedTags) rules.push(expression.irodoriV5 ? IRODORI_TAG_GUIDANCE : PAIRED_TAG_GUIDANCE);
   if (expression.zonosMood) {
     rules.push(
       `When the line calls for a distinct mood, begin with one cue such as [delivery: excited]. Choose from ${ZONOS_MOODS.join(", ")}. Omit the cue for ordinary conversation.`,
@@ -113,15 +126,15 @@ export function isSpokenExpressionPrefix(text: string): boolean {
 }
 
 export function spokenCaptionText(text: string, expression?: SpokenExpression): string {
-  return (expression?.irodoriV5 ? stripIrodoriMarkup(text) : text).replace(SPOKEN_CUE, " ");
+  return (expression?.pairedTags ? stripPairedTagMarkup(text) : text).replace(SPOKEN_CUE, " ");
 }
 
-export function createSpokenNameLabelFilter(names: string[], irodoriV5 = false) {
-  return createLineStartNameLabelFilter(names, irodoriV5 ? LEADING_IRODORI_CUE : LEADING_CUE);
+export function createSpokenNameLabelFilter(names: string[], pairedTags = false) {
+  return createLineStartNameLabelFilter(names, pairedTags ? LEADING_PAIRED_TAG_CUE : LEADING_CUE);
 }
 
 export function spokenHistoryText(script: string, expression: SpokenExpression, heardWords?: string): string {
-  if (expression.irodoriV5) script = stripIrodoriMarkup(script);
+  if (expression.pairedTags) script = stripPairedTagMarkup(script);
   let remaining = heardWords === undefined ? Infinity : heardWords.replace(/\s/g, "").length;
   let history = "";
   for (const [token, bracketTag, emoji, spokenCharacter] of script.matchAll(SPOKEN_HISTORY_TOKEN)) {
@@ -134,7 +147,7 @@ export function spokenHistoryText(script: string, expression: SpokenExpression, 
 }
 
 export function formatSpokenScript(script: string, expression: SpokenExpression): string {
-  if (expression.irodoriV5) return script.replace(SPEECH_EMOJI, "").trim();
+  if (expression.pairedTags) return script.replace(SPEECH_EMOJI, "").trim();
   const text = script.replace(BRACKET_TEXT, (_whole, tag: string) => {
     const tags = parseSpokenExpressionTags(tag);
     if (!tags) return tag;

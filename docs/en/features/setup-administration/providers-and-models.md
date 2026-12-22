@@ -221,12 +221,14 @@ use reference images with this format.
 | OpenRouter Seed Audio, Qwen-Audio-3.1-TTS Next | Voice Design | No |
 | OpenRouter transcription models | No | ✅ |
 
-Seed Audio 1.0 is the default for OpenRouter Voice Design. To add another model, open OpenRouter
-in `/providers` or `/personal providers`, choose `+ Add new Speech Model`, and enter its exact ID
-from OpenRouter's speech catalog. Saving selects the model for the mode you choose.
+OpenRouter defaults to Fish S3 Pro for Voice Clone and Seed Audio 1.0 for Voice Design.
+To add another model, open OpenRouter in `/providers` or `/personal providers`, choose
+`+ Add new Speech Model`, and enter its exact ID from OpenRouter's speech catalog.
+Saving selects the model for the mode you choose.
 
-- Choose `Voice Clone` for models that accept a reference recording. Use `Bracket tags` if the
-  model understands cues like `[laughs]`. Otherwise choose `Plain`.
+- Choose `Voice Clone` for models that accept a reference recording. Use `Bracket Tags` for
+  cues like `[laughs]` or `Bracket + Paired Tags` if the model also accepts
+  `<whisper>just these words</whisper>`. Use `Emoji` for emoji cues or `Plain` to remove cues.
 - Choose `Voice Design` for models that take a voice description, directions, and script in one
   prompt. A model that expects a preset voice may read the description aloud. Qwen Next and
   models you add share a 1,100-character limit across the whole prompt.

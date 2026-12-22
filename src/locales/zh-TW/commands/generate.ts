@@ -244,6 +244,7 @@ export default {
         script_placeholder_breeze: "早安！[laugh] 昨晚睡得好嗎？",
         script_placeholder_emoji: `Good morning! 😊 Did you sleep well?`,
         script_placeholder_irodori_v5: `[soft laugh] おはよう。<whisper>まだ寝てる？</whisper>`,
+        script_placeholder_paired_tags: `[soft laugh] 早安！<whisper>昨晚睡得好嗎？</whisper>`,
         script_placeholder_plain: `Good morning! Did you sleep well?`,
         voice_source_label: `語音來源`,
         voice_source_description: `選擇這則訊息要使用哪一種語音`,

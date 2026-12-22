@@ -243,12 +243,7 @@ export default {
       design: "声の説明、読み上げ方の指示、セリフを1つのプロンプトにまとめて送信します。",
     },
     speech_markup_label: "スクリプトのマークアップ形式",
-    speech_markup_description:
-      "ボイスクローン専用です。[laughs]のような演技指示に対応するモデルでは「ブラケットタグ」を選んでください。",
-    speech_markups: {
-      plain: "プレーン",
-      "bracket-tags": "ブラケットタグ",
-    },
+    speech_markup_description: "ボイスクローン専用です。このモデルが理解できる指示の形式を選んでください。",
     speech_mode_mismatch: "このモデルは「{mode}」用です。追加するには「{mode}」を選んでください。",
     model_voice_mode_label: `音声ソースモード`,
     model_voice_mode_description: `このサーバーがどの声で話すかを決める方法です。起動時の設定に合わせてください。`,
@@ -265,14 +260,14 @@ export default {
     model_script_markup_label: `スクリプトのマークアップ形式`,
     model_script_markup_description: `送信前に演出指示をどう扱うかです。このサーバーが理解できる形式を選んでください。`,
     script_markups: {
-      "irodori-v5": `Irodori v5タグ`,
+      "paired-tags": `ブラケット＋囲みタグ`,
       plain: `プレーン`,
       "bracket-tags": `ブラケットタグ`,
       emoji: `絵文字`,
     },
     script_markup_descriptions: {
-      "irodori-v5": `合図には[soft laugh]、範囲には<whisper>words</whisper>を使います。`,
-      plain: `すべての指示を取り除きます。サーバーがそのまま読み上げてしまう場合はこちらを選んでください。`,
+      "paired-tags": `[soft laugh]や<whisper>words</whisper>をそのまま保持します。Fish S3 ProとIrodori v5向けです。`,
+      plain: `すべての指示を取り除きます。モデルがそのまま読み上げてしまう場合はこちらを選んでください。`,
       "bracket-tags": `[excited] や [whisper] のような指示をそのまま保持します。`,
       emoji: `笑顔や涙などの絵文字による指示をそのまま保持します。`,
     },

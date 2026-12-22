@@ -133,17 +133,19 @@ A versão atual do Irodori baixa o checkpoint junto com quaisquer recursos de to
 
 ## Registrar no TomoriBot
 
-Execute `/providers`, escolha `+ Adicionar Novo Endpoint Personalizado` e use a compatibilidade de API de fala:
+Em `/providers`, escolha `+ Adicionar Novo Endpoint Personalizado` e selecione `Clone de TTS` em
+`Compatibilidade de API`. Inclua `Irodori` no campo `Rótulo do Endpoint` para que o TomoriBot use
+saudações em japonês e, na v5, envie as instruções de entonação separadas da descrição da voz.
 
-- Compatibilidade de API: `Clone de TTS` (`tts-clone`)
-- `endpoint_url`: `http://127.0.0.1:8013`
+Use a URL padrão da sua versão. Depois de salvar a conexão, adicione um modelo de `Fala`,
+selecione `Automático` em `Modo de Fonte de Voz` e escolha o estilo de marcação na tabela.
 
-Depois de salvar a conexão, selecione-a e use o menu suspenso de modelos para adicionar um modelo de Fala. Para a v4.1, as configurações recomendadas são:
+| Versão | `URL do Endpoint` | `Estilo de Marcação de Script` |
+|---|---|---|
+| v5 Small | `http://127.0.0.1:8019` | `Colchetes + Pares de Tags` |
+| v4.1 | `http://127.0.0.1:8013` | `Emoji` |
 
-- `Modo de Fonte de Voz`: `Automático`
-- `Estilo de Marcação de Script`: `Emoji`
-
-A opção `Automático` permite que o mesmo endpoint do Irodori atenda a ambos os modos de voz do TomoriBot, garantindo que as pistas de emoção sobrevivam ao envio:
+Com `Automático`, você pode usar o mesmo endpoint do Irodori para clonar e criar vozes.
 
 - Personas com uma amostra de voz definida em Persona > Voz enviam um clipe de referência armazenado para clonagem de voz.
 - Personas com um prompt de `VoiceDesign` definido em Persona > Voz enviam o prompt em linguagem natural salvo como condicionamento de legenda do Irodori.

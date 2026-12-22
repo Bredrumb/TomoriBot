@@ -277,6 +277,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Scoped model registrations (Migration D)",
       await executeMigration("162_zonos_voice_samples.sql");
       await executeMigration("163_scoped_speech_models.sql");
       await replayDeploymentMigrations();
+      await executeMigration("170_paired_tag_markup.sql");
       await seedModelsFromCatalog(testSql);
     }
     for (const provider of ["google", "openrouter", "vertex"]) {

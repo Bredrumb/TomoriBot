@@ -241,6 +241,7 @@ export default {
         script_label: `Mensagem de Voz`,
         script_description: `As palavras exatas faladas em voz alta; a marcação é lida como entrega, não fala`,
         script_placeholder_irodori_v5: `[soft laugh] おはよう。<whisper>まだ寝てる？</whisper>`,
+        script_placeholder_paired_tags: `[soft laugh] Bom dia! <whisper>Você dormiu bem?</whisper>`,
         script_placeholder_bracket_tags: `[happy] Bom dia! [laughs] Você dormiu bem?`,
         script_placeholder_breeze: "Bom dia! [laugh] Dormiu bem?",
         script_placeholder_emoji: `Bom dia! 😊 Você dormiu bem?`,
