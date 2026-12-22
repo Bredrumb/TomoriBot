@@ -1,9 +1,9 @@
 export default {
   subscribe: {
     conversion_nudge:
-      "Suscríbete a TomoriBot con `/subscribe` desde $7 al mes para acceder a algunos modelos sin censura.",
+      "Suscríbete a TomoriBot con `/subscribe` desde $7 al mes para obtener un servicio más confiable y acceso a algunos modelos sin censura.",
     conversion_nudge_registration_failed:
-      "Usa `/subscribe` para acceder a TomoriBot desde $7 al mes sin tener tu propia clave de API. Los planes incluyen algunos modelos sin censura.",
+      "Suscríbete a TomoriBot con `/subscribe` desde $7 al mes para obtener un servicio más confiable y acceso a algunos modelos sin censura. No necesitas tu propia clave de API ni tu propio punto de conexión.",
     request: {
       title: `Acceso por suscripción`,
       allowance_title: `Cuota insuficiente`,

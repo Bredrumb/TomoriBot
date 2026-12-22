@@ -1,8 +1,8 @@
 export default {
   subscribe: {
-    conversion_nudge: "用`/subscribe`订阅TomoriBot，每月$7起，即可使用部分无审查模型。",
+    conversion_nudge: "用`/subscribe`订阅TomoriBot，每月$7起，即可享受更稳定的服务，还能使用部分无审查模型。",
     conversion_nudge_registration_failed:
-      "用`/subscribe`订阅TomoriBot，每月$7起，无需自备API密钥。订阅方案包含部分无审查模型。",
+      "无需自备API密钥或端点，你就能享受更稳定的服务，还能使用部分无审查模型。用`/subscribe`订阅TomoriBot，每月$7起。",
     request: {
       title: `订阅访问`,
       allowance_title: `配额不足`,

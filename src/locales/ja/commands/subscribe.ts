@@ -3,9 +3,9 @@
 export default {
   subscribe: {
     conversion_nudge:
-      "`/subscribe`でTomoriBotのサブスクリプション（月額$7から）に加入すると、一部の無検閲モデルを利用できます。",
+      "`/subscribe`でTomoriBotのサブスクリプション（月額$7から）に加入すると、より安定したサービスと一部の無検閲モデルを利用できます。",
     conversion_nudge_registration_failed:
-      "`/subscribe`で申し込むと、自分のAPIキーがなくても月額$7からTomoriBotを利用できます。プランには一部の無検閲モデルも含まれます。",
+      "`/subscribe`でTomoriBotのサブスクリプション（月額$7から）に加入すると、より安定したサービスと一部の無検閲モデルを利用できます。ご自身でAPIキーやエンドポイントを用意する必要はありません。",
     request: {
       title: `サブスクリプションの利用`,
       allowance_title: `利用枠が不足しています`,

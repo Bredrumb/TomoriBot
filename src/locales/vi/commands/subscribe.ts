@@ -1,8 +1,9 @@
 export default {
   subscribe: {
-    conversion_nudge: "Đăng ký TomoriBot bằng `/subscribe` với giá từ $7/tháng để dùng một số model không kiểm duyệt.",
+    conversion_nudge:
+      "Đăng ký TomoriBot qua `/subscribe` với giá từ $7/tháng để dùng dịch vụ ổn định hơn và truy cập một số model không kiểm duyệt.",
     conversion_nudge_registration_failed:
-      "Dùng `/subscribe` để đăng ký TomoriBot với giá từ $7/tháng mà không cần API key riêng. Các gói đăng ký cho phép bạn dùng một số model không kiểm duyệt.",
+      "Bạn có thể dùng dịch vụ ổn định hơn và truy cập một số model không kiểm duyệt mà không cần API key hay endpoint riêng. Đăng ký TomoriBot qua `/subscribe` với giá từ $7/tháng.",
     request: {
       title: `Quyền truy cập gói đăng ký`,
       allowance_title: `Hạn mức không đủ`,
