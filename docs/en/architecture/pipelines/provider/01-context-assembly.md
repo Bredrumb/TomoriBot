@@ -62,6 +62,10 @@ Adapters enforce strict structural constraints required by downstream model endp
   become omission notices while text and images remain. This conservative cap accommodates routes
   that accept one video per request until model-specific limits are available. Streaming, cost
   probes, and prompt inspection use the same serializer.
+- **Expression rate limits:** The custom adapter reports HTTP failures and returns the status
+  through each structured output mode. On a provider 429, `/expressions initialize` stops and
+  reports the number saved. An image download status belongs to image preparation and does
+  not identify a provider rate limit.
 - **Anthropic structured images:** Remote and inline images pass through the bounded image downloader
   and header validation before becoming base64 blocks. Unreadable, unsupported, or oversized images
   are skipped with retained warnings. Image labels preserve the original positions, and omission
