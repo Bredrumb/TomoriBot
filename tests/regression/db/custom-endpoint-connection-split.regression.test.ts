@@ -4,6 +4,7 @@ import { seedModelsFromCatalog } from "@/db/seed/catalog/modelSeed";
 import { llmModelRepo, llmProviderRepo } from "@/utils/db/repositories";
 import * as SpeechRepository from "@/utils/db/repositories/SpeechRepository";
 import { encryptApiKey } from "@/utils/security/crypto";
+import { replayDeploymentMigrations } from "./setup/deploymentMigrations";
 import { DB_TESTS_AVAILABLE, executeTestSqlFile, setupTestDb, testSql } from "./setup/testDb";
 
 const PROBE_SERVER = "_custom_endpoint_split_server";
@@ -564,8 +565,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Custom Endpoint connection and model split
       await executeTestSqlFile("src/db/migrations/162_zonos_voice_samples.sql");
       await executeTestSqlFile("src/db/migrations/163_scoped_speech_models.sql");
       await executeTestSqlFile("src/db/migrations/164_clone_voice_priority.sql");
-      await executeTestSqlFile(path.join(process.cwd(), "src/db/migrations/901_subscription_speech_selections.sql"));
-      await executeTestSqlFile(path.join(process.cwd(), "src/db/migrations/903_subscription_credential_retention.sql"));
+      await replayDeploymentMigrations();
       await seedModelsFromCatalog(testSql);
       await testSql`DROP INDEX IF EXISTS idx_custom_endpoint_connections_server_unique`;
       await testSql`DROP INDEX IF EXISTS idx_custom_endpoint_connections_user_unique`;

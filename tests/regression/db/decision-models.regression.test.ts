@@ -23,6 +23,7 @@ import { initializeDatabase } from "@/utils/db/initializeDatabase";
 import { splitSqlStatements } from "@/utils/db/sqlSplitter";
 import { encryptApiKey } from "@/utils/security/crypto";
 import { insertFixtures } from "./setup/fixtures";
+import { replayDeploymentMigrations } from "./setup/deploymentMigrations";
 import { DB_TESTS_AVAILABLE, executeTestSqlFile, setupTestDb, testSql } from "./setup/testDb";
 
 describe.skipIf(!DB_TESTS_AVAILABLE)("Decision model persistence", () => {
@@ -40,8 +41,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Decision model persistence", () => {
     await executeTestSqlFile("src/db/migrations/139_api_key_activity.sql");
     await executeTestSqlFile("src/db/migrations/151_elevenlabs_provider.sql");
     await executeTestSqlFile("src/db/migrations/162_zonos_voice_samples.sql");
-    await executeTestSqlFile("src/db/migrations/901_subscription_speech_selections.sql");
-    await executeTestSqlFile("src/db/migrations/903_subscription_credential_retention.sql");
+    await replayDeploymentMigrations();
   });
 
   async function runDecisionRollback(): Promise<void> {

@@ -25,6 +25,7 @@ import { createSpeechWav } from "../../helpers/speechAudio";
 import { storeVoiceSample, deleteStoredVoiceSample } from "@/utils/storage/voiceSampleStorage";
 import { resolveStoredVoiceSource, resolveVoiceSourceCandidates } from "@/utils/speech/voiceSourceResolution";
 import { loadGenerationModelChoices, GenerationModelUnavailableError } from "@/utils/provider/generationModels";
+import { replayDeploymentMigrations } from "./setup/deploymentMigrations";
 import { DB_TESTS_AVAILABLE, executeTestSqlFile, setupTestDb, testSql } from "./setup/testDb";
 
 describe.skipIf(!DB_TESTS_AVAILABLE)("Server speech source selections", () => {
@@ -37,7 +38,6 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Server speech source selections", () => {
   const migration = path.join(process.cwd(), "src/db/migrations/101_speech_source_selections.sql");
   const downgrade = path.join(process.cwd(), "src/db/migrations/101_speech_source_selections.down.sql");
   const hostedMigration = path.join(process.cwd(), "src/db/migrations/102_hosted_speech_models.sql");
-  const subscriptionMigration = path.join(process.cwd(), "src/db/migrations/901_subscription_speech_selections.sql");
   const hostedDowngrade = path.join(process.cwd(), "src/db/migrations/102_hosted_speech_models.down.sql");
   const designMigration = path.join(process.cwd(), "src/db/migrations/109_openrouter_design_speech_models.sql");
   const decisionMigration = path.join(process.cwd(), "src/db/migrations/098_decision_models.sql");
@@ -666,8 +666,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Server speech source selections", () => {
       await executeTestSqlFile("src/db/migrations/139_api_key_activity.sql");
       await executeTestSqlFile("src/db/migrations/151_elevenlabs_provider.sql");
       await executeTestSqlFile("src/db/migrations/163_scoped_speech_models.sql");
-      await executeTestSqlFile(subscriptionMigration);
-      await executeTestSqlFile("src/db/migrations/903_subscription_credential_retention.sql");
+      await replayDeploymentMigrations();
       await seedModelsFromCatalog(testSql);
     }
     expect((await selections()).design?.custom_endpoint_id).toBe(auto.custom_endpoint_id);

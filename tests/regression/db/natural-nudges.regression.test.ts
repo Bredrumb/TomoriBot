@@ -33,6 +33,7 @@ import { cache } from "@/utils/cache/tomoriStateCacheStore";
 import { getShortTermMemoriesForUser } from "@/utils/cache/shortTermMemoryCache";
 import { shortTermMemoryRepository } from "@/utils/db/repositories/ShortTermMemoryRepository";
 import { cleanupFixtures, FIXTURE_IDS, insertFixtures, type FixtureRefs } from "./setup/fixtures";
+import { replayDeploymentMigrations } from "./setup/deploymentMigrations";
 import { DB_TESTS_AVAILABLE, executeTestSqlFile, setupTestDb, testSql } from "./setup/testDb";
 
 const PRESET_LINEAGE = 77001;
@@ -93,7 +94,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Natural Nudges persistence: regression", (
     await testSql`ALTER TABLE natural_nudge_fires DROP COLUMN topic`;
     await executeTestSqlFile("src/db/schema.sql");
     await executeTestSqlFile("src/db/schema.sql");
-    await executeTestSqlFile("src/db/migrations/903_subscription_credential_retention.sql");
+    await replayDeploymentMigrations();
     const columns = await testSql`
       SELECT data_type, is_nullable FROM information_schema.columns
       WHERE table_schema = 'public' AND table_name = 'natural_nudge_fires' AND column_name = 'topic'

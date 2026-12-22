@@ -23,6 +23,7 @@ import { saveProviderModel } from "@/utils/provider/providerPanelOperations";
 import { cache } from "@/utils/cache/tomoriStateCacheStore";
 import { initializeDatabase } from "@/utils/db/initializeDatabase";
 import { createPersona } from "../../helpers/fixtures";
+import { replayDeploymentMigrations } from "./setup/deploymentMigrations";
 import { DB_TESTS_AVAILABLE, executeTestSqlFile, setupTestDb, testSql } from "./setup/testDb";
 import { insertFixtures, cleanupFixtures, FIXTURE_IDS, type FixtureRefs } from "./setup/fixtures";
 
@@ -35,13 +36,9 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted speech persistence", () => {
   let personalCredentialId: number;
   let foreignServerId: number;
   let reviseSpeechCredentials: string;
-  const migrations = [
-    "102_hosted_speech_models.sql",
-    "133_hosted_transcription_models.sql",
-    "139_api_key_activity.sql",
-    "901_subscription_speech_selections.sql",
-    "903_subscription_credential_retention.sql",
-  ].map((name) => path.join(process.cwd(), "src/db/migrations", name));
+  const migration = path.join(process.cwd(), "src/db/migrations/102_hosted_speech_models.sql");
+  // Replaying 102 restores its older scoped_model_registrations check, so the later 133 must follow it.
+  const transcriptionMigration = path.join(process.cwd(), "src/db/migrations/133_hosted_transcription_models.sql");
   const scope = () => ({ kind: "server" as const, ownerId: refs.serverId });
   const personal = () => ({ kind: "personal" as const, ownerId: refs.userId });
 
@@ -117,7 +114,9 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted speech persistence", () => {
     );
     expect(fish.some((model) => model.codename === "fish-audio/s2.1-pro-free:free" && !model.is_default)).toBe(true);
     expect(google.some((model) => model.codename === "gemini-3.8-flash-lite-tts" && !model.is_default)).toBe(true);
-    for (const migration of migrations) await executeTestSqlFile(migration);
+    await executeTestSqlFile(migration);
+    await executeTestSqlFile(transcriptionMigration);
+    await replayDeploymentMigrations();
     for (const userId of [undefined, refs.userId])
       expect(await resolveSpeechTargets(refs.serverId, userId)).toMatchObject({ design: null, clone: null });
     const personalCredentials = await llmProviderRepo.loadUserSavedProviderConfigs(refs.userId);
@@ -251,7 +250,9 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted speech persistence", () => {
     const state = await personaRepository.loadState(FIXTURE_IDS.serverDiscId);
     expect(state?.config.speech_design_model_id).toBe(googleId);
     expect(state?.config.speech_clone_model_id).toBe(fishId);
-    for (const migration of migrations) await executeTestSqlFile(migration);
+    await executeTestSqlFile(migration);
+    await executeTestSqlFile(transcriptionMigration);
+    await replayDeploymentMigrations();
     expect((await resolveSpeechTargets(refs.serverId)).clone?.apiKey).toBe("test-server-openrouter-speech");
     const models = {
       design: targets.design?.kind === "hosted-model" ? targets.design.model : null,
@@ -273,7 +274,9 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted speech persistence", () => {
     targets = await resolveSpeechTargets(refs.serverId);
     expect(targets.design?.endpoint?.custom_endpoint_id).toBe(auto.custom_endpoint_id);
     expect(targets.clone?.endpoint?.custom_endpoint_id).toBe(auto.custom_endpoint_id);
-    for (const migration of migrations) await executeTestSqlFile(migration);
+    await executeTestSqlFile(migration);
+    await executeTestSqlFile(transcriptionMigration);
+    await replayDeploymentMigrations();
     expect((await resolveSpeechTargets(refs.serverId)).clone?.endpoint?.custom_endpoint_id).toBe(
       auto.custom_endpoint_id,
     );
