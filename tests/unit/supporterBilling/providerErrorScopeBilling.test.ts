@@ -3,6 +3,7 @@ import { REST, type Client, type ModalBuilder, type TextChannel } from "discord.
 import type { TomoriState } from "@/types/db/schema";
 import type { ProviderError, StreamContext, StreamProvider } from "@/types/stream/interfaces";
 import * as interactionLocale from "@/utils/discord/interactionLocale";
+import { TEXT_DISPLAY_LIMIT } from "@/utils/discord/textDisplayModal";
 import { StreamErrorUi } from "@/utils/discord/stream/errorUi";
 import { ProviderRequestDeniedError } from "@/utils/provider/providerUsage";
 import { findProviderOption } from "@/utils/provider/providerOptionRegistry";
@@ -160,6 +161,7 @@ describe("provider error subscription guidance", () => {
           const offer = localizedCopy(locale, "commands.subscribe.conversion_nudge");
           expect(tips.startsWith(`- ${offer}\n`)).toBe(true);
           expect(tips.split(offer)).toHaveLength(2);
+          expect(tips.length).toBeLessThanOrEqual(TEXT_DISPLAY_LIMIT);
           expect(tips).toContain(
             localizedCopy(
               locale,
@@ -179,15 +181,22 @@ describe("provider error subscription guidance", () => {
       { type: "content_blocked", message: "Blocked", retryable: false },
       { type: "timeout", message: "Timed out", retryable: true },
     ];
-    for (const error of errors) {
-      for (const scope of ["server", "personal"] as const) {
-        const tips = await renderTips(error, scope, { userDiscId: "123456789012345678" });
-        const offer = localizedCopy("en-US", "commands.subscribe.conversion_nudge");
-        expect(tips.startsWith(`- ${offer}\n`)).toBe(true);
-        expect(tips.split(offer)).toHaveLength(2);
-        expect(tips).toContain(localizedCopy("en-US", "genai.tips.support_server"));
+    const failures = collectCaseFailures();
+    for (const locale of RUNTIME_LOCALES) {
+      for (const error of errors) {
+        for (const scope of ["server", "personal"] as const) {
+          const tips = await renderTips(error, scope, { userDiscId: "123456789012345678", locale });
+          failures.check(`${locale}/${scope}/${error.type}`, () => {
+            const offer = localizedCopy(locale, "commands.subscribe.conversion_nudge");
+            expect(tips.startsWith(`- ${offer}\n`)).toBe(true);
+            expect(tips.split(offer)).toHaveLength(2);
+            expect(tips).toContain(localizedCopy(locale, "genai.tips.support_server"));
+            expect(tips.length).toBeLessThanOrEqual(TEXT_DISPLAY_LIMIT);
+          });
+        }
       }
     }
+    failures.expectNoFailures();
   });
 
   it("does not promote subscriptions for the same OpenRouter transport when the member key paid", async () => {

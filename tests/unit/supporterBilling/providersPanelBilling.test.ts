@@ -8,7 +8,8 @@ import { parseInteractionRoute } from "@/utils/discord/interactions/routeRegistr
 import { parseSubscriptionRoute } from "@/modules/supporter-billing/subscribe/catalog";
 import { buildProvidersPanelPayload } from "@/utils/discord/ui/providersPanel";
 import { initializeLocalizer, hasLocaleKey } from "@/utils/text/localizer";
-import { localizedCopy, expectForEveryLocale } from "../../helpers/localeCases";
+import { expectSafePanelPayload, collectTextDisplays } from "../../helpers/panelLimits";
+import { localizedCopy, localizedProse, expectForEveryLocale } from "../../helpers/localeCases";
 import { escapeDiscordMarkdown } from "@/utils/text/discordMarkdown";
 
 beforeAll(async () => initializeLocalizer());
@@ -111,6 +112,33 @@ describe("providers panel subscription entries", () => {
       descriptionKey: option.copy.addActionDescriptionKeys[personal ? "personal" : "server"],
     };
   }
+
+  it("fits the full registration offer alongside a long endpoint error in every locale", () => {
+    expectForEveryLocale((locale) => {
+      for (const personal of [true, false]) {
+        const entry = providerEntry("provider:google");
+        const panel = buildProvidersPanelPayload({
+          locale,
+          entries: [entry],
+          initialEntryId: entry.id,
+          readStatus: "fresh",
+          page: { kind: "entry" },
+          routeNamespace: personal ? PERSONAL_PROVIDERS_ROUTE_NAMESPACE : undefined,
+          optionActions: [subscriptionOptionAction(personal)],
+          receipt: {
+            tone: "error",
+            heading: localizedCopy(locale, "commands.providers.add_endpoint_failed"),
+            detail: localizedCopy(locale, "commands.providers.endpoint_unreachable", { reason: "x".repeat(300) }),
+            metadata: localizedCopy(locale, "commands.subscribe.conversion_nudge_registration_failed"),
+          },
+        });
+        expectSafePanelPayload(panel, `${locale}/${personal ? "personal" : "server"}`);
+        expect(collectTextDisplays(panel).join("\n")).toMatch(
+          localizedProse(locale, "commands.subscribe.conversion_nudge_registration_failed"),
+        );
+      }
+    });
+  });
 
   it("offers the same subscription onboarding action for unsponsored server and personal panels", () => {
     expectForEveryLocale((locale) => {

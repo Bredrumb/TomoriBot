@@ -17,7 +17,9 @@ import * as sponsorshipModule from "@/modules/supporter-billing/discord/sponsors
 import * as subscriptionUsageModule from "@/modules/supporter-billing/subscribe/usage";
 import * as subscriptionStateModule from "@/modules/supporter-billing/subscribe/state";
 import * as patreonOAuthModule from "@/modules/supporter-billing/patreon/oauth";
-import { localizedCopy } from "../../helpers/localeCases";
+import { buildSetupWizardPayload } from "@/utils/discord/ui/setupPanel";
+import { expectSafePanelPayload, collectTextDisplays } from "../../helpers/panelLimits";
+import { expectForEveryLocale, localizedCopy, localizedProse } from "../../helpers/localeCases";
 
 function makeDraft(overrides: Partial<SetupDraftRecord> = {}): SetupDraftRecord {
   return {
@@ -40,6 +42,27 @@ describe("subscription setup wizard routes", () => {
 
   beforeEach(() => {
     resetSetupDrafts();
+  });
+
+  it("keeps the registration offer visible in a hosted setup failure in every locale", () => {
+    expectForEveryLocale((locale) => {
+      const panel = buildSetupWizardPayload({
+        locale,
+        nonce: "setup-offer",
+        isHosted: true,
+        draft: makeDraft({ requiresPolicies: true, policiesAccepted: true }),
+        receipt: {
+          tone: "error",
+          heading: localizedCopy(locale, "commands.setup.wizard.provider_validation_failed_title"),
+          detail: localizedCopy(locale, "commands.setup.wizard.provider_validation_no_balance"),
+          metadata: localizedCopy(locale, "commands.subscribe.conversion_nudge_registration_failed"),
+        },
+      });
+      expectSafePanelPayload(panel, locale);
+      expect(collectTextDisplays(panel).join("\n")).toMatch(
+        localizedProse(locale, "commands.subscribe.conversion_nudge_registration_failed"),
+      );
+    });
   });
 
   interface MockInteractionOptions {
