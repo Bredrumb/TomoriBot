@@ -315,6 +315,11 @@ request model and endpoint; cost estimation keeps its legacy estimate when serve
 missing. Persona generation resolves after modal submission, so a refusal retains the submitted
 inputs and does not consume the operation quota.
 
+The `/compact` command uses localized recovery advice for summary failures. Provider messages can
+include conversation text, so the command keeps them out of the reply even on a private interaction.
+Google reports the failure once unless the background memory summarizer requested deferred reporting.
+The summarizer then owns the report and can include the credential source.
+
 Deployment behavior maps onto these fields:
 
 | Behavior | Field |

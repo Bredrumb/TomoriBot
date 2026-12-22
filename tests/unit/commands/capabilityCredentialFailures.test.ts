@@ -339,7 +339,10 @@ describe("capability command credential failures", () => {
     expect(state.config.custom_endpoint_url).toBe("https://stale.invalid");
   });
 
-  it("compacts through the resolved personal model and clears the server endpoint", async () => {
+  it.each([
+    [503, "genai.stream.provider_overloaded_description"],
+    [400, "genai.tips.wait_and_retry"],
+  ] as const)("keeps personal compact errors private after HTTP %i", async (status, reasonKey) => {
     const state = createPersona({ config: { custom_endpoint_url: "https://stale.invalid" } });
     const selected = createLlmRow({
       llm_id: 19,
@@ -387,7 +390,10 @@ describe("capability command credential failures", () => {
       }),
       spyOn(compactSupplementary, "buildSupplementaryContext").mockResolvedValue(""),
     );
-    const call = spyOn(compactSummary, "generateCompactSummary").mockResolvedValue({ error: "fixture unavailable" });
+    const call = spyOn(compactSummary, "generateCompactSummary").mockResolvedValue({
+      error: "fixture private response",
+      cause: Object.assign(new Error("fixture private response"), { status }),
+    });
     spies.push(call);
     await executeCompactCommand(
       {} as Client,
@@ -401,6 +407,13 @@ describe("capability command credential failures", () => {
       apiKey: "fixture-compact-key",
       endpointUrl: undefined,
     });
+    const reply = JSON.stringify(fake.calls.at(-1)?.args);
+    expect(reply).toContain(
+      localizedCopy("en-US", "commands.compact.failed_description", {
+        error: localizedCopy("en-US", reasonKey),
+      }),
+    );
+    expect(reply).not.toContain("fixture private response");
     expect(state.config.custom_endpoint_url).toBe("https://stale.invalid");
   });
 });

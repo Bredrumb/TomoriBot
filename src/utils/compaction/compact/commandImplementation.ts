@@ -193,7 +193,7 @@ export async function executeCompactCommand(
     }
 
     if (result.error || !result.summary) {
-      await editFailure(modalSelection.submitInteraction, locale, result.error || "Unknown error");
+      await editFailure(modalSelection.submitInteraction, locale, result.cause);
       return;
     }
 
@@ -217,11 +217,7 @@ export async function executeCompactCommand(
       return;
     }
     log.error("Compact summary command failed", error);
-    await editFailure(
-      modalSelection.submitInteraction,
-      locale,
-      error instanceof Error ? error.message : "Unknown error",
-    );
+    await editFailure(modalSelection.submitInteraction, locale);
   }
 }
 
@@ -376,9 +372,10 @@ async function editError(
   logDiscordErrorNotice(locale, options, { interactionId: interaction.id });
 }
 
-async function editFailure(interaction: ModalSubmitInteraction, locale: string, error: string): Promise<void> {
+async function editFailure(interaction: ModalSubmitInteraction, locale: string, cause?: Error): Promise<void> {
+  const overloaded = cause && "status" in cause && cause.status === 503;
   await editError(interaction, locale, "commands.compact.failed_title", "commands.compact.failed_description", {
-    error,
+    error: localizer(locale, overloaded ? "genai.stream.provider_overloaded_description" : "genai.tips.wait_and_retry"),
   });
 }
 
@@ -429,11 +426,7 @@ async function executeManualCompact(
     await editSuccess(manualSelection.submitInteraction, locale, targetChannelOption?.id ?? targetThreadId);
   } catch (error) {
     log.error("Manual compact command failed", error);
-    await editFailure(
-      manualSelection.submitInteraction,
-      locale,
-      error instanceof Error ? error.message : "Unknown error",
-    );
+    await editFailure(manualSelection.submitInteraction, locale);
   }
 }
 

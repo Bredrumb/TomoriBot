@@ -1,4 +1,6 @@
 import { beforeAll, expect, it, spyOn } from "bun:test";
+import { ApiError, GoogleGenAI } from "@google/genai";
+import { generateConversationSummaryGoogle } from "@/providers/google/compactGenerator";
 import { type APIEmbed, Collection, ComponentType, MessageReferenceType } from "discord.js";
 import { PrivacyLevel, type ResolvedMinimalNoticeRefRow } from "@/types/db/schema";
 import * as voiceCache from "@/utils/audio/voiceTranscriptCache";
@@ -256,4 +258,32 @@ it("sends compact context to the selected provider without copying it into info 
   const logged = JSON.stringify(info.mock.calls);
   for (const value of [existingSummary, conversationText, supplementaryContext, systemPrompt])
     expect(logged).not.toContain(value);
+});
+
+it("reports Google overload once and leaves deferred failures to the memory summarizer", async () => {
+  const request = { apiKey: "fixture-compact-key", model: "gemini-3.5-flash-lite", userPrompt: "Summarize." };
+  const client = new GoogleGenAI({ apiKey: request.apiKey });
+  const cause = new ApiError({
+    status: 503,
+    message: JSON.stringify({ error: { code: 503, status: "UNAVAILABLE", message: `busy ${request.apiKey}` } }),
+  });
+  using _generate = spyOn(client.models, "generateContent").mockRejectedValue(cause);
+  using warn = spyOn(log, "warn").mockImplementation(() => {});
+  using metric = spyOn(log, "metric").mockImplementation(() => {});
+  using error = spyOn(log, "error").mockImplementation(async () => {});
+
+  for (const deferFailureReport of [false, true]) {
+    const result = await generateConversationSummaryGoogle({ ...request, deferFailureReport }, client);
+    expect(result.cause).toBe(cause);
+    expect(result.summary).toBeUndefined();
+  }
+  expect(error).not.toHaveBeenCalled();
+  expect(metric).toHaveBeenCalledTimes(1);
+  expect(metric).toHaveBeenCalledWith("provider_failure", expect.objectContaining({ code: "503" }));
+  expect(warn).toHaveBeenCalledTimes(1);
+  const [message, , context, options] = warn.mock.calls[0];
+  expect(message).toContain("UNAVAILABLE");
+  expect(message).not.toContain(request.apiKey);
+  expect(context?.metadata).toMatchObject({ model: request.model, code: "503" });
+  expect(options).toMatchObject({ retain: true, redactValues: [request.apiKey] });
 });
