@@ -49,6 +49,7 @@ import {
   isSystemInstructionContextItem,
   mergeConsecutiveSameRole,
   type NormalizableMessage,
+  UNLOADED_IMAGE_NOTICE,
 } from "@/providers/utils/strictChatCompat";
 import { ThinkBlockContentStripper } from "@/providers/utils/thinkBlockContentStripper";
 import { readOpenRouterLimitError } from "@/providers/openrouter/openrouterLimit";
@@ -2382,11 +2383,13 @@ export class OpenrouterStreamAdapter extends BaseStreamAdapter {
                     log.warn(`OpenrouterStreamAdapter: Image processing error (proxy + CDN both failed)`, {
                       error: fallbackErr instanceof Error ? fallbackErr.message : String(fallbackErr),
                     });
+                    contentParts.push({ type: "text", text: UNLOADED_IMAGE_NOTICE });
                   }
                 } else {
                   log.warn(`Error processing image`, {
                     error: imgErr instanceof Error ? imgErr.message : String(imgErr),
                   });
+                  contentParts.push({ type: "text", text: UNLOADED_IMAGE_NOTICE });
                 }
               }
             }

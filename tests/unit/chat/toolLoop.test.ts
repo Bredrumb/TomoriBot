@@ -67,6 +67,7 @@ let isFollowUpRequest = false;
 let clearStopRequestCalls = 0;
 let standardEmbedCalls: StandardEmbedOptions[] = [];
 let hiddenToolNotices: string[] = [];
+let hiddenToolNoticeColors: unknown[] = [];
 let activeStreamKill: ((reason: Error) => void) | null = null;
 let turnAbortSignal: AbortSignal | undefined;
 let onStopCheck: (() => void) | null = null;
@@ -107,8 +108,9 @@ scopedMock.module("@/utils/discord/embedHelper", () => ({
 
 scopedMock.module("@/utils/discord/toolProgressNotice", () => ({
   ...realToolProgressNotice,
-  routeHiddenToolNotice: async (_context: unknown, embed: { description?: string }) => {
+  routeHiddenToolNotice: async (_context: unknown, embed: { description?: string; color?: unknown }) => {
     hiddenToolNotices.push(embed.description ?? "");
+    hiddenToolNoticeColors.push(embed.color);
   },
 }));
 
@@ -464,6 +466,7 @@ describe("runToolLoop — contract tests", () => {
     clearStopRequestCalls = 0;
     standardEmbedCalls = [];
     hiddenToolNotices = [];
+    hiddenToolNoticeColors = [];
     onStopCheck = null;
     activeStreamKill = null;
     turnAbortSignal = undefined;
@@ -1298,6 +1301,7 @@ describe("runToolLoop — contract tests", () => {
     expect(toolExecuteCalls).toHaveLength(1);
     expect(hiddenToolNotices.some((notice) => notice.includes("reply test"))).toBe(true);
     expect(hiddenToolNotices.some((notice) => notice.includes("pin test"))).toBe(false);
+    expect(hiddenToolNoticeColors).toEqual([null]);
   });
 
   it("a plain stop request still aborts before tool execution", async () => {

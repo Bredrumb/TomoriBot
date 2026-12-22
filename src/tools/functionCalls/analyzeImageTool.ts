@@ -183,7 +183,7 @@ export class AnalyzeImageTool extends BaseTool {
           timeoutMs: 15_000,
           externalSignal: signal,
         });
-        if (!imageResponse.success || !imageResponse.buffer) {
+        if (!imageResponse.success) {
           log.warn(`Failed to fetch image from ${imageInfo.source}: ${imageResponse.details ?? imageResponse.error}`);
           continue;
         }
@@ -199,7 +199,7 @@ export class AnalyzeImageTool extends BaseTool {
         const base64Data = imageBuffer.toString("base64");
 
         inlineDataArray.push({
-          mimeType: imageInfo.mimeType,
+          mimeType: imageResponse.mimeType,
           data: base64Data,
         });
 

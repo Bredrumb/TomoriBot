@@ -5,9 +5,12 @@ import { MessageIdMap } from "@/utils/text/messageIdMap";
 import * as downloads from "@/utils/security/safeDownload";
 import {
   collectImageUrlsFromMessage,
+  downloadDiscoveredImage,
   extractImagesFromMessage,
   resolveMessageImageUrls,
 } from "@/utils/image/imageExtractor";
+
+const png = Buffer.from("89504e470d0a1a0a", "hex");
 
 function makeMessage(overrides: {
   attachments?: Array<{ id: string; name: string; url: string; proxyURL: string; contentType: string | null }>;
@@ -202,7 +205,7 @@ describe("resolveMessageImageUrls", () => {
     const context = { messageIdMap, channel: { messages: { fetch: async () => message } } } as unknown as ToolContext;
     const download = spyOn(downloads, "safeDownload").mockResolvedValue({
       success: true,
-      buffer: Buffer.from([1, 2, 3]),
+      buffer: png,
       contentType: "image/png",
     });
     try {
@@ -287,5 +290,61 @@ describe("resolveMessageImageUrls", () => {
     expect(fetchedIds).toEqual([replyId]);
     expect(resolved.sourceMessageId).toBe(replyId);
     expect(resolved.imageUrls[0]?.source).toContain("attachment:");
+  });
+});
+
+describe("downloadDiscoveredImage", () => {
+  const html = Buffer.from("<!DOCTYPE html><html><head>");
+  const embed = {
+    url: "https://example.com/view/cat",
+    proxyUrl: "https://images-ext-1.discordapp.net/external/abc/cat.png",
+    mimeType: "image/jpeg",
+    source: "embed.thumbnail: https://example.com/view/cat",
+  };
+  const payload = (buffer: Buffer) => ({ success: true, buffer, contentType: "image/jpeg" });
+
+  test("skips a web page and returns the proxy copy with its detected type", async () => {
+    const download = spyOn(downloads, "safeDownload")
+      .mockResolvedValueOnce(payload(html))
+      .mockResolvedValueOnce(payload(png));
+    try {
+      expect(await downloadDiscoveredImage(embed, { maxSizeMB: 1 })).toEqual({
+        success: true,
+        buffer: png,
+        mimeType: "image/png",
+      });
+      expect(download.mock.calls.map(([url]) => url)).toEqual([embed.url, embed.proxyUrl]);
+    } finally {
+      download.mockRestore();
+    }
+  });
+
+  test("fails when every link serves a web page", async () => {
+    const download = spyOn(downloads, "safeDownload").mockResolvedValue(payload(html));
+    try {
+      expect(await downloadDiscoveredImage(embed, { maxSizeMB: 1 })).toMatchObject({
+        success: false,
+        error: "invalid_response",
+      });
+      expect(download).toHaveBeenCalledTimes(2);
+    } finally {
+      download.mockRestore();
+    }
+  });
+
+  test("extracts PNG bytes labelled as JPEG under their detected type", async () => {
+    const message = makeMessage({
+      embeds: [{ url: embed.url, thumbnail: { url: embed.url, proxyURL: embed.proxyUrl } }] as Message["embeds"],
+    });
+    const context = { channel: { messages: { fetch: async () => message } } } as unknown as ToolContext;
+    const download = spyOn(downloads, "safeDownload").mockResolvedValue(payload(png));
+    try {
+      expect(await extractImagesFromMessage("300000000000000003", context)).toEqual([
+        { mimeType: "image/png", data: png.toString("base64") },
+      ]);
+      expect(download).toHaveBeenCalledTimes(1);
+    } finally {
+      download.mockRestore();
+    }
   });
 });

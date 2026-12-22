@@ -26,7 +26,7 @@ type VoiceMode = "clone" | "voice-design" | "auto";
 let activeEndpoint: CustomEndpointRow | null = null;
 type SpeechTargets = Awaited<ReturnType<typeof realSpeechEndpointResolver.resolveSpeechTargets>>;
 let hostedTargets: SpeechTargets | null = null;
-const resolvedOwners: Array<number | undefined> = [];
+const resolvedOwners: Array<number | null | undefined> = [];
 const synthesisRequests: realVoiceMessageSynthesis.VoiceMessageSynthesisRequest[] = [];
 let synthesisResultOverride: Partial<realVoiceMessageSynthesis.VoiceMessageSynthesisResult> = {};
 function hostedTarget(mode: "design" | "clone"): realSpeechEndpointResolver.SpeechTargetResult {
@@ -90,7 +90,7 @@ const scopedMock = createScopedModuleMocker(mock, {
 
 scopedMock.module("@/utils/provider/speechEndpointResolver", () => ({
   ...realSpeechEndpointResolver,
-  resolveSpeechTargets: async (serverId: number, userId?: number) => {
+  resolveSpeechTargets: async (serverId: number, userId?: number | null) => {
     resolvedOwners.push(userId);
     if (hostedTargets) return hostedTargets;
     const target = await endpointResolverMock(serverId);
@@ -384,6 +384,21 @@ describe("GenerateVoiceMessageTool source ladder", () => {
       }
     }
     hostedTargets = null;
+  });
+
+  it("uses the server's voice, not the last speaker's, when no member pays, and still counts it for them", async () => {
+    activeEndpoint = makeEndpoint("clone");
+    hostedTargets = null;
+    resolvedOwners.length = 0;
+    synthesisRequests.length = 0;
+    const result = await new GenerateVoiceMessageTool().execute({ title: "test", script: "Hello" }, {
+      ...makeContext(SAMPLE),
+      borrowsTriggerMessage: true,
+      streamContext: { disableYouTubeProcessing: false, triggererUserId: 77 },
+    } as ToolContext);
+    expect(result.success).toBe(true);
+    expect(resolvedOwners).toEqual([null]);
+    expect(synthesisRequests[0]).toMatchObject({ routing: { userId: null }, statsUserId: 77 });
   });
 
   it("offers v5 inline cues and separate delivery instructions for both persona voice sources", async () => {

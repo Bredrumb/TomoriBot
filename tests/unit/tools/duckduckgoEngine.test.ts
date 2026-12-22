@@ -31,6 +31,7 @@ import {
   type ProviderUsageContext,
 } from "@/utils/provider/providerUsage";
 import { initializeLocalizer } from "@/utils/text/localizer";
+import { ColorCode } from "@/utils/misc/logger";
 import { createLlmRow, createPersona } from "../../helpers/fixtures";
 import { localizedCopy } from "../../helpers/localeCases";
 import { createScopedModuleMocker, stubLogMembers } from "../../helpers/mockSurface";
@@ -247,7 +248,10 @@ describe("DuckDuckGo engine requests", () => {
     await engine.search("fixture", "text", makeContext({ suppressProgressNotices: false }));
 
     expect(embed).toHaveBeenCalledTimes(1);
-    expect(embed.mock.calls[0][2].titleKey).toBe("general.errors.duckduckgo_rate_limit.title");
+    expect(embed.mock.calls[0][2]).toMatchObject({
+      titleKey: "general.errors.duckduckgo_rate_limit.title",
+      color: ColorCode.WARN,
+    });
   });
 
   it("stops reading an oversized chunked response and cancels its body", async () => {

@@ -1043,8 +1043,9 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted speech synthesis lifecycle and fall
     }
   });
 
-  it("uses the personal description when a server ElevenLabs or custom clone loses its sample file", async () => {
+  it("uses the payer's description when a server ElevenLabs or custom clone loses its sample file", async () => {
     await useElevenLabsServerFallback();
+    await setHostedSpeechSelection(serverScope(), googleId);
     await setHostedSpeechSelection(personalScope(), null, "clone");
     const endpoint = await llmProviderRepo.upsertCustomEndpoint({
       serverId: refs.serverId,
@@ -1074,17 +1075,19 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted speech synthesis lifecycle and fall
           expect(await setSpeechEndpointSelection(refs.serverId, endpoint.custom_endpoint_id, "clone")).toBe(true);
         const target = (await resolveSpeechTargets(refs.serverId, refs.userId)).clone;
         if (!target) throw new Error("Missing clone target");
-        const result = await synthesizeVoiceMessage({
-          target,
-          endpoint: target.endpoint,
-          endpointApiKey: target.apiKey,
-          script: "Hello",
-          source: { kind: "clone", voiceSampleId: sample.sample_id },
-          routing: route,
-        });
-        expect(result).toMatchObject({ success: true, effectiveSource: "design", usedSourceFallback: true });
-        expect(result.attempts?.[0]).toMatchObject({ provider, errorKind: "voice_sample_unavailable" });
-        expect(result.attempts?.at(-1)?.owner.kind).toBe("personal");
+        for (const userId of [refs.userId, null]) {
+          const result = await synthesizeVoiceMessage({
+            target,
+            endpoint: target.endpoint,
+            endpointApiKey: target.apiKey,
+            script: "Hello",
+            source: { kind: "clone", voiceSampleId: sample.sample_id },
+            routing: { ...route, userId },
+          });
+          expect(result).toMatchObject({ success: true, effectiveSource: "design", usedSourceFallback: true });
+          expect(result.attempts?.[0]).toMatchObject({ provider, errorKind: "voice_sample_unavailable" });
+          expect(result.attempts?.at(-1)?.owner.kind).toBe(userId === null ? "server" : "personal");
+        }
       }
       expect(requests.some(({ url }) => url.includes("elevenlabs") || url.startsWith(CUSTOM_SPEECH_URL))).toBe(false);
     } finally {

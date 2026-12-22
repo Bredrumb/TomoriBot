@@ -60,6 +60,7 @@ describe("analyze image tool billing guards", () => {
       spyOn(imageExtractor, "downloadDiscoveredImage").mockResolvedValue({
         success: true,
         buffer: Buffer.from("synthetic-image"),
+        mimeType: "image/png",
       }),
     );
     spies.push(spyOn(notices, "sendToolProgressNotice").mockResolvedValue(undefined));

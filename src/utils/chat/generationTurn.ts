@@ -447,7 +447,7 @@ async function runGenerationAttempts(
           ? (context.nativeContextItems ?? baseContextItems)
           : baseContextItems,
         isUserImpersonation: context.isUserImpersonation,
-        userId: context.streamingContext.triggererUserId,
+        userId: context.personalRoutingUserId ?? undefined,
         tomoriState: attempt.tomoriState,
         streamContext: context.streamingContext,
       });
@@ -1188,7 +1188,7 @@ async function resolveFallbackNotice(
     {
       titleKey: "genai.fallback_used_title",
       description: describeFallbackDetails(context.locale, notice),
-      color: ColorCode.INFO,
+      color: null,
     },
     "Fallback model usage notice",
   );

@@ -1,6 +1,7 @@
 import type { PresetExport } from "../../types/preset/presetExport";
 import { inflateSync } from "node:zlib";
 import { log } from "../misc/logger";
+import { IMPORT_LIMITS } from "../security/rateLimiter";
 
 const PNG_SIGNATURE = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
 
@@ -11,6 +12,7 @@ const IEND_CHUNK_TYPE = "IEND";
 
 const METADATA_KEY = "TomoriPreset";
 const SILLY_TAVERN_METADATA_KEYS = new Set(["chara", "char"]);
+const MAX_INFLATED_TEXT_BYTES = IMPORT_LIMITS.MAX_PERSONA_IMPORT_SIZE_MB * 1024 * 1024;
 
 type PngTextChunk = {
   key: string;
@@ -18,8 +20,10 @@ type PngTextChunk = {
   type: typeof TEXT_CHUNK_TYPE | typeof COMPRESSED_TEXT_CHUNK_TYPE | typeof INTERNATIONAL_TEXT_CHUNK_TYPE;
 };
 
+type InflateBudget = { remainingBytes: number };
+
 function readUint32(data: Uint8Array, offset: number): number {
-  return (data[offset] << 24) | (data[offset + 1] << 16) | (data[offset + 2] << 8) | data[offset + 3];
+  return ((data[offset] << 24) | (data[offset + 1] << 16) | (data[offset + 2] << 8) | data[offset + 3]) >>> 0;
 }
 
 function writeUint32(data: Uint8Array, offset: number, value: number): void {
@@ -120,7 +124,23 @@ function parseTextChunk(data: Uint8Array, offset: number, length: number): PngTe
   return { key, value, type: TEXT_CHUNK_TYPE };
 }
 
-function parseCompressedTextChunk(data: Uint8Array, offset: number, length: number): PngTextChunk | null {
+function inflateCardText(key: string, compressed: Uint8Array, budget: InflateBudget): Uint8Array | null {
+  if (key !== METADATA_KEY && !SILLY_TAVERN_METADATA_KEYS.has(key.toLowerCase())) {
+    return null;
+  }
+
+  // Inflate errors must reject the whole file because skipping a failed chunk lets every later chunk repeat the work.
+  const inflated = inflateSync(compressed, { maxOutputLength: budget.remainingBytes });
+  budget.remainingBytes -= inflated.length;
+  return inflated;
+}
+
+function parseCompressedTextChunk(
+  data: Uint8Array,
+  offset: number,
+  length: number,
+  budget: InflateBudget,
+): PngTextChunk | null {
   const chunkEnd = offset + length;
   const keyEnd = findNullByte(data, offset, chunkEnd);
   if (keyEnd <= offset || keyEnd + 2 > chunkEnd) {
@@ -138,15 +158,20 @@ function parseCompressedTextChunk(data: Uint8Array, offset: number, length: numb
     return null;
   }
 
-  try {
-    const value = new TextDecoder().decode(inflateSync(compressedText));
-    return { key, value, type: COMPRESSED_TEXT_CHUNK_TYPE };
-  } catch {
+  const textBytes = inflateCardText(key, compressedText, budget);
+  if (!textBytes) {
     return null;
   }
+
+  return { key, value: new TextDecoder().decode(textBytes), type: COMPRESSED_TEXT_CHUNK_TYPE };
 }
 
-function parseInternationalTextChunk(data: Uint8Array, offset: number, length: number): PngTextChunk | null {
+function parseInternationalTextChunk(
+  data: Uint8Array,
+  offset: number,
+  length: number,
+  budget: InflateBudget,
+): PngTextChunk | null {
   const chunkEnd = offset + length;
   const keyEnd = findNullByte(data, offset, chunkEnd);
   if (keyEnd <= offset || keyEnd + 5 > chunkEnd) {
@@ -173,15 +198,14 @@ function parseInternationalTextChunk(data: Uint8Array, offset: number, length: n
   }
   cursor = translatedKeywordEnd + 1;
 
-  let textBytes = data.slice(cursor, chunkEnd);
+  let textBytes: Uint8Array | null = data.slice(cursor, chunkEnd);
   if (compressionFlag === 1) {
     if (compressionMethod !== 0 || textBytes.length === 0) {
       return null;
     }
 
-    try {
-      textBytes = inflateSync(textBytes);
-    } catch {
+    textBytes = inflateCardText(key, textBytes, budget);
+    if (!textBytes) {
       return null;
     }
   }
@@ -192,6 +216,7 @@ function parseInternationalTextChunk(data: Uint8Array, offset: number, length: n
 
 function extractAllTextChunksFromPNGData(data: Uint8Array): PngTextChunk[] {
   const chunks: PngTextChunk[] = [];
+  const inflateBudget: InflateBudget = { remainingBytes: MAX_INFLATED_TEXT_BYTES };
   let offset = PNG_SIGNATURE.length;
 
   while (offset + 8 <= data.length) {
@@ -213,9 +238,9 @@ function extractAllTextChunksFromPNGData(data: Uint8Array): PngTextChunk[] {
     if (chunkType === TEXT_CHUNK_TYPE) {
       parsedChunk = parseTextChunk(data, offset, length);
     } else if (chunkType === COMPRESSED_TEXT_CHUNK_TYPE) {
-      parsedChunk = parseCompressedTextChunk(data, offset, length);
+      parsedChunk = parseCompressedTextChunk(data, offset, length, inflateBudget);
     } else if (chunkType === INTERNATIONAL_TEXT_CHUNK_TYPE) {
-      parsedChunk = parseInternationalTextChunk(data, offset, length);
+      parsedChunk = parseInternationalTextChunk(data, offset, length, inflateBudget);
     }
 
     if (parsedChunk) {
@@ -328,7 +353,7 @@ export function extractMetadataFromPNG(pngBuffer: Buffer): PresetExport | null {
     log.info("No TomoriPreset metadata found in PNG");
     return null;
   } catch (error) {
-    log.error("Error extracting metadata from PNG:", error as Error);
+    log.warn("Failed to extract TomoriPreset metadata from PNG", error);
     return null;
   }
 }

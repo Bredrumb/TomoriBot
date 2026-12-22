@@ -35,6 +35,10 @@ Dispatch selects the extraction path by attachment file extension before parsing
 
 Unsupported extensions are rejected before reading file content.
 
+Compressed PNG text (`zTXt` and compressed `iTXt`) is inflated only for card keys. All card chunks in
+one file share a decompressed limit equal to `MAX_PERSONA_IMPORT_SIZE_MB`. Exceeding it, or a card
+chunk that fails to inflate, rejects the metadata of the whole file.
+
 ### Archive handling (`.charx`)
 
 A `.charx` archive contains a Character Card V3 object as `card.json` alongside an optional `assets/`

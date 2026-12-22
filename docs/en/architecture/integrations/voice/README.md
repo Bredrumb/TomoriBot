@@ -773,7 +773,9 @@ Hosted credentials use fixed provider origins with redirects disabled. Cancellat
 reaches creation, synthesis, response reads, reference downloads, and conversion. It cannot undo
 provider work already accepted.
 
-A request's `routing` context identifies the triggering user and whether its source was explicit.
+A request's `routing` context names the user whose personal provider may pay, or `null` when only the
+server may, and whether its source was explicit. `statsUserId` names who the usage counts for when
+that is someone else.
 After a qualifying personal provider failure, the dispatcher may resolve fresh server targets once.
 The user's `personal_server_fallback_enabled` setting and the server's BYOK restriction both apply.
 The dispatcher tries a compatible server source before falling back from a failed sample to the

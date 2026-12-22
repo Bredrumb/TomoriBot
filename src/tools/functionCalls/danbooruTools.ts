@@ -132,7 +132,7 @@ async function sendTagCard(context: ToolContext, lookup: TagLookupResult): Promi
     await sendLookupNoticeContainer(context, "danbooru_tags", {
       titleKey: "tools.danbooru.tags_title",
       description: buildDanbooruTagCard(context.locale, lookup),
-      color: ColorCode.INFO,
+      color: null,
     });
   } catch (error) {
     log.warn("Failed to send the Danbooru tag lookup notice", error as Error);

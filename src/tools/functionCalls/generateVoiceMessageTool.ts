@@ -246,7 +246,7 @@ export class GenerateVoiceMessageTool extends BaseTool {
       };
     }
 
-    const userId = context.internalUserId ?? context.streamContext?.triggererUserId;
+    const userId = context.internalUserId ?? null;
     const spriteSelection = await resolveToolSpriteSelection(args, context, context.tomoriState.persona_id);
     if (!spriteSelection.success) return spriteSelection;
     const scopeId = context.guildId ?? ("recipientId" in context.channel ? context.channel.recipientId : undefined);
@@ -259,7 +259,7 @@ export class GenerateVoiceMessageTool extends BaseTool {
       return { success: false, error: localizer(context.locale, "tools.generate_voice_message.persona_missing") };
     const targets = await resolveSpeechTargets(
       context.tomoriState.server_id,
-      userId ?? null,
+      userId,
       null,
       Boolean(persona.speech_voice_id),
     );
@@ -292,7 +292,7 @@ export class GenerateVoiceMessageTool extends BaseTool {
     const synthesisResult = await synthesizeVoiceMessage({
       target: speechEndpoint ?? undefined,
       maxOutputBytes: HOSTED_SPEECH_LIMITS.outputBytes,
-      ...(userId && persona.persona_id
+      ...(persona.persona_id
         ? {
             routing: {
               serverId: context.tomoriState.server_id,
@@ -302,6 +302,7 @@ export class GenerateVoiceMessageTool extends BaseTool {
             },
           }
         : {}),
+      statsUserId: context.internalUserId ?? context.streamContext?.triggererUserId,
       endpoint: activeEndpoint,
       endpointApiKey,
       source,

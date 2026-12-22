@@ -18,7 +18,7 @@ The contributor `buildServerDocumentContextItem` in `src/utils/text/context/rag.
    - Truncates query text to `QUERY_MAX_LENGTH` (1,000 characters). Queries shorter than `QUERY_MIN_LENGTH` (3 characters) return `null`.
 3. **Scope and credentials**:
    - Checks `serverMemoryRepository.hasDocumentInScope(serverId, personaId)`. An empty document scope returns `null` with outcome `no_documents`, but visible memory candidates can still require the shared embedding. A failed lookup records `error`.
-   - Resolves embedding credentials via `resolveCapabilityCredentials`, supporting server and personal providers, including registered managed options.
+   - Resolves embedding credentials via `resolveCapabilityCredentials` for the turn's payer (`personalRoutingUserId`, or the server when it is null), including registered managed options.
    - Loads the configured embedding model via `llmModelRepo.loadEmbeddingModelById`.
    - Missing embedding configuration, including a required personal provider, skips with `no_model`
      without reporting a provider failure; credential decryption and unexpected failures still warn.
