@@ -24,6 +24,8 @@ import {
   savedProviderConfigSchema,
   videoGenerationModelSchema,
 } from "@/types/db/schema";
+import * as openRouterVideo from "@/providers/openrouter/openrouterVideoGeneration";
+import * as providerUsage from "@/utils/provider/providerUsage";
 import * as comfyUi from "@/providers/custom/customComfyUiEndpoint";
 import * as dispatcher from "@/providers/custom/customEndpointDispatcher";
 import { CustomImageChatCompletionsRequiredError } from "@/utils/provider/customImageEndpointSupport";
@@ -227,7 +229,160 @@ describe("Generation command spoilers", () => {
   });
 });
 
+async function runMediaCommand(command: typeof image | typeof video) {
+  const { interaction } = makeFakeInteraction({
+    channel: {},
+    options: { getString: (name) => (name === "mode" ? "manual" : null), getBoolean: () => false },
+  });
+  await command({} as Client, interaction as unknown as ChatInputCommandInteraction, createUserRow(), "en-US");
+}
+
 describe("Media generation failures", () => {
+  it("distinguishes rejected and unconfirmed Discord uploads from image or video generation errors", async () => {
+    const errors = spyOn(log, "error").mockResolvedValue(undefined);
+    const warnings = spyOn(log, "warn").mockImplementation(() => {});
+    const copy = spyOn(providerOptions, "withProviderOptionCopy");
+    const reservation = { quotaDate: "2026-10-28", userCounted: true, serverwidePeriodStart: null };
+    spyOn(imageQuota, "reserveImageQuota").mockResolvedValue({ allowed: true, reservation });
+    spyOn(videoQuota, "reserveVideoQuota").mockResolvedValue({ allowed: true, reservation });
+    for (const command of [image, video]) {
+      for (const [status, method, key] of [
+        [400, "editReply", "commands.generate.delivery_failed"],
+        [503, "followUp", "commands.generate.delivery_unconfirmed"],
+      ] as const) {
+        modal = makeFakeInteraction();
+        const original = modal.interaction.editReply;
+        modal.interaction.editReply = async (...args) => {
+          if ((args[0] as { files?: unknown[] }).files?.length)
+            throw Object.assign(new Error("Upload error"), { status });
+          return original(...args);
+        };
+        await runMediaCommand(command);
+        const last = modal.calls.at(-1);
+        expect(last?.method).toBe(method);
+        expect(JSON.stringify(last?.args[0])).toContain(localizedCopy("en-US", key));
+        expect(copy.mock.lastCall?.[0]).toEqual(["genai.tips.check_media_delivery"]);
+      }
+    }
+    expect(imageQuota.releaseImageQuota).not.toHaveBeenCalled();
+    expect(videoQuota.releaseVideoQuota).not.toHaveBeenCalled();
+    for (const recorded of [errors, warnings]) {
+      expect(
+        recorded.mock.calls.some((call) =>
+          ["VideoGenerationFailed", "ImageGenerationFailed"].includes(call[2]?.errorType ?? ""),
+        ),
+      ).toBe(false);
+    }
+  });
+
+  it("preserves usage and quota when a completed OpenRouter video cannot be downloaded", async () => {
+    const base = await credentials.resolveCapabilityCredentials(1, "video");
+    spyOn(credentials, "resolveCapabilityCredentials").mockResolvedValue({
+      ...base,
+      provider: "openrouter",
+      apiKey: "fixture-key",
+      customEndpoint: undefined,
+    });
+    const usage = spyOn(providerUsage, "reportProviderUsage");
+    spyOn(videoQuota, "reserveVideoQuota").mockResolvedValue({
+      allowed: true,
+      reservation: { quotaDate: "2026-10-28", userCounted: true, serverwidePeriodStart: null },
+    });
+    spyOn(openRouterVideo, "generateOpenRouterNativeVideo").mockResolvedValue({
+      videoData: null,
+      mimeType: null,
+      downloadFailed: true,
+      costUsd: 0.25,
+      providerRequestId: "fixture-job",
+    });
+    await runMediaCommand(video);
+    expect(JSON.stringify(modal.calls.at(-1)?.args[0])).toContain(
+      localizedCopy("en-US", "commands.generate.video.download_failed_description"),
+    );
+    expect(usage.mock.lastCall?.[1]).toMatchObject({ costUsd: 0.25, providerRequestId: "fixture-job" });
+    expect(videoQuota.releaseVideoQuota).not.toHaveBeenCalled();
+  });
+
+  it("does not treat video content types as safety refusals", async () => {
+    spyOn(log, "error").mockResolvedValue(undefined);
+    for (const [error, key] of [
+      [new Error("Invalid content type"), "commands.generate.video.generic_error_description"],
+      [new Error("Host blocked"), "commands.generate.video.generic_error_description"],
+      [new Error("Content safety filter triggered"), "commands.generate.video.blocked_description"],
+      [Object.assign(new Error("Rejected"), { code: "content_filter" }), "commands.generate.video.blocked_description"],
+    ] as const) {
+      modal = makeFakeInteraction();
+      spyOn(comfyUi, "generateComfyUiVideoViaEndpoint").mockRejectedValue(error);
+      await runMediaCommand(video);
+      expect(JSON.stringify(modal.calls.at(-1)?.args[0])).toContain(localizedCopy("en-US", key));
+    }
+  });
+
+  it("matches image recovery advice to the provider refusal and credential owner", async () => {
+    const copy = spyOn(providerOptions, "withProviderOptionCopy");
+    const base = await credentials.resolveCapabilityCredentials(1, "image-standard");
+    for (const source of ["server", "personal"] as const) {
+      spyOn(credentials, "resolveCapabilityCredentials").mockResolvedValue({ ...base, source });
+      for (const [status, message, description, tip] of [
+        [
+          403,
+          "PERMISSION_DENIED",
+          "error_access_description",
+          source === "server" ? "verify_api_key" : "verify_api_key_personal",
+        ],
+        [402, "Payment required", "error_billing_description", "check_provider_quota"],
+        [429, "Insufficient balance", "error_billing_description", "check_provider_quota"],
+        [429, "Rate limit", "error_rate_description", "wait_and_retry"],
+        [400, "RECITATION", "error_safety_description", "revise_image_prompt"],
+      ] as const) {
+        modal = makeFakeInteraction();
+        spyOn(dispatcher, "generateCustomImageViaEndpoint").mockRejectedValue(
+          Object.assign(new Error(message), { status }),
+        );
+        await runMediaCommand(image);
+        expect(JSON.stringify(modal.calls.at(-1)?.args[0])).toContain(
+          localizedCopy("en-US", `commands.generate.image.${description}`),
+        );
+        expect(copy.mock.lastCall?.[0]).toEqual([`genai.tips.${tip}`]);
+        expect(copy.mock.lastCall?.[1]).toMatchObject({ credentialScope: source, surface: "recovery" });
+      }
+    }
+  });
+
+  it("separates Google image refusals from empty responses", async () => {
+    spyOn(log, "error").mockResolvedValue(undefined);
+    const base = await credentials.resolveCapabilityCredentials(1, "image-standard");
+    spyOn(credentials, "resolveCapabilityCredentials").mockResolvedValue({
+      ...base,
+      provider: "google",
+      apiKey: "fixture-key",
+      customEndpoint: undefined,
+    });
+    const copy = spyOn(providerOptions, "withProviderOptionCopy");
+    for (const [body, description, tip] of [
+      [{ promptFeedback: { blockReason: "SAFETY" } }, "error_safety_description", "revise_image_prompt"],
+      [{ candidates: [{ finishReason: "IMAGE_SAFETY" }] }, "error_safety_description", "revise_image_prompt"],
+      [
+        { candidates: [{ finishReason: "STOP", content: { role: "model", parts: [] } }] },
+        "error_no_image",
+        "wait_and_retry",
+      ],
+    ] as const) {
+      modal = makeFakeInteraction();
+      const fetch = stubGlobalFetch(() => Response.json(body));
+      try {
+        await runMediaCommand(image);
+        expect(fetch).toHaveBeenCalled();
+        expect(JSON.stringify(modal.calls.at(-1)?.args[0])).toContain(
+          localizedCopy("en-US", `commands.generate.image.${description}`),
+        );
+        expect(copy.mock.lastCall?.[0]).toEqual([`genai.tips.${tip}`]);
+      } finally {
+        fetch.mockRestore();
+      }
+    }
+  });
+
   it("sends reference-image warnings through the acknowledged modal and continues generation", async () => {
     spyOn(downloads, "safeDownload").mockResolvedValue({ success: true, buffer: png, contentType: "image/png" });
     for (const provider of ["nvidia", "zai"] as const) {

@@ -347,6 +347,8 @@ describe("failure details", () => {
     const contentTypeFailure = await synthesizeSpeechViaTtsCloneBuffer(request);
 
     expect(httpFailure.details).toBe("HTTP 500");
+    expect(httpFailure.providerDetail).toContain("rejected");
+    expect(httpFailure.providerDetail).not.toContain(canary);
     expect(contentTypeFailure.success).toBe(false);
     expect(contentTypeFailure.details).not.toContain(canary);
   });

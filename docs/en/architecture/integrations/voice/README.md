@@ -168,7 +168,12 @@ sample dialogues to write a greeting for the room. The prompt identifies the mem
 who ran the command by their server display name. When the inviter is in the room with Minimal
 privacy, the greeting can mention their visible Discord activity, including a Spotify track or
 custom status. The bot reads cached activity during warm-up if it has the Guild Presences intent.
-Later spoken turns do not refresh it. The speech probe synthesizes that line when
+Later spoken turns do not refresh it.
+
+A failed text or transcription probe reports the last attempted provider's access or quota
+refusal privately. A failed quota lookup has a separate notice. A successful fallback suppresses
+earlier failures. An empty transcript is valid for the silent transcription probe.
+The speech probe synthesizes the greeting when
 usable and keeps the audio. The bot rechecks room access and route selections before connecting.
 Once Discord confirms the room and the voice connection is ready, the bot accepts input and plays
 any buffered greeting if someone is still there. The greeting opens the call history under the persona's name. If someone
@@ -803,20 +808,29 @@ independently of Discord delivery. The command and tool own delivery and `audio_
 custom and hosted paths. Command receipts and tool results report the final source and target label,
 including a switch to the server or to the persona's description.
 
-The dispatcher reports every failed hosted or ElevenLabs attempt through `reportProviderFailure`, so a
-failed personal attempt and its server fallback each produce a record. Provider 400 and 422 responses,
-malformed responses, and network failures become `log.error` records carrying the provider status and
-response body, with the request's own key removed. Cancellation, timeouts, local input checks,
-authentication, quota, rate-limit refusals, and hosted HTTP 500, 502, 503, and 504 responses become a
-`provider_failure` metric and a warning. Other unexpected HTTP errors remain operator errors. Voice
+The dispatcher reports failed hosted and ElevenLabs attempts through `reportProviderFailure`, so a
+failed personal attempt and its server fallback each produce a record. Malformed responses, network
+failures and unexpected HTTP 400 and 422 responses become `log.error` records. Content refusals,
+including those returned as HTTP 400, produce a `provider_failure` metric and a retained warning.
+Cancellation, timeouts, local input checks, authentication, quota, rate limits and hosted HTTP 500,
+502, 503 and 504 responses follow the same warning path. Other unexpected HTTP errors remain operator errors. Voice
 creation is not automatically repeated because a failed request may have created a stored voice
 without returning its ID. A provider `invalid_request` is told apart from a local one by the status
-it carries. The command's failure notice offers that same detail behind **Show Full Error**, gated
-like the chat error modal: Manage Server for a server credential, and only the requester for a personal
-one. The voice tool returns a classified reason, a safe provider code when available, and recovery
-guidance to the model. Recognized content rejections, including `PROHIBITED_CONTENT`, are preserved
-before audio validation and do not trigger server fallback. Raw provider detail stays out of tool
-results because the model reads them.
+it carries.
+
+`/voice join` and `/generate voice-message` use the last speech attempt to name the provider that
+refused the request and to select recovery tips. The same attempt controls access to `Show Full Error`.
+Only the requester can inspect a personal provider response. A server credential requires
+`Manage Server`. The modal and operator diagnostics use the response with the request credential
+removed. A failure converting buffered audio during warm-up gets its own TomoriBot notice and log.
+During a call, a blocked voice description or speech request keeps the provider footer.
+Personal failures go to the speaker by DM. Server failures and local playback errors go to the room.
+The playback notice names TomoriBot as its source.
+
+The speech tool sends the model a safe code, localized reason and recovery steps. Provider bodies
+stay out of tool results and ordinary replies. A content refusal stops fallback before audio
+validation. Only a refusal during voice creation identifies the description as the cause. When
+synthesis fails, the script or direction may also be responsible.
 
 ## Native Discord delivery constraints
 

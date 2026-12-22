@@ -28,6 +28,7 @@ import {
 import { log, ColorCode } from "../../utils/misc/logger";
 import { localizer } from "../../utils/text/localizer";
 import { personaRepository, llmModelRepo, statRepository } from "@/utils/db/repositories";
+import { uploadGeneratedMedia } from "@/utils/discord/generatedMediaDelivery";
 import { recordMinimalNoticeRef } from "@/utils/discord/minimalNoticeBodies";
 import { replyInfoEmbed, promptWithRawModal } from "../../utils/discord/interactionHelper";
 import { safeReply } from "@/utils/discord/safeReply";
@@ -613,6 +614,16 @@ export async function execute(
         costUsd: result.costUsd,
         providerRequestId: result.providerRequestId,
       });
+      if (result.downloadFailed) {
+        quotaConsumed = true;
+        await replyInfoEmbed(modalSubmitInteraction, locale, {
+          titleKey: "commands.generate.video.download_failed_title",
+          descriptionKey: "commands.generate.video.download_failed_description",
+          color: ColorCode.ERROR,
+          tipKeys: await recoveryTips(videoCreds.source, ["genai.tips.check_media_delivery"]),
+        });
+        return;
+      }
       videoData = result.videoData;
       videoFilename = result.filename ?? videoFilename;
     } else if (videoImplementation === "zai") {
@@ -679,21 +690,27 @@ export async function execute(
       name: videoFilename,
     }).setSpoiler(interaction.options.getBoolean("nsfw") ?? false);
 
-    const sentMessage = await modalSubmitInteraction.editReply({
-      embeds: [
-        new EmbedBuilder()
-          .setTitle(localizedStatusTitle(locale, "commands.generate.video.success_title", ColorCode.SUCCESS))
-          .setDescription(
-            localizer(locale, "commands.generate.video.success_description", {
-              model: displayModelName,
-              elapsed: elapsedSec,
-              prompt: prompt.length > 200 ? `${prompt.substring(0, 200)}...` : prompt,
-            }),
-          )
-          .setColor(ColorCode.SUCCESS),
-      ],
-      files: [attachment],
-    });
+    const sentMessage = await uploadGeneratedMedia(
+      modalSubmitInteraction,
+      locale,
+      {
+        embeds: [
+          new EmbedBuilder()
+            .setTitle(localizedStatusTitle(locale, "commands.generate.video.success_title", ColorCode.SUCCESS))
+            .setDescription(
+              localizer(locale, "commands.generate.video.success_description", {
+                model: displayModelName,
+                elapsed: elapsedSec,
+                prompt: prompt.length > 200 ? `${prompt.substring(0, 200)}...` : prompt,
+              }),
+            )
+            .setColor(ColorCode.SUCCESS),
+        ],
+        files: [attachment],
+      },
+      (keys) => recoveryTips(videoCreds.source, keys),
+    );
+    if (!sentMessage) return;
     await recordMinimalNoticeRef(sentMessage.id, {
       kind: "generation",
       source: { provider: executionProvider, model: videoCreds.customEndpoint?.model_name?.trim() || modelCodename },
@@ -723,21 +740,6 @@ export async function execute(
       return;
     }
     const denied = findProviderRequestDeniedError(error, videoCreds?.usageContext);
-    if (!denied && !(error instanceof ProviderVideoFilteredError)) {
-      await reportProviderFailure({
-        summary: "Video generation command failed",
-        errorType: "VideoGenerationFailed",
-        error,
-        expected: isExpectedVideoFailure(
-          error instanceof Error ? error.message : String(error),
-          createProviderToolFailure(error, { locale, provider: executionProvider }).failure?.code,
-        ),
-        serverId: tomoriState.server_id,
-        userId: userData.user_id ?? null,
-        dimensions: { operation: "video-generation", provider: executionProvider },
-        metadata: { credentialSource: videoCreds.source },
-      });
-    }
     if (denied) {
       await replyInfoEmbed(modalSubmitInteraction ?? interaction, locale, {
         ...getProviderRequestFailureCopy(denied, locale),
@@ -747,6 +749,20 @@ export async function execute(
       return;
     }
     const errorMessage = error instanceof Error ? error.message : String(error);
+    const failureCode = createProviderToolFailure(error, { locale, provider: executionProvider }).failure?.code;
+    if (!(error instanceof ProviderVideoFilteredError)) {
+      await reportProviderFailure({
+        summary: "Video generation command failed",
+        errorType: "VideoGenerationFailed",
+        error,
+        expected: isExpectedVideoFailure(errorMessage, failureCode),
+        serverId: tomoriState.server_id,
+        userId: userData.user_id ?? null,
+        dimensions: { operation: "video-generation", provider: executionProvider },
+        metadata: { credentialSource: videoCreds.source },
+        redactValues: [apiKey],
+      });
+    }
     const tipKeys = await recoveryTips(videoCreds.source);
     const capabilityError = isOpenRouterVideoCapabilityError(error) ? error : undefined;
     const descriptionKey = capabilityError
@@ -755,7 +771,7 @@ export async function execute(
         : "commands.generate.video.reference_unsupported_description"
       : errorMessage.includes("timed out")
         ? "commands.generate.video.timeout_description"
-        : isVideoContentRefusal(errorMessage)
+        : isVideoContentRefusal(errorMessage, failureCode)
           ? "commands.generate.video.blocked_description"
           : "commands.generate.video.generic_error_description";
 

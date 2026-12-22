@@ -890,6 +890,14 @@ export class OpenrouterStreamAdapter extends BaseStreamAdapter {
                 const normalizedChunk = this.normalizeOpenrouterChunk(parsed);
                 if (!normalizedChunk) continue;
                 spendHold?.reportCost(normalizedChunk.usage?.cost);
+                if (normalizedChunk.choices?.[0]?.finishReason === "content_filter") {
+                  yield {
+                    data: normalizedChunk,
+                    provider: "openrouter",
+                    metadata: { timestamp: Date.now(), model: config.model },
+                  };
+                  return;
+                }
 
                 const midStreamError = this.getMidStreamError(normalizedChunk);
                 if (
@@ -1697,6 +1705,18 @@ export class OpenrouterStreamAdapter extends BaseStreamAdapter {
     }
 
     const finishReason = choice.finishReason ?? choice.finish_reason ?? null;
+    if (finishReason === "content_filter") {
+      return {
+        type: "error",
+        error: {
+          type: "content_blocked",
+          code: finishReason,
+          message: "OpenRouter stopped the response through its content filter.",
+          retryable: false,
+        },
+        metadata: openrouterChunk.usage ? metadata : undefined,
+      };
+    }
     const deltaToolCalls = choice.delta?.toolCalls ?? choice.delta?.tool_calls;
     const thoughts: ThoughtLogEntry[] = [];
 
@@ -2162,7 +2182,7 @@ export class OpenrouterStreamAdapter extends BaseStreamAdapter {
     let messageKey: string;
     switch (error.type) {
       case "content_blocked":
-        messageKey = "403_default_message";
+        messageKey = "content_blocked_default_message";
         break;
       case "rate_limit":
         messageKey = "429_default_message";

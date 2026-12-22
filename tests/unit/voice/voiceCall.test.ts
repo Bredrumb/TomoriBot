@@ -11,6 +11,7 @@ import {
 import {
   ApplicationCommandOptionType,
   type APIEmbed,
+  type ButtonInteraction,
   Attachment,
   ActivityType,
   GatewayIntentBits,
@@ -111,6 +112,8 @@ import * as voiceMemories from "@/utils/voice/voiceMemoryExtraction";
 import * as reunionPresence from "@/utils/chat/reunionPresence";
 import { statRepository } from "@/utils/db/repositories/StatRepository";
 import * as textQuota from "@/utils/quota/textQuotaManager";
+import { QuotaUnavailableError } from "@/utils/quota/quotaErrors";
+import * as voiceSession from "@/utils/voice/voiceSession";
 import * as credentialActivity from "@/utils/db/repositories/ApiKeyRetentionRepository";
 import { cooldownRepository } from "@/utils/db/repositories/CooldownRepository";
 import {
@@ -141,6 +144,7 @@ import { conditioningMemoryRepository } from "@/utils/db/repositories/Conditioni
 import { personaRepository } from "@/utils/db/repositories/PersonaRepository";
 import { shortTermMemoryRepository } from "@/utils/db/repositories/ShortTermMemoryRepository";
 import { log } from "@/utils/misc/logger";
+import * as textDisplayModal from "@/utils/discord/textDisplayModal";
 import { hasLocaleKey, initializeLocalizer, localizer } from "@/utils/text/localizer";
 import {
   createVoiceAudioConsumer,
@@ -4788,7 +4792,12 @@ test.each(["personal", "server"] as const)("clip usage follows the successful wa
     source: "personal",
     usageContext: { credentialScope: "personal" },
   });
-  if (owner === "server") fixture.stream.mockResolvedValueOnce({ status: "empty_response" });
+  if (owner === "server")
+    fixture.stream.mockResolvedValueOnce({
+      status: "error",
+      data: { type: "api_error", code: "401", message: "private text rejection", retryable: false },
+      providerFailureReported: true,
+    });
 
   const usage = mock<providerUsage.ProviderUsageReporter>(() => {});
   const restoreReporter = providerUsage.registerProviderUsageReporter(usage);
@@ -4800,6 +4809,7 @@ test.each(["personal", "server"] as const)("clip usage follows the successful wa
   }
   const request = fixture.clipRequest.mock.calls[0]?.[0];
   const successfulProbe = fixture.stream.mock.calls.at(-1)?.[3];
+  expect(JSON.stringify(fixture.calls)).not.toContain(localizedCopy("en-US", "commands.voice.join.text_access_denied"));
   expect(request).toMatchObject({ model: successfulProbe?.model, apiKey: successfulProbe?.apiKey });
   expect(usage).toHaveBeenCalledWith(
     { credentialScope: owner },
@@ -6571,7 +6581,9 @@ test("only participants and moderators can control an active call, and failed mo
 
   transport.mockResolvedValueOnce(Response.json({ text: "" })).mockResolvedValueOnce(new Response("", { status: 503 }));
   const failedWarmup = await control(join, fixture.speaker, destination);
-  expect(JSON.stringify(failedWarmup)).toContain(localizedCopy("en-US", "commands.voice.join.speech_warm_failed"));
+  expect(JSON.stringify(failedWarmup)).toContain(
+    localizedCopy("en-US", "genai.stream.provider_overloaded_description"),
+  );
   expect(isVoiceRoomReady(session)).toBe(true);
   expect(session.channelId).toBe(fixture.room.id);
   expect(sendPayload).not.toHaveBeenCalled();
@@ -7893,6 +7905,43 @@ test.each([false, true])("rechecks credential changes after warming (key rotated
   }
 });
 
+test("a failed quota check stops warm-up without suggesting more credit", async () => {
+  const fixture = await voiceJoinFixture();
+  fixture.quota.mockRejectedValue(new QuotaUnavailableError());
+  await fixture.run();
+  expect(JSON.stringify(fixture.calls)).toContain(localizedCopy("en-US", "commands.voice.join.text_quota_unavailable"));
+  expect(fixture.stream).not.toHaveBeenCalled();
+  expect(fixture.sendPayload).not.toHaveBeenCalled();
+});
+
+test.each([
+  ["text", 401, "text_access_denied"],
+  ["text", 429, "text_limit"],
+  ["text", 503, "text_unavailable"],
+  ["stt", 401, "stt_access_denied"],
+  ["stt", 429, "stt_limit"],
+] as const)("the %s probe reports HTTP %i privately before connecting", async (stage, status, key) => {
+  const fixture = await voiceJoinFixture();
+  const diagnostic = "private probe detail";
+  if (stage === "text") {
+    fixture.stream.mockResolvedValue({
+      status: "error",
+      data: { type: "api_error", code: String(status), message: diagnostic, retryable: status !== 401 },
+      providerFailureReported: true,
+    });
+  } else fixture.transport.mockResolvedValue(new Response(diagnostic, { status }));
+  await fixture.run();
+  const payload = JSON.stringify(fixture.calls.at(-1)?.args[0]);
+  expect(payload).toContain(localizedCopy("en-US", `commands.voice.join.${key}`));
+  if (stage === "stt")
+    expect(payload).toContain(
+      localizedCopy("en-US", "genai.stream.error_footer_server_provider", { provider: "whisperx" }),
+    );
+  expect(payload).not.toContain(diagnostic);
+  expect(fixture.send).not.toHaveBeenCalled();
+  expect(fixture.sendPayload).not.toHaveBeenCalled();
+});
+
 test("server text quota refusal prevents all provider requests and leaves the room untouched", async () => {
   const fixture = await voiceJoinFixture();
   fixture.quota.mockResolvedValue({ allowed: false, reservation: null, reason: "user_quota_exceeded" });
@@ -7973,15 +8022,108 @@ test.each([
   expect(fixture.channel.send).not.toHaveBeenCalled();
 });
 
-test("failed synthesis leaves the room untouched and the warning private", async () => {
+test.each([
+  [401, "commands.generate.voice-message.authentication_failed"],
+  [429, "commands.generate.voice-message.speech_limit"],
+  [503, "genai.stream.provider_overloaded_description"],
+] as const)("a speech HTTP %i leaves the room untouched and the warning private", async (status, key) => {
   const fixture = await voiceJoinFixture();
+  const diagnostic = "private speech diagnostic";
   fixture.transport.mockImplementation(async (input) =>
-    String(input).endsWith("/transcriptions") ? Response.json({ text: "" }) : new Response(null, { status: 503 }),
+    String(input).endsWith("/transcriptions") ? Response.json({ text: "" }) : new Response(diagnostic, { status }),
   );
   await fixture.run();
   expect(fixture.sendPayload).not.toHaveBeenCalled();
   expect(fixture.send).not.toHaveBeenCalled();
-  expect(JSON.stringify(fixture.calls)).toContain(localizedCopy("en-US", "commands.voice.join.speech_warm_failed"));
+  const payload = JSON.stringify(fixture.calls.at(-1)?.args[0]);
+  expect(payload).toContain(localizedCopy("en-US", key));
+  expect(payload).toContain(
+    localizedCopy("en-US", "genai.stream.error_footer_server_provider", { provider: "local-voice" }),
+  );
+  expect(payload).toContain("error_full_detail");
+  expect(payload).toContain("error_tip_details");
+  expect(payload).not.toContain(diagnostic);
+});
+
+test("voice warm-up explains a blocked design and gates the final server provider's response", async () => {
+  const fixture = await voiceJoinFixture();
+  const collector = spyOn(textDisplayModal, "attachTextDisplayModalCollector").mockImplementation(() => {});
+  const providerDetail = "HTTP 400: private diagnostic";
+  spyOn(voiceSynthesis, "synthesizeVoiceMessage").mockResolvedValue({
+    success: false,
+    backendKey: "google-speech",
+    errorKind: "content_blocked",
+    providerStatus: 400,
+    providerCode: "SAFETY",
+    providerDetail,
+    usedServerFallback: true,
+    effectiveSource: "design",
+    attempts: [
+      {
+        provider: "google",
+        managedProvider: null,
+        model: "gemini-3.8-flash-tts",
+        source: "design",
+        owner: { kind: "personal", ownerId: 2 },
+        synthesisSuccess: false,
+        errorKind: "quota",
+        operations: [{ operation: "synthesize", success: false, status: 429 }],
+      },
+      {
+        provider: "google",
+        managedProvider: null,
+        model: "gemini-3.8-flash-tts",
+        source: "design",
+        owner: { kind: "server", ownerId: 1 },
+        synthesisSuccess: false,
+        errorKind: "content_blocked",
+        operations: [{ operation: "create", success: false, status: 400 }],
+      },
+    ],
+  });
+  await fixture.run();
+  const payload = JSON.stringify(fixture.calls.at(-1)?.args[0]);
+  expect(payload).toContain(localizedCopy("en-US", "commands.generate.voice-message.design_blocked_description"));
+  expect(payload).toContain(
+    localizedCopy("en-US", "genai.stream.error_footer_server_provider", { provider: "Google Gemini" }),
+  );
+  expect(payload).not.toContain(providerDetail);
+  expect(fixture.sendPayload).not.toHaveBeenCalled();
+  expect(fixture.send).not.toHaveBeenCalled();
+  const tips = collector.mock.calls.find(([options]) => options.customId === "error_tip_details")?.[0];
+  const detail = collector.mock.calls.find(([options]) => options.customId === "error_full_detail")?.[0];
+  const viewer = (manager: boolean) =>
+    ({
+      inGuild: () => true,
+      memberPermissions: new PermissionsBitField(manager ? PermissionFlagsBits.ManageGuild : 0n),
+    }) as ButtonInteraction;
+  expect(tips?.render("en-US", viewer(false)).content).toContain(
+    localizedCopy("en-US", "genai.tips.edit_voice_description"),
+  );
+  expect(detail?.access?.canOpen(viewer(false))).toBe(false);
+  expect(detail?.access?.canOpen(viewer(true))).toBe(true);
+  expect(detail?.render("en-US", viewer(true)).content).toContain(providerDetail);
+});
+
+test("unplayable buffered speech logs a conversion failure and attributes the private notice to TomoriBot", async () => {
+  const fixture = await voiceJoinFixture();
+  const errors = spyOn(log, "error").mockResolvedValue(undefined);
+  fixture.transport.mockImplementation(async (input) =>
+    String(input).endsWith("/transcriptions")
+      ? Response.json({ text: "" })
+      : new Response("broken WAV", { headers: { "Content-Type": "audio/wav" } }),
+  );
+  await fixture.run();
+  const payload = JSON.stringify(fixture.calls.at(-1)?.args[0]);
+  expect(payload).toContain(localizedCopy("en-US", "commands.voice.join.speech_conversion_failed"));
+  expect(payload).toContain(localizedCopy("en-US", "genai.stream.error_footer_tomoribot"));
+  expect(payload).not.toContain("error_full_detail");
+  expect(
+    errors.mock.calls.some(
+      ([, error, context]) => error instanceof Error && context?.errorType === "VoiceWarmupAudioConversionFailed",
+    ),
+  ).toBe(true);
+  expect(fixture.sendPayload).not.toHaveBeenCalled();
 });
 
 const cloneRefusal = {
@@ -7999,7 +8141,12 @@ test("an ElevenLabs clone refusal during warm-up names the plan requirement priv
   expect(JSON.stringify(fixture.calls)).toContain(cloneRefusalCopy());
 });
 
-test("an ElevenLabs clone refusal during a call names the plan requirement in the room", async () => {
+test.each([
+  "elevenlabs",
+  "design",
+  "speech",
+  "playback",
+] as const)("an in-call %s failure reaches the right recipient", async (stage) => {
   const persona = createPersona({
     speech_voice_design_prompt: "A gentle voice",
     config: { voice_transcript_chat_mode: false },
@@ -8012,11 +8159,60 @@ test("an ElevenLabs clone refusal during a call names the plan requirement in th
     ctx?.spokenTurn?.textTap("A reply that cannot be spoken.", true);
     return "run";
   });
-  spyOn(voiceSynthesis, "synthesizeVoiceMessage").mockResolvedValue(cloneRefusal);
+  const personal = stage === "design";
+  const dm = mock(async (_payload: MessageCreateOptions) => ({ delete: mock(async () => {}) }));
+  spyOn(speaker.user, "createDM").mockResolvedValue({
+    id: "777777777777777777",
+    client: session.client,
+    send: dm,
+  } as unknown as DMChannel);
+  if (stage === "playback")
+    spyOn(voiceSession, "playVoiceAudioFrames").mockRejectedValue(new Error("Playback stopped"));
+  else if (stage === "elevenlabs") spyOn(voiceSynthesis, "synthesizeVoiceMessage").mockResolvedValue(cloneRefusal);
+  else
+    spyOn(voiceSynthesis, "synthesizeVoiceMessage").mockResolvedValue({
+      success: false,
+      backendKey: "google-speech",
+      errorKind: "content_blocked",
+      providerDetail: "private refusal",
+      providerStatus: 400,
+      attempts: [
+        {
+          provider: "google",
+          model: "gemini-3.8-flash-tts",
+          managedProvider: null,
+          source: "design",
+          owner: { kind: personal ? "personal" : "server", ownerId: 1 },
+          synthesisSuccess: false,
+          errorKind: "content_blocked",
+          operations: [{ operation: stage === "design" ? "create" : "synthesize", success: false, status: 400 }],
+        },
+      ],
+    });
   await say(speaker.user, "Say something");
   await waitForVoiceTurn(session);
-  expect(send).toHaveBeenCalledTimes(1);
-  expect(JSON.stringify(send.mock.calls.at(-1)?.[0].embeds)).toContain(cloneRefusalCopy());
+  const notices = personal ? dm : send;
+  expect(personal ? send : dm).not.toHaveBeenCalled();
+  expect(notices).toHaveBeenCalledTimes(1);
+  const payload = notices.mock.calls[0]?.[0];
+  const description =
+    stage === "elevenlabs"
+      ? cloneRefusalCopy()
+      : stage === "playback"
+        ? localizedCopy("en-US", "commands.voice.turn.playback_failed")
+        : localizedCopy("en-US", `commands.generate.voice-message.${stage}_blocked_description`);
+  expect(noticeText(payload)).toBe(description);
+  expect(JSON.stringify(payload)).not.toContain("private refusal");
+  if (stage === "playback")
+    expect(JSON.stringify(payload)).toContain(localizedCopy("en-US", "genai.stream.error_footer_tomoribot"));
+  else if (stage !== "elevenlabs")
+    expect(JSON.stringify(payload)).toContain(
+      localizedCopy(
+        "en-US",
+        personal ? "genai.stream.error_footer_personal_provider" : "genai.stream.error_footer_server_provider",
+        { provider: "Google Gemini" },
+      ),
+    );
 });
 
 test("a local Fish clone with no reference transcript is rejected before paid warm-up", async () => {

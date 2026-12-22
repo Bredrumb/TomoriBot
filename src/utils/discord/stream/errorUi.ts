@@ -8,7 +8,7 @@ import { logDiscordErrorNotice } from "@/utils/discord/ui/errorNotice";
 import { TEXT_DISPLAY_LIMIT } from "@/utils/discord/textDisplayModal";
 import { truncateDiscordText } from "@/utils/text/discordTextLimits";
 import { ColorCode, log, redactLogString } from "@/utils/misc/logger";
-import { getProviderDisplayName } from "@/utils/provider/providerInfoRegistry";
+import { getProviderDisplayName, type ProviderDisplaySource } from "@/utils/provider/providerInfoRegistry";
 import { getProviderErrorDetail, isProviderModelError } from "@/utils/provider/providerErrorClassification";
 import { localizer } from "@/utils/text/localizer";
 import { withProviderOptionCopy, type ProviderOptionCopyContext } from "@/utils/provider/providerOptionRegistry";
@@ -19,7 +19,7 @@ export const TOMORIBOT_ERROR_FOOTER_KEY = "genai.stream.error_footer_tomoribot";
 // Personal credential routes take precedence over DM wording because the member's own key failed rather than the bot
 // owner's.
 export function resolveProviderErrorFooter(args: {
-  providerName: string;
+  providerName: ProviderDisplaySource;
   textCredentialSource?: StreamContext["textCredentialSource"];
   isDM?: boolean;
 }): { footerKey: string; footerVars: { provider: string } } {
@@ -107,11 +107,14 @@ export class StreamErrorUi {
     }
 
     const restrictedDetail = providerDetail ? buildRestrictedErrorDetail(providerDetail, context) : undefined;
-    const sourceFooter = resolveProviderErrorFooter({
-      providerName: context.tomoriState.llm.llm_provider,
-      textCredentialSource: context.textCredentialSource,
-      isDM: isDirectMessageChannel(context.channel),
-    });
+    const sourceFooter =
+      providerError.code === "PRIVATE_NETWORK_BLOCKED"
+        ? undefined
+        : resolveProviderErrorFooter({
+            providerName: context.tomoriState.llm.llm_provider,
+            textCredentialSource: context.textCredentialSource,
+            isDM: isDirectMessageChannel(context.channel),
+          });
 
     if (providerDescription) {
       const { titleKey, tipKeys, color } = denialCopy

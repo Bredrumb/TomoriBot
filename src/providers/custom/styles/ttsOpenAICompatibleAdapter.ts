@@ -18,7 +18,11 @@ import { fetchUserRemoteUrl } from "@/utils/security/userRemoteFetch";
 import { getEndpointRemotePolicy } from "@/utils/security/remoteUrlSecurity";
 import { stripTtsUnsupportedEmojiAttempts } from "@/utils/text/emojiHelper";
 import { log } from "@/utils/misc/logger";
-import { readProviderErrorBody, reportProviderFailure } from "@/utils/provider/providerErrorMetrics";
+import {
+  readProviderErrorBody,
+  redactProviderDetail,
+  reportProviderFailure,
+} from "@/utils/provider/providerErrorMetrics";
 import type { TtsCloneResult } from "@/providers/custom/styles/ttsCloningAdapter";
 import { resolveTtsSynthesizeTimeoutMs } from "@/providers/custom/styles/ttsSynthesizeTimeout";
 
@@ -178,7 +182,12 @@ export async function synthesizeZonosSample(
         status: status ?? "unknown",
       },
     });
-    return { success: false, errorKind: aborted ? "timeout" : "request_failed", providerStatus: status };
+    return {
+      success: false,
+      errorKind: aborted ? "timeout" : "request_failed",
+      providerStatus: status,
+      providerDetail: error instanceof HostedSpeechError ? error.providerDetail : undefined,
+    };
   }
 }
 
@@ -221,6 +230,7 @@ export async function synthesizeSpeechViaOpenAICompatibleTts(
   const timeoutSignal = AbortSignal.timeout(resolveTtsSynthesizeTimeoutMs());
   const signal = abortSignal ? AbortSignal.any([abortSignal, timeoutSignal]) : timeoutSignal;
 
+  const sessionId = "sessionId" in request ? (request.sessionId ?? "") : "";
   const requestStartedAt = Date.now();
   let response: Response;
   try {
@@ -238,20 +248,18 @@ export async function synthesizeSpeechViaOpenAICompatibleTts(
       getEndpointRemotePolicy(),
     );
   } catch (error) {
-    const aborted = abortSignal?.aborted === true;
-    const timedOut = timeoutSignal.aborted;
-    log.warn(
-      `OpenAI-compatible TTS request failed (aborted=${aborted} timedOut=${timedOut} elapsedMs=${Date.now() - requestStartedAt})`,
+    const errorKind = abortSignal?.aborted ? "cancelled" : timeoutSignal.aborted ? "timeout" : "request_failed";
+    await reportProviderFailure({
+      summary: "OpenAI-compatible speech request failed",
+      errorType: "CustomSpeechError",
       error,
-      undefined,
-      { redactValues: [endpointApiKey] },
-    );
-    return {
-      success: false,
-      errorKind: aborted ? "timeout" : "request_failed",
-      details: error instanceof Error ? error.message : "Unknown error",
-      cleanedCaptionText: cleanedScript,
-    };
+      expected: errorKind !== "request_failed",
+      serverId: endpoint.server_id,
+      userId: endpoint.user_id,
+      redactValues: [endpointApiKey, sessionId],
+      dimensions: { provider: "custom", operation: "speech", errorKind },
+    });
+    return { success: false, errorKind, cleanedCaptionText: cleanedScript };
   }
 
   log.info(
@@ -261,8 +269,9 @@ export async function synthesizeSpeechViaOpenAICompatibleTts(
   const rawContentType = response.headers.get("content-type") ?? "audio/wav";
   const contentType = rawContentType.split(";")[0].trim();
 
-  if (!response.ok) {
+  if (!response.ok || !contentType.startsWith("audio/")) {
     const errorText = await readProviderErrorBody(response, endpointApiKey, signal);
+    const detail = redactProviderDetail(errorText, sessionId).replace(/[A-Za-z0-9+/=]{80,}/g, "[redacted]");
     if (
       response.status === 400 &&
       "refAudio" in request &&
@@ -278,29 +287,20 @@ export async function synthesizeSpeechViaOpenAICompatibleTts(
         summary: "OpenAI-compatible speech request failed",
         errorType: "ProviderError",
         error: undefined,
-        expected: response.status < 500,
+        expected: !response.ok && response.status < 500,
         serverId: endpoint.server_id,
         userId: endpoint.user_id,
-        detail: errorText.replace(/[A-Za-z0-9+/=]{80,}/g, "[redacted]"),
-        redactValues: [endpointApiKey, "sessionId" in request ? (request.sessionId ?? "") : ""].filter(Boolean),
+        detail,
+        redactValues: [endpointApiKey, sessionId],
         dimensions: { provider: "custom", operation: "speech", status: response.status },
       });
     return {
       success: false,
       unknownVoice,
-      errorKind: response.status === 404 ? "invalid_request" : "request_failed",
+      errorKind: response.ok ? "malformed_response" : response.status === 404 ? "invalid_request" : "request_failed",
       providerStatus: response.status,
+      providerDetail: `HTTP ${response.status}: ${detail}`,
       details: `HTTP ${response.status}`,
-      cleanedCaptionText: cleanedScript,
-    };
-  }
-
-  if (!contentType.startsWith("audio/")) {
-    const errorText = await readProviderErrorBody(response, endpointApiKey, signal);
-    return {
-      success: false,
-      errorKind: "request_failed",
-      details: `Expected audio response, got ${contentType}: ${errorText.slice(0, 200)}`,
       cleanedCaptionText: cleanedScript,
     };
   }
@@ -310,17 +310,19 @@ export async function synthesizeSpeechViaOpenAICompatibleTts(
     audioBuffer = consumeAudio
       ? await readLocalSpeechAudio(response, contentType, signal, consumeAudio)
       : await readBoundedResponse(response, HOSTED_SPEECH_LIMITS.outputBytes, signal);
+    if (audioBuffer?.byteLength === 0) throw new Error("Received empty audio response");
   } catch (error) {
-    log.warn("Could not read synthesized audio", error);
-    return { success: false, errorKind: "invalid_response" };
-  }
-  if (audioBuffer?.byteLength === 0) {
-    return {
-      success: false,
-      errorKind: "request_failed",
-      details: "Received empty audio response",
-      cleanedCaptionText: cleanedScript,
-    };
+    await reportProviderFailure({
+      summary: "Could not read synthesized audio",
+      errorType: "CustomSpeechError",
+      error,
+      expected: signal.aborted,
+      serverId: endpoint.server_id,
+      userId: endpoint.user_id,
+      redactValues: [endpointApiKey, sessionId],
+      dimensions: { provider: "custom", operation: "speech", status: response.status },
+    });
+    return { success: false, errorKind: audioBuffer?.byteLength === 0 ? "malformed_response" : "invalid_response" };
   }
 
   return {

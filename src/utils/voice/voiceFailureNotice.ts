@@ -70,6 +70,7 @@ export async function sendVoiceFailureNotice({
   descriptionKey,
   descriptionVars,
   footerKey,
+  footerVars,
   speakerName,
   recipient,
   fallbackToRoom,
@@ -81,6 +82,7 @@ export async function sendVoiceFailureNotice({
   descriptionKey: string;
   descriptionVars?: Record<string, string>;
   footerKey?: string;
+  footerVars?: Record<string, string>;
   speakerName?: string;
   recipient?: User;
   fallbackToRoom?: boolean;
@@ -92,6 +94,7 @@ export async function sendVoiceFailureNotice({
     descriptionKey,
     descriptionVars,
     footerKey,
+    footerVars,
   });
   if (speakerName) embed.setAuthor({ name: speakerName });
   const payload = {

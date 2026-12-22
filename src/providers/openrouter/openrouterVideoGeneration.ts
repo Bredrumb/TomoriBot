@@ -12,6 +12,7 @@ import { PROVIDER_VIDEO_DOWNLOAD_MAX_MB } from "@/providers/utils/providerVideoD
 import { pollForCompletion } from "@/utils/async/pollForCompletion";
 import { getOrFetchOpenRouterVideoModelCapabilities } from "@/utils/cache/openrouterVideoModelCache";
 import { buildOpenRouterAttributionHeaders } from "@/utils/provider/openrouterAttribution";
+import { reportProviderFailure } from "@/utils/provider/providerErrorMetrics";
 import { readOpenRouterLimitError } from "@/providers/openrouter/openrouterLimit";
 import { beginProviderRequest, type ProviderRequestHold } from "@/utils/provider/providerRequestHook";
 import {
@@ -524,38 +525,51 @@ async function generateVideo(
   // Retry 404 downloads because OpenRouter storage is eventually consistent right after a job marks completed.
   const usageReport = { costUsd: completedJob.usage?.cost ?? undefined, providerRequestId: jobId };
   hold?.reportCost(usageReport.costUsd);
-  const rawVideoUrl = completedJob.unsigned_urls?.[0] ?? `${OPENROUTER_VIDEO_URL}/${jobId}/content?index=0`;
-  const videoUrl = new URL(rawVideoUrl, OPENROUTER_ORIGIN).href;
+  try {
+    const rawVideoUrl = completedJob.unsigned_urls?.[0] ?? `${OPENROUTER_VIDEO_URL}/${jobId}/content?index=0`;
+    const videoUrl = new URL(rawVideoUrl, OPENROUTER_ORIGIN).href;
 
-  log.info(`OpenRouter video generation: downloading video (jobId: ${jobId}, url: ${videoUrl.slice(0, 80)})`);
+    log.info(`OpenRouter video generation: downloading video (jobId: ${jobId})`);
 
-  const maxDownloadAttempts = 4;
-  const downloadRetryDelayMs = 5_000;
+    const maxDownloadAttempts = 4;
+    const downloadRetryDelayMs = 5_000;
 
-  let download = await downloadOpenRouterVideo(videoUrl, request.apiKey, request.abortSignal);
-  for (let attempt = 2; attempt <= maxDownloadAttempts && download.status === 404; attempt++) {
-    log.warn(
-      `OpenRouter video download returned 404, retrying in ${downloadRetryDelayMs / 1000}s (jobId: ${jobId}, attempt: ${attempt}/${maxDownloadAttempts})`,
-    );
-    await new Promise((resolve) => setTimeout(resolve, downloadRetryDelayMs));
-    download = await downloadOpenRouterVideo(videoUrl, request.apiKey, request.abortSignal);
+    let download = await downloadOpenRouterVideo(videoUrl, request.apiKey, request.abortSignal);
+    for (let attempt = 2; attempt <= maxDownloadAttempts && download.status === 404; attempt++) {
+      log.warn(
+        `OpenRouter video download returned 404, retrying in ${downloadRetryDelayMs / 1000}s (jobId: ${jobId}, attempt: ${attempt}/${maxDownloadAttempts})`,
+      );
+      await new Promise((resolve) => setTimeout(resolve, downloadRetryDelayMs));
+      download = await downloadOpenRouterVideo(videoUrl, request.apiKey, request.abortSignal);
+    }
+
+    if (!download.videoData) {
+      throw Object.assign(new Error(download.reason), { status: download.status });
+    }
+
+    const videoData = download.videoData;
+
+    log.info(`OpenRouter video generation: download complete (jobId: ${jobId}, sizeBytes: ${videoData.length})`);
+
+    return {
+      videoData,
+      mimeType: "video/mp4",
+      durationSeconds: normalizedOptions.duration,
+      ...usageReport,
+    };
+  } catch (error) {
+    request.abortSignal?.throwIfAborted();
+    await reportProviderFailure({
+      summary: "Failed to download completed OpenRouter video",
+      errorType: "VideoDownloadFailed",
+      error,
+      expected: false,
+      dimensions: { operation: "video-download", provider: "openrouter" },
+      metadata: { jobId },
+      redactValues: [request.apiKey],
+    });
+    return { videoData: null, mimeType: null, downloadFailed: true, ...usageReport };
   }
-
-  if (!download.videoData) {
-    log.error(`Failed to download OpenRouter video (jobId: ${jobId})`, new Error(download.reason));
-    return { videoData: null, mimeType: null, ...usageReport };
-  }
-
-  const videoData = download.videoData;
-
-  log.info(`OpenRouter video generation: download complete (jobId: ${jobId}, sizeBytes: ${videoData.length})`);
-
-  return {
-    videoData,
-    mimeType: "video/mp4",
-    durationSeconds: normalizedOptions.duration,
-    ...usageReport,
-  };
 }
 
 // Only OpenRouter's origin uses the external helper and API key; any other host or redirect goes through the

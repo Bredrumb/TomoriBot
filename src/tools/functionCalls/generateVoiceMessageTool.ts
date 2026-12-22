@@ -1,4 +1,5 @@
 import { IRODORI_TAG_GUIDANCE, PAIRED_TAG_GUIDANCE } from "@/utils/speech/pairedTagMarkup";
+import { voiceContentRejection } from "@/utils/speech/voiceMessageFailure";
 import { createProviderToolFailure } from "@/utils/provider/providerToolFailure";
 import { buildToolPersonaPostContext } from "@/utils/discord/webhook/toolPersonaDelivery";
 import { localizer } from "@/utils/text/localizer";
@@ -321,17 +322,24 @@ export class GenerateVoiceMessageTool extends BaseTool {
     if (!synthesisResult.success || !synthesisResult.audioBuffer) {
       if (synthesisResult.requestDenied) return notifyProviderToolFailure(context, synthesisResult.requestDenied);
       const attempt = synthesisResult.attempts?.at(-1);
+      const toolResult = createProviderToolFailure(
+        { message: synthesisResult.details },
+        {
+          locale: context.locale,
+          provider: attempt?.provider ?? synthesisResult.backendKey,
+          credentialScope: attempt?.owner.kind ?? speechEndpoint?.owner.kind,
+          kind: synthesisResult.errorKind,
+          code: synthesisResult.providerCode ?? synthesisResult.providerStatus?.toString(),
+        },
+      );
+      if (synthesisResult.errorKind === "content_blocked" && toolResult.failure) {
+        const copy = voiceContentRejection(synthesisResult);
+        toolResult.error = localizer(context.locale, copy.descriptionKey);
+        toolResult.failure.reason = toolResult.error;
+        toolResult.failure.suggestedActions = copy.tipKeys.map((key) => localizer(context.locale, key));
+      }
       return {
-        ...createProviderToolFailure(
-          { message: synthesisResult.details },
-          {
-            locale: context.locale,
-            provider: attempt?.provider ?? synthesisResult.backendKey,
-            credentialScope: attempt?.owner.kind ?? speechEndpoint?.owner.kind,
-            kind: synthesisResult.errorKind,
-            code: synthesisResult.providerCode,
-          },
-        ),
+        ...toolResult,
         data: { attempts: synthesisResult.attempts, cleanupPending: synthesisResult.cleanupPending },
       };
     }

@@ -59,6 +59,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted speech synthesis lifecycle and fall
   let malformedSynthesis: boolean;
   let upstreamError: string;
   let rejectionCode: string | undefined;
+  let rejectCreation: boolean;
   let onCreate: (() => Promise<void>) | undefined;
   let onSynthesize: (() => Promise<void>) | undefined;
   const requests: Array<{ url: string; init: RequestInit; usageContext?: ProviderUsageContext }> = [];
@@ -97,6 +98,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted speech synthesis lifecycle and fall
     malformedSynthesis = false;
     upstreamError = "synthetic upstream content";
     rejectionCode = undefined;
+    rejectCreation = false;
     onCreate = undefined;
     onSynthesize = undefined;
     requests.length = 0;
@@ -134,6 +136,7 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted speech synthesis lifecycle and fall
             return new Response(new Uint8Array(mp3), { headers: { "Content-Type": "audio/mpeg" } });
           if (init?.method === "GET") return new Response(null, { status: 404 });
           if (url.endsWith("/voices")) {
+            if (rejectCreation) return Response.json({ error: { message: upstreamError } }, { status: 400 });
             const voiceId = `voice_synthetic_${++created}`;
             await onCreate?.();
             return Response.json({
@@ -567,9 +570,15 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted speech synthesis lifecycle and fall
     }
   });
 
-  it("returns a speech rejection and recovery guidance to the tool without server fallback or upstream text", async () => {
+  it.each([
+    "create",
+    "synthesize",
+  ])("returns safe, operation-specific guidance for a rejected %s request", async (operation) => {
+    rejectCreation = operation === "create";
     rejectionCode = "PROHIBITED_CONTENT";
-    upstreamError = "private provider diagnostic synthetic-personal-google";
+    upstreamError = rejectCreation
+      ? "Voice prompt was blocked by safety policies. synthetic-personal-google"
+      : "private provider diagnostic synthetic-personal-google";
     const persona = createPersona({
       persona_id: refs.personaId,
       server_id: refs.serverId,
@@ -590,12 +599,22 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted speech synthesis lifecycle and fall
         suppressFailureNotices: true,
       } as unknown as ToolContext);
       expect(result.success).toBe(false);
-      expect(result.failure?.code).toBe("PROHIBITED_CONTENT");
-      expect(result.failure?.reason).toBe(localizedCopy("en-US", "genai.tool_failure.content_blocked"));
-      expect(result.failure?.suggestedActions.length).toBeGreaterThan(0);
+      expect(result.failure?.code).toBe(rejectCreation ? "SAFETY" : "PROHIBITED_CONTENT");
+      expect(result.failure?.reason).toBe(
+        localizedCopy(
+          "en-US",
+          rejectCreation
+            ? "commands.generate.voice-message.design_blocked_description"
+            : "commands.generate.voice-message.speech_blocked_description",
+        ),
+      );
+      expect(result.failure?.suggestedActions).toContain(
+        localizedCopy("en-US", rejectCreation ? "genai.tips.edit_voice_description" : "genai.tips.revise_speech"),
+      );
       expect(JSON.stringify(result)).not.toContain(upstreamError);
       expect(JSON.stringify(result)).not.toContain("synthetic-personal-google");
-      expect(syntheses()).toHaveLength(1);
+      expect(syntheses()).toHaveLength(rejectCreation ? 0 : 1);
+      expect(requests.filter(({ url }) => url.endsWith("/voices"))).toHaveLength(1);
       expect(callers.delivered).toBe(0);
       expect(errorSpy).not.toHaveBeenCalled();
     } finally {
@@ -794,12 +813,14 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted speech synthesis lifecycle and fall
       expect(result.providerDetail).toStartWith("HTTP 500: ");
       expect(synthesisLog?.[0]).toContain(result.providerDetail ?? "missing");
       expect(apiKey.length).toBeGreaterThan(0);
-      expect(JSON.stringify({ result, errors: errorSpy.mock.calls, warnings: warnSpy.mock.calls })).not.toContain(
-        apiKey,
-      );
-      const metadata = JSON.stringify(
-        [...errorSpy.mock.calls, ...warnSpy.mock.calls].map(([, , context]) => context?.metadata),
-      );
+      expect(synthesisLog?.[3]?.redactValues).toContain(apiKey);
+      const records = [...errorSpy.mock.calls, ...warnSpy.mock.calls].map(([message, cause, context]) => ({
+        message,
+        cause,
+        context,
+      }));
+      expect(JSON.stringify({ result, records })).not.toContain(apiKey);
+      const metadata = JSON.stringify(records.map(({ context }) => context?.metadata));
       const userOutput = JSON.stringify({ details: result.details, attempts: result.attempts });
       for (const value of requestText) {
         expect(metadata).not.toContain(value);

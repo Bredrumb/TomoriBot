@@ -1,4 +1,3 @@
-import { elevenLabsVoiceErrorKey, isElevenLabsVoiceFailure } from "@/utils/audio/elevenLabsVoiceClone";
 import {
   addGenerationModelOption,
   createGenerationModelAutocomplete,
@@ -96,7 +95,7 @@ import type { WhitelistCheckResult } from "@/types/misc/channelWhitelist";
 import type { PersonalSpotlightStatus } from "@/utils/db/repositories/UserRepository";
 import { localizedStatusTitle } from "@/utils/discord/ui/statusTitle";
 import { getProviderRequestFailureCopy } from "@/utils/provider/providerUsage";
-import { buildRestrictedErrorDetail } from "@/utils/discord/stream/errorUi";
+import { voiceFailureEmbed } from "@/utils/speech/voiceMessageFailure";
 import { withProviderOptionCopy } from "@/utils/provider/providerOptionRegistry";
 
 const BACKEND_LABEL_KEYS: Record<VoiceBackendKey, string> = {
@@ -341,18 +340,6 @@ export async function execute(
   }
 
   const mainPersona = allPersonas.find((persona) => !persona.is_alter) ?? allPersonas[0];
-  const recoveryTips = async (
-    credentialSource: SpeechTargetResult["owner"]["kind"],
-    managedProvider: string | null = null,
-  ) => {
-    return withProviderOptionCopy([], {
-      surface: "recovery",
-      managedProvider,
-      userDiscId: interaction.user.id,
-      serverId: mainPersona.server_id,
-      credentialScope: credentialSource,
-    });
-  };
   if (!mainPersona.config.voice_message_enabled) {
     await replyInfoEmbed(interaction, locale, {
       titleKey: "commands.generate.voice-message.disabled_title",
@@ -555,7 +542,15 @@ export async function execute(
         : referenceTranscriptRequired && personaSample && !personaSample.ref_text?.trim()
           ? "commands.generate.voice-message.breeze_transcript_required_description"
           : "commands.generate.voice-message.no_voice_source_description",
-      tipKeys: personalEndpoint ? undefined : await recoveryTips("server"),
+      tipKeys: personalEndpoint
+        ? undefined
+        : await withProviderOptionCopy([], {
+            surface: "recovery",
+            managedProvider: null,
+            userDiscId: interaction.user.id,
+            serverId: mainPersona.server_id,
+            credentialScope: "server",
+          }),
       color: ColorCode.ERROR,
       flags: MessageFlags.Ephemeral,
     });
@@ -814,51 +809,16 @@ export async function execute(
     ...(preset?.stability !== undefined ? { elevenLabsVoiceSettings: { stability: preset.stability } } : {}),
   });
 
-  if ((!synthesisResult.success || !synthesisResult.audioBuffer) && synthesisResult.requestDenied) {
-    await replyInfoEmbed(modalInteraction, locale, {
-      ...getProviderRequestFailureCopy(synthesisResult.requestDenied, locale),
-      color: ColorCode.ERROR,
-    });
-    return;
-  }
   if (!synthesisResult.success || !synthesisResult.audioBuffer) {
-    await replyInfoEmbed(
-      modalInteraction,
-      locale,
-      synthesisResult.errorKind === "script_too_long"
-        ? {
-            titleKey: "commands.generate.voice-message.script_too_long_title",
-            descriptionKey: "commands.generate.voice-message.script_too_long_description",
-            color: ColorCode.ERROR,
-          }
-        : {
-            titleKey: "commands.generate.voice-message.synthesis_failed_title",
-            descriptionKey:
-              synthesisResult.errorKind === "output_too_large"
-                ? "commands.generate.voice-message.output_too_large_description"
-                : synthesisResult.errorKind === "voice_sample_unavailable"
-                  ? "genai.tool_failure.voice_sample_unavailable"
-                  : synthesisResult.errorKind === "reference_transcript_required"
-                    ? "commands.generate.voice-message.breeze_transcript_required_description"
-                    : isElevenLabsVoiceFailure(synthesisResult.errorKind)
-                      ? elevenLabsVoiceErrorKey(synthesisResult.errorKind)
-                      : "commands.generate.voice-message.synthesis_failed_description",
-            descriptionVars: { error: synthesisResult.details ?? "unknown error" },
-            color: ColorCode.ERROR,
-            tipKeys: await recoveryTips(
-              synthesisResult.attempts?.at(-1)?.owner.kind ?? "server",
-              synthesisResult.attempts?.at(-1)?.managedProvider ?? null,
-            ),
-            ...(synthesisResult.providerDetail
-              ? {
-                  restrictedDetail: buildRestrictedErrorDetail(synthesisResult.providerDetail, {
-                    textCredentialSource: synthesisResult.attempts?.at(-1)?.owner.kind ?? "server",
-                    triggererDiscId: modalInteraction.user.id,
-                  }),
-                }
-              : {}),
-          },
-    );
+    const failure = synthesisResult.requestDenied
+      ? getProviderRequestFailureCopy(synthesisResult.requestDenied, locale)
+      : await voiceFailureEmbed(
+          synthesisResult,
+          modalInteraction.user.id,
+          mainPersona.server_id,
+          selectedSource.id === "typed-design",
+        );
+    await replyInfoEmbed(modalInteraction, locale, { ...failure, color: ColorCode.ERROR });
     return;
   }
 

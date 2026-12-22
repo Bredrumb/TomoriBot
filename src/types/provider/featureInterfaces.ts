@@ -287,6 +287,7 @@ export interface ProviderNativeVideoGenerationRequest {
 export interface ProviderNativeVideoGenerationResult {
   // Raw MP4 bytes rather than base64 because video payloads are too large.
   videoData: Buffer | null;
+  downloadFailed?: true;
   mimeType: string | null;
   filename?: string;
   durationSeconds?: number;

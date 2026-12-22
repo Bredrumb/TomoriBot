@@ -69,9 +69,10 @@ differentiate failure causes:
 - **Context overflow:** Identifies token window limits that prompt history trimming.
 - **Provider timeouts:** Normalizes network read and socket timeouts into the `timeout` category.
 
-An OpenAI-compatible endpoint can signal a content block inside a successful HTTP stream with
-`finish_reason: "content_filter"`. The adapter routes that chunk to the provider error UI and drops
-any text carried in the same chunk. A refusal sent as ordinary completion text follows the text path.
+OpenRouter and OpenAI-compatible endpoints can signal a content block inside a successful HTTP
+stream with `finish_reason: "content_filter"`. Both adapters drop any text in that chunk and report
+a non-retryable provider refusal. OpenRouter keeps the chunk's usage for accounting. A refusal sent
+as ordinary completion text follows the text path.
 
 Public sinks show only the provider's localized, classified headline from `createErrorDescription()`.
 The upstream response text never reaches error embeds, interaction replies, the fallback notice, or
@@ -124,6 +125,9 @@ The resolved credential source of the turn (`StreamContext.textCredentialSource`
   text override to revert to server defaults.
 - **Subscription scope:** Subscription denials use the billing module's classified recovery copy
   and suppress provider troubleshooting tips.
+
+When host policy blocks a private endpoint before dispatch, the notice keeps the endpoint advice
+for the credential owner and omits the provider footer.
 
 ## Source pointers
 

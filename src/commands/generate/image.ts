@@ -15,7 +15,12 @@ import {
 import { redactProviderDetail, reportProviderFailure } from "@/utils/provider/providerErrorMetrics";
 import { buildRestrictedErrorDetail } from "@/utils/discord/stream/errorUi";
 import { createProviderToolFailure } from "@/utils/provider/providerToolFailure";
-import { providerContentRejectionSchema } from "@/utils/provider/providerErrorClassification";
+import {
+  getProviderContentRejectionCode,
+  isAccountBalanceExhaustedError,
+  isCredentialRejection,
+  providerContentRejectionSchema,
+} from "@/utils/provider/providerErrorClassification";
 
 import {
   MessageFlags,
@@ -64,6 +69,7 @@ import { MEDIA_LIMITS } from "@/utils/security/rateLimiter";
 import { safeDownload } from "@/utils/security/safeDownload";
 import { executeAutoImageCommand } from "@/utils/image/autoImageCommand";
 import { prepareGeneratedImage } from "@/utils/image/generatedImageMetadata";
+import { uploadGeneratedMedia } from "@/utils/discord/generatedMediaDelivery";
 import { recordMinimalNoticeRef } from "@/utils/discord/minimalNoticeBodies";
 import { buildImageGenerationInputAttachment } from "@/utils/image/imageGenerationInput";
 import { localizedStatusTitle } from "@/utils/discord/ui/statusTitle";
@@ -699,6 +705,8 @@ export async function execute(
         }),
       );
 
+      const rejection = getProviderContentRejectionCode(response);
+      if (rejection) throw Object.assign(new Error("Image request blocked by the provider"), { code: rejection });
       if (response?.candidates && response.candidates.length > 0 && response.candidates[0]?.content?.parts) {
         for (const part of response.candidates[0].content.parts) {
           if (part.inlineData) {
@@ -760,10 +768,19 @@ export async function execute(
     const generationTimeSeconds = ((endTime - startTime) / 1000).toFixed(1);
 
     if (!generatedImageData) {
+      await reportProviderFailure({
+        summary: "Image generation returned no data",
+        errorType: "ImageGenerationFailed",
+        error: new Error("Missing image data"),
+        expected: false,
+        dimensions: { operation: "image-generation", provider: executionProvider },
+        serverId: tomoriState.server_id,
+        userId: userData.user_id ?? null,
+      });
       await replyInfoEmbed(modalSubmitInteraction, locale, {
         titleKey: "commands.generate.image.error_generation_failed_title",
-        descriptionKey: "commands.generate.image.error_generation_failed_description",
-        descriptionVars: { error: "No image data received from API" },
+        descriptionKey: "commands.generate.image.error_no_image",
+        tipKeys: await recoveryTips(["genai.tips.wait_and_retry"], imageCreds.source),
         color: ColorCode.ERROR,
         ...recoveryOptions(),
       });
@@ -828,10 +845,16 @@ export async function execute(
       successEmbed.setThumbnail(referenceImageUrl);
     }
 
-    const sentMessage = await modalSubmitInteraction.editReply({
-      embeds: [successEmbed],
-      files: preparedImage.promptAttachment ? [attachment, preparedImage.promptAttachment] : [attachment],
-    });
+    const sentMessage = await uploadGeneratedMedia(
+      modalSubmitInteraction,
+      locale,
+      {
+        embeds: [successEmbed],
+        files: preparedImage.promptAttachment ? [attachment, preparedImage.promptAttachment] : [attachment],
+      },
+      (keys) => recoveryTips(keys, imageCreds.source),
+    );
+    if (!sentMessage) return;
     await recordMinimalNoticeRef(sentMessage.id, {
       kind: "generation",
       source: { provider: executionProvider, model: imageCreds.customEndpoint?.model_name?.trim() || modelCodename },
@@ -867,86 +890,87 @@ export async function execute(
     const failureCode = failure?.code;
 
     const requiresChatCompletions = error instanceof CustomImageChatCompletionsRequiredError;
-    const isBillingRefusal =
-      !requiresChatCompletions &&
-      /\b(?:billing|payment|quota|balance|credits?|402|PERMISSION_DENIED)\b/i.test(errorMessage);
-    const isSafetyRefusal =
-      !requiresChatCompletions &&
-      (providerContentRejectionSchema.safeParse(failureCode).success ||
-        /\b(?:safety|blocked|RECITATION)\b/i.test(errorMessage));
-    const isAuthenticationRefusal = ["401", "403", "authentication"].includes(failureCode ?? "");
+    const personal = imageCreds.source === "personal";
+    const accessDenied =
+      isCredentialRejection(failure) || failureCode === "authentication" || /\bPERMISSION_DENIED\b/i.test(errorMessage);
+    const balanceExhausted = isAccountBalanceExhaustedError({
+      type: "api_error",
+      message: errorMessage,
+      retryable: false,
+    });
+    const rateLimited =
+      ["429", "rate_limit", "RESOURCE_EXHAUSTED"].includes(failureCode ?? "") ||
+      /\b(?:RESOURCE_EXHAUSTED|rate[_ -]?limit)\b/i.test(errorMessage);
+    const blocked =
+      providerContentRejectionSchema.safeParse(failureCode).success ||
+      /\b(?:safety|content filter|RECITATION)\b/i.test(errorMessage);
+    const billing =
+      ["402", "quota"].includes(failureCode ?? "") ||
+      /\b(?:billing|payment|quota|balance|credits?|402)\b/i.test(errorMessage);
+    const refusal = requiresChatCompletions
+      ? "none"
+      : blocked
+        ? "safety"
+        : accessDenied
+          ? "authentication"
+          : balanceExhausted
+            ? "billing"
+            : rateLimited
+              ? "rate_limit"
+              : billing
+                ? "billing"
+                : "none";
 
     await reportProviderFailure({
       summary: "Image generation failed",
       errorType: "ImageGenerationFailed",
       error,
-      expected: requiresChatCompletions || isBillingRefusal || isSafetyRefusal || isAuthenticationRefusal,
+      expected: requiresChatCompletions || refusal !== "none",
       serverId: tomoriState.server_id,
       userId: userData.user_id ?? null,
-      dimensions: {
-        operation: "image-generation",
-        provider: executionProvider,
-        refusal: isBillingRefusal
-          ? "billing"
-          : isSafetyRefusal
-            ? "safety"
-            : isAuthenticationRefusal
-              ? "authentication"
-              : "none",
-      },
+      dimensions: { operation: "image-generation", provider: executionProvider, refusal },
       metadata: { credentialSource: imageCreds.source },
       redactValues: [apiKey],
     });
 
-    const replyTarget = modalSubmitInteraction ?? interaction;
-
-    const isPersonalImage = imageCreds?.source === "personal";
-
-    if (isBillingRefusal) {
-      const tipKeys = await recoveryTips(
-        isPersonalImage
-          ? ["genai.tips.top_up_provider_balance", "genai.tips.disable_personal_text_override"]
-          : ["genai.tips.wait_and_retry"],
-        imageCreds.source,
-      );
-      await replyInfoEmbed(replyTarget, locale, {
+    const copy = {
+      billing: {
         titleKey: "commands.generate.image.error_billing_title",
         descriptionKey: "commands.generate.image.error_billing_description",
-        color: ColorCode.ERROR,
-        flags: MessageFlags.Ephemeral,
-        tipKeys,
-        ...recoveryOptions(),
-      });
-      return;
-    }
-
-    if (isSafetyRefusal) {
-      await replyInfoEmbed(replyTarget, locale, {
+        tip: "genai.tips.check_provider_quota",
+      },
+      safety: {
         titleKey: "commands.generate.image.error_safety_title",
         descriptionKey: "commands.generate.image.error_safety_description",
-        color: ColorCode.ERROR,
-        flags: MessageFlags.Ephemeral,
-        tipKeys: await recoveryTips(["genai.tips.shorten_message"], imageCreds.source),
-        ...recoveryOptions(),
-      });
-      return;
-    }
-
-    const tipKeys = requiresChatCompletions
-      ? [customImageChatCompletionsTipKey(imageCreds.source)]
-      : await recoveryTips(
-          isPersonalImage
-            ? ["genai.tips.disable_personal_text_override", "genai.tips.switch_model_provider_personal"]
-            : ["genai.tips.wait_and_retry"],
-          imageCreds.source,
-        );
-    await replyInfoEmbed(replyTarget, locale, {
-      titleKey: "commands.generate.image.error_generation_failed_title",
-      descriptionKey: "commands.generate.image.error_generation_failed_description",
+        tip: "genai.tips.revise_image_prompt",
+      },
+      authentication: {
+        titleKey: "commands.generate.image.error_generation_failed_title",
+        descriptionKey: "commands.generate.image.error_access_description",
+        tip: personal ? "genai.tips.verify_api_key_personal" : "genai.tips.verify_api_key",
+      },
+      rate_limit: {
+        titleKey: "genai.stream.rate_limit_title",
+        descriptionKey: "commands.generate.image.error_rate_description",
+        tip: "genai.tips.wait_and_retry",
+      },
+      none: {
+        titleKey: "commands.generate.image.error_generation_failed_title",
+        descriptionKey: "commands.generate.image.error_generation_failed_description",
+        tip: requiresChatCompletions
+          ? customImageChatCompletionsTipKey(imageCreds.source)
+          : personal
+            ? "genai.tips.switch_model_provider_personal"
+            : "genai.tips.wait_and_retry",
+      },
+    }[refusal];
+    await replyInfoEmbed(modalSubmitInteraction ?? interaction, locale, {
+      titleKey: copy.titleKey,
+      descriptionKey: copy.descriptionKey,
       descriptionVars: { error: failure?.reason ?? "" },
       color: ColorCode.ERROR,
       flags: MessageFlags.Ephemeral,
-      tipKeys,
+      tipKeys: await recoveryTips([copy.tip], imageCreds.source),
       // The modal submit was deferred publicly, so this reply lands in the channel despite its flag.
       restrictedDetail: buildRestrictedErrorDetail(redactProviderDetail(errorMessage, apiKey), {
         textCredentialSource: imageCreds.source,
