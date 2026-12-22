@@ -131,11 +131,11 @@ export async function synthesizeSpeechViaTtsVoiceDesign(request: TtsVoiceDesignR
 
   if (!response.ok) {
     const detail = await readProviderErrorBody(response, apiKey, signal);
-    log.warn(`[TtsVoiceDesign] ${endpointUrl}/synthesize returned HTTP ${response.status}: ${detail.slice(0, 2000)}`);
     return {
       success: false,
       errorKind: "request_failed",
       providerStatus: response.status,
+      providerDetail: `HTTP ${response.status}: ${detail}`,
       details: `HTTP ${response.status}`,
     };
   }

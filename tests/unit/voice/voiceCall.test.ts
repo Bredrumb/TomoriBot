@@ -11,6 +11,7 @@ import {
 import {
   ApplicationCommandOptionType,
   type APIEmbed,
+  type ButtonInteraction,
   Attachment,
   ActivityType,
   GatewayIntentBits,
@@ -141,6 +142,7 @@ import { conditioningMemoryRepository } from "@/utils/db/repositories/Conditioni
 import { personaRepository } from "@/utils/db/repositories/PersonaRepository";
 import { shortTermMemoryRepository } from "@/utils/db/repositories/ShortTermMemoryRepository";
 import { log } from "@/utils/misc/logger";
+import * as textDisplayModal from "@/utils/discord/textDisplayModal";
 import { hasLocaleKey, initializeLocalizer, localizer } from "@/utils/text/localizer";
 import {
   createVoiceAudioConsumer,
@@ -6544,7 +6546,9 @@ test("only participants and moderators can control an active call, and failed mo
 
   transport.mockResolvedValueOnce(Response.json({ text: "" })).mockResolvedValueOnce(new Response("", { status: 503 }));
   const failedWarmup = await control(join, fixture.speaker, destination);
-  expect(JSON.stringify(failedWarmup)).toContain(localizedCopy("en-US", "commands.voice.join.speech_warm_failed"));
+  expect(JSON.stringify(failedWarmup)).toContain(
+    localizedCopy("en-US", "genai.stream.provider_overloaded_description"),
+  );
   expect(isVoiceRoomReady(session)).toBe(true);
   expect(session.channelId).toBe(fixture.room.id);
   expect(sendPayload).not.toHaveBeenCalled();
@@ -7944,15 +7948,108 @@ test.each([
   expect(fixture.channel.send).not.toHaveBeenCalled();
 });
 
-test("failed synthesis leaves the room untouched and the warning private", async () => {
+test.each([
+  [401, "commands.generate.voice-message.authentication_failed"],
+  [429, "commands.generate.voice-message.speech_limit"],
+  [503, "genai.stream.provider_overloaded_description"],
+] as const)("a speech HTTP %i leaves the room untouched and the warning private", async (status, key) => {
   const fixture = await voiceJoinFixture();
+  const diagnostic = "private speech diagnostic";
   fixture.transport.mockImplementation(async (input) =>
-    String(input).endsWith("/transcriptions") ? Response.json({ text: "" }) : new Response(null, { status: 503 }),
+    String(input).endsWith("/transcriptions") ? Response.json({ text: "" }) : new Response(diagnostic, { status }),
   );
   await fixture.run();
   expect(fixture.sendPayload).not.toHaveBeenCalled();
   expect(fixture.send).not.toHaveBeenCalled();
-  expect(JSON.stringify(fixture.calls)).toContain(localizedCopy("en-US", "commands.voice.join.speech_warm_failed"));
+  const payload = JSON.stringify(fixture.calls.at(-1)?.args[0]);
+  expect(payload).toContain(localizedCopy("en-US", key));
+  expect(payload).toContain(
+    localizedCopy("en-US", "genai.stream.error_footer_server_provider", { provider: "local-voice" }),
+  );
+  expect(payload).toContain("error_full_detail");
+  expect(payload).toContain("error_tip_details");
+  expect(payload).not.toContain(diagnostic);
+});
+
+test("voice warm-up explains a blocked design and gates the final server provider's response", async () => {
+  const fixture = await voiceJoinFixture();
+  const collector = spyOn(textDisplayModal, "attachTextDisplayModalCollector").mockImplementation(() => {});
+  const providerDetail = "HTTP 400: private diagnostic";
+  spyOn(voiceSynthesis, "synthesizeVoiceMessage").mockResolvedValue({
+    success: false,
+    backendKey: "google-speech",
+    errorKind: "content_blocked",
+    providerStatus: 400,
+    providerCode: "SAFETY",
+    providerDetail,
+    usedServerFallback: true,
+    effectiveSource: "design",
+    attempts: [
+      {
+        provider: "google",
+        managedProvider: null,
+        model: "gemini-3.8-flash-tts",
+        source: "design",
+        owner: { kind: "personal", ownerId: 2 },
+        synthesisSuccess: false,
+        errorKind: "quota",
+        operations: [{ operation: "synthesize", success: false, status: 429 }],
+      },
+      {
+        provider: "google",
+        managedProvider: null,
+        model: "gemini-3.8-flash-tts",
+        source: "design",
+        owner: { kind: "server", ownerId: 1 },
+        synthesisSuccess: false,
+        errorKind: "content_blocked",
+        operations: [{ operation: "create", success: false, status: 400 }],
+      },
+    ],
+  });
+  await fixture.run();
+  const payload = JSON.stringify(fixture.calls.at(-1)?.args[0]);
+  expect(payload).toContain(localizedCopy("en-US", "commands.generate.voice-message.design_blocked_description"));
+  expect(payload).toContain(
+    localizedCopy("en-US", "genai.stream.error_footer_server_provider", { provider: "Google Gemini" }),
+  );
+  expect(payload).not.toContain(providerDetail);
+  expect(fixture.sendPayload).not.toHaveBeenCalled();
+  expect(fixture.send).not.toHaveBeenCalled();
+  const tips = collector.mock.calls.find(([options]) => options.customId === "error_tip_details")?.[0];
+  const detail = collector.mock.calls.find(([options]) => options.customId === "error_full_detail")?.[0];
+  const viewer = (manager: boolean) =>
+    ({
+      inGuild: () => true,
+      memberPermissions: new PermissionsBitField(manager ? PermissionFlagsBits.ManageGuild : 0n),
+    }) as ButtonInteraction;
+  expect(tips?.render("en-US", viewer(false)).content).toContain(
+    localizedCopy("en-US", "genai.tips.edit_voice_description"),
+  );
+  expect(detail?.access?.canOpen(viewer(false))).toBe(false);
+  expect(detail?.access?.canOpen(viewer(true))).toBe(true);
+  expect(detail?.render("en-US", viewer(true)).content).toContain(providerDetail);
+});
+
+test("unplayable buffered speech logs a conversion failure and attributes the private notice to TomoriBot", async () => {
+  const fixture = await voiceJoinFixture();
+  const errors = spyOn(log, "error").mockResolvedValue(undefined);
+  fixture.transport.mockImplementation(async (input) =>
+    String(input).endsWith("/transcriptions")
+      ? Response.json({ text: "" })
+      : new Response("broken WAV", { headers: { "Content-Type": "audio/wav" } }),
+  );
+  await fixture.run();
+  const payload = JSON.stringify(fixture.calls.at(-1)?.args[0]);
+  expect(payload).toContain(localizedCopy("en-US", "commands.voice.join.speech_conversion_failed"));
+  expect(payload).toContain(localizedCopy("en-US", "genai.stream.error_footer_tomoribot"));
+  expect(payload).not.toContain("error_full_detail");
+  expect(
+    errors.mock.calls.some(
+      ([, error, context]) => error instanceof Error && context?.errorType === "VoiceWarmupAudioConversionFailed",
+    ),
+  ).toBe(true);
+  expect(fixture.sendPayload).not.toHaveBeenCalled();
 });
 
 const cloneRefusal = {

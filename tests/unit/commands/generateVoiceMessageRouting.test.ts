@@ -1,5 +1,11 @@
 import { beforeAll, afterEach, describe, expect, it, mock, spyOn } from "bun:test";
-import { ChannelType, type ChatInputCommandInteraction, type Client, type Message } from "discord.js";
+import {
+  ChannelType,
+  type ButtonInteraction,
+  type ChatInputCommandInteraction,
+  type Client,
+  type Message,
+} from "discord.js";
 import { execute } from "@/commands/generate/voice-message";
 import { speechModelSchema, type CustomEndpointRow } from "@/types/db/schema";
 import type { ModalOptions } from "@/types/discord/modal";
@@ -12,6 +18,7 @@ import { getSelfReplyChainState, joinSelfReplyChain, startSelfReplyChain } from 
 import * as sends from "@/utils/discord/webhook/singleAttemptMessage";
 import * as realDelivery from "@/utils/discord/webhook/voiceMessageDelivery";
 import * as realMetadata from "@/utils/audio/voiceMessageMetadata";
+import * as textDisplayModal from "@/utils/discord/textDisplayModal";
 import * as realModals from "@/utils/discord/ui/modals";
 import * as realWhitelist from "@/utils/cache/channelWhitelistCache";
 import * as realSpotlight from "@/utils/cache/personalSpotlightCache";
@@ -550,20 +557,50 @@ describe("Voice message command routing", () => {
     expect(requests).toHaveLength(1);
     expect(requests[0]?.source).toEqual({ kind: "elevenlabs", voiceId: "voice-initial" });
   });
-  it("offers the provider detail only behind Show Full Error when synthesis fails", async () => {
+  it.each(["typed-design", "persona-design"])("shows private recovery steps for a blocked %s voice", async (source) => {
+    const collector = spyOn(textDisplayModal, "attachTextDisplayModalCollector").mockImplementation(() => {});
     const providerDetail = "HTTP 400: synthetic provider rejection";
     const calls = await run({
       synthesisFailure: true,
+      source,
+      voiceDesign: source === "typed-design" ? "Warm narration" : undefined,
+      targets: { design: hostedTarget("design", true), clone: null },
+      sourceOnly: "design",
       synthesisResult: {
-        errorKind: "invalid_request",
-        details: "Hosted speech failed: invalid_request.",
+        backendKey: "google-speech",
+        errorKind: "content_blocked",
+        providerCode: "SAFETY",
+        providerStatus: 400,
         providerDetail,
+        attempts: [
+          {
+            provider: "google",
+            managedProvider: null,
+            model: "gemini-3.8-flash-tts",
+            source: "design",
+            owner: { kind: "personal", ownerId: 1 },
+            synthesisSuccess: false,
+            errorKind: "content_blocked",
+            operations: [{ operation: "create", success: false, status: 400 }],
+          },
+        ],
       },
     });
     const failure = calls.find((call) => call.method === "editReply");
     const payload = JSON.stringify(failure?.args[0]);
     expect(payload).toContain("error_full_detail");
+    expect(payload).toContain("error_tip_details");
+    expect(payload).toContain(localizedCopy("en-US", "commands.generate.voice-message.design_blocked_description"));
+    expect(payload).toContain(
+      localizedCopy("en-US", "genai.stream.error_footer_personal_provider", { provider: "Google Gemini" }),
+    );
     expect(payload).not.toContain(providerDetail);
+    const tips = collector.mock.calls.find(([options]) => options.customId === "error_tip_details")?.[0];
+    const tipText = tips?.render("en-US", modal.interaction as unknown as ButtonInteraction).content;
+    expect(tipText).toContain(localizedCopy("en-US", "genai.tips.test_voice_description"));
+    expect(tipText?.includes(localizedCopy("en-US", "genai.tips.edit_voice_description"))).toBe(
+      source === "persona-design",
+    );
   });
 
   it("does not retry synthesis through the other slot after synthesis or delivery failure", async () => {

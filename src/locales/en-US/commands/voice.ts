@@ -93,6 +93,7 @@ export default {
       speech_spend: `Check the speech provider's budget and credentials.`,
       text_warm_failed: `Check the reply model and its provider credentials.`,
       stt_warm_failed: `Check the Speech to Text service, model, and credentials.`,
+      speech_conversion_failed: `I received audio but couldn't convert it for the voice channel.`,
       speech_warm_failed: `Check the speech service and the persona's voice.`,
       text_timeout: `The reply model timed out. Try again once it's ready.`,
       stt_timeout: `Speech to Text timed out. Try again once it's ready.`,

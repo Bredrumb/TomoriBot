@@ -124,7 +124,13 @@ export async function synthesizeSpeechViaBreeze(request: BreezeSpeechRequest): P
       metadata: { status },
       redactValues: apiKey ? [apiKey] : undefined,
     });
-    return { success: false, errorKind, providerDetail: detail, providerCode: status?.toString() };
+    return {
+      success: false,
+      errorKind,
+      providerDetail: detail,
+      providerStatus: status,
+      providerCode: status?.toString(),
+    };
   }
 
   try {

@@ -34,6 +34,7 @@ export type TtsCloneErrorKind =
   | "voice_sample_unavailable"
   | "request_failed"
   | "timeout"
+  | "malformed_response"
   | "invalid_response";
 
 export interface TtsCloneResult {
@@ -47,8 +48,6 @@ export interface TtsCloneResult {
   providerStatus?: number;
   providerCode?: string;
   providerDetail?: string;
-  // Endpoint error bodies and headers stay in logs because they can echo the request key, so only the status goes
-  // here for replies and tools.
   details?: string;
 }
 
@@ -202,11 +201,11 @@ export async function synthesizeSpeechViaTtsCloneBuffer(request: TtsCloneBufferR
 
   if (!response.ok) {
     const detail = await readProviderErrorBody(response, apiKey, signal);
-    log.warn(`[TtsClone] ${endpointUrl}/synthesize returned HTTP ${response.status}: ${detail.slice(0, 2000)}`);
     return {
       success: false,
       errorKind: "request_failed",
       providerStatus: response.status,
+      providerDetail: `HTTP ${response.status}: ${detail}`,
       details: `HTTP ${response.status}`,
     };
   }

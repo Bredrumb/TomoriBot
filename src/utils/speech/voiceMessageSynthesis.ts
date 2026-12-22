@@ -73,7 +73,7 @@ import {
 } from "@/utils/audio/elevenLabsShared";
 import { ZodError } from "zod";
 import { ResponseSizeError } from "@/utils/security/boundedResponse";
-import { reportProviderFailure } from "@/utils/provider/providerErrorMetrics";
+import { redactProviderDetail, reportProviderFailure } from "@/utils/provider/providerErrorMetrics";
 import type { SpeechAudioConsumer } from "@/utils/speech/speechAudioResponse";
 import { prepareSpeechScript } from "@/utils/speech/pairedTagMarkup";
 import { formatSpokenScript, resolveSpokenExpression } from "@/utils/speech/spokenExpression";
@@ -338,6 +338,7 @@ async function synthesizeLocalVoiceMessage(
       cleanedCaptionText: result.cleanedCaptionText,
       errorKind: result.errorKind,
       providerStatus: result.providerStatus,
+      providerDetail: result.providerDetail,
       details: result.details || "Failed to generate voice message via OpenAI-compatible TTS server.",
       backendKey: "openai-compatible-tts",
     };
@@ -628,13 +629,15 @@ async function synthesizeHostedVoiceMessage(
               : "provider_error";
     attempt.errorKind = errorKind;
     const providerStatus = error instanceof HostedSpeechError ? error.providerStatus : undefined;
-    const providerDetail = hostedFailureDetail(error, signal.aborted);
+    const detail = hostedFailureDetail(error, signal.aborted);
+    const providerDetail = detail && redactProviderDetail(detail, target.apiKey);
     await reportProviderFailure({
       summary: "Hosted speech failed",
       errorType: "SpeechOperationFailed",
       error,
       expected: isExpectedHostedSpeechFailure(errorKind, providerStatus),
       detail: providerDetail,
+      redactValues: [target.apiKey],
       ...speechFailureOwner(request, target.owner),
       dimensions: {
         operation: "voice-synthesis",
@@ -658,6 +661,7 @@ async function synthesizeHostedVoiceMessage(
       success: false,
       backendKey,
       errorKind,
+      providerStatus,
       details: `Hosted speech failed: ${errorKind}.`,
       providerCode:
         error instanceof HostedSpeechError ? (error.providerCode ?? error.providerStatus?.toString()) : undefined,
@@ -802,6 +806,18 @@ export async function synthesizeVoiceMessage(
         : await withProviderUsageContext(target.usageContext, () =>
             synthesizeLocalVoiceMessage({ ...current, endpoint: target.endpoint, endpointApiKey: target.apiKey }),
           );
+    if (!result.success && target.kind === "custom-endpoint" && target.endpoint.api_style === "tts-clone") {
+      await reportProviderFailure({
+        summary: "Custom speech failed",
+        errorType: "CustomSpeechError",
+        error: result.errorKind,
+        detail: result.providerDetail ?? result.details,
+        expected: result.errorKind !== "invalid_response",
+        ...speechFailureOwner(current, target.owner),
+        dimensions: { provider: result.backendKey, errorKind: result.errorKind ?? "unknown" },
+        redactValues: [target.apiKey],
+      });
+    }
     if (
       result.errorKind === "voice_sample_unavailable" &&
       source.kind === "clone" &&

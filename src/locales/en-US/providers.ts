@@ -123,6 +123,11 @@ export default {
     tips: {
       title: `💡 What you can do`,
       button: `What You Can Do`,
+      describe_voice: `Describe how the voice sounds, for example "A warm, clear voice with a relaxed pace."`,
+      edit_voice_description: `Edit the persona's voice under \`/config\` > Persona > Voice > Edit Voice Description.`,
+      test_voice_description: `Try a description once with the \`voice_design\` option in \`/generate voice-message\` without changing the saved voice.`,
+      revise_speech: `Try a short greeting in \`/generate voice-message\` with the same voice and no delivery directions.`,
+      test_speech_model: `Test the same persona and speech model with a short message in \`/generate voice-message\`.`,
       revise_tool_request: `Review the tool's input and try again with a revised request.`,
       check_tool_configuration: `Check the model and configuration selected for this tool.`,
       check_provider_quota: `Check the provider's quota and billing status before retrying.`,

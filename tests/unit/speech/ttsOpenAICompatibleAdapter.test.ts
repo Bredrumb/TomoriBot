@@ -1,4 +1,5 @@
-import { expect, test } from "bun:test";
+import { expect, spyOn, test } from "bun:test";
+import { log } from "@/utils/misc/logger";
 import { synthesizeSpeechViaOpenAICompatibleTts } from "@/providers/custom/styles/ttsOpenAICompatibleAdapter";
 import { customEndpointSchema } from "@/types/db/schema";
 import { createVoiceAudioConsumer } from "@/utils/voice/audio";
@@ -92,6 +93,44 @@ test("streams ZONOS audio to Opus during synthesis and requests WAV for attachme
     expect(other.audioBuffer).toEqual(wav);
   } finally {
     releaseTail.resolve();
+    server.stop(true);
+  }
+});
+
+test.each([200, 403])("keeps non-audio HTTP %i bodies in scrubbed diagnostics", async (status) => {
+  const endpointApiKey = "synthetic-endpoint-key";
+  const sessionId = "synthetic-session";
+  const diagnostic = "private response";
+  const server = Bun.serve({
+    hostname: "127.0.0.1",
+    port: 0,
+    fetch: () => Response.json({ message: `${diagnostic} ${endpointApiKey} ${sessionId}` }, { status }),
+  });
+  process.env.ALLOW_PRIVATE_NETWORK = server.url.host;
+  const errors = spyOn(log, "error").mockResolvedValue(undefined);
+  const warnings = spyOn(log, "warn").mockImplementation(() => {});
+  try {
+    const result = await synthesizeSpeechViaOpenAICompatibleTts({
+      endpoint: customEndpointSchema.parse({
+        connection_id: 1,
+        label: "Local speech",
+        capability: "speech",
+        api_style: "openai-compatible-tts",
+        endpoint_url: server.url.origin,
+      }),
+      endpointApiKey,
+      sessionId,
+      voiceName: "fixture-voice",
+      script: "Hello there.",
+    });
+    expect(result.errorKind).toBe(status === 200 ? "malformed_response" : "request_failed");
+    expect(result.details).not.toContain(diagnostic);
+    expect(result.providerDetail).toContain(diagnostic);
+    expect(JSON.stringify(result)).not.toContain(endpointApiKey);
+    expect(JSON.stringify(result)).not.toContain(sessionId);
+  } finally {
+    errors.mockRestore();
+    warnings.mockRestore();
     server.stop(true);
   }
 });

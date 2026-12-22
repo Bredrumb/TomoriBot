@@ -9,7 +9,8 @@ import {
   type VoiceState,
 } from "discord.js";
 import { hasLiveCredential } from "@/providers/google/geminiLive";
-import { elevenLabsVoiceErrorKey, isElevenLabsVoiceFailure } from "@/utils/audio/elevenLabsVoiceClone";
+import { TOMORIBOT_ERROR_FOOTER_KEY } from "@/utils/discord/stream/errorUi";
+import { voiceFailureEmbed } from "@/utils/speech/voiceMessageFailure";
 import { replyInfoEmbed } from "@/utils/discord/ui/interactionCore";
 import { createStandardEmbed } from "@/utils/discord/embedHelper";
 import { botSendBlockNotice, resolveBotSendBlock, type BotSendBlock } from "@/utils/discord/botSendBlock";
@@ -111,10 +112,7 @@ export async function execute(
   const issueText = (issue: VoiceJoinIssue) => {
     if (typeof issue !== "string")
       return localizer(locale, `commands.voice.join.${issue.key}`, { seconds: issue.seconds });
-    return localizer(
-      locale,
-      isElevenLabsVoiceFailure(issue) ? elevenLabsVoiceErrorKey(issue) : `commands.voice.join.${issue}`,
-    );
+    return localizer(locale, `commands.voice.join.${issue}`);
   };
   const issueList = (issues: VoiceJoinIssue[]) => issues.map((issue) => `- ${issueText(issue)}`).join("\n");
   const replyWarning = async (titleKey: string, description: string) => {
@@ -343,7 +341,25 @@ export async function execute(
       if (block) return await warnSendBlocked(block);
       if (!(await voiceEnabled())) return await warn("permission_disabled");
       if (!canWarmRoom()) return await warn("setup_changed");
-      if ("issue" in warmup) return await warnSetup({ issues: [warmup.issue], context: initial.context });
+      if ("issue" in warmup) {
+        const { issue } = warmup;
+        if (typeof issue !== "string" && issue.key === "speech_warm_failed") {
+          return await replyInfoEmbed(interaction, locale, {
+            ...(await voiceFailureEmbed(issue.failure, interaction.user.id, ready.persona.server_id)),
+            color: ColorCode.WARN,
+          });
+        }
+        if (issue === "speech_conversion_failed") {
+          return await replyInfoEmbed(interaction, locale, {
+            titleKey: "commands.voice.join.unavailable_title",
+            descriptionKey: "commands.voice.join.speech_conversion_failed",
+            tipKeys: ["genai.tips.test_speech_model"],
+            footerKey: TOMORIBOT_ERROR_FOOTER_KEY,
+            color: ColorCode.WARN,
+          });
+        }
+        return await warnSetup({ issues: [issue], context: initial.context });
+      }
       const latest = await check();
       if (!joinPending()) return await warn("room_changed");
       if (latest.sendBlock) return await warnSendBlocked(latest.sendBlock);

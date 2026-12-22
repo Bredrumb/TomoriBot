@@ -12,12 +12,10 @@ import { userRepository } from "@/utils/db/repositories/UserRepository";
 import { personaRepository } from "@/utils/db/repositories/PersonaRepository";
 import { transcribeAudioBuffer } from "@/utils/audio/audioAttachmentTranscription";
 import { probeTranscriptionStream, type TranscriptionProbe } from "@/utils/audio/transcriptionStream";
-import { isElevenLabsVoiceFailure } from "@/utils/audio/elevenLabsVoiceClone";
 import { getEndpointRemotePolicy, validateRemoteUrl } from "@/utils/security/remoteUrlSecurity";
 import { fetchUserRemoteUrl } from "@/utils/security/userRemoteFetch";
 import { readBoundedResponse } from "@/utils/security/boundedResponse";
-import { synthesizeVoiceMessage } from "@/utils/speech/voiceMessageSynthesis";
-import { reportProviderFailure } from "@/utils/provider/providerErrorMetrics";
+import { synthesizeVoiceMessage, type VoiceMessageSynthesisResult } from "@/utils/speech/voiceMessageSynthesis";
 import { resolveBotSendBlock } from "@/utils/discord/botSendBlock";
 import { collectPersonaNameAliases } from "@/utils/discord/stream/textConfig";
 import { log } from "@/utils/misc/logger";
@@ -274,8 +272,10 @@ export function voiceJoinSelection(ready: ReadyVoiceJoin) {
   };
 }
 
+type WarmupIssue = VoiceJoinIssue | { key: "speech_warm_failed"; failure: VoiceMessageSynthesisResult };
+
 class VoiceWarmupRefusal extends Error {
-  constructor(public readonly issue: VoiceJoinIssue) {
+  constructor(public readonly issue: WarmupIssue) {
     super(typeof issue === "string" ? issue : issue.key);
   }
 }
@@ -297,7 +297,7 @@ async function runWarmupStage(
   parent: AbortSignal,
   route: { serverId: number; targets: string[] },
   run: (signal: AbortSignal, resetDeadline: (ms: number) => void) => Promise<void>,
-): Promise<VoiceJoinIssue | undefined> {
+): Promise<WarmupIssue | undefined> {
   if (parent.aborted) return "room_changed";
   const deadline = new AbortController();
   let timeoutMs = ms;
@@ -343,7 +343,7 @@ export async function warmVoiceJoin(
   greetingContext?: VoiceGreetingContext,
   recordModel?: RecordVoiceModel,
   notifyPreparation?: () => Promise<void>,
-): Promise<{ issue: VoiceJoinIssue } | { text: WarmedVoiceTextRoute; greeting?: BufferedVoiceLine }> {
+): Promise<{ issue: WarmupIssue } | { text: WarmedVoiceTextRoute; greeting?: BufferedVoiceLine }> {
   const { persona, text, transcription, speech, userId } = ready;
   const serverId = persona.server_id;
   const endpoint = speech.target?.endpoint ?? null;
@@ -452,25 +452,8 @@ export async function warmVoiceJoin(
         }),
       });
       if (!result.success) {
-        if (speech.target?.endpoint) {
-          await reportProviderFailure({
-            summary: "Custom voice warm-up failed",
-            errorType: "VoiceSpeechWarmupFailed",
-            error: result.errorKind,
-            detail: result.details,
-            expected: result.errorKind !== "invalid_response",
-            serverId: persona.server_id,
-            userId,
-            dimensions: { provider: result.backendKey },
-            redactValues: [speech.target.apiKey],
-          });
-        }
         throw new VoiceWarmupRefusal(
-          result.requestDenied
-            ? "speech_spend"
-            : isElevenLabsVoiceFailure(result.errorKind)
-              ? result.errorKind
-              : "speech_warm_failed",
+          result.requestDenied ? "speech_spend" : { key: "speech_warm_failed", failure: result },
         );
       }
       if (result.audioBuffer) {
@@ -481,8 +464,15 @@ export async function warmVoiceJoin(
             greetingAudible = voicePcmAudibleRange(pcm);
             greetingFrames = greetingAudible ? encodeVoicePcmToOpusFrames(pcm) : undefined;
           }
-        } catch {
-          throw new VoiceWarmupRefusal("speech_warm_failed");
+        } catch (error) {
+          stageSignal.throwIfAborted();
+          await log.error("Voice warm-up audio conversion failed", error, {
+            errorType: "VoiceWarmupAudioConversionFailed",
+            serverId,
+            userId,
+            metadata: { backend: result.backendKey, bytes: result.audioBuffer.length },
+          });
+          throw new VoiceWarmupRefusal("speech_conversion_failed");
         }
       }
     },
