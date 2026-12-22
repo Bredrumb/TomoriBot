@@ -1,6 +1,7 @@
 import * as retention from "@/utils/db/repositories/ApiKeyRetentionRepository";
 import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from "bun:test";
-import { customEndpointSchema, personaSpriteSchema } from "@/types/db/schema";
+import { customEndpointSchema, personaSpriteSchema, speechModelSchema } from "@/types/db/schema";
+import { getAvailableToolsWithMCP } from "@/tools/availability";
 import { GenerateVoiceMessageTool } from "@/tools/functionCalls/generateVoiceMessageTool";
 import { ConditioningInteractionTool } from "@/tools/functionCalls/conditioningInteractionTool";
 import { buildPersonaSpriteContextItem } from "@/utils/text/context/personaSprites";
@@ -18,6 +19,8 @@ import type { TextQuotaTriggerState } from "@/utils/chat/textQuotaState";
 // linking in transitive imports or later test files.
 import * as realRepositories from "@/utils/db/repositories";
 import * as speechRepository from "@/utils/db/repositories/SpeechRepository";
+import { getGuildMcpManager } from "@/utils/mcp/guildMcpManager";
+import * as speechEndpointResolver from "@/utils/provider/speechEndpointResolver";
 import * as realChannelLlmCache from "@/utils/cache/channelLlmCache";
 import * as realAdmissionGuards from "@/utils/chat/admissionGuards";
 import * as realNovelaiSubscriptionCache from "@/utils/cache/novelaiSubscriptionCache";
@@ -2505,6 +2508,70 @@ describe("runGenerationTurn fallback behavior", () => {
       expect(primaryItems.some((item) => item.metadataTag === ContextItemTag.KNOWLEDGE_VERBATIM_TOOL_DEFINITIONS)).toBe(
         false,
       );
+    });
+
+    it.each([
+      { triggererUserId: 4, offered: true },
+      { triggererUserId: 5, offered: false },
+    ])("offers a verbatim fallback the voice tool only for the member who owns the voice provider: %j", async ({
+      triggererUserId,
+      offered,
+    }) => {
+      const context = makeContext(makeLlm(1, "primary-model"), makeLlm(2, "unused-fallback"));
+      context.streamingContext.triggererUserId = triggererUserId;
+      context.currentPersona.speech_voice_design_prompt = "Low and calm";
+      context.currentPersona.config.voice_message_enabled = true;
+      context.currentPersona.config.video_model_id = 1;
+      context.currentPersona.fallback_chain = [
+        {
+          kind: "llm",
+          model: {
+            ...makeLlm(9, "local-model"),
+            llm_provider: "custom:42",
+            has_tools: true,
+            verbatim_tool_calling: true,
+          } as LlmRow,
+        },
+      ];
+      context.contextItems = [
+        { role: "user", parts: [{ type: "text", text: "hello" }], metadataTag: ContextItemTag.DIALOGUE_HISTORY },
+      ];
+      const personalVoice: speechEndpointResolver.SpeechTargetResult = {
+        kind: "hosted-model",
+        endpoint: null,
+        owner: { kind: "personal", ownerId: 4 },
+        credentialId: 12,
+        credentialRevision: 1,
+        credentialProvider: "google",
+        apiKey: "personal-key",
+        model: speechModelSchema.parse({
+          speech_model_id: 1,
+          voice_mode: "design",
+          provider: "google",
+          codename: "gemini-3.8-flash-tts",
+        }),
+      };
+      using _targets = spyOn(speechEndpointResolver, "resolveSpeechTargets").mockImplementation(
+        async (_serverId, userId) => ({ design: userId === 4 ? personalVoice : null, clone: null }),
+      );
+      using _routing = spyOn(getGuildMcpManager(), "getGuildMCPRouting").mockResolvedValue({
+        routes: new Map(),
+        replaced: new Set(),
+      });
+      using _tools = spyOn(realToolRegistry, "getAvailableToolsWithMCP").mockImplementation((...args) =>
+        getAvailableToolsWithMCP([new GenerateVoiceMessageTool()], ...args),
+      );
+      enqueuePrimaryFailure();
+      queuedResults.push(fallbackSuccess);
+
+      const { runGenerationTurn } = await import("@/utils/chat/generationTurn");
+      await runGenerationTurn(context, okSink);
+
+      expect(toolLoopCalls).toHaveLength(2);
+      const schemaItem = toolLoopCalls[1]?.contextItems.find(
+        (item) => item.metadataTag === ContextItemTag.KNOWLEDGE_VERBATIM_TOOL_DEFINITIONS,
+      );
+      expect(schemaItem ? contextItemText(schemaItem).includes("generate_voice_message") : false).toBe(offered);
     });
 
     it("strips both verbatim halves when falling back from a verbatim custom model to a native one", async () => {
