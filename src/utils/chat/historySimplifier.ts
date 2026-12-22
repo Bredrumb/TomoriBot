@@ -595,6 +595,7 @@ async function simplifyMessage(
           : undefined,
       imageAttachments,
       videoAttachments,
+      mediaDetails: embedResult.mediaDetails,
       ...(documentAttachments.length > 0 && { documentAttachments }),
     },
     isDebug,

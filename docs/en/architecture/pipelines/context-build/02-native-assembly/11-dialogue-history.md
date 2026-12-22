@@ -54,11 +54,12 @@ Images from the same message share a media ID. `MessageIdMap` records their one-
 filtering. This lets `generate_image` find a selected upload after a message edit or reject the request
 if the upload disappeared.
 
-For each model attempt, `resolveMediaForModel` combines attribution, sticker names and visibility
-guidance into one hint. It labels grouped images next to their content and keeps the indices in the
-hint when the model cannot see them. Only tools available to the attempt and allowed by Deliberate
-Tool Mode appear in the hint. A persona's media and labels stay together in a user turn so providers
-that move assistant images cannot separate the labels from the images.
+For each model attempt, `resolveMediaForModel` combines attribution, sticker names, visibility
+guidance and the caption and prompt of generated media into one hint. It labels grouped images next
+to their content and keeps the indices in the hint when the model cannot see them. Only tools
+available to the attempt and allowed by Deliberate Tool Mode appear in the hint. A persona's media
+and labels stay together in a user turn so providers that move assistant images cannot separate the
+labels from the images.
 
 The media window is the smaller of the memory guard's window and the configured message fetch limit.
 Within it, only the newest `MEDIA_IMAGE_MESSAGE_LIMIT` posts with counted images render those images

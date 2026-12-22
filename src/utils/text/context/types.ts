@@ -62,6 +62,7 @@ export type SimplifiedMessageForContext = {
     filename: string;
     sourceMessageId?: string;
   }>;
+  mediaDetails?: string;
 };
 
 export type PublicPersonaProfile = {

@@ -225,6 +225,9 @@ export async function appendDialogueHistoryContext(params: {
       ...(sender && { sender }),
       ...(mediaDescriptors.length && { mediaDescriptors }),
       ...(linkedStickerNames.size && { linkedStickerNames: [...linkedStickerNames] }),
+      ...(msg.mediaDetails && {
+        mediaDetails: applyUncensorInputTransforms(msg.mediaDetails, params.uncensorInputOptions),
+      }),
     });
   }
 

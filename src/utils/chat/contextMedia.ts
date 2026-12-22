@@ -466,6 +466,7 @@ export async function buildForwardContext(args: {
     if (embedResult.content) {
       forwardedTextSegments.splice(0, forwardedTextSegments.length, embedResult.content);
     }
+    if (embedResult.mediaDetails) forwardedTextSegments.push(embedResult.mediaDetails);
     completionBlocks.push(embedResult.completionContent);
 
     const imageCount = args.imageAttachments.length - preForwardImageCount;

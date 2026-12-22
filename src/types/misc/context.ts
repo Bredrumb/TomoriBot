@@ -78,6 +78,7 @@ export type StructuredContextItem = {
   parts: ContextPart[];
   mediaDescriptors?: MediaDescriptor[];
   linkedStickerNames?: string[];
+  mediaDetails?: string;
   metadataTag?: ContextItemTag;
   mcpToolSchemaFraction?: number;
   messageId?: string;
