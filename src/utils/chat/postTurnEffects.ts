@@ -27,7 +27,7 @@ import { channelLocks, queuePersonaJobsAtFront } from "@/utils/chat/channelQueue
 import { getMatchLimit } from "@/utils/chat/personaQueue";
 import { getTriggerFirstMatchIndexInContent } from "@/utils/chat/triggerProcessor";
 import { buildSpeakerGuardRetryDirective, mergeInjectedContextItems } from "@/utils/chat/contextAnnotations";
-import { getSelfReplyChainState } from "@/utils/chat/selfReplyState";
+import { getSelfReplyChainState, rememberChainedPost } from "@/utils/chat/selfReplyState";
 import { statRepository } from "@/utils/db/repositories";
 import { metricSampleRepository, type MetricFields } from "@/utils/db/repositories/MetricSampleRepository";
 import { charsToTokensText, estimateContextItemsTokens, sumTurnUsage } from "@/utils/text/tokenEstimate";
@@ -48,12 +48,14 @@ export async function runPostTurnEffects(context: ChatTurnContext, result: Gener
   // Empty-response retries rebuild context recursively, so release or commit the
   // claim before that retry tries to acquire it again.
   await recordReunionPresence(context.reunionPresence, result);
-  if (!context.isDMChannel && (result.personaResponses.length > 0 || result.toolResponseDelivered === true)) {
+  if (!context.isDMChannel && hasDeliveredReply(result)) {
     discordPresenceRetention.retain(context.serverDiscId, context.userDiscId);
   }
+  const { selfReplyChain } = context.turn.lockedTurn.admission;
+  const countBeforeRetry = selfReplyChain?.triggerCount;
   await maybeScheduleEmptyResponseRetry(context, result);
   await settleTextQuota(context, result);
-  updateSelfReplyBookkeeping(context, result);
+  if (selfReplyChain?.triggerCount === countBeforeRetry) updateSelfReplyBookkeeping(context, result);
   const spokenTurn = context.streamingContext.spokenTurn;
   if (!spokenTurn) queueNaturalNudgeReplies(context, result);
   void writeShortTermMemory(context, result);
@@ -500,8 +502,12 @@ export function shouldRetryEmptyResponse(incoming: ChatIncoming, result: Generat
   );
 }
 
+function hasDeliveredReply(result: GenerationTurnResult): boolean {
+  return result.personaResponses.length > 0 || result.toolResponseDelivered === true;
+}
+
 export function isDeliveredTurnResult(result: GenerationTurnResult): boolean {
-  return result.status === "completed" && (result.personaResponses.length > 0 || result.toolResponseDelivered === true);
+  return result.status === "completed" && hasDeliveredReply(result);
 }
 
 // Settles quota when any segment answered because the provider bills the call even if nothing posts to Discord.
@@ -538,18 +544,21 @@ async function settleTextQuota(context: ChatTurnContext, result: GenerationTurnR
 }
 
 function updateSelfReplyBookkeeping(context: ChatTurnContext, result: GenerationTurnResult): void {
+  if (!hasDeliveredReply(result)) return;
   const { incoming, selfReplyChain } = context.turn.lockedTurn.admission;
   const chain = selfReplyChain ?? getSelfReplyChainState(context.channel.id);
-  if (isDeliveredTurnResult(result) && incoming.naturalNudge && !incoming.isPersonaJob && !incoming.sceneTurn) {
+  for (const receipt of context.streamingContext.deliveryReceipts ?? []) {
+    if (receipt.channelId === context.channel.id) rememberChainedPost(receipt.messageId, chain);
+  }
+  if (result.status === "completed" && incoming.naturalNudge && !incoming.isPersonaJob && !incoming.sceneTurn) {
     chain.triggerCount = 1;
   }
-  if (result.personaResponses.length > 0 && context.currentPersona.persona_id) {
+  if (context.currentPersona.persona_id) {
     chain.lastRespondedPersonaId = context.currentPersona.persona_id;
     chain.updatedAt = Date.now();
   }
 
   if (
-    result.personaResponses.length > 0 &&
     (!incoming.isManuallyTriggered || incoming.isPersonaJob || incoming.restartsPersonaChain) &&
     !incoming.sceneTurn &&
     !incoming.reminderRecipientID &&

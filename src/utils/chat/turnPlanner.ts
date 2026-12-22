@@ -369,6 +369,7 @@ export async function planChatTurns(lockedTurn: LockedChatTurn): Promise<ChatTur
     const remainingSceneJobs = rootSceneTurn.sequence.slice(1).map((speaker, offset) => {
       const sceneTurn = {
         ...rootSceneTurn,
+        selfReplyChain: admission.selfReplyChain,
         turnIndex: offset + 1,
       };
 

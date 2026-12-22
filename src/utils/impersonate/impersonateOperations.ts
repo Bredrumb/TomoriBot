@@ -45,7 +45,7 @@ import {
   UserImpersonationReportedProviderError,
 } from "@/utils/chat/userImpersonationCompletion";
 import { localizedStatusTitle } from "@/utils/discord/ui/statusTitle";
-import { startSelfReplyChain } from "@/utils/chat/selfReplyState";
+import { createSelfReplyChain, trackChainedPost } from "@/utils/chat/selfReplyState";
 
 type ImpersonationInteraction = ChatInputCommandInteraction;
 
@@ -203,16 +203,12 @@ export async function executePersonaImpersonation(
       embeds.push(noticeEmbed);
     }
 
-    // Seed the human origin before posting because a gateway echo can arrive before the send resolves.
-    const startPersonaChain = () => startSelfReplyChain(channel.id, interaction.user.id);
+    const chain = createSelfReplyChain(interaction.user.id);
 
     if (!selectedPersona.is_alter && !spriteRenderTarget) {
-      startPersonaChain();
-      const sentMessage = await sendChannelMessageOnce(
-        channel,
-        { content: effectiveMessageContent, embeds },
-        () => undefined,
-      );
+      const posting = sendChannelMessageOnce(channel, { content: effectiveMessageContent, embeds }, () => undefined);
+      trackChainedPost(channel.id, chain, posting);
+      const sentMessage = await posting;
       recordPersonaDelivery({
         messageId: sentMessage.id,
         channelId: sentMessage.channelId,
@@ -265,8 +261,7 @@ export async function executePersonaImpersonation(
               spriteRenderTarget.record.spriteName,
               channel.lastMessageId,
             );
-      startPersonaChain();
-      const delivery = await dispatchWebhookWithIdentity(webhook, identity, (selected) =>
+      const posting = dispatchWebhookWithIdentity(webhook, identity, (selected) =>
         sendSelectedWebhookMessageOnce(
           selected,
           {
@@ -277,6 +272,12 @@ export async function executePersonaImpersonation(
           () => undefined,
         ),
       );
+      trackChainedPost(
+        channel.id,
+        chain,
+        posting.then((delivery) => delivery.result),
+      );
+      const delivery = await posting;
       const sentMessage = delivery.result;
       recordPersonaDelivery({
         messageId: sentMessage.id,

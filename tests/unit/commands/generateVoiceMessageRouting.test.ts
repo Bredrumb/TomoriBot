@@ -1,5 +1,5 @@
 import { beforeAll, afterEach, describe, expect, it, mock, spyOn } from "bun:test";
-import { ChannelType, type ChatInputCommandInteraction, type Client } from "discord.js";
+import { ChannelType, type ChatInputCommandInteraction, type Client, type Message } from "discord.js";
 import { execute } from "@/commands/generate/voice-message";
 import { speechModelSchema, type CustomEndpointRow } from "@/types/db/schema";
 import type { ModalOptions } from "@/types/discord/modal";
@@ -8,6 +8,8 @@ import { cooldownRepository } from "@/utils/db/repositories/CooldownRepository";
 import * as realTargets from "@/utils/provider/speechEndpointResolver";
 import { ProviderRequestDeniedError } from "@/utils/provider/providerUsage";
 import * as realSynthesis from "@/utils/speech/voiceMessageSynthesis";
+import { getSelfReplyChainState, joinSelfReplyChain, startSelfReplyChain } from "@/utils/chat/selfReplyState";
+import * as sends from "@/utils/discord/webhook/singleAttemptMessage";
 import * as realDelivery from "@/utils/discord/webhook/voiceMessageDelivery";
 import * as realMetadata from "@/utils/audio/voiceMessageMetadata";
 import * as realModals from "@/utils/discord/ui/modals";
@@ -217,6 +219,7 @@ async function run(
     synthesisResult?: Partial<realSynthesis.VoiceMessageSynthesisResult>;
     upload?: boolean;
     voiceDesign?: string;
+    publicTranscript?: boolean;
     locale?: string;
   } = {},
 ) {
@@ -235,7 +238,7 @@ async function run(
     speech_voice_design_prompt: options.elevenLabs || options.sourceOnly === "clone" ? null : "Warm voice",
     speech_voice_id: options.elevenLabs ? "voice-initial" : null,
     ...(options.priority && { voice_source_priority: options.priority }),
-    config: { voice_message_enabled: true },
+    config: { voice_message_enabled: true, voice_transcript_chat_mode: options.publicTranscript ?? false },
   });
   modal = makeFakeInteraction();
   scriptPlaceholder = undefined;
@@ -253,7 +256,12 @@ async function run(
   });
   const command = makeFakeInteraction({
     guildId: "guild-1",
-    channel: { id: "channel-1", type: ChannelType.GuildText, isThread: () => false },
+    channel: {
+      id: "channel-1",
+      type: ChannelType.GuildText,
+      isThread: () => false,
+      client: { user: { username: "Mirri" } },
+    },
   });
   Object.assign(command.interaction.options, {
     getAttachment: () =>
@@ -277,6 +285,21 @@ async function run(
 }
 
 describe("Voice message command routing", () => {
+  it("attributes the public caption to the command invoker without taking over another conversation", async () => {
+    const running = startSelfReplyChain("channel-1", "fixture-starter");
+    const captions: Message[] = [];
+    spyOn(sends, "sendChannelMessageOnce").mockImplementation(async (channel, payload) => {
+      const caption = { id: "fixture-caption", channel, channelId: channel.id, content: payload.content } as Message;
+      captions.push(caption);
+      return caption;
+    });
+    await run({ publicTranscript: true, synthesisResult: { cleanedCaptionText: "Hi Juno" } });
+    expect(captions).toHaveLength(1);
+    const [caption] = captions;
+    expect((await joinSelfReplyChain(caption))?.originUserDiscId).toBe(modal.interaction.user.id);
+    expect(getSelfReplyChainState(caption.channelId)).toBe(running);
+  });
+
   it("renders the requested mode's denial before compatibility and missing-source errors", async () => {
     const denied = new ProviderRequestDeniedError(undefined, (locale) => ({
       titleKey: "general.errors.personal_provider_credentials_error_title",

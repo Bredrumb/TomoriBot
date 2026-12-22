@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from "bun:te
 import { ChannelType, type Client, type Message } from "discord.js";
 import { PrivacyLevel, savedProviderConfigSchema, userSavedProviderConfigSchema } from "@/types/db/schema";
 import { DatabaseUnavailableError } from "@/types/errors";
+import { channelLocks, getOrCreateChannelLockEntry } from "@/utils/chat/channelQueue";
+import { stubAllShardOwnership } from "../../helpers/shardOwnership";
 import * as credentials from "@/utils/provider/credentialResolver";
 import * as embeds from "@/utils/discord/embedHelper";
 import * as guards from "@/utils/chat/admissionGuards";
@@ -397,7 +399,14 @@ describe("per-persona planning", () => {
 
   describe("persona chain in a shared channel", () => {
     const client = { user: { id: "fixture-bot" } } as Client;
-    const channel = { id: "fixture-chain-channel", type: ChannelType.PublicThread, isThread: () => false };
+    stubAllShardOwnership();
+    const channel = {
+      id: "fixture-chain-channel",
+      type: ChannelType.PublicThread,
+      parentId: "fixture-parent",
+      parent: { id: "fixture-parent" },
+      isThread: () => true,
+    };
     const chainPersonas = ["Mirri", "Juno"].map((persona_nickname, index) =>
       createPersona({
         ...personas[index],
@@ -430,7 +439,7 @@ describe("per-persona planning", () => {
       });
     const sayInCall = (content: string) => {
       const post = sayAs("Mirri", content);
-      trackChainedPost(channel.id, createSelfReplyChain("fixture-speaker"), Promise.resolve(post.id));
+      trackChainedPost(channel.id, createSelfReplyChain("fixture-speaker"), Promise.resolve(post));
       return post;
     };
     const admit = (message: Message, input: Partial<TomoriChatInput> = {}) =>
@@ -439,7 +448,13 @@ describe("per-persona planning", () => {
       const admission = await admit(message, input);
       if (admission.disposition !== "run") throw new Error(`Expected a turn, got ${admission.reason}`);
       resolutions.push(resolved("server"));
-      const locked = { admission, channelId: channel.id, lockedAt: Date.now(), queueDepth: 0, skipLock: true };
+      const locked = {
+        admission,
+        channelId: channel.id,
+        lockedAt: Date.now(),
+        queueDepth: 0,
+        skipLock: admission.incoming.skipLock,
+      };
       return (await planChatTurns(locked)).turns[0];
     }
     function deliver(turn: ChatTurn | undefined): void {
@@ -521,6 +536,49 @@ describe("per-persona planning", () => {
         turn = await plan(reply, { isFromQueue: true });
       }
       expect(payers).toEqual(Array(4).fill("fixture-starter"));
+    });
+
+    it.each([
+      ["another bot", { author: { id: "fixture-music", bot: true } }],
+      ["a command", { author: { id: "fixture-bot", bot: true }, interaction: { id: "fixture-command" } }],
+    ])("keeps the payer when %s posts before the first persona echo", async (_case, fields) => {
+      const first = await plan(say("starter", "hi Mirri"));
+      await admit(say("bot", "hello", fields));
+      deliver(first);
+      const second = await plan(sayAs("Mirri", "hello Juno"));
+      expect(second?.userDiscId).toBe("fixture-starter");
+      expect(second?.lockedTurn.admission.selfReplyChain).toBe(first?.lockedTurn.admission.selfReplyChain);
+    });
+
+    it("continues a requested scene anchored on an exhausted persona post", async () => {
+      const old = startSelfReplyChain(channel.id, "fixture-starter");
+      old.triggerCount = 4;
+      const anchor = sayAs("Mirri", "goodbye");
+      await admit(anchor);
+      const lock = getOrCreateChannelLockEntry(channel.id, "fixture-guild");
+      try {
+        const sequence = chainPersonas.map((persona, index) => ({
+          personaId: index + 1,
+          personaName: persona.persona_nickname,
+        }));
+        const first = await plan(anchor, {
+          isManuallyTriggered: true,
+          skipLock: false,
+          restartsPersonaChain: true,
+          manualTriggerInvoker: { userDiscId: "fixture-director", username: "Rin" },
+          selectedPersonaId: sequence[0].personaId,
+          sceneTurn: { commandId: "fixture-scene", sequence, turnIndex: 0, totalTurns: sequence.length },
+        });
+        const job = lock.messageQueue.shift();
+        if (!job) throw new Error("Missing second scene speaker");
+        const second = await plan(job.message, { ...job, isFromQueue: true });
+        expect(second?.persona.persona_id).toBe(sequence[1].personaId);
+        expect(second?.userDiscId).toBe("fixture-director");
+        expect(second?.lockedTurn.admission.selfReplyChain).toBe(first?.lockedTurn.admission.selfReplyChain);
+        expect(old.originUserDiscId).toBe("fixture-starter");
+      } finally {
+        channelLocks.delete(channel.id);
+      }
     });
 
     it("keeps the running chain when an earlier persona post triggers nobody", async () => {

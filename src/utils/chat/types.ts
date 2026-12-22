@@ -74,6 +74,7 @@ export interface SceneTurnSpeaker {
 }
 
 export interface SceneTurnMetadata {
+  selfReplyChain?: SelfReplyChainState;
   modelSelection?: GenerationModelSelection;
   commandId: string;
   sequence: SceneTurnSpeaker[];

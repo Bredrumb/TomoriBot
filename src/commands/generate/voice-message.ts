@@ -892,7 +892,7 @@ export async function execute(
   if (captionText) {
     setCachedVoiceTranscript(sentMessageId, captionText, "tts");
     if (mainPersona.config.voice_transcript_chat_mode) {
-      await postVoiceTranscriptCaption(target, captionText);
+      await postVoiceTranscriptCaption(target, captionText, interaction.user.id);
     } else {
       await recordMinimalNoticeRef(sentMessageId, { kind: "voice", spokenText: captionText });
     }

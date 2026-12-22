@@ -236,11 +236,9 @@ export async function evaluateChatAdmission(incoming: ChatIncoming): Promise<Cha
 
   if (isBotAuthor && !incoming.isManuallyTriggered) {
     if (isInteractionResponse) {
-      updateSelfReplyChainState(channel.id, false);
       return ignored("bot_interaction_response");
     }
     if (!isFromClientUser && !isWebhookMessage) {
-      updateSelfReplyChainState(channel.id, false);
       return ignored("other_bot_message");
     }
   }
@@ -262,7 +260,7 @@ export async function evaluateChatAdmission(incoming: ChatIncoming): Promise<Cha
   }
 
   const joinedChain =
-    isLikelySelfMessage && incoming.isPersonaJob && !incoming.borrowsTriggerMessage
+    isLikelySelfMessage && incoming.isPersonaJob && !incoming.borrowsTriggerMessage && !incoming.sceneTurn
       ? await joinSelfReplyChain(message)
       : undefined;
   if (!incoming.isManuallyTriggered && isLikelySelfMessage && !joinedChain) {
@@ -367,7 +365,6 @@ export async function evaluateChatAdmission(incoming: ChatIncoming): Promise<Cha
     referencedMessage,
   });
   if (botReplyBlockReason) {
-    updateSelfReplyChainState(channel.id, false);
     return ignored(botReplyBlockReason);
   }
 
@@ -425,7 +422,7 @@ export async function evaluateChatAdmission(incoming: ChatIncoming): Promise<Cha
     allPersonas: earlyAllPersonas,
     cooldownUserDiscId,
     referencedMessage,
-    selfReplyChain: joinedChain?.chain,
+    selfReplyChain: incoming.sceneTurn?.selfReplyChain ?? joinedChain?.chain,
   };
 }
 

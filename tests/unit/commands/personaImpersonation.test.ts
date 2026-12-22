@@ -7,7 +7,7 @@ import * as chat from "@/events/messageCreate/tomoriChat";
 import { PrivacyLevel } from "@/types/db/schema";
 import { evaluateChatAdmission, normalizeChatInvocation } from "@/utils/chat/admission";
 import { shouldBotReply } from "@/utils/chat/replyDecision";
-import { getSelfReplyChainState } from "@/utils/chat/selfReplyState";
+import { getSelfReplyChainState, joinSelfReplyChain } from "@/utils/chat/selfReplyState";
 import * as stateCache from "@/utils/cache/tomoriStateCache";
 import * as userCache from "@/utils/cache/userCache";
 import * as whitelistCache from "@/utils/cache/channelWhitelistCache";
@@ -28,7 +28,7 @@ const mockRestores: Array<() => void> = [];
 
 describe("persona impersonation cross-triggers", () => {
   for (const isAlter of [false, true]) {
-    for (const prior of ["fresh", "expired", "exhausted"] as const) {
+    for (const prior of ["fresh", "expired", "exhausted", "running"] as const) {
       it(`credits the ephemeral command invoker for ${isAlter ? "webhook" : "bot"} delivery with a ${prior} chain`, async () => {
         const main = createPersona({ persona_id: 1, persona_nickname: "Mirri", trigger_words: ["mirri"] });
         const alter = createPersona({
@@ -82,19 +82,18 @@ describe("persona impersonation cross-triggers", () => {
         const invoker = createUserRow({ user_disc_id: interaction.user.id });
         const chain = getSelfReplyChainState(channel.id);
         chain.originUserDiscId = prior === "fresh" ? null : "previous-user";
-        chain.triggerCount = prior === "exhausted" ? 11 : 0;
+        chain.triggerCount = prior === "exhausted" ? 11 : prior === "running" ? 2 : 0;
         if (prior === "expired") chain.updatedAt = 0;
-        const outcomes: string[] = [];
+        const echoes: Promise<string>[] = [];
         const admit = async (input: Parameters<typeof chat.tomoriChat>[0]) => {
           const admission = await evaluateChatAdmission(normalizeChatInvocation({ ...input, skipLock: true }));
           expect(admission.disposition).toBe("run");
           if (admission.disposition === "run") expect(admission.userDiscId).toBe(interaction.user.id);
           expect(shouldBotReply(message, main, personas, { referencedMessage: null })).toBe(true);
-          outcomes.push(admission.disposition);
           return admission.disposition;
         };
         const post = async () => {
-          await admit({ client, message, isFromQueue: false });
+          echoes.push(admit({ client, message, isFromQueue: false }));
           return message;
         };
         const spies = [
@@ -145,10 +144,14 @@ describe("persona impersonation cross-triggers", () => {
         await execute(client, interaction as unknown as ChatInputCommandInteraction, invoker, "en-US");
 
         expect(calls[0]).toMatchObject({ method: "deferReply", args: [{ flags: MessageFlags.Ephemeral }] });
-        expect(outcomes).toEqual(["run"]);
+        expect(await Promise.all(echoes)).toEqual(["run"]);
         expect(chat.tomoriChat).not.toHaveBeenCalled();
-        expect(getSelfReplyChainState(channel.id).originUserDiscId).toBe(interaction.user.id);
-        expect(getSelfReplyChainState(channel.id).triggerCount).toBe(0);
+        expect((await joinSelfReplyChain(message))?.chain.triggerCount).toBe(0);
+        if (prior === "running") {
+          const previous = { ...message, id: "fixture-pending-reply" } as Message;
+          expect((await joinSelfReplyChain(previous))?.chain).toBe(chain);
+          expect(chain).toMatchObject({ originUserDiscId: "previous-user", triggerCount: 2 });
+        }
       });
     }
   }

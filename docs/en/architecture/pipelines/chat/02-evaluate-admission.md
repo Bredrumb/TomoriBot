@@ -65,23 +65,25 @@ For opted-in users, admission creates a service-scoped expectation before checki
 
 A persona's webhook post is posted by the channel's shared managed webhook, so its author ID is never a person. An organic persona-to-persona reply is credited to the person who started the self-reply chain (`joinSelfReplyChain`); with no recorded originator, admission ignores the message as `persona_chain_without_origin`. A system turn (Natural Nudges, scheduled tasks) that anchors on any webhook post other than a Matrix relay is credited to the bot account instead, and `getTopUsers` leaves the bot off leaderboards. Neither path greets anyone with a reunion note.
 
-The originator pays for every reply in the chain, up to the cascade limit. The planner starts a chain with
-its own count when a turn begins, so a message that starts no turn can neither take a chain over nor
-refill its limit. A turn with a borrowed trigger records no originator. Admission also remembers the chain
-of each persona post. A post waiting for a busy channel, a second persona that it triggers, and an
-empty-response retry are all admitted again, possibly after another member's turn. The planner then
-resumes the post's own chain.
+The member who starts a conversation pays for its replies. Each trigger has its own cascade count.
+Ordinary chat, another bot's post and slash command responses leave both the payer and count alone.
+A turn that borrows a message for a system task records no payer.
 
-`/impersonate persona` starts a chain for the command invoker before posting,
-so a gateway echo can start a chain even after a restart or an idle period. The Discord message event
-processes the post once; trigger matching and the configured cascade limit still apply.
-The command's ephemeral acknowledgement does not affect attribution of the public persona post.
+Admission remembers which chain a persona post joined. Queue replay, another persona answering the
+same post and an empty-response retry all reuse that chain. When a turn finishes, its delivery
+receipts identify replies that Discord may report after another turn starts. A requested scene
+passes its own chain to each speaker because the latest channel message can belong to an exhausted
+conversation.
 
-Gemini Live reply captions, written replies to typed call messages, and `interact_with_channel` posts are
-sent outside a chat turn, so the channel's current chain can belong to another member. Each post carries its
-own chain for the member who spoke or typed (`selfReplyChain` in `PersonaPostContext`).
-`joinSelfReplyChain` matches the gateway echo to that chain by message ID, waiting for the send when the
-echo arrives first. The post can therefore trigger another persona even in a channel with no running chain.
+`/impersonate persona` posts and `/generate voice-message` captions start a separate chain for the
+invoker. Gemini Live captions, written replies to typed call messages and `interact_with_channel`
+posts use the member who spoke or typed. A cross-channel post can trigger replies only where the
+speaker has Trigger Access.
+
+`joinSelfReplyChain` matches these posts by Discord message ID. If the gateway event arrives first,
+admission waits for the send result. For one minute after an unconfirmed send, admission skips
+automatic replies to unmatched persona posts in that channel. A confirmed message ID still identifies
+its payer. A definite refusal leaves the conversation alone.
 
 ### Audio transcription
 
