@@ -13,6 +13,7 @@ import {
   resolveLiveCredential,
 } from "@/providers/google/geminiLive";
 import { enforceGlobalRateLimit } from "@/utils/chat/admissionGuards";
+import { createSelfReplyChain } from "@/utils/chat/selfReplyState";
 import { cooldownRepository } from "@/utils/db/repositories/CooldownRepository";
 import { statRepository } from "@/utils/db/repositories/StatRepository";
 import { createLocalTurnAnchor } from "@/utils/discord/turnAnchor";
@@ -504,10 +505,11 @@ export async function joinGeminiLiveRoom(
       });
     if (captioned && canPublish)
       caption(async (captionSignal) => {
+        const selfReplyChain = createSelfReplyChain(member.id);
         for (const content of chunkMessage(heard, "lines")) {
           if (!(await canPublish())) return;
           const sent = await sendPersonaPost(
-            { channel: room, persona: poster, abortSignal: captionSignal },
+            { channel: room, persona: poster, abortSignal: captionSignal, selfReplyChain },
             { content, allowedMentions: { parse: [] } },
           );
           if (sent.status !== "sent") return;

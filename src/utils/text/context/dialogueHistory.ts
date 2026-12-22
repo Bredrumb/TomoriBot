@@ -214,7 +214,7 @@ export async function appendDialogueHistoryContext(params: {
     }
     const completionText = await appendTextParts({ ...params, msg, role, parts, resolvedAuthorLabel });
     appendDocumentHintParts({ ...params, messageIdMap, msg, parts });
-    if (parts.length === 0 && mediaDescriptors.length === 0) continue;
+    if (parts.length === 0 && mediaDescriptors.length === 0 && !msg.mediaDetails) continue;
     params.contextItems.push({
       role,
       parts,

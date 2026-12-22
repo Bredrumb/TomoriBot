@@ -29,7 +29,7 @@ export async function resolveMediaForModel(
     const hasStickers = linkedStickerNames.length > 0 || mediaDescriptors.some((media) => media.stickerName);
     if (hasStickers) stickerReminder ??= await tools.expand(STICKER_REMINDER);
     const reminder = hasStickers ? stickerReminder : undefined;
-    if (!mediaDescriptors.length && !reminder) {
+    if (!mediaDescriptors.length && !reminder && !mediaDetails) {
       resolvedItems.push(original);
       continue;
     }

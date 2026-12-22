@@ -2,6 +2,7 @@ import { PermissionFlagsBits, type GuildTextBasedChannel, type Message } from "d
 import { ContextItemTag } from "@/types/misc/context";
 import { BaseTool, type ToolContext, type ToolParameterSchema, type ToolResult } from "@/types/tool/interfaces";
 import { stashEnhancedContextItem } from "@/utils/chat/pendingEnhancedContext";
+import { createSelfReplyChain } from "@/utils/chat/selfReplyState";
 import { getChannelPrivacyReason } from "@/utils/discord/channelPrivacy";
 import { getChannelReadPermissions, resolveChannelReadMembers } from "@/utils/discord/channelReadAccess";
 import { isSpokenChannelTarget, resolveChannelTarget } from "@/utils/discord/targetResolver";
@@ -176,6 +177,7 @@ export class InteractWithChannelTool extends BaseTool {
           persona: context.tomoriState,
           abortSignal: context.abortSignal,
           isExecutionCancelled: () => !canPost(),
+          selfReplyChain: createSelfReplyChain(invokingMember.id),
         },
         { content: message, allowedMentions: { parse: [] } },
       ).then((result) => result.status);

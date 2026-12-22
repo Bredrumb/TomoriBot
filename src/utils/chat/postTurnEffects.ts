@@ -27,11 +27,7 @@ import { channelLocks, queuePersonaJobsAtFront } from "@/utils/chat/channelQueue
 import { getMatchLimit } from "@/utils/chat/personaQueue";
 import { getTriggerFirstMatchIndexInContent } from "@/utils/chat/triggerProcessor";
 import { buildSpeakerGuardRetryDirective, mergeInjectedContextItems } from "@/utils/chat/contextAnnotations";
-import {
-  getSelfReplyChainState,
-  setLastRespondedPersona,
-  updateSelfReplyChainState,
-} from "@/utils/chat/selfReplyState";
+import { getSelfReplyChainState } from "@/utils/chat/selfReplyState";
 import { statRepository } from "@/utils/db/repositories";
 import { metricSampleRepository, type MetricFields } from "@/utils/db/repositories/MetricSampleRepository";
 import { charsToTokensText, estimateContextItemsTokens, sumTurnUsage } from "@/utils/text/tokenEstimate";
@@ -542,12 +538,14 @@ async function settleTextQuota(context: ChatTurnContext, result: GenerationTurnR
 }
 
 function updateSelfReplyBookkeeping(context: ChatTurnContext, result: GenerationTurnResult): void {
-  const incoming = context.turn.lockedTurn.admission.incoming;
+  const { incoming, selfReplyChain } = context.turn.lockedTurn.admission;
+  const chain = selfReplyChain ?? getSelfReplyChainState(context.channel.id);
   if (isDeliveredTurnResult(result) && incoming.naturalNudge && !incoming.isPersonaJob && !incoming.sceneTurn) {
-    updateSelfReplyChainState(context.channel.id, false).triggerCount = 1;
+    chain.triggerCount = 1;
   }
   if (result.personaResponses.length > 0 && context.currentPersona.persona_id) {
-    setLastRespondedPersona(context.channel.id, context.currentPersona.persona_id);
+    chain.lastRespondedPersonaId = context.currentPersona.persona_id;
+    chain.updatedAt = Date.now();
   }
 
   if (
@@ -557,11 +555,10 @@ function updateSelfReplyBookkeeping(context: ChatTurnContext, result: Generation
     !incoming.reminderRecipientID &&
     !incoming.reminderData?.self_reminder
   ) {
-    const triggerState = getSelfReplyChainState(context.channel.id);
-    triggerState.triggerCount += 1;
-    triggerState.updatedAt = Date.now();
+    chain.triggerCount += 1;
+    chain.updatedAt = Date.now();
     if (context.isSelfMessage) {
-      triggerState.lastWasSelf = true;
+      chain.lastWasSelf = true;
     }
   }
 }

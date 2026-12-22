@@ -64,7 +64,7 @@ Tool outputs for generated images (`buildGeneratedImageComponentsV2Payload` in `
 
 - **Mode lock:** Once a message is sent with `MessageFlags.IsComponentsV2`, Discord forbids mixing legacy `content` or `embeds` on subsequent edits. `interactionCore.ts` tracks V2 interaction replies in the `componentsV2Reply` `WeakSet` so legacy embed sinks automatically emit V2-safe notice containers instead of triggering 400 Bad Request errors.
 - **Webhook delivery:** Webhook executions in discord.js require `withComponents: true` when sending or editing Components V2 messages.
-- **Reverse discovery:** Re-reading images from message context (for vision analysis, image-to-image generation, or inpainting) cannot inspect top-level attachments alone because Components V2 images are referenced inside component trees. `collectImageUrlsFromMessage` in `src/utils/image/imageExtractor.ts` delegates to `appendComponentMediaFromMessage` in `src/utils/chat/contextMedia.ts` to extract media from `MediaGallery`, `Thumbnail`, and `File` components.
+- **Reverse discovery:** Re-reading images from message context (for vision analysis, image-to-image generation, or inpainting) cannot inspect top-level attachments alone because Discord leaves a file out of `attachments` when an embed or component references it. `collectImageUrlsFromMessage` in `src/utils/image/imageExtractor.ts` delegates to `appendComponentMediaFromMessage` in `src/utils/chat/contextMedia.ts` to extract media from `MediaGallery`, `Thumbnail`, and `File` components.
 
 ## Source pointers
 

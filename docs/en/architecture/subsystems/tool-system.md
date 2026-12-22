@@ -112,9 +112,11 @@ NovelAI inpainting reports the inpainting variant.
 
 History adds the caption, source and prompt to the `[System: ...]` note that introduces the image or
 video in a user turn. It uses the stored source only when the caption lacks a source line in any
-authored locale. The persona's own turn and completion text contain none of these, because a model
-that repeats the wording of its past turns would post the prompt in chat. Danbooru gallery captions
-follow the same rule.
+authored locale. These details stay out of the persona's own turn and completion text, because a
+model that repeats the wording of its past turns would post the prompt in chat. Danbooru gallery
+captions follow the same rule. The one exception is a plain attachment fallback whose stored record
+has expired or could not be read: its visible source line stays in the persona's turn and completion
+text.
 
 Execution dispatch enforces the following rules:
 

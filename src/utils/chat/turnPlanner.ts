@@ -65,10 +65,10 @@ import {
   isSelfTriggerMessage,
 } from "@/utils/chat/triggerProcessor";
 import {
-  getLastRespondedPersonaId,
   getSelfReplyChainState,
-  setSelfReplyChainOriginUser,
-  updateSelfReplyChainState,
+  resumeSelfReplyChain,
+  type SelfReplyChainState,
+  startSelfReplyChain,
 } from "@/utils/chat/selfReplyState";
 import type { TextQuotaTriggerState } from "@/utils/chat/textQuotaState";
 import {
@@ -240,6 +240,7 @@ export async function planChatTurns(lockedTurn: LockedChatTurn): Promise<ChatTur
     }
   }
 
+  const chain = admission.selfReplyChain ?? getSelfReplyChainState(channel.id);
   if (
     !incoming.isManuallyTriggered &&
     !shouldBotReply(message, tomoriState, allPersonas, {
@@ -262,7 +263,7 @@ export async function planChatTurns(lockedTurn: LockedChatTurn): Promise<ChatTur
     directTrigger,
     isSelfMessage,
     matchLimit: getMatchLimit(tomoriState),
-    channelId: channel.id,
+    chain,
     effectiveChannelId: channelIds.effectiveChannelId,
     allowedPersonaIds: accessState.allowedPersonaIds,
     personalAutoTriggerPersonaId: accessState.personalSpotlightStatus?.autoTriggerPersonaId ?? null,
@@ -355,13 +356,17 @@ export async function planChatTurns(lockedTurn: LockedChatTurn): Promise<ChatTur
       personasToRespond,
       guardSource,
       shouldSurfaceUserErrors,
+      chain,
     ))
   ) {
     await releaseTextQuotaForTrigger(refusalNoticeKey);
     return { lockedTurn, turns: [] };
   }
-  if (incoming.restartsPersonaChain) updateSelfReplyChainState(channel.id, false);
-  setSelfReplyChainOriginUser(channel.id, incoming.borrowsTriggerMessage ? null : userDiscId);
+  const chainOwner = incoming.borrowsTriggerMessage ? null : userDiscId;
+  admission.selfReplyChain =
+    incoming.isPersonaJob && !incoming.restartsPersonaChain
+      ? resumeSelfReplyChain(channel.id, chain, chainOwner)
+      : startSelfReplyChain(channel.id, chainOwner);
 
   const triggeredPersonaIds =
     incoming.triggeredPersonaIds ??
@@ -908,7 +913,7 @@ function selectPersonasForTurn(args: {
   directTrigger: Awaited<ReturnType<typeof validateDirectChatTrigger>>;
   isSelfMessage: boolean;
   matchLimit: number;
-  channelId: string;
+  chain: SelfReplyChainState;
   effectiveChannelId: string;
   allowedPersonaIds: Set<number> | null;
   personalAutoTriggerPersonaId: number | null;
@@ -1009,7 +1014,7 @@ function selectPersonasForTurn(args: {
   );
 
   if (args.isSelfMessage) {
-    const lastRespondedId = getLastRespondedPersonaId(args.channelId);
+    const lastRespondedId = args.chain.lastRespondedPersonaId;
     if (lastRespondedId !== null) {
       personasToRespond = personasToRespond.filter((persona) => persona.persona_id !== lastRespondedId);
     }
@@ -1037,6 +1042,7 @@ async function enforceTurnGuards(
   personasToRespond: TomoriState[],
   textCredentialSource: TextCredentialSource,
   shouldSurfaceUserErrors: boolean,
+  chain: SelfReplyChainState,
 ): Promise<boolean> {
   const admission = lockedTurn.admission;
   const incoming = admission.incoming;
@@ -1089,14 +1095,13 @@ async function enforceTurnGuards(
     MAX_CASCADE_LIMIT,
     incoming.naturalNudge && !incoming.sceneTurn ? NUDGE_MENTION_CASCADE_LIMIT : MAX_CASCADE_LIMIT,
   );
-  const triggerState = getSelfReplyChainState(channel.id);
   if (
     (isSelfMessage || (incoming.isPersonaJob && !incoming.sceneTurn)) &&
     !incoming.restartsPersonaChain &&
     !incoming.reminderRecipientID &&
     !incoming.reminderData?.self_reminder
   ) {
-    if (triggerState.triggerCount >= cascadeLimit + 1) {
+    if (chain.triggerCount >= cascadeLimit + 1) {
       log.info(`Cascade trigger limit reached for message ${message.id} in channel ${channel.id}.`);
       return false;
     }

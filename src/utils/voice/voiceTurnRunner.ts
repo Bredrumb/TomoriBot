@@ -17,6 +17,7 @@ import {
   takeTextQuotaRefusalReason,
   textQuotaTriggerStates,
 } from "@/utils/chat/textQuotaState";
+import { createSelfReplyChain } from "@/utils/chat/selfReplyState";
 import type { GenerationTurnResult } from "@/utils/chat/types";
 import { createLocalTurnAnchor } from "@/utils/discord/turnAnchor";
 import { collectPersonaNameAliases } from "@/utils/discord/stream/textConfig";
@@ -2719,6 +2720,7 @@ async function processVoiceReply(
             persona: mainPersona,
             abortSignal: signal,
             isExecutionCancelled: () => !isCurrentSpeaker() || !canShareLookupReply(),
+            selfReplyChain: createSelfReplyChain(turn.userId),
           },
           {
             content: spokenCaptionText(playback.heardText).replace(/\s+/g, " ").trim(),

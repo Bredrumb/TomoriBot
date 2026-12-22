@@ -32,6 +32,7 @@ import {
   sendPersonaPost,
   type PersonaPostContext,
 } from "@/utils/discord/webhook/personaPost";
+import { createSelfReplyChain, joinSelfReplyChain, startSelfReplyChain } from "@/utils/chat/selfReplyState";
 import * as lifecycle from "@/utils/discord/webhook/lifecycle";
 import { GENERIC_WEBHOOK_AVATAR_URL } from "@/utils/discord/webhook/identity";
 import { classifyDiscordDeliveryFailure } from "@/utils/discord/webhook/deliveryOutcome";
@@ -255,6 +256,26 @@ describe("committed persona appearance", () => {
       expect(getPersonaAppearance(CHANNEL, 7)).toBeUndefined();
       expect(getChannelLastDelivery(CHANNEL)).toBeNull();
     }
+  });
+
+  it("matches a post to its persona chain when the gateway echoes it before the send resolves", async () => {
+    const f = fixture();
+    const echo = (id: string) => ({ id, channel: { id: CHANNEL } }) as unknown as Message;
+    const sent = Promise.withResolvers<Message>();
+    f.channel.send.mockReturnValue(sent.promise);
+    const running = startSelfReplyChain(CHANNEL, "fixture-starter");
+    const chain = createSelfReplyChain("fixture-speaker");
+    const outcome = sendPersonaPost({ ...f.context, selfReplyChain: chain }, { content: "hello" });
+    const joins = Promise.all([joinSelfReplyChain(echo("fixture-post")), joinSelfReplyChain(echo("fixture-other"))]);
+    startSelfReplyChain(CHANNEL, "fixture-rival");
+    running.originUserDiscId = null;
+    sent.resolve({ id: "fixture-post", channelId: CHANNEL, author: f.channel.client.user } as unknown as Message);
+    expect((await outcome).status).toBe("sent");
+    const [own, other] = await joins;
+    expect(own).toEqual({ chain, originUserDiscId: "fixture-speaker" });
+    expect(own?.chain).toBe(chain);
+    expect(other?.chain).toBe(running);
+    expect(other?.originUserDiscId).toBe("fixture-starter");
   });
 
   it("checks cancellation after asynchronous resolution immediately before POST", async () => {

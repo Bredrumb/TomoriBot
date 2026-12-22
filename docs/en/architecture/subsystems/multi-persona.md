@@ -78,10 +78,10 @@ When an incoming message triggers multiple personas:
 To prevent uncontrolled cascades, `server_chat_configs.cascade_limit` (default 3) and `match_limit` (default 3) constrain activations:
 
 - **First trigger free**: The initial persona activation in a trigger session does not consume the cascade budget.
-- **Shared counter**: All subsequent automatic triggers in the session (multi-persona co-matches or persona-to-persona chain mentions) increment a channel-scoped counter.
+- **Shared counter**: All subsequent automatic triggers in the session (multi-persona co-matches or persona-to-persona chain mentions) increment the session's counter. Each persona post stays with the session that produced it, so sessions that overlap in one channel keep separate counters.
 - **Member requests**: A turn a member asks for through a command or reply control (`restartsPersonaChain`) skips the cascade check, even when it replays a persona's message or waits in a busy channel's queue. When it runs, it restarts the session as the member's own message would, and its delivered reply counts as the first trigger.
 - **Other manual turns**: Other manual turns (`isManuallyTriggered = true`) that are not persona jobs do not increment the counter and still obey the cascade check.
-- **Session reset**: The counter resets when a real user sends a message, when `/impersonate persona` posts, or after 30 minutes of inactivity (`SELF_REPLY_CHAIN_TTL_MS`).
+- **New sessions**: A session starts with a fresh counter when a turn starts that is not a persona job, when `/impersonate persona` or a voice call posts a persona message outside a turn, or after 30 minutes of inactivity (`SELF_REPLY_CHAIN_TTL_MS`). A message that starts no turn leaves the running session's counter alone.
 - **Streaming interrupts**: If an incoming message carries an explicit trigger for a different persona while a stream is active, it bypasses follow-up mode and queues as a separate turn.
 
 ## Context isolation and participant profiles

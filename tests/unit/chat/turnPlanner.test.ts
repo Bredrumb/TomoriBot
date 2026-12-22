@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, mock, spyOn } from "bun:test";
-import type { Client, Message } from "discord.js";
+import { ChannelType, type Client, type Message } from "discord.js";
 import { PrivacyLevel, savedProviderConfigSchema, userSavedProviderConfigSchema } from "@/types/db/schema";
 import { DatabaseUnavailableError } from "@/types/errors";
 import * as credentials from "@/utils/provider/credentialResolver";
 import * as embeds from "@/utils/discord/embedHelper";
 import * as guards from "@/utils/chat/admissionGuards";
+import * as blockCache from "@/utils/cache/personaUserBlockCache";
+import * as stateCache from "@/utils/cache/tomoriStateCache";
 import * as userCache from "@/utils/cache/userCache";
 import * as triggers from "@/utils/chat/triggerProcessor";
 import * as replyDecision from "@/utils/chat/replyDecision";
@@ -12,11 +14,18 @@ import * as nudgeCache from "@/modules/natural-nudges/runtime/configCache";
 import { naturalNudgeRepository } from "@/modules/natural-nudges/db/repositories";
 import { defaultServerNaturalNudgeConfig } from "@/modules/natural-nudges/db/types";
 import * as textModels from "@/utils/provider/textModelSelection";
+import { serverRepository } from "@/utils/db/repositories/ServerRepository";
 import { userNamingRepository } from "@/utils/db/repositories/UserNamingRepository";
-import { normalizeChatInvocation } from "@/utils/chat/admission";
-import type { LockedChatTurn } from "@/utils/chat/types";
+import { evaluateChatAdmission, normalizeChatInvocation } from "@/utils/chat/admission";
+import type { ChatTurn, LockedChatTurn, TomoriChatInput } from "@/utils/chat/types";
 import { claimCredentialRefusalNotice, cleanupTextQuotaTriggerStates } from "@/utils/chat/textQuotaState";
-import { getSelfReplyChainState } from "@/utils/chat/selfReplyState";
+import {
+  createSelfReplyChain,
+  getSelfReplyChainState,
+  startSelfReplyChain,
+  trackChainedPost,
+  updateSelfReplyChainState,
+} from "@/utils/chat/selfReplyState";
 import { createPersona, createUserRow } from "../../helpers/fixtures";
 import { createScopedModuleMocker, stubLogMembers } from "../../helpers/mockSurface";
 
@@ -346,35 +355,195 @@ describe("per-persona planning", () => {
         resolutions.push(resolved("server"));
         expect((await planChatTurns(turn)).turns).toHaveLength(restartsPersonaChain ? 1 : 0);
       }
-      expect(chain).toMatchObject({ triggerCount: 0, originUserDiscId: user.user_disc_id });
+      expect(getSelfReplyChainState("fixture-channel")).toMatchObject({
+        triggerCount: 0,
+        originUserDiscId: user.user_disc_id,
+      });
     } finally {
-      chain.triggerCount = 0;
-      chain.originUserDiscId = null;
+      startSelfReplyChain("fixture-channel", null);
     }
   });
 
   it.each([
-    ["goes to the member whose message starts a turn", {}, true, user.user_disc_id],
+    ["starts over for the member whose message starts a turn", {}, true, user.user_disc_id, 0],
     [
-      "goes to nobody when a turn borrows its trigger",
+      "starts over for nobody when a turn borrows its trigger",
       { borrowsTriggerMessage: true, isManuallyTriggered: true, selectedPersonaId: 2, textQuotaSource: "system" },
       true,
       null,
+      0,
     ],
-    ["stays with its starter when a message starts no turn", {}, false, "fixture-earlier-origin"],
-  ])("persona chain ownership %s", async (_case, input, startsTurn, owner) => {
+    [
+      "continues when a second persona answers the same message",
+      { isManuallyTriggered: true, isPersonaJob: true, selectedPersonaId: 2 },
+      true,
+      user.user_disc_id,
+      2,
+    ],
+    ["is untouched when a message starts no turn", {}, false, "fixture-earlier-origin", 2],
+  ])("persona chain %s", async (_case, input, startsTurn, originUserDiscId, triggerCount) => {
     const turn = lockedTurn();
     Object.assign(turn.admission.incoming, input);
     restores.push(spyOn(replyDecision, "shouldBotReply").mockReturnValue(startsTurn));
-    const chain = getSelfReplyChainState(turn.channelId);
-    chain.originUserDiscId = "fixture-earlier-origin";
+    startSelfReplyChain(turn.channelId, "fixture-earlier-origin").triggerCount = 2;
     try {
       resolutions.push(resolved("server"), resolved("server"));
       expect((await planChatTurns(turn)).turns.length > 0).toBe(startsTurn);
-      expect(chain).toMatchObject({ originUserDiscId: owner });
+      expect(getSelfReplyChainState(turn.channelId)).toMatchObject({ originUserDiscId, triggerCount });
     } finally {
-      chain.originUserDiscId = null;
+      startSelfReplyChain(turn.channelId, null);
     }
+  });
+
+  describe("persona chain in a shared channel", () => {
+    const client = { user: { id: "fixture-bot" } } as Client;
+    const channel = { id: "fixture-chain-channel", type: ChannelType.PublicThread, isThread: () => false };
+    const chainPersonas = ["Mirri", "Juno"].map((persona_nickname, index) =>
+      createPersona({
+        ...personas[index],
+        persona_nickname,
+        trigger_words: [persona_nickname.toLowerCase()],
+        config: { cascade_limit: 3 },
+      }),
+    );
+    const say = (username: string, content: string, fields: object = {}) =>
+      ({
+        id: `fixture-chain-${sequence++}`,
+        channelId: channel.id,
+        channel,
+        client,
+        guildId: "fixture-guild",
+        guild: { id: "fixture-guild", members: { me: null, fetch: async () => null } },
+        author: { id: `fixture-${username}`, username, bot: false },
+        webhookId: null,
+        content,
+        embeds: [],
+        attachments: new Map(),
+        mentions: { users: new Map() },
+        reference: null,
+        ...fields,
+      }) as unknown as Message;
+    const sayAs = (persona: string, content: string) =>
+      say(persona, content, {
+        author: { id: "managed-hook", username: persona, bot: true },
+        webhookId: "managed-hook",
+      });
+    const sayInCall = (content: string) => {
+      const post = sayAs("Mirri", content);
+      trackChainedPost(channel.id, createSelfReplyChain("fixture-speaker"), Promise.resolve(post.id));
+      return post;
+    };
+    const admit = (message: Message, input: Partial<TomoriChatInput> = {}) =>
+      evaluateChatAdmission(normalizeChatInvocation({ client, message, isFromQueue: false, skipLock: true, ...input }));
+    async function plan(message: Message, input: Partial<TomoriChatInput> = {}): Promise<ChatTurn | undefined> {
+      const admission = await admit(message, input);
+      if (admission.disposition !== "run") throw new Error(`Expected a turn, got ${admission.reason}`);
+      resolutions.push(resolved("server"));
+      const locked = { admission, channelId: channel.id, lockedAt: Date.now(), queueDepth: 0, skipLock: true };
+      return (await planChatTurns(locked)).turns[0];
+    }
+    function deliver(turn: ChatTurn | undefined): void {
+      const chain = turn?.lockedTurn.admission.selfReplyChain;
+      if (!turn || !chain) throw new Error("Expected a planned turn with a chain");
+      chain.triggerCount += 1;
+      chain.lastRespondedPersonaId = turn.persona.persona_id ?? null;
+    }
+    beforeEach(() => {
+      restores.push(
+        spyOn(serverRepository, "loadManagedWebhookByChannelAndWebhookId").mockImplementation(
+          async (channel_disc_id, webhook_disc_id) => ({
+            managed_webhook_id: 1,
+            guild_disc_id: "fixture-guild",
+            channel_disc_id,
+            webhook_disc_id,
+            kind: "shared_channel",
+            avatar_fingerprint: null,
+            discord_avatar_hash: null,
+            webhook_token: Buffer.from("fixture"),
+            key_version: 1,
+          }),
+        ),
+        spyOn(stateCache, "getCachedAllPersonas").mockResolvedValue(chainPersonas),
+        spyOn(blockCache, "getCachedActiveBlocksForUser").mockResolvedValue([]),
+        spyOn(guards, "validateDirectChatTrigger").mockResolvedValue({
+          shouldContinue: true,
+          isReplyToBot: false,
+          replyPersona: null,
+          isBotMentioned: false,
+          isDirectUserIntent: true,
+          isUserImpersonation: false,
+        }),
+      );
+      spyOn(triggers, "determineMatchingPersonas").mockRestore();
+      spyOn(replyDecision, "shouldBotReply").mockRestore();
+    });
+
+    it.each<[string, () => Promise<unknown>]>([
+      ["nobody else posts", async () => undefined],
+      ["a member chats", () => admit(say("chatter", "nice weather"))],
+      ["another bot posts", () => admit(say("music", "Now playing", { author: { id: "fixture-music", bot: true } }))],
+      [
+        "a command replies",
+        () =>
+          admit(
+            say("bot", "Pong", { author: { id: "fixture-bot", bot: true }, interaction: { id: "fixture-command" } }),
+          ),
+      ],
+      ["another member starts a chain", async () => deliver(await plan(say("rival", "hi Mirri")))],
+      ["a call reply lands", () => plan(sayInCall("nice weather"))],
+      ["a call reply starts a chain", async () => deliver(await plan(sayInCall("hi Juno")))],
+      [
+        "another member's chain runs out",
+        async () => {
+          startSelfReplyChain(channel.id, "fixture-rival").triggerCount = 4;
+        },
+      ],
+      [
+        "a random trigger fires",
+        () =>
+          plan(say("chatter", "nice weather"), {
+            isManuallyTriggered: true,
+            borrowsTriggerMessage: true,
+            selectedPersonaId: 1,
+            textQuotaSource: "system",
+          }),
+      ],
+    ])("stops at its own limit and keeps its payer when %s during every reply", async (_case, interrupt) => {
+      const payers: string[] = [];
+      let turn = await plan(say("starter", "hi Mirri"));
+      while (turn && payers.length < 10) {
+        payers.push(turn.userDiscId);
+        const speaker = turn.persona.persona_nickname;
+        const reply = sayAs(speaker, speaker === "Mirri" ? "well, Juno?" : "well, Mirri?");
+        await admit(reply);
+        await interrupt();
+        deliver(turn);
+        turn = await plan(reply, { isFromQueue: true });
+      }
+      expect(payers).toEqual(Array(4).fill("fixture-starter"));
+    });
+
+    it("keeps the running chain when an earlier persona post triggers nobody", async () => {
+      await plan(say("starter", "hi Mirri"));
+      const reply = sayAs("Mirri", "nice weather");
+      await admit(reply);
+      const running = (await plan(say("rival", "hi Juno")))?.lockedTurn.admission.selfReplyChain;
+      expect(await plan(reply)).toBeUndefined();
+      expect(running).toBe(getSelfReplyChainState(channel.id));
+    });
+
+    it.each([
+      ["no chain is running", null],
+      ["another member's chain ran out", "fixture-starter"],
+    ])("answers a call reply for its speaker when %s", async (_case, owner) => {
+      startSelfReplyChain(channel.id, owner).triggerCount = 4;
+      const turn = await plan(sayInCall("hi Juno"));
+      expect(turn?.userDiscId).toBe("fixture-speaker");
+      expect(turn?.lockedTurn.admission.selfReplyChain).toMatchObject({
+        triggerCount: 0,
+        originUserDiscId: "fixture-speaker",
+      });
+    });
   });
 
   it("preserves the scene cascade budget when a nudge scene borrows a persona message", async () => {
@@ -426,6 +595,7 @@ describe("per-persona planning", () => {
       expect(nudgeCache.recordNaturalNudgeDirectChat).not.toHaveBeenCalled();
 
       chain.triggerCount = 4;
+      updateSelfReplyChainState(turn.channelId, false);
       resolutions.push(resolved("server"));
       expect((await planChatTurns(turn)).turns).toHaveLength(0);
     } finally {

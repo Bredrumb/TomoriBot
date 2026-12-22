@@ -12,7 +12,7 @@ import {
 import { isSelfTriggerMessage, isMatrixRelayMessage } from "@/utils/chat/triggerProcessor";
 import { serverRepository } from "@/utils/db/repositories/ServerRepository";
 import { evaluateChatAdmission, normalizeChatInvocation } from "@/utils/chat/admission";
-import { getSelfReplyChainState, setSelfReplyChainOriginUser } from "@/utils/chat/selfReplyState";
+import { getSelfReplyChainState, startSelfReplyChain } from "@/utils/chat/selfReplyState";
 import { createPersona, createUserRow } from "../../helpers/fixtures";
 import * as stateCache from "@/utils/cache/tomoriStateCache";
 import * as userCache from "@/utils/cache/userCache";
@@ -132,8 +132,7 @@ describe("verified managed webhook identity", () => {
 
   it("does not assign persona jobs, propagate origin users, or reset cascade counters for foreign webhooks", async () => {
     const message = webhookMessage("Mirri", "foreign-hook");
-    setSelfReplyChainOriginUser(message.channelId, "fixture-origin");
-    getSelfReplyChainState(message.channelId).triggerCount = 2;
+    startSelfReplyChain(message.channelId, "fixture-origin").triggerCount = 2;
     const incoming = normalizeChatInvocation({ client: message.client, message, isFromQueue: false });
     const admission = await evaluateChatAdmission(incoming);
     expect(admission.disposition).toBe("ignore");
@@ -149,8 +148,7 @@ describe("verified managed webhook identity", () => {
     const read = spyOn(stateCache, "getCachedAllPersonas").mockResolvedValue(personas);
     const privacy = spyOn(userCache, "getCachedPrivacyLevel").mockResolvedValue(PrivacyLevel.MINIMAL);
     const blacklist = spyOn(userCache, "getCachedBlacklistStatus").mockResolvedValue(false);
-    setSelfReplyChainOriginUser(message.channelId, "fixture-origin");
-    getSelfReplyChainState(message.channelId).triggerCount = 2;
+    startSelfReplyChain(message.channelId, "fixture-origin").triggerCount = 2;
     try {
       const incoming = normalizeChatInvocation({ client: message.client, message, skipLock: true, isFromQueue: false });
       const admission = await evaluateChatAdmission(incoming);
@@ -197,11 +195,11 @@ describe("verified managed webhook identity", () => {
       return admission.disposition === "run" ? admission.userDiscId : admission.reason;
     };
     const personaJob = { isManuallyTriggered: true, isPersonaJob: true };
-    setSelfReplyChainOriginUser(channel.id, "fixture-origin");
+    startSelfReplyChain(channel.id, "fixture-origin");
     try {
       expect((await admit(chatter)).disposition).toBe("ignore");
       expect(await creditedUser()).toBe("fixture-origin");
-      setSelfReplyChainOriginUser(channel.id, "fixture-bystander");
+      startSelfReplyChain(channel.id, "fixture-bystander");
       expect({
         busyChannelReplay: await creditedUser({ isFromQueue: true }),
         secondPersona: await creditedUser({ isFromQueue: true, ...personaJob }),

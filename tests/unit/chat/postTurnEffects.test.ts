@@ -24,7 +24,7 @@ import {
   getOrCreateChannelLockEntry,
   interruptNudgeScene,
 } from "@/utils/chat/channelQueue";
-import { getSelfReplyChainState } from "@/utils/chat/selfReplyState";
+import { getSelfReplyChainState, startSelfReplyChain } from "@/utils/chat/selfReplyState";
 import { statRepository } from "@/utils/db/repositories";
 import * as shortTermMemory from "@/utils/cache/shortTermMemoryCache";
 import * as stmSummarizer from "@/utils/memory/stmSummarizer";
@@ -689,6 +689,24 @@ describe("persona chain bookkeeping", () => {
         chain.triggerCount = 0;
       }
     }
+  });
+
+  it("counts a reply on its own chain when another chain starts in the channel meanwhile", async () => {
+    restores.push(
+      spyOn(statRepository, "recordStat").mockImplementation(() => {}),
+      spyOn(shortTermMemory, "storeShortTermMemory").mockResolvedValue(undefined),
+    );
+    const { context } = makeContext({ shouldSurfaceUserErrors: true });
+    const chain = startSelfReplyChain(context.channel.id, "fixture-starter");
+    context.turn.lockedTurn.admission.selfReplyChain = chain;
+    const other = startSelfReplyChain(context.channel.id, "fixture-impersonator");
+    await runPostTurnEffects(context, {
+      status: "completed",
+      streamResults: [{ status: "completed", accumulatedText: "Hello" }],
+      personaResponses: [{ personaName: context.currentPersona.persona_nickname, text: "Hello" }],
+    });
+    expect(chain).toMatchObject({ triggerCount: 1, lastRespondedPersonaId: context.currentPersona.persona_id });
+    expect(other).toMatchObject({ triggerCount: 0, lastRespondedPersonaId: null });
   });
 });
 

@@ -214,6 +214,7 @@ test("reads and posts once to the decorated text channel when a voice channel ma
   const args = { mode: "send", channel: "general", message: "Hi @everyone" };
   expect(await tool.execute(args, f.context)).toMatchObject({ success: true, data: { status: "sent" } });
   expect(send.mock.calls[0]?.[0].channel).toBe(channel);
+  expect(send.mock.calls[0]?.[0].selfReplyChain?.originUserDiscId).toBe(speaker.id);
   expect(send.mock.calls[0]?.[1]).toMatchObject({ content: args.message, allowedMentions: { parse: [] } });
   expect(await tool.execute(args, f.context)).toMatchObject({ success: false });
   expect(send).toHaveBeenCalledTimes(1);

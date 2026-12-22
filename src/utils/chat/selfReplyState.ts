@@ -1,5 +1,9 @@
+import type { Message } from "discord.js";
+
 const SELF_REPLY_CHAIN_TTL_MS = 30 * 60 * 1000;
-interface SelfReplyChainState {
+const POST_ECHO_WINDOW_MS = 60_000;
+
+export interface SelfReplyChainState {
   triggerCount: number;
   lastWasSelf: boolean;
   updatedAt: number;
@@ -7,31 +11,93 @@ interface SelfReplyChainState {
   originUserDiscId: string | null;
 }
 
+interface JoinedSelfReplyChain {
+  chain: SelfReplyChainState;
+  originUserDiscId: string;
+}
+
+interface ChainedPost {
+  chain: SelfReplyChainState;
+  messageId: Promise<string | undefined>;
+  expiresAt: number;
+}
+
 const selfReplyChainStates = new Map<string, SelfReplyChainState>();
+// A queued or retried persona post is admitted again, possibly after another chain took over the channel.
+const joinedSelfReplyChains = new WeakMap<Message, JoinedSelfReplyChain>();
+const chainedPosts = new Map<string, ChainedPost[]>();
+
 export function getSelfReplyChainState(channelId: string): SelfReplyChainState {
-  const now = Date.now();
   const existing = selfReplyChainStates.get(channelId);
 
-  if (existing && now - existing.updatedAt < SELF_REPLY_CHAIN_TTL_MS) {
+  if (existing && Date.now() - existing.updatedAt < SELF_REPLY_CHAIN_TTL_MS) {
     return existing;
   }
 
-  const fresh: SelfReplyChainState = {
-    triggerCount: 0,
-    lastWasSelf: false,
-    updatedAt: now,
-    lastRespondedPersonaId: null,
-    originUserDiscId: null,
-  };
-  selfReplyChainStates.set(channelId, fresh);
-  return fresh;
+  return startSelfReplyChain(channelId, null);
 }
 
-export function resetSelfReplyChainBudget(channelId: string): void {
-  const state = getSelfReplyChainState(channelId);
-  state.triggerCount = 0;
-  state.lastWasSelf = false;
-  state.lastRespondedPersonaId = null;
+export function createSelfReplyChain(originUserDiscId: string | null): SelfReplyChainState {
+  return {
+    triggerCount: 0,
+    lastWasSelf: false,
+    updatedAt: Date.now(),
+    lastRespondedPersonaId: null,
+    originUserDiscId,
+  };
+}
+
+export function startSelfReplyChain(channelId: string, originUserDiscId: string | null): SelfReplyChainState {
+  const chain = createSelfReplyChain(originUserDiscId);
+  selfReplyChainStates.set(channelId, chain);
+  return chain;
+}
+
+export function trackChainedPost(
+  channelId: string,
+  chain: SelfReplyChainState,
+  messageId: Promise<string | undefined>,
+): void {
+  const now = Date.now();
+  const recent = chainedPosts.get(channelId)?.filter((post) => post.expiresAt > now) ?? [];
+  chainedPosts.set(channelId, [...recent, { chain, messageId, expiresAt: now + POST_ECHO_WINDOW_MS }]);
+}
+
+async function findPostedChain(message: Message): Promise<SelfReplyChainState | undefined> {
+  // The gateway can echo a post before its send resolves with the message ID.
+  for (const post of chainedPosts.get(message.channel.id) ?? []) {
+    if ((await post.messageId) === message.id) return post.chain;
+  }
+  return undefined;
+}
+
+export async function joinSelfReplyChain(message: Message): Promise<JoinedSelfReplyChain | undefined> {
+  const joined = joinedSelfReplyChains.get(message);
+  if (joined) return joined;
+
+  const current = getSelfReplyChainState(message.channel.id);
+  const currentOrigin = current.originUserDiscId;
+  const posted = await findPostedChain(message);
+  const originUserDiscId = posted ? posted.originUserDiscId : currentOrigin;
+  if (!originUserDiscId) return undefined;
+  const joining = { chain: posted ?? current, originUserDiscId };
+  joinedSelfReplyChains.set(message, joining);
+  return joining;
+}
+
+export function getMessageSelfReplyChain(message: Message): SelfReplyChainState {
+  return joinedSelfReplyChains.get(message)?.chain ?? getSelfReplyChainState(message.channel.id);
+}
+
+export function resumeSelfReplyChain(
+  channelId: string,
+  chain: SelfReplyChainState,
+  originUserDiscId: string | null,
+): SelfReplyChainState {
+  chain.originUserDiscId = originUserDiscId;
+  chain.updatedAt = Date.now();
+  selfReplyChainStates.set(channelId, chain);
+  return chain;
 }
 
 export function updateSelfReplyChainState(channelId: string, isSelfMessage: boolean): SelfReplyChainState {
@@ -39,7 +105,6 @@ export function updateSelfReplyChainState(channelId: string, isSelfMessage: bool
   state.updatedAt = Date.now();
 
   if (!isSelfMessage) {
-    resetSelfReplyChainBudget(channelId);
     state.originUserDiscId = null;
     return state;
   }
@@ -49,26 +114,4 @@ export function updateSelfReplyChainState(channelId: string, isSelfMessage: bool
   }
 
   return state;
-}
-
-export function setLastRespondedPersona(channelId: string, personaId: number): void {
-  const state = getSelfReplyChainState(channelId);
-  state.lastRespondedPersonaId = personaId;
-  state.updatedAt = Date.now();
-}
-
-export function getLastRespondedPersonaId(channelId: string): number | null {
-  const state = getSelfReplyChainState(channelId);
-  return state.lastRespondedPersonaId;
-}
-
-export function setSelfReplyChainOriginUser(channelId: string, userDiscId: string | null): void {
-  const state = getSelfReplyChainState(channelId);
-  state.originUserDiscId = userDiscId;
-  state.updatedAt = Date.now();
-}
-
-export function getSelfReplyChainOriginUser(channelId: string): string | null {
-  const state = getSelfReplyChainState(channelId);
-  return state.originUserDiscId;
 }
