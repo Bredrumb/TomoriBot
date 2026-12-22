@@ -11,10 +11,12 @@ import { log } from "@/utils/misc/logger";
 import { isSelfTriggerMessage } from "@/utils/chat/triggerProcessor";
 import type {
   ChatGenerationResultHandler,
+  ChatIncoming,
   ChatReminderData,
   LockedChatTurn,
   ManualTriggerInvoker,
   NaturalNudgeTurn,
+  NonRunnableChatAdmission,
   QueuedMessageDiscardHandler,
   QueuedMessageDiscardReason,
   RunnableChatAdmission,
@@ -80,6 +82,7 @@ export type QueuedMessage = {
   naturalNudge?: NaturalNudgeTurn;
   conditioningInteraction?: TomoriChatInput["conditioningInteraction"];
   nudgeSceneCatcherPersonaId?: number;
+  autochatCounterSnapshot?: ChatIncoming["autochatCounterSnapshot"];
   reminderRecipientID?: string;
   reminderData?: ChatReminderData;
   onGenerationResult?: ChatGenerationResultHandler;
@@ -139,13 +142,30 @@ export function hasPendingChannelWork(entry: ChannelLockEntry): boolean {
   return entry.isLocked || entry.messageQueue.length > 0 || Boolean(entry.pendingHistoryReplay);
 }
 
+export function checkChannelLockForAdmission(
+  channelId: string,
+  lockEntry: ChannelLockEntry,
+  incoming: ChatIncoming,
+): string | undefined {
+  if (incoming.manualStreamingContextOverrides?.spokenTurn?.unprompted && hasPendingChannelWork(lockEntry)) {
+    return "locked_unprompted_spoken_turn";
+  }
+  if (incoming.fastRegeneration && hasPendingChannelWork(lockEntry)) return "locked_fast_regeneration";
+  releaseStaleChannelLockIfExpired(channelId, lockEntry);
+  if (!lockEntry.isLocked) return;
+  if (incoming.naturalNudge) return "locked_natural_nudge";
+  if (StreamOrchestrator.hasStopRequest(channelId) && !StreamOrchestrator.isFollowUpRequest(channelId)) {
+    return "locked_stop_requested";
+  }
+}
+
 export async function runWithChannelLock<T>(
   admission: RunnableChatAdmission,
   callback: (lockedTurn: LockedChatTurn) => Promise<T>,
   options: {
     processQueuedMessage: (queuedMessage: QueuedMessage) => Promise<void>;
   },
-): Promise<T | undefined> {
+): Promise<T | NonRunnableChatAdmission | undefined> {
   const channelId = admission.message.channel.id;
   if (!ownsMessage(admission.message)) {
     discardQueuedMessages([admission.incoming], "admission_rejected");
@@ -174,13 +194,22 @@ export async function runWithChannelLock<T>(
 
   const serverDiscId = admission.serverDiscId ?? channelId;
   const lockEntry = getOrCreateChannelLockEntry(channelId, serverDiscId);
-  if (
-    (admission.incoming.fastRegeneration ||
-      admission.incoming.manualStreamingContextOverrides?.spokenTurn?.unprompted) &&
-    hasPendingChannelWork(lockEntry)
-  )
-    return;
-  releaseStaleChannelLockIfExpired(channelId, lockEntry);
+  const { incoming, locale } = admission;
+  const reason = checkChannelLockForAdmission(channelId, lockEntry, incoming);
+  if (reason) return { incoming, locale, disposition: "ignore", reason };
+  if (lockEntry.isLocked) {
+    enqueueBusyChannelMessage({
+      lockEntry,
+      channelId,
+      simulatedAutochatCounterReset: false,
+      queuedMessage: {
+        ...incoming,
+        textQuotaTriggerKey: incoming.textQuotaTriggerKey ?? admission.message.id,
+        textQuotaUserDiscId: incoming.textQuotaUserDiscId ?? admission.cooldownUserDiscId,
+      },
+    });
+    return { incoming, locale, disposition: "queued", reason: "locked_busy_queued" };
+  }
 
   const userDiscId = admission.userDiscId ?? admission.message.author.id;
   if (!admission.incoming.isFromQueue || lockEntry.pendingHistoryReplay?.message.id !== admission.message.id) {

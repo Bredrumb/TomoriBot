@@ -1,6 +1,7 @@
 import { PermissionFlagsBits, type GuildTextBasedChannel, type Message } from "discord.js";
 import { ContextItemTag } from "@/types/misc/context";
 import { BaseTool, type ToolContext, type ToolParameterSchema, type ToolResult } from "@/types/tool/interfaces";
+import { getCachedWhitelistStatus } from "@/utils/cache/channelWhitelistCache";
 import { stashEnhancedContextItem } from "@/utils/chat/pendingEnhancedContext";
 import { createSelfReplyChain } from "@/utils/chat/selfReplyState";
 import { getChannelPrivacyReason } from "@/utils/discord/channelPrivacy";
@@ -166,6 +167,12 @@ export class InteractWithChannelTool extends BaseTool {
       if (!canPost() || !spokenTurn.channelPost) {
         return { success: false, error: localizer(context.locale, "tools.interact_with_channel.send_unavailable") };
       }
+      const access = await getCachedWhitelistStatus(
+        guild.id,
+        destination.id,
+        Array.from(invokingMember.roles.cache.keys()),
+        destination.isThread() ? (destination.parentId ?? undefined) : undefined,
+      );
       const post = spokenTurn.channelPost;
       if (post.delivery) {
         return { success: false, error: localizer(context.locale, "tools.interact_with_channel.already_attempted") };
@@ -177,7 +184,7 @@ export class InteractWithChannelTool extends BaseTool {
           persona: context.tomoriState,
           abortSignal: context.abortSignal,
           isExecutionCancelled: () => !canPost(),
-          selfReplyChain: createSelfReplyChain(invokingMember.id),
+          selfReplyChain: createSelfReplyChain(access.isTriggerAllowed ? invokingMember.id : null),
         },
         { content: message, allowedMentions: { parse: [] } },
       ).then((result) => result.status);

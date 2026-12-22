@@ -22,6 +22,8 @@ import {
 import { InteractWithChannelTool } from "@/tools/functionCalls/interactWithChannelTool";
 import { personaUserBlockSchema, PrivacyLevel } from "@/types/db/schema";
 import type { ToolContext } from "@/types/tool/interfaces";
+import * as whitelistCache from "@/utils/cache/channelWhitelistCache";
+import { joinSelfReplyChain, startSelfReplyChain } from "@/utils/chat/selfReplyState";
 import * as userCache from "@/utils/cache/userCache";
 import { createLiveVoiceTools } from "@/utils/voice/liveVoiceTools";
 import { ToolRegistry } from "@/tools/toolRegistry";
@@ -31,6 +33,8 @@ import { takeEnhancedContextItem } from "@/utils/chat/pendingEnhancedContext";
 import { personaUserBlockRepository } from "@/utils/db/repositories";
 import * as authors from "@/utils/discord/contextAuthorLabel";
 import { resolveChannelTarget } from "@/utils/discord/targetResolver";
+import * as identity from "@/utils/discord/webhook/identity";
+import * as sends from "@/utils/discord/webhook/singleAttemptMessage";
 import * as personaPost from "@/utils/discord/webhook/personaPost";
 import * as contextBuilder from "@/utils/text/contextBuilder";
 import { initializeLocalizer } from "@/utils/text/localizer";
@@ -46,7 +50,11 @@ afterEach(() => mock.restore());
 const guildId = "123456789012345678";
 const roomId = "123456789012345679";
 const everyone = { id: guildId };
-const speaker = { id: "123456789012345680", user: { username: "Juno", bot: false } };
+const speaker = {
+  id: "123456789012345680",
+  user: { username: "Juno", bot: false },
+  roles: { cache: new Collection([[everyone.id, everyone]]) },
+};
 const listener = { id: "123456789012345681", user: { username: "Bau", bot: false } };
 const bot = { id: "123456789012345682", user: { username: "Mirri", bot: true } };
 const fullAuthor = "123456789012345683";
@@ -154,6 +162,16 @@ function fixture(names: string[]) {
       return [name, channel] as const;
     }),
   );
+  const access = spyOn(whitelistCache, "getCachedWhitelistStatus").mockResolvedValue({
+    hasActiveWhitelist: false,
+    hasActiveChannelWhitelist: false,
+    isChannelWhitelisted: false,
+    hasActiveRoleWhitelist: false,
+    isRoleWhitelisted: false,
+    hasActivePersonaWhitelist: false,
+    isTriggerAllowed: true,
+    hasChannelCooldownOverride: false,
+  });
   spyOn(userCache, "getCachedPrivacyLevel").mockImplementation(async (id) =>
     id === fullAuthor ? PrivacyLevel.FULL : PrivacyLevel.MINIMAL,
   );
@@ -172,6 +190,7 @@ function fixture(names: string[]) {
   spyOn(contextBuilder, "convertMentions").mockImplementation(async (content) => content);
   return {
     context,
+    access,
     gateway,
     replyHeard,
     voiceStates,
@@ -219,6 +238,38 @@ test("reads and posts once to the decorated text channel when a voice channel ma
   expect(await tool.execute(args, f.context)).toMatchObject({ success: false });
   expect(send).toHaveBeenCalledTimes(1);
   expect(channel.fetch).not.toHaveBeenCalled();
+});
+
+test("a call can post outside Trigger Access without starting a reply on another member's account", async () => {
+  const f = fixture(["general"]);
+  const channel = f.channel("general");
+  for (const member of [bot, speaker]) channel.denied.set(member.id, canRead | PermissionFlagsBits.SendMessages);
+  startSelfReplyChain(channel.id, "fixture-starter");
+  f.access.mockResolvedValue({
+    hasActiveWhitelist: true,
+    hasActiveChannelWhitelist: true,
+    isChannelWhitelisted: false,
+    hasActiveRoleWhitelist: false,
+    isRoleWhitelisted: false,
+    hasActivePersonaWhitelist: false,
+    isTriggerAllowed: false,
+    blockReason: "channel",
+    hasChannelCooldownOverride: false,
+  });
+  const echo = Object.assign(post("Hi Neri", 0), {
+    channel,
+    channelId: channel.id,
+    author: { ...bot.user, id: bot.id },
+  });
+  spyOn(identity, "resolvePersonaWebhookIdentity").mockResolvedValue({ username: bot.user.username });
+  spyOn(sends, "sendChannelMessageOnce").mockResolvedValue(echo);
+  const result = await new InteractWithChannelTool().execute(
+    { mode: "send", channel: channel.name, message: echo.content },
+    f.context,
+  );
+  expect(result.success).toBe(true);
+  expect(await joinSelfReplyChain(echo)).toBeUndefined();
+  expect(f.access).toHaveBeenCalledWith(guildId, channel.id, [everyone.id], undefined);
 });
 
 test("Live returns channel text and preserves private read restrictions across spoken turns", async () => {

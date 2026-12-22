@@ -16,7 +16,9 @@ per-channel mutex backed by the in-memory `channelLocks` map.
 flowchart TD
   entry["runWithChannelLock(admission, callback)"] -->|"skipLock === true"| reuse["invoke callback(reuseOuterLock)"]
   entry -->|"skipLock !== true"| stale["releaseStaleChannelLockIfExpired()"]
-  stale --> acquire["acquireChannelLockForTurn()<br/>sets isLocked, initializes AbortController"]
+  stale --> busy{"Another turn acquired the lock?"}
+  busy -->|"Yes"| queue["Queue eligible messages for replay"]
+  busy -->|"No"| acquire["acquireChannelLockForTurn()<br/>sets isLocked, initializes AbortController"]
   acquire --> cb["callback(lockedTurn)<br/>requestChannelTyping() can start keepalive (8s cadence)"]
   cb --> release["finally: releaseChannelLockAndReplayQueue()<br/>stops typing, aborts turn controller, clears stop request"]
   release -->|"messageQueue has items"| replay["setImmediate(processQueuedMessage)"]
@@ -41,7 +43,11 @@ gateway change signals. A new trigger from an idle channel always starts with a 
 
 ### Mutex acquisition and re-entrancy
 
-When an admitted turn arrives:
+Admission checks the lock again after asynchronous access and cooldown checks. If the owner has
+finished, the message can run immediately. `runWithChannelLock()` makes a final synchronous check
+before taking the lock. When two messages pass admission together, the second waits in the queue
+and the planner checks its remaining replies after the first finishes. Replay reuses any autochat
+counter snapshot so one message advances the counter once.
 
 - **Re-entrant turns** share the lock's typing request. An empty-response retry passing
   `skipLock=true` can start typing if the outer turn left it deferred.

@@ -1,4 +1,8 @@
 import type { Message } from "discord.js";
+import {
+  classifyDiscordDeliveryFailure,
+  type DiscordDeliveryFailureKind,
+} from "@/utils/discord/webhook/deliveryOutcome";
 
 const SELF_REPLY_CHAIN_TTL_MS = 30 * 60 * 1000;
 const POST_ECHO_WINDOW_MS = 60_000;
@@ -16,16 +20,13 @@ interface JoinedSelfReplyChain {
   originUserDiscId: string;
 }
 
-interface ChainedPost {
-  chain: SelfReplyChainState;
-  messageId: Promise<string | undefined>;
-  expiresAt: number;
-}
+type PostOutcome = { id: string } | DiscordDeliveryFailureKind;
 
 const selfReplyChainStates = new Map<string, SelfReplyChainState>();
 // A queued or retried persona post is admitted again, possibly after another chain took over the channel.
 const joinedSelfReplyChains = new WeakMap<Message, JoinedSelfReplyChain>();
-const chainedPosts = new Map<string, ChainedPost[]>();
+const pendingPosts = new Map<string, Set<Promise<PostOutcome>>>();
+const confirmedPosts = new Map<string, SelfReplyChainState>();
 
 export function getSelfReplyChainState(channelId: string): SelfReplyChainState {
   const existing = selfReplyChainStates.get(channelId);
@@ -53,22 +54,25 @@ export function startSelfReplyChain(channelId: string, originUserDiscId: string 
   return chain;
 }
 
-export function trackChainedPost(
-  channelId: string,
-  chain: SelfReplyChainState,
-  messageId: Promise<string | undefined>,
-): void {
-  const now = Date.now();
-  const recent = chainedPosts.get(channelId)?.filter((post) => post.expiresAt > now) ?? [];
-  chainedPosts.set(channelId, [...recent, { chain, messageId, expiresAt: now + POST_ECHO_WINDOW_MS }]);
+export function rememberChainedPost(messageId: string, chain: SelfReplyChainState): void {
+  confirmedPosts.set(messageId, chain);
+  setTimeout(() => confirmedPosts.delete(messageId), POST_ECHO_WINDOW_MS).unref();
 }
 
-async function findPostedChain(message: Message): Promise<SelfReplyChainState | undefined> {
-  // The gateway can echo a post before its send resolves with the message ID.
-  for (const post of chainedPosts.get(message.channel.id) ?? []) {
-    if ((await post.messageId) === message.id) return post.chain;
-  }
-  return undefined;
+export function trackChainedPost(channelId: string, chain: SelfReplyChainState, delivery: Promise<PostOutcome>): void {
+  const pending = pendingPosts.get(channelId) ?? new Set<Promise<PostOutcome>>();
+  const outcome = delivery.catch(classifyDiscordDeliveryFailure);
+  pending.add(outcome);
+  pendingPosts.set(channelId, pending);
+  const forget = () => {
+    pending.delete(outcome);
+    if (!pending.size) pendingPosts.delete(channelId);
+  };
+  void outcome.then((result) => {
+    if (typeof result !== "string") rememberChainedPost(result.id, chain);
+    if (result === "unconfirmed") setTimeout(forget, POST_ECHO_WINDOW_MS).unref();
+    else forget();
+  });
 }
 
 export async function joinSelfReplyChain(message: Message): Promise<JoinedSelfReplyChain | undefined> {
@@ -77,7 +81,14 @@ export async function joinSelfReplyChain(message: Message): Promise<JoinedSelfRe
 
   const current = getSelfReplyChainState(message.channel.id);
   const currentOrigin = current.originUserDiscId;
-  const posted = await findPostedChain(message);
+  let posted = confirmedPosts.get(message.id);
+  const pending = pendingPosts.get(message.channel.id);
+  // The gateway can echo a post before its send resolves with the message ID.
+  if (!posted && pending) {
+    const outcomes = await Promise.all(pending);
+    posted = confirmedPosts.get(message.id);
+    if (!posted && outcomes.includes("unconfirmed")) return undefined;
+  }
   const originUserDiscId = posted ? posted.originUserDiscId : currentOrigin;
   if (!originUserDiscId) return undefined;
   const joining = { chain: posted ?? current, originUserDiscId };

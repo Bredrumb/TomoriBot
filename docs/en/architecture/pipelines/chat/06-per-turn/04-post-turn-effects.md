@@ -42,9 +42,9 @@ flowchart TD
    hit the iteration cap, or was stopped still counts as one reply. The last turn of a plan releases an unspent reservation through
    `releaseTextQuotaForTrigger()`. A lone personal-route turn keeps it, because a queued server persona job
    from the same trigger may still spend it.
-4. **Self-reply bookkeeping**: on non-empty responses, `updateSelfReplyBookkeeping()` records which persona
-   spoke last on the turn's own chain. It also increments that chain's `triggerCount`, except for scene
-   turns, reminders, and manual turns that are neither persona jobs nor member requests.
+4. `updateSelfReplyBookkeeping()` records the last persona to reply on the turn's chain. A delivered
+   turn consumes one slot whether it sends text, a tool response such as a voice message, or both.
+   Scene turns, reminders and manual turns that are neither persona jobs nor member requests are exempt.
 5. **Short-term memory write**. `writeShortTermMemory()` records delivered dialogue per persona
    and advances the scope's cadence counter. A turn that ends in an error or timeout can contribute
    delivered text. An eligible reply can also schedule a

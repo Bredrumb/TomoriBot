@@ -141,6 +141,8 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("deployment migration band", () => {
     try {
       await initializeDatabase({ client: upgradeSql, includeRag: false });
       const fresh = await functionsAndTriggers(upgradeSql);
+      await upgradeSql`DROP TRIGGER retire_persona_speech_bindings ON persona_voice_configs`;
+      await upgradeSql`ALTER TABLE persona_voice_configs DROP COLUMN inherited_voice_design_prompt`;
       await upgradeSql`DELETE FROM schema_migrations WHERE name >= ${OLDEST_REPLAYABLE_MIGRATION}`;
 
       await runMigrations(upgradeSql);

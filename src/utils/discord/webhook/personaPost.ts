@@ -287,8 +287,11 @@ export async function sendPersonaPost(
     true,
   );
   if (context.selfReplyChain) {
-    const messageId = outcome.then((post) => (post.status === "sent" ? post.message.id : undefined));
-    trackChainedPost(context.channel.id, context.selfReplyChain, messageId);
+    trackChainedPost(
+      context.channel.id,
+      context.selfReplyChain,
+      outcome.then((post) => (post.status === "sent" ? post.message : post.status)),
+    );
   }
   return outcome;
 }

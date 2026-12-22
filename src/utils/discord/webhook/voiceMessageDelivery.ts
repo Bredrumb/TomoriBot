@@ -6,6 +6,7 @@ import {
   type TextChannel,
   type Webhook,
 } from "discord.js";
+import { createSelfReplyChain, trackChainedPost } from "@/utils/chat/selfReplyState";
 import type { VoiceMessageMetadata } from "@/utils/audio/voiceMessageMetadata";
 import { log } from "@/utils/misc/logger";
 import { classifyDiscordDeliveryFailure, DiscordDeliveryError } from "@/utils/discord/webhook/deliveryOutcome";
@@ -275,12 +276,24 @@ export async function deliverVoiceMessage(input: {
   });
 }
 
-export async function postVoiceTranscriptCaption(target: VoiceDeliveryTarget, captionText: string): Promise<void> {
+export async function postVoiceTranscriptCaption(
+  target: VoiceDeliveryTarget,
+  captionText: string,
+  commandInvokerId?: string,
+): Promise<void> {
   try {
-    await sendVoicePayload(target, {
+    const posting = sendVoicePayload(target, {
       content: `> ${captionText.replace(/\n/g, "\n> ")}`,
       allowedMentions: { parse: [], repliedUser: false },
     });
+    if (commandInvokerId) {
+      trackChainedPost(
+        target.channel.id,
+        createSelfReplyChain(commandInvokerId),
+        posting.then((id) => ({ id })),
+      );
+    }
+    await posting;
   } catch (error) {
     if (classifyDiscordDeliveryFailure(error) === "unconfirmed" && target.personaPost?.deliveryState)
       target.personaPost.deliveryState.unconfirmed = true;

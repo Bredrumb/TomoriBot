@@ -278,6 +278,24 @@ describe("committed persona appearance", () => {
     expect(other?.originUserDiscId).toBe("fixture-starter");
   });
 
+  it("withholds an unconfirmed echo from the previous payer and still accepts a confirmed post", async () => {
+    const f = fixture(false, false, "1400000000000000066");
+    const channel = f.context.channel;
+    const running = startSelfReplyChain(channel.id, "fixture-starter");
+    const chain = createSelfReplyChain("fixture-speaker");
+    const sent = Promise.withResolvers<Message>();
+    f.channel.send.mockReturnValueOnce(sent.promise);
+    const outcome = sendPersonaPost({ ...f.context, selfReplyChain: chain }, { content: "hello Juno" });
+    const echo = joinSelfReplyChain({ id: "fixture-uncertain", channel } as Message);
+    sent.reject(new Error("Connection lost"));
+    expect((await outcome).status).toBe("unconfirmed");
+    expect(await echo).toBeUndefined();
+    const confirmed = await sendPersonaPost({ ...f.context, selfReplyChain: chain }, { content: "hello Juno" });
+    if (confirmed.status !== "sent") throw new Error("Expected confirmed post");
+    expect((await joinSelfReplyChain({ id: confirmed.message.id, channel } as Message))?.chain).toBe(chain);
+    expect(running.originUserDiscId).toBe("fixture-starter");
+  });
+
   it("checks cancellation after asynchronous resolution immediately before POST", async () => {
     const f = fixture(true);
     let cancelled = false;

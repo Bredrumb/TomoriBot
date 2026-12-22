@@ -4,6 +4,7 @@ import { stubAllShardOwnership } from "../../helpers/shardOwnership";
 stubAllShardOwnership();
 import { afterEach, beforeAll, describe, expect, it, mock, spyOn } from "bun:test";
 import { ChannelType, DMChannel, REST } from "discord.js";
+import { createExpressionDeliveryState } from "@/utils/chat/expressionDelivery";
 import * as chat from "@/events/messageCreate/tomoriChat";
 import { evaluateChatAdmission, normalizeChatInvocation } from "@/utils/chat/admission";
 import * as stateCache from "@/utils/cache/tomoriStateCache";
@@ -24,7 +25,12 @@ import {
   getOrCreateChannelLockEntry,
   interruptNudgeScene,
 } from "@/utils/chat/channelQueue";
-import { getSelfReplyChainState, startSelfReplyChain } from "@/utils/chat/selfReplyState";
+import {
+  createSelfReplyChain,
+  getSelfReplyChainState,
+  joinSelfReplyChain,
+  startSelfReplyChain,
+} from "@/utils/chat/selfReplyState";
 import { statRepository } from "@/utils/db/repositories";
 import * as shortTermMemory from "@/utils/cache/shortTermMemoryCache";
 import * as stmSummarizer from "@/utils/memory/stmSummarizer";
@@ -691,6 +697,63 @@ describe("persona chain bookkeeping", () => {
     }
   });
 
+  it.each(["", "Listen."])("counts a delivered voice reply once with narration %j", async (text) => {
+    const { context } = makeContext({ shouldSurfaceUserErrors: false });
+    const chain = createSelfReplyChain("fixture-speaker");
+    const { admission } = context.turn.lockedTurn;
+    admission.selfReplyChain = chain;
+    admission.incoming.isPersonaJob = true;
+    context.isSelfMessage = true;
+    const { persona_id: personaId, persona_nickname: personaName } = context.currentPersona;
+    await runPostTurnEffects(context, {
+      status: "completed",
+      streamResults: [
+        {
+          status: "function_call",
+          data: { name: "generate_voice_message", args: { title: "reply", script: "Hi Juno" } },
+          accumulatedText: text,
+        },
+      ],
+      personaResponses: text ? [{ personaName, personaId, text }] : [],
+      toolResponseDelivered: true,
+    });
+    expect(chain).toMatchObject({ triggerCount: 1, lastRespondedPersonaId: personaId });
+  });
+
+  it("counts a sticker and its retried follow-up as one persona reply", async () => {
+    const { context } = makeContext({ shouldSurfaceUserErrors: false });
+    const { admission } = context.turn.lockedTurn;
+    const chain = createSelfReplyChain("fixture-starter");
+    admission.selfReplyChain = chain;
+    admission.incoming.isPersonaJob = true;
+    admission.incoming.retryCount = 0;
+    context.isPersonaJob = true;
+    context.expressionDelivery = createExpressionDeliveryState();
+    context.expressionDelivery.delivered = { expressionKey: "wave", name: "Wave", messageId: "fixture-sticker" };
+    restores.push(
+      spyOn(chat, "tomoriChat").mockImplementation(async (input) => {
+        expect(input.carriedExpressionDelivery?.state.delivered).toBe(context.expressionDelivery.delivered);
+        const retry = makeContext({ shouldSurfaceUserErrors: false }).context;
+        retry.turn.lockedTurn.admission.incoming = normalizeChatInvocation(input);
+        retry.turn.lockedTurn.admission.selfReplyChain = chain;
+        await runPostTurnEffects(retry, {
+          status: "completed",
+          streamResults: [{ status: "completed", accumulatedText: "Hello" }],
+          personaResponses: [{ personaName: retry.currentPersona.persona_nickname, text: "Hello" }],
+          toolResponseDelivered: true,
+        });
+        return "run";
+      }),
+    );
+    await runPostTurnEffects(context, {
+      ...emptyResponseResult,
+      streamResults: [{ status: "empty_response", data: { finishReason: "length" } }],
+      toolResponseDelivered: true,
+    });
+    expect(chat.tomoriChat).toHaveBeenCalledTimes(1);
+    expect(chain.triggerCount).toBe(1);
+  });
+
   it("counts a reply on its own chain when another chain starts in the channel meanwhile", async () => {
     restores.push(
       spyOn(statRepository, "recordStat").mockImplementation(() => {}),
@@ -700,6 +763,10 @@ describe("persona chain bookkeeping", () => {
     const chain = startSelfReplyChain(context.channel.id, "fixture-starter");
     context.turn.lockedTurn.admission.selfReplyChain = chain;
     const other = startSelfReplyChain(context.channel.id, "fixture-impersonator");
+    const messageId = "fixture-late-reply";
+    context.streamingContext.deliveryReceipts = [
+      { messageId, channelId: context.channel.id, route: "bot", webhookId: null, identity: {}, speaker: null },
+    ];
     await runPostTurnEffects(context, {
       status: "completed",
       streamResults: [{ status: "completed", accumulatedText: "Hello" }],
@@ -707,6 +774,8 @@ describe("persona chain bookkeeping", () => {
     });
     expect(chain).toMatchObject({ triggerCount: 1, lastRespondedPersonaId: context.currentPersona.persona_id });
     expect(other).toMatchObject({ triggerCount: 0, lastRespondedPersonaId: null });
+    const echo = Object.assign(context.message, { id: messageId });
+    expect((await joinSelfReplyChain(echo))?.chain).toBe(chain);
   });
 });
 
