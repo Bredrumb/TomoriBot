@@ -53,11 +53,19 @@ Adapters enforce strict structural constraints required by downstream model endp
 - **Unloaded chat images:** When an image's primary link fails, adapters try its `fallbackUri`. If no
   link loads, `UNLOADED_IMAGE_NOTICE` takes the image's place so the model does not describe an image
   it never received.
+- **Google Gemma video input:** The Google adapter sends whole video files, which can include audio.
+  [Gemma 4 31B and 26B A4B](https://gemma.ai/models/gemma-4/model-card/) accept video frames as
+  images and lack audio input. Their catalog entries leave `seesVideos` off so `resolveMediaForModel`
+  keeps the caption and media ID and omits the file. A fallback with video support can still use it.
 - **OpenRouter video limit:** Requests include only the latest video with a supported URI scheme
   across user and assistant history, including multiple attachments in one turn. Earlier videos
   become omission notices while text and images remain. This conservative cap accommodates routes
   that accept one video per request until model-specific limits are available. Streaming, cost
   probes, and prompt inspection use the same serializer.
+- **Expression rate limits:** The custom adapter reports HTTP failures and returns the status
+  through each structured output mode. On a provider 429, `/expressions initialize` stops and
+  reports the number saved. An image download status belongs to image preparation and does
+  not identify a provider rate limit.
 - **Anthropic structured images:** Remote and inline images pass through the bounded image downloader
   and header validation before becoming base64 blocks. Unreadable, unsupported, or oversized images
   are skipped with retained warnings. Image labels preserve the original positions, and omission

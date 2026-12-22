@@ -432,6 +432,16 @@ export async function execute(
       }
 
       if (!result.success) {
+        if (result.httpStatus === 429 && !(result.diagnostics && "failureStage" in result.diagnostics)) {
+          await editError(
+            "genai.stream.rate_limit_title",
+            localizer(locale, "commands.expressions.initialize.rate_limited_description", {
+              processed: classifiedEmojiIds.size + classifiedStickerIds.size,
+              total: grandTotalUninitialized,
+            }),
+          );
+          return;
+        }
         log.error("LLM structured output failed", new Error(result.error), {
           errorType: "LLMStructuredOutputError",
           metadata: {

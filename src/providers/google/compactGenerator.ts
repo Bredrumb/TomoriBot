@@ -1,3 +1,9 @@
+import { GoogleStreamAdapter } from "@/providers/google/googleStreamAdapter";
+import {
+  formatProviderErrorCodeForDisplay,
+  isOperatorActionableProviderError,
+} from "@/utils/provider/providerErrorClassification";
+import { redactProviderDetail, reportProviderFailure } from "@/utils/provider/providerErrorMetrics";
 import { readCompactEmptyResponseDiagnostics } from "@/providers/utils/compactDiagnostics";
 import {
   GoogleGenAI,
@@ -98,7 +104,23 @@ export async function generateConversationSummaryGoogle(
 
     return { summary: responseText.trim() };
   } catch (error) {
-    if (!request.deferFailureReport) log.error("Compact summary (Google) failed", error as Error);
+    if (!request.deferFailureReport) {
+      const failure = new GoogleStreamAdapter().handleProviderError(error);
+      await reportProviderFailure({
+        summary: "Compact summary (Google) failed",
+        errorType: "GoogleCompactSummaryError",
+        error,
+        expected: !isOperatorActionableProviderError(failure),
+        detail: redactProviderDetail(failure.message, request.apiKey),
+        dimensions: {
+          api: "google",
+          operation: "compact-summary",
+          code: formatProviderErrorCodeForDisplay(failure.code),
+        },
+        metadata: { model: request.model },
+        redactValues: [request.apiKey],
+      });
+    }
     return {
       cause: error instanceof Error ? error : undefined,
       error: error instanceof Error ? error.message : "Unknown Google error",

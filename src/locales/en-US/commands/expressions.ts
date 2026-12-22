@@ -14,6 +14,7 @@ export default {
       already_initialized_description: `All emojis and stickers have already been analyzed and classified.`,
       partial_success_title: `Partially Successful`,
       partial_success_description: `Analyzed {successful} of {total} expressions. {failed} expression(s) couldn't be processed after several attempts and were skipped. Check the bot logs, or try \`/expressions initialize\` again later.`,
+      rate_limited_description: `Saved {processed} of {total} expressions before the provider limited requests. Try \`/expressions initialize\` again later.`,
       no_matches_title: `No Matches Found`,
       no_matches_description: `The AI analyzed the expressions but could not match any results to the database. This may be due to a processing error.`,
       progress_analyzing_batch: `Analyzing batch {batch_number}: {batch_size} expression(s). {processed} of {grand_total} done, {remaining} remaining...`,

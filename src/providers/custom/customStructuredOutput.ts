@@ -356,6 +356,7 @@ export async function callCustomStructuredJSON<T>(
     return {
       success: false,
       error: jsonSchemaResult.error,
+      httpStatus: jsonSchemaResult.status,
     };
   }
 
@@ -388,6 +389,7 @@ export async function callCustomStructuredJSON<T>(
     return {
       success: false,
       error: jsonObjectResult.error,
+      httpStatus: jsonObjectResult.status,
     };
   }
 
@@ -414,5 +416,6 @@ export async function callCustomStructuredJSON<T>(
   return {
     success: false,
     error: plainJsonResult.error,
+    httpStatus: plainJsonResult.status,
   };
 }

@@ -8,6 +8,9 @@ import {
   serverEmojiSchema,
   serverStickerSchema,
 } from "@/types/db/schema";
+import * as custom from "@/providers/custom/customOpenAICompatibleUtils";
+import * as imageProcessor from "@/utils/image/imageProcessor";
+import { localizedCopy } from "../../helpers/localeCases";
 import * as featureExecutors from "@/providers/utils/providerFeatureExecutors";
 import * as emojiSync from "@/utils/cache/emojiLazySync";
 import * as stickerSync from "@/utils/cache/stickerLazySync";
@@ -27,14 +30,18 @@ afterEach(() => {
   for (const cleanup of cleanups.splice(0)) cleanup();
 });
 
-const state = createPersona({
+const anthropicState = createPersona({
   llm: createLlmRow({ llm_provider: "anthropic", llm_codename: "claude-sonnet-5-5", supports_structoutput: true }),
 });
 
-function mockInitializationEnvironment(emojis: ServerEmojiRow[], stickers: ServerStickerRow[]): void {
+function mockInitializationEnvironment(
+  emojis: ServerEmojiRow[],
+  stickers: ServerStickerRow[],
+  state = anthropicState,
+): void {
   const savedConfig = savedProviderConfigSchema.parse({
     server_id: state.server_id,
-    provider: "anthropic",
+    provider: state.llm.llm_provider,
     api_key: Buffer.from("fixture-encrypted-key"),
     llm_id: state.llm.llm_id,
     diffusion_model_id: null,
@@ -49,7 +56,7 @@ function mockInitializationEnvironment(emojis: ServerEmojiRow[], stickers: Serve
       activeConfigs: {},
     }),
     spyOn(credentials, "resolveCapabilityCredentials").mockResolvedValue({
-      provider: "anthropic",
+      provider: state.llm.llm_provider,
       apiKey: "fixture-key",
       keyVersion: 1,
       savedConfig,
@@ -74,18 +81,67 @@ function mockInitializationEnvironment(emojis: ServerEmojiRow[], stickers: Serve
   });
 }
 
-async function runInitialization(): Promise<void> {
-  const { interaction } = makeFakeInteraction({
+async function runInitialization() {
+  const { interaction, calls } = makeFakeInteraction({
     guild: { id: "fixture-guild", name: "Fixture" },
     memberPermissions: { has: () => true },
   });
   Object.assign(interaction, { client: { rest: new REST() } });
   await execute({} as Client, interaction as unknown as ChatInputCommandInteraction, createUserRow(), "en-US");
+  return calls;
 }
+
+it("stops a rate-limited custom batch after one request and reports progress instead of no matches", async () => {
+  const state = createPersona({
+    llm: createLlmRow({ llm_provider: "custom", llm_codename: "other-model", supports_structoutput: true }),
+    config: { custom_endpoint_url: "https://example.org/v1", custom_model_name: "fixture-vision" },
+  });
+  const emoji = serverEmojiSchema.parse({
+    server_id: state.server_id,
+    emoji_disc_id: "123456789012345678",
+    emoji_name: "Juno",
+  });
+  mockInitializationEnvironment([emoji], [], state);
+  using _image = spyOn(imageProcessor, "fetchAndOptimizeImage").mockResolvedValue({
+    mimeType: "image/png",
+    data: "Zml4dHVyZQ==",
+  });
+  using request = spyOn(custom, "callCustomText").mockResolvedValue({
+    success: false,
+    error: { status: 429, statusText: "Too Many Requests", errorBody: "private response" },
+  });
+  using write = spyOn(serverRepository, "initializeExpressions").mockResolvedValue({
+    emojiDiscIds: [],
+    stickerDiscIds: [],
+  });
+  using metric = spyOn(log, "metric").mockImplementation(() => {});
+
+  const calls = await runInitialization();
+
+  expect(request).toHaveBeenCalledTimes(1);
+  expect(write).not.toHaveBeenCalled();
+  expect(log.error).not.toHaveBeenCalled();
+  expect(metric).toHaveBeenCalledWith("provider_failure", expect.objectContaining({ status: 429 }));
+  expect(calls.at(-1)?.args[0]).toMatchObject({
+    embeds: [
+      {
+        title: localizedCopy("en-US", "genai.stream.rate_limit_title"),
+        description: localizedCopy("en-US", "commands.expressions.initialize.rate_limited_description", {
+          processed: 0,
+          total: 1,
+        }),
+      },
+    ],
+  });
+});
 
 it("initializes available expressions without allowing model results to write skipped images", async () => {
   const emojis = ["Mirri", "Juno"].map((name, index) =>
-    serverEmojiSchema.parse({ server_id: state.server_id, emoji_disc_id: String(index + 1), emoji_name: name }),
+    serverEmojiSchema.parse({
+      server_id: anthropicState.server_id,
+      emoji_disc_id: String(index + 1),
+      emoji_name: name,
+    }),
   );
   mockInitializationEnvironment(emojis, []);
 
@@ -138,7 +194,7 @@ it("keeps stickers without a raster image out of the batch so skipped indices st
     { name: "Juno wave", format: StickerFormatType.GIF },
   ].map(({ name, format }, index) =>
     serverStickerSchema.parse({
-      server_id: state.server_id,
+      server_id: anthropicState.server_id,
       sticker_disc_id: String(index + 10),
       sticker_name: name,
       sticker_format: format,
