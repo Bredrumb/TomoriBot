@@ -21,6 +21,7 @@ import type { FastRegenerationRequest } from "@/utils/discord/fastRegeneration";
 import type { FallbackNotice } from "@/utils/discord/fallbackModelNotice";
 import type { MessageIdMap } from "@/utils/text/messageIdMap";
 import type { SimplifiedMessageForContext } from "@/utils/text/contextBuilder";
+import type { SelfReplyChainState } from "@/utils/chat/selfReplyState";
 import type { TextQuotaTriggerState } from "@/utils/chat/textQuotaState";
 import type { TurnPrefill } from "@/utils/chat/assistantPrefill";
 import type { ExpressionDeliveryState } from "@/utils/chat/expressionDelivery";
@@ -228,6 +229,7 @@ export interface RunnableChatAdmission extends ChatAdmissionBase {
   userRow?: UserRow | null;
   requestSnapshot?: RequestSnapshot;
   referencedMessage: Message | null;
+  selfReplyChain?: SelfReplyChainState;
 }
 
 export interface NonRunnableChatAdmission extends ChatAdmissionBase {

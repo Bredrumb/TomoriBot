@@ -16,7 +16,7 @@ import {
   isSelfTriggerMessage,
   isMatrixRelayMessage as isTrustedMatrixRelayMessage,
 } from "@/utils/chat/triggerProcessor";
-import { getSelfReplyChainState } from "@/utils/chat/selfReplyState";
+import { getMessageSelfReplyChain } from "@/utils/chat/selfReplyState";
 import { isManagedWebhookMessage, resolveReferencedWebhookTarget } from "@/utils/chat/webhookIdentity";
 import { resolveWelcomeReplyPersona } from "@/utils/chat/welcomeReply";
 import { normalizeRenderModifierName, resolveRenderModifierSourcePersona } from "@/utils/discord/renderModifierParser";
@@ -71,7 +71,7 @@ export function shouldBotReply(
   }
 
   if (isSelfMessage && cascadeLimit > 0) {
-    const chainState = getSelfReplyChainState(message.channel.id);
+    const chainState = getMessageSelfReplyChain(message);
     if (chainState.triggerCount >= cascadeLimit + 1) {
       return false;
     }
@@ -278,7 +278,7 @@ export function shouldBotReply(
         `from "${senderPersona?.persona_nickname ?? message.author.username}" -> would reply. ` +
         `Reasons: [${reasons.join(", ")}]. ` +
         `autoch_counter=${tomoriState.autoch_counter}/${tomoriState.autoch_next_target}, ` +
-        `cascadeLimit=${cascadeLimit}, triggerCount=${getSelfReplyChainState(message.channel.id).triggerCount}`,
+        `cascadeLimit=${cascadeLimit}, triggerCount=${getMessageSelfReplyChain(message).triggerCount}`,
     );
   }
 

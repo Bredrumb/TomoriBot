@@ -1,5 +1,7 @@
+import type { Message } from "discord.js";
+
 const SELF_REPLY_CHAIN_TTL_MS = 30 * 60 * 1000;
-interface SelfReplyChainState {
+export interface SelfReplyChainState {
   triggerCount: number;
   lastWasSelf: boolean;
   updatedAt: number;
@@ -7,31 +9,61 @@ interface SelfReplyChainState {
   originUserDiscId: string | null;
 }
 
+interface JoinedSelfReplyChain {
+  chain: SelfReplyChainState;
+  originUserDiscId: string;
+}
+
 const selfReplyChainStates = new Map<string, SelfReplyChainState>();
+// A queued or retried persona post is admitted again, possibly after another chain took over the channel.
+const joinedSelfReplyChains = new WeakMap<Message, JoinedSelfReplyChain>();
+
 export function getSelfReplyChainState(channelId: string): SelfReplyChainState {
-  const now = Date.now();
   const existing = selfReplyChainStates.get(channelId);
 
-  if (existing && now - existing.updatedAt < SELF_REPLY_CHAIN_TTL_MS) {
+  if (existing && Date.now() - existing.updatedAt < SELF_REPLY_CHAIN_TTL_MS) {
     return existing;
   }
 
-  const fresh: SelfReplyChainState = {
-    triggerCount: 0,
-    lastWasSelf: false,
-    updatedAt: now,
-    lastRespondedPersonaId: null,
-    originUserDiscId: null,
-  };
-  selfReplyChainStates.set(channelId, fresh);
-  return fresh;
+  return startSelfReplyChain(channelId, null);
 }
 
-export function resetSelfReplyChainBudget(channelId: string): void {
-  const state = getSelfReplyChainState(channelId);
-  state.triggerCount = 0;
-  state.lastWasSelf = false;
-  state.lastRespondedPersonaId = null;
+export function startSelfReplyChain(channelId: string, originUserDiscId: string | null): SelfReplyChainState {
+  const chain: SelfReplyChainState = {
+    triggerCount: 0,
+    lastWasSelf: false,
+    updatedAt: Date.now(),
+    lastRespondedPersonaId: null,
+    originUserDiscId,
+  };
+  selfReplyChainStates.set(channelId, chain);
+  return chain;
+}
+
+export function joinSelfReplyChain(message: Message): JoinedSelfReplyChain | undefined {
+  const joined = joinedSelfReplyChains.get(message);
+  if (joined) return joined;
+
+  const chain = getSelfReplyChainState(message.channel.id);
+  if (!chain.originUserDiscId) return undefined;
+  const joining = { chain, originUserDiscId: chain.originUserDiscId };
+  joinedSelfReplyChains.set(message, joining);
+  return joining;
+}
+
+export function getMessageSelfReplyChain(message: Message): SelfReplyChainState {
+  return joinedSelfReplyChains.get(message)?.chain ?? getSelfReplyChainState(message.channel.id);
+}
+
+export function resumeSelfReplyChain(
+  channelId: string,
+  chain: SelfReplyChainState,
+  originUserDiscId: string | null,
+): SelfReplyChainState {
+  chain.originUserDiscId = originUserDiscId;
+  chain.updatedAt = Date.now();
+  selfReplyChainStates.set(channelId, chain);
+  return chain;
 }
 
 export function updateSelfReplyChainState(channelId: string, isSelfMessage: boolean): SelfReplyChainState {
@@ -39,7 +71,6 @@ export function updateSelfReplyChainState(channelId: string, isSelfMessage: bool
   state.updatedAt = Date.now();
 
   if (!isSelfMessage) {
-    resetSelfReplyChainBudget(channelId);
     state.originUserDiscId = null;
     return state;
   }
@@ -49,26 +80,4 @@ export function updateSelfReplyChainState(channelId: string, isSelfMessage: bool
   }
 
   return state;
-}
-
-export function setLastRespondedPersona(channelId: string, personaId: number): void {
-  const state = getSelfReplyChainState(channelId);
-  state.lastRespondedPersonaId = personaId;
-  state.updatedAt = Date.now();
-}
-
-export function getLastRespondedPersonaId(channelId: string): number | null {
-  const state = getSelfReplyChainState(channelId);
-  return state.lastRespondedPersonaId;
-}
-
-export function setSelfReplyChainOriginUser(channelId: string, userDiscId: string | null): void {
-  const state = getSelfReplyChainState(channelId);
-  state.originUserDiscId = userDiscId;
-  state.updatedAt = Date.now();
-}
-
-export function getSelfReplyChainOriginUser(channelId: string): string | null {
-  const state = getSelfReplyChainState(channelId);
-  return state.originUserDiscId;
 }

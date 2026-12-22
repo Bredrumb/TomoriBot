@@ -63,15 +63,16 @@ For opted-in users, admission creates a service-scoped expectation before checki
 
 ### Persona-authored triggers
 
-A persona's webhook post is posted by the channel's shared managed webhook, so its author ID is never a person. An organic persona-to-persona reply is credited to the person who started the self-reply chain (`getSelfReplyChainOriginUser`); with no recorded originator, admission ignores the message as `persona_chain_without_origin`. A system turn (Natural Nudges, scheduled tasks) that anchors on any webhook post other than a Matrix relay is credited to the bot account instead, and `getTopUsers` leaves the bot off leaderboards. Neither path greets anyone with a reunion note.
+A persona's webhook post is posted by the channel's shared managed webhook, so its author ID is never a person. An organic persona-to-persona reply is credited to the person who started the self-reply chain (`joinSelfReplyChain`); with no recorded originator, admission ignores the message as `persona_chain_without_origin`. A system turn (Natural Nudges, scheduled tasks) that anchors on any webhook post other than a Matrix relay is credited to the bot account instead, and `getTopUsers` leaves the bot off leaderboards. Neither path greets anyone with a reunion note.
 
-The originator pays for every reply in the chain. The planner records them when their turn begins, so a
-message that starts no turn cannot take the chain over, and a turn with a borrowed trigger records nobody.
-Admission also remembers the originator of each persona post. A post waiting for a busy channel, a second
-persona that it triggers, and an empty-response retry are all admitted again, possibly after another
-member's turn.
+The originator pays for every reply in the chain, up to the cascade limit. The planner starts a chain with
+its own count when a turn begins, so a message that starts no turn can neither take a chain over nor
+refill its limit. A turn with a borrowed trigger records no originator. Admission also remembers the chain
+of each persona post. A post waiting for a busy channel, a second persona that it triggers, and an
+empty-response retry are all admitted again, possibly after another member's turn. The planner then
+resumes the post's own chain.
 
-`/impersonate persona` resets the cascade budget and records the command invoker before posting,
+`/impersonate persona` starts a chain for the command invoker before posting,
 so a gateway echo can start a chain even after a restart or an idle period. The Discord message event
 processes the post once; trigger matching and the configured cascade limit still apply.
 The command's ephemeral acknowledgement does not affect attribution of the public persona post.

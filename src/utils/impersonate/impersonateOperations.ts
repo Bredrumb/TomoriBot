@@ -45,7 +45,7 @@ import {
   UserImpersonationReportedProviderError,
 } from "@/utils/chat/userImpersonationCompletion";
 import { localizedStatusTitle } from "@/utils/discord/ui/statusTitle";
-import { setSelfReplyChainOriginUser, updateSelfReplyChainState } from "@/utils/chat/selfReplyState";
+import { startSelfReplyChain } from "@/utils/chat/selfReplyState";
 
 type ImpersonationInteraction = ChatInputCommandInteraction;
 
@@ -204,10 +204,7 @@ export async function executePersonaImpersonation(
     }
 
     // Seed the human origin before posting because a gateway echo can arrive before the send resolves.
-    const startPersonaChain = () => {
-      updateSelfReplyChainState(channel.id, false);
-      setSelfReplyChainOriginUser(channel.id, interaction.user.id);
-    };
+    const startPersonaChain = () => startSelfReplyChain(channel.id, interaction.user.id);
 
     if (!selectedPersona.is_alter && !spriteRenderTarget) {
       startPersonaChain();
