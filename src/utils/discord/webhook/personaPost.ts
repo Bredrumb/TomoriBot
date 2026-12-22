@@ -1,5 +1,6 @@
 import { invalidateWebhookCache } from "@/utils/discord/webhook/cache";
 import { recordHistoryWindowDelivery } from "@/utils/chat/historyWindow";
+import { type SelfReplyChainState, trackChainedPost } from "@/utils/chat/selfReplyState";
 import type {
   BaseGuildTextChannel,
   Message,
@@ -75,6 +76,8 @@ export interface PersonaPostContext {
   replyNoticeState?: { attempted: boolean; sent: boolean };
   deliveryReceipts?: PersonaDeliveryReceipt[];
   deliveryState?: { unconfirmed: boolean };
+  // For posts made outside a chat turn, because the channel's current chain can belong to another member.
+  selfReplyChain?: SelfReplyChainState;
 }
 
 export interface PersonaPostAuthor {
@@ -278,11 +281,16 @@ export async function sendPersonaPost(
   context: PersonaPostContext,
   payload: PersonaPostPayload,
 ): Promise<PersonaPostOutcome> {
-  return sendPersonaPostAttempt(
+  const outcome = sendPersonaPostAttempt(
     { ...context, replyNoticeState: context.replyNoticeState ?? { attempted: false, sent: false } },
     payload,
     true,
   );
+  if (context.selfReplyChain) {
+    const messageId = outcome.then((post) => (post.status === "sent" ? post.message.id : undefined));
+    trackChainedPost(context.channel.id, context.selfReplyChain, messageId);
+  }
+  return outcome;
 }
 
 async function sendPersonaPostAttempt(

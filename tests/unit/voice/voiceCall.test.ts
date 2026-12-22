@@ -3025,6 +3025,7 @@ test.each([
 ] as const)("a ping in %s plays in the call and leaves its message untouched", async (channel) => {
   const fixture = await textInCallFixture({ canSendFromText: channel === "room" });
   const { stream, hasSpeechPackets, deliver, caption, text, room, send } = fixture;
+  const post = spyOn(personaPosts, "sendPersonaPost");
   const source = text({
     channel: fixture[channel],
     content: "Look at this cat",
@@ -3038,6 +3039,7 @@ test.each([
   expect(source.react).not.toHaveBeenCalled();
   expect(caption).not.toHaveBeenCalled();
   expect(send.mock.calls.filter(([payload]) => Boolean(payload.content))).toHaveLength(1);
+  expect(post.mock.calls.map(([target]) => target.selfReplyChain?.originUserDiscId)).toEqual([fixture.speaker.id]);
   const parts = stream.mock.calls[0]?.[4].flatMap((item) => item.parts);
   expect(parts).toContainEqual(expect.objectContaining({ type: "image", uri: pointedImage.url }));
   expect(parts).toContainEqual(expect.objectContaining({ type: "video", uri: pointedVideo.url }));
@@ -3540,12 +3542,14 @@ test.each([
   spyOn(credentialActivity, "recordCredentialRequestAttempt").mockResolvedValue(undefined);
   spyOn(userCache, "getCachedUserRow").mockResolvedValue(createUserRow({ user_disc_id: f.speaker.id }));
   const posts: string[] = [];
+  const chainOwners: (string | null | undefined)[] = [];
   spyOn(webhooks, "sendUserTranscriptViaWebhook").mockImplementation(async (_room, name, _avatar, text) => {
     posts.push(`${name}: ${text}`);
     return null;
   });
   spyOn(personaPosts, "sendPersonaPost").mockImplementation(async (context, payload) => {
     posts.push(`${context.persona.persona_nickname}: ${payload.content}`);
+    chainOwners.push(context.selfReplyChain?.originUserDiscId);
     return {
       status: "sent",
       message: {} as Message,
@@ -3628,6 +3632,7 @@ test.each([
     `${f.speaker.displayName}: Count to ten`,
     `${f.persona.persona_nickname}: ${heard}`,
   ]);
+  expect(chainOwners).toEqual([f.speaker.id, f.speaker.id]);
   await f.control(leave);
   expect(getVoiceSession(guildId)).toBeUndefined();
   expect(posts).toHaveLength(4);

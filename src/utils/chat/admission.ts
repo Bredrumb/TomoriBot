@@ -262,7 +262,7 @@ export async function evaluateChatAdmission(incoming: ChatIncoming): Promise<Cha
 
   const joinedChain =
     isLikelySelfMessage && incoming.isPersonaJob && !incoming.borrowsTriggerMessage
-      ? joinSelfReplyChain(message)
+      ? await joinSelfReplyChain(message)
       : undefined;
   if (!incoming.isManuallyTriggered && isLikelySelfMessage && !joinedChain) {
     // No person is behind this chain to credit, and late gateway echoes of nudge output also land here.

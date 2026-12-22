@@ -77,6 +77,12 @@ so a gateway echo can start a chain even after a restart or an idle period. The 
 processes the post once; trigger matching and the configured cascade limit still apply.
 The command's ephemeral acknowledgement does not affect attribution of the public persona post.
 
+Gemini Live reply captions, written replies to typed call messages, and `interact_with_channel` posts are
+sent outside a chat turn, so the channel's current chain can belong to another member. Each post carries its
+own chain for the member who spoke or typed (`selfReplyChain` in `PersonaPostContext`).
+`joinSelfReplyChain` matches the gateway echo to that chain by message ID, waiting for the send when the
+echo arrives first. The post can therefore trigger another persona even in a channel with no running chain.
+
 ### Audio transcription
 
 When a message contains audio attachments and voice transcription is enabled,

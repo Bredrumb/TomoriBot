@@ -19,7 +19,13 @@ import { userNamingRepository } from "@/utils/db/repositories/UserNamingReposito
 import { evaluateChatAdmission, normalizeChatInvocation } from "@/utils/chat/admission";
 import type { ChatTurn, LockedChatTurn, TomoriChatInput } from "@/utils/chat/types";
 import { claimCredentialRefusalNotice, cleanupTextQuotaTriggerStates } from "@/utils/chat/textQuotaState";
-import { getSelfReplyChainState, startSelfReplyChain, updateSelfReplyChainState } from "@/utils/chat/selfReplyState";
+import {
+  createSelfReplyChain,
+  getSelfReplyChainState,
+  startSelfReplyChain,
+  trackChainedPost,
+  updateSelfReplyChainState,
+} from "@/utils/chat/selfReplyState";
 import { createPersona, createUserRow } from "../../helpers/fixtures";
 import { createScopedModuleMocker, stubLogMembers } from "../../helpers/mockSurface";
 
@@ -422,6 +428,11 @@ describe("per-persona planning", () => {
         author: { id: "managed-hook", username: persona, bot: true },
         webhookId: "managed-hook",
       });
+    const sayInCall = (content: string) => {
+      const post = sayAs("Mirri", content);
+      trackChainedPost(channel.id, createSelfReplyChain("fixture-speaker"), Promise.resolve(post.id));
+      return post;
+    };
     const admit = (message: Message, input: Partial<TomoriChatInput> = {}) =>
       evaluateChatAdmission(normalizeChatInvocation({ client, message, isFromQueue: false, skipLock: true, ...input }));
     async function plan(message: Message, input: Partial<TomoriChatInput> = {}): Promise<ChatTurn | undefined> {
@@ -479,6 +490,8 @@ describe("per-persona planning", () => {
           ),
       ],
       ["another member starts a chain", async () => deliver(await plan(say("rival", "hi Mirri")))],
+      ["a call reply lands", () => plan(sayInCall("nice weather"))],
+      ["a call reply starts a chain", async () => deliver(await plan(sayInCall("hi Juno")))],
       [
         "another member's chain runs out",
         async () => {
@@ -517,6 +530,19 @@ describe("per-persona planning", () => {
       const running = (await plan(say("rival", "hi Juno")))?.lockedTurn.admission.selfReplyChain;
       expect(await plan(reply)).toBeUndefined();
       expect(running).toBe(getSelfReplyChainState(channel.id));
+    });
+
+    it.each([
+      ["no chain is running", null],
+      ["another member's chain ran out", "fixture-starter"],
+    ])("answers a call reply for its speaker when %s", async (_case, owner) => {
+      startSelfReplyChain(channel.id, owner).triggerCount = 4;
+      const turn = await plan(sayInCall("hi Juno"));
+      expect(turn?.userDiscId).toBe("fixture-speaker");
+      expect(turn?.lockedTurn.admission.selfReplyChain).toMatchObject({
+        triggerCount: 0,
+        originUserDiscId: "fixture-speaker",
+      });
     });
   });
 
