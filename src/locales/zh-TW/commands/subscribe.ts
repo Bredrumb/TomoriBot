@@ -1,7 +1,6 @@
 export default {
   subscribe: {
-    conversion_nudge:
-      "用 `/subscribe` 訂閱TomoriBot，每月$7起，即可享有更穩定的服務，還能使用部分無審查模型。",
+    conversion_nudge: "用 `/subscribe` 訂閱TomoriBot，每月$7起，即可享有更穩定的服務，還能使用部分無審查模型。",
     conversion_nudge_registration_failed:
       "無須自備API金鑰或端點，就能享有更穩定的服務，還能使用部分無審查模型。用 `/subscribe` 訂閱TomoriBot，每月$7起。",
     request: {
