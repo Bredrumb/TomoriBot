@@ -92,7 +92,7 @@ async function fetchCachedImage(url: string): Promise<OptimizedImage> {
   }
 }
 
-function detectImageMimeType(buffer: Buffer): string | undefined {
+export function detectImageMimeType(buffer: Buffer): string | undefined {
   if (buffer.length >= 8 && buffer.subarray(0, 8).equals(Buffer.from("89504e470d0a1a0a", "hex"))) {
     return "image/png";
   }

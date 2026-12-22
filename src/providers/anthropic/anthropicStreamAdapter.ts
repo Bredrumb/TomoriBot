@@ -21,6 +21,7 @@ import {
   mergeConsecutiveSameRole,
   type NormalizableMessage,
   providerRequiresAlternation,
+  UNLOADED_IMAGE_NOTICE,
 } from "../utils/strictChatCompat";
 import { buildProviderStopStrings } from "../utils/stopStrings";
 import { parseAccumulatedToolArguments } from "../utils/toolCallArguments";
@@ -752,9 +753,27 @@ export class AnthropicStreamAdapter extends BaseStreamAdapter {
 
                 log.info(`AnthropicStreamAdapter: Added image to ${role} message`);
               } catch (imgErr) {
-                log.warn(`AnthropicStreamAdapter: Failed to process image`, {
-                  error: imgErr instanceof Error ? imgErr.message : String(imgErr),
-                });
+                const fallback = part.fallbackUri;
+                if (fallback && fallback !== part.uri) {
+                  try {
+                    const optimized = await fetchAndOptimizeImage(fallback);
+                    imageTargetBlocks.push({
+                      type: "image",
+                      source: { type: "base64", media_type: optimized.mimeType, data: optimized.data },
+                    });
+                    log.info(`AnthropicStreamAdapter: Image loaded via fallback CDN`);
+                  } catch (fallbackErr) {
+                    log.warn(`AnthropicStreamAdapter: Image processing error (proxy + CDN both failed)`, {
+                      error: fallbackErr instanceof Error ? fallbackErr.message : String(fallbackErr),
+                    });
+                    contentBlocks.push({ type: "text", text: UNLOADED_IMAGE_NOTICE });
+                  }
+                } else {
+                  log.warn(`AnthropicStreamAdapter: Failed to process image`, {
+                    error: imgErr instanceof Error ? imgErr.message : String(imgErr),
+                  });
+                  contentBlocks.push({ type: "text", text: UNLOADED_IMAGE_NOTICE });
+                }
               }
             }
           }

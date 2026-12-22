@@ -25,7 +25,11 @@ import {
 } from "@/utils/discord/renderModifierParser";
 import { collectPersonaNameAliases } from "@/utils/discord/stream/textConfig";
 import { safeDownload } from "@/utils/security/safeDownload";
-import { isSystemInstructionContextItem, relocateAssistantMediaContextItems } from "@/providers/utils/strictChatCompat";
+import {
+  isSystemInstructionContextItem,
+  relocateAssistantMediaContextItems,
+  UNLOADED_IMAGE_NOTICE,
+} from "@/providers/utils/strictChatCompat";
 import {
   buildGifToolHint,
   buildGifUrlPlaceholder,
@@ -1044,11 +1048,13 @@ export class GoogleStreamAdapter extends BaseStreamAdapter {
                   log.warn(`GoogleStreamAdapter: Image processing error (proxy + CDN both failed)`, {
                     error: fallbackErr instanceof Error ? fallbackErr.message : String(fallbackErr),
                   });
+                  geminiParts.push({ text: UNLOADED_IMAGE_NOTICE });
                 }
               } else {
                 log.warn(`GoogleStreamAdapter: Image processing error`, {
                   error: imgErr instanceof Error ? imgErr.message : String(imgErr),
                 });
+                geminiParts.push({ text: UNLOADED_IMAGE_NOTICE });
               }
             }
           } else if (part.type === "image" && "inlineData" in part && part.inlineData) {

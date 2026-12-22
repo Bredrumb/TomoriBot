@@ -5,6 +5,7 @@ import type { StructuredContextItem } from "@/types/misc/context";
 import {
   relocateAssistantMediaContextItems,
   relocateAssistantMediaToUserTurns,
+  UNLOADED_IMAGE_NOTICE,
 } from "@/providers/utils/strictChatCompat";
 import { inlineToolResponseImage, type OpenAIToolImageContentPart } from "@/providers/utils/toolImageContent";
 import { resolveToolCallId } from "@/providers/utils/toolCallIds";
@@ -350,6 +351,6 @@ export async function convertImagePartToOpenAIContentPart(
         error: error instanceof Error ? error.message : String(error),
       });
     }
-    return null;
+    return { type: "text", text: UNLOADED_IMAGE_NOTICE };
   }
 }

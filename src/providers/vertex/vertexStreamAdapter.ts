@@ -32,7 +32,11 @@ import {
 } from "@/providers/utils/gifContextPlaceholders";
 import { generateGeminiStreamWithMediaFallback } from "@/providers/utils/geminiMediaFallback";
 import { buildGeminiToolMediaParts } from "@/providers/utils/geminiToolMediaParts";
-import { isSystemInstructionContextItem, relocateAssistantMediaContextItems } from "@/providers/utils/strictChatCompat";
+import {
+  isSystemInstructionContextItem,
+  relocateAssistantMediaContextItems,
+  UNLOADED_IMAGE_NOTICE,
+} from "@/providers/utils/strictChatCompat";
 import { buildProviderStopStrings } from "../utils/stopStrings";
 import { BaseStreamAdapter } from "../../types/stream/interfaces";
 import type {
@@ -984,11 +988,13 @@ export class VertexStreamAdapter extends BaseStreamAdapter {
                   log.warn(`VertexStreamAdapter: Image processing error (proxy + CDN both failed)`, {
                     error: fallbackErr instanceof Error ? fallbackErr.message : String(fallbackErr),
                   });
+                  geminiParts.push({ text: UNLOADED_IMAGE_NOTICE });
                 }
               } else {
                 log.warn(`VertexStreamAdapter: Image processing error`, {
                   error: imgErr instanceof Error ? imgErr.message : String(imgErr),
                 });
+                geminiParts.push({ text: UNLOADED_IMAGE_NOTICE });
               }
             }
           } else if (part.type === "image" && "inlineData" in part && part.inlineData) {

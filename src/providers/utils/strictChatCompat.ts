@@ -62,6 +62,9 @@ export function applyAssistantPrefixCompletion(
 
 export const CONVERSATION_START_USER_TEXT = "[System: Conversation start]";
 
+export const UNLOADED_IMAGE_NOTICE =
+  "[System: An image in this message could not be loaded. Do not guess or claim to see its contents.]";
+
 function normalizeToParts(content: string | Array<Record<string, unknown>>): Array<Record<string, unknown>> {
   if (typeof content === "string") {
     return [{ type: "text", text: content }];

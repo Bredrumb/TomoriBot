@@ -6,7 +6,7 @@ import {
   buildGifUrlPlaceholder,
   buildInlineGifPlaceholder,
 } from "@/providers/utils/gifContextPlaceholders";
-import { isSystemInstructionContextItem } from "@/providers/utils/strictChatCompat";
+import { isSystemInstructionContextItem, UNLOADED_IMAGE_NOTICE } from "@/providers/utils/strictChatCompat";
 import { ContextItemTag, type StructuredContextItem } from "@/types/misc/context";
 import type { StreamContext } from "@/types/stream/interfaces";
 
@@ -103,7 +103,7 @@ describe("shared system-instruction routing", () => {
   });
 });
 
-stubLogMembers({ info: () => {}, success: () => {} });
+stubLogMembers({ info: () => {}, success: () => {}, warn: () => {} });
 
 const imageAssemblers = [
   {
@@ -111,28 +111,24 @@ const imageAssemblers = [
     build: (contextItems: StructuredContextItem[]) =>
       new GoogleStreamAdapter()["assembleGoogleContext"](contextItems, []),
     gifs: true,
-    fallback: true,
   },
   {
     name: "Vertex",
     build: (contextItems: StructuredContextItem[]) =>
       new VertexStreamAdapter()["assembleVertexContext"](contextItems, []),
     gifs: true,
-    fallback: true,
   },
   {
     name: "OpenRouter",
     build: (contextItems: StructuredContextItem[]) =>
       new OpenrouterStreamAdapter()["assembleOpenrouterContext"](contextItems, []),
     gifs: true,
-    fallback: true,
   },
   {
     name: "Anthropic",
     build: (contextItems: StructuredContextItem[]) =>
       new AnthropicStreamAdapter()["assembleAnthropicContext"](contextItems, []),
     gifs: false,
-    fallback: false,
   },
   {
     name: "OpenAI compatible",
@@ -144,15 +140,10 @@ const imageAssemblers = [
         seesImages: true,
       }),
     gifs: true,
-    fallback: true,
   },
 ];
 
-it.each(imageAssemblers)("$name keeps payload order with four concurrent image downloads", async ({
-  build,
-  gifs,
-  fallback,
-}) => {
+it.each(imageAssemblers)("$name keeps payload order with four concurrent image downloads", async ({ build, gifs }) => {
   const imageUrls = Array.from(
     { length: 5 },
     (_, index) => `https://media.discordapp.net/attachments/1/${index}/image.png`,
@@ -161,7 +152,7 @@ it.each(imageAssemblers)("$name keeps payload order with four concurrent image d
   const pngPayload = (index: number) =>
     Buffer.concat([Buffer.from("89504e470d0a1a0a", "hex"), Buffer.from(`image-${index}`)]);
   const resultFor = (imageUrl: string): downloads.SafeDownloadResult => {
-    if (fallback && imageUrl === imageUrls[1]) return { success: false, error: "network_error" };
+    if (imageUrl === imageUrls[1]) return { success: false, error: "network_error" };
     const index = imageUrl === fallbackUrl ? 1 : imageUrls.indexOf(imageUrl);
     return { success: true, buffer: pngPayload(index), contentType: "image/png" };
   };
@@ -169,7 +160,7 @@ it.each(imageAssemblers)("$name keeps payload order with four concurrent image d
     type: "image",
     uri: imageUrls[index],
     mimeType: "image/png",
-    ...(fallback && index === 1 ? { fallbackUri: fallbackUrl } : {}),
+    ...(index === 1 ? { fallbackUri: fallbackUrl } : {}),
   });
   const parts: StructuredContextItem["parts"] = [
     { type: "text", text: "before" },
@@ -228,15 +219,45 @@ it.each(imageAssemblers)("$name keeps payload order with four concurrent image d
     pending.get(imageUrls[3])?.resolve(resultFor(imageUrls[3]));
     await fifthImage.promise;
     for (const index of [4, 2, 1]) pending.get(imageUrls[index])?.resolve(resultFor(imageUrls[index]));
-    if (fallback) {
-      await fallbackStarted.promise;
-      pending.get(fallbackUrl)?.resolve(resultFor(fallbackUrl));
-    }
+    await fallbackStarted.promise;
+    pending.get(fallbackUrl)?.resolve(resultFor(fallbackUrl));
     pending.get(imageUrls[0])?.resolve(resultFor(imageUrls[0]));
     expect(JSON.stringify(await building)).toBe(baseline);
     expect(maxActive).toBe(4);
-    expect(download).toHaveBeenCalledTimes(fallback ? 6 : 5);
+    expect(download).toHaveBeenCalledTimes(6);
     expect(pending.has("https://example.com/animation.gif")).toBe(false);
+  } finally {
+    download.mockRestore();
+    clearImageCache();
+  }
+});
+
+it.each(imageAssemblers)("$name tells the model about an image only when every download fails", async ({ build }) => {
+  const uri = "https://media.discordapp.net/attachments/1/1/image.png";
+  const fallbackUri = "https://cdn.discordapp.com/attachments/1/1/image.png";
+  const png = Buffer.concat([Buffer.from("89504e470d0a1a0a", "hex"), Buffer.from("fallback-image")]);
+  const download = spyOn(downloads, "safeDownload");
+  const assemble = async (hasFallback: boolean, fallbackLoads: boolean): Promise<string> => {
+    clearImageCache();
+    download.mockClear();
+    download.mockImplementation(async (imageUrl) =>
+      fallbackLoads && imageUrl === fallbackUri
+        ? { success: true, buffer: png, contentType: "image/png" }
+        : { success: false, error: "network_error" },
+    );
+    const image = { type: "image" as const, uri, mimeType: "image/png", ...(hasFallback && { fallbackUri }) };
+    return JSON.stringify(await build([{ role: "user", parts: [{ type: "text", text: "look" }, image] }]));
+  };
+  try {
+    expect(await assemble(false, false)).toContain(UNLOADED_IMAGE_NOTICE);
+    expect(download.mock.calls.map(([imageUrl]) => imageUrl)).toEqual([uri]);
+
+    expect(await assemble(true, false)).toContain(UNLOADED_IMAGE_NOTICE);
+    expect(download.mock.calls.map(([imageUrl]) => imageUrl)).toEqual([uri, fallbackUri]);
+
+    const recovered = await assemble(true, true);
+    expect(recovered).toContain(png.toString("base64"));
+    expect(recovered).not.toContain(UNLOADED_IMAGE_NOTICE);
   } finally {
     download.mockRestore();
     clearImageCache();

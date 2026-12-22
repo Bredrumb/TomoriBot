@@ -3,7 +3,7 @@ import { log } from "../misc/logger";
 import type { ToolContext } from "../../types/tool/interfaces";
 import { MEDIA_LIMITS } from "@/utils/security/rateLimiter";
 import { safeDownload, type SafeDownloadOptions, type SafeDownloadResult } from "@/utils/security/safeDownload";
-import { discordImageKey, optimizeImageBuffer } from "@/utils/image/imageProcessor";
+import { detectImageMimeType, discordImageKey, optimizeImageBuffer } from "@/utils/image/imageProcessor";
 import { appendComponentMediaFromMessage } from "@/utils/chat/contextMedia";
 import { resolveForwardChain } from "@/utils/discord/forwardChain";
 import type { SimplifiedMessageForContext } from "@/utils/text/contextBuilder";
@@ -14,6 +14,10 @@ export interface ImageUrlInfo {
   source: string;
   proxyUrl?: string;
 }
+
+type DiscoveredImageDownload =
+  | { success: true; buffer: Buffer; mimeType: string }
+  | (Pick<SafeDownloadResult, "error" | "details"> & { success: false });
 
 export interface ExtractedImage {
   mimeType: string;
@@ -93,9 +97,9 @@ function buildImageDownloadCandidates(info: ImageUrlInfo): string[] {
 export async function downloadDiscoveredImage(
   info: ImageUrlInfo,
   options: SafeDownloadOptions,
-): Promise<SafeDownloadResult> {
+): Promise<DiscoveredImageDownload> {
   const candidates = buildImageDownloadCandidates(info);
-  let lastResult: SafeDownloadResult = {
+  let lastResult: DiscoveredImageDownload = {
     success: false,
     error: "invalid_response",
     details: "No download candidates available",
@@ -103,11 +107,18 @@ export async function downloadDiscoveredImage(
 
   for (const candidate of candidates) {
     const result = await safeDownload(candidate, options);
-    if (result.success) {
-      return result;
+    if (result.success && result.buffer) {
+      const mimeType = detectImageMimeType(result.buffer);
+      if (mimeType) return { success: true, buffer: result.buffer, mimeType };
+      lastResult = {
+        success: false,
+        error: "invalid_response",
+        details: "Payload is not a supported image format",
+      };
+      continue;
     }
 
-    lastResult = result;
+    lastResult = { success: false, error: result.error, details: result.details };
 
     // Both mirrors carry the same bytes under the same deadline, so an oversized
     // or timed-out first attempt cannot be rescued by trying the second.
@@ -293,12 +304,12 @@ export async function extractImagesFromMessage(
         timeoutMs: 15_000,
         externalSignal: context.abortSignal,
       });
-      if (!imageResponse.success || !imageResponse.buffer) {
+      if (!imageResponse.success) {
         log.warn(`Failed to fetch image from ${imageInfo.source}: ${imageResponse.details ?? imageResponse.error}`);
         continue;
       }
 
-      const optimized = await optimizeImageBuffer(imageResponse.buffer, imageInfo.mimeType);
+      const optimized = await optimizeImageBuffer(imageResponse.buffer, imageResponse.mimeType);
       results.push({ mimeType: optimized.mimeType, data: optimized.data });
 
       log.info(`Successfully converted image from ${imageInfo.source} to base64`);

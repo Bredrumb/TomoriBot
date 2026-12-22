@@ -50,6 +50,9 @@ Adapters enforce strict structural constraints required by downstream model endp
 - **Expiring URL isolation:** Image serialization downloads and optimizes Discord attachments before
   embedding them, avoiding provider-side fetches of expiring URLs. Media handling remains
   provider-specific: Google's adapter can pass supported video links as `fileData`.
+- **Unloaded chat images:** When an image's primary link fails, adapters try its `fallbackUri`. If no
+  link loads, `UNLOADED_IMAGE_NOTICE` takes the image's place so the model does not describe an image
+  it never received.
 - **OpenRouter video limit:** Requests include only the latest video with a supported URI scheme
   across user and assistant history, including multiple attachments in one turn. Earlier videos
   become omission notices while text and images remain. This conservative cap accommodates routes

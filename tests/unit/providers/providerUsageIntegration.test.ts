@@ -102,7 +102,11 @@ scopedMock.module("@/utils/image/imageExtractor", () => ({
     sourceMessageId: "123456789012345678",
     imageUrls: [{ url: "https://example.com/image.png", mimeType: "image/png", source: "attachment" }],
   }),
-  downloadDiscoveredImage: async () => ({ success: true, buffer: Buffer.from("fixture image") }),
+  downloadDiscoveredImage: async () => ({
+    success: true,
+    buffer: Buffer.from("fixture image"),
+    mimeType: "image/png",
+  }),
 }));
 scopedMock.module("@/utils/security/crypto", () => ({ ...realCrypto, decryptApiKey: async () => "fixture-key" }));
 const { OpenRouterEngine } = await import("@/tools/webSearch/openrouterEngine");
