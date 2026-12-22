@@ -2,9 +2,9 @@
 
 export default {
   subscribe: {
-    conversion_nudge: "For more reliable service, subscribe to TomoriBot with `/subscribe`, starting at just $7/month.",
+    conversion_nudge: "Subscribe to TomoriBot with `/subscribe` from $7/month for access to select uncensored models.",
     conversion_nudge_registration_failed:
-      "Skip the setup: subscribe to TomoriBot with `/subscribe` for AI access without your own API key or endpoint, starting at just $7/month.",
+      "Use `/subscribe` to get TomoriBot access without your own API key from $7/month. Plans include select uncensored models.",
     request: {
       title: `Subscription Access`,
       allowance_title: `Not Enough Allowance`,

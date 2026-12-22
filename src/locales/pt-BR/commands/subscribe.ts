@@ -1,8 +1,9 @@
 export default {
   subscribe: {
-    conversion_nudge: "Para um serviço mais confiável, assine o TomoriBot com `/subscribe`, a partir de apenas $7/mês.",
+    conversion_nudge:
+      "Assine o TomoriBot com `/subscribe` a partir de $7/mês para ter acesso a alguns modelos sem censura.",
     conversion_nudge_registration_failed:
-      "Pule a configuração: assine o TomoriBot com `/subscribe` para ter acesso à IA sem precisar de sua própria chave de API ou endpoint, a partir de apenas $7/mês.",
+      "Use `/subscribe` para assinar o TomoriBot a partir de $7/mês sem precisar de uma chave de API própria. Os planos incluem alguns modelos sem censura.",
     request: {
       title: `Acesso por Assinatura`,
       allowance_title: `Cota insuficiente`,

@@ -157,7 +157,9 @@ describe("provider error subscription guidance", () => {
           locale,
         });
         failures.check(`${locale}/${credentialSource}`, () => {
-          expect(tips).toContain(localizedCopy(locale, "commands.subscribe.conversion_nudge"));
+          const offer = localizedCopy(locale, "commands.subscribe.conversion_nudge");
+          expect(tips.startsWith(`- ${offer}\n`)).toBe(true);
+          expect(tips.split(offer)).toHaveLength(2);
           expect(tips).toContain(
             localizedCopy(
               locale,
@@ -178,8 +180,13 @@ describe("provider error subscription guidance", () => {
       { type: "timeout", message: "Timed out", retryable: true },
     ];
     for (const error of errors) {
-      const tips = await renderTips(error, "server", { userDiscId: "123456789012345678" });
-      expect(tips).toContain(localizedCopy("en-US", "commands.subscribe.conversion_nudge"));
+      for (const scope of ["server", "personal"] as const) {
+        const tips = await renderTips(error, scope, { userDiscId: "123456789012345678" });
+        const offer = localizedCopy("en-US", "commands.subscribe.conversion_nudge");
+        expect(tips.startsWith(`- ${offer}\n`)).toBe(true);
+        expect(tips.split(offer)).toHaveLength(2);
+        expect(tips).toContain(localizedCopy("en-US", "genai.tips.support_server"));
+      }
     }
   });
 
