@@ -22,6 +22,8 @@ const USER = { id: "200000000000000001", username: "Juno", bot: false };
 const SOURCE = { provider: "openrouter", model: "fixture/model" };
 const PROMPT = "a damn fine lighthouse,\nred scarf";
 const SPOKEN = "There you go.";
+const DETAILS = [SOURCE.model, "lighthouse", "red scarf"];
+const CDN = "https://cdn.discordapp.com/attachments/1/2/";
 
 const base = {
   channelId: "channel",
@@ -40,23 +42,29 @@ const base = {
   createdTimestamp: 1700000000000,
 };
 
-function file(name: string) {
-  const url = `https://cdn.discordapp.com/attachments/1/2/${name}`;
-  return new Collection([["2", { id: "2", name, url, proxyURL: url, contentType: null }]]);
-}
+// Discord leaves a file out of a message's `attachments` when an embed or component references it.
+const received = (components: readonly unknown[]) =>
+  JSON.parse(JSON.stringify(components).replaceAll("attachment://", CDN));
 
 const imagePost = () => ({
   id: "generated",
   author: BOT,
-  attachments: file("a.png"),
-  components: buildGeneratedImageComponentsV2Payload("a.png", 33100, "en-US", [], false, false, SOURCE).components,
+  components: received(
+    buildGeneratedImageComponentsV2Payload("a.png", 33100, "en-US", [], false, false, SOURCE).components,
+  ),
 });
 
 const videoPost = (name: string) => ({
   id: "generated",
   author: BOT,
-  attachments: file(name),
-  components: buildGeneratedVideoComponentsV2Payload(name, 33100, "en-US", false, SOURCE).components,
+  components: received(buildGeneratedVideoComponentsV2Payload(name, 33100, "en-US", false, SOURCE).components),
+});
+
+const plainPost = (name: string) => ({
+  id: "generated",
+  author: BOT,
+  attachments: new Collection([["2", { id: "2", name, url: CDN + name, proxyURL: CDN + name, contentType: null }]]),
+  content: buildGeneratedMediaSourceLine("en-US", SOURCE),
 });
 
 async function readHistory(post: object, sanitizeEnabled = false) {
@@ -67,6 +75,7 @@ async function readHistory(post: object, sanitizeEnabled = false) {
   });
   const messages = [
     { ...base, id: "request", author: USER, content: "show me" },
+    { ...base, id: "before", author: BOT, content: SPOKEN },
     { ...base, ...post },
     { ...base, id: "reply", author: BOT, content: SPOKEN },
   ] as unknown as Message[];
@@ -150,19 +159,19 @@ describe("persona media posts in later turns", () => {
   afterEach(() => mock.restore());
 
   it.each<[string, () => object, string[]]>([
-    ["image", imagePost, ["33.1", SOURCE.model, "lighthouse", "red scarf"]],
-    ["video", () => videoPost("a.mp4"), ["33.1", SOURCE.model, "lighthouse", "red scarf"]],
-    ["unrecognized video format", () => videoPost("a.mkv"), ["33.1", SOURCE.model, "lighthouse", "red scarf"]],
+    ["image", imagePost, ["33.1", ...DETAILS]],
+    ["video", () => videoPost("a.mp4"), ["33.1", ...DETAILS]],
+    ["unrecognized video format", () => videoPost("a.mkv"), ["33.1", ...DETAILS]],
     [
-      "plain attachment",
+      "unrecognized video format with a reaction",
       () => ({
-        id: "generated",
-        author: BOT,
-        attachments: file("a.png"),
-        content: buildGeneratedMediaSourceLine("en-US", SOURCE),
+        ...videoPost("a.mkv"),
+        reactions: { cache: new Collection([["1", { count: 1, emoji: { id: null, name: "🔥" } }]]) },
       }),
-      [SOURCE.model, "lighthouse", "red scarf"],
+      ["33.1", ...DETAILS],
     ],
+    ["plain attachment", () => plainPost("a.png"), DETAILS],
+    ["unrecognized plain attachment", () => plainPost("a.mkv"), DETAILS],
     [
       "Danbooru gallery",
       () => ({
@@ -189,7 +198,7 @@ describe("persona media posts in later turns", () => {
       }),
       ["red_scarf", "/posts/7"],
     ],
-  ])("keeps %s details in the media note and out of the persona's own words", async (_kind, post, facts) => {
+  ])("keeps details in the media note and out of the persona's own words: %s", async (_kind, post, facts) => {
     const { personaWords, notes } = await readHistory(post());
 
     expect(personaWords).toContain(SPOKEN);

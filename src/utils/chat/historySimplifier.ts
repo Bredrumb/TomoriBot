@@ -251,13 +251,15 @@ export async function simplifyPreparedTextHistory(prepared: PreparedTextHistory,
       simplified.imageAttachments.length > 0 ||
       simplified.videoAttachments.length > 0 ||
       (simplified.documentAttachments?.length ?? 0) > 0 ||
-      (simplified.mediaSourceMessageIds?.length ?? 0) > 0;
+      (simplified.mediaSourceMessageIds?.length ?? 0) > 0 ||
+      !!simplified.mediaDetails;
     const previousHasMedia =
       !!previousEntry &&
       (previousEntry.imageAttachments.length > 0 ||
         previousEntry.videoAttachments.length > 0 ||
         (previousEntry.documentAttachments?.length ?? 0) > 0 ||
-        (previousEntry.mediaSourceMessageIds?.length ?? 0) > 0);
+        (previousEntry.mediaSourceMessageIds?.length ?? 0) > 0 ||
+        !!previousEntry.mediaDetails);
     const previousHasContent =
       !!previousEntry &&
       (!!previousEntry.content ||
@@ -566,7 +568,13 @@ async function simplifyMessage(
     authorPersonaLineageId = null;
   }
 
-  if (!content && imageAttachments.length === 0 && videoAttachments.length === 0 && documentAttachments.length === 0) {
+  if (
+    !content &&
+    !embedResult.mediaDetails &&
+    imageAttachments.length === 0 &&
+    videoAttachments.length === 0 &&
+    documentAttachments.length === 0
+  ) {
     return null;
   }
 
