@@ -447,6 +447,7 @@ async function runGenerationAttempts(
           ? (context.nativeContextItems ?? baseContextItems)
           : baseContextItems,
         isUserImpersonation: context.isUserImpersonation,
+        userId: context.streamingContext.triggererUserId,
         tomoriState: attempt.tomoriState,
         streamContext: context.streamingContext,
       });
@@ -1621,6 +1622,7 @@ function asProviderError(streamResult: StreamResult | undefined): ProviderError 
 }
 
 async function prepareProviderContextItems(args: {
+  userId?: number;
   contextItems: StructuredContextItem[];
   isUserImpersonation: boolean;
   tomoriState: TomoriState;
@@ -1638,6 +1640,7 @@ async function prepareProviderContextItems(args: {
     if (!contextItems.some((item) => item.metadataTag === ContextItemTag.KNOWLEDGE_VERBATIM_TOOL_DEFINITIONS)) {
       const toolItem = await buildVerbatimToolDefinitionsContextItem({
         tomoriState: args.tomoriState,
+        userId: args.userId,
         contextItems,
         isUserImpersonation: args.isUserImpersonation,
         streamContext: args.streamContext,
