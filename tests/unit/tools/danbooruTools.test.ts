@@ -454,6 +454,12 @@ describe("danbooru_search_tags card delivery", () => {
     context.tomoriState.config.tool_notice_verbosity = "verbose";
     await tool.execute(args, context);
 
+    for (const payload of sent) {
+      const [container] = (payload as ComponentsV2MessagePayload).components;
+      expect(container).toMatchObject({ type: ComponentType.Container });
+      expect(container).not.toHaveProperty("accentColor");
+    }
+
     const [minimal, verbose] = sent.map((payload) =>
       extractNoticeTextFromComponents((payload as ComponentsV2MessagePayload).components),
     );

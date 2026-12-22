@@ -998,7 +998,7 @@ async function resolveFallbackNotice(
     {
       titleKey: "genai.fallback_used_title",
       description: describeFallbackDetails(context.locale, notice),
-      color: ColorCode.INFO,
+      color: null,
     },
     "Fallback model usage notice",
   );

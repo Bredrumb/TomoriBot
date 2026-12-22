@@ -1193,7 +1193,7 @@ async function executeToolCall(
     await routeHiddenToolNotice(
       toolContext,
       {
-        color: ColorCode.INFO,
+        color: null,
         titleKey: "genai.thought_log.title",
         description:
           `Tool \`${functionName}\` was used after deliberate tool mode exposed it.\n` +

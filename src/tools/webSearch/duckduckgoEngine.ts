@@ -2,7 +2,7 @@ import type { ToolContext, ToolResult } from "@/types/tool/interfaces";
 import { sendStandardEmbed } from "@/utils/discord/embedHelper";
 import { sendToolNotice } from "@/utils/discord/toolProgressNotice";
 import { buildToolPersonaPostContext } from "@/utils/discord/webhook/toolPersonaDelivery";
-import { log } from "@/utils/misc/logger";
+import { ColorCode, log } from "@/utils/misc/logger";
 import { ResponseSizeError, readBoundedResponse } from "@/utils/security/boundedResponse";
 import { fetchUserRemoteUrl } from "@/utils/security/userRemoteFetch";
 import { getSearchNoticeTitleVars } from "./categoryMetadata";
@@ -276,6 +276,7 @@ export class DuckDuckGoEngine implements WebSearchEngine {
           titleKey: "general.errors.duckduckgo_rate_limit.title",
           descriptionKey: "general.errors.duckduckgo_rate_limit.description",
           footerKey: "general.errors.duckduckgo_rate_limit.footer",
+          color: ColorCode.WARN,
         },
         buildToolPersonaPostContext(context, context.tomoriState),
       ).catch((error) => log.warn("Failed to send DuckDuckGo rate-limit notice (non-fatal)", error as Error));

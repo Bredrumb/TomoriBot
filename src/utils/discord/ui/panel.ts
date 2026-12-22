@@ -55,14 +55,14 @@ export interface BuildPanelContainerOptions {
 
 export function buildPanelContainer(
   components: ComponentInContainerData[],
-  accent?: number | PanelAccentTone,
+  accent?: number | PanelAccentTone | null,
   options?: BuildPanelContainerOptions,
 ): ContainerComponentData<ComponentInContainerData> {
-  const accentColor = typeof accent === "string" ? PANEL_ACCENT_BY_TONE[accent] : (accent ?? PANEL_ACCENT_BY_TONE.info);
+  const accentColor = typeof accent === "string" ? PANEL_ACCENT_BY_TONE[accent] : accent;
   const shouldFormatProse = options?.formatProse ?? true;
   return {
     type: ComponentType.Container,
-    accentColor,
+    ...(accentColor === null ? {} : { accentColor: accentColor ?? PANEL_ACCENT_BY_TONE.info }),
     components: shouldFormatProse ? formatPanelComponentTree(components) : components,
   };
 }

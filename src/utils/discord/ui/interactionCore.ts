@@ -1312,7 +1312,7 @@ export interface NoticeContainerButtonOptions {
 
 export interface NoticeContainerOptions {
   locale: string;
-  color?: AccentColorInput;
+  color?: AccentColorInput | null;
   titleKey: string;
   titleVars?: Record<string, string | number | boolean>;
   descriptionKey?: string;
@@ -1327,7 +1327,7 @@ export interface NoticeContainerOptions {
 
 export function buildNoticeContainer(options: NoticeContainerOptions): TopLevelComponentData[] {
   const { locale } = options;
-  const accentColor = resolveAccentColor(options.color);
+  const accentColor = options.color === null ? null : resolveAccentColor(options.color);
   if (options.minimal) {
     const title: ComponentInContainerData = {
       type: ComponentType.TextDisplay,

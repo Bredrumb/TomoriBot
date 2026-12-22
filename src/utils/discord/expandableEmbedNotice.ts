@@ -161,7 +161,7 @@ async function sendNoticeContainerMessage(
 ): Promise<Message | null> {
   const components = buildNoticeContainer({
     locale,
-    color: embedOptions.color ?? ColorCode.INFO,
+    color: embedOptions.color,
     titleKey: embedOptions.titleKey,
     titleVars: embedOptions.titleVars,
     descriptionKey: embedOptions.descriptionKey,

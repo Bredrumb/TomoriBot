@@ -1060,7 +1060,7 @@ describe("runGenerationTurn fallback behavior", () => {
       expect(result.fallbackNotice).toBeUndefined();
       expect(routeHiddenNotice).toHaveBeenCalledWith(
         expect.objectContaining({ tomoriState: context.currentPersona }),
-        expect.objectContaining({ titleKey: "genai.fallback_used_title" }),
+        expect.objectContaining({ titleKey: "genai.fallback_used_title", color: null }),
         expect.any(String),
       );
     } finally {
