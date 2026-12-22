@@ -24,6 +24,8 @@ import { collectPersonaNameAliases } from "@/utils/discord/stream/textConfig";
 import { sendPersonaPost } from "@/utils/discord/webhook/personaPost";
 import { tomoriChat } from "@/events/messageCreate/tomoriChat";
 import { log } from "@/utils/misc/logger";
+import { TOMORIBOT_ERROR_FOOTER_KEY } from "@/utils/discord/stream/errorUi";
+import { voiceContentRejection, voiceFailureFooter } from "@/utils/speech/voiceMessageFailure";
 import { synthesizeVoiceMessage } from "@/utils/speech/voiceMessageSynthesis";
 import {
   elevenLabsVoiceErrorKey,
@@ -179,7 +181,12 @@ type OpenStream = ReturnType<TranscriptionStreams["begin"]>;
 type StreamAttempt = StreamFinal | null | undefined;
 type SegmentAccess = ReturnType<typeof createSegmentAccess>;
 type SegmentTranscription = AudioBufferTranscriptionResult & { target: TranscriptionTarget };
-type FailureRoute = { source: "personal" | "server"; route: string };
+type FailureRoute = {
+  source: "personal" | "server";
+  route: string;
+  descriptionKey?: string;
+  footer?: ReturnType<typeof voiceFailureFooter>;
+};
 
 interface SegmentCapture {
   turn: MicrophoneTurn;
@@ -1853,6 +1860,7 @@ async function prepareVoiceInput(
       | "text_failed"
       | "text_quota"
       | "speech_setup"
+      | "playback_failed"
       | "speech_failed"
       | "speech_quota"
       | ElevenLabsVoiceFailure,
@@ -1868,9 +1876,10 @@ async function prepareVoiceInput(
       room: voiceChannel,
       locale,
       titleKey: "commands.voice.turn.unavailable_title",
-      descriptionKey: isElevenLabsVoiceFailure(reason)
-        ? elevenLabsVoiceErrorKey(reason)
-        : `commands.voice.turn.${reason}`,
+      descriptionKey:
+        route?.descriptionKey ??
+        (isElevenLabsVoiceFailure(reason) ? elevenLabsVoiceErrorKey(reason) : `commands.voice.turn.${reason}`),
+      ...(reason === "playback_failed" ? { footerKey: TOMORIBOT_ERROR_FOOTER_KEY } : route?.footer),
       recipient,
       signal: replySignal,
     });
@@ -2206,6 +2215,9 @@ async function processVoiceReply(
           route: {
             source: attempt?.owner.kind ?? speech.target?.owner.kind ?? "server",
             route: attempt ? `${attempt.provider}:${attempt.model}` : result.backendKey,
+            descriptionKey:
+              result.errorKind === "content_blocked" ? voiceContentRejection(result).descriptionKey : undefined,
+            footer: voiceFailureFooter(result),
           },
         };
         log.warn("Voice reply clause could not be synthesized", {
@@ -2767,7 +2779,7 @@ async function processVoiceReply(
   }
   if (playbackError) {
     log.warn(`Voice playback failed | ${tag}`, playbackError);
-    await warn("speech_failed", undefined, signal);
+    await warn("playback_failed", undefined, signal);
   } else if (voiceFailure && !playback.fullyPlayed) {
     await warn(voiceFailure.reason, voiceFailure.route, signal);
   } else if (playback.clauses === 0 && playback.speechChars > 0) {

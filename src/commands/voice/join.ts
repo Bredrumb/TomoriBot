@@ -9,7 +9,7 @@ import {
   type VoiceState,
 } from "discord.js";
 import { hasLiveCredential } from "@/providers/google/geminiLive";
-import { TOMORIBOT_ERROR_FOOTER_KEY } from "@/utils/discord/stream/errorUi";
+import { resolveProviderErrorFooter, TOMORIBOT_ERROR_FOOTER_KEY } from "@/utils/discord/stream/errorUi";
 import { voiceFailureEmbed } from "@/utils/speech/voiceMessageFailure";
 import { replyInfoEmbed } from "@/utils/discord/ui/interactionCore";
 import { createStandardEmbed } from "@/utils/discord/embedHelper";
@@ -343,6 +343,14 @@ export async function execute(
       if (!canWarmRoom()) return await warn("setup_changed");
       if ("issue" in warmup) {
         const { issue } = warmup;
+        if (typeof issue !== "string" && issue.key === "provider_failure") {
+          return await replyInfoEmbed(interaction, locale, {
+            titleKey: "commands.voice.join.unavailable_title",
+            descriptionKey: `commands.voice.join.${issue.issue}`,
+            color: ColorCode.WARN,
+            ...resolveProviderErrorFooter({ providerName: issue.providerName, textCredentialSource: issue.source }),
+          });
+        }
         if (typeof issue !== "string" && issue.key === "speech_warm_failed") {
           return await replyInfoEmbed(interaction, locale, {
             ...(await voiceFailureEmbed(issue.failure, interaction.user.id, ready.persona.server_id)),

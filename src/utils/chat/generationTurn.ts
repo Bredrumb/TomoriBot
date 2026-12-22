@@ -208,20 +208,33 @@ export async function probeVoiceTextRoute(params: {
   canRequest: () => Promise<boolean>;
   greetingContext?: VoiceGreetingContext;
   onModelAttempt?: (provider: string, model: string) => void;
-}): Promise<WarmedVoiceTextRoute | "failed" | "spend"> {
+}): Promise<
+  | WarmedVoiceTextRoute
+  | "text_warm_failed"
+  | "text_spend"
+  | "text_quota_unavailable"
+  | "text_timeout"
+  | {
+      key: "provider_failure";
+      issue: "text_access_denied" | "text_limit" | "text_blocked" | "text_unavailable";
+      providerName: string;
+      source: ResolvedCredentials["source"];
+    }
+> {
   const { room, state, credentials, caller, userId, signal, canRequest, greetingContext } = params;
   const { source, usageContext } = credentials;
   const constraints: TurnConstraints = { disableAllTools: true, spokenOutput: "warmup" };
   const probeState = applyTurnConstraints(state, constraints);
   let quota: Awaited<ReturnType<typeof reserveTextQuota>> | undefined;
   let answered = false;
-  let denied = false;
+  let lastResult: StreamResult | undefined;
+  let providerName = state.llm.llm_provider;
   const pool: FallbackEntry[] = [{ kind: "llm", model: state.llm }, ...resolveFallbackEntries(state)];
   applyModelRandomizer(pool, state.config.model_randomizer_enabled);
   try {
     if (source === "server") {
       quota = await reserveTextQuota(state.server_id, caller.id);
-      if (!quota.allowed) return "spend";
+      if (!quota.allowed) return "text_spend";
     }
     for (const [index, entry] of pool.entries()) {
       if (signal.aborted || !(await canRequest()) || signal.aborted) break;
@@ -254,7 +267,8 @@ export async function probeVoiceTextRoute(params: {
           : [{ role: "user", parts: [{ type: "text", text: "Reply with one word: ready." }] }];
         if (signal.aborted || !(await canRequest()) || signal.aborted) break;
         let greeting = "";
-        params.onModelAttempt?.(attempt.tomoriState.llm.llm_provider, config.model);
+        providerName = attempt.tomoriState.llm.llm_provider;
+        params.onModelAttempt?.(providerName, config.model);
         const result = await withProviderUsageContext(
           requestUsage,
           () =>
@@ -310,12 +324,11 @@ export async function probeVoiceTextRoute(params: {
             greeting: greeting || undefined,
           };
         }
-        const refusal = findProviderRequestDeniedError(result.data);
-        denied ||= refusal !== null;
-        if (result.status === "error" && !result.providerFailureReported) throw refusal ?? result.data;
+        lastResult = result;
+        if (result.status === "error" && !result.providerFailureReported) throw result.data;
       } catch (error) {
         const refusal = findProviderRequestDeniedError(error);
-        denied ||= refusal !== null;
+        lastResult = { status: "error", data: error };
         await reportProviderFailure({
           summary: "Voice text warm-up failed",
           errorType: "VoiceTextWarmupFailed",
@@ -323,14 +336,26 @@ export async function probeVoiceTextRoute(params: {
           expected: signal.aborted || refusal !== null,
           serverId: state.server_id,
           userId,
-          dimensions: { provider: state.llm.llm_provider, owner: source },
+          dimensions: { provider: providerName, owner: source },
           redactValues: [apiKey, credentials.apiKey],
         });
       }
     }
-    return denied ? "spend" : "failed";
+    if (findProviderRequestDeniedError(lastResult?.data)) return "text_spend";
+    const failure = asProviderError(lastResult);
+    if (lastResult?.status === "timeout" || failure?.type === "timeout") return "text_timeout";
+    const code = String(failure?.code ?? "");
+    const route = { key: "provider_failure", providerName, source } as const;
+    if (failure?.type === "content_blocked") return { ...route, issue: "text_blocked" };
+    if (failure?.type === "rate_limit" || ["402", "429", "RESOURCE_EXHAUSTED"].includes(code))
+      return { ...route, issue: "text_limit" };
+    if (["401", "403", "UNAUTHENTICATED", "PERMISSION_DENIED"].includes(code))
+      return { ...route, issue: "text_access_denied" };
+    if (failure?.type === "provider_overloaded" || ["500", "502", "503", "504"].includes(code))
+      return { ...route, issue: "text_unavailable" };
+    return "text_warm_failed";
   } catch (error) {
-    if (error instanceof QuotaUnavailableError) return "spend";
+    if (error instanceof QuotaUnavailableError) return "text_quota_unavailable";
     throw error;
   } finally {
     if (quota?.reservation && !answered) {

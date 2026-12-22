@@ -91,6 +91,14 @@ export default {
       caller_cooldown: "The server's chat cooldown is active. Try again in {seconds}s.",
       text_spend: `Check the reply provider's spending limit or the server's text quota.`,
       speech_spend: `Check the speech provider's budget and credentials.`,
+      text_quota_unavailable: "I couldn't check the server's text quota. Try joining again in a moment.",
+      text_access_denied: "The reply provider refused access. Check the API key and its access to the selected model.",
+      text_limit: "The reply provider reached a limit. Check its quota and billing status before trying again.",
+      text_blocked: "The reply provider blocked the warm-up request. Review the persona's prompt and sample dialogue.",
+      text_unavailable: "The reply provider is temporarily unavailable. Try joining again in a few minutes.",
+      stt_access_denied:
+        "The transcription provider refused access. Check the API key and its access to the selected model.",
+      stt_limit: "The transcription provider reached a limit. Check its quota and billing status before trying again.",
       text_warm_failed: `Check the reply model and its provider credentials.`,
       stt_warm_failed: `Check the Speech to Text service, model, and credentials.`,
       speech_conversion_failed: `I received audio but couldn't convert it for the voice channel.`,
@@ -316,6 +324,7 @@ export default {
       text_failed: `I couldn't generate a reply. Try again or check the reply provider.`,
       text_quota: "The reply provider reached a quota, rate limit, or spending limit. Try again when it is available.",
       speech_setup: `Check the speech model and its credentials in /config or /personal config. The main persona needs a compatible voice in /config.`,
+      playback_failed: "I couldn't play the audio in this voice channel. Check that I can speak here and try again.",
       speech_failed: `I couldn't speak the reply. Check the speech provider and the main persona's voice.`,
       speech_quota:
         "The speech provider reached a quota, rate limit, or spending limit. Try again when it is available.",

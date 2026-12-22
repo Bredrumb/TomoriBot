@@ -168,7 +168,12 @@ sample dialogues to write a greeting for the room. The prompt identifies the mem
 who ran the command by their server display name. When the inviter is in the room with Minimal
 privacy, the greeting can mention their visible Discord activity, including a Spotify track or
 custom status. The bot reads cached activity during warm-up if it has the Guild Presences intent.
-Later spoken turns do not refresh it. The speech probe synthesizes that line when
+Later spoken turns do not refresh it.
+
+A failed text or transcription probe reports the last attempted provider's access or quota
+refusal privately. A failed quota lookup has a separate notice. A successful fallback suppresses
+earlier failures. An empty transcript is valid for the silent transcription probe.
+The speech probe synthesizes the greeting when
 usable and keeps the audio. The bot rechecks room access and route selections before connecting.
 Once Discord confirms the room and the voice connection is ready, the bot accepts input and plays
 any buffered greeting if someone is still there. The greeting opens the call history under the persona's name. If someone
@@ -809,6 +814,9 @@ refused the request and to select recovery tips. The same attempt controls acces
 Only the requester can inspect a personal provider response. A server credential requires
 `Manage Server`. The modal and operator diagnostics use the response with the request credential
 removed. A failure converting buffered audio during warm-up gets its own TomoriBot notice and log.
+During a call, a blocked voice description or speech request keeps the provider footer.
+Personal failures go to the speaker by DM. Server failures and local playback errors go to the room.
+The playback notice names TomoriBot as its source.
 
 The speech tool sends the model a safe code, localized reason and recovery steps. Provider bodies
 stay out of tool results and ordinary replies. A content refusal stops fallback before audio

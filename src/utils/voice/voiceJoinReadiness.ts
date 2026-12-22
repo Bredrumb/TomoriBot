@@ -19,6 +19,8 @@ import { synthesizeVoiceMessage, type VoiceMessageSynthesisResult } from "@/util
 import { resolveBotSendBlock } from "@/utils/discord/botSendBlock";
 import { collectPersonaNameAliases } from "@/utils/discord/stream/textConfig";
 import { log } from "@/utils/misc/logger";
+import type { ProviderDisplaySource } from "@/utils/provider/providerInfoRegistry";
+import { speechProviderDisplaySource, type TranscriptionTarget } from "@/utils/provider/speechEndpointResolver";
 import { isIrodoriTtsEndpoint } from "@/utils/provider/customSpeechEndpointSettings";
 import {
   createVoiceAudioConsumer,
@@ -272,7 +274,10 @@ export function voiceJoinSelection(ready: ReadyVoiceJoin) {
   };
 }
 
-type WarmupIssue = VoiceJoinIssue | { key: "speech_warm_failed"; failure: VoiceMessageSynthesisResult };
+type WarmupIssue =
+  | VoiceJoinIssue
+  | { key: "speech_warm_failed"; failure: VoiceMessageSynthesisResult }
+  | { key: "provider_failure"; issue: string; providerName: ProviderDisplaySource; source: "server" | "personal" };
 
 class VoiceWarmupRefusal extends Error {
   constructor(public readonly issue: WarmupIssue) {
@@ -366,7 +371,7 @@ export async function warmVoiceJoin(
       });
     let result = await probe(text);
     if (
-      typeof result === "string" &&
+      (typeof result === "string" || "issue" in result) &&
       text.credentials.source === "personal" &&
       (await canRequest()) &&
       !stageSignal.aborted
@@ -379,14 +384,14 @@ export async function warmVoiceJoin(
         if (fallback.invocation && (await canRequest())) result = await probe(fallback);
       }
     }
-    if (typeof result === "string")
-      throw new VoiceWarmupRefusal(result === "spend" ? "text_spend" : "text_warm_failed");
+    if (typeof result === "string" || "issue" in result) throw new VoiceWarmupRefusal(result);
     warmedText = result;
   });
   if (textIssue || !warmedText || !(await canRequest())) return { issue: textIssue ?? "room_changed" };
 
   const sttRoute = { serverId, targets: transcription.targets.map(warmupTargetLabel) };
   const sttIssue = await runWarmupStage("stt", STT_WARMUP_MS, signal, sttRoute, async (stageSignal) => {
+    let attempted: TranscriptionTarget | undefined;
     const result = await transcribeAudioBuffer({
       serverId: persona.server_id,
       userId: userId ?? undefined,
@@ -396,10 +401,29 @@ export async function warmVoiceJoin(
       filename: "voice-readiness.wav",
       mimeType: "audio/wav",
       abortSignal: stageSignal,
-      onAttempt: recordModel && ((target) => recordVoiceTranscriptionModel(recordModel, target)),
+      onAttempt: (target) => {
+        attempted = target;
+        if (recordModel) recordVoiceTranscriptionModel(recordModel, target);
+      },
     });
     if (result.failureReason && result.failureReason !== "empty_transcript") {
-      throw new VoiceWarmupRefusal(result.failureReason === "missing_api_key" ? "stt_key" : "stt_warm_failed");
+      if (result.failureReason === "missing_api_key") throw new VoiceWarmupRefusal("stt_key");
+      const status = result.providerStatus;
+      if (attempted && status !== undefined && status >= 400) {
+        const issue =
+          status === 401 || status === 403
+            ? "stt_access_denied"
+            : status === 402 || status === 429
+              ? "stt_limit"
+              : "stt_warm_failed";
+        throw new VoiceWarmupRefusal({
+          key: "provider_failure",
+          issue,
+          providerName: speechProviderDisplaySource(attempted),
+          source: attempted.kind === "hosted-model" ? attempted.owner.kind : "server",
+        });
+      }
+      throw new VoiceWarmupRefusal("stt_warm_failed");
     }
   });
   if (sttIssue || !(await canRequest())) return { issue: sttIssue ?? "room_changed" };

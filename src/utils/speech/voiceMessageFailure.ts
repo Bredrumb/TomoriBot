@@ -70,6 +70,19 @@ function voiceFailureCopy(result: VoiceMessageSynthesisResult, typedDesign: bool
   return { descriptionKey: "commands.voice.join.speech_warm_failed", tipKeys: ["genai.tips.test_speech_model"] };
 }
 
+export function voiceFailureFooter(result: VoiceMessageSynthesisResult) {
+  const attempt = result.attempts?.at(-1);
+  if (!attempt || (result.errorKind !== "content_blocked" && (result.providerStatus ?? 0) < 400)) return;
+  const custom =
+    result.backendKey === "tts-clone" ||
+    result.backendKey === "tts-voice-design" ||
+    result.backendKey === "openai-compatible-tts";
+  return resolveProviderErrorFooter({
+    providerName: custom && result.targetLabel ? { label: result.targetLabel } : attempt.provider,
+    textCredentialSource: attempt.owner.kind,
+  });
+}
+
 export async function voiceFailureEmbed(
   result: VoiceMessageSynthesisResult,
   userDiscId: string,
@@ -78,12 +91,7 @@ export async function voiceFailureEmbed(
 ): Promise<StandardEmbedOptions> {
   const attempt = result.attempts?.at(-1);
   const copy = voiceFailureCopy(result, typedDesign);
-  const providerRefusal = result.errorKind === "content_blocked" || (result.providerStatus ?? 0) >= 400;
   const textCredentialSource = attempt?.owner.kind;
-  const custom =
-    result.backendKey === "tts-clone" ||
-    result.backendKey === "tts-voice-design" ||
-    result.backendKey === "openai-compatible-tts";
   return {
     titleKey: "commands.generate.voice-message.synthesis_failed_title",
     ...copy,
@@ -94,12 +102,7 @@ export async function voiceFailureEmbed(
       serverId,
       credentialScope: textCredentialSource,
     }),
-    ...(providerRefusal &&
-      attempt &&
-      resolveProviderErrorFooter({
-        providerName: custom && result.targetLabel ? { label: result.targetLabel } : attempt.provider,
-        textCredentialSource,
-      })),
+    ...voiceFailureFooter(result),
     ...(result.providerDetail &&
       attempt && {
         restrictedDetail: buildRestrictedErrorDetail(result.providerDetail, {
