@@ -1,0 +1,299 @@
+import { afterEach, beforeAll, beforeEach, describe, expect, it, spyOn } from "bun:test";
+import {
+  MessageFlags,
+  SlashCommandSubcommandBuilder,
+  type ApplicationCommandOptionChoiceData,
+  type AutocompleteInteraction,
+  type ChatInputCommandInteraction,
+  type Client,
+  type ModalSubmitInteraction,
+  type Webhook,
+} from "discord.js";
+import { autocomplete, configureSubcommand, execute } from "@/commands/generate/image";
+import { savedProviderConfigSchema, type TomoriState } from "@/types/db/schema";
+import type { ModalOptions } from "@/types/discord/modal";
+import type { WhitelistCheckResult } from "@/types/misc/channelWhitelist";
+import * as whitelistCache from "@/utils/cache/channelWhitelistCache";
+import * as spotlightCache from "@/utils/cache/personalSpotlightCache";
+import * as stateCache from "@/utils/cache/tomoriStateCache";
+import * as planner from "@/utils/provider/hiddenImageTurn";
+import * as credentials from "@/utils/provider/credentialResolver";
+import * as webhooks from "@/utils/discord/webhook/webhookCore";
+import * as quota from "@/utils/quota/imageQuotaManager";
+import { cooldownRepository } from "@/utils/db/repositories/CooldownRepository";
+import { llmProviderRepo, personaRepository, userRepository } from "@/utils/db/repositories";
+import type { PersonalSpotlightStatus } from "@/utils/db/repositories/UserRepository";
+import * as interactionCore from "@/utils/discord/ui/interactionCore";
+import * as models from "@/utils/provider/generationModels";
+import { initializeLocalizer } from "@/utils/text/localizer";
+import { callMethods, makeFakeInteraction } from "../../helpers/fakeInteraction";
+import { createLlmRow, createPersona, createUserRow } from "../../helpers/fixtures";
+import { localizedCopy } from "../../helpers/localeCases";
+import { stubAllShardOwnership } from "../../helpers/shardOwnership";
+
+const GUILD_ID = "fixture-guild";
+const CHANNEL_ID = "fixture-channel";
+const OPEN_ACCESS: WhitelistCheckResult = {
+  isTriggerAllowed: true,
+  hasActiveWhitelist: false,
+  hasActiveChannelWhitelist: false,
+  isChannelWhitelisted: false,
+  hasActiveRoleWhitelist: false,
+  isRoleWhitelisted: false,
+  hasActivePersonaWhitelist: false,
+  hasChannelCooldownOverride: false,
+};
+const MODEL: models.GenerationModelChoice = {
+  kind: "image",
+  source: "server",
+  provider: "google",
+  modelId: 7,
+  name: "fixture-model",
+};
+
+const user = createUserRow();
+const client = { user: { id: "fixture-bot" } } as Client;
+let personas: TomoriState[] = [];
+let whitelist = OPEN_ACCESS;
+let spotlight: PersonalSpotlightStatus | null = null;
+let forms: ModalOptions[] = [];
+let started: Parameters<typeof planner.runHiddenImageTurn>[0][];
+const webhook = { id: "fixture-webhook" } as Webhook;
+const restores: Array<{ mockRestore(): void }> = [];
+
+stubAllShardOwnership();
+beforeAll(initializeLocalizer);
+beforeEach(() => {
+  useRoster(40);
+  whitelist = OPEN_ACCESS;
+  spotlight = null;
+  forms = [];
+  started = [];
+  restores.push(
+    spyOn(stateCache, "getCachedAllPersonas").mockImplementation(async () => personas),
+    spyOn(stateCache, "getCachedTomoriState").mockImplementation(async () => personas[0]),
+    spyOn(personaRepository, "loadState").mockImplementation(async () => personas[0]),
+    spyOn(whitelistCache, "getCachedWhitelistStatus").mockImplementation(async () => whitelist),
+    spyOn(spotlightCache, "getCachedPersonalSpotlightStatus").mockImplementation(async () => spotlight),
+    spyOn(userRepository, "loadByDiscordId").mockResolvedValue(user),
+    spyOn(models, "loadGenerationModelChoices").mockResolvedValue([MODEL]),
+    spyOn(models, "validateGenerationModelSelection").mockResolvedValue(MODEL),
+    spyOn(llmProviderRepo, "loadUserSavedProviderConfigs").mockResolvedValue([]),
+    spyOn(personaRepository, "loadServerPersonaSummaries").mockImplementation(async () =>
+      personas.map((p) => ({
+        ...p,
+        persona_id: Number(p.persona_id),
+        webhook_avatar_url: p.webhook_avatar_url ?? null,
+      })),
+    ),
+    spyOn(cooldownRepository, "checkMessageTriggerCooldownWithWhitelist").mockResolvedValue({
+      isOnCooldown: false,
+      remainingSeconds: 0,
+      cooldownType: 0,
+    }),
+    spyOn(cooldownRepository, "setMessageTriggerCooldownWithWhitelist").mockResolvedValue(),
+    spyOn(quota, "checkImageQuota").mockResolvedValue({ allowed: true }),
+    spyOn(quota, "reserveImageQuota"),
+    spyOn(webhooks, "getOrCreateWebhook").mockResolvedValue({ webhook }),
+    spyOn(webhooks, "resolvePersonaWebhookIdentity").mockImplementation(async (p) => ({
+      avatarUrl: p.webhook_avatar_url ?? undefined,
+    })),
+    spyOn(planner, "runHiddenImageTurn").mockImplementation(async (input) => {
+      started.push(input);
+      return { success: true };
+    }),
+  );
+});
+afterEach(() => {
+  for (const spy of restores.splice(0).reverse()) spy.mockRestore();
+});
+
+function useRoster(count: number): void {
+  personas = Array.from({ length: count }, (_, index) =>
+    createPersona({
+      persona_id: index + 1,
+      llm: createLlmRow({ has_tools: true }),
+      config: { imagegen_enabled: true, diffusion_model_id: 7 },
+      persona_prompt: `Profile ${index + 1}`,
+      webhook_avatar_url: `https://example.org/${index + 1}.png`,
+      persona_lineage_id: index + 101,
+      persona_nickname: `Persona ${index + 1}`,
+      is_alter: index > 0,
+    }),
+  );
+}
+
+function whitelistOnly(...allowedIds: number[]): void {
+  whitelist = {
+    ...OPEN_ACCESS,
+    hasActivePersonaWhitelist: true,
+    restrictedPersonaIds: personas.flatMap(({ persona_id }) =>
+      persona_id && !allowedIds.includes(persona_id) ? [persona_id] : [],
+    ),
+    whitelistedPersonaIds: [],
+  };
+}
+
+function spotlightOnly(...personaIds: number[]): void {
+  spotlight = {
+    serverId: 1,
+    userId: 1,
+    channelDiscId: CHANNEL_ID,
+    personaIds,
+    autoTriggerPersonaId: null,
+    expiresAt: null,
+    createdAt: null,
+    updatedAt: null,
+  };
+}
+
+async function suggest(option: string, typed = ""): Promise<string[]> {
+  let choices: ApplicationCommandOptionChoiceData[] = [];
+  const { interaction } = makeFakeInteraction({
+    guildId: GUILD_ID,
+    guild: { id: GUILD_ID, members: { cache: new Map() }, channels: { cache: new Map() } },
+    channel: { id: CHANNEL_ID, isThread: () => false },
+  });
+  Object.assign(interaction.options, {
+    getFocused: (full?: boolean) => (full ? { name: option, value: typed } : typed),
+    getSubcommand: () => "image",
+  });
+  Object.assign(interaction, {
+    locale: "en-US",
+    commandName: "generate",
+    isAutocomplete: () => true,
+    respond: async (data: ApplicationCommandOptionChoiceData[]) => {
+      choices = data;
+    },
+  });
+  await autocomplete(client, interaction as unknown as AutocompleteInteraction);
+  return choices.map((choice) => String(choice.value));
+}
+
+async function run(persona?: string, whileOpen?: () => void, mode = "auto", cancel = false) {
+  const channel = {
+    id: CHANNEL_ID,
+    isThread: () => false,
+    permissionsFor: () => ({ has: () => true }),
+    messages: { fetch: async () => new Map() },
+    fetchWebhooks: async () => [],
+  };
+  const command = makeFakeInteraction({
+    guildId: GUILD_ID,
+    guild: { id: GUILD_ID, members: { me: {} }, channels: { cache: new Map() } },
+    channel,
+  });
+  const values: Record<string, string | undefined> = { mode, persona, model: models.generationModelValue(MODEL) };
+  Object.assign(command.interaction.options, {
+    getString: (key: string) => values[key] ?? null,
+    getSubcommand: () => "image",
+  });
+  const submission = makeFakeInteraction({ deferred: true });
+  restores.push(
+    spyOn(interactionCore, "promptWithRawModal").mockImplementation(async (_, __, options, defer) => {
+      forms.push(options);
+      if (mode === "auto") expect(defer).toBe(MessageFlags.Ephemeral);
+      whileOpen?.();
+      if (cancel) return { outcome: "timeout" };
+      return {
+        outcome: "submit",
+        interaction: submission.interaction as unknown as ModalSubmitInteraction,
+        values: { generate_image_auto_setting: "snapshot", generate_image_auto_prompt: "night sky" },
+      };
+    }),
+  );
+  await execute(client, command.interaction as unknown as ChatInputCommandInteraction, user, "en-US");
+  return { command: command.calls, submission: submission.calls };
+}
+
+function noGeneration() {
+  expect(started).toHaveLength(0);
+  expect(quota.reserveImageQuota).not.toHaveBeenCalled();
+  expect(cooldownRepository.setMessageTriggerCooldownWithWhitelist).not.toHaveBeenCalled();
+}
+
+describe("image persona", () => {
+  it("offers model and persona suggestions independently", async () => {
+    const { options } = configureSubcommand(new SlashCommandSubcommandBuilder()).toJSON();
+    for (const name of ["model", "persona"])
+      expect(options?.find((o) => o.name === name)).toMatchObject({ required: false, autocomplete: true });
+    expect(await suggest("model")).toEqual([models.generationModelValue(MODEL)]);
+    expect(await suggest("persona", "40")).toEqual(["40"]);
+  });
+  it.each(["40", " persona 40 "])("plans and sends with %s", async (persona) => {
+    await run(persona);
+    expect(forms[0].components.map((c) => c.customId)).toEqual([
+      "generate_image_auto_prompt",
+      "generate_image_auto_setting",
+    ]);
+    expect(started[0]).toMatchObject({
+      webhook,
+      personaUsername: "Persona 40",
+      personaAvatarUrl: personas[39].webhook_avatar_url,
+      contextPersonaOverride: { tomoriNickname: "Persona 40", personaPrompt: "Profile 40", personaLineageId: 140 },
+      extraDirection: "night sky",
+      aspectRatio: "1:1",
+      imageModelSelection: MODEL,
+    });
+  });
+  it.each([1, 3])("defaults to the first available persona %i", async (id) => {
+    if (id !== 1) whitelistOnly(3, 4);
+    await run();
+    expect(started[0].personaUsername).toBe(personas[id - 1].persona_nickname);
+  });
+  it.each(["unknown", "ambiguous", "whitelist", "spotlight"])("refuses %s privately before opening", async (reason) => {
+    if (reason === "ambiguous") personas[1].persona_nickname = "Persona 40";
+    if (reason === "whitelist") whitelistOnly(1);
+    if (reason === "spotlight") spotlightOnly(1);
+    const { command } = await run(reason === "unknown" ? "Missing" : "Persona 40");
+    expect(callMethods(command)).toEqual(["reply"]);
+    expect(command[0].args[0]).toMatchObject({ flags: MessageFlags.Ephemeral });
+    expect(JSON.stringify(command)).toContain(
+      localizedCopy("en-US", "commands.generate.image.persona_unavailable_description"),
+    );
+    expect(forms).toHaveLength(0);
+    noGeneration();
+  });
+  it.each(["removed", "restricted", "default"])("rechecks the %s sender on submit", async (reason) => {
+    const { submission } = await run(reason === "default" ? undefined : "40", () => {
+      if (reason === "removed") personas.pop();
+      else if (reason === "restricted") whitelistOnly(1);
+      else spotlightOnly(2);
+    });
+    expect(JSON.stringify(submission)).toContain(
+      localizedCopy("en-US", "commands.generate.image.persona_changed_description"),
+    );
+    noGeneration();
+  });
+  it("does not charge or start cooldown after closing", async () => {
+    await run("40", undefined, "auto", true);
+    expect(forms).toHaveLength(1);
+    noGeneration();
+  });
+  it("ignores persona for manual prompts", async () => {
+    restores.push(
+      spyOn(credentials, "resolveCapabilityCredentials").mockResolvedValue({
+        provider: "google",
+        apiKey: "fixture",
+        source: "server",
+        keyVersion: 1,
+        modelId: 7,
+        savedConfig: savedProviderConfigSchema.parse({
+          server_id: 1,
+          provider: "google",
+          api_key: null,
+          llm_id: null,
+          diffusion_model_id: 7,
+          embedding_model_id: null,
+          nai_diffusion_model_id: null,
+          nai_preset_name: null,
+        }),
+      }),
+    );
+    await run(undefined, undefined, "manual", true);
+    await run("Missing", undefined, "manual", true);
+    expect(forms).toHaveLength(2);
+    expect(forms[0]).toEqual(forms[1]);
+    expect(personaRepository.loadServerPersonaSummaries).not.toHaveBeenCalled();
+  });
+});

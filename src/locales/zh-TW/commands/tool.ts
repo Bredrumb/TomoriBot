@@ -146,8 +146,6 @@ export default {
         setting_snapshot_description: `為當下時刻取得平衡的方形構圖`,
         setting_vertical_label: `手機桌布`,
         setting_vertical_description: `縱向長幅構圖，剪影更強烈`,
-        persona_label: `發送人格`,
-        persona_description: `選擇由哪個人格發布生成的圖片`,
       },
     },
   },

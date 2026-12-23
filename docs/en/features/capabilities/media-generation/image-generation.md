@@ -9,9 +9,14 @@ TomoriBot can generate images from a description or edit a reference image. Ask 
 generation, use `/novelai generate image`.
 
 :::tip
-If a chat request does not produce an image, try `/generate image`. It calls the image model directly,
+If a chat request does not produce an image, try `Write my own prompt` in
+`/generate image`. It calls the image model directly,
 even when the chat model cannot use tools.
 :::
+
+With `Draw what's happening now`, use `persona` to choose who plans and posts the image.
+If you leave it blank, the main persona posts it. If you can't use the main persona here,
+TomoriBot picks the first available persona. `Write my own prompt` ignores `persona`.
 
 ## Editing and references
 
