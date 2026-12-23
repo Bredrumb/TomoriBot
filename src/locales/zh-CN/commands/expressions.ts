@@ -14,6 +14,7 @@ export default {
       already_initialized_description: `所有表情和贴纸都已经分析并分类过了。`,
       partial_success_title: `部分成功`,
       partial_success_description: `已分析 {total} 个自定义表情中的 {successful} 个。有 {failed} 个试了几次仍然处理不了，已经跳过。请查看 bot 日志，或者稍后再运行一次 \`/expressions initialize\`。`,
+      rate_limited_description: `提供方限制请求前，已保存 {total} 个表情中的 {processed} 个。请稍后再运行一次 \`/expressions initialize\`。`,
       no_matches_title: `没有找到匹配项`,
       no_matches_description: `AI 分析了这些表情，但没能把任何结果对应到数据库。这可能是处理过程中出了错。`,
       progress_analyzing_batch: `正在分析第 {batch_number} 批：{batch_size} 个自定义表情。已完成 {processed}／{grand_total}，还剩 {remaining} 个……`,

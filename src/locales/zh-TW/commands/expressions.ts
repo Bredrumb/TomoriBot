@@ -13,6 +13,7 @@ export default {
       already_initialized_title: `沒有需要初始化的項目`,
       already_initialized_description: `所有表情符號與貼圖都已經分析並分類完成。`,
       partial_success_title: `部分成功`,
+      rate_limited_description: `供應商限制請求前，已儲存 {total} 個表情中的 {processed} 個。請稍後再試一次 \`/expressions initialize\`。`,
       partial_success_description: `已分析 {total} 個表情符號中的 {successful} 個。有 {failed} 個嘗試多次後仍無法處理，已略過。請查看 bot 紀錄，或稍後再試一次 \`/expressions initialize\`。`,
       no_matches_title: `找不到相符的項目`,
       no_matches_description: `AI 分析了這些表情符號，但無法把任何結果對應到資料庫。這可能是處理過程發生錯誤。`,

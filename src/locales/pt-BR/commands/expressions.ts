@@ -14,6 +14,7 @@ export default {
       already_initialized_description: `Todos os emojis e figurinhas já foram analisados e classificados.`,
       partial_success_title: `Parcialmente Bem-sucedido`,
       partial_success_description: `Analisou {successful} de {total} expressões. {failed} expressão(ões) não pôde(eram) ser processada(s) após várias tentativas e foi(ram) pulada(s). Verifique os logs do bot ou tente \`/expressions initialize\` novamente mais tarde.`,
+      rate_limited_description: `Salvei {processed} de {total} expressões antes de o provedor limitar as solicitações. Tente \`/expressions initialize\` novamente mais tarde.`,
       no_matches_title: `Nenhuma Correspondência Encontrada`,
       no_matches_description: `A IA analisou as expressões, mas não conseguiu encontrar nenhum resultado no banco de dados. Isso pode ser devido a um erro de processamento.`,
       progress_analyzing_batch: `Analisando lote {batch_number}: {batch_size} expressão(ões). {processed} de {grand_total} concluídas, faltam {remaining}...`,

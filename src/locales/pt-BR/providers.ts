@@ -124,6 +124,10 @@ export default {
     tips: {
       title: `💡 O que você pode fazer`,
       button: `O Que Você Pode Fazer`,
+      edit_voice_description: `Edite a voz da persona em \`/config\` > Persona > Voz > Editar Descrição de Voz, ou teste uma descrição com \`voice_design\` em \`/generate voice-message\`. Confira se não há nomes de pessoas, descrições de menores de idade ou linguagem sensível.`,
+      test_voice_description: `Teste outra descrição com \`voice_design\` em \`/generate voice-message\`. Confira se não há nomes de pessoas, descrições de menores de idade ou linguagem sensível.`,
+      revise_speech: `Tente uma saudação curta em \`/generate voice-message\` com a mesma voz e sem instruções de interpretação.`,
+      test_speech_model: `Teste a mesma persona e o mesmo modelo de fala com uma mensagem curta em \`/generate voice-message\`.`,
       revise_tool_request: `Revise a entrada da ferramenta e tente novamente com uma solicitação ajustada.`,
       check_tool_configuration: `Verifique o modelo e a configuração selecionados para esta ferramenta.`,
       revise_image_prompt: `Ajuste o prompt da imagem e confira as imagens de referência, se houver, antes de tentar novamente.`,

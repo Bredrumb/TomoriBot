@@ -132,6 +132,7 @@ export default {
       category_unavailable_description: `\`{category}\` 検索は現在利用できません。後でもう一度お試しいただくか、テキスト検索をご利用ください。`,
     },
     mcp: {
+      execution_failed: `MCPツールが失敗しました。再試行する前に操作が反映されたか確認してください。`,
       tool_invoke_title: `🔧 **{server}** の \`{function}\` を使用中...`,
       tool_invoke_description: `パラメーター:`,
       tool_invoke_no_params: `パラメーターなし。`,

@@ -131,6 +131,7 @@ export default {
       category_unavailable_description: `A pesquisa em \`{category}\` está indisponível no momento. Tente novamente mais tarde, ou peça uma pesquisa baseada em texto em vez disso.`,
     },
     mcp: {
+      execution_failed: `A ferramenta MCP falhou. Confira se a ação foi realizada antes de tentar novamente.`,
       tool_invoke_title: `🔧 Usando \`{function}\` de **{server}**...`,
       tool_invoke_description: `Parâmetros:`,
       tool_invoke_no_params: `Sem parâmetros.`,

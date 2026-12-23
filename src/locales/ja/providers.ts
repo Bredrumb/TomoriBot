@@ -124,6 +124,10 @@ export default {
     tips: {
       title: `💡 できること`,
       button: `できること`,
+      edit_voice_description: `\`/config\` > ペルソナ > 音声 > 声の説明を編集でペルソナの声を編集するか、\`/generate voice-message\`の\`voice_design\`で説明を一度試してください。人名、未成年の描写、センシティブな表現が含まれていないか確認してください。`,
+      test_voice_description: `\`/generate voice-message\`の\`voice_design\`で別の説明を試してください。人名、未成年の描写、センシティブな表現が含まれていないか確認してください。`,
+      revise_speech: `\`/generate voice-message\`で同じ声を使い、話し方の指示を含めずに短い挨拶を試してください。`,
+      test_speech_model: `\`/generate voice-message\`で同じペルソナと音声モデルを使い、短いメッセージを試してください。`,
       revise_tool_request: `ツールの入力を確認し、修正したリクエストでもう一度お試しください。`,
       check_tool_configuration: `このツールに選択されているモデルと設定を確認してください。`,
       revise_image_prompt: `画像プロンプトを修正し、参照画像があればそちらも確認してから、もう一度お試しください。`,

@@ -120,6 +120,7 @@ export default {
       category_unavailable_description: `\`{category}\` 搜尋目前無法使用。請稍後再試，或改請我進行文字搜尋。`,
     },
     mcp: {
+      execution_failed: `MCP 工具執行失敗。請先確認操作是否已生效，再試一次。`,
       tool_invoke_title: `🔧 正在使用 **{server}** 的 \`{function}\`...`,
       tool_invoke_description: `參數：`,
       tool_invoke_no_params: `沒有參數。`,

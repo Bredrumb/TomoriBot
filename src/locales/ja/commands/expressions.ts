@@ -14,6 +14,7 @@ export default {
       already_initialized_description: `すべての絵文字とスタンプはすでに分析・分類されています。`,
       partial_success_title: `部分的に成功`,
       partial_success_description: `{total}個の絵文字/スタンプのうち{successful}個を分析しました。{failed}個は数回試行しても処理できなかったためスキップされました。ボットのログを確認するか、後ほど \`/expressions initialize\` を再実行してください。`,
+      rate_limited_description: `プロバイダーによるリクエスト制限がかかるまでに、{total}個の絵文字/スタンプのうち{processed}個を保存しました。後ほど\`/expressions initialize\`を再実行してください。`,
       no_matches_title: `一致するものが見つかりません`,
       no_matches_description: `AIは絵文字/スタンプを分析しましたが、データベースと一致する結果が見つかりませんでした。処理エラーの可能性があります。`,
       progress_analyzing_batch: `バッチ{batch_number}を分析中：{batch_size}個の絵文字/スタンプ。{grand_total}個中{processed}個完了、残り{remaining}個...`,

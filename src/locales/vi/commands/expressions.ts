@@ -14,6 +14,7 @@ export default {
       already_initialized_description: `Toàn bộ emoji và sticker đều đã được phân tích và phân loại.`,
       partial_success_title: `Thành công một phần`,
       partial_success_description: `Đã phân tích {successful}/{total} biểu cảm. Không thể xử lý {failed} biểu cảm sau nhiều lần thử và đã bỏ qua. Hãy kiểm tra nhật ký bot hoặc thử lại \`/expressions initialize\` sau.`,
+      rate_limited_description: `Đã lưu {processed}/{total} biểu cảm trước khi nhà cung cấp giới hạn yêu cầu. Hãy thử lại \`/expressions initialize\` sau.`,
       no_matches_title: `Không tìm thấy kết quả phù hợp`,
       no_matches_description: `AI đã phân tích các biểu cảm nhưng không thể khớp kết quả nào với cơ sở dữ liệu. Điều này có thể do lỗi xử lý.`,
       progress_analyzing_batch: `Đang phân tích nhóm {batch_number}: {batch_size} biểu cảm. Đã xong {processed}/{grand_total}, còn lại {remaining}...`,

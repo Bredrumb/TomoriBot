@@ -123,6 +123,10 @@ export default {
     tips: {
       title: `💡 你可以这样做`,
       button: `你可以这样做`,
+      edit_voice_description: `在 \`/config\` > 人格 > 语音 > 编辑声音描述中修改人格的声音，或在 \`/generate voice-message\` 中用 \`voice_design\` 测试一次描述。请确保描述中没有具体人物、未成年人描述或敏感措辞。`,
+      test_voice_description: `在 \`/generate voice-message\` 中用 \`voice_design\` 尝试其他描述。请确保描述中没有具体人物、未成年人描述或敏感措辞。`,
+      revise_speech: `在 \`/generate voice-message\` 中使用相同声音尝试一段简短的问候，不要加入朗读指示。`,
+      test_speech_model: `在 \`/generate voice-message\` 中用相同的人格和语音模型测试一条简短消息。`,
       revise_tool_request: `检查该工具的输入内容，并在修改请求后重试。`,
       check_tool_configuration: `检查为该工具选择的模型和配置。`,
       revise_image_prompt: `重试前请修改图像提示词，如有参考图像也请一并检查。`,
