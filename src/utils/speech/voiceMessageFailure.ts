@@ -6,21 +6,24 @@ import type { VoiceMessageSynthesisResult } from "@/utils/speech/voiceMessageSyn
 
 export function voiceContentRejection(result: VoiceMessageSynthesisResult, typedDesign = false) {
   const attempt = result.attempts?.at(-1);
+  const switchProviderTip =
+    attempt?.owner.kind === "personal"
+      ? "genai.tips.switch_model_provider_personal"
+      : "genai.tips.switch_model_provider";
   if (attempt?.source === "design" && attempt.operations.some((op) => op.operation === "create" && !op.success)) {
     return {
       titleKey: "commands.generate.voice-message.design_blocked_title",
       descriptionKey: "commands.generate.voice-message.design_blocked_description",
       tipKeys: [
-        "genai.tips.describe_voice",
-        "genai.tips.test_voice_description",
-        ...(typedDesign ? [] : ["genai.tips.edit_voice_description"]),
+        typedDesign ? "genai.tips.test_voice_description" : "genai.tips.edit_voice_description",
+        switchProviderTip,
       ],
     };
   }
   return {
     titleKey: "genai.stream.content_blocked_title",
     descriptionKey: "commands.generate.voice-message.speech_blocked_description",
-    tipKeys: ["genai.tips.revise_speech"],
+    tipKeys: ["genai.tips.revise_speech", switchProviderTip],
   };
 }
 

@@ -611,6 +611,9 @@ describe.skipIf(!DB_TESTS_AVAILABLE)("Hosted speech synthesis lifecycle and fall
       expect(result.failure?.suggestedActions).toContain(
         localizedCopy("en-US", rejectCreation ? "genai.tips.edit_voice_description" : "genai.tips.revise_speech"),
       );
+      expect(result.failure?.suggestedActions).toContain(
+        localizedCopy("en-US", "genai.tips.switch_model_provider_personal"),
+      );
       expect(JSON.stringify(result)).not.toContain(upstreamError);
       expect(JSON.stringify(result)).not.toContain("synthetic-personal-google");
       expect(syntheses()).toHaveLength(rejectCreation ? 0 : 1);

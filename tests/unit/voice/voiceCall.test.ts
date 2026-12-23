@@ -8068,9 +8068,10 @@ test("voice warm-up explains a blocked design and gates the final server provide
       inGuild: () => true,
       memberPermissions: new PermissionsBitField(manager ? PermissionFlagsBits.ManageGuild : 0n),
     }) as ButtonInteraction;
-  expect(tips?.render("en-US", viewer(false)).content).toContain(
-    localizedCopy("en-US", "genai.tips.edit_voice_description"),
-  );
+  const tipContent = tips?.render("en-US", viewer(false)).content;
+  expect(tipContent).toContain(localizedCopy("en-US", "genai.tips.edit_voice_description"));
+  expect(tipContent).toContain(localizedCopy("en-US", "genai.tips.switch_model_provider"));
+  expect(tipContent).not.toContain(localizedCopy("en-US", "genai.tips.test_voice_description"));
   expect(detail?.access?.canOpen(viewer(false))).toBe(false);
   expect(detail?.access?.canOpen(viewer(true))).toBe(true);
   expect(detail?.render("en-US", viewer(true)).content).toContain(providerDetail);
