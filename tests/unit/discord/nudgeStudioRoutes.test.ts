@@ -1,6 +1,7 @@
 import { computePersonaNudgeFingerprint } from "@/modules/natural-nudges/db/types";
 import { beforeAll, describe, expect, it, mock, spyOn } from "bun:test";
 import type { Client } from "discord.js";
+import { DISCORD_LOCALES } from "@/constants/locales";
 import { CUSTOM_IDLE_NUDGE_LIMIT } from "@/modules/natural-nudges/db/types";
 import {
   buildNudgeStudioRouteId,
@@ -24,10 +25,14 @@ import {
 } from "@/modules/natural-nudges/discord/studioRoutes";
 import { BUILTIN_IDLE_NUDGES, customIdleNudgeDefinition } from "@/modules/natural-nudges/runtime/idleNudges";
 import { parseInteractionRoute, type GlobalRoutableInteraction } from "@/utils/discord/interactions/routeRegistry";
+import { DISCORD_CUSTOM_ID_MAX } from "@/utils/discord/ui/componentsV2Limits";
+import { paginatePersonas, personaPageLabel } from "@/utils/persona/personaPages";
 import { initializeLocalizer } from "@/utils/text/localizer";
 import { createCustomIdleNudge, createLlmRow, createPersona } from "../../helpers/fixtures";
-import { localizedProse } from "../../helpers/localeCases";
+import { expectForEveryLocale, localizedCopy, localizedProse } from "../../helpers/localeCases";
 import { collectTextDisplays } from "../../helpers/panelLimits";
+import { formButton, formPersonas } from "../../helpers/personaFormPages";
+import { assertWithinDiscordLimits } from "../../helpers/rawModalLimits";
 import { createRouteInteraction } from "../../helpers/routeInteraction";
 
 const NONCE = "nonce1234567";
@@ -112,11 +117,11 @@ function harness(overrides: Partial<NudgeStudioRouteDependencies> = {}) {
     ...overrides,
   });
   const dispatch = async (
-    target: NudgeStudioRoute,
+    target: NudgeStudioRoute | string,
     kind: "button" | "string-select" | "modal",
     options: { values?: string[]; fields?: Record<string, string>; isManager?: boolean } = {},
   ) => {
-    const customId = buildNudgeStudioRouteId(target);
+    const customId = typeof target === "string" ? target : buildNudgeStudioRouteId(target);
     const interaction = createRouteInteraction({ customId, kind, ...options });
     const parsed = parseInteractionRoute(customId);
     if (!parsed) throw new Error("Invalid fixture route");
@@ -127,6 +132,251 @@ function harness(overrides: Partial<NudgeStudioRouteDependencies> = {}) {
 }
 
 const base = { locale: "en-US", category: "ping_user" } as const;
+
+function availabilityHarness(count: number, overrides: Partial<NudgeStudioRouteDependencies> = {}) {
+  const personas = formPersonas(count).map((persona) => ({ ...persona, server_id: 1 }));
+  const h = harness({ resolveScope: async () => ({ serverId: 1, personas }), ...overrides });
+  const open = (key = "custom:7") =>
+    h.dispatch({ ...base, action: "toggle-open", page: 0 }, "string-select", { values: [key] });
+  return { ...h, personas, open };
+}
+
+describe("Nudge Studio availability pages", () => {
+  it("opens all 50 personas directly in their original order", async () => {
+    const h = availabilityHarness(50);
+    const interaction = await h.open();
+    expect(interaction.calls[0]?.method).toBe("showModal");
+    const modal = h.showModal.mock.calls[0][1];
+    assertWithinDiscordLimits(modal, modal.custom_id);
+    expect(modal.components[0].description).toBe(
+      localizedCopy(base.locale, "commands.nudge-studio.toggle_group_description"),
+    );
+    expect(modal.components.flatMap((row) => row.component?.options?.map((option) => option.value))).toEqual(
+      h.personas.map((persona) => String(persona.persona_id)),
+    );
+  });
+
+  it.each([51, 200])("reaches each of %i personas once with the current defaults", async (count) => {
+    const h = availabilityHarness(count);
+    const open = await h.open();
+    expect(open.calls[0]?.method).toBe("deferUpdate");
+    expect(h.showModal).not.toHaveBeenCalled();
+    const picker = open.edits[0];
+    const body = collectTextDisplays(picker).join("\n");
+    expect(body).toContain(createCustomIdleNudge().title);
+    expect(body).toMatch(localizedProse(base.locale, "commands.nudge-studio.toggle_page_question"));
+    expect(body).not.toMatch(localizedProse(base.locale, "commands.nudge-studio.custom_intro"));
+    const pages = paginatePersonas(h.personas, base.locale, 50);
+    const seen: string[] = [];
+    for (const [index, page] of pages.entries()) {
+      const button = formButton(picker, personaPageLabel(page, base.locale));
+      const click = await h.dispatch(button.customId, "button");
+      expect(click.calls[0]?.method).toBe("showModal");
+      expect(click.edits).toHaveLength(0);
+      const modal = h.showModal.mock.calls[index][1];
+      assertWithinDiscordLimits(modal, button.label);
+      expect(modal.components[0].description).toBe(
+        localizedCopy(base.locale, "commands.nudge-studio.toggle_page_description"),
+      );
+      const choices = modal.components.flatMap((row) => row.component?.options ?? []);
+      expect(choices).toEqual(
+        page.personas.map((persona) => ({
+          value: String(persona.persona_id),
+          label: persona.persona_nickname,
+          default: persona.persona_id === 2,
+        })),
+      );
+      expect(h.snapshots.get(NONCE)).toEqual(choices.map((choice) => choice.value));
+      seen.push(...choices.map((choice) => choice.value));
+    }
+    expect(seen.sort()).toEqual(h.personas.map((persona) => String(persona.persona_id)).sort());
+  });
+
+  it("reopens the same checklist and cancels back to the list without a write", async () => {
+    const h = availabilityHarness(51);
+    const original = await h.dispatch({ ...base, action: "view" }, "button");
+    const picker = (await h.open()).edits[0];
+    const second = formButton(picker, "C");
+    await h.dispatch(second.customId, "button");
+    await h.dispatch(second.customId, "button");
+    expect(h.showModal).toHaveBeenCalledTimes(2);
+    expect(h.showModal.mock.calls[1][1].components).toEqual(h.showModal.mock.calls[0][1].components);
+    const cancel = formButton(picker, localizedCopy(base.locale, "general.pagination.cancel"));
+    const restored = await h.dispatch(cancel.customId, "button");
+    expect(restored.edits).toEqual(original.edits);
+    expect(h.operations.setIdleNudgeAvailability).not.toHaveBeenCalled();
+    expect(h.recordAction).not.toHaveBeenCalled();
+  });
+
+  it("navigates beyond ten ranges and opens the last page of a built-in nudge", async () => {
+    const h = availabilityHarness(550);
+    const picker = (await h.open("ping_user.check_in")).edits[0];
+    const next = formButton(picker, localizedCopy(base.locale, "general.pagination.next"));
+    const more = await h.dispatch(next.customId, "button");
+    expect(h.showModal).not.toHaveBeenCalled();
+    const last = paginatePersonas(h.personas, base.locale, 50).at(-1);
+    if (!last) throw new Error("Missing final range");
+    await h.dispatch(formButton(more.edits[0], personaPageLabel(last, base.locale)).customId, "button");
+    expect(h.snapshots.get(NONCE)).toEqual(last.personas.map((persona) => String(persona.persona_id)));
+  });
+
+  it("still opens the single owner checkbox directly on a large server", async () => {
+    const h = availabilityHarness(51);
+    const click = await h.open(PERSONA_KEY);
+    expect(click.calls[0]?.method).toBe("showModal");
+    const modal = h.showModal.mock.calls[0][1];
+    expect(modal.components.flatMap((row) => row.component?.options?.map((option) => option.value))).toEqual([
+      "available",
+    ]);
+  });
+
+  it.each([
+    "removed nudge",
+    "missing page",
+    "changed label",
+    "one form",
+  ])("refuses an outdated button (%s)", async (change) => {
+    const h = availabilityHarness(change === "missing page" ? 200 : 51);
+    const picker = (await h.open()).edits[0];
+    const pages = paginatePersonas(h.personas, base.locale, 50);
+    const last = formButton(picker, personaPageLabel(pages[pages.length - 1], base.locale));
+    if (change === "removed nudge")
+      h.studioView.current.entries = h.studioView.current.entries.filter((entry) => !entry.custom);
+    if (change === "missing page") h.personas.splice(51);
+    if (change === "changed label") h.personas[50].persona_nickname = "Zora";
+    if (change === "one form") h.personas.pop();
+    const stale = await h.dispatch(last.customId, "button");
+    expect(collectTextDisplays(stale.edits).join("\n")).toMatch(
+      localizedProse(base.locale, "commands.nudge-studio.stale_detail"),
+    );
+    expect(h.showModal).not.toHaveBeenCalled();
+    expect(h.operations.setIdleNudgeAvailability).not.toHaveBeenCalled();
+    expect(h.recordAction).not.toHaveBeenCalled();
+  });
+
+  it("shows the outdated notice for a page of a retired built-in nudge", async () => {
+    const h = availabilityHarness(51);
+    const stale = await h.dispatch("nudge-studio:v1:tp:en-US:ping_user:old_check_in:0:1:a1b2c3d4", "button");
+    expect(collectTextDisplays(stale.edits).join("\n")).toMatch(
+      localizedProse(base.locale, "commands.nudge-studio.stale_detail"),
+    );
+    expect(h.showModal).not.toHaveBeenCalled();
+    expect(h.operations.setIdleNudgeAvailability).not.toHaveBeenCalled();
+  });
+
+  it("rejects a changed range when the form is already open", async () => {
+    const h = availabilityHarness(51);
+    const picker = (await h.open("ping_user.check_in")).edits[0];
+    await h.dispatch(formButton(picker, "C").customId, "button");
+    const modal = h.showModal.mock.calls[0][1];
+    h.personas[50].persona_nickname = "Zora";
+    h.checkboxValues.set(nudgeStudioFieldId("checklist", NONCE), []);
+    const stale = await h.dispatch(modal.custom_id, "modal");
+    expect(collectTextDisplays(stale.edits).join("\n")).toMatch(
+      localizedProse(base.locale, "commands.nudge-studio.stale_detail"),
+    );
+    expect(h.operations.setIdleNudgeAvailability).not.toHaveBeenCalled();
+    expect(h.recordAction).not.toHaveBeenCalled();
+  });
+
+  const all = Array.from({ length: 51 }, (_, i) => i + 1);
+  const first = all.slice(0, 20);
+  const second = all.slice(20);
+  it.each([
+    {
+      name: "checks only persona 51",
+      label: "C",
+      scope: [2],
+      checked: [51],
+      expected: { enabled: true, scope: [2, 51] },
+    },
+    {
+      name: "clears page two and keeps page one",
+      label: "C",
+      scope: null,
+      checked: [],
+      expected: { enabled: true, scope: first },
+    },
+    {
+      name: "includes future personas from page one",
+      label: "A",
+      scope: all.slice(1),
+      checked: first,
+      expected: { enabled: true, scope: null },
+    },
+    {
+      name: "includes future personas from page two",
+      label: "C",
+      scope: all.slice(0, 50),
+      checked: second,
+      expected: { enabled: true, scope: null },
+    },
+    {
+      name: "turns off the nudge when the last check clears",
+      label: "C",
+      scope: [51],
+      checked: [],
+      expected: { enabled: false },
+    },
+  ])("$name", async ({ label, scope, checked, expected }) => {
+    const h = availabilityHarness(51, { operations: nudgeStudioOperations });
+    const entry = h.studioView.current.entries.find((entry) => entry.custom);
+    if (!entry?.custom) throw new Error("Missing custom nudge");
+    entry.scope = scope ?? undefined;
+    const key = entry.definition.key;
+    const save = spyOn(naturalNudgeRepository, "saveIdleNudgeAvailability").mockResolvedValue(true);
+    const spies = [
+      save,
+      spyOn(naturalNudgeRepository, "loadServerConfig").mockResolvedValue(defaultServerNaturalNudgeConfig(1)),
+      spyOn(naturalNudgeRepository, "listCustomIdleNudges").mockResolvedValue([entry.custom]),
+      spyOn(naturalNudgeRepository, "loadPersonaScopes").mockResolvedValue(new Map(scope ? [[key, scope]] : [])),
+    ];
+    try {
+      const picker = (await h.open()).edits[0];
+      await h.dispatch(formButton(picker, label).customId, "button");
+      const modal = h.showModal.mock.calls[0][1];
+      const selected = new Set<number>(checked);
+      for (const [group, row] of modal.components.entries()) {
+        const values = row.component?.options?.map((option) => option.value) ?? [];
+        h.checkboxValues.set(
+          nudgeStudioFieldId("checklist", NONCE, group),
+          values.filter((id) => selected.has(Number(id))),
+        );
+      }
+      const saved = await h.dispatch(modal.custom_id, "modal");
+      expect(save).toHaveBeenCalledWith(1, key, 7, expected);
+      expect(h.recordAction).toHaveBeenCalledTimes(1);
+      const content = collectTextDisplays(saved.edits).join("\n");
+      expect(content).toMatch(localizedProse(base.locale, "commands.nudge-studio.saved_heading"));
+      expect(content).toMatch(localizedProse(base.locale, "commands.nudge-studio.title_ping_user"));
+    } finally {
+      for (const spy of spies) spy.mockRestore();
+    }
+  });
+
+  it("fits the largest page index and every nudge key in each Discord locale", () => {
+    expectForEveryLocale((locale) => {
+      for (const { category, key } of [
+        ...BUILTIN_IDLE_NUDGES,
+        { category: "revive_topic" as const, key: "custom:2147483647" },
+      ]) {
+        const target = { locale, category, key, page: 2, index: Number.MAX_SAFE_INTEGER };
+        const fp = "a1b2c3d4";
+        const routes: NudgeStudioRoute[] = [
+          { ...target, action: "toggle-page" },
+          { ...target, action: "toggle-page", fp },
+          { ...target, action: "toggle-page-submit", fp, nonce: NONCE },
+        ];
+        for (const route of routes) {
+          const id = buildNudgeStudioRouteId(route);
+          expect(id.length).toBeLessThanOrEqual(DISCORD_CUSTOM_ID_MAX);
+          const parsed = parseInteractionRoute(id);
+          expect(parsed && parseNudgeStudioRoute(parsed)).toEqual(route);
+        }
+      }
+    }, DISCORD_LOCALES);
+  });
+});
 
 describe("Nudge Studio routes", () => {
   it("answers a member without Manage Server before opening any modal", async () => {

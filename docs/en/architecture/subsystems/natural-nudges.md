@@ -453,15 +453,20 @@ idle nudge listing one of the three target facts needs a target too; outside a s
 nudge pings its target. An unknown prerequisite makes an idle nudge ineligible rather than silently
 dropping the check.
 
-An idle nudge can be limited to chosen personas (`server_natural_nudge_persona_scopes`, keyed by the idle
-nudge key; no row means every persona). After the persona raffle, Phase A drops every runnable idle nudge
-whose scope excludes the drawn persona, before the target draw. Scope binds only the lead: a Play Scene
-partner may be any persona. The scope is an allow-list, so a persona created later stays out until
-checked. The Studio's Toggle Availability modal writes the on/off switch and the scope together
-(`saveIdleNudgeAvailability`): checking every live persona deletes the row, and checking none turns the
-idle nudge off and deletes it too. Persona IDs are stored as JSONB rather than
-foreign-keyed rows: a cascade would empty a scope whose personas were all deleted, and an empty scope
-reads as open to everyone. Readers filter out deleted IDs instead. Deleting or importing custom idle
+Built-in and server custom nudges can have a persona allow-list in `server_natural_nudge_persona_scopes`,
+keyed by nudge key. Without a row, an enabled nudge is open to current and future personas. After the
+persona raffle and before the target draw, Phase A drops nudges whose scope excludes the lead persona.
+Scope does not restrict Play Scene partners.
+
+For servers with more than 50 personas, Nudge Studio uses `resolvePersonaFormPage` to split the
+availability checklist by name. The route checks the range label against the current roster when
+the manager opens a page and again on submission. A single-use snapshot identifies the personas
+shown. `nextAvailability` applies the manager's choices to the latest scope, keeping access on other
+pages. `saveIdleNudgeAvailability` writes the switch and scope together. Checking every live persona
+removes the scope. Clearing the last check removes the scope and turns the nudge off.
+
+Persona IDs live in JSONB because cascading deletes could empty a scope and reopen the nudge to
+everyone. Readers filter out deleted IDs instead. Deleting or importing custom idle
 nudges drops their scopes (import assigns new IDs), the workspace export omits scopes because persona IDs
 do not port, and a server reset clears them.
 
