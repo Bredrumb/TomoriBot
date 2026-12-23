@@ -21,6 +21,18 @@ guarantee the server is currently reachable.
 Tool responses are limited to 8 MiB, including the entire stream for SSE connections. Ask the
 provider for pagination or smaller results if a tool exceeds the limit.
 
+### When a search MCP fails
+<!-- anchor: when-a-search-mcp-fails -->
+
+If a `Web Search` MCP can't be reached, needs a new sign-in, or fails during a search, she uses the
+[search engines](/features/capabilities/tools-and-extensions/web-search/) that are set up instead. A
+search that works but finds nothing stays with the MCP.
+
+This means a query meant for your MCP can go to Brave. If you chose the MCP to keep queries with one
+provider, remove the Brave key in `/providers`.
+
+A `URL Fetcher` MCP has no backup, so she can't open pages while it is down.
+
 ### Adding an MCP that needs sign-in
 
 Some services, such as Linear and Notion, ask you to sign in to your account instead of giving you

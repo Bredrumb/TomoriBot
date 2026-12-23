@@ -36,6 +36,9 @@ You can connect a provider that offers a search MCP. Add its server URL as descr
 The `Server Type` you choose decides how it works with the engines above:
 
 - `Web Search` replaces every built-in search, including image, video, and news. Only one can be on.
+  The engines above take over
+  [when it fails](/features/capabilities/tools-and-extensions/mcp-servers/#when-a-search-mcp-fails), so
+  a query can still reach Brave.
 - `General Purpose` keeps built-in search, and the persona picks between the two.
 
 These searches can use far more tokens, because the persona reads MCP results in full. Each Exa test

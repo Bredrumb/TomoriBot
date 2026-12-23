@@ -162,6 +162,8 @@ export interface StreamingContext<TSpoken extends SpokenToolTurn = SpokenTurn> {
   disableAllTools?: boolean;
   spokenTurn?: TSpoken;
   voiceRelay?: import("@/utils/voice/voiceRelay").VoiceRelay;
+  // A search MCP can reconnect after built-in search was offered, so the call has to follow the offer.
+  builtInSearchOffered?: boolean;
   deliberateToolAllowedNames?: string[];
   disableReminderTool?: boolean;
   disableTaskCreation?: boolean;

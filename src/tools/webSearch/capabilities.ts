@@ -1,5 +1,5 @@
 import { isBraveSearchAvailable } from "@/tools/restAPIs/brave/braveSearchService";
-import { isSearxngAvailable } from "@/tools/restAPIs/searxng/searxngService";
+import { isSearxngAvailable, isSearxngConfigured } from "@/tools/restAPIs/searxng/searxngService";
 import { BASE_SEARCH_CATEGORIES, SEARCH_CATEGORIES, type SearchCategory, type WebSearchEngineName } from "./types";
 
 export interface WebSearchToolCapabilities {
@@ -16,6 +16,10 @@ function describeEngine(engineName: WebSearchEngineName): string {
     case "openrouter":
       return "OpenRouter Search";
   }
+}
+
+export async function isBuiltInSearchSetUp(serverId: number, provider?: string): Promise<boolean> {
+  return provider === "openrouter" || isSearxngConfigured() || (await isBraveSearchAvailable(serverId));
 }
 
 export async function resolveWebSearchToolCapabilities(

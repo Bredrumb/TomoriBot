@@ -490,6 +490,27 @@ describe("guild MCP lazy discovery snapshots", () => {
     }
   });
 
+  it("gives turns that arrive during a connection the same connection", async () => {
+    const manager = getGuildMcpManager() as unknown as TestableGuildMcpManager;
+    const row = config(903, "shared-connection");
+    const handshake = Promise.withResolvers<unknown>();
+    const decryptSpy = spyOn(toolRepository, "decryptMcpAuthToken").mockResolvedValue(null);
+    const updateSpy = spyOn(toolRepository, "updateMcpToolNameSnapshot").mockResolvedValue("updated");
+    const connectSpy = spyOn(manager, "connectWithFallback").mockReturnValue(handshake.promise);
+
+    try {
+      const turns = [manager.connectServer(row), manager.connectServer(row)];
+      handshake.resolve({ listTools: async () => ({ tools: [{ name: "read_wiki" }] }), close: async () => {} });
+      const [first, second] = await Promise.all(turns);
+      expect(first?.functionNames).toEqual(["read_wiki"]);
+      expect(second).toBe(first);
+      expect(connectSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      await manager.disconnectGuildServer(42, row.name);
+      for (const spy of [decryptSpy, updateSpy, connectSpy]) spy.mockRestore();
+    }
+  });
+
   it("keeps the live connection when the best-effort snapshot refresh fails", async () => {
     const manager = getGuildMcpManager() as unknown as TestableGuildMcpManager;
     const row = config(901, "snapshot-refresh-failure");

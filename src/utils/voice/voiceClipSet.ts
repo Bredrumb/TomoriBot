@@ -240,13 +240,16 @@ export function resolveVoiceWaitCue(toolName: string, mode: unknown): WaitToolNa
   if (toolName === "manage_task" || isWebWaitTool(toolName)) return toolName;
 }
 
-async function resolveWaitTools(persona: TomoriState, hasTools: boolean): Promise<WaitToolName[]> {
+async function resolveWaitTools(
+  persona: TomoriState,
+  { hasTools, provider }: WarmedVoiceTextRoute,
+): Promise<WaitToolName[]> {
   if (!hasTools) return [];
   const tools: WaitToolName[] = persona.config.cross_channel_messaging_enabled ? ["channel_read", "channel_send"] : [];
   if (persona.config.task_management_enabled) tools.push("manage_task");
   if (persona.config.web_search_enabled) {
     const routing = await getGuildMcpManager()
-      .getGuildMCPRouting(persona.server_id, false)
+      .getGuildMCPRouting(persona.server_id, false, provider.getInfo().name)
       .catch(() => null);
     if (routing) {
       for (const [tool, family] of Object.entries(WEB_WAIT_TOOL_FAMILIES)) {
@@ -278,7 +281,7 @@ export class VoiceClipSet {
     let answered = false;
     try {
       if (signal.aborted) return [];
-      const waitTools = minimal ? [] : await resolveWaitTools(persona, text.hasTools);
+      const waitTools = minimal ? [] : await resolveWaitTools(persona, text);
       const includeFarewell = !minimal && text.hasTools;
       if (signal.aborted) return [];
       const kinds: ClipKind[] = ["backchannel", "interruption"];

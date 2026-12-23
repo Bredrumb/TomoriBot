@@ -84,7 +84,10 @@ export async function executeWebSearchWithFallback(
   let lastError: string | undefined;
   let categoryUnsupported = false;
   const failures: FailedEngine[] = [];
-  const searchContext: ToolContext = { ...context, progressNoticeState: { attempted: false } };
+  const searchContext: ToolContext = {
+    ...context,
+    progressNoticeState: context.progressNoticeState ?? { attempted: false },
+  };
 
   for (const engine of ENGINE_CHAIN) {
     if (context.abortSignal?.aborted) break;

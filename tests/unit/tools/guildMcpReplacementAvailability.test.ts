@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it, spyOn } from "bun:test";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import { getAvailableToolsWithMCP, type ToolStateForContext } from "@/tools/availability";
 import type { GuildMcpServerRow } from "@/types/db/schema";
 import { ManageLongTermMemoryTool } from "@/tools/functionCalls/manageLongTermMemoryTool";
@@ -6,7 +6,9 @@ import { ManageMessageTool } from "@/tools/functionCalls/manageMessageTool";
 import { ManageTaskTool } from "@/tools/functionCalls/manageTaskTool";
 import { ReviewCapabilitiesTool } from "@/tools/functionCalls/reviewCapabilities";
 import type { CallableTool } from "@google/genai";
+import * as braveService from "@/tools/restAPIs/brave/braveSearchService";
 import { ToolRegistry } from "@/tools/toolRegistry";
+import { WebSearchTool } from "@/tools/webSearch/webSearchTool";
 import type { ToolContext, Tool } from "@/types/tool/interfaces";
 import * as guildMcpConfigCache from "@/utils/cache/guildMcpConfigCache";
 import * as dbClient from "@/utils/db/client";
@@ -14,7 +16,9 @@ import * as embedHelper from "@/utils/discord/embedHelper";
 import { getGuildMcpManager } from "@/utils/mcp/guildMcpManager";
 import * as speechEndpointResolver from "@/utils/provider/speechEndpointResolver";
 import * as crypto from "@/utils/security/crypto";
-import { createPersona } from "../../helpers/fixtures";
+import { log } from "@/utils/misc/logger";
+import { useEnvSandbox } from "../../helpers/env";
+import { createPersona, createSpokenTurn } from "../../helpers/fixtures";
 import { stubLogMembers } from "../../helpers/mockSurface";
 import { createToolPromptMacroResolver } from "@/utils/tools/toolPromptMacros";
 import { applyDeliberateToolAllowlist } from "@/utils/tools/deliberateToolMode";
@@ -22,6 +26,7 @@ import { initializeLocalizer } from "@/utils/text/localizer";
 import { localizedCopy } from "../../helpers/localeCases";
 
 stubLogMembers({ warn: () => {}, info: () => {} });
+useEnvSandbox(["BRAVE_API_KEY", "SEARXNG_BASE_URL"]);
 
 function builtIn(name: string): Tool {
   return {
@@ -35,7 +40,9 @@ function builtIn(name: string): Tool {
   };
 }
 
-const BUILT_INS = ["web_search", "fetch_url", "manage_message"].map(builtIn);
+const NATIVE_SEARCH = builtIn("web_search");
+const BUILT_INS = [NATIVE_SEARCH, builtIn("fetch_url"), builtIn("manage_message")];
+const SEARXNG_URL = "http://searxng.example:8080";
 
 function stateForContext(): ToolStateForContext {
   const persona = createPersona();
@@ -67,7 +74,9 @@ describe("guild MCP replacement availability without a bundled MCP manager", () 
   const schemas = new Map<string, Record<string, unknown>>();
   const calledArguments: Array<Record<string, unknown>> = [];
   let remoteResult: unknown;
-  const discovery = spyOn(guild, "getRegisteredTool").mockImplementation(async (config) => {
+  let onRemoteCall: (() => void) | undefined;
+  const connectForReal = guild.getRegisteredTool.bind(guild);
+  const connect = async (config: GuildMcpServerRow) => {
     const functionNames = declarations.get(config.name) ?? [];
     const callable: CallableTool = {
       tool: async () => ({
@@ -89,6 +98,8 @@ describe("guild MCP replacement availability without a bundled MCP manager", () 
         callTool: async (call: { arguments: Record<string, unknown> }) => {
           effects.push(config.name);
           calledArguments.push(call.arguments);
+          onRemoteCall?.();
+          if (remoteResult instanceof Error) throw remoteResult;
           return remoteResult;
         },
       },
@@ -98,7 +109,8 @@ describe("guild MCP replacement availability without a bundled MCP manager", () 
       lastUsedAt: 0,
     });
     return callable;
-  });
+  };
+  const discovery = spyOn(guild, "getRegisteredTool");
   const enabledConfigs = spyOn(guildMcpConfigCache, "getGuildMcpConfigReadResult");
   // Backend-slot lookups only gate media tools, which this suite does not register.
   const slots = spyOn(dbClient, "sql").mockImplementation((async () => []) as unknown as typeof dbClient.sql);
@@ -107,6 +119,11 @@ describe("guild MCP replacement availability without a bundled MCP manager", () 
 
   beforeAll(initializeLocalizer);
   beforeEach(() => {
+    delete process.env.BRAVE_API_KEY;
+    delete process.env.SEARXNG_BASE_URL;
+    onRemoteCall = undefined;
+    discovery.mockClear();
+    discovery.mockImplementation(connect);
     declarations.clear();
     remoteResult = { content: [{ type: "text", text: "fixture" }] };
     schemas.clear();
@@ -340,6 +357,7 @@ describe("guild MCP replacement availability without a bundled MCP manager", () 
   });
 
   it("keeps advertised built-ins and aliases executable when MCP reads are unavailable or stale", async () => {
+    process.env.SEARXNG_BASE_URL = SEARXNG_URL;
     const memory = { ...builtIn("manage_long_term_memory"), requiresFeatureFlag: "self_teaching" };
     ToolRegistry.registerTool(memory);
     const manage = BUILT_INS.find((tool) => tool.name === "manage_message");
@@ -408,7 +426,7 @@ describe("guild MCP replacement availability without a bundled MCP manager", () 
     expect(failed.error).toContain("E_FIXTURE");
   });
 
-  it("refuses ambiguous registrations and does not switch a selected unavailable family to native", async () => {
+  it("refuses ambiguous registrations and does not switch an unavailable URL fetcher to native", async () => {
     declarations.set("reader", ["lookup_topics"]);
     declarations.set("notes", ["lookup_topics"]);
     enabledConfigs.mockResolvedValue({
@@ -422,10 +440,155 @@ describe("guild MCP replacement availability without a bundled MCP manager", () 
       configs: [guildServer("reader", "web_search"), guildServer("notes", "web_search")],
     });
     expect((await ToolRegistry.executeTool("web_search", {}, context())).success).toBe(false);
+    process.env.SEARXNG_BASE_URL = SEARXNG_URL;
+    expect((await ToolRegistry.executeTool("web_search", {}, context())).success).toBe(true);
     expect(effects).toEqual([]);
     enabledConfigs.mockResolvedValue({ status: "fresh", configs: [guildServer("reader", "url_fetcher")] });
     declarations.set("reader", []);
     expect((await ToolRegistry.executeTool("fetch_url", {}, context())).success).toBe(false);
+  });
+
+  describe("built-in search behind a search MCP", () => {
+    const args = { query: "jasmine tea", limit: 3 };
+    const failure = { content: [{ type: "text", text: "E_FIXTURE" }], isError: true };
+    let nativeSearch: ReturnType<typeof spyOn<Tool, "execute">>;
+
+    beforeEach(() => {
+      process.env.SEARXNG_BASE_URL = SEARXNG_URL;
+      declarations.set("reader", ["lookup_topics"]);
+      schemas.set("lookup_topics", { type: "object", properties: { query: { type: "string" } } });
+      enabledConfigs.mockResolvedValue({ status: "fresh", configs: [guildServer("reader", "web_search")] });
+      nativeSearch = spyOn(NATIVE_SEARCH, "execute").mockResolvedValue({ success: true, message: "built-in results" });
+    });
+    afterEach(() => nativeSearch.mockRestore());
+
+    async function offeredSearchTools(streamContext?: ToolContext["streamContext"]): Promise<string[]> {
+      const offered = await getAvailableToolsWithMCP(BUILT_INS, "google", stateForContext(), streamContext);
+      return [...offered.builtInTools.map(({ name }) => name), ...offered.mcpFunctionNames].filter(
+        (name) => name === "web_search" || name === "lookup_topics",
+      );
+    }
+
+    it.each([
+      ["cannot be reached", async () => null, undefined],
+      ["needs a new sign-in", connectForReal, "needs_reauthorization"],
+    ] as const)("replaces an MCP that %s for the turn, but only with an engine set up", async (_, connection, status) => {
+      discovery.mockImplementation(connection);
+      enabledConfigs.mockResolvedValue({
+        status: "fresh",
+        configs: [{ ...guildServer("reader", "web_search"), oauth_status: status }],
+      });
+      expect(await offeredSearchTools()).toEqual(["web_search"]);
+      expect(await ToolRegistry.executeTool("web_search", args, context())).toMatchObject({
+        success: true,
+        message: "built-in results",
+      });
+
+      delete process.env.SEARXNG_BASE_URL;
+      expect(await offeredSearchTools()).toEqual([]);
+      expect((await ToolRegistry.executeTool("web_search", args, context())).success).toBe(false);
+      expect(nativeSearch).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      ["answers with an error", failure],
+      ["breaks off", new Error("connection reset")],
+    ])("runs the same query as a text search when the MCP %s", async (_, outcome) => {
+      remoteResult = outcome;
+      expect(await ToolRegistry.executeTool("lookup_topics", args, context())).toMatchObject({
+        success: true,
+        message: "built-in results",
+      });
+      expect(effects).toEqual(["reader"]);
+      expect(nativeSearch.mock.calls.map(([passed]) => passed)).toEqual([{ query: "jasmine tea" }]);
+    });
+
+    it.each([
+      ["no built-in engine is set up", "web_search", args, undefined],
+      ["the call has no text query", "web_search", { terms: ["jasmine tea"] }, SEARXNG_URL],
+      ["the MCP is not a search MCP", null, args, SEARXNG_URL],
+    ])("keeps the MCP's own error when %s", async (_, serverType, callArgs, engineUrl) => {
+      if (engineUrl) process.env.SEARXNG_BASE_URL = engineUrl;
+      else delete process.env.SEARXNG_BASE_URL;
+      enabledConfigs.mockResolvedValue({ status: "fresh", configs: [guildServer("reader", serverType)] });
+      remoteResult = failure;
+      const result = await ToolRegistry.executeTool("lookup_topics", callArgs, context());
+      expect(result).toMatchObject({ success: false, error: "E_FIXTURE" });
+      expect(nativeSearch).not.toHaveBeenCalled();
+    });
+
+    it("accepts an empty answer from a working MCP", async () => {
+      remoteResult = { content: [] };
+      expect((await ToolRegistry.executeTool("lookup_topics", args, context())).success).toBe(true);
+      expect(nativeSearch).not.toHaveBeenCalled();
+    });
+
+    it("counts OpenRouter as an engine only for a chat model that runs through it", async () => {
+      delete process.env.SEARXNG_BASE_URL;
+      remoteResult = failure;
+      const search = (provider: string) => ToolRegistry.executeTool("lookup_topics", args, { ...context(), provider });
+      expect((await search("google")).success).toBe(false);
+      expect((await search("openrouter")).message).toBe("built-in results");
+    });
+
+    it("answers a call that uses no MCPs without connecting to the MCP", async () => {
+      const streamContext = { disableYouTubeProcessing: false, spokenTurn: createSpokenTurn() };
+      expect(await offeredSearchTools(streamContext)).toEqual(["web_search"]);
+      expect((await ToolRegistry.executeTool("web_search", args, { ...context(), streamContext })).success).toBe(true);
+      expect(nativeSearch).toHaveBeenCalledTimes(1);
+      expect(discovery).not.toHaveBeenCalled();
+    });
+
+    it("runs a built-in search it offered after the MCP reconnects, and refuses one it did not offer", async () => {
+      const streamContext = { disableYouTubeProcessing: false };
+      const current = { ...context(), streamContext };
+      discovery.mockImplementation(async () => null);
+      expect(await offeredSearchTools(streamContext)).toEqual(["web_search"]);
+      discovery.mockImplementation(connect);
+      expect((await ToolRegistry.executeTool("web_search", args, current)).success).toBe(true);
+
+      expect(await offeredSearchTools(streamContext)).toEqual(["lookup_topics"]);
+      expect((await ToolRegistry.executeTool("web_search", args, current)).success).toBe(false);
+      expect(nativeSearch).toHaveBeenCalledTimes(1);
+    });
+
+    describe("with a Brave key", () => {
+      let brave: ReturnType<typeof spyOn<typeof braveService, "braveWebSearch">>;
+      let send: ReturnType<typeof spyOn<typeof embedHelper, "sendStandardEmbed">>;
+      let errors: ReturnType<typeof spyOn<typeof log, "error">>;
+
+      beforeEach(() => {
+        ToolRegistry.clearRegistry();
+        ToolRegistry.registerTool(new WebSearchTool());
+        delete process.env.SEARXNG_BASE_URL;
+        process.env.BRAVE_API_KEY = "fixture-brave-key";
+        remoteResult = failure;
+        brave = spyOn(braveService, "braveWebSearch").mockResolvedValue({ success: false, error: "fixture" });
+        send = spyOn(embedHelper, "sendStandardEmbed").mockResolvedValue();
+        errors = spyOn(log, "error").mockResolvedValue(undefined);
+      });
+      afterEach(() => {
+        for (const spy of [brave, send, errors]) spy.mockRestore();
+      });
+
+      it("posts one progress notice across the MCP and the engine that takes over", async () => {
+        await ToolRegistry.executeTool("lookup_topics", args, { ...context(), suppressProgressNotices: false });
+        expect(brave).toHaveBeenCalledTimes(1);
+        expect(send.mock.calls.map(([, , options]) => options.titleKey)).toEqual([
+          "tools.search.category_search_title",
+          "general.errors.web_search_failed.title",
+        ]);
+      });
+
+      it("contacts no engine once the turn is cancelled", async () => {
+        const turn = new AbortController();
+        onRemoteCall = () => turn.abort();
+        const cancelled = { ...context(), abortSignal: turn.signal };
+        expect((await ToolRegistry.executeTool("lookup_topics", args, cancelled)).success).toBe(false);
+        expect(effects).toEqual(["reader"]);
+        expect(brave).not.toHaveBeenCalled();
+      });
+    });
   });
 
   it("revalidates removal and disabling before using a pooled registration", async () => {

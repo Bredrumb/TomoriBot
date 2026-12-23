@@ -223,7 +223,7 @@ export async function getAvailableToolsWithMCP(
   tools: Iterable<Tool>,
   provider: string,
   stateForContext: ToolStateForContext,
-  streamingContext?: Pick<StreamingContext<SpokenToolTurn>, "spokenTurn" | "voiceRelay">,
+  streamingContext?: Pick<StreamingContext<SpokenToolTurn>, "spokenTurn" | "voiceRelay" | "builtInSearchOffered">,
 ): Promise<AvailableToolsWithMCP> {
   try {
     let builtInTools = getAvailableToolsForContext(tools, provider, stateForContext, streamingContext);
@@ -232,7 +232,11 @@ export async function getAvailableToolsWithMCP(
 
     const serverIdNum = stateForContext.server_id ? Number.parseInt(stateForContext.server_id, 10) : undefined;
     if (serverIdNum) {
-      const routing = await getGuildMcpManager().getGuildMCPRouting(serverIdNum, !streamingContext?.spokenTurn);
+      const routing = await getGuildMcpManager().getGuildMCPRouting(
+        serverIdNum,
+        !streamingContext?.spokenTurn,
+        provider,
+      );
       for (const [name, route] of routing.routes) {
         if (route.config.server_type) mcpToolFamilies[name] = route.config.server_type;
       }
@@ -241,6 +245,9 @@ export async function getAvailableToolsWithMCP(
           !(tool.name === "fetch_url" && routing.replaced.has("url_fetcher")) &&
           !(tool.name === "web_search" && routing.replaced.has("web_search")),
       );
+      if (streamingContext) {
+        streamingContext.builtInSearchOffered = builtInTools.some((tool) => tool.name === "web_search");
+      }
       mcpFunctionNames = [...routing.routes]
         .filter(
           ([, route]) =>
