@@ -271,7 +271,7 @@ describe("status Components V2 limits and redaction", () => {
       new Map(),
       locale,
     );
-    const randomTriggersValue = await formatRandomTriggers(
+    const [randomTriggerLine] = await formatRandomTriggers(
       client,
       [
         {
@@ -306,7 +306,7 @@ describe("status Components V2 limits and redaction", () => {
           { nameKey: "commands.status.field_api_key_rotation_pool", value: rotationPoolValue },
           { nameKey: "commands.status.field_personal_providers_with_count", value: personalProviderValue },
           { nameKey: "commands.status.field_welcome_channel", value: welcomeChannelValue },
-          { nameKey: "commands.status.field_random_triggers", value: randomTriggersValue },
+          { nameKey: "commands.status.field_random_triggers", value: randomTriggerLine },
           { nameKey: "commands.status.field_matrix_links_with_count", value: matrixLinksValue },
         ],
       },
@@ -317,7 +317,7 @@ describe("status Components V2 limits and redaction", () => {
     expect(serialized).toContain(rotationPoolValue);
     expect(serialized).toContain(personalProviderValue);
     expect(serialized).toContain(welcomeChannelValue);
-    expect(serialized).toContain(randomTriggersValue);
+    expect(serialized).toContain(randomTriggerLine);
     expect(serialized).toContain(matrixLinksValue);
     expect(serialized).not.toContain(apiKeySecret);
     expect(serialized).not.toContain(matrixRoomId);
