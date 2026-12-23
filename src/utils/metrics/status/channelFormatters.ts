@@ -10,7 +10,7 @@ import type {
 import { CooldownType, type TomoriState } from "@/types/db/schema";
 import { formatLlmDisplayLabel } from "@/utils/provider/modelDisplay";
 import { localizer } from "@/utils/text/localizer";
-import { getCooldownTypeLabel, MAX_ITEMS_DISPLAY, truncateText } from "@/utils/metrics/status/sharedFormatters";
+import { getCooldownTypeLabel, MAX_ITEMS_DISPLAY } from "@/utils/metrics/status/sharedFormatters";
 
 export interface MatrixLinkStatusRow {
   channel_disc_id: string;
@@ -41,12 +41,12 @@ export async function formatWhitelistEntries(
   client: Client,
   entries: ChannelWhitelistRow[],
   locale: string,
-): Promise<string> {
+): Promise<string[]> {
   if (entries.length === 0) {
-    return localizer(locale, "commands.status.whitelist_all_allowed");
+    return [localizer(locale, "commands.status.whitelist_all_allowed")];
   }
 
-  const lines = await Promise.all(
+  return Promise.all(
     entries.map(async (entry, index) => {
       const mention = await resolveChannelMention(client, entry.channel_disc_id, locale);
       if (entry.cooldown_type === null || entry.cooldown_length === null) {
@@ -61,20 +61,16 @@ export async function formatWhitelistEntries(
       return `${index + 1}. ${mention} (${detail})`;
     }),
   );
-
-  return lines.join("\n");
 }
 
-export function formatWhitelistRolesEntries(entries: RoleWhitelistRow[], locale: string): string {
+export function formatWhitelistRolesEntries(entries: RoleWhitelistRow[], locale: string): string[] {
   if (entries.length === 0) {
-    return localizer(locale, "commands.status.whitelist_roles_all_allowed");
+    return [localizer(locale, "commands.status.whitelist_roles_all_allowed")];
   }
 
-  return entries
-    .map((entry, index) => {
-      return `${index + 1}. <@&${entry.role_disc_id}>`;
-    })
-    .join("\n");
+  return entries.map((entry, index) => {
+    return `${index + 1}. <@&${entry.role_disc_id}>`;
+  });
 }
 
 export async function formatWhitelistPersonaEntries(
@@ -82,9 +78,9 @@ export async function formatWhitelistPersonaEntries(
   entries: ChannelPersonaWhitelistRow[],
   personaNameMap: Map<number, string>,
   locale: string,
-): Promise<string> {
+): Promise<string[]> {
   if (entries.length === 0) {
-    return localizer(locale, "commands.status.whitelist_personas_all_allowed");
+    return [localizer(locale, "commands.status.whitelist_personas_all_allowed")];
   }
 
   const channelsByPersona = new Map<number, string[]>();
@@ -94,7 +90,7 @@ export async function formatWhitelistPersonaEntries(
     channelsByPersona.set(entry.persona_id, channelIds);
   }
 
-  const lines = await Promise.all(
+  return Promise.all(
     Array.from(channelsByPersona.entries()).map(async ([personaId, channelIds], index) => {
       const personaName = personaNameMap.get(personaId) ?? `ID:${personaId}`;
       const sortedChannelIds = [...new Set(channelIds)].sort((left, right) => left.localeCompare(right));
@@ -109,8 +105,6 @@ export async function formatWhitelistPersonaEntries(
       return `${index + 1}. **${personaName}**: ${channelsValue}`;
     }),
   );
-
-  return lines.join("\n");
 }
 
 export async function formatRandomTriggers(
@@ -118,12 +112,12 @@ export async function formatRandomTriggers(
   triggers: RandomTriggerRow[],
   personaNameMap: Map<number, string>,
   locale: string,
-): Promise<string> {
+): Promise<string[]> {
   if (triggers.length === 0) {
-    return localizer(locale, "commands.choices.none");
+    return [localizer(locale, "commands.choices.none")];
   }
 
-  const lines = await Promise.all(
+  return Promise.all(
     triggers.map(async (trigger, index) => {
       const mention = await resolveChannelMention(client, trigger.channel_disc_id, locale);
 
@@ -156,22 +150,17 @@ export async function formatRandomTriggers(
             })}`
           : "";
 
-      return truncateText(
-        `${index + 1}. ${mention} · ${personaName} · ${localizer(
-          locale,
-          "commands.status.random_trigger_timer_segment",
-          {
-            hours: trigger.timer_hours,
-          },
-        )}${offsetSegment} · ${localizer(locale, "commands.status.random_trigger_chance_segment", {
-          chance: trigger.chance_percent,
-        })}${silenceSegment}${respondToSelfSegment}${promptSegment}${failureSegment}`,
-        220,
-      );
+      return `${index + 1}. ${mention} · ${personaName} · ${localizer(
+        locale,
+        "commands.status.random_trigger_timer_segment",
+        {
+          hours: trigger.timer_hours,
+        },
+      )}${offsetSegment} · ${localizer(locale, "commands.status.random_trigger_chance_segment", {
+        chance: trigger.chance_percent,
+      })}${silenceSegment}${respondToSelfSegment}${promptSegment}${failureSegment}`;
     }),
   );
-
-  return lines.join("\n");
 }
 
 export async function formatAutochatChannels(
@@ -214,19 +203,17 @@ export async function formatChannelLlmOverrides(
   locale: string,
   customModelName?: string | null,
   otherModelCodename?: string | null,
-): Promise<string> {
+): Promise<string[]> {
   if (overrides.length === 0) {
-    return localizer(locale, "commands.choices.none");
+    return [localizer(locale, "commands.choices.none")];
   }
 
-  const lines = await Promise.all(
+  return Promise.all(
     overrides.map(async (entry, index) => {
       const mention = await resolveChannelMention(client, entry.channelDiscId, locale);
       return `${index + 1}. ${mention} → ${formatLlmDisplayLabel(entry.llm, customModelName, otherModelCodename)}`;
     }),
   );
-
-  return lines.join("\n");
 }
 
 export function formatPersonaLlmOverrides(
@@ -234,18 +221,16 @@ export function formatPersonaLlmOverrides(
   locale: string,
   customModelName?: string | null,
   otherModelCodename?: string | null,
-): string {
+): string[] {
   const overrides = personas.filter((p): p is TomoriState & { persona_llm: LlmRow } => p.persona_llm != null);
 
   if (overrides.length === 0) {
-    return localizer(locale, "commands.choices.none");
+    return [localizer(locale, "commands.choices.none")];
   }
 
-  return overrides
-    .map((p, index) => {
-      return `${index + 1}. **${p.persona_nickname}** → ${formatLlmDisplayLabel(p.persona_llm, customModelName, otherModelCodename)}`;
-    })
-    .join("\n");
+  return overrides.map((p, index) => {
+    return `${index + 1}. **${p.persona_nickname}** → ${formatLlmDisplayLabel(p.persona_llm, customModelName, otherModelCodename)}`;
+  });
 }
 
 export async function formatWelcomeChannel(

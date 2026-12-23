@@ -70,7 +70,7 @@ export function getThinkingLevelLabel(locale: string, value: string | null | und
   return localizer(locale, getThinkingLevelLocalizerKey(value));
 }
 
-export function truncateText(input: string, maxLength: number): string {
+function truncateText(input: string, maxLength: number): string {
   return input.length > maxLength ? `${input.substring(0, maxLength)}...` : input;
 }
 

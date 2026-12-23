@@ -16,6 +16,7 @@ The `/status` slash command provides a read-only snapshot dashboard for durable 
   - `personaPages.ts` builds the five persona detail pages.
   - `serverModelPages.ts`, `serverConfigPages.ts`, and `serverChannelPages.ts` build server configuration scopes.
   - `channelFormatters.ts`, `providerConfigFormatters.ts`, and `sharedFormatters.ts` provide redaction and text formatting.
+  - `listPageFitter.ts` shortens long lists on the "Channels and Automation" and "Overrides" pages.
 
 ## Scope coverage and navigation
 
@@ -32,6 +33,12 @@ Persona selection renders a string select menu holding up to 25 personas (`STATU
 The dashboard renders as a private Components V2 message (`MessageFlags.Ephemeral`). Layout builders reserve four of Discord's 40 allowed component slots for future controls and bound text displays to Discord's 4,000-codepoint limit.
 
 Persona pages show identity and memories; Behavior and Access pages show automation, admission, and quotas; Personal and Models pages distinguish member settings from server provider configuration. `statusDashboardCatalog.ts` owns the page inventory. Each page names the management command that edits its settings.
+
+### Lists without an upper bound
+
+Persona channels, whitelists, random triggers, and model overrides show one line per entry, and their number has no fixed upper bound. Discord limits the text of the whole message, so a separate limit per field either wastes room or lets several long lists together exceed it. Builders pass these fields to `fitStatusListPage()` as `lines`. It measures the rest of the page after panel wrapping and divides the remaining text among the lists. Short lists stay complete, and longer ones can use the room that they leave. A shortened list ends with the number of missing entries.
+
+A new list that grows with personas, channels, or roles needs the same treatment. Joining it into a plain `value` can push the page over the limit, and production then replaces the whole page with a general error.
 
 ## Privacy and redaction rules
 
