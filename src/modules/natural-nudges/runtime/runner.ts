@@ -32,7 +32,7 @@ import { isWithinWakingHours, serverDayStart } from "@/modules/natural-nudges/ru
 import { IDLE_NUDGE_DAILY_CAPS, PLANNER_HISTORY_MESSAGES } from "@/modules/natural-nudges/runtime/tuning";
 import { planIdleNudge, type IdleNudgePlan, type PlannerCandidate } from "@/modules/natural-nudges/runtime/planner";
 import { refreshPingUserTarget, type PingUserTarget } from "@/modules/natural-nudges/runtime/targets";
-import { loadChannelAvailableToolNames } from "@/modules/natural-nudges/runtime/tools";
+import { loadChannelAvailableToolNames, nameToolsForPrompt } from "@/modules/natural-nudges/runtime/tools";
 import { recordIdleNudgeSample, type IdleNudgeSample } from "@/modules/natural-nudges/runtime/telemetry";
 import { isChannelProcessingLocked, tomoriChat } from "@/events/messageCreate/tomoriChat";
 import { isDeliveredTurnResult } from "@/utils/chat/postTurnEffects";
@@ -384,6 +384,8 @@ export async function runIdleNudgeAttempt(input: IdleNudgeAttempt): Promise<Atte
   }
   if (!idleNudgeNeedsTarget(candidate.idleNudge)) attempt.target = null;
 
+  const idleNudgeTools = availableIdleNudgeTools(attempt.idleNudge, attempt.availableTools);
+  const promptToolNames = await nameToolsForPrompt(idleNudgeTools, attempt.persona, target.channel);
   const anchor = await resolveAnchorMessage(target.channel, attempt.client.user?.id, input.work);
   if (!canRunScheduledWork(input.work)) return "aborted";
   if (!anchor || anchor === "persona_spoke") {
@@ -397,7 +399,6 @@ export async function runIdleNudgeAttempt(input: IdleNudgeAttempt): Promise<Atte
     return "aborted";
   }
 
-  const idleNudgeTools = availableIdleNudgeTools(attempt.idleNudge, attempt.availableTools);
   const personaId = attempt.persona.persona_id as number;
   let outcome: AttemptResult | null = null;
   const settle = async (result: GenerationTurnResult): Promise<void> => {
@@ -442,7 +443,7 @@ export async function runIdleNudgeAttempt(input: IdleNudgeAttempt): Promise<Atte
     });
   };
 
-  const scene = buildNudgeScene(attempt, planned.plan, anchor.id, idleNudgeTools);
+  const scene = buildNudgeScene(attempt, planned.plan, anchor.id, promptToolNames);
   const triggerStartTime = Date.now();
   const disposition: ChatAdmissionDisposition = await tomoriChat({
     client: attempt.client,
@@ -457,7 +458,7 @@ export async function runIdleNudgeAttempt(input: IdleNudgeAttempt): Promise<Atte
     textQuotaSource: "system",
     textQuotaTriggerKey: `nudge:${attempt.serverId}:${anchor.id}`,
     shouldSurfaceUserErrors: false,
-    injectedContextItems: [buildOpenerContextItem(attempt, planned.plan, idleNudgeTools)],
+    injectedContextItems: [buildOpenerContextItem(attempt, planned.plan, promptToolNames)],
     manualSystemPrompt: scene && buildSceneTurnDirective(scene),
     sceneTurn: scene,
     naturalNudge: { toolNames: idleNudgeTools, targetUserDiscId: attempt.target?.userDiscId, opensIdleNudge: true },
