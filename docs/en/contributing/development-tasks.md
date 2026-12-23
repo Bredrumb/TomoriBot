@@ -39,9 +39,10 @@ bun run vl > /tmp/vl.log 2>&1; echo "VL_EXIT=$?" >> /tmp/vl.log
 ```
 
 If checks compete for memory or tests time out under load, set `TOMORI_VL_LOW_RESOURCE_MODE=true`
-in your local `.env`. `bun run vl` runs one check at a time. Both `bun run vl` and `bun run test`
-run one test lane at a time and raise the default test timeout from 30 to 90 seconds. The shard
-test allows 90 seconds for initial startup and keeps its 40-second restart limit.
+in your local `.env`. `bun run vl` runs up to four checks at once and waits for them to finish
+before starting the tests. Both `bun run vl` and `bun run test` run up to two test lanes at once
+and raise the default test timeout from 30 to 90 seconds. The shard test allows 90 seconds for
+initial startup and keeps its 40-second restart limit.
 
 Set `TOMORI_TEST_TIMEOUT_MS` to override the default in either mode. Tests with their own timeouts
 keep those limits. For a single run, use `TOMORI_VL_LOW_RESOURCE_MODE=true bun run vl`.

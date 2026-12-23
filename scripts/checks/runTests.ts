@@ -291,6 +291,7 @@ async function runTestFiles(
   const lanes = await planLanes(files);
 
   const results = await runValidationTasks(
+    "testLanes",
     lanes.map((lane) => () => runLane(lane, extraEnv, requestedOutfile, omitDatabaseEnv || lane.id !== "db")),
   );
 
