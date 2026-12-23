@@ -13,10 +13,16 @@ describe("validation scheduling", () => {
   useEnvSandbox(["TOMORI_VL_LOW_RESOURCE_MODE", "TOMORI_TEST_TIMEOUT_MS"]);
 
   it.each([
-    { mode: undefined, parallelism: 3, timeout: "30000" },
-    { mode: "false", parallelism: 3, timeout: "30000" },
-    { mode: "true", parallelism: 1, timeout: "90000" },
-  ])("runs every task once in order with low-resource mode $mode", async ({ mode, parallelism, timeout }) => {
+    { mode: undefined, group: "checks", parallelism: 6, timeout: "30000" },
+    { mode: "false", group: "testLanes", parallelism: 3, timeout: "30000" },
+    { mode: "true", group: "checks", parallelism: 4, timeout: "90000" },
+    { mode: "true", group: "testLanes", parallelism: 2, timeout: "90000" },
+  ] as const)("runs $group once in order with low-resource mode $mode", async ({
+    mode,
+    group,
+    parallelism,
+    timeout,
+  }) => {
     if (mode === undefined) delete process.env.TOMORI_VL_LOW_RESOURCE_MODE;
     else process.env.TOMORI_VL_LOW_RESOURCE_MODE = mode;
     delete process.env.TOMORI_TEST_TIMEOUT_MS;
@@ -24,7 +30,7 @@ describe("validation scheduling", () => {
     const starts: number[] = [];
     let active = 0;
     let peak = 0;
-    const exitCodes = [1, 0, 2];
+    const exitCodes = group === "checks" ? [1, 0, 2, 0, 0, 1] : [1, 0, 2];
     const tasks = exitCodes.map((code) => async () => {
       starts.push(code);
       active++;
@@ -33,7 +39,7 @@ describe("validation scheduling", () => {
       active--;
       return code;
     });
-    expect(await runValidationTasks(tasks)).toEqual(exitCodes);
+    expect(await runValidationTasks(group, tasks)).toEqual(exitCodes);
     expect(starts).toEqual(exitCodes);
     expect(peak).toBe(parallelism);
     expect(getTestTimeoutMs()).toBe(timeout);

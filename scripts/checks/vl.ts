@@ -5,7 +5,7 @@ import { spawn } from "bun";
 import { config } from "dotenv";
 import { AUDIT_IGNORED_ADVISORIES } from "./lib/auditIgnores";
 import { isVerboseOutput } from "./lib/gateOutput";
-import { isLowResourceMode, runValidationTasks } from "./lib/validation";
+import { isLowResourceMode, LOW_RESOURCE_LIMITS, runValidationTasks } from "./lib/validation";
 
 type ResultItem = {
   name: string;
@@ -581,8 +581,11 @@ async function main() {
       : "Running Validation Checks... (quiet is the default; pass --verbose for full detail, --no-verbose to force quiet)\n",
   );
 
-  if (isLowResourceMode()) {
-    console.log("Low-resource mode runs one check and one test lane at a time.\n");
+  const lowResource = isLowResourceMode();
+  if (lowResource) {
+    console.log(
+      `Low-resource mode runs up to ${LOW_RESOURCE_LIMITS.checks} checks at once, then up to ${LOW_RESOURCE_LIMITS.testLanes} test lanes.\n`,
+    );
   }
 
   const checks: Array<() => Promise<ResultItem | ResultItem[]>> = [
@@ -627,7 +630,7 @@ async function main() {
     // Filesystem-only (no DB): verifies rollback pairing + numbering uniqueness,
     // so it runs unconditionally regardless of local DB configuration.
     () => runCheck("Migration Files (bun run check-migrations)", ["bun", "run", "check-migrations"], true, true),
-    runTests,
+    ...(lowResource ? [] : [runTests]),
     () =>
       dbConfigured
         ? runCheck("Schema Drift Check (bun run check-schema)", ["bun", "run", "check-schema"], true, true)
@@ -670,7 +673,8 @@ async function main() {
         true,
       ),
   ];
-  const results = (await runValidationTasks(checks)).flat();
+  const results = (await runValidationTasks("checks", checks)).flat();
+  if (lowResource) results.push(...(await runTests()));
 
   // On Windows, Bun must load only one full command graph at a time.
   const commandReferenceResult = await runCheck(
