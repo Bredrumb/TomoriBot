@@ -67,10 +67,13 @@ a patched KaTeX version, and verify the docs build before removing it.
 
 ### CSS selectors in the docs build
 
-SVGO and its dependency `css-select` both request `css-what` 7. Scoped overrides use 8.1 or newer
-in the 8.x line for the [selector parser fix](https://github.com/advisories/GHSA-4x64-245j-54h4).
-Remove each override when its parent accepts a patched version. Verify that SVGO can still inline
-a stylesheet with a descendant selector and that the docs build passes.
+SVGO requests `css-what` 7 and `css-select` 6. Its overrides select `css-what` 8.1 or newer
+for the [selector parser fix](https://github.com/advisories/GHSA-4x64-245j-54h4) and `css-select` 7
+for compatibility with `domutils` 4. Remove each override when SVGO accepts the newer version.
+Verify that SVGO can still inline a stylesheet with a descendant selector and that the docs build passes.
+
+The `domutils` override also covers the HTML parsers used by the Matrix bridge. Keep it until
+all parents resolve to 4.1.2 or newer. Check HTML conversion and sanitization when changing it.
 
 ### Advisory exceptions
 
