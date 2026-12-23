@@ -18,7 +18,6 @@ import type {
   ChatInputCommandInteraction,
   ComponentInContainerData,
   Message,
-  MessageActionRowComponentBuilder,
   ModalSubmitInteraction,
   InteractionEditReplyOptions,
   InteractionReplyOptions,
@@ -48,6 +47,7 @@ import {
   clampRawModalText,
   ComponentsV2LimitError,
   DISCORD_BUTTON_LABEL_MAX,
+  DISCORD_ACTION_ROW_BUTTONS_MAX,
   truncateDiscordText,
   validateComponentsV2MessageLimits,
   type ComponentsV2MessagePayload,
@@ -335,13 +335,11 @@ export function initializeRawModalInterception(client: unknown): void {
 import type {
   ConfirmationOptions,
   ConfirmationResult,
-  PaginatedChoiceOptions,
-  PaginatedChoiceResult,
   StandardEmbedOptions,
   SummaryEmbedOptions,
 } from "../../../types/discord/embed";
 import type {
-  ModalComponent,
+  PaginatedModalOptions,
   ModalOptions,
   ModalResult,
   ModalRadioGroupField,
@@ -1213,9 +1211,6 @@ export async function replySummaryEmbed(
   logDiscordErrorNotice(locale, options, { interactionId: interaction.id });
 }
 
-const PAGINATION_TIMEOUT_MS = 120000;
-const PAGINATION_ITEMS_PER_PAGE = 9;
-const NUMBER_EMOJIS = ["1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣", "6️⃣", "7️⃣", "8️⃣", "9️⃣"];
 function formatContainerTitle(text: string): string {
   return `### ${text}`;
 }
@@ -1392,79 +1387,47 @@ export interface ComponentsV2Payload {
 
 export const RANGES_PER_SELECTOR_PAGE = 20;
 
-// Capped at 5 because Discord limits each ActionRow to at most 5 buttons.
-const RANGE_BUTTONS_PER_ROW = 5;
+const SELECTOR_IDLE_MS = 300_000;
 
 export function buildRangeSelectorPayload(
   locale: string,
-  customIdPrefix: string,
-  optionCount: number,
+  prefix: string,
+  questionKey: string,
+  pages: readonly { label: string }[],
   rangePage: number,
-  pageSize: number = MODAL_OPTIONS_PER_PAGE,
-  titleKey: string = "general.pagination.select_page_title",
-  descriptionKey: string = "general.pagination.select_page_description",
 ): ComponentsV2Payload {
-  const totalRanges = Math.ceil(optionCount / pageSize);
-  const totalRangePages = Math.ceil(totalRanges / RANGES_PER_SELECTOR_PAGE);
-  const firstRange = rangePage * RANGES_PER_SELECTOR_PAGE;
-  const lastRange = Math.min(firstRange + RANGES_PER_SELECTOR_PAGE, totalRanges);
+  const start = rangePage * RANGES_PER_SELECTOR_PAGE;
   const components: ComponentInContainerData[] = [
-    {
-      type: ComponentType.TextDisplay,
-      content: `### ${localizer(locale, titleKey)}`,
-    },
-    {
-      type: ComponentType.TextDisplay,
-      content: localizer(locale, descriptionKey, {
-        totalItems: optionCount,
-        totalPages: totalRanges,
-      }),
-    },
+    { type: ComponentType.TextDisplay, content: formatContainerTitle(localizer(locale, questionKey)) },
   ];
-
-  const rangeButtons: ButtonComponentData[] = [];
-  for (let rangeIndex = firstRange; rangeIndex < lastRange; rangeIndex += 1) {
-    const start = rangeIndex * pageSize + 1;
-    const end = Math.min(start + pageSize - 1, optionCount);
-    rangeButtons.push({
-      type: ComponentType.Button,
-      style: ButtonStyle.Secondary,
-      customId: `${customIdPrefix}_range_${rangeIndex}`,
-      label: `${start}-${end}`,
-    });
-  }
-  for (let offset = 0; offset < rangeButtons.length; offset += RANGE_BUTTONS_PER_ROW) {
+  const button = (action: string, label: string, disabled = false): ButtonComponentData => ({
+    type: ComponentType.Button,
+    style: ButtonStyle.Secondary,
+    customId: `${prefix}_${action}`,
+    label,
+    disabled,
+  });
+  const visible = pages.slice(start, start + RANGES_PER_SELECTOR_PAGE);
+  for (let offset = 0; offset < visible.length; offset += DISCORD_ACTION_ROW_BUTTONS_MAX) {
     components.push({
       type: ComponentType.ActionRow,
-      components: rangeButtons.slice(offset, offset + RANGE_BUTTONS_PER_ROW),
+      components: visible
+        .slice(offset, offset + DISCORD_ACTION_ROW_BUTTONS_MAX)
+        .map((page, index) => button(`range_${start + offset + index}`, page.label)),
     } satisfies ActionRowData<ButtonComponentData>);
   }
-
-  const navigation: ButtonComponentData[] = [
-    {
-      type: ComponentType.Button,
-      style: ButtonStyle.Secondary,
-      customId: `${customIdPrefix}_previous`,
-      label: localizer(locale, "general.pagination.previous"),
-      disabled: rangePage === 0,
-    },
-    {
-      type: ComponentType.Button,
-      style: ButtonStyle.Secondary,
-      customId: `${customIdPrefix}_cancel`,
-      label: localizer(locale, "general.pagination.cancel"),
-    },
-    {
-      type: ComponentType.Button,
-      style: ButtonStyle.Secondary,
-      customId: `${customIdPrefix}_next`,
-      label: localizer(locale, "general.pagination.next"),
-      disabled: rangePage >= totalRangePages - 1,
-    },
-  ];
+  if (pages.length > RANGES_PER_SELECTOR_PAGE) {
+    components.push({
+      type: ComponentType.ActionRow,
+      components: [
+        button("previous", localizer(locale, "general.pagination.previous"), start === 0),
+        button("next", localizer(locale, "general.pagination.next"), start + visible.length >= pages.length),
+      ],
+    } satisfies ActionRowData<ButtonComponentData>);
+  }
   components.push({
     type: ComponentType.ActionRow,
-    components: navigation,
+    components: [button("cancel", localizer(locale, "general.pagination.cancel"))],
   } satisfies ActionRowData<ButtonComponentData>);
 
   const container = buildPanelContainer(components, Number.parseInt(ColorCode.INFO.replace("#", ""), 16));
@@ -1886,312 +1849,6 @@ export async function deliverGuardedPanel<T = unknown>(
   }
 
   return result;
-}
-
-export async function replyPaginatedChoices(
-  interaction: ChatInputCommandInteraction | ButtonInteraction,
-  locale: string,
-  options: PaginatedChoiceOptions,
-): Promise<PaginatedChoiceResult> {
-  const totalItems = options.items.length;
-  const totalPages = Math.ceil(totalItems / PAGINATION_ITEMS_PER_PAGE);
-  let currentPage = 1;
-  const preserveSelectedInteraction = options.preserveSelectedInteraction === true;
-
-  if (totalItems === 0) {
-    await replyInfoEmbed(interaction, locale, {
-      titleKey: options.titleKey,
-      titleVars: options.titleVars,
-      descriptionKey: "general.pagination.no_items",
-      color: ColorCode.INFO,
-      flags: MessageFlags.Ephemeral,
-    });
-
-    return {
-      success: false,
-      reason: "error",
-    };
-  }
-
-  try {
-    while (true) {
-      const startIdx = (currentPage - 1) * PAGINATION_ITEMS_PER_PAGE;
-      const endIdx = Math.min(startIdx + PAGINATION_ITEMS_PER_PAGE, totalItems);
-      const currentPageItems = options.items.slice(startIdx, endIdx);
-
-      let itemsDisplay = "";
-      if (options.itemLabelKey) {
-        itemsDisplay += `**${localizer(locale, options.itemLabelKey)}**\n\n`;
-      }
-
-      currentPageItems.forEach((item, idx) => {
-        const displayItem = typeof item === "string" ? item : String(item);
-        itemsDisplay += `${NUMBER_EMOJIS[idx]} ${displayItem}\n`;
-      });
-
-      if (totalPages > 1) {
-        itemsDisplay += `\n${localizer(locale, "general.pagination.page_info", {
-          current: currentPage,
-          total: totalPages,
-        })}`;
-      }
-
-      const buttons: ButtonBuilder[] = [];
-
-      if (currentPage > 1) {
-        buttons.push(
-          new ButtonBuilder()
-            .setCustomId("prev_page")
-            .setLabel(localizer(locale, "general.pagination.previous"))
-            .setStyle(ButtonStyle.Secondary)
-            .setEmoji("⬅️"),
-        );
-      }
-
-      buttons.push(
-        new ButtonBuilder()
-          .setCustomId("cancel")
-          .setLabel(localizer(locale, "general.pagination.cancel"))
-          .setStyle(ButtonStyle.Secondary),
-      );
-
-      if (currentPage < totalPages) {
-        buttons.push(
-          new ButtonBuilder()
-            .setCustomId("next_page")
-            .setLabel(localizer(locale, "general.pagination.next"))
-            .setStyle(ButtonStyle.Secondary)
-            .setEmoji("➡️"),
-        );
-      }
-
-      const selectionButtons: ButtonBuilder[] = [];
-      currentPageItems.forEach((_, idx) => {
-        selectionButtons.push(
-          new ButtonBuilder().setCustomId(`select_${idx}`).setStyle(ButtonStyle.Secondary).setEmoji(NUMBER_EMOJIS[idx]),
-        );
-      });
-
-      const paginationRow = new ActionRowBuilder<ButtonBuilder>().addComponents(...buttons);
-
-      const selectionRows: ActionRowBuilder<ButtonBuilder>[] = [];
-      for (let i = 0; i < selectionButtons.length; i += 5) {
-        const rowButtons = selectionButtons.slice(i, i + 5);
-        if (rowButtons.length > 0) {
-          selectionRows.push(new ActionRowBuilder<ButtonBuilder>().addComponents(...rowButtons));
-        }
-      }
-
-      const rows: ActionRowBuilder<MessageActionRowComponentBuilder>[] = [
-        paginationRow as ActionRowBuilder<MessageActionRowComponentBuilder>,
-        ...selectionRows.map((row) => row as ActionRowBuilder<MessageActionRowComponentBuilder>),
-      ];
-
-      const embed = createStandardEmbed(locale, {
-        titleKey: options.titleKey,
-        titleVars: options.titleVars,
-        descriptionKey: options.descriptionKey,
-        descriptionVars: {
-          ...options.descriptionVars,
-          items: itemsDisplay,
-        },
-        color: options.color ?? ColorCode.INFO,
-      });
-
-      const baseReplyOptions: Omit<InteractionReplyOptions, "flags"> = {
-        embeds: [embed],
-        components: rows,
-      };
-
-      let message: Message;
-      if (interaction.replied || interaction.deferred) {
-        message = await interaction.editReply(baseReplyOptions);
-      } else {
-        await interaction.reply({
-          ...baseReplyOptions,
-          flags: MessageFlags.Ephemeral,
-        });
-        message = await interaction.fetchReply();
-      }
-
-      try {
-        const buttonInteraction = await message.awaitMessageComponent({
-          filter: (i) => i.user.id === interaction.user.id,
-          componentType: ComponentType.Button,
-          time: PAGINATION_TIMEOUT_MS,
-        });
-
-        const customId = buttonInteraction.customId;
-
-        if (customId === "prev_page") {
-          currentPage--;
-          await buttonInteraction.deferUpdate();
-          continue;
-        }
-        if (customId === "next_page") {
-          currentPage++;
-          await buttonInteraction.deferUpdate();
-          continue;
-        }
-        if (customId === "cancel") {
-          await buttonInteraction.update({
-            embeds: [
-              createStandardEmbed(locale, {
-                titleKey: options.titleKey,
-                titleVars: options.titleVars,
-                descriptionKey: "general.pagination.cancelled",
-                color: ColorCode.WARN,
-              }),
-            ],
-            components: [],
-          });
-
-          if (options.onCancel) {
-            try {
-              await options.onCancel();
-            } catch (cancelCallbackError) {
-              log.error("Error executing onCancel callback in replyPaginatedChoices", cancelCallbackError);
-            }
-          }
-
-          return {
-            success: false,
-            reason: "cancelled",
-          };
-        }
-        if (customId.startsWith("select_")) {
-          const selectionIdx = Number.parseInt(customId.split("_")[1], 10);
-          const absoluteIndex = startIdx + selectionIdx;
-          const selectedItem = options.items[absoluteIndex];
-          const failureNotice = {
-            titleKey: "general.errors.operation_failed_title",
-            descriptionKey: "general.errors.operation_failed_description",
-            descriptionVars: { item: selectedItem },
-            color: ColorCode.ERROR,
-          };
-
-          // Preserve button interaction for callers that need to open a modal from the selection.
-          if (preserveSelectedInteraction) {
-            try {
-              await options.onSelect(absoluteIndex);
-              return {
-                success: true,
-                selectedIndex: absoluteIndex,
-                selectedItem,
-                interaction: buttonInteraction,
-              };
-            } catch (selectCallbackError) {
-              // Escalated to log.error because production drops warn when a preserved-interaction callback fails.
-              await log.error("onSelect callback failed in replyPaginatedChoices", selectCallbackError, {
-                errorType: "PaginationSelectCallbackError",
-                metadata: { userDiscordId: interaction.user.id, absoluteIndex },
-              });
-              await buttonInteraction.reply({
-                embeds: [createStandardEmbed(locale, failureNotice)],
-                flags: MessageFlags.Ephemeral,
-              });
-              logDiscordErrorNotice(locale, failureNotice, { interactionId: buttonInteraction.id });
-              return {
-                success: false,
-                reason: "error",
-              };
-            }
-          }
-
-          // Defer update before potentially long-running callback
-          await buttonInteraction.deferUpdate();
-
-          try {
-            await options.onSelect(absoluteIndex);
-
-            await interaction.editReply({
-              embeds: [
-                createStandardEmbed(locale, {
-                  titleKey: options.titleKey,
-                  titleVars: options.titleVars,
-                  descriptionKey: "general.pagination.item_selected",
-                  descriptionVars: { item: selectedItem },
-                  color: ColorCode.SUCCESS,
-                }),
-              ],
-              components: [],
-            });
-
-            return {
-              success: true,
-              selectedIndex: absoluteIndex,
-              selectedItem,
-            };
-          } catch (selectCallbackError) {
-            // Escalated to log.error because production drops warn after the button was already deferred.
-            await log.error("onSelect callback failed in replyPaginatedChoices", selectCallbackError, {
-              errorType: "PaginationSelectCallbackError",
-              metadata: { userDiscordId: interaction.user.id, absoluteIndex },
-            });
-            await interaction.editReply({
-              embeds: [createStandardEmbed(locale, failureNotice)],
-              components: [],
-            });
-            logDiscordErrorNotice(locale, failureNotice, { interactionId: interaction.id });
-
-            return {
-              success: false,
-              reason: "error",
-            };
-          }
-        }
-      } catch (error) {
-        // Escalate non-timeout rejections to log.error because production filters warn and would drop
-        // deleted-panel or callback failures.
-        if (isCollectorTimeoutError(error)) {
-          log.warn(`Pagination interaction timed out for user ${interaction.user.id}`);
-        } else {
-          await log.error("Pagination interaction ended abnormally in replyPaginatedChoices", error, {
-            errorType: "PaginationCollectorEnded",
-            metadata: { userDiscordId: interaction.user.id, currentPage },
-          });
-        }
-        await interaction.editReply({
-          embeds: [
-            createStandardEmbed(locale, {
-              titleKey: options.titleKey,
-              titleVars: options.titleVars,
-              descriptionKey: "general.pagination.timeout",
-              color: ColorCode.WARN,
-            }),
-          ],
-          components: [],
-        });
-
-        return {
-          success: false,
-          reason: "timeout",
-        };
-      }
-    }
-  } catch (error) {
-    log.error("Unexpected error during replyPaginatedChoices setup:", error);
-
-    try {
-      await replyInfoEmbed(
-        interaction,
-        locale,
-        {
-          titleKey: "general.errors.unknown_error_title",
-          descriptionKey: "general.errors.unknown_error_description",
-          color: ColorCode.ERROR,
-        },
-        MessageFlags.Ephemeral,
-      );
-    } catch (finalErrorReplyError) {
-      log.error("Failed even to send final error message in replyPaginatedChoices:", finalErrorReplyError);
-    }
-
-    return {
-      success: false,
-      reason: "error",
-    };
-  }
 }
 
 // autoDeferReply: true defers publicly and MessageFlags.Ephemeral defers ephemerally so modal submission meets
@@ -2666,8 +2323,9 @@ export async function promptWithRawModal(
         interaction: submitted,
       };
     } catch (error) {
+      if (isCollectorTimeoutError(error)) return { outcome: "timeout" };
       log.warn(`Modal submission failed for user ${interaction.user.id}:`, error);
-      return isCollectorTimeoutError(error) ? { outcome: "timeout" } : { outcome: "error", error };
+      return { outcome: "error", error };
     }
   } catch (error) {
     if (isUnknownInteractionError(error)) {
@@ -2684,236 +2342,113 @@ export async function promptWithRawModal(
   }
 }
 
-// Discord rejects a modal string select with more than 25 options, so each modal page holds at most that many.
-export const MODAL_OPTIONS_PER_PAGE = 25;
-
-// Radio and checkbox groups also carry options (capped at 10) and are skipped because matching one first would hide
-// the string select from pagination.
-export function getPaginatedModalComponent(options: ModalOptions): ModalComponent | undefined {
-  return options.components.find(
-    (component) => "options" in component && Array.isArray(component.options) && !("kind" in component),
-  );
-}
-
-export function sliceModalOptions(
-  options: ModalOptions,
-  target: ModalComponent,
-  start: number,
-  end: number,
-): ModalOptions {
-  return {
-    ...options,
-    components: options.components.map((component) => {
-      if (component !== target || !("options" in component)) return component;
-      return { ...component, options: component.options.slice(start, end) } as ModalComponent;
-    }),
-  };
-}
-
-export function parseModalRangeIndex(customId: string, prefix: string): number | null {
-  const marker = `${prefix}_range_`;
-  if (!customId.startsWith(marker)) return null;
-  const parsed = Number.parseInt(customId.slice(marker.length), 10);
-  return Number.isNaN(parsed) ? null : parsed;
-}
-
 export async function promptWithPaginatedModal(
   interaction: ChatInputCommandInteraction | ButtonInteraction,
   locale: string,
-  options: ModalOptions,
+  options: ModalOptions | PaginatedModalOptions,
 ): Promise<ModalResult> {
+  if (!("pages" in options)) return promptWithRawModal(interaction, locale, options);
   if (await rejectInteractionDuringShutdown(interaction)) return { outcome: "cancelled" };
-  const selectComponent = getPaginatedModalComponent(options);
-  const optionCount = selectComponent && "options" in selectComponent ? selectComponent.options.length : 0;
 
-  // Direct modals require an unacknowledged interaction, so re-entry falls through to the paginated
-  // path to open from a fresh button click.
-  const wasRawModalAcked = rawModalAcknowledged.get(interaction) ?? false;
-  if (
-    !selectComponent ||
-    (optionCount <= MODAL_OPTIONS_PER_PAGE && !interaction.deferred && !interaction.replied && !wasRawModalAcked)
-  ) {
-    return promptWithRawModal(interaction, locale, options);
+  const prefix = `paginated_modal_${interaction.id}`;
+  let rangePage = 0;
+  const render = () => buildRangeSelectorPayload(locale, prefix, options.questionKey, options.pages, rangePage);
+  await interaction.reply({ ...render(), flags: MessageFlags.Ephemeral | MessageFlags.IsComponentsV2 });
+  markComponentsV2Reply(interaction);
+  const message = await interaction.fetchReply();
+  const collector = message.createMessageComponentCollector({
+    componentType: ComponentType.Button,
+    filter: (button) => button.user.id === interaction.user.id && button.customId.startsWith(`${prefix}_`),
+    idle: SELECTOR_IDLE_MS,
+  });
+  const result = Promise.withResolvers<ModalResult>();
+  let invalidSelection = false;
+  let finished = false;
+  let openForms = 0;
+  let webhook = interaction.webhook;
+  const edits: Promise<unknown>[] = [];
+  function finish(value: ModalResult) {
+    if (finished) return;
+    finished = true;
+    collector.stop();
+    result.resolve(value);
   }
-
-  if (options.selectorStyle === "componentsV2") {
-    return runComponentsV2RangeSelectorModal(
-      interaction,
-      locale,
-      options,
-      selectComponent,
-      optionCount,
-      wasRawModalAcked,
-    );
+  function closeButtons(key: string) {
+    const notice = Promise.all(edits)
+      .then(() =>
+        webhook.editMessage(message.id, {
+          components: [{ type: ComponentType.TextDisplay, content: localizer(locale, key) }],
+        }),
+      )
+      .catch((error) => log.warn("Failed to close modal page selector", error));
+    edits.push(notice);
   }
-
-  const ITEMS_PER_PAGE = MODAL_OPTIONS_PER_PAGE;
-  const totalPages = Math.ceil(optionCount / ITEMS_PER_PAGE);
-
-  const pageSelectEmbed = createStandardEmbed(locale, {
-    titleKey: options.pageSelectTitleKey ?? "general.pagination.select_page_title",
-    descriptionKey: options.pageSelectDescriptionKey ?? "general.pagination.select_page_description",
-    descriptionVars: { totalItems: optionCount, totalPages },
-    color: ColorCode.INFO,
+  collector.on("end", () => {
+    if (finished) return;
+    closeButtons("general.pagination.timeout");
+    if (!openForms) finish({ outcome: "timeout" });
+  });
+  collector.on("collect", (button) => {
+    if (finished) return;
+    webhook = button.webhook;
+    const action = button.customId.slice(prefix.length + 1);
+    if (action === "cancel") {
+      edits.push(button.deferUpdate().catch((error) => log.warn("Failed to acknowledge modal cancellation", error)));
+      finish({ outcome: "cancelled" });
+      closeButtons("general.pagination.cancelled");
+      return;
+    }
+    if (action === "previous" || action === "next") {
+      const lastPage = Math.ceil(options.pages.length / RANGES_PER_SELECTOR_PAGE) - 1;
+      rangePage = action === "previous" ? Math.max(0, rangePage - 1) : Math.min(lastPage, rangePage + 1);
+      edits.push(button.update(render()).catch((error) => log.warn("Failed to change modal page", error)));
+      return;
+    }
+    const match = /^range_(\d+)$/.exec(action);
+    const page = match && options.pages[Number(match[1])];
+    if (!page) return;
+    openForms++;
+    void promptWithRawModal(button, locale, {
+      modalCustomId: `${options.modalCustomId}_${button.id}`,
+      modalTitleKey: options.modalTitleKey,
+      components: page.components,
+    })
+      .then((form) => {
+        openForms--;
+        if (finished) return;
+        if (form.outcome === "timeout") {
+          if (collector.ended && !openForms) finish(form);
+          return;
+        }
+        invalidSelection = page.components.some(
+          (field) =>
+            isModalSelectField(field) &&
+            field.required &&
+            !field.options.some((option) => option.value === form.values?.[field.customId]),
+        );
+        finish(form);
+      })
+      .catch((error) => finish({ outcome: "error", error }));
   });
 
-  const maxButtons = Math.min(totalPages, 9);
-  const pageButtons: ButtonBuilder[] = [];
-
-  for (let i = 1; i <= maxButtons; i++) {
-    pageButtons.push(
-      new ButtonBuilder().setCustomId(`page_${i}`).setLabel(i.toString()).setStyle(ButtonStyle.Secondary),
-    );
+  const selected = await result.promise;
+  if (selected.outcome === "submit" && options.submission === "replace" && selected.interaction) {
+    await selected.interaction.deferUpdate();
+    markComponentsV2Reply(selected.interaction);
+  } else if (selected.outcome === "submit" || selected.outcome === "error") {
+    void Promise.all(edits)
+      .then(() => webhook.deleteMessage(message.id))
+      .catch((error) => log.warn("Failed to delete modal page selector", error));
   }
-
-  const actionRow = new ActionRowBuilder<ButtonBuilder>().addComponents(...pageButtons);
-
-  // Always resolve to a Message (not InteractionResponse) so that
-  // awaitMessageComponent works reliably on ephemeral messages.
-  let pageSelectMessage: Message;
-  if (interaction.deferred || interaction.replied) {
-    pageSelectMessage = await interaction.editReply({
-      embeds: [pageSelectEmbed],
-      components: [actionRow],
-    });
-  } else if (wasRawModalAcked) {
-    pageSelectMessage = (await interaction.webhook.send({
-      embeds: [pageSelectEmbed],
-      components: [actionRow],
+  if (selected.outcome !== "submit" || options.submission === "replace") await Promise.all(edits);
+  if (invalidSelection && selected.interaction) {
+    await replyInfoEmbed(selected.interaction, locale, {
+      titleKey: "general.errors.invalid_option_title",
+      descriptionKey: "general.errors.invalid_option_description",
       flags: MessageFlags.Ephemeral,
-    })) as Message;
-  } else {
-    await interaction.reply({
-      embeds: [pageSelectEmbed],
-      components: [actionRow],
-      flags: MessageFlags.Ephemeral,
+      color: ColorCode.WARN,
     });
-    pageSelectMessage = await interaction.fetchReply();
+    return { outcome: "error" };
   }
-
-  try {
-    const pageButtonInteraction = await pageSelectMessage.awaitMessageComponent({
-      filter: (i) => i.user.id === interaction.user.id && i.customId.startsWith("page_"),
-      time: 300_000,
-    });
-
-    const selectedPage = Number.parseInt(pageButtonInteraction.customId.replace("page_", ""), 10);
-
-    const startIndex = (selectedPage - 1) * ITEMS_PER_PAGE;
-    const endIndex = Math.min(startIndex + ITEMS_PER_PAGE, optionCount);
-
-    const paginatedModalOptions = sliceModalOptions(options, selectComponent, startIndex, endIndex);
-
-    return promptWithRawModal(pageButtonInteraction as ButtonInteraction, locale, paginatedModalOptions);
-  } catch (error) {
-    log.warn(`Page selection timed out or failed for user ${interaction.user.id}:`, error);
-    return { outcome: "timeout" };
-  }
-}
-
-async function runComponentsV2RangeSelectorModal(
-  interaction: ChatInputCommandInteraction | ButtonInteraction,
-  locale: string,
-  options: ModalOptions,
-  selectComponent: ModalComponent,
-  optionCount: number,
-  wasRawModalAcked: boolean,
-): Promise<ModalResult> {
-  // Per-session prefix so concurrent selectors never collide on custom ids.
-  const prefix = `paginated_modal_${interaction.id}_${Date.now().toString(36)}`;
-  const totalRangePages = Math.ceil(Math.ceil(optionCount / MODAL_OPTIONS_PER_PAGE) / RANGES_PER_SELECTOR_PAGE);
-  let rangePage = 0;
-  const renderSelector = () =>
-    buildRangeSelectorPayload(
-      locale,
-      prefix,
-      optionCount,
-      rangePage,
-      MODAL_OPTIONS_PER_PAGE,
-      options.pageSelectTitleKey,
-      options.pageSelectDescriptionKey,
-    );
-
-  // Resolve to a Message for awaitMessageComponent and mark the reply IsComponentsV2 so later
-  // legacy embed sinks render a V2 notice instead of throwing.
-  const payload = renderSelector();
-  let selectorMessage: Message;
-  try {
-    if (interaction.deferred || interaction.replied) {
-      selectorMessage = await interaction.editReply({
-        components: payload.components,
-        flags: MessageFlags.IsComponentsV2,
-      });
-    } else if (wasRawModalAcked) {
-      selectorMessage = (await interaction.webhook.send({
-        components: payload.components,
-        flags: MessageFlags.Ephemeral | MessageFlags.IsComponentsV2,
-      })) as Message;
-    } else {
-      await interaction.reply({
-        components: payload.components,
-        flags: MessageFlags.Ephemeral | MessageFlags.IsComponentsV2,
-      });
-      selectorMessage = await interaction.fetchReply();
-    }
-    markComponentsV2Reply(interaction);
-  } catch (error) {
-    log.error("Failed to render Components V2 range selector:", error);
-    return { outcome: "error", error };
-  }
-
-  while (true) {
-    let button: ButtonInteraction;
-    try {
-      button = (await selectorMessage.awaitMessageComponent({
-        componentType: ComponentType.Button,
-        filter: (candidate) => candidate.user.id === interaction.user.id && candidate.customId.startsWith(prefix),
-        time: 300_000,
-      })) as ButtonInteraction;
-    } catch (error) {
-      log.warn(`Range selection timed out or failed for user ${interaction.user.id}:`, error);
-      return { outcome: "timeout" };
-    }
-
-    if (button.customId === `${prefix}_cancel`) {
-      try {
-        await button.update({
-          components: buildNoticeContainer({
-            locale,
-            color: ColorCode.WARN,
-            titleKey: "general.interaction.cancel_title",
-            descriptionKey: "general.pagination.cancelled",
-          }),
-          flags: MessageFlags.IsComponentsV2,
-        });
-      } catch (error) {
-        log.warn("Failed to render range-selector cancellation notice:", error);
-      }
-      return { outcome: "cancelled" };
-    }
-
-    if (button.customId === `${prefix}_previous` || button.customId === `${prefix}_next`) {
-      rangePage =
-        button.customId === `${prefix}_previous`
-          ? Math.max(0, rangePage - 1)
-          : Math.min(totalRangePages - 1, rangePage + 1);
-      try {
-        await button.update(renderSelector());
-      } catch (error) {
-        log.warn("Failed to paginate the range selector:", error);
-        return { outcome: "error", error };
-      }
-      continue;
-    }
-
-    const rangeIndex = parseModalRangeIndex(button.customId, prefix);
-    if (rangeIndex === null) {
-      log.warn(`Unrecognized range-selector custom id: ${button.customId}`);
-      return { outcome: "error", error: new Error("Invalid range selector custom id") };
-    }
-    const startIndex = rangeIndex * MODAL_OPTIONS_PER_PAGE;
-    const endIndex = Math.min(startIndex + MODAL_OPTIONS_PER_PAGE, optionCount);
-    const rangedOptions = sliceModalOptions(options, selectComponent, startIndex, endIndex);
-    return promptWithRawModal(button, locale, rangedOptions);
-  }
+  return selected;
 }

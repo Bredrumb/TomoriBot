@@ -37,7 +37,11 @@ The producer manifest in `tests/unit/discord/componentsV2ProducerManifest.test.t
 
 TomoriBot separates interaction lifetime into two patterns:
 
-- **Command-session helpers:** Shared collectors in `src/utils/discord/ui/interactionCore.ts` (`promptWithConfirmation`, `replyPaginatedChoices`, `promptWithPaginatedModal`) hold one ephemeral message for a single command run and stop at their timeout. When a modal's string select exceeds 25 options, `promptWithPaginatedModal` first shows page buttons (ranges such as `1-25` and `26-50` in the Components V2 style), so Discord never receives an invalid modal.
+- **Command-session helpers** in `src/utils/discord/ui/interactionCore.ts` collect responses to one
+  private message. Discord sends no event when someone closes a form, so `promptWithPaginatedModal`
+  listens for more page choices until someone submits a form, cancels or leaves the buttons idle for
+  five minutes. Each open form has its own ten-minute deadline. The first submission wins, even if
+  the buttons have stopped listening. See [acknowledgement rules](/architecture/subsystems/command-system/#pattern-4-pagination-helpers).
 - **Persistent panels:** Used by configuration, moderation, help, and status dashboards (`src/utils/discord/interactions/`). Panels use versioned custom IDs (`config:v2:*`, `moderation:v1:*`, `help:v2:*`, `status:v1:*`). They do not keep in-memory collectors alive. Route handlers own authorization and reload the state relevant to each action before repainting. Outdated version routes resolve to a localized message directing the user to reopen the panel.
 
 Identity-sensitive collection controls, such as personal spotlight and endpoint selectors, bind their

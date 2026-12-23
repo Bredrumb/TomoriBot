@@ -2,6 +2,7 @@ export default {
   "scheduled-task": {
     description: `Manage scheduled tasks and reminders.`,
     edit: {
+      picker_question: `Which task do you want to edit?`,
       description: `Edit a scheduled task or reminder.`,
       select_modal_title: `Edit Scheduled Task`,
       select_label: `Scheduled Task to Edit`,
@@ -58,6 +59,7 @@ export default {
 **Channel:** {target_channel}`,
     },
     remove: {
+      picker_question: `Which task do you want to remove?`,
       description: `Remove a scheduled task or reminder.`,
       modal_title: `Remove Scheduled Task`,
       select_label: `Scheduled Task to Remove`,

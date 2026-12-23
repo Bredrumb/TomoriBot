@@ -54,6 +54,7 @@ export default {
     save_as_doc_modal_title: `Save Summary as Document`,
     save_as_doc_name_label: `Document Name`,
     save_as_doc_name_description: `A name for this document in the store (max 64 characters).`,
+    save_as_doc_persona_question: `Which persona can use this document?`,
     save_as_doc_persona_label: `Persona`,
     save_as_doc_persona_description: `Which persona can use this document. Keep All Personas to share it server-wide.`,
     save_as_doc_persona_all: `All Personas`,

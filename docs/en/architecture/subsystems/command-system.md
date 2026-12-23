@@ -183,7 +183,14 @@ Used for managing collections of configuration settings (such as `/config` trigg
 ### Pattern 4: Pagination helpers (no pre-defer)
 <!-- anchor: pattern-4-pagination-helpers -->
 
-Pagination helpers (`replyPaginatedChoices()` and `promptWithPaginatedModal()`) send their controls and own the initial acknowledgement. Pre-deferral conflicts with that ownership.
+Call `promptWithPaginatedModal()` before acknowledging the interaction. Pass the form directly if
+its select fits 25 choices. For longer lists, supply a question and labeled pages. Each page owns
+the fields for its form. For example, `/compact` omits the persona field on `All Personas`.
+
+With `submission: "reply"`, the caller must acknowledge the submission immediately. The helper
+deletes the picker independently. With `submission: "replace"`, the helper calls `deferUpdate()`
+on the submission before waiting for any pending page edits. The caller then edits the picker
+through the submission, as `/scheduled-task remove` does.
 
 ### Timing quick reference
 
@@ -192,7 +199,7 @@ Pagination helpers (`replyPaginatedChoices()` and `promptWithPaginatedModal()`) 
 | Simple and fast | No | `interaction.reply(...)` |
 | Async DB or API operations | Yes | `interaction.deferReply(...)`, then helper reply |
 | Modal prompt | No (before modal) | `promptWithRawModal(...)`, defer on submit if heavy |
-| Pagination helper | No (before helper) | `replyPaginatedChoices(...)` / `promptWithPaginatedModal(...)` |
+| Pagination helper | No (before helper) | `promptWithPaginatedModal(...)` |
 
 ## Response Drafting panel
 

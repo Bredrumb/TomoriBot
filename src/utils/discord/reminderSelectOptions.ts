@@ -1,9 +1,11 @@
+import type { ModalOptions, ModalSelectField, PaginatedModalOptions } from "@/types/discord/modal";
+import { DISCORD_SELECT_OPTIONS_MAX } from "@/utils/discord/ui/componentsV2Limits";
 import type { ReminderSelectionRow } from "@/utils/db/repositories";
 import type { TomoriState } from "@/types/db/schema";
 import { isBridgeUserId } from "@/utils/bridges";
 import { localizer } from "@/utils/text/localizer";
 import { getReminderRepetition } from "@/utils/text/processors/reminderRepetition";
-import { formatTimeWithOffset, formatUTCOffset } from "@/utils/text/timezoneHelper";
+import { formatDateWithOffset, formatTimeWithOffset, formatUTCOffset } from "@/utils/text/timezoneHelper";
 
 // Field names stay snake_case because callers pass them directly into shared locale placeholder interpolation.
 export interface ReminderOptionParts {
@@ -65,4 +67,49 @@ export function buildReminderOptionParts(input: ReminderOptionPartsInput): Remin
         ? localizer(input.locale, input.managerCreatedByKey, { creator_name: creatorName })
         : "",
   };
+}
+
+export function buildReminderPicker(
+  reminders: ReminderSelectionRow[],
+  locale: string,
+  timezoneOffset: number,
+  modal: Omit<PaginatedModalOptions, "pages">,
+  select: ModalSelectField,
+): ModalOptions | PaginatedModalOptions {
+  const { modalTitleKey, modalCustomId } = modal;
+  if (reminders.length <= DISCORD_SELECT_OPTIONS_MAX) {
+    return { modalTitleKey, modalCustomId, components: [select] };
+  }
+  const day = (index: number) =>
+    formatDateWithOffset(new Date(reminders[index].reminder_time).getTime(), timezoneOffset);
+  const format = (index: number, withTime: boolean, timeOnly = false) =>
+    formatTimeWithOffset(
+      new Date(reminders[index].reminder_time),
+      timezoneOffset,
+      {
+        year: undefined,
+        month: timeOnly ? undefined : "short",
+        day: timeOnly ? undefined : "numeric",
+        hour: withTime ? "2-digit" : undefined,
+        minute: withTime ? "2-digit" : undefined,
+      },
+      locale,
+    );
+  const pages: PaginatedModalOptions["pages"] = [];
+  for (let start = 0; start < reminders.length; start += DISCORD_SELECT_OPTIONS_MAX) {
+    const end = Math.min(start + DISCORD_SELECT_OPTIONS_MAX, reminders.length) - 1;
+    const fromPrevious = start > 0 && day(start - 1) === day(start);
+    const intoNext = end + 1 < reminders.length && day(end) === day(end + 1);
+    const sameDay = day(start) === day(end);
+    const first = format(start, fromPrevious);
+    const last = format(end, intoNext);
+    let label = first;
+    if (!sameDay || (fromPrevious && intoNext && first !== last)) {
+      label = localizer(locale, "general.pagination.range", { first, last: sameDay ? format(end, true, true) : last });
+    } else if (intoNext) {
+      label = last;
+    }
+    pages.push({ label, components: [{ ...select, options: select.options.slice(start, end + 1) }] });
+  }
+  return { ...modal, pages };
 }

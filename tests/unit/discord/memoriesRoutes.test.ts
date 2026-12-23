@@ -1,3 +1,4 @@
+import { createModalPicker } from "../../helpers/modalPicker";
 import { formatDocumentEmbeddingInput } from "@/utils/documents/documentChunker";
 import { handleSummarySaveClick } from "@/utils/compaction/compact/summaryControls";
 import * as modalUi from "@/utils/discord/ui/modals";
@@ -3210,6 +3211,66 @@ describe("memories document operation ordering", () => {
       },
     };
   }
+
+  it.each([24, 25, 40])("offers the right document scope for %i personas", async (count) => {
+    const picker = createModalPicker();
+    const stubs = stubDocumentWriteDependencies();
+    const personas = Array.from({ length: count }, (_, index) =>
+      createPersona({
+        persona_id: index + 1,
+        is_alter: index > 0,
+        persona_nickname: `Persona ${count - index}`,
+        config: { embedding_model_id: 5 },
+      }),
+    );
+    const extras = [
+      spyOn(interactionLocale, "resolveUserLocale").mockResolvedValue("en-US"),
+      spyOn(personaRepository, "loadAllForServer").mockResolvedValue(personas),
+      spyOn(personaRepository, "loadState").mockResolvedValue(personas[0]),
+      spyOn(embedUi, "replyInfoEmbed").mockResolvedValue(undefined),
+    ];
+    const message = {
+      id: "summary-picker",
+      embeds: [{ description: "Summary content" }],
+      components: [{ components: [{ customId: "compact:v1:save:en-US" }] }],
+      edit: async () => {},
+    };
+    const button = Object.assign(picker.interaction, {
+      message: { ...message, fetch: async () => message },
+    }) as unknown as ButtonInteraction;
+    try {
+      const save = handleSummarySaveClick(button, { locale: "en-US", refresh: false, editDeadline: 0 });
+      await picker.tick();
+      if (count >= 25) {
+        expect(picker.forms).toHaveLength(0);
+        expect(picker.buttons()[0].label).toBe(localizedCopy("en-US", "commands.compact.save_as_doc_persona_all"));
+        await picker.press(count === 25 ? "range_0" : "range_2");
+      }
+      const field = picker.forms[0].components.find((row) => row.component?.custom_id === "compact_doc_persona");
+      const options = field?.component?.options ?? [];
+      expect(options.length).toBeLessThanOrEqual(25);
+      if (count === 24) {
+        expect(picker.current()).toBeUndefined();
+        expect(options[0]).toMatchObject({ value: "all", default: true });
+        expect(options.slice(1).map((o) => o.label)).toEqual(personas.map((p) => p.persona_nickname));
+      } else if (count === 25) {
+        expect(field).toBeUndefined();
+      } else {
+        expect(field?.description).toBe(localizedCopy("en-US", "commands.compact.save_as_doc_persona_question"));
+        expect(field?.component?.required).toBe(true);
+        expect(options.some((o) => o.default)).toBe(false);
+        expect(options.at(-1)?.label).toBe("Persona 40");
+      }
+      picker.submit(0, count === 40 ? options.at(-1)?.value : options[0]?.value, { compact_doc_name: "Guide" });
+      await save;
+      expect(stubs.spies.insert).toHaveBeenCalledWith(expect.objectContaining({ personaId: count === 40 ? 1 : null }));
+      expect(picker.buttons()).toHaveLength(0);
+    } finally {
+      picker.restore();
+      for (const spy of extras) spy.mockRestore();
+      stubs.restore();
+    }
+  });
 
   it("allows compact document saves in DMs and for guild managers, and denies other guild members", async () => {
     for (const { guildId, isManager } of [
