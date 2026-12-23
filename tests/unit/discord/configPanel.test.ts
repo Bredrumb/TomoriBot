@@ -1692,23 +1692,13 @@ describe("config Behavior pages", () => {
     ).not.toBe(true);
   });
 
-  it("swaps the Random Trigger Add entry for a persona range select past one page", () => {
-    const renderTrigger = (personaCount: number): string => {
-      const personas = Array.from({ length: personaCount }, (_unused, index) => makePersona({ persona_id: index + 1 }));
-      return JSON.stringify(build(GUILD_MANAGER, { category: "behavior", page: "trigger", behaviorView, personas }));
-    };
-
-    const fits = renderTrigger(RANDOM_TRIGGER_ADD_PERSONA_PAGE_SIZE);
-    expect(fits).toContain("config:v2:beh-random-add-open:en-US");
-    expect(fits).not.toContain("config:v2:beh-random-add-range:en-US");
-    expect(fits).toContain("config:v2:beh-random-rem-open:en-US");
-
-    const overflows = renderTrigger(RANDOM_TRIGGER_ADD_PERSONA_PAGE_SIZE + 1);
-    expect(overflows).toContain("config:v2:beh-random-add-range:en-US");
-    expect(overflows).not.toContain("config:v2:beh-random-add-open:en-US");
-    expect(overflows).toContain("Personas 1-24");
-    // Keep removal beside the range selector so overflow navigation does not hide deletion.
-    expect(overflows).toContain("config:v2:beh-random-rem-open:en-US");
+  it("keeps Add and Remove together for every random trigger roster size", () => {
+    for (const count of [RANDOM_TRIGGER_ADD_PERSONA_PAGE_SIZE, RANDOM_TRIGGER_ADD_PERSONA_PAGE_SIZE + 1]) {
+      const personas = Array.from({ length: count }, (_, index) => makePersona({ persona_id: index + 1 }));
+      const payload = build(GUILD_MANAGER, { category: "behavior", page: "trigger", behaviorView, personas });
+      expect(buttonFor(payload, { action: "behavior-random-add-open", locale: "en-US" })?.disabled).toBe(false);
+      expect(buttonFor(payload, { action: "behavior-random-remove-open", locale: "en-US" })).toBeDefined();
+    }
   });
 
   it("renders Trigger as direct Off/On state controls and no live values for a member", () => {

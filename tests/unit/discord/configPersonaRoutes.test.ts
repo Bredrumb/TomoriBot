@@ -791,7 +791,10 @@ const WIRE_CONTRACT_V2: ReadonlyArray<readonly [string, ConfigPanelRoute]> = [
     { action: "behavior-timezone-submit", locale: "en-US", nonce: "nonce1234567" },
   ],
   ["config:v2:beh-random-add-open:en-US", { action: "behavior-random-add-open", locale: "en-US" }],
-  ["config:v2:beh-random-add-range:en-US", { action: "behavior-random-add-range-select", locale: "en-US" }],
+  [
+    "config:v2:behavior-random-add-page-open:en-US:2:abcd1234",
+    { action: "behavior-random-add-page-open", locale: "en-US", index: 2, fp: "abcd1234" },
+  ],
   [
     "config:v2:beh-random-add-sub:en-US:nonce1234567",
     { action: "behavior-random-add-submit", locale: "en-US", nonce: "nonce1234567" },
@@ -946,7 +949,10 @@ const WIRE_CONTRACT_V2: ReadonlyArray<readonly [string, ConfigPanelRoute]> = [
     { action: "channels-log-clear", locale: "en-US", channelId: "123456789012345678" },
   ],
   ["config:v2:channels-welcome-open:en-US", { action: "channels-welcome-open", locale: "en-US" }],
-  ["config:v2:welcome-range-select:en-US", { action: "channels-welcome-range-select", locale: "en-US" }],
+  [
+    "config:v2:channels-welcome-page-open:en-US:2:abcd1234",
+    { action: "channels-welcome-page-open", locale: "en-US", index: 2, fp: "abcd1234" },
+  ],
   [
     "config:v2:channels-welcome-submit:en-US:nonce1234567",
     { action: "channels-welcome-submit", locale: "en-US", nonce: "nonce1234567" },
@@ -968,7 +974,10 @@ const WIRE_CONTRACT_V2: ReadonlyArray<readonly [string, ConfigPanelRoute]> = [
   ],
   ["config:v2:autoch-page:en-US:1", { action: "channels-autoch-page", locale: "en-US", start: 1 }],
   ["config:v2:autoch-config-open:en-US", { action: "channels-autoch-configure-open", locale: "en-US" }],
-  ["config:v2:autoch-range-select:en-US", { action: "channels-autoch-range-select", locale: "en-US" }],
+  [
+    "config:v2:channels-autoch-page-open:en-US:2:abcd1234",
+    { action: "channels-autoch-page-open", locale: "en-US", index: 2, fp: "abcd1234" },
+  ],
   [
     "config:v2:autoch-config-submit:en-US:abcd1234:nonce1234567",
     {

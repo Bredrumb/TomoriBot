@@ -37,11 +37,10 @@ export function selectablePersonas(personas: readonly TomoriState[]): readonly T
 function buildPersonaSelectOptions(
   personas: readonly TomoriState[],
   selectedPersonaId: number | null,
-  start: number,
   pageSize: number,
 ): Array<{ label: string; value: string; default: boolean }> {
   return selectablePersonas(personas)
-    .slice(start, start + pageSize)
+    .slice(0, pageSize)
     .map((persona) => ({
       label: safeSelectOptionText(persona.persona_nickname, 100),
       value: String(persona.persona_id),
@@ -165,7 +164,6 @@ export function buildConfigWelcomeModal(
   personas: readonly TomoriState[],
   currentPrompt: string | null,
   currentPersonaId: number | null,
-  start = 0,
 ): RawModalPayload {
   const personaOptions = [
     {
@@ -173,7 +171,7 @@ export function buildConfigWelcomeModal(
       value: "random",
       default: currentPersonaId === null,
     },
-    ...buildPersonaSelectOptions(personas, currentPersonaId, start, WELCOME_PERSONA_PAGE_SIZE),
+    ...buildPersonaSelectOptions(personas, currentPersonaId, WELCOME_PERSONA_PAGE_SIZE),
   ];
 
   return {
@@ -275,12 +273,11 @@ export function buildConfigAutoTriggerConfigureModal(
   currentChannelId: string | null = null,
   currentEnabled = false,
   currentPersonaId: number | null = null,
-  start = 0,
 ): RawModalPayload {
   const mainPersona = personas.find((persona) => !persona.is_alter) ?? personas[0];
   const selectedPersonaId = currentPersonaId ?? mainPersona?.persona_id ?? null;
   // Auto-Trigger has no fixed Random entry, so every select slot can hold a persona.
-  const personaOptions = buildPersonaSelectOptions(personas, selectedPersonaId, start, SELECT_OPTION_LIMIT);
+  const personaOptions = buildPersonaSelectOptions(personas, selectedPersonaId, SELECT_OPTION_LIMIT);
 
   return {
     custom_id: buildConfigRouteId({ action: "channels-autoch-configure-submit", locale, fp, nonce }),

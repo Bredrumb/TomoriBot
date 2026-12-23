@@ -145,14 +145,18 @@ unchecking does, and the rest `Continuation (1)`, `Continuation (2)`. Bind the p
 single-use nonce; on submit, re-authorize, reload, and remove only presented entries that are unchecked
 and still current, so entries added meanwhile survive.
 
-- **Longer lists**: past one modal's capacity (50 for checkbox groups, 25 for a String Select), replace the
-page body with a range chooser inside the panel, keeping the category row and separator. Choosing a range
-opens that range's modal, and every path returns to the previous page. `Previous` and `Next` appear only
-when the chooser has several pages; `Cancel` always appears. Keep at most 10 ranges per chooser page,
-because the chooser shares the panel's 40-component budget; a standalone ephemeral range selector has
-no such budget and may show `RANGES_PER_SELECTOR_PAGE` (20, `interactionCore.ts`). Reuse the `general.pagination.*` keys for its
-wording. A list the panel already pages, with every page fitting one modal, needs no chooser: its Remove
-acts on the visible page (`/moderation`).
+- **Longer lists** keep the action button. Past one modal's capacity (50 for checkbox groups,
+  25 for a String Select), replace the page body with a range chooser. Keep the category row,
+  separator and page menus. Show up to 10 ranges at a time to stay within 40 components.
+  Use `Previous` and `Next` for more ranges and always offer `Cancel`. Use the
+  `general.pagination.*` keys. A standalone private picker can show 20 ranges
+  (`RANGES_PER_SELECTOR_PAGE` in `interactionCore.ts`). A list the panel already pages needs
+  no chooser if each page fits one modal. In `/moderation`, Remove acts on the visible page.
+
+For persona forms in `/config`, ask which persona should perform the action and label each button
+with its range of initials, such as `B-L`. Use longer prefixes when one initial spans several pages.
+Reserve a slot for `Random` on every page that offers it. Closing a form leaves the buttons available.
+Cancelling the choice or submitting the form restores the settings.
 
 ## Buttons
 

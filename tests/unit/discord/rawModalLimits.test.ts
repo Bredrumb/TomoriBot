@@ -1,17 +1,11 @@
 import { beforeAll, describe, expect, it } from "bun:test";
 import type { TomoriState } from "@/types/db/schema";
 import type { RawModalPayload } from "@/utils/discord/ui/configModals";
-import {
-  SELECT_OPTION_LIMIT as AUTO_TRIGGER_PERSONA_PAGE_SIZE,
-  buildConfigAutoTriggerConfigureModal,
-  buildConfigWelcomeModal,
-  WELCOME_PERSONA_PAGE_SIZE,
-} from "@/utils/discord/ui/configChannelModals";
+import { buildConfigAutoTriggerConfigureModal, buildConfigWelcomeModal } from "@/utils/discord/ui/configChannelModals";
 import {
   BEHAVIOR_RANDOM_SETTINGS_FIELD,
   buildBehaviorNoticeVisibilityModal,
   buildBehaviorRandomAddModal,
-  RANDOM_TRIGGER_ADD_PERSONA_PAGE_SIZE,
 } from "@/utils/discord/ui/configBehaviorModals";
 import {
   clampRawModalText,
@@ -114,10 +108,8 @@ describe("raw config modal limits", () => {
   it("keeps the Random Trigger Add modal within Discord limits across all runtime locales and roster sizes", () => {
     for (const locale of RUNTIME_LOCALES) {
       for (const size of ROSTER_SIZES) {
-        for (const start of [0, size]) {
-          const payload = buildBehaviorRandomAddModal(locale, "nonce", makePersonas(size), start);
-          assertWithinDiscordLimits(payload, `random-add/${locale}/${size}/@${start}`);
-        }
+        const payload = buildBehaviorRandomAddModal(locale, "nonce", makePersonas(size));
+        assertWithinDiscordLimits(payload, `random-add/${locale}/${size}`);
       }
     }
   });
@@ -430,66 +422,10 @@ describe("raw config modal limits", () => {
     expect(radioDescResult.violations.some((v) => v.code === "SELECT_OPTION_DESCRIPTION_OVERSIZED")).toBe(true);
   });
 
-  it("reaches every persona across the ranges the panel offers", () => {
-    const roster = 60;
-    const personas = makePersonas(roster);
-    const pages: Array<[string, number, (start: number) => RawModalPayload]> = [
-      [
-        "welcome",
-        WELCOME_PERSONA_PAGE_SIZE,
-        (start) => buildConfigWelcomeModal("en-US", "nonce", personas, "Say hi", null, start),
-      ],
-      [
-        "auto-trigger",
-        AUTO_TRIGGER_PERSONA_PAGE_SIZE,
-        (start) => buildConfigAutoTriggerConfigureModal("en-US", "nonce", "fp", personas, "chan-1", true, null, start),
-      ],
-      [
-        "random-add",
-        RANDOM_TRIGGER_ADD_PERSONA_PAGE_SIZE,
-        (start) => buildBehaviorRandomAddModal("en-US", "nonce", personas, start),
-      ],
-    ];
-
-    for (const [label, pageSize, build] of pages) {
-      const reachable = new Set<string>();
-      for (let start = 0; start < roster; start += pageSize) {
-        const payload = build(start);
-        assertWithinDiscordLimits(payload, `${label}/page@${start}`);
-        eachComponent(payload.components, (component) => {
-          if (component.type !== STRING_SELECT) return;
-          for (const option of component.options ?? []) {
-            // Random repeats on every Random-Add page and is not a roster entry.
-            if (option.value !== "random") reachable.add(option.value);
-          }
-        });
-      }
-      for (let personaId = 1; personaId <= roster; personaId += 1) {
-        expect(reachable.has(String(personaId)), `${label}: persona ${personaId} reachable`).toBe(true);
-      }
-    }
-  });
-
-  it("pages Random Trigger Add over selectable personas only, so undefined IDs do not consume a slot", () => {
-    const roster = Array.from({ length: 30 }, (_unused, index) =>
-      index >= 27 ? { ...makePersona(index + 1), persona_id: undefined } : makePersona(index + 1),
-    );
-    const pageTwo = buildBehaviorRandomAddModal("en-US", "nonce", roster, RANDOM_TRIGGER_ADD_PERSONA_PAGE_SIZE);
-    const pageTwoOptions: Array<{ value: string }> = [];
-    eachComponent(pageTwo.components, (component) => {
-      if (component.type !== STRING_SELECT) return;
-      pageTwoOptions.push(...(component.options ?? []));
-    });
-    // 27 selectable personas form two pages of 24 and 3; the three undefined-ID rows are not part
-    // of the roster that pages are cut from.
-    expect(pageTwoOptions.map((option) => option.value)).toEqual(["random", "25", "26", "27"]);
-    assertWithinDiscordLimits(pageTwo, "random-add/undefined-ids/page@24");
-  });
-
   it("marks the stored persona only on the page that holds it", () => {
     const personas = makePersonas(60);
     const defaultsAt = (start: number): string[] => {
-      const payload = buildConfigWelcomeModal("en-US", "nonce", personas, "Say hi", 47, start);
+      const payload = buildConfigWelcomeModal("en-US", "nonce", personas.slice(start, start + 24), "Say hi", 47);
       const found: string[] = [];
       eachComponent(payload.components, (component) => {
         if (component.type !== STRING_SELECT) return;
