@@ -113,7 +113,13 @@ describe("OpenRouter video response boundaries", () => {
           model: "test/billed-video-model",
           prompt: "Fixture video",
         }),
-      ).toEqual({ videoData: null, mimeType: null, costUsd: 0.25, providerRequestId: "fixture-job" });
+      ).toEqual({
+        videoData: null,
+        mimeType: null,
+        downloadFailed: true,
+        costUsd: 0.25,
+        providerRequestId: "fixture-job",
+      });
     } finally {
       spawn.mockRestore();
       fetchStub.mockRestore();
