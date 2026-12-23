@@ -1334,7 +1334,6 @@ describe("memory selector pagination & 25-option ceiling", () => {
       .filter((component) => component.type === ComponentType.Button)
       .map((component) => component.label);
     expect(rangeLabels).toEqual(expect.arrayContaining(["← Previous", "Page 1 of 5", "Next →"]));
-    expect(rangeLabels).not.toContain(localizer("en-US", "general.pagination.select_page_title"));
 
     const personaPayload = buildPersonalMemoriesPanelPayload({
       locale: "en-US",

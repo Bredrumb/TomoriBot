@@ -20,6 +20,7 @@ import { formatBooleanLocalized } from "@/utils/text/processors/formatters";
 import { formatHumanizerSummary } from "@/utils/discord/humanizerOptions";
 import { loadVideoModelById } from "@/utils/metrics/dbStats";
 import { formatChannelLlmOverrides, formatPersonaLlmOverrides } from "@/utils/metrics/status/channelFormatters";
+import { fitStatusListPage, type StatusListPage } from "@/utils/metrics/status/listPageFitter";
 import {
   formatFallbackChain,
   formatOmittedSamplingParams,
@@ -115,14 +116,14 @@ export async function buildServerModelPages(
   const naiDiffusionModelValue = naiDiffusionModel
     ? `${naiDiffusionModel.codename} (${getProviderDisplayName(naiDiffusionModel.provider)})`
     : localizer(locale, "commands.choices.none");
-  const channelLlmOverridesValue = await formatChannelLlmOverrides(
+  const channelLlmOverrideLines = await formatChannelLlmOverrides(
     client,
     channelLlmOverrides,
     locale,
     config.custom_model_name,
     config.other_model_codename,
   );
-  const personaLlmOverridesValue = formatPersonaLlmOverrides(
+  const personaLlmOverrideLines = formatPersonaLlmOverrides(
     allPersonas,
     locale,
     config.custom_model_name,
@@ -237,20 +238,18 @@ export async function buildServerModelPages(
     ],
   };
 
-  const serverPage2: SummaryEmbedOptions = {
+  const serverPage2: StatusListPage = {
     titleKey: "commands.status.server_page5_title",
     descriptionKey: "commands.status.server_page5_description",
     color: ColorCode.INFO,
     fields: [
       {
         nameKey: "commands.status.field_channel_llm_overrides",
-        value: channelLlmOverridesValue,
-        inline: false,
+        lines: channelLlmOverrideLines,
       },
       {
         nameKey: "commands.status.field_persona_llm_overrides",
-        value: personaLlmOverridesValue,
-        inline: false,
+        lines: personaLlmOverrideLines,
       },
     ],
   };
@@ -389,5 +388,5 @@ export async function buildServerModelPages(
     ],
   };
 
-  return [serverPage1, serverPage2, serverPage3, serverPage4];
+  return [serverPage1, fitStatusListPage(serverPage2, locale), serverPage3, serverPage4];
 }

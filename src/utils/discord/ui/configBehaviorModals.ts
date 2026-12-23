@@ -857,7 +857,6 @@ export function buildBehaviorRandomAddModal(
   locale: string,
   nonce: string,
   personas: readonly TomoriState[],
-  start = 0,
 ): RawModalPayload {
   return {
     custom_id: buildConfigRouteId({ action: "behavior-random-add-submit", locale, nonce }),
@@ -886,7 +885,7 @@ export function buildBehaviorRandomAddModal(
         [
           { label: localizer(locale, "commands.config.random-trigger.add.persona_random_label"), value: "random" },
           ...selectablePersonas(personas)
-            .slice(start, start + RANDOM_TRIGGER_ADD_PERSONA_PAGE_SIZE)
+            .slice(0, RANDOM_TRIGGER_ADD_PERSONA_PAGE_SIZE)
             .map((persona) => ({ label: persona.persona_nickname, value: String(persona.persona_id) })),
         ],
       ),

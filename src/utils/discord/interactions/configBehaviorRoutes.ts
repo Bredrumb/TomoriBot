@@ -12,6 +12,7 @@ import { invalidateTomoriStateCache } from "@/utils/cache/tomoriStateCache";
 import { isConfigRouteAuthorized, type ConfigActor } from "@/utils/discord/interactions/configPermissionPolicy";
 import {
   repaint,
+  selectConfigPersonaPage,
   staleReceipt,
   type ConfigBehaviorGeneralView,
   type ConfigBehaviorTriggerView,
@@ -121,17 +122,14 @@ export const CONFIG_BEHAVIOR_MODAL_OPEN_ACTIONS = new Set<ConfigPanelRoute["acti
   "behavior-fetch-open",
   "behavior-timezone-open",
   "behavior-random-add-open",
-  "behavior-random-add-range-select",
+  "behavior-random-add-page-open",
   "behavior-random-remove-open",
   "behavior-random-remove-select",
   "behavior-limits-open",
   "behavior-cooldown-open",
 ]);
 
-export const CONFIG_BEHAVIOR_SELECT_ACTIONS = new Set<ConfigPanelRoute["action"]>([
-  "behavior-random-add-range-select",
-  "behavior-random-remove-select",
-]);
+export const CONFIG_BEHAVIOR_SELECT_ACTIONS = new Set<ConfigPanelRoute["action"]>(["behavior-random-remove-select"]);
 
 export const CONFIG_BEHAVIOR_MODAL_SUBMIT_ACTIONS = new Set<ConfigPanelRoute["action"]>([
   "behavior-prompt-submit",
@@ -188,12 +186,6 @@ function invalid(locale: string, detail: string, vars: Record<string, string | n
 
 function modal(interaction: GlobalRoutableInteraction): ModalSubmitInteraction {
   return interaction as ModalSubmitInteraction;
-}
-
-function personaRangeStart(interaction: GlobalRoutableInteraction): number {
-  if (!interaction.isStringSelectMenu()) return 0;
-  const start = Number.parseInt(interaction.values[0] ?? "", 10);
-  return Number.isInteger(start) && start >= 0 ? start : 0;
 }
 
 function stateFromScope(scope: ConfigScope): TomoriState | null {
@@ -346,6 +338,34 @@ export async function handleConfigBehaviorModalOpen(
     await replyPanelReceipt(interaction, outdatedConfigPanelReceipt(route.locale));
     return true;
   }
+  if (route.action === "behavior-random-add-open" || route.action === "behavior-random-add-page-open") {
+    const personas = await selectConfigPersonaPage(
+      interaction,
+      scope,
+      dependencies,
+      route.locale,
+      "behavior-random-add-page-open",
+      "index" in route ? route : undefined,
+    );
+    if (!personas) return true;
+    const { serverScheduleRepository } = await import("@/utils/db/repositories");
+    const count = await serverScheduleRepository.getServerTriggerCount(state.server_id);
+    if (count >= RANDOM_TRIGGER_MAX_PER_SERVER) {
+      await replyPanelReceipt(interaction, {
+        tone: "warning",
+        heading: localizer(route.locale, "general.panel_notice.limit_heading"),
+        detail: localizer(route.locale, "commands.config.random-trigger.add.cap_reached_description", {
+          max: RANDOM_TRIGGER_MAX_PER_SERVER,
+        }),
+      });
+      return true;
+    }
+    await dependencies.showModal(
+      interaction,
+      buildBehaviorRandomAddModal(route.locale, dependencies.createNonce(), personas),
+    );
+    return true;
+  }
   const view = await behaviorView(scope, dependencies);
   if (SYSTEM_PROMPT_ACTIONS.has(route.action) && view?.general.activeStPresetName) {
     await replyPanelReceipt(interaction, {
@@ -408,22 +428,6 @@ export async function handleConfigBehaviorModalOpen(
         view?.trigger.cooldownType ?? 0,
         view?.trigger.cooldownLength ?? 5,
       ),
-    );
-  } else if (route.action === "behavior-random-add-open" || route.action === "behavior-random-add-range-select") {
-    const count = view?.trigger.randomTriggers.length ?? 0;
-    if (count >= RANDOM_TRIGGER_MAX_PER_SERVER) {
-      await replyPanelReceipt(interaction, {
-        tone: "warning",
-        heading: localizer(route.locale, "general.panel_notice.limit_heading"),
-        detail: localizer(route.locale, "commands.config.random-trigger.add.cap_reached_description", {
-          max: RANDOM_TRIGGER_MAX_PER_SERVER,
-        }),
-      });
-      return true;
-    }
-    await dependencies.showModal(
-      interaction,
-      buildBehaviorRandomAddModal(route.locale, nonce, scope.personas, personaRangeStart(interaction)),
     );
   } else if (route.action === "behavior-random-remove-open" || route.action === "behavior-random-remove-select") {
     const rows = triggerRows(view?.trigger.randomTriggers ?? []);

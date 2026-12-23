@@ -145,8 +145,6 @@ Tengo funciones integradas para ayudar a reducir los costos de abusadores o spam
         setting_snapshot_description: `Composición cuadrada equilibrada para el momento actual`,
         setting_vertical_label: `Fondo de teléfono`,
         setting_vertical_description: `Encuadre vertical alto con silueta más fuerte`,
-        persona_label: `Persona remitente`,
-        persona_description: `Elige qué persona publica la imagen generada`,
       },
     },
   },

@@ -10,19 +10,14 @@ import {
   TextInputStyle,
 } from "discord.js";
 import type { TomoriState } from "@/types/db/schema";
-import type {
-  ModalChannelSelectField,
-  ModalInputField,
-  ModalResult,
-  ModalSelectField,
-  SelectOption,
-} from "@/types/discord/modal";
+import type { ModalComponent, ModalResult, SelectOption } from "@/types/discord/modal";
 import { invalidateTomoriStateCache } from "@/utils/cache/tomoriStateCache";
 import { isRagAvailable } from "@/utils/db/ragAvailability";
 import { llmModelRepo, personaRepository, ragRepository, serverMemoryRepository } from "@/utils/db/repositories";
 import { resolveUserLocale } from "@/utils/discord/interactionLocale";
 import {
   DISCORD_SELECT_OPTION_DESCRIPTION_MAX,
+  DISCORD_SELECT_OPTIONS_MAX,
   DISCORD_SELECT_VALUES_MAX,
 } from "@/utils/discord/ui/componentsV2Limits";
 import { replyInfoEmbed } from "@/utils/discord/ui/embeds";
@@ -39,6 +34,7 @@ import {
   withProviderUsageContext,
 } from "@/utils/provider/providerUsage";
 import { localizer } from "@/utils/text/localizer";
+import { paginatePersonas, personaPageLabel } from "@/utils/persona/personaPages";
 import { resolvePersonaSnippet } from "@/utils/text/personaPrompt";
 import {
   COMPACT_EDIT_WINDOW_MS,
@@ -234,19 +230,30 @@ async function promptSaveAsDocModal(
   const today = new Date().toISOString().slice(0, 10);
   const autoName = localizer(locale, "commands.compact.add_to_docs_doc_name", { date: today });
 
-  const personaOptions: SelectOption[] = [
-    {
-      label: localizer(locale, "commands.compact.save_as_doc_persona_all"),
-      value: ALL_PERSONAS_VALUE,
-      description: localizer(locale, "commands.compact.save_as_doc_persona_all_description"),
-      emoji: { name: "🌍" },
-      default: true,
-    },
-    ...allPersonas
-      .filter((p) => p.persona_id !== undefined)
-      .map((p) => ({
+  const personas = allPersonas.filter((p) => p.persona_id !== undefined);
+  const paged = personas.length >= DISCORD_SELECT_OPTIONS_MAX;
+  const allOption: SelectOption = {
+    label: localizer(locale, "commands.compact.save_as_doc_persona_all"),
+    value: ALL_PERSONAS_VALUE,
+    description: localizer(locale, "commands.compact.save_as_doc_persona_all_description"),
+    emoji: { name: "🌍" },
+    default: true,
+  };
+  const components = (choices?: TomoriState[]): ModalComponent[] => {
+    const fields: ModalComponent[] = [
+      {
+        customId: DOC_NAME_FIELD_ID,
+        labelKey: "commands.compact.save_as_doc_name_label",
+        descriptionKey: "commands.compact.save_as_doc_name_description",
+        value: autoName,
+        maxLength: 64,
+        required: true,
+      },
+    ];
+    if (choices) {
+      const options = choices.map((p) => ({
         label: safeSelectOptionText(p.persona_nickname),
-        value: p.persona_id?.toString() ?? "",
+        value: String(p.persona_id),
         description:
           resolvePersonaSnippet(p, DISCORD_SELECT_OPTION_DESCRIPTION_MAX) ??
           localizer(
@@ -255,46 +262,52 @@ async function promptSaveAsDocModal(
               ? "commands.teach.document.alter_persona_description"
               : "commands.teach.document.main_persona_description",
           ),
-      }))
-      .filter((o) => o.value !== ""),
-  ];
-
-  const modalResult = await promptWithPaginatedModal(buttonInteraction, locale, {
-    modalCustomId: "compact_save_as_doc_modal",
-    modalTitleKey: "commands.compact.save_as_doc_modal_title",
-    selectorStyle: "componentsV2",
-    pageSelectTitleKey: "general.pagination.select_persona_title",
-    pageSelectDescriptionKey: "general.pagination.select_persona_page_description",
-    components: [
-      {
-        customId: DOC_NAME_FIELD_ID,
-        labelKey: "commands.compact.save_as_doc_name_label",
-        descriptionKey: "commands.compact.save_as_doc_name_description",
-        value: autoName,
-        maxLength: 64,
-        required: true,
-      } as ModalInputField,
-      {
+      }));
+      fields.push({
         customId: DOC_PERSONA_FIELD_ID,
         labelKey: "commands.compact.save_as_doc_persona_label",
-        descriptionKey: "commands.compact.save_as_doc_persona_description",
-        placeholder: "commands.compact.save_as_doc_persona_all",
-        options: personaOptions,
-        // Optional so a member paging past the first 25 personas can still keep All Personas by leaving it empty.
-        required: false,
-      } as ModalSelectField,
-      {
-        kind: "channelSelect",
-        customId: DOC_CHANNELS_FIELD_ID,
-        labelKey: "commands.compact.save_as_doc_channels_label",
-        descriptionKey: "commands.compact.save_as_doc_channels_description",
-        channelTypes: [ChannelType.GuildText, ChannelType.GuildAnnouncement],
-        minValues: 0,
-        maxValues: DISCORD_SELECT_VALUES_MAX,
-        required: false,
-      } as ModalChannelSelectField,
-    ],
-  });
+        descriptionKey: paged
+          ? "commands.compact.save_as_doc_persona_question"
+          : "commands.compact.save_as_doc_persona_description",
+        placeholder: paged ? undefined : "commands.compact.save_as_doc_persona_all",
+        options: paged ? options : [allOption, ...options],
+        required: paged,
+      });
+    }
+    fields.push({
+      kind: "channelSelect",
+      customId: DOC_CHANNELS_FIELD_ID,
+      labelKey: "commands.compact.save_as_doc_channels_label",
+      descriptionKey: "commands.compact.save_as_doc_channels_description",
+      channelTypes: [ChannelType.GuildText, ChannelType.GuildAnnouncement],
+      minValues: 0,
+      maxValues: DISCORD_SELECT_VALUES_MAX,
+      required: false,
+    });
+    return fields;
+  };
+  const modal = {
+    modalCustomId: "compact_save_as_doc_modal",
+    modalTitleKey: "commands.compact.save_as_doc_modal_title",
+  };
+  const modalResult = await promptWithPaginatedModal(
+    buttonInteraction,
+    locale,
+    paged
+      ? {
+          ...modal,
+          questionKey: "commands.compact.save_as_doc_persona_question",
+          submission: "reply",
+          pages: [
+            { label: allOption.label, components: components() },
+            ...paginatePersonas(personas, locale, DISCORD_SELECT_OPTIONS_MAX).map((page) => ({
+              label: personaPageLabel(page, locale),
+              components: components(page.personas),
+            })),
+          ],
+        }
+      : { ...modal, components: components(personas) },
+  );
 
   return { modalResult, allPersonas, autoName };
 }

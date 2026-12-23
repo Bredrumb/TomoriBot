@@ -15,6 +15,7 @@ import {
   formatWhitelistPersonaEntries,
   formatWhitelistRolesEntries,
 } from "@/utils/metrics/status/channelFormatters";
+import { fitStatusListPage, type StatusListPage } from "@/utils/metrics/status/listPageFitter";
 import { MAX_ITEMS_DISPLAY } from "@/utils/metrics/status/sharedFormatters";
 
 export async function buildServerChannelPages(
@@ -60,10 +61,10 @@ export async function buildServerChannelPages(
     crosschannelBlocklistValue,
     welcomeChannelValue,
     thoughtLogChannelValue,
-    whitelistPersonasValue,
-    whitelistValue,
-    whitelistRolesValue,
-    randomTriggersValue,
+    whitelistPersonaLines,
+    whitelistChannelLines,
+    whitelistRoleLines,
+    randomTriggerLines,
   ] = await Promise.all([
     formatAutochatChannels(client, config, personaNameMap, mainPersonaName, locale),
     formatChannelList(client, config.rp_channel_ids, locale),
@@ -78,7 +79,7 @@ export async function buildServerChannelPages(
   ]);
   const welcomePromptConfiguredValue = formatBooleanLocalized(!!config.welcome_prompt?.trim(), locale);
 
-  const channelsPage: SummaryEmbedOptions = {
+  const channelsPage: StatusListPage = {
     titleKey: "commands.status.server_page3_title",
     descriptionKey: "commands.status.server_page3_description",
     color: ColorCode.INFO,
@@ -120,23 +121,19 @@ export async function buildServerChannelPages(
       },
       {
         nameKey: "commands.status.field_whitelist_personas",
-        value: whitelistPersonasValue,
-        inline: false,
+        lines: whitelistPersonaLines,
       },
       {
         nameKey: "commands.status.field_whitelist_channels",
-        value: whitelistValue,
-        inline: false,
+        lines: whitelistChannelLines,
       },
       {
         nameKey: "commands.status.field_whitelist_roles",
-        value: whitelistRolesValue,
-        inline: false,
+        lines: whitelistRoleLines,
       },
       {
         nameKey: "commands.status.field_random_triggers",
-        value: randomTriggersValue,
-        inline: false,
+        lines: randomTriggerLines,
       },
       {
         nameKey: "commands.status.field_blacklisted_members",
@@ -146,5 +143,5 @@ export async function buildServerChannelPages(
     ],
   };
 
-  return [channelsPage];
+  return [fitStatusListPage(channelsPage, locale)];
 }

@@ -85,10 +85,11 @@ export const handleWorkspacePersonaAutocomplete: CommandAutocompleteFunction = a
 
 // Unused `_client` parameter must stay because TypeScript allows a shorter function to assign here and silently pass
 // `client` as `interaction`.
-export const handlePersonaAutocomplete: CommandAutocompleteFunction = async (
+export async function handlePersonaAutocomplete(
   _client: Client,
   interaction: AutocompleteInteraction,
-): Promise<void> => {
+  formatValue: (personaId: number) => string = String,
+): Promise<void> {
   try {
     if (!interaction.channel) {
       await interaction.respond([]);
@@ -144,10 +145,16 @@ export const handlePersonaAutocomplete: CommandAutocompleteFunction = async (
 
     const limited = filtered.slice(0, 25);
 
-    const choices = limited.map((p) => ({
-      name: safeSelectOptionText(p.persona_nickname ?? "Unknown Persona", 100),
-      value: String(p.persona_id),
-    }));
+    const choices = limited.flatMap((p) =>
+      p.persona_id === undefined
+        ? []
+        : [
+            {
+              name: safeSelectOptionText(p.persona_nickname ?? "Unknown Persona", 100),
+              value: formatValue(p.persona_id),
+            },
+          ],
+    );
 
     await interaction.respond(choices);
   } catch (error) {
@@ -158,4 +165,4 @@ export const handlePersonaAutocomplete: CommandAutocompleteFunction = async (
     }
     throw error;
   }
-};
+}

@@ -30,6 +30,7 @@ import {
   type RouteInteractionOptions,
   type RouteInteraction,
 } from "../../helpers/routeInteraction";
+import { assertWithinDiscordLimits } from "../../helpers/rawModalLimits";
 import { collectTextDisplays } from "../../helpers/panelLimits";
 import { localizedCopy, localizedProse } from "../../helpers/localeCases";
 import {
@@ -330,6 +331,19 @@ describe("expressions routed mutations", () => {
     await forbidden.dispatch();
     expect(forbidden.save).not.toHaveBeenCalled();
     expect(forbidden.prepare).not.toHaveBeenCalled();
+  });
+
+  it.each([40, 200])("offers all %i personas across the whitelist forms", async (count) => {
+    const h = harness();
+    h.data.personas = Array.from({ length: count }, (_, i) => ({ id: i + 1, name: `Rose ${i + 1}` }));
+    const seen: string[] = [];
+    for (let personaPage = 0; personaPage < Math.ceil(count / 25); personaPage++) {
+      await h.dispatch({ action: "add-persona", personaPage }, {}, "button");
+      const modal = h.show.mock.calls[personaPage][1];
+      assertWithinDiscordLimits(modal, `persona page ${personaPage}`);
+      for (const option of modal.components[0].component?.options ?? []) seen.push(option.value);
+    }
+    expect(seen).toEqual(h.data.personas.map(({ id }) => String(id)));
   });
 
   it("pages the persona picker and rejects a persona from outside the presented page", async () => {

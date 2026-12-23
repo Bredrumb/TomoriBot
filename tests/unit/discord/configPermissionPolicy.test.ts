@@ -313,6 +313,13 @@ describe("Behavior action policy", () => {
     }
   });
 
+  it("allows only guild managers to open a random trigger persona page", () => {
+    const route = { action: "behavior-random-add-page-open", locale: "en-US", index: 1, fp: "abcd1234" } as const;
+    expect(isConfigRouteAuthorized(route, GUILD_MANAGER)).toBe(true);
+    expect(isConfigRouteAuthorized(route, GUILD_MEMBER)).toBe(false);
+    expect(isConfigRouteAuthorized(route, DM_OWNER)).toBe(false);
+  });
+
   it("covers every D10 action with manager, member, and DM policy decisions", () => {
     const routes: ConfigPanelRoute[] = [
       { action: "behavior-tool-mode-set", locale: "en-US", enabled: true },
@@ -402,6 +409,7 @@ describe("Channels Destinations action policy", () => {
       { action: "channels-log-submit", locale: "en-US", nonce: "nonce1234567" },
       { action: "channels-log-clear", locale: "en-US", channelId: "123456789012345678" },
       { action: "channels-welcome-open", locale: "en-US" },
+      { action: "channels-welcome-page-open", locale: "en-US", index: 1, fp: "abcd1234" },
       { action: "channels-welcome-submit", locale: "en-US", nonce: "nonce1234567" },
       { action: "channels-welcome-clear", locale: "en-US", channelId: "123456789012345678" },
     ];
@@ -430,6 +438,7 @@ describe("Channels Auto-Trigger action policy", () => {
       { action: "channels-autoch-submit", locale: "en-US", start: 0, fp: "abcd1234", nonce: "nonce1234567" },
       { action: "channels-autoch-page", locale: "en-US", start: 0 },
       { action: "channels-autoch-configure-open", locale: "en-US" },
+      { action: "channels-autoch-page-open", locale: "en-US", index: 1, fp: "abcd1234" },
       {
         action: "channels-autoch-configure-submit",
         locale: "en-US",

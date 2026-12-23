@@ -7,6 +7,8 @@ import {
   parseNonNegativeInt,
   parseNonce,
   parsePositiveId,
+  personaPageFields,
+  type PersonaPageTarget,
   parseSnowflake,
   type RouteCodec,
   type RouteFieldCodec,
@@ -601,7 +603,7 @@ export type ConfigPanelRoute =
   | { action: "behavior-timezone-open"; locale: string }
   | { action: "behavior-timezone-submit"; locale: string; nonce: string }
   | { action: "behavior-random-add-open"; locale: string }
-  | { action: "behavior-random-add-range-select"; locale: string }
+  | ({ action: "behavior-random-add-page-open"; locale: string } & PersonaPageTarget)
   | { action: "behavior-random-add-submit"; locale: string; nonce: string }
   | { action: "behavior-random-remove-open"; locale: string; start?: number }
   | { action: "behavior-random-remove-select"; locale: string }
@@ -683,14 +685,14 @@ export type ConfigPanelRoute =
   | { action: "channels-log-submit"; locale: string; nonce: string }
   | { action: "channels-log-clear"; locale: string; channelId?: string }
   | { action: "channels-welcome-open"; locale: string }
-  | { action: "channels-welcome-range-select"; locale: string }
+  | ({ action: "channels-welcome-page-open"; locale: string } & PersonaPageTarget)
   | { action: "channels-welcome-submit"; locale: string; nonce: string }
   | { action: "channels-welcome-clear"; locale: string; channelId?: string }
   | { action: "channels-autoch-manage-open"; locale: string; start?: number }
   | { action: "channels-autoch-submit"; locale: string; start: number; fp: string; nonce: string }
   | { action: "channels-autoch-page"; locale: string; start: number }
   | { action: "channels-autoch-configure-open"; locale: string }
-  | { action: "channels-autoch-range-select"; locale: string }
+  | ({ action: "channels-autoch-page-open"; locale: string } & PersonaPageTarget)
   | { action: "channels-autoch-configure-submit"; locale: string; fp: string; nonce: string }
   | { action: "channels-autoch-threshold-open"; locale: string }
   | { action: "channels-autoch-threshold-submit"; locale: string; fp: string; nonce: string }
@@ -1205,7 +1207,7 @@ export const CONFIG_ROUTE_CODECS: ConfigRouteCodecs = {
   "behavior-timezone-open": { wireToken: "beh-timezone-open", fields: [] },
   "behavior-timezone-submit": { wireToken: "beh-timezone-sub", fields: [nonceField] },
   "behavior-random-add-open": { wireToken: "beh-random-add-open", fields: [] },
-  "behavior-random-add-range-select": { wireToken: "beh-random-add-range", fields: [] },
+  "behavior-random-add-page-open": { wireToken: "behavior-random-add-page-open", fields: personaPageFields },
   "behavior-random-add-submit": { wireToken: "beh-random-add-sub", fields: [nonceField] },
   "behavior-random-remove-open": { wireToken: "beh-random-rem-open", fields: [optionalStartField] },
   "behavior-random-remove-select": { wireToken: "beh-random-rem-select", fields: [] },
@@ -1287,14 +1289,14 @@ export const CONFIG_ROUTE_CODECS: ConfigRouteCodecs = {
   "channels-log-submit": { wireToken: "channels-log-submit", fields: [nonceField] },
   "channels-log-clear": { wireToken: "channels-log-clear", fields: [channelIdField] },
   "channels-welcome-open": { wireToken: "channels-welcome-open", fields: [] },
-  "channels-welcome-range-select": { wireToken: "welcome-range-select", fields: [] },
+  "channels-welcome-page-open": { wireToken: "channels-welcome-page-open", fields: personaPageFields },
   "channels-welcome-submit": { wireToken: "channels-welcome-submit", fields: [nonceField] },
   "channels-welcome-clear": { wireToken: "channels-welcome-clear", fields: [channelIdField] },
   "channels-autoch-manage-open": { wireToken: "autoch-manage-open", fields: [optionalStartField] },
   "channels-autoch-submit": { wireToken: "autoch-submit", fields: [startField, fpField, nonceField] },
   "channels-autoch-page": { wireToken: "autoch-page", fields: [startField] },
   "channels-autoch-configure-open": { wireToken: "autoch-config-open", fields: [] },
-  "channels-autoch-range-select": { wireToken: "autoch-range-select", fields: [] },
+  "channels-autoch-page-open": { wireToken: "channels-autoch-page-open", fields: personaPageFields },
   "channels-autoch-configure-submit": { wireToken: "autoch-config-submit", fields: [fpField, nonceField] },
   "channels-autoch-threshold-open": { wireToken: "autoch-threshold-open", fields: [] },
   "channels-autoch-threshold-submit": { wireToken: "autoch-threshold-submit", fields: [fpField, nonceField] },

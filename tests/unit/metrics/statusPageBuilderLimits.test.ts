@@ -1,7 +1,30 @@
-import { beforeAll, describe, expect, it, mock } from "bun:test";
-import type { Client } from "discord.js";
-import type { TomoriState, UserRow } from "@/types/db/schema";
-import { ComponentsV2LimitError, validateComponentsV2MessageLimits } from "@/utils/discord/ui/componentsV2Limits";
+import { afterEach, beforeAll, describe, expect, it, mock } from "bun:test";
+import { ComponentType, type Client } from "discord.js";
+import {
+  CooldownType,
+  type ChannelPersonaWhitelistRow,
+  type ChannelWhitelistRow,
+  type LlmRow,
+  type RandomTriggerRow,
+  type RoleWhitelistRow,
+  type TomoriState,
+  type UserRow,
+} from "@/types/db/schema";
+import {
+  ComponentsV2LimitError,
+  DISCORD_MESSAGE_TEXT_DISPLAY_TOTAL_MAX,
+  measureComponentTextLength,
+  validateComponentsV2MessageLimits,
+} from "@/utils/discord/ui/componentsV2Limits";
+import { measureFormattedPanelTextLength } from "@/utils/discord/ui/panelProse";
+import {
+  formatChannelLlmOverrides,
+  formatPersonaLlmOverrides,
+  formatRandomTriggers,
+  formatWhitelistEntries,
+  formatWhitelistPersonaEntries,
+  formatWhitelistRolesEntries,
+} from "@/utils/metrics/status/channelFormatters";
 import {
   buildDashboardPagePayload,
   dashboardPayload,
@@ -24,10 +47,32 @@ import { ProviderRequestDeniedError } from "@/utils/provider/providerUsage";
 import * as realCustomEndpointService from "@/utils/provider/customEndpointService";
 import * as realDbStats from "@/utils/metrics/dbStats";
 import { createScopedModuleMocker, overrideMembers, stubLogMembers } from "../../helpers/mockSurface";
-import { createPersona, createServerConfig } from "../../helpers/fixtures";
-import { localizedCopy, RUNTIME_LOCALES } from "../../helpers/localeCases";
+import { createLlmRow, createPersona, createServerConfig } from "../../helpers/fixtures";
+import { collectCaseFailures, localizedCopy, RUNTIME_LOCALES } from "../../helpers/localeCases";
 
 const emptyRows = async () => [];
+
+interface ServerLists {
+  personas: TomoriState[];
+  personaChannels: ChannelPersonaWhitelistRow[];
+  channels: ChannelWhitelistRow[];
+  roles: RoleWhitelistRow[];
+  triggers: RandomTriggerRow[];
+  channelModels: { channelDiscId: string; llm: LlmRow }[];
+  blockedMemberIds: string[];
+}
+
+const noServerLists = (): ServerLists => ({
+  personas: [],
+  personaChannels: [],
+  channels: [],
+  roles: [],
+  triggers: [],
+  channelModels: [],
+  blockedMemberIds: [],
+});
+let serverLists = noServerLists();
+
 const quotaConfig = {
   enabled: false,
   daily_user_quota: null,
@@ -62,18 +107,22 @@ scopedMock.module("@/utils/db/repositories", () => ({
     loadCustomEndpointsForUser: emptyRows,
   }),
   llmModelRepo: overrideMembers(realRepositories.llmModelRepo, { loadEmbeddingModelById: async () => null }),
-  llmOverrideRepo: overrideMembers(realRepositories.llmOverrideRepo, { getAllChannelLlmOverridesForServer: emptyRows }),
+  llmOverrideRepo: overrideMembers(realRepositories.llmOverrideRepo, {
+    getAllChannelLlmOverridesForServer: async () => serverLists.channelModels,
+  }),
   personaRepository: overrideMembers(realRepositories.personaRepository, {
-    loadAllForServer: async () => [],
+    loadAllForServer: async () => serverLists.personas,
   }),
   personalMemoryRepository: overrideMembers(realRepositories.personalMemoryRepository, {
     loadForUserLineage: emptyRows,
   }),
   serverScheduleRepository: overrideMembers(realRepositories.serverScheduleRepository, {
-    getServerTriggers: emptyRows,
+    getServerTriggers: async () => serverLists.triggers,
     getUserReminderCount: async () => 0,
   }),
-  userRepository: overrideMembers(realRepositories.userRepository, { getBlacklistedMemberIds: emptyRows }),
+  userRepository: overrideMembers(realRepositories.userRepository, {
+    getBlacklistedMemberIds: async () => serverLists.blockedMemberIds,
+  }),
 }));
 scopedMock.module("@/utils/db/repositories/ToolRepository", () => ({
   ...realToolRepository,
@@ -89,9 +138,9 @@ scopedMock.module("@/utils/db/repositories/PresetRepository", () => ({
 scopedMock.module("@/utils/db/repositories/WhitelistRepository", () => ({
   ...realWhitelistRepository,
   whitelistRepository: overrideMembers(realWhitelistRepository.whitelistRepository, {
-    getAllWhitelistPersonas: emptyRows,
-    getAllWhitelistChannels: emptyRows,
-    getAllWhitelistRoles: emptyRows,
+    getAllWhitelistPersonas: async () => serverLists.personaChannels,
+    getAllWhitelistChannels: async () => serverLists.channels,
+    getAllWhitelistRoles: async () => serverLists.roles,
   }),
 }));
 scopedMock.module("@/utils/image/naiDiffusionModels", () => ({
@@ -417,5 +466,230 @@ describe("actual status page builders", () => {
 
     const mutatedPayload = buildDashboardPagePayload({ locale: "en-US", page: mutatedPage });
     expect(() => assertFieldsSurvive(page, JSON.stringify(mutatedPayload))).toThrow();
+  });
+});
+
+const snowflake = (index: number) => String(1_200_000_000_000_000_000n + BigInt(index));
+const snowflakes = (count: number) => Array.from({ length: count }, (_, index) => snowflake(index));
+const knownChannelClient = { channels: { fetch: async (id: string) => ({ id }) } } as unknown as Client;
+const unknownChannelClient = {
+  channels: {
+    fetch: async () => {
+      throw new Error("Unknown Channel");
+    },
+  },
+} as unknown as Client;
+
+const longestNames = {
+  latin: (index: number) => `Persona ${index} `.padEnd(32, "x"),
+  kana: (index: number) => `${index}`.padEnd(32, "\u30df"),
+};
+
+function createServerLists(personaCount: number, listLength: number, name: (index: number) => string): ServerLists {
+  const llm = createLlmRow({
+    llm_provider: "openrouter",
+    llm_codename: "example-lab/example-model-large-instruct:free",
+  });
+  return {
+    personas: Array.from({ length: personaCount }, (_, index) =>
+      createPersona({
+        persona_id: index + 1,
+        persona_nickname: name(index + 1),
+        is_alter: index > 0,
+        persona_llm: llm,
+      }),
+    ),
+    personaChannels: Array.from({ length: personaCount * 5 }, (_, index) => ({
+      server_id: 1,
+      channel_disc_id: snowflake(index % 5),
+      persona_id: Math.floor(index / 5) + 1,
+    })),
+    channels: snowflakes(listLength).map((id) => ({
+      server_id: 1,
+      channel_disc_id: id,
+      cooldown_type: CooldownType.STRICT_SERVER_WIDE,
+      cooldown_length: 86_400,
+    })),
+    roles: snowflakes(listLength).map((id) => ({ server_id: 1, role_disc_id: id })),
+    triggers: snowflakes(listLength).map((id, index) => ({
+      server_id: 1,
+      channel_disc_id: id,
+      persona_id: (index % personaCount) + 1,
+      timer_hours: 2_147_483_647,
+      random_offset_range: 2_147_483_647,
+      chance_percent: 100,
+      silence_threshold_hours: 2_147_483_647,
+      respond_to_self: true,
+      custom_prompt: "Say hello.",
+      failure_threshold: 2_147_483_647,
+      next_trigger_at: new Date(0),
+    })),
+    channelModels: snowflakes(listLength).map((channelDiscId) => ({ channelDiscId, llm })),
+    blockedMemberIds: snowflakes(5),
+  };
+}
+
+const crowdedState = createPersona({
+  server_id: 1,
+  config: {
+    autoch_disc_ids: snowflakes(5),
+    autoch_persona_overrides: snowflakes(5).map((channel_disc_id, index) => ({
+      channel_disc_id,
+      persona_id: index + 1,
+    })),
+    rp_channel_ids: snowflakes(5),
+    private_channel_ids: snowflakes(5),
+    crosschannel_blocklist_ids: snowflakes(5),
+    thought_log_channel_disc_id: snowflake(1),
+    welcome_channel_disc_id: snowflake(1),
+    welcome_persona_id: 1,
+    welcome_prompt: "Welcome!",
+  },
+});
+
+async function buildListPages(listClient: Client, tomoriState: TomoriState, locale: string) {
+  const { buildServerChannelPages } = await import("@/utils/metrics/status/serverChannelPages");
+  const { buildServerModelPages } = await import("@/utils/metrics/status/serverModelPages");
+  const [channelPages, modelPages] = await Promise.all([
+    buildServerChannelPages(listClient, "status-server", tomoriState, locale),
+    buildServerModelPages(listClient, "status-server", tomoriState, locale),
+  ]);
+  return { channelsPage: channelPages[0] as DashboardPage, overridesPage: modelPages[1] as DashboardPage };
+}
+
+async function completeLines(listClient: Client, locale: string): Promise<Record<string, string[]>> {
+  const { personas, personaChannels, channels, roles, triggers, channelModels } = serverLists;
+  const names = new Map(personas.map((persona) => [persona.persona_id as number, persona.persona_nickname]));
+  return {
+    field_whitelist_personas: await formatWhitelistPersonaEntries(listClient, personaChannels, names, locale),
+    field_whitelist_channels: await formatWhitelistEntries(listClient, channels, locale),
+    field_whitelist_roles: formatWhitelistRolesEntries(roles, locale),
+    field_random_triggers: await formatRandomTriggers(listClient, triggers, names, locale),
+    field_channel_llm_overrides: await formatChannelLlmOverrides(listClient, channelModels, locale),
+    field_persona_llm_overrides: formatPersonaLlmOverrides(personas, locale),
+  };
+}
+
+function fieldValue(page: DashboardPage, key: string): string {
+  const field = page.fields.find(
+    (candidate) => "nameKey" in candidate && candidate.nameKey === `commands.status.${key}`,
+  );
+  if (!field || !("value" in field) || field.value === undefined) throw new Error(`Missing status field: ${key}`);
+  return field.value;
+}
+
+function expectShortenedToFit(page: DashboardPage, complete: Record<string, string[]>, locale: string): void {
+  const payload = buildDashboardPagePayload({ locale, page });
+  expect(validateComponentsV2MessageLimits(payload).violations).toEqual([]);
+  const unusedText = DISCORD_MESSAGE_TEXT_DISPLAY_TOTAL_MAX - measureComponentTextLength(payload.components);
+
+  for (const field of page.fields) {
+    if (!("nameKey" in field) || !field.nameKey) continue;
+    expect(JSON.stringify(payload)).toContain(localizedCopy(locale, field.nameKey));
+    const key = field.nameKey.replace("commands.status.", "");
+    const allLines = complete[key];
+    if (!allLines) continue;
+
+    const lines = fieldValue(page, key).split("\n");
+    const shown = lines.slice(0, -1);
+    expect(shown.length).toBeGreaterThan(0);
+    expect(shown).toEqual(allLines.slice(0, shown.length));
+    expect(lines.at(-1)).toBe(
+      localizedCopy(locale, "commands.config.panel.text_overrides_more_summary", {
+        count: allLines.length - shown.length,
+      }),
+    );
+    const nextLine = { type: ComponentType.TextDisplay, content: allLines[shown.length] };
+    expect(unusedText).toBeLessThanOrEqual(measureFormattedPanelTextLength(nextLine));
+  }
+}
+
+describe("status pages with long lists", () => {
+  afterEach(() => {
+    serverLists = noServerLists();
+  });
+
+  for (const personaCount of [40, 200]) {
+    it(`fits both list pages with ${personaCount} personas and every list full in every language`, async () => {
+      const cases = collectCaseFailures();
+      for (const [script, name] of Object.entries(longestNames)) {
+        serverLists = createServerLists(personaCount, 60, name);
+        for (const [channelKind, listClient] of [
+          ["known", knownChannelClient],
+          ["unknown", unknownChannelClient],
+        ] as const) {
+          for (const locale of RUNTIME_LOCALES) {
+            const pages = await buildListPages(listClient, crowdedState, locale);
+            const complete = await completeLines(listClient, locale);
+            for (const [pageName, page] of Object.entries(pages)) {
+              cases.check(`${locale}, ${script} names, ${channelKind} channels, ${pageName}`, () =>
+                expectShortenedToFit(page, complete, locale),
+              );
+            }
+          }
+        }
+      }
+      cases.expectNoFailures();
+    });
+  }
+
+  it("shows every entry of short lists in the usual format", async () => {
+    const short = createServerLists(2, 1, (index) => `Mirri ${index}`);
+    serverLists = {
+      ...short,
+      personaChannels: short.personaChannels.filter((row) => row.channel_disc_id <= snowflake(1)),
+      triggers: short.triggers.map((trigger) => ({
+        ...trigger,
+        timer_hours: 4,
+        random_offset_range: null,
+        silence_threshold_hours: null,
+        respond_to_self: false,
+        custom_prompt: null,
+        failure_threshold: null,
+      })),
+    };
+    const { channelsPage, overridesPage } = await buildListPages(knownChannelClient, state, "en-US");
+    const [first, second] = snowflakes(2);
+    const cooldown = localizedCopy("en-US", "commands.server.cooldown.triggers.type.choice_strict_server_wide");
+    const timer = localizedCopy("en-US", "commands.status.random_trigger_timer_segment", { hours: 4 });
+    const model = "`example-lab/example-model-large-instruct:free` (OpenRouter)";
+
+    expect(fieldValue(channelsPage, "field_whitelist_personas")).toBe(
+      `1. **Mirri 1**: <#${first}>, <#${second}>\n2. **Mirri 2**: <#${first}>, <#${second}>`,
+    );
+    expect(fieldValue(channelsPage, "field_whitelist_channels")).toBe(`1. <#${first}> (${cooldown}, 86400s)`);
+    expect(fieldValue(channelsPage, "field_whitelist_roles")).toBe(`1. <@&${first}>`);
+    expect(fieldValue(channelsPage, "field_random_triggers")).toBe(`1. <#${first}> · Mirri 1 · ${timer} · 100%`);
+    expect(fieldValue(overridesPage, "field_channel_llm_overrides")).toBe(`1. <#${first}> → ${model}`);
+    expect(fieldValue(overridesPage, "field_persona_llm_overrides")).toBe(
+      `1. **Mirri 1** → ${model}\n2. **Mirri 2** → ${model}`,
+    );
+  });
+
+  it("lets one long list use the room that the others leave free", async () => {
+    serverLists = {
+      ...noServerLists(),
+      personas: createServerLists(20, 0, (index) => `Persona number ${index}`).personas,
+      personaChannels: createServerLists(20, 0, longestNames.latin).personaChannels,
+    };
+    const complete = await completeLines(knownChannelClient, "en-US");
+    const { channelsPage } = await buildListPages(knownChannelClient, state, "en-US");
+
+    expect(fieldValue(channelsPage, "field_whitelist_personas")).toBe(complete.field_whitelist_personas.join("\n"));
+    expect(fieldValue(channelsPage, "field_whitelist_roles")).toBe(
+      localizedCopy("en-US", "commands.status.whitelist_roles_all_allowed"),
+    );
+  });
+
+  it("keeps short lists complete beside a list that is shortened", async () => {
+    serverLists = createServerLists(200, 2, longestNames.latin);
+    const complete = await completeLines(knownChannelClient, "en-US");
+    const { channelsPage } = await buildListPages(knownChannelClient, state, "en-US");
+
+    for (const key of ["field_whitelist_channels", "field_whitelist_roles", "field_random_triggers"]) {
+      expect(fieldValue(channelsPage, key)).toBe(complete[key].join("\n"));
+    }
+    const { field_whitelist_personas } = complete;
+    expectShortenedToFit(channelsPage, { field_whitelist_personas }, "en-US");
   });
 });

@@ -33,6 +33,10 @@ facts and memories that each persona can hold, see [Memory](/features/knowledge/
 
 ### Main and alter personas
 
+By default, a server can have 40 personas, including the main persona and up to 39 alters.
+Hosts can change the limit with `MAX_PERSONAS_PER_SERVER`. At the limit, you can still replace
+the main persona. To add another alter, remove one with `/persona remove` first.
+
 The **Main** persona is the bot's face in the server: the name and avatar in the member list, and the persona that answers when someone @mentions the bot directly. **Alter** personas let multiple characters coexist in one server:
 
 - Each alter has its own personality, trigger words, and webhook avatar, so different
@@ -44,6 +48,13 @@ The **Main** persona is the bot's face in the server: the name and avatar in the
 - Multiple alters can reply to a single message, up to the limit set in
   `/config` > Behavior > Trigger Behavior.
 - Replying directly to a webhook message continues the conversation with that specific persona.
+
+### Choosing speakers for a scene
+
+In `/generate scene`, choose two different personas with `persona_1` and `persona_2`.
+Use `persona_3` for a third speaker. Type a name to search the personas you can use in
+that channel. In the form, set the number of rounds and add any instructions. Each round
+follows the order you chose.
 
 ## Shaping Personality
 

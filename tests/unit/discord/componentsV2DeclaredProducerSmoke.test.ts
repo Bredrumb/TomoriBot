@@ -89,7 +89,13 @@ describe("Declared Components V2 producer smoke fixtures", () => {
 
   it("validates the shared interaction-core range selector payload", () => {
     assertValidPayload(
-      buildRangeSelectorPayload("en-US", "smoke-range", 26, 0),
+      buildRangeSelectorPayload(
+        "en-US",
+        "smoke-range",
+        "commands.compact.save_as_doc_persona_question",
+        Array.from({ length: 21 }, (_, i) => ({ label: String(i + 1) })),
+        0,
+      ),
       "interactionCore.buildRangeSelectorPayload",
     );
   });

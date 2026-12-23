@@ -85,7 +85,6 @@ scopedMock.module("@/utils/discord/ui/interactionCore", () => ({
   acknowledgeModalSubmitForRefresh: async () => undefined,
   promptWithConfirmation: async () => ({ confirmed: false }),
   promptWithUnacknowledgedConfirmation: async () => ({ confirmed: false }),
-  replyPaginatedChoices: async () => ({ outcome: "timeout" }),
 }));
 
 const fakeTomoriState = {

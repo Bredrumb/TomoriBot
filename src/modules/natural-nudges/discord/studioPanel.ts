@@ -34,6 +34,7 @@ import {
   NUDGE_STUDIO_ROUTE_NAMESPACE,
   NUDGE_STUDIO_ROUTE_VERSION,
   nudgeStudioFieldId,
+  type AvailabilityNudge,
 } from "@/modules/natural-nudges/discord/studioCatalog";
 import type {
   IdleNudgeFormContent,
@@ -42,6 +43,8 @@ import type {
 } from "@/modules/natural-nudges/discord/studioOperations";
 import { personaNudgeLocalId, idleNudgeContentFromDefinition } from "@/modules/natural-nudges/discord/studioOperations";
 import { resolveRangeSelection } from "@/utils/discord/interactions/panelController";
+import type { PersonaPageTarget } from "@/utils/discord/panelRouteCodec";
+import { resolvePersonaFormPage } from "@/utils/discord/ui/personaFormPages";
 import type { ResolvedRangeSelection } from "@/types/discord/panel";
 import type { RawModalPayload } from "@/utils/discord/ui/configModals";
 import {
@@ -296,6 +299,7 @@ export interface NudgeStudioRenderInput {
   view: NudgeStudioView;
   page?: number;
   receipt?: PanelReceipt;
+  picker?: { entry: StudioEntry; components: ComponentInContainerData[] };
 }
 
 function selectionFor(view: NudgeStudioView, requestedPage: number): ResolvedRangeSelection<StudioEntry> {
@@ -353,19 +357,9 @@ export function buildNudgeStudioPayload(input: NudgeStudioRenderInput): {
   components: TopLevelComponentData[];
   flags: MessageFlags.IsComponentsV2;
 } {
-  const { locale, view } = input;
+  const { locale, view, picker } = input;
   const { category } = view;
   const t = (key: string, vars: Record<string, string | number> = {}) => localizer(locale, key, vars);
-  const selection = selectionFor(view, input.page ?? 0);
-  const editable = selection.visibleItems.filter(
-    (entry) => entry.custom !== undefined || entry.definition.ownerPersonaId !== undefined,
-  );
-  const list = buildTextPreview(
-    selection.visibleItems.map((entry) => entryRow(locale, entry, view.personaNames)).join("\n"),
-    LIST_TEXT_BUDGET,
-  );
-  const listFooter = textPreviewFooterKey(list);
-
   const components: ComponentInContainerData[] = [
     buildCategoryButtonRow(
       NATURAL_NUDGE_CATEGORIES.map((id) => ({
@@ -376,6 +370,30 @@ export function buildNudgeStudioPayload(input: NudgeStudioRenderInput): {
       category,
     ),
     { type: ComponentType.Separator, divider: true, spacing: 1 },
+  ];
+  const payload = () => ({
+    components: [
+      buildPanelContainer(components),
+      ...(input.receipt ? [buildPanelReceiptContainer(input.receipt)] : []),
+    ],
+    flags: MessageFlags.IsComponentsV2 as const,
+  });
+  if (picker) {
+    components.push(text(`## ${escapeDiscordMarkdown(studioEntryTitle(locale, picker.entry))}`), ...picker.components);
+    return payload();
+  }
+
+  const selection = selectionFor(view, input.page ?? 0);
+  const editable = selection.visibleItems.filter(
+    (entry) => entry.custom !== undefined || entry.definition.ownerPersonaId !== undefined,
+  );
+  const list = buildTextPreview(
+    selection.visibleItems.map((entry) => entryRow(locale, entry, view.personaNames)).join("\n"),
+    LIST_TEXT_BUDGET,
+  );
+  const listFooter = textPreviewFooterKey(list);
+
+  components.push(
     text(`## ${t(TITLE_KEYS[category])}\n${t(DESCRIPTION_KEYS[category])}`),
     text(
       `${withLinePrefix("> ", list.text)}${listFooter ? `\n-# ${t(listFooter, textPreviewFooterVars(list, locale))}` : ""}`,
@@ -386,7 +404,7 @@ export function buildNudgeStudioPayload(input: NudgeStudioRenderInput): {
         category: t(CATEGORY_KEYS[category]),
       })}\n${withLinePrefix("> - ", t(TIPS_KEYS[category]))}`,
     ),
-  ];
+  );
 
   const canAdd = view.customCount < CUSTOM_IDLE_NUDGE_LIMIT;
   const options: SelectMenuComponentOptionData[] = [
@@ -437,13 +455,7 @@ export function buildNudgeStudioPayload(input: NudgeStudioRenderInput): {
     text(`-# ${t("commands.nudge-studio.config_hint")}`),
   );
 
-  return {
-    components: [
-      buildPanelContainer(components),
-      ...(input.receipt ? [buildPanelReceiptContainer(input.receipt)] : []),
-    ],
-    flags: MessageFlags.IsComponentsV2,
-  };
+  return payload();
 }
 
 export function buildNudgeStudioTerminalPayload(locale: string, key: string) {
@@ -631,12 +643,25 @@ export function buildNudgeChecklistModal(
   };
 }
 
-// Truncated to one Discord modal's component capacity because the submit handler leaves unpresented personas
-// unchanged.
+export function resolveAvailabilityPage(
+  personas: readonly TomoriState[],
+  nudge: AvailabilityNudge | (AvailabilityNudge & PersonaPageTarget),
+) {
+  const { locale, category, key, page } = nudge;
+  return resolvePersonaFormPage({
+    locale,
+    personas: personas.filter((persona) => persona.persona_id),
+    pageSize: DISCORD_MODAL_COMPONENTS_MAX * DISCORD_CHECKBOX_GROUP_OPTIONS_MAX,
+    questionKey: "commands.nudge-studio.toggle_page_question",
+    target: "index" in nudge ? nudge : undefined,
+    pageId: (choice) => buildNudgeStudioRouteId({ action: "toggle-page", locale, category, key, page, ...choice }),
+    cancelId: buildNudgeStudioRouteId({ action: "view", locale, category, page }),
+  });
+}
+
 export function availabilityOptions(personas: readonly TomoriState[], entry: StudioEntry): ChecklistOption[] {
   return personas
     .flatMap((persona) => (persona.persona_id ? [{ id: persona.persona_id, name: persona.persona_nickname }] : []))
-    .slice(0, DISCORD_MODAL_COMPONENTS_MAX * DISCORD_CHECKBOX_GROUP_OPTIONS_MAX)
     .map(({ id, name }) => ({
       value: String(id),
       label: name,
@@ -651,13 +676,19 @@ export function buildAvailabilityModal(
   page: number,
   nonce: string,
   options: readonly ChecklistOption[],
+  target?: PersonaPageTarget,
 ): RawModalPayload {
+  const route = { locale, category, key: entry.definition.key, page, nonce };
   return buildNudgeChecklistModal(
     locale,
-    buildNudgeStudioRouteId({ action: "toggle-submit", locale, category, key: entry.definition.key, page, nonce }),
+    buildNudgeStudioRouteId(
+      target?.fp
+        ? { ...route, action: "toggle-page-submit", index: target.index, fp: target.fp }
+        : { ...route, action: "toggle-submit" },
+    ),
     "commands.nudge-studio.toggle_modal_title",
     studioEntryTitle(locale, entry),
-    "commands.nudge-studio.toggle_group_description",
+    target ? "commands.nudge-studio.toggle_page_description" : "commands.nudge-studio.toggle_group_description",
     nonce,
     options,
   );

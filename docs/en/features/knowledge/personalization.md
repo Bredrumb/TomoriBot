@@ -101,3 +101,6 @@ channel: it does not affect anyone else in the server.
 Configure it in `/personal config` > `Advanced` > `Personal Spotlight`. Spotlight respects server
 persona permissions and restricts persona handoffs to the personas you selected. A timed spotlight
 expires automatically.
+
+If the server has more than 50 personas, the picker shows them in groups of 50.
+You can only combine personas from the same group in one spotlight.

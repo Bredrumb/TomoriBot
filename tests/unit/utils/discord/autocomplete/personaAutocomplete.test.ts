@@ -120,6 +120,30 @@ describe("handlePersonaAutocomplete", () => {
     expect(spotlightCache.getCachedPersonalSpotlightStatus).toHaveBeenCalledWith(main.server_id, 999, "456");
   });
 
+  it.each([40, 200])("finds every one of %i names before capping both suggestion lists", async (count) => {
+    const personas = Array.from({ length: count }, (_, index) =>
+      createPersonaFixture({
+        persona_id: index + 1,
+        persona_nickname: `Rose ${index + 1}`,
+        is_alter: index !== 0,
+      }),
+    );
+    stubPersonaLoad(personas);
+    stubUser(null);
+    stubWhitelist({ isTriggerAllowed: true });
+    for (const persona of personas) {
+      const query = persona.persona_nickname.toLowerCase();
+      const expected = { name: persona.persona_nickname, value: String(persona.persona_id) };
+      const filtered = await runAutocomplete(createMockInteraction(query));
+      const all = createMockInteraction(query);
+      await respondWithPersonaChoices(all as unknown as AutocompleteInteraction, all.guildId ?? undefined);
+      for (const choices of [filtered, all.getRespondChoices()]) {
+        expect(choices.length).toBeLessThanOrEqual(25);
+        expect(choices[0]).toEqual(expected);
+      }
+    }
+  });
+
   it("caps the response at Discord's 25-choice limit", async () => {
     stubPersonaLoad(Array.from({ length: 30 }, (_, i) => createPersona(i + 1, `Persona ${i + 1}`, i !== 0)));
     stubUser(null);

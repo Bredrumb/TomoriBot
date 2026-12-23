@@ -64,7 +64,14 @@ Prompts exceeding 4,000 characters are partitioned across up to 4 text inputs us
 Complex configuration workflows coordinate modals with persistent panels:
 
 - **Bulk configuration checklist pattern:** Used for user blacklists in `/moderation` and for Trigger Access and Channel Rules in `/config`. Combines up to 5 Checkbox Groups with 10 options each (up to 50 total entries). User Blacklist and Trigger Access already paginate in the panel, so their Remove modals present only the entries on the visible page. All current items are pre-checked; unchecking an entry indicates removal upon submission without requiring a second confirmation dialog. The submission handler compares the submitted array against a short-lived presented snapshot keyed by modal nonce, preventing accidental deletion of items added concurrently after the modal was displayed.
-- **Range selector bridges:** When collections exceed single-modal limits (50 items for Checkbox Groups, 25 options for String Selects), control panels display bounded range buttons (`1-25`, `26-50` or `1-50`, `51-100`). Each range button opens a modal sliced to that exact subset.
+- **Range selector bridges** let a panel open a modal for one subset of a long list. In `/config`,
+  Welcome and Random Trigger reserve one of 25 slots for `Random`. Auto-Trigger and Persona Channels
+  use all 25. When the roster fits, the action opens the form in its original order. Otherwise
+  `resolvePersonaFormPage()` in `src/utils/discord/ui/personaFormPages.ts` uses `paginatePersonas()`
+  to group names by prefix. Each button carries a page index and a fingerprint of its label.
+  The config and moderation routes rebuild the pages on each press. If the page disappeared or its
+  label changed, they refresh the panel with a stale notice. Otherwise the button opens that page's
+  form as the first response. Closing it leaves the buttons on the original message.
 - **Provider select to model modal pattern:** In `/config` and `/personal config` model settings (`src/utils/discord/ui/modelRoutingControls.ts`), selecting a provider opens a modal containing that provider's model list. This moves large model catalogs into modal dialogs, preserving the 40-component limit on the parent panel page.
 - **Setup wizard modals:** `src/utils/discord/ui/setupPanel.ts` constructs configuration modals directly from draft records. All inputs are enclosed in Type 18 Labels. Starting Settings includes an optional feature checklist that starts fully checked and restores the saved selection, including an empty selection. Its submit route carries a fresh modal nonce for the checklist's custom ID so Discord cannot restore stale checkbox state. Text inputs preserve configured strings, and string selects carry saved defaults as client hints.
 

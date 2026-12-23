@@ -145,8 +145,6 @@ I have built-in features to help reduce costs from abusers or spammers in your s
         setting_snapshot_description: `Balanced square composition for the current moment`,
         setting_vertical_label: `Phone Wallpaper`,
         setting_vertical_description: `Tall vertical framing with stronger silhouette`,
-        persona_label: `Sender Persona`,
-        persona_description: `Choose which persona posts the generated image`,
       },
     },
   },

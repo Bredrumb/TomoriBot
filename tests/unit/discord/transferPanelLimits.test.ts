@@ -23,7 +23,7 @@ import { withLinePrefix } from "@/utils/discord/ui/panel";
 import { formatPanelProse } from "@/utils/discord/ui/panelProse";
 import { ColorCode } from "@/utils/misc/logger";
 import { initializeLocalizer, localizer } from "@/utils/text/localizer";
-import { RUNTIME_LOCALES, localizedCopy, localizedProse } from "../../helpers/localeCases";
+import { RUNTIME_LOCALES, expectForEveryLocale, localizedCopy, localizedProse } from "../../helpers/localeCases";
 import { BACKTICK_RUNS, LONE_SURROGATE, collectTextDisplays, expectSafePanelPayload } from "../../helpers/panelLimits";
 
 beforeAll(async () => initializeLocalizer());
@@ -425,6 +425,78 @@ describe("transfer panel Components V2 limits", () => {
         }
       }
     }
+  });
+
+  it("accounts for all 200 mappings and cleared destinations in every locale", () => {
+    const buckets = makeMemoryBuckets(200);
+    const destinations = makeMemoryDestinations(200);
+    const mapping = Object.fromEntries(buckets.map((bucket, i) => [bucket.name, destinations[i].lineageId]));
+
+    expectForEveryLocale((locale) => {
+      for (const ownership of ["workspace", "personal"] as const) {
+        const input = {
+          locale,
+          nonce: "mem-long",
+          buckets,
+          destinations:
+            ownership === "workspace"
+              ? destinations
+              : destinations.map(({ lineageId, label }) => ({ ownership, lineageId, label })),
+          mapping,
+        };
+        const summary = buildMemoryMappingPayload({
+          ...input,
+          selectedBucketIndex: 0,
+          bucketPage: 0,
+          destPage: 0,
+          strategy: "replace",
+        });
+        const confirmation = buildMemoryReplaceConfirmationPayload(input);
+        for (const payload of [summary, confirmation]) {
+          assertMemoryPayload(payload, `${locale}/${ownership}`);
+          const lines = collectTextDisplays(payload).join("\n").split("\n");
+          const start = lines.findIndex((line) => line.startsWith("> • "));
+          expect(start).toBeGreaterThan(0);
+          const shown = lines.filter((line) => line.startsWith("> • ")).length;
+          expect(shown).toBeGreaterThan(0);
+          expect(shown).toBeLessThan(destinations.length);
+          const expected = destinations
+            .slice(0, shown)
+            .map(({ label }, i) => (payload === summary ? `> • ${buckets[i].label} -> ${label}` : `> • ${label}`));
+          const more = localizedCopy(locale, "commands.config.panel.text_overrides_more_summary", {
+            count: destinations.length - shown,
+          });
+          expect(lines.slice(start, start + shown + 1)).toEqual([...expected, `> ${more}`]);
+          expect(lines[start + shown + 1]?.startsWith("> ")).toBeFalsy();
+        }
+      }
+    });
+  });
+
+  it("keeps both counts when clearing some destinations and skipping long bucket labels", () => {
+    const buckets = makeMemoryBuckets(200, `Iris${"\n".repeat(60)}Rose`);
+    const destinations = makeMemoryDestinations(100, "Luna Brightwater");
+    const mapping = Object.fromEntries(buckets.map((bucket, i) => [bucket.name, destinations[i]?.lineageId ?? "skip"]));
+    expectForEveryLocale((locale) => {
+      const payload = buildMemoryReplaceConfirmationPayload({
+        locale,
+        nonce: "mem-mixed",
+        buckets,
+        destinations,
+        mapping,
+      });
+      assertMemoryPayload(payload, locale);
+      const lines = collectTextDisplays(payload).join("\n").split("\n");
+      const cleared = lines.filter((line) => line.startsWith("> • Luna")).length;
+      const skipped = lines.filter((line) => line.startsWith("> • ") && !line.includes("Luna")).length;
+      for (const shown of [cleared, skipped]) {
+        expect(shown).toBeGreaterThan(0);
+        expect(shown).toBeLessThan(100);
+        expect(lines).toContain(
+          `> ${localizedCopy(locale, "commands.config.panel.text_overrides_more_summary", { count: 100 - shown })}`,
+        );
+      }
+    });
   });
 
   it("uses destructive styles only for Replace and sanitizes varied user text", () => {

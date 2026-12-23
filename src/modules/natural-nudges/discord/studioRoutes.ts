@@ -43,6 +43,7 @@ import {
   parseStudioRemovalKey,
   personaNudgeFormTarget,
   removalOptions,
+  resolveAvailabilityPage,
   studioEntryOwnerName,
   studioEntrySelectionValue,
 } from "@/modules/natural-nudges/discord/studioPanel";
@@ -113,6 +114,7 @@ const WRITE_ACTIONS: Partial<Record<NudgeStudioRoute["action"], PanelAction>> = 
   "edit-submit": "nudge-studio.workspace.idle-nudge.edit",
   "persona-edit-submit": "nudge-studio.workspace.idle-nudge.edit",
   "toggle-submit": "nudge-studio.workspace.idle-nudge.set",
+  "toggle-page-submit": "nudge-studio.workspace.idle-nudge.set",
   "persona-toggle-submit": "nudge-studio.workspace.idle-nudge.set",
   "remove-submit": "nudge-studio.workspace.idle-nudge.remove",
 };
@@ -263,8 +265,9 @@ async function openModal(
       }),
     );
   }
-  if (route.action === "toggle-open") {
-    const key = interaction.isStringSelectMenu() ? interaction.values[0] : undefined;
+  if (route.action === "toggle-open" || route.action === "toggle-page") {
+    const target = route.action === "toggle-page" ? route : undefined;
+    const key = target?.key ?? (interaction.isStringSelectMenu() ? interaction.values[0] : undefined);
     const entry = view.entries.find((candidate) => candidate.definition.key === key);
     if (!entry) return refuse(writeReceipt(locale, route.action, "stale"));
     const ownerId = entry.definition.ownerPersonaId;
@@ -282,14 +285,30 @@ async function openModal(
         ),
       );
     }
-    const options = availabilityOptions(scope.personas, entry);
+    const result = resolveAvailabilityPage(
+      scope.personas,
+      target ?? { locale, category, key: entry.definition.key, page },
+    );
+    if (result.kind === "picker") {
+      if (!result.components) return refuse(writeReceipt(locale, route.action, "stale"));
+      await interaction.deferUpdate();
+      const receipt = result.stale ? writeReceipt(locale, route.action, "stale") : undefined;
+      const picker = { entry, components: result.components };
+      await deliverGuardedPanel(interaction, buildNudgeStudioPayload({ locale, view, picker, receipt }), {
+        method: "editReply",
+        locale,
+        receipt,
+      });
+      return;
+    }
+    const options = availabilityOptions(result.personas, entry);
     deps.storeSnapshot(
       nonce,
       options.map((option) => option.value),
     );
     return deps.showModal(
       modalInteraction,
-      buildAvailabilityModal(locale, category, entry, route.page, nonce, options),
+      buildAvailabilityModal(locale, category, entry, page, nonce, options, target),
     );
   }
   if (route.action !== "remove-open") return;
@@ -355,8 +374,10 @@ async function runWrite(
   if (!presented) return "stale";
   const checked = checklistValues(deps, interaction.id, "nonce" in route ? route.nonce : "", presented.length);
   if (!checked) return "stale";
-  if (route.action === "toggle-submit") {
+  if (route.action === "toggle-submit" || route.action === "toggle-page-submit") {
     if (route.key.startsWith("persona:")) return "stale";
+    if (route.action === "toggle-page-submit" && resolveAvailabilityPage(personas, route).kind !== "form")
+      return "stale";
     return deps.operations.setIdleNudgeAvailability(
       serverId,
       category,
@@ -435,13 +456,14 @@ function terminal(interaction: StudioInteraction, locale: string, key: string): 
   });
 }
 
-const MODAL_ACTIONS = new Set<NudgeStudioRoute["action"]>(["select", "toggle-open", "remove-open"]);
+const MODAL_ACTIONS = new Set<NudgeStudioRoute["action"]>(["select", "toggle-open", "toggle-page", "remove-open"]);
 const SELECT_ACTIONS = new Set<NudgeStudioRoute["action"]>(["select", "toggle-open"]);
 const SUBMIT_ACTIONS = new Set<NudgeStudioRoute["action"]>([
   "add-submit",
   "edit-submit",
   "persona-edit-submit",
   "toggle-submit",
+  "toggle-page-submit",
   "persona-toggle-submit",
   "remove-submit",
 ]);
