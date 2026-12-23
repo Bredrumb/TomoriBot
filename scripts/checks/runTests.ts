@@ -15,7 +15,7 @@ import { isLowResourceMode, runValidationTasks } from "./lib/validation";
 // Timeout is passed via CLI flag because Bun's 5s default flakes under lane starvation and only the CLI flag covers
 // hooks.
 export function getTestTimeoutMs(): string {
-  return process.env.TOMORI_TEST_TIMEOUT_MS ?? (isLowResourceMode() ? "90000" : "30000");
+  return process.env.TOMORI_TEST_TIMEOUT_MS ?? (isLowResourceMode("testLanes") ? "90000" : "30000");
 }
 
 // Windows CreateProcessW limits a command line to 32,767 characters, so capping file arguments leaves headroom for bun and reporter flags.

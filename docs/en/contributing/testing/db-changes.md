@@ -43,8 +43,8 @@ within 5 seconds, the DB tests skip and the rest still run.
 
 ## Lanes
 
-All three test lanes can run together by default. Set `TOMORI_VL_LOW_RESOURCE_MODE=true` to limit
-concurrency to two lanes. Within a lane, batches run in order. Each batch is one `bun test` process.
+All three test lanes can run together. Only `bun run vl` with `TOMORI_VL_LOW_RESOURCE_MODE=true`
+limits concurrency to two lanes. Within a lane, batches run in order. Each batch is one `bun test` process.
 
 | Lane | Files | Batching |
 |---|---|---|

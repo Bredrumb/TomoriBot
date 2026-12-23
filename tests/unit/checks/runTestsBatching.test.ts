@@ -10,21 +10,25 @@ import {
 import { useEnvSandbox } from "../../helpers/env";
 
 describe("validation scheduling", () => {
-  useEnvSandbox(["TOMORI_VL_LOW_RESOURCE_MODE", "TOMORI_TEST_TIMEOUT_MS"]);
+  useEnvSandbox(["TOMORI_VL_LOW_RESOURCE_MODE", "TOMORI_VL_TEST_RUN", "TOMORI_TEST_TIMEOUT_MS"]);
 
   it.each([
-    { mode: undefined, group: "checks", parallelism: 6, timeout: "30000" },
-    { mode: "false", group: "testLanes", parallelism: 3, timeout: "30000" },
-    { mode: "true", group: "checks", parallelism: 4, timeout: "90000" },
-    { mode: "true", group: "testLanes", parallelism: 2, timeout: "90000" },
-  ] as const)("runs $group once in order with low-resource mode $mode", async ({
+    { mode: "unset", group: "checks", viaVl: false, parallelism: 6, timeout: "30000" },
+    { mode: "false", group: "testLanes", viaVl: true, parallelism: 3, timeout: "30000" },
+    { mode: "true", group: "checks", viaVl: false, parallelism: 4, timeout: "30000" },
+    { mode: "true", group: "testLanes", viaVl: true, parallelism: 2, timeout: "90000" },
+    { mode: "true", group: "testLanes", viaVl: false, parallelism: 3, timeout: "30000" },
+  ] as const)("runs $parallelism concurrent $group with mode=$mode and viaVl=$viaVl", async ({
     mode,
     group,
+    viaVl,
     parallelism,
     timeout,
   }) => {
-    if (mode === undefined) delete process.env.TOMORI_VL_LOW_RESOURCE_MODE;
+    if (mode === "unset") delete process.env.TOMORI_VL_LOW_RESOURCE_MODE;
     else process.env.TOMORI_VL_LOW_RESOURCE_MODE = mode;
+    if (viaVl) process.env.TOMORI_VL_TEST_RUN = "true";
+    else delete process.env.TOMORI_VL_TEST_RUN;
     delete process.env.TOMORI_TEST_TIMEOUT_MS;
 
     const starts: number[] = [];
