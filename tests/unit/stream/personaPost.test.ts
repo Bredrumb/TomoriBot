@@ -368,6 +368,46 @@ describe("committed persona appearance", () => {
     expect(getPersonaAppearance(CHANNEL, 7)?.sprite?.spriteName).toBe("joy");
   });
 
+  it("posts a reply notice only when another message separates the reply from its target", async () => {
+    const targetId = "1450000000000000000";
+    for (const route of ["stream", "tool"] as const) {
+      for (const latestId of [targetId, "1450000000000000001"]) {
+        clearAllChannelDeliveryContinuity();
+        clearPersonaAppearances();
+        const f = fixture(true);
+        const target = {
+          id: targetId,
+          channelId: CHANNEL,
+          webhookId: null,
+          url: `https://discord.com/channels/1/${CHANNEL}/${targetId}`,
+          author: { id: "1400000000000000005", username: "Bau", displayAvatarURL: () => BASE },
+        } as unknown as Message;
+        f.channel.lastMessageId = latestId;
+
+        if (route === "tool") {
+          const outcome = await sendPersonaPost({ ...f.context, replyToMessage: target }, { content: "body" });
+          expect(outcome.status).toBe("sent");
+        } else {
+          f.streamContext.replyToMessage = target;
+          f.streamContext.replyNoticeState = { attempted: false, sent: false };
+          await f.updater.sendSinglePayload({ content: "body" }, "body", f.streamContext, f.state);
+          await f.updater.sendSinglePayload(
+            { content: "after a tool call" },
+            "after a tool call",
+            f.streamContext,
+            createDefaultStreamState(),
+          );
+        }
+
+        const sent = f.webhook.send.mock.calls.map(([payload]) =>
+          payload.embeds?.length ? "notice" : payload.content,
+        );
+        const body = route === "tool" ? ["body"] : ["body", "after a tool call"];
+        expect(sent).toEqual(latestId === targetId ? body : ["notice", ...body]);
+      }
+    }
+  });
+
   it("resolves remembered sprite references against fresh sprite data after adjacency ends", async () => {
     const f = fixture(true);
     await f.deliverSprite();

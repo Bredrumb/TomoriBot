@@ -435,7 +435,8 @@ The humanizer toggles in configuration set delivery timing (`src/constants/human
 
 When `StreamContext.webhook` and `personaUsername` are set, stage 07 routes messages through
 `sendWebhookMessageWithIdentity()`. The initial message of a webhook reply that references
-`replyToMessage` sends a standalone reply notice via `sendWebhookReplyNotice()`.
+`replyToMessage` sends a standalone reply notice, as described in
+[stage 07](/architecture/pipelines/provider/07-discord-delivery/#dispatch-and-identity-routing).
 
 ### Reasoning and details capture
 

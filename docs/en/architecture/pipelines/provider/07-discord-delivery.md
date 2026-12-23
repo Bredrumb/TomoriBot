@@ -55,8 +55,10 @@ Force Lowercase also applies when Live Streaming is off.
 - **Webhook delivery:** Used when alter personas or render-modifier identity overrides are active.
   The updater routes sends through `dispatchWebhookWithIdentity()` with persona avatars and names.
   The initial message answering a source message sends a standalone reply notice built by
-  `buildWebhookReplyNoticePayload()` under the same selected identity. Invalid webhook errors (Discord codes 10015 and 50027) trigger cache
-  invalidation and retry with a recreated webhook.
+  `buildWebhookReplyNoticePayload()` under the same selected identity. The notice is skipped when
+  the source is the channel's latest message, because the reply already lands directly below it.
+  Invalid webhook errors (Discord codes 10015 and 50027) trigger cache invalidation and retry with a
+  recreated webhook.
 - **Bot messages:** Used for the main persona's base appearance through single-attempt channel delivery,
   with native reply references when applicable.
 
