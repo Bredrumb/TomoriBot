@@ -70,6 +70,7 @@ function post(content: string, ageMs: number, media: string[] = [], authorId = s
     content,
     author: { id: authorId, username: authorId === speaker.id ? speaker.user.username : "Neri" },
     webhookId: null,
+    client: { user: { id: bot.id } },
     attachments: new Collection(
       media.map((name) => {
         const url = `https://cdn.discordapp.com/attachments/${roomId}/${speaker.id}/${name}`;
