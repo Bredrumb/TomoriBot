@@ -23,6 +23,7 @@ const DELAY_MS = readIntEnv("PRESET_AVATAR_SYNC_DELAY_MS", 3000);
 const API_TIMEOUT_MS = readIntEnv("PRESET_AVATAR_SYNC_API_TIMEOUT_MS", 15_000);
 // 0 means unlimited; otherwise PATCHes per run are capped so a large backlog drains across boots.
 const MAX_PER_RUN = readIntEnv("PRESET_AVATAR_SYNC_MAX_PER_RUN", 0);
+let loggedDisabled = false;
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -38,7 +39,10 @@ async function patchGuildAvatar(guildDiscId: string, avatarDataUri: string): Pro
 export async function reconcilePresetMainAvatars(client: Client): Promise<void> {
   if (!hasShardLeaseOwnership()) return;
   if (!SYNC_ENABLED) {
-    log.info("[Preset Avatar Fanout] Disabled via PRESET_AVATAR_SYNC_ENABLED=false; skipping run");
+    if (!loggedDisabled) {
+      loggedDisabled = true;
+      log.info("[Preset Avatar Fanout] Disabled via PRESET_AVATAR_SYNC_ENABLED=false; skipping run");
+    }
     return;
   }
 
@@ -50,12 +54,15 @@ export async function reconcilePresetMainAvatars(client: Client): Promise<void> 
     return;
   }
 
-  if (targets.length === 0) {
-    log.info("[Preset Avatar Fanout] No main personas need an avatar update");
+  const topology = getShardTopology();
+  const ownedTargets = targets.filter(
+    (target) => topology.ownsServer(target.server_disc_id, false) && client.guilds.cache.has(target.server_disc_id),
+  );
+  if (ownedTargets.length === 0) {
     return;
   }
 
-  log.info(`[Preset Avatar Fanout] ${targets.length} main persona(s) pending guild-avatar sync`);
+  log.info(`[Preset Avatar Fanout] ${ownedTargets.length} main persona(s) pending guild-avatar sync`);
 
   // Cache the avatar PNG (as a data URI) per shared URL, because most servers point at
   // the same handful of preset images, so this downloads each at most once.
@@ -64,16 +71,14 @@ export async function reconcilePresetMainAvatars(client: Client): Promise<void> 
   let rateLimited = 0;
   let processed = 0;
 
-  for (const target of targets) {
+  for (const target of ownedTargets) {
     if (!hasShardLeaseOwnership()) break;
-    if (!getShardTopology().ownsServer(target.server_disc_id, false)) continue;
     if (MAX_PER_RUN > 0 && applied >= MAX_PER_RUN) {
       log.info(`[Preset Avatar Fanout] Reached per-run cap (${MAX_PER_RUN}); remaining sync deferred to next boot`);
       break;
     }
 
-    const guild = client.guilds.cache.get(target.server_disc_id);
-    if (!guild) {
+    if (!client.guilds.cache.has(target.server_disc_id)) {
       continue;
     }
 
@@ -132,6 +137,6 @@ export async function reconcilePresetMainAvatars(client: Client): Promise<void> 
   }
 
   log.success(
-    `[Preset Avatar Fanout] Reconcile complete: ${applied} synced, ${rateLimited} rate-limited, ${targets.length} pending at start`,
+    `[Preset Avatar Fanout] Reconcile complete: ${applied} synced, ${rateLimited} rate-limited, ${ownedTargets.length} pending at start`,
   );
 }
