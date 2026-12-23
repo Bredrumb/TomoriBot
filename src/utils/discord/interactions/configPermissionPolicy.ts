@@ -370,7 +370,7 @@ export const BEHAVIOR_TRIGGER_ACTION_BY_ROUTE: Partial<
   Record<ConfigPanelRoute["action"], ConfigBehaviorTriggerAction>
 > = {
   "behavior-random-add-open": "random-add",
-  "behavior-random-add-range-select": "random-add",
+  "behavior-random-add-page-open": "random-add",
   "behavior-random-add-submit": "random-add",
   "behavior-random-remove-open": "random-remove",
   "behavior-random-remove-select": "random-remove",
@@ -515,7 +515,7 @@ export const CHANNELS_DESTINATIONS_ACTION_BY_ROUTE: Partial<
   "channels-log-submit": "log",
   "channels-log-clear": "log",
   "channels-welcome-open": "welcome",
-  "channels-welcome-range-select": "welcome",
+  "channels-welcome-page-open": "welcome",
   "channels-welcome-submit": "welcome",
   "channels-welcome-clear": "welcome",
 };
@@ -527,7 +527,7 @@ export const CHANNELS_AUTO_TRIGGER_ACTION_BY_ROUTE: Partial<
   "channels-autoch-submit": "auto-trigger",
   "channels-autoch-page": "auto-trigger",
   "channels-autoch-configure-open": "auto-trigger",
-  "channels-autoch-range-select": "auto-trigger",
+  "channels-autoch-page-open": "auto-trigger",
   "channels-autoch-configure-submit": "auto-trigger",
   "channels-autoch-threshold-open": "threshold",
   "channels-autoch-threshold-submit": "threshold",

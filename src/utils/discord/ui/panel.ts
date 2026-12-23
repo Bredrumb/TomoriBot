@@ -8,7 +8,6 @@ import {
   type ButtonComponentData,
   type ComponentInContainerData,
   type ContainerComponentData,
-  type SelectMenuComponentOptionData,
   type TextDisplayComponentData,
 } from "discord.js";
 import type { PanelReceipt } from "@/types/discord/panel";
@@ -155,33 +154,6 @@ export function buildStateControlRow<TValue>(
       };
     }),
   };
-}
-
-export interface RangeSelectOptionsInput {
-  totalCount: number;
-  pageSize: number;
-  selectedIndex?: number | null;
-  describe(startIndex: number, endIndexExclusive: number): { label: string; description?: string };
-}
-
-// Modals lack pagination rows and buildPaginationRow disables the active page, so slices must be exposed as
-// selectable range options to stay reachable.
-export function buildRangeSelectOptions(input: RangeSelectOptionsInput): SelectMenuComponentOptionData[] {
-  const pageCount = Math.max(1, Math.ceil(input.totalCount / input.pageSize));
-  return Array.from({ length: pageCount }, (_unused, pageIndex) => {
-    const start = pageIndex * input.pageSize;
-    const end = Math.min(start + input.pageSize, input.totalCount);
-    const { label, description } = input.describe(start, end);
-    return {
-      label,
-      value: String(start),
-      description,
-      default:
-        input.selectedIndex !== null && input.selectedIndex !== undefined
-          ? input.selectedIndex >= start && input.selectedIndex < end
-          : false,
-    };
-  });
 }
 
 export interface PaginationRowOptions {

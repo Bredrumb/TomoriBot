@@ -1,3 +1,10 @@
+import {
+  checkFormPages,
+  checkPageChanges,
+  formPersonas,
+  formButtons,
+  formButton,
+} from "../../helpers/personaFormPages";
 import { beforeAll, describe, expect, it, mock, spyOn } from "bun:test";
 import { createGuildTextChannel } from "../../helpers/discordChannels";
 import {
@@ -439,65 +446,137 @@ describe("Channels Destinations routes", () => {
     expect(welcomeModal?.components[2]?.component?.value).toBe("Welcome aboard.");
   });
 
-  it("opens the Welcome modal on the persona page its range entry names", async () => {
-    // A roster past one page is only reachable through the range select, so the option's start
-    // must reach the builder instead of reopening page one.
-    const personas = Array.from({ length: 60 }, (_unused, index) =>
-      makePersona({
-        persona_id: index + 1,
-        persona_nickname: `Persona ${index + 1}`,
-        ...(index === 0 ? { config: { welcome_persona_id: 47 } as TomoriState["config"] } : {}),
-      }),
-    );
-    const shownModals: RawModalPayload[] = [];
-    const harness = makeHarness({
-      state: personas[0] as TomoriState,
-      personas,
-      showModal: async (_interaction, payload) => {
-        shownModals.push(payload);
-      },
+  for (const [action, capacity] of [
+    ["channels-welcome-open", 24],
+    ["channels-autoch-configure-open", 25],
+  ] as const) {
+    function scenario() {
+      const modals: RawModalPayload[] = [];
+      const personas = formPersonas(40);
+      const { dispatch } = makeHarness({
+        state: personas[0],
+        personas,
+        showModal: async (_, modal) => {
+          modals.push(modal);
+        },
+      });
+      return {
+        openId: buildConfigRouteId({ action, locale: "en-US" }),
+        capacity,
+        dispatch,
+        modals,
+        setPersonas: (rows: TomoriState[]) => {
+          personas.splice(0, personas.length, ...rows);
+        },
+      };
+    }
+
+    it.each([
+      capacity,
+      capacity + 1,
+      40,
+      1000,
+    ])(`${action} opens every advertised page for %i personas`, async (count) => {
+      await checkFormPages(scenario(), count);
     });
 
-    await harness.dispatch(
-      makeInteraction({
-        route: { action: "channels-welcome-range-select", locale: "en-US" },
-        kind: "string-select",
-        selectedValue: "24",
-      }),
-    );
+    it(`${action} checks the displayed letters against the current roster`, async () => {
+      await checkPageChanges(scenario());
+    });
+  }
 
-    const options = shownModals[0]?.components[1]?.component?.options ?? [];
-    expect(options).toContainEqual(expect.objectContaining({ value: "47", default: true }));
-    expect(options).not.toContainEqual(expect.objectContaining({ value: "1" }));
-    expect(options[0]?.value).toBe("random");
-    expect(options).toHaveLength(25);
+  it("keeps category and page navigation active, and Cancel restores Welcome", async () => {
+    const personas = formPersonas(40);
+    const harness = makeHarness({ state: personas[0], personas });
+    const open = makeInteraction({ route: { action: "channels-welcome-open", locale: "en-US" } });
+    await harness.dispatch(open);
+    const buttons = formButtons(open.edits[0]);
+    const cancel = buttons.find((b) => b.label === localizedCopy("en-US", "general.pagination.cancel"));
+    const category = buttons.find(
+      (b) =>
+        b.customId ===
+        buildConfigRouteId({ action: "category", locale: "en-US", category: "channels", page: "destinations" }),
+    );
+    if (!cancel || !category) throw new Error("Missing navigation");
+    for (const button of [cancel, category]) {
+      expect(button.disabled).toBe(false);
+      const back = createRouteInteraction({ customId: button.customId });
+      await harness.dispatch(back);
+      expect(JSON.stringify(back.edits)).toContain(open.customId);
+    }
+    const menu = buildConfigRouteId({ action: "page", locale: "en-US", category: "channels", page: "destinations" });
+    expect(JSON.stringify(open.edits)).toContain(menu);
+    const next = createRouteInteraction({ kind: "string-select", customId: menu, values: ["auto-trigger"] });
+    await harness.dispatch(next);
+    expect(JSON.stringify(next.edits)).toContain(
+      buildConfigRouteId({ action: "channels-autoch-configure-open", locale: "en-US" }),
+    );
   });
 
-  it("opens the Auto-Trigger configure modal on the persona page its range entry names", async () => {
-    const personas = Array.from({ length: 60 }, (_unused, index) =>
-      makePersona({ persona_id: index + 1, persona_nickname: `Persona ${index + 1}` }),
-    );
-    const shownModals: RawModalPayload[] = [];
+  it.each([
+    "channels-welcome-open",
+    "channels-autoch-configure-open",
+  ] as const)("saves persona 40 from %s and returns to the channel page", async (action) => {
+    const nonce = "nonce1234567";
+    const personas = formPersonas(40);
+    personas[0].config.welcome_persona_id = 40;
+    const welcome = action === "channels-welcome-open";
+    const modals: RawModalPayload[] = [];
     const harness = makeHarness({
-      state: personas[0] as TomoriState,
+      state: personas[0],
       personas,
-      showModal: async (_interaction, payload) => {
-        shownModals.push(payload);
+      showModal: async (_, modal) => {
+        modals.push(modal);
+      },
+      channelValues: {
+        [buildConfigModalFieldId(
+          welcome ? CONFIG_CHANNEL_WELCOME_FIELD : CONFIG_CHANNEL_AUTO_TRIGGER_CHANNEL_FIELD,
+          nonce,
+        )]: CHANNEL_ONE,
+      },
+      selectValues: {
+        [buildConfigModalFieldId(
+          welcome ? CONFIG_CHANNEL_WELCOME_PERSONA_FIELD : CONFIG_CHANNEL_AUTO_TRIGGER_PERSONA_FIELD,
+          nonce,
+        )]: "40",
+        [buildConfigModalFieldId(CONFIG_CHANNEL_AUTO_TRIGGER_ENABLED_FIELD, nonce)]: "true",
       },
     });
-
-    await harness.dispatch(
-      makeInteraction({
-        route: { action: "channels-autoch-range-select", locale: "en-US" },
-        kind: "string-select",
-        selectedValue: "25",
-      }),
-    );
-
-    const options = shownModals[0]?.components[2]?.component?.options ?? [];
-    expect(options.map((option) => option.value)).toEqual(
-      Array.from({ length: 25 }, (_unused, index) => String(index + 26)),
-    );
+    harness.dependencies.createNonce = () => nonce;
+    const open = makeInteraction({ route: { action, locale: "en-US" } });
+    await harness.dispatch(open);
+    const choice = formButton(open.edits[0], "C");
+    await harness.dispatch(createRouteInteraction({ customId: choice.customId }));
+    const modal = modals[0];
+    const option = modal.components[welcome ? 1 : 2].component?.options?.find((o) => o.value === "40");
+    expect(option).toBeDefined();
+    expect(option?.default).toBe(welcome);
+    const saveWelcome = spyOn(configRepository, "updateWelcomeConfig").mockResolvedValue(true);
+    const saveAuto = spyOn(configRepository, "updateAutoTriggerConfig").mockResolvedValue(true);
+    const invalidate = spyOn(tomoriStateCache, "invalidateTomoriStateCache").mockImplementation(() => undefined);
+    try {
+      const submit = createRouteInteraction({
+        customId: modal.custom_id,
+        kind: "modal",
+        fields: welcomeFields(nonce, "40", "Say hi"),
+      });
+      await harness.dispatch(submit);
+      if (welcome) {
+        expect(saveWelcome).toHaveBeenCalledWith(9, expect.objectContaining({ welcome_persona_id: 40 }));
+        expect(saveAuto).not.toHaveBeenCalled();
+      } else {
+        expect(saveAuto).toHaveBeenCalledWith(9, {
+          autoch_disc_ids: [CHANNEL_ONE],
+          autoch_persona_overrides: [{ channel_disc_id: CHANNEL_ONE, persona_id: 40 }],
+        });
+        expect(saveWelcome).not.toHaveBeenCalled();
+      }
+      expect(JSON.stringify(submit.edits)).toContain(open.customId);
+    } finally {
+      saveWelcome.mockRestore();
+      saveAuto.mockRestore();
+      invalidate.mockRestore();
+    }
   });
 
   it("does not clear Logs when Set receives the already configured channel", async () => {
@@ -796,39 +875,31 @@ describe("Channels Destinations panel", () => {
     expect(serialized).toContain('"disabled":true');
   });
 
-  it("swaps the Welcome and Auto-Trigger entry points for range selects past one page", () => {
-    const renderDestinations = (personaCount: number): string => {
-      const personas = Array.from({ length: personaCount }, (_unused, index) =>
-        makePersona({
-          persona_id: index + 1,
-          persona_nickname: `Persona ${index + 1}`,
-          ...(index === 0 ? { config: { welcome_persona_id: 47 } as TomoriState["config"] } : {}),
-        }),
-      );
-      return JSON.stringify(
-        buildConfigPanelPayload({
+  it("keeps both channel persona actions as buttons when the roster grows", () => {
+    for (const [page, action, capacity] of [
+      ["destinations", "channels-welcome-open", WELCOME_PERSONA_PAGE_SIZE],
+      ["auto-trigger", "channels-autoch-configure-open", 25],
+    ] as const) {
+      for (const count of [capacity, capacity + 1]) {
+        const personas = formPersonas(count);
+        const payload = buildConfigPanelPayload({
           locale: "en-US",
           actor: { workspaceKind: "guild", isManager: true },
           category: "channels",
-          page: "destinations",
+          page,
           personas,
           selectedPersonaId: null,
           readStatus: "fresh",
-          channelsView: makeChannelsView(personas[0] as TomoriState),
-        }),
-      );
-    };
-
-    const fits = renderDestinations(WELCOME_PERSONA_PAGE_SIZE);
-    expect(fits).toContain("config:v2:channels-welcome-open:en-US");
-    expect(fits).not.toContain("config:v2:welcome-range-select:en-US");
-
-    const overflows = renderDestinations(WELCOME_PERSONA_PAGE_SIZE + 1);
-    expect(overflows).toContain("config:v2:welcome-range-select:en-US");
-    expect(overflows).not.toContain("config:v2:channels-welcome-open:en-US");
-    expect(overflows).toContain("Personas 1-24");
-    // The range holding the stored persona opens marked, so the reader knows where to look.
-    expect(overflows).toContain("Persona 1 through Persona 24");
+          channelsView: makeChannelsView(personas[0]),
+        });
+        expect(formButtons(payload)).toContainEqual(
+          expect.objectContaining({
+            customId: buildConfigRouteId({ action, locale: "en-US" }),
+            disabled: false,
+          }),
+        );
+      }
+    }
   });
 
   it("renders only the Destinations heading when its view is absent", () => {
