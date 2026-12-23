@@ -60,11 +60,12 @@ Open `/nudge-studio` (requires `Manage Server`) to browse each category. The col
 whether a nudge is on, missing a prerequisite, or off. Each row ends with its source: `Built-in`,
 `Server custom`, or `For <persona>`.
 
-`Toggle Availability` chooses which personas can use a nudge:
+Use `Toggle Availability...` to choose which personas can use a built-in or server custom nudge.
+If you have more than 50 personas, choose a range of names. Each page lists up to 50 personas.
+Saving changes only that page. To switch pages without saving, close the checklist.
 
-- **All checked:** every persona can use it, including personas you add later.
-- **Some checked:** only those personas can use it. New personas stay out until you check them.
-- **None checked:** the nudge is off.
+Only checked personas can use the nudge. If you check every persona across all pages, personas
+you add later can use it too. The nudge turns off when you uncheck the last persona on the server.
 
 A persona-owned nudge has one checkbox, `Available to <persona>`, because only its owner can use it.
 Unchecking it turns it off without deleting it.

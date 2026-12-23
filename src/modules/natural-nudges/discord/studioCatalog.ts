@@ -16,6 +16,8 @@ import {
   parseNonce,
   parseNonNegativeInt,
   parsePositiveId,
+  personaPageFields,
+  type PersonaPageTarget,
   type RouteCodec,
   type RouteFieldCodec,
 } from "@/utils/discord/panelRouteCodec";
@@ -23,6 +25,13 @@ import { parseLocale } from "@/utils/discord/panelRouteTokens";
 
 export const NUDGE_STUDIO_ROUTE_NAMESPACE = "nudge-studio";
 export const NUDGE_STUDIO_ROUTE_VERSION = "v1";
+
+export type AvailabilityNudge = {
+  locale: string;
+  category: NaturalNudgeCategory;
+  key: string;
+  page: number;
+};
 
 export type NudgeStudioRoute =
   | { action: "view"; locale: string; category: NaturalNudgeCategory; page?: number }
@@ -47,14 +56,9 @@ export type NudgeStudioRoute =
       nonce: string;
     }
   | { action: "toggle-open"; locale: string; category: NaturalNudgeCategory; page: number }
-  | {
-      action: "toggle-submit";
-      locale: string;
-      category: NaturalNudgeCategory;
-      key: string;
-      page: number;
-      nonce: string;
-    }
+  | ({ action: "toggle-page" } & AvailabilityNudge & PersonaPageTarget)
+  | ({ action: "toggle-page-submit"; nonce: string } & AvailabilityNudge & Required<PersonaPageTarget>)
+  | ({ action: "toggle-submit"; nonce: string } & AvailabilityNudge)
   | {
       action: "persona-toggle-submit";
       locale: string;
@@ -128,6 +132,18 @@ const keyField: RouteFieldCodec<"key", string> = {
   },
 };
 
+const pageKeyField: RouteFieldCodec<"key", string> = {
+  key: "key",
+  encode: (value) =>
+    String(value)
+      .replace(/^[^.]+\./, "")
+      .replace(CUSTOM_IDLE_NUDGE_KEY_PREFIX, "custom."),
+  decode: (value, route) => {
+    if (value.startsWith("custom.")) return keyField.decode(value, route);
+    return /^[a-z0-9_]+$/.test(value) ? `${route.category}.${value}` : null;
+  },
+};
+
 const pageField: RouteFieldCodec<"page", number> = {
   key: "page",
   encode: (value) => String(value),
@@ -153,6 +169,11 @@ const CODECS: { [A in NudgeStudioAction]: RouteCodec<RouteForAction<A>> } = {
     fields: [categoryField, pageField, ownerIdField, idleNudgeIdField, fpField, nonceField],
   },
   "toggle-open": { wireToken: "toggle-open", fields: [categoryField, pageField] },
+  "toggle-page": { wireToken: "tp", fields: [categoryField, pageKeyField, pageField, ...personaPageFields] },
+  "toggle-page-submit": {
+    wireToken: "ts",
+    fields: [categoryField, pageKeyField, pageField, personaPageFields[0], fpField, nonceField],
+  },
   "toggle-submit": { wireToken: "toggle", fields: [categoryField, keyField, pageField, nonceField] },
   "persona-toggle-submit": {
     wireToken: "pt",

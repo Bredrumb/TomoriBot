@@ -20,6 +20,7 @@ import {
   buildRemovalModal,
   NUDGE_STUDIO_PAGE_SIZE,
   removalOptions,
+  resolveAvailabilityPage,
 } from "@/modules/natural-nudges/discord/studioPanel";
 import {
   BUILTIN_IDLE_NUDGES,
@@ -40,6 +41,7 @@ import { initializeLocalizer } from "@/utils/text/localizer";
 import { createCustomIdleNudge, createPersona } from "../../helpers/fixtures";
 import { expectForEveryLocale, localizedCopy, localizedProse } from "../../helpers/localeCases";
 import { collectTextDisplays, expectSafePanelPayload } from "../../helpers/panelLimits";
+import { formButton, formPersonas } from "../../helpers/personaFormPages";
 
 const NONCE = "nonce1234567";
 const STRING_SELECT = 3;
@@ -108,7 +110,7 @@ function fullestView(
   };
 }
 
-function manyPersonas(count = DISCORD_MODAL_COMPONENTS_MAX * DISCORD_CHECKBOX_GROUP_OPTIONS_MAX + 5) {
+function manyPersonas(count = DISCORD_MODAL_COMPONENTS_MAX * DISCORD_CHECKBOX_GROUP_OPTIONS_MAX) {
   return Array.from({ length: count }, (_, index) =>
     createPersona({ persona_id: index + 1, persona_nickname: `*Juno_${index}`.padEnd(32, "*") }),
   );
@@ -132,6 +134,34 @@ function modalSelect(modal: { components: RawDiscordComponent[] }, customId: str
 }
 
 describe("Nudge Studio panel", () => {
+  it("fits a full picker with navigation, the nudge title and a stale notice in every locale", () => {
+    const personas = formPersonas(550);
+    const view = fullestView("revive_topic");
+    const entry = view.entries.at(-1);
+    if (!entry?.custom) throw new Error("Missing custom nudge");
+    const key = entry.definition.key;
+    const page = Math.floor((view.entries.length - 1) / NUDGE_STUDIO_PAGE_SIZE);
+    expectForEveryLocale((locale) => {
+      const result = resolveAvailabilityPage(personas, { locale, category: view.category, key, page });
+      if (result.kind !== "picker" || !result.components) throw new Error("Missing picker");
+      const payload = buildNudgeStudioPayload({
+        locale,
+        view,
+        picker: { entry, components: result.components },
+        receipt: {
+          tone: "warning",
+          heading: localizedCopy(locale, "commands.nudge-studio.stale_heading"),
+          detail: localizedCopy(locale, "commands.nudge-studio.stale_detail"),
+        },
+      });
+      expectSafePanelPayload(payload, locale);
+      expect(formButton(payload, localizedCopy(locale, "general.pagination.next")).disabled).toBe(false);
+      expect(formButton(payload, localizedCopy(locale, "general.pagination.cancel")).customId).toBe(
+        buildNudgeStudioRouteId({ action: "view", locale, category: view.category, page }),
+      );
+    });
+  });
+
   it("stays within message limits in every locale and category at the custom and persona limits", () => {
     expectForEveryLocale((locale) => {
       for (const category of NATURAL_NUDGE_CATEGORIES) {

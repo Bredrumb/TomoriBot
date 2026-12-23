@@ -99,6 +99,8 @@ export default {
     tools_description: `Used if the persona has them; the nudge still runs without them. Pick up to {max}.`,
     tools_placeholder: `No tools`,
     toggle_modal_title: `Toggle Availability`,
+    toggle_page_question: `Which personas can use this nudge?`,
+    toggle_page_description: `Checked personas can use this nudge. Saving changes access only for personas on this page.`,
     toggle_group_description: `Checked personas can use this nudge. None turns it off; all includes personas added later.`,
     remove_modal_title: `Remove Nudges`,
     remove_group_description: `Uncheck a nudge to remove it. This cannot be undone.`,
