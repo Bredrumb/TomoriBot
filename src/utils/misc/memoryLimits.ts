@@ -45,7 +45,7 @@ export function getMemoryLimits(): MemoryLimits {
   const maxPersonalMemories = parsePositiveIntegerEnv("MAX_PERSONAL_MEMORIES", 100);
   const maxServerMemories = parsePositiveIntegerEnv("MAX_SERVER_MEMORIES", 100);
   const maxMemoryLength = parsePositiveIntegerEnv("MAX_MEMORY_LENGTH", 1000);
-  const maxPersonasPerServer = parsePositiveIntegerEnv("MAX_PERSONAS_PER_SERVER", 20);
+  const maxPersonasPerServer = parsePositiveIntegerEnv("MAX_PERSONAS_PER_SERVER", 40);
   const maxDocumentSizeMB = parsePositiveIntegerEnv("MAX_DOCUMENT_SIZE_MB", 4);
   const maxDocumentTextLength = parsePositiveIntegerEnv("MAX_DOCUMENT_TEXT_LENGTH", 120000);
   const maxDocumentChunks = parsePositiveIntegerEnv("MAX_DOCUMENT_CHUNKS", 150);

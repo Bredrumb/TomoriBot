@@ -4,6 +4,7 @@ import {
   getDiscordTextLength,
   measureComponentTextLength,
 } from "@/utils/discord/ui/componentsV2Limits";
+import { withLinePrefix } from "@/utils/discord/ui/panel";
 import { formatPanelProse } from "@/utils/discord/ui/panelProse";
 import { buildDashboardPagePayload } from "@/utils/metrics/status/statusPageRenderer";
 import { localizer } from "@/utils/text/localizer";
@@ -17,16 +18,15 @@ export interface StatusListPage extends Omit<SummaryEmbedOptions, "fields"> {
   fields: (SummaryEmbedOptions["fields"][number] | StatusListField)[];
 }
 
-function moreLine(count: number, locale: string): string {
-  return localizer(locale, "commands.config.panel.text_overrides_more_summary", { count });
-}
-
 // Lines are measured after wrapping because the panel adds a newline and an indent at every wrap.
 function lineLength(line: string): number {
   return getDiscordTextLength(formatPanelProse(line)) + 1;
 }
 
-function fitLists(lists: string[][], budget: number, locale: string): string[] {
+export function fitLists(entries: string[][], budget: number, locale: string, prefix = ""): string[] {
+  const lists = prefix ? entries.map((lines) => lines.map((line) => withLinePrefix(prefix, line))) : entries;
+  const moreLine = (count: number) =>
+    prefix + localizer(locale, "commands.config.panel.text_overrides_more_summary", { count });
   const lengths = lists.map((lines) => lines.map(lineLength));
   // lineLength() counts a newline per line, so each list gets one back because its last line has none.
   let room = budget + lists.length;
@@ -34,7 +34,7 @@ function fitLists(lists: string[][], budget: number, locale: string): string[] {
     return lists.map((lines) => lines.join("\n"));
   }
 
-  const moreLength = (count: number) => (count === 0 ? 0 : lineLength(moreLine(count, locale)));
+  const moreLength = (count: number) => (count === 0 ? 0 : lineLength(moreLine(count)));
   const states = lists.map((lines, index) => ({
     lines,
     lengths: lengths[index],
@@ -59,7 +59,7 @@ function fitLists(lists: string[][], budget: number, locale: string): string[] {
   }
 
   return states.map(({ lines, shown }) =>
-    (shown === lines.length ? lines : [...lines.slice(0, shown), moreLine(lines.length - shown, locale)]).join("\n"),
+    (shown === lines.length ? lines : [...lines.slice(0, shown), moreLine(lines.length - shown)]).join("\n"),
   );
 }
 
