@@ -138,7 +138,7 @@ function ownsMessage(message: Message): boolean {
   );
 }
 
-export function hasPendingChannelWork(entry: ChannelLockEntry): boolean {
+function hasPendingChannelWork(entry: ChannelLockEntry): boolean {
   return entry.isLocked || entry.messageQueue.length > 0 || Boolean(entry.pendingHistoryReplay);
 }
 
