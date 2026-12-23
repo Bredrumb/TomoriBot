@@ -75,6 +75,7 @@ Lời nhắc hệ thống nằm phía trên cá tính và định hình hành vi
 - `/config` > `Hành vi` > `Hành vi chung`: đặt hướng dẫn hệ thống tùy chỉnh (tối đa 16.000 ký tự).
 - `/config` > `Hành vi` > `Hành vi chung`: chọn từ các preset chỉ dẫn hệ thống. `Default + Image Generation Expert` bổ sung hướng dẫn về thẻ anime và trang phục nhân vật chính xác vào prompt mặc định (xem [Tra cứu thẻ](/features/capabilities/media-generation/image-generation/#tag-lookup)).
 - `/config` > `Hành vi` > `Hành vi chung`: đặt lại về mặc định. Xác nhận hiển thị lời nhắc trước đó để bạn có thể khôi phục nó nếu vô tình xóa.
+- `/config` > `Hành vi` > `Hành vi chung`: đặt `Ghi chú ngữ cảnh`, một chỉ dẫn hệ thống nằm gần tin nhắn cuối cùng, ở độ sâu bạn chọn. Dùng ghi chú này để nhắc những điều model hay quên trong các cuộc trò chuyện dài.
 
 Dùng [macro prompt](/features/prompt-macros/) để chèn tên hoặc các công cụ khả dụng vào prompt hệ thống hoặc prefill phản hồi.
 

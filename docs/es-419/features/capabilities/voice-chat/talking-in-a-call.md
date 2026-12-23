@@ -94,6 +94,9 @@ herramientas correspondientes activadas.
   donde tanto tú como la persona pueden publicar.
 - **Programar un [recordatorio](/features/capabilities/scheduled-tasks/).** Cuando llega la hora,
   lo dice en voz alta. Si ya saliste de la llamada, lo envía al chat del canal de voz.
+- **Usar los
+  [MCP](/features/capabilities/tools-and-extensions/mcp-servers/#mcps-in-voice-calls) del servidor.**
+  «Mirri, ¿qué sigue en nuestro tablero de tareas?». Todos en la llamada oyen la respuesta.
 
 ## Transcripciones, privacidad y memoria
 <!-- anchor: transcripts-privacy-and-memory -->

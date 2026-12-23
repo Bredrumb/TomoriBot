@@ -50,7 +50,7 @@ Google GeminiとVertex AIのセットアップは認証済みのモデル一覧�
 
 ### オプション：Brave Searchキー
 
-Brave SearchはAIプロバイダーとは別のもので、画像、ビデオ、ニュースの結果を使用してWeb検索を強化します。`/providers`に設定します。🟡 Braveには月額5ドルの無料クレジットが含まれているため、予期せぬ請求を避けるために、Braveダッシュボードで5ドルの使用制限を設定してください。
+Brave SearchはAIプロバイダーとは別のものです。`/providers`でキーを追加すると、TomoriBotがWeb検索を使えるようになります。ほかの方法で検索を設定する場合は、[Web検索](/features/capabilities/tools-and-extensions/web-search/)を参照してください。🟡 Braveには月額5ドルの無料クレジットが含まれているため、予期せぬ請求を避けるために、Braveダッシュボードで5ドルの使用制限を設定してください。
 
 ## モデルの選択
 

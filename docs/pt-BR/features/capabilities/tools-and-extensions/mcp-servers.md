@@ -21,6 +21,34 @@ garante que o servidor esteja acessível no momento.
 As respostas de ferramentas são limitadas a 8 MiB, incluindo todo o stream para conexões SSE. Peça ao
 provedor paginação ou resultados menores se uma ferramenta exceder o limite.
 
+### Quando um MCP de pesquisa falha
+<!-- anchor: when-a-search-mcp-fails -->
+
+Se um MCP do tipo `Pesquisa na Web` estiver inacessível, precisar de um novo login ou falhar durante
+uma pesquisa, ela usa no lugar dele os
+[mecanismos de pesquisa](/features/capabilities/tools-and-extensions/web-search/) que estiverem
+configurados. Se a pesquisa funcionar, mas não encontrar nada, ela não recorre a esses mecanismos.
+
+Isso significa que uma consulta destinada ao seu MCP pode ir para o Brave. Se você escolheu o MCP
+para manter as consultas em um único provedor, remova a chave do Brave em `/providers`.
+
+Um MCP do tipo `Buscador de URL` não tem substituto, então ela não consegue abrir páginas enquanto ele
+estiver fora do ar.
+
+### MCPs em chamadas de voz
+<!-- anchor: mcps-in-voice-calls -->
+
+Em uma [chamada de voz](/features/capabilities/voice-chat/talking-in-a-call/) no modo
+`Padrão (mais lento, mas tem acesso à busca na web e outros recursos)`, ela pode usar os mesmos MCPs
+do chat de texto. Chamadas nos modos `Mínimo (mais rápido, mas sem ferramentas)` e
+`Live (Gemini, uma pessoa)` não usam MCPs.
+
+Todo mundo na chamada ouve o que ela lê em voz alta, então confira quem está ouvindo antes de pedir
+dados privados.
+
+Para manter o ritmo da chamada, ela pula os MCPs que ainda não estão conectados e espera no máximo 10
+segundos pela resposta de cada MCP. Geralmente, um MCP pulado já está pronto na próxima resposta dela.
+
 ### Adicionando um MCP que precisa de login
 
 Alguns serviços, como Linear e Notion, pedem que você faça login na sua conta em vez de fornecer um

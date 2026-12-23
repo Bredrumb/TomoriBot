@@ -95,6 +95,9 @@ com as ferramentas correspondentes ativadas.
   onde tanto você quanto a TomoriBot podem publicar.
 - **Criar um [lembrete](/features/capabilities/scheduled-tasks/).** Ela diz o lembrete em voz alta
   na hora marcada. Se você já tiver saído da chamada, o lembrete vai para o chat do canal de voz.
+- **Usar os [MCPs](/features/capabilities/tools-and-extensions/mcp-servers/#mcps-in-voice-calls)
+  do servidor.** "Mirri, qual é a próxima tarefa do nosso quadro?" Todo mundo na chamada ouve a
+  resposta.
 
 ## Transcrições, privacidade e memória
 <!-- anchor: transcripts-privacy-and-memory -->

@@ -273,7 +273,7 @@ bun run setup:tokenizers --family novelai_glm
 
 O utilitário de download grava no diretório `tokenizers/` do repositório. Se `TOKENIZER_ASSET_DIR` apontar para outro local, copie os diretórios das famílias baixadas para lá. Reinicie o TomoriBot após instalar ou reparar os arquivos, pois o tempo de execução armazena falhas de carregamento em cache.
 
-O fallback seguro de `fetch_url` e o fallback do DuckDuckGo para `web_search` são executados no próprio processo, portanto nenhum deles precisa de instalação extra.
+O fallback seguro de `fetch_url` é executado no próprio processo e não precisa de instalação extra. A ferramenta `web_search` precisa de pelo menos um mecanismo de pesquisa; consulte [Pesquisa na web](/features/capabilities/tools-and-extensions/web-search/) para ver as opções.
 
 ## Manutenção, atualização e backups
 

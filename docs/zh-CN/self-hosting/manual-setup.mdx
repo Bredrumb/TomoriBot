@@ -274,7 +274,7 @@ bun run setup:tokenizers --family novelai_glm
 
 下载器会将文件写入仓库的`tokenizers/`目录。如果`TOKENIZER_ASSET_DIR`指向其他位置，请将下载的家族目录复制到该处。在安装或修复资源后请重启TomoriBot，因为运行时会缓存加载失败状态。
 
-安全的`fetch_url`回退和DuckDuckGo的`web_search`回退均在进程内运行，因此两者都不需要额外安装。
+安全的`fetch_url`回退在进程内运行，不需要额外安装。`web_search`至少需要一个搜索引擎，可选方案请参阅[网页搜索](/features/capabilities/tools-and-extensions/web-search/)。
 
 ## 维护、更新与备份
 

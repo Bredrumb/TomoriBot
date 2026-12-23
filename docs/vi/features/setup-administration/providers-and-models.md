@@ -50,7 +50,7 @@ Quá trình thiết lập Google Gemini và Vertex AI xác thực thông tin đ�
 
 ### Tùy chọn: Key Brave Search
 
-Brave Search tách biệt với nhà cung cấp AI của bạn và nâng cao khả năng tìm kiếm trên web bằng các kết quả hình ảnh, video và tin tức. Đặt nó trong `/providers`. 🟡 Brave bao gồm tín dụng miễn phí $5/tháng, vì vậy hãy đặt giới hạn sử dụng $5 trong bảng điều khiển Brave để tránh các khoản phí không mong muốn.
+Brave Search tách biệt với nhà cung cấp AI của bạn. Thêm key Brave Search trong `/providers` để TomoriBot tìm kiếm được trên web, hoặc xem các cách thiết lập tìm kiếm khác ở trang [Tìm kiếm web](/features/capabilities/tools-and-extensions/web-search/). 🟡 Brave bao gồm tín dụng miễn phí $5/tháng, vì vậy hãy đặt giới hạn sử dụng $5 trong bảng điều khiển Brave để tránh các khoản phí không mong muốn.
 
 ## Chọn model
 

@@ -274,7 +274,7 @@ bun run setup:tokenizers --family novelai_glm
 
 Trình tải xuống sẽ ghi vào thư mục `tokenizers/` của kho lưu trữ. Nếu `TOKENIZER_ASSET_DIR` trỏ đến nơi khác, hãy sao chép các thư mục họ tokenizer đã tải vào đó. Khởi động lại TomoriBot sau khi cài đặt hoặc sửa chữa tài nguyên vì runtime có lưu đệm các lỗi nạp.
 
-Cơ chế dự phòng `fetch_url` an toàn và `web_search` qua DuckDuckGo đều chạy ngay trong tiến trình chính, nên không cái nào cần cài đặt thêm.
+Cơ chế dự phòng `fetch_url` an toàn chạy ngay trong tiến trình chính nên không cần cài đặt thêm. `web_search` cần ít nhất một công cụ tìm kiếm; xem [Tìm kiếm web](/features/capabilities/tools-and-extensions/web-search/) để biết các lựa chọn.
 
 ## Bảo trì, cập nhật và sao lưu
 

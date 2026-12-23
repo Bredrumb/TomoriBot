@@ -50,7 +50,7 @@ Google Gemini 與 Vertex AI 的設定透過已通過驗證的模型清單端點�
 
 ### 選用：Brave Search金鑰
 
-Brave Search與你的AI供應商分開，並透過圖像、影片和新聞結果增強網路搜尋。設定為`/providers`。🟡 Brave包含每月5美元的免費信用，因此請在Brave儀表板中設定5美元的使用限額，以避免意外收費。
+Brave Search與你的AI供應商是分開的。在`/providers`新增它的金鑰後，她就能搜尋網路。其他設定搜尋的方式請參閱[網路搜尋](/features/capabilities/tools-and-extensions/web-search/)。🟡 Brave包含每月5美元的免費額度，因此請在Brave儀表板中設定5美元的使用限額，以避免意外收費。
 
 ## 選擇模型
 

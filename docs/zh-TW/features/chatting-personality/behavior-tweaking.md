@@ -74,6 +74,7 @@ sidebar:
 - `/config` > `行為` > `一般行為`：設定自訂系統指令（最多16,000個字元）。
 - `/config` > `行為` > `一般行為`：從系統提示詞預設集中選擇。`Default + Image Generation Expert` 會在預設提示詞基礎上增加關於準確動漫標籤與角色服裝的指引（請參閱 [標籤查詢](/features/capabilities/media-generation/image-generation/#tag-lookup)）。
 - `/config` > `行為` > `一般行為`：重設為預設值。確認會顯示先前的提示，因此如果意外清除，你可以恢復它。
+- `/config` > `行為` > `一般行為`：設定`脈絡備註`，也就是放在最後一則訊息附近的系統指示，深度由你選擇。適合用來提醒模型在長對話中容易忘記的事。
 
 使用[提示詞巨集](/features/prompt-macros/)，在系統提示詞或回覆前綴中插入名稱或可用工具。
 

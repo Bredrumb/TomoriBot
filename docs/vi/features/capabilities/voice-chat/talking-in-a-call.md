@@ -95,6 +95,9 @@ Trong chế độ `Mặc định (chậm hơn nhưng có thể tìm kiếm web, 
   trong kênh công khai đó.
 - **Đặt [lời nhắc](/features/capabilities/scheduled-tasks/):** cô ấy đọc lời nhắc thành tiếng
   khi đến giờ. Nếu bạn đã rời cuộc gọi, lời nhắc sẽ xuất hiện trong phần trò chuyện của kênh thoại.
+- **Dùng [MCP](/features/capabilities/tools-and-extensions/mcp-servers/#mcps-in-voice-calls) của
+  máy chủ:** "Mirri, việc tiếp theo trên bảng công việc của nhóm mình là gì?" Mọi người trong cuộc
+  gọi đều nghe được câu trả lời.
 
 ## Bản chép lời, quyền riêng tư và bộ nhớ
 <!-- anchor: transcripts-privacy-and-memory -->

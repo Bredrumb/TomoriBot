@@ -281,7 +281,7 @@ bun run setup:tokenizers --family novelai_glm
 
 ダウンローダーはリポジトリの `tokenizers/` ディレクトリに書き込みます。`TOKENIZER_ASSET_DIR` が別の場所を指している場合は、ダウンロードしたファミリーディレクトリをそこへコピーしてください。ランタイムがロード失敗をキャッシュするため、アセットのインストールや修復後はTomoriBotを再起動してください。
 
-安全な `fetch_url` フォールバックと DuckDuckGo の `web_search` フォールバックはどちらもプロセス内で実行されるため、どちらも追加のインストールは不要です。
+安全な`fetch_url`フォールバックはプロセス内で実行されるため、追加のインストールは不要です。`web_search`には検索エンジンが少なくとも1つ必要です。選択肢については[Web検索](/features/capabilities/tools-and-extensions/web-search/)を参照してください。
 
 ## メンテナンス、更新とバックアップ
 
