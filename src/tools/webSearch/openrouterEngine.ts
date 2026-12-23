@@ -115,9 +115,9 @@ export class OpenRouterEngine implements WebSearchEngine {
             body: JSON.stringify({
               ...(model !== "other-model" ? { model } : {}),
               stream: false,
-              // The plugin attaches excerpts independently of completion length, so one token avoids paying for synthesis.
+              // Gemini replies omit the search results at one token, and a short limit avoids paying for synthesis.
               plugins: [{ id: "web", engine: "exa", max_results: boundedCount }],
-              max_tokens: 1,
+              max_tokens: 16,
               messages: [{ role: "user", content: `List search results for: ${searchQuery}` }],
             }),
             signal,

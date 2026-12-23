@@ -456,7 +456,7 @@ describe("OpenRouter engine requests", () => {
     expect(body.model).toBe(context.tomoriState.llm.llm_codename);
     expect(body.stream).toBe(false);
     expect(body.plugins).toEqual([{ id: "web", engine: "exa", max_results: 2 }]);
-    expect(body.max_tokens).toBe(1);
+    expect(body.max_tokens).toBe(16);
     expect(body.messages[0].content).toContain("q".repeat(500));
     expect(body.messages[0].content).not.toContain("q".repeat(501));
     expect(urlsFound(result)).toBe(2);
