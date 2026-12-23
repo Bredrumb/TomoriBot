@@ -2,6 +2,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, spyOn } from "b
 import { AnthropicToolAdapter } from "@/providers/anthropic/anthropicToolAdapter";
 import { GoogleToolAdapter } from "@/providers/google/googleToolAdapter";
 import { OpenAICompatibleToolAdapter } from "@/providers/openaiCompatible/openaiCompatibleToolAdapter";
+import { OpenRouterLimitError } from "@/providers/openrouter/openrouterLimit";
 import { OpenrouterToolAdapter } from "@/providers/openrouter/openrouterToolAdapter";
 import * as braveService from "@/tools/restAPIs/brave/braveSearchService";
 import * as searxngService from "@/tools/restAPIs/searxng/searxngService";
@@ -18,6 +19,7 @@ import * as retention from "@/utils/db/repositories/ApiKeyRetentionRepository";
 import * as embedHelper from "@/utils/discord/embedHelper";
 import * as toolProgressNotice from "@/utils/discord/toolProgressNotice";
 import { log } from "@/utils/misc/logger";
+import { ProviderRequestDeniedError, registerProviderRequestDenialTranslator } from "@/utils/provider/providerUsage";
 import * as crypto from "@/utils/security/crypto";
 import { initializeLocalizer } from "@/utils/text/localizer";
 import { useEnvSandbox } from "../../helpers/env";
@@ -227,6 +229,45 @@ describe("failed search notices", () => {
       message: copy(NEEDS_SETUP),
       notices: [`${BRAVE_KEY}.title`],
     });
+  });
+
+  it.each([
+    false,
+    true,
+  ])("preserves OpenRouter's denial with notice suppression set to %s", async (suppressFailureNotices) => {
+    configureBackends(false, false);
+    const usageContext = { credentialScope: "server" } as const;
+    const titleKey = "general.errors.api_key_error_title";
+    const descriptionKey = "general.errors.api_key_error_description";
+    const dispose = registerProviderRequestDenialTranslator((error, context) =>
+      error instanceof OpenRouterLimitError && context === usageContext
+        ? new ProviderRequestDeniedError(context, (locale) => ({
+            titleKey,
+            description: localizedCopy(locale, descriptionKey),
+          }))
+        : null,
+    );
+    const outages = spyOn(log, "error").mockResolvedValue(undefined);
+    const embed = spyOn(embedHelper, "sendStandardEmbed").mockResolvedValue();
+    restore.push(
+      { mockRestore: dispose },
+      outages,
+      embed,
+      spyOn(toolProgressNotice, "sendToolNotice").mockResolvedValue(),
+    );
+    stubFetch(() => Response.json({ error: { metadata: { limit_source: "openrouter_key_limit" } } }, { status: 403 }));
+
+    const context = openRouterContext({ suppressProgressNotices: false, suppressFailureNotices, usageContext });
+    const result = await new WebSearchTool().execute({ query: "fixture" }, context);
+    const description = localizedCopy(context.locale, descriptionKey);
+
+    expect(result).toEqual({
+      success: false,
+      error: description,
+      failure: { code: "provider_request_denied", reason: description, suggestedActions: [] },
+    });
+    expect(embed.mock.calls.map((call) => call[2].titleKey)).toEqual(suppressFailureNotices ? [] : [titleKey]);
+    expect(outages).not.toHaveBeenCalled();
   });
 
   it.each([

@@ -3,10 +3,92 @@ import { log } from "@/utils/misc/logger";
 import { synthesizeSpeechViaOpenAICompatibleTts } from "@/providers/custom/styles/ttsOpenAICompatibleAdapter";
 import { customEndpointSchema } from "@/types/db/schema";
 import { createVoiceAudioConsumer } from "@/utils/voice/audio";
+import * as speechRepository from "@/utils/db/repositories/SpeechRepository";
+import * as speechTargets from "@/utils/provider/speechEndpointResolver";
+import * as remote from "@/utils/security/userRemoteFetch";
+import { synthesizeVoiceMessage } from "@/utils/speech/voiceMessageSynthesis";
 import { useEnvSandbox } from "../../helpers/env";
 import { createSpeechWav } from "../../helpers/speechAudio";
 
 useEnvSandbox(["ALLOW_PRIVATE_NETWORK"]);
+
+test.each(["timeout", "cancelled"] as const)("routes a stalled Zonos request after %s", async (errorKind) => {
+  const cloneEndpoint = customEndpointSchema.parse({
+    connection_id: 1,
+    server_id: 1,
+    label: "Zonos",
+    capability: "speech",
+    api_style: "openai-compatible-tts",
+    endpoint_url: "https://clone.example.test",
+    behavior: { zonos_model: "zonos3" },
+  });
+  const designEndpoint = customEndpointSchema.parse({
+    connection_id: 2,
+    server_id: 1,
+    label: "Speech design",
+    capability: "speech",
+    api_style: "tts-clone",
+    endpoint_url: "https://design.example.test",
+    extra_config: { voice_mode: "voice-design" },
+  });
+  const owner = { kind: "server", ownerId: 1 } as const;
+  const clone = { kind: "custom-endpoint", endpoint: cloneEndpoint, apiKey: "", owner } as const;
+  const design = { kind: "custom-endpoint", endpoint: designEndpoint, apiKey: "", owner } as const;
+  const caller = new AbortController();
+  const deadline = new AbortController();
+  const wav = createSpeechWav();
+  const fetch = spyOn(remote, "fetchUserRemoteUrl").mockImplementation(async (url, init) => {
+    if (String(url).endsWith("/v1/audio/speech")) {
+      if (errorKind === "timeout") deadline.abort(new DOMException("Request timed out", "TimeoutError"));
+      else caller.abort();
+      init?.signal?.throwIfAborted();
+      throw new Error("Expected an aborted synthesis request");
+    }
+    return new Response(new Uint8Array(wav), { headers: { "Content-Type": "audio/wav" } });
+  });
+  const spies = [
+    fetch,
+    spyOn(AbortSignal, "timeout").mockReturnValueOnce(deadline.signal),
+    spyOn(speechRepository, "resolveZonosSampleSpeaker").mockResolvedValue({
+      speaker_id: "fixture-speaker",
+      session_id: "fixture-session",
+      speaker_mode: "embedding",
+    }),
+    spyOn(speechRepository, "loadSpeechRoutingPolicy").mockResolvedValue({
+      serverAllowed: true,
+      fallbackEnabled: true,
+    }),
+    spyOn(speechTargets, "resolveSpeechTargets").mockResolvedValue({ clone, design }),
+    spyOn(log, "warn").mockImplementation(() => {}),
+  ];
+  try {
+    const result = await synthesizeVoiceMessage({
+      target: clone,
+      endpoint: null,
+      endpointApiKey: "",
+      script: "Hello there.",
+      source: { kind: "clone", voiceSampleId: 1 },
+      routing: {
+        serverId: 1,
+        userId: null,
+        sourceIsExplicit: false,
+        persona: { persona_id: 1, speech_voice_sample_id: 1, speech_voice_design_prompt: "Warm narration" },
+      },
+      abortSignal: caller.signal,
+    });
+    expect(result.attempts?.[0]?.errorKind).toBe(errorKind);
+    const paths = fetch.mock.calls.map(([url]) => new URL(String(url)).pathname);
+    if (errorKind === "timeout") {
+      expect(paths).toEqual(["/v1/audio/speech", "/synthesize"]);
+      expect(result).toMatchObject({ success: true, usedSourceFallback: true, audioBuffer: wav });
+    } else {
+      expect(paths).toEqual(["/v1/audio/speech"]);
+      expect(result).toMatchObject({ success: false, errorKind: "cancelled" });
+    }
+  } finally {
+    for (const spy of spies) spy.mockRestore();
+  }
+});
 
 test("streams ZONOS audio to Opus during synthesis and requests WAV for attachments", async () => {
   const releaseTail = Promise.withResolvers<void>();

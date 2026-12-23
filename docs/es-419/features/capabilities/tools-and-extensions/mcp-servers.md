@@ -22,7 +22,7 @@ Las respuestas de las herramientas están limitadas a 8 MiB, incluido todo el fl
 
 Si no se puede conectar con un MCP de tipo `Búsqueda web`, o si este requiere un nuevo inicio de sesión o falla durante una búsqueda, TomoriBot usa en su lugar los [motores de búsqueda](/features/capabilities/tools-and-extensions/web-search/) que estén configurados. Si la búsqueda funciona pero no encuentra nada, se queda con la respuesta del MCP.
 
-Debido a este respaldo, una consulta destinada a tu MCP puede llegar a Brave. Si elegiste el MCP para que las consultas pasen por un solo proveedor, elimina la clave de Brave en `/providers`.
+Si falla el MCP de búsqueda, TomoriBot puede enviar la consulta a otro proveedor aunque elimines la clave de Brave en `/providers`. Puede usar la clave de Brave configurada en el entorno de ejecución del bot, un servidor SearXNG configurado u OpenRouter Search a través de Exa en turnos de OpenRouter.
 
 Un MCP de tipo `Obtención de URL` no tiene respaldo, así que TomoriBot no puede abrir páginas mientras ese MCP esté caído.
 

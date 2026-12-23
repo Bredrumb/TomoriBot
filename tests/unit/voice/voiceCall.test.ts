@@ -4823,6 +4823,20 @@ test("voice clips are prepared after joining, survive room moves, and are rebuil
   expect(spoken.slice(-2)).toEqual(["uh-huh", "oh"]);
 });
 
+test("a failed custom speech request for a voice clip produces one provider report", async () => {
+  const response = Promise.withResolvers<unknown>();
+  const { session, transport } = await joinFromTextChannel({ clipOutput: () => response.promise });
+  const report = spyOn(providerErrors, "reportProviderFailure").mockResolvedValue(undefined);
+  const detail = "Synthetic clip synthesis failure";
+  transport.mockResolvedValueOnce(Response.json({ message: detail }, { status: 503 }));
+  response.resolve({ en: ["mm", "oh"], ja: [] });
+
+  await waitForStt(() => session.clips.preparation.kept === 1);
+  const reports = report.mock.calls.filter(([entry]) => entry.detail?.includes(detail));
+  expect(reports).toHaveLength(1);
+  expect(reports[0]?.[0]).toMatchObject({ dimensions: { provider: "tts-voice-design" } });
+});
+
 test("tool waits rotate heard phrases across pools and turns", async () => {
   const { session } = await joinFromTextChannel({
     clipOutput: () => ({

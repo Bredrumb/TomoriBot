@@ -29,8 +29,9 @@ uma pesquisa, ela usa no lugar dele os
 [mecanismos de pesquisa](/features/capabilities/tools-and-extensions/web-search/) que estiverem
 configurados. Se a pesquisa funcionar, mas não encontrar nada, ela não recorre a esses mecanismos.
 
-Isso significa que uma consulta destinada ao seu MCP pode ir para o Brave. Se você escolheu o MCP
-para manter as consultas em um único provedor, remova a chave do Brave em `/providers`.
+Mesmo com um MCP escolhido e sem a chave do Brave em `/providers`, a TomoriBot ainda pode enviar
+consultas a outros provedores. Ela pode usar a chave do Brave do host do bot, um servidor SearXNG
+configurado ou o OpenRouter Search por meio da Exa em turnos do OpenRouter.
 
 Um MCP do tipo `Buscador de URL` não tem substituto, então ela não consegue abrir páginas enquanto ele
 estiver fora do ar.

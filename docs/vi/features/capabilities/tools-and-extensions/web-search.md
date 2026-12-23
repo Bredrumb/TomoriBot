@@ -8,7 +8,7 @@ TomoriBot thử các công cụ tìm kiếm theo thứ tự sau và dùng kết 
 
 | Thứ tự | Công cụ tìm kiếm | Khả dụng và phạm vi |
 |---|---|---|
-| 1 | Brave | Cần Brave API key cấu hình trong `/providers`. Hỗ trợ tìm văn bản, hình ảnh, video và tin tức. |
+| 1 | Brave | Dùng Brave API key trong `/providers`. Nếu không có, bot dùng key do người vận hành bot thiết lập. Hỗ trợ tìm văn bản, hình ảnh, video và tin tức. |
 | 2 | SearXNG | Máy chủ self-hosting tùy chọn. Hỗ trợ các loại trên cùng bài báo, mã nguồn, tệp và nhạc. |
 | 3 | OpenRouter Search | Khả dụng trong các lượt OpenRouter có thông tin xác thực đã lưu. Hỗ trợ tìm văn bản, tin tức, bài báo và mã nguồn. Tìm kiếm dùng credit OpenRouter, kể cả với model trò chuyện miễn phí. OpenRouter thực hiện các lượt tìm kiếm này qua Exa, và Exa lưu giữ truy vấn theo [chính sách riêng của họ](https://exa.ai/privacy-policy). |
 

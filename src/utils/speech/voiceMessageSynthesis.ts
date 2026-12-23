@@ -123,6 +123,7 @@ export interface VoiceMessageSynthesisResult {
   usedSourceFallback?: boolean;
   cleanupPending?: boolean;
   requestDenied?: ProviderRequestDeniedError;
+  providerFailureReported?: true;
 }
 
 interface VoiceSynthesisAttempt {
@@ -817,6 +818,7 @@ export async function synthesizeVoiceMessage(
         dimensions: { provider: result.backendKey, errorKind: result.errorKind ?? "unknown" },
         redactValues: [target.apiKey],
       });
+      result.providerFailureReported = true;
     }
     if (
       result.errorKind === "voice_sample_unavailable" &&

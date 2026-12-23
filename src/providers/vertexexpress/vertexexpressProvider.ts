@@ -53,7 +53,10 @@ import { callGoogleStructuredJSON } from "@/providers/google/googleStructuredOut
 import { generateConversationSummaryGoogle, generateRoleplaySummaryGoogle } from "@/providers/google/compactGenerator";
 import { generatePresetFromPrompt } from "@/providers/google/presetGenerator";
 import { validateVertexExpressEndpoint } from "@/providers/google/googleCredentialValidation";
-import { isOperatorActionableProviderError } from "@/utils/provider/providerErrorClassification";
+import {
+  getProviderContentRejectionCode,
+  isOperatorActionableProviderError,
+} from "@/utils/provider/providerErrorClassification";
 import { reportProviderFailure } from "@/utils/provider/providerErrorMetrics";
 import { getActiveTemperature, isParamDisabled, omitGeminiSampling } from "@/utils/provider/samplingControl";
 import type { VertexStreamConfig } from "@/providers/vertex/vertexStreamAdapter";
@@ -248,6 +251,8 @@ export class VertexexpressProvider
         },
       },
     });
+    const rejection = getProviderContentRejectionCode(response);
+    if (rejection) throw Object.assign(new Error("Image request blocked by the provider"), { code: rejection });
     if (response?.candidates && response.candidates.length > 0 && response.candidates[0]?.content?.parts) {
       for (const part of response.candidates[0].content.parts) {
         if (part.inlineData?.data) {

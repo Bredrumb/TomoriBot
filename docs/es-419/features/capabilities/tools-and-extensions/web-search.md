@@ -8,7 +8,7 @@ TomoriBot prueba los motores de búsqueda en el siguiente orden y usa el primer 
 
 | Orden | Motor de búsqueda | Disponibilidad y cobertura |
 |---|---|---|
-| 1 | Brave | Requiere una clave de API de Brave configurada en `/providers`. Admite búsquedas de texto, imágenes, video y noticias. |
+| 1 | Brave | Usa la clave de API de Brave de `/providers` o, si no hay una, la del entorno de ejecución del bot. Admite búsquedas de texto, imágenes, video y noticias. |
 | 2 | SearXNG | Servidor opcional de autoalojamiento. Admite esas categorías, además de artículos académicos, código, archivos y música. |
 | 3 | OpenRouter Search | Disponible en turnos de OpenRouter con credenciales guardadas. Admite texto, noticias, artículos académicos y código. Las búsquedas usan créditos de OpenRouter, incluso con un modelo de chat gratuito. OpenRouter las realiza a través de Exa, que conserva las consultas según [su propia política](https://exa.ai/privacy-policy). |
 

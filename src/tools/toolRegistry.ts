@@ -203,16 +203,14 @@ class ToolRegistryImpl implements ToolRegistryInterface {
         const current = await refreshToolExecutionContext(context);
         if (!current) return unavailable();
         context = current;
-        const route = routing.routes.get(resolvedToolName);
-        const isGuildMcp = Boolean(route);
+        const builtInSearchOffered = resolvedToolName === "web_search" && context.streamContext?.builtInSearchOffered;
+        const route = builtInSearchOffered ? undefined : routing.routes.get(resolvedToolName);
         if (context.isExecutionCancelled?.()) return { success: false };
         const replacementFamily =
           route?.config.server_type === "web_search" || route?.config.server_type === "url_fetcher";
         const replacedBuiltIn =
           (resolvedToolName === "fetch_url" && routing.replaced.has("url_fetcher")) ||
-          (resolvedToolName === "web_search" &&
-            routing.replaced.has("web_search") &&
-            !context.streamContext?.builtInSearchOffered);
+          (resolvedToolName === "web_search" && routing.replaced.has("web_search") && !builtInSearchOffered);
         if (
           (replacementFamily && !configToFeatureFlags(context.tomoriState.config).web_search) ||
           (replacedBuiltIn && !route)
@@ -222,10 +220,10 @@ class ToolRegistryImpl implements ToolRegistryInterface {
             error: localizer(context.locale, "tools.execution.unavailable", { tool: toolName }),
           };
         }
-        if (isGuildMcp) {
+        if (route) {
           log.info(`Executing guild MCP function: ${resolvedToolName} for server ${serverId}`);
           context = { ...context, progressNoticeState: { attempted: false } };
-          onStart?.(route?.config.server_type ?? "general");
+          onStart?.(route.config.server_type ?? "general");
           const result = await guildMcpManager.executeGuildMCPFunction(
             serverId,
             resolvedToolName,
@@ -256,7 +254,7 @@ class ToolRegistryImpl implements ToolRegistryInterface {
           const { query } = resolvedArgs;
           if (
             result.success ||
-            route?.config.server_type !== "web_search" ||
+            route.config.server_type !== "web_search" ||
             typeof query !== "string" ||
             !query.trim()
           ) {

@@ -82,6 +82,8 @@ submission keeps the unit because the remote job can still run.
 ## Discord delivery constraints
 
 The image and video commands report a rejected Discord upload by editing the deferred reply.
+`/generate image` attaches the submitted prompt, aspect ratio and reference filenames to that reply
+so the user can recover them even when Discord rejects the image for its size.
 If Discord leaves delivery uncertain, they send an ephemeral follow-up so a successful upload
 stays visible. Neither path resubmits the generation request.
 

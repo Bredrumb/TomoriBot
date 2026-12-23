@@ -472,7 +472,7 @@ class GuildMcpManager {
         recordChallenge,
       );
       client = discovered.client;
-      const { functionNames } = discovered;
+      const functionNames = discovered.firstPage.tools.map((tool) => tool.name);
 
       await client.close();
 
@@ -595,7 +595,7 @@ class GuildMcpManager {
       }
       const credential = authorization ?? (await toolRepository.decryptMcpAuthToken(config, privateFailure));
 
-      const { client, functionNames } = await this.connectAndDiscover(
+      const { client, firstPage } = await this.connectAndDiscover(
         `tomoribot-guild-${config.server_id}-${config.name}`,
         config.url,
         credential ?? undefined,
@@ -603,9 +603,22 @@ class GuildMcpManager {
         privateFailure,
       );
 
-      const callableTool = mcpToTool(client);
-      // The first read lists the tools over the network, so it runs now and never during a spoken reply.
-      await callableTool.tool().catch(() => undefined);
+      const discoveryClient: Pick<MCPClient, "listTools" | "callTool"> = {
+        listTools: async (params, options) =>
+          params?.cursor === undefined ? firstPage : client.listTools(params, options),
+        callTool: (...args) => client.callTool(...args),
+      };
+      const mcpTool = mcpToTool(discoveryClient as MCPClient);
+      const declaration = await mcpTool.tool().catch(async (error: unknown) => {
+        await this.safeCloseClient(client);
+        throw error;
+      });
+      const declaredNames = new Set(declaration.functionDeclarations?.map(({ name }) => name));
+      const functionNames = firstPage.tools.map(({ name }) => name).filter((name) => name && declaredNames.has(name));
+      const callableTool: CallableTool = {
+        tool: async () => declaration,
+        callTool: mcpTool.callTool.bind(mcpTool),
+      };
 
       const conn: GuildMCPConnection = {
         guildMcpId: config.guild_mcp_id ?? 0,
@@ -727,7 +740,7 @@ class GuildMcpManager {
     serverLabel?: string,
     privateFailure = false,
     onUnauthorized?: (response: Response) => void,
-  ): Promise<{ client: MCPClient; functionNames: string[] }> {
+  ): Promise<{ client: MCPClient; firstPage: Awaited<ReturnType<MCPClient["listTools"]>> }> {
     const client = await this.connectWithFallback(
       clientName,
       url,
@@ -737,8 +750,7 @@ class GuildMcpManager {
       onUnauthorized,
     );
     try {
-      const toolResult = await client.listTools();
-      return { client, functionNames: toolResult.tools.map((tool) => tool.name) };
+      return { client, firstPage: await client.listTools() };
     } catch (error) {
       await this.safeCloseClient(client);
       throw error;

@@ -1,4 +1,5 @@
 import { describe, expect, it, spyOn } from "bun:test";
+import type { ListToolsResult } from "@modelcontextprotocol/sdk/types.js";
 import type { GuildMcpServerRow } from "@/types/db/schema";
 import type { GuildMCPConnection } from "@/types/tool/mcpTypes";
 import { toolRepository } from "@/utils/db/repositories/ToolRepository";
@@ -293,7 +294,15 @@ function config(id: number, name: string): GuildMcpServerRow {
   };
 }
 
-function sessionFixture(withSession = true, invalidOutput = false) {
+function sessionFixture({
+  withSession = true,
+  invalidOutput = false,
+  toolPages,
+}: {
+  withSession?: boolean;
+  invalidOutput?: boolean;
+  toolPages?: ReadonlyMap<string | undefined, ListToolsResult>;
+} = {}) {
   const manager = getGuildMcpManager();
   const row = { ...config(930, "session-recovery"), url: "https://mcp.example.org/mcp" };
   const validation = spyOn(remotePolicy, "validateRemoteUrl").mockResolvedValue({
@@ -304,16 +313,20 @@ function sessionFixture(withSession = true, invalidOutput = false) {
   const read = spyOn(configCache, "getGuildMcpConfigReadResult").mockResolvedValue({ status: "fresh", configs: [row] });
   const decrypt = spyOn(toolRepository, "decryptMcpAuthToken").mockResolvedValue(null);
   const snapshot = spyOn(toolRepository, "updateMcpToolNameSnapshot").mockResolvedValue("updated");
+  const record = spyOn(toolRepository, "recordMcpConnectFailure").mockResolvedValue({
+    status: "failing",
+    failingSince: new Date(0),
+  });
   const errors = spyOn(log, "error").mockImplementation(async () => {});
-  const requests: Array<{ method: string; session: string | null }> = [];
+  const requests: Array<{ method: string; session: string | null; cursor?: string }> = [];
   const expiredSessions = new Set<string>();
   let initializes = 0;
   let failure: { method: string; status: number; skip: number } | undefined;
   const fetchSpy = stubGlobalFetch((_input, init) => {
     if ((init?.method ?? "GET") !== "POST") return new Response(null, { status: 405 });
-    const rpc = JSON.parse(String(init?.body)) as { id?: number; method: string };
+    const rpc = JSON.parse(String(init?.body)) as { id?: number; method: string; params?: { cursor?: string } };
     const session = new Headers(init?.headers).get("mcp-session-id");
-    requests.push({ method: rpc.method, session });
+    requests.push({ method: rpc.method, session, cursor: rpc.params?.cursor });
     if (rpc.id === undefined) return new Response(null, { status: 202 });
     if (session && expiredSessions.has(session)) return Response.json({ error: "fixture rejection" }, { status: 404 });
     if (failure?.method === rpc.method && failure.skip-- === 0) {
@@ -347,7 +360,7 @@ function sessionFixture(withSession = true, invalidOutput = false) {
       id: rpc.id,
       result:
         rpc.method === "tools/list"
-          ? { tools: [tool] }
+          ? (toolPages?.get(rpc.params?.cursor) ?? { tools: [tool] })
           : {
               content: [{ type: "text", text: "accepted" }],
               ...(invalidOutput && { structuredContent: { extra: "private" } }),
@@ -363,14 +376,14 @@ function sessionFixture(withSession = true, invalidOutput = false) {
     },
     async restore() {
       await manager.disconnectGuildServer(row.server_id, row.name);
-      for (const spy of [fetchSpy, errors, snapshot, decrypt, read, validation]) spy.mockRestore();
+      for (const spy of [fetchSpy, errors, record, snapshot, decrypt, read, validation]) spy.mockRestore();
     },
   };
 }
 
 it("keeps MCP output validation errors out of tool results without replaying the request", async () => {
   await initializeLocalizer();
-  const fixture = sessionFixture(true, true);
+  const fixture = sessionFixture({ invalidOutput: true });
   try {
     const result = await fixture.manager.executeGuildMCPFunction(fixture.row.server_id, "check_slop", {});
     const failure = localizedCopy("en-US", "tools.mcp.execution_failed");
@@ -397,7 +410,7 @@ describe("guild MCP session recovery", () => {
     withSession,
     reconnects,
   }) => {
-    const fixture = sessionFixture(withSession);
+    const fixture = sessionFixture({ withSession });
     const { manager, row, requests } = fixture;
     try {
       expect(await manager.getRegisteredTool(row)).not.toBeNull();
@@ -416,19 +429,14 @@ describe("guild MCP session recovery", () => {
     }
   });
 
-  it.each(["tools/call", "tools/list"])("discards an expired session during internal %s requests", async (method) => {
+  it("discards an expired session during an internal checker call", async () => {
     const fixture = sessionFixture();
     const { manager, row, requests } = fixture;
     try {
-      // A schema read that works while connecting is kept, so only a failed one is repeated later.
-      if (method === "tools/list") fixture.failNext(method, 500, 1);
-      const tool = await manager.getRegisteredTool(row);
-      if (!tool) throw new Error("Expected a live MCP registration");
-      fixture.failNext(method, 404);
+      expect(await manager.getRegisteredTool(row)).not.toBeNull();
+      fixture.failNext("tools/call", 404);
       await expect(
-        method === "tools/list"
-          ? tool.tool()
-          : manager.callInternalRuleChecker(row, "check_slop", "fixture", AbortSignal.timeout(2000)),
+        manager.callInternalRuleChecker(row, "check_slop", "fixture", AbortSignal.timeout(2000)),
       ).rejects.toThrow();
       expect(await manager.getRegisteredTool(row)).not.toBeNull();
       expect(await manager.callInternalRuleChecker(row, "check_slop", "fixture", AbortSignal.timeout(2000))).toEqual({
@@ -444,13 +452,58 @@ describe("guild MCP session recovery", () => {
   });
 });
 
-it("reads an MCP's tool schemas while connecting, so no turn waits for them", async () => {
-  const fixture = sessionFixture();
+it.each([
+  ["single-page", false],
+  ["paginated", true],
+] as const)("reuses the first page and caches %s discovery", async (_, paginated) => {
+  const toolPages = new Map<string | undefined, ListToolsResult>([
+    [
+      undefined,
+      { tools: [{ name: "check_slop", inputSchema: { type: "object" } }], ...(paginated && { nextCursor: "more" }) },
+    ],
+    ["more", { tools: [{ name: "check_prose", inputSchema: { type: "object" } }] }],
+  ]);
+  const fixture = sessionFixture({ toolPages });
   try {
     const tool = await fixture.manager.getRegisteredTool(fixture.row);
     const connecting = fixture.requests.length;
-    expect((await tool?.tool())?.functionDeclarations?.map(({ name }) => name)).toEqual(["check_slop"]);
+    expect((await tool?.tool())?.functionDeclarations?.map(({ name }) => name)).toEqual(
+      paginated ? ["check_slop", "check_prose"] : ["check_slop"],
+    );
+    const tools = await fixture.manager.getGuildMCPTools(fixture.row.server_id);
+    expect((await tools[0]?.tool())?.functionDeclarations?.map(({ name }) => name)).toEqual(["check_slop"]);
     expect(fixture.requests).toHaveLength(connecting);
+    expect(fixture.requests.filter(({ method }) => method === "tools/list").map(({ cursor }) => cursor)).toEqual(
+      paginated ? [undefined, "more"] : [undefined],
+    );
+  } finally {
+    await fixture.restore();
+  }
+});
+
+it.each([
+  ["empty", false],
+  ["failed", true],
+] as const)("keeps built-in search available after %s MCP discovery", async (_, failed) => {
+  const toolPages = new Map<string | undefined, ListToolsResult>([
+    [
+      undefined,
+      failed ? { tools: [{ name: "web_search", inputSchema: { type: "object" } }], nextCursor: "more" } : { tools: [] },
+    ],
+  ]);
+  const fixture = sessionFixture({ toolPages });
+  fixture.row.server_type = "web_search";
+  try {
+    if (failed) fixture.failNext("tools/list", 500, 1);
+    const tool = await fixture.manager.getRegisteredTool(fixture.row);
+    const { manager, row, requests } = fixture;
+    const connecting = requests.length;
+    if (failed) expect(tool).toBeNull();
+    else expect((await tool?.tool())?.functionDeclarations).toEqual([]);
+    const routing = await manager.getGuildMCPRouting(row.server_id, "connected", "openrouter");
+    expect(routing.routes.size).toBe(0);
+    expect(routing.replaced.has("web_search")).toBe(false);
+    expect(requests).toHaveLength(connecting);
   } finally {
     await fixture.restore();
   }
@@ -462,7 +515,12 @@ describe("guild MCP lazy discovery snapshots", () => {
     const row = config(900, "snapshot-refresh-detached");
     const closeCalls: string[] = [];
     const client = {
-      listTools: async () => ({ tools: [{ name: "read_wiki" }, { name: "open_repo" }] }),
+      listTools: async () => ({
+        tools: [
+          { name: "read_wiki", inputSchema: { type: "object" } },
+          { name: "open_repo", inputSchema: { type: "object" } },
+        ],
+      }),
       close: async () => closeCalls.push("close"),
     };
     let rejectSnapshot!: (reason?: unknown) => void;
@@ -514,7 +572,10 @@ describe("guild MCP lazy discovery snapshots", () => {
 
     try {
       const turns = [manager.connectServer(row), manager.connectServer(row)];
-      handshake.resolve({ listTools: async () => ({ tools: [{ name: "read_wiki" }] }), close: async () => {} });
+      handshake.resolve({
+        listTools: async () => ({ tools: [{ name: "read_wiki", inputSchema: { type: "object" } }] }),
+        close: async () => {},
+      });
       const [first, second] = await Promise.all(turns);
       expect(first?.functionNames).toEqual(["read_wiki"]);
       expect(second).toBe(first);
@@ -530,7 +591,12 @@ describe("guild MCP lazy discovery snapshots", () => {
     const row = config(901, "snapshot-refresh-failure");
     const closeCalls: string[] = [];
     const client = {
-      listTools: async () => ({ tools: [{ name: "read_wiki" }, { name: "open_repo" }] }),
+      listTools: async () => ({
+        tools: [
+          { name: "read_wiki", inputSchema: { type: "object" } },
+          { name: "open_repo", inputSchema: { type: "object" } },
+        ],
+      }),
       close: async () => closeCalls.push("close"),
     };
     const decryptSpy = spyOn(toolRepository, "decryptMcpAuthToken").mockResolvedValue(null);

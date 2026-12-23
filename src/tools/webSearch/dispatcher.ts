@@ -104,6 +104,7 @@ export async function executeWebSearchWithFallback(
       const result = await engine.search(query, category, searchContext, count);
       if (result.endTurn) return result;
       if (context.abortSignal?.aborted) break;
+      if (result.failure?.code === "provider_request_denied") return result;
       if (result.success) {
         log.success(`web_search dispatch: engine "${engine.name}" succeeded`);
         return result;

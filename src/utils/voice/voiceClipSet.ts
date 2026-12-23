@@ -388,7 +388,7 @@ export class VoiceClipSet {
           });
           if (signal.aborted) break;
           if (!result.success) {
-            if (speech.target?.endpoint)
+            if (speech.target?.endpoint && !result.providerFailureReported)
               await reportProviderFailure({
                 summary: "Custom voice clip synthesis failed",
                 errorType: "VoiceClipSynthesisFailed",

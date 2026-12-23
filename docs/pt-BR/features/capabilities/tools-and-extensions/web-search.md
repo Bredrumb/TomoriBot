@@ -8,7 +8,7 @@ A TomoriBot tenta os mecanismos de pesquisa na ordem abaixo e usa o primeiro res
 
 | Ordem | Mecanismo | Disponibilidade e cobertura |
 |---|---|---|
-| 1 | Brave | Exige uma chave de API do Brave configurada em `/providers`. Suporta pesquisas de texto, imagem, vídeo e notícias. |
+| 1 | Brave | Usa a chave de API do Brave configurada em `/providers`. Se essa chave não estiver configurada, usa a chave do host do bot. Suporta pesquisas de texto, imagem, vídeo e notícias. |
 | 2 | SearXNG | Servidor opcional de hospedagem própria. Suporta essas categorias, além de artigos acadêmicos, código, arquivos e música. |
 | 3 | OpenRouter Search | Disponível em turnos do OpenRouter com credenciais salvas. Suporta texto, notícias, artigos acadêmicos e código. As pesquisas usam créditos do OpenRouter, mesmo com um modelo de chat gratuito. O OpenRouter faz essas pesquisas por meio da Exa, que guarda as consultas de acordo com [a própria política](https://exa.ai/privacy-policy). |
 

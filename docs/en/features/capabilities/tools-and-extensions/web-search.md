@@ -10,7 +10,7 @@ fails.
 
 | Order | Search engine | Availability and coverage |
 |---|---|---|
-| 1 | Brave | Requires a Brave API key, configured in `/providers`. Supports text, image, video, and news searches. |
+| 1 | Brave | Uses the Brave API key in `/providers` or, if absent, the bot host's key. Supports text, image, video, and news searches. |
 | 2 | SearXNG | Optional self-hosted server. Supports those categories plus papers, code, files, and music. |
 | 3 | OpenRouter Search | Available on OpenRouter turns with saved credentials. Supports text, news, papers, and code. Searches use OpenRouter credits, even with a free chat model. OpenRouter runs them through Exa, which keeps queries under [its own policy](https://exa.ai/privacy-policy). |
 

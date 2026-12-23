@@ -25,10 +25,9 @@ before handing the call to the tool loop. Adapters also remove overlapping text 
 guard is enabled, hold back text that could begin another speaker's turn. Guard state belongs to one
 stream and resets when a new stream starts.
 
-OpenRouter can send usage after its tool-call finish signal. Its adapter holds that signal until
-the trailing usage arrives or the stream ends, because the orchestrator returns control to
-the tool loop as soon as it receives a completed tool call. The call retains its reported cost and
-tokens; a response without usage still proceeds at the SSE end marker or when the body closes.
+OpenRouter can send usage after a tool call or content filter ends a response. The orchestrator
+stops reading on either signal, so the adapter holds it until usage arrives, the SSE end marker
+appears, or the body closes. This preserves the reported cost and token counts for both outcomes.
 
 OpenRouter rechecks video and YouTube capabilities when serializing context, including context
 reused by a fallback model. Unsupported video parts become a text notice. Direct video support

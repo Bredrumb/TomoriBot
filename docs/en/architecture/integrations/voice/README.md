@@ -803,8 +803,9 @@ independently of Discord delivery. The command and tool own delivery and `audio_
 custom and hosted paths. Command receipts and tool results report the final source and target label,
 including a switch to the server or to the persona's description.
 
-The dispatcher reports failed hosted and ElevenLabs attempts through `reportProviderFailure`, so a
-failed personal attempt and its server fallback each produce a record. Malformed responses, network
+The dispatcher reports failed hosted, ElevenLabs and `tts-clone` attempts through `reportProviderFailure`.
+Clip preparation skips a failure the dispatcher already reported. A failed personal attempt and
+its failed server fallback each produce a record. Malformed responses, network
 failures and unexpected HTTP 400 and 422 responses become `log.error` records. Content refusals,
 including those returned as HTTP 400, produce a `provider_failure` metric and a retained warning.
 Cancellation, timeouts, local input checks, authentication, quota, rate limits and hosted HTTP 500,

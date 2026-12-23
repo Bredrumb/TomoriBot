@@ -21,7 +21,7 @@ MCP Streamable HTTPまたはSSEに対応した、プロバイダーの直接HTTP
 
 `ウェブ検索` のMCPに接続できないとき、再サインインが必要なとき、検索中にエラーが起きたときは、設定済みの[検索エンジン](/features/capabilities/tools-and-extensions/web-search/)に切り替えて検索します。検索自体は成功し、結果が見つからなかっただけの場合は切り替えません。
 
-この切り替えによって、MCPに送るつもりだった検索クエリがBraveに送られることがあります。検索クエリの送り先を1つのプロバイダーに絞るためにMCPを選んだ場合は、`/providers` でBraveのキーを削除してください。
+MCPを選んでも、検索クエリの送信先が1つのプロバイダーに限定されるわけではありません。`/providers`でBraveのキーを削除しても、TomoriBotはホスト側のBraveキーや設定済みのSearXNGサーバーを使うことがあります。OpenRouterのターンでは、OpenRouter SearchでExaを通じて検索することもあります。
 
 `URL取得` のMCPには代わりになるものがないため、使えない間はページを開けません。
 

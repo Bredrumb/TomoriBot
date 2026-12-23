@@ -21,7 +21,7 @@ Phản hồi công cụ bị giới hạn ở mức 8 MiB, bao gồm toàn bộ 
 
 Nếu MCP loại `Tìm kiếm web` không kết nối được, cần đăng nhập lại hoặc gặp lỗi trong lúc tìm kiếm, bot sẽ chuyển sang các [công cụ tìm kiếm](/features/capabilities/tools-and-extensions/web-search/) đã được thiết lập. Nếu lượt tìm kiếm qua MCP thành công nhưng không có kết quả, bot không chuyển sang công cụ khác.
 
-Vì vậy, truy vấn dành cho MCP của bạn có thể được gửi tới Brave. Nếu bạn chọn MCP để truy vấn chỉ đi qua một nhà cung cấp, hãy xóa key Brave trong `/providers`.
+Khi bạn chọn MCP, truy vấn vẫn có thể được gửi tới nhà cung cấp khác. Kể cả khi bạn xóa key Brave trong `/providers`, bot vẫn có thể dùng key Brave do người vận hành bot thiết lập, máy chủ SearXNG đã cấu hình hoặc OpenRouter Search qua Exa trong các lượt dùng OpenRouter.
 
 MCP loại `Trình lấy URL` không có phương án dự phòng, nên bot không mở được trang web trong lúc MCP này ngừng hoạt động.
 

@@ -21,7 +21,7 @@ sidebar:
 
 如果`網頁搜尋`類型的MCP無法連線、需要重新登入，或在搜尋過程中失敗，她會改用已設定的[搜尋引擎](/features/capabilities/tools-and-extensions/web-search/)。如果搜尋正常完成，只是沒有找到結果，就以MCP的結果為準，不會改用其他引擎。
 
-這表示原本要交給MCP的查詢可能會送到Brave。如果你選用MCP是為了只把查詢交給一家供應商，請在`/providers`移除Brave金鑰。
+選用MCP後，查詢仍可能送到其他供應商。即使在`/providers`移除Brave金鑰，她仍可使用bot主機的Brave金鑰或已設定的SearXNG伺服器。在OpenRouter回合中，她也可使用透過Exa執行搜尋的OpenRouter Search。
 
 `URL 讀取`類型的MCP沒有備援，所以它無法使用時，她就不能開啟網頁。
 

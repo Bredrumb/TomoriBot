@@ -8,7 +8,7 @@ TomoriBot 依下列順序嘗試搜尋引擎，並使用第一個成功的結果�
 
 | 順序 | 搜尋引擎 | 可用性與涵蓋範圍 |
 |---|---|---|
-| 1 | Brave | 需要在 `/providers` 設定 Brave API 金鑰。支援文字、圖片、影片與新聞搜尋。 |
+| 1 | Brave | 使用`/providers`設定的Brave API金鑰。若未設定，就使用bot主機的金鑰。支援文字、圖片、影片與新聞搜尋。 |
 | 2 | SearXNG | 選用的自架伺服器。除了上述類別，也支援論文、程式碼、檔案與音樂。 |
 | 3 | OpenRouter Search | 使用已儲存憑證的OpenRouter回合可用。支援文字、新聞、論文與程式碼搜尋。即使聊天模型免費，搜尋仍會使用OpenRouter額度。OpenRouter會透過Exa執行這些搜尋，而Exa會依[自己的政策](https://exa.ai/privacy-policy)保留查詢內容。 |
 

@@ -28,8 +28,9 @@ If a `Web Search` MCP can't be reached, needs a new sign-in, or fails during a s
 [search engines](/features/capabilities/tools-and-extensions/web-search/) that are set up instead. A
 search that works but finds nothing stays with the MCP.
 
-This means a query meant for your MCP can go to Brave. If you chose the MCP to keep queries with one
-provider, remove the Brave key in `/providers`.
+Choosing an MCP doesn't keep queries with one provider. Even if you remove the Brave key in
+`/providers`, the bot can still use its host's Brave key, a configured SearXNG server, or
+OpenRouter Search through Exa on OpenRouter turns.
 
 A `URL Fetcher` MCP has no backup, so she can't open pages while it is down.
 

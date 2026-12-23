@@ -665,6 +665,30 @@ describe("guild MCP replacement availability without a bundled MCP manager", () 
       expect(nativeSearch).toHaveBeenCalledTimes(1);
     });
 
+    it.each(["text", "voice"] as const)("keeps the offered built-in search in %s after MCP connects", async (mode) => {
+      const streamContext = mode === "voice" ? callStream() : { disableYouTubeProcessing: false };
+      declarations.set("reader", ["web_search"]);
+      discovery.mockResolvedValue(null);
+      const offered = await getAvailableToolsWithMCP(BUILT_INS, "google", stateForContext(), streamContext);
+      expect(offered.builtInTools.map(({ name }) => name)).toContain("web_search");
+      expect(offered.mcpFunctionNames).not.toContain("web_search");
+
+      await connect(guildServer("reader", "web_search"));
+      discovery.mockImplementation(connect);
+      const run = (enabled = true) =>
+        ToolRegistry.executeTool("web_search", args, { ...context(enabled), streamContext });
+      expect(await run()).toMatchObject({ success: true, message: "built-in results" });
+      expect(await run(false)).toMatchObject({ success: false });
+      expect(effects).toEqual([]);
+      expect(nativeSearch).toHaveBeenCalledTimes(1);
+
+      const next = await getAvailableToolsWithMCP(BUILT_INS, "google", stateForContext(), streamContext);
+      expect(next.mcpFunctionNames).toContain("web_search");
+      expect((await run()).success).toBe(true);
+      expect(effects).toEqual(["reader"]);
+      expect(nativeSearch).toHaveBeenCalledTimes(1);
+    });
+
     describe("with a Brave key", () => {
       let brave: ReturnType<typeof spyOn<typeof braveService, "braveWebSearch">>;
       let send: ReturnType<typeof spyOn<typeof embedHelper, "sendStandardEmbed">>;
