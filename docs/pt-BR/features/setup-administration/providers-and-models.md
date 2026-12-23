@@ -224,7 +224,7 @@ fala do OpenRouter. Ao salvar, você seleciona o modelo para o modo escolhido.
 
 - Escolha `Clone de Voz` para modelos que aceitam uma gravação de referência. Use `Tags em Colchetes`
   para indicações como `[laughs]` ou `Colchetes + Pares de Tags` se o modelo também aceitar
-  `<whisper>só estas palavras</whisper>`. Use `Emoji` para indicações com emojis ou `Simples`
+  `<whisper>just these words</whisper>`. Use `Emoji` para indicações com emojis ou `Simples`
   para remover as indicações.
 - Escolha `Design de Voz` para modelos que recebem a descrição da voz, as instruções de entonação
   e o roteiro em um único prompt. Um modelo que espera uma voz predefinida pode ler a descrição
