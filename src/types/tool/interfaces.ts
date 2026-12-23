@@ -85,8 +85,9 @@ export interface SpokenTurn {
     canRecord: () => boolean;
   };
   minimal: boolean;
+  mcpTools?: boolean;
   toolNames: readonly string[];
-  onToolStart: (toolName: string, mode?: unknown) => (() => void) | undefined;
+  onToolStart: (toolName: string, mode?: unknown, mcpType?: string) => (() => void) | undefined;
   onModelAttempt?: (provider: string, model: string) => void;
   speakerTurns?: number;
   history: readonly SimplifiedMessageForContext[];
@@ -113,6 +114,7 @@ export interface SpokenTurn {
 export type SpokenToolTurn = Pick<
   SpokenTurn,
   | "minimal"
+  | "mcpTools"
   | "peerBotId"
   | "textSource"
   | "requestHangUp"

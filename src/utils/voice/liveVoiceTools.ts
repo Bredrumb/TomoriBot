@@ -65,7 +65,7 @@ export async function createLiveVoiceTools(
     : [];
   if (tools.some((tool) => tool.name === "fetch_url" || tool.name === "web_search")) {
     const replaced = await getGuildMcpManager()
-      .getGuildMCPRouting(persona.server_id, false, "google")
+      .getGuildMCPRouting(persona.server_id, "none", "google")
       .then(
         (routing) => routing.replaced,
         () => new Set(["url_fetcher", "web_search"]),

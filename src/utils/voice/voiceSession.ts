@@ -35,6 +35,7 @@ import { isDraining } from "@/utils/misc/shutdownState";
 import { isPersonaAllowedForTrigger } from "@/utils/persona/personaAccess";
 import { VoiceRoomDiagnostics, type VoiceJoinTiming } from "@/utils/voice/voiceDiagnostics";
 import { getVoiceRoomIssues, voiceRoomParticipantIds } from "@/utils/voice/voiceRoom";
+import { getGuildMcpManager } from "@/utils/mcp/guildMcpManager";
 import { log } from "@/utils/misc/logger";
 import type { StructuredContextItem } from "@/types/misc/context";
 import { PrivacyLevel, type ReminderRow } from "@/types/db/schema";
@@ -607,7 +608,14 @@ export async function openVoiceRoom(
   if (!activated && session.room === room) stopVoiceSession(session.guildId, session);
   const { clips } = options;
   const recordModel = room.diagnostics?.recordModel;
-  if (activated && clips) setImmediate(() => void session.clips.prepare(clips, room.minimal, recordModel));
+  if (activated && clips) {
+    setImmediate(() => void session.clips.prepare(clips, room.minimal, recordModel));
+    if (!room.minimal) {
+      void getGuildMcpManager()
+        .getGuildMCPRouting(clips.persona.server_id, "connected")
+        .catch(() => undefined);
+    }
+  }
   return activated;
 }
 

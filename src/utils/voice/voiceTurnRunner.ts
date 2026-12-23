@@ -2521,6 +2521,7 @@ async function processVoiceReply(
           reunionSpeakers: session.reunionSpeakers,
           peerBotId: room.peerBotId,
           minimal: room.minimal,
+          mcpTools: canUseTools,
           onModelAttempt: diagnostics && ((provider, model) => diagnostics.recordModel("text", provider, model)),
           continuing: turn.admittedServerText,
           unprompted: unprompted || undefined,
@@ -2587,10 +2588,10 @@ async function processVoiceReply(
             channelLookAudiences.push(allowsListeners);
           },
           recordChannelLook: diagnostics && ((outcome) => diagnostics.recordChannelLook(outcome)),
-          onToolStart: (toolName, mode) => {
+          onToolStart: (toolName, mode, mcpType) => {
             const toolStartedAt = performance.now();
             if (timing) timing.toolCalls = (timing.toolCalls ?? 0) + 1;
-            const cue = resolveVoiceWaitCue(toolName, mode);
+            const cue = resolveVoiceWaitCue(toolName, mode, mcpType);
             if (cue) {
               if (timing) timing.waitClipsSkipped = (timing.waitClipsSkipped ?? 0) + 1;
               const queueWait = () => {

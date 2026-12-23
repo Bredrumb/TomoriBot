@@ -26,6 +26,7 @@ import { resolveBlacklistedAuthorIds } from "@/utils/moderation/serverBlacklist"
 import { loadEmojiStickerCache } from "@/utils/cache/emojiStickerCache";
 import { buildForcedMentionsForUser } from "@/utils/discord/mentionHelper";
 import { normalizeMessageFetchLimit } from "@/utils/discord/messageFetchLimit";
+import { getGuildMcpManager } from "@/utils/mcp/guildMcpManager";
 import { log } from "@/utils/misc/logger";
 import {
   type DeliberateToolIntentMatch,
@@ -249,6 +250,7 @@ export async function buildChatTurnContext(turn: ChatTurn): Promise<ChatTurnCont
         intentText: deliberateToolIntentText,
         endTurnAfterTools: streamingContext.endTurnAfterTools,
         spoken: spokenTurn !== undefined,
+        mcpTools: spokenTurn?.mcpTools,
         isSpokenChannelName:
           channelLookGuild && channelLookSpeaker
             ? (name) => {
@@ -309,8 +311,16 @@ export async function buildChatTurnContext(turn: ChatTurn): Promise<ChatTurnCont
       }
     }
 
+    const mcpToolNames = spokenTurn?.mcpTools
+      ? await getGuildMcpManager()
+          .getGuildMCPRouting(turn.persona.server_id, "connected")
+          .then(
+            ({ routes }) => [...routes.keys()],
+            () => [],
+          )
+      : [];
     const allowedToolNames = spokenTurn
-      ? spokenTurn.toolNames.filter(
+      ? [...spokenTurn.toolNames, ...mcpToolNames].filter(
           (name) =>
             !deliberateToolModeActive ||
             deliberateToolAllowedNames.includes(name) ||
@@ -577,7 +587,7 @@ export async function buildChatTurnContext(turn: ChatTurn): Promise<ChatTurnCont
     const resolver = createToolPromptMacroResolverForState(
       promptPersona,
       streamingContext.deliberateToolAllowedNames,
-      streamingContext.imageToolState,
+      streamingContext,
     );
     const hint = ["hug", "kiss"].includes(incoming.conditioningInteraction.action)
       ? await resolver.expand(CONDITIONING_INTERACTION_RESPONSE_TEMPLATE)

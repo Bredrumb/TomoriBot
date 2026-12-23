@@ -16,9 +16,12 @@ import {
   getDeliberateToolIntentResult,
   matchesLocaleDeliberateToolPack,
   resolveDeliberateToolContextTurns,
+  resolveDeliberateToolScope,
 } from "@/utils/tools/deliberateToolMode";
+import { getGuildMcpManager } from "@/utils/mcp/guildMcpManager";
 
 import { createPersona } from "../../helpers/fixtures";
+import { enableGuildMcp } from "../../helpers/guildMcp";
 
 const ALL_PACK_KEYS = Object.values(DELIBERATE_TOOL_PACK_KEYS);
 
@@ -214,6 +217,30 @@ describe("deliberate tool mode", () => {
     const allowedNames = getDeliberateToolAllowedNames("can you search the web for current TypeScript news?");
 
     expect(allowedNames).toContain("web_search");
+  });
+
+  it("allows a connected search MCP's tools when someone in a call asks for a search", async () => {
+    using _mcp = enableGuildMcp("lookup_topics", "web_search");
+    await getGuildMcpManager().getGuildMCPRouting(1);
+    const allowed = async (intentText: string, mcpTools: boolean) =>
+      (
+        await resolveDeliberateToolScope({
+          persona: createPersona(),
+          messages: [],
+          simplifiedMessages: [],
+          trigger: undefined,
+          active: true,
+          isDMChannel: false,
+          isRpChannel: false,
+          intentText,
+          spoken: true,
+          mcpTools,
+        })
+      ).allowedToolNames;
+
+    expect(await allowed("Can you search for the match results?", true)).toContain("lookup_topics");
+    expect(await allowed("Can you search for the match results?", false)).not.toContain("lookup_topics");
+    expect(await allowed("How was your day?", true)).not.toContain("lookup_topics");
   });
 
   it("keeps web_search visible after applying the deliberate allowlist", () => {

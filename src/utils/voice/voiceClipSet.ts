@@ -2,8 +2,8 @@ import { z } from "zod";
 import type { TomoriState } from "@/types/db/schema";
 import type { SupportsStructuredOutput } from "@/types/provider/featureInterfaces";
 import type { WarmedVoiceTextRoute } from "@/utils/chat/generationTurn";
+import { getCachedEnabledGuildMcpConfigs } from "@/utils/cache/guildMcpConfigCache";
 import { log } from "@/utils/misc/logger";
-import { getGuildMcpManager } from "@/utils/mcp/guildMcpManager";
 import { reportProviderFailure } from "@/utils/provider/providerErrorMetrics";
 import {
   findProviderRequestDeniedError,
@@ -34,7 +34,6 @@ export const BACKCHANNEL_TIMING = {
   ja: { delayMs: 200, speechMs: 3_000, spacingMs: 5_000 },
 } as const;
 
-const WEB_WAIT_TOOL_FAMILIES = { web_search: "web_search", fetch_url: "url_fetcher" } as const;
 const WAIT_TOOL_PROMPTS = {
   web_search: "You're about to search the web for information.",
   fetch_url: "You're opening a specific page someone asked you to read.",
@@ -43,6 +42,7 @@ const WAIT_TOOL_PROMPTS = {
   manage_task: "Mention that you're setting the reminder. Leave confirmation until it is saved.",
 } as const;
 type WaitToolName = keyof typeof WAIT_TOOL_PROMPTS;
+type WaitCue = WaitToolName | "generic_wait";
 
 const ENGLISH_CLIP_TEXT = /^[a-z]+(?:[-'’][a-z]+)*(?: +[a-z]+(?:[-'’][a-z]+)*)*[.!?,…]?$/iu;
 const JAPANESE_CLIP_TEXT = /^[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}ー]+[。！？、…]?$/u;
@@ -134,7 +134,11 @@ function clipList(kind: ClipKind, language: ClipLanguage, toolName?: WaitToolNam
   });
 }
 
-export function buildVoiceClipResponseSchema(waitTools: readonly WaitToolName[], includeFarewell: boolean) {
+export function buildVoiceClipResponseSchema(
+  waitTools: readonly WaitToolName[],
+  includeFarewell: boolean,
+  includeGenericWait = waitTools.length > 0,
+) {
   const wait = z
     .object(
       Object.fromEntries(
@@ -165,7 +169,7 @@ export function buildVoiceClipResponseSchema(waitTools: readonly WaitToolName[],
         ? z.object({ en: clipList("farewell", "en"), ja: clipList("farewell", "ja") }).optional()
         : z.undefined().catch(undefined).optional(),
       wait,
-      generic_wait: waitTools.length
+      generic_wait: includeGenericWait
         ? z.object({ en: clipList("generic_wait", "en"), ja: clipList("generic_wait", "ja") }).optional()
         : z.undefined().catch(undefined).optional(),
     })
@@ -188,7 +192,7 @@ export function buildVoiceClipResponseSchema(waitTools: readonly WaitToolName[],
     });
 }
 
-function clipJsonSchema(waitTools: readonly WaitToolName[], includeFarewell: boolean) {
+function clipJsonSchema(waitTools: readonly WaitToolName[], includeFarewell: boolean, includeGenericWait: boolean) {
   const languages = (kind: ClipKind) => {
     const list = { type: "array", items: { type: "string" }, maxItems: CLIP_KINDS[kind].maxEntries };
     return { type: "object", properties: { en: list, ja: list }, required: ["en", "ja"], additionalProperties: false };
@@ -201,15 +205,21 @@ function clipJsonSchema(waitTools: readonly WaitToolName[], includeFarewell: boo
       aliases: { type: "array", items: { type: "string" }, maxItems: 6 },
       interruption: languages("interruption"),
       ...(includeFarewell && { farewell: languages("farewell") }),
+      ...(includeGenericWait && { generic_wait: languages("generic_wait") }),
     },
-    required: [...backchannel.required, "aliases", "interruption", ...(includeFarewell ? ["farewell"] : [])],
+    required: [
+      ...backchannel.required,
+      "aliases",
+      "interruption",
+      ...(includeFarewell ? ["farewell"] : []),
+      ...(includeGenericWait ? ["generic_wait"] : []),
+    ],
   };
   if (!waitTools.length) return schema;
   return {
     ...schema,
     properties: {
       ...schema.properties,
-      generic_wait: languages("generic_wait"),
       wait: {
         type: "object",
         properties: Object.fromEntries(waitTools.map((name) => [name, languages("wait")])),
@@ -217,7 +227,7 @@ function clipJsonSchema(waitTools: readonly WaitToolName[], includeFarewell: boo
         additionalProperties: false,
       },
     },
-    required: [...schema.required, "generic_wait", "wait"],
+    required: [...schema.required, "wait"],
   };
 }
 
@@ -228,36 +238,26 @@ export function encodeVoiceClip(kind: ClipKind, pcm: Int16Array): Buffer[] {
   return encodeVoicePcmToOpusFrames(pcm.subarray(audible.start * samplesPerFrame, audible.end * samplesPerFrame));
 }
 
-function isWebWaitTool(toolName: string): toolName is keyof typeof WEB_WAIT_TOOL_FAMILIES {
-  return Object.hasOwn(WEB_WAIT_TOOL_FAMILIES, toolName);
-}
-
-export function resolveVoiceWaitCue(toolName: string, mode: unknown): WaitToolName | undefined {
+export function resolveVoiceWaitCue(toolName: string, mode: unknown, mcpType?: string): WaitCue | undefined {
+  if (mcpType === "web_search") return "web_search";
+  if (mcpType === "url_fetcher") return "fetch_url";
+  if (mcpType) return "generic_wait";
   if (toolName === "interact_with_channel") {
     if (mode === undefined || mode === "read") return "channel_read";
     if (mode === "send") return "channel_send";
   }
-  if (toolName === "manage_task" || isWebWaitTool(toolName)) return toolName;
+  if (toolName === "manage_task" || toolName === "web_search" || toolName === "fetch_url") return toolName;
 }
 
-async function resolveWaitTools(
-  persona: TomoriState,
-  { hasTools, provider }: WarmedVoiceTextRoute,
-): Promise<WaitToolName[]> {
-  if (!hasTools) return [];
-  const tools: WaitToolName[] = persona.config.cross_channel_messaging_enabled ? ["channel_read", "channel_send"] : [];
-  if (persona.config.task_management_enabled) tools.push("manage_task");
-  if (persona.config.web_search_enabled) {
-    const routing = await getGuildMcpManager()
-      .getGuildMCPRouting(persona.server_id, false, provider.getInfo().name)
-      .catch(() => null);
-    if (routing) {
-      for (const [tool, family] of Object.entries(WEB_WAIT_TOOL_FAMILIES)) {
-        if (isWebWaitTool(tool) && !routing.replaced.has(family)) tools.push(tool);
-      }
-    }
-  }
+function resolveWaitTools({ config }: TomoriState): WaitToolName[] {
+  const tools: WaitToolName[] = config.cross_channel_messaging_enabled ? ["channel_read", "channel_send"] : [];
+  if (config.task_management_enabled) tools.push("manage_task");
+  if (config.web_search_enabled) tools.push("web_search", "fetch_url");
   return tools;
+}
+
+async function hasCallableMcp(serverId: number): Promise<boolean> {
+  return (await getCachedEnabledGuildMcpConfigs(serverId)).some(({ server_type }) => server_type !== "prose_linter");
 }
 
 export class VoiceClipSet {
@@ -281,12 +281,14 @@ export class VoiceClipSet {
     let answered = false;
     try {
       if (signal.aborted) return [];
-      const waitTools = minimal ? [] : await resolveWaitTools(persona, text);
-      const includeFarewell = !minimal && text.hasTools;
+      const canUseTools = !minimal && text.hasTools;
+      const waitTools = canUseTools ? resolveWaitTools(persona) : [];
+      const includeGenericWait = waitTools.length > 0 || (canUseTools && (await hasCallableMcp(persona.server_id)));
       if (signal.aborted) return [];
       const kinds: ClipKind[] = ["backchannel", "interruption"];
-      if (includeFarewell) kinds.push("farewell");
-      if (waitTools.length) kinds.push("generic_wait", "wait");
+      if (canUseTools) kinds.push("farewell");
+      if (includeGenericWait) kinds.push("generic_wait");
+      if (waitTools.length) kinds.push("wait");
       const systemPrompt =
         "For aliases, list up to six likely English and Japanese transcriptions of your own name, including homophones, katakana and kanji variants. Omit titles, common words and unrelated names.\n" +
         kinds
@@ -322,7 +324,7 @@ export class VoiceClipSet {
               userPrompt,
               maxOutputTokens:
                 CONVERSATION_CLIP_OUTPUT_TOKENS +
-                (waitTools.length + Number(waitTools.length > 0) + Number(includeFarewell)) *
+                (waitTools.length + Number(includeGenericWait) + Number(canUseTools)) *
                   CLIP_OUTPUT_TOKENS_PER_EXTRA_SLOT,
               thinkingLevel: "none",
               schemaName: "voice_clips",
@@ -333,8 +335,8 @@ export class VoiceClipSet {
                 reportProviderUsage(usageContext, { modelCodename: model, ...usage, costUsd: usage.costUsd });
               },
             },
-            clipJsonSchema(waitTools, includeFarewell),
-            buildVoiceClipResponseSchema(waitTools, includeFarewell),
+            clipJsonSchema(waitTools, canUseTools, includeGenericWait),
+            buildVoiceClipResponseSchema(waitTools, canUseTools, includeGenericWait),
           ),
         activity,
       );
@@ -445,7 +447,7 @@ export class VoiceClipSet {
     return clip?.frames;
   }
 
-  nextWait(cue: WaitToolName, language: ClipLanguage) {
+  nextWait(cue: WaitCue, language: ClipLanguage) {
     const clips = [
       ...(this.clips.get(cue)?.get(language) ?? []),
       ...(this.clips.get("generic_wait")?.get(language) ?? []),

@@ -358,7 +358,8 @@ reactions to repeated interruptions per language. The persona's traits and sampl
 the wording and whether they stay silent. In Default mode the same request asks for one farewell
 per language when the model supports tools. For enabled web search, page reading, Discord channel
 reading and posting, and reminder creation, it asks for up to two wait lines per action and up to
-three generic wait lines shared across those actions.
+three generic wait lines shared across those actions. MCP calls use the generic lines, except that a
+`Web Search` or `URL Fetcher` MCP uses the lines of the built-in tool it replaces.
 The request runs in the background and follows the warm-up's text quota rules. The selected
 speech route synthesizes the clips. After trimming silence, the call keeps listening sounds up to
 400 ms and spoken lines up to 1,500 ms. Moves keep the cache. Leaving clears it.
@@ -445,6 +446,9 @@ uses the configured speaker-turn window (six by default) and retains the persona
 Default and Minimal replies skip attachment and expression rosters, sample dialogues, and semantic memory recall.
 Neither warm-up nor spoken replies load reward or punishment conditioning. Voice
 turns offer the built-in web search and URL fetch tools when the server and model allow them.
+Default turns that get tools also offer the server's MCPs, but only the ones already
+[connected](/architecture/subsystems/tool-system/#guild-mcp-integrations), because the call would stay
+silent while one connects.
 If an interruption cuts off the answer, the persona can still use the [lookup excerpt](/architecture/pipelines/tool-loop/#iteration-state)
 for five more triggers in that room. Each contributing speaker must still be eligible to appear
 in the conversation. Turns handed off from a text message and lookups made after a channel read

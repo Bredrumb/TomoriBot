@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, spyOn } from "bun:test";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, mock, spyOn } from "bun:test";
 import { getAvailableToolsWithMCP, type ToolStateForContext } from "@/tools/availability";
 import type { GuildMcpServerRow } from "@/types/db/schema";
 import { ManageLongTermMemoryTool } from "@/tools/functionCalls/manageLongTermMemoryTool";
@@ -9,7 +9,7 @@ import type { CallableTool } from "@google/genai";
 import * as braveService from "@/tools/restAPIs/brave/braveSearchService";
 import { ToolRegistry } from "@/tools/toolRegistry";
 import { WebSearchTool } from "@/tools/webSearch/webSearchTool";
-import type { ToolContext, Tool } from "@/types/tool/interfaces";
+import type { StreamingContext, ToolContext, Tool } from "@/types/tool/interfaces";
 import * as guildMcpConfigCache from "@/utils/cache/guildMcpConfigCache";
 import * as dbClient from "@/utils/db/client";
 import * as embedHelper from "@/utils/discord/embedHelper";
@@ -22,6 +22,8 @@ import { createPersona, createSpokenTurn } from "../../helpers/fixtures";
 import { stubLogMembers } from "../../helpers/mockSurface";
 import { createToolPromptMacroResolver } from "@/utils/tools/toolPromptMacros";
 import { applyDeliberateToolAllowlist } from "@/utils/tools/deliberateToolMode";
+import { applyAssistantPrefill } from "@/utils/chat/assistantPrefill";
+import { resolveMediaForModel } from "@/utils/text/context/mediaResolver";
 import { initializeLocalizer } from "@/utils/text/localizer";
 import { localizedCopy } from "../../helpers/localeCases";
 
@@ -73,6 +75,7 @@ describe("guild MCP replacement availability without a bundled MCP manager", () 
   const declarations = new Map<string, string[]>();
   const schemas = new Map<string, Record<string, unknown>>();
   const calledArguments: Array<Record<string, unknown>> = [];
+  const calledTimeouts: number[] = [];
   let remoteResult: unknown;
   let onRemoteCall: (() => void) | undefined;
   const connectForReal = guild.getRegisteredTool.bind(guild);
@@ -95,9 +98,14 @@ describe("guild MCP replacement availability without a bundled MCP manager", () 
       serverId: config.server_id,
       name: config.name,
       client: {
-        callTool: async (call: { arguments: Record<string, unknown> }) => {
+        callTool: async (
+          call: { arguments: Record<string, unknown> },
+          _schema: unknown,
+          { timeout }: { timeout: number },
+        ) => {
           effects.push(config.name);
           calledArguments.push(call.arguments);
+          calledTimeouts.push(timeout);
           onRemoteCall?.();
           if (remoteResult instanceof Error) throw remoteResult;
           return remoteResult;
@@ -128,6 +136,7 @@ describe("guild MCP replacement availability without a bundled MCP manager", () 
     remoteResult = { content: [{ type: "text", text: "fixture" }] };
     schemas.clear();
     calledArguments.length = 0;
+    calledTimeouts.length = 0;
     effects.length = 0;
     pool.clear();
     ToolRegistry.clearRegistry();
@@ -448,6 +457,99 @@ describe("guild MCP replacement availability without a bundled MCP manager", () 
     expect((await ToolRegistry.executeTool("fetch_url", {}, context())).success).toBe(false);
   });
 
+  function callStream(): StreamingContext {
+    return { disableYouTubeProcessing: false, spokenTurn: createSpokenTurn({ mcpTools: true }) };
+  }
+
+  describe("in a voice call", () => {
+    const offered = async () =>
+      (await getAvailableToolsWithMCP(BUILT_INS, "google", stateForContext(), callStream())).mcpFunctionNames;
+    const run = (streamContext?: ToolContext["streamContext"], onStart?: (mcpType?: string) => void) =>
+      ToolRegistry.executeTool("lookup_notes", {}, { ...context(), streamContext }, onStart);
+
+    beforeEach(() => {
+      declarations.set("notes", ["lookup_notes"]);
+      enabledConfigs.mockResolvedValue({ status: "fresh", configs: [guildServer("notes", null)] });
+    });
+
+    it("answers without an MCP that is still connecting, then offers it on the next turn", async () => {
+      const handshake = Promise.withResolvers<void>();
+      discovery.mockImplementation(async (config) => {
+        await handshake.promise;
+        return connect(config);
+      });
+      expect(await offered()).toEqual([]);
+      expect(discovery).toHaveBeenCalledTimes(1);
+      expect((await run(callStream())).success).toBe(false);
+      expect(await guild.getGuildMCPTools(1)).toEqual([]);
+
+      handshake.resolve();
+      await Bun.sleep(0);
+      expect(await offered()).toEqual(["lookup_notes"]);
+      expect((await run(callStream())).success).toBe(true);
+    });
+
+    it("names tools in prompt text without waiting for an MCP to connect", async () => {
+      discovery.mockReturnValue(new Promise(() => {}));
+      const tomoriState = createPersona();
+      const streamContext = callStream();
+      await applyAssistantPrefill({
+        contextItems: [],
+        prefill: { text: "Let me use {web_search_tool}.", source: "manual" },
+        tomoriState,
+        streamContext,
+      });
+      expect(discovery).toHaveBeenCalledTimes(1);
+      await resolveMediaForModel(
+        [{ role: "user", parts: [{ type: "text", text: "Look!" }], linkedStickerNames: ["wave"] }],
+        tomoriState,
+        undefined,
+        streamContext,
+      );
+      expect(discovery).toHaveBeenCalledTimes(2);
+    });
+
+    it("keeps an MCP from idling out while turns can use it", async () => {
+      await connect(guildServer("notes", null));
+      await offered();
+      expect(pool.get("1:notes")?.lastUsedAt).toBeGreaterThan(0);
+    });
+
+    it("allows 10 seconds for an MCP call, less than in text chat", async () => {
+      await run();
+      await run(callStream());
+      expect(calledTimeouts[1]).toBe(10_000);
+      expect(calledTimeouts[0]).toBeGreaterThan(10_000);
+    });
+
+    it.each([
+      ["Web Search", "web_search", "web_search"],
+      ["URL Fetcher", "url_fetcher", "url_fetcher"],
+      ["General Purpose", null, "general"],
+    ])("announces a %s MCP call before it runs", async (_, serverType, announced) => {
+      enabledConfigs.mockResolvedValue({ status: "fresh", configs: [guildServer("notes", serverType)] });
+      await connect(guildServer("notes", serverType));
+      await run(callStream(), (mcpType) => effects.push(`start ${mcpType}`));
+      expect(effects).toEqual([`start ${announced}`, "notes"]);
+    });
+
+    it("fails at once when the MCP drops as its call starts", async () => {
+      await connect(guildServer("notes", null));
+      const dropped = () => {
+        pool.clear();
+        discovery.mockReturnValue(new Promise(() => {}));
+      };
+      expect((await run(callStream(), dropped)).success).toBe(false);
+      expect(effects).toEqual([]);
+    });
+
+    it("still owes an answer after a call to an MCP that has dropped", async () => {
+      expect(await ToolRegistry.requiresFollowUp("lookup_notes", 1, "connected")).toBe(true);
+      expect(await ToolRegistry.requiresFollowUp("manage_message", 1, "connected")).toBe(false);
+      expect(discovery).not.toHaveBeenCalled();
+    });
+  });
+
   describe("built-in search behind a search MCP", () => {
     const args = { query: "jasmine tea", limit: 3 };
     const failure = { content: [{ type: "text", text: "E_FIXTURE" }], isError: true };
@@ -515,6 +617,17 @@ describe("guild MCP replacement availability without a bundled MCP manager", () 
       const result = await ToolRegistry.executeTool("lookup_topics", callArgs, context());
       expect(result).toMatchObject({ success: false, error: "E_FIXTURE" });
       expect(nativeSearch).not.toHaveBeenCalled();
+    });
+
+    it("takes over in a voice call under the wait line that is already playing", async () => {
+      await connect(guildServer("reader", "web_search"));
+      remoteResult = failure;
+      const onStart = mock((_mcpType?: string) => {});
+      const current = { ...context(), streamContext: callStream() };
+      expect((await ToolRegistry.executeTool("lookup_topics", args, current, onStart)).message).toBe(
+        "built-in results",
+      );
+      expect(onStart.mock.calls).toEqual([["web_search"]]);
     });
 
     it("accepts an empty answer from a working MCP", async () => {

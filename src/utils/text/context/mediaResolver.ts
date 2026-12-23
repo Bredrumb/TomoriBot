@@ -1,5 +1,6 @@
 import type { TomoriState } from "@/types/db/schema";
 import type { ContextPart, MediaDescriptor, StructuredContextItem } from "@/types/misc/context";
+import type { StreamingContext } from "@/types/tool/interfaces";
 import { getOpenRouterCapabilities, isOpenRouterCapabilityCacheReady } from "@/utils/cache/openrouterCapabilityCache";
 import { log } from "@/utils/misc/logger";
 import { createToolPromptMacroResolverForState } from "@/utils/tools/toolPromptMacros";
@@ -17,8 +18,9 @@ export async function resolveMediaForModel(
   contextItems: StructuredContextItem[],
   tomoriState: TomoriState,
   deliberateToolAllowedNames?: readonly string[],
+  streamContext?: StreamingContext,
 ): Promise<StructuredContextItem[]> {
-  const tools = createToolPromptMacroResolverForState(tomoriState, deliberateToolAllowedNames);
+  const tools = createToolPromptMacroResolverForState(tomoriState, deliberateToolAllowedNames, streamContext);
   const capabilities = resolveEffectiveMediaCapabilities(tomoriState);
   const resolvedItems: StructuredContextItem[] = [];
   let stickerReminder: string | undefined;

@@ -33,6 +33,17 @@ provider, remove the Brave key in `/providers`.
 
 A `URL Fetcher` MCP has no backup, so she can't open pages while it is down.
 
+### MCPs in voice calls
+<!-- anchor: mcps-in-voice-calls -->
+
+In a [voice call](/features/capabilities/voice-chat/talking-in-a-call/) in `Default` mode, she can use the
+same MCPs as in text chat. `Minimal` and `Live` calls don't use MCPs.
+
+Everyone in the call hears what she reads out, so check who is listening before you ask for private data.
+
+To keep the call moving, she skips an MCP that isn't connected yet and stops waiting for one after 10 seconds.
+A skipped MCP is usually ready by her next answer.
+
 ### Adding an MCP that needs sign-in
 
 Some services, such as Linear and Notion, ask you to sign in to your account instead of giving you

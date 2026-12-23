@@ -4,7 +4,7 @@ import { buildFailedToolResponse } from "@/utils/tools/toolResult";
 import { SCENE_METADATA_SEPARATOR } from "@/utils/chat/sceneTurn";
 import { buildChatPersonaPostContext } from "@/utils/chat/responseEmitter";
 import { expandDeliberateToolAllowedNames, isToolAllowedByDeliberateMode } from "@/utils/tools/deliberateToolMode";
-import { getGuildMcpManager } from "@/utils/mcp/guildMcpManager";
+import { getGuildMcpManager, guildMcpRouteMode } from "@/utils/mcp/guildMcpManager";
 import {
   MAX_RESPONSE_REVISIONS,
   reviewResponseCandidate,
@@ -883,13 +883,15 @@ async function executeToolCall(
   const families: Record<string, string> = {};
   const requestedNames = params.context.streamingContext.deliberateToolAllowedNames;
   if (
-    !spokenTurn &&
-    params.context.deliberateToolModeActive &&
+    (spokenTurn ? spokenTurn.mcpTools : params.context.deliberateToolModeActive) &&
     requestedNames?.some((name) => name === "fetch_url" || name === "web_search") &&
     params.tomoriState.server_id
   ) {
     try {
-      const { routes } = await getGuildMcpManager().getGuildMCPRouting(params.tomoriState.server_id);
+      const { routes } = await getGuildMcpManager().getGuildMCPRouting(
+        params.tomoriState.server_id,
+        guildMcpRouteMode(spokenTurn),
+      );
       for (const [name, route] of routes) families[name] = route.config.server_type ?? "general";
     } catch {
       // Execution refuses unreadable registrations; an unavailable service grants no extra intent.
@@ -1084,8 +1086,8 @@ async function executeToolCall(
         setChannelActiveToolName(params.context.channel.id, functionName);
         let finishTool: (() => void) | undefined;
         const execution = spokenTurn
-          ? ToolRegistry.executeTool(functionName, executionArgs, toolContext, () => {
-              finishTool = spokenTurn.onToolStart(functionName, executionArgs.mode);
+          ? ToolRegistry.executeTool(functionName, executionArgs, toolContext, (mcpType) => {
+              finishTool = spokenTurn.onToolStart(functionName, executionArgs.mode, mcpType);
             })
           : ToolRegistry.executeTool(functionName, executionArgs, toolContext);
         return Promise.race([
@@ -1414,8 +1416,8 @@ async function isSettledAfterTool(
   if (!lastToolName) return false;
   const data = emptyResult.data as { finishReason?: unknown; emptyResponseReason?: unknown } | undefined;
   if (data?.finishReason === "length" || data?.emptyResponseReason) return false;
-  const serverId = params.context.streamingContext.spokenTurn ? undefined : params.tomoriState.server_id;
-  return !(await ToolRegistry.requiresFollowUp(lastToolName, serverId));
+  const mode = guildMcpRouteMode(params.context.streamingContext.spokenTurn);
+  return !(await ToolRegistry.requiresFollowUp(lastToolName, params.tomoriState.server_id, mode));
 }
 
 function shouldAbortToolCallForStopRequest(channelId: string): boolean {

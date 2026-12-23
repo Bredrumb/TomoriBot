@@ -11,7 +11,7 @@ import type {
 } from "@/types/tool/interfaces";
 import { assembleToolsForContext, createToolVariant } from "@/tools/assembly";
 import { configRepository } from "@/utils/db/repositories/ConfigRepository";
-import { getGuildMcpManager } from "@/utils/mcp/guildMcpManager";
+import { getGuildMcpManager, guildMcpRouteMode } from "@/utils/mcp/guildMcpManager";
 import { log } from "@/utils/misc/logger";
 import { resolveSpeechTargets, speechTargetSource } from "@/utils/provider/speechEndpointResolver";
 import { getCachedTomoriState } from "@/utils/cache/tomoriStateCache";
@@ -234,7 +234,7 @@ export async function getAvailableToolsWithMCP(
     if (serverIdNum) {
       const routing = await getGuildMcpManager().getGuildMCPRouting(
         serverIdNum,
-        !streamingContext?.spokenTurn,
+        guildMcpRouteMode(streamingContext?.spokenTurn),
         provider,
       );
       for (const [name, route] of routing.routes) {

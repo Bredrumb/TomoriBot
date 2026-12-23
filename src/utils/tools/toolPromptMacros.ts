@@ -380,17 +380,18 @@ function pickFirstAvailable(availableToolNames: Set<string>, preferredToolNames:
 export function createToolPromptMacroResolverForState(
   tomoriState: TomoriState,
   deliberateToolAllowedNames?: readonly string[],
-  imageToolState?: StreamingContext["imageToolState"],
+  streamContext?: StreamingContext,
 ): ToolPromptMacroResolver {
   return createToolPromptMacroResolver({
     provider: tomoriState.llm.llm_provider,
     deliberateToolAllowedNames,
+    streamContext,
     capabilities: resolvePromptCapabilityValues(tomoriState.config, tomoriState.llm.has_tools),
     stateForContext:
       tomoriState.server_id && tomoriState.llm
         ? {
             server_id: tomoriState.server_id.toString(),
-            imageToolState,
+            imageToolState: streamContext?.imageToolState,
             activePersonaHasElevenlabsVoice: false,
             llm: tomoriState.llm,
             video_model_id: tomoriState.config.video_model_id,

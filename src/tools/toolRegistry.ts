@@ -7,7 +7,7 @@ import type {
   ToolRegistryInterface,
   ToolExecutionEvent,
 } from "../types/tool/interfaces";
-import { getGuildMcpManager } from "../utils/mcp/guildMcpManager";
+import { getGuildMcpManager, guildMcpRouteMode, type GuildMcpRouteMode } from "../utils/mcp/guildMcpManager";
 import { MessageIdMap } from "@/utils/text/messageIdMap";
 import { redactToolParametersForStorage } from "@/utils/tools/toolParameterRedaction";
 import {
@@ -151,17 +151,23 @@ class ToolRegistryImpl implements ToolRegistryInterface {
   }
 
   // Guild MCP tools always require follow-up generation because the model must present the remote tool's result.
-  async requiresFollowUp(functionName: string, serverId?: number): Promise<boolean> {
+  async requiresFollowUp(
+    functionName: string,
+    serverId?: number,
+    mode: GuildMcpRouteMode = "connect",
+  ): Promise<boolean> {
     const resolvedFunctionName = resolveBuiltInToolAlias(functionName);
+    const tool = this.getTool(resolvedFunctionName);
+    // An MCP can drop during its own call, and a voice turn cannot wait for it to reconnect and prove the name.
+    if (mode === "connected") return tool ? (tool.requiresFollowUp ?? false) : true;
 
-    if (serverId) {
+    if (serverId && mode === "connect") {
       try {
         const isGuildMcp = (await getGuildMcpManager().getGuildMCPRouting(serverId)).routes.has(resolvedFunctionName);
         if (isGuildMcp) return true;
       } catch {}
     }
 
-    const tool = this.getTool(resolvedFunctionName);
     return tool?.requiresFollowUp ?? false;
   }
 
@@ -169,7 +175,7 @@ class ToolRegistryImpl implements ToolRegistryInterface {
     toolName: string,
     args: Record<string, unknown>,
     context: ToolContext,
-    onStart?: () => void,
+    onStart?: (mcpType?: string) => void,
   ): Promise<ToolResult> {
     const startTime = Date.now();
     const resolvedToolName = resolveBuiltInToolAlias(toolName);
@@ -191,7 +197,7 @@ class ToolRegistryImpl implements ToolRegistryInterface {
         const guildMcpManager = getGuildMcpManager();
         const routing = await guildMcpManager.getGuildMCPRouting(
           serverId,
-          !context.streamContext?.spokenTurn,
+          guildMcpRouteMode(context.streamContext?.spokenTurn),
           context.provider,
         );
         const current = await refreshToolExecutionContext(context);
@@ -219,6 +225,7 @@ class ToolRegistryImpl implements ToolRegistryInterface {
         if (isGuildMcp) {
           log.info(`Executing guild MCP function: ${resolvedToolName} for server ${serverId}`);
           context = { ...context, progressNoticeState: { attempted: false } };
+          onStart?.(route?.config.server_type ?? "general");
           const result = await guildMcpManager.executeGuildMCPFunction(
             serverId,
             resolvedToolName,
@@ -255,7 +262,7 @@ class ToolRegistryImpl implements ToolRegistryInterface {
           ) {
             return result;
           }
-          const { replaced } = await guildMcpManager.getGuildMCPRouting(serverId, false, context.provider);
+          const { replaced } = await guildMcpManager.getGuildMCPRouting(serverId, "none", context.provider);
           const latest = await refreshToolExecutionContext(context);
           if (!latest || replaced.has("web_search")) return result;
           return await this.executeBuiltInTool("web_search", { query }, latest, Date.now());
@@ -471,8 +478,12 @@ export async function executeTool(
   return ToolRegistry.executeTool(toolName, args, context);
 }
 
-export async function requiresFollowUp(functionName: string, serverId?: number): Promise<boolean> {
-  return ToolRegistry.requiresFollowUp(functionName, serverId);
+export async function requiresFollowUp(
+  functionName: string,
+  serverId?: number,
+  mode?: GuildMcpRouteMode,
+): Promise<boolean> {
+  return ToolRegistry.requiresFollowUp(functionName, serverId, mode);
 }
 
 export async function getAvailableToolsWithMCP(

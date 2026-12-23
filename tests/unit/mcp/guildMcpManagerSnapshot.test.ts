@@ -308,7 +308,7 @@ function sessionFixture(withSession = true, invalidOutput = false) {
   const requests: Array<{ method: string; session: string | null }> = [];
   const expiredSessions = new Set<string>();
   let initializes = 0;
-  let failure: { method: string; status: number } | undefined;
+  let failure: { method: string; status: number; skip: number } | undefined;
   const fetchSpy = stubGlobalFetch((_input, init) => {
     if ((init?.method ?? "GET") !== "POST") return new Response(null, { status: 405 });
     const rpc = JSON.parse(String(init?.body)) as { id?: number; method: string };
@@ -316,7 +316,7 @@ function sessionFixture(withSession = true, invalidOutput = false) {
     requests.push({ method: rpc.method, session });
     if (rpc.id === undefined) return new Response(null, { status: 202 });
     if (session && expiredSessions.has(session)) return Response.json({ error: "fixture rejection" }, { status: 404 });
-    if (failure?.method === rpc.method) {
+    if (failure?.method === rpc.method && failure.skip-- === 0) {
       const { status } = failure;
       failure = undefined;
       if (status === 404 && session) expiredSessions.add(session);
@@ -358,8 +358,8 @@ function sessionFixture(withSession = true, invalidOutput = false) {
     manager,
     row,
     requests,
-    failNext(method: string, status: number) {
-      failure = { method, status };
+    failNext(method: string, status: number, skip = 0) {
+      failure = { method, status, skip };
     },
     async restore() {
       await manager.disconnectGuildServer(row.server_id, row.name);
@@ -420,6 +420,8 @@ describe("guild MCP session recovery", () => {
     const fixture = sessionFixture();
     const { manager, row, requests } = fixture;
     try {
+      // A schema read that works while connecting is kept, so only a failed one is repeated later.
+      if (method === "tools/list") fixture.failNext(method, 500, 1);
       const tool = await manager.getRegisteredTool(row);
       if (!tool) throw new Error("Expected a live MCP registration");
       fixture.failNext(method, 404);
@@ -440,6 +442,18 @@ describe("guild MCP session recovery", () => {
       await fixture.restore();
     }
   });
+});
+
+it("reads an MCP's tool schemas while connecting, so no turn waits for them", async () => {
+  const fixture = sessionFixture();
+  try {
+    const tool = await fixture.manager.getRegisteredTool(fixture.row);
+    const connecting = fixture.requests.length;
+    expect((await tool?.tool())?.functionDeclarations?.map(({ name }) => name)).toEqual(["check_slop"]);
+    expect(fixture.requests).toHaveLength(connecting);
+  } finally {
+    await fixture.restore();
+  }
 });
 
 describe("guild MCP lazy discovery snapshots", () => {

@@ -1,4 +1,4 @@
-import { getGuildMcpManager } from "@/utils/mcp/guildMcpManager";
+import { getGuildMcpManager, guildMcpRouteMode } from "@/utils/mcp/guildMcpManager";
 import { isManagedWebhookMessage } from "@/utils/chat/webhookIdentity";
 import type { TomoriState } from "@/types/db/schema";
 import { StickerTool } from "@/tools/functionCalls/stickerTool";
@@ -1006,6 +1006,7 @@ export async function resolveDeliberateToolScope(args: {
   isUserImpersonation?: boolean;
   intentText?: string;
   spoken?: boolean;
+  mcpTools?: boolean;
   isSpokenChannelName?: (name: string) => boolean;
   endTurnAfterTools?: string[];
 }): Promise<DeliberateToolIntentResult> {
@@ -1018,11 +1019,14 @@ export async function resolveDeliberateToolScope(args: {
   );
   const allowedToolNames = [...intent.allowedToolNames, ...attachment.allowedToolNames];
   const matches = [...intent.matches, ...attachment.matches];
-  if (!args.spoken && (allowedToolNames.includes("fetch_url") || allowedToolNames.includes("web_search"))) {
+  if (allowedToolNames.includes("fetch_url") || allowedToolNames.includes("web_search")) {
     const serverId = Number(persona.server_id);
     if (Number.isFinite(serverId)) {
       try {
-        const { routes } = await getGuildMcpManager().getGuildMCPRouting(serverId);
+        const { routes } = await getGuildMcpManager().getGuildMCPRouting(
+          serverId,
+          guildMcpRouteMode(args.spoken ? { mcpTools: args.mcpTools } : undefined),
+        );
         const families = Object.fromEntries(
           [...routes].map(([name, route]) => [name, route.config.server_type ?? "general"]),
         );
