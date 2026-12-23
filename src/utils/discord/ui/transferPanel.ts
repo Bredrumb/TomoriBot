@@ -15,6 +15,7 @@ import { buildNoticeContainer, validateAndFallbackPanelPayload } from "@/utils/d
 import { safeSelectOptionText } from "@/utils/discord/ui/modals";
 import { buildPaginationRow, buildPanelContainer, withLinePrefix } from "@/utils/discord/ui/panel";
 import { neutralizeFenceRuns, truncateDiscordText } from "@/utils/text/discordTextLimits";
+import { fitLists } from "@/utils/metrics/status/listPageFitter";
 import { localizer } from "@/utils/text/localizer";
 import type { RawDiscordComponent } from "@/types/discord/rawApiTypes";
 import type { ComponentsV2MessagePayload } from "@/utils/discord/ui/componentsV2Limits";
@@ -348,6 +349,12 @@ function validateMemoryPage(page: number, pageCount: number, axis: string): void
   }
 }
 
+const MEMORY_LIST_BUDGET = 1500;
+
+function memoryList(locale: string, rows: string[]): string {
+  return fitLists([rows.map((row) => `• ${row}`)], MEMORY_LIST_BUDGET, locale, "> ")[0];
+}
+
 function memorySummaryLine(
   locale: string,
   bucket: MemoryBucket,
@@ -513,9 +520,9 @@ export function buildMemoryMappingPayload(input: {
 
   const selectedBucket = input.buckets[input.selectedBucketIndex];
   if (!selectedBucket) throw new Error("Cannot build a memory mapping payload without a selected bucket");
-  const mappingRows = input.buckets
-    .map((bucket) => `• ${memorySummaryLine(input.locale, bucket, input.destinations, input.mapping)}`)
-    .join("\n");
+  const mappingRows = input.buckets.map((bucket) =>
+    memorySummaryLine(input.locale, bucket, input.destinations, input.mapping),
+  );
   const bucketStart = input.bucketPage * MEMORY_BUCKETS_PER_PAGE;
   const bucketOptions = input.buckets
     .slice(bucketStart, bucketStart + MEMORY_BUCKETS_PER_PAGE)
@@ -599,7 +606,7 @@ export function buildMemoryMappingPayload(input: {
             200,
           )}**`,
           safeUserText(localizer(input.locale, "commands.transfer.memory_mapping_summary_heading"), 100),
-          withLinePrefix("> ", safeUserText(mappingRows, 1500)),
+          memoryList(input.locale, mappingRows),
         ].join("\n"),
         3900,
       ),
@@ -700,17 +707,17 @@ export function buildMemoryReplaceConfirmationPayload(input: {
   // A heading with no rows under it reads as a rendering fault, so an empty group says so instead.
   const skippedRows =
     skippedBuckets.length > 0
-      ? skippedBuckets.map((line) => `• ${line}`).join("\n")
-      : localizer(input.locale, "commands.transfer.memory_skipped_buckets_none");
+      ? memoryList(input.locale, skippedBuckets)
+      : withLinePrefix("> ", localizer(input.locale, "commands.transfer.memory_skipped_buckets_none"));
   const content = safeUserText(
     [
       `### ${safeUserText(localizer(input.locale, "commands.transfer.memory_replace_confirmation_title"), 100)}`,
       `**${safeUserText(localizer(input.locale, "commands.transfer.memory_replace_confirmation_description"), 300)}**`,
       safeUserText(localizer(input.locale, "commands.transfer.memory_replace_confirmation_irreversible"), 200),
       safeUserText(localizer(input.locale, "commands.transfer.memory_cleared_destinations_heading"), 100),
-      withLinePrefix("> ", safeUserText(clearedDestinations.map((label) => `• ${label}`).join("\n"), 1500)),
+      memoryList(input.locale, clearedDestinations),
       safeUserText(localizer(input.locale, "commands.transfer.memory_skipped_buckets_heading"), 100),
-      withLinePrefix("> ", safeUserText(skippedRows, 1500)),
+      skippedRows,
     ].join("\n"),
     3900,
   );

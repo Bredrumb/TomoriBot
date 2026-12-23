@@ -1,5 +1,6 @@
 import ffmpegPath from "ffmpeg-static";
 import { parseBuffer } from "music-metadata";
+import { AUDIO_INPUT_ARGS } from "@/utils/audio/ffmpegConvert";
 import { log } from "@/utils/misc/logger";
 
 // Constant is 100 because Discord's native voice message UI expects about 100 amplitude samples.
@@ -39,6 +40,7 @@ export async function generateVoiceMessageMetadata(
         "-hide_banner",
         "-loglevel",
         "error",
+        ...AUDIO_INPUT_ARGS,
         "-i",
         "pipe:0",
         "-f",
