@@ -113,5 +113,3 @@ Shared fixes go from `main` to `release`. Never merge `release` into `main`. The
 can silently delete release-only files. Check `git show release:<path>` for missing references.
 Edit `deploy/`, `.github/release/`, cloud runbooks under `docs/en/wiki/cloud/` and hosted policies
 under `docs/<locale>/legal/` on `release`. Keep `docs/en/self-hosting/` provider-agnostic.
-Keep private integration architecture and operator procedures in gitignored
-`plans/[playbooks-&-guides]/`.
