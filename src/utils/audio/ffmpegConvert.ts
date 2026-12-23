@@ -13,17 +13,27 @@ class FfmpegSpawnError extends Error {
 }
 
 const FFMPEG_SIZE_CHECK_INTERVAL_MS = 100;
+// Hosted transcription abandons its audio after 60 seconds, so a longer conversion has no use.
+const FFMPEG_TIMEOUT_MS = 60_000;
+
+// Playlists and manifests are excluded because they make ffmpeg open any URL or file they name, past the SSRF gate.
+export const AUDIO_INPUT_ARGS = ["-format_whitelist", "aac,aiff,amr,asf,caf,flac,matroska,mov,mp3,ogg,wav"] as const;
 
 async function spawnFfmpeg(
   binary: string,
   tmpIn: string,
   tmpOut: string,
   outputArgs: readonly string[],
-  signal?: AbortSignal,
+  signal: AbortSignal,
   maxBytes?: number,
 ): Promise<void> {
   await new Promise<void>((resolve, reject) => {
-    const proc = spawn(binary, ["-y", "-i", tmpIn, ...outputArgs, tmpOut], { signal, stdio: "ignore" });
+    // ffmpeg treats SIGTERM as a request, so a decoder stuck on a malformed file would outlive the deadline.
+    const proc = spawn(binary, ["-y", ...AUDIO_INPUT_ARGS, "-i", tmpIn, ...outputArgs, tmpOut], {
+      signal,
+      killSignal: "SIGKILL",
+      stdio: "ignore",
+    });
     let oversized = false;
     let spawnError: Error | undefined;
     const sizeWatch = maxBytes
@@ -56,8 +66,10 @@ export async function convertAudioWithFfmpeg(
   output: { args: readonly string[]; extension: string },
   options: { signal?: AbortSignal; maxBytes?: number } = {},
 ): Promise<Buffer> {
-  const { signal, maxBytes } = options;
-  signal?.throwIfAborted();
+  const { maxBytes } = options;
+  const timeout = AbortSignal.timeout(FFMPEG_TIMEOUT_MS);
+  const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
+  signal.throwIfAborted();
   const tmpDir = await fs.mkdtemp(path.resolve(os.tmpdir(), "tomori-audio-"));
   const tmpIn = path.join(tmpDir, "input");
   const tmpOut = path.join(tmpDir, `output.${output.extension}`);
@@ -68,7 +80,7 @@ export async function convertAudioWithFfmpeg(
     try {
       await spawnFfmpeg(primaryBinary, tmpIn, tmpOut, output.args, signal, maxBytes);
     } catch (err) {
-      if (err instanceof FfmpegSpawnError && primaryBinary !== "ffmpeg" && !signal?.aborted) {
+      if (err instanceof FfmpegSpawnError && primaryBinary !== "ffmpeg" && !signal.aborted) {
         log.warn("[AudioConvert] ffmpeg-static failed to spawn, retrying with system ffmpeg", err);
         await spawnFfmpeg("ffmpeg", tmpIn, tmpOut, output.args, signal, maxBytes);
       } else {
@@ -76,7 +88,7 @@ export async function convertAudioWithFfmpeg(
       }
     }
 
-    signal?.throwIfAborted();
+    signal.throwIfAborted();
     if (maxBytes && (await fs.stat(tmpOut)).size > maxBytes) throw new Error("Converted audio exceeds size limit");
     return await fs.readFile(tmpOut, { signal });
   } finally {
