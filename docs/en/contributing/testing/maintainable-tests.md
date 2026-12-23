@@ -58,8 +58,8 @@ unknown option keys, asserting copy by key) live next to the helpers in
 ## Speed
 
 A real sleep, a subprocess spawn, or a nested all-locale sweep in a unit test needs a stated reason a cheaper
-fixture cannot prove the same thing. Five such files once took half the `unit` lane, and the lanes run
-concurrently, so that lane is the suite's wall clock. Prefer an injected interval over a real wait, a fixture
+fixture cannot prove the same thing. With the default parallel schedule, the slowest lane determines
+how long the suite takes. Prefer an injected interval over a real wait, a fixture
 built once and copied over repeated `git` calls, and one representative locale for an expensive matrix.
 
 ## Dead code

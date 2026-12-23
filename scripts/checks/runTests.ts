@@ -10,11 +10,12 @@ import { getTokenizerAssetDir } from "@/utils/provider/tokenizerAssetDir";
 import tokenizerManifest from "../../tokenizers/manifest.json";
 import { createScriptSqlClient } from "./lib/scriptSqlClient";
 import { usesModuleMocks } from "./lib/testIsolation";
+import { isLowResourceMode, runValidationTasks } from "./lib/validation";
 
 // Timeout is passed via CLI flag because Bun's 5s default flakes under lane starvation and only the CLI flag covers
 // hooks.
-function getTestTimeoutMs(): string {
-  return process.env.TOMORI_TEST_TIMEOUT_MS ?? "30000";
+export function getTestTimeoutMs(): string {
+  return process.env.TOMORI_TEST_TIMEOUT_MS ?? (isLowResourceMode() ? "90000" : "30000");
 }
 
 // Windows CreateProcessW limits a command line to 32,767 characters, so capping file arguments leaves headroom for bun and reporter flags.
@@ -289,8 +290,8 @@ async function runTestFiles(
   const requestedOutfile = process.env.BUN_TEST_JUNIT_OUTFILE;
   const lanes = await planLanes(files);
 
-  const results = await Promise.all(
-    lanes.map((lane) => runLane(lane, extraEnv, requestedOutfile, omitDatabaseEnv || lane.id !== "db")),
+  const results = await runValidationTasks(
+    lanes.map((lane) => () => runLane(lane, extraEnv, requestedOutfile, omitDatabaseEnv || lane.id !== "db")),
   );
 
   // `vl` sets TOMORI_TEST_QUIET to suppress passing lanes while keeping failing ones in fixed lane order.

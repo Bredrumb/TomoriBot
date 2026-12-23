@@ -5,6 +5,7 @@ import { spawn } from "bun";
 import { config } from "dotenv";
 import { AUDIT_IGNORED_ADVISORIES } from "./lib/auditIgnores";
 import { isVerboseOutput } from "./lib/gateOutput";
+import { isLowResourceMode, runValidationTasks } from "./lib/validation";
 
 type ResultItem = {
   name: string;
@@ -178,7 +179,7 @@ function testCategoryRank(category: ResultItem["_category"]): number {
 }
 
 function testHintForFile(file: string): string {
-  return `Run \`bun test ${normalizeTestPath(file)}\``;
+  return `Run \`bun run test ${normalizeTestPath(file)}\``;
 }
 
 function fileNameFromPath(file: string): string {
@@ -580,103 +581,98 @@ async function main() {
       : "Running Validation Checks... (quiet is the default; pass --verbose for full detail, --no-verbose to force quiet)\n",
   );
 
-  const [
-    typeCheckResult,
-    lintResult,
-    runtimeImportsResult,
-    knipResult,
-    commentAuditResult,
-    auditResult,
-    sqlAuditResult,
-    mediaSizeResult,
-    modelCatalogResult,
-    migrationFilesResult,
-    testResultItems,
-    schemaDriftResult,
-    dbLifecycleResult,
-    localesResult,
-    localeLengthsResult,
-    configBreadcrumbsResult,
-  ] = await Promise.all([
-    runCheck("Type Check (bun run check)", ["bun", "run", "check"], true),
-    runLint(),
-    runCheck("Runtime Imports (bun run check-runtime-imports)", ["bun", "run", "check-runtime-imports"], true, true),
-    runWarningCheck("Knip (bun run knip)", ["bun", "run", "knip"], {
-      // Knip exits 1 on unused exports, so vl grades it as a warning and summarizes its counts instead of failing.
-      outputHasWarnings: (output) => /\(\d+\)$/.test(output),
-      summarizeWarnings: (output) => {
-        const counts = [...output.matchAll(/^(\S[^\n]*?) \((\d+)\)$/gm)].map(([, label, count]) => {
-          return `${count} ${label.toLowerCase()}`;
-        });
-        return counts.length > 0 ? `(${counts.join(", ")})` : "";
-      },
-      failureNeedsDetail: false,
-    }),
+  if (isLowResourceMode()) {
+    console.log("Low-resource mode runs one check and one test lane at a time.\n");
+  }
 
-    runWarningCheck("Comment Audit (bun run audit-comments)", ["bun", "run", "audit-comments"], {
-      outputHasWarnings: (output) => /^WARN /m.test(output),
-      // Summarized only on exit 0 because failing audits print errors via summarizeFailure instead.
-      summarizeWarnings: (output) => {
-        const warningCount = output.match(/^WARN /gm)?.length ?? 0;
-        return warningCount > 0 ? `(${warningCount} warning${warningCount === 1 ? "" : "s"})` : "";
-      },
-      // Read from the check's own verdict line rather than re-counting severities here,
-      // so the two counts cannot drift apart.
-      summarizeFailure: (output) => output.match(/\d+ error\(s\), \d+ warning\(s\), \d+ file\(s\) checked/)?.[0],
-      // A failing audit is entirely file-and-line findings, so the listing is the report.
-      failureNeedsDetail: true,
-      blocksOnFailure: true,
-      // Omit detail flags because audit-comments enables its own listing and --no-verbose would mute counted WARN lines.
-    }),
-    runAudit(),
+  const checks: Array<() => Promise<ResultItem | ResultItem[]>> = [
+    () => runCheck("Type Check (bun run check)", ["bun", "run", "check"], true),
+    runLint,
+    () =>
+      runCheck("Runtime Imports (bun run check-runtime-imports)", ["bun", "run", "check-runtime-imports"], true, true),
+    () =>
+      runWarningCheck("Knip (bun run knip)", ["bun", "run", "knip"], {
+        // Knip exits 1 on unused exports, so vl grades it as a warning and summarizes its counts instead of failing.
+        outputHasWarnings: (output) => /\(\d+\)$/.test(output),
+        summarizeWarnings: (output) => {
+          const counts = [...output.matchAll(/^(\S[^\n]*?) \((\d+)\)$/gm)].map(([, label, count]) => {
+            return `${count} ${label.toLowerCase()}`;
+          });
+          return counts.length > 0 ? `(${counts.join(", ")})` : "";
+        },
+        failureNeedsDetail: false,
+      }),
 
-    runCheck("SQL Audit (bun run audit-sql)", ["bun", "run", "audit-sql"], true, true),
-    runCheck("Media Size (bun run check-media-size)", ["bun", "run", "check-media-size"], true, true),
-    runCheck("Seed Catalog (bun run check-seed-catalogs)", ["bun", "run", "check-seed-catalogs"], true, true),
+    () =>
+      runWarningCheck("Comment Audit (bun run audit-comments)", ["bun", "run", "audit-comments"], {
+        outputHasWarnings: (output) => /^WARN /m.test(output),
+        // Summarized only on exit 0 because failing audits print errors via summarizeFailure instead.
+        summarizeWarnings: (output) => {
+          const warningCount = output.match(/^WARN /gm)?.length ?? 0;
+          return warningCount > 0 ? `(${warningCount} warning${warningCount === 1 ? "" : "s"})` : "";
+        },
+        // Read from the check's own verdict line rather than re-counting severities here,
+        // so the two counts cannot drift apart.
+        summarizeFailure: (output) => output.match(/\d+ error\(s\), \d+ warning\(s\), \d+ file\(s\) checked/)?.[0],
+        // A failing audit is entirely file-and-line findings, so the listing is the report.
+        failureNeedsDetail: true,
+        blocksOnFailure: true,
+        // Omit detail flags because audit-comments enables its own listing and --no-verbose would mute counted WARN lines.
+      }),
+    runAudit,
+
+    () => runCheck("SQL Audit (bun run audit-sql)", ["bun", "run", "audit-sql"], true, true),
+    () => runCheck("Media Size (bun run check-media-size)", ["bun", "run", "check-media-size"], true, true),
+    () => runCheck("Seed Catalog (bun run check-seed-catalogs)", ["bun", "run", "check-seed-catalogs"], true, true),
     // Filesystem-only (no DB): verifies rollback pairing + numbering uniqueness,
     // so it runs unconditionally regardless of local DB configuration.
-    runCheck("Migration Files (bun run check-migrations)", ["bun", "run", "check-migrations"], true, true),
-    runTests(),
-    dbConfigured
-      ? runCheck("Schema Drift Check (bun run check-schema)", ["bun", "run", "check-schema"], true, true)
-      : Promise.resolve<ResultItem>({
-          name: "Schema Drift Check",
-          exitCode: null,
-          fatal: true,
-          skippedReason: "No local DB configured",
-        }),
-    dbConfigured
-      ? runCheck("DB Lifecycle Validation (bun run db:lifecycle)", ["bun", "run", "db:lifecycle"], true, true)
-      : Promise.resolve<ResultItem>({
-          name: "DB Lifecycle Validation",
-          exitCode: null,
-          fatal: true,
-          skippedReason: "No local DB configured",
-        }),
-    runLocalesCheck("Localization Keys (bun run check-locales)", ["bun", "run", "check-locales"]),
+    () => runCheck("Migration Files (bun run check-migrations)", ["bun", "run", "check-migrations"], true, true),
+    runTests,
+    () =>
+      dbConfigured
+        ? runCheck("Schema Drift Check (bun run check-schema)", ["bun", "run", "check-schema"], true, true)
+        : Promise.resolve<ResultItem>({
+            name: "Schema Drift Check",
+            exitCode: null,
+            fatal: true,
+            skippedReason: "No local DB configured",
+          }),
+    () =>
+      dbConfigured
+        ? runCheck("DB Lifecycle Validation (bun run db:lifecycle)", ["bun", "run", "db:lifecycle"], true, true)
+        : Promise.resolve<ResultItem>({
+            name: "DB Lifecycle Validation",
+            exitCode: null,
+            fatal: true,
+            skippedReason: "No local DB configured",
+          }),
+    () => runLocalesCheck("Localization Keys (bun run check-locales)", ["bun", "run", "check-locales"]),
     // Untruncated overlong strings reject Discord payloads and block, while pre-truncated strings only warn.
-    runWarningCheck(
-      "Localization Discord Limits (bun run check-locale-lengths)",
-      ["bun", "run", "check-locale-lengths"],
-      {
-        acceptsDetailFlag: true,
-        blocksOnFailure: true,
-        outputHasWarnings: (output) => /Truncation advisory: \d+/.test(output),
-        summarizeWarnings: (output) => {
-          const count = output.match(/Truncation advisory: (\d+)/)?.[1];
-          return count ? `(${count} locale strings truncated, re-run with --verbose to list)` : "";
+    () =>
+      runWarningCheck(
+        "Localization Discord Limits (bun run check-locale-lengths)",
+        ["bun", "run", "check-locale-lengths"],
+        {
+          acceptsDetailFlag: true,
+          blocksOnFailure: true,
+          outputHasWarnings: (output) => /Truncation advisory: \d+/.test(output),
+          summarizeWarnings: (output) => {
+            const count = output.match(/Truncation advisory: (\d+)/)?.[1];
+            return count ? `(${count} locale strings truncated, re-run with --verbose to list)` : "";
+          },
         },
-      },
-    ),
-    runCheck(
-      "Config Breadcrumbs (bun run check-config-breadcrumbs)",
-      ["bun", "run", "check-config-breadcrumbs"],
-      true,
-      true,
-    ),
-  ]);
+      ),
+    () =>
+      runCheck(
+        "Config Breadcrumbs (bun run check-config-breadcrumbs)",
+        ["bun", "run", "check-config-breadcrumbs"],
+        true,
+        true,
+      ),
+  ];
+  const results = (await runValidationTasks(checks)).flat();
 
-  // Run sequentially outside Promise.all so Windows/Bun never loads multiple complete command graphs concurrently.
+  // On Windows, Bun must load only one full command graph at a time.
   const commandReferenceResult = await runCheck(
     "Command Reference Freshness (bun run check-command-reference)",
     ["bun", "run", "check-command-reference"],
@@ -700,27 +696,7 @@ async function main() {
     true,
   );
 
-  const results: ResultItem[] = [
-    typeCheckResult,
-    lintResult,
-    runtimeImportsResult,
-    knipResult,
-    commentAuditResult,
-    auditResult,
-    sqlAuditResult,
-    mediaSizeResult,
-    modelCatalogResult,
-    migrationFilesResult,
-    ...testResultItems,
-    schemaDriftResult,
-    dbLifecycleResult,
-    localesResult,
-    localeLengthsResult,
-    configBreadcrumbsResult,
-    commandReferenceResult,
-    commandMentionsResult,
-    commandRootsResult,
-  ];
+  results.push(commandReferenceResult, commandMentionsResult, commandRootsResult);
 
   console.log("\n====================================");
   console.log("VALIDATION RESULTS");

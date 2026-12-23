@@ -38,6 +38,14 @@ instead of piping through `grep` or `tail`, which replaces the gate's exit code 
 bun run vl > /tmp/vl.log 2>&1; echo "VL_EXIT=$?" >> /tmp/vl.log
 ```
 
+If checks compete for memory or tests time out under load, set `TOMORI_VL_LOW_RESOURCE_MODE=true`
+in your local `.env`. `bun run vl` runs one check at a time. Both `bun run vl` and `bun run test`
+run one test lane at a time and raise the default test timeout from 30 to 90 seconds. The shard
+test allows 90 seconds for initial startup and keeps its 40-second restart limit.
+
+Set `TOMORI_TEST_TIMEOUT_MS` to override the default in either mode. Tests with their own timeouts
+keep those limits. For a single run, use `TOMORI_VL_LOW_RESOURCE_MODE=true bun run vl`.
+
 ## Conventions
 
 - Two-space indentation and double quotes (Biome enforces both).
