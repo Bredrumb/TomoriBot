@@ -174,7 +174,6 @@ export default {
       nsfw_jailbreaks: `年齢制限付きのコマンドを使える場合は、\`/nsfw jailbreaks\`でサーバーのプロンプト設定を確認してください。デフォルトでは\`サーバー管理\`権限が必要です。`,
       switch_filtered_model: `\`/config\` > モデル > モデルの切り替え で別のモデルを試すか、サーバー管理者に切り替えを依頼してください。`,
       review_memories: `メモリーと設定を確認してください（\`/export personal memories\`、\`/export memories\`、\`/export config\`）。`,
-      blacklist_member: `問題のあるメンバーは \`/moderation\` でブラックリストに追加できます。`,
       use_personal_providers: `[個人プロバイダー](https://docs.tomoribot.app/ja/features/knowledge/personalization/#your-own-providers)を \`/personal providers\` で設定すると、このサーバーのクォータを消費せずにリクエストできます。`,
     },
     google: {

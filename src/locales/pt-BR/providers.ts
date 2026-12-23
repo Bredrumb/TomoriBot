@@ -174,7 +174,6 @@ export default {
       nsfw_jailbreaks: `Se você tem acesso a comandos com restrição de idade, use \`/nsfw jailbreaks\` para revisar as configurações de prompt do servidor. Por padrão, esse comando exige a permissão Gerenciar Servidor.`,
       switch_filtered_model: `Experimente outro modelo em \`/config\` > Modelos > Trocar Modelos ou peça a quem administra o servidor para trocar o modelo.`,
       review_memories: `Verifique suas memórias e configurações (\`/export personal memories\`, \`/export memories\`, \`/export config\`).`,
-      blacklist_member: `Coloque um membro problemático na lista negra com \`/moderation\`.`,
       use_personal_providers: `Use seu próprio [provedor pessoal](https://docs.tomoribot.app/pt-BR/features/knowledge/personalization/#your-own-providers) com \`/personal providers\` para que suas solicitações não contem para a cota deste servidor.`,
     },
     google: {

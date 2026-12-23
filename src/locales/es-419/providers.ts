@@ -175,7 +175,6 @@ export default {
       nsfw_jailbreaks: `Si tienes acceso a los comandos con restricción de edad, revisa la configuración de los prompts del servidor con \`/nsfw jailbreaks\`. De forma predeterminada, necesitas el permiso Gestionar servidor.`,
       switch_filtered_model: `Prueba otro modelo en \`/config\` > Modelos > Cambiar modelos o pídele a un administrador del servidor que lo cambie.`,
       review_memories: `Verifica tus memorias y configuración (\`/export personal memories\`, \`/export memories\`, \`/export config\`).`,
-      blacklist_member: `Bloquea a un miembro problemático con \`/moderation\`.`,
     },
     google: {
       "400_default_message": `Hubo un error en el formato de tu solicitud`,

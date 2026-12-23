@@ -177,7 +177,6 @@ export default {
       nsfw_jailbreaks: `If you have access to age-restricted commands, review the server's prompt settings with \`/nsfw jailbreaks\`. This requires Manage Server by default.`,
       switch_filtered_model: `Try a different model in \`/config\` > Models > Switch Models or ask a server manager to switch it.`,
       review_memories: `Check your memories and config (\`/export personal memories\`, \`/export memories\`, \`/export config\`).`,
-      blacklist_member: `Blacklist a problematic member with \`/moderation\`.`,
       use_personal_providers: `Use your own [personal provider](https://docs.tomoribot.app/en/features/knowledge/personalization/#your-own-providers) with \`/personal providers\` so your requests do not count toward this server's quota.`,
     },
     google: {

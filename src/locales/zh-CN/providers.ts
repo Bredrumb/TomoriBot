@@ -173,7 +173,6 @@ export default {
       nsfw_jailbreaks: `如果你能使用年龄限制指令，可以用\`/nsfw jailbreaks\`查看服务器的提示词设置。默认情况下，这条指令需要\`管理服务器\`权限。`,
       switch_filtered_model: `到\`/config\` > 模型 > 切换模型 里换个模型试试，或请服务器管理员帮你切换。`,
       review_memories: `检查你的记忆和配置（\`/export personal memories\`、\`/export memories\`、\`/export config\`）。`,
-      blacklist_member: `用 \`/moderation\` 把有问题的成员加入屏蔽名单。`,
       use_personal_providers: `通过 \`/personal providers\` 使用你自己的[个人提供方](https://docs.tomoribot.app/zh-CN/features/knowledge/personalization/#your-own-providers)，这样你的请求就不会计入这个服务器的配额。`,
     },
     google: {

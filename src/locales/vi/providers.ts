@@ -174,7 +174,6 @@ export default {
       nsfw_jailbreaks: `Nếu bạn có thể dùng các lệnh giới hạn độ tuổi, hãy kiểm tra cài đặt prompt của máy chủ bằng \`/nsfw jailbreaks\`. Theo mặc định, lệnh này yêu cầu quyền \`Quản lý máy chủ\`.`,
       switch_filtered_model: `Thử model khác trong \`/config\` > Model > Chuyển đổi model hoặc nhờ người quản lý máy chủ đổi model.`,
       review_memories: `Kiểm tra bộ nhớ và cấu hình của bạn (\`/export personal memories\`, \`/export memories\`, \`/export config\`).`,
-      blacklist_member: `Đưa thành viên gây sự cố vào danh sách đen bằng \`/moderation\`.`,
       use_personal_providers: `Dùng [nhà cung cấp cá nhân](https://docs.tomoribot.app/vi/features/knowledge/personalization/#your-own-providers) của riêng bạn với \`/personal providers\` để các yêu cầu của bạn không tính vào hạn mức của máy chủ này.`,
     },
     google: {
