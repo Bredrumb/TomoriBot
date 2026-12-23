@@ -8,11 +8,7 @@ import type {
 import { MessageFlags } from "discord.js";
 import { localizer } from "@/utils/text/localizer";
 import { log, ColorCode } from "@/utils/misc/logger";
-import {
-  acknowledgeModalSubmitForRefresh,
-  promptWithPaginatedModal,
-  safeSelectOptionText,
-} from "@/utils/discord/ui/modals";
+import { promptWithPaginatedModal, safeSelectOptionText } from "@/utils/discord/ui/modals";
 import { replyInfoEmbed } from "@/utils/discord/ui/embeds";
 import { replyComponentsV2Status } from "@/utils/discord/ui/statusComponents";
 import { getCachedTomoriState } from "@/utils/cache/tomoriStateCache";
@@ -20,7 +16,7 @@ import type { UserRow, ErrorContext, TomoriState } from "@/types/db/schema";
 import type { SelectOption } from "@/types/discord/modal";
 import { serverScheduleRepository } from "@/utils/db/repositories";
 import type { ReminderSelectionRow } from "@/utils/db/repositories";
-import { buildReminderOptionParts } from "@/utils/discord/reminderSelectOptions";
+import { buildReminderOptionParts, buildReminderPicker } from "@/utils/discord/reminderSelectOptions";
 
 const MODAL_CUSTOM_ID = "scheduled_task_remove_modal";
 const REMINDER_SELECT_ID = "reminder_select";
@@ -142,10 +138,19 @@ export async function execute(
       };
     });
 
-    const modalResult = await promptWithPaginatedModal(interaction, locale, {
-      modalCustomId: MODAL_CUSTOM_ID,
-      modalTitleKey: "commands.scheduled-task.remove.modal_title",
-      components: [
+    const modalResult = await promptWithPaginatedModal(
+      interaction,
+      locale,
+      buildReminderPicker(
+        reminders,
+        locale,
+        timezoneOffset,
+        {
+          modalCustomId: MODAL_CUSTOM_ID,
+          modalTitleKey: "commands.scheduled-task.remove.modal_title",
+          questionKey: "commands.scheduled-task.remove.picker_question",
+          submission: "replace",
+        },
         {
           customId: REMINDER_SELECT_ID,
           labelKey: "commands.scheduled-task.remove.select_label",
@@ -154,18 +159,11 @@ export async function execute(
           required: true,
           options: reminderSelectOptions,
         },
-      ],
-    });
+      ),
+    );
 
     if (modalResult.outcome !== "submit") {
       log.info(`Reminder deletion modal ${modalResult.outcome} for user ${userData.user_id}`);
-      await replyComponentsV2Status(
-        interaction,
-        locale,
-        "commands.scheduled-task.remove.modal_title",
-        "commands.scheduled-task.remove.select_description",
-        ColorCode.INFO,
-      );
       return;
     }
 
@@ -177,6 +175,7 @@ export async function execute(
       return;
     }
 
+    if (!modalSubmitInteraction.deferred) await modalSubmitInteraction.deferReply({ flags: MessageFlags.Ephemeral });
     const selectedReminder = reminders[Number.parseInt(selectedIndex, 10)];
     if (!selectedReminder) {
       await replyInfoEmbed(modalSubmitInteraction, locale, {
@@ -191,9 +190,8 @@ export async function execute(
     if (!removalSucceeded) {
       return;
     }
-    await acknowledgeModalSubmitForRefresh(modalSubmitInteraction);
     await replyComponentsV2Status(
-      interaction,
+      modalSubmitInteraction,
       locale,
       "commands.scheduled-task.remove.success_title",
       "commands.scheduled-task.remove.success_description",

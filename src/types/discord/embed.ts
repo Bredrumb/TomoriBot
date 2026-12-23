@@ -85,28 +85,3 @@ export interface SummaryEmbedOptions extends StandardEmbedOptions {
   }>;
   appendEmbeds?: EmbedBuilder[];
 }
-
-export interface PaginatedChoiceOptions {
-  titleKey: string;
-  titleVars?: Record<string, string | number | boolean>;
-  descriptionKey: string;
-  descriptionVars?: Record<string, string | number | boolean>;
-  items: string[];
-  itemLabelKey?: string;
-  color?: ColorResolvable;
-  onSelect: (index: number) => Promise<void>;
-  onCancel?: () => Promise<void>;
-  // When true, returns the selected button interaction unacknowledged so caller can show a modal.
-  preserveSelectedInteraction?: boolean;
-  ephemeral?: boolean;
-  flags?: MessageFlags;
-}
-
-export interface PaginatedChoiceResult {
-  success: boolean;
-  selectedIndex?: number;
-  selectedItem?: string;
-  interaction?: ButtonInteraction;
-  // "fatal" means the Discord interaction token is dead so retrying will loop.
-  reason?: "timeout" | "cancelled" | "error" | "fatal";
-}

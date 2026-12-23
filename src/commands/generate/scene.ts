@@ -15,8 +15,6 @@ import {
   type Message,
   type SlashCommandSubcommandBuilder,
 } from "discord.js";
-import { getCachedPersonalSpotlightStatus } from "@/utils/cache/personalSpotlightCache";
-import { getCachedWhitelistStatus } from "@/utils/cache/channelWhitelistCache";
 import { getCachedAllPersonas } from "@/utils/cache/tomoriStateCache";
 import { personaRepository } from "@/utils/db/repositories";
 import { cooldownRepository } from "@/utils/db/repositories/CooldownRepository";
@@ -27,7 +25,7 @@ import { promptWithRawModal } from "@/utils/discord/ui/modals";
 import { tomoriChat } from "@/events/messageCreate/tomoriChat";
 import { CooldownType, type TomoriState, type UserRow } from "@/types/db/schema";
 import { ColorCode, log } from "@/utils/misc/logger";
-import { filterPersonasForTrigger } from "@/utils/persona/personaAccess";
+import { loadAvailablePersonas } from "@/utils/persona/availablePersonas";
 import { resolveSelectedPersona } from "@/utils/persona/personaOptionValue";
 import { localizer } from "@/utils/text/localizer";
 import { buildSceneTextQuotaTriggerKey, buildSceneTurnDirective } from "@/utils/chat/sceneTurn";
@@ -89,31 +87,6 @@ function buildSceneSequence(speakers: SceneTurnSpeaker[], cycles: number): Scene
     sequence.push(...speakers);
   }
   return sequence;
-}
-
-async function loadAvailablePersonas(params: {
-  serverDiscId: string;
-  serverId: number;
-  userId: number | undefined;
-  channelId: string;
-  parentChannelId: string | undefined;
-  member: GuildMember | null;
-}): Promise<TomoriState[]> {
-  const [personas, whitelistStatus, personalSpotlightStatus] = await Promise.all([
-    getCachedAllPersonas(params.serverDiscId),
-    getCachedWhitelistStatus(
-      params.serverDiscId,
-      params.channelId,
-      params.member?.roles.cache.map((role) => role.id),
-      params.parentChannelId,
-    ),
-    params.userId
-      ? getCachedPersonalSpotlightStatus(params.serverId, params.userId, params.parentChannelId ?? params.channelId)
-      : null,
-  ]);
-  return whitelistStatus.isTriggerAllowed
-    ? filterPersonasForTrigger(personas, whitelistStatus, personalSpotlightStatus)
-    : [];
 }
 
 function resolveSelectedSpeakers(params: {
@@ -265,7 +238,11 @@ export async function execute(
     channelId: interaction.channel.id,
     parentChannelId: interaction.channel.isThread() ? interaction.channel.parent?.id : undefined,
   };
-  const availablePersonas = await loadAvailablePersonas({ ...personaScope, member: invokingMember });
+  const availablePersonas = await loadAvailablePersonas({
+    ...personaScope,
+    personas: getCachedAllPersonas(serverDiscId),
+    member: invokingMember,
+  });
 
   if (availablePersonas.length < 2) {
     await replyInfoEmbed(interaction, locale, {
@@ -365,6 +342,7 @@ export async function execute(
     selectedIds,
     availablePersonas: await loadAvailablePersonas({
       ...personaScope,
+      personas: getCachedAllPersonas(serverDiscId),
       member: modalInteraction.member as GuildMember | null,
     }),
   });

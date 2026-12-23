@@ -35,7 +35,7 @@ import {
 import type { SelectOption } from "@/types/discord/modal";
 import type { ErrorContext, TomoriState, UserRow } from "@/types/db/schema";
 import type { ReminderSelectionRow } from "@/utils/db/repositories";
-import { buildReminderOptionParts } from "@/utils/discord/reminderSelectOptions";
+import { buildReminderOptionParts, buildReminderPicker } from "@/utils/discord/reminderSelectOptions";
 
 const SELECT_MODAL_CUSTOM_ID = "scheduled_task_edit_select_modal";
 const EDIT_MODAL_CUSTOM_ID = "scheduled_task_edit_value_modal";
@@ -383,10 +383,19 @@ export async function execute(
       };
     });
 
-    const selectModalResult = await promptWithPaginatedModal(interaction, locale, {
-      modalCustomId: SELECT_MODAL_CUSTOM_ID,
-      modalTitleKey: "commands.scheduled-task.edit.select_modal_title",
-      components: [
+    const selectModalResult = await promptWithPaginatedModal(
+      interaction,
+      locale,
+      buildReminderPicker(
+        reminders,
+        locale,
+        timezoneOffset,
+        {
+          modalCustomId: SELECT_MODAL_CUSTOM_ID,
+          modalTitleKey: "commands.scheduled-task.edit.select_modal_title",
+          questionKey: "commands.scheduled-task.edit.picker_question",
+          submission: "reply",
+        },
         {
           customId: REMINDER_SELECT_ID,
           labelKey: "commands.scheduled-task.edit.select_label",
@@ -395,8 +404,8 @@ export async function execute(
           required: true,
           options: reminderSelectOptions,
         },
-      ],
-    });
+      ),
+    );
 
     if (selectModalResult.outcome !== "submit") {
       log.info(`Reminder edit selection modal ${selectModalResult.outcome} for user ${userData.user_id}`);

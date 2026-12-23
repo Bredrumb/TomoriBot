@@ -146,8 +146,6 @@ export default {
         setting_snapshot_description: `适合当下时刻的均衡方形构图`,
         setting_vertical_label: `手机壁纸`,
         setting_vertical_description: `更高的纵向构图，剪影更突出`,
-        persona_label: `发送人格`,
-        persona_description: `选择由哪个人格发布生成的图像`,
       },
     },
   },

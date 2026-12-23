@@ -14,6 +14,10 @@ export default {
       description: `Generate an AI image from your own prompt or the current channel scene`,
       mode_description: `Choose how to create the image`,
       mode_choice_manual: `Write my own prompt`,
+      persona_description: `Choose who posts the image. Only works with Draw what's happening now.`,
+      persona_unavailable_title: `Persona unavailable`,
+      persona_unavailable_description: `Choose a persona from the suggestions or type a unique name you can use in this channel.`,
+      persona_changed_description: `Someone removed that persona or you can no longer use it in this channel. Choose another persona.`,
       mode_choice_auto: `Draw what's happening now`,
       modal: {
         title: `Generate Image`,

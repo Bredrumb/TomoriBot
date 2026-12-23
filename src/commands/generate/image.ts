@@ -1,3 +1,4 @@
+import { handlePersonaAutocomplete } from "@/utils/discord/autocomplete/personaAutocomplete";
 import { withProviderUsageContext } from "@/utils/provider/providerUsage";
 import {
   addGenerationModelOption,
@@ -96,6 +97,13 @@ export const configureSubcommand = (subcommand: SlashCommandSubcommandBuilder) =
             { name: localizer("en-US", "commands.generate.image.mode_choice_auto"), value: "auto" },
           ),
       )
+      .addStringOption((option) =>
+        option
+          .setName("persona")
+          .setDescription(localizer("en-US", "commands.generate.image.persona_description"))
+          .setRequired(false)
+          .setAutocomplete(true),
+      )
       .addBooleanOption((option) =>
         option
           .setName("nsfw")
@@ -105,7 +113,11 @@ export const configureSubcommand = (subcommand: SlashCommandSubcommandBuilder) =
     "commands.generate.image.model_description",
   );
 
-export const autocomplete = createGenerationModelAutocomplete("image");
+const modelAutocomplete = createGenerationModelAutocomplete("image");
+export const autocomplete: typeof handlePersonaAutocomplete = (client, interaction) =>
+  interaction.options.getFocused(true).name === "model"
+    ? modelAutocomplete(client, interaction)
+    : handlePersonaAutocomplete(client, interaction);
 
 async function getDiffusionModelCodename(diffusionModelId: number): Promise<string> {
   const model = await llmModelRepo.loadDiffusionModelById(diffusionModelId);

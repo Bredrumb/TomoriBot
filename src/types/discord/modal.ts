@@ -185,17 +185,17 @@ export interface ModalOptions {
   modalCustomId: string;
   components: ModalComponent[];
   textDisplayKey?: string;
-  // Applies only past 25 options (<=25 opens a direct modal) and defaults to "legacy" so existing callers stay
-  // unchanged unless they opt in.
-  selectorStyle?: "legacy" | "componentsV2";
-  pageSelectTitleKey?: string;
-  // Custom keys receive {totalItems} and {totalPages} placeholders because the >25-option page selector interpolates
-  // both.
-  pageSelectDescriptionKey?: string;
+}
+
+export interface PaginatedModalOptions {
+  modalTitleKey: string;
+  modalCustomId: string;
+  questionKey: string;
+  pages: { label: string; components: ModalComponent[] }[];
+  submission: "reply" | "replace";
 }
 
 export type ModalResult = {
-  // Only selectorStyle "componentsV2" can return "cancelled" because the legacy selector has no Cancel button.
   outcome: "submit" | "timeout" | "error" | "cancelled";
   // Checkbox fields serialize here as "true" or "false" strings rather than booleans or multiValues entries, so
   // callers must parse them as strings.

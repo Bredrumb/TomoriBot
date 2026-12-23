@@ -140,8 +140,6 @@ Eu tenho recursos integrados para ajudar a reduzir custos de abusadores ou spamm
         setting_snapshot_description: `Composição quadrada equilibrada para o momento atual`,
         setting_vertical_label: `Papel de Parede de Celular`,
         setting_vertical_description: `Enquadramento vertical alto com silhueta mais forte`,
-        persona_label: `Persona Remetente`,
-        persona_description: `Escolha qual persona posta a imagem gerada`,
       },
     },
   },

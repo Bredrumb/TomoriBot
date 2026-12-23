@@ -146,8 +146,6 @@ export default {
         setting_snapshot_description: `今この瞬間を収めるバランス型の正方形構図`,
         setting_vertical_label: `スマホ壁紙`,
         setting_vertical_description: `シルエットを活かした縦長構図`,
-        persona_label: `送信ペルソナ`,
-        persona_description: `生成された画像を投稿するペルソナを選んでください`,
       },
     },
   },
