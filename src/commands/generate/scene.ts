@@ -26,7 +26,7 @@ import { tomoriChat } from "@/events/messageCreate/tomoriChat";
 import { CooldownType, type TomoriState, type UserRow } from "@/types/db/schema";
 import { ColorCode, log } from "@/utils/misc/logger";
 import { loadAvailablePersonas } from "@/utils/persona/availablePersonas";
-import { resolveSelectedPersona } from "@/utils/persona/personaOptionValue";
+import { generationPersonaOptionValue, resolveGenerationPersona } from "@/utils/persona/personaOptionValue";
 import { localizer } from "@/utils/text/localizer";
 import { buildSceneTextQuotaTriggerKey, buildSceneTurnDirective } from "@/utils/chat/sceneTurn";
 import type { SceneTurnMetadata, SceneTurnSpeaker } from "@/utils/chat/types";
@@ -73,7 +73,7 @@ const modelAutocomplete = createGenerationModelAutocomplete("text");
 export const autocomplete: typeof handlePersonaAutocomplete = (client, interaction) =>
   interaction.options.getFocused(true).name === "model"
     ? modelAutocomplete(client, interaction)
-    : handlePersonaAutocomplete(client, interaction);
+    : handlePersonaAutocomplete(client, interaction, generationPersonaOptionValue);
 
 function parseCycleCount(rawValue: string | undefined): number | null {
   if (!rawValue?.trim()) return null;
@@ -259,7 +259,7 @@ export async function execute(
     const rawPersona = interaction.options.getString(option);
     if (rawPersona === null) continue;
 
-    const personaId = resolveSelectedPersona(availablePersonas, rawPersona)?.persona_id;
+    const personaId = resolveGenerationPersona(availablePersonas, rawPersona)?.persona_id;
     if (!personaId) {
       await replyInfoEmbed(interaction, locale, {
         titleKey: "commands.generate.scene.invalid_personas_title",

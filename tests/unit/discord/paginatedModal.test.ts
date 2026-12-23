@@ -1,10 +1,10 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, spyOn } from "bun:test";
-import { MessageFlags } from "discord.js";
+import { ComponentType, MessageFlags } from "discord.js";
 import { promptWithPaginatedModal } from "@/utils/discord/ui/interactionCore";
 import { log } from "@/utils/misc/logger";
 import { paginatePersonas, personaPageLabel, sortPersonasByName } from "@/utils/persona/personaPages";
 import { initializeLocalizer } from "@/utils/text/localizer";
-import { localizedCopy } from "../../helpers/localeCases";
+import { expectForEveryLocale, localizedCopy } from "../../helpers/localeCases";
 import { createModalPicker } from "../../helpers/modalPicker";
 import { collectTextDisplays } from "../../helpers/panelLimits";
 
@@ -65,6 +65,22 @@ describe("persona pages", () => {
     expect(pages(Array.from({ length: 40 }, (_, i) => (i % 2 ? "E\u0301" : "e")))).toEqual(["E", "E"]);
     expect(pages(names("🧑🏽‍🚀".repeat(10), 40))[0]).toEndWith("...");
   });
+  it("keeps matching prefixes together across interleaved names", () => {
+    expectForEveryLocale((locale) => {
+      for (const prefix of ["", "A"]) {
+        const matching = [...names(`${prefix}ab`, 12), ...names(`${prefix}az`, 13)];
+        const interleaved = `${prefix}Ægir`;
+        const personas = [...matching.slice(0, 12), interleaved, ...matching.slice(12)].map(
+          (persona_nickname, index) => ({ persona_nickname, persona_id: index + 1 }),
+        );
+        const label = prefix ? "Aa" : "A";
+        expect(paginatePersonas(personas, locale, 25)).toEqual([
+          { first: label, last: label, personas: [...personas.slice(0, 12), ...personas.slice(13)] },
+          { first: `${prefix}Æ`, last: `${prefix}Æ`, personas: [personas[12]] },
+        ]);
+      }
+    });
+  });
   it("uses local name order and preserves spelling", () => {
     for (const [locale, letters] of [
       ["ja", "さあか"],
@@ -97,12 +113,12 @@ describe("modal page buttons", () => {
   });
   afterEach(() => picker.restore());
   const questionKey = "commands.compact.save_as_doc_persona_question";
-  function open(count = 2) {
+  function open(count = 2, submission: "reply" | "replace" = "reply") {
     return promptWithPaginatedModal(picker.interaction, "en-US", {
       modalCustomId: "test",
       modalTitleKey: "commands.compact.save_as_doc_modal_title",
       questionKey,
-      submission: "reply",
+      submission,
       pages: Array.from({ length: count }, (_, index) => ({
         label: String(index + 1),
         components: [
@@ -111,8 +127,8 @@ describe("modal page buttons", () => {
       })),
     });
   }
-  it("reopens the same and different pages and accepts only the first submission", async () => {
-    const result = open();
+  it.each(["reply", "replace"] as const)("keeps the first submission and its %s receipt", async (mode) => {
+    const result = open(2, mode);
     await picker.tick();
     expect(picker.current()).toMatchObject({ flags: MessageFlags.Ephemeral | MessageFlags.IsComponentsV2 });
     expect(collectTextDisplays(picker.current())).toEqual([`### ${localizedCopy("en-US", questionKey)}`]);
@@ -122,12 +138,30 @@ describe("modal page buttons", () => {
     expect(new Set(picker.forms.map((form) => form.custom_id)).size).toBe(3);
     expect(picker.forms.map((form) => form.components[0].component?.value)).toEqual(["1", "1", "2"]);
     const winner = picker.submit(2);
-    picker.submit(0);
-    expect((await result).interaction?.id).toBe(winner.id);
-    picker.close(1);
+    const concurrent = picker.submit(1);
+    const selected = await result;
+    expect(selected.outcome).toBe("submit");
+    expect(selected.interaction?.id).toBe(winner.id);
+    expect(winner.deferred).toBe(mode === "replace");
+    const receipt = { components: [{ type: ComponentType.TextDisplay, content: "Saved" }] };
+    if (mode === "replace") {
+      await winner.editReply(receipt);
+    } else {
+      await winner.reply({ ...receipt, flags: MessageFlags.Ephemeral | MessageFlags.IsComponentsV2 });
+    }
+    const loser = picker.submit(0);
     await picker.tick();
-    expect(picker.current()).toBeUndefined();
-    expect(picker.webhook.deleteMessage).toHaveBeenCalledTimes(1);
+    expect(concurrent.calls.map((call) => call.method)).toEqual(["deferUpdate"]);
+    expect(loser.calls.map((call) => call.method)).toEqual(["deferUpdate"]);
+    if (mode === "replace") {
+      expect(picker.current()).toEqual(receipt);
+      expect(picker.webhook.deleteMessage).not.toHaveBeenCalled();
+    } else {
+      expect(winner.replies).toEqual([{ ...receipt, flags: MessageFlags.Ephemeral | MessageFlags.IsComponentsV2 }]);
+      expect(picker.current()).toBeUndefined();
+      expect(picker.webhook.deleteMessage).toHaveBeenCalledTimes(1);
+    }
+    expect(picker.webhook.editMessage).not.toHaveBeenCalled();
   });
   it.each([undefined, "other"])("refuses a missing or off-page selection %s", async (value) => {
     const result = promptWithPaginatedModal(picker.interaction, "en-US", {
@@ -156,17 +190,19 @@ describe("modal page buttons", () => {
     );
     expect(picker.buttons()).toHaveLength(0);
   });
-  it("can cancel after closing a form", async () => {
-    const result = open();
+  it.each(["reply", "replace"] as const)("acknowledges a %s submission after cancellation", async (mode) => {
+    const result = open(2, mode);
     await picker.tick();
     await picker.press("range_0");
     await picker.press("cancel");
     expect((await result).outcome).toBe("cancelled");
-    picker.close(0);
+    const loser = picker.submit(0);
     await picker.tick();
+    expect(loser.calls.map((call) => call.method)).toEqual(["deferUpdate"]);
     expect(collectTextDisplays(picker.current())).toEqual([localizedCopy("en-US", "general.pagination.cancelled")]);
     expect(picker.buttons()).toHaveLength(0);
     expect(picker.webhook.editMessage).toHaveBeenCalledTimes(1);
+    expect(picker.webhook.deleteMessage).not.toHaveBeenCalled();
   });
   it("lets a form outlive the button collector", async () => {
     const result = open();

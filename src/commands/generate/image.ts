@@ -76,6 +76,7 @@ import { buildImageGenerationInputAttachment } from "@/utils/image/imageGenerati
 import { localizedStatusTitle } from "@/utils/discord/ui/statusTitle";
 import { createStandardEmbed } from "@/utils/discord/embedHelper";
 import { withProviderOptionCopy } from "@/utils/provider/providerOptionRegistry";
+import { generationPersonaOptionValue } from "@/utils/persona/personaOptionValue";
 
 const MODAL_CUSTOM_ID = "generate_image_modal";
 const PROMPT_INPUT_ID = "prompt_input";
@@ -117,7 +118,7 @@ const modelAutocomplete = createGenerationModelAutocomplete("image");
 export const autocomplete: typeof handlePersonaAutocomplete = (client, interaction) =>
   interaction.options.getFocused(true).name === "model"
     ? modelAutocomplete(client, interaction)
-    : handlePersonaAutocomplete(client, interaction);
+    : handlePersonaAutocomplete(client, interaction, generationPersonaOptionValue);
 
 async function getDiffusionModelCodename(diffusionModelId: number): Promise<string> {
   const model = await llmModelRepo.loadDiffusionModelById(diffusionModelId);

@@ -461,9 +461,11 @@ Scope does not restrict Play Scene partners.
 For servers with more than 50 personas, Nudge Studio uses `resolvePersonaFormPage` to split the
 availability checklist by name. The route checks the range label against the current roster when
 the manager opens a page and again on submission. A single-use snapshot identifies the personas
-shown. `nextAvailability` applies the manager's choices to the latest scope, keeping access on other
-pages. `saveIdleNudgeAvailability` writes the switch and scope together. Checking every live persona
-removes the scope. Clearing the last check removes the scope and turns the nudge off.
+shown. An open nudge has no scope row to lock, so `saveIdleNudgeAvailability` locks the custom nudge
+or, for built-ins that share a disabled list, the server. It then reads the switch and scope, applies
+`nextAvailability` to the submitted page and writes both in one transaction. Concurrent saves on
+different pages keep each other's changes. Checking every live persona removes the scope. Clearing
+the last check removes the scope and turns the nudge off.
 
 Persona IDs live in JSONB because cascading deletes could empty a scope and reopen the nudge to
 everyone. Readers filter out deleted IDs instead. Deleting or importing custom idle

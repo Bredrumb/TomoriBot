@@ -25,6 +25,7 @@ import { llmProviderRepo, personaRepository, userRepository } from "@/utils/db/r
 import type { PersonalSpotlightStatus } from "@/utils/db/repositories/UserRepository";
 import * as interactionCore from "@/utils/discord/ui/interactionCore";
 import * as models from "@/utils/provider/generationModels";
+import { generationPersonaOptionValue } from "@/utils/persona/personaOptionValue";
 import { initializeLocalizer } from "@/utils/text/localizer";
 import { callMethods, makeFakeInteraction } from "../../helpers/fakeInteraction";
 import { createLlmRow, createPersona, createUserRow } from "../../helpers/fixtures";
@@ -218,9 +219,9 @@ describe("image persona", () => {
     for (const name of ["model", "persona"])
       expect(options?.find((o) => o.name === name)).toMatchObject({ required: false, autocomplete: true });
     expect(await suggest("model")).toEqual([models.generationModelValue(MODEL)]);
-    expect(await suggest("persona", "40")).toEqual(["40"]);
+    expect(await suggest("persona", "40")).toEqual([generationPersonaOptionValue(40)]);
   });
-  it.each(["40", " persona 40 "])("plans and sends with %s", async (persona) => {
+  it.each([generationPersonaOptionValue(40), " persona 40 "])("plans and sends with %s", async (persona) => {
     await run(persona);
     expect(forms[0].components.map((c) => c.customId)).toEqual([
       "generate_image_auto_prompt",
@@ -235,6 +236,26 @@ describe("image persona", () => {
       aspectRatio: "1:1",
       imageModelSelection: MODEL,
     });
+  });
+  it.each(["42", "persona:42"])("distinguishes the typed nickname %s from a selected ID", async (nickname) => {
+    useRoster(42);
+    personas[6].persona_nickname = nickname;
+    personas[41].persona_nickname = "Mira";
+    const [mira] = await suggest("persona", "Mira");
+
+    await run(nickname);
+    await run(mira);
+    expect(started.map((run) => run.personaUsername)).toEqual([nickname, "Mira"]);
+
+    whitelistOnly(1, 7);
+    const { command } = await run(mira);
+    expect(callMethods(command)).toEqual(["reply"]);
+    expect(command[0].args[0]).toMatchObject({ flags: MessageFlags.Ephemeral });
+    expect(JSON.stringify(command)).toContain(
+      localizedCopy("en-US", "commands.generate.image.persona_unavailable_description"),
+    );
+    expect(forms).toHaveLength(2);
+    expect(started).toHaveLength(2);
   });
   it.each([1, 3])("defaults to the first available persona %i", async (id) => {
     if (id !== 1) whitelistOnly(3, 4);
@@ -255,7 +276,7 @@ describe("image persona", () => {
     noGeneration();
   });
   it.each(["removed", "restricted", "default"])("rechecks the %s sender on submit", async (reason) => {
-    const { submission } = await run(reason === "default" ? undefined : "40", () => {
+    const { submission } = await run(reason === "default" ? undefined : generationPersonaOptionValue(40), () => {
       if (reason === "removed") personas.pop();
       else if (reason === "restricted") whitelistOnly(1);
       else spotlightOnly(2);
@@ -266,7 +287,7 @@ describe("image persona", () => {
     noGeneration();
   });
   it("does not charge or start cooldown after closing", async () => {
-    await run("40", undefined, "auto", true);
+    await run(generationPersonaOptionValue(40), undefined, "auto", true);
     expect(forms).toHaveLength(1);
     noGeneration();
   });

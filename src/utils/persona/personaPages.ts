@@ -36,31 +36,30 @@ export function paginatePersonas<T extends NamedPersona>(
   const language = resolveSupportedLocale(locale);
   const { compare } = nameCollator(language);
   const segmenter = new Intl.Segmenter(language, { granularity: "grapheme" });
-  const sorted = sortPersonasByName(personas, locale);
-  const names = sorted.map(({ persona_nickname }) => {
+  const sorted = sortPersonasByName(personas, language).map((persona) => {
     const letters: string[] = [];
-    for (const { segment } of segmenter.segment(persona_nickname)) {
+    for (const { segment } of segmenter.segment(persona.persona_nickname)) {
       if (/^\p{Nd}$/u.test(segment) && /^\p{Nd}+$/u.test(letters.at(-1) ?? "")) {
         letters[letters.length - 1] += segment;
       } else {
         letters.push(segment);
       }
     }
-    return letters;
+    return { persona, letters };
   });
   const pages: PersonaPage<T>[] = [];
-  const prefix = (index: number, depth: number) => {
-    const letters = names[index];
-    return letters[0].toLocaleUpperCase(language) + letters.slice(1, depth + 1).join("");
-  };
 
-  function split(start: number, end: number, depth: number) {
+  function split(entries: typeof sorted, depth: number) {
+    const letterAt = ({ letters }: (typeof entries)[number]) => letters[depth] ?? "";
+    const byPrefix = entries.toSorted((a, b) => compare(letterAt(a), letterAt(b)));
     const groups: { start: number; end: number; label: string }[] = [];
-    for (let i = start; i < end; ) {
+    for (let i = 0; i < byPrefix.length; ) {
       let next = i + 1;
-      const letter = names[i][depth] ?? "";
-      while (next < end && compare(letter, names[next][depth] ?? "") === 0) next++;
-      groups.push({ start: i, end: next, label: prefix(i, depth) });
+      const letter = letterAt(byPrefix[i]);
+      while (next < byPrefix.length && compare(letter, letterAt(byPrefix[next])) === 0) next++;
+      const { letters } = byPrefix[i];
+      const label = letters[0].toLocaleUpperCase(language) + letters.slice(1, depth + 1).join("");
+      groups.push({ start: i, end: next, label });
       i = next;
     }
 
@@ -82,19 +81,24 @@ export function paginatePersonas<T extends NamedPersona>(
     for (let i = 0; i < groups.length; i = best[i].next) {
       const first = groups[i];
       const last = groups[best[i].next - 1];
-      if (last.end - first.start <= pageSize) {
-        pages.push({ personas: sorted.slice(first.start, last.end), first: first.label, last: last.label });
-      } else if (names[first.start][depth] !== undefined) {
-        split(first.start, first.end, depth + 1);
+      const selection = byPrefix.slice(first.start, last.end);
+      if (selection.length <= pageSize) {
+        const personas = selection
+          .map(({ persona }) => persona)
+          .sort((a, b) => compare(a.persona_nickname, b.persona_nickname));
+        pages.push({ personas, first: first.label, last: last.label });
+      } else if (selection[0].letters[depth] !== undefined) {
+        split(selection, depth + 1);
       } else {
-        const count = Math.ceil((first.end - first.start) / pageSize);
+        const count = Math.ceil(selection.length / pageSize);
+        const boundary = (n: number) => Math.round((n * selection.length) / count);
         for (let j = 0; j < count; j++) {
-          const boundary = (n: number) => first.start + Math.round((n * (first.end - first.start)) / count);
-          pages.push({ personas: sorted.slice(boundary(j), boundary(j + 1)), first: first.label, last: first.label });
+          const personas = selection.slice(boundary(j), boundary(j + 1)).map(({ persona }) => persona);
+          pages.push({ personas, first: first.label, last: first.label });
         }
       }
     }
   }
-  split(0, sorted.length, 0);
+  split(sorted, 0);
   return pages;
 }

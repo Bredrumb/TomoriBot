@@ -33,7 +33,7 @@ import { buildRestrictedErrorDetail } from "@/utils/discord/stream/errorUi";
 import { applyPersonalProviderSelectionsToTomoriState } from "@/utils/provider/personalProviderRuntime";
 import { getCachedAllPersonas } from "@/utils/cache/tomoriStateCache";
 import { loadAvailablePersonas } from "@/utils/persona/availablePersonas";
-import { resolveSelectedPersona } from "@/utils/persona/personaOptionValue";
+import { resolveGenerationPersona } from "@/utils/persona/personaOptionValue";
 import {
   findProviderOption,
   findProviderOptionByActiveProvider,
@@ -322,7 +322,7 @@ export async function executeAutoImageCommand(
   }
   const requested = interaction.options.getString("persona");
   const selectedId = (
-    requested === null ? availablePersonaSummaries[0] : resolveSelectedPersona(availablePersonaSummaries, requested)
+    requested === null ? availablePersonaSummaries[0] : resolveGenerationPersona(availablePersonaSummaries, requested)
   )?.persona_id;
   if (!selectedId) {
     await replyInfoEmbed(interaction, locale, {

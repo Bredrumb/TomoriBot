@@ -324,13 +324,13 @@ describe("Nudge Studio availability pages", () => {
     if (!entry?.custom) throw new Error("Missing custom nudge");
     entry.scope = scope ?? undefined;
     const key = entry.definition.key;
-    const save = spyOn(naturalNudgeRepository, "saveIdleNudgeAvailability").mockResolvedValue(true);
-    const spies = [
-      save,
-      spyOn(naturalNudgeRepository, "loadServerConfig").mockResolvedValue(defaultServerNaturalNudgeConfig(1)),
-      spyOn(naturalNudgeRepository, "listCustomIdleNudges").mockResolvedValue([entry.custom]),
-      spyOn(naturalNudgeRepository, "loadPersonaScopes").mockResolvedValue(new Map(scope ? [[key, scope]] : [])),
-    ];
+    const save = spyOn(naturalNudgeRepository, "saveIdleNudgeAvailability").mockImplementation(
+      async (serverId, savedKey, category, update) => {
+        expect([serverId, savedKey, category]).toEqual([1, key, "ping_user"]);
+        expect(update({ enabled: true, scope })).toEqual(expected);
+        return "success";
+      },
+    );
     try {
       const picker = (await h.open()).edits[0];
       await h.dispatch(formButton(picker, label).customId, "button");
@@ -344,13 +344,13 @@ describe("Nudge Studio availability pages", () => {
         );
       }
       const saved = await h.dispatch(modal.custom_id, "modal");
-      expect(save).toHaveBeenCalledWith(1, key, 7, expected);
+      expect(save).toHaveBeenCalledTimes(1);
       expect(h.recordAction).toHaveBeenCalledTimes(1);
       const content = collectTextDisplays(saved.edits).join("\n");
       expect(content).toMatch(localizedProse(base.locale, "commands.nudge-studio.saved_heading"));
       expect(content).toMatch(localizedProse(base.locale, "commands.nudge-studio.title_ping_user"));
     } finally {
-      for (const spy of spies) spy.mockRestore();
+      save.mockRestore();
     }
   });
 

@@ -192,6 +192,9 @@ deletes the picker independently. With `submission: "replace"`, the helper calls
 on the submission before waiting for any pending page edits. The caller then edits the picker
 through the submission, as `/scheduled-task remove` does.
 
+After selection or cancellation, the helper calls `deferUpdate()` on any later form submission to
+dismiss it quietly.
+
 ### Timing quick reference
 
 | Command style | Defer before work? | Primary API |

@@ -46,7 +46,7 @@ beforeEach(() => {
     spyOn(serverScheduleRepository, "loadReminderSelections").mockImplementation(async () => rows),
     spyOn(serverScheduleRepository, "deleteReminderById").mockResolvedValue(true),
     spyOn(serverScheduleRepository, "updateReminder").mockImplementation(async (input) =>
-      reminderSchema.parse({ ...input, created_by_user_id: user.user_id }),
+      reminderSchema.parse({ ...rows.find((row) => row.reminder_id === input.reminder_id), ...input }),
     ),
   );
 });
@@ -91,7 +91,7 @@ for (const [action, execute] of [
         expect(submission.calls[0].method).toBe("reply");
         expect(picker.forms[1].components[0].component?.value).toBe(`Task ${count}`);
         picker.submit(1, undefined, {
-          reminder_purpose_input: "Updated",
+          reminder_purpose_input: "Observe Mars",
           reminder_time_input: "22:00",
           reminder_interval_input: "0",
         });
@@ -101,8 +101,11 @@ for (const [action, execute] of [
       expect(picker.buttons()).toHaveLength(0);
       if (action === "edit") {
         expect(serverScheduleRepository.updateReminder).toHaveBeenCalledWith(
-          expect.objectContaining({ reminder_id: 999 + count, reminder_purpose: "Updated" }),
+          expect.objectContaining({ reminder_id: 999 + count, reminder_purpose: "Observe Mars" }),
         );
+        const receipt = collectTextDisplays(picker.current()).join("\n");
+        expect(receipt).toContain(localizedCopy("en-US", "commands.scheduled-task.edit.success_title"));
+        expect(receipt).toContain("Observe Mars");
         if (count > 25) expect(picker.webhook.deleteMessage).toHaveBeenCalledTimes(1);
       } else {
         expect(submission.calls[0].method).toBe(count > 25 ? "deferUpdate" : "deferReply");

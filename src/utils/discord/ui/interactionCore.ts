@@ -2415,7 +2415,14 @@ export async function promptWithPaginatedModal(
     })
       .then((form) => {
         openForms--;
-        if (finished) return;
+        if (finished) {
+          if (form.outcome === "submit") {
+            return form.interaction
+              ?.deferUpdate()
+              .catch((error) => log.warn("Failed to acknowledge late modal submission", error));
+          }
+          return;
+        }
         if (form.outcome === "timeout") {
           if (collector.ended && !openForms) finish(form);
           return;

@@ -15,6 +15,7 @@ import * as chat from "@/events/messageCreate/tomoriChat";
 import { PrivacyLevel, savedProviderConfigSchema, type TomoriState } from "@/types/db/schema";
 import type { ModalOptions } from "@/types/discord/modal";
 import type { WhitelistCheckResult } from "@/types/misc/channelWhitelist";
+import { PERSONA_NICKNAME_MAX_LENGTH } from "@/types/personaNaming";
 import * as whitelistCache from "@/utils/cache/channelWhitelistCache";
 import * as spotlightCache from "@/utils/cache/personalSpotlightCache";
 import * as blockCache from "@/utils/cache/personaUserBlockCache";
@@ -31,6 +32,7 @@ import { userNamingRepository } from "@/utils/db/repositories/UserNamingReposito
 import * as interactionCore from "@/utils/discord/ui/interactionCore";
 import * as models from "@/utils/provider/generationModels";
 import * as textModels from "@/utils/provider/textModelSelection";
+import { generationPersonaOptionValue } from "@/utils/persona/personaOptionValue";
 import { initializeLocalizer } from "@/utils/text/localizer";
 import { callMethods, makeFakeInteraction, type FakeCall } from "../../helpers/fakeInteraction";
 import { createPersona, createUserRow } from "../../helpers/fixtures";
@@ -285,18 +287,21 @@ describe("/generate scene options", () => {
   it("keeps every suggestion list within 25 entries and finds the last persona by name", async () => {
     for (const count of [25, 26, 40]) {
       useRoster(count);
-      const last = String(count);
+      const last = generationPersonaOptionValue(count);
       for (const option of ["persona_1", "persona_2", "persona_3"]) {
         whitelist = OPEN_ACCESS;
-        expect(await suggest(option)).toHaveLength(25);
-        expect((await suggest(option, `persona ${last}`))[0]).toBe(last);
+        const choices = await suggest(option);
+        expect(choices).toHaveLength(25);
+        expect(choices[0].length).toBeGreaterThan(PERSONA_NICKNAME_MAX_LENGTH);
+        expect(choices[24].length).toBeLessThanOrEqual(100);
+        expect((await suggest(option, `persona ${count}`))[0]).toBe(last);
 
         whitelistOnly(2, 3, count);
-        expect(await suggest(option)).toEqual(["2", "3", last]);
-        expect(await suggest(option, `persona ${last}`)).toEqual([last]);
+        expect(await suggest(option)).toEqual([generationPersonaOptionValue(2), generationPersonaOptionValue(3), last]);
+        expect(await suggest(option, `persona ${count}`)).toEqual([last]);
 
         whitelistOnly(2, 3);
-        expect(await suggest(option, `persona ${last}`)).toEqual([]);
+        expect(await suggest(option, `persona ${count}`)).toEqual([]);
       }
     }
   });
@@ -304,7 +309,7 @@ describe("/generate scene options", () => {
 
 describe("/generate scene", () => {
   it("runs 40 personas in the chosen order with one quota key per turn", async () => {
-    const calls = await runScene({ speakers: ["40", "1", "26"], cycles: "2" });
+    const calls = await runScene({ speakers: [40, 1, 26].map(generationPersonaOptionValue), cycles: "2" });
     const order = [40, 1, 26, 40, 1, 26];
 
     expect(calls.command).toEqual([]);
@@ -321,7 +326,10 @@ describe("/generate scene", () => {
   });
 
   it("accepts two speakers, a typed name and a model, and asks only for rounds and instructions", async () => {
-    await runScene({ speakers: [" persona 40 ", "2"], model: models.generationModelValue(TEXT_MODEL) });
+    await runScene({
+      speakers: [" persona 40 ", generationPersonaOptionValue(2)],
+      model: models.generationModelValue(TEXT_MODEL),
+    });
     expect(forms.map((form) => form.components.map((field) => field.customId))).toEqual([
       ["generate_scene_cycles", "generate_scene_instructions"],
     ]);
@@ -333,12 +341,44 @@ describe("/generate scene", () => {
     expect(started[0].sceneTurn?.modelSelection).toEqual(TEXT_MODEL);
   });
 
+  it.each(["42", "persona:42"])("distinguishes the typed nickname %s from a selected ID", async (nickname) => {
+    useRoster(42);
+    personas[6].persona_nickname = nickname;
+    personas[41].persona_nickname = "Mira";
+    const [mira] = await suggest("persona_1", "Mira");
+
+    await runScene({ speakers: [nickname, "Persona 1"] });
+    await runScene({ speakers: [mira, "Persona 1"] });
+    expect(started.map((run) => run.sceneTurn?.sequence[0].personaId)).toEqual([7, 42]);
+
+    whitelistOnly(1, 7);
+    const calls = await runScene({ speakers: [mira, "Persona 1"] });
+    expect(answer(calls.command)).toEqual(refusal("persona_unavailable_description", { option: "persona_1" }));
+    expect(forms).toHaveLength(2);
+    expect(started).toHaveLength(2);
+  });
+
   it.each<[string, string[], () => void, string]>([
-    ["a repeated persona", ["40", "1", "persona 40"], () => undefined, "invalid_personas_description"],
-    ["an unknown name", ["1", "Nobody"], () => undefined, "persona_unavailable_description"],
-    ["a persona hidden by the whitelist", ["1", "40"], () => whitelistOnly(1, 2), "persona_unavailable_description"],
-    ["a name hidden by a spotlight", ["1", "Persona 40"], () => spotlightOnly(1, 2), "persona_unavailable_description"],
-    ["a channel with one usable persona", ["1", "2"], () => whitelistOnly(1), "not_enough_personas_description"],
+    ["a repeated persona", ["Persona 40", "Persona 1", "persona 40"], () => undefined, "invalid_personas_description"],
+    ["an unknown name", ["Persona 1", "Nobody"], () => undefined, "persona_unavailable_description"],
+    [
+      "a persona hidden by the whitelist",
+      ["Persona 1", generationPersonaOptionValue(40)],
+      () => whitelistOnly(1, 2),
+      "persona_unavailable_description",
+    ],
+    [
+      "a name hidden by a spotlight",
+      ["Persona 1", "Persona 40"],
+      () => spotlightOnly(1, 2),
+      "persona_unavailable_description",
+    ],
+    [
+      "a channel with one usable persona",
+      ["Persona 1", "Persona 2"],
+      () => whitelistOnly(1),
+      "not_enough_personas_description",
+    ],
   ])("refuses %s before the form opens", async (_case, speakers, restrict, key) => {
     restrict();
     const calls = await runScene({ speakers });
@@ -358,7 +398,7 @@ describe("/generate scene", () => {
       },
     ],
   ])("posts nothing when a speaker is %s while the form is open", async (_case, whileOpen) => {
-    const calls = await runScene({ speakers: ["1", "40"], whileOpen });
+    const calls = await runScene({ speakers: [1, 40].map(generationPersonaOptionValue), whileOpen });
     expect(forms).toHaveLength(1);
     expect(answer(calls.submission)).toEqual(refusal("speakers_changed_description"));
     expect(started).toEqual([]);
@@ -366,7 +406,7 @@ describe("/generate scene", () => {
 
   it("keeps the chosen persona when another one takes its name while the form is open", async () => {
     await runScene({
-      speakers: ["Persona 40", "1"],
+      speakers: ["Persona 40", "Persona 1"],
       whileOpen: () => {
         personas = personas.map((persona) =>
           persona.persona_id === 40

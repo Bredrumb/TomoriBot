@@ -2,6 +2,7 @@ import { computePersonaNudgeFingerprint } from "@/modules/natural-nudges/db/type
 import type { TomoriState } from "@/types/db/schema";
 import { naturalNudgeRepository } from "@/modules/natural-nudges/db/repositories";
 import {
+  CUSTOM_IDLE_NUDGE_KEY_PREFIX,
   CUSTOM_IDLE_NUDGE_LIMIT,
   PERSONA_AUTHORED_IDLE_NUDGE_KEY_PREFIX,
   customIdleNudgeInputSchema,
@@ -191,18 +192,14 @@ function sameAvailability(a: IdleNudgeAvailability, b: IdleNudgeAvailability): b
   return a.scope.length === other.length && a.scope.every((personaId) => other.includes(personaId));
 }
 
-function entryAvailability(entry: StudioEntry): IdleNudgeAvailability {
-  return entry.enabled ? { enabled: true, scope: entry.scope ?? null } : { enabled: false };
-}
-
 // Modal paths pass judgeBlockers: false because resolving tools can outlast Discord's 3-second interaction window.
 export async function loadNudgeStudioView(
   serverId: number,
   category: NaturalNudgeCategory,
-  personas: readonly TomoriState[] | null,
+  personas: readonly TomoriState[],
   options: { judgeBlockers?: boolean } = {},
 ): Promise<NudgeStudioView> {
-  const personaIds = (personas ?? []).flatMap((persona) => (persona.persona_id ? [persona.persona_id] : []));
+  const personaIds = personas.flatMap((persona) => (persona.persona_id ? [persona.persona_id] : []));
   const [config, customs, scopes, personaConfigs] = await Promise.all([
     naturalNudgeRepository.loadServerConfig(serverId),
     naturalNudgeRepository.listCustomIdleNudges(serverId),
@@ -221,7 +218,7 @@ export async function loadNudgeStudioView(
       .filter((custom) => custom.category === category)
       .map((custom) => withScope({ definition: customIdleNudgeDefinition(custom), enabled: custom.enabled, custom })),
   ];
-  const personaEntries = (personas ?? []).flatMap((persona) => {
+  const personaEntries = personas.flatMap((persona) => {
     const personaId = persona.persona_id;
     if (!personaId) return [];
     return listPersonaIdleNudges(personaId, personaConfigs.get(personaId))
@@ -229,7 +226,7 @@ export async function loadNudgeStudioView(
       .map((entry) => ({ definition: entry.definition, enabled: entry.enabled }));
   });
   entries.push(...personaEntries);
-  if (personas && options.judgeBlockers !== false) {
+  if (options.judgeBlockers !== false) {
     const ownerIds = new Set(
       personaEntries.flatMap((entry) =>
         entry.enabled && canIdleNudgeBeBlocked(entry.definition) ? [entry.definition.ownerPersonaId as number] : [],
@@ -257,7 +254,7 @@ export async function loadNudgeStudioView(
     }
   }
   const personaNames = new Map<number, string>();
-  for (const persona of personas ?? []) {
+  for (const persona of personas) {
     if (persona.persona_id) personaNames.set(persona.persona_id, persona.persona_nickname);
   }
   return { category, entries, customCount: customs.length, personaNames };
@@ -388,21 +385,26 @@ export const nudgeStudioOperations = {
     presented: readonly number[],
     checked: ReadonlySet<number>,
   ): Promise<StudioWriteResult> {
-    const view = await loadNudgeStudioView(serverId, category, null);
-    const entry = view.entries.find((candidate) => candidate.definition.key === idleNudgeKey);
-    if (!entry || entry.definition.ownerPersonaId !== undefined) return "stale";
-    const current = entryAvailability(entry);
-    const next = nextAvailability(current, livePersonaIds, presented, checked);
-    const liveCurrent: IdleNudgeAvailability =
-      current.enabled && current.scope
-        ? { enabled: true, scope: current.scope.filter((personaId) => livePersonaIds.includes(personaId)) }
-        : current;
-    if (sameAvailability(liveCurrent, next)) return "unchanged";
-    const customId = entry.custom?.custom_idle_nudge_id ?? null;
-    if (!(await naturalNudgeRepository.saveIdleNudgeAvailability(serverId, idleNudgeKey, customId, next)))
-      return "write-failed";
-    invalidateNaturalNudgeConfigCache(serverId);
-    return "success";
+    if (
+      !idleNudgeKey.startsWith(CUSTOM_IDLE_NUDGE_KEY_PREFIX) &&
+      !BUILTIN_IDLE_NUDGES.some((entry) => entry.category === category && entry.key === idleNudgeKey)
+    )
+      return "stale";
+    const result = await naturalNudgeRepository.saveIdleNudgeAvailability(
+      serverId,
+      idleNudgeKey,
+      category,
+      (current) => {
+        const next = nextAvailability(current, livePersonaIds, presented, checked);
+        const liveCurrent: IdleNudgeAvailability =
+          current.enabled && current.scope
+            ? { enabled: true, scope: current.scope.filter((personaId) => livePersonaIds.includes(personaId)) }
+            : current;
+        return sameAvailability(liveCurrent, next) ? null : next;
+      },
+    );
+    if (result === "success") invalidateNaturalNudgeConfigCache(serverId);
+    return result;
   },
 
   async removeCustomIdleNudges(
