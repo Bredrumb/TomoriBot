@@ -124,6 +124,10 @@ export default {
     tips: {
       title: `💡 Lo que puedes hacer`,
       button: `Lo que puedes hacer`,
+      edit_voice_description: `Edita la voz de la persona en \`/config\` > Persona > Voz > Editar descripción de voz, o prueba una descripción con \`voice_design\` en \`/generate voice-message\`. Asegúrate de que no incluya nombres de personas, descripciones de menores de edad ni palabras sensibles.`,
+      test_voice_description: `Prueba otra descripción con \`voice_design\` en \`/generate voice-message\`. Asegúrate de que no incluya nombres de personas, descripciones de menores de edad ni palabras sensibles.`,
+      revise_speech: `Prueba un saludo breve en \`/generate voice-message\` con la misma voz y sin instrucciones de interpretación.`,
+      test_speech_model: `Prueba la misma persona y modelo de voz con un mensaje breve en \`/generate voice-message\`.`,
       revise_tool_request: `Revisa la entrada de la herramienta e inténtalo de nuevo con una solicitud modificada.`,
       check_tool_configuration: `Comprueba el modelo y la configuración seleccionados para esta herramienta.`,
       revise_image_prompt: `Antes de volver a intentarlo, modifica el prompt de la imagen y revisa las imágenes de referencia que hayas usado.`,
@@ -175,7 +179,6 @@ export default {
       nsfw_jailbreaks: `Si tienes acceso a los comandos con restricción de edad, revisa la configuración de los prompts del servidor con \`/nsfw jailbreaks\`. De forma predeterminada, necesitas el permiso Gestionar servidor.`,
       switch_filtered_model: `Prueba otro modelo en \`/config\` > Modelos > Cambiar modelos o pídele a un administrador del servidor que lo cambie.`,
       review_memories: `Verifica tus memorias y configuración (\`/export personal memories\`, \`/export memories\`, \`/export config\`).`,
-      blacklist_member: `Bloquea a un miembro problemático con \`/moderation\`.`,
     },
     google: {
       "400_default_message": `Hubo un error en el formato de tu solicitud`,

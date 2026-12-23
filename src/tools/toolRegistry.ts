@@ -7,7 +7,7 @@ import type {
   ToolRegistryInterface,
   ToolExecutionEvent,
 } from "../types/tool/interfaces";
-import { getGuildMcpManager } from "../utils/mcp/guildMcpManager";
+import { getGuildMcpManager, guildMcpRouteMode, type GuildMcpRouteMode } from "../utils/mcp/guildMcpManager";
 import { MessageIdMap } from "@/utils/text/messageIdMap";
 import { redactToolParametersForStorage } from "@/utils/tools/toolParameterRedaction";
 import {
@@ -132,7 +132,7 @@ class ToolRegistryImpl implements ToolRegistryInterface {
   async getAvailableToolsWithMCP(
     provider: string,
     stateForContext: ToolStateForContext,
-    streamingContext?: Pick<StreamingContext<SpokenToolTurn>, "spokenTurn" | "voiceRelay">,
+    streamingContext?: Pick<StreamingContext<SpokenToolTurn>, "spokenTurn" | "voiceRelay" | "builtInSearchOffered">,
   ): Promise<AvailableToolsWithMCP> {
     return getAvailableToolsWithMCPFromRegistry(this.tools.values(), provider, stateForContext, streamingContext);
   }
@@ -151,17 +151,23 @@ class ToolRegistryImpl implements ToolRegistryInterface {
   }
 
   // Guild MCP tools always require follow-up generation because the model must present the remote tool's result.
-  async requiresFollowUp(functionName: string, serverId?: number): Promise<boolean> {
+  async requiresFollowUp(
+    functionName: string,
+    serverId?: number,
+    mode: GuildMcpRouteMode = "connect",
+  ): Promise<boolean> {
     const resolvedFunctionName = resolveBuiltInToolAlias(functionName);
+    const tool = this.getTool(resolvedFunctionName);
+    // An MCP can drop during its own call, and a voice turn cannot wait for it to reconnect and prove the name.
+    if (mode === "connected") return tool ? (tool.requiresFollowUp ?? false) : true;
 
-    if (serverId) {
+    if (serverId && mode === "connect") {
       try {
         const isGuildMcp = (await getGuildMcpManager().getGuildMCPRouting(serverId)).routes.has(resolvedFunctionName);
         if (isGuildMcp) return true;
       } catch {}
     }
 
-    const tool = this.getTool(resolvedFunctionName);
     return tool?.requiresFollowUp ?? false;
   }
 
@@ -169,7 +175,7 @@ class ToolRegistryImpl implements ToolRegistryInterface {
     toolName: string,
     args: Record<string, unknown>,
     context: ToolContext,
-    onStart?: () => void,
+    onStart?: (mcpType?: string) => void,
   ): Promise<ToolResult> {
     const startTime = Date.now();
     const resolvedToolName = resolveBuiltInToolAlias(toolName);
@@ -189,18 +195,22 @@ class ToolRegistryImpl implements ToolRegistryInterface {
     if (serverId) {
       try {
         const guildMcpManager = getGuildMcpManager();
-        const routing = await guildMcpManager.getGuildMCPRouting(serverId, !context.streamContext?.spokenTurn);
+        const routing = await guildMcpManager.getGuildMCPRouting(
+          serverId,
+          guildMcpRouteMode(context.streamContext?.spokenTurn),
+          context.provider,
+        );
         const current = await refreshToolExecutionContext(context);
         if (!current) return unavailable();
         context = current;
-        const route = routing.routes.get(resolvedToolName);
-        const isGuildMcp = Boolean(route);
+        const builtInSearchOffered = resolvedToolName === "web_search" && context.streamContext?.builtInSearchOffered;
+        const route = builtInSearchOffered ? undefined : routing.routes.get(resolvedToolName);
         if (context.isExecutionCancelled?.()) return { success: false };
         const replacementFamily =
           route?.config.server_type === "web_search" || route?.config.server_type === "url_fetcher";
         const replacedBuiltIn =
           (resolvedToolName === "fetch_url" && routing.replaced.has("url_fetcher")) ||
-          (resolvedToolName === "web_search" && routing.replaced.has("web_search"));
+          (resolvedToolName === "web_search" && routing.replaced.has("web_search") && !builtInSearchOffered);
         if (
           (replacementFamily && !configToFeatureFlags(context.tomoriState.config).web_search) ||
           (replacedBuiltIn && !route)
@@ -210,8 +220,10 @@ class ToolRegistryImpl implements ToolRegistryInterface {
             error: localizer(context.locale, "tools.execution.unavailable", { tool: toolName }),
           };
         }
-        if (isGuildMcp) {
+        if (route) {
           log.info(`Executing guild MCP function: ${resolvedToolName} for server ${serverId}`);
+          context = { ...context, progressNoticeState: { attempted: false } };
+          onStart?.(route.config.server_type ?? "general");
           const result = await guildMcpManager.executeGuildMCPFunction(
             serverId,
             resolvedToolName,
@@ -239,7 +251,19 @@ class ToolRegistryImpl implements ToolRegistryInterface {
             );
           }
 
-          return result;
+          const { query } = resolvedArgs;
+          if (
+            result.success ||
+            route.config.server_type !== "web_search" ||
+            typeof query !== "string" ||
+            !query.trim()
+          ) {
+            return result;
+          }
+          const { replaced } = await guildMcpManager.getGuildMCPRouting(serverId, "none", context.provider);
+          const latest = await refreshToolExecutionContext(context);
+          if (!latest || replaced.has("web_search")) return result;
+          return await this.executeBuiltInTool("web_search", { query }, latest, Date.now());
         }
       } catch (error) {
         log.warn(`Error checking/executing guild MCP function '${resolvedToolName}':`, error as Error);
@@ -452,14 +476,18 @@ export async function executeTool(
   return ToolRegistry.executeTool(toolName, args, context);
 }
 
-export async function requiresFollowUp(functionName: string, serverId?: number): Promise<boolean> {
-  return ToolRegistry.requiresFollowUp(functionName, serverId);
+export async function requiresFollowUp(
+  functionName: string,
+  serverId?: number,
+  mode?: GuildMcpRouteMode,
+): Promise<boolean> {
+  return ToolRegistry.requiresFollowUp(functionName, serverId, mode);
 }
 
 export async function getAvailableToolsWithMCP(
   provider: string,
   stateForContext: ToolStateForContext,
-  streamingContext?: Pick<StreamingContext<SpokenToolTurn>, "spokenTurn" | "voiceRelay">,
+  streamingContext?: Pick<StreamingContext<SpokenToolTurn>, "spokenTurn" | "voiceRelay" | "builtInSearchOffered">,
 ): Promise<AvailableToolsWithMCP> {
   return ToolRegistry.getAvailableToolsWithMCP(provider, stateForContext, streamingContext);
 }

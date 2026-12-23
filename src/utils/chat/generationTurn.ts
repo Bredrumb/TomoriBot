@@ -115,6 +115,7 @@ import {
   streamTimeoutTipKeys,
 } from "@/utils/chat/toolLoop";
 import { requiresFollowUp } from "@/tools/toolRegistry";
+import { guildMcpRouteMode, type GuildMcpRouteMode } from "@/utils/mcp/guildMcpManager";
 import {
   VERBATIM_TOOL_CALLING_CONTEXT_DEPTH,
   VERBATIM_TOOL_CALLING_NUDGE,
@@ -419,6 +420,7 @@ async function runGenerationAttempts(
   responseSink: ChatResponseSink,
 ): Promise<GenerationTurnResult> {
   const spokenTurn = context.turn.lockedTurn.admission.incoming.manualStreamingContextOverrides?.spokenTurn;
+  const mcpRouteMode = guildMcpRouteMode(spokenTurn);
   try {
     context.streamingContext.deliveryState ??= { unconfirmed: false };
     context.responseReview = createResponseReviewState(context);
@@ -513,6 +515,7 @@ async function runGenerationAttempts(
             supersededResult.streamResults,
             carriedToolFollowUp,
             attempt.tomoriState.server_id,
+            mcpRouteMode,
           );
         }
         if (context.responseReview) {
@@ -527,6 +530,7 @@ async function runGenerationAttempts(
           prefill: carried.text ? { text: carried.text, source: "continuation" } : context.assistantPrefill,
           tomoriState: attempt.tomoriState,
           forceReason: context.streamingContext.forceReason,
+          streamContext: context.streamingContext,
         });
         // applyAssistantPrefill only appends, so this is exactly the prefill turn or directive.
         const prefillItems = prefilled.contextItems.slice(attemptContextItems.length);
@@ -583,7 +587,12 @@ async function runGenerationAttempts(
           (carried.text || carried.toolResponseDelivered) &&
           result.status === "empty_response" &&
           !isRetryableEmptyResponse(result) &&
-          !(await needsToolFollowUp(result.streamResults, carriedToolFollowUp, attempt.tomoriState.server_id))
+          !(await needsToolFollowUp(
+            result.streamResults,
+            carriedToolFollowUp,
+            attempt.tomoriState.server_id,
+            mcpRouteMode,
+          ))
         ) {
           result = { ...result, status: "completed" };
         }
@@ -1171,11 +1180,13 @@ async function needsToolFollowUp(
   streams: readonly StreamResult[],
   previousAttemptNeedsFollowUp: boolean,
   serverId: number,
+  mcpRouteMode: GuildMcpRouteMode,
 ): Promise<boolean> {
   for (const stream of streams.toReversed()) {
     if (stream.status === "function_call") {
       const call = stream.data as { name?: unknown } | undefined;
-      if (typeof call?.name === "string" && (await requiresFollowUp(call.name.trim(), serverId))) return true;
+      if (typeof call?.name === "string" && (await requiresFollowUp(call.name.trim(), serverId, mcpRouteMode)))
+        return true;
     }
     if (stream.accumulatedText?.trim()) return false;
   }
@@ -1654,7 +1665,12 @@ async function prepareProviderContextItems(args: {
   streamContext: StreamingContext;
 }): Promise<StructuredContextItem[]> {
   const deliberateToolAllowedNames = args.streamContext.deliberateToolAllowedNames;
-  let contextItems = await resolveMediaForModel(args.contextItems, args.tomoriState, deliberateToolAllowedNames);
+  let contextItems = await resolveMediaForModel(
+    args.contextItems,
+    args.tomoriState,
+    deliberateToolAllowedNames,
+    args.streamContext,
+  );
 
   // Adapt verbatim schemas and nudge independently into new arrays per fallback attempt, because contexts can carry
   // the nudge even when no tool schemas resolve.

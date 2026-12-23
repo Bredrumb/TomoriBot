@@ -10,7 +10,7 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 
 Bổ sung tìm kiếm web riêng tư, tự lưu trữ cho TomoriBot bằng [SearXNG](https://docs.searxng.org/).
 
-Công cụ `web_search` truy vấn lần lượt qua Brave, SearXNG, OpenRouter Search và DuckDuckGo theo thứ tự đó. Trong các lượt dùng OpenRouter có khóa đã lưu, OpenRouter Search xử lý tìm kiếm văn bản và bao phủ các tìm kiếm tin tức, bài báo và mã nguồn nếu engine trước đó thất bại. Việc chạy một instance SearXNG cục bộ cung cấp nguồn tìm kiếm tự lưu trữ khi nhà cung cấp bên ngoài chạm giới hạn tần suất hoặc gặp lỗi, đồng thời bật các danh mục tìm kiếm chuyên biệt: `science`, `it`, `files` và `music`.
+Công cụ `web_search` lần lượt truy vấn Brave, SearXNG rồi đến OpenRouter Search. Trong các lượt dùng OpenRouter có khóa đã lưu, OpenRouter Search xử lý tìm kiếm văn bản và bao phủ các tìm kiếm tin tức, bài báo và mã nguồn nếu engine trước đó thất bại. Việc chạy một instance SearXNG cục bộ cung cấp nguồn tìm kiếm tự lưu trữ khi nhà cung cấp bên ngoài chạm giới hạn tần suất hoặc gặp lỗi, đồng thời bật các danh mục tìm kiếm chuyên biệt: `science`, `it`, `files` và `music`.
 
 Chọn một cách thiết lập:
 
@@ -84,9 +84,9 @@ Sau đó chạy `bun run dev` khi container đã khỏe mạnh (`docker ps` hi�
 
 ### Lựa chọn C: Không dùng SearXNG
 
-Để trống `SEARXNG_BASE_URL`. Chuỗi tìm kiếm sẽ thử Brave, sau đó tới OpenRouter Search trên các lượt dùng OpenRouter, rồi đến DuckDuckGo cho các tìm kiếm văn bản. OpenRouter Search dùng model đang hoạt động và tín dụng OpenRouter, kể cả với các model chat miễn phí. Các tìm kiếm văn bản thất bại, bao gồm lỗi thiếu tín dụng, sẽ tự động chuyển tiếp xuống DuckDuckGo.
+Để trống `SEARXNG_BASE_URL`. Chuỗi tìm kiếm sẽ thử Brave, sau đó tới OpenRouter Search trên các lượt dùng OpenRouter. OpenRouter Search dùng model đang hoạt động và tín dụng OpenRouter, kể cả với các model chat miễn phí. Nếu cả hai đều chưa được thiết lập, mọi lượt tìm kiếm sẽ thất bại cho đến khi bạn thêm một trong hai hoặc kết nối một [MCP tìm kiếm](/features/capabilities/tools-and-extensions/web-search/).
 
-Khi chưa cấu hình máy chủ SearXNG, schema `web_search` được tạo ra sẽ không còn quảng cáo các danh mục chỉ có trên SearXNG. Các danh mục phổ thông (`text`, `image`, `video`, `news`) vẫn hiển thị khi Brave đã được cấu hình. OpenRouter Search và DuckDuckGo chỉ cung cấp tìm kiếm văn bản.
+Khi chưa cấu hình máy chủ SearXNG, schema `web_search` được tạo ra sẽ không còn quảng cáo các danh mục chỉ có trên SearXNG. Các danh mục phổ thông (`text`, `image`, `video`, `news`) vẫn hiển thị khi Brave đã được cấu hình. OpenRouter Search chỉ đưa tìm kiếm văn bản vào schema.
 
 Nếu Brave hoặc SearXNG gặp lỗi trong một lượt xử lý, OpenRouter Search vẫn có thể thực hiện các lời gọi `news`, `papers` và `code` kèm trích dẫn văn bản. Nó không thể cung cấp kết quả hình ảnh, video, tệp tin hoặc âm nhạc. Khi mọi engine cho một trong các danh mục đó đều thất bại, model sẽ nhận kết quả báo danh mục không khả dụng và có thể yêu cầu tìm kiếm văn bản thay thế.
 

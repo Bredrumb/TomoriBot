@@ -816,6 +816,7 @@ export class OpenrouterStreamAdapter extends BaseStreamAdapter {
           let committedToAttempt = false;
           let recoveryLogged = false;
           let pendingToolCallChunk: OpenrouterStreamChunk | undefined;
+          let pendingContentFilterChunk: OpenrouterStreamChunk | undefined;
           // True once the body no longer needs cancelling: either the stream ended on its own,
           // or a retry path already cancelled it.
           let readerSettled = false;
@@ -872,7 +873,7 @@ export class OpenrouterStreamAdapter extends BaseStreamAdapter {
                 if (!data) continue;
                 if (data === "[DONE]") {
                   log.info("OpenrouterStreamAdapter: Stream completed [DONE]");
-                  if (pendingToolCallChunk) break responseLoop;
+                  if (pendingToolCallChunk || pendingContentFilterChunk) break responseLoop;
                   continue;
                 }
 
@@ -889,14 +890,25 @@ export class OpenrouterStreamAdapter extends BaseStreamAdapter {
                 if (context.videoRequestDiagnostics) this.captureVideoResponseDiagnostics(videoDiagnostics, parsed);
                 const normalizedChunk = this.normalizeOpenrouterChunk(parsed);
                 if (!normalizedChunk) continue;
-                spendHold?.reportCost(normalizedChunk.usage?.cost);
-                if (normalizedChunk.choices?.[0]?.finishReason === "content_filter") {
-                  yield {
-                    data: normalizedChunk,
-                    provider: "openrouter",
-                    metadata: { timestamp: Date.now(), model: config.model },
+                const { usage } = normalizedChunk;
+                spendHold?.reportCost(usage?.cost);
+                if (pendingContentFilterChunk) {
+                  if (usage && Object.values(usage).some((value) => value !== undefined)) {
+                    pendingContentFilterChunk.usage = usage;
+                    break responseLoop;
+                  }
+                  continue;
+                }
+                const choice = normalizedChunk.choices?.[0];
+                if (choice?.finishReason === "content_filter") {
+                  pendingContentFilterChunk = {
+                    ...normalizedChunk,
+                    choices: [{ index: choice.index, finishReason: choice.finishReason }],
                   };
-                  return;
+                  if (usage) break responseLoop;
+                  lastMeaningfulAt = Date.now();
+                  sawMeaningfulChunk = true;
+                  continue;
                 }
 
                 const midStreamError = this.getMidStreamError(normalizedChunk);
@@ -1002,19 +1014,29 @@ export class OpenrouterStreamAdapter extends BaseStreamAdapter {
                 throw new Error("OpenRouter stream timed out due to inactivity");
               }
             }
-            if (pendingToolCallChunk) {
+            if (pendingToolCallChunk && !pendingContentFilterChunk) {
               yield {
                 data: pendingToolCallChunk,
                 provider: "openrouter",
                 metadata: { timestamp: Date.now(), model: config.model },
               };
             }
+          } catch (error) {
+            if (!pendingContentFilterChunk) throw error;
           } finally {
             // Cancel unfinished stream readers on any non-EOF exit so the response body, buffers, and socket do not
             // leak.
             if (!readerSettled) {
               await reader.cancel().catch(() => undefined);
             }
+          }
+          if (pendingContentFilterChunk) {
+            yield {
+              data: pendingContentFilterChunk,
+              provider: "openrouter",
+              metadata: { timestamp: Date.now(), model: config.model },
+            };
+            return;
           }
 
           if (!committedToAttempt && !attemptFailed && this.speakerGuardPendingTail) commit(attempt.body);

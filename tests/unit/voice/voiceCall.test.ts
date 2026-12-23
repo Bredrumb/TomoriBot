@@ -186,6 +186,7 @@ import { stubGlobalFetch } from "../../helpers/fetchStub";
 import { expectForEveryLocale, localizedCopy, localizedProse } from "../../helpers/localeCases";
 import { createGuildTextChannel } from "../../helpers/discordChannels";
 import { createLlmRow, createPersona, createUserRow } from "../../helpers/fixtures";
+import { enableGuildMcp } from "../../helpers/guildMcp";
 import { createSpeechMp3, createSpeechWav } from "../../helpers/speechAudio";
 
 const guildId = "111111111111111111";
@@ -259,6 +260,7 @@ async function voiceJoinFixture(
     guildId?: string;
     clipOutput?: (request: ProviderStructuredJsonRequest) => unknown;
     structuredMemoryModel?: boolean;
+    realMcpRouting?: boolean;
   } = {},
 ) {
   const sockets: FakeTranscriptionSocket[] = [];
@@ -487,7 +489,9 @@ async function voiceJoinFixture(
         ]),
       ),
   );
-  spyOn(getGuildMcpManager(), "getGuildMCPRouting").mockResolvedValue({ routes: new Map(), replaced: new Set() });
+  if (!options.realMcpRouting) {
+    spyOn(getGuildMcpManager(), "getGuildMCPRouting").mockResolvedValue({ routes: new Map(), replaced: new Set() });
+  }
   spyOn(userCache, "getCachedBlacklistStatus").mockResolvedValue(false);
   spyOn(userCache, "getCachedBlacklistStatusOrThrow").mockResolvedValue(false);
   spyOn(userRepository, "getPrivacyLevel").mockImplementation((id) => userCache.getCachedPrivacyLevel(id));
@@ -1728,7 +1732,7 @@ test("a quiet room hears and remembers one topic until a human speaks again", as
   await waitForStt(() => transport.mock.calls.length === 1);
   const turn = chatTurns.mock.calls[0]?.[0];
   if (!turn) throw new Error("Expected a voice nudge");
-  expect(turn.manualStreamingContextOverrides?.spokenTurn?.toolNames).toEqual([]);
+  expect(turn.manualStreamingContextOverrides?.spokenTurn).toMatchObject({ toolNames: [], mcpTools: false });
   expect(isLocalTurnAnchor(turn.message)).toBe(true);
   expect(turn.message.content).toBe("");
   expect(turn.message.author.id).toBe(speaker.id);
@@ -2032,7 +2036,11 @@ test("a quiet call welcomes eligible arrivals together with no speaker caption o
   expect(events.some((event) => event.includes(left.displayName) && !event.includes(first.displayName))).toBe(true);
   expect(prompt).not.toContain(blocked.displayName);
   expect(input.message.content).toBe("");
-  expect(input.manualStreamingContextOverrides?.spokenTurn).toMatchObject({ unprompted: true, toolNames: [] });
+  expect(input.manualStreamingContextOverrides?.spokenTurn).toMatchObject({
+    unprompted: true,
+    toolNames: [],
+    mcpTools: false,
+  });
   expect(caption).not.toHaveBeenCalled();
   expect(f.session.history.map(({ authorType, content }) => [authorType, content])).toEqual([["persona", reply]]);
 });
@@ -2254,14 +2262,48 @@ test.each([
   },
   { enabled: true, hasTools: true, deliberate: true, utterance: "Cancel the reminder.", expected: [] },
   { enabled: true, hasTools: true, deliberate: true, utterance: "Roll a die.", expected: [] },
+  {
+    enabled: true,
+    hasTools: true,
+    deliberate: false,
+    mcp: "general",
+    utterance: "What do my notes say about the match?",
+    expected: ["fetch_url", "hang_up", "interact_with_channel", "lookup_topics", "manage_task", "web_search"],
+  },
+  {
+    enabled: true,
+    hasTools: true,
+    deliberate: false,
+    mcp: "web_search",
+    utterance: "Can you look up the match results?",
+    expected: ["fetch_url", "hang_up", "interact_with_channel", "lookup_topics", "manage_task"],
+  },
+  {
+    enabled: true,
+    hasTools: true,
+    deliberate: true,
+    mcp: "web_search",
+    utterance: "Can you search the web for the match results?",
+    expected: ["fetch_url", "lookup_topics"],
+  },
+  {
+    enabled: true,
+    hasTools: true,
+    deliberate: true,
+    mcp: "general",
+    utterance: "もう通話を切って",
+    expected: ["hang_up"],
+  },
 ])("a spoken provider request scopes its tool declarations ($enabled, $hasTools, $deliberate, $utterance)", async ({
   enabled,
   crossChannel = true,
   hasTools,
   deliberate,
+  mcp = "none",
   utterance,
   expected,
 }) => {
+  using _mcp = mcp === "none" ? undefined : enableGuildMcp("lookup_topics", mcp === "general" ? null : mcp);
   const llm = createLlmRow({ llm_id: 14, llm_codename: "fixture-warmup-model", has_tools: hasTools });
   const persona = createPersona({
     llm,
@@ -2275,7 +2317,7 @@ test.each([
       cross_channel_messaging_enabled: crossChannel,
     },
   });
-  const fixture = await joinFromTextChannel({ persona });
+  const fixture = await joinFromTextChannel({ persona, realMcpRouting: mcp !== "none" });
   spyOn(dbClient, "sql").mockImplementation((async () => []) as unknown as typeof dbClient.sql);
   spyOn(keyRotation, "selectApiKey").mockResolvedValue({ apiKey: "fixture-key", rotationKeyId: null, isMainKey: true });
   spyOn(userCache, "getCachedUserRow").mockResolvedValue(createUserRow({ user_disc_id: fixture.speaker.id }));
@@ -2320,7 +2362,72 @@ test.each([
       "self_reminder",
     ]);
   }
-  expect(routing.mock.calls.every(([, includeRoutes]) => includeRoutes === false)).toBe(true);
+  expect(new Set(routing.mock.calls.map(([, mode]) => mode))).toEqual(new Set(["connected"]));
+});
+
+test("a call runs an MCP tool behind a wait line and answers after an empty model reply", async () => {
+  using mcp = enableGuildMcp("lookup_topics", "web_search");
+  const f = await textInCallFixture({ mode: "default", realMcpRouting: true });
+  const waitClip = spyOn(f.session.clips, "nextWait");
+  f.stream
+    .mockResolvedValueOnce({
+      status: "function_call",
+      accumulatedText: "Let me check.",
+      data: { name: "lookup_topics", args: { query: "match" } },
+    })
+    .mockResolvedValueOnce({ status: "empty_response" });
+  await f.say(f.speaker.user, "Can you look up the match?");
+  await waitForVoiceTurn(f.session);
+  expect(mcp.callTool.mock.calls.map(([call]) => call)).toEqual([
+    { name: "lookup_topics", arguments: { query: "match" } },
+  ]);
+  expect(waitClip.mock.calls).toEqual([["web_search", "en"]]);
+  expect(f.stream).toHaveBeenCalledTimes(3);
+  expect(f.session.history.at(-1)).toMatchObject({ authorType: "persona", content: "That cat looks very cozy." });
+});
+
+test("a search MCP that connects during a spoken turn can be called in that turn", async () => {
+  using mcp = enableGuildMcp("lookup_topics", "web_search");
+  const connect = mcp.connect.getMockImplementation();
+  if (!connect) throw new Error("Expected the fixture connection");
+  mcp.connect.mockResolvedValue(null);
+  const f = await textInCallFixture({ mode: "default", realMcpRouting: true });
+  f.stream.mockImplementationOnce(async () => {
+    mcp.connect.mockImplementation(connect);
+    await getGuildMcpManager().getGuildMCPRouting(f.persona.server_id);
+    return { status: "function_call", data: { name: "lookup_topics", args: { query: "match" } } };
+  });
+  await f.say(f.speaker.user, "Can you look up the match?");
+  await waitForVoiceTurn(f.session);
+  expect(mcp.callTool).toHaveBeenCalledTimes(1);
+});
+
+test.each([
+  { mode: "default", type: "General Purpose", serverType: null, connects: 1, generic: true },
+  { mode: "default", type: "Prose Linter", serverType: "prose_linter", connects: 0, generic: false },
+  { mode: "minimal", type: "General Purpose", serverType: null, connects: 0, generic: false },
+] as const)("a $mode call connects a $type MCP $connects times on joining", async ({
+  mode,
+  serverType,
+  connects,
+  generic,
+}) => {
+  using mcp = enableGuildMcp("lookup_topics", serverType);
+  const persona = createPersona({
+    speech_voice_design_prompt: "A gentle voice",
+    config: { web_search_enabled: false, cross_channel_messaging_enabled: false, task_management_enabled: false },
+  });
+  const { clipRequest } = await joinFromTextChannel({
+    persona,
+    mode,
+    realMcpRouting: true,
+    clipOutput: () => ({ en: [], ja: [] }),
+  });
+  await waitForStt(() => clipRequest.mock.calls.length > 0);
+  expect(mcp.connect).toHaveBeenCalledTimes(connects);
+  const lines = Object.keys((clipRequest.mock.calls[0]?.[1] as { properties: object }).properties);
+  expect(lines.includes("generic_wait")).toBe(generic);
+  expect(lines).not.toContain("wait");
 });
 
 async function textInCallFixture({
@@ -2332,6 +2439,7 @@ async function textInCallFixture({
   diagnostics = false,
   deliberateTools = false,
   clipOutput,
+  realMcpRouting,
 }: {
   privateRoom?: boolean;
   transcripts?: boolean;
@@ -2341,6 +2449,7 @@ async function textInCallFixture({
   diagnostics?: boolean;
   deliberateTools?: boolean;
   clipOutput?: (request: ProviderStructuredJsonRequest) => unknown;
+  realMcpRouting?: boolean;
 } = {}) {
   const llm = createLlmRow({
     llm_id: 14,
@@ -2371,7 +2480,7 @@ async function textInCallFixture({
     persona_nickname: "Bau",
     trigger_words: ["Bau"],
   });
-  const fixture = await joinFromTextChannel({ persona, mode, diagnostics, clipOutput });
+  const fixture = await joinFromTextChannel({ persona, mode, diagnostics, clipOutput, realMcpRouting });
   const { session, client, room, speaker, stream, transport } = fixture;
   const second = await fixture.addSpeaker("444444444444444445", "Neri");
   const outside = await fixture.addSpeaker("444444444444444446", "Pip", { room: fixture.destination });
@@ -2586,7 +2695,7 @@ test("a text relay is offered outside voice and speaks once in the matched room"
   expect((await send("Loung")).data).toEqual({ status: "spoken" });
   const call = f.stream.mock.calls.find((args) => args[10]?.spokenTurn);
   expect(call?.[0].id).toBe(f.room.id);
-  expect(call?.[10]?.spokenTurn?.toolNames).toEqual([]);
+  expect(call?.[10]?.spokenTurn).toMatchObject({ toolNames: [], mcpTools: false });
   const prompt = f.promptText();
   for (const field of [request, prior, f.outside.displayName, f.general.name]) expect(prompt).toContain(field);
   const listeners = prompt
@@ -3404,7 +3513,7 @@ test("Live executes only admitted voice tools and correlates results and cancell
   const search = new WebSearchTool();
   spyOn(searchCapabilities, "resolveWebSearchToolCapabilities").mockResolvedValue({
     categories: ["text"],
-    engineLabel: "DuckDuckGo",
+    engineLabel: "OpenRouter Search",
   });
   const tools = [search, new HangUpTool(), new ManageTaskTool(), new InteractWithChannelTool(), new FetchUrlTool()];
   spyOn(ToolRegistry, "getTool").mockImplementation((name) => tools.find((tool) => tool.name === name));
@@ -4717,6 +4826,20 @@ test("voice clips are prepared after joining, survive room moves, and are rebuil
     String(url).endsWith("/transcriptions") ? [] : [JSON.parse(String(init?.body)).text],
   );
   expect(spoken.slice(-2)).toEqual(["uh-huh", "oh"]);
+});
+
+test("a failed custom speech request for a voice clip produces one provider report", async () => {
+  const response = Promise.withResolvers<unknown>();
+  const { session, transport } = await joinFromTextChannel({ clipOutput: () => response.promise });
+  const report = spyOn(providerErrors, "reportProviderFailure").mockResolvedValue(undefined);
+  const detail = "Synthetic clip synthesis failure";
+  transport.mockResolvedValueOnce(Response.json({ message: detail }, { status: 503 }));
+  response.resolve({ en: ["mm", "oh"], ja: [] });
+
+  await waitForStt(() => session.clips.preparation.kept === 1);
+  const reports = report.mock.calls.filter(([entry]) => entry.detail?.includes(detail));
+  expect(reports).toHaveLength(1);
+  expect(reports[0]?.[0]).toMatchObject({ dimensions: { provider: "tts-voice-design" } });
 });
 
 test("tool waits rotate heard phrases across pools and turns", async () => {
@@ -6047,7 +6170,7 @@ test.each([
     });
     await say(userId, text);
     expect(stream).toHaveBeenCalledTimes(1);
-    expect(stream.mock.calls[0]?.[10]?.spokenTurn?.toolNames).toEqual([]);
+    expect(stream.mock.calls[0]?.[10]?.spokenTurn).toMatchObject({ toolNames: [], mcpTools: false });
     expect(f.promptText()).toContain("<listen>");
     expect(session.history.at(-1)).toMatchObject({ authorType: "user", content: text });
     expect(session.memoryTranscript.take()).toHaveLength(0);
@@ -6179,7 +6302,7 @@ test("an invited bot gets a bounded exchange, yields to a human and waits throug
   spyOn(userCache, "getCachedUserRow").mockResolvedValue(null);
   const generate = spyOn(chat, "tomoriChat").mockImplementation(async (input) => {
     const spoken = input.manualStreamingContextOverrides?.spokenTurn;
-    if (input.message.author.id === peer.id) expect(spoken?.toolNames).toEqual([]);
+    if (input.message.author.id === peer.id) expect(spoken).toMatchObject({ toolNames: [], mcpTools: false });
     await spoken?.admit();
     return "run";
   });
@@ -8097,9 +8220,10 @@ test("voice warm-up explains a blocked design and gates the final server provide
       inGuild: () => true,
       memberPermissions: new PermissionsBitField(manager ? PermissionFlagsBits.ManageGuild : 0n),
     }) as ButtonInteraction;
-  expect(tips?.render("en-US", viewer(false)).content).toContain(
-    localizedCopy("en-US", "genai.tips.edit_voice_description"),
-  );
+  const tipContent = tips?.render("en-US", viewer(false)).content;
+  expect(tipContent).toContain(localizedCopy("en-US", "genai.tips.edit_voice_description"));
+  expect(tipContent).toContain(localizedCopy("en-US", "genai.tips.switch_model_provider"));
+  expect(tipContent).not.toContain(localizedCopy("en-US", "genai.tips.test_voice_description"));
   expect(detail?.access?.canOpen(viewer(false))).toBe(false);
   expect(detail?.access?.canOpen(viewer(true))).toBe(true);
   expect(detail?.render("en-US", viewer(true)).content).toContain(providerDetail);

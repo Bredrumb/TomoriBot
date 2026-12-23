@@ -16,6 +16,24 @@ sidebar:
 
 工具响应体积上限为 8 MiB（对于 SSE 连接，该上限包含整个数据流）。如果工具返回超出限制，请向提供方请求分页或缩小返回结果。
 
+### 搜索类MCP失败时
+<!-- anchor: when-a-search-mcp-fails -->
+
+如果`网络搜索`类型的MCP无法访问、需要重新登录，或在搜索过程中失败，她会改用已设置的[搜索引擎](/features/capabilities/tools-and-extensions/web-search/)。如果搜索本身成功，只是没有找到结果，她就不会改用这些引擎。
+
+选用MCP后，查询仍可能发给其他提供方。即使你在`/providers`中移除了Brave密钥，她仍可以使用bot宿主配置的Brave密钥或已配置的SearXNG服务器。在由OpenRouter处理的对话轮次，她也可以通过Exa调用OpenRouter Search。
+
+`URL 抓取`类型的MCP没有后备方案，因此在它不可用期间，她无法打开网页。
+
+### 语音通话中的MCP
+<!-- anchor: mcps-in-voice-calls -->
+
+在`默认（较慢，但可以使用网页搜索等工具）`模式的[语音通话](/features/capabilities/voice-chat/talking-in-a-call/)中，她可以使用与文字聊天相同的MCP。`精简（较快，但不能使用工具）`和`实时（Gemini，单人）`通话不使用MCP。
+
+通话里的所有人都会听到她读出的内容，所以让她查询私密数据之前，先看看有谁在听。
+
+为了避免冷场，她会跳过尚未连接的MCP；等待MCP响应时，最多等10秒。被跳过的MCP通常到她下次回答时就能用了。
+
 ### 添加需要登录的 MCP
 
 部分服务（例如 Linear 和 Notion）会要求你登录账号，而不是直接提供令牌。添加此类 MCP 时请将 `认证令牌` 留空。当服务器请求登录时，面板会显示一个 `登录` 按钮：

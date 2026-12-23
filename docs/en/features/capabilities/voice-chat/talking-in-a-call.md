@@ -88,6 +88,9 @@ In `Default` mode, with the matching tools enabled:
   where you can both post.
 - **Set a [reminder](/features/capabilities/scheduled-tasks/):** she says it aloud when it is due.
   If you have left the call, it goes to the voice channel's chat instead.
+- **Use the server's
+  [MCPs](/features/capabilities/tools-and-extensions/mcp-servers/#mcps-in-voice-calls):** "Mirri, what's
+  next on our task board?" Everyone in the call hears the answer.
 
 ## Transcripts, privacy, and memory
 <!-- anchor: transcripts-privacy-and-memory -->

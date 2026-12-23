@@ -61,6 +61,10 @@ function getSearxngBaseUrl(): string | null {
   return raw.replace(/\/+$/, "");
 }
 
+export function isSearxngConfigured(): boolean {
+  return getSearxngBaseUrl() !== null;
+}
+
 export async function isSearxngAvailable(force = false): Promise<boolean> {
   const baseUrl = getSearxngBaseUrl();
   if (!baseUrl) return false;

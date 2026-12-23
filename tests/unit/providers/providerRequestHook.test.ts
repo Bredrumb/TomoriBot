@@ -153,6 +153,35 @@ describe("provider request hook in the stream adapter", () => {
     }
   });
 
+  it.each(["usage", "done", "eof"])("preserves a content refusal followed by %s", async (ending) => {
+    const holds = installTestHook();
+    const usage = { prompt_tokens: 5, completion_tokens: 2, total_tokens: 7, cost: 0.03 };
+    const fetchStub = stubGlobalFetch(() =>
+      sseResponse([
+        { choices: [{ index: 0, delta: { content: "withheld" }, finish_reason: "content_filter" }] },
+        ...(ending === "usage" ? [{ choices: [], usage }] : []),
+        ...(ending === "eof" ? [] : ["[DONE]"]),
+      ]),
+    );
+    try {
+      const adapter = new OpenrouterStreamAdapter();
+      const results = [];
+      for await (const chunk of adapter.startStream(makeStreamConfig(), makeStreamContext())) {
+        results.push(adapter.processChunk(chunk));
+      }
+      expect(results).toHaveLength(1);
+      expect(results[0]).toMatchObject({ type: "error", error: { type: "content_blocked", retryable: false } });
+      expect(results[0]?.content).toBeUndefined();
+      expect(results[0]?.metadata?.usage).toEqual(
+        ending === "usage" ? expect.objectContaining({ totalTokens: 7, cost: 0.03 }) : undefined,
+      );
+      expect(holds[0].reports).toEqual(ending === "usage" ? [0.03] : []);
+      expect(holds[0].released).toBe(true);
+    } finally {
+      fetchStub.mockRestore();
+    }
+  });
+
   it("reports zero and releases the hold when the stream request fails", async () => {
     const holds = installTestHook();
     const fetchStub = stubGlobalFetch(() => Response.json({ error: { message: "fixture failure" } }, { status: 500 }));

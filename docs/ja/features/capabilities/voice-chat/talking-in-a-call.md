@@ -63,6 +63,7 @@ TomoriBotがボイスチャンネルに入ったら、ふだんどおりに話�
 - **チャンネルを読む：**「Mirri、雑談チャンネルに猫の写真を投稿したよ」直近の投稿を最大10件読みます。非公開チャンネルを読むのは、通話の参加者全員に閲覧権限がある場合だけです。
 - **メッセージを投稿する：**「Mirri、雑談チャンネルに『こんにちは』って送って」依頼した人とペルソナの両方が投稿できる公開チャンネルで使えます。
 - **[リマインダー](/features/capabilities/scheduled-tasks/)を設定する：**予定時刻に読み上げます。通話から退出している場合は、代わりにボイスチャンネルのチャットに投稿します。
+- **サーバーの[MCP](/features/capabilities/tools-and-extensions/mcp-servers/#mcps-in-voice-calls)を使う：**「Mirri、タスクボードの次のタスクは？」答えは通話の参加者全員に聞こえます。
 
 ## 文字起こし、プライバシー、記憶
 <!-- anchor: transcripts-privacy-and-memory -->

@@ -20,6 +20,8 @@ import {
   type VoiceChannel,
 } from "discord.js";
 import { InteractWithChannelTool } from "@/tools/functionCalls/interactWithChannelTool";
+import * as searxngService from "@/tools/restAPIs/searxng/searxngService";
+import { WebSearchTool } from "@/tools/webSearch/webSearchTool";
 import { personaUserBlockSchema, PrivacyLevel } from "@/types/db/schema";
 import type { ToolContext } from "@/types/tool/interfaces";
 import * as whitelistCache from "@/utils/cache/channelWhitelistCache";
@@ -39,11 +41,14 @@ import * as personaPost from "@/utils/discord/webhook/personaPost";
 import * as contextBuilder from "@/utils/text/contextBuilder";
 import { initializeLocalizer } from "@/utils/text/localizer";
 import { createGuildTextChannel } from "../../helpers/discordChannels";
+import { useEnvSandbox } from "../../helpers/env";
 import { createPersona, createSpokenTurn } from "../../helpers/fixtures";
+import { enableGuildMcp } from "../../helpers/guildMcp";
 import { localizedCopy } from "../../helpers/localeCases";
 import { stubAllShardOwnership } from "../../helpers/shardOwnership";
 
 stubAllShardOwnership();
+useEnvSandbox(["SEARXNG_BASE_URL"]);
 beforeAll(initializeLocalizer);
 afterEach(() => mock.restore());
 
@@ -70,6 +75,7 @@ function post(content: string, ageMs: number, media: string[] = [], authorId = s
     content,
     author: { id: authorId, username: authorId === speaker.id ? speaker.user.username : "Neri" },
     webhookId: null,
+    client: { user: { id: bot.id } },
     attachments: new Collection(
       media.map((name) => {
         const url = `https://cdn.discordapp.com/attachments/${roomId}/${speaker.id}/${name}`;
@@ -270,6 +276,29 @@ test("a call can post outside Trigger Access without starting a reply on another
   expect(result.success).toBe(true);
   expect(await joinSelfReplyChain(echo)).toBeUndefined();
   expect(f.access).toHaveBeenCalledWith(guildId, channel.id, [everyone.id], undefined);
+});
+
+test("Live searches with the built-in engine and never connects a search MCP", async () => {
+  process.env.SEARXNG_BASE_URL = "http://searxng.example:8080";
+  spyOn(searxngService, "isSearxngAvailable").mockResolvedValue(true);
+  using mcp = enableGuildMcp("lookup_topics", "web_search");
+  const { context } = fixture([]);
+  const room = Object.assign(context.channel as VoiceChannel, { client: context.client });
+  const search = new WebSearchTool();
+  spyOn(ToolRegistry, "getTool").mockImplementation((name) => (name === search.name ? search : undefined));
+  const live = await createLiveVoiceTools(
+    room,
+    speaker.id,
+    context.tomoriState,
+    null,
+    "en-US",
+    () => true,
+    () => {},
+  );
+  live.close();
+  const names = live.declarations.flatMap((entry) => entry.functionDeclarations.map(({ name }) => name));
+  expect(names).toEqual(["web_search"]);
+  expect(mcp.connect).not.toHaveBeenCalled();
 });
 
 test("Live returns channel text and preserves private read restrictions across spoken turns", async () => {

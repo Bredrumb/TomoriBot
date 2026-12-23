@@ -21,6 +21,30 @@ guarantee the server is currently reachable.
 Tool responses are limited to 8 MiB, including the entire stream for SSE connections. Ask the
 provider for pagination or smaller results if a tool exceeds the limit.
 
+### When a search MCP fails
+<!-- anchor: when-a-search-mcp-fails -->
+
+If a `Web Search` MCP can't be reached, needs a new sign-in, or fails during a search, she uses the
+[search engines](/features/capabilities/tools-and-extensions/web-search/) that are set up instead. A
+search that works but finds nothing stays with the MCP.
+
+Choosing an MCP doesn't keep queries with one provider. Even if you remove the Brave key in
+`/providers`, the bot can still use its host's Brave key, a configured SearXNG server, or
+OpenRouter Search through Exa on OpenRouter turns.
+
+A `URL Fetcher` MCP has no backup, so she can't open pages while it is down.
+
+### MCPs in voice calls
+<!-- anchor: mcps-in-voice-calls -->
+
+In a [voice call](/features/capabilities/voice-chat/talking-in-a-call/) in `Default` mode, she can use the
+same MCPs as in text chat. `Minimal` and `Live` calls don't use MCPs.
+
+Everyone in the call hears what she reads out, so check who is listening before you ask for private data.
+
+To keep the call moving, she skips an MCP that isn't connected yet and stops waiting for one after 10 seconds.
+A skipped MCP is usually ready by her next answer.
+
 ### Adding an MCP that needs sign-in
 
 Some services, such as Linear and Notion, ask you to sign in to your account instead of giving you

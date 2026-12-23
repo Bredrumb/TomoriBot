@@ -597,10 +597,13 @@ describe("Voice message command routing", () => {
     expect(payload).not.toContain(providerDetail);
     const tips = collector.mock.calls.find(([options]) => options.customId === "error_tip_details")?.[0];
     const tipText = tips?.render("en-US", modal.interaction as unknown as ButtonInteraction).content;
-    expect(tipText).toContain(localizedCopy("en-US", "genai.tips.test_voice_description"));
+    expect(tipText?.includes(localizedCopy("en-US", "genai.tips.test_voice_description"))).toBe(
+      source === "typed-design",
+    );
     expect(tipText?.includes(localizedCopy("en-US", "genai.tips.edit_voice_description"))).toBe(
       source === "persona-design",
     );
+    expect(tipText).toContain(localizedCopy("en-US", "genai.tips.switch_model_provider_personal"));
   });
 
   it("does not retry synthesis through the other slot after synthesis or delivery failure", async () => {

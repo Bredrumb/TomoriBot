@@ -63,6 +63,7 @@ TomoriBot加入你的語音頻道後，直接開口就好。她會聽每個人�
 - **讀取頻道訊息：**「Mirri，我剛在general貼了一張貓咪照片。」她最多會讀取最近10則貼文。只有通話中的每個人都能讀取私人頻道時，她才會讀取該頻道。
 - **傳送訊息：**「Mirri，幫我在general跟大家打聲招呼。」你和她都必須能在該公開頻道發文。
 - **設定[提醒](/features/capabilities/scheduled-tasks/)：** 時間到了，她會開口提醒你。如果你已經離開通話，她會改把提醒發到語音頻道的聊天。
+- **使用伺服器的[MCP](/features/capabilities/tools-and-extensions/mcp-servers/#mcps-in-voice-calls)：**「Mirri，我們任務看板上的下一項是什麼？」通話中的每個人都會聽到答案。
 
 ## 轉錄文字、隱私和記憶
 <!-- anchor: transcripts-privacy-and-memory -->

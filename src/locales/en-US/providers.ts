@@ -123,9 +123,8 @@ export default {
     tips: {
       title: `💡 What you can do`,
       button: `What You Can Do`,
-      describe_voice: `Describe how the voice sounds, for example "A warm, clear voice with a relaxed pace."`,
-      edit_voice_description: `Edit the persona's voice under \`/config\` > Persona > Voice > Edit Voice Description.`,
-      test_voice_description: `Try a description once with the \`voice_design\` option in \`/generate voice-message\` without changing the saved voice.`,
+      edit_voice_description: `Edit the persona's voice under \`/config\` > Persona > Voice > Edit Voice Description, or test a description once with \`voice_design\` in \`/generate voice-message\`. Make sure there are no named people, underage descriptions, or sensitive wording.`,
+      test_voice_description: `Try a different description with \`voice_design\` in \`/generate voice-message\`. Make sure there are no named people, underage descriptions, or sensitive wording.`,
       revise_speech: `Try a short greeting in \`/generate voice-message\` with the same voice and no delivery directions.`,
       test_speech_model: `Test the same persona and speech model with a short message in \`/generate voice-message\`.`,
       revise_tool_request: `Review the tool's input and try again with a revised request.`,
@@ -178,7 +177,6 @@ export default {
       nsfw_jailbreaks: `If you have access to age-restricted commands, review the server's prompt settings with \`/nsfw jailbreaks\`. This requires Manage Server by default.`,
       switch_filtered_model: `Try a different model in \`/config\` > Models > Switch Models or ask a server manager to switch it.`,
       review_memories: `Check your memories and config (\`/export personal memories\`, \`/export memories\`, \`/export config\`).`,
-      blacklist_member: `Blacklist a problematic member with \`/moderation\`.`,
       use_personal_providers: `Use your own [personal provider](https://docs.tomoribot.app/en/features/knowledge/personalization/#your-own-providers) with \`/personal providers\` so your requests do not count toward this server's quota.`,
     },
     google: {

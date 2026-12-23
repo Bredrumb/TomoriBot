@@ -74,6 +74,7 @@ O prompt do sistema fica acima da persona e molda o `Comportamento Geral`:
 - `/config` > `Comportamento` > `Comportamento Geral`: defina uma instrução de sistema personalizada (até 16.000 caracteres).
 - `/config` > `Comportamento` > `Comportamento Geral`: escolha entre as predefinições de prompt do sistema. `Default + Image Generation Expert` adiciona orientações para tags de anime e trajes de personagens precisos ao prompt padrão (consulte [Busca de Tags](/features/capabilities/media-generation/image-generation/#tag-lookup)).
 - `/config` > `Comportamento` > `Comportamento Geral`: redefinir para o padrão. A confirmação mostra o prompt anterior para que você possa restaurá-lo se for apagado acidentalmente.
+- `/config` > `Comportamento` > `Comportamento Geral`: defina a `Nota de Contexto`, uma instrução do sistema colocada perto da última mensagem, na profundidade que você escolher. Use-a para lembretes que o modelo costuma esquecer em conversas longas.
 
 Use [macros de prompt](/features/prompt-macros/) para inserir nomes ou
 ferramentas disponíveis no prompt do sistema ou no preenchimento de resposta.

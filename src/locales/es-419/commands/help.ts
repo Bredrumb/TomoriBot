@@ -177,7 +177,7 @@ export default {
       provider_choice_vertexexpress: `Google Vertex AI Express`,
       provider_choice_elevenlabs: `ElevenLabs TTS`,
       brave_title: `Configurar clave de API de Brave Search`,
-      brave_description: `Brave Search es opcional y solo mejora mis búsquedas. NO potencia mi IA ya que eso lo maneja tu proveedor principal.
+      brave_description: `Brave Search es opcional y solo me permite buscar en la web. NO potencia mi IA ya que eso lo maneja tu proveedor principal.
 - Permite búsqueda de imágenes, videos y noticias
 - Proporciona información en tiempo real de internet
 - Mejora mi capacidad para responder preguntas actuales`,
@@ -189,7 +189,7 @@ export default {
 5. Copia e ingresa tu clave usando {configBraveapiSet}`,
       brave_important_title: `Notas importantes:`,
       brave_important_description: `- Esto está separado de tu proveedor de IA principal
-- Sin la clave de Brave, aún puedo hacer búsquedas web
+- Sigo funcionando sin una clave de API de Brave. En ese caso, la búsqueda web usa SearXNG, OpenRouter o un MCP de búsqueda, si hay alguno configurado
 - Brave incluye $5 en créditos gratis, luego se cobra. Si solo quieres el nivel gratuito, establece un límite en el [panel de límites de Brave](https://api-dashboard.search.brave.com/app/subscriptions/usage-limits)`,
       brave_footer: `Para tu proveedor de IA principal, elige otro de la página de Claves de API en \`/help\``,
       google_title: `Configurar clave de API de Google Gemini`,
@@ -372,7 +372,7 @@ Ingresa \`{project_id}::{location}\` con {configSetup} o {configApikeySet}
         description:
           "La configuración está lista. Esto es lo que puedo hacer ahora que puedo hablar.\n- **Usa emoji y stickers de este servidor** una vez ejecutes {expressionsInitialize}.\n- **Saluda a nuevos miembros** desde {configWelcome}.\n- **Recuerda y recuerda**: solo pídeme que te lo recuerde, o cuéntame algo que valga la pena guardar.\n- **Busca en la web** y usa herramientas, encendidas en {configTools}.\n- **Crea imágenes, videos y voz** con {generateImage}, {generateVideo}, y {generateVoice}.\n\nLa mayoría de mis ajustes viven en {config}.",
         footer:
-          "**Brave Search** agrega resultados web a la búsqueda que ya hago. Necesita su propia clave, y **Obtener una clave de API** en Configuración abre su guía. El sitio de documentación es la versión completa de este panel, y explica cada ajuste en detalle.",
+          "**Brave Search** me permite buscar en la web. Necesita su propia clave, y **Obtener una clave de API** en Configuración abre su guía. El sitio de documentación es la versión completa de este panel, y explica cada ajuste en detalle.",
       },
     },
     personal_profile: {

@@ -2123,7 +2123,10 @@ describe("runGenerationTurn fallback behavior", () => {
     }
   });
 
-  it("settles a fallback after a failed attempt's visible tool output only when no follow-up is owed", async () => {
+  it.each([
+    ["text", undefined, "connect"],
+    ["spoken", createSpokenTurn({ mcpTools: true }), "connected"],
+  ] as const)("settles a %s fallback after visible tool output only when no follow-up is owed", async (_, spokenTurn, mode) => {
     const { ToolRegistry } = await import("@/tools/toolRegistry");
     const followUp = spyOn(ToolRegistry, "requiresFollowUp").mockImplementation(async (name) => name === "web_search");
     try {
@@ -2137,6 +2140,9 @@ describe("runGenerationTurn fallback behavior", () => {
       ] as const) {
         toolLoopCalls.length = 0;
         const context = makeContext(makeLlm(1, "primary-model"), makeLlm(2, "fallback-model"));
+        if (spokenTurn) {
+          context.turn.lockedTurn.admission.incoming.manualStreamingContextOverrides = { spokenTurn };
+        }
         const answer = primary === "answered_search" ? "Rain is forecast this afternoon." : "";
         const timeout = partialFailure("timeout", answer);
         const reaction = {
@@ -2175,6 +2181,7 @@ describe("runGenerationTurn fallback behavior", () => {
         expect(result.toolResponseDelivered).toBe(true);
         expect(result.personaResponses.map((response) => response.text)).toEqual(answer ? [answer] : []);
       }
+      expect(new Set(followUp.mock.calls.map(([, , routeMode]) => routeMode))).toEqual(new Set([mode]));
     } finally {
       followUp.mockRestore();
     }

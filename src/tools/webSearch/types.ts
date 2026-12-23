@@ -14,7 +14,7 @@ export interface WebSearchEngineFailure {
   status?: number;
 }
 
-export type WebSearchEngineName = "brave" | "searxng" | "openrouter" | "duckduckgo";
+export type WebSearchEngineName = "brave" | "searxng" | "openrouter";
 
 export interface WebSearchEngine {
   readonly name: WebSearchEngineName;

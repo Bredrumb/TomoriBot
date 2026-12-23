@@ -274,7 +274,7 @@ bun run setup:tokenizers --family novelai_glm
 
 El descargador escribe en el directorio `tokenizers/` del repositorio. Si `TOKENIZER_ASSET_DIR` apunta a otro lugar, copia allí los directorios de familias descargados. Reinicia TomoriBot después de instalar o reparar recursos, porque el tiempo de ejecución almacena en caché los errores de carga.
 
-El respaldo seguro de `fetch_url` y el respaldo de `web_search` de DuckDuckGo se ejecutan dentro del proceso, por lo que ninguno necesita una instalación adicional.
+El respaldo seguro de `fetch_url` se ejecuta dentro del proceso y no necesita una instalación adicional. `web_search` necesita al menos un motor de búsqueda; consulta [Búsqueda web](/features/capabilities/tools-and-extensions/web-search/) para conocer las opciones.
 
 ## Mantenimiento, actualización y copias de seguridad
 

@@ -10,7 +10,7 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 
 Agrega búsqueda web privada y autohospedada a TomoriBot usando [SearXNG](https://docs.searxng.org/).
 
-La herramienta `web_search` consulta una cadena de respaldo del motor: Brave, SearXNG y DuckDuckGo. La ejecución de una instancia local de SearXNG proporciona una fuente de búsqueda autohospedada cuando un proveedor externo alcanza límites de velocidad o falla, y permite categorías de búsqueda especializadas: `science`, `it`, `files` y `music`.
+La herramienta `web_search` consulta Brave, SearXNG y OpenRouter Search, en ese orden. En los turnos de OpenRouter con una clave guardada, OpenRouter Search se encarga de las búsquedas de texto y cubre las de noticias, artículos académicos y código si falla un motor anterior. La ejecución de una instancia local de SearXNG proporciona una fuente de búsqueda autohospedada cuando un proveedor externo alcanza límites de velocidad o falla, y permite categorías de búsqueda especializadas: `science`, `it`, `files` y `music`.
 
 Elige una ruta de instalación:
 
@@ -84,9 +84,9 @@ Luego ejecuta `bun run dev` una vez que el contenedor esté en buen estado (`doc
 
 ### Opción C: Sin SearXNG
 
-Deja `SEARXNG_BASE_URL` sin configurar. La cadena vuelve a caer hasta `Brave → DuckDuckGo`.
+Deja `SEARXNG_BASE_URL` sin configurar. La cadena prueba Brave y luego OpenRouter Search, este último solo en los turnos de OpenRouter. OpenRouter Search usa el modelo activo y créditos de OpenRouter, incluso con modelos de chat gratuitos. Si ninguno de los dos está configurado, las búsquedas fallan hasta que agregues uno o conectes un [MCP de búsqueda](/features/capabilities/tools-and-extensions/web-search/).
 
-Cuando no se configura ningún servidor SearXNG, el esquema `web_search` ensamblado ya no anuncia categorías exclusivas de SearXNG. Las categorías comunes (`text`, `image`, `video`, `news`) aún aparecen cuando Brave está configurado, y la búsqueda de solo texto aparece cuando solo está disponible el respaldo integrado de DuckDuckGo.
+Cuando no se configura ningún servidor SearXNG, el esquema `web_search` ensamblado ya no anuncia categorías exclusivas de SearXNG. Las categorías comunes (`text`, `image`, `video`, `news`) aún aparecen cuando Brave está configurado. Con OpenRouter Search solo aparece la búsqueda de texto.
 
 ---
 

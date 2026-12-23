@@ -124,6 +124,10 @@ export default {
     tips: {
       title: `💡 Điều bạn có thể làm`,
       button: `Điều bạn có thể làm`,
+      edit_voice_description: `Sửa giọng của persona trong \`/config\` > Persona > Giọng nói > Sửa mô tả giọng đọc, hoặc thử một mô tả bằng \`voice_design\` trong \`/generate voice-message\`. Đảm bảo không nêu tên người, mô tả người chưa thành niên hoặc dùng từ ngữ nhạy cảm.`,
+      test_voice_description: `Thử mô tả khác bằng \`voice_design\` trong \`/generate voice-message\`. Đảm bảo không nêu tên người, mô tả người chưa thành niên hoặc dùng từ ngữ nhạy cảm.`,
+      revise_speech: `Thử một lời chào ngắn trong \`/generate voice-message\` với cùng giọng đọc và không có chỉ dẫn cách thể hiện.`,
+      test_speech_model: `Thử cùng persona và model giọng nói với một tin nhắn ngắn trong \`/generate voice-message\`.`,
       revise_tool_request: `Kiểm tra lại dữ liệu đầu vào của công cụ và thử lại với yêu cầu đã điều chỉnh.`,
       check_tool_configuration: `Kiểm tra model và cấu hình đã chọn cho công cụ này.`,
       revise_image_prompt: `Sửa prompt tạo ảnh và xem lại ảnh tham chiếu (nếu có) trước khi thử lại.`,
@@ -174,7 +178,6 @@ export default {
       nsfw_jailbreaks: `Nếu bạn có thể dùng các lệnh giới hạn độ tuổi, hãy kiểm tra cài đặt prompt của máy chủ bằng \`/nsfw jailbreaks\`. Theo mặc định, lệnh này yêu cầu quyền \`Quản lý máy chủ\`.`,
       switch_filtered_model: `Thử model khác trong \`/config\` > Model > Chuyển đổi model hoặc nhờ người quản lý máy chủ đổi model.`,
       review_memories: `Kiểm tra bộ nhớ và cấu hình của bạn (\`/export personal memories\`, \`/export memories\`, \`/export config\`).`,
-      blacklist_member: `Đưa thành viên gây sự cố vào danh sách đen bằng \`/moderation\`.`,
       use_personal_providers: `Dùng [nhà cung cấp cá nhân](https://docs.tomoribot.app/vi/features/knowledge/personalization/#your-own-providers) của riêng bạn với \`/personal providers\` để các yêu cầu của bạn không tính vào hạn mức của máy chủ này.`,
     },
     google: {

@@ -242,25 +242,43 @@ describe("Media generation failures", () => {
     const errors = spyOn(log, "error").mockResolvedValue(undefined);
     const warnings = spyOn(log, "warn").mockImplementation(() => {});
     const copy = spyOn(providerOptions, "withProviderOptionCopy");
+    spyOn(downloads, "safeDownload").mockResolvedValue({ success: true, buffer: png, contentType: "image/png" });
     const reservation = { quotaDate: "2026-10-28", userCounted: true, serverwidePeriodStart: null };
     spyOn(imageQuota, "reserveImageQuota").mockResolvedValue({ allowed: true, reservation });
     spyOn(videoQuota, "reserveVideoQuota").mockResolvedValue({ allowed: true, reservation });
     for (const command of [image, video]) {
+      mockGenerationModal(command === image ? "image_upload_1" : undefined);
       for (const [status, method, key] of [
-        [400, "editReply", "commands.generate.delivery_failed"],
+        [413, "editReply", "commands.generate.delivery_failed"],
         [503, "followUp", "commands.generate.delivery_unconfirmed"],
       ] as const) {
         modal = makeFakeInteraction();
         const original = modal.interaction.editReply;
         modal.interaction.editReply = async (...args) => {
-          if ((args[0] as { files?: unknown[] }).files?.length)
+          const payload = args[0] as { files?: AttachmentBuilder[] };
+          if (payload.files?.some((file) => file.name !== "image_generation_input.txt")) {
             throw Object.assign(new Error("Upload error"), { status });
+          }
           return original(...args);
         };
         await runMediaCommand(command);
         const last = modal.calls.at(-1);
+        const notice = last?.args[0] as { files?: AttachmentBuilder[]; embeds?: EmbedBuilder[] };
+        expect(modal.calls.filter((call) => ["editReply", "followUp"].includes(call.method))).toHaveLength(
+          command === video ? 2 : 1,
+        );
         expect(last?.method).toBe(method);
-        expect(JSON.stringify(last?.args[0])).toContain(localizedCopy("en-US", key));
+        expect(notice.embeds?.[0]?.data.description).toBe(localizedCopy("en-US", key));
+        if (command === image && status === 413) {
+          expect(notice.embeds?.[0]?.data.footer?.text).toBe(
+            localizedCopy("en-US", "commands.generate.image.recovery_file_footer"),
+          );
+          expect(notice.files).toEqual([expect.objectContaining({ name: "image_generation_input.txt" })]);
+          const input = String(notice.files?.[0]?.attachment);
+          for (const value of ["fixture prompt", "1:1", "reference.png"]) expect(input).toContain(value);
+        } else {
+          expect(notice.files).toBeUndefined();
+        }
         expect(copy.mock.lastCall?.[0]).toEqual(["genai.tips.check_media_delivery"]);
       }
     }
@@ -349,12 +367,12 @@ describe("Media generation failures", () => {
     }
   });
 
-  it("separates Google image refusals from empty responses", async () => {
-    spyOn(log, "error").mockResolvedValue(undefined);
+  it.each(["google", "vertexexpress"])("separates %s image refusals from empty responses", async (provider) => {
+    const errors = spyOn(log, "error").mockResolvedValue(undefined);
     const base = await credentials.resolveCapabilityCredentials(1, "image-standard");
     spyOn(credentials, "resolveCapabilityCredentials").mockResolvedValue({
       ...base,
-      provider: "google",
+      provider,
       apiKey: "fixture-key",
       customEndpoint: undefined,
     });
@@ -369,6 +387,7 @@ describe("Media generation failures", () => {
       ],
     ] as const) {
       modal = makeFakeInteraction();
+      errors.mockClear();
       const fetch = stubGlobalFetch(() => Response.json(body));
       try {
         await runMediaCommand(image);
@@ -377,6 +396,9 @@ describe("Media generation failures", () => {
           localizedCopy("en-US", `commands.generate.image.${description}`),
         );
         expect(copy.mock.lastCall?.[0]).toEqual([`genai.tips.${tip}`]);
+        expect(errors.mock.calls.some((call) => call[2]?.errorType === "ImageGenerationFailed")).toBe(
+          description === "error_no_image",
+        );
       } finally {
         fetch.mockRestore();
       }

@@ -3,6 +3,7 @@ import type { Client } from "discord.js";
 import { ThinkingLevel } from "@google/genai";
 import type { LlmRow, TomoriState } from "@/types/db/schema";
 import { ContextItemTag, type StructuredContextItem } from "@/types/misc/context";
+import type { StreamingContext } from "@/types/tool/interfaces";
 import type { ChatIncoming, ToolHistoryEntry } from "@/utils/chat/types";
 import { log } from "@/utils/misc/logger";
 import { providerUsesApiFamily } from "@/utils/provider/providerInfoRegistry";
@@ -123,6 +124,7 @@ export async function applyAssistantPrefill(args: {
   prefill: TurnPrefill | null;
   tomoriState: TomoriState;
   forceReason?: boolean;
+  streamContext?: StreamingContext;
 }): Promise<{ contextItems: StructuredContextItem[]; outputPrefill: string | undefined }> {
   const applied = await applyTurnPrefill(args);
   if (
@@ -163,7 +165,11 @@ async function applyTurnPrefill(args: Parameters<typeof applyAssistantPrefill>[0
   const text =
     args.prefill.source === "continuation"
       ? args.prefill.text.trim()
-      : (await createToolPromptMacroResolverForState(args.tomoriState).expand(args.prefill.text)).trim();
+      : (
+          await createToolPromptMacroResolverForState(args.tomoriState, undefined, args.streamContext).expand(
+            args.prefill.text,
+          )
+        ).trim();
   if (!text) return { contextItems: args.contextItems, outputPrefill: undefined };
 
   const botName = args.tomoriState.persona_nickname || process.env.DEFAULT_BOTNAME || "Tomori";

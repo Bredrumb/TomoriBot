@@ -1,10 +1,10 @@
 import { isBraveSearchAvailable } from "@/tools/restAPIs/brave/braveSearchService";
-import { isSearxngAvailable } from "@/tools/restAPIs/searxng/searxngService";
+import { isSearxngAvailable, isSearxngConfigured } from "@/tools/restAPIs/searxng/searxngService";
 import { BASE_SEARCH_CATEGORIES, SEARCH_CATEGORIES, type SearchCategory, type WebSearchEngineName } from "./types";
 
 export interface WebSearchToolCapabilities {
   categories: SearchCategory[];
-  engineLabel: string;
+  engineLabel?: string;
 }
 
 function describeEngine(engineName: WebSearchEngineName): string {
@@ -15,9 +15,11 @@ function describeEngine(engineName: WebSearchEngineName): string {
       return "SearXNG";
     case "openrouter":
       return "OpenRouter Search";
-    case "duckduckgo":
-      return "DuckDuckGo";
   }
+}
+
+export async function isBuiltInSearchSetUp(serverId: number, provider?: string): Promise<boolean> {
+  return provider === "openrouter" || isSearxngConfigured() || (await isBraveSearchAvailable(serverId));
 }
 
 export async function resolveWebSearchToolCapabilities(
@@ -45,6 +47,6 @@ export async function resolveWebSearchToolCapabilities(
 
   return {
     categories: ["text"],
-    engineLabel: describeEngine(provider === "openrouter" ? "openrouter" : "duckduckgo"),
+    engineLabel: provider === "openrouter" ? describeEngine("openrouter") : undefined,
   };
 }

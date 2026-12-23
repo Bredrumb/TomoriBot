@@ -10,7 +10,7 @@ import { Tabs, TabItem } from "@astrojs/starlight/components";
 
 使用[SearXNG](https://docs.searxng.org/)為TomoriBot新增私密、自架的網頁搜尋功能。
 
-`web_search`工具會依序查詢Brave、SearXNG、OpenRouter Search與DuckDuckGo。在使用已儲存金鑰的OpenRouter對話輪中，若前面的引擎失敗，OpenRouter Search會處理文字搜尋並涵蓋新聞、論文與程式碼搜尋。當外部供應商遇到速率限制或失敗時，執行本機SearXNG執行個體可提供自架的搜尋來源，並啟用專屬的搜尋類別：`science`、`it`、`files`與`music`。
+`web_search`工具會依序查詢Brave、SearXNG與OpenRouter Search。在使用已儲存金鑰的OpenRouter對話輪中，若前面的引擎失敗，OpenRouter Search會處理文字搜尋並涵蓋新聞、論文與程式碼搜尋。當外部供應商遇到速率限制或失敗時，執行本機SearXNG執行個體可提供自架的搜尋來源，並啟用專屬的搜尋類別：`science`、`it`、`files`與`music`。
 
 選擇設定路徑：
 
@@ -84,9 +84,9 @@ docker run -d --name searxng -p 8080:8080 \
 
 ### 選項C：無SearXNG
 
-讓`SEARXNG_BASE_URL`保持未設定。文字搜尋會依序嘗試Brave、OpenRouter對話輪中的OpenRouter Search，然後是DuckDuckGo。OpenRouter Search會使用目前啟用的模型與OpenRouter額度，包含免費聊天模型。失敗的文字搜尋（包含額度不足錯誤）會退回至DuckDuckGo。
+讓`SEARXNG_BASE_URL`保持未設定。搜尋會先嘗試Brave，在OpenRouter對話輪中再嘗試OpenRouter Search。OpenRouter Search會使用目前啟用的模型與OpenRouter額度，包含免費聊天模型。如果兩者都沒有設定，在你設定其中一個或連接[搜尋用的MCP](/features/capabilities/tools-and-extensions/web-search/)之前，搜尋都會失敗。
 
-當未設定SearXNG伺服器時，組裝出的`web_search`結構描述不再列出僅限SearXNG的類別。當已設定Brave時，常見類別（`text`、`image`、`video`、`news`）仍會顯示。OpenRouter Search與DuckDuckGo僅提供文字搜尋。
+當未設定SearXNG伺服器時，組裝出的`web_search`結構描述不再列出僅限SearXNG的類別。當已設定Brave時，常見類別（`text`、`image`、`video`、`news`）仍會顯示。OpenRouter Search僅提供文字搜尋。
 
 若Brave或SearXNG在對話輪期間失敗，OpenRouter Search可以文字引用結果滿足`news`、`papers`與`code`呼叫。它無法提供圖片、影片、檔案或音樂結果。當其中一個類別的所有引擎都失敗時，模型會收到類別無法使用的結果，並可改為要求文字搜尋。
 

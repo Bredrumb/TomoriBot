@@ -88,6 +88,7 @@ El mensaje del sistema se encuentra encima de la persona y da forma al `Comporta
 - `/config` > `Comportamiento` > `Comportamiento general`: establece una instrucción personalizada del sistema (hasta 16.000 caracteres).
 - `/config` > `Comportamiento` > `Comportamiento general`: elige entre los preajustes de instrucción del sistema. `Default + Image Generation Expert` agrega pautas para etiquetas de anime y atuendos de personajes precisos a la instrucción predeterminada (consulta [Búsqueda de etiquetas](/features/capabilities/media-generation/image-generation/#tag-lookup)).
 - `/config` > `Comportamiento` > `Comportamiento general`: restablecer los valores predeterminados. La confirmación muestra el mensaje anterior para que pueda restaurarlo si se borra accidentalmente.
+- `/config` > `Comportamiento` > `Comportamiento general`: agrega una `Nota de contexto`, una instrucción del sistema ubicada cerca del último mensaje, a la profundidad que elijas. Úsala para recordarle al modelo lo que suele olvidar en chats largos.
 
 Usa [macros de prompt](/features/prompt-macros/) para insertar nombres o
 herramientas disponibles en el prompt del sistema o en el prellenado de respuesta.

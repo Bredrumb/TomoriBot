@@ -129,6 +129,7 @@ export default {
       category_unavailable_description: `Tìm kiếm \`{category}\` hiện không khả dụng. Vui lòng thử lại sau, hoặc yêu cầu tìm kiếm bằng văn bản.`,
     },
     mcp: {
+      execution_failed: `Công cụ MCP thất bại. Hãy kiểm tra hành động đã có hiệu lực chưa trước khi thử lại.`,
       tool_invoke_title: `🔧 Đang dùng \`{function}\` từ **{server}**...`,
       tool_invoke_description: `Tham số:`,
       tool_invoke_no_params: `Không có tham số.`,

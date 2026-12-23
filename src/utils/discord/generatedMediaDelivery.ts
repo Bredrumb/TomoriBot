@@ -1,4 +1,5 @@
 import { type InteractionEditReplyOptions, type ModalSubmitInteraction, MessageFlags } from "discord.js";
+import type { StandardEmbedOptions } from "@/types/discord/embed";
 import { createStandardEmbed, prepareEmbedModalButtons } from "@/utils/discord/embedHelper";
 import { logDiscordErrorNotice } from "@/utils/discord/ui/errorNotice";
 import { replyInfoEmbed } from "@/utils/discord/ui/interactionCore";
@@ -10,6 +11,7 @@ export async function uploadGeneratedMedia(
   locale: string,
   payload: InteractionEditReplyOptions,
   recoveryTips: (keys: string[]) => Promise<string[]>,
+  recoveryOptions?: () => Pick<StandardEmbedOptions, "footerKey" | "files">,
 ) {
   try {
     return await interaction.editReply(payload);
@@ -37,7 +39,7 @@ export async function uploadGeneratedMedia(
             await interaction.webhook.editMessage(message.id, { components: [buttons.disabledRow] });
         });
       } else {
-        await replyInfoEmbed(interaction, locale, options);
+        await replyInfoEmbed(interaction, locale, { ...options, ...recoveryOptions?.() });
       }
     } catch (noticeError) {
       log.warn("Could not report generated media delivery", noticeError, {

@@ -12,11 +12,12 @@ import type {
   TypedMCPToolResult,
   MCPServerResponse,
 } from "@/types/tool/mcpTypes";
-import type { ToolContext } from "@/types/tool/interfaces";
+import type { SpokenToolTurn, ToolContext } from "@/types/tool/interfaces";
 import { getGuildMcpConfigReadResult } from "@/utils/cache/guildMcpConfigCache";
 import { toolRepository } from "@/utils/db/repositories/ToolRepository";
 import { sendToolNotice } from "@/utils/discord/toolProgressNotice";
 import { sendFetchProgressNotice } from "@/tools/fetchUrl/fetchProgressNotice";
+import { isBuiltInSearchSetUp } from "@/tools/webSearch/capabilities";
 import { getSearchNoticeTitleVars } from "@/tools/webSearch/categoryMetadata";
 import { getEndpointRemotePolicy, validateRemoteUrl } from "@/utils/security/remoteUrlSecurity";
 import { localizer } from "@/utils/text/localizer";
@@ -35,6 +36,14 @@ interface GuildMcpRoute {
 interface GuildMcpRouting {
   routes: Map<string, GuildMcpRoute>;
   replaced: Set<string>;
+}
+
+export type GuildMcpRouteMode = "connect" | "connected" | "none";
+
+// A voice turn takes only live connections, because waiting for an MCP to connect would leave the call silent.
+export function guildMcpRouteMode(spokenTurn: Pick<SpokenToolTurn, "mcpTools"> | undefined): GuildMcpRouteMode {
+  if (!spokenTurn) return "connect";
+  return spokenTurn.mcpTools ? "connected" : "none";
 }
 
 async function validateReplacementUrls(value: unknown, schema: unknown, propertyName = ""): Promise<void> {
@@ -58,6 +67,8 @@ const CONNECTION_TTL_MS = (Number(process.env.GUILD_MCP_CONNECTION_TTL_MINUTES) 
 const CONNECT_TIMEOUT_MS = Number(process.env.GUILD_MCP_CONNECT_TIMEOUT_MS) || 15_000;
 
 const EXECUTION_TIMEOUT_MS = Number(process.env.GUILD_MCP_EXECUTION_TIMEOUT_MS) || 30_000;
+
+const SPOKEN_EXECUTION_TIMEOUT_MS = Math.min(EXECUTION_TIMEOUT_MS, 10_000);
 
 // Base circuit-breaker quarantine because an unreachable server would otherwise re-pay the connect timeout on every
 // generation and fallback model, stalling chat.
@@ -104,7 +115,7 @@ class GuildMcpManager {
 
   private evictionTimer: ReturnType<typeof setInterval> | null = null;
 
-  private connectingKeys = new Set<string>();
+  private connecting = new Map<string, Promise<GuildMCPConnection | null>>();
 
   // Elapsed failure entries stay in the map until CONNECT_FAILURE_MEMORY_MS expires (cleared only on connect or
   // explicit disconnect) so retries escalate backoff.
@@ -123,7 +134,11 @@ class GuildMcpManager {
 
   // Tool names alone never grant reserved-tool ownership because only a unique registration matching the family's
   // server_type may replace it.
-  async getGuildMCPRouting(serverId: number, includeRoutes = true): Promise<GuildMcpRouting> {
+  async getGuildMCPRouting(
+    serverId: number,
+    mode: GuildMcpRouteMode = "connect",
+    provider?: string,
+  ): Promise<GuildMcpRouting> {
     const read = await getGuildMcpConfigReadResult(serverId);
     if (read.status !== "fresh") throw new Error("Current MCP registrations unavailable");
     // A prose linter only reviews drafts; author routing would let the model call it (or a sibling
@@ -136,18 +151,23 @@ class GuildMcpManager {
         .map((config) => config.server_type)
         .filter((type): type is string => type === "url_fetcher" || type === "web_search"),
     );
-    if (!includeRoutes) return { replaced, routes: new Map() };
     const reserved = ToolRegistry.getReservedToolNames();
     const candidates = new Map<string, GuildMcpRoute[]>();
-    for (const config of configs) {
+    for (const config of mode === "none" ? [] : configs) {
       if (
         replaced.has(config.server_type ?? "") &&
         configs.filter((row) => row.server_type === config.server_type).length !== 1
       )
         continue;
+      const key = this.poolKey(serverId, config.name);
+      if (mode === "connected" && !this.pool.has(key)) {
+        void this.getRegisteredTool(config);
+        continue;
+      }
       const callable = await this.getRegisteredTool(config);
-      const connection = this.pool.get(this.poolKey(serverId, config.name));
+      const connection = this.pool.get(key);
       if (!callable || !connection || connection.guildMcpId !== config.guild_mcp_id) continue;
+      if (mode === "connected") connection.lastUsedAt = Date.now();
       for (const name of new Set(connection.functionNames)) {
         const replacesOwnFamily =
           (name === "fetch_url" && config.server_type === "url_fetcher") ||
@@ -158,14 +178,16 @@ class GuildMcpManager {
         candidates.set(name, entries);
       }
     }
-    return {
-      replaced,
-      routes: new Map(
-        [...candidates]
-          .filter(([, entries]) => entries.length === 1)
-          .map(([name, entries]) => [name, entries[0] as GuildMcpRoute]),
-      ),
-    };
+    const routes = new Map(
+      [...candidates]
+        .filter(([, entries]) => entries.length === 1)
+        .map(([name, entries]) => [name, entries[0] as GuildMcpRoute]),
+    );
+    const searchRouted = [...routes.values()].some(({ config }) => config.server_type === "web_search");
+    if (replaced.has("web_search") && !searchRouted && (await isBuiltInSearchSetUp(serverId, provider))) {
+      replaced.delete("web_search");
+    }
+    return { replaced, routes };
   }
 
   // Pool lookup verifies guild_mcp_id matches config so a newly created registration with the same name cannot
@@ -200,8 +222,9 @@ class GuildMcpManager {
     );
   }
 
+  // Providers ask right after the turn read its routes, so an MCP still connecting here was not offered.
   async getGuildMCPTools(serverId: number): Promise<CallableTool[]> {
-    const { routes } = await this.getGuildMCPRouting(serverId);
+    const { routes } = await this.getGuildMCPRouting(serverId, "connected");
     const groups = new Map<GuildMCPConnection, Set<string>>();
     for (const [name, route] of routes) {
       const names = groups.get(route.connection) ?? new Set<string>();
@@ -261,9 +284,10 @@ class GuildMcpManager {
     context?: ToolContext,
   ): Promise<TypedMCPToolResult> {
     const executionStartTime = Date.now();
+    const spokenTurn = context?.streamContext?.spokenTurn;
 
     try {
-      const route = (await this.getGuildMCPRouting(serverId)).routes.get(functionName);
+      const route = (await this.getGuildMCPRouting(serverId, guildMcpRouteMode(spokenTurn))).routes.get(functionName);
       if (context) {
         const current = await refreshToolExecutionContext(context);
         if (!current)
@@ -373,7 +397,7 @@ class GuildMcpManager {
       if (context?.isExecutionCancelled?.()) return { success: false };
       const mcpResult = CallToolResultSchema.parse(
         await (conn.client as MCPClient).callTool({ name: functionName, arguments: args }, CallToolResultSchema, {
-          timeout: EXECUTION_TIMEOUT_MS,
+          timeout: spokenTurn ? SPOKEN_EXECUTION_TIMEOUT_MS : EXECUTION_TIMEOUT_MS,
           signal: context?.abortSignal ?? context?.streamContext?.abortSignal,
         }),
       );
@@ -448,7 +472,7 @@ class GuildMcpManager {
         recordChallenge,
       );
       client = discovered.client;
-      const { functionNames } = discovered;
+      const functionNames = discovered.firstPage.tools.map((tool) => tool.name);
 
       await client.close();
 
@@ -551,13 +575,19 @@ class GuildMcpManager {
     const failure = this.connectFailures.get(key);
     if (failure && Date.now() < failure.retryAt) return null;
 
-    if (this.connectingKeys.has(key)) {
-      log.info(`[GuildMcpManager] Connection already in progress for ${key}, skipping`);
-      return null;
-    }
+    // Callers share a connection in progress, because treating it as down would send their search to a built-in engine.
+    const pending =
+      this.connecting.get(key) ??
+      this.openConnection(config, key, privateFailure).finally(() => this.connecting.delete(key));
+    this.connecting.set(key, pending);
+    return pending;
+  }
 
-    this.connectingKeys.add(key);
-
+  private async openConnection(
+    config: GuildMcpServerRow,
+    key: string,
+    privateFailure: boolean,
+  ): Promise<GuildMCPConnection | null> {
     let authorization: McpFetchAuthorization | undefined;
     try {
       if (config.oauth_status) {
@@ -565,7 +595,7 @@ class GuildMcpManager {
       }
       const credential = authorization ?? (await toolRepository.decryptMcpAuthToken(config, privateFailure));
 
-      const { client, functionNames } = await this.connectAndDiscover(
+      const { client, firstPage } = await this.connectAndDiscover(
         `tomoribot-guild-${config.server_id}-${config.name}`,
         config.url,
         credential ?? undefined,
@@ -573,7 +603,22 @@ class GuildMcpManager {
         privateFailure,
       );
 
-      const callableTool = mcpToTool(client);
+      const discoveryClient: Pick<MCPClient, "listTools" | "callTool"> = {
+        listTools: async (params, options) =>
+          params?.cursor === undefined ? firstPage : client.listTools(params, options),
+        callTool: (...args) => client.callTool(...args),
+      };
+      const mcpTool = mcpToTool(discoveryClient as MCPClient);
+      const declaration = await mcpTool.tool().catch(async (error: unknown) => {
+        await this.safeCloseClient(client);
+        throw error;
+      });
+      const declaredNames = new Set(declaration.functionDeclarations?.map(({ name }) => name));
+      const functionNames = firstPage.tools.map(({ name }) => name).filter((name) => name && declaredNames.has(name));
+      const callableTool: CallableTool = {
+        tool: async () => declaration,
+        callTool: mcpTool.callTool.bind(mcpTool),
+      };
 
       const conn: GuildMCPConnection = {
         guildMcpId: config.guild_mcp_id ?? 0,
@@ -646,8 +691,6 @@ class GuildMcpManager {
       }
       await this.recordConnectFailure(config, key, error, privateFailure);
       return null;
-    } finally {
-      this.connectingKeys.delete(key);
     }
   }
 
@@ -697,7 +740,7 @@ class GuildMcpManager {
     serverLabel?: string,
     privateFailure = false,
     onUnauthorized?: (response: Response) => void,
-  ): Promise<{ client: MCPClient; functionNames: string[] }> {
+  ): Promise<{ client: MCPClient; firstPage: Awaited<ReturnType<MCPClient["listTools"]>> }> {
     const client = await this.connectWithFallback(
       clientName,
       url,
@@ -707,8 +750,7 @@ class GuildMcpManager {
       onUnauthorized,
     );
     try {
-      const toolResult = await client.listTools();
-      return { client, functionNames: toolResult.tools.map((tool) => tool.name) };
+      return { client, firstPage: await client.listTools() };
     } catch (error) {
       await this.safeCloseClient(client);
       throw error;

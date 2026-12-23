@@ -16,6 +16,24 @@ sidebar:
 
 工具回應上限為 8 MiB，包含 SSE 連線的整個串流。若某個工具超出此上限，請向供應商查詢分頁或較小的回應格式。
 
+### 搜尋用的MCP失敗時
+<!-- anchor: when-a-search-mcp-fails -->
+
+如果`網頁搜尋`類型的MCP無法連線、需要重新登入，或在搜尋過程中失敗，她會改用已設定的[搜尋引擎](/features/capabilities/tools-and-extensions/web-search/)。如果搜尋正常完成，只是沒有找到結果，就以MCP的結果為準，不會改用其他引擎。
+
+選用MCP後，查詢仍可能送到其他供應商。即使在`/providers`移除Brave金鑰，她仍可使用bot主機的Brave金鑰或已設定的SearXNG伺服器。在OpenRouter回合中，她也可使用透過Exa執行搜尋的OpenRouter Search。
+
+`URL 讀取`類型的MCP沒有備援，所以它無法使用時，她就不能開啟網頁。
+
+### 在語音通話中使用MCP
+<!-- anchor: mcps-in-voice-calls -->
+
+在`預設（較慢，但可使用網路搜尋等工具）`模式的[語音通話](/features/capabilities/voice-chat/talking-in-a-call/)中，她能使用的MCP和文字聊天時相同。`精簡（較快，但無法使用工具）`和`Live（Gemini，單人發言）`通話不會使用MCP。
+
+通話中的每個人都會聽到她念出的內容，所以詢問私人資料前，請先確認有誰在聽。
+
+為了不讓通話停頓，她會略過尚未連線的MCP，等待MCP回應的時間也最多10秒。被略過的MCP通常在她下次回答時就能使用。
+
 ### 新增需要登入的 MCP
 
 有些服務（例如 Linear 與 Notion）會要求你登入帳號，而不是直接給你一組權杖。新增該 MCP 時請將 `驗證權杖` 留空。當伺服器要求登入時，面板會顯示 `登入` 按鈕：

@@ -189,7 +189,8 @@ async function makeBraveApiRequest<T>(
       return {
         success: false,
         error: `API request failed: ${response.statusText}`,
-        statusCode: response.status,
+        // Brave answers both a wrong key and a bad parameter with 422, so only the error code tells them apart.
+        statusCode: errorText.includes("SUBSCRIPTION_TOKEN_INVALID") ? 401 : response.status,
       };
     }
 
@@ -412,10 +413,4 @@ export function isBraveApiKeyError(error: string, statusCode?: number): boolean 
   return (
     statusCode === 401 || statusCode === 403 || keywordErrors.some((keyword) => error.toLowerCase().includes(keyword))
   );
-}
-
-export function isBraveRateLimitError(error: string, statusCode?: number): boolean {
-  const rateLimitKeywords = ["rate limit", "too many requests", "quota exceeded"];
-
-  return statusCode === 429 || rateLimitKeywords.some((keyword) => error.toLowerCase().includes(keyword));
 }

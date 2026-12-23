@@ -14,6 +14,7 @@ import {
   IMAGE_DOWNLOAD_MAX_MB,
   IMAGE_MIN_SIZE_BYTES,
 } from "@/tools/restAPIs/imageSearchResults";
+import type { WebSearchEngineFailure } from "@/tools/webSearch/types";
 import sharp from "sharp";
 import { searxngSearch, formatSearxngResults, extractSearxngImageUrls } from "./searxngService";
 import type { SearxngCategory } from "./types";
@@ -198,9 +199,8 @@ export async function searxng_image_search(args: Record<string, unknown>, contex
 
     if (imageUrls.length === 0) {
       return createToolResult(false, `No accessible ${query} images found via SearXNG.`, {
-        results: `No ${query} images found`,
-        status: "no_results",
-      });
+        failure: "empty_results",
+      } satisfies WebSearchEngineFailure);
     }
 
     if (!context?.channel) {

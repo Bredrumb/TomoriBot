@@ -21,8 +21,8 @@ The system prompt sits above the persona and shapes overall behavior. Everything
 - **System Prompt**: instructions every persona follows. Set a custom system instruction (up to
   16,000 characters), choose from preset system prompts, or reset to the default. The reset
   confirmation shows the previous prompt so you can restore it if cleared accidentally.
-- **Context Note**: a system nudge placed close to the last message, at a depth you choose. Use it
-  for reminders the model tends to forget in long chats.
+- **Context Note**: a system instruction placed close to the last message, at a depth you choose.
+  Use it for reminders the model tends to forget in long chats.
 - **Response Prefill**: text she starts every reply with and continues from. It never shows in
   Discord. Prefill only applies when the model can continue it: the panel shows whether it is
   active, and tells you if the model, its Thinking level (use None or Minimal), or Tool Use stops

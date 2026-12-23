@@ -177,11 +177,11 @@ export default {
       provider_choice_vertexexpress: `Google Vertex AI Express`,
       provider_choice_elevenlabs: `ElevenLabs TTS`,
       brave_title: `设置 Brave Search API 密钥`,
-      brave_description: `Brave Search 是可选项，只用来增强我的搜索能力。它**不**驱动我的 AI，那由你的主提供方负责。\n- 启用图像、视频与新闻搜索\n- 提供来自互联网的实时信息\n- 让我更擅长回答当下的问题`,
+      brave_description: `Brave Search 是可选项，只用来让我搜索网页。它**不**驱动我的 AI，那由你的主提供方负责。\n- 启用图像、视频与新闻搜索\n- 提供来自互联网的实时信息\n- 让我更擅长回答当下的问题`,
       brave_getting_key_title: `获取你的 API 密钥：`,
       brave_getting_key_description: `1. 打开 [Brave Search API](https://brave.com/search/api/)\n2. 注册一个免费账号\n3. 在控制台进入你的 [API Keys](https://api-dashboard.search.brave.com/app/keys) 页面\n4. 新建一个 API 密钥\n5. 复制密钥，用 {configBraveapiSet} 指令填入`,
       brave_important_title: `重要说明：`,
-      brave_important_description: `- 这与你主 AI 提供方的密钥是分开的\n- 没有 Brave API 密钥，我依然可以工作，并使用内置的网页搜索\n- Brave 每月含 5 美元免费额度，超出部分可能计费。如果只想用免费额度，请在 [Brave 用量上限面板](https://api-dashboard.search.brave.com/app/subscriptions/usage-limits) 设置 5 美元上限`,
+      brave_important_description: `- 这与你主 AI 提供方的密钥是分开的\n- 没有Brave API密钥，我依然可以工作。只要设置了SearXNG、OpenRouter或搜索类MCP中的任意一个，网页搜索就会改用它\n- Brave 每月含 5 美元免费额度，超出部分可能计费。如果只想用免费额度，请在 [Brave 用量上限面板](https://api-dashboard.search.brave.com/app/subscriptions/usage-limits) 设置 5 美元上限`,
       brave_footer: `主 AI 提供方请到 \`/help\` 的「API 密钥」页面另选一个提供方`,
       google_title: `设置 Google Gemini API 密钥`,
       google_description: `Google Gemini 提供免费与付费档位，模型能力很强。\n- 有免费档位\n- [Gemini 隐私政策](https://ai.google.dev/gemini-api/terms)`,
@@ -274,7 +274,7 @@ export default {
         description:
           "设置完成了。现在我能说话了，这些是我能做的事。\n- **使用这个服务器的表情与贴纸**，运行 {expressionsInitialize} 之后即可。\n- **欢迎新成员**，在 {configWelcome} 里设置。\n- **记住并提醒**：直接让我提醒你，或者 告诉我值得留下的事。\n- **搜索网页**并使用其他工具，在 {configTools} 里打开。\n- **生成图像、视频和语音**，用 {generateImage}、 {generateVideo} 和 {generateVoice}。\n\n我的大部分开关都在 {config} 里，但不是全部。",
         footer:
-          "**Brave Search** 会给我已有的搜索加上网页 结果。它需要单独的密钥，「设置」里的 **获取 API 密钥** 可从可选服务列表打开指南。 文档站是这块面板的完整版本， 逐项解释了每个设置。",
+          "**Brave Search**能让我搜索网页。它需要单独的密钥，「设置」里的 **获取 API 密钥** 可从可选服务列表打开指南。 文档站是这块面板的完整版本， 逐项解释了每个设置。",
       },
     },
     personal_profile: {

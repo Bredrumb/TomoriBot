@@ -85,8 +85,9 @@ export interface SpokenTurn {
     canRecord: () => boolean;
   };
   minimal: boolean;
+  mcpTools?: boolean;
   toolNames: readonly string[];
-  onToolStart: (toolName: string, mode?: unknown) => (() => void) | undefined;
+  onToolStart: (toolName: string, mode?: unknown, mcpType?: string) => (() => void) | undefined;
   onModelAttempt?: (provider: string, model: string) => void;
   speakerTurns?: number;
   history: readonly SimplifiedMessageForContext[];
@@ -113,6 +114,7 @@ export interface SpokenTurn {
 export type SpokenToolTurn = Pick<
   SpokenTurn,
   | "minimal"
+  | "mcpTools"
   | "peerBotId"
   | "textSource"
   | "requestHangUp"
@@ -162,6 +164,8 @@ export interface StreamingContext<TSpoken extends SpokenToolTurn = SpokenTurn> {
   disableAllTools?: boolean;
   spokenTurn?: TSpoken;
   voiceRelay?: import("@/utils/voice/voiceRelay").VoiceRelay;
+  // A search MCP can reconnect after built-in search was offered, so the call has to follow the offer.
+  builtInSearchOffered?: boolean;
   deliberateToolAllowedNames?: string[];
   disableReminderTool?: boolean;
   disableTaskCreation?: boolean;

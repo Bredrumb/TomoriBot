@@ -17,6 +17,24 @@ Los tokens de autenticación se cifran en reposo. Desactivar un servidor usado p
 
 Las respuestas de las herramientas están limitadas a 8 MiB, incluido todo el flujo para conexiones SSE. Pide al proveedor paginación o resultados más pequeños si una herramienta supera el límite.
 
+### Cuando falla un MCP de búsqueda
+<!-- anchor: when-a-search-mcp-fails -->
+
+Si no se puede conectar con un MCP de tipo `Búsqueda web`, o si este requiere un nuevo inicio de sesión o falla durante una búsqueda, TomoriBot usa en su lugar los [motores de búsqueda](/features/capabilities/tools-and-extensions/web-search/) que estén configurados. Si la búsqueda funciona pero no encuentra nada, se queda con la respuesta del MCP.
+
+Si falla el MCP de búsqueda, TomoriBot puede enviar la consulta a otro proveedor aunque elimines la clave de Brave en `/providers`. Puede usar la clave de Brave configurada en el entorno de ejecución del bot, un servidor SearXNG configurado u OpenRouter Search a través de Exa en turnos de OpenRouter.
+
+Un MCP de tipo `Obtención de URL` no tiene respaldo, así que TomoriBot no puede abrir páginas mientras ese MCP esté caído.
+
+### MCP en llamadas de voz
+<!-- anchor: mcps-in-voice-calls -->
+
+En las [llamadas de voz](/features/capabilities/voice-chat/talking-in-a-call/) con el modo `Predeterminado (más lento, pero permite buscar en la web y más)`, TomoriBot puede usar los mismos MCP que en el chat de texto. Las llamadas con los modos `Mínimo (más rápido, sin herramientas)` y `Live (Gemini, una persona)` no usan MCP.
+
+Todos en la llamada oyen lo que lee en voz alta, así que fíjate en quién está escuchando antes de pedirle datos privados.
+
+Para no frenar la llamada, TomoriBot omite los MCP que todavía no están conectados y no espera a ninguno más de 10 segundos. Un MCP omitido suele estar listo para la siguiente respuesta.
+
 ### Agregar un MCP que requiere inicio de sesión
 
 Algunos servicios, como Linear y Notion, te piden iniciar sesión en tu cuenta en lugar de darte un token. Agrega el MCP dejando `Token de autenticación` en blanco. Cuando el servidor solicita un inicio de sesión, el panel muestra un botón `Iniciar sesión`:

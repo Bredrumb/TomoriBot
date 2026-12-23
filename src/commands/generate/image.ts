@@ -853,6 +853,7 @@ export async function execute(
         files: preparedImage.promptAttachment ? [attachment, preparedImage.promptAttachment] : [attachment],
       },
       (keys) => recoveryTips(keys, imageCreds.source),
+      recoveryOptions,
     );
     if (!sentMessage) return;
     await recordMinimalNoticeRef(sentMessage.id, {

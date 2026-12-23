@@ -304,7 +304,7 @@ describe("tool schema assembly", () => {
   it("assembles web_search with text-only fallback categories", () => {
     const tool = buildWebSearchToolVariant(new WebSearchTool(), {
       categories: ["text"],
-      engineLabel: "DuckDuckGo",
+      engineLabel: "OpenRouter Search",
     });
 
     expect(getEnum(tool, "category")).toEqual(["text"]);

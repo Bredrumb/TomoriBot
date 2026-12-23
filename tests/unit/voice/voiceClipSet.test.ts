@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { VOICE_FRAME_BYTES } from "@/utils/voice/audio";
-import { buildVoiceClipResponseSchema, encodeVoiceClip } from "@/utils/voice/voiceClipSet";
+import { buildVoiceClipResponseSchema, encodeVoiceClip, resolveVoiceWaitCue } from "@/utils/voice/voiceClipSet";
 
 test("clips keep up to three plain-text entries per language", () => {
   const { clips } = buildVoiceClipResponseSchema([], false).parse({
@@ -64,6 +64,23 @@ test("reusable reactions and generic waits accept variants while a farewell take
   expect(clips.filter(({ kind }) => kind === "generic_wait")).toHaveLength(3);
   const { clips: minimal } = buildVoiceClipResponseSchema([], false).parse(output);
   expect(minimal.every(({ kind }) => kind === "interruption")).toBe(true);
+});
+
+test("a server whose only tools come from MCPs still gets generic waits", () => {
+  const { clips } = buildVoiceClipResponseSchema([], true, true).parse({
+    en: [],
+    ja: [],
+    generic_wait: { en: ["One moment."], ja: [] },
+    wait: { web_search: { en: ["Let me check that."], ja: [] } },
+  });
+  expect(clips.map(({ kind }) => kind)).toEqual(["generic_wait"]);
+});
+
+test("an MCP plays the wait line of the built-in tool it replaces", () => {
+  expect(resolveVoiceWaitCue("lookup_topics", undefined, "web_search")).toBe("web_search");
+  expect(resolveVoiceWaitCue("visit_site", undefined, "url_fetcher")).toBe("fetch_url");
+  expect(resolveVoiceWaitCue("lookup_notes", undefined, "general")).toBe("generic_wait");
+  expect(resolveVoiceWaitCue("roll_dice", undefined)).toBeUndefined();
 });
 
 test("wait audio keeps up to 1,500 ms after trimming", () => {

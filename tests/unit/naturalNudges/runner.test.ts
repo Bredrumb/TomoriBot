@@ -23,11 +23,14 @@ import * as plannerModel from "@/modules/natural-nudges/runtime/model";
 import * as toolsModule from "@/modules/natural-nudges/runtime/tools";
 import * as targetsModule from "@/modules/natural-nudges/runtime/targets";
 import { runIdleNudgeAttempt, type IdleNudgeAttempt } from "@/modules/natural-nudges/runtime/runner";
+import * as toolRegistryModule from "@/tools/toolRegistry";
+import { WebSearchTool } from "@/tools/webSearch/webSearchTool";
 import { metricSampleRepository } from "@/utils/db/repositories/MetricSampleRepository";
 import { statRepository } from "@/utils/db/repositories";
 import { personaRepository } from "@/utils/db/repositories/PersonaRepository";
 import { whitelistRepository } from "@/utils/db/repositories/WhitelistRepository";
-import { createCustomIdleNudge, createPersona } from "../../helpers/fixtures";
+import * as textModelSelection from "@/utils/provider/textModelSelection";
+import { createCustomIdleNudge, createLlmRow, createPersona } from "../../helpers/fixtures";
 import type { TomoriChatInput } from "@/utils/chat/types";
 import type { ProviderStructuredJsonRequest } from "@/types/provider/featureInterfaces";
 
@@ -962,12 +965,77 @@ describe("persona-authored delivery recheck", () => {
   });
 });
 
+const contextText = (items: TomoriChatInput["injectedContextItems"]) =>
+  JSON.stringify(items?.flatMap((item) => item.parts) ?? []);
+
+describe("the search tool a nudge names", () => {
+  function nudgeWithSearch(mcpFunctionNames: string[]): IdleNudgeAttempt {
+    toolSpy.mockResolvedValue(new Set(["web_search", "create_task"]));
+    spies.push(
+      spyOn(textModelSelection, "resolveServerTextModel").mockResolvedValue(createLlmRow({ has_tools: true })),
+      spyOn(toolRegistryModule, "getAvailableToolsWithMCP").mockResolvedValue({
+        builtInTools: mcpFunctionNames.length ? [] : [new WebSearchTool()],
+        mcpFunctionNames,
+        mcpToolFamilies: Object.fromEntries(mcpFunctionNames.map((name) => [name, "web_search"])),
+        totalCount: 1,
+      }),
+    );
+    const config = ownerConfig({
+      idle_nudges: [
+        authoredNudge({ prerequisites: ["tool:web_search"], recommended_tools: ["web_search", "create_task"] }),
+      ],
+    });
+    const { attempt } = attemptWithOwnerNudge(config);
+    personaConfigSpy.mockResolvedValue(
+      new Map([
+        [PERSONA_ID, config],
+        [PARTNER_ID, ownerConfig({ persona_id: PARTNER_ID })],
+      ]),
+    );
+    attempt.persona = createPersona({
+      persona_id: PERSONA_ID,
+      server_id: SERVER_ID,
+      llm: createLlmRow({ has_tools: false }),
+    });
+    return attempt;
+  }
+
+  it.each([
+    ["the search MCP's tool", ["library_find", "library_web_search"], "library_web_search"],
+    ["built-in search without one", [], "web_search"],
+  ])("is %s", async (_, mcpFunctionNames, expected) => {
+    await runIdleNudgeAttempt(nudgeWithSearch(mcpFunctionNames));
+    expect(contextText(chatInputs[0].injectedContextItems)).toContain(`\`${expected}\`, \`create_task\``);
+    expect(chatInputs[0].naturalNudge?.toolNames).toEqual(["web_search", "create_task"]);
+  });
+
+  it("is the same for the partners in a scene", async () => {
+    const attempt = nudgeWithSearch(["library_web_search"]);
+    plannerSpy.mockResolvedValue({
+      status: "planned",
+      model: "fixture-planner",
+      usage: null,
+      plan: {
+        nudgeIndex: 0,
+        channelIndex: 0,
+        topic: "trains",
+        openerDirection: "Ask about trains.",
+        agenda: "Learn a route.",
+        scene: { script: [1, 2], partnerAgendas: ["Defend the bus."] },
+      },
+    });
+    attempt.candidates[0].partners = [
+      { persona: createPersona({ persona_id: PARTNER_ID, server_id: SERVER_ID }), interests: [] },
+    ];
+    await runIdleNudgeAttempt(attempt);
+    expect(contextText(chatInputs[0].sceneTurn?.turnContextItems?.[1])).toContain("`library_web_search`");
+  });
+});
+
 describe("Play Scene", () => {
   const OPENER_ID = "1300000000000000500";
   const LEAD_AGENDA = "Win the argument.";
   const PARTNER_AGENDA = "Reveal a secret hobby.";
-  const contextText = (items: TomoriChatInput["injectedContextItems"]) =>
-    JSON.stringify(items?.flatMap((item) => item.parts) ?? []);
 
   it("gives each partner only its own goal on its first turn and anchors every agenda to the opener", async () => {
     spies.push(

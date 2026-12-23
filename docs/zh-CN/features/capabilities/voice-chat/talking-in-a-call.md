@@ -63,6 +63,7 @@ TomoriBot加入语音频道后，你就可以直接开口。她会听大家说�
 - **读取频道：**「Mirri，我刚在general发了一张猫的照片。」她最多会读取近期的10条消息。只有通话里所有人都有权读取某个私密频道时，她才会去读。
 - **发送消息：**「Mirri，在general发条消息打个招呼。」你和她都能发消息的公开频道都可以。
 - **设置[提醒](/features/capabilities/scheduled-tasks/)：**到时间后，她会开口提醒。如果你已经离开通话，提醒会发到语音频道的聊天里。
+- **使用服务器的[MCP](/features/capabilities/tools-and-extensions/mcp-servers/#mcps-in-voice-calls)：**「Mirri，我们任务看板上的下一项是什么？」通话里的所有人都能听到回答。
 
 ## 转写、隐私和记忆
 <!-- anchor: transcripts-privacy-and-memory -->

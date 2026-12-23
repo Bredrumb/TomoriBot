@@ -125,10 +125,13 @@ export default {
           footer: `Open /help to Setup, then Step 1: Get an API Key`,
         },
       },
-      duckduckgo_rate_limit: {
-        title: `DuckDuckGo Rate Limited`,
-        description: `DuckDuckGo search is currently rate limited. For more reliable searching, a server member with \`Manage Server\` permissions can set up Brave Search using \`/providers\`.`,
-        footer: `Open /help to Setup, then Step 1: Get an API Key`,
+      web_search_needs_setup: {
+        title: `Web Search Needs Setup`,
+        description: `I don't have a working search engine here. A member with \`Manage Server\` can add a Brave Search key in \`/providers\`, or connect a search MCP in \`/config\` > Plugins > MCP Servers. Whoever hosts this bot can also run SearXNG. See [Web search](https://docs.tomoribot.app/en/features/capabilities/tools-and-extensions/web-search/).`,
+      },
+      web_search_failed: {
+        title: `Web Search Failed`,
+        description: `None of the search engines I can use here worked. Try again in a few minutes.`,
       },
       operation_failed_title: `Operation Failed`,
       operation_failed_description: `The requested operation could not be completed. Please try again.`,

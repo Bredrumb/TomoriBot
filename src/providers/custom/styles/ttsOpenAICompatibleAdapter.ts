@@ -109,9 +109,10 @@ export async function synthesizeZonosSample(
   const { endpoint, endpointApiKey } = request;
   const useHelper = endpoint.behavior?.zonos_reference_helper === true;
   let signal = request.abortSignal;
+  let timeoutSignal: AbortSignal | undefined;
   if (!signal || !useHelper || !request.onReferencePreparation) {
-    const timeout = AbortSignal.timeout(useHelper ? ZONOS_PREPARATION_MS : resolveTtsSynthesizeTimeoutMs());
-    signal = signal ? AbortSignal.any([signal, timeout]) : timeout;
+    timeoutSignal = AbortSignal.timeout(useHelper ? ZONOS_PREPARATION_MS : resolveTtsSynthesizeTimeoutMs());
+    signal = signal ? AbortSignal.any([signal, timeoutSignal]) : timeoutSignal;
   }
   const endpointKey = createHash("sha256")
     .update(JSON.stringify([endpoint.endpoint_url, endpointApiKey]))
@@ -132,13 +133,15 @@ export async function synthesizeZonosSample(
       },
     );
   const speak = (speaker: ZonosSampleSpeaker) =>
-    synthesizeSpeechViaOpenAICompatibleTts({
-      ...request,
-      voiceName: speaker.speaker_id,
-      sessionId: speaker.session_id,
-      speakerMode: speaker.speaker_mode,
-      abortSignal: signal,
-    });
+    synthesizeSpeechViaOpenAICompatibleTts(
+      {
+        ...request,
+        voiceName: speaker.speaker_id,
+        sessionId: speaker.session_id,
+        speakerMode: speaker.speaker_mode,
+      },
+      timeoutSignal,
+    );
   try {
     if (useHelper) {
       const codes = await resolveZonosReference(
@@ -166,12 +169,16 @@ export async function synthesizeZonosSample(
     if (error instanceof VoiceSampleUnavailableError && !signal.aborted)
       return { success: false, errorKind: "voice_sample_unavailable" };
     const status = error instanceof HostedSpeechError ? error.providerStatus : undefined;
-    const aborted = signal.aborted || (error instanceof Error && error.name === "TimeoutError");
+    const errorKind = request.abortSignal?.aborted
+      ? "cancelled"
+      : signal.aborted || (error instanceof Error && error.name === "TimeoutError")
+        ? "timeout"
+        : "request_failed";
     await reportProviderFailure({
       summary: "Could not resolve Zonos reference speaker",
       errorType: "ProviderError",
       error,
-      expected: aborted || (status !== undefined && status < 500),
+      expected: errorKind !== "request_failed" || (status !== undefined && status < 500),
       serverId,
       userId: endpoint.user_id,
       detail: error instanceof HostedSpeechError ? error.providerDetail : undefined,
@@ -184,7 +191,7 @@ export async function synthesizeZonosSample(
     });
     return {
       success: false,
-      errorKind: aborted ? "timeout" : "request_failed",
+      errorKind,
       providerStatus: status,
       providerDetail: error instanceof HostedSpeechError ? error.providerDetail : undefined,
     };
@@ -193,6 +200,7 @@ export async function synthesizeZonosSample(
 
 export async function synthesizeSpeechViaOpenAICompatibleTts(
   request: TtsOpenAICompatibleSynthesisRequest,
+  timeoutSignal?: AbortSignal,
 ): Promise<TtsCloneResult & { unknownVoice?: boolean }> {
   const { endpoint, endpointApiKey, script, abortSignal, consumeAudio } = request;
 
@@ -227,7 +235,7 @@ export async function synthesizeSpeechViaOpenAICompatibleTts(
   if ("sessionId" in request && request.sessionId) headers["X-TTS-Session-ID"] = request.sessionId;
   if (endpointApiKey) headers.Authorization = `Bearer ${endpointApiKey}`;
 
-  const timeoutSignal = AbortSignal.timeout(resolveTtsSynthesizeTimeoutMs());
+  timeoutSignal ??= AbortSignal.timeout(resolveTtsSynthesizeTimeoutMs());
   const signal = abortSignal ? AbortSignal.any([abortSignal, timeoutSignal]) : timeoutSignal;
 
   const sessionId = "sessionId" in request ? (request.sessionId ?? "") : "";
@@ -278,7 +286,7 @@ export async function synthesizeSpeechViaOpenAICompatibleTts(
       !request.speakerMode &&
       errorText.includes("reference-mode cloning of audio requires")
     ) {
-      return synthesizeSpeechViaOpenAICompatibleTts({ ...request, speakerMode: "embedding", abortSignal: signal });
+      return synthesizeSpeechViaOpenAICompatibleTts({ ...request, speakerMode: "embedding" }, timeoutSignal);
     }
     const unknownVoice =
       response.status === 400 && "sessionId" in request && errorText.includes(`unknown voice '${request.voiceName}'`);

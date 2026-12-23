@@ -55,7 +55,7 @@ A configuração do Google Gemini e do Vertex AI valida as credenciais por meio 
 
 ### Opcional: Chave do Brave Search
 
-O Brave Search é separado do seu provedor de IA e aprimora a pesquisa na web com resultados de imagens, vídeos e notícias. Defina-o em `/providers`. 🟡 O Brave inclui US$ 5/mês de crédito gratuito, portanto, defina um limite de uso de US$ 5 no painel do Brave para evitar cobranças inesperadas.
+O Brave Search é separado do seu provedor de IA. Adicione a chave do Brave em `/providers` para que o TomoriBot possa pesquisar na web, ou consulte [Pesquisa na web](/features/capabilities/tools-and-extensions/web-search/) para ver outras formas de configurar a pesquisa. 🟡 O Brave inclui US$ 5/mês de crédito gratuito, portanto, defina um limite de uso de US$ 5 no painel do Brave para evitar cobranças inesperadas.
 
 ## Escolhendo Modelos
 

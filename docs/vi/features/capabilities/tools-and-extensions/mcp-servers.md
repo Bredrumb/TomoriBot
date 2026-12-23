@@ -16,6 +16,24 @@ Token xác thực được mã hóa khi lưu trữ. Tắt một máy chủ dùng
 
 Phản hồi công cụ bị giới hạn ở mức 8 MiB, bao gồm toàn bộ luồng đối với kết nối SSE. Hãy yêu cầu nhà cung cấp phân trang hoặc trả về kết quả nhỏ hơn nếu một công cụ vượt quá giới hạn này.
 
+### Khi MCP tìm kiếm gặp lỗi
+<!-- anchor: when-a-search-mcp-fails -->
+
+Nếu MCP loại `Tìm kiếm web` không kết nối được, cần đăng nhập lại hoặc gặp lỗi trong lúc tìm kiếm, bot sẽ chuyển sang các [công cụ tìm kiếm](/features/capabilities/tools-and-extensions/web-search/) đã được thiết lập. Nếu lượt tìm kiếm qua MCP thành công nhưng không có kết quả, bot không chuyển sang công cụ khác.
+
+Khi bạn chọn MCP, truy vấn vẫn có thể được gửi tới nhà cung cấp khác. Kể cả khi bạn xóa key Brave trong `/providers`, bot vẫn có thể dùng key Brave do người vận hành bot thiết lập, máy chủ SearXNG đã cấu hình hoặc OpenRouter Search qua Exa trong các lượt dùng OpenRouter.
+
+MCP loại `Trình lấy URL` không có phương án dự phòng, nên bot không mở được trang web trong lúc MCP này ngừng hoạt động.
+
+### MCP trong cuộc gọi thoại
+<!-- anchor: mcps-in-voice-calls -->
+
+Trong [cuộc gọi thoại](/features/capabilities/voice-chat/talking-in-a-call/) ở chế độ `Mặc định (chậm hơn nhưng có thể tìm kiếm web, v.v.)`, bot dùng được các MCP giống như khi trò chuyện bằng văn bản. Cuộc gọi ở chế độ `Tối giản (nhanh hơn nhưng không có công cụ)` và `Live (Gemini, một người nói)` không dùng MCP.
+
+Mọi người trong cuộc gọi đều nghe thấy nội dung bot đọc lên, nên hãy kiểm tra xem ai đang nghe trước khi yêu cầu dữ liệu riêng tư.
+
+Để cuộc gọi không bị ngắt quãng, bot bỏ qua MCP chưa kết nối và không chờ MCP nào quá 10 giây. MCP bị bỏ qua thường đã sẵn sàng khi bot trả lời lần tiếp theo.
+
 ### Thêm một MCP yêu cầu đăng nhập
 
 Một số dịch vụ, chẳng hạn như Linear và Notion, yêu cầu bạn đăng nhập vào tài khoản thay vì cấp token. Hãy thêm MCP đó và để trống ô `Token xác thực`. Khi máy chủ yêu cầu đăng nhập, bảng điều khiển sẽ hiển thị nút `Đăng nhập`:

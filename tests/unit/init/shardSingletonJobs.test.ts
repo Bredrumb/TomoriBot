@@ -28,6 +28,7 @@ import * as embeddingCache from "@/utils/cache/openrouterEmbeddingModelCache";
 import * as mediaPricing from "@/utils/provider/openrouterMediaPricing";
 import * as events from "@/handlers/eventHandler";
 import { registerServerCountReporter, type ServerCountReport } from "@/utils/discord/serverCountReporters";
+import { log } from "@/utils/misc/logger";
 import { useEnvSandbox } from "../../helpers/env";
 
 useEnvSandbox(["NODE_ENV", "DISCORD_TOKEN"]);
@@ -254,6 +255,40 @@ describe("singleton job dispatch", () => {
     await avatars.reconcilePresetMainAvatars(client);
     expect(patch).toHaveBeenCalledTimes(2);
     expect(stamp).toHaveBeenCalledTimes(2);
+  });
+
+  test("avatar fan-out stays silent when no owned cached guilds need an update", async () => {
+    const base = (1400000000000000000n >> 24n) << 24n;
+    const missingId = base.toString();
+    const foreignId = (base + (2n << 22n)).toString();
+    client.guilds.cache.set(foreignId, Reflect.construct(Guild, [client, { id: foreignId, name: "fixture" }]));
+    const load = spyOn(personaRepository, "loadUnsyncedMainPointers").mockResolvedValue([]);
+    const info = spyOn(log, "info").mockImplementation(() => {});
+    const success = spyOn(log, "success").mockImplementation(() => {});
+    const warn = spyOn(log, "warn").mockImplementation(() => {});
+    await avatars.reconcilePresetMainAvatars(client);
+    expect(info).not.toHaveBeenCalled();
+    expect(success).not.toHaveBeenCalled();
+    expect(warn).not.toHaveBeenCalled();
+
+    load.mockResolvedValue([
+      {
+        server_disc_id: foreignId,
+        persona_id: 1,
+        preset_avatar_shared_url: "https://storage.example/avatar.png",
+        preset_avatar_hash: "hash",
+      },
+      {
+        server_disc_id: missingId,
+        persona_id: 2,
+        preset_avatar_shared_url: "https://storage.example/avatar.png",
+        preset_avatar_hash: "hash",
+      },
+    ]);
+    await avatars.reconcilePresetMainAvatars(client);
+    expect(info).not.toHaveBeenCalled();
+    expect(success).not.toHaveBeenCalled();
+    expect(warn).not.toHaveBeenCalled();
   });
 
   test("status waits for complete totals and only a live primary reports the server count", async () => {

@@ -123,6 +123,10 @@ export default {
     tips: {
       title: `💡 你可以这样做`,
       button: `你可以这样做`,
+      edit_voice_description: `在 \`/config\` > 人格 > 语音 > 编辑声音描述中修改人格的声音，或在 \`/generate voice-message\` 中用 \`voice_design\` 测试一次描述。请确保描述中没有具体人物、未成年人描述或敏感措辞。`,
+      test_voice_description: `在 \`/generate voice-message\` 中用 \`voice_design\` 尝试其他描述。请确保描述中没有具体人物、未成年人描述或敏感措辞。`,
+      revise_speech: `在 \`/generate voice-message\` 中使用相同声音尝试一段简短的问候，不要加入朗读指示。`,
+      test_speech_model: `在 \`/generate voice-message\` 中用相同的人格和语音模型测试一条简短消息。`,
       revise_tool_request: `检查该工具的输入内容，并在修改请求后重试。`,
       check_tool_configuration: `检查为该工具选择的模型和配置。`,
       revise_image_prompt: `重试前请修改图像提示词，如有参考图像也请一并检查。`,
@@ -173,7 +177,6 @@ export default {
       nsfw_jailbreaks: `如果你能使用年龄限制指令，可以用\`/nsfw jailbreaks\`查看服务器的提示词设置。默认情况下，这条指令需要\`管理服务器\`权限。`,
       switch_filtered_model: `到\`/config\` > 模型 > 切换模型 里换个模型试试，或请服务器管理员帮你切换。`,
       review_memories: `检查你的记忆和配置（\`/export personal memories\`、\`/export memories\`、\`/export config\`）。`,
-      blacklist_member: `用 \`/moderation\` 把有问题的成员加入屏蔽名单。`,
       use_personal_providers: `通过 \`/personal providers\` 使用你自己的[个人提供方](https://docs.tomoribot.app/zh-CN/features/knowledge/personalization/#your-own-providers)，这样你的请求就不会计入这个服务器的配额。`,
     },
     google: {

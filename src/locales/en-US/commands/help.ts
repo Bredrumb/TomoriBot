@@ -177,7 +177,7 @@ export default {
       provider_choice_vertexexpress: `Google Vertex AI Express`,
       provider_choice_elevenlabs: `ElevenLabs TTS`,
       brave_title: `Setting Up Brave Search API Key`,
-      brave_description: `Brave Search is optional and only enhances my search capabilities. It does NOT power my AI as that's handled by your main provider.
+      brave_description: `Brave Search is optional and only lets me search the web. It does NOT power my AI as that's handled by your main provider.
 - Enables image, video, and news search
 - Provides real-time information from the internet
 - Enhances my ability to answer current questions`,
@@ -189,7 +189,7 @@ export default {
 5. Copy and input your API key using the {configBraveapiSet} command`,
       brave_important_title: `Important Notes:`,
       brave_important_description: `- This is separate from your main AI provider
-- Without Brave API key, I can still function and use built-in web search
+- I still work without a Brave API key. Web search then uses SearXNG, OpenRouter or a search MCP, if one is set up
 - Brave includes $5 in free monthly credits, but usage above that can be billed. If you only want the free tier, set a $5 usage limit in the [Brave usage limits dashboard](https://api-dashboard.search.brave.com/app/subscriptions/usage-limits)`,
       brave_footer: `For your main AI provider, choose another provider from the API Keys page in \`/help\``,
       google_title: `Setting Up Google Gemini API Key`,
@@ -373,7 +373,7 @@ Enter \`{project_id}::{location}\` using {configSetup} or {configApikeySet}
         description:
           "Setup is done. Here is what I can do now that I can talk.\n- **Use this server's emoji and stickers** once you run {expressionsInitialize}.\n- **Greet new members** from {configWelcome}.\n- **Remember and remind**: just ask me to remind you, or tell me something worth keeping.\n- **Search the web** and use other tools, switched on in {configTools}.\n- **Make images, video, and voice** with {generateImage}, {generateVideo}, and {generateVoice}.\n\nMost of my switches live in {config}, but not all of them.",
         footer:
-          "**Brave Search** adds web results to the search I already do. It needs its own key, and **Get an API Key** under Setup opens its guide from the optional services list. The documentation site is the complete version of this panel, and it explains every setting in detail.",
+          "**Brave Search** lets me search the web. It needs its own key, and **Get an API Key** under Setup opens its guide from the optional services list. The documentation site is the complete version of this panel, and it explains every setting in detail.",
       },
     },
     personal_profile: {

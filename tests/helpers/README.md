@@ -12,6 +12,7 @@ Shared fixtures and assertion helpers. Reach for these before writing a local `m
 | `localeCases.ts` | `localizedCopy` and `localizedProse` for copy assertions; `RUNTIME_LOCALES` and `expectForEveryLocale` for locale sweeps |
 | `panelLimits.ts` | `expectSafePanelPayload` and `collectTextDisplays` for Components V2 budget tests |
 | `configMcpPage.ts` | the real `/config` > Plugins > MCP Servers payload, the only surface that renders MCP components |
+| `guildMcp.ts` | `enableGuildMcp`: one enabled guild MCP with one tool behind the real routing code, with spies for connecting to it and calling it |
 | `transferPanelFixture.ts` | `findTransferAction`: locate one routed transfer action in a panel payload |
 | `mockSurface.ts` | `createScopedModuleMocker`, `overrideMembers`, `stubLogMembers` for the few suites that must mock a module |
 | `messageProxyInstance.ts` | Official PluralKit and PluralBuddy instance contexts for transport and router tests |
