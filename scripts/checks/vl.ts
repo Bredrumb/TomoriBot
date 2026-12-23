@@ -361,6 +361,7 @@ async function runTests(): Promise<ResultItem[]> {
     // Suppress the runner's lane replay via TOMORI_TEST_QUIET in quiet mode because per-file rows replace it below.
     env: {
       ...process.env,
+      TOMORI_VL_TEST_RUN: "true",
       BUN_TEST_JUNIT_OUTFILE: junitOutfile,
       ...(verboseOutput ? {} : { TOMORI_TEST_QUIET: "true" }),
     },
@@ -581,7 +582,7 @@ async function main() {
       : "Running Validation Checks... (quiet is the default; pass --verbose for full detail, --no-verbose to force quiet)\n",
   );
 
-  const lowResource = isLowResourceMode();
+  const lowResource = isLowResourceMode("checks");
   if (lowResource) {
     console.log(
       `Low-resource mode runs up to ${LOW_RESOURCE_LIMITS.checks} checks at once, then up to ${LOW_RESOURCE_LIMITS.testLanes} test lanes.\n`,

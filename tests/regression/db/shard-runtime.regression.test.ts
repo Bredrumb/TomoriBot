@@ -8,7 +8,7 @@ import { cleanupFixtures, insertFixtures, type FixtureRefs } from "./setup/fixtu
 import { DB_TESTS_AVAILABLE, setupTestDb, testSql } from "./setup/testDb";
 
 const WORKER_EVENT_TIMEOUT_MS = 50_000;
-const INITIAL_STARTUP_GRACE_MS = isLowResourceMode() ? 40_000 : 0;
+const INITIAL_STARTUP_GRACE_MS = isLowResourceMode("testLanes") ? 40_000 : 0;
 const SHARD_TEST_TIMEOUT_MS = 120_000 + INITIAL_STARTUP_GRACE_MS;
 
 const eventSchema = z.object({
