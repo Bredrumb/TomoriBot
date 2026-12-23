@@ -1,6 +1,46 @@
 import { describe, expect, it } from "bun:test";
 import { join } from "node:path";
-import { buildFileBatches, MAX_TEST_BATCH_ARG_CHARS, planLanes } from "../../../scripts/checks/runTests";
+import { runValidationTasks } from "../../../scripts/checks/lib/validation";
+import {
+  buildFileBatches,
+  getTestTimeoutMs,
+  MAX_TEST_BATCH_ARG_CHARS,
+  planLanes,
+} from "../../../scripts/checks/runTests";
+import { useEnvSandbox } from "../../helpers/env";
+
+describe("validation scheduling", () => {
+  useEnvSandbox(["TOMORI_VL_LOW_RESOURCE_MODE", "TOMORI_TEST_TIMEOUT_MS"]);
+
+  it.each([
+    { mode: undefined, parallelism: 3, timeout: "30000" },
+    { mode: "false", parallelism: 3, timeout: "30000" },
+    { mode: "true", parallelism: 1, timeout: "90000" },
+  ])("runs every task once in order with low-resource mode $mode", async ({ mode, parallelism, timeout }) => {
+    if (mode === undefined) delete process.env.TOMORI_VL_LOW_RESOURCE_MODE;
+    else process.env.TOMORI_VL_LOW_RESOURCE_MODE = mode;
+    delete process.env.TOMORI_TEST_TIMEOUT_MS;
+
+    const starts: number[] = [];
+    let active = 0;
+    let peak = 0;
+    const exitCodes = [1, 0, 2];
+    const tasks = exitCodes.map((code) => async () => {
+      starts.push(code);
+      active++;
+      peak = Math.max(peak, active);
+      await Promise.resolve();
+      active--;
+      return code;
+    });
+    expect(await runValidationTasks(tasks)).toEqual(exitCodes);
+    expect(starts).toEqual(exitCodes);
+    expect(peak).toBe(parallelism);
+    expect(getTestTimeoutMs()).toBe(timeout);
+    process.env.TOMORI_TEST_TIMEOUT_MS = "45000";
+    expect(getTestTimeoutMs()).toBe("45000");
+  });
+});
 
 describe("runTests focused paths", () => {
   it("refuses a missing focused path instead of passing with the files that exist", () => {

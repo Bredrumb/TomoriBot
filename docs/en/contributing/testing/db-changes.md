@@ -43,8 +43,8 @@ within 5 seconds, the DB tests skip and the rest still run.
 
 ## Lanes
 
-The runner groups files into lanes that run concurrently. Within a lane, batches run in order; a batch
-is one `bun test` process.
+Test lanes run concurrently by default. Set `TOMORI_VL_LOW_RESOURCE_MODE=true` to run one lane at
+a time. Within a lane, batches run in order. Each batch is one `bun test` process.
 
 | Lane | Files | Batching |
 |---|---|---|

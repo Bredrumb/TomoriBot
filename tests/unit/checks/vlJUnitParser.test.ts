@@ -45,7 +45,7 @@ describe("parseJUnitSuites", () => {
 
     expect(item.exitCode).toBe(1);
     expect(item.fatal).toBe(true);
-    expect(item.hint).toBe("Run `bun test tests/unit/chat/admission.test.ts`");
+    expect(item.hint).toBe("Run `bun run test tests/unit/chat/admission.test.ts`");
   });
 
   it("does not mistake a nested describe suite for a file suite", () => {
