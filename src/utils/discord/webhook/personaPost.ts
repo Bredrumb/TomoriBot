@@ -35,7 +35,7 @@ import {
 } from "@/utils/discord/webhook/identity";
 import { getOrCreateWebhook } from "@/utils/discord/webhook/lifecycle";
 import { resolveAuthoringWebhook, resolveManagedWebhookForChannel } from "@/utils/discord/webhook/fallback";
-import { buildWebhookReplyNoticePayload } from "@/utils/discord/webhookReply";
+import { buildWebhookReplyNoticePayload, isReplyTargetDirectlyAbove } from "@/utils/discord/webhookReply";
 import { dispatchWebhookWithIdentity, type WebhookIdentitySelection } from "@/utils/discord/webhook/personaDispatch";
 import { sendChannelMessageOnce, sendSelectedWebhookMessageOnce } from "@/utils/discord/webhook/singleAttemptMessage";
 import {
@@ -313,7 +313,10 @@ async function sendPersonaPostAttempt(
     const serverDiscId = "guildId" in context.channel ? context.channel.guildId : undefined;
     if (author.route === "webhook" && author.webhook) {
       const notice =
-        context.replyToMessage && context.deliveryMode !== "user_impersonation" && !context.replyNoticeState?.attempted
+        context.replyToMessage &&
+        context.deliveryMode !== "user_impersonation" &&
+        !context.replyNoticeState?.attempted &&
+        !isReplyTargetDirectlyAbove(context.replyToMessage, context.channel)
           ? await buildWebhookReplyNoticePayload(context.replyToMessage, context.locale ?? "en-US", {
               threadId,
               botUserId: context.channel.client.user?.id,

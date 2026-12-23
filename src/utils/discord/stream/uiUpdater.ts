@@ -23,7 +23,7 @@ import {
   DiscordDeliveryError,
   isInvalidWebhookError,
 } from "@/utils/discord/webhook/deliveryOutcome";
-import { buildWebhookReplyNoticePayload } from "@/utils/discord/webhookReply";
+import { buildWebhookReplyNoticePayload, isReplyTargetDirectlyAbove } from "@/utils/discord/webhookReply";
 import {
   classifySendFailure,
   clearSendFailure,
@@ -331,11 +331,13 @@ export class StreamUiUpdater {
           context.replyNoticeState.attempted = true;
           const replyToMessage = context.replyToMessage;
           try {
-            noticePayload = await buildWebhookReplyNoticePayload(replyToMessage, context.locale, {
-              threadId,
-              botUserId: context.client.user?.id,
-              botName: context.tomoriState.persona_nickname,
-            });
+            if (!isReplyTargetDirectlyAbove(replyToMessage, context.channel)) {
+              noticePayload = await buildWebhookReplyNoticePayload(replyToMessage, context.locale, {
+                threadId,
+                botUserId: context.client.user?.id,
+                botName: context.tomoriState.persona_nickname,
+              });
+            }
           } catch (noticeError) {
             log.warn("Stream Send: Failed to send standalone alter reply notice", noticeError as Error);
           }

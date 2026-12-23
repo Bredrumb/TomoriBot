@@ -132,7 +132,8 @@ The stage initializes per-turn flags on `StreamingContext`:
 
 - `replyNoticeState`: initialized to `{ attempted: false, sent: false }` for queued turns. This allows
   subsequent delivery stages to post a "Replying to..." notice before sending alter or sprite webhook
-  messages that cannot use native Discord replies.
+  messages that cannot use native Discord replies. Marking a skipped notice as attempted keeps it from
+  appearing later in the same turn.
 - `disableRecentMessageReplyTool`: set to `true` on queued turns. The active stream already delivers the
   reply text, so suppressing tool-driven replies avoids duplicate delivery paths.
 

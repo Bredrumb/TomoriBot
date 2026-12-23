@@ -46,6 +46,13 @@ function buildReplyContextEmbed(
   });
 }
 
+export function isReplyTargetDirectlyAbove(
+  targetMessage: Message,
+  channel: { id: string; lastMessageId?: string | null },
+): boolean {
+  return targetMessage.channelId === channel.id && channel.lastMessageId === targetMessage.id;
+}
+
 export async function buildWebhookReplyNoticePayload(
   targetMessage: Message,
   locale: string,
